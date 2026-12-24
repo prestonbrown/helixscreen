@@ -450,7 +450,8 @@ bool helix::ui::teardown_overlay_ui(WidgetRef& root, const char* owner_name, Tea
     return true;
 }
 
-lv_obj_t* OverlayBase::create_overlay_from_xml(lv_obj_t* parent, const char* component_name) {
+lv_obj_t* OverlayBase::create_overlay_from_xml(lv_obj_t* parent, const char* component_name,
+                                               const char** attrs) {
     if (!parent) {
         spdlog::error("[{}] Cannot create: null parent", get_name());
         return nullptr;
@@ -461,7 +462,7 @@ lv_obj_t* OverlayBase::create_overlay_from_xml(lv_obj_t* parent, const char* com
     parent_screen_ = parent;
     cleanup_called_ = false;
 
-    overlay_root_ = helix::ui::create_xml_hidden(parent, component_name);
+    overlay_root_ = helix::ui::create_xml_hidden(parent, component_name, attrs);
     if (!overlay_root_) {
         spdlog::error("[{}] Failed to create from XML", get_name());
         return nullptr;

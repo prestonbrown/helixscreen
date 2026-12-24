@@ -6,7 +6,7 @@
 # assignment through qc_trigger_re.
 # shellcheck disable=SC2034,SC2154
 
-# The ui_xml rules: six properties of ui_xml/ that load without a word
+# The ui_xml rules: seven properties of ui_xml/ that load without a word
 qc_xml_rules() {
   local EXIT_CODE=0
   # One process lists ui_xml/ once, opens each file at most once and runs
@@ -15,10 +15,10 @@ qc_xml_rules() {
   # it fails.
   #
   # At a commit (--staged-only) the gate judges the XML as the commit will hold
-  # it: every *.xml under ui_xml/ and the codepoint header are written from the
-  # index to a scratch tree, and the rules run on that. So they read the staged
-  # content, and icon-names still sees every component: an icon name can arrive
-  # through a prop another file's component declares. A deleted codepoint breaks
+  # it: every *.xml under ui_xml/, the codepoint header and the dialog baseline
+  # are written from the index to a scratch tree, and the rules run on that. So
+  # they read the staged content, and icon-names still sees every component: an
+  # icon name can arrive through a prop another file's component declares. A deleted codepoint breaks
   # XML nowhere near the diff, which is why the header goes into the tree too.
   #
   # shipped-spacing-tokens does not run at a commit: its callers are every C++
@@ -29,9 +29,10 @@ qc_xml_rules() {
   XML_RULES_ARGS=()
   if [ "$STAGED_ONLY" = true ]; then
     XML_RULES_ROOT="$QC_TMP/xml_rules"
-    qc_export_index_tree "$XML_RULES_ROOT" 'ui_xml/*.xml' include/ui_icon_codepoints.h
+    qc_export_index_tree "$XML_RULES_ROOT" 'ui_xml/*.xml' include/ui_icon_codepoints.h \
+      scripts/dialog_content_baseline.txt
     XML_RULES_ARGS=(--root "$XML_RULES_ROOT")
-    for rule in header-actions overlay-width icon-names responsive-token-scope modal-chrome-budget; do
+    for rule in header-actions overlay-width icon-names responsive-token-scope modal-chrome-budget dialog-content; do
       XML_RULES_ARGS+=(--rule "$rule")
     done
   fi

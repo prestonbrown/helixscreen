@@ -7,6 +7,7 @@
 #include "../test_helpers/ams_state_test_access.h"
 #include "../test_helpers/filament_panel_test_access.h"
 #include "../test_helpers/material_settings_scope.h"
+#include "../test_helpers/overlay_nav_scope.h"
 #include "../test_helpers/scoped_geometry.h"
 #include "../test_helpers/scoped_int_subject.h"
 #include "../test_helpers/scoped_moonraker_api.h"
@@ -60,6 +61,7 @@ filament::MaterialOverride abs_override(std::optional<std::string> macro) {
 /// press its buttons with. The panel is destroyed again on the way out.
 struct MarkHarness {
     LVGLUITestFixture& fx;
+    helix::test::OverlayNavScope nav;
     bool settings_live = (helix::SettingsManager::instance().init_subjects(), true);
     MoonrakerClientMock client{MoonrakerClientMock::PrinterType::VORON_24};
     MoonrakerAPI api{client, get_printer_state()};
@@ -68,7 +70,7 @@ struct MarkHarness {
     FilamentPanel& panel = get_global_filament_panel();
     lv_obj_t* root = nullptr;
 
-    explicit MarkHarness(LVGLUITestFixture& f) : fx(f) {
+    explicit MarkHarness(LVGLUITestFixture& f) : fx(f), nav(f.test_screen()) {
         helix::ToolState::instance().init_subjects(true);
         helix::AmsState::instance().init_subjects(true);
         helix::AmsState::instance().clear_backends();
@@ -186,7 +188,7 @@ struct MarkHarness {
         pointer.press(x, y);
         pointer.hold(pointer.long_press_hold_ms());
         settle();
-        lv_obj_t* dialog = ModalStack::instance().top_dialog();
+        lv_obj_t* dialog = lv_obj_find_by_name(fx.test_screen(), "filament_catalog_picker");
         pointer.release(x, y);
         settle();
         return dialog;
@@ -284,7 +286,6 @@ TEST_CASE_METHOD(LVGLUITestFixture, "A tap and a hold on a marked preset's name 
           "HEAT_ABS");
     lv_obj_send_event(row, LV_EVENT_CLICKED, nullptr);
     m.settle();
-    CHECK(ModalStack::instance().top_dialog() == nullptr);
     CHECK(lv_subject_get_int(lv_xml_get_subject(nullptr, "material_editing")) == 1);
     CHECK(std::string(lv_subject_get_string(lv_xml_get_subject(nullptr, "material_edit_name"))) ==
           "ABS");
@@ -335,7 +336,6 @@ TEST_CASE_METHOD(LVGLUITestFixture, "The hold's row names the macro and opens it
 
     lv_obj_send_event(lv_obj_find_by_name(dialog, "preheat_macro_row"), LV_EVENT_CLICKED, nullptr);
     m.settle();
-    CHECK(ModalStack::instance().top_dialog() == nullptr);
     CHECK(std::string(lv_subject_get_string(lv_xml_get_subject(nullptr, "material_edit_name"))) ==
           row.opens);
     if (!named) {

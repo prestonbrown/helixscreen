@@ -19,10 +19,19 @@
 
 namespace helix {
 
+AmsErrorBridge::~AmsErrorBridge() {
+    presenter_.set_reopen_check(nullptr);
+}
+
 AmsErrorBridge::AmsErrorBridge(helix::ui::RecoveryModalPresenter& presenter)
     : presenter_(presenter) {}
 
 void AmsErrorBridge::start() {
+    // A parked fault reopens with the actions it has now, or not at all.
+    presenter_.set_reopen_check([this] {
+        refresh_shown_lane_actions(/*final_read=*/true);
+        return presenter_.is_parked();
+    });
     // One-shot: Application calls this once. Re-calling would reinstall the
     // observer while leaving prev_action_/presented_ stale — don't.
     action_observer_ = helix::ui::observe<int>(
@@ -78,7 +87,33 @@ bool AmsErrorBridge::shown_fault_still_stands() const {
     return AmsState::instance().standing_fault_for(*shown).has_value();
 }
 
-void AmsErrorBridge::refresh_shown_lane_actions() {
+void AmsErrorBridge::apply_to_shown(const helix::ErrorEvent& ev) {
+    if (presenter_.is_parked()) {
+        presenter_.refresh_parked(ev);
+    } else {
+        presenter_.present(ev);
+    }
+}
+
+void AmsErrorBridge::refresh_shown_lane_actions(bool final_read) {
+    // Seen standing at least once: from here its end is the end of its cause.
+    if (presenter_.shown_fault() != nullptr && shown_fault_still_stands()) {
+        presenter_.note_stood();
+    }
+    // A fault the user left behind its toast ends with its cause, like one on screen,
+    // whoever raised it.
+    const bool parked_missing =
+        presenter_.is_parked() && presenter_.has_stood() && !shown_fault_still_stands();
+    parked_missing_ = parked_missing ? parked_missing_ + 1 : 0;
+    // One gap in the backend's reports does not end a fault; two in a row do.
+    if (parked_missing && (final_read || parked_missing_ >= 2)) {
+        parked_missing_ = 0;
+        spdlog::debug("[AmsErrorBridge] ending the parked fault (it no longer stands)");
+        presenter_.dismiss();
+        presented_ = false;
+        held_past_edge_ = false;
+        return;
+    }
     if (held_past_edge_ && !shown_fault_still_stands()) {
         held_past_edge_ = false;
         if (presenter_.is_visible()) {
@@ -97,7 +132,7 @@ void AmsErrorBridge::refresh_shown_lane_actions() {
         // copy's words here.
         if (const auto standing = AmsState::instance().standing_fault_for(*shown);
             standing && standing->detail != shown->detail) {
-            presenter_.present(*standing);
+            apply_to_shown(*standing);
             return;
         }
     }
@@ -143,7 +178,7 @@ void AmsErrorBridge::refresh_shown_lane_actions() {
         }
     }
     if (actions.size() != size_before) {
-        presenter_.present(next);
+        apply_to_shown(next);
     }
 }
 
@@ -244,6 +279,7 @@ void AmsErrorBridge::on_action_changed(int action) {
         if (shown_fault_still_stands()) {
             spdlog::debug("[AmsErrorBridge] action left ERROR but the fault stands; keeping it");
             held_past_edge_ = true;
+            presenter_.note_stood();
         } else {
             spdlog::debug("[AmsErrorBridge] dismissing error modal (action exited ERROR)");
             presenter_.dismiss();

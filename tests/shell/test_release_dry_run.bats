@@ -152,13 +152,14 @@ PY
 VERSION=0.0.0-dryrun.42
 BASE=https://cdn.example.invalid/dry-run/42/
 
-# A consistent artifact + R2 prefix for pi and x86 on channels beta and dev.
+# A consistent artifact + R2 prefix for pi, x86 and the two armv7 printers on channels
+# beta and dev.
 make_fixture() {
     ART="$BATS_TEST_TMPDIR/art" R2="$BATS_TEST_TMPDIR/r2"
     REL="$R2/releases/v$VERSION"
     mkdir -p "$ART" "$REL" "$R2/beta" "$R2/dev"
     local p
-    for p in pi x86; do
+    for p in pi x86 ad5m cc1; do
         echo "$p zip" > "$ART/helixscreen-$p.zip"
     done
     echo '#!/bin/sh' > "$ART/install.sh"
@@ -177,7 +178,7 @@ make_fixture() {
 
 verify() {
     run scripts/verify-dry-run-release.sh --artifact "$ART" --r2 "$R2" --base-url "$BASE" \
-        --version "$VERSION" --platforms "pi x86" --channels "$CH"
+        --version "$VERSION" --platforms "pi x86 armv7" --channels "$CH"
 }
 
 # Adds an ESP32 board's three files to the release and regenerates the manifests.
@@ -211,7 +212,8 @@ add_esp32() {
         'add_esp32; echo x >> $REL/helixscreen-esp32-ktouch-main-v$VERSION.bin|1|sha256 for ${BASE}releases/v$VERSION/helixscreen-esp32-ktouch-main-v$VERSION.bin' \
         'rm $R2/dev/manifest.json.minisig|1|dev/manifest.json.minisig missing from R2' \
         'rm $R2/dev/manifest.json.pqsig|1|dev/manifest.json.pqsig missing from R2' \
-        'rm $REL/helixscreen-x86.zip|1|x86 zip in $REL missing'; do
+        'rm $REL/helixscreen-x86.zip|1|x86 zip in $REL missing' \
+        'rm $REL/helixscreen-cc1.zip|1|cc1 zip in $REL missing'; do
         IFS='|' read -r damage code want <<< "$row"
         rm -rf "$BATS_TEST_TMPDIR/art" "$BATS_TEST_TMPDIR/r2"
         make_fixture
@@ -288,7 +290,7 @@ PY
     done
 }
 
-@test "the release bucket's write token is read only inside a signing environment" {
+@test "the release bucket's write token is read only inside a signing environment, and only main's warm jobs write a toolchain cache" {
     run python3 - <<'PY'
 import glob, yaml
 bad = []
@@ -297,6 +299,8 @@ for path in glob.glob(".github/workflows/*.yml"):
     for jname, job in jobs.items():
         text = yaml.safe_dump(job)
         env = str(job.get("environment", ""))
+        if "type=gha" in text or "--cache-to" in text or ("TOOLCHAIN_CACHE_WRITE" in text and not path.endswith(("ccache-warm.yml", "toolchain-warm.yml"))):
+            bad.append(f"{path}:{jname}: a toolchain cache write outside the main warm workflows")
         if "secrets.R2_ACCESS_KEY_ID" in text and "release-signing" not in env:
             bad.append(f"{path}:{jname}: reads the release R2 token outside a signing environment")
         if jname == "dry-run-verify" and ("secrets.R2_ACCESS_KEY_ID" in text
@@ -308,8 +312,7 @@ for path in glob.glob(".github/workflows/*.yml"):
 print("\n".join(bad))
 raise SystemExit(1 if bad else 0)
 PY
-    [ "$status" -eq 0 ] || echo "$output"
-    [ "$status" -eq 0 ]
+    [ "$status" -eq 0 ] || { echo "$output"; false; }
 }
 
 @test "a dry run never checks what the public URL serves" {
@@ -336,6 +339,5 @@ for jname in ("upload-r2", "dry-run-verify", "homeserver-image"):
 print("\n".join(bad))
 raise SystemExit(1 if bad else 0)
 PY
-    [ "$status" -eq 0 ] || echo "$output"
-    [ "$status" -eq 0 ]
+    [ "$status" -eq 0 ] || { echo "$output"; false; }
 }

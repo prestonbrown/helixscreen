@@ -391,7 +391,7 @@ void RemoteControlServer::register_builtin_handlers() {
     handlers_["motion"] = [this](const nlohmann::json& p) { return handle_motion(p); };
     handlers_["demo"] = [this](const nlohmann::json& p) { return handle_demo(p); };
 
-    // Phase 2: Subject get/set/list/wait_for
+    // Subject get/set/list/wait_for
     handlers_["get"] = [this](const nlohmann::json& p) { return handle_get_subject(p); };
     handlers_["set"] = [this](const nlohmann::json& p) { return handle_set_subject(p); };
     handlers_["list_subjects"] = [this](const nlohmann::json& p) {
@@ -403,7 +403,7 @@ void RemoteControlServer::register_builtin_handlers() {
     handlers_["resize"] = [this](const nlohmann::json& p) { return handle_resize(p); };
     handlers_["unfreeze"] = [this](const nlohmann::json& p) { return handle_unfreeze(p); };
 
-    // Phase 3: Widget interaction + scenarios
+    // Widget interaction + scenarios
     handlers_["click"] = [this](const nlohmann::json& p) { return handle_click(p); };
     handlers_["set_widget_value"] = [this](const nlohmann::json& p) {
         return handle_set_widget_value(p);
@@ -899,7 +899,7 @@ nlohmann::json RemoteControlServer::handle_status(const nlohmann::json& /*params
     });
 }
 
-// Phase 2: Subject handlers
+// Subject handlers
 
 static const char* subject_type_name(lv_subject_type_t type) {
     switch (type) {
@@ -1206,7 +1206,7 @@ nlohmann::json RemoteControlServer::handle_wait_for(const nlohmann::json& params
     }
 }
 
-// Phase 3: Widget interaction + scenario handlers
+// Widget interaction + scenario handlers
 
 // Name globbing
 

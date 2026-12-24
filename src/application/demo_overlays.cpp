@@ -50,7 +50,7 @@
 #include "led/ui_led_control_overlay.h"
 #include "preflight_validator.h"
 #include "print_start_inputs.h"
-#include "recovery_fault_modal.h"
+#include "recovery_fault_overlay.h"
 #include "runtime_config.h"
 
 #ifdef HELIX_ENABLE_MOCKS
@@ -330,12 +330,8 @@ bool show_demo_overlay(const std::string& name, std::string* error) {
                        {"Unload", "MMU_UNLOAD", "hh::unload", "", true},
                        {"Unlock", "MMU_UNLOCK", "hh::unlock", "danger"}};
         }
-        auto modal = std::make_unique<helix::ui::RecoveryFaultModal>();
-        // The stack frees the demo instance when the dialog closes.
-        if (modal->show_fault(screen, title, detail, actions)) {
-            lv_obj_t* backdrop = modal->backdrop();
-            ModalStack::instance().assume_ownership(backdrop, std::move(modal));
-        }
+        helix::ui::get_recovery_fault_overlay().claim(nullptr, nullptr, nullptr);
+        helix::ui::get_recovery_fault_overlay().show_fault(screen, title, detail, actions);
         return true;
     }
 
@@ -356,12 +352,9 @@ bool show_demo_overlay(const std::string& name, std::string* error) {
             spdlog::warn("[Demo] recovery-fault-u1-load needs the U1 mock's filament backend");
             return true;
         }
-        auto modal = std::make_unique<helix::ui::RecoveryFaultModal>();
-        // The stack frees the demo instance when the dialog closes.
-        if (modal->show_fault(screen, e->title, e->detail, e->recovery_actions)) {
-            lv_obj_t* backdrop = modal->backdrop();
-            ModalStack::instance().assume_ownership(backdrop, std::move(modal));
-        }
+        helix::ui::get_recovery_fault_overlay().claim(nullptr, nullptr, nullptr);
+        helix::ui::get_recovery_fault_overlay().show_fault(screen, e->title, e->detail,
+                                                           e->recovery_actions);
         return true;
     }
 
@@ -384,26 +377,25 @@ bool show_demo_overlay(const std::string& name, std::string* error) {
             spdlog::warn("[Demo] recovery-fault-hh-flowguard needs the Happy Hare mock");
             return true;
         }
-        auto modal = std::make_unique<helix::ui::RecoveryFaultModal>();
-        // Clog Settings opens its flow after the dialog closes, as the presenter
+        // Clog Settings opens its flow after the panel closes, as the presenter
         // does; the gcode buttons send nothing.
-        modal->set_action_callback([](const helix::RecoveryAction& action) {
-            if (action.guided_flow.empty()) {
-                return;
-            }
-            helix::ui::queue_update("demo_guided_flow",
-                                    [id = action.guided_flow, label = action.label]() {
-                                        const auto* flow = helix::ui::find_guided_device_flow(id);
-                                        if (flow && flow->start) {
-                                            flow->start(label);
-                                        }
-                                    });
-        });
-        // The stack frees the demo instance when the dialog closes.
-        if (modal->show_fault(screen, e->title, e->detail, e->recovery_actions)) {
-            lv_obj_t* backdrop = modal->backdrop();
-            ModalStack::instance().assume_ownership(backdrop, std::move(modal));
-        }
+        helix::ui::get_recovery_fault_overlay().claim(
+            nullptr,
+            [](const helix::RecoveryAction& action) {
+                if (action.guided_flow.empty()) {
+                    return;
+                }
+                helix::ui::queue_update(
+                    "demo_guided_flow", [id = action.guided_flow, label = action.label]() {
+                        const auto* flow = helix::ui::find_guided_device_flow(id);
+                        if (flow && flow->start) {
+                            flow->start(label);
+                        }
+                    });
+            },
+            nullptr);
+        helix::ui::get_recovery_fault_overlay().show_fault(screen, e->title, e->detail,
+                                                           e->recovery_actions);
         return true;
     }
 
@@ -439,13 +431,10 @@ bool show_demo_overlay(const std::string& name, std::string* error) {
                         if (!e) {
                             return;
                         }
-                        auto modal = std::make_unique<helix::ui::RecoveryFaultModal>();
-                        // The stack frees the demo instance when the dialog closes.
-                        if (modal->show_fault(lv_screen_active(), e->title, e->detail,
-                                              e->recovery_actions, e->hub_blocked)) {
-                            lv_obj_t* backdrop = modal->backdrop();
-                            ModalStack::instance().assume_ownership(backdrop, std::move(modal));
-                        }
+                        helix::ui::get_recovery_fault_overlay().claim(nullptr, nullptr, nullptr);
+                        helix::ui::get_recovery_fault_overlay().show_fault(
+                            lv_screen_active(), e->title, e->detail, e->recovery_actions,
+                            e->hub_blocked);
                     });
                 });
             });

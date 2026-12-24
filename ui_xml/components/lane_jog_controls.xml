@@ -1,0 +1,67 @@
+<?xml version="1.0"?>
+<!-- Copyright (C) 2026 356C LLC -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<component>
+  <!-- The jog of one filament lane: a row of step chips, then Retract and Feed. The
+       owner decides what each tap does and publishes whether it may: `steps_subject`
+       holds the selected chip and `steps_callback` gets its index as user_data;
+       `retract_ok` and `feed_ok` name int subjects, and a button is disabled while its
+       subject reads 0. The Feed Filament panel stacks the chips above the buttons
+       (steps_width="100%"); the fault panel's hub card puts all three in one row
+       (steps_width="0", steps_grow="3"). -->
+  <api>
+    <prop name="steps_subject" type="string" default=""/>
+    <prop name="steps_callback" type="string" default=""/>
+    <prop name="text0" type="string" default=""/>
+    <prop name="text1" type="string" default=""/>
+    <prop name="text2" type="string" default=""/>
+    <prop name="text3" type="string" default=""/>
+    <!-- "true" leaves the fourth chip out, for an owner with three steps -->
+    <prop name="chip3_hidden" type="string" default="false"/>
+    <prop name="retract_ok" type="string" default=""/>
+    <prop name="feed_ok" type="string" default=""/>
+    <prop name="retract_callback" type="string" default=""/>
+    <prop name="feed_callback" type="string" default=""/>
+    <prop name="steps_width" type="string" default="100%"/>
+    <prop name="steps_grow" type="string" default="0"/>
+    <!-- Layout. The default is one wrapping row of fixed height. flow="column" with
+         box_h="0" box_grow="1" stacks the chips above buttons that take the height
+         the owner leaves (buttons_w="100%", buttons_h="0", buttons_grow="1"), up to
+         about twice a button's usual height. -->
+    <prop name="flow" type="string" default="row_wrap"/>
+    <prop name="box_h" type="string" default="content"/>
+    <prop name="box_grow" type="string" default="0"/>
+    <prop name="buttons_w" type="string" default="0"/>
+    <prop name="buttons_h" type="string" default="#cal_button_h"/>
+    <prop name="buttons_grow" type="string" default="2"/>
+    <prop name="button_font" type="string" default="#font_small"/>
+    <prop name="icon_size" type="string" default="sm"/>
+  </api>
+  <view extends="lv_obj"
+        width="100%" height="$box_h" flex_grow="$box_grow" flex_flow="$flow" style_flex_cross_place="center"
+        style_pad_all="0" style_pad_gap="#space_sm" style_bg_opa="0" style_border_width="0" scrollable="false">
+    <z_adjust_steps name="jog_steps"
+                    width="$steps_width" flex_grow="$steps_grow" subject="$steps_subject" callback="$steps_callback"
+                    text0="$text0" text1="$text1" text2="$text2" text3="$text3" chip3_hidden="$chip3_hidden"
+                    two_rows="false" chip_h="#cal_button_h"/>
+    <lv_obj name="jog_buttons"
+            width="$buttons_w" height="$buttons_h" flex_grow="$buttons_grow" style_min_height="#cal_button_h"
+            style_max_height="#button_height_xxlarge" style_min_width="content" flex_flow="row" style_pad_all="0"
+            style_pad_gap="#space_sm" style_bg_opa="0" style_border_width="0" scrollable="false">
+      <ui_button name="btn_jog_retract"
+                 width="0" height="100%" flex_grow="1" style_min_width="content" style_pad_hor="#space_sm"
+                 icon="arrow_up" icon_size="$icon_size" text="Retract" variant="secondary" solid="true"
+                 style_text_font="$button_font">
+        <bind_state_if_eq subject="$retract_ok" state="disabled" ref_value="0"/>
+        <event_cb trigger="clicked" callback="$retract_callback"/>
+      </ui_button>
+      <ui_button name="btn_jog_feed"
+                 width="0" height="100%" flex_grow="1" style_min_width="content" style_pad_hor="#space_sm"
+                 icon="arrow_down" icon_size="$icon_size" text="Feed" variant="secondary" solid="true"
+                 style_text_font="$button_font">
+        <bind_state_if_eq subject="$feed_ok" state="disabled" ref_value="0"/>
+        <event_cb trigger="clicked" callback="$feed_callback"/>
+      </ui_button>
+    </lv_obj>
+  </view>
+</component>

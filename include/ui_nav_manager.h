@@ -150,6 +150,9 @@ class NavigationManager {
     /// The overlay on top of the nav stack, or nullptr while a main panel is on top.
     [[nodiscard]] lv_obj_t* top_overlay() const;
 
+    /// The fault_title() of the overlay on top, or nullptr when it shows no fault.
+    [[nodiscard]] const char* top_overlay_fault_title() const;
+
     /// True when @p obj is an overlay backdrop this manager tracks.
     [[nodiscard]] bool is_overlay_backdrop(const lv_obj_t* obj) const {
         return backdrop_.holds(obj);
@@ -317,7 +320,7 @@ class NavigationManager {
      * - the active main panel
      * - every overlay in overlay_instances_ (visible or hidden)
      * - every overlay in persistent_overlay_instances_
-     * - the top modal (stubbed in Task 7; implemented in Task 8)
+     * - the top modal
      *
      * Safe to call on the LVGL main thread only.
      */
@@ -788,6 +791,19 @@ class NavigationManager {
     // Drop the wake record if it names `view`, which is going away.
     void forget_suspended_view(const IPanelLifecycle* view);
 
+    /// The lifecycle of the stack entry at @p index: the active main panel at 0,
+    /// a registered overlay above it. nullptr when it has none.
+    IPanelLifecycle* lifecycle_at(size_t index);
+
+    /// Whether only views that opened by themselves (opens_unasked()) cover the
+    /// entry at @p index: it was told Suspended, and is owed a NavigateAway if it
+    /// goes without coming back on top.
+    bool held_under_unasked(size_t index);
+
+    /// Deactivate the view on top for a push over it. @p unasked: the pushed view
+    /// opened by itself, so the one it covers is Suspended.
+    void deactivate_covered(bool unasked);
+
     // Observer handlers (used by factory-created observers)
     void handle_active_panel_change(int32_t new_active_panel);
     void handle_connection_state_change(int state);
@@ -865,6 +881,8 @@ class NavigationManager {
     /// content cap unless its lifecycle opts out (uses_full_content_width()).
     void write_overlay_geometry(lv_obj_t* overlay, const OverlayGeometry& geometry);
     static void nav_button_clicked_cb(lv_event_t* event);
+    /// The top overlay, if it holds edits, asks before a navigation bar tap to @p panel_id.
+    bool hold_user_navigation(int panel_id);
 
     // Active panel tracking
     helix::Subject active_panel_subject_{};

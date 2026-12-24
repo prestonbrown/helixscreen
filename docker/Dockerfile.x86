@@ -13,8 +13,8 @@
 #
 # Strategy: Build against Bullseye (oldest supported) for maximum compatibility.
 # glibc is forward-compatible, so a Bullseye-built binary runs on Bookworm too.
-# OpenSSL is statically linked to avoid soname mismatches across Debian versions
-# (Bullseye ships libssl.so.1.1, Bookworm ships libssl.so.3).
+# OpenSSL is built from source (build-openssl.sh) and statically linked, so the binary
+# never depends on the version a Debian release ships (libssl.so.1.1 or libssl.so.3).
 #
 # Note: This is a NATIVE build (not cross-compilation) — the host and target
 # architectures are both x86_64. We use a Docker container for reproducibility
@@ -57,6 +57,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     cmake \
     python3 \
     file \
+    wget \
     autoconf \
     automake \
     libtool \
@@ -70,12 +71,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 #   - libfmt-dev (spdlog bundles its own fmt — external fmt causes soname
 #     mismatches across Debian versions: Bullseye=libfmt.so.7, Bookworm=libfmt.so.9)
 #
-# Note: libssl-dev provides static archives (.a) used for static linking of OpenSSL.
+# Note: libssl-dev is left out on purpose. Bullseye's is OpenSSL 1.1.1; ours is built below
+# into the same directories, where a second copy would be ambiguous.
 RUN apt-get update && apt-get install -y --no-install-recommends \
     libdrm-dev \
     libinput-dev \
     libudev-dev \
-    libssl-dev \
     libsystemd-dev \
     zlib1g-dev \
     libgbm-dev \
@@ -105,6 +106,15 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libpulse-dev \
     libdbus-1-dev \
     && rm -rf /var/lib/apt/lists/*
+
+# ==============================================================================
+# OpenSSL - Static Libraries
+# ==============================================================================
+# Version, checksum and feature set: build-openssl.sh. Installed where the Debian
+# compiler and the app link (-L/usr/lib/<triple>) already look.
+COPY fetch.sh /usr/local/bin/fetch
+COPY build-openssl.sh /usr/local/bin/build-openssl
+RUN build-openssl linux-x86_64 "" /usr --libdir=lib/x86_64-linux-gnu enable-ec_nistp_64_gcc_128
 
 # ==============================================================================
 # Build Environment (native — no cross-compilation needed)

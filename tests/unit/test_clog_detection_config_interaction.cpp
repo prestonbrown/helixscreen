@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "ui_modal.h"
+#include "ui_nav_manager.h"
 
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_fixtures.h"
-#include "../test_helpers/modal_answer.h"
 #include "../test_helpers/panel_widget_size_harness.h"
 #include "../test_helpers/scoped_home_layout.h"
 #include "ams_backend_afc.h"
@@ -13,7 +12,7 @@
 #include "ams_clog_detection.h"
 #include "ams_state.h"
 #include "app_globals.h"
-#include "clog_detection_config_modal.h"
+#include "clog_detection_overlay.h"
 #include "core/update_queue.h"
 #include "helix-xml/src/xml/lv_xml.h"
 #include "moonraker_api.h"
@@ -91,7 +90,8 @@ struct ClogConfigFixture : LVGLUITestFixture {
     }
 
     ~ClogConfigFixture() override {
-        ModalStack::instance().clear();
+        get_clog_detection_overlay().destroy_overlay_ui();
+        NavigationManager::instance().deinit_subjects();
         pump();
         backend->stop();
         auto& ams = AmsState::instance();
@@ -105,19 +105,21 @@ struct ClogConfigFixture : LVGLUITestFixture {
         process_lvgl(20);
     }
 
-    /// Opens the modal on a home layout whose clog widget stores @p stored.
+    /// Opens the panel on a home layout whose clog widget stores @p stored.
     void open(const nlohmann::json& stored = nlohmann::json::object()) {
         layout = std::make_unique<helix::test::ScopedHomeLayout>(nlohmann::json::array(
             {{{"id", kWidgetId}, {"enabled", true}, {"col", 0}, {"row", 0}, {"config", stored}}}));
-        REQUIRE(Modal::show_owned(std::make_unique<ClogDetectionConfigModal>(kWidgetId, "home"),
-                                  lv_screen_active()));
+        NavigationManager::instance().init();
+        auto& overlay = get_clog_detection_overlay();
+        overlay.edit("home", kWidgetId);
+        REQUIRE(overlay.show(lv_screen_active()));
         pump();
-        REQUIRE(ModalStack::instance().top_dialog() != nullptr);
+        REQUIRE(overlay.get_root() != nullptr);
         client.clear_gcode_script_history();
     }
 
     lv_obj_t* named(const char* name) {
-        lv_obj_t* o = lv_obj_find_by_name(ModalStack::instance().top_dialog(), name);
+        lv_obj_t* o = lv_obj_find_by_name(get_clog_detection_overlay().get_root(), name);
         REQUIRE(o != nullptr);
         return o;
     }
@@ -127,15 +129,23 @@ struct ClogConfigFixture : LVGLUITestFixture {
         pump();
     }
 
-    void drag_slider_to(const char* name, int pos) {
-        lv_obj_t* s = named(name);
-        lv_slider_set_value(s, pos, LV_ANIM_OFF);
-        lv_obj_send_event(s, LV_EVENT_VALUE_CHANGED, nullptr);
-        pump();
+    static lv_obj_t* slider_in(lv_obj_t* obj) {
+        if (lv_obj_check_type(obj, &lv_slider_class))
+            return obj;
+        for (uint32_t i = 0; i < lv_obj_get_child_count(obj); ++i) {
+            if (lv_obj_t* found = slider_in(lv_obj_get_child(obj, i)))
+                return found;
+        }
+        return nullptr;
     }
 
-    void save() {
-        helix::test::answer_top_modal("btn_primary");
+    /// Drags the slider of row @p row to @p pos and lets go.
+    void drag_slider_to(const char* row, int pos) {
+        lv_obj_t* s = slider_in(named(row));
+        REQUIRE(s != nullptr);
+        lv_slider_set_value(s, pos, LV_ANIM_OFF);
+        lv_obj_send_event(s, LV_EVENT_VALUE_CHANGED, nullptr);
+        lv_obj_send_event(s, LV_EVENT_RELEASED, nullptr);
         pump();
     }
 
@@ -158,21 +168,17 @@ struct ClogConfigFixture : LVGLUITestFixture {
 } // namespace
 
 TEST_CASE_METHOD(ClogConfigFixture,
-                 "Clog config: a source and a danger zone picked are stored for the widget on Save",
+                 "Clog config: a source and a danger zone picked are stored for the widget at once",
                  "[clog_config][ui_interaction]") {
     open();
-    click("btn_source_encoder");
-    drag_slider_to("threshold_slider", 65);
-    // Nothing is stored until Save.
     CHECK_FALSE(stored().contains("source"));
-
-    save();
-    CHECK(ModalStack::instance().top_dialog() == nullptr);
+    click("btn_source_encoder");
     CHECK(stored().value("source", -1) == 1);
+    drag_slider_to("clog_threshold_row", 65);
     CHECK(stored().value("danger_threshold", -1) == 65);
 }
 
-TEST_CASE_METHOD(ClogConfigFixture, "Clog config: Save redraws the tile it was opened from",
+TEST_CASE_METHOD(ClogConfigFixture, "Clog config: the tile redraws when the home screen returns",
                  "[clog_config][ui_interaction][clog_detection]") {
     PanelWidgetManager::instance().init_widget_subjects();
     layout = std::make_unique<helix::test::ScopedHomeLayout>(
@@ -183,28 +189,19 @@ TEST_CASE_METHOD(ClogConfigFixture, "Clog config: Save redraws the tile it was o
     REQUIRE(danger != nullptr);
     REQUIRE(lv_subject_get_int(danger) != 65);
 
-    tile.widget().on_edit_configure();
+    tile.widget().set_panel_id("home");
+    NavigationManager::instance().init();
+    OverlayBase* panel = tile.widget().edit_settings_overlay();
+    REQUIRE(panel != nullptr);
+    REQUIRE(panel->show(test_screen()));
     pump();
-    REQUIRE(ModalStack::instance().top_dialog() != nullptr);
-    drag_slider_to("threshold_slider", 65);
-    save();
+    drag_slider_to("clog_threshold_row", 65);
+    // The grid hands the tile the saved config, and draws it again, once the panel is left.
+    tile.widget().set_config(stored());
+    tile.widget().detach();
+    tile.widget().attach(tile.root(), test_screen());
 
     CHECK(lv_subject_get_int(danger) == 65);
-}
-
-TEST_CASE_METHOD(ClogConfigFixture, "Clog config: Cancel stores and sends nothing",
-                 "[clog_config][ui_interaction]") {
-    open({{"source", 1}, {"danger_threshold", 40}});
-    click("btn_source_auto");
-    click("btn_mode_manual");
-    drag_slider_to("threshold_slider", 80);
-
-    helix::test::answer_top_modal("btn_secondary");
-
-    CHECK(ModalStack::instance().top_dialog() == nullptr);
-    CHECK(stored().value("source", -1) == 1);
-    CHECK(stored().value("danger_threshold", -1) == 40);
-    CHECK(mode_commands().empty());
 }
 
 TEST_CASE_METHOD(ClogConfigFixture,
@@ -216,42 +213,87 @@ TEST_CASE_METHOD(ClogConfigFixture,
     CHECK(lv_obj_is_hidden(named("btn_source_flowguard")));
     CHECK(lv_obj_is_hidden(named("btn_source_afc")));
 
-    save();
+    click("btn_source_auto");
     CHECK(stored().value("source", -1) == 0);
 }
 
 TEST_CASE_METHOD(ClogConfigFixture, "Clog config: the length slider is live only in manual mode",
                  "[clog_config][ui_interaction]") {
     open();
-    lv_obj_t* section = named("det_length_section");
-    CHECK(lv_obj_has_state(section, LV_STATE_DISABLED));
+    lv_obj_t* slider = slider_in(named("clog_det_length_row"));
+    REQUIRE(slider != nullptr);
+    CHECK(lv_obj_has_state(slider, LV_STATE_DISABLED));
 
     click("btn_mode_manual");
-    CHECK_FALSE(lv_obj_has_state(section, LV_STATE_DISABLED));
+    CHECK_FALSE(lv_obj_has_state(slider, LV_STATE_DISABLED));
 
     click("btn_mode_auto");
-    CHECK(lv_obj_has_state(section, LV_STATE_DISABLED));
+    CHECK(lv_obj_has_state(slider, LV_STATE_DISABLED));
 }
 
-TEST_CASE_METHOD(ClogConfigFixture, "Clog config: Save sends the mode command only for a change",
+TEST_CASE_METHOD(ClogConfigFixture, "Clog config: the mode command goes out once, for a change",
                  "[clog_config][ui_interaction]") {
-    SECTION("saving what the printer already has sends nothing") {
+    SECTION("tapping the mode the printer already has sends nothing") {
         open();
-        save();
+        click("btn_mode_auto");
         CHECK(mode_commands().empty());
     }
-    SECTION("manual with the length moved sends both") {
+    SECTION("manual, then the length moved, sends each change once") {
         open();
         click("btn_mode_manual");
-        drag_slider_to("det_length_slider", 14);
-        save();
+        drag_slider_to("clog_det_length_row", 14);
         const auto sent = mode_commands();
-        REQUIRE(sent.size() == 1);
-        CHECK(sent[0] == "CLOG_MODE 1 14");
+        REQUIRE(sent.size() == 2);
+        CHECK(sent[0] == "CLOG_MODE 1");
+        CHECK(sent[1] == "CLOG_MODE 1 14");
     }
 }
 
-// Backend gating for the clog detection config modal (#1155).
+TEST_CASE_METHOD(ClogConfigFixture,
+                 "Clog config: a second tap before the first answer is sent, and a late error "
+                 "leaves the newer choice standing",
+                 "[clog_config][ui_interaction]") {
+    open();
+    lv_subject_t* mode = lv_xml_get_subject(nullptr, "clog_cfg_mode");
+    REQUIRE(mode != nullptr);
+
+    SECTION("Manual, then Auto, with nothing answered in between: both go out") {
+        lv_obj_send_event(named("btn_mode_manual"), LV_EVENT_CLICKED, nullptr);
+        lv_obj_send_event(named("btn_mode_auto"), LV_EVENT_CLICKED, nullptr);
+        pump();
+        const auto sent = mode_commands();
+        REQUIRE(sent.size() == 2);
+        CHECK(sent[0] == "CLOG_MODE 1");
+        CHECK(sent[1] == "CLOG_MODE 2");
+    }
+    SECTION("a length send failing late does not put back a length moved after it") {
+        click("btn_mode_manual");
+        client.force_next_gcode_error_after_send(MoonrakerErrorType::CONNECTION_LOST, "dropped",
+                                                 "CLOG_MODE 1 14");
+        // The newer send is still waiting for its answer when the older one fails.
+        client.force_next_gcode_dropped_response("CLOG_MODE 1 16");
+        lv_obj_t* s = slider_in(named("clog_det_length_row"));
+        REQUIRE(s != nullptr);
+        for (int pos : {14, 16}) {
+            lv_slider_set_value(s, pos, LV_ANIM_OFF);
+            lv_obj_send_event(s, LV_EVENT_VALUE_CHANGED, nullptr);
+            lv_obj_send_event(s, LV_EVENT_RELEASED, nullptr);
+        }
+        pump();
+        const auto sent = mode_commands();
+        REQUIRE(sent.size() == 3);
+        CHECK(sent[2] == "CLOG_MODE 1 16");
+        CHECK(lv_slider_get_value(s) == 16);
+    }
+    SECTION("the newest send failing puts the panel back on what the printer confirmed") {
+        client.force_next_gcode_error_after_send(MoonrakerErrorType::CONNECTION_LOST, "dropped",
+                                                 "CLOG_MODE 1");
+        click("btn_mode_manual");
+        CHECK(lv_subject_get_int(mode) == 2);
+    }
+}
+
+// Backend gating for the clog detection panel (#1155).
 //
 // MMU_TEST_CONFIG is a Happy Hare command, so a command goes out only for a backend that names
 // one, and the XML mode and length sections hide on the same signal.
@@ -279,7 +321,7 @@ TEST_CASE("Save sends a detection-mode command for what the user changed", "[clo
     };
     for (const auto& row : rows) {
         CAPTURE(row.mode, row.original_mode, row.length, row.original_length);
-        const auto sent = ClogDetectionConfigModal::detection_save_gcode(
+        const auto sent = ClogDetectionOverlay::detection_save_gcode(
             &hh, row.mode, row.original_mode, row.length, row.original_length);
         CHECK(sent.value_or("") == (row.command ? row.command : ""));
     }
@@ -293,22 +335,22 @@ TEST_CASE("Detection-mode gcode is never emitted for backends without the settin
     helix::AmsBackendAfc afc(nullptr, nullptr);
     for (int mode : {0, 1, 2}) {
         CAPTURE(mode);
-        REQUIRE_FALSE(ClogDetectionConfigModal::build_detection_mode_gcode(&afc, mode, 12.0f));
-        REQUIRE_FALSE(ClogDetectionConfigModal::build_detection_mode_gcode(nullptr, mode, 0.0f));
+        REQUIRE_FALSE(ClogDetectionOverlay::build_detection_mode_gcode(&afc, mode, 12.0f));
+        REQUIRE_FALSE(ClogDetectionOverlay::build_detection_mode_gcode(nullptr, mode, 0.0f));
     }
 }
 
 // 2. The UI half, the XML sections hide on the same signal
 
-TEST_CASE_METHOD(XMLTestFixture, "Clog config hides mode/length when the backend has no gcode",
+TEST_CASE_METHOD(LVGLUITestFixture, "Clog config hides mode/length when the backend has no gcode",
                  "[clog][gate][xml]") {
-    // Constructing the modal registers clog_cfg_* subjects and the button
-    // callbacks into the global XML scope; the component must be created after.
-    ClogDetectionConfigModal modal("clog_detection", "home");
-
-    REQUIRE(register_component("components/clog_detection_config_modal"));
-
-    lv_obj_t* dlg = create_component("clog_detection_config_modal");
+    // Opening the panel registers the clog_cfg_* subjects and the callbacks in the global
+    // XML scope; it is shown on a navigation stack of its own.
+    NavigationManager::instance().init();
+    auto& overlay = get_clog_detection_overlay();
+    overlay.edit("home", "clog_detection");
+    REQUIRE(overlay.show(test_screen()));
+    lv_obj_t* dlg = overlay.get_root();
     REQUIRE(dlg != nullptr);
 
     lv_obj_t* mode_section = lv_obj_find_by_name(dlg, "mode_section");
@@ -316,7 +358,7 @@ TEST_CASE_METHOD(XMLTestFixture, "Clog config hides mode/length when the backend
     REQUIRE(mode_section != nullptr);
     REQUIRE(det_length_section != nullptr);
 
-    // The subject name in the XML must be the one the modal actually registers.
+    // The subject name in the XML must be the one the panel actually registers.
     lv_subject_t* supported = lv_xml_get_subject(nullptr, "clog_cfg_mode_supported");
     REQUIRE(supported != nullptr);
 
@@ -328,7 +370,6 @@ TEST_CASE_METHOD(XMLTestFixture, "Clog config hides mode/length when the backend
         CHECK(lv_obj_is_hidden(det_length_section) == !on);
     }
 
-    // Tear the widget tree down before `modal` (and its subjects) go out of
-    // scope, the bindings above observe subjects the modal owns.
-    lv_obj_delete(dlg);
+    overlay.destroy_overlay_ui();
+    NavigationManager::instance().deinit_subjects();
 }

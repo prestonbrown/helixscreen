@@ -280,7 +280,7 @@ check-xml-schema:
 # Build-time snapshot of every <color>/<px>/<string> design token in ui_xml/,
 # mirroring theme_token_scan.cpp's runtime scan (top-level files, sorted,
 # last-wins). Committed artifact consumed by src/generated/theme_token_table.cpp
-# callers; staleness is caught by the Task 4 parity test, not this target.
+# callers; staleness is caught by the parity test, not this target.
 #
 # Targets:
 #   make regen-tokens        — regenerate src/generated/theme_token_table.cpp

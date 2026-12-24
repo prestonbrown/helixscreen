@@ -336,10 +336,10 @@ MoonrakerClient::~MoonrakerClient() {
 
     // NOTE: We intentionally do NOT reassign onopen/onmessage/onclose to no-ops here.
     // Reassigning the inherited std::function members while the libhv event-loop thread
-    // may be mid-invoke frees the running lambda's storage → UAF (the very bug this fix
-    // addresses). The install-once trampolines self-cancel safely: destruction_guard_ was
-    // reset above (before the base hv::WebSocketClient destructor runs), so any callback
-    // firing during teardown sees dg.expired() and bails before touching `this`.
+    // may be mid-invoke frees the running lambda's storage → UAF. The install-once trampolines
+    // self-cancel safely: destruction_guard_ was reset above (before the base hv::WebSocketClient
+    // destructor runs), so any callback firing during teardown sees dg.expired() and bails before
+    // touching `this`.
 
     // Under state_callback_mutex_ like every other write. Being in the destructor
     // is not an excuse to skip it: set_connection_state() copies this member on
@@ -456,9 +456,9 @@ void MoonrakerClient::disconnect() {
     // It is also the backstop for re-entry. A caller that already holds this
     // mutex shared and then reaches disconnect() self-deadlocks outright, since
     // std::shared_mutex is neither recursive nor upgradeable. on_ws_message()
-    // used to do exactly that on an oversized frame and now defers instead, but
-    // the bound is what keeps the next such caller to a logged stall rather than
-    // a dead event loop.
+    // defers its disconnect on an oversized frame for that reason; the bound
+    // keeps any caller that does not to a logged stall rather than a dead event
+    // loop.
     //
     // A callback still running after this long is wedged, not slow, and blocking
     // on it forever is the worse failure either way.

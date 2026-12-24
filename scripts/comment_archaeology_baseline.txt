@@ -1,13 +1,4 @@
 # Commit SHAs cited in comments, per file. Ratchet: may fall, never rise.
 # Lower one by deleting the citation, then re-run with --write-baseline.
 1 scripts/check_x11_macro_collisions.py
-1 tests/shell/test_forgex_boot.bats
-2 tests/shell/test_packaging_manifest.bats
-2 tests/shell/test_patch_drift_gate.bats
-1 tests/shell/test_update_platform_coverage.bats
-2 tests/unit/test_alsa_sound_backend.cpp
-1 tests/unit/test_detail_gcode_download_integrity.cpp
-1 tests/unit/test_display_backend_fallback.cpp
 1 tests/unit/test_printer_state.cpp
-1 tests/unit/test_pwm_sound_backend.cpp
-1 tests/unit/test_tool_state_ams_topology.cpp

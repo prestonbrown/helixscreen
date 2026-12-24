@@ -4203,7 +4203,7 @@ translations:
   Plate {}: 'Platte {}'
   Platform: Plattform
   'Platform: ': 'Plattform: '
-  Play / stop Crockett's Theme: Crockett's Theme abspielen / stoppen
+  Play / stop Midnight Toolpath: Midnight Toolpath abspielen / stoppen
   Please enter a theme name: Bitte geben Sie einen Themennamen ein
   Please enter a valid port (1-65535).: Bitte geben Sie einen gültigen Port ein (1-65535).
   Please enter an IP address or hostname.: Bitte geben Sie eine IP-Adresse oder einen Hostnamen ein.
@@ -4553,6 +4553,7 @@ translations:
   Put the build plate back on the bed.: 'Druckplatte wieder auf das Bett legen.'
   Put the build plate back on, aligned, then retry.: 'Druckplatte ausgerichtet wieder auflegen, dann erneut versuchen.'
   Put the strand back into its lane so the unit loads it, then run the pass.: 'Stecken Sie den Strang wieder in seine Spur, damit die Einheit ihn lädt, und starten Sie dann den Durchgang.'
+  Put this preset back to its default filament?: "Dieses Preset auf sein Standard-Filament zurücksetzen?"
   QGL: QGL
   'QGL failed: {}': 'QGL fehlgeschlagen: {}'
   QGL may still be running — response timed out: QGL läuft möglicherweise noch — Zeitüberschreitung
@@ -5399,7 +5400,6 @@ translations:
   Sound Theme: Klangthema
   Sounds: Töne
   Source: Quelle
-  Space Debris mod by Markus 'Captain' Kaarlonen: Space Debris Mod von Markus 'Captain' Kaarlonen
   Spacious: Großzügig
   Spaghetti Detection: Spaghetti-Erkennung
   Spaghetti detected: Spaghetti erkannt
@@ -5674,6 +5674,7 @@ translations:
   Tab: 'Tab'
   Tag Parts: Bauteile markieren
   Take the PEI sheet off the heated bed, then tap Next. The toolheads probe the bare bed.: Nimm die PEI-Platte vom Heizbett und tippe dann auf Weiter. Die Werkzeugköpfe tasten das blanke Bett ab.
+  Take the build plate off first: 'Zuerst die Druckplatte vom Bett nehmen'
   Take the build plate off when the printer asks, then continue.: 'Druckplatte abnehmen, wenn der Drucker dazu auffordert, dann weitermachen.'
   Takes 3-5 min. Do not interrupt.: Dauert 3-5 Min. Nicht unterbrechen.
   Tangle prevention active: Verwicklungsschutz aktiv
@@ -6102,6 +6103,7 @@ translations:
   The print may have failed: 'Der Druck ist möglicherweise fehlgeschlagen'
   The print moved to {} but did not resume. Check {}, then press Resume.: 'Der Druck wurde auf {} verlegt, aber nicht fortgesetzt. {} prüfen, dann Fortsetzen drücken.'
   The print settings sent with the file could not be applied.: 'Die mit der Datei gesendeten Druckeinstellungen konnten nicht übernommen werden.'
+  'The print was not started: another screen opened first': 'Der Druck wurde nicht gestartet: Ein anderer Bildschirm wurde zuvor geöffnet'
   The print-start macro applies each material's saved tuner result, else the config's: 'Das Druckstart-Makro wendet das gespeicherte Tuning-Ergebnis jedes Materials an, sonst das der Konfiguration'
   The printable size in millimeters (X × Y × Z), from the axis limits in the printer's Klipper config.: 'Die druckbare Größe in Millimetern (X × Y × Z), aus den Achsgrenzen der Klipper-Konfiguration des Druckers.'
   The printer applied this value and keeps it for this tool.: 'Der Drucker hat diesen Wert übernommen und behält ihn für dieses Werkzeug.'
@@ -6409,6 +6411,7 @@ translations:
 
     Hyperlapse nimmt stattdessen Bilder in festen Zeitabständen auf.'
   This firmware can only switch slots by loading them: 'Diese Firmware kann Slots nur durch Laden wechseln'
+  'The filament system still reports an error: {}. Print anyway?': "Das Filamentsystem meldet weiterhin einen Fehler: {}. Trotzdem drucken?"
   The filament system went away: 'Das Filamentsystem ist nicht mehr verfügbar'
   The filament took too long to reach the feeder's sensor.: 'Das Filament brauchte zu lange bis zum Sensor der Zuführung.'
   The filament went into the toolhead past its feeder. Load it by hand.: "Das Filament wurde an der Zuführung vorbei in den Werkzeugkopf geschoben. Lade es von Hand."
@@ -7248,6 +7251,7 @@ translations:
   'bed: distance unknown': "Heizbett: Abstand unbekannt"
   'bed: distance unknown until the paper drags': "Heizbett: Abstand unbekannt, bis das Papier schleift"
   buffer|Neutral: Mittelstellung
+  build plate off: 'Druckplatte ab'
   bulge: "Wulst"
   busy: 'belegt'
   by: 'von'

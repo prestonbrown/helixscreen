@@ -260,12 +260,11 @@ TEST_CASE("print_lifecycle publishes the derived UI state and the previous one",
 
 TEST_CASE("A live preparing job keeps phase updates flowing while the printer is inactive",
           "[characterization][print][phase][preparing]") {
-    // Preparing used to be a sub-state of Moonraker PRINTING: every phase update
-    // after the first was dropped while print_active == 0. That is fine when all
-    // pre-print work happens inside PRINT_START, but a host-side pre-start block
-    // runs before the printer is handed the job at all, so print_stats still
-    // holds the previous job's terminal state for its whole duration. Without
-    // this, a commit-armed overlay freezes on the first phase.
+    // Preparing is not a sub-state of Moonraker PRINTING. A host-side pre-start
+    // block runs before the printer is handed the job at all, so print_stats holds
+    // the previous job's terminal state for its whole duration; dropping phase
+    // updates while print_active == 0 would freeze a commit-armed overlay on the
+    // first phase.
     PrinterState& state = fresh_state();
 
     auto phase = [&state]() {

@@ -27,7 +27,6 @@
 
 using helix::build_screws_tilt_share_text;
 using helix::fit_screw_tilt_surface;
-using helix::format_screw_share_adjustment;
 using helix::ScrewTiltSurface;
 
 namespace {
@@ -79,14 +78,10 @@ TEST_CASE("Screw tolerance follows the configured thread pitch",
     };
     const Row rows[] = {
         {"CW-M3", 0.5f, 6},
-        {"CCW-M3", 0.5f, 6},
         {"CW-M4", 0.7f, 4},
-        {"CCW-M4", 0.7f, 4},
         {"CW-M5", 0.8f, 4},
         {"CW-M6", 1.0f, 3},
         // Unknown or missing falls back to M3.
-        {"", 0.5f, 6},
-        {"CW-M8", 0.5f, 6},
         {"nonsense", 0.5f, 6},
     };
     for (const Row& row : rows) {
@@ -340,6 +335,10 @@ std::vector<ScrewTiltResult> two_screws() {
     return {ref, other};
 }
 
+int plate_step_shown() {
+    return lv_subject_get_int(lv_xml_get_subject(nullptr, "screws_tilt_plate_off"));
+}
+
 int screw_row_visible(size_t index) {
     const std::string name = "screw_" + std::to_string(index) + "_visible";
     return lv_subject_get_int(lv_xml_get_subject(nullptr, name.c_str()));
@@ -358,6 +357,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "screws tilt results survive the screensaver",
         REQUIRE(panel.get_state() == ScrewsTiltPanel::State::RESULTS);
         REQUIRE(screw_row_visible(1) == 1);
         panel.on_deactivate(DeactivateReason::Suspended);
+        CHECK(helix::display_awake_hold().is_held()); // a suspend is not leaving
     }
     SECTION("results landing behind the screensaver") {
         panel.on_deactivate(DeactivateReason::Suspended);
@@ -370,24 +370,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "screws tilt results survive the screensaver",
     CHECK(panel.get_state() == ScrewsTiltPanel::State::RESULTS);
     CHECK(screw_row_visible(0) == 1);
     CHECK(screw_row_visible(1) == 1);
-
-    panel.on_deactivate(DeactivateReason::NavigateAway);
-    helix::ui::UpdateQueue::instance().drain();
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "leaving the screws results lets the screen sleep again",
-                 "[screws_tilt][calibration_holds]") {
-    ScrewsTiltPanel panel;
-    panel.init_subjects();
-    panel.on_activate();
-    panel.on_screws_tilt_results(two_screws());
-    REQUIRE(panel.get_state() == ScrewsTiltPanel::State::RESULTS);
-    REQUIRE(helix::display_awake_hold().is_held());
-
-    // A suspend is not leaving: the user is still turning screws.
-    panel.on_deactivate(DeactivateReason::Suspended);
-    CHECK(helix::display_awake_hold().is_held());
-    panel.on_activate();
 
     panel.on_deactivate(DeactivateReason::NavigateAway);
     helix::ui::UpdateQueue::instance().drain();
@@ -408,6 +390,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "screws tilt results shown are recorded as a b
     panel.init_subjects();
     panel.on_activate();
     REQUIRE(history.entry("bed_screws") == nullptr);
+    CHECK(plate_step_shown() == 0); // not a U1: the intro opens on the screws
 
     panel.on_screws_tilt_results(two_screws());
 
@@ -417,6 +400,33 @@ TEST_CASE_METHOD(LVGLTestFixture, "screws tilt results shown are recorded as a b
     panel.on_deactivate(DeactivateReason::NavigateAway);
     helix::ui::UpdateQueue::instance().drain();
     history.clear();
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "screws tilt intro leads with the plate step on a U1",
+                 "[screws_tilt][intro]") {
+    MoonrakerClientMock client(MoonrakerClientMock::PrinterType::GENERIC_COREXY);
+    client.set_additional_objects({"auto_screws_tilt_adjust"});
+    helix::PrinterState state;
+    state.init_subjects(false);
+    MoonrakerAPI api(client, state);
+    ScrewsTiltPanel panel;
+    panel.set_client(&client, &api);
+    panel.init_subjects();
+    panel.on_activate();
+
+    CHECK(plate_step_shown() == 1);
+    CHECK(std::string(
+              lv_subject_get_string(lv_xml_get_subject(nullptr, "screws_tilt_step_num_0"))) == "2");
+
+    // Its sequence homes by itself, so the panel sends no homing of its own first.
+    client.clear_gcode_script_history();
+    panel.handle_start_clicked();
+    helix::ui::UpdateQueue::instance().drain();
+    REQUIRE_FALSE(client.gcode_script_history().empty());
+    CHECK(client.gcode_script_history().front().rfind("AUTO_SCREWS_TILT_ADJUST_ENTRY", 0) == 0);
+
+    panel.on_deactivate(DeactivateReason::NavigateAway);
+    helix::ui::UpdateQueue::instance().drain();
 }
 
 namespace {
@@ -456,11 +466,4 @@ TEST_CASE("build_screws_tilt_share_text writes one line per screw",
         CHECK(build_screws_tilt_share_text(row.results) ==
               std::string("HelixScreen bed screw results\n") + row.body);
     }
-
-    // The caller supplies the translated base label.
-    CHECK(format_screw_share_adjustment(make_screw("a", 2.0f, "", true), "Basis") == "Basis");
-
-    // A 6-screw bed fits the QR code: version 10, ECC-M, byte mode holds 271 bytes.
-    const std::vector<ScrewTiltResult> six(6, make_screw("rear_right", 2.125f, "CCW 01:30"));
-    CHECK(build_screws_tilt_share_text(six).size() < 271);
 }

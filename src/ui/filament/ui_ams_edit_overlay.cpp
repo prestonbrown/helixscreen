@@ -1242,13 +1242,13 @@ void AmsEditOverlay::handle_option_selected(int row, int index) {
         // "Browse catalog...": the full catalog picker. A pick
         // there seeds family, variant, brand and product in one step.
         if (!catalog_sheet_) {
-            catalog_sheet_ = std::make_unique<FilamentCatalogPickerModal>();
+            catalog_sheet_ = std::make_unique<FilamentCatalogPickerOverlay>();
         }
         catalog_sheet_->set_seed_vendor(
             option.favorites
                 ? std::optional<std::string>(FilamentCatalogSelector::favorites_vendor())
                 : std::nullopt);
-        catalog_sheet_->show(lv_screen_active(), sel_.family, firmware_materials(),
+        catalog_sheet_->open(lv_screen_active(), sel_.family, firmware_materials(),
                              [](const helix::printer::EffectiveFilament& ef) {
                                  get_ams_edit_overlay().apply_catalog_pick(ef);
                              });
@@ -4578,7 +4578,8 @@ bool AmsEditOverlay::show_outcome(const AfterSave& after, const SpoolSaveReport&
         set_save_state(kSaveIdle);
         // The callback already has the edit: close without firing it again.
         completion_fired_ = true;
-        helix::nav::go_back();
+        // By its root: another panel may cover it by now.
+        close();
         return false; // the toast over the next screen says how it went
     }
     if (!report.saved) {

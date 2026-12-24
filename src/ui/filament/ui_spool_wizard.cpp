@@ -4,7 +4,6 @@
 #include "ui_spool_wizard.h"
 
 #include "ui_callback_helpers.h"
-#include "ui_color_picker_modal.h"
 #include "ui_modal.h"
 #include "ui_nav.h"
 #include "ui_panel_common.h"
@@ -39,6 +38,7 @@
 #include <chrono>
 #include <cstdio>
 #include <unordered_map>
+#include <utility>
 
 #include "hv/json.hpp"
 
@@ -60,7 +60,6 @@ void set_spoolman_temp(nlohmann::json& data, const char* key, int min_val, int m
 
 // Constructor / Destructor
 
-// Out of line: ColorPickerModal is incomplete in the header.
 SpoolWizardOverlay::SpoolWizardOverlay() = default;
 
 SpoolWizardOverlay::~SpoolWizardOverlay() {
@@ -83,11 +82,6 @@ void SpoolWizardOverlay::init_subjects() {
         std::snprintf(step_label_buf_, sizeof(step_label_buf_), "%s", step_label().c_str());
         UI_MANAGED_SUBJECT_STRING(step_label_subject_, step_label_buf_, step_label_buf_,
                                   "spool_wizard_step_label", subjects_);
-
-        // Create Filament modal: missing-field highlights
-        UI_MANAGED_SUBJECT_INT(material_error_subject_, 0, "spool_wizard_material_error",
-                               subjects_);
-        UI_MANAGED_SUBJECT_INT(color_error_subject_, 0, "spool_wizard_color_error", subjects_);
 
         // Creating spinner state
         UI_MANAGED_SUBJECT_INT(creating_subject_, 0, "wizard_creating", subjects_);
@@ -121,10 +115,6 @@ void SpoolWizardOverlay::init_subjects() {
         UI_MANAGED_SUBJECT_INT(vendors_loading_subject_, 0, "spool_wizard_vendors_loading",
                                subjects_);
         UI_MANAGED_SUBJECT_INT(filaments_loading_subject_, 0, "spool_wizard_filaments_loading",
-                               subjects_);
-
-        // Can create vendor (form validation)
-        UI_MANAGED_SUBJECT_INT(can_create_vendor_subject_, 0, "spool_wizard_can_create_vendor",
                                subjects_);
 
         // SpoolmanDB search: whether this server has it, what the section
@@ -177,17 +167,8 @@ void SpoolWizardOverlay::register_callbacks() {
              spdlog::debug("[SpoolWizard] Vendor selected, index={}", index);
              get_global_spool_wizard().select_vendor(index);
          }},
-        {"on_wizard_show_create_vendor_modal",
-         [](lv_event_t*) { get_global_spool_wizard().show_create_vendor_modal(); }},
-        {"on_wizard_cancel_create_vendor",
-         [](lv_event_t*) {
-             spdlog::debug("[SpoolWizard] Cancel create vendor");
-             auto& wiz = get_global_spool_wizard();
-             if (wiz.create_vendor_dialog_) {
-                 Modal::hide(wiz.create_vendor_dialog_);
-                 wiz.create_vendor_dialog_ = nullptr;
-             }
-         }},
+        {"on_wizard_show_create_vendor",
+         [](lv_event_t*) { get_global_spool_wizard().show_create_vendor_panel(); }},
         {"on_wizard_vendor_search_changed",
          [](lv_event_t*) { get_global_spool_wizard().on_search_key(); }},
         {"on_wizard_catalog_result_selected",
@@ -195,24 +176,6 @@ void SpoolWizardOverlay::register_callbacks() {
              const char* index = static_cast<const char*>(lv_event_get_user_data(e));
              get_global_spool_wizard().select_catalog_result(index ? std::atoi(index) : -1);
          }},
-        {"on_wizard_new_vendor_name_changed",
-         [](lv_event_t* e) {
-             lv_obj_t* ta = static_cast<lv_obj_t*>(lv_event_get_target(e));
-             const char* text = lv_textarea_get_text(ta);
-             spdlog::debug("[SpoolWizard] New vendor name: '{}'", text ? text : "");
-             auto& wiz = get_global_spool_wizard();
-             wiz.set_new_vendor(text ? text : "", wiz.new_vendor_url_);
-         }},
-        {"on_wizard_new_vendor_url_changed",
-         [](lv_event_t* e) {
-             lv_obj_t* ta = static_cast<lv_obj_t*>(lv_event_get_target(e));
-             const char* text = lv_textarea_get_text(ta);
-             spdlog::debug("[SpoolWizard] New vendor URL: '{}'", text ? text : "");
-             auto& wiz = get_global_spool_wizard();
-             wiz.set_new_vendor(wiz.new_vendor_name_, text ? text : "");
-         }},
-        {"on_wizard_confirm_create_vendor",
-         [](lv_event_t*) { get_global_spool_wizard().confirm_create_vendor(); }},
         {"on_wizard_filament_selected",
          [](lv_event_t* e) {
              lv_obj_t* target = static_cast<lv_obj_t*>(lv_event_get_target(e));
@@ -221,92 +184,8 @@ void SpoolWizardOverlay::register_callbacks() {
              spdlog::debug("[SpoolWizard] Filament selected, index={}", index);
              get_global_spool_wizard().select_filament(index);
          }},
-        {"on_wizard_show_create_filament_modal",
-         [](lv_event_t*) { get_global_spool_wizard().show_create_filament_modal(); }},
-        {"on_wizard_cancel_create_filament",
-         [](lv_event_t*) {
-             spdlog::debug("[SpoolWizard] Cancel create filament");
-             auto& wiz = get_global_spool_wizard();
-             wiz.creating_new_filament_ = false;
-             if (wiz.create_filament_dialog_) {
-                 Modal::hide(wiz.create_filament_dialog_);
-                 wiz.create_filament_dialog_ = nullptr;
-             }
-         }},
-        {"on_wizard_material_changed",
-         [](lv_event_t* e) {
-             lv_obj_t* dropdown = static_cast<lv_obj_t*>(lv_event_get_target(e));
-             char buf[64] = {};
-             lv_dropdown_get_selected_str(dropdown, buf, sizeof(buf));
-             spdlog::debug("[SpoolWizard] Material changed: '{}'", buf);
-             get_global_spool_wizard().set_new_filament_material(buf);
-         }},
-        {"on_wizard_new_filament_name_changed",
-         [](lv_event_t* e) {
-             lv_obj_t* ta = static_cast<lv_obj_t*>(lv_event_get_target(e));
-             const char* text = lv_textarea_get_text(ta);
-             spdlog::debug("[SpoolWizard] New filament name: '{}'", text ? text : "");
-             auto& wiz = get_global_spool_wizard();
-             wiz.new_filament_name_ = text ? text : "";
-         }},
-        {"on_wizard_pick_filament_color",
-         [](lv_event_t*) { get_global_spool_wizard().pick_filament_color(); }},
-        {"on_wizard_nozzle_temp_changed",
-         [](lv_event_t* e) {
-             lv_obj_t* ta = static_cast<lv_obj_t*>(lv_event_get_target(e));
-             // The field holds the display unit; the filament stores Celsius.
-             const char* text = lv_textarea_get_text(ta);
-             int val =
-                 (text && text[0]) ? helix::units::display_temp_to_celsius(std::atoi(text)) : 0;
-             auto& wiz = get_global_spool_wizard();
-
-             // Determine if this is min or max based on widget name
-             const char* name = lv_obj_get_name(ta);
-             if (name && std::string_view(name) == "nozzle_temp_min") {
-                 wiz.new_filament_nozzle_min_ = val;
-             } else {
-                 wiz.new_filament_nozzle_max_ = val;
-             }
-
-             spdlog::debug("[SpoolWizard] Nozzle temp changed: {}-{}", wiz.new_filament_nozzle_min_,
-                           wiz.new_filament_nozzle_max_);
-         }},
-        {"on_wizard_bed_temp_changed",
-         [](lv_event_t* e) {
-             lv_obj_t* ta = static_cast<lv_obj_t*>(lv_event_get_target(e));
-             const char* text = lv_textarea_get_text(ta);
-             int val =
-                 (text && text[0]) ? helix::units::display_temp_to_celsius(std::atoi(text)) : 0;
-             auto& wiz = get_global_spool_wizard();
-
-             const char* name = lv_obj_get_name(ta);
-             if (name && std::string_view(name) == "bed_temp_min") {
-                 wiz.new_filament_bed_min_ = val;
-             } else {
-                 wiz.new_filament_bed_max_ = val;
-             }
-
-             spdlog::debug("[SpoolWizard] Bed temp changed: {}-{}", wiz.new_filament_bed_min_,
-                           wiz.new_filament_bed_max_);
-         }},
-        {"on_wizard_filament_weight_changed",
-         [](lv_event_t* e) {
-             lv_obj_t* ta = static_cast<lv_obj_t*>(lv_event_get_target(e));
-             const char* text = lv_textarea_get_text(ta);
-             auto& wiz = get_global_spool_wizard();
-             wiz.new_filament_weight_ = text ? std::atof(text) : 0;
-             spdlog::debug("[SpoolWizard] Filament weight: {:.0f}g", wiz.new_filament_weight_);
-         }},
-        {"on_wizard_spool_weight_changed",
-         [](lv_event_t* e) {
-             lv_obj_t* ta = static_cast<lv_obj_t*>(lv_event_get_target(e));
-             const char* text = lv_textarea_get_text(ta);
-             auto& wiz = get_global_spool_wizard();
-             wiz.new_filament_spool_weight_ = text ? std::atof(text) : 0;
-             spdlog::debug("[SpoolWizard] Spool weight: {:.0f}g", wiz.new_filament_spool_weight_);
-         }},
-        {"on_wizard_confirm_create_filament",
-         [](lv_event_t*) { get_global_spool_wizard().confirm_create_filament(); }},
+        {"on_wizard_show_create_filament",
+         [](lv_event_t*) { get_global_spool_wizard().show_create_filament_panel(); }},
         {"on_wizard_remaining_weight_changed",
          [](lv_event_t* e) {
              lv_obj_t* ta = static_cast<lv_obj_t*>(lv_event_get_target(e));
@@ -345,16 +224,27 @@ void SpoolWizardOverlay::register_callbacks() {
 
 // Lifecycle Hooks
 
+void SpoolWizardOverlay::before_show() {
+    // A flag left by a form panel that was swept away with this wizard (a navigation bar tap,
+    // a lost connection) must not carry the old entries into this open.
+    child_panel_open_ = false;
+    takes_answers_ = true;
+    ++session_;
+}
+
 void SpoolWizardOverlay::on_activate() {
     OverlayBase::on_activate();
     spdlog::debug("[{}] on_activate()", get_name());
 
-    // A wake resumes the half-filled wizard on the step it showed.
-    if (take_wake()) {
+    // A wake, or a form panel closing over the wizard, resumes the half-filled wizard on
+    // the step it showed.
+    if (take_wake() || std::exchange(child_panel_open_, false)) {
         return;
     }
 
-    // Reset ALL wizard state for a fresh session
+    // Reset ALL wizard state for a fresh session; answers asked for before it are stale.
+    takes_answers_ = true;
+    ++session_;
     reset_state();
 
     // Reset wizard to step 0
@@ -368,29 +258,20 @@ void SpoolWizardOverlay::on_activate() {
 void SpoolWizardOverlay::on_deactivating(DeactivateReason reason) {
     spdlog::debug("[{}] on_deactivating({})", get_name(), deactivate_reason_name(reason));
 
-    // Behind the screensaver the wizard keeps its search and its open create
-    // dialogs: nothing here draws on its own, and the user comes back to them.
-    if (reason == DeactivateReason::Suspended) {
+    // Behind the screensaver, or under a form panel it opened, the wizard keeps its search
+    // and its entries: nothing here draws on its own, and the user comes back to them.
+    if (reason == DeactivateReason::Suspended ||
+        (reason == DeactivateReason::NavigateAway && child_panel_open_)) {
         return;
     }
+    child_panel_open_ = false;
+    takes_answers_ = false;
 
     // A search answering after the wizard closed has nothing to show.
     cancel_search_timer();
     catalog_.invalidate();
     catalog_in_flight_ = false;
     catalog_has_pending_ = false;
-
-    // Close create vendor modal if open
-    if (create_vendor_dialog_) {
-        Modal::hide(create_vendor_dialog_);
-        create_vendor_dialog_ = nullptr;
-    }
-
-    // Close create filament modal if open
-    if (create_filament_dialog_) {
-        Modal::hide(create_filament_dialog_);
-        create_filament_dialog_ = nullptr;
-    }
 }
 
 void SpoolWizardOverlay::reset_state() {
@@ -405,18 +286,6 @@ void SpoolWizardOverlay::reset_state() {
     // Filament state
     all_filaments_.clear();
     selected_filament_ = {};
-    creating_new_filament_ = false;
-    new_filament_name_.clear();
-    new_filament_material_.clear();
-    new_filament_color_hex_.clear();
-    new_filament_color_name_.clear();
-    new_filament_nozzle_min_ = 0;
-    new_filament_nozzle_max_ = 0;
-    new_filament_bed_min_ = 0;
-    new_filament_bed_max_ = 0;
-    new_filament_density_ = 0;
-    new_filament_weight_ = 0;
-    new_filament_spool_weight_ = 0;
 
     // Spool details state
     spool_remaining_weight_ = 0;
@@ -447,7 +316,6 @@ void SpoolWizardOverlay::reset_state() {
         lv_subject_set_int(&show_create_filament_subject_, 0);
         lv_subject_set_int(&vendor_count_subject_, -1);
         lv_subject_set_int(&filament_count_subject_, -1);
-        lv_subject_set_int(&can_create_vendor_subject_, 0);
         lv_subject_set_int(&catalog_state_subject_, 0);
         lv_subject_set_int(&catalog_count_subject_, 0);
     }
@@ -549,8 +417,8 @@ void SpoolWizardOverlay::on_create_requested() {
         // Vendor is new — create it first, then filament, then spool
         create_vendor_then_filament_then_spool();
     } else if (selected_filament_.server_id < 0) {
-        // Vendor exists, filament is new — create filament, then spool
-        create_filament_then_spool(selected_vendor_.server_id);
+        // Vendor exists; the filament may too, under the name Spoolman stores
+        reuse_or_create_filament_then_spool(selected_vendor_.server_id);
     } else {
         // Both exist — create spool directly
         create_spool(selected_filament_.server_id);
@@ -688,6 +556,36 @@ SpoolWizardOverlay::existing_filament_for(const std::vector<FilamentInfo>& filam
                                                   filed["material"].get<std::string>(), colors);
 }
 
+void SpoolWizardOverlay::reuse_or_create_filament_then_spool(int vendor_id) {
+    helix::IMoonrakerAPI* api = get_moonraker_api();
+    if (!api) {
+        on_creation_error(lv_tr("No API connection"));
+        return;
+    }
+    // The wizard's list names a filament the way it is shown ("Jet Black PLA"), so a typed
+    // "Jet Black" is only recognized against the stored names.
+    api->spoolman().get_spoolman_filaments(
+        vendor_id,
+        lifetime_.bg_cb("SpoolWizard::reuse_filament_ok",
+                        [this, vendor_id](const std::vector<FilamentInfo>& filaments) {
+                            if (const FilamentInfo* f = existing_filament_for(
+                                    filaments, selected_filament_, vendor_id)) {
+                                spdlog::info("[{}] Reusing filament id={}", get_name(), f->id);
+                                selected_filament_.server_id = f->id;
+                                create_spool(f->id);
+                                return;
+                            }
+                            create_filament_then_spool(vendor_id);
+                        }),
+        lifetime_.bg_cb("SpoolWizard::reuse_filament_error",
+                        [this, vendor_id](const MoonrakerError& err) {
+                            spdlog::warn("[{}] Could not list the vendor's filaments ({}); "
+                                         "creating a new one",
+                                         get_name(), err.message);
+                            create_filament_then_spool(vendor_id);
+                        }));
+}
+
 void SpoolWizardOverlay::create_filament_then_spool(int vendor_id) {
     helix::IMoonrakerAPI* api = get_moonraker_api();
     if (!api) {
@@ -769,8 +667,8 @@ void SpoolWizardOverlay::on_creation_success(const SpoolInfo& spool) {
         completion_callback_();
     }
 
-    // Close the wizard overlay
-    helix::nav::go_back();
+    // The answer can land while another panel covers the wizard: close this one.
+    close();
 }
 
 void SpoolWizardOverlay::on_creation_error(const std::string& message, int rollback_vendor_id,
@@ -857,6 +755,44 @@ SpoolWizardOverlay::filter_vendor_list(const std::vector<VendorEntry>& vendors,
     return result;
 }
 
+void SpoolWizardOverlay::merge_server_vendors(const std::vector<VendorEntry>& server_vendors) {
+    // A vendor typed in "+ New" before the list arrived stays, unless the server has it too:
+    // then the server's one is used, so Create cannot make a second.
+    std::vector<VendorEntry> merged = sorted_vendors(server_vendors);
+    for (const auto& local : all_vendors_) {
+        if (local.from_server) {
+            continue;
+        }
+        const std::string lower = helix::text_io::to_lower(local.name);
+        const auto same = std::find_if(merged.begin(), merged.end(), [&](const VendorEntry& v) {
+            return helix::text_io::to_lower(v.name) == lower;
+        });
+        if (same != merged.end()) {
+            if (helix::text_io::to_lower(selected_vendor_.name) == lower &&
+                selected_vendor_.server_id < 0) {
+                selected_vendor_ = *same;
+                new_vendor_name_.clear();
+                new_vendor_url_.clear();
+            }
+        } else {
+            merged.push_back(local);
+        }
+    }
+    std::sort(merged.begin(), merged.end(), [](const VendorEntry& a, const VendorEntry& b) {
+        return helix::text_io::to_lower(a.name) < helix::text_io::to_lower(b.name);
+    });
+    all_vendors_ = std::move(merged);
+    filtered_vendors_ = filter_vendor_list(all_vendors_, vendor_search_query_);
+
+    if (subjects_initialized_) {
+        lv_subject_set_int(&vendors_loading_subject_, 0);
+        lv_subject_set_int(&vendor_count_subject_, static_cast<int32_t>(filtered_vendors_.size()));
+    }
+
+    populate_vendor_list();
+    spdlog::info("[SpoolWizard] Loaded {} vendors", all_vendors_.size());
+}
+
 void SpoolWizardOverlay::load_vendors() {
     spdlog::debug("[{}] Loading vendors", get_name());
 
@@ -890,20 +826,14 @@ void SpoolWizardOverlay::load_vendors() {
     // Captures a lifetime token rather than touching `this->lifetime_`
     // off-thread (#707 TOCTOU); the deferred body is skipped outright if the
     // overlay was deactivated in the meantime.
-    auto apply = [this, tok = lifetime_.token()](std::vector<VendorEntry> server_vendors) {
+    auto apply = [this, tok = object_lifetime_.token(),
+                  gen = session_](std::vector<VendorEntry> server_vendors) {
         tok.defer("SpoolWizard::load_vendors_apply",
-                  [this, server_vendors = std::move(server_vendors)]() {
-                      all_vendors_ = sorted_vendors(server_vendors);
-                      filtered_vendors_ = filter_vendor_list(all_vendors_, vendor_search_query_);
-
-                      if (subjects_initialized_) {
-                          lv_subject_set_int(&vendors_loading_subject_, 0);
-                          lv_subject_set_int(&vendor_count_subject_,
-                                             static_cast<int32_t>(filtered_vendors_.size()));
+                  [this, gen, server_vendors = std::move(server_vendors)]() {
+                      if (gen != session_ || !takes_answers_) {
+                          return;
                       }
-
-                      populate_vendor_list();
-                      spdlog::info("[SpoolWizard] Loaded {} vendors", all_vendors_.size());
+                      merge_server_vendors(server_vendors);
                   });
     };
 
@@ -980,19 +910,6 @@ void SpoolWizardOverlay::publish_vendor_selection() {
     }
 }
 
-void SpoolWizardOverlay::set_new_vendor(const std::string& name, const std::string& url) {
-    new_vendor_name_ = name.substr(0, kMaxVendorNameLen);
-    new_vendor_url_ = url.substr(0, kMaxVendorUrlLen);
-
-    bool valid = !helix::text_io::trim(new_vendor_name_).empty();
-
-    if (subjects_initialized_) {
-        lv_subject_set_int(&can_create_vendor_subject_, valid ? 1 : 0);
-    }
-
-    spdlog::debug("[{}] New vendor name='{}' url='{}' valid={}", get_name(), name, url, valid);
-}
-
 void SpoolWizardOverlay::populate_vendor_list() {
     if (!overlay_root_) {
         spdlog::trace("[{}] populate_vendor_list: no overlay_root_, skipping UI", get_name());
@@ -1031,37 +948,26 @@ void SpoolWizardOverlay::populate_vendor_list() {
 
 // Vendor Step Handlers
 
-void SpoolWizardOverlay::show_create_vendor_modal() {
-    spdlog::debug("[SpoolWizard] Show create vendor modal");
-
-    new_vendor_name_.clear();
-    new_vendor_url_.clear();
-    if (subjects_initialized_) {
-        lv_subject_set_int(&can_create_vendor_subject_, 0);
-    }
-
-    create_vendor_dialog_ = helix::ui::ComponentModal::show_owned("create_vendor_modal");
-
-    if (create_vendor_dialog_) {
-        // Register keyboards for text inputs
-        lv_obj_t* name_input = lv_obj_find_by_name(create_vendor_dialog_, "new_vendor_name");
-        if (name_input) {
-            helix::ui::modal_register_keyboard(create_vendor_dialog_, name_input);
-        }
-        lv_obj_t* url_input = lv_obj_find_by_name(create_vendor_dialog_, "new_vendor_url");
-        if (url_input) {
-            helix::ui::modal_register_keyboard(create_vendor_dialog_, url_input);
-        }
+void SpoolWizardOverlay::show_create_vendor_panel() {
+    spdlog::debug("[SpoolWizard] Show create vendor panel");
+    // The wizard keeps its steps and entries while the panel is over it.
+    child_panel_open_ = true;
+    const bool shown = vendor_panel_.open(lv_obj_get_screen(overlay_root_),
+                                          [this](const std::string& name, const std::string& url) {
+                                              return add_new_vendor(name, url);
+                                          });
+    if (!shown) {
+        child_panel_open_ = false;
     }
 }
 
-void SpoolWizardOverlay::confirm_create_vendor() {
-    spdlog::debug("[SpoolWizard] Confirm create vendor");
+bool SpoolWizardOverlay::add_new_vendor(const std::string& typed_name, const std::string& url) {
+    spdlog::debug("[SpoolWizard] Add new vendor");
 
-    std::string name(helix::text_io::trim(new_vendor_name_));
+    std::string name(helix::text_io::trim(typed_name.substr(0, kMaxVendorNameLen)));
     if (name.empty()) {
         spdlog::warn("[SpoolWizard] Cannot create vendor with empty name");
-        return;
+        return false;
     }
 
     // Check for duplicate vendor name (case-insensitive)
@@ -1070,15 +976,12 @@ void SpoolWizardOverlay::confirm_create_vendor() {
         if (helix::text_io::to_lower(v.name) == name_lower) {
             spdlog::warn("[SpoolWizard] Duplicate vendor name: '{}'", name);
             ToastManager::instance().show(ToastSeverity::WARNING, lv_tr("Vendor already exists"));
-            return;
+            return false;
         }
     }
 
-    // Close the modal first (before touching the list, to avoid focus/scroll side effects)
-    if (create_vendor_dialog_) {
-        Modal::hide(create_vendor_dialog_);
-        create_vendor_dialog_ = nullptr;
-    }
+    new_vendor_name_ = name;
+    new_vendor_url_ = url.substr(0, kMaxVendorUrlLen);
 
     // Set as selected vendor with server_id = -1 (will be created on final submit)
     VendorEntry new_vendor = {name, -1, false};
@@ -1131,9 +1034,45 @@ void SpoolWizardOverlay::confirm_create_vendor() {
 
     set_can_proceed(true);
     spdlog::info("[SpoolWizard] New vendor '{}' confirmed (will be created on submit)", name);
+    return true;
 }
 
 // Filament Step Logic
+
+void SpoolWizardOverlay::drop_local_duplicates_of_server_filaments() {
+    // A filament typed in "+ New" before the list arrived stays, unless the server has the
+    // same material, name and color: then the server's one is used, so Create cannot make a
+    // second. Another color under the same name is a different filament: both stay.
+    const auto key = [](const FilamentEntry& f) {
+        std::string_view color = helix::text_io::trim(f.color_hex);
+        if (!color.empty() && color.front() == '#') {
+            color.remove_prefix(1);
+        }
+        return helix::text_io::to_lower(f.material) + '\n' +
+               helix::text_io::to_lower(std::string(helix::text_io::trim(f.name))) + '\n' +
+               helix::text_io::to_lower(std::string(color));
+    };
+    std::vector<FilamentEntry> kept;
+    for (const auto& f : all_filaments_) {
+        if (f.from_server) {
+            kept.push_back(f);
+        }
+    }
+    for (const auto& local : all_filaments_) {
+        if (local.from_server) {
+            continue;
+        }
+        const auto same = std::find_if(kept.begin(), kept.end(), [&](const FilamentEntry& f) {
+            return f.from_server && key(f) == key(local);
+        });
+        if (same == kept.end()) {
+            kept.push_back(local);
+        } else if (selected_filament_.server_id < 0 && key(selected_filament_) == key(local)) {
+            selected_filament_ = *same;
+        }
+    }
+    all_filaments_ = std::move(kept);
+}
 
 void SpoolWizardOverlay::load_filaments() {
     spdlog::debug("[{}] Loading filaments for vendor '{}' (server_id={})", get_name(),
@@ -1142,18 +1081,6 @@ void SpoolWizardOverlay::load_filaments() {
     // Reset filament state
     all_filaments_.clear();
     selected_filament_ = {};
-    creating_new_filament_ = false;
-    new_filament_name_.clear();
-    new_filament_material_.clear();
-    new_filament_color_hex_.clear();
-    new_filament_color_name_.clear();
-    new_filament_nozzle_min_ = 0;
-    new_filament_nozzle_max_ = 0;
-    new_filament_bed_min_ = 0;
-    new_filament_bed_max_ = 0;
-    new_filament_density_ = 0;
-    new_filament_weight_ = 0;
-    new_filament_spool_weight_ = 0;
 
     if (subjects_initialized_) {
         lv_subject_set_int(&filament_count_subject_, -1);
@@ -1193,51 +1120,53 @@ void SpoolWizardOverlay::load_filaments() {
     int vendor_id = selected_vendor_.server_id;
     api->spoolman().get_spoolman_filaments(
         vendor_id,
-        lifetime_.bg_cb("SpoolWizard::load_filaments_apply",
-                        [this, vendor_id](const std::vector<FilamentInfo>& server_list) {
-                            // Convert FilamentInfo -> FilamentEntry
-                            for (const auto& fi : server_list) {
-                                FilamentEntry entry;
-                                entry.name = fi.display_name();
-                                entry.material = fi.material;
-                                entry.color_hex = fi.color_hex;
-                                // See to_entry(): a filament name is not a colour name.
-                                entry.server_id = fi.id;
-                                entry.vendor_id = fi.vendor_id;
-                                entry.density = fi.density;
-                                entry.diameter = fi.diameter;
-                                entry.weight = fi.weight;
-                                entry.spool_weight = fi.spool_weight;
-                                entry.nozzle_temp_min = fi.nozzle_temp_min;
-                                entry.nozzle_temp_max = fi.nozzle_temp_max;
-                                entry.bed_temp_min = fi.bed_temp_min;
-                                entry.bed_temp_max = fi.bed_temp_max;
-                                entry.from_server = true;
-                                all_filaments_.push_back(entry);
-                            }
+        session_cb("SpoolWizard::load_filaments_apply",
+                   [this, vendor_id](const std::vector<FilamentInfo>& server_list) {
+                       // Convert FilamentInfo -> FilamentEntry
+                       for (const auto& fi : server_list) {
+                           FilamentEntry entry;
+                           entry.name = fi.display_name();
+                           entry.material = fi.material;
+                           entry.color_hex = fi.color_hex;
+                           // See to_entry(): a filament name is not a colour name.
+                           entry.server_id = fi.id;
+                           entry.vendor_id = fi.vendor_id;
+                           entry.density = fi.density;
+                           entry.diameter = fi.diameter;
+                           entry.weight = fi.weight;
+                           entry.spool_weight = fi.spool_weight;
+                           entry.nozzle_temp_min = fi.nozzle_temp_min;
+                           entry.nozzle_temp_max = fi.nozzle_temp_max;
+                           entry.bed_temp_min = fi.bed_temp_min;
+                           entry.bed_temp_max = fi.bed_temp_max;
+                           entry.from_server = true;
+                           all_filaments_.push_back(entry);
+                       }
 
-                            // Sort by material then name
-                            std::sort(all_filaments_.begin(), all_filaments_.end(),
-                                      [](const FilamentEntry& a, const FilamentEntry& b) {
-                                          std::string a_mat = helix::text_io::to_lower(a.material);
-                                          std::string b_mat = helix::text_io::to_lower(b.material);
-                                          if (a_mat != b_mat)
-                                              return a_mat < b_mat;
-                                          return helix::text_io::to_lower(a.name) <
-                                                 helix::text_io::to_lower(b.name);
-                                      });
+                       drop_local_duplicates_of_server_filaments();
 
-                            if (subjects_initialized_) {
-                                lv_subject_set_int(&filaments_loading_subject_, 0);
-                                lv_subject_set_int(&filament_count_subject_,
-                                                   static_cast<int32_t>(all_filaments_.size()));
-                            }
+                       // Sort by material then name
+                       std::sort(all_filaments_.begin(), all_filaments_.end(),
+                                 [](const FilamentEntry& a, const FilamentEntry& b) {
+                                     std::string a_mat = helix::text_io::to_lower(a.material);
+                                     std::string b_mat = helix::text_io::to_lower(b.material);
+                                     if (a_mat != b_mat)
+                                         return a_mat < b_mat;
+                                     return helix::text_io::to_lower(a.name) <
+                                            helix::text_io::to_lower(b.name);
+                                 });
 
-                            populate_filament_list();
-                            spdlog::info("[SpoolWizard] Loaded {} filaments for vendor_id {}",
-                                         all_filaments_.size(), vendor_id);
-                        }),
-        lifetime_.bg_cb("SpoolWizard::load_filaments_error", [this](const MoonrakerError& err) {
+                       if (subjects_initialized_) {
+                           lv_subject_set_int(&filaments_loading_subject_, 0);
+                           lv_subject_set_int(&filament_count_subject_,
+                                              static_cast<int32_t>(all_filaments_.size()));
+                       }
+
+                       populate_filament_list();
+                       spdlog::info("[SpoolWizard] Loaded {} filaments for vendor_id {}",
+                                    all_filaments_.size(), vendor_id);
+                   }),
+        session_cb("SpoolWizard::load_filaments_error", [this](const MoonrakerError& err) {
             spdlog::warn("[SpoolWizard] Failed to fetch filaments: {}", err.message);
             if (cleanup_called())
                 return;
@@ -1256,7 +1185,6 @@ void SpoolWizardOverlay::select_filament(int index) {
     }
 
     selected_filament_ = all_filaments_[static_cast<size_t>(index)];
-    creating_new_filament_ = false;
 
     spdlog::info("[{}] Selected filament: '{}' {} (server_id={})", get_name(),
                  selected_filament_.name, selected_filament_.material,
@@ -1287,77 +1215,6 @@ void SpoolWizardOverlay::publish_filament_summary() {
         std::snprintf(summary_filament_buf_, sizeof(summary_filament_buf_), "%s", summary.c_str());
         lv_subject_set_string(&summary_filament_subject_, summary_filament_buf_);
     }
-}
-
-void SpoolWizardOverlay::set_new_filament_material(const std::string& material) {
-    new_filament_material_ = material;
-
-    // Look up material in the static filament database for auto-fill
-    auto mat_info = filament::find_material(material);
-    if (mat_info.has_value()) {
-        new_filament_nozzle_min_ = mat_info->nozzle_min;
-        new_filament_nozzle_max_ = mat_info->nozzle_max;
-        new_filament_bed_min_ = mat_info->bed_temp;
-        new_filament_bed_max_ = mat_info->bed_temp;
-        new_filament_density_ = static_cast<double>(mat_info->density_g_cm3);
-
-        spdlog::debug("[{}] Auto-filled temps for {}: nozzle {}-{}, bed {}, density {:.2f}",
-                      get_name(), material, new_filament_nozzle_min_, new_filament_nozzle_max_,
-                      new_filament_bed_min_, new_filament_density_);
-
-        lv_obj_t* search_root = create_filament_dialog_ ? create_filament_dialog_ : overlay_root_;
-        if (search_root) {
-            lv_obj_t* nozzle_min = lv_obj_find_by_name(search_root, "nozzle_temp_min");
-            lv_obj_t* nozzle_max = lv_obj_find_by_name(search_root, "nozzle_temp_max");
-            lv_obj_t* bed_min = lv_obj_find_by_name(search_root, "bed_temp_min");
-            lv_obj_t* bed_max = lv_obj_find_by_name(search_root, "bed_temp_max");
-
-            char buf[16];
-            if (nozzle_min) {
-                std::snprintf(buf, sizeof(buf), "%d",
-                              helix::units::to_display_temp_whole(new_filament_nozzle_min_));
-                lv_textarea_set_text(nozzle_min, buf);
-            }
-            if (nozzle_max) {
-                std::snprintf(buf, sizeof(buf), "%d",
-                              helix::units::to_display_temp_whole(new_filament_nozzle_max_));
-                lv_textarea_set_text(nozzle_max, buf);
-            }
-            if (bed_min) {
-                std::snprintf(buf, sizeof(buf), "%d",
-                              helix::units::to_display_temp_whole(new_filament_bed_min_));
-                lv_textarea_set_text(bed_min, buf);
-            }
-            if (bed_max) {
-                std::snprintf(buf, sizeof(buf), "%d",
-                              helix::units::to_display_temp_whole(new_filament_bed_max_));
-                lv_textarea_set_text(bed_max, buf);
-            }
-        }
-    } else {
-        spdlog::debug("[{}] Material '{}' not found in database, no auto-fill", get_name(),
-                      material);
-    }
-
-    update_new_filament_can_proceed();
-}
-
-void SpoolWizardOverlay::set_new_filament_color(const std::string& hex, const std::string& name) {
-    new_filament_color_hex_ = hex;
-    new_filament_color_name_ = name;
-
-    spdlog::debug("[{}] New filament color: #{} ({})", get_name(), hex, name);
-
-    lv_obj_t* search_root = create_filament_dialog_ ? create_filament_dialog_ : overlay_root_;
-    if (search_root && !hex.empty()) {
-        lv_obj_t* swatch = lv_obj_find_by_name(search_root, "filament_color_swatch");
-        auto rgb = helix::parse_hex_color(hex);
-        if (swatch && rgb) {
-            helix::ui::apply_swatch_color(swatch, *rgb, "");
-        }
-    }
-
-    update_new_filament_can_proceed();
 }
 
 void SpoolWizardOverlay::populate_filament_list() {
@@ -1411,186 +1268,66 @@ void SpoolWizardOverlay::populate_filament_list() {
     spdlog::debug("[{}] Populated {} filament rows", get_name(), all_filaments_.size());
 }
 
-void SpoolWizardOverlay::update_new_filament_can_proceed() {
-    // Material + color are required for a new filament
-    bool valid = !new_filament_material_.empty() && !new_filament_color_hex_.empty();
-
-    if (valid && creating_new_filament_) {
-        set_can_proceed(true);
-    }
-
-    spdlog::debug("[{}] New filament can_proceed: material='{}' color='{}' valid={}", get_name(),
-                  new_filament_material_, new_filament_color_hex_, valid);
-}
-
 // Filament Step Handlers
 
-void SpoolWizardOverlay::show_create_filament_modal() {
-    spdlog::debug("[SpoolWizard] Show create filament modal");
-
-    // Clear previous filament input state, default material to first in database
-    new_filament_name_.clear();
-    const auto table = filament::materials();
-    new_filament_material_ = table->empty() ? "PLA" : table->front().name;
-    new_filament_color_hex_.clear();
-    new_filament_color_name_.clear();
-    new_filament_nozzle_min_ = 0;
-    new_filament_nozzle_max_ = 0;
-    new_filament_bed_min_ = 0;
-    new_filament_bed_max_ = 0;
-    new_filament_density_ = 0;
-    new_filament_weight_ = 0;
-    new_filament_spool_weight_ = 0;
-    creating_new_filament_ = true;
-
-    // Clear previous selection so can_proceed is false until form is confirmed
-    selected_filament_ = {};
-    set_can_proceed(false);
-
-    lv_subject_set_int(&material_error_subject_, 0);
-    lv_subject_set_int(&color_error_subject_, 0);
-    create_filament_dialog_ = helix::ui::ComponentModal::show_owned("create_filament_modal");
-
-    if (create_filament_dialog_) {
-        // Register keyboards for text inputs
-        lv_obj_t* name_input = lv_obj_find_by_name(create_filament_dialog_, "new_filament_name");
-        if (name_input) {
-            helix::ui::modal_register_keyboard(create_filament_dialog_, name_input);
-        }
-        lv_obj_t* nozzle_min = lv_obj_find_by_name(create_filament_dialog_, "nozzle_temp_min");
-        if (nozzle_min) {
-            helix::ui::modal_register_keyboard(create_filament_dialog_, nozzle_min);
-        }
-        lv_obj_t* nozzle_max = lv_obj_find_by_name(create_filament_dialog_, "nozzle_temp_max");
-        if (nozzle_max) {
-            helix::ui::modal_register_keyboard(create_filament_dialog_, nozzle_max);
-        }
-        lv_obj_t* bed_min = lv_obj_find_by_name(create_filament_dialog_, "bed_temp_min");
-        if (bed_min) {
-            helix::ui::modal_register_keyboard(create_filament_dialog_, bed_min);
-        }
-        lv_obj_t* bed_max = lv_obj_find_by_name(create_filament_dialog_, "bed_temp_max");
-        if (bed_max) {
-            helix::ui::modal_register_keyboard(create_filament_dialog_, bed_max);
-        }
-        lv_obj_t* weight = lv_obj_find_by_name(create_filament_dialog_, "filament_weight");
-        if (weight) {
-            helix::ui::modal_register_keyboard(create_filament_dialog_, weight);
-        }
-        lv_obj_t* spool_weight =
-            lv_obj_find_by_name(create_filament_dialog_, "filament_spool_weight");
-        if (spool_weight) {
-            helix::ui::modal_register_keyboard(create_filament_dialog_, spool_weight);
-        }
-
-        // Populate material dropdown from filament database
-        lv_obj_t* dropdown = lv_obj_find_by_name(create_filament_dialog_, "material_dropdown");
-        if (dropdown) {
-            auto names = filament::get_all_material_names();
-            std::string options;
-            for (size_t i = 0; i < names.size(); ++i) {
-                if (i > 0)
-                    options += '\n';
-                options += names[i];
-            }
-            lv_dropdown_set_options(dropdown, options.c_str());
-
-            // Default to first material (PLA) and trigger auto-fill
-            lv_dropdown_set_selected(dropdown, 0);
-            set_new_filament_material(names[0]);
-        }
+void SpoolWizardOverlay::show_create_filament_panel() {
+    spdlog::debug("[SpoolWizard] Show create filament panel");
+    // The wizard keeps its steps and entries while the panel is over it.
+    child_panel_open_ = true;
+    const bool shown = filament_panel_.open(
+        lv_obj_get_screen(overlay_root_),
+        [this](const helix::ui::NewFilamentDraft& draft) { return add_new_filament(draft); });
+    if (!shown) {
+        child_panel_open_ = false;
     }
 }
 
-void SpoolWizardOverlay::pick_filament_color() {
-    spdlog::debug("[SpoolWizard] Pick filament color");
-
-    // Create picker on first use (lazy initialization)
-    if (!color_picker_) {
-        color_picker_ = std::make_unique<helix::ui::ColorPickerModal>();
-    }
-
-    // Set callback for when color is selected (access global, don't capture reference)
-    color_picker_->set_color_callback([](uint32_t color_rgb, const std::string& color_name) {
-        char hex_buf[8];
-        std::snprintf(hex_buf, sizeof(hex_buf), "%06X", color_rgb);
-        get_global_spool_wizard().set_new_filament_color(hex_buf, color_name);
-    });
-
-    // Parse current color for initial value
-    uint32_t initial_color = helix::parse_hex_color(new_filament_color_hex_).value_or(0x808080);
-
-    // Show color picker on the screen (it creates its own modal)
-    lv_obj_t* parent = create_filament_dialog_
-                           ? lv_obj_get_parent(create_filament_dialog_)
-                           : (overlay_root_ ? lv_obj_get_parent(overlay_root_) : nullptr);
-    if (parent) {
-        color_picker_->show_with_color(parent, initial_color);
-    }
-}
-
-void SpoolWizardOverlay::confirm_create_filament() {
-    spdlog::debug("[SpoolWizard] Confirm create filament");
-
-    // Validate required fields; a missing one's label turns red.
-    const bool material_missing = new_filament_material_.empty();
-    const bool color_missing = new_filament_color_hex_.empty();
-    lv_subject_set_int(&material_error_subject_, material_missing ? 1 : 0);
-    lv_subject_set_int(&color_error_subject_, color_missing ? 1 : 0);
-
-    if (material_missing || color_missing) {
-        spdlog::warn("[SpoolWizard] Cannot create filament — missing required fields");
-        ToastManager::instance().show(ToastSeverity::WARNING,
-                                      lv_tr("Please fill in the highlighted fields"));
-        return;
+bool SpoolWizardOverlay::add_new_filament(const helix::ui::NewFilamentDraft& draft) {
+    spdlog::debug("[SpoolWizard] Add new filament");
+    if (draft.material.empty() || draft.color_hex.empty()) {
+        spdlog::warn("[SpoolWizard] Cannot create filament: missing required fields");
+        return false;
     }
 
     // Check for duplicate (case-insensitive material + name match)
-    std::string mat_lower = helix::text_io::to_lower(new_filament_material_);
+    std::string mat_lower = helix::text_io::to_lower(draft.material);
     std::string name_lower =
-        helix::text_io::to_lower(std::string(helix::text_io::trim(new_filament_name_)));
+        helix::text_io::to_lower(std::string(helix::text_io::trim(draft.name)));
     for (const auto& f : all_filaments_) {
         if (helix::text_io::to_lower(f.material) == mat_lower &&
             helix::text_io::to_lower(f.name) == name_lower) {
-            spdlog::warn("[SpoolWizard] Duplicate filament: {} '{}'", new_filament_material_,
-                         new_filament_name_);
+            spdlog::warn("[SpoolWizard] Duplicate filament: {} '{}'", draft.material, draft.name);
             ToastManager::instance().show(ToastSeverity::WARNING, lv_tr("Filament already exists"));
-            return;
+            return false;
         }
     }
 
-    // Close the modal first
-    if (create_filament_dialog_) {
-        Modal::hide(create_filament_dialog_);
-        create_filament_dialog_ = nullptr;
-    }
-
     // Build a display summary for the filament
-    std::string summary = new_filament_material_;
-    if (!new_filament_name_.empty()) {
-        summary += " - " + new_filament_name_;
-    } else if (!new_filament_color_name_.empty()) {
-        summary += " " + new_filament_color_name_;
+    std::string summary = draft.material;
+    if (!draft.name.empty()) {
+        summary += " - " + draft.name;
+    } else if (!draft.color_name.empty()) {
+        summary += " " + draft.color_name;
     }
 
     // Build the new filament entry
     FilamentEntry new_fil;
-    new_fil.name = new_filament_name_;
-    new_fil.material = new_filament_material_;
-    new_fil.color_hex = new_filament_color_hex_;
-    new_fil.color_name = new_filament_color_name_;
+    new_fil.name = std::string(helix::text_io::trim(draft.name));
+    new_fil.material = draft.material;
+    new_fil.color_hex = draft.color_hex;
+    new_fil.color_name = draft.color_name;
     new_fil.server_id = -1;
     new_fil.vendor_id = selected_vendor_.server_id;
-    new_fil.density = new_filament_density_;
-    new_fil.weight = new_filament_weight_;
-    new_fil.spool_weight = new_filament_spool_weight_;
-    new_fil.nozzle_temp_min = new_filament_nozzle_min_;
-    new_fil.nozzle_temp_max = new_filament_nozzle_max_;
-    new_fil.bed_temp_min = new_filament_bed_min_;
-    new_fil.bed_temp_max = new_filament_bed_max_;
+    new_fil.density = draft.density;
+    new_fil.weight = draft.weight;
+    new_fil.spool_weight = draft.spool_weight;
+    new_fil.nozzle_temp_min = draft.nozzle_min;
+    new_fil.nozzle_temp_max = draft.nozzle_max;
+    new_fil.bed_temp_min = draft.bed_min;
+    new_fil.bed_temp_max = draft.bed_max;
 
     // The new filament commits its color: it joins the filament recents.
-    if (const auto rgb = helix::parse_hex_color(new_filament_color_hex_)) {
+    if (const auto rgb = helix::parse_hex_color(draft.color_hex)) {
         helix::ColorRecents::remember(helix::ColorRecents::Kind::Filament, *rgb);
     }
 
@@ -1614,7 +1351,6 @@ void SpoolWizardOverlay::confirm_create_filament() {
         lv_subject_set_string(&summary_filament_subject_, summary_filament_buf_);
     }
 
-    // Repopulate the list and highlight the new entry
     populate_filament_list();
 
     // Find the new filament's index and set checked state
@@ -1642,9 +1378,9 @@ void SpoolWizardOverlay::confirm_create_filament() {
         }
     }
 
-    creating_new_filament_ = false;
     set_can_proceed(true);
     spdlog::info("[SpoolWizard] New filament '{}' confirmed (will be created on submit)", summary);
+    return true;
 }
 
 // SpoolmanDB Search
@@ -1717,18 +1453,17 @@ void SpoolWizardOverlay::probe_catalog_search() {
     // The cheapest question the route can answer: does it exist.
     api->spoolman().search_spoolman_external_filaments(
         "", 1,
-        lifetime_.bg_cb("SpoolWizard::catalog_probe_ok",
-                        [this, conn](const std::vector<helix::ExternalFilament>&) {
-                            helix::SpoolmanCatalogSearch::record_success(conn);
-                            sync_catalog_available();
-                        }),
-        lifetime_.bg_cb("SpoolWizard::catalog_probe_error",
-                        [this, conn](const MoonrakerError& err) {
-                            helix::SpoolmanCatalogSearch::record_error(conn, err);
-                            sync_catalog_available();
-                            spdlog::debug("[SpoolWizard] SpoolmanDB search probe: {} (code {})",
-                                          err.message, err.code);
-                        }));
+        session_cb("SpoolWizard::catalog_probe_ok",
+                   [this, conn](const std::vector<helix::ExternalFilament>&) {
+                       helix::SpoolmanCatalogSearch::record_success(conn);
+                       sync_catalog_available();
+                   }),
+        session_cb("SpoolWizard::catalog_probe_error", [this, conn](const MoonrakerError& err) {
+            helix::SpoolmanCatalogSearch::record_error(conn, err);
+            sync_catalog_available();
+            spdlog::debug("[SpoolWizard] SpoolmanDB search probe: {} (code {})", err.message,
+                          err.code);
+        }));
 }
 
 void SpoolWizardOverlay::on_search_key() {
@@ -1817,20 +1552,20 @@ void SpoolWizardOverlay::send_catalog_search(std::string query) {
 
     api->spoolman().search_spoolman_external_filaments(
         std::string(helix::text_io::trim(query)), helix::SpoolmanCatalogSearch::kResultLimit,
-        lifetime_.bg_cb("SpoolWizard::catalog_results",
-                        [this, ticket, conn, finish](std::vector<helix::ExternalFilament> results) {
-                            helix::SpoolmanCatalogSearch::record_success(conn);
-                            sync_catalog_available();
-                            const bool current = catalog_.is_current(ticket);
-                            if (finish() || !current) {
-                                spdlog::debug("[SpoolWizard] SpoolmanDB search #{} superseded; "
-                                              "answer dropped",
-                                              ticket);
-                                return;
-                            }
-                            apply_catalog_results(std::move(results));
-                        }),
-        lifetime_.bg_cb(
+        session_cb("SpoolWizard::catalog_results",
+                   [this, ticket, conn, finish](std::vector<helix::ExternalFilament> results) {
+                       helix::SpoolmanCatalogSearch::record_success(conn);
+                       sync_catalog_available();
+                       const bool current = catalog_.is_current(ticket);
+                       if (finish() || !current) {
+                           spdlog::debug("[SpoolWizard] SpoolmanDB search #{} superseded; "
+                                         "answer dropped",
+                                         ticket);
+                           return;
+                       }
+                       apply_catalog_results(std::move(results));
+                   }),
+        session_cb(
             "SpoolWizard::catalog_error", [this, ticket, conn, finish](const MoonrakerError& err) {
                 helix::SpoolmanCatalogSearch::record_error(conn, err);
                 sync_catalog_available();
@@ -1908,7 +1643,6 @@ void SpoolWizardOverlay::select_catalog_result(int index) {
     // so Back lands on a loaded list. It resets the selection, so it goes first.
     load_filaments();
     selected_filament_ = entry_from_catalog(picked);
-    creating_new_filament_ = false;
     spdlog::info("[{}] Picked SpoolmanDB '{}' ({}; vendor server_id={})", get_name(), picked.name,
                  picked.id, selected_vendor_.server_id);
     publish_vendor_selection();
@@ -1930,7 +1664,7 @@ void SpoolWizardOverlay::select_catalog_result(int index) {
     const uint64_t ticket = catalog_.begin();
     api->spoolman().get_spoolman_filaments(
         vendor_id,
-        lifetime_.bg_cb(
+        session_cb(
             "SpoolWizard::catalog_pick_filaments",
             [this, ticket, vendor_id, show_details](const std::vector<FilamentInfo>& filaments) {
                 if (!catalog_.is_current(ticket)) {
@@ -1944,14 +1678,14 @@ void SpoolWizardOverlay::select_catalog_result(int index) {
                 }
                 show_details();
             }),
-        lifetime_.bg_cb("SpoolWizard::catalog_pick_filaments_error",
-                        [this, ticket, show_details](const MoonrakerError& err) {
-                            if (!catalog_.is_current(ticket)) {
-                                return;
-                            }
-                            spdlog::warn("[SpoolWizard] Could not list the vendor's filaments "
-                                         "({}); a new one will be created",
-                                         err.message);
-                            show_details();
-                        }));
+        session_cb("SpoolWizard::catalog_pick_filaments_error",
+                   [this, ticket, show_details](const MoonrakerError& err) {
+                       if (!catalog_.is_current(ticket)) {
+                           return;
+                       }
+                       spdlog::warn("[SpoolWizard] Could not list the vendor's filaments "
+                                    "({}); a new one will be created",
+                                    err.message);
+                       show_details();
+                   }));
 }

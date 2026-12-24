@@ -4064,7 +4064,7 @@
   <translation tag="Plate {}" tr="Tabla {}"/>
   <translation tag="Platform" tr="Platform"/>
   <translation tag="Platform: " tr="Platform: "/>
-  <translation tag="Play / stop Crockett&apos;s Theme" tr="Crockett&apos;s Theme parçasını oynat / durdur"/>
+  <translation tag="Play / stop Midnight Toolpath" tr="Midnight Toolpath parçasını oynat / durdur"/>
   <translation tag="Please enter a theme name" tr="Lütfen tema adı girin"/>
   <translation tag="Please enter a valid port (1-65535)." tr="Geçerli bir port girin (1-65535)."/>
   <translation tag="Please enter an IP address or hostname." tr="IP adresi veya ana bilgisayar adı girin."/>
@@ -4412,6 +4412,7 @@
   <translation tag="Put the build plate back on the bed." tr="Baskı plakasını tablaya geri yerleştirin."/>
   <translation tag="Put the build plate back on, aligned, then retry." tr="Baskı tablasını düzgün hizalayarak yerine yerleştirin ve yeniden deneyin."/>
   <translation tag="Put the strand back into its lane so the unit loads it, then run the pass." tr="Ünitenin yüklemesi için filamenti kanalına geri yerleştirin, ardından denemeyi başlatın."/>
+  <translation tag="Put this preset back to its default filament?" tr="Bu ön ayar varsayılan filamente döndürülsün mü?"/>
   <translation tag="QGL" tr="QGL"/>
   <translation tag="QGL failed: {}" tr="QGL başarısız: {}"/>
   <translation tag="QGL may still be running — response timed out" tr="QGL hâlâ çalışıyor olabilir — yanıt zaman aşımına uğradı"/>
@@ -5250,7 +5251,6 @@
   <translation tag="Sound Theme" tr="Ses teması"/>
   <translation tag="Sounds" tr="Sesler"/>
   <translation tag="Source" tr="Kaynak"/>
-  <translation tag="Space Debris mod by Markus &apos;Captain&apos; Kaarlonen" tr="Space Debris mod by Markus &apos;Captain&apos; Kaarlonen"/>
   <translation tag="Spacious" tr="Ferah"/>
   <translation tag="Spaghetti Detection" tr="Spagetti hatası algılama"/>
   <translation tag="Spaghetti detected" tr="Spagetti hatası algılandı"/>
@@ -5517,6 +5517,7 @@
   <translation tag="Tab" tr="Sekme"/>
   <translation tag="Tag Parts" tr="Etiket parçaları"/>
   <translation tag="Take the PEI sheet off the heated bed, then tap Next. The toolheads probe the bare bed." tr="PEI plakayı ısıtmalı tabladan çıkarın, ardından İleri&apos;ye dokunun. Baskı kafaları çıplak tablada ölçüm yapacak."/>
+  <translation tag="Take the build plate off first" tr="Önce baskı plakasını yataktan çıkarın"/>
   <translation tag="Take the build plate off when the printer asks, then continue." tr="Yazıcı istediğinde baskı plakasını çıkarın, ardından devam edin."/>
   <translation tag="Takes 3-5 min. Do not interrupt." tr="3–5 dakika sürer. İşlemi kesmeyin."/>
   <translation tag="Tangle prevention active" tr="Dolanma önleme etkin"/>
@@ -5770,6 +5771,7 @@
   <translation tag="The filament system is still busy, so the load was not sent" tr="Filament sistemi hâlâ meşgul, bu yüzden yükleme gönderilmedi"/>
   <translation tag="The filament system needs attention" tr="Filament sistemi kontrol gerektiriyor"/>
   <translation tag="The filament system reported an error" tr="Filament sistemi hata bildirdi"/>
+  <translation tag="The filament system still reports an error: {}. Print anyway?" tr="Filament sistemi bir hata bildirmeye devam ediyor: {}. Yine de yazdırılsın mı?"/>
   <translation tag="The filament system went away" tr="Filament sisteminin bağlantısı kesildi"/>
   <translation tag="The filament took too long to reach the feeder&apos;s sensor." tr="Filamentin besleyici sensörüne ulaşması çok uzun sürdü."/>
   <translation tag="The filament went into the toolhead past its feeder. Load it by hand." tr="Filament besleyiciden geçip baskı kafasına girdi. Elle yükleyin."/>
@@ -5916,6 +5918,7 @@
   <translation tag="The print may have failed" tr="Baskı başarısız olmuş olabilir"/>
   <translation tag="The print moved to {} but did not resume. Check {}, then press Resume." tr="Baskı {} konumuna ilerledi ancak sürdürülmedi. {} öğesini kontrol edip Devam Et&apos;e basın."/>
   <translation tag="The print settings sent with the file could not be applied." tr="Dosyayla gönderilen baskı ayarları uygulanamadı."/>
+  <translation tag="The print was not started: another screen opened first" tr="Baskı başlatılmadı: önce başka bir ekran açıldı"/>
   <translation tag="The print-start macro applies each material&apos;s saved tuner result, else the config&apos;s" tr="Baskı başlatma makrosu her malzeme için kayıtlı kalibrasyon sonucunu, yoksa yapılandırmadaki değeri uygular"/>
   <translation tag="The printable size in millimeters (X × Y × Z), from the axis limits in the printer&apos;s Klipper config." tr="Yazıcının Klipper yapılandırmasındaki eksen sınırlarından alınan yazdırılabilir alan (X × Y × Z), milimetre cinsinden."/>
   <translation tag="The printer applied this value and keeps it for this tool." tr="Yazıcı bu değeri uyguladı ve bu araç için saklıyor."/>
@@ -7027,6 +7030,7 @@
   <translation tag="bed: distance unknown" tr="tabla: mesafe bilinmiyor"/>
   <translation tag="bed: distance unknown until the paper drags" tr="tabla: kâğıt sürtünene kadar mesafe bilinmiyor"/>
   <translation tag="buffer|Neutral" tr="buffer|Nötr"/>
+  <translation tag="build plate off" tr="baskı plakası çıkarılmış"/>
   <translation tag="bulge" tr="şişkinlik"/>
   <translation tag="busy" tr="meşgul"/>
   <translation tag="by" tr="tarafından"/>

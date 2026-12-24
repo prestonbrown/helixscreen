@@ -4215,7 +4215,7 @@ translations:
   Plate {}: 'Plateau {}'
   Platform: Plateforme
   'Platform: ': 'Plateforme : '
-  Play / stop Crockett's Theme: Jouer / arrêter Crockett's Theme
+  Play / stop Midnight Toolpath: Jouer / arrêter Midnight Toolpath
   Please enter a theme name: Veuillez entrer un nom de thème
   Please enter a valid port (1-65535).: Veuillez entrer un port valide (1-65535).
   Please enter an IP address or hostname.: Veuillez entrer une adresse IP ou un nom d'hôte.
@@ -4560,6 +4560,7 @@ translations:
   Put the build plate back on the bed.: 'Remettez la plaque d''impression sur le plateau.'
   Put the build plate back on, aligned, then retry.: 'Remettez la plaque d''impression bien alignée, puis réessayez.'
   Put the strand back into its lane so the unit loads it, then run the pass.: 'Remettez le brin dans sa voie pour que l''unité le charge, puis lancez le passage.'
+  Put this preset back to its default filament?: "Rétablir le filament par défaut de ce préréglage ?"
   QGL: QGL
   'QGL failed: {}': 'Échec du QGL : {}'
   QGL may still be running — response timed out: QGL peut-être encore en cours — délai dépassé
@@ -5404,7 +5405,6 @@ translations:
   Sound Theme: Thème sonore
   Sounds: Sons
   Source: Source
-  Space Debris mod by Markus 'Captain' Kaarlonen: Space Debris mod par Markus 'Captain' Kaarlonen
   Spacious: Spacieux
   Spaghetti Detection: Détection de spaghettis
   Spaghetti detected: Spaghetti détecté
@@ -5678,6 +5678,7 @@ translations:
   Tab: 'Tab'
   Tag Parts: Repérer les éléments
   Take the PEI sheet off the heated bed, then tap Next. The toolheads probe the bare bed.: Retirez la plaque PEI du plateau chauffant, puis appuyez sur Suivant. Les têtes d'outil palpent le plateau nu.
+  Take the build plate off first: 'Retirez d''abord la plaque d''impression du plateau'
   Take the build plate off when the printer asks, then continue.: 'Retirez la plaque d''impression quand l''imprimante le demande, puis continuez.'
   Takes 3-5 min. Do not interrupt.: Prend 3-5 min. Ne pas interrompre.
   Tangle prevention active: Anti-nœud actif
@@ -6105,6 +6106,7 @@ translations:
   The print may have failed: 'L''impression a peut-être échoué'
   The print moved to {} but did not resume. Check {}, then press Resume.: 'L''impression est passée sur {} mais n''a pas repris. Vérifiez {}, puis appuyez sur Reprendre.'
   The print settings sent with the file could not be applied.: 'Les paramètres d''impression envoyés avec le fichier n''ont pas pu être appliqués.'
+  'The print was not started: another screen opened first': 'L''impression n''a pas été lancée : un autre écran s''est ouvert avant'
   The print-start macro applies each material's saved tuner result, else the config's: 'La macro de début d''impression applique le résultat enregistré de chaque matériau, sinon celui de la configuration'
   The printable size in millimeters (X × Y × Z), from the axis limits in the printer's Klipper config.: 'La taille imprimable en millimètres (X × Y × Z), d''après les limites des axes dans la configuration Klipper de l''imprimante.'
   The printer applied this value and keeps it for this tool.: 'L''imprimante a appliqué cette valeur et la conserve pour cet outil.'
@@ -6412,6 +6414,7 @@ translations:
 
     Hyperlapse prend plutôt des images à intervalle régulier.'
   This firmware can only switch slots by loading them: 'Ce firmware ne peut changer de slot qu''en le chargeant'
+  'The filament system still reports an error: {}. Print anyway?': "Le système de filament signale toujours une erreur : {}. Imprimer quand même ?"
   The filament system went away: 'Le système de filament n''est plus disponible'
   The filament took too long to reach the feeder's sensor.: 'Le filament a mis trop de temps à atteindre le capteur de l''alimentateur.'
   The filament went into the toolhead past its feeder. Load it by hand.: "Le filament est entré dans la tête d'outil sans passer par son alimentateur. Chargez-le à la main."
@@ -7248,6 +7251,7 @@ translations:
   'bed: distance unknown': "plateau : distance inconnue"
   'bed: distance unknown until the paper drags': "plateau : distance inconnue jusqu'à ce que le papier frotte"
   buffer|Neutral: Centré
+  build plate off: 'sans plaque d''impression'
   bulge: "renflement"
   busy: 'occupé'
   by: 'par'

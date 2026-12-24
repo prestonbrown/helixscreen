@@ -798,7 +798,6 @@ bool AmsPanel::drawings_changed(const AmsSystemInfo& info) const {
 void AmsPanel::create_slots(int count) {
     (void)count; // Slot count determined by shared helper from backend
 
-    // Destroy existing
     ams_detail_destroy_slots(detail_widgets_, slot_widgets_, current_slot_count_);
 
     // Show the environment chip for this unit; update_tray places it on the lid.

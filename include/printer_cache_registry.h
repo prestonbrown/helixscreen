@@ -74,9 +74,6 @@ namespace helix {
  */
 class PrinterCacheRegistry {
   public:
-    /**
-     * @brief Get the singleton instance
-     */
     static PrinterCacheRegistry& instance();
 
     /**

@@ -1,0 +1,37 @@
+diff --git a/ssl/openssl.c b/ssl/openssl.c
+index f331657..5273b64 100644
+--- a/ssl/openssl.c
++++ b/ssl/openssl.c
+@@ -13,6 +13,22 @@ const char* hssl_backend() {
+     return "openssl";
+ }
+ 
++#if OPENSSL_VERSION_NUMBER >= 0x30000000L
++// PATCH NOTE(helixscreen): a context that does not verify its peer serves LAN devices:
++// cameras, reverse proxies, printers, with firmware from any year. OpenSSL 3's defaults
++// refuse many of them, so it gets the reach of an OpenSSL 1.1.1 default client:
++static void hssl_ctx_accept_old_peers(SSL_CTX* ctx) {
++    // TLS 1.0 and 1.1, SHA-1 signatures and 1024-bit keys.
++    SSL_CTX_set_security_level(ctx, 0);
++    SSL_CTX_set_min_proto_version(ctx, TLS1_VERSION);
++    // Servers without secure renegotiation (RFC 5746).
++    SSL_CTX_set_options(ctx, SSL_OP_LEGACY_SERVER_CONNECT);
++    // No ML-KEM share: it grows the ClientHello past one TCP segment, which some embedded
++    // TLS servers cannot read.
++    SSL_CTX_set1_groups_list(ctx, "X25519:P-256:X448:P-521:P-384");
++}
++#endif
++
+ hssl_ctx_t hssl_ctx_new(hssl_ctx_opt_t* param) {
+     static int s_initialized = 0;
+     if (s_initialized == 0) {
+@@ -79,6 +95,9 @@ hssl_ctx_t hssl_ctx_new(hssl_ctx_opt_t* param) {
+ 
+ #ifdef SSL_MODE_ACCEPT_MOVING_WRITE_BUFFER
+     SSL_CTX_set_mode(ctx, SSL_CTX_get_mode(ctx) | SSL_MODE_ACCEPT_MOVING_WRITE_BUFFER);
++#endif
++#if OPENSSL_VERSION_NUMBER >= 0x30000000L
++    if (mode == SSL_VERIFY_NONE) hssl_ctx_accept_old_peers(ctx);
+ #endif
+     SSL_CTX_set_verify(ctx, mode, NULL);
+     return ctx;

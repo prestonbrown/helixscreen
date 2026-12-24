@@ -1,17 +1,18 @@
 name: Warm toolchain images
 
-# A release tag run reads buildx cache only from its own scope (always empty) and
-# the default branch's. release.yml build-verify and build-platforms build each
-# toolchain image against type=gha,scope=toolchain-<platform>, so a scope that
-# is missing from the default branch makes the release build crosstool-NG cold
-# (mips: ~33 minutes, and a bad source download fails the whole release).
+# release.yml builds each toolchain image against the layer cache in the public
+# registry package ghcr.io/prestonbrown/helixscreen-toolchain-cache, one tag per
+# image, through scripts/ci/toolchain_image.sh. A release only reads it. An
+# image whose tag is missing makes the release build crosstool-NG cold (mips:
+# about 36 minutes, and a bad source download fails the whole release).
 #
-# ccache-warm.yml writes those scopes for pi, pi32 and x86 every day. This
-# workflow writes them for the four platforms it does not touch. GitHub evicts a
-# cache entry 7 days after its last access; a build twice a week restores the
-# scope (an access) and saves it again, so it stays warm between releases with
-# days of margin. A warm run
-# is a cache hit on every layer and takes a couple of minutes per platform.
+# ccache-warm.yml refreshes the tags for pi, pi32 and x86 every day. This
+# workflow refreshes them for the four platforms it does not touch, twice a
+# week, so a changed Dockerfile is in the cache before the next release. A warm
+# run is a cache hit on every layer and takes a couple of minutes per platform.
+#
+# Only a scheduled or manual run of main writes the package: this job's
+# `packages: write` token and the script's own ref check both say so.
 #
 # x86-desktop builds the x86 image, which ccache-warm.yml already warms.
 
@@ -32,11 +33,14 @@ permissions:
 jobs:
   warm:
     name: Warm toolchain (${{ matrix.platform }})
-    # Only the default branch's cache scope is readable by a release tag.
+    # The registry cache a release trusts is main's.
     if: github.repository == 'prestonbrown/helixscreen' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-22.04
     # A cold mips toolchain takes about 35 minutes; a warm one a few.
     timeout-minutes: 50
+    permissions:
+      contents: read
+      packages: write
     strategy:
       fail-fast: false
       matrix:
@@ -51,18 +55,20 @@ jobs:
     - name: Set up Docker Buildx
       uses: docker/setup-buildx-action@v4
 
-    # The same image, cache scope and retry as release.yml build-verify.
+    - name: Log in to ghcr.io
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: docker login ghcr.io --username "${{ github.actor }}" --password-stdin <<< "$GH_TOKEN"
+
+    # The same image, cache and retry as release.yml build-verify.
     - name: Build ${{ matrix.platform }} toolchain image
-      uses: nick-fields/retry@v4
+      # nick-fields/retry v4.0.0, pinned: this job holds packages: write.
+      uses: nick-fields/retry@ad984534de44a9489a53aefd81eb77f87c70dc60
+      env:
+        TOOLCHAIN_CACHE_WRITE: '1'
+        TOOLCHAIN_CACHE_REQUIRED: '1'
       with:
         timeout_minutes: 45
         max_attempts: 3
         retry_wait_seconds: 180
-        command: |
-          docker buildx build \
-            --cache-from type=gha,scope=toolchain-${{ matrix.platform }} \
-            --cache-to type=gha,mode=max,scope=toolchain-${{ matrix.platform }} \
-            --load \
-            -t helixscreen/toolchain-${{ matrix.platform }} \
-            -f docker/Dockerfile.${{ matrix.platform }} \
-            docker/
+        command: scripts/ci/toolchain_image.sh ${{ matrix.platform }}

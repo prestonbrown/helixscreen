@@ -1,0 +1,119 @@
+<?xml version="1.0"?>
+<!-- Copyright (C) 2026 356C LLC -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- The Camera tile's settings, opened by its gear while the home screen is arranged
+     (CameraSettingsOverlay). The live picture shows every change as it is made: beside
+     the settings in landscape, above them in portrait. -->
+<component>
+  <styles>
+    <style name="page_beside" layout="flex" flex_flow="row"/>
+    <style name="page_stacked" layout="flex" flex_flow="column"/>
+    <style name="part_beside" width="0" height="100%" flex_grow="1"/>
+    <!-- Stacked, the settings take the height they need and the picture the rest. With
+         many cameras the settings scroll instead of squeezing the picture out. -->
+    <style name="picture_stacked" width="100%" flex_grow="1"/>
+    <style name="settings_stacked" width="100%" height="content" max_height="72%"/>
+    <!-- Beside the picture the source rows share the height the buttons leave. -->
+    <style name="sources_beside" flex_grow="1"/>
+    <style name="sources_stacked" height="content"/>
+    <style name="buttons_beside" height="#button_height"/>
+    <style name="buttons_stacked" height="#touch_target_min"/>
+  </styles>
+  <view name="camera_settings_overlay" extends="overlay_panel" title="Camera" bg_color="#screen_bg">
+    <overlay_panel-overlay_content style_pad_hor="#space_md"
+                                   style_pad_ver="#space_xs" style_pad_gap="#space_md" scrollable="false">
+      <bind_style_if_eq name="page_beside" subject="ui_is_portrait" ref_value="0"/>
+      <bind_style_if_eq name="page_stacked" subject="ui_is_portrait" ref_value="1"/>
+      <lv_obj name="cam_picture_part"
+              style_pad_all="0" style_pad_gap="#space_sm" style_bg_opa="0" style_border_width="0" flex_flow="column"
+              style_flex_cross_place="center" style_flex_track_place="center" scrollable="false">
+        <bind_style_if_eq name="part_beside" subject="ui_is_portrait" ref_value="0"/>
+        <bind_style_if_eq name="picture_stacked" subject="ui_is_portrait" ref_value="1"/>
+        <!-- The whole picture, never cropped: what a flip or a turn does shows at its edges.
+             CameraSettingsOverlay::fit_picture() gives the frame the picture's shape, as
+             large as this part holds above the note. -->
+        <lv_obj name="cam_picture_frame"
+                style_pad_all="0" style_bg_color="#card_bg" style_bg_opa="255" style_border_width="0"
+                style_radius="#border_radius" style_clip_corner="true" scrollable="false">
+          <lv_image name="cam_picture" width="100%" height="100%" inner_align="contain" clickable="false">
+            <bind_flag_if_eq subject="cam_picture_shown" flag="hidden" ref_value="0"/>
+          </lv_image>
+          <lv_obj name="cam_picture_waiting"
+                  width="100%" height="content" align="center" style_pad_all="#space_md" style_pad_gap="#space_sm"
+                  style_bg_opa="0" style_border_width="0" flex_flow="column" style_flex_cross_place="center"
+                  scrollable="false">
+            <bind_flag_if_eq subject="cam_picture_shown" flag="hidden" ref_value="1"/>
+            <icon src="webcam" size="lg" variant="secondary"/>
+            <text_small width="100%" bind_text="cam_picture_status" style_text_align="center" long_mode="wrap"/>
+          </lv_obj>
+        </lv_obj>
+        <!-- Why the camera shows snapshots, when it does -->
+        <text_small name="cam_source_why"
+                    width="100%" bind_text="cam_source_why" long_mode="wrap" style_text_color="#text_muted">
+          <bind_flag_if_eq subject="cam_source_why_shown" flag="hidden" ref_value="0"/>
+        </text_small>
+      </lv_obj>
+      <lv_obj name="cam_settings"
+              style_pad_all="0" style_pad_gap="#space_xs" style_bg_opa="0" style_border_width="0" flex_flow="column"
+              scrollable="true">
+        <bind_style_if_eq name="part_beside" subject="ui_is_portrait" ref_value="0"/>
+        <bind_style_if_eq name="settings_stacked" subject="ui_is_portrait" ref_value="1"/>
+        <!-- Automatic plus one row per named camera, filled from C++. Hidden with nothing
+             to choose between. A row's note says what picking it gets: none is a live
+             stream, else "Snapshot only" or "Unavailable". -->
+        <text_small text="Source" style_text_color="#text_muted">
+          <bind_flag_if_lt subject="cam_source_count" flag="hidden" ref_value="2"/>
+        </text_small>
+        <lv_obj name="cam_source_list"
+                width="100%" style_pad_all="0" style_pad_gap="0" style_bg_color="#card_bg" style_bg_opa="255"
+                style_border_width="0" style_radius="#border_radius" flex_flow="column" scrollable="false">
+          <bind_flag_if_lt subject="cam_source_count" flag="hidden" ref_value="2"/>
+          <bind_style_if_eq name="sources_beside" subject="ui_is_portrait" ref_value="0"/>
+          <bind_style_if_eq name="sources_stacked" subject="ui_is_portrait" ref_value="1"/>
+          <bind_style_prop prop="min_height" subject="cam_source_list_min"/>
+          <bind_style_prop prop="max_height" subject="cam_source_list_max"/>
+        </lv_obj>
+        <lv_obj name="cam_rotation_part"
+                width="100%" height="content" style_pad_hor="0" style_pad_top="#space_xs" style_pad_bottom="0"
+                style_pad_gap="#space_xs" style_bg_opa="0" style_border_width="0" flex_flow="column" scrollable="false">
+          <text_small text="Rotation" style_text_color="#text_muted"/>
+          <lv_obj width="100%"
+                  style_pad_all="0" style_pad_gap="#space_xs" style_bg_opa="0" style_border_width="0" flex_flow="row"
+                  scrollable="false">
+            <bind_style_if_eq name="buttons_beside" subject="ui_is_portrait" ref_value="0"/>
+            <bind_style_if_eq name="buttons_stacked" subject="ui_is_portrait" ref_value="1"/>
+            <choice_button name="btn_rot_0"
+                           height="100%" flex_grow="1" text="0°" subject="cam_rotation" value="0"
+                           callback="on_cam_rotate" user_data="0"/>
+            <choice_button name="btn_rot_90"
+                           height="100%" flex_grow="1" text="90°" subject="cam_rotation" value="90"
+                           callback="on_cam_rotate" user_data="90"/>
+            <choice_button name="btn_rot_180"
+                           height="100%" flex_grow="1" text="180°" subject="cam_rotation" value="180"
+                           callback="on_cam_rotate" user_data="180"/>
+            <choice_button name="btn_rot_270"
+                           height="100%" flex_grow="1" text="270°" subject="cam_rotation" value="270"
+                           callback="on_cam_rotate" user_data="270"/>
+          </lv_obj>
+        </lv_obj>
+        <lv_obj name="cam_flip_part"
+                width="100%" height="content" style_pad_hor="0" style_pad_top="#space_xs" style_pad_bottom="0"
+                style_pad_gap="#space_xs" style_bg_opa="0" style_border_width="0" flex_flow="column" scrollable="false">
+          <text_small text="Flip" style_text_color="#text_muted"/>
+          <lv_obj width="100%"
+                  style_pad_all="0" style_pad_gap="#space_xs" style_bg_opa="0" style_border_width="0" flex_flow="row"
+                  scrollable="false">
+            <bind_style_if_eq name="buttons_beside" subject="ui_is_portrait" ref_value="0"/>
+            <bind_style_if_eq name="buttons_stacked" subject="ui_is_portrait" ref_value="1"/>
+            <choice_button name="btn_flip_h"
+                           height="100%" flex_grow="1" text="Horizontal" subject="cam_flip_h" value="1"
+                           callback="on_cam_flip_h"/>
+            <choice_button name="btn_flip_v"
+                           height="100%" flex_grow="1" text="Vertical" subject="cam_flip_v" value="1"
+                           callback="on_cam_flip_v"/>
+          </lv_obj>
+        </lv_obj>
+      </lv_obj>
+    </overlay_panel-overlay_content>
+  </view>
+</component>

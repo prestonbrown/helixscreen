@@ -248,7 +248,7 @@ class AmsContextMenu : public ContextMenu {
     /// disabled (busy, filament loaded, or a print blocks filament ops),
     /// 2 = enabled.
     static helix::Subject slot_preload_subject_;
-    // Feed Filament row (AmsLaneFeedModal::menu_row()): 0 hidden, 1 disabled, 2 enabled.
+    // Feed Filament row (AmsLaneFeedOverlay::menu_row()): 0 hidden, 1 disabled, 2 enabled.
     static helix::Subject slot_feed_subject_;
     // Why this head's Load is unavailable, from decide_slot_actions().
     static helix::Subject slot_load_hint_subject_;

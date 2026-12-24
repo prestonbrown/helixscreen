@@ -333,6 +333,23 @@ TEST_CASE_METHOD(ToastMarkupFixture, "Toast markup: an action button shows its l
     CHECK(g_second == 0);
 }
 
+TEST_CASE_METHOD(ToastMarkupFixture, "Newer toasts never push a sticky action toast out",
+                 "[toast][2448]") {
+    auto& tm = ToastManager::instance();
+    tm.show_with_action(ToastSeverity::WARNING, "Parked fault", "Details", first_cb, nullptr, 0);
+    drain();
+    // Well past the stack's cap.
+    for (int i = 0; i < 12; ++i) {
+        const std::string text = "Notice " + std::to_string(i);
+        tm.show(ToastSeverity::INFO, text.c_str(), 5000);
+        drain();
+    }
+    lv_obj_t* btn = lv_obj_find_by_name(lv_layer_top(), "toast_action_btn");
+    REQUIRE(btn != nullptr);
+    press("toast_action_btn");
+    CHECK(g_first == 1);
+}
+
 TEST_CASE_METHOD(ToastMarkupFixture, "an action toast's second button runs its own callback",
                  "[toast][second-action]") {
     auto& tm = ToastManager::instance();

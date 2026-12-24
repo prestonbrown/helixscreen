@@ -6,7 +6,7 @@
 
 #include "ams_state.h"
 #include "buffer_status_modal.h"
-#include "clog_detection_config_modal.h"
+#include "clog_detection_overlay.h"
 #include "core/observer_factory.h"
 #include "helix-xml/src/xml/lv_xml.h"
 #include "json_utils.h"
@@ -86,16 +86,10 @@ void ClogDetectionWidget::on_size_changed(int /*colspan*/, int /*rowspan*/, int 
         clog_bar_->relayout();
 }
 
-bool ClogDetectionWidget::on_edit_configure() {
-    spdlog::info("[ClogDetectionWidget] Configure requested - showing config modal");
-    config_modal_ = std::make_unique<ClogDetectionConfigModal>(
-        id(), panel_id(), [this](int source, int danger_threshold) {
-            config_["source"] = source;
-            config_["danger_threshold"] = danger_threshold;
-            apply_config();
-        });
-    config_modal_->show(lv_screen_active());
-    return false;
+OverlayBase* ClogDetectionWidget::edit_settings_overlay() {
+    auto& overlay = get_clog_detection_overlay();
+    overlay.edit(panel_id(), id());
+    return &overlay;
 }
 
 void ClogDetectionWidget::set_config(const nlohmann::json& config) {

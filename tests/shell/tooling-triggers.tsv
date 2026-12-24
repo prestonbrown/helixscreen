@@ -50,6 +50,7 @@ tests/shell/test_deploy_stop_app.bats	mk/cross.mk scripts/deploy-stop-app-remote
 tests/shell/test_design_ratchets_gate.bats	scripts/design_ratchets.py scripts/qc/design_ratchets.sh scripts/qc/_lib.sh scripts/quality-checks.sh scripts/ratchet.py scripts/check_namespace_compliance.py scripts/check_layering.py scripts/check_vendor_branches.py scripts/check_hand_rolled_swatch.py scripts/check_imperative_ui.py scripts/check_orphan_subjects.py scripts/check_overlay_boilerplate.py scripts/check_cached_widget_pointers.py scripts/check_todo_markers.py scripts/check_comment_archaeology.py scripts/lvgl96_rename.py scripts/diff_base.py scripts/source_strip.py
 tests/shell/test_device_env_set.bats	config/helixscreen.env scripts/device-env-set-remote.sh scripts/device-env-set.sh
 tests/shell/test_device_profile.bats	mk/cross.mk scripts/device-profile.sh scripts/lib/installer/common.sh scripts/lib/installer/host_profile.sh scripts/lib/installer/main.sh scripts/lib/installer/platform.sh assets/config/platform/
+tests/shell/test_dialog_content_gate.bats	scripts/check_xml_rules.py scripts/diff_base.py scripts/path_scope.py scripts/source_strip.py scripts/staged_content.py
 tests/shell/test_distribution_partners.bats	.github/workflows/release.yml docs/devel/INSTALLER.md scripts/distribution_partners.json scripts/distribution_partners.py
 tests/shell/test_doc_refs_gate.bats	Makefile assets/config/printer_database.json assets/config/themes/defaults/ docs/README.md docs/audits/ docs/devel/ docs/user/ include/ams_types.h mk/patches.mk patches/ scripts/check_doc_refs.py scripts/gen_patch_markers.py android/fastlane/metadata/
 tests/shell/test_duplicate_xml_names_gate.bats	scripts/check_duplicate_xml_names.py scripts/source_strip.py scripts/staged_content.py
@@ -57,7 +58,7 @@ tests/shell/test_esp32_app_srcs_gate.bats	Makefile firmware/helixscreen-esp32/co
 tests/shell/test_esp32_pack_assets_ci.bats	tests/python/test_esp32_pack_assets.py
 tests/shell/test_head_labels_gate.bats	scripts/check_head_labels.py scripts/qc/head_labels.sh scripts/quality-checks.sh scripts/source_strip.py scripts/staged_content.py
 tests/shell/test_mdi_icon_gates.bats	scripts/verify_mdi_codepoints.py scripts/validate_icon_fonts.sh scripts/font_cmap_codepoints.py
-tests/shell/test_esp32_package_release.bats	scripts/esp32_package_release.sh scripts/esp32_check_asset_hash.sh
+tests/shell/test_esp32_package_release.bats	scripts/esp32_package_release.sh scripts/esp32_check_asset_hash.sh scripts/third_party_notices.py COPYRIGHT lib/
 tests/shell/test_esp32_stub_coverage_gate.bats	scripts/check_esp32_app_srcs.py scripts/check_esp32_stub_coverage.py scripts/qc/_lib.sh scripts/qc/esp32_stub_coverage.sh
 tests/shell/test_esp32_xml_bindings_gate.bats	firmware/helixscreen-esp32/components/helixcore/lv_conf.h lv_conf.h scripts/check_esp32_app_srcs.py scripts/check_esp32_xml_bindings.py scripts/check_orphan_callbacks.py scripts/check_orphan_subjects.py scripts/esp32_xml_exempt_screens.txt scripts/qc/esp32_xml_bindings.sh scripts/qc_file_cache.py scripts/quality-checks.sh scripts/source_strip.py
 tests/shell/test_feature_gates_gate.bats	Makefile android/app/jni/CMakeLists.txt cmake/helix_app.cmake firmware/helixscreen-esp32/components/helixapp/CMakeLists.txt include/helix_features.h scripts/check_feature_gates.py
@@ -160,7 +161,7 @@ tests/shell/test_release_gate.bats	CHANGELOG.md RELEASE_CHANNEL VERSION.txt scri
 tests/shell/test_release_health.bats	VERSION.txt scripts/release-health.sh server/telemetry-worker/
 tests/shell/test_release_make_latest.bats	.github/workflows/release.yml scripts/release-make-latest.sh scripts/version-compare.sh
 tests/shell/test_release_naming_agreement.bats	scripts/dev-release.sh scripts/generate-manifest.sh scripts/lib/installer/release.sh tests/fixtures/version_precedence.txt
-tests/shell/test_release_packaging_artifacts.bats	lv_conf.h mk/cross.mk moonraker-plugin/helix_print.py moonraker-plugin/install.sh scripts/gen_splash_3d.py scripts/lib/lvgl_image_lib.sh
+tests/shell/test_release_packaging_artifacts.bats	lv_conf.h mk/cross.mk moonraker-plugin/helix_print.py moonraker-plugin/install.sh scripts/gen_splash_3d.py scripts/lib/lvgl_image_lib.sh scripts/third_party_notices.py COPYRIGHT ui_xml/about_settings_overlay.xml lib/
 tests/shell/test_release_packaging_make.bats	Makefile mk/cross.mk
 tests/shell/test_static_pthread_symbols_gate.bats	Makefile mk/cross.mk scripts/check_static_pthread_symbols.sh
 tests/shell/test_required_names_gate.bats	scripts/check_required_names.py scripts/source_strip.py src/layout/layout_manager.cpp

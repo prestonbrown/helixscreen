@@ -745,7 +745,7 @@ bool KeyNavigator::back() {
         return true;
     }
     if (nav::top_overlay() != nullptr) {
-        return nav::go_back();
+        return nav::go_back_by_user();
     }
     // Only a built app has panels to go home to; navigation without a layout has none.
     lv_subject_t* active = nav::app_layout() != nullptr ? nav::active_panel_subject() : nullptr;

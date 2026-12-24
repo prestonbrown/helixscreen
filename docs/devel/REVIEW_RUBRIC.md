@@ -133,6 +133,7 @@ to skip verification. Use `--sim-speed 4..10` to reach an active print in second
 | `check_gcode_error_ownership.py` | Log-only error callbacks declare `caller_surfaces_errors=false` (baseline 0) |
 | `check_translation_format_specifiers.py` | Translated strings keep their placeholders |
 | `check_xml_rules.py` `modal-chrome-budget` | A modal's chrome matches the content cap it budgets against: everything but a divider and the button row lives inside the scroll container; a second button row switches to the tall-chrome token; no card raised above the shared 85% cap (`MODAL_CHROME_OK` opt-out) |
+| `check_xml_rules.py` `dialog-content` | A dialog holds a confirmation or a one-word answer: no list, no scroll area of its own, at most one text field and two settings; anything more is a slide-in panel (`DIALOG_OK` opt-out, baseline `scripts/dialog_content_baseline.txt`) |
 | `check_source_rules.py` `raw-print-state` | Every read of the raw print wire (`PrintJobState::…`, `get_print_job_state()`, `get_print_state_enum_subject()`) says why it is not on the lifecycle — `// RAW_PRINT_STATE_OK: <reason>` (baseline 0) |
 | `check_source_rules.py` `print-state-cast` | No hand-casting `lv_subject_get_int()` into `PrintState`/`PrintJobState`; the typed accessors pair each subject with its own enum (`PRINT_STATE_CAST_OK` opt-out) |
 | `check_ams_xml_mirror.py` | `src/printer/ams_state_subjects.cpp#register_xml_subject_names` publishes exactly the XML subject names `src/printer/ams_state_subjects.cpp#init_subjects` does, loops included (#1439) |

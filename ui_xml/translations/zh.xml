@@ -4064,7 +4064,7 @@
   <translation tag="Plate {}" zh="第 {} 号板"/>
   <translation tag="Platform" zh="平台"/>
   <translation tag="Platform: " zh="平台: "/>
-  <translation tag="Play / stop Crockett&apos;s Theme" zh="播放/停止 Crockett&apos;s Theme"/>
+  <translation tag="Play / stop Midnight Toolpath" zh="播放/停止 Midnight Toolpath"/>
   <translation tag="Please enter a theme name" zh="请输入主题名称"/>
   <translation tag="Please enter a valid port (1-65535)." zh="请输入有效的端口号 (1-65535)。"/>
   <translation tag="Please enter an IP address or hostname." zh="请输入 IP 地址或主机名。"/>
@@ -4412,6 +4412,7 @@
   <translation tag="Put the build plate back on the bed." zh="请将打印板放回热床。"/>
   <translation tag="Put the build plate back on, aligned, then retry." zh="请将打印板对准放回，然后重试。"/>
   <translation tag="Put the strand back into its lane so the unit loads it, then run the pass." zh="把耗材放回耗材通道让单元加载，然后运行本轮。"/>
+  <translation tag="Put this preset back to its default filament?" zh="将此预设恢复为默认耗材吗?"/>
   <translation tag="QGL" zh="QGL"/>
   <translation tag="QGL failed: {}" zh="QGL 失败: {}"/>
   <translation tag="QGL may still be running — response timed out" zh="QGL 可能仍在运行 — 响应超时"/>
@@ -5250,7 +5251,6 @@
   <translation tag="Sound Theme" zh="声音主题"/>
   <translation tag="Sounds" zh="声音"/>
   <translation tag="Source" zh="来源"/>
-  <translation tag="Space Debris mod by Markus &apos;Captain&apos; Kaarlonen" zh="Space Debris mod by Markus &apos;Captain&apos; Kaarlonen"/>
   <translation tag="Spacious" zh="宽敞"/>
   <translation tag="Spaghetti Detection" zh="拉丝故障检测"/>
   <translation tag="Spaghetti detected" zh="检测到拉丝故障"/>
@@ -5517,6 +5517,7 @@
   <translation tag="Tab" zh="Tab"/>
   <translation tag="Tag Parts" zh="标记部件"/>
   <translation tag="Take the PEI sheet off the heated bed, then tap Next. The toolheads probe the bare bed." zh="从热床上取下 PEI 板，然后点击下一步。工具头将直接在热床表面探测。"/>
+  <translation tag="Take the build plate off first" zh="先将打印板从热床上取下"/>
   <translation tag="Take the build plate off when the printer asks, then continue." zh="打印机提示时请取下打印板，然后继续。"/>
   <translation tag="Takes 3-5 min. Do not interrupt." zh="需要 3-5 分钟。请勿中断。"/>
   <translation tag="Tangle prevention active" zh="防打结已启用"/>
@@ -5770,6 +5771,7 @@
   <translation tag="The filament system is still busy, so the load was not sent" zh="耗材系统仍在忙碌，因此未发送进料"/>
   <translation tag="The filament system needs attention" zh="耗材系统需要处理"/>
   <translation tag="The filament system reported an error" zh="耗材系统报告错误"/>
+  <translation tag="The filament system still reports an error: {}. Print anyway?" zh="耗材系统仍然报告错误：{}。仍然打印吗？"/>
   <translation tag="The filament system went away" zh="耗材系统已不可用"/>
   <translation tag="The filament took too long to reach the feeder&apos;s sensor." zh="耗材到达送料器传感器用时过长。"/>
   <translation tag="The filament went into the toolhead past its feeder. Load it by hand." zh="耗材绕过送料器直接进入了工具头。请手动装入。"/>
@@ -5916,6 +5918,7 @@
   <translation tag="The print may have failed" zh="打印可能已失败"/>
   <translation tag="The print moved to {} but did not resume. Check {}, then press Resume." zh="打印已转移到 {} 但未恢复。请检查 {}，然后按“恢复”。"/>
   <translation tag="The print settings sent with the file could not be applied." zh="无法应用随文件发送的打印设置。"/>
+  <translation tag="The print was not started: another screen opened first" zh="未开始打印：已先打开其他屏幕"/>
   <translation tag="The print-start macro applies each material&apos;s saved tuner result, else the config&apos;s" zh="打印开始宏应用每种材料保存的调校结果，否则使用配置中的值"/>
   <translation tag="The printable size in millimeters (X × Y × Z), from the axis limits in the printer&apos;s Klipper config." zh="可打印尺寸（毫米，X × Y × Z），取自打印机 Klipper 配置中的轴限位。"/>
   <translation tag="The printer applied this value and keeps it for this tool." zh="打印机已应用此值，并为该工具保存。"/>
@@ -7027,6 +7030,7 @@
   <translation tag="bed: distance unknown" zh="热床：距离未知"/>
   <translation tag="bed: distance unknown until the paper drags" zh="热床：纸张有阻力前距离未知"/>
   <translation tag="buffer|Neutral" zh="中位"/>
+  <translation tag="build plate off" zh="取下打印板"/>
   <translation tag="bulge" zh="鼓包"/>
   <translation tag="busy" zh="正忙"/>
   <translation tag="by" zh="作者："/>

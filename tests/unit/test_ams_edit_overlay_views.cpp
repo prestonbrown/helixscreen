@@ -1645,11 +1645,11 @@ TEST_CASE_METHOD(ViewFixture, "Browse catalog leaves the row intact and a pick s
     REQUIRE(access.pick_dropdown("dropdown_material", "Browse catalog..."));
     process_lvgl(10);
     // The sheet is up and the row still names the selection, not the entry.
-    lv_obj_t* dlg = ModalStack::instance().top_dialog();
+    lv_obj_t* dlg = access.catalog_sheet_root();
     REQUIRE(dlg != nullptr);
     CHECK(access.dropdown_selected("dropdown_material") == "PETG");
 
-    // Pick the first product row the sheet lists, then Select.
+    // A tap on the first product row the sheet lists is the pick.
     lv_obj_t* list = lv_obj_find_by_name(dlg, "product_list");
     REQUIRE(list != nullptr);
     const auto catalog = helix::printer::FilamentCatalog::load_full();
@@ -1664,9 +1664,6 @@ TEST_CASE_METHOD(ViewFixture, "Browse catalog leaves the row intact and a pick s
     }
     REQUIRE(row != nullptr);
     lv_obj_send_event(row, LV_EVENT_CLICKED, nullptr);
-    lv_obj_t* select = lv_obj_find_by_name(dlg, "btn_primary");
-    REQUIRE(select != nullptr);
-    lv_obj_send_event(select, LV_EVENT_CLICKED, nullptr);
     pump(*this);
 
     CHECK_FALSE(access.sel().product_id.empty());
@@ -3522,13 +3519,14 @@ TEST_CASE_METHOD(ViewFixture,
 // Every filament workflow screen that hosts a header bar opts out of the
 // Z-offset Save, so the next one added cannot quietly bring it back. The
 // filament screens by name, plus the shared screens a filament flow opens
-// through their own classes: the color picker (the lane editor's color) and
-// the temperature graph (the Filament panel's temperatures).
+// through their own classes: the color picker (the lane editor's color), the
+// temperature graph (the Filament panel's temperatures) and the filament fault.
 TEST_CASE("filament workflow headers leave the Z-offset Save out",
           "[ams_edit_overlay][zoffset][filament][2234]") {
     namespace fs = std::filesystem;
     const char* prefixes[] = {"ams_", "spool", "cold_pull", "cfs_"};
-    const std::set<std::string> reached = {"color_picker_page.xml", "temp_graph_overlay.xml"};
+    const std::set<std::string> reached = {"color_picker_page.xml", "temp_graph_overlay.xml",
+                                           "recovery_fault_overlay.xml"};
     int checked = 0;
     int reached_checked = 0;
     for (const auto& entry : fs::directory_iterator("ui_xml")) {

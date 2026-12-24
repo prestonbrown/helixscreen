@@ -73,9 +73,12 @@ jobs:
     if: always() && github.repository == 'prestonbrown/helixscreen'
     runs-on: ubuntu-22.04
     # actions: write is for dropping the superseded generation after the save.
+    # packages: write is for the toolchain layer cache; the build script writes
+    # it only on a scheduled or manual run of main.
     permissions:
       actions: write
       contents: read
+      packages: write
     # This job is the one that MUST tolerate a fully cold build, because a cold
     # build is the only kind it ever does: its whole purpose is to produce the
     # cache that makes later builds warm. 120 was copied from the release job,
@@ -162,17 +165,19 @@ jobs:
         mkdir -p /tmp/.ccache-${{ matrix.platform }}
         printf 'max_size = 2G\ncompression = true\n' > /tmp/.ccache-${{ matrix.platform }}/ccache.conf
 
+    # Only main's pushes of the ghcr.io cache package are trusted by a release,
+    # so the login is for main alone.
+    - name: Log in to ghcr.io
+      if: github.ref == 'refs/heads/main'
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: docker login ghcr.io --username "${{ github.actor }}" --password-stdin <<< "$GH_TOKEN"
+
+    # The same image and registry cache the release reads; this refreshes it.
     - name: Build ${{ matrix.platform }} toolchain image
-      # Same type=gha scope the release uses, so this also warms the toolchain
-      # image cache (default-branch scope) that the release restores.
-      run: |
-        docker buildx build \
-          --cache-from type=gha,scope=toolchain-${{ matrix.platform }} \
-          --cache-to type=gha,mode=max,scope=toolchain-${{ matrix.platform }} \
-          --load \
-          -t helixscreen/toolchain-${{ matrix.platform }} \
-          -f docker/Dockerfile.${{ matrix.platform }} \
-          docker/
+      env:
+        TOOLCHAIN_CACHE_WRITE: '1'
+      run: scripts/ci/toolchain_image.sh ${{ matrix.platform }}
 
     # Identical to the release cross-compile step (same image, mount, make flags)
     # so the ccache objects this produces are the ones the release will look up.
@@ -290,12 +295,7 @@ jobs:
         max_attempts: 2
         retry_wait_seconds: 30
         command: |
-          docker buildx build \
-            --cache-from type=gha,scope=toolchain-x86 \
-            --load \
-            -t helixscreen/toolchain-x86 \
-            -f docker/Dockerfile.x86 \
-            docker/
+          scripts/ci/toolchain_image.sh x86
 
     - name: Download x86 helix-screen
       uses: actions/download-artifact@v8

@@ -4124,7 +4124,7 @@
   <translation tag="Plate {}" ru="Пластина {}"/>
   <translation tag="Platform" ru="Платформа"/>
   <translation tag="Platform: " ru="Платформа: "/>
-  <translation tag="Play / stop Crockett&apos;s Theme" ru="Воспроизвести / остановить «Crockett&apos;s Theme»"/>
+  <translation tag="Play / stop Midnight Toolpath" ru="Воспроизвести / остановить «Midnight Toolpath»"/>
   <translation tag="Please enter a theme name" ru="Введите название темы"/>
   <translation tag="Please enter a valid port (1-65535)." ru="Введите корректный порт (1-65535)."/>
   <translation tag="Please enter an IP address or hostname." ru="Введите IP-адрес или имя хоста."/>
@@ -4484,6 +4484,7 @@
   <translation tag="Put the build plate back on the bed." ru="Установите печатную пластину обратно на стол."/>
   <translation tag="Put the build plate back on, aligned, then retry." ru="Установите печатную пластину на место ровно, затем повторите."/>
   <translation tag="Put the strand back into its lane so the unit loads it, then run the pass." ru="Вставьте пруток обратно в канал, чтобы блок его загрузил, затем запустите проход."/>
+  <translation tag="Put this preset back to its default filament?" ru="Вернуть для этого пресета филамент по умолчанию?"/>
   <translation tag="QGL" ru="QGL"/>
   <translation tag="QGL failed: {}" ru="Ошибка QGL: {}"/>
   <translation tag="QGL may still be running — response timed out" ru="QGL может ещё выполняться — время ожидания истекло"/>
@@ -5322,7 +5323,6 @@
   <translation tag="Sound Theme" ru="Звуковая тема"/>
   <translation tag="Sounds" ru="Звуки"/>
   <translation tag="Source" ru="Источник"/>
-  <translation tag="Space Debris mod by Markus &apos;Captain&apos; Kaarlonen" ru="Space Debris мод от Markus &apos;Captain&apos; Kaarlonen"/>
   <translation tag="Spacious" ru="Очень просторно"/>
   <translation tag="Spaghetti Detection" ru="Обнаружение «спагетти»"/>
   <translation tag="Spaghetti detected" ru="Обнаружены «спагетти»"/>
@@ -5589,6 +5589,7 @@
   <translation tag="Tab" ru="Tab"/>
   <translation tag="Tag Parts" ru="Отметить узлы"/>
   <translation tag="Take the PEI sheet off the heated bed, then tap Next. The toolheads probe the bare bed." ru="Снимите лист PEI с подогреваемого стола и нажмите «Далее». Головки измеряют по голому столу."/>
+  <translation tag="Take the build plate off first" ru="Сначала снимите печатную пластину со стола"/>
   <translation tag="Take the build plate off when the printer asks, then continue." ru="Снимите печатную пластину, когда принтер попросит, затем продолжите."/>
   <translation tag="Takes 3-5 min. Do not interrupt." ru="Занимает 3-5 мин. Не прерывайте."/>
   <translation tag="Tangle prevention active" ru="Защита от спутывания активна"/>
@@ -5842,6 +5843,7 @@
   <translation tag="The filament system is still busy, so the load was not sent" ru="Система подачи филамента всё ещё занята, поэтому загрузка не отправлена"/>
   <translation tag="The filament system needs attention" ru="Системе подачи филамента требуется внимание"/>
   <translation tag="The filament system reported an error" ru="Система филамента сообщила об ошибке"/>
+  <translation tag="The filament system still reports an error: {}. Print anyway?" ru="Система филамента всё ещё сообщает об ошибке: {}. Всё равно печатать?"/>
   <translation tag="The filament system went away" ru="Система подачи больше недоступна"/>
   <translation tag="The filament took too long to reach the feeder&apos;s sensor." ru="Филамент слишком долго шёл до датчика фидера."/>
   <translation tag="The filament went into the toolhead past its feeder. Load it by hand." ru="Филамент вставлен в печатающую головку в обход фидера. Загрузите его вручную."/>
@@ -5988,6 +5990,7 @@
   <translation tag="The print may have failed" ru="Возможно, печать не удалась"/>
   <translation tag="The print moved to {} but did not resume. Check {}, then press Resume." ru="Печать перешла на {}, но не продолжилась. Проверьте {}, затем нажмите «Продолжить»."/>
   <translation tag="The print settings sent with the file could not be applied." ru="Не удалось применить настройки печати, отправленные с файлом."/>
+  <translation tag="The print was not started: another screen opened first" ru="Печать не запущена: сначала открылся другой экран"/>
   <translation tag="The print-start macro applies each material&apos;s saved tuner result, else the config&apos;s" ru="Стартовый макрос применяет сохранённый результат для каждого материала, иначе значение из конфигурации"/>
   <translation tag="The printable size in millimeters (X × Y × Z), from the axis limits in the printer&apos;s Klipper config." ru="Размер области печати в миллиметрах (X × Y × Z) по пределам осей в конфигурации Klipper принтера."/>
   <translation tag="The printer applied this value and keeps it for this tool." ru="Принтер применил это значение и сохранил его для этого инструмента."/>
@@ -7099,6 +7102,7 @@
   <translation tag="bed: distance unknown" ru="стол: расстояние неизвестно"/>
   <translation tag="bed: distance unknown until the paper drags" ru="стол: расстояние неизвестно, пока бумага не зацепится"/>
   <translation tag="buffer|Neutral" ru="Нейтрален"/>
+  <translation tag="build plate off" ru="без печатной пластины"/>
   <translation tag="bulge" ru="вздутие"/>
   <translation tag="busy" ru="занят"/>
   <translation tag="by" ru="автор:"/>

@@ -129,6 +129,7 @@
   <translation tag="Printer is not ready. Please wait for initialization." en-GB="Printer is not ready. Please wait for initialisation."/>
   <translation tag="Printer power" en-GB="Printer power"/>
   <translation tag="Probe the screws" en-GB="Probe the screws"/>
+  <translation tag="Put this preset back to its default filament?" en-GB="Put this preset back to its default filament?"/>
   <translation tag="Ran out" en-GB="Ran out"/>
   <translation tag="Reaches {:g} mm from the center, past this printer&apos;s {:g} mm radius." en-GB="Reaches {:g} mm from the centre, past this printer&apos;s {:g} mm radius."/>
   <translation tag="Reduce ringing and ghosting artifacts" en-GB="Reduce ringing and ghosting artefacts"/>
@@ -159,6 +160,7 @@
   <translation tag="The colors this head was printed in" en-GB="The colours this head was printed in"/>
   <translation tag="The colors this unit was printed in" en-GB="The colours this unit was printed in"/>
   <translation tag="The dryer&apos;s spools could not be saved" en-GB="The dryer&apos;s spools could not be saved"/>
+  <translation tag="The filament system still reports an error: {}. Print anyway?" en-GB="The filament system still reports an error: {}. Print anyway?"/>
   <translation tag="The lane settings weren&apos;t changed, and the spool wasn&apos;t saved. Change the spool again to save it." en-GB="The lane settings weren&apos;t changed, and the spool wasn&apos;t saved. Change the spool again to save it."/>
   <translation tag="The number on each color is its backup on runout." en-GB="The number on each colour is its backup on runout."/>
   <translation tag="The print is canceled and you judge the strips printed so far." en-GB="The print is cancelled and you judge the strips printed so far."/>

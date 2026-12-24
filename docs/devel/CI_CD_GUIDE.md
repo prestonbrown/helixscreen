@@ -28,6 +28,7 @@ HelixScreen uses GitHub Actions for continuous integration across multiple platf
 | `release.yml` | `v*` tags; `workflow_dispatch` (always a dry run) | Release builds, R2 publish, the home-server image |
 | `nightly.yml` | nightly schedule, manual | Full test suite |
 | `ccache-warm.yml`, `cache-prune.yml` | schedule, manual | Keep release ccaches warm; delete superseded ones |
+| `toolchain-warm.yml` | schedule, manual | Refresh the registry layer cache of the toolchain images (`ghcr.io/prestonbrown/helixscreen-toolchain-cache`) that `release.yml` reads |
 | `cleanup-r2.yml`, `recover-r2.yml` | manual | Prune old R2 releases; republish a tag's R2 upload |
 | `test-quality-deep.yml` | manual | `cov-diff` or `mutate-diff` on a base ref |
 | `auto-milestone.yml`, `telemetry-printers.yml` | issue opened; weekly | Issue triage automation |

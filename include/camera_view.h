@@ -118,7 +118,16 @@ class CameraView {
     /// the fastest rate its views want. No-op without a stream.
     void set_max_fps(int fps);
 
-    /// Re-apply rotation/flip from @p transform_config to this view's frames.
+    /// Whether @p source, a webcam name or "" for the automatic pick, no longer
+    /// resolves to the feed this view shows.
+    bool feed_changed(const std::string& source) const;
+
+    /// Hand the last picture to the frame callback again, for an owner whose image is
+    /// new. Nothing without a stream or a picture.
+    void redraw();
+
+    /// Re-apply rotation/flip from @p transform_config to this view's frames. The
+    /// picture on screen turns at once; nothing is fetched for it.
     void apply_transform(const nlohmann::json& transform_config);
 
     /// The token the running stream's callbacks are guarded by. stop()

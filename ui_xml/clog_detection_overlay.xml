@@ -1,0 +1,107 @@
+<?xml version="1.0"?>
+<!-- Copyright (C) 2025-2026 356C LLC -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- The Clog Detection tile's settings, opened by its gear while the home screen is arranged
+     (ClogDetectionOverlay). Source and detection mode share a row, the two sliders the row
+     below; in portrait each takes a row of its own. Every change applies as it is made. -->
+<component>
+  <styles>
+    <style name="pair_beside" width="100%" height="content" layout="flex" flex_flow="row" pad_gap="#space_md"/>
+    <style name="pair_stacked" width="100%" height="content" layout="flex" flex_flow="column" pad_gap="#space_md"/>
+    <!-- Source takes three parts to Mode's two: up to three choices beside two. -->
+    <style name="source_beside" width="0" flex_grow="3"/>
+    <style name="mode_beside" width="0" flex_grow="2"/>
+    <style name="part_beside" width="0" flex_grow="1"/>
+    <style name="part_stacked" width="100%" flex_grow="0"/>
+  </styles>
+  <view name="clog_detection_overlay" extends="overlay_panel" title="Clog Detection" bg_color="#screen_bg">
+    <overlay_panel-overlay_content style_pad_hor="#space_md"
+                                   style_pad_ver="#space_xs" style_pad_gap="#space_sm" scrollable="false">
+      <lv_obj name="clog_cfg_choices" style_pad_all="0" style_bg_opa="0" style_border_width="0" scrollable="false">
+        <bind_style_if_eq name="pair_beside" subject="ui_is_portrait" ref_value="0"/>
+        <bind_style_if_eq name="pair_stacked" subject="ui_is_portrait" ref_value="1"/>
+        <!-- Source: only the sources the backend reports have a button. -->
+        <lv_obj name="clog_source_part"
+                height="content" flex_flow="column" style_pad_all="0" style_pad_gap="#space_xs" style_bg_opa="0"
+                style_border_width="0" scrollable="false">
+          <bind_style_if_eq name="source_beside" subject="ui_is_portrait" ref_value="0"/>
+          <bind_style_if_eq name="part_stacked" subject="ui_is_portrait" ref_value="1"/>
+          <text_small text="Source" style_text_color="#text_muted"/>
+          <lv_obj width="100%"
+                  height="content" flex_flow="row" style_pad_all="0" style_pad_gap="#space_xs" style_bg_opa="0"
+                  style_border_width="0" scrollable="false">
+            <choice_button name="btn_source_auto"
+                           width="0" height="#touch_target_min" style_pad_hor="#space_xs" text="Auto" flex_grow="1"
+                           subject="clog_cfg_source" value="0" callback="on_clog_source" user_data="0"/>
+            <choice_button name="btn_source_encoder"
+                           width="0" height="#touch_target_min" style_pad_hor="#space_xs" text="Encoder" flex_grow="1"
+                           subject="clog_cfg_source" value="1" callback="on_clog_source" user_data="1">
+              <bind_flag_if_eq subject="clog_src_encoder_available" flag="hidden" ref_value="0"/>
+            </choice_button>
+            <choice_button name="btn_source_flowguard"
+                           width="0" height="#touch_target_min" style_pad_hor="#space_xs" text="Flowguard" flex_grow="1"
+                           subject="clog_cfg_source" value="2" callback="on_clog_source" user_data="2">
+              <bind_flag_if_eq subject="clog_src_flowguard_available" flag="hidden" ref_value="0"/>
+            </choice_button>
+            <choice_button name="btn_source_afc"
+                           width="0" height="#touch_target_min" style_pad_hor="#space_xs" text="AFC" flex_grow="1"
+                           subject="clog_cfg_source" value="3" callback="on_clog_source" user_data="3">
+              <bind_flag_if_eq subject="clog_src_afc_available" flag="hidden" ref_value="0"/>
+            </choice_button>
+          </lv_obj>
+        </lv_obj>
+        <!-- Detection mode: Happy Hare only (written with MMU_TEST_CONFIG, which AFC, ACE,
+             CFS and QIDI Box do not implement). -->
+        <lv_obj name="mode_section"
+                height="content" flex_flow="column" style_pad_all="0" style_pad_gap="#space_xs" style_bg_opa="0"
+                style_border_width="0" scrollable="false">
+          <bind_style_if_eq name="mode_beside" subject="ui_is_portrait" ref_value="0"/>
+          <bind_style_if_eq name="part_stacked" subject="ui_is_portrait" ref_value="1"/>
+          <bind_flag_if_eq subject="clog_cfg_mode_supported" flag="hidden" ref_value="0"/>
+          <text_small text="Detection Mode" style_text_color="#text_muted"/>
+          <lv_obj width="100%"
+                  height="content" flex_flow="row" style_pad_all="0" style_pad_gap="#space_xs" style_bg_opa="0"
+                  style_border_width="0" scrollable="false">
+            <choice_button name="btn_mode_auto"
+                           width="0" height="#touch_target_min" style_pad_hor="#space_xs" text="Auto" flex_grow="1"
+                           subject="clog_cfg_mode" value="2" callback="on_clog_mode" user_data="2"/>
+            <choice_button name="btn_mode_manual"
+                           width="0" height="#touch_target_min" style_pad_hor="#space_xs" text="Manual" flex_grow="1"
+                           subject="clog_cfg_mode" value="1" callback="on_clog_mode" user_data="1"/>
+          </lv_obj>
+        </lv_obj>
+      </lv_obj>
+      <lv_obj name="clog_cfg_sliders" style_pad_all="0" style_bg_opa="0" style_border_width="0" scrollable="false">
+        <bind_style_if_eq name="pair_beside" subject="ui_is_portrait" ref_value="0"/>
+        <bind_style_if_eq name="pair_stacked" subject="ui_is_portrait" ref_value="1"/>
+        <!-- Detection length: greyed in auto mode, and gone with the mode on a backend that
+             has no detection-mode command. -->
+        <lv_obj name="det_length_section"
+                height="content" flex_flow="column" style_pad_all="0" style_bg_opa="0" style_border_width="0"
+                scrollable="false">
+          <bind_style_if_eq name="part_beside" subject="ui_is_portrait" ref_value="0"/>
+          <bind_style_if_eq name="part_stacked" subject="ui_is_portrait" ref_value="1"/>
+          <bind_flag_if_eq subject="clog_cfg_mode_supported" flag="hidden" ref_value="0"/>
+          <setting_slider_row name="clog_det_length_row"
+                              label="Detection Length" description="mm before clog" min="2" max="30" value="10"
+                              callback="on_clog_det_length_changed" commit_callback="on_clog_det_length_released"
+                              value_subject="clog_cfg_det_length_text" value_format="%s"
+                              disabled="clog_cfg_length_disabled"/>
+        </lv_obj>
+        <!-- Danger zone. A motion sensor reports a state with no danger band, so the
+             threshold has nothing to move there. -->
+        <lv_obj name="threshold_section"
+                height="content" flex_flow="column" style_pad_all="0" style_bg_opa="0" style_border_width="0"
+                scrollable="false">
+          <bind_style_if_eq name="part_beside" subject="ui_is_portrait" ref_value="0"/>
+          <bind_style_if_eq name="part_stacked" subject="ui_is_portrait" ref_value="1"/>
+          <bind_flag_if_eq subject="clog_meter_mode" flag="hidden" ref_value="4"/>
+          <setting_slider_row name="clog_threshold_row"
+                              label="Danger Zone" description="0 = computed" min="0" max="90" value="0"
+                              callback="on_clog_threshold_changed" commit_callback="on_clog_threshold_released"
+                              value_subject="clog_cfg_threshold_text" value_format="%s"/>
+        </lv_obj>
+      </lv_obj>
+    </overlay_panel-overlay_content>
+  </view>
+</component>

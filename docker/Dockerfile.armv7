@@ -91,25 +91,17 @@ RUN HOSTARCH=$(case "$TARGETARCH" in \
     mv "${TOOLCHAIN_NAME}" arm-toolchain
 
 # ==============================================================================
-# OpenSSL 1.1.1w - Static Cross-Compiled Libraries
+# OpenSSL - Static Cross-Compiled Libraries
 # ==============================================================================
-# Build OpenSSL for ARM with static linking. The libraries install directly into
-# the toolchain's sysroot so cross-compilation finds them automatically.
+# Version, checksum and feature set: build-openssl.sh. The libraries install into the
+# toolchain's own prefix, so cross builds find them without extra flags. linux-armv4 is
+# OpenSSL's generic 32-bit ARM target; its assembly picks NEON at run time.
 #
-# Note: linux-armv4 is OpenSSL's generic ARM target (covers armv7-a and above)
-# Must set PATH here since ENV PATH comes later in the Dockerfile
-WORKDIR /tmp
+# PATH is set inline because the ENV PATH comes later in this Dockerfile.
+COPY build-openssl.sh /usr/local/bin/build-openssl
 RUN export PATH="/opt/arm-toolchain/bin:$PATH" && \
-    fetch https://www.openssl.org/source/openssl-1.1.1w.tar.gz && \
-    tar xzf openssl-1.1.1w.tar.gz && \
-    cd openssl-1.1.1w && \
-    ./Configure linux-armv4 no-shared \
-        --cross-compile-prefix=arm-none-linux-gnueabihf- \
-        --prefix=/opt/arm-toolchain/arm-none-linux-gnueabihf && \
-    make -j$(nproc) && \
-    make install_sw && \
-    cd .. && \
-    rm -rf openssl-1.1.1w openssl-1.1.1w.tar.gz
+    build-openssl linux-armv4 arm-none-linux-gnueabihf- \
+        /opt/arm-toolchain/arm-none-linux-gnueabihf
 
 # ==============================================================================
 # zlib 1.3.2 - Static Cross-Compiled Library

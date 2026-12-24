@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Copyright (C) 2025-2026 356C LLC
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""XML rules: six properties of ui_xml/ that the app loads without a word.
+"""XML rules: seven properties of ui_xml/ that the app loads without a word.
 
 Each rule names one shape in ui_xml/ that breaks quietly at runtime: a glyph
 that renders broken, a token that resolves to nothing, a modal whose buttons
@@ -22,6 +22,9 @@ keeps its own section below with its reason, scope and marker.
                             ui_xml/, which discovery never reads (#1211)
   modal-chrome-budget       a modal whose chrome overruns the content cap it
                             budgets against (#1277) (MODAL_CHROME_OK: <reason>)
+  dialog-content            a dialog that asks for more than a confirmation or a
+                            one-word answer (DIALOG_OK: <reason>; known ones in
+                            scripts/dialog_content_baseline.txt)
   shipped-spacing-tokens    a token theme_manager_get_spacing() reads that only
                             a dev panel declares, and release packaging deletes
                             (reads mk/cross.mk, src/ and include/ as well)
@@ -31,7 +34,9 @@ Usage:
   check_xml_rules.py --rule NAME [--rule NAME ...]    # the named rules only
   check_xml_rules.py --root DIR ...                   # resolve the tree under DIR
   check_xml_rules.py --list ...                       # icon-names lists every
-                                                      # scanned reference
+                                                      # scanned reference,
+                                                      # dialog-content every
+                                                      # offender it knows
   check_xml_rules.py --rule overlay-width FILE...     # those files, not ui_xml/
   check_xml_rules.py --rule responsive-token-scope FILE...
   check_xml_rules.py --rule shipped-spacing-tokens --ui-xml DIR --src DIR
@@ -40,8 +45,8 @@ Usage:
 One rule alone prints what it finds and nothing else, and exits with its own
 code. With no --rule, or several, each rule prints the section qc_xml_rules
 (scripts/qc/xml_rules.sh) shows: its header, the verdict line, and a Run: hint
-when it fails. --list adds a listing to icon-names and changes nothing for the
-others, which already print every finding when they fail.
+when it fails. --list adds a listing to icon-names and dialog-content and changes
+nothing for the others, which already print every finding when they fail.
 
 FILE arguments replace the ui_xml/ scan of overlay-width and
 responsive-token-scope, and are refused for any other rule. --ui-xml, --src and
@@ -50,8 +55,8 @@ rule; a relative one resolves under the tree.
 
 Without --root the tree is the one its gate runs from: the repository holding
 the current directory for overlay-width, responsive-token-scope and
-shipped-spacing-tokens, the current directory for modal-chrome-budget, and the
-repository this script is in for header-actions and icon-names. At a commit its
+shipped-spacing-tokens, the current directory for modal-chrome-budget and
+dialog-content, and the repository this script is in for header-actions and icon-names. At a commit its
 gate writes the XML from the index to a scratch tree and names that with --root.
 
 Exit 0 when every rule that ran passes, 1 when one fails, and 2 when
@@ -940,7 +945,7 @@ def responsive_token_scope(run: Run) -> int:
 #   - Containers on #dialog_content_pinned_max, which get one extra paid block
 #     (a pinned block OR a second button row) before they are flagged again.
 #   - Modals that size themselves without any shared content token (flat px
-#     caps, favorite_macro_config_modal's 520). They opted out of the shared
+#     caps, the retired favorite macro dialog's 520). They opted out of the shared
 #     budget and are the author's problem.
 #   - Two sibling blocks that can never be visible together, because they are
 #     bound to the same subject with different `ref_value`s. Their heights do
@@ -1181,6 +1186,203 @@ def modal_chrome_budget(run: Run) -> int:
     return 1
 
 
+# dialog-content
+# A dialog asks for a confirmation or a one-word answer.
+#
+# The rule itself, and what to build instead, is docs/devel/MODAL_SYSTEM.md
+# § "Dialog or panel". On a 480x320 screen a dialog leaves about 336x170 pixels
+# for its content, so a dialog that holds more hides part of it below the edge.
+#
+# WHAT IS FLAGGED
+#   A component whose view extends dialog_frame or ui_dialog, directly or through
+#   another dialog, or whose name ends in _modal or _dialog (a card built from a
+#   plain lv_obj), and that holds any of these, itself or through the ui_xml components it uses:
+#   - a list: a <repeat>, a ui_multiselect, or an empty column (or
+#     responsive_grid) that C++ fills with rows;
+#   - a scroll area of its own: an element below the card that scrolls or caps
+#     its height. The card's own body (<dialog_frame-body>) is not one, and
+#     neither is an area holding only text labels, a long message on a
+#     confirmation;
+#   - more than one text field, or more than MAX_DIALOG_OPTIONS other settings
+#     (a switch, a checkbox, a dropdown, a slider, a row of choice buttons).
+#
+# BASELINE
+#   scripts/dialog_content_baseline.txt names the dialogs that broke the rule
+#   when it was written. It only shrinks: a listed dialog that no longer breaks
+#   the rule, or is gone, fails until its line is deleted, so it cannot return.
+#   A line the branch adds to the list it forked from (scripts/diff_base.py) fails
+#   too. A commit's gate reads an exported tree with no history, so that half runs
+#   in the full sweep: a push to main, land-gate and CI.
+#
+# KNOWN GAP
+#   Settings a dialog builds in C++, or draws from bare clickable lv_objs, are
+#   not counted.
+#
+# Opt out with `DIALOG_OK: <reason>` anywhere in the file.
+#
+# Scope is every *.xml under ui_xml/ outside ui_xml/translations/.
+DIALOG_BASES = ("dialog_frame", "ui_dialog")
+DIALOG_BASELINE = "scripts/dialog_content_baseline.txt"
+DIALOG_OPT_OUT = re.compile(r"DIALOG_OK:\s*\S")
+MAX_DIALOG_FIELDS = 1
+MAX_DIALOG_OPTIONS = 2
+FIELD_TAGS = {"text_input", "lv_textarea"}
+OPTION_TAGS = {"ui_switch", "lv_switch", "lv_checkbox", "lv_dropdown", "lv_slider", "lv_roller"}
+CHOICE_TAGS = {"choice_button", "choice_chip"}
+TEXT_TAGS = {"text_heading", "text_body", "text_muted", "text_small", "text_xs", "lv_label", "ui_markdown"}
+
+
+def is_dialog(name, views) -> bool:
+    """Whether component `name` is named a dialog, or extends one at any depth."""
+    if name.endswith(("_modal", "_dialog")):
+        return True
+    seen = set()
+    while name in views and name not in seen:
+        seen.add(name)
+        name = views[name].get("extends")
+        if name in DIALOG_BASES:
+            return True
+    return False
+
+
+def is_marker(el) -> bool:
+    """A binding, a style or a callback: not a widget."""
+    return el.tag.startswith("bind_") or el.tag in ("style", "event_cb")
+
+
+def dialog_reasons(view, views) -> list[str]:
+    """Why the dialog `view` asks for too much, in words; empty when it does not.
+
+    `views` maps a component's name to its view, so a control inside a component
+    the dialog uses counts as the dialog's own.
+    """
+    found = {"field": 0, "option": 0}
+    reasons = []
+
+    def flag(reason):
+        if reason not in reasons:
+            reasons.append(reason)
+
+    def walk(el, inside):
+        label = el.get("name") or el.tag
+        widgets = [c for c in el if not is_marker(c)]
+        if el.tag in FIELD_TAGS:
+            found["field"] += 1
+            return
+        if el.tag in OPTION_TAGS:
+            found["option"] += 1
+            return
+        if any(c.tag in CHOICE_TAGS for c in widgets):
+            found["option"] += 1  # one row of buttons is one answer
+        if el.tag in ("repeat", "ui_multiselect"):
+            flag(f"a list (<{el.tag}>)")
+            if el.tag == "ui_multiselect":
+                return
+        if el is not view and not el.tag.endswith("-body"):
+            scrolls = el.get("scrollable") == "true" or el.get("style_max_height") is not None
+            only_text = widgets and all(c.tag in TEXT_TAGS for c in widgets)
+            flow = el.get("flex_flow") or el.get("style_flex_flow") or ""
+            column = el.tag == "responsive_grid" or flow.startswith("column")
+            if column and not widgets:
+                flag(f"a list filled from C++ ({label})")
+            elif scrolls and not only_text:
+                flag(f"a scroll area of its own ({label})")
+        for child in widgets:
+            walk(child, inside)
+        # What a component it uses, or the dialog it extends, holds is its own too.
+        for used in (el.tag, el.get("extends")):
+            if used in views and used not in inside and used not in CHOICE_TAGS:
+                walk(views[used], inside | {used})
+
+    walk(view, frozenset(DIALOG_BASES))
+    if found["field"] > MAX_DIALOG_FIELDS:
+        reasons.append(f"{found['field']} text fields")
+    if found["option"] > MAX_DIALOG_OPTIONS:
+        reasons.append(f"{found['option']} settings")
+    return reasons
+
+
+def dialog_baseline(text: str) -> set[str]:
+    lines = (line.strip() for line in text.splitlines())
+    return {line for line in lines if line and not line.startswith("#")}
+
+
+def dialog_baseline_added(root: Path, baseline: set[str]) -> list[str]:
+    """The names this branch added to the baseline it forked from.
+
+    None in a tree with no git history, or forked from before the file.
+    """
+    if not (root / ".git").exists():
+        return []
+    from diff_base import resolve_base
+
+    base = resolve_base(root)[0]
+    then = subprocess.run(
+        ["git", "show", f"{base}:{DIALOG_BASELINE}"],
+        cwd=root, capture_output=True, text=True, check=False,
+    )
+    return sorted(baseline - dialog_baseline(then.stdout)) if then.returncode == 0 else []
+
+
+def dialog_content(run: Run) -> int:
+    files = run.xml(RULES["dialog-content"])
+    views, dialogs, opted_out = {}, {}, set()
+    for path in files.paths:
+        if in_skipped_dir(path, files.root, MODAL_SKIP):
+            continue
+        text = run.reads.text(path, errors="replace")
+        try:
+            root = ET.fromstring(text)
+        except ET.ParseError:
+            continue  # the xmllint pass's job
+        if root.find("view") is not None:
+            views[path.stem] = root.find("view")
+            dialogs[path.stem] = files.rel(path)
+        if DIALOG_OPT_OUT.search(text):
+            opted_out.add(path.stem)
+
+    offenders = {}
+    for name in dialogs:
+        if name in opted_out or name in DIALOG_BASES or not is_dialog(name, views):
+            continue
+        reasons = dialog_reasons(views[name], views)
+        if reasons:
+            offenders[name] = reasons
+
+    baseline_path = files.root / DIALOG_BASELINE
+    baseline = dialog_baseline(run.reads.text(baseline_path)) if baseline_path.is_file() else set()
+    added = dialog_baseline_added(files.root, baseline)
+    new = sorted(set(offenders) - baseline)
+    stale = sorted(baseline - set(offenders))
+
+    if run.list_mode:
+        for name in sorted(offenders):
+            print(f"  {dialogs[name]}: {', '.join(offenders[name])}")
+    if new:
+        print(f"❌ Dialog content: {len(new)} dialog(s) ask for more than one answer\n")
+        for name in new:
+            print(f"  {dialogs[name]}: {', '.join(offenders[name])}")
+        print(
+            "\n"
+            "A dialog is for a confirmation or a one-word answer, with maybe an\n"
+            "option or two. Build this as a slide-in panel on OverlayBase:\n"
+            'docs/devel/MODAL_SYSTEM.md, "Dialog or panel".\n'
+            f'Deliberate exception? Add "DIALOG_OK: <reason>" to the file.'
+        )
+    if stale:
+        print(f"❌ Dialog content: {DIALOG_BASELINE} names dialog(s) that no longer break the rule")
+        for name in stale:
+            print(f"  delete the line: {name}")
+    if added:
+        print(f"❌ Dialog content: {DIALOG_BASELINE} only shrinks, and this branch adds to it")
+        for name in added:
+            print(f"  build it as a panel, or give its file DIALOG_OK: <reason>: {name}")
+    if new or stale or added:
+        return 1
+    print(f"✅ Dialog content: no new dialog breaks the rule ({len(offenders)} known)")
+    return 0
+
+
 # shipped-spacing-tokens
 # Every spacing token read from C++ survives release packaging.
 #
@@ -1413,6 +1615,12 @@ RULES = {
         passed=last_line,
         tree="directory",
     ),
+    "dialog-content": Rule(
+        dialog_content,
+        header="💬 Checking dialogs ask for one answer...",
+        passed=last_line,
+        tree="directory",
+    ),
     "shipped-spacing-tokens": Rule(
         shipped_spacing_tokens,
         header="📏 Checking spacing tokens ship in a release...",
@@ -1430,7 +1638,7 @@ def main(argv: Optional[list[str]] = None) -> int:
         "--rule", dest="rules", action="append", choices=list(RULES), help="run only this rule"
     )
     ap.add_argument(
-        "--list", action="store_true", help="icon-names also lists every scanned reference"
+        "--list", action="store_true", help="icon-names also lists every scanned reference, dialog-content every offender"
     )
     ap.add_argument(
         "--ui-xml", help="shipped-spacing-tokens: directory of token declarations (default: ui_xml)"

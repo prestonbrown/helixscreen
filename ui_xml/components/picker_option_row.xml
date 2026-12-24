@@ -16,11 +16,14 @@
     <prop name="index" type="string" default=""/>
     <prop name="pad_all" type="string" default="#space_sm"/>
     <prop name="pad_gap" type="string" default="#space_xs"/>
+    <!-- The row's height: "content" for a label's own, a fixed one in pixels for a
+         list a finger picks from. -->
+    <prop name="height" type="string" default="content"/>
     <!-- Optional trailing reading (a fan's speed), dimmed; hidden when empty. -->
     <prop name="value" type="string" default=""/>
   </api>
   <view extends="lv_obj"
-        width="100%" height="content" flex_flow="row" style_flex_main_place="start" style_flex_cross_place="center"
+        width="100%" height="$height" flex_flow="row" style_flex_main_place="start" style_flex_cross_place="center"
         style_flex_track_place="center" style_pad_all="$pad_all" style_pad_gap="$pad_gap" style_radius="6"
         scrollable="false" clickable="true">
     <style name="styles.picker_row_base"/>

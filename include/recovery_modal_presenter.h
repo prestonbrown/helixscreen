@@ -7,7 +7,7 @@
 #include "core/observer_guard.h"
 #include "error_event.h"
 #include "lvgl.h"
-#include "recovery_fault_modal.h"
+#include "recovery_fault_overlay.h"
 
 #include <memory>
 #include <string>
@@ -22,15 +22,19 @@ struct RecoveryModalPresenterTestAccess;
 
 namespace helix::ui {
 
-/// Source-agnostic owner of the recovery modal shown for CRITICAL errors that
+/// Source-agnostic owner of the recovery panel shown for CRITICAL errors that
 /// carry recovery actions (e.g. AFC jam, CFS key840). Lives as a member of
 /// Application and is passed by reference to GcodeErrorRouter so the router
 /// can delegate the modal presentation without owning any LVGL state.
 ///
-/// Decoupling: the modal is created and shown regardless of whether api_ is
+/// Decoupling: the panel is created and shown regardless of whether api_ is
 /// set. The api_ pointer is only used in the gcode-execution callback that
 /// fires when the user taps a recovery button. This makes the presenter fully
 /// testable with api_==nullptr.
+///
+/// The panel rides the navigation stack, so Back leaves a fault unanswered: the
+/// fault is parked behind a toast that reopens it, until the fault ends or another
+/// one replaces it.
 ///
 /// Cold-nozzle gate: an action flagged RecoveryAction::needs_hot_nozzle is not
 /// sent while the hotend is below Klipper's min_extrude_temp. The presenter
@@ -38,8 +42,8 @@ namespace helix::ui {
 /// so a hotend that never heats gives up instead of waiting forever.
 ///
 /// Lifetime: must outlive any GcodeErrorRouter that holds a reference to it.
-/// The presenter outlives individual modals, and the preheat poll timer outlives
-/// the modal that started it (the modal closes on the tap), so the destructor
+/// The presenter outlives individual panels, and the preheat poll timer outlives
+/// the panel that started it (the panel closes on the tap), so the destructor
 /// cancels the timer.
 class RecoveryModalPresenter {
   public:
@@ -49,17 +53,17 @@ class RecoveryModalPresenter {
     RecoveryModalPresenter(const RecoveryModalPresenter&) = delete;
     RecoveryModalPresenter& operator=(const RecoveryModalPresenter&) = delete;
 
-    /// Show the recovery modal for this event, or replace content if already
+    /// Show the recovery panel for this event, or replace content if already
     /// visible. Deduplicates identical e.detail while the modal is on screen,
     /// and suppresses a fault the user has already answered (see
     /// handled_detail_). Falls back to ui_notification_error when no screen is
     /// available.
     void present(const helix::ErrorEvent& e);
 
-    /// Hide the modal if visible and clear shown-detail state so a subsequent
-    /// present() with the same detail is not suppressed. Also ends the current
-    /// fault episode: whatever the user had already answered stops being
-    /// suppressed, because the next present() belongs to a new episode.
+    /// Hide the panel if open, take down the parked fault's toast, and clear shown-detail state so
+    /// a subsequent present() with the same detail is not suppressed. Also ends the current fault
+    /// episode: whatever the user had already answered stops being suppressed, because the next
+    /// present() belongs to a new episode.
     ///
     /// Deliberately does NOT abort a preheat already running for a tapped
     /// action. dismiss() fires on the AMS action leaving ERROR, which is also
@@ -69,7 +73,7 @@ class RecoveryModalPresenter {
     void dismiss();
 
     /// Forget which fault the user has already answered, without touching the
-    /// dialog. The suppression in present() is scoped to one fault episode, and
+    /// panel. The suppression in present() is scoped to one fault episode, and
     /// this is the opening boundary: AmsErrorBridge calls it on the rising edge
     /// into AmsAction::ERROR, so a fault identical to one dismissed during an
     /// EARLIER episode is presented again rather than silently swallowed.
@@ -90,8 +94,28 @@ class RecoveryModalPresenter {
         return load_watch_lane_ >= 0;
     }
 
-    /// The fault the dialog shows, nullptr when none is on screen.
+    /// The fault the panel shows, nullptr when none is open.
     [[nodiscard]] const helix::ErrorEvent* shown_fault() const;
+
+    /// The fault is left unanswered and waits behind its toast; shown_fault() still
+    /// names it so its owner keeps it current.
+    [[nodiscard]] bool is_parked() const {
+        return parked_;
+    }
+    /// The owner found the fault shown standing in the backend's own state. A parked fault
+    /// that stood ends when it stops; one that never did reopens without G-code buttons
+    /// outside a pause.
+    void note_stood();
+    [[nodiscard]] bool has_stood() const {
+        return stood_;
+    }
+    /// Bring the parked fault up to date without showing it. No-op unless parked.
+    void refresh_parked(const helix::ErrorEvent& e);
+    /// Run before a parked fault reopens: the owner refreshes it, or ends the
+    /// parking (dismiss()) when the fault no longer stands.
+    void set_reopen_check(std::function<bool()> check) {
+        reopen_check_ = std::move(check);
+    }
 
     /// Whether the fault on screen is the one the firmware prompt titled
     /// @p title repeats (ErrorEvent::firmware_prompt), so that prompt is not
@@ -101,12 +125,12 @@ class RecoveryModalPresenter {
   private:
     friend struct ::RecoveryModalPresenterTestAccess;
 
-    /// Body of the modal's gcode callback: runs on the main thread when the user
+    /// Body of the panel's gcode callback: runs on the main thread when the user
     /// taps a recovery button.
     void on_recovery_tapped(const std::string& gcode);
 
     /// A tap on an action that names a guided flow: the flow opens once the
-    /// dialog has closed, and nothing is sent from here.
+    /// panel has closed, and nothing is sent from here.
     void on_guided_flow_tapped(const helix::RecoveryAction& action);
 
     /// The tap's work once any confirm is answered: preheat first when
@@ -140,6 +164,20 @@ class RecoveryModalPresenter {
     /// present() will not put it back up unchanged. No-op when nothing is shown.
     void mark_handled();
 
+    /// The panel left the screen without the owner's say: the fault is answered when
+    /// @p answered, else parked behind a toast that opens it again.
+    void on_panel_left(bool answered);
+    /// Keep the unanswered fault one tap away: a toast that stays until it is used,
+    /// closed, or the fault ends.
+    void park_fault();
+    /// Take the parked fault's toast down. No-op when none is up.
+    void unpark_fault();
+    /// The toast's button: show the parked fault again.
+    void reopen_parked_fault();
+    /// reopen_parked_fault() as ToastManager's action; one function, so hide() finds the toast.
+    static void reopen_parked_cb(void* self);
+    static void parked_toast_closed_cb(void* self);
+
     static void preheat_timer_cb(lv_timer_t* timer);
 
     /// After a tap on an action that loads a lane (RecoveryAction::resume_after_load_lane):
@@ -155,7 +193,14 @@ class RecoveryModalPresenter {
     [[nodiscard]] bool resume_still_due(int lane) const;
 
     IMoonrakerAPI* api_;
-    std::unique_ptr<helix::ui::RecoveryFaultModal> modal_;
+    std::function<bool()> reopen_check_;
+    /// The fault shown stays parked (its toast up) from the moment the user leaves it
+    /// unanswered until it ends, is replaced, reopens, or the user closes the toast.
+    bool parked_ = false;
+    /// The fault shown was seen standing in the backend (note_stood()).
+    bool stood_ = false;
+    /// The shared panel has been claimed by this presenter.
+    bool panel_claimed_ = false;
     std::string shown_detail_;
     std::vector<helix::RecoveryAction> active_actions_;
     /// The whole fault last presented, for shown_fault().
@@ -163,7 +208,7 @@ class RecoveryModalPresenter {
 
     // The user's answer to the fault currently being shown
     //
-    // A dismiss-only event carries one {"OK", ""} action; RecoveryFaultModal
+    // A dismiss-only event carries one {"OK", ""} action; RecoveryFaultOverlay
     // treats an empty gcode as "close and send nothing", so the tap never
     // reaches our action callback. Nothing else in this class can see that the
     // user said "I've read it", which is why the modal's dismiss callback

@@ -65,6 +65,10 @@ void push_overlay(lv_obj_t* overlay, bool hide_previous = true);
 /// Pop the top overlay. Queued; see NavigationManager::go_back().
 bool go_back();
 
+/// go_back() for a pop the user asked for (Escape, a back control): a form that holds
+/// edits asks before it goes. See NavigationManager::mark_user_back().
+bool go_back_by_user();
+
 /// Switch the app to @p printer_id; see NavigationManager::trigger_printer_switch().
 void trigger_printer_switch(const std::string& printer_id);
 
@@ -100,8 +104,9 @@ void set_active(PanelId panel_id);
 
 /// Do what tapping @p panel_id's navigation bar button does, queued for a later
 /// UpdateQueue drain, as an LVGL event callback needs. See
-/// NavigationManager::request_panel().
-void request_panel(PanelId panel_id);
+/// NavigationManager::request_panel(). True when the switch ran or was queued; false
+/// when the request was declined (already there, printer disconnected, Klipper not ready).
+bool request_panel(PanelId panel_id);
 
 /// Deactivate the current panel and overlay and clear the navigation registries. See
 /// NavigationManager::shutdown().
@@ -150,6 +155,9 @@ void toggle_printer_menu();
 /// The overlay on top of the nav stack; nullptr while a main panel is on top or after
 /// navigation shut down.
 lv_obj_t* top_overlay();
+
+/// The title of the printer fault the overlay on top shows; nullptr when it shows none.
+const char* top_overlay_fault_title();
 
 /// The app layout (navbar and panel slots); nullptr before it is set or after shutdown.
 lv_obj_t* app_layout();

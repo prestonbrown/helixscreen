@@ -4203,7 +4203,7 @@ translations:
   Plate {}: 'Placa {}'
   Platform: Plataforma
   'Platform: ': 'Plataforma: '
-  Play / stop Crockett's Theme: Reproducir / detener Crockett's Theme
+  Play / stop Midnight Toolpath: Reproducir / detener Midnight Toolpath
   Please enter a theme name: Por favor ingrese un nombre de tema
   Please enter a valid port (1-65535).: Ingrese un puerto válido (1-65535).
   Please enter an IP address or hostname.: Ingrese una dirección IP o nombre de host.
@@ -4553,6 +4553,7 @@ translations:
   Put the build plate back on the bed.: 'Vuelve a colocar la placa de impresión en la cama.'
   Put the build plate back on, aligned, then retry.: 'Vuelve a colocar la placa de impresión alineada y reintenta.'
   Put the strand back into its lane so the unit loads it, then run the pass.: 'Vuelva a meter el filamento en su carril para que la unidad lo cargue y luego ejecute la pasada.'
+  Put this preset back to its default filament?: "¿Volver a poner el filamento predeterminado en este preset?"
   QGL: QGL
   'QGL failed: {}': 'Error en QGL: {}'
   QGL may still be running — response timed out: QGL puede seguir en curso — tiempo de espera agotado
@@ -5399,7 +5400,6 @@ translations:
   Sound Theme: Tema de sonido
   Sounds: Sonidos
   Source: Fuente
-  Space Debris mod by Markus 'Captain' Kaarlonen: Space Debris mod por Markus 'Captain' Kaarlonen
   Spacious: Espacioso
   Spaghetti Detection: Detección de spaghetti
   Spaghetti detected: Spaghetti detectado
@@ -5674,6 +5674,7 @@ translations:
   Tab: 'Tab'
   Tag Parts: Marcar Componentes
   Take the PEI sheet off the heated bed, then tap Next. The toolheads probe the bare bed.: Retira la lámina PEI de la cama caliente y pulsa Siguiente. Los cabezales miden sobre la cama desnuda.
+  Take the build plate off first: 'Primero retira la placa de impresión de la cama'
   Take the build plate off when the printer asks, then continue.: 'Retira la placa de impresión cuando la impresora lo pida y continúa.'
   Takes 3-5 min. Do not interrupt.: Tarda 3-5 min. No interrumpa.
   Tangle prevention active: Prevención de enredos activa
@@ -6102,6 +6103,7 @@ translations:
   The print may have failed: 'Puede que la impresión haya fallado'
   The print moved to {} but did not resume. Check {}, then press Resume.: 'La impresión pasó a {} pero no se reanudó. Revisa {} y pulsa Reanudar.'
   The print settings sent with the file could not be applied.: 'No se pudieron aplicar los ajustes de impresión enviados con el archivo.'
+  'The print was not started: another screen opened first': 'No se inició la impresión: antes se abrió otra pantalla'
   The print-start macro applies each material's saved tuner result, else the config's: 'La macro de inicio aplica el resultado guardado de cada material, o el de la configuración'
   The printable size in millimeters (X × Y × Z), from the axis limits in the printer's Klipper config.: 'El tamaño imprimible en milímetros (X × Y × Z), según los límites de los ejes en la configuración de Klipper de la impresora.'
   The printer applied this value and keeps it for this tool.: 'La impresora aplicó este valor y lo conserva para esta herramienta.'
@@ -6409,6 +6411,7 @@ translations:
 
     Hyperlapse toma fotogramas cada cierto tiempo.'
   This firmware can only switch slots by loading them: 'Este firmware solo puede cambiar de ranura cargándola'
+  'The filament system still reports an error: {}. Print anyway?': "El sistema de filamento sigue informando de un error: {}. ¿Imprimir de todos modos?"
   The filament system went away: 'El sistema de filamento ya no está disponible'
   The filament took too long to reach the feeder's sensor.: 'El filamento tardó demasiado en llegar al sensor del alimentador.'
   The filament went into the toolhead past its feeder. Load it by hand.: "El filamento entró en el cabezal sin pasar por su alimentador. Cárgalo a mano."
@@ -7248,6 +7251,7 @@ translations:
   'bed: distance unknown': "cama: distancia desconocida"
   'bed: distance unknown until the paper drags': "cama: distancia desconocida hasta que el papel roce"
   buffer|Neutral: Centrado
+  build plate off: 'sin placa de impresión'
   bulge: "abultamiento"
   busy: 'ocupado'
   by: 'de'

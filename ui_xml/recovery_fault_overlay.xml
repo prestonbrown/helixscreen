@@ -1,0 +1,123 @@
+<?xml version="1.0"?>
+<!-- Copyright (C) 2026 356C LLC -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- A filament system's fault, with its recovery actions as an inset button row.
+     RecoveryFaultOverlay passes one action per slot, the first in the primary slot
+     at the right; the slots it does not fill stay hidden. The message scrolls inside
+     its own area when it is long; the hub card, the diagram and the buttons stay put. -->
+<component>
+  <api>
+    <prop name="title" type="string" default=""/>
+    <prop name="message" type="string" default=""/>
+    <prop name="primary_text" type="string" default="OK"/>
+    <prop name="primary_variant" type="string" default="primary"/>
+    <prop name="primary_solid" type="string" default="false"/>
+    <prop name="primary_user_data" type="string" default="0"/>
+    <prop name="secondary_text" type="string" default=""/>
+    <prop name="secondary_variant" type="string" default="secondary"/>
+    <prop name="secondary_solid" type="string" default="false"/>
+    <prop name="secondary_user_data" type="string" default="1"/>
+    <prop name="hide_secondary" type="string" default="true"/>
+    <prop name="tertiary_text" type="string" default=""/>
+    <prop name="tertiary_variant" type="string" default="secondary"/>
+    <prop name="tertiary_solid" type="string" default="false"/>
+    <prop name="tertiary_user_data" type="string" default="2"/>
+    <prop name="hide_tertiary" type="string" default="true"/>
+    <prop name="quaternary_text" type="string" default=""/>
+    <prop name="quaternary_variant" type="string" default="secondary"/>
+    <prop name="quaternary_solid" type="string" default="false"/>
+    <prop name="quaternary_user_data" type="string" default="3"/>
+    <prop name="hide_quaternary" type="string" default="true"/>
+  </api>
+  <view name="recovery_fault_overlay" extends="overlay_panel" z_offset_save_subject="" title="$title">
+    <overlay_panel-overlay_content style_pad_hor="#space_md"
+                                   style_pad_ver="#space_sm" style_pad_gap="#space_sm" scrollable="false">
+      <lv_obj name="fault_head"
+              width="100%" flex_grow="1" flex_flow="row" style_pad_all="0" style_pad_gap="#space_sm" style_bg_opa="0"
+              style_border_width="0" scrollable="false">
+        <icon src="alert_circle" size="lg" variant="danger"/>
+        <lv_obj name="fault_body"
+                width="0" height="100%" flex_grow="1" flex_flow="column" style_pad_all="0" style_pad_gap="#space_sm"
+                style_bg_opa="0" style_border_width="0" scrollable="true">
+          <text_body name="dialog_message" width="100%" text="$message" style_text_align="left" long_mode="wrap">
+            <bind_flag_if_eq subject="recovery_hub_state" flag="hidden" ref_value="2"/>
+          </text_body>
+          <!-- A load the hub refused (RecoveryHubBlock): once the hub reads clear the
+               body says so, and the load opens up. -->
+          <text_body name="dialog_message_hub_clear"
+                     width="100%" bind_text="recovery_hub_clear_text" style_text_align="left" long_mode="wrap">
+            <bind_flag_if_not_eq subject="recovery_hub_state" flag="hidden" ref_value="2"/>
+          </text_body>
+          <!-- While the MMU holds the pause: when the paused heater turns off. -->
+          <pause_countdown_line name="pause_countdown"/>
+        </lv_obj>
+      </lv_obj>
+      <!-- The lane in the hub: who it is, what the hub sensor reads now, and a jog to
+           clear it. The jog row needs a known lane; the pill only a hub reading. -->
+      <ui_card name="hub_lane_card"
+               width="100%" height="content" flex_flow="column" style_pad_all="#space_sm" style_pad_gap="#space_xs"
+               style_bg_color="#card_bg" scrollable="false">
+        <bind_flag_if_eq subject="recovery_hub_state" flag="hidden" ref_value="0"/>
+        <lv_obj width="100%"
+                height="content" flex_flow="row" style_flex_cross_place="center" style_pad_all="0"
+                style_pad_gap="#space_sm" style_bg_opa="0" style_border_width="0" scrollable="false">
+          <color_swatch name="hub_lane_swatch"
+                        color_subject="recovery_hub_lane_color" clickable="false" size="#space_xl" hit="0" reach="0">
+            <bind_flag_if_eq subject="recovery_hub_lane_known" flag="hidden" ref_value="0"/>
+          </color_swatch>
+          <text_body name="hub_lane_name" width="0" flex_grow="1" bind_text="recovery_hub_lane_name" long_mode="dots"/>
+          <status_pill name="hub_state_filament" text="Hub: filament" variant="warning">
+            <bind_flag_if_not_eq subject="recovery_hub_state" flag="hidden" ref_value="1"/>
+          </status_pill>
+          <status_pill name="hub_state_clear" text="Hub: clear" variant="success">
+            <bind_flag_if_not_eq subject="recovery_hub_state" flag="hidden" ref_value="2"/>
+          </status_pill>
+        </lv_obj>
+        <lane_jog_controls name="hub_jog_row"
+                           steps_subject="recovery_hub_jog_step" steps_callback="on_recovery_hub_jog_step" text0="5 mm"
+                           text1="10 mm" text2="20 mm" chip3_hidden="true" retract_ok="recovery_hub_retract_ok"
+                           feed_ok="recovery_hub_feed_ok" retract_callback="on_recovery_hub_retract"
+                           feed_callback="on_recovery_hub_feed" steps_width="0" steps_grow="3">
+          <bind_flag_if_eq subject="recovery_hub_lane_known" flag="hidden" ref_value="0"/>
+        </lane_jog_controls>
+      </ui_card>
+      <!-- AFC filament position diagram: self-hides unless the message names an AFC
+           lane fault (prestonbrown/helixscreen#1184). The wrapper repeats the binding
+           so its padding collapses with the diagram. -->
+      <lv_obj width="100%"
+              height="content" style_pad_hor="#space_md" style_pad_ver="0" style_bg_opa="0" style_border_width="0"
+              scrollable="false">
+        <bind_flag_if_eq subject="fault_path_segment" flag="hidden" ref_value="0"/>
+        <fault_path name="fault_path"/>
+      </lv_obj>
+    </overlay_panel-overlay_content>
+    <overlay_panel-overlay_footer style_pad_all="#space_md">
+      <lv_obj width="100%"
+              height="content" flex_flow="row" style_pad_all="0" style_pad_gap="#space_sm" style_bg_opa="0"
+              style_border_width="0" scrollable="false">
+        <ui_button name="btn_quaternary"
+                   width="0" height="#cal_button_h" flex_grow="1" style_min_width="content" style_pad_hor="#space_sm"
+                   hidden="$hide_quaternary" text="$quaternary_text" variant="$quaternary_variant"
+                   solid="$quaternary_solid">
+          <event_cb trigger="clicked" callback="on_recovery_fault_action" user_data="$quaternary_user_data"/>
+        </ui_button>
+        <ui_button name="btn_tertiary"
+                   width="0" height="#cal_button_h" flex_grow="1" style_min_width="content" style_pad_hor="#space_sm"
+                   hidden="$hide_tertiary" text="$tertiary_text" variant="$tertiary_variant" solid="$tertiary_solid">
+          <event_cb trigger="clicked" callback="on_recovery_fault_action" user_data="$tertiary_user_data"/>
+        </ui_button>
+        <ui_button name="btn_secondary"
+                   width="0" height="#cal_button_h" flex_grow="1" style_min_width="content" style_pad_hor="#space_sm"
+                   hidden="$hide_secondary" text="$secondary_text" variant="$secondary_variant" solid="$secondary_solid">
+          <event_cb trigger="clicked" callback="on_recovery_fault_action" user_data="$secondary_user_data"/>
+        </ui_button>
+        <ui_button name="btn_primary"
+                   width="0" height="#cal_button_h" flex_grow="1" style_min_width="content" style_pad_hor="#space_sm"
+                   text="$primary_text" variant="$primary_variant" solid="$primary_solid">
+          <event_cb trigger="clicked" callback="on_recovery_fault_action" user_data="$primary_user_data"/>
+          <bind_state_if_eq subject="recovery_hub_load_held" state="disabled" ref_value="1"/>
+        </ui_button>
+      </lv_obj>
+    </overlay_panel-overlay_footer>
+  </view>
+</component>

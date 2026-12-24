@@ -53,7 +53,7 @@ void fault_path_register() {
 
     // Registered here rather than alongside the modals that embed it:
     // ams_loading_error_modal.xml (lazily registered by AmsPanel),
-    // action_prompt_modal.xml and recovery_fault_modal.xml reference
+    // action_prompt_modal.xml and recovery_fault_overlay.xml reference
     // <fault_path/>, so it has to exist before any of them is parsed.
     const std::string path = "A:" + helix::asset_path("ui_xml/components/fault_path.xml");
     if (lv_xml_register_component_from_file(path.c_str()) != LV_RESULT_OK) {

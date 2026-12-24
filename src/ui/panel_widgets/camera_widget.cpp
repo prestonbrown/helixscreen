@@ -13,7 +13,7 @@
 #include "ui_nav_manager.h"
 
 #include "app_globals.h"
-#include "camera_config_modal.h"
+#include "camera_settings_overlay.h"
 #include "core/subject.h"
 #include "core/update_queue.h"
 #include "display_manager.h"
@@ -103,18 +103,6 @@ void register_camera_widget() {
     register_widget_subjects("camera", camera_widget_init_subjects);
     lv_xml_register_event_cb(nullptr, "on_camera_clicked", CameraWidget::on_camera_clicked);
     lv_xml_register_event_cb(nullptr, "on_camera_fullscreen_close", on_camera_fullscreen_close);
-
-    // Camera config modal callbacks (registered once, not per-modal-instance)
-    lv_xml_register_event_cb(nullptr, "on_cam_rotate_0", CameraConfigModal::on_rotate_0);
-    lv_xml_register_event_cb(nullptr, "on_cam_rotate_90", CameraConfigModal::on_rotate_90);
-    lv_xml_register_event_cb(nullptr, "on_cam_rotate_180", CameraConfigModal::on_rotate_180);
-    lv_xml_register_event_cb(nullptr, "on_cam_rotate_270", CameraConfigModal::on_rotate_270);
-    lv_xml_register_event_cb(nullptr, "on_cam_flip_h_toggled",
-                             CameraConfigModal::on_flip_h_toggled);
-    lv_xml_register_event_cb(nullptr, "on_cam_flip_v_toggled",
-                             CameraConfigModal::on_flip_v_toggled);
-    lv_xml_register_event_cb(nullptr, "on_cam_source_clicked",
-                             CameraConfigModal::on_source_clicked);
 }
 
 void CameraWidget::on_camera_clicked(lv_event_t* e) {
@@ -158,8 +146,9 @@ void CameraWidget::attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) {
     install_delete_hook(widget_obj);
 
     camera_image_ = lv_obj_find_by_name(widget_obj_, "camera_image");
-    // A fresh tile has no frame yet, even when the stream outlived the old one.
+    // A fresh tile has no frame yet. A stream that outlived the old one has its last.
     set_camera_subject(overlay_shown_subject_, 1);
+    view_.redraw();
 
     language_observer_ = helix::ui::observe_language_change(this, [](CameraWidget* self) {
         if (self->status_key_) {
@@ -450,6 +439,7 @@ void CameraWidget::stop_stream() {
 
 void CameraWidget::set_config(const nlohmann::json& config) {
     config_ = config;
+    view_.apply_transform(config_);
     resync_source();
 }
 
@@ -460,11 +450,10 @@ std::string CameraWidget::configured_source() const {
 void CameraWidget::resync_source() {
     if (!view_.has_stream())
         return; // Nothing running: start_stream() reads the config when it does
-    auto feed = CameraStream::resolve_from_printer(configured_source());
-    if (feed && feed->stream_url == view_.feed().stream_url &&
-        feed->snapshot_url == view_.feed().snapshot_url) {
+    if (!view_.feed_changed(configured_source())) {
         return;
     }
+    auto feed = CameraStream::resolve_from_printer(configured_source());
     spdlog::info("[CameraWidget] Camera feed changed to '{}' — restarting stream",
                  !feed ? "<none>" : (feed->name.empty() ? "<auto>" : feed->name));
     bool keep_running = fullscreen_overlay_ || (active_ && !compact_);
@@ -478,20 +467,10 @@ void CameraWidget::resync_source() {
     }
 }
 
-bool CameraWidget::on_edit_configure() {
-    spdlog::info("[CameraWidget] Configure requested - showing config modal");
-    config_modal_ =
-        std::make_unique<CameraConfigModal>(id(), panel_id(), [this](const nlohmann::json& config) {
-            config_ = config;
-            apply_transform();
-            resync_source();
-        });
-    config_modal_->show(lv_screen_active());
-    return false;
-}
-
-void CameraWidget::apply_transform() {
-    view_.apply_transform(config_);
+OverlayBase* CameraWidget::edit_settings_overlay() {
+    auto& overlay = get_camera_settings_overlay();
+    overlay.edit(panel_id(), id());
+    return &overlay;
 }
 
 void CameraWidget::update_stream_fps() {

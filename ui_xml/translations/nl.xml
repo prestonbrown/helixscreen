@@ -4064,7 +4064,7 @@
   <translation tag="Plate {}" nl="Plaat {}"/>
   <translation tag="Platform" nl="Platform"/>
   <translation tag="Platform: " nl="Platform: "/>
-  <translation tag="Play / stop Crockett&apos;s Theme" nl="Crockett&apos;s Theme afspelen / stoppen"/>
+  <translation tag="Play / stop Midnight Toolpath" nl="Midnight Toolpath afspelen / stoppen"/>
   <translation tag="Please enter a theme name" nl="Voer een themanaam in"/>
   <translation tag="Please enter a valid port (1-65535)." nl="Voer een geldige poort in (1-65535)."/>
   <translation tag="Please enter an IP address or hostname." nl="Voer een IP-adres of hostnaam in."/>
@@ -4412,6 +4412,7 @@
   <translation tag="Put the build plate back on the bed." nl="Leg de printplaat terug op het bed."/>
   <translation tag="Put the build plate back on, aligned, then retry." nl="Leg de printplaat recht terug en probeer het opnieuw."/>
   <translation tag="Put the strand back into its lane so the unit loads it, then run the pass." nl="Steek de streng terug in zijn baan zodat de unit hem laadt en start dan de doorgang."/>
+  <translation tag="Put this preset back to its default filament?" nl="Dit preset terugzetten naar het standaardfilament?"/>
   <translation tag="QGL" nl="QGL"/>
   <translation tag="QGL failed: {}" nl="QGL mislukt: {}"/>
   <translation tag="QGL may still be running — response timed out" nl="QGL loopt mogelijk nog — time-out bij antwoord"/>
@@ -5250,7 +5251,6 @@
   <translation tag="Sound Theme" nl="Geluidsthema"/>
   <translation tag="Sounds" nl="Geluiden"/>
   <translation tag="Source" nl="Bron"/>
-  <translation tag="Space Debris mod by Markus &apos;Captain&apos; Kaarlonen" nl="Space Debris-mod door Markus &apos;Captain&apos; Kaarlonen"/>
   <translation tag="Spacious" nl="Ruim"/>
   <translation tag="Spaghetti Detection" nl="Spaghettidetectie"/>
   <translation tag="Spaghetti detected" nl="Spaghetti gedetecteerd"/>
@@ -5517,6 +5517,7 @@
   <translation tag="Tab" nl="Tab"/>
   <translation tag="Tag Parts" nl="Onderdelen markeren"/>
   <translation tag="Take the PEI sheet off the heated bed, then tap Next. The toolheads probe the bare bed." nl="Haal de PEI-plaat van het verwarmde bed en tik op Volgende. De printkoppen meten het kale bed."/>
+  <translation tag="Take the build plate off first" nl="Haal eerst de bouwplaat van het bed"/>
   <translation tag="Take the build plate off when the printer asks, then continue." nl="Haal de bouwplaat eraf als de printer erom vraagt en ga dan verder."/>
   <translation tag="Takes 3-5 min. Do not interrupt." nl="Duurt 3-5 min. Niet onderbreken."/>
   <translation tag="Tangle prevention active" nl="Knoopbeveiliging actief"/>
@@ -5770,6 +5771,7 @@
   <translation tag="The filament system is still busy, so the load was not sent" nl="Het filamentsysteem is nog bezig, dus het laden is niet verzonden"/>
   <translation tag="The filament system needs attention" nl="Het filamentsysteem vraagt aandacht"/>
   <translation tag="The filament system reported an error" nl="Het filamentsysteem meldde een fout"/>
+  <translation tag="The filament system still reports an error: {}. Print anyway?" nl="Het filamentsysteem meldt nog steeds een fout: {}. Toch printen?"/>
   <translation tag="The filament system went away" nl="Het filamentsysteem is weggevallen"/>
   <translation tag="The filament took too long to reach the feeder&apos;s sensor." nl="Het filament deed er te lang over om de sensor van de toevoer te bereiken."/>
   <translation tag="The filament went into the toolhead past its feeder. Load it by hand." nl="Het filament ging langs de toevoer de printkop in. Laad het handmatig."/>
@@ -5916,6 +5918,7 @@
   <translation tag="The print may have failed" nl="De print is mogelijk mislukt"/>
   <translation tag="The print moved to {} but did not resume. Check {}, then press Resume." nl="De print is verplaatst naar {} maar niet hervat. Controleer {} en druk dan op Hervatten."/>
   <translation tag="The print settings sent with the file could not be applied." nl="De printinstellingen die met het bestand zijn meegestuurd, konden niet worden toegepast."/>
+  <translation tag="The print was not started: another screen opened first" nl="De print is niet gestart: er is eerst een ander scherm geopend"/>
   <translation tag="The print-start macro applies each material&apos;s saved tuner result, else the config&apos;s" nl="De printstartmacro past per materiaal het opgeslagen tunerresultaat toe, anders dat van de configuratie"/>
   <translation tag="The printable size in millimeters (X × Y × Z), from the axis limits in the printer&apos;s Klipper config." nl="De printbare afmeting in millimeters (X × Y × Z), uit de aslimieten in de Klipper-configuratie van de printer."/>
   <translation tag="The printer applied this value and keeps it for this tool." nl="De printer heeft deze waarde toegepast en bewaart hem voor deze tool."/>
@@ -7027,6 +7030,7 @@
   <translation tag="bed: distance unknown" nl="bed: afstand onbekend"/>
   <translation tag="bed: distance unknown until the paper drags" nl="bed: afstand onbekend tot het papier sleept"/>
   <translation tag="buffer|Neutral" nl="Middenstand"/>
+  <translation tag="build plate off" nl="zonder bouwplaat"/>
   <translation tag="bulge" nl="bobbel"/>
   <translation tag="busy" nl="bezet"/>
   <translation tag="by" nl="door"/>

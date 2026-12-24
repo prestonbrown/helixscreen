@@ -120,9 +120,9 @@ Be a decent human. Assume good faith. Disagree on technical substance, not on pe
 
 ## License
 
-HelixScreen is licensed under [GPL v3.0 or later](LICENSE), with an [additional permission for app store distribution](LICENSE-EXCEPTIONS.md). 356C LLC holds the copyright in all of it.
+HelixScreen is licensed under [GPL v3.0 or later](LICENSE), with [additional permissions](LICENSE-EXCEPTIONS.md) for app stores, OpenSSL and Google Play in-app updates. 356C LLC holds the copyright in all of it.
 
-By submitting a contribution (a pull request, a patch, or any code, documentation, translation or asset), you assign the copyright in it to 356C LLC, and you confirm that you wrote it or otherwise have the right to assign it. 356C LLC publishes every contribution under the same terms as the rest of HelixScreen: the GPL v3.0 or later with the app store permission. Where an assignment cannot take effect under the law that applies to you, you instead grant 356C LLC a perpetual, worldwide, non-exclusive, royalty-free, irrevocable license to use, modify, sublicense and distribute your contribution under any terms, those included.
+By submitting a contribution (a pull request, a patch, or any code, documentation, translation or asset), you assign the copyright in it to 356C LLC, and you confirm that you wrote it or otherwise have the right to assign it. 356C LLC publishes every contribution under the same terms as the rest of HelixScreen: the GPL v3.0 or later with those additional permissions. Where an assignment cannot take effect under the law that applies to you, you instead grant 356C LLC a perpetual, worldwide, non-exclusive, royalty-free, irrevocable license to use, modify, sublicense and distribute your contribution under any terms, those included.
 
 Add the SPDX header to any new source file:
 

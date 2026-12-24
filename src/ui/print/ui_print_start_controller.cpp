@@ -1141,6 +1141,7 @@ helix::PrintStartContext PrintStartController::gather_print_start_context() cons
     } else if (file_facts_) {
         helix::fill_file_context(ctx, *file_facts_);
     }
+    ctx.filament_fault = ams.standing_fault_summary(ctx.tools_used);
     ctx.fit_machine = helix::current_fit_machine();
     if (reprint_gates_) {
         ctx.printer_stop.not_run_reason = "a reprint does not scan the file";

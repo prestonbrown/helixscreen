@@ -4203,7 +4203,7 @@ translations:
   Plate {}: 'プレート {}'
   Platform: プラットフォーム
   'Platform: ': 'プラットフォーム: '
-  Play / stop Crockett's Theme: Crockett's Theme を再生/停止
+  Play / stop Midnight Toolpath: Midnight Toolpath を再生/停止
   Please enter a theme name: テーマ名を入力してください
   Please enter a valid port (1-65535).: 有効なポート番号を入力してください (1-65535)。
   Please enter an IP address or hostname.: IPアドレスまたはホスト名を入力してください。
@@ -4553,6 +4553,7 @@ translations:
   Put the build plate back on the bed.: 'ビルドプレートをベッドに戻してください。'
   Put the build plate back on, aligned, then retry.: 'ビルドプレートを位置を合わせて戻してから、再試行してください。'
   Put the strand back into its lane so the unit loads it, then run the pass.: 'ユニットが装填できるようフィラメントをレーンに戻してから、パスを実行してください。'
+  Put this preset back to its default filament?: "このプリセットを既定のフィラメントに戻しますか?"
   QGL: QGL
   'QGL failed: {}': 'QGL に失敗しました: {}'
   QGL may still be running — response timed out: QGL がまだ実行中の可能性があります — 応答タイムアウト
@@ -5399,7 +5400,6 @@ translations:
   Sound Theme: サウンドテーマ
   Sounds: サウンド
   Source: ソース
-  Space Debris mod by Markus 'Captain' Kaarlonen: Space Debris mod by Markus 'Captain' Kaarlonen
   Spacious: 広め
   Spaghetti Detection: スパゲッティ検出
   Spaghetti detected: スパゲッティを検出しました
@@ -5674,6 +5674,7 @@ translations:
   Tab: 'Tab'
   Tag Parts: 部位をタグ付け
   Take the PEI sheet off the heated bed, then tap Next. The toolheads probe the bare bed.: PEIシートを加熱ベッドから外し、「次へ」をタップしてください。ツールヘッドはベッド面を直接計測します。
+  Take the build plate off first: '先にビルドプレートをベッドから外す'
   Take the build plate off when the printer asks, then continue.: 'プリンターの指示でビルドプレートを外してから、続行してください。'
   Takes 3-5 min. Do not interrupt.: 3〜5分かかります。中断しないでください。
   Tangle prevention active: 絡み防止 動作中
@@ -6102,6 +6103,7 @@ translations:
   The print may have failed: '印刷が失敗した可能性があります'
   The print moved to {} but did not resume. Check {}, then press Resume.: '印刷は {} に移りましたが、再開されませんでした。{} を確認してから「再開」を押してください。'
   The print settings sent with the file could not be applied.: 'ファイルとともに送られた印刷設定を適用できませんでした。'
+  'The print was not started: another screen opened first': '別の画面が先に開いたため、印刷は開始されませんでした'
   The print-start macro applies each material's saved tuner result, else the config's: '印刷開始マクロが素材ごとに保存した結果を適用し、なければ設定ファイルの値を使います'
   The printable size in millimeters (X × Y × Z), from the axis limits in the printer's Klipper config.: '印刷可能なサイズ（mm、X × Y × Z）。プリンターのKlipper設定の軸リミットから取得します。'
   The printer applied this value and keeps it for this tool.: 'プリンターはこの値を適用し、このツールに保存しました。'
@@ -6409,6 +6411,7 @@ translations:
 
     ハイパーラプスなら一定間隔で撮影します。'
   This firmware can only switch slots by loading them: 'このファームウェアはスロットを装填して切り替えることしかできません'
+  'The filament system still reports an error: {}. Print anyway?': "フィラメントシステムがまだエラーを報告しています: {}。そのまま印刷しますか？"
   The filament system went away: 'フィラメントシステムが利用できなくなりました'
   The filament took too long to reach the feeder's sensor.: 'フィラメントがフィーダーのセンサーに届くまで時間がかかりすぎました。'
   The filament went into the toolhead past its feeder. Load it by hand.: "フィラメントがフィーダーを通らずにツールヘッドに入りました。手動で装填してください。"
@@ -7248,6 +7251,7 @@ translations:
   'bed: distance unknown': "ベッド：距離不明"
   'bed: distance unknown until the paper drags': "ベッド：紙が引っかかるまで距離不明"
   buffer|Neutral: 中央
+  build plate off: 'ビルドプレートなし'
   bulge: "膨らみ"
   busy: 'ビジー状態'
   by: '作成者:'

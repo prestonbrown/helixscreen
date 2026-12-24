@@ -1,0 +1,56 @@
+<?xml version="1.0"?>
+<!-- Copyright (C) 2025-2026 356C LLC -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- The Toolhead tile's preset picker, opened by its gear while the home screen is arranged
+     (ToolheadPresetOverlay). The three slots sit beside the list in landscape and above it
+     in portrait; the list holds the choices for the selected slot, or the macros once Macro
+     is picked, and is the one thing that scrolls. A pick is saved at once. -->
+<component>
+  <styles>
+    <style name="page_beside" layout="flex" flex_flow="row"/>
+    <style name="page_stacked" layout="flex" flex_flow="column"/>
+    <style name="slots_beside" width="36%" height="100%" layout="flex" flex_flow="column"/>
+    <style name="slots_stacked" width="100%" height="#touch_target_min" layout="flex" flex_flow="row"/>
+    <style name="slot_beside" width="100%" flex_grow="0"/>
+    <style name="slot_stacked" width="0" flex_grow="1"/>
+    <style name="list_beside" width="0" height="100%" flex_grow="1"/>
+    <style name="list_stacked" width="100%" height="0" flex_grow="1"/>
+  </styles>
+  <view name="toolhead_preset_overlay" extends="overlay_panel" title="Presets" bg_color="#screen_bg">
+    <overlay_panel-overlay_content style_pad_hor="#space_md"
+                                   style_pad_ver="#space_xs" style_pad_gap="#space_md" scrollable="false">
+      <bind_style_if_eq name="page_beside" subject="ui_is_portrait" ref_value="0"/>
+      <bind_style_if_eq name="page_stacked" subject="ui_is_portrait" ref_value="1"/>
+      <lv_obj name="toolhead_preset_cfg_slots"
+              style_pad_all="0" style_pad_gap="#space_xs" style_bg_opa="0" style_border_width="0" scrollable="false">
+        <bind_style_if_eq name="slots_beside" subject="ui_is_portrait" ref_value="0"/>
+        <bind_style_if_eq name="slots_stacked" subject="ui_is_portrait" ref_value="1"/>
+        <choice_button name="toolhead_preset_cfg_slot_0"
+                       height="#touch_target_min" bind_text="toolhead_preset_cfg_slot_0_text" long_mode="dots"
+                       subject="toolhead_preset_cfg_slot" value="0" callback="toolhead_preset_cfg_slot_cb" user_data="0">
+          <bind_style_if_eq name="slot_beside" subject="ui_is_portrait" ref_value="0"/>
+          <bind_style_if_eq name="slot_stacked" subject="ui_is_portrait" ref_value="1"/>
+        </choice_button>
+        <choice_button name="toolhead_preset_cfg_slot_1"
+                       height="#touch_target_min" bind_text="toolhead_preset_cfg_slot_1_text" long_mode="dots"
+                       subject="toolhead_preset_cfg_slot" value="1" callback="toolhead_preset_cfg_slot_cb" user_data="1">
+          <bind_style_if_eq name="slot_beside" subject="ui_is_portrait" ref_value="0"/>
+          <bind_style_if_eq name="slot_stacked" subject="ui_is_portrait" ref_value="1"/>
+        </choice_button>
+        <choice_button name="toolhead_preset_cfg_slot_2"
+                       height="#touch_target_min" bind_text="toolhead_preset_cfg_slot_2_text" long_mode="dots"
+                       subject="toolhead_preset_cfg_slot" value="2" callback="toolhead_preset_cfg_slot_cb" user_data="2">
+          <bind_style_if_eq name="slot_beside" subject="ui_is_portrait" ref_value="0"/>
+          <bind_style_if_eq name="slot_stacked" subject="ui_is_portrait" ref_value="1"/>
+        </choice_button>
+      </lv_obj>
+      <lv_obj name="toolhead_preset_cfg_list"
+              style_pad_all="0" style_pad_right="#space_md" style_pad_gap="0" style_bg_color="#card_bg"
+              style_bg_opa="255" style_border_width="0" style_radius="#border_radius" flex_flow="column"
+              scrollable="true">
+        <bind_style_if_eq name="list_beside" subject="ui_is_portrait" ref_value="0"/>
+        <bind_style_if_eq name="list_stacked" subject="ui_is_portrait" ref_value="1"/>
+      </lv_obj>
+    </overlay_panel-overlay_content>
+  </view>
+</component>

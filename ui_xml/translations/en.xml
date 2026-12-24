@@ -4064,7 +4064,7 @@
   <translation tag="Plate {}" en="Plate {}"/>
   <translation tag="Platform" en="Platform"/>
   <translation tag="Platform: " en="Platform: "/>
-  <translation tag="Play / stop Crockett&apos;s Theme" en="Play / stop Crockett&apos;s Theme"/>
+  <translation tag="Play / stop Midnight Toolpath" en="Play / stop Midnight Toolpath"/>
   <translation tag="Please enter a theme name" en="Please enter a theme name"/>
   <translation tag="Please enter a valid port (1-65535)." en="Please enter a valid port (1-65535)."/>
   <translation tag="Please enter an IP address or hostname." en="Please enter an IP address or hostname."/>
@@ -4412,6 +4412,7 @@
   <translation tag="Put the build plate back on the bed." en="Put the build plate back on the bed."/>
   <translation tag="Put the build plate back on, aligned, then retry." en="Put the build plate back on, aligned, then retry."/>
   <translation tag="Put the strand back into its lane so the unit loads it, then run the pass." en="Put the strand back into its lane so the unit loads it, then run the pass."/>
+  <translation tag="Put this preset back to its default filament?" en="Put this preset back to its default filament?"/>
   <translation tag="QGL" en="QGL"/>
   <translation tag="QGL failed: {}" en="QGL failed: {}"/>
   <translation tag="QGL may still be running — response timed out" en="QGL may still be running — response timed out"/>
@@ -5250,7 +5251,6 @@
   <translation tag="Sound Theme" en="Sound Theme"/>
   <translation tag="Sounds" en="Sounds"/>
   <translation tag="Source" en="Source"/>
-  <translation tag="Space Debris mod by Markus &apos;Captain&apos; Kaarlonen" en="Space Debris mod by Markus &apos;Captain&apos; Kaarlonen"/>
   <translation tag="Spacious" en="Spacious"/>
   <translation tag="Spaghetti Detection" en="Spaghetti Detection"/>
   <translation tag="Spaghetti detected" en="Spaghetti detected"/>
@@ -5517,6 +5517,7 @@
   <translation tag="Tab" en="Tab"/>
   <translation tag="Tag Parts" en="Tag Parts"/>
   <translation tag="Take the PEI sheet off the heated bed, then tap Next. The toolheads probe the bare bed." en="Take the PEI sheet off the heated bed, then tap Next. The toolheads probe the bare bed."/>
+  <translation tag="Take the build plate off first" en="Take the build plate off first"/>
   <translation tag="Take the build plate off when the printer asks, then continue." en="Take the build plate off when the printer asks, then continue."/>
   <translation tag="Takes 3-5 min. Do not interrupt." en="Takes 3-5 min. Do not interrupt."/>
   <translation tag="Tangle prevention active" en="Tangle prevention active"/>
@@ -5770,6 +5771,7 @@
   <translation tag="The filament system is still busy, so the load was not sent" en="The filament system is still busy, so the load was not sent"/>
   <translation tag="The filament system needs attention" en="The filament system needs attention"/>
   <translation tag="The filament system reported an error" en="The filament system reported an error"/>
+  <translation tag="The filament system still reports an error: {}. Print anyway?" en="The filament system still reports an error: {}. Print anyway?"/>
   <translation tag="The filament system went away" en="The filament system went away"/>
   <translation tag="The filament took too long to reach the feeder&apos;s sensor." en="The filament took too long to reach the feeder&apos;s sensor."/>
   <translation tag="The filament went into the toolhead past its feeder. Load it by hand." en="The filament went into the toolhead past its feeder. Load it by hand."/>
@@ -5916,6 +5918,7 @@
   <translation tag="The print may have failed" en="The print may have failed"/>
   <translation tag="The print moved to {} but did not resume. Check {}, then press Resume." en="The print moved to {} but did not resume. Check {}, then press Resume."/>
   <translation tag="The print settings sent with the file could not be applied." en="The print settings sent with the file could not be applied."/>
+  <translation tag="The print was not started: another screen opened first" en="The print was not started: another screen opened first"/>
   <translation tag="The print-start macro applies each material&apos;s saved tuner result, else the config&apos;s" en="The print-start macro applies each material&apos;s saved tuner result, else the config&apos;s"/>
   <translation tag="The printable size in millimeters (X × Y × Z), from the axis limits in the printer&apos;s Klipper config." en="The printable size in millimeters (X × Y × Z), from the axis limits in the printer&apos;s Klipper config."/>
   <translation tag="The printer applied this value and keeps it for this tool." en="The printer applied this value and keeps it for this tool."/>
@@ -7027,6 +7030,7 @@
   <translation tag="bed: distance unknown" en="bed: distance unknown"/>
   <translation tag="bed: distance unknown until the paper drags" en="bed: distance unknown until the paper drags"/>
   <translation tag="buffer|Neutral" en="buffer|Neutral"/>
+  <translation tag="build plate off" en="build plate off"/>
   <translation tag="bulge" en="bulge"/>
   <translation tag="busy" en="busy"/>
   <translation tag="by" en="by"/>

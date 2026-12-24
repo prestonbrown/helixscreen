@@ -10,11 +10,8 @@
  */
 
 #include "ui_change_host_modal.h"
-#include "ui_color_picker_modal.h"
 #include "ui_crash_report_modal.h"
 #include "ui_debug_bundle_modal.h"
-#include "ui_filament_catalog_picker.h"
-#include "ui_filament_product_edit_modal.h"
 #include "ui_guided_load_modal.h"
 #include "ui_job_queue_modal.h"
 #include "ui_modal.h"
@@ -23,14 +20,11 @@
 #include "ui_plugin_install_modal.h"
 #include "ui_preflight_check_modal.h"
 #include "ui_settings_barcode_scanner.h"
-#include "ui_spoolman_edit_modal.h"
 
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/print_control_buttons_test_access.h"
 #include "app_globals.h"
-#include "camera_config_modal.h"
 #include "core/update_queue.h"
-#include "favorite_macro_config_modal.h"
 #include "lvgl/src/misc/lv_event_private.h"
 #include "macro_param_modal.h"
 #include "overlay_base.h"
@@ -39,7 +33,6 @@
 #include "print_job_ref.h"
 #include "printer_print_state.h"
 #include "printer_state.h"
-#include "toolhead_preset_config_modal.h"
 
 #include "../catch_amalgamated.hpp"
 
@@ -157,27 +150,11 @@ TEST_CASE_METHOD(FromEventFixture, "each modal's own widget closes it and leaves
         PluginInstallModal b;
         check_widget_closes_own_modal(a, b, "btn_done", [&](auto& m) { m.show(screen); });
     }
-    SECTION("FavoriteMacroConfigModal") {
-        FavoriteMacroConfigModal a("w", "home", nullptr);
-        FavoriteMacroConfigModal b("w", "home", nullptr);
-        check_widget_closes_own_modal(a, b, "btn_close", [&](auto& m) { m.show(screen); });
-    }
-    SECTION("ToolheadPresetConfigModal") {
-        ToolheadPresetConfigModal a(ToolheadPresetSlots{}, nullptr);
-        ToolheadPresetConfigModal b(ToolheadPresetSlots{}, nullptr);
-        check_widget_closes_own_modal(a, b, "btn_close", [&](auto& m) { m.show(screen); });
-    }
     SECTION("MacroParamModal") {
         MacroParamModal a;
         MacroParamModal b;
         check_widget_closes_own_modal(a, b, "btn_close",
                                       [&](auto& m) { m.show_for_macro(screen, "M", {}, nullptr); });
-    }
-    SECTION("ColorPickerModal") {
-        ColorPickerModal a;
-        ColorPickerModal b;
-        check_widget_closes_own_modal(a, b, "cpm_cancel",
-                                      [&](auto& m) { m.show_with_color(screen, 0xFF0000); });
     }
     SECTION("DebugBundleModal") {
         DebugBundleModal a;
@@ -190,18 +167,6 @@ TEST_CASE_METHOD(FromEventFixture, "each modal's own widget closes it and leaves
         CrashReportModal b(reporter);
         check_widget_closes_own_modal(a, b, "modal_cancel_btn",
                                       [&](auto& m) { m.show_modal(screen); });
-    }
-    SECTION("FilamentCatalogPickerModal") {
-        FilamentCatalogPickerModal a;
-        FilamentCatalogPickerModal b;
-        check_widget_closes_own_modal(a, b, "btn_close", [&](auto& m) {
-            m.show(screen, std::nullopt, FilamentCatalogPickerModal::SelectCallback{});
-        });
-    }
-    SECTION("FilamentProductEditModal") {
-        FilamentProductEditModal a;
-        FilamentProductEditModal b;
-        check_widget_closes_own_modal(a, b, "btn_close", [&](auto& m) { m.show_for_add(screen); });
     }
     SECTION("PreflightCheckModal: Set Material with nothing to set closes") {
         PreflightCheckModal a;
@@ -251,57 +216,3 @@ TEST_CASE_METHOD(FromEventFixture, "GuidedLoadModal: Cancel closes the wizard",
     lv_obj_send_event(named(dialog, "btn_cancel_push"), LV_EVENT_CLICKED, nullptr);
     CHECK(ModalStack::instance().owner_for(dialog) == nullptr);
 }
-
-TEST_CASE_METHOD(FromEventFixture, "SpoolEditModal: the header's close ends the edit unsaved",
-                 "[modal][spoolman]") {
-    helix::ui::SpoolEditModal modal;
-    int completions = 0;
-    bool saved = true;
-    modal.set_completion_callback([&](bool s) {
-        ++completions;
-        saved = s;
-    });
-    SpoolInfo spool;
-    spool.id = 7;
-    REQUIRE(modal.show_for_spool(test_screen(), spool, nullptr));
-    lv_obj_send_event(named(modal.dialog(), "btn_close"), LV_EVENT_CLICKED, nullptr);
-    CHECK(completions == 1);
-    CHECK_FALSE(saved);
-    CHECK_FALSE(modal.is_visible());
-}
-
-TEST_CASE_METHOD(FromEventFixture, "ToolheadPresetConfigModal: a list row saves its choice",
-                 "[modal][toolhead]") {
-    using namespace helix;
-    init_widget_registrations();
-    ToolheadPresetSlots saved{};
-    ToolheadPresetConfigModal modal(ToolheadPresetSlots{},
-                                    [&](const ToolheadPresetSlots& s) { saved = s; });
-    REQUIRE(modal.show(test_screen()));
-    lv_obj_t* row = lv_obj_get_child(named(modal.dialog(), "toolhead_preset_cfg_list"), 0);
-    lv_obj_send_event(row, LV_EVENT_CLICKED, nullptr);
-    CHECK(saved[0].kind == ToolheadPresetSlot::Kind::Position);
-}
-
-#if HELIX_HAS_CAMERA
-TEST_CASE_METHOD(FromEventFixture, "CameraConfigModal: a rotation button sets its own modal",
-                 "[modal][camera][from_event]") {
-    using namespace helix;
-    init_widget_registrations();
-    int a_rotation = -1;
-    int b_rotation = -1;
-    auto saved_to = [](int& out) {
-        return [&out](const nlohmann::json& config) { out = config.value("rotation", 0); };
-    };
-    CameraConfigModal a("w", "home", saved_to(a_rotation));
-    REQUIRE(a.show(test_screen()));
-    CameraConfigModal b("w", "home", saved_to(b_rotation));
-    REQUIRE(b.show(test_screen()));
-
-    lv_obj_send_event(named(a.dialog(), "btn_rot_90"), LV_EVENT_CLICKED, nullptr);
-    lv_obj_send_event(named(a.dialog(), "btn_primary"), LV_EVENT_CLICKED, nullptr);
-    lv_obj_send_event(named(b.dialog(), "btn_primary"), LV_EVENT_CLICKED, nullptr);
-    CHECK(a_rotation == 90);
-    CHECK(b_rotation == 0);
-}
-#endif

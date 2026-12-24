@@ -20,6 +20,7 @@
 #include "calibration_routines.h"
 #include "config.h"
 #include "connection_state.h"
+#include "core/static_panel_registry.h"
 #include "core/update_queue.h"
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
@@ -585,6 +586,14 @@ template <class Api> class RoutineScreen : public LVGLUITestFixture {
         get_printer_state().set_hardware(kalico_k2());
         helix::ui::init_calibration_routine_handlers();
         client.clear_gcode_script_history();
+    }
+
+    /// Ends the app session: the overlay opens a waiting routine by itself once per
+    /// session, and remembers that it did for as long as it lives.
+    ~RoutineScreen() override {
+        drain();
+        StaticPanelRegistry::instance().destroy_all();
+        drain();
     }
 
     Api& api() {

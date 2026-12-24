@@ -17,8 +17,6 @@
 
 namespace helix {
 
-class CameraConfigModal;
-
 /// The live camera tile. Below one whole cell on either axis it is the icon
 /// form: a camera glyph sized like any icon tile, which opens the fullscreen
 /// view on tap and runs no stream of its own.
@@ -33,7 +31,7 @@ class CameraWidget : public TiledPanelWidget {
     bool has_edit_configure() const override {
         return true;
     }
-    bool on_edit_configure() override;
+    OverlayBase* edit_settings_overlay() override;
 
     void on_activate() override;
     void on_deactivate() override;
@@ -59,7 +57,6 @@ class CameraWidget : public TiledPanelWidget {
   private:
     void start_stream();
     void stop_stream();
-    void apply_transform();                // Push rotation/flip config to stream
     std::string configured_source() const; // `source` key of config_ (webcam name), or ""
     /// Restart the stream when the feed configured_source() resolves to is no
     /// longer the one running — after a config save, or when the webcam list
@@ -120,9 +117,6 @@ class CameraWidget : public TiledPanelWidget {
 
     lv_timer_t* fps_recheck_timer_ = nullptr; // Periodic re-eval when paused
     bool asleep_ = false;                     // Display off: no fps rule may resume fetching
-
-    // Config modal (owned, destroyed when modal closes)
-    std::unique_ptr<CameraConfigModal> config_modal_;
 
     // Persisted transform config
     nlohmann::json config_;

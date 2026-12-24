@@ -451,6 +451,17 @@ class AmsState {
     [[nodiscard]] std::optional<ErrorEvent> standing_fault() const;
 
     /**
+     * @brief One line saying what the filament system's standing fault is
+     *
+     * Asked fresh each call: the backend's standing_fault() (detail, else
+     * title), else its live_fault_text() for the print's @p tools_used (empty: unknown). Never the
+     * ERROR action, which can outlast the fault. A backend with neither (Happy Hare) answers
+     * nullopt. Main thread only.
+     */
+    [[nodiscard]] std::optional<std::string>
+    standing_fault_summary(const std::set<int>& tools_used = {}) const;
+
+    /**
      * @brief standing_fault() when it is the fault @p shown describes
      *
      * The same fault: raised by the filament system (a source of its own, not

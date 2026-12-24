@@ -247,7 +247,7 @@ class SpoolmanSlotSaver {
      * spool_weight) go into @p spool_patch; the shared-filament field color_hex
      * goes into @p filament_patch. A field is emitted only when it differs from the
      * original (weights beyond kWeightThreshold, price beyond 0.001). Shared by
-     * the AMS edit overlay's spool-edit save and the standalone SpoolEditModal.
+     * the AMS edit overlay's spool-edit save and the standalone SpoolEditOverlay.
      */
     static void build_spool_patches(const SpoolInfo& original, const SpoolInfo& edited,
                                     nlohmann::json& spool_patch, nlohmann::json& filament_patch);

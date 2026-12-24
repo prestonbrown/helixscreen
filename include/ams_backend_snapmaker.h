@@ -444,6 +444,14 @@ class AmsBackendSnapmaker : public AmsSubscriptionBackend,
     [[nodiscard]] std::optional<helix::ErrorEvent>
     classify_error(const std::string& raw_line, const helix::ClassifyContext& ctx) const override;
 
+    /// A feeder that reports a failure now: a fault channel_error or a *_fail
+    /// state, on a head the print uses (any, when @p tools_used is empty) that
+    /// an automatic feeder serves, whose lane counts (lane_counts_for_fault_locked()).
+    /// "no_filament" alone is an empty feeder, not a fault, and a channel that
+    /// reads "ok" again is not asked about.
+    [[nodiscard]] std::optional<std::string>
+    live_fault_text(const std::set<int>& tools_used) const override;
+
     /// A coded fault in @p raw_line that the U1 table words, worded with the
     /// head named and a feeder failure's ways on; nullopt for any other line.
     [[nodiscard]] std::optional<helix::ErrorEvent>
@@ -915,6 +923,10 @@ class AmsBackendSnapmaker : public AmsSubscriptionBackend,
     void apply_channel_progress_locked(int slot_index, const std::string& state,
                                        const snapmaker::ChannelStateInfo& info, FrameEffects& fx);
     /// Error surfacing and the operation's action lifecycle for the op outcome.
+    /// Whether a failure reported on lane @p i is one to act on: the lane holds
+    /// filament, is the active head's, or @p op_action is a load or unload under
+    /// way. An idle empty lane reports "no_filament" for no reason. Caller holds mutex_.
+    [[nodiscard]] bool lane_counts_for_fault_locked(int i, AmsAction op_action) const;
     void apply_channel_outcome_locked(int slot_index, const std::string& op_state,
                                       const snapmaker::ChannelStateInfo& op_info,
                                       const std::string& error, bool outcome_is_new,

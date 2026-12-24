@@ -1,0 +1,130 @@
+{
+  "name": "deep_sea",
+  "description": "Sonar pings, bubbles and whale calls",
+  "version": 1,
+  "defaults": {"wave": "sine", "vel": 0.8, "env": {"a": 1, "d": 100, "s": 0, "r": 0, "curve": "exp"}},
+  "sounds": {
+    "button_tap": {
+      "description": "One bubble",
+      "humanize": {"pitch": 0.16, "vel": 0.12},
+      "steps": [
+        {"freq": 1400, "dur": 22, "wave": "square", "vel": 0.6, "env": {"a": 4, "d": 10, "s": 0.8, "r": 7}, "sweep": {"target": "freq", "end": 2600}, "output": "buzzer"},
+        {"freq": 520, "dur": 38, "wave": "sine", "vel": 0.55, "env": {"a": 1, "d": 36, "s": 0, "r": 0, "curve": "exp"}, "sweep": {"target": "freq", "end": 1092.0}, "output": "speaker"}
+      ]
+    },
+    "toggle_on": {
+      "description": "Two bubbles rising",
+      "steps": [
+        {"freq": 900, "dur": 45, "wave": "square", "vel": 0.6, "env": {"a": 4, "d": 10, "s": 0.8, "r": 15}, "sweep": {"target": "freq", "end": 1700}, "output": "buzzer"},
+        {"freq": 1500, "dur": 45, "wave": "square", "vel": 0.6, "env": {"a": 4, "d": 10, "s": 0.8, "r": 15}, "sweep": {"target": "freq", "end": 2900}, "output": "buzzer"},
+        {"freq": 420, "dur": 38, "wave": "sine", "vel": 0.55, "env": {"a": 1, "d": 36, "s": 0, "r": 0, "curve": "exp"}, "sweep": {"target": "freq", "end": 882.0}, "output": "speaker"},
+        {"pause": 22},
+        {"freq": 760, "dur": 44, "wave": "sine", "vel": 0.55, "env": {"a": 1, "d": 42, "s": 0, "r": 0, "curve": "exp"}, "sweep": {"target": "freq", "end": 1596.0}, "output": "speaker"}
+      ]
+    },
+    "toggle_off": {
+      "description": "Two bubbles sinking",
+      "steps": [
+        {"freq": 1500, "dur": 45, "wave": "square", "vel": 0.6, "env": {"a": 4, "d": 10, "s": 0.8, "r": 15}, "sweep": {"target": "freq", "end": 2900}, "output": "buzzer"},
+        {"freq": 850, "dur": 50, "wave": "square", "vel": 0.6, "env": {"a": 4, "d": 10, "s": 0.8, "r": 16}, "sweep": {"target": "freq", "end": 1600}, "output": "buzzer"},
+        {"freq": 760, "dur": 38, "wave": "sine", "vel": 0.55, "env": {"a": 1, "d": 36, "s": 0, "r": 0, "curve": "exp"}, "sweep": {"target": "freq", "end": 1596.0}, "output": "speaker"},
+        {"pause": 22},
+        {"freq": 400, "dur": 48, "wave": "sine", "vel": 0.55, "env": {"a": 1, "d": 46, "s": 0, "r": 0, "curve": "exp"}, "sweep": {"target": "freq", "end": 840.0}, "output": "speaker"}
+      ]
+    },
+    "nav_forward": {
+      "description": "Swish forward",
+      "steps": [
+        {"freq": 900, "dur": 70, "wave": "square", "vel": 0.55, "env": {"a": 4, "d": 10, "s": 0.8, "r": 20}, "sweep": {"target": "freq", "end": 2400}, "output": "buzzer"},
+        {"freq": 2000, "dur": 110, "wave": "noise", "vel": 0.5, "env": {"a": 1, "d": 104, "s": 0, "r": 0, "curve": "exp"}, "filter": {"type": "lowpass", "cutoff": 400, "sweep_to": 2200}, "output": "speaker"},
+        {"freq": 640, "dur": 32, "wave": "sine", "vel": 0.55, "env": {"a": 1, "d": 30, "s": 0, "r": 0, "curve": "exp"}, "sweep": {"target": "freq", "end": 1344.0}, "output": "speaker"}
+      ]
+    },
+    "nav_back": {
+      "description": "Swish back",
+      "steps": [
+        {"freq": 2400, "dur": 70, "wave": "square", "vel": 0.55, "env": {"a": 4, "d": 10, "s": 0.8, "r": 20}, "sweep": {"target": "freq", "end": 900}, "output": "buzzer"},
+        {"freq": 2000, "dur": 110, "wave": "noise", "vel": 0.5, "env": {"a": 1, "d": 104, "s": 0, "r": 0, "curve": "exp"}, "filter": {"type": "lowpass", "cutoff": 2200, "sweep_to": 350}, "output": "speaker"},
+        {"freq": 420, "dur": 32, "wave": "sine", "vel": 0.55, "env": {"a": 1, "d": 30, "s": 0, "r": 0, "curve": "exp"}, "sweep": {"target": "freq", "end": 882.0}, "output": "speaker"}
+      ]
+    },
+    "dropdown_open": {
+      "description": "Bubble pops up",
+      "steps": [
+        {"freq": 900, "dur": 45, "wave": "square", "vel": 0.55, "env": {"a": 4, "d": 10, "s": 0.8, "r": 15}, "sweep": {"target": "freq", "end": 2000}, "output": "buzzer"},
+        {"freq": 330, "dur": 60, "wave": "sine", "vel": 0.6, "env": {"a": 1, "d": 57, "s": 0, "r": 0, "curve": "exp"}, "sweep": {"target": "freq", "end": 693.0}, "output": "speaker"}
+      ]
+    },
+    "print_complete": {
+      "description": "Bubbles, then two sonar pings",
+      "steps": [
+        {"freq": 380, "dur": 38, "wave": "sine", "vel": 0.55, "env": {"a": 1, "d": 36, "s": 0, "r": 0, "curve": "exp"}, "sweep": {"target": "freq", "end": 798.0}},
+        {"pause": 18},
+        {"freq": 520, "dur": 38, "wave": "sine", "vel": 0.55, "env": {"a": 1, "d": 36, "s": 0, "r": 0, "curve": "exp"}, "sweep": {"target": "freq", "end": 1092.0}},
+        {"pause": 14},
+        {"freq": 690, "dur": 38, "wave": "sine", "vel": 0.55, "env": {"a": 1, "d": 36, "s": 0, "r": 0, "curve": "exp"}, "sweep": {"target": "freq", "end": 1449.0}},
+        {"pause": 40},
+        {"notes": [784, 787.136], "dur": 620, "wave": "sine", "vel": 0.8, "env": {"a": 1, "d": 589, "s": 0, "r": 0, "curve": "exp"}},
+        {"notes": [1175, 1179.7], "dur": 1700, "wave": "sine", "vel": 0.85, "env": {"a": 1, "d": 1615, "s": 0, "r": 0, "curve": "exp"}}
+      ]
+    },
+    "print_cancelled": {
+      "description": "A whale says goodbye",
+      "steps": [
+        {"freq": 1320, "dur": 380, "wave": "square", "vel": 0.7, "env": {"a": 4, "d": 10, "s": 0.8, "r": 20}, "sweep": {"target": "freq", "end": 940}, "output": "buzzer"},
+        {"freq": 960, "dur": 700, "wave": "square", "vel": 0.7, "env": {"a": 4, "d": 10, "s": 0.8, "r": 20}, "sweep": {"target": "freq", "end": 480}, "output": "buzzer"},
+        {"freq": 330, "dur": 480, "wave": "sine", "vel": 0.7, "env": {"a": 90, "d": 60, "s": 0.85, "r": 120}, "sweep": {"target": "freq", "end": 235}, "lfo": {"target": "freq", "rate": 4.5, "depth": 7}, "output": "speaker"},
+        {"freq": 240, "dur": 950, "wave": "sine", "vel": 0.75, "env": {"a": 60, "d": 80, "s": 0.85, "r": 420}, "sweep": {"target": "freq", "end": 112}, "lfo": {"target": "freq", "rate": 4, "depth": 6}, "output": "speaker"}
+      ]
+    },
+    "error_tone": {
+      "description": "Hull knock",
+      "steps": [
+        {"freq": 900, "dur": 90, "wave": "square", "vel": 0.8, "env": {"a": 4, "d": 10, "s": 0.8, "r": 20}, "sweep": {"target": "freq", "end": 520}, "output": "buzzer"},
+        {"freq": 760, "dur": 170, "wave": "square", "vel": 0.8, "env": {"a": 4, "d": 10, "s": 0.8, "r": 20}, "sweep": {"target": "freq", "end": 420}, "output": "buzzer"},
+        {"freq": 150, "dur": 90, "wave": "triangle", "vel": 0.95, "env": {"a": 1, "d": 86, "s": 0, "r": 0, "curve": "exp"}, "sweep": {"target": "freq", "end": 80}, "output": "speaker"},
+        {"pause": 60},
+        {"freq": 130, "dur": 170, "wave": "triangle", "vel": 0.95, "env": {"a": 1, "d": 162, "s": 0, "r": 0, "curve": "exp"}, "sweep": {"target": "freq", "end": 62}, "output": "speaker"}
+      ]
+    },
+    "error_alert": {
+      "description": "Dive horn",
+      "repeat": 3,
+      "steps": [
+        {"freq": 932, "dur": 300, "wave": "square", "vel": 0.9, "env": {"a": 4, "d": 10, "s": 0.8, "r": 20}, "sweep": {"target": "freq", "end": 1244}, "output": "buzzer"},
+        {"freq": 233, "dur": 300, "wave": "saw", "vel": 0.85, "env": {"a": 4, "d": 10, "s": 0.8, "r": 18}, "sweep": {"target": "freq", "end": 311}, "filter": {"type": "lowpass", "cutoff": 1300}, "output": "speaker"},
+        {"pause": 110}
+      ]
+    },
+    "alarm_urgent": {
+      "description": "Klaxon",
+      "repeat": 6,
+      "steps": [
+        {"freq": 784, "dur": 240, "wave": "square", "vel": 1, "env": {"a": 4, "d": 10, "s": 0.95, "r": 20}, "sweep": {"target": "freq", "end": 1864}, "output": "buzzer"},
+        {"freq": 1864, "dur": 150, "wave": "square", "vel": 1, "env": {"a": 4, "d": 10, "s": 0.95, "r": 20}, "sweep": {"target": "freq", "end": 1320}, "output": "buzzer"},
+        {"freq": 196, "dur": 240, "wave": "saw", "vel": 1, "env": {"a": 4, "d": 10, "s": 0.8, "r": 18}, "sweep": {"target": "freq", "end": 466}, "filter": {"type": "lowpass", "cutoff": 2300}, "output": "speaker"},
+        {"freq": 466, "dur": 150, "wave": "saw", "vel": 1, "env": {"a": 4, "d": 10, "s": 0.8, "r": 18}, "sweep": {"target": "freq", "end": 330}, "filter": {"type": "lowpass", "cutoff": 2300}, "output": "speaker"},
+        {"pause": 70}
+      ]
+    },
+    "test_beep": {
+      "description": "Sonar ping",
+      "steps": [
+        {"notes": [880, 883.52], "dur": 700, "wave": "sine", "vel": 0.8, "env": {"a": 1, "d": 665, "s": 0, "r": 0, "curve": "exp"}}
+      ]
+    },
+    "startup": {
+      "description": "Diving: a long ping and its echo",
+      "steps": [
+        {"freq": 300, "dur": 50, "wave": "sine", "vel": 0.55, "env": {"a": 1, "d": 48, "s": 0, "r": 0, "curve": "exp"}, "sweep": {"target": "freq", "end": 630.0}},
+        {"pause": 16},
+        {"freq": 420, "dur": 44, "wave": "sine", "vel": 0.55, "env": {"a": 1, "d": 42, "s": 0, "r": 0, "curve": "exp"}, "sweep": {"target": "freq", "end": 882.0}},
+        {"pause": 50},
+        {"notes": [587, 589.348], "dur": 520, "wave": "sine", "vel": 0.8, "env": {"a": 1, "d": 494, "s": 0, "r": 0, "curve": "exp"}},
+        {"notes": [880, 883.52], "dur": 560, "wave": "sine", "vel": 0.8, "env": {"a": 1, "d": 532, "s": 0, "r": 0, "curve": "exp"}},
+        {"notes": [880, 883.52], "dur": 420, "wave": "sine", "vel": 0.32, "env": {"a": 1, "d": 399, "s": 0, "r": 0, "curve": "exp"}},
+        {"notes": [880, 883.52], "dur": 420, "wave": "sine", "vel": 0.13, "env": {"a": 1, "d": 399, "s": 0, "r": 0, "curve": "exp"}}
+      ]
+    }
+  }
+}

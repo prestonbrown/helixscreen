@@ -4178,7 +4178,7 @@ translations:
   Plate {}: Plate {}
   Platform: Platform
   'Platform: ': 'Platform: '
-  Play / stop Crockett's Theme: Play / stop Crockett's Theme
+  Play / stop Midnight Toolpath: Play / stop Midnight Toolpath
   Please enter a theme name: Please enter a theme name
   Please enter a valid port (1-65535).: Please enter a valid port (1-65535).
   Please enter an IP address or hostname.: Please enter an IP address or hostname.
@@ -4529,6 +4529,7 @@ translations:
   Put the build plate back on the bed.: Put the build plate back on the bed.
   Put the build plate back on, aligned, then retry.: Put the build plate back on, aligned, then retry.
   Put the strand back into its lane so the unit loads it, then run the pass.: Put the strand back into its lane so the unit loads it, then run the pass.
+  Put this preset back to its default filament?: Put this preset back to its default filament?
   QGL: QGL
   'QGL failed: {}': 'QGL failed: {}'
   QGL may still be running — response timed out: QGL may still be running — response timed out
@@ -5375,7 +5376,6 @@ translations:
   Sound Theme: Sound Theme
   Sounds: Sounds
   Source: Source
-  Space Debris mod by Markus 'Captain' Kaarlonen: Space Debris mod by Markus 'Captain' Kaarlonen
   Spacious: Spacious
   Spaghetti Detection: Spaghetti Detection
   Spaghetti detected: Spaghetti detected
@@ -5645,6 +5645,7 @@ translations:
   Tab: Tab
   Tag Parts: Tag Parts
   Take the PEI sheet off the heated bed, then tap Next. The toolheads probe the bare bed.: Take the PEI sheet off the heated bed, then tap Next. The toolheads probe the bare bed.
+  Take the build plate off first: Take the build plate off first
   Take the build plate off when the printer asks, then continue.: Take the build plate off when the printer asks, then continue.
   Takes 3-5 min. Do not interrupt.: Takes 3-5 min. Do not interrupt.
   Tangle prevention active: Tangle prevention active
@@ -6066,6 +6067,7 @@ translations:
   The print may have failed: The print may have failed
   The print moved to {} but did not resume. Check {}, then press Resume.: The print moved to {} but did not resume. Check {}, then press Resume.
   The print settings sent with the file could not be applied.: The print settings sent with the file could not be applied.
+  'The print was not started: another screen opened first': 'The print was not started: another screen opened first'
   The print-start macro applies each material's saved tuner result, else the config's: The print-start macro applies each material's saved tuner result, else the config's
   The printable size in millimeters (X × Y × Z), from the axis limits in the printer's Klipper config.: The printable size in millimeters (X × Y × Z), from the axis limits in the printer's Klipper config.
   The printer applied this value and keeps it for this tool.: 'The printer applied this value and keeps it for this tool.'
@@ -6368,6 +6370,7 @@ translations:
   ? "This file won't capture timelapse frames. Layer mode takes a frame only when the file runs this line at each layer change, and your slicer did not add it:\nTIMELAPSE_TAKE_FRAME\nHyperlapse takes frames on a timer instead."
   : "This file won't capture timelapse frames. Layer mode takes a frame only when the file runs this line at each layer change, and your slicer did not add it:\nTIMELAPSE_TAKE_FRAME\nHyperlapse takes frames on a timer instead."
   This firmware can only switch slots by loading them: This firmware can only switch slots by loading them
+  'The filament system still reports an error: {}. Print anyway?': 'The filament system still reports an error: {}. Print anyway?'
   The filament system went away: The filament system went away
   The filament took too long to reach the feeder's sensor.: The filament took too long to reach the feeder's sensor.
   The filament went into the toolhead past its feeder. Load it by hand.: The filament went into the toolhead past its feeder. Load it by hand.
@@ -7213,6 +7216,7 @@ translations:
   'bed: distance unknown': 'bed: distance unknown'
   'bed: distance unknown until the paper drags': 'bed: distance unknown until the paper drags'
   buffer|Neutral: buffer|Neutral
+  build plate off: build plate off
   bulge: bulge
   busy: busy
   by: by

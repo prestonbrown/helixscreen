@@ -173,10 +173,6 @@ TEST_CASE("every material name and alias resolves to its row in any case",
     }
 }
 
-#if HELIX_HAS_IFS
-
-#endif // HELIX_HAS_IFS
-
 TEST_CASE_METHOD(HelixTestFixture, "catalog - identity fields are present and unique",
                  "[filament_data][invariant]") {
     auto cat = FilamentCatalog::load_from_file("assets/filaments.json", false, "");

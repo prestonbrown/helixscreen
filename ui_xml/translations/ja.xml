@@ -4064,7 +4064,7 @@
   <translation tag="Plate {}" ja="プレート {}"/>
   <translation tag="Platform" ja="プラットフォーム"/>
   <translation tag="Platform: " ja="プラットフォーム: "/>
-  <translation tag="Play / stop Crockett&apos;s Theme" ja="Crockett&apos;s Theme を再生/停止"/>
+  <translation tag="Play / stop Midnight Toolpath" ja="Midnight Toolpath を再生/停止"/>
   <translation tag="Please enter a theme name" ja="テーマ名を入力してください"/>
   <translation tag="Please enter a valid port (1-65535)." ja="有効なポート番号を入力してください (1-65535)。"/>
   <translation tag="Please enter an IP address or hostname." ja="IPアドレスまたはホスト名を入力してください。"/>
@@ -4412,6 +4412,7 @@
   <translation tag="Put the build plate back on the bed." ja="ビルドプレートをベッドに戻してください。"/>
   <translation tag="Put the build plate back on, aligned, then retry." ja="ビルドプレートを位置を合わせて戻してから、再試行してください。"/>
   <translation tag="Put the strand back into its lane so the unit loads it, then run the pass." ja="ユニットが装填できるようフィラメントをレーンに戻してから、パスを実行してください。"/>
+  <translation tag="Put this preset back to its default filament?" ja="このプリセットを既定のフィラメントに戻しますか?"/>
   <translation tag="QGL" ja="QGL"/>
   <translation tag="QGL failed: {}" ja="QGL に失敗しました: {}"/>
   <translation tag="QGL may still be running — response timed out" ja="QGL がまだ実行中の可能性があります — 応答タイムアウト"/>
@@ -5250,7 +5251,6 @@
   <translation tag="Sound Theme" ja="サウンドテーマ"/>
   <translation tag="Sounds" ja="サウンド"/>
   <translation tag="Source" ja="ソース"/>
-  <translation tag="Space Debris mod by Markus &apos;Captain&apos; Kaarlonen" ja="Space Debris mod by Markus &apos;Captain&apos; Kaarlonen"/>
   <translation tag="Spacious" ja="広め"/>
   <translation tag="Spaghetti Detection" ja="スパゲッティ検出"/>
   <translation tag="Spaghetti detected" ja="スパゲッティを検出しました"/>
@@ -5517,6 +5517,7 @@
   <translation tag="Tab" ja="Tab"/>
   <translation tag="Tag Parts" ja="部位をタグ付け"/>
   <translation tag="Take the PEI sheet off the heated bed, then tap Next. The toolheads probe the bare bed." ja="PEIシートを加熱ベッドから外し、「次へ」をタップしてください。ツールヘッドはベッド面を直接計測します。"/>
+  <translation tag="Take the build plate off first" ja="先にビルドプレートをベッドから外す"/>
   <translation tag="Take the build plate off when the printer asks, then continue." ja="プリンターの指示でビルドプレートを外してから、続行してください。"/>
   <translation tag="Takes 3-5 min. Do not interrupt." ja="3〜5分かかります。中断しないでください。"/>
   <translation tag="Tangle prevention active" ja="絡み防止 動作中"/>
@@ -5770,6 +5771,7 @@
   <translation tag="The filament system is still busy, so the load was not sent" ja="フィラメントシステムがまだ処理中のため、ロードは送信されませんでした"/>
   <translation tag="The filament system needs attention" ja="フィラメントシステムの対応が必要です"/>
   <translation tag="The filament system reported an error" ja="フィラメントシステムがエラーを報告しました"/>
+  <translation tag="The filament system still reports an error: {}. Print anyway?" ja="フィラメントシステムがまだエラーを報告しています: {}。そのまま印刷しますか？"/>
   <translation tag="The filament system went away" ja="フィラメントシステムが利用できなくなりました"/>
   <translation tag="The filament took too long to reach the feeder&apos;s sensor." ja="フィラメントがフィーダーのセンサーに届くまで時間がかかりすぎました。"/>
   <translation tag="The filament went into the toolhead past its feeder. Load it by hand." ja="フィラメントがフィーダーを通らずにツールヘッドに入りました。手動で装填してください。"/>
@@ -5916,6 +5918,7 @@
   <translation tag="The print may have failed" ja="印刷が失敗した可能性があります"/>
   <translation tag="The print moved to {} but did not resume. Check {}, then press Resume." ja="印刷は {} に移りましたが、再開されませんでした。{} を確認してから「再開」を押してください。"/>
   <translation tag="The print settings sent with the file could not be applied." ja="ファイルとともに送られた印刷設定を適用できませんでした。"/>
+  <translation tag="The print was not started: another screen opened first" ja="別の画面が先に開いたため、印刷は開始されませんでした"/>
   <translation tag="The print-start macro applies each material&apos;s saved tuner result, else the config&apos;s" ja="印刷開始マクロが素材ごとに保存した結果を適用し、なければ設定ファイルの値を使います"/>
   <translation tag="The printable size in millimeters (X × Y × Z), from the axis limits in the printer&apos;s Klipper config." ja="印刷可能なサイズ（mm、X × Y × Z）。プリンターのKlipper設定の軸リミットから取得します。"/>
   <translation tag="The printer applied this value and keeps it for this tool." ja="プリンターはこの値を適用し、このツールに保存しました。"/>
@@ -7027,6 +7030,7 @@
   <translation tag="bed: distance unknown" ja="ベッド：距離不明"/>
   <translation tag="bed: distance unknown until the paper drags" ja="ベッド：紙が引っかかるまで距離不明"/>
   <translation tag="buffer|Neutral" ja="中央"/>
+  <translation tag="build plate off" ja="ビルドプレートなし"/>
   <translation tag="bulge" ja="膨らみ"/>
   <translation tag="busy" ja="ビジー状態"/>
   <translation tag="by" ja="作成者:"/>

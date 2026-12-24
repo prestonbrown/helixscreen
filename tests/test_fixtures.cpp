@@ -243,7 +243,7 @@ void XMLTestFixture::setup_global_xml_registrations_once() {
     // The pause countdown line inside print_status_preview_card and both AMS fault modals.
     lv_xml_register_component_from_file("A:ui_xml/components/pause_countdown_line.xml");
 
-    // Register favorite macro widget callbacks, subjects, and the new modal component
+    // Register favorite macro widget callbacks, subjects,
     helix::register_favorite_macro_widgets();
     // Register no-op for optional setting_toggle_row info button callback
     lv_xml_register_event_cb(nullptr, "on_setting_info_clicked", xml_test_noop_event_callback);
@@ -255,7 +255,7 @@ void XMLTestFixture::setup_global_xml_registrations_once() {
     // visibility bind would pin section_options hidden (same trap info_note
     // documents above).
     lv_xml_register_component_from_file("A:ui_xml/setting_action_row.xml");
-    // modal_header is a dependency of favorite_macro_config_modal (shared modal header).
+    // The shared modal header.
     lv_xml_register_component_from_file("A:ui_xml/modal_header.xml");
     // <info_note> sits inside the modal's Options section, and an unregistered
     // component does not merely vanish: the parser reparents an unknown tag's
@@ -263,7 +263,6 @@ void XMLTestFixture::setup_global_xml_registrations_once() {
     // `bind_flag_if_eq fav_macro_require_confirm` would land on section_options
     // and pin that whole section hidden for as long as confirmation is on.
     lv_xml_register_component_from_file("A:ui_xml/info_note.xml");
-    lv_xml_register_component_from_file("A:ui_xml/favorite_macro_config_modal.xml");
     // The defaults editor the config modal's "Default Parameters" row opens. Its
     // subjects and event callbacks register lazily from MacroParamModal itself;
     // only the component files need listing here (form_field is the label +

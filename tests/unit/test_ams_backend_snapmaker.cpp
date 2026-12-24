@@ -185,8 +185,11 @@ TEST_CASE_METHOD(SnapmakerFixture,
 TEST_CASE_METHOD(SnapmakerFixture, "Snapmaker channel_error raises Error only on a lane in use",
                  "[ams][snapmaker]") {
     const auto lane = [](bool detected, const char* state, const char* error) {
-        return json{
-            {"filament_detected", detected}, {"channel_state", state}, {"channel_error", error}};
+        return json{{"filament_detected", detected},
+                    {"channel_state", state},
+                    {"channel_error", error},
+                    {"module_exist", true},
+                    {"disable_auto", false}};
     };
     struct Row {
         const char* name;
@@ -218,6 +221,8 @@ TEST_CASE_METHOD(SnapmakerFixture, "Snapmaker channel_error raises Error only on
 
         const auto info = backend.get_system_info();
         CHECK((info.action == AmsAction::ERROR) == row.error);
+        CHECK(backend.live_fault_text({}).has_value() ==
+              (row.error && row.detail != nullptr && *row.detail));
         if (row.detail == nullptr)
             CHECK(info.operation_detail.find("Feeder 2: No filament") != std::string::npos);
         else
@@ -229,6 +234,31 @@ TEST_CASE_METHOD(SnapmakerFixture, "Snapmaker channel_error raises Error only on
             CHECK(backend.get_system_info().operation_detail.find("Pas de filament") !=
                   std::string::npos);
         }
+    }
+
+    // The live report ends with the fault: the action stays ERROR after the
+    // channel reads ok again, and an empty active feeder is no fault at all.
+    {
+        helix::test::RegisteredWired<AmsBackendSnapmaker> live_reg;
+        SnapmakerTestAccess::set_current_slot(*live_reg, 0);
+        live_reg->fire_status(
+            json{{"filament_feed left", json{{"extruder0", lane(true, "inited", "jam")}}}});
+        CHECK(live_reg->live_fault_text({}).has_value());
+        CHECK(live_reg->live_fault_text({0}).has_value());
+        CHECK_FALSE(live_reg->live_fault_text({1, 2}).has_value()); // heads the print skips
+        // A head whose feeder has Auto loading off is loaded by hand.
+        live_reg->fire_status(
+            json{{"filament_feed left", json{{"extruder0", {{"disable_auto", true}}}}}});
+        CHECK_FALSE(live_reg->live_fault_text({}).has_value());
+        live_reg->fire_status(
+            json{{"filament_feed left", json{{"extruder0", {{"disable_auto", false}}}}}});
+        live_reg->fire_status(
+            json{{"filament_feed left", json{{"extruder0", lane(true, "inited", "ok")}}}});
+        CHECK(live_reg->get_system_info().action == AmsAction::ERROR);
+        CHECK_FALSE(live_reg->live_fault_text({}).has_value());
+        live_reg->fire_status(json{
+            {"filament_feed left", json{{"extruder0", lane(false, "inited", "no_filament")}}}});
+        CHECK_FALSE(live_reg->live_fault_text({}).has_value());
     }
 
     // A failed preload on an idle, empty, inactive lane stays quiet.

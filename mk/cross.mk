@@ -2720,6 +2720,16 @@ define release-copy-xml-config
 	@python3 scripts/minify_xml_tree.py $(1)/ui_xml
 endef
 
+# Stage licenses/ into a release tree: our license files and the third-party
+# notices built from COPYRIGHT. The generator fails the release when a listed
+# component has no license text.
+# Args: $(1) = staged release root
+define release-add-licenses
+	@mkdir -p $(1)/licenses
+	@cp LICENSE LICENSE-EXCEPTIONS.md COPYRIGHT $(1)/licenses/
+	@python3 scripts/third_party_notices.py write $(1)/licenses/THIRD-PARTY-NOTICES.txt
+endef
+
 # Bake release_info.json (consumed by Moonraker's type:web self-update) into the
 # staged release tree at $(RELEASE_DIR)/helixscreen. The asset_name is resolved
 # through helix_self_update_asset() in scripts/lib/installer/platform.sh — the
@@ -2899,6 +2909,7 @@ define release-package
 	@# Restarts this host's Moonraker when it has died (moonraker_service.cpp).
 	@cp scripts/helix-moonraker-service.sh $(RELEASE_DIR)/helixscreen/bin/
 	$(call release-copy-xml-config,$(RELEASE_DIR)/helixscreen)
+	$(call release-add-licenses,$(RELEASE_DIR)/helixscreen)
 	@# Release ships the template only; a preset, when the platform has one, is the first-run default.
 	@rm -f $(RELEASE_DIR)/helixscreen/config/settings.json $(RELEASE_DIR)/helixscreen/config/settings-test.json $(RELEASE_DIR)/helixscreen/config/helixconfig.json $(RELEASE_DIR)/helixscreen/config/helixconfig-test.json
 	$(call release-strip-pii,$(RELEASE_DIR)/helixscreen)
@@ -2943,6 +2954,7 @@ define release-package
 	$(call write-release-info,$(1))
 	@cd $(RELEASE_DIR)/helixscreen && zip -qr ../helixscreen-$(1).zip .
 	@rm -rf $(RELEASE_DIR)/helixscreen
+	@python3 scripts/third_party_notices.py check $(RELEASE_DIR)/helixscreen-$(1).zip
 	$(release-post-$(1))
 	@echo "$(GREEN)✓ Created $(RELEASE_DIR)/helixscreen-$(1).zip$(if $(REL_NOTE.$(1)), $(REL_NOTE.$(1)))$(RESET)"
 	@ls -lh $(RELEASE_DIR)/helixscreen-$(1).zip

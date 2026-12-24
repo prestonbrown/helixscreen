@@ -548,6 +548,30 @@ static std::string spoken_list(const std::vector<std::string>& names) {
     return fmt::format(fmt::runtime(lv_tr("{} and {}")), head, names.back());
 }
 
+CheckResult gate_filament_fault(const PrintStartContext& ctx) {
+    if (!ctx.filament_fault) {
+        return pass_result();
+    }
+    // An empty lane the print needs, or filament stranded in the toolhead, is
+    // asked about already, and is usually what the fault is about.
+    if (!ctx.empty_required_lanes.empty()) {
+        return pass_result();
+    }
+    if (!ctx.any_bypass_active &&
+        std::any_of(ctx.toolhead_unaccounted.begin(), ctx.toolhead_unaccounted.end(),
+                    [](const std::optional<bool>& a) { return a.value_or(false); })) {
+        return pass_result();
+    }
+    spdlog::info("[PrintStartController] Filament fault still stands ({}) - asking before the "
+                 "print starts",
+                 *ctx.filament_fault);
+    return warn_result(lv_tr("Filament System Error"),
+                       fmt::format(fmt::runtime(lv_tr("The filament system still reports an "
+                                                      "error: {}. Print anyway?")),
+                                   *ctx.filament_fault),
+                       lv_tr("Print Anyway"));
+}
+
 CheckResult gate_door_open(const PrintStartContext& ctx) {
     const auto material = door_warning_material(ctx.door_check_enabled, !ctx.open_doors.empty(),
                                                 materials_in_print(ctx));
@@ -1253,6 +1277,10 @@ const std::vector<PrintStartGate>& default_print_start_gates() {
         {"shared_lane_remap", gate_shared_lane_remap},
         {"unresolved_tools", gate_unresolved_tools},
         {"material_compatibility", gate_material_compatibility},
+        // A fault asks after every question about what the file needs from the
+        // filament, so the empty-lane and mapping dialogs come first and a
+        // fault they explain is not asked twice.
+        {"filament_fault", gate_filament_fault},
         // Last: a door is closed in a second, so it is asked after anything
         // that needs the user to think about the file or the filament.
         {"door_open", gate_door_open},

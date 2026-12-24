@@ -29,6 +29,7 @@
 #include "ams_state.h"
 #include "config.h"
 #include "connection_state.h"
+#include "core/static_panel_registry.h"
 #include "core/update_queue.h"
 #include "default_layout_resolver.h"
 #include "grid_edit_mode.h"
@@ -938,6 +939,10 @@ TEST_CASE_METHOD(ToolChangerBootFixture,
     ScopeExit teardown([&] {
         helix::ui::UpdateQueue::instance().drain_until_empty();
         PanelWidgetManager::clear_gate_observers("home");
+        // Discovery creates the global print-select panel on `api`, which dies with
+        // this case.
+        HomePanelTestAccess::clear_page_containers(get_global_home_panel());
+        StaticPanelRegistry::instance().destroy_all();
         AmsState::instance().clear_backends();
         led::LedAutoState::instance().deinit();
         led::LedController::instance().deinit();

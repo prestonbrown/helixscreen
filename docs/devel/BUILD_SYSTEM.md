@@ -60,6 +60,17 @@ Docker images are **automatically built** on first use - no manual setup require
    - Builds the image if missing (takes 2-5 minutes first time)
    - Runs the cross-compilation inside the container
 
+   **CI toolchain cache**: CI builds the same images through `scripts/ci/toolchain_image.sh`,
+   which reads their layer cache from the public registry package
+   `ghcr.io/prestonbrown/helixscreen-toolchain-cache` (one tag per image, buildx
+   `type=registry`, `mode=max`). Only a scheduled or manual run of `main`
+   (`toolchain-warm.yml`, `ccache-warm.yml`) writes it; a release, a branch, a pull request
+   and a fork only read it. A tag that is missing or unreachable is logged
+   (`registry cache ... is missing or unreachable`) and the image builds from its Dockerfile.
+   The Actions cache holds ccaches only, so toolchain layers no longer count against the
+   10 GB per-repo budget. Warm the package after a Dockerfile change with
+   `gh workflow run toolchain-warm.yml --ref main` and `gh workflow run ccache-warm.yml --ref main`.
+
 3. **Volume Mounting**: Your source code is mounted into the container, so compiled binaries appear directly in your `build/` directory.
 
    The mount is `-v "$(CURDIR)":/src`, and it must stay `$(CURDIR)` — never `$(PWD)`.
@@ -257,7 +268,9 @@ docker/
 ├── Dockerfile.mips        # Unified MIPS toolchain: K1, AD5X, Creator 5 Pro (ct-ng musl, GCC 13.2)
 ├── Dockerfile.k2          # K2 toolchain (Bootlin armv7-eabihf-musl, GCC 12)
 ├── Dockerfile.snapmaker-u1 # Snapmaker U1 toolchain
-└── Dockerfile.x86         # x86 native/container build
+├── Dockerfile.x86         # x86 native/container build
+├── build-openssl.sh       # The OpenSSL every image but the U1's links: version, sha256, features
+└── fetch.sh               # Download with retries
 ```
 
 The Dockerfiles handle:
@@ -265,6 +278,18 @@ The Dockerfiles handle:
 - Target architecture libraries (`:arm64` / `:armhf` packages)
 - SSL/crypto libraries for Moonraker WebSocket
 - Environment variables for cross-compilation
+
+**OpenSSL** is one pinned long-term release, built static by `docker/build-openssl.sh` in every
+image except the U1's, whose binary loads the OpenSSL its firmware ships. To take a security
+update, change `version` and `sha256` in that script and the version in
+`third_party_licenses/openssl.txt`. CI rebuilds its images from that layer. A local image is only
+built when it is missing, so run `make docker-toolchains` after such a change; compiling
+`src/network/tls_trust.cpp` fails on an image older than OpenSSL 3.5. The script's header lists
+what is compiled out and why. It reads no `openssl.cnf` and loads no provider from the printer's
+disk. Our own servers are verified under OpenSSL's default security level
+(`src/network/tls_trust.cpp`); every other connection (cameras, a remote Moonraker, proxies) is
+unverified and also accepts TLS 1.0 and SHA-1 certificates
+(`patches/libhv-openssl3-old-peers.patch`).
 
 ### Build System Integration
 

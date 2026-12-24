@@ -62,6 +62,7 @@ SpoolInfo test_spool() {
 
 TEST_CASE_METHOD(XMLTestFixture, "spool menu appends plugin rows with a heading",
                  "[spoolman][context_menu][plugin]") {
+    helix::ui::ContextMenu::register_shared_callbacks();
     REQUIRE(register_component("spoolman_context_menu"));
     SpoolPlugin plugin;
     helix::ui::SpoolmanContextMenu menu;

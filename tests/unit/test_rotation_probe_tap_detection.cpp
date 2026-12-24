@@ -3,14 +3,14 @@
 
 /**
  * @file test_rotation_probe_tap_detection.cpp
- * @brief Tests for the two defects that made the first-boot rotation probe
- *        register zero taps on a working touchscreen (K1C)
+ * @brief Tests for the two ways the first-boot rotation probe can register no
+ *        taps on a working touchscreen
  *
  * 1. The probe's poll loop calls lv_timer_handler() every iteration. The
  *    debounced resize fanout runs the theme layout refresh from there, which
- *    measured 2.9s of every 5s window on that device - the loop took no touch
- *    sample for most of the window a user was reacting in. DisplayManager now
- *    suspends the fanout for the duration of the probe.
+ *    takes 2.9s of every 5s window on a K1C - no touch sample for most of the
+ *    window a user is reacting in. DisplayManager suspends the fanout for the
+ *    duration of the probe.
  *
  * 2. LVGL's evdev read drains the whole fd per call and reports only the final
  *    state, so a press and its release arriving between two polls collapse into

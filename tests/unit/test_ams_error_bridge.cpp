@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/gcode_error_router_test_access.h"
+#include "../test_helpers/print_state_test_drivers.h"
 #include "../test_helpers/recovery_modal_presenter_test_access.h"
 #include "../ui_test_utils.h"
 #include "ams_backend_mock.h"
@@ -13,6 +14,7 @@
 #include "post_op_cooldown_manager.h"
 #include "printer_state.h"
 #include "recovery_modal_presenter.h"
+#include "scope_exit.h"
 
 #include <string>
 #include <vector>
@@ -379,4 +381,124 @@ TEST_CASE_METHOD(BridgeFixture,
 
     sync_error(std::nullopt);
     CHECK_FALSE(presenter.is_visible());
+}
+
+TEST_CASE_METHOD(
+    BridgeFixture,
+    "A fault left behind its toast ends with its cause and reopens with its newest actions",
+    "[error-center][ams-bridge][2448]") {
+    helix::ui::set_test_toast_hook([](ToastSeverity, const std::string&, uint32_t) {});
+    ScopeExit unhook([] { helix::ui::set_test_toast_hook(nullptr); });
+    auto e = fault(helix::ErrorSource::AFC, "lane1 couldn't load: lane0's filament is in the hub.",
+                   {{"Unload", "TOOL_UNLOAD", "afc::tool_unload", ""},
+                    {"Recover", "AFC_RESET", "afc::reset", "danger"}});
+    raw->set_error(e);
+    bridge.start();
+    set_action(AmsAction::ERROR);
+    REQUIRE(presenter.is_visible());
+    // The firmware keeps the fault after the action ends; the user leaves it with Back.
+    set_action(AmsAction::IDLE);
+    user_dismisses();
+    REQUIRE(presenter.is_parked());
+
+    SECTION("one update without the fault does not end it, two in a row do") {
+        sync_error(std::nullopt);
+        CHECK(presenter.is_parked());
+        sync_error(e); // it was a gap
+        sync_error(std::nullopt);
+        CHECK(presenter.is_parked());
+        sync_error(std::nullopt);
+        CHECK_FALSE(presenter.is_parked());
+        CHECK(helix::ui::last_action_toast_dismissed());
+    }
+    SECTION("the fault ending takes the toast down: nothing is left to reopen it") {
+        sync_error(std::nullopt);
+        sync_error(std::nullopt);
+        CHECK_FALSE(presenter.is_parked());
+        CHECK(helix::ui::last_action_toast_dismissed());
+        // A tap that still reaches the stale button reopens nothing.
+        helix::ui::fire_last_toast_action();
+        process_lvgl(400);
+        CHECK_FALSE(presenter.is_visible());
+    }
+    SECTION("a fault that ended before the bridge's next tick is caught at the tap") {
+        raw->set_error(std::nullopt); // no data sync has told the bridge yet
+        helix::ui::fire_last_toast_action();
+        process_lvgl(400);
+        CHECK_FALSE(presenter.is_visible());
+        CHECK_FALSE(presenter.is_parked());
+    }
+    SECTION("the actions it offers now are the ones that open") {
+        e.recovery_actions = {{"Recover", "AFC_RESET", "afc::reset", "danger"}};
+        sync_error(e);
+        REQUIRE(presenter.is_parked());
+        REQUIRE(helix::ui::fire_last_toast_action());
+        process_lvgl(400);
+        REQUIRE(presenter.is_visible());
+        REQUIRE(presenter.shown_fault() != nullptr);
+        const auto& shown = presenter.shown_fault()->recovery_actions;
+        REQUIRE(shown.size() == 1);
+        CHECK(shown[0].gcode == "AFC_RESET");
+    }
+}
+
+TEST_CASE_METHOD(BridgeFixture,
+                 "A parked fault the bridge did not raise ends with its cause, and reopens safely",
+                 "[error-center][ams-bridge][2448]") {
+    helix::ui::set_test_toast_hook([](ToastSeverity, const std::string&, uint32_t) {});
+    ScopeExit unhook([] { helix::ui::set_test_toast_hook(nullptr); });
+    auto e = fault(helix::ErrorSource::AFC, "lane1 couldn't load: lane0's filament is in the hub.",
+                   {{"Unload", "MMU_UNLOAD", "afc::unload", ""},
+                    {"Recover", "AFC_RESET", "afc::reset", "danger"}});
+    e.title = "Load failed";
+    bridge.start();
+
+    SECTION("a fault that stood ends when its cause does") {
+        raw->set_error(e);
+        // The router showed it, not the bridge: the bridge's own episode never began.
+        presenter.present(e);
+        AmsState::instance().bump_data_revision();
+        settle();
+        user_dismisses();
+        REQUIRE(presenter.is_parked());
+        sync_error(std::nullopt);
+        sync_error(std::nullopt);
+        CHECK_FALSE(presenter.is_parked());
+        CHECK(helix::ui::last_action_toast_dismissed());
+    }
+    SECTION("a fault that never stood reopens without the buttons that send G-code") {
+        presenter.present(e); // the backend offers no such fault
+        settle();
+        user_dismisses();
+        REQUIRE(presenter.is_parked());
+        const auto state = GENERATE(helix::PrintJobState::STANDBY, helix::PrintJobState::PAUSED,
+                                    helix::PrintJobState::PRINTING);
+        CAPTURE(state);
+        helix::test::set_wire_state(get_printer_state(), state);
+        ScopeExit idle([] {
+            helix::test::set_wire_state(get_printer_state(), helix::PrintJobState::STANDBY);
+        });
+        helix::ui::fire_last_toast_action();
+        process_lvgl(400);
+        REQUIRE(presenter.is_visible());
+        REQUIRE(presenter.shown_fault() != nullptr);
+        // Idle or paused, the printer takes them; with a job running it takes none.
+        CHECK(presenter.shown_fault()->recovery_actions.size() ==
+              (state == helix::PrintJobState::PRINTING ? 0u : 2u));
+    }
+}
+
+TEST_CASE_METHOD(BridgeFixture,
+                 "A fault behind its toast does not stand in for the firmware's prompt",
+                 "[error-center][ams-bridge][2448]") {
+    helix::ui::set_test_toast_hook([](ToastSeverity, const std::string&, uint32_t) {});
+    ScopeExit unhook([] { helix::ui::set_test_toast_hook(nullptr); });
+    auto e = fault(helix::ErrorSource::AFC, "lane1 failed", {{"Recover", "AFC_RESET", "a", ""}});
+    e.firmware_prompt = "Load failed";
+    presenter.present(e);
+    process_lvgl(20);
+    CHECK(presenter.stands_in_for_prompt("Load failed: lane1"));
+    user_dismisses();
+    REQUIRE(presenter.is_parked());
+    CHECK_FALSE(presenter.stands_in_for_prompt("Load failed: lane1"));
 }

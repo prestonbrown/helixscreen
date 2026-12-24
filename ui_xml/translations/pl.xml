@@ -4124,7 +4124,7 @@
   <translation tag="Plate {}" pl="Płyta {}"/>
   <translation tag="Platform" pl="Platforma"/>
   <translation tag="Platform: " pl="Platforma: "/>
-  <translation tag="Play / stop Crockett&apos;s Theme" pl="Odtwórz / zatrzymaj Crockett&apos;s Theme"/>
+  <translation tag="Play / stop Midnight Toolpath" pl="Odtwórz / zatrzymaj Midnight Toolpath"/>
   <translation tag="Please enter a theme name" pl="Wpisz nazwę motywu"/>
   <translation tag="Please enter a valid port (1-65535)." pl="Wpisz prawidłowy port (1-65535)."/>
   <translation tag="Please enter an IP address or hostname." pl="Wpisz adres IP lub nazwę hosta."/>
@@ -4484,6 +4484,7 @@
   <translation tag="Put the build plate back on the bed." pl="Załóż z powrotem płytę roboczą na stół."/>
   <translation tag="Put the build plate back on, aligned, then retry." pl="Załóż z powrotem płytę roboczą, wyrównaną, potem ponów."/>
   <translation tag="Put the strand back into its lane so the unit loads it, then run the pass." pl="Włóż filament z powrotem do toru, aby moduł go załadował, a potem uruchom przebieg."/>
+  <translation tag="Put this preset back to its default filament?" pl="Przywrócić dla tego presetu domyślny filament?"/>
   <translation tag="QGL" pl="QGL"/>
   <translation tag="QGL failed: {}" pl="QGL nieudane: {}"/>
   <translation tag="QGL may still be running — response timed out" pl="QGL może nadal trwać — przekroczono czas odpowiedzi"/>
@@ -5322,7 +5323,6 @@
   <translation tag="Sound Theme" pl="Motyw dźwięków"/>
   <translation tag="Sounds" pl="Dźwięki"/>
   <translation tag="Source" pl="Źródło"/>
-  <translation tag="Space Debris mod by Markus &apos;Captain&apos; Kaarlonen" pl="Moduł Space Debris autorstwa Markusa „Captain” Kaarlonena"/>
   <translation tag="Spacious" pl="Obszerny"/>
   <translation tag="Spaghetti Detection" pl="Wykrywanie spaghetti"/>
   <translation tag="Spaghetti detected" pl="Wykryto spaghetti"/>
@@ -5589,6 +5589,7 @@
   <translation tag="Tab" pl="Karta"/>
   <translation tag="Tag Parts" pl="Oznacz części"/>
   <translation tag="Take the PEI sheet off the heated bed, then tap Next. The toolheads probe the bare bed." pl="Zdejmij płytę PEI z podgrzewanego stołu, potem dotknij Dalej. Głowice zmierzą goły stół."/>
+  <translation tag="Take the build plate off first" pl="Najpierw zdejmij płytę roboczą ze stołu"/>
   <translation tag="Take the build plate off when the printer asks, then continue." pl="Zdejmij płytę roboczą, gdy drukarka o to poprosi, potem kontynuuj."/>
   <translation tag="Takes 3-5 min. Do not interrupt." pl="Trwa 3–5 min. Nie przerywaj."/>
   <translation tag="Tangle prevention active" pl="Zapobieganie splątaniu aktywne"/>
@@ -5842,6 +5843,7 @@
   <translation tag="The filament system is still busy, so the load was not sent" pl="System filamentu jest nadal zajęty, więc ładowanie nie zostało wysłane"/>
   <translation tag="The filament system needs attention" pl="System filamentu wymaga uwagi"/>
   <translation tag="The filament system reported an error" pl="System filamentu zgłosił błąd"/>
+  <translation tag="The filament system still reports an error: {}. Print anyway?" pl="System filamentu nadal zgłasza błąd: {}. Drukować mimo to?"/>
   <translation tag="The filament system went away" pl="System filamentu jest niedostępny"/>
   <translation tag="The filament took too long to reach the feeder&apos;s sensor." pl="Filament zbyt długo docierał do czujnika podajnika."/>
   <translation tag="The filament went into the toolhead past its feeder. Load it by hand." pl="Filament wszedł do głowicy z pominięciem podajnika. Załaduj go ręcznie."/>
@@ -5988,6 +5990,7 @@
   <translation tag="The print may have failed" pl="Wydruk mógł się nie udać"/>
   <translation tag="The print moved to {} but did not resume. Check {}, then press Resume." pl="Wydruk przeszedł na {}, ale się nie wznowił. Sprawdź {}, potem naciśnij Wznów."/>
   <translation tag="The print settings sent with the file could not be applied." pl="Nie udało się zastosować ustawień druku wysłanych z plikiem."/>
+  <translation tag="The print was not started: another screen opened first" pl="Druk nie został rozpoczęty: wcześniej otwarto inny ekran"/>
   <translation tag="The print-start macro applies each material&apos;s saved tuner result, else the config&apos;s" pl="Makro startu druku stosuje zapisany wynik stroika dla każdego materiału, a w razie braku wartość z konfiguracji"/>
   <translation tag="The printable size in millimeters (X × Y × Z), from the axis limits in the printer&apos;s Klipper config." pl="Obszar roboczy w milimetrach (X × Y × Z), z limitów osi w konfiguracji Klippera drukarki."/>
   <translation tag="The printer applied this value and keeps it for this tool." pl="Drukarka zastosowała tę wartość i zachowuje ją dla tego narzędzia."/>
@@ -7099,6 +7102,7 @@
   <translation tag="bed: distance unknown" pl="stół: odległość nieznana"/>
   <translation tag="bed: distance unknown until the paper drags" pl="stół: odległość nieznana, dopóki kartka nie zacznie ocierać"/>
   <translation tag="buffer|Neutral" pl="Neutralny"/>
+  <translation tag="build plate off" pl="bez płyty roboczej"/>
   <translation tag="bulge" pl="wybrzuszenie"/>
   <translation tag="busy" pl="zajęty"/>
   <translation tag="by" pl="autor:"/>

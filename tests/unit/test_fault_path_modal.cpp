@@ -4,7 +4,7 @@
  * @file test_fault_path_modal.cpp
  * @brief The AFC position graphic reaches the modals (#1184).
  *
- * RecoveryFaultModal (the `!!` path) and AmsLoadingErrorModal hand their text through
+ * RecoveryFaultOverlay (the `!!` path) and AmsLoadingErrorModal hand their text through
  * helix::ui::fault_path_apply(), which publishes the stop point to `fault_path_segment`;
  * ActionPromptModal publishes from its own text. `<fault_path/>` hides itself on 0, so an
  * unrecognised message renders as it would with no diagram.

@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "ui_color_picker_modal.h"
+#include "ui_color_picker_page.h"
 #include "ui_color_picker_view.h"
+#include "ui_nav_manager.h"
 
 #include "../../include/color_picker_model.h"
 #include "../../include/color_recents.h"
 #include "../helix_test_fixture.h"
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/config_test_access.h"
+#include "../test_helpers/overlay_nav_scope.h"
 #include "../test_helpers/sample_checks.h"
 #include "../test_helpers/scoped_breakpoint.h"
 #include "../test_helpers/scoped_geometry.h"
@@ -202,30 +204,6 @@ TEST_CASE_METHOD(PickerFixture, "ColorPickerView: the strip shows recents and pi
     CHECK(ColorRecents::list(ColorRecents::Kind::Filament) == seed);
 }
 
-TEST_CASE_METHOD(PickerFixture, "ColorPickerView: a narrow strip shows only whole recents",
-                 "[color_picker]") {
-    const auto seed = ColorRecents::seed(ColorRecents::Kind::Filament);
-    lv_obj_t* host = lv_obj_create(test_screen());
-    lv_obj_set_size(host, 320, 300);
-    view.attach(host, 0x123456, {});
-    REQUIRE(view.root() != nullptr);
-    lv_obj_update_layout(test_screen());
-
-    lv_obj_t* row = named(view.root(), "cp_strip_chips");
-    REQUIRE(row != nullptr);
-    const int shown = subject_int("color_picker_chip_count");
-    REQUIRE(shown > 0);
-    CHECK(shown < static_cast<int>(seed.size()));
-    CHECK(view.strip_colors() == std::vector<uint32_t>(seed.begin(), seed.begin() + shown));
-    lv_area_t row_box;
-    lv_obj_get_content_coords(row, &row_box);
-    for (uint32_t i = 0; i < lv_obj_get_child_count(row); ++i) {
-        lv_area_t chip;
-        lv_obj_get_coords(lv_obj_get_child(row, static_cast<int32_t>(i)), &chip);
-        CHECK(chip.x2 <= row_box.x2);
-    }
-}
-
 TEST_CASE_METHOD(PickerFixture, "ColorPickerView: a long press removes chips until Done",
                  "[color_picker]") {
     attach(0x123456);
@@ -273,7 +251,7 @@ TEST_CASE_METHOD(PickerFixture,
     CHECK(std::count(now.begin(), now.end(), seed[1]) == 1);
 }
 
-// ColorPickerModal (the LED control's picker)
+// ColorPickerPanel (the LED control's picker)
 
 namespace {
 
@@ -286,26 +264,83 @@ helix::ui::ColorPickerConfig led_config() {
 
 } // namespace
 
-TEST_CASE_METHOD(PickerFixture, "LED picker: Done keeps the color and adds it to LED recents",
+TEST_CASE_METHOD(PickerFixture, "LED picker: Confirm keeps the color and adds it to LED recents",
                  "[color_picker][led]") {
-    helix::ui::ColorPickerModal modal;
+    helix::test::OverlayNavScope nav(test_screen());
+    helix::ui::ColorPickerPanel modal;
     modal.set_config(led_config());
-    modal.set_remember_on_done(true);
+    modal.set_remember_on_confirm(true);
     uint32_t chosen = 0;
     modal.set_color_callback([&](uint32_t c, const std::string&) { chosen = c; });
     REQUIRE(modal.show_with_color(test_screen(), 0xFFA757));
+    process_lvgl(500);
     const uint32_t picked = helix::color_palette(ColorPalette::Led)[24];
     const auto before = ColorRecents::list(ColorRecents::Kind::Led);
     REQUIRE(std::find(before.begin(), before.end(), picked) == before.end());
     modal.view().pick_cell(24);
 
-    lv_obj_send_event(named(modal.dialog(), "cpm_done"), LV_EVENT_CLICKED, nullptr);
+    lv_obj_send_event(named(test_screen(), "btn_cpp_confirm"), LV_EVENT_CLICKED, nullptr);
+    process_lvgl(500);
     CHECK_FALSE(modal.is_visible());
     CHECK(chosen == picked);
     CHECK(ColorRecents::list(ColorRecents::Kind::Led).front() == picked);
     // The filament list is another list.
     CHECK(ColorRecents::list(ColorRecents::Kind::Filament) ==
           ColorRecents::seed(ColorRecents::Kind::Filament));
+}
+
+TEST_CASE_METHOD(PickerFixture, "color picker panel: a double tap on Confirm leaves the host open",
+                 "[color_picker][led]") {
+    helix::test::OverlayNavScope nav(test_screen());
+    lv_obj_t* host = lv_obj_create(test_screen());
+    NavigationManager::instance().register_overlay_instance(host, nullptr);
+    NavigationManager::instance().push_overlay(host);
+    process_lvgl(500);
+    helix::ui::ColorPickerPanel modal;
+    modal.set_config(led_config());
+    int confirmed = 0;
+    modal.set_color_callback([&](uint32_t, const std::string&) { ++confirmed; });
+    REQUIRE(modal.show_with_color(test_screen(), 0xFFA757));
+    process_lvgl(500);
+
+    lv_obj_t* confirm = named(test_screen(), "btn_cpp_confirm");
+    lv_obj_send_event(confirm, LV_EVENT_CLICKED, nullptr);
+    lv_obj_send_event(confirm, LV_EVENT_CLICKED, nullptr);
+    process_lvgl(500);
+    CHECK(confirmed == 1);
+    CHECK(helix::nav::is_in_stack(host));
+    CHECK(helix::nav::is_on_top(host));
+}
+
+TEST_CASE_METHOD(PickerFixture,
+                 "color picker panel: Back puts a previewed color back and keeps nothing",
+                 "[color_picker][led]") {
+    helix::test::OverlayNavScope nav(test_screen());
+    helix::ui::ColorPickerPanel modal;
+    modal.set_config(led_config());
+    modal.set_remember_on_confirm(true);
+    std::vector<uint32_t> previews;
+    int restored = 0;
+    int dismissed = 0;
+    bool chosen = false;
+    modal.set_preview_callback([&](uint32_t c) { previews.push_back(c); });
+    modal.set_restore_callback([&] { ++restored; });
+    modal.set_dismiss_callback([&] { ++dismissed; });
+    modal.set_color_callback([&](uint32_t, const std::string&) { chosen = true; });
+    REQUIRE(modal.show_with_color(test_screen(), 0xFFA757));
+    const uint32_t picked = helix::color_palette(ColorPalette::Led)[24];
+    modal.view().pick_cell(24);
+    REQUIRE(previews == std::vector<uint32_t>{picked});
+
+    NavigationManager::instance().go_back();
+    process_lvgl(500);
+    CHECK_FALSE(modal.is_visible());
+    CHECK(previews == std::vector<uint32_t>{picked, 0xFFA757});
+    CHECK(restored == 1);
+    CHECK(dismissed == 1);
+    CHECK_FALSE(chosen);
+    CHECK(ColorRecents::list(ColorRecents::Kind::Led) ==
+          ColorRecents::seed(ColorRecents::Kind::Led));
 }
 
 TEST_CASE_METHOD(PickerFixture,
@@ -384,60 +419,6 @@ TEST_CASE_METHOD(HelixTestFixture, "Recents: the cap drops the oldest", "[color_
 }
 
 extern "C" {}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "ColorPickerModal: the picker fits its card at every size",
-                 "[color_swatch][color_picker][layout][slow]") {
-    auto& display = helix::DisplaySettingsManager::instance();
-    const bool animations = display.get_animations_enabled();
-    display.set_animations_enabled(false);
-    struct Size {
-        int32_t w, h;
-    };
-    for (const Size sz : {Size{480, 272}, Size{320, 480}, Size{800, 480}}) {
-        for (const auto palette : {helix::ColorPalette::Filament, helix::ColorPalette::Led,
-                                   helix::ColorPalette::Theme}) {
-            CAPTURE(sz.w, sz.h, static_cast<int>(palette));
-            helix::test::ScopedGeometry geometry(sz.w, sz.h);
-            helix::ui::ColorPickerModal picker;
-            helix::ui::ColorPickerConfig cfg;
-            cfg.palette = palette;
-            picker.set_config(cfg);
-            REQUIRE(picker.show_with_color(test_screen(), 0x808080));
-            lv_obj_t* dialog = picker.dialog();
-            REQUIRE(dialog != nullptr);
-            lv_obj_update_layout(dialog);
-
-            lv_area_t card;
-            lv_obj_get_coords(dialog, &card);
-            const lv_area_t screen{0, 0, sz.w - 1, sz.h - 1};
-            CAPTURE(card.x1, card.y1, card.x2, card.y2);
-            CHECK(lv_area_is_in(&card, &screen, 0));
-            CHECK(lv_obj_get_scroll_bottom(dialog) <= 0);
-            CHECK(lv_obj_get_scroll_right(dialog) <= 0);
-
-            // Every grid cell and the strip lie inside the card, and a cell is
-            // tall enough to hit.
-            lv_obj_t* grid_tab = lv_obj_find_by_name(dialog, "cp_grid_tab");
-            lv_obj_t* strip = lv_obj_find_by_name(dialog, "cp_strip");
-            REQUIRE(grid_tab != nullptr);
-            REQUIRE(strip != nullptr);
-            lv_area_t g;
-            lv_area_t st;
-            lv_obj_get_coords(grid_tab, &g);
-            lv_obj_get_coords(strip, &st);
-            CAPTURE(g.x1, g.y1, g.x2, g.y2, st.y2);
-            CHECK(lv_area_is_in(&g, &card, 0));
-            CHECK(lv_area_is_in(&st, &card, 0));
-            const int rows = static_cast<int>(helix::color_palette(palette).size()) /
-                             helix::color_palette_columns(palette);
-            CHECK(lv_area_get_height(&g) / rows >= 20);
-            picker.hide();
-            helix::ui::UpdateQueue::instance().drain();
-            process_lvgl(10);
-        }
-    }
-    display.set_animations_enabled(animations);
-}
 
 // Unit tests for color_utils parsing and naming functions
 

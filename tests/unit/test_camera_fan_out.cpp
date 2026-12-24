@@ -132,6 +132,39 @@ TEST_CASE("CameraFanOut: every view of a stream gets each frame, turned its own 
     CHECK(mirrored.statuses == std::vector<std::string>{"Stream error"});
 }
 
+TEST_CASE("CameraFanOut: a redraw turns the last picture as the next frame would be",
+          "[camera][camera_fan_out]") {
+    TestFrame frame;
+    const auto turn = [](int n) {
+        CameraStream::Transform t = rotated(static_cast<CameraRotation>(n / 4 * 90));
+        t.flip_h = (n & 1) != 0;
+        t.flip_v = (n & 2) != 0;
+        return t;
+    };
+    const auto corners = [](const lv_draw_buf_t* f) {
+        const int right = static_cast<int>(f->header.w) - 1;
+        return std::vector{source_of(f, 0, 0), source_of(f, right, 0), {right, f->header.h}};
+    };
+    int differ = 0;
+    for (int n = 0; n < 16 * 16; ++n) {
+        CameraFanOut fan_out;
+        Received view;
+        Received joined;
+        auto sink = fan_out.add(view.deliver(), view.status(), turn(n / 16), 0, 0, 15);
+        fan_out.deliver(frame.buf);
+        // A view joining, paused here, gets the picture the first one shows.
+        auto second = fan_out.add(joined.deliver(), joined.status(), turn(n % 16), 0, 0, 0);
+        fan_out.redraw(second);
+        sink->set_transform(turn(n % 16));
+        fan_out.redraw(sink);
+        const auto redrawn = corners(view.frames.at(1));
+        fan_out.deliver(frame.buf);
+        const auto next = corners(view.frames.at(2));
+        differ += (redrawn != next) + (corners(joined.frames.at(0)) != next);
+    }
+    CHECK(differ == 0);
+}
+
 TEST_CASE("CameraFanOut: each view keeps its own frame rate", "[camera][camera_fan_out]") {
     CameraFanOut fan_out;
     Received fast;

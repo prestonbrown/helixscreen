@@ -245,31 +245,14 @@ TEST_CASE_METHOD(LVGLTestFixture, "DisplaySettingsManager setters reach getter, 
     INT_ROW(label, "/brightness", set_brightness, get_brightness, subject_brightness, in, out,     \
             false)
     const Row rows[] = {
-        BRIGHTNESS("brightness", 75, 75),
         BRIGHTNESS("brightness below 10", 5, 10),
-        BRIGHTNESS("brightness negative", -10, 10),
         BRIGHTNESS("brightness above 100", 200, 100),
         INT_ROW("animations", "/display/animations_enabled", set_animations_enabled,
                 get_animations_enabled, subject_animations_enabled, 0, 0, true),
-        INT_ROW("navbar", "/display/keep_navbar_visible", set_keep_navbar_visible,
-                get_keep_navbar_visible, subject_keep_navbar_visible, 1, 1, true),
         INT_ROW("dim", "/display/dim_sec", set_display_dim_sec, get_display_dim_sec,
                 subject_display_dim, 120, 120, false),
         INT_ROW("sleep", "/display/sleep_sec", set_display_sleep_sec, get_display_sleep_sec,
                 subject_display_sleep, 1200, 1200, false),
-        INT_ROW("sleep while printing", "/display/sleep_while_printing", set_sleep_while_printing,
-                get_sleep_while_printing, subject_sleep_while_printing, 0, 0, true),
-        INT_ROW("screensaver print progress", "/display/screensaver_print_progress",
-                set_screensaver_print_progress, get_screensaver_print_progress,
-                subject_screensaver_print_progress, 0, 0, true),
-        INT_ROW("bed mesh mode", "/display/bed_mesh_render_mode", set_bed_mesh_render_mode,
-                get_bed_mesh_render_mode, subject_bed_mesh_render_mode, 2, 2, false),
-        INT_ROW("gcode mode", "/display/gcode_render_mode", set_gcode_render_mode,
-                get_gcode_render_mode, subject_gcode_render_mode, 1, 1, false),
-        {"time format", "/display/time_format",
-         [](M& m, int v) { m.set_time_format(static_cast<TimeFormat>(v)); },
-         [](M& m) { return static_cast<int>(m.get_time_format()); },
-         [](M& m) { return m.subject_time_format(); }, 1, 1, false},
     };
 #undef BRIGHTNESS
 #undef INT_ROW

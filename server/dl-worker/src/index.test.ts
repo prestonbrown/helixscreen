@@ -30,16 +30,21 @@ function createMockBucket() {
       });
     },
 
-    async get(key: string) {
+    async head(key: string) {
+      return storage.get(key) ?? null;
+    },
+
+    async get(key: string, options?: { range?: { offset: number; length: number } }) {
       const obj = storage.get(key);
       if (!obj) return null;
+      const { offset, length } = options?.range ?? { offset: 0, length: obj.size };
       return {
         key: obj.key,
         size: obj.size,
         httpEtag: obj.httpEtag,
         body: new ReadableStream({
           start(controller) {
-            controller.enqueue(new Uint8Array(obj.body));
+            controller.enqueue(new Uint8Array(obj.body, offset, length));
             controller.close();
           },
         }),
@@ -209,6 +214,35 @@ describe("Disallowed paths", () => {
     for (const path of paths) {
       const res = await worker.fetch(makeRequest(`/${path}`), env);
       expect(res.status, path).toBe(404);
+    }
+  });
+});
+
+describe("Range requests", () => {
+  it("serves one plain byte range of the same version, and the whole file otherwise", async () => {
+    const env = createEnv();
+    env.RELEASES_BUCKET.seed("install.sh", "0123456789");
+    const same = '"install.sh-etag"';
+    // [Range, If-Range, status, body, Content-Range]
+    const rows: [string, string | null, number, string, string | null][] = [
+      ["bytes=4-", null, 206, "456789", "bytes 4-9/10"],
+      ["bytes=4-", same, 206, "456789", "bytes 4-9/10"],
+      ["bytes=2-5", null, 206, "2345", "bytes 2-5/10"],
+      ["bytes=8-99", null, 206, "89", "bytes 8-9/10"],
+      ["bytes=4-", '"another version"', 200, "0123456789", null],
+      ["bytes=10-", null, 416, "", "bytes */10"],
+      ["bytes=5-2", null, 200, "0123456789", null],
+      ["bytes=-3", null, 200, "0123456789", null],
+      ["bytes=0-1,4-5", null, 200, "0123456789", null],
+    ];
+    for (const [range, ifRange, status, body, contentRange] of rows) {
+      const headers: Record<string, string> = { Range: range };
+      if (ifRange) headers["If-Range"] = ifRange;
+      const res = await worker.fetch(makeRequest("/install.sh", { headers }), env);
+      expect(res.status, range).toBe(status);
+      expect(await res.text(), range).toBe(body);
+      expect(res.headers.get("Content-Range"), range).toBe(contentRange);
+      if (status === 206) expect(res.headers.get("Content-Length"), range).toBe(`${body.length}`);
     }
   });
 });

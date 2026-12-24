@@ -35,11 +35,13 @@ are in `docs/devel/SCRIPTS_REFERENCE.md`, and the script's own header carries th
 | `package-helix-plugin.sh` | Builds the HelixPrint plugin tarball the remote installer unpacks |
 | `ci/gpu_libs_hidden_smoke.sh` | CI smoke: a packaged binary with its GPU libraries missing must still reach the framebuffer |
 | `ci/homeserver_image.sh` | CI: build the home-server image (the released desktop package), start the container once with no network, and list its tags; `release.yml`'s `homeserver-image` job |
+| `ci/toolchain_image.sh` | CI: build a toolchain image against the registry layer cache (`ghcr.io/prestonbrown/helixscreen-toolchain-cache`); refreshes it only for a scheduled or manual run of main |
 | `ci/install_jq.sh` | CI: puts a checksum-pinned jq 1.7 first on PATH before the shell suite; ubuntu-22.04's jq 1.6 costs about 40 ms a call |
 | `ci/ci_watch.py` | `ci-watch.yml`: rerun main's infrastructure failures once, track real ones in the one `ci-red` issue |
 | `esp32_check_asset_hash.sh` | Fails when the K-Touch app image was not built with the asset image beside it |
 | `esp32_package_release.sh` | Bundles a built K-Touch firmware (the app and its recovery app) into the release zip, and its over-the-air main and storage images |
 | `esp32_recovery_font.py` | Writes the K-Touch recovery app's text font (`firmware/helixscreen-recovery/main/recovery_font.h`) from LVGL's unscii-8; `--check` fails on a stale header |
+| `third_party_notices.py` | The notices file every package carries, built from COPYRIGHT; `lint` (the `license_notices` gate) checks the list, `check` fails a zip, APK or IPA without the license files |
 | `distribution_partners.py` | Partner installers and the release assets each fetches; a release step fails on a missing one |
 | `version-compare.sh` | Semver precedence for shell consumers (`A B` prints -1/0/1) |
 | `channel-upload-guard.sh` | Which channel manifests a release may overwrite: never one backward; a following channel already ahead is skipped |
@@ -166,7 +168,7 @@ elsewhere. Rows carry what a gate fails on and its opt-out marker.
 | `check_esp32_stub_coverage.py` | Fail on a virtual or constructor the firmware links that only an excluded file defines; `ESP32_STUB_OK` |
 | `check_overlay_boilerplate.py` | Shrink-only ratchet on overlay boilerplate `OverlayBase` replaces |
 | `check_duplicate_xml_names.py` | Fail on a widget `name=` used twice in one XML file |
-| `check_xml_rules.py` | One table of rules over `ui_xml/`, a run reading each file once: `header-actions`, `overlay-width`, `icon-names`, `responsive-token-scope`, `modal-chrome-budget`, `shipped-spacing-tokens`. Runs as `qc_xml_rules` on every commit: at a commit on the XML written from the index, five rules. Meta-tests: `tests/shell/test_xml_rules_gate.bats` and one file per rule (`test_<rule>_gate.bats`) |
+| `check_xml_rules.py` | One table of rules over `ui_xml/`, a run reading each file once: `header-actions`, `overlay-width`, `icon-names`, `responsive-token-scope`, `modal-chrome-budget`, `dialog-content`, `shipped-spacing-tokens`. Runs as `qc_xml_rules` on every commit: at a commit on the XML written from the index, six rules. Meta-tests: `tests/shell/test_xml_rules_gate.bats` and one file per rule (`test_<rule>_gate.bats`) |
 | `check_raw_this_queue_update.py` | Ratchet on `queue_update([this, ...])` in `src/` |
 | `check_head_labels.py` | Fail on a head named by a G-code tool number or mounted by a raw `T<n>` in `src/ui` and `src/printer`; `HEAD_LABEL_OK`. Gated as `qc_head_labels` |
 | `check_hardcoded_pixels.py` | Ratchet on raw pixel literals where a design token belongs; over the baseline warns |

@@ -193,7 +193,9 @@ class PanelWidgetManager {
     static std::optional<std::vector<GateFlip>>
     gate_flips_only(const std::vector<std::string>& before, const std::vector<std::string>& after);
 
-    /// Re-create only the flipped tiles of a populated page, each in the grid
+    /// Re-create only the flipped tiles of a populated page (or, named as a flip to
+    /// the state it is in, one whose config changed: its instance is reused as
+    /// populate_widgets() reuses it), each in the grid
     /// cell it already holds; every other tile and instance is untouched. A tile
     /// that gates loses its instance from @p widgets; one that un-gates gains a
     /// fresh instance there. Returns the newly attached instances for the caller
@@ -226,14 +228,15 @@ class PanelWidgetManager {
     bool reseat_tiles(const std::string& panel_id, lv_obj_t* container, int page_index,
                       std::vector<std::unique_ptr<PanelWidget>>& widgets);
 
-    /// Counts PanelWidget::save_widget_config() calls: a widget that saved its config
+    /// Counts save_widget_config() calls: a widget that saved its config
     /// applied it in place, so a record of the config a page was built from is stale.
     uint64_t widget_config_saves() const {
         return widget_config_saves_;
     }
-    void note_widget_config_saved() {
-        ++widget_config_saves_;
-    }
+    /// Save @p widget_id's own config on @p panel_id at once. The caller sees to it
+    /// that the live tile applies it.
+    void save_widget_config(const std::string& panel_id, const std::string& widget_id,
+                            const nlohmann::json& config);
 
     // -- Gate observers --
 

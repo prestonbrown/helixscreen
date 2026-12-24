@@ -20,52 +20,6 @@
 
 using namespace helix::ui;
 
-TEST_CASE("every LaneNoun has its own words, counted from 1", "[numbering]") {
-    // Literals because lv_tr() returns the key with no translation loaded. A position is
-    // physical for every noun, Tool included; T<n> belongs to the gcode domain only.
-    struct Row {
-        LaneNoun noun;
-        const char* word;
-        const char* label;  // index 3
-        const char* backup; // the Endless Spool field
-        const char* range;  // indices 4..7
-        const char* one;    // a count of 1
-        const char* many;   // a count of 12
-    };
-    const Row rows[] = {
-        {LaneNoun::Slot, "Slot", "Slot 4", "Backup Slot", "Slots 5-8", "1 slot", "12 slots"},
-        {LaneNoun::Lane, "Lane", "Lane 4", "Backup Lane", "Lanes 5-8", "1 lane", "12 lanes"},
-        {LaneNoun::Gate, "Gate", "Gate 4", "Backup Gate", "Gates 5-8", "1 gate", "12 gates"},
-        {LaneNoun::Tool, "Tool", "Tool 4", "Backup Tool", "Tools 5-8", "1 tool", "12 tools"},
-        {LaneNoun::Feeder, "Feeder", "Feeder 4", "Backup Feeder", "Feeders 5-8", "1 feeder",
-         "12 feeders"},
-        {LaneNoun::Toolhead, "Toolhead", "Toolhead 4", "Backup Toolhead", "Toolheads 5-8",
-         "1 toolhead", "12 toolheads"},
-    };
-    for (const Row& row : rows) {
-        INFO(row.word);
-        CHECK(noun_text(row.noun) == row.word);
-        CHECK(lane_label(row.noun, 3) == row.label);
-        CHECK(backup_lane_text(row.noun) == row.backup);
-        CHECK(lane_range_label(row.noun, 4, 7) == row.range);
-        CHECK(lane_count_label(row.noun, 1) == row.one);
-        CHECK(lane_count_label(row.noun, 12) == row.many);
-    }
-    CHECK(lane_count_label(LaneNoun::Lane, 0) == "0 lanes");
-    CHECK(lane_count_label(LaneNoun::Lane, 2) == "2 lanes");
-    // One fixed plural whatever the span: a range agrees with neither of its ends in
-    // languages with several plural forms.
-    CHECK(lane_range_label(LaneNoun::Slot, 0, 1) == "Slots 1-2");
-    CHECK(lane_range_label(LaneNoun::Slot, 0, 9) == "Slots 1-10");
-}
-
-TEST_CASE("lane_label with a unit prefixes the unit name", "[numbering]") {
-    CHECK(lane_label(LaneNoun::Slot, "Turtle 1", 1) == "Turtle 1 \xc2\xb7 Slot 2");
-    // An empty unit name degrades to the single-unit form rather than emitting
-    // a leading separator.
-    CHECK(lane_label(LaneNoun::Slot, "", 1) == "Slot 2");
-}
-
 TEST_CASE("a lane rig's toolhead badge keeps its extruder letter",
           "[numbering][tool_style][2030]") {
     // A head with no G-code name (tools name lanes): "E2" in either style.

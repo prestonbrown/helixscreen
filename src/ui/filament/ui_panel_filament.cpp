@@ -989,9 +989,8 @@ void FilamentPanel::update_status() {
         update_status_icon("check", "success");
     } else if (nozzle_target_ >= min_extrude_temp_) {
         // Nozzle heating in progress — show current AND target so the user can
-        // see ramp progress (#8: previously only target was visible, leaving
-        // the user staring at a static "Heating to 230°C..." for several
-        // minutes with no sign of life from the firmware).
+        // see ramp progress: a target alone reads as a static "Heating to
+        // 230°C..." for minutes with no sign of life from the firmware (#8).
         char tmp[sizeof(status_buf_)];
         std::snprintf(tmp, sizeof(tmp), lv_tr("Heating: %d / %s"),
                       helix::units::to_display_temp_whole(nozzle_current_),
@@ -1215,10 +1214,11 @@ void FilamentPanel::on_activate() {
 
 void FilamentPanel::on_deactivating(DeactivateReason reason) {
     side_band_.on_host_deactivate(reason);
-    // A step waiting on a pickup must not run on a screen the user has left.
-    // Suspended keeps the panel on the stack (a keypad over it), so it stays.
-    if (reason != DeactivateReason::Suspended) {
-        drop_pending_pickup("panel left");
+    // A step waiting on a pickup must not run on a screen the user has left, nor
+    // behind a panel that covers this one, a printer fault above all. A blanked
+    // screen alone keeps it.
+    if (reason != DeactivateReason::Suspended || helix::nav::main_panel_covered()) {
+        drop_pending_pickup("panel left or covered");
     }
     PanelBase::on_deactivating(reason);
 }
@@ -1433,7 +1433,7 @@ bool FilamentPanel::handle_preset_longpress(int slot) {
     // Fires synchronously on the main thread from a product row tap —
     // so call straight through get_global_filament_panel() (singleton, lives for
     // process lifetime) with no defer/lifetime-token needed.
-    catalog_picker_.show(screen, std::optional<std::string>(helix::presets::name(slot)),
+    catalog_picker_.open(screen, std::optional<std::string>(helix::presets::name(slot)),
                          [slot](const helix::printer::EffectiveFilament& ef) {
                              get_global_filament_panel().apply_preset_pick(slot, ef);
                          });

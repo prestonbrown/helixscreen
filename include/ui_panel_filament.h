@@ -150,8 +150,8 @@ struct FilamentPanelOutcome {
  * - Keypad integration for custom temperature input
  * - Visual preset selection feedback (LV_STATE_CHECKED)
  *
- * ## Migration Notes:
- * Phase 4 panel - demonstrates hybrid reactive/imperative state management.
+ * ## State management
+ * Hybrid reactive/imperative.
  * Temperature updates are pushed externally via set_temp(), not observed.
  *
  * @see PanelBase for base class documentation
@@ -437,7 +437,7 @@ class FilamentPanel : public PanelBase {
     // Operation state
     OperationTimeoutGuard operation_guard_;
 
-    // LIVE load-state gating for Load/Unload/Purge (Task 5). For the SELECTED
+    // LIVE load-state gating for Load/Unload/Purge. For the SELECTED
     // tool: Load disabled when that tool is already loaded; Unload + Purge
     // disabled when it is NOT loaded. Re-evaluated on tool-selector change and
     // when live AMS state changes (observers below).
@@ -578,13 +578,12 @@ class FilamentPanel : public PanelBase {
     int extrude_length_index_ = 1; ///< length button chosen; its length is a setting
 
     // Preset slot identity and the name/temps label subjects now live in
-    // helix::presets (include/preset_materials.h). They used to be panel-scoped
-    // here, which meant the nozzle/bed/chamber temp panels — a different XML
-    // scope — physically could not bind them and grew their own hardcoded
-    // copies instead. They are globally scoped and slot-indexed now.
+    // helix::presets (include/preset_materials.h), globally scoped and
+    // slot-indexed: the nozzle/bed/chamber temp panels are a different XML scope
+    // and cannot bind panel-scoped subjects.
 
     // Offline branded-filament catalog picker shown on preset long-press.
-    helix::ui::FilamentCatalogPickerModal catalog_picker_;
+    helix::ui::FilamentCatalogPickerOverlay catalog_picker_;
 
     // Subject storage buffers
     char temp_display_buf_[32];

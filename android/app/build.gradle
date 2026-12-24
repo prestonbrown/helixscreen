@@ -281,7 +281,7 @@ def nonShippableConfigPatterns = nonShippableConfig.collect {
 // Destinations resolved at configuration time so the task actions below never
 // reach back through `project`.
 def stagedAssetRoot = file('src/main/assets')
-def stagedAssetDirs = ['ui_xml', 'assets', 'config'].collect { new File(stagedAssetRoot, it) }
+def stagedAssetDirs = ['ui_xml', 'assets', 'config', 'licenses'].collect { new File(stagedAssetRoot, it) }
 def stagedConfigDir = new File(stagedAssetRoot, 'config')
 
 // Copy project assets into APK assets directory, preserving directory structure.
@@ -305,7 +305,18 @@ task genTranslationPacks(type: Exec) {
         'write', translationsDir.absolutePath
 }
 
-task copyAssets(type: Copy, dependsOn: genTranslationPacks) {
+// The third-party notices the APK carries in assets/licenses/, built from
+// COPYRIGHT by the script every package shares.
+def noticesFile = layout.buildDirectory.file('licenses/THIRD-PARTY-NOTICES.txt').get().asFile
+task genThirdPartyNotices(type: Exec) {
+    outputs.file(noticesFile)
+    outputs.upToDateWhen { false }
+    doFirst { noticesFile.parentFile.mkdirs() }
+    commandLine 'python3', file('../../scripts/third_party_notices.py').absolutePath,
+        'write', noticesFile.absolutePath
+}
+
+task copyAssets(type: Copy, dependsOn: [genTranslationPacks, genThirdPartyNotices]) {
     doFirst {
         stagedAssetDirs.each { it.deleteDir() }
     }
@@ -322,6 +333,9 @@ task copyAssets(type: Copy, dependsOn: genTranslationPacks) {
         into 'config'
         exclude nonShippableConfig
         exclude hostOnlyConfig
+    }
+    from(files('../../LICENSE', '../../LICENSE-EXCEPTIONS.md', '../../COPYRIGHT', noticesFile)) {
+        into 'licenses'
     }
     into 'src/main/assets'
 }

@@ -1,11 +1,15 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "ui_nav_manager.h"
+
 #include "../test_helpers/afc_wire.h"
 #include "../test_helpers/toolhead_widget_fixtures.h"
 #include "../ui_test_utils.h"
+#include "panel_widget_config.h"
+#include "scope_exit.h"
 #include "src/ui/panel_widgets/toolhead_widget.h"
-#include "toolhead_preset_config_modal.h"
+#include "toolhead_preset_overlay.h"
 #include "toolhead_preset_slots.h"
 
 #include <algorithm>
@@ -191,39 +195,70 @@ TEST_CASE_METHOD(PresetFixture, "toolhead presets: unhomed, the moving slots are
     CHECK_FALSE(get_global_motion_panel().is_visible());
 }
 
-TEST_CASE_METHOD(PresetFixture, "toolhead presets: the gear's picker changes a slot",
+TEST_CASE_METHOD(PresetFixture, "toolhead presets: the gear's panel saves each pick for the tile",
                  "[widget_size][toolhead][presets]") {
     PanelWidgetHarness<ToolheadWidget> h(test_screen(), "toolhead", state());
     build_tall(h);
     REQUIRE(h.widget().has_edit_configure());
-    h.widget().on_edit_configure();
-    ToolheadPresetConfigModal* modal = h.widget().preset_config_modal();
-    REQUIRE(modal != nullptr);
-    REQUIRE(modal->is_visible());
+    h.widget().set_panel_id("home");
+    OverlayBase* panel = h.widget().edit_settings_overlay();
+    REQUIRE(panel != nullptr);
+    auto& overlay = get_toolhead_preset_overlay();
+    REQUIRE(panel == &overlay);
 
-    modal->select_slot(2);
+    PanelWidgetConfig& layout = cached_panel_widget_config("home");
+    if (layout.page_count() == 0)
+        layout.add_page();
+    const auto kept_layout = layout.page_entries(0);
+    PanelWidgetEntry entry;
+    entry.id = "toolhead";
+    entry.enabled = true;
+    layout.page_entries_mut(0) = {entry};
+    NavigationManager::instance().init();
+    ScopeExit close([&] {
+        overlay.destroy_overlay_ui();
+        NavigationManager::instance().deinit_subjects();
+        layout.page_entries_mut(0) = kept_layout;
+    });
+    // A key the panel does not own survives every save.
+    PanelWidgetManager::instance().save_widget_config("home", "toolhead", {{"kept", 1}});
+    REQUIRE(overlay.show(test_screen()));
+    const auto saved = [&] { return layout.get_widget_config("toolhead"); };
+
+    overlay.select_slot(2);
     // The choices run nine positions, Park, Z up, Z down, Macro, Empty.
-    const auto choices = ToolheadPresetConfigModal::choices(false);
+    const auto choices = ToolheadPresetOverlay::choices(false);
     REQUIRE(choices.size() == 14);
     REQUIRE(choices[10].kind == ToolheadPresetSlot::Kind::ZUp);
-    modal->pick_choice(10);
+    overlay.pick_choice(10);
+    CHECK(toolhead_preset_slots_from_config(saved())[2].kind == ToolheadPresetSlot::Kind::ZUp);
+    CHECK(saved().value("kept", 0) == 1);
+    // The tile takes the saved config as the home screen comes back.
+    h.widget().set_config(saved());
     drain();
-    CHECK(h.widget().preset_slots()[2].kind == ToolheadPresetSlot::Kind::ZUp);
     CHECK(subject_text("toolhead_preset_2_label") == "Z +10");
 
     // Macro opens the macro list; a macro picked there fills the slot.
-    modal->select_slot(0);
-    modal->pick_choice(12);
-    CHECK(modal->showing_macros());
-    CHECK(h.widget().preset_slots()[0].kind == ToolheadPresetSlot::Kind::Position);
-    modal->pick_macro("CLEAN_NOZZLE");
+    overlay.select_slot(0);
+    overlay.pick_choice(12);
+    CHECK(overlay.showing_macros());
+    CHECK(toolhead_preset_slots_from_config(saved())[0].kind == ToolheadPresetSlot::Kind::Position);
+    overlay.pick_macro("CLEAN_NOZZLE");
+    CHECK_FALSE(overlay.showing_macros());
+    const auto slots = toolhead_preset_slots_from_config(saved());
+    CHECK(slots[0].kind == ToolheadPresetSlot::Kind::Macro);
+    CHECK(slots[0].macro == "CLEAN_NOZZLE");
+    CHECK(slots[2].kind == ToolheadPresetSlot::Kind::ZUp);
+    h.widget().set_config(saved());
     drain();
-    CHECK_FALSE(modal->showing_macros());
-    CHECK(h.widget().preset_slots()[0].kind == ToolheadPresetSlot::Kind::Macro);
-    CHECK(h.widget().preset_slots()[0].macro == "CLEAN_NOZZLE");
     CHECK(subject_int("toolhead_preset_0_state") == 2);
-    modal->hide();
-    drain();
+
+    // A row of the list is a tap on its choice.
+    overlay.select_slot(1);
+    lv_obj_t* list = lv_obj_find_by_name(overlay.get_root(), "toolhead_preset_cfg_list");
+    REQUIRE(list != nullptr);
+    lv_obj_send_event(lv_obj_get_child(list, 9), LV_EVENT_CLICKED, nullptr);
+    CHECK(toolhead_preset_slots_from_config(saved())[1].kind == ToolheadPresetSlot::Kind::Park);
 }
 
 // ---- Dock tool (#2179) ----
@@ -339,8 +374,8 @@ TEST_CASE("toolhead presets: the picker offers Dock tool only where a tool can d
         return std::count_if(all.begin(), all.end(),
                              [kind](const ToolheadPresetSlot& s) { return s.kind == kind; });
     };
-    const auto with = ToolheadPresetConfigModal::choices(true);
-    const auto without = ToolheadPresetConfigModal::choices(false);
+    const auto with = ToolheadPresetOverlay::choices(true);
+    const auto without = ToolheadPresetOverlay::choices(false);
     CHECK(count(with, Kind::DockTool) == 1);
     CHECK(count(without, Kind::DockTool) == 0);
     // Plain Park stays on offer either way.

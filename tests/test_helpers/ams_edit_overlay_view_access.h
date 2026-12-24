@@ -299,9 +299,13 @@ class AmsEditOverlayViewTestAccess {
     bool catalog_sheet_visible() const {
         return overlay_.catalog_sheet_ && overlay_.catalog_sheet_->is_visible();
     }
+    /// The sheet's root, or nullptr while it is not up.
+    lv_obj_t* catalog_sheet_root() const {
+        return catalog_sheet_visible() ? overlay_.catalog_sheet_->get_root() : nullptr;
+    }
     void hide_catalog_sheet() {
         if (catalog_sheet_visible()) {
-            overlay_.catalog_sheet_->hide();
+            overlay_.catalog_sheet_->close();
         }
     }
     std::string dropdown_selected(const char* name) {

@@ -36,7 +36,7 @@
 #include "test_helpers/tool_topologies.h"
 #include "test_helpers/u1_wire.h"
 #include "tool_state.h"
-#include "toolhead_preset_config_modal.h"
+#include "toolhead_preset_overlay.h"
 
 #include <algorithm>
 #include <array>

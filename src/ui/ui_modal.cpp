@@ -117,9 +117,9 @@ static bool markdown_owns_user_data(const lv_obj_t* obj) {
 }
 
 // Clear user_data on an object tree to prevent stale pointer dispatch.
-// Subclasses that stash `this` there rely on this: ClogDetectionConfigModal
+// Subclasses that stash `this` there rely on this: a Modal
 // walks up looking for the first non-null user_data and casts it to its own type
-// (clog_detection_config_modal.cpp:20), so a slot left set after teardown resolves
+// (see Modal::from_event), so a slot left set after teardown resolves
 // to a freed instance.
 //
 // ui_button and ui_markdown own their slot: each delete handler frees a heap

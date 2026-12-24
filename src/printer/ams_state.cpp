@@ -2176,6 +2176,33 @@ std::optional<ErrorEvent> AmsState::standing_fault() const {
     return fault;
 }
 
+std::optional<std::string> AmsState::standing_fault_summary(const std::set<int>& tools_used) const {
+    constexpr size_t kMaxChars = 90;
+    std::string text;
+    if (const auto fault = standing_fault()) {
+        text = !fault->detail.empty() ? fault->detail : fault->title;
+    } else if (const AmsBackend* backend = get_backend()) {
+        // The ERROR action is no live report: it can outlast the fault.
+        const auto live = backend->live_fault_text(tools_used);
+        if (!live) {
+            return std::nullopt;
+        }
+        text = *live;
+    } else {
+        return std::nullopt;
+    }
+    if (const auto eol = text.find('\n'); eol != std::string::npos) {
+        text.resize(eol);
+    }
+    while (!text.empty() && (text.back() == '.' || text.back() == ' ')) {
+        text.pop_back();
+    }
+    if (text.size() > kMaxChars) {
+        text = std::string(helix::text_io::utf8_prefix(text, kMaxChars)) + "...";
+    }
+    return text.empty() ? std::string(lv_tr("Filament System Error")) : text;
+}
+
 void AmsState::recompute_action_detail() {
     update_fault_cause();
     auto action = static_cast<AmsAction>(lv_subject_get_int(&ams_action_));

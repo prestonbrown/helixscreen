@@ -29,7 +29,6 @@
 #include "../test_helpers/panel_widget_size_harness.h"
 #include "../test_helpers/thermistor_test_access.h"
 #include "ams_state.h"
-#include "clog_detection_config_modal.h"
 #include "clog_meter_model.h"
 #include "config.h"
 #include "core/update_queue.h"

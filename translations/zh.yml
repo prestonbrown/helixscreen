@@ -4203,7 +4203,7 @@ translations:
   Plate {}: '第 {} 号板'
   Platform: 平台
   'Platform: ': '平台: '
-  Play / stop Crockett's Theme: 播放/停止 Crockett's Theme
+  Play / stop Midnight Toolpath: 播放/停止 Midnight Toolpath
   Please enter a theme name: 请输入主题名称
   Please enter a valid port (1-65535).: 请输入有效的端口号 (1-65535)。
   Please enter an IP address or hostname.: 请输入 IP 地址或主机名。
@@ -4553,6 +4553,7 @@ translations:
   Put the build plate back on the bed.: '请将打印板放回热床。'
   Put the build plate back on, aligned, then retry.: '请将打印板对准放回，然后重试。'
   Put the strand back into its lane so the unit loads it, then run the pass.: '把耗材放回耗材通道让单元加载，然后运行本轮。'
+  Put this preset back to its default filament?: "将此预设恢复为默认耗材吗?"
   QGL: QGL
   'QGL failed: {}': 'QGL 失败: {}'
   QGL may still be running — response timed out: QGL 可能仍在运行 — 响应超时
@@ -5399,7 +5400,6 @@ translations:
   Sound Theme: 声音主题
   Sounds: 声音
   Source: 来源
-  Space Debris mod by Markus 'Captain' Kaarlonen: Space Debris mod by Markus 'Captain' Kaarlonen
   Spacious: 宽敞
   Spaghetti Detection: 拉丝故障检测
   Spaghetti detected: 检测到拉丝故障
@@ -5674,6 +5674,7 @@ translations:
   Tab: 'Tab'
   Tag Parts: 标记部件
   Take the PEI sheet off the heated bed, then tap Next. The toolheads probe the bare bed.: 从热床上取下 PEI 板，然后点击下一步。工具头将直接在热床表面探测。
+  Take the build plate off first: '先将打印板从热床上取下'
   Take the build plate off when the printer asks, then continue.: '打印机提示时请取下打印板，然后继续。'
   Takes 3-5 min. Do not interrupt.: 需要 3-5 分钟。请勿中断。
   Tangle prevention active: 防打结已启用
@@ -6102,6 +6103,7 @@ translations:
   The print may have failed: '打印可能已失败'
   The print moved to {} but did not resume. Check {}, then press Resume.: '打印已转移到 {} 但未恢复。请检查 {}，然后按“恢复”。'
   The print settings sent with the file could not be applied.: '无法应用随文件发送的打印设置。'
+  'The print was not started: another screen opened first': '未开始打印：已先打开其他屏幕'
   The print-start macro applies each material's saved tuner result, else the config's: '打印开始宏应用每种材料保存的调校结果，否则使用配置中的值'
   The printable size in millimeters (X × Y × Z), from the axis limits in the printer's Klipper config.: '可打印尺寸（毫米，X × Y × Z），取自打印机 Klipper 配置中的轴限位。'
   The printer applied this value and keeps it for this tool.: '打印机已应用此值，并为该工具保存。'
@@ -6409,6 +6411,7 @@ translations:
 
     超延时则按固定时间间隔拍摄。'
   This firmware can only switch slots by loading them: '此固件只能通过装载来切换槽位'
+  'The filament system still reports an error: {}. Print anyway?': "耗材系统仍然报告错误：{}。仍然打印吗？"
   The filament system went away: '耗材系统已不可用'
   The filament took too long to reach the feeder's sensor.: '耗材到达送料器传感器用时过长。'
   The filament went into the toolhead past its feeder. Load it by hand.: "耗材绕过送料器直接进入了工具头。请手动装入。"
@@ -7248,6 +7251,7 @@ translations:
   'bed: distance unknown': "热床：距离未知"
   'bed: distance unknown until the paper drags': "热床：纸张有阻力前距离未知"
   buffer|Neutral: 中位
+  build plate off: '取下打印板'
   bulge: "鼓包"
   busy: '正忙'
   by: '作者：'

@@ -31,8 +31,8 @@
   </styles>
   <view name="catalog_row"
         extends="lv_obj" width="100%" height="content" flex_flow="row" style_flex_cross_place="center"
-        style_pad_hor="#space_md" style_pad_ver="#space_sm" style_pad_gap="#space_sm" style_radius="#border_radius"
-        style_bg_opa="0" scrollable="false" clickable="true">
+        style_pad_hor="#space_md" style_pad_ver="0" style_pad_gap="#space_sm" style_radius="#border_radius"
+        style_min_height="#touch_target_min" style_bg_opa="0" scrollable="false" clickable="true">
     <!-- Pressed wash from the shared style library (ui_xml/styles.xml).
          Row-level style_radius matches the wash radius token, no override. -->
     <style name="styles.press_wash" selector="pressed"/>
@@ -66,21 +66,26 @@
          not — this is where favorites get built, so it shows in every host.
          Like edit_icon it STAYS clickable with NO event_bubble: a tap
          hit-tests to the icon, not the row. -->
-    <lv_label name="star_icon"
-              text="#icon_star" style_text_font="#icon_font_xs" style_min_width="20" style_text_align="center"
-              clickable="true" checked="$starred">
+    <lv_obj name="star_icon"
+            width="#touch_target_min" height="#touch_target_min" style_pad_all="0" style_bg_opa="0"
+            style_border_width="0" flex_flow="row" style_flex_main_place="center" style_flex_cross_place="center"
+            style_flex_track_place="center" scrollable="false" clickable="true" checked="$starred">
       <style name="styles.text_tone_muted"/>
       <style name="styles.text_tone_primary" selector="checked"/>
       <event_cb trigger="clicked" callback="catalog_row_star_cb"/>
-    </lv_label>
-    <!-- Trailing edit affordance. Unlike the other children it STAYS clickable
-         with NO event_bubble, so a tap hit-tests to the icon (its own CLICKED
-         target) and the row-select handler never fires — declarative
-         stop-propagation. Hidden unless the host opts into edit affordances. -->
-    <lv_label name="edit_icon"
-              text="#icon_pencil" hidden_if_prop_not_eq="$editable|1" style_text_font="#icon_font_xs"
-              style_text_color="#text_muted" style_min_width="20" style_text_align="center" clickable="true">
+      <lv_label name="star_glyph" text="#icon_star" style_text_font="#icon_font_xs" clickable="false"/>
+    </lv_obj>
+    <!-- Trailing edit affordance. Like the star it STAYS clickable with NO
+         event_bubble, so a tap hit-tests to the icon (its own CLICKED target)
+         and the row-select handler never fires. Hidden unless the host opts
+         into edit affordances. -->
+    <lv_obj name="edit_icon"
+            width="#touch_target_min" height="#touch_target_min" hidden_if_prop_not_eq="$editable|1" style_pad_all="0"
+            style_bg_opa="0" style_border_width="0" flex_flow="row" style_flex_main_place="center"
+            style_flex_cross_place="center" style_flex_track_place="center" style_text_color="#text_muted"
+            scrollable="false" clickable="true">
       <event_cb trigger="clicked" callback="catalog_row_edit_cb"/>
-    </lv_label>
+      <lv_label name="edit_glyph" text="#icon_pencil" style_text_font="#icon_font_xs" clickable="false"/>
+    </lv_obj>
   </view>
 </component>

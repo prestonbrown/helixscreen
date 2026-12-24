@@ -4203,7 +4203,7 @@ translations:
   Plate {}: 'Placa {}'
   Platform: Plataforma
   'Platform: ': 'Plataforma: '
-  Play / stop Crockett's Theme: Reproduzir / parar Crockett's Theme
+  Play / stop Midnight Toolpath: Reproduzir / parar Midnight Toolpath
   Please enter a theme name: Por favor, digite um nome para o tema
   Please enter a valid port (1-65535).: Insira uma porta válida (1-65535).
   Please enter an IP address or hostname.: Insira um endereço IP ou hostname.
@@ -4553,6 +4553,7 @@ translations:
   Put the build plate back on the bed.: 'Recoloque a placa na mesa.'
   Put the build plate back on, aligned, then retry.: 'Recoloque a placa, alinhada, e tente novamente.'
   Put the strand back into its lane so the unit loads it, then run the pass.: 'Coloque o filamento de volta na lane para que a unidade o carregue e então execute a passagem.'
+  Put this preset back to its default filament?: "Voltar este predefinido ao filamento padrão?"
   QGL: QGL
   'QGL failed: {}': 'Falha no QGL: {}'
   QGL may still be running — response timed out: QGL pode ainda estar em execução — tempo esgotado
@@ -5399,7 +5400,6 @@ translations:
   Sound Theme: Tema de Som
   Sounds: Sons
   Source: Fonte
-  Space Debris mod by Markus 'Captain' Kaarlonen: Space Debris mod por Markus 'Captain' Kaarlonen
   Spacious: Espaçoso
   Spaghetti Detection: Detecção de espaguete
   Spaghetti detected: Espaguete detectado
@@ -5674,6 +5674,7 @@ translations:
   Tab: 'Tab'
   Tag Parts: Marcar Componentes
   Take the PEI sheet off the heated bed, then tap Next. The toolheads probe the bare bed.: Retire a folha PEI da mesa aquecida e toque em Próximo. Os cabeçotes medem sobre a mesa nua.
+  Take the build plate off first: 'Primeiro retire a placa da mesa'
   Take the build plate off when the printer asks, then continue.: 'Retire a placa quando a impressora pedir e continue.'
   Takes 3-5 min. Do not interrupt.: Leva 3-5 min. Não interrompa.
   Tangle prevention active: Prevenção de emaranhados ativa
@@ -6102,6 +6103,7 @@ translations:
   The print may have failed: 'A impressão pode ter falhado'
   The print moved to {} but did not resume. Check {}, then press Resume.: 'A impressão passou para {} mas não foi retomada. Verifique {} e toque em Retomar.'
   The print settings sent with the file could not be applied.: 'Não foi possível aplicar as configurações de impressão enviadas com o arquivo.'
+  'The print was not started: another screen opened first': 'A impressão não foi iniciada: outra tela abriu antes'
   The print-start macro applies each material's saved tuner result, else the config's: 'A macro de início aplica o resultado salvo de cada material, ou o da configuração'
   The printable size in millimeters (X × Y × Z), from the axis limits in the printer's Klipper config.: 'O tamanho imprimível em milímetros (X × Y × Z), a partir dos limites dos eixos na configuração Klipper da impressora.'
   The printer applied this value and keeps it for this tool.: 'A impressora aplicou este valor e o mantém para esta ferramenta.'
@@ -6409,6 +6411,7 @@ translations:
 
     O Hyperlapse tira quadros em intervalos fixos.'
   This firmware can only switch slots by loading them: 'Este firmware só pode trocar de slot carregando-o'
+  'The filament system still reports an error: {}. Print anyway?': "O sistema de filamento ainda informa um erro: {}. Imprimir mesmo assim?"
   The filament system went away: 'O sistema de filamento não está mais disponível'
   The filament took too long to reach the feeder's sensor.: 'O filamento demorou demais para chegar ao sensor do alimentador.'
   The filament went into the toolhead past its feeder. Load it by hand.: "O filamento entrou no cabeçote sem passar pelo alimentador. Carregue-o manualmente."
@@ -7248,6 +7251,7 @@ translations:
   'bed: distance unknown': "mesa: distância desconhecida"
   'bed: distance unknown until the paper drags': "mesa: distância desconhecida até o papel arrastar"
   buffer|Neutral: Centrado
+  build plate off: 'sem a placa'
   bulge: "protuberância"
   busy: 'ocupado'
   by: 'por'

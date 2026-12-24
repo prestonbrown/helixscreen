@@ -4203,7 +4203,7 @@ translations:
   Plate {}: 'Пластина {}'
   Platform: Платформа
   'Platform: ': 'Платформа: '
-  Play / stop Crockett's Theme: Воспроизвести / остановить «Crockett's Theme»
+  Play / stop Midnight Toolpath: Воспроизвести / остановить «Midnight Toolpath»
   Please enter a theme name: Введите название темы
   Please enter a valid port (1-65535).: Введите корректный порт (1-65535).
   Please enter an IP address or hostname.: Введите IP-адрес или имя хоста.
@@ -4553,6 +4553,7 @@ translations:
   Put the build plate back on the bed.: 'Установите печатную пластину обратно на стол.'
   Put the build plate back on, aligned, then retry.: 'Установите печатную пластину на место ровно, затем повторите.'
   Put the strand back into its lane so the unit loads it, then run the pass.: 'Вставьте пруток обратно в канал, чтобы блок его загрузил, затем запустите проход.'
+  Put this preset back to its default filament?: "Вернуть для этого пресета филамент по умолчанию?"
   QGL: QGL
   'QGL failed: {}': 'Ошибка QGL: {}'
   QGL may still be running — response timed out: QGL может ещё выполняться — время ожидания истекло
@@ -5399,7 +5400,6 @@ translations:
   Sound Theme: Звуковая тема
   Sounds: Звуки
   Source: Источник
-  Space Debris mod by Markus 'Captain' Kaarlonen: Space Debris мод от Markus 'Captain' Kaarlonen
   Spacious: Очень просторно
   Spaghetti Detection: Обнаружение «спагетти»
   Spaghetti detected: Обнаружены «спагетти»
@@ -5674,6 +5674,7 @@ translations:
   Tab: 'Tab'
   Tag Parts: Отметить узлы
   Take the PEI sheet off the heated bed, then tap Next. The toolheads probe the bare bed.: Снимите лист PEI с подогреваемого стола и нажмите «Далее». Головки измеряют по голому столу.
+  Take the build plate off first: 'Сначала снимите печатную пластину со стола'
   Take the build plate off when the printer asks, then continue.: 'Снимите печатную пластину, когда принтер попросит, затем продолжите.'
   Takes 3-5 min. Do not interrupt.: Занимает 3-5 мин. Не прерывайте.
   Tangle prevention active: Защита от спутывания активна
@@ -6102,6 +6103,7 @@ translations:
   The print may have failed: 'Возможно, печать не удалась'
   The print moved to {} but did not resume. Check {}, then press Resume.: 'Печать перешла на {}, но не продолжилась. Проверьте {}, затем нажмите «Продолжить».'
   The print settings sent with the file could not be applied.: 'Не удалось применить настройки печати, отправленные с файлом.'
+  'The print was not started: another screen opened first': 'Печать не запущена: сначала открылся другой экран'
   The print-start macro applies each material's saved tuner result, else the config's: 'Стартовый макрос применяет сохранённый результат для каждого материала, иначе значение из конфигурации'
   The printable size in millimeters (X × Y × Z), from the axis limits in the printer's Klipper config.: 'Размер области печати в миллиметрах (X × Y × Z) по пределам осей в конфигурации Klipper принтера.'
   The printer applied this value and keeps it for this tool.: 'Принтер применил это значение и сохранил его для этого инструмента.'
@@ -6409,6 +6411,7 @@ translations:
 
     Гиперлапс снимает кадры по таймеру.'
   This firmware can only switch slots by loading them: 'Эта прошивка может переключать слоты только загрузкой'
+  'The filament system still reports an error: {}. Print anyway?': "Система филамента всё ещё сообщает об ошибке: {}. Всё равно печатать?"
   The filament system went away: 'Система подачи больше недоступна'
   The filament took too long to reach the feeder's sensor.: 'Филамент слишком долго шёл до датчика фидера.'
   The filament went into the toolhead past its feeder. Load it by hand.: "Филамент вставлен в печатающую головку в обход фидера. Загрузите его вручную."
@@ -7248,6 +7251,7 @@ translations:
   'bed: distance unknown': "стол: расстояние неизвестно"
   'bed: distance unknown until the paper drags': "стол: расстояние неизвестно, пока бумага не зацепится"
   buffer|Neutral: Нейтрален
+  build plate off: 'без печатной пластины'
   bulge: "вздутие"
   busy: 'занят'
   by: 'автор:'

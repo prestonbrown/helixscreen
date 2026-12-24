@@ -246,12 +246,11 @@ jobs:
     - name: Set up Docker Buildx
       uses: docker/setup-buildx-action@v4
 
-    # The same toolchain image, buildx cache scope and retry as build-platforms,
-    # and it writes that cache too: this job is the first in a release to build
-    # each image, so build-platforms reads it back from the tag's own scope
-    # rather than building the toolchain a second time. A tag run can read only
-    # its own scope and the default branch's, and the default branch holds no
-    # warm image for most platforms, so this build is often the cold one.
+    # The same toolchain image and retry as build-platforms. Both read the layer
+    # cache from the registry package toolchain-warm.yml and ccache-warm.yml
+    # keep warm from main; a release never writes it. When that package has no
+    # cache for a platform, each of the two jobs builds the image cold on its
+    # own runner (mips: about 36 minutes), one after the other.
     - name: Build ${{ matrix.docker_image || matrix.platform }} toolchain image
       uses: nick-fields/retry@v4
       with:
@@ -259,13 +258,7 @@ jobs:
         max_attempts: 3
         retry_wait_seconds: 180
         command: |
-          docker buildx build \
-            --cache-from type=gha,scope=toolchain-${{ matrix.docker_image || matrix.platform }} \
-            --cache-to type=gha,mode=max,scope=toolchain-${{ matrix.docker_image || matrix.platform }} \
-            --load \
-            -t helixscreen/toolchain-${{ matrix.docker_image || matrix.platform }} \
-            -f docker/Dockerfile.${{ matrix.docker_image || matrix.platform }} \
-            docker/
+          scripts/ci/toolchain_image.sh ${{ matrix.docker_image || matrix.platform }}
 
     - name: Build helix-verify for ${{ matrix.platform }}
       run: |
@@ -301,8 +294,8 @@ jobs:
     # a full DRM+GLES+thorvg build that lands at 58-70 min and grows with the
     # codebase, so 90 left almost no headroom (v0.99.108's pi64 job died at ~75
     # min). ccache does not reliably survive between releases — 9 platform
-    # ccaches plus the type=gha toolchain caches overrun GitHub's 10 GB/repo
-    # cache budget and get evicted LRU — so builds run near-cold every time.
+    # ccaches and the PR CI caches overrun GitHub's 10 GB/repo cache budget and
+    # get evicted LRU (toolchain layers live in the registry, not there) — so builds run near-cold every time.
     # 120 is margin, not a fix; the durable fix is cache survival (or splitting
     # the Pi build). Other platforms finish in ~35-47 min and never approach it.
     #
@@ -388,22 +381,16 @@ jobs:
         printf 'max_size = 2G\ncompression = true\n' > /tmp/.ccache-${{ matrix.docker_image || matrix.platform }}/ccache.conf
 
     - name: Build ${{ matrix.docker_image || matrix.platform }} toolchain image
-      # type=gha is GitHub Actions' native buildx cache backend. A cache miss makes
-      # apt fetch from snapshot.debian.org, the only source Bullseye has left, and
-      # that returns 503s for minutes at a time, so the build retries with a wait.
+      # A toolchain cache miss makes apt fetch from snapshot.debian.org, the only
+      # source Bullseye has left, and that returns 503s for minutes at a time, so
+      # the build retries with a wait.
       uses: nick-fields/retry@v4
       with:
         timeout_minutes: 45
         max_attempts: 3
         retry_wait_seconds: 180
         command: |
-          docker buildx build \
-            --cache-from type=gha,scope=toolchain-${{ matrix.docker_image || matrix.platform }} \
-            --cache-to type=gha,mode=max,scope=toolchain-${{ matrix.docker_image || matrix.platform }} \
-            --load \
-            -t helixscreen/toolchain-${{ matrix.docker_image || matrix.platform }} \
-            -f docker/Dockerfile.${{ matrix.docker_image || matrix.platform }} \
-            docker/
+          scripts/ci/toolchain_image.sh ${{ matrix.docker_image || matrix.platform }}
 
     - name: Cross-compile for ${{ matrix.display_name }}
       run: |
@@ -530,12 +517,7 @@ jobs:
         max_attempts: 2
         retry_wait_seconds: 30
         command: |
-          docker buildx build \
-            --cache-from type=gha,scope=toolchain-x86 \
-            --load \
-            -t helixscreen/toolchain-x86 \
-            -f docker/Dockerfile.x86 \
-            docker/
+          scripts/ci/toolchain_image.sh x86
 
     - name: Download x86 release
       uses: actions/download-artifact@v8
@@ -1107,6 +1089,7 @@ jobs:
         mkdir -p release-ios "$RUNNER_TEMP/ipa/Payload"
         cp -R "$app" "$RUNNER_TEMP/ipa/Payload/"
         (cd "$RUNNER_TEMP/ipa" && zip -qry "$GITHUB_WORKSPACE/release-ios/HelixScreen.ipa" Payload)
+        python3 scripts/third_party_notices.py check release-ios/HelixScreen.ipa
         ls -la release-ios
 
     - name: Remove the signing keychain
@@ -1311,6 +1294,13 @@ jobs:
           ls -1 release-files/*android* 2>/dev/null || echo "  (no android artifacts at all)"
           exit 1
         fi
+
+    # GPL and the bundled components' licenses travel with every binary copy.
+    - name: Verify packages carry their license files
+      run: |
+        set -euo pipefail
+        shopt -s nullglob
+        python3 scripts/third_party_notices.py check release-files/*.zip release-files/*.apk release-files/*.aab
 
     # Firmware mods fetch some assets by exact name (Z-Mod's type: web updater, PAXX's
     # pinned URL, the install.sh every installer route pipes). A rename would leave their

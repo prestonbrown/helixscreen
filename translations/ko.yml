@@ -4175,7 +4175,7 @@ translations:
   Plate {}: '플레이트 {}'
   Platform: '플랫폼'
   'Platform: ': '플랫폼: '
-  Play / stop Crockett's Theme: 'Crockett''s Theme 재생 / 정지'
+  Play / stop Midnight Toolpath: 'Midnight Toolpath 재생 / 정지'
   Please enter a theme name: '테마 이름을 입력하세요'
   Please enter a valid port (1-65535).: '유효한 포트 번호(1~65535)를 입력하세요.'
   Please enter an IP address or hostname.: 'IP 주소 또는 호스트 이름을 입력하세요.'
@@ -4526,6 +4526,7 @@ translations:
   Put the build plate back on the bed.: '빌드 플레이트를 베드 위에 다시 올려놓으세요.'
   Put the build plate back on, aligned, then retry.: '빌드 플레이트를 위치에 맞게 다시 올려놓은 후 재시도하세요.'
   Put the strand back into its lane so the unit loads it, then run the pass.: '유닛이 로드할 수 있도록 필라멘트를 해당 레인에 다시 넣은 후 패스를 실행하세요.'
+  Put this preset back to its default filament?: "이 프리셋을 기본 필라멘트로 되돌릴까요?"
   QGL: 'QGL'
   'QGL failed: {}': 'QGL 실패: {}'
   QGL may still be running — response timed out: 'QGL이 여전히 실행 중일 수 있습니다 — 응답 시간 초과'
@@ -5372,7 +5373,6 @@ translations:
   Sound Theme: '사운드 테마'
   Sounds: '사운드'
   Source: '소스'
-  Space Debris mod by Markus 'Captain' Kaarlonen: 'Space Debris mod 제작: Markus ''Captain'' Kaarlonen'
   Spacious: '여유롭게'
   Spaghetti Detection: '스파게티 현상 감지'
   Spaghetti detected: '스파게티 현상 감지됨'
@@ -5643,6 +5643,7 @@ translations:
   Tab: '탭'
   Tag Parts: '파트 태그 지정'
   Take the PEI sheet off the heated bed, then tap Next. The toolheads probe the bare bed.: '히팅 베드에서 PEI 시트를 제거한 후 다음을 누르세요. 툴헤드가 베드 표면을 직접 프로빙합니다.'
+  Take the build plate off first: '먼저 빌드 플레이트를 베드에서 제거하세요'
   Take the build plate off when the printer asks, then continue.: '프린터 안내가 표시되면 빌드 플레이트를 제거한 후 계속 진행하세요.'
   Takes 3-5 min. Do not interrupt.: '약 3~5분 소요됩니다. 중간에 중단하지 마세요.'
   Tangle prevention active: '엉킴 방지 활성'
@@ -6067,6 +6068,7 @@ translations:
   The print may have failed: '출력이 실패했을 수 있습니다'
   The print moved to {} but did not resume. Check {}, then press Resume.: '출력이 {0}(으)로 전환되었으나 재개되지 않았습니다. {1}을(를) 확인한 후 재개를 누르세요.'
   The print settings sent with the file could not be applied.: '파일과 함께 전송된 출력 설정을 적용할 수 없습니다.'
+  'The print was not started: another screen opened first': '다른 화면이 먼저 열려 출력을 시작하지 않았습니다'
   The print-start macro applies each material's saved tuner result, else the config's: '출력 시작 매크로는 각 재질에 저장된 튜닝 결과를 적용하며, 없을 경우 구성 파일의 기본값을 사용합니다'
   The printable size in millimeters (X × Y × Z), from the axis limits in the printer's Klipper config.: '프린터의 Klipper 구성 축 한계에서 가져온 출력 가능 크기(X × Y × Z, mm 단위)입니다.'
   The printer applied this value and keeps it for this tool.: '프린터에 이 값이 적용되었으며 이 툴에 유지됩니다.'
@@ -6369,6 +6371,7 @@ translations:
   ? "This file won't capture timelapse frames. Layer mode takes a frame only when the file runs this line at each layer change, and your slicer did not add it:\nTIMELAPSE_TAKE_FRAME\nHyperlapse takes frames on a timer instead."
   : "이 파일에서는 타임랩스 프레임이 캡처되지 않습니다. 레이어 모드는 레이어 변경 시마다 파일에서 아래 명령이 실행될 때만 촬영하지만 슬라이서가 이를 추가하지 않았습니다:\nTIMELAPSE_TAKE_FRAME\n대신 하이퍼랩스를 사용하면 타이머 간격으로 프레임을 촬영합니다."
   This firmware can only switch slots by loading them: '이 펌웨어는 슬롯을 로드하는 방식으로만 전환할 수 있습니다'
+  'The filament system still reports an error: {}. Print anyway?': "필라멘트 시스템이 아직 오류를 보고하고 있습니다: {}. 무시하고 출력할까요?"
   The filament system went away: '필라멘트 시스템 연결이 끊어졌습니다'
   The filament took too long to reach the feeder's sensor.: '필라멘트가 피더 센서에 도달하는 데 시간이 너무 오래 걸렸습니다.'
   The filament went into the toolhead past its feeder. Load it by hand.: '필라멘트가 피더를 지나 툴헤드 안으로 들어갔습니다. 손으로 직접 로드하세요.'
@@ -7214,6 +7217,7 @@ translations:
   'bed: distance unknown': '베드: 거리 알 수 없음'
   'bed: distance unknown until the paper drags': '베드: 종이에 마찰이 느껴질 때까지 거리 알 수 없음'
   buffer|Neutral: 'buffer|중립'
+  build plate off: '빌드 플레이트 제거'
   bulge: '부풀어 오름'
   busy: '사용 중'
   by: '제작:'
