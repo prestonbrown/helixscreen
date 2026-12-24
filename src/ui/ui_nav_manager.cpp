@@ -1079,6 +1079,12 @@ lv_obj_t* NavigationManager::top_overlay() const {
     return panels_.is_main_panel(top) ? nullptr : top;
 }
 
+const char* NavigationManager::top_overlay_fault_title() const {
+    lv_obj_t* top = top_overlay();
+    const IPanelLifecycle* view = top ? lifecycle_of(top) : nullptr;
+    return view ? view->fault_title() : nullptr;
+}
+
 void NavigationManager::publish_top_overlay() const {
     std::string id;
     if (panel_stack_.size() > 1 && panel_stack_.back()) {
@@ -2076,6 +2082,12 @@ void shutdown() {
 lv_obj_t* top_overlay() {
     return NavigationManager::is_destroyed() ? nullptr
                                              : NavigationManager::instance().top_overlay();
+}
+
+const char* top_overlay_fault_title() {
+    return NavigationManager::is_destroyed()
+               ? nullptr
+               : NavigationManager::instance().top_overlay_fault_title();
 }
 
 lv_obj_t* app_layout() {

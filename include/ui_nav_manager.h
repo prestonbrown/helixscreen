@@ -150,6 +150,9 @@ class NavigationManager {
     /// The overlay on top of the nav stack, or nullptr while a main panel is on top.
     [[nodiscard]] lv_obj_t* top_overlay() const;
 
+    /// The fault_title() of the overlay on top, or nullptr when it shows no fault.
+    [[nodiscard]] const char* top_overlay_fault_title() const;
+
     /// True when @p obj is an overlay backdrop this manager tracks.
     [[nodiscard]] bool is_overlay_backdrop(const lv_obj_t* obj) const {
         return backdrop_.holds(obj);

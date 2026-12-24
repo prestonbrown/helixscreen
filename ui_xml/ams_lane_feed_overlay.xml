@@ -10,7 +10,7 @@
   <styles>
     <style name="plain_row" width="100%" height="content" pad_all="0" bg_opa="0" border_width="0"/>
   </styles>
-  <view name="ams_lane_feed_overlay" extends="overlay_panel" title="Feed Filament">
+  <view name="ams_lane_feed_overlay" extends="overlay_panel" z_offset_save_subject="" title="Feed Filament">
     <overlay_panel-overlay_content style_pad_hor="#space_md"
                                    style_pad_ver="#space_sm" style_pad_gap="#space_sm" scrollable="false">
       <text_body width="100%" long_mode="wrap" bind_text="ams_feed_prompt"/>

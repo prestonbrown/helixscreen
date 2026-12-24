@@ -155,6 +155,9 @@ void toggle_printer_menu();
 /// navigation shut down.
 lv_obj_t* top_overlay();
 
+/// The title of the printer fault the overlay on top shows; nullptr when it shows none.
+const char* top_overlay_fault_title();
+
 /// The app layout (navbar and panel slots); nullptr before it is set or after shutdown.
 lv_obj_t* app_layout();
 
