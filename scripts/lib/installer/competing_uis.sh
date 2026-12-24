@@ -341,16 +341,24 @@ _k1_backend_replace_file() {
 # migration and a reinstall that keeps the config all carry.
 # Args: $1 = 0 or 1
 _k1_backend_save_choice() {
-    local f="${INSTALL_DIR}/config/helixscreen.env" new
+    local f="${INSTALL_DIR}/config/helixscreen.env" new wrote=0
     local keyline='^[[:space:]]*\(export[[:space:]]\{1,\}\)\{0,1\}K1_CREALITY_BACKEND_ENABLED[[:space:]]*='
     [ "$(_k1_backend_saved_choice)" = "$1" ] && return 0
     new="${TMP_DIR:-/tmp}/k1-backend-env.$$"
+    # A write to $new that fails (a full disk) must not reach the real file: a
+    # cut-short copy would match its own size check there. The original stays
+    # and the caller goes on, so an installer under set -e is not aborted.
     if [ -f "$f" ] && grep -q "$keyline" "$f" 2>/dev/null; then
-        sed "s/${keyline}.*/K1_CREALITY_BACKEND_ENABLED=$1/" "$f" > "$new"
+        sed "s/${keyline}.*/K1_CREALITY_BACKEND_ENABLED=$1/" "$f" > "$new" || wrote=1
     else
         { [ ! -f "$f" ] || cat "$f"
           printf '\n# Stock Creality backend on K1 (master-server, app-server, web-server): 1 = keep, 0 = leave off.\nK1_CREALITY_BACKEND_ENABLED=%s\n' "$1"
-        } > "$new"
+        } > "$new" || wrote=1
+    fi
+    if [ "$wrote" = 1 ]; then
+        log_warn "Could not save K1_CREALITY_BACKEND_ENABLED=$1 to $f (no room for a copy)"
+        rm -f "$new"
+        return 0
     fi
     if _k1_backend_replace_file "$f" "$new"; then
         rm -f "$new"
@@ -390,7 +398,7 @@ resolve_k1_creality_backend() {
     fi
     K1_CREALITY_BACKEND_ENABLED="${want:-1}"
     if [ "$K1_CREALITY_BACKEND_ENABLED" = "0" ] || [ -n "$saved" ]; then
-        _k1_backend_save_choice "$K1_CREALITY_BACKEND_ENABLED"
+        _k1_backend_save_choice "$K1_CREALITY_BACKEND_ENABLED" || true
     fi
 }
 
