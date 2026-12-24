@@ -257,7 +257,9 @@ docker/
 ├── Dockerfile.mips        # Unified MIPS toolchain: K1, AD5X, Creator 5 Pro (ct-ng musl, GCC 13.2)
 ├── Dockerfile.k2          # K2 toolchain (Bootlin armv7-eabihf-musl, GCC 12)
 ├── Dockerfile.snapmaker-u1 # Snapmaker U1 toolchain
-└── Dockerfile.x86         # x86 native/container build
+├── Dockerfile.x86         # x86 native/container build
+├── build-openssl.sh       # The OpenSSL every image but the U1's links: version, sha256, features
+└── fetch.sh               # Download with retries
 ```
 
 The Dockerfiles handle:
@@ -265,6 +267,16 @@ The Dockerfiles handle:
 - Target architecture libraries (`:arm64` / `:armhf` packages)
 - SSL/crypto libraries for Moonraker WebSocket
 - Environment variables for cross-compilation
+
+**OpenSSL** is one pinned long-term release, built static by `docker/build-openssl.sh` in every
+image except the U1's, whose binary loads the OpenSSL its firmware ships. To take a security
+update, change `version` and `sha256` in that script and the version in
+`third_party_licenses/openssl.txt`; every image then rebuilds from that layer. The script's header
+lists what is compiled out and why. It reads no `openssl.cnf` and loads no provider from the
+printer's disk. Our own servers are verified under OpenSSL's default security level
+(`src/network/tls_trust.cpp`); every other connection (cameras, a remote Moonraker, proxies) is
+unverified and also accepts TLS 1.0 and SHA-1 certificates
+(`patches/libhv-openssl3-old-peers.patch`).
 
 ### Build System Integration
 

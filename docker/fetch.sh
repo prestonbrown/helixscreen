@@ -47,8 +47,8 @@
 #                        and one line per download, without the progress bar
 #                        that would otherwise spam the CI log.
 #
-# Not covered here: integrity. Pinning a sha256 for the ARM, Bootlin, OpenSSL and zlib tarballs would also
-# catch a silently corrupt transfer, and is worth doing separately.
+# Not covered here: integrity. build-openssl.sh checks its own download against a pinned
+# sha256; the ARM, Bootlin and zlib tarballs are not pinned.
 
 set -eu
 

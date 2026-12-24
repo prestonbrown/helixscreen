@@ -147,22 +147,15 @@ COPY fetch.sh /usr/local/bin/fetch
 COPY --from=builder /opt/k1-toolchain /opt/k1-toolchain
 
 # ==============================================================================
-# OpenSSL 1.1.1w - Static Cross-Compiled Libraries
+# OpenSSL - Static Cross-Compiled Libraries
 # ==============================================================================
 # Statically linked so the binary never depends on either board's OpenSSL.
-WORKDIR /tmp
+# Version, checksum and feature set: build-openssl.sh.
+COPY build-openssl.sh /usr/local/bin/build-openssl
 RUN export PATH="/opt/k1-toolchain/bin:$PATH" && \
-    fetch https://www.openssl.org/source/openssl-1.1.1w.tar.gz && \
-    tar xzf openssl-1.1.1w.tar.gz && \
-    cd openssl-1.1.1w && \
-    ./Configure linux-generic32 no-shared no-asm \
-        -march=mips32r2 -mnan=2008 -mfp64 \
-        --cross-compile-prefix=mipsel-k1-linux-musl- \
-        --prefix=/opt/k1-toolchain/mipsel-k1-linux-musl/sysroot/usr && \
-    make -j$(nproc) && \
-    make install_sw && \
-    cd .. && \
-    rm -rf openssl-1.1.1w openssl-1.1.1w.tar.gz
+    build-openssl linux-generic32 mipsel-k1-linux-musl- \
+        /opt/k1-toolchain/mipsel-k1-linux-musl/sysroot/usr \
+        no-asm -march=mips32r2 -mnan=2008 -mfp64
 
 # ==============================================================================
 # zlib 1.3.2 - Cross-Compiled Library
