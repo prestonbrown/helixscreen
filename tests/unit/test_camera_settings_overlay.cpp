@@ -12,6 +12,8 @@
 #include "../test_helpers/camera_view_test_access.h"
 #include "app_globals.h"
 #include "camera_settings_overlay.h"
+#include "camera_view_settings.h"
+#include "config.h"
 #include "core/update_queue.h"
 #include "panel_widget_config.h"
 #include "panel_widget_manager.h"
@@ -63,11 +65,18 @@ class CameraSettingsFixture : public XMLTestFixture {
         tile.id = "camera";
         tile.enabled = true;
         wc_.page_entries_mut(0) = {tile};
+        clear_camera_views();
         overlay.edit("home", "camera");
         overlay.ensure_subjects();
     }
     ~CameraSettingsFixture() override {
         wc_.page_entries_mut(0) = saved_;
+        clear_camera_views();
+    }
+
+    static void clear_camera_views() {
+        Config* cfg = Config::get_instance();
+        cfg->get_json(cfg->df() + "camera_views") = nlohmann::json::object();
     }
 
     nlohmann::json saved() const {
@@ -99,13 +108,12 @@ TEST_CASE_METHOD(CameraSettingsFixture,
     });
     // A source that is gone reads as Automatic; a wrong-typed field keeps its default,
     // and a key the panel does not own survives every save.
-    helix::PanelWidgetManager::instance().save_widget_config(
-        "home", "camera", {{"source", "Gone"}, {"rotation", 90}, {"flip_h", 1}, {"kept", 1}});
+    helix::PanelWidgetManager::instance().save_widget_config("home", "camera",
+                                                             {{"source", "Gone"}, {"kept", 1}});
+    camera_views::save("Nozzle", {90, false, false});
     REQUIRE(overlay.show(test_screen()));
     overlay.on_activate();
     CHECK(picked() == 0);
-    CHECK(value("cam_rotation") == 90);
-    CHECK(value("cam_flip_h") == 0);
 
     WebcamInfo local; // discovery's loopback probe result: unnamed, not pickable
     local.snapshot_url = "http://127.0.0.1:8080/?action=snapshot";
@@ -128,12 +136,17 @@ TEST_CASE_METHOD(CameraSettingsFixture,
         CHECK(std::string(lv_label_get_text(part(i, "option_value"))) == rows[i].second);
     }
 
+    // Automatic shows the Nozzle, so its settings are the ones up.
+    CHECK(value("cam_rotation") == 90);
+
     // The note under the picture follows the pick: the Nozzle streams, the
     // WebRTC camera says which video it sends.
     CHECK(value("cam_source_why_shown") == 0);
     lv_obj_send_event(lv_obj_get_child(list, 2), LV_EVENT_CLICKED, nullptr);
     CHECK(saved().value("source", "") == "Chamber");
-    CHECK(saved().value("rotation", 0) == 90);
+    CHECK(value("cam_rotation") == 0);
+    CHECK(std::string(lv_subject_get_string(lv_xml_get_subject(nullptr, "cam_view_for")))
+              .find("Chamber") != std::string::npos);
     CHECK(picked() == 2);
     CHECK(value("cam_source_why_shown") == 1);
     CHECK(std::string(lv_subject_get_string(lv_xml_get_subject(nullptr, "cam_source_why")))
@@ -144,13 +157,14 @@ TEST_CASE_METHOD(CameraSettingsFixture,
                           nullptr);
     };
     tap("btn_rot_270");
-    CHECK(saved().value("rotation", 0) == 270);
+    CHECK(camera_views::saved("Chamber")->rotation == 270);
     CHECK(value("cam_rotation") == 270);
     tap("btn_flip_h");
     tap("btn_flip_v");
     tap("btn_flip_h");
-    CHECK(saved().value("flip_h", true) == false);
-    CHECK(saved().value("flip_v", false) == true);
+    CHECK_FALSE(camera_views::saved("Chamber")->flip_h);
+    CHECK(camera_views::saved("Chamber")->flip_v);
+    CHECK(camera_views::saved("Nozzle")->rotation == 90);
     CHECK(saved().value("kept", 0) == 1);
     lv_obj_send_event(lv_obj_get_child(list, 0), LV_EVENT_CLICKED, nullptr);
     CHECK_FALSE(saved().contains("source")); // Automatic
@@ -184,7 +198,7 @@ TEST_CASE_METHOD(
     });
 
     // The tile's view leaves as the panel is pushed; the panel has joined it by then.
-    const auto join = [](CameraView& v) { v.start("", {}, {}, nullptr, nullptr); };
+    const auto join = [](CameraView& v) { v.start("", {}, nullptr, nullptr); };
     const CameraView& panel = Access::view(overlay);
     CameraView tile;
     join(tile);

@@ -4830,6 +4830,7 @@
   <translation tag="Rotate" ru="Вращать"/>
   <translation tag="Rotating tips for using your printer" ru="Сменяющиеся советы по печати"/>
   <translation tag="Rotation" ru="Поворот"/>
+  <translation tag="Rotation and flip for %s" ru="Поворот и отражение: %s"/>
   <translation tag="Rotation distance" ru="Дистанция вращения"/>
   <translation tag="Rotation: %d° - %ds remaining (or wait to retry)" ru="Поворот: %d° - осталось %ds (или подождите для повтора)"/>
   <translation tag="Round lines with gaps; peels off" ru="Круглые линии с зазорами; отслаивается"/>

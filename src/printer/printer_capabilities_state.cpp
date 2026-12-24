@@ -9,6 +9,7 @@
 
 #include "printer_capabilities_state.h"
 
+#include "camera_view_settings.h"
 #include "chamber_air_modes.h"
 #include "core/subject.h"
 #include "core/update_queue.h"
@@ -385,6 +386,8 @@ void PrinterCapabilitiesState::set_webcams(std::vector<WebcamInfo> cams) {
     async_lifetime_.defer(
         "PrinterCapabilitiesState::set_webcams", [this, cams = std::move(cams)]() mutable {
             webcams_ = std::move(cams);
+            // Before the subjects below start any view of these cameras.
+            camera_views::adopt_tile_settings(webcams_);
             auto feed = webcam::auto_pick(webcams_);
             webcam_stream_url_ = feed ? feed->stream_url : "";
             webcam_snapshot_url_ = feed ? feed->snapshot_url : "";

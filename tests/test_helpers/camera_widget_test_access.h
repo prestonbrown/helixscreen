@@ -6,14 +6,15 @@
 
 #if HELIX_HAS_CAMERA
 
+#include "camera_fullscreen.h"
 #include "src/ui/panel_widgets/camera_widget.h"
 
 namespace helix {
 
 /// Test-only accessor for CameraWidget's private stream-lifecycle call counts.
 ///
-/// start_stream()/stop_stream() sit behind their own guards (active_,
-/// fullscreen_overlay_) strictly narrower than the on_size_changed()
+/// start_stream()/stop_stream() sit behind their own guard (active_)
+/// strictly narrower than the on_size_changed()
 /// edge-trigger conditions that invoke them, and with no camera configured
 /// the view never holds a stream after either call returns — so
 /// "has a stream" cannot tell a test whether the call happened and
@@ -64,12 +65,6 @@ class CameraWidgetTestAccess {
         return w.view_.has_stream();
     }
 
-    /// Open the fullscreen overlay without the stream open_fullscreen()
-    /// requires, so a test can reach the overlay's lifetime with no camera.
-    static void show_fullscreen_overlay(CameraWidget& w) {
-        w.show_fullscreen_overlay();
-    }
-
     /// The status setters a decoded frame and the stream status callbacks call.
     static void set_status_text(CameraWidget& w, const char* text) {
         w.set_status_text(text);
@@ -81,20 +76,13 @@ class CameraWidgetTestAccess {
     static void set_status_key(CameraWidget& w, const char* key) {
         w.set_status_key(key);
     }
-    static lv_obj_t* fullscreen_overlay(const CameraWidget& w) {
-        return w.fullscreen_overlay_;
-    }
-    static lv_obj_t* fullscreen_image(const CameraWidget& w) {
-        return w.fullscreen_image_;
-    }
-
-    /// The open standalone viewer's CameraView, or nullptr when none is open.
+    /// The open fullscreen view's CameraView, or nullptr when none is open.
     static CameraView* standalone_view() {
-        auto* viewer = StandaloneCameraViewer::s_open_;
+        auto* viewer = CameraFullscreen::s_open_;
         return viewer ? &viewer->view_ : nullptr;
     }
     static lv_obj_t* standalone_overlay() {
-        auto* viewer = StandaloneCameraViewer::s_open_;
+        auto* viewer = CameraFullscreen::s_open_;
         return viewer ? viewer->overlay_ : nullptr;
     }
 };

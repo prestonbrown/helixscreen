@@ -113,13 +113,35 @@ void resolve_webcam_url_against(const std::string& base, std::string& url);
 /// the screen photograph the same camera.
 [[nodiscard]] std::optional<WebcamInfo> photo_pick(const std::vector<WebcamInfo>& cams);
 
-/// The per-view config (rotation, flip_h, flip_v) that applies to a still of
-/// the camera named @p cam_name: the camera widget's own @p widget_config when
-/// the widget shows that camera (@p widget_feed), else none, which leaves
-/// Moonraker's flips alone.
-[[nodiscard]] nlohmann::json view_config_for(const std::string& cam_name,
-                                             const std::optional<WebcamInfo>& widget_feed,
-                                             const nlohmann::json& widget_config);
+/// What picking a camera gets, as the pickers say it.
+enum class CameraNote {
+    None,         ///< a live stream
+    SnapshotOnly, ///< stills of a video CameraStream cannot decode
+    Unavailable,  ///< nothing for now
+};
+
+struct CameraChoice {
+    std::string name;
+    CameraNote note = CameraNote::None;
+};
+
+/// The named cameras a picker lists, in Moonraker's order.
+[[nodiscard]] std::vector<CameraChoice> camera_choices(const std::vector<WebcamInfo>& cams);
+
+/// What a tap on a camera switch button does.
+struct CameraStep {
+    enum class Kind {
+        None, ///< no other camera can be shown: there is no button
+        Flip, ///< show `to`, the other of the two
+        List, ///< three or more: the user picks
+    };
+    Kind kind = Kind::None;
+    std::string to;
+};
+
+/// The step from a view showing camera @p shown, counting the named cameras
+/// that can be shown.
+[[nodiscard]] CameraStep next_camera(const std::vector<WebcamInfo>& cams, const std::string& shown);
 
 /// True when @p source names a camera that select_webcam() would honor. False
 /// for an empty source and for a fallback to the auto-pick.

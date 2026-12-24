@@ -456,7 +456,7 @@ void PrinterDashboardOverlay::update_cameras() {
             view->set_max_fps(sleeping ? 0 : std::min(view->target_fps(), kTileMaxFps));
         });
         const bool started = view->start_feed(
-            *entry.peek->camera(), nlohmann::json::object(), {image},
+            *entry.peek->camera(), {image},
             [this, i](lv_draw_buf_t* frame) {
                 lv_obj_t* target = camera_image_for(i);
                 if (!target || i >= entries_.size()) {
@@ -468,7 +468,7 @@ void PrinterDashboardOverlay::update_cameras() {
                     refresh();
                 }
             },
-            [](const std::string&) {}, tile_w_, tile_h_);
+            [](const std::string&) {}, tile_w_, tile_h_, entry.id);
         if (started) {
             view->set_tile_idle(dashboard::idle_proven(entry.peek->status()));
             view->set_max_fps(std::min(view->target_fps(), kTileMaxFps));

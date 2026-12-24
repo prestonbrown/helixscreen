@@ -4830,6 +4830,7 @@
   <translation tag="Rotate" pl="Obróć"/>
   <translation tag="Rotating tips for using your printer" pl="Zmieniające się wskazówki korzystania z drukarki"/>
   <translation tag="Rotation" pl="Obrót"/>
+  <translation tag="Rotation and flip for %s" pl="Obrót i odbicie: %s"/>
   <translation tag="Rotation distance" pl="Dystans obrotu"/>
   <translation tag="Rotation: %d° - %ds remaining (or wait to retry)" pl="Obrót: %d° - pozostało %ds (lub poczekaj na ponowienie)"/>
   <translation tag="Round lines with gaps; peels off" pl="Okrągłe linie z przerwami; odkleja się"/>
