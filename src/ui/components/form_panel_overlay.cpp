@@ -83,7 +83,7 @@ bool FormPanelOverlay::ask_to_discard(std::function<void()> discard) {
 
 void FormPanelOverlay::leave() {
     leaving_ = true;
-    helix::nav::go_back();
+    close();
 }
 
 bool FormPanelOverlay::begin_save() {
