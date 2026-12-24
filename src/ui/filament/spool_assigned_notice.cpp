@@ -37,6 +37,12 @@ SpoolInfo label_spool(const SlotInfo& lane) {
     return spool;
 }
 
+namespace {
+/// How long a save's Undo toast stays: long enough to reach from across the
+/// printer, as the lane toasts with an action do.
+constexpr uint32_t kUndoToastMs = 10000;
+} // namespace
+
 #if HELIX_HAS_LABEL_PRINTER
 namespace {
 
@@ -228,7 +234,7 @@ void show_assigned_toast(const AssignedSpool& spool,
                         4000);
                 }
             },
-            payload, 6000, nullptr, print_label, detail_text);
+            payload, kUndoToastMs, nullptr, print_label, detail_text);
     };
 
 #if HELIX_HAS_LABEL_PRINTER
