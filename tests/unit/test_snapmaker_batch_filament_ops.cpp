@@ -562,8 +562,7 @@ TEST_CASE_METHOD(BatchModalFixture,
             }
         }
         click(dialog, "btn_primary");
-        CHECK(mock_client.last_send_script() !=
-              row.script); // the answer waits for the pop, so the host is active again
+        CHECK(mock_client.last_send_script() != row.script); // waits for the pop
         UITest::advance_ms(200);
         CHECK(mock_client.last_send_script() == row.script);
     }
