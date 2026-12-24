@@ -94,8 +94,8 @@ CameraFrame CameraStream::latest_running_frame(const WebcamInfo& feed, int max_w
     std::lock_guard<std::mutex> reg(g_streams_mutex);
     for (CameraStream* s : g_streams) {
         std::lock_guard<std::mutex> lock(s->buf_mutex_);
-        if (!s->running_.load() || !s->has_frame_ || s->stream_url_ != feed.stream_url ||
-            s->snapshot_url_ != feed.snapshot_url)
+        if (!s->running_.load() || !s->has_frame_ || s->is_feed_down() ||
+            s->stream_url_ != feed.stream_url || s->snapshot_url_ != feed.snapshot_url)
             continue;
         return downscale_bgr(static_cast<const uint8_t*>(s->front_buf_->data), s->frame_width_,
                              s->frame_height_, static_cast<int>(s->front_buf_->header.stride),
@@ -237,6 +237,8 @@ void CameraStream::start(const std::string& stream_url, const std::string& snaps
     fallback_since_ns_.store(0, std::memory_order_relaxed);
     polling_snapshots_.store(false, std::memory_order_relaxed);
     feed_down_.store(false, std::memory_order_relaxed);
+    next_stream_try_ = {};
+    stream_retry_gap_ = kStreamRetryMin;
     running_.store(true);
     {
         std::lock_guard<std::mutex> reg(g_streams_mutex);
@@ -266,7 +268,7 @@ void CameraStream::start(const std::string& stream_url, const std::string& snaps
         polling_snapshots_.store(true, std::memory_order_relaxed);
         spdlog::info("[CameraStream] Using snapshot mode (interval={}ms)",
                      current_snapshot_interval_ms());
-        stream_thread_ = helix::make_thread([this] { snapshot_poll_loop(); });
+        stream_thread_ = helix::make_thread([this] { snapshot_poll_loop(false); });
     } else {
         spdlog::warn("[CameraStream] No usable stream or snapshot URL provided");
         running_.store(false);
@@ -448,6 +450,9 @@ void CameraStream::stream_thread_func() {
         got_stream_data_.store(false);
         bool ever_connected = false;
 
+        constexpr std::chrono::milliseconds kStreamOnlyWaitMin{10000};
+        constexpr std::chrono::milliseconds kStreamOnlyWaitMax{60000};
+        std::chrono::milliseconds stream_only_wait = kStreamOnlyWaitMin;
         bool stream_again = true;
         while (stream_again) {
             stream_again = false;
@@ -508,6 +513,7 @@ void CameraStream::stream_thread_func() {
                         spdlog::debug("[CameraStream] Stream connected, boundary='{}'", boundary_);
                     } else if (state == HP_BODY) {
                         if (data && size > 0) {
+                            last_rx_ = std::chrono::steady_clock::now();
                             recv_buf_.insert(recv_buf_.end(), data, data + size);
 
                             // Cap buffer growth — if camera sends faster than we decode,
@@ -516,13 +522,21 @@ void CameraStream::stream_thread_func() {
                                 spdlog::warn("[CameraStream] recv_buf_ exceeded 4MB, clearing");
                                 recv_buf_.clear();
                             } else if (!boundary_.empty()) {
-                                process_stream_data();
+                                if (process_stream_data() > 0) {
+                                    stream_retry_gap_ = kStreamRetryMin;
+                                }
                             }
                         }
                     }
                 };
 
-                auto resp = requests::request(req);
+                hv::HttpClient client;
+                client.setRecvIdleTimeout(kStreamSilenceMs);
+                auto resp = std::make_shared<HttpResponse>();
+                const auto sent = std::chrono::steady_clock::now();
+                if (client.send(req.get(), resp.get()) != 0) {
+                    resp.reset();
+                }
                 // No need to clear active_req_ — it's a weak_ptr that expires
                 // naturally when the local `req` goes out of scope at loop end.
 
@@ -542,6 +556,13 @@ void CameraStream::stream_thread_func() {
                 // always returns with status=-1 (timeout). If http_cb received data,
                 // the stream was healthy — the timeout just ended a streaming session.
                 bool had_data = got_stream_data_.load();
+                const auto now = std::chrono::steady_clock::now();
+                const bool went_silent =
+                    now - std::max(last_rx_, sent) >= std::chrono::milliseconds(kStreamSilenceMs);
+                if (went_silent) {
+                    // No reset arrives from a camera that lost its power or WiFi.
+                    note_feed_down(thread_token, "Stream unavailable");
+                }
                 bool got_response = resp && resp->status_code >= 200 && resp->status_code < 300;
 
                 if (had_data) {
@@ -550,6 +571,7 @@ void CameraStream::stream_thread_func() {
                         "[CameraStream] Stream session ended (received data, reconnecting)");
                     stream_fail_count_ = 0;
                     ever_connected = true;
+                    stream_only_wait = kStreamOnlyWaitMin;
                 } else if (!got_response) {
                     spdlog::warn("[CameraStream] Stream request failed (status={})",
                                  resp ? static_cast<int>(resp->status_code) : -1);
@@ -583,22 +605,31 @@ void CameraStream::stream_thread_func() {
                              stream_fail_count_);
                 if (!snapshot_url_.empty()) {
                     report_error(thread_token, "Stream failed, trying snapshots...");
-                    fallback_since_ns_.store(
-                        std::chrono::duration_cast<std::chrono::nanoseconds>(
-                            std::chrono::steady_clock::now().time_since_epoch())
-                            .count(),
-                        std::memory_order_relaxed);
-                    if (snapshot_poll_loop()) {
+                    if (fallback_since_ns_.load(std::memory_order_relaxed) == 0) {
+                        fallback_since_ns_.store(
+                            std::chrono::duration_cast<std::chrono::nanoseconds>(
+                                std::chrono::steady_clock::now().time_since_epoch())
+                                .count(),
+                            std::memory_order_relaxed);
+                    }
+                    if (snapshot_poll_loop(true)) {
                         spdlog::info("[CameraStream] Camera answers again, back to the stream");
                         stream_fail_count_ = 0;
                         ever_connected = false;
                         polling_snapshots_.store(false, std::memory_order_relaxed);
-                        fallback_since_ns_.store(0, std::memory_order_relaxed);
+                        next_stream_try_ = std::chrono::steady_clock::now() + stream_retry_gap_;
+                        stream_retry_gap_ = std::min(stream_retry_gap_ * 2, kStreamRetryMax);
                         stream_again = true;
                     }
                 } else {
-                    feed_down_.store(true, std::memory_order_relaxed);
-                    report_error(thread_token, "Stream unavailable");
+                    // No snapshots to stand in: keep trying the stream itself.
+                    note_feed_down(thread_token, "Stream unavailable");
+                    if (wait_running(stream_only_wait)) {
+                        stream_only_wait = std::min(stream_only_wait * 2, kStreamOnlyWaitMax);
+                        stream_fail_count_ = 0;
+                        ever_connected = false;
+                        stream_again = true;
+                    }
                 }
             }
         }
@@ -693,7 +724,15 @@ int CameraStream::process_stream_data() {
     return frames_decoded;
 }
 
-bool CameraStream::snapshot_poll_loop() {
+bool CameraStream::wait_running(std::chrono::milliseconds delay) const {
+    const auto until = std::chrono::steady_clock::now() + delay;
+    while (running_.load() && std::chrono::steady_clock::now() < until) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    }
+    return running_.load();
+}
+
+bool CameraStream::snapshot_poll_loop(bool standing_in) {
     // Capture lifetime token — if the thread is detached and the CameraStream
     // destroyed, the token detects invalidation for safe checking.
     auto poll_token = lifetime_.token();
@@ -703,6 +742,7 @@ bool CameraStream::snapshot_poll_loop() {
                  current_snapshot_interval_ms());
 
     using Clock = std::chrono::steady_clock;
+    bool came_back = false;
     // L081_OK: loop conditions on the thread the owner joins; no LVGL below.
     while (!poll_token.expired_no_lvgl() && running_.load()) {
         const auto started = Clock::now();
@@ -717,8 +757,8 @@ bool CameraStream::snapshot_poll_loop() {
                 note_snapshot_failure(poll_token);
             }
         }
-        if (was_down && snapshot_fail_count_ == 0 &&
-            fallback_since_ns_.load(std::memory_order_relaxed) != 0) {
+        came_back = came_back || (was_down && snapshot_fail_count_ == 0);
+        if (standing_in && came_back && Clock::now() >= next_stream_try_) {
             return true;
         }
         const auto fetch_ended = Clock::now();
@@ -779,7 +819,7 @@ void CameraStream::fetch_snapshot() {
         auto req = std::make_shared<HttpRequest>();
         req->method = HTTP_GET;
         req->url = snapshot_url_;
-        req->timeout = kStreamTimeoutSec;
+        req->timeout = kSnapshotTimeoutSec;
 
         // Store weak reference for cancellation by stop()
         {
@@ -823,8 +863,13 @@ void CameraStream::note_snapshot_failure(const helix::LifetimeToken& token) {
     if (++snapshot_fail_count_ == kMaxSnapshotFailures) {
         spdlog::warn("[CameraStream] {} snapshots in a row failed from {}", snapshot_fail_count_,
                      snapshot_url_);
-        feed_down_.store(true, std::memory_order_relaxed);
-        report_error(token, "Snapshot unavailable");
+        note_feed_down(token, "Snapshot unavailable");
+    }
+}
+
+void CameraStream::note_feed_down(const helix::LifetimeToken& token, const char* reason) {
+    if (!feed_down_.exchange(true, std::memory_order_relaxed)) {
+        report_error(token, reason);
     }
 }
 

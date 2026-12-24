@@ -296,15 +296,12 @@ void CameraWidget::start_stream() {
             update_stream_fps();
             if (camera_image_) {
                 lv_image_set_src(camera_image_, frame);
-                set_status_text("");
-                set_camera_subject(overlay_shown_subject_, 0);
+                show_feed_state();
             }
         },
         [this](const std::string& status) {
             if (view_.is_feed_down()) {
-                // Over the last picture, which would pass for a live one.
-                set_status_key(TR_NOOP("Connecting Camera..."));
-                set_camera_subject(overlay_shown_subject_, 1);
+                show_feed_state();
                 return;
             }
             set_status_text(status.c_str());
@@ -320,6 +317,18 @@ void CameraWidget::start_stream() {
     // Show the overlay again so the user sees "Connecting Camera..." instead
     // of a bare gray rectangle: the previous stream's first frame hid it.
     set_camera_subject(overlay_shown_subject_, 1);
+}
+
+void CameraWidget::show_feed_state() {
+    // The last picture of a camera that is down would pass for a live one, a
+    // repeat of it included, so the overlay covers it.
+    const bool down = view_.is_feed_down();
+    if (down) {
+        set_status_key(TR_NOOP("Connecting Camera..."));
+    } else {
+        set_status_text("");
+    }
+    set_camera_subject(overlay_shown_subject_, down ? 1 : 0);
 }
 
 void CameraWidget::stop_stream() {

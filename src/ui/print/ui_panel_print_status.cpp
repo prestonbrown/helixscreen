@@ -1812,8 +1812,9 @@ void PrintStatusPanel::start_preview_camera() {
                 return;
             }
             lv_image_set_src(preview_camera_image_, frame);
-            if (lv_subject_get_int(&camera_has_frame_subject_) == 0) {
-                lv_subject_set_int(&camera_has_frame_subject_, 1);
+            const int live = camera_view_.is_feed_down() ? 0 : 1;
+            if (lv_subject_get_int(&camera_has_frame_subject_) != live) {
+                lv_subject_set_int(&camera_has_frame_subject_, live);
             }
         },
         [this](const std::string& status) {

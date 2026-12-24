@@ -267,12 +267,14 @@ class CameraStream {
         tile_idle_.store(idle, std::memory_order_relaxed);
     }
 
-    /// True while frames come from snapshot polling (the first choice, or a
-    /// live stream that gave up), false for a live stream or before start().
-    /// The camera stopped answering, so the last picture is a stale one.
+    /// The camera stopped answering, so the last picture is a stale one. A new
+    /// frame ends it before that frame is delivered.
     bool is_feed_down() const {
         return feed_down_.load(std::memory_order_relaxed);
     }
+
+    /// True while frames come from snapshot polling (the first choice, or a
+    /// live stream that gave up), false for a live stream or before start().
     bool is_polling_snapshots() const {
         return polling_snapshots_.load(std::memory_order_relaxed);
     }
@@ -321,10 +323,14 @@ class CameraStream {
 
     int process_stream_data();
     void stream_thread_func();
-    /// Polls until stopped. While standing in for a stream that failed, also
-    /// returns true once the camera answers again after an outage, so the
-    /// caller can go back to the stream.
-    bool snapshot_poll_loop();
+    /// Polls until stopped. With @p standing_in for a stream that failed, also
+    /// returns true once the camera answers again after an outage and the
+    /// stream may be tried again, so the caller can go back to it.
+    bool snapshot_poll_loop(bool standing_in);
+    /// Waits @p delay in short steps; false when the stream was stopped.
+    bool wait_running(std::chrono::milliseconds delay) const;
+    /// Report the feed as down, once per outage.
+    void note_feed_down(const helix::LifetimeToken& token, const char* reason);
     void fetch_snapshot();
     void note_snapshot_failure(const helix::LifetimeToken& token);
     bool decode_jpeg(const uint8_t* data, size_t len);
@@ -406,6 +412,11 @@ class CameraStream {
     std::atomic<int64_t> fallback_since_ns_{0}; // steady_clock ns; 0 = never fell back
     std::atomic<bool> polling_snapshots_{false};
     std::atomic<bool> feed_down_{false};
+    // Worker thread only: when the stream may be tried again after snapshots
+    // stood in for it, and the wait after the next try.
+    std::chrono::steady_clock::time_point last_rx_{}; // the stream's last bytes
+    std::chrono::steady_clock::time_point next_stream_try_{};
+    std::chrono::seconds stream_retry_gap_{kStreamRetryMin};
     std::atomic<bool> follow_active_printer_{false};
     std::atomic<bool> tile_reported_{false};
     std::atomic<bool> tile_idle_{false};
@@ -427,6 +438,11 @@ class CameraStream {
     static_assert(std::chrono::seconds(kPlatformSnapshotTimeoutSec) < kJoinTimeout);
     static constexpr int kStreamConnectTimeoutSec = 5; // Initial connection attempt
     static constexpr int kStreamTimeoutSec = 300;      // Active stream — reconnects on timeout
+    static constexpr int kSnapshotTimeoutSec = 10;
+    // A stream this long without a byte is dead; slow cameras send a frame every few seconds.
+    static constexpr int kStreamSilenceMs = 30000;
+    static constexpr std::chrono::seconds kStreamRetryMin{30};
+    static constexpr std::chrono::seconds kStreamRetryMax{600};
 
     // libturbojpeg runtime loading (dlopen) — nullptr if unavailable
     void* tj_lib_ = nullptr; // dlopen handle

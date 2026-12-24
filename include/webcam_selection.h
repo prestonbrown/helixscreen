@@ -95,6 +95,20 @@ void resolve_webcam_url_against(const std::string& base, std::string& url);
 /// @return index into @p cams, or nullopt when nothing is usable.
 [[nodiscard]] std::optional<size_t> auto_pick_index(const std::vector<WebcamInfo>& cams);
 
+/// What a detection saw and what it published for it, entry by entry. A camera
+/// port found by probing is in @c published only, after the listed ones.
+struct WebcamDetection {
+    std::vector<WebcamInfo> listed;
+    std::vector<WebcamInfo> published;
+};
+
+/// Carry over what @p before found out about cameras that are still listed the
+/// same way: a camera that worked stays usable, with the addresses that worked,
+/// whatever a check made while it is streaming would say.
+/// @return true when the auto-pick is the one @p before checked, so it needs no
+///         new check. False when nothing in @p cams is usable.
+bool keep_working(std::vector<WebcamInfo>& cams, const WebcamDetection& before);
+
 /// feed_for() of the auto-pick, or nullopt when nothing is usable.
 [[nodiscard]] std::optional<WebcamInfo> auto_pick(const std::vector<WebcamInfo>& cams);
 

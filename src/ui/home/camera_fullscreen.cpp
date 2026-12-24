@@ -210,7 +210,8 @@ void CameraFullscreen::start() {
             frame_w_ = static_cast<int>(frame->header.w);
             frame_h_ = static_cast<int>(frame->header.h);
             show_feed_label(view_);
-            set_int(s_connecting, 0);
+            // A repeat of the last picture is no sign of life.
+            set_int(s_connecting, view_.is_feed_down() ? 1 : 0);
         },
         [this](const std::string& status) {
             spdlog::debug("[CameraFullscreen] Stream status: {}", status);

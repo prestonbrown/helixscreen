@@ -362,7 +362,9 @@ void CameraView::set_max_fps(int fps) {
 bool CameraView::feed_changed(const std::string& source) const {
     const auto feed = CameraStream::resolve_from_printer(source);
     return !feed || feed->stream_url != feed_.stream_url ||
-           feed->snapshot_url != feed_.snapshot_url;
+           feed->snapshot_url != feed_.snapshot_url ||
+           feed->flip_horizontal != feed_.flip_horizontal ||
+           feed->flip_vertical != feed_.flip_vertical || feed->rotation != feed_.rotation;
 }
 
 void CameraView::redraw() {

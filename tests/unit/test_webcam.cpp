@@ -331,6 +331,38 @@ TEST_CASE("webcam reachability: a non-MJPEG camera has no stream to fall back on
     CHECK_FALSE(cams[0].unavailable_reason.empty());
 }
 
+TEST_CASE("a list change keeps the cameras that work, and checks only a new default", "[webcam]") {
+    // "Main" worked, without the snapshot that did not answer; "Side" never did.
+    webcam::WebcamDetection before;
+    before.listed = {mjpeg("Main", "/main/"), mjpeg("Side", "/side/")};
+    before.published = before.listed;
+    before.published[0].snapshot_url.clear();
+    before.published[1] = down(before.published[1]);
+
+    // Its server restarts just as another camera is added.
+    std::vector<WebcamInfo> cams = {down(mjpeg("Main", "/main/")), down(mjpeg("Side", "/side/")),
+                                    mjpeg("New", "/new/")};
+    CHECK(webcam::keep_working(cams, before));
+    CHECK(webcam::is_usable(cams[0]));
+    CHECK(cams[0].snapshot_url.empty());
+    CHECK_FALSE(webcam::is_usable(cams[1]));
+
+    // A new address, or a new camera ahead of it, is one to check.
+    cams = {mjpeg("Main", "/moved/")};
+    CHECK_FALSE(webcam::keep_working(cams, before));
+    cams = {mjpeg("New", "/new/"), mjpeg("Main", "/main/")};
+    CHECK_FALSE(webcam::keep_working(cams, before));
+
+    // The camera port found by probing stays while nothing is listed.
+    WebcamInfo local;
+    local.snapshot_url = "http://127.0.0.1:8080/?action=snapshot";
+    before = {{}, {local}};
+    cams.clear();
+    CHECK(webcam::keep_working(cams, before));
+    REQUIRE(cams.size() == 1);
+    CHECK(cams[0].snapshot_url == local.snapshot_url);
+}
+
 TEST_CASE("webcam conventional snapshot follows the mjpg-streamer convention",
           "[webcam][camera][discovery]") {
     CHECK(conventional_snapshot_url(lan_ustreamer()) ==
