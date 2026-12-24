@@ -54,6 +54,7 @@
 #include "moonraker_client.h"
 #include "moonraker_manager.h"
 #include "moonraker_performance_source.h"
+#include "owed_cleanup.h"
 #include "page_scroll_auto_inject.h"
 #include "panel_factory.h"
 #include "performance_state.h"
@@ -679,6 +680,8 @@ void PrinterSession::teardown_printer_scope(TeardownScope scope, DisplayManager*
     // Backends speak last while the client can still send: an operation left running
     // (a calibration holding the heaters) is ended on the printer, not abandoned there.
     AmsState::instance().before_disconnect();
+    // Never to the next printer.
+    helix::OwedCleanup::instance().drop("the printer is being switched");
     if (auto* heater = helix::ui::get_filament_op_heater()) {
         heater->before_disconnect();
     }
@@ -732,6 +735,7 @@ void PrinterSession::teardown_printer_scope(TeardownScope scope, DisplayManager*
         // and the sequencer thread must be stopped first (#714).
         SoundManager::instance().shutdown();
         PostOpCooldownManager::instance().shutdown(); // cancel pending cooldown timers
+        helix::OwedCleanup::instance().shutdown();
     }
 
     // Unload plugins before destroying what they depend on: plugin closers remove

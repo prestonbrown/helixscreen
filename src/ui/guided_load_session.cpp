@@ -11,11 +11,16 @@
 #include "i_moonraker_api.h"
 #include "lvgl.h"
 #include "observer_factory.h"
+#include "owed_cleanup.h"
+#include "printer_calibration_state.h"
+#include "printer_network_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "tool_state.h"
 
 #include <spdlog/spdlog.h>
 
+#include <memory>
 #include <utility>
 
 namespace helix::ui {
@@ -102,6 +107,8 @@ GuidedLoadSession::~GuidedLoadSession() {
     on_changed_ = nullptr;
     cancel();
     lifecycle_observer_.reset();
+    motion_observer_.reset();
+    resume_observer_.reset();
     connection_observer_.reset();
     klippy_observer_.reset();
     active_extruder_observer_.reset();
@@ -123,6 +130,14 @@ void GuidedLoadSession::begin() {
     klippy_observer_ = observe<int>(
         state_.network_state().get_klippy_state_subject(), this,
         [](GuidedLoadSession* self, int) { self->on_printer_changed(); }, life);
+    // The buttons follow these live; a tap re-reads them again.
+    motion_observer_ = observe<int>(
+        state_.print_state().get_machine_motion_blocked_subject(), this,
+        [](GuidedLoadSession* self, int) { self->changed(); }, life);
+    std::shared_ptr<bool> idle_life;
+    lv_subject_t* idle = state_.calibration_state().get_idle_timeout_printing_subject(idle_life);
+    resume_observer_ =
+        observe<int>(idle, this, [](GuidedLoadSession* self, int) { self->changed(); }, idle_life);
     if (!manual_ || ended()) {
         return;
     }
@@ -207,7 +222,7 @@ void GuidedLoadSession::on_printer_changed() {
     if (ended()) {
         return;
     }
-    if (job_holds_machine(state_.print_state().get_print_lifecycle())) {
+    if (job_blocks()) {
         lose("a print took the machine");
     } else if (!printer_reachable(state_)) {
         lose("the printer went away");
@@ -231,19 +246,57 @@ void GuidedLoadSession::lose(const char* why, const char* toast) {
     }
     (void)flow_.cancel();
     // A preheat a job abandoned is the heater's to settle, not ours to cancel.
-    if (job_holds_machine(state_.print_state().get_print_lifecycle())) {
+    if (job_blocks()) {
         heat_requested_ = false;
     }
     finish();
     changed();
 }
 
+bool GuidedLoadSession::job_blocks() const {
+    const PrintState lifecycle = state_.print_state().get_print_lifecycle();
+    // The printer's own wizard runs on a macro tier with no backend to home: the
+    // question is the router's, and a paused job answers it with "allowed".
+    return manual_ ? job_holds_machine(lifecycle) : print_blocks_filament_op(lifecycle, false);
+}
+
+bool paused_job_busy(PrinterState& state) {
+    return state.print_state().get_print_lifecycle() == PrintState::Paused &&
+           lv_subject_get_int(state.calibration_state().get_idle_timeout_printing_subject()) != 0;
+}
+
+bool GuidedLoadSession::command_under_paused_job() const {
+    return !flow_.busy() && paused_job_busy(state_);
+}
+
+bool GuidedLoadSession::motion_held_elsewhere() const {
+    return state_.print_state().spool_latch_active();
+}
+
+bool GuidedLoadSession::motion_blocked_now() const {
+    return job_blocks() || motion_held_elsewhere() || command_under_paused_job();
+}
+
+void GuidedLoadSession::sync_job() {
+    flow_.set_job_paused(state_.print_state().get_print_lifecycle() == PrintState::Paused);
+}
+
 void GuidedLoadSession::extrude() {
+    if (command_under_paused_job()) {
+        spdlog::info("{} A command runs under the paused job; extrude ignored", kLogTag);
+        return;
+    }
+    sync_job();
     send(flow_.extrude(), /*report_outcome=*/true);
     changed();
 }
 
 void GuidedLoadSession::done() {
+    if (command_under_paused_job()) {
+        spdlog::info("{} A command runs under the paused job; done ignored", kLogTag);
+        return;
+    }
+    sync_job();
     const std::string script = flow_.done();
     if (flow_.ended()) {
         finish();
@@ -256,12 +309,18 @@ void GuidedLoadSession::cancel() {
     if (ended()) {
         return;
     }
+    sync_job();
     send(flow_.cancel(), /*report_outcome=*/false);
     finish();
     changed();
 }
 
 void GuidedLoadSession::filament_detected() {
+    if (command_under_paused_job()) {
+        spdlog::info("{} A command runs under the paused job; no automatic feed", kLogTag);
+        return;
+    }
+    sync_job();
     send(flow_.filament_detected(), /*report_outcome=*/true);
     changed();
 }
@@ -271,11 +330,29 @@ void GuidedLoadSession::send(const std::string& script, bool report_outcome) {
         return;
     }
     // The extruder and the heater are the job's once one holds the machine.
-    if (job_holds_machine(state_.print_state().get_print_lifecycle())) {
+    if (job_blocks()) {
         spdlog::warn("{} A job holds the machine; not sending: {}", kLogTag, script);
         if (report_outcome) {
             lose("a print took the machine");
         }
+        return;
+    }
+    // An ending on a paused job is owed, not sent: a command may still run, and a cleanup
+    // queued behind a resume's reheat would end the print.
+    if (!report_outcome && state_.print_state().get_print_lifecycle() == PrintState::Paused) {
+        OwedCleanup::instance().owe(state_, script, "the load ended on a paused job");
+        return;
+    }
+    if (report_outcome && !printer_reachable(state_)) {
+        spdlog::warn("{} The printer is not reachable; not sending: {}", kLogTag, script);
+        lose("the printer went away");
+        return;
+    }
+    // A paused job leaves the motion gate open for this dialog and nothing else:
+    // spools on the bed still hold the toolhead.
+    if (report_outcome && motion_held_elsewhere()) {
+        spdlog::warn("{} Motion is held; not sending: {}", kLogTag, script);
+        lose("the machine is held", lv_tr("The printer is not ready."));
         return;
     }
     // G1 E moves the active extruder: never push a nozzle this load did not heat.
@@ -315,6 +392,7 @@ void GuidedLoadSession::send(const std::string& script, bool report_outcome) {
 }
 
 void GuidedLoadSession::on_command_finished(bool ok) {
+    sync_job();
     const std::string follow_up = flow_.command_finished(ok);
     send(follow_up, /*report_outcome=*/false);
     if (flow_.ended()) {

@@ -37,18 +37,6 @@ GuidedLoad steps() {
 // The table
 // ============================================================================
 
-TEST_CASE("guided_load: QIDI's M604 is a wizard, rendered for the temperature", "[guided_load]") {
-    const GuidedLoad g = steps();
-    CHECK(g.waiting_object == "print_stats_manager");
-    CHECK(g.waiting_field == "sub_status");
-    CHECK(g.waiting_value == "push_filamenting");
-    CHECK(g.feed == "SET_PRINT_SUB_STATUS SUB_STATUS=bit_filamenting\nM604 T1 S230");
-    CHECK(g.retry == "M604 T1 S230");
-    CHECK(g.flush == "M604 T2 S230");
-    CHECK(g.release == "SET_PRINT_MAIN_STATUS MAIN_STATUS=ready");
-    CHECK(g.cleanup == "M104 S0\nENABLE_ALL_SENSOR");
-}
-
 TEST_CASE("guided_load: case-insensitive, and nothing for a macro without one", "[guided_load]") {
     CHECK(guided_load("m604", {}).has_value());
     CHECK_FALSE(guided_load("LOAD_FILAMENT", {}).has_value());

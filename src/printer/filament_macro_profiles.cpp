@@ -28,6 +28,11 @@ struct GuidedLoadProfile {
     const char* flush;
     const char* release;
     const char* cleanup;
+    /// The release and cleanup for an ending while the print is paused. The job
+    /// owns the filament sensors and the printer's status there, and its resume
+    /// puts them back.
+    const char* paused_release;
+    const char* paused_cleanup;
 };
 
 /// One stock macro, and what it does for itself.
@@ -59,6 +64,18 @@ struct MacroProfile {
 // and T1 is the retry; that firmware has no print_stats_manager object, so the
 // waiting check answers false there and the 01.01.02-only commands are never
 // sent. T2 leaves the nozzle hot.
+//
+// On a paused print the endings send less. QIDI's PAUSE already turned the nozzle off
+// (`M104 S0`) and its RESUME_PRINT reheats to the temperature saved at pause, purges
+// and turns the filament sensors back on, so each command of a cleanup is either
+// still the load's to undo or the resume's to do:
+//   - `M104 S0` stays: the load heated a nozzle the pause had cooled, and nothing
+//     else cools it before Resume heats it again.
+//   - `ENABLE_ALL_SENSOR` is the resume's; the sensors stay off until then.
+//   - `SET_PRINT_MAIN_STATUS MAIN_STATUS=ready` would tell the printer's screen
+//     the job is over; the job's own status stands.
+// `M604 T1`, `M604 T2` and the bit_filamenting sub-status are the load itself and
+// run as on an idle printer.
 constexpr GuidedLoadProfile kQidiM604Wizard{
     /*temp_param=*/"S",
     /*default_temp_c=*/250,
@@ -70,6 +87,8 @@ constexpr GuidedLoadProfile kQidiM604Wizard{
     /*flush=*/"M604 T2 S{temp}",
     /*release=*/"SET_PRINT_MAIN_STATUS MAIN_STATUS=ready",
     /*cleanup=*/"M104 S0\nENABLE_ALL_SENSOR",
+    /*paused_release=*/"",
+    /*paused_cleanup=*/"M104 S0",
 };
 
 // QIDI's stock screen drives M604 to load and M603 to unload. Both take the
@@ -137,6 +156,8 @@ GuidedLoad render_guided_load(const GuidedLoadProfile& w, int temp_c) {
     g.flush = render(w.flush, temp_c);
     g.release = render(w.release, temp_c);
     g.cleanup = render(w.cleanup, temp_c);
+    g.paused_release = render(w.paused_release, temp_c);
+    g.paused_cleanup = render(w.paused_cleanup, temp_c);
     return g;
 }
 
