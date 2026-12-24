@@ -210,9 +210,9 @@ EOF
     sed "s|/usr/sbin:/usr/bin:/sbin:/bin:||" "$WORKTREE_ROOT/scripts/k1-creality-services.sh" > "$script"
     cp "$WORKTREE_ROOT/scripts/lib/installer/common.sh" "$BATS_TEST_TMPDIR/competing_uis.sh" "$INSTALL_DIR/scripts/"
     # Platform detection reads the host; what it answers is the case's to say.
-    printf 'detect_platform() { echo "$PRINTER"; }\ndetect_k1_firmware() { echo stock_klipper; }\n' \
+    printf 'detect_platform() { echo "$PRINTER"; }\ndetect_k1_firmware() { echo "$FIRMWARE"; }\n' \
         > "$INSTALL_DIR/scripts/platform.sh"
-    export PRINTER=k1
+    export PRINTER=k1 FIRMWARE=stock_klipper
     mock_command_script "sleep" "exec /bin/sleep 0.1"
 
     # A launch in the log is a server running; no process has this PID.
@@ -240,10 +240,13 @@ EOF
     TMP_DIR="$BATS_TEST_TMPDIR/no-such-dir" run sh "$script" off
     [ "$status" -eq 3 ] || fail "unsaved choice: $status $output"
 
-    # Another printer: a K2 has a web-server of its own.
+    # Refused: a K2 has a web-server of its own, and Simple AF has none of these.
     chmod +x "$dest"
-    PRINTER=k2 run sh "$script" off
-    [ "$status" -ne 0 ] && [ -x "$dest" ] || fail "acted on a printer that is no K1"
+    local refused
+    for refused in "k2 stock_klipper" "k1 simple_af"; do
+        PRINTER="${refused% *}" FIRMWARE="${refused#* }" run sh "$script" off
+        [ "$status" -ne 0 ] && [ -x "$dest" ] || fail "acted on $refused"
+    done
 }
 
 # An update runs the same install step again. What the user did to the script
