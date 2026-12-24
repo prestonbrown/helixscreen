@@ -5523,7 +5523,7 @@ translations:
   Spool scanned: 'Spule gescannt'
   Spool switching per tool and lane: 'Spulenwechsel pro Werkzeug und Spur'
   'Spool tag read: {}': 'Spulen-Tag gelesen: {}'
-  Spool wt (g): Spulengewicht (g)
+  Spool wt (g): Leergewicht (g)
   Spoolman: Spoolman
   Spoolman Details: 'Spoolman-Details'
   Spoolman Not Available: 'Spoolman nicht verfügbar'
@@ -7922,4 +7922,4 @@ translations:
   Pause Queue: Warteschlange pausieren
   Start Queue: Warteschlange starten
   ? The printer homes and moves the plate away from the nozzle. Some spools soften and deform in the heat. Nothing moves from this screen until you confirm the spools are off the bed. Prints and macros sent from a computer are not blocked.
-  : Der Drucker referenziert und fährt das Heizbett von der Düse weg. Manche Spulen werden in der Hitze weich und verformen sich. Von diesem Bildschirm aus bewegt sich nichts, bis du bestätigst, dass die Spulen vom Heizbett sind. Drucke und Makros von einem Computer werden nicht blockiert.
+  : Der Drucker referenziert und fährt das Bett von der Düse weg. Spulen können in der Hitze weich werden. Hier bewegt sich nichts, bis du bestätigst, dass die Spulen vom Bett sind. Drucke und Makros vom Computer werden nicht blockiert.

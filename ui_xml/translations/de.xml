@@ -5374,7 +5374,7 @@
   <translation tag="Spool scanned" de="Spule gescannt"/>
   <translation tag="Spool switching per tool and lane" de="Spulenwechsel pro Werkzeug und Spur"/>
   <translation tag="Spool tag read: {}" de="Spulen-Tag gelesen: {}"/>
-  <translation tag="Spool wt (g)" de="Spulengewicht (g)"/>
+  <translation tag="Spool wt (g)" de="Leergewicht (g)"/>
   <translation tag="Spool {}" de="Spule {}"/>
   <translation tag="Spoolman" de="Spoolman"/>
   <translation tag="Spoolman Details" de="Spoolman-Details"/>
@@ -6070,7 +6070,7 @@
   <translation tag="The printer homes X and Y if needed, then drives the toolhead into the cutter to find its position. Unload the filament first." de="Der Drucker referenziert X und Y bei Bedarf und fährt den Druckkopf dann gegen den Schneider, um dessen Position zu ermitteln. Entladen Sie zuerst das Filament."/>
   <translation tag="The printer homes X and Y, moves the toolhead to the middle of the bed and sets each belt with its tensioner. The motors are released when it finishes, so home before moving the printer." de="Der Drucker referenziert X und Y, fährt den Druckkopf in die Mitte des Betts und stellt jeden Riemen mit seinem Spanner ein. Danach sind die Motoren stromlos, referenzieren Sie also, bevor Sie den Drucker bewegen."/>
   <translation tag="The printer homes X and Y, moves the toolhead to the middle of the bed and sets each belt with its tensioner. The motors are released when it finishes, so home before moving the printer. Clear the bed first." de="Der Drucker referenziert X und Y, fährt den Druckkopf in die Mitte des Betts und stellt jeden Riemen mit seinem Spanner ein. Danach sind die Motoren stromlos, referenzieren Sie also, bevor Sie den Drucker bewegen. Räume zuerst das Heizbett ab."/>
-  <translation tag="The printer homes and moves the plate away from the nozzle. Some spools soften and deform in the heat. Nothing moves from this screen until you confirm the spools are off the bed. Prints and macros sent from a computer are not blocked." de="Der Drucker referenziert und fährt das Heizbett von der Düse weg. Manche Spulen werden in der Hitze weich und verformen sich. Von diesem Bildschirm aus bewegt sich nichts, bis du bestätigst, dass die Spulen vom Heizbett sind. Drucke und Makros von einem Computer werden nicht blockiert."/>
+  <translation tag="The printer homes and moves the plate away from the nozzle. Some spools soften and deform in the heat. Nothing moves from this screen until you confirm the spools are off the bed. Prints and macros sent from a computer are not blocked." de="Der Drucker referenziert und fährt das Bett von der Düse weg. Spulen können in der Hitze weich werden. Hier bewegt sich nichts, bis du bestätigst, dass die Spulen vom Bett sind. Drucke und Makros vom Computer werden nicht blockiert."/>
   <translation tag="The printer homes and sweeps the cutter (about 1 minute). Keep the filament path clear." de="Der Drucker referenziert und vermisst den Schneider (ca. 1 Minute). Halten Sie den Filamentweg frei."/>
   <translation tag="The printer homes if needed, then finds the cutter&apos;s position. Keep the filament path clear." de="Der Drucker referenziert bei Bedarf und ermittelt dann die Position des Schneiders. Halten Sie den Filamentweg frei."/>
   <translation tag="The printer homes, then probes each screw position." de="Der Drucker fährt die Referenz an und misst dann jede Schraubenposition."/>

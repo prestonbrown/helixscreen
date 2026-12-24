@@ -54,7 +54,10 @@
               height="content" style_bg_color="#warning" style_bg_opa="25" style_radius="#border_radius"
               style_border_width="1" style_border_color="#warning" style_pad_all="#space_sm" flex_flow="row"
               style_flex_cross_place="center" style_pad_gap="#space_md" scrollable="false">
-        <icon src="alert" size="md" variant="warning"/>
+        <!-- A 480x272 screen needs the icon's width for the words. -->
+        <icon src="alert" size="md" variant="warning">
+          <bind_flag_if cond="ui_breakpoint eq 0" flag="hidden"/>
+        </icon>
         <text_body name="warning_text"
                    width="0" flex_grow="1" long_mode="wrap"
                    text="The printer homes and moves the plate away from the nozzle. Some spools soften and deform in the heat. Nothing moves from this screen until you confirm the spools are off the bed. Prints and macros sent from a computer are not blocked."/>
