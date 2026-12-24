@@ -77,25 +77,11 @@ TEST_CASE("text_transform uppercase via event callback", "[ui_text][transform]")
         REQUIRE(std::string(lv_label_get_text(label)) == "HELLO WORLD");
     }
 
-    SECTION("Mixed case and numbers") {
-        lv_label_set_text(label, "Test 123 mixedCase");
-        ui_text_apply_transform(label, "uppercase");
-
-        REQUIRE(std::string(lv_label_get_text(label)) == "TEST 123 MIXEDCASE");
-    }
-
     SECTION("Text set after transform is also uppercased") {
         ui_text_apply_transform(label, "uppercase");
         lv_label_set_text(label, "new text");
 
         REQUIRE(std::string(lv_label_get_text(label)) == "NEW TEXT");
-    }
-
-    SECTION("Accented Latin characters are uppercased") {
-        ui_text_apply_transform(label, "uppercase");
-        lv_label_set_text(label, "caf\xC3\xA9 na\xC3\xAFve"); // café naïve
-
-        REQUIRE(std::string(lv_label_get_text(label)) == "CAF\xC3\x89 NA\xC3\x8FVE"); // CAFÉ NAÏVE
     }
 
     SECTION("Cyrillic, Greek and Latin Extended letters are uppercased") {

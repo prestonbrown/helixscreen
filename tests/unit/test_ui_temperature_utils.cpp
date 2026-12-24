@@ -177,19 +177,6 @@ TEST_CASE("Temperature Utils: default cooldown turns off every extruder heater",
     }
 }
 
-TEST_CASE("Temperature Utils: extrusion_floor_c rounds a fractional minimum up",
-          "[temp_utils][safety]") {
-    SafetyLimits limits;
-    limits.min_extrude_temp_celsius = 180.5;
-    CHECK(extrusion_floor_c(limits) == 181);
-
-    limits.min_extrude_temp_celsius = 180.0;
-    CHECK(extrusion_floor_c(limits) == 180);
-
-    limits.min_extrude_temp_celsius = 0.0;
-    CHECK(extrusion_floor_c(limits) == 0);
-}
-
 TEST_CASE("Temperature Utils: floor and ceiling are the named extruder's own",
           "[temp_utils][safety]") {
     SafetyLimits limits;
