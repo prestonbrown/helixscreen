@@ -5,11 +5,7 @@ action_prompt_modal
 batch_filament_modal
 bed_drying_modal
 change_host_modal
-create_filament_modal
-create_vendor_modal
-filament_catalog_picker
 filament_mapping_modal
-filament_product_edit_modal
 hidden_network_modal
 job_queue_modal
 macro_param_modal
@@ -17,4 +13,3 @@ preflight_check_modal
 runout_other_head_modal
 screws_tilt_share_modal
 spool_tag_pick_modal
-spoolman_edit_modal

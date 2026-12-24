@@ -84,7 +84,7 @@ screws_tilt_panel.xml
 screws_tilt_share_modal.xml
 settings_firmware_update_overlay.xml
 spoolman_context_menu.xml
-spoolman_edit_modal.xml
+spoolman_edit_overlay.xml
 spoolman_panel.xml
 spoolman_settings.xml
 spoolman_spool_row.xml

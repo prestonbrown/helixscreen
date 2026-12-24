@@ -220,6 +220,13 @@ void ToolheadSettingsOverlay::on_activate() {
 
 void ToolheadSettingsOverlay::on_deactivating(DeactivateReason reason) {
     nozzle_size::set_size_command_listener({});
+    // Under its own color page, or a view that opened by itself, the page is still open: Custom and
+    // the scroll spot stay.
+    if (reason == DeactivateReason::Suspended ||
+        (reason == DeactivateReason::NavigateAway && color_picker_.is_visible())) {
+        OverlayBase::on_deactivating(reason);
+        return;
+    }
     // Custom lasts while the page is open: the next printer's heads open on their own colors.
     custom_colors_.clear();
     colors_focus_ = -1;
@@ -472,6 +479,7 @@ void ToolheadSettingsOverlay::on_color_clicked(int extruder_index, UnitColorRegi
             populate();
         }
     });
+    colors_focus_ = extruder_index; // back from the page, the list scrolls to this card
     color_picker_.show_with_color(lv_screen_active(), shown.get(region).value_or(0));
 }
 

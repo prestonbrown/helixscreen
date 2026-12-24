@@ -209,6 +209,7 @@ void SpoolmanPanel::register_callbacks() {}
 lv_obj_t* SpoolmanPanel::create(lv_obj_t*) {
     return nullptr;
 }
+void SpoolmanPanel::before_show() {}
 void SpoolmanPanel::on_activate() {}
 void SpoolmanPanel::on_deactivating(DeactivateReason) {}
 void SpoolmanPanel::on_ui_destroyed() {}
@@ -272,11 +273,19 @@ SpoolmanContextMenu::~SpoolmanContextMenu() = default;
 void SpoolmanContextMenu::on_created(lv_obj_t*) {}
 void SpoolmanContextMenu::on_backdrop_clicked() {}
 
-// src/ui/filament/ui_spoolman_edit_modal.cpp
-SpoolEditModal::SpoolEditModal() = default;
-SpoolEditModal::~SpoolEditModal() = default;
-void SpoolEditModal::on_show() {}
-void SpoolEditModal::on_hide() {}
+// src/ui/filament/ui_spoolman_edit_overlay.cpp
+SpoolEditOverlay::SpoolEditOverlay() = default;
+SpoolEditOverlay::~SpoolEditOverlay() = default;
+lv_obj_t* SpoolEditOverlay::create(lv_obj_t*) {
+    return nullptr;
+}
+void SpoolEditOverlay::init_subjects() {}
+void SpoolEditOverlay::register_callbacks() {}
+void SpoolEditOverlay::before_show() {}
+void SpoolEditOverlay::on_dismissed() {}
+bool SpoolEditOverlay::form_dirty() const {
+    return false;
+}
 } // namespace helix::ui
 
 // src/printer/spoolman_types.cpp — no spools exist, so nothing survives a filter.

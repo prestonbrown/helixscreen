@@ -256,7 +256,7 @@ TEST_CASE_METHOD(HelixTestFixture, "product edit round-trip preserves orca_type_
     CHECK(map2.at("CustomPLA") == "PLA");
 }
 
-// FilamentProductEditModal form logic (pure, LVGL-free): build_product_json,
+// FilamentProductEditOverlay form logic (pure, LVGL-free): build_product_json,
 // derive_product_id, validate_product_form. Tag [user_save] with the rest of
 // the write-path tests.
 

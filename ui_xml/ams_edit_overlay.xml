@@ -15,7 +15,7 @@
      Subjects are written from AmsEditOverlay. -->
 <component>
   <consts>
-    <!-- Spool-details Notes field height (mirrors spoolman_edit_modal) -->
+    <!-- Spool-details Notes field height (mirrors spoolman_edit_overlay) -->
     <px name="notes_height_small" value="44"/>
     <px name="notes_height_medium" value="72"/>
     <px name="notes_height_large" value="88"/>

@@ -13,7 +13,7 @@
     <header_bar-header_content flex_grow="9" style_pad_gap="#space_md">
       <lv_obj name="cpp_readout_back"
               height="100%" flex_grow="1" style_pad_all="0" style_bg_opa="0" style_border_width="0" flex_flow="row"
-              style_flex_cross_place="center" scrollable="false" clickable="true">
+              style_flex_cross_place="center" style_flex_track_place="center" scrollable="false" clickable="true">
         <event_cb trigger="clicked" callback="on_header_back_clicked"/>
         <color_picker_readout name="cpp_readout" flex_grow="1" clickable="false" event_bubble="true"/>
       </lv_obj>

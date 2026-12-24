@@ -1,7 +1,7 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "ui_spoolman_edit_modal.h"
+#include "ui_spoolman_edit_overlay.h"
 
 #include "ui_callback_helpers.h"
 #include "ui_keyboard_manager.h"
@@ -37,40 +37,50 @@
 
 namespace helix::ui {
 
-// Static member initialization
-bool SpoolEditModal::callbacks_registered_ = false;
-
 // Construction / Destruction
 
-SpoolEditModal::SpoolEditModal() {
-    spdlog::debug("[SpoolEditModal] Constructed");
-}
+SpoolEditOverlay::SpoolEditOverlay() = default;
 
-SpoolEditModal::~SpoolEditModal() {
-    subjects_.deinit_all();
-    subjects_initialized_ = false;
-    spdlog::trace("[SpoolEditModal] Destroyed");
-}
+SpoolEditOverlay::~SpoolEditOverlay() = default;
 
 // Public API
 
-void SpoolEditModal::set_completion_callback(CompletionCallback callback) {
+void SpoolEditOverlay::set_completion_callback(CompletionCallback callback) {
     completion_callback_ = std::move(callback);
 }
 
-bool SpoolEditModal::show_for_spool(lv_obj_t* parent, const SpoolInfo& spool, IMoonrakerAPI* api) {
+bool SpoolEditOverlay::show_for_spool(lv_obj_t* parent, const SpoolInfo& spool,
+                                      IMoonrakerAPI* api) {
     return show_for_source(parent, spool,
                            api != nullptr ? std::make_shared<SpoolmanSpoolSource>(api) : nullptr);
 }
 
-bool SpoolEditModal::show_for_source(lv_obj_t* parent, const SpoolInfo& spool,
-                                     std::shared_ptr<helix::ISpoolSource> source) {
-    register_callbacks();
-    init_subjects();
-
+bool SpoolEditOverlay::show_for_source(lv_obj_t* parent, const SpoolInfo& spool,
+                                       std::shared_ptr<helix::ISpoolSource> source) {
     original_spool_ = spool;
     working_spool_ = spool;
     source_ = std::move(source);
+
+    if (!show(parent)) {
+        return false;
+    }
+
+    spdlog::info("[SpoolEditOverlay] Shown for spool {} ({})", spool.id, spool.display_name());
+    return true;
+}
+
+// Overlay Hooks
+
+lv_obj_t* SpoolEditOverlay::create(lv_obj_t* parent) {
+    lv_xml_register_subject(lv_xml_component_get_scope("spoolman_edit_overlay"),
+                            "label_printer_configured", helix::label_printer_configured_subject());
+    return create_overlay_from_xml(parent, xml_component(), names_.attrs());
+}
+
+void SpoolEditOverlay::before_show() {
+    FormPanelOverlay::before_show();
+    saved_ = false;
+
     SpoolSourceCaps caps = full_spool_source_caps();
     if (source_) {
         caps = source_->caps();
@@ -78,17 +88,6 @@ bool SpoolEditModal::show_for_source(lv_obj_t* parent, const SpoolInfo& spool,
     lv_subject_set_int(&price_shown_subject_, caps.price ? 1 : 0);
     lv_subject_set_int(&labels_shown_subject_, caps.labels ? 1 : 0);
 
-    if (!Modal::show(parent)) {
-        return false;
-    }
-
-    spdlog::info("[SpoolEditModal] Shown for spool {} ({})", spool.id, spool.display_name());
-    return true;
-}
-
-// Modal Hooks
-
-void SpoolEditModal::on_show() {
     // Suppress field change events during initial population — setting textarea
     // text fires VALUE_CHANGED which would read formatted values back, and
     // float→string→float round-trips can drift (e.g. 999.7 → "1000" → 1000.0)
@@ -103,55 +102,54 @@ void SpoolEditModal::on_show() {
 
     register_textareas();
     update_spool_preview();
-    update_save_button_text();
+    update_dirty();
 }
 
-void SpoolEditModal::on_hide() {
-    deinit_subjects();
-    spdlog::debug("[SpoolEditModal] on_hide()");
+void SpoolEditOverlay::on_dismissed() {
+    spdlog::debug("[SpoolEditOverlay] dismissed");
+    if (!saved_) {
+        fire_completion(false);
+    }
+}
+
+bool SpoolEditOverlay::form_dirty() const {
+    return get_root() != nullptr && is_dirty();
+}
+
+void SpoolEditOverlay::fire_completion(bool saved) {
+    if (completion_callback_) {
+        completion_callback_(saved);
+    }
 }
 
 // Internal Methods
 
-void SpoolEditModal::init_subjects() {
-    if (subjects_initialized_) {
+void SpoolEditOverlay::init_subjects() {
+    if (!names_.empty()) {
         return;
     }
-
-    save_button_text_subject_.init_string(save_button_text_buf_, nullptr,
-                                          sizeof(save_button_text_buf_), lv_tr("Close"));
-    subjects_.publish("spoolman_edit_save_text", &save_button_text_subject_);
     price_shown_subject_.init_int(1);
-    subjects_.publish("spoolman_edit_price_shown", &price_shown_subject_);
+    names_.publish(&price_shown_subject_, "price_shown_subject", "price_shown");
     labels_shown_subject_.init_int(1);
-    subjects_.publish("spoolman_edit_labels_shown", &labels_shown_subject_);
-    for (auto [subject, buf, size, name] :
+    names_.publish(&labels_shown_subject_, "labels_shown_subject", "labels_shown");
+    dirty_subject_.init_int(0);
+    names_.publish(&dirty_subject_, "dirty_subject", "dirty");
+    for (auto [subject, buf, size, prop, suffix] :
          {std::make_tuple(std::addressof(title_subject_), title_buf_, sizeof(title_buf_),
-                          "spoolman_edit_title"),
+                          "title_subject", "title"),
           std::make_tuple(std::addressof(material_subject_), material_buf_, sizeof(material_buf_),
-                          "spoolman_edit_material"),
+                          "material_subject", "material"),
           std::make_tuple(std::addressof(color_subject_), color_buf_, sizeof(color_buf_),
-                          "spoolman_edit_color"),
+                          "color_subject", "color"),
           std::make_tuple(std::addressof(vendor_subject_), vendor_buf_, sizeof(vendor_buf_),
-                          "spoolman_edit_vendor")}) {
+                          "vendor_subject", "vendor")}) {
         subject->init_string(buf, nullptr, size, "");
-        subjects_.publish(name, subject->get());
+        names_.publish(subject->get(), prop, suffix);
     }
-
-    lv_xml_register_subject(lv_xml_component_get_scope("spoolman_edit_modal"),
-                            "label_printer_configured", helix::label_printer_configured_subject());
-
-    subjects_initialized_ = true;
 }
 
-void SpoolEditModal::deinit_subjects() {
-    // Subjects persist for the lifetime of SpoolEditModal — the XML widgets
-    // that bind to them are destroyed when the modal hides, but the subjects
-    // stay alive so they can be rebound on next show().
-}
-
-void SpoolEditModal::populate_fields() {
-    if (!dialog_) {
+void SpoolEditOverlay::populate_fields() {
+    if (!get_root()) {
         return;
     }
 
@@ -181,7 +179,7 @@ void SpoolEditModal::populate_fields() {
                                                 : working_spool_.vendor.c_str());
 
     // Editable fields
-    lv_obj_t* remaining_field = find_widget("field_remaining");
+    lv_obj_t* remaining_field = find_field("field_remaining");
     if (remaining_field) {
         // A weight the record does not state is an empty field that says so, never a number.
         char buf[16] = "";
@@ -194,40 +192,40 @@ void SpoolEditModal::populate_fields() {
             remaining_field, working_spool_.remaining_known() ? "1000" : lv_tr("Unknown"));
     }
 
-    lv_obj_t* spool_weight_field = find_widget("field_spool_weight");
+    lv_obj_t* spool_weight_field = find_field("field_spool_weight");
     if (spool_weight_field) {
         char buf[16];
         snprintf(buf, sizeof(buf), "%.0f", working_spool_.spool_weight_g);
         lv_textarea_set_text(spool_weight_field, buf);
     }
 
-    lv_obj_t* price_field = find_widget("field_price");
+    lv_obj_t* price_field = find_field("field_price");
     if (price_field) {
         lv_textarea_set_text(price_field, format_spool_price(working_spool_.price).c_str());
     }
 
-    lv_obj_t* lot_field = find_widget("field_lot_nr");
+    lv_obj_t* lot_field = find_field("field_lot_nr");
     if (lot_field) {
         lv_textarea_set_text(lot_field, working_spool_.lot_nr.c_str());
     }
 
-    lv_obj_t* location_field = find_widget("field_location");
+    lv_obj_t* location_field = find_field("field_location");
     if (location_field) {
         lv_textarea_set_text(location_field, working_spool_.location.c_str());
     }
 
-    lv_obj_t* comment_field = find_widget("field_comment");
+    lv_obj_t* comment_field = find_field("field_comment");
     if (comment_field) {
         lv_textarea_set_text(comment_field, working_spool_.comment.c_str());
     }
 }
 
-void SpoolEditModal::read_fields_into(SpoolInfo& spool) {
-    if (!dialog_) {
+void SpoolEditOverlay::read_fields_into(SpoolInfo& spool) {
+    if (!get_root()) {
         return;
     }
 
-    lv_obj_t* field = find_widget("field_remaining");
+    lv_obj_t* field = find_field("field_remaining");
     if (field) {
         const char* text = lv_textarea_get_text(field);
         // An empty field of a spool whose weight is unknown stays unknown.
@@ -235,39 +233,39 @@ void SpoolEditModal::read_fields_into(SpoolInfo& spool) {
         spool.remaining_weight_g = (text && text[0]) ? std::atof(text) : none;
     }
 
-    field = find_widget("field_spool_weight");
+    field = find_field("field_spool_weight");
     if (field) {
         const char* text = lv_textarea_get_text(field);
         spool.spool_weight_g = (text && text[0]) ? std::atof(text) : 0;
     }
 
-    field = find_widget("field_price");
+    field = find_field("field_price");
     if (field) {
         const char* text = lv_textarea_get_text(field);
         spool.price = (text && text[0]) ? std::atof(text) : 0;
     }
 
-    field = find_widget("field_lot_nr");
+    field = find_field("field_lot_nr");
     if (field) {
         const char* text = lv_textarea_get_text(field);
         spool.lot_nr = text ? text : "";
     }
 
-    field = find_widget("field_location");
+    field = find_field("field_location");
     if (field) {
         const char* text = lv_textarea_get_text(field);
         spool.location = text ? text : "";
     }
 
-    field = find_widget("field_comment");
+    field = find_field("field_comment");
     if (field) {
         const char* text = lv_textarea_get_text(field);
         spool.comment = text ? text : "";
     }
 }
 
-void SpoolEditModal::register_textareas() {
-    if (!dialog_) {
+void SpoolEditOverlay::register_textareas() {
+    if (!get_root()) {
         return;
     }
 
@@ -281,7 +279,7 @@ void SpoolEditModal::register_textareas() {
     // Collect textarea widgets
     lv_obj_t* fields[num_fields] = {};
     for (int i = 0; i < num_fields; i++) {
-        fields[i] = find_widget(field_names[i]);
+        fields[i] = find_field(field_names[i]);
     }
 
     // Add Enter-to-next-field for single-line fields (not the multiline Notes)
@@ -304,15 +302,15 @@ void SpoolEditModal::register_textareas() {
         }
     }
 
-    spdlog::debug("[SpoolEditModal] Registered {} textareas with keyboard", num_fields);
+    spdlog::debug("[SpoolEditOverlay] Registered {} textareas with keyboard", num_fields);
 }
 
-void SpoolEditModal::update_spool_preview() {
-    if (!dialog_) {
+void SpoolEditOverlay::update_spool_preview() {
+    if (!get_root()) {
         return;
     }
 
-    lv_obj_t* canvas = find_widget("spool_preview");
+    lv_obj_t* canvas = find_field("spool_preview");
     if (!canvas) {
         return;
     }
@@ -336,7 +334,7 @@ void SpoolEditModal::update_spool_preview() {
     ui_spool_canvas_redraw(canvas);
 }
 
-bool SpoolEditModal::is_dirty() const {
+bool SpoolEditOverlay::is_dirty() const {
     return std::abs(working_spool_.remaining_weight_g - original_spool_.remaining_weight_g) > 0.1 ||
            std::abs(working_spool_.spool_weight_g - original_spool_.spool_weight_g) > 0.1 ||
            std::abs(working_spool_.price - original_spool_.price) > 0.001 ||
@@ -346,8 +344,8 @@ bool SpoolEditModal::is_dirty() const {
            working_spool_.color_hex != original_spool_.color_hex;
 }
 
-bool SpoolEditModal::validate_fields() {
-    if (!dialog_) {
+bool SpoolEditOverlay::validate_fields() {
+    if (!get_root()) {
         return true;
     }
 
@@ -363,7 +361,7 @@ bool SpoolEditModal::validate_fields() {
     bool all_valid = true;
 
     for (const char* field_name : numeric_fields) {
-        lv_obj_t* field = find_widget(field_name);
+        lv_obj_t* field = find_field(field_name);
         if (!field) {
             continue;
         }
@@ -395,34 +393,29 @@ bool SpoolEditModal::validate_fields() {
     return all_valid;
 }
 
-void SpoolEditModal::update_save_button_text() {
-    lv_subject_set_string(&save_button_text_subject_, is_dirty() ? lv_tr("Save") : lv_tr("Close"));
+void SpoolEditOverlay::update_dirty() {
+    lv_subject_set_int(&dirty_subject_, is_dirty() ? 1 : 0);
+}
+
+lv_obj_t* SpoolEditOverlay::find_field(const char* name) const {
+    return get_root() ? lv_obj_find_by_name(get_root(), name) : nullptr;
 }
 
 // Event Handlers
 
-void SpoolEditModal::handle_close() {
-    spdlog::debug("[SpoolEditModal] Close requested");
-
-    if (completion_callback_) {
-        completion_callback_(false);
-    }
-    hide();
-}
-
-void SpoolEditModal::handle_field_changed() {
-    if (!dialog_ || populating_) {
+void SpoolEditOverlay::handle_field_changed() {
+    if (!get_root() || populating_) {
         return;
     }
 
     read_fields_into(working_spool_);
     validate_fields();
     update_spool_preview();
-    update_save_button_text();
+    update_dirty();
 }
 
-void SpoolEditModal::handle_reset() {
-    spdlog::debug("[SpoolEditModal] Resetting to original values");
+void SpoolEditOverlay::handle_reset() {
+    spdlog::debug("[SpoolEditOverlay] Resetting to original values");
 
     working_spool_ = original_spool_;
 
@@ -432,62 +425,81 @@ void SpoolEditModal::handle_reset() {
 
     validate_fields();
     update_spool_preview();
-    update_save_button_text();
+    update_dirty();
 
     ToastManager::instance().show(ToastSeverity::INFO, lv_tr("Reset to original values"), 2000);
 }
 
-void SpoolEditModal::handle_save() {
+void SpoolEditOverlay::handle_save() {
     if (!is_dirty()) {
-        // Nothing changed — just close
-        handle_close();
         return;
     }
 
     if (!validate_fields()) {
-        spdlog::debug("[SpoolEditModal] Save blocked — validation errors");
+        spdlog::debug("[SpoolEditOverlay] Save blocked — validation errors");
         return;
     }
 
     if (!source_) {
-        spdlog::warn("[SpoolEditModal] No spool source, cannot save");
+        spdlog::warn("[SpoolEditOverlay] No spool source, cannot save");
         ToastManager::instance().show(ToastSeverity::ERROR, lv_tr("API not available"), 3000);
         return;
     }
 
-    spdlog::info("[SpoolEditModal] Saving spool {} edits", working_spool_.id);
+    // A second tap while the write is out sends nothing.
+    if (!begin_save()) {
+        return;
+    }
 
+    spdlog::info("[SpoolEditOverlay] Saving spool {} edits", working_spool_.id);
+
+    // Everything the answer needs is copied here: it may arrive after this panel closed or
+    // opened for another spool, and must act for the spool that was saved.
     const int spool_id = working_spool_.id;
-    auto token = lifetime_.token();
+    const unsigned generation = open_generation();
+    const bool color_changed = working_spool_.color_hex != original_spool_.color_hex;
+    const std::string saved_color = working_spool_.color_hex;
+    const CompletionCallback done = completion_callback_;
+    auto token = object_lifetime_.token();
 
     source_->edit(
         original_spool_, working_spool_,
-        [this, token, spool_id]() {
-            spdlog::info("[SpoolEditModal] All changes saved for spool {}", spool_id);
-            token.defer("SpoolEditModal::on_all_saved", [this]() {
+        [this, token, spool_id, generation, color_changed, saved_color, done]() {
+            spdlog::info("[SpoolEditOverlay] All changes saved for spool {}", spool_id);
+            token.defer("SpoolEditOverlay::on_all_saved", [this, generation, color_changed,
+                                                           saved_color, done]() {
                 // A saved color change commits the color: it joins the filament recents.
-                if (working_spool_.color_hex != original_spool_.color_hex) {
-                    if (const auto rgb = helix::parse_hex_color(working_spool_.color_hex)) {
+                if (color_changed) {
+                    if (const auto rgb = helix::parse_hex_color(saved_color)) {
                         helix::ColorRecents::remember(helix::ColorRecents::Kind::Filament, *rgb);
                     }
                 }
                 ToastManager::instance().show(ToastSeverity::SUCCESS, lv_tr("Spool saved"), 2000);
-                if (completion_callback_) {
-                    completion_callback_(true);
+                if (done) {
+                    done(true);
                 }
-                hide();
+                // Also when the panel is covered (a print started, the color page is up): the
+                // save is done, so the panel goes, wherever it sits in the stack.
+                if (generation == open_generation()) {
+                    saved_ = true;
+                    close();
+                }
             });
         },
-        [spool_id](const std::string& message) {
-            spdlog::error("[SpoolEditModal] Failed to save spool {}: {}", spool_id, message);
-            helix::ui::queue_update("SpoolEditModal::save_failed", []() {
+        [this, token, spool_id, generation](const std::string& message) {
+            spdlog::error("[SpoolEditOverlay] Failed to save spool {}: {}", spool_id, message);
+            token.defer("SpoolEditOverlay::save_failed", [this, generation]() {
                 ToastManager::instance().show(ToastSeverity::ERROR, lv_tr("Failed to save spool"),
                                               3000);
+                // The panel stays open with what was typed, ready for another try.
+                if (generation == open_generation()) {
+                    end_save();
+                }
             });
         });
 }
 
-void SpoolEditModal::handle_color_clicked() {
+void SpoolEditOverlay::handle_color_clicked() {
     // Parse current color_hex to get initial RGB
     uint32_t initial_color = helix::parse_hex_color(working_spool_.color_hex).value_or(0x808080);
 
@@ -509,15 +521,15 @@ void SpoolEditModal::handle_color_clicked() {
         const std::string display = color_name.empty() ? working_spool_.color_hex : color_name;
         lv_subject_set_string(&color_subject_, display.c_str());
         update_spool_preview();
-        update_save_button_text();
+        update_dirty();
     });
 
-    lv_obj_t* parent = dialog_ ? lv_obj_get_parent(dialog_) : lv_screen_active();
+    lv_obj_t* parent = get_root() ? lv_obj_get_screen(get_root()) : lv_screen_active();
     color_picker_.show_with_color(parent, initial_color);
 }
 
 #if HELIX_HAS_LABEL_PRINTER
-void SpoolEditModal::handle_print_label() {
+void SpoolEditOverlay::handle_print_label() {
     auto& settings = helix::LabelPrinterSettingsManager::instance();
 
     if (!settings.is_configured()) {
@@ -530,7 +542,7 @@ void SpoolEditModal::handle_print_label() {
         if (success) {
             ToastManager::instance().show(ToastSeverity::SUCCESS, lv_tr("Label printed"), 2000);
         } else {
-            spdlog::error("[SpoolEditModal] Print failed: {}", error);
+            spdlog::error("[SpoolEditOverlay] Print failed: {}", error);
             ToastManager::instance().show(ToastSeverity::ERROR,
                                           helix::friendly_label_printer_error(error).c_str(), 5000);
         }
@@ -544,56 +556,44 @@ void SpoolEditModal::handle_print_label() {
 }
 #endif
 
-// Static Callback Registration
+// Callback Registration
 
-void SpoolEditModal::register_callbacks() {
-    if (callbacks_registered_) {
-        return;
-    }
-
+void SpoolEditOverlay::register_callbacks() {
     register_xml_callbacks({
-        {"spoolman_edit_close_cb",
-         [](lv_event_t* e) {
-             if (auto* self = Modal::from_event<SpoolEditModal>(e)) {
-                 self->handle_close();
-             }
-         }},
         {"spoolman_edit_field_changed_cb",
          [](lv_event_t* e) {
-             if (auto* self = Modal::from_event<SpoolEditModal>(e)) {
+             if (auto* self = from_event<SpoolEditOverlay>(e)) {
                  self->handle_field_changed();
              }
          }},
         {"spoolman_edit_reset_cb",
          [](lv_event_t* e) {
-             if (auto* self = Modal::from_event<SpoolEditModal>(e)) {
+             if (auto* self = from_event<SpoolEditOverlay>(e)) {
                  self->handle_reset();
              }
          }},
         {"spoolman_edit_save_cb",
          [](lv_event_t* e) {
-             if (auto* self = Modal::from_event<SpoolEditModal>(e)) {
+             if (auto* self = from_event<SpoolEditOverlay>(e)) {
                  self->handle_save();
              }
          }},
         {"spoolman_edit_color_clicked_cb",
          [](lv_event_t* e) {
-             if (auto* self = Modal::from_event<SpoolEditModal>(e)) {
+             if (auto* self = from_event<SpoolEditOverlay>(e)) {
                  self->handle_color_clicked();
              }
          }},
 #if HELIX_HAS_LABEL_PRINTER
         {"spoolman_edit_print_label_cb",
          [](lv_event_t* e) {
-             if (auto* self = Modal::from_event<SpoolEditModal>(e)) {
+             if (auto* self = from_event<SpoolEditOverlay>(e)) {
                  self->handle_print_label();
              }
          }},
 #endif
     });
-
-    callbacks_registered_ = true;
-    spdlog::debug("[SpoolEditModal] Callbacks registered");
+    spdlog::debug("[SpoolEditOverlay] Callbacks registered");
 }
 
 } // namespace helix::ui

@@ -374,7 +374,7 @@ src/ui/settings/ui_settings_telemetry_data.cpp  # the firmware has no telemetry 
 src/ui/settings/ui_update_notify_modal.cpp  # the update-available dialog; the firmware flashes whole and never runs UpdateChecker, stubbed in helixapp_platform_stubs2.cpp
 src/ui/calibration/ui_shaper_sweep_chart.cpp  # not in the v1 Core+AMS cut
 src/ui/filament/ui_spoolman_context_menu.cpp  # scope decision 2026-08-12: unreachable while ESP discovery omits server.info#2; re-adding requires restoring these TUs + verifying flash budget; until then the UI entry points fail with an error toast
-src/ui/filament/ui_spoolman_edit_modal.cpp  # scope decision 2026-08-12: unreachable while ESP discovery omits server.info#2; re-adding requires restoring these TUs + verifying flash budget; until then the UI entry points fail with an error toast
+src/ui/filament/ui_spoolman_edit_overlay.cpp  # scope decision 2026-08-12: unreachable while ESP discovery omits server.info#2; re-adding requires restoring these TUs + verifying flash budget; until then the UI entry points fail with an error toast
 src/ui/filament/ui_spoolman_list_view.cpp  # scope decision 2026-08-12: unreachable while ESP discovery omits server.info#2; re-adding requires restoring these TUs + verifying flash budget; until then the UI entry points fail with an error toast
 src/ui/filament/ui_spoolman_overlay.cpp  # not in the v1 Core+AMS cut
 src/ui/filament/ui_spoolman_setup.cpp  # not in the v1 Core+AMS cut

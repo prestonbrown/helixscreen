@@ -38,7 +38,7 @@
             <event_cb trigger="value_changed" callback="on_wizard_vendor_search_changed"/>
           </text_input>
           <ui_button name="add_vendor_btn" width="content" height="#input_height" variant="secondary" text="+ New">
-            <event_cb trigger="clicked" callback="on_wizard_show_create_vendor_modal"/>
+            <event_cb trigger="clicked" callback="on_wizard_show_create_vendor"/>
           </ui_button>
         </lv_obj>
 
@@ -120,7 +120,7 @@
           <text_small text="Vendor:" style_text_color="#text_muted"/>
           <text_body name="selected_vendor_label" bind_text="wizard_selected_vendor_name" flex_grow="1"/>
           <ui_button name="add_filament_btn" width="content" variant="secondary" text="+ New">
-            <event_cb trigger="clicked" callback="on_wizard_show_create_filament_modal"/>
+            <event_cb trigger="clicked" callback="on_wizard_show_create_filament"/>
           </ui_button>
         </lv_obj>
 

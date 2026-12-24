@@ -1,8 +1,10 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "ui_filament_product_edit_modal.h"
+#include "ui_filament_product_edit_overlay.h"
 
+#include "ui_callback_helpers.h"
+#include "ui_nav.h"
 #include "ui_toast_manager.h"
 
 #include "core/subject.h"
@@ -108,65 +110,91 @@ std::string density_to_field(float v) {
 
 } // namespace
 
-// Static members
-bool FilamentProductEditModal::callbacks_registered_ = false;
+FilamentProductEditOverlay::FilamentProductEditOverlay() = default;
 
-FilamentProductEditModal::FilamentProductEditModal() = default;
+FilamentProductEditOverlay::~FilamentProductEditOverlay() = default;
 
-FilamentProductEditModal::~FilamentProductEditModal() = default;
-
-void FilamentProductEditModal::set_on_saved(SavedCallback cb) {
+void FilamentProductEditOverlay::set_on_saved(SavedCallback cb) {
     on_saved_ = std::move(cb);
 }
 
 // Show entry points
 
-bool FilamentProductEditModal::show_for_add(lv_obj_t* parent) {
-    register_callbacks();
-    init_subjects();
+bool FilamentProductEditOverlay::show_for_add(lv_obj_t* parent) {
     mode_ = Mode::Add;
     edit_id_.clear();
     is_builtin_ = false;
     has_overlay_ = false;
-    return Modal::show(parent, names_.attrs());
+    return show(parent);
 }
 
-bool FilamentProductEditModal::show_for_edit(lv_obj_t* parent, const std::string& product_id) {
-    register_callbacks();
-    init_subjects();
+bool FilamentProductEditOverlay::show_for_edit(lv_obj_t* parent, const std::string& product_id) {
     mode_ = Mode::Edit;
     edit_id_ = product_id;
     is_builtin_ = id_in_builtin(product_id);
     has_overlay_ = id_in_overlay(product_id);
-    return Modal::show(parent, names_.attrs());
+    return show(parent);
 }
 
-// Modal hooks
+// Overlay hooks
 
-void FilamentProductEditModal::on_show() {
+lv_obj_t* FilamentProductEditOverlay::create(lv_obj_t* parent) {
+    return create_overlay_from_xml(parent, xml_component(), names_.attrs());
+}
+
+void FilamentProductEditOverlay::before_show() {
+    FormPanelOverlay::before_show();
     lv_subject_set_string(&title_subject_,
                           mode_ == Mode::Add ? lv_tr("Add Filament") : lv_tr("Edit Filament"));
+    populating_ = true;
     populate_fields();
-    register_keyboards();
-    configure_secondary_button();
+    populating_ = false;
+    baseline_ = read_form();
+    lv_subject_set_int(&dirty_subject_, 0);
+    configure_secondary_buttons();
+}
+
+bool FilamentProductEditOverlay::form_dirty() const {
+    return get_root() != nullptr && read_form() != baseline_;
 }
 
 // Internal
 
-void FilamentProductEditModal::init_subjects() {
+void FilamentProductEditOverlay::init_subjects() {
     if (!names_.empty())
         return;
-    secondary_text_subject_.init_string(secondary_text_buf_, nullptr, sizeof(secondary_text_buf_),
-                                        lv_tr("Delete"));
-    names_.publish(&secondary_text_subject_, "secondary_text_subject", "secondary_text");
-    show_secondary_subject_.init_int(0);
-    names_.publish(&show_secondary_subject_, "show_secondary_subject", "show_secondary");
     title_subject_.init_string(title_buf_, nullptr, sizeof(title_buf_), "");
     names_.publish(&title_subject_, "title_subject", "title");
+    show_delete_subject_.init_int(0);
+    names_.publish(&show_delete_subject_, "show_delete_subject", "show_delete");
+    show_restore_subject_.init_int(0);
+    names_.publish(&show_restore_subject_, "show_restore_subject", "show_restore");
+    dirty_subject_.init_int(0);
+    names_.publish(&dirty_subject_, "dirty_subject", "dirty");
 }
 
-void FilamentProductEditModal::populate_type_dropdown(const std::string& selected_type) {
-    lv_obj_t* dd = find_widget("type_dropdown");
+void FilamentProductEditOverlay::register_callbacks() {
+    register_xml_callbacks({
+        {"filament_product_save_cb",
+         [](lv_event_t* e) {
+             if (auto* self = from_event<FilamentProductEditOverlay>(e))
+                 self->handle_save();
+         }},
+        {"filament_product_delete_cb",
+         [](lv_event_t* e) {
+             if (auto* self = from_event<FilamentProductEditOverlay>(e))
+                 self->handle_secondary();
+         }},
+        {"filament_product_changed_cb",
+         [](lv_event_t* e) {
+             if (auto* self = from_event<FilamentProductEditOverlay>(e))
+                 self->handle_changed();
+         }},
+    });
+}
+
+void FilamentProductEditOverlay::populate_type_dropdown(const std::string& selected_type) {
+    lv_obj_t* dd = lv_obj_find_by_name(get_root(), "type_dropdown");
     if (!dd)
         return;
     auto names = filament::get_all_material_names(); // std::vector<const char*>
@@ -183,20 +211,21 @@ void FilamentProductEditModal::populate_type_dropdown(const std::string& selecte
     lv_dropdown_set_selected(dd, sel);
 }
 
-void FilamentProductEditModal::populate_fields() {
-    if (!dialog_)
+void FilamentProductEditOverlay::populate_fields() {
+    lv_obj_t* root = get_root();
+    if (!root)
         return;
 
     if (mode_ == Mode::Add) {
-        set_input_text(dialog_, "field_id", "");
-        set_input_text(dialog_, "field_brand", "");
-        set_input_text(dialog_, "field_name", "");
-        set_input_text(dialog_, "field_nozzle_min", "");
-        set_input_text(dialog_, "field_nozzle_max", "");
-        set_input_text(dialog_, "field_nozzle", "");
-        set_input_text(dialog_, "field_bed", "");
-        set_input_text(dialog_, "field_chamber", "");
-        set_input_text(dialog_, "field_density", "");
+        set_input_text(root, "field_id", "");
+        set_input_text(root, "field_brand", "");
+        set_input_text(root, "field_name", "");
+        set_input_text(root, "field_nozzle_min", "");
+        set_input_text(root, "field_nozzle_max", "");
+        set_input_text(root, "field_nozzle", "");
+        set_input_text(root, "field_bed", "");
+        set_input_text(root, "field_chamber", "");
+        set_input_text(root, "field_density", "");
         populate_type_dropdown(""); // defaults to first material
         return;
     }
@@ -206,80 +235,75 @@ void FilamentProductEditModal::populate_fields() {
     FilamentCatalog full = FilamentCatalog::load_full();
     const EffectiveFilament* ef = full.resolve_id(edit_id_);
     if (!ef) {
-        spdlog::warn("[FilamentProductEditModal] edit id '{}' did not resolve", edit_id_);
-        set_input_text(dialog_, "field_id", edit_id_);
+        spdlog::warn("[FilamentProductEditOverlay] edit id '{}' did not resolve", edit_id_);
+        set_input_text(root, "field_id", edit_id_);
         populate_type_dropdown("");
         return;
     }
 
-    set_input_text(dialog_, "field_id", ef->id);
-    set_input_text(dialog_, "field_brand", ef->brand);
-    set_input_text(dialog_, "field_name", ef->name);
-    set_input_text(dialog_, "field_nozzle_min", temp_to_field(ef->nozzle_min));
-    set_input_text(dialog_, "field_nozzle_max", temp_to_field(ef->nozzle_max));
-    set_input_text(dialog_, "field_nozzle", temp_to_field(ef->nozzle_recommended));
-    set_input_text(dialog_, "field_bed", temp_to_field(ef->bed_temp));
-    set_input_text(dialog_, "field_chamber", chamber_to_field(*ef));
-    set_input_text(dialog_, "field_density", density_to_field(ef->density_g_cm3));
+    set_input_text(root, "field_id", ef->id);
+    set_input_text(root, "field_brand", ef->brand);
+    set_input_text(root, "field_name", ef->name);
+    set_input_text(root, "field_nozzle_min", temp_to_field(ef->nozzle_min));
+    set_input_text(root, "field_nozzle_max", temp_to_field(ef->nozzle_max));
+    set_input_text(root, "field_nozzle", temp_to_field(ef->nozzle_recommended));
+    set_input_text(root, "field_bed", temp_to_field(ef->bed_temp));
+    set_input_text(root, "field_chamber", chamber_to_field(*ef));
+    set_input_text(root, "field_density", density_to_field(ef->density_g_cm3));
     populate_type_dropdown(ef->type);
 }
 
-void FilamentProductEditModal::register_keyboards() {
-    if (!dialog_)
-        return;
-    static constexpr const char* fields[] = {
-        "field_id",         "field_brand", "field_name",    "field_nozzle_min", "field_nozzle",
-        "field_nozzle_max", "field_bed",   "field_chamber", "field_density",
-    };
-    for (const char* name : fields) {
-        lv_obj_t* w = lv_obj_find_by_name(dialog_, name);
-        if (w)
-            modal_register_keyboard(dialog_, w);
-    }
-}
-
-FilamentFormValues FilamentProductEditModal::read_form() const {
+FilamentFormValues FilamentProductEditOverlay::read_form() const {
     FilamentFormValues v;
-    if (!dialog_)
+    lv_obj_t* root = get_root();
+    if (!root)
         return v;
-    v.id = get_input_text(dialog_, "field_id");
-    v.brand = get_input_text(dialog_, "field_brand");
-    v.name = get_input_text(dialog_, "field_name");
+    v.id = get_input_text(root, "field_id");
+    v.brand = get_input_text(root, "field_brand");
+    v.name = get_input_text(root, "field_name");
 
-    if (lv_obj_t* dd = helix::ui::find_required(dialog_, "type_dropdown", get_name())) {
+    if (lv_obj_t* dd = helix::ui::find_required(root, "type_dropdown", get_name())) {
         char buf[64] = {};
         lv_dropdown_get_selected_str(dd, buf, sizeof(buf));
         v.type = buf;
     }
 
-    v.nozzle_min = field_to_temp(get_input_text(dialog_, "field_nozzle_min"));
-    v.nozzle_max = field_to_temp(get_input_text(dialog_, "field_nozzle_max"));
-    v.nozzle = field_to_temp(get_input_text(dialog_, "field_nozzle"));
-    v.bed = field_to_temp(get_input_text(dialog_, "field_bed"));
-    v.chamber = field_to_chamber(get_input_text(dialog_, "field_chamber"));
-    v.density = get_input_text(dialog_, "field_density");
+    v.nozzle_min = field_to_temp(get_input_text(root, "field_nozzle_min"));
+    v.nozzle_max = field_to_temp(get_input_text(root, "field_nozzle_max"));
+    v.nozzle = field_to_temp(get_input_text(root, "field_nozzle"));
+    v.bed = field_to_temp(get_input_text(root, "field_bed"));
+    v.chamber = field_to_chamber(get_input_text(root, "field_chamber"));
+    v.density = get_input_text(root, "field_density");
     return v;
 }
 
-void FilamentProductEditModal::configure_secondary_button() {
+void FilamentProductEditOverlay::configure_secondary_buttons() {
     // Add mode has no destructive action; edit of a pristine built-in (no
-    // override yet) likewise has nothing to remove. The button shows otherwise.
-    const bool show_secondary = (mode_ == Mode::Edit) && (has_overlay_ || !is_builtin_);
-    lv_subject_set_int(&show_secondary_subject_, show_secondary ? 1 : 0);
-    // Built-in with an override -> restore; purely user entry -> delete.
-    lv_subject_set_string(&secondary_text_subject_,
-                          is_builtin_ ? lv_tr("Restore Defaults") : lv_tr("Delete"));
+    // override yet) likewise has nothing to remove. The action shows otherwise:
+    // a built-in with an override restores, a purely user entry deletes.
+    const bool removable = (mode_ == Mode::Edit) && (has_overlay_ || !is_builtin_);
+    lv_subject_set_int(&show_delete_subject_, removable && !is_builtin_ ? 1 : 0);
+    lv_subject_set_int(&show_restore_subject_, removable && is_builtin_ ? 1 : 0);
+}
+
+void FilamentProductEditOverlay::handle_changed() {
+    if (populating_)
+        return;
+    lv_subject_set_int(&dirty_subject_, form_dirty() ? 1 : 0);
 }
 
 // Actions
 
-void FilamentProductEditModal::handle_save() {
+void FilamentProductEditOverlay::handle_save() {
+    if (!begin_save())
+        return;
     FilamentFormValues v = read_form();
 
     std::string error;
     if (!validate_product_form(v, error)) {
         ToastManager::instance().show(ToastSeverity::ERROR, lv_tr(error.c_str()), 3000);
-        return; // keep modal open
+        end_save();
+        return; // keep the panel open
     }
 
     const nlohmann::json sparse = build_product_json(v);
@@ -301,67 +325,41 @@ void FilamentProductEditModal::handle_save() {
 
     if (!FilamentCatalog::save_user_products(products)) {
         ToastManager::instance().show(ToastSeverity::ERROR, lv_tr("Could not save filament"), 3000);
+        end_save();
         return;
     }
 
     ToastManager::instance().show(ToastSeverity::SUCCESS, lv_tr("Filament saved"), 2000);
-    spdlog::info("[FilamentProductEditModal] saved product '{}'", id);
+    spdlog::info("[FilamentProductEditOverlay] saved product '{}'", id);
     if (on_saved_)
         on_saved_(id);
-    hide();
+    leave();
 }
 
-void FilamentProductEditModal::handle_secondary() {
+void FilamentProductEditOverlay::handle_secondary() {
     if (mode_ != Mode::Edit || edit_id_.empty()) {
-        hide();
+        leave();
         return;
     }
+    if (!begin_save())
+        return;
 
     auto products = FilamentCatalog::load_user_products();
     FilamentCatalog::remove_product(products, edit_id_);
     if (!FilamentCatalog::save_user_products(products)) {
         ToastManager::instance().show(ToastSeverity::ERROR, lv_tr("Could not update filaments"),
                                       3000);
+        end_save();
         return;
     }
 
     ToastManager::instance().show(
         ToastSeverity::SUCCESS,
         is_builtin_ ? lv_tr("Defaults restored") : lv_tr("Filament deleted"), 2000);
-    spdlog::info("[FilamentProductEditModal] removed overlay entry '{}'", edit_id_);
+    spdlog::info("[FilamentProductEditOverlay] removed overlay entry '{}'", edit_id_);
     if (on_saved_)
         on_saved_(std::string{}); // removed: nothing to focus
-    hide();
-}
-
-void FilamentProductEditModal::handle_close() {
-    hide();
-}
-
-// Callback registration + dispatch
-
-void FilamentProductEditModal::register_callbacks() {
-    if (callbacks_registered_)
-        return;
-    lv_xml_register_event_cb(nullptr, "filament_product_save_cb", on_save_cb);
-    lv_xml_register_event_cb(nullptr, "filament_product_secondary_cb", on_secondary_cb);
-    lv_xml_register_event_cb(nullptr, "filament_product_close_cb", on_close_cb);
-    callbacks_registered_ = true;
-}
-
-void FilamentProductEditModal::on_save_cb(lv_event_t* e) {
-    if (auto* self = Modal::from_event<FilamentProductEditModal>(e))
-        self->handle_save();
-}
-
-void FilamentProductEditModal::on_secondary_cb(lv_event_t* e) {
-    if (auto* self = Modal::from_event<FilamentProductEditModal>(e))
-        self->handle_secondary();
-}
-
-void FilamentProductEditModal::on_close_cb(lv_event_t* e) {
-    if (auto* self = Modal::from_event<FilamentProductEditModal>(e))
-        self->handle_close();
+    leave();
 }
 
 } // namespace helix::ui

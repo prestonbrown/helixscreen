@@ -4642,6 +4642,7 @@ translations:
   Put the build plate back on the bed.: Leg de printplaat terug op het bed.
   Put the build plate back on, aligned, then retry.: Leg de printplaat recht terug en probeer het opnieuw.
   Put the strand back into its lane so the unit loads it, then run the pass.: Steek de streng terug in zijn baan zodat de unit hem laadt en start dan de doorgang.
+  Put this preset back to its default filament?: "Dit preset terugzetten naar het standaardfilament?"
   QGL: QGL
   'QGL failed: {}': 'QGL mislukt: {}'
   QGL may still be running — response timed out: QGL loopt mogelijk nog — time-out bij antwoord

@@ -4489,6 +4489,7 @@ translations:
   "Put the build plate back on the bed.": "Baskı plakasını tablaya geri yerleştirin."
   "Put the build plate back on, aligned, then retry.": "Baskı tablasını düzgün hizalayarak yerine yerleştirin ve yeniden deneyin."
   "Put the strand back into its lane so the unit loads it, then run the pass.": "Ünitenin yüklemesi için filamenti kanalına geri yerleştirin, ardından denemeyi başlatın."
+  Put this preset back to its default filament?: "Bu ön ayar varsayılan filamente döndürülsün mü?"
   "QGL": "QGL"
   "QGL failed: {}": "QGL başarısız: {}"
   "QGL may still be running — response timed out": "QGL hâlâ çalışıyor olabilir — yanıt zaman aşımına uğradı"

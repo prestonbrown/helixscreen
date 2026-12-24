@@ -5,6 +5,7 @@
 #include "json_fwd.h"
 
 #include <string>
+#include <tuple>
 
 namespace helix::ui {
 
@@ -24,6 +25,15 @@ struct FilamentFormValues {
     std::string bed;        ///< bed temp; blank -> omit
     std::string chamber;    ///< chamber temp; blank -> omit
     std::string density;    ///< g/cm^3; blank -> omit
+
+    bool operator==(const FilamentFormValues& o) const {
+        return std::tie(id, brand, name, type, nozzle_min, nozzle_max, nozzle, bed, chamber,
+                        density) == std::tie(o.id, o.brand, o.name, o.type, o.nozzle_min,
+                                             o.nozzle_max, o.nozzle, o.bed, o.chamber, o.density);
+    }
+    bool operator!=(const FilamentFormValues& o) const {
+        return !(*this == o);
+    }
 };
 
 /// The id to persist for @p v: the explicit id if the user typed one, else a

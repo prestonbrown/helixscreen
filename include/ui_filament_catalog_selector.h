@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
-#include "ui_filament_product_edit_modal.h"
+#include "ui_filament_product_edit_overlay.h"
 
 #include "filament_catalog.h"
 #include "lvgl.h"
@@ -193,9 +193,9 @@ class FilamentCatalogSelector {
     /// Hide/show the Type dropdown group to match favorites mode (the flat
     /// list spans every type, so the type filter is meaningless there).
     void sync_type_group_visibility();
-    /// Open the product-edit modal in add mode (the "+ Add custom filament" row).
+    /// Open the product-edit panel in add mode (the "+ Add custom filament" row).
     void handle_add_custom();
-    /// Open the product-edit modal in edit mode for @p product_id (row edit icon).
+    /// Open the product-edit panel in edit mode for @p product_id (row edit icon).
     void handle_edit_product(const std::string& product_id);
     /// Resolve @p id, navigate the dropdowns to its vendor + family, highlight
     /// it, set the preselect anchor and notify. False = unresolvable (empty id
@@ -241,9 +241,9 @@ class FilamentCatalogSelector {
     SelectionChangedCallback on_selection_changed_;
     RowTappedCallback on_row_tapped_;
 
-    // Product add/edit modal, opened from the list affordances. Owned here so
+    // Product add/edit panel, opened from the list affordances. Owned here so
     // its completion callback can refresh this selector in place.
-    FilamentProductEditModal edit_modal_;
+    FilamentProductEditOverlay edit_panel_;
 };
 
 } // namespace helix::ui

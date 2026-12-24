@@ -4636,6 +4636,7 @@ translations:
   Put the build plate back on the bed.: 'Załóż z powrotem płytę roboczą na stół.'
   Put the build plate back on, aligned, then retry.: Załóż z powrotem płytę roboczą, wyrównaną, potem ponów.
   Put the strand back into its lane so the unit loads it, then run the pass.: 'Włóż filament z powrotem do toru, aby moduł go załadował, a potem uruchom przebieg.'
+  Put this preset back to its default filament?: "Przywrócić dla tego presetu domyślny filament?"
   QGL: QGL
   'QGL failed: {}': 'QGL nieudane: {}'
   QGL may still be running — response timed out: QGL może nadal trwać — przekroczono czas odpowiedzi

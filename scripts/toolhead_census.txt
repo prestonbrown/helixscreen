@@ -148,7 +148,6 @@
 -   ui_xml/wizard_frame_header.xml
 -   ui_xml/chamber_air_target_row.xml
 -   ui_xml/change_host_modal.xml
--   ui_xml/color_picker_modal.xml
 -   ui_xml/color_picker_page.xml
 -   ui_xml/common_spool_tile.xml
 -   ui_xml/components/action_prompt_button.xml
@@ -323,8 +322,6 @@
 -   ui_xml/console_panel.xml
 -   ui_xml/console_settings_overlay.xml
 -   ui_xml/crash_report_modal.xml
--   ui_xml/create_filament_modal.xml
--   ui_xml/create_vendor_modal.xml
 -   ui_xml/debug_bundle_modal.xml
 -   ui_xml/device_action_button.xml
 -   ui_xml/display_brightness_row.xml
@@ -344,7 +341,7 @@
 -   ui_xml/favorite_macro_overlay.xml
 -   ui_xml/filament_mapping_modal.xml
 -   ui_xml/filament_panel.xml
--   ui_xml/filament_product_edit_modal.xml
+-   ui_xml/filament_product_edit_overlay.xml
 -   ui_xml/form_field.xml
 -   ui_xml/hardware_issue_row.xml
 -   ui_xml/header_action.xml
@@ -394,6 +391,8 @@
 -   ui_xml/navigation_bar.xml
 -   ui_xml/network_settings_overlay.xml
 -   ui_xml/network_test_modal.xml
+-   ui_xml/new_filament_overlay.xml
+-   ui_xml/new_vendor_overlay.xml
 -   ui_xml/notification_history_item.xml
 -   ui_xml/notification_history_panel.xml
 -   ui_xml/numeric_keypad_panel.xml
@@ -469,7 +468,7 @@
 -   ui_xml/spool_tag_pick_modal.xml
 -   ui_xml/spool_wizard.xml
 -   ui_xml/spoolman_context_menu.xml
--   ui_xml/spoolman_edit_modal.xml
+-   ui_xml/spoolman_edit_overlay.xml
 -   ui_xml/spoolman_panel.xml
 -   ui_xml/spoolman_settings.xml
 -   ui_xml/spoolman_spool_row.xml

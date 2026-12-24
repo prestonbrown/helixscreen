@@ -583,7 +583,7 @@ class FilamentPanel : public PanelBase {
     // and cannot bind panel-scoped subjects.
 
     // Offline branded-filament catalog picker shown on preset long-press.
-    helix::ui::FilamentCatalogPickerModal catalog_picker_;
+    helix::ui::FilamentCatalogPickerOverlay catalog_picker_;
 
     // Subject storage buffers
     char temp_display_buf_[32];

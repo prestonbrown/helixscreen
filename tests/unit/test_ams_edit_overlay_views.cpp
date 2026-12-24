@@ -1645,11 +1645,11 @@ TEST_CASE_METHOD(ViewFixture, "Browse catalog leaves the row intact and a pick s
     REQUIRE(access.pick_dropdown("dropdown_material", "Browse catalog..."));
     process_lvgl(10);
     // The sheet is up and the row still names the selection, not the entry.
-    lv_obj_t* dlg = ModalStack::instance().top_dialog();
+    lv_obj_t* dlg = access.catalog_sheet_root();
     REQUIRE(dlg != nullptr);
     CHECK(access.dropdown_selected("dropdown_material") == "PETG");
 
-    // Pick the first product row the sheet lists, then Select.
+    // A tap on the first product row the sheet lists is the pick.
     lv_obj_t* list = lv_obj_find_by_name(dlg, "product_list");
     REQUIRE(list != nullptr);
     const auto catalog = helix::printer::FilamentCatalog::load_full();
@@ -1664,9 +1664,6 @@ TEST_CASE_METHOD(ViewFixture, "Browse catalog leaves the row intact and a pick s
     }
     REQUIRE(row != nullptr);
     lv_obj_send_event(row, LV_EVENT_CLICKED, nullptr);
-    lv_obj_t* select = lv_obj_find_by_name(dlg, "btn_primary");
-    REQUIRE(select != nullptr);
-    lv_obj_send_event(select, LV_EVENT_CLICKED, nullptr);
     pump(*this);
 
     CHECK_FALSE(access.sel().product_id.empty());

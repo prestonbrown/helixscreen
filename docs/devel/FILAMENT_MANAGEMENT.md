@@ -893,7 +893,7 @@ the re-parse cost matters.
 `FilamentCatalog::load_codes("cfs").resolve_code("cfs", mat_id)`
 (`src/printer/ams_backend_cfs.cpp`). On the UI side,
 `FilamentCatalogSelector` (`src/ui/filament/ui_filament_catalog_selector.cpp`) is the
-vendor/type/product browser; `FilamentCatalogPickerModal`
+vendor/type/product browser; `FilamentCatalogPickerOverlay`
 (`src/ui/filament/ui_filament_catalog_picker.cpp`) is a thin `Modal` over it, where a tap
 on a product row is the pick and closes the dialog (Cancel and a tap outside pick nothing),
 which the spool editor opens from "Browse catalog..." (§ "The lane spool editor"). The editor's
@@ -901,8 +901,8 @@ Material list reads the pure family queries `all_families()` (or `families_allow
 under a firmware list) and `variants_in_family()`, its Brand list `all_brands()` and its
 Product list `products_for_brand()`, keyed on `filament::display_family()`; a recycled grade (`rPLA`) files under its
 polymer there as the Recycled variant, while `extract_base_material()` keeps it a
-material of its own for compatibility and temperatures. `FilamentProductEditModal`
-(`src/ui/filament/ui_filament_product_edit_modal.cpp`) is the production author of the
+material of its own for compatibility and temperatures. `FilamentProductEditOverlay`
+(`src/ui/filament/ui_filament_product_edit_overlay.cpp`) is the production author of the
 user overlay: its form handler builds the product objects and calls
 `FilamentCatalog::save_user_products()`. `material_settings_manager.cpp`,
 `filament_variants.cpp` and the subject/XML registration path round out the
@@ -919,7 +919,7 @@ step. In the selector, favorites surface as a pseudo-vendor row that leads
 the vendor list (a control byte in its internal name keeps it from colliding
 with a real vendor), and starred rows float to the top of their vendor's
 list. The picker can open on a given vendor, the Favorites view included
-(`FilamentCatalogPickerModal::set_seed_vendor()`,
+(`FilamentCatalogPickerOverlay::set_seed_vendor()`,
 `FilamentCatalogSelector::favorites_vendor()`): the spool editor's **Favorites ★**
 brand entry opens it there. The spool editor reads the same ids for its spool tiles
 and stars a product from its Filament page (§ "The lane spool editor").
@@ -1971,7 +1971,7 @@ place (`rebuild_option_lists()`):
 - **Brand**: **Favorites ★** while the user has starred any product, then Generic, then
   the recent brands (from Spoolman's spools), then every other catalog maker, then
   "Browse catalog...". **Favorites ★** opens the catalog picker on its Favorites view
-  (`FilamentCatalogPickerModal::set_seed_vendor()` with
+  (`FilamentCatalogPickerOverlay::set_seed_vendor()` with
   `FilamentCatalogSelector::favorites_vendor()`), and a pick there applies as any catalog
   pick does (`apply_catalog_pick()`). A value the catalog lacks stays in the list,
   selected, so an untouched open rewrites nothing.
@@ -1992,7 +1992,7 @@ place (`rebuild_option_lists()`):
   ends in "Browse catalog...".
 
 Changing the brand drops the product; "Browse catalog..." opens
-`FilamentCatalogPickerModal`, and a pick there sets brand, product, family and variant at
+`FilamentCatalogPickerOverlay`, and a pick there sets brand, product, family and variant at
 once. Re-picking the selected option is a no-op. The pure rules stay statics on the
 class: `selection_from_slot()` (an unknown value kept as its own option),
 `apply_family_change()`, `selected_type()`.
@@ -4569,12 +4569,12 @@ Beyond slot assignment, HelixScreen provides full Spoolman spool management:
 
 The wizard (`SpoolWizardOverlay`) is a 3-step overlay:
 
-1. **Step 0: Select Vendor**: Search/filter vendors from Spoolman server, or create a new one via modal (`create_vendor_modal.xml`)
-2. **Step 1: Select Filament**: Filter filaments by selected vendor (`vendor.id` API param), or create a new one via modal (`create_filament_modal.xml`) with material from `filament::MATERIALS[]` database, color picker, temp ranges, weight
+1. **Step 0: Select Vendor**: Search/filter vendors from Spoolman server, or create a new one in a slide-in panel (`new_vendor_overlay.xml`, Save adds it to the wizard)
+2. **Step 1: Select Filament**: Filter filaments by selected vendor (`vendor.id` API param), or create a new one in a slide-in panel (`new_filament_overlay.xml`) with material from `filament::MATERIALS[]` database, color picker, temp ranges, weight
 3. **Step 2: Spool Details**: Remaining weight, price, lot number, notes, in a compact 2-column layout
 
 Key patterns:
-- **Modal forms** for vendor/filament creation (not inline): keeps list scroll area maximized
+- **Slide-in panels** for vendor/filament creation (not inline): keeps list scroll area maximized; nothing reaches the wizard until Save
 - **Vendor filtering**: Filament API uses `vendor.id=X` (Spoolman's dot-notation filter syntax)
 - **Color picker**: HSV picker + preset swatches, launched from filament creation modal
 - **Atomic creation**: Creates vendor → filament → spool in sequence with best-effort rollback on failure
@@ -4587,11 +4587,13 @@ Key patterns:
 | `include/ui_spool_wizard.h` | Wizard overlay class declaration |
 | `src/ui/filament/ui_spool_wizard.cpp` | Wizard logic, API calls, callbacks |
 | `ui_xml/spool_wizard.xml` | 3-step wizard layout |
-| `ui_xml/create_vendor_modal.xml` | New vendor modal form |
-| `ui_xml/create_filament_modal.xml` | New filament modal form |
+| `ui_xml/new_vendor_overlay.xml` | New vendor panel (name, website, Save) |
+| `src/ui/filament/ui_new_vendor_overlay.cpp` | New vendor panel logic |
+| `ui_xml/new_filament_overlay.xml` | New filament panel (material, color, temperatures, weights, Save) |
+| `src/ui/filament/ui_new_filament_overlay.cpp` | New filament panel logic |
 | `ui_xml/wizard_vendor_row.xml` | Selectable vendor row (lv_button with checked style) |
 | `ui_xml/wizard_filament_row.xml` | Selectable filament row (lv_button with checked style) |
-| `src/ui/components/ui_color_picker_modal.cpp` | Color picker modal (used by filament creation) |
+| `src/ui/components/ui_color_picker_page.cpp` | Color page and `ColorPickerPanel` (used by filament creation) |
 
 The wizard steps above are the reference for the wizard's behaviour.
 
