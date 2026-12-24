@@ -6,6 +6,7 @@
 #include "ui_callback_helpers.h"
 #include "ui_effects.h"
 #include "ui_nav.h"
+#include "ui_next_tick.h"
 #include "ui_panel_common.h"
 #include "ui_toast_manager.h"
 
@@ -371,8 +372,17 @@ void TouchCalibrationOverlay::on_deactivating(DeactivateReason reason) {
     restore_reparented_widgets();
 
     // A suspended session stays open: the wake re-lifts the widgets in
-    // on_activate() and the user carries on from the same crosshair.
+    // on_activate() and the user carries on from the same crosshair. Under a
+    // panel that opened by itself it cannot stay: capture disables the touch
+    // mapping, and that panel's buttons need it. Closing ends the session.
     if (reason == DeactivateReason::Suspended) {
+        helix::ui::run_next_tick(object_lifetime_.token(), [this]() {
+            lv_obj_t* root = get_root();
+            if (root && helix::nav::is_in_stack(root) && !helix::nav::is_on_top(root)) {
+                spdlog::info("[{}] Covered mid-session; closing", get_name());
+                close();
+            }
+        });
         return;
     }
 
