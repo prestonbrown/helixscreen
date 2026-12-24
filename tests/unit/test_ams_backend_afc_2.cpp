@@ -1,9 +1,10 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "ui_ams_lane_feed_modal.h"
+#include "ui_ams_lane_feed_overlay.h"
 #include "ui_ams_lane_settings.h"
 #include "ui_insert_notice.h"
+#include "ui_nav_manager.h"
 #include "ui_panel_filament.h"
 #include "ui_print_select_detail_view.h"
 #include "ui_print_start_controller.h"
@@ -13,6 +14,7 @@
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/afc_test_fixtures.h"
 #include "../test_helpers/filament_accounting_cases.h"
+#include "../test_helpers/print_state_test_drivers.h"
 #include "afc_config_manager.h"
 #include "ams_backend_afc.h"
 #include "ams_lane_move.h"
@@ -35,6 +37,7 @@
 #include "moonraker_api_mock.h"
 #include "print_start_inputs.h"
 #include "printer_state.h"
+#include "scope_exit.h"
 #include "settings_manager.h"
 #include "test_helpers/afc_test_access.h"
 #include "test_helpers/backend_harness.h"
@@ -745,9 +748,9 @@ TEST_CASE("AFC unload steps follow the cuts and tip forming AFC runs",
 TEST_CASE_METHOD(LVGLUITestFixture, "AFC feeds an empty HTLF lane one LANE_MOVE at a time",
                  "[ams][afc][lane_feed]") {
     using helix::ILaneMove;
-    using helix::ui::AmsLaneFeedModal;
+    using helix::ui::AmsLaneFeedOverlay;
     AmsState::instance().init_subjects(true);
-    AmsLaneFeedModal::reset_for_test();
+    AmsLaneFeedOverlay::reset_for_test();
     helix::test::RegisteredBackend<AmsBackendAfcTestHelper> afc;
     feed_turtle_beside_openams(*afc, "HTLF");
     afc->feed_afc_stepper("lane0", {{"status", "None"}, {"load", false}});
@@ -756,14 +759,14 @@ TEST_CASE_METHOD(LVGLUITestFixture, "AFC feeds an empty HTLF lane one LANE_MOVE 
     // Offered on the HTLF lane, not on the Box Turtle's. An OpenAMS lane moves
     // nothing for a jog, so it never gets the row.
     const auto row = [&](int slot, bool busy = false, bool print = false) {
-        return AmsLaneFeedModal::menu_row(afc->as<ILaneMove>()->lane_hand_feedable(slot),
-                                          helix::ui::slot_presence(afc->get_slot_info(slot)), busy,
-                                          print);
+        return AmsLaneFeedOverlay::menu_row(afc->as<ILaneMove>()->lane_hand_feedable(slot),
+                                            helix::ui::slot_presence(afc->get_slot_info(slot)),
+                                            busy, print);
     };
-    CHECK(row(3) == AmsLaneFeedModal::MenuRow::Enabled);
-    CHECK(row(0) == AmsLaneFeedModal::MenuRow::Hidden);
-    CHECK(row(3, true) == AmsLaneFeedModal::MenuRow::Disabled);
-    CHECK(row(3, false, true) == AmsLaneFeedModal::MenuRow::Disabled);
+    CHECK(row(3) == AmsLaneFeedOverlay::MenuRow::Enabled);
+    CHECK(row(0) == AmsLaneFeedOverlay::MenuRow::Hidden);
+    CHECK(row(3, true) == AmsLaneFeedOverlay::MenuRow::Disabled);
+    CHECK(row(3, false, true) == AmsLaneFeedOverlay::MenuRow::Disabled);
     {
         AmsBackendAfcTestHelper openams;
         feed_turtle_beside_openams(openams);
@@ -774,10 +777,14 @@ TEST_CASE_METHOD(LVGLUITestFixture, "AFC feeds an empty HTLF lane one LANE_MOVE 
     afc->set_lane_hub_routing("lane3", "Hub_1");
     afc->set_hub_sensor("Hub_1", true);
     std::vector<int> loaded;
-    AmsLaneFeedModal modal(3, [&loaded](int slot) { loaded.push_back(slot); });
-    REQUIRE(modal.show(test_screen()));
+    NavigationManager::instance().init();
+    ScopeExit close_panel([] {
+        helix::ui::get_ams_lane_feed_overlay().destroy_overlay_ui();
+        NavigationManager::instance().deinit_subjects();
+    });
+    AmsLaneFeedOverlay::show_for(3, [&loaded](int slot) { loaded.push_back(slot); });
     helix::ui::UpdateQueue::instance().drain();
-    lv_obj_t* dialog = modal.dialog();
+    lv_obj_t* dialog = helix::ui::get_ams_lane_feed_overlay().get_root();
     REQUIRE(dialog != nullptr);
     const auto click = [&](const char* name) {
         lv_obj_send_event(lv_obj_find_by_name(dialog, name), LV_EVENT_CLICKED, nullptr);
@@ -819,16 +826,16 @@ TEST_CASE_METHOD(LVGLUITestFixture, "AFC feeds an empty HTLF lane one LANE_MOVE 
     // A reply that never comes, because the backend dropped the callback, frees the next move.
     click("btn_jog_feed");
     REQUIRE(afc->captured_gcodes.size() == 1);
-    CHECK(AmsLaneFeedModal::move_in_flight());
+    CHECK(AmsLaneFeedOverlay::move_in_flight());
     afc->pending_gcode_complete = nullptr;
     afc->pending_gcode_error = nullptr;
-    CHECK_FALSE(AmsLaneFeedModal::move_in_flight());
+    CHECK_FALSE(AmsLaneFeedOverlay::move_in_flight());
     afc->clear_captured_gcodes();
     lv_obj_send_event(lv_obj_find_by_name(dialog, "zo_step_2"), LV_EVENT_CLICKED, nullptr);
     helix::ui::UpdateQueue::instance().drain();
 
     // The default step is 50 mm; Load waits for the sensor.
-    CHECK(lv_obj_has_state(lv_obj_find_by_name(dialog, "btn_primary"), LV_STATE_DISABLED));
+    CHECK(lv_obj_has_state(lv_obj_find_by_name(dialog, "btn_feed_load"), LV_STATE_DISABLED));
     click("btn_jog_feed");
     REQUIRE(afc->captured_gcodes.size() == 1);
     CHECK(afc->captured_gcodes[0] == "LANE_MOVE LANE=lane3 DISTANCE=50");
@@ -850,24 +857,126 @@ TEST_CASE_METHOD(LVGLUITestFixture, "AFC feeds an empty HTLF lane one LANE_MOVE 
     AmsState::instance().bump_data_revision();
     helix::ui::UpdateQueue::instance().drain();
     CHECK(lv_obj_has_state(lv_obj_find_by_name(dialog, "btn_jog_feed"), LV_STATE_DISABLED));
-    CHECK_FALSE(lv_obj_has_state(lv_obj_find_by_name(dialog, "btn_primary"), LV_STATE_DISABLED));
+    CHECK_FALSE(lv_obj_has_state(lv_obj_find_by_name(dialog, "btn_feed_load"), LV_STATE_DISABLED));
     click("btn_jog_feed");
     CHECK(afc->captured_gcodes.size() == 2);
-    click("btn_primary");
+    click("btn_feed_load");
     CHECK(loaded == std::vector<int>{3});
+}
+
+TEST_CASE_METHOD(
+    LVGLUITestFixture,
+    "Feed Filament panel: a print blocks it, and a move outlives the panel that sent it",
+    "[ams][afc][lane_feed]") {
+    using helix::ILaneMove;
+    using helix::ui::AmsLaneFeedOverlay;
+    AmsState::instance().init_subjects(true);
+    AmsLaneFeedOverlay::reset_for_test();
+    helix::test::RegisteredBackend<AmsBackendAfcTestHelper> afc;
+    feed_turtle_beside_openams(*afc, "HTLF");
+    afc->feed_afc_stepper("lane3", {{"status", "None"}, {"load", false}});
+    NavigationManager::instance().init();
+    ScopeExit close_panel([] {
+        helix::ui::get_ams_lane_feed_overlay().destroy_overlay_ui();
+        NavigationManager::instance().deinit_subjects();
+        helix::test::set_wire_state(get_printer_state(), PrintJobState::STANDBY);
+    });
+    auto& panel = helix::ui::get_ams_lane_feed_overlay();
+    std::vector<int> loaded;
+    const auto open = [&] {
+        AmsLaneFeedOverlay::show_for(3, [&loaded](int slot) { loaded.push_back(slot); });
+        helix::ui::UpdateQueue::instance().drain();
+        REQUIRE(panel.get_root() != nullptr);
+    };
+    const auto click = [&](const char* name) {
+        lv_obj_send_event(lv_obj_find_by_name(panel.get_root(), name), LV_EVENT_CLICKED, nullptr);
+        helix::ui::UpdateQueue::instance().drain();
+    };
+    const auto disabled = [&](const char* name) {
+        return lv_obj_has_state(lv_obj_find_by_name(panel.get_root(), name), LV_STATE_DISABLED);
+    };
+    const auto close = [&] {
+        panel.close();
+        for (int i = 0; i < 40; ++i) {
+            lv_tick_inc(50);
+            lv_timer_handler();
+            helix::ui::UpdateQueue::instance().drain();
+        }
+    };
+
+    // A running print owns the lane: Feed, Retract and Load do nothing, even with the
+    // load sensor reading a strand.
+    afc->feed_afc_stepper("lane3", {{"status", "Loaded"}, {"load", true}});
+    AmsState::instance().sync_from_backend();
+    helix::test::set_wire_state(get_printer_state(), PrintJobState::PRINTING);
+    open();
+    CHECK(disabled("btn_jog_retract"));
+    CHECK(disabled("btn_feed_load"));
+    click("btn_jog_retract");
+    click("btn_feed_load");
+    CHECK(afc->captured_gcodes.empty());
+    CHECK(loaded.empty());
+    close();
+    afc->feed_afc_stepper("lane3", {{"status", "None"}, {"load", false}});
+    AmsState::instance().sync_from_backend();
+    helix::test::set_wire_state(get_printer_state(), PrintJobState::STANDBY);
+
+    // A move sent from one opening is still in flight when the panel is closed and
+    // opened again: nothing queues behind it, and its late reply leaves the new
+    // opening's travel alone (six 100 mm feeds fit in 600 mm, a seventh does not).
+    open();
+    lv_obj_send_event(lv_obj_find_by_name(panel.get_root(), "zo_step_3"), LV_EVENT_CLICKED,
+                      nullptr);
+    helix::ui::UpdateQueue::instance().drain();
+    click("btn_jog_feed");
+    REQUIRE(afc->captured_gcodes.size() == 1);
+    close();
+    CHECK(AmsLaneFeedOverlay::move_in_flight());
+    open();
+    lv_obj_send_event(lv_obj_find_by_name(panel.get_root(), "zo_step_3"), LV_EVENT_CLICKED,
+                      nullptr);
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK(disabled("btn_jog_feed"));
+    click("btn_jog_feed");
+    CHECK(afc->captured_gcodes.size() == 1);
+    REQUIRE(afc->pending_gcode_error);
+    afc->pending_gcode_error(MoonrakerError{});
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK_FALSE(AmsLaneFeedOverlay::move_in_flight());
+    CHECK_FALSE(disabled("btn_jog_feed"));
+    for (size_t i = 1; i <= 6; ++i) {
+        click("btn_jog_feed");
+        REQUIRE(afc->captured_gcodes.size() == i + 1);
+        REQUIRE(afc->pending_gcode_complete);
+        afc->pending_gcode_complete();
+        helix::ui::UpdateQueue::instance().drain();
+    }
+    CHECK(disabled("btn_jog_feed"));
 }
 
 TEST_CASE("Lane feed jog: blocked, a strand at the sensor and the travel cap withhold a move",
           "[ams][lane_feed]") {
-    using helix::ui::AmsLaneFeedModal;
-    constexpr float kLimit = AmsLaneFeedModal::kNetLimitMm;
+    using helix::ui::AmsLaneFeedOverlay;
+    constexpr float kLimit = AmsLaneFeedOverlay::kNetLimitMm;
     CHECK_FALSE(
-        AmsLaneFeedModal::jog_allowed(false, false, 0.0f, true, false, 0.0f, 50.0f, kLimit, 1));
+        AmsLaneFeedOverlay::jog_allowed(false, false, 0.0f, true, false, 0.0f, 50.0f, kLimit, 1));
     CHECK_FALSE(
-        AmsLaneFeedModal::jog_allowed(true, false, 0.0f, false, false, 0.0f, 50.0f, kLimit, 1));
-    CHECK(AmsLaneFeedModal::jog_allowed(true, false, 0.0f, false, false, 0.0f, 50.0f, kLimit, -1));
-    CHECK(AmsLaneFeedModal::jog_allowed(false, false, 0.0f, false, false, kLimit - 50.0f, 50.0f,
-                                        kLimit, 1));
-    CHECK_FALSE(AmsLaneFeedModal::jog_allowed(false, false, 0.0f, false, false, kLimit - 40.0f,
-                                              50.0f, kLimit, 1));
+        AmsLaneFeedOverlay::jog_allowed(true, false, 0.0f, false, false, 0.0f, 50.0f, kLimit, 1));
+    CHECK(
+        AmsLaneFeedOverlay::jog_allowed(true, false, 0.0f, false, false, 0.0f, 50.0f, kLimit, -1));
+    CHECK(AmsLaneFeedOverlay::jog_allowed(false, false, 0.0f, false, false, kLimit - 50.0f, 50.0f,
+                                          kLimit, 1));
+    CHECK_FALSE(AmsLaneFeedOverlay::jog_allowed(false, false, 0.0f, false, false, kLimit - 40.0f,
+                                                50.0f, kLimit, 1));
+    // The hub reads filament: steps of 20 mm or less, and none past the lane's hub.
+    CHECK(AmsLaneFeedOverlay::jog_allowed(false, true, 0.0f, false, false, 0.0f, 20.0f, kLimit, 1));
+    CHECK_FALSE(
+        AmsLaneFeedOverlay::jog_allowed(false, true, 0.0f, false, false, 0.0f, 50.0f, kLimit, 1));
+    CHECK(
+        AmsLaneFeedOverlay::jog_allowed(false, true, 15.0f, false, false, 0.0f, 10.0f, kLimit, 1));
+    CHECK_FALSE(
+        AmsLaneFeedOverlay::jog_allowed(false, true, 15.0f, false, false, 0.0f, 20.0f, kLimit, 1));
+    // A strand is backed out no further than the cap.
+    CHECK_FALSE(AmsLaneFeedOverlay::jog_allowed(true, false, 0.0f, false, false, 40.0f - kLimit,
+                                                50.0f, kLimit, -1));
 }
