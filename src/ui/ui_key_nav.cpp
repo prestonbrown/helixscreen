@@ -7,6 +7,7 @@
 #include "ui_keyboard_manager.h"
 #include "ui_modal.h"
 #include "ui_nav.h"
+#include "ui_nav_manager.h"
 #include "ui_tap_target.h"
 
 #include "core/update_queue.h"
@@ -745,6 +746,7 @@ bool KeyNavigator::back() {
         return true;
     }
     if (nav::top_overlay() != nullptr) {
+        NavigationManager::instance().mark_user_back();
         return nav::go_back();
     }
     // Only a built app has panels to go home to; navigation without a layout has none.

@@ -1695,6 +1695,15 @@ void NavigationManager::close_overlay(lv_obj_t* overlay_panel) {
 
 void NavigationManager::go_back_now(lv_obj_t* user_target) {
     auto& mgr = NavigationManager::instance();
+    // A view holding edits asks before the user's Back takes them.
+    if (user_target != nullptr && !mgr.panel_stack_.empty() &&
+        mgr.panel_stack_.back() == user_target) {
+        auto held = mgr.overlay_instances_.find(user_target);
+        if (held != mgr.overlay_instances_.end() && held->second &&
+            held->second->hold_user_back()) {
+            return;
+        }
+    }
     {
         spdlog::trace("[NavigationManager] go_back executing, stack depth: {}",
                       mgr.panel_stack_.size());

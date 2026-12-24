@@ -901,8 +901,8 @@ Material list reads the pure family queries `all_families()` (or `families_allow
 under a firmware list) and `variants_in_family()`, its Brand list `all_brands()` and its
 Product list `products_for_brand()`, keyed on `filament::display_family()`; a recycled grade (`rPLA`) files under its
 polymer there as the Recycled variant, while `extract_base_material()` keeps it a
-material of its own for compatibility and temperatures. `FilamentProductEditModal`
-(`src/ui/filament/ui_filament_product_edit_modal.cpp`) is the production author of the
+material of its own for compatibility and temperatures. `FilamentProductEditOverlay`
+(`src/ui/filament/ui_filament_product_edit_overlay.cpp`) is the production author of the
 user overlay: its form handler builds the product objects and calls
 `FilamentCatalog::save_user_products()`. `material_settings_manager.cpp`,
 `filament_variants.cpp` and the subject/XML registration path round out the

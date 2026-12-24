@@ -145,6 +145,20 @@ class IPanelLifecycle {
     }
 
     /**
+     * @brief Take the user's Back to ask them first
+     *
+     * NavigationManager calls it when the user's Back (the header arrow, a backdrop
+     * tap, Escape) is about to pop this overlay. A view holding edits that a pop
+     * would lose returns true after raising its own question: the pop does not
+     * happen, and the view closes itself with nav::go_back() once the user answers.
+     * A close that is not the user's (the view's own Save, a navigation elsewhere)
+     * never asks.
+     */
+    virtual bool hold_user_back() {
+        return false;
+    }
+
+    /**
      * @brief Whether this view is a destination rather than a transient layer
      *
      * Destinations render full width (screen - nav) and occlude the backdrop;

@@ -344,7 +344,7 @@
 -   ui_xml/favorite_macro_overlay.xml
 -   ui_xml/filament_mapping_modal.xml
 -   ui_xml/filament_panel.xml
--   ui_xml/filament_product_edit_modal.xml
+-   ui_xml/filament_product_edit_overlay.xml
 -   ui_xml/form_field.xml
 -   ui_xml/hardware_issue_row.xml
 -   ui_xml/header_action.xml

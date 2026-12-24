@@ -13,8 +13,6 @@
 #include "ui_color_picker_modal.h"
 #include "ui_crash_report_modal.h"
 #include "ui_debug_bundle_modal.h"
-#include "ui_filament_catalog_picker.h"
-#include "ui_filament_product_edit_modal.h"
 #include "ui_guided_load_modal.h"
 #include "ui_job_queue_modal.h"
 #include "ui_modal.h"
@@ -177,11 +175,6 @@ TEST_CASE_METHOD(FromEventFixture, "each modal's own widget closes it and leaves
         CrashReportModal b(reporter);
         check_widget_closes_own_modal(a, b, "modal_cancel_btn",
                                       [&](auto& m) { m.show_modal(screen); });
-    }
-    SECTION("FilamentProductEditModal") {
-        FilamentProductEditModal a;
-        FilamentProductEditModal b;
-        check_widget_closes_own_modal(a, b, "btn_close", [&](auto& m) { m.show_for_add(screen); });
     }
     SECTION("PreflightCheckModal: Set Material with nothing to set closes") {
         PreflightCheckModal a;

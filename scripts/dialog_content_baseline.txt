@@ -8,7 +8,6 @@ change_host_modal
 create_filament_modal
 create_vendor_modal
 filament_mapping_modal
-filament_product_edit_modal
 hidden_network_modal
 job_queue_modal
 macro_param_modal
