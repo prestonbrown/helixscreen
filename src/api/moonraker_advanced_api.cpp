@@ -203,15 +203,15 @@ const BedMeshProfile*
 MoonrakerAdvancedAPI::get_bed_mesh_profile(const std::string& profile_name) const {
     std::lock_guard<std::mutex> lock(bed_mesh_mutex_);
 
-    // Check stored profiles first
+    // The loaded mesh first: the U1 keeps meshes in its own files, so after a
+    // restart the stored points of the active profile are a flat placeholder.
+    if (active_bed_mesh_.name == profile_name && !active_bed_mesh_.probed_matrix.empty()) {
+        return &active_bed_mesh_;
+    }
+
     auto it = stored_bed_mesh_profiles_.find(profile_name);
     if (it != stored_bed_mesh_profiles_.end()) {
         return &it->second;
-    }
-
-    // Fall back to active mesh if name matches
-    if (active_bed_mesh_.name == profile_name && !active_bed_mesh_.probed_matrix.empty()) {
-        return &active_bed_mesh_;
     }
 
     return nullptr;
@@ -427,6 +427,7 @@ class CalibrationCollectorCore {
                                         return;
                                     }
                                     fallback_.armed = true;
+                                    fallback_.stream_intact = stream_intact;
                                     fallback_.awaits_lines_only =
                                         !fallback_.edge_immediate &&
                                         (stream_intact || !busy_flag_tracks_macro_);
@@ -434,6 +435,9 @@ class CalibrationCollectorCore {
                                         watch_while_awaiting_lines(state);
                                     } else {
                                         watch_idle_edge(state);
+                                        if (awaits_stream_alone()) {
+                                            watch_while_awaiting_lines(state);
+                                        }
                                     }
                                     fallback_.state = &state;
                                     fallback_.backstop_ms = backstop_ms;
@@ -524,7 +528,7 @@ class CalibrationCollectorCore {
             const bool still_busy = idle_subject && lv_subject_get_int(idle_subject) == 1;
             if (still_busy) {
                 conclude_unrecovered("printer still busy after extended wait");
-            } else if (fallback_.awaits_lines_only) {
+            } else if (awaits_stream_alone()) {
                 conclude_unrecovered(kNoResultInExtendedWait);
             } else if (fallback_.edge_immediate && !fallback_.was_busy_at_arm) {
                 // The re-read has to give the same answer the idle
@@ -561,6 +565,13 @@ class CalibrationCollectorCore {
             subject_lifetime);
     }
 
+    /// True while the busy flag can tell this wait nothing: a line-driven
+    /// collector on a live socket, or one whose printer has not read busy yet.
+    [[nodiscard]] bool awaits_stream_alone() const {
+        return fallback_.awaits_lines_only ||
+               (fallback_.stream_intact && !fallback_.was_busy_at_arm);
+    }
+
     /// The stream is intact, so only the collector's own lines answer, but two
     /// changes end the wait sooner: Klipper leaving READY (an e-stop, a restart,
     /// a disconnect from Moonraker) prints no result line, and a dropped socket
@@ -584,7 +595,7 @@ class CalibrationCollectorCore {
     /// Only a move away from a READY this wait has seen counts: the subject's
     /// placeholder before any report is SHUTDOWN.
     void on_klippy_report(int klippy) {
-        if (!fallback_.armed || !fallback_.awaits_lines_only) {
+        if (!fallback_.armed || !awaits_stream_alone()) {
             return;
         }
         if (klippy == static_cast<int>(KlippyState::READY)) {
@@ -597,7 +608,7 @@ class CalibrationCollectorCore {
     }
 
     void on_link_report(PrinterState& state, int link) {
-        if (!fallback_.armed || !fallback_.awaits_lines_only || !busy_flag_tracks_macro_) {
+        if (!fallback_.armed || !awaits_stream_alone() || !busy_flag_tracks_macro_) {
             return;
         }
         if (link == static_cast<int>(ConnectionState::CONNECTED)) {
@@ -611,6 +622,7 @@ class CalibrationCollectorCore {
                       "printer's busy flag from here",
                       handler_name_);
         fallback_.awaits_lines_only = false;
+        fallback_.stream_intact = false;
         fallback_.klippy_observer.reset();
         fallback_.link_observer.reset();
         watch_idle_edge(state);
@@ -631,6 +643,12 @@ class CalibrationCollectorCore {
         if (fallback_.edge_immediate && !fallback_.was_busy_at_arm) {
             if (busy_now) {
                 fallback_.was_busy_at_arm = true;
+                return;
+            }
+            // On a live socket the request reached Moonraker, which answers a
+            // script only when it ends. An idle report then means the busy
+            // status is not reaching us, not that the macro never ran.
+            if (fallback_.stream_intact) {
                 return;
             }
             begin_grace(subject, /*idle_completes=*/false);
@@ -758,6 +776,8 @@ class CalibrationCollectorCore {
     struct IdleEdgeFallback {
         bool armed = false;
         bool edge_immediate = false;
+        /// Armed by an RPC that timed out on a live socket.
+        bool stream_intact = false;
         /// Armed on a live socket by a line-driven collector: idle reports are
         /// ignored and only result lines or the backstop end the run.
         bool awaits_lines_only = false;
@@ -2637,6 +2657,7 @@ class BedMeshProgressCollector : public std::enable_shared_from_this<BedMeshProg
             current_probe_ = pp->current;
             total_probes_ = pp->total;
             spdlog::debug("[BedMeshProgressCollector] Progress: {}/{}", pp->current, pp->total);
+            core_.note_progress();
             if (on_progress_) {
                 on_progress_(pp->current, pp->total);
             }
@@ -2656,6 +2677,7 @@ class BedMeshProgressCollector : public std::enable_shared_from_this<BedMeshProg
         if (auto mesh_point = point_counter_.feed(line)) {
             spdlog::debug("[BedMeshProgressCollector] Probe sample line #{} → point {}/{}",
                           point_counter_.sample_lines(), *mesh_point, expected_probes_);
+            core_.note_progress();
             if (on_progress_) {
                 on_progress_(*mesh_point, expected_probes_);
             }
@@ -2753,6 +2775,8 @@ void MoonrakerAdvancedAPI::start_bed_mesh_calibrate(const BedMeshCommand& comman
 
     collector->start();
 
+    // silent=true: a dense mesh outlives the RPC timeout while the collector keeps
+    // following it, and the panel shows every failure, so no global timeout toast.
     // command.script already names the profile the finished mesh is stored in.
     uint32_t prep_timeout_ms = 0;
     const std::string script =
@@ -2777,7 +2801,8 @@ void MoonrakerAdvancedAPI::start_bed_mesh_calibrate(const BedMeshCommand& comman
                                       : kCalibrationTimeoutMs + prep_timeout_ms);
         },
         command.self_prepares ? kSelfPreparedCalibrationTimeoutMs
-                              : kCalibrationTimeoutMs + prep_timeout_ms);
+                              : kCalibrationTimeoutMs + prep_timeout_ms,
+        /*silent=*/true);
     collector->note_sent();
 }
 

@@ -145,7 +145,7 @@
            so it takes no height from the steps and stays put while they scroll. -->
       <ui_button name="btn_cancel_operation"
                  width="content" variant="danger" icon="stop" text="Cancel" style_min_height="#touch_target_min"
-                 style_max_height="#touch_target_min" style_pad_ver="#space_xxs">
+                 style_max_height="#touch_target_min" style_pad_ver="#space_xxs" first_touch="true">
         <bind_flag_if_eq subject="ams_sidebar_cancel_shown" flag="hidden" ref_value="0"/>
         <event_cb trigger="clicked" callback="ams_sidebar_cancel_clicked"/>
       </ui_button>

@@ -23,6 +23,7 @@
 #include "print_start_phase.h"
 #include "printer_state.h" // For enum definitions
 #include "state/subject_macros.h"
+#include "unit_conversions.h"
 
 #include <spdlog/spdlog.h>
 
@@ -1174,10 +1175,17 @@ void PrinterPrintState::publish_lifecycle_state() {
     // leave out.
     if (current == static_cast<int>(PrintState::Preparing) &&
         derived == static_cast<int>(PrintState::Printing)) {
+        eta_prep_end_ = {};
         eta_prep_end_.clock_s = lv_subject_get_int(&print_duration_);
-        eta_prep_end_.file_fraction = file_progress_fraction_;
+        eta_prep_end_.fraction = file_progress_fraction_;
+        // An M73 percent standing now may be a macro's, in a file that has none
+        // of its own. The byte position drives until M73 sends a new value.
+        if (slicer_progress_active_) {
+            slicer_progress_active_ = false;
+            commit_progress(helix::units::to_percent(std::max(reported_file_progress_, 0.0)));
+        }
         spdlog::debug("[PrinterPrintState] Preparation ended at print_duration={}s, file {:.4f}",
-                      eta_prep_end_.clock_s, eta_prep_end_.file_fraction);
+                      eta_prep_end_.clock_s, file_progress_fraction_);
     }
 
     if (current != derived) {

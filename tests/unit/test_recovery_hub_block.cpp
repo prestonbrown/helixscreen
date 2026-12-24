@@ -48,7 +48,7 @@ class HubMoverBackend : public helix::AmsBackendMock, public helix::ILaneMove {
     }
 
     helix::AmsError move_lane(int slot_index, float distance_mm,
-                              std::function<void()> on_done) override {
+                              std::function<void(bool)> on_done) override {
         moves.emplace_back(slot_index, distance_mm);
         pending_done = std::move(on_done);
         return helix::AmsErrorHelper::success();
@@ -72,7 +72,7 @@ class HubMoverBackend : public helix::AmsBackendMock, public helix::ILaneMove {
         REQUIRE(pending_done);
         auto done = std::move(pending_done);
         pending_done = nullptr;
-        done();
+        done(true);
         helix::ui::UpdateQueue::instance().drain();
     }
 
@@ -81,7 +81,7 @@ class HubMoverBackend : public helix::AmsBackendMock, public helix::ILaneMove {
     int loaded_lane = -1;
     mutable int read_lane = -1;
     std::vector<std::pair<int, float>> moves;
-    std::function<void()> pending_done;
+    std::function<void(bool)> pending_done;
 };
 
 helix::RecoveryAction load_action() {

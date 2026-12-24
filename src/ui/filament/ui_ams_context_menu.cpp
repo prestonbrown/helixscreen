@@ -6,6 +6,7 @@
 #include "ui_ams_detail.h"
 #include "ui_ams_edit_follow_up.h"
 #include "ui_ams_edit_overlay.h"
+#include "ui_ams_lane_feed_modal.h"
 #include "ui_ams_sidebar.h"
 #include "ui_ams_slot.h"
 #include "ui_button.h"
@@ -19,6 +20,7 @@
 #include "ams_bypass_policy.h"
 #include "ams_gate_selector.h"
 #include "ams_lane_faults.h"
+#include "ams_lane_move.h"
 #include "ams_lane_nouns.h"
 #include "ams_lane_recovery.h"
 #include "ams_state.h"
@@ -73,6 +75,7 @@ HELIX_PSRAM_BSS helix::Subject AmsContextMenu::slot_tools_subject_;
 HELIX_PSRAM_BSS helix::Subject AmsContextMenu::slot_tools_visible_subject_;
 HELIX_PSRAM_BSS char AmsContextMenu::slot_tools_buf_[128];
 HELIX_PSRAM_BSS helix::Subject AmsContextMenu::slot_preload_subject_;
+HELIX_PSRAM_BSS helix::Subject AmsContextMenu::slot_feed_subject_;
 HELIX_PSRAM_BSS helix::Subject AmsContextMenu::slot_load_hint_subject_;
 HELIX_PSRAM_BSS helix::Subject AmsContextMenu::slot_load_hint_visible_subject_;
 HELIX_PSRAM_BSS char AmsContextMenu::slot_load_hint_buf_[192];
@@ -119,6 +122,7 @@ void AmsContextMenu::init_subjects() {
         UI_MANAGED_SUBJECT_INT(slot_tools_visible_subject_, 0, "ams_slot_tools_visible",
                                s_subjects);
         UI_MANAGED_SUBJECT_INT(slot_preload_subject_, 0, "ams_slot_preload", s_subjects);
+        UI_MANAGED_SUBJECT_INT(slot_feed_subject_, 0, "ams_slot_feed", s_subjects);
         UI_MANAGED_SUBJECT_STRING(slot_load_hint_subject_, slot_load_hint_buf_, "",
                                   "ams_slot_load_hint", s_subjects);
         UI_MANAGED_SUBJECT_INT(slot_load_hint_visible_subject_, 0, "ams_slot_load_hint_visible",
@@ -273,6 +277,7 @@ void AmsContextMenu::on_created(lv_obj_t* menu_obj) {
     // Hidden until the lane path below says otherwise; the external spool
     // has no gate to preload and no fault of its own.
     lv_subject_set_int(&slot_preload_subject_, 0);
+    lv_subject_set_int(&slot_feed_subject_, 0);
     lv_subject_set_int(&slot_clear_error_subject_, 0);
     lv_subject_set_int(&slot_mark_available_subject_, 0);
     // Rows only one of the two modes offers start hidden; each mode below
@@ -445,10 +450,21 @@ void AmsContextMenu::on_created(lv_obj_t* menu_obj) {
     // comes first; otherwise the backend's, only when it has something
     // actionable to say - "nothing is loaded" is not worth a line, because
     // there is visibly nothing to unload.
+    // An empty lane on a unit with no prep sensor never notices a spool inserted by
+    // hand: its drive has to turn the filament to the load sensor. A capability
+    // question, never a unit-type name.
+    const ILaneMove* const mover = backend_ ? backend_->as<ILaneMove>() : nullptr;
+    const auto feed_row = helix::ui::AmsLaneFeedModal::menu_row(
+        mover && mover->lane_hand_feedable(slot_index), ops.presence, system_busy, print_blocks_op);
     std::string load_hint = acts.load.reason;
     if (load_hint.empty() && !ops.can_load && !ops.is_loaded && !system_busy &&
         !print_blocks_load && !ops.presence.value_or(true)) {
         load_hint = lv_tr("Empty: insert filament to load");
+    }
+    // Inserting does nothing on a lane with no prep sensor; the Feed row is the way in.
+    if (feed_row != helix::ui::AmsLaneFeedModal::MenuRow::Hidden &&
+        load_hint == lv_tr("Empty: insert filament to load")) {
+        load_hint = lv_tr("Empty: feed filament to load");
     }
     std::string unload_hint;
     if (unload_withdrawn) {
@@ -504,6 +520,8 @@ void AmsContextMenu::on_created(lv_obj_t* menu_obj) {
             system_busy || print_blocks_op || backend_->is_filament_loaded();
         lv_subject_set_int(&slot_preload_subject_, preload_blocked ? 1 : 2);
     }
+
+    lv_subject_set_int(&slot_feed_subject_, static_cast<int>(feed_row));
 
     // Bookkeeping only, so no print gate: the error dialog's dismissal sends the
     // same clear mid-pause.
@@ -693,6 +711,11 @@ void AmsContextMenu::handle_clear_fault() {
 void AmsContextMenu::handle_mark_available() {
     spdlog::info("[AmsContextMenu] Mark available requested for slot {}", get_item_index());
     dispatch_ams_action(MenuAction::MARK_AVAILABLE);
+}
+
+void AmsContextMenu::handle_feed_filament() {
+    spdlog::info("[AmsContextMenu] Feed filament requested for slot {}", get_item_index());
+    dispatch_ams_action(MenuAction::FEED_FILAMENT);
 }
 
 void AmsContextMenu::handle_preload() {
@@ -901,6 +924,7 @@ void AmsContextMenu::register_callbacks() {
         {"ams_context_load_measured_cb", on_load_measured_cb},
         {"ams_context_eject_cb", on_eject_cb},
         {"ams_context_preload_cb", on_preload_cb},
+        {"ams_context_feed_filament_cb", on_feed_filament_cb},
         {"ams_context_mount_cb", on_mount_cb},
         {"ams_context_park_cb", on_park_cb},
         {"ams_context_pa_cal_cb", on_pa_cal_cb},
@@ -996,6 +1020,13 @@ void AmsContextMenu::on_preload_cb(lv_event_t* /*e*/) {
     auto* self = get_active_instance();
     if (self) {
         self->handle_preload();
+    }
+}
+
+void AmsContextMenu::on_feed_filament_cb(lv_event_t* /*e*/) {
+    auto* self = get_active_instance();
+    if (self) {
+        self->handle_feed_filament();
     }
 }
 
@@ -1117,7 +1148,7 @@ void dispatch_slot_menu_action(const SlotMenuHost& host, AmsContextMenu::MenuAct
     using MenuAction = AmsContextMenu::MenuAction;
 
     // EJECT / RECOVER_POSITION / CHECK_GATE / PRELOAD / LOAD_MEASURED / CLEAR_SPOOL /
-    // CLEAR_FAULT / MARK_AVAILABLE are
+    // CLEAR_FAULT / MARK_AVAILABLE / FEED_FILAMENT are
     // pure backend calls; see ams_dispatch_backend_action().
     if (ams_dispatch_backend_action(
             action, slot, host.path_canvas ? host.path_canvas() : nullptr, [host](int s) {

@@ -1571,6 +1571,9 @@
         "bind_text": {
           "type": "string"
         },
+        "first_touch": {
+          "type": "bool"
+        },
         "bind_text-fmt": {
           "type": "string"
         },

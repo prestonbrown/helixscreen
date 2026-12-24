@@ -497,6 +497,7 @@
   <translation tag="Another extruder found. Is it a tool?" ko="다른 익스트루더가 감지되었습니다. 툴헤드인가요?"/>
   <translation tag="Another filament is already in the toolhead, so the Box will not feed {}." ko="다른 필라멘트가 이미 툴헤드에 있어 Box가 {}을(를) 공급하지 않습니다."/>
   <translation tag="Another filament operation is heating the nozzle." ko="다른 필라멘트 작업에서 노즐을 가열하고 있습니다."/>
+  <translation tag="Another lane is loaded. Feed in steps of 20 mm or less." ko="다른 레인이 로드되어 있습니다. 20 mm 이하 단계로 공급하세요."/>
   <translation tag="Another print is in progress." ko="다른 출력이 진행 중입니다."/>
   <translation tag="Another tool was selected." ko="다른 툴이 선택되었습니다."/>
   <translation tag="Another toolhead is active" ko="다른 툴헤드가 활성화되어 있습니다"/>
@@ -1013,6 +1014,7 @@
   <translation tag="Change printer settings through Moonraker, including uploading, rewriting and deleting files in the printer&apos;s config folder." ko="Moonraker를 통해 프린터 설정 폴더의 파일 업로드, 수정 및 삭제를 포함한 프린터 설정을 변경합니다."/>
   <translation tag="Change the name or the linked spool in Spoolman." ko="Spoolman에서 이름 또는 연결된 스풀을 변경하세요."/>
   <translation tag="Change tool" ko="툴 교체"/>
+  <translation tag="Changed for now, but the choice could not be saved and may not last" ko="지금은 변경되었지만 선택을 저장하지 못해 유지되지 않을 수 있습니다"/>
   <translation tag="Changes apply immediately. Adjust during print for tuning." ko="변경 사항이 즉시 적용됩니다. 튜닝하려면 출력 중에 조절하세요."/>
   <translation tag="Changes are temporary and reset on printer reboot" ko="변경 사항은 임시로 적용되며 프린터 재부팅 시 초기화됩니다"/>
   <translation tag="Changes printer.cfg and restarts Klipper first" ko="먼저 printer.cfg를 수정하고 Klipper를 재시작합니다"/>
@@ -1476,6 +1478,9 @@
   <translation tag="Creality CFS" ko="Creality CFS"/>
   <translation tag="Creality K1" ko="Creality K1"/>
   <translation tag="Creality K2 Plus" ko="Creality K2 Plus"/>
+  <translation tag="Creality Print and Cloud" ko="Creality Print 및 Cloud"/>
+  <translation tag="Creality&apos;s services did not start" ko="Creality 서비스가 시작되지 않았습니다"/>
+  <translation tag="Creality&apos;s services did not stop" ko="Creality 서비스가 중지되지 않았습니다"/>
   <translation tag="Create New Filament" ko="새 필라멘트 만들기"/>
   <translation tag="Create New Vendor" ko="새 제조사 만들기"/>
   <translation tag="Create Spool" ko="스풀 만들기"/>
@@ -1762,6 +1767,7 @@
   <translation tag="Emergency stop pressed" ko="비상 정지 눌림"/>
   <translation tag="Empty" ko="비어 있음"/>
   <translation tag="Empty slots disable the associated functionality" ko="빈 슬롯은 해당 기능을 비활성화합니다"/>
+  <translation tag="Empty: feed filament to load" ko="비어 있음: 로드하려면 필라멘트를 공급하세요"/>
   <translation tag="Empty: insert filament to load" ko="비어 있음: 로드하려면 필라멘트를 넣으세요"/>
   <translation tag="Enable" ko="활성화"/>
   <translation tag="Enable Brush Wipe" ko="브러시 닦기 활성화"/>
@@ -2100,6 +2106,7 @@
   <translation tag="Features: " ko="기능: "/>
   <translation tag="Feed" ko="공급"/>
   <translation tag="Feed Assist" ko="공급 보조"/>
+  <translation tag="Feed Filament" ko="필라멘트 공급"/>
   <translation tag="Feed assist and bypass macros" ko="공급 보조 및 바이패스 매크로"/>
   <translation tag="Feed assist and debug tools" ko="공급 보조 및 디버그 도구"/>
   <translation tag="Feed failed" ko="공급 실패"/>
@@ -3119,6 +3126,8 @@
   <translation tag="Load not sent: the printer reported an error while it waited" ko="로드 명령 전송 안 됨: 대기 중 프린터에서 오류가 보고되었습니다"/>
   <translation tag="Load or unload filament." ko="필라멘트를 로드하거나 언로드합니다."/>
   <translation tag="Load or unload in shorter steps, or raise max_extrude_only_distance in the extruder section. Check that the slicer and the start G-code agree on relative or absolute extrusion." ko="더 짧은 단위로 로드 또는 언로드하거나 extruder 섹션의 max_extrude_only_distance 값을 높이세요. 슬라이서와 시작 G-code의 상대/절대 압출 설정이 일치하는지 확인하세요."/>
+  <translation tag="Load sensor: clear" ko="로드 센서: 감지 안 됨"/>
+  <translation tag="Load sensor: filament" ko="로드 센서: 필라멘트 감지"/>
   <translation tag="Load stopped" ko="로드 중지됨"/>
   <translation tag="Load the head again. If it fails again, unload it, cut the filament end square and load it once more." ko="헤드를 다시 로드하세요. 계속 실패하면 언로드한 뒤 필라멘트 끝을 직각으로 자르고 다시 로드하세요."/>
   <translation tag="Load the lane to the nozzle" ko="레인에서 노즐까지 필라멘트 로드"/>
@@ -3472,6 +3481,7 @@
   <translation tag="Name:" ko="이름:"/>
   <translation tag="Named actions in the LED Controls widget. Not shown under LED selection." ko="LED 제어 위젯에 표시되는 지정 동작입니다. LED 선택 목록에는 표시되지 않습니다."/>
   <translation tag="Naming the part fan lets MPC account for its cooling. Klipper restarts, then this heater is calibrated. That takes several minutes at temperature." ko="파트 쿨링 팬을 지정하면 MPC가 팬의 냉각 효과를 반영할 수 있습니다. Klipper가 재시작된 후 목표 온도에서 몇 분간 히터 보정이 진행됩니다."/>
+  <translation tag="Needed for Creality Print and the Creality Cloud app. Uses about 25 MB of memory." ko="Creality Print와 Creality Cloud 앱에 필요합니다. 메모리를 약 25 MB 사용합니다."/>
   <translation tag="Needed for Web Setup, and for control when required" ko="웹 설정 및 필요 시 원격 제어에 사용됩니다"/>
   <translation tag="Needs a bigger tile" ko="더 큰 타일이 필요합니다"/>
   <translation tag="Needs a newer Moonraker to hold uploads." ko="업로드를 보류하려면 최신 버전의 Moonraker가 필요합니다."/>
@@ -3738,6 +3748,7 @@
   <translation tag="Not undone: the printer changed since that save." ko="실행 취소 불가: 해당 저장 이후 프린터 상태가 변경되었습니다."/>
   <translation tag="Not undone: {}" ko="실행 취소 불가: {}"/>
   <translation tag="Not while printing" ko="출력 중에는 불가"/>
+  <translation tag="Not while printing: starting or stopping Creality&apos;s services could disturb the print" ko="출력 중에는 변경할 수 없습니다: Creality 서비스를 시작하거나 중지하면 출력에 영향을 줄 수 있습니다"/>
   <translation tag="Not yet available on this display" ko="이 디스플레이에서는 아직 사용할 수 없음"/>
   <translation tag="Not yet calibrated" ko="아직 보정되지 않음"/>
   <translation tag="Note where the left side looks best and where the front looks best. When they match, that height is the answer." ko="왼쪽 면과 전면이 각각 가장 깔끔한 높이를 확인하세요. 두 높이가 일치하는 지점이 최적 값입니다."/>
@@ -4394,6 +4405,7 @@
   <translation tag="Push the cleaning filament into the extruder until it stops, then tap Extrude." ko="클리닝 필라멘트가 멈출 때까지 익스트루더 안으로 밀어 넣은 후 압출을 누르세요."/>
   <translation tag="Push the filament into the extruder until it stops. It is gripped automatically, or tap Extrude." ko="필라멘트가 멈출 때까지 익스트루더 안으로 밀어 넣으세요. 자동으로 물리거나 압출을 눌러 공급할 수 있습니다."/>
   <translation tag="Push the filament into the head until the extruder grabs it, then try again." ko="익스트루더가 필라멘트를 물릴 때까지 헤드 안으로 밀어 넣은 후 다시 시도하세요."/>
+  <translation tag="Push the filament into the lane, then feed until the load sensor reads it." ko="필라멘트를 레인에 밀어 넣은 다음 로드 센서가 감지할 때까지 공급하세요."/>
   <translation tag="Push the filament into {} until the feeder grabs it, cut its end clean and check that the slot&apos;s sensor is not stuck, then try again." ko="피더가 물릴 때까지 {}에 필라멘트를 밀어 넣고 끝부분을 깔끔하게 자른 뒤 슬롯 센서가 고착되지 않았는지 확인하고 다시 시도하세요."/>
   <translation tag="Put it in:" ko="넣을 위치:"/>
   <translation tag="Put the build plate back on the bed." ko="빌드 플레이트를 베드 위에 다시 올려놓으세요."/>
@@ -5344,6 +5356,7 @@
   <translation tag="Start the calibration again from the screen." ko="화면에서 보정을 다시 시작하세요."/>
   <translation tag="Started" ko="시작됨"/>
   <translation tag="Starting" ko="시작 중"/>
+  <translation tag="Starting Creality&apos;s services..." ko="Creality 서비스 시작 중..."/>
   <translation tag="Starting Print..." ko="출력 시작 중..."/>
   <translation tag="Starting download..." ko="다운로드 시작 중..."/>
   <translation tag="Starting nozzle clean..." ko="노즐 청소 시작 중..."/>
@@ -5417,6 +5430,7 @@
   <translation tag="Stopped between Spool and Lane" ko="스풀과 레인 사이에서 정지됨"/>
   <translation tag="Stopped drying %s" ko="%s 건조 중지됨"/>
   <translation tag="Stopped. Restart Moonraker to start it again." ko="중지되었습니다. 다시 시작하려면 Moonraker를 재시작하세요."/>
+  <translation tag="Stopping Creality&apos;s services..." ko="Creality 서비스 중지 중..."/>
   <translation tag="Stopping after the current test line." ko="현재 테스트 라인을 마친 후 중지합니다."/>
   <translation tag="Stopping once the printer finishes starting" ko="프린터 시작이 완료되면 중지합니다"/>
   <translation tag="Stopping restarted the printer, so nothing can be saved" ko="중지 과정에서 프린터가 재시작되어 아무것도 저장할 수 없습니다"/>
@@ -5609,6 +5623,7 @@
   <translation tag="That turn didn&apos;t register yet. Tighten {0} one more full turn." ko="조절량이 아직 감지되지 않았습니다. {0}을(를) 한 바퀴 더 조이세요."/>
   <translation tag="That was a big change. Measure again to check it." ko="변화가 큽니다. 다시 측정하여 확인하세요."/>
   <translation tag="That was a big change. Run it again to check it." ko="변화가 큽니다. 다시 실행하여 확인하세요."/>
+  <translation tag="That would pass the 600 mm feed limit. Retract, or use a shorter step." ko="이 단계는 공급 한도 600 mm를 초과합니다. 리트랙트하거나 더 짧은 단계를 선택하세요."/>
   <translation tag="The ACE pushes the loaded filament along with the extruder. The driver turns Feed Assist on after a load" ko="ACE가 익스트루더와 함께 로드된 필라멘트를 밀어줍니다. 로드 완료 후 드라이버가 공급 보조(Feed Assist)를 켭니다"/>
   <translation tag="The ACE state can&apos;t be read." ko="ACE 상태를 읽을 수 없습니다."/>
   <translation tag="The BLTouch pin did not report the state the firmware expected: a bent or stuck pin, a self-test fault (blinking red), loose wiring, or a clone that needs its touch-mode options." ko="BLTouch 핀이 펌웨어에서 예상한 상태를 보고하지 않았습니다. 핀 휨 또는 고착, 자가 진단 오류(빨간색 점멸), 배선 풀림 또는 호환(클론) 제품의 터치 모드 옵션 설정이 필요한지 확인하세요."/>
@@ -5825,6 +5840,7 @@
   <translation tag="The load cell read {1} g on the bed: the nozzle hit the print or a part came loose. During a print the firmware stops the printer." ko="베드 로드셀에서 {1} g이 측정되었습니다: 노즐이 출력물과 충돌했거나 파트가 떨어졌습니다. 출력 중에는 펌웨어가 프린터를 정지시킵니다."/>
   <translation tag="The load cell would not zero" ko="로드셀 영점 조정이 완료되지 않았습니다"/>
   <translation tag="The load failed without a more specific reason." ko="상세 사유 없이 로드에 실패했습니다."/>
+  <translation tag="The load sensor reads the filament. Load it, or retract to back it out." ko="로드 센서가 필라멘트를 감지했습니다. 로드하거나 리트랙트하여 빼내세요."/>
   <translation tag="The loaded slot is not known yet" ko="현재 로드된 슬롯이 아직 확인되지 않았습니다"/>
   <translation tag="The loaded spool is {}, but this file was sliced for {}. Filled filament runs at a lower flow rate and needs a hardened nozzle." ko="현재 로드된 스풀은 {0}이지만 이 파일은 {1}용으로 슬라이싱되었습니다. 충진재 함유(Filled) 필라멘트는 유량을 낮춰야 하며 경화 노즐이 필요합니다."/>
   <translation tag="The lowest strip you can pick: the one before you backed off." ko="선택할 수 있는 가장 낮은 스트립: 중단하기 직전의 스트립입니다."/>

@@ -164,8 +164,10 @@ exit 0
 """
 
 
-# The host's jobpool shim stays out of a fixture's stub make.
-ENV = {**os.environ, "JOBPOOL": "0"}
+# A run here shares no job budget with whoever started pytest: not the host's jobpool shim, and not
+# the jobserver of a make above it, whose slots a busy host may never free.
+ENV = {**{k: v for k, v in os.environ.items() if k not in ("MAKEFLAGS", "MFLAGS", "MAKELEVEL")},
+       "JOBPOOL": "0"}
 
 
 def _git(work, *args):

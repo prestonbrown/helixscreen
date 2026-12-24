@@ -86,7 +86,10 @@ struct MoonrakerClientMock::Impl::AfcRig {
         int bed_temp = 0;      ///< 0 = none
         int fault = 0; ///< 1 = ran out at its prep sensor, 2 = short of its load sensor, 3 = of
                        ///< the toolhead's post-gear
-        bool staged = true;      ///< present filament reaches the load sensor at the hub inlet
+        bool staged = true; ///< present filament reaches the load sensor at the hub inlet
+        /// How far LANE_MOVE has fed an empty lane of a unit with no prep switch. The load
+        /// sensor reads filament once it reaches kFeedToLoadSensorMm.
+        double fed_mm = 0.0;
         std::string status_word; ///< AFC's lane status while a scenario sets it; "" = derived
     };
     mutable std::mutex afc_mutex_;

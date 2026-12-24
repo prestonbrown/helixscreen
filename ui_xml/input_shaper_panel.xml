@@ -178,7 +178,8 @@
                         long_mode="wrap"/>
           </lv_obj>
           <ui_button name="btn_abort"
-                     height="#button_height_sm" icon="alert_octagon" text="Stop" variant="danger" solid="true">
+                     height="#button_height_sm" icon="alert_octagon" text="Stop" variant="danger" solid="true"
+                     first_touch="true">
             <event_cb trigger="clicked" callback="input_shaper_cancel_cb"/>
           </ui_button>
         </lv_obj>
