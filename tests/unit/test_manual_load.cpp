@@ -437,20 +437,23 @@ TEST_CASE_METHOD(ManualLoadFixture, "load_is_by_hand: no filament system, no loa
 
     // QIDI's M604 starts a wizard: a printing job refuses the load before the macro heats.
     discover({"extruder", "gcode_macro M604"});
-    for (const char* wire : {"printing", "paused"}) {
-        // execute_filament_load() reads the app's printer state.
-        get_printer_state().update_from_status({{"print_stats", {{"state", wire}}}});
-        drain();
+    // execute_filament_load() reads the app's printer state.
+    if (!get_printer_state().are_subjects_initialized()) {
+        get_printer_state().init_subjects(false);
+    }
+    for (const PrintState job : {PrintState::Printing, PrintState::Paused}) {
+        lv_subject_set_int(get_printer_state().print_state().get_print_lifecycle_subject(),
+                           static_cast<int>(job));
         api->sent.clear();
         helix::ui::FilamentOpSurface surface;
         surface.log_tag = "[Test]";
         helix::ui::execute_filament_load(nullptr, -1, surface);
         drain();
-        CHECK(api->sent.size() == (std::string(wire) == "paused" ? 1u : 0u));
+        CHECK(api->sent.size() == (job == PrintState::Paused ? 1u : 0u));
         CHECK(count("SET_HEATER_TEMPERATURE") == 0);
     }
-    get_printer_state().update_from_status({{"print_stats", {{"state", "standby"}}}});
-    drain();
+    lv_subject_set_int(get_printer_state().print_state().get_print_lifecycle_subject(),
+                       static_cast<int>(PrintState::Idle));
 }
 
 // When the "pull the filament out" prompt speaks after an unload with no lane to retract into. Two
