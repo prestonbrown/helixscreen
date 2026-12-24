@@ -1745,18 +1745,31 @@ draft and the backend half below.
 one page at a time. The `ams_edit_page` int subject picks the page (the `kPage*`
 constants), and every page is a child of `overlay_content` in
 `ui_xml/ams_edit_overlay.xml` hidden by a `bind_flag_if_not_eq` on that subject, so a
-page switch is a subject write and nothing is rebuilt. A second subject,
-`ams_edit_mode`, says whose spool the pages describe: `kModeEdit` while it is the one in
-the lane, `kModeAssign` while it is one going in. Colors open `ColorPickerPage` over the
+page switch is a subject write and nothing is rebuilt. Colors open `ColorPickerPage` over the
 overlay (`COLOR_SWATCHES.md` § "The color picker"). The overlay is a destination
-(`is_destination()`): full width, never a modal. There is no Save button: each confirmed
-change writes to the printer at once and the editor stays open (§ "Saving"). The save
-rule for the whole app is in `UI_CONTRIBUTOR_GUIDE.md` § "When a change saves".
+(`is_destination()`): full width, never a modal.
+
+What the editor does is decided by a model with no widgets, `SpoolEditor`
+(`include/spool_editor.h#step`): each tap, printer read and save outcome is an `EditorEvent`,
+and `step()` returns the effects (ask, toast, submit, close) the overlay carries out. Its
+states (`EditorScreen`):
+
+- **Empty**: the holder records nothing; the empty page.
+- **Showing**: the holder's spool, unedited; the summary.
+- **Editing**: a draft (any changed field, or a new spool going in). The footer's note says
+  "Changes not saved", **Save** lights once `save_block()` allows it, and Back or another
+  lane asks **Discard changes?**.
+- **Saving**: one change in flight; the form is locked.
+
+Edits stay on the draft until **Save**, which sends them as one change (§ "Saving"). The
+footer holds the draft note, the Add to Spoolman and Print label checkboxes, the save line,
+and the page's actions (Remove, Change Spool, New Spool, Save). The save rule for the whole
+app is in `UI_CONTRIBUTOR_GUIDE.md` § "When a change saves".
 
 | Page | `kPage*` | What it holds | Reached from |
 |------|----------|---------------|--------------|
 | Summary | `kPageSummary` (0) | The lane strip, the Filament, Color and Remaining fields, the temperatures, Slot Settings and Add to Spoolman rows, Clear and My Spools | Opening a lane that holds a spool; Back from a panel or Lane Settings |
-| Empty lane | `kPageEmpty` (1) | What the lane last held, **Same Filament, New Spool**, **Choose a Different Spool**, Clear Lane | Opening an empty lane; a clear that took |
+| Empty lane | `kPageEmpty` (1) | What the lane last held, **Same Filament, New Spool**, **Choose a Different Spool**, Clear Spool | Opening an empty lane; a clear that took |
 | New Spool list | `kPageList` (2) | The user's spools with **Use**, then **Not Listed? Add New Spool** | The summary's **My Spools**, **Choose a Different Spool**, the lane menu's **Select Spool** |
 | Filament form | `kPageFilament` (3) | Brand, Product or Material, Color, Temps, and while adding the spool tiles and the Add to Spoolman checkbox | **Not Listed? Add New Spool** |
 | Lane Settings | `kPageLane` (4) | **Feeds Tool**, **Runout Backup**, the runout sentence | The summary's Lane Settings row |
@@ -1766,7 +1779,7 @@ rule for the whole app is in `UI_CONTRIBUTOR_GUIDE.md` § "When a change saves".
 **Which page opens.** `show_for_place()` resets every per-session field, then asks
 `helix::spool_assign::screen_for_lane()` (`include/spool_assign.h#screen_for_lane`): a
 lane its status reports holding filament (available, loaded, from the buffer, blocked;
-`slot_status_reports_filament()`) opens on the summary in `kModeEdit`, recorded or not,
+`slot_status_reports_filament()`) opens on the summary, recorded or not,
 so a tagless spool is described there rather than on the empty page. A lane whose status
 is unknown opens on the summary when it records a spool (a Spoolman link or a material)
 and on the empty page when it records nothing. A lane its sensor reports empty opens on
@@ -1828,9 +1841,14 @@ the load on Lane 2 finishes.", `save_wait_reason()`, else "Saving..."), or why i
 
 #### Saving
 
-Each confirmed change writes at once: a panel's Confirm, a keypad's Set or preset, the
-color page closing, Slot Settings closing. There is no Save button and no unsaved-changes
-prompt.
+A panel's pick, a keypad's Set or preset, the color page and Slot Settings all edit the
+draft; **Save** sends it (`handle_save()`, `include/spool_editor.h#save_op`: Edit while the
+holder still records the draft's spool, else Take or Untracked to put it back). A printer read
+under a draft keeps it (`src/ui/filament/spool_editor.cpp#read`): a weight tick or a record change elsewhere
+moves the untouched fields; a spool pulled, run out or loaded keeps the draft, and Save puts
+it back; another spool in the holder drops it with a toast. A linked spool its holder no
+longer records cannot take record edits through a put-back (`SaveBlock::LeftLane`): Save
+stays off and the note says so.
 
 `change_from_form()` fills one `SpoolChange` (`include/spool_change.h#SpoolChange`): the
 lane, external spool or target; what it held and which spool it was linked to as the user
@@ -1902,8 +1920,8 @@ Brands in the left column, the chosen brand's catalog products in the right one,
 last (the brand with no catalog product, keeping the material). Brands on the printer's
 lanes and in the favorites lead; the rest follow alphabetically. A lane nobody described
 starts with nothing picked, a described one with its brand and product marked.
-**Confirm** is disabled until a product (or Other) is picked, then saves and returns to
-the summary (`confirm_brand_panel()`). Each tap logs the lane, brand, product and
+One tap on a product (or Other) puts it on the draft and returns to the summary
+(`confirm_brand_panel()`); a second tap while the panel slides out does nothing. Each tap logs the lane, brand, product and
 material at info level.
 
 #### The empty page
@@ -1918,13 +1936,10 @@ when the editor opened or the spool a clear on this page just took out
   `last_held_` with its Spoolman link and spool name dropped, saved through Spoolman's
   find-or-create (`LinkIntent::CreateAndRebind`) where Spoolman is set up and assigned to
   the lane alone where it is not.
-- **Edit Filament** (`handle_edit_filament()`) opens the summary in Edit mode for a lane
-  that holds no tracked spool, to set its material and color directly. The title reads
-  "{} has no filament type set" instead of "is empty" while the lane's sensor reports
-  filament. A lane described or given a spool from elsewhere moves the page to the summary
-  (`described_under_empty_page()`).
+- **New Spool** starts a draft of a spool going in, to set its material and color directly.
+  A lane described or given a spool from elsewhere moves the page to the summary.
 - **Choose a Different Spool** opens the New Spool list.
-- **Clear Lane** is here too, for a lane that ran out and still carries its record or
+- **Clear Spool** is here too, for a lane that ran out and still carries its record or
   Spoolman link.
 
 #### The New Spool list
@@ -2154,17 +2169,16 @@ pre-checked when the lane's sensor reads empty or the spool has less than
 
 The archive is a PATCH of `archived: true` in Spoolman, or the registry's own archive call; a
 failure toasts "Couldn't archive the spool" and leaves the clear standing. After a clear the
-editor stays open on the empty page in `kModeAssign`, remembering the spool that came out,
+editor stays open on the empty page, remembering the spool that came out,
 so **Same Filament, New Spool** puts in a fresh one.
 
 #### Add to Spoolman
 
-On an untracked lane the summary's **Add to Spoolman** (`handle_link_to_spoolman()`) files
-the spool as the lane holds it, held Filament edits included: the same find-or-create
-(`LinkIntent::CreateAndRebind`) the Add New Spool path runs, with `keep_editor` set so
-the editor stays on the summary, now linked. A lane missing the brand, material or color
+A new spool's draft carries an **Add to Spoolman** checkbox in the footer where Spoolman is
+set up; ticked, Save files it there (`save_new_spool()`, `SpoolOp::CreateSpoolman`) with the
+find-or-create (`LinkIntent::CreateAndRebind`) and puts it in the lane. A draft missing the brand, material or color
 Spoolman needs says so in a toast ("Spoolman needs a brand for this filament.",
-`missing_filament_message()`) and the summary keeps its rows. When Spoolman already has
+`missing_filament_message()`) and the draft stays. When Spoolman already has
 a filament of that brand in a close color, the save asks **Use existing filament?**
 (`offer_similar_filament()`): **Use existing** or **Add new**.
 
@@ -2203,10 +2217,9 @@ find-or-create a filament and repoint the spool, never editing the shared filame
 or **Unlink, keep on this slot** (the logistics fields are dropped with the link). The
 Details fields (price, location, lot, notes) PATCH the spool the slot names, and only once
 that spool's record has landed: a QR scan blanks them until the new record arrives, and a
-late record for a spool the slot no longer names is dropped. A QR scan (**Scan Label**) stages the
-scanned spool in `kModeEdit` for review (`apply_scanned_spool()`), and a scan from the
-empty page or the New Spool list moves to the summary; on a spool already on the lane the
-scan is saved at once, like a confirm.
+late record for a spool the slot no longer names is dropped. A QR scan (**Scan Label**) puts
+the scanned spool in the holder (`apply_scanned_spool()`), like a pick from the list; over a
+draft it is refused until the draft is saved or discarded.
 
 On a backend whose firmware owns lane identity
 (`BackendTraits::firmware_owns_lane_identity`, CFS only) the box wins: when the linked

@@ -496,8 +496,8 @@
         <!-- A lane that ran out still holds its record or Spoolman link:
              clearing it (and archiving the spool) happens here. -->
         <ui_button name="btn_clear_empty"
-                   width="100%" height="#button_height" text="Clear Lane" variant="outline" style_border_color="#danger"
-                   style_text_color="#danger" hidden="true">
+                   width="100%" height="#button_height" text="Clear Spool" variant="outline"
+                   style_border_color="#danger" style_text_color="#danger" hidden="true">
           <bind_flag_if_eq subject="ams_edit_clear_visible" flag="hidden" ref_value="0"/>
           <bind_state_if cond="ams_edit_clear_blocked eq 1 or ams_edit_save_state eq 1" state="disabled"/>
           <event_cb trigger="clicked" callback="ams_edit_clear_spool_cb"/>
