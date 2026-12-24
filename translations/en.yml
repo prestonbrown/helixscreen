@@ -1054,6 +1054,7 @@ translations:
   : Change printer settings through Moonraker, including uploading, rewriting and deleting files in the printer's config folder.
   Change the name or the linked spool in Spoolman.: Change the name or the linked spool in Spoolman.
   Change tool: Change tool
+  Changed for now, but the choice could not be saved and may not last: Changed for now, but the choice could not be saved and may not last
   Changes apply immediately. Adjust during print for tuning.: Changes apply immediately. Adjust during print for tuning.
   Changes are temporary and reset on printer reboot: Changes are temporary and reset on printer reboot
   Changes printer.cfg and restarts Klipper first: Changes printer.cfg and restarts Klipper first
@@ -1581,6 +1582,9 @@ translations:
   Creality CFS: Creality CFS
   Creality K1: Creality K1
   Creality K2 Plus: Creality K2 Plus
+  Creality Print and Cloud: Creality Print and Cloud
+  Creality's services did not start: Creality's services did not start
+  Creality's services did not stop: Creality's services did not stop
   Create New Filament: Create New Filament
   Create New Vendor: Create New Vendor
   Create Spool: Create Spool
@@ -3581,6 +3585,7 @@ translations:
   Name, image and model: Name, image and model
   'Name:': 'Name:'
   Named actions in the LED Controls widget. Not shown under LED selection.: Named actions in the LED Controls widget. Not shown under LED selection.
+  Needed for Creality Print and the Creality Cloud app. Uses about 25 MB of memory.: Needed for Creality Print and the Creality Cloud app. Uses about 25 MB of memory.
   Needed for Web Setup, and for control when required: Needed for Web Setup, and for control when required
   ? Naming the part fan lets MPC account for its cooling. Klipper restarts, then this heater is calibrated. That takes several minutes at temperature.
   : Naming the part fan lets MPC account for its cooling. Klipper restarts, then this heater is calibrated. That takes several minutes at temperature.
@@ -3840,6 +3845,7 @@ translations:
   'Not undone: the printer changed since that save.': 'Not undone: the printer changed since that save.'
   'Not undone: {}': 'Not undone: {}'
   Not while printing: Not while printing
+  "Not while printing: starting or stopping Creality's services could disturb the print": "Not while printing: starting or stopping Creality's services could disturb the print"
   Not yet available on this display: Not yet available on this display
   Not yet calibrated: Not yet calibrated
   Note where the left side looks best and where the front looks best. When they match, that height is the answer.: Note where the left side looks best and where the front looks best. When they match, that height is the answer.
@@ -5472,6 +5478,7 @@ translations:
   Start the calibration again from the screen.: Start the calibration again from the screen.
   Started: Started
   Starting: Starting
+  Starting Creality's services...: Starting Creality's services...
   Starting Print...: Starting Print...
   Starting download...: Starting download...
   'Starting nozzle clean...': 'Starting nozzle clean...'
@@ -5545,6 +5552,7 @@ translations:
   Stopped between Lane and Hub: Stopped between Lane and Hub
   Stopped between Spool and Lane: Stopped between Spool and Lane
   Stopped drying %s: Stopped drying %s
+  Stopping Creality's services...: Stopping Creality's services...
   Stopping after the current test line.: Stopping after the current test line.
   Stopping once the printer finishes starting: Stopping once the printer finishes starting
   Stopping restarted the printer, so nothing can be saved: Stopping restarted the printer, so nothing can be saved

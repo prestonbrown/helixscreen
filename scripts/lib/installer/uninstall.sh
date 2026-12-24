@@ -215,6 +215,18 @@ reenable_disabled_services() {
                 ;;
         esac
     done < "$state_file"
+
+    # The init script just removed was ours: drop its entry so a reinstall that
+    # keeps this ledger does not read the missing script as the user turning
+    # it off (competing_uis.sh#resolve_k1_creality_backend).
+    if grep -qxF "sysv-created:${K1_CREALITY_BACKEND_INIT}" "$state_file" 2>/dev/null; then
+        _ru_tmp="${TMP_DIR:-/tmp}/ledger-backend.$$"
+        if grep -vxF "sysv-created:${K1_CREALITY_BACKEND_INIT}" "$state_file" > "$_ru_tmp" 2>/dev/null \
+           || [ ! -s "$_ru_tmp" ]; then
+            $(file_sudo "$state_file") tee "$state_file" < "$_ru_tmp" >/dev/null 2>&1 || true
+        fi
+        rm -f "$_ru_tmp"
+    fi
 }
 
 # Undo per-printer Klipper includes recorded at install time (#986).

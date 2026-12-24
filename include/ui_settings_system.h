@@ -26,6 +26,9 @@
 #include "core/static_panel_registry.h"
 #include "lvgl/lvgl.h"
 #include "overlay_base.h"
+#if !defined(HELIX_PLATFORM_ESP32)
+#include "ui_maker_settings_section.h"
+#endif
 
 namespace helix::settings {
 
@@ -51,6 +54,13 @@ class SystemSettingsOverlay : public OverlayBase {
 
     void register_callbacks() override;
 
+#if !defined(HELIX_PLATFORM_ESP32)
+    void init_subjects() override;
+    lv_obj_t* create(lv_obj_t* parent) override;
+    /// A kept tree reopens as it was closed: read the maker's switches again.
+    void on_activate() override;
+#endif
+
     /// The Performance row's action: open the Performance overlay.
     void open_performance();
 
@@ -58,8 +68,11 @@ class SystemSettingsOverlay : public OverlayBase {
     void handle_restart_helix_clicked();
     void handle_factory_reset_clicked();
     void perform_factory_reset();
-    void handle_restore_stock_screen_clicked();
-    void perform_restore_stock_screen();
+
+#if !defined(HELIX_PLATFORM_ESP32)
+    /// What this machine's maker offers. The K-Touch runs on no printer, so it has none.
+    MakerSettingsSection maker_settings_;
+#endif
 };
 
 inline SystemSettingsOverlay& get_system_settings_overlay() {

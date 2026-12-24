@@ -1049,6 +1049,7 @@ translations:
   : 'Ändert Druckereinstellungen über Moonraker, einschließlich Hochladen, Überschreiben und Löschen von Dateien im Konfigurationsordner des Druckers.'
   Change the name or the linked spool in Spoolman.: "Name oder verknüpfte Spule in Spoolman ändern."
   Change tool: Werkzeug wechseln
+  Changed for now, but the choice could not be saved and may not last: 'Vorerst geändert, aber die Auswahl konnte nicht gespeichert werden und bleibt eventuell nicht erhalten'
   Changes apply immediately. Adjust during print for tuning.: Änderungen werden sofort angewendet. Während des Drucks zur Feinabstimmung anpassen.
   Changes are temporary and reset on printer reboot: Änderungen sind temporär und werden beim Neustart des Druckers zurückgesetzt
   Changes printer.cfg and restarts Klipper first: Ändert zuerst printer.cfg und startet Klipper neu
@@ -1581,6 +1582,9 @@ translations:
   Creality CFS: Creality CFS
   Creality K1: Creality K1
   Creality K2 Plus: Creality K2 Plus
+  Creality Print and Cloud: 'Creality Print und Cloud'
+  Creality's services did not start: 'Die Creality-Dienste sind nicht gestartet'
+  Creality's services did not stop: 'Die Creality-Dienste wurden nicht gestoppt'
   Create New Filament: Neues Filament erstellen
   Create New Vendor: Neuen Hersteller erstellen
   Create Spool: Spule erstellen
@@ -3602,6 +3606,7 @@ translations:
   Name, image and model: Name, Bild und Modell
   'Name:': 'Name:'
   Named actions in the LED Controls widget. Not shown under LED selection.: Benannte Aktionen im LED-Steuerungs-Widget. Werden nicht unter LED-Auswahl angezeigt.
+  Needed for Creality Print and the Creality Cloud app. Uses about 25 MB of memory.: 'Nötig für Creality Print und die Creality-Cloud-App. Belegt etwa 25 MB Speicher.'
   Needed for Web Setup, and for control when required: 'Für Web Setup nötig, und für die Steuerung, wenn verlangt'
   ? Naming the part fan lets MPC account for its cooling. Klipper restarts, then this heater is calibrated. That takes several minutes at temperature.
   : 'Durch die Angabe des Bauteillüfters kann MPC dessen Kühlung berücksichtigen. Klipper startet neu, danach wird dieser Heizer kalibriert. Das dauert bei Temperatur mehrere Minuten.'
@@ -3863,6 +3868,7 @@ translations:
   'Not undone: the printer changed since that save.': 'Nicht rückgängig gemacht: Der Drucker hat sich seitdem geändert.'
   'Not undone: {}': 'Nicht rückgängig gemacht: {}'
   Not while printing: 'Nicht während des Drucks'
+  "Not while printing: starting or stopping Creality's services could disturb the print": 'Nicht während des Drucks: Das Starten oder Stoppen der Creality-Dienste könnte den Druck stören'
   Not yet available on this display: 'Auf diesem Display noch nicht verfügbar'
   Not yet calibrated: Noch nicht kalibriert
   Note where the left side looks best and where the front looks best. When they match, that height is the answer.: "Notiere, wo die linke Seite am besten aussieht und wo die Vorderseite am besten aussieht. Stimmen beide überein, ist diese Höhe die Antwort."
@@ -5500,6 +5506,7 @@ translations:
   Start the calibration again from the screen.: 'Kalibrierung erneut am Bildschirm starten.'
   Started: Gestartet
   Starting: 'Startet'
+  Starting Creality's services...: 'Creality-Dienste werden gestartet...'
   Starting Print...: Druck starten...
   Starting download...: Download wird gestartet...
   Starting nozzle clean...: Düsenreinigung starten...
@@ -5574,6 +5581,7 @@ translations:
   Stopped between Lane and Hub: Zwischen Spur und Hub gestoppt
   Stopped between Spool and Lane: Zwischen Spule und Spur gestoppt
   Stopped drying %s: 'Trocknen gestoppt: %s'
+  Stopping Creality's services...: 'Creality-Dienste werden gestoppt...'
   Stopping after the current test line.: 'Stoppt nach der aktuellen Testlinie.'
   Stopping once the printer finishes starting: Stopp, sobald der Drucker fertig gestartet ist
   Stopping restarted the printer, so nothing can be saved: Das Stoppen hat den Drucker neu gestartet, daher kann nichts gespeichert werden

@@ -2395,7 +2395,7 @@ The Snapmaker U1 restore-stock trigger file. The boot delegate the installer wri
 |----------|-------|
 | **Values** | A file path |
 | **Default** | `/home/lava/printer_data/config/helixscreen-restore-stock` (Moonraker's config root, so Mainsail and Fluidd can create it) |
-| **Files** | `scripts/snapmaker-u1-setup-autostart.sh` (step 4c delegate), `assets/config/platform/hooks-snapmaker-u1.sh` (export), `scripts/lib/installer/u1_stock_ui.sh` (`u1_restore_stock_ui`), `src/platform/u1_stock_screen.cpp` (`restore_stock_screen_offered`) |
+| **Files** | `scripts/snapmaker-u1-setup-autostart.sh` (step 4c delegate), `assets/config/platform/hooks-snapmaker-u1.sh` (export), `scripts/lib/installer/u1_stock_ui.sh` (`u1_restore_stock_ui`), `src/platform/u1_stock_screen.cpp` (`restore_stock_screen_offered`), `src/settings/maker_settings.cpp` (the Settings row) |
 
 Tests also set `HELIX_U1_RESTORE_LOG` and `HELIX_U1_ROOT` (a mock rootfs prefix for the delegate and `u1_restore_stock_ui`); boot runs with none of them set.
 

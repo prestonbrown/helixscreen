@@ -306,7 +306,7 @@ On Simple AF (`/usr/data/pellcorp` exists), the installer switches off GrumpyScr
 ls -la /etc/init.d/S99grumpyscreen
 ```
 
-Creality's background services keep running, so Creality Print can still reach the printer; only the stock screen is replaced. Restart with `/etc/init.d/S99helixscreen restart`.
+Creality's background services keep running unless you answered no when the installer asked, so Creality Print can still reach the printer. Restart with `/etc/init.d/S99helixscreen restart`.
 
 ### Other Printers
 

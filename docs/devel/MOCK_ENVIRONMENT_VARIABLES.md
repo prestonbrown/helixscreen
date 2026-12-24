@@ -490,6 +490,22 @@ The mock client connects over loopback, which always reads as same-host — this
 HELIX_MOCK_REMOTE_PRINTER=1 ./build/bin/helix-screen --test -vv
 ```
 
+### `HELIX_MOCK_MAKER_HOST`
+
+**Maker section:** Settings > System shows what a maker's firmware offers, as if HelixScreen ran on that board.
+
+| Property | Value |
+|----------|-------|
+| **Values** | A board key: `k1` (Creality) or `snapmaker-u1`; any other shows no section |
+| **Default** | unset (the real host, which offers nothing on a dev machine) |
+| **File** | `include/runtime_config.h` (`mock_maker_host()`); consumed in `src/settings/maker_settings.cpp#current_host` |
+
+Nothing on your machine changes: the K1 switch takes two seconds and keeps its state in memory, and Restore Stock Screen shows its message without rebooting.
+
+```bash
+HELIX_MOCK_MAKER_HOST=k1 ./build/bin/helix-screen --test -vv
+```
+
 ### `HELIX_MOCK_MOONRAKER_DOWN`
 
 **Dead Moonraker:** the mock never connects and leaves the outage as the real client's 60 s escalation does (`FAILED`), and the outage monitor reads "no Moonraker process, port refused, booted an hour ago". About 30 s after start the "Moonraker Isn't Running" prompt shows.

@@ -1211,6 +1211,7 @@ main() {
     detect_competing_uis
     detect_moonraker_integration "$platform"
     detect_kiauh
+    ask_k1_creality_backend
 
     confirm_point "$platform" "$version"
     apply_install
