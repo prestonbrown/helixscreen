@@ -541,6 +541,7 @@ TEST_CASE("the product picker: every query word on brand or product, one materia
     CHECK(row_visible("POLYM lite", "petg", "Polymaker", "PolyLite PETG", "PETG"));
     CHECK_FALSE(row_visible("polymaker pla", "", "Polymaker", "PolyLite PETG", "PETG"));
     CHECK_FALSE(row_visible("", "PLA", "Polymaker", "PolyLite PETG", "PETG"));
+    CHECK(row_visible("", "PLA", "Polymaker", "PolyLite PLA-CF", "PLA-CF"));
     CHECK(row_visible(" ", "", "Polymaker", "", ""));
     CHECK_FALSE(row_visible("", "PETG", "Polymaker", "", ""));
 }
