@@ -399,7 +399,8 @@
         <lv_obj name="temps_line"
                 width="100%" height="content" flex_flow="row" style_flex_cross_place="center" style_pad_all="0"
                 style_pad_gap="#space_xs" scrollable="false">
-          <bind_flag_if cond="ams_edit_dirty eq 1 and ui_breakpoint le 1" flag="hidden"/>
+          <bind_flag_if cond="ams_edit_dirty eq 1 and label_printer_configured eq 1 and ui_breakpoint le 1"
+                        flag="hidden"/>
           <text_small name="summary_temps"
                       bind_text="ams_edit_temp_text" long_mode="dots" style_text_color="#text_muted"/>
           <tag_badge subject="ams_edit_tag_temps"/>
@@ -412,9 +413,9 @@
                 width="100%" height="content" style_margin_top="#ams_edit_lane_gap" flex_flow="row"
                 style_flex_cross_place="start" style_pad_all="0" style_pad_gap="#space_sm" style_bg_opa="0"
                 style_border_width="0" scrollable="false" clickable="false">
-          <!-- On the small screens a draft's note and checkboxes take the foot of the page, and
-               these rows give way to them; they return after Save. -->
-          <bind_flag_if cond="((ams_edit_lane_visible eq 0 or (ams_edit_lane_tap ne 1 and ams_edit_runout_stated eq 0)) and (ams_edit_is_managed eq 0 or ams_edit_adding eq 1)) or (ams_edit_dirty eq 1 and ui_breakpoint le 1)"
+          <!-- On the small screens a draft's Print label checkbox takes the foot of the page, and
+               these rows give way to it; they return after Save. -->
+          <bind_flag_if cond="((ams_edit_lane_visible eq 0 or (ams_edit_lane_tap ne 1 and ams_edit_runout_stated eq 0)) and (ams_edit_is_managed eq 0 or ams_edit_adding eq 1)) or (ams_edit_dirty eq 1 and label_printer_configured eq 1 and ui_breakpoint le 1)"
                         flag="hidden"/>
           <!-- "Lane Settings" over what they do now, "Assigned T0 · Pauses on runout". -->
           <lv_obj name="lane_line"
@@ -888,11 +889,13 @@
               style_pad_hor="#space_md" style_pad_ver="0" style_pad_gap="#space_xs" style_pad_column="#space_md"
               scrollable="false" hidden="true">
         <bind_flag_if cond="ams_edit_page ne 0" flag="hidden"/>
-        <!-- The draft is not written yet, why Save is disabled, or that the spool is not loaded. -->
+        <!-- A new spool is not written yet, why Save is disabled, or that the spool is not loaded. An
+             edit that can be saved needs no note: its changed fields and Save say so. -->
         <text_small name="draft_note"
                     width="100%" bind_text="ams_edit_draft_note" long_mode="dots" style_text_color="#text_muted"
                     hidden="true">
-          <bind_flag_if cond="ams_edit_adding eq 0 and ams_edit_dirty eq 0 and ams_edit_not_loaded eq 0" flag="hidden"/>
+          <bind_flag_if cond="(ams_edit_adding eq 0 and ams_edit_dirty eq 0 and ams_edit_not_loaded eq 0) or (ams_edit_adding eq 0 and ams_edit_dirty eq 1 and ams_edit_save_ready eq 1)"
+                        flag="hidden"/>
         </text_small>
         <!-- A new spool goes into Spoolman only when this is ticked. -->
         <lv_checkbox name="add_to_spoolman_check"
