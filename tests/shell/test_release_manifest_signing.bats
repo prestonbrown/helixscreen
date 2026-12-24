@@ -324,3 +324,19 @@ PY
         esac
     done
 }
+
+@test "the channel manifests list the versioned install.sh, uploaded before them" {
+    run python3 - "$YML" <<'PY'
+import sys, yaml
+steps = yaml.safe_load(open(sys.argv[1]))["jobs"]["upload-r2"]["steps"]
+run = next(s["run"] for s in steps if s.get("name") == "Upload artifacts and manifests to R2")
+versioned = run.find('releases/v${RELEASE_VERSION}/install.sh"')
+sig = run.find('${CHANNEL}/manifest.json.${ext}"')
+if not 0 <= versioned < sig:
+    sys.exit(f"versioned install.sh={versioned} is not uploaded before minisig={sig}")
+gen = next(s["run"] for s in steps if s.get("name") == "Generate and sign channel manifests")
+if "--installer installer/install.sh" not in gen:
+    sys.exit("the channel manifests do not list install.sh")
+PY
+    [ "$status" -eq 0 ] || fail "$output"
+}
