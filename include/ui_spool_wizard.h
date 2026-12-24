@@ -384,6 +384,9 @@ class SpoolWizardOverlay : public OverlayBase {
     // Creation flow helpers
     void set_creating(bool val);
     void create_vendor_then_filament_then_spool();
+    /// Use the vendor's filament of the same stored name, material and color when Spoolman
+    /// has one, else create it.
+    void reuse_or_create_filament_then_spool(int vendor_id);
     void create_filament_then_spool(int vendor_id);
     void create_spool(int filament_id);
     void on_creation_success(const SpoolInfo& spool);

@@ -474,3 +474,34 @@ TEST_CASE_METHOD(WizardCatalogFixture,
         CHECK(wizard.selected_filament().name == "Jet Black PLA");
     }
 }
+
+TEST_CASE_METHOD(WizardCatalogFixture,
+                 "a typed filament Spoolman already stores is reused, in another color created",
+                 "[spool_wizard]") {
+    client.spoolman_mock().add_vendor(7, "Polymaker");
+    client.spoolman_mock().add_filament(80, 7, "PLA", "000000", "Jet Black");
+    wizard.load_vendors();
+    drain();
+    const auto& vendors = wizard.filtered_vendors();
+    const auto polymaker = std::find_if(vendors.begin(), vendors.end(),
+                                        [](const auto& v) { return v.server_id == 7; });
+    REQUIRE(polymaker != vendors.end());
+    wizard.select_vendor(static_cast<int>(polymaker - vendors.begin()));
+
+    helix::ui::NewFilamentDraft draft;
+    draft.material = "PLA";
+    draft.name = "Jet Black";
+    const bool stored = GENERATE(true, false);
+    draft.color_hex = stored ? "000000" : "FF0000";
+    REQUIRE(wizard.add_new_filament(draft));
+    drain();
+    REQUIRE(wizard.selected_filament().server_id < 0);
+
+    wizard.on_create_requested();
+    drain();
+    CHECK(client.spoolman_mock().created_filaments.size() == (stored ? 0 : 1));
+    if (stored) {
+        REQUIRE(client.spoolman_mock().created_spools.size() == 1);
+        CHECK(client.spoolman_mock().created_spools[0]["filament_id"] == 80);
+    }
+}

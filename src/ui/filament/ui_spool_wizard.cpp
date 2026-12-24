@@ -417,8 +417,8 @@ void SpoolWizardOverlay::on_create_requested() {
         // Vendor is new — create it first, then filament, then spool
         create_vendor_then_filament_then_spool();
     } else if (selected_filament_.server_id < 0) {
-        // Vendor exists, filament is new — create filament, then spool
-        create_filament_then_spool(selected_vendor_.server_id);
+        // Vendor exists; the filament may too, under the name Spoolman stores
+        reuse_or_create_filament_then_spool(selected_vendor_.server_id);
     } else {
         // Both exist — create spool directly
         create_spool(selected_filament_.server_id);
@@ -554,6 +554,36 @@ SpoolWizardOverlay::existing_filament_for(const std::vector<FilamentInfo>& filam
     return helix::spoolman::find_catalog_filament(filaments, vendor_id,
                                                   filed["name"].get<std::string>(),
                                                   filed["material"].get<std::string>(), colors);
+}
+
+void SpoolWizardOverlay::reuse_or_create_filament_then_spool(int vendor_id) {
+    helix::IMoonrakerAPI* api = get_moonraker_api();
+    if (!api) {
+        on_creation_error(lv_tr("No API connection"));
+        return;
+    }
+    // The wizard's list names a filament the way it is shown ("Jet Black PLA"), so a typed
+    // "Jet Black" is only recognized against the stored names.
+    api->spoolman().get_spoolman_filaments(
+        vendor_id,
+        lifetime_.bg_cb("SpoolWizard::reuse_filament_ok",
+                        [this, vendor_id](const std::vector<FilamentInfo>& filaments) {
+                            if (const FilamentInfo* f = existing_filament_for(
+                                    filaments, selected_filament_, vendor_id)) {
+                                spdlog::info("[{}] Reusing filament id={}", get_name(), f->id);
+                                selected_filament_.server_id = f->id;
+                                create_spool(f->id);
+                                return;
+                            }
+                            create_filament_then_spool(vendor_id);
+                        }),
+        lifetime_.bg_cb("SpoolWizard::reuse_filament_error",
+                        [this, vendor_id](const MoonrakerError& err) {
+                            spdlog::warn("[{}] Could not list the vendor's filaments ({}); "
+                                         "creating a new one",
+                                         get_name(), err.message);
+                            create_filament_then_spool(vendor_id);
+                        }));
 }
 
 void SpoolWizardOverlay::create_filament_then_spool(int vendor_id) {

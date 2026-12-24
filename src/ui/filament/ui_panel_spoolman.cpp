@@ -676,8 +676,8 @@ void SpoolmanPanel::show_edit_modal(int spool_id) {
 
     // A saved edit closes the panel, and the list reloads when it is uncovered. A save
     // that answers after the editor was discarded finds the list already showing: it
-    // reloads then.
-    edit_panel_.set_completion_callback([this, tok = lifetime_.token()](bool saved) {
+    // reloads then. The editor covering the list ends lifetime_, so the object's token.
+    edit_panel_.set_completion_callback([this, tok = object_lifetime_.token()](bool saved) {
         if (!saved) {
             return;
         }
