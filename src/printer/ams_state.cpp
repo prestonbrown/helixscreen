@@ -2176,14 +2176,14 @@ std::optional<ErrorEvent> AmsState::standing_fault() const {
     return fault;
 }
 
-std::optional<std::string> AmsState::standing_fault_summary() const {
+std::optional<std::string> AmsState::standing_fault_summary(const std::set<int>& tools_used) const {
     constexpr size_t kMaxChars = 90;
     std::string text;
     if (const auto fault = standing_fault()) {
         text = !fault->detail.empty() ? fault->detail : fault->title;
     } else if (const AmsBackend* backend = get_backend()) {
         // The ERROR action is no live report: it can outlast the fault.
-        const auto live = backend->live_fault_text();
+        const auto live = backend->live_fault_text(tools_used);
         if (!live) {
             return std::nullopt;
         }
