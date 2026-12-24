@@ -15,7 +15,9 @@
     <!-- What kind of feed this is: "Live", or the pace of the snapshots -->
     <status_pill name="fullscreen_feed_label"
                  bind_text="camera_fullscreen_feed_label" variant="muted" style_text_font="#font_xs" align="bottom_left"
-                 floating="true" style_translate_x="24" style_translate_y="-16" clickable="false" event_bubble="true"/>
+                 floating="true" style_translate_x="24" style_translate_y="-16" clickable="false" event_bubble="true">
+      <bind_flag_if_eq subject="camera_fullscreen_feed_shown" flag="hidden" ref_value="0"/>
+    </status_pill>
     <lv_obj name="fullscreen_close_btn"
             width="#button_height" height="#button_height" align="top_right" floating="true" style_translate_x="-24"
             style_translate_y="16" style_bg_color="#card_bg" style_bg_opa="120" style_radius="#border_radius"
