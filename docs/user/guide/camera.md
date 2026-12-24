@@ -42,7 +42,7 @@ When Moonraker lists more than one enabled webcam, HelixScreen picks one automat
 
 ### Switching cameras
 
-With two or more cameras that can be shown, the fullscreen viewer has a button at the bottom right, and the print screen's preview card has one in its corner. Each names the camera you are looking at (small screens show the icon only on the print card).
+With two or more cameras that can be shown, the fullscreen viewer has a button at the top, and the print screen's preview card has one in its corner. Each names the camera you are looking at (small screens show the icon only on the print card).
 
 - **Two cameras:** a tap goes to the other one.
 - **Three or more:** a tap opens a list. An **Unavailable** camera is listed but cannot be picked.

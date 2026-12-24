@@ -18,16 +18,17 @@
     <!-- What kind of feed this is: "Live", or the pace of the snapshots -->
     <status_pill name="fullscreen_feed_label"
                  bind_text="camera_fullscreen_feed_label" variant="muted" radius="9999" pad_ver="0"
-                 style_text_font="#font_xs" align="bottom_left" floating="true" style_translate_x="24"
-                 style_translate_y="-16" clickable="false" event_bubble="true">
+                 style_text_font="#font_xs" align="bottom_mid" floating="true" style_translate_y="-16" clickable="false"
+                 event_bubble="true">
       <bind_flag_if_eq subject="camera_fullscreen_connecting" flag="hidden" ref_value="1"/>
     </status_pill>
-    <!-- Which camera this is, and the way to another one -->
+    <!-- Which camera this is, and the way to another one. Top middle: the navbar's
+         E-stop stays over this view, in a bottom corner that depends on the
+         orientation. -->
     <ui_button name="fullscreen_switch_btn"
-               width="content" height="#button_height" style_max_width="50%" align="bottom_right" floating="true"
-               style_translate_x="-24" style_translate_y="-16" style_bg_color="#card_bg" style_bg_opa="180"
-               style_radius="#border_radius" variant="ghost" icon="webcam" bind_text="camera_fullscreen_name"
-               focusable="false" hidden="true">
+               width="content" height="#button_height" style_max_width="50%" align="top_mid" floating="true"
+               style_translate_y="16" style_bg_color="#card_bg" style_bg_opa="180" style_radius="#border_radius"
+               variant="ghost" icon="webcam" bind_text="camera_fullscreen_name" focusable="false" hidden="true">
       <bind_flag_if_eq subject="camera_fullscreen_switch_shown" flag="hidden" ref_value="0"/>
       <event_cb trigger="clicked" callback="on_camera_fullscreen_switch"/>
     </ui_button>

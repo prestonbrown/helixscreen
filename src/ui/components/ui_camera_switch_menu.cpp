@@ -60,7 +60,8 @@ class CameraSwitchMenu : public ContextMenu {
         lv_obj_set_style_max_height(list, screen_height_pct(60), 0);
         std::vector<std::pair<lv_obj_t*, std::string>> rows;
         const std::string row_height =
-            std::to_string(theme_manager_get_spacing("touch_target_min"));
+            std::to_string(std::max(theme_manager_get_spacing("touch_target_min"),
+                                    theme_manager_get_spacing("button_height")));
         for (size_t i = 0; i < choices_.size(); ++i) {
             const auto& choice = choices_[i];
             const char* note = choice.note == webcam::CameraNote::Unavailable ? lv_tr("Unavailable")
