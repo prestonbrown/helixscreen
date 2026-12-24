@@ -23,7 +23,7 @@ constexpr uint32_t kUnloadedTip = 0x3a3a3a;
 // A tip painted near-black (every channel at or under this) is held at kDarkestTip after shading.
 constexpr uint8_t kNearBlack = 72;
 // The luma that stands a tip off both dark backgrounds while it still reads as black.
-constexpr int kDarkestTip = 66;
+constexpr int kDarkestTip = 80;
 
 unsigned g_builds = 0;
 
