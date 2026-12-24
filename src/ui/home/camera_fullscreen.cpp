@@ -21,6 +21,8 @@
 
 #include <spdlog/spdlog.h>
 
+#include <algorithm>
+#include <cmath>
 #include <utility>
 
 namespace helix {
@@ -38,6 +40,7 @@ char s_camera_name_buf[64];
 // 1 while there is another camera to switch to.
 helix::Subject s_switch_shown;
 helix::WidgetSubjects s_subjects{"CameraFullscreenSubjects"};
+constexpr float kMaxZoom = 4.0f;
 
 void init_subjects() {
     s_subjects.ensure_init([] {
@@ -104,7 +107,93 @@ void CameraFullscreen::show_camera(const std::string& name) {
     }
 }
 
+void CameraFullscreen::zoom_picture(float factor, float dx, float dy, lv_point_t anchor) {
+    if (!image_ || !overlay_) {
+        return;
+    }
+    const float before = zoom_;
+    zoom_ = std::clamp(zoom_ * factor, 1.0f, kMaxZoom);
+    // The point under the fingers stays under them.
+    lv_area_t screen;
+    lv_obj_get_coords(overlay_, &screen);
+    const float ax = static_cast<float>(anchor.x - (screen.x1 + screen.x2) / 2);
+    const float ay = static_cast<float>(anchor.y - (screen.y1 + screen.y2) / 2);
+    const float ratio = zoom_ / before;
+    pan_x_ = ax - (ax - (pan_x_ + dx)) * ratio;
+    pan_y_ = ay - (ay - (pan_y_ + dy)) * ratio;
+    place_picture();
+}
+
+void CameraFullscreen::place_picture() {
+    if (!image_ || !overlay_) {
+        return;
+    }
+    if (zoom_ <= 1.0f || frame_w_ <= 0 || frame_h_ <= 0) {
+        pan_x_ = pan_y_ = 0.0f;
+        view_.set_target_size(lv_obj_get_width(overlay_), lv_obj_get_height(overlay_));
+        lv_obj_set_size(image_, lv_pct(100), lv_pct(100));
+        lv_obj_set_pos(image_, 0, 0);
+        return;
+    }
+    const float w = static_cast<float>(lv_obj_get_width(overlay_));
+    const float h = static_cast<float>(lv_obj_get_height(overlay_));
+    // The picture's own size once contained, then zoomed.
+    const float fit = std::min(w / frame_w_, h / frame_h_) * zoom_;
+    const float max_x = std::max(0.0f, (frame_w_ * fit - w) / 2.0f);
+    const float max_y = std::max(0.0f, (frame_h_ * fit - h) / 2.0f);
+    pan_x_ = std::clamp(pan_x_, -max_x, max_x);
+    pan_y_ = std::clamp(pan_y_, -max_y, max_y);
+    // Decode for the zoomed picture, in whole steps so a pinch resizes rarely.
+    const float decode = std::min(w / frame_w_, h / frame_h_) * std::ceil(zoom_);
+    view_.set_target_size(static_cast<int>(frame_w_ * decode), static_cast<int>(frame_h_ * decode));
+    lv_obj_set_size(image_, static_cast<int32_t>(w * zoom_), static_cast<int32_t>(h * zoom_));
+    lv_obj_set_pos(image_, static_cast<int32_t>((w - w * zoom_) / 2.0f + pan_x_),
+                   static_cast<int32_t>((h - h * zoom_) / 2.0f + pan_y_));
+}
+
+void CameraFullscreen::reset_zoom() {
+    zoom_ = 1.0f;
+    place_picture();
+}
+
+void CameraFullscreen::on_pressed(lv_event_t* /*e*/) {
+    if (s_open_) {
+        s_open_->two_finger_ = {};
+        s_open_->two_finger_occurred_ = false;
+    }
+}
+
+void CameraFullscreen::on_pressing(lv_event_t* /*e*/) {
+    lv_indev_t* indev = lv_indev_active();
+    if (!s_open_ || s_open_->two_finger_occurred_ || s_open_->zoom_ <= 1.0f || !indev) {
+        return;
+    }
+    lv_point_t moved;
+    lv_indev_get_vect(indev, &moved);
+    s_open_->pan_x_ += static_cast<float>(moved.x);
+    s_open_->pan_y_ += static_cast<float>(moved.y);
+    s_open_->place_picture();
+}
+
+#if LV_USE_GESTURE_RECOGNITION
+void CameraFullscreen::on_gesture(lv_event_t* e) {
+    if (!s_open_) {
+        return;
+    }
+    const auto sample = helix::ui::read_two_finger_sample(e);
+    if (!sample) {
+        return;
+    }
+    const auto step = helix::ui::two_finger_step(*sample, s_open_->two_finger_);
+    if (step.active) {
+        s_open_->two_finger_occurred_ = true;
+        s_open_->zoom_picture(step.zoom, step.pan_dx, step.pan_dy, {step.anchor_x, step.anchor_y});
+    }
+}
+#endif
+
 void CameraFullscreen::start() {
+    reset_zoom();
     set_int(s_connecting, 1);
     view_.start(
         source_, {image_},
@@ -113,6 +202,8 @@ void CameraFullscreen::start() {
                 return;
             }
             lv_image_set_src(image_, frame);
+            frame_w_ = static_cast<int>(frame->header.w);
+            frame_h_ = static_cast<int>(frame->header.h);
             show_feed_label(view_);
             set_int(s_connecting, 0);
         },
@@ -189,6 +280,12 @@ bool CameraFullscreen::open(const std::string& source, PickFn on_pick) {
             list, viewer, [](CameraFullscreen* self, int /*count*/) { self->on_cameras_changed(); },
             get_printer_state().get_subjects_lifetime());
     }
+
+    lv_obj_add_event_cb(overlay, on_pressed, LV_EVENT_PRESSED, nullptr);
+    lv_obj_add_event_cb(overlay, on_pressing, LV_EVENT_PRESSING, nullptr);
+#if LV_USE_GESTURE_RECOGNITION
+    lv_obj_add_event_cb(overlay, on_gesture, LV_EVENT_GESTURE, nullptr);
+#endif
 
     helix::nav::register_overlay(overlay, nullptr);
     lv_obj_add_event_cb(overlay, on_overlay_deleted, LV_EVENT_DELETE, nullptr);

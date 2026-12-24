@@ -9,6 +9,7 @@
 
 #include "camera_view.h"
 #include "core/observer_guard.h"
+#include "view_gestures.h"
 
 #include <functional>
 #include <string>
@@ -51,6 +52,20 @@ class CameraFullscreen {
     void on_cameras_changed();
     void show_camera(const std::string& name);
 
+    // Pinch to zoom, drag to pan while zoomed. Only the picture moves.
+    /// Zoom the picture by @p factor about the screen point @p anchor, after
+    /// moving it by @p dx, @p dy.
+    void zoom_picture(float factor, float dx, float dy, lv_point_t anchor);
+    /// Size and place the image for zoom_ and pan_, holding the picture's edges
+    /// at or beyond the screen's.
+    void place_picture();
+    void reset_zoom();
+    static void on_pressed(lv_event_t* e);
+    static void on_pressing(lv_event_t* e);
+#if LV_USE_GESTURE_RECOGNITION
+    static void on_gesture(lv_event_t* e);
+#endif
+
     /// Stop the stream, delete the overlay and free the open viewer.
     static void close();
     /// A screen teardown frees the overlay without running the
@@ -64,6 +79,13 @@ class CameraFullscreen {
     std::string source_;
     PickFn on_pick_;
     CameraView view_;
+    float zoom_ = 1.0f; ///< 1 to 4
+    float pan_x_ = 0.0f;
+    float pan_y_ = 0.0f;
+    int frame_w_ = 0; ///< The shown frame's size
+    int frame_h_ = 0;
+    ui::TwoFingerState two_finger_;
+    bool two_finger_occurred_ = false; ///< Holds off the drag until every finger lifts
     ObserverGuard webcam_list_observer_;
 
     static CameraFullscreen* s_open_;

@@ -117,6 +117,10 @@ class CameraView {
     /// the fastest rate its views want. No-op without a stream.
     void set_max_fps(int fps);
 
+    /// Show frames at @p w x @p h from now on: the stream decodes larger for a
+    /// view that asks more. No-op without a stream.
+    void set_target_size(int w, int h);
+
     /// Whether @p source, a webcam name or "" for the automatic pick, no longer
     /// resolves to the feed this view shows.
     bool feed_changed(const std::string& source) const;

@@ -335,6 +335,12 @@ std::string CameraView::feed_label() const {
                       shared_->stream->current_snapshot_interval_ms());
 }
 
+void CameraView::set_target_size(int w, int h) {
+    if (sink_ && sink_->set_target_size(w, h)) {
+        retune(*shared_);
+    }
+}
+
 void CameraView::set_max_fps(int fps) {
     // Called on every frame by some owners: no change, no retune.
     if (sink_ && sink_->set_max_fps(fps)) {
