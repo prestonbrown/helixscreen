@@ -4064,7 +4064,7 @@
   <translation tag="Plate {}" tr="Tabla {}"/>
   <translation tag="Platform" tr="Platform"/>
   <translation tag="Platform: " tr="Platform: "/>
-  <translation tag="Play / stop Crockett&apos;s Theme" tr="Crockett&apos;s Theme parçasını oynat / durdur"/>
+  <translation tag="Play / stop Midnight Toolpath" tr="Midnight Toolpath parçasını oynat / durdur"/>
   <translation tag="Please enter a theme name" tr="Lütfen tema adı girin"/>
   <translation tag="Please enter a valid port (1-65535)." tr="Geçerli bir port girin (1-65535)."/>
   <translation tag="Please enter an IP address or hostname." tr="IP adresi veya ana bilgisayar adı girin."/>
@@ -5251,7 +5251,6 @@
   <translation tag="Sound Theme" tr="Ses teması"/>
   <translation tag="Sounds" tr="Sesler"/>
   <translation tag="Source" tr="Kaynak"/>
-  <translation tag="Space Debris mod by Markus &apos;Captain&apos; Kaarlonen" tr="Space Debris mod by Markus &apos;Captain&apos; Kaarlonen"/>
   <translation tag="Spacious" tr="Ferah"/>
   <translation tag="Spaghetti Detection" tr="Spagetti hatası algılama"/>
   <translation tag="Spaghetti detected" tr="Spagetti hatası algılandı"/>

@@ -4124,7 +4124,7 @@
   <translation tag="Plate {}" ru="Пластина {}"/>
   <translation tag="Platform" ru="Платформа"/>
   <translation tag="Platform: " ru="Платформа: "/>
-  <translation tag="Play / stop Crockett&apos;s Theme" ru="Воспроизвести / остановить «Crockett&apos;s Theme»"/>
+  <translation tag="Play / stop Midnight Toolpath" ru="Воспроизвести / остановить «Midnight Toolpath»"/>
   <translation tag="Please enter a theme name" ru="Введите название темы"/>
   <translation tag="Please enter a valid port (1-65535)." ru="Введите корректный порт (1-65535)."/>
   <translation tag="Please enter an IP address or hostname." ru="Введите IP-адрес или имя хоста."/>
@@ -5323,7 +5323,6 @@
   <translation tag="Sound Theme" ru="Звуковая тема"/>
   <translation tag="Sounds" ru="Звуки"/>
   <translation tag="Source" ru="Источник"/>
-  <translation tag="Space Debris mod by Markus &apos;Captain&apos; Kaarlonen" ru="Space Debris мод от Markus &apos;Captain&apos; Kaarlonen"/>
   <translation tag="Spacious" ru="Очень просторно"/>
   <translation tag="Spaghetti Detection" ru="Обнаружение «спагетти»"/>
   <translation tag="Spaghetti detected" ru="Обнаружены «спагетти»"/>

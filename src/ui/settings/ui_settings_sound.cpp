@@ -177,8 +177,8 @@ void SoundSettingsOverlay::handle_test_tracker() {
         spdlog::info("[{}] Stopping tracker playback", get_name());
         sm.stop_tracker();
     } else {
-        spdlog::info("[{}] Starting tracker playback: crocketts_theme.mod", get_name());
-        sm.play_file("assets/sounds/crocketts_theme.mod");
+        spdlog::info("[{}] Starting tracker playback: midnight_toolpath.mod", get_name());
+        sm.play_file("assets/sounds/midnight_toolpath.mod");
     }
 #else
     spdlog::warn("[{}] Tracker playback not available (HELIX_HAS_TRACKER not defined)", get_name());

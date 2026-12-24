@@ -1,0 +1,111 @@
+{
+  "name": "glass",
+  "description": "Soft struck-glass bells that ring and fade",
+  "version": 1,
+  "defaults": {"wave": "sine", "vel": 0.8, "env": {"a": 1, "d": 200, "s": 0, "r": 0, "curve": "exp"}},
+  "sounds": {
+    "button_tap": {
+      "description": "A fingertip on a wine glass",
+      "humanize": {"pitch": 0.02, "vel": 0.12},
+      "steps": [
+        {"notes": ["E6", "B6"], "dur": 70, "wave": "sine", "vel": 0.5, "env": {"a": 1, "d": 66, "s": 0, "r": 0, "curve": "exp"}}
+      ]
+    },
+    "toggle_on": {
+      "description": "Two rising bells",
+      "steps": [
+        {"note": "B5", "dur": 70, "wave": "sine", "vel": 0.6, "env": {"a": 1, "d": 66, "s": 0, "r": 0, "curve": "exp"}},
+        {"notes": ["E6", "B6"], "dur": 190, "wave": "sine", "vel": 0.65, "env": {"a": 1, "d": 180, "s": 0, "r": 0, "curve": "exp"}}
+      ]
+    },
+    "toggle_off": {
+      "description": "Two falling bells",
+      "steps": [
+        {"note": "E6", "dur": 70, "wave": "sine", "vel": 0.6, "env": {"a": 1, "d": 66, "s": 0, "r": 0, "curve": "exp"}},
+        {"notes": ["B5", "E5"], "dur": 190, "wave": "sine", "vel": 0.55, "env": {"a": 1, "d": 180, "s": 0, "r": 0, "curve": "exp"}}
+      ]
+    },
+    "nav_forward": {
+      "description": "Small step up",
+      "steps": [
+        {"note": "A5", "dur": 55, "wave": "sine", "vel": 0.5, "env": {"a": 1, "d": 52, "s": 0, "r": 0, "curve": "exp"}},
+        {"note": "E6", "dur": 130, "wave": "sine", "vel": 0.55, "env": {"a": 1, "d": 124, "s": 0, "r": 0, "curve": "exp"}}
+      ]
+    },
+    "nav_back": {
+      "description": "Small step down",
+      "steps": [
+        {"note": "E6", "dur": 55, "wave": "sine", "vel": 0.5, "env": {"a": 1, "d": 52, "s": 0, "r": 0, "curve": "exp"}},
+        {"note": "A5", "dur": 130, "wave": "sine", "vel": 0.5, "env": {"a": 1, "d": 124, "s": 0, "r": 0, "curve": "exp"}}
+      ]
+    },
+    "dropdown_open": {
+      "description": "One small high bell",
+      "steps": [
+        {"note": "G#6", "dur": 90, "wave": "sine", "vel": 0.45, "env": {"a": 1, "d": 86, "s": 0, "r": 0, "curve": "exp"}}
+      ]
+    },
+    "print_complete": {
+      "description": "A rising chime that opens into a ringing chord",
+      "steps": [
+        {"note": "E5", "dur": 190, "wave": "sine", "vel": 0.65, "env": {"a": 1, "d": 180, "s": 0, "r": 0, "curve": "exp"}},
+        {"note": "B5", "dur": 190, "wave": "sine", "vel": 0.68, "env": {"a": 1, "d": 180, "s": 0, "r": 0, "curve": "exp"}},
+        {"note": "F#6", "dur": 190, "wave": "sine", "vel": 0.7, "env": {"a": 1, "d": 180, "s": 0, "r": 0, "curve": "exp"}},
+        {"note": "E6", "dur": 190, "wave": "sine", "vel": 0.7, "env": {"a": 1, "d": 180, "s": 0, "r": 0, "curve": "exp"}},
+        {"note": "G#6", "dur": 300, "wave": "sine", "vel": 0.75, "env": {"a": 1, "d": 285, "s": 0, "r": 0, "curve": "exp"}},
+        {"notes": ["E5", "B5", "F#6", "G#6"], "dur": 1800, "wave": "sine", "vel": 0.9, "env": {"a": 1, "d": 1710, "s": 0, "r": 0, "curve": "exp"}}
+      ]
+    },
+    "print_cancelled": {
+      "description": "A falling chime that settles low",
+      "steps": [
+        {"note": "G#5", "dur": 240, "wave": "sine", "vel": 0.65, "env": {"a": 1, "d": 228, "s": 0, "r": 0, "curve": "exp"}},
+        {"note": "F#5", "dur": 240, "wave": "sine", "vel": 0.6, "env": {"a": 1, "d": 228, "s": 0, "r": 0, "curve": "exp"}},
+        {"note": "C#5", "dur": 300, "wave": "sine", "vel": 0.6, "env": {"a": 1, "d": 285, "s": 0, "r": 0, "curve": "exp"}},
+        {"notes": ["A4", "E5", "G#5"], "dur": 1100, "wave": "sine", "vel": 0.7, "env": {"a": 1, "d": 1045, "s": 0, "r": 0, "curve": "exp"}}
+      ]
+    },
+    "error_alert": {
+      "description": "Two clashing bells, repeated",
+      "repeat": 3,
+      "steps": [
+        {"notes": ["F5", "B5"], "dur": 210, "wave": "triangle", "vel": 0.85, "env": {"a": 1, "d": 200, "s": 0, "r": 0, "curve": "exp"}},
+        {"notes": ["E5", "A#5"], "dur": 260, "wave": "triangle", "vel": 0.85, "env": {"a": 1, "d": 247, "s": 0, "r": 0, "curve": "exp"}},
+        {"pause": 120}
+      ]
+    },
+    "error_tone": {
+      "description": "A dull low bell with a sour edge",
+      "steps": [
+        {"notes": ["E5", "F5"], "dur": 110, "wave": "triangle", "vel": 0.7, "env": {"a": 1, "d": 104, "s": 0, "r": 0, "curve": "exp"}},
+        {"notes": ["B4", "C5"], "dur": 240, "wave": "triangle", "vel": 0.7, "env": {"a": 1, "d": 228, "s": 0, "r": 0, "curve": "exp"}}
+      ]
+    },
+    "alarm_urgent": {
+      "description": "Fast hard bell, like a ship's alarm",
+      "repeat": 6,
+      "steps": [
+        {"notes": ["B5", "F6"], "dur": 110, "wave": "square", "vel": 1.0, "env": {"a": 1, "d": 104, "s": 0, "r": 0, "curve": "exp"}, "filter": {"type": "lowpass", "cutoff": 4200}},
+        {"notes": ["B5", "F6"], "dur": 110, "wave": "square", "vel": 1.0, "env": {"a": 1, "d": 104, "s": 0, "r": 0, "curve": "exp"}, "filter": {"type": "lowpass", "cutoff": 4200}},
+        {"notes": ["E5", "A#5"], "dur": 200, "wave": "square", "vel": 1.0, "env": {"a": 1, "d": 190, "s": 0, "r": 0, "curve": "exp"}, "filter": {"type": "lowpass", "cutoff": 3600}},
+        {"pause": 60}
+      ]
+    },
+    "test_beep": {
+      "description": "Open fifth",
+      "steps": [
+        {"notes": ["E5", "B5", "E6"], "dur": 420, "wave": "sine", "vel": 0.8, "env": {"a": 1, "d": 399, "s": 0, "r": 0, "curve": "exp"}}
+      ]
+    },
+    "startup": {
+      "description": "Bells waking one by one over a held chord",
+      "steps": [
+        {"note": "E5", "dur": 230, "wave": "sine", "vel": 0.6, "env": {"a": 1, "d": 218, "s": 0, "r": 0, "curve": "exp"}},
+        {"note": "B5", "dur": 230, "wave": "sine", "vel": 0.62, "env": {"a": 1, "d": 218, "s": 0, "r": 0, "curve": "exp"}},
+        {"note": "G#5", "dur": 230, "wave": "sine", "vel": 0.62, "env": {"a": 1, "d": 218, "s": 0, "r": 0, "curve": "exp"}},
+        {"note": "F#6", "dur": 330, "wave": "sine", "vel": 0.68, "env": {"a": 1, "d": 314, "s": 0, "r": 0, "curve": "exp"}},
+        {"notes": ["E5", "B5", "G#6"], "dur": 1500, "wave": "sine", "vel": 0.85, "env": {"a": 1, "d": 1425, "s": 0, "r": 0, "curve": "exp"}}
+      ]
+    }
+  }
+}

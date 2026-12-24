@@ -4064,7 +4064,7 @@
   <translation tag="Plate {}" ko="플레이트 {}"/>
   <translation tag="Platform" ko="플랫폼"/>
   <translation tag="Platform: " ko="플랫폼: "/>
-  <translation tag="Play / stop Crockett&apos;s Theme" ko="Crockett&apos;s Theme 재생 / 정지"/>
+  <translation tag="Play / stop Midnight Toolpath" ko="Midnight Toolpath 재생 / 정지"/>
   <translation tag="Please enter a theme name" ko="테마 이름을 입력하세요"/>
   <translation tag="Please enter a valid port (1-65535)." ko="유효한 포트 번호(1~65535)를 입력하세요."/>
   <translation tag="Please enter an IP address or hostname." ko="IP 주소 또는 호스트 이름을 입력하세요."/>
@@ -5251,7 +5251,6 @@
   <translation tag="Sound Theme" ko="사운드 테마"/>
   <translation tag="Sounds" ko="사운드"/>
   <translation tag="Source" ko="소스"/>
-  <translation tag="Space Debris mod by Markus &apos;Captain&apos; Kaarlonen" ko="Space Debris mod 제작: Markus &apos;Captain&apos; Kaarlonen"/>
   <translation tag="Spacious" ko="여유롭게"/>
   <translation tag="Spaghetti Detection" ko="스파게티 현상 감지"/>
   <translation tag="Spaghetti detected" ko="스파게티 현상 감지됨"/>

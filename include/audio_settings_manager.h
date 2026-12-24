@@ -88,7 +88,12 @@ class AudioSettingsManager {
         settings_.set(Key::Volume, volume);
     }
 
-    /** @brief Get sound theme name from config */
+    /**
+     * @brief Get sound theme name from config
+     *
+     * A saved name of a replaced theme is rewritten to its replacement, unless
+     * the user's own theme file of that name exists.
+     */
     std::string get_sound_theme() const;
 
     /** @brief Set sound theme name (persists to config) */

@@ -4124,7 +4124,7 @@
   <translation tag="Plate {}" pl="Płyta {}"/>
   <translation tag="Platform" pl="Platforma"/>
   <translation tag="Platform: " pl="Platforma: "/>
-  <translation tag="Play / stop Crockett&apos;s Theme" pl="Odtwórz / zatrzymaj Crockett&apos;s Theme"/>
+  <translation tag="Play / stop Midnight Toolpath" pl="Odtwórz / zatrzymaj Midnight Toolpath"/>
   <translation tag="Please enter a theme name" pl="Wpisz nazwę motywu"/>
   <translation tag="Please enter a valid port (1-65535)." pl="Wpisz prawidłowy port (1-65535)."/>
   <translation tag="Please enter an IP address or hostname." pl="Wpisz adres IP lub nazwę hosta."/>
@@ -5323,7 +5323,6 @@
   <translation tag="Sound Theme" pl="Motyw dźwięków"/>
   <translation tag="Sounds" pl="Dźwięki"/>
   <translation tag="Source" pl="Źródło"/>
-  <translation tag="Space Debris mod by Markus &apos;Captain&apos; Kaarlonen" pl="Moduł Space Debris autorstwa Markusa „Captain” Kaarlonena"/>
   <translation tag="Spacious" pl="Obszerny"/>
   <translation tag="Spaghetti Detection" pl="Wykrywanie spaghetti"/>
   <translation tag="Spaghetti detected" pl="Wykryto spaghetti"/>

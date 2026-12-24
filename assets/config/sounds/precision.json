@@ -1,0 +1,224 @@
+{
+  "name": "precision",
+  "description": "Camera shutters, latches and fine gears",
+  "version": 1,
+  "defaults": {"wave": "noise", "vel": 0.8, "env": {"a": 1, "d": 40, "s": 0, "r": 0, "curve": "exp"}},
+  "sounds": {
+    "button_tap": {
+      "description": "Shutter release",
+      "humanize": {"pitch": 0.03, "vel": 0.15},
+      "steps": [
+        {"freq": 3800, "dur": 5, "wave": "square", "vel": 0.8, "env": {"a": 0.5, "d": 4.5, "s": 0, "r": 0}, "output": "buzzer"},
+        {"freq": 2000, "dur": 3, "wave": "noise", "vel": 0.55, "env": {"a": 0.4, "d": 2.9, "s": 0, "r": 0, "curve": "exp"}, "filter": {"type": "highpass", "cutoff": 3500}, "output": "speaker"},
+        {"notes": [2310, 3170, 4480, 5930], "dur": 13, "wave": "triangle", "vel": 0.3, "env": {"a": 0.4, "d": 12.5, "s": 0, "r": 0, "curve": "exp"}, "output": "speaker"},
+        {"freq": 2000, "dur": 9, "wave": "noise", "vel": 0.22, "env": {"a": 0.4, "d": 8.6, "s": 0, "r": 0, "curve": "exp"}, "filter": {"type": "lowpass", "cutoff": 1800}, "output": "speaker"}
+      ]
+    },
+    "toggle_on": {
+      "description": "Lever over center",
+      "steps": [
+        {"freq": 3800, "dur": 5, "wave": "square", "vel": 0.8, "env": {"a": 0.5, "d": 4.5, "s": 0, "r": 0}, "output": "buzzer"},
+        {"freq": 2600, "dur": 16, "wave": "square", "vel": 0.8, "env": {"a": 0.5, "d": 14.4, "s": 0, "r": 0}, "output": "buzzer"},
+        {"freq": 2000, "dur": 3, "wave": "noise", "vel": 0.55, "env": {"a": 0.4, "d": 2.9, "s": 0, "r": 0, "curve": "exp"}, "filter": {"type": "highpass", "cutoff": 3500}, "output": "speaker"},
+        {"notes": [2310, 3170, 4480, 5930], "dur": 13, "wave": "triangle", "vel": 0.3, "env": {"a": 0.4, "d": 12.5, "s": 0, "r": 0, "curve": "exp"}, "output": "speaker"},
+        {"freq": 2000, "dur": 9, "wave": "noise", "vel": 0.22, "env": {"a": 0.4, "d": 8.6, "s": 0, "r": 0, "curve": "exp"}, "filter": {"type": "lowpass", "cutoff": 1800}, "output": "speaker"},
+        {"pause": 26},
+        {"freq": 2000, "dur": 5, "wave": "noise", "vel": 0.85, "env": {"a": 0.4, "d": 4.8, "s": 0, "r": 0, "curve": "exp"}, "filter": {"type": "lowpass", "cutoff": 3200}, "output": "speaker"},
+        {"freq": 172, "dur": 26, "wave": "triangle", "vel": 0.95, "env": {"a": 0.4, "d": 25.0, "s": 0, "r": 0, "curve": "exp"}, "sweep": {"target": "freq", "end": 138}, "filter": {"type": "lowpass", "cutoff": 900}, "output": "speaker"},
+        {"notes": [410, 667, 1093, 1490], "dur": 34, "wave": "triangle", "vel": 0.3, "env": {"a": 0.4, "d": 32.6, "s": 0, "r": 0, "curve": "exp"}, "output": "speaker"},
+        {"freq": 2000, "dur": 24, "wave": "noise", "vel": 0.3, "env": {"a": 0.4, "d": 23.0, "s": 0, "r": 0, "curve": "exp"}, "filter": {"type": "lowpass", "cutoff": 900, "sweep_to": 300}, "output": "speaker"}
+      ]
+    },
+    "toggle_off": {
+      "description": "Lever back",
+      "steps": [
+        {"freq": 2600, "dur": 7, "wave": "square", "vel": 0.8, "env": {"a": 0.5, "d": 6.3, "s": 0, "r": 0}, "output": "buzzer"},
+        {"freq": 1700, "dur": 16, "wave": "square", "vel": 0.8, "env": {"a": 0.5, "d": 14.4, "s": 0, "r": 0}, "output": "buzzer"},
+        {"freq": 2000, "dur": 5, "wave": "noise", "vel": 0.85, "env": {"a": 0.4, "d": 4.8, "s": 0, "r": 0, "curve": "exp"}, "filter": {"type": "lowpass", "cutoff": 3200}, "output": "speaker"},
+        {"freq": 172, "dur": 26, "wave": "triangle", "vel": 0.95, "env": {"a": 0.4, "d": 25.0, "s": 0, "r": 0, "curve": "exp"}, "sweep": {"target": "freq", "end": 138}, "filter": {"type": "lowpass", "cutoff": 900}, "output": "speaker"},
+        {"notes": [410, 667, 1093, 1490], "dur": 34, "wave": "triangle", "vel": 0.3, "env": {"a": 0.4, "d": 32.6, "s": 0, "r": 0, "curve": "exp"}, "output": "speaker"},
+        {"freq": 2000, "dur": 24, "wave": "noise", "vel": 0.3, "env": {"a": 0.4, "d": 23.0, "s": 0, "r": 0, "curve": "exp"}, "filter": {"type": "lowpass", "cutoff": 900, "sweep_to": 300}, "output": "speaker"},
+        {"pause": 26},
+        {"freq": 2000, "dur": 4, "wave": "noise", "vel": 0.6, "env": {"a": 0.4, "d": 3.8, "s": 0, "r": 0, "curve": "exp"}, "filter": {"type": "lowpass", "cutoff": 4200}, "output": "speaker"},
+        {"notes": [1240, 1930, 2870, 3710], "dur": 20, "wave": "triangle", "vel": 0.3, "env": {"a": 0.4, "d": 19.2, "s": 0, "r": 0, "curve": "exp"}, "output": "speaker"},
+        {"freq": 2000, "dur": 14, "wave": "noise", "vel": 0.28, "env": {"a": 0.4, "d": 13.4, "s": 0, "r": 0, "curve": "exp"}, "filter": {"type": "lowpass", "cutoff": 1200}, "output": "speaker"}
+      ]
+    },
+    "nav_forward": {
+      "description": "Focal-plane shutter",
+      "steps": [
+        {"freq": 2600, "dur": 7, "wave": "square", "vel": 0.8, "env": {"a": 0.5, "d": 6.3, "s": 0, "r": 0}, "output": "buzzer"},
+        {"freq": 1500, "dur": 26, "wave": "square", "vel": 0.4, "env": {"a": 3, "d": 10, "s": 0.8, "r": 6}, "sweep": {"target": "freq", "end": 2600}, "output": "buzzer"},
+        {"freq": 3800, "dur": 5, "wave": "square", "vel": 0.8, "env": {"a": 0.5, "d": 4.5, "s": 0, "r": 0}, "output": "buzzer"},
+        {"freq": 2000, "dur": 4, "wave": "noise", "vel": 0.6, "env": {"a": 0.4, "d": 3.8, "s": 0, "r": 0, "curve": "exp"}, "filter": {"type": "lowpass", "cutoff": 4200}, "output": "speaker"},
+        {"notes": [1240, 1930, 2870, 3710], "dur": 20, "wave": "triangle", "vel": 0.3, "env": {"a": 0.4, "d": 19.2, "s": 0, "r": 0, "curve": "exp"}, "output": "speaker"},
+        {"freq": 2000, "dur": 14, "wave": "noise", "vel": 0.28, "env": {"a": 0.4, "d": 13.4, "s": 0, "r": 0, "curve": "exp"}, "filter": {"type": "lowpass", "cutoff": 1200}, "output": "speaker"},
+        {"freq": 2000, "dur": 26, "wave": "noise", "vel": 0.32, "env": {"a": 0.4, "d": 25.0, "s": 0, "r": 0, "curve": "exp"}, "filter": {"type": "lowpass", "cutoff": 1800, "sweep_to": 4200}, "output": "speaker"},
+        {"freq": 2000, "dur": 3, "wave": "noise", "vel": 0.55, "env": {"a": 0.4, "d": 2.9, "s": 0, "r": 0, "curve": "exp"}, "filter": {"type": "highpass", "cutoff": 3500}, "output": "speaker"},
+        {"notes": [2310, 3170, 4480, 5930], "dur": 13, "wave": "triangle", "vel": 0.3, "env": {"a": 0.4, "d": 12.5, "s": 0, "r": 0, "curve": "exp"}, "output": "speaker"},
+        {"freq": 2000, "dur": 9, "wave": "noise", "vel": 0.22, "env": {"a": 0.4, "d": 8.6, "s": 0, "r": 0, "curve": "exp"}, "filter": {"type": "lowpass", "cutoff": 1800}, "output": "speaker"}
+      ]
+    },
+    "nav_back": {
+      "description": "Shutter returns",
+      "steps": [
+        {"freq": 3800, "dur": 5, "wave": "square", "vel": 0.8, "env": {"a": 0.5, "d": 4.5, "s": 0, "r": 0}, "output": "buzzer"},
+        {"freq": 2600, "dur": 26, "wave": "square", "vel": 0.4, "env": {"a": 3, "d": 10, "s": 0.8, "r": 6}, "sweep": {"target": "freq", "end": 1500}, "output": "buzzer"},
+        {"freq": 2600, "dur": 7, "wave": "square", "vel": 0.8, "env": {"a": 0.5, "d": 6.3, "s": 0, "r": 0}, "output": "buzzer"},
+        {"freq": 2000, "dur": 3, "wave": "noise", "vel": 0.55, "env": {"a": 0.4, "d": 2.9, "s": 0, "r": 0, "curve": "exp"}, "filter": {"type": "highpass", "cutoff": 3500}, "output": "speaker"},
+        {"notes": [2310, 3170, 4480, 5930], "dur": 13, "wave": "triangle", "vel": 0.3, "env": {"a": 0.4, "d": 12.5, "s": 0, "r": 0, "curve": "exp"}, "output": "speaker"},
+        {"freq": 2000, "dur": 9, "wave": "noise", "vel": 0.22, "env": {"a": 0.4, "d": 8.6, "s": 0, "r": 0, "curve": "exp"}, "filter": {"type": "lowpass", "cutoff": 1800}, "output": "speaker"},
+        {"freq": 2000, "dur": 26, "wave": "noise", "vel": 0.32, "env": {"a": 0.4, "d": 25.0, "s": 0, "r": 0, "curve": "exp"}, "filter": {"type": "lowpass", "cutoff": 4200, "sweep_to": 1500}, "output": "speaker"},
+        {"freq": 2000, "dur": 4, "wave": "noise", "vel": 0.6, "env": {"a": 0.4, "d": 3.8, "s": 0, "r": 0, "curve": "exp"}, "filter": {"type": "lowpass", "cutoff": 4200}, "output": "speaker"},
+        {"notes": [1240, 1930, 2870, 3710], "dur": 20, "wave": "triangle", "vel": 0.3, "env": {"a": 0.4, "d": 19.2, "s": 0, "r": 0, "curve": "exp"}, "output": "speaker"},
+        {"freq": 2000, "dur": 14, "wave": "noise", "vel": 0.28, "env": {"a": 0.4, "d": 13.4, "s": 0, "r": 0, "curve": "exp"}, "filter": {"type": "lowpass", "cutoff": 1200}, "output": "speaker"}
+      ]
+    },
+    "dropdown_open": {
+      "description": "Detent",
+      "steps": [
+        {"freq": 2600, "dur": 7, "wave": "square", "vel": 0.8, "env": {"a": 0.5, "d": 6.3, "s": 0, "r": 0}, "output": "buzzer"},
+        {"freq": 2000, "dur": 4, "wave": "noise", "vel": 0.6, "env": {"a": 0.4, "d": 3.8, "s": 0, "r": 0, "curve": "exp"}, "filter": {"type": "lowpass", "cutoff": 4200}, "output": "speaker"},
+        {"notes": [1240, 1930, 2870, 3710], "dur": 20, "wave": "triangle", "vel": 0.3, "env": {"a": 0.4, "d": 19.2, "s": 0, "r": 0, "curve": "exp"}, "output": "speaker"},
+        {"freq": 2000, "dur": 14, "wave": "noise", "vel": 0.28, "env": {"a": 0.4, "d": 13.4, "s": 0, "r": 0, "curve": "exp"}, "filter": {"type": "lowpass", "cutoff": 1200}, "output": "speaker"},
+        {"pause": 12},
+        {"freq": 2000, "dur": 3, "wave": "noise", "vel": 0.55, "env": {"a": 0.4, "d": 2.9, "s": 0, "r": 0, "curve": "exp"}, "filter": {"type": "highpass", "cutoff": 3500}, "output": "speaker"},
+        {"notes": [2310, 3170, 4480, 5930], "dur": 13, "wave": "triangle", "vel": 0.3, "env": {"a": 0.4, "d": 12.5, "s": 0, "r": 0, "curve": "exp"}, "output": "speaker"},
+        {"freq": 2000, "dur": 9, "wave": "noise", "vel": 0.22, "env": {"a": 0.4, "d": 8.6, "s": 0, "r": 0, "curve": "exp"}, "filter": {"type": "lowpass", "cutoff": 1800}, "output": "speaker"}
+      ]
+    },
+    "print_complete": {
+      "description": "Carriage runs home, slows, and locks twice",
+      "steps": [
+        {"freq": 900, "dur": 360, "wave": "square", "vel": 0.6, "env": {"a": 3, "d": 10, "s": 0.8, "r": 15}, "sweep": {"target": "freq", "end": 1500}, "output": "buzzer"},
+        {"freq": 1500, "dur": 210, "wave": "square", "vel": 0.6, "env": {"a": 3, "d": 10, "s": 0.8, "r": 15}, "sweep": {"target": "freq", "end": 800}, "output": "buzzer"},
+        {"freq": 1700, "dur": 14, "wave": "square", "vel": 0.9, "env": {"a": 0.5, "d": 12.6, "s": 0, "r": 0}, "output": "buzzer"},
+        {"freq": 2600, "dur": 12, "wave": "square", "vel": 0.8, "env": {"a": 0.5, "d": 10.8, "s": 0, "r": 0}, "output": "buzzer"},
+        {"freq": 1700, "dur": 60, "wave": "square", "vel": 0.9, "env": {"a": 0.5, "d": 54.0, "s": 0, "r": 0}, "output": "buzzer"},
+        {"freq": 196, "dur": 360, "wave": "saw", "vel": 0.42, "env": {"a": 20, "d": 30, "s": 0.85, "r": 40}, "sweep": {"target": "freq", "end": 262}, "filter": {"type": "lowpass", "cutoff": 900, "sweep_to": 1700}, "lfo": {"target": "amplitude", "rate": 46, "depth": 0.16}, "output": "speaker"},
+        {"freq": 262, "dur": 210, "wave": "saw", "vel": 0.36, "env": {"a": 4, "d": 30, "s": 0.85, "r": 60}, "sweep": {"target": "freq", "end": 150}, "filter": {"type": "lowpass", "cutoff": 1500, "sweep_to": 600}, "lfo": {"target": "amplitude", "rate": 34, "depth": 0.16}, "output": "speaker"},
+        {"freq": 2000, "dur": 5, "wave": "noise", "vel": 0.85, "env": {"a": 0.4, "d": 4.8, "s": 0, "r": 0, "curve": "exp"}, "filter": {"type": "lowpass", "cutoff": 3200}, "output": "speaker"},
+        {"freq": 172, "dur": 26, "wave": "triangle", "vel": 0.95, "env": {"a": 0.4, "d": 25.0, "s": 0, "r": 0, "curve": "exp"}, "sweep": {"target": "freq", "end": 138}, "filter": {"type": "lowpass", "cutoff": 900}, "output": "speaker"},
+        {"notes": [410, 667, 1093, 1490], "dur": 34, "wave": "triangle", "vel": 0.3, "env": {"a": 0.4, "d": 32.6, "s": 0, "r": 0, "curve": "exp"}, "output": "speaker"},
+        {"freq": 2000, "dur": 24, "wave": "noise", "vel": 0.3, "env": {"a": 0.4, "d": 23.0, "s": 0, "r": 0, "curve": "exp"}, "filter": {"type": "lowpass", "cutoff": 900, "sweep_to": 300}, "output": "speaker"},
+        {"pause": 150},
+        {"freq": 2000, "dur": 5, "wave": "noise", "vel": 0.85, "env": {"a": 0.4, "d": 4.8, "s": 0, "r": 0, "curve": "exp"}, "filter": {"type": "lowpass", "cutoff": 3200}, "output": "speaker"},
+        {"freq": 172, "dur": 26, "wave": "triangle", "vel": 0.95, "env": {"a": 0.4, "d": 25.0, "s": 0, "r": 0, "curve": "exp"}, "sweep": {"target": "freq", "end": 138}, "filter": {"type": "lowpass", "cutoff": 900}, "output": "speaker"},
+        {"notes": [410, 667, 1093, 1490], "dur": 34, "wave": "triangle", "vel": 0.3, "env": {"a": 0.4, "d": 32.6, "s": 0, "r": 0, "curve": "exp"}, "output": "speaker"},
+        {"freq": 2000, "dur": 24, "wave": "noise", "vel": 0.3, "env": {"a": 0.4, "d": 23.0, "s": 0, "r": 0, "curve": "exp"}, "filter": {"type": "lowpass", "cutoff": 900, "sweep_to": 300}, "output": "speaker"},
+        {"pause": 95},
+        {"freq": 2000, "dur": 5, "wave": "noise", "vel": 0.95, "env": {"a": 0.4, "d": 4.8, "s": 0, "r": 0, "curve": "exp"}, "filter": {"type": "lowpass", "cutoff": 2600}, "output": "speaker"},
+        {"freq": 128, "dur": 38, "wave": "triangle", "vel": 1, "env": {"a": 0.4, "d": 36.5, "s": 0, "r": 0, "curve": "exp"}, "sweep": {"target": "freq", "end": 104}, "filter": {"type": "lowpass", "cutoff": 900}, "output": "speaker"},
+        {"notes": [236, 391, 623, 940], "dur": 80, "wave": "triangle", "vel": 0.36, "env": {"a": 0.4, "d": 76.8, "s": 0, "r": 0, "curve": "exp"}, "output": "speaker"},
+        {"freq": 2000, "dur": 40, "wave": "noise", "vel": 0.25, "env": {"a": 0.4, "d": 38.4, "s": 0, "r": 0, "curve": "exp"}, "filter": {"type": "lowpass", "cutoff": 700, "sweep_to": 220}, "output": "speaker"},
+        {"notes": [196, 311, 523, 741], "dur": 900, "wave": "triangle", "vel": 0.3, "env": {"a": 0.4, "d": 864.0, "s": 0, "r": 0, "curve": "exp"}, "output": "speaker"}
+      ]
+    },
+    "print_cancelled": {
+      "description": "Motor winds down and the brake sets",
+      "steps": [
+        {"freq": 1500, "dur": 700, "wave": "square", "vel": 0.6, "env": {"a": 3, "d": 10, "s": 0.8, "r": 15}, "sweep": {"target": "freq", "end": 420}, "output": "buzzer"},
+        {"freq": 1700, "dur": 14, "wave": "square", "vel": 0.9, "env": {"a": 0.5, "d": 12.6, "s": 0, "r": 0}, "output": "buzzer"},
+        {"freq": 232, "dur": 760, "wave": "saw", "vel": 0.5, "env": {"a": 20, "d": 30, "s": 0.85, "r": 40}, "sweep": {"target": "freq", "end": 58}, "filter": {"type": "lowpass", "cutoff": 1300, "sweep_to": 260}, "lfo": {"target": "amplitude", "rate": 24, "depth": 0.16}, "output": "speaker"},
+        {"freq": 2000, "dur": 170, "wave": "noise", "vel": 0.24, "env": {"a": 0.4, "d": 163.2, "s": 0, "r": 0, "curve": "exp"}, "filter": {"type": "lowpass", "cutoff": 3800, "sweep_to": 500}, "output": "speaker"},
+        {"freq": 2000, "dur": 5, "wave": "noise", "vel": 0.95, "env": {"a": 0.4, "d": 4.8, "s": 0, "r": 0, "curve": "exp"}, "filter": {"type": "lowpass", "cutoff": 2600}, "output": "speaker"},
+        {"freq": 128, "dur": 38, "wave": "triangle", "vel": 1, "env": {"a": 0.4, "d": 36.5, "s": 0, "r": 0, "curve": "exp"}, "sweep": {"target": "freq", "end": 104}, "filter": {"type": "lowpass", "cutoff": 900}, "output": "speaker"},
+        {"notes": [236, 391, 623, 940], "dur": 80, "wave": "triangle", "vel": 0.36, "env": {"a": 0.4, "d": 76.8, "s": 0, "r": 0, "curve": "exp"}, "output": "speaker"},
+        {"freq": 2000, "dur": 40, "wave": "noise", "vel": 0.25, "env": {"a": 0.4, "d": 38.4, "s": 0, "r": 0, "curve": "exp"}, "filter": {"type": "lowpass", "cutoff": 700, "sweep_to": 220}, "output": "speaker"}
+      ]
+    },
+    "error_tone": {
+      "description": "Reject buzzer: two short low buzzes, the second lower",
+      "steps": [
+        {"freq": 880, "dur": 95, "wave": "square", "vel": 0.9, "env": {"a": 2, "d": 10, "s": 0.9, "r": 14}, "output": "buzzer"},
+        {"freq": 620, "dur": 190, "wave": "square", "vel": 0.9, "env": {"a": 2, "d": 10, "s": 0.9, "r": 14}, "output": "buzzer"},
+        {"freq": 2000, "dur": 5, "wave": "noise", "vel": 0.85, "env": {"a": 0.4, "d": 4.8, "s": 0, "r": 0, "curve": "exp"}, "filter": {"type": "lowpass", "cutoff": 3200}, "output": "speaker"},
+        {"freq": 172, "dur": 26, "wave": "triangle", "vel": 0.95, "env": {"a": 0.4, "d": 25.0, "s": 0, "r": 0, "curve": "exp"}, "sweep": {"target": "freq", "end": 138}, "filter": {"type": "lowpass", "cutoff": 900}, "output": "speaker"},
+        {"notes": [410, 667, 1093, 1490], "dur": 34, "wave": "triangle", "vel": 0.3, "env": {"a": 0.4, "d": 32.6, "s": 0, "r": 0, "curve": "exp"}, "output": "speaker"},
+        {"freq": 2000, "dur": 24, "wave": "noise", "vel": 0.3, "env": {"a": 0.4, "d": 23.0, "s": 0, "r": 0, "curve": "exp"}, "filter": {"type": "lowpass", "cutoff": 900, "sweep_to": 300}, "output": "speaker"},
+        {"notes": [165, 247.5], "dur": 95, "wave": "square", "vel": 0.8, "env": {"a": 2, "d": 10, "s": 0.9, "r": 14}, "filter": {"type": "lowpass", "cutoff": 1900}, "output": "speaker"},
+        {"pause": 45},
+        {"notes": [123, 184.5], "dur": 190, "wave": "square", "vel": 0.8, "env": {"a": 2, "d": 10, "s": 0.9, "r": 14}, "filter": {"type": "lowpass", "cutoff": 1900}, "output": "speaker"}
+      ]
+    },
+    "error_alert": {
+      "description": "Machine-fault buzzer: a hard latch, then two long buzzes, high then low",
+      "repeat": 3,
+      "steps": [
+        {"freq": 1175, "dur": 170, "wave": "square", "vel": 0.9, "env": {"a": 2, "d": 10, "s": 0.9, "r": 14}, "output": "buzzer"},
+        {"freq": 784, "dur": 260, "wave": "square", "vel": 0.9, "env": {"a": 2, "d": 10, "s": 0.9, "r": 14}, "output": "buzzer"},
+        {"freq": 2000, "dur": 5, "wave": "noise", "vel": 0.95, "env": {"a": 0.4, "d": 4.8, "s": 0, "r": 0, "curve": "exp"}, "filter": {"type": "lowpass", "cutoff": 2600}, "output": "speaker"},
+        {"freq": 128, "dur": 38, "wave": "triangle", "vel": 1, "env": {"a": 0.4, "d": 36.5, "s": 0, "r": 0, "curve": "exp"}, "sweep": {"target": "freq", "end": 104}, "filter": {"type": "lowpass", "cutoff": 900}, "output": "speaker"},
+        {"notes": [236, 391, 623, 940], "dur": 80, "wave": "triangle", "vel": 0.36, "env": {"a": 0.4, "d": 76.8, "s": 0, "r": 0, "curve": "exp"}, "output": "speaker"},
+        {"notes": [220, 330.0], "dur": 170, "wave": "square", "vel": 0.95, "env": {"a": 2, "d": 10, "s": 0.9, "r": 14}, "filter": {"type": "lowpass", "cutoff": 2600}, "output": "speaker"},
+        {"pause": 35},
+        {"notes": [147, 220.5], "dur": 260, "wave": "square", "vel": 0.95, "env": {"a": 2, "d": 10, "s": 0.9, "r": 14}, "filter": {"type": "lowpass", "cutoff": 2300}, "output": "speaker"},
+        {"pause": 170}
+      ]
+    },
+    "alarm_urgent": {
+      "description": "Contactor and warning horn",
+      "repeat": 6,
+      "steps": [
+        {"freq": 1568, "dur": 210, "wave": "square", "vel": 1, "env": {"a": 2, "d": 10, "s": 0.9, "r": 14}, "output": "buzzer"},
+        {"freq": 1175, "dur": 210, "wave": "square", "vel": 1, "env": {"a": 2, "d": 10, "s": 0.9, "r": 14}, "output": "buzzer"},
+        {"freq": 2000, "dur": 5, "wave": "noise", "vel": 0.95, "env": {"a": 0.4, "d": 4.8, "s": 0, "r": 0, "curve": "exp"}, "filter": {"type": "lowpass", "cutoff": 2600}, "output": "speaker"},
+        {"freq": 128, "dur": 38, "wave": "triangle", "vel": 1, "env": {"a": 0.4, "d": 36.5, "s": 0, "r": 0, "curve": "exp"}, "sweep": {"target": "freq", "end": 104}, "filter": {"type": "lowpass", "cutoff": 900}, "output": "speaker"},
+        {"freq": 392, "dur": 210, "wave": "square", "vel": 0.95, "env": {"a": 4, "d": 10, "s": 0.8, "r": 18}, "filter": {"type": "lowpass", "cutoff": 2600}, "output": "speaker"},
+        {"freq": 330, "dur": 210, "wave": "square", "vel": 0.95, "env": {"a": 4, "d": 10, "s": 0.8, "r": 18}, "filter": {"type": "lowpass", "cutoff": 2300}, "output": "speaker"},
+        {"pause": 50}
+      ]
+    },
+    "test_beep": {
+      "description": "Shutter and latch",
+      "steps": [
+        {"freq": 2600, "dur": 7, "wave": "square", "vel": 0.8, "env": {"a": 0.5, "d": 6.3, "s": 0, "r": 0}, "output": "buzzer"},
+        {"freq": 1500, "dur": 26, "wave": "square", "vel": 0.4, "env": {"a": 3, "d": 10, "s": 0.8, "r": 6}, "sweep": {"target": "freq", "end": 2600}, "output": "buzzer"},
+        {"freq": 1700, "dur": 14, "wave": "square", "vel": 0.9, "env": {"a": 0.5, "d": 12.6, "s": 0, "r": 0}, "output": "buzzer"},
+        {"freq": 2000, "dur": 4, "wave": "noise", "vel": 0.6, "env": {"a": 0.4, "d": 3.8, "s": 0, "r": 0, "curve": "exp"}, "filter": {"type": "lowpass", "cutoff": 4200}, "output": "speaker"},
+        {"notes": [1240, 1930, 2870, 3710], "dur": 20, "wave": "triangle", "vel": 0.3, "env": {"a": 0.4, "d": 19.2, "s": 0, "r": 0, "curve": "exp"}, "output": "speaker"},
+        {"freq": 2000, "dur": 14, "wave": "noise", "vel": 0.28, "env": {"a": 0.4, "d": 13.4, "s": 0, "r": 0, "curve": "exp"}, "filter": {"type": "lowpass", "cutoff": 1200}, "output": "speaker"},
+        {"freq": 2000, "dur": 26, "wave": "noise", "vel": 0.32, "env": {"a": 0.4, "d": 25.0, "s": 0, "r": 0, "curve": "exp"}, "filter": {"type": "lowpass", "cutoff": 1800, "sweep_to": 4200}, "output": "speaker"},
+        {"freq": 2000, "dur": 5, "wave": "noise", "vel": 0.85, "env": {"a": 0.4, "d": 4.8, "s": 0, "r": 0, "curve": "exp"}, "filter": {"type": "lowpass", "cutoff": 3200}, "output": "speaker"},
+        {"freq": 172, "dur": 26, "wave": "triangle", "vel": 0.95, "env": {"a": 0.4, "d": 25.0, "s": 0, "r": 0, "curve": "exp"}, "sweep": {"target": "freq", "end": 138}, "filter": {"type": "lowpass", "cutoff": 900}, "output": "speaker"},
+        {"notes": [410, 667, 1093, 1490], "dur": 34, "wave": "triangle", "vel": 0.3, "env": {"a": 0.4, "d": 32.6, "s": 0, "r": 0, "curve": "exp"}, "output": "speaker"},
+        {"freq": 2000, "dur": 24, "wave": "noise", "vel": 0.3, "env": {"a": 0.4, "d": 23.0, "s": 0, "r": 0, "curve": "exp"}, "filter": {"type": "lowpass", "cutoff": 900, "sweep_to": 300}, "output": "speaker"}
+      ]
+    },
+    "startup": {
+      "description": "Power on: contactor, spindle spins up, axes find home",
+      "steps": [
+        {"freq": 1700, "dur": 14, "wave": "square", "vel": 0.9, "env": {"a": 0.5, "d": 12.6, "s": 0, "r": 0}, "output": "buzzer"},
+        {"freq": 420, "dur": 620, "wave": "square", "vel": 0.6, "env": {"a": 3, "d": 10, "s": 0.8, "r": 15}, "sweep": {"target": "freq", "end": 1500}, "output": "buzzer"},
+        {"freq": 2600, "dur": 7, "wave": "square", "vel": 0.8, "env": {"a": 0.5, "d": 6.3, "s": 0, "r": 0}, "output": "buzzer"},
+        {"freq": 2600, "dur": 60, "wave": "square", "vel": 0.6, "env": {"a": 0.5, "d": 54.0, "s": 0, "r": 0}, "output": "buzzer"},
+        {"freq": 3800, "dur": 5, "wave": "square", "vel": 0.8, "env": {"a": 0.5, "d": 4.5, "s": 0, "r": 0}, "output": "buzzer"},
+        {"freq": 2000, "dur": 5, "wave": "noise", "vel": 0.95, "env": {"a": 0.4, "d": 4.8, "s": 0, "r": 0, "curve": "exp"}, "filter": {"type": "lowpass", "cutoff": 2600}, "output": "speaker"},
+        {"freq": 128, "dur": 38, "wave": "triangle", "vel": 1, "env": {"a": 0.4, "d": 36.5, "s": 0, "r": 0, "curve": "exp"}, "sweep": {"target": "freq", "end": 104}, "filter": {"type": "lowpass", "cutoff": 900}, "output": "speaker"},
+        {"notes": [236, 391, 623, 940], "dur": 80, "wave": "triangle", "vel": 0.36, "env": {"a": 0.4, "d": 76.8, "s": 0, "r": 0, "curve": "exp"}, "output": "speaker"},
+        {"freq": 2000, "dur": 40, "wave": "noise", "vel": 0.25, "env": {"a": 0.4, "d": 38.4, "s": 0, "r": 0, "curve": "exp"}, "filter": {"type": "lowpass", "cutoff": 700, "sweep_to": 220}, "output": "speaker"},
+        {"pause": 60},
+        {"freq": 46, "dur": 760, "wave": "saw", "vel": 0.5, "env": {"a": 90, "d": 30, "s": 0.85, "r": 50}, "sweep": {"target": "freq", "end": 205}, "filter": {"type": "lowpass", "cutoff": 260, "sweep_to": 1700}, "lfo": {"target": "amplitude", "rate": 31, "depth": 0.14}, "output": "speaker"},
+        {"freq": 2000, "dur": 4, "wave": "noise", "vel": 0.6, "env": {"a": 0.4, "d": 3.8, "s": 0, "r": 0, "curve": "exp"}, "filter": {"type": "lowpass", "cutoff": 4200}, "output": "speaker"},
+        {"notes": [1240, 1930, 2870, 3710], "dur": 20, "wave": "triangle", "vel": 0.3, "env": {"a": 0.4, "d": 19.2, "s": 0, "r": 0, "curve": "exp"}, "output": "speaker"},
+        {"freq": 2000, "dur": 14, "wave": "noise", "vel": 0.28, "env": {"a": 0.4, "d": 13.4, "s": 0, "r": 0, "curve": "exp"}, "filter": {"type": "lowpass", "cutoff": 1200}, "output": "speaker"},
+        {"pause": 70},
+        {"freq": 300, "dur": 85, "wave": "saw", "vel": 0.34, "env": {"a": 4, "d": 30, "s": 0.85, "r": 8}, "sweep": {"target": "freq", "end": 300}, "filter": {"type": "lowpass", "cutoff": 1300, "sweep_to": 1300}, "lfo": {"target": "amplitude", "rate": 60, "depth": 0.16}, "output": "speaker"},
+        {"freq": 2000, "dur": 3, "wave": "noise", "vel": 0.55, "env": {"a": 0.4, "d": 2.9, "s": 0, "r": 0, "curve": "exp"}, "filter": {"type": "highpass", "cutoff": 3500}, "output": "speaker"},
+        {"notes": [2310, 3170, 4480, 5930], "dur": 13, "wave": "triangle", "vel": 0.3, "env": {"a": 0.4, "d": 12.5, "s": 0, "r": 0, "curve": "exp"}, "output": "speaker"},
+        {"freq": 2000, "dur": 9, "wave": "noise", "vel": 0.22, "env": {"a": 0.4, "d": 8.6, "s": 0, "r": 0, "curve": "exp"}, "filter": {"type": "lowpass", "cutoff": 1800}, "output": "speaker"},
+        {"pause": 55},
+        {"freq": 356, "dur": 85, "wave": "saw", "vel": 0.34, "env": {"a": 4, "d": 30, "s": 0.85, "r": 8}, "sweep": {"target": "freq", "end": 356}, "filter": {"type": "lowpass", "cutoff": 1500, "sweep_to": 1500}, "lfo": {"target": "amplitude", "rate": 60, "depth": 0.16}, "output": "speaker"},
+        {"freq": 2000, "dur": 3, "wave": "noise", "vel": 0.55, "env": {"a": 0.4, "d": 2.9, "s": 0, "r": 0, "curve": "exp"}, "filter": {"type": "highpass", "cutoff": 3500}, "output": "speaker"},
+        {"notes": [2310, 3170, 4480, 5930], "dur": 13, "wave": "triangle", "vel": 0.3, "env": {"a": 0.4, "d": 12.5, "s": 0, "r": 0, "curve": "exp"}, "output": "speaker"},
+        {"freq": 2000, "dur": 9, "wave": "noise", "vel": 0.22, "env": {"a": 0.4, "d": 8.6, "s": 0, "r": 0, "curve": "exp"}, "filter": {"type": "lowpass", "cutoff": 1800}, "output": "speaker"},
+        {"pause": 80},
+        {"freq": 2000, "dur": 5, "wave": "noise", "vel": 0.95, "env": {"a": 0.4, "d": 4.8, "s": 0, "r": 0, "curve": "exp"}, "filter": {"type": "lowpass", "cutoff": 2600}, "output": "speaker"},
+        {"freq": 128, "dur": 38, "wave": "triangle", "vel": 1, "env": {"a": 0.4, "d": 36.5, "s": 0, "r": 0, "curve": "exp"}, "sweep": {"target": "freq", "end": 104}, "filter": {"type": "lowpass", "cutoff": 900}, "output": "speaker"},
+        {"notes": [236, 391, 623, 940], "dur": 80, "wave": "triangle", "vel": 0.36, "env": {"a": 0.4, "d": 76.8, "s": 0, "r": 0, "curve": "exp"}, "output": "speaker"},
+        {"freq": 2000, "dur": 40, "wave": "noise", "vel": 0.25, "env": {"a": 0.4, "d": 38.4, "s": 0, "r": 0, "curve": "exp"}, "filter": {"type": "lowpass", "cutoff": 700, "sweep_to": 220}, "output": "speaker"},
+        {"notes": [196, 311, 523, 741], "dur": 620, "wave": "triangle", "vel": 0.26, "env": {"a": 0.4, "d": 595.2, "s": 0, "r": 0, "curve": "exp"}, "output": "speaker"}
+      ]
+    }
+  }
+}
