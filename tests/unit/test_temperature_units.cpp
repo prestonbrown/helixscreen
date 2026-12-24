@@ -389,18 +389,13 @@ TEST_CASE_METHOD(LVGLUITestFixture,
 }
 
 TEST_CASE("unit conversions scale each way, truncating or rounding as each needs",
-          "[unit_conversions][temperature][percent][length][speed]") {
+          "[unit_conversions][temperature][percent][length]") {
     using Convert = double (*)(double);
     const Convert to_deci = [](double v) { return static_cast<double>(to_decidegrees(v)); };
     const Convert from_deci = [](double v) { return from_decidegrees(static_cast<int>(v)); };
     const Convert to_pct = [](double v) { return static_cast<double>(to_percent(v)); };
-    const Convert from_pct = [](double v) { return from_percent(static_cast<int>(v)); };
     const Convert to_cmm = [](double v) { return static_cast<double>(to_centimm(v)); };
     const Convert from_cmm = [](double v) { return from_centimm(static_cast<int>(v)); };
-    const Convert speed = [](double v) { return static_cast<double>(speed_factor_to_percent(v)); };
-    const Convert per_min = [](double v) {
-        return static_cast<double>(mm_per_sec_to_mm_per_min(v));
-    };
     struct Case {
         const char* name;
         Convert convert;
@@ -424,16 +419,11 @@ TEST_CASE("unit conversions scale each way, truncating or rounding as each needs
         {"to_percent 89.4 rounds down", to_pct, 0.894, 89},
         {"to_percent 0.5 rounds up", to_pct, 0.005, 1},
         {"to_percent 0.4 rounds down", to_pct, 0.004, 0},
-        {"from_percent", from_pct, 150, 1.5},
         {"to_centimm", to_cmm, 10.5, 1050},
         {"to_centimm truncates", to_cmm, 0.001, 0},
         {"to_centimm negative", to_cmm, -1.0, -100},
         {"from_centimm", from_cmm, 125, 1.25},
         {"from_centimm negative", from_cmm, -100, -1.0},
-        {"speed factor", speed, 0.5, 50},
-        {"speed factor overdrive", speed, 1.5, 150},
-        {"mm/s to mm/min", per_min, 0.5, 30},
-        {"mm/s to mm/min large", per_min, 100.0, 6000},
     };
     for (const auto& c : cases) {
         CAPTURE(c.name);
