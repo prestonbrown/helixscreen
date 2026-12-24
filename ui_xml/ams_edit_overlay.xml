@@ -951,9 +951,14 @@
         <bind_flag_if cond="ams_edit_page ne 0 or ams_edit_adding eq 1 or ams_edit_dirty eq 1" flag="hidden"/>
         <bind_state_if cond="ams_edit_save_state eq 1" state="disabled"/>
       </page_action>
+      <!-- New Spool is the second action beside Same Filament, and the main one when it stands alone. -->
       <page_action name="btn_new_spool"
                    text="New Spool" variant="secondary" solid="false" callback="ams_edit_start_new_cb" hidden="true">
-        <bind_flag_if cond="ams_edit_page ne 1" flag="hidden"/>
+        <bind_flag_if cond="ams_edit_page ne 1 or ams_edit_has_last eq 0" flag="hidden"/>
+        <bind_state_if cond="ams_edit_save_state eq 1" state="disabled"/>
+      </page_action>
+      <page_action name="btn_new_spool_only" text="New Spool" callback="ams_edit_start_new_cb" hidden="true">
+        <bind_flag_if cond="ams_edit_page ne 1 or ams_edit_has_last ne 0" flag="hidden"/>
         <bind_state_if cond="ams_edit_save_state eq 1" state="disabled"/>
       </page_action>
       <page_action name="btn_same_filament"
