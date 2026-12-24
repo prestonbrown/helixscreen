@@ -66,6 +66,38 @@ int32_t strip_text_height(lv_obj_t* progress, bool up_next) {
     return measured > 0 ? measured : estimated_text_height(up_next);
 }
 
+/// The height the lane bars add to the filament line beside them (its
+/// min_height in components/print_status_strip.xml): 0 while they do not show.
+/// The line without them is as tall as its tallest part, and gone with none.
+int32_t lane_bars_extra_height(lv_obj_t* progress) {
+    lv_subject_t* tray = lv_xml_get_subject(nullptr, "ps_lane_tray");
+    lv_obj_t* line = progress ? lv_obj_find_by_name(progress, "filament_ams_status_row") : nullptr;
+    if (!line || !tray ||
+        lv_subject_get_int(tray) != static_cast<int>(PrintStatusLaneTray::Lines)) {
+        return 0;
+    }
+    int32_t parts = 0;
+    for (uint32_t i = 0; i < lv_obj_get_child_count(line); ++i) {
+        lv_obj_t* part = lv_obj_get_child(line, static_cast<int32_t>(i));
+        if (!lv_obj_is_hidden(part)) {
+            parts = std::max(parts, lv_obj_get_height(part));
+        }
+    }
+    const int32_t gap = parts == 0 ? lv_obj_get_style_pad_row(progress, LV_PART_MAIN) : 0;
+    return std::max<int32_t>(0, lv_obj_get_height(line) + gap - parts);
+}
+
+/// The text under the preview (metadata_overlay in
+/// components/print_status_preview_card.xml) with its message line, which
+/// comes and goes: the stats, the file name and the message, #space_xs apart,
+/// inside #space_md above and below.
+int32_t preview_text_height() {
+    const int32_t body = lv_font_get_line_height(theme_manager_get_font("font_body"));
+    const int32_t small = lv_font_get_line_height(theme_manager_get_font("font_small"));
+    return body + 2 * small + 2 * theme_manager_get_spacing("space_xs") +
+           2 * theme_manager_get_spacing("space_md");
+}
+
 /// The ultrawide class, as the XML's `<if cond="ui_is_ultrawide eq 1">` sees it.
 bool is_ultrawide() {
     lv_subject_t* uw = lv_xml_get_subject(nullptr, "ui_is_ultrawide");
@@ -152,9 +184,13 @@ const PrintStatusTileLayout& PrintStatusLayoutFitter::recompute() {
         last_ = decide_print_status_ultrawide_layout(w, h, gap, lane_tray, tune);
     } else {
         lv_obj_t* progress = lv_obj_find_by_name(root, "ps_strip_progress");
+        // The strip as it stands without the bars, so the tiles split the same
+        // height whether they show or not.
+        const int32_t bars = lane_bars_extra_height(progress);
         last_ = decide_print_status_tile_layout(
-            w, h, gap, strip_row_height(progress), strip_stacked_height(progress), lane_tray,
-            checklist_height(root), tune ? tune_section_height(root) : 0);
+            w, h, gap, strip_row_height(progress) - bars, strip_stacked_height(progress) - bars,
+            lane_tray, checklist_height(root), tune ? tune_section_height(root) : 0,
+            preview_text_height(), bars);
     }
     const auto set = [](lv_subject_t* s, int v) {
         if (s && lv_subject_get_int(s) != v) {
@@ -172,9 +208,8 @@ const PrintStatusTileLayout& PrintStatusLayoutFitter::recompute() {
     set(subjects_.tune_h, last_.tune_h);
     set(subjects_.lane_tray, static_cast<int>(last_.lane_tray));
     set(subjects_.lane_tray_h, last_.lane_tray_h);
-    set(subjects_.printer_tile_h, last_.lane_tray == PrintStatusLaneTray::Strip || last_.tune_h > 0
-                                      ? last_.printer_h
-                                      : lv_pct(100));
+    set(subjects_.printer_tile_h,
+        last_.arrangement == PrintStatusArrangement::Stacked ? last_.printer_h : lv_pct(100));
     // The tray picks its spool or bar view from the width it is given.
     if (lv_obj_t* tray = lv_obj_find_by_name(root, "ps_lane_tray_status");
         tray && ui_ams_mini_status_is_valid(tray)) {
@@ -183,13 +218,13 @@ const PrintStatusTileLayout& PrintStatusLayoutFitter::recompute() {
         ui_ams_mini_status_set_width(tray, tray_w - 2 * theme_manager_get_spacing("space_sm"));
     }
     spdlog::debug("[{}] Content {}x{}: {} strip {} ({}px), job {}x{}, printer {}x{}, checklist {}, "
-                  "lane tray {} ({}px), tune {}x{}",
+                  "lane tray {} ({}px), tune {}x{} of {}, preview text {}",
                   log_tag_, w, h,
                   last_.arrangement == PrintStatusArrangement::Stacked ? "stacked" : "side by side",
                   last_.strip_stacked ? "stacked" : "row", last_.strip_h, last_.job_w, last_.job_h,
                   last_.printer_w, last_.printer_h, last_.checklist_compact ? "compact" : "list",
                   static_cast<int>(last_.lane_tray), last_.lane_tray_h, last_.columns.tune_w,
-                  last_.tune_h);
+                  last_.tune_h, tune_section_height(root), preview_text_height());
     // Last: building or tearing down the section relayouts from inside this call.
     publish_tune_build(
         tune && (last_.columns.tune_w > 0 || last_.arrangement == PrintStatusArrangement::Stacked));

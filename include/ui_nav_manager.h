@@ -119,6 +119,15 @@ class NavigationManager {
     void set_app_layout(lv_obj_t* app_layout);
 
     /**
+     * @brief Register the full-screen setup page that sits beside the app layout
+     *
+     * The setup wizard is a screen child that is neither an overlay nor a main panel. Closing
+     * a panel opened over it must leave it showing, not sweep it away as a stale overlay.
+     * Held weakly; nullptr clears it.
+     */
+    void set_setup_screen(lv_obj_t* setup_screen);
+
+    /**
      * @brief Wire up event handlers to navigation bar widget
      *
      * Attaches click handlers to navbar icons for panel switching.
@@ -795,9 +804,9 @@ class NavigationManager {
     /// a registered overlay above it. nullptr when it has none.
     IPanelLifecycle* lifecycle_at(size_t index);
 
-    /// Whether only views that opened by themselves (opens_unasked()) cover the
-    /// entry at @p index: it was told Suspended, and is owed a NavigateAway if it
-    /// goes without coming back on top.
+    /// Whether only views that keep the view below running
+    /// (keeps_covered_view_running()) cover the entry at @p index: it was told Suspended, and is
+    /// owed a NavigateAway if it goes without coming back on top.
     bool held_under_unasked(size_t index);
 
     /// Deactivate the view on top for a push over it. @p unasked: the pushed view
@@ -913,6 +922,8 @@ class NavigationManager {
 
     // App layout widget reference
     helix::ui::WidgetRef app_layout_widget_;
+    /// The setup wizard's page while one runs, else null.
+    helix::ui::WidgetRef setup_screen_;
 
     // Panel stack: tracks ALL visible panels in z-order
     std::vector<lv_obj_t*> panel_stack_;

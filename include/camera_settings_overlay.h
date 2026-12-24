@@ -17,6 +17,7 @@
 #include "subject_managed_panel.h"
 
 #include <array>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -25,13 +26,14 @@
 namespace helix {
 
 /**
- * @brief The Camera tile's settings panel: source, rotation and flips beside
- *        the live picture they apply to.
+ * @brief The Camera tile's settings panel: the tile's source, and the shown
+ *        camera's rotation and flips, beside the live picture they apply to.
  *
  * GridEditMode opens it from the gear on a camera tile
  * (PanelWidget::edit_settings_overlay()). Each change is saved as it is made, so
- * every way out keeps it. Keys of the tile's config it does not own pass through
- * a save untouched.
+ * every way out keeps it. The source is saved in the tile's config, whose other
+ * keys pass through a save untouched; rotation and flips are saved to the camera
+ * (camera_view_settings.h).
  *
  * The picture is a CameraView like the tile's. It joins the tile's stream before
  * the tile leaves it and holds it until the tile is back, so opening the panel
@@ -71,12 +73,14 @@ class CameraSettingsOverlay : public OverlayBase {
     void on_deactivating(DeactivateReason reason) override;
 
   private:
-    /// Take the tile's saved config as the settings shown.
+    /// Take the tile's saved config.
     void load_config(const nlohmann::json& config);
-    /// The loaded config with this panel's settings applied.
-    nlohmann::json build_config() const;
-    /// Save the settings and show them in the picture.
-    void apply();
+    /// Show the rotation and flips of the camera the source resolves to.
+    void load_view();
+    /// Save the source to the tile and show it.
+    void save_source();
+    /// Save the rotation and flips to the shown camera and turn its views.
+    void save_view();
     /// List Automatic and the printer's named webcams.
     void publish_sources(const std::vector<WebcamInfo>& cams);
     /// Pick row @p index (0 = Automatic, i = source_names_[i - 1]).
@@ -97,6 +101,7 @@ class CameraSettingsOverlay : public OverlayBase {
     bool flip_h_ = false;
     bool flip_v_ = false;
     std::string source_;                    ///< Webcam name; "" = Automatic
+    std::optional<WebcamInfo> shown_;       ///< The camera source_ resolves to
     std::vector<std::string> source_names_; ///< Row index - 1 -> webcam name
     std::vector<WebcamInfo> cams_;          ///< The list the rows were built from
 
@@ -114,6 +119,9 @@ class CameraSettingsOverlay : public OverlayBase {
     helix::Subject rotation_subject_{};
     helix::Subject flip_h_subject_{};
     helix::Subject flip_v_subject_{};
+    helix::Subject view_for_shown_{}; ///< 1 while the shown camera has a name to say
+    helix::Subject view_for_text_{};
+    std::array<char, 128> view_for_buf_{};
     helix::Subject why_shown_{}; ///< 1 while the chosen camera shows snapshots
     helix::Subject why_text_{};
     std::array<char, 256> why_buf_{};

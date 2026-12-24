@@ -398,8 +398,9 @@ TEST_CASE_METHOD(CapabilityChipsFixture,
     ModalStack::instance().clear();
 
     click("pm_chip_job_queue");
-    CHECK(ModalStack::instance().top_component_name() == "job_queue_modal");
-    ModalStack::instance().clear();
+    settle();
+    CHECK(lv_obj_find_by_name(lv_screen_active(), "job_queue_overlay") != nullptr);
+    helix::nav::go_back();
     settle();
 
     click("pm_chip_retraction");

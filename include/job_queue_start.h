@@ -10,7 +10,7 @@ struct JobQueueEntry;
 /// What a tap on an "Up next" line should do, given whether the printer can
 /// take a job right now.
 enum class UpNextTapAction {
-    OpenQueueModal, ///< Printer busy or blocked: show the queue instead
+    OpenQueuePanel, ///< Printer busy or blocked: show the queue instead
     StartNextJob,   ///< Printer free: hand it the first queued job
 };
 
@@ -20,8 +20,8 @@ enum class UpNextTapAction {
 /// shares this path's option rule, gates, start call and bookkeeping.
 void start_next_queued_job();
 
-/// Show the process-wide job queue modal.
-void open_job_queue_modal();
+/// Open the job queue panel.
+void open_job_queue_panel();
 
 /// Open @p job in print-select's file view, seeded with its saved options, to
 /// start with a Print tap: the two-tap path start_next_queued_job() takes for
@@ -29,7 +29,7 @@ void open_job_queue_modal();
 void open_queued_job_in_file_view(const JobQueueEntry& job);
 
 /// Route an "Up next" tap through decide_up_next_tap(): start the job when
-/// the printer can take one, otherwise open the job queue modal.
+/// the printer can take one, otherwise open the job queue panel.
 void handle_up_next_tap();
 
 /// Pure decision half of handle_up_next_tap().

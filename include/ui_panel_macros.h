@@ -9,7 +9,7 @@
 #include "helix/xml/indexed_subject_pool.h"
 #include "lvgl.h"
 #include "macro_edit_logic.h"
-#include "macro_param_modal.h"
+#include "macro_param_overlay.h"
 #include "overlay_base.h"
 #include "subject_managed_panel.h"
 
@@ -186,8 +186,11 @@ class MacrosPanel : public OverlayBase {
     helix::xml::IndexedSubjectPool slot_hidden_pool_{"macro_slot_hidden",
                                                      helix::xml::IndexedSubjectPool::Type::Int};
 
-    // Macro parameter modal and dangerous macro confirmation
-    helix::MacroParamModal param_modal_;
+    // Macro parameter panel and dangerous macro confirmation
+    helix::MacroParamOverlay param_panel_;
+    /// The defaults editor was opened over this panel from edit mode: the deactivation it
+    /// causes is not leaving, so it keeps the unsaved edit-mode changes.
+    bool defaults_editor_covering_ = false;
     std::string pending_dangerous_macro_; ///< Macro awaiting danger confirmation
     std::string pending_run_macro_;       ///< Macro awaiting generic run confirmation
     std::string pending_held_macro_;      ///< Macro awaiting the print-on-the-bed confirmation

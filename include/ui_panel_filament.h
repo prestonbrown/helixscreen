@@ -21,7 +21,7 @@
 #include "filament_op_execute.h"
 #include "filament_op_heater.h"
 #include "heater_type.h"
-#include "macro_param_modal.h"
+#include "macro_param_overlay.h"
 #include "moonraker_types.h"
 #include "standard_macros.h"
 #include "subject_managed_panel.h"
@@ -85,7 +85,7 @@ struct FilamentPanelOutcome {
 
     /// The BACKEND-op arm ran: begin_operation_guard() + backend_op_active_ +
     /// op_started(). Tier 1 only. The macro tier arms its guard inside
-    /// run_filament_macro(), after any param modal is answered, and the
+    /// run_filament_macro(), after any param panel is answered, and the
     /// raw-gcode tier arms operation_guard_ but never backend_op_active_ (which
     /// is what gates ams_action_observer_ to backend ops) -- so neither is the
     /// arm this describes. False on every refusal: a refused op must leave the

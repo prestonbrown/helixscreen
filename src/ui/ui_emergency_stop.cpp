@@ -209,7 +209,7 @@ void EmergencyStopOverlay::deinit_subjects() {
     // The latch and its retry budget describe the session being torn down.
     // suppress_recovery_until_ deliberately survives: a host change arms the
     // window and THEN triggers the restart this runs inside of
-    // (ui_change_host_modal.cpp), so clearing it here would pop a recovery
+    // (ui_change_host_overlay.cpp), so clearing it here would pop a recovery
     // dialog for the reconnect blip the caller armed it to cover.
     pending_recovery_reason_.store(static_cast<int>(RecoveryReason::NONE),
                                    std::memory_order_relaxed);

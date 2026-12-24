@@ -515,7 +515,8 @@ void NavigationManager::switch_to_panel_impl(int panel_id) {
             }
 
             // Screen chrome (the navbar E-stop) and open modals are not overlays.
-            if (child == app_layout_widget_ || helix::ui::is_screen_chrome(child) ||
+            if (child == app_layout_widget_ || child == setup_screen_.get() ||
+                helix::ui::is_screen_chrome(child) ||
                 ModalStack::instance().backdrop_for_backdrop(child)) {
                 continue;
             }
@@ -657,6 +658,10 @@ void NavigationManager::init_overlay_backdrop(lv_obj_t* screen) {
 void NavigationManager::set_app_layout(lv_obj_t* app_layout) {
     app_layout_widget_ = app_layout;
     spdlog::trace("[NavigationManager] App layout widget registered");
+}
+
+void NavigationManager::set_setup_screen(lv_obj_t* setup_screen) {
+    setup_screen_ = setup_screen;
 }
 
 void NavigationManager::set_active(PanelId panel_id) {
@@ -1439,7 +1444,7 @@ bool NavigationManager::held_under_unasked(size_t index) {
     }
     for (size_t above = index + 1; above < panel_stack_.size(); ++above) {
         const IPanelLifecycle* cover = lifecycle_at(above);
-        if (!cover || !cover->opens_unasked()) {
+        if (!cover || !cover->keeps_covered_view_running()) {
             return false;
         }
     }
@@ -1452,7 +1457,7 @@ void NavigationManager::deactivate_covered(bool unasked) {
     while (true) {
         IPanelLifecycle* view = lifecycle_at(index);
         // A view opened over an unasked cover leaves what the cover held, too.
-        const bool holds_next = !unasked && index > 0 && view && view->opens_unasked();
+        const bool holds_next = !unasked && index > 0 && view && view->keeps_covered_view_running();
         if (view) {
             spdlog::trace("[NavigationManager] Deactivating covered {} ({})", view->get_name(),
                           deactivate_reason_name(reason));
@@ -1563,7 +1568,7 @@ void NavigationManager::push_overlay(lv_obj_t* overlay_panel, bool hide_previous
         if (is_first_overlay) {
             mgr.main_panel_deactivated_for_overlay_ = true;
         }
-        mgr.deactivate_covered(lc && lc->opens_unasked());
+        mgr.deactivate_covered(lc && lc->keeps_covered_view_running());
 
         lv_obj_t* screen = lv_obj_get_screen(overlay_panel);
         if (screen && is_first_overlay) {
@@ -1839,9 +1844,9 @@ void NavigationManager::go_back_now(lv_obj_t* user_target) {
         if (screen) {
             for (uint32_t i = 0; i < lv_obj_get_child_count(screen); i++) {
                 lv_obj_t* child = lv_obj_get_child(screen, static_cast<int32_t>(i));
-                if (child == mgr.app_layout_widget_ || child == mgr.backdrop_.primary() ||
-                    child == current_top || child == previous_panel ||
-                    helix::ui::is_screen_chrome(child) ||
+                if (child == mgr.app_layout_widget_ || child == mgr.setup_screen_.get() ||
+                    child == mgr.backdrop_.primary() || child == current_top ||
+                    child == previous_panel || helix::ui::is_screen_chrome(child) ||
                     ModalStack::instance().backdrop_for_backdrop(child)) {
                     continue;
                 }
@@ -2070,6 +2075,12 @@ bool go_back() {
     return NavigationManager::instance().go_back();
 }
 
+bool go_back_then(const char* tag, std::function<void()> answer) {
+    const bool popped = go_back();
+    helix::ui::queue_update(tag, std::move(answer)); // QUEUE_TAG_OK: the caller's literal tag
+    return popped;
+}
+
 bool go_back_by_user() {
     NavigationManager::instance().mark_user_back();
     return NavigationManager::instance().go_back();
@@ -2124,6 +2135,10 @@ bool request_panel(PanelId panel_id) {
 
 void set_active(PanelId panel_id) {
     NavigationManager::instance().set_active(panel_id);
+}
+
+void set_setup_screen(lv_obj_t* setup_screen) {
+    NavigationManager::instance().set_setup_screen(setup_screen);
 }
 
 void shutdown() {

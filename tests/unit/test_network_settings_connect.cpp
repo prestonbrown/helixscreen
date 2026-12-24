@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "ui_hidden_network_modal.h"
+#include "ui_hidden_network_overlay.h"
 #include "ui_modal.h"
 #include "ui_overlay_network_settings.h"
 
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/network_settings_overlay_test_access.h"
+#include "../test_helpers/overlay_nav_scope.h"
 #include "../test_helpers/scoped_runtime_config.h"
 #include "../test_helpers/wifi_manager_test_access.h"
 #include "../ui_test_utils.h"
@@ -311,6 +312,7 @@ constexpr const char* kUnknownHiddenSsid = "StealthNet";
 
 class HiddenConnectFixture : public LVGLUITestFixture {
   protected:
+    helix::test::OverlayNavScope nav_{test_screen()};
     WifiBackendMock* backend_ = nullptr;
     std::shared_ptr<helix::WiFiManager> wm_;
     std::vector<HiddenJoin> events_;
@@ -322,10 +324,11 @@ class HiddenConnectFixture : public LVGLUITestFixture {
         wm_ = std::make_shared<helix::WiFiManager>(std::move(backend), /*silent=*/true);
         wm_->init_self_reference(wm_);
     }
-    // ModalStack::clear() skips the shared modal's on_hide(): left open, it keeps the
-    // manager alive and the join in flight reports into the destroyed events_.
+    // Left open, the panel keeps the manager alive and the join in flight reports into
+    // the destroyed events_.
     ~HiddenConnectFixture() override {
-        Modal::hide(Modal::get_top());
+        helix::lazy_global<helix::ui::HiddenNetworkOverlay>("HiddenNetworkOverlay")
+            .destroy_overlay_ui();
         helix::WiFiManagerTestAccess::settle(*wm_);
         helix::ui::UpdateQueue::instance().drain();
     }
@@ -333,9 +336,11 @@ class HiddenConnectFixture : public LVGLUITestFixture {
     /// Opens the modal with `ssid` typed and security set to "None" (it defaults to
     /// WPA), so Connect needs no password.
     lv_obj_t* open(const char* ssid) {
-        REQUIRE(helix::ui::show_hidden_network_modal(
+        REQUIRE(helix::ui::show_hidden_network_overlay(
             wm_, [this](HiddenJoin event, const std::string&) { events_.push_back(event); }));
-        lv_obj_t* modal = Modal::get_top();
+        process_lvgl(400);
+        lv_obj_t* modal =
+            helix::lazy_global<helix::ui::HiddenNetworkOverlay>("HiddenNetworkOverlay").get_root();
         REQUIRE(modal != nullptr);
         lv_obj_t* ssid_input = lv_obj_find_by_name(modal, "ssid_input");
         lv_obj_t* security = lv_obj_find_by_name(modal, "security_dropdown");
@@ -353,7 +358,7 @@ class HiddenConnectFixture : public LVGLUITestFixture {
     }
 
     static void connect(lv_obj_t* modal) {
-        lv_obj_send_event(named(modal, "connect_btn"), LV_EVENT_CLICKED, nullptr);
+        lv_obj_send_event(named(modal, "btn_hidden_connect"), LV_EVENT_CLICKED, nullptr);
     }
 };
 
@@ -371,7 +376,7 @@ TEST_CASE_METHOD(HiddenConnectFixture,
     CHECK(backend_->last_connect_hidden());
     CHECK(events_ == std::vector<HiddenJoin>{HiddenJoin::Started, HiddenJoin::Failed});
     // A refused join keeps the form open and says why, not "check your credentials".
-    REQUIRE(Modal::get_top() == modal);
+    REQUIRE(helix::nav::is_open(modal));
     lv_obj_t* error_label = named(modal, "error_label");
     CHECK_FALSE(lv_obj_is_hidden(error_label));
     const std::string shown = lv_label_get_text(error_label);
@@ -399,7 +404,7 @@ TEST_CASE_METHOD(HiddenConnectFixture,
     lv_obj_t* modal = open("Guest-Access");
     lv_obj_t* form = named(modal, "hidden_form_container");
     lv_obj_t* spinner = named(modal, "connecting_container");
-    lv_obj_t* connect_btn = named(modal, "connect_btn");
+    lv_obj_t* connect_btn = named(modal, "btn_hidden_connect");
     CHECK_FALSE(lv_obj_is_hidden(form));
     CHECK(lv_obj_is_hidden(spinner));
     CHECK_FALSE(lv_obj_is_hidden(connect_btn));
@@ -409,8 +414,8 @@ TEST_CASE_METHOD(HiddenConnectFixture,
     CHECK(lv_obj_is_hidden(form));
     CHECK_FALSE(lv_obj_is_hidden(spinner));
     CHECK(lv_obj_is_hidden(connect_btn));
-    CHECK_FALSE(lv_obj_is_hidden(named(modal, "cancel_btn")));
 
-    Modal::hide(Modal::get_top());
+    helix::lazy_global<helix::ui::HiddenNetworkOverlay>("HiddenNetworkOverlay").close();
+    process_lvgl(400);
     CHECK(wm_.use_count() == 1); // teardown relies on this to end the join
 }

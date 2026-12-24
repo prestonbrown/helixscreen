@@ -34,6 +34,29 @@
     <string name="font_ps_hero_regular_large" value="noto_sans_28"/>
     <string name="font_ps_hero_regular_xlarge" value="noto_sans_32"/>
     <string name="font_ps_hero_regular_xxlarge" value="noto_sans_40"/>
+    <!-- The strip's lane bars, at the end of its filament and up-next lines: about the
+         two lines' height, the width both lines leave them, and the filament line's least height. -->
+    <px name="ps_strip_lanes_h_micro" value="40"/>
+    <px name="ps_strip_lanes_h_tiny" value="44"/>
+    <px name="ps_strip_lanes_h_small" value="44"/>
+    <px name="ps_strip_lanes_h_medium" value="48"/>
+    <px name="ps_strip_lanes_h_large" value="52"/>
+    <px name="ps_strip_lanes_h_xlarge" value="64"/>
+    <px name="ps_strip_lanes_h_xxlarge" value="84"/>
+    <px name="ps_strip_lanes_line_micro" value="20"/>
+    <px name="ps_strip_lanes_line_tiny" value="22"/>
+    <px name="ps_strip_lanes_line_small" value="22"/>
+    <px name="ps_strip_lanes_line_medium" value="24"/>
+    <px name="ps_strip_lanes_line_large" value="26"/>
+    <px name="ps_strip_lanes_line_xlarge" value="33"/>
+    <px name="ps_strip_lanes_line_xxlarge" value="46"/>
+    <px name="ps_strip_lanes_w_micro" value="64"/>
+    <px name="ps_strip_lanes_w_tiny" value="72"/>
+    <px name="ps_strip_lanes_w_small" value="88"/>
+    <px name="ps_strip_lanes_w_medium" value="104"/>
+    <px name="ps_strip_lanes_w_large" value="120"/>
+    <px name="ps_strip_lanes_w_xlarge" value="160"/>
+    <px name="ps_strip_lanes_w_xxlarge" value="220"/>
   </consts>
   <!-- Print Status Panel: job tile, printer tile and strip (components/print_status_body.xml),
        or the ultrawide columns. -->

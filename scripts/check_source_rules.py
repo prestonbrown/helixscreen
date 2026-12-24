@@ -1455,8 +1455,8 @@ FILAMENT_OPS_SCOPE = (
     "src/ui/filament/ui_runout_guidance_modal.cpp",
     "src/ui/panel_widgets/filament_sensor_widget.cpp",
     "src/ui/panel_widgets/print_status_widget.cpp",
-    "include/ui_batch_filament_modal.h",
-    "src/ui/filament/ui_batch_filament_modal.cpp",
+    "include/ui_head_picker_overlay.h",
+    "src/ui/filament/ui_head_picker_overlay.cpp",
     "src/ui/filament/ui_unload_lane_choice.cpp",
     "src/ui/filament/ui_manual_pull_prompt.cpp",
 )

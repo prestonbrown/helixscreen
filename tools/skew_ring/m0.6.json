@@ -1,0 +1,159 @@
+{
+ "type": "machine",
+ "name": "Voron 2.4 350 0.6 nozzle",
+ "from": "system",
+ "instantiation": "true",
+ "printer_technology": "FFF",
+ "deretraction_speed": [
+  "30"
+ ],
+ "extruder_colour": [
+  "#FCE94F"
+ ],
+ "extruder_offset": [
+  "0x0"
+ ],
+ "gcode_flavor": "klipper",
+ "machine_max_acceleration_e": [
+  "5000",
+  "5000"
+ ],
+ "machine_max_acceleration_extruding": [
+  "20000",
+  "20000"
+ ],
+ "machine_max_acceleration_retracting": [
+  "5000",
+  "5000"
+ ],
+ "machine_max_acceleration_x": [
+  "20000",
+  "20000"
+ ],
+ "machine_max_acceleration_y": [
+  "20000",
+  "20000"
+ ],
+ "machine_max_acceleration_z": [
+  "500",
+  "200"
+ ],
+ "machine_max_speed_e": [
+  "25",
+  "25"
+ ],
+ "machine_max_speed_x": [
+  "500",
+  "200"
+ ],
+ "machine_max_speed_y": [
+  "500",
+  "200"
+ ],
+ "machine_max_speed_z": [
+  "12",
+  "12"
+ ],
+ "machine_max_jerk_e": [
+  "2.5",
+  "2.5"
+ ],
+ "machine_max_jerk_x": [
+  "12",
+  "12"
+ ],
+ "machine_max_jerk_y": [
+  "12",
+  "12"
+ ],
+ "machine_max_jerk_z": [
+  "0.2",
+  "0.4"
+ ],
+ "machine_min_extruding_rate": [
+  "0",
+  "0"
+ ],
+ "machine_min_travel_rate": [
+  "0",
+  "0"
+ ],
+ "max_layer_height": [
+  "0.45"
+ ],
+ "min_layer_height": [
+  "0.15"
+ ],
+ "printable_height": "325",
+ "extruder_clearance_radius": "65",
+ "extruder_clearance_height_to_rod": "36",
+ "extruder_clearance_height_to_lid": "140",
+ "nozzle_diameter": [
+  "0.6"
+ ],
+ "printer_settings_id": "",
+ "printer_variant": "0.6",
+ "retraction_minimum_travel": [
+  "1"
+ ],
+ "retract_before_wipe": [
+  "70%"
+ ],
+ "retract_when_changing_layer": [
+  "1"
+ ],
+ "retraction_length": [
+  "1"
+ ],
+ "retract_length_toolchange": [
+  "2"
+ ],
+ "z_hop": [
+  "0.2"
+ ],
+ "retract_restart_extra": [
+  "0"
+ ],
+ "retract_restart_extra_toolchange": [
+  "0"
+ ],
+ "retraction_speed": [
+  "40"
+ ],
+ "single_extruder_multi_material": "1",
+ "change_filament_gcode": "",
+ "wipe": [
+  "1"
+ ],
+ "default_print_profile": "0.30mm Standard 0.6 nozzle @Voron",
+ "before_layer_change_gcode": "",
+ "machine_start_gcode": "G90\nM83\n",
+ "machine_end_gcode": "",
+ "machine_max_acceleration_travel": [
+  "20000",
+  "20000"
+ ],
+ "z_hop_types": "Slope Lift",
+ "machine_pause_gcode": "PAUSE",
+ "default_filament_profile": [
+  "Generic PLA @System"
+ ],
+ "bed_exclude_area": [
+  "0x0"
+ ],
+ "layer_change_gcode": "",
+ "scan_first_layer": "0",
+ "nozzle_type": "undefine",
+ "auxiliary_fan": "0",
+ "setting_id": "IVcldSYpQ7o8uT8k",
+ "printer_model": "Voron 2.4 350",
+ "printable_area": [
+  "0x0",
+  "350x0",
+  "350x350",
+  "0x350"
+ ],
+ "thumbnails": "",
+ "use_relative_e_distances": "1",
+ "emit_machine_limits_to_gcode": "0"
+}

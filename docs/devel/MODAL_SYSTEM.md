@@ -98,6 +98,11 @@ leaving from that panel still sends `NavigateAway`. `RecoveryFaultOverlay` is th
 a view that can finish while covered closes its own root with `close()`: `go_back()` would pop
 the panel on top.
 
+**A page a screen opens from its own control, and resumes when the page closes, returns true from
+`keeps_covered_view_running()`** (it is `opens_unasked()` by default). The screen under it is told
+`Suspended` and wakes with `take_wake()`: Belt Tension's "Which belt is which?" page leaves a tuning
+session running.
+
 ### A home tile's settings panel
 
 `CameraSettingsOverlay` (`src/ui/home/camera_settings_overlay.cpp`, `ui_xml/camera_settings_overlay.xml`)
@@ -323,9 +328,7 @@ The Modal destructor auto-hides if visible, so storing a `Modal` subclass as a m
 A button's answer closes with `hide(ModalCloseReason::ButtonPress)`; every other close reaches
 `on_dismissed()` once. Override it when the caller holds a pending guard or the dialog previews a
 change it must revert: `ExcludeObjectModal` reports a cancel, `LanAuthPromptModal` drops the
-request, `FilamentMappingModal` reverts the auto-color-map toggle. Cleanup that must run on every
-close, answered or not, belongs in `on_hide()` (`MacroParamModal` drops its widget pointers
-there). A button handler that closes the dialog passes `ButtonPress`, or its close reads as a
+request. Cleanup that must run on every close, answered or not, belongs in `on_hide()`. A button handler that closes the dialog passes `ButtonPress`, or its close reads as a
 dismissal.
 
 ### Button Wiring Helpers
@@ -368,15 +371,15 @@ modal parents outside its dialog (a dropdown's list, the keyboard) resolves to t
 top. Two instances of one class can be open at once, each answering for its own widgets.
 
 ```cpp
-class JobQueueModal : public Modal {
+class ExampleModal : public Modal {
   public:
-    const char* component_name() const override { return "job_queue_modal"; }
-    HELIX_KIND_TAG(JobQueueModal) // what from_event<JobQueueModal>() compares; no RTTI
+    const char* component_name() const override { return "example_modal"; }
+    HELIX_KIND_TAG(ExampleModal) // what from_event<ExampleModal>() compares; no RTTI
     // ...
 };
 
-lv_xml_register_event_cb(nullptr, "on_jq_modal_close", [](lv_event_t* e) {
-    if (auto* self = Modal::from_event<JobQueueModal>(e)) {
+lv_xml_register_event_cb(nullptr, "on_example_modal_close", [](lv_event_t* e) {
+    if (auto* self = Modal::from_event<ExampleModal>(e)) {
         self->hide();
     }
 });
@@ -489,9 +492,8 @@ to toggle. A test that needs the icon checks the shown glyph (`visible_glyphs()`
 
 **When a dialog stays on `ui_dialog`.** Only when it is not a titled card with a body and
 buttons: `klipper_recovery_dialog` (its header
-row carries the error code and the X, and its message caps at `#dialog_content_recovery_max`)
-and `macro_param_modal` (a card that widens with its field count). Such a dialog says why in
-its XML.
+row carries the error code and the X, and its message caps at `#dialog_content_recovery_max`).
+Such a dialog says why in its XML.
 
 ### `modal_button_row`
 

@@ -5,6 +5,7 @@
 #include "ui_wizard_wifi.h"
 
 #include "../lvgl_ui_test_fixture.h"
+#include "../test_helpers/overlay_nav_scope.h"
 #include "../test_helpers/scoped_runtime_config.h"
 #include "../test_helpers/wifi_manager_test_access.h"
 #include "../test_helpers/wizard_wifi_test_access.h"
@@ -12,6 +13,7 @@
 #include "async_lifetime_guard.h"
 #include "config.h"
 #include "core/http_executor.h"
+#include "core/static_panel_registry.h"
 #include "core/update_queue.h"
 #include "runtime_config.h"
 #include "wifi_backend_mock.h"
@@ -348,12 +350,15 @@ TEST_CASE_METHOD(WizardWifiStatusFixture,
 TEST_CASE_METHOD(WizardWifiStatusFixture,
                  "wizard wifi: Add Hidden Network joins a typed SSID as hidden",
                  "[wizard_wifi][hidden]") {
+    helix::test::OverlayNavScope nav(test_screen());
     Access::add_hidden_clicked(step());
-    lv_obj_t* modal = Modal::get_top();
+    process_lvgl(400);
+    lv_obj_t* modal =
+        helix::lazy_global<helix::ui::HiddenNetworkOverlay>("HiddenNetworkOverlay").get_root();
     REQUIRE(modal != nullptr);
     lv_obj_t* ssid_input = lv_obj_find_by_name(modal, "ssid_input");
     lv_obj_t* security = lv_obj_find_by_name(modal, "security_dropdown");
-    lv_obj_t* connect = lv_obj_find_by_name(modal, "connect_btn");
+    lv_obj_t* connect = lv_obj_find_by_name(modal, "btn_hidden_connect");
     REQUIRE((ssid_input && security && connect));
     // An open network the mock stocks, so the join succeeds after its connect delay,
     // which the sim speed shortens (the fixture restores the config).
@@ -369,6 +374,8 @@ TEST_CASE_METHOD(WizardWifiStatusFixture,
     REQUIRE(
         wait_until([&]() { return Access::status(step()) == "Connected to " + joining; }, 10000));
     CHECK(wifi->last_connect_hidden());
+    helix::lazy_global<helix::ui::HiddenNetworkOverlay>("HiddenNetworkOverlay")
+        .destroy_overlay_ui();
 }
 
 // The wizard WiFi step's cached modal pointer must not outlive its modal.

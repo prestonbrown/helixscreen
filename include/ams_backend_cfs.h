@@ -22,6 +22,7 @@ namespace helix::printer {
 #include "ams_loaded_lane_key.h"
 #include "ams_print_area_intrusion.h"
 #include "ams_print_routing.h"
+#include "ams_skew_support.h"
 #include "ams_slot_material_codes.h"
 #include "ams_spoolman_tag_links.h"
 #include "ams_step_model.h"
@@ -141,11 +142,15 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
                       public ISpoolmanTagLinks,
                       public helix::ISlotMaterialCodes,
                       public helix::ILoadedLaneKey,
-                      public helix::IStepOperation {
+                      public helix::IStepOperation,
+                      public helix::ISkewSupport {
   public:
     AmsBackendCfs(IMoonrakerAPI* api, helix::IMoonrakerClient* client);
 
     [[nodiscard]] void* capability(helix::TypeTag tag) override {
+        if (tag == helix::type_tag<helix::ISkewSupport>()) {
+            return static_cast<helix::ISkewSupport*>(this);
+        }
         if (tag == helix::type_tag<ICfsCalibration>()) {
             return static_cast<ICfsCalibration*>(this);
         }
@@ -202,7 +207,11 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
     static bool owns_filament_sensor(const std::string& bare_name,
                                      const helix::PrinterDiscovery& discovery);
 
-    /// Records whether the printer publishes the K2's motorized belt tensioners.
+    /// CorrectsOwnMoves when the printer shows both that it has the code that aims service
+    /// moves under skew correction and that its box module is new enough to use it.
+    [[nodiscard]] helix::ams::SkewSupport skew_support() const override;
+
+    /// Records what the printer's object list says it has.
     void set_discovery(const helix::PrinterDiscovery& discovery) override;
 
     void refresh_translated_texts() override;
@@ -1094,6 +1103,12 @@ class AmsBackendCfs : public AmsSubscriptionBackend,
     /// The firmware offers CALIBRATE_CUT_POS (a K2's stock macro or the Kalico
     /// port's command). Set by set_discovery() before start().
     bool has_k2_cutter_calibration_ = false;
+
+    /// The printer has an `extended_zone_transform` object. Set by set_discovery()
+    /// before start().
+    bool has_extended_zone_transform_ = false;
+    /// The flat box status's `api_revision`; 0 until a flat frame reports one.
+    std::atomic<int> box_api_revision_{0};
 
     /// Sends one long-running calibration command under calibration_in_flight_:
     /// refused during a print or while another calibration runs. @p on_done

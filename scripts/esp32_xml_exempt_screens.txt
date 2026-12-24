@@ -14,7 +14,7 @@ bed_mesh_calibrate_modal.xml
 bed_mesh_panel.xml
 bed_mesh_rename_modal.xml
 bed_mesh_save_config_modal.xml
-belt_names_modal.xml
+belt_names_overlay.xml
 belt_settle_modal.xml
 belt_retest_menu.xml
 calibration_pa_panel.xml
@@ -52,6 +52,7 @@ components/firmware_update_image_row.xml
 components/first_layer_samples.xml
 components/first_layer_strip_map.xml
 components/heater_mpc_switch_steps.xml
+components/home_layout_card.xml
 components/ipp_print_modal.xml
 components/pa_reference.xml
 components/panel_widget_camera.xml
@@ -66,6 +67,7 @@ console_panel.xml
 console_settings_overlay.xml
 crash_report_modal.xml
 first_layer_coach_overlay.xml
+home_layout_picker_overlay.xml
 host_terminal_panel.xml
 input_shaper_panel.xml
 label_printer_settings.xml
@@ -80,8 +82,9 @@ printer_image_tagger_overlay.xml
 qr_scanner_overlay.xml
 rotation_distance_overlay.xml
 rotation_probe_screen.xml
+skew_ring_overlay.xml
 screws_tilt_panel.xml
-screws_tilt_share_modal.xml
+screws_tilt_share_overlay.xml
 settings_firmware_update_overlay.xml
 spoolman_context_menu.xml
 spoolman_edit_overlay.xml
@@ -116,3 +119,4 @@ wizard_telemetry.xml
 wizard_touch_calibration.xml
 wizard_wifi_setup.xml
 recovery_fault_overlay.xml
+material_zoffset_start_macro_overlay.xml

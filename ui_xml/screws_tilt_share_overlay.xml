@@ -1,0 +1,51 @@
+<?xml version="1.0"?>
+<!-- Copyright (C) 2025-2026 356C LLC -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Screws Tilt Share: the full result set as readable text + QR code, as a slide-in panel -->
+<!-- (helix::ui::ScrewsTiltShareOverlay). There is no OS clipboard on a printer; the QR is -->
+<!-- how values reach a phone. Rows left and QR right in landscape, stacked in portrait. -->
+<component>
+  <api>
+    <slot name="qr" target="qr_frame"/>
+  </api>
+  <styles>
+    <style name="page_beside" layout="flex" flex_flow="row"/>
+    <style name="page_stacked" layout="flex" flex_flow="column" flex_cross_place="center"/>
+    <style name="rows_beside" width="0" height="100%" flex_grow="1"/>
+    <style name="rows_stacked" width="100%" height="content" max_height="55%"/>
+  </styles>
+  <view name="screws_tilt_share_overlay" extends="overlay_panel" title="Bed Screw Results" z_offset_save_subject="">
+    <overlay_panel-overlay_content style_pad_left="#space_md"
+                                   style_pad_right="#space_md" style_pad_top="#space_xs" style_pad_bottom="#space_sm"
+                                   style_pad_gap="#space_md" scrollable="false">
+      <bind_style_if_eq name="page_beside" subject="ui_is_portrait" ref_value="0"/>
+      <bind_style_if_eq name="page_stacked" subject="ui_is_portrait" ref_value="1"/>
+      <!-- Dedicated container: a subject-bound <repeat> must be the only child. A long
+           list scrolls here; the code stays in view. -->
+      <lv_obj name="share_rows"
+              style_pad_all="0" flex_flow="column" style_pad_gap="#space_xs" style_bg_opa="0" style_border_width="0"
+              scrollable="true">
+        <bind_style_if_eq name="rows_beside" subject="ui_is_portrait" ref_value="0"/>
+        <bind_style_if_eq name="rows_stacked" subject="ui_is_portrait" ref_value="1"/>
+        <repeat count="screws_share_count">
+          <lv_obj name="share_row_${i}"
+                  width="100%" height="content" style_bg_color="#section_bg_color" style_bg_opa="255" style_radius="6"
+                  style_pad_all="#space_xs" flex_flow="row" style_flex_cross_place="center" style_pad_gap="#space_sm"
+                  scrollable="false">
+            <text_small name="share_name_${i}" bind_text="screws_share_${i}_name" flex_grow="1"/>
+            <text_xs name="share_z_${i}" bind_text="screws_share_${i}_z" style_text_color="#text_muted"/>
+            <text_small name="share_adj_${i}" bind_text="screws_share_${i}_adj"/>
+          </lv_obj>
+        </repeat>
+      </lv_obj>
+      <lv_obj name="share_qr_part"
+              width="content" height="content" style_pad_all="0" flex_flow="column" style_flex_cross_place="center"
+              style_pad_gap="#space_xs" style_bg_opa="0" style_border_width="0" scrollable="false">
+        <qr_frame name="qr_frame"/>
+        <text_xs width="100%"
+                 text="Scan with your phone to save these values" style_text_color="#text_muted"
+                 style_text_align="center" long_mode="wrap"/>
+      </lv_obj>
+    </overlay_panel-overlay_content>
+  </view>
+</component>

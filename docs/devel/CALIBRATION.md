@@ -53,6 +53,12 @@ cover those. The end-user view is [docs/user/guide/calibration.md](../user/guide
 | `include/rotation_distance_flow.h`, `src/calibration/rotation_distance_flow.cpp` | `rotation_distance::Flow`: events in, actions out |
 | `include/rotation_distance_runner.h`, `src/ui/calibration/rotation_distance_runner.cpp` | `RotationDistanceRunner`: applies the flow's actions, owns the heat and the save, publishes `rot_dist_*` |
 | `include/ui_rotation_distance_overlay.h`, `src/ui/calibration/ui_rotation_distance_overlay.cpp`, `ui_xml/rotation_distance_overlay.xml`, `src/ui/calibration/ui_rotation_distance_sketch.cpp` | Calibration -> Rotation distance |
+| `include/skew_ring.h`, `src/calibration/skew_ring.cpp` | Skew ring: the ring's geometry and the arithmetic from eight lengths to skew, shrinkage and wall offset. No LVGL |
+| `include/skew_ring_session.h`, `src/calibration/skew_ring_session.cpp` | The readings: which spot is next, the third reading, what to measure again. Stored as they are typed |
+| `include/skew_ring_print.h`, `src/calibration/skew_ring_print.cpp` | A shipped toolpath adapted to this printer |
+| `include/skew_save.h`, `src/calibration/skew_save.cpp` | The config edits that save or remove a skew, as a plan to show first. Macro reading, `MacroEdit` and `managed_by_firmware()` are `include/macro_edit.h`; the config reader and preview wording are `include/macro_edit_ui.h` |
+| `include/skew_ring_runner.h`, `src/ui/calibration/skew_ring_runner.cpp`, `src/ui/calibration/skew_save_runner.cpp` | The run and the save; publish `skew_ring_*` |
+| `src/ui/calibration/ui_skew_ring_overlay.cpp`, `ui_xml/skew_ring_overlay.xml`, `src/ui/calibration/ui_skew_ring_sketch.cpp` | Calibration -> Skew and shrinkage |
 
 Tests: `tests/unit/test_calibration_catalog.cpp` (`[calibration_catalog]`),
 `tests/unit/test_calibration_routines.cpp` (`[calibration_routines]`),
@@ -113,6 +119,7 @@ constexpr std::array<StepRow, kBuiltinCount> kBuiltin{{
 | `vibration_check` | Vertical artifact check | OnRequest | `SupportsRippleCheck` |
 | `tip_forming` | Tip forming | OnRequest | the filament system forms tips the screen can tune |
 | `rotation_distance` | Rotation distance | OnRequest | the config gives the active extruder a `rotation_distance` |
+| `skew_ring` | Skew and shrinkage | Optional | a shipped ring fits the bed (`skew_ring_fits`) |
 
 The "Shown when" column is `applies()` (`src/printer/calibration_catalog.cpp#applies`), which
 mirrors the capability conditions the Advanced panel's old calibration rows used.
@@ -1115,3 +1122,48 @@ at once.
   `[First-Layer Coach]`.
 - Screenshot recipes: `calibration`, `pid`, `input-shaper` and `zoffset` in
   `scripts/screenshot-recipes.sh`.
+
+---
+
+## Skew and Shrinkage
+
+Calibration -> Skew and shrinkage prints a flat ring, takes caliper readings and saves an XY
+skew. Skew belongs to the printer, shrinkage to the filament.
+
+**What is measured.** The ring has flats in four directions, 112 mm outside and 88 inside (92
+and 68 on small beds). Outsides grow with over-extrusion and insides shrink, so their mean is
+free of it, and half their difference is the wall offset. Skew is the difference of the two
+diagonals, with the sign of Klipper's `xy_skew`; shrinkage is common to all four. A scale error
+common to X and Y cannot be told from shrinkage: the belts are trusted. XZ, YZ and Z need an
+upright piece and are not measured.
+
+**Doubtful readings.** Two readings more than 0.10 mm apart ask for a third and the middle one
+counts. A length far from the expected one is refused with the likely reason (inches, wrong
+jaws, the other ring). A direction whose walls are odd, or four spots that contradict each
+other, are asked for once more; after that the result is marked uneven. Save is offered only
+for a skew clear of its uncertainty.
+
+**The print.** Shipped OrcaSlicer toolpaths for 0.4 and 0.6 mm nozzles, 1.75 mm filament, moved
+to the bed's center and given this printer's start macro, temperatures and limits. The markings change color once, near the top, so a filament
+system swaps once. The ring is printed with `SET_SKEW CLEAR=1`, so its result is the whole skew
+and replaces the saved one. A printer that loads skew only when Klipper starts stays without it
+until the next restart; the start dialog says so.
+
+**Saving** (`skew_save::plan()`). A named profile, `helixscreen`, because a bare `SET_SKEW` has no
+name and AFC restores by name. The start macro loads it after everything that homes, levels or
+heats; the end and cancel macros clear it before they move. An end macro covers a cancel macro
+that calls it only when it carries the clear itself. Every edit is shown first, marked with
+`# HelixScreen skew correction`, and undone by Remove. A cancel macro in a read-only file
+(`mainsail.cfg`, `fluidd.cfg`) is left to the user, with the lines to add.
+
+**Filament systems** answer through `ISkewSupport`, since correction bends cutter and bin strokes:
+
+| Answer | Who | What saving does |
+|---|---|---|
+| Corrects its own moves | CFS with an `extended_zone_transform` object and box `api_revision` 6 or higher | nothing more |
+| Turns skew off and on | AFC | sets `variable_disable_skew_correction: True`; the end and cancel lines load an all-zero `helixscreen_off` profile |
+| Needs a margin | Happy Hare's Blobifier, without a toolhead cutter | sets the margin from the measured skew, up to 0.5 mm |
+| Unknown | everything else | shows the result and saves nothing |
+
+Klipper reports a profile name after `SET_SKEW CLEAR=1` too, so the name alone does not say that
+correction is on. Not in the ESP32 image.

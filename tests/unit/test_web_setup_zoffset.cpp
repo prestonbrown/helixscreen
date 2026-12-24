@@ -32,7 +32,7 @@ struct FakePrinter {
     int status = 2;
     bool loaded = true;
     bool supervised = false;
-    std::pair<bool, bool> later{false, false};
+    ZOffsetEndpoint::Env::LaterSteps later;
     std::map<std::string, int> stored;
     std::vector<std::pair<std::string, double>> saves;
     std::vector<ZOffsetEndpoint::Done> waiting;
@@ -51,6 +51,7 @@ struct FakePrinter {
         e.later_steps = [this] { return later; };
         e.macro_line = "MACRO LINE";
         e.slicer_line = "SLICER LINE";
+        e.managed_line = "MANAGED LINE";
         e.materials = [] { return std::vector<std::string>{"DEFAULT", "PLA", "PETG"}; };
         e.stored_microns = [this](const std::string& m) -> std::optional<int> {
             const auto it = stored.find(m);
@@ -121,7 +122,14 @@ TEST_CASE_METHOD(ZOffsetFixture,
           *xml_node_text(read_ui_xml, "material_z_offset_overlay", "step_print_start"));
     CHECK(j["setup"][0]["code"] == "MACRO LINE");
     CHECK(j["setup"][1]["code"] == "SLICER LINE");
-    printer.later = {false, false};
+    // Where the firmware keeps PRINT_START: the one slicer line, never the file's step.
+    printer.later = {false, false, true};
+    j = call(SetupRoute::GetZOffset, "", status);
+    REQUIRE(j["setup"].size() == 1);
+    CHECK(j["setup"][0]["text"] ==
+          *xml_node_text(read_ui_xml, "material_z_offset_overlay", "step_managed"));
+    CHECK(j["setup"][0]["code"] == "MANAGED LINE");
+    printer.later = {};
 
     const auto step = xml_node_text(read_ui_xml, "material_z_offset_overlay", "step_install");
     REQUIRE(step.has_value());

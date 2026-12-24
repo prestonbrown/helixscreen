@@ -9,6 +9,7 @@
 
 #include "printer_capabilities_state.h"
 
+#include "camera_view_settings.h"
 #include "chamber_air_modes.h"
 #include "core/subject.h"
 #include "core/update_queue.h"
@@ -79,6 +80,7 @@ constexpr CapabilityDef kCapabilityDefs[] = {
     {Capability::SupportsRippleCheck, "printer_supports_ripple_check", 0},
     {Capability::HasWebcam, "printer_has_webcam", 0},
     {Capability::WebcamCount, "webcam_count", 0},
+    {Capability::WebcamListGeneration, "webcam_list_generation", 0},
     {Capability::HasExtraFans, "printer_has_extra_fans", 0},
     {Capability::PowerDeviceCount, "power_device_count", 0},
     {Capability::SensorCount, "sensor_count", 0},
@@ -385,6 +387,8 @@ void PrinterCapabilitiesState::set_webcams(std::vector<WebcamInfo> cams) {
     async_lifetime_.defer(
         "PrinterCapabilitiesState::set_webcams", [this, cams = std::move(cams)]() mutable {
             webcams_ = std::move(cams);
+            // Before the subjects below start any view of these cameras.
+            camera_views::adopt_tile_settings(webcams_);
             auto feed = webcam::auto_pick(webcams_);
             webcam_stream_url_ = feed ? feed->stream_url : "";
             webcam_snapshot_url_ = feed ? feed->snapshot_url : "";
@@ -398,6 +402,9 @@ void PrinterCapabilitiesState::set_webcams(std::vector<WebcamInfo> cams) {
             }
             set_capability(Capability::HasWebcam, feed ? 1 : 0);
             set_capability(Capability::WebcamCount, named);
+            // Last: its observers read the whole list, whose count can stay the same.
+            set_capability(Capability::WebcamListGeneration,
+                           capability_value(Capability::WebcamListGeneration) + 1);
             spdlog::debug("[PrinterCapabilitiesState] Webcams: {} listed ({} named), "
                           "auto-pick={} stream_url={} flip_h={} flip_v={} target_fps={}",
                           webcams_.size(), named, feed ? feed->name : "<none>", webcam_stream_url_,

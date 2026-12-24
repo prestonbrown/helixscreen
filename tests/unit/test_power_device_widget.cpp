@@ -7,7 +7,7 @@
 
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/icon_test_images.h"
-#include "../test_helpers/job_queue_modal_test_access.h"
+#include "../test_helpers/job_queue_overlay_test_access.h"
 #include "../test_helpers/panel_widget_size_harness.h"
 #include "../test_helpers/power_device_widget_test_access.h"
 #include "../test_helpers/press_wash_probe.h"
@@ -556,7 +556,7 @@ lv_obj_t* create_row(lv_obj_t* parent, const char* component, const char** attrs
 
 TEST_CASE_METHOD(LVGLUITestFixture, "A job queue row starts its job and its trash icon removes it",
                  "[press_wash][job_queue][1297]") {
-    JobQueueModalTestAccess::register_callbacks();
+    JobQueueOverlayTestAccess::register_row_callbacks();
     lv_event_cb_t start = lv_xml_get_event_cb(nullptr, "on_jq_row_start");
     lv_event_cb_t remove = lv_xml_get_event_cb(nullptr, "on_jq_row_delete");
     REQUIRE(start != nullptr);

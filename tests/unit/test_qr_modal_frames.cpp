@@ -6,10 +6,11 @@
 #include "ui_modal.h"
 #include "ui_nav_manager.h"
 #include "ui_overlay_qr_scanner.h"
-#include "ui_screws_tilt_share_modal.h"
+#include "ui_screws_tilt_share_overlay.h"
 #include "ui_wifi_setup_hint.h"
 
 #include "../lvgl_ui_test_fixture.h"
+#include "../test_helpers/overlay_nav_scope.h"
 #include "../test_helpers/scoped_env.h"
 #include "calibration_types.h"
 #include "core/static_panel_registry.h"
@@ -79,7 +80,7 @@ std::string payload(lv_obj_t* qr) {
 
 } // namespace
 
-TEST_CASE_METHOD(LVGLUITestFixture, "ScrewsTiltShareModal draws the share text as a QR",
+TEST_CASE_METHOD(LVGLUITestFixture, "ScrewsTiltShareOverlay draws the share text as a QR",
                  "[qr_modal][screws_tilt]") {
     std::vector<ScrewTiltResult> results(2);
     results[0].screw_name = "front_left";
@@ -90,12 +91,14 @@ TEST_CASE_METHOD(LVGLUITestFixture, "ScrewsTiltShareModal draws the share text a
     results[1].adjustment = "CW 00:05";
     const std::string text = build_screws_tilt_share_text(results);
 
-    helix::ui::ScrewsTiltShareModal modal(results);
-    REQUIRE(modal.show_modal(test_screen()));
-    lv_obj_t* qr = only_qrcode(modal.dialog());
+    helix::test::OverlayNavScope nav(test_screen());
+    auto& share = helix::ui::get_screws_tilt_share_overlay();
+    REQUIRE(share.open(results));
+    process_lvgl(400);
+    lv_obj_t* qr = only_qrcode(share.get_root());
     CHECK(payload(qr) == text);
-    CHECK(shown_within(qr, modal.dialog()));
-    modal.hide();
+    CHECK(shown_within(qr, share.get_root()));
+    share.destroy_overlay_ui();
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture,

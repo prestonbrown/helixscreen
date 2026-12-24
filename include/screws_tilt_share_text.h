@@ -15,7 +15,7 @@
  * HelixScreen has no OS clipboard on a printer (SDL2 is not linked on any
  * shipping target, X11/Wayland are off), so the way results leave the screen
  * is a QR code the user scans with a phone. These helpers produce the payload
- * that QR encodes, and the per-column strings the share modal renders, from
+ * that QR encodes, and the per-column strings the share panel renders, from
  * one place so the two can never disagree.
  *
  * Pure logic — no LVGL, no translation lookups. The caller supplies the label

@@ -65,6 +65,10 @@ void push_overlay(lv_obj_t* overlay, bool hide_previous = true);
 /// Pop the top overlay. Queued; see NavigationManager::go_back().
 bool go_back();
 
+/// go_back(), then @p answer once the pop has run: the panel beneath is active again
+/// by then, so an answer that starts work is not undone by that panel's on_activate().
+bool go_back_then(const char* tag, std::function<void()> answer);
+
 /// go_back() for a pop the user asked for (Escape, a back control): a form that holds
 /// edits asks before it goes. See NavigationManager::mark_user_back().
 bool go_back_by_user();
@@ -101,6 +105,10 @@ void set_overlay_width_unmanaged(lv_obj_t* overlay);
 
 /// Swap the base panel. See NavigationManager::set_active().
 void set_active(PanelId panel_id);
+
+/// Register the full-screen setup page beside the app layout. See
+/// NavigationManager::set_setup_screen().
+void set_setup_screen(lv_obj_t* setup_screen);
 
 /// Do what tapping @p panel_id's navigation bar button does, queued for a later
 /// UpdateQueue drain, as an LVGL event callback needs. See

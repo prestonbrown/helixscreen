@@ -12,6 +12,7 @@
 
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/gcode_recording_api.h"
+#include "../test_helpers/head_picker_access.h"
 #include "../test_helpers/modal_answer.h"
 #include "../test_helpers/pid_calibration_panel_test_access.h"
 #include "../test_helpers/printer_state_test_access.h"
@@ -229,7 +230,7 @@ TEST_CASE_METHOD(IndxFlowFixture, "INDX flows: seat by hand picks one tool, asks
                  "[indx][flows]") {
     auto open_picker = [this]() {
         start(indx::kSeatByHandFlowId);
-        lv_obj_t* picker = ModalStack::instance().top_dialog();
+        lv_obj_t* picker = test::open_head_picker();
         REQUIRE(picker != nullptr);
         return picker;
     };
@@ -245,12 +246,14 @@ TEST_CASE_METHOD(IndxFlowFixture, "INDX flows: seat by hand picks one tool, asks
         return lv_obj_has_state(box, LV_STATE_CHECKED);
     };
     auto accept = [this]() {
-        test::answer_top_modal("btn_primary");
-        process_lvgl(20);
+        lv_obj_send_event(lv_obj_find_by_name(lv_screen_active(), "btn_primary"), LV_EVENT_CLICKED,
+                          nullptr);
+        process_lvgl(200);
     };
 
     lv_obj_t* picker = open_picker();
-    CHECK_THAT(test::top_modal_text(),
+    CHECK_THAT(static_cast<const char*>(
+                   lv_subject_get_pointer(lv_xml_get_subject(nullptr, "head_picker_title_text"))),
                Catch::Matchers::ContainsSubstring("Seat which tool by hand?"));
     lv_obj_t* first = click_row(picker, 1);
     lv_obj_t* second = click_row(picker, 2);

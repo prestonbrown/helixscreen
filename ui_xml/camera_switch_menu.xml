@@ -1,0 +1,11 @@
+<?xml version="1.0"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- The list a camera switch button raises when there are three or more cameras. -->
+<component>
+  <view name="camera_switch_menu" extends="context_menu_backdrop">
+    <context_menu_card title="Camera">
+      <lv_obj name="camera_list"
+              width="100%" height="content" flex_flow="column" style_pad_all="0" style_pad_gap="0" scrollable="true"/>
+    </context_menu_card>
+  </view>
+</component>

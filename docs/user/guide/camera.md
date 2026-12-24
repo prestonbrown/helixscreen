@@ -1,6 +1,6 @@
 # Camera
 
-If your printer has a webcam set up in Moonraker, HelixScreen can show the live feed as a home-screen widget and in a fullscreen viewer. You can choose which camera a widget shows, and rotate or flip the image to match how the camera is mounted.
+If your printer has a webcam set up in Moonraker, HelixScreen can show the live feed as a home-screen widget and in a fullscreen viewer. You can switch between cameras, and rotate or flip each camera to match how it is mounted.
 
 ![Fullscreen Camera Viewer](../../images/user/camera.png)
 
@@ -8,11 +8,11 @@ If your printer has a webcam set up in Moonraker, HelixScreen can show the live 
 
 ## Viewing the Camera
 
-- **Home widget:** long-press the home screen to enter edit mode, tap the **+** button, and add the **Camera** widget from the **Print** category. It shows the live feed in place. Tap it to open the fullscreen viewer.
-- **Fullscreen viewer:** open **Settings > Devices > Camera** ("View live camera feed"). The row only appears when Moonraker has an enabled webcam. Tap the **X** at the top right to close. While a print is running or paused, a red E-stop button sits at the top left, because the viewer covers the navigation bar.
+- **Home widget:** long-press the home screen to enter edit mode, tap the **+** button, and add the **Camera** widget from the **Print** category. It shows the live feed in place. Tap it to open the fullscreen viewer on the same camera.
+- **Fullscreen viewer:** open **Settings > Devices > Camera** ("View live camera feed"). The row only appears when Moonraker has an enabled webcam. It shows the whole picture, with bars where its shape differs from the screen's. Pinch to zoom up to 4 times and drag to move around; switching cameras or closing returns to the whole picture. Tap the **X** at the top right to close. While a print is running or paused, the navigation bar's red E-stop button stays in its corner, on top of the picture.
 - **During a print:** when HelixScreen runs on a separate screen or device from the printer (a Raspberry Pi, a desktop, a phone) and a webcam is detected, the print screen offers the camera in two ways:
   - The **camera button** in the corner of the preview card swaps the thumbnail or G-code render for the live feed in the same spot. Tap it again to go back. HelixScreen remembers the choice for the next print (the [`print_status_show_camera`](../CONFIGURATION.md#print_status_show_camera) setting, off by default). If the webcam goes away, the card shows the preview again. The feed also steps aside while the exclude-object map is open.
-  - **More > Camera** in the print screen opens the fullscreen viewer.
+  - **More > Camera** in the print screen, or a tap on the live picture, opens the fullscreen viewer on the card's camera.
 
 The feed is shown as an MJPEG stream when the camera offers one. If only a snapshot address is available, HelixScreen fetches a new picture every two seconds instead. Cameras on an `https` address work too, though the Android app polls their snapshots rather than streaming them.
 
@@ -38,14 +38,28 @@ The Spoolman QR scanner is the exception: it still uses the printer's webcam for
 
 ## Choosing Between Several Cameras
 
-When Moonraker lists more than one enabled webcam, HelixScreen picks one automatically: the first camera whose service is an MJPEG streamer (such as mjpegstreamer or ustreamer) and that is running, otherwise the first camera with a usable snapshot address. That automatic choice is what **Settings > Devices > Camera**, **More > Camera** on the print screen and the QR scanner show.
+When Moonraker lists more than one enabled webcam, HelixScreen picks one automatically: the first camera whose service is an MJPEG streamer (such as mjpegstreamer or ustreamer) and that is running, otherwise the first camera with a usable snapshot address.
 
-A home widget can show a specific camera instead, and tapping that widget opens the fullscreen view on the same camera, with the widget's rotation and flip. In edit mode, open the Camera widget's menu, tap **Configure** and pick one under **Source**. The list only appears when there is more than one choice:
+### Switching cameras
+
+With two or more cameras that can be shown, the fullscreen viewer has a button at the top, and the print screen's preview card has one in its corner. Each names the camera you are looking at (small screens show the icon only on the print card).
+
+- **Two cameras:** a tap goes to the other one.
+- **Three or more:** a tap opens a list. An **Unavailable** camera is listed but cannot be picked.
+
+What is remembered depends on where you switch:
+
+- **Print screen**, and the fullscreen viewer opened from it: the camera is remembered for that printer. If it goes away, the automatic choice stands in until it returns.
+- **A Camera widget's fullscreen view** and **Settings > Devices > Camera:** the switch lasts until you close the view.
+
+### A widget's own camera
+
+In edit mode, open the Camera widget's menu, tap **Configure** and pick a camera under **Source**. The list only appears when there is more than one choice:
 
 - **Automatic:** the camera HelixScreen would pick on its own.
 - A named camera, one of Moonraker's enabled webcams. A note beside the name says what you get: **Snapshot only** for a camera whose service is not MJPEG (WebRTC, HLS, an IP camera), which HelixScreen polls rather than streams, and **Unavailable** for one that is not running.
 
-The choice is saved by camera name, so it survives a change of the printer's address. If that camera disappears, is disabled or stops running, the widget shows the automatic choice instead of **No Camera**, and goes back to the named camera when it returns. Each widget has its own Source, so two Camera widgets can show two feeds. Each is a separate stream, so expect extra CPU use on small boards. Many camera services serve only one viewer, so two places showing the same camera take turns.
+The choice is saved by camera name, so it survives a change of the printer's address. If that camera disappears, is disabled or stops running, the widget shows the automatic choice instead of **No Camera**, and goes back to the named camera when it returns. Each widget has its own Source, so two Camera widgets can show two feeds. Each is a separate stream, so expect extra CPU use on small boards.
 
 ---
 
@@ -66,13 +80,15 @@ When the widget is only one column wide, it shows an icon and does not stream. M
 
 ## Rotation & Flip
 
-To correct a camera that is mounted upside down or mirrored, enter edit mode on the home screen, open the Camera widget's menu and tap **Configure**. The **Camera** panel shows the live picture next to its settings:
+To correct a camera that is mounted upside down or mirrored, enter edit mode on the home screen, open a Camera widget's menu and tap **Configure**. The **Camera** panel shows the live picture next to its settings:
 
-- **Source:** which camera to show (see above)
+- **Source:** which camera the widget shows (see above)
 - **Rotation:** 0°, 90°, 180° or 270°
 - **Flip:** **Horizontal** and **Vertical**, either or both
 
-Every change shows in the picture and is saved right away. Tap the back arrow to return to arranging the home screen. The settings belong to that one widget and to the fullscreen view you open from it, and they survive restarts. The viewer under **Settings > Devices > Camera**, **More > Camera** on the print screen and the camera preview on the print screen always show the raw image, so a camera that is mounted upside down still looks upside down there.
+Rotation and flip belong to the camera, and the panel names the one you are setting. They apply everywhere that camera is shown: widgets, the fullscreen viewer, the print screen, print history photos and the printer dashboard. They are saved in HelixScreen for that printer and survive restarts. Moonraker's webcam settings are never changed.
+
+A camera you have not adjusted uses the rotation and flips set for it in Moonraker. Once you choose a rotation here, it replaces Moonraker's. The flip buttons reverse Moonraker's flips.
 
 ---
 

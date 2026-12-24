@@ -1,0 +1,46 @@
+<?xml version="1.0"?>
+<!-- Copyright (C) 2026 356C LLC -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- A spool tag was read: the spool as its tag describes it, then the lanes it can
+     go into, each as the AMS strip draws it. Tapping a lane assigns the spool; the
+     header action adds it to Spoolman when the reader can. Back leaves it unanswered.
+     (helix::ui::SpoolTagPickOverlay) -->
+<component>
+  <consts>
+    <px name="spool_tag_scanned_spool" value="56"/>
+  </consts>
+  <styles>
+    <!-- The lanes all fit (LV_STATE_USER_1 on the list): centered as a row. -->
+    <style name="lanes_centered" flex_main_place="center"/>
+  </styles>
+  <view name="spool_tag_pick_overlay" extends="overlay_panel" title="Spool scanned" z_offset_save_subject="">
+    <overlay_panel-actions>
+      <header_action name="btn_primary" icon="plus" text="Add to Spoolman" callback="spool_tag_create_cb">
+        <bind_flag_if_eq subject="spool_tag_pick_no_create" flag="hidden" ref_value="1"/>
+      </header_action>
+    </overlay_panel-actions>
+    <overlay_panel-overlay_content style_pad_left="#space_md"
+                                   style_pad_right="#space_md" style_pad_top="#space_xs" style_pad_bottom="#space_sm"
+                                   flex_flow="column" style_pad_gap="#space_sm" scrollable="false">
+      <!-- The scanned spool: drawn in its tag color, name over details. -->
+      <lv_obj width="100%"
+              height="content" flex_flow="row" style_flex_cross_place="center" style_pad_all="0"
+              style_pad_column="#space_md" scrollable="false">
+        <spool_canvas name="spool_tag_scanned_spool" size="#spool_tag_scanned_spool" fill_level="1.0"/>
+        <lv_obj height="content"
+                flex_grow="1" flex_flow="column" style_pad_all="0" style_pad_row="#space_xxs" scrollable="false">
+          <text_body name="spool_tag_scanned_name" width="100%" bind_text="spool_tag_pick_name" long_mode="dots"/>
+          <text_small name="spool_tag_scanned_details"
+                      width="100%" bind_text="spool_tag_pick_details" style_text_color="#text_muted" long_mode="dots"/>
+        </lv_obj>
+      </lv_obj>
+      <text_small text="Put it in:"/>
+      <!-- The lanes scroll sideways when there are more than fit. -->
+      <lv_obj name="spool_tag_lane_choices"
+              width="100%" height="content" flex_flow="row" style_pad_all="0" style_pad_column="#space_xs"
+              scrollable="true" scroll_dir="hor" scrollbar_mode="auto">
+        <style name="lanes_centered" selector="user_1"/>
+      </lv_obj>
+    </overlay_panel-overlay_content>
+  </view>
+</component>

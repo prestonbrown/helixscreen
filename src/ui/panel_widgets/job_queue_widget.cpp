@@ -4,7 +4,7 @@
 #include "job_queue_widget.h"
 
 #include "ui_event_safety.h"
-#include "ui_job_queue_modal.h"
+#include "ui_job_queue_overlay.h"
 
 #include "app_globals.h"
 #include "core/gcode_filename.h"
@@ -399,13 +399,13 @@ void JobQueueWidget::on_tile_clicked(lv_event_t* e) {
     LVGL_SAFE_EVENT_CB_BEGIN("[JobQueueWidget] on_tile_clicked");
     if (auto* self = panel_widget_from_event<JobQueueWidget>(e))
         self->record_interaction();
-    open_job_queue_modal();
+    open_job_queue_panel();
     LVGL_SAFE_EVENT_CB_END();
 }
 
 void JobQueueWidget::on_action_clicked(lv_event_t* e) {
     LVGL_SAFE_EVENT_CB_BEGIN("[JobQueueWidget] on_action_clicked");
-    // A start tap is not a tap on the tile, which opens the queue modal. The button
+    // A start tap is not a tap on the tile, which opens the queue panel. The button
     // does not bubble today; this guards against it ever gaining event_bubble.
     lv_event_stop_bubbling(e);
     auto* self = panel_widget_from_event<JobQueueWidget>(e);
@@ -424,7 +424,7 @@ void register_job_queue_widget() {
     register_widget_factory("job_queue", [](const std::string& instance_id) {
         return std::make_unique<JobQueueWidget>(instance_id);
     });
-    JobQueueModal::register_callbacks();
+    JobQueueOverlay::register_row_callbacks();
 
     lv_xml_register_event_cb(nullptr, "on_job_queue_widget_clicked",
                              JobQueueWidget::on_tile_clicked);

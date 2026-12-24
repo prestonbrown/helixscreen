@@ -60,7 +60,7 @@ KlipperConfigEditor::~KlipperConfigEditor() {
 void KlipperConfigEditor::track_restart_monitor(std::future<void> monitor) {
     std::lock_guard<std::mutex> lock(monitor_mutex_);
 
-    // Re-entrancy: a second safe_edit_value()/safe_multi_edit() while a monitor
+    // Re-entrancy: a second safe_multi_edit() while a monitor
     // is still polling keeps BOTH futures. The older monitor is still running
     // and still has to be waited for, so overwriting a single slot would leave
     // it unjoined — exactly the bug this member exists to prevent. Monitors that
@@ -140,14 +140,19 @@ ConfigStructure KlipperConfigEditor::parse_structure(const std::string& content)
 
         // Check if this is a continuation of a multi-line value
         if (current_multiline_key != nullptr) {
-            // Empty lines are preserved within multi-line values
-            if (raw_line.empty()) {
+            // Empty lines are preserved within multi-line values; in a CRLF file one is "\r"
+            if (raw_line.empty() || raw_line == "\r") {
                 current_multiline_key->end_line = i;
                 continue;
             }
             // Indented lines (space or tab) continue the multi-line value
             if (raw_line[0] == ' ' || raw_line[0] == '\t') {
                 current_multiline_key->end_line = i;
+                continue;
+            }
+            // Klipper strips a comment line before it reads the value, so one at the
+            // left edge leaves the value open for the indented lines after it.
+            if (raw_line[0] == '#' || raw_line[0] == ';') {
                 continue;
             }
             // Non-indented, non-empty line ends the multi-line value
@@ -172,8 +177,6 @@ ConfigStructure KlipperConfigEditor::parse_structure(const std::string& content)
                 // Check for include directive
                 const std::string include_prefix = "include ";
                 if (section_name.substr(0, include_prefix.size()) == include_prefix) {
-                    std::string path = section_name.substr(include_prefix.size());
-                    result.includes.push_back(path);
                     current_section.clear();
                     continue;
                 }
@@ -197,7 +200,6 @@ ConfigStructure KlipperConfigEditor::parse_structure(const std::string& content)
             continue;
 
         // Parse key-value pair: find first ':' or '='
-        std::string delimiter;
         size_t delim_pos = std::string::npos;
 
         // Find the first delimiter (: or =)
@@ -214,8 +216,6 @@ ConfigStructure KlipperConfigEditor::parse_structure(const std::string& content)
 
         if (delim_pos == std::string::npos)
             continue;
-
-        delimiter = std::string(1, raw_line[delim_pos]);
 
         // Extract key name and lowercase it
         std::string key_name = raw_line.substr(0, delim_pos);
@@ -237,7 +237,6 @@ ConfigStructure KlipperConfigEditor::parse_structure(const std::string& content)
         ConfigKey key;
         key.name = key_name;
         key.value = value;
-        key.delimiter = delimiter;
         key.line_number = i;
         key.end_line = i;
 
@@ -261,11 +260,12 @@ ConfigStructure KlipperConfigEditor::parse_structure(const std::string& content)
         result.sections[current_section].line_end = last_line;
     }
 
-    // Blank lines after a value separate it from what follows; they are not part of it.
+    // Blank and left-edge comment lines after a value are not part of it.
     for (auto& [name, sec] : result.sections) {
         for (auto& key : sec.keys) {
             while (key.end_line > key.line_number &&
-                   helix::text_io::trim(lines[key.end_line]).empty()) {
+                   (helix::text_io::trim(lines[key.end_line]).empty() ||
+                    lines[key.end_line][0] == '#' || lines[key.end_line][0] == ';')) {
                 --key.end_line;
             }
         }
@@ -448,6 +448,42 @@ std::optional<std::string> KlipperConfigEditor::add_key(const std::string& conte
 
     bool trailing = !content.empty() && content.back() == '\n';
     return join_lines(lines, trailing);
+}
+
+std::optional<std::string> KlipperConfigEditor::insert_value_line(const std::string& content,
+                                                                  const std::string& section,
+                                                                  const std::string& key,
+                                                                  int before_line,
+                                                                  const std::string& line) {
+    const auto found = parse_structure(content).find_key(section, key);
+    if (!found || before_line <= found->line_number || before_line > found->end_line + 1)
+        return std::nullopt;
+
+    const auto lines = split_lines(content);
+    std::string indent;
+    for (int i = found->line_number + 1; i <= found->end_line; ++i) {
+        const size_t text = lines[i].find_first_not_of(" \t\r");
+        if (text == std::string::npos || text == 0 || lines[i][text] == '#' ||
+            lines[i][text] == ';')
+            continue;
+        if (indent.empty() || text < indent.size())
+            indent = lines[i].substr(0, text);
+    }
+    if (indent.empty())
+        indent = "    ";
+
+    size_t offset = 0;
+    for (int i = 0; i < before_line && offset != std::string::npos; ++i) {
+        const size_t newline = content.find('\n', offset);
+        offset = newline == std::string::npos ? newline : newline + 1;
+    }
+    const std::string eol = content.find("\r\n") != std::string::npos ? "\r\n" : "\n";
+    std::string result = content;
+    if (offset == std::string::npos) // appending to a file with no final newline
+        result += eol + indent + line;
+    else
+        result.insert(offset, indent + line + eol);
+    return result;
 }
 
 std::optional<std::string> KlipperConfigEditor::add_section(const std::string& content,
@@ -782,107 +818,6 @@ void KlipperConfigEditor::backup_file(IMoonrakerAPI& api, const std::string& fil
                             not_saved_text("Failed to backup " + file_path + ": " + err.message));
                 });
         });
-}
-
-void KlipperConfigEditor::edit_value(IMoonrakerAPI& api, const std::string& section,
-                                     const std::string& key, const std::string& new_value,
-                                     SuccessCallback on_success, ErrorCallback on_error) {
-    if (refuse_while_restart_blocked(section, on_error)) {
-        return;
-    }
-    // Look up section in cached section map
-    std::string file_path;
-    {
-        std::lock_guard<std::mutex> lock(cache_mutex_);
-        auto it = section_map_.find(section);
-        if (it == section_map_.end()) {
-            spdlog::error("[ConfigEditor] Section [{}] not found in section map", section);
-            if (on_error)
-                on_error(not_saved_text("Section [" + section + "] not found"));
-            return;
-        }
-        file_path = it->second.file_path;
-    }
-
-    spdlog::info("[ConfigEditor] Editing [{}] {}: {} in {}", section, key, new_value, file_path);
-
-    // Step 1: Create backup of the file
-    backup_file(
-        api, file_path,
-        on_main_while_alive(
-            lifetime_token_, "KlipperConfigEditor::edit_backed_up",
-            [this, &api, file_path, section, key, new_value, on_success,
-             on_error_plain = on_error]() {
-                // A failure from here on leaves the file as it was, so the backup has no use.
-                auto on_error = [&api, file_path, on_error_plain](const std::string& error) {
-                    delete_config_backups(api, {file_path}, [on_error_plain, error]() {
-                        if (on_error_plain)
-                            on_error_plain(error);
-                    });
-                };
-                // Step 2: Get content (from cache or re-download)
-                std::optional<std::string> cached_content;
-                {
-                    std::lock_guard<std::mutex> lock(cache_mutex_);
-                    auto it = file_cache_.find(file_path);
-                    if (it != file_cache_.end())
-                        cached_content = it->second;
-                }
-
-                const LifetimeToken token = lifetime_token_;
-                auto do_edit = [this, token, &api, file_path, section, key, new_value, on_success,
-                                on_error](const std::string& content) {
-                    // Step 3: Apply the edit
-                    auto modified = set_value(content, section, key, new_value);
-                    if (!modified.has_value()) {
-                        spdlog::error("[ConfigEditor] set_value failed for [{}] {} in {}", section,
-                                      key, file_path);
-                        on_error(not_saved_text("Failed to set [" + section + "] " + key + " in " +
-                                                file_path));
-                        return;
-                    }
-
-                    // Step 4: Upload modified content
-                    api.transfers().upload_file(
-                        "config", file_path, *modified,
-                        on_main_while_alive(
-                            token, "KlipperConfigEditor::edit_uploaded",
-                            [this, file_path, modified, on_success]() {
-                                // Step 5: Update cache with new content
-                                {
-                                    std::lock_guard<std::mutex> lock(cache_mutex_);
-                                    file_cache_[file_path] = *modified;
-                                }
-                                spdlog::info("[ConfigEditor] Successfully edited {}", file_path);
-                                if (on_success)
-                                    on_success();
-                            }),
-                        [file_path, on_error](const MoonrakerError& err) {
-                            spdlog::error("[ConfigEditor] Failed to upload modified {}: {}",
-                                          file_path, err.message);
-                            on_error(not_saved_text("Failed to upload " + file_path + ": " +
-                                                    err.message));
-                        });
-                };
-
-                if (cached_content.has_value()) {
-                    do_edit(*cached_content);
-                } else {
-                    // Re-download if not cached
-                    api.transfers().download_file(
-                        "config", file_path,
-                        on_main_while_alive(
-                            token, "KlipperConfigEditor::edit_downloaded",
-                            [do_edit](const std::string& content) { do_edit(content); }),
-                        [file_path, on_error](const MoonrakerError& err) {
-                            spdlog::error("[ConfigEditor] Failed to download {}: {}", file_path,
-                                          err.message);
-                            on_error(not_saved_text("Failed to download " + file_path + ": " +
-                                                    err.message));
-                        });
-                }
-            }),
-        on_error);
 }
 
 std::optional<std::string>
@@ -1929,6 +1864,34 @@ void KlipperConfigEditor::file_api_multi_edit(IMoonrakerAPI& api, const std::str
         on_error);
 }
 
+void KlipperConfigEditor::safe_write_files(IMoonrakerAPI& api, std::vector<FileRewrite> files,
+                                           SuccessCallback on_success, ErrorCallback on_error,
+                                           int restart_timeout_ms,
+                                           std::vector<ExpectedSetting> expected) {
+    spdlog::info("[ConfigEditor] Starting safe rewrite of {} file(s)", files.size());
+    const std::string label = files.empty() ? std::string() : files.front().path;
+    if (refuse_while_supervised(label, on_error) || refuse_while_restart_blocked(label, on_error)) {
+        return;
+    }
+    load_config_files(
+        api,
+        [this, &api, files, on_success, on_error, restart_timeout_ms,
+         expected](std::map<std::string, SectionLocation>) {
+            std::vector<std::pair<std::string, std::string>> writes;
+            for (const auto& file : files) {
+                if (get_cached_file(file.path) != file.before) {
+                    if (on_error)
+                        on_error(not_saved_text(file.path + " changed since it was read"));
+                    return;
+                }
+                writes.emplace_back(file.path, file.after);
+            }
+            write_and_restart(api, std::move(writes), on_success, on_error, restart_timeout_ms,
+                              expected, RestartKind::Klipper);
+        },
+        on_error);
+}
+
 void KlipperConfigEditor::write_and_restart(IMoonrakerAPI& api,
                                             std::vector<std::pair<std::string, std::string>> files,
                                             SuccessCallback on_success, ErrorCallback on_error,
@@ -2264,43 +2227,6 @@ void KlipperConfigEditor::send_restart_and_monitor(IMoonrakerAPI& api, RestartRe
         watch_restart(true);
     };
     api.restart_klipper([watch_restart]() { watch_restart(false); }, std::move(on_send_error));
-}
-
-void KlipperConfigEditor::safe_edit_value(IMoonrakerAPI& api, const std::string& section,
-                                          const std::string& key, const std::string& new_value,
-                                          SuccessCallback on_success, ErrorCallback on_error,
-                                          int restart_timeout_ms) {
-    spdlog::info("[ConfigEditor] Starting safe edit: [{}] {} = {}", section, key, new_value);
-    if (refuse_while_supervised(section, on_error) ||
-        refuse_while_restart_blocked(section, on_error)) {
-        return;
-    }
-    if (route() == ConfigEditRoute::Plugin) {
-        plugin_multi_edit(api, section, {{ConfigEdit::Type::SET_VALUE, key, new_value}},
-                          std::move(on_success), std::move(on_error), restart_timeout_ms, {},
-                          RestartKind::Klipper);
-        return;
-    }
-
-    std::string file_path;
-    {
-        std::lock_guard<std::mutex> lock(cache_mutex_);
-        const auto it = section_map_.find(section);
-        if (it != section_map_.end())
-            file_path = it->second.file_path;
-    }
-
-    // Step 1: Apply the edit (backup + write)
-    edit_value(api, section, key, new_value,
-               on_main_while_alive(
-                   lifetime_token_, "KlipperConfigEditor::value_written",
-                   [this, &api, file_path, on_success, on_error, restart_timeout_ms]() {
-                       // Step 2: Edit succeeded, send RESTART and watch it
-                       spdlog::info("[ConfigEditor] Edit written, sending RESTART");
-                       restart_and_monitor(api, file_api_recovery({file_path}), on_success,
-                                           on_error, restart_timeout_ms, {}, RestartKind::Klipper);
-                   }),
-               on_error);
 }
 
 } // namespace helix::system

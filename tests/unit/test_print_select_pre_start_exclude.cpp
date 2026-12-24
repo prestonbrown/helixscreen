@@ -372,6 +372,16 @@ TEST_CASE_METHOD(PickStartFixture,
     CHECK(PrintStatusPanel::get_cached_overlay() != nullptr); // the start navigated
 }
 
+TEST_CASE_METHOD(PickStartFixture, "A rewrite remap sends no start while a job holds the printer",
+                 "[print_select][remap][start]") {
+    RewriteRemap remap;
+    hold_print_start();
+    set_wire_state(get_printer_state(), PrintJobState::PAUSED);
+    PrintSelectPanelTestAccess::apply_remap(*panel_, remap.mappings);
+    drain();
+    CHECK_FALSE(held_start);
+}
+
 TEST_CASE_METHOD(PickStartFixture, "The remap modal's OK lays only its picks over the card",
                  "[print_select][remap][routing]") {
     // The modal hands back the rows as they stood when it opened. A row the user

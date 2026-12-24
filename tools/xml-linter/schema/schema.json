@@ -2025,6 +2025,20 @@
       },
       "inherits": "lv_obj"
     },
+    "skew_ring_sketch": {
+      "attributes": {
+        "bind_mm": {
+          "type": "string"
+        },
+        "bind_direction": {
+          "type": "string"
+        },
+        "bind_side": {
+          "type": "string"
+        }
+      },
+      "inherits": "lv_obj"
+    },
     "tip_shape_sketch": {
       "attributes": {
         "shape": {
@@ -3223,6 +3237,7 @@
     "pa_tower",
     "pluck_animation",
     "rotation_distance_sketch",
+    "skew_ring_sketch",
     "tip_shape_sketch",
     "hotend_side_view",
     "helix_sparkline",
@@ -4494,14 +4509,6 @@
     "heater_preset_h_micro",
     "heater_preset_h_small",
     "heater_preset_h_tiny",
-    "hidden_connecting_height",
-    "hidden_connecting_height_large",
-    "hidden_connecting_height_medium",
-    "hidden_connecting_height_micro",
-    "hidden_connecting_height_small",
-    "hidden_connecting_height_tiny",
-    "hidden_connecting_height_xlarge",
-    "hidden_connecting_height_xxlarge",
     "home_grid_gap",
     "home_grid_gap_large",
     "home_grid_gap_medium",
@@ -4779,14 +4786,6 @@
     "macro_dropdown_width_medium",
     "macro_dropdown_width_small",
     "macro_dropdown_width_tiny",
-    "macro_param_card_wide_max",
-    "macro_param_card_wide_max_large",
-    "macro_param_card_wide_max_medium",
-    "macro_param_card_wide_max_micro",
-    "macro_param_card_wide_max_small",
-    "macro_param_card_wide_max_tiny",
-    "macro_param_card_wide_max_xlarge",
-    "macro_param_card_wide_max_xxlarge",
     "macro_param_col_min",
     "macro_param_col_min_large",
     "macro_param_col_min_medium",
@@ -5054,6 +5053,30 @@
     "ps_strip_button_tiny",
     "ps_strip_button_xlarge",
     "ps_strip_button_xxlarge",
+    "ps_strip_lanes_h",
+    "ps_strip_lanes_h_large",
+    "ps_strip_lanes_h_medium",
+    "ps_strip_lanes_h_micro",
+    "ps_strip_lanes_h_small",
+    "ps_strip_lanes_h_tiny",
+    "ps_strip_lanes_h_xlarge",
+    "ps_strip_lanes_h_xxlarge",
+    "ps_strip_lanes_line",
+    "ps_strip_lanes_line_large",
+    "ps_strip_lanes_line_medium",
+    "ps_strip_lanes_line_micro",
+    "ps_strip_lanes_line_small",
+    "ps_strip_lanes_line_tiny",
+    "ps_strip_lanes_line_xlarge",
+    "ps_strip_lanes_line_xxlarge",
+    "ps_strip_lanes_w",
+    "ps_strip_lanes_w_large",
+    "ps_strip_lanes_w_medium",
+    "ps_strip_lanes_w_micro",
+    "ps_strip_lanes_w_small",
+    "ps_strip_lanes_w_tiny",
+    "ps_strip_lanes_w_xlarge",
+    "ps_strip_lanes_w_xxlarge",
     "role_ring",
     "role_ring_w",
     "role_text_on_dark",

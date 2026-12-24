@@ -249,7 +249,7 @@ struct FilamentOpSurface {
     const char* log_tag = "[Filament]";
 
     /// Macro-tier parameter policy. A surface the user tapped a button on can
-    /// afford to raise the parameter modal; one layered under a live dialog
+    /// afford to raise the parameter panel; one layered under a live dialog
     /// must not put a second modal on top of it.
     ParamPolicy param_policy = ParamPolicy::Suppress;
 
@@ -287,7 +287,7 @@ struct FilamentOpSurface {
     /// Wrap a callback that may outlive this surface. Unset runs it directly,
     /// which is correct ONLY for a surface that outlives every dispatch it
     /// starts. A surface torn down with a panel must supply the token.defer()
-    /// wrapper here, or a macro-parameter modal answered after the teardown
+    /// wrapper here, or a macro-parameter panel answered after the teardown
     /// reaches freed memory.
     helix::SharedCallback<void(helix::SharedCallback<void()>)> guard;
 

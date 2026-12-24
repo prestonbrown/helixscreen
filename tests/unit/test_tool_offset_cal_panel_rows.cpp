@@ -15,6 +15,7 @@
 #include "printer_discovery.h"
 #include "printer_state.h"
 #include "test_helpers/emergency_stop_test_access.h"
+#include "test_helpers/head_picker_access.h"
 #include "test_helpers/registered_backend.h"
 #include "test_helpers/tool_topologies.h"
 #include "test_helpers/toolchanger_test_helper.h"
@@ -182,7 +183,7 @@ TEST_CASE_METHOD(ToolCalRowsFixture,
     client->clear_gcode_script_history();
 
     helix::ui::open_tool_offset_cal_panel(lv_screen_active());
-    lv_obj_t* dialog = Modal::get_top();
+    lv_obj_t* dialog = helix::test::open_head_picker();
     REQUIRE(dialog != nullptr);
     // Nothing is sent until the user confirms the heads.
     CHECK(client->gcode_script_history().empty());
@@ -231,7 +232,7 @@ TEST_CASE_METHOD(ToolCalRowsFixture,
         process_lvgl(50);
         helix::ui::UpdateQueue::instance().drain();
 
-        CHECK(Modal::get_top() == nullptr);
+        CHECK(helix::test::open_head_picker() == nullptr);
         CHECK(sent(client->gcode_script_history(), row.gcode));
     }
 }

@@ -530,9 +530,9 @@ Behavior:
 
 Each line is transformed from its ORIGINAL text and no line needs to see any other, so a swap (`1<->2`) cannot chain. That independence is what lets the rule run file to file: `apply_to_file(in_path, out_path, remap)` holds one line at a time, so a 400MB job costs what a 4KB one does. `apply_to_string()` runs the same per-line rule over content a caller already holds; a file being printed goes through `apply_to_file()`. Byte-for-byte contract either way: unmatched lines pass through untouched, CRLF survives, and a final line with no trailing newline keeps it that way.
 
-**The warning for what it leaves.** `GcodeToolRemapper::unremapped_tool_params(line)` returns the keys of the tool-naming `KEY=VALUE` parameters on a line that the rewrite leaves alone: any key containing `EXTRUDER` or `TOOL`, a bare `T` key (MedusaHC's own `MHC_SET T=<n>`), or a `T<digits>` key. `INITIAL_TOOL` and `TOOL` are reported only when their value is not a plain number (`TOOL=T0`), because that is exactly when the rewrite leaves them. It lives beside the rewrite so the two read one key list (`kToolParamKeys`): a key the rewrite learns to handle stops being reported in the same change. `helix::printer::start_params_remap_leaves()` (`include/ams_remap.h`) adds the strategy half: only `GcodeRewrite` edits the file, so only it can leave a stale tool number there, and every other strategy answers empty. `PrintSelectPanel::start_macro_remap_note()` feeds it the `PRINT_START`/`START_PRINT` line the ops scan already cached for the selected file (`PrintPreparationManager::print_start_for()`, which answers only for the file the scan was built for, and which the pre-print temperature pass reads too), and the Filament Mapping dialog shows the result as a warning banner above the tool rows (`FilamentMappingModal::set_start_macro_note()`, `ui_xml/filament_mapping_modal.xml`). No scan for this file, no start line, or no reported keys means no banner.
+**The warning for what it leaves.** `GcodeToolRemapper::unremapped_tool_params(line)` returns the keys of the tool-naming `KEY=VALUE` parameters on a line that the rewrite leaves alone: any key containing `EXTRUDER` or `TOOL`, a bare `T` key (MedusaHC's own `MHC_SET T=<n>`), or a `T<digits>` key. `INITIAL_TOOL` and `TOOL` are reported only when their value is not a plain number (`TOOL=T0`), because that is exactly when the rewrite leaves them. It lives beside the rewrite so the two read one key list (`kToolParamKeys`): a key the rewrite learns to handle stops being reported in the same change. `helix::printer::start_params_remap_leaves()` (`include/ams_remap.h`) adds the strategy half: only `GcodeRewrite` edits the file, so only it can leave a stale tool number there, and every other strategy answers empty. `PrintSelectPanel::start_macro_remap_note()` feeds it the `PRINT_START`/`START_PRINT` line the ops scan already cached for the selected file (`PrintPreparationManager::print_start_for()`, which answers only for the file the scan was built for, and which the pre-print temperature pass reads too), and the Filament Mapping dialog shows the result as a warning banner above the tool rows (`FilamentMappingModal::set_start_macro_note()`, `ui_xml/filament_mapping_overlay.xml`). No scan for this file, no start line, or no reported keys means no banner.
 
-The banner also follows the picks. The key list is computed once per open, but whether it shows is decided by `helix::printer::start_macro_note_shown()`, true only while the dialog's current picks move at least one tool off its own number. Those picks are read through `helix::printer::gcode_rewrite_remap()`, the same function `PrintSelectPanel::apply_remap()` builds its rewrite map with, so an auto or unmapped pick (`mapped_slot` -1) is not a move here for the same reason the rewrite leaves it alone. Identity picks rewrite no tool number and leave the start line consistent with the body, so they show nothing. `FilamentMappingModal::rebuild_rows()` publishes the visibility, and every change to the picks (a row pick, the auto-color toggle, a recalculation, a show after Cancel restored the originals) ends there. The banner is advisory: it does not block the remap, because a macro that already heats every tool it is handed is correct as sliced.
+The banner also follows the picks. The key list is computed once per open, but whether it shows is decided by `helix::printer::start_macro_note_shown()`, true only while the page's current picks move at least one tool off its own number. Those picks are read through `helix::printer::gcode_rewrite_remap()`, the same function `PrintSelectPanel::apply_remap()` builds its rewrite map with, so an auto or unmapped pick (`mapped_slot` -1) is not a move here for the same reason the rewrite leaves it alone. Identity picks rewrite no tool number and leave the start line consistent with the body, so they show nothing. `FilamentMappingModal::rebuild_rows()` publishes the visibility, and every change to the picks (a row pick, the auto-color toggle, a recalculation, a show after Cancel restored the originals) ends there. The banner is advisory: it does not block the remap, because a macro that already heats every tool it is handed is correct as sliced.
 
 The detector is a name heuristic. It reports `EXTRUDER=285` on a line where that is a temperature, and it cannot see a macro that heats a tool it looks up some other way. The first costs one unnecessary warning; the second is why the user guide recommends putting tool heating in plain `M104`/`M109 T<n>` lines the rewrite does move.
 
@@ -540,7 +540,7 @@ Backends are consumers, not implementers: `AmsBackend::get_remap_strategy()` rou
 
 When it runs, the production path is `PrintSelectPanel::apply_remap()` -> `PrintPreparationManager::modify_and_print_with_remap()` (`src/ui/print/ui_print_preparation_manager.cpp`), file to file at every stage: download the original to a temp file, rewrite it to a second temp file through `apply_to_file()`, upload that, and print it via the HelixPrint plugin under the ORIGINAL filename. No stage holds the job in memory. A remap that changes no line prints the original directly, no copy. When the plugin reports its `server_edits` feature ready, nothing is downloaded or uploaded: the remap travels as a one-edit `tool_remap` list to `server.helix.print_edited`, and the plugin applies the same per-line rule beside the file (`moonraker-plugin/helix_edits.py`), pinned to `apply_to_file()` byte for byte by `tests/fixtures/gcode_edits/` ([PRINT_START_INTEGRATION.md § How a choice reaches the sliced file](PRINT_START_INTEGRATION.md#how-a-choice-reaches-the-sliced-file)). That copy prints even when it changes nothing. The staged upload path is built by `helix::gcode::make_rewritten_gcode_path()`, the one spelling of that name, because the post-print cleanup, the startup sweep and `resolve_gcode_filename()` all recognise a staged copy by its prefix, and a path built any other way is invisible to all three at once.
 
-The strategy is guarded in `open_remap_modal()` (`include/ui_panel_print_select.h`), which declines on the detail view's `current_remap_block()`; that asks `gcode_rewrite_block()` (`include/gcode_rewrite_block.h`) rather than testing for the plugin itself: rewriting a file before printing is the same act the pre-print options perform, and two copies of "may we modify this file" is how one of them ends up offering a picker the other would refuse. `tests/unit/test_gcode_tool_remapper.cpp` pins the four families, the detector and the swap collision-safety; `tests/unit/test_start_macro_remap.cpp` pins the strategy half, the pick rule, the scan lookup and the note text; `tests/unit/test_filament_mapping_modal.cpp` pins that the banner tracks the picks and never leaks into a show that set no note (the subjects behind it are process-wide).
+The strategy is guarded in `open_remap_modal()` (`include/ui_panel_print_select.h`), which declines on the detail view's `current_remap_block()`; that asks `gcode_rewrite_block()` (`include/gcode_rewrite_block.h`) rather than testing for the plugin itself: rewriting a file before printing is the same act the pre-print options perform, and two copies of "may we modify this file" is how one of them ends up offering a picker the other would refuse. `tests/unit/test_gcode_tool_remapper.cpp` pins the four families, the detector and the swap collision-safety; `tests/unit/test_start_macro_remap.cpp` pins the strategy half, the pick rule, the scan lookup and the note text; `tests/unit/test_filament_mapping_overlay.cpp` pins that the banner tracks the picks and never leaks into a show that set no note (the subjects behind it are process-wide).
 
 User-facing counterpart: [Filament Mapping § Printers that map filament by rewriting the file](../user/guide/filament.md#printers-that-map-filament-by-rewriting-the-file).
 
@@ -2621,7 +2621,7 @@ presented.
 |--------|------|
 | `include/filament_op_dispatch.h` | `plan_load()` / `plan_unload()`, which tier, which backend call, or which refusal. Also `unload_target_is_loaded()`. Header-only, takes plain values (`AmsSystemInfo` + `BackendCaps`), no `AmsBackend*` |
 | `include/filament_op_slot_resolver.h` | `resolve_op_button_slot()`, which slot a tool's buttons act on; `compute_op_button_gating()`, whether Load/Unload are enabled |
-| `src/ui/filament_op_router.{h,cpp}` | Tiers 2 and 3: `dispatch_filament_macro()` with its `ParamPolicy`, the shared `MacroParamModal`, and `filament_load_fallback_gcode()` / `filament_unload_fallback_gcode()` / `filament_purge_fallback_gcode()` |
+| `src/ui/filament_op_router.{h,cpp}` | Tiers 2 and 3: `dispatch_filament_macro()` with its `ParamPolicy`, the shared `MacroParamOverlay`, and `filament_load_fallback_gcode()` / `filament_unload_fallback_gcode()` / `filament_purge_fallback_gcode()` |
 | `include/filament_op_execute.h` | `execute_filament_load()` / `execute_filament_unload()` / `execute_filament_purge()` - shared EXECUTION of a plan once `plan_load()`/`plan_unload()` has picked the tier: switches over `FilamentTier`, dispatches the configured macro or falls back to raw gcode. Used by `PrintStatusWidget`, `FilamentRunoutHandler`, and `FilamentSensorWidget` |
 
 Tier 1 deliberately stays with the callers on `FilamentPanel` and `AmsOperationSidebar` - the
@@ -2644,7 +2644,7 @@ None of the five surfaces navigate away to dispatch anymore. `plan_load()` /
 `plan_unload()` answer the tier decision for all of them; `filament_op_execute.h` runs
 that decision for the three surfaces above that don't own a per-surface execution ladder.
 
-**The head picker** (`BatchFilamentModal`, `include/ui_batch_filament_modal.h`) is what the
+**The head picker** (`HeadPickerOverlay`, `include/ui_head_picker_overlay.h`) is what the
 sidebar's Load and Unload open, described in
 [§ Backend-neutral filament operations](#backend-neutral-filament-operations). It decides
 nothing: it hands the chosen heads back to the sidebar. One head takes the per-slot path
@@ -2943,11 +2943,11 @@ Two more where the surface deliberately does **not** use the plan's value:
 
 ### The lifetime hazard in tier 2
 
-`helix::get_macro_param_modal()` returns the one `MacroParamModal` every prompting surface
-shares, a `lazy_global` that lives for the printer session. `MacroParamModal` stores its
-`on_execute_` callback and **does not clear it on dismiss**; only the next `show_for_*()`
-overwrites it. A callback handed to that modal can therefore fire arbitrarily later, long
-after the object that built it is gone.
+`helix::get_macro_param_overlay()` returns the one `MacroParamOverlay` every prompting surface
+shares, a `lazy_global` that lives for the printer session. The panel covers the surface that
+asked, so the surface is deactivated before Run answers: a callback handed to it can fire after
+that surface left the screen, or after the object that built it is gone. Back and every other
+close drop the callback unanswered, and Run fires it once.
 
 | Surface | Lifetime | What tier 2 must capture |
 |---------|----------|--------------------------|
@@ -2956,8 +2956,8 @@ after the object that built it is gone.
 | `FilamentRunoutHandler` | Owned by the print-status panel | Uses `ParamPolicy::Suppress`, so `run` fires synchronously inside `dispatch_filament_macro()` and is never retained |
 
 `ParamPolicy::Suppress` is not only a lifetime dodge: it is required for any surface that
-already owns a dialog. A `MacroParamModal` raised from the runout dialog would stack on top of
-a live modal whose observers keep firing underneath it.
+already owns a dialog. A `MacroParamOverlay` raised from the runout dialog would open behind
+the live dialog, which stays on top of every panel.
 
 `dispatch_filament_macro()` returns **true when a prompt was raised**, which is exactly the
 "your callback outlived this call" signal. `false` means `run` already executed, before the

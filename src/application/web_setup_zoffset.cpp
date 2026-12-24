@@ -116,7 +116,10 @@ SetupReply ZOffsetEndpoint::get() const {
         setup.push_back({{"text", text("update_card")}});
     }
     if (env_.later_steps) {
-        const auto [print_start, slicer] = env_.later_steps();
+        const auto [print_start, slicer, managed] = env_.later_steps();
+        if (managed) {
+            setup.push_back({{"text", text("step_managed")}, {"code", env_.managed_line}});
+        }
         if (print_start) {
             setup.push_back({{"text", text("step_print_start")}, {"code", env_.macro_line}});
         }
@@ -333,11 +336,13 @@ ZOffsetEndpoint::Env app_zoffset_env() {
         const auto steps = material_zoffset::setup_steps(
             material_zoffset::supported(hw), material_zoffset::helper_call_macro(hw),
             settings::get_material_z_offset_overlay().print_start_calls(),
-            MaterialZOffsetState::instance().slicer_step_done());
-        return std::make_pair(steps.print_start, steps.slicer);
+            MaterialZOffsetState::instance().slicer_step_done(),
+            settings::get_material_z_offset_overlay().start_managed());
+        return ZOffsetEndpoint::Env::LaterSteps{steps.print_start, steps.slicer, steps.managed};
     };
     env.macro_line = settings::kZOffsetMacroLine;
     env.slicer_line = settings::kZOffsetSlicerLine;
+    env.managed_line = settings::kZOffsetManagedLine;
     env.materials = settings::zoffset_row_materials;
     env.stored_microns = settings::zoffset_stored_microns;
     env.note = settings::zoffset_row_note;

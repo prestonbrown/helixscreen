@@ -3,7 +3,7 @@
 
 #include "core/static_panel_registry.h"
 #include "core/subject.h"
-#include "macro_param_modal.h"
+#include "macro_param_overlay.h"
 #include "overlay_base.h"
 #include "subject_managed_panel.h"
 #include "tile_preview.h"
@@ -101,7 +101,7 @@ class FavoriteMacroOverlay : public OverlayBase {
     TilePreview preview_;
     /// Saved-defaults editor opened from the Options part. Owned here so it is never
     /// shown by an already-destroyed panel.
-    MacroParamModal param_modal_;
+    MacroParamOverlay param_panel_;
 };
 
 inline FavoriteMacroOverlay& get_favorite_macro_overlay() {

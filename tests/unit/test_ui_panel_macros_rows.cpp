@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "ui_modal.h"
+#include "ui_nav.h"
 #include "ui_panel_macros.h"
 #include "ui_toast_manager.h"
 #include "ui_utils.h"
@@ -66,6 +67,9 @@ class MacrosRowsFixture : public XMLTestFixture {
         REQUIRE(register_component("overlay_panel"));
         REQUIRE(register_component("macro_card"));
         REQUIRE(register_component("macro_panel"));
+        REQUIRE(register_component("macro_param_overlay"));
+        REQUIRE(register_component("form_field"));
+        REQUIRE(register_component("setting_toggle_row"));
         panel.deinit_subjects();
         panel.ensure_subjects();
         panel.register_callbacks();
@@ -88,10 +92,12 @@ class MacrosRowsFixture : public XMLTestFixture {
     /// Every macro is known to take no parameters, so a tap runs it outright.
     /// `described` macros also carry a description, which makes their rows taller.
     void open(const std::vector<std::string>& macros,
-              const std::vector<std::string>& described = {}, lv_obj_t* parent = nullptr) {
+              const std::vector<std::string>& described = {}, lv_obj_t* parent = nullptr,
+              const std::string& with_param = "") {
         nlohmann::json config;
         for (const auto& m : macros) {
-            config["gcode_macro " + m]["gcode"] = "G28";
+            config["gcode_macro " + m]["gcode"] =
+                m == with_param ? "G1 E{params.LEN|default(10)}" : "G28";
         }
         for (const auto& m : described) {
             config["gcode_macro " + m]["description"] =
@@ -275,6 +281,26 @@ TEST_CASE_METHOD(MacrosRowsFixture, "A screensaver wake keeps an unsaved Macros 
     panel.on_activate();
     settle();
     CHECK(labels() == std::vector<std::string>{shown("CLEAN_NOZZLE"), shown("LOAD_FILAMENT")});
+}
+
+// The defaults editor covers Macros: that is not leaving, so the unsaved edit survives.
+TEST_CASE_METHOD(MacrosRowsFixture, "The defaults editor covering Macros keeps an unsaved edit",
+                 "[macros][macros_rows][suspend]") {
+    open({"CLEAN_NOZZLE", "LOAD_FILAMENT"}, {}, nullptr, "CLEAN_NOZZLE");
+    long_press(row_named("CLEAN_NOZZLE"));
+    tap(row_named("LOAD_FILAMENT"));
+    REQUIRE_FALSE(checked(row_named("LOAD_FILAMENT")));
+
+    helix::ui::send_tap(lv_obj_find_by_name(row_named("CLEAN_NOZZLE"), "defaults_btn"));
+    settle();
+    REQUIRE(lv_obj_find_by_name(lv_screen_active(), "macro_param_overlay") != nullptr);
+    panel.on_deactivate(DeactivateReason::NavigateAway); // what the cover does
+    helix::nav::go_back();
+    UITest::advance_ms(200);
+    panel.on_activate();
+    settle();
+    REQUIRE(MacrosPanelTestAccess::edit_mode(panel));
+    CHECK_FALSE(checked(row_named("LOAD_FILAMENT")));
 }
 
 TEST_CASE_METHOD(MacrosRowsFixture,

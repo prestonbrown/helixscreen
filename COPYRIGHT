@@ -153,6 +153,10 @@ MUSIC
 assets/sounds/midnight_toolpath.mod is original to HelixScreen, every sample
 synthesized, and is GPL-3.0-or-later like the rest of the project.
 
+assets/sounds/pole_position_nights.mod is original to HelixScreen and contains a
+CC BY-SA 3.0 recording (listed above), so the whole module is licensed
+CC BY-SA 3.0 (https://creativecommons.org/licenses/by-sa/3.0/).
+
 ================================================================================
 
 HELIX-XML

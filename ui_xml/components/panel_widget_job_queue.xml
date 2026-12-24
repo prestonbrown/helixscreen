@@ -10,7 +10,7 @@
     Job queue home tile. JobQueueWidget publishes ${inst}_tile_state (JobQueueTileState),
     ${inst}_tile_action (JobQueueTileAction), ${inst}_tile_rung (SizeRung), the show/list-row
     flags and the texts; everything below binds off them. A tap anywhere that is not the
-    start button opens the queue modal.
+    start button opens the queue panel.
 
     Rungs: 1 strip (the queue icon and the count, beside an icon-only start button while
     a job waits), 3 cell (the next job's name in the body font over the short start

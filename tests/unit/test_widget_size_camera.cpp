@@ -175,21 +175,21 @@ TEST_CASE_METHOD(CameraIconFormFixture, "camera: tapping the glyph opens the ful
     h.resize(1, 1, 40, 37);
     h.widget().on_activate();
     process_lvgl(10);
-    REQUIRE_FALSE(h.widget().has_overlay_open());
+    REQUIRE(CameraWidgetTestAccess::standalone_view() == nullptr);
 
     lv_obj_t* button = h.child("camera_icon_button");
     REQUIRE(button != nullptr);
     lv_obj_send_event(button, LV_EVENT_CLICKED, nullptr);
 
-    CHECK(h.widget().has_overlay_open());
-    CHECK(h.widget().streaming());
+    REQUIRE(CameraWidgetTestAccess::standalone_view() != nullptr);
+    CHECK(CameraWidgetTestAccess::standalone_view()->has_stream());
 
     // Closing it leaves the glyph streaming nothing.
-    h.widget().close_fullscreen();
+    helix::nav::go_back();
     helix::ui::UpdateQueue::instance().drain_until_empty();
     process_lvgl(20);
     helix::ui::UpdateQueue::instance().drain_until_empty();
-    CHECK_FALSE(h.widget().has_overlay_open());
+    CHECK(CameraWidgetTestAccess::standalone_view() == nullptr);
     CHECK_FALSE(h.widget().streaming());
 }
 

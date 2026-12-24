@@ -1013,7 +1013,7 @@ def responsive_token_scope(run: Run) -> int:
 #     budget and are the author's problem.
 #   - Two sibling blocks that can never be visible together, because they are
 #     bound to the same subject with different `ref_value`s. Their heights do
-#     not sum (hidden_network_modal's form vs its connecting spinner).
+#     not sum (hidden_network_overlay's form vs its connecting spinner).
 #
 # KNOWN GAP
 #   A wrapping button row (`row_wrap`) is recognised as the budgeted row but
@@ -1113,7 +1113,7 @@ def hidden_bindings(el):
 def mutually_exclusive(a, b):
     """Can these two siblings never be on screen at the same time?
 
-    hidden_network_modal shows either its entry form or its connecting spinner,
+    hidden_network_overlay shows either its entry form or its connecting spinner,
     switched by `hidden_connecting`: the form hides on 1, the spinner hides on 0.
     Their heights never sum, so counting the second against the first's budget
     is a false positive, and a gate that fires on correct markup gets disabled.

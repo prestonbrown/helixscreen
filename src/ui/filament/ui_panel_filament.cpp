@@ -113,7 +113,7 @@ using helix::ui::observe;
 using helix::ui::temperature::format_target_or_off;
 using helix::ui::temperature::format_temperature_pair;
 
-// The shared MacroParamModal and the tier-3 gcode fallbacks now live in
+// The shared MacroParamOverlay and the tier-3 gcode fallbacks now live in
 // filament_op_router.h so AmsOperationSidebar and FilamentRunoutHandler reach
 // the same instance and the same sequences.
 using helix::ui::filament_load_fallback_gcode;
@@ -2048,8 +2048,8 @@ void FilamentPanel::execute_purge() {
     const auto& info = StandardMacros::instance().get(StandardMacroSlot::Purge);
     if (!info.is_empty()) {
         std::string macro_name = info.get_macro();
-        // FilamentPanel is an immortal singleton, so [this] outlives the shared
-        // param modal's retained callback [L012] and the purge preamble's.
+        // FilamentPanel is an immortal singleton, so [this] outlives the param
+        // panel's callback [L012] and the purge preamble's.
         helix::ui::dispatch_filament_macro(
             macro_name, helix::ui::ParamPolicy::Prompt, target_tool(),
             [this, macro_name](const MacroParamResult& result) {
@@ -2874,7 +2874,7 @@ helix::ui::FilamentOpSurface FilamentPanel::op_surface(FilamentOp op) {
     helix::ui::FilamentOpSurface surface;
     surface.log_tag = "[FilamentPanel]";
     // The user pressed a button on this panel and is looking at it, so a
-    // parameter modal belongs on top rather than being suppressed.
+    // parameter panel belongs on top rather than being suppressed.
     surface.param_policy = helix::ui::ParamPolicy::Prompt;
 
     surface.on_begin = [this, op](const helix::ui::FilamentOpPlan& plan) {
@@ -2926,7 +2926,7 @@ helix::ui::FilamentOpSurface FilamentPanel::op_surface(FilamentOp op) {
     surface.alive = [this]() { return panel_ && helix::nav::is_on_top(panel_); };
 
     // No guard: FilamentPanel is an immortal singleton [L012], so a macro
-    // parameter modal answered arbitrarily later still finds a live panel.
+    // parameter panel answered arbitrarily later still finds a live panel.
     return surface;
 }
 

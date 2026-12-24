@@ -95,7 +95,7 @@ TEST_CASE("dryer summary: a tap on a row or the tile opens that source's screen"
     src.kind = DryerSourceKind::Chamber;
     CHECK(tap_for_source(src).target == DryerTapTarget::ChamberModal);
     src.kind = DryerSourceKind::Bed;
-    CHECK(tap_for_source(src).target == DryerTapTarget::BedModal);
+    CHECK(tap_for_source(src).target == DryerTapTarget::BedPanel);
 
     struct Row {
         const char* name;
@@ -112,7 +112,7 @@ TEST_CASE("dryer summary: a tap on a row or the tile opens that source's screen"
     constexpr auto kAlone = printer::ZoneHostKind::Standalone;
     const Row rows[] = {
         {"nothing", {}, false, false, false, T::None, -1, kSystem},
-        {"bed only", {}, false, false, true, T::BedModal, -1, kSystem},
+        {"bed only", {}, false, false, true, T::BedPanel, -1, kSystem},
         {"chamber before bed", {}, true, false, true, T::ChamberModal, -1, kSystem},
         {"box ending before the chamber",
          {box(2, "A", true), box(5, "B", true, true, 20, 60)},

@@ -39,17 +39,12 @@ class CameraWidget : public TiledPanelWidget {
     /// A whole cell or more always fits: the live view covers any box. Below
     /// that the glyph must fit, as on any icon tile.
     bool fits_at(int width_px, int height_px) const override;
-    bool has_overlay_open() const override {
-        return fullscreen_overlay_ != nullptr;
-    }
-
     /// Whether the tile holds a camera stream (connecting, live or given up).
     bool streaming() const {
         return view_.has_stream();
     }
 
     void open_fullscreen();
-    void close_fullscreen();
 
     /// Event callback for camera click (static to access protected record_interaction)
     static void on_camera_clicked(lv_event_t* e);
@@ -66,16 +61,8 @@ class CameraWidget : public TiledPanelWidget {
     void set_status_text(const char* text);
     /// Show the translation of @p key, a string literal, and keep it translated.
     void set_status_key(const char* key);
-    void destroy_fullscreen(); // Synchronous cleanup of fullscreen overlay
-    /// Create the fullscreen overlay on the active screen and push it, unless
-    /// another widget already owns one. The caller has already started the stream.
-    void show_fullscreen_overlay();
-    /// LV_EVENT_DELETE on the fullscreen overlay. A screen teardown frees it
-    /// without running the NavigationManager close callback (#1430).
-    static void on_fullscreen_overlay_deleted(lv_event_t* e);
-
     /// Null the tile-tree pointers (root, screen, image) without touching
-    /// the stream, the observers, or the fullscreen overlay. Shared by
+    /// the stream or the observers. Shared by
     /// detach() and the raw-delete hook.
     void forget_tile_widgets();
 
@@ -86,10 +73,6 @@ class CameraWidget : public TiledPanelWidget {
     lv_obj_t* widget_obj_ = nullptr;
     lv_obj_t* parent_screen_ = nullptr;
     lv_obj_t* camera_image_ = nullptr;
-
-    // Fullscreen overlay state
-    lv_obj_t* fullscreen_overlay_ = nullptr;
-    lv_obj_t* fullscreen_image_ = nullptr;
 
     CameraView view_;
     bool active_ = false;    // true when on_activate() has been called
@@ -118,11 +101,11 @@ class CameraWidget : public TiledPanelWidget {
     lv_timer_t* fps_recheck_timer_ = nullptr; // Periodic re-eval when paused
     bool asleep_ = false;                     // Display off: no fps rule may resume fetching
 
-    // Persisted transform config
+    // The tile's persisted config
     nlohmann::json config_;
 
     // Test-observable call counts for the stream lifecycle. start_stream()/
-    // stop_stream() sit behind their own guards (active_, fullscreen_overlay_)
+    // stop_stream() sit behind their own guard (active_)
     // strictly narrower than the on_size_changed() edge-trigger conditions
     // that invoke them, and with no camera configured the view never holds a stream
     // after either call — so "has a stream" cannot distinguish
@@ -134,47 +117,6 @@ class CameraWidget : public TiledPanelWidget {
 
     friend class CameraWidgetTestAccess;
 };
-
-/**
- * @brief The camera fullscreen overlay with no owning CameraWidget.
- *
- * Opened from entry points outside the home panel (Settings -> Devices ->
- * Camera, Print Status -> More -> Camera). Its stream is a CameraView's, so it
- * starts, shares the stream of other views of the same camera, and tears down exactly as
- * the widget and the Print Status card do. One fullscreen view at a time.
- */
-class StandaloneCameraViewer {
-  public:
-    /// Open the viewer on the active screen, or hand off to an attached
-    /// CameraWidget's fullscreen when one exists. No-ops when no webcam is
-    /// configured or a fullscreen view is already open.
-    /// @return true when a fullscreen view opened, its own or a widget's.
-    static bool open(lv_obj_t* parent_screen);
-
-    StandaloneCameraViewer(const StandaloneCameraViewer&) = delete;
-    StandaloneCameraViewer& operator=(const StandaloneCameraViewer&) = delete;
-
-  private:
-    StandaloneCameraViewer();
-    ~StandaloneCameraViewer() = default;
-
-    /// Stop the stream, delete the overlay and free the open viewer.
-    static void close();
-    /// A screen teardown frees the overlay without running the
-    /// NavigationManager close callback (#1430).
-    static void on_overlay_deleted(lv_event_t* e);
-
-    lv_obj_t* overlay_ = nullptr;
-    lv_obj_t* image_ = nullptr;
-    CameraView view_;
-
-    static StandaloneCameraViewer* s_open_;
-
-    friend class CameraWidgetTestAccess;
-};
-
-/// StandaloneCameraViewer::open(), for callers that only forward-declare it.
-bool open_standalone_camera_fullscreen(lv_obj_t* parent_screen);
 
 } // namespace helix
 

@@ -398,6 +398,7 @@ struct WebcamInfo {
     bool enabled = true;          ///< Whether the webcam is enabled
     bool flip_horizontal = false; ///< Moonraker's own flip, applied before any user transform
     bool flip_vertical = false;
+    int rotation = 0;    ///< Moonraker's rotation: 0, 90, 180 or 270
     int target_fps = 15; ///< Configured frame rate (Moonraker default 15)
     /// Registered by a built-in screen server (its extra_data carries the marker), so
     /// it stays recognizable whatever the user renames it to.

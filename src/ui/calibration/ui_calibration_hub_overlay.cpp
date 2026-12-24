@@ -19,6 +19,7 @@
 #include "printer_state.h"
 #if !defined(HELIX_PLATFORM_ESP32)
 #include "rotation_distance_runner.h"
+#include "skew_ring_runner.h"
 #include "tip_forming_runner.h"
 #endif
 
@@ -50,6 +51,7 @@ bool tile_shows_reading(calibration::StepKind kind) {
     case StepKind::VibrationCheck:
     case StepKind::TipForming:
     case StepKind::RotationDistance:
+    case StepKind::SkewRing:
         break;
     }
     return false;
@@ -240,6 +242,12 @@ void init_calibration_hub_row_handler() {
          [](lv_event_t*) {
 #if !defined(HELIX_PLATFORM_ESP32)
              open_rotation_distance_overlay();
+#endif
+         }},
+        {"on_skew_ring_clicked",
+         [](lv_event_t*) {
+#if !defined(HELIX_PLATFORM_ESP32)
+             open_skew_ring_overlay();
 #endif
          }},
         {"on_guided_calibration_clicked",

@@ -107,6 +107,9 @@ class CameraFanOut {
         /// @return whether that changed anything.
         bool set_transform(const CameraStream::Transform& transform);
 
+        /// The size this view shows frames at. False when it is already that.
+        bool set_target_size(int w, int h);
+
         /// Frames per second this view wants; 0 pauses it, -1 is unlimited.
         /// @return whether that changed anything.
         bool set_max_fps(int fps);

@@ -199,7 +199,7 @@ unloaded: "Unload complete. Pull the filament out of Tool 2, Tool 4." (`toast_un
 Nothing senses filament in a hot end, so the backend remembers what its own runs did:
 `head_has_filament()` answers true for a head a completed Load fed, until a completed Unload of
 it, and nullopt otherwise. The Unload picker reads such a docked tool as loaded rather than
-ready to load (`BatchFilamentModal::row_at_toolhead()`). The record lives in memory only.
+ready to load (`HeadPickerOverlay::row_at_toolhead()`). The record lives in memory only.
 
 Neither direction sends `OPEN`: the feeder buttons stay a separate control.
 

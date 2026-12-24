@@ -40,10 +40,16 @@ class ZOffsetEndpoint {
         /// Firmware that supervises HelixScreen provides the macros itself.
         std::function<bool()> firmware_supervised;
         /// The later setup steps still to do, as the page shows them
-        /// (material_zoffset::setup_steps): {print start line, slicer line}.
-        std::function<std::pair<bool, bool>()> later_steps;
+        /// (material_zoffset::setup_steps).
+        struct LaterSteps {
+            bool print_start = false; ///< the line in PRINT_START
+            bool slicer = false;      ///< the material in the slicer's start line
+            bool managed = false;     ///< one slicer line where the firmware keeps PRINT_START
+        };
+        std::function<LaterSteps()> later_steps;
         std::string macro_line;
         std::string slicer_line;
+        std::string managed_line;
         /// The rows' materials as the screen lists them now, "DEFAULT" first.
         std::function<std::vector<std::string>()> materials;
         std::function<std::optional<int>(const std::string& material)> stored_microns;
