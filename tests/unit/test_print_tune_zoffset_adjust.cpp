@@ -332,6 +332,27 @@ TEST_CASE_METHOD(PrintTuneZOffsetFixture,
     CHECK_FALSE(step_disabled);
 }
 
+TEST_CASE_METHOD(
+    PrintTuneZOffsetFixture,
+    "PrintTune: what Reset undoes ends with the print, and a restart keeps only its own",
+    "[print_tune][tune_reset]") {
+    using helix::tune::same_job;
+    auto& changes = helix::tune::ChangeTracker::instance();
+    changes.attach();
+    set_printing(true);
+    helix::ui::UpdateQueue::instance().drain();
+    changes.edit([](auto& log) { log.note_z(-20); });
+    CHECK(changes.log().z_moved() == -20);
+    set_printing(false);
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK(changes.log().empty());
+    changes.detach();
+
+    CHECK(same_job({"a.gcode", 60, 0}, {"a.gcode", 90, 0}));
+    CHECK_FALSE(same_job({"a.gcode", 60, 0}, {"b.gcode", 90, 0}));
+    CHECK_FALSE(same_job({"a.gcode", 60, 0}, {"a.gcode", 5, 0})); // printed again
+}
+
 TEST_CASE("PrintTune: a step in mm/s becomes a whole percent, never none",
           "[print_tune][speed_flow_steps]") {
     CHECK(helix::tune::physical_step_percent(10, 200) == 5);
