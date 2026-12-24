@@ -49,19 +49,30 @@ expect_file() {
     if [ -f "$1" ]; then ok "$2"; else fail "$2 missing: $1"; fi
 }
 
-# install.sh
+RELEASE_DIR="$R2/releases/v$VERSION"
+
+# install.sh: every release uploads its own copy, and only one published to stable replaces
+# the root copy the one-line installer pipes.
 if [ ! -f "$ARTIFACT/install.sh" ]; then
     fail "install.sh missing from the release artifact"
-elif [ ! -f "$R2/install.sh" ]; then
-    fail "install.sh missing from R2"
-elif ! cmp -s "$ARTIFACT/install.sh" "$R2/install.sh"; then
-    fail "install.sh differs between the release artifact and R2"
 else
-    ok "install.sh identical in both"
+    copies="releases/v$VERSION/install.sh"
+    case " $CHANNELS " in
+        *" stable "*) copies="$copies install.sh" ;;
+        *) [ ! -e "$R2/install.sh" ] || fail "root install.sh uploaded by a release that is not published to stable" ;;
+    esac
+    for f in $copies; do
+        if [ ! -f "$R2/$f" ]; then
+            fail "$f missing from R2"
+        elif ! cmp -s "$ARTIFACT/install.sh" "$R2/$f"; then
+            fail "$f differs between the release artifact and R2"
+        else
+            ok "$f identical to the release artifact's"
+        fi
+    done
 fi
 
 # Per-platform assets, in both places
-RELEASE_DIR="$R2/releases/v$VERSION"
 for p in $PLATFORMS; do
     for dir in "$ARTIFACT" "$RELEASE_DIR"; do
         expect_file "$dir/helixscreen-$p.zip" "$p zip in $dir"

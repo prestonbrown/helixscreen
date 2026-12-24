@@ -1656,7 +1656,8 @@ jobs:
             --notes "$RELEASE_NOTES" \
             --dir release-files \
             --base-url "${R2_PUBLIC_URL}/${R2_PREFIX}releases/v${RELEASE_VERSION}" \
-            --output "release-files/manifest-${CHANNEL}.json"
+            --output "release-files/manifest-${CHANNEL}.json" \
+            --installer installer/install.sh
 
           echo "Generated manifest for ${CHANNEL}:"
           cat "release-files/manifest-${CHANNEL}.json" | jq .
@@ -1749,6 +1750,11 @@ jobs:
           echo "Uploading ${R2_PREFIX}releases/v${RELEASE_VERSION}/${filename}..."
           s3cp "$zip" "s3://${R2_BUCKET}/${R2_PREFIX}releases/v${RELEASE_VERSION}/${filename}"
         done
+        # The versioned install.sh the manifest's "installer" entry names: the root copy
+        # below is replaced by every stable release, this one keeps matching its signed hash.
+        s3cp installer/install.sh \
+          "s3://${R2_BUCKET}/${R2_PREFIX}releases/v${RELEASE_VERSION}/install.sh" \
+          --content-type "text/x-shellscript"
 
         # 2. Upload the per-channel manifests (signed in the step before). This is the artifact
         #    that makes a release visible to in-app updaters, so it is published as

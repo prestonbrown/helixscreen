@@ -164,7 +164,7 @@ make_fixture() {
     done
     echo '#!/bin/sh' > "$ART/install.sh"
     cp "$ART"/*.zip "$REL/"
-    cp "$ART/install.sh" "$R2/install.sh"
+    cp "$ART/install.sh" "$REL/install.sh"
     scripts/generate-manifest.sh --version "$VERSION" --tag "v$VERSION" --notes n \
         --dir "$REL" --base-url "${BASE}releases/v$VERSION" \
         --output "$R2/beta/manifest.json" >/dev/null
@@ -216,13 +216,15 @@ verify() {
     [[ "$output" == *"a release ships no tarball: $REL/helixscreen-pi.tar.gz"* ]] || fail "$output"
 }
 
-@test "verifier fails when install.sh differs" {
+@test "verifier fails when install.sh differs, or a release not on stable uploads the root copy" {
     command -v jq >/dev/null || skip "jq not installed"
     make_fixture
-    echo changed >> "$R2/install.sh"
+    echo changed >> "$REL/install.sh"
+    cp "$ART/install.sh" "$R2/install.sh"
     verify
     [ "$status" -eq 1 ]
-    [[ "$output" == *"install.sh differs"* ]] || fail "$output"
+    [[ "$output" == *"releases/v$VERSION/install.sh differs"* ]] || fail "$output"
+    [[ "$output" == *"root install.sh uploaded by a release that is not published to stable"* ]] || fail "$output"
 }
 
 @test "verifier fails when a manifest points outside the dry-run prefix" {

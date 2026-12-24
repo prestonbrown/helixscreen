@@ -288,3 +288,21 @@ setup() {
         [ "$output" = "$mips_sha" ] || fail "$key digest differs from mips"
     done
 }
+
+@test "--installer lists the release's install.sh under the signature, at its versioned URL" {
+    printf '#!/bin/sh\necho installer\n' > "$TEST_DIR/install.sh"
+    run bash "$SCRIPT" --version 0.9.5 --tag v0.9.5 --notes n --dir "$TEST_DIR" \
+        --base-url "https://releases.helixscreen.org/releases/v0.9.5" \
+        --output "$TEST_DIR/manifest.json" --installer "$TEST_DIR/install.sh"
+    [ "$status" -eq 0 ]
+    [ "$(jq -r .installer.url "$TEST_DIR/manifest.json")" = "https://releases.helixscreen.org/releases/v0.9.5/install.sh" ]
+    [ "$(jq -r .installer.sha256 "$TEST_DIR/manifest.json")" = "$(sha256sum "$TEST_DIR/install.sh" | awk '{print $1}')" ]
+    [ "$(jq -r .installer.size "$TEST_DIR/manifest.json")" = "$(wc -c < "$TEST_DIR/install.sh" | tr -d ' ')" ]
+
+    run_manifest "$TEST_DIR"
+    [ "$(jq 'has("installer")' "$TEST_DIR/manifest.json")" = false ]
+
+    run bash "$SCRIPT" --version 0.9.5 --tag v0.9.5 --notes n --dir "$TEST_DIR" \
+        --base-url "https://x" --output "$TEST_DIR/manifest.json" --installer "$TEST_DIR/missing.sh"
+    [ "$status" -ne 0 ]
+}
