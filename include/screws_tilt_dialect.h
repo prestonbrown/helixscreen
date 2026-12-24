@@ -50,6 +50,11 @@ bool start_dialect_sequence(IMoonrakerClient& client, IMoonrakerAPI& api,
 /// minutes of homing.
 [[nodiscard]] bool plate_must_be_off(const PrinterDiscovery& hw);
 
+/// Whether the dialect's sequence homes all axes itself on every run, so homing
+/// before it only repeats that. The U1's AUTO_SCREWS_TILT_ADJUST_HOMING runs G28
+/// whatever is homed, and the command before it needs no homed axis.
+[[nodiscard]] bool homes_itself(const PrinterDiscovery& hw);
+
 /// configfile.settings sections that can carry screw_thread, upstream first.
 [[nodiscard]] const std::vector<const char*>& config_section_names();
 

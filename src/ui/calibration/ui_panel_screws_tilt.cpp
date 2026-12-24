@@ -313,6 +313,11 @@ void ScrewsTiltPanel::probe_once_bed_clear() {
 
     spdlog::info("[ScrewsTilt] Starting probe #{}", probe_count_);
 
+    if (client_ && screws_tilt::homes_itself(client_->hardware())) {
+        start_screws_tilt_command();
+        return;
+    }
+
     ensure_homed_then(
         api_, lifetime_,
         [this]() {

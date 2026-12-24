@@ -89,8 +89,8 @@
           </calibration_intro-settings>
           <calibration_intro-badges>
             <cal_intro_badge name="screws_badge_plate" text="build plate off" variant="warm">
-              <!-- The numbered steps are hidden at 480x272: the pill carries the notice there. -->
-              <bind_flag_if cond="screws_tilt_plate_off eq 0 or ui_breakpoint gt 0" flag="hidden"/>
+              <!-- The probing finds a forgotten plate only after minutes of homing. -->
+              <bind_flag_if_eq subject="screws_tilt_plate_off" flag="hidden" ref_value="0"/>
             </cal_intro_badge>
             <cal_intro_badge name="screws_badge_moves" text="homes, then probes"/>
             <cal_intro_badge name="screws_badge_tool" text="screwdriver or hex key"/>
