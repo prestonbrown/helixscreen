@@ -324,8 +324,7 @@ A button's answer closes with `hide(ModalCloseReason::ButtonPress)`; every other
 `on_dismissed()` once. Override it when the caller holds a pending guard or the dialog previews a
 change it must revert: `ExcludeObjectModal` reports a cancel, `LanAuthPromptModal` drops the
 request, `FilamentMappingModal` reverts the auto-color-map toggle. Cleanup that must run on every
-close, answered or not, belongs in `on_hide()` (`MacroParamModal` drops its widget pointers
-there). A button handler that closes the dialog passes `ButtonPress`, or its close reads as a
+close, answered or not, belongs in `on_hide()`. A button handler that closes the dialog passes `ButtonPress`, or its close reads as a
 dismissal.
 
 ### Button Wiring Helpers
@@ -490,8 +489,7 @@ to toggle. A test that needs the icon checks the shown glyph (`visible_glyphs()`
 **When a dialog stays on `ui_dialog`.** Only when it is not a titled card with a body and
 buttons: `klipper_recovery_dialog` (its header
 row carries the error code and the X, and its message caps at `#dialog_content_recovery_max`)
-and `macro_param_modal` (a card that widens with its field count). Such a dialog says why in
-its XML.
+(a card that is not a titled body with buttons). Such a dialog says why in its XML.
 
 ### `modal_button_row`
 

@@ -201,11 +201,9 @@ class AmsOperationSidebar {
     // Expires every outstanding callback the moment this sidebar dies.
     //
     // Load for you: AmsPanel::clear_panel_reference() destroys the sidebar when
-    // the AMS panel closes, but the shared MacroParamModal keeps the callback it
-    // was handed until the NEXT show_for_*() overwrites it — dismissing the
-    // modal does not clear it. So "open the param modal from the AMS panel,
-    // close the panel, press Run" reaches a freed `this` without this guard.
-    // Every callback handed to the modal goes through token().defer(), which
+    // the AMS panel closes, and the param panel opened from it can still be
+    // answered after that (Home pops the AMS panel from under it). Every
+    // callback handed to the param panel goes through token().defer(), which
     // re-checks the generation on the main thread before touching members.
     helix::AsyncLifetimeGuard lifetime_;
 
@@ -399,7 +397,7 @@ class AmsOperationSidebar {
     // through the shared executor without the stepper bookkeeping.
     /// This sidebar's half of a shared dispatch: which parameter policy it wants,
     /// how a rejected dispatch unwinds the stepper, and the lifetime wrapper the
-    /// macro-parameter modal needs (this object dies with the AMS panel, and the
+    /// macro-parameter panel needs (this object dies with the AMS panel, and the
     /// modal retains its callback past dismissal).
     ///
     /// @p slot_index is the lane the op acts on: its material is what

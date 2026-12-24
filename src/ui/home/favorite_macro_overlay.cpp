@@ -191,7 +191,7 @@ void FavoriteMacroOverlay::open_defaults_editor() {
     }
 
     std::string name = macro_name_;
-    param_modal_.show_for_defaults(screen, name, cached.params,
+    param_panel_.show_for_defaults(screen, name, cached.params,
                                    MacroParamDefaults::instance().get(name),
                                    [name](const MacroParamDefaultRecord& record) {
                                        MacroParamDefaults::instance().set(name, record);

@@ -6,6 +6,7 @@
 //                 ../test_fixtures.h pulls in include/printer_state.h,
 //                 include/moonraker_api.h and include/theme_manager.h.
 #include "ui_modal.h"
+#include "ui_nav.h"
 #include "ui_nav_manager.h"
 
 #include "../lvgl_ui_test_fixture.h"
@@ -21,7 +22,7 @@
 #include "helix-xml/src/xml/lv_xml.h"
 #include "macro_param_cache.h"
 #include "macro_param_defaults.h"
-#include "macro_param_modal.h"
+#include "macro_param_overlay.h"
 #include "moonraker_client_mock.h"
 #include "panel_widget_manager.h"
 #include "printer_discovery.h"
@@ -154,12 +155,12 @@ TEST_CASE_METHOD(FavoriteMacroRunFixture,
     helix::ui::UpdateQueue::instance().drain();
 
     CHECK_FALSE(widget_script_sent_containing(mock_client, "MY_MACRO"));
-    lv_obj_t* prompt = lv_obj_find_by_name(lv_screen_active(), "macro_param_modal");
+    lv_obj_t* prompt = lv_obj_find_by_name(lv_screen_active(), "macro_param_overlay");
     REQUIRE(prompt != nullptr);
     lv_obj_t* field = lv_obj_find_by_name(prompt, "field_input");
     REQUIRE(field != nullptr);
     CHECK(std::string(lv_textarea_get_text(field)) == "PURGE=1");
-    lv_obj_send_event(lv_obj_find_by_name(prompt, "btn_close"), LV_EVENT_CLICKED, nullptr);
+    helix::nav::go_back();
     helix::ui::UpdateQueue::instance().drain();
     helix::MacroParamDefaults::instance().clear("MY_MACRO");
 }
@@ -289,9 +290,10 @@ TEST_CASE_METHOD(ConfigModalDefaultsFixture,
         LV_EVENT_CLICKED, nullptr);
     helix::ui::UpdateQueue::instance().drain();
 
-    lv_obj_t* editor = lv_obj_find_by_name(lv_screen_active(), "macro_param_modal");
+    UITest::advance_ms(50); // the push settles and the editor answers taps
+    lv_obj_t* editor = lv_obj_find_by_name(lv_screen_active(), "macro_param_overlay");
     REQUIRE(editor != nullptr);
-    REQUIRE_FALSE(lv_obj_is_hidden(lv_obj_find_by_name(editor, "modal_title_save")));
+    REQUIRE_FALSE(lv_obj_is_hidden(lv_obj_find_by_name(editor, "btn_save")));
     lv_obj_t* field = lv_obj_find_by_name(editor, "field_input");
     REQUIRE(field != nullptr);
     if (*row.stored)
@@ -306,9 +308,7 @@ TEST_CASE_METHOD(ConfigModalDefaultsFixture,
         lv_obj_send_event(ask, LV_EVENT_VALUE_CHANGED, nullptr);
     }
 
-    lv_obj_send_event(
-        lv_obj_find_by_name(lv_obj_find_by_name(editor, "save_button_row"), "btn_primary"),
-        LV_EVENT_CLICKED, nullptr);
+    lv_obj_send_event(lv_obj_find_by_name(editor, "btn_save"), LV_EVENT_CLICKED, nullptr);
     helix::ui::UpdateQueue::instance().drain();
 
     const helix::MacroParamDefaultRecord saved =

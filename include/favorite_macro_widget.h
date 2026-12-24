@@ -7,7 +7,7 @@
 #include "core/observer_guard.h"
 #include "core/subject.h"
 #include "macro_param_cache.h"
-#include "macro_param_modal.h"
+#include "macro_param_overlay.h"
 #include "src/ui/panel_widgets/tiled_panel_widget.h"
 
 #include <memory>
@@ -48,7 +48,7 @@ class FavoriteMacroWidget : public TiledPanelWidget {
     std::string macro_name_;           ///< Assigned macro (e.g., "CLEAN_NOZZLE")
     std::string icon_name_;            ///< Custom icon name, empty = "play" default
     uint32_t icon_color_ = 0;          ///< Custom icon color (RGB), 0 = theme secondary
-    bool require_confirmation_ = true; ///< Gate runs behind the param modal / confirm dialog
+    bool require_confirmation_ = true; ///< Gate runs behind the param panel / confirm dialog
     helix::AsyncLifetimeGuard lifetime_;
 
     // This instance's name and badge colour, bound by its component. Owned per

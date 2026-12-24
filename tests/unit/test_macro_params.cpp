@@ -1,6 +1,8 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "ui_nav.h"
+
 #include "../helix_test_fixture.h"
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/load_filament_expression_default.h"
@@ -12,7 +14,7 @@
 #include "macro_fan_analyzer.h"
 #include "macro_param_cache.h"
 #include "macro_param_defaults.h"
-#include "macro_param_modal.h"
+#include "macro_param_overlay.h"
 
 #include <map>
 #include <string>
@@ -21,7 +23,7 @@
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"
 
-// The parameter modal's save mode edits a macro's saved defaults and runs nothing.
+// The parameter panel's save mode edits a macro's saved defaults and runs nothing.
 
 using ParamValues = std::map<std::string, std::string>;
 
@@ -34,21 +36,27 @@ const char* const kParamsTemplate = "M117 T{params.TEMP|default(200)} S{params.S
 class SaveModeFixture : public LVGLUITestFixture {
   public:
     SaveModeFixture() {
-        // Synchronous hide, so a dismissed modal is gone by the next drain.
+        // Synchronous close, so a dismissed panel is gone by the next drain.
         prev_animations_ = helix::DisplaySettingsManager::instance().get_animations_enabled();
         helix::DisplaySettingsManager::instance().set_animations_enabled(false);
     }
 
     ~SaveModeFixture() override {
-        modal.hide();
+        modal.close();
         process_lvgl(20);
         helix::DisplaySettingsManager::instance().set_animations_enabled(prev_animations_);
     }
 
-    void press_primary(const char* row_name) {
-        lv_obj_t* row = lv_obj_find_by_name(modal.dialog(), row_name);
-        REQUIRE(row != nullptr);
-        lv_obj_send_event(lv_obj_find_by_name(row, "btn_primary"), LV_EVENT_CLICKED, nullptr);
+    void press(const char* button) {
+        lv_obj_t* found = lv_obj_find_by_name(modal.get_root(), button);
+        REQUIRE(found != nullptr);
+        lv_obj_send_event(found, LV_EVENT_CLICKED, nullptr);
+    }
+
+    /// The panel's push settles, so it reads as open and answers taps.
+    void settle_open() {
+        REQUIRE(modal.get_root() != nullptr);
+        UITest::advance_ms(50);
     }
 
     void show_defaults(const ParamValues& values, bool ask = true) {
@@ -60,7 +68,7 @@ class SaveModeFixture : public LVGLUITestFixture {
                                     ++saves;
                                     saved_record = saved;
                                 });
-        REQUIRE(modal.dialog() != nullptr);
+        settle_open();
     }
 
     /// Save mode for an UNKNOWN macro: no declared parameters.
@@ -73,7 +81,7 @@ class SaveModeFixture : public LVGLUITestFixture {
                                     ++saves;
                                     saved_record = saved;
                                 });
-        REQUIRE(modal.dialog() != nullptr);
+        settle_open();
     }
 
     void show_unknown_run(const ParamValues& prefill) {
@@ -84,13 +92,13 @@ class SaveModeFixture : public LVGLUITestFixture {
                 run_result = result;
             },
             prefill);
-        REQUIRE(modal.dialog() != nullptr);
+        settle_open();
     }
 
     void show_run() {
         modal.show_for_macro(lv_screen_active(), "MY_MACRO", params(),
                              [this](const auto&) { ++runs; });
-        REQUIRE(modal.dialog() != nullptr);
+        settle_open();
     }
 
     static std::vector<helix::MacroParam> params() {
@@ -100,7 +108,7 @@ class SaveModeFixture : public LVGLUITestFixture {
     }
 
     lv_obj_t* widget(const char* name) const {
-        lv_obj_t* found = lv_obj_find_by_name(modal.dialog(), name);
+        lv_obj_t* found = lv_obj_find_by_name(modal.get_root(), name);
         REQUIRE(found != nullptr);
         return found;
     }
@@ -131,7 +139,7 @@ class SaveModeFixture : public LVGLUITestFixture {
         process_lvgl(20);
     }
 
-    helix::MacroParamModal modal;
+    helix::MacroParamOverlay modal;
     int saves = 0;
     int runs = 0;
     helix::MacroParamDefaultRecord saved_record;
@@ -147,31 +155,31 @@ TEST_CASE_METHOD(SaveModeFixture, "Save mode and run mode each show their own ti
     CAPTURE(save);
     save ? show_defaults({}) : show_run();
 
-    for (const char* name : {"modal_title_save", "save_button_row", "save_extras"}) {
+    for (const char* name : {"btn_save", "save_extras"}) {
         INFO(name);
         CHECK(lv_obj_is_hidden(widget(name)) == !save);
     }
-    for (const char* name : {"modal_title", "run_button_row"}) {
-        INFO(name);
-        CHECK(lv_obj_is_hidden(widget(name)) == save);
-    }
+    CHECK(lv_obj_is_hidden(widget("btn_run")) == save);
+    lv_subject_t* title = lv_xml_get_subject(nullptr, "macro_param_title");
+    REQUIRE(title != nullptr);
+    CHECK(std::string(lv_subject_get_string(title)) == (save ? "Default Parameters" : "Run Macro"));
 }
 
 TEST_CASE_METHOD(SaveModeFixture,
                  "The free-form run prompt names its macro and runs only KEY=VALUE text",
                  "[macro][macro_params][macro_param_defaults_modal]") {
     show_unknown_run({{"PURGE", "1"}});
-    CHECK(std::string(lv_label_get_text(widget("modal_subtitle"))) == "PY_LOAD");
+    CHECK(std::string(lv_label_get_text(widget("macro_name_label"))) == "PY_LOAD");
     CHECK(field_texts() == std::vector<std::string>{"PURGE=1"});
 
     lv_textarea_set_text(widget("field_input"), "PURGE=1 wipe");
-    press_primary("run_button_row");
+    press("btn_run");
     process_lvgl(20);
     CHECK(runs == 0);
-    REQUIRE(modal.dialog() != nullptr);
+    REQUIRE(modal.get_root() != nullptr);
 
     lv_textarea_set_text(widget("field_input"), "PURGE=1");
-    press_primary("run_button_row");
+    press("btn_run");
     process_lvgl(20);
     CHECK(runs == 1);
     CHECK(run_result.params == ParamValues{{"PURGE", "1"}});
@@ -191,7 +199,7 @@ TEST_CASE_METHOD(SaveModeFixture, "An edited field and a toggled Ask both reach 
     lv_obj_t* second = lv_obj_get_child(widget("param_list"), 1);
     lv_textarea_set_text(lv_obj_find_by_name(second, "field_input"), "");
 
-    press_primary("save_button_row");
+    press("btn_save");
     process_lvgl(20);
 
     CHECK(saves == 1);
@@ -200,17 +208,19 @@ TEST_CASE_METHOD(SaveModeFixture, "An edited field and a toggled Ask both reach 
     CHECK_FALSE(saved_record.ask_for_params);
 }
 
-TEST_CASE_METHOD(SaveModeFixture, "A press on the closing dialog reaches nothing",
+TEST_CASE_METHOD(SaveModeFixture, "Backing out of the panel answers nothing",
                  "[macro][macro_params][macro_param_defaults_modal][dismiss]") {
     show_run();
-    lv_obj_t* run_row = lv_obj_find_by_name(modal.dialog(), "run_button_row");
-    REQUIRE(run_row != nullptr);
-    lv_obj_t* run = lv_obj_find_by_name(run_row, "btn_primary");
-    lv_obj_send_event(modal.backdrop(), LV_EVENT_CLICKED, nullptr);
-    REQUIRE(modal.dialog() == nullptr);
+    helix::nav::go_back();
+    UITest::advance_ms(200);
+    CHECK(runs == 0);
+    CHECK(modal.get_root() == nullptr);
 
-    lv_obj_send_event(run, LV_EVENT_CLICKED, nullptr);
-    process_lvgl(20);
+    // The dropped callback does not come back with the next open.
+    modal.show_for_macro(lv_screen_active(), "OTHER", params(), nullptr);
+    settle_open();
+    press("btn_run");
+    UITest::advance_ms(200);
     CHECK(runs == 0);
 }
 
@@ -229,15 +239,15 @@ TEST_CASE_METHOD(SaveModeFixture, "Free-form text saves its pairs, once it is al
     show_unknown_defaults({{"PURGE", "1"}});
 
     lv_textarea_set_text(widget("field_input"), "PURGE=1 wipe");
-    press_primary("save_button_row");
+    press("btn_save");
     process_lvgl(20);
     CHECK(saves == 0);
     // Still open, so the user can fix what they typed.
-    REQUIRE(modal.dialog() != nullptr);
+    REQUIRE(modal.get_root() != nullptr);
     CHECK(field_texts() == std::vector<std::string>{"PURGE=1 wipe"});
 
     lv_textarea_set_text(widget("field_input"), "purge=1  Lane=lane2 SKIP=");
-    press_primary("save_button_row");
+    press("btn_save");
     process_lvgl(20);
     CHECK(saves == 1);
     CHECK(runs == 0);

@@ -308,7 +308,7 @@ class FilamentRunoutHandler {
      * configured LOAD_FILAMENT macro, then raw gcode — so this dialog agrees
      * with the Filament panel and the AMS sidebar. Two constraints are specific
      * to this surface: parameters are never prompted for (ParamPolicy::Suppress,
-     * because a param modal would stack on top of this live dialog), and a
+     * because a param panel would stack on top of this live dialog), and a
      * refusal never navigates away (the dialog the user is standing in would be
      * torn down beneath them).
      *

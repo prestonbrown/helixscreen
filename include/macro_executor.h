@@ -155,7 +155,7 @@ enum class MacroRunAction {
     ConfirmHeldJob,   ///< A print holds the machine: confirm the macro may move over the part.
     Run,              ///< Execute now with the returned params.
     ConfirmRun,       ///< Ask "Run X?" first, then execute with the returned params.
-    Prompt,           ///< Show the parameter modal, prefilled with the returned params.
+    Prompt,           ///< Show the parameter panel, prefilled with the returned params.
     NeedsTool,        ///< Send nothing: the macro picks a tool, none is known, and nobody is asked.
     PromptUnknown,    ///< Show the free-form modal, prefilled with the returned params.
 };
@@ -165,8 +165,8 @@ enum class MacroRunAction {
 struct MacroRunRequest {
     bool dangerous = false;           ///< is_dangerous_macro() on this printer.
     bool dangerous_confirmed = false; ///< the dangerous-macro dialog was already accepted.
-    bool prompt_for_params = true;    ///< false: never raise the param modal, run with no params.
-    bool confirm_plain_run = false;   ///< ask "Run X?" before a run that raises no param modal.
+    bool prompt_for_params = true;    ///< false: never raise the param panel, run with no params.
+    bool confirm_plain_run = false;   ///< ask "Run X?" before a run that raises no param panel.
     /// A print, running or paused, holds the machine (job_holds_machine()).
     bool job_holds_machine = false;
     bool held_job_confirmed = false; ///< the held-job dialog was already accepted.
@@ -198,14 +198,14 @@ struct MacroRunDecision {
 };
 
 /// Decide how to run a macro: confirm it as dangerous, ask "Run X?", raise the
-/// parameter modal, or run it now. The one rule shared by the macro panel, the
+/// parameter panel, or run it now. The one rule shared by the macro panel, the
 /// favorite-macro widget, the filament router and the quick buttons; each
 /// caller maps the returned action onto its own dialogs and lifetime handling.
 ///
 /// An unconfirmed dangerous macro outranks everything; next, a held job asks
 /// once whether to run anything at all, since any macro may move the toolhead
 /// over the part, except a macro that controls the job itself. A dialog already accepted (either
-/// one) is never followed by "Run X?". A click that will raise no param modal (prompt_for_params
+/// one) is never followed by "Run X?". A click that will raise no param panel (prompt_for_params
 /// false, or the macro takes none) is a plain run, confirmed only when asked and never twice for a
 /// dangerous macro; a plain run carries the saved values overlaid by known_values (the caller's
 /// computed value wins on a shared name), both filtered to the macro's declared
@@ -219,7 +219,7 @@ struct MacroRunDecision {
 /// one parameter (MacroParamCache never stores an empty list as known).
 ///
 /// The request's tool_number counts as a known value wherever the macro takes a tool.
-/// With needs_tool and no tool named, a run that raises no param modal is NeedsTool
+/// With needs_tool and no tool named, a run that raises no param panel is NeedsTool
 /// instead of Run or ConfirmRun; a Prompt leaves the caller to require_tool_number().
 [[nodiscard]] MacroRunDecision decide_macro_run(const CachedMacroInfo& cached,
                                                 const MacroRunRequest& req);

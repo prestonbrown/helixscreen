@@ -2470,7 +2470,7 @@ constexpr const char* kLoadMacroTag = "AmsOperationSidebar::load_macro";
 helix::ui::FilamentOpSurface AmsOperationSidebar::op_surface(const char* tag, int slot_index) {
     helix::ui::FilamentOpSurface surface;
     surface.log_tag = tag;
-    // The user tapped a button on this panel, so a parameter modal is expected
+    // The user tapped a button on this panel, so a parameter panel is expected
     // rather than an ambush on top of something else.
     surface.param_policy = helix::ui::ParamPolicy::Prompt;
 
@@ -2482,10 +2482,9 @@ helix::ui::FilamentOpSurface AmsOperationSidebar::op_surface(const char* tag, in
     // No on_async_failed: this surface arms its stepper only on the backend
     // tier, so a failed macro has nothing here to unwind.
 
-    // MacroParamModal stores its on_execute_ callback and does NOT clear it on
-    // dismiss, while this sidebar dies with the AMS panel. token.defer()
-    // re-checks the generation on the main thread, so a Run press after the
-    // panel closed is dropped and counted rather than reaching freed memory.
+    // The param panel can be answered after this sidebar died with the AMS panel.
+    // token.defer() re-checks the generation on the main thread, so a Run press
+    // after the panel closed is dropped and counted rather than reaching freed memory.
     auto token = lifetime_.token();
     surface.guard = [token](helix::SharedCallback<void()> fn) mutable {
         token.defer(kLoadMacroTag, std::move(fn));

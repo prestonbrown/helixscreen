@@ -25,7 +25,6 @@
 #include "app_globals.h"
 #include "core/update_queue.h"
 #include "lvgl/src/misc/lv_event_private.h"
-#include "macro_param_modal.h"
 #include "overlay_base.h"
 #include "panel_widget_registry.h"
 #include "print_control_buttons.h"
@@ -143,12 +142,6 @@ TEST_CASE_METHOD(FromEventFixture, "each modal's own widget closes it and leaves
         PluginInstallModal a;
         PluginInstallModal b;
         check_widget_closes_own_modal(a, b, "btn_done", [&](auto& m) { m.show(screen); });
-    }
-    SECTION("MacroParamModal") {
-        MacroParamModal a;
-        MacroParamModal b;
-        check_widget_closes_own_modal(a, b, "btn_close",
-                                      [&](auto& m) { m.show_for_macro(screen, "M", {}, nullptr); });
     }
     SECTION("DebugBundleModal") {
         DebugBundleModal a;

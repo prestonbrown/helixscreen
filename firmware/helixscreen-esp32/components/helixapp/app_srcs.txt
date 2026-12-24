@@ -546,7 +546,7 @@ src/ui/home/favorite_macro_overlay.cpp
 src/ui/home/temp_graph_settings_overlay.cpp
 src/ui/home/tile_preview.cpp
 src/ui/modals/ui_hidden_network_modal.cpp
-src/ui/modals/macro_param_modal.cpp
+src/ui/controls/macro_param_overlay.cpp
 src/ui/modals/ui_preflight_check_modal.cpp
 src/ui/components/ui_qr_code.cpp
 src/ui/components/ui_preset_button_fit.cpp

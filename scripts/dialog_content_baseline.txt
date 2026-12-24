@@ -5,7 +5,6 @@ action_prompt_modal
 change_host_modal
 filament_mapping_modal
 hidden_network_modal
-macro_param_modal
 preflight_check_modal
 runout_other_head_modal
 screws_tilt_share_modal

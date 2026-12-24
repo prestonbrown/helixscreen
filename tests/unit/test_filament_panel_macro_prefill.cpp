@@ -16,6 +16,7 @@
 #include "../test_helpers/lane_material_backend.h"
 #include "../test_helpers/load_filament_expression_default.h"
 #include "../test_helpers/zmod_c5_wiring.h"
+#include "../ui_test_utils.h"
 #include "ams_backend_mock.h"
 #include "ams_state.h"
 #include "app_globals.h"
@@ -28,7 +29,7 @@
 #include "lvgl.h"
 #include "macro_executor.h"
 #include "macro_param_cache.h"
-#include "macro_param_modal.h"
+#include "macro_param_overlay.h"
 #include "moonraker_api.h"
 #include "post_op_cooldown_manager.h"
 #include "preset_materials.h"
@@ -385,27 +386,27 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Load, Unload and Purge hand their macro the
 
 namespace {
 
-class ParamModalFixture : public LVGLUITestFixture {
+class ParamPanelFixture : public LVGLUITestFixture {
   public:
-    ParamModalFixture() {
-        // Synchronous hide, so a dismissed modal is gone by the next drain.
+    ParamPanelFixture() {
+        // Synchronous close, so a dismissed panel is gone by the next drain.
         prev_animations_ = helix::DisplaySettingsManager::instance().get_animations_enabled();
         helix::DisplaySettingsManager::instance().set_animations_enabled(false);
     }
 
-    ~ParamModalFixture() override {
-        modal.hide();
+    ~ParamPanelFixture() override {
+        modal.close();
         process_lvgl(20);
         helix::DisplaySettingsManager::instance().set_animations_enabled(prev_animations_);
     }
 
-    void press_primary(const char* row_name) {
-        lv_obj_t* row = lv_obj_find_by_name(modal.dialog(), row_name);
-        REQUIRE(row != nullptr);
-        lv_obj_send_event(lv_obj_find_by_name(row, "btn_primary"), LV_EVENT_CLICKED, nullptr);
+    void press_run() {
+        lv_obj_t* run = lv_obj_find_by_name(modal.get_root(), "btn_run");
+        REQUIRE(run != nullptr);
+        lv_obj_send_event(run, LV_EVENT_CLICKED, nullptr);
     }
 
-    /// Show the modal for @p params with @p prefill typed in.
+    /// Show the panel for @p params with @p prefill typed in.
     void show(const std::vector<helix::MacroParam>& params, const ParamValues& prefill) {
         modal.show_for_macro(
             lv_screen_active(), "LOAD_FILAMENT", params,
@@ -414,13 +415,14 @@ class ParamModalFixture : public LVGLUITestFixture {
                 sent = result;
             },
             prefill);
-        REQUIRE(modal.dialog() != nullptr);
+        REQUIRE(modal.get_root() != nullptr);
+        UITest::advance_ms(50); // the push settles and the panel answers taps
     }
 
     /// Every field's text, in the order the fields are laid out.
     std::vector<std::string> field_texts() const {
         std::vector<std::string> texts;
-        lv_obj_t* list = lv_obj_find_by_name(modal.dialog(), "param_list");
+        lv_obj_t* list = lv_obj_find_by_name(modal.get_root(), "param_list");
         REQUIRE(list != nullptr);
         const uint32_t count = lv_obj_get_child_count(list);
         for (uint32_t i = 0; i < count; ++i) {
@@ -432,7 +434,7 @@ class ParamModalFixture : public LVGLUITestFixture {
         return texts;
     }
 
-    helix::MacroParamModal modal;
+    helix::MacroParamOverlay modal;
     int runs = 0;
     helix::MacroParamResult sent;
 
@@ -442,7 +444,7 @@ class ParamModalFixture : public LVGLUITestFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(ParamModalFixture, "A prefill is typed into its parameter's field and sent on Run",
+TEST_CASE_METHOD(ParamPanelFixture, "A prefill is typed into its parameter's field and sent on Run",
                  "[filament][prefill][macro_params]") {
     struct Row {
         const char* macro;
@@ -459,7 +461,7 @@ TEST_CASE_METHOD(ParamModalFixture, "A prefill is typed into its parameter's fie
     REQUIRE(params.size() == row.fields.size());
     show(params, {{"EXTRUDER_TEMP", "260"}});
     if (row.cleared) {
-        lv_obj_t* field = lv_obj_find_by_name(modal.dialog(), "field_input");
+        lv_obj_t* field = lv_obj_find_by_name(modal.get_root(), "field_input");
         REQUIRE(field != nullptr);
         // Where the value comes from, not template source.
         CHECK(std::string(lv_textarea_get_placeholder_text(field)) == lv_tr("Printer default"));
@@ -467,7 +469,7 @@ TEST_CASE_METHOD(ParamModalFixture, "A prefill is typed into its parameter's fie
     }
     CHECK(field_texts() == row.fields);
 
-    press_primary("run_button_row");
+    press_run();
     process_lvgl(20);
 
     CHECK(runs == 1);
@@ -477,11 +479,11 @@ TEST_CASE_METHOD(ParamModalFixture, "A prefill is typed into its parameter's fie
     auto tool = helix::parse_macro_params("T{params.T|default(0)|int}");
     helix::require_tool_number(tool);
     show(tool, {});
-    lv_obj_t* tool_field = lv_obj_find_by_name(modal.dialog(), "field_input");
+    lv_obj_t* tool_field = lv_obj_find_by_name(modal.get_root(), "field_input");
     REQUIRE(tool_field != nullptr);
     for (const char* text : {"", "x", "1"}) {
         lv_textarea_set_text(tool_field, text);
-        press_primary("run_button_row");
+        press_run();
         CHECK(runs == (std::string(text) == "1" ? 2 : 1));
     }
     process_lvgl(20);
