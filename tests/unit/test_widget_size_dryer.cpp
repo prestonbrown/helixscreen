@@ -11,7 +11,6 @@
 #include "../test_helpers/tile_boxes.h"
 #include "../test_helpers/zero_lane_numbering.h"
 #include "ams_state.h"
-#include "clog_detection_config_modal.h"
 #include "clog_meter_geometry.h"
 #include "core/update_queue.h"
 #include "dryer_summary.h"
