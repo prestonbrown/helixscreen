@@ -3,7 +3,9 @@
   <view name="camera_fullscreen"
         width="100%" height="100%" style_bg_color="#screen_bg" style_bg_opa="255" style_radius="0"
         style_border_width="0" scrollbar_mode="off" style_clip_corner="true">
-    <lv_image name="fullscreen_camera_image" width="100%" height="100%" clickable="false" event_bubble="true"/>
+    <!-- The whole picture: the screen background shows where its shape differs. -->
+    <lv_image name="fullscreen_camera_image"
+              width="100%" height="100%" inner_align="contain" clickable="false" event_bubble="true"/>
     <!-- "Connecting…" indicator centered on screen; hidden on first frame -->
     <lv_obj name="fullscreen_spinner"
             width="content" height="content" align="center" floating="true" style_bg_opa="0" style_border_width="0"

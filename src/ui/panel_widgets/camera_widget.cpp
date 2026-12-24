@@ -563,8 +563,6 @@ void CameraWidget::show_fullscreen_overlay() {
     lv_obj_add_event_cb(overlay, on_fullscreen_overlay_deleted, LV_EVENT_DELETE, nullptr);
 
     if (fullscreen_image_) {
-        lv_image_set_inner_align(fullscreen_image_, LV_IMAGE_ALIGN_COVER);
-
         if (camera_image_) {
             const void* src = lv_image_get_src(camera_image_);
             if (src) {
@@ -709,10 +707,6 @@ bool StandaloneCameraViewer::open(lv_obj_t* parent_screen) {
     auto* viewer = new StandaloneCameraViewer();
     viewer->overlay_ = overlay;
     viewer->image_ = helix::ui::find_required(overlay, "fullscreen_camera_image", "CameraWidget");
-    if (viewer->image_) {
-        lv_image_set_inner_align(viewer->image_, LV_IMAGE_ALIGN_COVER);
-    }
-
     const bool started = viewer->view_.start(
         "", {viewer->image_},
         [viewer](lv_draw_buf_t* frame) {
