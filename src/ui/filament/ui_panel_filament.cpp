@@ -11,6 +11,7 @@
 #include "ui_guided_load_modal.h"
 #include "ui_icon.h"
 #include "ui_manual_pull_prompt.h"
+#include "ui_modal.h"
 #include "ui_nav.h"
 #include "ui_overlay_temp_graph.h"
 #include "ui_panel_ams.h"
@@ -2941,7 +2942,7 @@ helix::ui::FilamentOpSurface FilamentPanel::op_surface(FilamentOp op) {
     // A fault dialog covers the panel without joining the navigation stack.
     surface.alive = [this]() {
         return panel_ && helix::nav::is_on_top(panel_) &&
-               !helix::ui::get_recovery_fault_overlay().is_open();
+               !ModalStack::instance().dialog_for_component("recovery_fault_modal");
     };
 
     // No guard: FilamentPanel is an immortal singleton [L012], so a macro
