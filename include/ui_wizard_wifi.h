@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "ui_hidden_network_modal.h"
+#include "ui_hidden_network_overlay.h"
 #include "ui_widget_ref.h"
 
 #include "async_lifetime_guard.h"

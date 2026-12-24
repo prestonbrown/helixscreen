@@ -1303,7 +1303,7 @@ void NetworkSettingsOverlay::handle_add_other_clicked() {
     }
 
     auto token = lifetime_.token();
-    helix::ui::show_hidden_network_modal(
+    helix::ui::show_hidden_network_overlay(
         wifi_manager_, [this, token](helix::ui::HiddenJoin event, const std::string&) {
             token.defer([this, event]() { on_hidden_join_event(event); });
         });

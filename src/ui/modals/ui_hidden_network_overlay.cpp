@@ -1,9 +1,10 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "ui_hidden_network_modal.h"
+#include "ui_hidden_network_overlay.h"
 
-#include "ui_keyboard_manager.h"
+#include "ui_callback_helpers.h"
+#include "ui_nav.h"
 #include "ui_utils.h"
 
 #include "core/log_redact.h"
@@ -19,67 +20,81 @@
 
 namespace helix::ui {
 
-HiddenNetworkModal::~HiddenNetworkModal() {
+HiddenNetworkOverlay::~HiddenNetworkOverlay() {
     join_lifetime_.invalidate();
-    if (subjects_initialized_) {
-        subjects_.deinit_all();
-    }
 }
 
-void HiddenNetworkModal::init_subjects() {
-    if (subjects_initialized_) {
-        return;
-    }
-    connecting_.init_int(0);
-    error_.init_string(error_buf_, nullptr, sizeof(error_buf_), "");
-    has_error_.init_int(0);
-    subjects_.publish("hidden_connecting", &connecting_);
-    subjects_.publish("hidden_network_error", &error_);
-    subjects_.publish("hidden_network_has_error", &has_error_);
-    subjects_initialized_ = true;
+void HiddenNetworkOverlay::init_subjects() {
+    UI_MANAGED_SUBJECT_INT(connecting_, 0, "hidden_connecting", subjects_);
+    UI_MANAGED_SUBJECT_STRING(error_, error_buf_, "", "hidden_network_error", subjects_);
+    UI_MANAGED_SUBJECT_INT(has_error_, 0, "hidden_network_has_error", subjects_);
 }
 
-bool HiddenNetworkModal::show_modal(std::shared_ptr<helix::WiFiManager> wifi,
-                                    HiddenJoinCallback on_event) {
-    init_subjects();
+void HiddenNetworkOverlay::register_callbacks() {
+    register_xml_callbacks({
+        {"hidden_network_connect_cb",
+         [](lv_event_t* e) {
+             if (auto* self = from_event<HiddenNetworkOverlay>(e))
+                 self->handle_connect();
+         }},
+    });
+}
+
+bool HiddenNetworkOverlay::open(std::shared_ptr<helix::WiFiManager> wifi,
+                                HiddenJoinCallback on_event) {
     wifi_ = std::move(wifi);
     on_event_ = std::move(on_event);
-    lv_subject_set_int(&connecting_, 0);
-    show_error("");
     return show(lv_screen_active());
 }
 
-void HiddenNetworkModal::on_show() {
-    wire_ok_button("connect_btn");
-    wire_cancel_button("cancel_btn");
+void HiddenNetworkOverlay::before_show() {
+    FormPanelOverlay::before_show();
+    lv_subject_set_int(&connecting_, 0);
+    show_error("");
+}
 
+void HiddenNetworkOverlay::on_activate() {
+    FormPanelOverlay::on_activate();
+    // The name is the first thing typed. Focusing it raises the keyboard, so it waits
+    // until the panel is on top of the stack: earlier, the panel would cover the keyboard.
     if (lv_obj_t* ssid_input = find_widget("ssid_input")) {
-        modal_register_keyboard(dialog(), ssid_input);
-        // The SSID is the first thing typed.
-        // Security is the next choice to make, so it stays above the keyboard
-        // while the SSID is typed.
-        KeyboardManager::instance().set_reveal_target(ssid_input, find_widget("security_dropdown"));
-        if (lv_group_get_default()) {
+        if (lv_group_get_default() && !(lv_obj_get_state(ssid_input) & LV_STATE_FOCUSED)) {
             lv_group_focus_obj(ssid_input);
         }
     }
-    if (lv_obj_t* password_input = find_widget("password_input")) {
-        modal_register_keyboard(dialog(), password_input);
-    }
 }
 
-void HiddenNetworkModal::on_hide() {
-    // A join in flight keeps what it captured; the next showing brings its own.
+void HiddenNetworkOverlay::on_dismissed() {
+    // A join in flight keeps what it captured; the next opening brings its own.
     wifi_.reset();
     on_event_ = nullptr;
 }
 
-void HiddenNetworkModal::show_error(const std::string& message) {
+lv_obj_t* HiddenNetworkOverlay::find_widget(const char* name) const {
+    return get_root() ? lv_obj_find_by_name(get_root(), name) : nullptr;
+}
+
+bool HiddenNetworkOverlay::form_dirty() const {
+    // Back during a join leaves it running; there is nothing to ask about.
+    if (!get_root() || lv_subject_get_int(const_cast<lv_subject_t*>(&connecting_)) == 1) {
+        return false;
+    }
+    for (const char* name : {"ssid_input", "password_input"}) {
+        lv_obj_t* field = find_widget(name);
+        const char* text = field ? lv_textarea_get_text(field) : nullptr;
+        if (text && *text) {
+            return true;
+        }
+    }
+    return false;
+}
+
+void HiddenNetworkOverlay::show_error(const std::string& message) {
     lv_subject_set_string(&error_, message.c_str());
     lv_subject_set_int(&has_error_, message.empty() ? 0 : 1);
 }
 
-void HiddenNetworkModal::on_ok() {
+void HiddenNetworkOverlay::handle_connect() {
     lv_obj_t* ssid_input = find_widget("ssid_input");
     const char* typed = ssid_input ? lv_textarea_get_text(ssid_input) : nullptr;
     const std::string ssid = typed ? typed : "";
@@ -103,12 +118,15 @@ void HiddenNetworkModal::on_ok() {
     }
 
     if (!wifi_) {
-        spdlog::error("[HiddenNetworkModal] No WiFi manager");
+        spdlog::error("[HiddenNetworkOverlay] No WiFi manager");
         show_error(lv_tr("WiFi unavailable"));
         return;
     }
 
-    spdlog::info("[HiddenNetworkModal] Joining hidden network {} (security {})",
+    if (lv_subject_get_int(&connecting_) == 1) {
+        return; // a second tap while a join is out
+    }
+    spdlog::info("[HiddenNetworkOverlay] Joining hidden network {} (security {})",
                  helix::redact::ssid(ssid), security);
     show_error("");
     lv_subject_set_int(&connecting_, 1);
@@ -129,13 +147,13 @@ void HiddenNetworkModal::on_ok() {
                     lv_subject_set_int(&connecting_, 0);
                 }
                 if (success) {
-                    spdlog::info("[HiddenNetworkModal] Joined hidden network {}",
+                    spdlog::info("[HiddenNetworkOverlay] Joined hidden network {}",
                                  helix::redact::ssid(ssid));
                     if (current) {
-                        hide(ModalCloseReason::ButtonPress);
+                        leave();
                     }
                 } else {
-                    spdlog::error("[HiddenNetworkModal] Joining hidden network failed: {}",
+                    spdlog::error("[HiddenNetworkOverlay] Joining hidden network failed: {}",
                                   helix::redact::names_in_text(error, ssid));
                     if (current) {
                         show_error(helix::connect_failure_message(
@@ -152,16 +170,19 @@ void HiddenNetworkModal::on_ok() {
         /*is_hidden=*/true);
 }
 
-bool show_hidden_network_modal(std::shared_ptr<helix::WiFiManager> wifi,
-                               HiddenJoinCallback on_event) {
-    auto& modal = helix::lazy_global<HiddenNetworkModal>("HiddenNetworkModal");
-    // A backdrop the modal stack no longer tracks was torn down behind the modal
-    // (a screen rebuild, a stack clear), so showing again replaces it.
-    if (modal.is_visible() && ModalStack::instance().backdrop_for_backdrop(modal.backdrop())) {
-        return true;
+bool show_hidden_network_overlay(std::shared_ptr<helix::WiFiManager> wifi,
+                                 HiddenJoinCallback on_event) {
+    auto& overlay = helix::lazy_global<HiddenNetworkOverlay>("HiddenNetworkOverlay");
+    // A second open while the panel is up must not swap its manager or callback. A tree
+    // the nav stack no longer holds was torn down behind the panel (a screen rebuild).
+    if (overlay.is_visible()) {
+        if (helix::nav::is_open(overlay.get_root())) {
+            return true;
+        }
+        overlay.destroy_overlay_ui();
     }
-    if (!modal.show_modal(std::move(wifi), std::move(on_event))) {
-        spdlog::error("[HiddenNetworkModal] Failed to show");
+    if (!overlay.open(std::move(wifi), std::move(on_event))) {
+        spdlog::error("[HiddenNetworkOverlay] Failed to show");
         return false;
     }
     return true;

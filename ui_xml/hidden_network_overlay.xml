@@ -1,0 +1,83 @@
+<?xml version="1.0"?>
+<!-- Copyright (C) 2025-2026 356C LLC -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Add Hidden Network as a slide-in panel (helix::ui::HiddenNetworkOverlay): the network name, -->
+<!-- its security and a password, and Connect in the header. While a join runs the form gives way -->
+<!-- to a spinner. Name and security sit side by side in landscape, stacked in portrait. -->
+<component>
+  <subjects>
+    <subject name="hidden_security" type="int" value="1"/>
+    <!-- 0=None, 1=WPA/WPA2, 2=WPA3 -->
+  </subjects>
+  <styles>
+    <style name="hidden_pair_row" layout="flex" flex_flow="row"/>
+    <style name="hidden_pair_column" layout="flex" flex_flow="column"/>
+    <style name="hidden_pair_name_row" width="0" flex_grow="3"/>
+    <style name="hidden_pair_name_column" width="100%"/>
+    <style name="hidden_pair_security_row" width="0" flex_grow="2"/>
+    <style name="hidden_pair_security_column" width="100%"/>
+    <!-- The scrollbar at the panel's very edge, in the right padding, clear of the fields. -->
+    <style name="form_scrollbar_edge" pad_right="0"/>
+  </styles>
+  <view name="hidden_network_overlay" extends="overlay_panel" title="Add Hidden Network" z_offset_save_subject="">
+    <overlay_panel-actions>
+      <header_action name="btn_hidden_connect"
+                     icon="wifi" text="Connect" role="primary" callback="hidden_network_connect_cb">
+        <bind_flag_if_eq subject="hidden_connecting" flag="hidden" ref_value="1"/>
+      </header_action>
+    </overlay_panel-actions>
+    <overlay_panel-overlay_content style_pad_left="#space_md"
+                                   style_pad_right="#space_md" style_pad_top="#space_xs" style_pad_bottom="#space_sm"
+                                   flex_flow="column" style_pad_gap="#space_sm" scrollable="true">
+      <style name="form_scrollbar_edge" selector="scrollbar"/>
+      <lv_obj name="hidden_form_container"
+              width="100%" height="content" style_pad_all="0" flex_flow="column" style_pad_gap="#space_sm"
+              scrollable="false" style_bg_opa="0" style_border_width="0">
+        <bind_flag_if_eq subject="hidden_connecting" flag="hidden" ref_value="1"/>
+        <lv_obj width="100%"
+                height="content" style_pad_all="0" style_pad_gap="#space_sm" scrollable="false" style_bg_opa="0"
+                style_border_width="0">
+          <bind_style_if_eq name="hidden_pair_row" subject="ui_is_portrait" ref_value="0"/>
+          <bind_style_if_eq name="hidden_pair_column" subject="ui_is_portrait" ref_value="1"/>
+          <lv_obj height="content" style_pad_all="0" scrollable="false" style_bg_opa="0" style_border_width="0">
+            <bind_style_if_eq name="hidden_pair_name_row" subject="ui_is_portrait" ref_value="0"/>
+            <bind_style_if_eq name="hidden_pair_name_column" subject="ui_is_portrait" ref_value="1"/>
+            <form_field label="Network Name (SSID)"
+                        input_name="ssid_input" placeholder="Enter network name" placeholder_tag="Enter network name"/>
+          </lv_obj>
+          <lv_obj height="content"
+                  style_pad_all="0" flex_flow="column" style_pad_gap="#space_xs" scrollable="false" style_bg_opa="0"
+                  style_border_width="0">
+            <bind_style_if_eq name="hidden_pair_security_row" subject="ui_is_portrait" ref_value="0"/>
+            <bind_style_if_eq name="hidden_pair_security_column" subject="ui_is_portrait" ref_value="1"/>
+            <text_body width="100%" text="Security" style_text_align="left"/>
+            <lv_dropdown name="security_dropdown"
+                         width="100%" height="#input_height" options="None&#10;WPA/WPA2&#10;WPA3"
+                         options_tag="None&#10;WPA/WPA2&#10;WPA3" style_radius="#border_radius"
+                         style_pad_all="#space_md" style_text_font="#font_body" bind_value="hidden_security"/>
+          </lv_obj>
+        </lv_obj>
+        <!-- Password Input (hidden when security is None) -->
+        <lv_obj name="password_container"
+                width="100%" height="content" style_pad_all="0" flex_flow="column" style_pad_gap="#space_xs"
+                style_bg_opa="0" style_border_width="0" scrollable="false">
+          <bind_flag_if_eq subject="hidden_security" flag="hidden" ref_value="0"/>
+          <text_body width="100%" text="Password" style_text_align="left"/>
+          <text_input name="password_input"
+                      width="100%" height="#input_height" placeholder_text="Enter password"
+                      placeholder_tag="Enter password" translation_tag="Enter password" password_mode="true"/>
+        </lv_obj>
+        <text_small name="error_label"
+                    width="100%" bind_text="hidden_network_error" style_text_align="left" style_text_color="#danger">
+          <bind_flag_if_eq subject="hidden_network_has_error" flag="hidden" ref_value="0"/>
+        </text_small>
+      </lv_obj>
+      <lv_obj name="connecting_container"
+              width="100%" height="160" style_pad_all="0" hidden="true" style_bg_opa="0" style_border_width="0"
+              scrollable="false">
+        <bind_flag_if_eq subject="hidden_connecting" flag="hidden" ref_value="0"/>
+        <connecting_state text="Connecting..."/>
+      </lv_obj>
+    </overlay_panel-overlay_content>
+  </view>
+</component>

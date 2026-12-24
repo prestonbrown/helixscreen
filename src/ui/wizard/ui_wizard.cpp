@@ -6,6 +6,7 @@
 #include "ui_error_reporting.h"
 #include "ui_keyboard_manager.h"
 #include "ui_nav.h"
+#include "ui_nav_manager.h"
 #include "ui_next_tick.h"
 #include "ui_panel_home.h"
 #include "ui_utils.h"
@@ -544,6 +545,7 @@ lv_obj_t* ui_wizard_create(lv_obj_t* parent) {
     // Background color applied automatically by LVGL theme (uses theme->color_card)
     // No explicit styling needed - theme patching in ui_theme.cpp handles this
 
+    NavigationManager::instance().set_setup_screen(wizard_container);
     wizard_base_pad_right = helix::content_cap_base_pad(wizard_container);
     static const bool cap_hook_registered = [] {
         theme_manager_add_layout_refresh_hook([](lv_display_t*) { apply_wizard_content_cap(); });
@@ -930,6 +932,7 @@ static void dismiss_wizard_container() {
     // Hide immediately so user sees the app layout underneath without waiting for async delete.
     if (wizard_container) {
         spdlog::debug("[Wizard] Hiding and deleting wizard container (async)");
+        NavigationManager::instance().set_setup_screen(nullptr);
         lv_obj_set_hidden(wizard_container, true);
         lv_obj_delete_async(wizard_container);
         wizard_container = nullptr;

@@ -515,7 +515,8 @@ void NavigationManager::switch_to_panel_impl(int panel_id) {
             }
 
             // Screen chrome (the navbar E-stop) and open modals are not overlays.
-            if (child == app_layout_widget_ || helix::ui::is_screen_chrome(child) ||
+            if (child == app_layout_widget_ || child == setup_screen_.get() ||
+                helix::ui::is_screen_chrome(child) ||
                 ModalStack::instance().backdrop_for_backdrop(child)) {
                 continue;
             }
@@ -657,6 +658,10 @@ void NavigationManager::init_overlay_backdrop(lv_obj_t* screen) {
 void NavigationManager::set_app_layout(lv_obj_t* app_layout) {
     app_layout_widget_ = app_layout;
     spdlog::trace("[NavigationManager] App layout widget registered");
+}
+
+void NavigationManager::set_setup_screen(lv_obj_t* setup_screen) {
+    setup_screen_ = setup_screen;
 }
 
 void NavigationManager::set_active(PanelId panel_id) {
@@ -1839,9 +1844,9 @@ void NavigationManager::go_back_now(lv_obj_t* user_target) {
         if (screen) {
             for (uint32_t i = 0; i < lv_obj_get_child_count(screen); i++) {
                 lv_obj_t* child = lv_obj_get_child(screen, static_cast<int32_t>(i));
-                if (child == mgr.app_layout_widget_ || child == mgr.backdrop_.primary() ||
-                    child == current_top || child == previous_panel ||
-                    helix::ui::is_screen_chrome(child) ||
+                if (child == mgr.app_layout_widget_ || child == mgr.setup_screen_.get() ||
+                    child == mgr.backdrop_.primary() || child == current_top ||
+                    child == previous_panel || helix::ui::is_screen_chrome(child) ||
                     ModalStack::instance().backdrop_for_backdrop(child)) {
                     continue;
                 }
