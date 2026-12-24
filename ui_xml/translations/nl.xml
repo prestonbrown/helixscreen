@@ -1004,6 +1004,7 @@
   <translation tag="Change LED color based on printer state" nl="Ledkleur wijzigen op basis van printerstatus"/>
   <translation tag="Change PIN" nl="PIN wijzigen"/>
   <translation tag="Change Printer Host" nl="Printerhost wijzigen"/>
+  <translation tag="Change Spool" nl="Spoel wisselen"/>
   <translation tag="Change Tool" nl="Tool wisselen"/>
   <translation tag="Change Tool While Paused" nl="Tool wisselen tijdens pauze"/>
   <translation tag="Change distance" nl="Afstand wijzigen"/>
@@ -5295,7 +5296,7 @@
   <translation tag="Spoolman Details" nl="Spoolman-details"/>
   <translation tag="Spoolman Not Available" nl="Spoolman niet beschikbaar"/>
   <translation tag="Spoolman Server" nl="Spoolman-server"/>
-  <translation tag="Spoolman already has &quot;{}&quot; from this brand in a close color. Use it for lane {}, or add a new filament?" nl="Spoolman heeft al &quot;{}&quot; van dit merk in een vergelijkbare kleur. Gebruiken voor baan {}, of nieuw filament toevoegen?"/>
+  <translation tag="Spoolman already has &quot;{}&quot; from this brand in a close color. Use it for {}, or add a new filament?" nl="Spoolman heeft al &quot;{}&quot; van dit merk in een vergelijkbare kleur. Gebruiken voor {}, of nieuw filament toevoegen?"/>
   <translation tag="Spoolman connected!" nl="Spoolman verbonden!"/>
   <translation tag="Spoolman filament: {} applies" nl="Spoolman-filament: {} geldt"/>
   <translation tag="Spoolman found! Configuring..." nl="Spoolman gevonden! Configureren..."/>

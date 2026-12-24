@@ -1055,6 +1055,7 @@
   <translation tag="Change LED color based on printer state" ru="Менять цвет LED в зависимости от состояния принтера"/>
   <translation tag="Change PIN" ru="Изменить PIN"/>
   <translation tag="Change Printer Host" ru="Изменить хост принтера"/>
+  <translation tag="Change Spool" ru="Сменить катушку"/>
   <translation tag="Change Tool" ru="Сменить инструмент"/>
   <translation tag="Change Tool While Paused" ru="Смена инструмента при паузе"/>
   <translation tag="Change distance" ru="Изменить расстояние"/>
@@ -5367,7 +5368,7 @@
   <translation tag="Spoolman Details" ru="Сведения Spoolman"/>
   <translation tag="Spoolman Not Available" ru="Spoolman недоступен"/>
   <translation tag="Spoolman Server" ru="Сервер Spoolman"/>
-  <translation tag="Spoolman already has &quot;{}&quot; from this brand in a close color. Use it for lane {}, or add a new filament?" ru="В Spoolman уже есть «{}» этой марки близкого цвета. Использовать его для канала {} или добавить новый филамент?"/>
+  <translation tag="Spoolman already has &quot;{}&quot; from this brand in a close color. Use it for {}, or add a new filament?" ru="В Spoolman уже есть «{}» этой марки близкого цвета. Использовать его для {} или добавить новый филамент?"/>
   <translation tag="Spoolman connected!" ru="Spoolman подключен!"/>
   <translation tag="Spoolman filament: {} applies" ru="Филамент Spoolman: применяется {}"/>
   <translation tag="Spoolman found! Configuring..." ru="Spoolman найден! Настройка..."/>

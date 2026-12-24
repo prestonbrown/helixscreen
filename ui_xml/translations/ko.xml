@@ -1004,6 +1004,7 @@
   <translation tag="Change LED color based on printer state" ko="프린터 상태에 따라 LED 색상 변경"/>
   <translation tag="Change PIN" ko="PIN 변경"/>
   <translation tag="Change Printer Host" ko="프린터 호스트 변경"/>
+  <translation tag="Change Spool" ko="스풀 교체"/>
   <translation tag="Change Tool" ko="툴 교체"/>
   <translation tag="Change Tool While Paused" ko="일시정지 중 툴 교체"/>
   <translation tag="Change distance" ko="거리 변경"/>
@@ -5295,7 +5296,7 @@
   <translation tag="Spoolman Details" ko="Spoolman 세부 정보"/>
   <translation tag="Spoolman Not Available" ko="Spoolman을 사용할 수 없음"/>
   <translation tag="Spoolman Server" ko="Spoolman 서버"/>
-  <translation tag="Spoolman already has &quot;{}&quot; from this brand in a close color. Use it for lane {}, or add a new filament?" ko="Spoolman에 이 브랜드의 비슷한 색상 &quot;{}&quot; 필라멘트가 이미 있습니다. 레인 {}에 이 필라멘트를 사용할까요, 아니면 새 필라멘트를 추가할까요?"/>
+  <translation tag="Spoolman already has &quot;{}&quot; from this brand in a close color. Use it for {}, or add a new filament?" ko="Spoolman에 이 브랜드의 비슷한 색상 &quot;{}&quot; 필라멘트가 이미 있습니다. {}에 이 필라멘트를 사용할까요, 아니면 새 필라멘트를 추가할까요?"/>
   <translation tag="Spoolman connected!" ko="Spoolman에 연결되었습니다!"/>
   <translation tag="Spoolman filament: {} applies" ko="Spoolman 필라멘트: {} 적용"/>
   <translation tag="Spoolman found! Configuring..." ko="Spoolman을 찾았습니다! 구성 중..."/>

@@ -1004,6 +1004,7 @@
   <translation tag="Change LED color based on printer state" tr="Yazıcı durumuna göre LED rengini değiştir"/>
   <translation tag="Change PIN" tr="PIN Değiştir"/>
   <translation tag="Change Printer Host" tr="Yazıcı Sunucu Ayarları"/>
+  <translation tag="Change Spool" tr="Makarayı değiştir"/>
   <translation tag="Change Tool" tr="Baskı Kafasını Değiştir"/>
   <translation tag="Change Tool While Paused" tr="Duraklatılmışken Kafayı Değiştir"/>
   <translation tag="Change distance" tr="Mesafeyi değiştir"/>
@@ -5295,7 +5296,7 @@
   <translation tag="Spoolman Details" tr="Spoolman ayrıntıları"/>
   <translation tag="Spoolman Not Available" tr="Spoolman kullanılamıyor"/>
   <translation tag="Spoolman Server" tr="Spoolman sunucusu"/>
-  <translation tag="Spoolman already has &quot;{}&quot; from this brand in a close color. Use it for lane {}, or add a new filament?" tr="Spoolman&apos;da bu markanın benzer renkte &quot;{}&quot; filamenti zaten var. {} kanalı için bunu mu kullanmak, yoksa yeni filament mi eklemek istersiniz?"/>
+  <translation tag="Spoolman already has &quot;{}&quot; from this brand in a close color. Use it for {}, or add a new filament?" tr="Spoolman&apos;da bu markanın benzer renkte &quot;{}&quot; filamenti zaten var. {} için bunu mu kullanmak, yoksa yeni filament mi eklemek istersiniz?"/>
   <translation tag="Spoolman connected!" tr="Spoolman bağlantısı kuruldu!"/>
   <translation tag="Spoolman filament: {} applies" tr="Spoolman filamenti: {} geçerli"/>
   <translation tag="Spoolman found! Configuring..." tr="Spoolman bulundu! Yapılandırılıyor..."/>

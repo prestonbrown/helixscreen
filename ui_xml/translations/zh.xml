@@ -1004,6 +1004,7 @@
   <translation tag="Change LED color based on printer state" zh="根据打印机状态更改 LED 颜色"/>
   <translation tag="Change PIN" zh="更改 PIN"/>
   <translation tag="Change Printer Host" zh="更改打印机主机"/>
+  <translation tag="Change Spool" zh="更换料盘"/>
   <translation tag="Change Tool" zh="切换工具"/>
   <translation tag="Change Tool While Paused" zh="暂停时切换工具"/>
   <translation tag="Change distance" zh="更改距离"/>
@@ -5295,7 +5296,7 @@
   <translation tag="Spoolman Details" zh="Spoolman 详情"/>
   <translation tag="Spoolman Not Available" zh="Spoolman 不可用"/>
   <translation tag="Spoolman Server" zh="Spoolman 服务器"/>
-  <translation tag="Spoolman already has &quot;{}&quot; from this brand in a close color. Use it for lane {}, or add a new filament?" zh="Spoolman 中已有此品牌颜色相近的“{}”。用于耗材通道{}，还是添加新耗材？"/>
+  <translation tag="Spoolman already has &quot;{}&quot; from this brand in a close color. Use it for {}, or add a new filament?" zh="Spoolman 中已有此品牌颜色相近的“{}”。用于{}，还是添加新耗材？"/>
   <translation tag="Spoolman connected!" zh="Spoolman 已连接！"/>
   <translation tag="Spoolman filament: {} applies" zh="Spoolman耗材：使用{}"/>
   <translation tag="Spoolman found! Configuring..." zh="已找到 Spoolman！正在配置..."/>
