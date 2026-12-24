@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "ui_modal.h"
+#include "ui_nav_manager.h"
 
 #include "../../include/temp_graph_internal.h"
 #include "../../include/ui_overlay_temp_graph.h"
@@ -17,11 +18,15 @@
 #include "grid_layout.h"
 #include "json_utils.h"
 #include "lvgl/lvgl.h"
+#include "panel_widget_config.h"
+#include "panel_widget_manager.h"
 #include "panel_widget_registry.h"
 #include "panel_widget_size.h"
 #include "printer_discovery.h"
 #include "printer_state.h"
 #include "printer_temperature_state.h"
+#include "scope_exit.h"
+#include "temp_graph_settings_overlay.h"
 #include "temperature_sensor_manager.h"
 #include "tool_state.h"
 
@@ -47,16 +52,7 @@ class helix::TempGraphWidgetTestAccess {
         return TempGraphWidget::merge_discovered_extruders(config, enabled);
     }
     static std::string sensor_display_name(const std::string& klipper_name) {
-        return TempGraphWidget::TempGraphConfigModal::sensor_display_name(klipper_name);
-    }
-
-    // Drive the save-callback body directly so tests don't need to construct a
-    // live Modal + LVGL show() chain. Mirrors the lambda in on_edit_configure().
-    // TEST_MIRROR_OK: the accessor CALLS production — w.apply_config_save() is the
-    // whole body of that lambda (temp_graph_widget.cpp: `[this](const nlohmann::json&
-    // c) { apply_config_save(c); }`). Nothing is re-derived here.
-    static void apply_config_save(TempGraphWidget& w, const nlohmann::json& new_config) {
-        w.apply_config_save(new_config);
+        return TempGraphWidget::sensor_display_name(klipper_name);
     }
 
     static bool has_controller(const TempGraphWidget& w) {
@@ -351,22 +347,51 @@ TEST_CASE("TempGraphWidget: default config lists aux heaters but not the chamber
     CHECK_FALSE(has("temperature_sensor chamber"));
 }
 
-// Config modal: rows are the XML temp_graph_series_row bound to subjects
+// Settings panel: rows are the XML temp_graph_series_row bound to subjects
+
+namespace {
+
+/// A "home" layout holding one temp graph tile, for the settings panel to save into.
+/// Puts the layout and the navigation stack back as they were.
+struct GraphLayoutScope {
+    PanelWidgetConfig& layout = cached_panel_widget_config("home");
+    std::vector<PanelWidgetEntry> kept;
+    GraphLayoutScope() {
+        if (layout.page_count() == 0)
+            layout.add_page();
+        kept = layout.page_entries(0);
+        PanelWidgetEntry entry;
+        entry.id = "temp_graph";
+        entry.enabled = true;
+        layout.page_entries_mut(0) = {entry};
+        NavigationManager::instance().init();
+    }
+    ~GraphLayoutScope() {
+        get_temp_graph_settings_overlay().destroy_overlay_ui();
+        NavigationManager::instance().deinit_subjects();
+        layout.page_entries_mut(0) = kept;
+    }
+};
+
+} // namespace
 
 TEST_CASE_METHOD(LVGLUITestFixture,
                  "TempGraphWidget config: one bound row per series, switches and follow save",
                  "[temp_graph][panel_widget][config][rows]") {
     init_widget_registrations(); // the row switches' XML callbacks are registered there
-    TempGraphWidget widget("test_rows");
+    GraphLayoutScope scope;
+    TempGraphWidget widget("temp_graph");
+    widget.set_panel_id("home");
     widget.set_config({{"sensors",
                         {
                             {{"name", "extruder"}, {"enabled", true}},
                             {{"name", "heater_bed"}, {"enabled", true}},
                         }}});
-    REQUIRE(widget.on_edit_configure());
+    OverlayBase* panel = widget.edit_settings_overlay();
+    REQUIRE(panel != nullptr);
+    REQUIRE(panel->show(test_screen()));
     helix::ui::UpdateQueue::instance().drain();
-
-    lv_obj_t* dialog = ModalStack::instance().top_dialog();
+    lv_obj_t* dialog = panel->get_root();
     REQUIRE(dialog != nullptr);
 
     lv_obj_t* name0 = lv_obj_find_by_name(dialog, "sensor_name_0");
@@ -385,7 +410,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     CHECK(lv_obj_has_state(sw0, LV_STATE_CHECKED));
     CHECK(lv_obj_has_state(sw1, LV_STATE_CHECKED));
 
-    // The user turns the bed off and follow on.
+    // The user turns the bed off and follow on; each is saved as it is made.
     lv_obj_remove_state(sw1, LV_STATE_CHECKED);
     lv_obj_send_event(sw1, LV_EVENT_VALUE_CHANGED, nullptr);
     lv_obj_t* follow = lv_obj_find_by_name(dialog, "follow_switch");
@@ -393,12 +418,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     lv_obj_add_state(follow, LV_STATE_CHECKED);
     lv_obj_send_event(follow, LV_EVENT_VALUE_CHANGED, nullptr);
 
-    lv_obj_t* ok = lv_obj_find_by_name(dialog, "btn_primary");
-    REQUIRE(ok != nullptr);
-    lv_obj_send_event(ok, LV_EVENT_CLICKED, nullptr);
-    helix::ui::UpdateQueue::instance().drain();
-
-    const auto& saved = TempGraphWidgetTestAccess::get_config(widget);
+    const auto saved = scope.layout.get_widget_config("temp_graph");
     REQUIRE(saved["sensors"].size() == 2);
     CHECK(saved["sensors"][0]["name"] == "extruder");
     CHECK(saved["sensors"][0]["enabled"] == true);
@@ -489,12 +509,14 @@ TEST_CASE_METHOD(TempGraphFeatureFixture,
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture,
-                 "TempGraphWidget config dialog switches following the active tool on and off",
+                 "TempGraphWidget config panel switches following the active tool on and off",
                  "[temp_graph][panel_widget][config][follow_tool]") {
     init_widget_registrations();
     ThreeHeadChanger changer;
+    GraphLayoutScope scope;
 
-    TempGraphWidget widget("test_follow_tool_dialog");
+    TempGraphWidget widget("temp_graph");
+    widget.set_panel_id("home");
     widget.set_config({{"nozzle_tool_override", "auto"},
                        {"sensors",
                         {{{"name", "extruder"}, {"enabled", true}},
@@ -507,14 +529,15 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     REQUIRE(series_visible(widget, "extruder"));
     REQUIRE_FALSE(series_visible(widget, "extruder2"));
 
-    const auto open_dialog = [&]() {
-        REQUIRE(widget.on_edit_configure());
+    const auto open_panel = [&]() {
+        OverlayBase* panel = widget.edit_settings_overlay();
+        REQUIRE(panel != nullptr);
+        REQUIRE(panel->show(test_screen()));
         helix::ui::UpdateQueue::instance().drain();
-        lv_obj_t* dialog = ModalStack::instance().top_dialog();
-        REQUIRE(dialog != nullptr);
-        return dialog;
+        return panel->get_root();
     };
-    const auto save = [&](lv_obj_t* dialog, bool follow) {
+    // The tile takes the saved config as the home screen comes back.
+    const auto flip = [&](lv_obj_t* dialog, bool follow) {
         lv_obj_t* sw = lv_obj_find_by_name(dialog, "follow_tool_switch");
         REQUIRE(sw != nullptr);
         if (follow)
@@ -522,13 +545,14 @@ TEST_CASE_METHOD(LVGLUITestFixture,
         else
             lv_obj_remove_state(sw, LV_STATE_CHECKED);
         lv_obj_send_event(sw, LV_EVENT_VALUE_CHANGED, nullptr);
-        lv_obj_send_event(lv_obj_find_by_name(dialog, "btn_primary"), LV_EVENT_CLICKED, nullptr);
-        helix::ui::UpdateQueue::instance().drain();
+        widget.set_config(scope.layout.get_widget_config("temp_graph"));
+        widget.detach();
+        widget.attach(container, test_screen());
     };
 
     // Two or more nozzles: the row shows, on as the config has it, and the
     // nozzles' own switches are overridden while it is; the bed's is not.
-    lv_obj_t* dialog = open_dialog();
+    lv_obj_t* dialog = open_panel();
     lv_obj_t* row = lv_obj_find_by_name(dialog, "follow_tool_row");
     REQUIRE(row != nullptr);
     CHECK_FALSE(lv_obj_is_hidden(row));
@@ -538,16 +562,17 @@ TEST_CASE_METHOD(LVGLUITestFixture,
         lv_obj_has_state(lv_obj_find_by_name(dialog, "sensor_switch_3"), LV_STATE_DISABLED));
 
     // Off: the nozzles' switches decide, at once.
-    save(dialog, false);
+    flip(dialog, false);
     CHECK(series_visible(widget, "extruder"));
     CHECK_FALSE(series_visible(widget, "extruder1"));
     CHECK(series_visible(widget, "extruder2"));
 
     // Back on: the mounted tool alone again.
-    dialog = open_dialog();
+    get_temp_graph_settings_overlay().destroy_overlay_ui();
+    dialog = open_panel();
     CHECK_FALSE(
         lv_obj_has_state(lv_obj_find_by_name(dialog, "sensor_switch_0"), LV_STATE_DISABLED));
-    save(dialog, true);
+    flip(dialog, true);
     CHECK(series_visible(widget, "extruder"));
     CHECK_FALSE(series_visible(widget, "extruder2"));
 

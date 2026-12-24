@@ -127,6 +127,9 @@ is the pattern for a tile's settings, opened by the gear while the user arranges
 7. Delete the dialog's class and XML, its line in `scripts/dialog_content_baseline.txt`, and its
    rows in `scripts/toolhead_census.txt`, `scripts/esp32_xml_exempt_screens.txt` and
    `app_srcs.txt`. Move its tests to the panel.
+8. A tile whose settings show on the tile itself (the temperature graph, the favorite macro)
+   draws it beside the settings with `TilePreview` (`include/tile_preview.h`): the tile's own
+   widget, inert, paused with the panel in `on_deactivating()`.
 
 ---
 

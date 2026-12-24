@@ -683,6 +683,10 @@
          before the grid scrolls (prestonbrown/helixscreen#1806). -->
     <px name="touch_target_min" value="48"/>
 
+    <!-- tile_preview_size: the side of the square a settings panel draws a one-cell tile in
+         (TilePreview), about one cell of the home grid at the smallest screens. -->
+    <px name="tile_preview_size" value="96"/>
+
     <!-- button_height is responsive: _small/_medium/_large registered as button_height based on screen size -->
     <px name="button_height_micro" value="26"/>
     <px name="button_height_tiny" value="44"/>
