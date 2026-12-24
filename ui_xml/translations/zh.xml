@@ -4951,6 +4951,7 @@
   <translation tag="Save keeps the values this pass ran. Try again runs the marked changes." zh="保存将保留本轮的数值。重试将使用标记的更改。"/>
   <translation tag="Save offsets?" zh="保存偏移？"/>
   <translation tag="Save or discard your changes before scanning a spool" zh="扫描料盘前，请先保存或放弃更改"/>
+  <translation tag="Save or discard your changes first" zh="请先保存或放弃更改"/>
   <translation tag="Save skew" zh="保存偏斜"/>
   <translation tag="Save the Z-offset after the print: saving restarts Klipper." zh="请在打印结束后保存 Z 偏移：保存会重启 Klipper。"/>
   <translation tag="Save the changes to this spool?" zh="保存此料盘的更改？"/>
@@ -6399,6 +6400,7 @@
   <translation tag="This skew is saved. Prints run with it." zh="此偏斜值已保存。打印时会应用。"/>
   <translation tag="This skew is too large to be real. Measure the ring again." zh="此偏斜值过大，不可能属实。请重新测量圆环。"/>
   <translation tag="This slot feeds no tool" zh="此槽位不向任何工具供料"/>
+  <translation tag="This spool is no longer here. Discard, put it back, then edit it." zh="此料盘已不在这里。请先丢弃，放回后再编辑。"/>
   <translation tag="This spool ran out, so the CFS cannot pull the leftover filament back." zh="此料盘已用完，CFS 无法将剩余耗材抽回。"/>
   <translation tag="This spool&apos;s details haven&apos;t loaded from Spoolman yet. Try Save again." zh="此料盘的详细信息尚未从 Spoolman 加载。请再次点击保存。"/>
   <translation tag="This spool&apos;s details haven&apos;t loaded from Spoolman yet. Try again." zh="此料盘的详细信息尚未从 Spoolman 加载。请重试。"/>

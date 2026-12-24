@@ -4951,6 +4951,7 @@
   <translation tag="Save keeps the values this pass ran. Try again runs the marked changes." en="Save keeps the values this pass ran. Try again runs the marked changes."/>
   <translation tag="Save offsets?" en="Save offsets?"/>
   <translation tag="Save or discard your changes before scanning a spool" en="Save or discard your changes before scanning a spool"/>
+  <translation tag="Save or discard your changes first" en="Save or discard your changes first"/>
   <translation tag="Save skew" en="Save skew"/>
   <translation tag="Save the Z-offset after the print: saving restarts Klipper." en="Save the Z-offset after the print: saving restarts Klipper."/>
   <translation tag="Save the changes to this spool?" en="Save the changes to this spool?"/>
@@ -6399,6 +6400,7 @@
   <translation tag="This skew is saved. Prints run with it." en="This skew is saved. Prints run with it."/>
   <translation tag="This skew is too large to be real. Measure the ring again." en="This skew is too large to be real. Measure the ring again."/>
   <translation tag="This slot feeds no tool" en="This slot feeds no tool"/>
+  <translation tag="This spool is no longer here. Discard, put it back, then edit it." en="This spool is no longer here. Discard, put it back, then edit it."/>
   <translation tag="This spool ran out, so the CFS cannot pull the leftover filament back." en="This spool ran out, so the CFS cannot pull the leftover filament back."/>
   <translation tag="This spool&apos;s details haven&apos;t loaded from Spoolman yet. Try Save again." en="This spool&apos;s details haven&apos;t loaded from Spoolman yet. Try Save again."/>
   <translation tag="This spool&apos;s details haven&apos;t loaded from Spoolman yet. Try again." en="This spool&apos;s details haven&apos;t loaded from Spoolman yet. Try again."/>

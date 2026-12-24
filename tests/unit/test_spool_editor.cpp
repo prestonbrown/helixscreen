@@ -61,14 +61,14 @@ EditorEvent event(K kind) {
     return e;
 }
 
-SpoolEditor at(Start start) {
+SpoolEditor at(Start start, const SlotInfo& held = kHeld) {
     SpoolEditor editor;
     EditorEvent open = event(K::Open);
     open.read =
         start == Start::Empty || start == Start::EditingNew || start == Start::EditingNewBlank
             ? kEmpty
         : start == Start::RanOut ? kRanOut
-                                 : kHeld;
+                                 : held;
     (void)step(editor, open);
     const auto then = [&](K kind) {
         EditorEvent e = event(kind);
@@ -101,6 +101,9 @@ SpoolEditor at(Start start) {
         break;
     default:
         break;
+    }
+    if (start >= Start::Editing && start <= Start::Saving) {
+        editor.form.working.pressure_advance = 0.04f;
     }
     if (start >= Start::Editing && start <= Start::EditingPage) {
         then(K::OpenPage);
@@ -194,13 +197,14 @@ TEST_CASE("each event lands where the table says", "[ams_edit_overlay][editor_st
 }
 
 TEST_CASE("a printer read under each state", "[ams_edit_overlay][editor_state]") {
-    enum class Read { Weight, Pulled, Other, Record };
+    enum class Read { Weight, Pulled, Loaded, Cleared, Other, Record };
     struct Row {
         Start start;
         Read read;
         S screen;
         bool draft_kept;
         float weight_shown;
+        bool unlinked = false;
     };
     const Row rows[] = {
         {Start::Showing, Read::Weight, S::Showing, false, 500},
@@ -210,6 +214,9 @@ TEST_CASE("a printer read under each state", "[ams_edit_overlay][editor_state]")
         {Start::Empty, Read::Other, S::Showing, false, 300},
         {Start::Editing, Read::Weight, S::Editing, true, 500},
         {Start::Editing, Read::Pulled, S::Editing, true, 800},
+        {Start::Editing, Read::Pulled, S::Editing, true, 800, true},
+        {Start::Editing, Read::Loaded, S::Editing, true, 800, true},
+        {Start::Editing, Read::Cleared, S::Editing, true, 800},
         {Start::Editing, Read::Other, S::Showing, false, 300},
         {Start::EditingAsked, Read::Other, S::Showing, false, 300},
         {Start::EditingStripDiscard, Read::Other, S::Showing, false, 300},
@@ -219,14 +226,23 @@ TEST_CASE("a printer read under each state", "[ams_edit_overlay][editor_state]")
     };
     for (const Row& row : rows) {
         CAPTURE(static_cast<int>(row.start), static_cast<int>(row.read));
-        SpoolEditor editor = at(row.start);
-        SlotInfo now = kHeld;
+        SlotInfo held = kHeld;
+        held.spoolman_id = row.unlinked ? 0 : held.spoolman_id;
+        held.status = row.read == Read::Loaded ? SlotStatus::EMPTY : held.status;
+        SpoolEditor editor = at(row.start, held);
+        SlotInfo now = held;
         switch (row.read) {
         case Read::Weight:
             now.remaining_weight_g = 500;
             break;
         case Read::Pulled:
             now.status = SlotStatus::EMPTY;
+            break;
+        case Read::Loaded:
+            now.status = SlotStatus::LOADED;
+            break;
+        case Read::Cleared:
+            now = kEmpty;
             break;
         case Read::Other:
             now = lane(SlotStatus::LOADED, 9, "ABS", 300);
@@ -239,9 +255,12 @@ TEST_CASE("a printer read under each state", "[ams_edit_overlay][editor_state]")
         e.read = now;
         (void)step(editor, e);
         CHECK(screen(editor) == row.screen);
-        CHECK((editor.state.is_new || editor.form.detail_working.comment == "dry it") ==
+        CHECK((editor.state.is_new || (editor.form.detail_working.comment == "dry it" &&
+                                       editor.form.working.pressure_advance == 0.04f)) ==
               row.draft_kept);
         CHECK(editor.form.working.remaining_weight_g == row.weight_shown);
+        // A spool put back writes only the lane, so edits for its record keep Save off.
+        CHECK((save_block(editor) == SaveBlock::LeftLane) == (row.read == Read::Cleared));
         CHECK((screen(editor) == S::Editing ||
                (editor.state.question == EditorQuestion::None && !editor.state.discard_switch_to)));
     }

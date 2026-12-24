@@ -5200,6 +5200,7 @@ translations:
   Save keeps the values this pass ran. Try again runs the marked changes.: Opslaan behoudt de waarden van deze doorgang. Opnieuw proberen voert de gemarkeerde wijzigingen uit.
   Save offsets?: Offsets opslaan?
   Save or discard your changes before scanning a spool: 'Sla je wijzigingen op of verwerp ze voordat je een spoel scant'
+  Save or discard your changes first: 'Sla je wijzigingen eerst op of verwerp ze'
   Save skew: Scheefstand opslaan
   'Save the Z-offset after the print: saving restarts Klipper.': 'Sla de Z-offset op na de print: opslaan herstart Klipper.'
   Save the changes to this spool?: Wijzigingen aan deze spoel opslaan?
@@ -6739,6 +6740,7 @@ translations:
   This skew is saved. Prints run with it.: Deze scheefstand is opgeslagen. Prints gebruiken hem.
   This skew is too large to be real. Measure the ring again.: Deze scheefstand is te groot om te kloppen. Meet de ring opnieuw.
   This slot feeds no tool: Dit slot voedt geen tool
+  This spool is no longer here. Discard, put it back, then edit it.: 'Deze spoel is hier niet meer. Verwerp, plaats hem terug en bewerk hem daarna.'
   This spool ran out, so the CFS cannot pull the leftover filament back.: Deze spoel is leeg, dus de CFS kan het resterende filament niet terugtrekken.
   This spool's details haven't loaded from Spoolman yet. Try Save again.: De gegevens van deze spoel zijn nog niet uit Spoolman geladen. Probeer opnieuw op te slaan.
   This spool's details haven't loaded from Spoolman yet. Try again.: 'De details van deze spoel zijn nog niet geladen uit Spoolman. Probeer het opnieuw.'

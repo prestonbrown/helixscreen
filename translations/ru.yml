@@ -6637,6 +6637,7 @@ translations:
   This skew is saved. Prints run with it.: Этот перекос сохранён. Печать идёт с ним.
   This skew is too large to be real. Measure the ring again.: Этот перекос слишком велик, чтобы быть настоящим. Измерьте кольцо снова.
   This slot feeds no tool: 'Этот слот не подаёт филамент ни в один инструмент'
+  This spool is no longer here. Discard, put it back, then edit it.: 'Этой катушки здесь больше нет. Отмените, верните её на место, затем измените.'
   This spool ran out, so the CFS cannot pull the leftover filament back.: 'Эта катушка закончилась, поэтому CFS не может втянуть оставшийся филамент.'
   This spool's details haven't loaded from Spoolman yet. Try Save again.: 'Данные этой катушки ещё не загружены из Spoolman. Нажмите «Сохранить» ещё раз.'
   This spool's details haven't loaded from Spoolman yet. Try again.: 'Данные этой катушки ещё не загружены из Spoolman. Повторите попытку.'
@@ -7877,6 +7878,7 @@ translations:
   Remaining distance: 'Оставшееся расстояние'
   'Remaining weight': 'Остаток веса'
   'Reset to tag': 'Восстановить по метке'
+  Save or discard your changes first: 'Сначала сохраните или отмените изменения'
   Save skew: Сохранить перекос
   'Save the Z-offset after the print: saving restarts Klipper.': "Сохраните Z-Offset после печати: сохранение перезапускает Klipper."
   'Save the changes to this spool?': 'Сохранить изменения этой катушки?'

@@ -6637,6 +6637,7 @@ translations:
   This skew is saved. Prints run with it.: Este skew está salvo. As impressões o usam.
   This skew is too large to be real. Measure the ring again.: Este skew é grande demais para ser real. Meça o anel de novo.
   This slot feeds no tool: 'Este slot não alimenta nenhuma ferramenta'
+  This spool is no longer here. Discard, put it back, then edit it.: 'Este carretel não está mais aqui. Descarte, coloque-o de volta e depois edite-o.'
   This spool ran out, so the CFS cannot pull the leftover filament back.: 'Este carretel acabou, então o CFS não consegue recolher o filamento restante.'
   This spool's details haven't loaded from Spoolman yet. Try Save again.: 'Os detalhes deste carretel ainda não foram carregados do Spoolman. Toque em Salvar novamente.'
   This spool's details haven't loaded from Spoolman yet. Try again.: 'Os detalhes deste carretel ainda não foram carregados do Spoolman. Tente novamente.'
@@ -7877,6 +7878,7 @@ translations:
   Remaining distance: 'Distância restante'
   'Remaining weight': 'Peso restante'
   'Reset to tag': 'Restaurar do tag'
+  Save or discard your changes first: 'Salve ou descarte suas alterações primeiro'
   Save skew: Salvar skew
   'Save the Z-offset after the print: saving restarts Klipper.': "Salve o Z-Offset depois da impressão: salvar reinicia o Klipper."
   'Save the changes to this spool?': 'Salvar as alterações deste carrete?'

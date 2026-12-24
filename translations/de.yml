@@ -6637,6 +6637,7 @@ translations:
   This skew is saved. Prints run with it.: Diese Schräglage ist gespeichert. Drucke laufen damit.
   This skew is too large to be real. Measure the ring again.: Diese Schräglage ist zu groß, um echt zu sein. Miss den Ring erneut.
   This slot feeds no tool: 'Dieser Slot versorgt kein Werkzeug'
+  This spool is no longer here. Discard, put it back, then edit it.: 'Diese Spule ist nicht mehr hier. Verwerfen Sie, legen Sie sie zurück und bearbeiten Sie sie dann.'
   This spool ran out, so the CFS cannot pull the leftover filament back.: 'Diese Spule ist leer, daher kann das CFS das restliche Filament nicht zurückziehen.'
   This spool's details haven't loaded from Spoolman yet. Try Save again.: 'Die Spulendetails wurden noch nicht aus Spoolman geladen. Tippe erneut auf Speichern.'
   This spool's details haven't loaded from Spoolman yet. Try again.: 'Die Details dieser Spule wurden noch nicht von Spoolman geladen. Versuche es erneut.'
@@ -7877,6 +7878,7 @@ translations:
   Remaining distance: 'Restabstand'
   'Remaining weight': 'Restgewicht'
   'Reset to tag': 'Auf Tag zurücksetzen'
+  Save or discard your changes first: 'Speichern oder verwerfen Sie zuerst Ihre Änderungen'
   Save skew: Schräglage speichern
   'Save the Z-offset after the print: saving restarts Klipper.': "Speichere den Z-Offset nach dem Druck: Speichern startet Klipper neu."
   'Save the changes to this spool?': 'Änderungen an dieser Spule speichern?'

@@ -5081,6 +5081,7 @@ translations:
   Save keeps the values this pass ran. Try again runs the marked changes.: Save keeps the values this pass ran. Try again runs the marked changes.
   Save offsets?: Save offsets?
   Save or discard your changes before scanning a spool: Save or discard your changes before scanning a spool
+  Save or discard your changes first: Save or discard your changes first
   Save skew: Save skew
   'Save the Z-offset after the print: saving restarts Klipper.': 'Save the Z-offset after the print: saving restarts Klipper.'
   Save the changes to this spool?: Save the changes to this spool?
@@ -6597,6 +6598,7 @@ translations:
   This skew is saved. Prints run with it.: This skew is saved. Prints run with it.
   This skew is too large to be real. Measure the ring again.: This skew is too large to be real. Measure the ring again.
   This slot feeds no tool: This slot feeds no tool
+  This spool is no longer here. Discard, put it back, then edit it.: This spool is no longer here. Discard, put it back, then edit it.
   This spool ran out, so the CFS cannot pull the leftover filament back.: This spool ran out, so the CFS cannot pull the leftover filament back.
   This spool's details haven't loaded from Spoolman yet. Try Save again.: This spool's details haven't loaded from Spoolman yet. Try Save again.
   This spool's details haven't loaded from Spoolman yet. Try again.: This spool's details haven't loaded from Spoolman yet. Try again.

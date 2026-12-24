@@ -5023,6 +5023,7 @@
   <translation tag="Save keeps the values this pass ran. Try again runs the marked changes." ru="Сохранить оставит значения этого прохода. Повторить запустит отмеченные изменения."/>
   <translation tag="Save offsets?" ru="Сохранить смещения?"/>
   <translation tag="Save or discard your changes before scanning a spool" ru="Сохраните или отмените изменения перед сканированием катушки"/>
+  <translation tag="Save or discard your changes first" ru="Сначала сохраните или отмените изменения"/>
   <translation tag="Save skew" ru="Сохранить перекос"/>
   <translation tag="Save the Z-offset after the print: saving restarts Klipper." ru="Сохраните Z-Offset после печати: сохранение перезапускает Klipper."/>
   <translation tag="Save the changes to this spool?" ru="Сохранить изменения этой катушки?"/>
@@ -6471,6 +6472,7 @@
   <translation tag="This skew is saved. Prints run with it." ru="Этот перекос сохранён. Печать идёт с ним."/>
   <translation tag="This skew is too large to be real. Measure the ring again." ru="Этот перекос слишком велик, чтобы быть настоящим. Измерьте кольцо снова."/>
   <translation tag="This slot feeds no tool" ru="Этот слот не подаёт филамент ни в один инструмент"/>
+  <translation tag="This spool is no longer here. Discard, put it back, then edit it." ru="Этой катушки здесь больше нет. Отмените, верните её на место, затем измените."/>
   <translation tag="This spool ran out, so the CFS cannot pull the leftover filament back." ru="Эта катушка закончилась, поэтому CFS не может втянуть оставшийся филамент."/>
   <translation tag="This spool&apos;s details haven&apos;t loaded from Spoolman yet. Try Save again." ru="Данные этой катушки ещё не загружены из Spoolman. Нажмите «Сохранить» ещё раз."/>
   <translation tag="This spool&apos;s details haven&apos;t loaded from Spoolman yet. Try again." ru="Данные этой катушки ещё не загружены из Spoolman. Повторите попытку."/>

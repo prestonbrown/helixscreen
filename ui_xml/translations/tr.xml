@@ -4951,6 +4951,7 @@
   <translation tag="Save keeps the values this pass ran. Try again runs the marked changes." tr="Kaydet, bu denemede kullanılan değerleri korur. Tekrar dene, işaretlenen değişiklikleri uygular."/>
   <translation tag="Save offsets?" tr="Ofsetler kaydedilsin mi?"/>
   <translation tag="Save or discard your changes before scanning a spool" tr="Makara taramadan önce değişikliklerinizi kaydedin veya atın"/>
+  <translation tag="Save or discard your changes first" tr="Önce değişikliklerinizi kaydedin veya atın"/>
   <translation tag="Save skew" tr="Eğikliği kaydet"/>
   <translation tag="Save the Z-offset after the print: saving restarts Klipper." tr="Z ofsetini baskıdan sonra kaydedin: kaydetmek Klipper&apos;ı yeniden başlatır."/>
   <translation tag="Save the changes to this spool?" tr="Bu makaraya yapılan değişiklikler kaydedilsin mi?"/>
@@ -6399,6 +6400,7 @@
   <translation tag="This skew is saved. Prints run with it." tr="Bu eğiklik kaydedildi. Baskılarda kullanılıyor."/>
   <translation tag="This skew is too large to be real. Measure the ring again." tr="Bu eğiklik gerçek olamayacak kadar büyük. Halkayı yeniden ölçün."/>
   <translation tag="This slot feeds no tool" tr="Bu yuva hiçbir baskı kafasına filament beslemiyor"/>
+  <translation tag="This spool is no longer here. Discard, put it back, then edit it." tr="Bu makara artık burada değil. Vazgeçin, geri takın, sonra düzenleyin."/>
   <translation tag="This spool ran out, so the CFS cannot pull the leftover filament back." tr="Bu makarada filament bittiği için CFS kalan filamenti geri çekemiyor."/>
   <translation tag="This spool&apos;s details haven&apos;t loaded from Spoolman yet. Try Save again." tr="Bu makaranın bilgileri Spoolman&apos;dan henüz yüklenmedi. Yeniden Kaydet&apos;i deneyin."/>
   <translation tag="This spool&apos;s details haven&apos;t loaded from Spoolman yet. Try again." tr="Bu makaranın ayrıntıları henüz Spoolman&apos;dan yüklenmedi. Tekrar deneyin."/>

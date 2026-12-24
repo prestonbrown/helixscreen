@@ -4951,6 +4951,7 @@
   <translation tag="Save keeps the values this pass ran. Try again runs the marked changes." it="Salva mantiene i valori di questo passaggio. Riprova usa le modifiche evidenziate."/>
   <translation tag="Save offsets?" it="Salvare gli offset?"/>
   <translation tag="Save or discard your changes before scanning a spool" it="Salva o scarta le modifiche prima di scansionare una bobina"/>
+  <translation tag="Save or discard your changes first" it="Salva o scarta prima le modifiche"/>
   <translation tag="Save skew" it="Salva fuorisquadro"/>
   <translation tag="Save the Z-offset after the print: saving restarts Klipper." it="Salva lo Z-Offset dopo la stampa: il salvataggio riavvia Klipper."/>
   <translation tag="Save the changes to this spool?" it="Salvare le modifiche a questa bobina?"/>
@@ -6399,6 +6400,7 @@
   <translation tag="This skew is saved. Prints run with it." it="Questo fuorisquadro è salvato. Le stampe lo usano."/>
   <translation tag="This skew is too large to be real. Measure the ring again." it="Questo fuorisquadro è troppo grande per essere reale. Rimisura l&apos;anello."/>
   <translation tag="This slot feeds no tool" it="Questo slot non alimenta alcuno strumento"/>
+  <translation tag="This spool is no longer here. Discard, put it back, then edit it." it="Questa bobina non è più qui. Scarta, rimettila al suo posto, poi modificala."/>
   <translation tag="This spool ran out, so the CFS cannot pull the leftover filament back." it="Questa bobina è finita, quindi il CFS non può ritirare il filamento rimasto."/>
   <translation tag="This spool&apos;s details haven&apos;t loaded from Spoolman yet. Try Save again." it="I dettagli di questa bobina non sono ancora stati caricati da Spoolman. Premi di nuovo Salva."/>
   <translation tag="This spool&apos;s details haven&apos;t loaded from Spoolman yet. Try again." it="I dettagli di questa bobina non sono ancora stati caricati da Spoolman. Riprova."/>

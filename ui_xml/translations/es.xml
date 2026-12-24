@@ -4951,6 +4951,7 @@
   <translation tag="Save keeps the values this pass ran. Try again runs the marked changes." es="Guardar conserva los valores de esta pasada. Intentar de nuevo usa los cambios marcados."/>
   <translation tag="Save offsets?" es="¿Guardar offsets?"/>
   <translation tag="Save or discard your changes before scanning a spool" es="Guarde o descarte sus cambios antes de escanear una bobina"/>
+  <translation tag="Save or discard your changes first" es="Guarde o descarte primero sus cambios"/>
   <translation tag="Save skew" es="Guardar descuadre"/>
   <translation tag="Save the Z-offset after the print: saving restarts Klipper." es="Guarda el Z-Offset después de la impresión: guardar reinicia Klipper."/>
   <translation tag="Save the changes to this spool?" es="¿Guardar los cambios de este carrete?"/>
@@ -6399,6 +6400,7 @@
   <translation tag="This skew is saved. Prints run with it." es="Este descuadre está guardado. Las impresiones lo usan."/>
   <translation tag="This skew is too large to be real. Measure the ring again." es="Este descuadre es demasiado grande para ser real. Vuelve a medir el anillo."/>
   <translation tag="This slot feeds no tool" es="Esta ranura no alimenta ninguna herramienta"/>
+  <translation tag="This spool is no longer here. Discard, put it back, then edit it." es="Esta bobina ya no está aquí. Descarte, vuelva a ponerla y luego edítela."/>
   <translation tag="This spool ran out, so the CFS cannot pull the leftover filament back." es="Esta bobina se agotó, así que el CFS no puede retraer el filamento sobrante."/>
   <translation tag="This spool&apos;s details haven&apos;t loaded from Spoolman yet. Try Save again." es="Los detalles de esta bobina aún no se han cargado desde Spoolman. Vuelve a pulsar Guardar."/>
   <translation tag="This spool&apos;s details haven&apos;t loaded from Spoolman yet. Try again." es="Los detalles de esta bobina aún no se han cargado desde Spoolman. Inténtalo de nuevo."/>

@@ -4951,6 +4951,7 @@
   <translation tag="Save keeps the values this pass ran. Try again runs the marked changes." nl="Opslaan behoudt de waarden van deze doorgang. Opnieuw proberen voert de gemarkeerde wijzigingen uit."/>
   <translation tag="Save offsets?" nl="Offsets opslaan?"/>
   <translation tag="Save or discard your changes before scanning a spool" nl="Sla je wijzigingen op of verwerp ze voordat je een spoel scant"/>
+  <translation tag="Save or discard your changes first" nl="Sla je wijzigingen eerst op of verwerp ze"/>
   <translation tag="Save skew" nl="Scheefstand opslaan"/>
   <translation tag="Save the Z-offset after the print: saving restarts Klipper." nl="Sla de Z-offset op na de print: opslaan herstart Klipper."/>
   <translation tag="Save the changes to this spool?" nl="Wijzigingen aan deze spoel opslaan?"/>
@@ -6399,6 +6400,7 @@
   <translation tag="This skew is saved. Prints run with it." nl="Deze scheefstand is opgeslagen. Prints gebruiken hem."/>
   <translation tag="This skew is too large to be real. Measure the ring again." nl="Deze scheefstand is te groot om te kloppen. Meet de ring opnieuw."/>
   <translation tag="This slot feeds no tool" nl="Dit slot voedt geen tool"/>
+  <translation tag="This spool is no longer here. Discard, put it back, then edit it." nl="Deze spoel is hier niet meer. Verwerp, plaats hem terug en bewerk hem daarna."/>
   <translation tag="This spool ran out, so the CFS cannot pull the leftover filament back." nl="Deze spoel is leeg, dus de CFS kan het resterende filament niet terugtrekken."/>
   <translation tag="This spool&apos;s details haven&apos;t loaded from Spoolman yet. Try Save again." nl="De gegevens van deze spoel zijn nog niet uit Spoolman geladen. Probeer opnieuw op te slaan."/>
   <translation tag="This spool&apos;s details haven&apos;t loaded from Spoolman yet. Try again." nl="De details van deze spoel zijn nog niet geladen uit Spoolman. Probeer het opnieuw."/>

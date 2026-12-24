@@ -46,8 +46,10 @@ enum class EditorQuestion { None, Discard, DifferentFilament, Remove };
 /// a Remove and a one-tap fix on the summary leave it open.
 enum class SaveKind { Save, Pick, Remove, Fix };
 
-/// Why Save is disabled: the draft names no filament, no color, or no material.
-enum class SaveBlock { None, Filament, Color, Material };
+/// Why Save is disabled: the draft names no filament, no color, or no material; or (LeftLane) it
+/// edits the record of a linked spool its holder no longer records, and putting that spool back
+/// writes the holder alone.
+enum class SaveBlock { None, Filament, Color, Material, LeftLane };
 
 struct EditorState {
     bool is_new = false; ///< the draft is a spool going in

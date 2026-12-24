@@ -5023,6 +5023,7 @@
   <translation tag="Save keeps the values this pass ran. Try again runs the marked changes." pl="Zapisz zachowuje wartości tego przebiegu. Spróbuj ponownie użyje zaznaczonych zmian."/>
   <translation tag="Save offsets?" pl="Zapisać offsety?"/>
   <translation tag="Save or discard your changes before scanning a spool" pl="Zapisz lub odrzuć zmiany przed zeskanowaniem szpuli"/>
+  <translation tag="Save or discard your changes first" pl="Najpierw zapisz lub odrzuć zmiany"/>
   <translation tag="Save skew" pl="Zapisz przekos"/>
   <translation tag="Save the Z-offset after the print: saving restarts Klipper." pl="Zapisz offset Z po wydruku: zapis restartuje Klippera."/>
   <translation tag="Save the changes to this spool?" pl="Zapisać zmiany tej szpuli?"/>
@@ -6471,6 +6472,7 @@
   <translation tag="This skew is saved. Prints run with it." pl="Ten przekos jest zapisany. Wydruki go używają."/>
   <translation tag="This skew is too large to be real. Measure the ring again." pl="Ten przekos jest zbyt duży, by był prawdziwy. Zmierz pierścień ponownie."/>
   <translation tag="This slot feeds no tool" pl="Ten slot nie zasila żadnego narzędzia"/>
+  <translation tag="This spool is no longer here. Discard, put it back, then edit it." pl="Tej szpuli już tu nie ma. Odrzuć, włóż ją z powrotem, a potem edytuj."/>
   <translation tag="This spool ran out, so the CFS cannot pull the leftover filament back." pl="Ta szpula się skończyła, więc CFS nie może cofnąć pozostałego filamentu."/>
   <translation tag="This spool&apos;s details haven&apos;t loaded from Spoolman yet. Try Save again." pl="Dane tej szpuli nie wczytały się jeszcze ze Spoolman. Spróbuj Zapisz ponownie."/>
   <translation tag="This spool&apos;s details haven&apos;t loaded from Spoolman yet. Try again." pl="Szczegóły tej szpuli nie zostały jeszcze wczytane ze Spoolman. Spróbuj ponownie."/>

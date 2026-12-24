@@ -386,9 +386,16 @@ bool AmsEditOverlay::show_for_place(lv_obj_t* parent, SpoolPlace place, IMoonrak
 
 bool AmsEditOverlay::ask_before_reopen(std::function<void()> reopen, int slot) {
     // Another holder asked for over a draft asks first, as the lane strip does.
-    if (!subjects_initialized_ || !editor_entered_ || !is_visible() || closed_ ||
+    if (!subjects_initialized_ || !editor_entered_ || closed_ ||
         screen(editor_) != EditorScreen::Editing) {
         return false;
+    }
+    if (!is_visible()) {
+        // A page covers the draft (the color page, a keypad): the draft stays, and the reopen
+        // waits for the user to finish it.
+        ToastManager::instance().show(ToastSeverity::INFO,
+                                      lv_tr("Save or discard your changes first"), 2500);
+        return true;
     }
     EditorEvent elsewhere;
     elsewhere.kind = EditorEvent::Kind::LaneStrip;
@@ -486,6 +493,7 @@ void AmsEditOverlay::feed_read() {
 #endif
     }
     if (now && generation == editor_.state.generation &&
+        now->status == form_.lane_baseline.status &&
         !spool_change::contents_differ(*now, form_.lane_baseline)) {
         return;
     }
@@ -1351,12 +1359,15 @@ void AmsEditOverlay::render() {
     // Save stays disabled until the draft says what the filament is, and the note says why.
     const SaveBlock block = save_block(editor_);
     lv_subject_set_int(&save_ready_subject_, block == SaveBlock::None ? 1 : 0);
-    const char* note = block == SaveBlock::Filament   ? lv_tr("Choose a filament to save this.")
-                       : block == SaveBlock::Color    ? lv_tr("Choose a color to save this.")
-                       : block == SaveBlock::Material ? lv_tr("Choose a material to save this.")
-                       : adding                       ? lv_tr("Not saved until you tap Save")
-                       : dirty                        ? lv_tr("Changes not saved")
-                                                      : lv_tr("Not loaded");
+    const char* note =
+        block == SaveBlock::Filament   ? lv_tr("Choose a filament to save this.")
+        : block == SaveBlock::Color    ? lv_tr("Choose a color to save this.")
+        : block == SaveBlock::Material ? lv_tr("Choose a material to save this.")
+        : block == SaveBlock::LeftLane
+            ? lv_tr("This spool is no longer here. Discard, put it back, then edit it.")
+        : adding ? lv_tr("Not saved until you tap Save")
+        : dirty  ? lv_tr("Changes not saved")
+                 : lv_tr("Not loaded");
     // A spool assigned to a lane whose sensor reads it out: the summary still shows it.
     const bool not_loaded = shown == EditorScreen::Showing && slot_index_ >= 0 &&
                             form_.lane_baseline.status == SlotStatus::EMPTY;
@@ -2891,6 +2902,9 @@ void AmsEditOverlay::handle_brand_chip(int index) {
 }
 
 void AmsEditOverlay::handle_product_chip(int index) {
+    if (!brand_panel_open_ || brand_panel_confirmed_) {
+        return; // a second tap while the panel slides out would pop the editor too
+    }
     const int rows = static_cast<int>(panel_products_.size()) + (panel_other_shown_ ? 1 : 0);
     if (index < 0 || index >= rows || panel_brand_ < 0) {
         return;
@@ -2901,7 +2915,7 @@ void AmsEditOverlay::handle_product_chip(int index) {
 }
 
 void AmsEditOverlay::confirm_brand_panel() {
-    if (panel_brand_ < 0 || panel_product_ < 0) {
+    if (!brand_panel_open_ || brand_panel_confirmed_ || panel_brand_ < 0 || panel_product_ < 0) {
         return;
     }
     clear_save_problem();
@@ -4256,6 +4270,10 @@ bool AmsEditOverlay::settle_change(const SpoolSaveReport& report,
         added_spool_ = {}; // it is in the lane: the next add is another spool
     } else if (report.created.any()) {
         added_spool_ = report.created;
+    }
+    if (report.created.spoolman_id > 0) {
+        // The new spool's label went out with it; another Save does not print a second.
+        lv_subject_set_int(&print_label_subject_, 0);
     }
     const SaveKind kind = editor_.state.saving_kind;
     if (report.saved && kind == SaveKind::Remove) {

@@ -409,6 +409,19 @@ TEST_CASE_METHOD(QueueFixture, "filament used while a change waits is kept", "[l
     CHECK(lane(0).remaining_weight_g == Catch::Approx(600.0f));
 }
 
+TEST_CASE_METHOD(QueueFixture, "a described spool that ran out before its edit ran takes it",
+                 "[live_save][ams]") {
+    describe_lane(1, "PLA");
+    SpoolChange change = change_for(1);
+    change.wanted.brand = "Polymaker";
+    lanes->force_slot_status(1, SlotStatus::EMPTY);
+    submit_watched(change);
+    settle();
+    REQUIRE(reports.size() == 1);
+    CHECK(reports[0].saved);
+    CHECK(lane(1).brand == "Polymaker");
+}
+
 TEST_CASE_METHOD(QueueFixture, "details held back by an offline Spoolman are said to be unsaved",
                  "[live_save][ams]") {
     get_printer_state().capabilities_state().set_spoolman_available(false);

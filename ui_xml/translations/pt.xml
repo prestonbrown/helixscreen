@@ -4951,6 +4951,7 @@
   <translation tag="Save keeps the values this pass ran. Try again runs the marked changes." pt="Salvar mantém os valores desta passagem. Tentar novamente usa as mudanças marcadas."/>
   <translation tag="Save offsets?" pt="Salvar offsets?"/>
   <translation tag="Save or discard your changes before scanning a spool" pt="Salve ou descarte suas alterações antes de escanear um carretel"/>
+  <translation tag="Save or discard your changes first" pt="Salve ou descarte suas alterações primeiro"/>
   <translation tag="Save skew" pt="Salvar skew"/>
   <translation tag="Save the Z-offset after the print: saving restarts Klipper." pt="Salve o Z-Offset depois da impressão: salvar reinicia o Klipper."/>
   <translation tag="Save the changes to this spool?" pt="Salvar as alterações deste carrete?"/>
@@ -6399,6 +6400,7 @@
   <translation tag="This skew is saved. Prints run with it." pt="Este skew está salvo. As impressões o usam."/>
   <translation tag="This skew is too large to be real. Measure the ring again." pt="Este skew é grande demais para ser real. Meça o anel de novo."/>
   <translation tag="This slot feeds no tool" pt="Este slot não alimenta nenhuma ferramenta"/>
+  <translation tag="This spool is no longer here. Discard, put it back, then edit it." pt="Este carretel não está mais aqui. Descarte, coloque-o de volta e depois edite-o."/>
   <translation tag="This spool ran out, so the CFS cannot pull the leftover filament back." pt="Este carretel acabou, então o CFS não consegue recolher o filamento restante."/>
   <translation tag="This spool&apos;s details haven&apos;t loaded from Spoolman yet. Try Save again." pt="Os detalhes deste carretel ainda não foram carregados do Spoolman. Toque em Salvar novamente."/>
   <translation tag="This spool&apos;s details haven&apos;t loaded from Spoolman yet. Try again." pt="Os detalhes deste carretel ainda não foram carregados do Spoolman. Tente novamente."/>

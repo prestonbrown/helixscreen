@@ -5194,6 +5194,7 @@ translations:
   Save keeps the values this pass ran. Try again runs the marked changes.: 'Zapisz zachowuje wartości tego przebiegu. Spróbuj ponownie użyje zaznaczonych zmian.'
   Save offsets?: Zapisać offsety?
   Save or discard your changes before scanning a spool: 'Zapisz lub odrzuć zmiany przed zeskanowaniem szpuli'
+  Save or discard your changes first: 'Najpierw zapisz lub odrzuć zmiany'
   Save skew: Zapisz przekos
   'Save the Z-offset after the print: saving restarts Klipper.': 'Zapisz offset Z po wydruku: zapis restartuje Klippera.'
   Save the changes to this spool?: Zapisać zmiany tej szpuli?
@@ -6731,6 +6732,7 @@ translations:
   This skew is saved. Prints run with it.: Ten przekos jest zapisany. Wydruki go używają.
   This skew is too large to be real. Measure the ring again.: Ten przekos jest zbyt duży, by był prawdziwy. Zmierz pierścień ponownie.
   This slot feeds no tool: Ten slot nie zasila żadnego narzędzia
+  This spool is no longer here. Discard, put it back, then edit it.: 'Tej szpuli już tu nie ma. Odrzuć, włóż ją z powrotem, a potem edytuj.'
   This spool ran out, so the CFS cannot pull the leftover filament back.: Ta szpula się skończyła, więc CFS nie może cofnąć pozostałego filamentu.
   This spool's details haven't loaded from Spoolman yet. Try Save again.: Dane tej szpuli nie wczytały się jeszcze ze Spoolman. Spróbuj Zapisz ponownie.
   This spool's details haven't loaded from Spoolman yet. Try again.: 'Szczegóły tej szpuli nie zostały jeszcze wczytane ze Spoolman. Spróbuj ponownie.'

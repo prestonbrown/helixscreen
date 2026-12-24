@@ -6637,6 +6637,7 @@ translations:
   This skew is saved. Prints run with it.: 'このスキューは保存済みです。印刷に適用されます。'
   This skew is too large to be real. Measure the ring again.: 'このスキューは実際にはあり得ないほど大きいです。リングをもう一度測ってください。'
   This slot feeds no tool: 'このスロットはどのツールにも供給しません'
+  This spool is no longer here. Discard, put it back, then edit it.: 'このスプールはもうここにありません。破棄して戻してから編集してください。'
   This spool ran out, so the CFS cannot pull the leftover filament back.: 'このスプールは使い切られたため、CFS は残ったフィラメントを引き戻せません。'
   This spool's details haven't loaded from Spoolman yet. Try Save again.: 'このスプールの詳細はまだSpoolmanから読み込まれていません。もう一度保存してください。'
   This spool's details haven't loaded from Spoolman yet. Try again.: 'このスプールの詳細はまだ Spoolman から読み込まれていません。もう一度お試しください。'
@@ -7877,6 +7878,7 @@ translations:
   Remaining distance: '残りの距離'
   'Remaining weight': '残り重量'
   'Reset to tag': 'タグから復元'
+  Save or discard your changes first: '先に変更を保存または破棄してください'
   Save skew: 'スキューを保存'
   'Save the Z-offset after the print: saving restarts Klipper.': "印刷後に Z-Offset を保存してください。保存すると Klipper が再起動します。"
   'Save the changes to this spool?': 'このスプールの変更を保存しますか？'

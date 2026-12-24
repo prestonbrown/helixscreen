@@ -4951,6 +4951,7 @@
   <translation tag="Save keeps the values this pass ran. Try again runs the marked changes." de="Speichern behält die Werte dieses Durchgangs. Erneut versuchen nutzt die markierten Änderungen."/>
   <translation tag="Save offsets?" de="Offsets speichern?"/>
   <translation tag="Save or discard your changes before scanning a spool" de="Speichern oder verwerfen Sie Ihre Änderungen, bevor Sie eine Spule scannen"/>
+  <translation tag="Save or discard your changes first" de="Speichern oder verwerfen Sie zuerst Ihre Änderungen"/>
   <translation tag="Save skew" de="Schräglage speichern"/>
   <translation tag="Save the Z-offset after the print: saving restarts Klipper." de="Speichere den Z-Offset nach dem Druck: Speichern startet Klipper neu."/>
   <translation tag="Save the changes to this spool?" de="Änderungen an dieser Spule speichern?"/>
@@ -6399,6 +6400,7 @@
   <translation tag="This skew is saved. Prints run with it." de="Diese Schräglage ist gespeichert. Drucke laufen damit."/>
   <translation tag="This skew is too large to be real. Measure the ring again." de="Diese Schräglage ist zu groß, um echt zu sein. Miss den Ring erneut."/>
   <translation tag="This slot feeds no tool" de="Dieser Slot versorgt kein Werkzeug"/>
+  <translation tag="This spool is no longer here. Discard, put it back, then edit it." de="Diese Spule ist nicht mehr hier. Verwerfen Sie, legen Sie sie zurück und bearbeiten Sie sie dann."/>
   <translation tag="This spool ran out, so the CFS cannot pull the leftover filament back." de="Diese Spule ist leer, daher kann das CFS das restliche Filament nicht zurückziehen."/>
   <translation tag="This spool&apos;s details haven&apos;t loaded from Spoolman yet. Try Save again." de="Die Spulendetails wurden noch nicht aus Spoolman geladen. Tippe erneut auf Speichern."/>
   <translation tag="This spool&apos;s details haven&apos;t loaded from Spoolman yet. Try again." de="Die Details dieser Spule wurden noch nicht von Spoolman geladen. Versuche es erneut."/>

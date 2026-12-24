@@ -205,7 +205,9 @@ struct BoxWinsFixture : CommitViewFixture {
         return lane;
     }
 
+    /// The editor opens on @p lane as the backend reads it.
     void open(bool box_owns_identity, const SlotInfo& lane) {
+        REQUIRE(helix::test::apply_edit(*backend, 0, lane).success());
         backend->set_firmware_owns_lane_identity_for_testing(box_owns_identity);
         REQUIRE(overlay.show_for_place(test_screen(),
                                        recording_place(0,
@@ -264,7 +266,6 @@ TEST_CASE_METHOD(BoxWinsFixture, "taking over a spool that names no material wai
     client.spoolman_mock().get_mock_spools().back().material.clear();
     SlotInfo lane = box_lane();
     lane.material.clear();
-    REQUIRE(helix::test::apply_edit(*backend, 0, lane).success());
     open(true, lane);
     REQUIRE(access.spool_disagrees() == 1);
 
@@ -403,7 +404,6 @@ TEST_CASE_METHOD(BoxWinsFixture,
         client.spoolman_mock().add_vendor(5, "Elegoo");
         client.spoolman_mock().add_filament(88, 5, "ASA", "0000F0", "Navy ASA");
     }
-    REQUIRE(helix::test::apply_edit(*backend, 0, box_lane()).success());
     open(true, box_lane());
 
     SlotInfo edited = access.working_info();

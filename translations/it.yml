@@ -6637,6 +6637,7 @@ translations:
   This skew is saved. Prints run with it.: Questo fuorisquadro è salvato. Le stampe lo usano.
   This skew is too large to be real. Measure the ring again.: Questo fuorisquadro è troppo grande per essere reale. Rimisura l'anello.
   This slot feeds no tool: 'Questo slot non alimenta alcuno strumento'
+  This spool is no longer here. Discard, put it back, then edit it.: 'Questa bobina non è più qui. Scarta, rimettila al suo posto, poi modificala.'
   This spool ran out, so the CFS cannot pull the leftover filament back.: 'Questa bobina è finita, quindi il CFS non può ritirare il filamento rimasto.'
   This spool's details haven't loaded from Spoolman yet. Try Save again.: 'I dettagli di questa bobina non sono ancora stati caricati da Spoolman. Premi di nuovo Salva.'
   This spool's details haven't loaded from Spoolman yet. Try again.: 'I dettagli di questa bobina non sono ancora stati caricati da Spoolman. Riprova.'
@@ -7877,6 +7878,7 @@ translations:
   Remaining distance: 'Distanza rimasta'
   'Remaining weight': 'Peso rimanente'
   'Reset to tag': 'Ripristina dal tag'
+  Save or discard your changes first: 'Salva o scarta prima le modifiche'
   Save skew: Salva fuorisquadro
   'Save the Z-offset after the print: saving restarts Klipper.': "Salva lo Z-Offset dopo la stampa: il salvataggio riavvia Klipper."
   'Save the changes to this spool?': 'Salvare le modifiche a questa bobina?'

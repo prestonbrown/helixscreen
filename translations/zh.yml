@@ -6637,6 +6637,7 @@ translations:
   This skew is saved. Prints run with it.: '此偏斜值已保存。打印时会应用。'
   This skew is too large to be real. Measure the ring again.: '此偏斜值过大，不可能属实。请重新测量圆环。'
   This slot feeds no tool: '此槽位不向任何工具供料'
+  This spool is no longer here. Discard, put it back, then edit it.: '此料盘已不在这里。请先丢弃，放回后再编辑。'
   This spool ran out, so the CFS cannot pull the leftover filament back.: '此料盘已用完，CFS 无法将剩余耗材抽回。'
   This spool's details haven't loaded from Spoolman yet. Try Save again.: '此料盘的详细信息尚未从 Spoolman 加载。请再次点击保存。'
   This spool's details haven't loaded from Spoolman yet. Try again.: '此料盘的详细信息尚未从 Spoolman 加载。请重试。'
@@ -7877,6 +7878,7 @@ translations:
   Remaining distance: '剩余距离'
   'Remaining weight': '剩余重量'
   'Reset to tag': '恢复标签值'
+  Save or discard your changes first: '请先保存或放弃更改'
   Save skew: '保存偏斜'
   'Save the Z-offset after the print: saving restarts Klipper.': "请在打印结束后保存 Z 偏移：保存会重启 Klipper。"
   'Save the changes to this spool?': '保存此料盘的更改？'

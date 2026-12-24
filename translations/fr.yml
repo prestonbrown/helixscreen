@@ -6640,6 +6640,7 @@ translations:
   This skew is saved. Prints run with it.: Cet équerrage est enregistré. Les impressions l'utilisent.
   This skew is too large to be real. Measure the ring again.: Cet écart d'équerrage est trop grand pour être réel. Remesurez l'anneau.
   This slot feeds no tool: 'Ce slot n''alimente aucun outil'
+  This spool is no longer here. Discard, put it back, then edit it.: 'Cette bobine n’est plus là. Abandonnez, remettez-la, puis modifiez-la.'
   This spool ran out, so the CFS cannot pull the leftover filament back.: 'Cette bobine est épuisée, le CFS ne peut donc pas retirer le filament restant.'
   This spool's details haven't loaded from Spoolman yet. Try Save again.: 'Les détails de cette bobine ne sont pas encore chargés depuis Spoolman. Appuyez à nouveau sur Enregistrer.'
   This spool's details haven't loaded from Spoolman yet. Try again.: 'Les détails de cette bobine ne sont pas encore chargés depuis Spoolman. Réessayez.'
@@ -7877,6 +7878,7 @@ translations:
   Remaining distance: 'Distance restante'
   'Remaining weight': 'Poids restant'
   'Reset to tag': 'Rétablir depuis le tag'
+  Save or discard your changes first: 'Enregistrez ou abandonnez d’abord vos modifications'
   Save skew: Enregistrer l'équerrage
   'Save the Z-offset after the print: saving restarts Klipper.': "Enregistrez le Z-Offset après l'impression : l'enregistrement redémarre Klipper."
   'Save the changes to this spool?': 'Enregistrer les modifications de cette bobine ?'

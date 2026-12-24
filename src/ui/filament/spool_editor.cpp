@@ -133,18 +133,18 @@ std::vector<Effect> read(SpoolEditor& editor, const SlotInfo& now, uint64_t gene
         // Pulled or run out: the draft stays, and Save puts that spool back in.
         return {};
     }
-    if (now.status == form.original.status &&
-        spool_change::only_weight_differs(now, form.original)) {
-        form.lane_baseline = now;
+    if (spool_change::only_weight_differs(now, form.original)) {
+        // The same spool, used, loaded or pulled: the record's details stay on screen.
         for (SlotInfo* info : {&form.original, &form.working}) {
             info->remaining_weight_g = now.remaining_weight_g;
             info->total_weight_g = now.total_weight_g;
+            info->status = now.status;
         }
         return {};
     }
-    const bool other_record = spool_link_of(now) != spool_link_of(form.original);
+    // Dropping the draft blanks the record's details: they come back from the tracker.
     drop_draft(editor);
-    return other_record ? fetch_if_linked(form) : std::vector<Effect>{};
+    return fetch_if_linked(form);
 }
 
 std::vector<Effect> settle(SpoolEditor& editor, const EditorEvent& event) {
@@ -235,7 +235,8 @@ bool holder_holds(const SlotInfo& read) {
 
 bool same_spool(const SlotInfo& seen, const SlotInfo& now) {
     const LinkedSpool link = spool_link_of(seen);
-    return spool_link_of(now) == link && (link.any() || spool_change::same_filament(seen, now));
+    // Pulled, run out or loaded, the holder still records the spool.
+    return spool_link_of(now) == link && (link.any() || spool_change::same_description(seen, now));
 }
 
 EditorScreen screen(const SpoolEditor& editor) {
@@ -258,7 +259,16 @@ SaveBlock save_block(const SpoolEditor& editor) {
                                helix::ams::is_declarable_color(form.working.color_rgb);
         return has_color ? SaveBlock::None : SaveBlock::Color;
     }
-    return form.sel.family.empty() ? SaveBlock::Material : SaveBlock::None;
+    if (form.sel.family.empty()) {
+        return SaveBlock::Material;
+    }
+    if (save_op(editor) == SpoolOp::Take) {
+        const SpoolForm::ChangedFields fields = form.changed_fields();
+        if (fields.filament || fields.color || fields.remaining || form.details_changed()) {
+            return SaveBlock::LeftLane;
+        }
+    }
+    return SaveBlock::None;
 }
 
 SpoolOp save_op(const SpoolEditor& editor) {

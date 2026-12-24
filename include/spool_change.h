@@ -120,16 +120,19 @@ namespace spool_change {
 /// Whether @p a and @p b are one spool with, at most, a different amount left on it.
 [[nodiscard]] bool only_weight_differs(const SlotInfo& a, const SlotInfo& b);
 
+/// Whether @p a and @p b describe the same filament: material, brand and color agree.
+[[nodiscard]] bool same_description(const SlotInfo& a, const SlotInfo& b);
+
 /// Whether @p a and @p b are the same filament in the same place, whatever is left of it: both
 /// hold something or neither does, and material, brand and color agree.
 [[nodiscard]] bool same_filament(const SlotInfo& a, const SlotInfo& b);
 
 /// Whether the place @p change was made for, which now reads @p now, still holds the spool the
-/// user saw. A link says so by itself. Without one the filament has to match, except for a
-/// spool going in, which replaces whatever is there.
+/// user saw. A link says so by itself. Without one the filament has to match (for an Edit,
+/// loaded or not), except for a spool going in, which replaces whatever is there.
 [[nodiscard]] bool still_holds(const SpoolChange& change, const SlotInfo& now);
 
-/// @p onto with every field the user edits (identity, color, temperatures, weights) that
+/// @p onto with every field the user edits (identity, color, temperatures, weights, K) that
 /// @p edited changed from @p base. Never the link.
 [[nodiscard]] SlotInfo rebase_edits(const SlotInfo& base, const SlotInfo& edited, SlotInfo onto);
 
