@@ -4553,6 +4553,7 @@ translations:
   Put the build plate back on the bed.: 'Rimetti il piano di stampa sul letto.'
   Put the build plate back on, aligned, then retry.: 'Rimetti il piano di stampa, allineato, poi riprova.'
   Put the strand back into its lane so the unit loads it, then run the pass.: 'Rimetti il filo nella sua corsia perché l''unità lo carichi, poi avvia il passaggio.'
+  Put this preset back to its default filament?: "Ripristinare il filamento predefinito di questo preset?"
   QGL: QGL
   'QGL failed: {}': 'QGL fallito: {}'
   QGL may still be running — response timed out: QGL potrebbe essere ancora in corso — tempo scaduto

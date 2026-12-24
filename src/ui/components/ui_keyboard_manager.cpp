@@ -444,6 +444,7 @@ void KeyboardManager::textarea_delete_event_cb(lv_event_t* e) {
         mgr.hide();
     }
     mgr.reveal_targets_.erase(textarea);
+    mgr.scroll_containers_.erase(textarea);
 }
 
 void KeyboardManager::longpress_event_handler(lv_event_t* e) {
@@ -1323,6 +1324,24 @@ void KeyboardManager::set_reveal_target(lv_obj_t* textarea, lv_obj_t* target) {
     reveal_targets_[textarea] = target;
 }
 
+void KeyboardManager::set_scroll_container(lv_obj_t* textarea, lv_obj_t* container) {
+    if (textarea == nullptr) {
+        return;
+    }
+    if (container == nullptr) {
+        scroll_containers_.erase(textarea);
+        return;
+    }
+    scroll_containers_[textarea] = container;
+}
+
+void KeyboardManager::restore_container_padding() {
+    if (lv_obj_t* padded = padded_container_.get()) {
+        lv_obj_set_style_pad_bottom(padded, padded_container_pad_, LV_PART_MAIN);
+    }
+    padded_container_ = nullptr;
+}
+
 void KeyboardManager::unregister_textarea(lv_obj_t* textarea) {
     if (textarea == nullptr) {
         return;
@@ -1468,6 +1487,32 @@ void KeyboardManager::show(lv_obj_t* textarea) {
     // previous field's lift.
     const int32_t padding = 20;
     const int32_t desired_bottom = kb_coords.y1 - padding;
+
+    // A field in a registered scroll container is brought above the keyboard by scrolling
+    // that container, which leaves the page (and the header above the container) where it is.
+    restore_container_padding();
+    if (auto held = scroll_containers_.find(textarea);
+        held != scroll_containers_.end() && held->second.get() != nullptr) {
+        lv_obj_t* container = held->second.get();
+        lv_area_t box;
+        lv_obj_get_coords(container, &box);
+        const int32_t covered = box.y2 - kb_coords.y1;
+        if (covered > 0) {
+            padded_container_ = container;
+            padded_container_pad_ = lv_obj_get_style_pad_bottom(container, LV_PART_MAIN);
+            lv_obj_set_style_pad_bottom(container, padded_container_pad_ + covered, LV_PART_MAIN);
+            lv_obj_update_layout(container);
+            lv_obj_get_coords(textarea, &ta_coords);
+            // Up past the keyboard's top margin, but never past the container's top edge.
+            const int32_t up = std::min(ta_coords.y2 - desired_bottom, ta_coords.y1 - box.y1);
+            if (up > 0) {
+                lv_obj_scroll_by(container, 0, -up, LV_ANIM_OFF);
+                lv_obj_update_layout(container);
+                lv_obj_get_coords(textarea, &ta_coords);
+            }
+        }
+    }
+
     const int32_t ta_slide = pending_page_slide(screen, textarea);
     const int32_t ta_bottom = ta_coords.y2 + ta_slide;
     int32_t shift_up = ta_bottom - desired_bottom;
@@ -1507,6 +1552,7 @@ void KeyboardManager::hide() {
     }
 
     spdlog::debug("[KeyboardManager] Hiding keyboard");
+    restore_container_padding();
 
 #ifdef __ANDROID__
     if (DisplaySettingsManager::instance().get_use_system_keyboard()) {

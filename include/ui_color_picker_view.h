@@ -19,8 +19,8 @@
  * @brief The one embeddable color picker: a grid of the caller's palette, HSV
  *        sliders with a hex keypad, and a strip of the caller's colors.
  *
- * The picker is never a modal itself. A host puts it inline in a page, in an
- * overlay page or in a modal (ColorPickerModal), and puts the readout
+ * The picker is never a modal. A host puts it inline in a page or in an
+ * overlay page (ColorPickerPage), and puts the readout
  * (<color_picker_readout/>) and the Grid | Sliders switch (<color_picker_tabs/>)
  * in its own header when it has one.
  *

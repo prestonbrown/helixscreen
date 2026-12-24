@@ -1734,8 +1734,32 @@ void NavigationManager::close_overlay(lv_obj_t* overlay_panel) {
     });
 }
 
+bool NavigationManager::hold_user_navigation(int panel_id) {
+    // From the top down, to the first view that holds: a color page or a fault over a
+    // half-filled form leaves the question to the form below it.
+    for (size_t index = panel_stack_.size(); index-- > 0;) {
+        if (panels_.is_main_panel(panel_stack_[index])) {
+            return false;
+        }
+        IPanelLifecycle* view = lifecycle_at(index);
+        if (view && view->hold_user_navigation(panel_id)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 void NavigationManager::go_back_now(lv_obj_t* user_target) {
     auto& mgr = NavigationManager::instance();
+    // A view holding edits asks before the user's Back takes them.
+    if (user_target != nullptr && !mgr.panel_stack_.empty() &&
+        mgr.panel_stack_.back() == user_target) {
+        auto held = mgr.overlay_instances_.find(user_target);
+        if (held != mgr.overlay_instances_.end() && held->second &&
+            held->second->hold_user_back()) {
+            return;
+        }
+    }
     {
         spdlog::trace("[NavigationManager] go_back executing, stack depth: {}",
                       mgr.panel_stack_.size());
@@ -2046,6 +2070,11 @@ bool go_back() {
     return NavigationManager::instance().go_back();
 }
 
+bool go_back_by_user() {
+    NavigationManager::instance().mark_user_back();
+    return NavigationManager::instance().go_back();
+}
+
 void trigger_printer_switch(const std::string& printer_id) {
     NavigationManager::instance().trigger_printer_switch(printer_id);
 }
@@ -2087,9 +2116,10 @@ void set_overlay_width_unmanaged(lv_obj_t* overlay) {
     NavigationManager::instance().set_overlay_width_unmanaged(overlay);
 }
 
-void request_panel(PanelId panel_id) {
-    NavigationManager::instance().request_panel(panel_id,
-                                                NavigationManager::SwitchDispatch::Queued);
+bool request_panel(PanelId panel_id) {
+    return NavigationManager::instance().request_panel(panel_id,
+                                                       NavigationManager::SwitchDispatch::Queued) ==
+           NavigationManager::PanelRequest::Switched;
 }
 
 void set_active(PanelId panel_id) {

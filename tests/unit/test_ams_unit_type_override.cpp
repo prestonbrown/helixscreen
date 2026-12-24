@@ -562,7 +562,7 @@ TEST_CASE_METHOD(UnitColorsRows, "unit colors: a pick is saved and the unit's ar
     SECTION("a swatch's picker saves only a color the user changed") {
         lv_obj_send_event(named("unit_color_main_swatch"), LV_EVENT_CLICKED, nullptr);
         settle();
-        lv_obj_t* done = find_on_screen("cpm_done");
+        lv_obj_t* done = find_on_screen("btn_cpp_confirm");
         REQUIRE(done != nullptr);
         lv_obj_send_event(done, LV_EVENT_CLICKED, nullptr);
         settle();
@@ -577,7 +577,7 @@ TEST_CASE_METHOD(UnitColorsRows, "unit colors: a pick is saved and the unit's ar
         picker->pick_cell(10);
         const uint32_t picked = picker->color();
         REQUIRE(picked != shell->color_defaults[0]);
-        done = find_on_screen("cpm_done");
+        done = find_on_screen("btn_cpp_confirm");
         REQUIRE(done != nullptr);
         lv_obj_send_event(done, LV_EVENT_CLICKED, nullptr);
         settle();

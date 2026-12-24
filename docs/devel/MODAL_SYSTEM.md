@@ -488,7 +488,7 @@ to toggle. A test that needs the icon checks the shown glyph (`visible_glyphs()`
 `tests/unit/test_dialog_frame.cpp`), not a named `icon_*` widget.
 
 **When a dialog stays on `ui_dialog`.** Only when it is not a titled card with a body and
-buttons: `color_picker_modal` (the picker is the card), `klipper_recovery_dialog` (its header
+buttons: `klipper_recovery_dialog` (its header
 row carries the error code and the X, and its message caps at `#dialog_content_recovery_max`)
 and `macro_param_modal` (a card that widens with its field count). Such a dialog says why in
 its XML.
@@ -818,18 +818,18 @@ must not assume destruction has begun.
 
 ## Advanced Patterns
 
-### Modals with Dynamic Content (SpoolEditModal)
+### Modals with Dynamic Content
 
 For modals that manage their own subjects and complex state:
 
 ```cpp
-class SpoolEditModal : public Modal {
+class DynamicContentModal : public Modal {
     SubjectManager subjects_;       // RAII subject lifecycle
     helix::Subject color_subject_;  // Bound to XML elements
     char color_buf_[32] = {0};      // String buffer for subject
 
-    const char* get_name() const override { return "Spool Edit Modal"; }
-    const char* component_name() const override { return "spoolman_edit_modal"; }
+    const char* get_name() const override { return "Dynamic Content Modal"; }
+    const char* component_name() const override { return "dynamic_content_modal"; }
 
     void on_show() override {
         init_subjects();
@@ -844,10 +844,12 @@ class SpoolEditModal : public Modal {
 
 > **Note:** The AMS slot editor is not a modal: it is `AmsEditOverlay`, a
 > NavigationManager overlay (`include/ui_ams_edit_overlay.h`) whose colors open
-> the color page (`ColorPickerPage`), another overlay. `SpoolEditModal`,
-> `ColorPickerModal` and `FilamentCatalogPickerModal` remain standalone modals
-> for their other consumers (SpoolmanPanel, the LED control, FilamentPanel
-> presets).
+> the color page (`ColorPickerPage`), another overlay. The spool editor
+> (`SpoolEditOverlay`) and the catalog picker (`FilamentCatalogPickerOverlay`) are
+> overlays too: a form that composes one thing is a slide-in panel with a header
+> Save (`FormPanelOverlay`), and Back with edits asks first. The color picker is
+> a page too (`ColorPickerPage`, opened through `ColorPickerPanel` by hosts whose pick
+> has a consequence).
 
 ### Modals with Many Buttons (RunoutGuidanceModal)
 

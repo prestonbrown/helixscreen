@@ -4420,6 +4420,7 @@
   <translation tag="Put the build plate back on the bed." fr="Remettez la plaque d&apos;impression sur le plateau."/>
   <translation tag="Put the build plate back on, aligned, then retry." fr="Remettez la plaque d&apos;impression bien alignée, puis réessayez."/>
   <translation tag="Put the strand back into its lane so the unit loads it, then run the pass." fr="Remettez le brin dans sa voie pour que l&apos;unité le charge, puis lancez le passage."/>
+  <translation tag="Put this preset back to its default filament?" fr="Rétablir le filament par défaut de ce préréglage ?"/>
   <translation tag="QGL" fr="QGL"/>
   <translation tag="QGL failed: {}" fr="Échec du QGL : {}"/>
   <translation tag="QGL may still be running — response timed out" fr="QGL peut-être encore en cours — délai dépassé"/>

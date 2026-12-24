@@ -4412,6 +4412,7 @@
   <translation tag="Put the build plate back on the bed." ja="ビルドプレートをベッドに戻してください。"/>
   <translation tag="Put the build plate back on, aligned, then retry." ja="ビルドプレートを位置を合わせて戻してから、再試行してください。"/>
   <translation tag="Put the strand back into its lane so the unit loads it, then run the pass." ja="ユニットが装填できるようフィラメントをレーンに戻してから、パスを実行してください。"/>
+  <translation tag="Put this preset back to its default filament?" ja="このプリセットを既定のフィラメントに戻しますか?"/>
   <translation tag="QGL" ja="QGL"/>
   <translation tag="QGL failed: {}" ja="QGL に失敗しました: {}"/>
   <translation tag="QGL may still be running — response timed out" ja="QGL がまだ実行中の可能性があります — 応答タイムアウト"/>

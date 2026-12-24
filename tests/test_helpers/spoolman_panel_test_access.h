@@ -6,6 +6,7 @@
 
 #include <cstdint>
 #include <cstring>
+#include <string>
 #include <vector>
 
 // Test-only access to SpoolmanPanel's private spool-assignment path. Lets a
@@ -15,6 +16,18 @@
 // Spoolman server's active spool, and the identity cache.
 class SpoolmanPanelTestAccess {
   public:
+    static void show_edit(SpoolmanPanel& panel, int spool_id) {
+        panel.show_edit_modal(spool_id);
+    }
+
+    static void set_search(SpoolmanPanel& panel, const char* text) {
+        panel.search_query_ = text;
+    }
+
+    static const std::string& search_query(const SpoolmanPanel& panel) {
+        return panel.search_query_;
+    }
+
     static void set_active_spool(SpoolmanPanel& panel, int spool_id) {
         panel.set_active_spool(spool_id);
     }

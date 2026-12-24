@@ -1,13 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "ui_filament_product_edit_modal.h"
+#include "ui_filament_product_edit_overlay.h"
 #include "ui_modal.h"
+#include "ui_nav.h"
+#include "ui_nav_manager.h"
 
 #include "../lvgl_ui_test_fixture.h"
+#include "../test_helpers/overlay_nav_scope.h"
 #include "filament_catalog.h"
 #include "filament_variants.h"
 #include "helix-xml/src/xml/lv_xml.h"
 #include "helix_test_fixture.h"
+#include "scope_exit.h"
 #include "spoolman_types.h"
 
 #include <fstream>
@@ -201,44 +205,57 @@ TEST_CASE("recent families and brands keep first-seen order", "[catalog][edit-sp
     CHECK(recent_brands(spools) == std::vector<std::string>{"eSUN", "Polymaker", "NoBrand"});
 }
 
-using helix::ui::FilamentProductEditModal;
+using helix::ui::FilamentProductEditOverlay;
 
 TEST_CASE_METHOD(
     LVGLUITestFixture,
-    "Two filament product modals each title themselves and offer Delete only for an edit",
+    "Two filament product panels each title themselves and offer Delete only for an edit",
     "[filament_catalog][modal]") {
     // The Filament panel and the AMS editor each keep one alive all session.
-    FilamentProductEditModal add_modal;
-    FilamentProductEditModal edit_modal;
-    auto dialog = [](const char* name) {
-        lv_obj_t* obj = lv_obj_find_by_name(ModalStack::instance().top_dialog(), name);
+    helix::test::OverlayNavScope nav(test_screen());
+    FilamentProductEditOverlay add_panel;
+    FilamentProductEditOverlay edit_panel;
+    helix::ScopeExit teardown([&] {
+        add_panel.destroy_overlay_ui();
+        edit_panel.destroy_overlay_ui();
+    });
+    const auto widget = [](FilamentProductEditOverlay& panel, const char* name) {
+        lv_obj_t* obj = lv_obj_find_by_name(panel.get_root(), name);
         REQUIRE(obj != nullptr);
         return obj;
     };
-    auto title = [&dialog]() { return std::string(lv_label_get_text(dialog("dialog_title"))); };
-    auto delete_shown = [&dialog]() { return !lv_obj_is_hidden(dialog("btn_secondary")); };
+    const auto title = [&](FilamentProductEditOverlay& panel) {
+        return std::string(lv_label_get_text(widget(panel, "header_title")));
+    };
+    const auto delete_shown = [&](FilamentProductEditOverlay& panel) {
+        return !lv_obj_is_hidden(widget(panel, "btn_product_delete"));
+    };
+    const auto close = [&](FilamentProductEditOverlay& panel) {
+        panel.close();
+        process_lvgl(20);
+    };
 
     // An id the shipped catalog does not hold is the user's own: it can be deleted.
     for (int round = 0; round < 2; ++round) {
-        REQUIRE(edit_modal.show_for_edit(test_screen(), "test_user_only_product"));
-        const std::string edit_title = title();
+        REQUIRE(edit_panel.show_for_edit(test_screen(), "test_user_only_product"));
+        process_lvgl(20);
+        const std::string edit_title = title(edit_panel);
         CHECK_FALSE(edit_title.empty());
-        CHECK(delete_shown());
-        edit_modal.hide();
-        process_lvgl(20);
+        CHECK(delete_shown(edit_panel));
+        close(edit_panel);
 
-        REQUIRE(add_modal.show_for_add(test_screen()));
-        CHECK_FALSE(title().empty());
-        CHECK(title() != edit_title);
-        CHECK_FALSE(delete_shown());
-        add_modal.hide();
+        REQUIRE(add_panel.show_for_add(test_screen()));
         process_lvgl(20);
+        CHECK_FALSE(title(add_panel).empty());
+        CHECK(title(add_panel) != edit_title);
+        CHECK_FALSE(delete_shown(add_panel));
+        close(add_panel);
 
         // A shipped product the user never overrode has nothing to delete.
-        REQUIRE(edit_modal.show_for_edit(test_screen(), "creality-cr-pla"));
-        CHECK_FALSE(delete_shown());
-        edit_modal.hide();
+        REQUIRE(edit_panel.show_for_edit(test_screen(), "creality-cr-pla"));
         process_lvgl(20);
+        CHECK_FALSE(delete_shown(edit_panel));
+        close(edit_panel);
     }
 }
 
@@ -254,28 +271,29 @@ TEST_CASE_METHOD(LVGLUITestFixture,
         }
         return -2;
     };
-    const auto save = [this] {
-        lv_obj_t* dlg = ModalStack::instance().top_dialog();
-        lv_obj_send_event(lv_obj_find_by_name(dlg, "btn_primary"), LV_EVENT_CLICKED, nullptr);
+    helix::test::OverlayNavScope nav(test_screen());
+    const auto save = [this](FilamentProductEditOverlay& panel) {
+        lv_obj_send_event(lv_obj_find_by_name(panel.get_root(), "btn_product_save"),
+                          LV_EVENT_CLICKED, nullptr);
         process_lvgl(20);
     };
     for (const char* entry : {"0", "-18"}) {
         CAPTURE(entry);
-        FilamentProductEditModal modal;
-        REQUIRE(modal.show_for_add(test_screen()));
+        FilamentProductEditOverlay panel;
+        helix::ScopeExit teardown([&] { panel.destroy_overlay_ui(); });
+        REQUIRE(panel.show_for_add(test_screen()));
         process_lvgl(20);
-        lv_obj_t* dlg = ModalStack::instance().top_dialog();
-        lv_textarea_set_text(lv_obj_find_by_name(dlg, "field_id"), "test_chamber_low");
-        lv_textarea_set_text(lv_obj_find_by_name(dlg, "field_chamber"), entry);
-        save();
+        lv_textarea_set_text(lv_obj_find_by_name(panel.get_root(), "field_id"), "test_chamber_low");
+        lv_textarea_set_text(lv_obj_find_by_name(panel.get_root(), "field_chamber"), entry);
+        save(panel);
         CHECK(stored_chamber() == 0);
 
-        REQUIRE(modal.show_for_edit(test_screen(), "test_chamber_low"));
+        REQUIRE(panel.show_for_edit(test_screen(), "test_chamber_low"));
         process_lvgl(20);
-        lv_obj_t* field = lv_obj_find_by_name(ModalStack::instance().top_dialog(), "field_chamber");
+        lv_obj_t* field = lv_obj_find_by_name(panel.get_root(), "field_chamber");
         REQUIRE(field != nullptr);
         CHECK(std::string(lv_textarea_get_text(field)) != "");
-        save();
+        save(panel);
         CHECK(stored_chamber() == 0);
 
         auto products = FilamentCatalog::load_user_products();

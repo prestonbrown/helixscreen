@@ -98,6 +98,19 @@ class KeyboardManager {
     void set_reveal_target(lv_obj_t* textarea, lv_obj_t* target);
 
     /**
+     * @brief Keep the page still and scroll a container instead
+     *
+     * With a container set, showing the keyboard pads the container's bottom by the part
+     * of it the keyboard covers and scrolls the field above the keyboard, so a header
+     * above the container stays on screen. Hiding the keyboard takes the padding back.
+     *
+     * @param textarea  A registered textarea. Its entry goes when it is deleted.
+     * @param container A vertically scrollable ancestor of the field; nullptr clears the
+     *                  entry. Held weakly.
+     */
+    void set_scroll_container(lv_obj_t* textarea, lv_obj_t* container);
+
+    /**
      * @brief Manually show the keyboard for a specific textarea
      *
      * @param textarea The textarea to assign to the keyboard (NULL to clear)
@@ -310,6 +323,14 @@ class KeyboardManager {
     /// set_reveal_target() entries, keyed by textarea. Node-based, so each
     /// WidgetRef keeps the address its delete hook points at.
     std::unordered_map<lv_obj_t*, helix::ui::WidgetRef> reveal_targets_;
+
+    /// set_scroll_container() entries, keyed by textarea.
+    std::unordered_map<lv_obj_t*, helix::ui::WidgetRef> scroll_containers_;
+    /// The container padded for the keyboard now, and the bottom padding it had before.
+    helix::ui::WidgetRef padded_container_;
+    int32_t padded_container_pad_ = 0;
+
+    void restore_container_padding();
 
     /// Per-key reordering of alt_char_map_ entries, seeded lazily on first promotion.
     /// Absent key = shipped order. Node-based so a string's address is stable across

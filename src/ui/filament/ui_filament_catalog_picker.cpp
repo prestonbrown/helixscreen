@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "ui_filament_catalog_picker.h"
 
+#include "ui_callback_helpers.h"
+#include "ui_modal.h"
+#include "ui_nav.h"
+
 #include "core/subject.h"
 #include "helix_psram_attr.h"
 #include "theme_manager.h"
@@ -38,62 +42,66 @@ void init_picker_subjects() {
 }
 } // namespace
 
-bool FilamentCatalogPickerModal::callbacks_registered_ = false;
-
-void FilamentCatalogPickerModal::register_callbacks() {
-    if (callbacks_registered_)
-        return;
+void FilamentCatalogPickerOverlay::register_callbacks() {
     FilamentCatalogSelector::register_callbacks();
-    lv_xml_register_event_cb(nullptr, "catalog_picker_close_cb", [](lv_event_t* e) {
-        if (auto* self = Modal::from_event<FilamentCatalogPickerModal>(e))
-            self->hide();
+    register_xml_callbacks({
+        {"catalog_picker_reset_cb",
+         [](lv_event_t* e) {
+             auto* self = from_event<FilamentCatalogPickerOverlay>(e);
+             if (!self)
+                 return;
+             if (self->closing_)
+                 return;
+             // Icon-only, the button does not say what it does: ask once first.
+             // An icon-only header action is a circle: as wide as it is tall.
+             lv_obj_t* button = lv_event_get_current_target_obj(e);
+             lv_obj_update_layout(button);
+             if (lv_obj_get_width(button) <= lv_obj_get_height(button)) {
+                 ConfirmOptions options;
+                 options.owner_token = self->lifetime_.token();
+                 modal_confirm(
+                     lv_tr("Reset to defaults"),
+                     lv_tr("Put this preset back to its default filament?"), ModalSeverity::Warning,
+                     lv_tr("Reset"), [self] { self->reset_and_close(); }, options);
+                 return;
+             }
+             self->reset_and_close();
+         }},
+        {"catalog_picker_macro_cb",
+         [](lv_event_t* e) {
+             auto* self = from_event<FilamentCatalogPickerOverlay>(e);
+             if (!self)
+                 return;
+             // The macro setting opens over the picker; Back returns to the list.
+             if (self->macro_callback_)
+                 self->macro_callback_(lv_obj_get_screen(self->get_root()));
+         }},
     });
-    lv_xml_register_event_cb(nullptr, "catalog_picker_reset_cb", [](lv_event_t* e) {
-        auto* self = Modal::from_event<FilamentCatalogPickerModal>(e);
-        if (!self)
-            return;
-        if (self->reset_callback_)
-            self->reset_callback_();
-        self->hide();
-    });
-    lv_xml_register_event_cb(nullptr, "catalog_picker_macro_cb", [](lv_event_t* e) {
-        auto* self = Modal::from_event<FilamentCatalogPickerModal>(e);
-        if (!self)
-            return;
-        // Copied: hiding the dialog can be the last thing this modal hears.
-        const MacroOpenCallback open = self->macro_callback_;
-        lv_obj_t* screen = lv_obj_get_screen(self->dialog());
-        self->hide();
-        if (open)
-            open(screen);
-    });
-    callbacks_registered_ = true;
 }
 
-void FilamentCatalogPickerModal::set_reset_callback(std::function<void()> cb) {
+void FilamentCatalogPickerOverlay::set_reset_callback(std::function<void()> cb) {
     reset_callback_ = std::move(cb);
 }
 
-void FilamentCatalogPickerModal::set_macro_callback(MacroOpenCallback cb, std::string macro_name,
-                                                    bool macro_heats) {
+void FilamentCatalogPickerOverlay::set_macro_callback(MacroOpenCallback cb, std::string macro_name,
+                                                      bool macro_heats) {
     macro_callback_ = std::move(cb);
     macro_name_ = std::move(macro_name);
     macro_heats_ = macro_heats;
 }
 
-void FilamentCatalogPickerModal::show(lv_obj_t* parent, std::optional<std::string> seed_type,
-                                      SelectCallback on_select) {
-    show(parent, std::move(seed_type), std::nullopt, std::move(on_select));
+void FilamentCatalogPickerOverlay::open(lv_obj_t* parent, std::optional<std::string> seed_type,
+                                        SelectCallback on_select) {
+    open(parent, std::move(seed_type), std::nullopt, std::move(on_select));
 }
 
-void FilamentCatalogPickerModal::set_seed_vendor(std::optional<std::string> vendor) {
+void FilamentCatalogPickerOverlay::set_seed_vendor(std::optional<std::string> vendor) {
     seed_vendor_ = std::move(vendor);
 }
 
-void FilamentCatalogPickerModal::show(lv_obj_t* parent, std::optional<std::string> seed_type,
-                                      std::optional<std::vector<std::string>> allowed_types,
-                                      SelectCallback on_select) {
-    register_callbacks();
+void FilamentCatalogPickerOverlay::open(lv_obj_t* parent, std::optional<std::string> seed_type,
+                                        std::optional<std::vector<std::string>> allowed_types,
+                                        SelectCallback on_select) {
     seed_type_ = std::move(seed_type);
     allowed_types_ = std::move(allowed_types);
     on_select_ = std::move(on_select);
@@ -103,11 +111,23 @@ void FilamentCatalogPickerModal::show(lv_obj_t* parent, std::optional<std::strin
     lv_subject_set_int(&s_macro_set_subject, macro_name_.empty() ? 0 : 1);
     lv_subject_set_int(&s_macro_heats_subject, macro_heats_ ? 1 : 0);
     lv_subject_set_string(&s_macro_name_subject, macro_name_.c_str());
-    Modal::show(parent); // triggers on_show()
+    show(parent);
 }
 
-void FilamentCatalogPickerModal::on_show() {
-    lv_obj_t* fragment = helix::ui::find_required(dialog(), "catalog_selector", get_name());
+void FilamentCatalogPickerOverlay::reset_and_close() {
+    if (closing_) {
+        return;
+    }
+    closing_ = true;
+    if (reset_callback_) {
+        reset_callback_();
+    }
+    close();
+}
+
+void FilamentCatalogPickerOverlay::before_show() {
+    closing_ = false;
+    lv_obj_t* fragment = helix::ui::find_required(get_root(), "catalog_selector", get_name());
     selector_.attach(fragment);
     // A tap on a product row is the pick: it commits and closes the picker.
     selector_.set_row_tapped(
@@ -117,18 +137,27 @@ void FilamentCatalogPickerModal::on_show() {
     selector_.populate();
 }
 
-void FilamentCatalogPickerModal::on_hide() {
+void FilamentCatalogPickerOverlay::on_dismissed() {
     selector_.detach();
-    selector_.clear_catalog(); // free the catalog; reloaded on next show()
+    selector_.clear_catalog(); // free the catalog; reloaded on next open()
 }
 
-void FilamentCatalogPickerModal::commit_pick(const helix::printer::EffectiveFilament& ef) {
-    // By value: hiding frees the catalog @p ef lives in.
+void FilamentCatalogPickerOverlay::on_ui_destroyed() {
+    selector_.detach();
+}
+
+void FilamentCatalogPickerOverlay::commit_pick(const helix::printer::EffectiveFilament& ef) {
+    // A second tap during the slide-out must not pick again or pop the form underneath.
+    if (closing_) {
+        return;
+    }
+    closing_ = true;
+    // By value: closing frees the catalog @p ef lives in.
     const helix::printer::EffectiveFilament picked = ef;
     if (on_select_) {
         on_select_(picked);
     }
-    hide();
+    close();
 }
 
 } // namespace helix::ui

@@ -19,7 +19,7 @@
 
 #pragma once
 
-#include "ui_color_picker_modal.h"
+#include "ui_color_picker_page.h"
 #include "ui_widget_ref.h"
 
 #include "core/static_panel_registry.h"
@@ -108,13 +108,14 @@ class ToolheadSettingsOverlay : public OverlayBase {
 
     void on_ui_destroyed() override {
         colors_focus_ = -1;
+        custom_colors_.clear();
         list_.reset();
     }
     helix::ui::WidgetRef list_;
     /// Heads whose Colors dropdown shows Custom while their colors match no other option,
     /// for as long as the page stays open.
     std::set<std::string> custom_colors_;
-    helix::ui::ColorPickerModal color_picker_;
+    helix::ui::ColorPickerPanel color_picker_;
     /// The head whose Colors row the page scrolls to once its cards are built, or -1.
     int colors_focus_ = -1;
 };

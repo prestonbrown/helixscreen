@@ -61,6 +61,10 @@ void NavigationManager::nav_button_clicked_cb(lv_event_t* event) {
                   static_cast<int>(code), panel_id, static_cast<int>(mgr.active_panel_));
 
     if (code == LV_EVENT_CLICKED) {
+        // A form holding edits asks before this tap takes them.
+        if (mgr.hold_user_navigation(panel_id)) {
+            return;
+        }
         // Queued, not inline: this runs from an LVGL event during the render
         // phase, where mutating the widget tree corrupts the draw.
         mgr.request_panel(static_cast<PanelId>(panel_id), SwitchDispatch::Queued);

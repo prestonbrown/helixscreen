@@ -4484,6 +4484,7 @@
   <translation tag="Put the build plate back on the bed." ru="Установите печатную пластину обратно на стол."/>
   <translation tag="Put the build plate back on, aligned, then retry." ru="Установите печатную пластину на место ровно, затем повторите."/>
   <translation tag="Put the strand back into its lane so the unit loads it, then run the pass." ru="Вставьте пруток обратно в канал, чтобы блок его загрузил, затем запустите проход."/>
+  <translation tag="Put this preset back to its default filament?" ru="Вернуть для этого пресета филамент по умолчанию?"/>
   <translation tag="QGL" ru="QGL"/>
   <translation tag="QGL failed: {}" ru="Ошибка QGL: {}"/>
   <translation tag="QGL may still be running — response timed out" ru="QGL может ещё выполняться — время ожидания истекло"/>

@@ -1,7 +1,6 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "ui_color_picker_modal.h"
 #include "ui_info_qr_modal.h"
 #include "ui_modal.h"
 #include "ui_nav_manager.h"
@@ -143,14 +142,18 @@ TEST_CASE_METHOD(FocusReturnFx,
     CHECK(lv_group_get_focused(lv_group_get_default()) == nullptr);
 }
 
+namespace {
+helix::ui::InfoQrModal::Config qr_config();
+} // namespace
+
 TEST_CASE_METHOD(FocusReturnFx,
                  "a dialog destroyed while it shows leaves the screen behind it scrolled as it was",
                  "[modal][focus]") {
     lv_obj_t* row = tap_a_high_row();
     const int32_t scrolled = lv_obj_get_scroll_y(list);
 
-    auto picker = std::make_unique<helix::ui::ColorPickerModal>();
-    REQUIRE(picker->show_with_color(lv_screen_active(), 0x336699));
+    auto picker = std::make_unique<helix::ui::InfoQrModal>(qr_config());
+    REQUIRE(picker->show_modal(lv_screen_active()));
     lv_obj_t* control = lv_button_create(picker->dialog());
     lv_obj_set_size(control, 80, 40);
     process_lvgl(50);

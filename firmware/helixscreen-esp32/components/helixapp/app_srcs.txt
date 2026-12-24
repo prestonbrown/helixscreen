@@ -728,8 +728,8 @@ src/ui/filament/ui_dryer_halo.cpp
 src/ui/filament/ui_dryer_presentation.cpp
 src/ui/filament/ui_dryer_spool_menu.cpp
 src/ui/components/ui_color_picker_view.cpp
-src/ui/components/ui_color_picker_modal.cpp
 src/ui/components/ui_color_picker_page.cpp
+src/ui/components/form_panel_overlay.cpp
 src/ui/color_picker_model.cpp
 src/ui/color_recents.cpp
 src/ui/components/ui_component_header_bar.cpp
@@ -756,7 +756,7 @@ src/ui/filament/ui_filament_catalog_selector.cpp
 src/ui/filament/ui_filament_mapping_card.cpp
 src/ui/filament/ui_filament_mapping_modal.cpp
 src/ui/filament/filament_product_form.cpp
-src/ui/filament/ui_filament_product_edit_modal.cpp
+src/ui/filament/ui_filament_product_edit_overlay.cpp
 src/ui/filament/ui_filament_motion_glyph.cpp
 src/ui/filament/ui_filament_path_anim.cpp
 src/ui/filament/filament_ink.cpp
@@ -807,6 +807,8 @@ src/ui/ui_overlay_open_trace.cpp
 src/ui/ui_work_counter.cpp
 src/ui/printers/ui_nav_printer_badge.cpp
 src/ui/components/ui_navbar_button.cpp
+src/ui/filament/ui_new_filament_overlay.cpp
+src/ui/filament/ui_new_vendor_overlay.cpp
 src/ui/notify/ui_notification.cpp
 src/ui/notify/ui_notification_badge.cpp
 src/ui/notify/ui_notification_history.cpp

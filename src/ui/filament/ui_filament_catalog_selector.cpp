@@ -697,13 +697,13 @@ void FilamentCatalogSelector::handle_star_toggled(const std::string& product_id)
 }
 
 void FilamentCatalogSelector::handle_add_custom() {
-    edit_modal_.set_on_saved([this](const std::string& saved_id) { refresh_after_edit(saved_id); });
-    edit_modal_.show_for_add(lv_screen_active());
+    edit_panel_.set_on_saved([this](const std::string& saved_id) { refresh_after_edit(saved_id); });
+    edit_panel_.show_for_add(lv_screen_active());
 }
 
 void FilamentCatalogSelector::handle_edit_product(const std::string& product_id) {
-    edit_modal_.set_on_saved([this](const std::string& saved_id) { refresh_after_edit(saved_id); });
-    edit_modal_.show_for_edit(lv_screen_active(), product_id);
+    edit_panel_.set_on_saved([this](const std::string& saved_id) { refresh_after_edit(saved_id); });
+    edit_panel_.show_for_edit(lv_screen_active(), product_id);
 }
 
 void FilamentCatalogSelector::select_vendor(const std::string& brand) {
