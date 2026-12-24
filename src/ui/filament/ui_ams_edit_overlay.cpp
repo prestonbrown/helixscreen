@@ -4578,7 +4578,8 @@ bool AmsEditOverlay::show_outcome(const AfterSave& after, const SpoolSaveReport&
         set_save_state(kSaveIdle);
         // The callback already has the edit: close without firing it again.
         completion_fired_ = true;
-        helix::nav::go_back();
+        // By its root: another panel may cover it by now.
+        close();
         return false; // the toast over the next screen says how it went
     }
     if (!report.saved) {

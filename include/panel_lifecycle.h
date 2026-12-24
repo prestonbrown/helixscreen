@@ -55,10 +55,13 @@ enum class DeactivateReason {
     /// says rebuild_safe().
     Rebuild,
     /// The screen went idle - the screensaver is up, the display slept, or the
-    /// app moved to the background. The view stays on the stack and gets
-    /// on_activate() again on the next wake, so an operation started here still
-    /// has a UI to report into. A view must NOT cancel in-flight work on this:
-    /// nobody walked away, and the work outlives the blanked screen. It MUST
+    /// app moved to the background - or a view that opens by itself
+    /// (opens_unasked()) covers this one. The view stays on the stack and gets
+    /// on_activate() again on the next wake or when the cover closes, so an
+    /// operation started here still has a UI to report into. A view must NOT
+    /// cancel in-flight work on this: nobody walked away, and the work outlives
+    /// the blanked or covered screen. Leaving from there arrives as a second
+    /// deactivation, with NavigateAway. It MUST
     /// still stop timers, animations and polling - a suspended view that keeps
     /// drawing burns the CPU the suspend exists to free. Guard per statement,
     /// not per function: the two jobs live in the same on_deactivating().
@@ -219,6 +222,17 @@ class IPanelLifecycle {
         return nullptr;
     }
 
+    /**
+     * @brief Whether this view opens by itself rather than on the user's request
+     *
+     * A view it covers is told Suspended instead of NavigateAway: nobody left
+     * it, so a calibration goes on and an edit is kept. NavigationManager sends
+     * NavigateAway once the user does leave from the cover.
+     */
+    virtual bool opens_unasked() const {
+        return false;
+    }
+
     /// The title of the printer fault this view shows, nullptr (the default) for a view
     /// that shows none. While it is on top, an alert with that title would repeat it.
     virtual const char* fault_title() const {
@@ -275,8 +289,8 @@ inline bool content_capped(const IPanelLifecycle* view) {
  *
  * - `lifetime_` — the screen. The result only matters while the user is
  *   looking at this view: a fetch that populates visible widgets, a debounced
- *   repaint, an animation step. Dropped on every deactivation but a
- *   screensaver suspend, which leaves the view on the stack to wake into;
+ *   repaint, an animation step. Dropped on every deactivation but Suspended,
+ *   which leaves the view on the stack to wake into;
  *   on_activate() re-arms whatever still matters.
  * - `object_lifetime_` — the object. The view owes the completion to the
  *   machine rather than to the screen: an abort the printer must acknowledge,
@@ -331,14 +345,14 @@ class ViewLifecycleBase : public IPanelLifecycle {
     /// @see ViewLifecycleBase class docs — object-scoped.
     helix::AsyncLifetimeGuard object_lifetime_;
 
-    /// Behind the screensaver now: deactivated with Suspended and not yet
-    /// woken. Work that would draw waits for the wake.
+    /// Behind the screensaver, or a view that opened by itself, now:
+    /// deactivated with Suspended and not yet woken. Work that would draw waits for the wake.
     [[nodiscard]] bool suspended() const {
         return suspended_;
     }
 
     /**
-     * @brief Whether this on_activate() is a wake from the screensaver
+     * @brief Whether this on_activate() ends a Suspended deactivation
      *
      * Call once, from on_activate(): it answers and clears. A wake resumes what
      * the view showed - an in-flight run, a half-filled form, a result - where

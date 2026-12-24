@@ -995,8 +995,7 @@ else ifneq ($(CROSS_COMPILE)$(filter x86 x86-fbdev x86-both,$(PLATFORM_TARGET)),
         # No system library path: these toolchains are self-contained.
         # The unified MIPS build (mips/k1/ad5x) uses the ct-ng musl toolchain
         # and links fully static, so nothing resolves from a host or chroot at runtime.
-        # -latomic: Required for 64-bit atomics on 32-bit MIPS (std::atomic<int64_t>)
-        LDFLAGS := $(LIBHV_LIBS) $(FMT_LIBS) $(WPA_CLIENT_LIB) $(LIBNL_LIBS) -latomic -ldl -lz -lm -lpthread
+        LDFLAGS := $(LIBHV_LIBS) $(FMT_LIBS) $(WPA_CLIENT_LIB) $(LIBNL_LIBS) -ldl -lz -lm -lpthread
     else ifeq ($(PLATFORM_TARGET),k2)
         # K2 uses musl - fully static, no system library paths needed (same as K1)
         LDFLAGS := $(LIBHV_LIBS) $(FMT_LIBS) $(WPA_CLIENT_LIB) $(LIBNL_LIBS) -ldl -lz -lm -lpthread
@@ -1020,6 +1019,12 @@ else ifneq ($(CROSS_COMPILE)$(filter x86 x86-fbdev x86-both,$(PLATFORM_TARGET)),
         else
             LDFLAGS += -lssl -lcrypto
         endif
+    endif
+    # 32-bit MIPS has no 64-bit atomic instructions: std::atomic<int64_t> and OpenSSL's
+    # reference counts and counters call libatomic, a static archive that has to follow
+    # everything using it.
+    ifneq ($(filter mips k1 ad5x,$(PLATFORM_TARGET)),)
+        LDFLAGS += -latomic
     endif
     # Add target-specific linker flags (e.g., -lstdc++fs for GCC 8)
     LDFLAGS += $(TARGET_LDFLAGS)

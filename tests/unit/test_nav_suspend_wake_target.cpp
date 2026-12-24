@@ -103,8 +103,12 @@ class LoggingOverlay : public IPanelLifecycle {
     const char* get_name() const override {
         return name_;
     }
+    bool opens_unasked() const override {
+        return unasked;
+    }
 
     ActivationLog log;
+    bool unasked = false;
 
   private:
     const char* name_;
@@ -306,5 +310,54 @@ TEST_CASE_METHOD(SuspendWakeFixture, "A suspended view that goes away is forgott
         nav.register_panel_instance(PanelId::Home, nullptr);
         REQUIRE(nav.suspended_view() == nullptr);
         nav.register_panel_instance(PanelId::Home, &home_);
+    }
+}
+
+// A printer fault opens its panel over whatever is up. The covered view goes on
+// until the user leaves it from there, and is told so exactly once.
+TEST_CASE_METHOD(SuspendWakeFixture, "A view covered by a panel that opened by itself is not left",
+                 "[nav][suspend_wake][2448]") {
+    auto& nav = NavigationManager::instance();
+    b_.unasked = true;
+    push(overlay_a_);
+    push(overlay_b_);
+    REQUIRE(a_.log.suspends == 1);
+    REQUIRE(a_.log.asleep);
+    const auto told_left = [&] {
+        CHECK(a_.log.last_reason == DeactivateReason::NavigateAway);
+        CHECK(a_.log.suspends == 1);
+        CHECK_FALSE(a_.log.active);
+    };
+
+    SECTION("closing it wakes the view once, a sleep in between or not") {
+        suspend();
+        wake();
+        CHECK(a_.log.activations == 1);
+        nav.go_back();
+        drain();
+        CHECK(a_.log.wakes == 1);
+        CHECK(a_.log.suspends == 1);
+        CHECK(a_.log.active);
+    }
+    SECTION("a navigation bar tap leaves both") {
+        nav.request_panel(PanelId::Home, NavigationManager::SwitchDispatch::Inline);
+        drain();
+        told_left();
+    }
+    SECTION("another screen over the panel leaves both") {
+        push(overlay_bare_);
+        told_left();
+        nav.go_back();
+        nav.go_back();
+        drain();
+        CHECK(a_.log.wakes == 0); // back on it fresh
+        CHECK(a_.log.active);
+    }
+    SECTION("the view closed beneath it is left") {
+        nav.close_overlay(overlay_a_);
+        drain();
+        told_left();
+        CHECK(b_.log.active);
+        CHECK(b_.log.activations == 1);
     }
 }

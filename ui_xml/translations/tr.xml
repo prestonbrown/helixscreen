@@ -5916,6 +5916,7 @@
   <translation tag="The print may have failed" tr="Baskı başarısız olmuş olabilir"/>
   <translation tag="The print moved to {} but did not resume. Check {}, then press Resume." tr="Baskı {} konumuna ilerledi ancak sürdürülmedi. {} öğesini kontrol edip Devam Et&apos;e basın."/>
   <translation tag="The print settings sent with the file could not be applied." tr="Dosyayla gönderilen baskı ayarları uygulanamadı."/>
+  <translation tag="The print was not started: another screen opened first" tr="Baskı başlatılmadı: önce başka bir ekran açıldı"/>
   <translation tag="The print-start macro applies each material&apos;s saved tuner result, else the config&apos;s" tr="Baskı başlatma makrosu her malzeme için kayıtlı kalibrasyon sonucunu, yoksa yapılandırmadaki değeri uygular"/>
   <translation tag="The printable size in millimeters (X × Y × Z), from the axis limits in the printer&apos;s Klipper config." tr="Yazıcının Klipper yapılandırmasındaki eksen sınırlarından alınan yazdırılabilir alan (X × Y × Z), milimetre cinsinden."/>
   <translation tag="The printer applied this value and keeps it for this tool." tr="Yazıcı bu değeri uyguladı ve bu araç için saklıyor."/>

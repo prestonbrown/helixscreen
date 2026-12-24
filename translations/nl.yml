@@ -6194,6 +6194,7 @@ translations:
   The print may have failed: De print is mogelijk mislukt
   The print moved to {} but did not resume. Check {}, then press Resume.: De print is verplaatst naar {} maar niet hervat. Controleer {} en druk dan op Hervatten.
   The print settings sent with the file could not be applied.: De printinstellingen die met het bestand zijn meegestuurd, konden niet worden toegepast.
+  'The print was not started: another screen opened first': 'De print is niet gestart: er is eerst een ander scherm geopend'
   The print-start macro applies each material's saved tuner result, else the config's: De printstartmacro past per materiaal het opgeslagen tunerresultaat toe, anders dat van de configuratie
   The printable size in millimeters (X × Y × Z), from the axis limits in the printer's Klipper config.: De printbare afmeting in millimeters (X × Y × Z), uit de aslimieten in de Klipper-configuratie van de printer.
   The printer applied this value and keeps it for this tool.: De printer heeft deze waarde toegepast en bewaart hem voor deze tool.

@@ -6102,6 +6102,7 @@ translations:
   The print may have failed: 'Возможно, печать не удалась'
   The print moved to {} but did not resume. Check {}, then press Resume.: 'Печать перешла на {}, но не продолжилась. Проверьте {}, затем нажмите «Продолжить».'
   The print settings sent with the file could not be applied.: 'Не удалось применить настройки печати, отправленные с файлом.'
+  'The print was not started: another screen opened first': 'Печать не запущена: сначала открылся другой экран'
   The print-start macro applies each material's saved tuner result, else the config's: 'Стартовый макрос применяет сохранённый результат для каждого материала, иначе значение из конфигурации'
   The printable size in millimeters (X × Y × Z), from the axis limits in the printer's Klipper config.: 'Размер области печати в миллиметрах (X × Y × Z) по пределам осей в конфигурации Klipper принтера.'
   The printer applied this value and keeps it for this tool.: 'Принтер применил это значение и сохранил его для этого инструмента.'

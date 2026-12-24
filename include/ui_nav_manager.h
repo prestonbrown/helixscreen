@@ -791,6 +791,19 @@ class NavigationManager {
     // Drop the wake record if it names `view`, which is going away.
     void forget_suspended_view(const IPanelLifecycle* view);
 
+    /// The lifecycle of the stack entry at @p index: the active main panel at 0,
+    /// a registered overlay above it. nullptr when it has none.
+    IPanelLifecycle* lifecycle_at(size_t index);
+
+    /// Whether only views that opened by themselves (opens_unasked()) cover the
+    /// entry at @p index: it was told Suspended, and is owed a NavigateAway if it
+    /// goes without coming back on top.
+    bool held_under_unasked(size_t index);
+
+    /// Deactivate the view on top for a push over it. @p unasked: the pushed view
+    /// opened by itself, so the one it covers is Suspended.
+    void deactivate_covered(bool unasked);
+
     // Observer handlers (used by factory-created observers)
     void handle_active_panel_change(int32_t new_active_panel);
     void handle_connection_state_change(int state);

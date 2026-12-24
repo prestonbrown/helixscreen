@@ -1214,10 +1214,11 @@ void FilamentPanel::on_activate() {
 
 void FilamentPanel::on_deactivating(DeactivateReason reason) {
     side_band_.on_host_deactivate(reason);
-    // A step waiting on a pickup must not run on a screen the user has left.
-    // Suspended keeps the panel on the stack (a keypad over it), so it stays.
-    if (reason != DeactivateReason::Suspended) {
-        drop_pending_pickup("panel left");
+    // A step waiting on a pickup must not run on a screen the user has left, nor
+    // behind a panel that covers this one, a printer fault above all. A blanked
+    // screen alone keeps it.
+    if (reason != DeactivateReason::Suspended || helix::nav::main_panel_covered()) {
+        drop_pending_pickup("panel left or covered");
     }
     PanelBase::on_deactivating(reason);
 }

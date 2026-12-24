@@ -5988,6 +5988,7 @@
   <translation tag="The print may have failed" ru="Возможно, печать не удалась"/>
   <translation tag="The print moved to {} but did not resume. Check {}, then press Resume." ru="Печать перешла на {}, но не продолжилась. Проверьте {}, затем нажмите «Продолжить»."/>
   <translation tag="The print settings sent with the file could not be applied." ru="Не удалось применить настройки печати, отправленные с файлом."/>
+  <translation tag="The print was not started: another screen opened first" ru="Печать не запущена: сначала открылся другой экран"/>
   <translation tag="The print-start macro applies each material&apos;s saved tuner result, else the config&apos;s" ru="Стартовый макрос применяет сохранённый результат для каждого материала, иначе значение из конфигурации"/>
   <translation tag="The printable size in millimeters (X × Y × Z), from the axis limits in the printer&apos;s Klipper config." ru="Размер области печати в миллиметрах (X × Y × Z) по пределам осей в конфигурации Klipper принтера."/>
   <translation tag="The printer applied this value and keeps it for this tool." ru="Принтер применил это значение и сохранил его для этого инструмента."/>
