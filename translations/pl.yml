@@ -5722,6 +5722,7 @@ translations:
   Step {} of {}: Krok {} z {}
   Step {} of {} · about {} min left: Krok {} z {} · zostało około {} min
   Step {} of {} · needs you: Krok {} z {} · wymaga twojej uwagi
+  Step size: Wielkość kroku
   Stepper driver {1} detected a short: Sterownik silnika {1} wykrył zwarcie
   Stepper driver {1} lost motor power: Sterownik silnika {1} stracił zasilanie silnika
   Stepper driver {1} overheated: Sterownik silnika {1} się przegrzał

@@ -314,7 +314,7 @@ HelixScreen uses 16 semantic color tokens. These work across light and dark mode
 | `#tertiary` | Tertiary accent |
 | `#info` | Info state (blue) |
 | `#success` | Success state (green) |
-| `#warning` | Warning state (amber) |
+| `#warning` | Warning state (amber): something needs attention, or heat. A value the user changed is `styles.text_tone_changed` (the accent), never this |
 | `#danger` | Error/danger (red) |
 | `#focus` | Focus ring outline |
 
@@ -503,7 +503,7 @@ The tokens behind it, per breakpoint:
 
 The actions slot pads its ends by `#header_action_hit` and spaces its buttons by
 `#header_action_gap`. `collapse="auto"` (the default) hides the label on micro and tiny and in
-portrait below the large breakpoint; `collapse="never"` keeps it. A header holds three actions
+portrait below the large breakpoint; `collapse="never"` keeps it, `collapse="narrow"` hides it only in portrait below medium. A header holds three actions
 at most and one primary. The `header-actions` rule of `scripts/check_xml_rules.py`, run as
 `qc_xml_rules`, fails anything else in the slot and any styling attribute on an action, and
 warns past three actions or one primary. The full prop table and gate rules are in

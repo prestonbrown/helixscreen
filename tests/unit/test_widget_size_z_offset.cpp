@@ -12,6 +12,7 @@
  */
 
 #include "ui_modal.h"
+#include "ui_print_tune_detail_overlay.h"
 #include "ui_print_tune_overlay.h"
 #include "ui_z_offset_indicator.h"
 
@@ -340,16 +341,18 @@ TEST_CASE_METHOD(ZOffsetFixture,
 }
 
 TEST_CASE_METHOD(ZOffsetFixture,
-                 "z_offset: a stepper tap does not open the Tune overlay, a tile tap does",
+                 "z_offset: a stepper tap does not open the Z offset screen, a tile tap does",
                  "[widget_size][z_offset][actions]") {
     PanelWidgetHarness<ZOffsetWidget> h(test_screen(), "z_offset", state());
     h.resize(1, 1, kFull.w, kFull.h);
 
     tap(part(h, "z_offset_farther"));
     process_lvgl(50);
-    CHECK_FALSE(get_print_tune_overlay().is_visible());
+    auto* screen = helix::lazy_global_if_exists<helix::ui::PrintTuneZOverlay>();
+    CHECK_FALSE((screen && screen->is_visible()));
 
     tap(h.root());
     process_lvgl(500);
-    CHECK(get_print_tune_overlay().is_visible());
+    screen = helix::lazy_global_if_exists<helix::ui::PrintTuneZOverlay>();
+    CHECK((screen && screen->is_visible()));
 }

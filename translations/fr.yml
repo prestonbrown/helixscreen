@@ -5641,6 +5641,7 @@ translations:
   Step {} of {}: Étape {} sur {}
   Step {} of {} · about {} min left: 'Étape {} sur {} · environ {} min restantes'
   Step {} of {} · needs you: "Étape {} sur {} · a besoin de toi"
+  Step size: Taille du pas
   Stepper driver {1} detected a short: Le pilote moteur {1} a détecté un court-circuit
   Stepper driver {1} lost motor power: Le pilote moteur {1} a perdu l'alimentation des moteurs
   Stepper driver {1} overheated: Le pilote moteur {1} a surchauffé

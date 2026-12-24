@@ -14,7 +14,7 @@ firmware-measured calibration is a separate screen (`include/ui_panel_calibratio
 | `include/tuning_test_print.h`, `src/printer/tuning_test_print.cpp` | Test-print plumbing with no K in it: start and end macros, printable area, machine ready and finish lines, flow hold, prime line, `is_tuner_print` |
 | `include/ui_overlay_pa_tuning.h`, `src/ui/calibration/ui_overlay_pa_tuning.cpp`, `ui_xml/pa_tuning_overlay.xml` | The tuner: setup, running dial, band picker, result |
 | `src/print/tune_controller.cpp#set_pressure_advance` | The one send path, shared by the tuner, the Tune overlay row and spool activation |
-| `ui_xml/components/tune_pa_row.xml` | The Tune overlay's live K row, both orientations |
+| `ui_xml/components/tune_pa_controls.xml`, `ui_xml/components/tune_pa_line.xml` | Live K while printing: its own screen, and the line on Print Tuning that opens it |
 | `src/printer/printer_temperature_state.cpp` | Parses `extruder*.pressure_advance` / `smooth_time`; `extruder_pressure_advance` subject (K x 10000, -1 unknown) |
 | `src/api/moonraker_spoolman_api.cpp#set_spoolman_filament_extra_number` | Writes the Spoolman filament extra field, defining it first |
 | `src/printer/lane_pa_applier.cpp#on_lanes_changed` | Applies a lane's K (else its filament's) when the lane starts feeding an extruder, and for Spoolman's active spool (`on_spoolman_spool`) |

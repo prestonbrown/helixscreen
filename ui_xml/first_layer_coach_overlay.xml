@@ -113,7 +113,7 @@
             </text_small>
             <lv_label name="flc_now_offset"
                       bind_text="flc_now_offset" style_text_font="#font_display" style_text_color="#text">
-              <bind_style_if_eq name="styles.text_tone_warning" subject="flc_held" ref_value="1"/>
+              <bind_style_if_eq name="styles.text_tone_changed" subject="flc_held" ref_value="1"/>
             </lv_label>
             <text_small name="flc_next_text"
                         width="100%" bind_text="flc_next_text" long_mode="dots" style_text_color="#text_muted"/>

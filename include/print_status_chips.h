@@ -21,7 +21,7 @@ struct PhysicalHead;
 
 /// The chip's look; XML binds these ints. Normal = plain, Active = working
 /// (heating, spinning, on), Warn = needs a look (off target, tuned), Dim = off.
-enum class ChipTone { Normal = 0, Active = 1, Warn = 2, Dim = 3 };
+enum class ChipTone { Normal = 0, Active = 1, Warn = 2, Dim = 3, Changed = 4 };
 
 struct ChipContent {
     bool shown = false;

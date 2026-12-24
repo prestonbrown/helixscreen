@@ -372,10 +372,12 @@ Go to **Settings > Appearance > Theme Colors**, browse the presets with a live p
 
 Tap **Tune** on the print status screen. It has:
 
-- **Print Speed**, from 50 to 200%
-- **Flow Rate**, from 75 to 125%
 - **Z-Offset**, with baby-step buttons for the first layer
-- **PA**, a live pressure advance row
+- **Speed**, from 50 to 200%
+- **Flow**, from 75 to 125%
+- **Pressure advance**: tap it to change it
+
+**Reset** puts back what the print was using before you changed anything.
 
 Fan speed is not on the Tune screen: tap a fan chip on the print status screen for the fan controls. See [Print Tune Overlay](guide/printing.md#print-tune-overlay).
 

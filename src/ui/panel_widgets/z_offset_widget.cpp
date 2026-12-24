@@ -388,7 +388,7 @@ void ZOffsetWidget::save() {
 }
 
 void ZOffsetWidget::open_tune_overlay() {
-    get_print_tune_overlay().show(parent_screen_, get_moonraker_api(), printer_state_);
+    get_print_tune_overlay().show_z(parent_screen_, get_moonraker_api(), printer_state_);
 }
 
 void ZOffsetWidget::clicked_cb(lv_event_t* e) {

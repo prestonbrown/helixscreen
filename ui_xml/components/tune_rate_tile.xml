@@ -1,0 +1,51 @@
+<?xml version="1.0"?>
+<!-- Copyright (C) 2026 356C LLC -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<component>
+  <!-- Speed or flow on Print Tune: the value, the same rate in the other units, and minus, step
+       size, plus. A tap on the readout swaps which units lead. PrintTuneOverlay owns the subjects
+       and callbacks. -->
+  <api>
+    <prop name="key" type="string" default="speed"/>
+    <prop name="icon" type="string" default="speed"/>
+    <prop name="label" type="string" default="Speed"/>
+    <prop name="stepper" type="string" default="0"/>
+    <!-- The step row's height: grows with the tile, or a fixed height where the
+         section takes its content height ("0" and a token) -->
+    <prop name="btn_grow" type="string" default="1"/>
+    <prop name="btn_h" type="string" default="#button_height"/>
+  </api>
+  <view extends="lv_obj"
+        width="100%" style_pad_all="#space_sm" style_pad_gap="#space_sm" style_bg_color="#card_bg" style_bg_opa="255"
+        style_border_width="0" style_radius="#border_radius" flex_flow="column" scrollable="false">
+    <lv_obj name="${key}_readout"
+            width="100%" height="content" style_pad_all="0" style_pad_gap="#space_sm" flex_flow="row"
+            style_flex_cross_place="center" style_flex_track_place="center" style_radius="#border_radius"
+            scrollable="false" clickable="true">
+      <style name="styles.press_wash" selector="pressed"/>
+      <event_cb trigger="clicked" callback="on_tune_units_toggle"/>
+      <icon src="$icon" size="xs" variant="secondary" clickable="false" event_bubble="true"/>
+      <text_small text="$label"
+                  translation_tag="$label" style_text_color="#text_muted" clickable="false" event_bubble="true"/>
+      <text_heading name="${key}_display"
+                    bind_text="tune_${key}_display" style_text_font="#font_xl" clickable="false" event_bubble="true">
+        <bind_style_if_eq name="styles.text_tone_changed" subject="tune_${key}_changed" ref_value="1"/>
+      </text_heading>
+      <text_small name="actual_${key}_display"
+                  width="0" flex_grow="1" bind_text="tune_actual_${key}_display" long_mode="dots"
+                  style_text_align="right" style_text_color="#text_muted" clickable="false" event_bubble="true"/>
+    </lv_obj>
+    <lv_obj width="100%"
+            height="$btn_h" flex_grow="$btn_grow" style_pad_all="0" style_pad_gap="#space_xs" flex_flow="row"
+            scrollable="false">
+      <ui_button name="btn_${key}_minus" height="100%" flex_grow="1" icon="minus">
+        <event_cb trigger="clicked" callback="on_tune_${key}_step" user_data="-1"/>
+      </ui_button>
+      <tune_step_button name="btn_${key}_step"
+                        height="100%" flex_grow="1" stepper="$stepper" text_subject="tune_${key}_step_text"/>
+      <ui_button name="btn_${key}_plus" height="100%" flex_grow="1" icon="plus">
+        <event_cb trigger="clicked" callback="on_tune_${key}_step" user_data="1"/>
+      </ui_button>
+    </lv_obj>
+  </view>
+</component>

@@ -85,6 +85,7 @@
 #include "system/update_checker.h"
 #include "temperature_history_manager.h"
 #include "timelapse_state.h"
+#include "tune_change_log.h"
 #include "ui/ui_widget_helpers.h"
 #include "upgrade_banner.h"
 #include "xml_registration.h"
@@ -773,6 +774,9 @@ void PrinterSession::teardown_printer_scope(TeardownScope scope, DisplayManager*
         helix::spoolman_sync::detach(*m_moonraker->client());
     }
     helix::lane_pa::applier().detach();
+    if (auto* changes = helix::lazy_global_if_exists<helix::tune::ChangeTracker>()) {
+        changes->detach();
+    }
 
     // Unsubscribe bed mesh, power device and sensor state
     helix::BedMeshState::instance().detach();

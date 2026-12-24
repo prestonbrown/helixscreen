@@ -5636,6 +5636,7 @@ translations:
   Step {} of {}: ステップ {} / {}
   Step {} of {} · about {} min left: 'ステップ {}/{} · 残り約{}分'
   Step {} of {} · needs you: "ステップ {}/{} · 操作が必要"
+  Step size: ステップ幅
   Stepper driver {1} detected a short: ステッピングドライバー {1} がショートを検出しました
   Stepper driver {1} lost motor power: ステッピングドライバー {1} のモーター電源が失われました
   Stepper driver {1} overheated: ステッピングドライバー {1} が過熱しました

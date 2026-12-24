@@ -36,6 +36,7 @@
 #include "temp_graph_controller.h"
 #include "thermal_rate_model.h"
 #include "timelapse_state.h"
+#include "tune_change_log.h"
 #include "wizard_config_paths.h"
 #include "z_offset_persistence.h"
 
@@ -109,6 +110,8 @@ void zoffset_persistence_step(DiscoveryContext& ctx) {
 // Re-read which per-material Z offset row this printer has; the status replay
 // that follows fills its table.
 void material_zoffset_step(DiscoveryContext& ctx) {
+    // Reset in Print Tune undoes what the user changed during this print.
+    tune::ChangeTracker::instance().attach();
     material_zoffset::MaterialZOffsetState::instance().on_discovery(ctx.hw);
 }
 

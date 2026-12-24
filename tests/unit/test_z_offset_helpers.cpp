@@ -12,6 +12,7 @@
 #include "save_config_restart.h"
 #include "settings_manager.h"
 #include "tool_state.h"
+#include "tune_change_log.h"
 #include "z_offset_utils.h"
 
 #include <algorithm>
@@ -222,12 +223,17 @@ TEST_CASE_METHOD(ToolActivateFixture, "Adjusting the mounted tool's offset appli
 
 TEST_CASE_METHOD(ToolActivateFixture, "Saving the mounted tool's offset applies it at once",
                  "[zoffset][tool_offsets][medusahc]") {
+    REQUIRE(zoffset::adjust_tool_offset(api.get(), &state, 1, 0.05));
+    const auto& changes = tune::ChangeTracker::instance().log();
+    REQUIRE(changes.tool_z.count(1) == 1);
+    mock_client.clear_gcode_script_history();
     ui::SaveConfigWatch watch;
     zoffset::save_dirty_offsets(api.get(), watch, ZOffsetCalibrationStrategy::FIRMWARE_MANAGED,
                                 state.get_discovery(), /*global_dirty=*/false, nullptr, nullptr,
                                 &state);
     CHECK(sent("MHC_TOOL_OFFSET T=1 MOVE=0"));
     CHECK_FALSE(sent("MHC_TOOL_OFFSET T=2"));
+    CHECK(changes.tool_z.empty()); // Print Tune's Reset leaves a saved offset alone
 }
 
 TEST_CASE("format_delta and format_offset sign their millimeters", "[zoffset][format]") {

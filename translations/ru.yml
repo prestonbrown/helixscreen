@@ -5636,6 +5636,7 @@ translations:
   Step {} of {}: Шаг {} из {}
   Step {} of {} · about {} min left: 'Шаг {} из {} · осталось около {} мин'
   Step {} of {} · needs you: "Шаг {} из {} · нужны вы"
+  Step size: Размер шага
   Stepper driver {1} detected a short: Драйвер шагового мотора {1} обнаружил замыкание
   Stepper driver {1} lost motor power: Драйвер шагового мотора {1} потерял питание мотора
   Stepper driver {1} overheated: Драйвер шагового мотора {1} перегрелся
