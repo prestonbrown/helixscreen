@@ -189,8 +189,9 @@ std::vector<std::string> machine_finish_lines(const MachineSetup& m, JobEnd end)
     out.push_back(fmt::format("SET_HEATER_TEMPERATURE HEATER={} TARGET=0", m.heater));
     out.emplace_back("M140 S0");
     if (completed) {
+        // The motors stay on, for the end macro or the idle timeout to turn off: without
+        // them a heavy bed slides down, with the print on it.
         out.emplace_back("M107");
-        out.emplace_back("M84");
     }
     return out;
 }

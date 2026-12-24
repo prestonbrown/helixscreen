@@ -206,12 +206,8 @@ std::optional<recovery::InstallRecord> read_record(const char* key) {
 
 namespace {
 
-struct ChannelFetch {
-    std::string manifest, minisig, pqsig;
-};
-
 // The signatures come first, so the manifest's parse budget is judged with them already held.
-bool fetch_channel(const std::string& channel, ChannelFetch& out, std::string& error) {
+bool fetch_channel(const std::string& channel, ota::FetchedManifest& out, std::string& error) {
     const std::string url = ota::channel_manifest_url(CONFIG_HELIX_OTA_MIRROR_URL, channel);
     return fetch_small(url + ".minisig", ota::kMaxSignatureBytes, out.minisig, error,
                        kDecodeBytesPerByte) &&
@@ -230,6 +226,11 @@ void log_heap(const std::string& channel, std::size_t manifest_bytes) {
              static_cast<unsigned>(heap_caps_get_minimum_free_size(MALLOC_CAP_8BIT)));
 }
 
+// Recovery shows no release notes, and they can be 12 KB that the next channel's fetch needs.
+void drop_notes(ota::Selection& sel) {
+    std::string().swap(sel.release.notes);
+}
+
 void describe_refusal(const std::string& channel, const ota::Selection& sel, std::string& error) {
     if (sel.verdict == ota::Verdict::Available)
         return;
@@ -246,13 +247,15 @@ std::optional<ota::Selection> select_from_channel(const std::string& channel, st
         error = "the flash has no app slot";
         return std::nullopt;
     }
-    ChannelFetch f;
+    ota::FetchedManifest f;
     if (!fetch_channel(channel, f, error))
         return std::nullopt;
-    const ota::Selection sel = ota::select_release(
-        f.manifest, {f.minisig, f.pqsig}, channel, esp::trusted_release_keys(), "0.0.0", kBoardKey,
-        slot->size, ota::DowngradePolicy::AllowConfirmed, kImageKey);
-    log_heap(channel, f.manifest.size());
+    const std::size_t manifest_bytes = f.manifest.size();
+    ota::Selection sel =
+        ota::select_release(std::move(f), channel, esp::trusted_release_keys(), "0.0.0", kBoardKey,
+                            slot->size, ota::DowngradePolicy::AllowConfirmed, kImageKey);
+    drop_notes(sel);
+    log_heap(channel, manifest_bytes);
     describe_refusal(channel, sel, error);
     return sel;
 }
@@ -264,13 +267,14 @@ select_requested(const std::string& channel, const recovery::RequestPin& pin, st
         error = "the flash has no app slot";
         return std::nullopt;
     }
-    ChannelFetch f;
+    ota::FetchedManifest f;
     if (!fetch_channel(channel, f, error))
         return std::nullopt;
+    const std::size_t manifest_bytes = f.manifest.size();
     recovery::RequestSelection sel = recovery::select_requested(
-        f.manifest, {f.minisig, f.pqsig}, channel, esp::trusted_release_keys(), kBoardKey,
-        slot->size, kImageKey, pin);
-    log_heap(channel, f.manifest.size());
+        std::move(f), channel, esp::trusted_release_keys(), kBoardKey, slot->size, kImageKey, pin);
+    drop_notes(sel.selection);
+    log_heap(channel, manifest_bytes);
     describe_refusal(channel, sel.selection, error);
     return sel;
 }
