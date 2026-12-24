@@ -6186,6 +6186,7 @@ translations:
   The print may have failed: Wydruk mógł się nie udać
   The print moved to {} but did not resume. Check {}, then press Resume.: Wydruk przeszedł na {}, ale się nie wznowił. Sprawdź {}, potem naciśnij Wznów.
   The print settings sent with the file could not be applied.: Nie udało się zastosować ustawień druku wysłanych z plikiem.
+  'The print was not started: another screen opened first': 'Druk nie został rozpoczęty: wcześniej otwarto inny ekran'
   The print-start macro applies each material's saved tuner result, else the config's: Makro startu druku stosuje zapisany wynik stroika dla każdego materiału, a w razie braku wartość z konfiguracji
   The printable size in millimeters (X × Y × Z), from the axis limits in the printer's Klipper config.: Obszar roboczy w milimetrach (X × Y × Z), z limitów osi w konfiguracji Klippera drukarki.
   The printer applied this value and keeps it for this tool.: Drukarka zastosowała tę wartość i zachowuje ją dla tego narzędzia.

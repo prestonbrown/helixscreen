@@ -6102,6 +6102,7 @@ translations:
   The print may have failed: '打印可能已失败'
   The print moved to {} but did not resume. Check {}, then press Resume.: '打印已转移到 {} 但未恢复。请检查 {}，然后按“恢复”。'
   The print settings sent with the file could not be applied.: '无法应用随文件发送的打印设置。'
+  'The print was not started: another screen opened first': '未开始打印：已先打开其他屏幕'
   The print-start macro applies each material's saved tuner result, else the config's: '打印开始宏应用每种材料保存的调校结果，否则使用配置中的值'
   The printable size in millimeters (X × Y × Z), from the axis limits in the printer's Klipper config.: '可打印尺寸（毫米，X × Y × Z），取自打印机 Klipper 配置中的轴限位。'
   The printer applied this value and keeps it for this tool.: '打印机已应用此值，并为该工具保存。'

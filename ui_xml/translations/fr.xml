@@ -5924,6 +5924,7 @@
   <translation tag="The print may have failed" fr="L&apos;impression a peut-être échoué"/>
   <translation tag="The print moved to {} but did not resume. Check {}, then press Resume." fr="L&apos;impression est passée sur {} mais n&apos;a pas repris. Vérifiez {}, puis appuyez sur Reprendre."/>
   <translation tag="The print settings sent with the file could not be applied." fr="Les paramètres d&apos;impression envoyés avec le fichier n&apos;ont pas pu être appliqués."/>
+  <translation tag="The print was not started: another screen opened first" fr="L&apos;impression n&apos;a pas été lancée : un autre écran s&apos;est ouvert avant"/>
   <translation tag="The print-start macro applies each material&apos;s saved tuner result, else the config&apos;s" fr="La macro de début d&apos;impression applique le résultat enregistré de chaque matériau, sinon celui de la configuration"/>
   <translation tag="The printable size in millimeters (X × Y × Z), from the axis limits in the printer&apos;s Klipper config." fr="La taille imprimable en millimètres (X × Y × Z), d&apos;après les limites des axes dans la configuration Klipper de l&apos;imprimante."/>
   <translation tag="The printer applied this value and keeps it for this tool." fr="L&apos;imprimante a appliqué cette valeur et la conserve pour cet outil."/>

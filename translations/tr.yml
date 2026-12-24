@@ -5999,6 +5999,7 @@ translations:
   "The print may have failed": "Baskı başarısız olmuş olabilir"
   "The print moved to {} but did not resume. Check {}, then press Resume.": "Baskı {} konumuna ilerledi ancak sürdürülmedi. {} öğesini kontrol edip Devam Et'e basın."
   "The print settings sent with the file could not be applied.": "Dosyayla gönderilen baskı ayarları uygulanamadı."
+  'The print was not started: another screen opened first': 'Baskı başlatılmadı: önce başka bir ekran açıldı'
   "The print-start macro applies each material's saved tuner result, else the config's": "Baskı başlatma makrosu her malzeme için kayıtlı kalibrasyon sonucunu, yoksa yapılandırmadaki değeri uygular"
   "The printable size in millimeters (X × Y × Z), from the axis limits in the printer's Klipper config.": "Yazıcının Klipper yapılandırmasındaki eksen sınırlarından alınan yazdırılabilir alan (X × Y × Z), milimetre cinsinden."
   "The printer applied this value and keeps it for this tool.": "Yazıcı bu değeri uyguladı ve bu araç için saklıyor."

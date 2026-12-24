@@ -2123,6 +2123,13 @@ void PrintSelectDetailView::fire_on_preflight_ready() {
     if (on_preflight_ready_cb_) {
         auto cb = std::move(on_preflight_ready_cb_);
         on_preflight_ready_cb_ = nullptr;
+        // Covered by a screen that opened by itself, a printer fault above all: nothing
+        // starts behind it. The user taps Print again once it is dealt with.
+        if (helix::nav::is_open(overlay_root_) && !helix::nav::is_on_top(overlay_root_)) {
+            spdlog::warn("[DetailView] Deferred print start dropped: another screen is on top");
+            NOTIFY_WARNING(lv_tr("The print was not started: another screen opened first"));
+            return;
+        }
         cb();
     }
 }
