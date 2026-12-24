@@ -292,6 +292,7 @@ helix::coach::PrintParams FirstLayerCoachOverlay::build_params() const {
     p.nozzle_temp = m.nozzle;
     p.bed_temp = m.bed;
     auto& state = get_printer_state();
+    p.heated_bed = state.get_discovery().has_heater_bed();
     p.heater = state.temperature_state().active_extruder_name();
     if (p.heater.empty()) {
         p.heater = "extruder";

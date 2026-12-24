@@ -1445,7 +1445,7 @@
   ["ams_slot_unload_hint", false],
   ["ams_system_name", false],
   ["auto from brand + name", true],
-  ["batch_filament_title_text", false],
+  ["head_picker_title_text", false],
   ["bed_drying_chamber_text", false],
   ["bed_drying_text", false],
   ["bed_mesh_calibrate_name", false],

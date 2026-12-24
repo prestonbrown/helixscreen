@@ -24,6 +24,8 @@ inline constexpr const char* kPaTowerFile = "helix_pa_tuning.gcode";
 inline constexpr const char* kFirmwarePaTowerPrintName = "PA tower";
 /// The prefix of every file the First-Layer Coach uploads.
 inline constexpr const char* kFirstLayerCoachFilePrefix = "helix_first_layer_coach";
+/// The prefix of the file the skew calibration uploads.
+inline constexpr const char* kSkewRingFilePrefix = "helix_skew_ring";
 
 /// Whether @p filename is a test print one of the tuners prints. The tuner
 /// shows that print's end itself, so the ordinary completion alert stays out of
@@ -93,6 +95,8 @@ std::optional<PrintArea> printable_area(const AreaSources& src);
 struct MachineSetup {
     int nozzle_temp = 210;
     int bed_temp = 60;
+    /// Waiting for the heat of a bed the printer does not have stops the job.
+    bool heated_bed = true;
     /// Tool to select before printing; -1 prints with whatever is mounted.
     /// Only a printer with several physical extruders gets one: an AMS lane
     /// is not a tool to mount here.
@@ -105,6 +109,9 @@ struct MachineSetup {
     MachineMacros macros;
     std::string material;
 };
+
+/// The part fan a test print runs at: an enclosure material warps under a full one.
+[[nodiscard]] int fan_percent_for(const std::string& material);
 
 /// The lines that ready the machine for a test print: heat, home or run the
 /// start macro, wait for temperature, mount the head. A generated test print

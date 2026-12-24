@@ -78,7 +78,7 @@ void open_chamber_dryer() {
 }
 
 void open_bed_drying() {
-    ui::BedDryingModal::show_owned();
+    ui::BedDryingOverlay::show_owned();
 }
 
 void open_fan_control() {
@@ -98,7 +98,7 @@ void open_retraction() {
 }
 
 void open_job_queue() {
-    open_job_queue_modal();
+    open_job_queue_panel();
 }
 
 void open_system_settings() {
@@ -235,7 +235,7 @@ constexpr std::array<CapChipSpec, kCapChipCount> kSpecs = {{
      open_temp_graph_chamber},
     {C::BedDrying, "pm_chip_bed_drying", "pm_chip_text_bed_drying", TR_NOOP("Bed Drying"),
      TR_NOOP("The heated bed and enclosure can dry spools placed on the bed. Start a cycle from "
-             "the bed drying dialog."),
+             "the bed drying screen."),
      open_bed_drying},
     {C::Fans, "pm_chip_fans", "pm_chip_text_fans", TR_NOOP("Fans"),
      TR_NOOP("Fans besides the part cooling fan. Control them on the Fans screen."),

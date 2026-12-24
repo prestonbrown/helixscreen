@@ -325,8 +325,8 @@ void open_source(const helix::DryerTap& tap) {
     case helix::DryerTapTarget::ChamberModal:
         helix::ui::ChamberDryerModal::show_owned();
         break;
-    case helix::DryerTapTarget::BedModal:
-        helix::ui::BedDryingModal::show_owned();
+    case helix::DryerTapTarget::BedPanel:
+        helix::ui::BedDryingOverlay::show_owned();
         break;
     case helix::DryerTapTarget::None:
         break;

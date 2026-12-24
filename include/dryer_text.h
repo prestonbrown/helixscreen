@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // The words every drying surface uses for a preset and a running cycle: the AMS
-// dryer page, the chamber dryer row and modal, the bed-drying modal. One source,
+// dryer page, the chamber dryer row and modal, the bed-drying panel. One source,
 // so a preset or a countdown reads the same wherever it appears.
 
 #pragma once

@@ -2,12 +2,12 @@
 
 #include "ui_panel_calibration_tool_offset.h"
 
-#include "ui_batch_filament_modal.h"
 #include "ui_calibration_holds.h"
 #include "ui_callback_helpers.h"
 #include "ui_emergency_stop.h"
 #include "ui_error_reporting.h"
 #include "ui_guided_device_flow.h"
+#include "ui_head_picker_overlay.h"
 #include "ui_modal.h"
 #include "ui_nav.h"
 
@@ -863,7 +863,7 @@ void open_tool_offset_cal_panel(lv_obj_t* parent_screen) {
         AmsBackend* backend = AmsState::instance().get_backend();
         if (procedure.subset_heads > 0 && backend &&
             !read_filament_head_view(backend, get_printer_state()).heads.empty()) {
-            BatchFilamentModal::show_owned(
+            HeadPickerOverlay::show_owned(
                 HeadPickOp::CalibrateOffsets, [procedure](const std::vector<HeadPickRow>& chosen) {
                     std::vector<int> heads;
                     heads.reserve(chosen.size());

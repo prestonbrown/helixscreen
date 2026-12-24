@@ -12,7 +12,7 @@
 #include "macro_executor.h"
 #include "macro_param_cache.h"
 #include "macro_param_defaults.h"
-#include "macro_param_modal.h"
+#include "macro_param_overlay.h"
 #include "print_lifecycle_state.h"
 #include "printer_discovery.h"
 #include "printer_print_state.h"
@@ -44,7 +44,7 @@ void execute(IMoonrakerAPI* api, const std::string& name, const MacroParamResult
     execute_macro_gcode(api, name, params, log_tag.c_str(), get_printer_state().get_discovery());
 }
 
-// Reached after the dangerous-macro dialog, or from a run headed for the parameter modal,
+// Reached after the dangerous-macro dialog, or from a run headed for the parameter panel,
 // so it never asks "Run X?": the control's setting and the Safety toggle do not apply
 // here, and the decision weighs parameters alone.
 void run_macro_after_confirm(MacroExecCtx ctx) {
@@ -68,11 +68,11 @@ void run_macro_after_confirm(MacroExecCtx ctx) {
     auto on_result = [api = ctx.api, name = ctx.macro_name, log_tag = ctx.log_tag](
                          const MacroParamResult& result) { execute(api, name, result, log_tag); };
     if (decision.action == MacroRunAction::Prompt) {
-        get_macro_param_modal().show_for_macro(ctx.parent_screen, ctx.macro_name, cached.params,
-                                               std::move(on_result), decision.params);
+        get_macro_param_overlay().show_for_macro(ctx.parent_screen, ctx.macro_name, cached.params,
+                                                 std::move(on_result), decision.params);
     } else {
-        get_macro_param_modal().show_for_unknown_params(ctx.parent_screen, ctx.macro_name,
-                                                        std::move(on_result), decision.params);
+        get_macro_param_overlay().show_for_unknown_params(ctx.parent_screen, ctx.macro_name,
+                                                          std::move(on_result), decision.params);
     }
 }
 
@@ -96,7 +96,7 @@ void run_home_macro_from(IMoonrakerAPI* api, const HomeMacroRun& run, bool held_
     auto cached = MacroParamCache::instance().get(macro_name);
 
     // Saved defaults: with confirmation off the control runs the macro outright, so it
-    // sends the saved values; with it on, ask must also be on for the param modal.
+    // sends the saved values; with it on, ask must also be on for the param panel.
     const MacroParamDefaultRecord defaults = MacroParamDefaults::instance().get(macro_name);
 
     MacroRunRequest req;
@@ -149,7 +149,7 @@ void run_home_macro_from(IMoonrakerAPI* api, const HomeMacroRun& run, bool held_
     }
 
     // One tap runs the macro with no dialog: the control's "Require Confirmation?" opt-out
-    // suppresses the Safety confirmation as well as the parameter modal. A run
+    // suppresses the Safety confirmation as well as the parameter panel. A run
     // confirmation with no parent screen also lands here, since there is nowhere to hang
     // the dialog. Either way the saved values go with it.
     if (action == MacroRunAction::Run ||
@@ -159,7 +159,7 @@ void run_home_macro_from(IMoonrakerAPI* api, const HomeMacroRun& run, bool held_
         return;
     }
 
-    // The Settings > Safety run confirmation, for a run without a parameter modal.
+    // The Settings > Safety run confirmation, for a run without a parameter panel.
     if (action == MacroRunAction::ConfirmRun) {
         const MacroParamResult params =
             macro_param_result_from_values(cached.params, decision.params);
@@ -171,7 +171,7 @@ void run_home_macro_from(IMoonrakerAPI* api, const HomeMacroRun& run, bool held_
         return;
     }
 
-    // Parameters known or unknown: the parameter modal is itself the confirmation step.
+    // Parameters known or unknown: the parameter panel is itself the confirmation step.
     run_macro_after_confirm({macro_name, api, run.parent_screen, defaults, log_tag});
 }
 

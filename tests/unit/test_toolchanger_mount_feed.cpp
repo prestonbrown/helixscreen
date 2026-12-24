@@ -4,7 +4,7 @@
 // Filament runs on a changer that loads by mounting a head: the plan, the run and the backend.
 
 #include "ui_ams_device_operations_overlay.h"
-#include "ui_batch_filament_modal.h"
+#include "ui_head_picker_overlay.h"
 
 #include "../busy_guard_fixture.h"
 #include "../lvgl_test_fixture.h"

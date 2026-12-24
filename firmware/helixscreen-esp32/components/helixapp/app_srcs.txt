@@ -549,7 +549,7 @@ src/ui/home/favorite_macro_overlay.cpp
 src/ui/home/temp_graph_settings_overlay.cpp
 src/ui/home/tile_preview.cpp
 src/ui/modals/ui_hidden_network_modal.cpp
-src/ui/modals/macro_param_modal.cpp
+src/ui/controls/macro_param_overlay.cpp
 src/ui/modals/ui_preflight_check_modal.cpp
 src/ui/components/ui_qr_code.cpp
 src/ui/components/ui_preset_button_fit.cpp
@@ -697,7 +697,7 @@ src/ui/filament/ui_ams_recover_state_modal.cpp
 src/ui/filament/ui_ams_selector_menu.cpp
 src/ui/filament/ui_fault_path.cpp
 src/ui/components/ui_multiselect.cpp
-src/ui/filament/ui_batch_filament_modal.cpp
+src/ui/filament/ui_head_picker_overlay.cpp
 src/ui/filament/ui_ams_sidebar.cpp
 src/ui/filament/ui_ams_slot.cpp
 src/ui/filament/spool_spin.cpp
@@ -789,7 +789,7 @@ src/ui/components/ui_icon_picker.cpp
 src/ui/components/ui_info_qr_modal.cpp
 src/ui/modals/ui_wifi_setup_hint.cpp
 src/network/wifi_setup_qr.cpp
-src/ui/print/ui_job_queue_modal.cpp
+src/ui/print/ui_job_queue_overlay.cpp
 src/ui/controls/ui_jog_pad.cpp
 src/ui/ui_key_nav.cpp
 src/ui/components/ui_keyboard_manager.cpp

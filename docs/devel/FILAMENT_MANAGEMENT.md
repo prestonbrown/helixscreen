@@ -2625,7 +2625,7 @@ presented.
 |--------|------|
 | `include/filament_op_dispatch.h` | `plan_load()` / `plan_unload()`, which tier, which backend call, or which refusal. Also `unload_target_is_loaded()`. Header-only, takes plain values (`AmsSystemInfo` + `BackendCaps`), no `AmsBackend*` |
 | `include/filament_op_slot_resolver.h` | `resolve_op_button_slot()`, which slot a tool's buttons act on; `compute_op_button_gating()`, whether Load/Unload are enabled |
-| `src/ui/filament_op_router.{h,cpp}` | Tiers 2 and 3: `dispatch_filament_macro()` with its `ParamPolicy`, the shared `MacroParamModal`, and `filament_load_fallback_gcode()` / `filament_unload_fallback_gcode()` / `filament_purge_fallback_gcode()` |
+| `src/ui/filament_op_router.{h,cpp}` | Tiers 2 and 3: `dispatch_filament_macro()` with its `ParamPolicy`, the shared `MacroParamOverlay`, and `filament_load_fallback_gcode()` / `filament_unload_fallback_gcode()` / `filament_purge_fallback_gcode()` |
 | `include/filament_op_execute.h` | `execute_filament_load()` / `execute_filament_unload()` / `execute_filament_purge()` - shared EXECUTION of a plan once `plan_load()`/`plan_unload()` has picked the tier: switches over `FilamentTier`, dispatches the configured macro or falls back to raw gcode. Used by `PrintStatusWidget`, `FilamentRunoutHandler`, and `FilamentSensorWidget` |
 
 Tier 1 deliberately stays with the callers on `FilamentPanel` and `AmsOperationSidebar` - the
@@ -2648,7 +2648,7 @@ None of the five surfaces navigate away to dispatch anymore. `plan_load()` /
 `plan_unload()` answer the tier decision for all of them; `filament_op_execute.h` runs
 that decision for the three surfaces above that don't own a per-surface execution ladder.
 
-**The head picker** (`BatchFilamentModal`, `include/ui_batch_filament_modal.h`) is what the
+**The head picker** (`HeadPickerOverlay`, `include/ui_head_picker_overlay.h`) is what the
 sidebar's Load and Unload open, described in
 [§ Backend-neutral filament operations](#backend-neutral-filament-operations). It decides
 nothing: it hands the chosen heads back to the sidebar. One head takes the per-slot path
@@ -2947,11 +2947,11 @@ Two more where the surface deliberately does **not** use the plan's value:
 
 ### The lifetime hazard in tier 2
 
-`helix::get_macro_param_modal()` returns the one `MacroParamModal` every prompting surface
-shares, a `lazy_global` that lives for the printer session. `MacroParamModal` stores its
-`on_execute_` callback and **does not clear it on dismiss**; only the next `show_for_*()`
-overwrites it. A callback handed to that modal can therefore fire arbitrarily later, long
-after the object that built it is gone.
+`helix::get_macro_param_overlay()` returns the one `MacroParamOverlay` every prompting surface
+shares, a `lazy_global` that lives for the printer session. The panel covers the surface that
+asked, so the surface is deactivated before Run answers: a callback handed to it can fire after
+that surface left the screen, or after the object that built it is gone. Back and every other
+close drop the callback unanswered, and Run fires it once.
 
 | Surface | Lifetime | What tier 2 must capture |
 |---------|----------|--------------------------|
@@ -2960,8 +2960,8 @@ after the object that built it is gone.
 | `FilamentRunoutHandler` | Owned by the print-status panel | Uses `ParamPolicy::Suppress`, so `run` fires synchronously inside `dispatch_filament_macro()` and is never retained |
 
 `ParamPolicy::Suppress` is not only a lifetime dodge: it is required for any surface that
-already owns a dialog. A `MacroParamModal` raised from the runout dialog would stack on top of
-a live modal whose observers keep firing underneath it.
+already owns a dialog. A `MacroParamOverlay` raised from the runout dialog would open behind
+the live dialog, which stays on top of every panel.
 
 `dispatch_filament_macro()` returns **true when a prompt was raised**, which is exactly the
 "your callback outlived this call" signal. `false` means `run` already executed, before the

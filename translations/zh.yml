@@ -86,6 +86,7 @@ translations:
   'Printing label on {}...': '正在 {} 上打印标签...'
   'Save LED macros from a browser?': '保存来自浏览器的 LED 宏？'
   'Spool {}': '料盘 {}'
+  That job is no longer in the queue.: '该任务已不在队列中。'
   'The dryer''s spools could not be saved': '无法保存烘干机的料盘'
   The printer did not say how to pick up this toolhead yet. Try again once its filament system has finished connecting.: 打印机尚未告知如何切换到此打印头。请在其耗材系统完成连接后重试。
   'This address is not one the printer can use. Enter an IP address or a host name.': '打印机无法使用此地址。请输入 IP 地址或主机名。'
@@ -262,6 +263,8 @@ translations:
   A light knock with a knuckle teaches the toolhead's own ringing, so it is never read as a belt. Skip it if you like.: '用指关节轻敲一下，可让系统记住工具头自身的振动，避免被误判为皮带。也可以跳过。'
   A load was asked for while the toolhead holds filament the Box has no record of.: 请求了加载，但工具头内有料盒没有记录的耗材。
   A lower, B upper: "A 下,B 上"
+  ? "A macro already sets a skew of its own. Remove that line, then try again.\n\n{}"
+  : "已有宏设置了自己的偏斜值。请删除该行，然后重试。\n\n{}"
   "A macro printed stray template text '{}': check its Jinja tags": "宏输出了多余的模板文本 '{}'：请检查其 Jinja 标签"
   A macro that wipes the nozzle. HelixScreen can run it before a print from the pre-print options.: '用于擦拭喷嘴的宏。HelixScreen 可在打印前通过打印前选项运行它。'
   ? A material preset sets the bed and chamber along with the nozzle; off, it heats only the nozzle. A preheat macro that handles heating sets whatever heaters it sets
@@ -293,10 +296,12 @@ translations:
   A print is running on this gate. HelixScreen cleared its own copy; clear it again once the print finishes.: 此通道正在打印中。HelixScreen 已清除本地副本；打印结束后请再次清空。
   A print is running. Apply the result after it ends.: 正在打印。请在打印结束后应用结果。
   A print is running. Restart Klipper after it ends.: "正在打印。结束后请重启 Klipper。"
+  A print is running. Try again when it ends.: '正在打印。请在结束后重试。'
   A print started: '打印已开始'
   A print started while spools are marked as on the bed. If they are still there, stop the printer now with the E-stop.: "在料盘仍标记为放在热床上时开始了打印。如果料盘还在，请立即用紧急停止停下打印机。"
   A print started, so the calibration did not start.: "打印已开始，因此未启动校准。"
   A print started.: '打印已开始。'
+  A print that reaches such a corner stops with an error.: '打印到达这样的角落时会报错停止。'
   A print took the printer.: "打印任务接管了打印机。"
   A required setting is missing: 缺少必需的设置
   A restart is already in progress: 重启正在进行中
@@ -376,6 +381,7 @@ translations:
   Aborting...: 正在中止...
   About: 关于
   About right: 大致合适
+  About {:.0f} mm: '约 {:.0f} mm'
   About {} min. You are needed for the first {} min.: '约 {} 分钟。前 {} 分钟需要您参与。'
   Above target: 高于目标
   Accel to Decel: 加速到减速
@@ -425,6 +431,7 @@ translations:
   Add the test tower to the config?: "将测试塔添加到配置？"
   Add to Mainsail/Fluidd Webcams: '添加到 Mainsail/Fluidd 摄像头'
   Add to Queue: 添加到队列
+  'Add to printer.cfg:': '添加到 printer.cfg：'
   Added: 已添加
   Added to Spoolman: 已添加到 Spoolman
   'Added to Spoolman as #{}': '已添加到 Spoolman，编号 #{}'
@@ -487,6 +494,7 @@ translations:
   Already accurate: '已经准确'
   Already connecting — wait a moment and try again: 正在连接中 — 请稍候再试
   Already mounted: '已装上'
+  Already saved: '已保存'
   Also keep this mesh for {}. Its prints that do not mesh load it at the start.: "也为 {} 保存这个网格吗？其不做网格的打印会在开始时加载它。"
   Also measure part-fan cooling: 同时测量零件风扇的冷却
   "Also waiting to be saved: {}. Save and Discard include them.": "另有待保存项：{}。保存和丢弃都会包含它们。"
@@ -525,6 +533,7 @@ translations:
   Animations: 动画
   Anonymous data to help improve HelixScreen: 匿名数据以帮助改进 HelixScreen
   Anonymous usage statistics: 匿名使用统计
+  Another change is still being saved. Try again in a moment.: '另一项更改仍在保存中。请稍后再试。'
   Another client has been running a command for {} — try again when it finishes: '另一个客户端已运行命令 {} — 请在其完成后重试'
   Another config change is still being applied.: "另一项配置更改仍在应用中。"
   Another extruder found. Is it a tool?: '发现另一个挤出机。它是工具吗？'
@@ -942,6 +951,7 @@ translations:
   Calibration may still be running — response timed out: '校准可能仍在运行 — 响应超时'
   Calibration move may still be running — printer connection was interrupted: '校准移动可能仍在运行 — 打印机连接已中断'
   Calibration request not valid: '校准请求无效'
+  Calibration results are waiting to be saved, and a restart would drop them. Run SAVE_CONFIG, then try again.: '有校准结果等待保存，重启会丢失它们。请运行 SAVE_CONFIG，然后重试。'
   Calibration results are waiting to be saved; saving this restarts Klipper.: "校准结果正等待保存;保存会重启 Klipper。"
   Calibration runs at {}, about {} min: 在 {} 下校准，约 {} 分钟
   Calibration saved: 校准已保存
@@ -952,6 +962,7 @@ translations:
   Calibration succeeded. The frequency chart is only available when HelixScreen runs on the printer.: 校准成功。频率图表仅在 HelixScreen 运行于打印机上时可用。
   Calibration timed out. Please try again.: 校准超时。请重试。
   Calibration, LED, and system configuration: '校准、LED 与系统配置'
+  Caliper reading: '卡尺读数'
   Cam: 摄像
   Camera: 摄像头
   Camera checks the bed is empty before each print: '每次打印前用摄像头检查热床是否为空'
@@ -999,6 +1010,7 @@ translations:
   'Cannot start print: printer is {}': '无法开始打印: 打印机状态为 {}'
   'Cannot start {}: the file could not be checked yet for the steps you turned off. Try again in a moment.': '无法启动 {}：尚未能针对您关闭的步骤检查该文件。请稍后再试。'
   Cannot save offsets while printing: 打印时无法保存偏移
+  Cannot tell from these readings.: '无法根据这些读数判断。'
   Cannot unload while a print is active: 打印时无法卸载
   'Capabilities: ': '功能: '
   Carriage empty: 未装载打印头
@@ -1061,6 +1073,7 @@ translations:
   Check back around {}. The screen shows if it needs you.: 请在 {} 左右回来。需要您时屏幕会提示。
   Check both belts for wear and frayed edges.: "检查两条皮带是否磨损或边缘起毛。"
   Check each fan spins freely.: "检查每个风扇是否转动顺畅。"
+  Check every change: '检查每项更改'
   Check every dock: 检查每个停靠位
   Check extruder temperature and try again. Manual removal may be required.: 请检查挤出机温度后重试。可能需要手动取出。
   Check failed: 检查失败
@@ -1201,6 +1214,7 @@ translations:
   Clean the nozzle, then resume.: '请清洁喷嘴，然后恢复。'
   Clean the nozzle, tighten the probe mount, lower the probing speed, or allow more retries (samples_tolerance_retries).: 请清洁喷嘴、拧紧探针支架、降低探测速度，或允许更多重试次数（samples_tolerance_retries）。
   Clean the plate and run a new bed mesh, or let ZMOD measure before each print (SAVE_ZMOD_DATA MESH_TEST).: 请清洁打印板并重新生成热床网格，或让 ZMOD 在每次打印前测量（SAVE_ZMOD_DATA MESH_TEST）。
+  Clean the plate and the nozzle tip first. Clear the bed.: '请先清洁打印板和喷嘴尖端。清空热床。'
   Clean the pogo pins on the toolhead and the carriage, seat the toolhead again, then retry.: '请清洁工具头和滑架上的弹簧针，重新安装工具头，然后重试。'
   Clean up: '清理'
   Clean {}: 清洁{}
@@ -1233,6 +1247,8 @@ translations:
   Clear the bed and the nozzle, then try again.: 请清理热床和喷嘴，然后重试。
   "Clear the bed first.": "请先清空热床。"
   'Clear the bed. Stay at the printer and watch each strip as it prints: you can back off at any moment.': 清空打印床。请守在打印机旁，观看每条测试条的打印：随时可以后退。
+  Clear the bed. The print takes about an hour and a half.: '请清空热床。打印约需一个半小时。'
+  Clear the bed. The print takes about an hour and a half. Its readings replace the ones typed so far.: '请清空热床。打印约需一个半小时。它的读数将替换目前已输入的读数。'
   Clear the clog in head T{1} (a cold pull works), then resume.: 请清除工具头 T{1} 的堵塞（可用冷拉），然后恢复。
   Clear the extruder?: '清空挤出机？'
   Clear the nozzle and the part, then restart the firmware.: 请清理喷嘴和模型，然后重启固件。
@@ -1405,6 +1421,7 @@ translations:
   Context: 上下文
   Continue: 继续
   Continue from where it stopped.: "从停止处继续。"
+  Continue measuring: '继续测量'
   Continue on Another Toolhead: '在另一个工具头上继续'
   Continue the earlier tuning?: "继续之前的调校？"
   Continue the print on {}? The printer moves the rest of the print to it, heats it and resumes.: '在{}上继续打印？打印机会将剩余打印转到该工具头，加热后继续。'
@@ -1563,6 +1580,7 @@ translations:
   Could not start Bluetooth discovery: 无法启动蓝牙发现
   Could not update filaments: 无法更新耗材
   Could not verify Spoolman status. Moonraker may still be restarting.: 无法验证 Spoolman 状态。Moonraker 可能仍在重启中。
+  Could not write the print file.: '无法写入打印文件。'
   "Couldn't add the spool.": "无法添加料盘。"
   "Couldn't add the spool. Nothing changed on this printer.": "无法添加料盘。此打印机未发生任何更改。"
   "Couldn't archive the spool": "无法归档料盘"
@@ -1705,6 +1723,7 @@ translations:
   Device name is required: 设备名称为必填项
   'Device: ': '设备: '
   Devices: 设备
+  Did the ring come out flat and in one piece?: '圆环是否打印平整且完整？'
   Different Spool: 更换料盘
   Different color: '颜色不同'
   Different filament?: 耗材不同？
@@ -1790,6 +1809,7 @@ translations:
   Draw a ripple at each touch — helps diagnose offsets: 在每次触摸时绘制涟漪 — 有助于诊断偏移
   Drive Cal: 驱动校准
   Drive blocks and trim: '驱动块和边条'
+  Drop each jaw into the slot between the tabs, and rest the beam flat on the two tall posts.: '将两个测量爪分别放入凸片之间的槽中，让尺身平放在两个高台上。'
   Drop shadow strength (0 = disabled): 阴影强度（0 = 禁用）
   Dropped when the printer restarted: '打印机重启时已丢弃'
   Dry: 烘干
@@ -1950,6 +1970,7 @@ translations:
   Enter network name: 输入网络名称
   Enter password: 输入密码
   Enter printer IP address first: 请先输入打印机 IP 地址
+  Enter reading {}: '输入读数 {}'
   Enter remaining distance: '输入剩余距离'
   Enter the IP address and port of your Spoolman server.: 输入 Spoolman 服务器的 IP 地址和端口。
   Entry: '入口'
@@ -2444,6 +2465,9 @@ translations:
   Found %zu printers: 找到 %zu 台打印机
   Found 1 printer: 找到 1 台打印机
   Found {} at {}.: '已发现 {}，地址为 {}。'
+  Four dots do not match the others. Check there for a string or a blob, then measure them again, outside and inside.: '四点处与其他位置不符。请检查该处是否有拉丝或熔块，然后重新测量外侧和内侧。'
+  Four dots, inside: '四点，内侧'
+  Four dots, outside: '四点，外侧'
   Frame: '框架'
   Framerate: 帧率
   Free space unknown: '可用空间未知'
@@ -2795,6 +2819,7 @@ translations:
   Hyperlapse: 超延时
   Hyperlapse takes a frame on a timer. No slicer setup, but the head shows up wherever it is.: '超延时按固定时间间隔拍摄。无需设置切片软件，但工具头会出现在当时所在的位置。'
   Hyperspace: 超空间
+  I have a ring: '我已有圆环'
   I understand: 我已了解
 
   ID (optional): ID（可选）
@@ -2959,6 +2984,7 @@ translations:
   Its filament is a different color.: '其耗材颜色不同。'
   Its filament record cannot be copied: '无法复制其耗材记录'
   Its home tile: '其主页磁贴'
+  Its two sizes are printed beside the letter F.: '它的两个尺寸打印在字母 F 旁边。'
   Jammed: 堵塞
   Jammed at the Toolhead: 工具头处堵塞
   Job Queue: 任务队列
@@ -3054,10 +3080,14 @@ translations:
   Klipper ready: Klipper就绪
   'Klipper reported an error: {}': "Klipper 报告了错误:{}"
   Klipper reserves 'default' for new calibrations. Choose another name.: "Klipper 将 'default' 保留用于新的校准。请选择其他名称。"
+  Klipper restarted without skew correction.: 'Klipper 已重启，未启用偏斜校正。'
+  Klipper restarted. Prints now run with skew correction.: 'Klipper 已重启。现在打印会应用偏斜校正。'
   Klipper restarting - macros activating: '正在重启 Klipper - 正在启用宏'
   Klipper restarting...: "Klipper 重启中..."
   Klipper restarts before calibrating.: '校准前 Klipper 将重启。'
+  Klipper restarts once.: 'Klipper 会重启一次。'
   Klipper restarts, about 20 s: Klipper 重启，约 20 秒
+  Klipper restarts. This takes a moment.: 'Klipper 正在重启，请稍候。'
   Klipper shut down: Klipper已关闭
   Klipper stopped during the calibration, so the remaining steps did not run.: "校准期间 Klipper 已停止，因此其余步骤没有运行。"
   ? Klipper stopped reporting progress. Its analysis can run out of memory on small printers and leave Klipper stuck, where a firmware restart cannot reach it. Power-cycle the printer (or restart Klipper over SSH), then try again.
@@ -3122,6 +3152,7 @@ translations:
   Last measured: '上次测量'
   Last print canceled: 上次打印已取消
   Last print failed: 上次打印失败
+  'Last result, {}: {}': '上次结果，{}：{}'
   Last run {}: "上次运行 {}"
   Last seen {}: '最后在线 {}'
   Last strip: 最后一条
@@ -3188,14 +3219,17 @@ translations:
   'Length:': 长度：
   Less ramming, or a higher band: '减少填充或抬高区间'
   Let a browser tap and drag on this screen: '允许浏览器在此屏幕上点击和拖动'
+  Let the ring cool: '让圆环冷却'
   Let's take a quick tour so you can find things fast.: 让我们快速浏览一下，帮助您快速找到所需内容。
   Lets the printer's tensioners set the belts: "由打印机的张紧器设置皮带"
+  Letters and dots: '字母与圆点'
   Level: 级别
   Level the bed with the manual leveling procedure.: '请按手动调平流程调平热床。'
   Leveling Gantry...: 正在调平龙门...
   Leveling made things worse: 调平后情况更糟
   Leveling the bed: '正在调平热床'
   Library: 库
+  Lift the caliper off between readings.: '每次读数之间请取下卡尺。'
   Lifting the nozzle clear of the print: 正在将喷嘴抬离打印件
   Light: 浅色
   Light Mode: 浅色模式
@@ -3476,6 +3510,7 @@ translations:
   : 从热床开始测量高度。边角干净、没有多余也没有缺口的位置对应正确的K值。每一行是一个高度范围,以及打印时打印机报告的K值。
   Measure what remains: '测量剩余部分'
   Measure your own: '自行测量'
+  Measure {} of {}: '第 {} 次测量，共 {} 次'
   Measured: '实测'
   Measured (shaper off): 实测（关闭整形）
   Measured by the HelixPrint plugin: '由 HelixPrint 插件测量'
@@ -3483,6 +3518,7 @@ translations:
   Measured from the printer's file list: '根据打印机文件列表测量'
   Measured offsets, read-only: 已测量的偏移，只读
   Measured pressure advance: '测得的压力提前'
+  'Measured skew: {}': '测得偏斜：{}'
   Measured {} · reduces ringing and ghosting: 测量于 {} · 减少振纹和重影
   Measurement incomplete. Try again.: 测量未完成。请重试。
   Measures each line itself, repeating until the readings agree: 自动测量每条线，重复直到读数一致
@@ -3491,6 +3527,7 @@ translations:
   Measures vibration for input shaping. Run resonance tests on the Input Shaper screen.: '测量振动以进行输入整形。在输入整形器界面运行共振测试。'
   Measuring: '测量中'
   Measuring accelerometer noise...: '正在测量加速度计噪声...'
+  'Measuring again. Before: {}': '重新测量。之前：{}'
   Measuring vibrations... {}%: '正在测量振动... {}%'
   Measuring wheel error: 计量轮错误
   Measuring {}: "正在测量 {}"
@@ -3702,6 +3739,7 @@ translations:
   No backup: "无备用"
   No buffer data available: 无可用缓冲器数据
   No camera — use USB barcode scanner: 无摄像头 — 请使用 USB 条码扫描器
+  No cancel macro was found. Add these lines yourself.: '未找到取消宏。请自行添加以下行。'
   No chamber temperature sensor detected: '未检测到腔体温度传感器'
   No changes to revert: 没有可撤销的更改
   No clear peak in this zone: "此区间没有明显的峰"
@@ -3711,6 +3749,7 @@ translations:
   No default gateway found: "未找到默认网关"
   No dryer available. Store filament in a sealed dry box with desiccant for best results.: 无可用烘干机。建议将耗材存放在带干燥剂的密封干燥箱中。
   No effects available: 无可用特效
+  No end macro was found. Add these lines yourself.: '未找到结束宏。请自行添加以下行。'
   No events queued: 无排队事件
   No extruder heater found. Check [extruder] in printer.cfg: '未找到挤出机加热器。请检查 printer.cfg 中的 [extruder]'
   No fans detected: 未检测到风扇
@@ -3773,9 +3812,12 @@ translations:
   No profiles available: 无可用配置
   No reader found: '未找到读卡器'
   No reply from the gateway or the internet: "网关和互联网均无响应"
+  No ring fits this bed.: '没有适合此热床的圆环。'
+  No room to write the print file.: '没有空间写入打印文件。'
   No sensor fitted for this distance: "未安装此距离的传感器"
   No sensors detected: 未检测到传感器
   No shared peaks: "无共同峰值"
+  No skew found.: '未发现偏斜。'
   No slot currently matches.: '当前没有匹配的槽位。'
   No speed shook the printer clearly more than the rest.: '没有哪个速度使打印机的抖动明显强于其他速度。'
   No speed stood out: '没有突出的速度'
@@ -3787,6 +3829,7 @@ translations:
   No spools placed: 未放置料盘
 
   No spools to show. Add it as a new spool below.: '没有可显示的料盘。请在下方添加为新料盘。'
+  No start macro was found. Add these lines yourself.: '未找到开始宏。请自行添加以下行。'
   No step finished: "没有步骤完成"
   No tape detected in printer: 打印机中未检测到标签带
   No target printer configured: 未配置目标打印机
@@ -3839,6 +3882,7 @@ translations:
   Not available now: 当前不可用
   Not calibrated: 未校准
   Not checked yet: '尚未检查'
+  Not close to {:.0f} mm. Check it and zero the caliper.: '与 {:.0f} mm 相差较大。请检查并将卡尺归零。'
   Not compared yet: 尚未比较
   Not configured: 未配置
   Not connected: 未连接
@@ -3862,9 +3906,11 @@ translations:
   Not now: 暂不
   Not sure: 不确定
   Not turned: '未转动'
+  Not removed: '未移除'
   Not run: '未运行'
   'Choose a material to save this.': '请选择材料以保存。'
   'Not saved: no material was chosen.': '未保存：未选择材料。'
+  Not saved: '未保存'
   'Not saved: a different spool is here now.': '未保存：此处现在是另一个料盘。'
   'Not saved: the printer changed.': '未保存：打印机已更改。'
   'Not saved: {} is still saving. Try again.': '未保存：{} 仍在保存。请重试。'
@@ -3888,6 +3934,7 @@ translations:
   Nothing starred yet. Tap the star on a filament to add it here.: '还没有收藏。点击耗材行的星标即可收藏到这里。'
   Nothing to clean up: '没有可清理的内容'
   Nothing to remap: 没有需要重映射的内容
+  Nothing to remove: '没有可移除的内容'
   Nothing to save: "没有可保存的内容"
   Nothing to save.: '没有需要保存的内容。'
   Nothing to save. Each step says why.: "没有可保存的内容。每个步骤都会说明原因。"
@@ -3902,6 +3949,7 @@ translations:
   'Which lane is in the toolhead?': '哪个料道在打印头里？'
   'Choose which lane is in the toolhead to unload it': '请选择打印头里的料道以卸载'
   "Nothing waits to be saved.": "没有待保存的内容。"
+  Nothing was changed: '未做任何更改'
   Nothing was changed.: '未做任何更改。'
   Nothing was changed. Temperature and material are kept, so a retry is one tap.: '没有更改任何内容。温度和材料保持不变，重试只需轻点一下。'
   Nothing was saved: 未保存任何内容
@@ -3996,6 +4044,9 @@ translations:
   'On:': '开:'
   ? Once a day, deletes print copies older than a week and logs older than a month. Your files, photos and timelapse videos are kept.
   : '每天一次，删除超过一周的打印副本和超过一个月的日志。您的文件、照片和延时摄影视频会保留。'
+  One dot does not match the others. Check there for a string or a blob, then measure it again, outside and inside.: '一点处与其他位置不符。请检查该处是否有拉丝或熔块，然后重新测量外侧和内侧。'
+  One dot, inside: '一点，内侧'
+  One dot, outside: '一点，外侧'
   One filament-only move of {1} mm is longer than the {2} mm the printer allows (max_extrude_only_distance).: 单次纯耗材移动 {1} mm 超过了打印机允许的 {2} mm（max_extrude_only_distance）。
   One save for everything. Klipper may restart.: '一次保存全部内容。Klipper 可能会重启。'
   One tap runs this macro. Dangerous macros still ask.: '单击即可运行此宏。危险宏仍会询问。'
@@ -4043,6 +4094,7 @@ translations:
   Options: 选项
   Or Enter Manually: 或手动输入
   Or instead of turning the others: 或者，无需转动其他螺丝
+  'OrcaSlicer filament shrinkage: {}': 'OrcaSlicer 耗材收缩率：{}'
   Orifice diameter of the nozzle fitted to this head: "此工具头所装喷嘴的直径"
   Original: '原始'
   Original file location unknown: 原始文件位置未知
@@ -4056,6 +4108,8 @@ translations:
   Output Mode: 输出模式
   Output Pin: 输出引脚
   Outside the usual {:.2f}-{:.2f} for a {} extruder. Worth measuring again before trusting it.: '超出常见范围（{:.2f}-{:.2f}，{} 挤出机）。建议再次测量后再采用。'
+  Outsides print large, insides small.: '外尺寸偏大，内尺寸偏小。'
+  Outsides print small, insides large.: '外尺寸偏小，内尺寸偏大。'
   'Over {}: prints at {}.': "超过 {}:以 {} 打印。"
   Over-temperature: '过温'
   Overheating: 过热
@@ -4291,6 +4345,7 @@ translations:
   Preparing: 准备中
   Preparing Print: 准备打印
   Preparing Print...: 正在准备打印...
+  Preparing the print: '正在准备打印'
   Preparing the printer: 正在准备打印机
   Preparing to Print...: 正在准备打印...
   Preparing to clean...: 正在准备清洁...
@@ -4358,6 +4413,7 @@ translations:
   Print Tower: "打印测试塔"
   Print Tuning: 打印调优
   Print Was Terminated: 打印已终止
+  Print a flat ring and measure it with a caliper. It shows your printer's skew and your filament's shrinkage.: '打印一个平整圆环并用卡尺测量。可得出打印机的偏斜和耗材的收缩率。'
   Print a test tower and tune K by eye: 打印测试塔并目测调整K值
   Print completed: 打印完成
   Print copies: '打印副本'
@@ -4374,6 +4430,7 @@ translations:
   Print file could not be read: '无法读取打印文件'
   Print history will show the rewritten name: 打印历史将显示改写后的名称
   Print issue detected: 检测到打印问题
+  Print it again: '再次打印'
   Print jobs waiting to run: 等待执行的打印任务
   Print paused: 打印已暂停
   Print photos: '打印照片'
@@ -4385,6 +4442,9 @@ translations:
   'Print setup failed: internal error': '打印准备失败: 内部错误'
   Print status: 打印状态
   Print the first-layer test?: 打印首层测试？
+  Print the ring: '打印圆环'
+  Print the ring again?: '再次打印圆环？'
+  Print the ring?: '打印圆环？'
   Print the test tower?: 打印测试塔?
   Print timed out waiting for completion: 等待打印完成超时
   'Printed %d time': '已打印 %d 次'
@@ -4452,6 +4512,7 @@ translations:
   Printing label...: 正在打印标签...
   Printing now: 正在打印
   Printing test label...: 正在打印测试标签...
+  Printing the ring: '正在打印圆环'
   Printing with the wrong material can cause clogs, poor adhesion, or failed prints.: 使用错误的耗材打印可能导致堵塞、附着力差或打印失败。
   Printing, paused, idle or offline at a glance: '一眼看出打印中、已暂停、空闲或离线'
   'Printing: start after this job': '打印中：本次打印完成后开始'
@@ -4620,7 +4681,9 @@ translations:
   Reaches {:g} mm from the center, past this printer's {:g} mm radius.: '距中心 {:g} mm，超出此打印机 {:g} mm 的半径。'
   'Reader error: {}': '读卡器错误：{}'
   Reading a slot's RFID tag moves filament, and the toolhead is still loaded.: 读取槽位的 RFID 标签需要移动耗材，而工具头仍处于加载状态。
+  Reading the config: '正在读取配置'
   Reading the current settings...: '正在读取当前设置...'
+  Reading {}: '读数 {}'
   Readings don't repeat: "读数无法重复"
   Readings from extra temperature sensors: 额外温度传感器的读数
   Ready: 就绪
@@ -4704,8 +4767,10 @@ translations:
   Remove HelixScreen's include lines from printer.cfg; a resume then uses the printer's default mesh profile: 从 printer.cfg 中移除 HelixScreen 的 include 行；恢复时将使用打印机的默认网格配置
   Remove PIN: 移除 PIN
   Remove Spoolman?: 移除 Spoolman？
+  Remove and restart: '移除并重启'
   Remove any loose part and clear the nozzle, then resume. For false alarms, raise the limit with NOZZLE_CONTROL WEIGHT=.: 请移除松脱的部件并清理喷嘴，然后恢复。如果是误报，请用 NOZZLE_CONTROL WEIGHT= 调高上限。
   Remove filament: '取出耗材'
+  'Remove from printer.cfg:': '从 printer.cfg 中移除：'
   Remove or comment out '{2}' under [{1}] in the included file, then save again.: 请在被包含的文件中删除或注释掉 [{1}] 下的 '{2}'，然后重新保存。
   Remove plugin from printer: 从打印机移除插件
   Remove the PEI Sheet: 取下 PEI 板
@@ -4726,6 +4791,8 @@ translations:
   Remove whatever blocks the axis and home again before resuming.: 请移除阻挡该轴的物体，并在恢复前重新归位。
   Remove your tags for this image?: 删除此图片的标记？
   Remove your tags for this image? Its chips go back to the shipped positions.: 删除此图片的标记？标签将回到出厂位置。
+  Removed: '已移除'
+  Removing: '正在移除'
   Rename: 重命名
   Rename Fan: 重命名风扇
   Rename Mesh Profile: 重命名网格配置
@@ -4983,6 +5050,7 @@ translations:
   Safety & Alerts: 安全与警报
   Same Filament, New Spool: '相同耗材，新料盘'
   Same Height: "高度相同"
+  Same as the ring: '与圆环相同'
   Same filament: '相同耗材'
   Same part-fan change, both methods: 同一零件风扇变化，两种方法
   Same spool in {}? Tap Clear if it is a new one.: '{} 是同一个料盘吗？如果是新料盘，请点击清除。'
@@ -5041,6 +5109,7 @@ translations:
   Saved offset: "已保存偏移"
   Saved on this printer only. Spoolman is offline, so price, location, lot and notes stay here unsaved.: '仅保存在此打印机上。Spoolman 离线，因此价格、位置、批次和备注仍留在此处，尚未保存。'
   'Saved on this printer only: Spoolman is offline.': '仅保存在此打印机上：Spoolman 离线。'
+  'Saved skew: {}': '已保存的偏斜：{}'
   Saved to Spoolman, but the spool's price, location, lot and notes didn't save.: '已保存到 Spoolman，但料盘的价格、位置、批次和备注未保存。'
   Saved to crash_report.txt (QR not available): 已保存到 crash_report.txt（二维码不可用）
   Saved to printer configuration.: 已保存到打印机配置。
@@ -5286,6 +5355,7 @@ translations:
   'Share this code in Discord or support:': 请将此代码分享至 Discord 或支持渠道：
   Sheet Label Print: 标签纸打印
   Shelf A: 货架A
+  Show: '显示'
   Show Print Progress: 显示打印进度
   Show Printer Switcher: 显示打印机切换器
   Show Sections: 显示区段
@@ -5334,6 +5404,8 @@ translations:
   Single object: '单个对象'
   Single toggle macro. State is not tracked.: 单个切换宏。不跟踪状态。
   Size: 大小
+  Skew: '偏斜'
+  Skew and shrinkage: '偏斜与收缩'
   Skinny dip: '浸熔'
   Skip: 跳过
   Skip Objects...: '跳过对象...'
@@ -5511,6 +5583,7 @@ translations:
   Start on Printers: '启动时显示打印机'
   Start options for prints from other apps: '其他应用发起的打印的启动选项'
   Start over: '重新开始'
+  Start over?: '重新开始？'
   Start print anyway?: 仍要开始打印吗？
   Start the calibration again: 请重新开始校准
   Start the calibration again from the screen.: '请从屏幕重新开始校准。'
@@ -5674,6 +5747,7 @@ translations:
   TZ V6 2.0: 'TZ V6 2.0'
   Tab: 'Tab'
   Tag Parts: 标记部件
+  Take it off when it is cool. The side with the letter F is the front.: '冷却后取下。带字母 F 的一侧为正面。'
   Take the PEI sheet off the heated bed, then tap Next. The toolheads probe the bare bed.: 从热床上取下 PEI 板，然后点击下一步。工具头将直接在热床表面探测。
   Take the build plate off first: '先将打印板从热床上取下'
   Take the build plate off when the printer asks, then continue.: '打印机提示时请取下打印板，然后继续。'
@@ -5766,7 +5840,11 @@ translations:
   Text and button size. Applies after restart.: 文字和按钮大小。重启后生效。
   Thanks! Anonymous usage data helps improve HelixScreen.: 感谢！匿名使用数据有助于改进 HelixScreen。
   That file command cannot run here.: '该文件命令无法在此运行。'
+  That fits the {} mm ring. Check which ring you have.: '该数值符合 {} mm 圆环。请确认您用的是哪个圆环。'
+  That is an inside size. Use the outside jaws.: '这是内尺寸。请使用外测量爪。'
+  That is an outside size. Use the inside jaws.: '这是外尺寸。请使用内测量爪。'
   That lane is not known: '未知的耗材通道'
+  That looks like inches. Set the caliper to mm.: '读数像是英寸。请将卡尺设为 mm。'
   That print is no longer paused: '该打印已不再暂停'
   That reading jumped too far to trust. Re-measure without turning.: "这次读数跳动过大,不可信。请不转动再测量一次。"
   'That setting cannot be changed while a print is running': '打印进行中无法更改该设置'
@@ -5826,6 +5904,8 @@ translations:
   The automatic feeding setting could not be applied.: '无法应用自动送料设置。'
   ? 'The axis moved its full travel without {1} triggering: an unplugged or broken switch, a wrong pin or inverted signal, a sensorless homing threshold set too low, or a probe that did not deploy.'
   : 该轴已走完全部行程但 {1} 未触发：开关未插或损坏、引脚错误或信号反相、无传感器归位阈值设置过低，或探针未展开。
+  The back leans to the left.: '后侧向左倾斜。'
+  The back leans to the right.: '后侧向右倾斜。'
   "The bed and nozzle heat together before anything moves, so the print re-grips and the nozzle lets go of it.": "在任何移动之前，热床和喷嘴同时加热，使打印件重新附着，喷嘴脱离打印件。"
   The bed check found the plate dirty or occupied.: '热床检查发现打印板脏污或有异物。'
   The bed did not heat at the expected rate.: '热床未按预期速度升温。'
@@ -5881,7 +5961,10 @@ translations:
   : 教练需要接收打印机在每条测试条开始时发送的消息，而这台打印机的配置没有加载发送该消息的模块。请在 printer.cfg 中添加这一行，重启 Klipper 后再试：[respond]
   The colors this head was printed in: '这个工具头打印时使用的颜色'
   The colors this unit was printed in: '这台设备打印时使用的颜色'
+  The config already holds this skew. Nothing was changed.: '配置中已有此偏斜值。未做任何更改。'
+  The config could not be read from the printer. Check the connection, then try again.: '无法从打印机读取配置。请检查连接，然后重试。'
   The config has no rotation distance for this extruder.: '配置中没有此挤出机的旋转距离。'
+  The config holds no skew saved from here.: '配置中没有从此处保存的偏斜值。'
   ? The configuration includes or opens a file that is not there, often the include line a removed plugin left behind. Klipper's message names the file.
   : 配置包含或打开了一个不存在的文件，通常是已移除插件留下的 include 行。Klipper 的消息中注明了该文件。
   The configuration names pin '{1}', which board '{2}' does not have.: 配置中指定了引脚 '{1}'，但主板 '{2}' 没有该引脚。
@@ -5894,6 +5977,7 @@ translations:
   The cooling strokes run in the blue band. It belongs inside the heatsink.: '冷却行程在蓝色区间内进行，该区间应位于散热器内部。'
   "The copy did not finish": "复制未完成"
   "The copy did not finish: {}": "复制未完成：{}"
+  'The corners do not fit. Correction needs more X travel:': '角落超出范围。校正需要更多的 X 行程：'
   The corners, from above and the side. Measure up from the plate.: "从上方和侧面观察拐角。从热床向上测量。"
   The curve draws in as the axis sweeps: '曲线随轴扫描绘制'
   The cutter blade didn't return — check for filament wrapped around the cutting mechanism: 切刀未复位。请检查切刀机构上是否缠绕耗材
@@ -5940,6 +6024,7 @@ translations:
   The filament stopped moving on its way to the head.: '耗材在送往工具头的途中停止移动。'
   The filament system didn't start the operation. Check the console.: '耗材系统未开始该操作。请查看控制台。'
   The filament system is busy. Try again when it is idle.: '耗材系统正忙，请在空闲后重试。'
+  The filament system is not known to cope with skew correction, so nothing was saved.: '无法确认耗材系统能否配合偏斜校正，因此未保存任何内容。'
   The filament system is still busy, so the load was not sent: '耗材系统仍在忙碌，因此未发送进料'
   The filament system needs attention: '耗材系统需要处理'
   The filament system reported an error: 耗材系统报告错误
@@ -5983,7 +6068,7 @@ translations:
   : '工具头的挤出机始终未咬住耗材：多次尝试并在其间清洁喷嘴后，喷嘴处仍未检测到移动。'
   "The head's filament sensor sees no filament: the spool ran out, or the filament broke before the head.": '工具头的耗材传感器未检测到耗材：料盘已用尽，或耗材在工具头前断裂。'
   The head's nozzle sensor gives no reading, or one outside its normal range.: '工具头的喷嘴传感器无读数，或读数超出正常范围。'
-  The heated bed and enclosure can dry spools placed on the bed. Start a cycle from the bed drying dialog.: '热床和机箱可以烘干放在热床上的料盘。在热床烘干对话框中启动周期。'
+  The heated bed and enclosure can dry spools placed on the bed. Start a cycle from the bed drying screen.: '热床和机箱可以烘干放在热床上的料盘。在热床烘干界面中启动周期。'
   The heater can't be changed while the printer is waiting.: '打印机等待期间无法更改加热器。'
   The heater did not accept the printer's credentials.: '加热器不接受打印机的凭据。'
   ? The heater did not warm up as fast as expected, or its temperature stayed below the target for too long. A loose heater or thermistor, a fan blowing on the heater block or a missing silicone sock can cause it.
@@ -6099,6 +6184,7 @@ translations:
   ? The print is paused. Changing tools now moves the toolhead and swaps the filament at the nozzle. Resume the print once the change finishes.
   : 打印已暂停。现在切换工具会移动工具头并更换喷嘴处的耗材。切换完成后请恢复打印。
   The print is still stuck to the bed: 打印件仍附着在热床上
+  The print is uneven, so treat these numbers as rough.: '打印件不平整，这些数值仅供参考。'
   The print is waiting for the chamber to reach {}, but the heater is not heating.: 打印正在等待腔体达到 {}，但加热器没有加热。
   The print is waiting for the chamber, but the heater is not heating.: '打印正在等待腔体，但加热器没有加热。'
   The print may have failed: '打印可能已失败'
@@ -6131,6 +6217,7 @@ translations:
   The printer did not report its toolhead limits.: '打印机未报告其工具头限制。'
   The printer did not reset the filter: '打印机未重置滤网'
   The printer did not say whether it is printing. Try again.: '打印机未报告是否正在打印。请重试。'
+  The printer did not start the print.: '打印机未开始打印。'
   The printer did not start the tower.: "打印机未启动测试塔。"
   The printer doesn't know this material, so Endless Spool can't pair it.: '打印机不认识此材料，因此无限料盘无法为其配对。'
   The printer extrudes in a corner and repeats until the readings agree. You do not judge anything by eye.: '打印机在角落挤出并重复，直到读数一致为止。你无需用肉眼判断任何东西。'
@@ -6142,6 +6229,7 @@ translations:
   The printer has not read the CFS yet. Try again in a few seconds.: '打印机尚未读取 CFS。请几秒后重试。'
   The printer has not reported its Z offset yet, so the coach cannot tell where to start. Try again once it is connected.: 打印机尚未报告其 Z 偏移，教练无法确定起点。请在连接后重试。
   The printer has not reported its axis limits yet.: '打印机尚未报告其轴限位。'
+  The printer has not reported its bed size yet. Try again in a moment.: '打印机尚未报告热床尺寸。请稍后再试。'
   The printer has not reported its maximum velocity yet.: '打印机尚未报告其最大速度。'
   The printer has not reported whether Auto-Replenish is on: '打印机未报告自动补充是否开启'
   The printer has not restarted yet.: "打印机尚未重启。"
@@ -6219,6 +6307,9 @@ translations:
   The printer's computer fell behind: 打印机的主机处理滞后
   The printer's config could not be read, so nothing was changed.: "无法读取打印机的配置,因此未做任何更改。"
   The printer's firmware chooses where to switch on runout: 耗材用尽时切换到哪里由打印机固件自行选择
+  The readings contradict each other. Measure the four inside spots again.: '读数相互冲突。请重新测量内侧四处。'
+  The readings contradict each other. Measure the four outside spots again.: '读数相互冲突。请重新测量外侧四处。'
+  The readings typed so far are dropped.: '目前已输入的读数将被丢弃。'
   ? The remaining steps will not run. The printer finishes the command it is running first, and its heaters stay on until then.
   : "其余步骤不会运行。打印机会先完成正在运行的命令，在此之前加热器保持开启。"
   The requested position is outside the printer's bounds: '请求的位置超出打印机范围'
@@ -6226,6 +6317,13 @@ translations:
   "The result is gone: Klipper restarted before it was saved. Run the calibration again.": "结果已丢失：保存前 Klipper 已重启。请重新运行校准。"
   The results say why.: "结果会说明原因。"
   The right RFID reader in this CFS unit may need service: 此 CFS 单元的右侧 RFID 读取器可能需要维修
+  The ring is made for 1.75 mm filament.: '该圆环适用于 1.75 mm 耗材。'
+  The ring needs filament in the toolhead. Load it first.: '打印圆环需要工具头中有耗材。请先装料。'
+  The ring print failed.: '圆环打印失败。'
+  The ring print was canceled.: '圆环打印已取消。'
+  The ring prints with 0.4 and 0.6 mm nozzles only.: '圆环仅支持 0.4 和 0.6 mm 喷嘴打印。'
+  The ring turns skew correction off. If yours loads only when Klipper starts, restart Klipper afterward.: '打印圆环会关闭偏斜校正。如果您的校正仅在 Klipper 启动时加载，请在之后重启 Klipper。'
+  The ring was not printed: '圆环未打印'
   The running step stops at once and the printer restarts, which also drops the results of the steps that finished.: '正在运行的步骤会立即停止，打印机将重启，已完成步骤的结果也会丢弃。'
   The running step stops at once and the printer restarts.: 正在运行的步骤会立即停止，打印机将重启。
   The running step stops. The steps that finished keep their results.: 正在运行的步骤会停止。已完成的步骤保留其结果。
@@ -6336,12 +6434,14 @@ translations:
   ? There is not enough free memory to run this test. Klipper's analysis would run out of memory and leave the printer stuck until it is power-cycled.
   : "可用内存不足，无法运行此测试。Klipper 的分析会耗尽内存，使打印机卡住，直到断电重启。"
   Thermocouple reader fault: 热电偶读取故障
+  These differ by more than 0.10 mm. Take one more.: '两次相差超过 0.10 mm。请再测一次。'
   These readings aren't repeatable, so tuning can't be steered. Check the mechanics first.: "这些读数无法重复,因此无法引导调整。请先检查机械部分。"
   'These tools have a different filament grade loaded:': 以下工具装载的耗材等级不同：
   'These tools have incompatible materials loaded:': 这些工具加载了不兼容的材料：
   'These tools have no filament loaded:': '以下工具未加载耗材:'
   'These tools have no matching filament loaded:': 以下工具未加载匹配的耗材：
   These would explain the result. Saving restarts Klipper.: '这些可以解释该结果。保存会重启 Klipper。'
+  Third: '第三次'
   This .3mf has no sliced plate to print.: '此 .3mf 中没有可打印的已切片板。'
   This .3mf has to be converted to G-code before it can be queued. Print it from here instead.: '此 .3mf 需要先转换为 G-code 才能加入队列。请直接从这里打印。'
   The printer's tools changed. Reopen the Tool Map.: "打印机的工具已更改。请重新打开工具映射。"
@@ -6422,6 +6522,7 @@ translations:
   ? This installs the HelixScreen helper macros on the printer and adds them to printer.cfg. A print is running, so Klipper restarts after it finishes.
   : '这会在打印机上安装 HelixScreen 帮助宏并添加到 printer.cfg。当前正在打印，Klipper 将在打印结束后重启。'
   This installs the HelixScreen helper macros on the printer, adds them to printer.cfg, and restarts Klipper.: '这会在打印机上安装 HelixScreen 帮助宏，添加到 printer.cfg，并重启 Klipper。'
+  This is a lot of skew. Square the gantry first, then measure again.: '偏斜很大。请先将龙门调正，然后重新测量。'
   ? This is a shell on the machine running this screen, as the user '{}'. Commands typed here run with that user's rights and can change or break the system, including the printer's firmware.
   : '这是运行此屏幕的机器上的 Shell，以用户“{}”身份运行。在此输入的命令以该用户的权限执行，可能会更改或破坏系统，包括打印机固件。'
   'This is an emergency stop: the printer halts and Klipper restarts.': 这是紧急停止：打印机将停机并重启 Klipper。
@@ -6504,6 +6605,8 @@ translations:
   This screen goes on once the printer is back.: "打印机恢复后，此屏幕将继续。"
   This screen uses 2.4 GHz only. If your router steers devices to 5 GHz, turn that off or use a 2.4 GHz network.: 此屏幕仅使用 2.4 GHz。如果路由器将设备引导到 5 GHz，请关闭该功能或使用 2.4 GHz 网络。
   This sets the nozzle size in the printer config.: "这会在打印机配置中设置喷嘴尺寸。"
+  This skew is saved. Prints run with it.: '此偏斜值已保存。打印时会应用。'
+  This skew is too large to be real. Measure the ring again.: '此偏斜值过大，不可能属实。请重新测量圆环。'
   This slot feeds no tool: '此槽位不向任何工具供料'
   This spool ran out, so the CFS cannot pull the leftover filament back.: '此料盘已用完，CFS 无法将剩余耗材抽回。'
   This spool's details haven't loaded from Spoolman yet. Try Save again.: '此料盘的详细信息尚未从 Spoolman 加载。请再次点击保存。'
@@ -6546,6 +6649,9 @@ translations:
   : '此 {0} 似乎装有 {1}（置信度 {2}%），但当前设置为 {3}。错误的配置会应用不正确的打印前选项和预设。'
   Thorough: 全面
   Thread: '螺纹'
+  Three dots do not match the others. Check there for a string or a blob, then measure them again, outside and inside.: '三点处与其他位置不符。请检查该处是否有拉丝或熔块，然后重新测量外侧和内侧。'
+  Three dots, inside: '三点，内侧'
+  Three dots, outside: '三点，外侧'
   Three towers, one value each: "三个测试塔，各取一个值"
   Thumbnail Only: 仅缩略图
   'Thumbnail: ': '缩略图: '
@@ -6744,6 +6850,7 @@ translations:
   Turn off if the toolhead cannot lap the bed safely. Settle the belts yourself first, for example with motors-sync.: '如果工具头无法安全地绕热床移动，请关闭。请先自行磨合皮带，例如使用 motors-sync。'
   Turn off when idle: '空闲时关闭'
   Turn on the lights your light buttons control: 开启灯光按钮所控制的灯光
+  Turn the caliper over. Drop each small jaw into its slot, and rest the beam flat on the two low bars.: '将卡尺翻过来。把两个小测量爪分别放入槽中，让尺身平放在两根低条上。'
   Turn the chamber light off after the screen sleeps and back on at wake. Idle printer only.: '屏幕休眠时关闭腔室灯，唤醒时重新打开。仅限打印机空闲时。'
   Turn the extruder heater off after a load or unload finishes: 加载或卸载完成后关闭挤出机加热器
   Turn the nozzle heater off first: 请先关闭喷嘴加热器
@@ -6756,6 +6863,9 @@ translations:
   Two Tools on One Toolhead: '两个工具使用同一个工具头'
   Two belt paths: 两条皮带路径
   Two configuration sections define the same command.: '两个配置段定义了同一个命令。'
+  Two dots do not match the others. Check there for a string or a blob, then measure them again, outside and inside.: '两点处与其他位置不符。请检查该处是否有拉丝或熔块，然后重新测量外侧和内侧。'
+  Two dots, inside: '两点，内侧'
+  Two dots, outside: '两点，外侧'
   Two features use the same pin, or a pin is written in a form Klipper does not accept. Klipper's message names the pin.: 两个功能使用了同一个引脚，或引脚的写法 Klipper 不接受。Klipper 的消息中注明了该引脚。
   Type: 类型
   Type to preview input field...: 输入以预览输入框...
@@ -7004,6 +7114,7 @@ translations:
   Waiting to read the printer's configuration from Klipper.: "正在等待从 Klipper 读取打印机配置。"
   Walk away, about {} min: 可以离开，约 {} 分钟
   Wall Speed Shakes This Printer: '外墙速度会使此打印机抖动'
+  Wall offset: '壁偏移'
   Warm: 暖色
   Warm Bed: 预热热床
   Warm the bed first: 先预热热床
@@ -7015,6 +7126,7 @@ translations:
   Warnings & errors: '警告与错误'
   Watch: '监视'
   Watch and control this screen from a browser: '从浏览器查看和控制此屏幕'
+  Watch it on the print status screen. This screen comes back when it ends.: '请在打印状态界面查看。结束后会返回此界面。'
   Watch on Your Phone: '在手机上观看'
   Watch the camera during a print for failed prints: 打印期间监视摄像头以发现打印失败
   Watch which motor turns: "看看哪个电机在转动"
@@ -7049,6 +7161,7 @@ translations:
   Which macro the Close feeder button sends: “关闭送料器”按钮发送的宏
   Which macro the Open feeder button sends: “打开送料器”按钮发送的宏
   Which one is the tip?: '尖端是哪一种？'
+  Which ring do you have?: '您用的是哪个圆环？'
   While reading a tag, the filament left the inlet sensor.: 读取标签时，耗材离开了入口传感器。
   While reading a tag, the filament stalled before the sensor while still at the inlet, usually from a bent or kinked tube.: 读取标签时，耗材仍在入口处、未到传感器就停滞，通常是料管弯曲或弯折。
   White: 白色
@@ -7186,6 +7299,7 @@ translations:
   Z homes at a safe spot over the bed, so X and Y have to be homed first.: Z 在热床上方的安全位置归位，因此必须先归位 X 和 Y。
   Z homing was asked for before X and Y were homed.: 'X 和 Y 归位前就请求了 Z 归位。'
   Z is at its limit ({}mm): Z 轴已到达限位 ({}mm)
+  Z is not measured.: '不测量 Z。'
   Z jog feedrate: Z 轴移动速度
   Z motor: "Z电机"
   Z motor calibration failed: Z 电机校准失败
@@ -7226,6 +7340,7 @@ translations:
   '[{}] was found {} times in the config files printer.cfg loads, expected once': "在 printer.cfg 加载的配置文件中找到 [{}] {} 次，应只有一次"
   a newer version: '更新的版本'
   a temporary mesh profile '{}': '临时网格配置 ''{}'''
+  about 1.5 hours: '约 1.5 小时'
   about 10 min: '约 10 分钟'
   about 2 min: 约 2 分钟
   about 4 min: 约 4 分钟
@@ -7346,6 +7461,7 @@ translations:
   mm before clog: 毫米后堵料
   'mm:': 'mm:'
   needs: 需要
+  needs a caliper: '需要卡尺'
   needs a caliper and a marker: '需要卡尺和标记工具'
   needs approval: 需要批准
   needs you: '需要您参与'
@@ -7391,6 +7507,7 @@ translations:
   previous measurement: '上次测量值'
   printer default: 打印机默认
   printer.cfg: printer.cfg
+  printer.cfg could not be read. Check the config folder, then try again.: '无法读取 printer.cfg。请检查 config 文件夹，然后重试。'
   printer.cfg loads more than {} config files; [{}] was not searched for in all of them: "printer.cfg 加载了超过 {} 个配置文件；未在全部文件中查找 [{}]"
   prints: 打印次数
   pulling...: '张紧中...'
@@ -7455,6 +7572,7 @@ translations:
   was {}: "原为 {}"
   watch each strip, then judge: 观看每条测试条，然后评判
   what you turned: "你转动的量"
+  'with:': '替换为：'
   within one bin: "在一个频点内"
   wpa_supplicant is not running. WiFi features unavailable.: wpa_supplicant 未运行。WiFi 功能不可用。
   you have: 您有
@@ -7483,6 +7601,9 @@ translations:
   '{:.1f} Hz left out: far from the other plucks': '已剔除 {:.1f} Hz：与其他拨弦相差过大'
   '{:.1f} to {:.1f} mm': "{:.1f} 至 {:.1f} mm"
   '{:.1f}% slip': '打滑 {:.1f}%'
+  '{:.2f} mm above the X maximum': '超出 X 最大值 {:.2f} mm'
+  '{:.2f} mm below the X minimum': '低于 X 最小值 {:.2f} mm'
+  '{:.2f} mm per 100 mm': '每 100 mm 为 {:.2f} mm'
   '{:.2f} mm range': '范围 {:.2f} mm'
   '{} (out of range)': '{}（超出范围）'
   '{} ({})': '{}（{}）'
@@ -7511,6 +7632,9 @@ translations:
   '{} backup': "{} 的备用"
   '{} bands, {} apart. Prints a {:.0f} mm square, {:.0f} mm tall.': "{} 条带，间隔 {}。打印 {:.0f} mm 见方、高 {:.0f} mm 的塔。"
   "{} can't refill automatically": '{} 无法自动续料'
+  '{} cannot be changed from here. Add these lines yourself.': '无法在此修改 {}。请自行添加以下行。'
+  '{} cannot be changed from here. Remove the lines marked HelixScreen yourself.': '无法在此修改 {}。请自行删除标有 HelixScreen 的行。'
+  '{} cannot be changed from here. Set it by hand, then try again.': '无法在此修改 {}。请手动设置，然后重试。'
   '{} cannot be skipped: its name has characters the printer cannot be sent': '无法排除 {}：名称包含无法发送到打印机的字符'
   '{} cannot be stored on this printer.': "{} 无法保存在这台打印机上。"
   '{} changed': '{} 个已更改'
@@ -7557,6 +7681,7 @@ translations:
   '{} firmware updates are managed by its own tools.': '{} 固件更新由其自带的工具管理。'
   '{} firmware {} is available. Open Settings > System > Firmware Update to install it.': '{} 固件 {} 已可用。请打开 设置 > 系统 > 固件更新 进行安装。'
   '{} free of {}': '可用 {} / 共 {}'
+  '{} gets no line. A file sliced to call it prints without this change.': '{} 不会添加任何行。切片时调用它的文件将在没有此更改的情况下打印。'
   '{} h': '{} 小时'
   '{} h of {} h': '{} / {} 小时'
   "{} h {} min": "{} 小时 {} 分钟"
@@ -7614,6 +7739,7 @@ translations:
   '{} missing': '{} 个缺失'
   '{} mm above last time': "比上次高 {} mm"
   '{} mm below last time': "比上次低 {} mm"
+  '{} mm ring': '{} mm 圆环'
   '{} mm was extruded. Measure from the same point to the mark.': '已挤出 {} mm。从同一点测量到标记。'
   '{} more taps to {} beta features': 再点击 {} 次以{}测试功能
   '{} needs a check: INDX does not know whether it is seated on the head. Check it by hand.': "{} 需要检查：INDX 不知道它是否已安装到工具头上。请手动检查。"
@@ -7683,6 +7809,13 @@ translations:
   '{} — response timed out': '{} — 响应超时'
   '{} → {}: no filament loaded.': '{} → {}: 未加载耗材。'
   "{}'s nozzle is still heating": '{}的喷嘴仍在加热'
+  '{}, add after the line "{}":': '{}，在“{}”这一行之后添加：'
+  '{}, add as its first line:': '{}，添加为第一行：'
+  '{}, add at the end:': '{}，在最后添加：'
+  '{}, add at the start:': '{}，在开头添加：'
+  '{}, add before it starts printing:': '{}，在开始打印前添加：'
+  '{}, remove:': '{}，删除：'
+  '{}, replace:': '{}，替换：'
   '{}, {}': '{}、{}'
   '{}. Your config could not be put back: {}': "{}。无法恢复您的配置:{}"
   '{}. Your config was put back, but Klipper did not come back ready. Restart it from the printer.': "{}。您的配置已恢复,但 Klipper 未恢复就绪。请在打印机上重启它。"
@@ -7690,10 +7823,12 @@ translations:
   '{}. Your config was put back, but the restart did not go through. Restart Klipper from the printer.': "{}。您的配置已恢复,但重启未完成。请在打印机上重启 Klipper。"
   '{}. Your config was put back.': "{}。您的配置已恢复。"
   '{}/{} · needs you': "{}/{} · 需要你操作"
+  '{}: new, {}': '{}：新增，{}'
   '{}: the second change was not saved': '{}：第二次更改未保存'
   "{}: the tag names Spoolman spool #{}, which doesn't exist": '{}：标签指定的 Spoolman 料盘 #{} 不存在'
   '{}: {}': '{}: {}'
   '{}: {} at {}°C': '{}：{}，{}°C'
+  '{}: {} becomes {}': '{}：{} 改为 {}'
   '{}:{:02} elapsed': 已用时 {}:{:02}
   '{}% left': '剩余 {}%'
   '{0} is mounted. With one shared probe, calibrate with {1}. Continue with {0}?': '已安装 {0}。共用一个探针时，请用 {1} 校准。继续使用 {0}？'
@@ -7710,6 +7845,7 @@ translations:
   Remaining distance: '剩余距离'
   'Remaining weight': '剩余重量'
   'Reset to tag': '恢复标签值'
+  Save skew: '保存偏斜'
   'Save the Z-offset after the print: saving restarts Klipper.': "请在打印结束后保存 Z 偏移：保存会重启 Klipper。"
   'Save the changes to this spool?': '保存此料盘的更改？'
   'This doesn''t match the linked Spoolman spool. Update it in Spoolman, or unlink and keep it on this slot?': '与关联的 Spoolman 料盘不匹配。在 Spoolman 中更新，还是取消关联并保留在此料位？'
@@ -7729,6 +7865,7 @@ translations:
   The plugin didn't say why.: "插件未说明原因。"
   '• Below 100%: the extruder pulls less than the gear feeds.': '• 低于 100%：挤出机拉入的少于齿轮送出的。'
   • It never means the nozzle over-extrudes.: '• 这从不表示喷嘴挤出过量。'
+  ±{:.2f} mm. Too small to tell from the measuring error.: '±{:.2f} mm。数值太小，无法与测量误差区分。'
   '• Amber: the reading disagrees with where the filament should be.': '• 警告色：读数与耗材应在的位置不符。'
   '• Disabled: ignored until switched back on, and the firmware remembers it.': '• 已禁用：在重新启用前将被忽略，固件会记住此设置。'
   '• Homing: a homing move is seeking this sensor.': '• 归位：归位动作正在定位此传感器。'

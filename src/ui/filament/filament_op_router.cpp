@@ -32,16 +32,16 @@ ParamPrompter& prompter_slot() {
     return prompter;
 }
 
-void show_shared_param_modal(const std::string& macro_name, const helix::CachedMacroInfo& cached,
+void show_shared_param_panel(const std::string& macro_name, const helix::CachedMacroInfo& cached,
                              const std::map<std::string, std::string>& prefill,
                              helix::MacroExecuteCallback on_execute) {
     if (cached.knowledge == helix::MacroParamKnowledge::KNOWN_PARAMS) {
-        helix::get_macro_param_modal().show_for_macro(lv_screen_active(), macro_name, cached.params,
-                                                      std::move(on_execute), prefill);
+        helix::get_macro_param_overlay().show_for_macro(
+            lv_screen_active(), macro_name, cached.params, std::move(on_execute), prefill);
         return;
     }
-    helix::get_macro_param_modal().show_for_unknown_params(lv_screen_active(), macro_name,
-                                                           std::move(on_execute), prefill);
+    helix::get_macro_param_overlay().show_for_unknown_params(lv_screen_active(), macro_name,
+                                                             std::move(on_execute), prefill);
 }
 
 /// The request a filament dispatch of @p macro_name decides on.
@@ -132,7 +132,7 @@ bool dispatch_filament_macro(const std::string& macro_name, ParamPolicy policy, 
     if (prompter) {
         prompter(macro_name, cached, decision.params, std::move(run));
     } else {
-        show_shared_param_modal(macro_name, cached, decision.params, std::move(run));
+        show_shared_param_panel(macro_name, cached, decision.params, std::move(run));
     }
     return true;
 }

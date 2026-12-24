@@ -17,6 +17,7 @@
 #include "../test_fixtures.h"
 #include "../test_helpers/ace_backend_test_helper.h"
 #include "../test_helpers/ams_backend_openams_fixtures.h"
+#include "../test_helpers/head_picker_access.h"
 #include "../test_helpers/widget_in_tree.h"
 #include "ams_backend_ad5x_ifs.h"
 #include "ams_backend_happy_hare.h"
@@ -547,6 +548,9 @@ struct BypassLoadSidebarFixture : public XMLTestFixture {
     }
 
     ~BypassLoadSidebarFixture() override {
+        if (head_picker()) {
+            helix::test::back_out_of_head_picker();
+        }
         sidebar_.reset();
         if (panel_ && helix::test::widget_in_tree(panel_)) {
             lv_obj_delete(panel_);
@@ -565,14 +569,8 @@ struct BypassLoadSidebarFixture : public XMLTestFixture {
         return false;
     }
 
-    /// The head picker, wherever the modal stack put it.
     static lv_obj_t* head_picker() {
-        for (lv_obj_t* layer : {lv_screen_active(), lv_layer_top()}) {
-            if (lv_obj_t* modal = lv_obj_find_by_name(layer, "batch_filament_modal")) {
-                return modal;
-            }
-        }
-        return nullptr;
+        return helix::test::open_head_picker();
     }
 
     /// The Load button the sidebar shows, once its gating has caught up with the backend.

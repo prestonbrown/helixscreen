@@ -35,7 +35,7 @@ HelixScreen 1.2 is a large release: a home screen you lay out yourself, deeper f
 - **Filament systems, drawn and deeper** - drawn units, path sensors you can trust, a Tool Map editor, statistics, guided load and cold pull, and much more for AFC, Happy Hare, the K2 CFS, ACE, IFS, INDX and the Elegoo CANVAS.
 - **A new lane editor and spools without Spoolman** - one screen that saves each change at once, brands and products side by side, and a spool registry on printers running LaneTag.
 - **Pressure advance per lane** - a tuned K saved on the lane wins over the spool's, the material's and the printer's, and Gauge PA measures K on printers with a nozzle force sensor.
-- **Calibration rebuilt** - routines on their own screen, pressure advance towers, the First-Layer Coach, rotation distance, and results that wait for your decision. Pressure advance, input shaper and nozzle size apply without a restart where the firmware allows.
+- **Calibration rebuilt** - routines on their own screen, pressure advance towers, the First-Layer Coach, rotation distance, a printed ring that measures and corrects skew, and results that wait for your decision. Pressure advance, input shaper and nozzle size apply without a restart where the firmware allows.
 - **Filament dryers** - redesigned dryer screens, standalone dryers, the Flashforge VDS, and custom bed drying.
 - **Updates that look after themselves** - overnight installs with automatic rollback, recovery from a power loss mid-install, and a fallback to GitHub.
 - **Updates you can trust** - every release is signed three independent ways, including two signature schemes built to resist attacks from quantum computers, and the screen, the installer and the K-Touch refuse an update unless all three check out.

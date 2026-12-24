@@ -4594,6 +4594,17 @@ void AmsBackendAfc::query_lane_data() {
         });
 }
 
+namespace {
+constexpr const char* kSkewVariable = "variable_disable_skew_correction";
+} // namespace
+
+helix::ams::SkewSupport AmsBackendAfc::skew_support() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (!afc_disables_skew_)
+        return {};
+    return {helix::ams::SkewSupport::Kind::TurnsOff, "gcode_macro _afc_global_vars", kSkewVariable};
+}
+
 AmsBackendAfc::ConfigfileTopology
 AmsBackendAfc::parse_configfile_topology(const nlohmann::json& response) {
     ConfigfileTopology topo;
@@ -4625,6 +4636,10 @@ AmsBackendAfc::parse_configfile_topology(const nlohmann::json& response) {
         const std::string key = helix::text_io::to_lower(it.key());
         if (key == "afc_form_tip" && it.value().is_object()) {
             topo.tip_form = helix::tip::values_from_settings(it.value());
+            continue;
+        }
+        if (key == "gcode_macro _afc_global_vars" && it.value().is_object()) {
+            topo.disables_skew = it.value().contains(kSkewVariable);
             continue;
         }
         if (key == "afc" && it.value().is_object()) {
@@ -4693,6 +4708,7 @@ void AmsBackendAfc::apply_configfile_topology(ConfigfileTopology topo) {
         tool_cut_threshold_ = topo.tool_cut_threshold.value_or(afc::kDefaultToolCutThreshold);
 #endif
         afc_form_tip_setting_ = topo.form_tip;
+        afc_disables_skew_ = topo.disables_skew;
         // What Klipper runs wins over the AFC.cfg copy and any runtime switch before it.
         if (topo.form_tip && tip_config_ && !form_tip_runtime_) {
             tip_config_->form_tip = *topo.form_tip;

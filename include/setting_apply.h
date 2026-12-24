@@ -42,6 +42,9 @@ struct SettingChange {
     std::vector<system::ConfigEdit> edits;
     /// What configfile.settings must hold after a restart. Unused on the live path.
     std::vector<system::ExpectedSetting> expected;
+    /// Whole files already worked out and shown to the user, written in place of @c edits.
+    /// Restart route only.
+    std::vector<system::FileRewrite> files;
     /// The command that makes the value effective now; empty when only a restart can.
     std::string live_gcode;
     /// The printer has not shown that it knows live_gcode. Klipper answers an unknown command

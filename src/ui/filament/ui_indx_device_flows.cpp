@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "ui_ams_device_section_detail_overlay.h"
-#include "ui_batch_filament_modal.h"
 #include "ui_error_reporting.h"
 #include "ui_guided_device_flow.h"
+#include "ui_head_picker_overlay.h"
 #include "ui_modal.h"
 
 #include "ams_backend.h"
@@ -222,7 +222,7 @@ void confirm_cycle_all() {
 
 /// Pick the tool the user holds on the head, confirm, then claim it.
 void seat_by_hand() {
-    BatchFilamentModal::show_owned(
+    HeadPickerOverlay::show_owned(
         HeadPickOp::SeatByHand, [](const std::vector<HeadPickRow>& chosen) {
             if (chosen.empty()) {
                 return;

@@ -2025,6 +2025,20 @@
       },
       "inherits": "lv_obj"
     },
+    "skew_ring_sketch": {
+      "attributes": {
+        "bind_mm": {
+          "type": "string"
+        },
+        "bind_direction": {
+          "type": "string"
+        },
+        "bind_side": {
+          "type": "string"
+        }
+      },
+      "inherits": "lv_obj"
+    },
     "tip_shape_sketch": {
       "attributes": {
         "shape": {
@@ -3223,6 +3237,7 @@
     "pa_tower",
     "pluck_animation",
     "rotation_distance_sketch",
+    "skew_ring_sketch",
     "tip_shape_sketch",
     "hotend_side_view",
     "helix_sparkline",
@@ -4773,14 +4788,6 @@
     "macro_dropdown_width_medium",
     "macro_dropdown_width_small",
     "macro_dropdown_width_tiny",
-    "macro_param_card_wide_max",
-    "macro_param_card_wide_max_large",
-    "macro_param_card_wide_max_medium",
-    "macro_param_card_wide_max_micro",
-    "macro_param_card_wide_max_small",
-    "macro_param_card_wide_max_tiny",
-    "macro_param_card_wide_max_xlarge",
-    "macro_param_card_wide_max_xxlarge",
     "macro_param_col_min",
     "macro_param_col_min_large",
     "macro_param_col_min_medium",

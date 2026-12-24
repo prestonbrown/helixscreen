@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-#include "ui_batch_filament_modal.h"
+#include "ui_head_picker_overlay.h"
 
+#include "ui_callback_helpers.h"
 #include "ui_error_reporting.h"
+#include "ui_nav.h"
 
 #include "ams_backend.h"
 #include "ams_state.h"
@@ -29,9 +31,9 @@ namespace {
 // The opening direction's copy, published before the picker's XML is created
 // so the freshly bound title and primary button read the right strings.
 // Process-wide rather than a member (same shape as the sidebar's gating
-// subjects): the XML tree bound to these outlives each one-shot instance's
-// exit animation, and an instance-owned subject would be deinit'd out from
-// under a live binding.
+// subjects): the XML tree bound to these outlives the panel's exit animation,
+// and an instance-owned subject would be deinit'd out from under a live
+// binding.
 helix::Subject s_title_text{};
 helix::Subject s_action_text{};
 std::string s_title_owned;
@@ -45,11 +47,11 @@ void init_direction_subjects() {
     }
     s_title_text.init_pointer(nullptr);
     s_action_text.init_pointer(nullptr);
-    s_subjects.publish("batch_filament_title_text", &s_title_text);
-    s_subjects.publish("batch_filament_action_text", &s_action_text);
+    s_subjects.publish("head_picker_title_text", &s_title_text);
+    s_subjects.publish("head_picker_action_text", &s_action_text);
     s_direction_subjects_initialized = true;
 
-    StaticSubjectRegistry::instance().register_deinit("BatchFilamentModalDirection", []() {
+    StaticSubjectRegistry::instance().register_deinit("HeadPickerOverlayDirection", []() {
         if (s_direction_subjects_initialized && lv_is_initialized()) {
             s_subjects.deinit_all();
             s_direction_subjects_initialized = false;
@@ -70,7 +72,13 @@ void init_direction_subjects() {
 }
 // clang-format on
 
-bool BatchFilamentModal::show_owned(HeadPickOp op, Confirm on_confirm) {
+bool HeadPickerOverlay::show_owned(HeadPickOp op, Confirm on_confirm) {
+    // One picker at a time, so one instance serves every opener; a refused request
+    // leaves the open picker's title and button as they are.
+    HeadPickerOverlay& picker = get_head_picker_overlay();
+    if (picker.is_visible()) {
+        return false;
+    }
     init_direction_subjects();
 
     // One lv_tr() per literal: the extractor cannot see keys chosen inside a
@@ -105,29 +113,33 @@ bool BatchFilamentModal::show_owned(HeadPickOp op, Confirm on_confirm) {
     lv_subject_set_pointer(&s_title_text, s_title_owned.data());
     lv_subject_set_pointer(&s_action_text, s_action_owned.data());
 
-    auto modal = std::make_unique<BatchFilamentModal>();
-    modal->op_ = op;
-    modal->on_confirm_ = std::move(on_confirm);
-    if (!modal->show(lv_screen_active())) {
-        return false; // the unique_ptr frees the never-shown instance
+    picker.op_ = op;
+    picker.on_confirm_ = std::move(on_confirm);
+    if (!picker.show(lv_screen_active())) {
+        picker.on_confirm_ = nullptr;
+        return false;
     }
-    // The by-value parameter is built before the other arguments on GCC.
-    lv_obj_t* backdrop = modal->backdrop();
-    ModalStack::instance().assume_ownership(backdrop, std::move(modal));
     return true;
 }
 
-bool BatchFilamentModal::show_select_all(size_t enabled_rows, size_t cap, bool single_select) {
+void HeadPickerOverlay::register_callbacks() {
+    register_xml_callbacks({{"head_picker_confirm_cb", [](lv_event_t* e) {
+                                 if (auto* self = from_event<HeadPickerOverlay>(e))
+                                     self->on_ok();
+                             }}});
+}
+
+bool HeadPickerOverlay::show_select_all(size_t enabled_rows, size_t cap, bool single_select) {
     return !single_select && enabled_rows >= 2 && (cap == 0 || cap >= enabled_rows);
 }
 
-std::vector<int> BatchFilamentModal::selected_slots(const std::vector<std::string>& keys) {
+std::vector<int> HeadPickerOverlay::selected_slots(const std::vector<std::string>& keys) {
     std::vector<int> slots;
     slots.reserve(keys.size());
     for (const auto& key : keys) {
         const auto slot = helix::text_io::parse_leading<int>(key);
         if (!slot) {
-            spdlog::warn("[BatchFilamentModal] non-numeric row key '{}' - ignoring selection", key);
+            spdlog::warn("[HeadPickerOverlay] non-numeric row key '{}' - ignoring selection", key);
             return {};
         }
         slots.push_back(*slot);
@@ -161,12 +173,12 @@ std::string contents_suffix(const SlotInfo& info, std::optional<bool> present, b
 
 } // namespace
 
-std::string BatchFilamentModal::row_label(LaneNoun noun, int slot, const SlotInfo& info,
-                                          std::optional<bool> present, bool at_toolhead) {
+std::string HeadPickerOverlay::row_label(LaneNoun noun, int slot, const SlotInfo& info,
+                                         std::optional<bool> present, bool at_toolhead) {
     return active_tool_lane_label(noun, slot) + contents_suffix(info, present, at_toolhead);
 }
 
-bool BatchFilamentModal::row_at_toolhead(const AmsBackend& backend, int head, int slot) {
+bool HeadPickerOverlay::row_at_toolhead(const AmsBackend& backend, int head, int slot) {
     if (slot < 0) {
         return false;
     }
@@ -176,7 +188,7 @@ bool BatchFilamentModal::row_at_toolhead(const AmsBackend& backend, int head, in
             backend.head_has_filament(head).value_or(false));
 }
 
-std::string BatchFilamentModal::head_row_label(const AmsBackend& backend, const HeadRowText& text) {
+std::string HeadPickerOverlay::head_row_label(const AmsBackend& backend, const HeadRowText& text) {
     std::string label =
         active_backend_head_badge_label(backend, backend.get_system_info(), text.head);
     if (text.show_slot && text.slot >= 0) {
@@ -191,9 +203,9 @@ std::string BatchFilamentModal::head_row_label(const AmsBackend& backend, const 
     return label + contents_suffix(text.info, text.present, text.at_toolhead);
 }
 
-BatchFilamentModal::EligibilitySift
-BatchFilamentModal::sift_eligible(const std::vector<int>& selected,
-                                  const std::vector<AmsBackend::FilamentOpEligibility>& per_slot) {
+HeadPickerOverlay::EligibilitySift
+HeadPickerOverlay::sift_eligible(const std::vector<int>& selected,
+                                 const std::vector<AmsBackend::FilamentOpEligibility>& per_slot) {
     EligibilitySift out;
     out.eligible.reserve(selected.size());
     for (int slot : selected) {
@@ -214,14 +226,9 @@ BatchFilamentModal::sift_eligible(const std::vector<int>& selected,
     return out;
 }
 
-void BatchFilamentModal::on_show() {
-    // btn_primary hands the chosen rows over; btn_secondary is a real Cancel:
-    // Modal::on_cancel() just hides.
-    wire_ok_button("btn_primary");
-    wire_cancel_button("btn_secondary");
-
+void HeadPickerOverlay::before_show() {
     AmsBackend* backend = AmsState::instance().get_backend();
-    lv_obj_t* container = find_widget("batch_multiselect");
+    lv_obj_t* container = lv_obj_find_by_name(get_root(), "batch_multiselect");
     if (!backend || !container) {
         spdlog::warn("[HeadPicker] {} — picker left empty",
                      backend ? "batch_multiselect not found" : "no backend");
@@ -265,8 +272,18 @@ void BatchFilamentModal::on_show() {
     spdlog::debug("[HeadPicker] {} row(s) populated", items.size());
 }
 
-std::vector<HeadPickRow> BatchFilamentModal::chosen_rows(const std::vector<HeadPickRow>& rows,
-                                                         const std::vector<std::string>& keys) {
+void HeadPickerOverlay::on_dismissed() {
+    // Leaving any way but the primary button answers nothing.
+    on_confirm_ = nullptr;
+    multiselect_.detach();
+}
+
+void HeadPickerOverlay::on_ui_destroyed() {
+    multiselect_.detach();
+}
+
+std::vector<HeadPickRow> HeadPickerOverlay::chosen_rows(const std::vector<HeadPickRow>& rows,
+                                                        const std::vector<std::string>& keys) {
     // A key is a row's index: a head offering several lanes has a row per lane.
     std::vector<HeadPickRow> chosen;
     for (int index : selected_slots(keys)) {
@@ -283,22 +300,29 @@ std::vector<HeadPickRow> BatchFilamentModal::chosen_rows(const std::vector<HeadP
     return chosen;
 }
 
-void BatchFilamentModal::on_ok() {
+void HeadPickerOverlay::on_ok() {
+    if (!on_confirm_) {
+        return; // already answered: a second tap while the panel slides out
+    }
     const std::vector<HeadPickRow> chosen = chosen_rows(rows_, multiselect_.get_selected_keys());
     if (chosen.empty()) {
         NOTIFY_WARNING("{}", lv_tr("Select at least one"));
         return; // keep the picker open: nothing was chosen
     }
-    // Moved out before hide(): hiding can free this instance.
+    // Moved out first, so a second tap cannot answer twice. The answer runs after the
+    // pop, with the host active again, so what it starts is not undone by the host's
+    // on_activate().
     Confirm confirm = std::move(on_confirm_);
-    hide();
-    if (confirm) {
-        confirm(chosen);
-    }
+    on_confirm_ = nullptr;
+    helix::nav::go_back_then("HeadPickerOverlay::answer", [confirm, chosen]() {
+        if (confirm) {
+            confirm(chosen);
+        }
+    });
 }
 
-bool BatchFilamentModal::dispatch_batch(AmsBackend& backend, const std::vector<int>& slots,
-                                        bool load) {
+bool HeadPickerOverlay::dispatch_batch(AmsBackend& backend, const std::vector<int>& slots,
+                                       bool load) {
     std::vector<AmsBackend::FilamentOpEligibility> per_slot;
     const AmsSystemInfo sys = backend.get_system_info();
     per_slot.reserve(static_cast<size_t>(sys.total_slots));

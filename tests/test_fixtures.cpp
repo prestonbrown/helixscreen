@@ -263,11 +263,11 @@ void XMLTestFixture::setup_global_xml_registrations_once() {
     // `bind_flag_if_eq fav_macro_require_confirm` would land on section_options
     // and pin that whole section hidden for as long as confirmation is on.
     lv_xml_register_component_from_file("A:ui_xml/info_note.xml");
-    // The defaults editor the config modal's "Default Parameters" row opens. Its
-    // subjects and event callbacks register lazily from MacroParamModal itself;
+    // The defaults editor the config panel's "Default Parameters" row opens. Its
+    // subjects and event callbacks register lazily from MacroParamOverlay itself;
     // only the component files need listing here (form_field is the label +
     // textarea row the editor builds its parameter inputs from).
-    lv_xml_register_component_from_file("A:ui_xml/macro_param_modal.xml");
+    lv_xml_register_component_from_file("A:ui_xml/macro_param_overlay.xml");
     lv_xml_register_component_from_file("A:ui_xml/form_field.xml");
 
     // <fault_path> + the fault_path_segment subject it binds. Embedded by

@@ -326,7 +326,7 @@ ACE-Pro adapter, #974).
 
 The U1 answers `max_heads_per_filament_op()` 4 (`include/ams_backend_snapmaker.h#AmsBackendSnapmaker`;
 the default is 1, and the mock's Snapmaker persona answers the same). The sidebar's Load and
-Unload open the head picker (`BatchFilamentModal`, `include/ui_batch_filament_modal.h`) with
+Unload open the head picker (`HeadPickerOverlay`, `include/ui_head_picker_overlay.h`) with
 up to four heads tickable; several ticked run as one call, where `load_filament_batch()` /
 `unload_filament_batch()` route through the shared `run_filament_op()` executor, so the
 operation bar, error surfacing and skip handling are the same as a single-slot op. One
