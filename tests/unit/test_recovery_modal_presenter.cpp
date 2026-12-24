@@ -139,9 +139,7 @@ class RecoveryPreheatFixture : public LVGLUITestFixture {
 } // namespace
 
 // Cold-nozzle gate on filament-moving recovery actions
-// A recovery tapped into a cold nozzle fails the same way the operation that
-// raised the error did: three things can zero the heater between the fault and
-// the tap (post-op cooldown, TURN_OFF_HEATERS on print ERROR, idle_timeout).
+// The heater can be zeroed between the fault and the tap (cooldown, print ERROR, idle_timeout).
 
 TEST_CASE_METHOD(RecoveryPreheatFixture,
                  "A nozzle one degree under a fractional extrusion minimum is still cold",
