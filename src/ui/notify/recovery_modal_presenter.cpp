@@ -94,13 +94,24 @@ RecoveryModalPresenter::RecoveryModalPresenter(IMoonrakerAPI* api)
     : api_(api), preheat_budget_ms_(kPreheatTimeoutMs) {}
 
 RecoveryModalPresenter::~RecoveryModalPresenter() {
-    // The poll timer outlives the modal that started it, so nothing else can
+    // The poll timer outlives the panel that started it, so nothing else can
     // stop it on the way down.
     cancel_preheat_timer();
+    unpark_fault();
+    // The panel is a process-wide instance that may already be gone at shutdown.
+    if (auto* panel = lazy_global_if_exists<helix::ui::RecoveryFaultOverlay>()) {
+        panel->release(this);
+    }
 }
 
+namespace {
+helix::ui::RecoveryFaultOverlay& panel() {
+    return helix::ui::get_recovery_fault_overlay();
+}
+} // namespace
+
 bool RecoveryModalPresenter::is_visible() const {
-    return modal_ && modal_->is_visible();
+    return panel_claimed_ && panel().is_open();
 }
 
 const helix::ErrorEvent* RecoveryModalPresenter::shown_fault() const {
@@ -181,8 +192,9 @@ void RecoveryModalPresenter::forget_handled_fault() {
 }
 
 void RecoveryModalPresenter::dismiss() {
-    if (modal_ && modal_->is_visible()) {
-        modal_->hide();
+    unpark_fault();
+    if (is_visible()) {
+        panel().hide();
     }
     shown_detail_.clear();
     // The episode is over (the AMS action left ERROR, or a caller explicitly
@@ -221,10 +233,10 @@ void RecoveryModalPresenter::present(const helix::ErrorEvent& event) {
     // Unload/Eject/Recover set. Comparing detail alone would pin whichever
     // arrived first — always the poorer one, since the `!!` lands before AFC
     // pauses (prestonbrown/helixscreen#1171).
-    if (modal_ && modal_->is_visible() && e.detail == shown_detail_ &&
+    if (is_visible() && e.detail == shown_detail_ &&
         same_actions(active_actions_, e.recovery_actions)) {
         spdlog::debug("[RecoveryModalPresenter] Skipping duplicate (still visible): {}", e.detail);
-        helix::runout_ownership::note_fault_dialog(e, modal_->dialog());
+        helix::runout_ownership::note_fault_dialog(e, panel().get_root());
         return;
     }
 
@@ -246,23 +258,25 @@ void RecoveryModalPresenter::present(const helix::ErrorEvent& event) {
         return;
     }
 
-    if (!modal_) {
-        modal_ = std::make_unique<helix::ui::RecoveryFaultModal>();
-        modal_->set_action_callback([this](const helix::RecoveryAction& action) {
+    // The panel is shared, so each fault claims it for this presenter. A claim that
+    // is already ours changes nothing.
+    panel_claimed_ = true;
+    panel().claim(
+        this,
+        [this](const helix::RecoveryAction& action) {
             if (!action.guided_flow.empty()) {
                 on_guided_flow_tapped(action);
             } else {
                 on_recovery_tapped(action.gcode);
             }
-        });
+        },
         // Every close but this class's own hide(): a button (including the
-        // empty-gcode dismiss), backdrop, ESC, or a sweep. The user has
-        // answered this fault.
-        modal_->set_dismiss_callback([this]() { mark_handled(); });
-    }
+        // empty-gcode dismiss), Back, or a sweep of the stack.
+        [this](bool answered) { on_panel_left(answered); });
 
     // Anything we are about to put on screen is new to the user, so the previous
-    // answer stops applying.
+    // answer stops applying, and a fault parked behind a toast is replaced.
+    unpark_fault();
     forget_handled_fault();
 
     active_actions_ = e.recovery_actions;
@@ -273,10 +287,10 @@ void RecoveryModalPresenter::present(const helix::ErrorEvent& event) {
     helix::request_display_wake();
 
     // modal_title_for falls back to "Printer Error" for an untitled event. Replacing
-    // visible content hides the old dialog first, as a programmatic close, which
-    // the dismiss callback does not report.
+    // open content rebuilds the panel in place, which the dismiss callback does not
+    // report.
     lv_obj_t* screen = lv_screen_active();
-    const bool shown = screen && modal_->show_fault(screen, modal_title_for(e), e.detail,
+    const bool shown = screen && panel().show_fault(screen, modal_title_for(e), e.detail,
                                                     e.recovery_actions, e.hub_blocked);
     if (!shown) {
         spdlog::warn("[RecoveryModal] show_fault failed; falling back to alert");
@@ -285,7 +299,7 @@ void RecoveryModalPresenter::present(const helix::ErrorEvent& event) {
         helix::runout_ownership::note_fault_alert(e, modal_title_for(e));
         return;
     }
-    helix::runout_ownership::note_fault_dialog(e, modal_->dialog());
+    helix::runout_ownership::note_fault_dialog(e, panel().get_root());
 
     // The firmware's own dialog for this fault would sit behind ours: one the
     // fault names itself, or a filament system's with a subset of its buttons.
@@ -306,6 +320,45 @@ void RecoveryModalPresenter::present(const helix::ErrorEvent& event) {
     }
 }
 
+void RecoveryModalPresenter::on_panel_left(bool answered) {
+    mark_handled();
+    if (!answered && !shown_detail_.empty()) {
+        park_fault();
+    }
+}
+
+void RecoveryModalPresenter::park_fault() {
+    unpark_fault();
+    parked_ = true;
+    spdlog::info("[RecoveryModal] Fault left unanswered; parked behind a toast: {}", shown_detail_);
+    // Sticky: it stays until it is used, closed, or the fault ends.
+    ToastManager::instance().show_with_action(ToastSeverity::WARNING, modal_title_for(shown_fault_),
+                                              lv_tr("Details"),
+                                              &RecoveryModalPresenter::reopen_parked_cb, this, 0);
+}
+
+void RecoveryModalPresenter::unpark_fault() {
+    if (!parked_) {
+        return;
+    }
+    parked_ = false;
+    ToastManager::instance().hide(&RecoveryModalPresenter::reopen_parked_cb, this);
+}
+
+void RecoveryModalPresenter::reopen_parked_cb(void* self) {
+    static_cast<RecoveryModalPresenter*>(self)->reopen_parked_fault();
+}
+
+void RecoveryModalPresenter::reopen_parked_fault() {
+    if (!parked_) {
+        return;
+    }
+    // The toast dismisses itself on the tap.
+    parked_ = false;
+    forget_handled_fault();
+    present(shown_fault_);
+}
+
 void RecoveryModalPresenter::on_recovery_tapped(const std::string& gcode) {
     // Runs on the main thread (button tap). Find the action for its metadata.
     const helix::RecoveryAction* action = nullptr;
@@ -320,7 +373,7 @@ void RecoveryModalPresenter::on_recovery_tapped(const std::string& gcode) {
 
     // The user answered this fault, so it must not come back on its own. A
     // re-present here is worse than a stale dialog: the tap may have started a
-    // preheat (the modal closes on the tap, so the toast is the only sign of
+    // preheat (the panel closes on the tap, so the toast is the only sign of
     // it), and tapping the re-presented buttons would clear_preheat() and
     // re-arm the whole recovery on top of the one already in flight.
     mark_handled();
@@ -359,7 +412,7 @@ void RecoveryModalPresenter::on_recovery_tapped(const std::string& gcode) {
         // fault before the confirm is answered.
         helix::ui::ConfirmOptions options;
         options.owner_token = lifetime_.token();
-        // The confirm's button takes the fault modal button's danger style.
+        // The confirm's button takes the fault panel button's danger style.
         options.destructive = action->style == "danger";
         helix::ui::modal_confirm(
             label.c_str(), action->confirm_message.c_str(), ModalSeverity::Warning, label.c_str(),

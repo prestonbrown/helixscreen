@@ -68,7 +68,7 @@
 # calibration's manual probe stay live.
 0   ui_xml/components/z_adjust_buttons.xml
 # Recovery actions answer a fault in a paused job, so they stay live.
-0   ui_xml/recovery_fault_modal.xml
+0   ui_xml/recovery_fault_overlay.xml
 # Load, Unload, Purge, Extrude and Retract are gated by the panel's own subjects.
 0   ui_xml/components/filament_operations_group.xml
 2   ui_xml/probe_generic_panel.xml

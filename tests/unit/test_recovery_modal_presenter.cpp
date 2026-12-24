@@ -4,6 +4,7 @@
 #include "ui_cold_pull_overlay.h"
 #include "ui_guided_device_flow.h"
 #include "ui_nav_manager.h"
+#include "ui_toast_manager.h"
 #include "ui_utils.h"
 
 #include "../lvgl_ui_test_fixture.h"
@@ -32,8 +33,10 @@
 #include "printer_temperature_state.h"
 #include "recovery_modal_presenter.h"
 #include "safety_settings_manager.h"
+#include "scope_exit.h"
 #include "theme_manager.h"
 
+#include <algorithm>
 #include <memory>
 #include <string>
 #include <vector>
@@ -242,7 +245,8 @@ lv_color_t style_bg(StyleRole role) {
 namespace {
 
 lv_obj_t* fault_dialog() {
-    return ModalStack::instance().dialog_for_component("recovery_fault_modal");
+    auto& panel = helix::ui::get_recovery_fault_overlay();
+    return panel.is_open() ? panel.get_root() : nullptr;
 }
 
 /// The button named @p name on the fault dialog, which must exist.
@@ -271,7 +275,7 @@ void press(const char* name) {
 } // namespace
 
 TEST_CASE_METHOD(RecoveryPreheatFixture,
-                 "A filament fault shows the standard dialog, one styled button per action",
+                 "A filament fault opens a panel, one styled button per action",
                  "[error-center][recovery-presenter][1838]") {
     presenter().present(make_afc_jam());
     process_lvgl(20);
@@ -279,10 +283,9 @@ TEST_CASE_METHOD(RecoveryPreheatFixture,
     REQUIRE(fault_dialog() != nullptr);
     CHECK(ModalStack::instance().dialog_for_component("action_prompt_modal") == nullptr);
 
-    lv_obj_t* title = lv_obj_find_by_name(fault_dialog(), helix::ui::kModalTitleWidgetName);
-    REQUIRE(title != nullptr);
-    CHECK(std::string(lv_label_get_text(title)) == "Toolhead jam");
-    CHECK_THAT(helix::test::top_modal_text(),
+    CHECK_THAT(helix::test::subtree_text(lv_obj_find_by_name(fault_dialog(), "overlay_header")),
+               Catch::Matchers::ContainsSubstring("TOOLHEAD JAM"));
+    CHECK_THAT(helix::test::subtree_text(lv_obj_find_by_name(fault_dialog(), "dialog_message")),
                Catch::Matchers::ContainsSubstring("tool_end jam detected"));
 
     // First action at the right in the primary slot, the rest leftward.
@@ -320,12 +323,12 @@ TEST_CASE_METHOD(RecoveryPreheatFixture, "A fault button sends its own gcode and
 
 TEST_CASE_METHOD(RecoveryPreheatFixture, "Closing a fault without an action sends nothing",
                  "[error-center][recovery-presenter][1838]") {
-    // ESC with an action that would send at once in the secondary slot, and the
+    // Back with an action that would send at once in the secondary slot, and the
     // OK button a fault with no actions offers.
-    const bool esc = GENERATE(true, false);
-    CAPTURE(esc);
+    const bool back = GENERATE(true, false);
+    CAPTURE(back);
     auto fault = make_afc_jam();
-    if (esc) {
+    if (back) {
         fault.recovery_actions = {fault.recovery_actions[0], fault.recovery_actions[2]};
     } else {
         fault.recovery_actions.clear();
@@ -334,11 +337,8 @@ TEST_CASE_METHOD(RecoveryPreheatFixture, "Closing a fault without an action send
     process_lvgl(20);
     REQUIRE(presenter().is_visible());
 
-    if (esc) {
-        lv_obj_t* backdrop = ModalStack::instance().backdrop_for(fault_dialog());
-        REQUIRE(backdrop != nullptr);
-        uint32_t key = LV_KEY_ESC;
-        lv_obj_send_event(backdrop, LV_EVENT_KEY, &key);
+    if (back) {
+        TA::user_dismiss(presenter());
     } else {
         lv_obj_t* ok = fault_button("btn_primary");
         CHECK(helix::test::subtree_text(ok).find(lv_tr("OK")) != std::string::npos);
@@ -352,6 +352,73 @@ TEST_CASE_METHOD(RecoveryPreheatFixture, "Closing a fault without an action send
     CHECK_FALSE(TA::preheating(presenter()));
     CHECK_FALSE(presenter().is_visible());
     CHECK(TA::handled_detail(presenter()) == fault.detail);
+}
+
+TEST_CASE_METHOD(RecoveryPreheatFixture,
+                 "A fault left with Back stays one tap away, and an answered one does not",
+                 "[error-center][recovery-presenter][2448]") {
+    // The toast the app was asked to show: its text, and that it never times out.
+    std::vector<std::pair<std::string, uint32_t>> toasts;
+    helix::ui::set_test_toast_hook([&toasts](ToastSeverity, const std::string& text, uint32_t ms) {
+        toasts.emplace_back(text, ms);
+    });
+    ScopeExit unhook([] { helix::ui::set_test_toast_hook(nullptr); });
+
+    const auto fault = make_afc_jam();
+    presenter().present(fault);
+    process_lvgl(20);
+    REQUIRE(presenter().is_visible());
+
+    SECTION("Back parks it behind a toast that opens it again") {
+        TA::user_dismiss(presenter());
+        process_lvgl(20);
+        CHECK_FALSE(presenter().is_visible());
+        CHECK(TA::parked(presenter()));
+        REQUIRE(toasts.size() == 1);
+        CHECK(toasts[0].first == "Toolhead jam");
+        CHECK(toasts[0].second == 0);
+        // The fault is still answered as far as a repeat notice goes: it stays down.
+        presenter().present(fault);
+        process_lvgl(20);
+        CHECK_FALSE(presenter().is_visible());
+
+        // The toast's button opens the fault with its buttons, and the toast is done.
+        REQUIRE(helix::ui::fire_last_toast_action());
+        process_lvgl(20);
+        CHECK(presenter().is_visible());
+        CHECK_FALSE(TA::parked(presenter()));
+        CHECK(shown(fault_button("btn_primary")));
+    }
+    SECTION("a button answers it: nothing is parked") {
+        press("btn_tertiary");
+        process_lvgl(20);
+        CHECK_FALSE(presenter().is_visible());
+        CHECK_FALSE(TA::parked(presenter()));
+        CHECK(toasts.empty());
+    }
+    SECTION("the fault ending takes the toast down") {
+        TA::user_dismiss(presenter());
+        process_lvgl(20);
+        REQUIRE(TA::parked(presenter()));
+        presenter().dismiss();
+        CHECK_FALSE(TA::parked(presenter()));
+        CHECK(helix::ui::last_action_toast_dismissed());
+    }
+    SECTION("a different fault replaces the parked one") {
+        TA::user_dismiss(presenter());
+        process_lvgl(20);
+        REQUIRE(TA::parked(presenter()));
+        auto other = fault;
+        other.detail = "lane2 failed to load";
+        presenter().present(other);
+        process_lvgl(20);
+        CHECK(presenter().is_visible());
+        CHECK_FALSE(TA::parked(presenter()));
+        CHECK(helix::ui::last_action_toast_dismissed());
+    }
+
+    presenter().dismiss();
+    process_lvgl(20);
 }
 
 TEST_CASE_METHOD(RecoveryPreheatFixture, "A fault button with confirm_message asks before it sends",

@@ -27,7 +27,7 @@ namespace helix::runout_ownership {
 inline constexpr uint32_t kBusyRecheckMs = 5000;
 
 /// Record a fault dialog that went on screen now, if @p e is the filament
-/// system's own fault. @p dialog is the dialog showing it; while it is on screen
+/// system's own fault. @p dialog is the dialog or panel showing it; while it is on screen
 /// the backend keeps the runout surface, whenever it appeared.
 void note_fault_dialog(const ErrorEvent& e, lv_obj_t* dialog);
 
