@@ -702,7 +702,7 @@ if (SoundManager::instance().is_available()) {
 | **default** | `assets/config/sounds/default.json` | 13 | Balanced, tasteful. Saw waves with filter sweeps for nav; a soft noise-and-thump tap on speakers, a clean square tap on buzzers. |
 | **minimal** | `assets/config/sounds/minimal.json` | 7 | Event/alarm sounds only. No UI interaction sounds. |
 | **retro** | `assets/config/sounds/retro.json` | 13 | 8-bit chiptune. Fast arpeggios, narrow duty cycles, game-style chirps. |
-| **midnight_toolpath** | `assets/config/sounds/midnight_toolpath.json` | 13 | Dark synthwave. Warm saw waves, filter sweeps, long sustains. |
+| **midnight_toolpath** | `assets/config/sounds/midnight_toolpath.json` | 13 | Dark synthwave in C minor: hollow muted lead, saw chords, filter sweeps. |
 | **glass** | `assets/config/sounds/glass.json` | 13 | Soft struck-glass bells that ring and fade. |
 | **deep_sea** | `assets/config/sounds/deep_sea.json` | 13 | Sonar pings, bubbles and whale calls. |
 | **precision** | `assets/config/sounds/precision.json` | 13 | Camera shutters, latches and fine gears. |
