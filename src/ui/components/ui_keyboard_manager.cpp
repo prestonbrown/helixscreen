@@ -1434,6 +1434,9 @@ void KeyboardManager::show(lv_obj_t* textarea) {
     context_textarea_ = textarea;
 
     lv_anim_delete(keyboard_, nullptr);
+    // The layout below is measured where the keyboard comes to rest. Left part-way through a
+    // slide, as a second show() in one event finds it, it would read as covering nothing.
+    lv_obj_set_style_translate_y(keyboard_, 0, LV_PART_MAIN);
 
     KeyboardHint hint = ui_text_input_get_keyboard_hint(textarea);
 
