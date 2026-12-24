@@ -91,6 +91,9 @@ _run_init_start_k1() { # sandbox-root
         "$INIT_SCRIPT" > "$T/config/helixscreen.init"
     mock_command_script "pidof" 'exit 1'
     HOME="$S/home" TMPDIR="$S/tmp" run sh "$T/config/helixscreen.init" start
+    # The stand-in writes its line in the background; killed first, it never does.
+    local _
+    for _ in $(seq 50); do grep -rqs launcher-alive "$S/usr/data" --include=launcher.log && break; sleep 0.1; done
     _kill_started "$S/run/helixscreen.pid"
 }
 
@@ -104,7 +107,6 @@ _run_init_start_k1() { # sandbox-root
         fi
         _run_init_start_k1 "$S"
         [ "$status" -eq 0 ] || fail "$S: start failed: $output"
-        for _ in 1 2 3 4 5 6 7 8 9 10; do grep -q launcher-alive "$log" 2>/dev/null && break; sleep 0.2; done
 
         # The update swap: the tree moves to .old, which is then deleted.
         mv "$S/usr/data/helixscreen" "$S/usr/data/helixscreen.old"
