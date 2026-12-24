@@ -14,7 +14,7 @@ setup() {
     mkdir -p "$FIXTURE/assets/fonts/cjk"
     cp assets/fonts/cjk/noto_sans_cjk_14.bin "$FIXTURE/assets/fonts/cjk/"
     cp assets/fonts/cjk/.cjk_codepoints.manifest "$FIXTURE/assets/fonts/cjk/"
-    cp -r assets/fonts/cjk/filename "$FIXTURE/assets/fonts/cjk/"
+    cp -r assets/fonts/cjk/filename assets/fonts/cjk/hangul "$FIXTURE/assets/fonts/cjk/"
     mkdir -p "$FIXTURE/ui_xml" "$FIXTURE/include/core"
     cp ui_xml/globals.xml "$FIXTURE/ui_xml/"
     cp include/cjk_font_faces.inc include/helix_features.h "$FIXTURE/include/"

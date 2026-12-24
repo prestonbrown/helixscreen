@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -129,6 +130,16 @@ bool contains_cjk(std::string_view text);
 /// once at startup by the layer that owns the fonts; it may run on any thread.
 using DisplayedFilenameHook = void (*)(std::string_view name);
 void set_displayed_filename_hook(DisplayedFilenameHook hook);
+
+/// Whether @p codepoint is a Hangul syllable or a compatibility jamo, the
+/// Korean characters the Hangul fonts draw. Conjoining jamo are not: nothing
+/// draws them, compose_hangul() turns them into syllables first.
+bool is_hangul(uint32_t codepoint);
+
+/// @p text (UTF-8) with each run of conjoining jamo (the decomposed form macOS
+/// writes file names in) composed into its Hangul syllable. Display only: the
+/// printer knows the file by its own bytes.
+std::string compose_hangul(std::string_view text);
 
 /// Report a filename about to be shown. strip_gcode_extension() and so
 /// get_display_filename() call it; a site that shows a raw name (a folder, a

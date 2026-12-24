@@ -4,6 +4,8 @@
 #include "core/gcode_filename.h"
 
 #include "core/text_io.h"
+#include "helix_features.h"
+#include "utf8_validation.h"
 
 #include <spdlog/spdlog.h>
 
@@ -113,12 +115,86 @@ void note_displayed_filename(std::string_view name) {
         hook(name);
 }
 
-std::string strip_gcode_extension(const std::string& filename) {
-    note_displayed_filename(filename);
+bool is_hangul(uint32_t codepoint) {
+    return (codepoint >= 0xAC00 && codepoint <= 0xD7A3) ||
+           (codepoint >= 0x3131 && codepoint <= 0x318E);
+}
+
+#if HELIX_HAS_CJK
+namespace {
+// The Unicode composition arithmetic for Hangul: 19 leading consonants, 21
+// vowels and 27 trailing consonants make the syllables from U+AC00.
+constexpr uint32_t kFirstSyllable = 0xAC00;
+constexpr uint32_t kFirstLead = 0x1100, kLeadCount = 19;
+constexpr uint32_t kFirstVowel = 0x1161, kVowelCount = 21;
+constexpr uint32_t kTrailBase = 0x11A7, kTrailCount = 28;
+
+void append_bmp(std::string& out, uint32_t cp) {
+    out += static_cast<char>(0xE0 | (cp >> 12));
+    out += static_cast<char>(0x80 | ((cp >> 6) & 0x3F));
+    out += static_cast<char>(0x80 | (cp & 0x3F));
+}
+} // namespace
+
+std::string compose_hangul(std::string_view text) {
+    // Every conjoining jamo starts with byte 0xE1.
+    if (text.find('\xE1') == std::string_view::npos)
+        return std::string(text);
+
+    std::string out;
+    out.reserve(text.size());
+    for (size_t i = 0; i < text.size();) {
+        const auto lead = text_io::decode_utf8(text, i);
+        if (!lead) {
+            out += text[i++];
+            continue;
+        }
+        const uint32_t cp = lead->codepoint;
+        size_t next = i + lead->length;
+        const auto following = [&](uint32_t first, uint32_t count) -> std::optional<uint32_t> {
+            const auto seq = text_io::decode_utf8(text, next);
+            if (!seq || seq->codepoint < first || seq->codepoint >= first + count)
+                return std::nullopt;
+            next += seq->length;
+            return seq->codepoint - first;
+        };
+
+        uint32_t syllable = 0;
+        if (cp >= kFirstLead && cp < kFirstLead + kLeadCount) {
+            if (const auto vowel = following(kFirstVowel, kVowelCount))
+                syllable =
+                    kFirstSyllable + ((cp - kFirstLead) * kVowelCount + *vowel) * kTrailCount;
+        } else if (cp >= kFirstSyllable && cp <= 0xD7A3 &&
+                   (cp - kFirstSyllable) % kTrailCount == 0) {
+            syllable = cp;
+        }
+        if (syllable != 0) {
+            // A syllable with no trailing consonant takes one that follows it.
+            if (const auto trail = following(kTrailBase + 1, kTrailCount - 1))
+                syllable += *trail + 1;
+            append_bmp(out, syllable);
+        } else {
+            out.append(text.substr(i, lead->length));
+        }
+        i = next;
+    }
+    return out;
+}
+#else
+// A build with no CJK fonts draws no Hangul, composed or not.
+std::string compose_hangul(std::string_view text) {
+    return std::string(text);
+}
+#endif
+
+namespace {
+/// strip_gcode_extension() on the name's own bytes, for callers that measure
+/// the result against the input.
+std::string strip_extension_bytes(const std::string& filename) {
     // A QIDI print file is "Name.gcode.3mf": the whole double extension goes.
     if (filename.size() > 4 && is_3mf(filename)) {
         const std::string inner = filename.substr(0, filename.size() - 4);
-        return is_3mf(inner) ? inner : strip_gcode_extension(inner);
+        return is_3mf(inner) ? inner : strip_extension_bytes(inner);
     }
 
     for (const auto& ext : printable_extensions()) {
@@ -128,6 +204,12 @@ std::string strip_gcode_extension(const std::string& filename) {
     }
 
     return filename;
+}
+} // namespace
+
+std::string strip_gcode_extension(const std::string& filename) {
+    note_displayed_filename(filename);
+    return compose_hangul(strip_extension_bytes(filename));
 }
 
 std::string get_display_filename(const std::string& path) {
@@ -216,14 +298,15 @@ bool has_path_separator(std::string_view token) {
 } // namespace
 
 std::string strip_slicer_suffix(const std::string& name) {
-    const std::string stem = strip_gcode_extension(name);
+    note_displayed_filename(name);
+    const std::string stem = strip_extension_bytes(name);
     const std::string extension = name.substr(stem.size());
 
     // The token after the last '_' must be the print time.
     size_t cut = stem.rfind('_');
     if (cut == std::string::npos ||
         !is_print_time_token(helix::text_io::trim(std::string_view(stem).substr(cut + 1)))) {
-        return name;
+        return compose_hangul(name);
     }
 
     // Walk back over layer-height and material tokens. The first token is never
@@ -247,9 +330,9 @@ std::string strip_slicer_suffix(const std::string& name) {
         --end;
     }
     if (end == 0 || has_path_separator(std::string_view(stem).substr(end - 1, 1))) {
-        return name;
+        return compose_hangul(name);
     }
-    return stem.substr(0, end) + extension;
+    return compose_hangul(stem.substr(0, end) + extension);
 }
 
 std::string get_job_display_name(const std::string& path) {

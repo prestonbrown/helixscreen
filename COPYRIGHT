@@ -60,6 +60,11 @@ This project includes third-party components with their own licenses:
 - Spoolman logo (assets/fonts/custom_icons/spoolman.svg, compiled into the
   icon fonts) - MIT License (see below)
 
+- Noto Sans (assets/fonts/NotoSans-*.ttf, compiled into the text fonts) - SIL
+  Open Font License 1.1, assets/fonts/OFL-NotoSans.txt
+- Noto Sans CJK (assets/fonts/cjk/, and the CJK characters of the compiled text
+  fonts) - SIL Open Font License 1.1, assets/fonts/OFL-NotoSansCJK.txt
+
 Bundled inside the libraries above, and linked into the binary:
 
 - ThorVG (lib/lvgl/src/libs/thorvg) - MIT License

@@ -255,7 +255,7 @@ CJK_TRANS_YAML := translations/ko.yml translations/zh.yml translations/ja.yml
 TEXT_FONT_STAMP := .text-fonts.stamp
 
 # Check if any CJK translation YAML is newer than the text font stamp
-$(TEXT_FONT_STAMP): $(CJK_TRANS_YAML) scripts/regen_text_fonts.sh scripts/translations/cjk_charset.py
+$(TEXT_FONT_STAMP): $(CJK_TRANS_YAML) scripts/regen_text_fonts.sh scripts/translations/cjk_charset.py scripts/translations/hangul_fonts.py scripts/regen_hangul_fonts.sh
 	$(Q)if command -v lv_font_conv >/dev/null 2>&1; then \
 		echo "$(YELLOW)→ CJK translations changed - regenerating text fonts (will auto-download CJK fonts if needed)...$(RESET)"; \
 		./scripts/regen_text_fonts.sh && touch $@ && echo "$(GREEN)✓ Text fonts regenerated with CJK$(RESET)"; \
