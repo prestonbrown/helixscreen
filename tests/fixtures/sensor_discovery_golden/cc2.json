@@ -262,7 +262,20 @@
       "ace_humidity",
       "ace_slots",
       "ace_status",
-      "ace_action"
+      "ace_action",
+      "ace_dry_rotate",
+      "has_heater",
+      "dry_max_temp",
+      "drying",
+      "dry_target",
+      "dry_remaining",
+      "dry_minutes",
+      "dry_rotate",
+      "temperature",
+      "humidity",
+      "ams_model",
+      "fw_version",
+      "fw_model"
     ],
     "AFC_extruder extruder": [
       "extruder_name",
