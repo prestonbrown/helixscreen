@@ -2072,7 +2072,7 @@ bool go_back() {
 
 bool go_back_then(const char* tag, std::function<void()> answer) {
     const bool popped = go_back();
-    helix::ui::queue_update(tag, std::move(answer));
+    helix::ui::queue_update(tag, std::move(answer)); // QUEUE_TAG_OK: the caller's literal tag
     return popped;
 }
 
