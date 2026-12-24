@@ -9,11 +9,12 @@
 #include "ui_nav_manager.h"
 
 #include "../test_fixtures.h"
-#include "../test_helpers/camera_settings_overlay_test_access.h"
+#include "../test_helpers/camera_view_test_access.h"
 #include "app_globals.h"
 #include "camera_settings_overlay.h"
 #include "core/update_queue.h"
 #include "panel_widget_config.h"
+#include "panel_widget_manager.h"
 #include "printer_capabilities_state.h"
 #include "printer_state.h"
 #include "scope_exit.h"
@@ -23,6 +24,17 @@
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
+
+/// Friend access to the inputs a printer would give, and to the picture's view.
+class helix::CameraSettingsOverlayTestAccess {
+  public:
+    static void publish_sources(CameraSettingsOverlay& o, const std::vector<WebcamInfo>& cams) {
+        o.publish_sources(cams);
+    }
+    static const CameraView& view(const CameraSettingsOverlay& o) {
+        return o.view_;
+    }
+};
 
 using namespace helix;
 using Access = helix::CameraSettingsOverlayTestAccess;
@@ -77,57 +89,6 @@ class CameraSettingsFixture : public XMLTestFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(CameraSettingsFixture, "CameraSettingsOverlay: what each pick saves",
-                 "[camera][webcam]") {
-    struct Row {
-        const char* name;
-        nlohmann::json stored;
-        int shown;          // the row lit before the pick
-        int pick;           // the row picked
-        const char* source; // empty: the key is absent
-        int rotation;
-        bool flip_h;
-    };
-    const Row rows[] = {
-        {"the transform carries through a pick",
-         {{"source", "Nozzle"}, {"rotation", 90}, {"flip_h", true}, {"kept", 1}},
-         1,
-         2,
-         "Chamber",
-         90,
-         true},
-        {"wrong-typed fields keep their defaults",
-         {{"source", 5}, {"rotation", 90.0}, {"flip_h", 1}, {"kept", 1}},
-         0,
-         1,
-         "Nozzle",
-         0,
-         false},
-        {"Automatic removes a source that is gone from the list",
-         {{"source", "Bed"}, {"kept", 1}},
-         0,
-         0,
-         "",
-         0,
-         false},
-    };
-    for (const auto& row : rows) {
-        INFO(row.name);
-        Access::load_config(overlay, row.stored);
-        Access::publish_sources(overlay, {cam("Nozzle"), cam("Chamber", "webrtc-go2rtc")});
-        CHECK(picked() == row.shown);
-        Access::select_source(overlay, row.pick);
-        CHECK(picked() == row.pick);
-
-        CHECK(saved().contains("source") == (*row.source != '\0'));
-        CHECK(saved().value("source", "") == row.source);
-        CHECK(saved().value("rotation", -1) == row.rotation);
-        CHECK(saved().value("flip_h", !row.flip_h) == row.flip_h);
-        CHECK(saved().value("flip_v", true) == false);
-        CHECK(saved().value("kept", 0) == 1); // a key the panel does not own
-    }
-}
-
 TEST_CASE_METHOD(CameraSettingsFixture,
                  "CameraSettingsOverlay: the open panel lists the cameras and saves each tap",
                  "[camera][webcam]") {
@@ -136,8 +97,15 @@ TEST_CASE_METHOD(CameraSettingsFixture,
         overlay.destroy_overlay_ui();
         NavigationManager::instance().deinit_subjects();
     });
+    // A source that is gone reads as Automatic; a wrong-typed field keeps its default,
+    // and a key the panel does not own survives every save.
+    helix::PanelWidgetManager::instance().save_widget_config(
+        "home", "camera", {{"source", "Gone"}, {"rotation", 90}, {"flip_h", 1}, {"kept", 1}});
     REQUIRE(overlay.show(test_screen()));
     overlay.on_activate();
+    CHECK(picked() == 0);
+    CHECK(value("cam_rotation") == 90);
+    CHECK(value("cam_flip_h") == 0);
 
     WebcamInfo local; // discovery's loopback probe result: unnamed, not pickable
     local.snapshot_url = "http://127.0.0.1:8080/?action=snapshot";
@@ -165,6 +133,8 @@ TEST_CASE_METHOD(CameraSettingsFixture,
     CHECK(value("cam_source_why_shown") == 0);
     lv_obj_send_event(lv_obj_get_child(list, 2), LV_EVENT_CLICKED, nullptr);
     CHECK(saved().value("source", "") == "Chamber");
+    CHECK(saved().value("rotation", 0) == 90);
+    CHECK(picked() == 2);
     CHECK(value("cam_source_why_shown") == 1);
     CHECK(std::string(lv_subject_get_string(lv_xml_get_subject(nullptr, "cam_source_why")))
               .find("WebRTC") != std::string::npos);
@@ -181,12 +151,15 @@ TEST_CASE_METHOD(CameraSettingsFixture,
     tap("btn_flip_h");
     CHECK(saved().value("flip_h", true) == false);
     CHECK(saved().value("flip_v", false) == true);
-    CHECK(saved().value("source", "") == "Chamber");
+    CHECK(saved().value("kept", 0) == 1);
+    lv_obj_send_event(lv_obj_get_child(list, 0), LV_EVENT_CLICKED, nullptr);
+    CHECK_FALSE(saved().contains("source")); // Automatic
 }
 
-TEST_CASE_METHOD(CameraSettingsFixture,
-                 "CameraSettingsOverlay: covered or asleep, the panel lets the camera go",
-                 "[camera][webcam]") {
+TEST_CASE_METHOD(
+    CameraSettingsFixture,
+    "CameraSettingsOverlay: one stream passes between tile and panel, none when covered",
+    "[camera][webcam]") {
     const auto drain = [this] {
         for (int i = 0; i < 4; ++i) {
             helix::ui::UpdateQueue::instance().drain();
@@ -210,29 +183,46 @@ TEST_CASE_METHOD(CameraSettingsFixture,
         nav.deinit_subjects();
     });
 
+    // The tile's view leaves as the panel is pushed; the panel has joined it by then.
+    const auto join = [](CameraView& v) { v.start("", {}, {}, nullptr, nullptr); };
+    const CameraView& panel = Access::view(overlay);
+    CameraView tile;
+    join(tile);
     REQUIRE(overlay.show(test_screen()));
+    const CameraFanOut* stream = CameraViewTestAccess::fan_out(tile);
+    REQUIRE(CameraViewTestAccess::fan_out(panel) == stream);
+    tile.stop({});
     drain();
     REQUIRE(overlay.is_visible());
-    REQUIRE(Access::has_stream(overlay));
+    REQUIRE(panel.has_stream());
 
     SECTION("another screen on top") {
         lv_obj_t* cover = lv_obj_create(test_screen());
         nav.register_overlay_instance(cover, nullptr);
         nav.push_overlay(cover);
         drain();
-        CHECK_FALSE(Access::has_stream(overlay));
+        CHECK_FALSE(panel.has_stream());
         nav.go_back();
         drain();
     }
     SECTION("the display asleep") {
         nav.suspend_active(DeactivateReason::Suspended);
         drain();
-        CHECK_FALSE(Access::has_stream(overlay));
+        CHECK_FALSE(panel.has_stream());
         nav.resume_active();
         drain();
     }
     CHECK(overlay.is_visible());
-    CHECK(Access::has_stream(overlay));
+    REQUIRE(panel.has_stream());
+
+    // On the way back the tile joins before the panel leaves.
+    stream = CameraViewTestAccess::fan_out(panel);
+    nav.go_back();
+    helix::ui::UpdateQueue::instance().drain();
+    join(tile);
+    CHECK(CameraViewTestAccess::fan_out(tile) == stream);
+    drain();
+    tile.stop({});
 }
 
 #endif // HELIX_HAS_CAMERA

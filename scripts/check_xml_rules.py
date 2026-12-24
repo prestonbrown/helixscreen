@@ -1195,7 +1195,8 @@ def modal_chrome_budget(run: Run) -> int:
 #
 # WHAT IS FLAGGED
 #   A component whose view extends dialog_frame or ui_dialog, directly or through
-#   another dialog, and that holds any of these, itself or through the ui_xml components it uses:
+#   another dialog, or whose name ends in _modal or _dialog (a card built from a
+#   plain lv_obj), and that holds any of these, itself or through the ui_xml components it uses:
 #   - a list: a <repeat>, a ui_multiselect, or an empty column (or
 #     responsive_grid) that C++ fills with rows;
 #   - a scroll area of its own: an element below the card that scrolls or caps
@@ -1209,6 +1210,9 @@ def modal_chrome_budget(run: Run) -> int:
 #   scripts/dialog_content_baseline.txt names the dialogs that broke the rule
 #   when it was written. It only shrinks: a listed dialog that no longer breaks
 #   the rule, or is gone, fails until its line is deleted, so it cannot return.
+#   A line the branch adds to the list it forked from (scripts/diff_base.py) fails
+#   too. A commit's gate reads an exported tree with no history, so that half runs
+#   in the full sweep: a push to main, land-gate and CI.
 #
 # KNOWN GAP
 #   Settings a dialog builds in C++, or draws from bare clickable lv_objs, are
@@ -1229,7 +1233,9 @@ TEXT_TAGS = {"text_heading", "text_body", "text_muted", "text_small", "text_xs",
 
 
 def is_dialog(name, views) -> bool:
-    """Whether component `name` extends a dialog base, directly or through others."""
+    """Whether component `name` is named a dialog, or extends one at any depth."""
+    if name.endswith(("_modal", "_dialog")):
+        return True
     seen = set()
     while name in views and name not in seen:
         seen.add(name)
@@ -1296,6 +1302,28 @@ def dialog_reasons(view, views) -> list[str]:
     return reasons
 
 
+def dialog_baseline(text: str) -> set[str]:
+    lines = (line.strip() for line in text.splitlines())
+    return {line for line in lines if line and not line.startswith("#")}
+
+
+def dialog_baseline_added(root: Path, baseline: set[str]) -> list[str]:
+    """The names this branch added to the baseline it forked from.
+
+    None in a tree with no git history, or forked from before the file.
+    """
+    if not (root / ".git").exists():
+        return []
+    from diff_base import resolve_base
+
+    base = resolve_base(root)[0]
+    then = subprocess.run(
+        ["git", "show", f"{base}:{DIALOG_BASELINE}"],
+        cwd=root, capture_output=True, text=True, check=False,
+    )
+    return sorted(baseline - dialog_baseline(then.stdout)) if then.returncode == 0 else []
+
+
 def dialog_content(run: Run) -> int:
     files = run.xml(RULES["dialog-content"])
     views, dialogs, opted_out = {}, {}, set()
@@ -1322,8 +1350,8 @@ def dialog_content(run: Run) -> int:
             offenders[name] = reasons
 
     baseline_path = files.root / DIALOG_BASELINE
-    lines = run.reads.text(baseline_path).splitlines() if baseline_path.is_file() else []
-    baseline = {line.strip() for line in lines if line.strip() and not line.startswith("#")}
+    baseline = dialog_baseline(run.reads.text(baseline_path)) if baseline_path.is_file() else set()
+    added = dialog_baseline_added(files.root, baseline)
     new = sorted(set(offenders) - baseline)
     stale = sorted(baseline - set(offenders))
 
@@ -1345,7 +1373,11 @@ def dialog_content(run: Run) -> int:
         print(f"❌ Dialog content: {DIALOG_BASELINE} names dialog(s) that no longer break the rule")
         for name in stale:
             print(f"  delete the line: {name}")
-    if new or stale:
+    if added:
+        print(f"❌ Dialog content: {DIALOG_BASELINE} only shrinks, and this branch adds to it")
+        for name in added:
+            print(f"  build it as a panel, or give its file DIALOG_OK: <reason>: {name}")
+    if new or stale or added:
         return 1
     print(f"✅ Dialog content: no new dialog breaks the rule ({len(offenders)} known)")
     return 0

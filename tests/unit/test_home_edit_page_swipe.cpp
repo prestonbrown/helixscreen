@@ -2892,21 +2892,18 @@ TEST_CASE_METHOD(EditHomeFixture,
         CHECK_FALSE(grid().is_overlay_open());
         CHECK(grid().selected_widget() == widget_on(0, "temperature"));
     }
-    SECTION("leaving while the panel still slides out ends the session") {
-        helix::ui::ScopedAnimationsEnabled animations(true);
-        nav.go_back();
-        ScopedWidgetCatalog::settle_queue();
-        REQUIRE(grid().is_active());
+    SECTION("leaving for another panel ends the session, open or still sliding out") {
+        const bool closing = GENERATE(false, true);
+        CAPTURE(closing);
+        helix::ui::ScopedAnimationsEnabled animations(closing);
+        if (closing) {
+            nav.go_back();
+            ScopedWidgetCatalog::settle_queue();
+            REQUIRE(grid().is_active());
+        }
         NavigationManagerTestAccess::switch_to_panel(nav, PanelId::Settings);
         ScopedWidgetCatalog::settle_queue();
         CHECK_FALSE(grid().is_active());
-        settle();
-    }
-    SECTION("leaving for another panel ends the session") {
-        NavigationManagerTestAccess::switch_to_panel(nav, PanelId::Settings);
-        settle();
-        CHECK_FALSE(grid().is_active());
-        CHECK_FALSE(grid().is_overlay_open());
         NavigationManagerTestAccess::switch_to_panel(nav, PanelId::Home);
         settle();
     }

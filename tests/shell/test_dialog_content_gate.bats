@@ -38,7 +38,7 @@ gate() {
     # A long message scrolls inside a confirmation.
     gate 0 '<lv_obj scrollable="true"><text_body/></lv_obj><modal_button_row/>'
     gate 0 '<lv_obj scrollable="true"><ui_markdown/></lv_obj><modal_button_row/>'
-    gate 0 "$field$field" "" overlay_panel
+    gate 1 "$field$field" "2 text fields" lv_obj # a card of its own, named a modal
     gate 0 "<!-- DIALOG_OK: the firmware asks --> $field$field"
 }
 
@@ -46,4 +46,10 @@ gate() {
     echo ask_modal > "$ROOT/scripts/dialog_content_baseline.txt"
     gate 0 '<repeat count="rows"><text_body/></repeat>'
     gate 1 '<text_input name="n"/>' "delete the line: ask_modal"
+    # Nor does a branch add a line to the list it forked from.
+    : > "$ROOT/scripts/dialog_content_baseline.txt"
+    git -C "$ROOT" init -q -b main && git -C "$ROOT" add scripts
+    git -C "$ROOT" -c user.name=t -c user.email=t@t commit -qm base && git -C "$ROOT" checkout -qb work
+    echo ask_modal > "$ROOT/scripts/dialog_content_baseline.txt"
+    gate 1 '<repeat count="rows"><text_body/></repeat>' "this branch adds to it"
 }

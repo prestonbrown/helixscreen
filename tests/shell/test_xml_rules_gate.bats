@@ -39,10 +39,10 @@ offender() {
             mkdir -p "$ROOT/ui_xml/components"
             printf '%s\n' '<component><consts><px name="card_gutter_small" value="8"/></consts></component>' > "$ROOT/ui_xml/components/card.xml" ;;
         modal-chrome-budget)
-            printf '%s\n' '<component><view name="bad_modal" height="content" style_max_height="85%">' \
+            printf '%s\n' '<component><view name="bad_card" height="content" style_max_height="85%">' \
                 '<lv_obj name="content" height="content" style_max_height="#dialog_content_max"/>' \
                 '<lv_obj name="pinned_graphic" height="content"/><divider_horizontal/>' \
-                '<lv_obj height="#button_height" flex_flow="row"/></view></component>' > "$ROOT/ui_xml/bad_modal.xml" ;;
+                '<lv_obj height="#button_height" flex_flow="row"/></view></component>' > "$ROOT/ui_xml/bad_card.xml" ;;
         dialog-content)
             printf '%s\n' '<component><view name="list_modal" extends="dialog_frame"><repeat count="rows"><text_body/></repeat></view></component>' > "$ROOT/ui_xml/list_modal.xml" ;;
         shipped-spacing-tokens)
