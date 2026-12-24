@@ -3,6 +3,7 @@
 
 #include "ui_color_picker_page.h"
 
+#include "ui_keyboard_manager.h"
 #include "ui_nav.h"
 
 #include "color_recents.h"
@@ -70,6 +71,10 @@ void ColorPickerPage::confirm() {
 
 void ColorPickerPage::before_show() {
     closing_ = false;
+    // The page covers the field the user was typing in; its keyboard would stay up behind it.
+    if (KeyboardManager::instance().is_visible()) {
+        KeyboardManager::instance().hide();
+    }
     lv_obj_t* root = get_root();
     lv_obj_t* body = root ? lv_obj_find_by_name(root, "cpp_body") : nullptr;
     if (!body) {

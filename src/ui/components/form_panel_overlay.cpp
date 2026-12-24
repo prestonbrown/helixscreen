@@ -3,6 +3,7 @@
 
 #include "form_panel_overlay.h"
 
+#include "ui_keyboard_manager.h"
 #include "ui_modal.h"
 #include "ui_nav.h"
 
@@ -15,6 +16,24 @@ void FormPanelOverlay::before_show() {
     saving_ = false;
     ++open_generation_;
     discard_dialog_ = nullptr;
+    keep_header_above_keyboard();
+}
+
+void FormPanelOverlay::keep_header_above_keyboard() {
+    lv_obj_t* content = get_root() ? lv_obj_find_by_name(get_root(), "overlay_content") : nullptr;
+    if (!content) {
+        return;
+    }
+    // Typing scrolls the form, never the page: the header with Save stays on screen.
+    const std::function<void(lv_obj_t*)> visit = [&](lv_obj_t* node) {
+        if (lv_obj_check_type(node, &lv_textarea_class)) {
+            KeyboardManager::instance().set_scroll_container(node, content);
+        }
+        for (uint32_t i = 0; i < lv_obj_get_child_count(node); ++i) {
+            visit(lv_obj_get_child(node, static_cast<int32_t>(i)));
+        }
+    };
+    visit(content);
 }
 
 void FormPanelOverlay::on_deactivating(DeactivateReason reason) {

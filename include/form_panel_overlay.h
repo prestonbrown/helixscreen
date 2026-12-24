@@ -53,6 +53,8 @@ class FormPanelOverlay : public OverlayBase {
     }
 
   private:
+    void keep_header_above_keyboard();
+
     /// Raise the discard question; @p discard runs if the user confirms.
     bool ask_to_discard(std::function<void()> discard);
 

@@ -3979,7 +3979,7 @@ const TokenEntry k_token_table[] = {
     {41329, 149, 1}, // px spool_assign_row_spool_medium
     {41359, 152, 1}, // px spool_assign_row_spool_large
     {41388, 352, 1}, // px spool_tag_scanned_spool
-    {41412, 35, 1}, // px left_column_width
+    {41412, 4, 1}, // px left_column_width
     {41430, 62, 1}, // px step_indicator_small
     {41451, 65, 1}, // px step_indicator_medium
     {41473, 133, 1}, // px step_indicator_large
