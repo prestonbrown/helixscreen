@@ -5518,6 +5518,7 @@
   <translation tag="Tab" nl="Tab"/>
   <translation tag="Tag Parts" nl="Onderdelen markeren"/>
   <translation tag="Take the PEI sheet off the heated bed, then tap Next. The toolheads probe the bare bed." nl="Haal de PEI-plaat van het verwarmde bed en tik op Volgende. De printkoppen meten het kale bed."/>
+  <translation tag="Take the build plate off first" nl="Haal eerst de bouwplaat van het bed"/>
   <translation tag="Take the build plate off when the printer asks, then continue." nl="Haal de bouwplaat eraf als de printer erom vraagt en ga dan verder."/>
   <translation tag="Takes 3-5 min. Do not interrupt." nl="Duurt 3-5 min. Niet onderbreken."/>
   <translation tag="Tangle prevention active" nl="Knoopbeveiliging actief"/>
@@ -7029,6 +7030,7 @@
   <translation tag="bed: distance unknown" nl="bed: afstand onbekend"/>
   <translation tag="bed: distance unknown until the paper drags" nl="bed: afstand onbekend tot het papier sleept"/>
   <translation tag="buffer|Neutral" nl="Middenstand"/>
+  <translation tag="build plate off" nl="zonder bouwplaat"/>
   <translation tag="bulge" nl="bobbel"/>
   <translation tag="busy" nl="bezet"/>
   <translation tag="by" nl="door"/>

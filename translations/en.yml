@@ -5646,6 +5646,7 @@ translations:
   Tab: Tab
   Tag Parts: Tag Parts
   Take the PEI sheet off the heated bed, then tap Next. The toolheads probe the bare bed.: Take the PEI sheet off the heated bed, then tap Next. The toolheads probe the bare bed.
+  Take the build plate off first: Take the build plate off first
   Take the build plate off when the printer asks, then continue.: Take the build plate off when the printer asks, then continue.
   Takes 3-5 min. Do not interrupt.: Takes 3-5 min. Do not interrupt.
   Tangle prevention active: Tangle prevention active
@@ -7215,6 +7216,7 @@ translations:
   'bed: distance unknown': 'bed: distance unknown'
   'bed: distance unknown until the paper drags': 'bed: distance unknown until the paper drags'
   buffer|Neutral: buffer|Neutral
+  build plate off: build plate off
   bulge: bulge
   busy: busy
   by: by

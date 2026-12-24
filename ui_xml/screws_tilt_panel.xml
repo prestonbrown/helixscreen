@@ -76,12 +76,22 @@
                       width="100%" bind_text="screws_tilt_intro_caption" style_text_font="#cal_font_detail"
                       style_text_color="#text_muted"/>
           <calibration_intro-settings>
-            <cal_intro_step name="screws_intro_step_0" number="1" text="Homes, then probes beside each bed screw"/>
-            <cal_intro_step name="screws_intro_step_1" number="2" text="Shows which way and how far to turn each one"/>
+            <cal_intro_step name="screws_intro_step_plate" number="1" text="Take the build plate off first">
+              <bind_flag_if_eq subject="screws_tilt_plate_off" flag="hidden" ref_value="0"/>
+            </cal_intro_step>
+            <cal_intro_step name="screws_intro_step_0"
+                            bind_number="screws_tilt_step_num_0" text="Homes, then probes beside each bed screw"/>
+            <cal_intro_step name="screws_intro_step_1"
+                            bind_number="screws_tilt_step_num_1" text="Shows which way and how far to turn each one"/>
             <cal_intro_step name="screws_intro_step_2"
-                            number="3" text="Turn the screws, then probe again until the bed is level"/>
+                            bind_number="screws_tilt_step_num_2"
+                            text="Turn the screws, then probe again until the bed is level"/>
           </calibration_intro-settings>
           <calibration_intro-badges>
+            <cal_intro_badge name="screws_badge_plate" text="build plate off" variant="warm">
+              <!-- The numbered steps are hidden at 480x272: the pill carries the notice there. -->
+              <bind_flag_if cond="screws_tilt_plate_off eq 0 or ui_breakpoint gt 0" flag="hidden"/>
+            </cal_intro_badge>
             <cal_intro_badge name="screws_badge_moves" text="homes, then probes"/>
             <cal_intro_badge name="screws_badge_tool" text="screwdriver or hex key"/>
           </calibration_intro-badges>

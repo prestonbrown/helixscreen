@@ -5772,6 +5772,7 @@ translations:
   Tab: Tab
   Tag Parts: Onderdelen markeren
   Take the PEI sheet off the heated bed, then tap Next. The toolheads probe the bare bed.: Haal de PEI-plaat van het verwarmde bed en tik op Volgende. De printkoppen meten het kale bed.
+  Take the build plate off first: 'Haal eerst de bouwplaat van het bed'
   Take the build plate off when the printer asks, then continue.: Haal de bouwplaat eraf als de printer erom vraagt en ga dan verder.
   Takes 3-5 min. Do not interrupt.: Duurt 3-5 min. Niet onderbreken.
   Tangle prevention active: Knoopbeveiliging actief
@@ -7375,6 +7376,7 @@ translations:
   'bed: distance unknown': 'bed: afstand onbekend'
   'bed: distance unknown until the paper drags': 'bed: afstand onbekend tot het papier sleept'
   buffer|Neutral: Middenstand
+  build plate off: 'zonder bouwplaat'
   bulge: bobbel
   busy: bezet
   by: door

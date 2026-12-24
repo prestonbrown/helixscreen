@@ -5597,6 +5597,7 @@ translations:
   "Tab": "Sekme"
   "Tag Parts": "Etiket parçaları"
   "Take the PEI sheet off the heated bed, then tap Next. The toolheads probe the bare bed.": "PEI plakayı ısıtmalı tabladan çıkarın, ardından İleri'ye dokunun. Baskı kafaları çıplak tablada ölçüm yapacak."
+  Take the build plate off first: 'Önce baskı plakasını yataktan çıkarın'
   "Take the build plate off when the printer asks, then continue.": "Yazıcı istediğinde baskı plakasını çıkarın, ardından devam edin."
   "Takes 3-5 min. Do not interrupt.": "3–5 dakika sürer. İşlemi kesmeyin."
   "Tangle prevention active": "Dolanma önleme etkin"
@@ -7124,6 +7125,7 @@ translations:
   "bed: distance unknown": "tabla: mesafe bilinmiyor"
   "bed: distance unknown until the paper drags": "tabla: kâğıt sürtünene kadar mesafe bilinmiyor"
   "buffer|Neutral": "buffer|Nötr"
+  build plate off: 'baskı plakası çıkarılmış'
   "bulge": "şişkinlik"
   "busy": "meşgul"
   "by": "tarafından"

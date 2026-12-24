@@ -5518,6 +5518,7 @@
   <translation tag="Tab" tr="Sekme"/>
   <translation tag="Tag Parts" tr="Etiket parçaları"/>
   <translation tag="Take the PEI sheet off the heated bed, then tap Next. The toolheads probe the bare bed." tr="PEI plakayı ısıtmalı tabladan çıkarın, ardından İleri&apos;ye dokunun. Baskı kafaları çıplak tablada ölçüm yapacak."/>
+  <translation tag="Take the build plate off first" tr="Önce baskı plakasını yataktan çıkarın"/>
   <translation tag="Take the build plate off when the printer asks, then continue." tr="Yazıcı istediğinde baskı plakasını çıkarın, ardından devam edin."/>
   <translation tag="Takes 3-5 min. Do not interrupt." tr="3–5 dakika sürer. İşlemi kesmeyin."/>
   <translation tag="Tangle prevention active" tr="Dolanma önleme etkin"/>
@@ -7029,6 +7030,7 @@
   <translation tag="bed: distance unknown" tr="tabla: mesafe bilinmiyor"/>
   <translation tag="bed: distance unknown until the paper drags" tr="tabla: kâğıt sürtünene kadar mesafe bilinmiyor"/>
   <translation tag="buffer|Neutral" tr="buffer|Nötr"/>
+  <translation tag="build plate off" tr="baskı plakası çıkarılmış"/>
   <translation tag="bulge" tr="şişkinlik"/>
   <translation tag="busy" tr="meşgul"/>
   <translation tag="by" tr="tarafından"/>

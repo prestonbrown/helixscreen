@@ -45,6 +45,11 @@ bool start_dialect_sequence(IMoonrakerClient& client, IMoonrakerAPI& api,
                             const PrinterDiscovery& hw, ScrewTiltCallback on_success,
                             helix::SharedCallback<void(const MoonrakerError&)> on_error);
 
+/// Whether the firmware's own probing only works with the build plate off the
+/// bed: the intro says so before the first move, because the check comes after
+/// minutes of homing.
+[[nodiscard]] bool plate_must_be_off(const PrinterDiscovery& hw);
+
 /// configfile.settings sections that can carry screw_thread, upstream first.
 [[nodiscard]] const std::vector<const char*>& config_section_names();
 

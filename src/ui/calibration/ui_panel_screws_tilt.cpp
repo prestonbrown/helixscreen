@@ -140,6 +140,13 @@ void ScrewsTiltPanel::init_subjects() {
                               subjects_);
     UI_MANAGED_SUBJECT_STRING(intro_time_, intro_time_buf_, "", "screws_tilt_intro_time",
                               subjects_);
+    UI_MANAGED_SUBJECT_INT(intro_plate_off_, 0, "screws_tilt_plate_off", subjects_);
+    UI_MANAGED_SUBJECT_STRING(intro_step_nums_[0], intro_step_num_bufs_[0], "1",
+                              "screws_tilt_step_num_0", subjects_);
+    UI_MANAGED_SUBJECT_STRING(intro_step_nums_[1], intro_step_num_bufs_[1], "2",
+                              "screws_tilt_step_num_1", subjects_);
+    UI_MANAGED_SUBJECT_STRING(intro_step_nums_[2], intro_step_num_bufs_[2], "3",
+                              "screws_tilt_step_num_2", subjects_);
 
     subjects_initialized_ = true;
     spdlog::debug("[ScrewsTilt] Subjects initialized and registered");
@@ -429,6 +436,10 @@ void ScrewsTiltPanel::on_screws_tilt_error(const std::string& message) {
         clean = lv_tr("An error occurred during probing.");
     }
     lv_subject_set_string(&error_message_subject_, clean.c_str());
+    // A run that failed produced no results, so Retry is not a second probe.
+    if (probe_count_ > 0) {
+        probe_count_--;
+    }
     set_state(State::ERROR);
 }
 
@@ -826,6 +837,15 @@ void ScrewsTiltPanel::refresh_intro() {
         helix::calibration::step_default_minutes(helix::calibration::StepKind::BedScrews));
     snprintf(intro_time_buf_, sizeof(intro_time_buf_), "%s", time.c_str());
     lv_subject_set_string(&intro_time_, intro_time_buf_);
+
+    // The plate step leads the list, so the steps after it count from 2.
+    const bool plate_off = client_ && screws_tilt::plate_must_be_off(client_->hardware());
+    lv_subject_set_int(&intro_plate_off_, plate_off ? 1 : 0);
+    for (int i = 0; i < 3; ++i) {
+        snprintf(intro_step_num_bufs_[i], sizeof(intro_step_num_bufs_[i]), "%d",
+                 i + (plate_off ? 2 : 1));
+        lv_subject_set_string(&intro_step_nums_[i], intro_step_num_bufs_[i]);
+    }
 }
 
 // EVENT HANDLERS

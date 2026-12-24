@@ -5590,6 +5590,7 @@
   <translation tag="Tab" ru="Tab"/>
   <translation tag="Tag Parts" ru="Отметить узлы"/>
   <translation tag="Take the PEI sheet off the heated bed, then tap Next. The toolheads probe the bare bed." ru="Снимите лист PEI с подогреваемого стола и нажмите «Далее». Головки измеряют по голому столу."/>
+  <translation tag="Take the build plate off first" ru="Сначала снимите печатную пластину со стола"/>
   <translation tag="Take the build plate off when the printer asks, then continue." ru="Снимите печатную пластину, когда принтер попросит, затем продолжите."/>
   <translation tag="Takes 3-5 min. Do not interrupt." ru="Занимает 3-5 мин. Не прерывайте."/>
   <translation tag="Tangle prevention active" ru="Защита от спутывания активна"/>
@@ -7101,6 +7102,7 @@
   <translation tag="bed: distance unknown" ru="стол: расстояние неизвестно"/>
   <translation tag="bed: distance unknown until the paper drags" ru="стол: расстояние неизвестно, пока бумага не зацепится"/>
   <translation tag="buffer|Neutral" ru="Нейтрален"/>
+  <translation tag="build plate off" ru="без печатной пластины"/>
   <translation tag="bulge" ru="вздутие"/>
   <translation tag="busy" ru="занят"/>
   <translation tag="by" ru="автор:"/>

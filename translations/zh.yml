@@ -5675,6 +5675,7 @@ translations:
   Tab: 'Tab'
   Tag Parts: 标记部件
   Take the PEI sheet off the heated bed, then tap Next. The toolheads probe the bare bed.: 从热床上取下 PEI 板，然后点击下一步。工具头将直接在热床表面探测。
+  Take the build plate off first: '先将打印板从热床上取下'
   Take the build plate off when the printer asks, then continue.: '打印机提示时请取下打印板，然后继续。'
   Takes 3-5 min. Do not interrupt.: 需要 3-5 分钟。请勿中断。
   Tangle prevention active: 防打结已启用
@@ -7250,6 +7251,7 @@ translations:
   'bed: distance unknown': "热床：距离未知"
   'bed: distance unknown until the paper drags': "热床：纸张有阻力前距离未知"
   buffer|Neutral: 中位
+  build plate off: '取下打印板'
   bulge: "鼓包"
   busy: '正忙'
   by: '作者：'
