@@ -1054,6 +1054,7 @@ translations:
   Changed for now, but the choice could not be saved and may not last: '暂时已更改，但无法保存该选择，可能不会保留'
   Changes apply immediately. Adjust during print for tuning.: 更改立即生效。可在打印时调整进行调优。
   Changes are temporary and reset on printer reboot: 更改是临时的，打印机重启后会重置
+  Changes not saved: '更改未保存'
   Changes printer.cfg and restarts Klipper first: 先修改 printer.cfg 并重启 Klipper
   Changing filament: "正在更换耗材"
   Check AFC configuration: '请检查 AFC 配置'
@@ -3828,7 +3829,6 @@ translations:
   Not Enough Filament: 耗材不足
   Not Enough Memory: "内存不足"
   Not Initialized: '未初始化'
-  Not Listed? Add New Spool: 不在列表中？添加新料盘
   Not Now: 暂不
   Not Supported: '不支持'
   Not a tool: '不是工具'
@@ -3866,6 +3866,7 @@ translations:
   Not run: '未运行'
   'Choose a material to save this.': '请选择材料以保存。'
   'Not saved: no material was chosen.': '未保存：未选择材料。'
+  Not saved until you tap Save: '点击保存后才会保存'
   'Not saved: a different spool is here now.': '未保存：此处现在是另一个料盘。'
   'Not saved: the printer changed.': '未保存：打印机已更改。'
   'Not saved: {} is still saving. Try again.': '未保存：{} 仍在保存。请重试。'
@@ -4376,6 +4377,7 @@ translations:
   Print history will show the rewritten name: 打印历史将显示改写后的名称
   Print issue detected: 检测到打印问题
   Print jobs waiting to run: 等待执行的打印任务
+  Print label: '打印标签'
   Print paused: 打印已暂停
   Print photos: '打印照片'
   'Print preparation failed: {}': '打印准备失败: {}'
@@ -6692,7 +6694,6 @@ translations:
   Towers print at max_accel. Set it to the highest you print with.: 测试塔以 max_accel 打印。请设为你打印时用的最高值。
   Trace: 跟踪
   Trigger: 触发器
-  Track this spool's weight there: '在其中跟踪此料盘的重量'
   Trailing: 滞后
   Translucent: '半透明'
   'Tried ports {} and {}.': "已尝试端口 {} 和 {}。"
@@ -7729,6 +7730,7 @@ translations:
   The plugin didn't say why.: "插件未说明原因。"
   '• Below 100%: the extruder pulls less than the gear feeds.': '• 低于 100%：挤出机拉入的少于齿轮送出的。'
   • It never means the nozzle over-extrudes.: '• 这从不表示喷嘴挤出过量。'
+  · changed: '· 已更改'
   '• Amber: the reading disagrees with where the filament should be.': '• 警告色：读数与耗材应在的位置不符。'
   '• Disabled: ignored until switched back on, and the firmware remembers it.': '• 已禁用：在重新启用前将被忽略，固件会记住此设置。'
   '• Homing: a homing move is seeking this sensor.': '• 归位：归位动作正在定位此传感器。'

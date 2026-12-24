@@ -1054,6 +1054,7 @@ translations:
   Changed for now, but the choice could not be saved and may not last: 'Vorerst geändert, aber die Auswahl konnte nicht gespeichert werden und bleibt eventuell nicht erhalten'
   Changes apply immediately. Adjust during print for tuning.: Änderungen werden sofort angewendet. Während des Drucks zur Feinabstimmung anpassen.
   Changes are temporary and reset on printer reboot: Änderungen sind temporär und werden beim Neustart des Druckers zurückgesetzt
+  Changes not saved: 'Änderungen nicht gespeichert'
   Changes printer.cfg and restarts Klipper first: Ändert zuerst printer.cfg und startet Klipper neu
   Changing filament: "Filament wird gewechselt"
   Check AFC configuration: 'Prüfen Sie die AFC-Konfiguration'
@@ -3828,7 +3829,6 @@ translations:
   Not Enough Filament: Nicht genug Filament
   Not Enough Memory: "Nicht genug Speicher"
   Not Initialized: 'Nicht initialisiert'
-  Not Listed? Add New Spool: Nicht dabei? Neue Spule hinzufügen
   Not Now: Nicht jetzt
   Not Supported: 'Nicht unterstützt'
   Not a tool: 'Kein Werkzeug'
@@ -3866,6 +3866,7 @@ translations:
   Not run: 'Nicht ausgeführt'
   'Choose a material to save this.': 'Wähle ein Material, um dies zu speichern.'
   'Not saved: no material was chosen.': 'Nicht gespeichert: Es wurde kein Material gewählt.'
+  Not saved until you tap Save: 'Erst gespeichert, wenn du auf Speichern tippst'
   'Not saved: a different spool is here now.': 'Nicht gespeichert: Hier ist jetzt eine andere Spule.'
   'Not saved: the printer changed.': 'Nicht gespeichert: Der Drucker wurde gewechselt.'
   'Not saved: {} is still saving. Try again.': 'Nicht gespeichert: {} speichert noch. Erneut versuchen.'
@@ -4376,6 +4377,7 @@ translations:
   Print history will show the rewritten name: Im Druckverlauf wird der umgeschriebene Name angezeigt
   Print issue detected: Druckproblem erkannt
   Print jobs waiting to run: Wartende Druckaufträge
+  Print label: 'Etikett drucken'
   Print paused: Druck pausiert
   Print photos: 'Druckfotos'
   'Print preparation failed: {}': 'Druckvorbereitung fehlgeschlagen: {}'
@@ -6692,7 +6694,6 @@ translations:
   Towers print at max_accel. Set it to the highest you print with.: Türme drucken mit max_accel. Setze es auf den höchsten Wert, mit dem du druckst.
   Trace: Trace
   Trigger: Auslöser
-  Track this spool's weight there: 'Gewicht dieser Spule dort verfolgen'
   Trailing: Nachlaufend
   Translucent: 'Transluzent'
   'Tried ports {} and {}.': "Versucht: Ports {} und {}."
@@ -7729,6 +7730,7 @@ translations:
   The plugin didn't say why.: "Das Plugin hat keinen Grund genannt."
   '• Below 100%: the extruder pulls less than the gear feeds.': '• Unter 100 %: Der Extruder zieht weniger, als das Zahnrad vorschiebt.'
   • It never means the nozzle over-extrudes.: '• Es bedeutet nie, dass die Düse überextrudiert.'
+  · changed: '· geändert'
   '• Amber: the reading disagrees with where the filament should be.': '• Bernsteinfarben: Die Messung passt nicht dazu, wo das Filament sein sollte.'
   '• Disabled: ignored until switched back on, and the firmware remembers it.': '• Deaktiviert: ignoriert, bis er wieder eingeschaltet wird, und die Firmware merkt sich das.'
   '• Homing: a homing move is seeking this sensor.': '• Referenzfahrt: Eine Referenzfahrt sucht gerade diesen Sensor.'

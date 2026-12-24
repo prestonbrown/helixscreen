@@ -1054,6 +1054,7 @@ translations:
   Changed for now, but the choice could not be saved and may not last: '変更しましたが、選択を保存できなかったため、元に戻ることがあります'
   Changes apply immediately. Adjust during print for tuning.: 変更は即座に適用されます。印刷中に調整して最適化できます。
   Changes are temporary and reset on printer reboot: 変更は一時的で、プリンター再起動時にリセットされます
+  Changes not saved: '変更は保存されていません'
   Changes printer.cfg and restarts Klipper first: 先に printer.cfg を変更し Klipper を再起動します
   Changing filament: "フィラメント交換中"
   Check AFC configuration: 'AFC 設定を確認してください'
@@ -3828,7 +3829,6 @@ translations:
   Not Enough Filament: フィラメントが不足しています
   Not Enough Memory: "メモリ不足"
   Not Initialized: '初期化されていません'
-  Not Listed? Add New Spool: 見つからない場合は新しいスプールを追加
   Not Now: 今はしない
   Not Supported: 'サポートされていません'
   Not a tool: 'ツールではない'
@@ -3866,6 +3866,7 @@ translations:
   Not run: '未実行'
   'Choose a material to save this.': '保存するには素材を選択してください。'
   'Not saved: no material was chosen.': '保存されていません: 素材が選択されていません。'
+  Not saved until you tap Save: '保存をタップするまで保存されません'
   'Not saved: a different spool is here now.': '保存されていません: 現在は別のスプールが入っています。'
   'Not saved: the printer changed.': '保存されていません: プリンターが切り替わりました。'
   'Not saved: {} is still saving. Try again.': '保存されていません: {} はまだ保存中です。もう一度お試しください。'
@@ -4376,6 +4377,7 @@ translations:
   Print history will show the rewritten name: 印刷履歴には書き換え後の名前が表示されます
   Print issue detected: 印刷の問題を検出
   Print jobs waiting to run: 実行待ちの印刷ジョブ
+  Print label: 'ラベルを印刷'
   Print paused: 印刷一時停止
   Print photos: '印刷写真'
   'Print preparation failed: {}': '印刷準備に失敗しました: {}'
@@ -6692,7 +6694,6 @@ translations:
   Towers print at max_accel. Set it to the highest you print with.: タワーは max_accel で印刷されます。実際に使う最も高い値に設定してください。
   Trace: トレース
   Trigger: トリガー
-  Track this spool's weight there: 'このスプールの重量をそこで管理'
   Trailing: 遅延
   Translucent: '半透明'
   'Tried ports {} and {}.': "ポート{}と{}を試しました。"
@@ -7729,6 +7730,7 @@ translations:
   The plugin didn't say why.: "プラグインは理由を示していません。"
   '• Below 100%: the extruder pulls less than the gear feeds.': '• 100% より下: エクストルーダーの引き込みがギアの送りより少ない。'
   • It never means the nozzle over-extrudes.: '• ノズルの押し出し過多を意味することはありません。'
+  · changed: '· 変更あり'
   '• Amber: the reading disagrees with where the filament should be.': '• オレンジ色: 読み取り値がフィラメントの想定位置と一致しません。'
   '• Disabled: ignored until switched back on, and the firmware remembers it.': '• 無効: 再び有効にするまで無視され、ファームウェアがその設定を記憶します。'
   '• Homing: a homing move is seeking this sensor.': '• ホーミング: ホーミング動作がこのセンサーを探しています。'

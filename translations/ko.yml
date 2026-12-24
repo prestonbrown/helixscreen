@@ -1054,6 +1054,7 @@ translations:
   Changed for now, but the choice could not be saved and may not last: '지금은 변경되었지만 선택을 저장하지 못해 유지되지 않을 수 있습니다'
   Changes apply immediately. Adjust during print for tuning.: 변경 사항이 즉시 적용됩니다. 튜닝하려면 출력 중에 조절하세요.
   Changes are temporary and reset on printer reboot: 변경 사항은 임시로 적용되며 프린터 재부팅 시 초기화됩니다
+  Changes not saved: '변경 사항이 저장되지 않음'
   Changes printer.cfg and restarts Klipper first: 먼저 printer.cfg를 수정하고 Klipper를 재시작합니다
   Changing filament: 필라멘트 교체 중
   Check AFC configuration: AFC 설정을 확인하세요
@@ -3802,7 +3803,6 @@ translations:
   Not Enough Filament: '필라멘트 부족'
   Not Enough Memory: '메모리 부족'
   Not Initialized: '초기화되지 않음'
-  Not Listed? Add New Spool: '목록에 없나요? 새 스풀 추가'
   Not Now: '나중에'
   Not Supported: '지원되지 않음'
   Not a tool: '툴 아님'
@@ -3840,6 +3840,7 @@ translations:
   Not run: '실행되지 않음'
   'Choose a material to save this.': '저장하려면 소재를 선택하세요.'
   'Not saved: no material was chosen.': '저장되지 않음: 소재를 선택하지 않았습니다.'
+  Not saved until you tap Save: '저장을 누를 때까지 저장되지 않음'
   'Not saved: a different spool is here now.': '저장되지 않음: 지금은 다른 스풀이 있습니다.'
   'Not saved: the printer changed.': '저장되지 않음: 프린터가 변경되었습니다.'
   'Not saved: {} is still saving. Try again.': '저장되지 않음: {}이(가) 아직 저장 중입니다. 다시 시도하세요.'
@@ -4350,6 +4351,7 @@ translations:
   Print history will show the rewritten name: '출력 기록에 재작성된 이름이 표시됩니다'
   Print issue detected: '출력 문제 감지됨'
   Print jobs waiting to run: '실행 대기 중인 출력 작업'
+  Print label: '라벨 인쇄'
   Print paused: '출력 일시정지됨'
   Print photos: '출력 사진'
   'Print preparation failed: {}': '출력 준비 실패: {}'
@@ -6652,7 +6654,6 @@ translations:
   Towers print at max_accel. Set it to the highest you print with.: '타워는 max_accel 속도로 출력됩니다. 실제 출력에 사용하는 최고 가속도로 설정하세요.'
   Trace: '추적선'
   Trigger: '트리거'
-  Track this spool's weight there: '해당 위치에서 이 스풀의 무게 추적'
   Trailing: '잔상 효과'
   Translucent: '반투명'
   'Tried ports {} and {}.': '{} 및 {} 포트를 시도했습니다.'
@@ -7668,6 +7669,7 @@ translations:
   The plugin didn't say why.: '플러그인에서 사유를 보고하지 않았습니다.'
   '• Below 100%: the extruder pulls less than the gear feeds.': '• 100% 미만: 익스트루더가 기어 공급량보다 적게 당깁니다.'
   • It never means the nozzle over-extrudes.: '• 노즐 과압출을 뜻하지는 않습니다.'
+  · changed: '· 변경됨'
   '• Amber: the reading disagrees with where the filament should be.': '• 호박색: 측정값이 필라멘트의 예상 위치와 다릅니다.'
   '• Disabled: ignored until switched back on, and the firmware remembers it.': '• 비활성화됨: 다시 켤 때까지 무시되며 이 설정은 펌웨어에 저장됩니다.'
   '• Homing: a homing move is seeking this sensor.': '• 호밍: 호밍 동작이 이 센서를 찾고 있습니다.'

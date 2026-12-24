@@ -1059,6 +1059,7 @@ translations:
   Changed for now, but the choice could not be saved and may not last: Changed for now, but the choice could not be saved and may not last
   Changes apply immediately. Adjust during print for tuning.: Changes apply immediately. Adjust during print for tuning.
   Changes are temporary and reset on printer reboot: Changes are temporary and reset on printer reboot
+  Changes not saved: 'Changes not saved'
   Changes printer.cfg and restarts Klipper first: Changes printer.cfg and restarts Klipper first
   Changing filament: Changing filament
   Check AFC configuration: Check AFC configuration
@@ -3805,7 +3806,6 @@ translations:
   Not Enough Filament: Not Enough Filament
   Not Enough Memory: Not Enough Memory
   Not Initialized: Not Initialized
-  Not Listed? Add New Spool: Not Listed? Add New Spool
   Not Now: Not Now
   Not Supported: Not Supported
   Not a tool: Not a tool
@@ -3843,6 +3843,7 @@ translations:
   Not run: Not run
   'Choose a material to save this.': 'Choose a material to save this.'
   'Not saved: no material was chosen.': 'Not saved: no material was chosen.'
+  Not saved until you tap Save: 'Not saved until you tap Save'
   'Not saved: a different spool is here now.': 'Not saved: a different spool is here now.'
   'Not saved: the printer changed.': 'Not saved: the printer changed.'
   'Not saved: {} is still saving. Try again.': 'Not saved: {} is still saving. Try again.'
@@ -4353,6 +4354,7 @@ translations:
   Print history will show the rewritten name: Print history will show the rewritten name
   Print issue detected: Print issue detected
   Print jobs waiting to run: Print jobs waiting to run
+  Print label: 'Print label'
   Print paused: Print paused
   Print photos: Print photos
   'Print preparation failed: {}': 'Print preparation failed: {}'
@@ -6651,7 +6653,6 @@ translations:
   Towers print at max_accel. Set it to the highest you print with.: Towers print at max_accel. Set it to the highest you print with.
   Trace: Trace
   Trigger: Trigger
-  Track this spool's weight there: Track this spool's weight there
   Trailing: Trailing
   Translucent: Translucent
   'Tried ports {} and {}.': 'Tried ports {} and {}.'
@@ -7665,6 +7666,7 @@ translations:
   The plugin didn't say why.: "The plugin didn't say why."
   '• Below 100%: the extruder pulls less than the gear feeds.': '• Below 100%: the extruder pulls less than the gear feeds.'
   • It never means the nozzle over-extrudes.: • It never means the nozzle over-extrudes.
+  · changed: '· changed'
   '• Amber: the reading disagrees with where the filament should be.': '• Amber: the reading disagrees with where the filament should be.'
   '• Disabled: ignored until switched back on, and the firmware remembers it.': '• Disabled: ignored until switched back on, and the firmware remembers it.'
   '• Homing: a homing move is seeking this sensor.': '• Homing: a homing move is seeking this sensor.'

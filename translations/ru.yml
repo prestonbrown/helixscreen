@@ -1054,6 +1054,7 @@ translations:
   Changed for now, but the choice could not be saved and may not last: 'Пока изменено, но выбор не удалось сохранить, и он может не сохраниться'
   Changes apply immediately. Adjust during print for tuning.: Изменения применяются немедленно. Корректируйте во время печати.
   Changes are temporary and reset on printer reboot: Изменения временные и сбрасываются при перезагрузке принтера
+  Changes not saved: 'Изменения не сохранены'
   Changes printer.cfg and restarts Klipper first: Сначала изменяет printer.cfg и перезапускает Klipper
   Changing filament: "Смена филамента"
   Check AFC configuration: 'Проверьте конфигурацию AFC'
@@ -3828,7 +3829,6 @@ translations:
   Not Enough Filament: Недостаточно филамента
   Not Enough Memory: "Недостаточно памяти"
   Not Initialized: 'Не инициализировано'
-  Not Listed? Add New Spool: Нет в списке? Добавить новую катушку
   Not Now: Не сейчас
   Not Supported: 'Не поддерживается'
   Not a tool: 'Не инструмент'
@@ -3866,6 +3866,7 @@ translations:
   Not run: 'Не выполнено'
   'Choose a material to save this.': 'Выберите материал, чтобы сохранить.'
   'Not saved: no material was chosen.': 'Не сохранено: материал не выбран.'
+  Not saved until you tap Save: 'Не сохранится, пока вы не нажмёте «Сохранить»'
   'Not saved: a different spool is here now.': 'Не сохранено: сейчас здесь другая катушка.'
   'Not saved: the printer changed.': 'Не сохранено: принтер изменился.'
   'Not saved: {} is still saving. Try again.': 'Не сохранено: {} ещё сохраняется. Попробуйте снова.'
@@ -4376,6 +4377,7 @@ translations:
   Print history will show the rewritten name: История печати покажет изменённое имя
   Print issue detected: Обнаружена проблема печати
   Print jobs waiting to run: Задания печати в очереди
+  Print label: 'Печать этикетки'
   Print paused: Печать приостановлена
   Print photos: 'Фото печати'
   'Print preparation failed: {}': 'Ошибка подготовки печати: {}'
@@ -6692,7 +6694,6 @@ translations:
   Towers print at max_accel. Set it to the highest you print with.: Башни печатаются с max_accel. Задайте максимум, с которым вы печатаете.
   Trace: Трассировка
   Trigger: Триггер
-  Track this spool's weight there: 'Отслеживать там вес этой катушки'
   Trailing: Отставание
   Translucent: 'Полупрозрачный'
   'Tried ports {} and {}.': "Проверены порты {} и {}."
@@ -7729,6 +7730,7 @@ translations:
   The plugin didn't say why.: "Плагин не указал причину."
   '• Below 100%: the extruder pulls less than the gear feeds.': '• Ниже 100%: экструдер тянет меньше, чем подаёт шестерня.'
   • It never means the nozzle over-extrudes.: '• Это никогда не означает переэкструзию сопла.'
+  · changed: '· изменено'
   '• Amber: the reading disagrees with where the filament should be.': '• Янтарный: показание не совпадает с ожидаемым положением филамента.'
   '• Disabled: ignored until switched back on, and the firmware remembers it.': '• Отключён: игнорируется до повторного включения, и прошивка это запоминает.'
   '• Homing: a homing move is seeking this sensor.': '• Хоминг: движение хоминга ищет этот датчик.'

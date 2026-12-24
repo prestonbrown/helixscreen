@@ -1049,6 +1049,7 @@ translations:
   Changed for now, but the choice could not be saved and may not last: 'Şimdilik değiştirildi, ancak seçim kaydedilemedi ve kalıcı olmayabilir'
   "Changes apply immediately. Adjust during print for tuning.": "Değişiklikler hemen uygulanır. İnce ayar için baskı sırasında düzenleyebilirsiniz."
   "Changes are temporary and reset on printer reboot": "Değişiklikler geçicidir; yazıcı yeniden açılınca sıfırlanır"
+  Changes not saved: 'Değişiklikler kaydedilmedi'
   "Changes printer.cfg and restarts Klipper first": "printer.cfg dosyasını değiştirir ve önce Klipper'ı yeniden başlatır"
   "Changing filament": "Filament değiştiriliyor"
   "Check AFC configuration": "AFC yapılandırmasını kontrol et"
@@ -3770,7 +3771,6 @@ translations:
   "Not Enough Filament": "Yeterli Filament Yok"
   "Not Enough Memory": "Yetersiz Bellek"
   "Not Initialized": "Başlatılmadı"
-  "Not Listed? Add New Spool": "Listede Yok mu? Yeni Makara Ekle"
   "Not Now": "Şimdi Değil"
   "Not Supported": "Desteklenmiyor"
   "Not a tool": "Baskı kafası değil"
@@ -3807,6 +3807,7 @@ translations:
   "Not run": "Çalıştırılmadı"
   'Choose a material to save this.': 'Kaydetmek için bir malzeme seçin.'
   'Not saved: no material was chosen.': 'Kaydedilemedi: malzeme seçilmedi.'
+  Not saved until you tap Save: 'Kaydet''e dokunana kadar kaydedilmez'
   'Not saved: a different spool is here now.': 'Kaydedilemedi: burada artık başka bir makara var.'
   'Not saved: the printer changed.': 'Kaydedilemedi: yazıcı değişti.'
   'Not saved: {} is still saving. Try again.': 'Kaydedilemedi: {} hâlâ kaydediliyor. Tekrar deneyin.'
@@ -4315,6 +4316,7 @@ translations:
   "Print history will show the rewritten name": "Baskı geçmişinde yeniden yazılmış ad gösterilecek"
   "Print issue detected": "Baskı sorunu algılandı"
   "Print jobs waiting to run": "Çalıştırılmayı bekleyen baskılar"
+  Print label: 'Etiket yazdır'
   "Print paused": "Baskı duraklatıldı"
   "Print photos": "Baskı Fotoğrafları"
   "Print preparation failed: {}": "Baskı hazırlığı başarısız: {}"
@@ -6567,7 +6569,6 @@ translations:
   "Towers print at max_accel. Set it to the highest you print with.": "Kuleler max_accel değerinde basılır. Bu değeri kullandığınız en yüksek baskı ivmesine ayarlayın."
   "Trace": "İz"
   "Trigger": "Tetikle"
-  "Track this spool's weight there": "Bu makaranın ağırlığını oradan takip et"
   "Trailing": "Sonda"
   "Translucent": "Yarı saydam"
   "Tried ports {} and {}.": "{} ve {} bağlantı noktaları denendi."
@@ -7665,6 +7666,7 @@ translations:
   "{} is no longer connected. A cycle already running continues on the dryer.": "{} artık bağlı değil. Başlatılmış kurutma döngüsü cihazda devam eder."
   '• Below 100%: the extruder pulls less than the gear feeds.': '• %100''ün altı: ekstrüder dişlinin beslediğinden az çekiyor.'
   • It never means the nozzle over-extrudes.: '• Asla nozülün fazla ekstrüzyon yaptığı anlamına gelmez.'
+  · changed: '· değişti'
   '• Amber: the reading disagrees with where the filament should be.': '• Kehribar: okuma, filamentin olması gereken yerle uyuşmuyor.'
   '• Disabled: ignored until switched back on, and the firmware remembers it.': '• Devre dışı: yeniden açılana kadar yok sayılır ve bellenim bunu hatırlar.'
   '• Homing: a homing move is seeking this sensor.': '• Homing: bir homing hareketi bu sensörü arıyor.'

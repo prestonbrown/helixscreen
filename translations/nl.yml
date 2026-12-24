@@ -1054,6 +1054,7 @@ translations:
   Changed for now, but the choice could not be saved and may not last: 'Voorlopig gewijzigd, maar de keuze kon niet worden opgeslagen en blijft mogelijk niet behouden'
   Changes apply immediately. Adjust during print for tuning.: Wijzigingen gelden direct. Pas aan tijdens het printen om af te stellen.
   Changes are temporary and reset on printer reboot: Wijzigingen zijn tijdelijk en worden gereset bij herstart van de printer
+  Changes not saved: 'Wijzigingen niet opgeslagen'
   Changes printer.cfg and restarts Klipper first: Wijzigt printer.cfg en herstart eerst Klipper
   Changing filament: Filament wisselen
   Check AFC configuration: AFC-configuratie controleren
@@ -3915,7 +3916,6 @@ translations:
   Not Enough Filament: Niet genoeg filament
   Not Enough Memory: Niet genoeg geheugen
   Not Initialized: Niet geïnitialiseerd
-  Not Listed? Add New Spool: Staat er niet bij? Nieuwe spoel toevoegen
   Not Now: Niet nu
   Not Supported: Niet ondersteund
   Not a tool: Geen tool
@@ -3953,6 +3953,7 @@ translations:
   Not run: Niet uitgevoerd
   'Choose a material to save this.': 'Kies een materiaal om dit op te slaan.'
   'Not saved: no material was chosen.': 'Niet opgeslagen: er is geen materiaal gekozen.'
+  Not saved until you tap Save: 'Pas opgeslagen als je op Opslaan tikt'
   'Not saved: a different spool is here now.': 'Niet opgeslagen: er zit hier nu een andere spoel.'
   'Not saved: the printer changed.': 'Niet opgeslagen: de printer is gewijzigd.'
   'Not saved: {} is still saving. Try again.': 'Niet opgeslagen: {} is nog aan het opslaan. Probeer opnieuw.'
@@ -4467,6 +4468,7 @@ translations:
   Print history will show the rewritten name: Printgeschiedenis toont de herschreven naam
   Print issue detected: Printprobleem gedetecteerd
   Print jobs waiting to run: Printopdrachten in de wachtrij
+  Print label: 'Label printen'
   Print paused: Print gepauzeerd
   Print photos: Printfoto's
   'Print preparation failed: {}': 'Printvoorbereiding mislukt: {}'
@@ -6803,7 +6805,6 @@ translations:
   Towers print at max_accel. Set it to the highest you print with.: Torens printen op max_accel. Stel dit in op de hoogste waarde waarmee je print.
   Trace: Trace
   Trigger: Trigger
-  Track this spool's weight there: Volg daar het gewicht van deze spoel
   Trailing: Achterlopend
   Translucent: Doorschijnend
   Tried ports {} and {}.: Poorten {} en {} geprobeerd.
@@ -7827,6 +7828,7 @@ translations:
   The plugin didn't say why.: De plug-in gaf geen reden.
   '• Below 100%: the extruder pulls less than the gear feeds.': '• Onder 100%: de extruder trekt minder dan het tandwiel toevoert.'
   • It never means the nozzle over-extrudes.: '• Het betekent nooit dat de nozzle overextrudeert.'
+  · changed: '· gewijzigd'
   '• Amber: the reading disagrees with where the filament should be.': '• Amber: de meting klopt niet met waar het filament zou moeten zijn.'
   '• Disabled: ignored until switched back on, and the firmware remembers it.': '• Uitgeschakeld: genegeerd tot hij weer aan staat, en de firmware onthoudt dat.'
   '• Homing: a homing move is seeking this sensor.': '• Homing: een homing-beweging zoekt deze sensor.'

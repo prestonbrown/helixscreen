@@ -1018,6 +1018,7 @@
   <translation tag="Changed for now, but the choice could not be saved and may not last" ko="지금은 변경되었지만 선택을 저장하지 못해 유지되지 않을 수 있습니다"/>
   <translation tag="Changes apply immediately. Adjust during print for tuning." ko="변경 사항이 즉시 적용됩니다. 튜닝하려면 출력 중에 조절하세요."/>
   <translation tag="Changes are temporary and reset on printer reboot" ko="변경 사항은 임시로 적용되며 프린터 재부팅 시 초기화됩니다"/>
+  <translation tag="Changes not saved" ko="변경 사항이 저장되지 않음"/>
   <translation tag="Changes printer.cfg and restarts Klipper first" ko="먼저 printer.cfg를 수정하고 Klipper를 재시작합니다"/>
   <translation tag="Changing filament" ko="필라멘트 교체 중"/>
   <translation tag="Check AFC configuration" ko="AFC 설정을 확인하세요"/>
@@ -3702,7 +3703,6 @@
   <translation tag="Not Enough Filament" ko="필라멘트 부족"/>
   <translation tag="Not Enough Memory" ko="메모리 부족"/>
   <translation tag="Not Initialized" ko="초기화되지 않음"/>
-  <translation tag="Not Listed? Add New Spool" ko="목록에 없나요? 새 스풀 추가"/>
   <translation tag="Not Now" ko="나중에"/>
   <translation tag="Not Supported" ko="지원되지 않음"/>
   <translation tag="Not a tool" ko="툴 아님"/>
@@ -3736,6 +3736,7 @@
   <translation tag="Not measured" ko="측정 안 됨"/>
   <translation tag="Not now" ko="나중에"/>
   <translation tag="Not run" ko="실행되지 않음"/>
+  <translation tag="Not saved until you tap Save" ko="저장을 누를 때까지 저장되지 않음"/>
   <translation tag="Not saved: a different spool is here now." ko="저장되지 않음: 지금은 다른 스풀이 있습니다."/>
   <translation tag="Not saved: no material was chosen." ko="저장되지 않음: 소재를 선택하지 않았습니다."/>
   <translation tag="Not saved: the printer changed." ko="저장되지 않음: 프린터가 변경되었습니다."/>
@@ -4238,6 +4239,7 @@
   <translation tag="Print hours this week and lifetime totals" ko="이번 주 출력 시간 및 누적 총 출력 시간"/>
   <translation tag="Print issue detected" ko="출력 문제 감지됨"/>
   <translation tag="Print jobs waiting to run" ko="실행 대기 중인 출력 작업"/>
+  <translation tag="Print label" ko="라벨 인쇄"/>
   <translation tag="Print paused" ko="출력 일시정지됨"/>
   <translation tag="Print photos" ko="출력 사진"/>
   <translation tag="Print preparation failed: {}" ko="출력 준비 실패: {}"/>
@@ -6453,7 +6455,6 @@
   <translation tag="Towers print at max_accel, {:.0f} mm/s². Set it to the highest you print with." ko="Towers print at max_accel, {:.0f} mm/s². Set it to the highest you print with."/>
   <translation tag="Towers print at max_accel. Set it to the highest you print with." ko="타워는 max_accel 속도로 출력됩니다. 실제 출력에 사용하는 최고 가속도로 설정하세요."/>
   <translation tag="Trace" ko="추적선"/>
-  <translation tag="Track this spool&apos;s weight there" ko="해당 위치에서 이 스풀의 무게 추적"/>
   <translation tag="Trailing" ko="잔상 효과"/>
   <translation tag="Translucent" ko="반투명"/>
   <translation tag="Tried ports {} and {}." ko="{} 및 {} 포트를 시도했습니다."/>
@@ -7468,6 +7469,7 @@
   <translation tag="{}:{:02} elapsed" ko="{}:{:02} 경과"/>
   <translation tag="{}×{} points · saved as &quot;{}&quot;" ko="{}×{}개 지점 · &quot;{}&quot;(으)로 저장됨"/>
   <translation tag="~{:.1f} Hz / turn" ko="~{:.1f} Hz / turn"/>
+  <translation tag="· changed" ko="· 변경됨"/>
   <translation tag="• Amber: the reading disagrees with where the filament should be." ko="• 호박색: 측정값이 필라멘트의 예상 위치와 다릅니다."/>
   <translation tag="• Below 100%: the extruder pulls less than the gear feeds." ko="• 100% 미만: 익스트루더가 기어 공급량보다 적게 당깁니다."/>
   <translation tag="• Disabled: ignored until switched back on, and the firmware remembers it." ko="• 비활성화됨: 다시 켤 때까지 무시되며 이 설정은 펌웨어에 저장됩니다."/>

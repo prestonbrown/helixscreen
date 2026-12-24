@@ -1018,6 +1018,7 @@
   <translation tag="Changed for now, but the choice could not be saved and may not last" ja="変更しましたが、選択を保存できなかったため、元に戻ることがあります"/>
   <translation tag="Changes apply immediately. Adjust during print for tuning." ja="変更は即座に適用されます。印刷中に調整して最適化できます。"/>
   <translation tag="Changes are temporary and reset on printer reboot" ja="変更は一時的で、プリンター再起動時にリセットされます"/>
+  <translation tag="Changes not saved" ja="変更は保存されていません"/>
   <translation tag="Changes printer.cfg and restarts Klipper first" ja="先に printer.cfg を変更し Klipper を再起動します"/>
   <translation tag="Changing filament" ja="フィラメント交換中"/>
   <translation tag="Check AFC configuration" ja="AFC 設定を確認してください"/>
@@ -3702,7 +3703,6 @@
   <translation tag="Not Enough Filament" ja="フィラメントが不足しています"/>
   <translation tag="Not Enough Memory" ja="メモリ不足"/>
   <translation tag="Not Initialized" ja="初期化されていません"/>
-  <translation tag="Not Listed? Add New Spool" ja="見つからない場合は新しいスプールを追加"/>
   <translation tag="Not Now" ja="今はしない"/>
   <translation tag="Not Supported" ja="サポートされていません"/>
   <translation tag="Not a tool" ja="ツールではない"/>
@@ -3736,6 +3736,7 @@
   <translation tag="Not measured" ja="未測定"/>
   <translation tag="Not now" ja="後で"/>
   <translation tag="Not run" ja="未実行"/>
+  <translation tag="Not saved until you tap Save" ja="保存をタップするまで保存されません"/>
   <translation tag="Not saved: a different spool is here now." ja="保存されていません: 現在は別のスプールが入っています。"/>
   <translation tag="Not saved: no material was chosen." ja="保存されていません: 素材が選択されていません。"/>
   <translation tag="Not saved: the printer changed." ja="保存されていません: プリンターが切り替わりました。"/>
@@ -4238,6 +4239,7 @@
   <translation tag="Print hours this week and lifetime totals" ja="今週の印刷時間と累計"/>
   <translation tag="Print issue detected" ja="印刷の問題を検出"/>
   <translation tag="Print jobs waiting to run" ja="実行待ちの印刷ジョブ"/>
+  <translation tag="Print label" ja="ラベルを印刷"/>
   <translation tag="Print paused" ja="印刷一時停止"/>
   <translation tag="Print photos" ja="印刷写真"/>
   <translation tag="Print preparation failed: {}" ja="印刷準備に失敗しました: {}"/>
@@ -6453,7 +6455,6 @@
   <translation tag="Towers print at max_accel, {:.0f} mm/s². Set it to the highest you print with." ja="タワーは max_accel、{:.0f} mm/s² で印刷されます。実際に使う最も高い値に設定してください。"/>
   <translation tag="Towers print at max_accel. Set it to the highest you print with." ja="タワーは max_accel で印刷されます。実際に使う最も高い値に設定してください。"/>
   <translation tag="Trace" ja="トレース"/>
-  <translation tag="Track this spool&apos;s weight there" ja="このスプールの重量をそこで管理"/>
   <translation tag="Trailing" ja="遅延"/>
   <translation tag="Translucent" ja="半透明"/>
   <translation tag="Tried ports {} and {}." ja="ポート{}と{}を試しました。"/>
@@ -7468,6 +7469,7 @@
   <translation tag="{}:{:02} elapsed" ja="経過 {}:{:02}"/>
   <translation tag="{}×{} points · saved as &quot;{}&quot;" ja="{}×{} 点 · 「{}」として保存"/>
   <translation tag="~{:.1f} Hz / turn" ja="約{:.1f} Hz / 回転"/>
+  <translation tag="· changed" ja="· 変更あり"/>
   <translation tag="• Amber: the reading disagrees with where the filament should be." ja="• オレンジ色: 読み取り値がフィラメントの想定位置と一致しません。"/>
   <translation tag="• Below 100%: the extruder pulls less than the gear feeds." ja="• 100% より下: エクストルーダーの引き込みがギアの送りより少ない。"/>
   <translation tag="• Disabled: ignored until switched back on, and the firmware remembers it." ja="• 無効: 再び有効にするまで無視され、ファームウェアがその設定を記憶します。"/>

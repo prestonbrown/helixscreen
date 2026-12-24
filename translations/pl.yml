@@ -1058,6 +1058,7 @@ translations:
   Changed for now, but the choice could not be saved and may not last: 'Na razie zmieniono, ale nie udało się zapisać wyboru i może się nie utrzymać'
   Changes apply immediately. Adjust during print for tuning.: Zmiany działają od razu. Dostrajaj w trakcie druku.
   Changes are temporary and reset on printer reboot: Zmiany są tymczasowe i znikają po restarcie drukarki
+  Changes not saved: 'Zmiany niezapisane'
   Changes printer.cfg and restarts Klipper first: Najpierw zmienia printer.cfg i restartuje Klippera
   Changing filament: Zmiana filamentu
   Check AFC configuration: Sprawdź konfigurację AFC
@@ -3909,7 +3910,6 @@ translations:
   Not Enough Filament: Za mało filamentu
   Not Enough Memory: Za mało pamięci
   Not Initialized: Niezainicjalizowano
-  Not Listed? Add New Spool: Nie ma na liście? Dodaj nową szpulę
   Not Now: Nie teraz
   Not Supported: Nieobsługiwane
   Not a tool: 'Nie narzędzie'
@@ -3947,6 +3947,7 @@ translations:
   Not run: Nie uruchomiono
   'Choose a material to save this.': 'Wybierz materiał, aby to zapisać.'
   'Not saved: no material was chosen.': 'Nie zapisano: nie wybrano materiału.'
+  Not saved until you tap Save: 'Nie zostanie zapisane, dopóki nie dotkniesz Zapisz'
   'Not saved: a different spool is here now.': 'Nie zapisano: jest tu teraz inna szpula.'
   'Not saved: the printer changed.': 'Nie zapisano: zmieniono drukarkę.'
   'Not saved: {} is still saving. Try again.': 'Nie zapisano: {} jeszcze się zapisuje. Spróbuj ponownie.'
@@ -4461,6 +4462,7 @@ translations:
   Print history will show the rewritten name: Historia druku pokaże przepisaną nazwę
   Print issue detected: Wykryto problem z drukiem
   Print jobs waiting to run: Zadania druku czekające w kolejce
+  Print label: 'Drukuj etykietę'
   Print paused: Druk wstrzymany
   Print photos: Zdjęcia wydruków
   'Print preparation failed: {}': 'Przygotowanie druku nieudane: {}'
@@ -6791,7 +6793,6 @@ translations:
   Towers print at max_accel. Set it to the highest you print with.: Wieże drukują się przy max_accel. Ustaw go na najwyższą wartość, z jaką drukujesz.
   Trace: Śledzenie
   Trigger: Wyzwalacz
-  Track this spool's weight there: Śledź tam wagę tej szpuli
   Trailing: Na końcu
   Translucent: Półprzezroczysty
   Tried ports {} and {}.: Próbowano portów {} i {}.
@@ -7815,6 +7816,7 @@ translations:
   The plugin didn't say why.: Wtyczka nie podała przyczyny.
   '• Below 100%: the extruder pulls less than the gear feeds.': '• Poniżej 100%: ekstruder ciągnie mniej, niż podaje koło.'
   • It never means the nozzle over-extrudes.: '• Nigdy nie oznacza nadmiernej ekstruzji dyszy.'
+  · changed: '· zmienione'
   '• Amber: the reading disagrees with where the filament should be.': '• Bursztynowy: odczyt nie zgadza się z oczekiwanym położeniem filamentu.'
   '• Disabled: ignored until switched back on, and the firmware remembers it.': '• Wyłączony: ignorowany do ponownego włączenia, a firmware to zapamiętuje.'
   '• Homing: a homing move is seeking this sensor.': '• Bazowanie: ruch bazowania szuka tego czujnika.'

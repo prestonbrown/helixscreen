@@ -1087,6 +1087,7 @@ translations:
   Changed for now, but the choice could not be saved and may not last: 'Modifié pour l''instant, mais le choix n''a pas pu être enregistré et pourrait ne pas durer'
   Changes apply immediately. Adjust during print for tuning.: Les modifications s'appliquent immédiatement. Ajustez pendant l'impression pour le réglage.
   Changes are temporary and reset on printer reboot: Les modifications sont temporaires et réinitialisées au redémarrage de l'imprimante
+  Changes not saved: 'Modifications non enregistrées'
   Changes printer.cfg and restarts Klipper first: Modifie d’abord printer.cfg et redémarre Klipper
   Changing filament: "Changement de filament"
   Check AFC configuration: 'Vérifiez la configuration d''AFC'
@@ -3843,7 +3844,6 @@ translations:
   Not Enough Filament: Filament insuffisant
   Not Enough Memory: "Mémoire insuffisante"
   Not Initialized: 'Non initialisé'
-  Not Listed? Add New Spool: Absente ? Ajouter une nouvelle bobine
   Not Now: Pas maintenant
   Not Supported: 'Non pris en charge'
   Not a tool: 'Pas un outil'
@@ -3881,6 +3881,7 @@ translations:
   Not run: 'Non exécuté'
   'Choose a material to save this.': 'Choisissez un matériau pour enregistrer ceci.'
   'Not saved: no material was chosen.': 'Non enregistré : aucun matériau n''a été choisi.'
+  Not saved until you tap Save: 'Rien n''est enregistré avant d''appuyer sur Enregistrer'
   'Not saved: a different spool is here now.': 'Non enregistré : une autre bobine est ici maintenant.'
   'Not saved: the printer changed.': 'Non enregistré : l''imprimante a changé.'
   'Not saved: {} is still saving. Try again.': 'Non enregistré : {} est encore en cours d''enregistrement. Réessayez.'
@@ -4385,6 +4386,7 @@ translations:
   Print file could not be read: 'Impossible de lire le fichier d''impression'
   Print history will show the rewritten name: L'historique d'impression affichera le nom réécrit
   Print jobs waiting to run: Impressions en attente
+  Print label: 'Imprimer l''étiquette'
   Print paused: Impression en pause
   Print photos: 'Photos d''impression'
   'Print preparation failed: {}': 'Échec de la préparation de l''impression : {}'
@@ -6694,7 +6696,6 @@ translations:
   Towers print at max_accel. Set it to the highest you print with.: Les tours s'impriment à max_accel. Réglez-le sur la valeur la plus élevée que vous utilisez.
   Trace: Trace
   Trigger: Déclencheur
-  Track this spool's weight there: 'Y suivre le poids de cette bobine'
   Trailing: En retard
   Translucent: 'Translucide'
   'Tried ports {} and {}.': "Ports {} et {} essayés."
@@ -7729,6 +7730,7 @@ translations:
   The plugin didn't say why.: "Le plugin n'a pas donné de raison."
   '• Below 100%: the extruder pulls less than the gear feeds.': '• Sous 100 % : l''extrudeur tire moins que ce que l''engrenage fournit.'
   • It never means the nozzle over-extrudes.: '• Cela ne signifie jamais que la buse surextrude.'
+  · changed: '· modifié'
   '• Amber: the reading disagrees with where the filament should be.': '• Ambre : la mesure ne correspond pas à la position attendue du filament.'
   '• Disabled: ignored until switched back on, and the firmware remembers it.': '• Désactivé : ignoré jusqu’à sa réactivation, et le firmware s’en souvient.'
   '• Homing: a homing move is seeking this sensor.': '• Homing : un mouvement de homing cherche ce capteur.'

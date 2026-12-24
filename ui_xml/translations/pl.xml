@@ -1069,6 +1069,7 @@
   <translation tag="Changed for now, but the choice could not be saved and may not last" pl="Na razie zmieniono, ale nie udało się zapisać wyboru i może się nie utrzymać"/>
   <translation tag="Changes apply immediately. Adjust during print for tuning." pl="Zmiany działają od razu. Dostrajaj w trakcie druku."/>
   <translation tag="Changes are temporary and reset on printer reboot" pl="Zmiany są tymczasowe i znikają po restarcie drukarki"/>
+  <translation tag="Changes not saved" pl="Zmiany niezapisane"/>
   <translation tag="Changes printer.cfg and restarts Klipper first" pl="Najpierw zmienia printer.cfg i restartuje Klippera"/>
   <translation tag="Changing filament" pl="Zmiana filamentu"/>
   <translation tag="Check AFC configuration" pl="Sprawdź konfigurację AFC"/>
@@ -3762,7 +3763,6 @@
   <translation tag="Not Enough Filament" pl="Za mało filamentu"/>
   <translation tag="Not Enough Memory" pl="Za mało pamięci"/>
   <translation tag="Not Initialized" pl="Niezainicjalizowano"/>
-  <translation tag="Not Listed? Add New Spool" pl="Nie ma na liście? Dodaj nową szpulę"/>
   <translation tag="Not Now" pl="Nie teraz"/>
   <translation tag="Not Supported" pl="Nieobsługiwane"/>
   <translation tag="Not a tool" pl="Nie narzędzie"/>
@@ -3796,6 +3796,7 @@
   <translation tag="Not measured" pl="Niezmierzone"/>
   <translation tag="Not now" pl="Nie teraz"/>
   <translation tag="Not run" pl="Nie uruchomiono"/>
+  <translation tag="Not saved until you tap Save" pl="Nie zostanie zapisane, dopóki nie dotkniesz Zapisz"/>
   <translation tag="Not saved: a different spool is here now." pl="Nie zapisano: jest tu teraz inna szpula."/>
   <translation tag="Not saved: no material was chosen." pl="Nie zapisano: nie wybrano materiału."/>
   <translation tag="Not saved: the printer changed." pl="Nie zapisano: zmieniono drukarkę."/>
@@ -4304,6 +4305,7 @@
   <translation tag="Print hours this week and lifetime totals" pl="Godziny druku w tym tygodniu i łącznie"/>
   <translation tag="Print issue detected" pl="Wykryto problem z drukiem"/>
   <translation tag="Print jobs waiting to run" pl="Zadania druku czekające w kolejce"/>
+  <translation tag="Print label" pl="Drukuj etykietę"/>
   <translation tag="Print paused" pl="Druk wstrzymany"/>
   <translation tag="Print photos" pl="Zdjęcia wydruków"/>
   <translation tag="Print preparation failed: {}" pl="Przygotowanie druku nieudane: {}"/>
@@ -6525,7 +6527,6 @@
   <translation tag="Towers print at max_accel, {:.0f} mm/s². Set it to the highest you print with." pl="Wieże drukują się przy max_accel, {:.0f} mm/s². Ustaw go na najwyższą wartość, z jaką drukujesz."/>
   <translation tag="Towers print at max_accel. Set it to the highest you print with." pl="Wieże drukują się przy max_accel. Ustaw go na najwyższą wartość, z jaką drukujesz."/>
   <translation tag="Trace" pl="Śledzenie"/>
-  <translation tag="Track this spool&apos;s weight there" pl="Śledź tam wagę tej szpuli"/>
   <translation tag="Trailing" pl="Na końcu"/>
   <translation tag="Translucent" pl="Półprzezroczysty"/>
   <translation tag="Tried ports {} and {}." pl="Próbowano portów {} i {}."/>
@@ -7570,6 +7571,7 @@
   <translation tag="{}:{:02} elapsed" pl="Upłynęło {}:{:02}"/>
   <translation tag="{}×{} points · saved as &quot;{}&quot;" pl="{}×{} punktów · zapisano jako „{}”"/>
   <translation tag="~{:.1f} Hz / turn" pl="~{:.1f} Hz / obrót"/>
+  <translation tag="· changed" pl="· zmienione"/>
   <translation tag="• Amber: the reading disagrees with where the filament should be." pl="• Bursztynowy: odczyt nie zgadza się z oczekiwanym położeniem filamentu."/>
   <translation tag="• Below 100%: the extruder pulls less than the gear feeds." pl="• Poniżej 100%: ekstruder ciągnie mniej, niż podaje koło."/>
   <translation tag="• Disabled: ignored until switched back on, and the firmware remembers it." pl="• Wyłączony: ignorowany do ponownego włączenia, a firmware to zapamiętuje."/>

@@ -1018,6 +1018,7 @@
   <translation tag="Changed for now, but the choice could not be saved and may not last" de="Vorerst geändert, aber die Auswahl konnte nicht gespeichert werden und bleibt eventuell nicht erhalten"/>
   <translation tag="Changes apply immediately. Adjust during print for tuning." de="Änderungen werden sofort angewendet. Während des Drucks zur Feinabstimmung anpassen."/>
   <translation tag="Changes are temporary and reset on printer reboot" de="Änderungen sind temporär und werden beim Neustart des Druckers zurückgesetzt"/>
+  <translation tag="Changes not saved" de="Änderungen nicht gespeichert"/>
   <translation tag="Changes printer.cfg and restarts Klipper first" de="Ändert zuerst printer.cfg und startet Klipper neu"/>
   <translation tag="Changing filament" de="Filament wird gewechselt"/>
   <translation tag="Check AFC configuration" de="Prüfen Sie die AFC-Konfiguration"/>
@@ -3702,7 +3703,6 @@
   <translation tag="Not Enough Filament" de="Nicht genug Filament"/>
   <translation tag="Not Enough Memory" de="Nicht genug Speicher"/>
   <translation tag="Not Initialized" de="Nicht initialisiert"/>
-  <translation tag="Not Listed? Add New Spool" de="Nicht dabei? Neue Spule hinzufügen"/>
   <translation tag="Not Now" de="Nicht jetzt"/>
   <translation tag="Not Supported" de="Nicht unterstützt"/>
   <translation tag="Not a tool" de="Kein Werkzeug"/>
@@ -3736,6 +3736,7 @@
   <translation tag="Not measured" de="Nicht gemessen"/>
   <translation tag="Not now" de="Nicht jetzt"/>
   <translation tag="Not run" de="Nicht ausgeführt"/>
+  <translation tag="Not saved until you tap Save" de="Erst gespeichert, wenn du auf Speichern tippst"/>
   <translation tag="Not saved: a different spool is here now." de="Nicht gespeichert: Hier ist jetzt eine andere Spule."/>
   <translation tag="Not saved: no material was chosen." de="Nicht gespeichert: Es wurde kein Material gewählt."/>
   <translation tag="Not saved: the printer changed." de="Nicht gespeichert: Der Drucker wurde gewechselt."/>
@@ -4238,6 +4239,7 @@
   <translation tag="Print hours this week and lifetime totals" de="Druckstunden dieser Woche und Gesamtwerte"/>
   <translation tag="Print issue detected" de="Druckproblem erkannt"/>
   <translation tag="Print jobs waiting to run" de="Wartende Druckaufträge"/>
+  <translation tag="Print label" de="Etikett drucken"/>
   <translation tag="Print paused" de="Druck pausiert"/>
   <translation tag="Print photos" de="Druckfotos"/>
   <translation tag="Print preparation failed: {}" de="Druckvorbereitung fehlgeschlagen: {}"/>
@@ -6453,7 +6455,6 @@
   <translation tag="Towers print at max_accel, {:.0f} mm/s². Set it to the highest you print with." de="Türme drucken mit max_accel, {:.0f} mm/s². Setze es auf den höchsten Wert, mit dem du druckst."/>
   <translation tag="Towers print at max_accel. Set it to the highest you print with." de="Türme drucken mit max_accel. Setze es auf den höchsten Wert, mit dem du druckst."/>
   <translation tag="Trace" de="Trace"/>
-  <translation tag="Track this spool&apos;s weight there" de="Gewicht dieser Spule dort verfolgen"/>
   <translation tag="Trailing" de="Nachlaufend"/>
   <translation tag="Translucent" de="Transluzent"/>
   <translation tag="Tried ports {} and {}." de="Versucht: Ports {} und {}."/>
@@ -7468,6 +7469,7 @@
   <translation tag="{}:{:02} elapsed" de="{}:{:02} vergangen"/>
   <translation tag="{}×{} points · saved as &quot;{}&quot;" de="{}×{} Punkte · gespeichert als „{}“"/>
   <translation tag="~{:.1f} Hz / turn" de="~{:.1f} Hz / Umdrehung"/>
+  <translation tag="· changed" de="· geändert"/>
   <translation tag="• Amber: the reading disagrees with where the filament should be." de="• Bernsteinfarben: Die Messung passt nicht dazu, wo das Filament sein sollte."/>
   <translation tag="• Below 100%: the extruder pulls less than the gear feeds." de="• Unter 100 %: Der Extruder zieht weniger, als das Zahnrad vorschiebt."/>
   <translation tag="• Disabled: ignored until switched back on, and the firmware remembers it." de="• Deaktiviert: ignoriert, bis er wieder eingeschaltet wird, und die Firmware merkt sich das."/>
