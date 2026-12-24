@@ -795,14 +795,14 @@ TEST_CASE_METHOD(LVGLUITestFixture, "AFC feeds an empty HTLF lane one LANE_MOVE 
     };
 
     // With the hub occupied only short steps feed: 20 mm goes, 50 mm does not.
-    click("btn_feed_feed");
+    click("btn_jog_feed");
     REQUIRE(afc->captured_gcodes.size() == 1);
     CHECK(afc->captured_gcodes[0] == "LANE_MOVE LANE=lane3 DISTANCE=20");
     finish_move();
     afc->clear_captured_gcodes();
     lv_obj_send_event(lv_obj_find_by_name(dialog, "zo_step_2"), LV_EVENT_CLICKED, nullptr);
     helix::ui::UpdateQueue::instance().drain();
-    click("btn_feed_feed");
+    click("btn_jog_feed");
     CHECK(afc->captured_gcodes.empty());
     afc->set_hub_sensor("Hub_1", false);
 
@@ -810,14 +810,14 @@ TEST_CASE_METHOD(LVGLUITestFixture, "AFC feeds an empty HTLF lane one LANE_MOVE 
     lv_obj_send_event(lv_obj_find_by_name(dialog, "zo_step_3"), LV_EVENT_CLICKED, nullptr);
     helix::ui::UpdateQueue::instance().drain();
     for (int i = 0; i < 7; ++i) {
-        click("btn_feed_feed");
+        click("btn_jog_feed");
         REQUIRE(afc->captured_gcodes.size() == static_cast<size_t>(i + 1));
         refuse_move();
     }
     afc->clear_captured_gcodes();
 
     // A reply that never comes, because the backend dropped the callback, frees the next move.
-    click("btn_feed_feed");
+    click("btn_jog_feed");
     REQUIRE(afc->captured_gcodes.size() == 1);
     CHECK(AmsLaneFeedModal::move_in_flight());
     afc->pending_gcode_complete = nullptr;
@@ -829,17 +829,17 @@ TEST_CASE_METHOD(LVGLUITestFixture, "AFC feeds an empty HTLF lane one LANE_MOVE 
 
     // The default step is 50 mm; Load waits for the sensor.
     CHECK(lv_obj_has_state(lv_obj_find_by_name(dialog, "btn_primary"), LV_STATE_DISABLED));
-    click("btn_feed_feed");
+    click("btn_jog_feed");
     REQUIRE(afc->captured_gcodes.size() == 1);
     CHECK(afc->captured_gcodes[0] == "LANE_MOVE LANE=lane3 DISTANCE=50");
 
     // Nothing queues behind a move that has not answered.
-    click("btn_feed_feed");
-    click("btn_feed_retract");
+    click("btn_jog_feed");
+    click("btn_jog_retract");
     CHECK(afc->captured_gcodes.size() == 1);
     finish_move();
 
-    click("btn_feed_retract");
+    click("btn_jog_retract");
     REQUIRE(afc->captured_gcodes.size() == 2);
     CHECK(afc->captured_gcodes[1] == "LANE_MOVE LANE=lane3 DISTANCE=-50");
     finish_move();
@@ -849,9 +849,9 @@ TEST_CASE_METHOD(LVGLUITestFixture, "AFC feeds an empty HTLF lane one LANE_MOVE 
     AmsState::instance().sync_from_backend();
     AmsState::instance().bump_data_revision();
     helix::ui::UpdateQueue::instance().drain();
-    CHECK(lv_obj_has_state(lv_obj_find_by_name(dialog, "btn_feed_feed"), LV_STATE_DISABLED));
+    CHECK(lv_obj_has_state(lv_obj_find_by_name(dialog, "btn_jog_feed"), LV_STATE_DISABLED));
     CHECK_FALSE(lv_obj_has_state(lv_obj_find_by_name(dialog, "btn_primary"), LV_STATE_DISABLED));
-    click("btn_feed_feed");
+    click("btn_jog_feed");
     CHECK(afc->captured_gcodes.size() == 2);
     click("btn_primary");
     CHECK(loaded == std::vector<int>{3});

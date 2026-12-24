@@ -219,37 +219,37 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     REQUIRE(presenter.is_visible());
 
     // The hub holds filament: Feed would push into it.
-    CHECK(disabled("btn_hub_feed"));
-    CHECK_FALSE(disabled("btn_hub_retract"));
+    CHECK(disabled("btn_jog_feed"));
+    CHECK_FALSE(disabled("btn_jog_retract"));
 
-    lv_obj_send_event(named("btn_hub_retract"), LV_EVENT_CLICKED, nullptr);
+    lv_obj_send_event(named("btn_jog_retract"), LV_EVENT_CLICKED, nullptr);
     REQUIRE(scope.backend->moves.size() == 1);
     CHECK(scope.backend->moves[0] == std::make_pair(1, -10.0f));
     // One move at a time: a second tap while it runs sends nothing.
-    CHECK(disabled("btn_hub_retract"));
-    lv_obj_send_event(named("btn_hub_retract"), LV_EVENT_CLICKED, nullptr);
+    CHECK(disabled("btn_jog_retract"));
+    lv_obj_send_event(named("btn_jog_retract"), LV_EVENT_CLICKED, nullptr);
     CHECK(scope.backend->moves.size() == 1);
 
     scope.backend->finish_move();
-    CHECK_FALSE(disabled("btn_hub_retract"));
-    lv_obj_send_event(named("btn_hub_retract"), LV_EVENT_CLICKED, nullptr);
+    CHECK_FALSE(disabled("btn_jog_retract"));
+    lv_obj_send_event(named("btn_jog_retract"), LV_EVENT_CLICKED, nullptr);
     scope.backend->finish_move();
     REQUIRE(scope.backend->moves.size() == 2);
     // Net 20 mm back; another 10 would pass the 25 mm limit.
-    CHECK(disabled("btn_hub_retract"));
-    lv_obj_send_event(named("btn_hub_retract"), LV_EVENT_CLICKED, nullptr);
+    CHECK(disabled("btn_jog_retract"));
+    lv_obj_send_event(named("btn_jog_retract"), LV_EVENT_CLICKED, nullptr);
     CHECK(scope.backend->moves.size() == 2);
     // A 5 mm step still fits.
     lv_obj_send_event(named("zo_step_0"), LV_EVENT_CLICKED, nullptr);
-    CHECK_FALSE(disabled("btn_hub_retract"));
+    CHECK_FALSE(disabled("btn_jog_retract"));
 
     // Once the hub reads clear, Retract has nothing left to pull and Feed opens.
     scope.backend->hub = false;
     refresh_ams();
     process_lvgl(20);
-    CHECK(disabled("btn_hub_retract"));
-    CHECK_FALSE(disabled("btn_hub_feed"));
-    lv_obj_send_event(named("btn_hub_feed"), LV_EVENT_CLICKED, nullptr);
+    CHECK(disabled("btn_jog_retract"));
+    CHECK_FALSE(disabled("btn_jog_feed"));
+    lv_obj_send_event(named("btn_jog_feed"), LV_EVENT_CLICKED, nullptr);
     REQUIRE(scope.backend->moves.size() == 3);
     CHECK(scope.backend->moves[2] == std::make_pair(1, 5.0f));
     // The jog leaves the dialog up.

@@ -58,27 +58,13 @@
             <bind_flag_if_not_eq subject="recovery_hub_state" flag="hidden" ref_value="2"/>
           </status_pill>
         </lv_obj>
-        <lv_obj name="hub_jog_row"
-                width="100%" height="content" flex_flow="row" style_flex_cross_place="center" style_pad_all="0"
-                style_pad_gap="#space_sm" style_bg_opa="0" style_border_width="0" scrollable="false">
+        <lane_jog_controls name="hub_jog_row"
+                           steps_subject="recovery_hub_jog_step" steps_callback="on_recovery_hub_jog_step" text0="5 mm"
+                           text1="10 mm" text2="20 mm" chip3_hidden="true" retract_ok="recovery_hub_retract_ok"
+                           feed_ok="recovery_hub_feed_ok" retract_callback="on_recovery_hub_retract"
+                           feed_callback="on_recovery_hub_feed" steps_width="0" steps_grow="3">
           <bind_flag_if_eq subject="recovery_hub_lane_known" flag="hidden" ref_value="0"/>
-          <z_adjust_steps name="hub_jog_steps"
-                          width="0" flex_grow="3" subject="recovery_hub_jog_step" callback="on_recovery_hub_jog_step"
-                          text0="5 mm" text1="10 mm" text2="20 mm" chip3_hidden="true" two_rows="false"
-                          chip_h="#cal_button_h"/>
-          <ui_button name="btn_hub_retract"
-                     width="0" height="#cal_button_h" flex_grow="1" style_min_width="content" style_pad_hor="#space_sm"
-                     icon="arrow_up" text="Retract" style_text_font="#font_small">
-            <bind_state_if_eq subject="recovery_hub_retract_ok" state="disabled" ref_value="0"/>
-            <event_cb trigger="clicked" callback="on_recovery_hub_retract"/>
-          </ui_button>
-          <ui_button name="btn_hub_feed"
-                     width="0" height="#cal_button_h" flex_grow="1" style_min_width="content" style_pad_hor="#space_sm"
-                     icon="arrow_down" text="Feed" style_text_font="#font_small">
-            <bind_state_if_eq subject="recovery_hub_feed_ok" state="disabled" ref_value="0"/>
-            <event_cb trigger="clicked" callback="on_recovery_hub_feed"/>
-          </ui_button>
-        </lv_obj>
+        </lane_jog_controls>
       </ui_card>
     </dialog_frame-body>
     <dialog_frame-footer>

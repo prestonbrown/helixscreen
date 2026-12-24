@@ -312,6 +312,7 @@
 -   ui_xml/components/tune_speed_flow.xml
 -   ui_xml/components/tune_z_offset.xml
 -   ui_xml/components/tune_z_target_row.xml
+-   ui_xml/components/lane_jog_controls.xml
 -   ui_xml/components/z_adjust_steps.xml
 -   ui_xml/components/unit_text_row.xml
 -   ui_xml/components/upgrade_banner.xml
