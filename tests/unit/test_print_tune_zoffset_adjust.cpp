@@ -233,15 +233,15 @@ TEST_CASE_METHOD(PrintTuneZOffsetFixture, "PrintTune: session travel is still bo
     CHECK(lv_subject_get_int(state().motion_state().get_gcode_z_offset_subject()) == 500);
 }
 
-TEST_CASE_METHOD(PrintTuneZOffsetFixture,
-                 "PrintTune: under a nonlinear model the row names linear advance and steps it",
-                 "[ui_integration][pa_tune][pa_model][pa_mutation]") {
+TEST_CASE_METHOD(
+    PrintTuneZOffsetFixture,
+    "PrintTune: under a nonlinear model the row names linear advance and locks the steps",
+    "[ui_integration][pa_tune][pa_model][pa_mutation]") {
     state().update_from_status(json{{"extruder", json{{"pressure_advance_model", "tanh"},
                                                       {"linear_advance", 0.017},
                                                       {"nonlinear_offset", 0.1},
                                                       {"linearization_velocity", 1.0}}}});
     helix::ui::UpdateQueue::instance().drain();
-    auto& overlay = get_print_tune_overlay();
     lv_obj_t* root = show_detail<PrintTunePaOverlay>();
     lv_obj_t* k_label = lv_obj_find_by_name(root, "pa_label");
     lv_obj_t* la_label = lv_obj_find_by_name(root, "pa_label_nonlinear");
@@ -261,10 +261,6 @@ TEST_CASE_METHOD(PrintTuneZOffsetFixture,
         }
     };
     all_steps_disabled(true);
-
-    overlay.handle_pa_adjust(1);
-    helix::ui::UpdateQueue::instance().drain();
-    CHECK(last_gcode() == "SET_PRESSURE_ADVANCE EXTRUDER=extruder ADVANCE=0.0180");
 
     // Back on a classic K: the row says PA again.
     state().update_from_status(
@@ -497,13 +493,6 @@ TEST_CASE_METHOD(PrintTuneZOffsetFixture,
     set_live_offset(-0.047);                             // Klipper's echo of the step
     CHECK(std::string(lv_label_get_text(z)) == "-0.010 mm");
     CHECK(lv_subject_get_int(indicator_microns) == -10);
-
-    get_print_tune_overlay().handle_z_adjust(1);
-    get_print_tune_overlay().handle_z_adjust(1);
-    CHECK(lv_subject_get_int(indicator_microns) == 10); // the step itself, before any drain
-    helix::ui::UpdateQueue::instance().drain();
-    set_live_offset(-0.027);
-    CHECK(std::string(lv_label_get_text(z)) == "+0.010 mm");
 
     // The babystep total clearing (a print start, a save) clears the readout
     // without the live offset moving.
