@@ -404,7 +404,7 @@ void PrinterCapabilitiesState::set_webcams(std::vector<WebcamInfo> cams) {
             set_capability(Capability::WebcamCount, named);
             // Last: its observers read the whole list, whose count can stay the same.
             set_capability(Capability::WebcamListGeneration,
-                           lv_subject_get_int(subject(Capability::WebcamListGeneration)) + 1);
+                           capability_value(Capability::WebcamListGeneration) + 1);
             spdlog::debug("[PrinterCapabilitiesState] Webcams: {} listed ({} named), "
                           "auto-pick={} stream_url={} flip_h={} flip_v={} target_fps={}",
                           webcams_.size(), named, feed ? feed->name : "<none>", webcam_stream_url_,
