@@ -3981,6 +3981,7 @@
     },
     {
       "id": "creality_cr10",
+      "toolhead_style": "creality_cr10",
       "name": "Creality CR-10",
       "manufacturer": "Creality",
       "image": "creality-cr10.png",
