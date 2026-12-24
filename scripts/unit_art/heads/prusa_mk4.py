@@ -14,7 +14,7 @@ from ..head import COLLET_HEIGHT, Drawing, HeadDef, circle, rounded
 COVER, FAN, SLAB, DUCT, BACK = "#45464d", "#393a40", "#4d4e55", "#43444a", "#2e2f34"
 BRASS, STEEL, BLOCK, NOZZLE_BRASS = "#d0a94e", "#a9acb2", "#c3c6cc", "#c9a24b"
 MM = 1 / 90
-TIP = (0.0, 8 * MM, -22 * MM)
+TIP = (0.0, 6 * MM, -27 * MM)
 ENTRY_X, ENTRY_Y, ENTRY_Z = -1 * MM, 9 * MM, 93 * MM + COLLET_HEIGHT
 
 
@@ -81,8 +81,8 @@ def _duct(d):
 
 
 def _hotend(d):
-    d.nozzle(TIP[0], TIP[1], -17 * MM, r_top=4.0 * MM, r_tip=1.2 * MM, z_tip=TIP[2])
-    d.tube(0.0, TIP[1], -19 * MM, -16 * MM, 4.2 * MM, NOZZLE_BRASS, sides=6)
+    d.nozzle(TIP[0], TIP[1], -19 * MM, r_top=6.0 * MM, r_tip=1.5 * MM, z_tip=TIP[2])
+    d.tube(0.0, TIP[1], -19 * MM, -15 * MM, 4.6 * MM, NOZZLE_BRASS, sides=6)
     _solid(d, [(-8, -15), (8, -15), (8, -4), (-8, -4)], 3, 14, BLOCK, bevel=1.0 * MM)
     d.tube(0.0, 8 * MM, -4 * MM, 0.0, 2.8 * MM, NOZZLE_BRASS)
 
@@ -98,4 +98,4 @@ def draw_art(scene, tier):
     _duct(d)
 
 
-HEAD = HeadDef("prusa_mk4", "PRUSA_MK4", draw_art, TIP, entry=(ENTRY_X, ENTRY_Y, ENTRY_Z), size=0.82)
+HEAD = HeadDef("prusa_mk4", "PRUSA_MK4", draw_art, TIP, entry=(ENTRY_X, ENTRY_Y, ENTRY_Z), size=0.95)
