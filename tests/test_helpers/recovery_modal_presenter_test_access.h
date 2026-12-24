@@ -26,8 +26,7 @@ struct RecoveryModalPresenterTestAccess {
     static bool preheating(const helix::ui::RecoveryModalPresenter& p) {
         return p.preheat_timer_ != nullptr;
     }
-    /// The user leaving the fault with Back or a tap beside its dialog: a close nobody
-    /// asked the owner for, which the presenter learns from the dismiss callback and parks.
+    /// Back or a tap beside the dialog: the presenter learns of it from the dismiss callback.
     static void user_dismiss(helix::ui::RecoveryModalPresenter&) {
         lv_obj_t* surface = helix::ui::get_recovery_fault_overlay().surface();
         if (surface && ModalStack::instance().backdrop_for(surface)) {

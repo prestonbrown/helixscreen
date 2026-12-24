@@ -219,6 +219,11 @@ void RecoveryFaultOverlay::close_dialog() {
 }
 
 void RecoveryFaultOverlay::ensure_on_top() {
+    // A dialog is above everything, and a panel it replaced is only waiting to be popped:
+    // reopening that would put a second set of buttons up.
+    if (dialog_open()) {
+        return;
+    }
     lv_obj_t* root = get_root();
     if (!root || !helix::nav::is_in_stack(root) || helix::nav::is_on_top(root)) {
         return;

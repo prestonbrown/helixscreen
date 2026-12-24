@@ -55,6 +55,7 @@
 #include "printer_print_state.h"
 #include "printer_state.h"
 #include "quick_action_buttons.h"
+#include "recovery_fault_overlay.h"
 #include "safety_settings_manager.h"
 #include "settings_manager.h"
 #include "spool_remaining_format.h"
@@ -2937,7 +2938,11 @@ helix::ui::FilamentOpSurface FilamentPanel::op_surface(FilamentOp op) {
     // The panel outlives every dispatch, but the user may have left it: a
     // parameter prompt for a load that waited on the nozzle belongs only on the
     // screen it was asked from.
-    surface.alive = [this]() { return panel_ && helix::nav::is_on_top(panel_); };
+    // A fault dialog covers the panel without joining the navigation stack.
+    surface.alive = [this]() {
+        return panel_ && helix::nav::is_on_top(panel_) &&
+               !helix::ui::get_recovery_fault_overlay().is_open();
+    };
 
     // No guard: FilamentPanel is an immortal singleton [L012], so a macro
     // parameter panel answered arbitrarily later still finds a live panel.

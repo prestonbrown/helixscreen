@@ -435,9 +435,8 @@ TEST_CASE_METHOD(
     RecoveryPreheatFixture,
     "A fault that replaces another shows its own buttons, each sending its own command",
     "[error-center][recovery-presenter][2448]") {
-    // The user's tap closed the panel, Klipper refused it at once with a new fault:
-    // whatever stage the close has reached, and whichever shape the old one had, the
-    // buttons on screen are the new fault's.
+    // Klipper refuses a tapped action at once with a new fault: at any stage of the close,
+    // and from either shape, the buttons on screen are the new fault's.
     const int stage = GENERATE(0, 1, 2);
     const bool panel = GENERATE(false, true);
     CAPTURE(stage, panel);
@@ -511,10 +510,12 @@ TEST_CASE_METHOD(RecoveryPreheatFixture,
     REQUIRE(helix::nav::is_in_stack(panel_root));
     REQUIRE_FALSE(helix::nav::is_on_top(panel_root));
 
-    SECTION("a different fault") {
-        auto other = make_panel_fault();
-        other.detail = "lane2 failed to load";
-        presenter().present(other);
+    SECTION("a different fault, small enough for a dialog, leaves one set of buttons") {
+        presenter().present(make_afc_jam());
+        process_lvgl(1500);
+        CHECK(ModalStack::instance().backdrop_for(fault_dialog()) != nullptr);
+        CHECK_FALSE(helix::nav::is_in_stack(helix::ui::get_recovery_fault_overlay().get_root()));
+        return;
     }
     SECTION("the same fault again") {
         presenter().present(make_panel_fault());
