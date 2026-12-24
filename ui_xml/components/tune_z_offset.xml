@@ -44,10 +44,10 @@
               height="content" style_pad_all="0" style_pad_gap="#space_sm" flex_flow="column" scrollable="false">
         <style name="controls_side"/>
         <bind_style_if_eq name="controls_stacked" subject="ui_is_portrait" ref_value="1"/>
-        <tune_z_target_row btn_h="#button_height"/>
+        <tune_z_target_row btn_h="#tune_z_key_h"/>
         <z_adjust_steps width="100%"
                         subject="z_step_selected_idx" callback="on_tune_z_step" text0="0.05" text1="0.025" text2="0.01"
-                        text3="0.005" two_rows="false" chip_h="#button_height" gap="#space_xs"/>
+                        text3="0.005" two_rows="false" chip_h="#tune_z_key_h" gap="#space_xs"/>
         <z_adjust_buttons width="100%"
                           callback="on_tune_z_adjust" flow="row" gap="#space_xs" btn_w="0" btn_grow="1"
                           btn_h="#tune_z_key_h" head_hidden="true" font="#font_body"/>

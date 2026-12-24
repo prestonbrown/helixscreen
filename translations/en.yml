@@ -5609,6 +5609,7 @@ translations:
   Step {} of {}: Step {} of {}
   Step {} of {} · about {} min left: Step {} of {} · about {} min left
   Step {} of {} · needs you: Step {} of {} · needs you
+  Step size: Step size
   Stepper driver {1} detected a short: Stepper driver {1} detected a short
   Stepper driver {1} lost motor power: Stepper driver {1} lost motor power
   Stepper driver {1} overheated: Stepper driver {1} overheated

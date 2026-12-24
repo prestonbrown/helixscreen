@@ -570,7 +570,13 @@ images:
       - freeze
   - path: docs/images/user/print-tune.png
     kind: app
-    recipe: print-tune
+    steps: &print_tune_changed
+      - demo print-tune
+      - wait_idle
+      - click btn_speed_plus
+      - click btn_z_lower_nozzle
+      - click btn_z_lower_nozzle
+      - wait_idle
   - path: docs/images/user/runout-modal.png
     kind: app
     recipe: runout-modal
@@ -816,12 +822,13 @@ images:
       - {n: 4, widget: btn_cancel, at: top_right}
   - path: docs/images/user/print-tune-callouts.png
     kind: app
-    recipe: print-tune
+    steps: *print_tune_changed
     markers:
-      - {n: 1, widget: speed_readout, at: top_right}
-      - {n: 2, widget: flow_readout, at: top_right}
-      - {n: 3, widget: btn_reset, at: top_right}
-      - {n: 4, widget: z_offset_section, at: top_right}
+      - {n: 1, widget: tune_z_tile, at: top_right}
+      - {n: 2, widget: speed_section, at: top_right}
+      - {n: 3, widget: flow_section, at: top_right}
+      - {n: 4, widget: tune_pa_line, at: top_right}
+      - {n: 5, widget: btn_reset, at: top_right}
   - path: docs/images/user/preflight-material.png
     kind: app
     recipe: preflight-material

@@ -5729,6 +5729,7 @@ translations:
   Step {} of {}: Stap {} van {}
   Step {} of {} · about {} min left: Stap {} van {} · nog ca. {} min
   Step {} of {} · needs you: Stap {} van {} · actie nodig
+  Step size: Stapgrootte
   Stepper driver {1} detected a short: Stepperdriver {1} heeft kortsluiting gedetecteerd
   Stepper driver {1} lost motor power: Stepperdriver {1} heeft geen motorstroom meer
   Stepper driver {1} overheated: Stepperdriver {1} is oververhit

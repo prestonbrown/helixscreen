@@ -5607,6 +5607,7 @@ translations:
   Step {} of {}: '{} / {}단계'
   Step {} of {} · about {} min left: '{} / {}단계 · 약 {}분 남음'
   Step {} of {} · needs you: '{} / {}단계 · 사용자 확인 필요'
+  Step size: 단계 크기
   Stepper driver {1} detected a short: '스테퍼 드라이버 {1}에서 단락이 감지되었습니다'
   Stepper driver {1} lost motor power: '스테퍼 드라이버 {1}의 모터 전원이 끊어졌습니다'
   Stepper driver {1} overheated: '스테퍼 드라이버 {1}이(가) 과열되었습니다'

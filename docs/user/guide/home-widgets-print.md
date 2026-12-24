@@ -73,7 +73,7 @@ The Speed / Flow widget shows the speed and flow overrides you set in the [Print
 
 If you chose mm/s in the Print Tune overlay, the live readings take the percentages' place on the sizes below 1x1, where there is room for only one number.
 
-**Tap** anywhere except the buttons to open the Print Tune overlay. **Long-press** a value on the largest size to set it back to 100%. The buttons and the long press only work while a print is running.
+**Tap** anywhere except the buttons to open the Print Tune overlay. **Long-press** a value on the largest size to set it back to what the print was using before you changed it. The buttons and the long press only work while a print is running.
 
 ---
 
@@ -97,7 +97,7 @@ The Z-Offset widget shows the live Z-offset, the same number as the Z-Offset row
 - On a tool changer the number is the active tool's own offset. Printers whose firmware keeps the offset itself, such as the FlashForge AD5M and AD5X on ZMOD, have nothing to save, so **Save** never appears.
 - **Save** also stays hidden when **Save Z-Offset Buttons** is off in the [Motion settings](motion.md#motion-settings), which it is by default on tool changers.
 
-**Tap** anywhere except the buttons to open the Print Tune overlay.
+**Tap** anywhere except the buttons to open the Z-Offset screen.
 
 ---
 

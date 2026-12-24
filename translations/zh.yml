@@ -5636,6 +5636,7 @@ translations:
   Step {} of {}: 第 {} 步，共 {} 步
   Step {} of {} · about {} min left: '第 {} 步，共 {} 步 · 剩余约 {} 分钟'
   Step {} of {} · needs you: "第 {} 步，共 {} 步 · 需要你操作"
+  Step size: 步长
   Stepper driver {1} detected a short: 步进驱动 {1} 检测到短路
   Stepper driver {1} lost motor power: 步进驱动 {1} 失去电机电源
   Stepper driver {1} overheated: 步进驱动 {1} 过热

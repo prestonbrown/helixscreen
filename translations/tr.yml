@@ -5561,6 +5561,7 @@ translations:
   "Step {} of {}": "Adım {} / {}'si"
   "Step {} of {} · about {} min left": "Adım {} / {} · yaklaşık {} dakika kaldı"
   "Step {} of {} · needs you": "Adım {} / {} · müdahaleniz gerekiyor"
+  Step size: Adım boyutu
   "Stepper driver {1} detected a short": "{1} step motor sürücüsü kısa devre algıladı"
   "Stepper driver {1} lost motor power": "{1} step motor sürücüsünün motor gücü kesildi"
   "Stepper driver {1} overheated": "{1} step motor sürücüsü aşırı ısındı"
