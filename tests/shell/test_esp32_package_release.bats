@@ -45,7 +45,7 @@ EOF
     [ "$status" -eq 0 ] || fail "$output"
     local d=helixscreen-esp32-ktouch-v1.2.3 f
     for f in helixscreen-esp32-ktouch-factory.bin flash_args README.txt app.bin \
-             bootloader/bootloader.bin partition_table/partition-table.bin; do
+             bootloader/bootloader.bin partition_table/partition-table.bin licenses/{LICENSE,LICENSE-EXCEPTIONS.md,COPYRIGHT,THIRD-PARTY-NOTICES.txt}; do
         grep -qx "$d/$f" <<<"$output" || fail "missing $d/$f in:"$'\n'"$output"
     done
 

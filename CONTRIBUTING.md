@@ -120,7 +120,7 @@ Be a decent human. Assume good faith. Disagree on technical substance, not on pe
 
 ## License
 
-HelixScreen is licensed under [GPL v3.0 or later](LICENSE). By contributing, you agree your contributions will be licensed under the same terms. Add the SPDX header to any new source file:
+HelixScreen is licensed under [GPL v3.0 or later](LICENSE), with [additional permissions](LICENSE-EXCEPTIONS.md) for app stores, OpenSSL and Google Play in-app updates. By contributing, you agree your contributions will be licensed under the same terms. Add the SPDX header to any new source file:
 
 ```cpp
 // Copyright (C) 2025-2026 356C LLC

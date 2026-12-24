@@ -299,6 +299,11 @@ If you're interested, join the [Discord](https://discord.gg/RZCT2StKhr) and intr
 GPL v3 — See [LICENSE](LICENSE) for details. Third-party components and their licenses are listed
 in [COPYRIGHT](COPYRIGHT).
 
+HelixScreen also carries [additional permissions](LICENSE-EXCEPTIONS.md) under GPL section 7. They
+allow distributing it through app stores such as Apple's App Store and TestFlight, and combining it
+with OpenSSL and with Google's Play In-App Updates library, whose terms would otherwise conflict with
+the GPL.
+
 One exception: **[`lib/helix-xml/`](lib/helix-xml/) is MIT**, not GPL. It is a permanent fork of the
 declarative XML UI engine that shipped inside LVGL core until v9.5 removed it and moved it to the
 commercial LVGL Pro. We forked from the last MIT commit (`a15dcbeb5`, 2026-01-26) and keep our own

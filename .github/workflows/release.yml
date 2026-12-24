@@ -891,6 +891,13 @@ jobs:
           exit 1
         fi
 
+    # GPL and the bundled components' licenses travel with every binary copy.
+    - name: Verify packages carry their license files
+      run: |
+        set -euo pipefail
+        shopt -s nullglob
+        python3 scripts/third_party_notices.py check release-files/*.zip release-files/*.apk release-files/*.aab
+
     - name: Prepare symbol files for release
       env:
         PLAN_PLATFORMS: ${{ needs.plan.outputs.platforms }}

@@ -94,7 +94,7 @@ release_package_body() {
 # moonraker-plugin included in release packages
 # ============================================================================
 
-@test "release-copy-xml-config stages moonraker-plugin without tests or pyc" {
+@test "a staged release tree carries the licenses and the plugin without tests or pyc" {
     # HelixPluginInstaller resolves <install>/moonraker-plugin/install.sh next
     # to bin/helix-screen, so a release tree without the plugin dir breaks the
     # in-UI install/uninstall on every device. Run the real macro against a
@@ -109,7 +109,9 @@ release_package_body() {
     {
         grep -E '^DEV_PANEL_XML :=' "$CROSS_MK" || fail "DEV_PANEL_XML missing from $CROSS_MK"
         sed -n '/^define release-copy-xml-config/,/^endef/p' "$CROSS_MK"
+        sed -n '/^define release-add-licenses/,/^endef/p' "$CROSS_MK"
         printf '\n.PHONY: stage\nstage:\n\t$(call release-copy-xml-config,%s)\n' "$stage"
+        printf '\t$(call release-add-licenses,%s)\n' "$stage"
     } > "$mkfile"
 
     # The macro copies with `cp -r` and then deletes inside the copy, so the
@@ -117,7 +119,7 @@ release_package_body() {
     # in the stage as a link, and the deletes would reach through it.
     local src="$BATS_TEST_TMPDIR/src"
     mkdir -p "$src"
-    cp -a ui_xml config moonraker-plugin "$src/"
+    cp -a ui_xml config moonraker-plugin LICENSE LICENSE-EXCEPTIONS.md COPYRIGHT "$src/"
     ln -s "$PWD/scripts" "$src/scripts"
     run make -C "$src" --no-print-directory -f "$mkfile" stage
     [ "$status" -eq 0 ] || fail "release-copy-xml-config failed: $output"
@@ -129,6 +131,15 @@ release_package_body() {
     [ ! -e "$stage/moonraker-plugin/tests" ] || fail "plugin tests shipped in release tree"
     [ -z "$(find "$stage/moonraker-plugin" -name __pycache__ -print -quit)" ] \
         || fail "bytecode cache shipped in release tree"
+
+    # The check every package goes through passes this tree and refuses one without notices.
+    (cd "$stage" && zip -qr ../full.zip .) || fail "cannot zip the stage"
+    python3 scripts/third_party_notices.py check "$BATS_TEST_TMPDIR/full.zip" \
+        || fail "staged tree lacks its license files"
+    rm "$stage/licenses/THIRD-PARTY-NOTICES.txt"
+    (cd "$stage" && zip -qr ../bare.zip .) || fail "cannot zip the stage"
+    run python3 scripts/third_party_notices.py check "$BATS_TEST_TMPDIR/bare.zip"
+    [ "$status" -ne 0 ] || fail "a package without notices passed"
 }
 
 # ============================================================================

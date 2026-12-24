@@ -13,6 +13,7 @@
 #   helixscreen-esp32-ktouch-factory.bin  every image merged, flashed at 0x0
 #   flash_args + the images it names      for an update that keeps WiFi
 #   README.txt                            both esptool commands
+#   licenses/                             the license files every package carries
 #
 # Needs esptool importable by $PYTHON (default python3): the ESP-IDF image's
 # python has it. Called by .github/workflows/esp32-build.yml when releasing.
@@ -44,6 +45,11 @@ tail -n +2 "$BUILD_DIR/flash_args" | while read -r _offset path; do
     mkdir -p "$PKG/$(dirname "$path")"
     cp "$BUILD_DIR/$path" "$PKG/$path"
 done
+
+SRC_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+mkdir -p "$PKG/licenses"
+cp "$SRC_DIR/LICENSE" "$SRC_DIR/LICENSE-EXCEPTIONS.md" "$SRC_DIR/COPYRIGHT" "$PKG/licenses/"
+python3 "$SRC_DIR/scripts/third_party_notices.py" write "$PKG/licenses/THIRD-PARTY-NOTICES.txt"
 
 # No --fill-flash-size: the image must stop short of the cfg partition, so a
 # fresh install leaves saved settings alone.
