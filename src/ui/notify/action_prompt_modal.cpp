@@ -618,6 +618,8 @@ void ActionPromptModal::create_button(size_t index, lv_obj_t* container, ButtonR
         spdlog::warn("[ActionPromptModal] Failed to build button '{}' from XML", btn.label);
         return;
     }
+    // The printer decides what a button does, and it may be the one that stops the job.
+    lv_obj_set_first_touch(button, true);
     created_buttons_.emplace_back(button);
 
     spdlog::debug("[ActionPromptModal] Created button: {} (gcode: {}, color: {})", btn.label,

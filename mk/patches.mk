@@ -46,6 +46,8 @@ LVGL_PATCHED_FILES := \
 	src/widgets/textarea/lv_textarea_private.h \
 	src/draw/sw/lv_draw_sw_blur.c \
 	src/core/lv_obj_pos.c \
+	src/core/lv_obj_private.h \
+	include/lvgl/indev/lv_indev.h \
 	src/core/lv_obj_style.c \
 	src/layouts/grid/lv_grid.c \
 	src/draw/lv_draw_buf.c \

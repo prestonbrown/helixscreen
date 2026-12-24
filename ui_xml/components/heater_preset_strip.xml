@@ -58,7 +58,7 @@
         <!-- Off turns the heater off and never dims: it is disabled only while
              the heater is already off. -->
         <ui_button name="${heater}_preset_off"
-                   width="0" height="#heater_preset_h" flex_grow="1" icon="cooldown" text="Off">
+                   width="0" height="#heater_preset_h" flex_grow="1" icon="cooldown" text="Off" first_touch="true">
           <style name="styles.heater_off"/>
           <bind_state_if cond="${target} eq ${scope}_0_target" state="disabled"/>
           <bind_flag_if_eq subject="${scope}_0_visible" flag="hidden" ref_value="0"/>
@@ -87,7 +87,7 @@
                               material="$material" heats_nozzle="$heats_nozzle"/>
         <!-- DUPLICATE_NAME_OK: one shape of the block is built at a time -->
         <ui_button name="${heater}_preset_off"
-                   width="0" height="#heater_preset_h" flex_grow="1" icon="cooldown" text="Off">
+                   width="0" height="#heater_preset_h" flex_grow="1" icon="cooldown" text="Off" first_touch="true">
           <style name="styles.heater_off"/>
           <bind_state_if cond="${target} eq ${scope}_0_target" state="disabled"/>
           <bind_flag_if_eq subject="${scope}_0_visible" flag="hidden" ref_value="0"/>
