@@ -422,9 +422,29 @@ install_k1_creality_backend() {
     esac
 
     resolve_k1_creality_backend
-    if [ "$K1_CREALITY_BACKEND_ENABLED" != "1" ]; then
-        # Off by choice: an init script left from an earlier install must not
-        # start at the next boot, and nothing here starts the servers.
+    apply_k1_creality_backend "$K1_CREALITY_BACKEND_ENABLED"
+}
+
+# Put the Creality backend into the state a choice names, on the running
+# printer: no reboot, and Klipper, Moonraker and HelixScreen are not touched.
+# The one place the install, the update, the install-time question and the
+# Settings switch all apply a choice.
+#   1 = install the init script from ${INSTALL_DIR}/config, record it, start
+#       the three servers
+#   0 = stop the three servers and make the init script non-executable, so
+#       they stay down at the next boot (the script stays for a later 1)
+# Args: $1 = 1 or 0
+#       $2 = "save" to also write the choice to config/helixscreen.env (an
+#            explicit choice); omitted, the file is left as it is
+apply_k1_creality_backend() {
+    local choice="$1" proc
+    [ "${2:-}" = "save" ] && _k1_backend_save_choice "$choice"
+    K1_CREALITY_BACKEND_ENABLED="$choice"
+
+    if [ "$choice" != "1" ]; then
+        for proc in master-server app-server web-server; do
+            kill_process_by_name "$proc" || true
+        done
         if [ -x "$K1_CREALITY_BACKEND_INIT" ]; then
             chmod a-x "$K1_CREALITY_BACKEND_INIT" 2>/dev/null \
                 || $SUDO chmod a-x "$K1_CREALITY_BACKEND_INIT" 2>/dev/null || true

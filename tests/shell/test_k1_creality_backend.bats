@@ -287,6 +287,14 @@ write_fake_servers() {
     [ -x "$dest" ]
     wait_for_launches 3
     grep -qx 'K1_CREALITY_BACKEND_ENABLED=1' "$env"
+
+    # The shared apply step turns a running backend off without a reboot.
+    local kills="$BATS_TEST_TMPDIR/kills.log"
+    kill_process_by_name() { echo "$1" >> "$kills"; return 0; }
+    apply_k1_creality_backend 0 save
+    [ "$(sort "$kills" | tr '\n' ' ')" = "app-server master-server web-server " ] || fail "stopped: $(cat "$kills")"
+    [ ! -x "$dest" ]
+    grep -qx 'K1_CREALITY_BACKEND_ENABLED=0' "$env"
 }
 
 @test "k1 update: the uninstall entry for the script is dropped, so a kept-config reinstall installs" {
