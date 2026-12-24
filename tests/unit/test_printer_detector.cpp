@@ -512,6 +512,128 @@ TEST_CASE("PrinterDetector: a fleet machine is named from its objects, or ties h
     }
 }
 
+namespace {
+/// What the running app would detect from a capture: a capture that is only an
+/// object list is read by discovery's parse, and no capture supplies stepper
+/// sections, which Klipper's objects/list does not carry.
+PrinterHardwareData fleet_hardware(const std::string& slug) {
+    auto cap = helix::test::load_printer_capture(slug);
+    if (cap.contains("objects")) {
+        cap["printer_objects"] = cap.at("objects");
+        cap.erase("objects");
+    }
+    PrinterHardwareData hardware = helix::test::hardware_from_json(cap, slug);
+    if (!cap.contains("heaters")) {
+        helix::PrinterDiscovery discovery;
+        discovery.parse_objects(cap.at("printer_objects"));
+        hardware.heaters = discovery.heaters();
+        hardware.sensors = discovery.sensors();
+        hardware.fans = discovery.fans();
+        hardware.leds = discovery.leds();
+        hardware.objects_reported = discovery.objects_reported();
+    }
+    hardware.steppers.clear();
+    return hardware;
+}
+} // namespace
+
+// Every machine capture names its own machine, with its hostname and without it. A capture
+// whose evidence cannot separate look-alikes is listed with the tie it gives. The list only
+// shrinks: a capture that starts naming its machine has to come off it.
+TEST_CASE("PrinterDetector: every machine capture names its own machine",
+          "[printer][detector][fleet][2351][slow]") {
+    const std::map<std::string, std::string> machines = {
+        {"anycubic_kobra_x_kobrian", "Anycubic Kobra X"},
+        {"creality_ender3_pro_nebula_pad", "Creality Ender 3"},
+        {"creality_ender3_v3_generic_host", "Creality Ender-3 V3"},
+        {"creality_k1_max_generic_host", "Creality K1 Max"},
+        {"creality_k1c_generic_host", "Creality K1C"},
+        {"creality_k2_plus", "Creality K2 Plus"},
+        {"creality_k2_plus_jacobean", "Creality K2 Plus (Jacobean firmware)"},
+        {"creality_k2_plus_jacobean_cartographer", "Creality K2 Plus (Jacobean firmware)"},
+        {"creality_k2_plus_k2improvements_generic_host", "Creality K2 Plus (k2-improvements)"},
+        {"creality_k2_plus_stock_generic_host", "Creality K2 Plus"},
+        {"creality_k2_pro", "Creality K2 Pro"},
+        {"elegoo_centauri_carbon", "Elegoo Centauri Carbon"},
+        {"elegoo_centauri_carbon_objects_list", "Elegoo Centauri Carbon"},
+        {"flashforge_ad5m_pro", "FlashForge Adventurer 5M Pro"},
+        {"flashforge_ad5m_pro_extended", "FlashForge Adventurer 5M Pro"},
+        {"flashforge_ad5x_afclite", "FlashForge Adventurer 5X"},
+        {"flashforge_creator5_pro_zmod", "FlashForge Creator 5 Pro"},
+        {"flsun_s1_generic_host", "FLSUN S1 / S1 Pro"},
+        {"flsun_t1_pro", "FLSUN T1 Pro"},
+        {"qidi_max4", "Qidi Max 4"},
+        {"qidi_plus5", "Qidi Plus 5"},
+        {"qidi_plus_4_stock", "Qidi Plus 4"},
+        {"qidi_q2", "Qidi Q2"},
+        {"qidi_q2_fleet", "Qidi Q2"},
+        {"qidi_q2_load_cell", "Qidi Q2"},
+        {"qidi_q2_stock", "Qidi Q2"},
+        {"snapmaker_u1", "Snapmaker U1"},
+        {"sovol_sv08_generic_host", "Sovol SV08"},
+        {"voron_2_4_qs846gmm", "Voron 2.4"},
+        {"voron_trident_tzt85mq3", "Voron Trident"},
+    };
+    /// capture, whether its hostname is withheld -> the machines left tied, sorted
+    const std::map<std::pair<std::string, bool>, std::vector<std::string>> known_ties = {
+        {{"creality_ender3_pro_nebula_pad", false}, {"Creality Ender 3", "Creality Ender-3 V3 KE"}},
+        // The one tie that leaves its own machine out: a pad names no printer.
+        {{"creality_ender3_pro_nebula_pad", true}, {"Creality Hi", "RatRig V-Minion"}},
+        {{"creality_ender3_v3_generic_host", false},
+         {"Creality Ender-3 V3", "PrusaWire", "Voron Switchwire"}},
+        {{"creality_ender3_v3_generic_host", true},
+         {"Creality Ender-3 V3", "PrusaWire", "Voron Switchwire"}},
+        {{"creality_k1c_generic_host", false}, {"Creality K1", "Creality K1C"}},
+        {{"creality_k1c_generic_host", true}, {"Creality K1", "Creality K1C"}},
+        {{"voron_trident_tzt85mq3", false}, {"Voron 2.4", "Voron Trident"}},
+        {{"voron_trident_tzt85mq3", true}, {"Voron 2.4", "Voron Trident"}},
+    };
+
+    // The corpus of rows is not a capture; every other file in the folder is.
+    const auto folder =
+        std::filesystem::path(helix::test::printers_fixture_path("detection_cases")).parent_path();
+    std::set<std::string> on_disk;
+    for (const auto& entry : std::filesystem::directory_iterator(folder)) {
+        if (entry.path().extension() == ".json" && entry.path().stem() != "detection_cases") {
+            on_disk.insert(entry.path().stem().string());
+        }
+    }
+    std::set<std::string> listed;
+    for (const auto& [slug, model] : machines) {
+        listed.insert(slug);
+    }
+    REQUIRE(on_disk == listed);
+
+    std::size_t ties_seen = 0;
+    for (const auto& [slug, model] : machines) {
+        for (const bool blank : {false, true}) {
+            PrinterHardwareData hardware = fleet_hardware(slug);
+            if (blank) {
+                if (hardware.hostname.empty()) {
+                    continue;
+                }
+                hardware.hostname.clear();
+            }
+            const auto result = PrinterDetector::detect(hardware);
+            auto contenders = result.contenders;
+            std::sort(contenders.begin(), contenders.end());
+            INFO(slug << (blank ? " without hostname" : "") << ": " << result.type_name << " "
+                      << result.confidence << " over " << result.runner_up_type_name << " "
+                      << result.runner_up_confidence << ", tied: " << nlohmann::json(contenders));
+            const auto tie = known_ties.find({slug, blank});
+            if (tie == known_ties.end()) {
+                CHECK(result.type_name == model);
+                CHECK(result.margin() >= PrinterDetector::kDetectMinMargin);
+            } else {
+                ++ties_seen;
+                CHECK(result.ambiguous());
+                CHECK(contenders == tie->second);
+            }
+        }
+    }
+    CHECK(ties_seen == known_ties.size());
+}
+
 // A size rule judges only what the configfile reported: with no volume the K2
 // family's objects tie again rather than losing or gaining a member.
 TEST_CASE("PrinterDetector: an unreported size excludes nobody",
