@@ -11,6 +11,7 @@
 #include "i_moonraker_api.h"
 #include "lvgl.h"
 #include "observer_factory.h"
+#include "owed_cleanup.h"
 #include "printer_calibration_state.h"
 #include "printer_network_state.h"
 #include "printer_print_state.h"
@@ -309,12 +310,7 @@ void GuidedLoadSession::cancel() {
         return;
     }
     sync_job();
-    // A resume running under the paused job heats to its own target: a cleanup now
-    // would cool the nozzle it waits on, so the session ends without one.
-    std::string cleanup = flow_.cancel();
-    if (!command_under_paused_job()) {
-        send(cleanup, /*report_outcome=*/false);
-    }
+    send(flow_.cancel(), /*report_outcome=*/false);
     finish();
     changed();
 }
@@ -339,6 +335,12 @@ void GuidedLoadSession::send(const std::string& script, bool report_outcome) {
         if (report_outcome) {
             lose("a print took the machine");
         }
+        return;
+    }
+    // An ending on a paused job is owed, not sent: a command may still run, and a cleanup
+    // queued behind a resume's reheat would end the print.
+    if (!report_outcome && state_.print_state().get_print_lifecycle() == PrintState::Paused) {
+        OwedCleanup::instance().owe(state_, script, "the load ended on a paused job");
         return;
     }
     if (report_outcome && !printer_reachable(state_)) {

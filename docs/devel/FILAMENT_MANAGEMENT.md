@@ -2424,7 +2424,13 @@ the printer's load state (`SET_PRINT_MAIN_STATUS MAIN_STATUS=ready`). On a pause
 profile's `paused_release` is empty and `paused_cleanup` is `M104 S0` for `M604`: QIDI's `PAUSE`
 already turned the nozzle off, and `RESUME_PRINT` reheats to the temperature saved at pause,
 re-enables the sensors and purges. The load cools what it heated, the sensors and the job's own
-status are the resume's, and Done is the flush (`M604 T2`) then `M104 S0`. Commands only the
+status are the resume's, and Done is the flush (`M604 T2`) then `M104 S0`. That cleanup is
+never sent by the session: Klipper reports "paused" until the resume macro ends, so it would queue
+behind a resume's reheat and end the print in a cold-extrude error. The session hands it to
+`helix::OwedCleanup` (`include/owed_cleanup.h`), which outlives the dialog and sends it once the
+raw `idle_timeout` Printing flag has stayed clear for four 250 ms polls and the job is still
+Paused. It drops it when the job leaves Paused, the connection is lost, a new load starts or the
+app shuts down; `[OwedCleanup]` logs owed, sent and dropped with the reason. Commands only the
 waiting generation knows are never sent to the other: an unknown command aborts the whole
 script it sits in. `GuidedLoadFlow` (`include/guided_load_flow.h`) makes every decision
 without UI or I/O, so `[guided_load]` tests it directly. `GuidedLoadSession`
