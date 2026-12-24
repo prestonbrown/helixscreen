@@ -218,6 +218,7 @@ void MacrosPanel::on_activate() {
     OverlayBase::on_activate();
 
     spdlog::debug("[{}] on_activate()", get_name());
+    defaults_editor_covering_ = false; // the editor that covered this panel has closed
 
     // The rows were built with the tree, which a closed panel may keep for its next
     // open, so only macros discovered since then need a rebuild. Deferred (#80): on_activate()
@@ -235,8 +236,8 @@ void MacrosPanel::on_deactivating(DeactivateReason reason) {
     // Leaving the panel (back button / nav-away) discards any unsaved edit-mode
     // changes: only the header Save persists pending_hidden_. A screensaver
     // suspend is not leaving, so the edit survives it.
-    if (edit_mode_ && reason != DeactivateReason::Suspended &&
-        !std::exchange(defaults_editor_covering_, false)) {
+    const bool covered_by_editor = std::exchange(defaults_editor_covering_, false);
+    if (edit_mode_ && reason != DeactivateReason::Suspended && !covered_by_editor) {
         exit_edit_mode(false);
     }
 }
