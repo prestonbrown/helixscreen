@@ -3522,13 +3522,14 @@ TEST_CASE_METHOD(ViewFixture,
 // Every filament workflow screen that hosts a header bar opts out of the
 // Z-offset Save, so the next one added cannot quietly bring it back. The
 // filament screens by name, plus the shared screens a filament flow opens
-// through their own classes: the color picker (the lane editor's color) and
-// the temperature graph (the Filament panel's temperatures).
+// through their own classes: the color picker (the lane editor's color), the
+// temperature graph (the Filament panel's temperatures) and the filament fault.
 TEST_CASE("filament workflow headers leave the Z-offset Save out",
           "[ams_edit_overlay][zoffset][filament][2234]") {
     namespace fs = std::filesystem;
     const char* prefixes[] = {"ams_", "spool", "cold_pull", "cfs_"};
-    const std::set<std::string> reached = {"color_picker_page.xml", "temp_graph_overlay.xml"};
+    const std::set<std::string> reached = {"color_picker_page.xml", "temp_graph_overlay.xml",
+                                           "recovery_fault_overlay.xml"};
     int checked = 0;
     int reached_checked = 0;
     for (const auto& entry : fs::directory_iterator("ui_xml")) {

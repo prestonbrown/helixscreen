@@ -12,6 +12,7 @@
 #include "ui_notification.h"
 
 #include "ui_modal.h"
+#include "ui_nav.h"
 #include "ui_notification_history.h"
 #include "ui_notification_manager.h"
 #include "ui_toast_manager.h"
@@ -152,16 +153,18 @@ static void format_titled_display(char* out, size_t out_size, bool has_title, co
     }
 }
 
-// True when the modal on top of the stack already shows this exact title.
+// True when the modal on top of the stack, or with no modal up the screen on top
+// (the recovery panel), already shows this exact title.
 // Both error paths (async callback and show_error_notification) suppress a
 // second modal with the same title, which only works while the modal on top
 // is one of the known same-title carriers exposing its title under the
 // canonical kModalTitleWidgetName. Modals that can never carry an error
 // title have no such widget and fail open by design.
-static bool top_modal_shows_title(const char* title) {
+static bool top_surface_shows_title(const char* title) {
     lv_obj_t* existing_modal = helix::ui::modal_get_top();
     if (!existing_modal) {
-        return false;
+        const char* fault_title = helix::nav::top_overlay_fault_title();
+        return fault_title && strcmp(fault_title, title) == 0;
     }
     lv_obj_t* title_label = lv_obj_find_by_name(existing_modal, helix::ui::kModalTitleWidgetName);
     if (!title_label) {
@@ -234,7 +237,7 @@ static void async_error_callback(void* user_data) {
                 data->fault ? helix::ui::fault_dedup_key(data->title, data->message)
                             : std::string();
             if (data->fault ? helix::ui::fault_modal_showing(fault_key)
-                            : top_modal_shows_title(data->title)) {
+                            : top_surface_shows_title(data->title)) {
                 spdlog::debug("[Notification] Skipping duplicate modal (async): '{}'", data->title);
                 delete data;
                 return;
@@ -571,7 +574,8 @@ static void show_error_notification(const char* title, const char* message, bool
             // This prevents duplicate modals when multiple components report the same error
             const std::string fault_key =
                 fault ? helix::ui::fault_dedup_key(title, message) : std::string();
-            if (fault ? helix::ui::fault_modal_showing(fault_key) : top_modal_shows_title(title)) {
+            if (fault ? helix::ui::fault_modal_showing(fault_key)
+                      : top_surface_shows_title(title)) {
                 spdlog::debug("[Notification] Skipping duplicate modal: '{}'", title);
                 return;
             }

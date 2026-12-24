@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "ui_modal.h"
+#include "ui_nav.h"
+#include "ui_nav_manager.h"
+#include "ui_notification.h"
 #include "ui_notification_history.h"
+#include "ui_presentation_gate.h"
 #include "ui_toast_manager.h"
 
 #include "../lvgl_ui_test_fixture.h"
@@ -206,6 +210,12 @@ TEST_CASE_METHOD(DuplicateTitleFixture,
     modal_.hide();
     drain();
 
+    // The recovery panel is a screen, so it needs one below it to be on top of.
+    ToastManager::instance().init();
+    lv_obj_t* below = lv_obj_create(test_screen());
+    NavigationManager::instance().register_overlay_instance(below, nullptr);
+    helix::nav::push_overlay(below);
+    drain();
     helix::ui::RecoveryModalPresenter presenter(nullptr);
     helix::ErrorEvent e;
     e.severity = helix::ErrorSeverity::CRITICAL;
@@ -215,7 +225,15 @@ TEST_CASE_METHOD(DuplicateTitleFixture,
     presenter.present(e);
     drain();
     REQUIRE(presenter.is_visible());
-    CHECK(top_title() == "Filament tangle");
+    ui_notification_error("Filament tangle", "Clear it and resume.", true);
+    drain();
+    CHECK(helix::ui::modal_get_top() == nullptr);
+    CHECK(helix::ui::current_app_covers().app_modal);
+    ui_notification_error("Printer Error", "Move out of range", true);
+    drain();
+    CHECK(top_title() == "Printer Error");
+    Modal::hide(helix::ui::modal_get_top());
+    drain();
     presenter.dismiss();
     drain();
 }

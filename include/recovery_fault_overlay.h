@@ -114,6 +114,9 @@ class RecoveryFaultOverlay : public OverlayBase {
     bool rebuild_safe() const override {
         return true;
     }
+    const char* fault_title() const override {
+        return title_.c_str();
+    }
 
   protected:
     void on_dismissed() override;

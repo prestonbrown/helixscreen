@@ -29,7 +29,7 @@
     <prop name="quaternary_user_data" type="string" default="3"/>
     <prop name="hide_quaternary" type="string" default="true"/>
   </api>
-  <view name="recovery_fault_overlay" extends="overlay_panel" title="$title">
+  <view name="recovery_fault_overlay" extends="overlay_panel" z_offset_save_subject="" title="$title">
     <overlay_panel-overlay_content style_pad_hor="#space_md"
                                    style_pad_ver="#space_sm" style_pad_gap="#space_sm" scrollable="false">
       <lv_obj name="fault_head"

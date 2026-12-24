@@ -191,6 +191,12 @@ class IPanelLifecycle {
         return nullptr;
     }
 
+    /// The title of the printer fault this view shows, nullptr (the default) for a view
+    /// that shows none. While it is on top, an alert with that title would repeat it.
+    virtual const char* fault_title() const {
+        return nullptr;
+    }
+
     /**
      * @brief Re-apply C++-side content to a freshly rebuilt widget tree
      *
