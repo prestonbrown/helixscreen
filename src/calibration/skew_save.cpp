@@ -36,6 +36,7 @@ CornerFit corners_fit(double skew, const BedLimits& limits) {
 namespace {
 
 using macro_edit::Body;
+using macro_edit::calls;
 using macro_edit::code_of;
 using macro_edit::Command;
 using macro_edit::describe;
@@ -63,6 +64,18 @@ constexpr const char* kBlockEnd = "#HelixScreen skew correction: end";
 /// in place, so removal can put the line back.
 constexpr const char* kRecordPrefix = "#HelixScreen set [";
 constexpr int kMaxCallDepth = 8;
+
+/// A firmware whose own macros load a skew profile once it is in the config, and switch it off
+/// around everything but printing. Saving there writes the profile and edits no macro.
+struct FirmwareProfile {
+    const char* load_macro;  ///< what its start macro calls to load it
+    const char* clear_macro; ///< what its end macro calls first, a plain SET_SKEW CLEAR=1
+    const char* profile;     ///< the name the load macro uses when given none
+};
+constexpr FirmwareProfile kFirmwareProfiles[] = {
+    // COSMOS (Elegoo Centauri Carbon). Its PAUSE clears and its RESUME loads as well.
+    {"LOAD_SKEW_IF_EXISTS", "CLEAR_SKEW_IF_EXISTS", "my_skew_profile"},
+};
 
 /// The byte where line @p index starts, or content.size() past the last.
 size_t line_offset(const std::string& content, int index) {
@@ -198,9 +211,10 @@ section_map(const std::map<std::string, std::string>& files) {
     return KlipperConfigEditor().resolve_includes(files, kRootFile);
 }
 
-/// The options a section of the root's SAVE_CONFIG block names.
-std::set<std::string> autosaved_keys(const std::string& root, const std::string& section) {
-    std::set<std::string> keys;
+/// The options a section of the root's SAVE_CONFIG block names, with their values.
+std::map<std::string, std::string> autosaved_options(const std::string& root,
+                                                     const std::string& section) {
+    std::map<std::string, std::string> options;
     bool in_block = false;
     bool in_section = false;
     for (const auto& line : split(root)) {
@@ -210,10 +224,12 @@ std::set<std::string> autosaved_keys(const std::string& root, const std::string&
         const std::string text = trimmed(std::string_view(line).substr(4));
         if (!text.empty() && text[0] == '[')
             in_section = text == "[" + section + "]";
-        else if (in_section)
-            keys.insert(trimmed(std::string_view(text).substr(0, text.find_first_of(":="))));
+        else if (const size_t sep = text.find_first_of(":=");
+                 in_section && sep != std::string::npos)
+            options[trimmed(std::string_view(text).substr(0, sep))] =
+                trimmed(std::string_view(text).substr(sep + 1));
     }
-    return keys;
+    return options;
 }
 
 std::string eol_of(const std::string& content) {
@@ -448,16 +464,72 @@ Refusal apply_filament(std::map<std::string, std::string>& files, const ams::Ske
     return Refusal::None;
 }
 
+/// The macros a slicer runs around a print, "" for one the printer has not got.
+struct PrintMacros {
+    std::vector<std::string> starts; ///< every name a start macro goes by
+    std::vector<std::string> ends;
+    std::string start;
+    std::string end;
+    std::string cancel;
+    std::vector<std::string> others; ///< start and end macros nothing calls
+};
+
+PrintMacros print_macros(const PrinterConfig& config, const Macros& macros) {
+    PrintMacros found;
+    found.starts.assign(std::begin(PrintStartAnalyzer::kMacroNames),
+                        std::end(PrintStartAnalyzer::kMacroNames));
+    found.ends.assign(std::begin(PrintStartAnalyzer::kEndMacroNames),
+                      std::end(PrintStartAnalyzer::kEndMacroNames));
+    found.start = pick_macro(config, macros, found.starts, found.others);
+    // START_PRINT pairs with END_PRINT, PRINT_START with PRINT_END.
+    if (found.start.find("START_PRINT") != std::string::npos)
+        std::swap(found.ends[0], found.ends[1]);
+    found.end = pick_macro(config, macros, found.ends, found.others);
+    std::vector<std::string> unused;
+    found.cancel = pick_macro(config, macros, {kCancelMacro}, unused);
+    return found;
+}
+
+/// The profile this printer's own macros load and clear, or nullptr. A user's copy of a macro
+/// that dropped the call gets no such help.
+const FirmwareProfile* firmware_profile(const std::map<std::string, std::string>& files,
+                                        const Macros& macros, const PrintMacros& print) {
+    const auto start = macros.find(print.start);
+    const auto end = macros.find(print.end);
+    const auto cancel = macros.find(print.cancel);
+    if (start == macros.end() || end == macros.end() || cancel == macros.end())
+        return nullptr;
+    for (const auto& row : kFirmwareProfiles) {
+        const auto load = macros.find(row.load_macro);
+        if (load == macros.end() || !macros.count(row.clear_macro))
+            continue;
+        const Body body = read_body(files, load->second);
+        const bool names_it =
+            std::any_of(body.lines.begin(), body.lines.end(), [&](const Body::Line& l) {
+                return l.raw.find(row.profile) != std::string::npos;
+            });
+        if (names_it && calls(files, start->second, row.load_macro) &&
+            calls(files, end->second, row.clear_macro) &&
+            (calls(files, cancel->second, row.clear_macro) ||
+             calls(files, cancel->second, print.end)))
+            return &row;
+    }
+    return nullptr;
+}
+
+std::string profile_section(const FirmwareProfile* firmware) {
+    return firmware ? std::string(kSkewSection) + " " + firmware->profile : kProfileSection;
+}
+
 } // namespace
 
-std::vector<std::string> section_lines(double skew, bool bare, bool profile,
+std::vector<std::string> section_lines(double skew, bool bare, const std::string& profile,
                                        const std::set<std::string>& autosaved) {
     std::vector<std::string> lines;
     if (bare)
         lines = {"", std::string("[") + kSkewSection + "]"};
-    if (profile) {
-        lines.insert(lines.end(), {"", std::string("[") + kProfileSection + "]",
-                                   fmt::format("xy_skew: {:.6f}", skew)});
+    if (!profile.empty()) {
+        lines.insert(lines.end(), {"", "[" + profile + "]", fmt::format("xy_skew: {:.6f}", skew)});
         // An xz or yz the SAVE_CONFIG block holds stays in force; Klipper needs all three.
         for (const char* other : {"xz_skew", "yz_skew"}) {
             if (!autosaved.count(other))
@@ -471,22 +543,33 @@ std::optional<double> saved_skew(const PrinterConfig& config) {
     if (!config.files.count(kRootFile))
         return std::nullopt;
     const Macros macros = read_macros(config.files);
-    const bool loaded = std::any_of(macros.begin(), macros.end(), [&](const auto& entry) {
-        const Body body = read_body(config.files, entry.second);
-        return std::any_of(body.lines.begin(), body.lines.end(), [](const Body::Line& l) {
-            return l.raw.find(kLineMark) != std::string::npos && is_our_load(l.command);
+    const FirmwareProfile* firmware =
+        firmware_profile(config.files, macros, print_macros(config, macros));
+    // The mark is not needed: a user can have typed the line in, as the screen asks.
+    const bool loaded =
+        firmware || std::any_of(macros.begin(), macros.end(), [&](const auto& entry) {
+            const Body body = read_body(config.files, entry.second);
+            return std::any_of(body.lines.begin(), body.lines.end(),
+                               [](const Body::Line& l) { return is_our_load(l.command); });
         });
-    });
+    if (!loaded)
+        return std::nullopt;
+    const std::string section = profile_section(firmware);
     const auto sections = section_map(config.files);
-    const auto profile = sections.find(kProfileSection);
-    if (!loaded || profile == sections.end())
-        return std::nullopt;
-    const auto key =
-        KlipperConfigEditor::parse_structure(config.files.at(profile->second.file_path))
-            .find_key(kProfileSection, "xy_skew");
-    if (!key)
-        return std::nullopt;
-    return helix::text_io::parse_leading<double>(KlipperConfigEditor::config_value(key->value));
+    std::string value;
+    if (const auto found = sections.find(section); found != sections.end()) {
+        const auto key =
+            KlipperConfigEditor::parse_structure(config.files.at(found->second.file_path))
+                .find_key(section, "xy_skew");
+        value = key ? KlipperConfigEditor::config_value(key->value) : std::string();
+    }
+    if (value.empty()) { // Klipper falls back to what its own SAVE_CONFIG wrote
+        const auto saved = autosaved_options(config.files.at(kRootFile), section);
+        const auto option = saved.find("xy_skew");
+        value = option == saved.end() ? std::string() : option->second;
+    }
+    const auto skew = helix::text_io::parse_leading<double>(value);
+    return skew && *skew != 0.0 ? skew : std::nullopt;
 }
 
 Outcome plan(const PrinterConfig& config, double skew, const BedLimits& limits,
@@ -506,17 +589,11 @@ Outcome plan(const PrinterConfig& config, double skew, const BedLimits& limits,
     result.skew = skew;
     result.fit = corners_fit(skew, limits);
 
-    const std::vector<std::string> starts(std::begin(PrintStartAnalyzer::kMacroNames),
-                                          std::end(PrintStartAnalyzer::kMacroNames));
-    std::vector<std::string> ends(std::begin(PrintStartAnalyzer::kEndMacroNames),
-                                  std::end(PrintStartAnalyzer::kEndMacroNames));
-    result.start_macro = pick_macro(config, macros, starts, result.other_macros);
-    // START_PRINT pairs with END_PRINT, PRINT_START with PRINT_END.
-    if (result.start_macro.find("START_PRINT") != std::string::npos)
-        std::swap(ends[0], ends[1]);
-    result.end_macro = pick_macro(config, macros, ends, result.other_macros);
-    std::vector<std::string> unused;
-    result.cancel_macro = pick_macro(config, macros, {kCancelMacro}, unused);
+    const PrintMacros print = print_macros(config, macros);
+    result.start_macro = print.start;
+    result.end_macro = print.end;
+    result.cancel_macro = print.cancel;
+    result.other_macros = print.others;
 
     const bool switches = std::any_of(filament.begin(), filament.end(), [](const auto& f) {
         return f.kind == ams::SkewSupport::Kind::TurnsOff;
@@ -539,14 +616,21 @@ Outcome plan(const PrinterConfig& config, double skew, const BedLimits& limits,
     const Macro& start = macros.at(result.start_macro);
     const Macro& end = macros.at(result.end_macro);
     const Macro& cancel = macros.at(result.cancel_macro);
-    const auto& end_names = ends;
     for (const auto& [macro, wrapped, clear_allowed] :
-         {std::tuple(&start, &starts, false), std::tuple(&end, &end_names, true),
-          std::tuple(&cancel, &end_names, true)}) {
+         {std::tuple(&start, &print.starts, false), std::tuple(&end, &print.ends, true),
+          std::tuple(&cancel, &print.ends, true)}) {
         const auto own = own_skew_command(config.files, macros, *macro, *wrapped, clear_allowed);
         if (!own.empty())
             return refuse(Refusal::Conflict, own);
     }
+
+    const FirmwareProfile* firmware = firmware_profile(config.files, macros, print);
+    // The firmware clears without changing the loaded profile's name, so a filament system
+    // that restores by name would switch correction back on after the print.
+    if (firmware && switches)
+        return refuse(Refusal::FilamentSystem);
+    const std::string section = profile_section(firmware);
+    result.profile_section = section;
 
     // A filament system that restores by name needs the off profile loaded by name; with
     // none, a hand-written SET_SKEW CLEAR=1 does as well as the load.
@@ -575,13 +659,13 @@ Outcome plan(const PrinterConfig& config, double skew, const BedLimits& limits,
     // Which lines are missing, judged on the config with those swapped.
     std::vector<std::string> missing;
     const Body start_body = read_body(files, start);
-    if (std::none_of(start_body.lines.begin(), start_body.lines.end(),
-                     [](const Body::Line& l) { return is_our_load(l.command); }))
+    if (!firmware && std::none_of(start_body.lines.begin(), start_body.lines.end(),
+                                  [](const Body::Line& l) { return is_our_load(l.command); }))
         missing.push_back(start.name);
-    if (!clears_first(files, macros, end, {}, off))
+    if (!firmware && !clears_first(files, macros, end, {}, off))
         missing.push_back(end.name);
     // Only the end macro that gets the line covers the cancel.
-    if (!clears_first(files, macros, cancel, {end.name}, off))
+    if (!firmware && !clears_first(files, macros, cancel, {end.name}, off))
         missing.push_back(cancel.name);
 
     std::vector<std::string> records;
@@ -598,12 +682,15 @@ Outcome plan(const PrinterConfig& config, double skew, const BedLimits& limits,
     const bool add_bare = !sections.count(kSkewSection);
     if (add_bare)
         result.sections_added.push_back(kSkewSection);
-    const auto saved = autosaved_keys(files.at(kRootFile), kProfileSection);
-    const bool add_profile = !sections.count(kProfileSection);
-    std::vector<std::string> block = section_lines(skew, add_bare, add_profile, saved);
-    if (const auto profile = sections.find(kProfileSection); profile != sections.end()) {
+    std::set<std::string> saved;
+    for (const auto& option : autosaved_options(files.at(kRootFile), section))
+        saved.insert(option.first);
+    const bool add_profile = !sections.count(section);
+    std::vector<std::string> block =
+        section_lines(skew, add_bare, add_profile ? section : std::string(), saved);
+    if (const auto profile = sections.find(section); profile != sections.end()) {
         const auto key = KlipperConfigEditor::parse_structure(files.at(profile->second.file_path))
-                             .find_key(kProfileSection, "xy_skew");
+                             .find_key(section, "xy_skew");
         const std::string held =
             key ? KlipperConfigEditor::config_value(key->value) : std::string();
         if (held.empty() || !KlipperConfigEditor::config_values_equal(held, value)) {
@@ -613,18 +700,17 @@ Outcome plan(const PrinterConfig& config, double skew, const BedLimits& limits,
                     continue;
                 edits.push_back({ConfigEdit::Type::ADD_IF_ABSENT, other, "0.000000"});
                 if (!KlipperConfigEditor::parse_structure(files.at(profile->second.file_path))
-                         .find_key(kProfileSection, other))
+                         .find_key(section, other))
                     result.values.push_back(
-                        {profile->second.file_path, kProfileSection, other, "", "0.000000"});
+                        {profile->second.file_path, section, other, "", "0.000000"});
             }
-            if (!set_option(files, kProfileSection, edits))
-                return refuse(Refusal::NotEditable, kProfileSection, by_hand);
-            result.values.push_back(
-                {profile->second.file_path, kProfileSection, "xy_skew", held, value});
+            if (!set_option(files, section, edits))
+                return refuse(Refusal::NotEditable, section, by_hand);
+            result.values.push_back({profile->second.file_path, section, "xy_skew", held, value});
         }
     } else {
-        result.sections_added.push_back(kProfileSection);
-        result.values.push_back({kRootFile, kProfileSection, "xy_skew", "", value});
+        result.sections_added.push_back(section);
+        result.values.push_back({kRootFile, section, "xy_skew", "", value});
     }
     if (switches && !sections.count(kOffProfileSection)) {
         const auto off = off_section_lines();
@@ -677,7 +763,8 @@ Outcome plan(const PrinterConfig& config, double skew, const BedLimits& limits,
 
     result.files = rewrites(config.files, files);
     for (const auto& file : result.files) {
-        if (config.read_only.count(file.path))
+        if (config.read_only.count(file.path) ||
+            macro_edit::managed_by_firmware(file.path, file.before))
             return refuse(Refusal::NotEditable, file.path, by_hand);
     }
     if (!result.files.empty() && config.save_config_pending)
@@ -768,6 +855,23 @@ Outcome remove(const PrinterConfig& config) {
         break;
     }
 
+    // A profile that is still loaded is not one written here: Klipper's own, or typed in. It
+    // stays, with nothing left to correct in XY.
+    PrinterConfig left = config;
+    left.files = files;
+    if (const auto still = saved_skew(left)) {
+        const Macros now = read_macros(files);
+        const std::string section =
+            profile_section(firmware_profile(files, now, print_macros(left, now)));
+        const char* const kNone = "0.000000";
+        if (!set_option(files, section, {{ConfigEdit::Type::ADD_KEY, "xy_skew", kNone}}))
+            return refuse(Refusal::NotEditable, "[" + section + "]");
+        const auto sections = section_map(files);
+        const auto found = sections.find(section);
+        result.values.push_back({found == sections.end() ? kRootFile : found->second.file_path,
+                                 section, "xy_skew", fmt::format("{:.6f}", *still), kNone});
+    }
+
     result.files = rewrites(config.files, files);
     for (const auto& file : result.files) {
         if (config.read_only.count(file.path))
@@ -782,10 +886,10 @@ Outcome remove(const PrinterConfig& config) {
 
 settings_apply::SettingChange as_change(const Plan& plan) {
     settings_apply::SettingChange change;
-    change.section = kProfileSection;
+    change.section = plan.profile_section;
     change.files = plan.files;
     if (plan.skew)
-        change.expected = {{kProfileSection, "xy_skew", fmt::format("{:.6f}", *plan.skew)}};
+        change.expected = {{plan.profile_section, "xy_skew", fmt::format("{:.6f}", *plan.skew)}};
     return change;
 }
 

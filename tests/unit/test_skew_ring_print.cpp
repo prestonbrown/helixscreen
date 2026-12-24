@@ -132,6 +132,11 @@ TEST_CASE("the skew ring clears skew correction only on a printer that has it",
     const auto clear = line_at(out, "SET_SKEW CLEAR=1");
     CHECK(clear > line_at(out, "PRINT_START")); // the macro may load a profile
     CHECK(clear < line_at(out, kRingStart));
+
+    // A pause and resume on the first layer may load one again: cleared from the next layer on.
+    const auto layers = printed_lines(
+        "G1 X0 Y0 Z.2 F9000\nG1 X5 E0.1 F3000\nG1 X9 E0.1\nG1 Z.4\nG1 X0 E0.1\nG1 X5 E0.1\n", job);
+    CHECK(std::count(layers.begin(), layers.end(), "SET_SKEW CLEAR=1") == 2);
 }
 
 TEST_CASE("the skew ring primes only where the line misses the ring", "[calibration][skew_ring]") {
