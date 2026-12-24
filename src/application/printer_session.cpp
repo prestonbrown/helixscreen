@@ -680,6 +680,8 @@ void PrinterSession::teardown_printer_scope(TeardownScope scope, DisplayManager*
     // Backends speak last while the client can still send: an operation left running
     // (a calibration holding the heaters) is ended on the printer, not abandoned there.
     AmsState::instance().before_disconnect();
+    // Never to the next printer.
+    helix::OwedCleanup::instance().drop("the printer is being switched");
     if (auto* heater = helix::ui::get_filament_op_heater()) {
         heater->before_disconnect();
     }
