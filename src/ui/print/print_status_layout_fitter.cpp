@@ -66,6 +66,27 @@ int32_t strip_text_height(lv_obj_t* progress, bool up_next) {
     return measured > 0 ? measured : estimated_text_height(up_next);
 }
 
+/// The height the lane bars add to the filament line beside them (its
+/// min_height in components/print_status_strip.xml): 0 while they do not show.
+/// The line without them is as tall as its tallest part, and gone with none.
+int32_t lane_bars_extra_height(lv_obj_t* progress) {
+    lv_subject_t* tray = lv_xml_get_subject(nullptr, "ps_lane_tray");
+    lv_obj_t* line = progress ? lv_obj_find_by_name(progress, "filament_ams_status_row") : nullptr;
+    if (!line || !tray ||
+        lv_subject_get_int(tray) != static_cast<int>(PrintStatusLaneTray::Lines)) {
+        return 0;
+    }
+    int32_t parts = 0;
+    for (uint32_t i = 0; i < lv_obj_get_child_count(line); ++i) {
+        lv_obj_t* part = lv_obj_get_child(line, static_cast<int32_t>(i));
+        if (!lv_obj_is_hidden(part)) {
+            parts = std::max(parts, lv_obj_get_height(part));
+        }
+    }
+    const int32_t gap = parts == 0 ? lv_obj_get_style_pad_row(progress, LV_PART_MAIN) : 0;
+    return std::max<int32_t>(0, lv_obj_get_height(line) + gap - parts);
+}
+
 /// The text under the preview (metadata_overlay in
 /// components/print_status_preview_card.xml) with its message line, which
 /// comes and goes: the stats, the file name and the message, #space_xs apart,
@@ -163,9 +184,13 @@ const PrintStatusTileLayout& PrintStatusLayoutFitter::recompute() {
         last_ = decide_print_status_ultrawide_layout(w, h, gap, lane_tray, tune);
     } else {
         lv_obj_t* progress = lv_obj_find_by_name(root, "ps_strip_progress");
+        // The strip as it stands without the bars, so the tiles split the same
+        // height whether they show or not.
+        const int32_t bars = lane_bars_extra_height(progress);
         last_ = decide_print_status_tile_layout(
-            w, h, gap, strip_row_height(progress), strip_stacked_height(progress), lane_tray,
-            checklist_height(root), tune ? tune_section_height(root) : 0, preview_text_height());
+            w, h, gap, strip_row_height(progress) - bars, strip_stacked_height(progress) - bars,
+            lane_tray, checklist_height(root), tune ? tune_section_height(root) : 0,
+            preview_text_height(), bars);
     }
     const auto set = [](lv_subject_t* s, int v) {
         if (s && lv_subject_get_int(s) != v) {

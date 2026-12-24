@@ -133,10 +133,10 @@ void CameraWidget::attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) {
 
     // A change in the list itself — has_webcam may stay 1 while the camera
     // this widget is configured to show appears or disappears.
-    lv_subject_t* list = lv_xml_get_subject(nullptr, "webcam_count");
+    lv_subject_t* list = lv_xml_get_subject(nullptr, "webcam_list_generation");
     if (list) {
         webcam_list_observer_ = helix::ui::observe<int>(
-            list, this, [](CameraWidget* self, int /*count*/) { self->resync_source(); },
+            list, this, [](CameraWidget* self, int /*generation*/) { self->resync_source(); },
             get_printer_state().get_subjects_lifetime());
     }
 

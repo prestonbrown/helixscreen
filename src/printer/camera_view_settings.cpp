@@ -92,6 +92,12 @@ void adopt_tile_settings(const std::vector<WebcamInfo>& cams) {
     if (cams.empty()) {
         return;
     }
+    // The camera an Automatic tile shows when every camera is up. One that is
+    // down now makes the pick land on another, whose settings these are not.
+    std::vector<WebcamInfo> all_up = cams;
+    for (auto& cam : all_up) {
+        cam.unavailable_reason.clear();
+    }
     // Copied out first: saving a tile rewrites the entries. Tiles on the
     // dashboard come first, so theirs win over a disabled tile's.
     std::vector<std::pair<std::string, nlohmann::json>> tiles;
@@ -116,8 +122,9 @@ void adopt_tile_settings(const std::vector<WebcamInfo>& cams) {
             std::string name = json_util::safe_string(config, "source");
             if (name.empty()) {
                 const auto pick = webcam::auto_pick(cams);
-                if (!pick) {
-                    continue;
+                const auto usual = webcam::auto_pick(all_up);
+                if (!pick || !usual || pick->name != usual->name) {
+                    continue; // The tile keeps its values for a later list
                 }
                 name = pick->name;
             }

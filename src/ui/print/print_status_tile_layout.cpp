@@ -70,7 +70,7 @@ PrintStatusTileLayout decide_print_status_tile_layout(int32_t content_w, int32_t
                                                       int32_t gap, int32_t strip_row_h,
                                                       int32_t strip_stacked_h, bool lane_tray,
                                                       int32_t job_content_h, int32_t tune_natural_h,
-                                                      int32_t job_text_h) {
+                                                      int32_t job_text_h, int32_t lines_extra_h) {
     PrintStatusTileLayout out;
     const bool stacked = content_h > content_w && content_h >= kStackedMinHeight;
     out.arrangement =
@@ -104,6 +104,8 @@ PrintStatusTileLayout decide_print_status_tile_layout(int32_t content_w, int32_t
             out.job_h -= kLaneTrayHeight + gap;
         } else if (lane_tray) {
             out.lane_tray = PrintStatusLaneTray::Lines;
+            out.strip_h += lines_extra_h;
+            out.job_h -= lines_extra_h;
         }
         if (tune_natural_h > 0 && out.job_h - gap - tune_natural_h >= picture_floor) {
             out.job_h -= tune_natural_h + gap;

@@ -34,6 +34,12 @@ class CameraFullscreen {
     /// @return false when no camera resolves or one is already open.
     static bool open(const std::string& source, PickFn on_pick = {});
 
+    /// Stop the stream, delete the overlay and free the open viewer; no-op when
+    /// none is open. A printer teardown calls it before the panels go: the
+    /// overlay is on the screen, outside the app layout that teardown deletes,
+    /// and @p on_pick may point into a panel.
+    static void close();
+
     /// Register the XML callbacks of the camera_fullscreen component.
     static void register_callbacks();
 
@@ -66,8 +72,6 @@ class CameraFullscreen {
     static void on_gesture(lv_event_t* e);
 #endif
 
-    /// Stop the stream, delete the overlay and free the open viewer.
-    static void close();
     /// A screen teardown frees the overlay without running the
     /// NavigationManager close callback (#1430).
     static void on_overlay_deleted(lv_event_t* e);

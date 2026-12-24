@@ -123,7 +123,20 @@ TEST_CASE_METHOD(StandaloneViewerFixture,
     REQUIRE(open_standalone_camera_fullscreen(test_screen()));
     drain();
     CHECK_FALSE(spinner_hidden());
-    close_viewer();
+
+    // The list empties and comes back, as a failed rediscovery makes it: so does the picture.
+    auto& caps = get_printer_state().capabilities_state();
+    caps.set_webcam_available(false);
+    drain();
+    REQUIRE_FALSE(CameraWidgetTestAccess::standalone_view()->has_stream());
+    caps.set_webcam_available(true, kStreamUrl, "");
+    drain();
+    CHECK(CameraWidgetTestAccess::standalone_view()->has_stream());
+
+    // A printer teardown closes it with no navigation stack to go back through.
+    CameraFullscreen::close();
+    CHECK(CameraWidgetTestAccess::standalone_view() == nullptr);
+    CameraFullscreen::close();
 }
 
 TEST_CASE_METHOD(StandaloneViewerFixture,

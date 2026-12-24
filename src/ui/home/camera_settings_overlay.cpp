@@ -126,10 +126,10 @@ void CameraSettingsOverlay::on_activate() {
     start_picture();
     view_.set_max_fps(view_.target_fps());
     if (!webcam_list_observer_) {
-        if (lv_subject_t* list = lv_xml_get_subject(nullptr, "webcam_count")) {
+        if (lv_subject_t* list = lv_xml_get_subject(nullptr, "webcam_list_generation")) {
             webcam_list_observer_ = helix::ui::observe<int>(
                 list, this,
-                [](CameraSettingsOverlay* self, int /*count*/) {
+                [](CameraSettingsOverlay* self, int /*generation*/) {
                     self->publish_sources(get_printer_state().capabilities_state().get_webcams());
                     self->start_picture();
                 },

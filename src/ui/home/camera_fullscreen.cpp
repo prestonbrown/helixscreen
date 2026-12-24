@@ -41,6 +41,8 @@ char s_camera_name_buf[64];
 helix::Subject s_switch_shown;
 helix::WidgetSubjects s_subjects{"CameraFullscreenSubjects"};
 constexpr float kMaxZoom = 4.0f;
+// The largest picture a zoom asks the stream to decode: full HD.
+constexpr float kMaxDecodePixels = 1920.0f * 1080.0f;
 
 void init_subjects() {
     s_subjects.ensure_init([] {
@@ -144,7 +146,10 @@ void CameraFullscreen::place_picture() {
     pan_x_ = std::clamp(pan_x_, -max_x, max_x);
     pan_y_ = std::clamp(pan_y_, -max_y, max_y);
     // Decode for the zoomed picture, in whole steps so a pinch resizes rarely.
-    const float decode = std::min(w / frame_w_, h / frame_h_) * std::ceil(zoom_);
+    const float contained = std::min(w / frame_w_, h / frame_h_);
+    const float largest = std::sqrt(std::max(kMaxDecodePixels, w * h) /
+                                    (static_cast<float>(frame_w_) * static_cast<float>(frame_h_)));
+    const float decode = std::min(contained * std::ceil(zoom_), largest);
     view_.set_target_size(static_cast<int>(frame_w_ * decode), static_cast<int>(frame_h_ * decode));
     lv_obj_set_size(image_, static_cast<int32_t>(w * zoom_), static_cast<int32_t>(h * zoom_));
     lv_obj_set_pos(image_, static_cast<int32_t>((w - w * zoom_) / 2.0f + pan_x_),
@@ -227,7 +232,8 @@ void CameraFullscreen::update_switch() {
 }
 
 void CameraFullscreen::on_cameras_changed() {
-    if (view_.has_stream() && view_.feed_changed(source_)) {
+    // Without a stream the list was empty until now.
+    if (!view_.has_stream() || view_.feed_changed(source_)) {
         view_.stop({image_});
         start();
     } else {
@@ -275,9 +281,10 @@ bool CameraFullscreen::open(const std::string& source, PickFn on_pick) {
     viewer->view_.on_display_sleep([viewer](bool sleeping) {
         viewer->view_.set_max_fps(sleeping ? 0 : viewer->view_.target_fps());
     });
-    if (lv_subject_t* list = lv_xml_get_subject(nullptr, "webcam_count")) {
+    if (lv_subject_t* list = lv_xml_get_subject(nullptr, "webcam_list_generation")) {
         viewer->webcam_list_observer_ = helix::ui::observe<int>(
-            list, viewer, [](CameraFullscreen* self, int /*count*/) { self->on_cameras_changed(); },
+            list, viewer,
+            [](CameraFullscreen* self, int /*generation*/) { self->on_cameras_changed(); },
             get_printer_state().get_subjects_lifetime());
     }
 

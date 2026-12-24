@@ -361,6 +361,10 @@ TEST_CASE_METHOD(CameraViewFixture, "Camera tiles' rotation and flips move to th
     CHECK(wc.get_widget_config("camera:2").value("rotation", 0) == 180);
     camera_views::adopt_tile_settings({nozzle});
     CHECK(wc.get_widget_config("camera:3").value("flip_h", false));
+    // The usual camera is down: its settings do not go to the one standing in.
+    camera_views::adopt_tile_settings({nozzle, overview});
+    CHECK_FALSE(camera_views::saved("Overview"));
+    CHECK(wc.get_widget_config("camera:3").value("flip_h", false));
 
     camera_views::adopt_tile_settings({overview, nozzle});
     // The named tile's camera takes its values though it is unavailable now.

@@ -1614,7 +1614,11 @@ TEST_CASE_METHOD(UltrawideTray, "ultrawide shows the lane tray over the info car
 TEST_CASE_METHOD(Portrait600,
                  "with no room for the lane tray its bars stand clear of the strip's text",
                  "[print_status_tray]") {
-    ScopedLaneTrayGate gate(1);
+    ScopedLaneTrayGate gate(0);
+    settle();
+    settle();
+    const int32_t printer_h = lv_obj_get_height(tile_);
+    gate.set(1);
     // No lane in use, with and without a job up next: the lines hold no text of their own.
     for (const int queued : {0, 1}) {
         lv_subject_set_int(lv_xml_get_subject(nullptr, "job_queue_count"), queued);
@@ -1622,6 +1626,10 @@ TEST_CASE_METHOD(Portrait600,
         settle();
         CAPTURE(queued);
         CHECK_FALSE(shown(lv_obj_find_by_name(root_, "ps_lane_tray")));
+        // The preview gives the bars their height, never the printer picture.
+        if (queued == 0) {
+            CHECK(lv_obj_get_height(tile_) == printer_h);
+        }
         lv_obj_t* bars = lv_obj_find_by_name(root_, "ps_strip_lanes");
         REQUIRE(shown(bars));
         lv_area_t bars_a, progress_a, line_a;

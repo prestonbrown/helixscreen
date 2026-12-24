@@ -630,8 +630,9 @@ void PrintStatusPanel::init_subjects() {
         auto& caps = printer_state_.capabilities_state();
         camera_webcam_observer_ = observe<int>(caps.subject(helix::Capability::HasWebcam), this,
                                                camera_inputs_changed, caps.get_subjects_lifetime());
-        camera_count_observer_ = observe<int>(caps.subject(helix::Capability::WebcamCount), this,
-                                              camera_inputs_changed, caps.get_subjects_lifetime());
+        camera_count_observer_ =
+            observe<int>(caps.subject(helix::Capability::WebcamListGeneration), this,
+                         camera_inputs_changed, caps.get_subjects_lifetime());
         camera_remote_observer_ =
             observe<int>(printer_state_.network_state().get_moonraker_is_remote_subject(), this,
                          camera_inputs_changed, printer_state_.get_subjects_lifetime());
