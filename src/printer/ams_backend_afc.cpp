@@ -5904,23 +5904,13 @@ AmsError AmsBackendAfc::reset() {
 }
 
 void AmsBackendAfc::clear_slot_override(int slot_index) {
-    std::string lane_name;
+    // The clear's commit has already emptied AFC's own fields one by one
+    // (apply_user_edit): an empty SET_SPOOL_ID runs clear_values() only when
+    // AFC has Spoolman and the lane does not remember its spool.
     {
         std::lock_guard<std::mutex> lock(mutex_);
-        lane_name = slots_.name_of(slot_index);
         helix::printer::SlotEntry* entry = slots_.get_mut(slot_index);
         clear_override_locked(slot_index, entry ? &entry->info : nullptr);
-    }
-    // An empty SET_SPOOL_ID only runs AFC's clear_values() when AFC has
-    // Spoolman configured and the lane does not remember its spool, so an
-    // unlinked lane keeps what SET_MATERIAL / SET_COLOR / SET_WEIGHT stored
-    // unless it is emptied field by field. An empty COLOR stores a bare '#',
-    // which the parse reads as no colour; WEIGHT=0 is what clear_values()
-    // writes.
-    if (!lane_name.empty()) {
-        execute_gcode(fmt::format("SET_MATERIAL LANE={} MATERIAL=", lane_name));
-        execute_gcode(fmt::format("SET_COLOR LANE={} COLOR=", lane_name));
-        execute_gcode(fmt::format("SET_WEIGHT LANE={} WEIGHT=0", lane_name));
     }
     emit_event(kEventSlotChanged, std::to_string(slot_index));
 }
@@ -6673,16 +6663,24 @@ std::string afc_filament_id(const SlotInfo& info) {
 
 /// AFC_SET_SPOOL_TEMP for an edit that changed a stated temperature, or for any
 /// edit when @p resend (AFC has just wiped the lane's), naming only the
-/// temperatures the edit states; nullopt when there is nothing to send.
+/// temperatures the edit states, or zeroing both when it states none and the
+/// lane had some; nullopt when there is nothing to send.
 std::optional<std::string> spool_temp_command(const std::string& lane_name, const SlotInfo& before,
                                               const SlotInfo& after, bool resend) {
     const int extruder = after.nozzle_print_temp();
     const int bed = std::max(after.bed_temp, 0);
     const bool changed = resend || extruder != before.nozzle_print_temp() || bed != before.bed_temp;
-    if (!changed || (extruder <= 0 && bed <= 0)) {
+    if (!changed) {
         return std::nullopt;
     }
     std::string gcode = "AFC_SET_SPOOL_TEMP LANE=" + lane_name;
+    // An edit that states none takes the lane's away: AFC reads 0 as unset.
+    if (extruder <= 0 && bed <= 0) {
+        if (before.nozzle_print_temp() <= 0 && before.bed_temp <= 0) {
+            return std::nullopt;
+        }
+        return gcode + " EXTRUDER_TEMP=0 BED_TEMP=0";
+    }
     if (extruder > 0) {
         gcode += " EXTRUDER_TEMP=" + std::to_string(extruder);
     }
@@ -6846,13 +6844,29 @@ AmsError AmsBackendAfc::apply_user_edit(int slot_index, const SlotInfo& info) {
                 execute_gcode(fmt::format("SET_SPOOL_ID LANE={} SPOOL_ID=", lane_name));
             }
 
+            // A field AFC already holds as the edit states it, and that no
+            // empty SET_SPOOL_ID is about to wipe, is not sent again.
+            const auto held = ams::lane_sources(lane_id(slot_index)).firmware;
+            const bool keeps_fields = !(info.spoolman_id == 0 && old_spoolman_id > 0);
+            const bool color_held = keeps_fields && held && held->color_rgb &&
+                                    *held->color_rgb == (info.color_rgb & 0xFFFFFF);
+            const bool material_held =
+                keeps_fields && held && held->material && *held->material == afc_material;
+            // A field the edit empties is emptied on AFC, as clear_values()
+            // leaves it: an empty COLOR stores a bare '#', and a zero weight
+            // beside no material reads as unknown.
+            const bool emptied = !fetch_spool && info.material.empty();
+
             // A deliberate pure black (#000000) dispatches to AFC; the
             // "no color reading" sentinel does not.
-            if (!fetch_spool && ams::is_declarable_color(info.color_rgb)) {
+            if (!fetch_spool && ams::is_declarable_color(info.color_rgb) && !color_held) {
                 char color_hex[8];
                 snprintf(color_hex, sizeof(color_hex), "%06X", info.color_rgb & 0xFFFFFF);
                 execute_gcode(fmt::format("SET_COLOR LANE={} COLOR={}", lane_name, color_hex),
                               nullptr, withdraw_on_failure("colour"));
+            } else if (!fetch_spool && !ams::is_declarable_color(info.color_rgb) &&
+                       ams::is_declarable_color(before.color_rgb)) {
+                execute_gcode(fmt::format("SET_COLOR LANE={} COLOR=", lane_name));
             }
 
             // Material (validate to prevent command injection). The material
@@ -6862,12 +6876,14 @@ AmsError AmsBackendAfc::apply_user_edit(int slot_index, const SlotInfo& info) {
             if (fetch_spool) {
                 // The lane shows what AFC takes from Spoolman.
                 release_fetched_fields(lane_id(slot_index));
-            } else if (!afc_material.empty() &&
+            } else if (emptied && !before.material.empty()) {
+                execute_gcode(fmt::format("SET_MATERIAL LANE={} MATERIAL=", lane_name));
+            } else if (!material_held && !afc_material.empty() &&
                        IMoonrakerAPI::is_safe_material_param(afc_material)) {
                 execute_gcode(fmt::format("SET_MATERIAL LANE={} MATERIAL={}", lane_name,
                                           IMoonrakerAPI::gcode_param_value(afc_material)),
                               nullptr, withdraw_on_failure("material"));
-            } else if (!info.material.empty()) {
+            } else if (!material_held && !info.material.empty()) {
                 spdlog::warn("[AMS AFC] Skipping SET_MATERIAL - unsafe characters in: {}",
                              info.material);
                 rejected_material = info.material;
@@ -6878,6 +6894,8 @@ AmsError AmsBackendAfc::apply_user_edit(int slot_index, const SlotInfo& info) {
                 // A weight AFC metered down holds a fraction the write drops.
                 restate_pending_as_stored(slot_index, std::nullopt, std::string(),
                                           set_weight_grams(info.remaining_weight_g));
+            } else if (emptied && before.remaining_weight_g > 0) {
+                execute_gcode(set_weight_command(lane_name, 0.0f));
             }
 
             if (temp_command) {

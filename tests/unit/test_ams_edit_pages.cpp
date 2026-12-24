@@ -137,9 +137,11 @@ TEST_CASE_METHOD(PagesFixture, "Cancel and an untracked spool's Clear leave Spoo
 
     access.click("btn_clear_spool");
     settle();
+    REQUIRE(backend->get_slot_info(1).nozzle_print_temp() > 0);
     helix::test::answer_top_modal("btn_primary");
     settle();
     CHECK(backend->get_slot_info(1).material.empty());
+    CHECK(backend->get_slot_info(1).nozzle_print_temp() == 0); // the spool's that left
     CHECK(client.spoolman_mock().spool_updates.empty());
     close_editor_overlay();
 }
