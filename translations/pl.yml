@@ -1043,6 +1043,7 @@ translations:
   Change LED color based on printer state: Zmieniaj kolor LED zależnie od stanu drukarki
   Change PIN: Zmień PIN
   Change Printer Host: Zmień host drukarki
+  Change Spool: Zmień szpulę
   Change Tool: Zmień narzędzie
   Change Tool While Paused: Zmień narzędzie podczas pauzy
   Change distance: 'Zmień odległość'
@@ -5532,7 +5533,7 @@ translations:
   Spoolman Details: Szczegóły Spoolman
   Spoolman Not Available: Spoolman niedostępny
   Spoolman Server: Serwer Spoolman
-  Spoolman already has "{}" from this brand in a close color. Use it for lane {}, or add a new filament?: Spoolman ma już „{}” tego producenta w zbliżonym kolorze. Użyć go dla toru {} czy dodać nowy filament?
+  Spoolman already has "{}" from this brand in a close color. Use it for {}, or add a new filament?: Spoolman ma już „{}” tego producenta w zbliżonym kolorze. Użyć go dla {} czy dodać nowy filament?
   Spoolman connected!: Połączono ze Spoolman!
   'Spoolman filament: {} applies': 'Filament Spoolman: obowiązuje {}'
   Spoolman found! Configuring...: Znaleziono Spoolman! Konfiguracja...

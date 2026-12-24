@@ -2245,7 +2245,7 @@ TEST_CASE_METHOD(CommitViewFixture, "Clear takes a linked external spool off wit
     pump(*this);
     // It asks first; Spoolman is offline, so there is nothing to archive.
     REQUIRE_FALSE(ModalStack::instance().stack_empty());
-    CHECK(helix::test::top_modal_text().find("Clear External Filament?") != std::string::npos);
+    CHECK(helix::test::top_modal_text().find("Clear External Spool?") != std::string::npos);
     helix::test::answer_top_modal("btn_primary");
     process_lvgl(10);
 

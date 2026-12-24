@@ -56,11 +56,6 @@ std::string about_lane(const std::string& lane, const std::string& message) {
     return fmt::format(fmt::runtime(lv_tr("{}: {}")), lane, message);
 }
 
-/// @p slot as the editor and the clear toast name it.
-std::string lane_name(const AmsBackend& backend, int slot) {
-    return active_tool_lane_label(helix::lane_noun_for(backend, slot), slot);
-}
-
 /// How a write to a place ended.
 struct Written {
     PendingOutcome outcome = PendingOutcome::Echoed;
@@ -236,12 +231,12 @@ void offer_similar_filament(const FilamentInfo& similar, int slot_index,
     opts.on_cancel = [send] { send(Choice::CreateNew); };
     opts.on_dismiss = [send] { send(Choice::Cancel); };
     opts.owner_token = owner;
-    // Named by lane: the editor may have closed, and the dialog then stands over whatever
-    // screen is up.
+    // Named by place: the editor may have closed, and the dialog then stands over
+    // whatever screen is up.
     const std::string message = fmt::format(
         fmt::runtime(lv_tr("Spoolman already has \"{}\" from this brand in a close color. Use "
-                           "it for lane {}, or add a new filament?")),
-        name, helix::ui::lane_number(slot_index));
+                           "it for {}, or add a new filament?")),
+        name, helix::ui::active_place_label(slot_index));
     if (!modal_confirm(
             lv_tr("Use existing filament?"), message.c_str(), ModalSeverity::Info,
             lv_tr("Use existing"), [send] { send(Choice::UseExisting); }, opts)) {
@@ -766,7 +761,7 @@ bool SpoolSaveQueue::start_move(const std::shared_ptr<Run>& run) {
     if (busy(from)) {
         // Two spools trading lanes would each wait for the other.
         fail(run, fmt::format(fmt::runtime(lv_tr("Not saved: {} is still saving. Try again.")),
-                              lane_name(*backend, from)));
+                              active_place_label(from)));
         return false;
     }
     if (const std::string refusal = clear_slot_refusal(from); !refusal.empty()) {
@@ -785,7 +780,7 @@ bool SpoolSaveQueue::start_move(const std::shared_ptr<Run>& run) {
     }
     run->from = from;
     run->from_held = backend->get_slot_info(from);
-    run->from_name = lane_name(*backend, from);
+    run->from_name = active_place_label(from);
     if (run->from_held.remaining_weight_g >= 0.0f) {
         // What is left on the spool is what its lane says now, not what the list said.
         run->change.wanted.remaining_weight_g = run->from_held.remaining_weight_g;

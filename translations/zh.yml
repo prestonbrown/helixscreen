@@ -1039,6 +1039,7 @@ translations:
   Change LED color based on printer state: 根据打印机状态更改 LED 颜色
   Change PIN: 更改 PIN
   Change Printer Host: 更改打印机主机
+  Change Spool: 更换料盘
   Change Tool: 切换工具
   Change Tool While Paused: 暂停时切换工具
   Change distance: '更改距离'
@@ -5443,7 +5444,7 @@ translations:
   Spoolman Details: 'Spoolman 详情'
   Spoolman Not Available: 'Spoolman 不可用'
   Spoolman Server: Spoolman 服务器
-  Spoolman already has "{}" from this brand in a close color. Use it for lane {}, or add a new filament?: "Spoolman 中已有此品牌颜色相近的“{}”。用于耗材通道{}，还是添加新耗材？"
+  Spoolman already has "{}" from this brand in a close color. Use it for {}, or add a new filament?: "Spoolman 中已有此品牌颜色相近的“{}”。用于{}，还是添加新耗材？"
   Spoolman connected!: Spoolman 已连接！
   'Spoolman filament: {} applies': 'Spoolman耗材：使用{}'
   Spoolman found! Configuring...: 已找到 Spoolman！正在配置...

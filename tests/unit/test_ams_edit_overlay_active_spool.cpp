@@ -423,7 +423,7 @@ namespace {
 AssignedSpool new_external_spool() {
     AssignedSpool spool;
     spool.slot_index = -2;
-    spool.place = "External Filament";
+    spool.place = "External Spool";
     spool.after.slot_index = -2;
     spool.after.spoolman_id = 153;
     spool.after.brand = "Generic";

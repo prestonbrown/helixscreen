@@ -1044,6 +1044,7 @@ translations:
   Change LED color based on printer state: Change LED color based on printer state
   Change PIN: Change PIN
   Change Printer Host: Change Printer Host
+  Change Spool: Change Spool
   Change Tool: Change Tool
   Change Tool While Paused: Change Tool While Paused
   Change distance: Change distance
@@ -5419,7 +5420,7 @@ translations:
   Spoolman Details: Spoolman Details
   Spoolman Not Available: Spoolman Not Available
   Spoolman Server: Spoolman Server
-  Spoolman already has "{}" from this brand in a close color. Use it for lane {}, or add a new filament?: Spoolman already has "{}" from this brand in a close color. Use it for lane {}, or add a new filament?
+  Spoolman already has "{}" from this brand in a close color. Use it for {}, or add a new filament?: Spoolman already has "{}" from this brand in a close color. Use it for {}, or add a new filament?
   Spoolman connected!: Spoolman connected!
   'Spoolman filament: {} applies': 'Spoolman filament: {} applies'
   Spoolman found! Configuring...: Spoolman found! Configuring...

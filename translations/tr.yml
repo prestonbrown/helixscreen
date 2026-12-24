@@ -1034,6 +1034,7 @@ translations:
   "Change LED color based on printer state": "Yazıcı durumuna göre LED rengini değiştir"
   "Change PIN": "PIN Değiştir"
   "Change Printer Host": "Yazıcı Sunucu Ayarları"
+  Change Spool: Makarayı değiştir
   "Change Tool": "Baskı Kafasını Değiştir"
   "Change Tool While Paused": "Duraklatılmışken Kafayı Değiştir"
   Change distance: 'Mesafeyi değiştir'
@@ -5373,7 +5374,7 @@ translations:
   "Spoolman Details": "Spoolman ayrıntıları"
   "Spoolman Not Available": "Spoolman kullanılamıyor"
   "Spoolman Server": "Spoolman sunucusu"
-  "Spoolman already has \"{}\" from this brand in a close color. Use it for lane {}, or add a new filament?": "Spoolman'da bu markanın benzer renkte \"{}\" filamenti zaten var. {} kanalı için bunu mu kullanmak, yoksa yeni filament mi eklemek istersiniz?"
+  "Spoolman already has \"{}\" from this brand in a close color. Use it for {}, or add a new filament?": "Spoolman'da bu markanın benzer renkte \"{}\" filamenti zaten var. {} için bunu mu kullanmak, yoksa yeni filament mi eklemek istersiniz?"
   "Spoolman connected!": "Spoolman bağlantısı kuruldu!"
   'Spoolman filament: {} applies': 'Spoolman filamenti: {} geçerli'
   "Spoolman found! Configuring...": "Spoolman bulundu! Yapılandırılıyor..."

@@ -142,19 +142,13 @@ size_t swatch_cap() {
 
 namespace {
 
-/// The editor's name for the slot it edits: "External Filament", or the lane
-/// in the active backend's noun and tool style ("Gate 3", "T2").
+/// The editor's name for the slot it edits: active_place_label(), or the spool
+/// target's own label.
 std::string editor_lane_label(int slot_index) {
-    if (slot_index == -2) {
-        return lv_tr("External Filament");
-    }
     if (slot_index == AmsEditOverlay::kSpoolTargetSlot) {
         return get_ams_edit_overlay().target_label();
     }
-    const AmsBackend* backend = AmsState::instance().get_backend();
-    return helix::ui::active_tool_lane_label(backend ? helix::lane_noun_for(*backend, slot_index)
-                                                     : helix::ui::active_lane_noun(),
-                                             slot_index);
+    return helix::ui::active_place_label(slot_index);
 }
 
 /// The Clear Lane confirmation. Its buttons are XML callbacks

@@ -1039,6 +1039,7 @@ translations:
   Change LED color based on printer state: 프린터 상태에 따라 LED 색상 변경
   Change PIN: PIN 변경
   Change Printer Host: 프린터 호스트 변경
+  Change Spool: 스풀 교체
   Change Tool: 툴 교체
   Change Tool While Paused: 일시정지 중 툴 교체
   Change distance: '거리 변경'
@@ -5417,7 +5418,7 @@ translations:
   Spoolman Details: 'Spoolman 세부 정보'
   Spoolman Not Available: 'Spoolman을 사용할 수 없음'
   Spoolman Server: 'Spoolman 서버'
-  Spoolman already has "{}" from this brand in a close color. Use it for lane {}, or add a new filament?: 'Spoolman에 이 브랜드의 비슷한 색상 "{}" 필라멘트가 이미 있습니다. 레인 {}에 이 필라멘트를 사용할까요, 아니면 새 필라멘트를 추가할까요?'
+  Spoolman already has "{}" from this brand in a close color. Use it for {}, or add a new filament?: 'Spoolman에 이 브랜드의 비슷한 색상 "{}" 필라멘트가 이미 있습니다. {}에 이 필라멘트를 사용할까요, 아니면 새 필라멘트를 추가할까요?'
   Spoolman connected!: 'Spoolman에 연결되었습니다!'
   'Spoolman filament: {} applies': 'Spoolman 필라멘트: {} 적용'
   Spoolman found! Configuring...: 'Spoolman을 찾았습니다! 구성 중...'
