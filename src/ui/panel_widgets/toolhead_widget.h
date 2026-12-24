@@ -21,7 +21,6 @@
 namespace helix {
 
 class PrinterState;
-class ToolheadPresetConfigModal;
 
 /// Home widget for the toolhead's position and homing. Measures what each rung would
 /// draw, decides the rung with decide_toolhead_layout(), and publishes the verdict and
@@ -54,7 +53,7 @@ class ToolheadWidget : public PanelWidget {
     bool has_edit_configure() const override {
         return true;
     }
-    bool on_edit_configure() override;
+    OverlayBase* edit_settings_overlay() override;
 
     /// Run preset slot @p index: a macro; DockTool, which carries its own refusals
     /// (a print under way, spools on the bed, nothing mounted); or, only while the
@@ -63,10 +62,6 @@ class ToolheadWidget : public PanelWidget {
     void run_preset(std::size_t index);
     [[nodiscard]] const ToolheadPresetSlots& preset_slots() const {
         return slots_;
-    }
-    /// The open preset picker, or nullptr.
-    [[nodiscard]] ToolheadPresetConfigModal* preset_config_modal() const {
-        return config_modal_.get();
     }
 
     /// Send G28. Does nothing unless Home All is on screen, which it is only while
@@ -122,7 +117,6 @@ class ToolheadWidget : public PanelWidget {
     void publish_target_text();
     void publish_presets();
     void publish_lift_text();
-    void save_slots(const ToolheadPresetSlots& slots);
     void step_z(double delta_mm);
     void park();
     void set_ghost(const AxisTarget& target);
@@ -185,7 +179,6 @@ class ToolheadWidget : public PanelWidget {
     std::optional<AxisTarget> ghost_;
     ToolheadPresetSlots slots_ = default_toolhead_preset_slots();
     nlohmann::json config_ = nlohmann::json::object();
-    std::unique_ptr<ToolheadPresetConfigModal> config_modal_;
 
     ObserverGuard homed_observer_;
     ObserverGuard print_active_observer_;

@@ -287,7 +287,7 @@ src/ui/effects/glass_gate.cpp  # glass needs 24 bpp and the K-Touch draws 16, so
 src/ui/effects/glass_shading.cpp  # glass needs 24 bpp and the K-Touch draws 16, so the firmware never shows it
 src/ui/print/ipp_print_modal.cpp  # not in the v1 Core+AMS cut
 src/ui/modals/ui_spaghetti_detection_modal.cpp  # not in the v1 Core+AMS cut
-src/ui/modals/toolhead_preset_config_modal.cpp  # the Toolhead widget, compiled out (HELIX_HAS_TOOLHEAD_WIDGET=0); the Motion panel stays
+src/ui/home/toolhead_preset_overlay.cpp  # the Toolhead widget, compiled out (HELIX_HAS_TOOLHEAD_WIDGET=0); the Motion panel stays
 src/ui/panel_widgets/toolhead_preset_slots.cpp  # the Toolhead widget, compiled out (HELIX_HAS_TOOLHEAD_WIDGET=0); the Motion panel stays
 src/ui/panel_widgets/toolhead_widget.cpp  # the Toolhead widget, compiled out (HELIX_HAS_TOOLHEAD_WIDGET=0); the Motion panel stays
 src/ui/ui_side_band.cpp  # the ultrawide side band, compiled out (HELIX_HAS_SIDE_BAND=0); the K-Touch panel is never ultrawide
@@ -302,7 +302,7 @@ src/ui/debug/ui_snake_game.cpp  # the Snake easter egg, compiled out (HELIX_HAS_
 src/ui/controls/ui_panel_host_terminal.cpp  # the Host Terminal, compiled out (HELIX_HAS_HOST_TERMINAL=0): no pty on the firmware
 src/ui/calibration/pid_progress_tracker.cpp  # not in the v1 Core+AMS cut
 src/ui/calibration/calibration_intro_text.cpp  # only the excluded calibration intros use it; not in the v1 Core+AMS cut
-src/ui/notify/recovery_fault_modal.cpp  # not in the v1 Core+AMS cut
+src/ui/notify/recovery_fault_overlay.cpp  # not in the v1 Core+AMS cut
 src/ui/notify/recovery_modal_presenter.cpp  # not in the v1 Core+AMS cut
 src/content/splash_asset_choice.cpp  # not in the v1 Core+AMS cut
 src/ui/splash_screen.cpp  # not in the v1 Core+AMS cut

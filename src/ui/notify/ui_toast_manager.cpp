@@ -532,10 +532,12 @@ void ToastManager::create_toast_internal(ToastSeverity severity, const char* mes
     }
 
     // Enforce visible cap — force-remove oldest if at capacity. Only drops
-    // not-already-exiting toasts (exiting ones will be cleared by their anim).
+    // not-already-exiting toasts (exiting ones will be cleared by their anim), and
+    // never a sticky action toast: it is a question that waits for its answer, and
+    // newer notices must not take it away.
     while (visible_count() >= max_visible_) {
         auto it = active_.begin();
-        while (it != active_.end() && it->is_exiting)
+        while (it != active_.end() && (it->is_exiting || (it->action_cb && !it->dismiss_timer)))
             ++it;
         if (it == active_.end())
             break;

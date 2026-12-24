@@ -3,6 +3,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include "ui_nav.h"
+
 #include "recovery_modal_presenter.h"
 
 #include <string>
@@ -23,15 +25,25 @@ struct RecoveryModalPresenterTestAccess {
     static bool preheating(const helix::ui::RecoveryModalPresenter& p) {
         return p.preheat_timer_ != nullptr;
     }
-    /// The user closing the modal with a dismiss-only button. That is exactly
-    /// what RecoveryFaultModal does for an action whose gcode is empty (#1172):
-    /// a ButtonPress hide that runs no action callback, which is why the
-    /// presenter learns it from the modal's dismiss callback. Backdrop taps and
-    /// ESC reach the same callback.
-    static void user_dismiss(helix::ui::RecoveryModalPresenter& p) {
-        if (p.modal_) {
-            p.modal_->hide(ModalCloseReason::ButtonPress);
+    /// The user leaving the panel with Back: a close nobody asked the owner for,
+    /// which the presenter learns from the panel's dismiss callback and parks.
+    static void user_dismiss(helix::ui::RecoveryModalPresenter&) {
+        helix::ui::RecoveryFaultOverlay& panel = helix::ui::get_recovery_fault_overlay();
+        if (panel.get_root()) {
+            helix::nav::close_overlay(panel.get_root());
         }
+    }
+    /// Whether the fault is parked behind its reopen toast.
+    static bool parked(const helix::ui::RecoveryModalPresenter& p) {
+        return p.parked_;
+    }
+    /// The user closing the parked fault's toast with its X.
+    static void close_toast(helix::ui::RecoveryModalPresenter& p) {
+        helix::ui::RecoveryModalPresenter::parked_toast_closed_cb(&p);
+    }
+    /// The reopen toast's button.
+    static void tap_reopen(helix::ui::RecoveryModalPresenter& p) {
+        p.reopen_parked_fault();
     }
     /// The fault the user has already answered, which present() refuses to put
     /// back on screen. Empty when there is none.

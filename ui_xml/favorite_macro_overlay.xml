@@ -1,0 +1,133 @@
+<?xml version="1.0"?>
+<!-- Copyright (C) 2025-2026 356C LLC -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- The Favorite Macro tile's settings, opened by its gear while the home screen is arranged
+     (FavoriteMacroOverlay). The tile itself, drawn by its own widget, sits beside the
+     settings in landscape and above them in portrait and shows every change as it is
+     made. Macro, Look and Options are the parts of one panel; the macro list and the icon
+     grid are the only things that scroll. -->
+<component>
+  <styles>
+    <style name="page_beside" layout="flex" flex_flow="row"/>
+    <style name="page_stacked" layout="flex" flex_flow="column"/>
+    <style name="preview_beside" width="#tile_preview_size" height="100%"/>
+    <style name="preview_stacked" width="100%" height="#tile_preview_size"/>
+    <style name="settings_beside" width="0" height="100%" flex_grow="1"/>
+    <style name="settings_stacked" width="100%" height="0" flex_grow="1"/>
+    <style name="look_beside" layout="flex" flex_flow="row"/>
+    <style name="look_stacked" layout="flex" flex_flow="column"/>
+    <style name="icons_beside" width="0" height="100%" flex_grow="3"/>
+    <style name="icons_stacked" width="100%" height="content" flex_grow="0"/>
+    <style name="colors_beside" width="0" height="100%" flex_grow="2"/>
+    <style name="colors_stacked" width="100%" flex_grow="0"/>
+  </styles>
+  <view name="favorite_macro_overlay" extends="overlay_panel" title="Customize Macro Button" bg_color="#screen_bg">
+    <overlay_panel-overlay_content style_pad_hor="#space_md"
+                                   style_pad_ver="#space_xs" style_pad_gap="#space_md" scrollable="false">
+      <bind_style_if_eq name="page_beside" subject="ui_is_portrait" ref_value="0"/>
+      <bind_style_if_eq name="page_stacked" subject="ui_is_portrait" ref_value="1"/>
+      <!-- The tile as the home grid draws it. -->
+      <lv_obj name="fav_preview_part"
+              style_pad_all="0" style_bg_opa="0" style_border_width="0" flex_flow="column"
+              style_flex_cross_place="center" style_flex_main_place="start" scrollable="false">
+        <bind_style_if_eq name="preview_beside" subject="ui_is_portrait" ref_value="0"/>
+        <bind_style_if_eq name="preview_stacked" subject="ui_is_portrait" ref_value="1"/>
+        <lv_obj name="fav_preview_frame"
+                width="#tile_preview_size" height="#tile_preview_size" style_pad_all="#space_xs"
+                style_bg_color="#card_bg" style_bg_opa="255" style_border_width="0" style_radius="#border_radius"
+                flex_flow="column" scrollable="false"/>
+      </lv_obj>
+      <lv_obj name="fav_settings"
+              style_pad_all="0" style_pad_gap="#space_xs" style_bg_opa="0" style_border_width="0" flex_flow="column"
+              scrollable="false">
+        <bind_style_if_eq name="settings_beside" subject="ui_is_portrait" ref_value="0"/>
+        <bind_style_if_eq name="settings_stacked" subject="ui_is_portrait" ref_value="1"/>
+        <lv_obj width="100%"
+                height="content" style_pad_all="0" style_bg_opa="0" style_border_width="0" flex_flow="row"
+                style_pad_gap="#space_sm" scrollable="false">
+          <choice_button name="tab_macro"
+                         width="0" height="#touch_target_min" text="Macro" flex_grow="1" variant="ghost"
+                         focusable="false" subject="fav_macro_config_tab" value="0" look="tab"
+                         callback="fav_macro_config_tab_cb" user_data="0"/>
+          <choice_button name="tab_appearance"
+                         width="0" height="#touch_target_min" text="Appearance" flex_grow="1" variant="ghost"
+                         focusable="false" subject="fav_macro_config_tab" value="1" look="tab"
+                         callback="fav_macro_config_tab_cb" user_data="1"/>
+          <choice_button name="tab_options"
+                         width="0" height="#touch_target_min" text="Options" flex_grow="1" variant="ghost"
+                         focusable="false" subject="fav_macro_config_tab" value="2" look="tab"
+                         callback="fav_macro_config_tab_cb" user_data="2"/>
+        </lv_obj>
+
+        <!-- Macro: the one long list. -->
+        <lv_obj name="section_macro"
+                width="100%" flex_grow="1" style_pad_all="0" style_bg_color="#card_bg" style_bg_opa="255"
+                style_border_width="0" style_radius="#border_radius" flex_flow="column" scrollable="false" hidden="true">
+          <bind_flag_if_not_eq subject="fav_macro_config_tab" flag="hidden" ref_value="0"/>
+          <lv_obj name="macro_list"
+                  width="100%" flex_grow="1" flex_flow="column" style_pad_all="0" style_pad_right="#space_md"
+                  style_pad_gap="0" style_bg_opa="0" style_border_width="0" scrollable="true"/>
+        </lv_obj>
+
+        <!-- Appearance: the icon grid and the colors together. -->
+        <lv_obj name="section_appearance"
+                width="100%" flex_grow="1" style_pad_all="0" style_pad_gap="#space_md" style_bg_opa="0"
+                style_border_width="0" scrollable="true" hidden="true">
+          <bind_flag_if_not_eq subject="fav_macro_config_tab" flag="hidden" ref_value="1"/>
+          <bind_style_if name="look_beside" cond="ui_is_portrait eq 0 and ui_breakpoint ge 2"/>
+          <bind_style_if name="look_stacked" cond="ui_is_portrait eq 1 or ui_breakpoint le 1"/>
+          <lv_obj name="fav_icon_part"
+                  style_pad_all="0" style_pad_gap="#space_xs" style_bg_opa="0" style_border_width="0" flex_flow="column"
+                  scrollable="false">
+            <bind_style_if name="icons_beside" cond="ui_is_portrait eq 0 and ui_breakpoint ge 2"/>
+            <bind_style_if name="icons_stacked" cond="ui_is_portrait eq 1 or ui_breakpoint le 1"/>
+            <text_small text="Icon"/>
+            <lv_obj name="icon_grid"
+                    width="100%" height="content" flex_flow="row_wrap" style_pad_all="#space_xs"
+                    style_pad_gap="#space_xs" scrollable="false"/>
+          </lv_obj>
+          <lv_obj name="fav_color_part"
+                  height="content" style_pad_all="0" style_pad_gap="#space_xs" style_bg_opa="0" style_border_width="0"
+                  flex_flow="column" scrollable="false">
+            <bind_style_if name="colors_beside" cond="ui_is_portrait eq 0 and ui_breakpoint ge 2"/>
+            <bind_style_if name="colors_stacked" cond="ui_is_portrait eq 1 or ui_breakpoint le 1"/>
+            <text_small text="Color"/>
+            <tile_color_grid name="color_grid" swatch_callback="fav_macro_config_color_cb"/>
+          </lv_obj>
+        </lv_obj>
+
+        <!-- Options. The consequence line below is bound to the same subject as the
+             toggle, so turning confirmation off reveals what that costs without a line of
+             C++ driving it. -->
+        <lv_obj name="section_options"
+                width="100%" flex_grow="1" style_pad_all="0" style_pad_gap="#space_sm" style_bg_opa="0"
+                style_border_width="0" flex_flow="column" scrollable="false" hidden="true">
+          <bind_flag_if_not_eq subject="fav_macro_config_tab" flag="hidden" ref_value="2"/>
+          <setting_toggle_row name="row_require_confirm"
+                              label="Require Confirmation?" icon="script_text"
+                              description="Prompt before running this macro" subject="fav_macro_require_confirm"
+                              callback="fav_macro_config_confirm_cb"/>
+          <!-- Saved parameter defaults. Only macros with a declared parameter list have
+               defaults to edit (the subject is recomputed per macro). The visibility bind
+               lives on a plain wrapper: a hidden flex child drops out of layout, so the
+               wrapper costs nothing when the row is absent. -->
+          <lv_obj name="default_params_wrap"
+                  width="100%" height="content" style_pad_all="0" style_border_width="0" style_bg_opa="0"
+                  scrollable="false">
+            <bind_flag_if_eq subject="fav_macro_has_param_defaults" flag="hidden" ref_value="0"/>
+            <setting_action_row name="row_default_params"
+                                label="Default Parameters" icon="tune"
+                                description="Saved values, and whether to ask before running"
+                                callback="fav_macro_config_defaults_cb"/>
+          </lv_obj>
+          <!-- Visible only while confirmation is off. Dangerous macros are named explicitly
+               because the per-widget opt-out deliberately does not reach them. -->
+          <info_note name="run_immediately_hint"
+                     icon="flash" icon_variant="warning" text="One tap runs this macro. Dangerous macros still ask.">
+            <bind_flag_if_eq subject="fav_macro_require_confirm" flag="hidden" ref_value="1"/>
+          </info_note>
+        </lv_obj>
+      </lv_obj>
+    </overlay_panel-overlay_content>
+  </view>
+</component>

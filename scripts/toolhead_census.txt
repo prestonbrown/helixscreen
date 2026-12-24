@@ -6,7 +6,7 @@
 
 1   ui_xml/ams_device_operations.xml
 # Load feeds the lane into the toolhead.
-1   ui_xml/ams_lane_feed_modal.xml
+1   ui_xml/ams_lane_feed_overlay.xml
 # Load It Back loads the lane into the toolhead.
 1   ui_xml/ams_lane_pull_out_modal.xml
 # Run the pass heats, loads, forms a tip and unloads; Start and Run it again lead to it.
@@ -68,7 +68,7 @@
 # calibration's manual probe stay live.
 0   ui_xml/components/z_adjust_buttons.xml
 # Recovery actions answer a fault in a paused job, so they stay live.
-0   ui_xml/recovery_fault_modal.xml
+0   ui_xml/recovery_fault_overlay.xml
 # Load, Unload, Purge, Extrude and Retract are gated by the panel's own subjects.
 0   ui_xml/components/filament_operations_group.xml
 2   ui_xml/probe_generic_panel.xml
@@ -107,6 +107,7 @@
 # A strip row picks which printed strip the First-Layer Coach judges; nothing is sent.
 -   ui_xml/components/first_layer_strip_map.xml
 -   ui_xml/camera_settings_overlay.xml
+-   ui_xml/clog_detection_overlay.xml
 -   ui_xml/dryer_spool_place_menu.xml
 -   ui_xml/ams_loading_error_modal.xml
 -   ui_xml/ams_overview_panel.xml
@@ -174,7 +175,6 @@
 -   ui_xml/components/chamber_stall_modal.xml
 -   ui_xml/components/check_option_row.xml
 -   ui_xml/components/choice_chip.xml
--   ui_xml/components/clog_detection_config_modal.xml
 -   ui_xml/components/color_picker_cell.xml
 -   ui_xml/components/color_picker_chip.xml
 -   ui_xml/components/color_picker_keypad.xml
@@ -298,7 +298,7 @@
 -   ui_xml/components/spool_tag_source_choice.xml
 -   ui_xml/components/storage_consumer_row.xml
 -   ui_xml/components/temp_carousel_page.xml
--   ui_xml/components/temp_graph_config_modal.xml
+-   ui_xml/temp_graph_settings_overlay.xml
 -   ui_xml/components/temp_graph_series_row.xml
 -   ui_xml/components/theme_role_bar.xml
 -   ui_xml/components/thermistor_carousel_page.xml
@@ -312,6 +312,7 @@
 -   ui_xml/components/tune_speed_flow.xml
 -   ui_xml/components/tune_z_offset.xml
 -   ui_xml/components/tune_z_target_row.xml
+-   ui_xml/components/lane_jog_controls.xml
 -   ui_xml/components/z_adjust_steps.xml
 -   ui_xml/components/unit_text_row.xml
 -   ui_xml/components/upgrade_banner.xml
@@ -340,7 +341,7 @@
 -   ui_xml/fan_rename_modal.xml
 -   ui_xml/fan_settings_row.xml
 -   ui_xml/fan_status_card.xml
--   ui_xml/favorite_macro_config_modal.xml
+-   ui_xml/favorite_macro_overlay.xml
 -   ui_xml/filament_mapping_modal.xml
 -   ui_xml/filament_panel.xml
 -   ui_xml/filament_product_edit_modal.xml
@@ -491,7 +492,7 @@
 -   ui_xml/timelapse_videos_overlay.xml
 -   ui_xml/toast_notification.xml
 -   ui_xml/tool_switcher_picker.xml
--   ui_xml/toolhead_preset_config_modal.xml
+-   ui_xml/toolhead_preset_overlay.xml
 -   ui_xml/touch_calibration_overlay.xml
 -   ui_xml/tour_overlay.xml
 -   ui_xml/tour_tooltip_card.xml

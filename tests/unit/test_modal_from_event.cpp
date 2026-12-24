@@ -29,7 +29,6 @@
 #include "../test_helpers/print_control_buttons_test_access.h"
 #include "app_globals.h"
 #include "core/update_queue.h"
-#include "favorite_macro_config_modal.h"
 #include "lvgl/src/misc/lv_event_private.h"
 #include "macro_param_modal.h"
 #include "overlay_base.h"
@@ -38,7 +37,6 @@
 #include "print_job_ref.h"
 #include "printer_print_state.h"
 #include "printer_state.h"
-#include "toolhead_preset_config_modal.h"
 
 #include "../catch_amalgamated.hpp"
 
@@ -156,16 +154,6 @@ TEST_CASE_METHOD(FromEventFixture, "each modal's own widget closes it and leaves
         PluginInstallModal b;
         check_widget_closes_own_modal(a, b, "btn_done", [&](auto& m) { m.show(screen); });
     }
-    SECTION("FavoriteMacroConfigModal") {
-        FavoriteMacroConfigModal a("w", "home", nullptr);
-        FavoriteMacroConfigModal b("w", "home", nullptr);
-        check_widget_closes_own_modal(a, b, "btn_close", [&](auto& m) { m.show(screen); });
-    }
-    SECTION("ToolheadPresetConfigModal") {
-        ToolheadPresetConfigModal a(ToolheadPresetSlots{}, nullptr);
-        ToolheadPresetConfigModal b(ToolheadPresetSlots{}, nullptr);
-        check_widget_closes_own_modal(a, b, "btn_close", [&](auto& m) { m.show(screen); });
-    }
     SECTION("MacroParamModal") {
         MacroParamModal a;
         MacroParamModal b;
@@ -267,17 +255,4 @@ TEST_CASE_METHOD(FromEventFixture, "SpoolEditModal: the header's close ends the 
     CHECK(completions == 1);
     CHECK_FALSE(saved);
     CHECK_FALSE(modal.is_visible());
-}
-
-TEST_CASE_METHOD(FromEventFixture, "ToolheadPresetConfigModal: a list row saves its choice",
-                 "[modal][toolhead]") {
-    using namespace helix;
-    init_widget_registrations();
-    ToolheadPresetSlots saved{};
-    ToolheadPresetConfigModal modal(ToolheadPresetSlots{},
-                                    [&](const ToolheadPresetSlots& s) { saved = s; });
-    REQUIRE(modal.show(test_screen()));
-    lv_obj_t* row = lv_obj_get_child(named(modal.dialog(), "toolhead_preset_cfg_list"), 0);
-    lv_obj_send_event(row, LV_EVENT_CLICKED, nullptr);
-    CHECK(saved[0].kind == ToolheadPresetSlot::Kind::Position);
 }

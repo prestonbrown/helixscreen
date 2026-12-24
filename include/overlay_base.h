@@ -448,6 +448,7 @@ class OverlayBase : public ViewLifecycleBase, public helix::FullPageContent {
      *
      * @param parent Parent widget to attach overlay to (usually screen)
      * @param component_name XML component name to create (e.g., "console_panel")
+     * @param attrs Attribute list for the component's props, nullptr-terminated, or nullptr
      * @return Root object of overlay, or nullptr on failure
      *
      * @code
@@ -460,7 +461,8 @@ class OverlayBase : public ViewLifecycleBase, public helix::FullPageContent {
      * }
      * @endcode
      */
-    lv_obj_t* create_overlay_from_xml(lv_obj_t* parent, const char* component_name);
+    lv_obj_t* create_overlay_from_xml(lv_obj_t* parent, const char* component_name,
+                                      const char** attrs = nullptr);
 
     //
     // Protected State

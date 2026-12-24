@@ -5,10 +5,8 @@ action_prompt_modal
 batch_filament_modal
 bed_drying_modal
 change_host_modal
-clog_detection_config_modal
 create_filament_modal
 create_vendor_modal
-favorite_macro_config_modal
 filament_catalog_picker
 filament_mapping_modal
 filament_product_edit_modal
@@ -20,5 +18,3 @@ runout_other_head_modal
 screws_tilt_share_modal
 spool_tag_pick_modal
 spoolman_edit_modal
-temp_graph_config_modal
-toolhead_preset_config_modal

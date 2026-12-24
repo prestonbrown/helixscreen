@@ -1,7 +1,7 @@
 <?xml version="1.0"?>
 <!-- Copyright (C) 2025-2026 356C LLC -->
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-<!-- One series in the temp graph widget's settings dialog: a colour swatch
+<!-- One series in the temp graph widget's settings panel: a colour swatch
      (tap to cycle the palette), the sensor's name and an on/off switch. Bound
      to the temp_graph_cfg_<index>_name, _color, _on and _nozzle subjects the dialog
      publishes; the swatch and the switch report their row index to
@@ -11,8 +11,9 @@
     <prop name="index" type="string" default="0"/>
   </api>
   <view extends="lv_obj"
-        width="100%" height="content" flex_flow="row" style_flex_main_place="start" style_flex_cross_place="center"
-        style_flex_track_place="center" style_pad_ver="#space_xs" style_pad_gap="#space_md">
+        width="100%" height="#touch_target_min" flex_flow="row" style_flex_main_place="start"
+        style_flex_cross_place="center" style_flex_track_place="center" style_pad_ver="#space_xs"
+        style_pad_right="#space_xl" style_pad_gap="#space_md">
     <color_swatch name="sensor_swatch_${index}"
                   index="$index" color_subject="temp_graph_cfg_${index}_color" size="#space_xl" reach="0" hit="0"
                   callback="temp_graph_series_swatch_cb"/>

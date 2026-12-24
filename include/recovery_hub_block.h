@@ -11,16 +11,16 @@
 
 /**
  * @file recovery_hub_block.h
- * @brief The fault dialog's section for a load the hub refused
+ * @brief The fault panel's section for a load the hub refused
  *
  * When a filament system cannot load a lane because another lane's filament is
- * still in the hub (ErrorEvent::hub_blocked), RecoveryFaultModal shows a card for
+ * still in the hub (ErrorEvent::hub_blocked), RecoveryFaultOverlay shows a card for
  * the lane in the hub: its color and name, the hub sensor's live reading, and a
  * Retract / Feed jog with a 5 / 10 / 20 mm step. The jog runs on the backend's
  * ILaneMove capability, one move at a time, never feeding into a hub that reads
  * filament nor retracting from one that reads clear, and within the backend's
  * travel limit. The load (RecoveryAction::waits_for_clear_hub) waits until the hub
- * reads clear. The XML in recovery_fault_modal.xml binds these subjects:
+ * reads clear. The XML in recovery_fault_overlay.xml binds these subjects:
  *
  *   recovery_hub_state       HubBlockState: 0 hides the card
  *   recovery_hub_load_held   1 disables the primary button
@@ -59,14 +59,14 @@ enum class HubBlockState {
 [[nodiscard]] float hub_block_step_mm(int index);
 
 /// Register the subjects and the jog callbacks. Call once before
-/// recovery_fault_modal.xml is registered. Idempotent.
+/// recovery_fault_overlay.xml is registered. Idempotent.
 void recovery_hub_block_register();
 
 /**
- * @brief One fault dialog's hub card
+ * @brief One fault panel's hub card
  *
- * Main thread only. The jog callbacks reach the card through the dialog that
- * holds it (RecoveryFaultModal::hub_block()).
+ * Main thread only. The jog callbacks reach the card through the panel that
+ * holds it (RecoveryFaultOverlay::hub_block()).
  */
 class RecoveryHubBlock {
   public:
@@ -76,7 +76,7 @@ class RecoveryHubBlock {
     RecoveryHubBlock& operator=(const RecoveryHubBlock&) = delete;
 
     /// Publish @p block and follow the hub's reading from the active backend.
-    /// @p fault_path is the dialog's diagram claim: it marks the stop short of the
+    /// @p fault_path is the panel's diagram claim: it marks the stop short of the
     /// hub while the hub holds filament and hides once it reads clear.
     /// @p holds_primary: the primary button is the load, held until the hub clears.
     void begin(const HubBlockedLoad& block, FaultPathHold* fault_path, bool holds_primary);
@@ -109,7 +109,7 @@ class RecoveryHubBlock {
     bool in_flight_ = false;
     float net_mm_ = 0.0f;
     float limit_mm_ = 0.0f;
-    /// Bumped by begin(), so a move a previous dialog sent cannot end this one's.
+    /// Bumped by begin(), so a move a previous fault's card sent cannot end this one's.
     unsigned jog_generation_ = 0;
     /// Gates a move's completion; last, so it expires first.
     helix::AsyncLifetimeGuard lifetime_;

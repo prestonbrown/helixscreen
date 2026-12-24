@@ -7,6 +7,7 @@
 #include "ui_icon.h"
 #include "ui_icon_codepoints.h"
 #include "ui_modal.h"
+#include "ui_panel_home.h"
 #include "ui_utils.h"
 
 #include "app_globals.h"
@@ -14,7 +15,7 @@
 #include "core/subject.h"
 #include "device_display_name.h"
 #include "favorite_macro_config.h"
-#include "favorite_macro_config_modal.h"
+#include "favorite_macro_overlay.h"
 #include "home_macro_run.h"
 #include "i_moonraker_api.h"
 #include "lvgl.h"
@@ -34,21 +35,8 @@ void register_favorite_macro_widgets() {
     });
     // Register XML callbacks early — before any XML is parsed
     lv_xml_register_event_cb(nullptr, "favorite_macro_clicked_cb", FavoriteMacroWidget::clicked_cb);
-    helix::register_favorite_macro_config_subjects();
-    lv_xml_register_event_cb(nullptr, "fav_macro_config_close_cb",
-                             FavoriteMacroConfigModal::close_cb);
-    lv_xml_register_event_cb(nullptr, "fav_macro_config_confirm_cb",
-                             FavoriteMacroConfigModal::require_confirm_cb);
-    lv_xml_register_event_cb(nullptr, "fav_macro_config_defaults_cb",
-                             FavoriteMacroConfigModal::defaults_cb);
-    lv_xml_register_event_cb(nullptr, "fav_macro_config_tab_macro_cb",
-                             FavoriteMacroConfigModal::tab_macro_cb);
-    lv_xml_register_event_cb(nullptr, "fav_macro_config_tab_appearance_cb",
-                             FavoriteMacroConfigModal::tab_appearance_cb);
-    lv_xml_register_event_cb(nullptr, "fav_macro_config_tab_options_cb",
-                             FavoriteMacroConfigModal::tab_options_cb);
-    lv_xml_register_event_cb(nullptr, "fav_macro_config_color_cb",
-                             FavoriteMacroConfigModal::color_swatch_cb);
+    // The settings panel's color grid binds these when it is built.
+    tile_color::register_subjects();
 }
 } // namespace helix
 
@@ -118,7 +106,6 @@ void FavoriteMacroWidget::attach(lv_obj_t* widget_obj, lv_obj_t* parent_screen) 
 void FavoriteMacroWidget::detach() {
     theme_observer_.reset();
     lifetime_.invalidate();
-    config_modal_.reset();
 
     if (widget_obj_) {
         widget_obj_ = nullptr;
@@ -129,17 +116,18 @@ void FavoriteMacroWidget::detach() {
     spdlog::debug("[FavoriteMacroWidget] Detached");
 }
 
-bool FavoriteMacroWidget::on_edit_configure() {
-    open_config_modal();
-    return false;
+OverlayBase* FavoriteMacroWidget::edit_settings_overlay() {
+    auto& overlay = get_favorite_macro_overlay();
+    overlay.edit(panel_id(), id());
+    return &overlay;
 }
 
 void FavoriteMacroWidget::handle_clicked() {
     if (macro_name_.empty()) {
         // No macro assigned — open config modal to configure
-        spdlog::info("[FavoriteMacroWidget] {} clicked (unconfigured) - opening config modal",
+        spdlog::info("[FavoriteMacroWidget] {} clicked (unconfigured) - opening the settings panel",
                      id());
-        open_config_modal();
+        open_config_overlay();
     } else {
         // Execute assigned macro
         spdlog::info("[FavoriteMacroWidget] {} clicked - executing {}", id(), macro_name_);
@@ -147,13 +135,13 @@ void FavoriteMacroWidget::handle_clicked() {
     }
 }
 
-void FavoriteMacroWidget::open_config_modal() {
-    config_modal_ = std::make_unique<FavoriteMacroConfigModal>(id(), panel_id(), [this]() {
-        auto& wc = PanelWidgetManager::instance().get_widget_config(panel_id());
-        set_config(wc.get_widget_config(id()));
-        update_display();
-    });
-    config_modal_->show(parent_screen_);
+void FavoriteMacroWidget::open_config_overlay() {
+    // Outside edit mode nothing holds the tile while the panel is open, and it may be
+    // rebuilt meanwhile. Home builds it again from what was saved when it is back in front.
+    auto& overlay = get_favorite_macro_overlay();
+    overlay.edit(panel_id(), id());
+    get_global_home_panel().rebuild_tile_on_return(id());
+    overlay.show(parent_screen_);
 }
 
 IMoonrakerAPI* FavoriteMacroWidget::get_api() const {

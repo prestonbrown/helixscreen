@@ -13,7 +13,7 @@
 #include "core/static_subject_registry.h"
 #include "core/subject.h"
 #include "helix-xml/src/xml/lv_xml.h"
-#include "recovery_fault_modal.h"
+#include "recovery_fault_overlay.h"
 #include "subject_managed_panel.h"
 
 #include <spdlog/spdlog.h>
@@ -26,7 +26,7 @@ namespace helix::ui {
 namespace {
 
 constexpr std::array<float, 3> kStepMm = {5.0f, 10.0f, 20.0f};
-/// The step chip selected when a dialog opens: 10 mm.
+/// The step chip selected when a fault opens: 10 mm.
 constexpr int kDefaultStep = 1;
 
 helix::Subject g_state{};
@@ -112,18 +112,18 @@ float hub_block_step_mm(int index) {
 void recovery_hub_block_register() {
     ensure_subjects();
     lv_xml_register_event_cb(nullptr, "on_recovery_hub_jog_step", [](lv_event_t* e) {
-        if (auto* modal = Modal::from_event<RecoveryFaultModal>(e)) {
-            modal->hub_block().select_step(user_data_int(e));
+        if (auto* panel = OverlayBase::from_event<RecoveryFaultOverlay>(e)) {
+            panel->hub_block().select_step(user_data_int(e));
         }
     });
     lv_xml_register_event_cb(nullptr, "on_recovery_hub_retract", [](lv_event_t* e) {
-        if (auto* modal = Modal::from_event<RecoveryFaultModal>(e)) {
-            modal->hub_block().jog(-1);
+        if (auto* panel = OverlayBase::from_event<RecoveryFaultOverlay>(e)) {
+            panel->hub_block().jog(-1);
         }
     });
     lv_xml_register_event_cb(nullptr, "on_recovery_hub_feed", [](lv_event_t* e) {
-        if (auto* modal = Modal::from_event<RecoveryFaultModal>(e)) {
-            modal->hub_block().jog(1);
+        if (auto* panel = OverlayBase::from_event<RecoveryFaultOverlay>(e)) {
+            panel->hub_block().jog(1);
         }
     });
 }

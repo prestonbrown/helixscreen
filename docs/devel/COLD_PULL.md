@@ -24,7 +24,7 @@ meet and shows the overlay. Opening never heats; only `Start` does, and it check
 - **The clog alert.** `key845` ("Nozzle clog detected") carries a Cold Pull recovery action whose
   `RecoveryAction::guided_flow` is `kColdPullFlowId` and whose gcode is empty, beside an OK that only closes the alert (a blocking table code that offers a fix always keeps a plain way out). `SubjectInitializer` registers
   the overlay as that guided device flow (`register_cold_pull_flow()`), so the alert, which lives
-  below the UI layer, names the flow by id. `RecoveryFaultModal` hands the tapped action to
+  below the UI layer, names the flow by id. `RecoveryFaultOverlay` hands the tapped action to
   `RecoveryModalPresenter::on_guided_flow_tapped()`, which marks the fault answered and opens the
   flow from the update queue, after the dialog has closed. An unregistered id opens nothing and
   sends nothing.

@@ -6,7 +6,7 @@
 #include "ui_ams_detail.h"
 #include "ui_ams_edit_follow_up.h"
 #include "ui_ams_edit_overlay.h"
-#include "ui_ams_lane_feed_modal.h"
+#include "ui_ams_lane_feed_overlay.h"
 #include "ui_ams_sidebar.h"
 #include "ui_ams_slot.h"
 #include "ui_button.h"
@@ -454,7 +454,7 @@ void AmsContextMenu::on_created(lv_obj_t* menu_obj) {
     // hand: its drive has to turn the filament to the load sensor. A capability
     // question, never a unit-type name.
     const ILaneMove* const mover = backend_ ? backend_->as<ILaneMove>() : nullptr;
-    const auto feed_row = helix::ui::AmsLaneFeedModal::menu_row(
+    const auto feed_row = helix::ui::AmsLaneFeedOverlay::menu_row(
         mover && mover->lane_hand_feedable(slot_index), ops.presence, system_busy, print_blocks_op);
     std::string load_hint = acts.load.reason;
     if (load_hint.empty() && !ops.can_load && !ops.is_loaded && !system_busy &&
@@ -462,7 +462,7 @@ void AmsContextMenu::on_created(lv_obj_t* menu_obj) {
         load_hint = lv_tr("Empty: insert filament to load");
     }
     // Inserting does nothing on a lane with no prep sensor; the Feed row is the way in.
-    if (feed_row != helix::ui::AmsLaneFeedModal::MenuRow::Hidden &&
+    if (feed_row != helix::ui::AmsLaneFeedOverlay::MenuRow::Hidden &&
         load_hint == lv_tr("Empty: insert filament to load")) {
         load_hint = lv_tr("Empty: feed filament to load");
     }

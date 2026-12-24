@@ -13,8 +13,6 @@
 
 #include "hv/json.hpp" // JSON_HPP_OK: config_ held by value
 
-class ClogDetectionConfigModal;
-
 namespace helix {
 namespace ui {
 class UiClogBar;
@@ -44,7 +42,7 @@ class ClogDetectionWidget : public PanelWidget {
     bool has_edit_configure() const override {
         return true;
     }
-    bool on_edit_configure() override;
+    OverlayBase* edit_settings_overlay() override;
 
   private:
     void apply_config();
@@ -59,7 +57,6 @@ class ClogDetectionWidget : public PanelWidget {
     ObserverGuard revision_obs_;
     helix::ui::WidgetRef widget_obj_;
     std::unique_ptr<ui::UiClogBar> clog_bar_;
-    std::unique_ptr<ClogDetectionConfigModal> config_modal_;
 };
 
 } // namespace helix

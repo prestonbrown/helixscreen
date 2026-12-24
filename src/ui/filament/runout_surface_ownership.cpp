@@ -4,6 +4,7 @@
 #include "runout_surface_ownership.h"
 
 #include "ui_modal.h"
+#include "ui_nav.h"
 
 #include "ams_backend.h"
 #include "ams_state.h"
@@ -35,10 +36,11 @@ void forget_dialog(lv_event_t* e) {
     }
 }
 
+/// A dialog in the modal stack, or a panel open on the navigation stack (covered or not).
 bool dialog_on_screen(lv_obj_t* dialog) {
     auto& stack = ModalStack::instance();
     lv_obj_t* backdrop = stack.backdrop_for(dialog);
-    return backdrop && !stack.is_exiting(backdrop);
+    return (backdrop && !stack.is_exiting(backdrop)) || helix::nav::is_open(dialog);
 }
 
 bool recorded_dialog_visible() {

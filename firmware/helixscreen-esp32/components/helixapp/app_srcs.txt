@@ -541,8 +541,10 @@ src/core/temp_unit_subject.cpp
 src/settings/locale_formats.cpp
 src/klipper/printer_discovery_list.cpp
 src/ui/modals/buffer_status_modal.cpp
-src/ui/modals/clog_detection_config_modal.cpp
-src/ui/modals/favorite_macro_config_modal.cpp
+src/ui/home/clog_detection_overlay.cpp
+src/ui/home/favorite_macro_overlay.cpp
+src/ui/home/temp_graph_settings_overlay.cpp
+src/ui/home/tile_preview.cpp
 src/ui/modals/ui_hidden_network_modal.cpp
 src/ui/modals/macro_param_modal.cpp
 src/ui/modals/ui_preflight_check_modal.cpp
@@ -682,7 +684,7 @@ src/ui/filament/ui_ams_environment_overlay.cpp
 src/ui/filament/ui_ams_dryer_entry.cpp
 src/ui/filament/ui_ams_zone_overview_overlay.cpp
 src/ui/printers/ui_printer_events_overlay.cpp
-src/ui/filament/ui_ams_lane_feed_modal.cpp
+src/ui/filament/ui_ams_lane_feed_overlay.cpp
 src/ui/filament/ui_ams_lane_pull_out_modal.cpp
 src/ui/filament/ui_ams_lane_bar.cpp
 src/ui/filament/ui_ams_lane_spool.cpp
