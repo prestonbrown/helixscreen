@@ -2181,8 +2181,13 @@ std::optional<std::string> AmsState::standing_fault_summary() const {
     std::string text;
     if (const auto fault = standing_fault()) {
         text = !fault->detail.empty() ? fault->detail : fault->title;
-    } else if (action_mirror_.load() == AmsAction::ERROR) {
-        text = !fault_cause_.empty() ? fault_cause_ : std::string(lv_tr("Filament System Error"));
+    } else if (const AmsBackend* backend = get_backend()) {
+        // The ERROR action is no live report: it can outlast the fault.
+        const auto live = backend->live_fault_text();
+        if (!live) {
+            return std::nullopt;
+        }
+        text = *live;
     } else {
         return std::nullopt;
     }

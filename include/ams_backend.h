@@ -648,6 +648,16 @@ class AmsBackend : public AmsCapabilityHost {
         return std::nullopt;
     }
 
+    /// What the filament system reports as failed right now, for a question
+    /// that must rest on a live report (print start). Not current_error(): that
+    /// one hands the fault to a dialog, and a backend whose own dialog or
+    /// recovery panel owns it answers nullopt there. Nullopt when nothing is
+    /// failed at this moment; a backend with no live report of its own keeps
+    /// the default.
+    [[nodiscard]] virtual std::optional<std::string> live_fault_text() const {
+        return std::nullopt;
+    }
+
     /// The lane (0-based) a fault text names, in the way this filament
     /// system's own messages label lanes; -1 when it names none this backend
     /// can read. AmsState::standing_fault() asks it before letting a cause

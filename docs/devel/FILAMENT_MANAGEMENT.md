@@ -3883,7 +3883,9 @@ The filament gates follow:
    interchangeable when picking a lane
 7. `filament_fault`: "Print anyway?" while the filament system reports an error now.
    Asked fresh at the tap through `AmsState::standing_fault_summary()`: the backend's
-   `current_error()` (told by `fault_cause()`), else the system's own ERROR action. Nothing is
+   `current_error()` (told by `fault_cause()`), else its `live_fault_text()` (the U1's feeder
+   reports; `current_error()` there would take over the AMS panel's Retry dialog). The ERROR
+   action is never read: it can outlast the fault. Nothing is
    remembered, and a fault that clears while the dialog is open changes nothing: Print Anyway
    starts. A backend with neither (Happy Hare) is never asked. It stands down when
    `required_filament_present` found an empty lane, which already asked. Only a start from this

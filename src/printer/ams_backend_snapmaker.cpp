@@ -3978,6 +3978,27 @@ AmsBackendSnapmaker::classify_coded_fault(const std::string& raw_line,
 // that still holds whatever paused the print, typically a runout. The generic
 // classifier would see an uncoded `!!` on a paused printer and offer Resume,
 // which this fault refuses again, redisplaying the same modal indefinitely.
+std::optional<std::string> AmsBackendSnapmaker::live_fault_text() const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    for (int i = 0; i < kNumTools; ++i) {
+        const ChannelSnapshot& snap = channel_snapshots_[i];
+        if (!feed_failure_reported(snap)) {
+            continue;
+        }
+        const auto* slot = system_info_.units.empty() ? nullptr : system_info_.units[0].get_slot(i);
+        const bool lane_empty = slot == nullptr || !slot->is_present();
+        const bool active_lane = system_info_.current_slot == i || system_info_.current_tool == i;
+        const auto action = classify_channel_state(snap.state).action;
+        const bool op_in_progress = action == AmsAction::LOADING || action == AmsAction::UNLOADING;
+        if (lane_empty && !op_in_progress && !active_lane) {
+            continue;
+        }
+        return channel_fault_detail(channel_error_is_fault(snap.error), snap.error, snap.state,
+                                    helix::lane_noun_for(*this, i), i);
+    }
+    return std::nullopt;
+}
+
 std::optional<helix::ErrorEvent>
 AmsBackendSnapmaker::classify_error(const std::string& raw_line,
                                     const helix::ClassifyContext& ctx) const {
