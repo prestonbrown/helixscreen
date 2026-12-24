@@ -26,14 +26,18 @@ gate() {
     local choices='<lv_obj><choice_button/><choice_button/><choice_button/></lv_obj>'
     gate 1 '<repeat count="rows"><text_body/></repeat>' "a list (<repeat>)"
     gate 1 '<lv_obj name="rows" flex_flow="column"/>' "a list filled from C++ (rows)"
+    gate 1 '<lv_obj style_flex_flow="column"/>' "a list filled from C++ (lv_obj)"
     gate 1 '<lv_obj name="box" scrollable="true"><icon/></lv_obj>' "a scroll area of its own (box)"
     gate 1 "$field$field" "2 text fields"
+    echo "<component><view extends=\"dialog_frame\">$field</view></component>" > "$ROOT/ui_xml/one_field.xml"
+    gate 1 "$field" "2 text fields" one_field # a dialog built on another dialog
     gate 1 "<toggle_row/><toggle_row/>$choices" "3 settings"
 
     gate 0 "<dialog_frame-body scrollable=\"true\"><text_body/>$field</dialog_frame-body>$buttons"
     gate 0 "$field<toggle_row/>$choices$buttons"
     # A long message scrolls inside a confirmation.
     gate 0 '<lv_obj scrollable="true"><text_body/></lv_obj><modal_button_row/>'
+    gate 0 '<lv_obj scrollable="true"><ui_markdown/></lv_obj><modal_button_row/>'
     gate 0 "$field$field" "" overlay_panel
     gate 0 "<!-- DIALOG_OK: the firmware asks --> $field$field"
 }

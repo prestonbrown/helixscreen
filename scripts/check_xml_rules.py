@@ -1194,9 +1194,9 @@ def modal_chrome_budget(run: Run) -> int:
 # for its content, so a dialog that holds more hides part of it below the edge.
 #
 # WHAT IS FLAGGED
-#   A component whose view extends dialog_frame or ui_dialog and that holds any
-#   of these, itself or through the ui_xml components it uses:
-#   - a list: a <repeat>, a ui_multiselect, or a named, empty column (or
+#   A component whose view extends dialog_frame or ui_dialog, directly or through
+#   another dialog, and that holds any of these, itself or through the ui_xml components it uses:
+#   - a list: a <repeat>, a ui_multiselect, or an empty column (or
 #     responsive_grid) that C++ fills with rows;
 #   - a scroll area of its own: an element below the card that scrolls or caps
 #     its height. The card's own body (<dialog_frame-body>) is not one, and
@@ -1225,13 +1225,18 @@ MAX_DIALOG_OPTIONS = 2
 FIELD_TAGS = {"text_input", "lv_textarea"}
 OPTION_TAGS = {"ui_switch", "lv_switch", "lv_checkbox", "lv_dropdown", "lv_slider", "lv_roller"}
 CHOICE_TAGS = {"choice_button", "choice_chip"}
-TEXT_TAGS = {"text_heading", "text_body", "text_muted", "text_small", "text_xs", "lv_label"}
+TEXT_TAGS = {"text_heading", "text_body", "text_muted", "text_small", "text_xs", "lv_label", "ui_markdown"}
 
 
-def dialog_view(root):
-    """The view of a component that is a dialog, else None."""
-    view = root.find("view")
-    return view if view is not None and view.get("extends") in DIALOG_BASES else None
+def is_dialog(name, views) -> bool:
+    """Whether component `name` extends a dialog base, directly or through others."""
+    seen = set()
+    while name in views and name not in seen:
+        seen.add(name)
+        name = views[name].get("extends")
+        if name in DIALOG_BASES:
+            return True
+    return False
 
 
 def is_marker(el) -> bool:
@@ -1270,15 +1275,18 @@ def dialog_reasons(view, views) -> list[str]:
         if el is not view and not el.tag.endswith("-body"):
             scrolls = el.get("scrollable") == "true" or el.get("style_max_height") is not None
             only_text = widgets and all(c.tag in TEXT_TAGS for c in widgets)
-            column = el.tag == "responsive_grid" or el.get("flex_flow", "").startswith("column")
-            if column and el.get("name") and not widgets:
+            flow = el.get("flex_flow") or el.get("style_flex_flow") or ""
+            column = el.tag == "responsive_grid" or flow.startswith("column")
+            if column and not widgets:
                 flag(f"a list filled from C++ ({label})")
             elif scrolls and not only_text:
                 flag(f"a scroll area of its own ({label})")
         for child in widgets:
             walk(child, inside)
-        if el.tag in views and el.tag not in inside and el.tag not in CHOICE_TAGS:
-            walk(views[el.tag], inside | {el.tag})
+        # What a component it uses, or the dialog it extends, holds is its own too.
+        for used in (el.tag, el.get("extends")):
+            if used in views and used not in inside and used not in CHOICE_TAGS:
+                walk(views[used], inside | {used})
 
     walk(view, frozenset(DIALOG_BASES))
     if found["field"] > MAX_DIALOG_FIELDS:
@@ -1290,7 +1298,7 @@ def dialog_reasons(view, views) -> list[str]:
 
 def dialog_content(run: Run) -> int:
     files = run.xml(RULES["dialog-content"])
-    views, dialogs = {}, {}
+    views, dialogs, opted_out = {}, {}, set()
     for path in files.paths:
         if in_skipped_dir(path, files.root, MODAL_SKIP):
             continue
@@ -1301,12 +1309,14 @@ def dialog_content(run: Run) -> int:
             continue  # the xmllint pass's job
         if root.find("view") is not None:
             views[path.stem] = root.find("view")
-        if dialog_view(root) is not None and path.stem not in DIALOG_BASES:
-            if not DIALOG_OPT_OUT.search(text):
-                dialogs[path.stem] = files.rel(path)
+            dialogs[path.stem] = files.rel(path)
+        if DIALOG_OPT_OUT.search(text):
+            opted_out.add(path.stem)
 
     offenders = {}
     for name in dialogs:
+        if name in opted_out or name in DIALOG_BASES or not is_dialog(name, views):
+            continue
         reasons = dialog_reasons(views[name], views)
         if reasons:
             offenders[name] = reasons
