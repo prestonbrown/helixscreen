@@ -396,6 +396,7 @@ TEST_CASE_METHOD(PagesFixture, "a Filament Confirm writes nothing: the pick wait
     process_lvgl(400);
     CHECK_FALSE(access.brand_panel_open());
     CHECK(access.is_dirty());
+    CHECK(AmsEditOverlayViewTestAccess::subject_int("ams_edit_save_state") == 0);
     CHECK(backend->get_slot_info(1).brand == brand_before);
 
     access.call_handle_save();
