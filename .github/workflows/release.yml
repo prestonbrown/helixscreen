@@ -1313,17 +1313,12 @@ jobs:
           exit 1
         fi
 
-    # GPL and the bundled components' licenses travel with every binary copy. The
-    # ESP32 zips carry a firmware image and are not covered.
+    # GPL and the bundled components' licenses travel with every binary copy.
     - name: Verify packages carry their license files
       run: |
         set -euo pipefail
         shopt -s nullglob
-        packages=()
-        for f in release-files/*.zip release-files/*.apk release-files/*.aab; do
-          case "$f" in *-esp32-*) ;; *) packages+=("$f") ;; esac
-        done
-        python3 scripts/third_party_notices.py check "${packages[@]}"
+        python3 scripts/third_party_notices.py check release-files/*.zip release-files/*.apk release-files/*.aab
 
     # Firmware mods fetch some assets by exact name (Z-Mod's type: web updater, PAXX's
     # pinned URL, the install.sh every installer route pipes). A rename would leave their
