@@ -10,6 +10,7 @@
 
 #include "ams_skew_support.h"
 #include "klipper_config_editor.h"
+#include "macro_edit.h"
 #include "setting_apply.h"
 #include "tuning_test_print.h"
 
@@ -35,15 +36,8 @@ inline constexpr const char* kLineMark = "  # HelixScreen skew correction";
 /// A skew past this (5 mm per 100 mm) is a mistake in the readings, not a printer.
 inline constexpr double kMaxSkew = 0.05;
 
-/// The printer's config as it was read.
-struct PrinterConfig {
-    std::map<std::string, std::string> files; ///< path under the config root -> content
-    std::set<std::string> read_only;          ///< paths Moonraker will not write
-    /// The macros Klipper has loaded (PrinterDiscovery::macros()). One that is loaded and
-    /// defined in none of @c files comes from outside the config folder.
-    std::vector<std::string> loaded_macros;
-    bool save_config_pending = false; ///< configfile.save_config_pending
-};
+using macro_edit::MacroEdit;
+using macro_edit::PrinterConfig;
 
 struct BedLimits {
     tuning::PrintArea bed;  ///< the printable area
@@ -79,20 +73,6 @@ struct HandLine {
     std::string macro;
     std::string line;
     bool at_top = false; ///< ahead of the macro's first line; else before it starts printing
-};
-
-/// One macro line added or removed, with its neighbors for the preview.
-struct MacroEdit {
-    std::string macro; ///< uppercased
-    std::string file;
-    std::string line;      ///< as written, without indentation
-    std::string replaces;  ///< the line it takes the place of; empty for a plain add
-    int line_number = 0;   ///< 1-based: in the new file when adding, in the old when removing
-    bool at_start = false; ///< the first line of the macro's gcode
-    bool at_end = false;   ///< the last
-    std::string previous;  ///< the line above, trimmed
-    std::string next;      ///< the line below, trimmed
-    bool removed = false;
 };
 
 /// An option of the config set or restored.

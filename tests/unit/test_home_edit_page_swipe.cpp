@@ -57,6 +57,7 @@
 #include "grid_edit_press_motion.h"
 #include "grid_layout.h"
 #include "home_edit_mode_test_helpers.h"
+#include "home_layout_picker_overlay.h"
 #include "indev/lv_indev_private.h" // LV_INDEV_VECT_HIST_SIZE: no public accessor
 #include "lvgl_test_fixture.h"
 #include "misc/lv_event_private.h" // lv_event_dsc_t::filter: no public accessor
@@ -1937,13 +1938,20 @@ TEST_CASE_METHOD(EditHomeFixture,
     // The + asks which layout the page starts from; Empty adds a blank page.
     settle();
     REQUIRE(config().page_count() == 2);
-    lv_obj_t* picker = Modal::get_top();
+    lv_obj_t* picker = helix::ui::get_home_layout_picker_overlay().get_root();
     REQUIRE(picker != nullptr);
     lv_obj_t* empty_card = lv_obj_find_by_name(picker, "layout_card_empty");
     REQUIRE(empty_card != nullptr);
     const lv_point_t card = center_of(empty_card);
     indev.press(card.x, card.y);
     indev.release(card.x, card.y);
+    // The answer waits for the panel's pop, which brings Home back and ends the session's
+    // hold (this fixture's navigation does not own Home, so that is done here); the rebuild
+    // tick the answer queues stays pending.
+    grid().end_tile_settings();
+    for (int i = 0; i < 4; ++i) {
+        helix::ui::UpdateQueue::instance().drain();
+    }
     REQUIRE(config().page_count() == 3);
 
     run_page_set_rebuild(change, 2);

@@ -370,7 +370,7 @@ void dispatch_backend_unload(int slot_index, int target_slot, FilamentOpTicket t
  * panel closes, while the XML tree bound to this subject is torn down
  * asynchronously. An instance-owned subject would be deinit'd out from under a
  * live binding. Registered once, deinit'd via StaticSubjectRegistry (which runs
- * before lv_deinit()), same shape as ScrewsTiltShareModal's row subjects.
+ * before lv_deinit()), same shape as ScrewsTiltShareOverlay's row subjects.
  */
 HELIX_PSRAM_BSS helix::Subject s_unload_disabled{};
 HELIX_PSRAM_BSS helix::Subject s_load_disabled{};

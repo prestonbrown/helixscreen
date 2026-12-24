@@ -244,6 +244,7 @@ src/printer/lane_translation.cpp
 src/printer/lane_binding.cpp
 src/printer/bed_dimensions.cpp
 src/printer/capability_chip_text.cpp
+src/printer/camera_view_settings.cpp
 src/printer/bed_mesh_state.cpp
 src/printer/chamber_heater_assignment.cpp
 src/printer/chamber_heater_backend_dragonbreath.cpp
@@ -503,6 +504,8 @@ src/ui/home/plate_glow.cpp
 src/ui/components/ui_plate_glow.cpp
 src/ui/home/camera_settings_overlay.cpp
 src/ui/home/camera_view.cpp
+src/ui/home/camera_fullscreen.cpp
+src/ui/components/ui_camera_switch_menu.cpp
 src/ui/print/card_thumbnail_plan.cpp
 src/ui/controls/chamber_assignment_options.cpp
 src/ui/controls/fan_spin_animation.cpp
@@ -545,7 +548,7 @@ src/ui/home/clog_detection_overlay.cpp
 src/ui/home/favorite_macro_overlay.cpp
 src/ui/home/temp_graph_settings_overlay.cpp
 src/ui/home/tile_preview.cpp
-src/ui/modals/ui_hidden_network_modal.cpp
+src/ui/modals/ui_hidden_network_overlay.cpp
 src/ui/controls/macro_param_overlay.cpp
 src/ui/modals/ui_preflight_check_modal.cpp
 src/ui/components/ui_qr_code.cpp
@@ -716,6 +719,7 @@ src/ui/components/ui_carousel.cpp
 src/ui/filament/ui_chamber_dryer_modal.cpp
 src/ui/filament/ui_bed_drying_modal.cpp
 src/ui/printers/ui_change_host_modal.cpp
+src/ui/printers/ui_change_host_overlay.cpp
 src/ui/filament/ui_clog_bar.cpp
 src/ui/filament/ui_clog_meter.cpp
 src/generated/ams_unit_shells_gen.cpp
@@ -755,7 +759,7 @@ src/ui/controls/ui_fan_dial.cpp
 src/ui/filament/ui_filament_catalog_picker.cpp
 src/ui/filament/ui_filament_catalog_selector.cpp
 src/ui/filament/ui_filament_mapping_card.cpp
-src/ui/filament/ui_filament_mapping_modal.cpp
+src/ui/filament/ui_filament_mapping_overlay.cpp
 src/ui/filament/filament_product_form.cpp
 src/ui/filament/ui_filament_product_edit_overlay.cpp
 src/ui/filament/ui_filament_motion_glyph.cpp
@@ -768,7 +772,7 @@ src/ui/filament/ui_filament_path_plan.cpp
 src/ui/filament/ui_filament_path_topology.cpp
 src/ui/filament/ui_filament_runout_handler.cpp
 src/ui/filament/ui_filament_slot_picker.cpp
-src/ui/filament/ui_spool_tag_pick_modal.cpp
+src/ui/filament/ui_spool_tag_pick_overlay.cpp
 src/ui/filament/ui_spool_tag_prompt.cpp
 src/core/gcode_filename.cpp
 src/core/gcode_params.cpp
@@ -960,6 +964,7 @@ src/ui/lvgl_offscreen.cpp
 src/ui/ui_variant.cpp
 src/ui/ui_view_state_carry.cpp
 src/ui/home/ui_widget_catalog_overlay.cpp
+src/ui/home/home_layout_picker_overlay.cpp
 src/ui/ui_widget_ref.cpp
 src/ui/wizard/ui_wizard.cpp
 src/ui/calibration/ui_z_offset_indicator.cpp

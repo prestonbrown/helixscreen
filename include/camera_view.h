@@ -9,7 +9,6 @@
 #include "camera_fan_out.h"
 #include "camera_stream.h"
 #include "display_sleep_listener.h"
-#include "json_fwd.h"
 #include "moonraker_types.h"
 #include "system/camera_stream_telemetry.h"
 
@@ -59,21 +58,21 @@ class CameraView {
     CameraView& operator=(const CameraView&) = delete;
 
     /// Resolve @p source (a webcam name; "" picks automatically) and show it
-    /// with the rotation/flip in @p transform_config (a view's persisted
-    /// config; empty applies the camera's own flips), joining the stream
-    /// another view already runs for that camera. Returns false, starting
+    /// turned as that camera is set (CameraStream::transform_for), joining the
+    /// stream another view already runs for it. Returns false, starting
     /// nothing, when no feed resolves. A running stream is left alone; one
     /// whose worker gave up is left first, clearing @p images, the images this
     /// view shows frames in.
-    bool start(const std::string& source, const nlohmann::json& transform_config,
-               std::initializer_list<lv_obj_t*> images, FrameFn on_frame, StatusFn on_status);
+    bool start(const std::string& source, std::initializer_list<lv_obj_t*> images, FrameFn on_frame,
+               StatusFn on_status);
 
     /// start() for a feed the caller already resolved, with absolute URLs: a
-    /// camera on a printer other than the active one. @p target_w x @p target_h
-    /// is the size this view shows frames at; 0 is the display size.
-    bool start_feed(const WebcamInfo& feed, const nlohmann::json& transform_config,
-                    std::initializer_list<lv_obj_t*> images, FrameFn on_frame, StatusFn on_status,
-                    int target_w = 0, int target_h = 0);
+    /// camera on printer @p printer_id ("" = the active one), whose settings
+    /// turn it. @p target_w x @p target_h is the size this view shows frames
+    /// at; 0 is the display size.
+    bool start_feed(const WebcamInfo& feed, std::initializer_list<lv_obj_t*> images,
+                    FrameFn on_frame, StatusFn on_status, int target_w = 0, int target_h = 0,
+                    const std::string& printer_id = {});
 
     /// Leave the stream. Every image in @p images showing a frame is cleared
     /// first, and the render thread is waited on, so freeing the frame buffers
@@ -118,6 +117,10 @@ class CameraView {
     /// the fastest rate its views want. No-op without a stream.
     void set_max_fps(int fps);
 
+    /// Show frames at @p w x @p h from now on: the stream decodes larger for a
+    /// view that asks more. No-op without a stream.
+    void set_target_size(int w, int h);
+
     /// Whether @p source, a webcam name or "" for the automatic pick, no longer
     /// resolves to the feed this view shows.
     bool feed_changed(const std::string& source) const;
@@ -126,9 +129,9 @@ class CameraView {
     /// new. Nothing without a stream or a picture.
     void redraw();
 
-    /// Re-apply rotation/flip from @p transform_config to this view's frames. The
-    /// picture on screen turns at once; nothing is fetched for it.
-    void apply_transform(const nlohmann::json& transform_config);
+    /// Re-read every running view's camera settings. A picture on screen turns
+    /// at once; nothing is fetched for it.
+    static void refresh_all_transforms();
 
     /// The token the running stream's callbacks are guarded by. stop()
     /// expires it; nothing else does.
@@ -167,6 +170,9 @@ class CameraView {
     static std::shared_ptr<CameraStream> reaping_owner(std::unique_ptr<CameraStream> stream);
     /// Streams leaked because their thread was detached.
     static std::atomic<int> leaked_streams_;
+    /// Every view showing a stream. Main thread.
+    static std::vector<CameraView*>& joined_views();
+    void refresh_transform();
 
     /// Join @p shared as a view with @p transform, at @p target_w x @p target_h.
     void join(std::shared_ptr<Shared> shared, const CameraStream::Transform& transform,
@@ -180,6 +186,7 @@ class CameraView {
     /// dropped unrun, on whichever thread drops them.
     std::shared_ptr<std::atomic<bool>> left_;
     WebcamInfo feed_;
+    std::string printer_id_; ///< Whose settings turn the feed; "" = the active one
     int target_fps_ = 15;
 
     /// Guards the frame and status deferrals of this view; stop() bumps it.

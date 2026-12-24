@@ -262,7 +262,7 @@ A heated bed expands with temperature, so the first-layer offset that is right f
        {% set MATERIAL = params.MATERIAL|default("") %}
        G28
        # ... heat, level ...
-       HELIX_MATERIAL_OFFSET MATERIAL={MATERIAL}
+       HELIX_MATERIAL_OFFSET MATERIAL="{MATERIAL}"
        BED_MESH_CALIBRATE ADAPTIVE=1   # optional: replaces the stored mesh
        _HELIX_READY
    ```
@@ -270,7 +270,7 @@ A heated bed expands with temperature, so the first-layer offset that is right f
 3. Have the slicer pass the material. OrcaSlicer and PrusaSlicer machine start G-code:
 
    ```gcode
-   PRINT_START BED_TEMP=[first_layer_bed_temperature] EXTRUDER_TEMP=[first_layer_temperature] MATERIAL={filament_type[initial_extruder]}
+   PRINT_START BED_TEMP=[first_layer_bed_temperature] EXTRUDER_TEMP=[first_layer_temperature] MATERIAL="{filament_type[initial_extruder]}"
    ```
 
 `HELIX_MATERIAL_OFFSET` applies `helix_zoffset_<material>` (else `helix_zoffset_default`, else 0) as an absolute `SET_GCODE_OFFSET Z=`, on top of the probe's own `z_offset`, and loads the bed mesh profile `helix_<material>` when one exists. The material is lower-cased with `-`, ` `, `+` and `.` turned into `_`, so `PETG-CF` is `helix_zoffset_petg_cf`. A print the screen starts uses the material it prints the most of by weight, passed in `_HELIX_MATERIAL.next` just before the start together with the file name in `next_file`; the macro uses the hint only for that file. The macro applies nothing while `helix_material_offset_enabled` in `[save_variables]` is 0; HelixScreen's setting writes it.

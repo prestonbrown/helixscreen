@@ -28,6 +28,7 @@
 #include "app_globals.h"
 #include "bed_mesh_state.h"
 #include "bed_occupancy_state.h"
+#include "camera_fullscreen.h"
 #include "cjk_font_manager.h"
 #include "cli_args.h"
 #include "config.h"
@@ -702,6 +703,9 @@ void PrinterSession::teardown_printer_scope(TeardownScope scope, DisplayManager*
 
     // Deactivate overlays and clear navigation registries
     helix::nav::shutdown();
+#if HELIX_HAS_CAMERA
+    helix::CameraFullscreen::close();
+#endif
 
     // Detach page-scroll-buttons controllers (gutters + observers) while panel widgets are
     // still alive, before m_panels.reset() / destroy_all() tear down the containers they

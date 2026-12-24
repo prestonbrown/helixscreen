@@ -255,6 +255,7 @@ src/core/lvgl_thread_check.cpp  # debug-only thread check; the firmware lv_conf.
 src/diagnostics/memory_profiling.cpp  # not in the v1 Core+AMS cut
 src/diagnostics/mock_performance_source.cpp  # not in the v1 Core+AMS cut
 src/klipper/moonraker_local_probe.cpp  # not in the v1 Core+AMS cut
+src/klipper/macro_edit.cpp  # edits a macro from the printer config: skew correction and the start macro line, neither in the v1 cut
 src/diagnostics/moonraker_performance_source.cpp  # not in the v1 Core+AMS cut
 src/platform/platform_info.cpp  # not in the v1 Core+AMS cut
 src/sound/pwm_sound_backend.cpp  # not in the v1 Core+AMS cut
@@ -338,7 +339,7 @@ src/ui/calibration/ui_belt_pluck.cpp  # only the Belt Tension panel uses it; not
 src/ui/calibration/belt_pluck_gate.cpp  # only the Belt Tension panel uses it; not in the v1 Core+AMS cut
 src/ui/calibration/ui_pluck_animation.cpp  # only the Belt Tension panel draws it; not in the v1 Core+AMS cut
 src/ui/calibration/ui_belt_retest_menu.cpp  # only the Belt Tension panel raises it; not in the v1 Core+AMS cut
-src/ui/calibration/ui_belt_names_modal.cpp  # only the Belt Tension panel raises it; not in the v1 Core+AMS cut
+src/ui/calibration/ui_belt_names_overlay.cpp  # only the Belt Tension panel raises it; not in the v1 Core+AMS cut
 src/ui/calibration/ui_belt_settle_modal.cpp  # only the Belt Tension panel raises it; not in the v1 Core+AMS cut
 src/ui/calibration/ui_belt_path_names.cpp  # only the Belt Tension screens name paths; not in the v1 Core+AMS cut
 src/ui/calibration/ui_panel_belt_tension.cpp  # not in the v1 Core+AMS cut
@@ -370,7 +371,7 @@ src/ui/calibration/ui_panel_input_shaper.cpp  # not in the v1 Core+AMS cut
 src/ui/debug/ui_panel_memory_stats.cpp  # not in the v1 Core+AMS cut
 src/ui/calibration/ui_panel_screws_tilt.cpp  # not in the v1 Core+AMS cut
 src/ui/filament/ui_panel_spoolman.cpp  # scope decision 2026-08-12: unreachable while ESP discovery omits server.info#2; re-adding requires restoring these TUs + verifying flash budget; until then the UI entry points fail with an error toast
-src/ui/calibration/ui_screws_tilt_share_modal.cpp  # not in the v1 Core+AMS cut
+src/ui/calibration/ui_screws_tilt_share_overlay.cpp  # not in the v1 Core+AMS cut
 src/ui/settings/ui_overlay_ipv4_settings.cpp  # static IPv4 screen; its rows stay hidden on ESP32, stubbed in helixapp_platform_stubs2.cpp
 src/ui/settings/ui_ipv4_revert_retry.cpp  # static IPv4 revert retries; no ESP32 backend keeps a static address
 src/ui/settings/ui_settings_barcode_scanner.cpp  # not in the v1 Core+AMS cut
@@ -472,6 +473,7 @@ src/ui/calibration/ui_rotation_distance_overlay.cpp  # not in the v1 Core+AMS cu
 src/ui/calibration/ui_rotation_distance_sketch.cpp  # not in the v1 Core+AMS cut
 src/ui/calibration/skew_ring_runner.cpp  # not in the v1 Core+AMS cut
 src/ui/calibration/skew_save_runner.cpp  # not in the v1 Core+AMS cut
+src/ui/macro_edit_ui.cpp  # the config reader and preview wording of the screens that edit a macro
 src/ui/calibration/ui_skew_ring_overlay.cpp  # not in the v1 Core+AMS cut
 src/ui/calibration/ui_skew_ring_sketch.cpp  # not in the v1 Core+AMS cut
 src/content/user_icons.cpp  # HELIX_HAS_IMAGE_ICONS=0: no writable user icon folder
@@ -501,3 +503,5 @@ src/spoolman/spool_source_spoolman.cpp  # the Spoolman source for the spool pane
 src/spoolman/spool_source_registry.cpp  # the registry source for the spool panel, which this image drops; reads records through spool_registry.cpp (excluded above); helixapp_platform_stubs2.cpp supplies the session hooks the tag service calls
 src/spoolman/local_spool_links.cpp  # lanes linked to the registry's spools; reads them through spool_source_registry.cpp (excluded above); helixapp_platform_stubs2.cpp says this image links none
 src/spoolman/local_spool_export.cpp  # the copy of local spools to Spoolman; reads them through spool_source_registry.cpp (excluded above); helixapp_platform_stubs2.cpp says this image offers none
+src/printer/material_z_offset_start_macro.cpp  # edits the start macro of the printer config; the K-Touch page stays as it was
+src/ui/settings/ui_settings_zoffset_start_macro.cpp  # the panel behind "Add It for Me"

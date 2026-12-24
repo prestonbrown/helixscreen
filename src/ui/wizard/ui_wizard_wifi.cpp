@@ -656,7 +656,7 @@ void WizardWifiStep::handle_add_hidden_clicked() {
         return;
     }
     auto token = lifetime_.token();
-    helix::ui::show_hidden_network_modal(
+    helix::ui::show_hidden_network_overlay(
         wifi_manager_, [this, token](helix::ui::HiddenJoin event, const std::string& ssid) {
             token.defer([this, event, ssid]() { on_hidden_join_event(event, ssid); });
         });

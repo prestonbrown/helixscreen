@@ -14,6 +14,7 @@
 #include "ui_utils.h"
 
 #include "app_globals.h"
+#include "camera_view_settings.h"
 #include "core/observer_factory.h"
 #include "json_utils.h"
 #include "panel_widget_config.h"
@@ -52,6 +53,9 @@ void CameraSettingsOverlay::init_subjects() {
     UI_MANAGED_SUBJECT_INT(rotation_subject_, 0, "cam_rotation", subjects_);
     UI_MANAGED_SUBJECT_INT(flip_h_subject_, 0, "cam_flip_h", subjects_);
     UI_MANAGED_SUBJECT_INT(flip_v_subject_, 0, "cam_flip_v", subjects_);
+    UI_MANAGED_SUBJECT_INT(view_for_shown_, 0, "cam_view_for_shown", subjects_);
+    UI_MANAGED_SUBJECT_STRING_N(view_for_text_, view_for_buf_.data(), view_for_buf_.size(), "",
+                                "cam_view_for", subjects_);
     UI_MANAGED_SUBJECT_INT(why_shown_, 0, "cam_source_why_shown", subjects_);
     UI_MANAGED_SUBJECT_STRING_N(why_text_, why_buf_.data(), why_buf_.size(), "", "cam_source_why",
                                 subjects_);
@@ -68,21 +72,21 @@ void CameraSettingsOverlay::register_callbacks() {
              const auto degrees = helix::ui::event_user_int(e);
              if (self && degrees) {
                  self->rotation_ = *degrees;
-                 self->apply();
+                 self->save_view();
              }
          }},
         {"on_cam_flip_h",
          [](lv_event_t* e) {
              if (auto* self = from_event<CameraSettingsOverlay>(e)) {
                  self->flip_h_ = !self->flip_h_;
-                 self->apply();
+                 self->save_view();
              }
          }},
         {"on_cam_flip_v",
          [](lv_event_t* e) {
              if (auto* self = from_event<CameraSettingsOverlay>(e)) {
                  self->flip_v_ = !self->flip_v_;
-                 self->apply();
+                 self->save_view();
              }
          }},
     });
@@ -110,8 +114,7 @@ void CameraSettingsOverlay::before_show() {
     publish_sources(get_printer_state().capabilities_state().get_webcams());
     // Before the push, which makes the tile leave its stream: this view joins it first.
     start_picture();
-    spdlog::debug("[{}] Editing '{}': source='{}', rotation={}, flip_h={}, flip_v={}", get_name(),
-                  widget_id_, source_, rotation_, flip_h_, flip_v_);
+    spdlog::debug("[{}] Editing '{}': source='{}'", get_name(), widget_id_, source_);
 }
 
 void CameraSettingsOverlay::repopulate() {
@@ -123,10 +126,10 @@ void CameraSettingsOverlay::on_activate() {
     start_picture();
     view_.set_max_fps(view_.target_fps());
     if (!webcam_list_observer_) {
-        if (lv_subject_t* list = lv_xml_get_subject(nullptr, "webcam_count")) {
+        if (lv_subject_t* list = lv_xml_get_subject(nullptr, "webcam_list_generation")) {
             webcam_list_observer_ = helix::ui::observe<int>(
                 list, this,
-                [](CameraSettingsOverlay* self, int /*count*/) {
+                [](CameraSettingsOverlay* self, int /*generation*/) {
                     self->publish_sources(get_printer_state().capabilities_state().get_webcams());
                     self->start_picture();
                 },
@@ -172,7 +175,7 @@ void CameraSettingsOverlay::start_picture() {
     lv_subject_set_int(&picture_shown_, 0);
     lv_subject_set_string(&picture_status_, lv_tr("Connecting Camera..."));
     const bool started = view_.start(
-        source_, build_config(), {image_},
+        source_, {image_},
         [this](lv_draw_buf_t* frame) {
             if (image_) {
                 lv_image_set_src(image_, frame);
@@ -219,36 +222,49 @@ void CameraSettingsOverlay::fit_picture() {
 
 void CameraSettingsOverlay::load_config(const nlohmann::json& config) {
     base_config_ = config.is_object() ? config : nlohmann::json::object();
-    rotation_ = json_util::read_integer_field(base_config_, "rotation").value_or(0);
-    flip_h_ = json_util::read_field<bool>(base_config_, "flip_h").value_or(false);
-    flip_v_ = json_util::read_field<bool>(base_config_, "flip_v").value_or(false);
     source_ = json_util::read_field<std::string>(base_config_, "source").value_or("");
+}
+
+void CameraSettingsOverlay::load_view() {
+    shown_ = webcam::select_webcam(cams_, source_);
+    const CameraViewSetting s = shown_ ? camera_views::setting_for(*shown_) : CameraViewSetting{};
+    rotation_ = s.rotation;
+    flip_h_ = s.flip_h;
+    flip_v_ = s.flip_v;
     lv_subject_set_int(&rotation_subject_, rotation_);
     lv_subject_set_int(&flip_h_subject_, flip_h_ ? 1 : 0);
     lv_subject_set_int(&flip_v_subject_, flip_v_ ? 1 : 0);
+
+    char buf[128] = "";
+    if (shown_ && !shown_->name.empty()) {
+        std::snprintf(buf, sizeof(buf), lv_tr("Rotation and flip for %s"), shown_->name.c_str());
+    }
+    lv_subject_set_string(&view_for_text_, buf);
+    lv_subject_set_int(&view_for_shown_, buf[0] != '\0' ? 1 : 0);
 }
 
-nlohmann::json CameraSettingsOverlay::build_config() const {
+void CameraSettingsOverlay::save_source() {
     nlohmann::json config = base_config_;
-    config["rotation"] = rotation_;
-    config["flip_h"] = flip_h_;
-    config["flip_v"] = flip_v_;
     if (source_.empty()) {
         config.erase("source");
     } else {
         config["source"] = source_;
     }
-    return config;
-}
-
-void CameraSettingsOverlay::apply() {
-    const nlohmann::json config = build_config();
     PanelWidgetManager::instance().save_widget_config(panel_id_, widget_id_, config);
     load_config(config);
-    view_.apply_transform(config);
+    load_view();
     start_picture();
-    spdlog::info("[{}] Saved '{}': source='{}', rotation={}, flip_h={}, flip_v={}", get_name(),
-                 widget_id_, source_, rotation_, flip_h_, flip_v_);
+    spdlog::info("[{}] Saved '{}': source='{}'", get_name(), widget_id_, source_);
+}
+
+void CameraSettingsOverlay::save_view() {
+    if (shown_) {
+        camera_views::save(shown_->name, {rotation_, flip_h_, flip_v_});
+        CameraView::refresh_all_transforms();
+        spdlog::info("[{}] Camera '{}': rotation={}, flip_h={}, flip_v={}", get_name(),
+                     shown_->name, rotation_, flip_h_, flip_v_);
+    }
+    load_view();
 }
 
 void CameraSettingsOverlay::publish_sources(const std::vector<WebcamInfo>& cams) {
@@ -267,22 +283,18 @@ void CameraSettingsOverlay::publish_sources(const std::vector<WebcamInfo>& cams)
     };
     // Row 0 is the discovery auto-pick.
     add_row(lv_tr("Automatic"), "");
-    for (const auto& cam : cams) {
-        if (cam.name.empty()) {
-            continue; // The local-probe entry has no name; nothing to pick
-        }
-        source_names_.push_back(cam.name);
-        // What picking it gets: a live stream (no note), snapshots of a video
-        // CameraStream cannot decode, or for now nothing.
+    for (const auto& choice : webcam::camera_choices(cams)) {
+        source_names_.push_back(choice.name);
         const char* note = "";
-        if (!cam.unavailable_reason.empty()) {
+        if (choice.note == webcam::CameraNote::Unavailable) {
             note = lv_tr("Unavailable");
-        } else if (!webcam::is_mjpeg_service(cam.service)) {
+        } else if (choice.note == webcam::CameraNote::SnapshotOnly) {
             note = lv_tr("Snapshot only");
         }
-        add_row(cam.name.c_str(), note);
+        add_row(choice.name.c_str(), note);
     }
     cams_ = cams;
+    load_view();
     const int rows = static_cast<int>(source_names_.size()) + 1;
     // Rows of a full touch height, shared out smaller where the screen lacks the room
     // for that beside the buttons. Stacked, the picture gives way instead.
@@ -300,7 +312,7 @@ void CameraSettingsOverlay::select_source(int index) {
     const bool named = index > 0 && static_cast<size_t>(index) <= source_names_.size();
     source_ = named ? source_names_[static_cast<size_t>(index) - 1] : std::string();
     sync_source();
-    apply();
+    save_source();
 }
 
 void CameraSettingsOverlay::sync_source() {

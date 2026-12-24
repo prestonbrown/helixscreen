@@ -265,7 +265,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
 // the user shares in a public channel.
 //
 // WiFi passphrases are typed on this keyboard (ui_xml/wifi_password_modal.xml
-// and hidden_network_modal.xml both route through <text_input password_mode>),
+// and hidden_network_overlay.xml both route through <text_input password_mode>),
 // so two properties have to hold:
 //
 //   1. No log line carries the character a key emits, in any field.

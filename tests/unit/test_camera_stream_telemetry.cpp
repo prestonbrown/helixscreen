@@ -185,7 +185,7 @@ TEST_CASE_METHOD(CameraViewTelemetryFixture, "Camera session: a camera view repo
     tm.notify_panel_changed("home");
 
     helix::CameraView view;
-    REQUIRE(view.start("", json::object(), {}, nullptr, nullptr));
+    REQUIRE(view.start("", {}, nullptr, nullptr));
     view.stop({});
     view.stop({}); // a second stop is no second session
     tm.record_panel_usage();

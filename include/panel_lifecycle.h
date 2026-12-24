@@ -233,6 +233,18 @@ class IPanelLifecycle {
         return false;
     }
 
+    /**
+     * @brief Whether a view this one covers keeps running under it
+     *
+     * The same hand-off as opens_unasked(): the covered view is told Suspended, so a run
+     * goes on and an edit is kept, and NavigateAway follows once the user leaves from
+     * this view. True for a view that opens by itself, and for a page opened from
+     * a screen's own control, which that screen resumes when the page closes.
+     */
+    virtual bool keeps_covered_view_running() const {
+        return opens_unasked();
+    }
+
     /// The title of the printer fault this view shows, nullptr (the default) for a view
     /// that shows none. While it is on top, an alert with that title would repeat it.
     virtual const char* fault_title() const {

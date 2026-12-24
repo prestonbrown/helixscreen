@@ -15,6 +15,7 @@
 #include "ui_panel_print_status.h"
 
 #include "../lvgl_ui_test_fixture.h"
+#include "../test_helpers/camera_widget_test_access.h"
 #include "../test_helpers/navigation_manager_test_access.h"
 #include "../test_helpers/print_status_panel_test_access.h"
 #include "app_globals.h"
@@ -22,12 +23,6 @@
 #include "display_settings_manager.h"
 #include "printer_capabilities_state.h"
 #include "printer_state.h"
-
-#if HELIX_HAS_CAMERA
-namespace helix {
-bool open_standalone_camera_fullscreen(lv_obj_t* parent_screen);
-}
-#endif
 
 #include "../catch_amalgamated.hpp"
 
@@ -218,7 +213,7 @@ TEST_CASE_METHOD(CameraToggleFixture,
 
 #if HELIX_HAS_CAMERA
 TEST_CASE_METHOD(CameraToggleFixture,
-                 "Print status More > Camera hands the camera over only to a viewer it opens",
+                 "Print status More > Camera opens the fullscreen view on the card's stream",
                  "[print_status][camera]") {
     set_webcam(true);
     set_remote(true);
@@ -226,14 +221,8 @@ TEST_CASE_METHOD(CameraToggleFixture,
     tap_camera_button();
     REQUIRE(PrintStatusPanelTestAccess::camera_streaming(panel()));
 
-    bool viewer_already_up = false;
-    SECTION("the row opens the viewer, which takes the stream") {}
-    SECTION("a viewer's push is already queued: the row opens nothing and the card restarts") {
-        REQUIRE(open_standalone_camera_fullscreen(test_screen()));
-        viewer_already_up = true;
-    }
     PrintStatusPanelTestAccess::more_action(panel(), helix::ui::PrintStatusMoreMenu::kActionCamera);
-    CHECK(PrintStatusPanelTestAccess::camera_streaming(panel()) == viewer_already_up);
+    CHECK(CameraWidgetTestAccess::standalone_view() != nullptr);
 
     drain();
     helix::nav::go_back();

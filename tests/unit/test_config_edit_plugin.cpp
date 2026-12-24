@@ -460,25 +460,13 @@ class EditorFixture : public LVGLTestFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(EditorFixture,
-                 "both editor entry points write through the plugin when it is ready",
+TEST_CASE_METHOD(EditorFixture, "the editor writes through the plugin when it is ready",
                  "[plugin_config_edit][config][editor]") {
-    const bool multi = GENERATE(true, false);
-    CAPTURE(multi);
     EditorRun run;
-    if (multi) {
-        run_multi_edit(*this, editor, api, "input_shaper",
-                       {{ConfigEdit::Type::ADD_KEY, "shaper_freq_x", "41.6"},
-                        {ConfigEdit::Type::ADD_KEY, "shaper_type_x", "mzv"}},
-                       run);
-    } else {
-        editor.safe_edit_value(
-            api, "input_shaper", "shaper_freq_x", "41.6", [&run]() { run.succeed(); },
-            [&run](const std::string& err) { run.fail(err); }, 300);
-        REQUIRE(wait_for_outcome(*this, run));
-        process_lvgl(1200);
-        helix::ui::UpdateQueue::instance().drain();
-    }
+    run_multi_edit(*this, editor, api, "input_shaper",
+                   {{ConfigEdit::Type::ADD_KEY, "shaper_freq_x", "41.6"},
+                    {ConfigEdit::Type::ADD_KEY, "shaper_type_x", "mzv"}},
+                   run);
 
     CHECK(run.error.empty());
     CHECK(run.succeeded);
@@ -493,13 +481,11 @@ TEST_CASE_METHOD(EditorFixture,
                               {"action", "set"},
                               {"value", "41.6"},
                               {"expect", "40"}}});
-    if (multi) {
-        want.push_back({{"section", "input_shaper"},
-                        {"option", "shaper_type_x"},
-                        {"action", "set"},
-                        {"value", "mzv"},
-                        {"expect", nullptr}});
-    }
+    want.push_back({{"section", "input_shaper"},
+                    {"option", "shaper_type_x"},
+                    {"action", "set"},
+                    {"value", "mzv"},
+                    {"expect", nullptr}});
     CHECK(writes[0]["edits"] == want);
     // The screen wrote nothing itself: no upload, no .helix_backup copy.
     CHECK(api.get_uploaded_config("printer.cfg") == kShaperRoot);
@@ -656,26 +642,17 @@ bool restart_sent(const ConfigPluginMockClient& client) {
 
 } // namespace
 
-TEST_CASE_METHOD(EditorFixture,
-                 "safe_multi_edit and safe_edit_value refuse while a job holds the machine",
+TEST_CASE_METHOD(EditorFixture, "safe_multi_edit refuses while a job holds the machine",
                  "[plugin_config_edit][config][editor][job_guard]") {
     const PluginFeatureState route =
         GENERATE(PluginFeatureState::Absent, PluginFeatureState::Ready);
-    const bool multi = GENERATE(true, false);
-    CAPTURE(route, multi);
+    CAPTURE(route);
 
     use_route(route);
     editor.set_restart_refusal_source([]() -> const char* { return kJobRefusal; });
     EditorRun run;
     std::vector<ConfigEdit> edits = {{ConfigEdit::Type::ADD_KEY, "shaper_freq_x", "41.6"}};
-    if (multi) {
-        run_multi_edit(*this, editor, api, "input_shaper", edits, run);
-    } else {
-        editor.safe_edit_value(
-            api, "input_shaper", "shaper_freq_x", "41.6", [&run]() { run.succeed(); },
-            [&run](const std::string& err) { run.fail(err); });
-        helix::ui::UpdateQueue::instance().drain_until_empty();
-    }
+    run_multi_edit(*this, editor, api, "input_shaper", edits, run);
 
     CHECK_FALSE(run.succeeded);
     CHECK(run.error == kJobRefusal);

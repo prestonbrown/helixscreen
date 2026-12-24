@@ -258,6 +258,22 @@ TEST_CASE("webcam selection: the named camera if usable, else the auto-pick", "[
     CHECK(pick->target_fps == 5);
 }
 
+TEST_CASE("webcam switching: flip between two, list three or more", "[webcam][camera]") {
+    const WebcamInfo nozzle = mjpeg("Nozzle", "/nozzle/");
+    const WebcamInfo bed = mjpeg("Bed", "/bed/");
+    const WebcamInfo dead = down(mjpeg("Dead", "/dead/"));
+
+    // Only cameras that can be shown count: one plus an unavailable one has no button.
+    CHECK(next_camera({nozzle, dead}, "Nozzle").kind == CameraStep::Kind::None);
+
+    const auto there = next_camera({nozzle, dead, bed}, "Nozzle");
+    CHECK(there.kind == CameraStep::Kind::Flip);
+    CHECK(there.to == "Bed");
+    CHECK(next_camera({nozzle, dead, bed}, "Bed").to == "Nozzle");
+
+    CHECK(next_camera({nozzle, bed, mjpeg("Top", "/top/")}, "Bed").kind == CameraStep::Kind::List);
+}
+
 TEST_CASE("webcam reachability: a hung snapshot never hides a stream that answers",
           "[webcam][camera][discovery]") {
     std::vector<WebcamInfo> cams = {lan_ustreamer()};

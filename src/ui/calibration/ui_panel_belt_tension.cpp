@@ -299,7 +299,6 @@ void ui_panel_belt_tension_register_callbacks() {
          }},
     });
     helix::ui::BeltRetestMenu::register_callbacks();
-    helix::ui::BeltNamesModal::register_callbacks();
     helix::ui::BeltSettleModal::register_callbacks();
 
     // Initialize subjects BEFORE XML creation
@@ -642,8 +641,6 @@ void BeltTensionPanel::on_deactivating(DeactivateReason reason) {
     // The dialog's answer is owned by lifetime_, which leaving the panel
     // expires: left up, Continue would close it and start nothing.
     hide_low_ram_dialog();
-    // Left up, Identify would buzz a motor with no belt UI on screen.
-    hide_names_dialog();
     hide_settle_options();
 
     // An idle screen is not a walk-away. A sweep means nobody is touching the
@@ -704,7 +701,7 @@ void BeltTensionPanel::cleanup() {
     front_clearance_observer_.reset();
     language_observer_.reset();
     gate_observers_wired_ = false;
-    hide_names_dialog();
+    close_names_page();
     hide_settle_options();
 
     destroy_chart();
@@ -1023,16 +1020,16 @@ void BeltTensionPanel::handle_pluck_exit() {
 }
 
 void BeltTensionPanel::handle_names_clicked() {
-    if (names_modal_.is_visible()) {
+    if (helix::ui::get_belt_names_overlay().is_visible()) {
         return;
     }
     set_identify_status(0, "");
-    names_modal_.show(lv_screen_active());
+    helix::ui::get_belt_names_overlay().show(lv_screen_active());
 }
 
-void BeltTensionPanel::hide_names_dialog() {
-    if (names_modal_.is_visible()) {
-        names_modal_.hide();
+void BeltTensionPanel::close_names_page() {
+    if (helix::ui::get_belt_names_overlay().is_visible()) {
+        helix::ui::get_belt_names_overlay().close();
     }
 }
 

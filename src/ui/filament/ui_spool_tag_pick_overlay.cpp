@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "ui_spool_tag_pick_modal.h"
+#include "ui_spool_tag_pick_overlay.h"
 
 #include "ui_ams_mini_status.h"
+#include "ui_callback_helpers.h"
+#include "ui_nav.h"
 #include "ui_row_text.h"
 #include "ui_spool_canvas.h"
 #include "ui_temperature_utils.h"
@@ -29,8 +31,8 @@ constexpr int kChoiceBadgePx = 18;
 /// Each lane's label width, before UI scaling: room for "Silk PLA" and "1000 g".
 constexpr int kChoiceTextPx = 84;
 
-// Process-wide: the dialog tree is deleted after the owning modal's teardown,
-// so instance-owned subjects would die under the labels bound to them.
+// Process-wide: the tree outlives the panel's exit animation, so instance-owned
+// subjects would die under the labels bound to them.
 struct PickSubjects {
     helix::Subject name{};
     helix::Subject details{};
@@ -57,7 +59,7 @@ void init_pick_subjects() {
                                 "spool_tag_pick_details", s.manager);
     UI_MANAGED_SUBJECT_INT(s.no_create, 1, "spool_tag_pick_no_create", s.manager);
     s.initialized = true;
-    StaticSubjectRegistry::instance().register_deinit("SpoolTagPickModal", []() {
+    StaticSubjectRegistry::instance().register_deinit("SpoolTagPickOverlay", []() {
         auto& p = pick_subjects();
         p.manager.deinit_all();
         p.initialized = false;
@@ -80,7 +82,7 @@ std::string str_index(int i) {
 
 } // namespace
 
-std::string SpoolTagPickModal::details_text(const spool_tags::Scan& scan) {
+std::string SpoolTagPickOverlay::details_text(const spool_tags::Scan& scan) {
     std::string out;
     const auto add = [&out](const std::string& part) {
         if (part.empty()) {
@@ -113,26 +115,58 @@ std::string SpoolTagPickModal::details_text(const spool_tags::Scan& scan) {
     return out;
 }
 
-SpoolTagPickModal::SpoolTagPickModal(spool_tags::Scan scan, std::vector<int> slots,
-                                     spool_tags::Choices choices, Handlers handlers)
-    : scan_(std::move(scan)), slots_(std::move(slots)), choices_(std::move(choices)),
-      handlers_(std::move(handlers)) {
+void SpoolTagPickOverlay::register_callbacks() {
+    register_xml_callbacks({
+        {"spool_tag_lane_picked_cb",
+         [](lv_event_t* e) {
+             auto* self = from_event<SpoolTagPickOverlay>(e);
+             if (!self) {
+                 return;
+             }
+             auto* choice = static_cast<lv_obj_t*>(lv_event_get_current_target(e));
+             self->on_lane_picked(
+                 static_cast<int>(reinterpret_cast<intptr_t>(lv_obj_get_user_data(choice))));
+         }},
+        {"spool_tag_create_cb",
+         [](lv_event_t* e) {
+             if (auto* self = from_event<SpoolTagPickOverlay>(e)) {
+                 self->on_create_clicked();
+             }
+         }},
+    });
+}
+
+bool SpoolTagPickOverlay::open(spool_tags::Scan scan, std::vector<int> slots,
+                               spool_tags::Choices choices, Handlers handlers) {
+    // A picker still up (or sliding out) belongs to the read before: dropped silently,
+    // since a close already asked for cannot reach the tree opened next.
+    handlers_ = {};
+    if (overlay_root_) {
+        destroy_overlay_ui();
+    }
+    scan_ = std::move(scan);
+    slots_ = std::move(slots);
+    choices_ = std::move(choices);
+    handlers_ = std::move(handlers);
     // The XML binds these at creation, so they exist before show().
     init_pick_subjects();
-    lv_xml_register_event_cb(nullptr, "spool_tag_lane_picked_cb", lane_picked_cb);
     auto& s = pick_subjects();
     lv_subject_set_string(&s.name, read_name(scan_).c_str());
     lv_subject_set_string(&s.details, details_text(scan_).c_str());
     lv_subject_set_int(&s.no_create, choices_.create_spool ? 0 : 1);
+    if (!show(lv_screen_active())) {
+        handlers_ = {};
+        return false;
+    }
+    return true;
 }
 
-void SpoolTagPickModal::on_show() {
-    wire_ok_button("btn_primary");
-    wire_cancel_button("btn_secondary");
-    if (lv_obj_t* spool = lv_obj_find_by_name(dialog(), "spool_tag_scanned_spool")) {
+void SpoolTagPickOverlay::before_show() {
+    lv_obj_t* root = get_root();
+    if (lv_obj_t* spool = lv_obj_find_by_name(root, "spool_tag_scanned_spool")) {
         ui_spool_canvas_set_color(spool, spool_color(scan_.color_rgb));
     }
-    lv_obj_t* list = lv_obj_find_by_name(dialog(), "spool_tag_lane_choices");
+    lv_obj_t* list = lv_obj_find_by_name(root, "spool_tag_lane_choices");
     if (!list) {
         spdlog::error("[{}] spool_tag_lane_choices missing", get_name());
         return;
@@ -142,16 +176,16 @@ void SpoolTagPickModal::on_show() {
     } else {
         add_source_choices(list);
     }
-    // The list has its width only once the dialog is laid out.
+    // The list has its width only once the panel is laid out.
     lv_obj_add_event_cb(list, center_if_fits_cb, LV_EVENT_SIZE_CHANGED, nullptr);
     center_if_fits(list);
 }
 
-void SpoolTagPickModal::center_if_fits_cb(lv_event_t* e) {
+void SpoolTagPickOverlay::center_if_fits_cb(lv_event_t* e) {
     center_if_fits(static_cast<lv_obj_t*>(lv_event_get_current_target(e)));
 }
 
-void SpoolTagPickModal::center_if_fits(lv_obj_t* list) {
+void SpoolTagPickOverlay::center_if_fits(lv_obj_t* list) {
     // Lanes that all fit stand centered; more than fit start at the left edge and
     // scroll, since a centered row cut on both sides cannot scroll to its start.
     lv_obj_set_state(list, LV_STATE_USER_1, false);
@@ -160,18 +194,21 @@ void SpoolTagPickModal::center_if_fits(lv_obj_t* list) {
     lv_obj_set_state(list, LV_STATE_USER_1, fits);
 }
 
-void SpoolTagPickModal::withdraw() {
-    handlers_.on_dismiss = nullptr;
-    hide();
-}
-
-void SpoolTagPickModal::on_hide() {
-    if (handlers_.on_closed) {
-        handlers_.on_closed();
+void SpoolTagPickOverlay::withdraw() {
+    handlers_ = {};
+    if (!overlay_root_) {
+        return;
+    }
+    // A page on the stack leaves through the navigation, which restores the covered view
+    // and releases the backdrop; a tree the stack no longer holds is only freed.
+    if (helix::nav::is_open(overlay_root_)) {
+        close();
+    } else {
+        destroy_overlay_ui();
     }
 }
 
-void SpoolTagPickModal::add_lane_choices(lv_obj_t* list) {
+void SpoolTagPickOverlay::add_lane_choices(lv_obj_t* list) {
     const std::string spool = str_index(ui_px(kChoiceSpoolPx));
     const std::string badge = str_index(ui_px(kChoiceBadgePx));
     for (std::size_t i = 0; i < slots_.size(); ++i) {
@@ -188,7 +225,7 @@ void SpoolTagPickModal::add_lane_choices(lv_obj_t* list) {
     }
 }
 
-void SpoolTagPickModal::add_source_choices(lv_obj_t* list) {
+void SpoolTagPickOverlay::add_source_choices(lv_obj_t* list) {
     const std::string spool = str_index(ui_px(kChoiceSpoolPx));
     const char* attrs[] = {"spool_size", spool.c_str(), nullptr};
     for (std::size_t i = 0; i < choices_.slots.size(); ++i) {
@@ -210,49 +247,36 @@ void SpoolTagPickModal::add_source_choices(lv_obj_t* list) {
     }
 }
 
-void SpoolTagPickModal::lane_picked_cb(lv_event_t* e) {
-    auto* self = Modal::from_event<SpoolTagPickModal>(e);
-    if (!self) {
-        return;
-    }
-    auto* choice = static_cast<lv_obj_t*>(lv_event_get_current_target(e));
-    self->on_lane_picked(
-        static_cast<int>(reinterpret_cast<intptr_t>(lv_obj_get_user_data(choice))));
+void SpoolTagPickOverlay::answer_after_pop(std::function<void()> answer) {
+    // Taken first: a second tap while the panel slides out answers nothing, and the close
+    // is not read as a dismissal.
+    handlers_ = {};
+    helix::nav::go_back_then("SpoolTagPickOverlay::answer", std::move(answer));
 }
 
-void SpoolTagPickModal::on_lane_picked(int index) {
+void SpoolTagPickOverlay::on_lane_picked(int index) {
     const bool lanes = !slots_.empty();
     const std::size_t n = lanes ? slots_.size() : choices_.slots.size();
-    if (index < 0 || static_cast<std::size_t>(index) >= n) {
+    if (index < 0 || static_cast<std::size_t>(index) >= n || !handlers_.on_pick) {
         return;
     }
     const int answer = lanes ? slots_[static_cast<std::size_t>(index)] : index;
-    auto pick = handlers_.on_pick;
-    hide(ModalCloseReason::ButtonPress);
-    if (pick) {
-        pick(answer);
-    }
+    answer_after_pop([pick = handlers_.on_pick, answer] { pick(answer); });
 }
 
-void SpoolTagPickModal::on_ok() {
-    auto create = handlers_.on_create;
-    hide(ModalCloseReason::ButtonPress);
-    if (create) {
-        create();
+void SpoolTagPickOverlay::on_create_clicked() {
+    if (!handlers_.on_create) {
+        return;
     }
+    answer_after_pop([create = handlers_.on_create] { create(); });
 }
 
-void SpoolTagPickModal::on_cancel() {
-    auto dismiss = handlers_.on_dismiss;
-    hide(ModalCloseReason::ButtonPress);
+void SpoolTagPickOverlay::on_dismissed() {
+    // Back, or any close that answered nothing.
+    auto dismiss = std::move(handlers_.on_dismiss);
+    handlers_ = {};
     if (dismiss) {
         dismiss();
-    }
-}
-
-void SpoolTagPickModal::on_dismissed() {
-    if (handlers_.on_dismiss) {
-        handlers_.on_dismiss();
     }
 }
 

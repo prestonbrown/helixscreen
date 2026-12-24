@@ -806,7 +806,7 @@ mesh, fans, macros, console, z-offset) are overlays on it in
   template as Reset would; any other page takes only the placed tiles, as copies where a
   `multi_instance` widget already sits elsewhere.
 - In the UI, home Edit Mode's Layout button and the add-page + open the picker
-  (`home_layout_picker_modal.xml`): a card per template, each with a map of its tiles on the
+  (`home_layout_picker_overlay.xml`, a slide-in panel): a card per template, each with a map of its tiles on the
   current grid. Replacing a page the user arranged asks first.
 
 #### Preset overlays

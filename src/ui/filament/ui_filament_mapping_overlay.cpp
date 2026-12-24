@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "ui_filament_mapping_modal.h"
+#include "ui_filament_mapping_overlay.h"
 
 #include "ui_callback_helpers.h"
 #include "ui_fonts.h"
+#include "ui_nav.h"
 #include "ui_row_text.h"
 #include "ui_swatch.h"
 #include "ui_utils.h"
@@ -30,13 +31,14 @@ namespace {
 constexpr int kToolLabelMinW = 32;
 constexpr lv_opa_t kSwatchBorderOpa = 30;
 
-// Process-wide, not per-instance: the dialog tree is deleted after the owning
-// modal's teardown, so instance-owned subjects would die under bound labels.
-// StaticSubjectRegistry tears them down before lv_deinit().
+// Process-wide, not per-instance: the tree is deleted after the page's slide-out, so
+// instance-owned subjects would die under bound labels. StaticSubjectRegistry tears them
+// down before lv_deinit().
 struct NoteSubjects {
     helix::Subject text{};
     helix::Subject visible{};
     helix::Subject auto_mode{}; ///< 1 while rows follow the auto color map
+    helix::Subject prints{};    ///< 1 when confirming starts a print: the action reads Print
 
     char text_buf[512] = {};
     SubjectManager manager;
@@ -57,8 +59,9 @@ void init_note_subjects() {
                                 s.manager);
     UI_MANAGED_SUBJECT_INT(s.visible, 0, "filament_mapping_note_visible", s.manager);
     UI_MANAGED_SUBJECT_INT(s.auto_mode, 0, "filament_mapping_auto", s.manager);
+    UI_MANAGED_SUBJECT_INT(s.prints, 0, "filament_mapping_prints", s.manager);
     s.initialized = true;
-    StaticSubjectRegistry::instance().register_deinit("FilamentMappingModal", []() {
+    StaticSubjectRegistry::instance().register_deinit("FilamentMappingOverlay", []() {
         auto& n = note_subjects();
         n.manager.deinit_all();
         n.initialized = false;
@@ -67,84 +70,146 @@ void init_note_subjects() {
 } // namespace
 
 // The XML binds these at creation, so they must exist before show().
-FilamentMappingModal::FilamentMappingModal() {
+FilamentMappingOverlay::FilamentMappingOverlay() {
     init_note_subjects();
-    lv_xml_register_event_cb(nullptr, "filament_mapping_row_cb", row_clicked_cb);
-    lv_xml_register_event_cb(nullptr, "filament_mapping_auto_toggle_cb", auto_toggle_cb);
+}
+
+void FilamentMappingOverlay::register_callbacks() {
+    register_xml_callbacks({
+        {"filament_mapping_row_cb", row_clicked_cb},
+        {"filament_mapping_auto_toggle_cb", auto_toggle_cb},
+        {"filament_mapping_confirm_cb",
+         [](lv_event_t* e) {
+             if (auto* self = from_event<FilamentMappingOverlay>(e))
+                 self->confirm();
+         }},
+    });
 }
 
 // Configuration
 
-void FilamentMappingModal::set_tool_info(const std::vector<helix::GcodeToolInfo>& tools) {
+void FilamentMappingOverlay::set_tool_info(const std::vector<helix::GcodeToolInfo>& tools) {
     tool_info_ = tools;
 }
 
-void FilamentMappingModal::set_available_slots(const std::vector<helix::AvailableSlot>& slots) {
+void FilamentMappingOverlay::set_available_slots(const std::vector<helix::AvailableSlot>& slots) {
     available_slots_ = slots;
 }
 
-void FilamentMappingModal::set_mappings(std::vector<helix::ToolMapping> mappings) {
+void FilamentMappingOverlay::set_mappings(std::vector<helix::ToolMapping> mappings) {
     mappings_ = std::move(mappings);
 }
 
-void FilamentMappingModal::set_on_mappings_updated(MappingsUpdatedCallback cb) {
+void FilamentMappingOverlay::set_on_mappings_updated(MappingsUpdatedCallback cb) {
     on_updated_cb_ = std::move(cb);
 }
 
-void FilamentMappingModal::set_start_macro_note(std::string note) {
+void FilamentMappingOverlay::set_start_macro_note(std::string note) {
     start_macro_note_ = std::move(note);
 }
 
-// Modal lifecycle
+void FilamentMappingOverlay::set_starts_print(bool starts_print, std::function<bool()> may_start) {
+    starts_print_ = starts_print;
+    may_start_ = std::move(may_start);
+}
 
-void FilamentMappingModal::on_show() {
-    wire_ok_button("btn_primary");
-    wire_cancel_button("btn_secondary");
+// Page lifecycle
 
+bool FilamentMappingOverlay::open(lv_obj_t* parent) {
+    if (is_visible()) {
+        if (helix::nav::is_open(get_root())) {
+            return false;
+        }
+        // A tree the nav stack no longer holds was torn down behind the page.
+        destroy_overlay_ui();
+    }
     auto_color_map_ = SettingsManager::instance().get_auto_color_map();
 
-    // Snapshot so Cancel can revert. BOTH halves: the toggle writes the
-    // preference straight through to SettingsManager (it has to — the rows
-    // rebuild in the new mode immediately), which makes changing it a side
-    // effect of merely LOOKING at what the other mode would do.
+    // Snapshot so a close without confirming can revert. BOTH halves: the toggle writes the
+    // preference straight through to SettingsManager (it has to: the rows rebuild in the
+    // new mode immediately), which makes changing it a side effect of merely LOOKING at
+    // what the other mode would do.
     original_mappings_ = mappings_;
     original_auto_color_map_ = auto_color_map_;
+    confirmed_ = false;
+    return show(parent);
+}
 
-    // Published on every show: the subjects are shared by every instance, so a
-    // note left from one caller must not reach another's dialog. Visibility is
-    // published by rebuild_rows(), which every change to the picks goes through.
+void FilamentMappingOverlay::before_show() {
+    // Published on every show: the subjects are shared by every instance, so a note left
+    // from one caller must not reach another's page. Visibility is published by
+    // rebuild_rows(), which every change to the picks goes through.
     lv_subject_set_string(&note_subjects().text, start_macro_note_.c_str());
+    lv_subject_set_int(&note_subjects().prints, starts_print_ ? 1 : 0);
 
-    tool_list_ = find_widget("mapping_tool_rows");
+    tool_list_ = lv_obj_find_by_name(get_root(), "mapping_tool_rows");
     if (!tool_list_) {
-        spdlog::warn("[FilamentMappingModal] Could not find mapping_tool_rows widget");
+        spdlog::warn("[FilamentMappingOverlay] Could not find mapping_tool_rows widget");
         return;
     }
 
     rebuild_rows();
 
-    spdlog::debug("[FilamentMappingModal] Shown with {} tools, {} slots, auto_color_map={}",
+    spdlog::debug("[FilamentMappingOverlay] Shown with {} tools, {} slots, auto_color_map={}",
                   tool_info_.size(), available_slots_.size(), auto_color_map_);
 }
 
-void FilamentMappingModal::on_ok() {
-    helix::usage::count(helix::usage::Action::FilamentMappingConfirmed);
-    if (on_updated_cb_) {
-        on_updated_cb_(mappings_);
+void FilamentMappingOverlay::on_activate() {
+    OverlayBase::on_activate();
+    // Print Status can cover the page and hand it back; the rows follow the picks as they are.
+    if (tool_list_) {
+        rebuild_rows();
     }
-    hide(ModalCloseReason::ButtonPress);
 }
 
-void FilamentMappingModal::on_cancel() {
-    revert();
-    hide(ModalCloseReason::ButtonPress);
+void FilamentMappingOverlay::on_deactivating(DeactivateReason reason) {
+    // The picker is a popup on the screen: it goes when the page does.
+    slot_picker_.hide();
+    // The file page re-reads the saved auto-color setting the moment it is back, so a
+    // close that answered nothing restores it now, not after the slide-out.
+    if (!confirmed_ &&
+        (reason == DeactivateReason::NavigateAway || reason == DeactivateReason::Shutdown)) {
+        revert();
+    }
 }
 
-void FilamentMappingModal::on_dismissed() {
-    revert();
+bool FilamentMappingOverlay::already_open() const {
+    return is_visible() && helix::nav::is_open(get_root());
 }
 
-void FilamentMappingModal::revert() {
+void FilamentMappingOverlay::confirm() {
+    // A second tap while the close is out answers nothing more.
+    if (confirmed_) {
+        return;
+    }
+    if (starts_print_ && may_start_ && !may_start_()) {
+        return;
+    }
+    confirmed_ = true;
+    helix::usage::count(helix::usage::Action::FilamentMappingConfirmed);
+
+    // The caller works on the screen beneath, which is active again once the page is gone.
+    auto callback = std::move(on_updated_cb_);
+    on_updated_cb_ = nullptr;
+    auto answer = [callback, mappings = mappings_]() {
+        if (callback) {
+            callback(mappings);
+        }
+    };
+    if (!helix::nav::go_back_then("FilamentMappingOverlay::confirmed", answer)) {
+        answer();
+    }
+}
+
+void FilamentMappingOverlay::on_dismissed() {
+    if (!confirmed_) {
+        revert();
+    }
+    confirmed_ = false;
+    tool_list_ = nullptr;
+}
+
+void FilamentMappingOverlay::revert() {
     mappings_ = original_mappings_;
 
     // The persisted preference is part of what a cancel undoes: the toggle
@@ -160,7 +225,7 @@ void FilamentMappingModal::revert() {
 
 // Row building
 
-void FilamentMappingModal::rebuild_rows() {
+void FilamentMappingOverlay::rebuild_rows() {
     lv_subject_set_int(
         &note_subjects().visible,
         helix::printer::start_macro_note_shown(!start_macro_note_.empty(), mappings_) ? 1 : 0);
@@ -182,7 +247,7 @@ void FilamentMappingModal::rebuild_rows() {
     }
 }
 
-lv_obj_t* FilamentMappingModal::create_tool_row(int tool_index) {
+lv_obj_t* FilamentMappingOverlay::create_tool_row(int tool_index) {
     if (!tool_list_ || tool_index < 0 || tool_index >= static_cast<int>(mappings_.size()) ||
         tool_index >= static_cast<int>(tool_info_.size())) {
         return nullptr;
@@ -254,11 +319,11 @@ lv_obj_t* FilamentMappingModal::create_tool_row(int tool_index) {
 // Display text helpers
 
 const helix::AvailableSlot*
-FilamentMappingModal::find_mapped_slot(const helix::ToolMapping& mapping) const {
+FilamentMappingOverlay::find_mapped_slot(const helix::ToolMapping& mapping) const {
     return helix::FilamentMapper::resolve_mapped_slot(mapping, available_slots_);
 }
 
-std::string FilamentMappingModal::get_slot_display_text(const helix::ToolMapping& mapping) const {
+std::string FilamentMappingOverlay::get_slot_display_text(const helix::ToolMapping& mapping) const {
     if (mapping.is_auto) {
         return lv_tr("Auto");
     }
@@ -283,8 +348,8 @@ std::string FilamentMappingModal::get_slot_display_text(const helix::ToolMapping
 
 // Row tap -> slot picker
 
-void FilamentMappingModal::row_clicked_cb(lv_event_t* e) {
-    auto* self = Modal::from_event<FilamentMappingModal>(e);
+void FilamentMappingOverlay::row_clicked_cb(lv_event_t* e) {
+    auto* self = from_event<FilamentMappingOverlay>(e);
     if (!self) {
         return;
     }
@@ -292,7 +357,7 @@ void FilamentMappingModal::row_clicked_cb(lv_event_t* e) {
     self->on_row_tapped(static_cast<int>(reinterpret_cast<intptr_t>(lv_obj_get_user_data(row))));
 }
 
-void FilamentMappingModal::on_row_tapped(int tool_index) {
+void FilamentMappingOverlay::on_row_tapped(int tool_index) {
     if (tool_index < 0 || tool_index >= static_cast<int>(tool_info_.size())) {
         return;
     }
@@ -300,7 +365,7 @@ void FilamentMappingModal::on_row_tapped(int tool_index) {
     const auto& tool = tool_info_[static_cast<size_t>(tool_index)];
     const auto& mapping = mappings_[static_cast<size_t>(tool_index)];
 
-    spdlog::debug("[FilamentMappingModal] Row tapped: T{}", tool.tool_index);
+    spdlog::debug("[FilamentMappingOverlay] Row tapped: T{}", tool.tool_index);
 
     FilamentSlotPicker::Selection current{mapping.mapped_slot, mapping.mapped_backend,
                                           mapping.is_auto};
@@ -313,8 +378,8 @@ void FilamentMappingModal::on_row_tapped(int tool_index) {
                       });
 }
 
-void FilamentMappingModal::on_slot_selected(int tool_index,
-                                            const FilamentSlotPicker::Selection& selection) {
+void FilamentMappingOverlay::on_slot_selected(int tool_index,
+                                              const FilamentSlotPicker::Selection& selection) {
     if (tool_index < 0 || tool_index >= static_cast<int>(mappings_.size())) {
         return;
     }
@@ -323,7 +388,7 @@ void FilamentMappingModal::on_slot_selected(int tool_index,
         mappings_[static_cast<size_t>(tool_index)], tool_info_[static_cast<size_t>(tool_index)],
         available_slots_, selection.slot_index, selection.backend_index, selection.is_auto);
 
-    spdlog::info("[FilamentMappingModal] T{} mapped to: auto={}, slot={}, backend={}",
+    spdlog::info("[FilamentMappingOverlay] T{} mapped to: auto={}, slot={}, backend={}",
                  tool_info_[static_cast<size_t>(tool_index)].tool_index, selection.is_auto,
                  selection.slot_index, selection.backend_index);
 
@@ -333,23 +398,23 @@ void FilamentMappingModal::on_slot_selected(int tool_index,
 
 // Toggle: keep current assignments
 
-void FilamentMappingModal::auto_toggle_cb(lv_event_t* e) {
-    auto* self = Modal::from_event<FilamentMappingModal>(e);
+void FilamentMappingOverlay::auto_toggle_cb(lv_event_t* e) {
+    auto* self = from_event<FilamentMappingOverlay>(e);
     if (!self) {
         return;
     }
     self->on_toggle_changed(helix::ui::event_checked(e));
 }
 
-void FilamentMappingModal::on_toggle_changed(bool auto_color) {
+void FilamentMappingOverlay::on_toggle_changed(bool auto_color) {
     auto_color_map_ = auto_color;
     SettingsManager::instance().set_auto_color_map(auto_color);
     recalculate_mappings();
     rebuild_rows();
 }
 
-void FilamentMappingModal::recalculate_mappings() {
-    // The modal owns a live toggle the user can flip before committing, so it
+void FilamentMappingOverlay::recalculate_mappings() {
+    // The page owns a live toggle the user can flip before committing, so it
     // supplies its own answer rather than the persisted one.
     mappings_ =
         AmsState::instance().seed_tool_mappings(tool_info_, available_slots_, auto_color_map_);

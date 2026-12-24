@@ -47,7 +47,7 @@ depends on the printer, so the user names the paths rather than the app guessing
   buttons, the unpaired-peak line, the run title, the tuning strings and the START sketch,
   which asks `belt_path_name` as it draws. Log lines keep the letter.
 
-The dialog (`ui_xml/belt_names_modal.xml`, `helix::ui::BeltNamesModal`) opens from START's
+The page (`ui_xml/belt_names_overlay.xml`, `helix::ui::BeltNamesOverlay`) opens from START's
 "Which belt is which?" button, the RESULTS path headers, and in the tuning view the pencil
 beside the tensioner line ("Tensioner: Left belt") or, on compact layouts, beside the one-line
 instruction; it leaves the session as it was. The reference-lost hint says "Tap the pencil",
@@ -87,7 +87,7 @@ Z belts are deliberately unsupported; see the header comment on
 | `src/ui/calibration/ui_panel_belt_tension.cpp`, `include/ui_panel_belt_tension.h`, `ui_xml/panel_belt_tension.xml` | The panel: six view states (START, RUNNING, RESULTS, ERROR, TUNING, PLUCK), subjects, gate wiring, run queue, re-test and ghost bookkeeping. START offers two cards, Sweep (this doc) and Pluck (the pluck mode, `BELT_TUNER.md`); one gate serves both |
 | `src/ui/calibration/ui_belt_path_sketch.cpp` | The START-screen sketch widget drawing the two diagonals, labelled with the path names |
 | `src/ui/calibration/ui_belt_path_names.cpp`, `include/ui_belt_path_names.h` | `belt_path_name`: every visible path name, from the saved layout |
-| `src/ui/calibration/ui_belt_names_modal.cpp`, `ui_xml/belt_names_modal.xml` | "Which belt is which?": Identify and the layout choice |
+| `src/ui/calibration/ui_belt_names_overlay.cpp`, `ui_xml/belt_names_overlay.xml` | "Which belt is which?": Identify and the layout choice |
 | `src/ui/calibration/ui_belt_settle_modal.cpp`, `ui_xml/belt_settle_modal.xml` | The header cog's "Settling laps" options: run them or not, and the front clearance |
 | `src/calibration/belt_tune_session.cpp`, `include/belt_tune_session.h` | `BeltTuneSession`: the tuning loop's pure logic (zone candidates, already-matched entry, calibration, baseline pair and repeatability, centroid tracking, outcomes, advice, power hint) and the `belt_tune` thresholds |
 | `src/calibration/belt_settle.cpp`, `include/belt_settle.h` | `plan_belt_settle`: the settling laps' plan and script |
