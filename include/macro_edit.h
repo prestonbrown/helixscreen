@@ -63,10 +63,11 @@ struct Traits {
     bool prepares = false; ///< homes, levels or waits for heat
     bool prints = false;   ///< extrudes while moving in XY
     bool moves = false;
-    bool levels = false;      ///< homes, levels or probes
-    bool clears_mesh = false; ///< BED_MESH_CLEAR
-    bool fresh_mesh = false;  ///< measures a new bed mesh
-    bool stored_mesh = false; ///< loads a stored bed mesh
+    bool levels = false;        ///< homes, levels or probes
+    bool clears_mesh = false;   ///< BED_MESH_CLEAR
+    bool fresh_mesh = false;    ///< measures a new bed mesh
+    bool stored_mesh = false;   ///< loads a stored bed mesh
+    bool sets_z_offset = false; ///< SET_GCODE_OFFSET with a Z value
     void add(const Traits& o);
 };
 

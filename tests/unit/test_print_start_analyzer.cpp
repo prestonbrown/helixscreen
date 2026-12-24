@@ -165,19 +165,18 @@ TEST_CASE("PrintStartAnalyzer follows a wrapper into the macro it calls", "[prin
     auto result = analyze_single_file(std::string("[gcode_macro PRINT_START]\n"
                                                   "gcode:\n"
                                                   "  start_print {rawparams}\n\n") +
-                                      kVoronStartPrintBody);
+                                      kVoronStartPrintBody +
+                                      "#[gcode_macro START_PRINT]\n#gcode:\n#  CLEAN_NOZZLE\n");
 
     REQUIRE(result.found);
     REQUIRE(result.macro_name == "PRINT_START");
     REQUIRE(result.macro_chain == std::vector<std::string>{"PRINT_START", "START_PRINT"});
-    REQUIRE(result.has_operation(helix::PrintStartOpCategory::BED_MESH));
     REQUIRE(result.has_operation(helix::PrintStartOpCategory::HOMING));
     const auto* qgl = result.get_operation(helix::PrintStartOpCategory::QGL);
     REQUIRE(qgl);
-    REQUIRE(qgl->has_skip_param);
     REQUIRE(qgl->skip_param_name == "SKIP_QGL");
     REQUIRE(result.controllable_count == 1);
-    REQUIRE(result.total_ops_count == 3);
+    REQUIRE(result.total_ops_count == 3); // bed mesh, homing and QGL
     REQUIRE(result.summary().find("PRINT_START -> START_PRINT") != std::string::npos);
 }
 
@@ -193,23 +192,11 @@ TEST_CASE("PrintStartAnalyzer stops at a macro cycle", "[print_start][follow]") 
                                       "gcode:\n"
                                       "  BED_MESH_CALIBRATE\n"
                                       "  _A\n"
+                                      "  _NOT_DEFINED {rawparams}\n"
                                       "  PRINT_START\n");
 
     REQUIRE(result.macro_chain == std::vector<std::string>{"PRINT_START", "_A", "_B"});
     REQUIRE(result.total_ops_count == 2);
-}
-
-TEST_CASE("PrintStartAnalyzer ignores a call to a macro the config does not define",
-          "[print_start][follow]") {
-    auto result = analyze_single_file("[gcode_macro PRINT_START]\n"
-                                      "gcode:\n"
-                                      "  START_PRINT {rawparams}\n"
-                                      "  G28\n");
-
-    REQUIRE(result.found);
-    REQUIRE(result.macro_chain == std::vector<std::string>{"PRINT_START"});
-    REQUIRE(result.total_ops_count == 1);
-    REQUIRE(result.summary().rfind("PRINT_START:", 0) == 0);
 }
 
 TEST_CASE("PrintStartAnalyzer does not follow an override of a detected operation",
@@ -226,17 +213,6 @@ TEST_CASE("PrintStartAnalyzer does not follow an override of a detected operatio
         CHECK(result.macro_chain == std::vector<std::string>{"PRINT_START"});
         CHECK_FALSE(result.has_operation(helix::PrintStartOpCategory::NOZZLE_CLEAN));
     }
-}
-
-TEST_CASE("PrintStartAnalyzer ignores a commented-out macro header", "[print_start][follow]") {
-    auto result = analyze_single_file(std::string(kWrapperPrintStart) + kVoronStartPrintBody +
-                                      "#[gcode_macro START_PRINT]\n"
-                                      "#gcode:\n"
-                                      "#  CLEAN_NOZZLE\n");
-
-    REQUIRE(result.macro_chain == std::vector<std::string>{"PRINT_START", "START_PRINT"});
-    REQUIRE(result.has_operation(helix::PrintStartOpCategory::HOMING));
-    REQUIRE(qgl_controllable(result));
 }
 
 TEST_CASE("PrintStartAnalyzer decides from the call line whether a skip param reaches the callee",

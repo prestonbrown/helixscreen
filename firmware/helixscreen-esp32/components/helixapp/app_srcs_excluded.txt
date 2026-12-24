@@ -503,3 +503,5 @@ src/spoolman/spool_source_spoolman.cpp  # the Spoolman source for the spool pane
 src/spoolman/spool_source_registry.cpp  # the registry source for the spool panel, which this image drops; reads records through spool_registry.cpp (excluded above); helixapp_platform_stubs2.cpp supplies the session hooks the tag service calls
 src/spoolman/local_spool_links.cpp  # lanes linked to the registry's spools; reads them through spool_source_registry.cpp (excluded above); helixapp_platform_stubs2.cpp says this image links none
 src/spoolman/local_spool_export.cpp  # the copy of local spools to Spoolman; reads them through spool_source_registry.cpp (excluded above); helixapp_platform_stubs2.cpp says this image offers none
+src/printer/material_z_offset_start_macro.cpp  # edits the start macro of the printer config; the K-Touch page stays as it was
+src/ui/settings/ui_settings_zoffset_start_macro.cpp  # the panel behind "Add It for Me"

@@ -162,6 +162,10 @@ Traits traits_of(const std::map<std::string, std::string>& files, const Macros& 
     traits.clears_mesh = command.name == "BED_MESH_CLEAR";
     traits.fresh_mesh = command.name == "G29" || command.name == "BED_MESH_CALIBRATE" ||
                         command.name == "BED_MESH_CALIBRATE_BASE";
+    traits.sets_z_offset =
+        command.name == "SET_GCODE_OFFSET" &&
+        std::any_of(command.params.begin(), command.params.end(),
+                    [](const std::string& p) { return upper(p).rfind("Z=", 0) == 0; });
     traits.stored_mesh =
         command.name == "BED_MESH_PROFILE" &&
         std::any_of(command.params.begin(), command.params.end(),
@@ -283,6 +287,7 @@ void Traits::add(const Traits& o) {
     clears_mesh |= o.clears_mesh;
     fresh_mesh |= o.fresh_mesh;
     stored_mesh |= o.stored_mesh;
+    sets_z_offset |= o.sets_z_offset;
 }
 
 bool managed_by_firmware(const std::string& path, const std::string& content) {
