@@ -3081,6 +3081,15 @@ bool PrintSelectPanel::prepare_archive_start() {
     return true;
 }
 
+bool PrintSelectPanel::refuse_start_while_printer_busy() {
+    if (printer_state_.print_state().can_start_new_print()) {
+        return false;
+    }
+    // The caption the file page's own button shows in this state.
+    NOTIFY_WARNING(lv_tr("Starts after the current print"));
+    return true;
+}
+
 bool PrintSelectPanel::refuse_start_with_every_object_picked() {
     if (!detail_view_ || !detail_view_->all_objects_picked()) {
         return false;
@@ -3748,9 +3757,8 @@ void PrintSelectPanel::apply_remap(const std::vector<helix::ToolMapping>& update
         if (refuse_start_with_every_object_picked()) {
             return;
         }
-        // The page may have been open while another job took the machine.
-        if (job_holds_machine(get_printer_state().print_state().get_print_lifecycle())) {
-            NOTIFY_WARNING(lv_tr("Printer is busy with a print"));
+        // The mapping page may have been open while another job took the machine.
+        if (refuse_start_while_printer_busy()) {
             return;
         }
         // The pipeline guards identity remaps internally (prints the original

@@ -1150,6 +1150,9 @@ class PrintSelectPanel : public PanelBase {
     [[nodiscard]] std::string selected_scan_key() const;
 
     /// True, after a toast, when every object is picked and nothing would print.
+    /// A start that bypasses the Print button (the mapping page's rewrite-and-print) asks the
+    /// same question the button does; true when it refused and told the user.
+    bool refuse_start_while_printer_busy();
     bool refuse_start_with_every_object_picked();
 
     /// post_job @p filename (Moonraker-relative) with the detail view's options.
