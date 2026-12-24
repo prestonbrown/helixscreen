@@ -29,6 +29,7 @@
 #include "lvgl.h"
 #include "moonraker_error.h"
 #include "moonraker_types.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "rpc_error_correlation.h"
 #include "runout_surface_ownership.h"
@@ -108,6 +109,13 @@ namespace {
 helix::ui::RecoveryFaultOverlay& panel() {
     return helix::ui::get_recovery_fault_overlay();
 }
+
+/// A job is printing and has not been paused: nothing a fault sends is safe to run.
+bool job_running_unpaused() {
+    // RAW_PRINT_STATE_OK: the question is the job itself, not a derived print-state flag.
+    return get_printer_state().print_state().get_print_job_state() ==
+           helix::PrintJobState::PRINTING;
+}
 } // namespace
 
 bool RecoveryModalPresenter::is_visible() const {
@@ -122,7 +130,13 @@ bool RecoveryModalPresenter::stands_in_for_prompt(const std::string& title) cons
     // Only a fault on screen stands in for the firmware's prompt: one parked behind its
     // toast shows the user nothing, so the prompt must still appear.
     const helix::ErrorEvent* fault = is_visible() ? shown_fault() : nullptr;
-    return fault && repeats_fault(*fault, title);
+    const bool stands_in = fault && repeats_fault(*fault, title);
+    if (stands_in) {
+        // The prompt is closed on the strength of this panel: it must be where the user
+        // can see it.
+        panel().ensure_on_top();
+    }
+    return stands_in;
 }
 
 namespace {
@@ -238,10 +252,11 @@ void RecoveryModalPresenter::present(const helix::ErrorEvent& event) {
     if (is_visible() && e.detail == shown_detail_ &&
         same_actions(active_actions_, e.recovery_actions)) {
         spdlog::debug("[RecoveryModalPresenter] Skipping duplicate (still visible): {}", e.detail);
-        helix::runout_ownership::note_fault_dialog(e, panel().get_root());
         // A screen opened over the panel since (Print Status on a print start) must not
-        // keep a standing fault out of sight.
+        // keep a standing fault out of sight. It comes first: the panel's root is a new
+        // tree afterwards.
         panel().ensure_on_top();
+        helix::runout_ownership::note_fault_dialog(e, panel().get_root());
         return;
     }
 
@@ -308,8 +323,8 @@ void RecoveryModalPresenter::present(const helix::ErrorEvent& event) {
         helix::runout_ownership::note_fault_alert(e, modal_title_for(e));
         return;
     }
-    helix::runout_ownership::note_fault_dialog(e, panel().get_root());
     panel().ensure_on_top();
+    helix::runout_ownership::note_fault_dialog(e, panel().get_root());
 
     // The firmware's own dialog for this fault would sit behind ours: one the
     // fault names itself, or a filament system's with a subset of its buttons.
@@ -394,9 +409,9 @@ void RecoveryModalPresenter::reopen_parked_fault() {
     parked_ = false;
     forget_handled_fault();
     helix::ErrorEvent reopened = shown_fault_;
-    if (!stood_ && !get_printer_state().is_paused()) {
-        // A fault nothing confirmed as standing, outside a pause: whatever it sent
-        // from there is aimed at a printer that may be printing. It reopens with the
+    if (!stood_ && job_running_unpaused()) {
+        // A fault nothing confirmed as standing, while a job runs: whatever it sent
+        // from there is aimed at a printer that is printing. It reopens with the
         // buttons that send nothing.
         auto& actions = reopened.recovery_actions;
         actions.erase(
@@ -433,6 +448,14 @@ void RecoveryModalPresenter::on_recovery_tapped(const std::string& gcode) {
         ToastManager::instance().show(
             ToastSeverity::WARNING,
             lv_tr("The toolhead is not homed, so this would home into the print"), 6000);
+        return;
+    }
+
+    // Whatever the panel was left showing, a running job is not sent filament G-code.
+    if (job_running_unpaused()) {
+        spdlog::warn("[RecoveryModal] Refusing {}: a job is running", tag);
+        ToastManager::instance().show(ToastSeverity::WARNING,
+                                      lv_tr("The print is no longer paused"), 6000);
         return;
     }
 

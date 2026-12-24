@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/gcode_error_router_test_access.h"
+#include "../test_helpers/print_state_test_drivers.h"
 #include "../test_helpers/recovery_modal_presenter_test_access.h"
 #include "../ui_test_utils.h"
 #include "ams_backend_mock.h"
@@ -400,7 +401,18 @@ TEST_CASE_METHOD(
     user_dismisses();
     REQUIRE(presenter.is_parked());
 
+    SECTION("one update without the fault does not end it, two in a row do") {
+        sync_error(std::nullopt);
+        CHECK(presenter.is_parked());
+        sync_error(e); // it was a gap
+        sync_error(std::nullopt);
+        CHECK(presenter.is_parked());
+        sync_error(std::nullopt);
+        CHECK_FALSE(presenter.is_parked());
+        CHECK(helix::ui::last_action_toast_dismissed());
+    }
     SECTION("the fault ending takes the toast down: nothing is left to reopen it") {
+        sync_error(std::nullopt);
         sync_error(std::nullopt);
         CHECK_FALSE(presenter.is_parked());
         CHECK(helix::ui::last_action_toast_dismissed());
@@ -450,6 +462,7 @@ TEST_CASE_METHOD(BridgeFixture,
         user_dismisses();
         REQUIRE(presenter.is_parked());
         sync_error(std::nullopt);
+        sync_error(std::nullopt);
         CHECK_FALSE(presenter.is_parked());
         CHECK(helix::ui::last_action_toast_dismissed());
     }
@@ -458,17 +471,20 @@ TEST_CASE_METHOD(BridgeFixture,
         settle();
         user_dismisses();
         REQUIRE(presenter.is_parked());
-        const bool paused = GENERATE(false, true);
-        CAPTURE(paused);
-        get_printer_state().update_from_status(
-            nlohmann::json{{"pause_resume", {{"is_paused", paused}}}});
+        const auto state = GENERATE(helix::PrintJobState::STANDBY, helix::PrintJobState::PAUSED,
+                                    helix::PrintJobState::PRINTING);
+        CAPTURE(state);
+        helix::test::set_wire_state(get_printer_state(), state);
+        ScopeExit idle([] {
+            helix::test::set_wire_state(get_printer_state(), helix::PrintJobState::STANDBY);
+        });
         helix::ui::fire_last_toast_action();
         process_lvgl(400);
         REQUIRE(presenter.is_visible());
         REQUIRE(presenter.shown_fault() != nullptr);
-        // Paused, the printer waits for them; running, it does not.
-        CHECK(presenter.shown_fault()->recovery_actions.size() == (paused ? 2u : 0u));
-        park_printer_idle();
+        // Idle or paused, the printer takes them; with a job running it takes none.
+        CHECK(presenter.shown_fault()->recovery_actions.size() ==
+              (state == helix::PrintJobState::PRINTING ? 0u : 2u));
     }
 }
 

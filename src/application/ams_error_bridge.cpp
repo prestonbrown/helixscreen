@@ -29,7 +29,7 @@ AmsErrorBridge::AmsErrorBridge(helix::ui::RecoveryModalPresenter& presenter)
 void AmsErrorBridge::start() {
     // A parked fault reopens with the actions it has now, or not at all.
     presenter_.set_reopen_check([this] {
-        refresh_shown_lane_actions();
+        refresh_shown_lane_actions(/*final_read=*/true);
         return presenter_.is_parked();
     });
     // One-shot: Application calls this once. Re-calling would reinstall the
@@ -95,14 +95,19 @@ void AmsErrorBridge::apply_to_shown(const helix::ErrorEvent& ev) {
     }
 }
 
-void AmsErrorBridge::refresh_shown_lane_actions() {
+void AmsErrorBridge::refresh_shown_lane_actions(bool final_read) {
     // Seen standing at least once: from here its end is the end of its cause.
     if (presenter_.shown_fault() != nullptr && shown_fault_still_stands()) {
         presenter_.note_stood();
     }
     // A fault the user left behind its toast ends with its cause, like one on screen,
     // whoever raised it.
-    if (presenter_.is_parked() && presenter_.has_stood() && !shown_fault_still_stands()) {
+    const bool parked_missing =
+        presenter_.is_parked() && presenter_.has_stood() && !shown_fault_still_stands();
+    parked_missing_ = parked_missing ? parked_missing_ + 1 : 0;
+    // One gap in the backend's reports does not end a fault; two in a row do.
+    if (parked_missing && (final_read || parked_missing_ >= 2)) {
+        parked_missing_ = 0;
         spdlog::debug("[AmsErrorBridge] ending the parked fault (it no longer stands)");
         presenter_.dismiss();
         presented_ = false;

@@ -42,7 +42,9 @@ class AmsErrorBridge {
     /// print is no longer paused. A dialog held past the ERROR edge takes the
     /// standing copy's text. A dialog the user closed stays closed. Runs on
     /// every backend data sync and print-state change.
-    void refresh_shown_lane_actions();
+    /// @p final_read: the caller is acting on the answer now (a parked fault about to
+    /// reopen), so one reading without the fault ends it; otherwise it takes two in a row.
+    void refresh_shown_lane_actions(bool final_read = false);
     /// Whether the fault on screen still stands: same source and code, whatever its text.
     [[nodiscard]] bool shown_fault_still_stands() const;
     /// Show @p ev, or take it into the fault parked behind its toast without
@@ -76,6 +78,8 @@ class AmsErrorBridge {
     /// passes through Moving and back to Idle, and the firmware keeps the fault),
     /// so the dialog stayed up. It goes once that fault stops standing.
     bool held_past_edge_ = false;
+    /// Consecutive updates the parked fault was missing from the backend.
+    int parked_missing_ = 0;
     /// AmsState::fault_cause() when this bridge last presented the fault.
     std::string presented_cause_;
     /// AmsState::fault_cause(), else the backend operation_detail, captured at

@@ -554,6 +554,31 @@ TEST_CASE_METHOD(RecoveryPreheatFixture,
     process_lvgl(20);
 }
 
+TEST_CASE_METHOD(RecoveryPreheatFixture, "A tap never sends a fault's G-code into a running job",
+                 "[error-center][recovery-presenter][2448]") {
+    set_nozzle_c(300);
+    auto fault = make_afc_jam();
+    helix::test::set_wire_state(get_printer_state(), helix::PrintJobState::PAUSED);
+    ScopeExit idle(
+        [] { helix::test::set_wire_state(get_printer_state(), helix::PrintJobState::STANDBY); });
+    presenter().present(fault);
+    process_lvgl(20);
+    REQUIRE(presenter().is_visible());
+
+    // The print resumed with the panel still open.
+    helix::test::set_wire_state(get_printer_state(), helix::PrintJobState::PRINTING);
+    TA::tap(presenter(), "TOOL_UNLOAD");
+    process_lvgl(20);
+    CHECK(gcode_count(mock_client_, "TOOL_UNLOAD") == 0);
+
+    // Paused again, the same tap is sent.
+    helix::test::set_wire_state(get_printer_state(), helix::PrintJobState::PAUSED);
+    presenter().present(fault);
+    TA::tap(presenter(), "TOOL_UNLOAD");
+    process_lvgl(20);
+    CHECK(gcode_count(mock_client_, "TOOL_UNLOAD") == 1);
+}
+
 TEST_CASE_METHOD(RecoveryPreheatFixture, "A fault button with confirm_message asks before it sends",
                  "[error-center][recovery-presenter][1838]") {
     presenter().present(make_seat_fault());

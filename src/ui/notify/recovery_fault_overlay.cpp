@@ -175,8 +175,8 @@ bool RecoveryFaultOverlay::show_fault(lv_obj_t* parent, const std::string& title
 }
 
 void RecoveryFaultOverlay::on_dismissed() {
-    // Raising the panel over a screen that buried it closes and opens it again; the
-    // fault is still on screen.
+    // A tree that leaves the stack on its own account ends the fault it showed; one
+    // dropped by show_fault() or ensure_on_top() never reaches here.
     end_fault();
     const Leaving how = std::exchange(leaving_, Leaving::Nobody);
     if (how != Leaving::Owner && dismiss_callback_) {
