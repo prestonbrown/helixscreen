@@ -64,6 +64,7 @@ class FilamentCatalogPickerOverlay : public OverlayBase {
 
   protected:
     void before_show() override;
+    void reset_and_close();
     void on_dismissed() override;
     void on_ui_destroyed() override;
 

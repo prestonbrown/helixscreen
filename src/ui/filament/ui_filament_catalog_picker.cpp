@@ -2,6 +2,7 @@
 #include "ui_filament_catalog_picker.h"
 
 #include "ui_callback_helpers.h"
+#include "ui_modal.h"
 #include "ui_nav.h"
 
 #include "core/subject.h"
@@ -51,10 +52,20 @@ void FilamentCatalogPickerOverlay::register_callbacks() {
                  return;
              if (self->closing_)
                  return;
-             self->closing_ = true;
-             if (self->reset_callback_)
-                 self->reset_callback_();
-             self->close();
+             // Icon-only, the button does not say what it does: ask once first.
+             // An icon-only header action is a circle: as wide as it is tall.
+             lv_obj_t* button = lv_event_get_current_target_obj(e);
+             lv_obj_update_layout(button);
+             if (lv_obj_get_width(button) <= lv_obj_get_height(button)) {
+                 ConfirmOptions options;
+                 options.owner_token = self->lifetime_.token();
+                 modal_confirm(
+                     lv_tr("Reset to defaults"),
+                     lv_tr("Put this preset back to its default filament?"), ModalSeverity::Warning,
+                     lv_tr("Reset"), [self] { self->reset_and_close(); }, options);
+                 return;
+             }
+             self->reset_and_close();
          }},
         {"catalog_picker_macro_cb",
          [](lv_event_t* e) {
@@ -101,6 +112,17 @@ void FilamentCatalogPickerOverlay::open(lv_obj_t* parent, std::optional<std::str
     lv_subject_set_int(&s_macro_heats_subject, macro_heats_ ? 1 : 0);
     lv_subject_set_string(&s_macro_name_subject, macro_name_.c_str());
     show(parent);
+}
+
+void FilamentCatalogPickerOverlay::reset_and_close() {
+    if (closing_) {
+        return;
+    }
+    closing_ = true;
+    if (reset_callback_) {
+        reset_callback_();
+    }
+    close();
 }
 
 void FilamentCatalogPickerOverlay::before_show() {
