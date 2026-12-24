@@ -173,7 +173,7 @@ void MakerSettingsSection::start(std::size_t index, bool on) {
     spdlog::info("[MakerSettings] {} -> {}", setting.action.id, on);
     // fast(), which has four workers: one change runs at a time, so it holds one of them for
     // a few seconds. slow() has a single worker, and behind an upload the switch would
-    // stay grey for minutes.
+    // stay gray for minutes.
     helix::http::HttpExecutor::fast().submit([this, tok = lifetime_.token(), index, on,
                                               apply = setting.apply, read = setting.read]() {
         const std::string failure = apply(on, [](const std::string& line) {
