@@ -653,8 +653,10 @@ class AmsBackend : public AmsCapabilityHost {
     /// one hands the fault to a dialog, and a backend whose own dialog or
     /// recovery panel owns it answers nullopt there. Nullopt when nothing is
     /// failed at this moment; a backend with no live report of its own keeps
-    /// the default.
-    [[nodiscard]] virtual std::optional<std::string> live_fault_text() const {
+    /// the default. @p tools_used are the print's tools (empty: unknown); a
+    /// failure on a head it does not use is not its question.
+    [[nodiscard]] virtual std::optional<std::string>
+    live_fault_text(const std::set<int>& /*tools_used*/) const {
         return std::nullopt;
     }
 

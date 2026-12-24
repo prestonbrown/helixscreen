@@ -685,7 +685,7 @@ TEST_CASE("gate filament_fault: a fault that stands asks, and only the answer st
           "[print-start][gate-pipeline][filament_fault]") {
     struct FaultBackend : AmsBackendMock {
         FaultBackend() : AmsBackendMock(4) {}
-        std::optional<std::string> live_fault_text() const override {
+        std::optional<std::string> live_fault_text(const std::set<int>&) const override {
             return fault ? std::optional<std::string>("lane 2 jammed") : std::nullopt;
         }
         bool fault = false;

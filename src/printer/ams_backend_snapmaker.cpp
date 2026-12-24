@@ -2403,12 +2403,7 @@ void AmsBackendSnapmaker::apply_channel_outcome_locked(int i, const std::string&
     // is terminal, so the same empty-lane guard applies to it as to the no_filament token).
     const bool has_error_token = error != "ok" && !error.empty() && error != "none";
     if (has_error_token || op_info.is_fail) {
-        const auto* slot = system_info_.units[0].get_slot(i);
-        const bool lane_empty = slot == nullptr || !slot->is_present();
-        const bool active_lane = system_info_.current_slot == i || system_info_.current_tool == i;
-        const bool op_in_progress =
-            op_info.action == AmsAction::LOADING || op_info.action == AmsAction::UNLOADING;
-        if (lane_empty && !op_in_progress && !active_lane) {
+        if (!lane_counts_for_fault_locked(i, op_info.action)) {
             spdlog::debug("[AmsBackendSnapmaker] ignoring error (token='{}' state='{}') "
                           "on idle empty lane {} (not operating, not active)",
                           error, op_state, i);
@@ -2469,6 +2464,34 @@ void AmsBackendSnapmaker::apply_channel_outcome_locked(int i, const std::string&
         // settled_outcome above. The latch already handled
         // the resting states' clears.
     }
+}
+
+bool AmsBackendSnapmaker::lane_counts_for_fault_locked(int i, AmsAction op_action) const {
+    const auto* slot = system_info_.units.empty() ? nullptr : system_info_.units[0].get_slot(i);
+    const bool lane_empty = slot == nullptr || !slot->is_present();
+    const bool active_lane = system_info_.current_slot == i || system_info_.current_tool == i;
+    const bool op_in_progress =
+        op_action == AmsAction::LOADING || op_action == AmsAction::UNLOADING;
+    return !lane_empty || op_in_progress || active_lane;
+}
+
+std::optional<std::string>
+AmsBackendSnapmaker::live_fault_text(const std::set<int>& tools_used) const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    for (int i = 0; i < kNumTools; ++i) {
+        const ChannelSnapshot& snap = channel_snapshots_[i];
+        // A failed state can stay until the next load or unload, so a head the
+        // print does not use, or one no automatic feeder serves, says nothing.
+        if ((!tools_used.empty() && !tools_used.count(i)) || !feeder_serves_head(snap) ||
+            loads_by_hand_locked(i) || head_is_upstream_fed_locked(i) ||
+            !feed_failure_reported(snap) ||
+            !lane_counts_for_fault_locked(i, classify_channel_state(snap.state).action)) {
+            continue;
+        }
+        return channel_fault_detail(channel_error_is_fault(snap.error), snap.error, snap.state,
+                                    helix::lane_noun_for(*this, i), i);
+    }
+    return std::nullopt;
 }
 
 void AmsBackendSnapmaker::advance_batch_locked(int i, const std::string& op_state,
@@ -3978,27 +4001,6 @@ AmsBackendSnapmaker::classify_coded_fault(const std::string& raw_line,
 // that still holds whatever paused the print, typically a runout. The generic
 // classifier would see an uncoded `!!` on a paused printer and offer Resume,
 // which this fault refuses again, redisplaying the same modal indefinitely.
-std::optional<std::string> AmsBackendSnapmaker::live_fault_text() const {
-    std::lock_guard<std::mutex> lock(mutex_);
-    for (int i = 0; i < kNumTools; ++i) {
-        const ChannelSnapshot& snap = channel_snapshots_[i];
-        if (!feed_failure_reported(snap)) {
-            continue;
-        }
-        const auto* slot = system_info_.units.empty() ? nullptr : system_info_.units[0].get_slot(i);
-        const bool lane_empty = slot == nullptr || !slot->is_present();
-        const bool active_lane = system_info_.current_slot == i || system_info_.current_tool == i;
-        const auto action = classify_channel_state(snap.state).action;
-        const bool op_in_progress = action == AmsAction::LOADING || action == AmsAction::UNLOADING;
-        if (lane_empty && !op_in_progress && !active_lane) {
-            continue;
-        }
-        return channel_fault_detail(channel_error_is_fault(snap.error), snap.error, snap.state,
-                                    helix::lane_noun_for(*this, i), i);
-    }
-    return std::nullopt;
-}
-
 std::optional<helix::ErrorEvent>
 AmsBackendSnapmaker::classify_error(const std::string& raw_line,
                                     const helix::ClassifyContext& ctx) const {
