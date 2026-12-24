@@ -213,6 +213,7 @@ const std::vector<Provider>& providers() {
 
 Host current_host() {
     Host host;
+#ifdef HELIX_ENABLE_MOCKS
     if (const std::string mocked = get_runtime_config()->mock_maker_host(); !mocked.empty()) {
         host.simulated = true;
         for (int i = 0; i < board::kBoardCount; ++i) {
@@ -223,6 +224,7 @@ Host current_host() {
         }
         return host;
     }
+#endif
     host.board = board::current();
     host.install_root = app_get_install_root();
     return host;
