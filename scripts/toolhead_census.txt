@@ -106,6 +106,7 @@
 -   ui_xml/components/dryer_spool_row.xml
 # A strip row picks which printed strip the First-Layer Coach judges; nothing is sent.
 -   ui_xml/components/first_layer_strip_map.xml
+-   ui_xml/camera_settings_overlay.xml
 -   ui_xml/dryer_spool_place_menu.xml
 -   ui_xml/ams_loading_error_modal.xml
 -   ui_xml/ams_overview_panel.xml
@@ -166,7 +167,6 @@
 -   ui_xml/components/bed_mesh_profiles_card.xml
 -   ui_xml/components/buffer_status_modal.xml
 -   ui_xml/components/calib_tile.xml
--   ui_xml/components/camera_config_modal.xml
 -   ui_xml/components/camera_fullscreen.xml
 -   ui_xml/components/capability_chip.xml
 -   ui_xml/components/carousel_arrow.xml

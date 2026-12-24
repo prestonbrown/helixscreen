@@ -53,6 +53,13 @@ children; `ui_carousel_add_item` is for a page per data item.
 
 Genuinely un-declarative site? Annotate it: `// DECLARATIVE_OK: <reason>`.
 
+## Dialog or panel
+
+A dialog is only for a confirmation or a one-word answer, with maybe an option or two. Settings,
+lists and forms are slide-in panels (`OverlayBase`) on every screen size. Gated by the
+`dialog-content` rule of `scripts/check_xml_rules.py`; the rule and its pattern are
+`docs/devel/MODAL_SYSTEM.md` § "Dialog or panel".
+
 ## Reuse before you build
 
 **A new component is the last resort, not the first move.** Before writing one, search

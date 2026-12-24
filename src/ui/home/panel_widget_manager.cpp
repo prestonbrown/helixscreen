@@ -1755,6 +1755,7 @@ PanelWidgetManager::swap_gated_tiles(const std::string& panel_id, lv_obj_t* cont
         lv_obj_t* tile;
         TileCell cell;
         uint32_t index;
+        bool now_gated;
     };
     std::vector<Target> targets;
     const auto& entries = get_widget_config(panel_id).page_entries(page_index);
@@ -1788,7 +1789,7 @@ PanelWidgetManager::swap_gated_tiles(const std::string& panel_id, lv_obj_t* cont
                                     lv_obj_get_style_grid_cell_row_pos(tile, LV_PART_MAIN),
                                     lv_obj_get_style_grid_cell_column_span(tile, LV_PART_MAIN),
                                     lv_obj_get_style_grid_cell_row_span(tile, LV_PART_MAIN)},
-                           static_cast<uint32_t>(lv_obj_get_index(tile))});
+                           static_cast<uint32_t>(lv_obj_get_index(tile)), flip.now_gated});
     }
 
     const CellMetrics metrics =
@@ -1799,14 +1800,17 @@ PanelWidgetManager::swap_gated_tiles(const std::string& panel_id, lv_obj_t* cont
     for (auto& t : targets) {
         auto inst = std::find_if(widgets.begin(), widgets.end(),
                                  [&t](const auto& w) { return w && t.entry->id == w->id(); });
+        WidgetReuseMap reuse;
         if (inst != widgets.end()) {
             (*inst)->detach_tile();
+            if (!t.now_gated && (*inst)->supports_reuse()) {
+                reuse[t.entry->id] = std::move(*inst);
+            }
             widgets.erase(inst);
         }
         helix::ui::safe_delete_deferred(t.tile);
 
-        WidgetReuseMap no_reuse;
-        auto slot = resolve_slot(panel_id, *t.entry, no_reuse);
+        auto slot = resolve_slot(panel_id, *t.entry, reuse);
         if (!slot) {
             continue;
         }
@@ -2386,6 +2390,13 @@ void PanelWidgetManager::on_container_delete(lv_event_t* e) {
     }
     auto* container = static_cast<lv_obj_t*>(lv_event_get_current_target(e));
     PanelWidgetManager::instance().grid_descriptors_.erase(container);
+}
+
+void PanelWidgetManager::save_widget_config(const std::string& panel_id,
+                                            const std::string& widget_id,
+                                            const nlohmann::json& config) {
+    get_widget_config(panel_id).set_widget_config(widget_id, config);
+    ++widget_config_saves_;
 }
 
 PanelWidgetConfig& PanelWidgetManager::get_widget_config(const std::string& panel_id) {

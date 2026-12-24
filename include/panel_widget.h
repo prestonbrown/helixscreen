@@ -12,6 +12,9 @@
 #include <string>
 #include <vector>
 
+// NAMESPACE_OK: names the global view base, include/overlay_base.h
+class OverlayBase;
+
 namespace helix {
 
 class TileSizing;
@@ -198,6 +201,18 @@ class PanelWidget {
     /// config modals, etc.
     virtual bool on_edit_configure() {
         return false;
+    }
+
+    /// This tile's settings panel, ready to edit this copy, or nullptr for a tile
+    /// configured by on_edit_configure() instead. GridEditMode shows it and keeps
+    /// the edit session and its selection until the panel closes, however that
+    /// happens. The panel saves each change as it is made
+    /// (PanelWidgetManager::save_widget_config). As the home screen comes back the
+    /// tile is re-created from the saved config, so a tile owes it nothing more than
+    /// set_config() before attach() asks of it anyway, and the panel must not keep a pointer to the
+    /// tile.
+    virtual OverlayBase* edit_settings_overlay() {
+        return nullptr;
     }
 
     /// This copy's id as the layout stores it: the registry id for the first

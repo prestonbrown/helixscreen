@@ -40,6 +40,7 @@
 #include "../test_helpers/grid_edit_mode_test_access.h"
 #include "../test_helpers/home_panel_test_access.h"
 #include "../test_helpers/log_capture.h"
+#include "../test_helpers/navigation_manager_test_access.h"
 #include "../test_helpers/scoped_animations_enabled.h"
 #include "../test_helpers/scoped_config_write_counter.h"
 #include "../test_helpers/scoped_pointer_indev.h"
@@ -59,6 +60,7 @@
 #include "indev/lv_indev_private.h" // LV_INDEV_VECT_HIST_SIZE: no public accessor
 #include "lvgl_test_fixture.h"
 #include "misc/lv_event_private.h" // lv_event_dsc_t::filter: no public accessor
+#include "overlay_base.h"
 #include "panel_widget.h"
 #include "panel_widget_config.h"
 #include "panel_widget_manager.h"
@@ -202,6 +204,27 @@ class ConfigurableTestWidget : public helix::PanelWidget {
     int configure_calls = 0;
 };
 
+/// A tile's settings panel: a plain overlay that saves the tile's config through
+/// the manager, as a panel does for each change.
+class StandInSettingsOverlay : public OverlayBase {
+  public:
+    const char* get_name() const override {
+        return "Stand-in settings";
+    }
+    lv_obj_t* create(lv_obj_t* parent) override {
+        overlay_root_ = lv_obj_create(parent);
+        lv_obj_set_hidden(overlay_root_, true);
+        return overlay_root_;
+    }
+    bool keep_tree_when_closed() const override {
+        return false;
+    }
+    static void save(int value) {
+        helix::PanelWidgetManager::instance().save_widget_config("home", "temperature",
+                                                                 {{"set", value}});
+    }
+};
+
 /// The real widget catalog, for a case in which edit mode opens it: its XML
 /// components, and navigation seeded with root panels, since opening the
 /// catalog pushes an overlay. Closes a catalog left open, then releases
@@ -275,10 +298,21 @@ constexpr const char* kFocusControl = "focus_control";
 class StandInWidget : public helix::PanelWidget {
   public:
     StandInWidget(std::string id, const char* component) : PanelWidget(id), component_(component) {}
-    void attach(lv_obj_t* /*widget_obj*/, lv_obj_t* /*parent_screen*/) override {}
+    void attach(lv_obj_t* /*widget_obj*/, lv_obj_t* /*parent_screen*/) override {
+        attached_config = last_config;
+    }
     void detach() override {}
     void on_edit_mode_exited() override {
         ++edit_mode_exits;
+    }
+    void set_config(const nlohmann::json& config) override {
+        last_config = config;
+    }
+    bool has_edit_configure() const override {
+        return settings != nullptr;
+    }
+    OverlayBase* edit_settings_overlay() override {
+        return settings;
     }
     void on_size_changed(int colspan, int rowspan, int /*width_px*/, int /*height_px*/) override {
         last_colspan = colspan;
@@ -288,6 +322,11 @@ class StandInWidget : public helix::PanelWidget {
     /// The span the last on_size_changed() carried.
     int last_colspan = 0;
     int last_rowspan = 0;
+    /// The config the last set_config() carried, and the one the tile was last built with.
+    nlohmann::json last_config;
+    nlohmann::json attached_config;
+    /// The settings panel its gear opens, if any.
+    OverlayBase* settings = nullptr;
     /// Times on_edit_mode_exited() ran.
     int edit_mode_exits = 0;
     std::string get_component_name() const override {
@@ -2822,6 +2861,59 @@ TEST_CASE_METHOD(EditHomeFixture,
     CHECK(grid().selected_widget() == widget);
     CHECK(config().is_placed("temperature"));
     lv_obj_set_user_data(widget, nullptr);
+}
+
+TEST_CASE_METHOD(EditHomeFixture,
+                 "a tile's settings panel comes back to the same tile, still being arranged",
+                 "[edit-callout][grid_edit][home]") {
+    build_home(2, 2);
+    ScopedWidgetCatalog seeded_navigation;
+    auto& nav = NavigationManager::instance();
+    nav.register_panel_instance(PanelId::Home, &panel());
+    StandInSettingsOverlay settings;
+    helix::ScopeExit unregister([&] { nav.register_panel_instance(PanelId::Home, nullptr); });
+    nav.activate_initial_panel();
+    const auto tile = [this]() {
+        return static_cast<StandInWidget*>(lv_obj_get_user_data(widget_on(0, "temperature")));
+    };
+    tile()->settings = &settings;
+    enter_edit_mode();
+    open_callout_by_taps("temperature");
+    tap_callout_row("tile_callout_configure");
+    ScopedWidgetCatalog::settle_queue();
+    REQUIRE(settings.is_visible());
+    REQUIRE(grid().is_active());
+    settings.save(7);
+
+    SECTION("back returns to arranging, the tile selected") {
+        nav.go_back();
+        settle();
+        CHECK(grid().is_active());
+        CHECK_FALSE(grid().is_overlay_open());
+        CHECK(grid().selected_widget() == widget_on(0, "temperature"));
+    }
+    SECTION("leaving for another panel ends the session, open or still sliding out") {
+        const bool closing = GENERATE(false, true);
+        CAPTURE(closing);
+        helix::ui::ScopedAnimationsEnabled animations(closing);
+        if (closing) {
+            nav.go_back();
+            ScopedWidgetCatalog::settle_queue();
+            REQUIRE(grid().is_active());
+        }
+        NavigationManagerTestAccess::switch_to_panel(nav, PanelId::Settings);
+        ScopedWidgetCatalog::settle_queue();
+        CHECK_FALSE(grid().is_active());
+        NavigationManagerTestAccess::switch_to_panel(nav, PanelId::Home);
+        settle();
+    }
+    SECTION("leaving edit mode closes the panel") {
+        panel().exit_grid_edit_mode();
+        settle();
+    }
+    CHECK_FALSE(settings.is_visible());
+    CHECK(tile()->attached_config.value("set", 0) == 7); // built again from what was saved
+    CHECK(config().get_widget_config("temperature").value("set", 0) == 7);
 }
 
 TEST_CASE_METHOD(EditHomeFixture, "the callout closes without acting when the session moves on",

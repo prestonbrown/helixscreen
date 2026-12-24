@@ -28,7 +28,6 @@
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/print_control_buttons_test_access.h"
 #include "app_globals.h"
-#include "camera_config_modal.h"
 #include "core/update_queue.h"
 #include "favorite_macro_config_modal.h"
 #include "lvgl/src/misc/lv_event_private.h"
@@ -282,26 +281,3 @@ TEST_CASE_METHOD(FromEventFixture, "ToolheadPresetConfigModal: a list row saves 
     lv_obj_send_event(row, LV_EVENT_CLICKED, nullptr);
     CHECK(saved[0].kind == ToolheadPresetSlot::Kind::Position);
 }
-
-#if HELIX_HAS_CAMERA
-TEST_CASE_METHOD(FromEventFixture, "CameraConfigModal: a rotation button sets its own modal",
-                 "[modal][camera][from_event]") {
-    using namespace helix;
-    init_widget_registrations();
-    int a_rotation = -1;
-    int b_rotation = -1;
-    auto saved_to = [](int& out) {
-        return [&out](const nlohmann::json& config) { out = config.value("rotation", 0); };
-    };
-    CameraConfigModal a("w", "home", saved_to(a_rotation));
-    REQUIRE(a.show(test_screen()));
-    CameraConfigModal b("w", "home", saved_to(b_rotation));
-    REQUIRE(b.show(test_screen()));
-
-    lv_obj_send_event(named(a.dialog(), "btn_rot_90"), LV_EVENT_CLICKED, nullptr);
-    lv_obj_send_event(named(a.dialog(), "btn_primary"), LV_EVENT_CLICKED, nullptr);
-    lv_obj_send_event(named(b.dialog(), "btn_primary"), LV_EVENT_CLICKED, nullptr);
-    CHECK(a_rotation == 90);
-    CHECK(b_rotation == 0);
-}
-#endif

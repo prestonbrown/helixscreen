@@ -66,13 +66,13 @@ When the widget is only one column wide, it shows an icon and does not stream. M
 
 ## Rotation & Flip
 
-To correct a camera that is mounted upside down or mirrored, enter edit mode on the home screen, open the Camera widget's menu and tap **Configure**. The **Camera** dialog has:
+To correct a camera that is mounted upside down or mirrored, enter edit mode on the home screen, open the Camera widget's menu and tap **Configure**. The **Camera** panel shows the live picture next to its settings:
 
 - **Source:** which camera to show (see above)
 - **Rotation:** 0°, 90°, 180° or 270°
 - **Flip:** **Horizontal** and **Vertical**, either or both
 
-Tap **Save** to apply or **Cancel** to discard. The settings belong to that one widget and to the fullscreen view you open from it, and they survive restarts. The viewer under **Settings > Devices > Camera**, **More > Camera** on the print screen and the camera preview on the print screen always show the raw image, so a camera that is mounted upside down still looks upside down there.
+Every change shows in the picture and is saved right away. Tap the back arrow to return to arranging the home screen. The settings belong to that one widget and to the fullscreen view you open from it, and they survive restarts. The viewer under **Settings > Devices > Camera**, **More > Camera** on the print screen and the camera preview on the print screen always show the raw image, so a camera that is mounted upside down still looks upside down there.
 
 ---
 
@@ -82,7 +82,7 @@ HelixScreen limits the camera to keep the screen responsive:
 
 - The stream runs at the frame rate set for the webcam in Moonraker, or 15 frames per second when none is set.
 - While another screen covers the widget, the stream pauses and resumes when you return.
-- In home-screen edit mode the frame rate drops to 2 so editing stays smooth.
+- In home-screen edit mode the frame rate drops to 2 so editing stays smooth. The **Camera** settings panel shows the picture at the normal rate.
 - When the display goes to sleep, the stream stops and restarts on wake.
 
 ---

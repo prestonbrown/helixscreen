@@ -71,16 +71,62 @@ A change beneath an open modal that navigation does not cover calls it directly.
 
 ## When to Use What
 
+### Dialog or panel
+
+**A dialog is for a confirmation or a one-word answer, with maybe an option or two.
+Everything else is a slide-in panel, on every screen size.** On a 480x320 screen a dialog
+leaves about 336x170 pixels for its content, so anything longer hides part of itself below
+the edge.
+
 | Mechanism | Use Case | Examples |
 |-----------|----------|---------|
-| **Modal** | Blocking user decision, confirmation, form input | Print cancel, Z-offset save, WiFi password, AMS edit |
-| **Overlay** | Full-screen or near-full-screen secondary UI | Network settings, print tune, theme editor |
+| **Dialog** (`Modal`) | A confirmation, or one value to enter | Print cancel, Z-offset save, rename, WiFi password |
+| **Slide-in panel** (`OverlayBase`) | Settings, a list to pick from, a form, anything with a picture | Camera settings, network settings, print tune |
 | **Panel** | Main navigation content | Home, controls, settings, print select |
 
-**Rules of thumb:**
-- If the user must respond before continuing, use a **Modal**
-- If it replaces the current screen but can be "backed out" of, use an **Overlay** (`NavigationManager::instance().push_overlay()`)
-- If it's a primary navigation destination, use a **Panel**
+- Settings in a slide-in panel apply right away, with no Save or Cancel. A form that composes
+  one thing (a new filament, a spool) keeps its Save button.
+- Never answer "it does not fit" by letting a dialog scroll: that is the sign it is a panel.
+- The `dialog-content` rule of `scripts/check_xml_rules.py` refuses a new dialog that holds a
+  list, a scroll area of its own, more than one text field or more than two settings. Dialogs
+  older than the rule are named in `scripts/dialog_content_baseline.txt`, which only shrinks:
+  convert one, delete its line. A deliberate exception says `DIALOG_OK: <reason>` in the file.
+
+### A home tile's settings panel
+
+`CameraSettingsOverlay` (`src/ui/home/camera_settings_overlay.cpp`, `ui_xml/camera_settings_overlay.xml`)
+is the pattern for a tile's settings, opened by the gear while the user arranges the home screen:
+
+- The tile returns the overlay from `PanelWidget::edit_settings_overlay()` in place of
+  `on_edit_configure()`. `GridEditMode` shows it and holds the edit session, its page and the
+  selected tile until the home screen is back in front. Leaving for another screen ends the
+  session as it always does.
+- The overlay saves each change as it is made
+  (`PanelWidgetManager::save_widget_config()`), so no way out can lose one. It knows the tile
+  by its ids only: the tile is rebuilt when the panel closes, and may be gone before.
+- `HomePanel::on_activate()` hands the tile the saved config and builds it again on the next
+  tick (`HomePanel::recreate_tile()`), so a tile needs no code of its own to show a change.
+
+### How to convert the next one
+
+1. Write the overlay: an `OverlayBase` subclass with `xml_component()`, a view extending
+   `overlay_panel`, and `edit(panel_id, widget_id)` (or the thing being edited) called before
+   `show()`. Load the values in `before_show()`, which runs on every open. The tree may be kept
+   between opens, so nothing per-open belongs in `create()`.
+2. Build it from what exists: `setting_*_row`, `choice_button`, `picker_option_row`. Rows a
+   finger picks are `#touch_target_min` high where the screen has the room.
+3. Save in the callback of each control. No Save or Cancel, unless the form composes one new
+   thing.
+4. For a home tile, override `edit_settings_overlay()` and `has_edit_configure()`, and drop
+   `on_edit_configure()`. Anything else opens the overlay with `show()`.
+5. Anything the panel runs (a camera, polling, a timer) stops in `on_deactivating()`, which also
+   runs when another screen covers the panel or the display sleeps, and starts again in
+   `on_activate()`. A print can start while the panel is open.
+6. Measure with `ctl geom` at 480x272, 480x320, 800x480, 1024x600 and one portrait size: no
+   scrolling with ordinary content, and no control that moves under the finger.
+7. Delete the dialog's class and XML, its line in `scripts/dialog_content_baseline.txt`, and its
+   rows in `scripts/toolhead_census.txt`, `scripts/esp32_xml_exempt_screens.txt` and
+   `app_srcs.txt`. Move its tests to the panel.
 
 ---
 
@@ -606,8 +652,9 @@ lists the measured chrome per breakpoint).
 - `dialog_frame` is the `#dialog_content_max` shape: its body is the scroll area, capped at
   that token, and its footer holds the one button row. Content in the body is correct by
   construction.
-- Prefer moving content INSIDE the scroll container over pinning it - then
-  `#dialog_content_max` is correct by construction.
+- The scroll area is for a long message (a fault text, a shutdown reason), and pinning a block
+  below it is the exception. Content that needs scrolling to fit is a panel, not a dialog
+  ([Dialog or panel](#dialog-or-panel)).
 - Never raise a card above 85% to fit extra chrome (#1277). The
   chrome-budget lint rule (`modal-chrome-budget` in `scripts/check_xml_rules.py`) flags
   both the raised cap and an unbudgeted block below a scroll area. It counts the container a
