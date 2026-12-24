@@ -5679,6 +5679,7 @@ translations:
   Tab: 'Tab'
   Tag Parts: Repérer les éléments
   Take the PEI sheet off the heated bed, then tap Next. The toolheads probe the bare bed.: Retirez la plaque PEI du plateau chauffant, puis appuyez sur Suivant. Les têtes d'outil palpent le plateau nu.
+  Take the build plate off first: 'Retirez d''abord la plaque d''impression du plateau'
   Take the build plate off when the printer asks, then continue.: 'Retirez la plaque d''impression quand l''imprimante le demande, puis continuez.'
   Takes 3-5 min. Do not interrupt.: Prend 3-5 min. Ne pas interrompre.
   Tangle prevention active: Anti-nœud actif
@@ -7251,6 +7252,7 @@ translations:
   'bed: distance unknown': "plateau : distance inconnue"
   'bed: distance unknown until the paper drags': "plateau : distance inconnue jusqu'à ce que le papier frotte"
   buffer|Neutral: Centré
+  build plate off: 'sans plaque d''impression'
   bulge: "renflement"
   busy: 'occupé'
   by: 'par'

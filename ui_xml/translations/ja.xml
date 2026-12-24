@@ -5518,6 +5518,7 @@
   <translation tag="Tab" ja="Tab"/>
   <translation tag="Tag Parts" ja="部位をタグ付け"/>
   <translation tag="Take the PEI sheet off the heated bed, then tap Next. The toolheads probe the bare bed." ja="PEIシートを加熱ベッドから外し、「次へ」をタップしてください。ツールヘッドはベッド面を直接計測します。"/>
+  <translation tag="Take the build plate off first" ja="先にビルドプレートをベッドから外す"/>
   <translation tag="Take the build plate off when the printer asks, then continue." ja="プリンターの指示でビルドプレートを外してから、続行してください。"/>
   <translation tag="Takes 3-5 min. Do not interrupt." ja="3〜5分かかります。中断しないでください。"/>
   <translation tag="Tangle prevention active" ja="絡み防止 動作中"/>
@@ -7030,6 +7031,7 @@
   <translation tag="bed: distance unknown" ja="ベッド：距離不明"/>
   <translation tag="bed: distance unknown until the paper drags" ja="ベッド：紙が引っかかるまで距離不明"/>
   <translation tag="buffer|Neutral" ja="中央"/>
+  <translation tag="build plate off" ja="ビルドプレートなし"/>
   <translation tag="bulge" ja="膨らみ"/>
   <translation tag="busy" ja="ビジー状態"/>
   <translation tag="by" ja="作成者:"/>

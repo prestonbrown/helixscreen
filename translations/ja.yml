@@ -5675,6 +5675,7 @@ translations:
   Tab: 'Tab'
   Tag Parts: 部位をタグ付け
   Take the PEI sheet off the heated bed, then tap Next. The toolheads probe the bare bed.: PEIシートを加熱ベッドから外し、「次へ」をタップしてください。ツールヘッドはベッド面を直接計測します。
+  Take the build plate off first: '先にビルドプレートをベッドから外す'
   Take the build plate off when the printer asks, then continue.: 'プリンターの指示でビルドプレートを外してから、続行してください。'
   Takes 3-5 min. Do not interrupt.: 3〜5分かかります。中断しないでください。
   Tangle prevention active: 絡み防止 動作中
@@ -7251,6 +7252,7 @@ translations:
   'bed: distance unknown': "ベッド：距離不明"
   'bed: distance unknown until the paper drags': "ベッド：紙が引っかかるまで距離不明"
   buffer|Neutral: 中央
+  build plate off: 'ビルドプレートなし'
   bulge: "膨らみ"
   busy: 'ビジー状態'
   by: '作成者:'

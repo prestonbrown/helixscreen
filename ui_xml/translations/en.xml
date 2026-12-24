@@ -5518,6 +5518,7 @@
   <translation tag="Tab" en="Tab"/>
   <translation tag="Tag Parts" en="Tag Parts"/>
   <translation tag="Take the PEI sheet off the heated bed, then tap Next. The toolheads probe the bare bed." en="Take the PEI sheet off the heated bed, then tap Next. The toolheads probe the bare bed."/>
+  <translation tag="Take the build plate off first" en="Take the build plate off first"/>
   <translation tag="Take the build plate off when the printer asks, then continue." en="Take the build plate off when the printer asks, then continue."/>
   <translation tag="Takes 3-5 min. Do not interrupt." en="Takes 3-5 min. Do not interrupt."/>
   <translation tag="Tangle prevention active" en="Tangle prevention active"/>
@@ -7030,6 +7031,7 @@
   <translation tag="bed: distance unknown" en="bed: distance unknown"/>
   <translation tag="bed: distance unknown until the paper drags" en="bed: distance unknown until the paper drags"/>
   <translation tag="buffer|Neutral" en="buffer|Neutral"/>
+  <translation tag="build plate off" en="build plate off"/>
   <translation tag="bulge" en="bulge"/>
   <translation tag="busy" en="busy"/>
   <translation tag="by" en="by"/>

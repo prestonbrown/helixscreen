@@ -5675,6 +5675,7 @@ translations:
   Tab: 'Tab'
   Tag Parts: Bauteile markieren
   Take the PEI sheet off the heated bed, then tap Next. The toolheads probe the bare bed.: Nimm die PEI-Platte vom Heizbett und tippe dann auf Weiter. Die Werkzeugköpfe tasten das blanke Bett ab.
+  Take the build plate off first: 'Zuerst die Druckplatte vom Bett nehmen'
   Take the build plate off when the printer asks, then continue.: 'Druckplatte abnehmen, wenn der Drucker dazu auffordert, dann weitermachen.'
   Takes 3-5 min. Do not interrupt.: Dauert 3-5 Min. Nicht unterbrechen.
   Tangle prevention active: Verwicklungsschutz aktiv
@@ -7251,6 +7252,7 @@ translations:
   'bed: distance unknown': "Heizbett: Abstand unbekannt"
   'bed: distance unknown until the paper drags': "Heizbett: Abstand unbekannt, bis das Papier schleift"
   buffer|Neutral: Mittelstellung
+  build plate off: 'Druckplatte ab'
   bulge: "Wulst"
   busy: 'belegt'
   by: 'von'

@@ -5518,6 +5518,7 @@
   <translation tag="Tab" ko="탭"/>
   <translation tag="Tag Parts" ko="파트 태그 지정"/>
   <translation tag="Take the PEI sheet off the heated bed, then tap Next. The toolheads probe the bare bed." ko="히팅 베드에서 PEI 시트를 제거한 후 다음을 누르세요. 툴헤드가 베드 표면을 직접 프로빙합니다."/>
+  <translation tag="Take the build plate off first" ko="먼저 빌드 플레이트를 베드에서 제거하세요"/>
   <translation tag="Take the build plate off when the printer asks, then continue." ko="프린터 안내가 표시되면 빌드 플레이트를 제거한 후 계속 진행하세요."/>
   <translation tag="Takes 3-5 min. Do not interrupt." ko="약 3~5분 소요됩니다. 중간에 중단하지 마세요."/>
   <translation tag="Tangle prevention active" ko="엉킴 방지 활성"/>
@@ -7030,6 +7031,7 @@
   <translation tag="bed: distance unknown" ko="베드: 거리 알 수 없음"/>
   <translation tag="bed: distance unknown until the paper drags" ko="베드: 종이에 마찰이 느껴질 때까지 거리 알 수 없음"/>
   <translation tag="buffer|Neutral" ko="buffer|중립"/>
+  <translation tag="build plate off" ko="빌드 플레이트 제거"/>
   <translation tag="bulge" ko="부풀어 오름"/>
   <translation tag="busy" ko="사용 중"/>
   <translation tag="by" ko="제작:"/>

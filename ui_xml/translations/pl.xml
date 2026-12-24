@@ -5590,6 +5590,7 @@
   <translation tag="Tab" pl="Karta"/>
   <translation tag="Tag Parts" pl="Oznacz części"/>
   <translation tag="Take the PEI sheet off the heated bed, then tap Next. The toolheads probe the bare bed." pl="Zdejmij płytę PEI z podgrzewanego stołu, potem dotknij Dalej. Głowice zmierzą goły stół."/>
+  <translation tag="Take the build plate off first" pl="Najpierw zdejmij płytę roboczą ze stołu"/>
   <translation tag="Take the build plate off when the printer asks, then continue." pl="Zdejmij płytę roboczą, gdy drukarka o to poprosi, potem kontynuuj."/>
   <translation tag="Takes 3-5 min. Do not interrupt." pl="Trwa 3–5 min. Nie przerywaj."/>
   <translation tag="Tangle prevention active" pl="Zapobieganie splątaniu aktywne"/>
@@ -7102,6 +7103,7 @@
   <translation tag="bed: distance unknown" pl="stół: odległość nieznana"/>
   <translation tag="bed: distance unknown until the paper drags" pl="stół: odległość nieznana, dopóki kartka nie zacznie ocierać"/>
   <translation tag="buffer|Neutral" pl="Neutralny"/>
+  <translation tag="build plate off" pl="bez płyty roboczej"/>
   <translation tag="bulge" pl="wybrzuszenie"/>
   <translation tag="busy" pl="zajęty"/>
   <translation tag="by" pl="autor:"/>

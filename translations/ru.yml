@@ -5675,6 +5675,7 @@ translations:
   Tab: 'Tab'
   Tag Parts: Отметить узлы
   Take the PEI sheet off the heated bed, then tap Next. The toolheads probe the bare bed.: Снимите лист PEI с подогреваемого стола и нажмите «Далее». Головки измеряют по голому столу.
+  Take the build plate off first: 'Сначала снимите печатную пластину со стола'
   Take the build plate off when the printer asks, then continue.: 'Снимите печатную пластину, когда принтер попросит, затем продолжите.'
   Takes 3-5 min. Do not interrupt.: Занимает 3-5 мин. Не прерывайте.
   Tangle prevention active: Защита от спутывания активна
@@ -7251,6 +7252,7 @@ translations:
   'bed: distance unknown': "стол: расстояние неизвестно"
   'bed: distance unknown until the paper drags': "стол: расстояние неизвестно, пока бумага не зацепится"
   buffer|Neutral: Нейтрален
+  build plate off: 'без печатной пластины'
   bulge: "вздутие"
   busy: 'занят'
   by: 'автор:'

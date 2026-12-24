@@ -5518,6 +5518,7 @@
   <translation tag="Tab" es="Tab"/>
   <translation tag="Tag Parts" es="Marcar Componentes"/>
   <translation tag="Take the PEI sheet off the heated bed, then tap Next. The toolheads probe the bare bed." es="Retira la lámina PEI de la cama caliente y pulsa Siguiente. Los cabezales miden sobre la cama desnuda."/>
+  <translation tag="Take the build plate off first" es="Primero retira la placa de impresión de la cama"/>
   <translation tag="Take the build plate off when the printer asks, then continue." es="Retira la placa de impresión cuando la impresora lo pida y continúa."/>
   <translation tag="Takes 3-5 min. Do not interrupt." es="Tarda 3-5 min. No interrumpa."/>
   <translation tag="Tangle prevention active" es="Prevención de enredos activa"/>
@@ -7030,6 +7031,7 @@
   <translation tag="bed: distance unknown" es="cama: distancia desconocida"/>
   <translation tag="bed: distance unknown until the paper drags" es="cama: distancia desconocida hasta que el papel roce"/>
   <translation tag="buffer|Neutral" es="Centrado"/>
+  <translation tag="build plate off" es="sin placa de impresión"/>
   <translation tag="bulge" es="abultamiento"/>
   <translation tag="busy" es="ocupado"/>
   <translation tag="by" es="de"/>

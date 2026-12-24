@@ -5518,6 +5518,7 @@
   <translation tag="Tab" de="Tab"/>
   <translation tag="Tag Parts" de="Bauteile markieren"/>
   <translation tag="Take the PEI sheet off the heated bed, then tap Next. The toolheads probe the bare bed." de="Nimm die PEI-Platte vom Heizbett und tippe dann auf Weiter. Die Werkzeugköpfe tasten das blanke Bett ab."/>
+  <translation tag="Take the build plate off first" de="Zuerst die Druckplatte vom Bett nehmen"/>
   <translation tag="Take the build plate off when the printer asks, then continue." de="Druckplatte abnehmen, wenn der Drucker dazu auffordert, dann weitermachen."/>
   <translation tag="Takes 3-5 min. Do not interrupt." de="Dauert 3-5 Min. Nicht unterbrechen."/>
   <translation tag="Tangle prevention active" de="Verwicklungsschutz aktiv"/>
@@ -7030,6 +7031,7 @@
   <translation tag="bed: distance unknown" de="Heizbett: Abstand unbekannt"/>
   <translation tag="bed: distance unknown until the paper drags" de="Heizbett: Abstand unbekannt, bis das Papier schleift"/>
   <translation tag="buffer|Neutral" de="Mittelstellung"/>
+  <translation tag="build plate off" de="Druckplatte ab"/>
   <translation tag="bulge" de="Wulst"/>
   <translation tag="busy" de="belegt"/>
   <translation tag="by" de="von"/>

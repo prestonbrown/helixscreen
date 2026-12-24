@@ -5675,6 +5675,7 @@ translations:
   Tab: 'Tab'
   Tag Parts: Contrassegna componenti
   Take the PEI sheet off the heated bed, then tap Next. The toolheads probe the bare bed.: Rimuovi il foglio PEI dal piano riscaldato, poi tocca Avanti. Le testine sondano il piano nudo.
+  Take the build plate off first: 'Prima rimuovi il piano di stampa dal piatto'
   Take the build plate off when the printer asks, then continue.: 'Rimuovi il piano di stampa quando la stampante lo chiede, poi continua.'
   Takes 3-5 min. Do not interrupt.: Richiede 3-5 min. Non interrompere.
   Tangle prevention active: Prevenzione grovigli attiva
@@ -7251,6 +7252,7 @@ translations:
   'bed: distance unknown': "piano: distanza sconosciuta"
   'bed: distance unknown until the paper drags': "piano: distanza sconosciuta finché la carta non striscia"
   buffer|Neutral: Centrato
+  build plate off: 'senza piano di stampa'
   bulge: "rigonfiamento"
   busy: 'occupato'
   by: 'di'
