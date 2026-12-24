@@ -138,6 +138,11 @@ TEST_CASE_METHOD(HelixTestFixture, "Slicer progress: slicer-only update advances
     state.update_from_status(slicer_update);
 
     REQUIRE(lv_subject_get_int(state.print_state().get_print_progress_subject()) == 25);
+
+    // Both at the byte position: M73 lapsed, and its last percent holds.
+    state.update_from_status(
+        {{"virtual_sdcard", {{"progress", 0.4}}}, {"display_status", {{"progress", 0.4}}}});
+    REQUIRE(lv_subject_get_int(state.print_state().get_print_progress_subject()) == 25);
 }
 
 // ============================================================================
@@ -177,6 +182,10 @@ TEST_CASE_METHOD(HelixTestFixture,
     // Start a print
     json printing = {{"print_stats", {{"state", "printing"}}}};
     state.update_from_status(printing);
+
+    // Klipper sends the byte position as display_status until an M73 arrives.
+    state.update_from_status(
+        {{"virtual_sdcard", {{"progress", 0.1}}}, {"display_status", {{"progress", 0.1}}}});
 
     // display_status present but progress stays 0 (no M73 in gcode)
     json status = {{"virtual_sdcard", {{"progress", 0.35}}},
