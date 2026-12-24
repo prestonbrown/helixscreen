@@ -4,7 +4,7 @@
 
 ## External Spool Configuration
 
-If you're not using an AMS or multi-material system, you can tell HelixScreen what filament is loaded by configuring an **external spool**. Tap the spool icon on the Filament panel to set the material, color, and brand. If Spoolman is configured, you can also link to a specific Spoolman spool. To take the spool off again, open it and tap **Clear Spool** below the form. The external spool is saved on the printer, in Moonraker's database, so every screen and slicer connected to the printer sees the same spool, and a change made on one shows on the others within about ten seconds. A spool whose filament carries a tuned pressure advance applies it when it becomes active; see [Pressure advance per filament](filament-tracking.md#pressure-advance-per-filament).
+If you're not using an AMS or multi-material system, you can tell HelixScreen what filament is loaded by configuring an **external spool**. Tap the spool icon on the Filament panel to set the material, color, and brand. If Spoolman is configured, you can also link to a specific Spoolman spool. To take the spool off again, open it and tap **Clear Spool** below the form. The external spool is saved on the printer, in Moonraker's database, so every screen connected to the printer sees the same spool, and a change made on one shows on the others within about ten seconds. Whether OrcaSlicer sees it depends on your filament system: see [Filament Sync with OrcaSlicer](orca-filament-sync.md#which-systems-sync). A spool whose filament carries a tuned pressure advance applies it when it becomes active; see [Pressure advance per filament](filament-tracking.md#pressure-advance-per-filament).
 
 Once configured, the external spool information is used throughout the UI:
 
@@ -149,7 +149,8 @@ A printer with a multi-material system (Happy Hare, AFC, OpenAMS, ACE, a tool ch
 | Topic | Page |
 |-------|------|
 | Slot view, sidebar, load and unload, bypass, the slot menu, the spool editor, Endless Spool, the management screen | [The Filament System Panel](filament-ams-panel.md) |
-| Which slot feeds which tool, for one print or as a standing table; syncing with OrcaSlicer | [Filament Mapping](filament-mapping.md) |
+| Which slot feeds which tool, for one print or as a standing table | [Filament Mapping](filament-mapping.md) |
+| Getting your slots into OrcaSlicer | [Filament Sync with OrcaSlicer](orca-filament-sync.md) |
 | Creality CFS, tags, auto-refill, the external spool | [Creality Filament System](filament-cfs.md) |
 | Snapmaker U1 and MedusaHC | [Snapmaker U1 and MedusaHC](filament-tool-changers.md) |
 | Heated boxes, humidity, drying cycles | [Filament Drying and Humidity](filament-drying.md) |
@@ -203,7 +204,7 @@ Printers whose firmware cannot remap a tool, such as a MedusaHC: see [Printers t
 
 #### Syncing with OrcaSlicer (2.3.2 and later)
 
-How slot edits reach OrcaSlicer: see [Syncing with OrcaSlicer](filament-mapping.md#syncing-with-orcaslicer-232-and-later).
+How slot edits reach OrcaSlicer: see [Filament Sync with OrcaSlicer](orca-filament-sync.md).
 
 #### Toolhead Offset Calibration
 

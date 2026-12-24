@@ -74,7 +74,20 @@ A K2 with no CFS attached shows no slots by design: it is a single-spool printer
 2. **OrcaSlicer older than 2.3.2.** Older releases don't read slot info from the printer at all. Upgrade.
 3. **The slot has no spool info yet.** OrcaSlicer only gets what HelixScreen has. Set the material and color under the slot's **Edit Spool** first.
 
-A material OrcaSlicer has no preset for comes across with its color and temperatures but no preset selected. That's expected; see [Syncing with OrcaSlicer](../guide/filament.md#syncing-with-orcaslicer-232-and-later).
+A material OrcaSlicer has no family for arrives as an empty slot. Choose that filament in OrcaSlicer. See [Filament Sync with OrcaSlicer](../guide/orca-filament-sync.md).
+
+### Orca shows the wrong material after a sync
+
+**Symptoms:**
+- A slot set to ASA on HelixScreen ends up as PLA, or another material, in OrcaSlicer
+- The sync dialog shows the wrong material before you press anything
+
+**Causes and fixes:**
+
+1. **You read the top line of a dialog tile.** It is the project's old material. Press **Synchronize now** and check the filament list afterwards.
+2. **Mapping was selected.** It leaves a filament alone when no slot holds its material. Sync again with **Overwriting**.
+3. **The sync mode is Color only.** Change **Preferences > Filament sync mode** to **Filament & Color**.
+4. **The slot itself is wrong.** Set it on HelixScreen under **Edit Spool**, then sync again. See [Correct a wrong slot](../guide/orca-filament-sync.md#correct-a-wrong-slot).
 
 ### Load or Unload does nothing
 
