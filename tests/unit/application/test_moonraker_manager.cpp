@@ -103,9 +103,8 @@ TEST_CASE("should_start_print_collector arms on a fresh print only",
 // lv_observer_delete() — i.e. any member its class's own shutdown() does not end
 // with reset() (lifetime-token checked) or release() — segfaults during teardown.
 //
-// Originally this test covered just MoonrakerManager (issue #888 / bundle
-// T7M2ZYPY). Generalized via the SHUTDOWN_OBSERVER_CLASSES table below: any
-// class in the table is structurally checked for the same contract.
+// Every class in the SHUTDOWN_OBSERVER_CLASSES table below is structurally
+// checked for this contract (#888).
 //
 // **When to add a class to the table:** when the class is owned by
 // Application as a unique_ptr that's destroyed AFTER

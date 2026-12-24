@@ -3,7 +3,7 @@
 
 /**
  * @file test_tracker_routing.cpp
- * @brief Phase 5 tests: per-extruder consumption routing.
+ * @brief Per-extruder consumption routing.
  *
  * Exercises FilamentConsumptionTracker's dispatch of per-extruder
  * filament_used_mm deltas to the AmsSlotSink whose backend declares a
@@ -11,7 +11,7 @@
  *
  * Scope boundaries:
  *   - Mock's identity mapping (extruder N -> slot N) stands in for the
- *     production overrides on Snapmaker/Toolchanger (Phase 6, out of scope).
+ *     production overrides on Snapmaker/Toolchanger.
  *   - Test drives extruder subjects via the printer state's dynamic subject
  *     pool; the tracker's own SubjectLifetime is independent of the test's.
  */
