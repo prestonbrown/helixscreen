@@ -263,8 +263,8 @@ EOF
 }
 
 # Bring a route an older installer added up to date (the relative trailing-slash
-# redirect, the auth subrequest's Host header). Best effort: a file nginx refuses is put back as it was, and the
-# route keeps working as before.
+# redirect, the auth subrequest's Host header). Best effort: a file nginx refuses
+# is put back as it was, and the route keeps working as before.
 _remote_screen_upgrade_route() {
     local conf
     while IFS= read -r conf; do

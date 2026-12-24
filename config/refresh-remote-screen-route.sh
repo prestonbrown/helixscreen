@@ -53,8 +53,8 @@ for f in "$CONF" "$SITES"/*; do
     [ -f "$f" ] && grep -q "$TAG" "$f" 2>/dev/null || continue
     new="$(mktemp 2>/dev/null)" && bak="$(mktemp 2>/dev/null)" || continue
     if add_host "$f" > "$new" && ! cmp -s "$new" "$f" && cp "$f" "$bak"; then
-        cp "$new" "$f"
-        if "$NGINX" -t >/dev/null 2>&1; then
+        # A copy cut short by a full disk can still be valid nginx syntax.
+        if cp "$new" "$f" && cmp -s "$new" "$f" && "$NGINX" -t >/dev/null 2>&1; then
             "$NGINX" -s reload >/dev/null 2>&1 || true
         else
             cp "$bak" "$f"
