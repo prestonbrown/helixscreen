@@ -322,6 +322,9 @@ void SkewRingRunner::init_subjects() {
 
 void SkewRingRunner::load(IMoonrakerAPI& api) {
     save_.forget_saved();
+    if (stage_ == SkewRingStage::Result || stage_ == SkewRingStage::Save) {
+        save_.refresh_saved(); // on screen now, and Klipper's restart after a save ends up here
+    }
     if (unsaved_) {
         store();
         return;

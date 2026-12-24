@@ -3034,7 +3034,8 @@ void AmsBackendHappyHare::apply_blobifier_config(const nlohmann::json& settings)
 
 helix::ams::SkewSupport AmsBackendHappyHare::skew_support() const {
     std::lock_guard<std::mutex> lock(mutex_);
-    if (!blobifier_skew_margin_)
+    // A toolhead cutter drives to its pin with plain moves, which skew would put off target.
+    if (!blobifier_skew_margin_ || system_info_.tip_method == TipMethod::CUT)
         return {};
     return {helix::ams::SkewSupport::Kind::NeedsMargin, "gcode_macro _blobifier_vars",
             kBlobifierMargin};

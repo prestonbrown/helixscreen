@@ -213,7 +213,7 @@ TEST_CASE("skew removal gives back a config that ends without a newline",
     std::string text = "[printer]\r\nkinematics: corexy\r\n" + std::string() +
                        "[gcode_macro END_PRINT]\r\ngcode:\r\n  M84\r\n"
                        "[gcode_macro CANCEL_PRINT]\r\ngcode:\r\n  M84\r\n"
-                       "[gcode_macro START_PRINT]\r\ngcode:\r\n  G28";
+                       "[gcode_macro START_PRINT]\r\ngcode:\r\n  G1 X5 E5\r\n\r\n  G28";
     const PrinterConfig config = config_of({{"printer.cfg", text}});
     const Files after = applied(config, planned(config));
     CHECK(after.at("printer.cfg").find("  G28\r\n  SKEW_PROFILE") != std::string::npos);
@@ -284,6 +284,8 @@ TEST_CASE("skew clear is added to a cancel that the end macro does not cover",
     CHECK(cancel_lines("  G1 Z10\n  END_PRINT\n") == 1);
     CHECK(cancel_lines("  {% if params.PARK %}\n    END_PRINT\n  {% endif %}\n") == 1);
     CHECK(cancel_lines("  M84\n") == 1);
+    // An end macro that gets no line of its own covers nothing.
+    CHECK(cancel_lines("  PRINT_END\n[gcode_macro PRINT_END]\ngcode:\n  M84\n") == 1);
 }
 
 TEST_CASE("skew save reports the user's own skew commands", "[calibration][skew_save]") {
@@ -409,17 +411,18 @@ TEST_CASE("skew save does what the filament system needs", "[calibration][skew_s
         config.files["printer.cfg"] += vars;
         const SkewSupport margin{SkewSupport::Kind::NeedsMargin, "gcode_macro _blobifier_vars",
                                  "variable_skew_correction"};
-        // 0.0012 * 355 = 0.426, to the next 0.1.
-        const Files after = applied(config, planned(config, 0.0012, {margin}));
-        CHECK(after.at("printer.cfg").find("variable_skew_correction : 0.5 # mm\n") !=
+        // 0.0005 * 355 = 0.178, to the next 0.1.
+        const Files after = applied(config, planned(config, 0.0005, {margin}));
+        CHECK(after.at("printer.cfg").find("variable_skew_correction : 0.2 # mm\n") !=
               std::string::npos);
         CHECK(removed(after) == config.files);
 
         // A second save raises it and still remembers the line from before the first.
-        const Files again = applied(config_of(after), planned(config_of(after), -0.003, {margin}));
-        CHECK(again.at("printer.cfg").find("variable_skew_correction : 1.1 # mm\n") !=
+        const Files again = applied(config_of(after), planned(config_of(after), -0.0012, {margin}));
+        CHECK(again.at("printer.cfg").find("variable_skew_correction : 0.5 # mm\n") !=
               std::string::npos);
         CHECK(removed(again) == config.files);
+        CHECK(refusal_of(config, 0.003, {margin}) == Refusal::FilamentSystem);
 
         config.files["printer.cfg"] = replaced(config.files["printer.cfg"], ": 0 # mm", ": 2 # mm");
         CHECK(planned(config, 0.0012, {margin}).values.size() == 1);

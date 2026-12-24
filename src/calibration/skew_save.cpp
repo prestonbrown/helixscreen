@@ -456,6 +456,13 @@ std::optional<std::pair<int, int>> find_block(const std::vector<std::string>& li
     return std::nullopt;
 }
 
+/// A line of a CRLF file without its carriage return: another file has its own ending.
+std::string without_cr(std::string line) {
+    if (!line.empty() && line.back() == '\r')
+        line.pop_back();
+    return line;
+}
+
 struct Record {
     int line = 0;
     std::string section;
@@ -475,7 +482,7 @@ std::optional<Record> parse_record(const std::string& line, int number) {
         return std::nullopt;
     return Record{number, line.substr(open, close - open), line.substr(close + 2, to - close - 2),
                   line.substr(to + 4, was - to - 4),
-                  line.substr(was + std::strlen(", line was: "))};
+                  without_cr(line.substr(was + std::strlen(", line was: ")))};
 }
 
 std::string record_line(const std::string& section, const std::string& key,
@@ -600,6 +607,8 @@ std::vector<std::string> off_section_lines() {
             "xz_skew: 0.000000", "yz_skew: 0.000000"};
 }
 
+constexpr double kMaxMarginMm = 0.5; ///< the most Happy Hare advises
+
 /// What @p support's option has to say for @p skew.
 std::string option_value(const ams::SkewSupport& support, double skew, const BedLimits& limits) {
     if (support.kind != ams::SkewSupport::Kind::NeedsMargin)
@@ -674,12 +683,16 @@ Refusal apply_filament(std::map<std::string, std::string>& files, const ams::Ske
     const std::string wanted = option_value(support, skew, limits);
     if (support.kind == Kind::NeedsMargin) {
         const auto held = helix::text_io::parse_leading<double>(current);
-        if (held && *held >= helix::text_io::parse_leading<double>(wanted).value_or(0.0))
+        const double margin = helix::text_io::parse_leading<double>(wanted).value_or(0.0);
+        if (held && *held >= margin)
             return Refusal::None;
+        // It moves the purge and the brush away from the edge by as much.
+        if (margin > kMaxMarginMm)
+            return Refusal::FilamentSystem;
     } else if (helix::text_io::to_lower(current) == "true") {
         return Refusal::None;
     }
-    const std::string was = split(files.at(file))[key->line_number];
+    const std::string was = without_cr(split(files.at(file))[key->line_number]);
     if (!set_option(files, section, {{ConfigEdit::Type::SET_VALUE, support.option, wanted}}))
         return Refusal::NotEditable;
     plan.values.push_back({file, section, support.option, current, wanted});
@@ -691,7 +704,7 @@ Refusal apply_filament(std::map<std::string, std::string>& files, const ams::Ske
         const auto record = parse_record(lines[i], i);
         if (record && record->section == section && record->key == support.option) {
             const size_t begin = line_offset(root, i);
-            root.replace(begin, lines[i].size(),
+            root.replace(begin, without_cr(lines[i]).size(),
                          record_line(section, support.option, wanted, record->was));
             return Refusal::None;
         }
@@ -813,8 +826,10 @@ Outcome plan(const PrinterConfig& config, double skew, const BedLimits& limits,
             if (lines[i].find(kLineMark) == std::string::npos || !turns_correction_off(command) ||
                 command.text == off_line)
                 continue;
-            const size_t at = content.find(command.text, line_offset(content, i));
-            content.replace(at, command.text.size(), off_line);
+            // Up to the mark, whatever spacing the line has by now.
+            const size_t indent = std::min(lines[i].find_first_not_of(" \t"), lines[i].size());
+            content.replace(line_offset(content, i) + indent, lines[i].find(kLineMark) - indent,
+                            off_line);
             lines = split(content);
             MacroEdit edit = describe(lines, macros, macro_at(macros, path, i), path, i, false);
             edit.replaces = command.text + kLineMark;
@@ -830,9 +845,8 @@ Outcome plan(const PrinterConfig& config, double skew, const BedLimits& limits,
         missing.push_back(start.name);
     if (!clears_first(files, macros, end, {}, off))
         missing.push_back(end.name);
-    if (!clears_first(files, macros, cancel,
-                      {ends.begin(), ends.end()}, // the end macro's own line does it
-                      off))
+    // Only the end macro that gets the line covers the cancel.
+    if (!clears_first(files, macros, cancel, {end.name}, off))
         missing.push_back(cancel.name);
 
     std::vector<std::string> records;
@@ -1009,7 +1023,7 @@ Outcome remove(const PrinterConfig& config) {
             // A value changed since is the user's own and stays.
             if (!key || KlipperConfigEditor::config_value(key->value) != record.set_to)
                 continue;
-            const std::string now = split(target)[key->line_number];
+            const std::string now = without_cr(split(target)[key->line_number]);
             target.replace(line_offset(target, key->line_number), now.size(), record.was);
             result.values.push_back({found->second.file_path, record.section, record.key,
                                      record.set_to,

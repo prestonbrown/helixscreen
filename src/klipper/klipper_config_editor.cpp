@@ -140,8 +140,8 @@ ConfigStructure KlipperConfigEditor::parse_structure(const std::string& content)
 
         // Check if this is a continuation of a multi-line value
         if (current_multiline_key != nullptr) {
-            // Empty lines are preserved within multi-line values
-            if (raw_line.empty()) {
+            // Empty lines are preserved within multi-line values; in a CRLF file one is "\r"
+            if (raw_line.empty() || raw_line == "\r") {
                 current_multiline_key->end_line = i;
                 continue;
             }
