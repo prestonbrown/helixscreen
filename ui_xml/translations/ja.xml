@@ -153,6 +153,7 @@
   <translation tag="2. Place paper between nozzle and bed" ja="2. ノズルとベッドの間に紙を置いてください"/>
   <translation tag="2. Results show how much to turn each screw" ja="2. 各ネジをどれだけ回すか結果が表示されます"/>
   <translation tag="2. Take the PEI sheet off the bed when asked" ja="2. 指示が出たらPEIシートをベッドから取り外します"/>
+  <translation tag="2. Your printer&apos;s firmware replaces its PRINT_START macro at each update, so HelixScreen leaves it alone. In the slicer&apos;s start G-code, add this line right after the PRINT_START line:" ja="2. プリンターのファームウェアは更新のたびに PRINT_START マクロを置き換えるため、HelixScreen は手を加えません。スライサーの開始 G-code の PRINT_START 行のすぐ後に、次の行を追加してください:"/>
   <translation tag="20 minutes" ja="20分"/>
   <translation tag="20 mm is too short to be exact. Measure again over the full length." ja="20 mmでは短すぎて正確に測れません。全長でもう一度測定してください。"/>
   <translation tag="20 mm is too short to be exact. Run it again over the full length." ja="20 mmでは短すぎて正確に測れません。全長でもう一度実行してください。"/>
@@ -380,6 +381,7 @@
   <translation tag="Add &apos;{1}&apos; under [{2}] in the printer&apos;s configuration, then restart Klipper." ja="プリンター設定の [{2}] に &apos;{1}&apos; を追加してから、Klipper を再起動してください。"/>
   <translation tag="Add Filament" ja="フィラメントを追加"/>
   <translation tag="Add Hidden Network" ja="非公開ネットワークを追加"/>
+  <translation tag="Add It for Me" ja="自動で追加"/>
   <translation tag="Add Material" ja="素材を追加"/>
   <translation tag="Add PNG, JPG or BMP files to the icons folder in HelixScreen&apos;s config, or upload them in Web Setup." ja="PNG、JPG、BMP ファイルを HelixScreen の設定フォルダ内の icons フォルダに置くか、Web Setup でアップロードしてください。"/>
   <translation tag="Add Part Fan to MPC" ja="パーツファンをMPCに追加"/>
@@ -394,7 +396,9 @@
   <translation tag="Add new" ja="新規追加"/>
   <translation tag="Add page" ja="ページを追加"/>
   <translation tag="Add part fan to MPC?" ja="パーツファンをMPCに追加しますか?"/>
+  <translation tag="Add the Line" ja="行を追加"/>
   <translation tag="Add the test tower to the config?" ja="テストタワーを設定に追加しますか？"/>
+  <translation tag="Add this line to PRINT_START, after homing and probing and before your own mesh step:" ja="ホーミングとプロービングの後、ご自身のメッシュ工程の前に、この行を PRINT_START に追加してください:"/>
   <translation tag="Add to Mainsail/Fluidd Webcams" ja="Mainsail/Fluiddのウェブカメラに追加"/>
   <translation tag="Add to Queue" ja="キューに追加"/>
   <translation tag="Add to Spoolman" ja="Spoolmanに追加"/>
@@ -407,6 +411,7 @@
   <translation tag="Added to queue (position {})" ja="キューに追加しました（{} 番目）"/>
   <translation tag="Added to queue (position {}) - queue is paused" ja="キューに追加しました（{} 番目）– キューは一時停止中です"/>
   <translation tag="Adding printer" ja="プリンターを追加中"/>
+  <translation tag="Adding the line" ja="行を追加中"/>
   <translation tag="Adding the timelapse plugin to Moonraker..." ja="タイムラプスプラグインをMoonrakerに追加中..."/>
   <translation tag="Adding to queue..." ja="キューに追加中..."/>
   <translation tag="Address" ja="アドレス"/>
@@ -459,6 +464,7 @@
   <translation tag="Allow display to sleep during active prints" ja="印刷中のスリープを許可"/>
   <translation tag="Allwinner" ja="Allwinner"/>
   <translation tag="Already accurate" ja="すでに正確です"/>
+  <translation tag="Already added" ja="追加済み"/>
   <translation tag="Already connecting — wait a moment and try again" ja="接続処理中です — 少し待ってからもう一度お試しください"/>
   <translation tag="Already mounted" ja="装着済み"/>
   <translation tag="Already saved" ja="保存済み"/>
@@ -914,6 +920,7 @@
   <translation tag="Calibration move may still be running — printer connection was interrupted" ja="キャリブレーション移動がまだ実行中の可能性があります — プリンター接続が中断されました"/>
   <translation tag="Calibration request not valid" ja="キャリブレーション要求が不正です"/>
   <translation tag="Calibration results are waiting to be saved, and a restart would drop them. Run SAVE_CONFIG, then try again." ja="保存待ちの校正結果があり、再起動すると失われます。SAVE_CONFIG を実行してから、もう一度お試しください。"/>
+  <translation tag="Calibration results are waiting to be saved. Run SAVE_CONFIG, then open this page again." ja="保存待ちのキャリブレーション結果があります。SAVE_CONFIG を実行してから、このページを開き直してください。"/>
   <translation tag="Calibration results are waiting to be saved; saving this restarts Klipper." ja="キャリブレーション結果が保存待ちです。保存するとKlipperが再起動します。"/>
   <translation tag="Calibration runs at {}, about {} min" ja="{}でキャリブレーション、約{}分"/>
   <translation tag="Calibration saved" ja="校正を保存しました"/>
@@ -1078,6 +1085,7 @@
   <translation tag="Check the board&apos;s power supply and look for damaged or shorted wiring, then restart the firmware." ja="ボードの電源を確認し、配線の損傷やショートがないか調べてから、ファームウェアを再起動してください。"/>
   <translation tag="Check the buffer unit on the back of the printer" ja="プリンター背面のバッファーユニットを確認してください"/>
   <translation tag="Check the cable, connectors and power of that board (often the toolhead board) and the CAN termination, then restart the firmware." ja="そのボード（多くはツールヘッドボード）のケーブル、コネクター、電源、CAN の終端を確認してから、ファームウェアを再起動してください。"/>
+  <translation tag="Check the change" ja="変更内容の確認"/>
   <translation tag="Check the chips, then save" ja="チップを確認して保存"/>
   <translation tag="Check the dock for debris or a bent latch, guide the head into its dock, then home and resume." ja="ドックに異物やラッチの曲がりがないか確認し、ヘッドをドックに戻してから、ホーミングして再開してください。"/>
   <translation tag="Check the fan for obstructions and its cable, then resume." ja="ファンの障害物とケーブルを確認してから再開してください。"/>
@@ -2949,6 +2957,7 @@
   <translation tag="Klipper reported an error: {}" ja="Klipperがエラーを報告しました: {}"/>
   <translation tag="Klipper reserves &apos;default&apos; for new calibrations. Choose another name." ja="Klipper は &apos;default&apos; を新しいキャリブレーション用に予約しています。別の名前を選んでください。"/>
   <translation tag="Klipper restarted without skew correction." ja="Klipper はスキュー補正なしで再起動しました。"/>
+  <translation tag="Klipper restarted. PRINT_START now applies each material&apos;s offset." ja="Klipper が再起動しました。PRINT_START は各材料のオフセットを適用するようになりました。"/>
   <translation tag="Klipper restarted. Prints now run with skew correction." ja="Klipper が再起動しました。今後の印刷はスキュー補正ありで実行されます。"/>
   <translation tag="Klipper restarting - macros activating" ja="Klipper を再起動しています - マクロを有効化中"/>
   <translation tag="Klipper restarting..." ja="Klipper を再起動中..."/>
@@ -3594,6 +3603,7 @@
   <translation tag="No Macros Found" ja="マクロが見つかりません"/>
   <translation tag="No Multi-Filament System connected" ja="マルチフィラメントシステムが接続されていません"/>
   <translation tag="No Multi-Filament System connected." ja="マルチフィラメントシステムが接続されていません。"/>
+  <translation tag="No PRINT_START or START_PRINT macro was found in the config." ja="設定に PRINT_START または START_PRINT マクロが見つかりませんでした。"/>
   <translation tag="No Power Devices" ja="電源デバイスなし"/>
   <translation tag="No Spool" ja="スプールなし"/>
   <translation tag="No Spools" ja="スプールなし"/>
@@ -5263,6 +5273,7 @@
   <translation tag="Sleep {} min" ja="{}分でスリープ"/>
   <translation tag="Slice again with the installed nozzle size, or fit the matching nozzle." ja="取り付けたノズル径で再スライスするか、合うノズルを取り付けてください。"/>
   <translation tag="Slice again with the installed nozzle type, or set the head&apos;s nozzle type on the screen." ja="取り付けたノズルの種類で再スライスするか、画面でヘッドのノズルの種類を設定してください。"/>
+  <translation tag="Slice older files again: they keep the last print&apos;s offset. A stored mesh for a material replaces the printer&apos;s own mesh." ja="古いファイルはスライスし直してください。前回の印刷のオフセットが残ります。材料ごとに保存したメッシュは、プリンターのメッシュに置き換わります。"/>
   <translation tag="Slice the file again and send the print again." ja="ファイルを再スライスし、もう一度印刷を送信してください。"/>
   <translation tag="Slice the file again with the U1 profile and check that the model fits on the plate." ja="U1 プロファイルでファイルを再スライスし、モデルがプレートに収まるか確認してください。"/>
   <translation tag="Slice the file again with the U1 profile, or fix the macro or command you sent." ja="U1 プロファイルでファイルを再スライスするか、送信したマクロやコマンドを修正してください。"/>
@@ -5796,6 +5807,7 @@
   <translation tag="The colors this head was printed in" ja="このツールヘッドを印刷した色"/>
   <translation tag="The colors this unit was printed in" ja="このユニットを印刷した色"/>
   <translation tag="The config already holds this skew. Nothing was changed." ja="設定にはすでにこのスキューがあります。何も変更していません。"/>
+  <translation tag="The config changed since the preview. Close this screen and open it again." ja="プレビュー後に設定が変更されました。この画面を閉じて、開き直してください。"/>
   <translation tag="The config could not be read from the printer. Check the connection, then try again." ja="プリンターから設定を読み込めませんでした。接続を確認して、もう一度お試しください。"/>
   <translation tag="The config has no rotation distance for this extruder." ja="このエクストルーダーの回転距離が設定にありません。"/>
   <translation tag="The config holds no skew saved from here." ja="この画面から保存したスキューは設定にありません。"/>
@@ -5870,6 +5882,7 @@
   <translation tag="The file uses inches (G20)." ja="ファイルがインチ単位 (G20) を使用しています。"/>
   <translation tag="The file was sliced for a different nozzle size than one the print uses." ja="ファイルは印刷で使うノズルとは異なるノズル径でスライスされています。"/>
   <translation tag="The file was sliced for a different nozzle type than the one installed." ja="ファイルは取り付けたノズルとは異なるノズルの種類でスライスされています。"/>
+  <translation tag="The file with the start macro is read-only." ja="開始マクロのあるファイルは読み取り専用です。"/>
   <translation tag="The file&apos;s checksum does not match its contents, so the upload was corrupted. The print was canceled." ja="ファイルのチェックサムが内容と一致しないため、アップロードが破損しています。印刷はキャンセルされました。"/>
   <translation tag="The firmware could not read or write the driver for {1}. Motor power being off (UART drivers need it), a driver not seated or a wrong pin in the configuration can cause it." ja="ファームウェアが {1} のドライバーを読み書きできませんでした。モーター電源がオフ（UART ドライバーには必要）、ドライバーの取り付け不良、または設定のピンの誤りが原因として考えられます。"/>
   <translation tag="The firmware&apos;s pressure advance tower needs a [pa_test] section in printer.cfg. HelixScreen adds it with a backup and restarts Klipper." ja="ファームウェアの Pressure Advance タワーには、printer.cfg に [pa_test] セクションが必要です。HelixScreen がバックアップを取ってから追加し、Klipper を再起動します。"/>
@@ -6166,6 +6179,9 @@
   <translation tag="The spool was added, but the lane didn&apos;t take it: {}." ja="スプールは追加されましたが、レーンに設定できませんでした: {}。"/>
   <translation tag="The spool&apos;s record was saved, but a different spool is here now." ja="スプールの記録は保存されましたが、現在は別のスプールが入っています。"/>
   <translation tag="The spool&apos;s record was saved, but not the lane: {}." ja="スプールの記録は保存されましたが、レーンは保存されていません: {}。"/>
+  <translation tag="The start macro already calls the helper. Nothing was changed." ja="開始マクロはすでにヘルパーを実行しています。何も変更していません。"/>
+  <translation tag="The start macro has no spot HelixScreen can be sure of." ja="開始マクロには、HelixScreen が確実に判断できる位置がありません。"/>
+  <translation tag="The start macro is defined outside the config folder." ja="開始マクロは設定フォルダーの外で定義されています。"/>
   <translation tag="The step didn&apos;t finish" ja="ステップは完了しませんでした"/>
   <translation tag="The subnet mask is not valid. Use a form such as 255.255.255.0 or 24." ja="サブネットマスクが無効です。255.255.255.0 や 24 のような形式で入力してください。"/>
   <translation tag="The tag on {} belongs to Spoolman spool #{}. Move it to spool #{}? If not, the printer goes back to the old spool the next time it reads the tag." ja="{} のタグは Spoolman スプール #{} のものです。スプール #{} に移しますか？移さない場合、次にタグを読み取ると元のスプールに戻ります。"/>
@@ -7053,6 +7069,7 @@
   <translation tag="Your printer&apos;s firmware manages HelixScreen&apos;s software, so the HelixPrint plugin has to be provided by the firmware. It can&apos;t be installed from this screen." ja="プリンターのファームウェアがHelixScreenのソフトウェアを管理しているため、HelixPrintプラグインはファームウェアから提供される必要があります。この画面からはインストールできません。"/>
   <translation tag="Your printer&apos;s firmware manages its configuration, so set these values there." ja="プリンターの設定はファームウェアが管理しているため、これらの値はファームウェア側で設定してください。"/>
   <translation tag="Your printer&apos;s manual has the parts and lubricant for your model." ja="部品と潤滑剤はプリンターのマニュアルで確認できます。"/>
+  <translation tag="Your start macro already sets a Z offset." ja="スタートマクロはすでにZオフセットを設定しています。"/>
   <translation tag="Your tool map changes have not been applied." ja="ツールマップの変更は適用されていません。"/>
   <translation tag="Your usual build plate is on" ja="いつものビルドプレートが載っている"/>
   <translation tag="Your value holds to the top" ja="あなたの値は最上部まで維持されます"/>
@@ -7277,6 +7294,7 @@
   <translation tag="previous measurement" ja="前回の測定値"/>
   <translation tag="printer default" ja="プリンター既定"/>
   <translation tag="printer.cfg" ja="printer.cfg"/>
+  <translation tag="printer.cfg could not be read, so the start macro was not checked." ja="printer.cfg を読み込めなかったため、開始マクロは確認されていません。"/>
   <translation tag="printer.cfg could not be read. Check the config folder, then try again." ja="printer.cfg を読み込めませんでした。config フォルダーを確認して、もう一度お試しください。"/>
   <translation tag="printer.cfg loads more than {} config files; [{}] was not searched for in all of them" ja="printer.cfg は {} 個を超える設定ファイルを読み込んでいます。[{}] はすべてで検索されていません"/>
   <translation tag="prints" ja="印刷"/>
@@ -7453,6 +7471,7 @@
   <translation tag="{} firmware {} is available. Open Settings &gt; System &gt; Firmware Update to install it." ja="{} のファームウェア {} が利用可能です。設定 &gt; システム &gt; ファームウェア更新 からインストールしてください。"/>
   <translation tag="{} free of {}" ja="空き {} / {}"/>
   <translation tag="{} gets no line. A file sliced to call it prints without this change." ja="{} には行が追加されません。これを使うようにスライスしたファイルは、この変更なしで印刷されます。"/>
+  <translation tag="{} gets one line. Klipper restarts once, and the old file is restored if it does not come back." ja="{} に1行追加されます。Klipper は1回再起動し、戻らなかった場合は元のファイルに復元されます。"/>
   <translation tag="{} h" ja="{} 時間"/>
   <translation tag="{} h of {} h" ja="{} / {} 時間"/>
   <translation tag="{} h {} min" ja="{} 時間 {} 分"/>
@@ -7584,6 +7603,7 @@
   <translation tag="{}, add at the end:" ja="{}、最後に追加:"/>
   <translation tag="{}, add at the start:" ja="{}、最初に追加:"/>
   <translation tag="{}, add before it starts printing:" ja="{}、印刷開始の前に追加:"/>
+  <translation tag="{}, in the macro {}:" ja="{}、マクロ {} 内:"/>
   <translation tag="{}, remove:" ja="{}、削除:"/>
   <translation tag="{}, replace:" ja="{}、置換:"/>
   <translation tag="{}, {}" ja="{}、{}"/>

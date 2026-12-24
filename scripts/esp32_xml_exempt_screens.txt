@@ -119,3 +119,4 @@ wizard_telemetry.xml
 wizard_touch_calibration.xml
 wizard_wifi_setup.xml
 recovery_fault_overlay.xml
+material_zoffset_start_macro_overlay.xml

@@ -2,12 +2,18 @@
 <translations languages="en-GB">
   <translation tag="2. Jog X and Y until the nozzle is centered over the chute opening" en-GB="2. Jog X and Y until the nozzle is centred over the chute opening"/>
   <translation tag="2. Jog Y until the nozzle is centered over the chute opening" en-GB="2. Jog Y until the nozzle is centred over the chute opening"/>
+  <translation tag="2. Your printer&apos;s firmware replaces its PRINT_START macro at each update, so HelixScreen leaves it alone. In the slicer&apos;s start G-code, add this line right after the PRINT_START line:" en-GB="2. Your printer&apos;s firmware replaces its PRINT_START macro at each update, so HelixScreen leaves it alone. In the slicer&apos;s start G-code, add this line right after the PRINT_START line:"/>
   <translation tag="A spool needs a color." en-GB="A spool needs a colour."/>
   <translation tag="A spool&apos;s own price in Spoolman is used when it has one. These prices cover every other spool." en-GB="A spool&apos;s own price in Spoolman is used when it has one. These prices cover every other spool."/>
   <translation tag="ASA" en-GB="ASA"/>
+  <translation tag="Add It for Me" en-GB="Add It for Me"/>
   <translation tag="Add PNG, JPG or BMP files to the icons folder in HelixScreen&apos;s config, or upload them in Web Setup." en-GB="Add PNG, JPG or BMP files to the icons folder in HelixScreen&apos;s config, or upload them in Web Setup."/>
+  <translation tag="Add the Line" en-GB="Add the Line"/>
+  <translation tag="Add this line to PRINT_START, after homing and probing and before your own mesh step:" en-GB="Add this line to PRINT_START, after homing and probing and before your own mesh step:"/>
+  <translation tag="Adding the line" en-GB="Adding the line"/>
   <translation tag="Afterwards, Vertical Artifact Check in this menu shows how much it helped." en-GB="Afterwards, Vertical Artefact Check in this menu shows how much it helped."/>
   <translation tag="All colors" en-GB="All colours"/>
+  <translation tag="Already added" en-GB="Already added"/>
   <translation tag="Analog Clock" en-GB="Analogue Clock"/>
   <translation tag="Analyzing data..." en-GB="Analysing data..."/>
   <translation tag="Analyzing data... {}s" en-GB="Analysing data... {}s"/>
@@ -25,12 +31,14 @@
   <translation tag="COLOR SENSORS" en-GB="COLOUR SENSORS"/>
   <translation tag="Calibrate input shaping to reduce ringing artifacts in prints" en-GB="Calibrate input shaping to reduce ringing artefacts in prints"/>
   <translation tag="Calibration canceled." en-GB="Calibration cancelled."/>
+  <translation tag="Calibration results are waiting to be saved. Run SAVE_CONFIG, then open this page again." en-GB="Calibration results are waiting to be saved. Run SAVE_CONFIG, then open this page again."/>
   <translation tag="Canceled" en-GB="Cancelled"/>
   <translation tag="Canceled From" en-GB="Cancelled From"/>
   <translation tag="Canceling turns the chamber target off so the wait ends, then stops the print." en-GB="Cancelling turns the chamber target off so the wait ends, then stops the print."/>
   <translation tag="Center" en-GB="Centre"/>
   <translation tag="Center QR code in frame" en-GB="Centre QR code in frame"/>
   <translation tag="Change LED color based on printer state" en-GB="Change LED colour based on printer state"/>
+  <translation tag="Check the change" en-GB="Check the change"/>
   <translation tag="Checked {} · finds the speeds that leave fine vertical lines" en-GB="Checked {} · finds the speeds that leave fine vertical lines"/>
   <translation tag="Checked {} · shows how far to turn each screw" en-GB="Checked {} · shows how far to turn each screw"/>
   <translation tag="Choose rendering mode for bed mesh visualization" en-GB="Choose rendering mode for bed mesh visualisation"/>
@@ -85,6 +93,7 @@
   <translation tag="Input shaping reduces vibration artifacts (ringing) in your prints." en-GB="Input shaping reduces vibration artefacts (ringing) in your prints."/>
   <translation tag="Its filament is a different color." en-GB="Its filament is a different colour."/>
   <translation tag="Jog Y until the nozzle is centered over the chute opening, then tap Save." en-GB="Jog Y until the nozzle is centred over the chute opening, then tap Save."/>
+  <translation tag="Klipper restarted. PRINT_START now applies each material&apos;s offset." en-GB="Klipper restarted. PRINT_START now applies each material&apos;s offset."/>
   <translation tag="Last print canceled" en-GB="Last print cancelled"/>
   <translation tag="Left side: the two edges of the slow middle, 5 mm either side of center." en-GB="Left side: the two edges of the slow middle, 5 mm either side of centre."/>
   <translation tag="Leveling Gantry..." en-GB="Levelling Gantry..."/>
@@ -102,6 +111,7 @@
   <translation tag="Multi-Color" en-GB="Multi-Colour"/>
   <translation tag="My Spools" en-GB="My Spools"/>
   <translation tag="Neutralize Tension" en-GB="Neutralise Tension"/>
+  <translation tag="No PRINT_START or START_PRINT macro was found in the config." en-GB="No PRINT_START or START_PRINT macro was found in the config."/>
   <translation tag="No color" en-GB="No colour"/>
   <translation tag="No other toolhead can take over this print." en-GB="No other toolhead can take over this print."/>
   <translation tag="No speed stood out" en-GB="No speed stood out"/>
@@ -145,6 +155,7 @@
   <translation tag="Show sliced colors" en-GB="Show sliced colours"/>
   <translation tag="Shows how far to turn each screw" en-GB="Shows how far to turn each screw"/>
   <translation tag="Shows which way and how far to turn each one" en-GB="Shows which way and how far to turn each one"/>
+  <translation tag="Slice older files again: they keep the last print&apos;s offset. A stored mesh for a material replaces the printer&apos;s own mesh." en-GB="Slice older files again: they keep the last print&apos;s offset. A stored mesh for a material replaces the printer&apos;s own mesh."/>
   <translation tag="Sliced colors" en-GB="Sliced colours"/>
   <translation tag="Slot colors, materials, and levels" en-GB="Slot colours, materials, and levels"/>
   <translation tag="Speeds to avoid" en-GB="Speeds to avoid"/>
@@ -160,8 +171,10 @@
   <translation tag="That toolhead can no longer take over the print" en-GB="That toolhead can no longer take over the print"/>
   <translation tag="The colors this head was printed in" en-GB="The colours this head was printed in"/>
   <translation tag="The colors this unit was printed in" en-GB="The colours this unit was printed in"/>
+  <translation tag="The config changed since the preview. Close this screen and open it again." en-GB="The config changed since the preview. Close this screen and open it again."/>
   <translation tag="The dryer&apos;s spools could not be saved" en-GB="The dryer&apos;s spools could not be saved"/>
   <translation tag="The filament system still reports an error: {}. Print anyway?" en-GB="The filament system still reports an error: {}. Print anyway?"/>
+  <translation tag="The file with the start macro is read-only." en-GB="The file with the start macro is read-only."/>
   <translation tag="The lane settings weren&apos;t changed, and the spool wasn&apos;t saved. Change the spool again to save it." en-GB="The lane settings weren&apos;t changed, and the spool wasn&apos;t saved. Change the spool again to save it."/>
   <translation tag="The number on each color is its backup on runout." en-GB="The number on each colour is its backup on runout."/>
   <translation tag="The print is canceled and you judge the strips printed so far." en-GB="The print is cancelled and you judge the strips printed so far."/>
@@ -172,6 +185,9 @@
   <translation tag="The printer may home and move the toolhead, then the motorized tensioners set the X and Y belts. Keep the bed and gantry clear." en-GB="The printer may home and move the toolhead, then the motorised tensioners set the X and Y belts. Keep the bed and gantry clear."/>
   <translation tag="The ring print was canceled." en-GB="The ring print was cancelled."/>
   <translation tag="The ring turns skew correction off. If yours loads only when Klipper starts, restart Klipper afterward." en-GB="The ring turns skew correction off. If yours loads only when Klipper starts, restart Klipper afterwards."/>
+  <translation tag="The start macro already calls the helper. Nothing was changed." en-GB="The start macro already calls the helper. Nothing was changed."/>
+  <translation tag="The start macro has no spot HelixScreen can be sure of." en-GB="The start macro has no spot HelixScreen can be sure of."/>
+  <translation tag="The start macro is defined outside the config folder." en-GB="The start macro is defined outside the config folder."/>
   <translation tag="The toolhead runs back and forth at speeds from 20 to 300 mm/s while the accelerometer measures how hard each motor shakes. The speeds that shake most are the ones to keep your outer walls away from." en-GB="The toolhead runs back and forth at speeds from 20 to 300 mm/s while the accelerometer measures how hard each motor shakes. The speeds that shake most are the ones to keep your outer walls away from."/>
   <translation tag="Theme Colors" en-GB="Theme Colours"/>
   <translation tag="This icon keeps its own colors." en-GB="This icon keeps its own colours."/>
@@ -194,20 +210,24 @@
   <translation tag="WiFi initialization failed: {}" en-GB="WiFi initialisation failed: {}"/>
   <translation tag="Your file asks for outer walls at {0:.0f} mm/s. This printer shook hardest at {1:.0f}-{2:.0f} mm/s in its last Vertical Artifact Check, which can print fine vertical lines on walls along X or Y. {3} (Orca: Outer wall speed; PrusaSlicer: External perimeters)." en-GB="Your file asks for outer walls at {0:.0f} mm/s. This printer shook hardest at {1:.0f}-{2:.0f} mm/s in its last Vertical Artefact Check, which can print fine vertical lines on walls along X or Y. {3} (Orca: Outer wall speed; PrusaSlicer: External perimeters)."/>
   <translation tag="Your icons" en-GB="Your icons"/>
+  <translation tag="Your start macro already sets a Z offset." en-GB="Your start macro already sets a Z offset."/>
   <translation tag="Z probes for bed leveling and mesh generation" en-GB="Z probes for bed levelling and mesh generation"/>
   <translation tag="about {} min with heat-up" en-GB="about {} min with heat-up"/>
   <translation tag="color differs" en-GB="colour differs"/>
   <translation tag="exact: same material and color. material: same material. next: any ready slot, even a different material" en-GB="exact: same material and colour. material: same material. next: any ready slot, even a different material"/>
   <translation tag="homes, then probes" en-GB="homes, then probes"/>
+  <translation tag="printer.cfg could not be read, so the start macro was not checked." en-GB="printer.cfg could not be read, so the start macro was not checked."/>
   <translation tag="screwdriver or hex key" en-GB="screwdriver or hex key"/>
   <translation tag="{:.0f}% similar" en-GB="{:.0f}% similar"/>
   <translation tag="{} did not switch to {}. The print is still paused, and {} now carries the filament label of {}." en-GB="{} did not switch to {}. The print is still paused, and {} now carries the filament label of {}."/>
   <translation tag="{} did not switch to {}. The print is still paused." en-GB="{} did not switch to {}. The print is still paused."/>
+  <translation tag="{} gets one line. Klipper restarts once, and the old file is restored if it does not come back." en-GB="{} gets one line. Klipper restarts once, and the old file is restored if it does not come back."/>
   <translation tag="{} holds the same filament, and the printer uses that one." en-GB="{} holds the same filament, and the printer uses that one."/>
   <translation tag="{} ran out of {}. Pick a loaded toolhead to finish the print. It keeps the temperatures sliced for the original filament." en-GB="{} ran out of {}. Pick a loaded toolhead to finish the print. It keeps the temperatures sliced for the original filament."/>
   <translation tag="{} ran out, and the printer has not said what it was printing." en-GB="{} ran out, and the printer has not said what it was printing."/>
   <translation tag="{} will switch to a slot whose filament type AND color both match the active spool and whose own port sensor reads filament present." en-GB="{} will switch to a slot whose filament type AND colour both match the active spool and whose own port sensor reads filament present."/>
   <translation tag="{} {} scanned" en-GB="{} {} scanned"/>
+  <translation tag="{}, in the macro {}:" en-GB="{}, in the macro {}:"/>
   <translation tag="{}: the second change was not saved" en-GB="{}: the second change was not saved"/>
   <translation tag="{}: {}" en-GB="{}: {}"/>
 </translations>

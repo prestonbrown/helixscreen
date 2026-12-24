@@ -7,7 +7,10 @@
      1 the helper macros need an update, 2 ready. Each setup step stays until it
      is done: step 1 while there is no storage, step 2 while PRINT_START does not
      call the helper (material_zoffset_step_print_start), step 3 until the owner
-     says the slicer passes the material (material_zoffset_step_slicer). -->
+     says the slicer passes the material (material_zoffset_step_slicer). Where the
+     firmware keeps PRINT_START, steps 2 and 3 are one (material_zoffset_step_managed).
+     material_zoffset_start_case: 0 add the line by hand, 1 "Add It for Me" works,
+     2 the slicer's start G-code calls the helper. -->
 <component>
   <view name="material_z_offset_overlay" extends="overlay_panel" title="Z Offset by Material" bg_color="#screen_bg">
     <overlay_panel-overlay_content style_pad_top="0"
@@ -19,7 +22,7 @@
                   long_mode="wrap" style_pad_left="#space_md" style_pad_right="#space_md" style_pad_bottom="#space_sm"/>
       <!-- Setup: no storage this screen can use -->
       <setting_group name="group_setup">
-        <bind_flag_if cond="material_zoffset_status ne 0 and material_zoffset_step_print_start eq 0 and material_zoffset_step_slicer eq 0"
+        <bind_flag_if cond="material_zoffset_status ne 0 and material_zoffset_step_print_start eq 0 and material_zoffset_step_slicer eq 0 and material_zoffset_step_managed eq 0"
                       flag="hidden"/>
         <setting_group_header title="ONE-TIME SETUP"/>
         <!-- Firmware that supervises HelixScreen provides the macros itself (#2154). -->
@@ -42,6 +45,29 @@
                      text="2. In PRINT_START, after homing and probing and before your own mesh step, add this line:"
                      long_mode="wrap"/>
           <code_block bind_text="material_zoffset_macro_line"/>
+          <text_small name="step_print_start_reason"
+                      width="100%" bind_text="material_zoffset_start_reason" long_mode="wrap">
+            <bind_flag_if_eq subject="material_zoffset_start_case" flag="hidden" ref_value="1"/>
+          </text_small>
+          <ui_button name="btn_add_line" width="100%" variant="primary" text="Add It for Me">
+            <bind_flag_if_not_eq subject="material_zoffset_start_case" flag="hidden" ref_value="1"/>
+            <event_cb trigger="clicked" callback="on_material_zoffset_add_line"/>
+          </ui_button>
+        </lv_obj>
+        <lv_obj name="step_managed"
+                width="100%" height="content" style_bg_opa="0" style_border_width="0" style_pad_ver="#space_md"
+                style_pad_hor="#space_lg" flex_flow="column" style_pad_gap="#space_sm" scrollable="false">
+          <bind_flag_if_eq subject="material_zoffset_step_managed" flag="hidden" ref_value="0"/>
+          <text_body width="100%"
+                     text="2. Your printer's firmware replaces its PRINT_START macro at each update, so HelixScreen leaves it alone. In the slicer's start G-code, add this line right after the PRINT_START line:"
+                     long_mode="wrap"/>
+          <code_block bind_text="material_zoffset_managed_line"/>
+          <text_small width="100%"
+                      text="Slice older files again: they keep the last print's offset. A stored mesh for a material replaces the printer's own mesh."
+                      long_mode="wrap"/>
+          <ui_button name="btn_managed_done" width="100%" variant="secondary" text="Done">
+            <event_cb trigger="clicked" callback="on_material_zoffset_slicer_done"/>
+          </ui_button>
         </lv_obj>
         <lv_obj name="step_slicer"
                 width="100%" height="content" style_bg_opa="0" style_border_width="0" style_pad_ver="#space_md"

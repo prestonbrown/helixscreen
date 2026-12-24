@@ -177,6 +177,8 @@ translations:
   2. Place paper between nozzle and bed: 2. 将纸张放在喷嘴和热床之间
   2. Results show how much to turn each screw: 2. 结果显示每个螺丝需要旋转多少
   2. Take the PEI sheet off the bed when asked: 2. 提示时从热床上取下 PEI 板
+  ? "2. Your printer's firmware replaces its PRINT_START macro at each update, so HelixScreen leaves it alone. In the slicer's start G-code, add this line right after the PRINT_START line:"
+  : "2. 打印机固件会在每次更新时替换其 PRINT_START 宏，因此 HelixScreen 不会修改它。请在切片软件的起始 G-code 中，紧接 PRINT_START 行之后添加下面这一行："
   20 minutes: 20分钟
   20 mm is too short to be exact. Measure again over the full length.: '20 mm 太短，无法精确测量。请用完整长度重新测量。'
   20 mm is too short to be exact. Run it again over the full length.: '20 mm 太短，无法精确测量。请用完整长度重新运行。'
@@ -414,6 +416,7 @@ translations:
   Add '{1}' under [{2}] in the printer's configuration, then restart Klipper.: 请在打印机配置的 [{2}] 下添加 '{1}'，然后重启 Klipper。
   Add Filament: 添加耗材
   Add Hidden Network: 添加隐藏网络
+  Add It for Me: "帮我添加"
   Add Material: "添加材料"
   Add PNG, JPG or BMP files to the icons folder in HelixScreen's config, or upload them in Web Setup.: '将 PNG、JPG 或 BMP 文件放入 HelixScreen 配置中的 icons 文件夹，或在 Web Setup 中上传。'
   Add Part Fan to MPC: '将模型风扇添加到 MPC'
@@ -428,7 +431,9 @@ translations:
   Add new: "新增"
   Add page: '添加页面'
   Add part fan to MPC?: '将模型风扇添加到 MPC?'
+  Add the Line: "添加这一行"
   Add the test tower to the config?: "将测试塔添加到配置？"
+  'Add this line to PRINT_START, after homing and probing and before your own mesh step:': "在归位和探测之后、你自己的网格步骤之前，把这一行添加到 PRINT_START："
   Add to Mainsail/Fluidd Webcams: '添加到 Mainsail/Fluidd 摄像头'
   Add to Queue: 添加到队列
   'Add to printer.cfg:': '添加到 printer.cfg：'
@@ -438,6 +443,7 @@ translations:
   Added to queue (position {}): 已添加到队列（第 {} 位）
   Added to queue (position {}) - queue is paused: 已添加到队列（第 {} 位）– 队列已暂停
   Adding printer: 正在添加打印机
+  Adding the line: "正在添加这一行"
   Adding the timelapse plugin to Moonraker...: '正在将延时摄影插件添加到 Moonraker...'
   Adding to queue...: 正在添加到队列...
   Address: 地址
@@ -492,6 +498,7 @@ translations:
   Allow display to sleep during active prints: 打印时允许屏幕休眠
   Allwinner: Allwinner
   Already accurate: '已经准确'
+  Already added: "已添加"
   Already connecting — wait a moment and try again: 正在连接中 — 请稍候再试
   Already mounted: '已装上'
   Already saved: '已保存'
@@ -952,6 +959,7 @@ translations:
   Calibration move may still be running — printer connection was interrupted: '校准移动可能仍在运行 — 打印机连接已中断'
   Calibration request not valid: '校准请求无效'
   Calibration results are waiting to be saved, and a restart would drop them. Run SAVE_CONFIG, then try again.: '有校准结果等待保存，重启会丢失它们。请运行 SAVE_CONFIG，然后重试。'
+  Calibration results are waiting to be saved. Run SAVE_CONFIG, then open this page again.: "有校准结果等待保存。请先运行 SAVE_CONFIG，再重新打开此页面。"
   Calibration results are waiting to be saved; saving this restarts Klipper.: "校准结果正等待保存;保存会重启 Klipper。"
   Calibration runs at {}, about {} min: 在 {} 下校准，约 {} 分钟
   Calibration saved: 校准已保存
@@ -1122,6 +1130,7 @@ translations:
   Check the buffer unit on the back of the printer: 请检查打印机背面的缓冲单元
   ? Check the cable, connectors and power of that board (often the toolhead board) and the CAN termination, then restart the firmware.
   : 请检查该主板（通常是工具头板）的线缆、接头和电源以及 CAN 终端电阻，然后重启固件。
+  Check the change: "检查更改"
   Check the chips, then save: 检查标签后保存
   Check the dock for debris or a bent latch, guide the head into its dock, then home and resume.: '请检查停靠位是否有杂物或锁定装置弯曲，将工具头放回停靠位，然后归位并恢复。'
   Check the fan for obstructions and its cable, then resume.: '请检查风扇是否被阻挡及其线缆，然后恢复。'
@@ -3081,6 +3090,7 @@ translations:
   'Klipper reported an error: {}': "Klipper 报告了错误:{}"
   Klipper reserves 'default' for new calibrations. Choose another name.: "Klipper 将 'default' 保留用于新的校准。请选择其他名称。"
   Klipper restarted without skew correction.: 'Klipper 已重启，未启用偏斜校正。'
+  Klipper restarted. PRINT_START now applies each material's offset.: "Klipper 已重启。PRINT_START 现在会应用每种材料的偏移。"
   Klipper restarted. Prints now run with skew correction.: 'Klipper 已重启。现在打印会应用偏斜校正。'
   Klipper restarting - macros activating: '正在重启 Klipper - 正在启用宏'
   Klipper restarting...: "Klipper 重启中..."
@@ -3723,6 +3733,7 @@ translations:
   No Macros Found: 未找到宏
   No Multi-Filament System connected: 未连接多耗材系统
   No Multi-Filament System connected.: 未连接多耗材系统。
+  No PRINT_START or START_PRINT macro was found in the config.: "在配置中没有找到 PRINT_START 或 START_PRINT 宏。"
   No Power Devices: 无电源设备
   No Spool: 无料盘
   No Spools: 无料盘
@@ -5418,6 +5429,7 @@ translations:
   Sleep {} min: '{} 分钟后休眠'
   Slice again with the installed nozzle size, or fit the matching nozzle.: '请按已安装的喷嘴尺寸重新切片，或换上匹配的喷嘴。'
   Slice again with the installed nozzle type, or set the head's nozzle type on the screen.: '请按已安装的喷嘴类型重新切片，或在屏幕上设置该工具头的喷嘴类型。'
+  "Slice older files again: they keep the last print's offset. A stored mesh for a material replaces the printer's own mesh.": "请重新切片较早的文件：它们会沿用上一次打印的偏移。为某种材料保存的网格会取代打印机自己的网格。"
   Slice the file again and send the print again.: '请重新切片并再次发送打印。'
   Slice the file again with the U1 profile and check that the model fits on the plate.: '请使用 U1 配置重新切片，并检查模型能放入打印板。'
   Slice the file again with the U1 profile, or fix the macro or command you sent.: '请使用 U1 配置重新切片，或修正你发送的宏或命令。'
@@ -5961,6 +5973,7 @@ translations:
   The colors this head was printed in: '这个工具头打印时使用的颜色'
   The colors this unit was printed in: '这台设备打印时使用的颜色'
   The config already holds this skew. Nothing was changed.: '配置中已有此偏斜值。未做任何更改。'
+  The config changed since the preview. Close this screen and open it again.: "预览之后配置已更改。请关闭此屏幕并重新打开。"
   The config could not be read from the printer. Check the connection, then try again.: '无法从打印机读取配置。请检查连接，然后重试。'
   The config has no rotation distance for this extruder.: '配置中没有此挤出机的旋转距离。'
   The config holds no skew saved from here.: '配置中没有从此处保存的偏斜值。'
@@ -6037,6 +6050,7 @@ translations:
   The file uses inches (G20).: '文件使用英寸单位（G20）。'
   The file was sliced for a different nozzle size than one the print uses.: '文件切片时的喷嘴尺寸与打印所用的不同。'
   The file was sliced for a different nozzle type than the one installed.: '文件切片时的喷嘴类型与已安装的不同。'
+  The file with the start macro is read-only.: "包含启动宏的文件是只读的。"
   The file's checksum does not match its contents, so the upload was corrupted. The print was canceled.: 文件校验和与内容不符，上传已损坏。打印已取消。
   ? The firmware could not read or write the driver for {1}. Motor power being off (UART drivers need it), a driver not seated or a wrong pin in the configuration can cause it.
   : 固件无法读写 {1} 的驱动。可能原因：电机电源关闭（UART 驱动需要它）、驱动未插好，或配置中的引脚错误。
@@ -6345,6 +6359,9 @@ translations:
   "The spool was added, but the lane didn't take it: {}.": '料盘已添加，但耗材通道未接受它：{}。'
   The spool's record was saved, but a different spool is here now.: '料盘记录已保存，但此处现在是另一个料盘。'
   "The spool's record was saved, but not the lane: {}.": '料盘记录已保存，但耗材通道未保存：{}。'
+  The start macro already calls the helper. Nothing was changed.: "启动宏已经调用了辅助宏。未做任何更改。"
+  The start macro has no spot HelixScreen can be sure of.: "启动宏中没有 HelixScreen 能确定的位置。"
+  The start macro is defined outside the config folder.: "启动宏定义在配置文件夹之外。"
   The step didn't finish: "该步骤未完成"
   The subnet mask is not valid. Use a form such as 255.255.255.0 or 24.: '子网掩码无效。请使用 255.255.255.0 或 24 这样的格式。'
   ? 'The tag on {} belongs to Spoolman spool #{}. Move it to spool #{}? If not, the printer goes back to the old spool the next time it reads the tag.'
@@ -7272,6 +7289,7 @@ translations:
   : '打印机固件管理 HelixScreen 的软件，因此 HelixPrint 插件必须由固件提供，无法在此屏幕上安装。'
   Your printer's firmware manages its configuration, so set these values there.: '打印机的配置由其固件管理，请在固件中设置这些值。'
   Your printer's manual has the parts and lubricant for your model.: "打印机手册列有适合您机型的部件和润滑剂。"
+  Your start macro already sets a Z offset.: "你的启动宏已经设置了 Z 偏移。"
   Your tool map changes have not been applied.: "你的工具映射更改尚未应用。"
   Your usual build plate is on: '已放上常用的打印板'
   Your value holds to the top: "你的值保持到顶部"
@@ -7506,6 +7524,7 @@ translations:
   previous measurement: '上次测量值'
   printer default: 打印机默认
   printer.cfg: printer.cfg
+  printer.cfg could not be read, so the start macro was not checked.: "无法读取 printer.cfg，因此未检查启动宏。"
   printer.cfg could not be read. Check the config folder, then try again.: '无法读取 printer.cfg。请检查 config 文件夹，然后重试。'
   printer.cfg loads more than {} config files; [{}] was not searched for in all of them: "printer.cfg 加载了超过 {} 个配置文件；未在全部文件中查找 [{}]"
   prints: 打印次数
@@ -7681,6 +7700,7 @@ translations:
   '{} firmware {} is available. Open Settings > System > Firmware Update to install it.': '{} 固件 {} 已可用。请打开 设置 > 系统 > 固件更新 进行安装。'
   '{} free of {}': '可用 {} / 共 {}'
   '{} gets no line. A file sliced to call it prints without this change.': '{} 不会添加任何行。切片时调用它的文件将在没有此更改的情况下打印。'
+  '{} gets one line. Klipper restarts once, and the old file is restored if it does not come back.': "{} 将增加一行。Klipper 会重启一次，如果没有恢复，旧文件会被还原。"
   '{} h': '{} 小时'
   '{} h of {} h': '{} / {} 小时'
   "{} h {} min": "{} 小时 {} 分钟"
@@ -7813,6 +7833,7 @@ translations:
   '{}, add at the end:': '{}，在最后添加：'
   '{}, add at the start:': '{}，在开头添加：'
   '{}, add before it starts printing:': '{}，在开始打印前添加：'
+  '{}, in the macro {}:': "{}，在宏 {} 中："
   '{}, remove:': '{}，删除：'
   '{}, replace:': '{}，替换：'
   '{}, {}': '{}、{}'

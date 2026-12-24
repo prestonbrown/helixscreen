@@ -70,6 +70,7 @@ TEST_CASE("material zoffset: each setup step stays until it is done or not neede
         std::optional<bool> start_calls; // unread until PRINT_START was looked at
         bool slicer_done;
         bool install, print_start, slicer;
+        bool start_managed = false, managed = false;
     };
     const char* h = "HELIX_MATERIAL_OFFSET";
     const Row rows[] = {
@@ -79,13 +80,17 @@ TEST_CASE("material zoffset: each setup step stays until it is done or not neede
         {"PRINT_START calls it", true, h, true, false, false, false, true},
         {"slicer done", true, h, true, true, false, false, false},
         {"start macro keeps the table", true, "", std::nullopt, false, false, false, false},
+        {"firmware keeps PRINT_START", true, h, false, false, false, false, false, true, true},
+        {"its slicer line done", true, h, false, true, false, false, false, true, false},
     };
     for (const auto& r : rows) {
         INFO(r.name);
-        const auto steps = mz::setup_steps(r.installed, r.helper, r.start_calls, r.slicer_done);
+        const auto steps =
+            mz::setup_steps(r.installed, r.helper, r.start_calls, r.slicer_done, r.start_managed);
         CHECK(steps.install == r.install);
         CHECK(steps.print_start == r.print_start);
         CHECK(steps.slicer == r.slicer);
+        CHECK(steps.managed == r.managed);
     }
 }
 

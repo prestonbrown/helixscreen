@@ -114,8 +114,7 @@ TEST_CASE_METHOD(SupervisedApiFixture,
                  "[firmware_supervised]") {
     SupervisedFor on(true);
     const bool plugin_route = GENERATE(false, true);
-    const bool one_value = GENERATE(false, true);
-    CAPTURE(plugin_route, one_value);
+    CAPTURE(plugin_route);
     KlipperConfigEditor editor;
     editor.set_feature_state_source([plugin_route]() {
         return plugin_route ? PluginFeatureState::Ready : PluginFeatureState::Absent;
@@ -124,12 +123,8 @@ TEST_CASE_METHOD(SupervisedApiFixture,
     std::string error;
     auto ok = [&]() { succeeded = true; };
     auto fail = [&](const std::string& e) { error = e; };
-    if (one_value) {
-        editor.safe_edit_value(*api, "probe", "x_offset", "5", ok, fail);
-    } else {
-        editor.safe_multi_edit(*api, "input_shaper",
-                               {{ConfigEdit::Type::SET_VALUE, "shaper_freq_x", "50"}}, ok, fail);
-    }
+    editor.safe_multi_edit(*api, "input_shaper",
+                           {{ConfigEdit::Type::SET_VALUE, "shaper_freq_x", "50"}}, ok, fail);
     CHECK_FALSE(succeeded);
     CHECK(error == kFirmwareSupervisedConfigRefusal);
 }

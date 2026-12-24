@@ -60,7 +60,7 @@ KlipperConfigEditor::~KlipperConfigEditor() {
 void KlipperConfigEditor::track_restart_monitor(std::future<void> monitor) {
     std::lock_guard<std::mutex> lock(monitor_mutex_);
 
-    // Re-entrancy: a second safe_edit_value()/safe_multi_edit() while a monitor
+    // Re-entrancy: a second safe_multi_edit() while a monitor
     // is still polling keeps BOTH futures. The older monitor is still running
     // and still has to be waited for, so overwriting a single slot would leave
     // it unjoined — exactly the bug this member exists to prevent. Monitors that
@@ -2334,43 +2334,6 @@ void KlipperConfigEditor::send_restart_and_monitor(IMoonrakerAPI& api, RestartRe
         watch_restart(true);
     };
     api.restart_klipper([watch_restart]() { watch_restart(false); }, std::move(on_send_error));
-}
-
-void KlipperConfigEditor::safe_edit_value(IMoonrakerAPI& api, const std::string& section,
-                                          const std::string& key, const std::string& new_value,
-                                          SuccessCallback on_success, ErrorCallback on_error,
-                                          int restart_timeout_ms) {
-    spdlog::info("[ConfigEditor] Starting safe edit: [{}] {} = {}", section, key, new_value);
-    if (refuse_while_supervised(section, on_error) ||
-        refuse_while_restart_blocked(section, on_error)) {
-        return;
-    }
-    if (route() == ConfigEditRoute::Plugin) {
-        plugin_multi_edit(api, section, {{ConfigEdit::Type::SET_VALUE, key, new_value}},
-                          std::move(on_success), std::move(on_error), restart_timeout_ms, {},
-                          RestartKind::Klipper);
-        return;
-    }
-
-    std::string file_path;
-    {
-        std::lock_guard<std::mutex> lock(cache_mutex_);
-        const auto it = section_map_.find(section);
-        if (it != section_map_.end())
-            file_path = it->second.file_path;
-    }
-
-    // Step 1: Apply the edit (backup + write)
-    edit_value(api, section, key, new_value,
-               on_main_while_alive(
-                   lifetime_token_, "KlipperConfigEditor::value_written",
-                   [this, &api, file_path, on_success, on_error, restart_timeout_ms]() {
-                       // Step 2: Edit succeeded, send RESTART and watch it
-                       spdlog::info("[ConfigEditor] Edit written, sending RESTART");
-                       restart_and_monitor(api, file_api_recovery({file_path}), on_success,
-                                           on_error, restart_timeout_ms, {}, RestartKind::Klipper);
-                   }),
-               on_error);
 }
 
 } // namespace helix::system

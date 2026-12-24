@@ -353,21 +353,6 @@ class KlipperConfigEditor {
         restart_announcement_ = std::move(message);
     }
 
-    /// Perform a safe config edit: edit value, restart firmware, monitor health.
-    /// If Klipper fails to restart within the timeout, auto-restore backups
-    /// and restart again.
-    /// @param api Moonraker API instance
-    /// @param section Config section to edit
-    /// @param key Key to edit
-    /// @param new_value New value
-    /// @param on_success Called when edit is confirmed working
-    /// @param on_error Called with error message if edit failed and was reverted
-    /// @param restart_timeout_ms How long to wait for Klipper to come back (default 15000ms)
-    void safe_edit_value(IMoonrakerAPI& api, const std::string& section, const std::string& key,
-                         const std::string& new_value, SuccessCallback on_success,
-                         ErrorCallback on_error,
-                         int restart_timeout_ms = kSafeEditRestartTimeoutMs);
-
     /// The files an edit list changes, whole, once every copy of a key is accounted for.
     struct MergedEditPlan {
         std::vector<std::pair<std::string, std::string>> files; ///< path, new content
@@ -399,7 +384,7 @@ class KlipperConfigEditor {
     /// reports why through @p on_error.
     /// With the plugin's config_edit feature ready, the plugin writes the edits
     /// instead (config_edit_route()), and the restart and revert are the same.
-    /// Call safe_multi_edit() and safe_edit_value() from the main thread.
+    /// Call safe_multi_edit() from the main thread.
     void safe_multi_edit(IMoonrakerAPI& api, const std::string& section,
                          const std::vector<ConfigEdit>& edits, SuccessCallback on_success,
                          ErrorCallback on_error, int restart_timeout_ms = kSafeEditRestartTimeoutMs,

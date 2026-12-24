@@ -198,6 +198,7 @@
   <translation tag="2. Place paper between nozzle and bed" ru="2. Положите бумагу между соплом и столом"/>
   <translation tag="2. Results show how much to turn each screw" ru="2. Результаты покажут, насколько повернуть каждый винт"/>
   <translation tag="2. Take the PEI sheet off the bed when asked" ru="2. Снимите лист PEI со стола, когда появится запрос"/>
+  <translation tag="2. Your printer&apos;s firmware replaces its PRINT_START macro at each update, so HelixScreen leaves it alone. In the slicer&apos;s start G-code, add this line right after the PRINT_START line:" ru="2. Прошивка принтера заменяет свой макрос PRINT_START при каждом обновлении, поэтому HelixScreen его не трогает. В начальный G-code слайсера сразу после строки PRINT_START добавьте эту строку:"/>
   <translation tag="20 minutes" ru="20 минут"/>
   <translation tag="20 mm is too short to be exact. Measure again over the full length." ru="20 мм слишком мало для точности. Измерьте снова на полной длине."/>
   <translation tag="20 mm is too short to be exact. Run it again over the full length." ru="20 мм слишком мало для точности. Повторите на полной длине."/>
@@ -425,6 +426,7 @@
   <translation tag="Add &apos;{1}&apos; under [{2}] in the printer&apos;s configuration, then restart Klipper." ru="Добавьте &apos;{1}&apos; в секцию [{2}] конфигурации принтера, затем перезапустите Klipper."/>
   <translation tag="Add Filament" ru="Добавить филамент"/>
   <translation tag="Add Hidden Network" ru="Добавить скрытую сеть"/>
+  <translation tag="Add It for Me" ru="Добавить за меня"/>
   <translation tag="Add Material" ru="Добавить материал"/>
   <translation tag="Add PNG, JPG or BMP files to the icons folder in HelixScreen&apos;s config, or upload them in Web Setup." ru="Добавьте файлы PNG, JPG или BMP в папку icons в конфигурации HelixScreen или отправьте их через Web Setup."/>
   <translation tag="Add Part Fan to MPC" ru="Добавить вентилятор детали в MPC"/>
@@ -439,7 +441,9 @@
   <translation tag="Add new" ru="Добавить новый"/>
   <translation tag="Add page" ru="Добавить страницу"/>
   <translation tag="Add part fan to MPC?" ru="Добавить вентилятор детали в MPC?"/>
+  <translation tag="Add the Line" ru="Добавить строку"/>
   <translation tag="Add the test tower to the config?" ru="Добавить тестовую башню в конфигурацию?"/>
+  <translation tag="Add this line to PRINT_START, after homing and probing and before your own mesh step:" ru="Добавьте эту строку в PRINT_START после парковки и зондирования и перед собственным шагом сетки:"/>
   <translation tag="Add to Mainsail/Fluidd Webcams" ru="Добавить в веб-камеры Mainsail/Fluidd"/>
   <translation tag="Add to Queue" ru="Добавить в очередь"/>
   <translation tag="Add to Spoolman" ru="Добавить в Spoolman"/>
@@ -452,6 +456,7 @@
   <translation tag="Added to queue (position {})" ru="Добавлено в очередь (позиция {})"/>
   <translation tag="Added to queue (position {}) - queue is paused" ru="Добавлено в очередь (позиция {}) – очередь на паузе"/>
   <translation tag="Adding printer" ru="Добавление принтера"/>
+  <translation tag="Adding the line" ru="Добавление строки"/>
   <translation tag="Adding the timelapse plugin to Moonraker..." ru="Добавление плагина таймлапса в Moonraker..."/>
   <translation tag="Adding to queue..." ru="Добавление в очередь..."/>
   <translation tag="Address" ru="Адрес"/>
@@ -504,6 +509,7 @@
   <translation tag="Allow display to sleep during active prints" ru="Разрешить спящий режим дисплея во время печати"/>
   <translation tag="Allwinner" ru="Allwinner"/>
   <translation tag="Already accurate" ru="Уже точно"/>
+  <translation tag="Already added" ru="Уже добавлено"/>
   <translation tag="Already connecting — wait a moment and try again" ru="Подключение уже выполняется — подождите и попробуйте снова"/>
   <translation tag="Already mounted" ru="Уже установлен"/>
   <translation tag="Already saved" ru="Уже сохранено"/>
@@ -965,6 +971,7 @@
   <translation tag="Calibration move may still be running — printer connection was interrupted" ru="Движение калибровки может ещё выполняться — соединение с принтером прервано"/>
   <translation tag="Calibration request not valid" ru="Недопустимый запрос калибровки"/>
   <translation tag="Calibration results are waiting to be saved, and a restart would drop them. Run SAVE_CONFIG, then try again." ru="Результаты калибровки ждут сохранения, а перезапуск их удалит. Выполните SAVE_CONFIG и повторите попытку."/>
+  <translation tag="Calibration results are waiting to be saved. Run SAVE_CONFIG, then open this page again." ru="Результаты калибровки ждут сохранения. Выполните SAVE_CONFIG и откройте эту страницу снова."/>
   <translation tag="Calibration results are waiting to be saved; saving this restarts Klipper." ru="Результаты калибровки ожидают сохранения; сохранение перезапустит Klipper."/>
   <translation tag="Calibration runs at {}, about {} min" ru="Калибровка при {}, около {} мин"/>
   <translation tag="Calibration saved" ru="Калибровка сохранена"/>
@@ -1129,6 +1136,7 @@
   <translation tag="Check the board&apos;s power supply and look for damaged or shorted wiring, then restart the firmware." ru="Проверьте блок питания платы и поищите повреждённые или замкнутые провода, затем перезапустите прошивку."/>
   <translation tag="Check the buffer unit on the back of the printer" ru="Проверьте буферный блок на задней панели принтера"/>
   <translation tag="Check the cable, connectors and power of that board (often the toolhead board) and the CAN termination, then restart the firmware." ru="Проверьте кабель, разъёмы и питание этой платы (часто это плата печатающей головки) и терминатор CAN, затем перезапустите прошивку."/>
+  <translation tag="Check the change" ru="Проверьте изменение"/>
   <translation tag="Check the chips, then save" ru="Проверьте метки и сохраните"/>
   <translation tag="Check the dock for debris or a bent latch, guide the head into its dock, then home and resume." ru="Проверьте док на мусор или погнутую защёлку, заведите головку в док, затем выполните парковку и продолжите."/>
   <translation tag="Check the fan for obstructions and its cable, then resume." ru="Проверьте вентилятор на препятствия и его кабель, затем продолжите."/>
@@ -3009,6 +3017,7 @@
   <translation tag="Klipper reported an error: {}" ru="Klipper сообщил об ошибке: {}"/>
   <translation tag="Klipper reserves &apos;default&apos; for new calibrations. Choose another name." ru="Klipper резервирует &apos;default&apos; для новых калибровок. Выберите другое имя."/>
   <translation tag="Klipper restarted without skew correction." ru="Klipper перезапущен без коррекции перекоса."/>
+  <translation tag="Klipper restarted. PRINT_START now applies each material&apos;s offset." ru="Klipper перезапущен. Теперь PRINT_START применяет смещение каждого материала."/>
   <translation tag="Klipper restarted. Prints now run with skew correction." ru="Klipper перезапущен. Печать теперь идёт с коррекцией перекоса."/>
   <translation tag="Klipper restarting - macros activating" ru="Перезапуск Klipper - активация макросов"/>
   <translation tag="Klipper restarting..." ru="Klipper перезапускается..."/>
@@ -3654,6 +3663,7 @@
   <translation tag="No Macros Found" ru="Макросы не найдены"/>
   <translation tag="No Multi-Filament System connected" ru="Мультифиламентная система не подключена"/>
   <translation tag="No Multi-Filament System connected." ru="Мультифиламентная система не подключена."/>
+  <translation tag="No PRINT_START or START_PRINT macro was found in the config." ru="В конфигурации не найден макрос PRINT_START или START_PRINT."/>
   <translation tag="No Power Devices" ru="Нет устройств питания"/>
   <translation tag="No Spool" ru="Нет катушки"/>
   <translation tag="No Spools" ru="Нет катушек"/>
@@ -5335,6 +5345,7 @@
   <translation tag="Sleep {} min" ru="Сон через {} мин"/>
   <translation tag="Slice again with the installed nozzle size, or fit the matching nozzle." ru="Нарежьте заново под установленный диаметр сопла или поставьте подходящее сопло."/>
   <translation tag="Slice again with the installed nozzle type, or set the head&apos;s nozzle type on the screen." ru="Нарежьте заново под установленный тип сопла или задайте тип сопла головки на экране."/>
+  <translation tag="Slice older files again: they keep the last print&apos;s offset. A stored mesh for a material replaces the printer&apos;s own mesh." ru="Нарежьте старые файлы заново: они сохраняют смещение прошлой печати. Сохранённая сетка материала заменяет собственную сетку принтера."/>
   <translation tag="Slice the file again and send the print again." ru="Нарежьте файл заново и снова отправьте на печать."/>
   <translation tag="Slice the file again with the U1 profile and check that the model fits on the plate." ru="Нарежьте файл заново с профилем U1 и проверьте, что модель помещается на пластине."/>
   <translation tag="Slice the file again with the U1 profile, or fix the macro or command you sent." ru="Нарежьте файл заново с профилем U1 или исправьте отправленный макрос или команду."/>
@@ -5868,6 +5879,7 @@
   <translation tag="The colors this head was printed in" ru="Цвета, в которых напечатана эта печатающая головка"/>
   <translation tag="The colors this unit was printed in" ru="Цвета, в которых напечатан этот блок"/>
   <translation tag="The config already holds this skew. Nothing was changed." ru="В конфигурации уже есть этот перекос. Ничего не изменено."/>
+  <translation tag="The config changed since the preview. Close this screen and open it again." ru="Конфигурация изменилась после предпросмотра. Закройте этот экран и откройте его снова."/>
   <translation tag="The config could not be read from the printer. Check the connection, then try again." ru="Не удалось прочитать конфигурацию с принтера. Проверьте соединение и повторите попытку."/>
   <translation tag="The config has no rotation distance for this extruder." ru="В конфигурации нет дистанции вращения для этого экструдера."/>
   <translation tag="The config holds no skew saved from here." ru="В конфигурации нет перекоса, сохранённого отсюда."/>
@@ -5942,6 +5954,7 @@
   <translation tag="The file uses inches (G20)." ru="В файле используются дюймы (G20)."/>
   <translation tag="The file was sliced for a different nozzle size than one the print uses." ru="Файл нарезан под другой диаметр сопла, чем используемый в печати."/>
   <translation tag="The file was sliced for a different nozzle type than the one installed." ru="Файл нарезан под другой тип сопла, чем установленный."/>
+  <translation tag="The file with the start macro is read-only." ru="Файл со стартовым макросом доступен только для чтения."/>
   <translation tag="The file&apos;s checksum does not match its contents, so the upload was corrupted. The print was canceled." ru="Контрольная сумма файла не совпадает с его содержимым, значит файл повреждён при загрузке. Печать отменена."/>
   <translation tag="The firmware could not read or write the driver for {1}. Motor power being off (UART drivers need it), a driver not seated or a wrong pin in the configuration can cause it." ru="Прошивка не смогла прочитать или записать драйвер {1}. Причиной может быть выключенное питание моторов (оно нужно драйверам UART), плохо установленный драйвер или неверный пин в конфигурации."/>
   <translation tag="The firmware&apos;s pressure advance tower needs a [pa_test] section in printer.cfg. HelixScreen adds it with a backup and restarts Klipper." ru="Башне Pressure Advance в прошивке нужна секция [pa_test] в printer.cfg. HelixScreen добавит её с резервной копией и перезапустит Klipper."/>
@@ -6238,6 +6251,9 @@
   <translation tag="The spool was added, but the lane didn&apos;t take it: {}." ru="Катушка добавлена, но канал её не принял: {}."/>
   <translation tag="The spool&apos;s record was saved, but a different spool is here now." ru="Запись катушки сохранена, но сейчас здесь другая катушка."/>
   <translation tag="The spool&apos;s record was saved, but not the lane: {}." ru="Запись катушки сохранена, а канал нет: {}."/>
+  <translation tag="The start macro already calls the helper. Nothing was changed." ru="Стартовый макрос уже вызывает вспомогательный. Ничего не изменено."/>
+  <translation tag="The start macro has no spot HelixScreen can be sure of." ru="В стартовом макросе нет места, в котором HelixScreen может быть уверен."/>
+  <translation tag="The start macro is defined outside the config folder." ru="Стартовый макрос определён вне папки конфигурации."/>
   <translation tag="The step didn&apos;t finish" ru="Шаг не завершён"/>
   <translation tag="The subnet mask is not valid. Use a form such as 255.255.255.0 or 24." ru="Недопустимая маска подсети. Используйте формат вроде 255.255.255.0 или 24."/>
   <translation tag="The tag on {} belongs to Spoolman spool #{}. Move it to spool #{}? If not, the printer goes back to the old spool the next time it reads the tag." ru="Метка на {} принадлежит катушке Spoolman #{}. Перенести её на катушку #{}? Если нет, при следующем чтении метки принтер вернётся к прежней катушке."/>
@@ -7125,6 +7141,7 @@
   <translation tag="Your printer&apos;s firmware manages HelixScreen&apos;s software, so the HelixPrint plugin has to be provided by the firmware. It can&apos;t be installed from this screen." ru="Прошивка принтера управляет программным обеспечением HelixScreen, поэтому плагин HelixPrint должен предоставляться прошивкой. Его нельзя установить с этого экрана."/>
   <translation tag="Your printer&apos;s firmware manages its configuration, so set these values there." ru="Конфигурацией принтера управляет его прошивка, поэтому задайте эти значения там."/>
   <translation tag="Your printer&apos;s manual has the parts and lubricant for your model." ru="В руководстве указаны детали и смазка для вашей модели."/>
+  <translation tag="Your start macro already sets a Z offset." ru="Ваш стартовый макрос уже задаёт смещение Z."/>
   <translation tag="Your tool map changes have not been applied." ru="Изменения карты инструментов не применены."/>
   <translation tag="Your usual build plate is on" ru="Установлена ваша обычная печатная пластина"/>
   <translation tag="Your value holds to the top" ru="Ваше значение держится до верха"/>
@@ -7352,6 +7369,7 @@
   <translation tag="previous measurement" ru="прежнее измерение"/>
   <translation tag="printer default" ru="по умолчанию для принтера"/>
   <translation tag="printer.cfg" ru="printer.cfg"/>
+  <translation tag="printer.cfg could not be read, so the start macro was not checked." ru="Не удалось прочитать printer.cfg, поэтому стартовый макрос не проверен."/>
   <translation tag="printer.cfg could not be read. Check the config folder, then try again." ru="Не удалось прочитать printer.cfg. Проверьте папку конфигурации и повторите попытку."/>
   <translation tag="printer.cfg loads more than {} config files; [{}] was not searched for in all of them" ru="printer.cfg загружает более {} файлов конфигурации; [{}] искали не во всех"/>
   <translation tag="prints" ru="печатей"/>
@@ -7534,6 +7552,7 @@
   <translation tag="{} firmware {} is available. Open Settings &gt; System &gt; Firmware Update to install it." ru="Доступна прошивка {} {}. Откройте Настройки &gt; Система &gt; Обновление прошивки, чтобы установить её."/>
   <translation tag="{} free of {}" ru="{} свободно из {}"/>
   <translation tag="{} gets no line. A file sliced to call it prints without this change." ru="{} остаётся без строки. Файл, нарезанный с его вызовом, напечатается без этого изменения."/>
+  <translation tag="{} gets one line. Klipper restarts once, and the old file is restored if it does not come back." ru="В {} будет добавлена одна строка. Klipper перезапустится один раз, а старый файл вернётся, если он не запустится."/>
   <translation tag="{} h" ru="{} ч"/>
   <translation tag="{} h of {} h" ru="{} ч из {} ч"/>
   <translation tag="{} h {} min" ru="{} ч {} мин"/>
@@ -7686,6 +7705,7 @@
   <translation tag="{}, add at the end:" ru="{}, добавьте в конец:"/>
   <translation tag="{}, add at the start:" ru="{}, добавьте в начало:"/>
   <translation tag="{}, add before it starts printing:" ru="{}, добавьте перед началом печати:"/>
+  <translation tag="{}, in the macro {}:" ru="{}, в макросе {}:"/>
   <translation tag="{}, remove:" ru="{}, удалите:"/>
   <translation tag="{}, replace:" ru="{}, замените:"/>
   <translation tag="{}, {}" ru="{}, {}"/>

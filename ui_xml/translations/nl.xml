@@ -153,6 +153,7 @@
   <translation tag="2. Place paper between nozzle and bed" nl="2. Leg papier tussen nozzle en bed"/>
   <translation tag="2. Results show how much to turn each screw" nl="2. De resultaten tonen hoeveel je elke schroef moet draaien"/>
   <translation tag="2. Take the PEI sheet off the bed when asked" nl="2. Haal de PEI-plaat van het bed als daarom wordt gevraagd"/>
+  <translation tag="2. Your printer&apos;s firmware replaces its PRINT_START macro at each update, so HelixScreen leaves it alone. In the slicer&apos;s start G-code, add this line right after the PRINT_START line:" nl="2. De firmware van je printer vervangt de PRINT_START-macro bij elke update, dus HelixScreen laat die met rust. Voeg in de start-G-code van de slicer direct na de PRINT_START-regel deze regel toe:"/>
   <translation tag="20 minutes" nl="20 minuten"/>
   <translation tag="20 mm is too short to be exact. Measure again over the full length." nl="20 mm is te kort om nauwkeurig te zijn. Meet opnieuw over de volle lengte."/>
   <translation tag="20 mm is too short to be exact. Run it again over the full length." nl="20 mm is te kort om nauwkeurig te zijn. Doe het opnieuw over de volle lengte."/>
@@ -380,6 +381,7 @@
   <translation tag="Add &apos;{1}&apos; under [{2}] in the printer&apos;s configuration, then restart Klipper." nl="Voeg &apos;{1}&apos; toe onder [{2}] in de printerconfiguratie en herstart Klipper."/>
   <translation tag="Add Filament" nl="Filament toevoegen"/>
   <translation tag="Add Hidden Network" nl="Verborgen netwerk toevoegen"/>
+  <translation tag="Add It for Me" nl="Voeg het voor mij toe"/>
   <translation tag="Add Material" nl="Materiaal toevoegen"/>
   <translation tag="Add PNG, JPG or BMP files to the icons folder in HelixScreen&apos;s config, or upload them in Web Setup." nl="Voeg PNG-, JPG- of BMP-bestanden toe aan de map icons in de configuratie van HelixScreen, of upload ze via Web Setup."/>
   <translation tag="Add Part Fan to MPC" nl="Printventilator toevoegen aan MPC"/>
@@ -394,7 +396,9 @@
   <translation tag="Add new" nl="Nieuw toevoegen"/>
   <translation tag="Add page" nl="Pagina toevoegen"/>
   <translation tag="Add part fan to MPC?" nl="Printventilator toevoegen aan MPC?"/>
+  <translation tag="Add the Line" nl="Regel toevoegen"/>
   <translation tag="Add the test tower to the config?" nl="Testtoren aan de configuratie toevoegen?"/>
+  <translation tag="Add this line to PRINT_START, after homing and probing and before your own mesh step:" nl="Voeg deze regel toe aan PRINT_START, na het homen en proben en vóór je eigen meshstap:"/>
   <translation tag="Add to Mainsail/Fluidd Webcams" nl="Toevoegen aan webcams van Mainsail/Fluidd"/>
   <translation tag="Add to Queue" nl="Aan wachtrij toevoegen"/>
   <translation tag="Add to Spoolman" nl="Toevoegen aan Spoolman"/>
@@ -407,6 +411,7 @@
   <translation tag="Added to queue (position {})" nl="Toegevoegd aan wachtrij (positie {})"/>
   <translation tag="Added to queue (position {}) - queue is paused" nl="Toegevoegd aan wachtrij (positie {}) - wachtrij is gepauzeerd"/>
   <translation tag="Adding printer" nl="Printer toevoegen"/>
+  <translation tag="Adding the line" nl="Regel wordt toegevoegd"/>
   <translation tag="Adding the timelapse plugin to Moonraker..." nl="Timelapse-plug-in toevoegen aan Moonraker..."/>
   <translation tag="Adding to queue..." nl="Toevoegen aan wachtrij..."/>
   <translation tag="Address" nl="Adres"/>
@@ -459,6 +464,7 @@
   <translation tag="Allow display to sleep during active prints" nl="Scherm in slaapstand laten gaan tijdens prints"/>
   <translation tag="Allwinner" nl="Allwinner"/>
   <translation tag="Already accurate" nl="Al nauwkeurig"/>
+  <translation tag="Already added" nl="Al toegevoegd"/>
   <translation tag="Already connecting — wait a moment and try again" nl="Er wordt al verbonden — wacht even en probeer het opnieuw"/>
   <translation tag="Already mounted" nl="Al geplaatst"/>
   <translation tag="Already saved" nl="Al opgeslagen"/>
@@ -914,6 +920,7 @@
   <translation tag="Calibration move may still be running — printer connection was interrupted" nl="Kalibratiebeweging loopt mogelijk nog — verbinding met printer is onderbroken"/>
   <translation tag="Calibration request not valid" nl="Kalibratieverzoek ongeldig"/>
   <translation tag="Calibration results are waiting to be saved, and a restart would drop them. Run SAVE_CONFIG, then try again." nl="Er wachten kalibratieresultaten op opslaan en een herstart zou ze wissen. Voer SAVE_CONFIG uit en probeer het opnieuw."/>
+  <translation tag="Calibration results are waiting to be saved. Run SAVE_CONFIG, then open this page again." nl="Kalibratieresultaten wachten om te worden opgeslagen. Voer SAVE_CONFIG uit en open deze pagina daarna opnieuw."/>
   <translation tag="Calibration results are waiting to be saved; saving this restarts Klipper." nl="Kalibratieresultaten wachten op opslaan; opslaan herstart Klipper."/>
   <translation tag="Calibration runs at {}, about {} min" nl="Kalibratie draait op {}, ongeveer {} min"/>
   <translation tag="Calibration saved" nl="Kalibratie opgeslagen"/>
@@ -1078,6 +1085,7 @@
   <translation tag="Check the board&apos;s power supply and look for damaged or shorted wiring, then restart the firmware." nl="Controleer de voeding van het board en zoek naar beschadigde of kortgesloten bedrading, herstart dan de firmware."/>
   <translation tag="Check the buffer unit on the back of the printer" nl="Controleer de buffereenheid achter op de printer"/>
   <translation tag="Check the cable, connectors and power of that board (often the toolhead board) and the CAN termination, then restart the firmware." nl="Controleer kabel, connectoren en voeding van dat board (vaak het printkopboard) en de CAN-afsluiting, herstart dan de firmware."/>
+  <translation tag="Check the change" nl="Controleer de wijziging"/>
   <translation tag="Check the chips, then save" nl="Controleer de chips en sla dan op"/>
   <translation tag="Check the dock for debris or a bent latch, guide the head into its dock, then home and resume." nl="Controleer het dock op vuil of een verbogen vergrendeling, leid de kop in het dock, home en hervat dan."/>
   <translation tag="Check the fan for obstructions and its cable, then resume." nl="Controleer de ventilator op blokkades en de kabel, hervat dan."/>
@@ -2949,6 +2957,7 @@
   <translation tag="Klipper reported an error: {}" nl="Klipper meldde een fout: {}"/>
   <translation tag="Klipper reserves &apos;default&apos; for new calibrations. Choose another name." nl="Klipper reserveert &apos;default&apos; voor nieuwe kalibraties. Kies een andere naam."/>
   <translation tag="Klipper restarted without skew correction." nl="Klipper is herstart zonder scheefstandcorrectie."/>
+  <translation tag="Klipper restarted. PRINT_START now applies each material&apos;s offset." nl="Klipper is herstart. PRINT_START past nu de offset van elk materiaal toe."/>
   <translation tag="Klipper restarted. Prints now run with skew correction." nl="Klipper is herstart. Prints gebruiken nu scheefstandcorrectie."/>
   <translation tag="Klipper restarting - macros activating" nl="Klipper herstart - macro&apos;s worden geactiveerd"/>
   <translation tag="Klipper restarting..." nl="Klipper herstart..."/>
@@ -3594,6 +3603,7 @@
   <translation tag="No Macros Found" nl="Geen macro&apos;s gevonden"/>
   <translation tag="No Multi-Filament System connected" nl="Geen multi-filamentsysteem verbonden"/>
   <translation tag="No Multi-Filament System connected." nl="Geen multi-filamentsysteem verbonden."/>
+  <translation tag="No PRINT_START or START_PRINT macro was found in the config." nl="In de configuratie is geen PRINT_START- of START_PRINT-macro gevonden."/>
   <translation tag="No Power Devices" nl="Geen stroomapparaten"/>
   <translation tag="No Spool" nl="Geen spoel"/>
   <translation tag="No Spools" nl="Geen spoelen"/>
@@ -5263,6 +5273,7 @@
   <translation tag="Sleep {} min" nl="Slaapstand {} min"/>
   <translation tag="Slice again with the installed nozzle size, or fit the matching nozzle." nl="Slice opnieuw met de geplaatste nozzlemaat, of monteer de passende nozzle."/>
   <translation tag="Slice again with the installed nozzle type, or set the head&apos;s nozzle type on the screen." nl="Slice opnieuw met het geplaatste nozzletype, of stel het nozzletype van de kop in op het scherm."/>
+  <translation tag="Slice older files again: they keep the last print&apos;s offset. A stored mesh for a material replaces the printer&apos;s own mesh." nl="Slice oudere bestanden opnieuw: ze houden de offset van de laatste print. Een opgeslagen mesh voor een materiaal vervangt de eigen mesh van de printer."/>
   <translation tag="Slice the file again and send the print again." nl="Slice het bestand opnieuw en stuur de print opnieuw."/>
   <translation tag="Slice the file again with the U1 profile and check that the model fits on the plate." nl="Slice het bestand opnieuw met het U1-profiel en controleer of het model op de plaat past."/>
   <translation tag="Slice the file again with the U1 profile, or fix the macro or command you sent." nl="Slice het bestand opnieuw met het U1-profiel, of corrigeer de verstuurde macro of het commando."/>
@@ -5796,6 +5807,7 @@
   <translation tag="The colors this head was printed in" nl="De kleuren waarin deze kop geprint is"/>
   <translation tag="The colors this unit was printed in" nl="De kleuren waarin deze unit geprint is"/>
   <translation tag="The config already holds this skew. Nothing was changed." nl="De config bevat deze scheefstand al. Er is niets gewijzigd."/>
+  <translation tag="The config changed since the preview. Close this screen and open it again." nl="De configuratie is gewijzigd sinds het voorbeeld. Sluit dit scherm en open het opnieuw."/>
   <translation tag="The config could not be read from the printer. Check the connection, then try again." nl="De config kon niet van de printer worden gelezen. Controleer de verbinding en probeer het opnieuw."/>
   <translation tag="The config has no rotation distance for this extruder." nl="De configuratie heeft geen rotatieafstand voor deze extruder."/>
   <translation tag="The config holds no skew saved from here." nl="De config bevat geen scheefstand die hier is opgeslagen."/>
@@ -5870,6 +5882,7 @@
   <translation tag="The file uses inches (G20)." nl="Het bestand gebruikt inches (G20)."/>
   <translation tag="The file was sliced for a different nozzle size than one the print uses." nl="Het bestand is gesliced voor een andere nozzlediameter dan een die de print gebruikt."/>
   <translation tag="The file was sliced for a different nozzle type than the one installed." nl="Het bestand is gesliced voor een ander nozzletype dan het geïnstalleerde."/>
+  <translation tag="The file with the start macro is read-only." nl="Het bestand met de startmacro is alleen-lezen."/>
   <translation tag="The file&apos;s checksum does not match its contents, so the upload was corrupted. The print was canceled." nl="De checksum van het bestand klopt niet met de inhoud, dus de upload is beschadigd. De print is geannuleerd."/>
   <translation tag="The firmware could not read or write the driver for {1}. Motor power being off (UART drivers need it), a driver not seated or a wrong pin in the configuration can cause it." nl="De firmware kon de driver voor {1} niet lezen of beschrijven. Oorzaken: de motorvoeding staat uit (UART-drivers hebben die nodig), een driver die niet goed zit of een verkeerde pin in de configuratie."/>
   <translation tag="The firmware&apos;s pressure advance tower needs a [pa_test] section in printer.cfg. HelixScreen adds it with a backup and restarts Klipper." nl="De pressure advance-toren van de firmware heeft een [pa_test]-sectie in printer.cfg nodig. HelixScreen voegt die toe met een back-up en herstart Klipper."/>
@@ -6166,6 +6179,9 @@
   <translation tag="The spool was added, but the lane didn&apos;t take it: {}." nl="De spoel is toegevoegd, maar de baan nam hem niet over: {}."/>
   <translation tag="The spool&apos;s record was saved, but a different spool is here now." nl="De gegevens van de spoel zijn opgeslagen, maar er zit hier nu een andere spoel."/>
   <translation tag="The spool&apos;s record was saved, but not the lane: {}." nl="De gegevens van de spoel zijn opgeslagen, maar de baan niet: {}."/>
+  <translation tag="The start macro already calls the helper. Nothing was changed." nl="De startmacro roept de hulpmacro al aan. Er is niets gewijzigd."/>
+  <translation tag="The start macro has no spot HelixScreen can be sure of." nl="De startmacro heeft geen plek waar HelixScreen zeker van kan zijn."/>
+  <translation tag="The start macro is defined outside the config folder." nl="De startmacro is buiten de configuratiemap gedefinieerd."/>
   <translation tag="The step didn&apos;t finish" nl="De stap is niet voltooid"/>
   <translation tag="The subnet mask is not valid. Use a form such as 255.255.255.0 or 24." nl="Het subnetmasker is ongeldig. Gebruik een vorm als 255.255.255.0 of 24."/>
   <translation tag="The tag on {} belongs to Spoolman spool #{}. Move it to spool #{}? If not, the printer goes back to the old spool the next time it reads the tag." nl="De tag op {} hoort bij Spoolman-spoel #{}. Verplaatsen naar spoel #{}? Zo niet, dan gaat de printer terug naar de oude spoel zodra hij de tag weer leest."/>
@@ -7053,6 +7069,7 @@
   <translation tag="Your printer&apos;s firmware manages HelixScreen&apos;s software, so the HelixPrint plugin has to be provided by the firmware. It can&apos;t be installed from this screen." nl="De firmware van je printer beheert de software van HelixScreen, dus de HelixPrint-plug-in moet door de firmware worden geleverd. Hij kan niet via dit scherm worden geïnstalleerd."/>
   <translation tag="Your printer&apos;s firmware manages its configuration, so set these values there." nl="De firmware van je printer beheert zijn configuratie, dus stel deze waarden daar in."/>
   <translation tag="Your printer&apos;s manual has the parts and lubricant for your model." nl="De handleiding van je printer noemt de onderdelen en het smeermiddel voor jouw model."/>
+  <translation tag="Your start macro already sets a Z offset." nl="Je startmacro stelt al een Z-offset in."/>
   <translation tag="Your tool map changes have not been applied." nl="Je wijzigingen aan de tooltabel zijn niet toegepast."/>
   <translation tag="Your usual build plate is on" nl="Je gebruikelijke printplaat ligt erop"/>
   <translation tag="Your value holds to the top" nl="Je waarde geldt tot bovenaan"/>
@@ -7277,6 +7294,7 @@
   <translation tag="previous measurement" nl="vorige meting"/>
   <translation tag="printer default" nl="printerstandaard"/>
   <translation tag="printer.cfg" nl="printer.cfg"/>
+  <translation tag="printer.cfg could not be read, so the start macro was not checked." nl="printer.cfg kon niet worden gelezen, dus de startmacro is niet gecontroleerd."/>
   <translation tag="printer.cfg could not be read. Check the config folder, then try again." nl="printer.cfg kon niet worden gelezen. Controleer de configmap en probeer het opnieuw."/>
   <translation tag="printer.cfg loads more than {} config files; [{}] was not searched for in all of them" nl="printer.cfg laadt meer dan {} configbestanden; [{}] is niet in alle doorzocht"/>
   <translation tag="prints" nl="prints"/>
@@ -7453,6 +7471,7 @@
   <translation tag="{} firmware {} is available. Open Settings &gt; System &gt; Firmware Update to install it." nl="{}-firmware {} is beschikbaar. Open Instellingen &gt; Systeem &gt; Firmware-update om te installeren."/>
   <translation tag="{} free of {}" nl="{} van {} vrij"/>
   <translation tag="{} gets no line. A file sliced to call it prints without this change." nl="{} krijgt geen regel. Een bestand dat dit aanroept, print zonder deze wijziging."/>
+  <translation tag="{} gets one line. Klipper restarts once, and the old file is restored if it does not come back." nl="{} krijgt één regel. Klipper herstart één keer en het oude bestand wordt teruggezet als hij niet terugkomt."/>
   <translation tag="{} h" nl="{} u"/>
   <translation tag="{} h of {} h" nl="{} u van {} u"/>
   <translation tag="{} h {} min" nl="{} u {} min"/>
@@ -7584,6 +7603,7 @@
   <translation tag="{}, add at the end:" nl="{}, toevoegen aan het einde:"/>
   <translation tag="{}, add at the start:" nl="{}, toevoegen aan het begin:"/>
   <translation tag="{}, add before it starts printing:" nl="{}, toevoegen voordat het printen begint:"/>
+  <translation tag="{}, in the macro {}:" nl="{}, in de macro {}:"/>
   <translation tag="{}, remove:" nl="{}, verwijderen:"/>
   <translation tag="{}, replace:" nl="{}, vervangen:"/>
   <translation tag="{}, {}" nl="{}, {}"/>
