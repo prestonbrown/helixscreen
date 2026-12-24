@@ -1659,18 +1659,16 @@ void AmsEditOverlay::show_clear_modal() {
         fmt::format(fmt::runtime(lv_tr("Clear {}?")), editor_lane_label(slot_index_));
     snprintf(clear_title_buf_, sizeof(clear_title_buf_), "%s", title.c_str());
     lv_subject_set_string(&clear_title_subject_, clear_title_buf_);
-    // Pre-checked when the spool ran out (the lane reads empty while still
-    // linked) or Spoolman says it is all but gone.
+    // Pre-checked only when the spool's own weight says it is all but gone: a
+    // lane that reads empty may hold a full spool that was never loaded.
     // The change is built now, from the lane the question describes: another spool going in
     // behind the question is never the one cleared or archived.
     pending_clear_ = clear_from_form();
     const int archive_home = lane_spool_archive_home();
     const bool can_archive = archive_home != 0;
     lv_subject_set_int(&clear_can_archive_subject_, archive_home);
-    const bool nearly_empty =
-        can_archive && (form_.original.status == SlotStatus::EMPTY ||
-                        (form_.original.remaining_weight_g >= 0 &&
-                         form_.original.remaining_weight_g < spool_assign::kArchiveBelowGrams));
+    const bool nearly_empty = can_archive && form_.original.remaining_weight_g >= 0 &&
+                              form_.original.remaining_weight_g < spool_assign::kArchiveBelowGrams;
     lv_subject_set_int(&clear_archive_subject_, nearly_empty ? 1 : 0);
     if (!Modal::show_owned(
             std::make_unique<ClearLaneModal>([] { get_ams_edit_overlay().drop_clear_question(); }),

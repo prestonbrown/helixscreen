@@ -2,7 +2,7 @@
 <!-- Copyright (C) 2026 356C LLC -->
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!-- Clear Lane asks first: "Clear Lane 3?". The lane's own spool, with its tracker there
-     (Spoolman, or the local registry), adds the archive checkbox, pre-checked when the spool ran out or its tracker says
+     (Spoolman, or the local registry), adds the archive checkbox, pre-checked only when the spool's remaining weight says
      it is all but empty. The subject is 1 for Spoolman, 2 for the registry. Subjects and callbacks: ui_ams_edit_overlay.cpp. -->
 <component>
   <view name="ams_clear_lane_modal"

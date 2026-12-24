@@ -342,6 +342,17 @@ TEST_CASE_METHOD(LinkedLaneEditor, "a retry after a failed save keeps filament u
 
 TEST_CASE_METHOD(LinkedLaneEditor, "Clear takes out the spool it asked about, or none",
                  "[ams_edit_overlay][live_save][clear_spool]") {
+    // A full spool picked in and never loaded reads empty: its box opens unticked.
+    lanes->force_slot_status(0, SlotStatus::EMPTY);
+    AmsState::instance().bump_slots_version();
+    open(0);
+    access.click("btn_clear_spool");
+    settle();
+    lv_obj_t* box = lv_obj_find_by_name(ModalStack::instance().top_dialog(), "clear_archive_check");
+    REQUIRE(box != nullptr);
+    CHECK_FALSE(lv_obj_has_state(box, LV_STATE_CHECKED));
+    helix::test::answer_top_modal("btn_secondary");
+    leave();
     put_in_lane(0, 7, 15.0f); // all but gone: the archive box opens ticked
     open(0);
     access.click("btn_clear_spool");
