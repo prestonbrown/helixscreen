@@ -9,19 +9,22 @@
        the view, and they land in overlay_content, the scrolling column under
        the header. The host is only full-width and grows; its layout, padding
        and scrolling go on the slot tag, as local attributes, so a bound style
-       on it still wins where it did. Anything pinned below goes in
-       overlay_footer:
+       on it still wins where it did. The page's own buttons go in footer_actions,
+       one <page_action> each; anything else pinned below goes in overlay_footer,
+       above them:
        <view extends="overlay_panel" title="My Panel">
          <overlay_panel-overlay_content style_pad_all="#space_md" scrollable="false">
            [panel-specific controls]
          </overlay_panel-overlay_content>
-         <overlay_panel-overlay_footer>[buttons]</overlay_panel-overlay_footer>
+         <overlay_panel-footer_actions>[page_action, the main one last]</overlay_panel-footer_actions>
        </view>
   -->
   <!-- API Properties -->
   <api>
     <slot name="overlay_content" default="true"/>
     <slot name="overlay_footer" hide_empty="true"/>
+    <!-- The page's own actions, a row of <page_action> under everything else. -->
+    <slot name="footer_actions" target="overlay_footer_actions" hide_empty="true"/>
     <!-- header_bar's own slots, reachable from a view that extends this one. -->
     <slot name="header_content"/>
     <slot name="actions" target="header_actions" hide_empty="true"/>
@@ -91,5 +94,8 @@
       <style name="content_column"/>
     </lv_obj>
     <lv_obj name="overlay_footer" width="100%" height="content" scrollable="false" flex_flow="column"/>
+    <lv_obj name="overlay_footer_actions"
+            width="100%" height="content" scrollable="false" flex_flow="row" style_pad_hor="#space_md" style_pad_top="0"
+            style_pad_bottom="#space_md" style_pad_gap="#space_sm"/>
   </view>
 </component>

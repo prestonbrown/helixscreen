@@ -1,0 +1,27 @@
+<?xml version="1.0"?>
+<!-- Copyright (C) 2026 356C LLC -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- One button at the foot of a page: the only element overlay_panel's footer_actions
+     slot takes (<overlay_panel-footer_actions>). It shows its words at every screen
+     size. The page's main action is the last one, at the right (variant primary, solid);
+     a second action sits left of it (variant secondary, solid false). The buttons share
+     the row; a long label takes room from its neighbors. Bindings written as its
+     children act on the button itself, as on header_action. -->
+<component>
+  <api>
+    <prop name="text" type="string" default=""/>
+    <prop name="text_tag" type="string" default=""/>
+    <prop name="bind_text" type="string" default=""/>
+    <prop name="variant" type="string" default="primary"/>
+    <prop name="solid" type="string" default="true"/>
+    <prop name="callback" type="string" default=""/>
+    <prop name="user_data" type="string" default=""/>
+    <prop name="moves_machine" type="string" default="false"/>
+  </api>
+  <view extends="ui_button"
+        width="0" height="#cal_button_h" flex_grow="1" style_min_width="content" style_pad_hor="#space_sm" text="$text"
+        translation_tag="$text_tag" bind_text="$bind_text" variant="$variant" solid="$solid"
+        moves_machine="$moves_machine">
+    <event_cb trigger="clicked" callback="$callback" user_data="$user_data"/>
+  </view>
+</component>
