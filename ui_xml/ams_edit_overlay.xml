@@ -119,6 +119,13 @@
     <px name="ams_edit_check_hit_small" value="9"/>
     <px name="ams_edit_check_hit_medium" value="7"/>
     <px name="ams_edit_check_hit_large" value="7"/>
+    <!-- The summary's tiles and buttons: a comfortable finger target on the
+         smallest screens, the app's button height above them. -->
+    <px name="ams_edit_row_h_micro" value="40"/>
+    <px name="ams_edit_row_h_tiny" value="44"/>
+    <px name="ams_edit_row_h_small" value="48"/>
+    <px name="ams_edit_row_h_medium" value="52"/>
+    <px name="ams_edit_row_h_large" value="72"/>
     <px name="ams_edit_preview_h_micro" value="18"/>
     <px name="ams_edit_preview_h_tiny" value="20"/>
     <px name="ams_edit_preview_h_small" value="22"/>
@@ -294,6 +301,10 @@
           </repeat>
         </lv_obj>
 
+        <lv_obj width="100%"
+                flex_grow="1" style_pad_all="0" style_bg_opa="0" style_border_width="0" scrollable="false"
+                clickable="false"/>
+
         <!-- The spool, as three fields: what it is, its color, what is left.
              Each opens its own panel. -->
         <lv_obj name="edit_row"
@@ -304,7 +315,7 @@
                   scrollable="false">
             <text_small text="Filament" style_text_color="#text_muted" long_mode="dots"/>
             <lv_obj name="filament_tile"
-                    width="100%" height="#button_height" flex_flow="row" style_flex_cross_place="center"
+                    width="100%" height="#ams_edit_row_h" flex_flow="row" style_flex_cross_place="center"
                     style_flex_track_place="center" style_pad_gap="#space_xs" scrollable="false" clickable="true">
               <style name="nav_row"/>
               <style name="styles.press_wash" selector="pressed"/>
@@ -320,7 +331,7 @@
                   scrollable="false">
             <text_small text="Color" style_text_color="#text_muted"/>
             <lv_obj name="color_tile"
-                    width="content" height="#button_height" style_min_width="#button_height"
+                    width="content" height="#ams_edit_row_h" style_min_width="#ams_edit_row_h"
                     style_flex_main_place="center" flex_flow="row" style_flex_cross_place="center"
                     style_flex_track_place="center" style_pad_gap="#space_xs" scrollable="false" clickable="true">
               <style name="nav_row"/>
@@ -331,12 +342,8 @@
                             translucent_subject="ams_edit_translucent" size="#ams_edit_preview_h" hit="0" reach="0"
                             clickable="false" bubble="true"/>
               <text_body name="color_tile_name"
-                         bind_text="ams_edit_color_name" long_mode="dots" clickable="false" event_bubble="true">
-                <bind_flag_if cond="ui_breakpoint le 1" flag="hidden"/>
-              </text_body>
-              <icon src="chevron_right" size="sm" variant="muted" clickable="false" event_bubble="true">
-                <bind_flag_if cond="ui_breakpoint le 1" flag="hidden"/>
-              </icon>
+                         bind_text="ams_edit_color_name" long_mode="dots" clickable="false" event_bubble="true"/>
+              <icon src="chevron_right" size="sm" variant="muted" clickable="false" event_bubble="true"/>
             </lv_obj>
           </lv_obj>
           <lv_obj name="remaining_field"
@@ -344,7 +351,7 @@
                   scrollable="false">
             <text_small text="Remaining" style_text_color="#text_muted" long_mode="dots"/>
             <lv_obj name="remaining_tile"
-                    width="100%" height="#button_height" flex_flow="row" style_flex_cross_place="center"
+                    width="100%" height="#ams_edit_row_h" flex_flow="row" style_flex_cross_place="center"
                     style_flex_track_place="center" style_pad_gap="#space_xs" scrollable="false" clickable="true">
               <style name="nav_row"/>
               <style name="styles.press_wash" selector="pressed"/>
@@ -377,7 +384,7 @@
                         flag="hidden"/>
           <!-- "Lane Settings" over what they do now, "Assigned T0 · Pauses on runout". -->
           <lv_obj name="lane_line"
-                  width="1" height="content" flex_grow="1" style_min_height="#button_height" flex_flow="row"
+                  width="1" height="content" flex_grow="1" style_min_height="#ams_edit_row_h" flex_flow="row"
                   style_flex_cross_place="center" style_pad_gap="#space_sm" scrollable="false" clickable="true"
                   hidden="true">
             <style name="nav_row"/>
@@ -405,7 +412,7 @@
           <!-- One tap files the spool in Spoolman as the lane holds it and
                links the lane. -->
           <lv_obj name="add_spoolman_row"
-                  width="1" height="content" flex_grow="1" style_min_height="#button_height" flex_flow="row"
+                  width="1" height="content" flex_grow="1" style_min_height="#ams_edit_row_h" flex_flow="row"
                   style_flex_cross_place="center" style_pad_gap="#space_sm" scrollable="false" clickable="true"
                   hidden="true">
             <style name="nav_row"/>
@@ -425,7 +432,7 @@
           </lv_obj>
           <!-- A linked spool's Spoolman-only details, on a page of their own. -->
           <lv_obj name="more_row"
-                  width="1" height="content" flex_grow="1" style_min_height="#button_height" flex_flow="row"
+                  width="1" height="content" flex_grow="1" style_min_height="#ams_edit_row_h" flex_flow="row"
                   style_flex_cross_place="center" style_pad_gap="#space_sm" scrollable="false" clickable="true"
                   hidden="true">
             <style name="nav_row"/>
@@ -452,20 +459,19 @@
         <lv_obj name="summary_actions"
                 width="100%" height="content" flex_flow="row" style_flex_cross_place="center" style_pad_all="0"
                 style_pad_gap="#space_md" scrollable="false">
-          <ui_button name="btn_clear_spool"
-                     width="content" height="#button_height" text="Clear Lane" variant="outline"
-                     style_border_color="#danger" style_text_color="#danger" hidden="true">
-            <bind_flag_if_eq subject="ams_edit_clear_visible" flag="hidden" ref_value="0"/>
-            <bind_state_if_eq subject="ams_edit_clear_blocked" state="disabled" ref_value="1"/>
-            <event_cb trigger="clicked" callback="ams_edit_clear_spool_cb"/>
-          </ui_button>
           <ui_button name="btn_my_spools"
-                     width="content" height="#button_height" icon="filament" text="My Spools" variant="secondary">
+                     width="content" height="#ams_edit_row_h" icon="swap_horizontal" text="Change Spool"
+                     variant="secondary">
             <bind_flag_if cond="ams_edit_adding eq 1" flag="hidden"/>
             <event_cb trigger="clicked" callback="ams_edit_new_spool_cb"/>
           </ui_button>
           <!-- A new spool has no lane or place until this is pressed: the panels above
                only stage what they pick. -->
+          <ui_button name="btn_summary_print_label"
+                     width="content" height="#ams_edit_row_h" icon="printer" text="Print Label" variant="secondary">
+            <bind_flag_if cond="ams_edit_adding eq 1" flag="hidden"/>
+            <event_cb trigger="clicked" callback="ams_edit_print_label_cb"/>
+          </ui_button>
           <ui_button name="btn_add_spool"
                      width="content" height="#button_height" text="Assign Spool" variant="primary" hidden="true">
             <bind_flag_if cond="ams_edit_adding eq 0" flag="hidden"/>
@@ -496,6 +502,15 @@
                       style_text_color="#text_muted">
             <bind_flag_if cond="ams_edit_clear_blocked eq 0 or ams_edit_save_state ne 0" flag="hidden"/>
           </text_small>
+          <lv_obj width="1"
+                  height="1" flex_grow="1" style_bg_opa="0" style_border_width="0" scrollable="false" clickable="false"/>
+          <ui_button name="btn_clear_spool"
+                     width="content" height="#ams_edit_row_h" text="Remove" variant="ghost"
+                     style_text_color="#text_muted" hidden="true">
+            <bind_flag_if_eq subject="ams_edit_clear_visible" flag="hidden" ref_value="0"/>
+            <bind_state_if_eq subject="ams_edit_clear_blocked" state="disabled" ref_value="1"/>
+            <event_cb trigger="clicked" callback="ams_edit_clear_spool_cb"/>
+          </ui_button>
         </lv_obj>
       </lv_obj>
 
