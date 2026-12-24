@@ -51,6 +51,7 @@ ToolheadArtPoint toolhead_art_entry(const ToolheadArt& art, int32_t cx, int32_t 
                                     int32_t scale);
 
 /// Paints @p tint through @p mask, then @p shade, over @p body. All are ARGB8888, @p w by @p h.
+/// A near-black @p tint is then held light enough to stand off a dark background.
 void toolhead_art_compose(uint8_t* body, const uint8_t* mask, const uint8_t* shade, int32_t w,
                           int32_t h, lv_color_t tint);
 
