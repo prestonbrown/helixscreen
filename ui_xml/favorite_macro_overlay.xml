@@ -17,7 +17,7 @@
     <style name="look_beside" layout="flex" flex_flow="row"/>
     <style name="look_stacked" layout="flex" flex_flow="column"/>
     <style name="icons_beside" width="0" height="100%" flex_grow="3"/>
-    <style name="icons_stacked" width="100%" height="0" flex_grow="1"/>
+    <style name="icons_stacked" width="100%" height="content" flex_grow="0"/>
     <style name="colors_beside" width="0" height="100%" flex_grow="2"/>
     <style name="colors_stacked" width="100%" flex_grow="0"/>
   </styles>
@@ -65,32 +65,32 @@
                 style_border_width="0" style_radius="#border_radius" flex_flow="column" scrollable="false" hidden="true">
           <bind_flag_if_not_eq subject="fav_macro_config_tab" flag="hidden" ref_value="0"/>
           <lv_obj name="macro_list"
-                  width="100%" flex_grow="1" flex_flow="column" style_pad_all="0" style_pad_gap="0" style_bg_opa="0"
-                  style_border_width="0" scrollable="true"/>
+                  width="100%" flex_grow="1" flex_flow="column" style_pad_all="0" style_pad_right="#space_md"
+                  style_pad_gap="0" style_bg_opa="0" style_border_width="0" scrollable="true"/>
         </lv_obj>
 
         <!-- Appearance: the icon grid and the colors together. -->
         <lv_obj name="section_appearance"
                 width="100%" flex_grow="1" style_pad_all="0" style_pad_gap="#space_md" style_bg_opa="0"
-                style_border_width="0" scrollable="false" hidden="true">
+                style_border_width="0" scrollable="true" hidden="true">
           <bind_flag_if_not_eq subject="fav_macro_config_tab" flag="hidden" ref_value="1"/>
-          <bind_style_if_eq name="look_beside" subject="ui_is_portrait" ref_value="0"/>
-          <bind_style_if_eq name="look_stacked" subject="ui_is_portrait" ref_value="1"/>
+          <bind_style_if name="look_beside" cond="ui_is_portrait eq 0 and ui_breakpoint ge 2"/>
+          <bind_style_if name="look_stacked" cond="ui_is_portrait eq 1 or ui_breakpoint le 1"/>
           <lv_obj name="fav_icon_part"
                   style_pad_all="0" style_pad_gap="#space_xs" style_bg_opa="0" style_border_width="0" flex_flow="column"
                   scrollable="false">
-            <bind_style_if_eq name="icons_beside" subject="ui_is_portrait" ref_value="0"/>
-            <bind_style_if_eq name="icons_stacked" subject="ui_is_portrait" ref_value="1"/>
+            <bind_style_if name="icons_beside" cond="ui_is_portrait eq 0 and ui_breakpoint ge 2"/>
+            <bind_style_if name="icons_stacked" cond="ui_is_portrait eq 1 or ui_breakpoint le 1"/>
             <text_small text="Icon"/>
             <lv_obj name="icon_grid"
-                    width="100%" flex_grow="1" flex_flow="row_wrap" style_pad_all="#space_xs" style_pad_gap="#space_xs"
-                    scrollable="true"/>
+                    width="100%" height="content" flex_flow="row_wrap" style_pad_all="#space_xs"
+                    style_pad_gap="#space_xs" scrollable="false"/>
           </lv_obj>
           <lv_obj name="fav_color_part"
                   height="content" style_pad_all="0" style_pad_gap="#space_xs" style_bg_opa="0" style_border_width="0"
-                  flex_flow="column" scrollable="true">
-            <bind_style_if_eq name="colors_beside" subject="ui_is_portrait" ref_value="0"/>
-            <bind_style_if_eq name="colors_stacked" subject="ui_is_portrait" ref_value="1"/>
+                  flex_flow="column" scrollable="false">
+            <bind_style_if name="colors_beside" cond="ui_is_portrait eq 0 and ui_breakpoint ge 2"/>
+            <bind_style_if name="colors_stacked" cond="ui_is_portrait eq 1 or ui_breakpoint le 1"/>
             <text_small text="Color"/>
             <tile_color_grid name="color_grid" swatch_callback="fav_macro_config_color_cb"/>
           </lv_obj>

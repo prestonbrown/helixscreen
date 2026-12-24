@@ -45,8 +45,9 @@
         </choice_button>
       </lv_obj>
       <lv_obj name="toolhead_preset_cfg_list"
-              style_pad_all="0" style_pad_gap="0" style_bg_color="#card_bg" style_bg_opa="255" style_border_width="0"
-              style_radius="#border_radius" flex_flow="column" scrollable="true">
+              style_pad_all="0" style_pad_right="#space_md" style_pad_gap="0" style_bg_color="#card_bg"
+              style_bg_opa="255" style_border_width="0" style_radius="#border_radius" flex_flow="column"
+              scrollable="true">
         <bind_style_if_eq name="list_beside" subject="ui_is_portrait" ref_value="0"/>
         <bind_style_if_eq name="list_stacked" subject="ui_is_portrait" ref_value="1"/>
       </lv_obj>

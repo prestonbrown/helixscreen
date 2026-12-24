@@ -133,6 +133,7 @@ void FavoriteMacroOverlay::before_show() {
     tile_color::publish_palette(icon_color_);
     tile_color::publish_icon(effective_icon().c_str());
     show_preview();
+    scroll_macro_into_view();
     spdlog::debug("[FavoriteMacroConfig] Opened: widget={}, macro={}", widget_id_, macro_name_);
 }
 
@@ -155,6 +156,7 @@ void FavoriteMacroOverlay::show_preview() {
 void FavoriteMacroOverlay::on_activate() {
     OverlayBase::on_activate();
     preview_.resume();
+    scroll_macro_into_view();
 }
 
 void FavoriteMacroOverlay::on_deactivating(DeactivateReason /*reason*/) {
@@ -224,15 +226,19 @@ void FavoriteMacroOverlay::populate_macro_list() {
             {"height", row_height.c_str()});
     }
     publish_macro_choice();
-    // The configured macro is in view when the panel opens.
-    const auto it = std::find(listed_macros_.begin(), listed_macros_.end(), macro_name_);
-    if (it != listed_macros_.end()) {
-        lv_obj_update_layout(list);
-        lv_obj_scroll_to_view(lv_obj_get_child(list, static_cast<int>(it - listed_macros_.begin())),
-                              LV_ANIM_OFF);
-    }
-
     spdlog::debug("[FavoriteMacroOverlay] Populated macro list ({} macros)", listed_macros_.size());
+}
+
+void FavoriteMacroOverlay::scroll_macro_into_view() {
+    lv_obj_t* list = overlay_root_ ? lv_obj_find_by_name(overlay_root_, "macro_list") : nullptr;
+    const auto it = std::find(listed_macros_.begin(), listed_macros_.end(), macro_name_);
+    if (!list || it == listed_macros_.end()) {
+        return;
+    }
+    // The list has its height only once the whole panel is laid out.
+    lv_obj_update_layout(overlay_root_);
+    lv_obj_scroll_to_view(lv_obj_get_child(list, static_cast<int>(it - listed_macros_.begin())),
+                          LV_ANIM_OFF);
 }
 
 std::string FavoriteMacroOverlay::effective_icon() const {

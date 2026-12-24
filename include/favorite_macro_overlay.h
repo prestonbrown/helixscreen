@@ -68,6 +68,8 @@ class FavoriteMacroOverlay : public OverlayBase {
     void persist();
     void populate_macro_list();
     void populate_icon_grid();
+    /// Opens the macro list with the configured macro in view.
+    void scroll_macro_into_view();
     /// The icon the tile draws: the configured one, or "play" when none is set.
     std::string effective_icon() const;
     void refresh_highlights();

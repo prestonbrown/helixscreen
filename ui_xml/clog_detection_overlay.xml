@@ -8,9 +8,9 @@
   <styles>
     <style name="pair_beside" width="100%" height="content" layout="flex" flex_flow="row" pad_gap="#space_md"/>
     <style name="pair_stacked" width="100%" height="content" layout="flex" flex_flow="column" pad_gap="#space_md"/>
-    <!-- Source takes twice Mode's share: up to three choices beside Mode's two. -->
-    <style name="source_beside" width="0" flex_grow="2"/>
-    <style name="mode_beside" width="0" flex_grow="1"/>
+    <!-- Source takes three parts to Mode's two: up to three choices beside two. -->
+    <style name="source_beside" width="0" flex_grow="3"/>
+    <style name="mode_beside" width="0" flex_grow="2"/>
     <style name="part_beside" width="0" flex_grow="1"/>
     <style name="part_stacked" width="100%" flex_grow="0"/>
   </styles>

@@ -91,8 +91,8 @@
     </text_small>
     <!-- Slider with optional min/max icons -->
     <lv_obj name="slider_container"
-            width="100%" height="content" flex_flow="row" style_flex_cross_place="center" style_pad_left="0"
-            style_pad_right="0" style_pad_gap="#space_sm" scrollable="false">
+            width="100%" height="content" flex_flow="row" style_flex_cross_place="center" style_pad_left="#space_md"
+            style_pad_right="#space_md" style_pad_gap="#space_sm" scrollable="false">
       <bind_style_if_eq name="slider_micro" subject="ui_breakpoint" ref_value="0"/>
       <bind_style_if_ge name="slider_standard" subject="ui_breakpoint" ref_value="1"/>
       <icon name="min_icon" src="$min_icon" size="xs" variant="secondary" hidden_if_empty="$min_icon"/>
