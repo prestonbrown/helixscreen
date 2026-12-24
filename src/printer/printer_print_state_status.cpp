@@ -445,6 +445,7 @@ PrintEtaInputs PrinterPrintState::eta_inputs() {
     in.print_duration_s = lv_subject_get_int(&print_duration_);
     in.prep_clock_s = eta_prep_end_.clock_s;
     in.prep_fraction = eta_prep_end_.fraction;
+    in.prep_on_slicer_scale = eta_prep_end_.on_slicer_scale;
     in.slicer_estimate_s = estimated_print_time_;
     in.preprint_remaining_s = lv_subject_get_int(&preprint_remaining_);
     in.excluded_share = excluded_work_share_;
@@ -468,8 +469,12 @@ void PrinterPrintState::note_display_progress(double progress) {
         }
         return;
     }
-    if (progress > 0.0 && progress != slicer_progress_ && eta_prep_end_.clock_s > 0 &&
-        !eta_prep_end_.on_slicer_scale) {
+    // A resent value is no news: the one that stood when preparation ended must
+    // not turn M73 back on.
+    if (progress == slicer_progress_) {
+        return;
+    }
+    if (progress > 0.0 && eta_prep_end_.clock_s > 0 && !eta_prep_end_.on_slicer_scale) {
         eta_prep_end_ = {lv_subject_get_int(&print_duration_), progress, true};
     }
     slicer_progress_ = progress;
@@ -612,7 +617,7 @@ void PrinterPrintState::apply_virtual_sdcard(const nlohmann::json& status,
         // The byte position stands still through PRINT_START, so Moonraker
         // may not have resent it since this print's reset. Then the first
         // position after preparation ends is where printing began.
-        if (eta_prep_end_.clock_s > 0 && eta_prep_end_.fraction < 0.0 && !slicer_progress_active_) {
+        if (eta_prep_end_.clock_s > 0 && eta_prep_end_.fraction < 0.0) {
             eta_prep_end_.fraction = *file_progress;
         }
     }
