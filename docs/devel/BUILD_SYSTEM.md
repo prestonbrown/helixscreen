@@ -271,9 +271,11 @@ The Dockerfiles handle:
 **OpenSSL** is one pinned long-term release, built static by `docker/build-openssl.sh` in every
 image except the U1's, whose binary loads the OpenSSL its firmware ships. To take a security
 update, change `version` and `sha256` in that script and the version in
-`third_party_licenses/openssl.txt`; every image then rebuilds from that layer. The script's header
-lists what is compiled out and why. It reads no `openssl.cnf` and loads no provider from the
-printer's disk. Our own servers are verified under OpenSSL's default security level
+`third_party_licenses/openssl.txt`. CI rebuilds its images from that layer. A local image is only
+built when it is missing, so run `make docker-toolchains` after such a change; compiling
+`src/network/tls_trust.cpp` fails on an image older than OpenSSL 3.5. The script's header lists
+what is compiled out and why. It reads no `openssl.cnf` and loads no provider from the printer's
+disk. Our own servers are verified under OpenSSL's default security level
 (`src/network/tls_trust.cpp`); every other connection (cameras, a remote Moonraker, proxies) is
 unverified and also accepts TLS 1.0 and SHA-1 certificates
 (`patches/libhv-openssl3-old-peers.patch`).

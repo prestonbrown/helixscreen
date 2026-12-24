@@ -26,6 +26,12 @@
 #include <openssl/x509v3.h>
 #include <sys/socket.h>
 
+#ifdef HELIX_OPENSSL_IMAGE_TARGET
+static_assert(OPENSSL_VERSION_NUMBER >= 0x30500000L,
+              "This toolchain image holds an OpenSSL older than docker/build-openssl.sh builds. "
+              "Rebuild the image: make " HELIX_OPENSSL_IMAGE_TARGET);
+#endif
+
 /// OpenSSL frees its global state from an atexit handler unless the first call into it
 /// says otherwise. HTTP workers that outlast their join timeout are detached and can be
 /// inside a TLS call while main() returns, so nothing may free that state under them.
