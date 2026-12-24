@@ -5,6 +5,55 @@ All notable changes to HelixScreen will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.6] - 2026-12-24
+
+HelixScreen 1.1.6 is a fix release for the stable line. It corrects the time remaining for files with slicer progress, stops calling a long bed mesh failed, keeps a slow boot from rewriting the home screen, makes filament macros act on the right tool on printers with several heads, and lets a K1 owner keep Creality's background services off across updates.
+
+**Updating a Creality K1 with Creality's background services turned off?** Add `K1_CREALITY_BACKEND_ENABLED=0` to `/usr/data/helixscreen/config/helixscreen.env` before this update. The update is still run by the old installer, which turns the services back on one last time without that line. Later updates remember your choice.
+
+### Added
+
+- **Camera** (#2445) - a camera shown as still pictures refreshes twice a second while the printer is known to be idle, and stays slow during a print. The full-screen view says whether you are looking at live video or pictures, and the camera settings say why a WebRTC camera shows pictures.
+
+### Fixed
+
+**Printing**
+
+- **Time remaining** (#2441) - for a file with the slicer's own progress in it, the estimate follows the slicer instead of the file size. It could show hours near the start of a one-hour print.
+- **Turned-off print start steps** - a step you turn off before printing stays off when the start line in the file ends in a comment. An indented comment that names the start macro is no longer taken for the start line.
+- **A pressure advance test print leaves the motors on when it ends** - on a printer with a heavy bed, the bed could slide down with the print still on it.
+- **Creality K1 series** (#2366) - no G-code preview is drawn while a print runs, in any preview setting, and a preview that is still loading stops when a print starts. Drawing previews can disturb the calculations Klipper makes for the motors on this processor. You see the thumbnail until the print ends.
+
+**Filament and tools**
+
+- **Filament macros on printers with several toolheads** (#2433) - Load, Unload, Purge and Clean Nozzle name the tool they are for. On Z-Mod, Purge with T3 mounted parked it, picked up T0 and purged that instead. When no tool is known, HelixScreen asks or says why it can't run, before anything heats.
+- **IDEX and dual extruders** (#1201) - the active extruder counts as the active tool, so Purge and Clean Nozzle are no longer refused.
+- **Snapmaker U1 runout** (#2370) - the runout dialog says how to load the head and offers **Load & Resume**, Load and Unload stay usable while the nozzle is cold, and a runout sensor you turned off no longer holds up Resume.
+- **Snapmaker U1 home screen** - the tool switcher shows each head's filament.
+- **FlashForge AD5X** - filament still in a lane after an eject is no longer taken for a new spool.
+- **Spool preset** - heating for a spool also heats the chamber, as the other presets do.
+
+**Bed mesh, calibration and settings**
+
+- **Long bed meshes** (#2440) - a mesh that takes more than five minutes is no longer reported as failed while it is still probing, and Klipper stopping is noticed right away. On a Snapmaker U1, the profile list shows the range of the mesh that is loaded.
+- **Input shaper** (#2382) - opened from the Printer Manager or the chamber air notice, its Calibrate buttons work.
+- **Settings saved to Klipper's config** - on a printer that takes more than 30 seconds to restart, such as the FlashForge AD5X, a saved change is no longer undone.
+
+**Home screen, keyboard and Android**
+
+- **The home layout survives a slow boot** (#2384) - when Moonraker was slow to answer, the home screen could be rewritten to the default layout.
+- **On-screen keyboard** (#2418) - a second tap on the same field brings it back, and pressing Enter on a physical keyboard leaves it down.
+- **Android tablets** (#2370) - coming back to HelixScreen always wakes a dimmed, sleeping screen.
+- **QIDI thumbnails** (#2437) - the picture of the running job shows on the home screen.
+
+**Connection, updates and privacy**
+
+- **Reconnecting** - when the printer accepts a connection but never answers, HelixScreen now tries again instead of waiting forever.
+- **Creality K1 updates** (#2373) - an update no longer turns Creality's background services back on after you turned them off.
+- **HelixPrint plugin** (#2385) - the plugin is reloaded after the update, so the version you run matches the one installed.
+- **Debug bundles** - more passwords, keys and tokens are removed before a bundle is uploaded, including FlashForge console and cloud logins.
+- **Release signatures** - each release list is signed with two more keys, designed to hold up against future quantum computers, and now covers the installer script too.
+
 ## [1.1.5] - 2026-12-21
 
 HelixScreen 1.1.5 is a fix release for the stable line. It fixes klipper-toolchanger tool numbering, makes Display Sleep work on Android tablets that keep the screen awake, and repairs a printer.cfg that the power-loss mesh include had broken. It also brings several AFC, CFS and Spoolman fixes, keeps file analysis off a print on small hosts, makes failed WiFi joins retry and explain themselves, and makes the K-Touch's backlight and WiFi setup more reliable.
@@ -11097,6 +11146,7 @@ Initial tagged release. Foundation for all subsequent development.
 - Automated GitHub Actions release pipeline
 - One-liner installation script with platform auto-detection
 
+[1.1.6]: https://github.com/prestonbrown/helixscreen/compare/v1.1.5...v1.1.6
 [1.1.5]: https://github.com/prestonbrown/helixscreen/compare/v1.1.4...v1.1.5
 [1.1.4]: https://github.com/prestonbrown/helixscreen/compare/v1.1.3...v1.1.4
 [1.1.3]: https://github.com/prestonbrown/helixscreen/compare/v1.1.2...v1.1.3
