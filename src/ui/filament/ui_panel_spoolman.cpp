@@ -674,8 +674,20 @@ void SpoolmanPanel::show_edit_modal(int spool_id) {
         return;
     }
 
-    // A saved edit closes the panel, and the list reloads when it is uncovered.
-    edit_panel_.set_completion_callback([](bool) {});
+    // A saved edit closes the panel, and the list reloads when it is uncovered. A save
+    // that answers after the editor was discarded finds the list already showing: it
+    // reloads then.
+    edit_panel_.set_completion_callback([this, tok = lifetime_.token()](bool saved) {
+        if (!saved) {
+            return;
+        }
+        tok.defer("SpoolmanPanel::edit_saved_late", [this]() {
+            if (!covered_by_edit_ && is_visible()) {
+                preserve_scroll_ = true;
+                load_spools(/*quiet=*/true);
+            }
+        });
+    });
 
     covered_by_edit_ = true;
     if (!edit_panel_.show_for_source(lv_screen_active(), *spool, shown_source())) {
