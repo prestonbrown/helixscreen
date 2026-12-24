@@ -629,7 +629,8 @@ TEST_CASE_METHOD(PrintTuneZOffsetFixture,
     }
     SECTION("a tool's own Z: undone while held, kept once saved") {
         overlay.handle_z_target_select(1);
-        tools.update_from_status({{"tool T0", {{"gcode_z_offset", 0.3}}}}); // and nothing else
+        helix::ui::UpdateQueue::instance().drain(); // nothing but the next frame can redraw it
+        tools.update_from_status({{"tool T0", {{"gcode_z_offset", 0.3}}}});
         helix::ui::UpdateQueue::instance().drain();
         CHECK(std::string(lv_subject_get_string(
                   lv_xml_get_subject(nullptr, "tune_z_offset_display"))) == "0.300 mm");
