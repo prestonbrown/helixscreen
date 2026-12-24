@@ -15,7 +15,7 @@ from unit_art import build, head, kit  # noqa: E402
 HEADS = build.HEADS
 EXPECTED = {
     "stealthburner", "mini_stealthburner", "dragonburner", "a4t", "anthead", "jabberwocky",
-    "bambu", "creality_k1", "creality_k2", "ender3", "xol", "snapmaker_u1", "flashforge_ad5", "flashforge_creator5", "elegoo_centauri", "artillery_m1", "qidi", "sovol_sv08", "medusahc", "sovol_zero", "anycubic_kobra_s1", "eva", "qidi_x3", "default",
+    "bambu", "creality_k1", "creality_k2", "ender3", "xol", "snapmaker_u1", "flashforge_ad5", "flashforge_creator5", "elegoo_centauri", "artillery_m1", "qidi", "sovol_sv08", "medusahc", "sovol_zero", "anycubic_kobra_s1", "eva", "qidi_x3", "default", "creality_cr10", "eva3", "ratrig_vcore4", "prusa_mk4",
 }
 
 
@@ -39,7 +39,7 @@ def test_no_printer_states_a_toolhead_style_twice():
 
 
 # Printed (DIY) heads take their owner's colors; every other head is a stock part in its real colors.
-PRINTED_HEADS = {"stealthburner", "mini_stealthburner", "dragonburner", "a4t", "xol", "jabberwocky", "anthead", "medusahc", "eva"}
+PRINTED_HEADS = {"stealthburner", "mini_stealthburner", "dragonburner", "a4t", "xol", "jabberwocky", "anthead", "medusahc", "eva", "eva3", "ratrig_vcore4"}
 
 
 @pytest.mark.parametrize("h", [h for h in HEADS if h.id in PRINTED_HEADS], ids=lambda h: h.id)

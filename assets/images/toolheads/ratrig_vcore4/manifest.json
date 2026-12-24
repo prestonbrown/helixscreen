@@ -1,0 +1,32 @@
+{
+  "id": "ratrig_vcore4",
+  "aspect": 0.505,
+  "tiers": {
+    "full": {
+      "width": 81,
+      "height": 160,
+      "back": "full.png",
+      "tint": "full_tint.png",
+      "shade": "full_shade.png",
+      "regions": {
+        "back_main": {
+          "color": "full_back_main.png",
+          "shade": "full_back_main_shade.png"
+        }
+      }
+    },
+    "path": {
+      "width": 36,
+      "height": 72,
+      "back": "path.png",
+      "tint": "path_tint.png",
+      "shade": "path_shade.png",
+      "regions": {
+        "back_main": {
+          "color": "path_back_main.png",
+          "shade": "path_back_main_shade.png"
+        }
+      }
+    }
+  }
+}

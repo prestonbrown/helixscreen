@@ -1,0 +1,20 @@
+{
+  "id": "prusa_mk4",
+  "aspect": 0.5276,
+  "tiers": {
+    "full": {
+      "width": 84,
+      "height": 160,
+      "back": "full.png",
+      "tint": "full_tint.png",
+      "shade": "full_shade.png"
+    },
+    "path": {
+      "width": 38,
+      "height": 72,
+      "back": "path.png",
+      "tint": "path_tint.png",
+      "shade": "path_shade.png"
+    }
+  }
+}
