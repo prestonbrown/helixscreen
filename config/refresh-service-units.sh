@@ -105,6 +105,13 @@ systemctl daemon-reload
 [ -x "${IDIR}/config/qidi-3mf-thumbs-units.sh" ] && \
     "${IDIR}/config/qidi-3mf-thumbs-units.sh" "${USER_VAL:-root}" "${GROUP_VAL:-root}" || true
 
+# The remote-screen nginx route's auth subrequest needs the browser's Host
+# header (prestonbrown/helixscreen#2453). The in-app updater cannot edit
+# /etc/nginx under NoNewPrivileges, so this root pass brings an older route up
+# to date. A no-op without the route.
+[ -x "${IDIR}/config/refresh-remote-screen-route.sh" ] && \
+    "${IDIR}/config/refresh-remote-screen-route.sh" || true
+
 # --- Restore user config and platform hooks after a Moonraker update ---
 #
 # The same restore runs from the SysV init script, so it lives in its own file.

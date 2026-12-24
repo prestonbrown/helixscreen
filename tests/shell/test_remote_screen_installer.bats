@@ -143,7 +143,8 @@ server_block() {
         [ "$(printf '%s\n' "$blk" | grep -c 'location = /helixscreen/screen-auth {')" -eq 1 ]
         contains "auth_request /helixscreen/screen-auth;" "$blk"
         contains "proxy_pass http://127.0.0.1:7130/;" "$blk"
-        contains 'proxy_set_header Host $http_host;' "$blk"
+        # Both the mount and the auth subrequest carry the browser's Host.
+        [ "$(printf '%s\n' "$blk" | grep -c 'proxy_set_header Host \$http_host;')" -eq 2 ]
         contains "proxy_pass http://apiserver/access/user;" "$blk"
         # The mount without its slash redirects relative to the request, so a
         # path-prefixing or TLS reverse proxy in front keeps its own URL.
@@ -153,7 +154,7 @@ server_block() {
     [ "$(grep -c 'helixscreen/screen' "$HELIX_NGINX_CONF")" -eq 8 ]
     refute_sh "grep -n 'helixscreen' \"$HELIX_NGINX_CONF\" | grep -v 'helix-managed-remote-screen'"
     # The upstream block is not a server block and gets nothing.
-    [ "$(grep -c 'helix-managed-remote-screen' "$HELIX_NGINX_CONF")" -eq 30 ]
+    [ "$(grep -c 'helix-managed-remote-screen' "$HELIX_NGINX_CONF")" -eq 32 ]
 
     [ "$(cat "$ROUTE_FILE")" = "/helixscreen/screen/" ]
     [ -f "$ROUTE_MARKER" ]
@@ -178,14 +179,16 @@ server_block() {
     [ "$(cat "$ROUTE_FILE")" = "/helixscreen/screen/" ]
 }
 
-@test "a route from an older installer gains the relative redirect on the next run" {
+@test "a route from an older installer gains the redirect and the auth Host on the next run" {
     write_two_server_conf
     stub_nginx auth ok
     install_remote_screen_route
     cp "$HELIX_NGINX_CONF" "$BATS_TEST_TMPDIR/current"
-    # The route as an installer without the redirect wrote it.
-    grep -v 'location = /helixscreen/screen {' "$BATS_TEST_TMPDIR/current" > "$HELIX_NGINX_CONF"
+    # The route as an installer without either wrote it.
+    grep -v 'location = /helixscreen/screen {' "$BATS_TEST_TMPDIR/current" |
+        sed '/location = \/helixscreen\/screen-auth {/,/}/{/proxy_set_header Host/d;}' > "$HELIX_NGINX_CONF"
     ! grep -q 'return 301' "$HELIX_NGINX_CONF"
+    [ "$(grep -c 'proxy_set_header Host' "$HELIX_NGINX_CONF")" -eq 2 ]
     [ -f "$ROUTE_MARKER" ]
 
     run install_remote_screen_route
@@ -194,6 +197,18 @@ server_block() {
     # The same config a fresh install writes.
     cmp "$HELIX_NGINX_CONF" "$BATS_TEST_TMPDIR/current"
     [ "$(cat "$ROUTE_FILE")" = "/helixscreen/screen/" ]
+
+    # The root refresh the in-app updater cannot run does the same, and puts
+    # the file back when nginx refuses it.
+    sed -i '/location = \/helixscreen\/screen-auth {/,/}/{/proxy_set_header Host/d;}' "$HELIX_NGINX_CONF"
+    cp "$HELIX_NGINX_CONF" "$BATS_TEST_TMPDIR/old"
+    mock_command_fail nginx
+    sh "$WORKTREE_ROOT/config/refresh-remote-screen-route.sh"
+    cmp "$HELIX_NGINX_CONF" "$BATS_TEST_TMPDIR/old"
+    mock_command nginx ""
+    sh "$WORKTREE_ROOT/config/refresh-remote-screen-route.sh"
+    sh "$WORKTREE_ROOT/config/refresh-remote-screen-route.sh"
+    cmp "$HELIX_NGINX_CONF" "$BATS_TEST_TMPDIR/current"
 }
 
 @test "failing nginx -t restores the original byte for byte and writes no route marker" {
