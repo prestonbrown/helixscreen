@@ -78,6 +78,11 @@
 # than compiling their glyph data — see that file's header for the full symbol set.
 lib/monocypher/monocypher.c
 lib/monocypher/monocypher-ed25519.c
+lib/mldsa-native/mldsa/mldsa_native.c
+lib/slhdsa-c/slh_dsa.c
+lib/slhdsa-c/slh_shake.c
+lib/slhdsa-c/sha3_api.c
+lib/slhdsa-c/sha3_f1600.c
 src/abort/abort_manager.cpp
 src/application/asset_manager.cpp
 src/core/data_root_resolver.cpp

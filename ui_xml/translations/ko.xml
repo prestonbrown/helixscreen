@@ -4290,6 +4290,7 @@
   <translation tag="Printer not ready" ko="프린터가 준비되지 않음"/>
   <translation tag="Printer power" ko="프린터 전원"/>
   <translation tag="Printer ready" ko="프린터 준비됨"/>
+  <translation tag="Printer recognized" ko="프린터 인식됨"/>
   <translation tag="Printer reconnected before the save finished" ko="저장이 완료되기 전에 프린터가 다시 연결되었습니다"/>
   <translation tag="Printer status unknown" ko="프린터 상태 알 수 없음"/>
   <translation tag="Printer type mismatch" ko="프린터 유형 불일치"/>
@@ -6100,6 +6101,7 @@
   <translation tag="The update failed" ko="업데이트 실패"/>
   <translation tag="The update stopped reporting. Its result is unknown: check the printer before using it." ko="업데이트 진행 상태 보고가 중단되어 결과를 알 수 없습니다: 사용하기 전에 프린터 상태를 확인하세요."/>
   <translation tag="The update&apos;s result is unknown" ko="업데이트 결과를 알 수 없음"/>
+  <translation tag="The updater couldn&apos;t download or verify the release. Try again later." ko="업데이터가 릴리스를 다운로드하거나 확인하지 못했습니다. 나중에 다시 시도하세요."/>
   <translation tag="The updater couldn&apos;t join WiFi. Try again when it&apos;s back." ko="업데이터가 WiFi에 연결하지 못했습니다. WiFi가 돌아오면 다시 시도하세요."/>
   <translation tag="The updater stopped. Try the update again." ko="업데이터가 중지되었습니다. 업데이트를 다시 시도하세요."/>
   <translation tag="The weight was saved on the lane, but not in the spool registry." ko="무게가 레인에는 저장되었지만 스풀 레지스트리에는 저장되지 않았습니다."/>
@@ -6177,6 +6179,7 @@
   <translation tag="This is what data would be sent if enabled" ko="활성화할 경우 전송될 데이터 내용입니다"/>
   <translation tag="This lane still shows as loaded, but its filament is out of the nozzle. Before printing, push it back through the extruder and extrude until it flows." ko="이 레인은 여전히 로드된 상태로 표시되지만 필라멘트가 노즐에서 빠져 있습니다. 출력하기 전에 익스트루더를 통해 다시 밀어 넣고 필라멘트가 나올 때까지 압출하세요."/>
   <translation tag="This light chip controls" ko="이 조명 칩의 제어 대상"/>
+  <translation tag="This looks like a {}" ko="{}(으)로 보입니다"/>
   <translation tag="This looks like a {}, but it is set up as a {}" ko="&apos;{0}&apos;처럼 보이지만 현재 &apos;{1}&apos;(으)로 설정되어 있습니다"/>
   <translation tag="This may take up to 30 seconds" ko="최대 30초 정도 소요될 수 있습니다"/>
   <translation tag="This network allows only WPA3, which this screen may not support. Try a network that allows WPA2." ko="이 네트워크는 WPA3만 허용하며, 이 화면은 WPA3를 지원하지 않을 수 있습니다. WPA2를 허용하는 네트워크를 사용해 보세요."/>
@@ -6211,6 +6214,7 @@
   <translation tag="This printer has no {} command, so the Z-offset cannot be saved." ko="이 프린터에 {} 명령이 없어 Z 오프셋을 저장할 수 없습니다."/>
   <translation tag="This printer keeps the Z offset on its own: nothing to save." ko="이 프린터는 Z 오프셋을 자체적으로 유지하므로 별도로 저장할 항목이 없습니다."/>
   <translation tag="This printer looks like a {} ({}% confidence), but it is set up as a {}. A wrong type applies incorrect pre-print options and presets." ko="이 프린터는 {0} 모델로 보이지만(신뢰도 {1}%), 현재 {2}(으)로 설정되어 있습니다. 모델이 다르면 잘못된 출력 전 옵션과 프리셋이 적용됩니다."/>
+  <translation tag="This printer looks like a {} ({}% confidence). Choosing the model turns on its pre-print options and presets." ko="이 프린터는 {} 모델로 보입니다(신뢰도 {}%). 모델을 선택하면 해당 모델의 출력 전 옵션과 프리셋이 켜집니다."/>
   <translation tag="This printer runs a nonlinear pressure advance model, and a classic K tower would overwrite part of it. Use the Nonlinear tuner." ko="이 프린터는 비선형 프레셔 어드밴스 모델을 사용하므로 일반 K 타워를 실행하면 설정 일부가 덮어씌워집니다. 비선형 튜너를 사용하세요."/>
   <translation tag="This printer&apos;s INDX macros are missing: {}" ko="이 프린터의 INDX 매크로가 누락되었습니다: {}"/>
   <translation tag="This printer&apos;s Moonraker rejected its API key. Check the key in Settings &gt; Connection." ko="이 프린터의 Moonraker가 API 키를 거부했습니다. 설정 &gt; 연결에서 키를 확인하세요."/>
@@ -6407,6 +6411,7 @@
   <translation tag="Tools" ko="툴"/>
   <translation tag="Tools Used" ko="사용된 툴"/>
   <translation tag="Tools: " ko="툴: "/>
+  <translation tag="Tools: {}" ko="툴: {}"/>
   <translation tag="Top Cover" ko="상단 커버"/>
   <translation tag="Total" ko="합계"/>
   <translation tag="Total Prints" ko="총 출력 수"/>

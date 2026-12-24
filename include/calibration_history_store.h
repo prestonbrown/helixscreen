@@ -105,6 +105,11 @@ class CalibrationHistory {
 
     /// @p step_id's last result, or nullptr when it never ran.
     [[nodiscard]] const HistoryEntry* entry(const std::string& step_id) const;
+    /// The step id the latest record() of this session wrote; empty before any. Dates
+    /// carry no time, so this is the only order between two same-day results.
+    [[nodiscard]] const std::string& last_recorded() const {
+        return last_recorded_;
+    }
     [[nodiscard]] const History& entries() const {
         return history_;
     }
@@ -139,6 +144,7 @@ class CalibrationHistory {
     /// A load() has answered with the stored history, or that there is none.
     bool loaded_ = false;
     uint64_t generation_ = 0;
+    std::string last_recorded_;
     helix::Subject version_;
     SubjectManager subjects_;
     helix::AsyncLifetimeGuard lifetime_;

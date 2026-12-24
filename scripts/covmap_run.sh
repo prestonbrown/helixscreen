@@ -6,13 +6,16 @@
 #
 #   scripts/test-host-run.sh exec -- bash scripts/covmap_run.sh [SHARDS] [PARALLEL]
 #
+# MUTANTS=1 builds and runs the switchable-break binary (scripts/mutant_switches.py
+# rewrote the tree) instead; COVMAP_OUT names another output directory.
+#
 # Needs clang. A shard that dies loses the cases after its crash; the summary
 # names it and the script exits 1. Each shard takes a job pool slot where one runs.
 set -uo pipefail
 shards=${1:-240} par=${2:-$(($(nproc) * 3 / 4))}
-bin=build/bin/helix-tests-covmap
-make COVMAP=1 CXX=clang++ CC=clang TEST_BIN=$bin $bin || exit 1
-out=$PWD/build/covmap
+if [ "${MUTANTS:-}" = 1 ]; then kind=MUTANTS bin=build/bin/helix-tests-mutants; else kind=COVMAP bin=build/bin/helix-tests-covmap; fi
+make "$kind=1" CXX=clang++ CC=clang TEST_BIN=$bin $bin || exit 1
+out=${COVMAP_OUT:-$PWD/build/covmap}
 mkdir -p "$out/logs"
 find "$out" -type f -delete
 export HELIX_COVMAP_OUT=$out

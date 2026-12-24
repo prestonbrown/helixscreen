@@ -322,6 +322,43 @@ TEST_CASE_METHOD(PrinterDetectorFixture, "PrinterDetector: a K2 is named by its 
     }
 }
 
+// A hostname alone is weak evidence, so a short pattern ("sr", "u1", "sw", "q2") counts only as a
+// whole word of it, and no pattern cuts a number in two. Factory names keep naming their model.
+TEST_CASE_METHOD(PrinterDetectorFixture, "PrinterDetector: a hostname names a model by whole words",
+                 "[printer][detector][hostname]") {
+    struct Row {
+        const char* hostname;
+        const char* model; ///< "" when the hostname names nothing
+    };
+    const Row rows[] = {
+        {"printsrv", ""},
+        {"answer", ""},
+        {"pi3", ""},
+        {"myq2", ""},
+        {"snapmaker-u1", "Snapmaker U1"},
+        {"FlsunSR", "FLSUN Super Racer"},
+        {"flsunsr", "FLSUN Super Racer"},
+        {"QIDI@Q2", "Qidi Q2"},
+        // A longer model name joined to a shorter one still wins ("k1" is also in it).
+        {"k1cprinter", "Creality K1C"},
+        {"crealityk1c", "Creality K1C"},
+        {"voronv0", "Voron 0.2"},
+    };
+    for (const auto& row : rows) {
+        PrinterHardwareData hardware;
+        hardware.hostname = row.hostname;
+        const auto result = PrinterDetector::detect(hardware);
+        CAPTURE(row.hostname, result.type_name, result.confidence);
+        CHECK(result.type_name == row.model);
+    }
+
+    // The K2's factory name contains "plus-5", which is not the Qidi Plus 5.
+    PrinterHardwareData k2;
+    k2.hostname = "K2Plus-50C1";
+    const auto factory = PrinterDetector::detect(k2);
+    CHECK(factory.type_name.find("K2 Plus") != std::string::npos);
+}
+
 TEST_CASE_METHOD(PrinterDetectorFixture,
                  "PrinterDetector: Jacobean's firmware states a nominal build volume",
                  "[printer][detector][k2][2264]") {
@@ -527,6 +564,18 @@ TEST_CASE_METHOD(PrinterDetectorFixture,
           PrinterDetector::MismatchDecision::MatchesSavedType);
     CHECK(PrinterDetector::classify_type_mismatch("Qidi Max 4", identified, {}) ==
           PrinterDetector::MismatchDecision::Warn);
+
+    // A printer saved with no model is offered the detected one, once: an answer for the
+    // pair is remembered, and an empty type stays the wizard's.
+    for (const char* unspecific : {"Custom/Other", "Unknown"}) {
+        CHECK(PrinterDetector::classify_type_mismatch(unspecific, identified, {}) ==
+              PrinterDetector::MismatchDecision::Warn);
+        CHECK(PrinterDetector::classify_type_mismatch(unspecific, identified,
+                                                      {unspecific, identified.type_name}) ==
+              PrinterDetector::MismatchDecision::AlreadyDismissed);
+    }
+    CHECK(PrinterDetector::classify_type_mismatch("", identified, {}) ==
+          PrinterDetector::MismatchDecision::SavedTypeNotSpecific);
 
     // A pass that identified nothing is not a contradiction of anything.
     PrinterDetectionResult undetected;

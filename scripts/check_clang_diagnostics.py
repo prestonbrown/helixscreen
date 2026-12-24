@@ -313,6 +313,24 @@ def build_header_map(root: str, dep_root: str | None = None) -> dict[str, set[st
     return mapping
 
 
+
+def library_header_users(header: str, root: str) -> list[str]:
+    """The src/ TUs that name a header under lib/ by its path there.
+
+    lib/ is an -isystem directory, so -MMD leaves its headers out of every .d file and
+    build_header_map() can never resolve one.
+    """
+    rel = os.path.relpath(header, root)
+    if not rel.startswith("lib/"):
+        return []
+    found = git(root, "grep", "-lF", "-e", rel[len("lib/"):], "--", "src")
+    return sorted(
+        os.path.realpath(os.path.join(root, f))
+        for f in found.splitlines()
+        if f.endswith(TU_EXTENSIONS)
+    )
+
+
 # Command construction
 
 
@@ -512,7 +530,7 @@ def select_entries(paths: list[str], args, db: dict[str, dict], root: str) -> Se
                 "header changes are UNCHECKED in this tree; build first for coverage"
             )
         for h in headers:
-            deps = sorted(hmap.get(h, ()))
+            deps = sorted(hmap.get(h, ()) or library_header_users(h, root))
             if not deps:
                 sel.notes.append(f"no known dependents for {os.path.relpath(h, root)}")
                 sel.unresolved_headers.append(h)

@@ -4428,6 +4428,7 @@ translations:
   Printer not ready: Impresora no lista
   Printer power: "Potencia de la impresora"
   Printer ready: Impresora lista
+  Printer recognized: "Impresora reconocida"
   Printer reconnected before the save finished: 'La impresora se reconectó antes de terminar de guardar'
   Printer status unknown: 'Estado de la impresora desconocido'
   Printer type mismatch: El tipo de impresora no coincide
@@ -6288,6 +6289,7 @@ translations:
   The unload finishes on its own, but the plate will not move.: 'La descarga termina por sí sola, pero la cama no se moverá.'
   The update ended, but the printer still offers it. Check the printer before using it.: 'La actualización terminó, pero la impresora todavía la ofrece. Revisa la impresora antes de usarla.'
   The update failed: 'La actualización falló'
+  The updater couldn't download or verify the release. Try again later.: 'El actualizador no pudo descargar ni verificar la versión. Inténtalo de nuevo más tarde.'
   The updater couldn't join WiFi. Try again when it's back.: 'El actualizador no pudo conectarse al WiFi. Inténtalo de nuevo cuando vuelva.'
   The updater stopped. Try the update again.: 'El actualizador se detuvo. Vuelve a intentar la actualización.'
   The weight was saved on the lane, but not in the spool registry.: 'El peso se guardó en el carril, pero no en el registro de bobinas.'
@@ -6403,6 +6405,7 @@ translations:
   ? This lane still shows as loaded, but its filament is out of the nozzle. Before printing, push it back through the extruder and extrude until it flows.
   : "Este carril aún figura como cargado, pero su filamento está fuera de la boquilla. Antes de imprimir, empújalo de nuevo por el extrusor y extruye hasta que fluya."
   This light chip controls: Este chip de luz controla
+  This looks like a {}: "Parece una {}"
   This looks like a {}, but it is set up as a {}: Esta impresora parece una {}, pero está configurada como {}
   This may take up to 30 seconds: Esto puede tardar hasta 30 segundos
   Needs file analysis, which isn't running.: "Necesita el análisis de archivos, que no está en marcha."
@@ -6440,6 +6443,7 @@ translations:
   'This printer keeps the Z offset on its own: nothing to save.': 'Esta impresora guarda el Offset Z por sí misma: no hay nada que guardar.'
   ? This printer looks like a {} ({}% confidence), but it is set up as a {}. A wrong type applies incorrect pre-print options and presets.
   : Esta impresora parece una {} ({}% de confianza), pero está configurada como {}. Un tipo erróneo aplica opciones y preajustes de preimpresión incorrectos.
+  This printer looks like a {} ({}% confidence). Choosing the model turns on its pre-print options and presets.: "Esta impresora parece una {} ({}% de confianza). Al elegir el modelo se activan sus opciones y preajustes de preimpresión."
   ? This printer runs a nonlinear pressure advance model, and a classic K tower would overwrite part of it. Use the Nonlinear tuner.
   : "Esta impresora usa un modelo de pressure advance no lineal, y una torre K clásica sobrescribiría parte de él. Usa el ajuste No lineal."
   "This printer's INDX macros are missing: {}": "A las macros de INDX de esta impresora les falta: {}"
@@ -6645,6 +6649,7 @@ translations:
   Tools: Herramientas
   Tools Used: Herramientas usadas
   'Tools: ': 'Herramientas: '
+  'Tools: {}': 'Herramientas: {}'
   Top Cover: 'Cubierta superior'
   Total: 'Total'
   Total Prints: Total de Impresiones

@@ -236,6 +236,10 @@ class AmsContextMenu : public ContextMenu {
     /// clear must wait (clear_spool_blocked_by_print()). The reason rides the
     /// hint pair below, same shape as the unload hint.
     static helix::Subject slot_can_clear_subject_;
+    /// "Tools: T2, T0, T20" under the header of a lane that carries several tools.
+    static helix::Subject slot_tools_subject_;
+    static helix::Subject slot_tools_visible_subject_;
+    static char slot_tools_buf_[128];
     static helix::Subject slot_clear_hint_subject_;
     static helix::Subject slot_clear_hint_visible_subject_;
     static char slot_clear_hint_buf_[192];

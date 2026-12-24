@@ -2,11 +2,13 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
 # sign-release-manifest.sh --mode publish|dryrun [--key main|dev] [--pubkey FILE]
-#                          [--release-tag TAG --release-channels "CHANNEL..."] MANIFEST...
+#                          [--pq-pubkey FILE] [--release-tag TAG --release-channels "CHANNEL..."]
+#                          MANIFEST...
 #
-# Signs each channel manifest with minisign (prehashed) into MANIFEST.minisig and checks the
-# signature before anything is uploaded. The easy installer refuses a release list whose
-# signature does not verify against the release key compiled into it.
+# Signs each channel manifest with minisign (prehashed) into MANIFEST.minisig, and with ML-DSA-87
+# and SLH-DSA-SHAKE-128f into MANIFEST.pqsig (scripts/lib/pq_sign.sh), and checks every signature
+# before anything is uploaded. Clients refuse a manifest unless all three verify against the
+# keys compiled into them.
 #
 # A manifest named manifest-<channel>.json is signed for that channel
 # (`file:manifest.json channel:<channel>`). One named release-manifest.json is the release's
@@ -15,19 +17,23 @@
 # refuses it on another release or another channel; it needs --release-tag and
 # --release-channels.
 #
-#   publish  Signs with the secret key from the environment and verifies against FILE, the
-#            public key the clients compile in. A missing secret, a placeholder FILE or a
-#            secret that is not FILE's pair fails: a release never publishes an unsigned
-#            manifest.
-#   dryrun   Never reads a secret key. Signs with a key generated for this run and verifies
-#            against it, so the whole signing path runs without the secret, and nothing a dry
-#            run leaves in R2 verifies against the key clients trust.
+#   publish  Signs with the secret keys from the environment and verifies against FILE and the
+#            --pq-pubkey file, the public keys the clients compile in. A missing secret, a
+#            placeholder public key file or a secret that is not its pair fails: a release
+#            never publishes an unsigned manifest.
+#   dryrun   Never reads a secret key. Signs with keys generated for this run and verifies
+#            against them, so the whole signing path runs without the secrets, and nothing a
+#            dry run leaves in R2 verifies against the keys clients trust.
 #
-#   --key main  (default) The release key: HELIX_RELEASE_MINISIGN_KEY (the text of the
-#               minisign .key file) and HELIX_RELEASE_MINISIGN_PASSWORD (its password, if any);
-#               FILE defaults to .github/release-minisign.pub.
-#   --key dev   The dev-channel key: HELIX_DEV_MINISIGN_KEY and HELIX_DEV_MINISIGN_PASSWORD;
-#               FILE defaults to .github/release-minisign-dev.pub. Clients trust it on the dev
+#   --key main  (default) The release keys: HELIX_RELEASE_MINISIGN_KEY (the text of the
+#               minisign .key file), HELIX_RELEASE_MINISIGN_PASSWORD (its password, if any),
+#               HELIX_RELEASE_MLDSA_KEY and HELIX_RELEASE_SLHDSA_KEY (the PEM text of the
+#               post-quantum private keys); FILE defaults to .github/release-minisign.pub and
+#               the --pq-pubkey file to .github/release-pq.pub.
+#   --key dev   The dev-channel keys: HELIX_DEV_MINISIGN_KEY, HELIX_DEV_MINISIGN_PASSWORD,
+#               HELIX_DEV_MLDSA_KEY and HELIX_DEV_SLHDSA_KEY; FILE defaults to
+#               .github/release-minisign-dev.pub and the --pq-pubkey file to
+#               .github/release-pq-dev.pub. Clients trust them on the dev
 #               channel only, so it refuses, in either mode, any manifest but manifest-dev.json
 #               and a release-manifest.json whose --release-channels is exactly `dev`.
 #
@@ -36,13 +42,14 @@
 set -euo pipefail
 
 usage() {
-    echo "Usage: $0 --mode publish|dryrun [--key main|dev] [--pubkey FILE] [--release-tag TAG --release-channels \"CHANNEL...\"] MANIFEST..." >&2
+    echo "Usage: $0 --mode publish|dryrun [--key main|dev] [--pubkey FILE] [--pq-pubkey FILE] [--release-tag TAG --release-channels \"CHANNEL...\"] MANIFEST..." >&2
     exit 2
 }
 
 MODE=""
 KEY=main
 PUBKEY=""
+PQ_PUBKEY=""
 RELEASE_TAG=""
 RELEASE_CHANNELS=""
 while [[ $# -gt 0 ]]; do
@@ -50,6 +57,7 @@ while [[ $# -gt 0 ]]; do
         --mode) MODE="${2:-}"; shift 2 ;;
         --key) KEY="${2:-}"; shift 2 ;;
         --pubkey) PUBKEY="${2:-}"; shift 2 ;;
+        --pq-pubkey) PQ_PUBKEY="${2:-}"; shift 2 ;;
         --release-tag) RELEASE_TAG="${2:-}"; shift 2 ;;
         --release-channels) RELEASE_CHANNELS="${2:-}"; shift 2 ;;
         --) shift; break ;;
@@ -96,12 +104,18 @@ case "$KEY" in
     main)
         SECRET_VAR=HELIX_RELEASE_MINISIGN_KEY
         PASSWORD_VAR=HELIX_RELEASE_MINISIGN_PASSWORD
+        MLDSA_VAR=HELIX_RELEASE_MLDSA_KEY
+        SLHDSA_VAR=HELIX_RELEASE_SLHDSA_KEY
         PUBKEY="${PUBKEY:-$(dirname "$0")/../.github/release-minisign.pub}"
+        PQ_PUBKEY="${PQ_PUBKEY:-$(dirname "$0")/../.github/release-pq.pub}"
         ;;
     dev)
         SECRET_VAR=HELIX_DEV_MINISIGN_KEY
         PASSWORD_VAR=HELIX_DEV_MINISIGN_PASSWORD
+        MLDSA_VAR=HELIX_DEV_MLDSA_KEY
+        SLHDSA_VAR=HELIX_DEV_SLHDSA_KEY
         PUBKEY="${PUBKEY:-$(dirname "$0")/../.github/release-minisign-dev.pub}"
+        PQ_PUBKEY="${PQ_PUBKEY:-$(dirname "$0")/../.github/release-pq-dev.pub}"
         for m in "$@"; do
             read -ra release_channels <<< "$RELEASE_CHANNELS"
             if [[ "$(basename "$m")" == release-manifest.json && ${#release_channels[@]} -eq 1 &&
@@ -131,9 +145,22 @@ if [[ "$MODE" == publish ]]; then
         echo "::error::$PUBKEY does not hold a minisign public key (still the placeholder?). Paste the $KEY key's .pub file there; see docs/devel/RELEASE_SIGNING.md." >&2
         exit 1
     fi
+    for var in "$MLDSA_VAR" "$SLHDSA_VAR"; do
+        if [[ -z "${!var:-}" ]]; then
+            echo "::error::$var is not set. A release must publish post-quantum signatures; see docs/devel/RELEASE_SIGNING.md." >&2
+            exit 1
+        fi
+    done
+    if [[ ! -f "$PQ_PUBKEY" ]] || grep -q '^untrusted comment: placeholder' "$PQ_PUBKEY"; then
+        echo "::error::$PQ_PUBKEY does not hold the post-quantum public keys (still the placeholder?). Commit the output of scripts/gen-pq-release-keys.sh; see docs/devel/RELEASE_SIGNING.md." >&2
+        exit 1
+    fi
 fi
 
 command -v minisign >/dev/null || { echo "::error::minisign is not installed" >&2; exit 1; }
+# shellcheck source=lib/pq_sign.sh
+source "$(dirname "$0")/lib/pq_sign.sh"
+pq_require_openssl || exit 1
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
@@ -145,15 +172,26 @@ if [[ "$MODE" == publish ]]; then
     (umask 077; printf '%s\n' "${!SECRET_VAR}" > "$seckey")
     password="${!PASSWORD_VAR:-}"
     verify_with="$PUBKEY"
+    mldsa="$work/mldsa.pem"
+    slhdsa="$work/slhdsa.pem"
+    (umask 077; printf '%s\n' "${!MLDSA_VAR}" > "$mldsa"; printf '%s\n' "${!SLHDSA_VAR}" > "$slhdsa")
+    if ! pq_keys_hold "$PQ_PUBKEY" "$mldsa" "$slhdsa"; then
+        echo "::error::$MLDSA_VAR and $SLHDSA_VAR are not the pairs of the keys in $PQ_PUBKEY, which clients trust" >&2
+        exit 1
+    fi
 else
-    echo "::notice::Dry run ($KEY key): manifests are signed with a key generated for this run; the release key is never read."
+    echo "::notice::Dry run ($KEY key): manifests are signed with keys generated for this run; the release keys are never read."
     seckey="$work/dryrun.key"
     verify_with="$work/dryrun.pub"
     minisign -G -W -p "$verify_with" -s "$seckey" >/dev/null
+    mldsa="$work/mldsa.pem"
+    slhdsa="$work/slhdsa.pem"
+    pq_generate M8 "$mldsa" && pq_generate S1 "$slhdsa" ||
+        { echo "::error::could not generate the dry run's post-quantum keys" >&2; exit 1; }
 fi
 
 for m in "$@"; do
-    rm -f "$m.minisig"
+    rm -f "$m.minisig" "$m.pqsig"
     # The signed comment names the file as published (<channel>/manifest.json), not the
     # local manifest-<channel>.json it is signed from.
     trusted=$(trusted_comment "$m")
@@ -168,5 +206,11 @@ for m in "$@"; do
         rm -f "$m.minisig"
         exit 1
     fi
-    echo "Signed $m -> $m.minisig"
+    # pq_sign verifies each signature it writes against the key that made it, and in publish
+    # mode the keys were checked against the --pq-pubkey file above.
+    if ! pq_sign "$m" "$trusted" "$mldsa" "$slhdsa" "$m.pqsig"; then
+        rm -f "$m.minisig" "$m.pqsig"
+        exit 1
+    fi
+    echo "Signed $m -> $m.minisig, $m.pqsig"
 done

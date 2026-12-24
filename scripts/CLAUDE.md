@@ -34,6 +34,7 @@ are in `docs/devel/SCRIPTS_REFERENCE.md`, and the script's own header carries th
 | `package-helix-plugin.sh` | Builds the HelixPrint plugin tarball the remote installer unpacks |
 | `ci/gpu_libs_hidden_smoke.sh` | CI smoke: a packaged binary with its GPU libraries missing must still reach the framebuffer |
 | `ci/homeserver_image.sh` | CI: build the home-server image (the released desktop package), start the container once with no network, and list its tags; `release.yml`'s `homeserver-image` job |
+| `ci/install_jq.sh` | CI: puts a checksum-pinned jq 1.7 first on PATH before the shell suite; ubuntu-22.04's jq 1.6 costs about 40 ms a call |
 | `ci/ci_watch.py` | `ci-watch.yml`: rerun main's infrastructure failures once, track real ones in the one `ci-red` issue |
 | `esp32_check_asset_hash.sh` | Fails when the K-Touch app image was not built with the asset image beside it |
 | `esp32_package_release.sh` | Bundles a built K-Touch firmware (the app and its recovery app) into the release zip, and its over-the-air main and storage images |
@@ -46,6 +47,9 @@ are in `docs/devel/SCRIPTS_REFERENCE.md`, and the script's own header carries th
 | `generate-whatsnew.sh` | Writes the Play Store "What's new" file from `android/whatsnew/<version>.txt` |
 | `changelog-section.sh` | Prints one version's `CHANGELOG.md` section; the one extractor every publisher uses |
 | `unwrap-markdown.py` | `[FILE]`: joins soft-wrapped markdown lines (stdin to stdout), leaving fences, tables, headings and blockquotes alone. Release.yml pipes the GitHub body, Discord post and manifest notes through it. Tests: `tests/python/test_unwrap_markdown.py` |
+| `sign-release-manifest.sh` | Signs each channel manifest and a release's own manifest (`.minisig` and `.pqsig`) in CI and checks every signature before upload |
+| `lib/pq_sign.sh` | The `.pqsig` post-quantum signer and key-line helpers (OpenSSL 3.5); sourced by the signing scripts |
+| `gen-pq-release-keys.sh` | Offline: a release or dev key's ML-DSA-87 and SLH-DSA-SHAKE-128f halves, their `.github/release-pq*.pub` and the header literal |
 | `generate-upload-keystore.sh` | One-time Android upload keystore generation; output in `~/.android-keystore/`, never the tree |
 
 ### Performance Measurement
@@ -128,6 +132,7 @@ elsewhere. Rows carry what a gate fails on and its opt-out marker.
 | `path_scope.py` | Whether a gate skips a file by directory name, judged on its repo-relative path so a worktree is scanned |
 | `ratchet.py` | The shared ratchet verdicts: under the baseline passes at every stage; `WARN_EXIT` for a warning |
 | `check_test_growth.sh` | Refuses a batch bound for main that adds net test lines without a `Test-growth: <reason>`, or that puts the suite over `tests/ceiling.tsv`; `land-gate` runs it first |
+| `new_test_value.sh` + `new_test_value.py` | `make new-test-value`, weekly by hand: each test case added since a week ago, and the code breaks only it catches (switchable breaks of `mutant_switches.py`, run by `mutant_run.py` on the test host); reports, never blocks. Tests: `tests/python/test_new_test_value.py` |
 | `ratchet_report.py` | Weekly trend of every count ratchet, and each new design-ratchet site with its commit and stated reason; `.github/workflows/ratchet-report.yml` |
 | `design_ratchets.py` | The architecture ratchets (namespace, layering, vendor, declarative UI, swatches, LVGL 9.6, markers, comment SHAs, AmsBackend virtual count): a warning naming each new site, never a failure |
 | `bats_select.py` | Which `tests/shell/*.bats` files a run needs; `--gate` narrows the product files to what a change reaches |

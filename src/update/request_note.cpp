@@ -16,6 +16,8 @@ char code_of(UpdateNotice notice) {
         return 'w';
     case UpdateNotice::RolledBack:
         return 'r';
+    case UpdateNotice::NoRelease:
+        return 'n';
     default:
         return 's';
     }
@@ -32,6 +34,8 @@ std::optional<UnservedRequest> decode_request_note(std::string_view note) {
         out.notice = UpdateNotice::Stopped;
     else if (note[0] == 'r')
         out.notice = UpdateNotice::RolledBack;
+    else if (note[0] == 'n')
+        out.notice = UpdateNotice::NoRelease;
     else
         return std::nullopt;
     if (note[1] != ' ')
@@ -85,6 +89,11 @@ UnservedText unserved_text(UpdateNotice notice) {
     case UpdateNotice::NoWifi:
         out.message = TR_NOOP("Update to v{} didn't run");
         out.detail = TR_NOOP("The updater couldn't join WiFi. Try again when it's back.");
+        return out;
+    case UpdateNotice::NoRelease:
+        out.message = TR_NOOP("Update to v{} didn't run");
+        out.detail = TR_NOOP("The updater couldn't download or verify the release. Try again "
+                             "later.");
         return out;
     default:
         out.message = TR_NOOP("Update to v{} didn't run");

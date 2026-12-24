@@ -30,7 +30,11 @@ LITERAL = re.compile(r'"((?:[^"\\\n]|\\.)*)"')
 
 
 def names_in(path: Path):
-    text = path.read_text(encoding="utf-8", errors="replace")
+    yield from names_in_text(path.read_text(encoding="utf-8", errors="replace"))
+
+
+def names_in_text(text: str):
+    """(name, line) of each case declared in C++ source TEXT."""
     code = blank_cxx(text, strings="keep")
     for m in DECL.finditer(code):
         literals = m.group(1) or m.group(2)

@@ -150,7 +150,7 @@ TEST_CASE_METHOD(RemoteScreenFixture,
     PrinterState state;
     state.init_subjects(false);
     MoonrakerAPI api(client, state);
-    sync_remote_screen_webcam(api, MoonrakerLocality::Remote);
+    sync_remote_screen_webcam(api, MoonrakerLocality::Remote, "192.168.1.9");
     bool listed = false;
     api.timelapse().get_webcam_list(
         [&](const std::vector<WebcamInfo>& cams) {
@@ -535,7 +535,8 @@ TEST_CASE_METHOD(RemoteScreenFixture,
         return names;
     };
     auto sync = [&](MoonrakerLocality where) {
-        sync_remote_screen_webcam(api, where);
+        // A LAN address of its own: the case must not depend on the host having one.
+        sync_remote_screen_webcam(api, where, "192.168.1.9");
         helix::ui::UpdateQueue::instance().drain();
     };
 

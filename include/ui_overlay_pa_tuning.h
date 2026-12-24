@@ -490,4 +490,7 @@ inline PaTuningOverlay& get_global_pa_tuning_overlay() {
     return lazy_global<PaTuningOverlay>("PaTuningOverlay");
 }
 
+/// Open the printed pressure advance test on top of @p parent_screen.
+void open_pa_tuning_overlay(lv_obj_t* parent_screen, IMoonrakerAPI* api);
+
 } // namespace helix::ui

@@ -121,10 +121,12 @@ ToolBadgeColors tool_badge_colors(bool is_override) {
     return {bg, theme_manager_get_contrast_adjusted_text(theme_manager_get_color("text"), bg)};
 }
 
-void paint_tool_badge(lv_obj_t* badge, int tool, bool is_override) {
+void paint_tool_badge(lv_obj_t* badge, int tool, bool is_override,
+                      const std::vector<int>& lane_tools, bool compact_tools) {
     if (!badge)
         return;
-    set_row_label_text(badge, "tool_badge_label", tool_label(tool).c_str());
+    set_row_label_text(badge, "tool_badge_label",
+                       lane_tool_badge_text(tool, lane_tools, compact_tools).c_str());
     lv_obj_set_state(badge, LV_STATE_USER_1, is_override);
     if (lv_obj_t* label = lv_obj_find_by_name(badge, "tool_badge_label"))
         // DECLARATIVE_OK: the text color is computed for contrast against the fill

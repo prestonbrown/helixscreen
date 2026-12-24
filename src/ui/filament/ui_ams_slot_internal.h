@@ -9,6 +9,8 @@
 #include "core/observer_guard.h"
 #include "lvgl/lvgl.h"
 
+#include <vector>
+
 namespace helix {
 
 /// Per-widget state of one ams_slot.
@@ -79,9 +81,14 @@ struct AmsSlotData {
     // for; another material reads its own grade until the unit gives it one.
     std::string short_material;
     std::string short_for;
-    lv_obj_t* status_badge_bg = nullptr;    // Status badge background (colored circle)
-    lv_obj_t* slot_badge = nullptr;         // Slot number label inside status badge
-    lv_obj_t* tool_badge_bg = nullptr;      // Tool badge background (top-left corner)
+    lv_obj_t* status_badge_bg = nullptr; // Status badge background (colored circle)
+    lv_obj_t* slot_badge = nullptr;      // Slot number label inside status badge
+    lv_obj_t* tool_badge_bg = nullptr;   // Tool badge background (top-left corner)
+    // The badge as last painted, kept so a layout can repaint it in its compact form.
+    int badge_tool = -1;
+    bool badge_override = false;
+    std::vector<int> badge_lane_tools;
+    bool badge_compact = false;
     lv_obj_t* container = nullptr;          // The ams_slot widget itself
     lv_obj_t* lane_humidity = nullptr;      // Droplet + value row, under a per-lane lid
     lv_obj_t* lane_humidity_text = nullptr; // The row's value

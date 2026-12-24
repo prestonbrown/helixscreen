@@ -435,10 +435,10 @@ class AfcCaptureHelper : public AmsBackendAfc {
     }
 };
 
-const SlotInfo* find_slot(const AmsSystemInfo& info, const std::string& unit_name, int index) {
+const SlotInfo* unit_slot(const AmsSystemInfo& info, const std::string& unit_name, int index) {
     for (const auto& unit : info.units) {
-        if (unit.name == unit_name && index < static_cast<int>(unit.slots.size()))
-            return &unit.slots[static_cast<size_t>(index)];
+        if (unit.name == unit_name && index < unit.slot_count)
+            return info.get_slot_global(unit.first_slot_global_index + index);
     }
     return nullptr;
 }
@@ -482,14 +482,17 @@ nlohmann::json remap_delta() {
 
 } // namespace
 
-TEST_CASE("AFC virtual tools: a tool moving lanes does not carry its old lane's lane_data along",
-          "[ams][afc][lane_data][virtual_tools]") {
+TEST_CASE_METHOD(
+    LVGLTestFixture,
+    "AFC virtual tools: a tool moving lanes does not carry its old lane's lane_data along",
+    "[ams][afc][lane_data][virtual_tools]") {
     const auto cap = load_capture();
     const auto boot = boot_state(cap);
 
     PrinterDiscovery discovery;
     discovery.parse_objects(cap["object_list"]);
-    AfcCaptureHelper afc;
+    helix::test::RegisteredBackend<AfcCaptureHelper> reg;
+    AfcCaptureHelper& afc = *reg;
     afc.set_discovery(discovery);
     // start() builds the registry from discovery before the subscription's first frame.
     AfcTestAccess::initialize_slots(afc, discovery.afc_lane_names());
@@ -505,9 +508,13 @@ TEST_CASE("AFC virtual tools: a tool moving lanes does not carry its old lane's 
     }
 
     const AmsSystemInfo at_boot = afc.get_system_info();
-    const SlotInfo* booted = find_slot(at_boot, "Box_Turtle Turtle_1", 1);
+    const SlotInfo* booted = unit_slot(at_boot, "Box_Turtle Turtle_1", 1);
     REQUIRE(booted != nullptr);
     REQUIRE(booted->spoolman_id == 70); // precondition: boot state reads right
+    // Every tool the lane maps reaches the slot, in AFC's order; the one in use is still
+    // mapped_tool.
+    CHECK(booted->mapped_tool == 2);
+    CHECK(booted->lane_tools == std::vector<int>{2, 20});
 
     afc.feed(remap_delta());
 
@@ -521,7 +528,7 @@ TEST_CASE("AFC virtual tools: a tool moving lanes does not carry its old lane's 
     };
     const Expect turtle[] = {{"ASA", 73, 16}, {"ASA", 70, 0}, {"PLA", 12, 4}, {"", 0, 10}};
     for (int i = 0; i < 4; ++i) {
-        const SlotInfo* slot = find_slot(info, "Box_Turtle Turtle_1", i);
+        const SlotInfo* slot = unit_slot(info, "Box_Turtle Turtle_1", i);
         REQUIRE(slot != nullptr);
         INFO("Turtle 1 lane index " << i);
         CHECK(slot->material == turtle[i].material);
@@ -529,8 +536,43 @@ TEST_CASE("AFC virtual tools: a tool moving lanes does not carry its old lane's 
         CHECK(slot->mapped_tool == turtle[i].tool);
     }
 
-    const SlotInfo* e1 = find_slot(info, "Toolchanger Tools", 0);
+    const SlotInfo* lane2 = unit_slot(info, "Box_Turtle Turtle_1", 1);
+    REQUIRE(lane2 != nullptr);
+    CHECK(lane2->lane_tools == std::vector<int>{2, 20, 0});
+    CHECK(unit_slot(info, "Box_Turtle Turtle_1", 0)->lane_tools.empty());
+
+    const SlotInfo* e1 = unit_slot(info, "Toolchanger Tools", 0);
     REQUIRE(e1 != nullptr);
     CHECK(e1->material == "ASA-CF");
     CHECK(e1->spoolman_id == 29);
+
+    // A map-only change (AFC_ADD_MAPPING, then AFC_REMOVE_MAPPING) reaches the slots version
+    // the tool badges follow; a frame that changes nothing does not.
+    auto& ams = helix::AmsState::instance();
+    ams.init_subjects(false);
+    ams.sync_from_backend();
+    helix::ui::UpdateQueue::instance().drain();
+    const auto version = [&] { return lv_subject_get_int(ams.get_slots_version_subject()); };
+    const auto lane2_tools = [&] {
+        return unit_slot(afc.get_system_info(), "Box_Turtle Turtle_1", 1)->lane_tools;
+    };
+    const auto lane2_map = [&](std::initializer_list<const char*> tools) {
+        nlohmann::json delta;
+        delta["AFC_stepper lane2"]["map"] = tools;
+        afc.feed(delta);
+        ams.sync_from_backend();
+        helix::ui::UpdateQueue::instance().drain();
+    };
+    int seen = version();
+    lane2_map({"T2", "T20", "T0", "T7"});
+    CHECK(version() > seen);
+    CHECK(lane2_tools() == std::vector<int>{2, 20, 0, 7});
+    seen = version();
+    lane2_map({"T2", "T20", "T0"});
+    CHECK(version() > seen);
+    CHECK(lane2_tools() == std::vector<int>{2, 20, 0});
+    seen = version();
+    lane2_map({"T2", "T20", "T0"});
+    CHECK(version() == seen);
+    ams.deinit_subjects();
 }

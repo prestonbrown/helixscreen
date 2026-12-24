@@ -12,6 +12,7 @@
 #if HELIX_HAS_PATH_SENSORS
 #include "ui_ams_path_sensors_overlay.h"
 #endif
+#include "ui_ams_detail_labels.h"
 #include "ui_ams_sidebar.h"
 #include "ui_ams_slot.h"
 #include "ui_ams_slot_layout.h"
@@ -790,7 +791,8 @@ void AmsPanel::setup_slots() {
 }
 
 bool AmsPanel::drawings_changed(const AmsSystemInfo& info) const {
-    return helix::ui::unit_art_effective_picks(info) != laid_out_drawings_;
+    return helix::ui::unit_art_effective_picks(info) != laid_out_drawings_ ||
+           helix::ui::lane_tools_layout_key(info) != laid_out_lane_tools_;
 }
 
 void AmsPanel::create_slots(int count) {
@@ -802,8 +804,16 @@ void AmsPanel::create_slots(int count) {
     // Show the environment chip for this unit; update_tray places it on the lid.
     ams_detail_pre_show_env_indicator(detail_widgets_, kAllUnits);
 
-    if (const auto info = AmsState::instance().system_info())
+    if (const auto info = AmsState::instance().system_info()) {
         laid_out_drawings_ = helix::ui::unit_art_effective_picks(*info);
+        // A lane's badge changing width changes how many rows the labels take, which sizes
+        // the drawing: sized from nothing, as a fresh open is.
+        if (const std::string tools = helix::ui::lane_tools_layout_key(*info);
+            tools != laid_out_lane_tools_) {
+            helix::ui::ams_detail_layout::forget_layout_memory();
+            laid_out_lane_tools_ = tools;
+        }
+    }
     auto result = ams_detail_create_slots(detail_widgets_, slot_widgets_, kMaxVisibleSlots,
                                           kAllUnits, on_slot_clicked, this);
 

@@ -4290,6 +4290,7 @@
   <translation tag="Printer not ready" pt="Impressora não está pronta"/>
   <translation tag="Printer power" pt="Potência da impressora"/>
   <translation tag="Printer ready" pt="Impressora pronta"/>
+  <translation tag="Printer recognized" pt="Impressora reconhecida"/>
   <translation tag="Printer reconnected before the save finished" pt="A impressora reconectou-se antes de terminar de guardar"/>
   <translation tag="Printer status unknown" pt="Status da impressora desconhecido"/>
   <translation tag="Printer type mismatch" pt="Tipo de impressora incompatível"/>
@@ -6100,6 +6101,7 @@
   <translation tag="The update failed" pt="A atualização falhou"/>
   <translation tag="The update stopped reporting. Its result is unknown: check the printer before using it." pt="A atualização parou de informar. O resultado é desconhecido: verifique a impressora antes de usá-la."/>
   <translation tag="The update&apos;s result is unknown" pt="O resultado da atualização é desconhecido"/>
+  <translation tag="The updater couldn&apos;t download or verify the release. Try again later." pt="O atualizador não conseguiu baixar nem verificar a versão. Tente novamente mais tarde."/>
   <translation tag="The updater couldn&apos;t join WiFi. Try again when it&apos;s back." pt="O atualizador não conseguiu se conectar ao WiFi. Tente novamente quando ele voltar."/>
   <translation tag="The updater stopped. Try the update again." pt="O atualizador parou. Tente a atualização novamente."/>
   <translation tag="The weight was saved on the lane, but not in the spool registry." pt="O peso foi salvo na lane, mas não no registro de carretéis."/>
@@ -6177,6 +6179,7 @@
   <translation tag="This is what data would be sent if enabled" pt="Estes são os dados que seriam enviados se habilitado"/>
   <translation tag="This lane still shows as loaded, but its filament is out of the nozzle. Before printing, push it back through the extruder and extrude until it flows." pt="Esta lane ainda aparece como carregada, mas o filamento está fora do bico. Antes de imprimir, empurre-o de volta pelo extrusor e extrude até fluir."/>
   <translation tag="This light chip controls" pt="Este chip de luz controla"/>
+  <translation tag="This looks like a {}" pt="Parece uma {}"/>
   <translation tag="This looks like a {}, but it is set up as a {}" pt="Esta impressora parece uma {}, mas está configurada como {}"/>
   <translation tag="This may take up to 30 seconds" pt="Isso pode levar até 30 segundos"/>
   <translation tag="This network allows only WPA3, which this screen may not support. Try a network that allows WPA2." pt="Esta rede permite apenas WPA3, que esta tela pode não suportar. Tente uma rede que permita WPA2."/>
@@ -6211,6 +6214,7 @@
   <translation tag="This printer has no {} command, so the Z-offset cannot be saved." pt="Esta impressora não tem o comando {}, então o Z-offset não pode ser salvo."/>
   <translation tag="This printer keeps the Z offset on its own: nothing to save." pt="Esta impressora guarda o Offset Z sozinha: nada para salvar."/>
   <translation tag="This printer looks like a {} ({}% confidence), but it is set up as a {}. A wrong type applies incorrect pre-print options and presets." pt="Esta impressora parece ser uma {} ({}% de confiança), mas está configurada como {}. Um tipo errado aplica opções de pré-impressão e predefinições incorretas."/>
+  <translation tag="This printer looks like a {} ({}% confidence). Choosing the model turns on its pre-print options and presets." pt="Esta impressora parece ser uma {} ({}% de confiança). Escolher o modelo ativa as opções de pré-impressão e as predefinições dele."/>
   <translation tag="This printer runs a nonlinear pressure advance model, and a classic K tower would overwrite part of it. Use the Nonlinear tuner." pt="Esta impressora usa um modelo de pressure advance não linear, e uma torre K clássica sobrescreveria parte dele. Use o ajuste Não linear."/>
   <translation tag="This printer&apos;s INDX macros are missing: {}" pt="Faltam nas macros do INDX desta impressora: {}"/>
   <translation tag="This printer&apos;s Moonraker rejected its API key. Check the key in Settings &gt; Connection." pt="O Moonraker desta impressora rejeitou a chave de API. Verifique a chave em Configurações &gt; Conexão."/>
@@ -6407,6 +6411,7 @@
   <translation tag="Tools" pt="Ferramentas"/>
   <translation tag="Tools Used" pt="Ferramentas Usadas"/>
   <translation tag="Tools: " pt="Ferramentas: "/>
+  <translation tag="Tools: {}" pt="Ferramentas: {}"/>
   <translation tag="Top Cover" pt="Cobertura superior"/>
   <translation tag="Total" pt="Total"/>
   <translation tag="Total Prints" pt="Total de Impressões"/>

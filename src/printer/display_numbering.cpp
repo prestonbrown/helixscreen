@@ -49,6 +49,36 @@ std::string tool_label(int gcode_tool) {
     return "T" + std::to_string(gcode_tool);
 }
 
+std::vector<int> lane_tools_active_first(int active, const std::vector<int>& lane_tools) {
+    std::vector<int> ordered;
+    if (active >= 0)
+        ordered.push_back(active);
+    for (const int tool : lane_tools) {
+        if (tool >= 0 && tool != active)
+            ordered.push_back(tool);
+    }
+    return ordered;
+}
+
+std::string lane_tools_text(int active, const std::vector<int>& lane_tools) {
+    const std::vector<int> ordered = lane_tools_active_first(active, lane_tools);
+    if (ordered.size() < 2)
+        return {};
+    std::string text;
+    for (const int tool : ordered)
+        text += (text.empty() ? "" : ", ") + tool_label(tool);
+    return text;
+}
+
+std::string lane_tool_badge_text(int active, const std::vector<int>& lane_tools, bool compact) {
+    const std::vector<int> ordered = lane_tools_active_first(active, lane_tools);
+    if (ordered.size() < 2)
+        return tool_label(active);
+    if (compact)
+        return tool_label(ordered.front()) + " +";
+    return tool_label(ordered.front()) + " +" + std::to_string(ordered.size() - 1);
+}
+
 std::string extruder_label(int index) {
     const int n = lane_number(index);
     return n < 0 ? std::string() : "E" + std::to_string(n);

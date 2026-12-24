@@ -116,6 +116,7 @@ describe("Served paths", () => {
       ["beta/manifest.json", "beta/manifest.json", "application/json", FIVE_MIN],
       ["dev/manifest.json", "dev/manifest.json", "application/json", FIVE_MIN],
       ["stable/manifest.json.minisig", "stable/manifest.json.minisig", "text/plain", FIVE_MIN],
+      ["dev/manifest.json.pqsig", "dev/manifest.json.pqsig", "text/plain", FIVE_MIN],
       ["stable/helixscreen-1.0.0-arm.tar.gz", "stable/helixscreen-1.0.0-arm.tar.gz", "application/gzip", DAY],
       // The retired k1 name is served from the unified mips object.
       [
@@ -186,6 +187,8 @@ describe("Disallowed paths", () => {
       "etc/passwd",
       "nightly/manifest.json",
       "nightly/manifest.json.minisig",
+      "nightly/manifest.json.pqsig",
+      "stable/manifest.json.sig",
       "alpha/helixscreen-1.0.0.tar.gz",
       "releases/latest/helixscreen-k1-v1.0.0.tar.gz",
       "releases/v1.0.0/secrets.txt",

@@ -73,6 +73,18 @@ write_fixture_makefile() {
         "	$prereqs" > "$FIXTURE_DIR/Makefile"
 }
 
+# lib/ headers are system headers, which no .d file lists.
+@test "a changed library header is checked through the source files that name it" {
+    cat > "$FIXTURE_DIR/user.ccj" <<EOF
+{"directory": "$PWD", "file": "src/update/release_signature.cpp", "command": "g++ -std=c++17 -DHELIX_VERSION='\"$CURRENT_VERSION\"' -DHELIX_VERSION_PATCH=0 -c src/update/release_signature.cpp -o user.o"}
+EOF
+    run python3 "$GATE" --compile-db-dir "$FIXTURE_DIR" lib/mldsa-native/helix_mldsa_config.h
+    if grep -qF "SKIP:" <<<"$output"; then
+        skip "clang unavailable"
+    fi
+    contains "clang syntax check: 1 TU(s)" "$output"
+}
+
 # Narrowing inside braces is a warning under g++ and an error under clang.
 @test "a make-derived command fails the gate on code clang rejects" {
     write_guarded_tu

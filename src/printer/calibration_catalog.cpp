@@ -257,6 +257,17 @@ std::vector<StepInfo> applicable_steps(const CatalogInputs& in) {
     return out;
 }
 
+PaEntry pressure_advance_entry(const std::vector<StepInfo>& steps) {
+    const auto has = [&](StepKind kind) {
+        return std::any_of(steps.begin(), steps.end(),
+                           [&](const StepInfo& s) { return s.kind == kind; });
+    };
+    if (has(StepKind::PressureAdvance)) {
+        return PaEntry::Measured;
+    }
+    return has(StepKind::PressureAdvanceTuning) ? PaEntry::PrintedTest : PaEntry::None;
+}
+
 PrereqSet prerequisites_for(const std::vector<StepInfo>& steps) {
     PrereqSet set = kPrereqNone;
     for (const auto& s : steps) {

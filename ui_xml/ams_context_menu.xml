@@ -31,6 +31,12 @@
         <lv_obj name="col_filament"
                 width="content" height="content" style_pad_all="0" style_pad_gap="#space_md" flex_flow="column"
                 style_flex_main_place="start" scrollable="false">
+          <!-- Every tool a multi-tool lane carries (AFC multiple tool mapping). -->
+          <text_small name="lane_tools_line"
+                      width="100%" long_mode="wrap" bind_text="ams_slot_tools" style_text_color="#text_muted"
+                      hidden="true">
+            <bind_flag_if_eq subject="ams_slot_tools_visible" flag="hidden" ref_value="0"/>
+          </text_small>
           <!-- Group heading. ContextMenu hides this when only one group survives:
                with no sibling group to tell it apart from, the heading just repeats
                what the card header already said. -->

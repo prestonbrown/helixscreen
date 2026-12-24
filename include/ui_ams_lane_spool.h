@@ -56,6 +56,7 @@ void ui_ams_lane_spool_register(void);
 #include "spool_spin.h"
 
 #include <string>
+#include <vector>
 
 namespace helix::ui {
 
@@ -176,11 +177,12 @@ LaneMaterialKind lane_material_kind(helix::ui::LaneState state, const char* mate
 /// material and what is left on it.
 struct LaneSummary {
     helix::ui::LaneState state = helix::ui::LaneState::Empty;
-    std::string material;   ///< "" when none is set
-    int remaining_pct = -1; ///< rounded percent left; -1 = unknown
-    float remaining_g = -1; ///< grams left; < 0 = unknown
-    bool active = false;    ///< the lane that is loaded and feeding
-    int mapped_tool = -1;   ///< the tool this lane feeds; -1 = none
+    std::string material;        ///< "" when none is set
+    int remaining_pct = -1;      ///< rounded percent left; -1 = unknown
+    float remaining_g = -1;      ///< grams left; < 0 = unknown
+    bool active = false;         ///< the lane that is loaded and feeding
+    int mapped_tool = -1;        ///< the tool this lane feeds; -1 = none
+    std::vector<int> lane_tools; ///< every tool the lane carries when several, else empty
     bool tool_override = false;
 };
 

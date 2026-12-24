@@ -3,18 +3,21 @@
 """Which test cases notice each switchable break? Runs beside a MUTANTS=1 binary.
 
   mutant_run.py plan COVDIR OUTDIR [--per-mutant 40] [--sample N] [--only ids]
-  mutant_run.py run BIN OUTDIR I/N        one worker: every Nth break of the plan
-  mutant_run.py host ROOT TREE OUTDIR WORKERS     start the workers, on the docker host
+                                  [--among names | --outside names]
+  mutant_run.py run BIN OUTDIR I/N [--first-fail]   one worker: every Nth break of the plan
+  mutant_run.py host ROOT TREE OUTDIR WORKERS [--first-fail]   start the workers, on the docker host
 
 COVDIR holds the <pid>.cov records of one run with no break active: which breaks each
 case reaches. The plan lists, for each break, up to --per-mutant of the quick cases
-reaching it. A worker runs them in one process with HELIX_MUTANT set and writes
+reaching it; --among picks only the cases named in a file (one name a line), --outside
+only the others, and a break with none to pick is left out. A worker runs them in one process with HELIX_MUTANT set and writes
 
-  id  cases reaching it  cases run  state  indexes of the cases that failed
+  id  cases reaching it (of those --among/--outside allow)  cases run  state  indexes of the cases that failed
 
 to OUTDIR/res-I.tsv; OUTDIR/cases.tsv lists the cases by index. state is ok, crash (the
 case running when the process died counts as failed), hang, or error (no case ran, so
-nothing was learned). Finished breaks are skipped, so a stopped run continues. Before
+nothing was learned). --first-fail stops a break's run at its first failed case, for a
+question that only needs to know whether any case catches it. Finished breaks are skipped, so a stopped run continues. Before
 any break, a worker runs the cases it will use with none active. A red there belongs
 to the container and would read as a catch, so those cases leave every pick
 (OUTDIR/env-I.tsv lists them), and a worker with more than 1% of them red stops.
@@ -47,21 +50,25 @@ SANDBOX = "HELIX_MUTANT_SANDBOX"  # set only by `host`, on the containers it sta
 def plan(a):
     from test_covmap import read  # needs numpy, which a worker's container has not
 
-    cases, reach = [], defaultdict(list)
+    cases, reach, pickable = [], defaultdict(list), defaultdict(list)
+    named = set((a.among or a.outside).read_text().splitlines()) if (a.among or a.outside) else None
     for p in sorted(a.cov.glob("*.cov")):
         for name, file, line, _tags, us, _n, failed, hits in read(p):
             if failed:
                 continue  # red without a break: it can prove nothing
             i = len(cases)
             cases.append((name, file, line, us))
+            ok = named is None or (name in named) == bool(a.among)
             for h in hits:
                 reach[int(h)].append(i)
+                if ok:
+                    pickable[int(h)].append(i)
     a.out.mkdir(parents=True, exist_ok=True)
     for old in [*a.out.glob("res-*.tsv"), *a.out.glob("env-*.tsv")]:
         old.unlink()  # results of an older plan name other cases by these indexes
     (a.out / "cases.tsv").write_text(
         "".join(f"{i}\t{f}\t{ln}\t{us}\t{n}\n" for i, (n, f, ln, us) in enumerate(cases)))
-    todo = sorted(reach)
+    todo = sorted(pickable)
     if a.only:
         todo = sorted(set(map(int, a.only.read_text().split())) & set(todo))
     rng = random.Random(1)
@@ -71,12 +78,12 @@ def plan(a):
     with (a.out / "plan.tsv").open("w") as f:
         for m in todo:
             r = random.Random(m)
-            pick = sorted(reach[m], key=lambda i: (cases[i][3] > 300_000, r.random()))[: a.per_mutant]
-            f.write(f"{m}\t{len(reach[m])}\t{','.join(map(str, sorted(pick)))}\n")
+            pick = sorted(pickable[m], key=lambda i: (cases[i][3] > 300_000, r.random()))[: a.per_mutant]
+            f.write(f"{m}\t{len(pickable[m])}\t{','.join(map(str, sorted(pick)))}\n")
     print(f"{len(cases)} cases, {len(reach)} breaks reached, {len(todo)} planned")
 
 
-def ask(binary, m, pick, cases):
+def ask(binary, m, pick, cases, first_fail=False):
     """The state, the failed cases and the number of cases that ran, for one break."""
     budget = 20 + 4 * sum(cases[i][1] for i in pick) / 1e6
     left, failed, state, ran = list(pick), [], "ok", set()
@@ -89,7 +96,7 @@ def ask(binary, m, pick, cases):
         try:
             rc = subprocess.run(
                 [binary, "--input-file", str(home / "in.txt"), "--reporter", "xml", "--out", str(home / "out.xml"),
-                 "--allow-running-no-tests"],
+                 "--allow-running-no-tests", *(["--abort"] if first_fail else [])],
                 env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=budget, user=UID, group=UID,
                 extra_groups=[], start_new_session=True,
             ).returncode
@@ -117,6 +124,8 @@ def ask(binary, m, pick, cases):
         if not seen:
             break  # died before its first case: nothing to pin on a case
         state = "hang" if rc is None else "crash"
+        if first_fail and failed:
+            break  # the case running at the crash failed: the break is caught
         rest = [i for i in left if i not in ran]
         if not rest or state == "hang":
             break
@@ -157,7 +166,7 @@ def run(a):
     with res.open("a") as out:
         for m, pool, pick in todo:
             pick = [i for i in pick if i not in bad]
-            state, failed, ran = ask(a.bin, int(m), pick, cases) if pick else ("error", [], 0)
+            state, failed, ran = ask(a.bin, int(m), pick, cases, a.first_fail) if pick else ("error", [], 0)
             out.write(f"{m}\t{pool}\t{ran}\t{state}\t{','.join(map(str, failed))}\n")
             out.flush()
 
@@ -169,7 +178,7 @@ def host(a):
               "--pids-limit", "600", "-e", f"{SANDBOX}=1", "--memory", "3g", "--cpu-shares", "2", "--tmpfs", "/tmp:exec,size=1g",
               "-v", f"{a.root}/trees/{a.tree}:/work/trees/{a.tree}:ro", "-v", f"{a.out}:/out",
               "-w", f"/work/trees/{a.tree}", "helixscreen/sanitizer:latest", "python3", "scripts/mutant_run.py", "run",
-              "build/bin/helix-tests-mutants", "/out"]
+              "build/bin/helix-tests-mutants", "/out", *(["--first-fail"] if a.first_fail else [])]
     ps = [subprocess.Popen(["jobpool", "with-token", "--", *docker, f"{i}/{a.workers}"]
                            if shutil.which("jobpool") else docker + [f"{i}/{a.workers}"])
           for i in range(a.workers)]
@@ -184,17 +193,22 @@ p.add_argument("out", type=Path)
 p.add_argument("--per-mutant", type=int, default=40)
 p.add_argument("--sample", type=int, default=0)
 p.add_argument("--only", type=Path)
+side = p.add_mutually_exclusive_group()
+side.add_argument("--among", type=Path)
+side.add_argument("--outside", type=Path)
 p.set_defaults(go=plan)
 p = sub.add_parser("run")
 p.add_argument("bin")
 p.add_argument("out", type=Path)
 p.add_argument("slice")
+p.add_argument("--first-fail", action="store_true")
 p.set_defaults(go=run)
 p = sub.add_parser("host")
 p.add_argument("root")
 p.add_argument("tree")
 p.add_argument("out")
 p.add_argument("workers", type=int)
+p.add_argument("--first-fail", action="store_true")
 p.set_defaults(go=host)
 args = ap.parse_args()
 args.go(args)

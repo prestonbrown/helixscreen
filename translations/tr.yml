@@ -4366,6 +4366,7 @@ translations:
   "Printer not ready": "Yazıcı hazır değil"
   "Printer power": "Yazıcı gücü"
   "Printer ready": "Yazıcı hazır"
+  Printer recognized: "Yazıcı tanındı"
   "Printer reconnected before the save finished": "Kaydetme bitmeden yazıcı yeniden bağlandı"
   "Printer status unknown": "Yazıcı durumu bilinmiyor"
   "Printer type mismatch": "Yazıcı türü uyuşmuyor"
@@ -6179,6 +6180,7 @@ translations:
   "The unload finishes on its own, but the plate will not move.": "Boşaltma kendiliğinden tamamlanır ancak tabla hareket etmez."
   "The update ended, but the printer still offers it. Check the printer before using it.": "Güncelleme sona erdi ancak yazıcı hâlâ aynı güncellemeyi öneriyor. Kullanmadan önce yazıcıyı kontrol edin."
   "The update failed": "Güncelleme başarısız oldu"
+  The updater couldn't download or verify the release. Try again later.: 'Güncelleyici sürümü indiremedi veya doğrulayamadı. Daha sonra tekrar deneyin.'
   The updater couldn't join WiFi. Try again when it's back.: 'Güncelleyici Wi-Fi''ye bağlanamadı. Wi-Fi geri geldiğinde tekrar deneyin.'
   The updater stopped. Try the update again.: 'Güncelleyici durdu. Güncellemeyi tekrar deneyin.'
   The weight was saved on the lane, but not in the spool registry.: 'Ağırlık kanala kaydedildi, ancak makara kayıt defterine kaydedilmedi.'
@@ -6289,6 +6291,7 @@ translations:
   ? "This lane still shows as loaded, but its filament is out of the nozzle. Before printing, push it back through the extruder and extrude until it flows."
   : "Bu kanal hâlâ yüklü görünüyor ancak filament nozuldan çıkmış. Yazdırmadan önce filamenti yeniden ekstrüderden geçirip akana kadar ekstrüzyon yapın."
   "This light chip controls": "Bu ışık çipi şunu kontrol eder:"
+  This looks like a {}: "Bu bir {} gibi görünüyor"
   "This looks like a {}, but it is set up as a {}": "Bu cihaz {} gibi görünüyor ancak {} olarak yapılandırılmış"
   "This may take up to 30 seconds": "Bu işlem 30 saniyeye kadar sürebilir"
   "Needs file analysis, which isn't running.": "Çalışmayan dosya analizi gerekiyor."
@@ -6323,6 +6326,7 @@ translations:
   "This printer has no {} command, so the Z-offset cannot be saved.": "Bu yazıcıda {} komutu bulunmadığından Z ofseti kaydedilemiyor."
   ? "This printer looks like a {} ({}% confidence), but it is set up as a {}. A wrong type applies incorrect pre-print options and presets."
   : "Bu yazıcı {} gibi görünüyor ({}% güven), ancak {} olarak yapılandırılmış. Yanlış yazıcı türü, hatalı baskı öncesi seçenekleri ve hazır ayarları uygular."
+  This printer looks like a {} ({}% confidence). Choosing the model turns on its pre-print options and presets.: "Bu yazıcı bir {} gibi görünüyor ({}% güven). Modeli seçmek baskı öncesi seçeneklerini ve hazır ayarlarını açar."
   ? "This printer runs a nonlinear pressure advance model, and a classic K tower would overwrite part of it. Use the Nonlinear tuner."
   : "Bu yazıcı doğrusal olmayan basınç ilerletme modeli kullanıyor; klasik K kulesi modelin bir kısmının üzerine yazar. Doğrusal Olmayan Ayarlayıcı'yı kullanın."
   "This printer's INDX macros are missing: {}": "Bu yazıcının INDX makroları eksik: {}"
@@ -6520,6 +6524,7 @@ translations:
   "Tools": "Araçlar"
   "Tools Used": "Kullanılan Kafalar"
   "Tools: ": "Baskı kafaları: "
+  'Tools: {}': 'Araçlar: {}'
   "Top Cover": "Üst kapak"
   Total: 'Toplam'
   "Total Prints": "Toplam Baskı"

@@ -175,6 +175,7 @@
   <translation tag="This unit has no calibration" en-GB="This unit has no calibration"/>
   <translation tag="This wait ends only at its temperature: canceling takes an emergency stop and a firmware restart." en-GB="This wait ends only at its temperature: cancelling takes an emergency stop and a firmware restart."/>
   <translation tag="Thread" en-GB="Thread"/>
+  <translation tag="Tools: {}" en-GB="Tools: {}"/>
   <translation tag="Translucent" en-GB="Translucent"/>
   <translation tag="Try again in a moment." en-GB="Try again in a moment."/>
   <translation tag="Turn the screws, then probe again until the bed is level" en-GB="Turn the screws, then probe again until the bed is level"/>

@@ -1,0 +1,162 @@
+name: Backfill post-quantum signatures
+
+# Adds manifest.json.pqsig beside a channel manifest that R2 already serves, without changing
+# the manifest, its .minisig or any release file. Clients from 1.2 on refuse a channel manifest
+# without a .pqsig (docs/devel/RELEASE_SIGNING.md § "Post-quantum signatures"), so a channel
+# whose last release predates the post-quantum keys needs one.
+#
+# Each channel's live manifest is downloaded and signed again by sign-release-manifest.sh with
+# the release keys. minisign signatures are deterministic, so the new .minisig equals the live one
+# byte for byte exactly when the live manifest is the one the release key signed for that
+# channel; only then does the new .pqsig go up, and nothing else does. That proof rests on Ed25519
+# alone, so each manifest must also match a sha256 the person running this checked themselves.
+# The run shares a concurrency group with every other job that writes channel manifests, and
+# checks right before each upload that the channel still serves the manifest it signed.
+#
+# Release-key manifests only (stable, beta, and dev until dev signs with its own key). It runs in
+# release-signing, whose reviewer approves the deployment, and that environment admits main:
+#
+#   gh workflow run backfill-pqsig.yml --ref main -f channels="stable beta dev" \
+#     -f expected="stable=<sha256> beta=<sha256> dev=<sha256>"
+
+on:
+  workflow_dispatch:
+    inputs:
+      channels:
+        description: 'Channels to backfill, space-separated (stable beta dev)'
+        required: true
+        default: 'stable beta dev'
+        type: string
+      expected:
+        description: 'The sha256 of each channel manifest, checked by hand: stable=<hex> beta=<hex> dev=<hex>'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  backfill:
+    name: Sign the live manifests
+    runs-on: ubuntu-latest
+    environment: release-signing
+    # Every job that writes a channel's manifest or its signatures takes this group (release.yml
+    # upload-r2 on a publish, recover-r2.yml, backfill-pqsig.yml), so no two of them interleave.
+    # Up to 100 wait in turn (queue: max), so none cancels another that is waiting.
+    concurrency:
+      group: r2-channel-manifests
+      cancel-in-progress: false
+      queue: max
+    steps:
+    - name: Require main and known channels
+      env:
+        REF: ${{ github.ref }}
+        CHANNELS: ${{ inputs.channels }}
+      run: |
+        if [ "$REF" != "refs/heads/main" ]; then
+          echo "::error::run it from main: gh workflow run backfill-pqsig.yml --ref main (this run's ref is $REF)"
+          exit 1
+        fi
+        [ -n "$CHANNELS" ] || { echo "::error::no channels given"; exit 1; }
+        for ch in $CHANNELS; do
+          case "$ch" in
+            stable|beta|dev) ;;
+            *) echo "::error::unknown channel '$ch' (stable, beta or dev)"; exit 1 ;;
+          esac
+        done
+
+    - name: Checkout repository
+      uses: actions/checkout@v6
+
+    - name: Prepare apt
+      uses: ./.github/actions/apt-prepare
+
+    - name: Install minisign
+      run: |
+        helix-apt update -qq
+        helix-apt install -y -qq minisign
+        minisign -v
+        openssl version
+
+    - name: Download the live manifests
+      env:
+        R2_PUBLIC_URL: ${{ vars.R2_PUBLIC_URL }}
+        CHANNELS: ${{ inputs.channels }}
+        EXPECTED: ${{ inputs.expected }}
+      run: |
+        mkdir -p live
+        for ch in $CHANNELS; do
+          want=""
+          for pair in $EXPECTED; do
+            if [ "${pair%%=*}" = "$ch" ]; then want="${pair#*=}"; fi
+          done
+          if ! [[ "$want" =~ ^[0-9a-f]{64}$ ]]; then
+            echo "::error::${ch}: no sha256 for it in expected (${ch}=<64 hex digits>); nothing is signed"
+            exit 1
+          fi
+          curl -fsS "${R2_PUBLIC_URL}/${ch}/manifest.json" -o "live/manifest-${ch}.json"
+          curl -fsS "${R2_PUBLIC_URL}/${ch}/manifest.json.minisig" -o "live/manifest-${ch}.json.minisig.live"
+          got=$(sha256sum < "live/manifest-${ch}.json" | cut -c1-64)
+          echo "${ch}: manifest ${got}, minisig $(sha256sum < "live/manifest-${ch}.json.minisig.live" | cut -c1-64)"
+          if [ "$got" != "$want" ]; then
+            echo "::error::${ch}: R2 serves a manifest with sha256 ${got}, not the expected ${want}; nothing is signed"
+            exit 1
+          fi
+        done
+
+    # The signing keys reach only this step.
+    - name: Sign them again and compare with the live signatures
+      env:
+        HELIX_RELEASE_MINISIGN_KEY: ${{ secrets.HELIX_RELEASE_MINISIGN_KEY }}
+        HELIX_RELEASE_MINISIGN_PASSWORD: ${{ secrets.HELIX_RELEASE_MINISIGN_PASSWORD }}
+        HELIX_RELEASE_MLDSA_KEY: ${{ secrets.HELIX_RELEASE_MLDSA_KEY }}
+        HELIX_RELEASE_SLHDSA_KEY: ${{ secrets.HELIX_RELEASE_SLHDSA_KEY }}
+        CHANNELS: ${{ inputs.channels }}
+      run: |
+        manifests=()
+        for ch in $CHANNELS; do manifests+=("live/manifest-${ch}.json"); done
+        scripts/sign-release-manifest.sh --mode publish --key main "${manifests[@]}"
+        for ch in $CHANNELS; do
+          if ! cmp -s "live/manifest-${ch}.json.minisig" "live/manifest-${ch}.json.minisig.live"; then
+            echo "::error::${ch}: the live .minisig is not the release key's signature of this manifest for ${ch}; nothing is uploaded"
+            exit 1
+          fi
+          echo "${ch}: the live .minisig matches; .pqsig ready ($(wc -c < "live/manifest-${ch}.json.pqsig") bytes)"
+        done
+
+    - name: Upload the .pqsig files and check what R2 serves
+      env:
+        AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+        AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        # R2 rejects AWS region names; runners without a default region pick us-west-2.
+        AWS_DEFAULT_REGION: auto
+        R2_ENDPOINT: https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com
+        R2_BUCKET: ${{ vars.R2_BUCKET_NAME || 'helixscreen-releases' }}
+        R2_PUBLIC_URL: ${{ vars.R2_PUBLIC_URL }}
+        CHANNELS: ${{ inputs.channels }}
+      run: |
+        # Whether R2 serves @2 as the URL @1, retried while the edge catches up.
+        served_as() {
+          for attempt in 1 2 3 4; do
+            curl -fsS "${R2_PUBLIC_URL}/$1" | cmp -s - "$2" && return 0
+            sleep 5
+          done
+          return 1
+        }
+        for ch in $CHANNELS; do
+          # The channel must still serve what was signed, checked as close to the upload as it can be.
+          if ! { curl -fsS "${R2_PUBLIC_URL}/${ch}/manifest.json" | cmp -s - "live/manifest-${ch}.json" &&
+                 curl -fsS "${R2_PUBLIC_URL}/${ch}/manifest.json.minisig" | cmp -s - "live/manifest-${ch}.json.minisig.live"; }; then
+            echo "::error::${ch}: the manifest changed since it was signed; nothing more is uploaded"
+            exit 1
+          fi
+          aws s3 cp "live/manifest-${ch}.json.pqsig" "s3://${R2_BUCKET}/${ch}/manifest.json.pqsig" \
+            --content-type "text/plain" --endpoint-url "$R2_ENDPOINT"
+          served_as "${ch}/manifest.json.pqsig" "live/manifest-${ch}.json.pqsig" ||
+            { echo "::error::${ch}/manifest.json.pqsig is not served as signed"; exit 1; }
+          # A release that published meanwhile leaves this .pqsig over another manifest.
+          served_as "${ch}/manifest.json" "live/manifest-${ch}.json" &&
+            served_as "${ch}/manifest.json.minisig" "live/manifest-${ch}.json.minisig.live" ||
+            { echo "::error::${ch}: the manifest changed during the backfill; run it again for ${ch}"; exit 1; }
+          echo "=== ${ch}: manifest.json.pqsig served; manifest.json and its .minisig unchanged ==="
+        done

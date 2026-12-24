@@ -40,6 +40,7 @@
 #include "ui/ui_widget_helpers.h"
 #include "widget_subjects.h"
 
+#include <spdlog/fmt/fmt.h>
 #include <spdlog/spdlog.h>
 
 #include <optional>
@@ -68,6 +69,9 @@ HELIX_PSRAM_BSS helix::Subject AmsContextMenu::slot_can_clear_subject_;
 HELIX_PSRAM_BSS helix::Subject AmsContextMenu::slot_clear_hint_subject_;
 HELIX_PSRAM_BSS helix::Subject AmsContextMenu::slot_clear_hint_visible_subject_;
 HELIX_PSRAM_BSS char AmsContextMenu::slot_clear_hint_buf_[192];
+HELIX_PSRAM_BSS helix::Subject AmsContextMenu::slot_tools_subject_;
+HELIX_PSRAM_BSS helix::Subject AmsContextMenu::slot_tools_visible_subject_;
+HELIX_PSRAM_BSS char AmsContextMenu::slot_tools_buf_[128];
 HELIX_PSRAM_BSS helix::Subject AmsContextMenu::slot_preload_subject_;
 HELIX_PSRAM_BSS helix::Subject AmsContextMenu::slot_load_hint_subject_;
 HELIX_PSRAM_BSS helix::Subject AmsContextMenu::slot_load_hint_visible_subject_;
@@ -109,6 +113,10 @@ void AmsContextMenu::init_subjects() {
         UI_MANAGED_SUBJECT_STRING(slot_clear_hint_subject_, slot_clear_hint_buf_, "",
                                   "ams_slot_clear_hint", s_subjects);
         UI_MANAGED_SUBJECT_INT(slot_clear_hint_visible_subject_, 0, "ams_slot_clear_hint_visible",
+                               s_subjects);
+        UI_MANAGED_SUBJECT_STRING(slot_tools_subject_, slot_tools_buf_, "", "ams_slot_tools",
+                                  s_subjects);
+        UI_MANAGED_SUBJECT_INT(slot_tools_visible_subject_, 0, "ams_slot_tools_visible",
                                s_subjects);
         UI_MANAGED_SUBJECT_INT(slot_preload_subject_, 0, "ams_slot_preload", s_subjects);
         UI_MANAGED_SUBJECT_STRING(slot_load_hint_subject_, slot_load_hint_buf_, "",
@@ -348,6 +356,7 @@ void AmsContextMenu::on_created(lv_obj_t* menu_obj) {
         lv_subject_set_int(&slot_can_clear_subject_, 1);
         lv_subject_set_string(&slot_clear_hint_subject_, "");
         lv_subject_set_int(&slot_clear_hint_visible_subject_, 0);
+        lv_subject_set_int(&slot_tools_visible_subject_, 0);
 
         return;
     }
@@ -543,6 +552,18 @@ void AmsContextMenu::on_created(lv_obj_t* menu_obj) {
     // ("2B") when the backend has one, else the backend's word with a 1-based
     // number ("Gate 3").
     lv_subject_set_string(&slot_header_subject_, menu_lane_label(slot_index).c_str());
+
+    // A lane that carries several tools names them all, the one in use first.
+    std::string tools;
+    if (backend_) {
+        const SlotInfo info = backend_->get_slot_info(slot_index);
+        tools = helix::ui::lane_tools_text(info.mapped_tool, info.lane_tools);
+    }
+    if (!tools.empty()) {
+        lv_subject_set_string(&slot_tools_subject_,
+                              fmt::format(fmt::runtime(lv_tr("Tools: {}")), tools).c_str());
+    }
+    lv_subject_set_int(&slot_tools_visible_subject_, tools.empty() ? 0 : 1);
 
     append_slot_plugin_rows(menu_obj, slot_index);
 }

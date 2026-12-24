@@ -48,8 +48,9 @@ printf 'VmRSS:\t   12345 kB\n' >"$P/status"
 [ -n "${FAKE_DRM_FD:-}" ] && ln -s /dev/dri/card0 "$P/fd/3"
 ln -s "$1" "$P/exe"
 echo $$ >>"$PIDS"
-if [ -n "${FAKE_IGNORE_TERM:-}" ]; then trap '' TERM; else trap 'rm -rf "$P"; exit 0' TERM; fi
-while :; do sleep 0.1; done
+# A TERM ends the wait at once; the second-long sleep outlives a SIGKILL by a second at most.
+if [ -n "${FAKE_IGNORE_TERM:-}" ]; then trap '' TERM; else trap 'kill $! 2>/dev/null; rm -rf "$P"; exit 0' TERM; fi
+while :; do "$REAL_SLEEP" 1 & wait $!; done
 SH
     # The service: start runs the install's app, stop kills it. Each logs whether the DRM hold
     # was in place at the time.
@@ -59,7 +60,7 @@ echo "start hold=$([ -e "$DEV/tmp/helix-lab.drmhold" ] && echo yes || echo no)" 
 [ -n "${FAKE_START_FAIL:-}" ] && exit 1
 sha256sum <"$DEV/pd/config/helixscreen/settings.json" >>"$BATS_TEST_TMPDIR/start-settings.log"
 FAKE_DRM_FD=1 "$FIX/fakeapp" "$DEV$APP_INSTALL/bin/helix-screen" >/dev/null 2>&1 </dev/null &
-i=0; while [ ! -e "$DEV/proc/$!/exe" ] && [ $i -lt 600 ]; do sleep 0.1; i=$((i + 1)); done
+i=0; while [ ! -e "$DEV/proc/$!/exe" ] && [ $i -lt 3000 ]; do "$REAL_SLEEP" 0.02; i=$((i + 1)); done
 echo $! >"$DEV/svc.pid"
 SH
     cat >"$DEV/svc/stop" <<'SH'
@@ -67,7 +68,7 @@ SH
 echo "stop hold=$([ -e "$DEV/tmp/helix-lab.drmhold" ] && echo yes || echo no)" >>"$SVC_LOG"
 p=$(cat "$DEV/svc.pid" 2>/dev/null)
 [ -n "$p" ] && kill "$p"
-i=0; while [ -e "$DEV/proc/$p" ] && [ $i -lt 600 ]; do sleep 0.1; i=$((i + 1)); done
+i=0; while [ -e "$DEV/proc/$p" ] && [ $i -lt 3000 ]; do "$REAL_SLEEP" 0.02; i=$((i + 1)); done
 # The runner and the printer-side call that is stopping the service both die here.
 if [ -n "${FAKE_KILL_AT_STOP:-}" ]; then
     runner=$(cat "$RUNNER_PID")

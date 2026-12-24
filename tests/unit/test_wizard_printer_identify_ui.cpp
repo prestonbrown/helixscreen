@@ -172,7 +172,7 @@ class WizardPrinterIdentifyDetectFixture : public WizardPrinterIdentifyUIFixture
   protected:
     WizardPrinterIdentifyDetectFixture(const std::vector<std::string>& objects,
                                        const std::string& hostname, const std::string& kinematics,
-                                       const std::string& saved_type)
+                                       const std::string& saved_type, float bed = 0)
         : WizardPrinterIdentifyUIFixture(DeferOpen{}) {
         Config* config = Config::get_instance();
         saved_type_ = config->get<std::string>(config->df() + helix::wizard::PRINTER_TYPE, "");
@@ -184,6 +184,10 @@ class WizardPrinterIdentifyDetectFixture : public WizardPrinterIdentifyUIFixture
         hardware.set_printer_objects(objects);
         hardware.set_hostname(hostname);
         hardware.parse_config_keys(nlohmann::json{{"printer", {{"kinematics", kinematics}}}});
+        if (bed > 0) {
+            const nlohmann::json axis = {{"position_min", 0.0}, {"position_max", bed}};
+            REQUIRE(hardware.parse_build_volume({{"stepper_x", axis}, {"stepper_y", axis}}));
+        }
         set_moonraker_api(api());
 
         // The step detects once per printer; make it detect this one. A saved
@@ -270,6 +274,25 @@ class WizardPrinterIdentifyKobraXFixture : public WizardPrinterIdentifyDetectFix
     static std::vector<std::string> capture_objects() {
         const nlohmann::json capture =
             helix::test::load_printer_capture("anycubic_kobra_x_kobrian");
+        std::vector<std::string> objects;
+        for (const auto& name : capture.at("printer_objects")) {
+            objects.push_back(name.get<std::string>());
+        }
+        return objects;
+    }
+};
+
+// A K1 Max capture: a 308 mm bed, no hostname and no CFS box leave detection naming a
+// printer below the autosave bar.
+class WizardPrinterIdentifyWeakFixture : public WizardPrinterIdentifyDetectFixture {
+  public:
+    WizardPrinterIdentifyWeakFixture()
+        : WizardPrinterIdentifyDetectFixture(capture_objects(), "localhost", "corexy", "", 308) {}
+
+  private:
+    static std::vector<std::string> capture_objects() {
+        const nlohmann::json capture =
+            helix::test::load_printer_capture("creality_k1_max_generic_host");
         std::vector<std::string> objects;
         for (const auto& name : capture.at("printer_objects")) {
             objects.push_back(name.get<std::string>());
@@ -550,6 +573,34 @@ TEST_CASE_METHOD(WizardPrinterIdentifyTiedFixture,
         // the K2 preset is the detector tests' business.
         set_moonraker_api(nullptr);
     }
+}
+
+TEST_CASE_METHOD(WizardPrinterIdentifyWeakFixture,
+                 "Wizard offers a guess below the autosave bar best first and selects nothing",
+                 "[wizard][selector][weak]") {
+    require_ready();
+    const PrinterDetectionResult detection = PrinterDetector::auto_detect(api()->hardware());
+    CAPTURE(detection.type_name, detection.confidence, detection.margin());
+    REQUIRE(detection.detected());
+    REQUIRE(detection.confidence < PrinterDetector::kAutosaveMinConfidence);
+    REQUIRE_FALSE(detection.ambiguous());
+
+    CHECK(view() == kViewCandidates);
+    std::vector<std::string> shown;
+    for (lv_obj_t* row : visible_rows()) {
+        shown.push_back(row_name(row));
+    }
+    // The detector's ranking, not the printer list's order (where the winner is last).
+    REQUIRE(shown.size() == detection.shortlist.size());
+    CHECK(shown == detection.shortlist);
+    CHECK(shown.front() == detection.type_name);
+    CHECK(selected_index() < 0);
+    CHECK_FALSE(next_enabled());
+
+    // A row still selects its own machine.
+    lv_obj_send_event(visible_rows().front(), LV_EVENT_CLICKED, nullptr);
+    CHECK(PrinterDetector::get_list_name_at(selected_index(), "corexy") == detection.type_name);
+    set_moonraker_api(nullptr);
 }
 
 TEST_CASE_METHOD(WizardPrinterIdentifySavedTieFixture,

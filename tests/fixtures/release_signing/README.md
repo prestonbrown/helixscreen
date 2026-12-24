@@ -47,3 +47,12 @@ A fifth throwaway key, `dev.pub`, stands in for the dev-channel key on the same
 
 Each made with `minisign -S -s dev.key -m release_manifest.json -x <sig> -t "<comment>"`; the
 secret half was deleted after signing.
+
+## Post-quantum halves
+
+Each minisign key above has a post-quantum pair beside it, `<name>.pq.pub` (`test`, `other`,
+`channels`, `release`, `dev`): an ML-DSA-87 and an SLH-DSA-SHAKE-128f key line, generated with
+OpenSSL 3.5 (`pq_generate` and `pq_key_line` in `scripts/lib/pq_sign.sh`). Every `.minisig`
+here has a `.pqsig` of the same name, signed by the matching pair with `pq_sign` over the same
+manifest and with the same trusted comment. The secret halves were deleted after signing.
+Regenerate a `.pqsig` whenever its `.minisig` is regenerated, with that key's pair.

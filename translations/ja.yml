@@ -4428,6 +4428,7 @@ translations:
   Printer not ready: プリンターの準備ができていません
   Printer power: "プリンターの消費電力"
   Printer ready: プリンター準備完了
+  Printer recognized: "プリンターを認識しました"
   Printer reconnected before the save finished: '保存が終わる前にプリンターが再接続しました'
   Printer status unknown: 'プリンターの状態が不明です'
   Printer type mismatch: プリンタータイプの不一致
@@ -6288,6 +6289,7 @@ translations:
   The unload finishes on its own, but the plate will not move.: '排出はそのまま完了しますが、ベッドは移動しません。'
   The update ended, but the printer still offers it. Check the printer before using it.: '更新は終了しましたが、プリンターはまだ更新を提示しています。使用する前にプリンターを確認してください。'
   The update failed: '更新に失敗しました'
+  The updater couldn't download or verify the release. Try again later.: '更新ツールがリリースをダウンロードまたは検証できませんでした。後で再試行してください。'
   The updater couldn't join WiFi. Try again when it's back.: '更新ツールが WiFi に接続できませんでした。WiFi が戻ったら再試行してください。'
   The updater stopped. Try the update again.: '更新ツールが停止しました。もう一度更新してください。'
   The weight was saved on the lane, but not in the spool registry.: '重量はレーンに保存されましたが、スプールレジストリには保存されていません。'
@@ -6403,6 +6405,7 @@ translations:
   ? This lane still shows as loaded, but its filament is out of the nozzle. Before printing, push it back through the extruder and extrude until it flows.
   : "このレーンはロード済みと表示されていますが、フィラメントはノズルから抜けています。印刷前にエクストルーダーに戻し、流れ出るまで押し出してください。"
   This light chip controls: このライトチップの制御対象
+  This looks like a {}: "{}のようです"
   This looks like a {}, but it is set up as a {}: このプリンターは{}のようですが、{}として設定されています
   This may take up to 30 seconds: 最大30秒かかる場合があります
   Needs file analysis, which isn't running.: "ファイル解析が必要ですが、実行されていません。"
@@ -6440,6 +6443,7 @@ translations:
   'This printer keeps the Z offset on its own: nothing to save.': 'このプリンターはZオフセットを自身で保持します: 保存は不要です。'
   ? This printer looks like a {} ({}% confidence), but it is set up as a {}. A wrong type applies incorrect pre-print options and presets.
   : このプリンターは {} のようです（信頼度 {}%）が、{} として設定されています。誤ったタイプでは不正確な印刷前オプションとプリセットが適用されます。
+  This printer looks like a {} ({}% confidence). Choosing the model turns on its pre-print options and presets.: "このプリンターは {} のようです（信頼度 {}%）。モデルを選択すると、印刷前オプションとプリセットが有効になります。"
   ? This printer runs a nonlinear pressure advance model, and a classic K tower would overwrite part of it. Use the Nonlinear tuner.
   : "このプリンターは非線形のPressure advanceモデルを使用しており、従来のKタワーではその一部が上書きされます。非線形チューナーを使用してください。"
   "This printer's INDX macros are missing: {}": "このプリンターのINDXマクロに不足があります: {}"
@@ -6645,6 +6649,7 @@ translations:
   Tools: ツール
   Tools Used: 使用したツール
   'Tools: ': 'ツール: '
+  'Tools: {}': 'ツール: {}'
   Top Cover: 'トップカバー'
   Total: '合計'
   Total Prints: 総印刷数

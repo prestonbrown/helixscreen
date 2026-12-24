@@ -69,13 +69,13 @@ bare() { printf ',"esp32-ktouch":{"url":"https://h/p/%s","sha256":"%s"}' "$1" "$
 
 @test "a manifest longer than the recovery app reads fails" {
     local notes
-    notes=$(head -c 34000 /dev/zero | tr '\0' 'x')
+    notes=$(head -c 21000 /dev/zero | tr '\0' 'x')
     printf '{"notes":"%s","assets":{%s}}' "$notes" "$(entry | cut -c2-)" > "$TEST_DIR/m.json"
     run bash "$SCRIPT" "$TEST_DIR/m.json" "$TEST_DIR"
     [ "$status" -ne 0 ] || fail "passed a manifest the recovery app cannot read"
-    [[ "$output" == *"reads at most 32768"* ]] || fail "$output"
+    [[ "$output" == *"reads at most 20480"* ]] || fail "$output"
 
-    notes=$(head -c 31000 /dev/zero | tr '\0' 'x')
+    notes=$(head -c 19000 /dev/zero | tr '\0' 'x')
     printf '{"notes":"%s","assets":{%s}}' "$notes" "$(entry | cut -c2-)" > "$TEST_DIR/m.json"
     run bash "$SCRIPT" "$TEST_DIR/m.json" "$TEST_DIR"
     [ "$status" -eq 0 ] || fail "$output"

@@ -4428,6 +4428,7 @@ translations:
   Printer not ready: Принтер не готов
   Printer power: "Мощность принтера"
   Printer ready: Принтер готов
+  Printer recognized: "Принтер распознан"
   Printer reconnected before the save finished: 'Принтер переподключился до завершения сохранения'
   Printer status unknown: 'Состояние принтера неизвестно'
   Printer type mismatch: Несоответствие типа принтера
@@ -6288,6 +6289,7 @@ translations:
   The unload finishes on its own, but the plate will not move.: 'Выгрузка завершится сама, но стол не будет перемещаться.'
   The update ended, but the printer still offers it. Check the printer before using it.: 'Обновление завершилось, но принтер всё ещё его предлагает. Проверьте принтер перед использованием.'
   The update failed: 'Обновление не удалось'
+  The updater couldn't download or verify the release. Try again later.: 'Программа обновления не смогла загрузить или проверить выпуск. Повторите попытку позже.'
   The updater couldn't join WiFi. Try again when it's back.: 'Программа обновления не смогла подключиться к WiFi. Повторите попытку, когда сеть появится.'
   The updater stopped. Try the update again.: 'Программа обновления остановилась. Повторите обновление.'
   The weight was saved on the lane, but not in the spool registry.: 'Вес сохранён в канале, но не в реестре катушек.'
@@ -6403,6 +6405,7 @@ translations:
   ? This lane still shows as loaded, but its filament is out of the nozzle. Before printing, push it back through the extruder and extrude until it flows.
   : "Этот канал всё ещё показан как загруженный, но филамент вышел из сопла. Перед печатью вставьте его обратно через экструдер и выдавливайте, пока он не потечёт."
   This light chip controls: Этот значок света управляет
+  This looks like a {}: "Похоже, это {}"
   This looks like a {}, but it is set up as a {}: Похоже, это {}, но принтер настроен как {}
   This may take up to 30 seconds: Это может занять до 30 секунд
   Needs file analysis, which isn't running.: "Нужен анализ файлов, который не запущен."
@@ -6440,6 +6443,7 @@ translations:
   'This printer keeps the Z offset on its own: nothing to save.': 'Этот принтер сам хранит Смещение Z: сохранять нечего.'
   ? This printer looks like a {} ({}% confidence), but it is set up as a {}. A wrong type applies incorrect pre-print options and presets.
   : Этот принтер похож на {} (уверенность {}%), но настроен как {}. Неверный тип применяет неправильные параметры перед печатью и пресеты.
+  This printer looks like a {} ({}% confidence). Choosing the model turns on its pre-print options and presets.: "Этот принтер похож на {} (уверенность {}%). Выбор модели включает её параметры перед печатью и пресеты."
   ? This printer runs a nonlinear pressure advance model, and a classic K tower would overwrite part of it. Use the Nonlinear tuner.
   : "Этот принтер использует нелинейную модель pressure advance, и классическая K-башня перезапишет часть её параметров. Используйте нелинейную настройку."
   "This printer's INDX macros are missing: {}": "В макросах INDX этого принтера отсутствует: {}"
@@ -6645,6 +6649,7 @@ translations:
   Tools: Инструменты
   Tools Used: Использовано инструментов
   'Tools: ': 'Инструменты: '
+  'Tools: {}': 'Инструменты: {}'
   Top Cover: 'Верхняя крышка'
   Total: 'Всего'
   Total Prints: Всего печатей

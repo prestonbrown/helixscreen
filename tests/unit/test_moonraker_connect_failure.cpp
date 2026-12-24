@@ -83,6 +83,20 @@ class LoopbackListener {
         });
     }
 
+    /// Fill the accept queue and never drain it. Linux then drops every new SYN, so a
+    /// connect gets no answer at all and runs to its connect timeout.
+    void hold_backlog_full() {
+        REQUIRE(::listen(fd_, 0) == 0);
+        sockaddr_in addr{};
+        addr.sin_family = AF_INET;
+        addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+        addr.sin_port = htons(port_);
+        filler_ = ::socket(AF_INET, SOCK_STREAM | SOCK_NONBLOCK, 0);
+        REQUIRE(filler_ >= 0);
+        ::connect(filler_, reinterpret_cast<sockaddr*>(&addr), sizeof(addr));
+        std::this_thread::sleep_for(std::chrono::milliseconds(50));
+    }
+
     /// Ends the accept thread. Runs before the socket is closed.
     void stop_accepting() {
         accepting_.store(false);
@@ -92,6 +106,10 @@ class LoopbackListener {
     }
 
     void close_listener() {
+        if (filler_ >= 0) {
+            ::close(filler_);
+            filler_ = -1;
+        }
         if (fd_ >= 0) {
             ::shutdown(fd_, SHUT_RDWR);
             ::close(fd_);
@@ -105,13 +123,15 @@ class LoopbackListener {
 
   private:
     int fd_{-1};
+    int filler_{-1};
     uint16_t port_{0};
     std::atomic<bool> accepting_{false};
     std::thread thread_;
 };
 
 /// Connect once with reconnect off and wait for the attempt's on_disconnected.
-ConnectFailureKind failure_after_one_attempt(const std::string& url) {
+ConnectFailureKind failure_after_one_attempt(const std::string& url,
+                                             std::chrono::seconds wait = std::chrono::seconds(5)) {
     auto loop = std::make_shared<hv::EventLoopThread>();
     loop->start();
     auto client = std::make_unique<MoonrakerClient>(loop->loop());
@@ -121,7 +141,7 @@ ConnectFailureKind failure_after_one_attempt(const std::string& url) {
     client->connect(url.c_str(), []() {}, [&closed]() { closed.store(true); });
     client->set_auto_reconnect(false);
 
-    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+    const auto deadline = std::chrono::steady_clock::now() + wait;
     while (!closed.load() && std::chrono::steady_clock::now() < deadline) {
         std::this_thread::sleep_for(std::chrono::milliseconds(10));
     }
@@ -143,6 +163,15 @@ TEST_CASE("A peer that accepts TCP and drops the upgrade is not called refused",
     listener.accept_and_drop();
 
     CHECK(failure_after_one_attempt(listener.url()) == ConnectFailureKind::Unknown);
+}
+
+// A proxy up with its backend hung accepts TCP and never answers the upgrade. The
+// attempt must still end, at the upgrade deadline (10 s at least), so the
+// reconnect and the connection-failed escalation run.
+TEST_CASE("An upgrade nobody answers ends the attempt",
+          "[moonraker][client][connect_failure][eventloop][slow]") {
+    LoopbackListener silent(/*listening=*/true);
+    failure_after_one_attempt(silent.url(), std::chrono::seconds(15));
 }
 
 TEST_CASE("A new attempt does not report the previous attempt's failure",
@@ -177,15 +206,15 @@ TEST_CASE("A new attempt does not report the previous attempt's failure",
     client.reset();
 }
 
-// An address in RFC 5737 TEST-NET-1 never answers, so every attempt runs to the
-// configured timeout.
+// A loopback listener with its accept queue held full never answers a SYN, so
+// every attempt runs to the configured timeout, with or without a network.
 
 static constexpr uint32_t kTestTimeoutMs = 1000; // 1 second for fast tests
-static constexpr const char* kInvalidUrl = "ws://192.0.2.1:7125/websocket";
 
 class MoonrakerConnectionRetryFixture {
   public:
     MoonrakerConnectionRetryFixture() {
+        silent_.hold_backlog_full();
         loop_thread_ = std::make_shared<hv::EventLoopThread>();
         loop_thread_->start();
 
@@ -209,6 +238,11 @@ class MoonrakerConnectionRetryFixture {
         client_.reset();
     }
 
+    std::string silent_url() const {
+        return silent_.url();
+    }
+
+    LoopbackListener silent_{/*listening=*/true};
     std::shared_ptr<hv::EventLoopThread> loop_thread_;
     std::unique_ptr<MoonrakerClient> client_;
 };
@@ -235,7 +269,7 @@ TEST_CASE("Moonraker connection retries work correctly", "[connection][eventloop
         int current_attempt = ++attempt;
         auto start = steady_clock::now();
         fixture.client_->connect(
-            kInvalidUrl, [&]() { connected = true; },
+            fixture.silent_url().c_str(), [&]() { connected = true; },
             [&, start, current_attempt]() {
                 {
                     std::lock_guard<std::mutex> lock(mutex);
@@ -269,7 +303,7 @@ TEST_CASE("Moonraker connection retries work correctly", "[connection][eventloop
     }
 
     // A disconnect in the middle of an attempt
-    fixture.client_->connect(kInvalidUrl, [&]() { connected = true; }, []() {});
+    fixture.client_->connect(fixture.silent_url().c_str(), [&]() { connected = true; }, []() {});
     std::this_thread::sleep_for(milliseconds(200));
     fixture.client_->disconnect();
     std::this_thread::sleep_for(milliseconds(300));

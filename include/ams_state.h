@@ -2642,8 +2642,8 @@ class AmsState {
     /// needs to cross its window without another status frame.
     void sync_path_sensors(AmsBackend* backend, const AmsSystemInfo& info);
 #endif
-    /// Bump tool_map_version when the physical or applied routing moved.
-    void sync_tool_routing(AmsBackend* backend, const AmsSystemInfo& info);
+    /// Bump tool_map_version when the physical or applied routing moved; true when it did.
+    bool sync_tool_routing(AmsBackend* backend, const AmsSystemInfo& info);
     /// On a backend whose lane record is a lane's only identity, tell it when
     /// a lane goes from holding filament to empty, with the Keep Spool Info on
     /// Eject setting (AmsBackend::lane_emptied()). A backend with an active
@@ -3316,6 +3316,9 @@ class AmsState {
     helix::Subject slot_fills_[kMaxSlots]{};  // int: fill percent 0-100, -1 = unknown/no-data
                                               // (SlotInfo::display_fill_pct encoding)
     helix::Subject slot_paints_[kMaxSlots]{}; // int: SlotInfo::paint_key()
+    /// Each slot's mapped_tool followed by its lane_tools, as last written: a slot whose tools
+    /// moved bumps the slots version, which the tool badges follow.
+    std::vector<int> slot_tool_keys_[kMaxSlots];
 
     // Per-slot LIVE state subjects — the panel observes these to redraw the path
     // and active-lane highlight in real time as Moonraker sensor data arrives.

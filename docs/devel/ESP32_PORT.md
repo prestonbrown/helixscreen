@@ -163,15 +163,15 @@ bench-only values there, never in a committed file:
 | `CONFIG_HELIX_FAULT_CRASH_HOST` | Abort when connected to a matching host, to exercise the boot crash guard (#1750) |
 | `CONFIG_HELIX_NET_HIL` / `CONFIG_HELIX_HTTP_HIL` | Test-only transport and HTTP-lane probes |
 | `CONFIG_HELIX_ASSET_CHECK=n` | Mount whatever the asset partition holds instead of checking it against the app's built-in asset hash (section "Flashing") |
-| `CONFIG_HELIX_OTA_MIRROR_URL` / `CONFIG_HELIX_OTA_TEST_PUBKEY` | Point over-the-air updates at a local mirror and trust a throwaway minisign key, for a bench test (section "Over-the-air updates") |
+| `CONFIG_HELIX_OTA_MIRROR_URL` / `CONFIG_HELIX_OTA_TEST_PUBKEY` / `CONFIG_HELIX_OTA_TEST_PQ_PUBKEYS` | Point over-the-air updates at a local mirror and trust a throwaway minisign key and its post-quantum key lines (space-separated), for a bench test (section "Over-the-air updates") |
 | `CONFIG_HELIX_BENCH_ABORT_BEFORE_CONFIRM=y` | A newly installed image aborts instead of confirming itself, so the recovery app's fallback runs on the bench |
 
 `HELIX_SDKCONFIG_OVERLAY=<file>` layers one more file last; the debug-heap build uses it.
 
 A bench build without a local toolchain comes from the esp32-build workflow by hand, on any branch but `main` and
 `release/`: `gh workflow run esp32-build.yml --ref <branch> -f bench_pubkey=<RW... line> -f
-bench_mirror=http://<host>:<port> -f bench_version=<version> [-f bench_abort_before_confirm=true]`. It writes the
-key, the mirror and the abort into both apps' `sdkconfig.local` on the runner, builds the app to report
+bench_pq_pubkeys="<the two lines of its .pq.pub, space-separated>" -f bench_mirror=http://<host>:<port> -f bench_version=<version> [-f bench_abort_before_confirm=true]`. It writes the
+keys, the mirror and the abort into both apps' `sdkconfig.local` on the runner, builds the app to report
 `bench_version` (the label the mirror serves it under, as a release's image reports its tag), and uploads
 `esp32-flash-set-BENCH`, kept one day. The inputs show in the public run log: only the test public key and the
 mirror URL go there.
@@ -237,15 +237,17 @@ host tests (`[ota_update]`, `[recovery_plan]`); the board's side is `components/
   channel's release older than the last good, the failed or recovery's own version is never taken, so a replayed
   old manifest cannot roll the board back. A release flashed over USB is recorded as the last good one before the
   first update replaces it.
-- Recovery never holds an intact app hostage: a request that fails three times (no manifest, a failed download, no
-  network) is dropped and the app boots again; three recovery crashes in a row (panic or watchdog, counted in RTC
+- Recovery never holds an intact app hostage: a request whose manifest or signatures cannot be fetched is tried
+  again a minute later, and on the third failure in a row (NVS `recovery`/`req_try`) the intact app boots again at
+  once (`recovery::after_failed_request()`); a request that fails three times otherwise (a failed download, no
+  network) is dropped and the app boots again, or a working release is reinstalled if the download erased it; three recovery crashes in a row (panic or watchdog, counted in RTC
   memory) boot an intact app untouched; an intact app whose saved network does not answer is booted
   back rather than held behind the portal; each attempt is marked running in NVS, so one the board
   dies in counts whatever the reset reason; three of those (or brownouts) with no app to boot stop recovery on a
   dim "power supply is too weak" notice that retries after 1, 4, then 24 hours; recovery's backlight is a fixed 40%; ota_0 is written header-last, so a cut or refused install never
   leaves a bootable image; the setup portal retries the saved network every 3 minutes and gives up
-  after 20. A request recovery gives up without installing (no WiFi, dropped after its attempts, or no longer
-  served) leaves a note (`req_note`, `system/request_note.h`) and clears the request; the app shows "Update to vX didn't run" with the
+  after 20. A request recovery gives up without installing (no WiFi, no release it could fetch or verify, dropped
+  after its attempts, or no longer served) leaves a note (`req_note`, `system/request_note.h`) and clears the request; the app shows "Update to vX didn't run" with the
   reason once it confirms, then clears the note and any request left in NVS. The app never reports its own version, so
   a note naming the release that did install says nothing. A rollback leaves its note before its download starts.
 - Every start recovery hands to the app must confirm (about 7 s in), or the bootloader marks it aborted. Recovery
@@ -263,8 +265,8 @@ host tests (`[ota_update]`, `[recovery_plan]`); the board's side is `components/
   has failed no start is retried on a count or flag that may not have stuck and nothing waits on a grant that may not
   be stored: an intact app starts, anything else is installed. The count clears when an install
   activates or the app hands off.
-- Recovery reads a manifest of at most 32 KB (`ota::kMaxRecoveryManifestBytes`, checked for every release by
-  `check-esp32-manifest.sh`), only with a declared length and when the heap can hold it while it is parsed.
+- Recovery reads a manifest of at most 20 KB (`ota::kMaxRecoveryManifestBytes`, checked for every release by
+  `check-esp32-manifest.sh`, and the release notes alone by the release's Plan job, which refuses notes past 12288 bytes as JSON though about 14.5 KB would fit beside today's images; 1.2.0-beta.1's were 19.3 KB, so 1.2.0's need trimming), only with a declared length and when the heap can hold it while it is parsed.
 - Recovery joins the WiFi network the app saved (NVS `wifi`, `ssid`/`psk`). With none, it opens the
   `HelixScreen-XXXX` access point and a form at `http://4.3.2.1`, saves the network the board joins, and the app
   then starts with it. It does this only before a download: a fresh install boots the app, whose own setup asks for

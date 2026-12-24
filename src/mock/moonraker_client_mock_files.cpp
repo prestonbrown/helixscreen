@@ -327,13 +327,22 @@ static json build_mock_file_metadata_response(const std::string& filename) {
     // is why --test could not reach the cold-fetch pipeline that bundle
     // 6F3QJLFG implicates (#960). MockHttpFileServer serves these.
     static const bool remote_thumbs = [] { return helix::env_flag("HELIX_MOCK_REMOTE_THUMBS"); }();
-    if (remote_thumbs && !thumbnail_path.empty()) {
+    const auto moonraker_thumb_path = [&](const char* dir) {
         std::string base = filename;
         const size_t dot = base.rfind('.');
         if (dot != std::string::npos) {
             base = base.substr(0, dot);
         }
-        thumbnail_path = ".thumbs/" + base + "-300x300.png";
+        return std::string(dir) + base + "-300x300.png";
+    };
+    if (remote_thumbs && !thumbnail_path.empty()) {
+        thumbnail_path = moonraker_thumb_path(".thumbs/");
+    } else if (thumbnail_path.empty() &&
+               !helix::gcode::get_best_thumbnail(full_path).png_data.empty()) {
+        // A read-only checkout has no build/ to extract into. The file still has a
+        // thumbnail, so it is advertised the way Moonraker would, and the mock's
+        // download_thumbnail() extracts it from the gcode when asked.
+        thumbnail_path = moonraker_thumb_path(".thumbnails/");
     }
 
     json thumbnails = json::array();

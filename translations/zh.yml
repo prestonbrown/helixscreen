@@ -4428,6 +4428,7 @@ translations:
   Printer not ready: 打印机未就绪
   Printer power: "打印机功率"
   Printer ready: 打印机就绪
+  Printer recognized: "已识别打印机"
   Printer reconnected before the save finished: '保存完成前打印机已重新连接'
   Printer status unknown: '打印机状态未知'
   Printer type mismatch: 打印机类型不匹配
@@ -6288,6 +6289,7 @@ translations:
   The unload finishes on its own, but the plate will not move.: '卸载会自行完成,但热床不会移动。'
   The update ended, but the printer still offers it. Check the printer before using it.: '更新已结束，但打印机仍提示有此更新。使用前请检查打印机。'
   The update failed: '更新失败'
+  The updater couldn't download or verify the release. Try again later.: '更新程序无法下载或验证该版本。请稍后重试。'
   The updater couldn't join WiFi. Try again when it's back.: '更新程序无法连接 WiFi。WiFi 恢复后请重试。'
   The updater stopped. Try the update again.: '更新程序已停止。请重新尝试更新。'
   The weight was saved on the lane, but not in the spool registry.: '重量已保存到耗材通道，但未保存到料盘注册表。'
@@ -6403,6 +6405,7 @@ translations:
   ? This lane still shows as loaded, but its filament is out of the nozzle. Before printing, push it back through the extruder and extrude until it flows.
   : "此耗材通道仍显示为已装载，但耗材已离开喷嘴。打印前请将其重新推入挤出机并挤出，直到耗材流出。"
   This light chip controls: 此灯光标签控制
+  This looks like a {}: "看起来是 {}"
   This looks like a {}, but it is set up as a {}: 这台打印机看起来是 {}，但被设置为 {}
   This may take up to 30 seconds: 这可能需要 30 秒
   Needs file analysis, which isn't running.: "需要文件分析，但它未在运行。"
@@ -6440,6 +6443,7 @@ translations:
   'This printer keeps the Z offset on its own: nothing to save.': 这台打印机会自行保存 Z 偏移：无需保存。
   ? This printer looks like a {} ({}% confidence), but it is set up as a {}. A wrong type applies incorrect pre-print options and presets.
   : 此打印机看起来是 {}（置信度 {}%），但当前设置为 {}。错误的类型会应用不正确的打印前选项和预设。
+  This printer looks like a {} ({}% confidence). Choosing the model turns on its pre-print options and presets.: "此打印机看起来是 {}（置信度 {}%）。选择型号后会启用其打印前选项和预设。"
   ? This printer runs a nonlinear pressure advance model, and a classic K tower would overwrite part of it. Use the Nonlinear tuner.
   : "此打印机使用非线性 Pressure advance 模型，经典 K 值测试塔会覆盖其中一部分。请使用非线性调校。"
   "This printer's INDX macros are missing: {}": "此打印机的 INDX 宏缺少：{}"
@@ -6645,6 +6649,7 @@ translations:
   Tools: 工具
   Tools Used: 已使用工具
   'Tools: ': '工具: '
+  'Tools: {}': '工具: {}'
   Top Cover: '顶盖'
   Total: '合计'
   Total Prints: 总打印数

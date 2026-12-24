@@ -76,19 +76,20 @@
 #   --port PORT           HTTP port to listen on (default: 8765).
 #
 # SIGNING
-#   The app refuses a manifest without a signature that verifies
+#   The app refuses a manifest without signatures that verify
 #   (docs/devel/RELEASE_SIGNING.md). This script signs manifest.json into
-#   manifest.json.minisig with a key of its own, made on first use at
-#   $HELIX_LOCAL_UPDATE_KEY_DIR (default ~/.helixscreen-local-update-key) and
-#   kept, so a device configured once keeps accepting later runs. The device
-#   trusts that key only through release_pubkey in its root-owned
+#   manifest.json.minisig and manifest.json.pqsig with keys of its own, made on
+#   first use at $HELIX_LOCAL_UPDATE_KEY_DIR (default
+#   ~/.helixscreen-local-update-key) and kept, so a device configured once keeps
+#   accepting later runs. The device trusts those keys only through
+#   release_pubkey and release_pq_pubkeys in its root-owned
 #   update_urls.json, which --configure-remote writes; a device configured
 #   before this needs --configure-remote again. The release key is never used:
 #   the script refuses a key directory whose public key is the release key.
 #
 # DEPENDENCIES
 #   - Docker (for *-docker cross-compilation targets)
-#   - minisign (to sign the manifest)
+#   - minisign and OpenSSL 3.5 or later (to sign the manifest)
 #   - python3 (for the HTTP server and device settings.json patch)
 #   - ssh + scp with key for $HELIX_TEST_USERNAME@$HELIX_TEST_PRINTER
 #   - zip and unzip (for the --no-build install.sh patch)
@@ -324,6 +325,24 @@ if [[ ! -f "$LOCAL_SECKEY" || ! -f "$LOCAL_PUBFILE" ]]; then
     minisign -G -W -p "$LOCAL_PUBFILE" -s "$LOCAL_SECKEY" >/dev/null
 fi
 LOCAL_PUBKEY="$(sed -n 2p "$LOCAL_PUBFILE")"
+# shellcheck source=lib/pq_sign.sh
+source "$SCRIPT_DIR/lib/pq_sign.sh"
+pq_require_openssl || exit 1
+LOCAL_MLDSA="$KEY_DIR/local-update-mldsa87.pem"
+LOCAL_SLHDSA="$KEY_DIR/local-update-slhdsa.pem"
+[[ -f "$LOCAL_MLDSA" ]] || pq_generate M8 "$LOCAL_MLDSA"
+[[ -f "$LOCAL_SLHDSA" ]] || pq_generate S1 "$LOCAL_SLHDSA"
+LOCAL_PQ_PUBKEYS="$(pq_key_line M8 "$LOCAL_MLDSA")
+$(pq_key_line S1 "$LOCAL_SLHDSA")"
+# The key lines joined by a literal \n, as JSON and the remote python read them.
+LOCAL_PQ_PUBKEYS_ESCAPED="${LOCAL_PQ_PUBKEYS//$'\n'/\\n}"
+for release_pq in "$PROJECT_DIR/.github/release-pq.pub" "$PROJECT_DIR/.github/release-pq-dev.pub"; do
+    if pq_keys_hold "$release_pq" "$LOCAL_MLDSA" "$LOCAL_SLHDSA" 2>/dev/null; then
+        echo "ERROR: $KEY_DIR holds release post-quantum signing keys. Test manifests are never signed with them;"
+        echo "  point HELIX_LOCAL_UPDATE_KEY_DIR at a directory of its own."
+        exit 1
+    fi
+done
 if [[ "$LOCAL_PUBKEY" == "$(sed -n 2p "$PROJECT_DIR/.github/release-minisign.pub")" ||
       "$LOCAL_PUBKEY" == "$(sed -n 2p "$PROJECT_DIR/.github/release-minisign-dev.pub")" ]]; then
     echo "ERROR: $LOCAL_PUBFILE is a release signing key. Test manifests are never signed with it;"
@@ -335,7 +354,9 @@ minisign -S -s "$LOCAL_SECKEY" -m "$MANIFEST_PATH" -x "$MANIFEST_PATH.minisig" \
     -t "file:manifest.json channel:dev" </dev/null >/dev/null
 # -H refuses a legacy (not prehashed) signature, as the app does.
 minisign -V -H -q -p "$LOCAL_PUBFILE" -m "$MANIFEST_PATH" -x "$MANIFEST_PATH.minisig"
-echo "[serve-local-update] Signed → $MANIFEST_PATH.minisig"
+pq_sign "$MANIFEST_PATH" "file:manifest.json channel:dev" "$LOCAL_MLDSA" "$LOCAL_SLHDSA" \
+    "$MANIFEST_PATH.pqsig"
+echo "[serve-local-update] Signed → $MANIFEST_PATH.minisig, $MANIFEST_PATH.pqsig"
 echo "  Key:    ${LOCAL_PUBKEY}  ($LOCAL_PUBFILE)"
 
 # ── Configure remote device ────────────────────────────────────────────────────
@@ -371,7 +392,8 @@ print('  update/channel =', data['update']['channel'], '(dev)')
 # between this write and the install.
 _fd, override = tempfile.mkstemp(prefix='helixscreen-update-urls.', suffix='.json', dir='/tmp')
 with os.fdopen(_fd, 'w') as f:
-    json.dump({'dev_url': '${BASE_URL}/', 'release_pubkey': '${LOCAL_PUBKEY}'}, f)
+    json.dump({'dev_url': '${BASE_URL}/', 'release_pubkey': '${LOCAL_PUBKEY}',
+               'release_pq_pubkeys': '${LOCAL_PQ_PUBKEYS_ESCAPED}'}, f)
 print('STAGED_OVERRIDE=' + override)
 
 # Enable HELIX_LOG_LEVEL=debug in helixscreen.env (enables debug logging via launcher).
@@ -422,6 +444,7 @@ print('  HELIX_LOG_LEVEL=debug  (debug logging enabled in', env_path + ')')
     ssh "${USERNAME}@${PRINTER}" "sudo mkdir -p /var/lib/helixscreen && sudo chmod 755 /var/lib/helixscreen && sudo install -o root -g root -m 644 '$STAGED_OVERRIDE' /var/lib/helixscreen/update_urls.json && rm -f '$STAGED_OVERRIDE'"
     echo "  dev_url = ${BASE_URL}/  (in /var/lib/helixscreen/update_urls.json)"
     echo "  release_pubkey = ${LOCAL_PUBKEY}  (the local test key)"
+    echo "  release_pq_pubkeys = the local test key's post-quantum lines"
     echo ""
     echo "[serve-local-update] Copying install.sh to /tmp/ on ${USERNAME}@${PRINTER} ..."
     scp "$INSTALLER" "${USERNAME}@${PRINTER}:/tmp/install.sh"
@@ -441,13 +464,14 @@ echo ""
 echo "  Ready"
 echo "  ─────────────────────────────────────────────────"
 echo "  Manifest : ${BASE_URL}/manifest.json"
-echo "  Signature: ${BASE_URL}/manifest.json.minisig"
+echo "  Signature: ${BASE_URL}/manifest.json.minisig, ${BASE_URL}/manifest.json.pqsig"
 echo "  Package  : ${BASE_URL}/${ZIP_NAME}"
 echo ""
 echo "  Device expects (set via --configure-remote if not already done):"
 echo "    update/channel  = 2                            (~/helixscreen/config/settings.json)"
 echo "    dev_url         = \"${BASE_URL}/\"   (/var/lib/helixscreen/update_urls.json, root-owned)"
 echo "    release_pubkey  = \"${LOCAL_PUBKEY}\"   (same file)"
+echo "    release_pq_pubkeys = \"${LOCAL_PQ_PUBKEYS_ESCAPED:0:40}...\"   (same file)"
 echo ""
 echo "  Press Ctrl+C to stop."
 echo "  ─────────────────────────────────────────────────"

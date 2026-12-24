@@ -1074,6 +1074,13 @@
           "pattern": "v0",
           "confidence": 85,
           "reason": "Hostname contains 'v0'"
+        },
+        {
+          "type": "hostname_match",
+          "field": "hostname",
+          "pattern": "voronv0",
+          "confidence": 85,
+          "reason": "Hostname contains 'voronv0'"
         }
       ]
     },
@@ -1297,6 +1304,13 @@
           "pattern": "sw",
           "confidence": 60,
           "reason": "Hostname contains 'sw'"
+        },
+        {
+          "type": "hostname_match",
+          "field": "hostname",
+          "pattern": "voronsw",
+          "confidence": 60,
+          "reason": "Hostname contains 'voronsw'"
         }
       ]
     },
@@ -1401,6 +1415,13 @@
           "pattern": "k1",
           "confidence": 80,
           "reason": "Hostname contains 'k1'"
+        },
+        {
+          "type": "hostname_match",
+          "field": "hostname",
+          "pattern": "crealityk1",
+          "confidence": 80,
+          "reason": "Hostname contains 'crealityk1'"
         },
         {
           "type": "hostname_exclude",
@@ -1566,6 +1587,13 @@
           "pattern": "k1",
           "confidence": 80,
           "reason": "Hostname contains 'k1'"
+        },
+        {
+          "type": "hostname_match",
+          "field": "hostname",
+          "pattern": "crealityk1",
+          "confidence": 80,
+          "reason": "Hostname contains 'crealityk1'"
         },
         {
           "type": "hostname_exclude",
@@ -2003,6 +2031,13 @@
           "reason": "Hostname contains 'k2'"
         },
         {
+          "type": "hostname_match",
+          "field": "hostname",
+          "pattern": "crealityk2",
+          "confidence": 85,
+          "reason": "Hostname contains 'crealityk2'"
+        },
+        {
           "type": "object_exists",
           "field": "printer_objects",
           "pattern": "load_ai",
@@ -2211,6 +2246,13 @@
           "pattern": "k2",
           "confidence": 85,
           "reason": "Hostname contains 'k2'"
+        },
+        {
+          "type": "hostname_match",
+          "field": "hostname",
+          "pattern": "crealityk2",
+          "confidence": 85,
+          "reason": "Hostname contains 'crealityk2'"
         },
         {
           "type": "object_exists",
@@ -2519,6 +2561,13 @@
           "reason": "Hostname contains 'k2'"
         },
         {
+          "type": "hostname_match",
+          "field": "hostname",
+          "pattern": "crealityk2",
+          "confidence": 85,
+          "reason": "Hostname contains 'crealityk2'"
+        },
+        {
           "type": "object_exists",
           "field": "printer_objects",
           "pattern": "load_ai",
@@ -2721,6 +2770,13 @@
           "pattern": "k2",
           "confidence": 85,
           "reason": "Hostname contains 'k2'"
+        },
+        {
+          "type": "hostname_match",
+          "field": "hostname",
+          "pattern": "crealityk2",
+          "confidence": 85,
+          "reason": "Hostname contains 'crealityk2'"
         },
         {
           "type": "object_exists",
@@ -3021,6 +3077,13 @@
           "pattern": "k2",
           "confidence": 85,
           "reason": "Hostname contains 'k2'"
+        },
+        {
+          "type": "hostname_match",
+          "field": "hostname",
+          "pattern": "crealityk2",
+          "confidence": 85,
+          "reason": "Hostname contains 'crealityk2'"
         },
         {
           "type": "object_exists",
@@ -5037,6 +5100,13 @@
           "reason": "Hostname contains 'q1'"
         },
         {
+          "type": "hostname_match",
+          "field": "hostname",
+          "pattern": "qidiq1",
+          "confidence": 85,
+          "reason": "Hostname contains 'qidiq1'"
+        },
+        {
           "type": "macro_match",
           "field": "macros",
           "pattern": "M141",
@@ -5340,6 +5410,13 @@
           "pattern": "q2",
           "confidence": 90,
           "reason": "Hostname contains 'q2'"
+        },
+        {
+          "type": "hostname_match",
+          "field": "hostname",
+          "pattern": "qidiq2",
+          "confidence": 90,
+          "reason": "Hostname contains 'qidiq2'"
         },
         {
           "type": "object_exclude",
@@ -5651,6 +5728,13 @@
           "pattern": "flsun-sr",
           "confidence": 96,
           "reason": "Hostname contains 'flsun-sr'"
+        },
+        {
+          "type": "hostname_match",
+          "field": "hostname",
+          "pattern": "flsunsr",
+          "confidence": 96,
+          "reason": "Hostname contains 'flsunsr'"
         },
         {
           "type": "hostname_match",
@@ -7449,6 +7533,13 @@
           "pattern": "i3",
           "confidence": 65,
           "reason": "Hostname contains 'i3'"
+        },
+        {
+          "type": "hostname_match",
+          "field": "hostname",
+          "pattern": "anycubici3",
+          "confidence": 65,
+          "reason": "Hostname contains 'anycubici3'"
         }
       ]
     },
@@ -8337,6 +8428,13 @@
           "pattern": "u1",
           "confidence": 90,
           "reason": "Hostname contains 'u1' (Snapmaker U1)"
+        },
+        {
+          "type": "hostname_match",
+          "field": "hostname",
+          "pattern": "snapmakeru1",
+          "confidence": 90,
+          "reason": "Hostname contains 'snapmakeru1'"
         },
         {
           "type": "tool_count",

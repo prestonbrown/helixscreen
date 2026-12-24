@@ -16,11 +16,12 @@ name: Recover R2 Publish
 # crash backtraces will resolve to function names but not source lines.
 #
 # Every regenerated manifest is signed exactly as release.yml signs it (#1834):
-# clients refuse a manifest whose manifest.json.minisig does not verify, so an
+# clients refuse a manifest whose manifest.json.minisig or .pqsig does not verify, so an
 # unsigned one would leave every install unable to update. The key is an
 # environment secret: release-signing's (approve the deployment when it waits),
 # or for an alpha publishing to dev alone release-signing-dev's, which needs no
-# reviewer. Both environments admit only tags, so run this FROM THE TAG:
+# reviewer. release-signing admits v* tags and main, release-signing-dev only alpha tags; the
+# guard below wants the tag, so run this FROM THE TAG:
 #
 #   gh workflow run recover-r2.yml --ref v1.2.0 -f tag=v1.2.0
 
@@ -106,9 +107,17 @@ jobs:
     name: Recover R2 publish
     needs: guard
     runs-on: ubuntu-latest
-    # release-signing holds HELIX_RELEASE_MINISIGN_KEY and its password and waits for a
-    # reviewer; release-signing-dev holds HELIX_DEV_MINISIGN_KEY and its password, admits
-    # only v*-alpha.* tags and needs no reviewer. docs/devel/RELEASE_SIGNING.md.
+    # Every job that writes a channel's manifest or its signatures takes this group (release.yml
+    # upload-r2 on a publish, recover-r2.yml, backfill-pqsig.yml), so no two of them interleave.
+    # Up to 100 wait in turn (queue: max), so none cancels another that is waiting.
+    concurrency:
+      group: r2-channel-manifests
+      cancel-in-progress: false
+      queue: max
+    # release-signing holds the release key's secrets (HELIX_RELEASE_MINISIGN_KEY and its
+    # password, HELIX_RELEASE_MLDSA_KEY, HELIX_RELEASE_SLHDSA_KEY) and waits for a reviewer;
+    # release-signing-dev holds the HELIX_DEV_* equivalents, admits only v*-alpha.* tags and
+    # needs no reviewer. docs/devel/RELEASE_SIGNING.md.
     environment: ${{ needs.guard.outputs.signing == 'dev' && 'release-signing-dev' || 'release-signing' }}
     steps:
     - name: Checkout repository
@@ -190,6 +199,7 @@ jobs:
         helix-apt update -qq
         helix-apt install -y -qq minisign
         minisign -v
+        openssl version
 
     # Generated and signed before anything uploads: a signing failure publishes nothing.
     # The signing key reaches only this step.
@@ -199,6 +209,10 @@ jobs:
         HELIX_RELEASE_MINISIGN_PASSWORD: ${{ needs.guard.outputs.signing == 'main' && secrets.HELIX_RELEASE_MINISIGN_PASSWORD || '' }}
         HELIX_DEV_MINISIGN_KEY: ${{ needs.guard.outputs.signing == 'dev' && secrets.HELIX_DEV_MINISIGN_KEY || '' }}
         HELIX_DEV_MINISIGN_PASSWORD: ${{ needs.guard.outputs.signing == 'dev' && secrets.HELIX_DEV_MINISIGN_PASSWORD || '' }}
+        HELIX_RELEASE_MLDSA_KEY: ${{ needs.guard.outputs.signing == 'main' && secrets.HELIX_RELEASE_MLDSA_KEY || '' }}
+        HELIX_RELEASE_SLHDSA_KEY: ${{ needs.guard.outputs.signing == 'main' && secrets.HELIX_RELEASE_SLHDSA_KEY || '' }}
+        HELIX_DEV_MLDSA_KEY: ${{ needs.guard.outputs.signing == 'dev' && secrets.HELIX_DEV_MLDSA_KEY || '' }}
+        HELIX_DEV_SLHDSA_KEY: ${{ needs.guard.outputs.signing == 'dev' && secrets.HELIX_DEV_SLHDSA_KEY || '' }}
         SIGNING_KEY: ${{ needs.guard.outputs.signing }}
         R2_PUBLIC_URL: ${{ vars.R2_PUBLIC_URL }}
         RELEASE_VERSION: ${{ steps.meta.outputs.version }}
@@ -253,6 +267,17 @@ jobs:
           done
         }
 
+        # Every channel's manifest and both its signature files exist before anything uploads,
+        # so a signing step that made only some of them publishes nothing.
+        for CHANNEL in $UPLOAD_CHANNELS; do
+          for f in "manifest-${CHANNEL}.json" "manifest-${CHANNEL}.json.minisig" "manifest-${CHANNEL}.json.pqsig"; do
+            if [ ! -s "release-files/$f" ]; then
+              echo "::error::release-files/$f is missing; nothing is uploaded"
+              exit 1
+            fi
+          done
+        done
+
         # 1. Archives the manifest references: they must land before the manifest.
         echo "=== Uploading archives to releases/v${RELEASE_VERSION}/ ==="
         for archive in release-files/*.zip release-files/*.tar.gz; do
@@ -267,12 +292,14 @@ jobs:
 
         # 2. Per-channel signature + manifest + readback-verify (the visibility artifact).
         for CHANNEL in $UPLOAD_CHANNELS; do
-          # The signature goes up first: a client reading between the two puts sees
-          # the old manifest with the new signature and refuses it, rather than
-          # trusting a manifest whose signature is not there yet.
-          echo "Uploading ${CHANNEL}/manifest.json.minisig..."
-          s3cp "release-files/manifest-${CHANNEL}.json.minisig" \
-            "s3://${R2_BUCKET}/${CHANNEL}/manifest.json.minisig" --content-type "text/plain"
+          # The signatures go up first: a client reading between the puts sees the
+          # old manifest with a new signature and refuses it, rather than trusting a
+          # manifest whose signature is not there yet.
+          for ext in minisig pqsig; do
+            echo "Uploading ${CHANNEL}/manifest.json.${ext}..."
+            s3cp "release-files/manifest-${CHANNEL}.json.${ext}" \
+              "s3://${R2_BUCKET}/${CHANNEL}/manifest.json.${ext}" --content-type "text/plain"
+          done
 
           echo "Uploading ${CHANNEL}/manifest.json..."
           s3cp "release-files/manifest-${CHANNEL}.json" \
@@ -290,19 +317,21 @@ jobs:
             echo "::error::${CHANNEL} manifest serves '${served:-<none>}', expected '${RELEASE_VERSION}'"
             exit 1
           fi
-          sig_served=false
-          for attempt in 1 2 3 4; do
-            if curl -fsS "${R2_PUBLIC_URL}/${CHANNEL}/manifest.json.minisig" \
-                | cmp -s - "release-files/manifest-${CHANNEL}.json.minisig"; then
-              sig_served=true; break
+          for ext in minisig pqsig; do
+            sig_served=false
+            for attempt in 1 2 3 4; do
+              if curl -fsS "${R2_PUBLIC_URL}/${CHANNEL}/manifest.json.${ext}" \
+                  | cmp -s - "release-files/manifest-${CHANNEL}.json.${ext}"; then
+                sig_served=true; break
+              fi
+              echo "  attempt ${attempt}: ${CHANNEL}/manifest.json.${ext} not served as signed; retrying in 5s..."
+              sleep 5
+            done
+            if [ "$sig_served" != true ]; then
+              echo "::error::${CHANNEL}/manifest.json.${ext} is not served as signed; clients would refuse this manifest"
+              exit 1
             fi
-            echo "  attempt ${attempt}: ${CHANNEL}/manifest.json.minisig not served as signed; retrying in 5s..."
-            sleep 5
           done
-          if [ "$sig_served" != true ]; then
-            echo "::error::${CHANNEL}/manifest.json.minisig is not served as signed; clients would refuse this manifest"
-            exit 1
-          fi
           echo "=== ${CHANNEL} manifest and signature uploaded and verified (v${served}) ==="
         done
 
