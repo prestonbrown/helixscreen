@@ -411,7 +411,6 @@ TEST_CASE_METHOD(PrintTuneZOffsetFixture,
                  "PrintTune: flow buttons step 5 and 1 percent, speed buttons 10 and 5",
                  "[ui_integration][print_tune][speed_flow_steps]") {
     auto& overlay = show_overlay();
-    overlay.update_speed_flow_display(100, 100);
     auto tap = [&](const char* name) {
         lv_obj_t* btn = lv_obj_find_by_name(overlay.get_panel(), name);
         REQUIRE(btn != nullptr);
@@ -515,9 +514,17 @@ TEST_CASE_METHOD(PrintTuneZOffsetFixture,
     auto& tune = get_print_tune_overlay();
     REQUIRE(tune.get_panel() == nullptr);
 
-    // The same wire forms the overlay's buttons send (cases above).
-    CHECK(tap_in(section, "btn_speed_plus_5", mock_client) == "M220 S105");
-    CHECK(tap_in(section, "btn_flow_minus_1", mock_client) == "M221 S99");
+    // The print file sets 90% and 95% while the section shows: steps start there. A tap waiting
+    // behind a heat-up stands against reports of the older value.
+    state().update_from_status(
+        json{{"gcode_move", json{{"speed_factor", 0.9}, {"extrude_factor", 0.95}}}});
+    helix::ui::UpdateQueue::instance().drain();
+    mock_client.defer_next("printer.gcode.script");
+    tap_in(section, "btn_speed_plus_5", mock_client);
+    state().update_from_status(json{{"motion_report", json{{"live_velocity", 80.0}}}});
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK(tap_in(section, "btn_speed_plus_5", mock_client) == "M220 S100");
+    CHECK(tap_in(section, "btn_flow_minus_1", mock_client) == "M221 S94");
     CHECK(tap_in(section, "btn_pa_plus_1", mock_client) ==
           "SET_PRESSURE_ADVANCE EXTRUDER=extruder ADVANCE=0.0410");
     tune.handle_z_step_select(2); // 0.010mm

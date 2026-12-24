@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include <functional>
 #include <optional>
 #include <string>
 
@@ -25,13 +26,22 @@ int step_percent(int current, int delta, int lo, int hi);
 int step_speed_percent(int current, int delta);
 int step_flow_percent(int current, int delta);
 
+/// How a command ended, as far as anyone will ever hear.
+enum class SendResult {
+    Done,       ///< the printer ran it
+    Unanswered, ///< sent, but its answer is lost: it runs once the printer is free
+    Failed,     ///< refused, or never sent
+};
+/// Runs once, on any thread.
+using SendReply = std::function<void(SendResult)>;
+
 /// Send M220. Values below 1 are sent as 1: M220 S0 would stop all motion.
 /// No-op when `api` is null. Errors surface via NOTIFY_ERROR.
-void set_speed_percent(IMoonrakerAPI* api, int pct);
+void set_speed_percent(IMoonrakerAPI* api, int pct, SendReply on_reply = {});
 
 /// Send M221, with the same floor of 1. No-op when `api` is null.
 /// Errors surface via NOTIFY_ERROR.
-void set_flow_percent(IMoonrakerAPI* api, int pct);
+void set_flow_percent(IMoonrakerAPI* api, int pct, SendReply on_reply = {});
 
 /// The Tune overlay's pressure-advance step: one tap is 0.001 of K, two
 /// buttons give 0.005.
