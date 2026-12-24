@@ -435,6 +435,9 @@ class CalibrationCollectorCore {
                                         watch_while_awaiting_lines(state);
                                     } else {
                                         watch_idle_edge(state);
+                                        if (awaits_stream_alone()) {
+                                            watch_while_awaiting_lines(state);
+                                        }
                                     }
                                     fallback_.state = &state;
                                     fallback_.backstop_ms = backstop_ms;
@@ -525,8 +528,7 @@ class CalibrationCollectorCore {
             const bool still_busy = idle_subject && lv_subject_get_int(idle_subject) == 1;
             if (still_busy) {
                 conclude_unrecovered("printer still busy after extended wait");
-            } else if (fallback_.awaits_lines_only ||
-                       (fallback_.stream_intact && !fallback_.was_busy_at_arm)) {
+            } else if (awaits_stream_alone()) {
                 conclude_unrecovered(kNoResultInExtendedWait);
             } else if (fallback_.edge_immediate && !fallback_.was_busy_at_arm) {
                 // The re-read has to give the same answer the idle
@@ -563,6 +565,13 @@ class CalibrationCollectorCore {
             subject_lifetime);
     }
 
+    /// True while the busy flag can tell this wait nothing: a line-driven
+    /// collector on a live socket, or one whose printer has not read busy yet.
+    [[nodiscard]] bool awaits_stream_alone() const {
+        return fallback_.awaits_lines_only ||
+               (fallback_.stream_intact && !fallback_.was_busy_at_arm);
+    }
+
     /// The stream is intact, so only the collector's own lines answer, but two
     /// changes end the wait sooner: Klipper leaving READY (an e-stop, a restart,
     /// a disconnect from Moonraker) prints no result line, and a dropped socket
@@ -586,7 +595,7 @@ class CalibrationCollectorCore {
     /// Only a move away from a READY this wait has seen counts: the subject's
     /// placeholder before any report is SHUTDOWN.
     void on_klippy_report(int klippy) {
-        if (!fallback_.armed || !fallback_.awaits_lines_only) {
+        if (!fallback_.armed || !awaits_stream_alone()) {
             return;
         }
         if (klippy == static_cast<int>(KlippyState::READY)) {
@@ -599,7 +608,7 @@ class CalibrationCollectorCore {
     }
 
     void on_link_report(PrinterState& state, int link) {
-        if (!fallback_.armed || !fallback_.awaits_lines_only || !busy_flag_tracks_macro_) {
+        if (!fallback_.armed || !awaits_stream_alone() || !busy_flag_tracks_macro_) {
             return;
         }
         if (link == static_cast<int>(ConnectionState::CONNECTED)) {
@@ -613,6 +622,7 @@ class CalibrationCollectorCore {
                       "printer's busy flag from here",
                       handler_name_);
         fallback_.awaits_lines_only = false;
+        fallback_.stream_intact = false;
         fallback_.klippy_observer.reset();
         fallback_.link_observer.reset();
         watch_idle_edge(state);
