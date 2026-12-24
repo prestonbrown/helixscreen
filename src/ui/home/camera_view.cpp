@@ -72,7 +72,7 @@ void CameraView::Shared::report_session() {
         return;
     }
     const auto summary = camera_telemetry::summarize(*probe, camera_telemetry::Clock::now(),
-                                                     stream->snapshot_fallback_since());
+                                                     stream->snapshot_fallback_time());
     probe.reset();
     const std::string service = webcam::known_service(feed.service);
     TelemetryManager::instance().notify_camera_session(service.empty() ? "other" : service,

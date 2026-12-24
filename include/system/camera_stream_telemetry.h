@@ -71,10 +71,10 @@ inline size_t fps_bucket(double fps) {
     return 4;
 }
 
-/// The session @p probe saw, ended at @p end. @p fallback_since is when the
-/// stream fell back to polling snapshots, if it did.
+/// The session @p probe saw, ended at @p end. @p fallback is how long
+/// snapshots stood in for its stream.
 inline Summary summarize(const SessionProbe& probe, Clock::time_point end,
-                         std::optional<Clock::time_point> fallback_since) {
+                         Clock::duration fallback) {
     using std::chrono::milliseconds;
     Summary s;
     const auto session = std::chrono::duration_cast<milliseconds>(end - probe.start);
@@ -91,10 +91,8 @@ inline Summary summarize(const SessionProbe& probe, Clock::time_point end,
             s.fps_bucket = fps_bucket(after_first * 1000.0 / static_cast<double>(rated.count()));
         }
     }
-    if (fallback_since && *fallback_since < end) {
-        s.fallback_sec = static_cast<uint32_t>(
-            std::chrono::duration_cast<std::chrono::seconds>(end - *fallback_since).count());
-    }
+    s.fallback_sec =
+        static_cast<uint32_t>(std::chrono::duration_cast<std::chrono::seconds>(fallback).count());
     return s;
 }
 

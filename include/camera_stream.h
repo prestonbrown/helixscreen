@@ -295,13 +295,16 @@ class CameraStream {
         return thread_detached_;
     }
 
-    /// When the stream gave up on MJPEG and began polling snapshots, if it has.
-    std::optional<std::chrono::steady_clock::time_point> snapshot_fallback_since() const {
-        const int64_t ns = fallback_since_ns_.load(std::memory_order_relaxed);
-        if (ns == 0) {
-            return std::nullopt;
+    /// How long snapshots have stood in for a failed stream, all outages added up.
+    std::chrono::steady_clock::duration snapshot_fallback_time() const {
+        const std::chrono::steady_clock::duration past{
+            fallback_total_.load(std::memory_order_relaxed)};
+        const auto since = fallback_since_.load(std::memory_order_relaxed);
+        if (since == 0) {
+            return past;
         }
-        return std::chrono::steady_clock::time_point(std::chrono::nanoseconds(ns));
+        return past + (std::chrono::steady_clock::now().time_since_epoch() -
+                       std::chrono::steady_clock::duration(since));
     }
 
     /// Compute scaled decode dimensions for a given source size and target.
@@ -408,8 +411,11 @@ class CameraStream {
     // can detect object destruction and bail out before touching members
     helix::AsyncLifetimeGuard lifetime_;
     std::atomic<bool> running_{false};
-    std::atomic<bool> got_stream_data_{false};  // Set by http_cb when data arrives
-    std::atomic<int64_t> fallback_since_ns_{0}; // steady_clock ns; 0 = never fell back
+    std::atomic<bool> got_stream_data_{false}; // Set by http_cb when data arrives
+    // steady_clock ticks: when the fallback under way began (0 = none), and the
+    // length of the finished ones.
+    std::atomic<std::chrono::steady_clock::rep> fallback_since_{0};
+    std::atomic<std::chrono::steady_clock::rep> fallback_total_{0};
     std::atomic<bool> polling_snapshots_{false};
     std::atomic<bool> feed_down_{false};
     // Worker thread only: when the stream may be tried again after snapshots

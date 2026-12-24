@@ -234,7 +234,8 @@ void CameraStream::start(const std::string& stream_url, const std::string& snaps
     on_error_ = std::move(on_error);
     stream_fail_count_ = 0;
     snapshot_fail_count_ = 0;
-    fallback_since_ns_.store(0, std::memory_order_relaxed);
+    fallback_since_.store(0, std::memory_order_relaxed);
+    fallback_total_.store(0, std::memory_order_relaxed);
     polling_snapshots_.store(false, std::memory_order_relaxed);
     feed_down_.store(false, std::memory_order_relaxed);
     next_stream_try_ = {};
@@ -573,8 +574,10 @@ void CameraStream::stream_thread_func() {
                     ever_connected = true;
                     stream_only_wait = kStreamOnlyWaitMin;
                 } else if (!got_response) {
-                    spdlog::warn("[CameraStream] Stream request failed (status={})",
-                                 resp ? static_cast<int>(resp->status_code) : -1);
+                    // Once per outage: a camera left switched off is retried for hours.
+                    spdlog::log(is_feed_down() ? spdlog::level::debug : spdlog::level::warn,
+                                "[CameraStream] Stream request failed (status={})",
+                                resp ? static_cast<int>(resp->status_code) : -1);
                     stream_fail_count_++;
                 } else if (boundary_.empty()) {
                     // Got HTTP 200 but no multipart boundary — not an MJPEG stream
@@ -601,19 +604,20 @@ void CameraStream::stream_thread_func() {
 
             // Fall back to snapshot mode if streaming failed
             if (running_.load() && stream_fail_count_ >= kMaxStreamFailures) {
-                spdlog::warn("[CameraStream] Stream failed {} times, falling back to snapshot mode",
-                             stream_fail_count_);
+                spdlog::log(is_feed_down() ? spdlog::level::debug : spdlog::level::warn,
+                            "[CameraStream] Stream failed {} times, {}", stream_fail_count_,
+                            snapshot_url_.empty() ? "will try again"
+                                                  : "falling back to snapshot mode");
                 if (!snapshot_url_.empty()) {
                     report_error(thread_token, "Stream failed, trying snapshots...");
-                    if (fallback_since_ns_.load(std::memory_order_relaxed) == 0) {
-                        fallback_since_ns_.store(
-                            std::chrono::duration_cast<std::chrono::nanoseconds>(
-                                std::chrono::steady_clock::now().time_since_epoch())
-                                .count(),
-                            std::memory_order_relaxed);
-                    }
+                    fallback_since_.store(
+                        std::chrono::steady_clock::now().time_since_epoch().count(),
+                        std::memory_order_relaxed);
                     if (snapshot_poll_loop(true)) {
                         spdlog::info("[CameraStream] Camera answers again, back to the stream");
+                        fallback_total_.store(snapshot_fallback_time().count(),
+                                              std::memory_order_relaxed);
+                        fallback_since_.store(0, std::memory_order_relaxed);
                         stream_fail_count_ = 0;
                         ever_connected = false;
                         polling_snapshots_.store(false, std::memory_order_relaxed);
