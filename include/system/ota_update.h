@@ -142,9 +142,14 @@ class ImageSource {
 
 /// How long and how often read_small() keeps at one file.
 struct SmallReadLimits {
-    /// A file still unread this long after its first try is given up, so a dead link ends in a
-    /// bounded time: three files of one request stay well inside the minute the next attempt waits.
+    /// No further retry starts once a file has taken this long, so a dead link stops retrying.
+    /// A try already running can finish after it (a connect waits 15 s, a stalled read 20 s), and
+    /// three files can together outlast the minute between a request's attempts.
     std::int64_t budget_ms = 45000;
+    /// A hard end for one file, checked between reads, so a link that trickles a byte every few
+    /// seconds still ends. At 3 minutes a link must deliver about 160 bytes a second to finish the
+    /// largest file the recovery app takes, which any link that holds a connection does.
+    std::int64_t total_ms = 180000;
     /// Reopens after a failed, stalled or short read.
     int max_resumes = 8;
     std::int64_t pause_ms = 1000;

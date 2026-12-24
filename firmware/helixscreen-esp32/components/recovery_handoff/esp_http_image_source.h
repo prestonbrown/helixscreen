@@ -21,6 +21,9 @@ inline constexpr int kImageGetTimeoutMs = 15000;
 // One read waits this long; a body that delivers nothing for kImageStallMs fails.
 inline constexpr int kImageReadTimeoutMs = 5000;
 inline constexpr int64_t kImageStallMs = 20000;
+// An ETag is copied and sent back in If-Range; a longer one is ignored and the resume goes
+// unguarded.
+inline constexpr std::size_t kMaxEtagBytes = 128;
 
 class EspHttpSource final : public helix::ota::ImageSource {
   public:
@@ -69,7 +72,8 @@ class EspHttpSource final : public helix::ota::ImageSource {
         auto* self = static_cast<EspHttpSource*>(evt->user_data);
         if (evt->event_id != HTTP_EVENT_ON_HEADER || !self)
             return ESP_OK;
-        if (strcasecmp(evt->header_key, "ETag") == 0 && self->etag_.empty())
+        if (strcasecmp(evt->header_key, "ETag") == 0 && self->etag_.empty() &&
+            strlen(evt->header_value) <= kMaxEtagBytes)
             self->etag_ = evt->header_value;
         else if (strcasecmp(evt->header_key, "Content-Range") == 0) {
             const char* slash = strchr(evt->header_value, '/');

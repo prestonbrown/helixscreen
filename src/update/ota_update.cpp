@@ -296,6 +296,11 @@ bool read_small(ImageSource& source, const std::string& url, std::size_t cap, st
         if (ok) {
             std::uint8_t buf[1024];
             while (true) {
+                if (hooks.now_ms() - start >= limits.total_ms) {
+                    error = "reading " + url + " took longer than " +
+                            std::to_string(limits.total_ms / 1000) + " s";
+                    return false;
+                }
                 const int n = source.read(buf, sizeof(buf));
                 if (n < 0) {
                     why = "read failed";

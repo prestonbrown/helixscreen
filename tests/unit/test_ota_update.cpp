@@ -426,6 +426,13 @@ constexpr Attempt kWrongBytes{ApplyResult::HashMismatch, true};
 
 } // namespace
 
+TEST_CASE("Asset recovery: only a confirmed image keeps its history across restarts",
+          "[ota_update]") {
+    // A pending image's count would refuse the same release, unfetched, after the rollback.
+    CHECK_FALSE(keeps_recovery_history(true));
+    CHECK(keeps_recovery_history(false));
+}
+
 TEST_CASE("Asset recovery: a confirmed release image retries a network that never answers",
           "[ota_update]") {
     RecoveryHistory history;
@@ -576,10 +583,10 @@ TEST_CASE("read_small: a read that drops resumes, and its limits end a dead link
     DroppingSource src;
     src.body = bytes;
     src.drop_at = src.fail_after = 1200;
-    std::int64_t now = 0;
+    std::int64_t now = 0, step = 0;
     int admits = 0;
     SmallReadLimits limits;
-    SmallReadHooks hooks{[&] { return now; }, [&](std::int64_t ms) { now += ms; },
+    SmallReadHooks hooks{[&] { return now += step; }, [&](std::int64_t ms) { now += ms; },
                          [&](std::size_t, std::string&) { return ++admits > 0; }, [](auto&) {}};
     std::string body, error;
 
@@ -609,6 +616,13 @@ TEST_CASE("read_small: a read that drops resumes, and its limits end a dead link
         src.drop_at = 0;
         CHECK_FALSE(read_small(src, "u", 4000, body, error, limits, hooks));
         CHECK(src.reopens == static_cast<std::size_t>(limits.max_resumes));
+    }
+    SECTION("a link that trickles ends at the hard limit") {
+        src.fail_after = SIZE_MAX;
+        src.chunk = 1;
+        step = 100;
+        CHECK_FALSE(read_small(src, "u", 4000, body, error, limits, hooks));
+        CHECK(body.size() < 3000);
     }
     SECTION("a link that keeps dropping ends at the time limit") {
         src.fails = 100;
