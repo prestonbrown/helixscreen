@@ -3952,7 +3952,10 @@ translations:
   Not turned: Niet gedraaid
   Not run: Niet uitgevoerd
   'Choose a material to save this.': 'Kies een materiaal om dit op te slaan.'
-  'Not saved: no material was chosen.': 'Niet opgeslagen: er is geen materiaal gekozen.'
+  'Choose a filament to save this.': 'Kies een filament om dit op te slaan.'
+  'Choose a color to save this.': 'Kies een kleur om dit op te slaan.'
+  'Your changes to {} won''t be saved.': 'Je wijzigingen aan {} worden niet opgeslagen.'
+  'Your changes won''t be saved.': 'Je wijzigingen worden niet opgeslagen.'
   Not saved until you tap Save: 'Pas opgeslagen als je op Opslaan tikt'
   'Not saved: a different spool is here now.': 'Niet opgeslagen: er zit hier nu een andere spoel.'
   'Not saved: the printer changed.': 'Niet opgeslagen: de printer is gewijzigd.'

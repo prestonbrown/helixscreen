@@ -1122,7 +1122,9 @@
   <translation tag="Choose Layer" tr="Katman Seç"/>
   <translation tag="Choose Model" tr="Model Seç"/>
   <translation tag="Choose a Different Spool" tr="Başka Bir Makara Seç"/>
+  <translation tag="Choose a color to save this." tr="Kaydetmek için bir renk seçin."/>
   <translation tag="Choose a discovered printer" tr="Bulunan yazıcılardan birini seçin"/>
+  <translation tag="Choose a filament to save this." tr="Kaydetmek için bir filament seçin."/>
   <translation tag="Choose a lane" tr="Kanal seçin"/>
   <translation tag="Choose a material to save this." tr="Kaydetmek için bir malzeme seçin."/>
   <translation tag="Choose an existing filament, or tap + New to create one." tr="Mevcut bir filament seçin veya oluşturmak için + Yeni&apos;ye dokunun."/>
@@ -3738,7 +3740,6 @@
   <translation tag="Not run" tr="Çalıştırılmadı"/>
   <translation tag="Not saved until you tap Save" tr="Kaydet&apos;e dokunana kadar kaydedilmez"/>
   <translation tag="Not saved: a different spool is here now." tr="Kaydedilemedi: burada artık başka bir makara var."/>
-  <translation tag="Not saved: no material was chosen." tr="Kaydedilemedi: malzeme seçilmedi."/>
   <translation tag="Not saved: the printer changed." tr="Kaydedilemedi: yazıcı değişti."/>
   <translation tag="Not saved: {} is still saving. Try again." tr="Kaydedilemedi: {} hâlâ kaydediliyor. Tekrar deneyin."/>
   <translation tag="Not saved: {}." tr="Kaydedilemedi: {}."/>
@@ -6927,6 +6928,8 @@
   <translation tag="You: about {} min at the start, then it runs on its own" tr="Başlangıçta yaklaşık {} dakika müdahaleniz gerekir, ardından kendi kendine çalışır"/>
   <translation tag="Your PID values are kept. You can switch back here any time." tr="PID değerleriniz korundu. İstediğiniz zaman buradan geri dönebilirsiniz."/>
   <translation tag="Your arrangement on this page is replaced. Widget settings stay." tr="Bu sayfadaki düzeniniz değiştirilecek. Widget ayarları korunur."/>
+  <translation tag="Your changes to {} won&apos;t be saved." tr="{} üzerindeki değişiklikleriniz kaydedilmeyecek."/>
+  <translation tag="Your changes won&apos;t be saved." tr="Değişiklikleriniz kaydedilmeyecek."/>
   <translation tag="Your completed prints will appear here" tr="Tamamlanan baskılarınız burada görünecek"/>
   <translation tag="Your config could not be put back: {}" tr="Yapılandırmanız geri yüklenemedi: {}"/>
   <translation tag="Your filament system" tr="Filament sisteminiz"/>

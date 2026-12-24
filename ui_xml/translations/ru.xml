@@ -1173,7 +1173,9 @@
   <translation tag="Choose Layer" ru="Выбрать слой"/>
   <translation tag="Choose Model" ru="Выберите модель"/>
   <translation tag="Choose a Different Spool" ru="Выбрать другую катушку"/>
+  <translation tag="Choose a color to save this." ru="Выберите цвет, чтобы сохранить."/>
   <translation tag="Choose a discovered printer" ru="Выберите найденный принтер"/>
+  <translation tag="Choose a filament to save this." ru="Выберите филамент, чтобы сохранить."/>
   <translation tag="Choose a lane" ru="Выберите канал"/>
   <translation tag="Choose a material to save this." ru="Выберите материал, чтобы сохранить."/>
   <translation tag="Choose an existing filament, or tap + New to create one." ru="Выберите существующий филамент или нажмите + Новый, чтобы создать."/>
@@ -3798,7 +3800,6 @@
   <translation tag="Not run" ru="Не выполнено"/>
   <translation tag="Not saved until you tap Save" ru="Не сохранится, пока вы не нажмёте «Сохранить»"/>
   <translation tag="Not saved: a different spool is here now." ru="Не сохранено: сейчас здесь другая катушка."/>
-  <translation tag="Not saved: no material was chosen." ru="Не сохранено: материал не выбран."/>
   <translation tag="Not saved: the printer changed." ru="Не сохранено: принтер изменился."/>
   <translation tag="Not saved: {} is still saving. Try again." ru="Не сохранено: {} ещё сохраняется. Попробуйте снова."/>
   <translation tag="Not saved: {}." ru="Не сохранено: {}."/>
@@ -6999,6 +7000,8 @@
   <translation tag="You: about {} min at the start, then it runs on its own" ru="Вы: около {} мин в начале, затем всё идёт само"/>
   <translation tag="Your PID values are kept. You can switch back here any time." ru="Ваши значения PID сохраняются. Вернуться можно здесь в любой момент."/>
   <translation tag="Your arrangement on this page is replaced. Widget settings stay." ru="Ваша раскладка этой страницы будет заменена. Настройки виджетов сохранятся."/>
+  <translation tag="Your changes to {} won&apos;t be saved." ru="Изменения в {} не будут сохранены."/>
+  <translation tag="Your changes won&apos;t be saved." ru="Изменения не будут сохранены."/>
   <translation tag="Your completed prints will appear here" ru="Ваши завершённые печати появятся здесь"/>
   <translation tag="Your config could not be put back: {}" ru="Не удалось восстановить вашу конфигурацию: {}"/>
   <translation tag="Your filament system" ru="Ваша система филамента"/>

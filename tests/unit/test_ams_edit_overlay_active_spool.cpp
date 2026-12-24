@@ -12,7 +12,6 @@
 #include "../test_helpers/backend_user_edit.h"
 #include "../test_helpers/modal_answer.h"
 #include "../test_helpers/registered_backend.h"
-#include "../test_helpers/spool_op_between.h"
 #include "../test_helpers/toast_log.h"
 #include "ams_backend_mock.h"
 #include "ams_edit_follow_up.h"
@@ -54,6 +53,7 @@ class AmsEditOverlayTestAccess {
     }
     void set_working_info(const SlotInfo& info) {
         overlay_.form_.working = info;
+        overlay_.form_.sel.family = info.material;
     }
     void set_api(MoonrakerAPI* api) {
         overlay_.api_ = api;
@@ -77,11 +77,13 @@ class AmsEditOverlayTestAccess {
     void init_subjects() {
         overlay_.init_subjects();
     }
+    void set_new() {
+        overlay_.editor_.state.is_new = true;
+    }
 
     void call_handle_save() {
         see_lane();
-        overlay_.handle_save(
-            helix::test::op_between(overlay_.form_.original, overlay_.form_.working));
+        overlay_.handle_save();
     }
 
     bool completion_fired() const {
@@ -178,8 +180,9 @@ TEST_CASE_METHOD(OverlayCommitFixture, "handle_save sets active spool when spool
 
     SlotInfo original;
     original.spoolman_id = 42;
+    original.material = "PLA";
 
-    SlotInfo working;
+    SlotInfo working = original;
     working.spoolman_id = 99;
 
     access.set_original_info(original);
@@ -271,6 +274,7 @@ int add_new_spool_from_editor(OverlayCommitFixture& f, int slot) {
     access.set_working_info(working);
     access.set_api(&f.api);
     access.set_slot_index(slot);
+    access.set_new();
     int committed_id = 0;
     access.set_completion_callback([&](const AmsEditOverlay::EditResult& result) {
         REQUIRE(result.saved);

@@ -1122,7 +1122,9 @@
   <translation tag="Choose Layer" en="Choose Layer"/>
   <translation tag="Choose Model" en="Choose Model"/>
   <translation tag="Choose a Different Spool" en="Choose a Different Spool"/>
+  <translation tag="Choose a color to save this." en="Choose a color to save this."/>
   <translation tag="Choose a discovered printer" en="Choose a discovered printer"/>
+  <translation tag="Choose a filament to save this." en="Choose a filament to save this."/>
   <translation tag="Choose a lane" en="Choose a lane"/>
   <translation tag="Choose a material to save this." en="Choose a material to save this."/>
   <translation tag="Choose an existing filament, or tap + New to create one." en="Choose an existing filament, or tap + New to create one."/>
@@ -3738,7 +3740,6 @@
   <translation tag="Not run" en="Not run"/>
   <translation tag="Not saved until you tap Save" en="Not saved until you tap Save"/>
   <translation tag="Not saved: a different spool is here now." en="Not saved: a different spool is here now."/>
-  <translation tag="Not saved: no material was chosen." en="Not saved: no material was chosen."/>
   <translation tag="Not saved: the printer changed." en="Not saved: the printer changed."/>
   <translation tag="Not saved: {} is still saving. Try again." en="Not saved: {} is still saving. Try again."/>
   <translation tag="Not saved: {}." en="Not saved: {}."/>
@@ -6927,6 +6928,8 @@
   <translation tag="You: about {} min at the start, then it runs on its own" en="You: about {} min at the start, then it runs on its own"/>
   <translation tag="Your PID values are kept. You can switch back here any time." en="Your PID values are kept. You can switch back here any time."/>
   <translation tag="Your arrangement on this page is replaced. Widget settings stay." en="Your arrangement on this page is replaced. Widget settings stay."/>
+  <translation tag="Your changes to {} won&apos;t be saved." en="Your changes to {} won&apos;t be saved."/>
+  <translation tag="Your changes won&apos;t be saved." en="Your changes won&apos;t be saved."/>
   <translation tag="Your completed prints will appear here" en="Your completed prints will appear here"/>
   <translation tag="Your config could not be put back: {}" en="Your config could not be put back: {}"/>
   <translation tag="Your filament system" en="Your filament system"/>

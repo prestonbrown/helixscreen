@@ -19,7 +19,6 @@
 #include "moonraker_client_mock.h"
 #include "printer_capabilities_state.h"
 #include "printer_state.h"
-#include "spool_op_between.h"
 #include "spool_save_queue.h"
 #include "spoolman_manager.h"
 #include "spoolman_slot_saver.h"
@@ -88,8 +87,7 @@ class AmsEditOverlayViewTestAccess {
     /// Confirm the form. A test that staged another link with set_working_info() stands for the
     /// control that names that operation.
     void call_handle_save() {
-        overlay_.handle_save(
-            helix::test::op_between(overlay_.form_.original, overlay_.form_.working));
+        overlay_.handle_save();
     }
     /// What a QR scan's result does to the open editor.
     void scan_spool(const SpoolInfo& spool) {
@@ -214,7 +212,9 @@ class AmsEditOverlayViewTestAccess {
     static constexpr int kSaveWaiting = AmsEditOverlay::kSaveWaiting;
     static constexpr int kSaveFailed = AmsEditOverlay::kSaveFailed;
     void call_set_save_state(int state, const std::string& error) {
-        overlay_.set_save_state(state, error);
+        overlay_.editor_.state.saving = state == kSaveWaiting;
+        overlay_.editor_.state.error = state == kSaveFailed ? error : std::string();
+        overlay_.render();
     }
     std::vector<int> listed_ids() {
         std::vector<int> ids;
@@ -350,7 +350,7 @@ class AmsEditOverlayViewTestAccess {
     void save_to_record() {
         SpoolChange change = overlay_.change_from_form(SpoolOp::Edit);
         change.update_record = true;
-        send(std::move(change));
+        overlay_.save_change(std::move(change));
     }
     void call_open_color_page() {
         overlay_.open_color_page();
@@ -475,11 +475,6 @@ class AmsEditOverlayViewTestAccess {
     }
 
   private:
-    void send(SpoolChange change) {
-        auto after = AmsEditOverlay::AfterSave::closing(!overlay_.keeps_editor_open());
-        after.session = overlay_.session_;
-        overlay_.send(std::move(change), after);
-    }
     AmsEditOverlay& overlay_;
 };
 

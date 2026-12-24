@@ -547,6 +547,7 @@ TEST_CASE_METHOD(PagesFixture,
 
     // Save writes the product the tile named onto the lane.
     back();
+    access.call_apply_color(0x12F0A0);
     access.call_handle_save();
     settle();
     const SlotInfo saved = backend->get_slot_info(1);
@@ -711,6 +712,7 @@ TEST_CASE_METHOD(PagesFixture,
     access.open_page(AmsEditOverlay::kPageFilament);
     REQUIRE(access.pick_dropdown("dropdown_material", "PETG"));
     back();
+    access.call_apply_color(0x12F0A0);
     access.call_handle_save();
     settle();
     CHECK(backend->get_slot_info(1).material == "PETG");

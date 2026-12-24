@@ -1122,7 +1122,9 @@
   <translation tag="Choose Layer" it="Scegli strato"/>
   <translation tag="Choose Model" it="Scegli modello"/>
   <translation tag="Choose a Different Spool" it="Scegli un&apos;altra bobina"/>
+  <translation tag="Choose a color to save this." it="Scegli un colore per salvare."/>
   <translation tag="Choose a discovered printer" it="Scegli una stampante trovata"/>
+  <translation tag="Choose a filament to save this." it="Scegli un filamento per salvare."/>
   <translation tag="Choose a lane" it="Scegli una corsia"/>
   <translation tag="Choose a material to save this." it="Scegli un materiale per salvare."/>
   <translation tag="Choose an existing filament, or tap + New to create one." it="Scegli un filamento esistente, o tocca + Nuovo per crearne uno."/>
@@ -3738,7 +3740,6 @@
   <translation tag="Not run" it="Non eseguito"/>
   <translation tag="Not saved until you tap Save" it="Non salvato finché non tocchi Salva"/>
   <translation tag="Not saved: a different spool is here now." it="Non salvato: ora qui c&apos;è un&apos;altra bobina."/>
-  <translation tag="Not saved: no material was chosen." it="Non salvato: nessun materiale scelto."/>
   <translation tag="Not saved: the printer changed." it="Non salvato: la stampante è cambiata."/>
   <translation tag="Not saved: {} is still saving. Try again." it="Non salvato: {} sta ancora salvando. Riprova."/>
   <translation tag="Not saved: {}." it="Non salvato: {}."/>
@@ -6927,6 +6928,8 @@
   <translation tag="You: about {} min at the start, then it runs on its own" it="Tu: circa {} min all&apos;inizio, poi procede da solo"/>
   <translation tag="Your PID values are kept. You can switch back here any time." it="I tuoi valori PID vengono mantenuti. Puoi tornare indietro qui in qualsiasi momento."/>
   <translation tag="Your arrangement on this page is replaced. Widget settings stay." it="La tua disposizione di questa pagina verrà sostituita. Le impostazioni dei widget restano."/>
+  <translation tag="Your changes to {} won&apos;t be saved." it="Le modifiche a {} non verranno salvate."/>
+  <translation tag="Your changes won&apos;t be saved." it="Le modifiche non verranno salvate."/>
   <translation tag="Your completed prints will appear here" it="Le stampe completate appariranno qui"/>
   <translation tag="Your config could not be put back: {}" it="Non è stato possibile ripristinare la tua configurazione: {}"/>
   <translation tag="Your filament system" it="Il tuo sistema filamento"/>

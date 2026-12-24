@@ -1122,7 +1122,9 @@
   <translation tag="Choose Layer" nl="Laag kiezen"/>
   <translation tag="Choose Model" nl="Model kiezen"/>
   <translation tag="Choose a Different Spool" nl="Andere spoel kiezen"/>
+  <translation tag="Choose a color to save this." nl="Kies een kleur om dit op te slaan."/>
   <translation tag="Choose a discovered printer" nl="Kies een gevonden printer"/>
+  <translation tag="Choose a filament to save this." nl="Kies een filament om dit op te slaan."/>
   <translation tag="Choose a lane" nl="Kies een baan"/>
   <translation tag="Choose a material to save this." nl="Kies een materiaal om dit op te slaan."/>
   <translation tag="Choose an existing filament, or tap + New to create one." nl="Kies een bestaand filament of tik op + Nieuw om er een te maken."/>
@@ -3738,7 +3740,6 @@
   <translation tag="Not run" nl="Niet uitgevoerd"/>
   <translation tag="Not saved until you tap Save" nl="Pas opgeslagen als je op Opslaan tikt"/>
   <translation tag="Not saved: a different spool is here now." nl="Niet opgeslagen: er zit hier nu een andere spoel."/>
-  <translation tag="Not saved: no material was chosen." nl="Niet opgeslagen: er is geen materiaal gekozen."/>
   <translation tag="Not saved: the printer changed." nl="Niet opgeslagen: de printer is gewijzigd."/>
   <translation tag="Not saved: {} is still saving. Try again." nl="Niet opgeslagen: {} is nog aan het opslaan. Probeer opnieuw."/>
   <translation tag="Not saved: {}." nl="Niet opgeslagen: {}."/>
@@ -6927,6 +6928,8 @@
   <translation tag="You: about {} min at the start, then it runs on its own" nl="Jij: ca. {} min aan het begin, daarna loopt het vanzelf"/>
   <translation tag="Your PID values are kept. You can switch back here any time." nl="Je PID-waarden blijven bewaard. Je kunt hier altijd terugschakelen."/>
   <translation tag="Your arrangement on this page is replaced. Widget settings stay." nl="Je indeling van deze pagina wordt vervangen. Widgetinstellingen blijven behouden."/>
+  <translation tag="Your changes to {} won&apos;t be saved." nl="Je wijzigingen aan {} worden niet opgeslagen."/>
+  <translation tag="Your changes won&apos;t be saved." nl="Je wijzigingen worden niet opgeslagen."/>
   <translation tag="Your completed prints will appear here" nl="Je voltooide prints verschijnen hier"/>
   <translation tag="Your config could not be put back: {}" nl="Je configuratie kon niet worden teruggezet: {}"/>
   <translation tag="Your filament system" nl="Je filamentsysteem"/>

@@ -1122,7 +1122,9 @@
   <translation tag="Choose Layer" zh="选择层"/>
   <translation tag="Choose Model" zh="选择型号"/>
   <translation tag="Choose a Different Spool" zh="选择其他料盘"/>
+  <translation tag="Choose a color to save this." zh="选择颜色以保存。"/>
   <translation tag="Choose a discovered printer" zh="选择发现的打印机"/>
+  <translation tag="Choose a filament to save this." zh="选择耗材以保存。"/>
   <translation tag="Choose a lane" zh="选择耗材通道"/>
   <translation tag="Choose a material to save this." zh="请选择材料以保存。"/>
   <translation tag="Choose an existing filament, or tap + New to create one." zh="选择已有耗材，或点击 + 新建来创建。"/>
@@ -3738,7 +3740,6 @@
   <translation tag="Not run" zh="未运行"/>
   <translation tag="Not saved until you tap Save" zh="点击保存后才会保存"/>
   <translation tag="Not saved: a different spool is here now." zh="未保存：此处现在是另一个料盘。"/>
-  <translation tag="Not saved: no material was chosen." zh="未保存：未选择材料。"/>
   <translation tag="Not saved: the printer changed." zh="未保存：打印机已更改。"/>
   <translation tag="Not saved: {} is still saving. Try again." zh="未保存：{} 仍在保存。请重试。"/>
   <translation tag="Not saved: {}." zh="未保存：{}。"/>
@@ -6927,6 +6928,8 @@
   <translation tag="You: about {} min at the start, then it runs on its own" zh="开始时需要您约 {} 分钟，之后自动运行"/>
   <translation tag="Your PID values are kept. You can switch back here any time." zh="您的 PID 值会保留。随时可以在这里切换回来。"/>
   <translation tag="Your arrangement on this page is replaced. Widget settings stay." zh="此页面上的布局将被替换。小部件设置会保留。"/>
+  <translation tag="Your changes to {} won&apos;t be saved." zh="对{}的更改将不会保存。"/>
+  <translation tag="Your changes won&apos;t be saved." zh="更改将不会保存。"/>
   <translation tag="Your completed prints will appear here" zh="您完成的打印将显示在此处"/>
   <translation tag="Your config could not be put back: {}" zh="无法恢复您的配置:{}"/>
   <translation tag="Your filament system" zh="您的耗材系统"/>

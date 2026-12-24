@@ -165,7 +165,7 @@ TEST_CASE("each event lands where the table says", "[ams_edit_overlay][editor_st
         {Start::Saving, K::Saved, S::Showing, none, FX::Close},
         {Start::Saving, K::Failed, S::Editing, none, nothing},
         {Start::SavingPick, K::Saved, S::Showing, none, FX::FetchRecord},
-        {Start::SavingPick, K::Failed, S::Showing, none, nothing},
+        {Start::SavingPick, K::Failed, S::Showing, none, FX::FetchRecord},
         {Start::SavingRemove, K::Saved, S::Empty, none, nothing},
     };
     for (const Row& row : rows) {

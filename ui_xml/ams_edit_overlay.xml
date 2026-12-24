@@ -317,18 +317,12 @@
 
         <!-- The spool, as three fields: what it is, its color, what is left.
              Each opens its own panel. -->
-        <!-- The draft is not written yet. -->
-        <text_small name="draft_note_new"
-                    width="100%" text="Not saved until you tap Save" long_mode="dots" style_text_color="#text_muted"
-                    style_pad_bottom="#space_md" hidden="true">
-          <bind_flag_if_eq subject="ams_edit_adding" flag="hidden" ref_value="0"/>
-        </text_small>
-        <text_small name="draft_note_changed"
-                    width="100%" text="Changes not saved" long_mode="dots" style_text_color="#text_muted"
+        <!-- The draft is not written yet, or why Save is disabled. -->
+        <text_small name="draft_note"
+                    width="100%" bind_text="ams_edit_draft_note" long_mode="dots" style_text_color="#text_muted"
                     style_pad_bottom="#space_md">
           <!-- Holds its line while clean, so a first change moves nothing. -->
-          <bind_flag_if_eq subject="ams_edit_adding" flag="hidden" ref_value="1"/>
-          <bind_style_if_eq name="styles.invisible" subject="ams_edit_dirty" ref_value="0"/>
+          <bind_style_if name="styles.invisible" cond="ams_edit_adding eq 0 and ams_edit_dirty eq 0"/>
         </text_small>
 
         <lv_obj name="edit_row"
@@ -350,6 +344,7 @@
               <style name="nav_row"/>
               <style name="styles.press_wash" selector="pressed"/>
               <bind_style_if name="tile_changed" cond="ams_edit_changed_filament eq 1"/>
+              <bind_state_if cond="ams_edit_save_state eq 1" state="disabled"/>
               <event_cb trigger="clicked" callback="ams_edit_open_filament_cb"/>
               <text_body width="1"
                          flex_grow="1" bind_text="ams_edit_product_line" long_mode="dots" clickable="false"
@@ -374,6 +369,7 @@
               <style name="nav_row"/>
               <style name="styles.press_wash" selector="pressed"/>
               <bind_style_if name="tile_changed" cond="ams_edit_changed_color eq 1"/>
+              <bind_state_if cond="ams_edit_save_state eq 1" state="disabled"/>
               <event_cb trigger="clicked" callback="ams_edit_color_page_cb"/>
               <color_swatch name="color_tile_swatch"
                             color_subject="ams_edit_seg_0" colors_subject="ams_edit_color_current_multi"
@@ -403,6 +399,7 @@
               <style name="nav_row"/>
               <style name="styles.press_wash" selector="pressed"/>
               <bind_style_if name="tile_changed" cond="ams_edit_changed_remaining eq 1"/>
+              <bind_state_if cond="ams_edit_save_state eq 1" state="disabled"/>
               <event_cb trigger="clicked" callback="ams_edit_weight_cb"/>
               <text_body width="1"
                          flex_grow="1" bind_text="ams_edit_remaining_text" long_mode="dots" clickable="false"
@@ -439,6 +436,7 @@
             <style name="styles.press_wash" selector="pressed"/>
             <bind_flag_if cond="ams_edit_lane_visible eq 0 or (ams_edit_lane_tap ne 1 and ams_edit_runout_stated eq 0)"
                           flag="hidden"/>
+            <bind_state_if cond="ams_edit_save_state eq 1" state="disabled"/>
             <event_cb trigger="clicked" callback="ams_edit_open_lane_cb"/>
             <lv_obj height="content"
                     flex_grow="1" style_pad_all="0" style_pad_gap="0" flex_flow="column" style_bg_opa="0"
@@ -465,6 +463,7 @@
             <style name="nav_row"/>
             <style name="styles.press_wash" selector="pressed"/>
             <bind_flag_if cond="ams_edit_is_managed eq 0 or ams_edit_adding eq 1" flag="hidden"/>
+            <bind_state_if cond="ams_edit_save_state eq 1" state="disabled"/>
             <event_cb trigger="clicked" callback="ams_edit_open_details_cb"/>
             <lv_obj height="content"
                     flex_grow="1" style_pad_all="0" style_pad_gap="0" flex_flow="column" style_bg_opa="0"
@@ -491,6 +490,7 @@
                      width="content" height="#ams_edit_row_h" icon="swap_horizontal" text="Change Spool"
                      variant="secondary">
             <bind_flag_if cond="ams_edit_adding eq 1 or ams_edit_dirty eq 1" flag="hidden"/>
+            <bind_state_if cond="ams_edit_save_state eq 1" state="disabled"/>
             <event_cb trigger="clicked" callback="ams_edit_new_spool_cb"/>
           </ui_button>
           <ui_button name="btn_summary_print_label"
@@ -541,7 +541,7 @@
                      style_text_color="#text_muted" hidden="true">
             <bind_flag_if cond="ams_edit_clear_visible eq 0 or ams_edit_dirty eq 1 or ams_edit_adding eq 1"
                           flag="hidden"/>
-            <bind_state_if_eq subject="ams_edit_clear_blocked" state="disabled" ref_value="1"/>
+            <bind_state_if cond="ams_edit_clear_blocked eq 1 or ams_edit_save_state eq 1" state="disabled"/>
             <event_cb trigger="clicked" callback="ams_edit_clear_spool_cb"/>
           </ui_button>
         </lv_obj>
@@ -571,6 +571,7 @@
         </ui_button>
         <ui_button name="btn_choose_spool"
                    width="100%" height="#button_height" text="Choose a Different Spool" variant="outline">
+          <bind_state_if cond="ams_edit_save_state eq 1" state="disabled"/>
           <event_cb trigger="clicked" callback="ams_edit_choose_spool_cb"/>
         </ui_button>
         <!-- A lane that ran out still holds its record or Spoolman link:
@@ -579,7 +580,7 @@
                    width="100%" height="#button_height" text="Clear Lane" variant="outline" style_border_color="#danger"
                    style_text_color="#danger" hidden="true">
           <bind_flag_if_eq subject="ams_edit_clear_visible" flag="hidden" ref_value="0"/>
-          <bind_state_if_eq subject="ams_edit_clear_blocked" state="disabled" ref_value="1"/>
+          <bind_state_if cond="ams_edit_clear_blocked eq 1 or ams_edit_save_state eq 1" state="disabled"/>
           <event_cb trigger="clicked" callback="ams_edit_clear_spool_cb"/>
         </ui_button>
       </lv_obj>
@@ -792,22 +793,7 @@
                 style_pad_gap="#space_xs" scrollable="false">
           <text_body width="#ams_edit_label_w" text="Temps" long_mode="dots"/>
           <text_small name="filament_temps"
-                      flex_grow="1" bind_text="ams_edit_temp_text" long_mode="dots" style_text_color="#text_muted">
-            <bind_flag_if_eq subject="ams_edit_material_wait" flag="hidden" ref_value="1"/>
-          </text_small>
-          <!-- A change waits for its material. There are no temperatures without one, and the
-               open material list leaves this half of the row free. -->
-          <text_small name="material_wait_note"
-                      flex_grow="1" text="Choose a material to save this." long_mode="wrap" style_text_color="#warning"
-                      hidden="true">
-            <bind_flag_if_eq subject="ams_edit_material_wait" flag="hidden" ref_value="0"/>
-          </text_small>
-          <!-- The half the list covers: a long note wraps beside it. -->
-          <lv_obj height="1"
-                  flex_grow="1" style_pad_all="0" style_bg_opa="0" style_border_width="0" scrollable="false"
-                  clickable="false" hidden="true">
-            <bind_flag_if_eq subject="ams_edit_material_wait" flag="hidden" ref_value="0"/>
-          </lv_obj>
+                      flex_grow="1" bind_text="ams_edit_temp_text" long_mode="dots" style_text_color="#text_muted"/>
           <tag_badge subject="ams_edit_tag_temps"/>
         </lv_obj>
 

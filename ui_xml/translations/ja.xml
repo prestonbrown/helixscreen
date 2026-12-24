@@ -1122,7 +1122,9 @@
   <translation tag="Choose Layer" ja="レイヤーを選択"/>
   <translation tag="Choose Model" ja="モデルを選択"/>
   <translation tag="Choose a Different Spool" ja="別のスプールを選択"/>
+  <translation tag="Choose a color to save this." ja="保存するには色を選択してください。"/>
   <translation tag="Choose a discovered printer" ja="見つかったプリンターを選択"/>
+  <translation tag="Choose a filament to save this." ja="保存するにはフィラメントを選択してください。"/>
   <translation tag="Choose a lane" ja="レーンを選択"/>
   <translation tag="Choose a material to save this." ja="保存するには素材を選択してください。"/>
   <translation tag="Choose an existing filament, or tap + New to create one." ja="既存のフィラメントを選択するか、+ 新規をタップして作成してください。"/>
@@ -3738,7 +3740,6 @@
   <translation tag="Not run" ja="未実行"/>
   <translation tag="Not saved until you tap Save" ja="保存をタップするまで保存されません"/>
   <translation tag="Not saved: a different spool is here now." ja="保存されていません: 現在は別のスプールが入っています。"/>
-  <translation tag="Not saved: no material was chosen." ja="保存されていません: 素材が選択されていません。"/>
   <translation tag="Not saved: the printer changed." ja="保存されていません: プリンターが切り替わりました。"/>
   <translation tag="Not saved: {} is still saving. Try again." ja="保存されていません: {} はまだ保存中です。もう一度お試しください。"/>
   <translation tag="Not saved: {}." ja="保存されていません: {}。"/>
@@ -6927,6 +6928,8 @@
   <translation tag="You: about {} min at the start, then it runs on its own" ja="最初の約{}分だけ操作が必要で、その後は自動で進みます"/>
   <translation tag="Your PID values are kept. You can switch back here any time." ja="PID の値は保持されます。いつでもここで元に戻せます。"/>
   <translation tag="Your arrangement on this page is replaced. Widget settings stay." ja="このページの配置は置き換えられます。ウィジェットの設定は保持されます。"/>
+  <translation tag="Your changes to {} won&apos;t be saved." ja="{}への変更は保存されません。"/>
+  <translation tag="Your changes won&apos;t be saved." ja="変更は保存されません。"/>
   <translation tag="Your completed prints will appear here" ja="完了した印刷がここに表示されます"/>
   <translation tag="Your config could not be put back: {}" ja="設定を元に戻せませんでした: {}"/>
   <translation tag="Your filament system" ja="フィラメントシステム"/>

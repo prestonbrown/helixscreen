@@ -257,45 +257,33 @@ TEST_CASE_METHOD(BoxWinsFixture, "a box-held lane shows the box and names only a
     close_editor_overlay();
 }
 
-TEST_CASE_METHOD(BoxWinsFixture, "taking over a spool that names no material asks for one",
+TEST_CASE_METHOD(BoxWinsFixture, "taking over a spool that names no material waits for one",
                  "[ams_edit_overlay][box_wins][live_save]") {
-    const bool pick = GENERATE(true, false);
-    CAPTURE(pick);
     client.spoolman_mock().get_mock_spools().back().material.clear();
     SlotInfo lane = box_lane();
     lane.material.clear();
+    REQUIRE(helix::test::apply_edit(*backend, 0, lane).success());
     open(true, lane);
     REQUIRE(access.spool_disagrees() == 1);
 
     tap("btn_reapply_spool");
     settle();
     CHECK_FALSE(fired); // a color with no material reaches no lane
-    CHECK(lv_dropdown_is_open(access.widget("dropdown_material")));
-
-    if (pick) {
-        REQUIRE(access.pick_dropdown("dropdown_material", "PETG"));
+    REQUIRE(access.pick_dropdown("dropdown_material", "PETG"));
+    access.call_handle_save();
+    settle();
+    // A material the spool's record does not state: update the record?
+    CHECK_FALSE(fired);
+    lv_obj_t* dialog = ModalStack::instance().top_dialog();
+    REQUIRE(dialog != nullptr);
+    lv_obj_send_event(lv_obj_find_by_name(dialog, "btn_primary"), LV_EVENT_CLICKED, nullptr);
+    for (int i = 0; i < 5 && !fired; ++i) {
         settle();
-        // A material the spool's record does not state: update the record?
-        CHECK_FALSE(fired);
-        lv_obj_t* dialog = ModalStack::instance().top_dialog();
-        REQUIRE(dialog != nullptr);
-        lv_obj_send_event(lv_obj_find_by_name(dialog, "btn_primary"), LV_EVENT_CLICKED, nullptr);
-        for (int i = 0; i < 5 && !fired; ++i) {
-            settle();
-        }
-        REQUIRE(fired);
-        CHECK(captured.slot_info.material == "PETG");
-        CHECK(captured.slot_info.spoolman_id == 149);
-        CHECK(captured.slot_info.color_rgb == 0x000000U);
-    } else {
-        access.call_handle_back();
-        settle();
-        CHECK_FALSE(fired);
-        CHECK(access.save_state() == AmsEditOverlayViewTestAccess::kSaveFailed);
-        CHECK(access.working_info().spoolman_id == 149);
-        CHECK(access.working_info().color_rgb == 0xFF0000U);
     }
-    close_editor_overlay();
+    REQUIRE(fired);
+    CHECK(captured.slot_info.material == "PETG");
+    CHECK(captured.slot_info.spoolman_id == 149);
+    CHECK(captured.slot_info.color_rgb == 0x000000U);
 }
 
 TEST_CASE_METHOD(BoxWinsFixture, "unlinking takes the link and nothing the user left unsaved",
@@ -1100,10 +1088,9 @@ TEST_CASE_METHOD(ViewFixture, "a new spool on an unweighed lane saves as 1 kg",
     access.click("btn_new_spool");
     REQUIRE(access.is_new());
 
+    access.call_apply_color(0x00FF00);
     if (row.pick) {
         REQUIRE(access.pick_dropdown("dropdown_material", row.pick));
-    } else {
-        access.call_apply_color(0x00FF00);
     }
     if (row.typed >= 0) {
         access.call_apply_weight(row.typed);
@@ -1324,9 +1311,6 @@ TEST_CASE_METHOD(MockApiUiFixture,
     REQUIRE(access.field_text("detail_field_location") == "Dry box 1");
 
     access.scan_spool(spool_b);
-    // Before B's record lands the fields are blank, not A's.
-    CHECK(access.field_text("detail_field_location").empty());
-    CHECK(access.field_text("detail_field_comment").empty());
     pump(*this);
     CHECK(access.field_text("detail_field_location") == "Shelf B");
     CHECK(access.detail_id() == 22);
@@ -1936,8 +1920,8 @@ TEST_CASE_METHOD(CommitViewFixture, "an Assigned Tool pick is written through th
     CHECK(toasts[0].first == ToastSeverity::WARNING);
     CHECK(toasts[0].second.find("T0") != std::string::npos);
     CHECK(toasts[0].second.find("T2") != std::string::npos);
-    CHECK(completions == 0); // no slot edit is sent
-    close_editor_overlay();
+    CHECK_FALSE(saved); // no slot edit is sent
+    CHECK(access.closed());
 }
 
 TEST_CASE_METHOD(BoxWinsFixture,
@@ -2330,6 +2314,14 @@ struct SaveAckFixture : ViewFixture {
         settle();
     }
 
+    /// Open lane 1 again once a Save has closed the editor.
+    void reopen() {
+        process_lvgl(400);
+        settle();
+        REQUIRE(access.closed());
+        open_on(1);
+    }
+
     /// Confirm color @p cell on the color page, then Save.
     void confirm_color(int cell) {
         access.call_open_color_page();
@@ -2396,39 +2388,6 @@ TEST_CASE_METHOD(SaveAckFixture, "a color confirmed after a strip switch lands o
     close_editor_overlay();
 }
 
-TEST_CASE_METHOD(
-    SaveAckFixture,
-    "a change queued behind a save is delivered to its own lane after the editor closes",
-    "[ams_edit_overlay][save_ack][lane_strip]") {
-    const uint32_t picked = helix::color_palette(helix::ColorPalette::Filament)[31];
-    describe_lane0();
-    const float lane0_weight = backend->get_slot_info(0).remaining_weight_g;
-
-    open_on(1);
-    client.defer_next("server.database.post_item");
-    confirm_color(31);
-    REQUIRE(access.save_state() == 1);
-    access.confirm_weight(250); // queued behind the running save
-    // Leave the way a navbar tap does: the stack is cleared with no Back.
-    NavigationManager::instance().go_back();
-    settle();
-    process_lvgl(400);
-
-    // Lane 1's save lands; the change that waited follows it, on lane 1.
-    client.fire_deferred("server.database.post_item");
-    settle();
-    CHECK(backend->get_slot_info(1).color_rgb == picked);
-    CHECK(backend->get_slot_info(1).remaining_weight_g == Catch::Approx(250.0f));
-
-    // Lane 1's second edit never reaches lane 0.
-    open_on(0);
-    confirm_color(12);
-    CHECK(backend->get_slot_info(0).remaining_weight_g == Catch::Approx(lane0_weight));
-    CHECK(backend->get_slot_info(0).color_rgb ==
-          helix::color_palette(helix::ColorPalette::Filament)[12]);
-    close_editor_overlay();
-}
-
 TEST_CASE_METHOD(SaveAckFixture, "a refused save of a lane the editor left toasts that lane's name",
                  "[ams_edit_overlay][save_ack][lane_strip]") {
     std::vector<std::string> toasts;
@@ -2475,6 +2434,7 @@ TEST_CASE_METHOD(SaveAckFixture, "a clean editor shows the lane's filament as a 
                  "[ams_edit_overlay][save_ack][live_save]") {
     save_petg(access);
     settle();
+    reopen();
     SlotInfo used = backend->get_slot_info(1);
     used.remaining_weight_g = 123.0f;
     REQUIRE(helix::test::apply_edit(*backend, 1, used).success());
@@ -2494,6 +2454,7 @@ TEST_CASE_METHOD(SaveAckFixture,
     REQUIRE(helix::test::apply_edit(*backend, 1, start).success());
     save_petg(access);
     settle();
+    reopen();
     const uint32_t picked = helix::color_palette(helix::ColorPalette::Filament)[31];
     access.call_open_color_page();
     settle();
@@ -2513,38 +2474,6 @@ TEST_CASE_METHOD(SaveAckFixture,
     settle();
     CHECK(backend->get_slot_info(1).color_rgb == picked);
     CHECK(backend->get_slot_info(1).remaining_weight_g == Catch::Approx(123.0f));
-    close_editor_overlay();
-}
-
-TEST_CASE_METHOD(SaveAckFixture,
-                 "Other on a lane with no material asks for one, and Back drops the pick",
-                 "[ams_edit_overlay][save_ack][filament_panel]") {
-    SlotInfo blank;
-    blank.slot_index = 0;
-    blank.status = SlotStatus::AVAILABLE;
-    REQUIRE(backend->get_slot_info(0).material.empty());
-    open_on(0, blank);
-    const std::string shown = access.subject_text("ams_edit_product_line");
-    const auto before = access.sel();
-    access.click("filament_tile");
-    settle();
-    access.call_brand_chip(1);
-    access.call_product_chip(static_cast<int>(access.panel_product_count())); // Other
-    access.call_confirm_panel();
-    settle();
-    process_lvgl(400);
-    // It asks for the material rather than saving PLA.
-    REQUIRE(access.page() == AmsEditOverlay::kPageFilament);
-    CHECK(backend->get_slot_info(0).material.empty());
-    CHECK_FALSE(access.closed());
-
-    access.call_handle_back();
-    settle();
-    CHECK(access.page() == AmsEditOverlay::kPageEmpty);
-    CHECK(access.sel().brand == before.brand);
-    CHECK(access.subject_text("ams_edit_product_line") == shown);
-    CHECK_FALSE(access.dirty());
-    CHECK(backend->get_slot_info(0).material.empty());
     close_editor_overlay();
 }
 
@@ -2575,6 +2504,7 @@ TEST_CASE_METHOD(SaveAckFixture, "Back on the color page drops a Translucent tog
                  "[ams_edit_overlay][save_ack][color_picker]") {
     save_petg(access);
     settle();
+    reopen();
     REQUIRE_FALSE(backend->get_slot_info(1).translucent);
     access.call_open_color_page();
     settle();
@@ -2602,6 +2532,7 @@ TEST_CASE_METHOD(SaveAckFixture,
                  "[ams_edit_overlay][save_ack][filament_panel]") {
     save_petg(access);
     settle();
+    reopen();
     REQUIRE(access.save_state() == 0);
 
     // It opens on the lane's brand: a lane with a material and no brand is Generic.
@@ -2657,9 +2588,11 @@ TEST_CASE_METHOD(SaveAckFixture, "the Remaining keypad opens on the weight the s
                  "[ams_edit_overlay][save_ack][keypad]") {
     save_petg(access);
     settle();
+    reopen();
     // Spoolman weights are fractional; the field takes whole grams.
     access.confirm_weight(640.4f);
     settle();
+    reopen();
     REQUIRE(access.subject_text("ams_edit_remaining_text") == "640 g");
     ui_keypad_init(lv_screen_active());
     access.call_handle_weight_tap();
@@ -2688,28 +2621,6 @@ TEST_CASE_METHOD(SaveAckFixture, "the Remaining keypad opens on the weight the s
     close_editor_overlay();
 }
 
-TEST_CASE_METHOD(SaveAckFixture,
-                 "a second confirm while a save is in flight is resent and keeps both edits",
-                 "[ams_edit_overlay][save_ack][live_save]") {
-    client.defer_next("server.database.post_item");
-    save_petg(access);
-    REQUIRE(access.save_state() == 1);
-
-    access.confirm_weight(500); // arrives while the PETG write is out
-    CHECK(access.save_state() == 1);
-    CHECK(backend->get_slot_info(1).remaining_weight_g != Catch::Approx(500.0f));
-
-    client.fire_deferred("server.database.post_item");
-    settle();
-    settle();
-    CHECK_FALSE(access.closed());
-    CHECK(access.save_state() == 0);
-    CHECK(backend->get_slot_info(1).material == "PETG");
-    CHECK(backend->get_slot_info(1).remaining_weight_g == Catch::Approx(500.0f));
-    CHECK_FALSE(access.dirty());
-    close_editor_overlay();
-}
-
 TEST_CASE_METHOD(SaveAckFixture, "a save queued behind a load says which load it waits for",
                  "[ams_edit_overlay][save_ack]") {
     backend->set_operation(AmsAction::LOADING, 0);
@@ -2731,8 +2642,7 @@ TEST_CASE_METHOD(SaveAckFixture, "a save queued behind a load says which load it
 
     client.fire_deferred("server.database.post_item");
     settle();
-    CHECK(access.save_state() == 0);
-    close_editor_overlay();
+    CHECK(access.closed());
 }
 
 TEST_CASE_METHOD(SaveAckFixture, "a save whose write fails keeps the editor open and says why",
@@ -2804,9 +2714,8 @@ TEST_CASE_METHOD(SaveAckFixture, "a meter flush between Save and its echo still 
     client.fire_deferred("server.database.get_item");
     settle();
 
-    CHECK(access.save_state() == 0);
+    CHECK(access.closed());
     CHECK(backend->get_slot_info(1).material == "PETG");
-    close_editor_overlay();
 }
 
 namespace {
@@ -2963,31 +2872,6 @@ TEST_CASE_METHOD(CommitViewFixture,
     REQUIRE(done.fired);
     CHECK(done.result.slot_info.material == "ASA");
     CHECK(done.result.slot_info.color_rgb == 0x7F7F7F);
-    CHECK(done.result.slot_info.spoolman_id == 0);
-}
-
-TEST_CASE_METHOD(ViewFixture,
-                 "assigning a new spool to a lane linked to a registry spool unlinks it",
-                 "[ams_edit_overlay][spool-assign][local_spools]") {
-    // The form's default type (PLA) is never written over a linked lane's own material.
-    const std::string material = GENERATE("ASA", "");
-    CAPTURE(material);
-    set_spoolman_available(false);
-    AssignCapture done;
-    SlotInfo linked;
-    linked.material = material;
-    linked.color_rgb = 0x336699;
-    helix::set_spool_link(linked, helix::LinkedSpool::local(7));
-    REQUIRE(overlay.show_for_slot(test_screen(), 0, linked, nullptr, done.callback(),
-                                  /*open_on_picker=*/false));
-    pump(*this);
-
-    access.call_assign_local();
-    pump(*this);
-
-    REQUIRE(done.fired);
-    CHECK(done.result.slot_info.material == material);
-    CHECK(done.result.slot_info.local_spool_id == 0);
     CHECK(done.result.slot_info.spoolman_id == 0);
 }
 
@@ -3343,9 +3227,8 @@ TEST_CASE_METHOD(SaveAckFixture, "a picked color joins the recents only once the
     CHECK(recents() == before);
     client.fire_deferred("server.database.post_item");
     settle();
-    REQUIRE(access.save_state() == 0);
+    REQUIRE(access.closed());
     CHECK(recents().front() == 0x2468AC);
-    close_editor_overlay();
 }
 
 TEST_CASE_METHOD(CommitViewFixture,

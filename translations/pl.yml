@@ -3946,7 +3946,10 @@ translations:
   Not turned: Nieobrócone
   Not run: Nie uruchomiono
   'Choose a material to save this.': 'Wybierz materiał, aby to zapisać.'
-  'Not saved: no material was chosen.': 'Nie zapisano: nie wybrano materiału.'
+  'Choose a filament to save this.': 'Wybierz filament, aby to zapisać.'
+  'Choose a color to save this.': 'Wybierz kolor, aby to zapisać.'
+  'Your changes to {} won''t be saved.': 'Zmiany w {} nie zostaną zapisane.'
+  'Your changes won''t be saved.': 'Zmiany nie zostaną zapisane.'
   Not saved until you tap Save: 'Nie zostanie zapisane, dopóki nie dotkniesz Zapisz'
   'Not saved: a different spool is here now.': 'Nie zapisano: jest tu teraz inna szpula.'
   'Not saved: the printer changed.': 'Nie zapisano: zmieniono drukarkę.'

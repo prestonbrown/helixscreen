@@ -1122,7 +1122,9 @@
   <translation tag="Choose Layer" ko="레이어 선택"/>
   <translation tag="Choose Model" ko="모델 선택"/>
   <translation tag="Choose a Different Spool" ko="다른 스풀 선택"/>
+  <translation tag="Choose a color to save this." ko="저장하려면 색상을 선택하세요."/>
   <translation tag="Choose a discovered printer" ko="검색된 프린터 선택"/>
+  <translation tag="Choose a filament to save this." ko="저장하려면 필라멘트를 선택하세요."/>
   <translation tag="Choose a lane" ko="레인 선택"/>
   <translation tag="Choose a material to save this." ko="저장하려면 소재를 선택하세요."/>
   <translation tag="Choose an existing filament, or tap + New to create one." ko="기존 필라멘트를 선택하거나 + 새로 만들기를 눌러 추가하세요."/>
@@ -3738,7 +3740,6 @@
   <translation tag="Not run" ko="실행되지 않음"/>
   <translation tag="Not saved until you tap Save" ko="저장을 누를 때까지 저장되지 않음"/>
   <translation tag="Not saved: a different spool is here now." ko="저장되지 않음: 지금은 다른 스풀이 있습니다."/>
-  <translation tag="Not saved: no material was chosen." ko="저장되지 않음: 소재를 선택하지 않았습니다."/>
   <translation tag="Not saved: the printer changed." ko="저장되지 않음: 프린터가 변경되었습니다."/>
   <translation tag="Not saved: {} is still saving. Try again." ko="저장되지 않음: {}이(가) 아직 저장 중입니다. 다시 시도하세요."/>
   <translation tag="Not saved: {}." ko="저장되지 않음: {}."/>
@@ -6927,6 +6928,8 @@
   <translation tag="You: about {} min at the start, then it runs on its own" ko="사용자 조작: 시작 시 약 {}분, 이후 자동 진행"/>
   <translation tag="Your PID values are kept. You can switch back here any time." ko="기존 PID 값은 유지되며 언제든지 여기에서 다시 전환할 수 있습니다."/>
   <translation tag="Your arrangement on this page is replaced. Widget settings stay." ko="이 페이지의 배치가 바뀝니다. 위젯 설정은 유지됩니다."/>
+  <translation tag="Your changes to {} won&apos;t be saved." ko="{}에 대한 변경 사항은 저장되지 않습니다."/>
+  <translation tag="Your changes won&apos;t be saved." ko="변경 사항은 저장되지 않습니다."/>
   <translation tag="Your completed prints will appear here" ko="완료된 출력물이 여기에 표시됩니다"/>
   <translation tag="Your config could not be put back: {}" ko="설정을 되돌리지 못했습니다: {}"/>
   <translation tag="Your filament system" ko="필라멘트 시스템"/>

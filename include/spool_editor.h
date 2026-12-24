@@ -7,6 +7,7 @@
 #include "spool_change.h"
 #include "spool_form.h"
 
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -40,9 +41,9 @@ enum class SubScreen { None, List, Filament, Lane, Details };
 /// The question the editor has open.
 enum class EditorQuestion { None, Discard, DifferentFilament, Remove };
 
-/// What the change in flight is: a Save closes the editor once it holds, a list pick and a Remove
-/// leave it open.
-enum class SaveKind { Save, Pick, Remove };
+/// What the change in flight is: a Save closes the editor once it holds; a list pick (or a scan),
+/// a Remove and a one-tap fix on the summary leave it open.
+enum class SaveKind { Save, Pick, Remove, Fix };
 
 /// Why Save is disabled: the draft names no filament, no color, or no material.
 enum class SaveBlock { None, Filament, Color, Material };
@@ -53,8 +54,8 @@ struct EditorState {
     SaveKind saving_kind = SaveKind::Save;
     SubScreen sub = SubScreen::None;
     EditorQuestion question = EditorQuestion::None;
-    /// Where a confirmed Discard goes: -1 closes the editor, else the lane the strip chose.
-    int discard_switch_to = -1;
+    /// Where a confirmed Discard goes: nothing closes the editor, else the holder chosen.
+    std::optional<int> discard_switch_to;
     std::string error; ///< why the last change did not hold
 };
 
@@ -71,17 +72,19 @@ struct EditorEvent {
         SameAsLast, ///< last: a new spool filled from it, unlinked
         OpenPage,   ///< page: a form page from the summary
         Back,
-        Remove,  ///< asks first
-        Confirm, ///< the open question's yes: Discard, or Remove
-        Dismiss, ///< the open question closed without a yes
-        Update,  ///< "Different filament?": update the spool
-        Unlink,  ///< "Different filament?": unlink it, keep it on this holder
-        Save, ///< new_op: what a new spool is filed as; asks_identity: it changes a linked spool's
-              ///< filament
-        ListPick,  ///< tracked: the spool has a record
+        Remove,    ///< asks first
+        Confirm,   ///< the open question's yes: Discard, or Remove
+        Dismiss,   ///< the open question closed without a yes
+        Update,    ///< "Different filament?": update the spool
+        Unlink,    ///< "Different filament?": unlink it, keep it on this holder
+        Save,      ///< op: what a new spool is filed as; asks_identity: it changes a linked spool's
+                   ///< filament
+        ListPick,  ///< a spool picked from the list or scanned; tracked: it has a record
+        Fix,       ///< op: a one-tap fix of the spool on the summary
+        Problem,   ///< reason: why the form cannot be saved as it is; empty clears it
         Saved,     ///< read: the holder after the change held
         Failed,    ///< read: the holder now; reason
-        LaneStrip, ///< slot: another lane chosen on the strip
+        LaneStrip, ///< slot: another holder chosen (the strip, or an opener over the editor)
         Read,      ///< read: the printer reports the holder
         Left,      ///< home, a disconnect or a printer switch took the editor away
     };
@@ -93,11 +96,12 @@ struct EditorEvent {
     bool busy = false; ///< Open: a save for this holder is still running
     SubScreen page = SubScreen::None;
     SlotInfo last;
-    SpoolOp new_op = SpoolOp::Untracked;
+    SpoolOp op = SpoolOp::Untracked;
     bool asks_identity = false;
     bool tracked = false;
     int slot = -1;
     std::string reason;
+    bool other_spool = false; ///< Failed: what the change was for is not in the holder now
 };
 
 struct EditorEffect {
@@ -108,7 +112,7 @@ struct EditorEffect {
         FetchRecord,  ///< the draft's linked spool
         Submit,       ///< op, update_record
         Toast,        ///< toast; dropped names the draft a different spool replaced
-        SwitchHolder, ///< slot: open the editor on that lane
+        SwitchHolder, ///< slot: open the editor on that holder
     };
     enum class ToastKind { StillSaving, DraftDropped, NotSaved };
 
@@ -129,7 +133,7 @@ struct EditorEffect {
 [[nodiscard]] EditorScreen screen(const SpoolEditor& editor);
 [[nodiscard]] SaveBlock save_block(const SpoolEditor& editor);
 /// What Save writes for a draft of an existing spool, from what the holder reads now: an edit
-/// while it still holds that spool, else the spool put back in.
+/// while it still records that spool, else the spool put back in.
 [[nodiscard]] SpoolOp save_op(const SpoolEditor& editor);
 
 /// The draft, whole, on @p read: nothing staged, the record's fields reseeded.

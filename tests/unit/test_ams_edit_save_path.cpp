@@ -131,50 +131,26 @@ struct LinkedLaneEditor : OverlayConsumerCommitFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(LinkedLaneEditor,
-                 "a change waiting on a Spoolman save is saved after the editor closes",
-                 "[ams_edit_overlay][live_save]") {
-    open(0);
-    client.defer_next(kProxy);
-    access.confirm_weight(500.0f);
-    settle();
-    access.confirm_weight(400.0f);
-    leave();
-
-    client.fire_deferred(kProxy);
-    settle();
-    // Both the lane and the spool's record hold the second weight.
-    CHECK(backend->get_slot_info(0).remaining_weight_g == Catch::Approx(400.0f));
-    REQUIRE_FALSE(client.spoolman_mock().weight_updates.empty());
-    CHECK(client.spoolman_mock().weight_updates.back().remaining_weight_g == Catch::Approx(400.0));
-    CHECK(toasts.shown.empty());
-}
-
 TEST_CASE_METHOD(LinkedLaneEditor, "a save that ends after the editor closed names what failed",
                  "[ams_edit_overlay][save][live_save]") {
     enum class End { Lands, SpoolmanFails, LaneRefuses };
     struct Row {
         const char* name;
         bool back; ///< left with Back, else by the navbar
-        bool second_change;
         End end;
         float lane_grams; ///< -1: not this row's concern
         int toasts;
     };
     const auto row = GENERATE(values<Row>({
-        {"Back, lands", true, false, End::Lands, 500.0f, 0},
-        {"Back, fails", true, false, End::SpoolmanFails, 850.0f, 1},
-        {"two changes, both fail", false, true, End::SpoolmanFails, 850.0f, 2},
-        {"the lane refuses", false, false, End::LaneRefuses, -1.0f, 1},
+        {"Back, lands", true, End::Lands, 500.0f, 1},
+        {"Back, fails", true, End::SpoolmanFails, 850.0f, 1},
+        {"the lane refuses", false, End::LaneRefuses, -1.0f, 1},
     }));
     CAPTURE(row.name);
     open(0);
     client.defer_next(kProxy);
     access.confirm_weight(500.0f);
     settle();
-    if (row.second_change) {
-        access.confirm_weight(400.0f);
-    }
     if (row.back) {
         access.call_handle_back();
         settle();
@@ -315,6 +291,14 @@ TEST_CASE_METHOD(LinkedLaneEditor,
     access.open_page(AmsEditOverlay::kPageFilament);
     REQUIRE(access.pick_dropdown("dropdown_material", "PETG"));
     access.call_handle_back();
+    // Save waits for a color, and the line under the spool says why.
+    CHECK(AmsEditOverlayViewTestAccess::subject_int("ams_edit_save_ready") == 0);
+    const std::string why = access.subject_text("ams_edit_draft_note");
+    access.call_handle_save();
+    settle();
+    CHECK(backend->get_slot_info(0).material.empty());
+    access.call_apply_color(0x12F0A0);
+    CHECK(access.subject_text("ams_edit_draft_note") != why);
     access.call_handle_save();
     settle();
     CHECK(backend->get_slot_info(0).material == "PETG");
@@ -471,7 +455,7 @@ TEST_CASE_METHOD(LinkedLaneEditor, "a scanned spool leaves the lane that held it
     leave();
 }
 
-TEST_CASE_METHOD(LinkedLaneEditor, "a spool refused from the spool list says so over the list",
+TEST_CASE_METHOD(LinkedLaneEditor, "a spool refused from the spool list says why on the summary",
                  "[ams_edit_overlay][live_save]") {
     const auto tap = [this](lv_obj_t* under, const char* name) {
         lv_obj_t* target = lv_obj_find_by_name(under, name);
@@ -487,8 +471,8 @@ TEST_CASE_METHOD(LinkedLaneEditor, "a spool refused from the spool list says so 
     REQUIRE(row);
     tap(row, "row_use");
     CHECK(backend->get_slot_info(0).spoolman_id == 7);
-    REQUIRE(toasts.shown.size() == 1);
-    CHECK(toasts.shown[0].message == "Not saved: refused.");
+    CHECK(access.page() == AmsEditOverlay::kPageSummary);
+    CHECK(access.save_error() == "Not saved: refused.");
     leave();
 }
 

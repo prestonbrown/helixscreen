@@ -33,6 +33,8 @@
   <translation tag="Change LED color based on printer state" en-GB="Change LED colour based on printer state"/>
   <translation tag="Checked {} · finds the speeds that leave fine vertical lines" en-GB="Checked {} · finds the speeds that leave fine vertical lines"/>
   <translation tag="Checked {} · shows how far to turn each screw" en-GB="Checked {} · shows how far to turn each screw"/>
+  <translation tag="Choose a color to save this." en-GB="Choose a colour to save this."/>
+  <translation tag="Choose a filament to save this." en-GB="Choose a filament to save this."/>
   <translation tag="Choose rendering mode for bed mesh visualization" en-GB="Choose rendering mode for bed mesh visualisation"/>
   <translation tag="Choose the model that matches your printer. This sets the print macros, fan roles and calibration behavior HelixScreen uses." en-GB="Choose the model that matches your printer. This sets the print macros, fan roles and calibration behaviour HelixScreen uses."/>
   <translation tag="Color" en-GB="Colour"/>
@@ -189,6 +191,8 @@
   <translation tag="Waiting for the hub&apos;s bowden length" en-GB="Waiting for the hub&apos;s bowden length"/>
   <translation tag="Which analog clock to show" en-GB="Which analogue clock to show"/>
   <translation tag="WiFi initialization failed: {}" en-GB="WiFi initialisation failed: {}"/>
+  <translation tag="Your changes to {} won&apos;t be saved." en-GB="Your changes to {} won&apos;t be saved."/>
+  <translation tag="Your changes won&apos;t be saved." en-GB="Your changes won&apos;t be saved."/>
   <translation tag="Your file asks for outer walls at {0:.0f} mm/s. This printer shook hardest at {1:.0f}-{2:.0f} mm/s in its last Vertical Artifact Check, which can print fine vertical lines on walls along X or Y. {3} (Orca: Outer wall speed; PrusaSlicer: External perimeters)." en-GB="Your file asks for outer walls at {0:.0f} mm/s. This printer shook hardest at {1:.0f}-{2:.0f} mm/s in its last Vertical Artefact Check, which can print fine vertical lines on walls along X or Y. {3} (Orca: Outer wall speed; PrusaSlicer: External perimeters)."/>
   <translation tag="Your icons" en-GB="Your icons"/>
   <translation tag="Z probes for bed leveling and mesh generation" en-GB="Z probes for bed levelling and mesh generation"/>

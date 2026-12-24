@@ -140,9 +140,16 @@ std::vector<Effect> settle(SpoolEditor& editor, const EditorEvent& event) {
     editor.form.lane_baseline = event.read;
     if (event.kind == Kind::Failed) {
         state.error = event.reason;
-        if (state.saving_kind == SaveKind::Save && !state.is_new) {
+        SpoolForm& form = editor.form;
+        // A pick, a Remove or a fix had no draft to keep; another spool in the holder makes the
+        // draft the old one's.
+        if (state.saving_kind != SaveKind::Save || event.other_spool ||
+            (!state.is_new && holder_holds(event.read) && !same_spool(form.original, event.read))) {
+            drop_draft(editor);
+            return fetch_if_linked(form);
+        }
+        if (!state.is_new) {
             // The user's changes stay, over the holder as it reads now.
-            SpoolForm& form = editor.form;
             form.working = spool_change::rebase_edits(form.original, form.working, event.read);
             form.original = event.read;
         }
@@ -166,7 +173,7 @@ std::vector<Effect> back(SpoolEditor& editor) {
     }
     if (screen(editor) == EditorScreen::Editing) {
         state.question = EditorQuestion::Discard;
-        state.discard_switch_to = -1;
+        state.discard_switch_to.reset();
         return {ask(EditorQuestion::Discard)};
     }
     return {effect(Effect::Kind::Close)};
@@ -181,7 +188,7 @@ std::vector<Effect> save(SpoolEditor& editor, const EditorEvent& event) {
         state.question = EditorQuestion::DifferentFilament;
         return {ask(EditorQuestion::DifferentFilament)};
     }
-    const SpoolOp op = state.is_new ? event.new_op : save_op(editor);
+    const SpoolOp op = state.is_new ? event.op : save_op(editor);
     begin_saving(state, SaveKind::Save);
     return {submit(op)};
 }
@@ -191,8 +198,8 @@ std::vector<Effect> confirm(SpoolEditor& editor) {
     const EditorQuestion question = std::exchange(state.question, EditorQuestion::None);
     if (question == EditorQuestion::Discard) {
         drop_draft(editor);
-        if (state.discard_switch_to >= 0) {
-            return {switch_holder(std::exchange(state.discard_switch_to, -1))};
+        if (const std::optional<int> to = std::exchange(state.discard_switch_to, std::nullopt)) {
+            return {switch_holder(*to)};
         }
         return {effect(Effect::Kind::Close)};
     }
@@ -238,11 +245,14 @@ SaveBlock save_block(const SpoolEditor& editor) {
 }
 
 SpoolOp save_op(const SpoolEditor& editor) {
-    // A holder holding another spool dropped the draft before Save could reach it.
-    if (holder_holds(editor.form.lane_baseline)) {
+    // The holder still records the draft's spool, loaded or not: an edit of it.
+    const SpoolForm& form = editor.form;
+    const SlotInfo& holder = form.lane_baseline;
+    if ((has_tracked_spool(holder) || !holder.material.empty()) &&
+        spool_link_of(holder) == spool_link_of(form.working)) {
         return SpoolOp::Edit;
     }
-    return has_tracked_spool(editor.form.working) ? SpoolOp::Take : SpoolOp::Untracked;
+    return has_tracked_spool(form.working) ? SpoolOp::Take : SpoolOp::Untracked;
 }
 
 void reset_draft(SpoolForm& form, const SlotInfo& read) {
@@ -285,6 +295,10 @@ std::vector<EditorEffect> step(SpoolEditor& editor, const EditorEvent& event) {
     EditorState& state = editor.state;
     if (event.kind == Kind::Open) {
         return open(editor, event);
+    }
+    if (event.kind == Kind::Problem) {
+        state.error = event.reason;
+        return {};
     }
     const EditorScreen now = screen(editor);
     if (now == EditorScreen::Saving) {
@@ -341,7 +355,7 @@ std::vector<EditorEffect> step(SpoolEditor& editor, const EditorEvent& event) {
         return confirm(editor);
     case Kind::Dismiss:
         state.question = EditorQuestion::None;
-        state.discard_switch_to = -1;
+        state.discard_switch_to.reset();
         return {};
     case Kind::Update:
     case Kind::Unlink:
@@ -353,11 +367,18 @@ std::vector<EditorEffect> step(SpoolEditor& editor, const EditorEvent& event) {
     case Kind::Save:
         return save(editor, event);
     case Kind::ListPick:
-        if (state.sub != SubScreen::List) {
+        // From the list, or a scan over the holder; never over a draft.
+        if (now == EditorScreen::Editing) {
             return {};
         }
         begin_saving(state, SaveKind::Pick);
         return {submit(event.tracked ? SpoolOp::Take : SpoolOp::Untracked)};
+    case Kind::Fix:
+        if (state.sub != SubScreen::None) {
+            return {};
+        }
+        begin_saving(state, SaveKind::Fix);
+        return {submit(event.op)};
     case Kind::LaneStrip:
         if (now == EditorScreen::Editing) {
             state.question = EditorQuestion::Discard;
@@ -375,6 +396,7 @@ std::vector<EditorEffect> step(SpoolEditor& editor, const EditorEvent& event) {
     case Kind::Saved:
     case Kind::Failed:
     case Kind::Open:
+    case Kind::Problem:
         return {};
     }
     return {};
