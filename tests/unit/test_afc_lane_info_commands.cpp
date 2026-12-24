@@ -144,6 +144,18 @@ TEST_CASE_METHOD(LVGLTestFixture,
         REQUIRE(afc.apply_user_edit(0, weighed).success());
         CHECK(afc.gcodes == std::vector<std::string>{"SET_WEIGHT LANE=lane1 WEIGHT=500"});
     }
+    SECTION("an undo AFC has not caught up with still sends the old values") {
+        afc.feed({{"AFC_stepper lane1", {{"material", "PLA"}, {"color", "#112233"}}}});
+        const SlotInfo red = afc.get_slot_info(0);
+        SlotInfo blue = red;
+        blue.material = "PETG";
+        blue.color_rgb = 0x0000FF;
+        REQUIRE(afc.apply_user_edit(0, blue).success());
+        afc.gcodes.clear();
+        REQUIRE(afc.apply_user_edit(0, red).success());
+        CHECK(afc.sent_starting("SET_COLOR LANE=lane1 COLOR=112233"));
+        CHECK(afc.sent_starting("SET_MATERIAL LANE=lane1 MATERIAL=PLA"));
+    }
     SECTION("an edit that empties the lane empties each field AFC held") {
         SlotInfo held = edited_lane();
         held.remaining_weight_g = 415.0f;

@@ -6844,14 +6844,17 @@ AmsError AmsBackendAfc::apply_user_edit(int slot_index, const SlotInfo& info) {
                 execute_gcode(fmt::format("SET_SPOOL_ID LANE={} SPOOL_ID=", lane_name));
             }
 
-            // A field AFC already holds as the edit states it, and that no
+            // A field AFC already holds as the edit states it, that the lane
+            // shows the same way (no write of ours still on its way), and that no
             // empty SET_SPOOL_ID is about to wipe, is not sent again.
             const auto held = ams::lane_sources(lane_id(slot_index)).firmware;
             const bool keeps_fields = !(info.spoolman_id == 0 && old_spoolman_id > 0);
             const bool color_held = keeps_fields && held && held->color_rgb &&
-                                    *held->color_rgb == (info.color_rgb & 0xFFFFFF);
-            const bool material_held =
-                keeps_fields && held && held->material && *held->material == afc_material;
+                                    *held->color_rgb == (info.color_rgb & 0xFFFFFF) &&
+                                    (before.color_rgb & 0xFFFFFF) == (info.color_rgb & 0xFFFFFF);
+            const bool material_held = keeps_fields && held && held->material &&
+                                       *held->material == afc_material &&
+                                       before.material == info.material;
             // A field the edit empties is emptied on AFC, as clear_values()
             // leaves it: an empty COLOR stores a bare '#', and a zero weight
             // beside no material reads as unknown.
