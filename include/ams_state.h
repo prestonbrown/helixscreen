@@ -451,6 +451,16 @@ class AmsState {
     [[nodiscard]] std::optional<ErrorEvent> standing_fault() const;
 
     /**
+     * @brief One line saying what the filament system's standing fault is
+     *
+     * Asked fresh each call: the backend's standing_fault() (detail, else
+     * title), else, when the system itself reports the ERROR action, its cause
+     * or a generic name. A backend with neither (Happy Hare) answers nullopt.
+     * Main thread only.
+     */
+    [[nodiscard]] std::optional<std::string> standing_fault_summary() const;
+
+    /**
      * @brief standing_fault() when it is the fault @p shown describes
      *
      * The same fault: raised by the filament system (a source of its own, not

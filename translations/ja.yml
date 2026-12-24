@@ -6411,6 +6411,7 @@ translations:
 
     ハイパーラプスなら一定間隔で撮影します。'
   This firmware can only switch slots by loading them: 'このファームウェアはスロットを装填して切り替えることしかできません'
+  'The filament system still reports an error: {}. Print anyway?': "フィラメントシステムがまだエラーを報告しています: {}。そのまま印刷しますか？"
   The filament system went away: 'フィラメントシステムが利用できなくなりました'
   The filament took too long to reach the feeder's sensor.: 'フィラメントがフィーダーのセンサーに届くまで時間がかかりすぎました。'
   The filament went into the toolhead past its feeder. Load it by hand.: "フィラメントがフィーダーを通らずにツールヘッドに入りました。手動で装填してください。"

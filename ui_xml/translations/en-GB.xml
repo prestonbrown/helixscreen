@@ -160,6 +160,7 @@
   <translation tag="The colors this head was printed in" en-GB="The colours this head was printed in"/>
   <translation tag="The colors this unit was printed in" en-GB="The colours this unit was printed in"/>
   <translation tag="The dryer&apos;s spools could not be saved" en-GB="The dryer&apos;s spools could not be saved"/>
+  <translation tag="The filament system still reports an error: {}. Print anyway?" en-GB="The filament system still reports an error: {}. Print anyway?"/>
   <translation tag="The lane settings weren&apos;t changed, and the spool wasn&apos;t saved. Change the spool again to save it." en-GB="The lane settings weren&apos;t changed, and the spool wasn&apos;t saved. Change the spool again to save it."/>
   <translation tag="The number on each color is its backup on runout." en-GB="The number on each colour is its backup on runout."/>
   <translation tag="The print is canceled and you judge the strips printed so far." en-GB="The print is cancelled and you judge the strips printed so far."/>

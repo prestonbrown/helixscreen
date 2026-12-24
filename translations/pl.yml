@@ -6504,6 +6504,7 @@ translations:
 
     Hyperlapse robi klatki według zegara.'
   This firmware can only switch slots by loading them: To firmware może przełączać sloty tylko przez ich załadowanie
+  'The filament system still reports an error: {}. Print anyway?': "System filamentu nadal zgłasza błąd: {}. Drukować mimo to?"
   The filament system went away: 'System filamentu jest niedostępny'
   The filament took too long to reach the feeder's sensor.: Filament zbyt długo docierał do czujnika podajnika.
   The filament went into the toolhead past its feeder. Load it by hand.: Filament wszedł do głowicy z pominięciem podajnika. Załaduj go ręcznie.

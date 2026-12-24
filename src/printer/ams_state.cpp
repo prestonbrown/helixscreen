@@ -2176,6 +2176,31 @@ std::optional<ErrorEvent> AmsState::standing_fault() const {
     return fault;
 }
 
+std::optional<std::string> AmsState::standing_fault_summary() const {
+    constexpr size_t kMaxChars = 90;
+    std::string text;
+    if (const auto fault = standing_fault()) {
+        text = !fault->detail.empty() ? fault->detail : fault->title;
+    } else if (action_mirror_.load() == AmsAction::ERROR) {
+        text = !fault_cause_.empty() ? fault_cause_ : std::string(lv_tr("Filament System Error"));
+    } else {
+        return std::nullopt;
+    }
+    if (const auto eol = text.find('\n'); eol != std::string::npos) {
+        text.resize(eol);
+    }
+    while (!text.empty() && (text.back() == '.' || text.back() == ' ')) {
+        text.pop_back();
+    }
+    if (text.size() > kMaxChars) {
+        // Cut at a space so a multi-byte character is never split.
+        const auto cut = text.rfind(' ', kMaxChars);
+        text.resize(cut == std::string::npos ? kMaxChars : cut);
+        text += "...";
+    }
+    return text.empty() ? std::string(lv_tr("Filament System Error")) : text;
+}
+
 void AmsState::recompute_action_detail() {
     update_fault_cause();
     auto action = static_cast<AmsAction>(lv_subject_get_int(&ams_action_));

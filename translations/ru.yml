@@ -6411,6 +6411,7 @@ translations:
 
     Гиперлапс снимает кадры по таймеру.'
   This firmware can only switch slots by loading them: 'Эта прошивка может переключать слоты только загрузкой'
+  'The filament system still reports an error: {}. Print anyway?': "Система филамента всё ещё сообщает об ошибке: {}. Всё равно печатать?"
   The filament system went away: 'Система подачи больше недоступна'
   The filament took too long to reach the feeder's sensor.: 'Филамент слишком долго шёл до датчика фидера.'
   The filament went into the toolhead past its feeder. Load it by hand.: "Филамент вставлен в печатающую головку в обход фидера. Загрузите его вручную."

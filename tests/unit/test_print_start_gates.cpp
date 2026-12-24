@@ -7,6 +7,8 @@
  */
 
 #include "../lvgl_test_fixture.h"
+#include "ams_backend_mock.h"
+#include "ams_state.h"
 #include "ams_types.h"
 #include "core/temperature_units.h"
 #include "filament_mapper.h"
@@ -655,34 +657,75 @@ TEST_CASE("gate runner: chained warnings are answered one at a time, then the st
     CHECK(fx.cancelled == 1);
 }
 
-TEST_CASE("gate runner: a cancelled warning and a block never start the print",
+TEST_CASE("gate runner: a block never starts the print",
           "[print-start][gate-pipeline][printer_stop]") {
-    for (const auto verdict : {CheckResult::Verdict::Warn, CheckResult::Verdict::Block}) {
-        INFO((verdict == CheckResult::Verdict::Warn ? "warn" : "block"));
-        GateRunnerFixture fx;
-        std::vector<PrintStartGate> gates;
-        gates.push_back(
-            {"toy_stop", verdict == CheckResult::Verdict::Warn
-                             ? +[](const PrintStartContext&) { return warn_result("Toy"); }
-                             : +[](const PrintStartContext&) {
-                                   auto r = warn_result("Stops", "");
-                                   r.verdict = CheckResult::Verdict::Block;
-                                   r.severity = GateSeverity::Error;
-                                   return r;
-                               }});
-        gates.push_back({"toy_after", +[](const PrintStartContext&) { return CheckResult{}; }});
-        PrintStartControllerTestAccess::set_gates(fx.controller, std::move(gates));
+    GateRunnerFixture fx;
+    std::vector<PrintStartGate> gates;
+    gates.push_back({"toy_stop", +[](const PrintStartContext&) {
+                         auto r = warn_result("Stops", "");
+                         r.verdict = CheckResult::Verdict::Block;
+                         r.severity = GateSeverity::Error;
+                         return r;
+                     }});
+    gates.push_back({"toy_after", +[](const PrintStartContext&) { return CheckResult{}; }});
+    PrintStartControllerTestAccess::set_gates(fx.controller, std::move(gates));
 
-        PrintStartControllerTestAccess::run_gates(fx.controller);
-        REQUIRE(PrintStartControllerTestAccess::print_gate_modal(fx.controller) != nullptr);
-        CHECK(PrintStartControllerTestAccess::gate_resume_index(fx.controller) == 0);
-        CHECK(fx.button_updates == 0);
+    PrintStartControllerTestAccess::run_gates(fx.controller);
+    REQUIRE(PrintStartControllerTestAccess::print_gate_modal(fx.controller) != nullptr);
+    CHECK(PrintStartControllerTestAccess::gate_resume_index(fx.controller) == 0);
+    CHECK(fx.button_updates == 0);
 
-        PrintStartControllerTestAccess::gate_cancel(fx.controller);
-        CHECK(PrintStartControllerTestAccess::print_gate_modal(fx.controller) == nullptr);
-        CHECK(fx.button_updates == 1);
-        CHECK(fx.cancelled == 1);
-    }
+    PrintStartControllerTestAccess::gate_cancel(fx.controller);
+    CHECK(PrintStartControllerTestAccess::print_gate_modal(fx.controller) == nullptr);
+    CHECK(fx.button_updates == 1);
+    CHECK(fx.cancelled == 1);
+}
+
+TEST_CASE("gate filament_fault: a fault that stands asks, and only the answer starts the print",
+          "[print-start][gate-pipeline][filament_fault]") {
+    auto& ams = AmsState::instance();
+    struct ClearBackend {
+        ~ClearBackend() {
+            AmsState::instance().set_action(AmsAction::IDLE);
+            AmsState::instance().set_backend(nullptr);
+        }
+    } clear;
+    GateRunnerFixture fx;
+    ams.init_subjects(true);
+    ams.set_backend(std::make_unique<AmsBackendMock>(4));
+    PrintStartControllerTestAccess::set_gates(fx.controller, {gate_named("filament_fault")});
+
+    // No fault: no question, the start runs (and ends on the missing prep manager).
+    PrintStartControllerTestAccess::run_gates(fx.controller);
+    CHECK(PrintStartControllerTestAccess::print_gate_modal(fx.controller) == nullptr);
+    CHECK(fx.cancelled == 1);
+
+    // Cancel sends nothing.
+    ams.set_action(AmsAction::ERROR);
+    PrintStartControllerTestAccess::run_gates(fx.controller);
+    REQUIRE(PrintStartControllerTestAccess::print_gate_modal(fx.controller) != nullptr);
+    CHECK(UITest::button_text(PrintStartControllerTestAccess::print_gate_modal(fx.controller),
+                              "btn_primary") == "Print Anyway");
+    PrintStartControllerTestAccess::gate_cancel(fx.controller);
+    CHECK(fx.cancelled == 2);
+
+    // The fault clears while the question is open: Print Anyway still starts, once.
+    PrintStartControllerTestAccess::run_gates(fx.controller);
+    ams.set_action(AmsAction::IDLE);
+    lv_obj_t* modal = PrintStartControllerTestAccess::print_gate_modal(fx.controller);
+    REQUIRE(modal != nullptr);
+    lv_obj_send_event(lv_obj_find_by_name(modal, "btn_primary"), LV_EVENT_CLICKED, nullptr);
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK(PrintStartControllerTestAccess::print_gate_modal(fx.controller) == nullptr);
+    CHECK(fx.cancelled == 3);
+
+    // An empty lane the print needs was asked about already.
+    CHECK(gate_named("filament_fault")
+              .evaluate(ctx_with([](PrintStartContext& c) {
+                  c.filament_fault = "lane 2 jammed";
+                  c.empty_required_lanes = {{0, 1}};
+              }))
+              .verdict == CheckResult::Verdict::Pass);
 }
 
 // insufficient_lane_weights_in - the lane-fed counterpart

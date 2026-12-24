@@ -5771,6 +5771,7 @@
   <translation tag="The filament system is still busy, so the load was not sent" tr="Filament sistemi hâlâ meşgul, bu yüzden yükleme gönderilmedi"/>
   <translation tag="The filament system needs attention" tr="Filament sistemi kontrol gerektiriyor"/>
   <translation tag="The filament system reported an error" tr="Filament sistemi hata bildirdi"/>
+  <translation tag="The filament system still reports an error: {}. Print anyway?" tr="Filament sistemi bir hata bildirmeye devam ediyor: {}. Yine de yazdırılsın mı?"/>
   <translation tag="The filament system went away" tr="Filament sisteminin bağlantısı kesildi"/>
   <translation tag="The filament took too long to reach the feeder&apos;s sensor." tr="Filamentin besleyici sensörüne ulaşması çok uzun sürdü."/>
   <translation tag="The filament went into the toolhead past its feeder. Load it by hand." tr="Filament besleyiciden geçip baskı kafasına girdi. Elle yükleyin."/>

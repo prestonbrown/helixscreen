@@ -5771,6 +5771,7 @@
   <translation tag="The filament system is still busy, so the load was not sent" es="El sistema de filamento sigue ocupado, así que no se envió la carga"/>
   <translation tag="The filament system needs attention" es="El sistema de filamento requiere atención"/>
   <translation tag="The filament system reported an error" es="El sistema de filamento informó un error"/>
+  <translation tag="The filament system still reports an error: {}. Print anyway?" es="El sistema de filamento sigue informando de un error: {}. ¿Imprimir de todos modos?"/>
   <translation tag="The filament system went away" es="El sistema de filamento ya no está disponible"/>
   <translation tag="The filament took too long to reach the feeder&apos;s sensor." es="El filamento tardó demasiado en llegar al sensor del alimentador."/>
   <translation tag="The filament went into the toolhead past its feeder. Load it by hand." es="El filamento entró en el cabezal sin pasar por su alimentador. Cárgalo a mano."/>

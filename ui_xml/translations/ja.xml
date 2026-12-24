@@ -5771,6 +5771,7 @@
   <translation tag="The filament system is still busy, so the load was not sent" ja="フィラメントシステムがまだ処理中のため、ロードは送信されませんでした"/>
   <translation tag="The filament system needs attention" ja="フィラメントシステムの対応が必要です"/>
   <translation tag="The filament system reported an error" ja="フィラメントシステムがエラーを報告しました"/>
+  <translation tag="The filament system still reports an error: {}. Print anyway?" ja="フィラメントシステムがまだエラーを報告しています: {}。そのまま印刷しますか？"/>
   <translation tag="The filament system went away" ja="フィラメントシステムが利用できなくなりました"/>
   <translation tag="The filament took too long to reach the feeder&apos;s sensor." ja="フィラメントがフィーダーのセンサーに届くまで時間がかかりすぎました。"/>
   <translation tag="The filament went into the toolhead past its feeder. Load it by hand." ja="フィラメントがフィーダーを通らずにツールヘッドに入りました。手動で装填してください。"/>

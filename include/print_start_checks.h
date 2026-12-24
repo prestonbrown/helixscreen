@@ -179,6 +179,9 @@ struct PrintStartContext {
     /// Lane-truth result (tool_index, slot_index) for the print's required
     /// lanes; populated only when ams_manages_filament && has_active_backend.
     std::vector<std::pair<int, int>> empty_required_lanes;
+    /// Short text of a filament fault that stands at this moment
+    /// (AmsState::standing_fault_summary()); unset when none stands.
+    std::optional<std::string> filament_fault;
     std::optional<SlotInfo> external_spool; ///< AmsState::get_external_spool_info()
     float filament_diameter_mm = filament::kDefaultDiameterMm; ///< [extruder] filament_diameter
     /// ToolState::has_multiple_toolheads(): the file's materials print through

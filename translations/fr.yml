@@ -6414,6 +6414,7 @@ translations:
 
     Hyperlapse prend plutôt des images à intervalle régulier.'
   This firmware can only switch slots by loading them: 'Ce firmware ne peut changer de slot qu''en le chargeant'
+  'The filament system still reports an error: {}. Print anyway?': "Le système de filament signale toujours une erreur : {}. Imprimer quand même ?"
   The filament system went away: 'Le système de filament n''est plus disponible'
   The filament took too long to reach the feeder's sensor.: 'Le filament a mis trop de temps à atteindre le capteur de l''alimentateur.'
   The filament went into the toolhead past its feeder. Load it by hand.: "Le filament est entré dans la tête d'outil sans passer par son alimentateur. Chargez-le à la main."

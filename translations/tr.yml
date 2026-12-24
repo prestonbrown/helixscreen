@@ -6297,6 +6297,7 @@ translations:
   ? "This file won't capture timelapse frames. Layer mode takes a frame only when the file runs this line at each layer change, and your slicer did not add it:\nTIMELAPSE_TAKE_FRAME\nHyperlapse takes frames on a timer instead."
   : "Bu dosya hızlandırılmış çekim kareleri oluşturmayacak. Katman modu, yalnızca dosya her katman değişiminde aşağıdaki satırı çalıştırırsa kare alır; dilimleyiciniz bunu eklememiş:\nTIMELAPSE_TAKE_FRAME\nHyperlapse modu bunun yerine zamanlayıcıyla kare alır."
   "This firmware can only switch slots by loading them": "Bu ürün yazılımı yuvaları yalnızca filament yükleyerek değiştirebilir"
+  'The filament system still reports an error: {}. Print anyway?': "Filament sistemi bir hata bildirmeye devam ediyor: {}. Yine de yazdırılsın mı?"
   "The filament system went away": "Filament sisteminin bağlantısı kesildi"
   "The filament took too long to reach the feeder's sensor.": "Filamentin besleyici sensörüne ulaşması çok uzun sürdü."
   "The filament went into the toolhead past its feeder. Load it by hand.": "Filament besleyiciden geçip baskı kafasına girdi. Elle yükleyin."

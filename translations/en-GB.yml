@@ -6373,6 +6373,7 @@ translations:
   ? "This file won't capture timelapse frames. Layer mode takes a frame only when the file runs this line at each layer change, and your slicer did not add it:\nTIMELAPSE_TAKE_FRAME\nHyperlapse takes frames on a timer instead."
   : ''
   This firmware can only switch slots by loading them: ''
+  'The filament system still reports an error: {}. Print anyway?': "The filament system still reports an error: {}. Print anyway?"
   The filament system went away: ''
   The filament took too long to reach the feeder's sensor.: ''
   The filament went into the toolhead past its feeder. Load it by hand.: ''
