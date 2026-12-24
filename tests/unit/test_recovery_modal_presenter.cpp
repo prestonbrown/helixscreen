@@ -515,29 +515,28 @@ TEST_CASE_METHOD(RecoveryPreheatFixture,
         process_lvgl(1500);
         CHECK(ModalStack::instance().backdrop_for(fault_dialog()) != nullptr);
         CHECK_FALSE(helix::nav::is_in_stack(helix::ui::get_recovery_fault_overlay().get_root()));
-        return;
     }
     SECTION("the same fault again") {
         presenter().present(make_panel_fault());
+        process_lvgl(1500);
+
+        REQUIRE(fault_dialog() != nullptr);
+        CHECK(helix::nav::is_on_top(fault_dialog()));
+        CHECK(presenter().is_visible());
+
+        // Back leaves the panel, then the cover: the old tree left no stack entry.
+        lv_obj_t* shown_root = fault_dialog();
+        helix::nav::go_back();
+        process_lvgl(400);
+        CHECK_FALSE(helix::nav::is_in_stack(shown_root));
+        CHECK(helix::nav::is_on_top(cover));
+        helix::nav::go_back();
+        process_lvgl(400);
+        CHECK_FALSE(helix::nav::is_in_stack(cover));
+        CHECK_FALSE(helix::nav::is_in_stack(panel_root));
+        presenter().dismiss();
+        process_lvgl(20);
     }
-    process_lvgl(1500);
-
-    REQUIRE(fault_dialog() != nullptr);
-    CHECK(helix::nav::is_on_top(fault_dialog()));
-    CHECK(presenter().is_visible());
-
-    // Back leaves the panel, then the cover: the old tree left no stack entry.
-    lv_obj_t* shown_root = fault_dialog();
-    helix::nav::go_back();
-    process_lvgl(400);
-    CHECK_FALSE(helix::nav::is_in_stack(shown_root));
-    CHECK(helix::nav::is_on_top(cover));
-    helix::nav::go_back();
-    process_lvgl(400);
-    CHECK_FALSE(helix::nav::is_in_stack(cover));
-    CHECK_FALSE(helix::nav::is_in_stack(panel_root));
-    presenter().dismiss();
-    process_lvgl(20);
 }
 
 // The fault opens by itself: the calibration under it goes on, and only the user
