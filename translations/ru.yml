@@ -177,6 +177,8 @@ translations:
   2. Place paper between nozzle and bed: 2. Положите бумагу между соплом и столом
   2. Results show how much to turn each screw: 2. Результаты покажут, насколько повернуть каждый винт
   2. Take the PEI sheet off the bed when asked: 2. Снимите лист PEI со стола, когда появится запрос
+  ? "2. Your printer's firmware replaces its PRINT_START macro at each update, so HelixScreen leaves it alone. In the slicer's start G-code, add this line right after the PRINT_START line:"
+  : "2. Прошивка принтера заменяет свой макрос PRINT_START при каждом обновлении, поэтому HelixScreen его не трогает. В начальный G-code слайсера сразу после строки PRINT_START добавьте эту строку:"
   20 minutes: 20 минут
   20 mm is too short to be exact. Measure again over the full length.: '20 мм слишком мало для точности. Измерьте снова на полной длине.'
   20 mm is too short to be exact. Run it again over the full length.: '20 мм слишком мало для точности. Повторите на полной длине.'
@@ -414,6 +416,7 @@ translations:
   Add '{1}' under [{2}] in the printer's configuration, then restart Klipper.: Добавьте '{1}' в секцию [{2}] конфигурации принтера, затем перезапустите Klipper.
   Add Filament: Добавить филамент
   Add Hidden Network: Добавить скрытую сеть
+  Add It for Me: "Добавить за меня"
   Add Material: "Добавить материал"
   Add PNG, JPG or BMP files to the icons folder in HelixScreen's config, or upload them in Web Setup.: 'Добавьте файлы PNG, JPG или BMP в папку icons в конфигурации HelixScreen или отправьте их через Web Setup.'
   Add Part Fan to MPC: 'Добавить вентилятор детали в MPC'
@@ -428,7 +431,9 @@ translations:
   Add new: "Добавить новый"
   Add page: 'Добавить страницу'
   Add part fan to MPC?: 'Добавить вентилятор детали в MPC?'
+  Add the Line: "Добавить строку"
   Add the test tower to the config?: "Добавить тестовую башню в конфигурацию?"
+  'Add this line to PRINT_START, after homing and probing and before your own mesh step:': "Добавьте эту строку в PRINT_START после парковки и зондирования и перед собственным шагом сетки:"
   Add to Mainsail/Fluidd Webcams: 'Добавить в веб-камеры Mainsail/Fluidd'
   Add to Queue: Добавить в очередь
   'Add to printer.cfg:': 'Добавьте в printer.cfg:'
@@ -438,6 +443,7 @@ translations:
   Added to queue (position {}): Добавлено в очередь (позиция {})
   Added to queue (position {}) - queue is paused: Добавлено в очередь (позиция {}) – очередь на паузе
   Adding printer: Добавление принтера
+  Adding the line: "Добавление строки"
   Adding the timelapse plugin to Moonraker...: 'Добавление плагина таймлапса в Moonraker...'
   Adding to queue...: Добавление в очередь...
   Address: Адрес
@@ -492,6 +498,7 @@ translations:
   Allow display to sleep during active prints: Разрешить спящий режим дисплея во время печати
   Allwinner: Allwinner
   Already accurate: 'Уже точно'
+  Already added: "Уже добавлено"
   Already connecting — wait a moment and try again: Подключение уже выполняется — подождите и попробуйте снова
   Already mounted: 'Уже установлен'
   Already saved: Уже сохранено
@@ -952,6 +959,7 @@ translations:
   Calibration move may still be running — printer connection was interrupted: 'Движение калибровки может ещё выполняться — соединение с принтером прервано'
   Calibration request not valid: 'Недопустимый запрос калибровки'
   Calibration results are waiting to be saved, and a restart would drop them. Run SAVE_CONFIG, then try again.: Результаты калибровки ждут сохранения, а перезапуск их удалит. Выполните SAVE_CONFIG и повторите попытку.
+  Calibration results are waiting to be saved. Run SAVE_CONFIG, then open this page again.: "Результаты калибровки ждут сохранения. Выполните SAVE_CONFIG и откройте эту страницу снова."
   Calibration results are waiting to be saved; saving this restarts Klipper.: "Результаты калибровки ожидают сохранения; сохранение перезапустит Klipper."
   Calibration runs at {}, about {} min: Калибровка при {}, около {} мин
   Calibration saved: Калибровка сохранена
@@ -1122,6 +1130,7 @@ translations:
   Check the buffer unit on the back of the printer: Проверьте буферный блок на задней панели принтера
   ? Check the cable, connectors and power of that board (often the toolhead board) and the CAN termination, then restart the firmware.
   : Проверьте кабель, разъёмы и питание этой платы (часто это плата печатающей головки) и терминатор CAN, затем перезапустите прошивку.
+  Check the change: "Проверьте изменение"
   Check the chips, then save: Проверьте метки и сохраните
   Check the dock for debris or a bent latch, guide the head into its dock, then home and resume.: 'Проверьте док на мусор или погнутую защёлку, заведите головку в док, затем выполните парковку и продолжите.'
   Check the fan for obstructions and its cable, then resume.: 'Проверьте вентилятор на препятствия и его кабель, затем продолжите.'
@@ -3081,6 +3090,7 @@ translations:
   'Klipper reported an error: {}': "Klipper сообщил об ошибке: {}"
   Klipper reserves 'default' for new calibrations. Choose another name.: "Klipper резервирует 'default' для новых калибровок. Выберите другое имя."
   Klipper restarted without skew correction.: Klipper перезапущен без коррекции перекоса.
+  Klipper restarted. PRINT_START now applies each material's offset.: "Klipper перезапущен. Теперь PRINT_START применяет смещение каждого материала."
   Klipper restarted. Prints now run with skew correction.: Klipper перезапущен. Печать теперь идёт с коррекцией перекоса.
   Klipper restarting - macros activating: 'Перезапуск Klipper - активация макросов'
   Klipper restarting...: "Klipper перезапускается..."
@@ -3723,6 +3733,7 @@ translations:
   No Macros Found: Макросы не найдены
   No Multi-Filament System connected: Мультифиламентная система не подключена
   No Multi-Filament System connected.: Мультифиламентная система не подключена.
+  No PRINT_START or START_PRINT macro was found in the config.: "В конфигурации не найден макрос PRINT_START или START_PRINT."
   No Power Devices: Нет устройств питания
   No Spool: Нет катушки
   No Spools: Нет катушек
@@ -5961,6 +5972,7 @@ translations:
   The colors this head was printed in: 'Цвета, в которых напечатана эта печатающая головка'
   The colors this unit was printed in: 'Цвета, в которых напечатан этот блок'
   The config already holds this skew. Nothing was changed.: В конфигурации уже есть этот перекос. Ничего не изменено.
+  The config changed since the preview. Close this screen and open it again.: "Конфигурация изменилась после предпросмотра. Закройте этот экран и откройте его снова."
   The config could not be read from the printer. Check the connection, then try again.: Не удалось прочитать конфигурацию с принтера. Проверьте соединение и повторите попытку.
   The config has no rotation distance for this extruder.: 'В конфигурации нет дистанции вращения для этого экструдера.'
   The config holds no skew saved from here.: В конфигурации нет перекоса, сохранённого отсюда.
@@ -6037,6 +6049,7 @@ translations:
   The file uses inches (G20).: 'В файле используются дюймы (G20).'
   The file was sliced for a different nozzle size than one the print uses.: 'Файл нарезан под другой диаметр сопла, чем используемый в печати.'
   The file was sliced for a different nozzle type than the one installed.: 'Файл нарезан под другой тип сопла, чем установленный.'
+  The file with the start macro is read-only.: "Файл со стартовым макросом доступен только для чтения."
   The file's checksum does not match its contents, so the upload was corrupted. The print was canceled.: Контрольная сумма файла не совпадает с его содержимым, значит файл повреждён при загрузке. Печать отменена.
   ? The firmware could not read or write the driver for {1}. Motor power being off (UART drivers need it), a driver not seated or a wrong pin in the configuration can cause it.
   : Прошивка не смогла прочитать или записать драйвер {1}. Причиной может быть выключенное питание моторов (оно нужно драйверам UART), плохо установленный драйвер или неверный пин в конфигурации.
@@ -6345,6 +6358,9 @@ translations:
   "The spool was added, but the lane didn't take it: {}.": 'Катушка добавлена, но канал её не принял: {}.'
   The spool's record was saved, but a different spool is here now.: 'Запись катушки сохранена, но сейчас здесь другая катушка.'
   "The spool's record was saved, but not the lane: {}.": 'Запись катушки сохранена, а канал нет: {}.'
+  The start macro already calls the helper. Nothing was changed.: "Стартовый макрос уже вызывает вспомогательный. Ничего не изменено."
+  The start macro has no spot HelixScreen can be sure of.: "В стартовом макросе нет места, в котором HelixScreen может быть уверен."
+  The start macro is defined outside the config folder.: "Стартовый макрос определён вне папки конфигурации."
   The step didn't finish: "Шаг не завершён"
   The subnet mask is not valid. Use a form such as 255.255.255.0 or 24.: 'Недопустимая маска подсети. Используйте формат вроде 255.255.255.0 или 24.'
   ? 'The tag on {} belongs to Spoolman spool #{}. Move it to spool #{}? If not, the printer goes back to the old spool the next time it reads the tag.'
@@ -7506,6 +7522,7 @@ translations:
   previous measurement: 'прежнее измерение'
   printer default: по умолчанию для принтера
   printer.cfg: printer.cfg
+  printer.cfg could not be read, so the start macro was not checked.: "Не удалось прочитать printer.cfg, поэтому стартовый макрос не проверен."
   printer.cfg could not be read. Check the config folder, then try again.: Не удалось прочитать printer.cfg. Проверьте папку конфигурации и повторите попытку.
   printer.cfg loads more than {} config files; [{}] was not searched for in all of them: "printer.cfg загружает более {} файлов конфигурации; [{}] искали не во всех"
   prints: печатей
@@ -7681,6 +7698,7 @@ translations:
   '{} firmware {} is available. Open Settings > System > Firmware Update to install it.': 'Доступна прошивка {} {}. Откройте Настройки > Система > Обновление прошивки, чтобы установить её.'
   '{} free of {}': '{} свободно из {}'
   '{} gets no line. A file sliced to call it prints without this change.': '{} остаётся без строки. Файл, нарезанный с его вызовом, напечатается без этого изменения.'
+  '{} gets one line. Klipper restarts once, and the old file is restored if it does not come back.': "В {} будет добавлена одна строка. Klipper перезапустится один раз, а старый файл вернётся, если он не запустится."
   '{} h': '{} ч'
   '{} h of {} h': '{} ч из {} ч'
   "{} h {} min": "{} ч {} мин"
@@ -7813,6 +7831,7 @@ translations:
   '{}, add at the end:': '{}, добавьте в конец:'
   '{}, add at the start:': '{}, добавьте в начало:'
   '{}, add before it starts printing:': '{}, добавьте перед началом печати:'
+  '{}, in the macro {}:': "{}, в макросе {}:"
   '{}, remove:': '{}, удалите:'
   '{}, replace:': '{}, замените:'
   '{}, {}': '{}, {}'

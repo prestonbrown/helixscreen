@@ -21,7 +21,7 @@ Plan plan_for(const PrinterConfig& c) {
     return plan(c, "HELIX_MATERIAL_OFFSET", "HELIX_MATERIAL_OFFSET MATERIAL={params.MATERIAL}");
 }
 
-Plan start(const std::string& body) {
+Plan with_start_macro(const std::string& body) {
     return plan_for(config("[gcode_macro PRINT_START]\ngcode:\n" + body));
 }
 
@@ -33,12 +33,13 @@ const std::string kVoron = "  G28\n  BED_MESH_CLEAR\n  {% if qgl %}\n    QUAD_GA
 
 TEST_CASE("start macro: the call goes after leveling and ahead of a fresh mesh, outside blocks",
           "[zoffset][start_macro]") {
-    const Plan p = start(kVoron);
+    const Plan p = with_start_macro(kVoron);
     REQUIRE(p.kind == Kind::Add);
     REQUIRE(p.edit->previous == "{% endif %}");
     REQUIRE(p.edit->next == "BED_MESH_CALIBRATE ADAPTIVE=1");
-    REQUIRE(start("  G28\n  Z_TILT_ADJUST\n  BED_MESH_PROFILE LOAD=default\n  M109 S200\n")
-                .edit->previous == "BED_MESH_PROFILE LOAD=default");
+    REQUIRE(
+        with_start_macro("  G28\n  Z_TILT_ADJUST\n  BED_MESH_PROFILE LOAD=default\n  M109 S200\n")
+            .edit->previous == "BED_MESH_PROFILE LOAD=default");
 }
 
 TEST_CASE("start macro: the line is never added twice", "[zoffset][start_macro]") {
@@ -73,7 +74,7 @@ TEST_CASE("start macro: a file the firmware keeps is never edited", "[zoffset][s
 TEST_CASE("start macro: no certain place or no way to write means no edit",
           "[zoffset][start_macro]") {
     const auto none = [](const std::string& body) {
-        const Plan p = start(body);
+        const Plan p = with_start_macro(body);
         return p.kind == Kind::ByHand && p.why == Why::NoSafePlace && p.files.empty();
     };
     REQUIRE(none("  M109 S200\n")); // no homing

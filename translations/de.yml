@@ -177,6 +177,8 @@ translations:
   2. Place paper between nozzle and bed: 2. Papier zwischen Düse und Bett legen
   2. Results show how much to turn each screw: 2. Ergebnisse zeigen, wie viel jede Schraube gedreht werden muss
   2. Take the PEI sheet off the bed when asked: 2. Nimm die PEI-Platte vom Bett, wenn du dazu aufgefordert wirst
+  ? "2. Your printer's firmware replaces its PRINT_START macro at each update, so HelixScreen leaves it alone. In the slicer's start G-code, add this line right after the PRINT_START line:"
+  : "2. Die Firmware deines Druckers ersetzt ihr PRINT_START-Makro bei jedem Update, deshalb lässt HelixScreen es unangetastet. Füge im Start-G-Code des Slicers direkt nach der PRINT_START-Zeile diese Zeile ein:"
   20 minutes: 20 Minuten
   20 mm is too short to be exact. Measure again over the full length.: '20 mm sind zu kurz für ein genaues Ergebnis. Miss noch einmal über die volle Länge.'
   20 mm is too short to be exact. Run it again over the full length.: '20 mm sind zu kurz für ein genaues Ergebnis. Starte noch einmal über die volle Länge.'
@@ -414,6 +416,7 @@ translations:
   Add '{1}' under [{2}] in the printer's configuration, then restart Klipper.: "'{1}' unter [{2}] in der Druckerkonfiguration hinzufügen, dann Klipper neu starten."
   Add Filament: Filament hinzufügen
   Add Hidden Network: Verstecktes Netzwerk hinzufügen
+  Add It for Me: "Für mich hinzufügen"
   Add Material: "Material hinzufügen"
   Add PNG, JPG or BMP files to the icons folder in HelixScreen's config, or upload them in Web Setup.: 'PNG-, JPG- oder BMP-Dateien in den Ordner icons in der HelixScreen-Konfiguration legen oder in Web Setup hochladen.'
   Add Part Fan to MPC: 'Bauteillüfter zu MPC hinzufügen'
@@ -428,7 +431,9 @@ translations:
   Add new: "Neu hinzufügen"
   Add page: 'Seite hinzufügen'
   Add part fan to MPC?: 'Bauteillüfter zu MPC hinzufügen?'
+  Add the Line: "Zeile hinzufügen"
   Add the test tower to the config?: "Test-Turm zur Konfiguration hinzufügen?"
+  'Add this line to PRINT_START, after homing and probing and before your own mesh step:': "Füge diese Zeile in PRINT_START ein, nach dem Referenzfahren und Antasten und vor deinem eigenen Mesh-Schritt:"
   Add to Mainsail/Fluidd Webcams: 'Zu Mainsail/Fluidd-Webcams hinzufügen'
   Add to Queue: Zur Warteschlange hinzufügen
   'Add to printer.cfg:': 'In printer.cfg einfügen:'
@@ -438,6 +443,7 @@ translations:
   Added to queue (position {}): Zur Warteschlange hinzugefügt (Position {})
   Added to queue (position {}) - queue is paused: Zur Warteschlange hinzugefügt (Position {}) – Warteschlange ist pausiert
   Adding printer: Drucker wird hinzugefügt
+  Adding the line: "Zeile wird hinzugefügt"
   Adding the timelapse plugin to Moonraker...: 'Zeitraffer-Plugin wird zu Moonraker hinzugefügt...'
   Adding to queue...: Wird zur Warteschlange hinzugefügt...
   Address: Adresse
@@ -492,6 +498,7 @@ translations:
   Allow display to sleep during active prints: Display-Ruhemodus während aktiver Drucke erlauben
   Allwinner: Allwinner
   Already accurate: 'Schon genau'
+  Already added: "Bereits hinzugefügt"
   Already connecting — wait a moment and try again: Verbindung wird bereits hergestellt — bitte einen Moment warten und erneut versuchen
   Already mounted: 'Bereits montiert'
   Already saved: Bereits gespeichert
@@ -952,6 +959,7 @@ translations:
   Calibration move may still be running — printer connection was interrupted: 'Kalibrierungsbewegung läuft möglicherweise noch — Druckerverbindung wurde unterbrochen'
   Calibration request not valid: 'Kalibrierungsanfrage ungültig'
   Calibration results are waiting to be saved, and a restart would drop them. Run SAVE_CONFIG, then try again.: Kalibrierergebnisse warten auf das Speichern, ein Neustart würde sie verwerfen. Führe SAVE_CONFIG aus und versuche es erneut.
+  Calibration results are waiting to be saved. Run SAVE_CONFIG, then open this page again.: "Kalibrierergebnisse warten auf das Speichern. Führe SAVE_CONFIG aus und öffne diese Seite dann erneut."
   Calibration results are waiting to be saved; saving this restarts Klipper.: "Kalibrierergebnisse warten auf das Speichern; das Speichern startet Klipper neu."
   Calibration runs at {}, about {} min: Kalibrierung bei {}, etwa {} Min.
   Calibration saved: Kalibrierung gespeichert
@@ -1122,6 +1130,7 @@ translations:
   Check the buffer unit on the back of the printer: Puffereinheit an der Rückseite des Druckers prüfen
   ? Check the cable, connectors and power of that board (often the toolhead board) and the CAN termination, then restart the firmware.
   : Kabel, Stecker und Stromversorgung dieser Platine (oft die Werkzeugkopfplatine) sowie die CAN-Terminierung prüfen, dann die Firmware neu starten.
+  Check the change: "Änderung prüfen"
   Check the chips, then save: Markierungen prüfen, dann speichern
   Check the dock for debris or a bent latch, guide the head into its dock, then home and resume.: 'Dock auf Schmutz oder eine verbogene Verriegelung prüfen, den Kopf in sein Dock führen, dann referenzieren und fortsetzen.'
   Check the fan for obstructions and its cable, then resume.: 'Lüfter auf Blockaden und sein Kabel prüfen, dann fortsetzen.'
@@ -3081,6 +3090,7 @@ translations:
   'Klipper reported an error: {}': "Klipper meldete einen Fehler: {}"
   Klipper reserves 'default' for new calibrations. Choose another name.: "Klipper reserviert 'default' für neue Kalibrierungen. Wählen Sie einen anderen Namen."
   Klipper restarted without skew correction.: Klipper ohne Schräglagenkorrektur neu gestartet.
+  Klipper restarted. PRINT_START now applies each material's offset.: "Klipper wurde neu gestartet. PRINT_START wendet jetzt den Offset jedes Materials an."
   Klipper restarted. Prints now run with skew correction.: Klipper neu gestartet. Drucke laufen jetzt mit Schräglagenkorrektur.
   Klipper restarting - macros activating: 'Klipper startet neu - Makros werden aktiviert'
   Klipper restarting...: "Klipper wird neu gestartet..."
@@ -3723,6 +3733,7 @@ translations:
   No Macros Found: Keine Makros gefunden
   No Multi-Filament System connected: Kein Multi-Filament-System verbunden
   No Multi-Filament System connected.: Kein Multi-Filament-System verbunden.
+  No PRINT_START or START_PRINT macro was found in the config.: "In der Konfiguration wurde kein PRINT_START- oder START_PRINT-Makro gefunden."
   No Power Devices: Keine Stromgeräte
   No Spool: Keine Spule
   No Spools: Keine Spulen
@@ -5961,6 +5972,7 @@ translations:
   The colors this head was printed in: 'Die Farben, in denen dieser Werkzeugkopf gedruckt wurde'
   The colors this unit was printed in: 'Die Farben, in denen diese Einheit gedruckt wurde'
   The config already holds this skew. Nothing was changed.: Die Konfiguration enthält diese Schräglage bereits. Nichts wurde geändert.
+  The config changed since the preview. Close this screen and open it again.: "Die Konfiguration hat sich seit der Vorschau geändert. Schließe diese Ansicht und öffne sie erneut."
   The config could not be read from the printer. Check the connection, then try again.: Die Konfiguration konnte nicht vom Drucker gelesen werden. Prüfe die Verbindung und versuche es erneut.
   The config has no rotation distance for this extruder.: 'Die Konfiguration enthält keine Rotationsdistanz für diesen Extruder.'
   The config holds no skew saved from here.: Die Konfiguration enthält keine hier gespeicherte Schräglage.
@@ -6037,6 +6049,7 @@ translations:
   The file uses inches (G20).: 'Die Datei nutzt Zoll (G20).'
   The file was sliced for a different nozzle size than one the print uses.: 'Die Datei wurde für eine andere Düsengröße gesliced als eine, die der Druck nutzt.'
   The file was sliced for a different nozzle type than the one installed.: 'Die Datei wurde für einen anderen Düsentyp als den eingebauten gesliced.'
+  The file with the start macro is read-only.: "Die Datei mit dem Startmakro ist schreibgeschützt."
   The file's checksum does not match its contents, so the upload was corrupted. The print was canceled.: Die Prüfsumme der Datei passt nicht zu ihrem Inhalt, der Upload war also beschädigt. Der Druck wurde abgebrochen.
   ? The firmware could not read or write the driver for {1}. Motor power being off (UART drivers need it), a driver not seated or a wrong pin in the configuration can cause it.
   : Die Firmware konnte den Treiber für {1} nicht lesen oder beschreiben. Ursache können eine ausgeschaltete Motorstromversorgung (UART-Treiber benötigen sie), ein nicht richtig sitzender Treiber oder ein falscher Pin in der Konfiguration sein.
@@ -6345,6 +6358,9 @@ translations:
   "The spool was added, but the lane didn't take it: {}.": 'Die Spule wurde hinzugefügt, aber die Spur hat sie nicht übernommen: {}.'
   The spool's record was saved, but a different spool is here now.: 'Der Eintrag der Spule wurde gespeichert, aber hier ist jetzt eine andere Spule.'
   "The spool's record was saved, but not the lane: {}.": 'Der Eintrag der Spule wurde gespeichert, die Spur aber nicht: {}.'
+  The start macro already calls the helper. Nothing was changed.: "Das Startmakro ruft das Hilfsmakro bereits auf. Es wurde nichts geändert."
+  The start macro has no spot HelixScreen can be sure of.: "Das Startmakro hat keine Stelle, bei der sich HelixScreen sicher sein kann."
+  The start macro is defined outside the config folder.: "Das Startmakro ist außerhalb des Konfigurationsordners definiert."
   The step didn't finish: "Der Schritt wurde nicht abgeschlossen"
   The subnet mask is not valid. Use a form such as 255.255.255.0 or 24.: 'Die Subnetzmaske ist ungültig. Verwende eine Form wie 255.255.255.0 oder 24.'
   ? 'The tag on {} belongs to Spoolman spool #{}. Move it to spool #{}? If not, the printer goes back to the old spool the next time it reads the tag.'
@@ -7506,6 +7522,7 @@ translations:
   previous measurement: 'vorherige Messung'
   printer default: Druckerstandard
   printer.cfg: printer.cfg
+  printer.cfg could not be read, so the start macro was not checked.: "printer.cfg konnte nicht gelesen werden, daher wurde das Startmakro nicht geprüft."
   printer.cfg could not be read. Check the config folder, then try again.: printer.cfg konnte nicht gelesen werden. Prüfe den Konfigurationsordner und versuche es erneut.
   printer.cfg loads more than {} config files; [{}] was not searched for in all of them: "printer.cfg lädt mehr als {} Konfigurationsdateien; [{}] wurde nicht in allen gesucht"
   prints: Drucke
@@ -7681,6 +7698,7 @@ translations:
   '{} firmware {} is available. Open Settings > System > Firmware Update to install it.': '{}-Firmware {} ist verfügbar. Öffne Einstellungen > System > Firmware-Update, um sie zu installieren.'
   '{} free of {}': '{} frei von {}'
   '{} gets no line. A file sliced to call it prints without this change.': '{} bekommt keine Zeile. Eine Datei, die beim Slicen darauf zugreift, druckt ohne diese Änderung.'
+  '{} gets one line. Klipper restarts once, and the old file is restored if it does not come back.': "{} bekommt eine Zeile. Klipper startet einmal neu, und die alte Datei wird wiederhergestellt, falls er nicht zurückkommt."
   '{} h': '{} Std'
   '{} h of {} h': '{} Std von {} Std'
   "{} h {} min": "{} Std {} Min"
@@ -7813,6 +7831,7 @@ translations:
   '{}, add at the end:': '{}, am Ende einfügen:'
   '{}, add at the start:': '{}, am Anfang einfügen:'
   '{}, add before it starts printing:': '{}, vor Druckbeginn einfügen:'
+  '{}, in the macro {}:': "{}, im Makro {}:"
   '{}, remove:': '{}, entfernen:'
   '{}, replace:': '{}, ersetzen:'
   '{}, {}': '{}, {}'

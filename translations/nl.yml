@@ -172,6 +172,8 @@ translations:
   2. Place paper between nozzle and bed: 2. Leg papier tussen nozzle en bed
   2. Results show how much to turn each screw: 2. De resultaten tonen hoeveel je elke schroef moet draaien
   2. Take the PEI sheet off the bed when asked: 2. Haal de PEI-plaat van het bed als daarom wordt gevraagd
+  ? "2. Your printer's firmware replaces its PRINT_START macro at each update, so HelixScreen leaves it alone. In the slicer's start G-code, add this line right after the PRINT_START line:"
+  : "2. De firmware van je printer vervangt de PRINT_START-macro bij elke update, dus HelixScreen laat die met rust. Voeg in de start-G-code van de slicer direct na de PRINT_START-regel deze regel toe:"
   20 minutes: 20 minuten
   20 mm is too short to be exact. Measure again over the full length.: '20 mm is te kort om nauwkeurig te zijn. Meet opnieuw over de volle lengte.'
   20 mm is too short to be exact. Run it again over the full length.: '20 mm is te kort om nauwkeurig te zijn. Doe het opnieuw over de volle lengte.'
@@ -412,6 +414,7 @@ translations:
   Add '{1}' under [{2}] in the printer's configuration, then restart Klipper.: Voeg '{1}' toe onder [{2}] in de printerconfiguratie en herstart Klipper.
   Add Filament: Filament toevoegen
   Add Hidden Network: Verborgen netwerk toevoegen
+  Add It for Me: "Voeg het voor mij toe"
   Add Material: Materiaal toevoegen
   Add PNG, JPG or BMP files to the icons folder in HelixScreen's config, or upload them in Web Setup.: Voeg PNG-, JPG- of BMP-bestanden toe aan de map icons in de configuratie van HelixScreen, of upload ze via Web Setup.
   Add Part Fan to MPC: Printventilator toevoegen aan MPC
@@ -426,7 +429,9 @@ translations:
   Add new: Nieuw toevoegen
   Add page: Pagina toevoegen
   Add part fan to MPC?: Printventilator toevoegen aan MPC?
+  Add the Line: "Regel toevoegen"
   Add the test tower to the config?: Testtoren aan de configuratie toevoegen?
+  'Add this line to PRINT_START, after homing and probing and before your own mesh step:': "Voeg deze regel toe aan PRINT_START, na het homen en proben en vóór je eigen meshstap:"
   Add to Mainsail/Fluidd Webcams: Toevoegen aan webcams van Mainsail/Fluidd
   Add to Queue: Aan wachtrij toevoegen
   Add to Spoolman: Toevoegen aan Spoolman
@@ -439,6 +444,7 @@ translations:
   Added to queue (position {}): Toegevoegd aan wachtrij (positie {})
   Added to queue (position {}) - queue is paused: Toegevoegd aan wachtrij (positie {}) - wachtrij is gepauzeerd
   Adding printer: Printer toevoegen
+  Adding the line: "Regel wordt toegevoegd"
   Adding the timelapse plugin to Moonraker...: Timelapse-plug-in toevoegen aan Moonraker...
   Adding to queue...: Toevoegen aan wachtrij...
   Address: Adres
@@ -493,6 +499,7 @@ translations:
   Allow display to sleep during active prints: Scherm in slaapstand laten gaan tijdens prints
   Allwinner: Allwinner
   Already accurate: 'Al nauwkeurig'
+  Already added: "Al toegevoegd"
   Already connecting — wait a moment and try again: Er wordt al verbonden — wacht even en probeer het opnieuw
   Already mounted: Al geplaatst
   Already saved: Al opgeslagen
@@ -952,6 +959,7 @@ translations:
   Calibration move may still be running — printer connection was interrupted: Kalibratiebeweging loopt mogelijk nog — verbinding met printer is onderbroken
   Calibration request not valid: Kalibratieverzoek ongeldig
   Calibration results are waiting to be saved, and a restart would drop them. Run SAVE_CONFIG, then try again.: Er wachten kalibratieresultaten op opslaan en een herstart zou ze wissen. Voer SAVE_CONFIG uit en probeer het opnieuw.
+  Calibration results are waiting to be saved. Run SAVE_CONFIG, then open this page again.: "Kalibratieresultaten wachten om te worden opgeslagen. Voer SAVE_CONFIG uit en open deze pagina daarna opnieuw."
   Calibration results are waiting to be saved; saving this restarts Klipper.: "Kalibratieresultaten wachten op opslaan; opslaan herstart Klipper."
   Calibration runs at {}, about {} min: Kalibratie draait op {}, ongeveer {} min
   Calibration saved: Kalibratie opgeslagen
@@ -1122,6 +1130,7 @@ translations:
   Check the buffer unit on the back of the printer: Controleer de buffereenheid achter op de printer
   ? Check the cable, connectors and power of that board (often the toolhead board) and the CAN termination, then restart the firmware.
   : Controleer kabel, connectoren en voeding van dat board (vaak het printkopboard) en de CAN-afsluiting, herstart dan de firmware.
+  Check the change: "Controleer de wijziging"
   Check the chips, then save: Controleer de chips en sla dan op
   Check the dock for debris or a bent latch, guide the head into its dock, then home and resume.: Controleer het dock op vuil of een verbogen vergrendeling, leid de kop in het dock, home en hervat dan.
   Check the fan for obstructions and its cable, then resume.: Controleer de ventilator op blokkades en de kabel, hervat dan.
@@ -3095,6 +3104,7 @@ translations:
   'Klipper reported an error: {}': "Klipper meldde een fout: {}"
   Klipper reserves 'default' for new calibrations. Choose another name.: Klipper reserveert 'default' voor nieuwe kalibraties. Kies een andere naam.
   Klipper restarted without skew correction.: Klipper is herstart zonder scheefstandcorrectie.
+  Klipper restarted. PRINT_START now applies each material's offset.: "Klipper is herstart. PRINT_START past nu de offset van elk materiaal toe."
   Klipper restarted. Prints now run with skew correction.: Klipper is herstart. Prints gebruiken nu scheefstandcorrectie.
   Klipper restarting - macros activating: Klipper herstart - macro's worden geactiveerd
   Klipper restarting...: "Klipper herstart..."
@@ -3808,6 +3818,7 @@ translations:
   No Macros Found: Geen macro's gevonden
   No Multi-Filament System connected: Geen multi-filamentsysteem verbonden
   No Multi-Filament System connected.: Geen multi-filamentsysteem verbonden.
+  No PRINT_START or START_PRINT macro was found in the config.: "In de configuratie is geen PRINT_START- of START_PRINT-macro gevonden."
   No Power Devices: Geen stroomapparaten
   No Spool: Geen spoel
   No Spools: Geen spoelen
@@ -6056,6 +6067,7 @@ translations:
   The colors this head was printed in: De kleuren waarin deze kop geprint is
   The colors this unit was printed in: De kleuren waarin deze unit geprint is
   The config already holds this skew. Nothing was changed.: De config bevat deze scheefstand al. Er is niets gewijzigd.
+  The config changed since the preview. Close this screen and open it again.: "De configuratie is gewijzigd sinds het voorbeeld. Sluit dit scherm en open het opnieuw."
   The config could not be read from the printer. Check the connection, then try again.: De config kon niet van de printer worden gelezen. Controleer de verbinding en probeer het opnieuw.
   The config has no rotation distance for this extruder.: 'De configuratie heeft geen rotatieafstand voor deze extruder.'
   The config holds no skew saved from here.: De config bevat geen scheefstand die hier is opgeslagen.
@@ -6133,6 +6145,7 @@ translations:
   The file uses inches (G20).: Het bestand gebruikt inches (G20).
   The file was sliced for a different nozzle size than one the print uses.: Het bestand is gesliced voor een andere nozzlediameter dan een die de print gebruikt.
   The file was sliced for a different nozzle type than the one installed.: Het bestand is gesliced voor een ander nozzletype dan het geïnstalleerde.
+  The file with the start macro is read-only.: "Het bestand met de startmacro is alleen-lezen."
   The file's checksum does not match its contents, so the upload was corrupted. The print was canceled.: De checksum van het bestand klopt niet met de inhoud, dus de upload is beschadigd. De print is geannuleerd.
   ? The firmware could not read or write the driver for {1}. Motor power being off (UART drivers need it), a driver not seated or a wrong pin in the configuration can cause it.
   : 'De firmware kon de driver voor {1} niet lezen of beschrijven. Oorzaken: de motorvoeding staat uit (UART-drivers hebben die nodig), een driver die niet goed zit of een verkeerde pin in de configuratie.'
@@ -6436,6 +6449,9 @@ translations:
   "The spool was added, but the lane didn't take it: {}.": 'De spoel is toegevoegd, maar de baan nam hem niet over: {}.'
   The spool's record was saved, but a different spool is here now.: 'De gegevens van de spoel zijn opgeslagen, maar er zit hier nu een andere spoel.'
   "The spool's record was saved, but not the lane: {}.": 'De gegevens van de spoel zijn opgeslagen, maar de baan niet: {}.'
+  The start macro already calls the helper. Nothing was changed.: "De startmacro roept de hulpmacro al aan. Er is niets gewijzigd."
+  The start macro has no spot HelixScreen can be sure of.: "De startmacro heeft geen plek waar HelixScreen zeker van kan zijn."
+  The start macro is defined outside the config folder.: "De startmacro is buiten de configuratiemap gedefinieerd."
   The step didn't finish: De stap is niet voltooid
   The subnet mask is not valid. Use a form such as 255.255.255.0 or 24.: Het subnetmasker is ongeldig. Gebruik een vorm als 255.255.255.0 of 24.
   ? 'The tag on {} belongs to Spoolman spool #{}. Move it to spool #{}? If not, the printer goes back to the old spool the next time it reads the tag.'
@@ -7625,6 +7641,7 @@ translations:
   previous measurement: vorige meting
   printer default: printerstandaard
   printer.cfg: printer.cfg
+  printer.cfg could not be read, so the start macro was not checked.: "printer.cfg kon niet worden gelezen, dus de startmacro is niet gecontroleerd."
   printer.cfg could not be read. Check the config folder, then try again.: printer.cfg kon niet worden gelezen. Controleer de configmap en probeer het opnieuw.
   printer.cfg loads more than {} config files; [{}] was not searched for in all of them: printer.cfg laadt meer dan {} configbestanden; [{}] is niet in alle doorzocht
   prints: prints
@@ -7800,6 +7817,7 @@ translations:
   '{} firmware {} is available. Open Settings > System > Firmware Update to install it.': '{}-firmware {} is beschikbaar. Open Instellingen > Systeem > Firmware-update om te installeren.'
   '{} free of {}': '{} van {} vrij'
   '{} gets no line. A file sliced to call it prints without this change.': '{} krijgt geen regel. Een bestand dat dit aanroept, print zonder deze wijziging.'
+  '{} gets one line. Klipper restarts once, and the old file is restored if it does not come back.': "{} krijgt één regel. Klipper herstart één keer en het oude bestand wordt teruggezet als hij niet terugkomt."
   '{} h': '{} u'
   '{} h of {} h': '{} u van {} u'
   '{} h {} min': '{} u {} min'
@@ -7932,6 +7950,7 @@ translations:
   '{}, add at the end:': '{}, toevoegen aan het einde:'
   '{}, add at the start:': '{}, toevoegen aan het begin:'
   '{}, add before it starts printing:': '{}, toevoegen voordat het printen begint:'
+  '{}, in the macro {}:': "{}, in de macro {}:"
   '{}, remove:': '{}, verwijderen:'
   '{}, replace:': '{}, vervangen:'
   '{}, {}': '{}, {}'

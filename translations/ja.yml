@@ -177,6 +177,8 @@ translations:
   2. Place paper between nozzle and bed: 2. ノズルとベッドの間に紙を置いてください
   2. Results show how much to turn each screw: 2. 各ネジをどれだけ回すか結果が表示されます
   2. Take the PEI sheet off the bed when asked: 2. 指示が出たらPEIシートをベッドから取り外します
+  ? "2. Your printer's firmware replaces its PRINT_START macro at each update, so HelixScreen leaves it alone. In the slicer's start G-code, add this line right after the PRINT_START line:"
+  : "2. プリンターのファームウェアは更新のたびに PRINT_START マクロを置き換えるため、HelixScreen は手を加えません。スライサーの開始 G-code の PRINT_START 行のすぐ後に、次の行を追加してください:"
   20 minutes: 20分
   20 mm is too short to be exact. Measure again over the full length.: '20 mmでは短すぎて正確に測れません。全長でもう一度測定してください。'
   20 mm is too short to be exact. Run it again over the full length.: '20 mmでは短すぎて正確に測れません。全長でもう一度実行してください。'
@@ -414,6 +416,7 @@ translations:
   Add '{1}' under [{2}] in the printer's configuration, then restart Klipper.: プリンター設定の [{2}] に '{1}' を追加してから、Klipper を再起動してください。
   Add Filament: フィラメントを追加
   Add Hidden Network: 非公開ネットワークを追加
+  Add It for Me: "自動で追加"
   Add Material: "素材を追加"
   Add PNG, JPG or BMP files to the icons folder in HelixScreen's config, or upload them in Web Setup.: 'PNG、JPG、BMP ファイルを HelixScreen の設定フォルダ内の icons フォルダに置くか、Web Setup でアップロードしてください。'
   Add Part Fan to MPC: 'パーツファンをMPCに追加'
@@ -428,7 +431,9 @@ translations:
   Add new: "新規追加"
   Add page: 'ページを追加'
   Add part fan to MPC?: 'パーツファンをMPCに追加しますか?'
+  Add the Line: "行を追加"
   Add the test tower to the config?: "テストタワーを設定に追加しますか？"
+  'Add this line to PRINT_START, after homing and probing and before your own mesh step:': "ホーミングとプロービングの後、ご自身のメッシュ工程の前に、この行を PRINT_START に追加してください:"
   Add to Mainsail/Fluidd Webcams: 'Mainsail/Fluiddのウェブカメラに追加'
   Add to Queue: キューに追加
   'Add to printer.cfg:': 'printer.cfg に追加:'
@@ -438,6 +443,7 @@ translations:
   Added to queue (position {}): キューに追加しました（{} 番目）
   Added to queue (position {}) - queue is paused: キューに追加しました（{} 番目）– キューは一時停止中です
   Adding printer: プリンターを追加中
+  Adding the line: "行を追加中"
   Adding the timelapse plugin to Moonraker...: 'タイムラプスプラグインをMoonrakerに追加中...'
   Adding to queue...: キューに追加中...
   Address: アドレス
@@ -492,6 +498,7 @@ translations:
   Allow display to sleep during active prints: 印刷中のスリープを許可
   Allwinner: Allwinner
   Already accurate: 'すでに正確です'
+  Already added: "追加済み"
   Already connecting — wait a moment and try again: 接続処理中です — 少し待ってからもう一度お試しください
   Already mounted: '装着済み'
   Already saved: '保存済み'
@@ -952,6 +959,7 @@ translations:
   Calibration move may still be running — printer connection was interrupted: 'キャリブレーション移動がまだ実行中の可能性があります — プリンター接続が中断されました'
   Calibration request not valid: 'キャリブレーション要求が不正です'
   Calibration results are waiting to be saved, and a restart would drop them. Run SAVE_CONFIG, then try again.: '保存待ちの校正結果があり、再起動すると失われます。SAVE_CONFIG を実行してから、もう一度お試しください。'
+  Calibration results are waiting to be saved. Run SAVE_CONFIG, then open this page again.: "保存待ちのキャリブレーション結果があります。SAVE_CONFIG を実行してから、このページを開き直してください。"
   Calibration results are waiting to be saved; saving this restarts Klipper.: "キャリブレーション結果が保存待ちです。保存するとKlipperが再起動します。"
   Calibration runs at {}, about {} min: '{}でキャリブレーション、約{}分'
   Calibration saved: 校正を保存しました
@@ -1122,6 +1130,7 @@ translations:
   Check the buffer unit on the back of the printer: プリンター背面のバッファーユニットを確認してください
   ? Check the cable, connectors and power of that board (often the toolhead board) and the CAN termination, then restart the firmware.
   : そのボード（多くはツールヘッドボード）のケーブル、コネクター、電源、CAN の終端を確認してから、ファームウェアを再起動してください。
+  Check the change: "変更内容の確認"
   Check the chips, then save: チップを確認して保存
   Check the dock for debris or a bent latch, guide the head into its dock, then home and resume.: 'ドックに異物やラッチの曲がりがないか確認し、ヘッドをドックに戻してから、ホーミングして再開してください。'
   Check the fan for obstructions and its cable, then resume.: 'ファンの障害物とケーブルを確認してから再開してください。'
@@ -3081,6 +3090,7 @@ translations:
   'Klipper reported an error: {}': "Klipperがエラーを報告しました: {}"
   Klipper reserves 'default' for new calibrations. Choose another name.: "Klipper は 'default' を新しいキャリブレーション用に予約しています。別の名前を選んでください。"
   Klipper restarted without skew correction.: 'Klipper はスキュー補正なしで再起動しました。'
+  Klipper restarted. PRINT_START now applies each material's offset.: "Klipper が再起動しました。PRINT_START は各材料のオフセットを適用するようになりました。"
   Klipper restarted. Prints now run with skew correction.: 'Klipper が再起動しました。今後の印刷はスキュー補正ありで実行されます。'
   Klipper restarting - macros activating: 'Klipper を再起動しています - マクロを有効化中'
   Klipper restarting...: "Klipper を再起動中..."
@@ -3723,6 +3733,7 @@ translations:
   No Macros Found: マクロが見つかりません
   No Multi-Filament System connected: マルチフィラメントシステムが接続されていません
   No Multi-Filament System connected.: マルチフィラメントシステムが接続されていません。
+  No PRINT_START or START_PRINT macro was found in the config.: "設定に PRINT_START または START_PRINT マクロが見つかりませんでした。"
   No Power Devices: 電源デバイスなし
   No Spool: スプールなし
   No Spools: スプールなし
@@ -5961,6 +5972,7 @@ translations:
   The colors this head was printed in: 'このツールヘッドを印刷した色'
   The colors this unit was printed in: 'このユニットを印刷した色'
   The config already holds this skew. Nothing was changed.: '設定にはすでにこのスキューがあります。何も変更していません。'
+  The config changed since the preview. Close this screen and open it again.: "プレビュー後に設定が変更されました。この画面を閉じて、開き直してください。"
   The config could not be read from the printer. Check the connection, then try again.: 'プリンターから設定を読み込めませんでした。接続を確認して、もう一度お試しください。'
   The config has no rotation distance for this extruder.: 'このエクストルーダーの回転距離が設定にありません。'
   The config holds no skew saved from here.: 'この画面から保存したスキューは設定にありません。'
@@ -6037,6 +6049,7 @@ translations:
   The file uses inches (G20).: 'ファイルがインチ単位 (G20) を使用しています。'
   The file was sliced for a different nozzle size than one the print uses.: 'ファイルは印刷で使うノズルとは異なるノズル径でスライスされています。'
   The file was sliced for a different nozzle type than the one installed.: 'ファイルは取り付けたノズルとは異なるノズルの種類でスライスされています。'
+  The file with the start macro is read-only.: "開始マクロのあるファイルは読み取り専用です。"
   The file's checksum does not match its contents, so the upload was corrupted. The print was canceled.: ファイルのチェックサムが内容と一致しないため、アップロードが破損しています。印刷はキャンセルされました。
   ? The firmware could not read or write the driver for {1}. Motor power being off (UART drivers need it), a driver not seated or a wrong pin in the configuration can cause it.
   : ファームウェアが {1} のドライバーを読み書きできませんでした。モーター電源がオフ（UART ドライバーには必要）、ドライバーの取り付け不良、または設定のピンの誤りが原因として考えられます。
@@ -6345,6 +6358,9 @@ translations:
   "The spool was added, but the lane didn't take it: {}.": 'スプールは追加されましたが、レーンに設定できませんでした: {}。'
   The spool's record was saved, but a different spool is here now.: 'スプールの記録は保存されましたが、現在は別のスプールが入っています。'
   "The spool's record was saved, but not the lane: {}.": 'スプールの記録は保存されましたが、レーンは保存されていません: {}。'
+  The start macro already calls the helper. Nothing was changed.: "開始マクロはすでにヘルパーを実行しています。何も変更していません。"
+  The start macro has no spot HelixScreen can be sure of.: "開始マクロには、HelixScreen が確実に判断できる位置がありません。"
+  The start macro is defined outside the config folder.: "開始マクロは設定フォルダーの外で定義されています。"
   The step didn't finish: "ステップは完了しませんでした"
   The subnet mask is not valid. Use a form such as 255.255.255.0 or 24.: 'サブネットマスクが無効です。255.255.255.0 や 24 のような形式で入力してください。'
   ? 'The tag on {} belongs to Spoolman spool #{}. Move it to spool #{}? If not, the printer goes back to the old spool the next time it reads the tag.'
@@ -7506,6 +7522,7 @@ translations:
   previous measurement: '前回の測定値'
   printer default: プリンター既定
   printer.cfg: printer.cfg
+  printer.cfg could not be read, so the start macro was not checked.: "printer.cfg を読み込めなかったため、開始マクロは確認されていません。"
   printer.cfg could not be read. Check the config folder, then try again.: 'printer.cfg を読み込めませんでした。config フォルダーを確認して、もう一度お試しください。'
   printer.cfg loads more than {} config files; [{}] was not searched for in all of them: "printer.cfg は {} 個を超える設定ファイルを読み込んでいます。[{}] はすべてで検索されていません"
   prints: 印刷
@@ -7681,6 +7698,7 @@ translations:
   '{} firmware {} is available. Open Settings > System > Firmware Update to install it.': '{} のファームウェア {} が利用可能です。設定 > システム > ファームウェア更新 からインストールしてください。'
   '{} free of {}': '空き {} / {}'
   '{} gets no line. A file sliced to call it prints without this change.': '{} には行が追加されません。これを使うようにスライスしたファイルは、この変更なしで印刷されます。'
+  '{} gets one line. Klipper restarts once, and the old file is restored if it does not come back.': "{} に1行追加されます。Klipper は1回再起動し、戻らなかった場合は元のファイルに復元されます。"
   '{} h': '{} 時間'
   '{} h of {} h': '{} / {} 時間'
   "{} h {} min": "{} 時間 {} 分"
@@ -7813,6 +7831,7 @@ translations:
   '{}, add at the end:': '{}、最後に追加:'
   '{}, add at the start:': '{}、最初に追加:'
   '{}, add before it starts printing:': '{}、印刷開始の前に追加:'
+  '{}, in the macro {}:': "{}、マクロ {} 内:"
   '{}, remove:': '{}、削除:'
   '{}, replace:': '{}、置換:'
   '{}, {}': '{}、{}'

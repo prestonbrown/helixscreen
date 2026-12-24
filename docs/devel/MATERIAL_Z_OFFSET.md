@@ -217,6 +217,30 @@ on a printer that has none, and an update keeps a section the installed file car
 printer with its own `[save_variables]` keeps it. User steps:
 [PRINT_START_INTEGRATION.md](PRINT_START_INTEGRATION.md#z-offset-and-bed-mesh-by-material).
 
+**The start macro line.** Step 2 is decided from the printer's config files, not from the
+analyzer: `material_zoffset::start_macro::plan()` (`src/printer/material_z_offset_start_macro.cpp`)
+reads macros through `macro_edit` (`include/macro_edit.h`, shared with `skew_save`) and returns
+one of four kinds. `Calls`: the macro already reaches `HELIX_MATERIAL_OFFSET`, directly or
+through a macro it calls (the page then drops step 2, and adding twice is impossible). `Add`:
+the line can be written. `Managed`: `macro_edit::managed_by_firmware()` says the macro's file is
+kept by the firmware, from the config alone (a `*-readonly` folder, or a leading comment saying
+edits are lost); the app never edits it and steps 2 and 3 merge into one slicer line placed after
+the `PRINT_START` line. `ByHand`: no macro, a definition outside the config folder, a read-only
+file, staged `SAVE_CONFIG` values, or no certain place.
+
+The place is at the top level of the start macro (never inside a Jinja block), after the last
+unit that homes, levels or probes (`G28`, `QUAD_GANTRY_LEVEL`, `Z_TILT_ADJUST`, `PROBE`), a
+`BED_MESH_CLEAR` or a stored-mesh load, and ahead of a mesh the macro measures, so a fresh
+mesh still replaces the material's stored one while a stored load is replaced by it. It gives
+up (`NoSafePlace`) when a unit both measures a mesh and levels or loads one, when anything levels
+or loads a mesh after the measured one, when the macro sets the Z offset after the spot, when
+it prints before the spot, when no homing is found, when it only wraps another macro, and when
+its Jinja is unbalanced. The macro edited is the last definition Klipper reads. The edit runs
+through `settings_apply::SettingApplier` (backup, RESTART through the expected-restart
+announcement, READY check, restore), preceded by `macro_edit_ui.h`'s `when_restart_is_safe()`;
+the panel is `ui_settings_zoffset_start_macro.cpp`. The K-Touch firmware compiles none of this
+and keeps step 2 as text.
+
 The Settings overlay (`ui_settings_material_z_offset.cpp`) shows the setup when no row
 matches (`material_zoffset_status` 0), an update prompt when the macro is there without
 `[save_variables]` (1), and the toggle and rows when ready (2). The setting is per printer,

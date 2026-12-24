@@ -77,6 +77,12 @@ The section must appear in exactly one file that your `printer.cfg` loads, direc
        _HELIX_READY
    ```
 
+   The setup screen reads your config and does one of three things:
+
+   - **Add It for Me.** When `PRINT_START` is in a file you own, tap **Add It for Me**. A panel shows the file and the macro with the new line between its neighbors. **Add the Line** saves a backup, adds the line, restarts Klipper and checks that it came back. If it did not, the file is put back and the panel shows the line to add yourself. Step 2 disappears once the macro calls the helper. It is refused while a print runs or calibration results wait for `SAVE_CONFIG`, and if the file changed since the preview.
+   - **Slicer line instead.** When your firmware keeps `PRINT_START` in a file it replaces at each update (a folder named `klipper-readonly`, or a header saying not to edit the file), HelixScreen never edits it. Steps 2 and 3 become one step: add `HELIX_MATERIAL_OFFSET MATERIAL={filament_type[initial_extruder]}` to the slicer's start G-code right after the `PRINT_START` line, then tap **Done**.
+   - **By hand.** When the macro cannot be found, is defined outside the config folder, is in a read-only file, or has no spot the app can be sure of, the step shows the line to add and says why.
+
 3. **Pass the material from your slicer.** See the next section.
 
 ### The slicer's start G-code

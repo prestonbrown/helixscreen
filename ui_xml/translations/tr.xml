@@ -153,6 +153,7 @@
   <translation tag="2. Place paper between nozzle and bed" tr="2. Nozul ile tabla arasına bir kâğıt yerleştirin"/>
   <translation tag="2. Results show how much to turn each screw" tr="2. Sonuçlar her vidanın ne kadar çevrileceğini gösterir"/>
   <translation tag="2. Take the PEI sheet off the bed when asked" tr="2. İstendiğinde PEI levhayı tabladan çıkarın"/>
+  <translation tag="2. Your printer&apos;s firmware replaces its PRINT_START macro at each update, so HelixScreen leaves it alone. In the slicer&apos;s start G-code, add this line right after the PRINT_START line:" tr="2. Yazıcınızın aygıt yazılımı PRINT_START makrosunu her güncellemede değiştirir, bu yüzden HelixScreen ona dokunmaz. Dilimleyicinin başlangıç G-code&apos;unda, PRINT_START satırının hemen arkasına şu satırı ekleyin:"/>
   <translation tag="20 minutes" tr="20 dakika"/>
   <translation tag="20 mm is too short to be exact. Measure again over the full length." tr="20 mm kesin sonuç için çok kısa. Tam uzunlukta yeniden ölçün."/>
   <translation tag="20 mm is too short to be exact. Run it again over the full length." tr="20 mm kesin sonuç için çok kısa. Tam uzunlukta yeniden çalıştırın."/>
@@ -380,6 +381,7 @@
   <translation tag="Add &apos;{1}&apos; under [{2}] in the printer&apos;s configuration, then restart Klipper." tr="Yazıcı yapılandırmasında [{2}] bölümünün altına &apos;{1}&apos; ekleyin, ardından Klipper&apos;ı yeniden başlatın."/>
   <translation tag="Add Filament" tr="Filament Ekle"/>
   <translation tag="Add Hidden Network" tr="Gizli Ağ Ekle"/>
+  <translation tag="Add It for Me" tr="Benim yerime ekle"/>
   <translation tag="Add Material" tr="Malzeme Ekle"/>
   <translation tag="Add PNG, JPG or BMP files to the icons folder in HelixScreen&apos;s config, or upload them in Web Setup." tr="HelixScreen yapılandırmasındaki icons klasörüne PNG, JPG veya BMP dosyaları ekleyin ya da Web Kurulumu üzerinden yükleyin."/>
   <translation tag="Add Part Fan to MPC" tr="Parça soğutma fanını MPC&apos;ye ekle"/>
@@ -394,7 +396,9 @@
   <translation tag="Add new" tr="Yeni Ekle"/>
   <translation tag="Add page" tr="Sayfa Ekle"/>
   <translation tag="Add part fan to MPC?" tr="Parça soğutma fanı MPC’ye eklensin mi?"/>
+  <translation tag="Add the Line" tr="Satırı ekle"/>
   <translation tag="Add the test tower to the config?" tr="Test kulesi yapılandırmaya eklensin mi?"/>
+  <translation tag="Add this line to PRINT_START, after homing and probing and before your own mesh step:" tr="Bu satırı PRINT_START&apos;a, eve gönderme ve problama sonrasına, kendi ağ adımınızdan önceye ekleyin:"/>
   <translation tag="Add to Mainsail/Fluidd Webcams" tr="Mainsail/Fluidd kameralarına ekle"/>
   <translation tag="Add to Queue" tr="Sıraya Ekle"/>
   <translation tag="Add to Spoolman" tr="Spoolman&apos;a Ekle"/>
@@ -407,6 +411,7 @@
   <translation tag="Added to queue (position {})" tr="Sıraya eklendi (konum {})"/>
   <translation tag="Added to queue (position {}) - queue is paused" tr="Sıraya eklendi (konum {}) - sıra duraklatıldı"/>
   <translation tag="Adding printer" tr="Yazıcı ekleniyor"/>
+  <translation tag="Adding the line" tr="Satır ekleniyor"/>
   <translation tag="Adding the timelapse plugin to Moonraker..." tr="Hızlandırılmış video eklentisi Moonraker&apos;a ekleniyor..."/>
   <translation tag="Adding to queue..." tr="Sıraya ekleniyor..."/>
   <translation tag="Address" tr="Adres"/>
@@ -459,6 +464,7 @@
   <translation tag="Allow display to sleep during active prints" tr="Baskı sırasında ekranın uyumasına izin ver"/>
   <translation tag="Allwinner" tr="Allwinner"/>
   <translation tag="Already accurate" tr="Zaten doğru"/>
+  <translation tag="Already added" tr="Zaten eklendi"/>
   <translation tag="Already connecting — wait a moment and try again" tr="Bağlantı kuruluyor — biraz bekleyip yeniden deneyin"/>
   <translation tag="Already mounted" tr="Zaten bağlanmış"/>
   <translation tag="Already saved" tr="Zaten kayıtlı"/>
@@ -914,6 +920,7 @@
   <translation tag="Calibration move may still be running — printer connection was interrupted" tr="Yazıcı bağlantısı kesildi; kalibrasyon hareketi hâlâ sürüyor olabilir"/>
   <translation tag="Calibration request not valid" tr="Kalibrasyon isteği geçersiz"/>
   <translation tag="Calibration results are waiting to be saved, and a restart would drop them. Run SAVE_CONFIG, then try again." tr="Kaydedilmeyi bekleyen kalibrasyon sonuçları var; yeniden başlatma onları siler. SAVE_CONFIG çalıştırıp yeniden deneyin."/>
+  <translation tag="Calibration results are waiting to be saved. Run SAVE_CONFIG, then open this page again." tr="Kaydedilmeyi bekleyen kalibrasyon sonuçları var. SAVE_CONFIG çalıştırın, sonra bu sayfayı yeniden açın."/>
   <translation tag="Calibration results are waiting to be saved; saving this restarts Klipper." tr="Kalibrasyon sonuçları kaydedilmeyi bekliyor; kaydetmek Klipper&apos;ı yeniden başlatır."/>
   <translation tag="Calibration runs at {}, about {} min" tr="Kalibrasyon {} konumunda başlar, yaklaşık {} dk sürer"/>
   <translation tag="Calibration saved" tr="Kalibrasyon kaydedildi"/>
@@ -1078,6 +1085,7 @@
   <translation tag="Check the board&apos;s power supply and look for damaged or shorted wiring, then restart the firmware." tr="Kartın güç kaynağını ve hasarlı/kısa devre yapmış kabloları kontrol edip firmware’i yeniden başlatın."/>
   <translation tag="Check the buffer unit on the back of the printer" tr="Yazıcının arkasındaki tampon ünitesini kontrol edin"/>
   <translation tag="Check the cable, connectors and power of that board (often the toolhead board) and the CAN termination, then restart the firmware." tr="İlgili kartın (genellikle baskı kafası kartı) kablosunu, konnektörlerini, beslemesini ve CAN sonlandırmasını kontrol edip firmware’i yeniden başlatın."/>
+  <translation tag="Check the change" tr="Değişikliği kontrol et"/>
   <translation tag="Check the chips, then save" tr="Çipleri kontrol edin, ardından kaydedin"/>
   <translation tag="Check the dock for debris or a bent latch, guide the head into its dock, then home and resume." tr="Kafa yuvasında kalıntı veya eğilmiş mandal olup olmadığını kontrol edin. Kafayı yuvasına yerleştirip eksenleri referanslayın ve baskıyı sürdürün."/>
   <translation tag="Check the fan for obstructions and its cable, then resume." tr="Fanın önünde engel olup olmadığını ve kablosunu kontrol edin, sonra devam edin."/>
@@ -2949,6 +2957,7 @@
   <translation tag="Klipper reported an error: {}" tr="Klipper bir hata bildirdi: {}"/>
   <translation tag="Klipper reserves &apos;default&apos; for new calibrations. Choose another name." tr="Klipper yeni kalibrasyonlar için &apos;default&apos; adını ayırır. Başka bir ad seçin."/>
   <translation tag="Klipper restarted without skew correction." tr="Klipper eğiklik düzeltmesi olmadan yeniden başladı."/>
+  <translation tag="Klipper restarted. PRINT_START now applies each material&apos;s offset." tr="Klipper yeniden başladı. PRINT_START artık her malzemenin ofsetini uyguluyor."/>
   <translation tag="Klipper restarted. Prints now run with skew correction." tr="Klipper yeniden başladı. Baskılar artık eğiklik düzeltmesiyle yapılıyor."/>
   <translation tag="Klipper restarting - macros activating" tr="Klipper yeniden başlıyor — makrolar etkinleştiriliyor"/>
   <translation tag="Klipper restarting..." tr="Klipper yeniden başlatılıyor..."/>
@@ -3594,6 +3603,7 @@
   <translation tag="No Macros Found" tr="Makro Bulunamadı"/>
   <translation tag="No Multi-Filament System connected" tr="Bağlı Çoklu Filament Sistemi Yok"/>
   <translation tag="No Multi-Filament System connected." tr="Bağlı çoklu filament sistemi yok."/>
+  <translation tag="No PRINT_START or START_PRINT macro was found in the config." tr="Yapılandırmada PRINT_START veya START_PRINT makrosu bulunamadı."/>
   <translation tag="No Power Devices" tr="Güç Kontrol Cihazı Bulunamadı"/>
   <translation tag="No Spool" tr="Makara Yok"/>
   <translation tag="No Spools" tr="Makara Yok"/>
@@ -5796,6 +5806,7 @@
   <translation tag="The colors this head was printed in" tr="Bu kafanın basıldığı renkler"/>
   <translation tag="The colors this unit was printed in" tr="Bu ünitenin basıldığı renkler"/>
   <translation tag="The config already holds this skew. Nothing was changed." tr="Yapılandırmada bu eğiklik zaten var. Hiçbir şey değiştirilmedi."/>
+  <translation tag="The config changed since the preview. Close this screen and open it again." tr="Yapılandırma önizlemeden sonra değişti. Bu ekranı kapatıp yeniden açın."/>
   <translation tag="The config could not be read from the printer. Check the connection, then try again." tr="Yapılandırma yazıcıdan okunamadı. Bağlantıyı kontrol edip yeniden deneyin."/>
   <translation tag="The config has no rotation distance for this extruder." tr="Yapılandırmada bu ekstrüder için dönüş mesafesi yok."/>
   <translation tag="The config holds no skew saved from here." tr="Yapılandırmada buradan kaydedilmiş eğiklik yok."/>
@@ -5870,6 +5881,7 @@
   <translation tag="The file uses inches (G20)." tr="Dosya inç birimini (G20) kullanıyor."/>
   <translation tag="The file was sliced for a different nozzle size than one the print uses." tr="Dosya, baskıda kullanılandan farklı nozul çapıyla dilimlenmiş."/>
   <translation tag="The file was sliced for a different nozzle type than the one installed." tr="Dosya, takılı olandan farklı nozul türü için dilimlenmiş."/>
+  <translation tag="The file with the start macro is read-only." tr="Başlangıç makrosunun bulunduğu dosya salt okunur."/>
   <translation tag="The file&apos;s checksum does not match its contents, so the upload was corrupted. The print was canceled." tr="Dosyanın sağlama toplamı içeriğiyle uyuşmuyor; aktarım sırasında dosya bozulmuş. Baskı iptal edildi."/>
   <translation tag="The firmware could not read or write the driver for {1}. Motor power being off (UART drivers need it), a driver not seated or a wrong pin in the configuration can cause it." tr="Ürün yazılımı {1} sürücüsünü okuyamadı veya sürücüye yazamadı. Motor beslemesinin kapalı olması (UART sürücüleri besleme gerektirir), sürücünün düzgün takılmaması veya yapılandırmadaki yanlış pin buna neden olabilir."/>
   <translation tag="The firmware&apos;s pressure advance tower needs a [pa_test] section in printer.cfg. HelixScreen adds it with a backup and restarts Klipper." tr="Basınç ilerletme test kulesi için printer.cfg dosyasında [pa_test] bölümü gerekli. HelixScreen yedek alarak bu bölümü ekler ve Klipper&apos;ı yeniden başlatır."/>
@@ -6166,6 +6178,9 @@
   <translation tag="The spool was added, but the lane didn&apos;t take it: {}." tr="Makara eklendi, ancak kanal onu kabul etmedi: {}."/>
   <translation tag="The spool&apos;s record was saved, but a different spool is here now." tr="Makaranın kaydı saklandı, ancak burada artık başka bir makara var."/>
   <translation tag="The spool&apos;s record was saved, but not the lane: {}." tr="Makaranın kaydı saklandı, ancak kanal kaydedilmedi: {}."/>
+  <translation tag="The start macro already calls the helper. Nothing was changed." tr="Başlangıç makrosu yardımcıyı zaten çağırıyor. Hiçbir şey değiştirilmedi."/>
+  <translation tag="The start macro has no spot HelixScreen can be sure of." tr="Başlangıç makrosunda HelixScreen&apos;in emin olabileceği bir yer yok."/>
+  <translation tag="The start macro is defined outside the config folder." tr="Başlangıç makrosu yapılandırma klasörünün dışında tanımlı."/>
   <translation tag="The step didn&apos;t finish" tr="Adım tamamlanmadı"/>
   <translation tag="The subnet mask is not valid. Use a form such as 255.255.255.0 or 24." tr="Alt ağ maskesi geçersiz. 255.255.255.0 veya 24 gibi bir biçim kullanın."/>
   <translation tag="The tag on {} belongs to Spoolman spool #{}. Move it to spool #{}? If not, the printer goes back to the old spool the next time it reads the tag." tr="{} üzerindeki etiket Spoolman makarası #{} ile eşleşmiş. Makara #{} ile eşleştirilsin mi? Aksi halde yazıcı etiketi bir sonraki okuyuşunda eski makaraya döner."/>
@@ -7277,6 +7292,7 @@
   <translation tag="previous measurement" tr="önceki ölçüm"/>
   <translation tag="printer default" tr="yazıcı varsayılanı"/>
   <translation tag="printer.cfg" tr="printer.cfg"/>
+  <translation tag="printer.cfg could not be read, so the start macro was not checked." tr="printer.cfg okunamadı, bu yüzden başlangıç makrosu denetlenmedi."/>
   <translation tag="printer.cfg could not be read. Check the config folder, then try again." tr="printer.cfg okunamadı. config klasörünü kontrol edip yeniden deneyin."/>
   <translation tag="printer.cfg loads more than {} config files; [{}] was not searched for in all of them" tr="printer.cfg, {} adetten fazla yapılandırma dosyası yüklüyor; [{}] bunların hepsinde aranmadı"/>
   <translation tag="prints" tr="baskılar"/>
@@ -7453,6 +7469,7 @@
   <translation tag="{} firmware {} is available. Open Settings &gt; System &gt; Firmware Update to install it." tr="{} için {} firmware sürümü mevcut. Yüklemek için Ayarlar &gt; Sistem &gt; Firmware Güncelleme bölümünü açın."/>
   <translation tag="{} free of {}" tr="{} boş (Toplam: {})"/>
   <translation tag="{} gets no line. A file sliced to call it prints without this change." tr="{} için satır eklenmez. Onu çağıracak şekilde dilimlenen dosya bu değişiklik olmadan basılır."/>
+  <translation tag="{} gets one line. Klipper restarts once, and the old file is restored if it does not come back." tr="{} dosyasına bir satır eklenir. Klipper bir kez yeniden başlar, geri gelmezse eski dosya geri yüklenir."/>
   <translation tag="{} h" tr="{} sa"/>
   <translation tag="{} h of {} h" tr="{} sa / {} sa"/>
   <translation tag="{} h {} min" tr="{} sa {} dk"/>
@@ -7584,6 +7601,7 @@
   <translation tag="{}, add at the end:" tr="{}, sonuna ekleyin:"/>
   <translation tag="{}, add at the start:" tr="{}, başına ekleyin:"/>
   <translation tag="{}, add before it starts printing:" tr="{}, baskı başlamadan önceye ekleyin:"/>
+  <translation tag="{}, in the macro {}:" tr="{}, {} makrosunda:"/>
   <translation tag="{}, remove:" tr="{}, silin:"/>
   <translation tag="{}, replace:" tr="{}, değiştirin:"/>
   <translation tag="{}, {}" tr="{}, {}"/>

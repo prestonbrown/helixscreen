@@ -13,6 +13,7 @@
 
 #include "ui_widget_ref.h"
 
+#include "async_lifetime_guard.h"
 #include "core/observer_guard.h"
 #include "core/static_panel_registry.h"
 #include "core/subject.h"
@@ -51,6 +52,9 @@ inline constexpr int kZOffsetDecimals = 3;
 inline constexpr const char* kZOffsetMacroLine =
     "HELIX_MATERIAL_OFFSET MATERIAL={params.MATERIAL|default(\"\")}";
 inline constexpr const char* kZOffsetSlicerLine = "MATERIAL={filament_type[initial_extruder]}";
+/// Where the firmware keeps the start macro: the slicer's start G-code, after its start line.
+inline constexpr const char* kZOffsetManagedLine =
+    "HELIX_MATERIAL_OFFSET MATERIAL={filament_type[initial_extruder]}";
 
 /// The offset stored for a row's material (@p row_material "DEFAULT" is the fallback
 /// entry), in microns; nullopt when the printer keeps none for it.
@@ -110,6 +114,7 @@ class MaterialZOffsetOverlay : public OverlayBase {
   protected:
     void before_show() override;
     void on_ui_destroyed() override;
+    void on_activate() override;
 
   private:
     void refresh_values();
@@ -117,6 +122,8 @@ class MaterialZOffsetOverlay : public OverlayBase {
     void refresh_setup_steps();
     /// Read the print start macro to see whether it calls the helper yet.
     void check_print_start();
+    /// Read the config files to see how the missing call can be added.
+    void check_start_macro();
 
     /// One row's subjects, named for its material. A deque keeps every entry at its address
     /// (the subjects and the name strings the XML keeps point into it), and an entry stays
@@ -145,6 +152,16 @@ class MaterialZOffsetOverlay : public OverlayBase {
     /// PRINT_START, and having the slicer pass the material.
     helix::Subject step_print_start_subject_{};
     helix::Subject step_slicer_subject_{};
+    /// 1 while the firmware keeps the start macro: one step for the slicer's start G-code.
+    helix::Subject step_managed_subject_{};
+    /// How step 2 is done: 0 by hand, 1 by "Add It for Me", 2 by the slicer's start G-code.
+    helix::Subject start_case_subject_{};
+    helix::Subject start_reason_subject_{};
+    helix::Subject managed_line_subject_{};
+    char start_reason_buf_[160]{};
+    char managed_line_buf_[96]{};
+    int start_case_ = 0;
+    AsyncLifetimeGuard config_lifetime_;
     /// Whether the print start macro calls the helper; nullopt until read.
     std::optional<bool> print_start_calls_;
     helix::PrintStartAnalyzer analyzer_;

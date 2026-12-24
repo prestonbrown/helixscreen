@@ -179,6 +179,8 @@ translations:
   2. Place paper between nozzle and bed: ''
   2. Results show how much to turn each screw: ''
   2. Take the PEI sheet off the bed when asked: ''
+  ? "2. Your printer's firmware replaces its PRINT_START macro at each update, so HelixScreen leaves it alone. In the slicer's start G-code, add this line right after the PRINT_START line:"
+  : "2. Your printer's firmware replaces its PRINT_START macro at each update, so HelixScreen leaves it alone. In the slicer's start G-code, add this line right after the PRINT_START line:"
   20 minutes: ''
   20 mm is too short to be exact. Measure again over the full length.: ''
   20 mm is too short to be exact. Run it again over the full length.: ''
@@ -419,6 +421,7 @@ translations:
   Add '{1}' under [{2}] in the printer's configuration, then restart Klipper.: ''
   Add Filament: ''
   Add Hidden Network: ''
+  Add It for Me: "Add It for Me"
   Add Material: ''
   Add PNG, JPG or BMP files to the icons folder in HelixScreen's config, or upload them in Web Setup.: "Add PNG, JPG or BMP files to the icons folder in HelixScreen's config, or upload them in Web Setup."
   Add Part Fan to MPC: ''
@@ -433,7 +436,9 @@ translations:
   Add new: ''
   Add page: ''
   Add part fan to MPC?: ''
+  Add the Line: "Add the Line"
   Add the test tower to the config?: ''
+  'Add this line to PRINT_START, after homing and probing and before your own mesh step:': "Add this line to PRINT_START, after homing and probing and before your own mesh step:"
   Add to Mainsail/Fluidd Webcams: ''
   Add to Queue: ''
   Add to Spoolman: ''
@@ -446,6 +451,7 @@ translations:
   Added to queue (position {}): ''
   Added to queue (position {}) - queue is paused: ''
   Adding printer: ''
+  Adding the line: "Adding the line"
   Adding the timelapse plugin to Moonraker...: ''
   Adding to queue...: ''
   Address: ''
@@ -500,6 +506,7 @@ translations:
   Allow display to sleep during active prints: ''
   Allwinner: ''
   Already accurate: ''
+  Already added: "Already added"
   Already connecting — wait a moment and try again: ''
   Already mounted: ''
   Already saved: ''
@@ -960,6 +967,7 @@ translations:
   Calibration move may still be running — printer connection was interrupted: ''
   Calibration request not valid: ''
   Calibration results are waiting to be saved, and a restart would drop them. Run SAVE_CONFIG, then try again.: ''
+  Calibration results are waiting to be saved. Run SAVE_CONFIG, then open this page again.: "Calibration results are waiting to be saved. Run SAVE_CONFIG, then open this page again."
   Calibration results are waiting to be saved; saving this restarts Klipper.: ''
   Calibration runs at {}, about {} min: ''
   Calibration saved: ''
@@ -1130,6 +1138,7 @@ translations:
   Check the buffer unit on the back of the printer: ''
   ? Check the cable, connectors and power of that board (often the toolhead board) and the CAN termination, then restart the firmware.
   : ''
+  Check the change: "Check the change"
   Check the chips, then save: ''
   Check the dock for debris or a bent latch, guide the head into its dock, then home and resume.: ''
   Check the fan for obstructions and its cable, then resume.: ''
@@ -3071,6 +3080,7 @@ translations:
   'Klipper reported an error: {}': ''
   Klipper reserves 'default' for new calibrations. Choose another name.: ''
   Klipper restarted without skew correction.: ''
+  Klipper restarted. PRINT_START now applies each material's offset.: "Klipper restarted. PRINT_START now applies each material's offset."
   Klipper restarted. Prints now run with skew correction.: ''
   Klipper restarting - macros activating: ''
   Klipper restarting...: ''
@@ -3705,6 +3715,7 @@ translations:
   No Macros Found: ''
   No Multi-Filament System connected: ''
   No Multi-Filament System connected.: ''
+  No PRINT_START or START_PRINT macro was found in the config.: "No PRINT_START or START_PRINT macro was found in the config."
   No Power Devices: ''
   No Spool: ''
   No Spools: ''
@@ -5934,6 +5945,7 @@ translations:
   The colors this head was printed in: 'The colours this head was printed in'
   The colors this unit was printed in: 'The colours this unit was printed in'
   The config already holds this skew. Nothing was changed.: ''
+  The config changed since the preview. Close this screen and open it again.: "The config changed since the preview. Close this screen and open it again."
   The config could not be read from the printer. Check the connection, then try again.: ''
   The config has no rotation distance for this extruder.: ''
   The config holds no skew saved from here.: ''
@@ -6010,6 +6022,7 @@ translations:
   The file uses inches (G20).: ''
   The file was sliced for a different nozzle size than one the print uses.: ''
   The file was sliced for a different nozzle type than the one installed.: ''
+  The file with the start macro is read-only.: "The file with the start macro is read-only."
   The file's checksum does not match its contents, so the upload was corrupted. The print was canceled.: ''
   ? The firmware could not read or write the driver for {1}. Motor power being off (UART drivers need it), a driver not seated or a wrong pin in the configuration can cause it.
   : ''
@@ -6311,6 +6324,9 @@ translations:
   "The spool was added, but the lane didn't take it: {}.": ''
   The spool's record was saved, but a different spool is here now.: ''
   "The spool's record was saved, but not the lane: {}.": ''
+  The start macro already calls the helper. Nothing was changed.: "The start macro already calls the helper. Nothing was changed."
+  The start macro has no spot HelixScreen can be sure of.: "The start macro has no spot HelixScreen can be sure of."
+  The start macro is defined outside the config folder.: "The start macro is defined outside the config folder."
   The step didn't finish: ''
   The subnet mask is not valid. Use a form such as 255.255.255.0 or 24.: ''
   ? 'The tag on {} belongs to Spoolman spool #{}. Move it to spool #{}? If not, the printer goes back to the old spool the next time it reads the tag.'
@@ -7468,6 +7484,7 @@ translations:
   previous measurement: ''
   printer default: ''
   printer.cfg: ''
+  printer.cfg could not be read, so the start macro was not checked.: "printer.cfg could not be read, so the start macro was not checked."
   printer.cfg could not be read. Check the config folder, then try again.: ''
   printer.cfg loads more than {} config files; [{}] was not searched for in all of them: ''
   prints: ''
@@ -7643,6 +7660,7 @@ translations:
   '{} firmware {} is available. Open Settings > System > Firmware Update to install it.': ''
   '{} free of {}': ''
   '{} gets no line. A file sliced to call it prints without this change.': ''
+  '{} gets one line. Klipper restarts once, and the old file is restored if it does not come back.': "{} gets one line. Klipper restarts once, and the old file is restored if it does not come back."
   '{} h': ''
   '{} h of {} h': ''
   '{} h {} min': ''
@@ -7775,6 +7793,7 @@ translations:
   '{}, add at the end:': ''
   '{}, add at the start:': ''
   '{}, add before it starts printing:': ''
+  '{}, in the macro {}:': "{}, in the macro {}:"
   '{}, remove:': ''
   '{}, replace:': ''
   '{}, {}': ''

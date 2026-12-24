@@ -153,6 +153,7 @@
   <translation tag="2. Place paper between nozzle and bed" de="2. Papier zwischen Düse und Bett legen"/>
   <translation tag="2. Results show how much to turn each screw" de="2. Ergebnisse zeigen, wie viel jede Schraube gedreht werden muss"/>
   <translation tag="2. Take the PEI sheet off the bed when asked" de="2. Nimm die PEI-Platte vom Bett, wenn du dazu aufgefordert wirst"/>
+  <translation tag="2. Your printer&apos;s firmware replaces its PRINT_START macro at each update, so HelixScreen leaves it alone. In the slicer&apos;s start G-code, add this line right after the PRINT_START line:" de="2. Die Firmware deines Druckers ersetzt ihr PRINT_START-Makro bei jedem Update, deshalb lässt HelixScreen es unangetastet. Füge im Start-G-Code des Slicers direkt nach der PRINT_START-Zeile diese Zeile ein:"/>
   <translation tag="20 minutes" de="20 Minuten"/>
   <translation tag="20 mm is too short to be exact. Measure again over the full length." de="20 mm sind zu kurz für ein genaues Ergebnis. Miss noch einmal über die volle Länge."/>
   <translation tag="20 mm is too short to be exact. Run it again over the full length." de="20 mm sind zu kurz für ein genaues Ergebnis. Starte noch einmal über die volle Länge."/>
@@ -380,6 +381,7 @@
   <translation tag="Add &apos;{1}&apos; under [{2}] in the printer&apos;s configuration, then restart Klipper." de="&apos;{1}&apos; unter [{2}] in der Druckerkonfiguration hinzufügen, dann Klipper neu starten."/>
   <translation tag="Add Filament" de="Filament hinzufügen"/>
   <translation tag="Add Hidden Network" de="Verstecktes Netzwerk hinzufügen"/>
+  <translation tag="Add It for Me" de="Für mich hinzufügen"/>
   <translation tag="Add Material" de="Material hinzufügen"/>
   <translation tag="Add PNG, JPG or BMP files to the icons folder in HelixScreen&apos;s config, or upload them in Web Setup." de="PNG-, JPG- oder BMP-Dateien in den Ordner icons in der HelixScreen-Konfiguration legen oder in Web Setup hochladen."/>
   <translation tag="Add Part Fan to MPC" de="Bauteillüfter zu MPC hinzufügen"/>
@@ -394,7 +396,9 @@
   <translation tag="Add new" de="Neu hinzufügen"/>
   <translation tag="Add page" de="Seite hinzufügen"/>
   <translation tag="Add part fan to MPC?" de="Bauteillüfter zu MPC hinzufügen?"/>
+  <translation tag="Add the Line" de="Zeile hinzufügen"/>
   <translation tag="Add the test tower to the config?" de="Test-Turm zur Konfiguration hinzufügen?"/>
+  <translation tag="Add this line to PRINT_START, after homing and probing and before your own mesh step:" de="Füge diese Zeile in PRINT_START ein, nach dem Referenzfahren und Antasten und vor deinem eigenen Mesh-Schritt:"/>
   <translation tag="Add to Mainsail/Fluidd Webcams" de="Zu Mainsail/Fluidd-Webcams hinzufügen"/>
   <translation tag="Add to Queue" de="Zur Warteschlange hinzufügen"/>
   <translation tag="Add to Spoolman" de="Zu Spoolman hinzufügen"/>
@@ -407,6 +411,7 @@
   <translation tag="Added to queue (position {})" de="Zur Warteschlange hinzugefügt (Position {})"/>
   <translation tag="Added to queue (position {}) - queue is paused" de="Zur Warteschlange hinzugefügt (Position {}) – Warteschlange ist pausiert"/>
   <translation tag="Adding printer" de="Drucker wird hinzugefügt"/>
+  <translation tag="Adding the line" de="Zeile wird hinzugefügt"/>
   <translation tag="Adding the timelapse plugin to Moonraker..." de="Zeitraffer-Plugin wird zu Moonraker hinzugefügt..."/>
   <translation tag="Adding to queue..." de="Wird zur Warteschlange hinzugefügt..."/>
   <translation tag="Address" de="Adresse"/>
@@ -459,6 +464,7 @@
   <translation tag="Allow display to sleep during active prints" de="Display-Ruhemodus während aktiver Drucke erlauben"/>
   <translation tag="Allwinner" de="Allwinner"/>
   <translation tag="Already accurate" de="Schon genau"/>
+  <translation tag="Already added" de="Bereits hinzugefügt"/>
   <translation tag="Already connecting — wait a moment and try again" de="Verbindung wird bereits hergestellt — bitte einen Moment warten und erneut versuchen"/>
   <translation tag="Already mounted" de="Bereits montiert"/>
   <translation tag="Already saved" de="Bereits gespeichert"/>
@@ -914,6 +920,7 @@
   <translation tag="Calibration move may still be running — printer connection was interrupted" de="Kalibrierungsbewegung läuft möglicherweise noch — Druckerverbindung wurde unterbrochen"/>
   <translation tag="Calibration request not valid" de="Kalibrierungsanfrage ungültig"/>
   <translation tag="Calibration results are waiting to be saved, and a restart would drop them. Run SAVE_CONFIG, then try again." de="Kalibrierergebnisse warten auf das Speichern, ein Neustart würde sie verwerfen. Führe SAVE_CONFIG aus und versuche es erneut."/>
+  <translation tag="Calibration results are waiting to be saved. Run SAVE_CONFIG, then open this page again." de="Kalibrierergebnisse warten auf das Speichern. Führe SAVE_CONFIG aus und öffne diese Seite dann erneut."/>
   <translation tag="Calibration results are waiting to be saved; saving this restarts Klipper." de="Kalibrierergebnisse warten auf das Speichern; das Speichern startet Klipper neu."/>
   <translation tag="Calibration runs at {}, about {} min" de="Kalibrierung bei {}, etwa {} Min."/>
   <translation tag="Calibration saved" de="Kalibrierung gespeichert"/>
@@ -1078,6 +1085,7 @@
   <translation tag="Check the board&apos;s power supply and look for damaged or shorted wiring, then restart the firmware." de="Stromversorgung der Platine prüfen und nach beschädigter oder kurzgeschlossener Verkabelung suchen, dann die Firmware neu starten."/>
   <translation tag="Check the buffer unit on the back of the printer" de="Puffereinheit an der Rückseite des Druckers prüfen"/>
   <translation tag="Check the cable, connectors and power of that board (often the toolhead board) and the CAN termination, then restart the firmware." de="Kabel, Stecker und Stromversorgung dieser Platine (oft die Werkzeugkopfplatine) sowie die CAN-Terminierung prüfen, dann die Firmware neu starten."/>
+  <translation tag="Check the change" de="Änderung prüfen"/>
   <translation tag="Check the chips, then save" de="Markierungen prüfen, dann speichern"/>
   <translation tag="Check the dock for debris or a bent latch, guide the head into its dock, then home and resume." de="Dock auf Schmutz oder eine verbogene Verriegelung prüfen, den Kopf in sein Dock führen, dann referenzieren und fortsetzen."/>
   <translation tag="Check the fan for obstructions and its cable, then resume." de="Lüfter auf Blockaden und sein Kabel prüfen, dann fortsetzen."/>
@@ -2949,6 +2957,7 @@
   <translation tag="Klipper reported an error: {}" de="Klipper meldete einen Fehler: {}"/>
   <translation tag="Klipper reserves &apos;default&apos; for new calibrations. Choose another name." de="Klipper reserviert &apos;default&apos; für neue Kalibrierungen. Wählen Sie einen anderen Namen."/>
   <translation tag="Klipper restarted without skew correction." de="Klipper ohne Schräglagenkorrektur neu gestartet."/>
+  <translation tag="Klipper restarted. PRINT_START now applies each material&apos;s offset." de="Klipper wurde neu gestartet. PRINT_START wendet jetzt den Offset jedes Materials an."/>
   <translation tag="Klipper restarted. Prints now run with skew correction." de="Klipper neu gestartet. Drucke laufen jetzt mit Schräglagenkorrektur."/>
   <translation tag="Klipper restarting - macros activating" de="Klipper startet neu - Makros werden aktiviert"/>
   <translation tag="Klipper restarting..." de="Klipper wird neu gestartet..."/>
@@ -3594,6 +3603,7 @@
   <translation tag="No Macros Found" de="Keine Makros gefunden"/>
   <translation tag="No Multi-Filament System connected" de="Kein Multi-Filament-System verbunden"/>
   <translation tag="No Multi-Filament System connected." de="Kein Multi-Filament-System verbunden."/>
+  <translation tag="No PRINT_START or START_PRINT macro was found in the config." de="In der Konfiguration wurde kein PRINT_START- oder START_PRINT-Makro gefunden."/>
   <translation tag="No Power Devices" de="Keine Stromgeräte"/>
   <translation tag="No Spool" de="Keine Spule"/>
   <translation tag="No Spools" de="Keine Spulen"/>
@@ -5796,6 +5806,7 @@
   <translation tag="The colors this head was printed in" de="Die Farben, in denen dieser Werkzeugkopf gedruckt wurde"/>
   <translation tag="The colors this unit was printed in" de="Die Farben, in denen diese Einheit gedruckt wurde"/>
   <translation tag="The config already holds this skew. Nothing was changed." de="Die Konfiguration enthält diese Schräglage bereits. Nichts wurde geändert."/>
+  <translation tag="The config changed since the preview. Close this screen and open it again." de="Die Konfiguration hat sich seit der Vorschau geändert. Schließe diese Ansicht und öffne sie erneut."/>
   <translation tag="The config could not be read from the printer. Check the connection, then try again." de="Die Konfiguration konnte nicht vom Drucker gelesen werden. Prüfe die Verbindung und versuche es erneut."/>
   <translation tag="The config has no rotation distance for this extruder." de="Die Konfiguration enthält keine Rotationsdistanz für diesen Extruder."/>
   <translation tag="The config holds no skew saved from here." de="Die Konfiguration enthält keine hier gespeicherte Schräglage."/>
@@ -5870,6 +5881,7 @@
   <translation tag="The file uses inches (G20)." de="Die Datei nutzt Zoll (G20)."/>
   <translation tag="The file was sliced for a different nozzle size than one the print uses." de="Die Datei wurde für eine andere Düsengröße gesliced als eine, die der Druck nutzt."/>
   <translation tag="The file was sliced for a different nozzle type than the one installed." de="Die Datei wurde für einen anderen Düsentyp als den eingebauten gesliced."/>
+  <translation tag="The file with the start macro is read-only." de="Die Datei mit dem Startmakro ist schreibgeschützt."/>
   <translation tag="The file&apos;s checksum does not match its contents, so the upload was corrupted. The print was canceled." de="Die Prüfsumme der Datei passt nicht zu ihrem Inhalt, der Upload war also beschädigt. Der Druck wurde abgebrochen."/>
   <translation tag="The firmware could not read or write the driver for {1}. Motor power being off (UART drivers need it), a driver not seated or a wrong pin in the configuration can cause it." de="Die Firmware konnte den Treiber für {1} nicht lesen oder beschreiben. Ursache können eine ausgeschaltete Motorstromversorgung (UART-Treiber benötigen sie), ein nicht richtig sitzender Treiber oder ein falscher Pin in der Konfiguration sein."/>
   <translation tag="The firmware&apos;s pressure advance tower needs a [pa_test] section in printer.cfg. HelixScreen adds it with a backup and restarts Klipper." de="Der Pressure-Advance-Turm der Firmware braucht einen Abschnitt [pa_test] in printer.cfg. HelixScreen fügt ihn mit einem Backup hinzu und startet Klipper neu."/>
@@ -6166,6 +6178,9 @@
   <translation tag="The spool was added, but the lane didn&apos;t take it: {}." de="Die Spule wurde hinzugefügt, aber die Spur hat sie nicht übernommen: {}."/>
   <translation tag="The spool&apos;s record was saved, but a different spool is here now." de="Der Eintrag der Spule wurde gespeichert, aber hier ist jetzt eine andere Spule."/>
   <translation tag="The spool&apos;s record was saved, but not the lane: {}." de="Der Eintrag der Spule wurde gespeichert, die Spur aber nicht: {}."/>
+  <translation tag="The start macro already calls the helper. Nothing was changed." de="Das Startmakro ruft das Hilfsmakro bereits auf. Es wurde nichts geändert."/>
+  <translation tag="The start macro has no spot HelixScreen can be sure of." de="Das Startmakro hat keine Stelle, bei der sich HelixScreen sicher sein kann."/>
+  <translation tag="The start macro is defined outside the config folder." de="Das Startmakro ist außerhalb des Konfigurationsordners definiert."/>
   <translation tag="The step didn&apos;t finish" de="Der Schritt wurde nicht abgeschlossen"/>
   <translation tag="The subnet mask is not valid. Use a form such as 255.255.255.0 or 24." de="Die Subnetzmaske ist ungültig. Verwende eine Form wie 255.255.255.0 oder 24."/>
   <translation tag="The tag on {} belongs to Spoolman spool #{}. Move it to spool #{}? If not, the printer goes back to the old spool the next time it reads the tag." de="Das Tag an {} gehört zu Spoolman-Spule #{}. Zu Spule #{} verschieben? Andernfalls wechselt der Drucker beim nächsten Lesen des Tags zur alten Spule zurück."/>
@@ -7277,6 +7292,7 @@
   <translation tag="previous measurement" de="vorherige Messung"/>
   <translation tag="printer default" de="Druckerstandard"/>
   <translation tag="printer.cfg" de="printer.cfg"/>
+  <translation tag="printer.cfg could not be read, so the start macro was not checked." de="printer.cfg konnte nicht gelesen werden, daher wurde das Startmakro nicht geprüft."/>
   <translation tag="printer.cfg could not be read. Check the config folder, then try again." de="printer.cfg konnte nicht gelesen werden. Prüfe den Konfigurationsordner und versuche es erneut."/>
   <translation tag="printer.cfg loads more than {} config files; [{}] was not searched for in all of them" de="printer.cfg lädt mehr als {} Konfigurationsdateien; [{}] wurde nicht in allen gesucht"/>
   <translation tag="prints" de="Drucke"/>
@@ -7453,6 +7469,7 @@
   <translation tag="{} firmware {} is available. Open Settings &gt; System &gt; Firmware Update to install it." de="{}-Firmware {} ist verfügbar. Öffne Einstellungen &gt; System &gt; Firmware-Update, um sie zu installieren."/>
   <translation tag="{} free of {}" de="{} frei von {}"/>
   <translation tag="{} gets no line. A file sliced to call it prints without this change." de="{} bekommt keine Zeile. Eine Datei, die beim Slicen darauf zugreift, druckt ohne diese Änderung."/>
+  <translation tag="{} gets one line. Klipper restarts once, and the old file is restored if it does not come back." de="{} bekommt eine Zeile. Klipper startet einmal neu, und die alte Datei wird wiederhergestellt, falls er nicht zurückkommt."/>
   <translation tag="{} h" de="{} Std"/>
   <translation tag="{} h of {} h" de="{} Std von {} Std"/>
   <translation tag="{} h {} min" de="{} Std {} Min"/>
@@ -7584,6 +7601,7 @@
   <translation tag="{}, add at the end:" de="{}, am Ende einfügen:"/>
   <translation tag="{}, add at the start:" de="{}, am Anfang einfügen:"/>
   <translation tag="{}, add before it starts printing:" de="{}, vor Druckbeginn einfügen:"/>
+  <translation tag="{}, in the macro {}:" de="{}, im Makro {}:"/>
   <translation tag="{}, remove:" de="{}, entfernen:"/>
   <translation tag="{}, replace:" de="{}, ersetzen:"/>
   <translation tag="{}, {}" de="{}, {}"/>

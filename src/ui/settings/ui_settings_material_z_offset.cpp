@@ -16,6 +16,12 @@
 #include "helix-xml/src/xml/lv_xml.h"
 #include "material_z_offset.h"
 #include "material_z_offset_state.h"
+#if !defined(HELIX_PLATFORM_ESP32)
+#include "ui_settings_zoffset_start_macro.h"
+
+#include "macro_edit_ui.h"
+#include "material_z_offset_start_macro.h"
+#endif
 #include "moonraker_error.h"
 #include "printer_discovery.h"
 #include "printer_state.h"
@@ -149,6 +155,12 @@ void MaterialZOffsetOverlay::init_subjects() {
     UI_MANAGED_SUBJECT_INT(step_print_start_subject_, 1, "material_zoffset_step_print_start",
                            subjects_);
     UI_MANAGED_SUBJECT_INT(step_slicer_subject_, 1, "material_zoffset_step_slicer", subjects_);
+    UI_MANAGED_SUBJECT_INT(step_managed_subject_, 0, "material_zoffset_step_managed", subjects_);
+    UI_MANAGED_SUBJECT_INT(start_case_subject_, 0, "material_zoffset_start_case", subjects_);
+    UI_MANAGED_SUBJECT_STRING(start_reason_subject_, start_reason_buf_, "",
+                              "material_zoffset_start_reason", subjects_);
+    UI_MANAGED_SUBJECT_STRING(managed_line_subject_, managed_line_buf_, kZOffsetManagedLine,
+                              "material_zoffset_managed_line", subjects_);
 }
 
 void MaterialZOffsetOverlay::register_callbacks() {
@@ -173,6 +185,12 @@ void MaterialZOffsetOverlay::register_callbacks() {
          [](lv_event_t* e) {
              material_zoffset::MaterialZOffsetState::instance().set_pa_enabled(
                  get_moonraker_api(), helix::ui::event_checked(e));
+         }},
+        {"on_material_zoffset_add_line",
+         [](lv_event_t*) {
+#if !defined(HELIX_PLATFORM_ESP32)
+             get_zoffset_start_macro_overlay().show(lv_screen_active());
+#endif
          }},
         {"on_material_zoffset_slicer_done",
          [](lv_event_t*) {
@@ -199,7 +217,6 @@ void MaterialZOffsetOverlay::before_show() {
         state.rev_subject(), this,
         [](MaterialZOffsetOverlay* self, int) { self->refresh_values(); }, state.rev_lifetime());
     refresh_values();
-    check_print_start();
 }
 
 void MaterialZOffsetOverlay::check_print_start() {
@@ -218,6 +235,9 @@ void MaterialZOffsetOverlay::check_print_start() {
                                           analysis.found ? analysis.macro_name : "PRINT_START",
                                           *print_start_calls_ ? "calls" : "does not call", helper);
                             refresh_setup_steps();
+                            if (!*print_start_calls_) {
+                                check_start_macro();
+                            }
                         }),
         lifetime_.bg_cb("MaterialZOffsetOverlay::print_start_unread",
                         [this](const MoonrakerError& err) {
@@ -230,9 +250,49 @@ void MaterialZOffsetOverlay::refresh_setup_steps() {
     const auto& hw = get_printer_state().get_discovery();
     const auto steps = material_zoffset::setup_steps(
         material_zoffset::supported(hw), material_zoffset::helper_call_macro(hw),
-        print_start_calls_, material_zoffset::MaterialZOffsetState::instance().slicer_step_done());
+        print_start_calls_, material_zoffset::MaterialZOffsetState::instance().slicer_step_done(),
+        start_case_ == 2);
     lv_subject_set_int(&step_print_start_subject_, steps.print_start ? 1 : 0);
     lv_subject_set_int(&step_slicer_subject_, steps.slicer ? 1 : 0);
+    lv_subject_set_int(&step_managed_subject_, steps.managed ? 1 : 0);
+}
+
+void MaterialZOffsetOverlay::on_activate() {
+    OverlayBase::on_activate();
+    // Back from the panel that adds the line, or from another screen.
+    check_print_start();
+}
+
+void MaterialZOffsetOverlay::check_start_macro() {
+#if !defined(HELIX_PLATFORM_ESP32)
+    helix::ui::read_printer_config(
+        get_printer_state(), config_lifetime_, "ZOffsetPage",
+        [this](std::optional<macro_edit::PrinterConfig> config) {
+            namespace sm = material_zoffset::start_macro;
+            start_case_ = 0;
+            std::string reason;
+            if (config) {
+                const auto plan = sm::plan(
+                    *config,
+                    material_zoffset::helper_call_macro(get_printer_state().get_discovery()),
+                    kZOffsetMacroLine);
+                start_case_ = plan.kind == sm::Kind::Add       ? 1
+                              : plan.kind == sm::Kind::Managed ? 2
+                                                               : 0;
+                if (plan.kind == sm::Kind::ByHand) {
+                    reason = zoffset_start_macro_reason(plan.why);
+                }
+                // The config files are the truth: a call in them applies from the next restart.
+                if (plan.kind == sm::Kind::Calls) {
+                    print_start_calls_ = true;
+                }
+                spdlog::debug("[{}] start macro {} case {}", get_name(), plan.macro, start_case_);
+            }
+            lv_subject_set_int(&start_case_subject_, start_case_);
+            lv_subject_set_string(&start_reason_subject_, reason.c_str());
+            refresh_setup_steps();
+        });
+#endif
 }
 
 void MaterialZOffsetOverlay::on_ui_destroyed() {

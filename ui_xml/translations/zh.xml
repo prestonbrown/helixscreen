@@ -153,6 +153,7 @@
   <translation tag="2. Place paper between nozzle and bed" zh="2. 将纸张放在喷嘴和热床之间"/>
   <translation tag="2. Results show how much to turn each screw" zh="2. 结果显示每个螺丝需要旋转多少"/>
   <translation tag="2. Take the PEI sheet off the bed when asked" zh="2. 提示时从热床上取下 PEI 板"/>
+  <translation tag="2. Your printer&apos;s firmware replaces its PRINT_START macro at each update, so HelixScreen leaves it alone. In the slicer&apos;s start G-code, add this line right after the PRINT_START line:" zh="2. 打印机固件会在每次更新时替换其 PRINT_START 宏，因此 HelixScreen 不会修改它。请在切片软件的起始 G-code 中，紧接 PRINT_START 行之后添加下面这一行："/>
   <translation tag="20 minutes" zh="20分钟"/>
   <translation tag="20 mm is too short to be exact. Measure again over the full length." zh="20 mm 太短，无法精确测量。请用完整长度重新测量。"/>
   <translation tag="20 mm is too short to be exact. Run it again over the full length." zh="20 mm 太短，无法精确测量。请用完整长度重新运行。"/>
@@ -380,6 +381,7 @@
   <translation tag="Add &apos;{1}&apos; under [{2}] in the printer&apos;s configuration, then restart Klipper." zh="请在打印机配置的 [{2}] 下添加 &apos;{1}&apos;，然后重启 Klipper。"/>
   <translation tag="Add Filament" zh="添加耗材"/>
   <translation tag="Add Hidden Network" zh="添加隐藏网络"/>
+  <translation tag="Add It for Me" zh="帮我添加"/>
   <translation tag="Add Material" zh="添加材料"/>
   <translation tag="Add PNG, JPG or BMP files to the icons folder in HelixScreen&apos;s config, or upload them in Web Setup." zh="将 PNG、JPG 或 BMP 文件放入 HelixScreen 配置中的 icons 文件夹，或在 Web Setup 中上传。"/>
   <translation tag="Add Part Fan to MPC" zh="将模型风扇添加到 MPC"/>
@@ -394,7 +396,9 @@
   <translation tag="Add new" zh="新增"/>
   <translation tag="Add page" zh="添加页面"/>
   <translation tag="Add part fan to MPC?" zh="将模型风扇添加到 MPC?"/>
+  <translation tag="Add the Line" zh="添加这一行"/>
   <translation tag="Add the test tower to the config?" zh="将测试塔添加到配置？"/>
+  <translation tag="Add this line to PRINT_START, after homing and probing and before your own mesh step:" zh="在归位和探测之后、你自己的网格步骤之前，把这一行添加到 PRINT_START："/>
   <translation tag="Add to Mainsail/Fluidd Webcams" zh="添加到 Mainsail/Fluidd 摄像头"/>
   <translation tag="Add to Queue" zh="添加到队列"/>
   <translation tag="Add to Spoolman" zh="添加到 Spoolman"/>
@@ -407,6 +411,7 @@
   <translation tag="Added to queue (position {})" zh="已添加到队列（第 {} 位）"/>
   <translation tag="Added to queue (position {}) - queue is paused" zh="已添加到队列（第 {} 位）– 队列已暂停"/>
   <translation tag="Adding printer" zh="正在添加打印机"/>
+  <translation tag="Adding the line" zh="正在添加这一行"/>
   <translation tag="Adding the timelapse plugin to Moonraker..." zh="正在将延时摄影插件添加到 Moonraker..."/>
   <translation tag="Adding to queue..." zh="正在添加到队列..."/>
   <translation tag="Address" zh="地址"/>
@@ -459,6 +464,7 @@
   <translation tag="Allow display to sleep during active prints" zh="打印时允许屏幕休眠"/>
   <translation tag="Allwinner" zh="Allwinner"/>
   <translation tag="Already accurate" zh="已经准确"/>
+  <translation tag="Already added" zh="已添加"/>
   <translation tag="Already connecting — wait a moment and try again" zh="正在连接中 — 请稍候再试"/>
   <translation tag="Already mounted" zh="已装上"/>
   <translation tag="Already saved" zh="已保存"/>
@@ -914,6 +920,7 @@
   <translation tag="Calibration move may still be running — printer connection was interrupted" zh="校准移动可能仍在运行 — 打印机连接已中断"/>
   <translation tag="Calibration request not valid" zh="校准请求无效"/>
   <translation tag="Calibration results are waiting to be saved, and a restart would drop them. Run SAVE_CONFIG, then try again." zh="有校准结果等待保存，重启会丢失它们。请运行 SAVE_CONFIG，然后重试。"/>
+  <translation tag="Calibration results are waiting to be saved. Run SAVE_CONFIG, then open this page again." zh="有校准结果等待保存。请先运行 SAVE_CONFIG，再重新打开此页面。"/>
   <translation tag="Calibration results are waiting to be saved; saving this restarts Klipper." zh="校准结果正等待保存;保存会重启 Klipper。"/>
   <translation tag="Calibration runs at {}, about {} min" zh="在 {} 下校准，约 {} 分钟"/>
   <translation tag="Calibration saved" zh="校准已保存"/>
@@ -1078,6 +1085,7 @@
   <translation tag="Check the board&apos;s power supply and look for damaged or shorted wiring, then restart the firmware." zh="请检查主板电源，查找损坏或短路的线路，然后重启固件。"/>
   <translation tag="Check the buffer unit on the back of the printer" zh="请检查打印机背面的缓冲单元"/>
   <translation tag="Check the cable, connectors and power of that board (often the toolhead board) and the CAN termination, then restart the firmware." zh="请检查该主板（通常是工具头板）的线缆、接头和电源以及 CAN 终端电阻，然后重启固件。"/>
+  <translation tag="Check the change" zh="检查更改"/>
   <translation tag="Check the chips, then save" zh="检查标签后保存"/>
   <translation tag="Check the dock for debris or a bent latch, guide the head into its dock, then home and resume." zh="请检查停靠位是否有杂物或锁定装置弯曲，将工具头放回停靠位，然后归位并恢复。"/>
   <translation tag="Check the fan for obstructions and its cable, then resume." zh="请检查风扇是否被阻挡及其线缆，然后恢复。"/>
@@ -2949,6 +2957,7 @@
   <translation tag="Klipper reported an error: {}" zh="Klipper 报告了错误:{}"/>
   <translation tag="Klipper reserves &apos;default&apos; for new calibrations. Choose another name." zh="Klipper 将 &apos;default&apos; 保留用于新的校准。请选择其他名称。"/>
   <translation tag="Klipper restarted without skew correction." zh="Klipper 已重启，未启用偏斜校正。"/>
+  <translation tag="Klipper restarted. PRINT_START now applies each material&apos;s offset." zh="Klipper 已重启。PRINT_START 现在会应用每种材料的偏移。"/>
   <translation tag="Klipper restarted. Prints now run with skew correction." zh="Klipper 已重启。现在打印会应用偏斜校正。"/>
   <translation tag="Klipper restarting - macros activating" zh="正在重启 Klipper - 正在启用宏"/>
   <translation tag="Klipper restarting..." zh="Klipper 重启中..."/>
@@ -3594,6 +3603,7 @@
   <translation tag="No Macros Found" zh="未找到宏"/>
   <translation tag="No Multi-Filament System connected" zh="未连接多耗材系统"/>
   <translation tag="No Multi-Filament System connected." zh="未连接多耗材系统。"/>
+  <translation tag="No PRINT_START or START_PRINT macro was found in the config." zh="在配置中没有找到 PRINT_START 或 START_PRINT 宏。"/>
   <translation tag="No Power Devices" zh="无电源设备"/>
   <translation tag="No Spool" zh="无料盘"/>
   <translation tag="No Spools" zh="无料盘"/>
@@ -5796,6 +5806,7 @@
   <translation tag="The colors this head was printed in" zh="这个工具头打印时使用的颜色"/>
   <translation tag="The colors this unit was printed in" zh="这台设备打印时使用的颜色"/>
   <translation tag="The config already holds this skew. Nothing was changed." zh="配置中已有此偏斜值。未做任何更改。"/>
+  <translation tag="The config changed since the preview. Close this screen and open it again." zh="预览之后配置已更改。请关闭此屏幕并重新打开。"/>
   <translation tag="The config could not be read from the printer. Check the connection, then try again." zh="无法从打印机读取配置。请检查连接，然后重试。"/>
   <translation tag="The config has no rotation distance for this extruder." zh="配置中没有此挤出机的旋转距离。"/>
   <translation tag="The config holds no skew saved from here." zh="配置中没有从此处保存的偏斜值。"/>
@@ -5870,6 +5881,7 @@
   <translation tag="The file uses inches (G20)." zh="文件使用英寸单位（G20）。"/>
   <translation tag="The file was sliced for a different nozzle size than one the print uses." zh="文件切片时的喷嘴尺寸与打印所用的不同。"/>
   <translation tag="The file was sliced for a different nozzle type than the one installed." zh="文件切片时的喷嘴类型与已安装的不同。"/>
+  <translation tag="The file with the start macro is read-only." zh="包含启动宏的文件是只读的。"/>
   <translation tag="The file&apos;s checksum does not match its contents, so the upload was corrupted. The print was canceled." zh="文件校验和与内容不符，上传已损坏。打印已取消。"/>
   <translation tag="The firmware could not read or write the driver for {1}. Motor power being off (UART drivers need it), a driver not seated or a wrong pin in the configuration can cause it." zh="固件无法读写 {1} 的驱动。可能原因：电机电源关闭（UART 驱动需要它）、驱动未插好，或配置中的引脚错误。"/>
   <translation tag="The firmware&apos;s pressure advance tower needs a [pa_test] section in printer.cfg. HelixScreen adds it with a backup and restarts Klipper." zh="固件的压力提前测试塔需要 printer.cfg 中有 [pa_test] 段。HelixScreen 会先备份再添加，并重启 Klipper。"/>
@@ -6166,6 +6178,9 @@
   <translation tag="The spool was added, but the lane didn&apos;t take it: {}." zh="料盘已添加，但耗材通道未接受它：{}。"/>
   <translation tag="The spool&apos;s record was saved, but a different spool is here now." zh="料盘记录已保存，但此处现在是另一个料盘。"/>
   <translation tag="The spool&apos;s record was saved, but not the lane: {}." zh="料盘记录已保存，但耗材通道未保存：{}。"/>
+  <translation tag="The start macro already calls the helper. Nothing was changed." zh="启动宏已经调用了辅助宏。未做任何更改。"/>
+  <translation tag="The start macro has no spot HelixScreen can be sure of." zh="启动宏中没有 HelixScreen 能确定的位置。"/>
+  <translation tag="The start macro is defined outside the config folder." zh="启动宏定义在配置文件夹之外。"/>
   <translation tag="The step didn&apos;t finish" zh="该步骤未完成"/>
   <translation tag="The subnet mask is not valid. Use a form such as 255.255.255.0 or 24." zh="子网掩码无效。请使用 255.255.255.0 或 24 这样的格式。"/>
   <translation tag="The tag on {} belongs to Spoolman spool #{}. Move it to spool #{}? If not, the printer goes back to the old spool the next time it reads the tag." zh="{} 上的标签属于 Spoolman 料盘 #{}。要将其移到料盘 #{} 吗？否则打印机下次读取标签时会恢复为原料盘。"/>
@@ -7277,6 +7292,7 @@
   <translation tag="previous measurement" zh="上次测量值"/>
   <translation tag="printer default" zh="打印机默认"/>
   <translation tag="printer.cfg" zh="printer.cfg"/>
+  <translation tag="printer.cfg could not be read, so the start macro was not checked." zh="无法读取 printer.cfg，因此未检查启动宏。"/>
   <translation tag="printer.cfg could not be read. Check the config folder, then try again." zh="无法读取 printer.cfg。请检查 config 文件夹，然后重试。"/>
   <translation tag="printer.cfg loads more than {} config files; [{}] was not searched for in all of them" zh="printer.cfg 加载了超过 {} 个配置文件；未在全部文件中查找 [{}]"/>
   <translation tag="prints" zh="打印次数"/>
@@ -7453,6 +7469,7 @@
   <translation tag="{} firmware {} is available. Open Settings &gt; System &gt; Firmware Update to install it." zh="{} 固件 {} 已可用。请打开 设置 &gt; 系统 &gt; 固件更新 进行安装。"/>
   <translation tag="{} free of {}" zh="可用 {} / 共 {}"/>
   <translation tag="{} gets no line. A file sliced to call it prints without this change." zh="{} 不会添加任何行。切片时调用它的文件将在没有此更改的情况下打印。"/>
+  <translation tag="{} gets one line. Klipper restarts once, and the old file is restored if it does not come back." zh="{} 将增加一行。Klipper 会重启一次，如果没有恢复，旧文件会被还原。"/>
   <translation tag="{} h" zh="{} 小时"/>
   <translation tag="{} h of {} h" zh="{} / {} 小时"/>
   <translation tag="{} h {} min" zh="{} 小时 {} 分钟"/>
@@ -7584,6 +7601,7 @@
   <translation tag="{}, add at the end:" zh="{}，在最后添加："/>
   <translation tag="{}, add at the start:" zh="{}，在开头添加："/>
   <translation tag="{}, add before it starts printing:" zh="{}，在开始打印前添加："/>
+  <translation tag="{}, in the macro {}:" zh="{}，在宏 {} 中："/>
   <translation tag="{}, remove:" zh="{}，删除："/>
   <translation tag="{}, replace:" zh="{}，替换："/>
   <translation tag="{}, {}" zh="{}、{}"/>

@@ -106,13 +106,18 @@ struct SetupSteps {
     bool install = false;     ///< Install the helper macros
     bool print_start = false; ///< Add the helper call to PRINT_START
     bool slicer = false;      ///< Have the slicer pass MATERIAL=
+    /// The firmware keeps the start macro, so the slicer's start G-code calls the helper
+    /// itself: one step in place of print_start and slicer.
+    bool managed = false;
 };
 
 /// @p supported is supported(hw); @p helper_call is helper_call_macro(hw);
 /// @p print_start_calls whether the print start macro calls it (nullopt until
-/// read); @p slicer_done the owner said the slicer passes the material.
+/// read); @p slicer_done the owner said the slicer passes the material; @p start_managed the
+/// start macro is in a file its firmware replaces at each update.
 SetupSteps setup_steps(bool supported, const std::string& helper_call,
-                       std::optional<bool> print_start_calls, bool slicer_done);
+                       std::optional<bool> print_start_calls, bool slicer_done,
+                       bool start_managed = false);
 
 /// G-code that turns the start macro's printer-side switch on or off, or empty
 /// where the row has none.

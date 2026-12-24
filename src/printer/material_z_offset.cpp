@@ -369,10 +369,13 @@ std::string helper_call_macro(const PrinterDiscovery& hw) {
 }
 
 SetupSteps setup_steps(bool supported, const std::string& helper_call,
-                       std::optional<bool> print_start_calls, bool slicer_done) {
+                       std::optional<bool> print_start_calls, bool slicer_done,
+                       bool start_managed) {
     SetupSteps steps;
     steps.install = !supported;
-    if (!helper_call.empty()) {
+    if (!helper_call.empty() && start_managed) {
+        steps.managed = !slicer_done;
+    } else if (!helper_call.empty()) {
         // Unread counts as not done: the line is shown until the macro proves it.
         steps.print_start = !print_start_calls.value_or(false);
         steps.slicer = !slicer_done;
