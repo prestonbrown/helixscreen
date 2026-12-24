@@ -4,7 +4,6 @@
 #include "ui_timelapse_macro_card.h"
 
 #include "ui_callback_helpers.h"
-#include "ui_emergency_stop.h"
 #include "ui_toast_manager.h"
 
 #include "app_globals.h"
@@ -207,8 +206,6 @@ void TimelapseMacroCard::restart_klipper() {
     }
     spdlog::info("[Timelapse Macros] Restarting Klipper to load the timelapse macros");
     show(Card::None);
-    // The restart passes through SHUTDOWN on its way back to READY.
-    EmergencyStopOverlay::instance().suppress_recovery_dialog(recovery_suppression::NORMAL);
     const unsigned gen = generation_;
     // The same restart the helper macros activate with; both callbacks land on main.
     macro_manager_->request_restart(
