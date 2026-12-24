@@ -121,7 +121,7 @@ enum class JobEnd {
 };
 
 /// The lines that end a test print. Completed: the end macro or a lift, then
-/// heaters, fan and motors off. Stopped: heaters off only, since an end macro
+/// heaters and fan off. Stopped: heaters off only, since an end macro
 /// that retracts fails on a cold nozzle.
 std::vector<std::string> machine_finish_lines(const MachineSetup& m,
                                               JobEnd end = JobEnd::Completed);
