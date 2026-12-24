@@ -19,6 +19,7 @@ comment is taken).
 import argparse
 import os
 import re
+import subprocess
 import sys
 import zipfile
 
@@ -80,6 +81,16 @@ def in_app_names(root):
     return [n for n in names if n and n != 'HelixScreen']
 
 
+def lib_dirs(root):
+    """The directories of lib/ that git tracks, or all of them outside a git checkout. A worktree
+    can hold links to libraries of another branch."""
+    git = subprocess.run(['git', '-C', root, 'ls-tree', '--name-only', 'HEAD', 'lib/'],
+                         stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, universal_newlines=True)
+    names = git.stdout.split() if git.returncode == 0 else []
+    names = names or [f'lib/{n}' for n in os.listdir(os.path.join(root, 'lib'))]
+    return sorted(n for n in names if os.path.isdir(os.path.join(root, n)))
+
+
 def unlisted(root, listed):
     """Names in the in-app list, and lib/ directories, that no COPYRIGHT bullet covers."""
     problems = []
@@ -88,11 +99,8 @@ def unlisted(root, listed):
         if not any(n == name.lower() or n.startswith(name.lower() + ' ') for n in lower):
             problems.append(f'{name}: in the in-app license list, not in COPYRIGHT')
     paths = [p for _, ps, _ in listed for p in ps]
-    lib = os.path.join(root, 'lib')
-    for name in sorted(os.listdir(lib)):
-        rel = f'lib/{name}'
-        if os.path.isdir(os.path.join(lib, name)) and \
-                not any(p == rel or p.startswith(rel + '/') for p in paths):
+    for rel in lib_dirs(root):
+        if not any(p == rel or p.startswith(rel + '/') for p in paths):
             problems.append(f'{rel}: no COPYRIGHT component names it')
     return problems
 
