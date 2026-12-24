@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "ui_modal.h"
+#include "ui_nav_manager.h"
 #include "ui_panel_filament.h"
 
 #include "../lvgl_ui_test_fixture.h"
@@ -24,6 +25,7 @@
 #include "printer_state.h"
 #include "printer_temperature_state.h"
 #include "quick_action_buttons.h"
+#include "recovery_fault_overlay.h"
 #include "safety_settings_manager.h"
 #include "standard_macros.h"
 #include "target_tool.h"
@@ -33,6 +35,7 @@
 #include "tool_state.h"
 
 #include <algorithm>
+#include <array>
 #include <lvgl.h>
 #include <memory>
 #include <optional>
@@ -424,7 +427,8 @@ int count_sent(const TargetToolHarness& h, const std::string& needle) {
 } // namespace
 
 // A tap while a pickup is on its way withdraws the step waiting on it, even
-// before the change is accepted; it never asks for the tool again.
+// before the change is accepted; it never asks for the tool again. A fault that
+// covers the panel withdraws it too.
 TEST_CASE_METHOD(LVGLUITestFixture,
                  "Filament panel: a second tap while the tool is on its way changes tool once",
                  "[filament][target_tool]") {
@@ -446,6 +450,29 @@ TEST_CASE_METHOD(LVGLUITestFixture,
         CHECK(count_sent(h, "T2") == 1);
         CHECK_FALSE(h.sent("MY_LOAD"));
         CHECK(ModalStack::instance().top_dialog() == nullptr);
+    }
+    SECTION("a printer fault opens over the panel") {
+        auto& nav = NavigationManager::instance();
+        std::array<lv_obj_t*, kUiPanelCount> panels{};
+        panels[static_cast<int>(helix::PanelId::Filament)] = h.root;
+        nav.set_panels(panels.data());
+        nav.set_active(helix::PanelId::Filament);
+        nav.register_panel_instance(helix::PanelId::Filament, h.panel.get());
+        TA::handle_load_button(*h.panel);
+        settle(h);
+        REQUIRE(h.sent_line("T2"));
+        auto& fault = helix::ui::get_recovery_fault_overlay();
+        REQUIRE(fault.show_fault(lv_screen_active(), "Jam", "Lane 1 jammed", {}));
+        settle(h);
+        REQUIRE(fault.is_open());
+        h.mount(2);
+        settle(h, 200);
+        CHECK_FALSE(h.sent("MY_LOAD"));
+        CHECK(ModalStack::instance().top_dialog() == nullptr);
+        fault.hide();
+        settle(h, 400);
+        nav.register_panel_instance(helix::PanelId::Filament, nullptr);
+        nav.set_active(helix::PanelId::Home);
     }
     SECTION("Pick up tapped twice") {
         TA::handle_target_tool_action(*h.panel);

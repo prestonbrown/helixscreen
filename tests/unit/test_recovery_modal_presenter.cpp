@@ -5,15 +5,20 @@
 #include "ui_guided_device_flow.h"
 #include "ui_nav.h"
 #include "ui_nav_manager.h"
+#include "ui_panel_calibration_pid.h"
+#include "ui_panel_calibration_zoffset.h"
 #include "ui_toast_manager.h"
+#include "ui_touch_calibration_overlay.h"
 #include "ui_utils.h"
 
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/modal_answer.h"
+#include "../test_helpers/pid_calibration_panel_test_access.h"
 #include "../test_helpers/print_state_test_drivers.h"
 #include "../test_helpers/recovery_modal_presenter_test_access.h"
 #include "../test_helpers/registered_backend.h"
 #include "../test_helpers/scoped_shared_resource.h"
+#include "../test_helpers/zoffset_calibration_test_access.h"
 #include "../ui_test_utils.h"
 #include "action_prompt_manager.h"
 #include "ams_backend_mock.h"
@@ -38,6 +43,7 @@
 #include "theme_manager.h"
 
 #include <algorithm>
+#include <array>
 #include <memory>
 #include <string>
 #include <vector>
@@ -552,6 +558,91 @@ TEST_CASE_METHOD(RecoveryPreheatFixture,
     CHECK_FALSE(helix::nav::is_in_stack(panel_root));
     presenter().dismiss();
     process_lvgl(20);
+}
+
+// The fault opens by itself: the calibration under it goes on, and only the user
+// leaving from the fault panel aborts it.
+TEST_CASE_METHOD(RecoveryPreheatFixture, "A fault over a running calibration leaves it running",
+                 "[error-center][recovery-presenter][zoffset][pid][2448]") {
+    auto& nav = NavigationManager::instance();
+    std::array<lv_obj_t*, kUiPanelCount> panels{};
+    panels[static_cast<int>(helix::PanelId::Home)] = lv_obj_create(lv_screen_active());
+    nav.set_panels(panels.data());
+    ZOffsetCalibrationPanel zoffset;
+    PIDCalibrationPanel pid;
+    const auto check = [&](auto& cal, auto running, const char* abort) {
+        lv_obj_t* root = lv_obj_create(lv_screen_active());
+        nav.register_overlay_instance(root, &cal);
+        helix::nav::push_overlay(root);
+        process_lvgl(400);
+        running(cal);
+        const auto step = cal.get_state();
+        mock_client_.clear_gcode_script_history();
+
+        presenter().present(make_afc_jam());
+        process_lvgl(400);
+        REQUIRE(helix::nav::is_on_top(fault_dialog()));
+        CHECK(mock_client_.gcode_script_history().empty());
+        helix::nav::go_back();
+        process_lvgl(400);
+        REQUIRE(helix::nav::is_on_top(root));
+        CHECK(cal.get_state() == step);
+        CHECK(mock_client_.gcode_script_history().empty());
+
+        presenter().dismiss();
+        presenter().present(make_afc_jam());
+        process_lvgl(400);
+        REQUIRE(helix::nav::is_on_top(fault_dialog()));
+        nav.request_panel(helix::PanelId::Home, NavigationManager::SwitchDispatch::Inline);
+        process_lvgl(400);
+        CHECK(gcode_count(mock_client_, abort) == 1);
+        CHECK(cal.get_state() != step);
+        presenter().dismiss();
+        nav.unregister_overlay_instance(root);
+    };
+
+    SECTION("a Z-offset adjustment") {
+        zoffset.init_subjects();
+        zoffset.set_api(&api_);
+        check(
+            zoffset,
+            [](ZOffsetCalibrationPanel& p) {
+                ZOffsetCalibrationTestAccess::force_state(
+                    p, ZOffsetCalibrationPanel::State::ADJUSTING);
+            },
+            "ABORT");
+    }
+    SECTION("a heater calibration") {
+        pid.init_subjects();
+        pid.set_api(&api_);
+        check(
+            pid,
+            [](PIDCalibrationPanel& p) {
+                helix::ui::PIDCalibrationPanelTestAccess::start_clicked(p);
+                helix::ui::UpdateQueue::instance().drain();
+                REQUIRE(p.get_state() == PIDCalibrationPanel::State::CALIBRATING);
+            },
+            "TURN_OFF_HEATERS");
+    }
+}
+
+// Capture turns the touch mapping off, and the fault's buttons need it.
+TEST_CASE_METHOD(RecoveryPreheatFixture, "A fault over a touch calibration ends its session",
+                 "[error-center][recovery-presenter][touch-calibration][2448]") {
+    std::array<lv_obj_t*, kUiPanelCount> panels{};
+    panels[static_cast<int>(helix::PanelId::Home)] = lv_obj_create(lv_screen_active());
+    NavigationManager::instance().set_panels(panels.data());
+    auto& touch = helix::ui::get_touch_calibration_overlay();
+    REQUIRE(touch.show(lv_screen_active(), nullptr));
+    process_lvgl(400);
+    REQUIRE(helix::nav::is_on_top(touch.get_root()));
+
+    presenter().present(make_afc_jam());
+    process_lvgl(400);
+    CHECK_FALSE(helix::nav::is_in_stack(touch.get_root()));
+    CHECK(helix::nav::is_on_top(fault_dialog()));
+    presenter().dismiss();
+    process_lvgl(400);
 }
 
 TEST_CASE_METHOD(RecoveryPreheatFixture, "A tap never sends a fault's G-code into a running job",

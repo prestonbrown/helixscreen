@@ -738,8 +738,9 @@ void PrintSelectDetailView::hide() {
         return;
     }
 
-    // Pop from navigation stack - on_deactivate() will be called by NavigationManager
-    helix::nav::go_back();
+    // This view by its root: a deferred print start can run with another panel on top.
+    // NavigationManager calls on_deactivate().
+    helix::nav::close_overlay(overlay_root_);
 
     if (visible_subject_) {
         lv_subject_set_int(visible_subject_, 0);

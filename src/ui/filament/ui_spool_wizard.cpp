@@ -769,8 +769,8 @@ void SpoolWizardOverlay::on_creation_success(const SpoolInfo& spool) {
         completion_callback_();
     }
 
-    // Close the wizard overlay
-    helix::nav::go_back();
+    // The answer can land while another panel covers the wizard: close this one.
+    close();
 }
 
 void SpoolWizardOverlay::on_creation_error(const std::string& message, int rollback_vendor_id,
