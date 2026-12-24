@@ -115,7 +115,7 @@ bool RecoveryModalPresenter::is_visible() const {
 }
 
 const helix::ErrorEvent* RecoveryModalPresenter::shown_fault() const {
-    return is_visible() && !shown_detail_.empty() ? &shown_fault_ : nullptr;
+    return (is_visible() || parked_) && !shown_detail_.empty() ? &shown_fault_ : nullptr;
 }
 
 bool RecoveryModalPresenter::stands_in_for_prompt(const std::string& title) const {
@@ -237,6 +237,9 @@ void RecoveryModalPresenter::present(const helix::ErrorEvent& event) {
         same_actions(active_actions_, e.recovery_actions)) {
         spdlog::debug("[RecoveryModalPresenter] Skipping duplicate (still visible): {}", e.detail);
         helix::runout_ownership::note_fault_dialog(e, panel().get_root());
+        // A screen opened over the panel since (Print Status on a print start) must not
+        // keep a standing fault out of sight.
+        panel().ensure_on_top();
         return;
     }
 
@@ -300,6 +303,7 @@ void RecoveryModalPresenter::present(const helix::ErrorEvent& event) {
         return;
     }
     helix::runout_ownership::note_fault_dialog(e, panel().get_root());
+    panel().ensure_on_top();
 
     // The firmware's own dialog for this fault would sit behind ours: one the
     // fault names itself, or a filament system's with a subset of its buttons.
@@ -334,7 +338,8 @@ void RecoveryModalPresenter::park_fault() {
     // Sticky: it stays until it is used, closed, or the fault ends.
     ToastManager::instance().show_with_action(ToastSeverity::WARNING, modal_title_for(shown_fault_),
                                               lv_tr("Details"),
-                                              &RecoveryModalPresenter::reopen_parked_cb, this, 0);
+                                              &RecoveryModalPresenter::reopen_parked_cb, this, 0,
+                                              &RecoveryModalPresenter::parked_toast_closed_cb);
 }
 
 void RecoveryModalPresenter::unpark_fault() {
@@ -349,7 +354,29 @@ void RecoveryModalPresenter::reopen_parked_cb(void* self) {
     static_cast<RecoveryModalPresenter*>(self)->reopen_parked_fault();
 }
 
+void RecoveryModalPresenter::parked_toast_closed_cb(void* self) {
+    // The user closed the toast on purpose: the fault stays down, and nothing of it is
+    // tracked from here.
+    static_cast<RecoveryModalPresenter*>(self)->parked_ = false;
+}
+
+void RecoveryModalPresenter::refresh_parked(const helix::ErrorEvent& e) {
+    if (!parked_) {
+        return;
+    }
+    shown_fault_ = e;
+    active_actions_ = e.recovery_actions;
+}
+
 void RecoveryModalPresenter::reopen_parked_fault() {
+    if (!parked_) {
+        return;
+    }
+    // The fault may have ended, or changed its actions, since it was parked: the owner
+    // brings it up to date first, and it ends the parking if the fault is gone.
+    if (reopen_check_) {
+        reopen_check_();
+    }
     if (!parked_) {
         return;
     }

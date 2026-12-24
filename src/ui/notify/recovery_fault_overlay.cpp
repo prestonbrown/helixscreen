@@ -44,8 +44,34 @@ void RecoveryFaultOverlay::register_callbacks() {
 }
 
 lv_obj_t* RecoveryFaultOverlay::create(lv_obj_t* parent) {
-    if (!create_overlay_from_xml(parent, xml_component(),
-                                 attr_ptrs_.empty() ? nullptr : attr_ptrs_.data())) {
+    // The labels and the actions a tap runs are taken from one list in one place: a tree
+    // can only ever send what it says.
+    built_actions_ = actions_;
+    std::vector<std::string> strings;
+    auto add = [&](std::string key, std::string value) {
+        strings.push_back(std::move(key));
+        strings.push_back(std::move(value));
+    };
+    add("title", title_);
+    add("message", message_);
+    for (size_t i = 0; i < kMaxActions; ++i) {
+        const std::string slot = kSlots[i];
+        const bool used = i < built_actions_.size();
+        add(slot + "_text", used ? built_actions_[i].label : std::string{});
+        add(slot + "_variant", variant_for_style(used ? built_actions_[i].style : std::string{}));
+        // The first action is the one to take; the rest sit unfilled beside it.
+        add(slot + "_solid", i == 0 ? "true" : "false");
+        add(slot + "_user_data", std::to_string(i));
+        if (i > 0) {
+            add("hide_" + slot, used ? "false" : "true");
+        }
+    }
+    std::vector<const char*> ptrs;
+    for (const auto& str : strings) {
+        ptrs.push_back(str.c_str());
+    }
+    ptrs.push_back(nullptr);
+    if (!create_overlay_from_xml(parent, xml_component(), ptrs.data())) {
         return nullptr;
     }
     return overlay_root_;
@@ -74,9 +100,51 @@ void RecoveryFaultOverlay::release(const void* owner) {
 
 void RecoveryFaultOverlay::hide() {
     if (is_open()) {
-        leaving_ = Leaving::Owner;
-        close();
+        schedule_close(Leaving::Owner);
     }
+}
+
+void RecoveryFaultOverlay::schedule_close(Leaving how) {
+    leaving_ = how;
+    // A fault shown before this runs takes the panel over and the close is void: it
+    // would otherwise close the new fault, unseen.
+    const uint64_t epoch = ++close_epoch_;
+    object_lifetime_.defer("RecoveryFaultOverlay::close", [this, epoch] {
+        if (epoch == close_epoch_) {
+            close();
+        }
+    });
+}
+
+void RecoveryFaultOverlay::ensure_on_top() {
+    lv_obj_t* root = get_root();
+    if (!root || reopening_ || !helix::nav::is_in_stack(root) || helix::nav::is_on_top(root)) {
+        return;
+    }
+    // Another screen buried it. It is closed and opened again on top, from the same
+    // fault, once the navigation stack has let go of the old tree.
+    reopening_ = true;
+    const uint64_t epoch = ++reopen_epoch_;
+    close();
+    reopen_when_closed(epoch, kReopenAttempts);
+}
+
+void RecoveryFaultOverlay::reopen_when_closed(uint64_t epoch, int attempts_left) {
+    object_lifetime_.defer("RecoveryFaultOverlay::reopen", [this, epoch, attempts_left] {
+        if (epoch != reopen_epoch_) {
+            return; // a fault shown meanwhile took the panel over
+        }
+        lv_obj_t* root = get_root();
+        if (root && helix::nav::is_showing(root) && attempts_left > 0) {
+            reopen_when_closed(epoch, attempts_left - 1);
+            return;
+        }
+        if (root) {
+            destroy_overlay_ui();
+        }
+        reopening_ = false;
+        show(parent_screen_ ? parent_screen_ : lv_screen_active());
+    });
 }
 
 void RecoveryFaultOverlay::end_fault() {
@@ -88,9 +156,12 @@ bool RecoveryFaultOverlay::show_fault(lv_obj_t* parent, const std::string& title
                                       const std::string& detail,
                                       const std::vector<helix::RecoveryAction>& actions,
                                       const std::optional<helix::HubBlockedLoad>& hub_blocked) {
-    // The one on screen is replaced in place below. Hand its diagram back first: that
-    // would undo a publish made for the replacement.
-    const bool replacing = is_open();
+    // This fault takes the panel over: a close asked for before it is void, and the
+    // diagram and hub card of the one before are handed back.
+    ++close_epoch_;
+    ++reopen_epoch_;
+    reopening_ = false;
+    leaving_ = Leaving::Nobody;
     end_fault();
 
     actions_ = actions;
@@ -109,7 +180,8 @@ bool RecoveryFaultOverlay::show_fault(lv_obj_t* parent, const std::string& title
     // <fault_path> graphic and drop the art rows from the text. An
     // unrecognised detail sets the subject to 0 (graphic hidden) and comes back
     // unchanged.
-    const std::string message = fault_path_.apply(detail);
+    title_ = title;
+    message_ = fault_path_.apply(detail);
     // Published before the panel is built, so it opens in the hub's current state.
     if (hub_blocked) {
         // The hold is on the load itself: a set the load has left (the print is no
@@ -117,32 +189,19 @@ bool RecoveryFaultOverlay::show_fault(lv_obj_t* parent, const std::string& title
         hub_block_.begin(*hub_blocked, &fault_path_, actions_.front().waits_for_clear_hub);
     }
 
-    attr_strings_.clear();
-    auto add = [&](std::string key, std::string value) {
-        attr_strings_.push_back(std::move(key));
-        attr_strings_.push_back(std::move(value));
-    };
-    add("title", title);
-    add("message", message);
-    for (size_t i = 0; i < kMaxActions; ++i) {
-        const std::string slot = kSlots[i];
-        const bool used = i < actions_.size();
-        add(slot + "_text", used ? actions_[i].label : std::string{});
-        add(slot + "_variant", variant_for_style(used ? actions_[i].style : std::string{}));
-        // The first action is the one to take; the rest sit unfilled beside it.
-        add(slot + "_solid", i == 0 ? "true" : "false");
-        add(slot + "_user_data", std::to_string(i));
-        if (i > 0) {
-            add("hide_" + slot, used ? "false" : "true");
+    bool shown = false;
+    if (overlay_root_ && helix::nav::is_open(overlay_root_)) {
+        // On the stack, covered or not: its tree is rebuilt from the new fault in place.
+        shown = rebuild();
+        ensure_on_top();
+    } else {
+        // A tree that is closing still shows the old fault; it goes before the new one
+        // is built.
+        if (overlay_root_) {
+            destroy_overlay_ui();
         }
+        shown = show(parent);
     }
-    attr_ptrs_.clear();
-    for (const auto& s : attr_strings_) {
-        attr_ptrs_.push_back(s.c_str());
-    }
-    attr_ptrs_.push_back(nullptr);
-
-    const bool shown = replacing ? rebuild() : show(parent);
     if (!shown) {
         end_fault();
     }
@@ -150,6 +209,11 @@ bool RecoveryFaultOverlay::show_fault(lv_obj_t* parent, const std::string& title
 }
 
 void RecoveryFaultOverlay::on_dismissed() {
+    // Raising the panel over a screen that buried it closes and opens it again; the
+    // fault is still on screen.
+    if (reopening_) {
+        return;
+    }
     end_fault();
     const Leaving how = std::exchange(leaving_, Leaving::Nobody);
     if (how != Leaving::Owner && dismiss_callback_) {
@@ -158,21 +222,19 @@ void RecoveryFaultOverlay::on_dismissed() {
 }
 
 void RecoveryFaultOverlay::run_action(size_t index) {
-    if (index >= actions_.size()) {
-        leaving_ = Leaving::Answer;
-        close();
+    // The tree being tapped carries the actions it was built with.
+    if (index >= built_actions_.size()) {
+        schedule_close(Leaving::Answer);
         return;
     }
-    // A copy: the callback may replace actions_.
-    const helix::RecoveryAction action = actions_[index];
-    // The panel closes after the callback, so the callback must not present a
-    // new fault synchronously: it would be closed here.
-    // Nothing to run is the dismiss affordance: close, send nothing.
+    // A copy: the callback may replace the list.
+    const helix::RecoveryAction action = built_actions_[index];
+    // Nothing to run is the dismiss affordance: close, send nothing. The callback must
+    // not present a new fault synchronously: it would be closed with this one.
     if ((!action.gcode.empty() || !action.guided_flow.empty()) && action_callback_) {
         action_callback_(action);
     }
-    leaving_ = Leaving::Answer;
-    close();
+    schedule_close(Leaving::Answer);
 }
 
 } // namespace helix::ui

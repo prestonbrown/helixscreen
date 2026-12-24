@@ -19,6 +19,7 @@ namespace helix {
 class AmsErrorBridge {
   public:
     explicit AmsErrorBridge(helix::ui::RecoveryModalPresenter& presenter);
+    ~AmsErrorBridge();
     void start(); ///< installs the observer on AmsState's action subject (one-shot)
   private:
     void on_action_changed(int action);
@@ -44,6 +45,9 @@ class AmsErrorBridge {
     void refresh_shown_lane_actions();
     /// Whether the fault on screen still stands: same source and code, whatever its text.
     [[nodiscard]] bool shown_fault_still_stands() const;
+    /// Show @p ev, or take it into the fault parked behind its toast without
+    /// opening the panel the user left.
+    void apply_to_shown(const helix::ErrorEvent& ev);
 
     /// Runs one queue tick after the ERROR edge. Toasts only if the fault is
     /// still current and no dialog anywhere ended up describing it.

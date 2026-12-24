@@ -37,6 +37,10 @@ struct RecoveryModalPresenterTestAccess {
     static bool parked(const helix::ui::RecoveryModalPresenter& p) {
         return p.parked_;
     }
+    /// The user closing the parked fault's toast with its X.
+    static void close_toast(helix::ui::RecoveryModalPresenter& p) {
+        helix::ui::RecoveryModalPresenter::parked_toast_closed_cb(&p);
+    }
     /// The reopen toast's button.
     static void tap_reopen(helix::ui::RecoveryModalPresenter& p) {
         p.reopen_parked_fault();

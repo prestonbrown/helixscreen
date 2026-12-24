@@ -954,6 +954,46 @@ TEST_CASE_METHOD(
     CHECK(disabled("btn_jog_feed"));
 }
 
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "Feed Filament panel: a replaced backend closes it and sends nothing",
+                 "[ams][afc][lane_feed][2448]") {
+    using helix::ui::AmsLaneFeedOverlay;
+    AmsState::instance().init_subjects(true);
+    AmsLaneFeedOverlay::reset_for_test();
+    helix::test::RegisteredBackend<AmsBackendAfcTestHelper> afc;
+    feed_turtle_beside_openams(*afc, "HTLF");
+    afc->feed_afc_stepper("lane3", {{"status", "None"}, {"load", false}});
+    NavigationManager::instance().init();
+    ScopeExit close_panel([] {
+        helix::ui::get_ams_lane_feed_overlay().destroy_overlay_ui();
+        NavigationManager::instance().deinit_subjects();
+    });
+    auto& panel = helix::ui::get_ams_lane_feed_overlay();
+    AmsState::instance().sync_from_backend();
+    AmsLaneFeedOverlay::show_for(3, [](int) {});
+    helix::ui::UpdateQueue::instance().drain();
+    REQUIRE(panel.get_root() != nullptr);
+    REQUIRE(helix::nav::is_open(panel.get_root()));
+
+    // Slot 3 of the new backend is a different lane than the one the panel opened for.
+    helix::test::RegisteredBackend<AmsBackendAfcTestHelper> replacement;
+    feed_turtle_beside_openams(*replacement, "HTLF");
+    AmsState::instance().sync_from_backend();
+    // A tap on the old tree before the close lands sends nothing to either backend.
+    lv_obj_send_event(lv_obj_find_by_name(panel.get_root(), "btn_jog_feed"), LV_EVENT_CLICKED,
+                      nullptr);
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK(replacement->captured_gcodes.empty());
+
+    for (int i = 0; i < 40; ++i) {
+        lv_tick_inc(50);
+        lv_timer_handler();
+        helix::ui::UpdateQueue::instance().drain();
+    }
+    const bool still_open = panel.get_root() != nullptr && helix::nav::is_open(panel.get_root());
+    CHECK_FALSE(still_open);
+}
+
 TEST_CASE("Lane feed jog: blocked, a strand at the sensor and the travel cap withhold a move",
           "[ams][lane_feed]") {
     using helix::ui::AmsLaneFeedOverlay;

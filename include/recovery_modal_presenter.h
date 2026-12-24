@@ -97,6 +97,19 @@ class RecoveryModalPresenter {
     /// The fault the panel shows, nullptr when none is open.
     [[nodiscard]] const helix::ErrorEvent* shown_fault() const;
 
+    /// The fault is left unanswered and waits behind its toast; shown_fault() still
+    /// names it so its owner keeps it current.
+    [[nodiscard]] bool is_parked() const {
+        return parked_;
+    }
+    /// Bring the parked fault up to date without showing it. No-op unless parked.
+    void refresh_parked(const helix::ErrorEvent& e);
+    /// Run before a parked fault reopens: the owner refreshes it, or ends the
+    /// parking (dismiss()) when the fault no longer stands.
+    void set_reopen_check(std::function<bool()> check) {
+        reopen_check_ = std::move(check);
+    }
+
     /// Whether the fault on screen is the one the firmware prompt titled
     /// @p title repeats (ErrorEvent::firmware_prompt), so that prompt is not
     /// shown on top of it.
@@ -156,6 +169,7 @@ class RecoveryModalPresenter {
     void reopen_parked_fault();
     /// reopen_parked_fault() as ToastManager's action; one function, so hide() finds the toast.
     static void reopen_parked_cb(void* self);
+    static void parked_toast_closed_cb(void* self);
 
     static void preheat_timer_cb(lv_timer_t* timer);
 
@@ -172,8 +186,9 @@ class RecoveryModalPresenter {
     [[nodiscard]] bool resume_still_due(int lane) const;
 
     IMoonrakerAPI* api_;
+    std::function<bool()> reopen_check_;
     /// The fault shown stays parked (its toast up) from the moment the user leaves it
-    /// unanswered until it ends, is replaced or reopens.
+    /// unanswered until it ends, is replaced, reopens, or the user closes the toast.
     bool parked_ = false;
     /// The shared panel has been claimed by this presenter.
     bool panel_claimed_ = false;

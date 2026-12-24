@@ -13,6 +13,7 @@
 #include "post_op_cooldown_manager.h"
 #include "printer_state.h"
 #include "recovery_modal_presenter.h"
+#include "scope_exit.h"
 
 #include <string>
 #include <vector>
@@ -379,4 +380,52 @@ TEST_CASE_METHOD(BridgeFixture,
 
     sync_error(std::nullopt);
     CHECK_FALSE(presenter.is_visible());
+}
+
+TEST_CASE_METHOD(
+    BridgeFixture,
+    "A fault left behind its toast ends with its cause and reopens with its newest actions",
+    "[error-center][ams-bridge][2448]") {
+    helix::ui::set_test_toast_hook([](ToastSeverity, const std::string&, uint32_t) {});
+    ScopeExit unhook([] { helix::ui::set_test_toast_hook(nullptr); });
+    auto e = fault(helix::ErrorSource::AFC, "lane1 couldn't load: lane0's filament is in the hub.",
+                   {{"Unload", "TOOL_UNLOAD", "afc::tool_unload", ""},
+                    {"Recover", "AFC_RESET", "afc::reset", "danger"}});
+    raw->set_error(e);
+    bridge.start();
+    set_action(AmsAction::ERROR);
+    REQUIRE(presenter.is_visible());
+    // The firmware keeps the fault after the action ends; the user leaves it with Back.
+    set_action(AmsAction::IDLE);
+    user_dismisses();
+    REQUIRE(presenter.is_parked());
+
+    SECTION("the fault ending takes the toast down: nothing is left to reopen it") {
+        sync_error(std::nullopt);
+        CHECK_FALSE(presenter.is_parked());
+        CHECK(helix::ui::last_action_toast_dismissed());
+        // A tap that still reaches the stale button reopens nothing.
+        helix::ui::fire_last_toast_action();
+        process_lvgl(400);
+        CHECK_FALSE(presenter.is_visible());
+    }
+    SECTION("a fault that ended before the bridge's next tick is caught at the tap") {
+        raw->set_error(std::nullopt); // no data sync has told the bridge yet
+        helix::ui::fire_last_toast_action();
+        process_lvgl(400);
+        CHECK_FALSE(presenter.is_visible());
+        CHECK_FALSE(presenter.is_parked());
+    }
+    SECTION("the actions it offers now are the ones that open") {
+        e.recovery_actions = {{"Recover", "AFC_RESET", "afc::reset", "danger"}};
+        sync_error(e);
+        REQUIRE(presenter.is_parked());
+        REQUIRE(helix::ui::fire_last_toast_action());
+        process_lvgl(400);
+        REQUIRE(presenter.is_visible());
+        REQUIRE(presenter.shown_fault() != nullptr);
+        const auto& shown = presenter.shown_fault()->recovery_actions;
+        REQUIRE(shown.size() == 1);
+        CHECK(shown[0].gcode == "AFC_RESET");
+    }
 }

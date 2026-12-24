@@ -3,6 +3,7 @@
 
 #include "ui_cold_pull_overlay.h"
 #include "ui_guided_device_flow.h"
+#include "ui_nav.h"
 #include "ui_nav_manager.h"
 #include "ui_toast_manager.h"
 #include "ui_utils.h"
@@ -389,6 +390,14 @@ TEST_CASE_METHOD(RecoveryPreheatFixture,
         CHECK_FALSE(TA::parked(presenter()));
         CHECK(shown(fault_button("btn_primary")));
     }
+    SECTION("closing the toast on purpose ends the parking") {
+        TA::user_dismiss(presenter());
+        process_lvgl(20);
+        REQUIRE(TA::parked(presenter()));
+        TA::close_toast(presenter());
+        CHECK_FALSE(TA::parked(presenter()));
+        CHECK(presenter().shown_fault() == nullptr);
+    }
     SECTION("a button answers it: nothing is parked") {
         press("btn_tertiary");
         process_lvgl(20);
@@ -419,6 +428,120 @@ TEST_CASE_METHOD(RecoveryPreheatFixture,
 
     presenter().dismiss();
     process_lvgl(20);
+}
+
+namespace {
+
+/// A different fault from make_afc_jam(), with a different command behind each slot.
+helix::ErrorEvent make_hub_fault() {
+    helix::ErrorEvent e;
+    e.source = helix::ErrorSource::AFC;
+    e.severity = helix::ErrorSeverity::CRITICAL;
+    e.title = "Hub jam";
+    e.detail = "hub is jammed";
+    e.recovery_actions = {
+        {"Eject", "LANE_EJECT", "afc::eject", "primary", /*needs_hot_nozzle=*/false},
+        {"Reset", "AFC_RESET", "afc::reset", "danger", /*needs_hot_nozzle=*/false},
+    };
+    return e;
+}
+
+} // namespace
+
+TEST_CASE_METHOD(
+    RecoveryPreheatFixture,
+    "A fault that replaces another shows its own buttons, each sending its own command",
+    "[error-center][recovery-presenter][2448]") {
+    // The user's tap closed the panel, Klipper refused it at once with a new fault:
+    // whatever stage the close has reached, the buttons on screen are the new fault's.
+    const int stage = GENERATE(0, 1, 2);
+    CAPTURE(stage);
+    set_nozzle_c(300);
+    presenter().present(make_afc_jam());
+    process_lvgl(20);
+    REQUIRE(presenter().is_visible());
+    if (stage >= 1) {
+        presenter().dismiss(); // queued close, not yet run
+    }
+    if (stage >= 2) {
+        helix::ui::UpdateQueue::instance().drain();
+        process_lvgl(1); // the panel is sliding out
+    }
+    presenter().forget_handled_fault();
+    presenter().present(make_hub_fault());
+    process_lvgl(400);
+
+    REQUIRE(presenter().is_visible());
+    CHECK_THAT(helix::test::subtree_text(lv_obj_find_by_name(fault_dialog(), "dialog_message")),
+               Catch::Matchers::ContainsSubstring("hub is jammed"));
+    CHECK(helix::test::subtree_text(fault_button("btn_primary")).find("Eject") !=
+          std::string::npos);
+    CHECK(helix::test::subtree_text(fault_button("btn_secondary")).find("Reset") !=
+          std::string::npos);
+    CHECK_FALSE(shown(fault_button("btn_tertiary")));
+
+    press("btn_primary");
+    process_lvgl(20);
+    CHECK(gcode_count(mock_client_, "LANE_EJECT") == 1);
+    CHECK(gcode_count(mock_client_, "RESUME") == 0);
+    CHECK(gcode_count(mock_client_, "TOOL_UNLOAD") == 0);
+}
+
+TEST_CASE_METHOD(RecoveryPreheatFixture, "A new fault right after a dismiss is not closed with it",
+                 "[error-center][recovery-presenter][2448]") {
+    presenter().present(make_afc_jam());
+    process_lvgl(20);
+    REQUIRE(presenter().is_visible());
+
+    // The bridge's pass: the old fault ends and a new one begins before the queue runs.
+    presenter().dismiss();
+    presenter().present(make_hub_fault());
+    process_lvgl(400);
+
+    CHECK(presenter().is_visible());
+    REQUIRE(fault_dialog() != nullptr);
+    CHECK(helix::test::subtree_text(fault_button("btn_primary")).find("Eject") !=
+          std::string::npos);
+
+    // The user's own Back on it is still an unanswered fault, not a silent close.
+    TA::user_dismiss(presenter());
+    process_lvgl(400);
+    CHECK(TA::parked(presenter()));
+    presenter().dismiss();
+    process_lvgl(20);
+}
+
+TEST_CASE_METHOD(RecoveryPreheatFixture,
+                 "A fault raised under a screen that covers the panel comes up",
+                 "[error-center][recovery-presenter][2448]") {
+    presenter().present(make_afc_jam());
+    process_lvgl(20);
+    REQUIRE(presenter().is_visible());
+    lv_obj_t* panel_root = fault_dialog();
+
+    // Print Status opens over it when a print starts.
+    lv_obj_t* cover = lv_obj_create(lv_screen_active());
+    NavigationManager::instance().register_overlay_instance(cover, nullptr);
+    helix::nav::push_overlay(cover);
+    process_lvgl(400);
+    REQUIRE(helix::nav::is_in_stack(panel_root));
+    REQUIRE_FALSE(helix::nav::is_on_top(panel_root));
+
+    SECTION("a different fault") {
+        presenter().present(make_hub_fault());
+    }
+    SECTION("the same fault again") {
+        presenter().present(make_afc_jam());
+    }
+    process_lvgl(1500);
+
+    REQUIRE(fault_dialog() != nullptr);
+    CHECK(helix::nav::is_on_top(fault_dialog()));
+    CHECK(presenter().is_visible());
+
+    presenter().dismiss();
+    helix::nav::close_overlay(cover);
+    process_lvgl(400);
 }
 
 TEST_CASE_METHOD(RecoveryPreheatFixture, "A fault button with confirm_message asks before it sends",
