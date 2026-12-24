@@ -789,7 +789,7 @@ std::optional<AceUnitDelta> parse_ace_unit(const nlohmann::json& data) {
 
 constexpr const char* kBambuKeys[] = {"has_heater",    "dry_max_temp", "drying",     "dry_target",
                                       "dry_remaining", "dry_minutes",  "dry_rotate", "temperature",
-                                      "humidity",      "ams_model"};
+                                      "humidity",      "ams_model",    "fw_version", "fw_model"};
 
 /// A cycle's time as a whole number of minutes, read from @p unit units of a
 /// second each and rounded up; null clears it.
@@ -818,6 +818,8 @@ std::optional<BambuUnitDelta> parse_bambu_unit(const nlohmann::json& data) {
     bambu.temperature_c = ams::read_field<float>(data, "temperature");
     bambu.humidity_pct = ams::read_field<float>(data, "humidity");
     bambu.model = ams::read_field<std::string>(data, "ams_model");
+    bambu.fw_version = read_clearable<std::string>(data, "fw_version");
+    bambu.fw_model = read_clearable<std::string>(data, "fw_model");
     return bambu;
 }
 
@@ -839,6 +841,12 @@ std::optional<std::map<std::string, std::string>> read_string_map(const nlohmann
 }
 
 } // namespace
+
+bool is_bmcu_firmware(const std::string& version, const std::string& model) {
+    constexpr int kFirstBmcuMajor = 10;
+    return model == "AMS08" &&
+           helix::text_io::parse_leading<int>(version).value_or(0) >= kFirstBmcuMajor;
+}
 
 SwitchDelta parse_switch(const nlohmann::json& data) {
     SwitchDelta d;

@@ -86,7 +86,9 @@ constexpr ShellRow kShellRows[] = {
     // AFC types the HTLF 2 "Claymore"; its enclosed shell has its own drawing.
     {"afc", "\nclaymore ", "claymore", nullptr, 0},
     // AFC_BambuAMS publishes the hardware as `ams_model`; "boxed" is an AMS of unknown
-    // generation. Without a model, the single-lane unit is the AMS HT.
+    // generation, and the backend reports a unit on BMCU firmware as "bmcu". Without a model,
+    // the single-lane unit is the AMS HT.
+    {"afc", "\nbambuams ", "bmcu", nullptr, 0, false, -1, nullptr, false, false, "bmcu"},
     {"afc", "\nbambuams ", "ams_2_pro", nullptr, 0, false, -1, nullptr, false, false, "ams2"},
     {"afc", "\nbambuams ", "ams_ht", nullptr, 0, false, -1, nullptr, false, false, "ht"},
     {"afc", "\nbambuams ", "ams_lite", nullptr, 0, false, -1, nullptr, false, false, "lite"},

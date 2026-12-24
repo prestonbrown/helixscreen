@@ -201,6 +201,22 @@ TEST_CASE_METHOD(LVGLTestFixture, "AFC Bambu AMS: the reported model reaches the
     // A frame without the model keeps it.
     afc.feed({{"AFC_BambuAMS Bambu_AMS_1", {{"humidity", 40}}}});
     CHECK(afc.unit(0).model == "ams2");
+
+    // A BMCU is listed as an AMS; its firmware is what says otherwise. The humidity it
+    // sends has no sensor behind it.
+    REQUIRE(afc.unit(1).environment.has_value());
+    afc.feed(
+        {{"AFC_BambuAMS Bambu_AMS_2", {{"fw_version", "11.00.00.06"}, {"fw_model", "AMS08"}}}});
+    CHECK(afc.unit(1).model == "bmcu");
+    CHECK_FALSE(afc.unit(1).environment.has_value());
+    afc.feed({{"AFC_BambuAMS Bambu_AMS_2", {{"fw_version", "01.00.07.00"}}}});
+    CHECK(afc.unit(1).model == "ams1");
+    CHECK(afc.unit(1).environment.has_value());
+    afc.feed({{"AFC_BambuAMS Bambu_AMS_2", {{"fw_version", "10.40.00.01"}}}});
+    CHECK(afc.unit(1).model == "bmcu");
+    // Another unit took its place and has not answered yet.
+    afc.feed({{"AFC_BambuAMS Bambu_AMS_2", {{"fw_version", nullptr}, {"fw_model", nullptr}}}});
+    CHECK(afc.unit(1).model == "ams1");
 }
 
 TEST_CASE("AFC Bambu AMS: the drawing is the reported model's", "[afc][afc_bambu][ams][unit-art]") {
@@ -216,6 +232,7 @@ TEST_CASE("AFC Bambu AMS: the drawing is the reported model's", "[afc][afc_bambu
         {"BambuAMS Bambu_AMS_1", "boxed", 4, "ams"},
         {"BambuAMS Bambu_AMS_1", "lite", 4, "ams_lite"},
         {"BambuAMS AMS_HT", "ht", 1, "ams_ht"},
+        {"BambuAMS Bambu_AMS_1", "bmcu", 4, "bmcu"},
         // The instance name is the user's: a turtle or an OpenAMS in it names nothing.
         {"BambuAMS Turtle_openams", "ams2", 4, "ams_2_pro"},
         // With no model, the single-lane unit is the AMS HT and the rest the AMS.

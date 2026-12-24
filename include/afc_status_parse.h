@@ -371,7 +371,14 @@ struct BambuUnitDelta {
     /// `ams_model`, the hardware: ams1, ams2 (AMS 2 Pro), ht, lite, or boxed
     /// (an AMS whose generation is unknown).
     std::optional<std::string> model;
+    /// `fw_version` and `fw_model`, the unit's answer to the version query; null until it answers.
+    Clearable<std::string> fw_version;
+    Clearable<std::string> fw_model;
 };
+
+/// Whether a unit's firmware is a BMCU's. A BMCU answers as an AMS and AFC lists it as one, but
+/// its version is 10 or later, which no AMS firmware is (AFC's is_bmcu()).
+[[nodiscard]] bool is_bmcu_firmware(const std::string& version, const std::string& model);
 
 /// One unit-level object (AFC_BoxTurtle, AFC_OpenAMS, AFC_vivid, AFC_ACE, ...).
 struct UnitObjectDelta {

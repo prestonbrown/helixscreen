@@ -1350,6 +1350,12 @@ void AmsBackendAfc::apply_bambu_unit(const AfcUnitInfo& unit_info,
     if (data.model) {
         bambu.model = helix::text_io::to_lower(*data.model);
     }
+    if (data.fw_version) {
+        bambu.fw_version = data.fw_version->value_or("");
+    }
+    if (data.fw_model) {
+        bambu.fw_model = data.fw_model->value_or("");
+    }
     if (!dryer.active) {
         dryer.target_temp_c = 0.0f;
         dryer.remaining_min = 0;

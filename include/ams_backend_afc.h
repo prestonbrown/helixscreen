@@ -1234,7 +1234,9 @@ class AmsBackendAfc : public AmsEngineBackend,
         DryerInfo dryer;  ///< supported once it publishes a heater with a drying limit
         bool has_heater = false;
         std::optional<EnvironmentData> environment;
-        std::string model; ///< `ams_model`, which picks the unit's drawing; empty until sent
+        std::string model;      ///< `ams_model`, which picks the unit's drawing; empty until sent
+        std::string fw_version; ///< `fw_version`, with `fw_model` what tells a BMCU from an AMS
+        std::string fw_model;
     };
     std::unordered_map<std::string, AfcBambuUnit> bambu_units_;
     /// Folds one Bambu AMS unit object's dryer and climate in. Caller holds mutex_.

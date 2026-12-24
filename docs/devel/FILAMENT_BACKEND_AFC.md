@@ -1228,6 +1228,8 @@ dryer and climate:
 | `dry_remaining` / `dry_minutes` | Time left in seconds, rounded up to minutes, and the cycle's length in minutes; null with no cycle | `DryerInfo::remaining_min` / `duration_min` |
 | `dry_rotate` | 1 while the cycle turns the spools | `DryerInfo::rotating`: the overlay shows Rotate on, so a cycle it restarts still turns them |
 | `temperature` / `humidity` | The box's readings | `AmsUnit::environment`; the temperature is also `DryerInfo::current_temp_c` |
+| `ams_model` | The hardware: `ams1`, `ams2`, `ht`, `lite`, or `boxed` for an AMS of unknown generation | `AmsUnit::model`, which picks the unit's drawing |
+| `fw_version` / `fw_model` | The firmware the unit reports; null until it answers. A BMCU runs as an `ams1`, but its firmware is `AMS08` at version 10 or later (`afc::is_bmcu_firmware`) | `AmsUnit::model` reads `bmcu` |
 
 `afc::parse_unit_object` reads them into `afc::BambuUnitDelta`, and
 `AmsBackendAfc::apply_bambu_unit` keeps them per unit. A unit with no heater still
