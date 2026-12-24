@@ -1010,10 +1010,17 @@ bool SpoolWizardOverlay::add_new_vendor(const std::string& typed_name, const std
 // Filament Step Logic
 
 void SpoolWizardOverlay::drop_local_duplicates_of_server_filaments() {
-    // A filament typed in "+ New" before the list arrived stays, unless the server has it
-    // too: then the server's one is used, so Create cannot make a second.
+    // A filament typed in "+ New" before the list arrived stays, unless the server has the
+    // same material, name and color: then the server's one is used, so Create cannot make a
+    // second. Another color under the same name is a different filament: both stay.
     const auto key = [](const FilamentEntry& f) {
-        return helix::text_io::to_lower(f.material) + '\n' + helix::text_io::to_lower(f.name);
+        std::string_view color = helix::text_io::trim(f.color_hex);
+        if (!color.empty() && color.front() == '#') {
+            color.remove_prefix(1);
+        }
+        return helix::text_io::to_lower(f.material) + '\n' +
+               helix::text_io::to_lower(std::string(helix::text_io::trim(f.name))) + '\n' +
+               helix::text_io::to_lower(std::string(color));
     };
     std::vector<FilamentEntry> kept;
     for (const auto& f : all_filaments_) {
@@ -1275,7 +1282,7 @@ bool SpoolWizardOverlay::add_new_filament(const helix::ui::NewFilamentDraft& dra
 
     // Build the new filament entry
     FilamentEntry new_fil;
-    new_fil.name = draft.name;
+    new_fil.name = std::string(helix::text_io::trim(draft.name));
     new_fil.material = draft.material;
     new_fil.color_hex = draft.color_hex;
     new_fil.color_name = draft.color_name;

@@ -435,3 +435,42 @@ TEST_CASE("find_similar_filament offers the nearest colour of the same material"
     // Names compare by words: case, padding and whitespace runs do not count.
     CHECK(helix::spoolman::normalized_name("  PLA \t  Matte\nBlack ") == "pla matte black");
 }
+
+TEST_CASE_METHOD(WizardCatalogFixture,
+                 "a filament typed before the server's list arrives merges with the server's "
+                 "only when material, name and color all match",
+                 "[spool_wizard]") {
+    client.spoolman_mock().add_vendor(7, "Polymaker");
+    client.spoolman_mock().add_filament(80, 7, "PLA", "000000", "Jet Black");
+    wizard.load_vendors();
+    drain();
+    const auto& vendors = wizard.filtered_vendors();
+    const auto polymaker = std::find_if(vendors.begin(), vendors.end(),
+                                        [](const auto& v) { return v.server_id == 7; });
+    REQUIRE(polymaker != vendors.end());
+    wizard.select_vendor(static_cast<int>(polymaker - vendors.begin()));
+    REQUIRE(wizard.selected_vendor().server_id == 7);
+    wizard.load_filaments(); // the answer is queued, not yet applied
+
+    helix::ui::NewFilamentDraft draft;
+    draft.material = "PLA";
+    draft.name = "Jet Black PLA "; // as the list shows it, with a trailing space typed
+    draft.color_hex = GENERATE(as<std::string>{}, "000000", "FF0000");
+    CAPTURE(draft.color_hex);
+    REQUIRE(wizard.add_new_filament(draft));
+    drain();
+
+    const auto jet_blacks = std::count_if(
+        wizard.all_filaments().begin(), wizard.all_filaments().end(),
+        [](const auto& f) { return f.material == "PLA" && f.name.rfind("Jet Black PLA", 0) == 0; });
+    if (draft.color_hex == "000000") {
+        // The server's own record stands in for it.
+        CHECK(jet_blacks == 1);
+        CHECK(wizard.selected_filament().server_id == 80);
+    } else {
+        // Another color under the same name is another filament.
+        CHECK(jet_blacks == 2);
+        CHECK(wizard.selected_filament().server_id < 0);
+        CHECK(wizard.selected_filament().name == "Jet Black PLA");
+    }
+}
