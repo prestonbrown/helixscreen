@@ -1763,7 +1763,7 @@ rule for the whole app is in `UI_CONTRIBUTOR_GUIDE.md` § "When a change saves".
 | Spoolman Details | `kPageDetails` (5) | Price, Location, Lot/Batch Nr, Notes, Print Label | The summary's **Spoolman Details** row, on a linked lane |
 | Filament panel | its own overlay, `AmsEditFilamentPanel`, covering the header | Brands on the left (this lane's brand, the printer's lanes, recent picks and favorites first, then the rest), opening on the lane's brand and product, the chosen brand's products on the right, **Other** last; **Confirm** in the header | A tap on the summary's Filament field |
 
-**Which page opens.** `show_for_slot()` resets every per-session field, then asks
+**Which page opens.** `show_for_place()` resets every per-session field, then asks
 `helix::spool_assign::screen_for_lane()` (`include/spool_assign.h#screen_for_lane`): a
 lane its status reports holding filament (available, loaded, from the buffer, blocked;
 `slot_status_reports_filament()`) opens on the summary in `kModeEdit`, recorded or not,
@@ -2098,21 +2098,17 @@ keeps the editor open.
 
 #### Following the lane
 
-While the editor is open it observes `AmsState`'s `slots_version` and follows the
-backend's reading of its lane (`follow_lane()`): a spool fed into a lane shown on the empty
-page opens its summary with the fresh slot, and a lane that runs out under its summary
-shows the empty page. `spool_assign::page_after_lane_change()` decides; it never moves
-the editor while anything is held (`editing_lane()`: unsaved edits, staged lane settings,
-a save in flight, the color page) nor off the list, Filament, Lane Settings or Details
-pages. A change it could not act on applies when the user is back on the summary or the
-empty page with nothing held. It acts on a change in the backend's reading, not on a
-difference between the backend and the slot the opener passed. The mock scenarios
+While the editor is open it observes `AmsState`'s `slots_version` (the external spool's color
+subject for the external spool, and the backend count for a backend replaced under a lane) and
+feeds each new read, with `AmsState::backend_generation()`, into the state model
+(`src/ui/filament/spool_editor.cpp#step`, `AmsEditOverlay::feed_read()`). A read from another backend closes the
+editor, toasting "changes not saved" over a draft. With no draft the editor shows the holder as it
+reads (a new weight alone changes only the weights). Over a draft, a pull keeps it (Save puts the
+spool back in), the same spool changed elsewhere rebases it, and a different spool drops it with a
+toast naming both. A holder with a spool assigned (a link or a material) shows its summary whatever
+its sensor reads, noted "Not loaded" on a lane whose sensor reads empty. The mock scenarios
 `lane2_filled` / `lane2_empty` flip a lane to watch it
 ([MOCK_ENVIRONMENT_VARIABLES.md](MOCK_ENVIRONMENT_VARIABLES.md#lane-sensor-scenarios)).
-
-With nothing held, the form also shows what the lane holds now (`show_lane_if_clean()`), the
-external spool's included. A new weight alone updates only the weights; the Details fields
-are emptied and fetched again only when the linked spool is another one.
 
 #### Lane Settings
 

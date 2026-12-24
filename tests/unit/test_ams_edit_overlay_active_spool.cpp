@@ -66,12 +66,9 @@ class AmsEditOverlayTestAccess {
         overlay_.handle_add_to_spoolman();
     }
 
-    void set_target(AmsEditOverlay::SpoolTarget target) {
-        overlay_.target_ = std::move(target);
-    }
-    void set_completion_callback(AmsEditOverlay::CompletionCallback cb) {
-        overlay_.completion_callback_ = std::move(cb);
-        overlay_.completion_fired_ = false;
+    void set_place(SpoolPlace place) {
+        overlay_.place_ = std::move(place);
+        overlay_.closed_ = false;
     }
 
     void init_subjects() {
@@ -86,15 +83,11 @@ class AmsEditOverlayTestAccess {
         overlay_.handle_save();
     }
 
-    bool completion_fired() const {
-        return overlay_.completion_fired_;
-    }
-
   private:
     /// The form was filled by hand: the lane as it reads now is what the user saw.
     void see_lane() {
         overlay_.form_.lane_baseline =
-            spool_change::read_place(overlay_.slot_index_, overlay_.target_.read)
+            spool_change::read_place(overlay_.slot_index_, overlay_.place_.read)
                 .value_or(overlay_.form_.original);
     }
     AmsEditOverlay& overlay_;
@@ -190,17 +183,11 @@ TEST_CASE_METHOD(OverlayCommitFixture, "handle_save sets active spool when spool
     access.set_api(&api);
     access.set_slot_index(-2);
 
-    bool completion_fired = false;
-    access.set_completion_callback([&](const AmsEditOverlay::EditResult& result) {
-        completion_fired = true;
-        REQUIRE(result.saved);
-        AmsState::instance().commit_external_spool_edit(result.slot_info);
-    });
+    access.set_place(external_place());
 
     access.call_handle_save();
     UpdateQueue::instance().drain();
 
-    REQUIRE(completion_fired);
     REQUIRE(client.spoolman_mock().get_mock_active_spool_id() == 99);
 }
 
@@ -276,12 +263,8 @@ int add_new_spool_from_editor(OverlayCommitFixture& f, int slot) {
     access.set_slot_index(slot);
     access.set_new();
     int committed_id = 0;
-    access.set_completion_callback([&](const AmsEditOverlay::EditResult& result) {
-        REQUIRE(result.saved);
-        committed_id = result.slot_info.spoolman_id;
-        SlotInfo pre_edit = AmsState::instance().get_backend()->get_slot_info(result.slot_index);
-        AmsState::instance().commit_slot_edit(result.slot_index, pre_edit, result.slot_info);
-    });
+    access.set_place(recording_place(
+        slot, [&](const SlotInfo& written) { committed_id = written.spoolman_id; }));
     access.call_handle_add_to_spoolman();
     for (int i = 0; i < 4; ++i) {
         UpdateQueue::instance().drain();
@@ -557,7 +540,7 @@ struct MeasuredRowFixture : OverlayConsumerCommitFixture {
     AmsEditOverlayViewTestAccess access{overlay};
 
     void open(int slot, const SlotInfo& info) {
-        REQUIRE(overlay.show_for_slot(test_screen(), slot, info, &api, nullptr));
+        REQUIRE(overlay.show_for_slot(test_screen(), slot, info, &api));
         UpdateQueue::instance().drain();
         process_lvgl(10);
     }

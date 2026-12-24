@@ -145,7 +145,8 @@ struct EditorEffect {
 /// The draft, whole, on @p read: nothing staged, the record's fields reseeded.
 void reset_draft(SpoolForm& form, const SlotInfo& read);
 /// The draft as a new spool for the holder @p read: @p from's filament, unlinked and full, or
-/// blank, weighing what an empty holder reads. The lane's settings stay.
+/// blank. It is full, of the spool size the holder records or 1 kg, except filament already in
+/// an undescribed holder, which weighs what the holder reads. The lane's settings stay.
 void start_new_draft(SpoolForm& form, const SlotInfo& read, const SlotInfo* from);
 
 /// Apply @p event; the only writer of EditorState.

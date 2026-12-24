@@ -68,51 +68,37 @@ namespace helix::ui {
  * helix::ams::reset_to_tag.
  *
  * Lifecycle: on_deactivate() fires both when the overlay is POPPED and when it
- * is merely COVERED (e.g. QR scanner pushed on top). Completion therefore
- * fires only from back-on-editor or an assignment (guarded by completion_fired_), with
- * a NavigationManager close callback as the backdrop-tap safety net.
+ * is merely COVERED (e.g. QR scanner pushed on top); closed_ marks the session over.
  *
  * ## Usage:
  * @code
- * helix::ui::get_ams_edit_overlay().show_for_slot(
- *     parent, slot_index, slot_info, api,
- *     [](const helix::ui::AmsEditOverlay::EditResult& result) {
- *         if (result.saved) { ... apply result.slot_info to backend ... }
- *     });
+ * helix::ui::get_ams_edit_overlay().show_for_place(parent, helix::ui::lane_place(slot), api);
  * @endcode
  */
+/// What the editor edits: a lane, the external spool, or a spool no lane holds (a dryer place):
+/// its slot (AmsEditOverlay::kSpoolTargetSlot for the last), the name it shows, what it holds
+/// now, where a save goes and what Undo puts back. A place no lane holds offers no Clear, and
+/// choosing a spool another lane holds leaves that lane as it is; one with no commit holds
+/// nothing, and a spool made in the editor goes to its source alone.
+struct SpoolPlace {
+    int slot_index = -1;
+    std::string label;
+    std::function<SlotInfo()> read;              ///< unset: a lane or the external spool
+    std::function<bool(const SlotInfo&)> commit; ///< false: the place is gone
+    /// Puts the place back as it was before the last commit, which may have held something a
+    /// SlotInfo cannot say (a link to a lane).
+    std::function<void()> undo;
+};
+
+/// Lane @p slot of the filament system, written through AmsState::commit_slot_edit().
+[[nodiscard]] SpoolPlace lane_place(int slot);
+/// The external spool, written through AmsState::commit_external_spool_edit().
+[[nodiscard]] SpoolPlace external_place();
+
 class AmsEditOverlay : public OverlayBase {
   public:
-    /**
-     * @brief Result returned when the editor closes
-     */
-    struct EditResult {
-        bool saved = false;  ///< True if user saved, false if cancelled/dismissed
-        int slot_index = -1; ///< Slot that was edited
-        SlotInfo slot_info;  ///< Final slot info (valid if saved)
-    };
-
-    using CompletionCallback = std::function<void(const EditResult& result)>;
-
-    /// The consumer every lane editor opened on a lane uses: writes the result to the lane
-    /// it names, which is not the lane the editor opened on once the strip moved it.
-    static void commit_result_to_lane(const EditResult& result);
-
-    /// The slot index of a spool no lane holds, such as a dryer place (show_for_target()).
+    /// The slot index of a spool no lane holds, such as a dryer place (SpoolPlace).
     static constexpr int kSpoolTargetSlot = -3;
-
-    /// A spool the editor edits that no lane holds: the name the editor gives it, what it
-    /// holds now, where a save goes, and what Undo puts back. The editor offers no Clear
-    /// for it, and choosing a spool another lane holds leaves that lane as it is. A target with
-    /// no commit holds nothing: a spool made in the editor goes to its source alone.
-    struct SpoolTarget {
-        std::string label;
-        std::function<SlotInfo()> read;
-        std::function<bool(const SlotInfo&)> commit; ///< false: the place is gone
-        /// Puts the target back as it was before the last commit, which may have held
-        /// something a SlotInfo cannot say (a link to a lane).
-        std::function<void()> undo;
-    };
 
     // The page shown, the ams_edit_page subject.
     static constexpr int kPageSummary = 0;
@@ -168,7 +154,7 @@ class AmsEditOverlay : public OverlayBase {
     }
     void on_deactivating(DeactivateReason reason) override;
     void on_ui_destroyed() override;
-    /// A close that bypassed Back completes the session as "not saved".
+    /// A close that bypassed Back ends the session; a draft is lost, and the toast says so.
     void on_dismissed() override;
     bool hold_user_back() override;
     /// The dropdown options, the colour selection ring and the logistics field
@@ -177,27 +163,23 @@ class AmsEditOverlay : public OverlayBase {
     void repopulate() override;
 
     /**
-     * @brief Open the editor for a specific slot (pushes the overlay)
-     * @param parent Parent screen (fallback if no active screen)
-     * @param slot_index Slot being edited (0-based; -2 = external spool)
-     * @param initial_info Initial slot info to populate the editor
+     * @brief Open the editor on @p place (pushes the overlay); a save commits through it
      * @param api IMoonrakerAPI for Spoolman sync (may be nullptr)
-     * @param on_complete Fired exactly once when the editor closes
-     * @param open_on_picker Open on Assign Spool whatever the lane holds (#1071)
+     * @param entry On the holder, on the spool list over it (#1071), or on a new spool
+     * @param initial The holder as its opener read it; unset: read from the place
      * @return true if the overlay was pushed
      */
+    bool show_for_place(lv_obj_t* parent, SpoolPlace place, IMoonrakerAPI* api,
+                        EditorEvent::Entry entry = EditorEvent::Entry::Holder,
+                        std::optional<SlotInfo> initial = std::nullopt);
+
+    /// show_for_place() on lane @p slot_index, or the external spool, as @p initial_info reads.
     bool show_for_slot(lv_obj_t* parent, int slot_index, const SlotInfo& initial_info,
-                       IMoonrakerAPI* api, CompletionCallback on_complete,
-                       bool open_on_picker = false);
+                       IMoonrakerAPI* api, bool open_on_picker = false);
 
-    /// Open the editor on @p target (see SpoolTarget); a save commits through it.
-    /// @p open_on_add_form opens the form blank, on a new spool, instead of the spool page.
-    bool show_for_target(lv_obj_t* parent, SpoolTarget target, IMoonrakerAPI* api,
-                         bool open_on_picker = false, bool open_on_add_form = false);
-
-    /// The open target's name, or empty when the editor edits a lane.
-    [[nodiscard]] const std::string& target_label() const {
-        return target_.label;
+    /// The open place's name.
+    [[nodiscard]] const std::string& place_label() const {
+        return place_.label;
     }
 
     // Pure selection decisions (exposed for tests)
@@ -260,8 +242,8 @@ class AmsEditOverlay : public OverlayBase {
   private:
     // State
     int slot_index_ = -1;
-    /// The spool show_for_target() opened; empty while the editor edits a lane.
-    SpoolTarget target_;
+    /// The holder the editor edits: its name, its read, its write and its Undo.
+    SpoolPlace place_;
     /// Whether choosing a spool another lane holds moves it here, clearing that lane.
     [[nodiscard]] bool takes_spools_from_lanes() const {
         return slot_index_ != kSpoolTargetSlot;
@@ -271,8 +253,6 @@ class AmsEditOverlay : public OverlayBase {
     /// The draft and what Save writes: the lane as read, the working copy, the selection and
     /// color drafts, the record's fields and the lane settings.
     SpoolForm& form_{editor_.form};
-    /// Where the next show_for_slot() opens: on the holder, the spool list or a new spool.
-    EditorEvent::Entry open_entry_ = EditorEvent::Entry::Holder;
     /// Feed @p event to the editor, carry out what it asks for, and render.
     void dispatch(const EditorEvent& event);
     /// Write the page and the subjects derived from the editor's state.
@@ -314,8 +294,7 @@ class AmsEditOverlay : public OverlayBase {
     [[nodiscard]] std::set<int> spools_in_other_lanes() const;
     std::optional<ListedQuery> listed_query_;
     IMoonrakerAPI* api_ = nullptr;
-    CompletionCallback completion_callback_;
-    bool completion_fired_ = false; ///< Guards single-fire completion
+    bool closed_ = false; ///< The session is over: late answers and outcomes act on nothing
     /// Bumped whenever the editor starts on a lane: a save that settles later shows its
     /// outcome here only while the session that confirmed it is still showing.
     uint32_t session_ = 0;
@@ -784,8 +763,7 @@ class AmsEditOverlay : public OverlayBase {
     void update_tag_badges();
 
     // Completion / close orchestration
-    void fire_completion(bool saved); ///< Idempotent; does NOT pop the overlay
-    void close_editor(bool saved);    ///< fire_completion + NavigationManager go_back
+    void close_editor(); ///< Idempotent: ends the session and pops the overlay
 
     // Confirming a change (SpoolSaveQueue carries it out)
     /// Spoolman spool @p spoolman_id as the spool list read it, or null.

@@ -8,6 +8,7 @@
 #include "ui_component_keypad.h"
 #include "ui_error_reporting.h"
 #include "ui_event_safety.h"
+#include "ui_external_spool_menu.h"
 #include "ui_guided_load_modal.h"
 #include "ui_icon.h"
 #include "ui_manual_pull_prompt.h"
@@ -2312,18 +2313,7 @@ void FilamentPanel::show_external_spool_edit_modal() {
         return;
     }
 
-    auto ext = AmsState::instance().get_external_spool_info();
-    SlotInfo initial_info = ext.value_or(SlotInfo{});
-    initial_info.slot_index = -2;
-    initial_info.global_index = -2;
-
-    helix::ui::get_ams_edit_overlay().show_for_slot(
-        parent_screen_, -2, initial_info, api_,
-        [](const helix::ui::AmsEditOverlay::EditResult& result) {
-            if (result.saved) {
-                AmsState::instance().commit_external_spool_edit(result.slot_info);
-            }
-        });
+    helix::ui::open_external_spool_editor(parent_screen_);
 }
 
 int FilamentPanel::selected_op_slot() const {

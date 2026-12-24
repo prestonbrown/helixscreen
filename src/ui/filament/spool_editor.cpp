@@ -289,13 +289,20 @@ void start_new_draft(SpoolForm& form, const SlotInfo& read, const SlotInfo* from
     fresh.slot_index = read.slot_index;
     fresh.global_index = read.global_index;
     fresh.status = read.status;
-    // A blank spool going into an empty holder weighs what the holder reads, else a full 1 kg.
-    const spool_assign::SpoolSize size =
-        from || holder_holds(read)
-            ? spool_assign::SpoolSize{}
-            : spool_assign::size_for_reading(read.remaining_weight_g, read.total_weight_g);
-    fresh.remaining_weight_g = size.remaining_g;
-    fresh.total_weight_g = size.total_g;
+    // A new spool is full, of the size the holder records (else 1 kg). Filament already in a
+    // holder nobody described weighs what the holder reads.
+    float total = spool_assign::kDefaultSpoolGrams;
+    float remaining = total;
+    if (!from && read.status != SlotStatus::EMPTY && !holder_holds(read)) {
+        const spool_assign::SpoolSize size =
+            spool_assign::size_for_reading(read.remaining_weight_g, read.total_weight_g);
+        total = size.total_g;
+        remaining = size.remaining_g;
+    } else if (!from && read.total_weight_g > 0) {
+        total = remaining = read.total_weight_g;
+    }
+    fresh.remaining_weight_g = remaining;
+    fresh.total_weight_g = total;
     form.working = fresh;
     form.rest_selection(true);
     form.selection_moved = false;

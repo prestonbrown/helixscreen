@@ -54,7 +54,7 @@ SlotInfo describe_lane(AmsBackendMock& backend, int slot, const char* material) 
 struct PagesFixture : OverlayConsumerCommitFixture {
     AmsEditOverlay& overlay = get_ams_edit_overlay();
     AmsEditOverlayViewTestAccess access{overlay};
-    std::optional<AmsEditOverlay::EditResult> result;
+    std::optional<SlotInfo> result; ///< the spool the last save wrote to the lane
 
     ~PagesFixture() override {
         ModalStack::instance().clear();
@@ -62,13 +62,10 @@ struct PagesFixture : OverlayConsumerCommitFixture {
     }
 
     void open(int slot, const SlotInfo& info, bool open_on_picker = false) {
-        REQUIRE(overlay.show_for_slot(
-            test_screen(), slot, info, &api,
-            [this](const AmsEditOverlay::EditResult& r) {
-                result = r;
-                commit_like_consumer(r);
-            },
-            open_on_picker));
+        REQUIRE(overlay.show_for_place(
+            test_screen(),
+            recording_place(slot, [this](const SlotInfo& written) { result = written; }), &api,
+            open_on_picker ? EditorEvent::Entry::List : EditorEvent::Entry::Holder, info));
         settle();
     }
 
@@ -195,7 +192,6 @@ TEST_CASE_METHOD(PagesFixture, "Same Filament, New Spool saves a full spool of w
     settle();
 
     REQUIRE(result.has_value());
-    CHECK(result->saved);
     const SlotInfo now = backend->get_slot_info(1);
     CHECK(now.material == "PETG");
     CHECK(now.brand == "eSUN");
@@ -311,7 +307,6 @@ TEST_CASE_METHOD(PagesFixture, "tapping anywhere on a spool row picks it, as Use
     lv_obj_send_event(row, LV_EVENT_CLICKED, nullptr);
     settle();
     REQUIRE(result.has_value());
-    CHECK(result->saved);
     CHECK(backend->get_slot_info(0).spoolman_id == other.id);
     close_editor_overlay();
 }
@@ -713,7 +708,6 @@ TEST_CASE_METHOD(PagesFixture, "the lane page edits the lane's own pressure adva
         access.call_handle_save();
         settle();
         REQUIRE(result.has_value());
-        CHECK(result->saved);
         const SlotInfo saved = backend->get_slot_info(1);
         CHECK(saved.pressure_advance == std::optional<float>(0.0425f));
         CHECK(saved.pressure_advance_source == "user");

@@ -84,7 +84,6 @@ struct LinkedLaneEditor : OverlayConsumerCommitFixture {
         ModalStack::instance().clear();
         if (lv_obj_t* root = overlay.get_root();
             root && NavigationManager::instance().is_panel_in_stack(root)) {
-            access.drop_completion();
             close_editor_overlay();
         }
         set_spoolman_available(false);
@@ -110,9 +109,7 @@ struct LinkedLaneEditor : OverlayConsumerCommitFixture {
         }
     }
     void open(int slot) {
-        REQUIRE(overlay.show_for_slot(
-            test_screen(), slot, backend->get_slot_info(slot), &api,
-            [](const AmsEditOverlay::EditResult& r) { AmsEditOverlay::commit_result_to_lane(r); }));
+        REQUIRE(overlay.show_for_slot(test_screen(), slot, backend->get_slot_info(slot), &api));
         settle();
         toasts.shown.clear();
     }
@@ -384,10 +381,7 @@ TEST_CASE_METHOD(LinkedLaneEditor, "the external spool's editor follows filament
     external.total_weight_g = 1000.0f;
     AmsState::instance().set_external_spool_info(external);
     settle();
-    REQUIRE(overlay.show_for_slot(test_screen(), -2, external, &api,
-                                  [](const AmsEditOverlay::EditResult& r) {
-                                      AmsState::instance().commit_external_spool_edit(r.slot_info);
-                                  }));
+    REQUIRE(overlay.show_for_slot(test_screen(), -2, external, &api));
     settle();
 
     SECTION("the open form shows it") {

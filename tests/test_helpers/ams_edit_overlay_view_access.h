@@ -416,11 +416,6 @@ class AmsEditOverlayViewTestAccess {
         lv_obj_get_click_area(w, &a);
         return a;
     }
-    /// What NavigationManager's close callback runs when something other than
-    /// the editor closes it (a navbar tap).
-    void call_fire_completion(bool saved) {
-        overlay_.fire_completion(saved);
-    }
     bool has_tag() const {
         return overlay_.tag_.has_value();
     }
@@ -440,7 +435,7 @@ class AmsEditOverlayViewTestAccess {
         return lv_subject_get_string(&overlay_.save_wait_text_subject_);
     }
     bool closed() const {
-        return overlay_.completion_fired_;
+        return overlay_.closed_;
     }
     SlotInfo working_info() const {
         return overlay_.form_.working;
@@ -459,11 +454,6 @@ class AmsEditOverlayViewTestAccess {
         const char* t = lv_textarea_get_text(w);
         return t ? t : "";
     }
-    /// Forget the session's completion callback: it captures the test's
-    /// locals, which are gone by the time a fixture tears the editor down.
-    void drop_completion() {
-        overlay_.completion_callback_ = nullptr;
-    }
     void click(const char* name) {
         lv_obj_t* w = overlay_.find_widget(name);
         REQUIRE(w != nullptr);
@@ -478,6 +468,18 @@ class AmsEditOverlayViewTestAccess {
     AmsEditOverlay& overlay_;
 };
 
+/// Lane @p slot (or the external spool) as an opener passes it, each spool written there also
+/// handed to @p seen; a save holds whether or not a backend took it.
+inline SpoolPlace recording_place(int slot, std::function<void(const SlotInfo&)> seen) {
+    SpoolPlace place = slot == kExternalSpoolSlot ? external_place() : lane_place(slot);
+    place.commit = [lane = place.commit, seen = std::move(seen)](const SlotInfo& info) {
+        seen(info);
+        (void)lane(info);
+        return true;
+    };
+    return place;
+}
+
 inline void close_editor_overlay() {
     NavigationManager::instance().go_back();
     UpdateQueue::instance().drain();
@@ -491,7 +493,6 @@ struct EditorFixture : LVGLUITestFixture {
         auto& overlay = get_ams_edit_overlay();
         lv_obj_t* root = overlay.get_root();
         if (root && NavigationManager::instance().is_panel_in_stack(root)) {
-            AmsEditOverlayViewTestAccess(overlay).drop_completion();
             close_editor_overlay();
         }
     }
@@ -555,12 +556,5 @@ struct OverlayConsumerCommitFixture : EditorFixture {
         // The manager holds a raw pointer, and this fixture's api outlives it
         // by one member destruction at most.
         SpoolmanManager::instance().set_api(nullptr);
-    }
-
-    /// The production backend-slot completion-consumer body (AmsPanel /
-    /// AmsOverviewPanel): capture the pre-edit slot BEFORE the commit — its
-    /// unlink arm (clear the server active spool) needs the old link.
-    void commit_like_consumer(const AmsEditOverlay::EditResult& r) {
-        AmsEditOverlay::commit_result_to_lane(r);
     }
 };

@@ -146,7 +146,7 @@ namespace {
 /// target's own label.
 std::string editor_lane_label(int slot_index) {
     if (slot_index == AmsEditOverlay::kSpoolTargetSlot) {
-        return get_ams_edit_overlay().target_label();
+        return get_ams_edit_overlay().place_label();
     }
     return helix::ui::active_place_label(slot_index);
 }
@@ -250,33 +250,53 @@ void AmsEditOverlay::rest_selection() {
 
 // Public API
 
-bool AmsEditOverlay::show_for_target(lv_obj_t* parent, SpoolTarget target, IMoonrakerAPI* api,
-                                     bool open_on_picker, bool open_on_add_form) {
-    if (ask_before_reopen(
-            [=] { show_for_target(parent, target, api, open_on_picker, open_on_add_form); },
-            kSpoolTargetSlot)) {
+SpoolPlace lane_place(int slot) {
+    SpoolPlace place;
+    place.slot_index = slot;
+    place.label = active_place_label(slot);
+    place.commit = [slot](const SlotInfo& info) {
+        AmsBackend* backend = AmsState::instance().get_backend();
+        if (!backend) {
+            return false;
+        }
+        // The lane as it is before the commit: its unlink arm (clear the server's active
+        // spool) needs the old link. What the filament system said of it is the slot's edit
+        // result.
+        const SlotInfo original = backend->get_slot_info(slot);
+        const AmsError err =
+            AmsState::instance().commit_slot_edit(slot, original, info, SlotEditOrigin::User);
+        if (err.success() || err.partially_applied) {
+            offer_edit_follow_up(slot, original, info);
+        }
         return true;
-    }
-    SlotInfo initial = target.read ? target.read() : SlotInfo{};
-    initial.slot_index = kSpoolTargetSlot;
-    initial.global_index = kSpoolTargetSlot;
-    target_ = std::move(target);
-    if (open_on_add_form) {
-        open_entry_ = EditorEvent::Entry::New;
-    }
-    return show_for_slot(parent, kSpoolTargetSlot, initial, api, {}, open_on_picker);
+    };
+    return place;
+}
+
+SpoolPlace external_place() {
+    SpoolPlace place;
+    place.slot_index = kExternalSpoolSlot;
+    place.label = active_place_label(kExternalSpoolSlot);
+    // Owns the server active-spool sync, the emptiness predicate and the settings persist.
+    place.commit = [](const SlotInfo& info) {
+        AmsState::instance().commit_external_spool_edit(info);
+        return true;
+    };
+    return place;
 }
 
 bool AmsEditOverlay::show_for_slot(lv_obj_t* parent, int slot_index, const SlotInfo& initial_info,
-                                   IMoonrakerAPI* api, CompletionCallback on_complete,
-                                   bool open_on_picker) {
-    const EditorEvent::Entry entry = std::exchange(open_entry_, EditorEvent::Entry::Holder);
-    if (ask_before_reopen(
-            [=] {
-                open_entry_ = entry;
-                show_for_slot(parent, slot_index, initial_info, api, on_complete, open_on_picker);
-            },
-            slot_index)) {
+                                   IMoonrakerAPI* api, bool open_on_picker) {
+    return show_for_place(
+        parent, slot_index == kExternalSpoolSlot ? external_place() : lane_place(slot_index), api,
+        open_on_picker ? EditorEvent::Entry::List : EditorEvent::Entry::Holder, initial_info);
+}
+
+bool AmsEditOverlay::show_for_place(lv_obj_t* parent, SpoolPlace place, IMoonrakerAPI* api,
+                                    EditorEvent::Entry entry, std::optional<SlotInfo> initial) {
+    const int slot_index = place.slot_index;
+    if (ask_before_reopen([=] { show_for_place(parent, place, api, entry, initial); },
+                          slot_index)) {
         return true;
     }
     // A save for this slot that outlived its editor has not committed yet;
@@ -285,21 +305,19 @@ bool AmsEditOverlay::show_for_slot(lv_obj_t* parent, int slot_index, const SlotI
         ToastManager::instance().show(ToastSeverity::INFO, lv_tr("Still saving this spool…"), 2500);
         return false;
     }
+    SlotInfo initial_info =
+        initial ? *initial : spool_change::read_place(slot_index, place.read).value_or(SlotInfo{});
+    if (slot_index < 0) {
+        initial_info.slot_index = slot_index;
+        initial_info.global_index = slot_index;
+    }
     // Every piece of per-session state starts from THIS slot. A picker-entry
     // session never runs enter_editor() up front, so nothing may be left for
     // it to inherit from the previous slot.
-    // A session still owed its completion ends here, unsaved: reopened while
-    // it was sliding out, the overlay stays open and that close never runs.
-    if (completion_callback_) {
-        fire_completion(false);
-    }
     slot_index_ = slot_index;
-    if (slot_index != kSpoolTargetSlot) {
-        target_ = {};
-    }
+    place_ = std::move(place);
     api_ = api;
-    completion_callback_ = std::move(on_complete);
-    completion_fired_ = false;
+    closed_ = false;
     pending_clear_.reset();
     pending_change_.reset();
     pending_open_ = nullptr;
@@ -336,7 +354,7 @@ bool AmsEditOverlay::show_for_slot(lv_obj_t* parent, int slot_index, const SlotI
     update_measured_row(initial_info);
 #endif
 
-    open_lane_page(initial_info, open_on_picker ? EditorEvent::Entry::List : entry);
+    open_lane_page(initial_info, entry);
     observe_lane();
 
     spdlog::info(
@@ -348,7 +366,7 @@ bool AmsEditOverlay::show_for_slot(lv_obj_t* parent, int slot_index, const SlotI
 
 bool AmsEditOverlay::ask_before_reopen(std::function<void()> reopen, int slot) {
     // Another holder asked for over a draft asks first, as the lane strip does.
-    if (!subjects_initialized_ || !editor_entered_ || !is_visible() || completion_fired_ ||
+    if (!subjects_initialized_ || !editor_entered_ || !is_visible() || closed_ ||
         screen(editor_) != EditorScreen::Editing) {
         return false;
     }
@@ -406,7 +424,7 @@ void AmsEditOverlay::observe_lane() {
     // The editor follows changes to the holder from here on, not a difference between what its
     // opener passed and what the backend reads.
     form_.lane_baseline =
-        spool_change::read_place(slot_index_, target_.read).value_or(form_.original);
+        spool_change::read_place(slot_index_, place_.read).value_or(form_.original);
     auto& ams = AmsState::instance();
     if (slot_index_ == kSpoolTargetSlot || !ams.are_subjects_initialized()) {
         return;
@@ -427,12 +445,11 @@ void AmsEditOverlay::observe_lane() {
 void AmsEditOverlay::feed_read() {
     // Covered (a keypad, the scanner) or closing, the editor stays put; on_activate() catches up
     // when it shows again.
-    if (!subjects_initialized_ || !editor_entered_ || !is_visible() || completion_fired_ ||
-        !lane_observer_) {
+    if (!subjects_initialized_ || !editor_entered_ || !is_visible() || closed_ || !lane_observer_) {
         return;
     }
     const uint64_t generation = AmsState::instance().backend_generation();
-    const std::optional<SlotInfo> now = spool_change::read_place(slot_index_, target_.read);
+    const std::optional<SlotInfo> now = spool_change::read_place(slot_index_, place_.read);
     if (!now && generation == editor_.state.generation) {
         return; // the backend has no such lane
     }
@@ -454,7 +471,7 @@ void AmsEditOverlay::feed_read() {
     read.read = now.value_or(form_.lane_baseline);
     read.generation = generation;
     dispatch(read);
-    if (!completion_fired_) {
+    if (!closed_) {
         reload_form();
     }
 }
@@ -649,7 +666,7 @@ void AmsEditOverlay::on_ui_destroyed() {}
 void AmsEditOverlay::on_dismissed() {
     lane_observer_.reset();
     backend_observer_.reset();
-    if (!completion_fired_ && subjects_initialized_) {
+    if (!closed_ && subjects_initialized_) {
         // Taken away other than by Back (home, the navbar, a disconnect, a printer switch).
         EditorEvent left;
         left.kind = EditorEvent::Kind::Left;
@@ -659,8 +676,7 @@ void AmsEditOverlay::on_dismissed() {
             }
         }
     }
-    // Idempotent: Save and Back have already fired it on their own paths.
-    fire_completion(false);
+    closed_ = true;
 }
 
 void AmsEditOverlay::on_activate() {
@@ -1198,12 +1214,12 @@ void AmsEditOverlay::dispatch(const EditorEvent& event) {
             if (event.kind == EditorEvent::Kind::Saved) {
                 // The queue's toast over the next screen says how it went. By its root: another
                 // panel may cover it by now.
-                completion_fired_ = true;
+                closed_ = true;
                 close();
             } else {
                 spdlog::debug("[AmsEditOverlay] Back on editor - closing");
                 form_.working = form_.original;
-                close_editor(false);
+                close_editor();
             }
             return;
         case EditorEffect::Kind::Submit:
@@ -1353,13 +1369,9 @@ void AmsEditOverlay::update_page_title() {
         title = lv_tr("Spoolman Details");
         break;
     default:
-        // The lane strip names the lane; a spool in no lane names itself.
-        if (editor_.state.is_new) {
-            title = lv_tr("New Spool");
-        } else {
-            title = slot_index_ >= 0 ? std::string(lv_tr("Edit Filament"))
-                                     : editor_lane_label(slot_index_);
-        }
+        // The place the spool is in, or the new spool going in.
+        title =
+            editor_.state.is_new ? std::string(lv_tr("New Spool")) : editor_lane_label(slot_index_);
         break;
     }
     snprintf(title_buf_, sizeof(title_buf_), "%s", title.c_str());
@@ -1622,7 +1634,7 @@ void AmsEditOverlay::show_clear_modal() {
 void AmsEditOverlay::handle_clear_cancel() {
     // The button that called this sits in the topmost modal: the confirmation.
     Modal::hide(Modal::get_top(), ModalCloseReason::ButtonPress);
-    if (pending_clear_ && pending_clear_->slot_index == slot_index_ && !completion_fired_) {
+    if (pending_clear_ && pending_clear_->slot_index == slot_index_ && !closed_) {
         EditorEvent dismiss;
         dismiss.kind = EditorEvent::Kind::Dismiss;
         dispatch(dismiss);
@@ -1635,7 +1647,7 @@ void AmsEditOverlay::handle_clear_confirm() {
     // A confirmation left open while the editor closed or moved to another
     // lane answers nothing.
     std::optional<SpoolChange> change = std::exchange(pending_clear_, std::nullopt);
-    if (!change || completion_fired_ || change->slot_index != slot_index_ ||
+    if (!change || closed_ || change->slot_index != slot_index_ ||
         editor_.state.question != EditorQuestion::Remove) {
         spdlog::info("[AmsEditOverlay] Clear confirmation outlived its session; ignored");
         return;
@@ -2786,6 +2798,7 @@ void AmsEditOverlay::move_to_lane(int index) {
     const SlotInfo info = backend->get_slot_info(index);
     spdlog::info("[AmsEditOverlay] Switching from slot {} to slot {}", slot_index_, index);
     slot_index_ = index;
+    place_ = index == kExternalSpoolSlot ? external_place() : lane_place(index);
     start_lane_session(info);
     load_lane_settings();
 #if HELIX_HAS_AMS_DEVICE_EXTRAS
@@ -3176,25 +3189,6 @@ void AmsEditOverlay::set_draft_colors(const std::vector<uint32_t>& picked) {
     form_.set_draft_colors(picked);
     selected_seg_ = std::clamp(selected_seg_, 0, shown_colors() - 1);
     update_summary();
-}
-
-void AmsEditOverlay::commit_result_to_lane(const EditResult& result) {
-    if (!result.saved || result.slot_index < 0) {
-        return;
-    }
-    AmsBackend* backend = AmsState::instance().get_backend();
-    if (!backend) {
-        return;
-    }
-    // The lane as it is before the commit: its unlink arm (clear the server's active
-    // spool) needs the old link.
-    const SlotInfo original = backend->get_slot_info(result.slot_index);
-    const AmsError err = AmsState::instance().commit_slot_edit(
-        result.slot_index, original, result.slot_info, SlotEditOrigin::User);
-    // The editor reports the outcome inline.
-    if (err.success() || err.partially_applied) {
-        offer_edit_follow_up(result.slot_index, original, result.slot_info);
-    }
 }
 
 void AmsEditOverlay::restore_color_draft() {
@@ -3646,30 +3640,13 @@ void AmsEditOverlay::handle_print_label() {
 
 // Save Orchestration
 
-void AmsEditOverlay::fire_completion(bool saved) {
-    if (completion_fired_) {
+void AmsEditOverlay::close_editor() {
+    // A second close (prompt double-tap, a close racing the Save path) must not pop whatever
+    // screen opened after us.
+    if (closed_) {
         return;
     }
-    completion_fired_ = true;
-    spdlog::info("[AmsEditOverlay] fire_completion saved={} slot={} spoolman_id={} material={}",
-                 saved, slot_index_, form_.working.spoolman_id, form_.working.material);
-    if (completion_callback_) {
-        EditResult result;
-        result.saved = saved;
-        result.slot_index = slot_index_;
-        result.slot_info = form_.working;
-        completion_callback_(result);
-    }
-}
-
-void AmsEditOverlay::close_editor(bool saved) {
-    // Guarded like fire_completion: a second close (prompt double-tap, close
-    // callback racing the Save path) must not pop whatever screen opened
-    // after us.
-    if (completion_fired_) {
-        return;
-    }
-    fire_completion(saved);
+    closed_ = true;
     helix::nav::go_back();
 }
 
@@ -3770,7 +3747,7 @@ void AmsEditOverlay::handle_back() {
 
 bool AmsEditOverlay::hold_user_back() {
     // Escape and the system Back are the header's Back: a page closes, a draft asks first.
-    if (completion_fired_ ||
+    if (closed_ ||
         (editor_.state.sub == SubScreen::None && screen(editor_) != EditorScreen::Editing)) {
         return false;
     }
@@ -3782,7 +3759,7 @@ void AmsEditOverlay::ask_discard() {
     const auto answer = [session = session_](EditorEvent::Kind kind) {
         auto& editor = get_ams_edit_overlay();
         // A dialog left open while the editor moved on discards nothing.
-        if (editor.session_ == session && !editor.completion_fired_) {
+        if (editor.session_ == session && !editor.closed_) {
             EditorEvent event;
             event.kind = kind;
             editor.dispatch(event);
@@ -3808,7 +3785,7 @@ void AmsEditOverlay::ask_identity() {
     }
     const auto answer = [session = session_, change = *pending_change_](EditorEvent::Kind kind) {
         auto& editor = get_ams_edit_overlay();
-        if (editor.session_ == session && !editor.completion_fired_ &&
+        if (editor.session_ == session && !editor.closed_ &&
             editor.editor_.state.question == EditorQuestion::DifferentFilament) {
             EditorEvent event;
             event.kind = kind;
@@ -4006,7 +3983,7 @@ void AmsEditOverlay::handle_save() {
     }
     if (lane_changed && !form_.is_dirty()) {
         // Only the lane's settings changed, and they are written: the save holds.
-        close_editor(false);
+        close_editor();
         return;
     }
     form_.stage_selection(loaded_catalog());
@@ -4027,18 +4004,9 @@ SpoolChange AmsEditOverlay::change_from_form(SpoolOp op) const {
     change.lane_label = editor_lane_label(slot_index_);
     change.backend_generation = AmsState::instance().backend_generation();
     change.api = api_;
-    change.read_target = target_.read;
-    if (slot_index_ == kSpoolTargetSlot) {
-        change.commit = target_.commit;
-        change.undo_target = target_.undo;
-    } else {
-        change.commit = [owed = completion_callback_, slot = slot_index_](const SlotInfo& info) {
-            if (owed) {
-                owed(EditResult{true, slot, info});
-            }
-            return true;
-        };
-    }
+    change.read_target = place_.read;
+    change.commit = place_.commit;
+    change.undo_target = place_.undo;
     if (const SpoolInfo* listed = listed_spool(form_.working.spoolman_id)) {
         change.listed = *listed;
     }
@@ -4083,8 +4051,8 @@ void AmsEditOverlay::submit_pending(const EditorEffect& effect) {
     // A spool put in shows its Undo toast; a target that holds nothing (the panel's Add) has no
     // place to name, and the spool shows in its list.
     const SaveKind kind = editor_.state.saving_kind;
-    change->announce = (kind == SaveKind::Save || kind == SaveKind::Pick) &&
-                       (slot_index_ != kSpoolTargetSlot || target_.commit);
+    change->announce =
+        (kind == SaveKind::Save || kind == SaveKind::Pick) && static_cast<bool>(place_.commit);
     std::optional<SpoolInfo> details_before;
     if (!change->details_patch.empty()) {
         details_before = form_.detail_original;
@@ -4092,8 +4060,7 @@ void AmsEditOverlay::submit_pending(const EditorEffect& effect) {
     }
     change->on_settled = [this, token = object_lifetime_.token(), session = session_,
                           details_before](const SpoolSaveReport& report) {
-        return token && session == session_ && !completion_fired_ &&
-               settle_change(report, details_before);
+        return token && session == session_ && !closed_ && settle_change(report, details_before);
     };
     SpoolSaveQueue::instance().submit(std::move(*change));
 }

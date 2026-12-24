@@ -6,6 +6,7 @@
 #include "ui_ams_edit_overlay.h"
 #include "ui_error_reporting.h"
 #include "ui_event_safety.h"
+#include "ui_external_spool_menu.h"
 #include "ui_spool_canvas.h"
 #include "ui_tile_rung.h"
 #include "ui_toast_manager.h"
@@ -200,12 +201,8 @@ void ActiveSpoolWidget::handle_clicked() {
         int current = backend->get_current_slot();
         if (current >= 0) {
             spdlog::info("[ActiveSpoolWidget] Opening AMS slot edit for slot {}", current);
-            SlotInfo slot = backend->get_slot_info(current);
-            helix::ui::get_ams_edit_overlay().show_for_slot(
-                parent_screen_, current, slot, api_,
-                [](const helix::ui::AmsEditOverlay::EditResult& result) {
-                    helix::ui::AmsEditOverlay::commit_result_to_lane(result);
-                });
+            helix::ui::get_ams_edit_overlay().show_for_place(parent_screen_,
+                                                             helix::ui::lane_place(current), api_);
             return;
         }
     }
@@ -216,20 +213,7 @@ void ActiveSpoolWidget::handle_clicked() {
 void ActiveSpoolWidget::open_external_spool_edit() {
     spdlog::info("[ActiveSpoolWidget] Opening external spool editor");
 
-    auto ext = AmsState::instance().get_external_spool_info();
-    SlotInfo initial_info = ext.value_or(SlotInfo{});
-    initial_info.slot_index = -2;
-    initial_info.global_index = -2;
-
-    helix::ui::get_ams_edit_overlay().show_for_slot(
-        parent_screen_, -2, initial_info, api_,
-        [](const helix::ui::AmsEditOverlay::EditResult& result) {
-            if (result.saved) {
-                // Owns the server active-spool sync, the emptiness predicate
-                // and the settings persist/erase.
-                AmsState::instance().commit_external_spool_edit(result.slot_info);
-            }
-        });
+    helix::ui::open_external_spool_editor(parent_screen_);
 }
 
 void ActiveSpoolWidget::clicked_cb(lv_event_t* e) {

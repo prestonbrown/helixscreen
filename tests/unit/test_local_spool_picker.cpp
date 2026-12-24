@@ -57,7 +57,6 @@ struct RegistryEditorFixture : OverlayConsumerCommitFixture {
         auto& overlay = get_ams_edit_overlay();
         if (lv_obj_t* root = overlay.get_root();
             root && NavigationManager::instance().is_panel_in_stack(root)) {
-            AmsEditOverlayViewTestAccess(overlay).drop_completion();
             close_editor_overlay();
         }
         helix::detach_local_spool_links();
@@ -68,10 +67,9 @@ struct RegistryEditorFixture : OverlayConsumerCommitFixture {
     /// Open the editor on lane @p slot at its spool list.
     bool open_picker(int slot) {
         auto& overlay = get_ams_edit_overlay();
-        const bool shown = overlay.show_for_slot(
-            test_screen(), slot, backend->get_slot_info(slot), nullptr,
-            [this](const AmsEditOverlay::EditResult& r) { commit_like_consumer(r); },
-            /*open_on_picker=*/true);
+        const bool shown =
+            overlay.show_for_slot(test_screen(), slot, backend->get_slot_info(slot), nullptr,
+                                  /*open_on_picker=*/true);
         UpdateQueue::instance().drain();
         process_lvgl(10);
         return shown;
@@ -146,9 +144,8 @@ TEST_CASE_METHOD(RegistryEditorFixture,
     const bool archive = GENERATE(false, true);
     CAPTURE(archive);
 
-    REQUIRE(get_ams_edit_overlay().show_for_slot(
-        test_screen(), 2, backend->get_slot_info(2), nullptr,
-        [this](const AmsEditOverlay::EditResult& r) { commit_like_consumer(r); }));
+    REQUIRE(
+        get_ams_edit_overlay().show_for_slot(test_screen(), 2, backend->get_slot_info(2), nullptr));
     settle();
     AmsEditOverlayViewTestAccess access(get_ams_edit_overlay());
     access.click("btn_clear_spool");
@@ -297,8 +294,7 @@ struct LocalLaneEditor : RegistryEditorFixture {
     }
     bool open_editor() {
         const bool shown = get_ams_edit_overlay().show_for_slot(
-            test_screen(), lane, backend->get_slot_info(lane), nullptr,
-            [this](const AmsEditOverlay::EditResult& r) { commit_like_consumer(r); });
+            test_screen(), lane, backend->get_slot_info(lane), nullptr);
         settle();
         return shown;
     }
