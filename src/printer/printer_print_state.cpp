@@ -1174,10 +1174,15 @@ void PrinterPrintState::publish_lifecycle_state() {
     // leave out.
     if (current == static_cast<int>(PrintState::Preparing) &&
         derived == static_cast<int>(PrintState::Printing)) {
+        eta_prep_end_ = {};
         eta_prep_end_.clock_s = lv_subject_get_int(&print_duration_);
-        eta_prep_end_.file_fraction = file_progress_fraction_;
+        // An M73 percent may have stood since before the preparation, so with
+        // M73 active the next one marks the progress.
+        if (!slicer_progress_active_) {
+            eta_prep_end_.fraction = file_progress_fraction_;
+        }
         spdlog::debug("[PrinterPrintState] Preparation ended at print_duration={}s, file {:.4f}",
-                      eta_prep_end_.clock_s, eta_prep_end_.file_fraction);
+                      eta_prep_end_.clock_s, file_progress_fraction_);
     }
 
     if (current != derived) {

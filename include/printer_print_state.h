@@ -95,6 +95,7 @@ class PrinterPrintState {
         slicer_progress_ = 0.0;
         slicer_progress_active_ = false;
         file_progress_fraction_ = -1.0;
+        reported_file_progress_ = -1.0;
         eta_estimator_.reset();
         eta_prep_end_ = {};
         sdcard_active_ = false;
@@ -1393,6 +1394,7 @@ class PrinterPrintState {
     /// The remaining-time inputs as this print's subjects stand now.
     [[nodiscard]] PrintEtaInputs eta_inputs();
     void apply_display_status(const nlohmann::json& status, bool whole_objects);
+    void note_display_progress(double progress);
     void apply_extruder_filament_used(const nlohmann::json& status);
     void cache_gcode_z(const nlohmann::json& status);
     void apply_virtual_sdcard(const nlohmann::json& status, InfoLayerFields from_info);
@@ -1591,12 +1593,15 @@ class PrinterPrintState {
     // Share of the job's work in excluded objects, fed to eta_estimator_.
     double excluded_work_share_ = 0.0;
 
-    // print_duration and the file's byte position where this job's preparation
-    // handed over to printing, fed to eta_estimator_. Unset until that edge is
-    // seen in this job, so a reconnect mid-print takes nothing out of the rate.
+    // print_duration and progress where this job's preparation handed over to
+    // printing, fed to eta_estimator_. Unset until that edge is seen in this
+    // job, so a reconnect mid-print takes nothing out of the rate. Progress is
+    // the byte position until the first M73 percent after the edge moves both
+    // onto the slicer's scale.
     struct EtaPrepEnd {
         int clock_s = 0;
-        double file_fraction = -1.0;
+        double fraction = -1.0;
+        bool on_slicer_scale = false;
     };
     EtaPrepEnd eta_prep_end_;
 
@@ -1675,11 +1680,15 @@ class PrinterPrintState {
 
     // Slicer progress from display_status (M73 gcode command)
     // When active, preferred over virtual_sdcard file-position progress
-    double slicer_progress_ = 0.0;        // Raw 0.0-1.0 from display_status
-    bool slicer_progress_active_ = false; // True once non-zero value seen during print
+    double slicer_progress_ = 0.0;        // Last M73 value of this print, 0.0-1.0
+    bool slicer_progress_active_ = false; // True once non-zero M73 seen during print
     // virtual_sdcard.progress at full resolution (0.0-1.0), -1 until one arrives
     // for this print. Feeds the ETA, which a whole percent makes jump.
     double file_progress_fraction_ = -1.0;
+    // virtual_sdcard.progress as last sent, -1 until one arrives. Kept through a
+    // pause and across prints, where file_progress_fraction_ is not: Moonraker
+    // does not resend a position that stood still.
+    double reported_file_progress_ = -1.0;
 
     // Display message from Klipper (M117 gcode / display_status.message)
     helix::Subject display_message_{};         // String subject for UI binding
