@@ -530,6 +530,7 @@ translations:
   Another extruder found. Is it a tool?: 다른 익스트루더가 감지되었습니다. 툴헤드인가요?
   Another filament is already in the toolhead, so the Box will not feed {}.: 다른 필라멘트가 이미 툴헤드에 있어 Box가 {}을(를) 공급하지 않습니다.
   Another filament operation is heating the nozzle.: 다른 필라멘트 작업에서 노즐을 가열하고 있습니다.
+  Another lane is loaded. Feed in steps of 20 mm or less.: "다른 레인이 로드되어 있습니다. 20 mm 이하 단계로 공급하세요."
   Another print is in progress.: 다른 출력이 진행 중입니다.
   Another tool was selected.: '다른 툴이 선택되었습니다.'
   Another toolhead is active: 다른 툴헤드가 활성화되어 있습니다
@@ -1473,6 +1474,8 @@ translations:
   "Load and unload": '로드 및 언로드'
   ? Load or unload in shorter steps, or raise max_extrude_only_distance in the extruder section. Check that the slicer and the start G-code agree on relative or absolute extrusion.
   : '더 짧은 단위로 로드 또는 언로드하거나 extruder 섹션의 max_extrude_only_distance 값을 높이세요. 슬라이서와 시작 G-code의 상대/절대 압출 설정이 일치하는지 확인하세요.'
+  'Load sensor: clear': "로드 센서: 감지 안 됨"
+  'Load sensor: filament': "로드 센서: 필라멘트 감지"
   Load stopped: '로드 중지됨'
   "Load, unload, purge, and extrude filament": '필라멘트 로드, 언로드, 퍼지 및 압출'
   Load {}: '{} 로드'
@@ -1864,6 +1867,7 @@ translations:
   Emergency stop pressed: '비상 정지 눌림'
   Empty: '비어 있음'
   Empty slots disable the associated functionality: '빈 슬롯은 해당 기능을 비활성화합니다'
+  'Empty: feed filament to load': "비어 있음: 로드하려면 필라멘트를 공급하세요"
   'Empty: insert filament to load': '비어 있음: 로드하려면 필라멘트를 넣으세요'
   Enable: '활성화'
   Enable Brush Wipe: '브러시 닦기 활성화'
@@ -2203,6 +2207,7 @@ translations:
   'Features: ': '기능: '
   Feed: '공급'
   Feed Assist: '공급 보조'
+  Feed Filament: "필라멘트 공급"
   Feed assist and bypass macros: '공급 보조 및 바이패스 매크로'
   Feed assist and debug tools: '공급 보조 및 디버그 도구'
   Feed failed: '공급 실패'
@@ -4513,6 +4518,7 @@ translations:
   Push the cleaning filament into the extruder until it stops, then tap Extrude.: '클리닝 필라멘트가 멈출 때까지 익스트루더 안으로 밀어 넣은 후 압출을 누르세요.'
   Push the filament into the extruder until it stops. It is gripped automatically, or tap Extrude.: '필라멘트가 멈출 때까지 익스트루더 안으로 밀어 넣으세요. 자동으로 물리거나 압출을 눌러 공급할 수 있습니다.'
   Push the filament into the head until the extruder grabs it, then try again.: '익스트루더가 필라멘트를 물릴 때까지 헤드 안으로 밀어 넣은 후 다시 시도하세요.'
+  Push the filament into the lane, then feed until the load sensor reads it.: "필라멘트를 레인에 밀어 넣은 다음 로드 센서가 감지할 때까지 공급하세요."
   ? Push the filament into {} until the feeder grabs it, cut its end clean and check that the slot's sensor is not stuck, then try again.
   : '피더가 물릴 때까지 {}에 필라멘트를 밀어 넣고 끝부분을 깔끔하게 자른 뒤 슬롯 센서가 고착되지 않았는지 확인하고 다시 시도하세요.'
   'Put it in:': '넣을 위치:'
@@ -5739,6 +5745,7 @@ translations:
   That turn didn't register yet. Tighten {0} one more full turn.: '조절량이 아직 감지되지 않았습니다. {0}을(를) 한 바퀴 더 조이세요.'
   That was a big change. Measure again to check it.: '변화가 큽니다. 다시 측정하여 확인하세요.'
   That was a big change. Run it again to check it.: '변화가 큽니다. 다시 실행하여 확인하세요.'
+  That would pass the 600 mm feed limit. Retract, or use a shorter step.: "이 단계는 공급 한도 600 mm를 초과합니다. 리트랙트하거나 더 짧은 단계를 선택하세요."
   The ACE pushes the loaded filament along with the extruder. The driver turns Feed Assist on after a load: 'ACE가 익스트루더와 함께 로드된 필라멘트를 밀어줍니다. 로드 완료 후 드라이버가 공급 보조(Feed Assist)를 켭니다'
   The ACE state can't be read.: 'ACE 상태를 읽을 수 없습니다.'
   ? 'The BLTouch pin did not report the state the firmware expected: a bent or stuck pin, a self-test fault (blinking red), loose wiring, or a clone that needs its touch-mode options.'
@@ -5977,6 +5984,7 @@ translations:
   : '베드 로드셀에서 {1} g이 측정되었습니다: 노즐이 출력물과 충돌했거나 파트가 떨어졌습니다. 출력 중에는 펌웨어가 프린터를 정지시킵니다.'
   The load cell would not zero: '로드셀 영점 조정이 완료되지 않았습니다'
   The load failed without a more specific reason.: '상세 사유 없이 로드에 실패했습니다.'
+  The load sensor reads the filament. Load it, or retract to back it out.: "로드 센서가 필라멘트를 감지했습니다. 로드하거나 리트랙트하여 빼내세요."
   The loaded slot is not known yet: '현재 로드된 슬롯이 아직 확인되지 않았습니다'
   ? The loaded spool is {}, but this file was sliced for {}. Filled filament runs at a lower flow rate and needs a hardened nozzle.
   : '현재 로드된 스풀은 {0}이지만 이 파일은 {1}용으로 슬라이싱되었습니다. 충진재 함유(Filled) 필라멘트는 유량을 낮춰야 하며 경화 노즐이 필요합니다.'

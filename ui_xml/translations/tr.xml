@@ -497,6 +497,7 @@
   <translation tag="Another extruder found. Is it a tool?" tr="Başka bir ekstrüder bulundu. Bu bir baskı kafası mı?"/>
   <translation tag="Another filament is already in the toolhead, so the Box will not feed {}." tr="Baskı kafasında başka bir filament bulunduğundan Box, {} filamentini beslemeyecek."/>
   <translation tag="Another filament operation is heating the nozzle." tr="Başka bir filament işlemi nozulu ısıtıyor."/>
+  <translation tag="Another lane is loaded. Feed in steps of 20 mm or less." tr="Başka bir kanal yüklü. En fazla 20 mm&apos;lik adımlarla besleyin."/>
   <translation tag="Another print is in progress." tr="Başka bir baskı devam ediyor."/>
   <translation tag="Another tool was selected." tr="Başka bir takım seçildi."/>
   <translation tag="Another toolhead is active" tr="Başka bir baskı kafası etkin"/>
@@ -1766,6 +1767,7 @@
   <translation tag="Emergency stop pressed" tr="Acil durdurmaya basıldı"/>
   <translation tag="Empty" tr="Boş"/>
   <translation tag="Empty slots disable the associated functionality" tr="Boş yuvalar ilgili işlevi devre dışı bırakır"/>
+  <translation tag="Empty: feed filament to load" tr="Boş: yüklemek için filamenti besleyin"/>
   <translation tag="Empty: insert filament to load" tr="Boş: yüklemek için filament takın"/>
   <translation tag="Enable" tr="Etkinleştir"/>
   <translation tag="Enable Brush Wipe" tr="Fırçayla Silmeyi Etkinleştir"/>
@@ -2104,6 +2106,7 @@
   <translation tag="Features: " tr="Özellikler: "/>
   <translation tag="Feed" tr="Besle"/>
   <translation tag="Feed Assist" tr="Besleme Desteği"/>
+  <translation tag="Feed Filament" tr="Filamenti besle"/>
   <translation tag="Feed assist and bypass macros" tr="Destekli besleme ve harici besleme makroları"/>
   <translation tag="Feed assist and debug tools" tr="Besleme desteği ve hata ayıklama araçları"/>
   <translation tag="Feed failed" tr="Besleme başarısız"/>
@@ -3123,6 +3126,8 @@
   <translation tag="Load not sent: the printer reported an error while it waited" tr="Yükleme gönderilmedi: yazıcı beklerken bir hata bildirdi"/>
   <translation tag="Load or unload filament." tr="Filament yükleyin veya boşaltın."/>
   <translation tag="Load or unload in shorter steps, or raise max_extrude_only_distance in the extruder section. Check that the slicer and the start G-code agree on relative or absolute extrusion." tr="Filamenti daha kısa adımlarla yükleyip boşaltın veya ekstrüder bölümündeki max_extrude_only_distance değerini yükseltin. Dilimleyiciyle başlangıç G-code komutlarının bağıl/mutlak ekstrüzyon ayarlarının uyumlu olduğunu kontrol edin."/>
+  <translation tag="Load sensor: clear" tr="Yükleme sensörü: boş"/>
+  <translation tag="Load sensor: filament" tr="Yükleme sensörü: filament"/>
   <translation tag="Load stopped" tr="Yükleme durdu"/>
   <translation tag="Load the head again. If it fails again, unload it, cut the filament end square and load it once more." tr="Baskı kafasına yeniden filament yükleyin. Tekrar başarısız olursa filamenti çıkarın, ucunu düz kesin ve yeniden yükleyin."/>
   <translation tag="Load the lane to the nozzle" tr="Kanaldaki filamenti nozzle&apos;a kadar yükleyin"/>
@@ -4400,6 +4405,7 @@
   <translation tag="Push the cleaning filament into the extruder until it stops, then tap Extrude." tr="Temizleme filamentini durana kadar ekstrüdere itin, ardından Ekstrüde Et seçeneğine dokunun."/>
   <translation tag="Push the filament into the extruder until it stops. It is gripped automatically, or tap Extrude." tr="Filamenti durana kadar ekstrüdere itin. Otomatik olarak kavranır; gerekirse Ekstrüde Et seçeneğine dokunun."/>
   <translation tag="Push the filament into the head until the extruder grabs it, then try again." tr="Filamenti ekstrüder kavrayana kadar baskı kafasına itin, ardından yeniden deneyin."/>
+  <translation tag="Push the filament into the lane, then feed until the load sensor reads it." tr="Filamenti kanala itin, ardından yükleme sensörü algılayana kadar besleyin."/>
   <translation tag="Push the filament into {} until the feeder grabs it, cut its end clean and check that the slot&apos;s sensor is not stuck, then try again." tr="Filamenti {} içine, besleyici kavrayana kadar itin; ucunu düzgün kesin, yuva sensörünün takılı kalmadığını kontrol edin ve yeniden deneyin."/>
   <translation tag="Put it in:" tr="Şuraya tak:"/>
   <translation tag="Put the build plate back on the bed." tr="Baskı plakasını tablaya geri yerleştirin."/>
@@ -5617,6 +5623,7 @@
   <translation tag="That turn didn&apos;t register yet. Tighten {0} one more full turn." tr="Bu çevirme hareketi henüz algılanmadı. {0} gergisini bir tam tur daha sıkın."/>
   <translation tag="That was a big change. Measure again to check it." tr="Bu büyük bir değişiklikti. Kontrol için yeniden ölçün."/>
   <translation tag="That was a big change. Run it again to check it." tr="Bu büyük bir değişiklikti. Kontrol için yeniden çalıştırın."/>
+  <translation tag="That would pass the 600 mm feed limit. Retract, or use a shorter step." tr="Bu, 600 mm besleme sınırını aşar. Geri çekin veya daha kısa bir adım seçin."/>
   <translation tag="The ACE pushes the loaded filament along with the extruder. The driver turns Feed Assist on after a load" tr="ACE, yüklü filamenti ekstrüderle birlikte iter. Sürücü, yükleme sonrasında Besleme Desteğini açar."/>
   <translation tag="The ACE state can&apos;t be read." tr="ACE durumu okunamıyor."/>
   <translation tag="The BLTouch pin did not report the state the firmware expected: a bent or stuck pin, a self-test fault (blinking red), loose wiring, or a clone that needs its touch-mode options." tr="BLTouch pimi, yazılımın beklediği durumu bildirmedi. Pim eğilmiş veya sıkışmış olabilir; kırmızı yanıp sönen öz test hatası, gevşek kablo ya da dokunma modu ayarı gerektiren uyumlu bir sensör olabilir."/>
@@ -5833,6 +5840,7 @@
   <translation tag="The load cell read {1} g on the bed: the nozzle hit the print or a part came loose. During a print the firmware stops the printer." tr="Yük hücresi tablaya uygulanan kuvveti {1} g olarak ölçtü: nozul baskıya çarpmış veya bir parça gevşemiş olabilir. Baskı sırasında güvenlik için yazılım yazıcıyı durdurur."/>
   <translation tag="The load cell would not zero" tr="Yük hücresi sıfırlanamadı"/>
   <translation tag="The load failed without a more specific reason." tr="Yükleme, ayrıntılı neden bildirilmeden başarısız oldu."/>
+  <translation tag="The load sensor reads the filament. Load it, or retract to back it out." tr="Yükleme sensörü filamenti algıladı. Yükleyin veya çıkarmak için geri çekin."/>
   <translation tag="The loaded slot is not known yet" tr="Yüklü yuva henüz belirlenemedi"/>
   <translation tag="The loaded spool is {}, but this file was sliced for {}. Filled filament runs at a lower flow rate and needs a hardened nozzle." tr="Yüklü makara {}, ancak dosya {} için dilimlenmiş. Katkılı filament daha düşük akış hızı gerektirir ve sertleştirilmiş nozul kullanılmalıdır."/>
   <translation tag="The lowest strip you can pick: the one before you backed off." tr="Seçebileceğiniz en alçak şerit: geri çekilmeden önceki şerit."/>

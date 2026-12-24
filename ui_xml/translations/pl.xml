@@ -542,6 +542,7 @@
   <translation tag="Another extruder found. Is it a tool?" pl="Znaleziono kolejny ekstruder. Czy to narzędzie?"/>
   <translation tag="Another filament is already in the toolhead, so the Box will not feed {}." pl="W głowicy jest już inny filament, więc Box nie poda {}."/>
   <translation tag="Another filament operation is heating the nozzle." pl="Inna operacja na filamencie grzeje dyszę."/>
+  <translation tag="Another lane is loaded. Feed in steps of 20 mm or less." pl="Inny tor jest załadowany. Podawaj krokami do 20 mm."/>
   <translation tag="Another print is in progress." pl="Trwa inny druk."/>
   <translation tag="Another tool was selected." pl="Wybrano inne narzędzie."/>
   <translation tag="Another toolhead is active" pl="Aktywna jest inna głowica"/>
@@ -1823,6 +1824,7 @@
   <translation tag="Emergency stop pressed" pl="Naciśnięto zatrzymanie awaryjne"/>
   <translation tag="Empty" pl="Pusty"/>
   <translation tag="Empty slots disable the associated functionality" pl="Puste sloty wyłączają powiązaną funkcję"/>
+  <translation tag="Empty: feed filament to load" pl="Pusto: podaj filament, aby załadować"/>
   <translation tag="Empty: insert filament to load" pl="Pusto: włóż filament, aby załadować"/>
   <translation tag="Enable" pl="Włącz"/>
   <translation tag="Enable Brush Wipe" pl="Włącz wycieranie szczotką"/>
@@ -2161,6 +2163,7 @@
   <translation tag="Features: " pl="Funkcje: "/>
   <translation tag="Feed" pl="Podaj"/>
   <translation tag="Feed Assist" pl="Wspomaganie podawania"/>
+  <translation tag="Feed Filament" pl="Podaj filament"/>
   <translation tag="Feed assist and bypass macros" pl="Makra wspomagania podawania i obejścia"/>
   <translation tag="Feed assist and debug tools" pl="Wspomaganie podawania i narzędzia diagnostyczne"/>
   <translation tag="Feed failed" pl="Podawanie nieudane"/>
@@ -3183,6 +3186,8 @@
   <translation tag="Load not sent: the printer reported an error while it waited" pl="Ładowanie nie zostało wysłane: drukarka zgłosiła błąd podczas oczekiwania"/>
   <translation tag="Load or unload filament." pl="Załaduj lub rozładuj filament."/>
   <translation tag="Load or unload in shorter steps, or raise max_extrude_only_distance in the extruder section. Check that the slicer and the start G-code agree on relative or absolute extrusion." pl="Ładuj lub rozładowuj krótszymi krokami albo zwiększ max_extrude_only_distance w sekcji ekstrudera. Sprawdź, czy slicer i początkowy G-code zgadzają się co do ekstruzji względnej lub bezwzględnej."/>
+  <translation tag="Load sensor: clear" pl="Czujnik ładowania: wolny"/>
+  <translation tag="Load sensor: filament" pl="Czujnik ładowania: filament"/>
   <translation tag="Load stopped" pl="Ładowanie zatrzymane"/>
   <translation tag="Load the head again. If it fails again, unload it, cut the filament end square and load it once more." pl="Załaduj głowicę ponownie. Jeśli znów się nie uda, rozładuj ją, utnij koniec filamentu prosto i załaduj jeszcze raz."/>
   <translation tag="Load the lane to the nozzle" pl="Załadować tor do dyszy"/>
@@ -4472,6 +4477,7 @@
   <translation tag="Push the cleaning filament into the extruder until it stops, then tap Extrude." pl="Wsuń filament czyszczący do ekstrudera do oporu, potem dotknij Wytłocz."/>
   <translation tag="Push the filament into the extruder until it stops. It is gripped automatically, or tap Extrude." pl="Wsuń filament do ekstrudera do oporu. Zostanie chwycony automatycznie albo dotknij Wytłocz."/>
   <translation tag="Push the filament into the head until the extruder grabs it, then try again." pl="Wsuń filament do głowicy, aż ekstruder go chwyci, potem spróbuj ponownie."/>
+  <translation tag="Push the filament into the lane, then feed until the load sensor reads it." pl="Wsuń filament do toru, a potem podawaj, aż czujnik ładowania go wykryje."/>
   <translation tag="Push the filament into {} until the feeder grabs it, cut its end clean and check that the slot&apos;s sensor is not stuck, then try again." pl="Wsuń filament do {}, aż podajnik go chwyci, utnij koniec równo i sprawdź, czy czujnik slotu się nie zaciął, potem spróbuj ponownie."/>
   <translation tag="Put it in:" pl="Włóż do:"/>
   <translation tag="Put the build plate back on the bed." pl="Załóż z powrotem płytę roboczą na stół."/>
@@ -5689,6 +5695,7 @@
   <translation tag="That turn didn&apos;t register yet. Tighten {0} one more full turn." pl="Ten obrót jeszcze nie został wykryty. Dokręć {0} o jeszcze jeden pełny obrót."/>
   <translation tag="That was a big change. Measure again to check it." pl="To duża zmiana. Zmierz ponownie, aby ją sprawdzić."/>
   <translation tag="That was a big change. Run it again to check it." pl="To duża zmiana. Powtórz, aby ją sprawdzić."/>
+  <translation tag="That would pass the 600 mm feed limit. Retract, or use a shorter step." pl="To przekroczyłoby limit podawania 600 mm. Cofnij lub wybierz krótszy krok."/>
   <translation tag="The ACE pushes the loaded filament along with the extruder. The driver turns Feed Assist on after a load" pl="ACE pcha załadowany filament razem z ekstruderem. Sterownik włącza Feed Assist po załadowaniu"/>
   <translation tag="The ACE state can&apos;t be read." pl="Nie można odczytać stanu ACE."/>
   <translation tag="The BLTouch pin did not report the state the firmware expected: a bent or stuck pin, a self-test fault (blinking red), loose wiring, or a clone that needs its touch-mode options." pl="Pin BLTouch nie zgłosił stanu oczekiwanego przez firmware: wygięty lub zablokowany pin, błąd autotestu (miga na czerwono), luźne okablowanie albo klon wymagający opcji trybu touch."/>
@@ -5905,6 +5912,7 @@
   <translation tag="The load cell read {1} g on the bed: the nozzle hit the print or a part came loose. During a print the firmware stops the printer." pl="Czujnik nacisku odczytał {1} g na stole: dysza uderzyła w wydruk albo część się oderwała. Podczas druku firmware zatrzymuje drukarkę."/>
   <translation tag="The load cell would not zero" pl="Nie udało się wyzerować czujnika nacisku"/>
   <translation tag="The load failed without a more specific reason." pl="Ładowanie nie powiodło się bez bliższej przyczyny."/>
+  <translation tag="The load sensor reads the filament. Load it, or retract to back it out." pl="Czujnik ładowania wykrył filament. Załaduj go albo cofnij, aby go wyjąć."/>
   <translation tag="The loaded slot is not known yet" pl="Załadowany slot nie jest jeszcze znany"/>
   <translation tag="The loaded spool is {}, but this file was sliced for {}. Filled filament runs at a lower flow rate and needs a hardened nozzle." pl="Załadowana szpula to {}, a plik pokrojono dla {}. Filament z wypełniaczem drukuje się z mniejszym przepływem i wymaga utwardzonej dyszy."/>
   <translation tag="The lowest strip you can pick: the one before you backed off." pl="Najniższy pasek, który możesz wybrać: ten przed wycofaniem."/>

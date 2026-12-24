@@ -497,6 +497,7 @@
   <translation tag="Another extruder found. Is it a tool?" zh="发现另一个挤出机。它是工具吗？"/>
   <translation tag="Another filament is already in the toolhead, so the Box will not feed {}." zh="工具头内已有其他耗材，料盒不会送入 {}。"/>
   <translation tag="Another filament operation is heating the nozzle." zh="其他耗材操作正在加热喷嘴。"/>
+  <translation tag="Another lane is loaded. Feed in steps of 20 mm or less." zh="另一条耗材通道已加载。请以 20 mm 或更小的步长送料。"/>
   <translation tag="Another print is in progress." zh="另一个打印正在进行。"/>
   <translation tag="Another tool was selected." zh="已选择其他工具。"/>
   <translation tag="Another toolhead is active" zh="另一个工具头正在使用"/>
@@ -1766,6 +1767,7 @@
   <translation tag="Emergency stop pressed" zh="已按下紧急停止"/>
   <translation tag="Empty" zh="空"/>
   <translation tag="Empty slots disable the associated functionality" zh="空槽位将禁用相关功能"/>
+  <translation tag="Empty: feed filament to load" zh="空：送入耗材以加载"/>
   <translation tag="Empty: insert filament to load" zh="空：插入耗材以加载"/>
   <translation tag="Enable" zh="启用"/>
   <translation tag="Enable Brush Wipe" zh="启用刷子擦拭"/>
@@ -2104,6 +2106,7 @@
   <translation tag="Features: " zh="特性: "/>
   <translation tag="Feed" zh="送料"/>
   <translation tag="Feed Assist" zh="送料辅助"/>
+  <translation tag="Feed Filament" zh="送入耗材"/>
   <translation tag="Feed assist and bypass macros" zh="送料辅助与旁路宏"/>
   <translation tag="Feed assist and debug tools" zh="送料辅助与调试工具"/>
   <translation tag="Feed failed" zh="送料失败"/>
@@ -3123,6 +3126,8 @@
   <translation tag="Load not sent: the printer reported an error while it waited" zh="未发送进料：等待期间打印机报告了错误"/>
   <translation tag="Load or unload filament." zh="装载或卸载耗材。"/>
   <translation tag="Load or unload in shorter steps, or raise max_extrude_only_distance in the extruder section. Check that the slicer and the start G-code agree on relative or absolute extrusion." zh="请分多次短距离加载或卸载，或调高挤出机段中的 max_extrude_only_distance。请检查切片软件与起始 G-code 在相对/绝对挤出上是否一致。"/>
+  <translation tag="Load sensor: clear" zh="加载传感器：未检测到"/>
+  <translation tag="Load sensor: filament" zh="加载传感器：检测到耗材"/>
   <translation tag="Load stopped" zh="装载已停止"/>
   <translation tag="Load the head again. If it fails again, unload it, cut the filament end square and load it once more." zh="请重新装载该工具头。如再次失败，请卸载，将耗材端部剪平后再装载一次。"/>
   <translation tag="Load the lane to the nozzle" zh="将耗材通道加载到喷嘴"/>
@@ -4400,6 +4405,7 @@
   <translation tag="Push the cleaning filament into the extruder until it stops, then tap Extrude." zh="将清洁耗材推入挤出机直到推不动,然后点击挤出。"/>
   <translation tag="Push the filament into the extruder until it stops. It is gripped automatically, or tap Extrude." zh="将耗材推入挤出机直到推不动为止。挤出机会自动咬入，或点击“挤出”。"/>
   <translation tag="Push the filament into the head until the extruder grabs it, then try again." zh="请将耗材推入工具头直到挤出机咬住，然后重试。"/>
+  <translation tag="Push the filament into the lane, then feed until the load sensor reads it." zh="将耗材推入耗材通道，然后送料，直到加载传感器检测到。"/>
   <translation tag="Push the filament into {} until the feeder grabs it, cut its end clean and check that the slot&apos;s sensor is not stuck, then try again." zh="请将耗材推入 {} 直到送料器夹住它，将末端剪平，并检查槽位传感器没有卡住，然后重试。"/>
   <translation tag="Put it in:" zh="放入："/>
   <translation tag="Put the build plate back on the bed." zh="请将打印板放回热床。"/>
@@ -5617,6 +5623,7 @@
   <translation tag="That turn didn&apos;t register yet. Tighten {0} one more full turn." zh="这次转动还没有体现出来。请将 {0} 再拉紧一整圈。"/>
   <translation tag="That was a big change. Measure again to check it." zh="改动较大。请重新测量以确认。"/>
   <translation tag="That was a big change. Run it again to check it." zh="改动较大。请重新运行以确认。"/>
+  <translation tag="That would pass the 600 mm feed limit. Retract, or use a shorter step." zh="这会超过 600 mm 的送料上限。请回抽，或选择更短的步长。"/>
   <translation tag="The ACE pushes the loaded filament along with the extruder. The driver turns Feed Assist on after a load" zh="ACE 与挤出机一起推送已加载的耗材。驱动程序会在加载后开启送料辅助"/>
   <translation tag="The ACE state can&apos;t be read." zh="无法读取 ACE 状态。"/>
   <translation tag="The BLTouch pin did not report the state the firmware expected: a bent or stuck pin, a self-test fault (blinking red), loose wiring, or a clone that needs its touch-mode options." zh="BLTouch 探针销未报告固件预期的状态：探针销弯曲或卡住、自检故障（红灯闪烁）、接线松动，或仿制品需要设置触摸模式选项。"/>
@@ -5833,6 +5840,7 @@
   <translation tag="The load cell read {1} g on the bed: the nozzle hit the print or a part came loose. During a print the firmware stops the printer." zh="称重传感器在热床上读数为 {1} g：喷嘴撞到打印件或零件松脱。打印过程中固件会停止打印机。"/>
   <translation tag="The load cell would not zero" zh="称重传感器无法归零"/>
   <translation tag="The load failed without a more specific reason." zh="装载失败，无更具体的原因。"/>
+  <translation tag="The load sensor reads the filament. Load it, or retract to back it out." zh="加载传感器检测到耗材。请加载，或回抽将其取出。"/>
   <translation tag="The loaded slot is not known yet" zh="已加载的槽位尚未报告"/>
   <translation tag="The loaded spool is {}, but this file was sliced for {}. Filled filament runs at a lower flow rate and needs a hardened nozzle." zh="当前装载的料盘是 {}，但此文件为 {} 切片。填充耗材需要以更低的流量运行，且需要硬化喷嘴。"/>
   <translation tag="The lowest strip you can pick: the one before you backed off." zh="可选的最低一条：后退之前的那一条。"/>

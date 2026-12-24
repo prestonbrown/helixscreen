@@ -535,6 +535,7 @@ translations:
   Another extruder found. Is it a tool?: Another extruder found. Is it a tool?
   Another filament is already in the toolhead, so the Box will not feed {}.: Another filament is already in the toolhead, so the Box will not feed {}.
   Another filament operation is heating the nozzle.: Another filament operation is heating the nozzle.
+  Another lane is loaded. Feed in steps of 20 mm or less.: Another lane is loaded. Feed in steps of 20 mm or less.
   Another print is in progress.: Another print is in progress.
   Another tool was selected.: Another tool was selected.
   Another toolhead is active: Another toolhead is active
@@ -1478,6 +1479,8 @@ translations:
   "Load and unload": "Load and unload"
   ? Load or unload in shorter steps, or raise max_extrude_only_distance in the extruder section. Check that the slicer and the start G-code agree on relative or absolute extrusion.
   : Load or unload in shorter steps, or raise max_extrude_only_distance in the extruder section. Check that the slicer and the start G-code agree on relative or absolute extrusion.
+  'Load sensor: clear': 'Load sensor: clear'
+  'Load sensor: filament': 'Load sensor: filament'
   Load stopped: Load stopped
   "Load, unload, purge, and extrude filament": "Load, unload, purge, and extrude filament"
   Load {}: Load {}
@@ -1869,6 +1872,7 @@ translations:
   Emergency stop pressed: Emergency stop pressed
   Empty: Empty
   Empty slots disable the associated functionality: Empty slots disable the associated functionality
+  'Empty: feed filament to load': 'Empty: feed filament to load'
   'Empty: insert filament to load': 'Empty: insert filament to load'
   Enable: Enable
   Enable Brush Wipe: Enable Brush Wipe
@@ -2208,6 +2212,7 @@ translations:
   'Features: ': 'Features: '
   Feed: Feed
   Feed Assist: Feed Assist
+  Feed Filament: Feed Filament
   Feed assist and bypass macros: Feed assist and bypass macros
   Feed assist and debug tools: Feed assist and debug tools
   Feed failed: Feed failed
@@ -4516,6 +4521,7 @@ translations:
   Push the cleaning filament into the extruder until it stops, then tap Extrude.: Push the cleaning filament into the extruder until it stops, then tap Extrude.
   Push the filament into the extruder until it stops. It is gripped automatically, or tap Extrude.: Push the filament into the extruder until it stops. It is gripped automatically, or tap Extrude.
   Push the filament into the head until the extruder grabs it, then try again.: Push the filament into the head until the extruder grabs it, then try again.
+  Push the filament into the lane, then feed until the load sensor reads it.: Push the filament into the lane, then feed until the load sensor reads it.
   ? Push the filament into {} until the feeder grabs it, cut its end clean and check that the slot's sensor is not stuck, then try again.
   : Push the filament into {} until the feeder grabs it, cut its end clean and check that the slot's sensor is not stuck, then try again.
   'Put it in:': 'Put it in:'
@@ -5741,6 +5747,7 @@ translations:
   That turn didn't register yet. Tighten {0} one more full turn.: That turn didn't register yet. Tighten {0} one more full turn.
   That was a big change. Measure again to check it.: That was a big change. Measure again to check it.
   That was a big change. Run it again to check it.: That was a big change. Run it again to check it.
+  That would pass the 600 mm feed limit. Retract, or use a shorter step.: That would pass the 600 mm feed limit. Retract, or use a shorter step.
   The ACE pushes the loaded filament along with the extruder. The driver turns Feed Assist on after a load: The ACE pushes the loaded filament along with the extruder. The driver turns Feed Assist on after a load
   The ACE state can't be read.: The ACE state can't be read.
   ? 'The BLTouch pin did not report the state the firmware expected: a bent or stuck pin, a self-test fault (blinking red), loose wiring, or a clone that needs its touch-mode options.'
@@ -5978,6 +5985,7 @@ translations:
   : 'The load cell read {1} g on the bed: the nozzle hit the print or a part came loose. During a print the firmware stops the printer.'
   The load cell would not zero: The load cell would not zero
   The load failed without a more specific reason.: The load failed without a more specific reason.
+  The load sensor reads the filament. Load it, or retract to back it out.: The load sensor reads the filament. Load it, or retract to back it out.
   The loaded slot is not known yet: The loaded slot is not known yet
   ? The loaded spool is {}, but this file was sliced for {}. Filled filament runs at a lower flow rate and needs a hardened nozzle.
   : The loaded spool is {}, but this file was sliced for {}. Filled filament runs at a lower flow rate and needs a hardened nozzle.

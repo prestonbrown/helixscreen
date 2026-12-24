@@ -533,6 +533,7 @@ translations:
   "Another extruder found. Is it a tool?": "Başka bir ekstrüder bulundu. Bu bir baskı kafası mı?"
   "Another filament is already in the toolhead, so the Box will not feed {}.": "Baskı kafasında başka bir filament bulunduğundan Box, {} filamentini beslemeyecek."
   "Another filament operation is heating the nozzle.": "Başka bir filament işlemi nozulu ısıtıyor."
+  Another lane is loaded. Feed in steps of 20 mm or less.: "Başka bir kanal yüklü. En fazla 20 mm'lik adımlarla besleyin."
   "Another print is in progress.": "Başka bir baskı devam ediyor."
   Another tool was selected.: 'Başka bir takım seçildi.'
   "Another toolhead is active": "Başka bir baskı kafası etkin"
@@ -1466,6 +1467,8 @@ translations:
   "Load and unload": "Yükle ve Boşalt"
   ? "Load or unload in shorter steps, or raise max_extrude_only_distance in the extruder section. Check that the slicer and the start G-code agree on relative or absolute extrusion."
   : "Filamenti daha kısa adımlarla yükleyip boşaltın veya ekstrüder bölümündeki max_extrude_only_distance değerini yükseltin. Dilimleyiciyle başlangıç G-code komutlarının bağıl/mutlak ekstrüzyon ayarlarının uyumlu olduğunu kontrol edin."
+  'Load sensor: clear': "Yükleme sensörü: boş"
+  'Load sensor: filament': "Yükleme sensörü: filament"
   "Load stopped": "Yükleme durdu"
   "Load, unload, purge, and extrude filament": "Filament yükle, boşalt, temizle ve ekstrüde et"
   "Load {}": "{} yükle"
@@ -1854,6 +1857,7 @@ translations:
   "Emergency stop pressed": "Acil durdurmaya basıldı"
   "Empty": "Boş"
   "Empty slots disable the associated functionality": "Boş yuvalar ilgili işlevi devre dışı bırakır"
+  'Empty: feed filament to load': "Boş: yüklemek için filamenti besleyin"
   'Empty: insert filament to load': 'Boş: yüklemek için filament takın'
   "Enable": "Etkinleştir"
   "Enable Brush Wipe": "Fırçayla Silmeyi Etkinleştir"
@@ -2193,6 +2197,7 @@ translations:
   "Features: ": "Özellikler: "
   "Feed": "Besle"
   "Feed Assist": "Besleme Desteği"
+  Feed Filament: "Filamenti besle"
   "Feed assist and bypass macros": "Destekli besleme ve harici besleme makroları"
   "Feed assist and debug tools": "Besleme desteği ve hata ayıklama araçları"
   "Feed failed": "Besleme başarısız"
@@ -4476,6 +4481,7 @@ translations:
   "Push the cleaning filament into the extruder until it stops, then tap Extrude.": "Temizleme filamentini durana kadar ekstrüdere itin, ardından Ekstrüde Et seçeneğine dokunun."
   "Push the filament into the extruder until it stops. It is gripped automatically, or tap Extrude.": "Filamenti durana kadar ekstrüdere itin. Otomatik olarak kavranır; gerekirse Ekstrüde Et seçeneğine dokunun."
   "Push the filament into the head until the extruder grabs it, then try again.": "Filamenti ekstrüder kavrayana kadar baskı kafasına itin, ardından yeniden deneyin."
+  Push the filament into the lane, then feed until the load sensor reads it.: "Filamenti kanala itin, ardından yükleme sensörü algılayana kadar besleyin."
   ? "Push the filament into {} until the feeder grabs it, cut its end clean and check that the slot's sensor is not stuck, then try again."
   : "Filamenti {} içine, besleyici kavrayana kadar itin; ucunu düzgün kesin, yuva sensörünün takılı kalmadığını kontrol edin ve yeniden deneyin."
   'Put it in:': 'Şuraya tak:'
@@ -5691,6 +5697,7 @@ translations:
   "That turn didn't register yet. Tighten {0} one more full turn.": "Bu çevirme hareketi henüz algılanmadı. {0} gergisini bir tam tur daha sıkın."
   That was a big change. Measure again to check it.: 'Bu büyük bir değişiklikti. Kontrol için yeniden ölçün.'
   That was a big change. Run it again to check it.: 'Bu büyük bir değişiklikti. Kontrol için yeniden çalıştırın.'
+  That would pass the 600 mm feed limit. Retract, or use a shorter step.: "Bu, 600 mm besleme sınırını aşar. Geri çekin veya daha kısa bir adım seçin."
   "The ACE pushes the loaded filament along with the extruder. The driver turns Feed Assist on after a load": "ACE, yüklü filamenti ekstrüderle birlikte iter. Sürücü, yükleme sonrasında Besleme Desteğini açar."
   "The ACE state can't be read.": "ACE durumu okunamıyor."
   ? "The BLTouch pin did not report the state the firmware expected: a bent or stuck pin, a self-test fault (blinking red), loose wiring, or a clone that needs its touch-mode options."
@@ -5918,6 +5925,7 @@ translations:
   : "Yük hücresi tablaya uygulanan kuvveti {1} g olarak ölçtü: nozul baskıya çarpmış veya bir parça gevşemiş olabilir. Baskı sırasında güvenlik için yazılım yazıcıyı durdurur."
   "The load cell would not zero": "Yük hücresi sıfırlanamadı"
   "The load failed without a more specific reason.": "Yükleme, ayrıntılı neden bildirilmeden başarısız oldu."
+  The load sensor reads the filament. Load it, or retract to back it out.: "Yükleme sensörü filamenti algıladı. Yükleyin veya çıkarmak için geri çekin."
   "The loaded slot is not known yet": "Yüklü yuva henüz belirlenemedi"
   ? "The loaded spool is {}, but this file was sliced for {}. Filled filament runs at a lower flow rate and needs a hardened nozzle."
   : "Yüklü makara {}, ancak dosya {} için dilimlenmiş. Katkılı filament daha düşük akış hızı gerektirir ve sertleştirilmiş nozul kullanılmalıdır."

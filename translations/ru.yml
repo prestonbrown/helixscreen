@@ -530,6 +530,7 @@ translations:
   Another extruder found. Is it a tool?: 'Найден ещё один экструдер. Это инструмент?'
   Another filament is already in the toolhead, so the Box will not feed {}.: В печатающей головке уже есть другой филамент, поэтому Бокс не будет подавать {}.
   Another filament operation is heating the nozzle.: "Другая операция с филаментом нагревает сопло."
+  Another lane is loaded. Feed in steps of 20 mm or less.: "Загружен другой канал. Подавайте шагами не более 20 мм."
   Another print is in progress.: 'Идёт другая печать.'
   Another tool was selected.: 'Выбран другой инструмент.'
   Another toolhead is active: 'Активна другая печатающая головка'
@@ -1475,6 +1476,8 @@ translations:
   "Load and unload": "Загрузка и выгрузка"
   ? Load or unload in shorter steps, or raise max_extrude_only_distance in the extruder section. Check that the slicer and the start G-code agree on relative or absolute extrusion.
   : Загружайте или выгружайте более короткими шагами или увеличьте max_extrude_only_distance в секции экструдера. Убедитесь, что слайсер и стартовый G-code согласованы по относительной или абсолютной экструзии.
+  'Load sensor: clear': "Датчик загрузки: свободно"
+  'Load sensor: filament': "Датчик загрузки: филамент"
   Load stopped: 'Загрузка остановлена'
   "Load, unload, purge, and extrude filament": "Загрузка, выгрузка, прочистка и экструзия филамента"
   Load {}: 'Загрузить {}'
@@ -1874,6 +1877,7 @@ translations:
   Emergency stop pressed: Нажата аварийная остановка
   Empty: Пусто
   Empty slots disable the associated functionality: Пустые слоты отключают связанный функционал
+  'Empty: feed filament to load': "Пусто: подайте филамент для загрузки"
   'Empty: insert filament to load': 'Пусто: вставьте филамент для загрузки'
   Enable: Включить
   Enable Brush Wipe: 'Включить очистку щёткой'
@@ -2215,6 +2219,7 @@ translations:
   'Features: ': 'Функции: '
   Feed: 'Подать'
   Feed Assist: 'Помощь подачи'
+  Feed Filament: "Подать филамент"
   Feed assist and bypass macros: 'Помощь подачи и макросы обхода'
   Feed assist and debug tools: Помощь подачи и инструменты отладки
   Feed failed: Не удалась подача
@@ -4540,6 +4545,7 @@ translations:
   Push the cleaning filament into the extruder until it stops, then tap Extrude.: "Вставьте чистящий филамент в экструдер до упора и нажмите Экструзия."
   Push the filament into the extruder until it stops. It is gripped automatically, or tap Extrude.: "Вставьте филамент в экструдер до упора. Он будет захвачен автоматически, или нажмите «Экструзия»."
   Push the filament into the head until the extruder grabs it, then try again.: 'Вставьте филамент в головку до захвата экструдером, затем попробуйте снова.'
+  Push the filament into the lane, then feed until the load sensor reads it.: "Вставьте филамент в канал и подавайте, пока датчик загрузки его не обнаружит."
   ? Push the filament into {} until the feeder grabs it, cut its end clean and check that the slot's sensor is not stuck, then try again.
   : Протолкните филамент в {}, пока фидер его не захватит, ровно обрежьте его конец и убедитесь, что датчик слота не залип, затем попробуйте снова.
   'Put it in:': 'Поставить в:'
@@ -5770,6 +5776,7 @@ translations:
   That turn didn't register yet. Tighten {0} one more full turn.: "Этот поворот ещё не отразился. Натяните {0} ещё на один полный оборот."
   That was a big change. Measure again to check it.: 'Это большое изменение. Измерьте снова для проверки.'
   That was a big change. Run it again to check it.: 'Это большое изменение. Повторите для проверки.'
+  That would pass the 600 mm feed limit. Retract, or use a shorter step.: "Это превысит лимит подачи 600 мм. Выполните ретракцию или выберите шаг короче."
   The ACE pushes the loaded filament along with the extruder. The driver turns Feed Assist on after a load: "ACE проталкивает загруженный филамент вместе с экструдером. Драйвер включает помощь подачи после загрузки"
   The ACE state can't be read.: "Не удаётся прочитать состояние ACE."
   ? 'The BLTouch pin did not report the state the firmware expected: a bent or stuck pin, a self-test fault (blinking red), loose wiring, or a clone that needs its touch-mode options.'
@@ -6009,6 +6016,7 @@ translations:
   : 'Тензодатчик показал {1} г на столе: сопло ударилось о модель или деталь отвалилась. Во время печати прошивка останавливает принтер.'
   The load cell would not zero: Тензодатчик не обнуляется
   The load failed without a more specific reason.: 'Загрузка не удалась без более точной причины.'
+  The load sensor reads the filament. Load it, or retract to back it out.: "Датчик загрузки обнаружил филамент. Загрузите его или выполните ретракцию, чтобы извлечь."
   The loaded slot is not known yet: "Загруженный слот пока неизвестен"
   ? The loaded spool is {}, but this file was sliced for {}. Filled filament runs at a lower flow rate and needs a hardened nozzle.
   : Загружена катушка {}, но файл нарезан для {}. Филамент с наполнителем печатается с меньшим потоком и требует закалённого сопла.

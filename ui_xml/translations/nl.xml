@@ -497,6 +497,7 @@
   <translation tag="Another extruder found. Is it a tool?" nl="Nog een extruder gevonden. Is het een tool?"/>
   <translation tag="Another filament is already in the toolhead, so the Box will not feed {}." nl="Er zit al een ander filament in de printkop, dus de Box voert {} niet toe."/>
   <translation tag="Another filament operation is heating the nozzle." nl="Een andere filamentbewerking verwarmt de nozzle."/>
+  <translation tag="Another lane is loaded. Feed in steps of 20 mm or less." nl="Een andere baan is geladen. Voer in stappen van maximaal 20 mm in."/>
   <translation tag="Another print is in progress." nl="Er loopt al een andere print."/>
   <translation tag="Another tool was selected." nl="Er is een andere tool gekozen."/>
   <translation tag="Another toolhead is active" nl="Een andere printkop is actief"/>
@@ -1766,6 +1767,7 @@
   <translation tag="Emergency stop pressed" nl="Noodstop ingedrukt"/>
   <translation tag="Empty" nl="Leeg"/>
   <translation tag="Empty slots disable the associated functionality" nl="Lege slots schakelen de bijbehorende functie uit"/>
+  <translation tag="Empty: feed filament to load" nl="Leeg: voer filament in om te laden"/>
   <translation tag="Empty: insert filament to load" nl="Leeg: voer filament in om te laden"/>
   <translation tag="Enable" nl="Inschakelen"/>
   <translation tag="Enable Brush Wipe" nl="Borstelreiniging inschakelen"/>
@@ -2104,6 +2106,7 @@
   <translation tag="Features: " nl="Functies: "/>
   <translation tag="Feed" nl="Invoeren"/>
   <translation tag="Feed Assist" nl="Invoerhulp"/>
+  <translation tag="Feed Filament" nl="Filament invoeren"/>
   <translation tag="Feed assist and bypass macros" nl="Invoerhulp- en bypassmacro&apos;s"/>
   <translation tag="Feed assist and debug tools" nl="Invoerhulp en debugtools"/>
   <translation tag="Feed failed" nl="Invoeren mislukt"/>
@@ -3123,6 +3126,8 @@
   <translation tag="Load not sent: the printer reported an error while it waited" nl="Laden niet verzonden: de printer meldde een fout tijdens het wachten"/>
   <translation tag="Load or unload filament." nl="Filament laden of ontladen."/>
   <translation tag="Load or unload in shorter steps, or raise max_extrude_only_distance in the extruder section. Check that the slicer and the start G-code agree on relative or absolute extrusion." nl="Laad of ontlaad in kortere stappen, of verhoog max_extrude_only_distance in de extrudersectie. Controleer dat slicer en start-G-code het eens zijn over relatieve of absolute extrusie."/>
+  <translation tag="Load sensor: clear" nl="Laadsensor: vrij"/>
+  <translation tag="Load sensor: filament" nl="Laadsensor: filament"/>
   <translation tag="Load stopped" nl="Laden gestopt"/>
   <translation tag="Load the head again. If it fails again, unload it, cut the filament end square and load it once more." nl="Laad de kop opnieuw. Mislukt het weer, ontlaad hem dan, knip het filamentuiteinde recht af en laad nog een keer."/>
   <translation tag="Load the lane to the nozzle" nl="Baan tot de nozzle laden"/>
@@ -4400,6 +4405,7 @@
   <translation tag="Push the cleaning filament into the extruder until it stops, then tap Extrude." nl="Duw het reinigingsfilament in de extruder tot het niet verder kan en tik dan op Extruderen."/>
   <translation tag="Push the filament into the extruder until it stops. It is gripped automatically, or tap Extrude." nl="Duw het filament in de extruder tot het niet verder kan. Het wordt automatisch gepakt, of tik op Extruderen."/>
   <translation tag="Push the filament into the head until the extruder grabs it, then try again." nl="Duw het filament in de printkop tot de extruder het pakt en probeer het opnieuw."/>
+  <translation tag="Push the filament into the lane, then feed until the load sensor reads it." nl="Duw het filament in de baan en voer in tot de laadsensor het detecteert."/>
   <translation tag="Push the filament into {} until the feeder grabs it, cut its end clean and check that the slot&apos;s sensor is not stuck, then try again." nl="Duw het filament in {} tot de toevoer het pakt, knip het uiteinde recht af, controleer dat de sensor van het slot niet vastzit en probeer het opnieuw."/>
   <translation tag="Put it in:" nl="Plaatsen in:"/>
   <translation tag="Put the build plate back on the bed." nl="Leg de printplaat terug op het bed."/>
@@ -5617,6 +5623,7 @@
   <translation tag="That turn didn&apos;t register yet. Tighten {0} one more full turn." nl="Die draai is nog niet geregistreerd. Draai {0} nog een volle slag strakker."/>
   <translation tag="That was a big change. Measure again to check it." nl="Dat was een grote wijziging. Meet opnieuw om het te controleren."/>
   <translation tag="That was a big change. Run it again to check it." nl="Dat was een grote wijziging. Doe het opnieuw om het te controleren."/>
+  <translation tag="That would pass the 600 mm feed limit. Retract, or use a shorter step." nl="Dat zou de invoerlimiet van 600 mm overschrijden. Retract of kies een kortere stap."/>
   <translation tag="The ACE pushes the loaded filament along with the extruder. The driver turns Feed Assist on after a load" nl="De ACE duwt het geladen filament mee met de extruder. De driver zet Invoerhulp aan na het laden"/>
   <translation tag="The ACE state can&apos;t be read." nl="De ACE-status kan niet worden gelezen."/>
   <translation tag="The BLTouch pin did not report the state the firmware expected: a bent or stuck pin, a self-test fault (blinking red), loose wiring, or a clone that needs its touch-mode options." nl="De BLTouch-pin meldde niet de status die de firmware verwachtte: een verbogen of vastzittende pin, een zelftestfout (rood knipperend), losse bedrading of een kloon die zijn touch-mode-opties nodig heeft."/>
@@ -5833,6 +5840,7 @@
   <translation tag="The load cell read {1} g on the bed: the nozzle hit the print or a part came loose. During a print the firmware stops the printer." nl="De weegcel mat {1} g op het bed: de nozzle raakte de print of een onderdeel is losgekomen. Tijdens een print stopt de firmware de printer."/>
   <translation tag="The load cell would not zero" nl="De weegcel kon niet op nul worden gezet"/>
   <translation tag="The load failed without a more specific reason." nl="Het laden is mislukt zonder nadere oorzaak."/>
+  <translation tag="The load sensor reads the filament. Load it, or retract to back it out." nl="De laadsensor detecteert het filament. Laad het of retract het om het eruit te halen."/>
   <translation tag="The loaded slot is not known yet" nl="Het geladen slot is nog niet bekend"/>
   <translation tag="The loaded spool is {}, but this file was sliced for {}. Filled filament runs at a lower flow rate and needs a hardened nozzle." nl="De geladen spoel is {}, maar dit bestand is gesliced voor {}. Gevuld filament loopt op een lagere flowrate en heeft een geharde nozzle nodig."/>
   <translation tag="The lowest strip you can pick: the one before you backed off." nl="De laagste strook die je kunt kiezen: die vóór je terugging."/>

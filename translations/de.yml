@@ -530,6 +530,7 @@ translations:
   Another extruder found. Is it a tool?: 'Weiterer Extruder gefunden. Ist er ein Werkzeug?'
   Another filament is already in the toolhead, so the Box will not feed {}.: Im Werkzeugkopf ist bereits ein anderes Filament, daher führt die Box {} nicht zu.
   Another filament operation is heating the nozzle.: "Ein anderer Filamentvorgang heizt die Düse."
+  Another lane is loaded. Feed in steps of 20 mm or less.: "Eine andere Spur ist geladen. Mit höchstens 20 mm pro Schritt vorschieben."
   Another print is in progress.: 'Ein anderer Druck läuft.'
   Another tool was selected.: 'Ein anderes Werkzeug wurde ausgewählt.'
   Another toolhead is active: 'Ein anderer Werkzeugkopf ist aktiv'
@@ -1475,6 +1476,8 @@ translations:
   "Load and unload": "Laden und Entladen"
   ? Load or unload in shorter steps, or raise max_extrude_only_distance in the extruder section. Check that the slicer and the start G-code agree on relative or absolute extrusion.
   : In kürzeren Schritten laden oder entladen, oder max_extrude_only_distance im Extruder-Abschnitt erhöhen. Prüfen, ob Slicer und Start-G-Code bei relativer oder absoluter Extrusion übereinstimmen.
+  'Load sensor: clear': "Ladesensor: frei"
+  'Load sensor: filament': "Ladesensor: Filament"
   Load stopped: Laden gestoppt
   "Load, unload, purge, and extrude filament": "Filament laden, entladen, spülen und extrudieren"
   Load {}: '{} laden'
@@ -1874,6 +1877,7 @@ translations:
   Emergency stop pressed: Notaus gedrückt
   Empty: Leer
   Empty slots disable the associated functionality: Leere Slots deaktivieren die zugehörige Funktionalität
+  'Empty: feed filament to load': "Leer: Filament zum Laden vorschieben"
   'Empty: insert filament to load': 'Leer: Filament zum Laden einführen'
   Enable: Aktivieren
   Enable Brush Wipe: 'Bürstenreinigung aktivieren'
@@ -2215,6 +2219,7 @@ translations:
   'Features: ': 'Funktionen: '
   Feed: 'Vorschieben'
   Feed Assist: 'Vorschubunterstützung'
+  Feed Filament: "Filament vorschieben"
   Feed assist and bypass macros: 'Vorschubunterstützung und Bypass-Makros'
   Feed assist and debug tools: Vorschubunterstützung und Debug-Werkzeuge
   Feed failed: Zuführen fehlgeschlagen
@@ -4540,6 +4545,7 @@ translations:
   Push the cleaning filament into the extruder until it stops, then tap Extrude.: "Reinigungsfilament bis zum Anschlag in den Extruder schieben, dann Extrudieren antippen."
   Push the filament into the extruder until it stops. It is gripped automatically, or tap Extrude.: "Schiebe das Filament bis zum Anschlag in den Extruder. Es wird automatisch gegriffen, oder tippe auf Extrudieren."
   Push the filament into the head until the extruder grabs it, then try again.: 'Filament in den Kopf schieben, bis der Extruder es greift, dann erneut versuchen.'
+  Push the filament into the lane, then feed until the load sensor reads it.: "Das Filament in die Spur schieben und dann vorschieben, bis der Ladesensor es erkennt."
   ? Push the filament into {} until the feeder grabs it, cut its end clean and check that the slot's sensor is not stuck, then try again.
   : Filament in {} schieben, bis die Zuführung es greift, das Ende sauber abschneiden und prüfen, ob der Sensor des Slots nicht klemmt, dann erneut versuchen.
   'Put it in:': 'Einlegen in:'
@@ -5770,6 +5776,7 @@ translations:
   That turn didn't register yet. Tighten {0} one more full turn.: "Diese Drehung hat sich noch nicht gezeigt. Spanne {0} um eine weitere volle Umdrehung."
   That was a big change. Measure again to check it.: 'Das war eine große Änderung. Miss zur Kontrolle noch einmal.'
   That was a big change. Run it again to check it.: 'Das war eine große Änderung. Starte zur Kontrolle noch einmal.'
+  That would pass the 600 mm feed limit. Retract, or use a shorter step.: "Das würde das Vorschublimit von 600 mm überschreiten. Einziehen oder einen kürzeren Schritt wählen."
   The ACE pushes the loaded filament along with the extruder. The driver turns Feed Assist on after a load: "Die ACE schiebt das geladene Filament zusammen mit dem Extruder nach. Der Treiber schaltet die Vorschubunterstützung nach einem Laden ein"
   The ACE state can't be read.: "Der ACE-Zustand kann nicht gelesen werden."
   ? 'The BLTouch pin did not report the state the firmware expected: a bent or stuck pin, a self-test fault (blinking red), loose wiring, or a clone that needs its touch-mode options.'
@@ -6009,6 +6016,7 @@ translations:
   : 'Die Wägezelle hat {1} g auf dem Bett gemessen: Die Düse ist gegen den Druck gestoßen oder ein Teil hat sich gelöst. Während eines Drucks stoppt die Firmware den Drucker.'
   The load cell would not zero: Die Wägezelle ließ sich nicht nullen
   The load failed without a more specific reason.: 'Das Laden ist ohne genauere Ursache fehlgeschlagen.'
+  The load sensor reads the filament. Load it, or retract to back it out.: "Der Ladesensor erkennt das Filament. Laden oder zum Herausnehmen einziehen."
   The loaded slot is not known yet: "Der geladene Slot ist noch nicht bekannt"
   ? The loaded spool is {}, but this file was sliced for {}. Filled filament runs at a lower flow rate and needs a hardened nozzle.
   : Die geladene Spule ist {}, aber diese Datei wurde für {} gesliced. Gefülltes Filament läuft mit einer niedrigeren Flussrate und erfordert eine gehärtete Düse.
