@@ -700,8 +700,8 @@ curl -s https://telemetry.helixscreen.org/health   # git_sha must match the comm
 ```
 
 Always pass `GIT_SHA`: a deploy without it reports `"git_sha": "unknown"`, and then
-nothing says which code is serving ingest. Deploys are manual and confirmed with the
-maintainer first. A schema-table change deploys before any client that writes the new
+nothing says which code is serving ingest. Deploys are manual and need no
+confirmation; verify and report each one afterwards. A schema-table change deploys before any client that writes the new
 fields, and a worker query change needs no client release.
 
 `scheduled()` runs only the crons it names (`CDN_CRON`, `LOOP_CRON`, `WEEKLY_LOOP_CRON`, `RELEASE_CRON`, `ISSUE_SYNC_CRON` in
