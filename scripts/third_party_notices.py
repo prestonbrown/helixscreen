@@ -25,7 +25,7 @@ import zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 NOTICES = 'THIRD-PARTY-NOTICES.txt'
-PACKAGE_FILES = ('LICENSE', 'COPYRIGHT', NOTICES)
+PACKAGE_FILES = ('LICENSE', 'LICENSE-EXCEPTIONS.md', 'COPYRIGHT', NOTICES)
 LICENSE_NAME = re.compile(r'^(LICEN[CS]E|COPYING|COPYRIGHTS)([.-].*)?$', re.IGNORECASE)
 SOURCE_SUFFIXES = ('.c', '.cpp', '.h', '.hpp')
 COMMENT = re.compile(r'/\*.*?\*/|(?:^[ \t]*//[^\n]*\n)+', re.DOTALL | re.MULTILINE)
@@ -109,8 +109,8 @@ def notices(root):
     listed = components(read(os.path.join(root, 'COPYRIGHT')))
     problems = unlisted(root, listed)
     out = ['HelixScreen third-party notices', '',
-           'HelixScreen itself is GPL-3.0-or-later (LICENSE, COPYRIGHT).',
-           'The components below keep their own licenses.', '']
+           'HelixScreen itself is GPL-3.0-or-later (LICENSE, LICENSE-EXCEPTIONS.md,',
+           'COPYRIGHT). The components below keep their own licenses.', '']
     for name, paths, license_name in listed:
         out += ['=' * 80, f'{name} - {license_name}', '=' * 80, '']
         for path in paths:

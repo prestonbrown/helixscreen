@@ -119,7 +119,7 @@ release_package_body() {
     # in the stage as a link, and the deletes would reach through it.
     local src="$BATS_TEST_TMPDIR/src"
     mkdir -p "$src"
-    cp -a ui_xml config moonraker-plugin LICENSE COPYRIGHT "$src/"
+    cp -a ui_xml config moonraker-plugin LICENSE LICENSE-EXCEPTIONS.md COPYRIGHT "$src/"
     ln -s "$PWD/scripts" "$src/scripts"
     run make -C "$src" --no-print-directory -f "$mkfile" stage
     [ "$status" -eq 0 ] || fail "release-copy-xml-config failed: $output"

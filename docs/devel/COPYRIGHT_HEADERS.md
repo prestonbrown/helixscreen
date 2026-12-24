@@ -111,6 +111,8 @@ This ensures all committed files have proper SPDX headers.
 For the complete copyright and license information, see:
 - `COPYRIGHT` - Comprehensive copyright notice
 - `LICENSE` - Full GPL-3.0-or-later license text
+- `LICENSE-EXCEPTIONS.md` - The section 7 permissions for app stores, OpenSSL and Google Play in-app
+  updates. They cover every file under the standard header, so headers stay `GPL-3.0-or-later`
 
 ## Third-Party Code
 

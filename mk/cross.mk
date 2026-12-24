@@ -2998,7 +2998,7 @@ endef
 # Args: $(1) = staged release root
 define release-add-licenses
 	@mkdir -p $(1)/licenses
-	@cp LICENSE COPYRIGHT $(1)/licenses/
+	@cp LICENSE LICENSE-EXCEPTIONS.md COPYRIGHT $(1)/licenses/
 	@python3 scripts/third_party_notices.py write $(1)/licenses/THIRD-PARTY-NOTICES.txt
 endef
 

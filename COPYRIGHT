@@ -15,6 +15,12 @@ GNU General Public License for more details.
 You should have received a copy of the GNU General Public License
 along with this program. If not, see <https://www.gnu.org/licenses/>.
 
+As additional permissions under section 7 of the GNU General Public License,
+version 3, 356C LLC permits conveying this program through third-party app
+stores such as Apple's App Store and TestFlight, and conveying it combined with
+OpenSSL or with Google's Play In-App Updates library. See LICENSE-EXCEPTIONS.md
+for the exact terms.
+
 ================================================================================
 
 For the complete license text, see the LICENSE file in the repository root.

@@ -320,7 +320,7 @@ task copyAssets(type: Copy, dependsOn: genThirdPartyNotices) {
         exclude nonShippableConfig
         exclude hostOnlyConfig
     }
-    from('../../LICENSE', '../../COPYRIGHT', noticesFile) {
+    from('../../LICENSE', '../../LICENSE-EXCEPTIONS.md', '../../COPYRIGHT', noticesFile) {
         into 'licenses'
     }
     into 'src/main/assets'
