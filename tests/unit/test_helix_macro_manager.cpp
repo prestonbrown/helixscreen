@@ -360,7 +360,10 @@ TEST_CASE_METHOD(MacroStageFixture,
 
     SECTION("request_restart") {
         bool done = false;
+        const auto suppressed = api_.suppress_disconnect_modal_calls();
         manager_.request_restart([&] { done = true; }, [](const MoonrakerError&) {});
+        CHECK(api_.suppress_disconnect_modal_calls() ==
+              suppressed + 1); // no lost-connection dialog
         CHECK_FALSE(done);
         settle();
         CHECK(done);

@@ -7,11 +7,13 @@
 #include "core/text_io.h"
 #include "helix_regex.h"
 #include "json_utils.h"
+#include "notice.h"
 #include "preprint_skip_wrappers.h"
 #include "printer_discovery.h"
 #include "signal_macro_names.h"
 #include "sliced_signal_names.h"
 #include "timelapse_local_installer.h"
+#include "translation_loader.h"
 
 #include <spdlog/spdlog.h>
 
@@ -617,6 +619,10 @@ bool MacroManager::stages_skips() const {
 
 void MacroManager::request_restart(SuccessCallback on_success, ErrorCallback on_error) {
     spdlog::info("[HelixMacroManager] Requesting Klipper restart...");
+
+    // The disconnect that follows is ours: no recovery or connection-lost dialog.
+    helix::publish_ui_request({helix::UiRequestKind::ExpectKlippyRestart, -1, &api_, 0,
+                               TR_NOOP("Klipper restarting...")});
 
     // printer.restart completes on the WebSocket loop; the caller's
     // continuation touches LVGL-adjacent state, so hop it to main.
