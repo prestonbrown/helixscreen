@@ -13,8 +13,6 @@
 1   ui_xml/tip_forming_overlay.xml
 # Start, and the primary that extrudes the measured length.
 2   ui_xml/rotation_distance_overlay.xml
-# Print the ring; everything after it asks first or only takes readings.
-1   ui_xml/skew_ring_overlay.xml
 1   ui_xml/batch_filament_modal.xml
 1   ui_xml/bed_drying_modal.xml
 # Start on the intro, and the primary that answers a hand-on prompt or resumes.
@@ -50,6 +48,8 @@
 2   ui_xml/guided_load_modal.xml
 1   ui_xml/header_bar.xml
 1   ui_xml/pa_nonlinear_overlay.xml
+# Print the ring; everything after it asks first or only takes readings.
+1   ui_xml/skew_ring_overlay.xml
 # Start only: the back-off controls act during the coach's own print.
 1   ui_xml/first_layer_coach_overlay.xml
 1   ui_xml/pa_tuning_overlay.xml
@@ -137,9 +137,9 @@
 -   ui_xml/belt_settle_modal.xml
 -   ui_xml/belt_retest_menu.xml
 -   ui_xml/components/cal_intro_chip.xml
--   ui_xml/components/cal_lane_row.xml
 -   ui_xml/components/calibration_intro.xml
 -   ui_xml/components/calibration_result.xml
+-   ui_xml/components/cal_lane_row.xml
 -   ui_xml/calibration_hub_overlay.xml
 -   ui_xml/components/calibration_run_option_chip.xml
 -   ui_xml/components/calibration_run_pick_row.xml
