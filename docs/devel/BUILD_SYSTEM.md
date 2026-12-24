@@ -80,12 +80,12 @@ Docker images are **automatically built** on first use - no manual setup require
    which reads their layer cache from the public registry package
    `ghcr.io/prestonbrown/helixscreen-toolchain-cache` (one tag per image and line, `<image>-1.1` here,
    buildx `type=registry`, `mode=max`). Only a manual run of `release/1.1`
-   (`toolchain-warm.yml`, `ccache-warm.yml`) writes this line's tags; a release, another
+   (`toolchain-warm.yml`) writes this line's tags; a release, another
    branch, a pull request and a fork only read them. A tag that is missing or unreachable is logged
    (`registry cache ... is missing or unreachable`) and the image builds from its Dockerfile.
    The Actions cache holds ccaches only, so toolchain layers no longer count against the
    10 GB per-repo budget. Warm the package after a Dockerfile change with
-   `gh workflow run toolchain-warm.yml --ref release/1.1` and `gh workflow run ccache-warm.yml --ref release/1.1`.
+   `gh workflow run toolchain-warm.yml --ref release/1.1` (not `ccache-warm.yml`: its ccaches would sit in a scope no tag reads).
 
 3. **Volume Mounting**: Your source code is mounted into the container, so compiled binaries appear directly in your `build/` directory.
 

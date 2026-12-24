@@ -412,7 +412,7 @@ drafting the release's section.
 2. Common issues:
    - Submodule not checked out
    - Docker cache issues (try re-running)
-   - A cold toolchain image: the layer cache is the registry package `ghcr.io/prestonbrown/helixscreen-toolchain-cache`, tag `<image>-1.1`, written only by a manual run of `toolchain-warm.yml` or `ccache-warm.yml` on release/1.1. A release reads it and builds a platform without a tag cold (mips: about 36 minutes). Run both on release/1.1 before cutting a tag that changes a Dockerfile.
+   - A cold toolchain image: the layer cache is the registry package `ghcr.io/prestonbrown/helixscreen-toolchain-cache`, tag `<image>-1.1`, written only by a manual run of `toolchain-warm.yml` on release/1.1. A release reads it and builds a platform without a tag cold (mips: about 36 minutes). Run it on release/1.1 before cutting a tag that changes a Dockerfile.
    - Toolchain image problems
 
 ### Wrong Version Released

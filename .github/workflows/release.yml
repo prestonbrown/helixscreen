@@ -263,7 +263,7 @@ jobs:
     - name: Build ${{ matrix.docker_image || matrix.platform }} toolchain image
       # The layer cache is the registry package ghcr.io/prestonbrown/helixscreen-
       # toolchain-cache (tag <image>-1.1), refreshed by a manual run of
-      # toolchain-warm.yml or ccache-warm.yml on release/1.1; a release only reads
+      # toolchain-warm.yml on release/1.1; a release only reads
       # it. A miss makes apt fetch from snapshot.debian.org, the only source
       # Bullseye has left, and that returns 503s for minutes at a time, so the
       # build retries with a wait.

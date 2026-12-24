@@ -7,23 +7,23 @@ name: Warm toolchain images
 # crosstool-NG cold (mips: about 36 minutes, and a bad source download fails
 # the whole release).
 #
-# ccache-warm.yml refreshes the tags for pi, pi32 and x86. This workflow
-# refreshes them for the platforms it does not touch. GitHub runs a schedule
-# only on the default branch, so on release/1.1 both are run by hand:
+# This workflow refreshes the tags for every release platform, by hand,
+# because GitHub runs a schedule only on the default branch:
 #   gh workflow run toolchain-warm.yml --ref release/1.1
-# A warm run is a cache hit on every layer and takes a couple of minutes per
-# platform.
+# ccache-warm.yml is not run on release/1.1: its ccaches would sit in a scope
+# no tag can read, and it shares main's concurrency group. A warm run is a
+# cache hit on every layer and takes a couple of minutes per platform.
 #
 # Only a manual run of release/1.1 writes the package: this job's
 # `packages: write` token and the script's own ref check both say so.
 #
-# x86-desktop builds the x86 image, which ccache-warm.yml already warms.
+# x86-desktop builds the x86 image.
 
 on:
   workflow_dispatch:
 
 concurrency:
-  group: toolchain-warm
+  group: toolchain-warm-1.1
   cancel-in-progress: false
 
 permissions:
@@ -42,7 +42,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        platform: [ad5m, cc1, mips, k2, snapmaker-u1]
+        platform: [pi, pi32, x86, ad5m, cc1, mips, k2, snapmaker-u1]
 
     steps:
     - name: Checkout repository
@@ -60,9 +60,11 @@ jobs:
 
     # The same image, cache and retry as release.yml build-platforms.
     - name: Build ${{ matrix.platform }} toolchain image
-      uses: nick-fields/retry@v4
+      # nick-fields/retry v4.0.0, pinned: this job holds packages: write.
+      uses: nick-fields/retry@ad984534de44a9489a53aefd81eb77f87c70dc60
       env:
         TOOLCHAIN_CACHE_WRITE: '1'
+        TOOLCHAIN_CACHE_REQUIRED: '1'
       with:
         timeout_minutes: 45
         max_attempts: 3

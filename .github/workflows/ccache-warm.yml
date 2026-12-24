@@ -72,12 +72,6 @@ jobs:
     # Upstream only - forks neither release nor share this repo's cache budget.
     if: always() && github.repository == 'prestonbrown/helixscreen'
     runs-on: ubuntu-22.04
-    # packages: write is for the toolchain layer cache; the build script writes
-    # it only on a manual run of release/1.1.
-    permissions:
-      actions: write
-      contents: read
-      packages: write
     # This job is the one that MUST tolerate a fully cold build, because a cold
     # build is the only kind it ever does: its whole purpose is to produce the
     # cache that makes later builds warm. 120 was copied from the release job,
@@ -161,15 +155,8 @@ jobs:
         mkdir -p /tmp/.ccache-${{ matrix.platform }}
         printf 'max_size = 2G\ncompression = true\n' > /tmp/.ccache-${{ matrix.platform }}/ccache.conf
 
-    - name: Log in to ghcr.io
-      if: github.ref == 'refs/heads/release/1.1'
-      env:
-        GH_TOKEN: ${{ github.token }}
-      run: docker login ghcr.io --username "${{ github.actor }}" --password-stdin <<< "$GH_TOKEN"
-
     - name: Build ${{ matrix.platform }} toolchain image
-      env:
-        TOOLCHAIN_CACHE_WRITE: '1'
+      # Reads the registry layer cache; only toolchain-warm.yml writes it.
       run: scripts/ci/toolchain_image.sh ${{ matrix.platform }}
 
     # Identical to the release cross-compile step (same image, mount, make flags)
