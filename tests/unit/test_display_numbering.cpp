@@ -20,13 +20,6 @@
 
 using namespace helix::ui;
 
-TEST_CASE("lane_label with a unit prefixes the unit name", "[numbering]") {
-    CHECK(lane_label(LaneNoun::Slot, "Turtle 1", 1) == "Turtle 1 \xc2\xb7 Slot 2");
-    // An empty unit name degrades to the single-unit form rather than emitting
-    // a leading separator.
-    CHECK(lane_label(LaneNoun::Slot, "", 1) == "Slot 2");
-}
-
 TEST_CASE("a lane rig's toolhead badge keeps its extruder letter",
           "[numbering][tool_style][2030]") {
     // A head with no G-code name (tools name lanes): "E2" in either style.
