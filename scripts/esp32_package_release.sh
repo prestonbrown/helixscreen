@@ -14,6 +14,7 @@
 #   flash_args + the images it names      for an update that keeps WiFi; the recovery
 #                                         app (recovery/) is one of them
 #   README.txt                            both esptool commands
+#   licenses/                             the license files every package carries
 #   helixscreen-esp32-ktouch-logtok.json  the token database that turns this build's
 #                                         console log into text (detokenize_log.py)
 # and, beside the zip, the two images an over-the-air update fetches, which
@@ -97,6 +98,11 @@ tail -n +2 "$BUILD_DIR/flash_args" | while read -r _offset path; do
 done
 
 cp "$BUILD_DIR/helixscreen_esp32.logtok.json" "$PKG/$LOGTOK"
+
+SRC_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+mkdir -p "$PKG/licenses"
+cp "$SRC_DIR/LICENSE" "$SRC_DIR/LICENSE-EXCEPTIONS.md" "$SRC_DIR/COPYRIGHT" "$PKG/licenses/"
+python3 "$SRC_DIR/scripts/third_party_notices.py" write "$PKG/licenses/THIRD-PARTY-NOTICES.txt"
 
 # No --fill-flash-size: the image must stop short of the cfg partition, so a
 # fresh install leaves saved settings alone.

@@ -54,7 +54,7 @@ EOF
     local d=helixscreen-esp32-ktouch-v1.2.3 f
     for f in helixscreen-esp32-ktouch-factory.bin flash_args README.txt helixscreen_esp32.bin ota_data_initial.bin \
              recovery/helixscreen_recovery.bin bootloader/bootloader.bin partition_table/partition-table.bin \
-             helixscreen-esp32-ktouch-logtok.json; do
+             helixscreen-esp32-ktouch-logtok.json licenses/{LICENSE,LICENSE-EXCEPTIONS.md,COPYRIGHT,THIRD-PARTY-NOTICES.txt}; do
         grep -qx "$d/$f" <<<"$output" || fail "missing $d/$f in:"$'\n'"$output"
     done
 

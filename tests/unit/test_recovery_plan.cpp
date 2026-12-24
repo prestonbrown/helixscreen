@@ -229,8 +229,8 @@ RequestSelection select_pinned(const std::string& served_version, const RequestP
     const std::string sha(64, 'a');
     const std::string manifest = main_manifest(served_version, sha, 6705248);
     const auto sig = release_key().sign(manifest, "file:manifest.json channel:beta");
-    return select_requested(manifest, sig, "beta", test_keys(), "esp32-ktouch", 0xb80000, "main",
-                            pin);
+    return select_requested({manifest, sig.minisig, sig.pqsig}, "beta", test_keys(), "esp32-ktouch",
+                            0xb80000, "main", pin);
 }
 
 } // namespace
@@ -256,9 +256,9 @@ TEST_CASE("Recovery plan: a request installs its pinned image whatever build is 
     // A manifest that does not verify is refused, pin or no pin.
     const std::string manifest = main_manifest("1.2.0-beta.2", pin.sha256, pin.size);
     const auto sig = release_key().sign(manifest, "file:manifest.json channel:stable");
-    CHECK(
-        select_requested(manifest, sig, "beta", test_keys(), "esp32-ktouch", 0xb80000, "main", pin)
-            .check == RequestCheck::Refused);
+    CHECK(select_requested({manifest, sig.minisig, sig.pqsig}, "beta", test_keys(), "esp32-ktouch",
+                           0xb80000, "main", pin)
+              .check == RequestCheck::Refused);
 }
 
 TEST_CASE("Recovery plan: only bad bytes count against a good record", "[recovery_plan]") {
