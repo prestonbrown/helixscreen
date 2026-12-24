@@ -66,6 +66,17 @@ int32_t strip_text_height(lv_obj_t* progress, bool up_next) {
     return measured > 0 ? measured : estimated_text_height(up_next);
 }
 
+/// The text under the preview (metadata_overlay in
+/// components/print_status_preview_card.xml) with its message line, which
+/// comes and goes: the stats, the file name and the message, #space_xs apart,
+/// inside #space_md above and below.
+int32_t preview_text_height() {
+    const int32_t body = lv_font_get_line_height(theme_manager_get_font("font_body"));
+    const int32_t small = lv_font_get_line_height(theme_manager_get_font("font_small"));
+    return body + 2 * small + 2 * theme_manager_get_spacing("space_xs") +
+           2 * theme_manager_get_spacing("space_md");
+}
+
 /// The ultrawide class, as the XML's `<if cond="ui_is_ultrawide eq 1">` sees it.
 bool is_ultrawide() {
     lv_subject_t* uw = lv_xml_get_subject(nullptr, "ui_is_ultrawide");
@@ -154,8 +165,7 @@ const PrintStatusTileLayout& PrintStatusLayoutFitter::recompute() {
         lv_obj_t* progress = lv_obj_find_by_name(root, "ps_strip_progress");
         last_ = decide_print_status_tile_layout(
             w, h, gap, strip_row_height(progress), strip_stacked_height(progress), lane_tray,
-            checklist_height(root), tune ? tune_section_height(root) : 0,
-            theme_manager_get_spacing("metadata_clip_height"));
+            checklist_height(root), tune ? tune_section_height(root) : 0, preview_text_height());
     }
     const auto set = [](lv_subject_t* s, int v) {
         if (s && lv_subject_get_int(s) != v) {
@@ -184,13 +194,13 @@ const PrintStatusTileLayout& PrintStatusLayoutFitter::recompute() {
         ui_ams_mini_status_set_width(tray, tray_w - 2 * theme_manager_get_spacing("space_sm"));
     }
     spdlog::debug("[{}] Content {}x{}: {} strip {} ({}px), job {}x{}, printer {}x{}, checklist {}, "
-                  "lane tray {} ({}px), tune {}x{}",
+                  "lane tray {} ({}px), tune {}x{} of {}, preview text {}",
                   log_tag_, w, h,
                   last_.arrangement == PrintStatusArrangement::Stacked ? "stacked" : "side by side",
                   last_.strip_stacked ? "stacked" : "row", last_.strip_h, last_.job_w, last_.job_h,
                   last_.printer_w, last_.printer_h, last_.checklist_compact ? "compact" : "list",
                   static_cast<int>(last_.lane_tray), last_.lane_tray_h, last_.columns.tune_w,
-                  last_.tune_h);
+                  last_.tune_h, tune_section_height(root), preview_text_height());
     // Last: building or tearing down the section relayouts from inside this call.
     publish_tune_build(
         tune && (last_.columns.tune_w > 0 || last_.arrangement == PrintStatusArrangement::Stacked));
