@@ -2184,6 +2184,7 @@ translations:
   Link a slot to the Spoolman spool its tag names: '将槽位关联到其标签指定的 Spoolman 料盘'
   List the shared screen with this printer's webcams: '在此打印机的摄像头列表中显示共享屏幕'
   Listen to all theme sounds: 试听所有主题声音
+  "Live": "实时"
   Live Z-offset, with baby steps and Save: 实时 Z 偏移，支持微调与保存
   Live view from your webcam: 摄像头实时画面
   Load: 加载
@@ -3736,6 +3737,8 @@ translations:
   Snapmaker SnapSwap: Snapmaker SnapSwap
   Snapmaker U1: Snapmaker U1
   Snapshot only: 仅快照
+  "Snapshots, 2 per second": "快照，每秒 2 张"
+  "Snapshots, every %d s": "快照，每 %d 秒"
   Soft: 柔和
   Soft filament is never unloaded: "软性耗材不会卸载"
   Software Updates: 软件更新
@@ -4237,6 +4240,8 @@ translations:
   This button controls: 此按钮控制
   This calibration uses the paper friction method to set your Z-offset.: 此校准使用纸张摩擦法设置
     Z 偏移。
+  "This camera sends %s video, which HelixScreen can't play, so it shows snapshots.": "此摄像头发送的是 HelixScreen 无法播放的 %s 视频，因此显示快照。"
+  "This camera's video type isn't supported, so it shows snapshots.": "此摄像头的视频类型不受支持，因此显示快照。"
   This cannot be undone.: 此操作无法撤销。
   This channel offers v{}, older than the installed v{}. Anything added since then will be removed.: '此通道提供 v{}，早于已安装的 v{}。此后新增的内容都将被移除。'
   ? "This check runs Klipper's resonance test along each belt path and compares the two responses. Balanced belts give curves of the same shape, with peaks at the same frequencies.\n\nEach sweep takes a few minutes and moves the toolhead; keep clear of the printer while it runs."

@@ -2093,6 +2093,7 @@
   <translation tag="Link a slot to the Spoolman spool its tag names" zh="将槽位关联到其标签指定的 Spoolman 料盘"/>
   <translation tag="List the shared screen with this printer&apos;s webcams" zh="在此打印机的摄像头列表中显示共享屏幕"/>
   <translation tag="Listen to all theme sounds" zh="试听所有主题声音"/>
+  <translation tag="Live" zh="实时"/>
   <translation tag="Live Z-offset, with baby steps and Save" zh="实时 Z 偏移，支持微调与保存"/>
   <translation tag="Live view from your webcam" zh="摄像头实时画面"/>
   <translation tag="Load" zh="加载"/>
@@ -3622,6 +3623,8 @@
   <translation tag="Snapmaker SnapSwap" zh="Snapmaker SnapSwap"/>
   <translation tag="Snapmaker U1" zh="Snapmaker U1"/>
   <translation tag="Snapshot only" zh="仅快照"/>
+  <translation tag="Snapshots, 2 per second" zh="快照，每秒 2 张"/>
+  <translation tag="Snapshots, every %d s" zh="快照，每 %d 秒"/>
   <translation tag="Soft" zh="柔和"/>
   <translation tag="Soft filament is never unloaded" zh="软性耗材不会卸载"/>
   <translation tag="Software Updates" zh="软件更新"/>
@@ -4087,6 +4090,8 @@
   <translation tag="This Happy Hare system does not support bypass mode" zh="此 Happy Hare 系统不支持旁通模式"/>
   <translation tag="This button controls" zh="此按钮控制"/>
   <translation tag="This calibration uses the paper friction method to set your Z-offset." zh="此校准使用纸张摩擦法设置 Z 偏移。"/>
+  <translation tag="This camera sends %s video, which HelixScreen can&apos;t play, so it shows snapshots." zh="此摄像头发送的是 HelixScreen 无法播放的 %s 视频，因此显示快照。"/>
+  <translation tag="This camera&apos;s video type isn&apos;t supported, so it shows snapshots." zh="此摄像头的视频类型不受支持，因此显示快照。"/>
   <translation tag="This cannot be undone." zh="此操作无法撤销。"/>
   <translation tag="This channel offers v{}, older than the installed v{}. Anything added since then will be removed." zh="此通道提供 v{}，早于已安装的 v{}。此后新增的内容都将被移除。"/>
   <translation tag="This check runs Klipper&apos;s resonance test along each belt path and compares the two responses. Balanced belts give curves of the same shape, with peaks at the same frequencies.&#10;&#10;Each sweep takes a few minutes and moves the toolhead; keep clear of the printer while it runs." zh="此检查会沿每条皮带路径运行 Klipper 的共振测试，并比较两个响应。平衡的皮带会给出形状相同、峰值位于相同频率的曲线。&#10;&#10;每次扫频需要几分钟并会移动工具头；运行期间请远离打印机。"/>

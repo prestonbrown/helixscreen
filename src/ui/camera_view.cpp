@@ -10,6 +10,7 @@
 #include <spdlog/spdlog.h>
 
 #include <algorithm>
+#include <cstdio>
 #include <utility>
 #include <vector>
 
@@ -103,6 +104,8 @@ bool CameraView::start(const std::string& source, const nlohmann::json& transfor
 
     feed_ = *feed;
     stream_ = std::make_unique<CameraStream>();
+    // The active printer's own camera may poll fast while that printer is proven idle.
+    stream_->set_follow_active_printer(true);
     apply_transform(transform_config);
 
     // Decode at display resolution instead of full camera resolution, which
@@ -168,6 +171,26 @@ void CameraView::stop(std::initializer_list<lv_obj_t*> images) {
 
 void CameraView::on_preempted(std::function<void()> handler) {
     on_preempted_ = std::move(handler);
+}
+
+std::string CameraView::feed_label(bool polling, int interval_ms) {
+    if (!polling) {
+        return lv_tr("Live");
+    }
+    if (interval_ms <= 500) {
+        return lv_tr("Snapshots, 2 per second");
+    }
+    char buf[64];
+    std::snprintf(buf, sizeof(buf), lv_tr("Snapshots, every %d s"),
+                  std::max(1, (interval_ms + 500) / 1000));
+    return buf;
+}
+
+std::string CameraView::feed_label() const {
+    if (!stream_) {
+        return {};
+    }
+    return feed_label(stream_->is_polling_snapshots(), stream_->current_snapshot_interval_ms());
 }
 
 void CameraView::set_max_fps(int fps) {

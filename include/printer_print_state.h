@@ -697,6 +697,18 @@ class PrinterPrintState {
         return &job_holds_machine_;
     }
 
+    /// True only while the printer has reported print_stats with no job and
+    /// nothing holds the machine (no job, no spool latch). False when nothing
+    /// proves it: before the first print_stats frame, after a disconnect or a
+    /// refused subscription, and after a printer switch.
+    /// Readable from any thread (a worker pacing its requests).
+    [[nodiscard]] bool idle_proven_any_thread() const {
+        return idle_proven_.load(std::memory_order_relaxed);
+    }
+
+    /// Forget that the printer was reported idle, until its next print_stats frame.
+    void mark_status_unproven();
+
     /**
      * @brief Whether anything may move the toolhead: a job holds the machine,
      *        or spools lie on the bed (prestonbrown/helixscreen#1730)
@@ -1445,10 +1457,15 @@ class PrinterPrintState {
     void create_extruder_filament_entry(int extruder_idx);
 
     // Print start progress subjects
-    lv_subject_t print_start_phase_{};      // Integer: PrintStartPhase enum
-    lv_subject_t print_lifecycle_{};        // Integer: PrintState enum (derived)
-    lv_subject_t print_lifecycle_prev_{};   // Integer: PrintState enum, value before the current
-    lv_subject_t job_holds_machine_{};      // Integer 0/1: job_holds_machine(print_lifecycle)
+    lv_subject_t print_start_phase_{};    // Integer: PrintStartPhase enum
+    lv_subject_t print_lifecycle_{};      // Integer: PrintState enum (derived)
+    lv_subject_t print_lifecycle_prev_{}; // Integer: PrintState enum, value before the current
+    lv_subject_t job_holds_machine_{};    // Integer 0/1: job_holds_machine(print_lifecycle)
+    // print_stats has arrived since the last connect/switch; written with idle_proven_.
+    std::atomic<bool> status_proven_{false};
+    std::atomic<bool> idle_proven_{false};
+    bool job_holds_ = false;
+    void refresh_idle_proof(bool motion_blocked);
     lv_subject_t machine_motion_blocked_{}; // Integer 0/1: job_holds_machine_ || spool_latch_
     lv_subject_t spool_latch_{};            // Integer 0/1: spools lie on the bed
     std::atomic<bool> spool_latch_active_{false};

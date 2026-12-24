@@ -2306,6 +2306,7 @@ translations:
   Link a slot to the Spoolman spool its tag names: 'Vincula una ranura a la bobina de Spoolman que indica su etiqueta'
   List the shared screen with this printer's webcams: 'Incluir la pantalla compartida entre las cámaras web de esta impresora'
   Listen to all theme sounds: Escucha todos los sonidos del tema
+  "Live": "En vivo"
   Live Z-offset, with baby steps and Save: Z-Offset en vivo, con pasos finos y Guardar
   Live view from your webcam: Vista en vivo de tu webcam
   Load: Cargar
@@ -3935,6 +3936,8 @@ translations:
   Snapmaker SnapSwap: Snapmaker SnapSwap
   Snapmaker U1: Snapmaker U1
   Snapshot only: Solo instantánea
+  "Snapshots, 2 per second": "Instantáneas, 2 por segundo"
+  "Snapshots, every %d s": "Instantáneas, cada %d s"
   Soft: Suave
   Soft filament is never unloaded: "El filamento suave nunca se descarga"
   Software Updates: Actualizaciones de software
@@ -4468,6 +4471,8 @@ translations:
   This button controls: Este botón controla
   This calibration uses the paper friction method to set your Z-offset.: Esta calibración
     usa el método de fricción de papel para establecer su Z-offset.
+  "This camera sends %s video, which HelixScreen can't play, so it shows snapshots.": "Esta cámara envía vídeo %s, que HelixScreen no puede reproducir, así que muestra instantáneas."
+  "This camera's video type isn't supported, so it shows snapshots.": "El tipo de vídeo de esta cámara no es compatible, así que muestra instantáneas."
   This cannot be undone.: Esta acción no se puede deshacer.
   This channel offers v{}, older than the installed v{}. Anything added since then will be removed.: 'Este canal ofrece la v{}, anterior a la v{} instalada. Todo lo añadido desde entonces se eliminará.'
   ? "This check runs Klipper's resonance test along each belt path and compares the two responses. Balanced belts give curves of the same shape, with peaks at the same frequencies.\n\nEach sweep takes a few minutes and moves the toolhead; keep clear of the printer while it runs."

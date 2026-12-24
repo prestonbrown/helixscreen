@@ -2307,6 +2307,7 @@ translations:
   Link a slot to the Spoolman spool its tag names: 'Collega uno slot alla bobina Spoolman indicata dal suo tag'
   List the shared screen with this printer's webcams: 'Elenca lo schermo condiviso tra le webcam di questa stampante'
   Listen to all theme sounds: Ascolta tutti i suoni del tema
+  "Live": "In diretta"
   Live Z-offset, with baby steps and Save: Z-Offset in tempo reale, con micro-passi e Salva
   Live view from your webcam: Vista live dalla webcam
   Load: Carica
@@ -3935,6 +3936,8 @@ translations:
   Snapmaker SnapSwap: Snapmaker SnapSwap
   Snapmaker U1: Snapmaker U1
   Snapshot only: Solo istantanea
+  "Snapshots, 2 per second": "Istantanee, 2 al secondo"
+  "Snapshots, every %d s": "Istantanee, ogni %d s"
   Soft: Morbido
   Soft filament is never unloaded: "Il filamento morbido non viene mai scaricato"
   Software Updates: Aggiornamenti software
@@ -4466,6 +4469,8 @@ translations:
   This button controls: Questo pulsante controlla
   This calibration uses the paper friction method to set your Z-offset.: Questa calibrazione
     utilizza il metodo della frizione della carta per impostare lo Z-offset.
+  "This camera sends %s video, which HelixScreen can't play, so it shows snapshots.": "Questa telecamera invia video %s, che HelixScreen non può riprodurre, quindi mostra istantanee."
+  "This camera's video type isn't supported, so it shows snapshots.": "Il tipo di video di questa telecamera non è supportato, quindi mostra istantanee."
   This cannot be undone.: Questa azione non può essere annullata.
   This channel offers v{}, older than the installed v{}. Anything added since then will be removed.: 'Questo canale offre la v{}, precedente alla v{} installata. Tutto ciò che è stato aggiunto da allora verrà rimosso.'
   ? "This check runs Klipper's resonance test along each belt path and compares the two responses. Balanced belts give curves of the same shape, with peaks at the same frequencies.\n\nEach sweep takes a few minutes and moves the toolhead; keep clear of the printer while it runs."

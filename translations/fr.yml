@@ -2333,6 +2333,7 @@ translations:
   Link a slot to the Spoolman spool its tag names: 'Lier un slot à la bobine Spoolman indiquée par son étiquette'
   List the shared screen with this printer's webcams: 'Lister l''écran partagé parmi les webcams de cette imprimante'
   Listen to all theme sounds: Écouter tous les sons du thème
+  "Live": "En direct"
   Live Z-offset, with baby steps and Save: Z-Offset en direct, avec micro-pas et Enregistrer
   Live view from your webcam: Vue en direct de votre webcam
   Load: Charger
@@ -3971,6 +3972,8 @@ translations:
   Snapmaker SnapSwap: Snapmaker SnapSwap
   Snapmaker U1: Snapmaker U1
   Snapshot only: Instantané seulement
+  "Snapshots, 2 per second": "Instantanés, 2 par seconde"
+  "Snapshots, every %d s": "Instantanés, toutes les %d s"
   Soft: Doux
   Soft filament is never unloaded: "Le filament souple n'est jamais déchargé"
   Software Updates: Mises à jour logicielles
@@ -4508,6 +4511,8 @@ translations:
   This button controls: Ce bouton contrôle
   This calibration uses the paper friction method to set your Z-offset.: Cette calibration
     utilise la méthode de friction du papier pour définir votre Z-offset.
+  "This camera sends %s video, which HelixScreen can't play, so it shows snapshots.": "Cette caméra envoie de la vidéo %s, que HelixScreen ne peut pas lire, elle affiche donc des instantanés."
+  "This camera's video type isn't supported, so it shows snapshots.": "Le type de vidéo de cette caméra n'est pas pris en charge, elle affiche donc des instantanés."
   This cannot be undone.: Cette action est irréversible.
   This channel offers v{}, older than the installed v{}. Anything added since then will be removed.: 'Ce canal propose la v{}, plus ancienne que la v{} installée. Tout ce qui a été ajouté depuis sera supprimé.'
   ? "This check runs Klipper's resonance test along each belt path and compares the two responses. Balanced belts give curves of the same shape, with peaks at the same frequencies.\n\nEach sweep takes a few minutes and moves the toolhead; keep clear of the printer while it runs."

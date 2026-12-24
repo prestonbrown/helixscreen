@@ -2252,6 +2252,7 @@ translations:
   Link a slot to the Spoolman spool its tag names: Link a slot to the Spoolman spool its tag names
   List the shared screen with this printer's webcams: List the shared screen with this printer's webcams
   Listen to all theme sounds: Listen to all theme sounds
+  Live: Live
   Live Z-offset, with baby steps and Save: Live Z-offset, with baby steps and Save
   Live view from your webcam: Live view from your webcam
   Load: Load
@@ -3858,6 +3859,8 @@ translations:
   Snapmaker SnapSwap: Snapmaker SnapSwap
   Snapmaker U1: Snapmaker U1
   Snapshot only: Snapshot only
+  Snapshots, 2 per second: Snapshots, 2 per second
+  Snapshots, every %d s: Snapshots, every %d s
   Soft: Soft
   Soft filament is never unloaded: Soft filament is never unloaded
   Software Updates: Software Updates
@@ -4371,6 +4374,8 @@ translations:
   This button controls: This button controls
   This calibration uses the paper friction method to set your Z-offset.: This calibration
     uses the paper friction method to set your Z-offset.
+  This camera sends %s video, which HelixScreen can't play, so it shows snapshots.: This camera sends %s video, which HelixScreen can't play, so it shows snapshots.
+  This camera's video type isn't supported, so it shows snapshots.: This camera's video type isn't supported, so it shows snapshots.
   This cannot be undone.: This cannot be undone.
   This channel offers v{}, older than the installed v{}. Anything added since then will be removed.: This channel offers v{}, older than the installed v{}. Anything added since then will be removed.
   ? "This check runs Klipper's resonance test along each belt path and compares the two responses. Balanced belts give curves of the same shape, with peaks at the same frequencies.\n\nEach sweep takes a few minutes and moves the toolhead; keep clear of the printer while it runs."

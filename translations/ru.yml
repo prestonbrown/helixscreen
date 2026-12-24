@@ -2348,6 +2348,7 @@ translations:
   Link a slot to the Spoolman spool its tag names: 'Привязывать слот к катушке Spoolman, указанной в его метке'
   List the shared screen with this printer's webcams: 'Показывать общий экран среди веб-камер этого принтера'
   Listen to all theme sounds: Прослушать все звуки темы
+  "Live": "Прямой эфир"
   Live Z-offset, with baby steps and Save: Z-смещение в реальном времени, с подстройкой и сохранением
   Live view from your webcam: Прямая трансляция с веб-камеры
   Load: Загрузить
@@ -3983,6 +3984,8 @@ translations:
   Snapmaker SnapSwap: Snapmaker SnapSwap
   Snapmaker U1: Snapmaker U1
   Snapshot only: Только снимок
+  "Snapshots, 2 per second": "Снимки, 2 в секунду"
+  "Snapshots, every %d s": "Снимки, каждые %d с"
   Soft: Мягкий
   Soft filament is never unloaded: "Мягкий филамент никогда не выгружается"
   Software Updates: Обновления ПО
@@ -4516,6 +4519,8 @@ translations:
   This button controls: Эта кнопка управляет
   This calibration uses the paper friction method to set your Z-offset.: Эта калибровка
     использует метод трения бумаги об сопло для установки Z-смещения.
+  "This camera sends %s video, which HelixScreen can't play, so it shows snapshots.": "Эта камера передает видео %s, которое HelixScreen не может воспроизвести, поэтому показывает снимки."
+  "This camera's video type isn't supported, so it shows snapshots.": "Тип видео этой камеры не поддерживается, поэтому она показывает снимки."
   This cannot be undone.: Это действие нельзя отменить.
   This channel offers v{}, older than the installed v{}. Anything added since then will be removed.: 'Этот канал предлагает v{}, старее установленной v{}. Всё добавленное с тех пор будет удалено.'
   ? "This check runs Klipper's resonance test along each belt path and compares the two responses. Balanced belts give curves of the same shape, with peaks at the same frequencies.\n\nEach sweep takes a few minutes and moves the toolhead; keep clear of the printer while it runs."

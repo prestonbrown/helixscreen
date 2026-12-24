@@ -43,6 +43,12 @@ WebcamInfo webrtc(const std::string& name, const std::string& path = "/webrtc/")
 
 } // namespace
 
+TEST_CASE("webcam video type names the player HelixScreen lacks", "[webcam][camera]") {
+    CHECK(video_type_name("webrtc-camerastreamer") == "WebRTC");
+    CHECK(video_type_name("hlsstream") == "HLS");
+    CHECK(video_type_name("ipstream").empty());
+}
+
 TEST_CASE("webcam auto-pick prefers the first MJPEG entry", "[webcam][camera]") {
     std::vector<WebcamInfo> cams = {webrtc("Chamber"), mjpeg("Nozzle", "/nozzle/"),
                                     mjpeg("Bed", "/bed/")};

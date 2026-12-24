@@ -11,6 +11,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <utility>
 
 namespace helix {
 
@@ -85,6 +86,17 @@ bool is_mjpeg_service(const std::string& service) {
         return false;
     return service.find("mjpeg") != std::string::npos ||
            service.find("ustreamer") != std::string::npos;
+}
+
+std::string video_type_name(const std::string& service) {
+    static const std::pair<const char*, const char*> kTypes[] = {
+        {"webrtc", "WebRTC"}, {"hls", "HLS"}, {"rtsp", "RTSP"}};
+    for (const auto& [key, name] : kTypes) {
+        if (service.find(key) != std::string::npos) {
+            return name;
+        }
+    }
+    return {};
 }
 
 bool is_usable(const WebcamInfo& cam) {

@@ -343,6 +343,10 @@ subject:cam_rot_180_active
 subject:cam_rot_270_active
 subject:cam_rot_90_active
 subject:cam_source_count
+subject:cam_source_why
+subject:cam_source_why_shown
+subject:camera_fullscreen_feed_label
+subject:camera_fullscreen_feed_shown
 subject:camera_status_text
 subject:connection_api_key
 subject:connection_discovering

@@ -2135,6 +2135,7 @@
   <translation tag="Link a slot to the Spoolman spool its tag names" pl="Powiąż slot ze szpulą Spoolman wskazaną przez jego tag"/>
   <translation tag="List the shared screen with this printer&apos;s webcams" pl="Pokazuj udostępniony ekran wśród kamer tej drukarki"/>
   <translation tag="Listen to all theme sounds" pl="Odsłuchaj wszystkie dźwięki motywu"/>
+  <translation tag="Live" pl="Na żywo"/>
   <translation tag="Live Z-offset, with baby steps and Save" pl="Offset Z na żywo, z babystepami i zapisem"/>
   <translation tag="Live view from your webcam" pl="Obraz na żywo z kamery"/>
   <translation tag="Load" pl="Ładuj"/>
@@ -3676,6 +3677,8 @@
   <translation tag="Snapmaker SnapSwap" pl="Snapmaker SnapSwap"/>
   <translation tag="Snapmaker U1" pl="Snapmaker U1"/>
   <translation tag="Snapshot only" pl="Tylko zdjęcie"/>
+  <translation tag="Snapshots, 2 per second" pl="Zdjęcia, 2 na sekundę"/>
+  <translation tag="Snapshots, every %d s" pl="Zdjęcia, co %d s"/>
   <translation tag="Soft" pl="Miękki"/>
   <translation tag="Soft filament is never unloaded" pl="Miękki filament nigdy nie jest rozładowywany"/>
   <translation tag="Software Updates" pl="Aktualizacje oprogramowania"/>
@@ -4147,6 +4150,8 @@
   <translation tag="This Happy Hare system does not support bypass mode" pl="Ten system Happy Hare nie obsługuje trybu obejścia"/>
   <translation tag="This button controls" pl="Ten przycisk steruje"/>
   <translation tag="This calibration uses the paper friction method to set your Z-offset." pl="Ta kalibracja ustawia offset Z metodą tarcia kartki."/>
+  <translation tag="This camera sends %s video, which HelixScreen can&apos;t play, so it shows snapshots." pl="Ta kamera wysyła wideo %s, którego HelixScreen nie może odtworzyć, więc pokazuje zdjęcia."/>
+  <translation tag="This camera&apos;s video type isn&apos;t supported, so it shows snapshots." pl="Typ wideo tej kamery nie jest obsługiwany, więc pokazuje zdjęcia."/>
   <translation tag="This cannot be undone." pl="Tego nie można cofnąć."/>
   <translation tag="This channel offers v{}, older than the installed v{}. Anything added since then will be removed." pl="Ten kanał oferuje v{}, starszą niż zainstalowana v{}. Wszystko dodane od tamtej pory zostanie usunięte."/>
   <translation tag="This check runs Klipper&apos;s resonance test along each belt path and compares the two responses. Balanced belts give curves of the same shape, with peaks at the same frequencies.&#10;&#10;Each sweep takes a few minutes and moves the toolhead; keep clear of the printer while it runs." pl="To sprawdzenie wykonuje test rezonansu Klippera wzdłuż ścieżki każdego pasa i porównuje obie odpowiedzi. Zrównoważone pasy dają krzywe o tym samym kształcie, ze szczytami przy tych samych częstotliwościach.&#10;&#10;Każde przemiatanie trwa kilka minut i porusza głowicą; trzymaj się z dala od drukarki podczas pracy."/>
