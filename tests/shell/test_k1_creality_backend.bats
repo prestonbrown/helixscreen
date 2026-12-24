@@ -255,6 +255,19 @@ display-server" ] || fail "killed: $(cat "$kills")"
 K1_CREALITY_BACKEND_ENABLED=1" ]
     grep -q "WARN.*Could not save" "$BATS_TEST_TMPDIR/log"
     [ -z "$(ls "$INSTALL_DIR/config" | grep k1tmp)" ]
+
+    # No room for the new copy, replace branch and append branch alike: the
+    # original stays, the call returns 0, a warning is logged.
+    local before keyless=$'HELIX_LOG_LEVEL=debug' how
+    for how in "$(cat "$env")" "$keyless"; do
+        printf '%s\n' "$how" > "$env"
+        before="$(cat "$env")"
+        : > "$BATS_TEST_TMPDIR/log"
+        TMP_DIR="$BATS_TEST_TMPDIR/no-such-dir" run _k1_backend_save_choice 0
+        [ "$status" -eq 0 ]
+        [ "$(cat "$env")" = "$before" ] || fail "cut-short copy replaced the file"
+        grep -q "WARN.*Could not save" "$BATS_TEST_TMPDIR/log"
+    done
 }
 
 @test "k1 init script: start does nothing while helixscreen.env saves 0" {
