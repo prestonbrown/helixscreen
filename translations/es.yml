@@ -6013,7 +6013,7 @@ translations:
   The hub is clear. {} can load now.: 'El hub está libre. {} ya puede cargar.'
   "The label didn't print: {}": "La etiqueta no se imprimió: {}"
   The lane did not reach the toolhead: 'El carril no llegó al cabezal'
-  The lane forgets this spool. The filament itself stays where it is.: 'El carril olvida esta bobina. El filamento se queda donde está.'
+  The lane forgets this spool. Nothing is unloaded.: 'El carril olvida esta bobina. No se descarga nada.'
   The lane is empty and ready for a new spool.: 'El carril está vacío y listo para una bobina nueva.'
   The lane is loaded. Resume the print?: 'El carril está cargado. ¿Reanudar la impresión?'
   The lane settings weren't changed, and the spool wasn't saved. Change the spool again to save it.: 'Los ajustes del carril no se cambiaron y la bobina no se guardó. Cambia la bobina de nuevo para guardarla.'

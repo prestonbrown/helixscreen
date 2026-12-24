@@ -6013,7 +6013,7 @@ translations:
   The hub is clear. {} can load now.: 'ハブが空きました。{}を装填できます。'
   "The label didn't print: {}": "ラベルを印刷できませんでした: {}"
   The lane did not reach the toolhead: 'レーンがツールヘッドに届きませんでした'
-  The lane forgets this spool. The filament itself stays where it is.: 'レーンはこのスプールの情報を消去します。フィラメント自体はそのままです。'
+  The lane forgets this spool. Nothing is unloaded.: 'レーンはこのスプールの情報を消去します。排出は行いません。'
   The lane is empty and ready for a new spool.: 'レーンは空で、新しいスプールを入れられます。'
   The lane is loaded. Resume the print?: 'レーンを装填しました。印刷を再開しますか?'
   The lane settings weren't changed, and the spool wasn't saved. Change the spool again to save it.: 'レーンの設定は変更されず、スプールも保存されませんでした。スプールをもう一度変更して保存してください。'

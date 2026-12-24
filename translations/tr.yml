@@ -5922,7 +5922,7 @@ translations:
   "The hub is clear. {} can load now.": "Birleştirme noktası boş. {} artık yüklenebilir."
   "The label didn't print: {}": "Etiket yazdırılamadı: {}"
   "The lane did not reach the toolhead": "Kanaldaki filament baskı kafasına ulaşmadı"
-  "The lane forgets this spool. The filament itself stays where it is.": "Kanal bu makaraya ait eşleştirmeyi unutacak. Filament fiziksel olarak yerinde kalacak."
+  "The lane forgets this spool. Nothing is unloaded.": "Kanal bu makaraya ait eşleştirmeyi unutacak. Hiçbir şey boşaltılmaz."
   "The lane is empty and ready for a new spool.": "Kanal boş ve yeni makara için hazır."
   "The lane is loaded. Resume the print?": "Kanal yüklendi. Baskı sürdürülsün mü?"
   The lane settings weren't changed, and the spool wasn't saved. Change the spool again to save it.: 'Kanal ayarları değiştirilmedi ve makara kaydedilmedi. Kaydetmek için makarayı yeniden değiştirin.'

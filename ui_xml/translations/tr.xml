@@ -5835,7 +5835,7 @@
   <translation tag="The hub is clear. {} can load now." tr="Birleştirme noktası boş. {} artık yüklenebilir."/>
   <translation tag="The label didn&apos;t print: {}" tr="Etiket yazdırılamadı: {}"/>
   <translation tag="The lane did not reach the toolhead" tr="Kanaldaki filament baskı kafasına ulaşmadı"/>
-  <translation tag="The lane forgets this spool. The filament itself stays where it is." tr="Kanal bu makaraya ait eşleştirmeyi unutacak. Filament fiziksel olarak yerinde kalacak."/>
+  <translation tag="The lane forgets this spool. Nothing is unloaded." tr="Kanal bu makaraya ait eşleştirmeyi unutacak. Hiçbir şey boşaltılmaz."/>
   <translation tag="The lane is empty and ready for a new spool." tr="Kanal boş ve yeni makara için hazır."/>
   <translation tag="The lane is loaded. Resume the print?" tr="Kanal yüklendi. Baskı sürdürülsün mü?"/>
   <translation tag="The lane settings weren&apos;t changed, and the spool wasn&apos;t saved. Change the spool again to save it." tr="Kanal ayarları değiştirilmedi ve makara kaydedilmedi. Kaydetmek için makarayı yeniden değiştirin."/>

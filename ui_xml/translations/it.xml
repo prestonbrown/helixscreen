@@ -5835,7 +5835,7 @@
   <translation tag="The hub is clear. {} can load now." it="L&apos;hub è libero. {} ora può caricare."/>
   <translation tag="The label didn&apos;t print: {}" it="L&apos;etichetta non è stata stampata: {}"/>
   <translation tag="The lane did not reach the toolhead" it="La corsia non ha raggiunto la testina"/>
-  <translation tag="The lane forgets this spool. The filament itself stays where it is." it="La corsia dimentica questa bobina. Il filamento resta dov&apos;è."/>
+  <translation tag="The lane forgets this spool. Nothing is unloaded." it="La corsia dimentica questa bobina. Non viene scaricato nulla."/>
   <translation tag="The lane is empty and ready for a new spool." it="La corsia è vuota e pronta per una nuova bobina."/>
   <translation tag="The lane is loaded. Resume the print?" it="La corsia è caricata. Riprendere la stampa?"/>
   <translation tag="The lane settings weren&apos;t changed, and the spool wasn&apos;t saved. Change the spool again to save it." it="Le impostazioni della corsia non sono state modificate e la bobina non è stata salvata. Modifica di nuovo la bobina per salvarla."/>

@@ -5835,7 +5835,7 @@
   <translation tag="The hub is clear. {} can load now." de="Der Hub ist frei. {} kann jetzt laden."/>
   <translation tag="The label didn&apos;t print: {}" de="Das Etikett wurde nicht gedruckt: {}"/>
   <translation tag="The lane did not reach the toolhead" de="Die Spur hat den Werkzeugkopf nicht erreicht"/>
-  <translation tag="The lane forgets this spool. The filament itself stays where it is." de="Die Spur vergisst diese Spule. Das Filament selbst bleibt, wo es ist."/>
+  <translation tag="The lane forgets this spool. Nothing is unloaded." de="Die Spur vergisst diese Spule. Es wird nichts entladen."/>
   <translation tag="The lane is empty and ready for a new spool." de="Die Spur ist leer und bereit für eine neue Spule."/>
   <translation tag="The lane is loaded. Resume the print?" de="Die Spur ist geladen. Druck fortsetzen?"/>
   <translation tag="The lane settings weren&apos;t changed, and the spool wasn&apos;t saved. Change the spool again to save it." de="Die Lane-Einstellungen wurden nicht geändert und die Spule wurde nicht gespeichert. Ändere die Spule erneut, um sie zu speichern."/>

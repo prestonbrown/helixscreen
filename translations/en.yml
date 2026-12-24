@@ -5982,7 +5982,7 @@ translations:
   The hub is clear. {} can load now.: The hub is clear. {} can load now.
   "The label didn't print: {}": "The label didn't print: {}"
   The lane did not reach the toolhead: The lane did not reach the toolhead
-  The lane forgets this spool. The filament itself stays where it is.: The lane forgets this spool. The filament itself stays where it is.
+  The lane forgets this spool. Nothing is unloaded.: The lane forgets this spool. Nothing is unloaded.
   The lane is empty and ready for a new spool.: The lane is empty and ready for a new spool.
   The lane is loaded. Resume the print?: The lane is loaded. Resume the print?
   The lane settings weren't changed, and the spool wasn't saved. Change the spool again to save it.: The lane settings weren't changed, and the spool wasn't saved. Change the spool again to save it.

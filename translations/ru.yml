@@ -6013,7 +6013,7 @@ translations:
   The hub is clear. {} can load now.: 'Хаб свободен. {} теперь можно загрузить.'
   "The label didn't print: {}": "Этикетка не напечатана: {}"
   The lane did not reach the toolhead: 'Канал не дошёл до печатающей головки'
-  The lane forgets this spool. The filament itself stays where it is.: 'Канал забудет эту катушку. Сам филамент останется на месте.'
+  The lane forgets this spool. Nothing is unloaded.: 'Канал забудет эту катушку. Ничего не выгружается.'
   The lane is empty and ready for a new spool.: 'Канал пуст и готов к новой катушке.'
   The lane is loaded. Resume the print?: 'Канал загружен. Продолжить печать?'
   The lane settings weren't changed, and the spool wasn't saved. Change the spool again to save it.: 'Настройки канала не изменены, катушка не сохранена. Измените катушку снова, чтобы сохранить её.'

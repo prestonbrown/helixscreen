@@ -5843,7 +5843,7 @@
   <translation tag="The hub is clear. {} can load now." fr="Le hub est libre. {} peut maintenant charger."/>
   <translation tag="The label didn&apos;t print: {}" fr="L&apos;étiquette ne s&apos;est pas imprimée : {}"/>
   <translation tag="The lane did not reach the toolhead" fr="La voie n&apos;a pas atteint la tête d&apos;outil"/>
-  <translation tag="The lane forgets this spool. The filament itself stays where it is." fr="La voie oublie cette bobine. Le filament lui-même reste en place."/>
+  <translation tag="The lane forgets this spool. Nothing is unloaded." fr="La voie oublie cette bobine. Rien n&apos;est déchargé."/>
   <translation tag="The lane is empty and ready for a new spool." fr="La voie est vide et prête pour une nouvelle bobine."/>
   <translation tag="The lane is loaded. Resume the print?" fr="La voie est chargée. Reprendre l&apos;impression ?"/>
   <translation tag="The lane settings weren&apos;t changed, and the spool wasn&apos;t saved. Change the spool again to save it." fr="Les réglages de la voie n&apos;ont pas été modifiés et la bobine n&apos;a pas été enregistrée. Modifiez à nouveau la bobine pour l&apos;enregistrer."/>

@@ -6108,7 +6108,7 @@ translations:
   The hub is clear. {} can load now.: De hub is vrij. {} kan nu laden.
   'The label didn''t print: {}': 'Het label is niet geprint: {}'
   The lane did not reach the toolhead: De baan bereikte de printkop niet
-  The lane forgets this spool. The filament itself stays where it is.: De baan vergeet deze spoel. Het filament zelf blijft waar het is.
+  The lane forgets this spool. Nothing is unloaded.: De baan vergeet deze spoel. Er wordt niets ontladen.
   The lane is empty and ready for a new spool.: De baan is leeg en klaar voor een nieuwe spoel.
   The lane is loaded. Resume the print?: De baan is geladen. Print hervatten?
   The lane settings weren't changed, and the spool wasn't saved. Change the spool again to save it.: 'De baaninstellingen zijn niet gewijzigd en de spoel is niet opgeslagen. Wijzig de spoel opnieuw om hem op te slaan.'

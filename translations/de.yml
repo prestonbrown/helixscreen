@@ -6013,7 +6013,7 @@ translations:
   The hub is clear. {} can load now.: 'Der Hub ist frei. {} kann jetzt laden.'
   "The label didn't print: {}": "Das Etikett wurde nicht gedruckt: {}"
   The lane did not reach the toolhead: 'Die Spur hat den Werkzeugkopf nicht erreicht'
-  The lane forgets this spool. The filament itself stays where it is.: 'Die Spur vergisst diese Spule. Das Filament selbst bleibt, wo es ist.'
+  The lane forgets this spool. Nothing is unloaded.: 'Die Spur vergisst diese Spule. Es wird nichts entladen.'
   The lane is empty and ready for a new spool.: 'Die Spur ist leer und bereit für eine neue Spule.'
   The lane is loaded. Resume the print?: 'Die Spur ist geladen. Druck fortsetzen?'
   The lane settings weren't changed, and the spool wasn't saved. Change the spool again to save it.: 'Die Lane-Einstellungen wurden nicht geändert und die Spule wurde nicht gespeichert. Ändere die Spule erneut, um sie zu speichern.'

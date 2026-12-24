@@ -6016,7 +6016,7 @@ translations:
   The hub is clear. {} can load now.: 'Le hub est libre. {} peut maintenant charger.'
   "The label didn't print: {}": "L'étiquette ne s'est pas imprimée : {}"
   The lane did not reach the toolhead: 'La voie n''a pas atteint la tête d''outil'
-  The lane forgets this spool. The filament itself stays where it is.: 'La voie oublie cette bobine. Le filament lui-même reste en place.'
+  The lane forgets this spool. Nothing is unloaded.: 'La voie oublie cette bobine. Rien n''est déchargé.'
   The lane is empty and ready for a new spool.: 'La voie est vide et prête pour une nouvelle bobine.'
   The lane is loaded. Resume the print?: 'La voie est chargée. Reprendre l''impression ?'
   The lane settings weren't changed, and the spool wasn't saved. Change the spool again to save it.: 'Les réglages de la voie n''ont pas été modifiés et la bobine n''a pas été enregistrée. Modifiez à nouveau la bobine pour l''enregistrer.'

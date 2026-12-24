@@ -6013,7 +6013,7 @@ translations:
   The hub is clear. {} can load now.: '集线器已空闲。{}现在可以加载。'
   "The label didn't print: {}": "标签未打印：{}"
   The lane did not reach the toolhead: '耗材通道未到达工具头'
-  The lane forgets this spool. The filament itself stays where it is.: '耗材通道将忘记此料盘。耗材本身保持原位。'
+  The lane forgets this spool. Nothing is unloaded.: '耗材通道将忘记此料盘。不会卸载耗材。'
   The lane is empty and ready for a new spool.: '耗材通道已空，可放入新料盘。'
   The lane is loaded. Resume the print?: '耗材通道已加载。恢复打印?'
   The lane settings weren't changed, and the spool wasn't saved. Change the spool again to save it.: '料盘通道设置未更改,料盘也未保存。请再次更改料盘以保存。'
