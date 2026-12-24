@@ -72,10 +72,17 @@ else
     done
 fi
 
-# Per-platform assets, in both places
+# Per-platform assets, in both places. The one armv7 build ships under the names of
+# its two printers.
 for p in $PLATFORMS; do
-    for dir in "$ARTIFACT" "$RELEASE_DIR"; do
-        expect_file "$dir/helixscreen-$p.zip" "$p zip in $dir"
+    case "$p" in
+        armv7) zips="ad5m cc1" ;;
+        *) zips="$p" ;;
+    esac
+    for zip in $zips; do
+        for dir in "$ARTIFACT" "$RELEASE_DIR"; do
+            expect_file "$dir/helixscreen-$zip.zip" "$zip zip in $dir"
+        done
     done
 done
 

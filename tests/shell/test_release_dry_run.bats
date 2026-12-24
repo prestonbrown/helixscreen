@@ -152,13 +152,14 @@ PY
 VERSION=0.0.0-dryrun.42
 BASE=https://cdn.example.invalid/dry-run/42/
 
-# A consistent artifact + R2 prefix for pi and x86 on channels beta and dev.
+# A consistent artifact + R2 prefix for pi, x86 and the two armv7 printers on channels
+# beta and dev.
 make_fixture() {
     ART="$BATS_TEST_TMPDIR/art" R2="$BATS_TEST_TMPDIR/r2"
     REL="$R2/releases/v$VERSION"
     mkdir -p "$ART" "$REL" "$R2/beta" "$R2/dev"
     local p
-    for p in pi x86; do
+    for p in pi x86 ad5m cc1; do
         echo "$p zip" > "$ART/helixscreen-$p.zip"
     done
     echo '#!/bin/sh' > "$ART/install.sh"
@@ -177,7 +178,7 @@ make_fixture() {
 
 verify() {
     run scripts/verify-dry-run-release.sh --artifact "$ART" --r2 "$R2" --base-url "$BASE" \
-        --version "$VERSION" --platforms "pi x86" --channels "$CH"
+        --version "$VERSION" --platforms "pi x86 armv7" --channels "$CH"
 }
 
 # Adds an ESP32 board's three files to the release and regenerates the manifests.
@@ -211,7 +212,8 @@ add_esp32() {
         'add_esp32; echo x >> $REL/helixscreen-esp32-ktouch-main-v$VERSION.bin|1|sha256 for ${BASE}releases/v$VERSION/helixscreen-esp32-ktouch-main-v$VERSION.bin' \
         'rm $R2/dev/manifest.json.minisig|1|dev/manifest.json.minisig missing from R2' \
         'rm $R2/dev/manifest.json.pqsig|1|dev/manifest.json.pqsig missing from R2' \
-        'rm $REL/helixscreen-x86.zip|1|x86 zip in $REL missing'; do
+        'rm $REL/helixscreen-x86.zip|1|x86 zip in $REL missing' \
+        'rm $REL/helixscreen-cc1.zip|1|cc1 zip in $REL missing'; do
         IFS='|' read -r damage code want <<< "$row"
         rm -rf "$BATS_TEST_TMPDIR/art" "$BATS_TEST_TMPDIR/r2"
         make_fixture
