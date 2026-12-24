@@ -2,9 +2,9 @@
 
 ## elysium.mod
 
-"Elysium" by Jester of Sanity (Volker Tripp), licensed Creative Commons
-Attribution-NonCommercial-ShareAlike as listed at
-https://modarchive.org/index.php?request=view_by_moduleid&query=40475
+"Elysium" by Jester of Sanity (Volker Tripp), licensed CC BY-NC-SA 4.0 as
+listed at https://modarchive.org/index.php?request=view_by_moduleid&query=40475
+https://creativecommons.org/licenses/by-nc-sa/4.0/
 
 Unmodified. MD5 45b205dd41fe63c2de0e77ae749322de.
 

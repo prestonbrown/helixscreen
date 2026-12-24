@@ -100,7 +100,7 @@ Fonts, compiled into the binary or shipped beside it:
 - V10 engine sound by Edvvc, in pole_position_nights.mod (assets/sounds/CREDITS.md)
   - CC BY-SA 3.0
 - "Elysium" by Jester of Sanity (Volker Tripp), elysium.mod (assets/sounds/CREDITS.md)
-  - Creative Commons Attribution-NonCommercial-ShareAlike
+  - CC BY-NC-SA 4.0 (https://creativecommons.org/licenses/by-nc-sa/4.0/)
 
 Libraries and data that come from the build toolchain or are fetched while
 building, in the packages that carry them:
