@@ -550,13 +550,13 @@ void SkewRingRunner::print_ring() {
         publish();
         return;
     }
-    confirm_print(
-        lv_tr("Print the ring?"),
-        current_ && has_readings(current_->session)
-            ? lv_tr("Clear the bed. The print takes about an hour. Its readings replace the "
-                    "ones typed so far.")
-            : lv_tr("Clear the bed. The print takes about an hour."),
-        [this]() { begin_print(); });
+    confirm_print(lv_tr("Print the ring?"),
+                  current_ && has_readings(current_->session)
+                      ? lv_tr("Clear the bed. The print takes about an hour and a half. Its "
+                              "readings replace the "
+                              "ones typed so far.")
+                      : lv_tr("Clear the bed. The print takes about an hour and a half."),
+                  [this]() { begin_print(); });
 }
 
 void SkewRingRunner::confirm_print(const char* title, const char* message,

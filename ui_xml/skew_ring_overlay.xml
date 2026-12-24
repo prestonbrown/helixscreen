@@ -104,7 +104,7 @@
             <bind_flag_if_eq subject="skew_ring_refusal" flag="hidden" ref_value="0"/>
           </text_small>
           <cal_intro_badge name="skew_ring_badge_caliper" text="needs a caliper"/>
-          <cal_intro_badge name="skew_ring_badge_time" text="about 1 hour"/>
+          <cal_intro_badge name="skew_ring_badge_time" text="about 1.5 hours"/>
           <cal_intro_badge name="skew_ring_badge_heat" bind="skew_ring_heat" variant="warm"/>
         </calibration_intro-badges>
       </calibration_intro>
