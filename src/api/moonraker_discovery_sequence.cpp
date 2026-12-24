@@ -800,6 +800,11 @@ void check_webcams_reachable(std::vector<WebcamInfo>& cams, bool probe_local_end
 void MoonrakerDiscoverySequence::detect_webcam(json service_state, bool probe_local_endpoints,
                                                bool refresh) {
     const uint64_t generation = ++*webcam_generation_;
+    if (!refresh) {
+        // A connect may be to another printer: none of its cameras has worked yet.
+        std::lock_guard<std::mutex> lock(last_webcams_->mutex);
+        last_webcams_->detection = {};
+    }
     client_.send_jsonrpc(
         "server.webcams.list", json::object(),
         [service_state = std::move(service_state), probe_local_endpoints, refresh, generation,

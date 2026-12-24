@@ -465,6 +465,7 @@ void CameraStream::stream_thread_func() {
                 // the timeout just drives periodic reconnection.
                 int timeout = ever_connected ? kStreamTimeoutSec : kStreamConnectTimeoutSec;
                 req->timeout = timeout;
+                req->connect_timeout = kConnectTimeoutSec;
                 spdlog::debug(
                     "[CameraStream] Attempting stream connection to {} (timeout={}s, attempt={})",
                     stream_url_, timeout, stream_fail_count_ + 1);
@@ -820,6 +821,7 @@ void CameraStream::fetch_snapshot() {
         req->method = HTTP_GET;
         req->url = snapshot_url_;
         req->timeout = kSnapshotTimeoutSec;
+        req->connect_timeout = kConnectTimeoutSec;
 
         // Store weak reference for cancellation by stop()
         {

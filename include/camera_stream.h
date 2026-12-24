@@ -432,6 +432,8 @@ class CameraStream {
     static constexpr int kBusySnapshotIntervalMs = 2000;
     static constexpr int kMaxSnapshotFailures = 3;
     static constexpr std::chrono::seconds kJoinTimeout{5};
+    /// Under kJoinTimeout: a connect to a powered-off host cannot be canceled.
+    static constexpr int kConnectTimeoutSec = 4;
     // A platform-TLS snapshot cannot be cancelled by stop(); its deadline stays
     // under the join wait so stop() never has to detach the worker for it.
     static constexpr int kPlatformSnapshotTimeoutSec = 4;
