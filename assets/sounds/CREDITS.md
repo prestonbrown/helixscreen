@@ -1,5 +1,17 @@
 # Sound credits
 
+## elysium.mod
+
+"Elysium" by Jester of Sanity (Volker Tripp), licensed Creative Commons
+Attribution-NonCommercial-ShareAlike as listed at
+https://modarchive.org/index.php?request=view_by_moduleid&query=40475
+
+Unmodified. MD5 45b205dd41fe63c2de0e77ae749322de.
+
+## midnight_toolpath.mod
+
+Original to HelixScreen. Every sample is synthesized. GPL-3.0-or-later.
+
 ## pole_position_nights.mod
 
 4-channel ProTracker module. The V10 engine sample is cut from

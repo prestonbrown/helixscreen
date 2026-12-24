@@ -4203,7 +4203,7 @@ translations:
   Plate {}: 'Пластина {}'
   Platform: Платформа
   'Platform: ': 'Платформа: '
-  Play / stop Crockett's Theme: Воспроизвести / остановить «Crockett's Theme»
+  Play / stop Midnight Toolpath: Воспроизвести / остановить «Midnight Toolpath»
   Please enter a theme name: Введите название темы
   Please enter a valid port (1-65535).: Введите корректный порт (1-65535).
   Please enter an IP address or hostname.: Введите IP-адрес или имя хоста.
@@ -5400,7 +5400,6 @@ translations:
   Sound Theme: Звуковая тема
   Sounds: Звуки
   Source: Источник
-  Space Debris mod by Markus 'Captain' Kaarlonen: Space Debris мод от Markus 'Captain' Kaarlonen
   Spacious: Очень просторно
   Spaghetti Detection: Обнаружение «спагетти»
   Spaghetti detected: Обнаружены «спагетти»

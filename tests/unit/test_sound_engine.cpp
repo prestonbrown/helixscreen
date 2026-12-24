@@ -17,6 +17,7 @@
 #include <atomic>
 #include <chrono>
 #include <cmath>
+#include <filesystem>
 #include <thread>
 #include <vector>
 
@@ -118,6 +119,13 @@ TEST_CASE("shape_for_playback: humanize scales pitch, sweep, filter and velocity
 
 TEST_CASE("Shipped default theme: a soft tap on speakers, the plain click on buzzers",
           "[sound][theme]") {
+    for (const auto& file : std::filesystem::directory_iterator("assets/config/sounds")) {
+        CAPTURE(file.path().string());
+        const auto shipped = SoundThemeParser::load_from_file(file.path().string());
+        REQUIRE(shipped.has_value());
+        CHECK_FALSE(shipped->sounds.empty());
+    }
+
     auto theme = SoundThemeParser::load_from_file("assets/config/sounds/default.json");
     REQUIRE(theme.has_value());
     const auto& tap = theme->sounds.at("button_tap");

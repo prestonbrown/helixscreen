@@ -4141,7 +4141,7 @@ translations:
   "Plate {}": "Tabla {}"
   "Platform": "Platform"
   "Platform: ": "Platform: "
-  "Play / stop Crockett's Theme": "Crockett's Theme parçasını oynat / durdur"
+  "Play / stop Midnight Toolpath": "Midnight Toolpath parçasını oynat / durdur"
   "Please enter a theme name": "Lütfen tema adı girin"
   "Please enter a valid port (1-65535).": "Geçerli bir port girin (1-65535)."
   "Please enter an IP address or hostname.": "IP adresi veya ana bilgisayar adı girin."
@@ -5330,7 +5330,6 @@ translations:
   "Sound Theme": "Ses teması"
   "Sounds": "Sesler"
   "Source": "Kaynak"
-  "Space Debris mod by Markus 'Captain' Kaarlonen": "Space Debris mod by Markus 'Captain' Kaarlonen"
   Spacious: Ferah
   "Spaghetti Detection": "Spagetti hatası algılama"
   "Spaghetti detected": "Spagetti hatası algılandı"

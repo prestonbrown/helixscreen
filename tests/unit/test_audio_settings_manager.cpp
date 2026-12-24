@@ -2,12 +2,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "../lvgl_test_fixture.h"
+#include "../test_helpers/scoped_env.h"
+#include "../test_helpers/unique_temp_dir.h"
 #include "audio_settings_manager.h"
+#include "config.h"
 #include "helix-xml/src/xml/lv_xml.h"
 #include "sound_manager.h"
 
 #include <algorithm>
 #include <cstdlib>
+#include <filesystem>
+#include <fstream>
 #include <optional>
 #include <string>
 
@@ -58,4 +63,28 @@ TEST_CASE_METHOD(LVGLTestFixture, "AudioSettingsManager publishes the lists the 
     CHECK(locked_without_env == 0);
 
     audio.deinit_subjects();
+}
+
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "A saved replaced theme moves on, unless the user has a theme of that name",
+                 "[audio_settings][sound]") {
+    helix::test::ScopedTempDir dir("helix-sound-theme");
+    helix::ScopedEnv config_dir("HELIX_CONFIG_DIR", dir.path().c_str());
+    std::filesystem::create_directories(dir.path() + "/sounds");
+    std::ofstream(dir.path() + "/sounds/miami_vice.json") << "{}";
+
+    auto* config = Config::get_instance();
+    auto& audio = AudioSettingsManager::instance();
+    const std::string before = audio.get_sound_theme();
+
+    config->set<std::string>("/sound_theme", "crocketts_theme");
+    CHECK(audio.get_sound_theme() == "midnight_toolpath");
+    CHECK(config->get<std::string>("/sound_theme", "") == "midnight_toolpath");
+
+    config->set<std::string>("/sound_theme", "miami_vice");
+    CHECK(audio.get_sound_theme() == "miami_vice");
+    std::filesystem::remove(dir.path() + "/sounds/miami_vice.json");
+    CHECK(audio.get_sound_theme() == "glass");
+
+    config->set<std::string>("/sound_theme", before);
 }
