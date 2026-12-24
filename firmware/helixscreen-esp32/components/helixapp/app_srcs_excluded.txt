@@ -152,6 +152,10 @@ src/calibration/pluck_onsets.cpp  # not in the v1 Core+AMS cut
 src/calibration/shaper_response.cpp  # not in the v1 Core+AMS cut
 src/calibration/shaper_selection.cpp  # not in the v1 Core+AMS cut
 src/calibration/sweep_response_estimator.cpp  # not in the v1 Core+AMS cut
+src/calibration/skew_ring.cpp  # not in the v1 Core+AMS cut
+src/calibration/skew_save.cpp  # not in the v1 Core+AMS cut
+src/calibration/skew_ring_print.cpp  # calibration print; the image ships no ring toolpaths
+src/calibration/skew_ring_session.cpp  # not in the v1 Core+AMS cut
 src/calibration/sweep_synth.cpp  # not in the v1 Core+AMS cut
 src/helix_splash.cpp  # not in the v1 Core+AMS cut
 src/helix_watchdog.cpp  # not in the v1 Core+AMS cut
@@ -177,6 +181,7 @@ src/printer/lane_pa_applier.cpp  # the lane PA applier and its job table need th
 src/printer/macro_fan_analyzer.cpp  # not in the v1 Core+AMS cut
 src/printer/macro_manager.cpp  # not in the v1 Core+AMS cut
 src/printer/pa_result_store.cpp  # not in the v1 Core+AMS cut
+src/printer/print_area.cpp  # only the excluded test prints ask
 src/printer/print_photos_controller.cpp  # built only with HELIX_HAS_CAMERA; the firmware has no camera
 src/printer/screws_tilt_share_text.cpp  # not in the v1 Core+AMS cut
 src/printer/signal_macro_names.cpp  # only macro_manager.cpp and moonraker_discovery_sequence.cpp call it, both outside the cut
@@ -465,6 +470,10 @@ src/calibration/rotation_distance_flow.cpp  # not in the v1 Core+AMS cut
 src/ui/calibration/rotation_distance_runner.cpp  # not in the v1 Core+AMS cut
 src/ui/calibration/ui_rotation_distance_overlay.cpp  # not in the v1 Core+AMS cut
 src/ui/calibration/ui_rotation_distance_sketch.cpp  # not in the v1 Core+AMS cut
+src/ui/calibration/skew_ring_runner.cpp  # not in the v1 Core+AMS cut
+src/ui/calibration/skew_save_runner.cpp  # not in the v1 Core+AMS cut
+src/ui/calibration/ui_skew_ring_overlay.cpp  # not in the v1 Core+AMS cut
+src/ui/calibration/ui_skew_ring_sketch.cpp  # not in the v1 Core+AMS cut
 src/content/user_icons.cpp  # HELIX_HAS_IMAGE_ICONS=0: no writable user icon folder
 src/ui/components/ui_user_icons.cpp  # HELIX_HAS_IMAGE_ICONS=0: no writable user icon folder
 src/application/web_setup_icons.cpp  # not in the v1 Core+AMS cut

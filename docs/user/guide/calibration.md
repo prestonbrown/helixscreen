@@ -567,6 +567,68 @@ After you save, check the flow ratios in your slicer. They were tuned with the o
 
 ---
 
+## Skew and Shrinkage
+
+> Added in 1.2.
+
+A printer whose X and Y are not square makes parts that lean: a square comes out as a slight diamond. This calibration prints a flat ring, walks you through measuring it with a caliper, and corrects the lean in every later print. The same readings show how much your filament shrinks.
+
+### What You Need
+
+- A caliper that reads to 0.01 mm and opens to about 140 mm. The smaller ring needs about 120 mm
+- A 0.4 or 0.6 mm nozzle and 1.75 mm filament
+- A clear bed at least as large as the ring and its tabs, and about an hour and a half for the print
+
+The tile appears when one of the two rings, 112 mm or 92 mm, fits your bed.
+
+### Printing the Ring
+
+1. Navigate to **Advanced > Calibration > Skew and shrinkage**.
+2. Pick the filament. With a filament system you can pick a second color for the letters and dots, which makes them easier to read.
+3. Tap **Print the ring**. The screen comes back when the print ends.
+4. Let the ring cool, then take it off. The side with the letter **F** is the front.
+
+Already have a ring? Tap **I have a ring** and pick its size, which is printed beside the **F**.
+
+### Measuring
+
+There are eight places to measure: four outside, then four inside. The drawing shows where the caliper goes, and the dots on the ring tell you which side you are on.
+
+![Measuring the ring: the drawing with the caliper in place, and the two readings to enter](../../images/user/skew-ring-measure.png)
+
+- **Outside:** drop each jaw into the slot between the tabs, and rest the beam on the two tall posts
+- **Inside:** turn the caliper over, drop each small jaw into its slot, and rest the beam on the two low bars
+- Take two readings at each place, and lift the caliper off between them. When they differ by more than 0.10 mm, the screen asks for a third
+- When one direction does not match the others, the screen asks for it again. Look for a string or a blob there first
+
+Your readings are kept if you leave the screen or the printer restarts. Tap **Continue measuring** to go on.
+
+### The Result
+
+| It shows | What it means |
+|----------|---------------|
+| **Skew** | How far the back leans over 100 mm, and to which side. A skew smaller than the measuring error is not offered for saving |
+| **OrcaSlicer filament shrinkage** | The value for your filament's **Shrinkage (XY)** setting in OrcaSlicer. HelixScreen does not change it for you |
+| **Wall offset** | Outsides print large and insides small, or the other way round. This comes from flow, not from skew |
+
+Z is not measured.
+
+### Saving the Skew
+
+Tap **Save skew**. The screen lists every change to your Klipper configuration before it makes one, then restarts Klipper once. It adds:
+
+- the measured skew, as a profile named `helixscreen`
+- one line in your start macro that turns the correction on
+- one line each in your end and cancel macros that turns it off
+
+When a macro cannot be changed from the screen, it shows the lines to add yourself. This happens with a cancel macro that comes with Mainsail or Fluidd, because that file is read-only. To undo it all, tap **Remove** on the first page.
+
+**With a filament system**, saving is only offered where its cutter and waste moves are known to work with skew correction. Otherwise you still get the measurements, but nothing is saved.
+
+If the screen says there is a lot of skew, square the gantry first and measure again. Correction is for what is left after that.
+
+---
+
 ## Belt Balance
 
 > Added in 1.1.

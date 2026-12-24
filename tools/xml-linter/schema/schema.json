@@ -2025,6 +2025,20 @@
       },
       "inherits": "lv_obj"
     },
+    "skew_ring_sketch": {
+      "attributes": {
+        "bind_mm": {
+          "type": "string"
+        },
+        "bind_direction": {
+          "type": "string"
+        },
+        "bind_side": {
+          "type": "string"
+        }
+      },
+      "inherits": "lv_obj"
+    },
     "tip_shape_sketch": {
       "attributes": {
         "shape": {
@@ -3223,6 +3237,7 @@
     "pa_tower",
     "pluck_animation",
     "rotation_distance_sketch",
+    "skew_ring_sketch",
     "tip_shape_sketch",
     "hotend_side_view",
     "helix_sparkline",

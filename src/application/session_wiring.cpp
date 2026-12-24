@@ -41,6 +41,9 @@
 #include "safety_settings_manager.h"
 #include "system/crash_handler.h"
 #include "ui/ui_widget_helpers.h"
+#if !defined(HELIX_PLATFORM_ESP32)
+#include "skew_ring_runner.h"
+#endif
 
 #include <spdlog/spdlog.h>
 
@@ -157,6 +160,11 @@ void wire_discovery(IMoonrakerAPI& api, IMoonrakerClient& client, DiscoveryHooks
             calibration::ripple::RippleResultCache::instance().load(*a);
             calibration::CalibrationHistory::instance().clear();
             calibration::CalibrationHistory::instance().load(*a);
+#if !defined(HELIX_PLATFORM_ESP32)
+            if (auto* skew_ring = helix::ui::get_skew_ring_runner()) {
+                skew_ring->load(*a);
+            }
+#endif
             tour::FirstRunTour::instance().on_printer_ready();
             spdlog::info("[Discovery] applied: {} heaters, {} fans, {} sensors, {} initial-status "
                          "keys",

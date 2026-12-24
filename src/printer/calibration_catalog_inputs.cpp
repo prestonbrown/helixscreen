@@ -23,6 +23,10 @@
 #include "temperature_rules.h"
 #include "thermal_rate_model.h"
 #include "z_offset_calibration_approach.h"
+#if !defined(HELIX_PLATFORM_ESP32)
+#include "print_area.h"
+#include "skew_ring.h"
+#endif
 
 namespace helix::calibration {
 
@@ -88,6 +92,12 @@ CatalogInputs catalog_inputs_from(const PrinterState& state) {
         sensors::touch_z::firmware_touch_sets_z(hardware);
     const auto& controls = hardware.heater_controls_in_config();
     in.has_heated_bed = hardware.has_heater_bed();
+#if !defined(HELIX_PLATFORM_ESP32)
+    // The firmware ships neither the ring's toolpaths nor its screen.
+    if (const auto area = helix::tuning::print_area_of(state)) {
+        in.skew_ring_fits = helix::skew_ring::pick_ring(*area).has_value();
+    }
+#endif
     in.nozzle_tuned = controls.count(state.temperature_state().active_extruder_name()) != 0;
     in.bed_tuned = controls.count("heater_bed") != 0;
     if (!profile.printer_type().empty()) {

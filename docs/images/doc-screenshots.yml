@@ -497,6 +497,14 @@ images:
       - wait_idle
       - scroll section_row_tool_offsets
       - wait_idle
+  - path: docs/images/user/skew-ring-measure.png
+    kind: app
+    steps:
+      - navigate advanced
+      - click row_calibration
+      - click cal_tile_skew_ring
+      - click btn_skew_ring_have
+      - click btn_skew_ring_112
   - path: docs/images/user/u1-multiace-overview.png
     kind: app
     env:
