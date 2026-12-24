@@ -196,7 +196,14 @@ void SpoolTagPickOverlay::center_if_fits(lv_obj_t* list) {
 
 void SpoolTagPickOverlay::withdraw() {
     handlers_ = {};
-    if (overlay_root_) {
+    if (!overlay_root_) {
+        return;
+    }
+    // A page on the stack leaves through the navigation, which restores the covered view
+    // and releases the backdrop; a tree the stack no longer holds is only freed.
+    if (helix::nav::is_open(overlay_root_)) {
+        close();
+    } else {
         destroy_overlay_ui();
     }
 }

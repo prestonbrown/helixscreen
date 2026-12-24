@@ -140,6 +140,14 @@ TEST_CASE_METHOD(PickFixture, "Spool tag pick: Back cancels; a withdrawal does n
         get_spool_tag_pick_overlay().withdraw();
         process_lvgl(400);
         CHECK(dismissed == 0);
+        // The view beneath is back on top, with no dim layer left over it.
+        CHECK(helix::nav::top_overlay() == nullptr);
+        lv_obj_t* screen = test_screen();
+        for (uint32_t i = 0; i < lv_obj_get_child_count(screen); ++i) {
+            lv_obj_t* child = lv_obj_get_child(screen, i);
+            CHECK_FALSE(
+                (helix::nav::is_backdrop(child) && !lv_obj_has_flag(child, LV_OBJ_FLAG_HIDDEN)));
+        }
     }
     CHECK_FALSE(picked.has_value());
     CHECK_FALSE(picker_open());
