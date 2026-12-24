@@ -102,6 +102,13 @@ class RecoveryModalPresenter {
     [[nodiscard]] bool is_parked() const {
         return parked_;
     }
+    /// The owner found the fault shown standing in the backend's own state. A parked fault
+    /// that stood ends when it stops; one that never did reopens without G-code buttons
+    /// outside a pause.
+    void note_stood();
+    [[nodiscard]] bool has_stood() const {
+        return stood_;
+    }
     /// Bring the parked fault up to date without showing it. No-op unless parked.
     void refresh_parked(const helix::ErrorEvent& e);
     /// Run before a parked fault reopens: the owner refreshes it, or ends the
@@ -190,6 +197,8 @@ class RecoveryModalPresenter {
     /// The fault shown stays parked (its toast up) from the moment the user leaves it
     /// unanswered until it ends, is replaced, reopens, or the user closes the toast.
     bool parked_ = false;
+    /// The fault shown was seen standing in the backend (note_stood()).
+    bool stood_ = false;
     /// The shared panel has been claimed by this presenter.
     bool panel_claimed_ = false;
     std::string shown_detail_;

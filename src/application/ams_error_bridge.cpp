@@ -96,8 +96,13 @@ void AmsErrorBridge::apply_to_shown(const helix::ErrorEvent& ev) {
 }
 
 void AmsErrorBridge::refresh_shown_lane_actions() {
-    // A fault the user left behind its toast ends with its cause, like one on screen.
-    if (presented_ && presenter_.is_parked() && !shown_fault_still_stands()) {
+    // Seen standing at least once: from here its end is the end of its cause.
+    if (presenter_.shown_fault() != nullptr && shown_fault_still_stands()) {
+        presenter_.note_stood();
+    }
+    // A fault the user left behind its toast ends with its cause, like one on screen,
+    // whoever raised it.
+    if (presenter_.is_parked() && presenter_.has_stood() && !shown_fault_still_stands()) {
         spdlog::debug("[AmsErrorBridge] ending the parked fault (it no longer stands)");
         presenter_.dismiss();
         presented_ = false;
@@ -269,6 +274,7 @@ void AmsErrorBridge::on_action_changed(int action) {
         if (shown_fault_still_stands()) {
             spdlog::debug("[AmsErrorBridge] action left ERROR but the fault stands; keeping it");
             held_past_edge_ = true;
+            presenter_.note_stood();
         } else {
             spdlog::debug("[AmsErrorBridge] dismissing error modal (action exited ERROR)");
             presenter_.dismiss();

@@ -119,7 +119,9 @@ const helix::ErrorEvent* RecoveryModalPresenter::shown_fault() const {
 }
 
 bool RecoveryModalPresenter::stands_in_for_prompt(const std::string& title) const {
-    const helix::ErrorEvent* fault = shown_fault();
+    // Only a fault on screen stands in for the firmware's prompt: one parked behind its
+    // toast shows the user nothing, so the prompt must still appear.
+    const helix::ErrorEvent* fault = is_visible() ? shown_fault() : nullptr;
     return fault && repeats_fault(*fault, title);
 }
 
@@ -282,6 +284,10 @@ void RecoveryModalPresenter::present(const helix::ErrorEvent& event) {
     unpark_fault();
     forget_handled_fault();
 
+    if (e.detail != shown_detail_ || e.source != shown_fault_.source ||
+        e.code != shown_fault_.code) {
+        stood_ = false; // a different fault: whether it ever stood is not known yet
+    }
     active_actions_ = e.recovery_actions;
     shown_detail_ = e.detail;
     shown_fault_ = e;
@@ -360,6 +366,10 @@ void RecoveryModalPresenter::parked_toast_closed_cb(void* self) {
     static_cast<RecoveryModalPresenter*>(self)->parked_ = false;
 }
 
+void RecoveryModalPresenter::note_stood() {
+    stood_ = true;
+}
+
 void RecoveryModalPresenter::refresh_parked(const helix::ErrorEvent& e) {
     if (!parked_) {
         return;
@@ -383,7 +393,18 @@ void RecoveryModalPresenter::reopen_parked_fault() {
     // The toast dismisses itself on the tap.
     parked_ = false;
     forget_handled_fault();
-    present(shown_fault_);
+    helix::ErrorEvent reopened = shown_fault_;
+    if (!stood_ && !get_printer_state().is_paused()) {
+        // A fault nothing confirmed as standing, outside a pause: whatever it sent
+        // from there is aimed at a printer that may be printing. It reopens with the
+        // buttons that send nothing.
+        auto& actions = reopened.recovery_actions;
+        actions.erase(
+            std::remove_if(actions.begin(), actions.end(),
+                           [](const helix::RecoveryAction& a) { return !a.gcode.empty(); }),
+            actions.end());
+    }
+    present(reopened);
 }
 
 void RecoveryModalPresenter::on_recovery_tapped(const std::string& gcode) {

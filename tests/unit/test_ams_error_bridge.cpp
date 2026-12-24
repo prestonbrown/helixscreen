@@ -429,3 +429,60 @@ TEST_CASE_METHOD(
         CHECK(shown[0].gcode == "AFC_RESET");
     }
 }
+
+TEST_CASE_METHOD(BridgeFixture,
+                 "A parked fault the bridge did not raise ends with its cause, and reopens safely",
+                 "[error-center][ams-bridge][2448]") {
+    helix::ui::set_test_toast_hook([](ToastSeverity, const std::string&, uint32_t) {});
+    ScopeExit unhook([] { helix::ui::set_test_toast_hook(nullptr); });
+    auto e = fault(helix::ErrorSource::AFC, "lane1 couldn't load: lane0's filament is in the hub.",
+                   {{"Unload", "MMU_UNLOAD", "afc::unload", ""},
+                    {"Recover", "AFC_RESET", "afc::reset", "danger"}});
+    e.title = "Load failed";
+    bridge.start();
+
+    SECTION("a fault that stood ends when its cause does") {
+        raw->set_error(e);
+        // The router showed it, not the bridge: the bridge's own episode never began.
+        presenter.present(e);
+        AmsState::instance().bump_data_revision();
+        settle();
+        user_dismisses();
+        REQUIRE(presenter.is_parked());
+        sync_error(std::nullopt);
+        CHECK_FALSE(presenter.is_parked());
+        CHECK(helix::ui::last_action_toast_dismissed());
+    }
+    SECTION("a fault that never stood reopens without the buttons that send G-code") {
+        presenter.present(e); // the backend offers no such fault
+        settle();
+        user_dismisses();
+        REQUIRE(presenter.is_parked());
+        const bool paused = GENERATE(false, true);
+        CAPTURE(paused);
+        get_printer_state().update_from_status(
+            nlohmann::json{{"pause_resume", {{"is_paused", paused}}}});
+        helix::ui::fire_last_toast_action();
+        process_lvgl(400);
+        REQUIRE(presenter.is_visible());
+        REQUIRE(presenter.shown_fault() != nullptr);
+        // Paused, the printer waits for them; running, it does not.
+        CHECK(presenter.shown_fault()->recovery_actions.size() == (paused ? 2u : 0u));
+        park_printer_idle();
+    }
+}
+
+TEST_CASE_METHOD(BridgeFixture,
+                 "A fault behind its toast does not stand in for the firmware's prompt",
+                 "[error-center][ams-bridge][2448]") {
+    helix::ui::set_test_toast_hook([](ToastSeverity, const std::string&, uint32_t) {});
+    ScopeExit unhook([] { helix::ui::set_test_toast_hook(nullptr); });
+    auto e = fault(helix::ErrorSource::AFC, "lane1 failed", {{"Recover", "AFC_RESET", "a", ""}});
+    e.firmware_prompt = "Load failed";
+    presenter.present(e);
+    process_lvgl(20);
+    CHECK(presenter.stands_in_for_prompt("Load failed: lane1"));
+    user_dismisses();
+    REQUIRE(presenter.is_parked());
+    CHECK_FALSE(presenter.stands_in_for_prompt("Load failed: lane1"));
+}
