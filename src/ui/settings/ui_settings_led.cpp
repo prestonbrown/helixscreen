@@ -258,8 +258,9 @@ void LedSettingsOverlay::init_subjects() {
     UI_MANAGED_SUBJECT_STRING(macro_draft_toggle_text_, macro_draft_toggle_text_buf_, "",
                               "led_macro_draft_toggle_text", subjects_);
     UI_MANAGED_SUBJECT_INT(macro_draft_preset_count_, 0, "led_macro_draft_preset_count", subjects_);
-    UI_MANAGED_SUBJECT_STRING(macro_field_options_, macro_field_options_buf_, "",
-                              "led_macro_field_options", subjects_);
+    UI_MANAGED_SUBJECT_STRING_N(macro_field_options_, macro_field_options_buf_.initial(),
+                                macro_field_options_buf_.capacity(), "", "led_macro_field_options",
+                                subjects_);
     UI_MANAGED_SUBJECT_INT(macro_count_, 0, "led_macro_count", subjects_);
     UI_MANAGED_SUBJECT_INT(macro_discovered_count_, 0, "led_macro_discovered_count", subjects_);
 
@@ -268,8 +269,9 @@ void LedSettingsOverlay::init_subjects() {
     UI_MANAGED_SUBJECT_STRING(auto_effect_options_, auto_effect_options_buf_, "",
                               "led_auto_effect_options", subjects_);
     UI_MANAGED_SUBJECT_INT(auto_effect_count_, 0, "led_auto_effect_count", subjects_);
-    UI_MANAGED_SUBJECT_STRING(auto_macro_options_, auto_macro_options_buf_, "",
-                              "led_auto_macro_options", subjects_);
+    UI_MANAGED_SUBJECT_STRING_N(auto_macro_options_, auto_macro_options_buf_.initial(),
+                                auto_macro_options_buf_.capacity(), "", "led_auto_macro_options",
+                                subjects_);
     UI_MANAGED_SUBJECT_INT(auto_macro_count_, 0, "led_auto_macro_count", subjects_);
     // The rows are static XML, so every slot they bind exists before the overlay is built.
     for (auto* pool :
@@ -578,7 +580,7 @@ void LedSettingsOverlay::populate_macro_devices_impl() {
         options += "\n";
     }
     options += lv_tr("Custom...");
-    lv_subject_set_string(&macro_field_options_, options.c_str());
+    macro_field_options_buf_.publish(macro_field_options_, options);
     // A list that shrank under an open form would leave a field's draft naming a
     // row that is gone while its dropdown shows row 0: point it at "Custom...".
     const int last_row = static_cast<int>(discovered.size());
@@ -1039,7 +1041,7 @@ void LedSettingsOverlay::populate_auto_state_rows() {
             macro_opts += "\n";
         macro_opts += macros[i].first;
     }
-    lv_subject_set_string(&auto_macro_options_, macro_opts.c_str());
+    auto_macro_options_buf_.publish(auto_macro_options_, macro_opts);
     lv_subject_set_int(&auto_macro_count_, static_cast<int>(macros.size()));
 
     for (size_t row = 0; row < kStateRowCount; ++row) {

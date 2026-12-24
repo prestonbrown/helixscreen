@@ -172,6 +172,27 @@ TEST_CASE_METHOD(MacroButtonsInteractionFixture,
 }
 
 TEST_CASE_METHOD(MacroButtonsInteractionFixture,
+                 "Macro Buttons: a printer with 300 long macro names lists them all",
+                 "[macro_buttons][ui_interaction]") {
+    nlohmann::json objects{"extruder"};
+    for (int i = 0; i < 300; ++i) {
+        objects.push_back(fmt::format("gcode_macro LONG_MACRO_NAME_FOR_A_PICKER_{:03d}", i));
+    }
+    helix::writable_hardware(*api).parse_objects(objects);
+    StandardMacros::instance().set_macro(StandardMacroSlot::Purge,
+                                         "LONG_MACRO_NAME_FOR_A_PICKER_299");
+    helix::settings::publish_macro_choices();
+    pump();
+
+    lv_obj_t* dd = dropdown_in("row_purge");
+    REQUIRE(lv_dropdown_get_option_count(dd) == 301);
+    CHECK(lv_dropdown_get_selected(dd) == 300);
+    pick("row_pause", 300);
+    CHECK(StandardMacros::instance().get(StandardMacroSlot::Pause).configured_macro ==
+          "LONG_MACRO_NAME_FOR_A_PICKER_299");
+}
+
+TEST_CASE_METHOD(MacroButtonsInteractionFixture,
                  "Macro Buttons: restoring a quick button never set removes its key again",
                  "[macro_buttons][ui_interaction]") {
     const auto restore_unset = helix::settings::save_quick_button(2);
