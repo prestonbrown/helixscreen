@@ -3,13 +3,16 @@
 
 #pragma once
 
+#include "ui_timer_guard.h"
 #include "ui_widget_ref.h"
 
+#include "async_lifetime_guard.h"
 #include "lvgl/lvgl.h"
 #include "observer_factory.h"
 #include "overlay_base.h"
 #include "static_panel_registry.h"
 #include "subject_managed_panel.h"
+#include "tune_controller.h"
 #include "z_offset_utils.h"
 
 // Forward declarations
@@ -144,16 +147,6 @@ class PrintTuneOverlay : public OverlayBase {
     void update_pa_display();
 
     /**
-     * @brief Update display from current speed/flow values
-     *
-     * Called by PrintStatusPanel when helix::PrinterState values change.
-     *
-     * @param speed_percent Current speed percentage
-     * @param flow_percent Current flow percentage
-     */
-    void update_speed_flow_display(int speed_percent, int flow_percent);
-
-    /**
      * @brief Update Z-offset display from helix::PrinterState
      * @param microns Z-offset in microns from helix::PrinterState
      */
@@ -216,6 +209,12 @@ class PrintTuneOverlay : public OverlayBase {
     /// Renders the speed/flow headlines and their live readouts, led by
     /// whichever units the speed/flow preference picks.
     void update_display();
+    /// Take over the speed and flow the printer reports, from whoever set them, unless a value
+    /// sent from here is still on its way.
+    void follow_reported_rates();
+    /// Expect the printer to answer a speed or flow about to be sent.
+    [[nodiscard]] helix::tune::SendReply expect_rate();
+    void on_rate_timer();
     void sync_to_state();
 
     //
@@ -304,11 +303,25 @@ class PrintTuneOverlay : public OverlayBase {
     int speed_percent_ = 100;
     int flow_percent_ = 100;
 
+    /// The last speed or flow sent, until the printer's report can be trusted again. M220 can
+    /// wait behind a heat-up for minutes, and reports until then carry the older value.
+    enum class RateSent {
+        Settled,
+        Queued,     ///< the answer will say when it ran
+        Unanswered, ///< no answer will come
+        Reporting,  ///< it ran, or the printer is free to run it; its report is on the way
+    };
+    RateSent rate_sent_ = RateSent::Settled;
+    uint32_t rate_serial_ = 0;
+    helix::ui::LvglTimerGuard rate_timer_;
+    helix::AsyncLifetimeGuard rate_lifetime_;
+
     //
     // === Observers ===
     //
 
     ObserverGuard speed_observer_;
+    ObserverGuard flow_observer_;
     ObserverGuard tools_version_observer_;
     ObserverGuard active_tool_observer_;
     ObserverGuard live_velocity_observer_;

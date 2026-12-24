@@ -14,6 +14,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <string>
+#include <utility>
 
 namespace helix::tune {
 
@@ -36,32 +37,46 @@ int step_flow_percent(int current, int delta) {
     return step_percent(current, delta, kFlowMinPct, kFlowMaxPct);
 }
 
-void set_speed_percent(IMoonrakerAPI* api, int pct) {
+namespace {
+
+/// Send @p gcode and tell @p on_reply how it ended. @p what names the value in the log,
+/// @p failed is the message an error shows.
+void send_percent(IMoonrakerAPI* api, const std::string& gcode, const char* what,
+                  const char* failed, SendReply on_reply) {
+    if (!on_reply) {
+        on_reply = [](SendResult) {};
+    }
     if (!api) {
+        on_reply(SendResult::Failed);
         return;
     }
-    const int value = std::max(pct, 1);
     api->execute_gcode(
-        "M220 S" + std::to_string(value),
-        [value]() { spdlog::debug("[TuneController] Speed set to {}%", value); },
-        [](const MoonrakerError& err) {
-            spdlog::error("[TuneController] Failed to set speed: {}", err.message);
-            helix::ui::notify_error_tr(TR_NOOP("Failed to set print speed: {}"), err);
-        });
+        gcode,
+        [gcode, on_reply]() {
+            spdlog::debug("[TuneController] {} done", gcode);
+            on_reply(SendResult::Done);
+        },
+        [what, failed, on_reply](const MoonrakerError& err) {
+            spdlog::error("[TuneController] Failed to set {}: {}", what, err.message);
+            helix::ui::notify_error_tr(failed, err);
+            on_reply(err.type == MoonrakerErrorType::TIMEOUT ? SendResult::Unanswered
+                                                             : SendResult::Failed);
+        },
+        // It waits its turn behind a heat-up, which is no failure.
+        IMoonrakerAPI::kMacroTimeoutMs, /*silent=*/false,
+        [on_reply]() { on_reply(SendResult::Unanswered); });
 }
 
-void set_flow_percent(IMoonrakerAPI* api, int pct) {
-    if (!api) {
-        return;
-    }
-    const int value = std::max(pct, 1);
-    api->execute_gcode(
-        "M221 S" + std::to_string(value),
-        [value]() { spdlog::debug("[TuneController] Flow set to {}%", value); },
-        [](const MoonrakerError& err) {
-            spdlog::error("[TuneController] Failed to set flow: {}", err.message);
-            helix::ui::notify_error_tr(TR_NOOP("Failed to set flow rate: {}"), err);
-        });
+} // namespace
+
+void set_speed_percent(IMoonrakerAPI* api, int pct, SendReply on_reply) {
+    send_percent(api, "M220 S" + std::to_string(std::max(pct, 1)), "speed",
+                 TR_NOOP("Failed to set print speed: {}"), std::move(on_reply));
+}
+
+void set_flow_percent(IMoonrakerAPI* api, int pct, SendReply on_reply) {
+    send_percent(api, "M221 S" + std::to_string(std::max(pct, 1)), "flow",
+                 TR_NOOP("Failed to set flow rate: {}"), std::move(on_reply));
 }
 
 void set_pressure_advance(IMoonrakerAPI* api, const std::string& extruder, float k) {

@@ -32,6 +32,13 @@
 
 using namespace helix;
 
+namespace {
+
+/// Longer than Moonraker takes to report a value after the command that set it.
+constexpr uint32_t kRateReportMs = 3000;
+
+} // namespace
+
 // ============================================================================
 // CONSTRUCTOR / DESTRUCTOR
 // ============================================================================
@@ -235,6 +242,7 @@ void PrintTuneOverlay::update_observers() {
 
 void PrintTuneOverlay::remove_observers() {
     speed_observer_.reset();
+    flow_observer_.reset();
     live_velocity_observer_.reset();
     max_velocity_observer_.reset();
     extruder_vel_observer_.reset();
@@ -265,19 +273,23 @@ void PrintTuneOverlay::install_observers() {
     if (printer_state_) {
         speed_observer_ = helix::ui::observe<int>(
             printer_state_->motion_state().get_speed_factor_subject(), this,
-            [](PrintTuneOverlay* self, int /*value*/) { self->update_display(); },
+            [](PrintTuneOverlay* self, int /*value*/) { self->follow_reported_rates(); },
+            printer_state_->get_subjects_lifetime());
+        flow_observer_ = helix::ui::observe<int>(
+            printer_state_->motion_state().get_flow_factor_subject(), this,
+            [](PrintTuneOverlay* self, int /*value*/) { self->follow_reported_rates(); },
             printer_state_->get_subjects_lifetime());
         live_velocity_observer_ = helix::ui::observe<int>(
             printer_state_->motion_state().get_live_velocity_subject(), this,
-            [](PrintTuneOverlay* self, int /*value*/) { self->update_display(); },
+            [](PrintTuneOverlay* self, int /*value*/) { self->follow_reported_rates(); },
             printer_state_->get_subjects_lifetime());
         max_velocity_observer_ = helix::ui::observe<int>(
             printer_state_->motion_state().get_max_velocity_subject(), this,
-            [](PrintTuneOverlay* self, int /*value*/) { self->update_display(); },
+            [](PrintTuneOverlay* self, int /*value*/) { self->follow_reported_rates(); },
             printer_state_->get_subjects_lifetime());
         extruder_vel_observer_ = helix::ui::observe<int>(
             printer_state_->motion_state().get_live_extruder_velocity_subject(), this,
-            [](PrintTuneOverlay* self, int /*value*/) { self->update_display(); },
+            [](PrintTuneOverlay* self, int /*value*/) { self->follow_reported_rates(); },
             printer_state_->get_subjects_lifetime());
         // The babystep total moves without the live offset at a print start
         // and after a save, and the readout leads with it on some printers.
@@ -331,14 +343,7 @@ void PrintTuneOverlay::sync_to_state() {
         return;
     }
 
-    // Get current values from PrinterState
-    int speed = lv_subject_get_int(printer_state_->motion_state().get_speed_factor_subject());
-    int flow = lv_subject_get_int(printer_state_->motion_state().get_flow_factor_subject());
-
-    // Update our cached values and displays
-    speed_percent_ = speed;
-    flow_percent_ = flow;
-    update_display();
+    follow_reported_rates();
 
     // Sync Z offset from PrinterState. Firmware that persists the offset itself
     // (ZMOD) zeroes the live one outside a print, so adjusting from it while idle
@@ -350,7 +355,8 @@ void PrintTuneOverlay::sync_to_state() {
 
     update_pa_display();
 
-    spdlog::debug("[PrintTuneOverlay] Synced to state: speed={}%, flow={}%", speed, flow);
+    spdlog::debug("[PrintTuneOverlay] Synced to state: speed={}%, flow={}%", speed_percent_,
+                  flow_percent_);
 }
 
 // ============================================================================
@@ -444,13 +450,59 @@ void PrintTuneOverlay::update_display() {
     lv_subject_copy_string(&tune_actual_flow_subject_, tune_actual_flow_buf_);
 }
 
-void PrintTuneOverlay::update_speed_flow_display(int speed_percent, int flow_percent) {
-    speed_percent_ = speed_percent;
-    flow_percent_ = flow_percent;
-
-    if (subjects_initialized_) {
-        update_display();
+void PrintTuneOverlay::follow_reported_rates() {
+    const int speed = lv_subject_get_int(printer_state_->motion_state().get_speed_factor_subject());
+    const int flow = lv_subject_get_int(printer_state_->motion_state().get_flow_factor_subject());
+    // While Queued a match can be an older report of the same number.
+    const bool arrived =
+        rate_sent_ != RateSent::Queued && speed == speed_percent_ && flow == flow_percent_;
+    if (rate_sent_ == RateSent::Settled || arrived) {
+        rate_timer_.reset();
+        rate_sent_ = RateSent::Settled;
+        speed_percent_ = speed;
+        flow_percent_ = flow;
     }
+    update_display();
+}
+
+helix::tune::SendReply PrintTuneOverlay::expect_rate() {
+    rate_timer_.reset();
+    rate_sent_ = RateSent::Queued;
+    const uint32_t serial = ++rate_serial_;
+    // The answer arrives on the network thread.
+    return [this, token = rate_lifetime_.token(), serial](helix::tune::SendResult result) {
+        token.defer("PrintTuneOverlay::rate_reply", [this, serial, result]() {
+            if (serial != rate_serial_ || !printer_state_) {
+                return; // a later command decides
+            }
+            if (result == helix::tune::SendResult::Failed) {
+                rate_sent_ = RateSent::Settled;
+            } else {
+                rate_sent_ = result == helix::tune::SendResult::Done ? RateSent::Reporting
+                                                                     : RateSent::Unanswered;
+                rate_timer_.reset(lv_timer_create(
+                    [](lv_timer_t* timer) {
+                        static_cast<PrintTuneOverlay*>(lv_timer_get_user_data(timer))
+                            ->on_rate_timer();
+                    },
+                    kRateReportMs, this));
+            }
+            follow_reported_rates();
+        });
+    };
+}
+
+void PrintTuneOverlay::on_rate_timer() {
+    if (rate_sent_ == RateSent::Unanswered) {
+        if (!printer_state_->is_external_blocking_operation_active() &&
+            !printer_state_->print_state().is_in_print_start()) {
+            rate_sent_ = RateSent::Reporting; // free to run it now: one more round to report
+        }
+        return;
+    }
+    rate_timer_.reset();
+    rate_sent_ = RateSent::Settled;
+    follow_reported_rates(); // the reported value shows now, whatever it is
 }
 
 void PrintTuneOverlay::update_z_offset_display(int microns) {
@@ -482,7 +534,7 @@ void PrintTuneOverlay::handle_speed_adjust(int delta) {
     }
     speed_percent_ = next;
     update_display();
-    helix::tune::set_speed_percent(api_, speed_percent_);
+    helix::tune::set_speed_percent(api_, speed_percent_, expect_rate());
 }
 
 void PrintTuneOverlay::handle_flow_adjust(int delta) {
@@ -492,7 +544,7 @@ void PrintTuneOverlay::handle_flow_adjust(int delta) {
     }
     flow_percent_ = next;
     update_display();
-    helix::tune::set_flow_percent(api_, flow_percent_);
+    helix::tune::set_flow_percent(api_, flow_percent_, expect_rate());
 }
 
 void PrintTuneOverlay::update_pa_display() {
@@ -548,8 +600,8 @@ void PrintTuneOverlay::handle_reset() {
     speed_percent_ = 100;
     flow_percent_ = 100;
     update_display();
-    helix::tune::set_speed_percent(api_, 100);
-    helix::tune::set_flow_percent(api_, 100);
+    helix::tune::set_speed_percent(api_, 100, expect_rate());
+    helix::tune::set_flow_percent(api_, 100, expect_rate());
 }
 
 void PrintTuneOverlay::handle_z_offset_changed(double delta) {
