@@ -14,7 +14,7 @@ bed_mesh_calibrate_modal.xml
 bed_mesh_panel.xml
 bed_mesh_rename_modal.xml
 bed_mesh_save_config_modal.xml
-belt_names_modal.xml
+belt_names_overlay.xml
 belt_settle_modal.xml
 belt_retest_menu.xml
 calibration_pa_panel.xml

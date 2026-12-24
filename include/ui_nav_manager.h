@@ -795,9 +795,9 @@ class NavigationManager {
     /// a registered overlay above it. nullptr when it has none.
     IPanelLifecycle* lifecycle_at(size_t index);
 
-    /// Whether only views that opened by themselves (opens_unasked()) cover the
-    /// entry at @p index: it was told Suspended, and is owed a NavigateAway if it
-    /// goes without coming back on top.
+    /// Whether only views that keep the view below running
+    /// (keeps_covered_view_running()) cover the entry at @p index: it was told Suspended, and is
+    /// owed a NavigateAway if it goes without coming back on top.
     bool held_under_unasked(size_t index);
 
     /// Deactivate the view on top for a push over it. @p unasked: the pushed view

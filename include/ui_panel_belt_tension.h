@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "ui_belt_names_modal.h"
+#include "ui_belt_names_overlay.h"
 #include "ui_belt_retest_menu.h"
 #include "ui_belt_settle_modal.h"
 #include "ui_calibration_holds.h"
@@ -188,7 +188,7 @@ class BeltTensionPanel : public OverlayBase {
     void handle_retest_menu_clicked(lv_obj_t* anchor);
 
     // Which belt is which
-    /// Open the "Which belt is which?" dialog.
+    /// Open the "Which belt is which?" page.
     void handle_names_clicked();
     /// Open the settling-laps options (skip them, front clearance).
     void handle_settle_options_clicked();
@@ -362,7 +362,7 @@ class BeltTensionPanel : public OverlayBase {
     /// under the current path names.
     void refresh_peak_lines(const helix::calibration::BeltComparison& cmp);
     void set_identify_status(int state, const std::string& text);
-    void hide_names_dialog();
+    void close_names_page();
     void hide_settle_options();
     /// bt_settle_auto_note: what Auto clearance means on this printer.
     void refresh_settle_auto_note();
@@ -639,7 +639,6 @@ class BeltTensionPanel : public OverlayBase {
     /// RESULTS's Re-test menu on compact layouts.
     helix::ui::BeltRetestMenu retest_menu_;
     /// "Which belt is which?", reshown on each open.
-    helix::ui::BeltNamesModal names_modal_;
     helix::ui::BeltSettleModal settle_modal_;
     /// Close the Re-test menu and drop its callback, so nothing it dispatches
     /// later can start a sweep.

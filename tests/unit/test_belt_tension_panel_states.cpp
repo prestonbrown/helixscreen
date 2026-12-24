@@ -24,17 +24,20 @@
  */
 
 #include "ui_belt_gap_gauge.h"
+#include "ui_belt_names_overlay.h"
 #include "ui_belt_path_names.h"
 #include "ui_belt_path_sketch.h"
 #include "ui_belt_pluck.h"
 #include "ui_emergency_stop.h"
 #include "ui_frequency_response_chart.h"
 #include "ui_modal.h"
+#include "ui_nav.h"
 #include "ui_panel_belt_tension.h"
 
 #include "../test_fixtures.h"
 #include "../test_helpers/emergency_stop_test_access.h"
 #include "../test_helpers/mock_kinematics_env.h"
+#include "../test_helpers/overlay_nav_scope.h"
 #include "../test_helpers/printer_state_test_access.h"
 #include "../test_helpers/scoped_env.h"
 #include "../test_helpers/sweep_preview_fakes.h"
@@ -2452,11 +2455,28 @@ TEST_CASE("a refused buzz says why and frees Identify", "[belt][panel][names][id
           static_cast<int>(BeltTensionPanel::ViewState::START));
 }
 
-TEST_CASE("the names dialog sets the layout and closes with the panel", "[belt][panel][names]") {
+/// The panel on the navigation stack, so a page opened over it covers it as in the app.
+struct BeltOnStack {
+    explicit BeltOnStack(BeltPanelFixture& fx) : view(fx.view()), nav(lv_screen_active()) {
+        REQUIRE(fx.register_component("overlay_panel"));
+        REQUIRE(fx.register_component("belt_names_overlay"));
+        helix::nav::register_overlay(fx.view(), &fx.panel());
+        helix::nav::push_overlay(fx.view());
+        fx.pump_ms(500);
+    }
+    ~BeltOnStack() {
+        helix::ui::get_belt_names_overlay().destroy_overlay_ui();
+        helix::nav::unregister_overlay(view);
+    }
+    lv_obj_t* view;
+    helix::test::OverlayNavScope nav;
+};
+
+TEST_CASE("the names page sets the layout and Back returns to the panel", "[belt][panel][names]") {
     BeltPanelFixture fx;
-    REQUIRE(fx.register_component("belt_names_modal"));
+    BeltOnStack stack(fx);
     fx.panel().handle_names_clicked();
-    UpdateQueue::instance().drain();
+    fx.pump_ms(500);
     lv_obj_t* screen = lv_screen_active();
     lv_obj_t* lower_a = lv_obj_find_by_name(screen, "btn_layout_4");
     REQUIRE(lower_a != nullptr);
@@ -2464,12 +2484,8 @@ TEST_CASE("the names dialog sets the layout and closes with the panel", "[belt][
     UpdateQueue::instance().drain();
     CHECK(helix::SettingsManager::instance().get_belt_layout() == 4);
     CHECK(fx.text("bt_slot_0_name") == "Lower belt");
-    // The body keeps its height after a choice: the layout buttons and the
-    // Identify rows stay on screen under the heading.
+    // Every control keeps its height after a choice.
     lv_obj_update_layout(screen);
-    lv_obj_t* body = lv_obj_find_by_name(screen, "dialog_body");
-    REQUIRE(body != nullptr);
-    CHECK(lv_obj_get_height(body) > 3 * lv_obj_get_height(lower_a));
     for (const char* name : {"btn_identify_a", "btn_identify_b", "btn_layout_0", "btn_layout_4"}) {
         INFO(name);
         lv_obj_t* obj = lv_obj_find_by_name(screen, name);
@@ -2477,16 +2493,18 @@ TEST_CASE("the names dialog sets the layout and closes with the panel", "[belt][
         CHECK(lv_obj_get_height(obj) > 0);
     }
 
-    fx.panel().on_deactivate(DeactivateReason::NavigateAway);
+    helix::nav::go_back();
     fx.pump_ms(1000);
     CHECK(lv_obj_find_by_name(screen, "btn_layout_4") == nullptr);
+    CHECK(helix::SettingsManager::instance().get_belt_layout() == 4);
 }
 
-TEST_CASE("the tensioner line opens the names dialog without ending the tuning session",
+TEST_CASE("the tensioner line opens the names page without ending the tuning session",
           "[belt][panel][names][tune]") {
     BeltPanelFixture fx;
     get_printer_state().set_printer_type_sync("Voron 2.4");
-    REQUIRE(fx.register_component("belt_names_modal"));
+    BeltOnStack stack(fx);
+    fx.pump_ms(500);
     enter_tuning(fx);
     REQUIRE(fx.state_int("bt_tune_phase") == kPhaseCalibrate);
     const auto* session = fx.panel_session();
@@ -2495,7 +2513,7 @@ TEST_CASE("the tensioner line opens the names dialog without ending the tuning s
     lv_obj_t* row = named(fx, "bt_tune_tensioner_row");
     REQUIRE_FALSE(lv_hidden(row));
     lv_obj_send_event(row, LV_EVENT_CLICKED, nullptr);
-    UpdateQueue::instance().drain();
+    fx.pump_ms(500);
     lv_obj_t* screen = lv_screen_active();
     REQUIRE(lv_obj_find_by_name(screen, "btn_identify_b") != nullptr);
 
@@ -2505,7 +2523,7 @@ TEST_CASE("the tensioner line opens the names dialog without ending the tuning s
     fx.pump_ms(500);
     CHECK(buzz_lines(fx) == std::vector<std::string>{"STEPPER_BUZZ STEPPER=stepper_x"});
 
-    lv_obj_send_event(lv_obj_find_by_name(screen, "btn_names_done"), LV_EVENT_CLICKED, nullptr);
+    helix::nav::go_back();
     fx.pump_ms(1000);
     CHECK(lv_obj_find_by_name(screen, "btn_identify_b") == nullptr);
     CHECK(fx.state_int("belt_tension_state") == kTuning);

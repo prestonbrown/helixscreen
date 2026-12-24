@@ -1,0 +1,92 @@
+<?xml version="1.0"?>
+<!-- Copyright (C) 2025-2026 356C LLC -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Belt Tension: which physical belt each path is. Identify buzzes a path's -->
+<!-- motor; the layout is chosen as a pair, so the two names never contradict, -->
+<!-- and is saved per printer the moment it is tapped. Identify on the left, the -->
+<!-- layout on the right in landscape; stacked in portrait. (helix::ui::BeltNamesOverlay) -->
+<component>
+  <consts>
+    <!-- Narrowest a layout choice gets before the pairs stack to one column. -->
+    <px name="belt_layout_choice_min_micro" value="130"/>
+    <px name="belt_layout_choice_min_tiny" value="140"/>
+    <px name="belt_layout_choice_min_small" value="160"/>
+    <px name="belt_layout_choice_min_medium" value="180"/>
+    <px name="belt_layout_choice_min_large" value="200"/>
+    <px name="belt_layout_choice_min_xlarge" value="220"/>
+    <px name="belt_layout_choice_min_xxlarge" value="240"/>
+  </consts>
+  <styles>
+    <style name="status_error" text_color="#danger"/>
+    <style name="page_beside" layout="flex" flex_flow="row"/>
+    <style name="page_stacked" layout="flex" flex_flow="column"/>
+    <style name="part_beside" width="0" height="100%" flex_grow="1"/>
+    <style name="part_stacked" width="100%" height="content"/>
+  </styles>
+  <view name="belt_names_overlay" extends="overlay_panel" title="Which belt is which?" z_offset_save_subject="">
+    <overlay_panel-overlay_content style_pad_hor="#space_md"
+                                   style_pad_ver="#space_xs" style_pad_gap="#space_md" scrollable="false">
+      <bind_style_if_eq name="page_beside" subject="ui_is_portrait" ref_value="0"/>
+      <bind_style_if_eq name="page_stacked" subject="ui_is_portrait" ref_value="1"/>
+      <!-- Identify: one row per path -->
+      <lv_obj name="belt_identify_part"
+              style_pad_all="0" style_pad_gap="#space_sm" style_bg_opa="0" style_border_width="0" flex_flow="column"
+              scrollable="false">
+        <bind_style_if_eq name="part_beside" subject="ui_is_portrait" ref_value="0"/>
+        <bind_style_if_eq name="part_stacked" subject="ui_is_portrait" ref_value="1"/>
+        <text_small width="100%" text="Watch which motor turns" long_mode="wrap" style_text_color="#text_muted"/>
+        <lv_obj width="100%"
+                height="content" style_pad_all="0" flex_flow="row" style_flex_cross_place="center"
+                style_pad_gap="#space_sm" scrollable="false">
+          <text_body flex_grow="1" text="Path A" style_text_font="#font_body_bold" style_text_color="#belt_path_a"/>
+          <ui_button name="btn_identify_a" height="#button_height_sm" icon="vibrate" text="Identify" variant="secondary">
+            <bind_state_if_eq subject="bt_can_start" state="disabled" ref_value="0"/>
+            <event_cb trigger="clicked" callback="belt_tension_identify_a_cb"/>
+          </ui_button>
+        </lv_obj>
+        <lv_obj width="100%"
+                height="content" style_pad_all="0" flex_flow="row" style_flex_cross_place="center"
+                style_pad_gap="#space_sm" scrollable="false">
+          <text_body flex_grow="1" text="Path B" style_text_font="#font_body_bold" style_text_color="#belt_path_b"/>
+          <ui_button name="btn_identify_b" height="#button_height_sm" icon="vibrate" text="Identify" variant="secondary">
+            <bind_state_if_eq subject="bt_can_start" state="disabled" ref_value="0"/>
+            <event_cb trigger="clicked" callback="belt_tension_identify_b_cb"/>
+          </ui_button>
+        </lv_obj>
+        <!-- bt_identify_state: 0 idle, 1 a motor is buzzing, 2 the buzz failed -->
+        <text_small name="bt_identify_status"
+                    width="100%" bind_text="bt_identify_status" long_mode="wrap" style_text_color="#text_muted">
+          <bind_flag_if_eq subject="bt_identify_state" flag="hidden" ref_value="0"/>
+          <bind_style name="status_error" subject="bt_identify_state" ref_value="2"/>
+        </text_small>
+      </lv_obj>
+      <!-- settings_belt_layout: helix::calibration::BeltLayout -->
+      <lv_obj name="belt_layout_part"
+              style_pad_all="0" style_pad_gap="#space_xs" style_bg_opa="0" style_border_width="0" flex_flow="column"
+              scrollable="false">
+        <bind_style_if_eq name="part_beside" subject="ui_is_portrait" ref_value="0"/>
+        <bind_style_if_eq name="part_stacked" subject="ui_is_portrait" ref_value="1"/>
+        <text_small width="100%" text="Which belt is each path?" long_mode="wrap" style_text_color="#text_muted"/>
+        <choice_button name="btn_layout_0"
+                       width="100%" height="#button_height_sm" text="Not set" long_mode="dots"
+                       subject="settings_belt_layout" value="0" callback="belt_names_layout_cb" user_data="0"/>
+        <!-- The four pairings, two to a row where they fit: each row is one axis's two readings. -->
+        <responsive_grid min_col_width="#belt_layout_choice_min"
+                         max_cols="2" style_pad_row="#space_xs" style_pad_column="#space_xs">
+          <choice_button name="btn_layout_1"
+                         height="#button_height_sm" text="A left, B right" long_mode="dots"
+                         subject="settings_belt_layout" value="1" callback="belt_names_layout_cb" user_data="1"/>
+          <choice_button name="btn_layout_2"
+                         height="#button_height_sm" text="A right, B left" long_mode="dots"
+                         subject="settings_belt_layout" value="2" callback="belt_names_layout_cb" user_data="2"/>
+          <choice_button name="btn_layout_3"
+                         height="#button_height_sm" text="A upper, B lower" long_mode="dots"
+                         subject="settings_belt_layout" value="3" callback="belt_names_layout_cb" user_data="3"/>
+          <choice_button name="btn_layout_4"
+                         height="#button_height_sm" text="A lower, B upper" long_mode="dots"
+                         subject="settings_belt_layout" value="4" callback="belt_names_layout_cb" user_data="4"/>
+        </responsive_grid>
+      </lv_obj>
+    </overlay_panel-overlay_content>
+  </view>
+</component>

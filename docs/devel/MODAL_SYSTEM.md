@@ -98,6 +98,11 @@ leaving from that panel still sends `NavigateAway`. `RecoveryFaultOverlay` is th
 a view that can finish while covered closes its own root with `close()`: `go_back()` would pop
 the panel on top.
 
+**A page a screen opens from its own control, and resumes when the page closes, returns true from
+`keeps_covered_view_running()`** (it is `opens_unasked()` by default). The screen under it is told
+`Suspended` and wakes with `take_wake()`: Belt Tension's "Which belt is which?" page leaves a tuning
+session running.
+
 ### A home tile's settings panel
 
 `CameraSettingsOverlay` (`src/ui/home/camera_settings_overlay.cpp`, `ui_xml/camera_settings_overlay.xml`)
