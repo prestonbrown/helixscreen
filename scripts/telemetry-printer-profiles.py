@@ -92,10 +92,13 @@ def extract_printer_objects(profile: dict) -> list[str]:
 
 
 def get_detected_model(profile: dict) -> str:
-    """Get detected model name, or '' if undetected."""
+    """The saved printer model, or '' when the printer has none: unset, or saved
+    as one of the two entries that name no model."""
     printer = profile.get("printer", {})
     model = printer.get("detected_model", "")
-    return model if isinstance(model, str) else ""
+    if not isinstance(model, str) or model in ("Custom/Other", "Unknown"):
+        return ""
+    return model
 
 
 def get_kinematics(profile: dict) -> str:
@@ -215,7 +218,9 @@ def find_discriminating_names(
 
     Returns {model: [{name, source, prevalence, max_other_prevalence, confidence_suggestion}]}
     """
-    all_models = [m for m in group_sizes if m]  # skip undetected
+    # "user_defined" stands for every model users typed themselves: recognized, so
+    # never clustered, and no one printer to draft rules for.
+    all_models = [m for m in group_sizes if m and m != "user_defined"]
     result: dict[str, list[dict]] = {}
 
     for model in all_models:
