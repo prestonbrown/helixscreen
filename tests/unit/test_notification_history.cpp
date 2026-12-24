@@ -11,6 +11,7 @@
 #include "../lvgl_ui_test_fixture.h"
 #include "action_prompt_modal.h"
 #include "core/update_queue.h"
+#include "recovery_fault_overlay.h"
 #include "recovery_modal_presenter.h"
 
 #include <atomic>
@@ -210,7 +211,7 @@ TEST_CASE_METHOD(DuplicateTitleFixture,
     modal_.hide();
     drain();
 
-    // The recovery panel is a screen, so it needs one below it to be on top of.
+    // A fault is a dialog, or with a fourth answer a panel, which needs a screen below it.
     ToastManager::instance().init();
     lv_obj_t* below = lv_obj_create(test_screen());
     NavigationManager::instance().register_overlay_instance(below, nullptr);
@@ -222,12 +223,17 @@ TEST_CASE_METHOD(DuplicateTitleFixture,
     e.title = "Filament tangle";
     e.detail = "Clear it and resume.";
     e.recovery_actions = {{"Resume", "RESUME", "t::resume", "primary"}};
+    const bool panel = GENERATE(false, true);
+    if (panel) {
+        e.recovery_actions.resize(4, e.recovery_actions.front());
+    }
     presenter.present(e);
     drain();
     REQUIRE(presenter.is_visible());
     ui_notification_error("Filament tangle", "Clear it and resume.", true);
     drain();
-    CHECK(helix::ui::modal_get_top() == nullptr);
+    lv_obj_t* fault = panel ? nullptr : helix::ui::get_recovery_fault_overlay().surface();
+    CHECK(helix::ui::modal_get_top() == fault);
     CHECK(helix::ui::current_app_covers().app_modal);
     ui_notification_error("Printer Error", "Move out of range", true);
     drain();

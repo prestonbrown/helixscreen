@@ -16,6 +16,7 @@
 #include "error_event.h"
 #include "helix-xml/src/xml/lv_xml.h"
 #include "printer_state.h"
+#include "recovery_fault_overlay.h"
 #include "recovery_hub_block.h"
 #include "recovery_modal_presenter.h"
 
@@ -192,7 +193,8 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Hub block: the dialog holds the load until 
     SECTION("outside a paused print the fault has no jog") {
         set_paused(false);
         present();
-        CHECK_FALSE(shown("hub_lane_card"));
+        CHECK(lv_obj_find_by_name(helix::ui::get_recovery_fault_overlay().surface(),
+                                  "hub_lane_card") == nullptr);
     }
     SECTION("a later fault without a blocked hub has no jog") {
         present();
@@ -200,7 +202,8 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Hub block: the dialog holds the load until 
         process_lvgl(20);
         event.hub_blocked.reset();
         present();
-        CHECK_FALSE(shown("hub_lane_card"));
+        CHECK(lv_obj_find_by_name(helix::ui::get_recovery_fault_overlay().surface(),
+                                  "hub_lane_card") == nullptr);
     }
 
     presenter.dismiss();

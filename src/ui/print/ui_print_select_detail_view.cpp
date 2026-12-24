@@ -2126,11 +2126,23 @@ void PrintSelectDetailView::fire_on_preflight_ready() {
         // Covered by a screen that opened by itself, a printer fault above all: nothing
         // starts behind it. The user taps Print again once it is dealt with.
         if (helix::nav::is_open(overlay_root_) && !helix::nav::is_on_top(overlay_root_)) {
-            spdlog::warn("[DetailView] Deferred print start dropped: another screen is on top");
-            NOTIFY_WARNING(lv_tr("The print was not started: another screen opened first"));
+            tell_deferred_print_dropped();
             return;
         }
         cb();
+    }
+}
+
+void PrintSelectDetailView::tell_deferred_print_dropped() {
+    spdlog::warn("[DetailView] Deferred print start dropped: another screen is on top");
+    NOTIFY_WARNING(lv_tr("The print was not started: another screen opened first"));
+}
+
+void PrintSelectDetailView::on_fault_raised() {
+    // A Print tap still waiting on its file check starts nothing behind the fault.
+    if (on_preflight_ready_cb_) {
+        on_preflight_ready_cb_ = nullptr;
+        tell_deferred_print_dropped();
     }
 }
 

@@ -399,6 +399,14 @@ void TouchCalibrationOverlay::on_deactivating(DeactivateReason reason) {
     controller_.end();
 }
 
+void TouchCalibrationOverlay::on_fault_raised() {
+    // The dialog's buttons need the touch mapping that capture turns off.
+    if (is_visible()) {
+        spdlog::info("[{}] A printer fault opened mid-session; closing", get_name());
+        close();
+    }
+}
+
 // Cleanup
 
 void TouchCalibrationOverlay::cleanup() {

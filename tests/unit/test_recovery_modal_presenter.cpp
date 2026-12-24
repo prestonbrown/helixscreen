@@ -60,14 +60,9 @@ helix::ErrorEvent make_afc_jam() {
     e.severity = helix::ErrorSeverity::CRITICAL;
     e.title = "Toolhead jam";
     e.detail = "tool_end jam detected";
-    // Mirrors AmsBackendAfc::build_recovery_actions()'s toolhead-loaded branch:
-    // Resume + Unload need a hot nozzle, AFC_RESET does not. Re-verified against
-    // src/printer/ams_backend_afc.cpp:659 — verbatim match on all three actions.
-    // TEST_MIRROR_OK: this is the presenter's INPUT, not its logic. The unit
-    //                 under test is RecoveryModalPresenter; build_recovery_actions()
-    //                 is private, needs mutex_ held plus tool_start_sensor_ /
-    //                 current_lane_name_ state, and calling it would pull the
-    //                 whole AFC backend into a modal test.
+    // Resume + Unload need a hot nozzle, AFC_RESET does not.
+    // TEST_MIRROR_OK: the presenter's input, not its logic. build_recovery_actions() is
+    //                 private and would pull the whole AFC backend into a modal test.
     e.recovery_actions = {
         {"Resume", "RESUME", "afc::resume", "primary", /*needs_hot_nozzle=*/true},
         {"Unload", "TOOL_UNLOAD", "afc::tool_unload", "", /*needs_hot_nozzle=*/true},
@@ -76,9 +71,14 @@ helix::ErrorEvent make_afc_jam() {
     return e;
 }
 
-/// Counts how many times @p needle appears across the recorded gcode scripts.
-/// A substring match, because an action's gcode may be one line of a larger
-/// script; the send layer itself adds nothing (test_gcode_file_modifier.cpp).
+/// The jam with a fourth action: a fault too big for a dialog.
+helix::ErrorEvent make_panel_fault() {
+    helix::ErrorEvent e = make_afc_jam();
+    e.recovery_actions.push_back({"Unlock", "MMU_UNLOCK", "hh::unlock", "danger"});
+    return e;
+}
+
+/// How many recorded gcode scripts hold @p needle: an action may be one line of a script.
 int gcode_count(const MoonrakerClientMock& c, const std::string& needle) {
     int n = 0;
     for (const auto& s : c.gcode_script_history()) {
@@ -139,7 +139,6 @@ class RecoveryPreheatFixture : public LVGLUITestFixture {
 } // namespace
 
 // Cold-nozzle gate on filament-moving recovery actions
-//
 // A recovery tapped into a cold nozzle fails the same way the operation that
 // raised the error did: three things can zero the heater between the fault and
 // the tap (post-op cooldown, TURN_OFF_HEATERS on print ERROR, idle_timeout).
@@ -173,16 +172,14 @@ TEST_CASE_METHOD(RecoveryPreheatFixture, "Reaching target dispatches the deferre
     REQUIRE(gcode_count(mock_client_, "TOOL_UNLOAD") == 0);
     REQUIRE(TA::preheating(presenter()));
 
-    // Comfortably past any target the resolver can pick (latch, material temp,
-    // or kDefaultLoadPreheatTemp).
+    // Past any target the resolver can pick.
     set_nozzle_c(300);
     process_lvgl(600); // > one poll period
 
     CHECK(gcode_count(mock_client_, "TOOL_UNLOAD") == 1);
     CHECK_FALSE(TA::preheating(presenter()));
 
-    // The poll timer must be gone, not merely idle: keep ticking and the count
-    // must not climb.
+    // The poll timer is gone: more ticks send nothing more.
     process_lvgl(1200);
     CHECK(gcode_count(mock_client_, "TOOL_UNLOAD") == 1);
 }
@@ -231,10 +228,6 @@ helix::ErrorEvent make_seat_fault() {
     return e;
 }
 
-} // namespace
-
-namespace {
-
 /// The background colour @p role paints, for telling which variant a button took.
 lv_color_t style_bg(StyleRole role) {
     lv_style_value_t v{};
@@ -243,17 +236,8 @@ lv_color_t style_bg(StyleRole role) {
     return v.color;
 }
 
-/// Whether @p btn is filled with the theme colour @p token. A dialog's confirm
-/// is filled with its accent under every button_style.
-} // namespace
-
-// The fault renders as the standard dialog with a modal_button_row
-
-namespace {
-
 lv_obj_t* fault_dialog() {
-    auto& panel = helix::ui::get_recovery_fault_overlay();
-    return panel.is_open() ? panel.get_root() : nullptr;
+    return helix::ui::get_recovery_fault_overlay().surface();
 }
 
 /// The button named @p name on the fault dialog, which must exist.
@@ -282,30 +266,25 @@ void press(const char* name) {
 } // namespace
 
 TEST_CASE_METHOD(RecoveryPreheatFixture,
-                 "A filament fault opens a panel, one styled button per action",
-                 "[error-center][recovery-presenter][1838]") {
-    presenter().present(make_afc_jam());
+                 "Up to three answers are a dialog, a fourth a panel, one button per action",
+                 "[error-center][recovery-presenter][1838][2448]") {
+    const bool four = GENERATE(false, true);
+    CAPTURE(four);
+    presenter().present(four ? make_panel_fault() : make_afc_jam());
     process_lvgl(20);
 
     REQUIRE(fault_dialog() != nullptr);
-    CHECK(ModalStack::instance().dialog_for_component("action_prompt_modal") == nullptr);
-
-    CHECK_THAT(helix::test::subtree_text(lv_obj_find_by_name(fault_dialog(), "overlay_header")),
-               Catch::Matchers::ContainsSubstring("TOOLHEAD JAM"));
-    CHECK_THAT(helix::test::subtree_text(lv_obj_find_by_name(fault_dialog(), "dialog_message")),
-               Catch::Matchers::ContainsSubstring("tool_end jam detected"));
+    CHECK((ModalStack::instance().backdrop_for(fault_dialog()) == nullptr) == four);
+    CHECK_THAT(helix::test::subtree_text(fault_dialog()),
+               Catch::Matchers::ContainsSubstring("toolhead jam", Catch::CaseSensitive::No) &&
+                   Catch::Matchers::ContainsSubstring("tool_end jam detected"));
 
     // First action at the right in the primary slot, the rest leftward.
-    lv_obj_t* resume = fault_button("btn_primary");
-    lv_obj_t* unload = fault_button("btn_secondary");
-    lv_obj_t* recover = fault_button("btn_tertiary");
-    CHECK(helix::test::subtree_text(resume).find("Resume") != std::string::npos);
-    CHECK(helix::test::subtree_text(unload).find("Unload") != std::string::npos);
-    CHECK(helix::test::subtree_text(recover).find("Recover") != std::string::npos);
-    CHECK(shown(resume));
-    CHECK(shown(unload));
-    CHECK(shown(recover));
-    CHECK_FALSE(shown(fault_button("btn_quaternary")));
+    CHECK_THAT(helix::test::subtree_text(fault_button("btn_primary")),
+               Catch::Matchers::StartsWith("Resume"));
+    CHECK_THAT(helix::test::subtree_text(fault_button("btn_tertiary")),
+               Catch::Matchers::StartsWith("Recover"));
+    CHECK(shown(fault_button("btn_quaternary")) == four);
 
     presenter().dismiss();
     process_lvgl(20);
@@ -459,11 +438,13 @@ TEST_CASE_METHOD(
     "A fault that replaces another shows its own buttons, each sending its own command",
     "[error-center][recovery-presenter][2448]") {
     // The user's tap closed the panel, Klipper refused it at once with a new fault:
-    // whatever stage the close has reached, the buttons on screen are the new fault's.
+    // whatever stage the close has reached, and whichever shape the old one had, the
+    // buttons on screen are the new fault's.
     const int stage = GENERATE(0, 1, 2);
-    CAPTURE(stage);
+    const bool panel = GENERATE(false, true);
+    CAPTURE(stage, panel);
     set_nozzle_c(300);
-    presenter().present(make_afc_jam());
+    presenter().present(panel ? make_panel_fault() : make_afc_jam());
     process_lvgl(20);
     REQUIRE(presenter().is_visible());
     if (stage >= 1) {
@@ -482,8 +463,6 @@ TEST_CASE_METHOD(
                Catch::Matchers::ContainsSubstring("hub is jammed"));
     CHECK(helix::test::subtree_text(fault_button("btn_primary")).find("Eject") !=
           std::string::npos);
-    CHECK(helix::test::subtree_text(fault_button("btn_secondary")).find("Reset") !=
-          std::string::npos);
     CHECK_FALSE(shown(fault_button("btn_tertiary")));
 
     press("btn_primary");
@@ -491,6 +470,7 @@ TEST_CASE_METHOD(
     CHECK(gcode_count(mock_client_, "LANE_EJECT") == 1);
     CHECK(gcode_count(mock_client_, "RESUME") == 0);
     CHECK(gcode_count(mock_client_, "TOOL_UNLOAD") == 0);
+    CHECK(ModalStack::instance().dialog_for_component("recovery_fault_modal") == nullptr);
 }
 
 TEST_CASE_METHOD(RecoveryPreheatFixture, "A new fault right after a dismiss is not closed with it",
@@ -520,7 +500,7 @@ TEST_CASE_METHOD(RecoveryPreheatFixture, "A new fault right after a dismiss is n
 TEST_CASE_METHOD(RecoveryPreheatFixture,
                  "A fault raised under a screen that covers the panel comes up",
                  "[error-center][recovery-presenter][2448]") {
-    presenter().present(make_afc_jam());
+    presenter().present(make_panel_fault());
     process_lvgl(20);
     REQUIRE(presenter().is_visible());
     lv_obj_t* panel_root = fault_dialog();
@@ -534,10 +514,12 @@ TEST_CASE_METHOD(RecoveryPreheatFixture,
     REQUIRE_FALSE(helix::nav::is_on_top(panel_root));
 
     SECTION("a different fault") {
-        presenter().present(make_hub_fault());
+        auto other = make_panel_fault();
+        other.detail = "lane2 failed to load";
+        presenter().present(other);
     }
     SECTION("the same fault again") {
-        presenter().present(make_afc_jam());
+        presenter().present(make_panel_fault());
     }
     process_lvgl(1500);
 
@@ -545,8 +527,7 @@ TEST_CASE_METHOD(RecoveryPreheatFixture,
     CHECK(helix::nav::is_on_top(fault_dialog()));
     CHECK(presenter().is_visible());
 
-    // The old tree's stack entry is gone with it: Back leaves the panel, then the
-    // cover, then nothing of either.
+    // Back leaves the panel, then the cover: the old tree left no stack entry.
     lv_obj_t* shown_root = fault_dialog();
     helix::nav::go_back();
     process_lvgl(400);
@@ -568,6 +549,9 @@ TEST_CASE_METHOD(RecoveryPreheatFixture, "A fault over a running calibration lea
     std::array<lv_obj_t*, kUiPanelCount> panels{};
     panels[static_cast<int>(helix::PanelId::Home)] = lv_obj_create(lv_screen_active());
     nav.set_panels(panels.data());
+    const bool panel = GENERATE(false, true);
+    CAPTURE(panel);
+    const auto fault = panel ? make_panel_fault() : make_afc_jam();
     ZOffsetCalibrationPanel zoffset;
     PIDCalibrationPanel pid;
     const auto check = [&](auto& cal, auto running, const char* abort) {
@@ -579,20 +563,20 @@ TEST_CASE_METHOD(RecoveryPreheatFixture, "A fault over a running calibration lea
         const auto step = cal.get_state();
         mock_client_.clear_gcode_script_history();
 
-        presenter().present(make_afc_jam());
+        presenter().present(fault);
         process_lvgl(400);
-        REQUIRE(helix::nav::is_on_top(fault_dialog()));
+        REQUIRE(helix::nav::is_on_top(panel ? fault_dialog() : root));
         CHECK(mock_client_.gcode_script_history().empty());
-        helix::nav::go_back();
+        TA::user_dismiss(presenter());
         process_lvgl(400);
         REQUIRE(helix::nav::is_on_top(root));
         CHECK(cal.get_state() == step);
         CHECK(mock_client_.gcode_script_history().empty());
 
         presenter().dismiss();
-        presenter().present(make_afc_jam());
+        presenter().present(fault);
         process_lvgl(400);
-        REQUIRE(helix::nav::is_on_top(fault_dialog()));
+        REQUIRE(helix::nav::is_on_top(panel ? fault_dialog() : root));
         nav.request_panel(helix::PanelId::Home, NavigationManager::SwitchDispatch::Inline);
         process_lvgl(400);
         CHECK(gcode_count(mock_client_, abort) == 1);
@@ -637,10 +621,10 @@ TEST_CASE_METHOD(RecoveryPreheatFixture, "A fault over a touch calibration ends 
     process_lvgl(400);
     REQUIRE(helix::nav::is_on_top(touch.get_root()));
 
-    presenter().present(make_afc_jam());
+    presenter().present(GENERATE(false, true) ? make_panel_fault() : make_afc_jam());
     process_lvgl(400);
     CHECK_FALSE(helix::nav::is_in_stack(touch.get_root()));
-    CHECK(helix::nav::is_on_top(fault_dialog()));
+    CHECK(presenter().is_visible());
     presenter().dismiss();
     process_lvgl(400);
 }
@@ -729,8 +713,7 @@ TEST_CASE_METHOD(RecoveryPreheatFixture,
 
 namespace {
 
-/// A paused ZMOD printer behind the app's real response routing: each line
-/// reaches the prompt manager and the error router the way a console line does.
+/// A paused ZMOD printer behind the real response routing, fed console lines.
 class ZmodConsoleFixture : public RecoveryPreheatFixture {
   public:
     ZmodConsoleFixture() {

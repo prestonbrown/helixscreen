@@ -245,6 +245,15 @@ class IPanelLifecycle {
         return opens_unasked();
     }
 
+    /**
+     * @brief A printer fault's dialog opened over this view, which stays on screen
+     *
+     * Nothing the user started here may finish by itself behind the fault: drop a step
+     * that waits to be sent. NavigationManager calls it on every view on the stack. A
+     * fault shown as a panel covers the view instead, which is told Suspended.
+     */
+    virtual void on_fault_raised() {}
+
     /// The title of the printer fault this view shows, nullptr (the default) for a view
     /// that shows none. While it is on top, an alert with that title would repeat it.
     virtual const char* fault_title() const {

@@ -1223,6 +1223,10 @@ void FilamentPanel::on_deactivating(DeactivateReason reason) {
     PanelBase::on_deactivating(reason);
 }
 
+void FilamentPanel::on_fault_raised() {
+    drop_pending_pickup("a printer fault opened over it");
+}
+
 void FilamentPanel::update_target_tool_action() {
     if (!subjects_initialized_) {
         return;
