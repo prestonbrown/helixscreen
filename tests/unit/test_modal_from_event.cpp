@@ -13,7 +13,6 @@
 #include "ui_crash_report_modal.h"
 #include "ui_debug_bundle_modal.h"
 #include "ui_guided_load_modal.h"
-#include "ui_job_queue_modal.h"
 #include "ui_modal.h"
 #include "ui_nav.h"
 #include "ui_nav_manager.h"
@@ -140,11 +139,6 @@ TEST_CASE_METHOD(FromEventFixture, "each modal's own widget closes it and leaves
     init_widget_registrations();
     lv_obj_t* screen = test_screen();
 
-    SECTION("JobQueueModal") {
-        JobQueueModal a;
-        JobQueueModal b;
-        check_widget_closes_own_modal(a, b, "btn_close", [&](auto& m) { m.show(screen); });
-    }
     SECTION("PluginInstallModal") {
         PluginInstallModal a;
         PluginInstallModal b;

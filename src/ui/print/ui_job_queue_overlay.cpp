@@ -1,9 +1,11 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "ui_job_queue_modal.h"
+#include "ui_job_queue_overlay.h"
 
+#include "ui_callback_helpers.h"
 #include "ui_error_reporting.h"
+#include "ui_nav.h"
 #include "ui_panel_print_select.h"
 #include "ui_row_text.h"
 #include "ui_utils.h"
@@ -38,13 +40,13 @@ struct RowData {
 RowData* make_row_data(const std::string& job_id, const std::string& filename) {
     auto* rd = static_cast<RowData*>(lv_malloc(sizeof(RowData)));
     if (!rd) {
-        spdlog::error("[JobQueueModal] Failed to allocate row data for '{}'", filename);
+        spdlog::error("[JobQueueOverlay] Failed to allocate row data for '{}'", filename);
         return nullptr;
     }
     rd->job_id = static_cast<char*>(lv_malloc(job_id.size() + 1));
     rd->filename = static_cast<char*>(lv_malloc(filename.size() + 1));
     if (!rd->job_id || !rd->filename) {
-        spdlog::error("[JobQueueModal] Failed to allocate row strings for '{}'", filename);
+        spdlog::error("[JobQueueOverlay] Failed to allocate row strings for '{}'", filename);
         lv_free(rd->job_id);
         lv_free(rd->filename);
         lv_free(rd);
@@ -66,34 +68,31 @@ void free_row_data(RowData* rd) {
 
 namespace helix {
 
-bool JobQueueModal::callbacks_registered_ = false;
+bool JobQueueOverlay::row_callbacks_registered_ = false;
 
-JobQueueModal::JobQueueModal() = default;
+JobQueueOverlay::JobQueueOverlay() = default;
 
-JobQueueModal::~JobQueueModal() = default;
+JobQueueOverlay::~JobQueueOverlay() = default;
 
-void JobQueueModal::register_callbacks() {
-    if (callbacks_registered_)
+void JobQueueOverlay::register_callbacks() {
+    register_row_callbacks();
+    register_xml_callbacks({{"on_jq_toggle_queue", [](lv_event_t* e) {
+                                 if (auto* self = from_event<JobQueueOverlay>(e)) {
+                                     self->toggle_queue();
+                                 }
+                             }}});
+}
+
+void JobQueueOverlay::register_row_callbacks() {
+    if (row_callbacks_registered_)
         return;
-
-    lv_xml_register_event_cb(nullptr, "on_jq_modal_close", [](lv_event_t* e) {
-        if (auto* self = Modal::from_event<JobQueueModal>(e)) {
-            self->hide();
-        }
-    });
-
-    lv_xml_register_event_cb(nullptr, "on_jq_modal_toggle_queue", [](lv_event_t* e) {
-        if (auto* self = Modal::from_event<JobQueueModal>(e)) {
-            self->toggle_queue();
-        }
-    });
 
     // job_queue_row: the row starts its job, its trash icon removes it. Both
     // read the RowData the row carries in user_data.
     lv_xml_register_event_cb(nullptr, "on_jq_row_start", [](lv_event_t* e) {
         auto* row = static_cast<lv_obj_t*>(lv_event_get_current_target(e));
         auto* rd = static_cast<RowData*>(lv_obj_get_user_data(row));
-        auto* self = Modal::from_event<JobQueueModal>(e);
+        auto* self = OverlayBase::from_event<JobQueueOverlay>(e);
         if (rd && self) {
             self->start_job(rd->job_id, rd->filename);
         }
@@ -102,35 +101,31 @@ void JobQueueModal::register_callbacks() {
     lv_xml_register_event_cb(nullptr, "on_jq_row_delete", [](lv_event_t* e) {
         auto* icon = static_cast<lv_obj_t*>(lv_event_get_current_target(e));
         auto* rd = static_cast<RowData*>(lv_obj_get_user_data(lv_obj_get_parent(icon)));
-        auto* self = Modal::from_event<JobQueueModal>(e);
+        auto* self = OverlayBase::from_event<JobQueueOverlay>(e);
         if (rd && self) {
             self->remove_job(rd->job_id);
         }
     });
 
-    callbacks_registered_ = true;
+    row_callbacks_registered_ = true;
 }
 
-bool JobQueueModal::show(lv_obj_t* parent) {
-    register_callbacks();
-
+bool JobQueueOverlay::open(lv_obj_t* parent) {
     auto* jqs = get_job_queue_state();
     if (jqs) {
         jqs->fetch();
     }
 
-    return Modal::show(parent);
+    return show(parent);
 }
 
-void JobQueueModal::on_show() {
-    wire_cancel_button("btn_close");
-
+void JobQueueOverlay::before_show() {
     auto* count_subj = lv_xml_get_subject(nullptr, "job_queue_count");
     auto* jqs = get_job_queue_state();
     if (count_subj) {
         count_observer_ = helix::ui::observe<int>(
             count_subj, this,
-            [](JobQueueModal* self, int /*count*/) {
+            [](JobQueueOverlay* self, int /*count*/) {
                 // Defer rebuild (#80) AND use safe_clean_children inside
                 // populate_job_list (#776): lifetime_.defer moves the rebuild
                 // off the observer callback's stack, and safe_clean_children
@@ -138,7 +133,7 @@ void JobQueueModal::on_show() {
                 // can't corrupt LVGL's event linked list.
                 if (!self->list_rebuild_pending_) {
                     self->list_rebuild_pending_ = true;
-                    self->lifetime_.defer("JobQueueModal::rebuild", [self]() {
+                    self->lifetime_.defer("JobQueueOverlay::rebuild", [self]() {
                         self->list_rebuild_pending_ = false;
                         if (self->is_visible()) {
                             self->populate_job_list();
@@ -152,19 +147,20 @@ void JobQueueModal::on_show() {
     populate_job_list();
 }
 
-void JobQueueModal::on_hide() {
+void JobQueueOverlay::on_dismissed() {
     count_observer_ = {};
     list_rebuild_pending_ = false;
-    // lifetime_.invalidate() already called by Modal::hide() before on_hide()
 }
 
-void JobQueueModal::on_ok() {
-    hide();
+void JobQueueOverlay::on_ui_destroyed() {
+    count_observer_ = {};
+    list_rebuild_pending_ = false;
 }
 
-void JobQueueModal::populate_job_list() {
-    // modal_empty_state binds job_queue_count.
-    auto* list = find_widget("modal_job_list");
+void JobQueueOverlay::populate_job_list() {
+    // queue_empty_state binds job_queue_count.
+    auto* list = lv_obj_find_by_name(get_root(), "queue_job_list");
+
     if (!list)
         return;
 
@@ -211,8 +207,8 @@ void JobQueueModal::populate_job_list() {
     }
 }
 
-void JobQueueModal::attach_row_data(lv_obj_t* row, const std::string& job_id,
-                                    const std::string& filename) {
+void JobQueueOverlay::attach_row_data(lv_obj_t* row, const std::string& job_id,
+                                      const std::string& filename) {
     // Job data for the row's start and delete callbacks, freed with the row.
     auto* row_data = make_row_data(job_id, filename);
     lv_obj_set_user_data(row, row_data);
@@ -225,7 +221,7 @@ void JobQueueModal::attach_row_data(lv_obj_t* row, const std::string& job_id,
         LV_EVENT_DELETE, row_data);
 }
 
-void JobQueueModal::toggle_queue() {
+void JobQueueOverlay::toggle_queue() {
     auto* api = get_moonraker_api();
     if (!api)
         return;
@@ -235,10 +231,12 @@ void JobQueueModal::toggle_queue() {
         return;
 
     const bool is_paused = jqs->run_state() == helix::QueueRunState::Paused;
-    auto token = lifetime_.token();
+    // The toggle is the printer's, whether or not the panel is still open: its answer
+    // refreshes the shared queue, so it outlives the screen.
+    auto token = object_lifetime_.token();
 
     auto on_success = [token, this]() {
-        token.defer("JobQueueModal::toggle_queue", [this]() {
+        token.defer("JobQueueOverlay::toggle_queue", [this]() {
             auto* jqs2 = get_job_queue_state();
             if (jqs2)
                 jqs2->fetch();
@@ -246,7 +244,7 @@ void JobQueueModal::toggle_queue() {
     };
 
     auto on_error = [](const MoonrakerError& err) {
-        spdlog::warn("[JobQueueModal] Queue toggle failed: {}", err.message);
+        spdlog::warn("[JobQueueOverlay] Queue toggle failed: {}", err.message);
     };
 
     if (is_paused) {
@@ -268,18 +266,18 @@ void JobQueueModal::toggle_queue() {
     }
 }
 
-void JobQueueModal::remove_job(const std::string& job_id) {
+void JobQueueOverlay::remove_job(const std::string& job_id) {
     auto* api = get_moonraker_api();
     if (!api)
         return;
 
-    spdlog::info("[JobQueueModal] Removing job: {}", job_id);
+    spdlog::info("[JobQueueOverlay] Removing job: {}", job_id);
 
-    auto token = lifetime_.token();
+    auto token = object_lifetime_.token();
     api->queue().remove_jobs(
         {job_id},
         [token, this]() {
-            token.defer("JobQueueModal::remove_job", [this]() {
+            token.defer("JobQueueOverlay::remove_job", [this]() {
                 // Fetch refreshed data — count observer will auto-rebuild the list
                 auto* jqs = get_job_queue_state();
                 if (jqs)
@@ -287,24 +285,24 @@ void JobQueueModal::remove_job(const std::string& job_id) {
             });
         },
         [](const MoonrakerError& err) {
-            spdlog::warn("[JobQueueModal] Remove job failed: {}", err.message);
+            spdlog::warn("[JobQueueOverlay] Remove job failed: {}", err.message);
         });
 }
 
-void JobQueueModal::start_job(const std::string& job_id, const std::string& filename) {
+void JobQueueOverlay::start_job(const std::string& job_id, const std::string& filename) {
     auto* api = get_moonraker_api();
     if (!api)
         return;
 
-    spdlog::info("[JobQueueModal] Starting queued job {}: {}", job_id, filename);
+    spdlog::info("[JobQueueOverlay] Starting queued job {}: {}", job_id, filename);
     helix::usage::count(helix::usage::Action::JobQueueStarted);
 
     // The start walks the print select panel's entry point: the busy guard,
     // the saved option states and the printer-stopping command check all
     // live in the detail-view pipeline every manual Print tap already uses,
     // and the queue entry is deleted only once the printer confirms the
-    // start. Hiding first returns the user to the panel the job opens on.
-    hide();
+    // start. Leaving first returns the user to the panel the job opens on.
+    helix::nav::go_back();
     get_print_select_panel(get_printer_state(), api)
         ->start_queued_job(JobQueueEntry{job_id, filename, 0.0, 0.0});
 }

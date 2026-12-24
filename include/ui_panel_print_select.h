@@ -649,7 +649,7 @@ class PrintSelectPanel : public PanelBase {
     /**
      * @brief Start a queued job through this panel's detail view.
      *
-     * The job queue's single entry point (the job queue modal's row tap, the
+     * The job queue's single entry point (the job queue panel's row tap, the
      * completion screen's "Start next"): guards on can_start_new_print()
      * (warn and leave the job queued when the printer is busy), reads the
      * job's saved option states from the store, and opens the file's detail

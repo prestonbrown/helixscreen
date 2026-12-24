@@ -368,15 +368,15 @@ modal parents outside its dialog (a dropdown's list, the keyboard) resolves to t
 top. Two instances of one class can be open at once, each answering for its own widgets.
 
 ```cpp
-class JobQueueModal : public Modal {
+class ExampleModal : public Modal {
   public:
-    const char* component_name() const override { return "job_queue_modal"; }
-    HELIX_KIND_TAG(JobQueueModal) // what from_event<JobQueueModal>() compares; no RTTI
+    const char* component_name() const override { return "example_modal"; }
+    HELIX_KIND_TAG(ExampleModal) // what from_event<ExampleModal>() compares; no RTTI
     // ...
 };
 
-lv_xml_register_event_cb(nullptr, "on_jq_modal_close", [](lv_event_t* e) {
-    if (auto* self = Modal::from_event<JobQueueModal>(e)) {
+lv_xml_register_event_cb(nullptr, "on_example_modal_close", [](lv_event_t* e) {
+    if (auto* self = Modal::from_event<ExampleModal>(e)) {
         self->hide();
     }
 });

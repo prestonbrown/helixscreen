@@ -98,7 +98,7 @@ void open_retraction() {
 }
 
 void open_job_queue() {
-    open_job_queue_modal();
+    open_job_queue_panel();
 }
 
 void open_system_settings() {

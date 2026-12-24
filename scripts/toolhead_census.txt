@@ -359,7 +359,7 @@
 # A print greys Apply and Use DHCP through the screen's own ipv4_job_held,
 # which a lost printer connection releases once stale.
 -   ui_xml/ipv4_settings_overlay.xml
--   ui_xml/job_queue_modal.xml
+-   ui_xml/job_queue_overlay.xml
 -   ui_xml/klipper_recovery_dialog.xml
 -   ui_xml/label_printer_settings.xml
 -   ui_xml/layer_pause_modal.xml

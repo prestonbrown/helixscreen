@@ -32,7 +32,7 @@ WHAT IS FLAGGED
      Only fires when the component root does NOT bound its own height. A root
      that is a percentage, or that carries its own style_max_height, already
      clips everything inside it, so an inner cap there is a dead attribute
-     rather than a bug -- job_queue_modal caps a list at 300 but is itself
+     rather than a bug -- a dialog that caps a list at 300 is itself
      height="90%", i.e. 244 on a MICRO panel. Skipping those took this rule
      from 7 findings to 1, four of the six removed being false positives.
   4. cpp-pad   — lv_obj_set_style_pad_*/margin_* in src/ passed an integer >= 2.
@@ -219,7 +219,7 @@ def root_is_self_bounding(text: str) -> bool:
     """True when the component's root already bounds its own height.
 
     This is the difference between a real overflow and a dead attribute, and
-    getting it wrong makes the xml-tall rule cry wolf. job_queue_modal caps its
+    getting it wrong makes the xml-tall rule cry wolf. A dialog can cap its
     inner list at 300, which looks alarming on a 272px panel -- but its root is
     height="90%", so the dialog is 244 and the inner cap never binds. Only a
     root that sizes to content with no cap of its own leaves the inner number

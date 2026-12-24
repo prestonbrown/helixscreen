@@ -25,10 +25,10 @@
  * finish_started_queued_job(); its own checks are in test_queued_job_start.cpp.
  */
 
-#include "ui_job_queue_modal.h"
-#include "ui_modal.h"
+#include "ui_job_queue_overlay.h"
+#include "ui_nav.h"
 
-#include "../test_helpers/job_queue_modal_test_access.h"
+#include "../test_helpers/job_queue_overlay_test_access.h"
 #include "../test_helpers/job_queue_state_test_access.h"
 #include "../test_helpers/job_queue_subjects_fixture.h"
 #include "../test_helpers/panel_widget_size_harness.h"
@@ -60,7 +60,7 @@
 
 #include "../catch_amalgamated.hpp"
 
-using helix::JobQueueModal;
+using helix::JobQueueOverlay;
 using helix::PlantedGcode;
 using helix::PrintJobState;
 
@@ -226,16 +226,17 @@ TEST_CASE_METHOD(QueuedStartFixture, "opening a different file discards the pend
 
 namespace {
 
-/// A job_queue_row carrying @p job_id inside @p modal's dialog, which is how its
-/// callbacks find the modal they act on.
-lv_obj_t* make_queue_row(JobQueueModal& modal, const std::string& job_id,
+/// A job_queue_row carrying @p job_id inside @p modal's panel, which is how its
+/// callbacks find the panel they act on.
+lv_obj_t* make_queue_row(JobQueueOverlay& modal, const std::string& job_id,
                          const std::string& filename) {
     REQUIRE(lv_xml_register_component_from_file("A:ui_xml/components/job_queue_row.xml") ==
             LV_RESULT_OK);
-    REQUIRE(modal.show(lv_screen_active()));
-    auto* row = static_cast<lv_obj_t*>(lv_xml_create(modal.dialog(), "job_queue_row", nullptr));
+    REQUIRE(modal.open(lv_screen_active()));
+    UITest::advance_ms(50); // the push settles and the panel reads as open
+    auto* row = static_cast<lv_obj_t*>(lv_xml_create(modal.get_root(), "job_queue_row", nullptr));
     REQUIRE(row != nullptr);
-    JobQueueModalTestAccess::attach_row_data(row, job_id, filename);
+    JobQueueOverlayTestAccess::attach_row_data(row, job_id, filename);
     return row;
 }
 
@@ -248,7 +249,7 @@ TEST_CASE_METHOD(QueuedStartFixture, "tapping a job queue row starts that row's 
 
     const size_t panels_before = StaticPanelRegistry::instance().count();
 
-    JobQueueModal modal;
+    JobQueueOverlay modal;
     lv_obj_t* row = make_queue_row(modal, "0002", file.name());
     lv_obj_send_event(row, LV_EVENT_CLICKED, nullptr);
     drain();
@@ -277,7 +278,7 @@ TEST_CASE_METHOD(QueuedStartFixture,
     // show up as a new registry entry.
     const size_t panels_before = StaticPanelRegistry::instance().count();
 
-    JobQueueModal modal;
+    JobQueueOverlay modal;
     lv_obj_t* row = make_queue_row(modal, "0001", "3DBenchy.gcode");
     lv_obj_t* trash = lv_obj_find_by_name(row, "job_delete");
     REQUIRE(trash != nullptr);
@@ -476,9 +477,9 @@ TEST_CASE_METHOD(TileStartFixture,
     CHECK_FALSE(queue_has("0001"));
     CHECK(read_store().count("0001") == 0);
     CHECK(mock_client_.call_count("server.job_queue.start") == 0);
-    // The file view was not involved, and the tap did not open the queue modal.
+    // The file view was not involved, and the tap did not open the queue panel.
     CHECK(pending_job_id() == nullptr);
-    CHECK(ModalStack::instance().top_dialog() == nullptr);
+    CHECK(lv_obj_find_by_name(lv_screen_active(), "job_queue_overlay") == nullptr);
 }
 
 TEST_CASE_METHOD(TileStartFixture, "the tile reads Starting with no button while its start runs",
@@ -512,21 +513,20 @@ TEST_CASE_METHOD(TileStartFixture, "the tile reads Starting with no button while
     CHECK(state() == static_cast<int>(helix::JobQueueTileState::Printing));
 }
 
-TEST_CASE_METHOD(TileStartFixture, "a tap on the tile outside the button opens the queue modal",
+TEST_CASE_METHOD(TileStartFixture, "a tap on the tile outside the button opens the queue panel",
                  "[job_queue][widget_size]") {
     PlantedGcode file("tile_tap_modal.gcode");
     show_queue(entry("0001", file.name()));
     PanelWidgetHarness<JobQueueWidget> tile(test_screen(), "job_queue");
     tile.resize(1, 1, test::kCell.w, test::kCell.h);
 
-    REQUIRE(ModalStack::instance().top_dialog() == nullptr);
+    REQUIRE(lv_obj_find_by_name(lv_screen_active(), "job_queue_overlay") == nullptr);
     lv_obj_send_event(tile.root(), LV_EVENT_CLICKED, nullptr);
     settle();
 
-    lv_obj_t* dialog = ModalStack::instance().top_dialog();
-    REQUIRE(dialog != nullptr);
+    REQUIRE(lv_obj_find_by_name(lv_screen_active(), "job_queue_overlay") != nullptr);
     CHECK_FALSE(helix::queue::queued_job_starter().in_flight());
-    Modal::hide(dialog);
+    helix::nav::go_back();
     settle();
 }
 
@@ -571,11 +571,11 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     MoonrakerAPIMock api(client, get_printer_state());
     client.connect("ws://mock/websocket", []() {}, []() {});
     set_moonraker_api(&api);
-    JobQueueModal modal;
+    JobQueueOverlay modal;
 
     // Nothing is queued: the start adds no job, so it must not silence a later outside start.
     helix::screen_start_ledger().withdraw_any();
-    JobQueueModalTestAccess::toggle_queue(modal);
+    JobQueueOverlayTestAccess::toggle_queue(modal);
     helix::ui::UpdateQueue::instance().drain();
     CHECK_FALSE(helix::screen_start_ledger().claim("outside.gcode"));
 
@@ -583,13 +583,13 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     JobQueueStateTestAccess::deliver_status(jqs, status);
     REQUIRE(jqs.get_jobs().size() == 1);
     helix::screen_start_ledger().withdraw_any();
-    JobQueueModalTestAccess::toggle_queue(modal);
+    JobQueueOverlayTestAccess::toggle_queue(modal);
     helix::ui::UpdateQueue::instance().drain();
     // Moonraker starts the next file itself; history adds it with no start call here.
     CHECK(helix::screen_start_ledger().claim("queued.gcode"));
 
     client.fail_next("server.job_queue.start", MoonrakerError::unknown("queue refused"));
-    JobQueueModalTestAccess::toggle_queue(modal);
+    JobQueueOverlayTestAccess::toggle_queue(modal);
     helix::ui::UpdateQueue::instance().drain();
     CHECK_FALSE(helix::screen_start_ledger().claim("other.gcode"));
     set_moonraker_api(nullptr);

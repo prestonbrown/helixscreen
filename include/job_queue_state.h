@@ -215,7 +215,7 @@ class JobQueueState {
     helix::Subject job_queue_automatic_transition_subject_{};
     // Queued-job count. The refresh channel for every queue surface: the home
     // panel's job_queue widget, the print-status widget's queue row, and the
-    // job-queue modal each observe it and rebuild off a change. Nothing else
+    // job queue panel each observe it and rebuild off a change. Nothing else
     // rebuilds them, so a queue mutation that does not move this subject is
     // invisible until the next resize.
     helix::Subject job_queue_count_subject_{};

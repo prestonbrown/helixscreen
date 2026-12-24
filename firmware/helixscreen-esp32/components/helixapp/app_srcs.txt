@@ -786,7 +786,7 @@ src/ui/components/ui_icon_picker.cpp
 src/ui/components/ui_info_qr_modal.cpp
 src/ui/modals/ui_wifi_setup_hint.cpp
 src/network/wifi_setup_qr.cpp
-src/ui/print/ui_job_queue_modal.cpp
+src/ui/print/ui_job_queue_overlay.cpp
 src/ui/controls/ui_jog_pad.cpp
 src/ui/ui_key_nav.cpp
 src/ui/components/ui_keyboard_manager.cpp
