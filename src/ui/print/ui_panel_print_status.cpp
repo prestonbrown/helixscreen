@@ -1770,7 +1770,8 @@ void PrintStatusPanel::update_preview_camera() {
     const bool available =
         kCameraBuild &&
         is_set(printer_state_.capabilities_state().subject(helix::Capability::HasWebcam)) &&
-        is_set(printer_state_.network_state().get_moonraker_is_remote_subject()) &&
+        (is_set(printer_state_.network_state().get_moonraker_is_remote_subject()) ||
+         is_set(lv_xml_get_subject(nullptr, "platform_print_camera"))) &&
         is_set(lv_xml_get_subject(nullptr, "platform_extras_available"));
     const bool showing = available &&
                          DisplaySettingsManager::instance().get_print_status_show_camera() &&

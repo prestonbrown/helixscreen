@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include "platform_capabilities.h"
+
 #include <optional>
 #include <string>
 
@@ -63,6 +65,10 @@ struct Info {
     /// print (prestonbrown/helixscreen#2366), for the Centauri Carbon, where drawing a
     /// scrolled frame takes most of a 60 Hz period, and for boards nobody has measured.
     bool fast_redraw_while_touched;
+    /// The print screen may show the live camera while the print runs on this very board.
+    /// Decoding video takes processor time beside Klipper, so a board gets it once its
+    /// cost during a print is measured. Generic is decided by print_camera_allowed().
+    bool camera_beside_print;
 };
 
 /// What decided a resolve(): the strongest signal that named the board.
@@ -130,6 +136,11 @@ const Info&(info)(Board board);
 inline const Info& current_info() {
     return info(current());
 }
+
+/// Whether the print screen may show the live camera on @p board while it also runs the
+/// printer: the board's camera_beside_print, and for Generic a Raspberry Pi (@p dt_model,
+/// the device tree's model) of the STANDARD tier (@p tier). Other hosts are unmeasured.
+bool print_camera_allowed(Board board, const std::string& dt_model, PlatformTier tier);
 
 /// True when @p board's firmware owns the HelixScreen install that is running, so the
 /// in-app updater must leave it alone. Decided under @p probe_root, failing toward
