@@ -240,11 +240,12 @@ EOF
     redirected_init_script > "$INSTALL_DIR/config/creality-backend.init"
     mock_command_script "pidof" "exit 1"
     local dest="$MOCK_ROOT/etc/init.d/S99creality-backend" env="$INSTALL_DIR/config/helixscreen.env" servers="$BATS_TEST_TMPDIR/servers.log" how
+    : > "$MOCK_ROOT/etc/init.d/S99helixscreen" # an update runs on an installed HelixScreen
     install_k1_creality_backend
     [ -x "$dest" ]
     unset K1_CREALITY_BACKEND_ENABLED # one process, one run: each update starts without it
 
-    for how in chmod delete saved-0; do
+    for how in chmod delete saved-0 saved-0-comment; do
         rm -f "$servers" "$env"
         redirected_init_script > "$dest"
         chmod +x "$dest"
@@ -252,6 +253,7 @@ EOF
             chmod) chmod -x "$dest" ;;
             delete) rm -f "$dest" ;;
             saved-0) printf 'K1_CREALITY_BACKEND_ENABLED=0\n' > "$env" ;;
+            saved-0-comment) printf 'export K1_CREALITY_BACKEND_ENABLED = "0"  # off\n' > "$env" ;;
         esac
         for _ in 1 2; do # the second update proves the choice itself was kept
             run install_k1_creality_backend
@@ -260,7 +262,7 @@ EOF
             sleep 0.3
             [ ! -e "$servers" ] || fail "$how: update started the servers"
         done
-        grep -qx 'K1_CREALITY_BACKEND_ENABLED=0' "$env" || fail "$how: choice not saved"
+        [ "$(_k1_backend_saved_choice)" = 0 ] || fail "$how: choice not saved"
     done
 
     K1_CREALITY_BACKEND_ENABLED=1 install_k1_creality_backend
@@ -269,12 +271,34 @@ EOF
     grep -qx 'K1_CREALITY_BACKEND_ENABLED=1' "$env"
 
     # The shared apply step turns a running backend off without a reboot.
-    local kills="$BATS_TEST_TMPDIR/kills.log"
+    local kills="$BATS_TEST_TMPDIR/kills.log" bad
     kill_process_by_name() { echo "$1" >> "$kills"; return 0; }
     apply_k1_creality_backend 0 save
     [ "$(sort "$kills" | tr '\n' ' ')" = "app-server master-server web-server " ] || fail "stopped: $(cat "$kills")"
     [ ! -x "$dest" ]
     grep -qx 'K1_CREALITY_BACKEND_ENABLED=0' "$env"
+
+    # It refuses anything but 0 or 1, and any printer but a stock or Helper
+    # Script K1 (a K2 has a web-server of its own), changing nothing.
+    : > "$kills"
+    chmod +x "$dest"
+    for bad in "" 2 on; do
+        run apply_k1_creality_backend "$bad"
+        [ "$status" -ne 0 ] || fail "'$bad' accepted"
+    done
+    K1_FIRMWARE=simple_af
+    run apply_k1_creality_backend 0
+    [ "$status" -ne 0 ]
+    K1_FIRMWARE=""
+    run apply_k1_creality_backend 0
+    [ "$status" -ne 0 ]
+    [ ! -s "$kills" ] && [ -x "$dest" ] || fail "a refused call changed something"
+    K1_FIRMWARE=stock_klipper
+
+    # A failed step is reported: a payload without the init script.
+    rm -f "$INSTALL_DIR/config/creality-backend.init"
+    run apply_k1_creality_backend 1
+    [ "$status" -ne 0 ]
 }
 
 @test "k1 update: the uninstall entry for the script is dropped, so a kept-config reinstall installs" {
@@ -291,6 +315,59 @@ EOF
 
     install_k1_creality_backend
     [ -x "$dest" ]
+
+    # A ledger entry that outlived an uninstall or a firmware restore (no
+    # HelixScreen init script) is not the user turning the script off.
+    rm -f "$dest" "$MOCK_ROOT/etc/init.d/S99helixscreen" "$INSTALL_DIR/config/helixscreen.env"
+    echo "sysv-created:$dest" > "$DISABLED_SERVICES_FILE"
+    unset K1_CREALITY_BACKEND_ENABLED
+    install_k1_creality_backend
+    [ -x "$dest" ]
+    [ -z "$(_k1_backend_saved_choice)" ]
+}
+
+@test "k1 update: a failed write leaves helixscreen.env as it was" {
+    local env="$INSTALL_DIR/config/helixscreen.env"
+    printf 'HELIX_LOG_LEVEL=debug\nK1_CREALITY_BACKEND_ENABLED=1\n' > "$env"
+    mock_command_script "tee" ': > "${1:-/dev/null}"; exit 1'
+    capture_logs
+
+    run _k1_backend_save_choice 0
+    [ "$status" -ne 0 ]
+    [ "$(cat "$env")" = "HELIX_LOG_LEVEL=debug
+K1_CREALITY_BACKEND_ENABLED=1" ]
+    grep -q "WARN.*Could not save" "$BATS_TEST_TMPDIR/log"
+    [ -z "$(ls "$INSTALL_DIR/config" | grep k1tmp)" ]
+
+    # No room for the new copy, replace branch and append branch alike: the
+    # original stays, the call returns 1, a warning is logged.
+    local before keyless=$'HELIX_LOG_LEVEL=debug' how
+    for how in "$(cat "$env")" "$keyless"; do
+        printf '%s\n' "$how" > "$env"
+        before="$(cat "$env")"
+        : > "$BATS_TEST_TMPDIR/log"
+        TMP_DIR="$BATS_TEST_TMPDIR/no-such-dir" run _k1_backend_save_choice 0
+        [ "$status" -eq 1 ]
+        [ "$(cat "$env")" = "$before" ] || fail "cut-short copy replaced the file"
+        grep -q "WARN.*Could not save" "$BATS_TEST_TMPDIR/log"
+    done
+    rm -f "$BATS_TEST_TMPDIR/bin/tee"
+    # A write that dies partway leaves a cut-short copy of the right size
+    # for its own check: it must not replace the file either.
+    printf 'HELIX_LOG_LEVEL=debug\nK1_CREALITY_BACKEND_ENABLED=1\nHELIX_NICE=5\n' > "$env"
+    mock_command_script "sed" 'case "$1" in -n) exec /usr/bin/sed "$@" ;; esac; echo "HELIX_LOG_LEVEL=debug"; exit 1'
+    before="$(<"$env")"
+    run _k1_backend_save_choice 0
+    [ "$status" -eq 1 ] && [ "$(<"$env")" = "$before" ] || fail "partial sed write replaced the file"
+    printf 'HELIX_LOG_LEVEL=debug\nHELIX_NICE=5\n' > "$env"
+    mock_command_script "cat" 'echo "HELIX_LOG_LEVEL=debug"; exit 1'
+    before="$(<"$env")"
+    run _k1_backend_save_choice 0
+    [ "$status" -eq 1 ] && [ "$(<"$env")" = "$before" ] || fail "partial cat write replaced the file"
+    rm -f "$BATS_TEST_TMPDIR/bin/sed" "$BATS_TEST_TMPDIR/bin/cat"
+    # The callers guard the status: a failed save never ends the install.
+    K1_CREALITY_BACKEND_ENABLED=0 TMP_DIR="$BATS_TEST_TMPDIR/no-such-dir" run resolve_k1_creality_backend
+    [ "$status" -eq 0 ]
 }
 
 @test "k1 init script: start does nothing while helixscreen.env saves 0" {
@@ -299,7 +376,7 @@ EOF
     redirected_init_script > "$dest"
     chmod +x "$dest"
     mock_command_script "pidof" "exit 1"
-    printf 'K1_CREALITY_BACKEND_ENABLED=0\n' > "$env"
+    printf 'K1_CREALITY_BACKEND_ENABLED="0" # off\n' > "$env"
 
     HELIX_ENV_FILE="$env" run "$dest" start
     [ "$status" -eq 0 ]

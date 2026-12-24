@@ -358,49 +358,96 @@ stop_kmod_competing_uis() {
 K1_CREALITY_BACKEND_INIT="/etc/init.d/S99creality-backend"
 
 # The saved backend choice: the last K1_CREALITY_BACKEND_ENABLED=0|1 line in
-# config/helixscreen.env, empty when there is none. The init script reads the
-# same line at boot.
+# config/helixscreen.env, empty when there is none. Reads the line as the
+# launcher does: optional `export`, spaces around `=`, one pair of quotes, a
+# trailing `# comment`. config/creality-backend.init carries the same pattern
+# and reads it at boot.
 _k1_backend_saved_choice() {
     local f="${INSTALL_DIR}/config/helixscreen.env"
     [ -f "$f" ] || return 0
     tr -d '\r' < "$f" \
-        | sed -n "s/^[[:space:]]*K1_CREALITY_BACKEND_ENABLED=[\"']*\([01]\)[\"']*[[:space:]]*\$/\1/p" \
+        | sed -n \
+            -e "s/^[[:space:]]*\(export[[:space:]]\{1,\}\)\{0,1\}K1_CREALITY_BACKEND_ENABLED[[:space:]]*=[[:space:]]*[\"']\([01]\)[\"'][[:space:]]*\(#.*\)\{0,1\}\$/\2/p" \
+            -e "s/^[[:space:]]*\(export[[:space:]]\{1,\}\)\{0,1\}K1_CREALITY_BACKEND_ENABLED[[:space:]]*=[[:space:]]*\([01]\)\([[:space:]]\{1,\}#.*\)\{0,1\}[[:space:]]*\$/\2/p" \
         | tail -n 1
+}
+
+# Replace $1 with the file $2 without ever truncating $1: the new content goes
+# to a copy beside the real file (a symlink is followed first, so the copy is
+# on the same filesystem), is checked for size, and is renamed over it. A full
+# disk leaves the original as it was. The copy starts as `cp -p` of the
+# original, so mode and owner carry over.
+_k1_backend_replace_file() {
+    local f="$1" new="$2" dir tmp t sudo_cmd
+    while [ -L "$f" ]; do
+        t="$(readlink "$f")"
+        case "$t" in
+            /*) f="$t" ;;
+            *) f="$(dirname "$f")/$t" ;;
+        esac
+    done
+    dir="$(dirname "$f")"
+    tmp="${f}.k1tmp.$$"
+    sudo_cmd="$(file_sudo "$dir")"
+    if [ -f "$f" ]; then
+        $sudo_cmd cp -p "$f" "$tmp" 2>/dev/null || return 1
+    fi
+    if $sudo_cmd tee "$tmp" < "$new" >/dev/null 2>&1 \
+       && [ "$(wc -c < "$new")" = "$(wc -c < "$tmp")" ] \
+       && $sudo_cmd mv "$tmp" "$f" 2>/dev/null; then
+        return 0
+    fi
+    $sudo_cmd rm -f "$tmp" 2>/dev/null
+    return 1
 }
 
 # Write the choice into config/helixscreen.env, which updates, config
 # migration and a reinstall that keeps the config all carry.
 # Args: $1 = 0 or 1
 _k1_backend_save_choice() {
-    local f="${INSTALL_DIR}/config/helixscreen.env" tmp
-    # Before the files land there is nowhere to keep it; the step that installs
-    # the backend saves it then.
-    [ -d "${INSTALL_DIR}/config" ] || return 0
+    local f="${INSTALL_DIR}/config/helixscreen.env" new wrote=0
+    local keyline='^[[:space:]]*\(export[[:space:]]\{1,\}\)\{0,1\}K1_CREALITY_BACKEND_ENABLED[[:space:]]*='
     [ "$(_k1_backend_saved_choice)" = "$1" ] && return 0
-    if [ -f "$f" ] && grep -q '^[[:space:]]*K1_CREALITY_BACKEND_ENABLED=' "$f" 2>/dev/null; then
-        tmp="${TMP_DIR:-/tmp}/k1-backend-env.$$"
-        sed "s/^[[:space:]]*K1_CREALITY_BACKEND_ENABLED=.*/K1_CREALITY_BACKEND_ENABLED=$1/" "$f" > "$tmp" \
-            && $(file_sudo "$f") tee "$f" < "$tmp" >/dev/null \
-            || log_warn "Could not save K1_CREALITY_BACKEND_ENABLED=$1 to $f"
-        rm -f "$tmp"
+    new="${TMP_DIR:-/tmp}/k1-backend-env.$$"
+    # A write to $new that fails (a full disk) must not reach the real file: a
+    # cut-short copy would match its own size check there. The original stays
+    # and the status is 1; the callers guard it, so an installer under set -e
+    # is not aborted.
+    if [ -f "$f" ] && grep -q "$keyline" "$f" 2>/dev/null; then
+        sed "s/${keyline}.*/K1_CREALITY_BACKEND_ENABLED=$1/" "$f" > "$new" || wrote=1
     else
-        printf '\n# Stock Creality backend on K1 (master-server, app-server, web-server): 1 = keep, 0 = leave off.\nK1_CREALITY_BACKEND_ENABLED=%s\n' "$1" \
-            | $(file_sudo "$f") tee -a "$f" >/dev/null \
-            || log_warn "Could not save K1_CREALITY_BACKEND_ENABLED=$1 to $f"
+        { { [ ! -f "$f" ] || cat "$f"; } \
+            && printf '\n# Stock Creality backend on K1 (master-server, app-server, web-server): 1 = keep, 0 = leave off.\nK1_CREALITY_BACKEND_ENABLED=%s\n' "$1"
+        } > "$new" || wrote=1
     fi
+    if [ "$wrote" = 1 ]; then
+        log_warn "Could not save K1_CREALITY_BACKEND_ENABLED=$1 to $f (no room for a copy)"
+        rm -f "$new"
+        return 1
+    fi
+    if _k1_backend_replace_file "$f" "$new"; then
+        rm -f "$new"
+        return 0
+    fi
+    log_warn "Could not save K1_CREALITY_BACKEND_ENABLED=$1 to $f"
+    rm -f "$new"
+    return 1
 }
 
 # The choice already made, 1 or 0, empty when there is none. In order:
 #   1. K1_CREALITY_BACKEND_ENABLED already set (the installer's environment).
 #   2. K1_CREALITY_BACKEND_ENABLED=0|1 in config/helixscreen.env.
 #   3. An init script we installed (it has a ledger entry) that is now missing
-#      or not executable: the user turned it off by hand.
+#      or not executable: the user turned it off by hand. Read as a choice
+#      only while the HelixScreen init script is installed: an uninstall and a
+#      firmware restore both remove it, and the ledger can outlive either.
 _k1_backend_known_choice() {
     local want="${K1_CREALITY_BACKEND_ENABLED:-}" ledger
     case "$want" in 0|1) ;; *) want="$(_k1_backend_saved_choice)" ;; esac
     if [ -z "$want" ]; then
         ledger="$(_ledger_path .disabled_services)"
-        if [ -f "$ledger" ] && grep -qxF "sysv-created:${K1_CREALITY_BACKEND_INIT}" "$ledger" 2>/dev/null \
+        if [ -e "${INIT_SCRIPT_DEST:-/etc/init.d/S99helixscreen}" ] \
+           && [ -f "$ledger" ] && grep -qxF "sysv-created:${K1_CREALITY_BACKEND_INIT}" "$ledger" 2>/dev/null \
            && [ ! -x "$K1_CREALITY_BACKEND_INIT" ]; then
             log_info "The Creality backend init script was turned off by hand; leaving it off"
             want=0
@@ -470,7 +517,8 @@ ask_k1_creality_backend() {
 }
 
 # Decide whether the Creality backend is wanted; sets
-# K1_CREALITY_BACKEND_ENABLED to 0 or 1: the choice already made, else on.
+# K1_CREALITY_BACKEND_ENABLED to 0 or 1: the choice already made, else on. The
+# first call of a run decides; later calls find the variable set.
 # A 0 is saved to helixscreen.env, so later updates, the init script at boot
 # and a reinstall that keeps the config see the same answer. A 1 replaces a
 # saved 0 and otherwise leaves the file alone.
@@ -480,7 +528,10 @@ resolve_k1_creality_backend() {
     want="$(_k1_backend_known_choice)"
     K1_CREALITY_BACKEND_ENABLED="${want:-1}"
     if [ "$K1_CREALITY_BACKEND_ENABLED" = "0" ] || [ -n "$saved" ]; then
-        _k1_backend_save_choice "$K1_CREALITY_BACKEND_ENABLED"
+        # A fresh install has no config to write yet when its stop step asks; the
+        # step that installs the backend asks again once it has.
+        [ ! -d "${INSTALL_DIR}/config" ] \
+            || _k1_backend_save_choice "$K1_CREALITY_BACKEND_ENABLED" || true
     fi
 }
 
@@ -554,8 +605,9 @@ install_k1_creality_backend() {
     esac
 
     resolve_k1_creality_backend
+    # A failed step is logged inside; the install goes on.
     apply_k1_creality_backend "$K1_CREALITY_BACKEND_ENABLED" \
-        "${K1_CREALITY_BACKEND_ASKED:+save}"
+        "${K1_CREALITY_BACKEND_ASKED:+save}" || true
 }
 
 # Put the Creality backend into the state a choice names, on the running
@@ -569,9 +621,30 @@ install_k1_creality_backend() {
 # Args: $1 = 1 or 0
 #       $2 = "save" to also write the choice to config/helixscreen.env (an
 #            explicit choice); omitted, the file is left as it is
+# Returns 0 when the printer is in the named state. Returns 1, changing
+# nothing, for any $1 but 0 or 1 (an empty one too) and for a printer that is
+# not a stock or Helper Script K1: the caller sets K1_FIRMWARE from its
+# platform detection, and other printers (a K2 has a web-server of its own)
+# are never touched. Returns 1 after a step that failed, with the reason logged.
 apply_k1_creality_backend() {
-    local choice="$1" proc
-    [ "${2:-}" = "save" ] && _k1_backend_save_choice "$choice"
+    local choice="${1:-}" proc rc=0
+    case "$choice" in
+        0|1) ;;
+        *)
+            log_warn "Creality backend: '$choice' is not 0 or 1; nothing changed"
+            return 1
+            ;;
+    esac
+    case "${K1_FIRMWARE:-}" in
+        stock_klipper|guilouz) ;;
+        *)
+            log_warn "Creality backend: not a stock or Helper Script K1; nothing changed"
+            return 1
+            ;;
+    esac
+    if [ "${2:-}" = "save" ]; then
+        _k1_backend_save_choice "$choice" || rc=1
+    fi
     K1_CREALITY_BACKEND_ENABLED="$choice"
 
     if [ "$choice" != "1" ]; then
@@ -581,32 +654,41 @@ apply_k1_creality_backend() {
         if [ -x "$K1_CREALITY_BACKEND_INIT" ]; then
             chmod a-x "$K1_CREALITY_BACKEND_INIT" 2>/dev/null \
                 || $SUDO chmod a-x "$K1_CREALITY_BACKEND_INIT" 2>/dev/null || true
+            if [ -x "$K1_CREALITY_BACKEND_INIT" ]; then
+                log_warn "Could not make $K1_CREALITY_BACKEND_INIT non-executable; the Creality backend may start at boot"
+                rc=1
+            fi
         fi
-        return 0
+        return "$rc"
     fi
 
     local src="${INSTALL_DIR}/config/creality-backend.init"
     if [ ! -f "$src" ]; then
         log_warn "creality-backend.init missing from ${INSTALL_DIR}/config (the payload being installed may predate prestonbrown/helixscreen#1468); the Creality backend will not start at boot"
-        return 0
+        return 1
     fi
 
     # Plain copy first (installs run as root on the K1 family), sudo fallback
-    # for a non-root caller, both non-fatal.
+    # for a non-root caller.
     mkdir -p "$(dirname "$K1_CREALITY_BACKEND_INIT")" 2>/dev/null \
         || $SUDO mkdir -p "$(dirname "$K1_CREALITY_BACKEND_INIT")" 2>/dev/null || true
     if cp "$src" "$K1_CREALITY_BACKEND_INIT" 2>/dev/null \
        || $SUDO cp "$src" "$K1_CREALITY_BACKEND_INIT" 2>/dev/null; then
         chmod +x "$K1_CREALITY_BACKEND_INIT" 2>/dev/null \
             || $SUDO chmod +x "$K1_CREALITY_BACKEND_INIT" 2>/dev/null || true
+        if [ ! -x "$K1_CREALITY_BACKEND_INIT" ]; then
+            log_warn "Could not make $K1_CREALITY_BACKEND_INIT executable; the Creality backend will not start at boot"
+            return 1
+        fi
         record_disabled_service "sysv-created" "$K1_CREALITY_BACKEND_INIT"
         log_info "Installed Creality backend init script: $K1_CREALITY_BACKEND_INIT"
         # Bring the trio up now, so the backend survives this install session
         # without a reboot (S99start_app's own stop, above, took it down).
-        "$K1_CREALITY_BACKEND_INIT" start 2>/dev/null || true
-    else
-        log_warn "Could not install $K1_CREALITY_BACKEND_INIT; the Creality backend will not start at boot"
+        "$K1_CREALITY_BACKEND_INIT" start 2>/dev/null || rc=1
+        return "$rc"
     fi
+    log_warn "Could not install $K1_CREALITY_BACKEND_INIT; the Creality backend will not start at boot"
+    return 1
 }
 
 # Stop the Sovol SV06 Ace stock touchscreen UI (#986).

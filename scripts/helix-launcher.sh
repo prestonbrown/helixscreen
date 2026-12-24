@@ -829,6 +829,16 @@ helix_load_env_file() {
             helix_env_note_skip "${_var}:${_why}"
             continue
         fi
+        # A setting the installer or an init script reads from this file is
+        # accepted and checked here but never exported: the in-app updater
+        # hands its environment to install.sh, where an exported value would
+        # beat the file the user has since edited. Only the families the app
+        # and the launcher read themselves are exported, so a future
+        # installer-side key is safe without being listed anywhere.
+        case "$_var" in
+            HELIX_* | MALLOC_* | MOONRAKER_*) ;;
+            *) continue ;;
+        esac
         # Only set if not already in environment (systemd Environment= /
         # exported parent shell vars win over the file). The eval splices in
         # only the NAME, already checked as an identifier above, never the
