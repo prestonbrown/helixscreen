@@ -377,8 +377,11 @@
                             translucent_subject="ams_edit_translucent" size="#ams_edit_preview_h" hit="0" reach="0"
                             clickable="false" bubble="true"/>
               <text_body name="color_tile_name"
-                         bind_text="ams_edit_color_name" long_mode="dots" clickable="false" event_bubble="true"/>
-              <icon src="chevron_right" size="sm" variant="muted" clickable="false" event_bubble="true"/>
+                         bind_text="ams_edit_color_name" long_mode="clip" clickable="false" event_bubble="true">
+                <bind_flag_if_eq subject="ams_edit_color_name_fits" flag="hidden" ref_value="0"/>
+              </text_body>
+              <icon name="color_tile_chevron"
+                    src="chevron_right" size="sm" variant="muted" clickable="false" event_bubble="true"/>
             </lv_obj>
           </lv_obj>
           <lv_obj name="remaining_field"

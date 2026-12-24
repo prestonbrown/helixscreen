@@ -367,6 +367,8 @@ class AmsEditOverlay : public OverlayBase {
     [[nodiscard]] int color_row_rows(lv_obj_t* row) const;
     /// Measure the color row and publish its recents.
     void size_color_row();
+    /// Sets color_name_fits_subject_ from the name's measured width.
+    void fit_color_name();
     /// Recent chips the row has room for beside what the draft shows.
     size_t recent_room() const;
 
@@ -468,6 +470,7 @@ class AmsEditOverlay : public OverlayBase {
     helix::Subject no_product_subject_{};     ///< 1 while no catalog product is chosen
     helix::Subject color_current_multi_subject_{}; ///< its multi-color CSV, empty for one
     helix::Subject color_name_subject_{};          ///< the color line's name
+    helix::Subject color_name_fits_subject_{};     ///< 1 = the Color tile has room for the name
     helix::Subject recent_count_subject_{};        ///< recent chips shown in the row
     helix::Subject multi_capable_subject_{};       ///< 1 where the lane can store several
     helix::Subject seg_count_subject_{};           ///< color dots shown

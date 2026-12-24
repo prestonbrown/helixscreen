@@ -737,6 +737,14 @@ lv_obj_t* AmsEditOverlay::create(lv_obj_t* parent) {
         lv_label_bind_text(badge_text, &spoolman_id_subject_, nullptr);
     }
 
+    // DECLARATIVE_OK: measured layout. The Color tile shows its name only
+    // where the row's width leaves room for all of it.
+    if (lv_obj_t* edit_row = find_widget("edit_row")) {
+        lv_obj_add_event_cb(
+            edit_row, [](lv_event_t*) { get_ams_edit_overlay().fit_color_name(); },
+            LV_EVENT_SIZE_CHANGED, nullptr);
+    }
+
     spdlog::info("[AmsEditOverlay] Overlay created");
     return overlay_root_;
 }
@@ -892,6 +900,7 @@ void AmsEditOverlay::init_subjects() {
                                   "ams_edit_color_current_multi", subjects_);
         UI_MANAGED_SUBJECT_STRING(color_name_subject_, color_name_buf_, "", "ams_edit_color_name",
                                   subjects_);
+        UI_MANAGED_SUBJECT_INT(color_name_fits_subject_, 1, "ams_edit_color_name_fits", subjects_);
         s_recent_colors.ensure_size(swatch_cap());
         UI_MANAGED_SUBJECT_INT(recent_count_subject_, 0, "ams_edit_recent_count", subjects_);
         // The color dots (ams_edit_color_dots.xml).
@@ -2411,6 +2420,54 @@ void AmsEditOverlay::size_color_row() {
     update_color_row();
 }
 
+void AmsEditOverlay::fit_color_name() {
+    // DECLARATIVE_OK: measured layout. With its name the Color tile may grow
+    // as wide as the Remaining field is beside the nameless tile; a name that
+    // needs more is dropped whole, never cut.
+    if (!subjects_initialized_ || !overlay_root_) {
+        return;
+    }
+    lv_obj_t* row = find_widget("edit_row");
+    lv_obj_t* filament = find_widget("filament_field");
+    lv_obj_t* remaining = find_widget("remaining_field");
+    lv_obj_t* tile = find_widget("color_tile");
+    lv_obj_t* label = find_widget("color_tile_name");
+    lv_obj_t* swatch = find_widget("color_tile_swatch");
+    lv_obj_t* chevron = find_widget("color_tile_chevron");
+    if (!row || !filament || !remaining || !tile || !label || !swatch || !chevron) {
+        return;
+    }
+    const int32_t row_width = lv_obj_get_content_width(row);
+    // A hidden page measures 0 wide; the last decision stands until it shows.
+    if (row_width <= 0) {
+        return;
+    }
+    const int32_t tile_gap = lv_obj_get_style_pad_column(tile, LV_PART_MAIN);
+    const int32_t nameless =
+        std::max(lv_obj_get_style_min_width(tile, LV_PART_MAIN),
+                 lv_obj_get_style_pad_left(tile, LV_PART_MAIN) +
+                     lv_obj_get_style_pad_right(tile, LV_PART_MAIN) +
+                     2 * lv_obj_get_style_border_width(tile, LV_PART_MAIN) +
+                     lv_obj_get_width(swatch) + tile_gap + lv_obj_get_width(chevron));
+    const int32_t shared =
+        row_width - 2 * lv_obj_get_style_pad_column(row, LV_PART_MAIN) - nameless;
+    const int32_t grow_filament = lv_obj_get_style_flex_grow(filament, LV_PART_MAIN);
+    const int32_t grow_remaining = lv_obj_get_style_flex_grow(remaining, LV_PART_MAIN);
+    if (shared <= 0 || grow_filament + grow_remaining <= 0) {
+        return;
+    }
+    const int32_t remaining_width = shared * grow_remaining / (grow_filament + grow_remaining);
+    lv_point_t size{};
+    lv_text_get_size(&size, lv_subject_get_string(&color_name_subject_),
+                     lv_obj_get_style_text_font(label, LV_PART_MAIN),
+                     lv_obj_get_style_text_letter_space(label, LV_PART_MAIN), 0, LV_COORD_MAX,
+                     LV_TEXT_FLAG_NONE);
+    const int fits = nameless + tile_gap + size.x <= remaining_width ? 1 : 0;
+    if (lv_subject_get_int(&color_name_fits_subject_) != fits) {
+        lv_subject_set_int(&color_name_fits_subject_, fits);
+    }
+}
+
 int AmsEditOverlay::color_row_rows(lv_obj_t* row) const {
     // DECLARATIVE_OK: measured layout. The swatches take the height the page
     // leaves under the row once everything after it is in.
@@ -3524,6 +3581,7 @@ void AmsEditOverlay::update_color_row() {
                                  ? helix::get_color_name_from_hex(form_.details_color)
                                  : helix::ams::slot_color_name(form_.working.color_rgb);
     lv_subject_set_string(&color_name_subject_, name.c_str());
+    fit_color_name();
 
     s_seg_colors.ensure_size(kMaxColors);
     for (size_t i = 0; i < static_cast<size_t>(dots); ++i) {
