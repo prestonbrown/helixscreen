@@ -2,8 +2,11 @@
 <!-- Copyright (C) 2025-2026 356C LLC -->
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!-- System Settings Overlay -->
-<!-- Security, performance, telemetry, log level, restart, factory reset, restore stock screen -->
+<!-- Security, performance, telemetry, log level, restart, factory reset, and the maker's own settings -->
 <component>
+  <api>
+    <slot name="maker_settings" target="maker_settings_container"/>
+  </api>
   <view name="settings_system_overlay" extends="overlay_panel" title="System" bg_color="#screen_bg">
     <!-- Content Area - no padding, rows handle their own -->
     <overlay_panel-overlay_content style_pad_top="0"
@@ -77,15 +80,11 @@
         <setting_action_row name="row_factory_reset"
                             label="Factory Reset" icon="refresh" description="Reset all settings and restart wizard"
                             callback="on_factory_reset_clicked"/>
-        <!-- ================================================================== -->
-        <!-- RESTORE STOCK SCREEN (stock-firmware Snapmaker U1 only) -->
-        <!-- ================================================================== -->
-        <setting_action_row name="row_restore_stock_screen"
-                            label="Restore Stock Screen" icon="undo" description="Switch back to the Snapmaker screen"
-                            callback="on_restore_stock_screen_clicked">
-          <bind_flag_if_eq subject="u1_restore_stock_offered" flag="hidden" ref_value="0"/>
-        </setting_action_row>
       </setting_group>
+      <!-- Settings that exist only on this machine's maker's firmware: a group C++ fills
+           (ui_maker_settings_section.h), empty on every other machine -->
+      <lv_obj name="maker_settings_container"
+              width="100%" height="content" style_pad_all="0" flex_flow="column" style_pad_gap="0" scrollable="false"/>
     </overlay_panel-overlay_content>
   </view>
 </component>
