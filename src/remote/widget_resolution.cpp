@@ -624,4 +624,50 @@ lv_obj_t* scroll_into_view(lv_obj_t* obj) {
     return view_clipper(obj);
 }
 
+std::vector<lv_obj_t*> visible_labels_in_reading_order() {
+    std::vector<lv_obj_t*> labels;
+    for (lv_obj_t* o : search_widgets(nullptr, [](const char*) { return true; })) {
+        if (!lv_obj_check_type(o, &lv_label_class)) {
+            continue;
+        }
+        const char* text = lv_label_get_text(o);
+        if (text == nullptr || text[0] == '\0' || view_clipper(o) != nullptr) {
+            continue;
+        }
+        labels.push_back(o);
+    }
+
+    auto box = [](lv_obj_t* o) {
+        lv_area_t a;
+        lv_obj_get_coords(o, &a);
+        return a;
+    };
+    std::stable_sort(labels.begin(), labels.end(), [&](lv_obj_t* a, lv_obj_t* b) {
+        const lv_area_t ba = box(a);
+        const lv_area_t bb = box(b);
+        return ba.y1 != bb.y1 ? ba.y1 < bb.y1 : ba.x1 < bb.x1;
+    });
+
+    // A row starts at its topmost label and takes every label that begins above its
+    // bottom edge, so a tall and a short label side by side read left to right.
+    std::vector<lv_obj_t*> ordered;
+    ordered.reserve(labels.size());
+    size_t row_start = 0;
+    while (row_start < labels.size()) {
+        const int32_t row_bottom = box(labels[row_start]).y2;
+        size_t row_end = row_start + 1;
+        while (row_end < labels.size() && box(labels[row_end]).y1 <= row_bottom) {
+            ++row_end;
+        }
+        std::stable_sort(labels.begin() + static_cast<std::ptrdiff_t>(row_start),
+                         labels.begin() + static_cast<std::ptrdiff_t>(row_end),
+                         [&](lv_obj_t* a, lv_obj_t* b) { return box(a).x1 < box(b).x1; });
+        for (size_t i = row_start; i < row_end; ++i) {
+            ordered.push_back(labels[i]);
+        }
+        row_start = row_end;
+    }
+    return ordered;
+}
+
 } // namespace helix

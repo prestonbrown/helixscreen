@@ -75,7 +75,7 @@ static const HelpEntry HELP[] = {
      "at its root; `cd` alone returns to whatever is frontmost.\n"
      "To make something HAPPEN, use click — cd never fires an event.\n"
      "One-shot: scope a single command with -C <path>."},
-    {nullptr, "go_back, back", "Pop the current overlay/level", nullptr},
+    {nullptr, "go_back, back", "Close the open modal, else pop the current overlay/level", nullptr},
     {nullptr, "current, pwd", "Show the panel, overlay stack, and working directory", nullptr},
     {nullptr, "resolve <target>", "Print the absolute locator a target resolves to", nullptr},
     {nullptr, "list_panels", "List available panels", nullptr},
@@ -127,8 +127,10 @@ static const HelpEntry HELP[] = {
     {nullptr, "get_const [scope] [name]", "Read XML design-token constants",
      "#space_lg, #nav_width, ... No name lists the whole scope;\n"
      "scope defaults to 'globals'."},
-    {nullptr, "text <target>", "Read a widget's text (label/textarea/dropdown)",
-     "Descends into a composite (e.g. a button) to find it."},
+    {nullptr, "text [target]", "Read a widget's text (label/textarea/dropdown)",
+     "Descends into a composite (e.g. a button) to find it. With no\n"
+     "target, lists every visible label on screen (modals included) in\n"
+     "reading order: y, x, text, name, path. Hidden and clipped ones are left out."},
     {nullptr, "state <target>", "Read a widget's LVGL states and flags",
      "checked/disabled/focused/pressed as booleans + an active-states\n"
      "array, plus hidden/clickable/scrollable flags. Descends a composite\n"
@@ -826,8 +828,7 @@ static nlohmann::json build_request_from_tokens(const std::vector<std::string>& 
         return build_request("scroll", params);
     } else if (cmd == "text") {
         if (tokens.size() < 2) {
-            fprintf(stderr, "Error: text requires a widget name/@path\n");
-            return {};
+            return build_request("text", nlohmann::json::object());
         }
         return build_request("text", target_param(tokens[1]));
     } else if (cmd == "state") {
@@ -1054,7 +1055,7 @@ static char* repl_hints(const char* buf, int* color, int* bold) {
     if (input == "click")
         return strdup(" <widget>");
     if (input == "text")
-        return strdup(" <widget>");
+        return strdup(" [widget]");
     if (input == "state")
         return strdup(" <widget>");
     if (input == "set_text")

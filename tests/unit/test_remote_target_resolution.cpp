@@ -4,9 +4,11 @@
 // Target resolution for `helix-screen ctl`: the locators `ls` prints, which widget a
 // name or a row resolves to, and whether a tap would reach it.
 
+#include "ui_modal.h"
 #include "ui_obj_flags.h"
 
 #include "../lvgl_test_fixture.h"
+#include "../lvgl_ui_test_fixture.h"
 #include "core/subject.h"
 #include "core/update_queue.h"
 #include "display_wake_request.h"
@@ -779,4 +781,107 @@ TEST_CASE_METHOD(LVGLTestFixture,
     helix::ui::UpdateQueue::instance().drain();
     CHECK(lv_ll_get_len(&(&probe)->subs_ll) == 0);
     probe.reset();
+}
+
+namespace {
+
+lv_obj_t* plain_box(lv_obj_t* parent, int32_t x, int32_t y, int32_t w, int32_t h) {
+    lv_obj_t* box = lv_obj_create(parent);
+    lv_obj_remove_flag(box, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_style_pad_all(box, 0, 0);
+    lv_obj_set_style_border_width(box, 0, 0);
+    lv_obj_set_pos(box, x, y);
+    lv_obj_set_size(box, w, h);
+    return box;
+}
+
+lv_obj_t* label_at(lv_obj_t* parent, const char* text, int32_t x, int32_t y) {
+    lv_obj_t* label = lv_label_create(parent);
+    lv_label_set_text(label, text);
+    lv_obj_set_pos(label, x, y);
+    return label;
+}
+
+std::vector<std::string> label_texts(const nlohmann::json& result) {
+    std::vector<std::string> texts;
+    for (const auto& entry : result["labels"]) {
+        texts.push_back(entry["text"].get<std::string>());
+    }
+    return texts;
+}
+
+} // namespace
+
+TEST_CASE_METHOD(LVGLTestFixture, "ctl text: no target lists the visible labels in reading order",
+                 "[remote][ctl][text]") {
+    CtlClickRig rig;
+    lv_obj_t* root = plain_box(lv_screen_active(), 0, 0, 400, 300);
+    label_at(root, "bottom", 10, 200);
+    label_at(root, "right", 200, 40);
+    label_at(root, "left", 10, 43);
+    label_at(root, "top", 10, 0);
+    label_at(root, "", 10, 120); // nothing to read
+
+    lv_obj_t* hidden_row = plain_box(root, 0, 80, 100, 20);
+    lv_obj_set_hidden(hidden_row, true);
+    label_at(hidden_row, "hidden", 0, 0);
+
+    lv_obj_t* viewport = plain_box(root, 0, 250, 100, 20);
+    label_at(viewport, "scrolled out", 0, 60);
+
+    lv_obj_t* modal = plain_box(lv_layer_top(), 0, 0, 400, 300);
+    label_at(modal, "in modal", 300, 280);
+
+    const nlohmann::json reply = rig.request("text", nlohmann::json::object());
+    lv_obj_delete(modal);
+    REQUIRE(reply.contains("result"));
+    const nlohmann::json& result = reply["result"];
+    CHECK(label_texts(result) ==
+          std::vector<std::string>{"top", "left", "right", "bottom", "in modal"});
+    CHECK(result["count"] == 5);
+    CHECK(result["lines"].size() == 5);
+    const nlohmann::json& first = result["labels"][0];
+    CHECK(first["y"] == 0);
+    CHECK(first["x"] == 10);
+    CHECK(first["path"].get<std::string>().rfind("s/", 0) == 0);
+}
+
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "ctl back: a modal closes before any overlay and says it was dismissed",
+                 "[remote][ctl][back]") {
+    CtlClickRig rig;
+    int dismissed = 0;
+    auto open_modal = [&] {
+        helix::ui::ConfirmOptions opts;
+        opts.on_dismiss = [&dismissed] { ++dismissed; };
+        lv_obj_t* dialog =
+            helix::ui::modal_confirm("Clear", "Sure?", ModalSeverity::Info, "OK", [] {}, opts);
+        REQUIRE(dialog != nullptr);
+    };
+
+    open_modal();
+
+    nlohmann::json reply = rig.request("go_back", nlohmann::json::object());
+    REQUIRE(reply.contains("result"));
+    CHECK(reply["result"]["closed"] == "modal");
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    CHECK(dismissed == 1);
+    CHECK(ModalStack::instance().top_dialog() == nullptr);
+
+    // With nothing open Back falls through to the overlay stack.
+    reply = rig.request("go_back", nlohmann::json::object());
+    REQUIRE(reply.contains("result"));
+    CHECK(reply["result"]["closed"] != "modal");
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    CHECK(dismissed == 1);
+
+    // `key back` takes the same path whichever widget holds the focus.
+    open_modal();
+    reply = rig.request("key", {{"keys", {"back"}}});
+    REQUIRE(reply.contains("result"));
+    REQUIRE(reply["result"].contains("closed"));
+    CHECK(reply["result"]["closed"][0].get<std::string>().rfind("modal:", 0) == 0);
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    CHECK(dismissed == 2);
+    CHECK(ModalStack::instance().top_dialog() == nullptr);
 }

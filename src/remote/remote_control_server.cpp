@@ -651,10 +651,34 @@ nlohmann::json RemoteControlServer::handle_log(const nlohmann::json& params) {
             {"capacity", helix::logging::ring_buffer_capacity()}};
 }
 
+namespace {
+
+/// Closes the topmost open modal through its own ESC path, so a backdrop tap and this
+/// dismiss run the same on_escape()/on_dismiss callbacks. Returns the component the
+/// modal was built from, or nullopt when none is open. UI thread only.
+std::optional<std::string> dismiss_top_modal() {
+    ModalStack& modals = ModalStack::instance();
+    lv_obj_t* dialog = modals.top_dialog();
+    lv_obj_t* backdrop = dialog ? modals.backdrop_for(dialog) : nullptr;
+    if (backdrop == nullptr) {
+        return std::nullopt;
+    }
+    std::string component = modals.component_name_for(dialog);
+    uint32_t esc = LV_KEY_ESC;
+    lv_obj_send_event(backdrop, LV_EVENT_KEY, &esc);
+    return component;
+}
+
+} // namespace
+
 nlohmann::json RemoteControlServer::handle_go_back(const nlohmann::json& /*params*/) {
     return execute_on_ui_thread([]() -> nlohmann::json {
+        // An open modal sits above every overlay: Back closes it first.
+        if (std::optional<std::string> modal = dismiss_top_modal()) {
+            return {{"success", true}, {"closed", "modal"}, {"modal", *modal}};
+        }
         bool result = helix::nav::go_back();
-        return {{"success", result}};
+        return {{"success", result}, {"closed", result ? "overlay" : "nothing"}};
     });
 }
 
@@ -2321,9 +2345,33 @@ lv_obj_t* find_text_descendant(lv_obj_t* root) {
 
 } // namespace
 
+namespace {
+
+/// Every label readable on the current screen, in reading order, one entry and one
+/// printable line each.
+nlohmann::json dump_visible_labels() {
+    nlohmann::json labels = nlohmann::json::array();
+    nlohmann::json lines = nlohmann::json::array();
+    for (lv_obj_t* label : helix::visible_labels_in_reading_order()) {
+        lv_area_t box;
+        lv_obj_get_coords(label, &box);
+        char name[128];
+        lv_obj_get_name_resolved(label, name, sizeof(name));
+        const std::string text = lv_label_get_text(label);
+        const std::string path = path_of(label);
+        labels.push_back(
+            {{"text", text}, {"name", name}, {"path", path}, {"x", box.x1}, {"y", box.y1}});
+        lines.push_back("y=" + std::to_string(box.y1) + " x=" + std::to_string(box.x1) + "  \"" +
+                        text + "\"  " + name + "  " + path);
+    }
+    return {{"labels", labels}, {"count", labels.size()}, {"lines", lines}};
+}
+
+} // namespace
+
 nlohmann::json RemoteControlServer::handle_text(const nlohmann::json& params) {
     if (!params.contains("name") && !params.contains("path")) {
-        throw std::invalid_argument("Missing required parameter: name or path");
+        return execute_on_ui_thread([]() -> nlohmann::json { return dump_visible_labels(); });
     }
 
     return execute_on_ui_thread([params]() -> nlohmann::json {
@@ -2598,20 +2646,34 @@ nlohmann::json RemoteControlServer::handle_key(const nlohmann::json& params) {
         codes.push_back(*code);
     }
     return execute_on_ui_thread([codes, names = *keys]() -> nlohmann::json {
-        // Key navigation acts on the default group; without one no key reaches anything.
-        if (lv_group_get_default() == nullptr) {
-            throw std::runtime_error("No keypad group: key navigation is not set up");
-        }
+        nlohmann::json closed = nlohmann::json::array();
         for (uint32_t code : codes) {
+            // Back goes to an open modal before any focused control, as it does for a
+            // user: a dialog is on top whichever widget behind it holds the focus.
+            if (code == LV_KEY_ESC) {
+                if (std::optional<std::string> modal = dismiss_top_modal()) {
+                    closed.push_back("modal:" + *modal);
+                    continue;
+                }
+            }
+            // Key navigation acts on the default group; without one no key reaches anything.
+            if (lv_group_get_default() == nullptr) {
+                throw std::runtime_error("No keypad group: key navigation is not set up");
+            }
             if (!RemoteKeypad::instance().press(code)) {
                 throw std::runtime_error("No display available for the synthetic keypad");
             }
         }
         lv_group_t* group = lv_group_get_default();
         lv_obj_t* focused = group ? lv_group_get_focused(group) : nullptr;
-        return {{"keys", names},
-                {"focused", focused ? nlohmann::json(path_of(focused)) : nlohmann::json()},
-                {"editing", group != nullptr && lv_group_get_editing(group)}};
+        nlohmann::json result = {
+            {"keys", names},
+            {"focused", focused ? nlohmann::json(path_of(focused)) : nlohmann::json()},
+            {"editing", group != nullptr && lv_group_get_editing(group)}};
+        if (!closed.empty()) {
+            result["closed"] = closed;
+        }
+        return result;
     });
 }
 
