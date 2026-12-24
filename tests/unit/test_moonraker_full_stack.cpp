@@ -262,16 +262,20 @@ TEST_CASE_METHOD(FullStackTestFixture, "Full stack: Bed mesh access through API"
     // MoonrakerAPI's constructor points the client's bed-mesh callback at
     // MoonrakerAdvancedAPI::update_bed_mesh(), so pushing a `bed_mesh` status object
     // through the client is the same path a live printer's subscription takes.
-    // Values below are asserted against that payload, not against whatever the mock
-    // happened to generate — a cross-check of has_bed_mesh() against
-    // get_active_bed_mesh() can never fail, since both read probed_matrix.empty().
+    // The object is a Snapmaker U1's after a restart (#2440): a loaded 13x13 mesh beside
+    // the flat placeholder its config stores, and a `progress` key of its own.
+    std::vector<std::vector<double>> probed(13, std::vector<double>(13, 0.0));
+    probed[0][0] = -0.330833;
+    probed[7][12] = 0.190833;
+    const json placeholder = std::vector<std::vector<double>>(5, std::vector<double>(5, 12.0));
     const json bed_mesh_status = {
         {"profile_name", "default"},
-        {"probed_matrix",
-         json::array({json::array({0.01, 0.02, 0.03}), json::array({0.04, 0.05, 0.06})})},
-        {"mesh_min", json::array({20.0, 20.0})},
-        {"mesh_max", json::array({330.0, 330.0})},
-        {"profiles", {{"default", json::object()}, {"adaptive", json::object()}}},
+        {"probed_matrix", probed},
+        {"mesh_matrix", std::vector<std::vector<double>>(37, std::vector<double>(37, 0.0))},
+        {"mesh_min", json::array({3.0, 3.0})},
+        {"mesh_max", json::array({267.0, 267.0})},
+        {"profiles", {{"default", {{"points", placeholder}}}, {"adaptive", json::object()}}},
+        {"progress", {{"current_point", nullptr}, {"probe_state", "idle"}}},
     };
 
     SECTION("The connect-time initial status already populates a mesh") {
@@ -296,12 +300,13 @@ TEST_CASE_METHOD(FullStackTestFixture, "Full stack: Bed mesh access through API"
         const BedMeshProfile* mesh = api_->advanced().get_active_bed_mesh();
         REQUIRE(mesh != nullptr);
         REQUIRE(mesh->name == "default");
-        REQUIRE(mesh->y_count == 2);
-        REQUIRE(mesh->x_count == 3);
-        REQUIRE(mesh->probed_matrix.size() == 2);
-        REQUIRE(mesh->probed_matrix[1][2] == Catch::Approx(0.06f));
-        REQUIRE(mesh->mesh_min[0] == Catch::Approx(20.0f));
-        REQUIRE(mesh->mesh_max[1] == Catch::Approx(330.0f));
+        REQUIRE(mesh->y_count == 13);
+        REQUIRE(mesh->x_count == 13);
+        REQUIRE(mesh->probed_matrix[7][12] == Catch::Approx(0.190833f));
+        REQUIRE(mesh->mesh_min[0] == Catch::Approx(3.0f));
+        REQUIRE(mesh->mesh_max[1] == Catch::Approx(267.0f));
+        // The profile list reads the loaded mesh, not the placeholder.
+        REQUIRE(api_->advanced().get_bed_mesh_profile("default") == mesh);
     }
 
     SECTION("Profile names come from the status payload") {
