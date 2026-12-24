@@ -6,9 +6,9 @@
 
 load helpers
 
-RULES=(header-actions overlay-width icon-names responsive-token-scope modal-chrome-budget dialog-content shipped-spacing-tokens)
+RULES=(footer-actions header-actions overlay-width icon-names responsive-token-scope modal-chrome-budget dialog-content shipped-spacing-tokens)
 
-# A clean tree: ui_xml/panel.xml and every other input the seven rules read.
+# A clean tree: ui_xml/panel.xml and every other input the eight rules read.
 clean_tree() {
     ROOT="$BATS_TEST_TMPDIR/tree"
     rm -rf "$ROOT"
@@ -29,6 +29,8 @@ HDR
 # Puts one violation of the rule named into the clean tree.
 offender() {
     case "$1" in
+        footer-actions)
+            printf '%s\n' '<component><view extends="overlay_panel"><overlay_panel-footer_actions><ui_button name="btn"/></overlay_panel-footer_actions></view></component>' > "$ROOT/ui_xml/screen.xml" ;;
         header-actions)
             printf '%s\n' '<component><view><header_bar-actions><ui_button name="btn"/></header_bar-actions></view></component>' > "$ROOT/ui_xml/screen.xml" ;;
         overlay-width)
@@ -54,6 +56,7 @@ offender() {
 # A line the failure of the rule named prints.
 finding_line() {
     case "$1" in
+        footer-actions) echo "<ui_button> in <overlay_panel-footer_actions>" ;;
         header-actions) echo "<ui_button> in <header_bar-actions>" ;;
         overlay-width) echo "overlay_width_destination" ;;
         icon-names) echo "1 icon name(s) are not in ui_icon_codepoints.h" ;;
