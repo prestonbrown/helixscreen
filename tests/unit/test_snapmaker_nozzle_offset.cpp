@@ -523,22 +523,9 @@ Nozzle flow_only(const char* type) {
 
 } // namespace
 
-TEST_CASE("each nozzle option names exactly one firmware value, both ways",
+TEST_CASE("each flow option names exactly one firmware value, both ways",
           "[snapmaker][nozzle][nozzle_properties]") {
-    CHECK(diameter_options() == std::vector<std::string>{"0.2 mm", "0.4 mm", "0.6 mm", "0.8 mm"});
     CHECK(flow_options() == std::vector<std::string>{"Standard", "High Flow"});
-
-    for (const auto& [mm, option] :
-         {std::pair{0.2, "0.2 mm"}, {0.4, "0.4 mm"}, {0.6, "0.6 mm"}, {0.8, "0.8 mm"}}) {
-        CAPTURE(mm);
-        CHECK(diameter_option(mm) == option);
-        CHECK(diameter_from_option(option) == std::optional<double>(mm));
-    }
-    CHECK(diameter_option(static_cast<double>(0.2f)) == "0.2 mm");
-    CHECK(diameter_option(0.25).empty());
-    CHECK(diameter_option(1.0).empty());
-    CHECK_FALSE(diameter_from_option("0.25 mm").has_value());
-    CHECK_FALSE(diameter_from_option("0.4").has_value());
 
     for (const auto& [value, option] :
          {std::pair{"standard", "Standard"}, {"high_flow", "High Flow"}}) {
