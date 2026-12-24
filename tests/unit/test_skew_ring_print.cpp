@@ -25,7 +25,7 @@ skew_ring::PrintJob job_on(float x_min, float x_max, float y_min, float y_max) {
     return job;
 }
 
-std::vector<std::string> assemble(const std::string& moves, const skew_ring::PrintJob& job) {
+std::vector<std::string> printed_lines(const std::string& moves, const skew_ring::PrintJob& job) {
     const std::string text = kHeader + kRingStart + "\n" + moves;
     std::vector<std::string> out;
     REQUIRE(skew_ring::assemble(skew_ring::lines_of_text(text), job,
@@ -35,19 +35,19 @@ std::vector<std::string> assemble(const std::string& moves, const skew_ring::Pri
 
 /// The lines assembled from the toolpath's own moves.
 std::vector<std::string> ring_lines(const std::string& moves, const skew_ring::PrintJob& job) {
-    const auto all = assemble(moves, job);
+    const auto all = printed_lines(moves, job);
     const auto from = std::find(all.begin(), all.end(), kRingStart);
     REQUIRE(from != all.end());
     const auto count = std::count(moves.begin(), moves.end(), '\n');
     return {from + 1, from + 1 + std::min<std::ptrdiff_t>(count, all.end() - from - 1)};
 }
 
-std::ptrdiff_t index_of(const std::vector<std::string>& lines, const std::string& wanted) {
+std::ptrdiff_t line_at(const std::vector<std::string>& lines, const std::string& wanted) {
     const auto it = std::find(lines.begin(), lines.end(), wanted);
     return it == lines.end() ? -1 : it - lines.begin();
 }
 
-std::optional<double> word(const std::string& line, char letter) {
+std::optional<double> axis_value(const std::string& line, char letter) {
     std::istringstream in(line);
     std::string w;
     in >> w;
@@ -63,7 +63,7 @@ bool has_prime(const std::vector<std::string>& lines) {
     // The prime line is the only extrusion ahead of the ring.
     const auto end = std::find(lines.begin(), lines.end(), kRingStart);
     return std::any_of(lines.begin(), end, [](const std::string& l) {
-        return l.rfind("G1 ", 0) == 0 && word(l, 'E').value_or(0.0) > 0.0;
+        return l.rfind("G1 ", 0) == 0 && axis_value(l, 'E').value_or(0.0) > 0.0;
     });
 }
 
@@ -77,15 +77,15 @@ TEST_CASE("the skew ring is moved to the middle of an off-origin bed", "[calibra
                                 "M106 S127\n",
                                 job_on(-20, 280, 10, 250));
     REQUIRE(out.size() == 5);
-    CHECK(word(out[0], 'X') == Approx(120));
-    CHECK(word(out[0], 'Y') == Approx(150));
-    CHECK(word(out[1], 'X') == Approx(140));
-    CHECK_FALSE(word(out[1], 'Y'));
-    CHECK(word(out[2], 'Y') == Approx(110));
-    CHECK_FALSE(word(out[2], 'X'));
-    CHECK(word(out[2], 'E') == Approx(1));
-    CHECK(word(out[3], 'Z') == Approx(0.4));
-    CHECK_FALSE(word(out[3], 'X'));
+    CHECK(axis_value(out[0], 'X') == Approx(120));
+    CHECK(axis_value(out[0], 'Y') == Approx(150));
+    CHECK(axis_value(out[1], 'X') == Approx(140));
+    CHECK_FALSE(axis_value(out[1], 'Y'));
+    CHECK(axis_value(out[2], 'Y') == Approx(110));
+    CHECK_FALSE(axis_value(out[2], 'X'));
+    CHECK(axis_value(out[2], 'E') == Approx(1));
+    CHECK(axis_value(out[3], 'Z') == Approx(0.4));
+    CHECK_FALSE(axis_value(out[3], 'X'));
     CHECK(out[4] == "M106 S127");
 }
 
@@ -104,20 +104,20 @@ TEST_CASE("the skew ring slows only the moves over the flow limit", "[calibratio
                                 "G1 X40 E0.5 F1200\n",
                                 job);
     REQUIRE(out.size() == 9);
-    CHECK(word(out[0], 'F') == Approx(21000));
-    const auto limited = word(out[2], 'F');
+    CHECK(axis_value(out[0], 'F') == Approx(21000));
+    const auto limited = axis_value(out[2], 'F');
     REQUIRE(limited);
     CHECK(*limited == Approx(2494).margin(1));
-    CHECK_FALSE(word(out[3], 'F'));           // still over, the printer already holds the limit
-    CHECK(word(out[4], 'F') == Approx(6000)); // a thin move gets the file's speed back
+    CHECK_FALSE(axis_value(out[3], 'F')); // still over, the printer already holds the limit
+    CHECK(axis_value(out[4], 'F') == Approx(6000)); // a thin move gets the file's speed back
     CHECK(out[5] == "G1 E-0.80000 F1800");
-    CHECK(word(out[6], 'F') == Approx(21000));
+    CHECK(axis_value(out[6], 'F') == Approx(21000));
     CHECK(out[7] == "G1 E0.80000 F1800");
-    CHECK(word(out[8], 'F') == Approx(1200));
+    CHECK(axis_value(out[8], 'F') == Approx(1200));
 
     job.max_flow_mm3_s = 0.0f;
     const auto unlimited = ring_lines("G1 X0 Y0 F6000\nG1 X10 E0.5\n", job);
-    CHECK_FALSE(word(unlimited[1], 'F'));
+    CHECK_FALSE(axis_value(unlimited[1], 'F'));
 }
 
 TEST_CASE("the skew ring clears skew correction only on a printer that has it",
@@ -125,53 +125,53 @@ TEST_CASE("the skew ring clears skew correction only on a printer that has it",
     auto job = job_on(0, 250, 0, 250);
     job.machine.macros.start = "PRINT_START";
     const std::string moves = "G1 X0 Y0 F6000\n";
-    CHECK(index_of(assemble(moves, job), "SET_SKEW CLEAR=1") == -1);
+    CHECK(line_at(printed_lines(moves, job), "SET_SKEW CLEAR=1") == -1);
 
     job.clear_skew = true;
-    const auto out = assemble(moves, job);
-    const auto clear = index_of(out, "SET_SKEW CLEAR=1");
-    CHECK(clear > index_of(out, "PRINT_START")); // the macro may load a profile
-    CHECK(clear < index_of(out, kRingStart));
+    const auto out = printed_lines(moves, job);
+    const auto clear = line_at(out, "SET_SKEW CLEAR=1");
+    CHECK(clear > line_at(out, "PRINT_START")); // the macro may load a profile
+    CHECK(clear < line_at(out, kRingStart));
 }
 
 TEST_CASE("the skew ring primes only where the line misses the ring", "[calibration][skew_ring]") {
     const std::string moves = "G1 E-0.8 F1800\nG1 X0 Y0 F6000\nG1 E0.8 F1800\nG1 E-0.8 F1800\n";
 
-    const auto roomy = assemble(moves, job_on(0, 250, 0, 250));
+    const auto roomy = printed_lines(moves, job_on(0, 250, 0, 250));
     CHECK(has_prime(roomy));
     // The prime line's retraction stands in for the toolpath's opening one.
-    const auto from = index_of(roomy, kRingStart);
+    const auto from = line_at(roomy, kRingStart);
     REQUIRE(from >= 0);
-    CHECK(word(roomy[from + 1], 'X') == Approx(125));
+    CHECK(axis_value(roomy[from + 1], 'X') == Approx(125));
     CHECK(roomy[from + 2] == "G1 E0.80000 F1800");
     CHECK(roomy[from + 3] == "G1 E-0.80000 F1800");
 
-    const auto tight = assemble(moves, job_on(0, 110, 0, 110));
+    const auto tight = printed_lines(moves, job_on(0, 110, 0, 110));
     CHECK_FALSE(has_prime(tight));
-    const auto start = index_of(tight, kRingStart);
+    const auto start = line_at(tight, kRingStart);
     REQUIRE(start >= 0);
     CHECK(tight[start + 1] == "G1 E-0.80000 F1800");
     // Lifted before the travel to the ring, wherever the start left the nozzle.
-    CHECK(index_of(tight, "G1 Z5 F600") >= 0);
-    CHECK(index_of(tight, "G1 Z5 F600") < start);
+    CHECK(line_at(tight, "G1 Z5 F600") >= 0);
+    CHECK(line_at(tight, "G1 Z5 F600") < start);
 }
 
 TEST_CASE("the skew ring file opens and ends as this printer does", "[calibration][skew_ring]") {
     auto job = job_on(0, 250, 0, 250);
     job.machine.macros.end = "PRINT_END";
     job.machine.nozzle_temp = 235;
-    const auto out = assemble("G1 X0 Y0 F6000\n", job);
-    CHECK(index_of(out, "; first_layer_temperature = 235") >= 0);
-    CHECK(index_of(out, "; estimated printing time (normal mode) = 1m 30s") >= 0);
-    CHECK(index_of(out, "G28") >= 0);
-    CHECK(index_of(out, "G28") < index_of(out, kRingStart));
-    CHECK(index_of(out, "PRINT_END") > index_of(out, kRingStart));
-    CHECK(index_of(out, "M84") == -1); // a heavy bed slides down with its motors off
+    const auto out = printed_lines("G1 X0 Y0 F6000\n", job);
+    CHECK(line_at(out, "; first_layer_temperature = 235") >= 0);
+    CHECK(line_at(out, "; estimated printing time (normal mode) = 1m 30s") >= 0);
+    CHECK(line_at(out, "G28") >= 0);
+    CHECK(line_at(out, "G28") < line_at(out, kRingStart));
+    CHECK(line_at(out, "PRINT_END") > line_at(out, kRingStart));
+    CHECK(line_at(out, "M84") == -1); // a heavy bed slides down with its motors off
 
     const auto bed_wait = "TEMPERATURE_WAIT SENSOR=heater_bed MINIMUM=58";
-    CHECK(index_of(out, bed_wait) >= 0);
+    CHECK(line_at(out, bed_wait) >= 0);
     job.machine.heated_bed = false; // waiting for a heater that is not there stops Klipper
-    CHECK(index_of(assemble("G1 X0 Y0 F6000\n", job), bed_wait) == -1);
+    CHECK(line_at(printed_lines("G1 X0 Y0 F6000\n", job), bed_wait) == -1);
 }
 
 TEST_CASE("the skew ring changes filament before the ring and at the markings",
@@ -186,27 +186,28 @@ TEST_CASE("the skew ring changes filament before the ring and at the markings",
 
     SECTION("the ring's filament is loaded hot, before the prime line") {
         job.filament_tool = 3;
-        const auto out = assemble(moves, job);
-        const auto change = index_of(out, "T3");
+        const auto out = printed_lines(moves, job);
+        const auto change = line_at(out, "T3");
         REQUIRE(change > 0);
         const auto hot = std::find_if(out.begin(), out.end(), [](const std::string& l) {
             return l.rfind("TEMPERATURE_WAIT", 0) == 0;
         });
         CHECK(hot < out.begin() + change);
-        CHECK(std::none_of(out.begin(), out.begin() + change,
-                           [](const std::string& l) { return word(l, 'E').value_or(0) > 0; }));
+        CHECK(std::none_of(out.begin(), out.begin() + change, [](const std::string& l) {
+            return axis_value(l, 'E').value_or(0) > 0;
+        }));
         CHECK(std::count(out.begin(), out.end(), "T3") == 1);
     }
     SECTION("the end of the file says what each tool uses") {
         // A filament box reads only the last megabyte, and starts nothing it cannot map.
         job.filament_tool = 2;
-        const auto ring_only = assemble(moves, job);
-        CHECK(index_of(ring_only, "; filament used [mm] = 0.00, 0.00, 0.20") > 0);
+        const auto ring_only = printed_lines(moves, job);
+        CHECK(line_at(ring_only, "; filament used [mm] = 0.00, 0.00, 0.20") > 0);
         job.marks_tool = 0;
-        const auto both = assemble(moves, job);
-        CHECK(index_of(both, "; filament used [mm] = 0.10, 0.00, 0.10") >
+        const auto both = printed_lines(moves, job);
+        CHECK(line_at(both, "; filament used [mm] = 0.10, 0.00, 0.10") >
               static_cast<long>(both.size()) - 10);
-        CHECK(index_of(both, "; nozzle_temperature = 215,215,215") > 0);
+        CHECK(line_at(both, "; nozzle_temperature = 215,215,215") > 0);
         CHECK(std::count_if(both.begin(), both.end(), [](const std::string& l) {
                   return l.rfind("; filament used [mm]", 0) == 0;
               }) == 1);
@@ -215,8 +216,8 @@ TEST_CASE("the skew ring changes filament before the ring and at the markings",
         job.marks_tool = 1;
         job.clear_skew = true;
         job.fan_percent = 50;
-        const auto out = assemble(moves, job);
-        const auto change = index_of(out, "T1");
+        const auto out = printed_lines(moves, job);
+        const auto change = line_at(out, "T1");
         // The change may load a profile again.
         CHECK(std::count(out.begin() + change, out.end(), "SET_SKEW CLEAR=1") == 1);
         REQUIRE(change > 0);
@@ -244,10 +245,10 @@ TEST_CASE("the skew ring keeps to an acceleration its first layer holds at",
     auto job = job_on(0, 250, 0, 250);
     const auto accels = [&] {
         std::vector<std::string> found;
-        for (const auto& l : assemble(moves, job)) {
+        for (const auto& l : printed_lines(moves, job)) {
             if (l.rfind("SET_VELOCITY_LIMIT", 0) == 0) {
                 found.push_back(l);
-            } else if (word(l, 'E').value_or(0) > 0 && l.rfind("G1 X", 0) == 0) {
+            } else if (axis_value(l, 'E').value_or(0) > 0 && l.rfind("G1 X", 0) == 0) {
                 found.push_back("line");
             }
         }
@@ -273,12 +274,12 @@ TEST_CASE("the skew ring names its outline before the start macro meshes the bed
     const std::string moves = "G1 X0 Y0 F6000\n";
     const std::string outline = "EXCLUDE_OBJECT_DEFINE NAME=skew_ring CENTER=125.0,125.0 "
                                 "POLYGON=[[73.0,73.0],[177.0,73.0],[177.0,177.0],[73.0,177.0]]";
-    CHECK(index_of(assemble(moves, job), outline) == -1); // unknown without the section
+    CHECK(line_at(printed_lines(moves, job), outline) == -1); // unknown without the section
 
     job.define_object = true;
-    const auto out = assemble(moves, job);
-    REQUIRE(index_of(out, outline) >= 0);
-    CHECK(index_of(out, outline) < index_of(out, "PRINT_START"));
+    const auto out = printed_lines(moves, job);
+    REQUIRE(line_at(out, outline) >= 0);
+    CHECK(line_at(out, outline) < line_at(out, "PRINT_START"));
 }
 
 TEST_CASE("the skew ring refuses a toolpath it cannot place", "[calibration][skew_ring]") {
@@ -295,7 +296,7 @@ TEST_CASE("the skew ring refuses a toolpath it cannot place", "[calibration][ske
 }
 
 TEST_CASE("every shipped skew ring toolpath is whole, centered and the right size",
-          "[calibration][skew_ring]") {
+          "[calibration][skew_ring][slow]") {
     for (const int ring : skew_ring::kRingSizesMm) {
         for (const float nozzle : {0.4f, 0.6f}) {
             const auto path = skew_ring::toolpath_asset(nozzle, ring);
@@ -320,10 +321,10 @@ TEST_CASE("every shipped skew ring toolpath is whole, centered and the right siz
                     return;
                 }
                 const std::string line(view);
-                const auto nx = word(line, 'X');
-                const auto ny = word(line, 'Y');
-                z = word(line, 'Z').value_or(z);
-                if (word(line, 'E').value_or(0) > 0 && (nx || ny)) {
+                const auto nx = axis_value(line, 'X');
+                const auto ny = axis_value(line, 'Y');
+                z = axis_value(line, 'Z').value_or(z);
+                if (axis_value(line, 'E').value_or(0) > 0 && (nx || ny)) {
                     if (marks == 0) {
                         body_top = std::max(body_top, z);
                     } else {

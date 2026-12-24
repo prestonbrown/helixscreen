@@ -253,7 +253,7 @@
                            skip_name="btn_skew_ring_skip" skip_hide_subject="skew_ring_skip_hidden"
                            primary_subject="skew_ring_primary" primary_callback="on_skew_ring_primary"
                            primary_name="btn_skew_ring_primary" primary_hide_subject="skew_ring_primary_hidden"
-                           primary_moves_machine="false" primary_needs_printer="0"/>
+                           primary_needs_printer="0"/>
     </lv_obj>
   </view>
 </component>

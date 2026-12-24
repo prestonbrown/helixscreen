@@ -471,6 +471,7 @@ src/ui/calibration/rotation_distance_runner.cpp  # not in the v1 Core+AMS cut
 src/ui/calibration/ui_rotation_distance_overlay.cpp  # not in the v1 Core+AMS cut
 src/ui/calibration/ui_rotation_distance_sketch.cpp  # not in the v1 Core+AMS cut
 src/ui/calibration/skew_ring_runner.cpp  # not in the v1 Core+AMS cut
+src/ui/calibration/skew_save_runner.cpp  # not in the v1 Core+AMS cut
 src/ui/calibration/ui_skew_ring_overlay.cpp  # not in the v1 Core+AMS cut
 src/ui/calibration/ui_skew_ring_sketch.cpp  # not in the v1 Core+AMS cut
 src/content/user_icons.cpp  # HELIX_HAS_IMAGE_ICONS=0: no writable user icon folder

@@ -355,7 +355,7 @@ TEST_CASE_METHOD(SkewFixture, "skew ring: a restart loses nothing", "[calibratio
 }
 
 TEST_CASE_METHOD(SkewDialogFixture, "skew ring: print it again asks before printing, with advice",
-                 "[calibration][skew_ring]") {
+                 "[calibration][skew_ring][slow]") {
     start_print();
     job("printing", kFile);
     job("complete", kFile);
