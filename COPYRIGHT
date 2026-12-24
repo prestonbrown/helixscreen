@@ -103,7 +103,7 @@ Fonts, compiled into the binary or shipped beside it:
 Libraries and data that come from the build toolchain or are fetched while
 building, in the packages that carry them:
 
-- OpenSSL (third_party_licenses/openssl-1.1.1.txt) - OpenSSL and SSLeay Licenses
+- OpenSSL (third_party_licenses/openssl.txt) - Apache License 2.0
 - zlib (third_party_licenses/zlib.txt) - zlib License
 - musl (third_party_licenses/musl.txt) - MIT License
 - GNU C Library (third_party_licenses/glibc.txt) - GNU Lesser General Public License 2.1

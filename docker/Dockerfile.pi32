@@ -12,8 +12,8 @@
 #
 # Strategy: Build against Bullseye (oldest supported) for maximum compatibility.
 # glibc is forward-compatible, so a Bullseye-built binary runs on Bookworm too.
-# OpenSSL is statically linked to avoid soname mismatches across Debian versions
-# (Bullseye ships libssl.so.1.1, Bookworm ships libssl.so.3).
+# OpenSSL is built from source (build-openssl.sh) and statically linked, so the binary
+# never depends on the version a Debian release ships (libssl.so.1.1 or libssl.so.3).
 #
 # Note: Uses Debian's arm-linux-gnueabihf toolchain (NOT ARM's standalone toolchain)
 # because dynamic linking requires matching the target's glibc version exactly.
@@ -57,6 +57,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     cmake \
     python3 \
     file \
+    wget \
     autoconf \
     automake \
     libtool \
@@ -70,7 +71,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 #   - libfmt-dev:armhf (spdlog bundles its own fmt — external fmt causes soname
 #     mismatches across Debian versions: Bullseye=libfmt.so.7, Bookworm=libfmt.so.9)
 #
-# Note: libssl-dev provides static archives (.a) used for static linking of OpenSSL.
+# Note: libssl-dev is left out on purpose. Bullseye's is OpenSSL 1.1.1; ours is built below
+# into the same directories, where a second copy would be ambiguous.
 #
 # linux-libc-dev is listed for BOTH amd64 (host) and armhf (target) so apt picks a
 # matching version pair. Without this, when Debian's mirror briefly carries a newer
@@ -83,7 +85,6 @@ RUN dpkg --add-architecture armhf && apt-get update && apt-get install -y --no-i
     libdrm-dev:armhf \
     libinput-dev:armhf \
     libudev-dev:armhf \
-    libssl-dev:armhf \
     libsystemd-dev:armhf \
     zlib1g-dev:armhf \
     libgbm-dev:armhf \
@@ -93,6 +94,15 @@ RUN dpkg --add-architecture armhf && apt-get update && apt-get install -y --no-i
     libbluetooth-dev:armhf \
     libasound2-dev:armhf \
     && rm -rf /var/lib/apt/lists/*
+
+# ==============================================================================
+# OpenSSL - Static Cross-Compiled Libraries
+# ==============================================================================
+# Version, checksum and feature set: build-openssl.sh. Installed where the Debian
+# compiler and the app link (-L/usr/lib/<triple>) already look.
+COPY fetch.sh /usr/local/bin/fetch
+COPY build-openssl.sh /usr/local/bin/build-openssl
+RUN build-openssl linux-armv4 arm-linux-gnueabihf- /usr --libdir=lib/arm-linux-gnueabihf
 
 # ==============================================================================
 # Cross-Compilation Environment

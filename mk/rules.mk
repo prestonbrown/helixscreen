@@ -342,6 +342,20 @@ $(OBJ_DIR)/core/text_io.o: override CXXFLAGS += -D_FILE_OFFSET_BITS=64
 # helix_fs stats and lists the same files; a 32-bit stat fails a >2GB file with EOVERFLOW.
 $(OBJ_DIR)/core/helix_fs.o: override CXXFLAGS += -D_FILE_OFFSET_BITS=64
 
+# The toolchain image whose OpenSSL docker/build-openssl.sh builds, for the platforms that
+# have one. tls_trust.cpp refuses to compile on an older OpenSSL there and names the target
+# that rebuilds the image. The U1, ad5m-br, Yocto and native builds use their system's own.
+OPENSSL_IMAGE := $(strip \
+    $(if $(filter pi pi-fbdev pi-both,$(PLATFORM_TARGET)),pi) \
+    $(if $(filter pi32 pi32-fbdev pi32-both,$(PLATFORM_TARGET)),pi32) \
+    $(if $(filter armv7 ad5m cc1,$(PLATFORM_TARGET)),armv7) \
+    $(if $(filter mips k1 ad5x,$(PLATFORM_TARGET)),mips) \
+    $(if $(filter k2,$(PLATFORM_TARGET)),k2) \
+    $(if $(filter x86 x86-fbdev x86-both x86-desktop,$(PLATFORM_TARGET)),x86))
+ifneq ($(OPENSSL_IMAGE),)
+$(OBJ_DIR)/network/tls_trust.o: override CXXFLAGS += -DHELIX_OPENSSL_IMAGE_TARGET=\"docker-toolchain-$(OPENSSL_IMAGE)\"
+endif
+
 # A size-tuned build still compiles the screensavers for speed: on the AD5M their per-pixel
 # loops take a quarter less CPU at -O2 for about 100 KB of binary and no resident memory,
 # where -O2 on the whole build costs 4.4 MB resident (docs/devel/PERFORMANCE.md). The -O2
