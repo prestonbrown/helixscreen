@@ -44,6 +44,10 @@ class BedDryingOverlay : public OverlayBase {
 
   protected:
     void before_show() override;
+    /// An XML hot reload rebuilds the tree: fill it as a fresh open does.
+    void repopulate() override {
+        before_show();
+    }
 
   private:
     /// The Start tap: closes the panel, then runs the flow for the chosen material.

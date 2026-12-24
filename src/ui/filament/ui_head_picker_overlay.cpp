@@ -73,6 +73,12 @@ void init_direction_subjects() {
 // clang-format on
 
 bool HeadPickerOverlay::show_owned(HeadPickOp op, Confirm on_confirm) {
+    // One picker at a time, so one instance serves every opener; a refused request
+    // leaves the open picker's title and button as they are.
+    HeadPickerOverlay& picker = get_head_picker_overlay();
+    if (picker.is_visible()) {
+        return false;
+    }
     init_direction_subjects();
 
     // One lv_tr() per literal: the extractor cannot see keys chosen inside a
@@ -107,11 +113,6 @@ bool HeadPickerOverlay::show_owned(HeadPickOp op, Confirm on_confirm) {
     lv_subject_set_pointer(&s_title_text, s_title_owned.data());
     lv_subject_set_pointer(&s_action_text, s_action_owned.data());
 
-    // One picker at a time, so one instance serves every opener.
-    HeadPickerOverlay& picker = get_head_picker_overlay();
-    if (picker.is_visible()) {
-        return false;
-    }
     picker.op_ = op;
     picker.on_confirm_ = std::move(on_confirm);
     if (!picker.show(lv_screen_active())) {
@@ -308,14 +309,16 @@ void HeadPickerOverlay::on_ok() {
         NOTIFY_WARNING("{}", lv_tr("Select at least one"));
         return; // keep the picker open: nothing was chosen
     }
-    // Moved out first, so a second tap cannot answer twice. The pop is queued
-    // ahead of whatever the answer opens.
+    // Moved out first, so a second tap cannot answer twice. The answer runs after the
+    // pop, with the host active again, so what it starts is not undone by the host's
+    // on_activate().
     Confirm confirm = std::move(on_confirm_);
     on_confirm_ = nullptr;
-    helix::nav::go_back();
-    if (confirm) {
-        confirm(chosen);
-    }
+    helix::nav::go_back_then("HeadPickerOverlay::answer", [confirm, chosen]() {
+        if (confirm) {
+            confirm(chosen);
+        }
+    });
 }
 
 bool HeadPickerOverlay::dispatch_batch(AmsBackend& backend, const std::vector<int>& slots,

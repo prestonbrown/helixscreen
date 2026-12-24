@@ -484,6 +484,7 @@ TEST_CASE_METHOD(ParamPanelFixture, "A prefill is typed into its parameter's fie
     for (const char* text : {"", "x", "1"}) {
         lv_textarea_set_text(tool_field, text);
         press_run();
+        process_lvgl(20);
         CHECK(runs == (std::string(text) == "1" ? 2 : 1));
     }
     process_lvgl(20);

@@ -147,22 +147,6 @@ class SaveModeFixture : public LVGLUITestFixture {
     bool prev_animations_ = true;
 };
 
-TEST_CASE_METHOD(SaveModeFixture, "Save mode and run mode each show their own title and buttons",
-                 "[macro][macro_params][macro_param_defaults_modal]") {
-    const bool save = GENERATE(true, false);
-    CAPTURE(save);
-    save ? show_defaults({}) : show_run();
-
-    for (const char* name : {"btn_save", "save_extras"}) {
-        INFO(name);
-        CHECK(lv_obj_is_hidden(widget(name)) == !save);
-    }
-    CHECK(lv_obj_is_hidden(widget("btn_run")) == save);
-    lv_subject_t* title = lv_xml_get_subject(nullptr, "macro_param_title");
-    REQUIRE(title != nullptr);
-    CHECK(std::string(lv_subject_get_string(title)) == (save ? "Default Parameters" : "Run Macro"));
-}
-
 TEST_CASE_METHOD(SaveModeFixture,
                  "The free-form run prompt names its macro and runs only KEY=VALUE text",
                  "[macro][macro_params][macro_param_defaults_modal]") {

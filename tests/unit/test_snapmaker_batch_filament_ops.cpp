@@ -562,8 +562,10 @@ TEST_CASE_METHOD(BatchModalFixture,
             }
         }
         click(dialog, "btn_primary");
+        CHECK(mock_client.last_send_script() !=
+              row.script); // the answer waits for the pop, so the host is active again
+        UITest::advance_ms(200);
         CHECK(mock_client.last_send_script() == row.script);
-        helix::test::back_out_of_head_picker();
     }
     SECTION("empty feeders are not preselected, and Cancel sends nothing") {
         for (int slot = 0; slot < 4; ++slot) {

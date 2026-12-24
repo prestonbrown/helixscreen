@@ -117,6 +117,10 @@ class HeadPickerOverlay : public OverlayBase {
 
   protected:
     void before_show() override;
+    /// An XML hot reload rebuilds the tree: fill it as a fresh open does.
+    void repopulate() override {
+        before_show();
+    }
     void on_dismissed() override;
     void on_ui_destroyed() override;
 

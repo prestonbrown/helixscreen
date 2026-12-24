@@ -86,9 +86,11 @@ void BedDryingOverlay::on_start() {
     }
     answered_ = true;
     const Material material = ctrl->choice(index);
-    // The pop is queued ahead of the prompts the flow opens.
-    helix::nav::go_back();
-    start_bed_drying_flow(material, with_appliance);
+    // The flow starts after the pop: the host is active again, and the prompts it opens
+    // come after it.
+    helix::nav::go_back_then("BedDryingOverlay::start", [material, with_appliance]() {
+        start_bed_drying_flow(material, with_appliance);
+    });
 }
 
 namespace {

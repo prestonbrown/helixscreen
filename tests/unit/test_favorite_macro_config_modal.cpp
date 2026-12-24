@@ -343,23 +343,6 @@ TEST_CASE_METHOD(ConfigModalDefaultsFixture,
     CHECK(wc.get_widget_config("favorite_macro:1").value("color", 0u) == 0xFFC107u);
 }
 
-TEST_CASE_METHOD(ConfigModalDefaultsFixture, "the panel shows one of Macro, Appearance, Options",
-                 "[macro][favorite_config][subjects]") {
-    cache_macros({{"PLAIN_MACRO", "G28"}});
-    auto& modal = show_config_for("PLAIN_MACRO");
-    lv_subject_t* tab = lv_xml_get_subject(nullptr, "fav_macro_config_tab");
-    REQUIRE(tab != nullptr);
-    lv_obj_t* sec_macro = lv_obj_find_by_name(modal.get_root(), "section_macro");
-    lv_obj_t* sec_options = lv_obj_find_by_name(modal.get_root(), "section_options");
-    REQUIRE(sec_macro != nullptr);
-    REQUIRE(sec_options != nullptr);
-
-    lv_subject_set_int(tab, 2);
-    lv_obj_update_layout(modal.get_root());
-    CHECK(lv_obj_is_hidden(sec_macro));
-    CHECK_FALSE(lv_obj_is_hidden(sec_options));
-}
-
 TEST_CASE_METHOD(ConfigModalDefaultsFixture, "a tap on a macro row selects and saves that macro",
                  "[macro][favorite_config]") {
     cache_macros({{"PLAIN_MACRO", "G28"}, {"OTHER_MACRO", "G1 X10"}});

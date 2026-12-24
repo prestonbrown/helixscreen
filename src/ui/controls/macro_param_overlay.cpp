@@ -195,8 +195,7 @@ void MacroParamOverlay::on_run_clicked() {
     MacroExecuteCallback execute = std::move(on_execute_);
     on_execute_ = nullptr;
     const MacroParamResult values = collect_values();
-    helix::nav::go_back();
-    execute(values);
+    helix::nav::go_back_then("MacroParamOverlay::run", [execute, values]() { execute(values); });
 }
 
 void MacroParamOverlay::on_save_clicked() {
@@ -221,8 +220,7 @@ void MacroParamOverlay::on_save_clicked() {
     record.ask_for_params = lv_subject_get_int(&s_ask_subject) != 0;
     MacroParamSaveCallback save = std::move(on_save_);
     on_save_ = nullptr;
-    helix::nav::go_back();
-    save(record);
+    helix::nav::go_back_then("MacroParamOverlay::save", [save, record]() { save(record); });
 }
 
 void MacroParamOverlay::on_dismissed() {

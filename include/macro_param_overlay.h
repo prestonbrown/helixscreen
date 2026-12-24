@@ -81,6 +81,10 @@ class MacroParamOverlay : public OverlayBase {
 
   protected:
     void before_show() override;
+    /// An XML hot reload rebuilds the tree: fill it as a fresh open does.
+    void repopulate() override {
+        before_show();
+    }
     /// Every close, answered or not, drops what the panel was asked: the callbacks and
     /// the widget pointers.
     void on_dismissed() override;
