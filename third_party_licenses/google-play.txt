@@ -1,0 +1,14 @@
+Google Play In-App Updates and the Google libraries it depends on. Android package only.
+These are proprietary libraries. Their terms are the ones each artifact's POM declares, at
+https://dl.google.com/dl/android/maven2/ (POMs read for app-update 2.1.0 and its
+dependencies). The POMs name no copyright holder.
+
+Play Core Software Development Kit Terms of Service
+https://developer.android.com/guide/playcore/license
+  com.google.android.play:app-update 2.1.0
+  com.google.android.play:core-common 2.0.3
+
+Android Software Development Kit License
+https://developer.android.com/studio/terms.html
+  com.google.android.gms:play-services-basement 18.1.0
+  com.google.android.gms:play-services-tasks 18.0.2

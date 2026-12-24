@@ -144,6 +144,16 @@ add_custom_command(TARGET main POST_BUILD
     VERBATIM
 )
 
+add_custom_command(TARGET main POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E make_directory "${_bundle_dir}/licenses"
+    COMMAND ${CMAKE_COMMAND} -E copy "${PROJECT_ROOT}/LICENSE" "${PROJECT_ROOT}/LICENSE-EXCEPTIONS.md"
+        "${PROJECT_ROOT}/COPYRIGHT" "${_bundle_dir}/licenses"
+    COMMAND "${Python3_EXECUTABLE}" "${PROJECT_ROOT}/scripts/third_party_notices.py" write
+        "${_bundle_dir}/licenses/THIRD-PARTY-NOTICES.txt"
+    COMMENT "Copying the license files into the app bundle"
+    VERBATIM
+)
+
 # The app icon: actool compiles the asset catalog into Assets.car plus the AppIcon PNGs
 # that Info.plist.in's CFBundleIcons names. App Store Connect rejects an upload without them.
 if(CMAKE_OSX_SYSROOT MATCHES "[Ss]imulator")
