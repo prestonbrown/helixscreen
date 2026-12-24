@@ -522,6 +522,11 @@ TEST_CASE_METHOD(ChangeHostRestoreFixture,
     UpdateQueue::instance().drain();
     lv_obj_t* dialog = page_root();
     lv_subject_set_string(lv_xml_get_subject(nullptr, "change_host_ip"), "10.9.9.9");
+    // A key that is not 32 hex digits is refused before any test.
+    type_api_key("not-a-key");
+    click(dialog, "btn_test_connection");
+    CHECK(net_.asked.empty());
+    CHECK(status_text(dialog) == helix::api_key_problem("not-a-key"));
     // Pasted with a stray space: the key is the 32 digits.
     type_api_key((std::string(" ") + kGoodKey + " ").c_str());
 

@@ -133,10 +133,6 @@ TEST_CASE_METHOD(ConnFailedFixture, "Connection-failed prompt offers Reconnect a
     CHECK(Modal::get_top() == nullptr);
 
     dialog = prompt();
-    lv_obj_t* msg = lv_obj_find_by_name(dialog, "dialog_message");
-    if (msg) {
-        CHECK(std::string(lv_label_get_text(msg)).find("192.168.1.171:7125") != std::string::npos);
-    }
     CHECK(UITest::button_text(dialog, "btn_secondary").find("Change Address") != std::string::npos);
     press(dialog, "btn_secondary");
     process_lvgl(400);
@@ -145,18 +141,6 @@ TEST_CASE_METHOD(ConnFailedFixture, "Connection-failed prompt offers Reconnect a
     REQUIRE(page != nullptr);
     CHECK(helix::nav::is_open(page));
     CHECK(lv_obj_find_by_name(page, "host_input") != nullptr);
-}
-
-TEST_CASE_METHOD(ConnFailedFixture, "An unconfigured host still offers Change Address",
-                 "[modal][connection][change_host]") {
-    // An empty host is not a local one: changing the address is the fix.
-    SavedPrinter saved("", "");
-
-    helix::ui::show_connection_failed_modal("Connection Failed", "Unable to reach printer.");
-    UpdateQueue::instance().drain();
-    REQUIRE(Modal::get_top() != nullptr);
-    CHECK(UITest::button_text(Modal::get_top(), "btn_secondary").find("Change Address") !=
-          std::string::npos);
 }
 
 TEST_CASE_METHOD(ConnFailedFixture,

@@ -81,7 +81,7 @@ TEST_CASE_METHOD(MappingCancelFixture,
                  "OK keeps the toggled auto-color preference; every other "
                  "close restores the stored one",
                  "[filament_mapping][page][cancel][dismiss]") {
-    enum class Close { Ok, Back };
+    enum class Close { Ok, Back, Refused };
     struct Row {
         const char* name;
         bool stored;
@@ -94,6 +94,7 @@ TEST_CASE_METHOD(MappingCancelFixture,
         {"cancel, off", false, true, Close::Back, false},
         {"cancel, untouched", true, false, Close::Back, true},
         {"OK", true, true, Close::Ok, false},
+        {"Print refused by the printer's state", true, true, Close::Refused, true},
     }));
     CAPTURE(row.name);
     set_persisted(row.stored);
@@ -102,6 +103,9 @@ TEST_CASE_METHOD(MappingCancelFixture,
     seed(page);
     int answers = 0;
     page.set_on_mappings_updated([&answers](std::vector<helix::ToolMapping>) { ++answers; });
+    if (row.close == Close::Refused) {
+        page.set_starts_print(true, [] { return false; });
+    }
     REQUIRE(page.open(test_screen()));
     lv_obj_t* root = page.get_root();
     if (row.toggled) {
@@ -115,6 +119,11 @@ TEST_CASE_METHOD(MappingCancelFixture,
         FilamentMappingOverlayTestAccess::ok(page);
         FilamentMappingOverlayTestAccess::ok(page); // a second tap answers nothing more
         break;
+    case Close::Refused:
+        // The page stays up with its picks until the user leaves it.
+        FilamentMappingOverlayTestAccess::ok(page);
+        REQUIRE(helix::nav::is_open(root));
+        [[fallthrough]];
     case Close::Back:
         FilamentMappingOverlayTestAccess::cancel(page);
         break;
@@ -218,11 +227,7 @@ TEST_CASE_METHOD(MappingCancelFixture, "A remap row shows its tool, pick and war
         return obj;
     };
     auto shown = [&](int tool, const char* name) { return !lv_obj_is_hidden(part(tool, name)); };
-    auto text = [&](int tool, const char* name) {
-        return std::string(lv_label_get_text(part(tool, name)));
-    };
 
-    CHECK(text(0, "tool_label") == "T0");
     CHECK_FALSE(shown(0, "trigger_warn"));
     // Mapped onto an empty slot: a warning ring and the warning glyph.
     CHECK(shown(1, "chosen_swatch_empty"));

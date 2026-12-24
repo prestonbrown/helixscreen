@@ -3674,6 +3674,9 @@ void PrintSelectPanel::open_remap_modal() {
     auto mappings = helix::remap_modal_mappings(detail_view_->effective_mappings(), tool_info);
 
     auto& remap_page = helix::ui::get_filament_mapping_overlay();
+    if (remap_page.already_open()) {
+        return;
+    }
     remap_page.set_tool_info(tool_info);
     remap_page.set_available_slots(slots);
     remap_page.set_mappings(mappings);
@@ -3684,8 +3687,8 @@ void PrintSelectPanel::open_remap_modal() {
         start_macro_remap_note(backend->get_remap_strategy(),
                                prep ? prep->print_start_for(selected_scan_key()) : nullptr));
     // The rewrite strategy prints the modified copy when it is confirmed.
-    remap_page.set_starts_print(backend->get_remap_strategy() ==
-                                AmsBackend::RemapStrategy::GcodeRewrite);
+    const bool rewrites = backend->get_remap_strategy() == AmsBackend::RemapStrategy::GcodeRewrite;
+    remap_page.set_starts_print(rewrites, [this]() { return !refuse_start_while_printer_busy(); });
     remap_page.open(lv_screen_active());
 }
 

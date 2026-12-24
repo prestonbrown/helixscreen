@@ -503,6 +503,9 @@ void FilamentMappingCard::open_mapping_page() {
     spdlog::debug("[FilamentMapping] Opening mapping page");
 
     auto& page = get_filament_mapping_overlay();
+    if (page.already_open()) {
+        return;
+    }
     page.set_tool_info(tool_info_);
     page.set_available_slots(available_slots_);
     page.set_mappings(mappings_);

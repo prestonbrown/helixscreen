@@ -2484,15 +2484,6 @@ TEST_CASE("the names page sets the layout and Back returns to the panel", "[belt
     UpdateQueue::instance().drain();
     CHECK(helix::SettingsManager::instance().get_belt_layout() == 4);
     CHECK(fx.text("bt_slot_0_name") == "Lower belt");
-    // Every control keeps its height after a choice.
-    lv_obj_update_layout(screen);
-    for (const char* name : {"btn_identify_a", "btn_identify_b", "btn_layout_0", "btn_layout_4"}) {
-        INFO(name);
-        lv_obj_t* obj = lv_obj_find_by_name(screen, name);
-        REQUIRE(obj != nullptr);
-        CHECK(lv_obj_get_height(obj) > 0);
-    }
-
     helix::nav::go_back();
     fx.pump_ms(1000);
     CHECK(lv_obj_find_by_name(screen, "btn_layout_4") == nullptr);

@@ -108,8 +108,9 @@ void FilamentMappingOverlay::set_start_macro_note(std::string note) {
     start_macro_note_ = std::move(note);
 }
 
-void FilamentMappingOverlay::set_starts_print(bool starts_print) {
+void FilamentMappingOverlay::set_starts_print(bool starts_print, std::function<bool()> may_start) {
     starts_print_ = starts_print;
+    may_start_ = std::move(may_start);
 }
 
 // Page lifecycle
@@ -153,14 +154,35 @@ void FilamentMappingOverlay::before_show() {
                   tool_info_.size(), available_slots_.size(), auto_color_map_);
 }
 
-void FilamentMappingOverlay::on_deactivating(DeactivateReason /*reason*/) {
+void FilamentMappingOverlay::on_activate() {
+    OverlayBase::on_activate();
+    // Print Status can cover the page and hand it back; the rows follow the picks as they are.
+    if (tool_list_) {
+        rebuild_rows();
+    }
+}
+
+void FilamentMappingOverlay::on_deactivating(DeactivateReason reason) {
     // The picker is a popup on the screen: it goes when the page does.
     slot_picker_.hide();
+    // The file page re-reads the saved auto-color setting the moment it is back, so a
+    // close that answered nothing restores it now, not after the slide-out.
+    if (!confirmed_ &&
+        (reason == DeactivateReason::NavigateAway || reason == DeactivateReason::Shutdown)) {
+        revert();
+    }
+}
+
+bool FilamentMappingOverlay::already_open() const {
+    return is_visible() && helix::nav::is_open(get_root());
 }
 
 void FilamentMappingOverlay::confirm() {
     // A second tap while the close is out answers nothing more.
     if (confirmed_) {
+        return;
+    }
+    if (starts_print_ && may_start_ && !may_start_()) {
         return;
     }
     confirmed_ = true;

@@ -47,6 +47,9 @@ class FilamentMappingOverlay : public OverlayBase {
     }
     void register_callbacks() override;
 
+    /// True while the page is up on the navigation stack: a caller leaves it as it is then.
+    bool already_open() const;
+
     /// Open the page on @p parent. A page already open is left as it is.
     bool open(lv_obj_t* parent);
 
@@ -69,10 +72,11 @@ class FilamentMappingOverlay : public OverlayBase {
 
     /// Whether confirming starts a print (the mapping is applied by rewriting and printing
     /// the file) rather than storing picks. Names the header action: Print or Done.
-    void set_starts_print(bool starts_print);
+    void set_starts_print(bool starts_print, std::function<bool()> may_start = {});
 
   protected:
     void before_show() override;
+    void on_activate() override;
     void repopulate() override {
         before_show();
     }
@@ -120,6 +124,8 @@ class FilamentMappingOverlay : public OverlayBase {
     /// together.
     bool original_auto_color_map_ = false;
     bool starts_print_ = false;
+    /// Asked at the header action when it starts a print; false keeps the page open.
+    std::function<bool()> may_start_;
     /// The header action answered: the close that follows must not revert.
     bool confirmed_ = false;
 
