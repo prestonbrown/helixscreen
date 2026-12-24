@@ -14,7 +14,7 @@
 namespace helix::ui {
 
 /**
- * @file ui_filament_product_edit_modal.h
+ * @file ui_filament_product_edit_overlay.h
  * @brief Slide-in panel for adding or editing a user filament "product".
  *
  * Writes the authored (sparse) product to config/user_filaments.json via

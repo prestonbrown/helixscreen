@@ -893,7 +893,7 @@ the re-parse cost matters.
 `FilamentCatalog::load_codes("cfs").resolve_code("cfs", mat_id)`
 (`src/printer/ams_backend_cfs.cpp`). On the UI side,
 `FilamentCatalogSelector` (`src/ui/filament/ui_filament_catalog_selector.cpp`) is the
-vendor/type/product browser; `FilamentCatalogPickerModal`
+vendor/type/product browser; `FilamentCatalogPickerOverlay`
 (`src/ui/filament/ui_filament_catalog_picker.cpp`) is a thin `Modal` over it, where a tap
 on a product row is the pick and closes the dialog (Cancel and a tap outside pick nothing),
 which the spool editor opens from "Browse catalog..." (§ "The lane spool editor"). The editor's
@@ -919,7 +919,7 @@ step. In the selector, favorites surface as a pseudo-vendor row that leads
 the vendor list (a control byte in its internal name keeps it from colliding
 with a real vendor), and starred rows float to the top of their vendor's
 list. The picker can open on a given vendor, the Favorites view included
-(`FilamentCatalogPickerModal::set_seed_vendor()`,
+(`FilamentCatalogPickerOverlay::set_seed_vendor()`,
 `FilamentCatalogSelector::favorites_vendor()`): the spool editor's **Favorites ★**
 brand entry opens it there. The spool editor reads the same ids for its spool tiles
 and stars a product from its Filament page (§ "The lane spool editor").
@@ -1971,7 +1971,7 @@ place (`rebuild_option_lists()`):
 - **Brand**: **Favorites ★** while the user has starred any product, then Generic, then
   the recent brands (from Spoolman's spools), then every other catalog maker, then
   "Browse catalog...". **Favorites ★** opens the catalog picker on its Favorites view
-  (`FilamentCatalogPickerModal::set_seed_vendor()` with
+  (`FilamentCatalogPickerOverlay::set_seed_vendor()` with
   `FilamentCatalogSelector::favorites_vendor()`), and a pick there applies as any catalog
   pick does (`apply_catalog_pick()`). A value the catalog lacks stays in the list,
   selected, so an untouched open rewrites nothing.
@@ -1992,7 +1992,7 @@ place (`rebuild_option_lists()`):
   ends in "Browse catalog...".
 
 Changing the brand drops the product; "Browse catalog..." opens
-`FilamentCatalogPickerModal`, and a pick there sets brand, product, family and variant at
+`FilamentCatalogPickerOverlay`, and a pick there sets brand, product, family and variant at
 once. Re-picking the selected option is a no-op. The pure rules stay statics on the
 class: `selection_from_slot()` (an unknown value kept as its own option),
 `apply_family_change()`, `selected_type()`.
