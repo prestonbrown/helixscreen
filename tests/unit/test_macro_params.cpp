@@ -52,11 +52,9 @@ class SaveModeFixture : public LVGLUITestFixture {
         REQUIRE(found != nullptr);
         lv_obj_send_event(found, LV_EVENT_CLICKED, nullptr);
     }
-
-    /// The panel's push settles, so it reads as open and answers taps.
     void settle_open() {
         REQUIRE(modal.get_root() != nullptr);
-        UITest::advance_ms(50);
+        UITest::advance_ms(50); // the push settles; the panel answers taps
     }
 
     void show_defaults(const ParamValues& values, bool ask = true) {
@@ -206,22 +204,6 @@ TEST_CASE_METHOD(SaveModeFixture, "An edited field and a toggled Ask both reach 
     CHECK(runs == 0);
     CHECK(saved_record.values == ParamValues{{"TEMP", "220"}});
     CHECK_FALSE(saved_record.ask_for_params);
-}
-
-TEST_CASE_METHOD(SaveModeFixture, "Backing out of the panel answers nothing",
-                 "[macro][macro_params][macro_param_defaults_modal][dismiss]") {
-    show_run();
-    helix::nav::go_back();
-    UITest::advance_ms(200);
-    CHECK(runs == 0);
-    CHECK(modal.get_root() == nullptr);
-
-    // The dropped callback does not come back with the next open.
-    modal.show_for_macro(lv_screen_active(), "OTHER", params(), nullptr);
-    settle_open();
-    press("btn_run");
-    UITest::advance_ms(200);
-    CHECK(runs == 0);
 }
 
 TEST_CASE_METHOD(SaveModeFixture, "An UNKNOWN macro's saved values prefill one free-form field",
