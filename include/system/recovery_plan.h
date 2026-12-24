@@ -287,10 +287,9 @@ struct RequestSelection {
 /// What to do with an install request, from @p channel's signed manifest. The pin carries the
 /// app's decision, so the version is not ranked again against what ota_0 holds (a build between
 /// releases reports a version that ranks above the next prerelease); the manifest must verify
-/// and serve exactly the pinned image.
-RequestSelection select_requested(std::string_view manifest,
-                                  const release_signature::Signatures& sigs,
-                                  std::string_view channel,
+/// and serve exactly the pinned image. Takes @p fetched over and frees its signatures before the
+/// parse (ota::select_release()).
+RequestSelection select_requested(ota::FetchedManifest&& fetched, std::string_view channel,
                                   const release_signature::ChannelKeys& keys,
                                   std::string_view board_key, std::uint64_t slot_bytes,
                                   std::string_view image_key, const RequestPin& pin);

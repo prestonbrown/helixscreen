@@ -95,6 +95,20 @@ Selection select_release(std::string_view manifest, const release_signature::Sig
                          std::uint64_t slot_bytes, DowngradePolicy downgrade,
                          std::string_view image_key = "app");
 
+/// A channel's manifest and its two signature files, as fetched.
+struct FetchedManifest {
+    std::string manifest, minisig, pqsig;
+};
+
+/// select_release() for a board short of memory: takes @p fetched over and frees its signatures
+/// (about 30 KB) once they have verified, before the manifest is parsed. The K-Touch's recovery app
+/// has no PSRAM, and a manifest's notes alone need a buffer of twice their size to parse.
+Selection select_release(FetchedManifest&& fetched, std::string_view channel,
+                         const release_signature::ChannelKeys& keys,
+                         std::string_view installed_version, std::string_view board_key,
+                         std::uint64_t slot_bytes, DowngradePolicy downgrade,
+                         std::string_view image_key = "app");
+
 /// `<mirror_base>/<channel>/manifest.json`; its signatures are that plus ".minisig" and
 /// ".pqsig".
 std::string channel_manifest_url(std::string_view mirror_base, std::string_view channel);
