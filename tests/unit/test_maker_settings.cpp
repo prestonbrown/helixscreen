@@ -108,7 +108,13 @@ TEST_CASE("maker settings: the K1 switch believes the machine, not the request",
     CHECK_FALSE(services.apply(false, quiet).empty());
 
     k1.creality("exit 1");
-    CHECK_FALSE(services.apply(true, quiet).empty());
+    const std::string failed = services.apply(true, quiet);
+    CHECK_FALSE(failed.empty());
+    // The servers run, but the script could not save the choice: said, and said differently.
+    k1.creality("exit 3");
+    const std::string unsaved = services.apply(true, quiet);
+    CHECK_FALSE(unsaved.empty());
+    CHECK(unsaved != failed);
 
     CHECK_FALSE(services.refusal(true, true).empty());
     CHECK_FALSE(services.refusal(false, false).empty());

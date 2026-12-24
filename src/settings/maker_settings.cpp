@@ -41,6 +41,8 @@ std::string state_unknown_text() {
 /// Runs scripts/lib/installer/competing_uis.sh#apply_k1_creality_backend, the function the
 /// installer and updates use, with one fixed word: on or off.
 constexpr const char* kCrealityScript = "/scripts/k1-creality-services.sh";
+/// The script's exit code for "the servers followed, but the choice was not saved".
+constexpr int kCrealityExitNotSaved = 3;
 /// The script stops each server with a second's grace and waits a few for one to start.
 constexpr int kCrealityTimeoutSeconds = 30;
 constexpr const char* kCrealityServers[] = {"master-server", "app-server", "web-server"};
@@ -91,11 +93,14 @@ Setting creality_services(const Host& host) {
     s.apply = [host, read = s.read,
                starting = std::string(lv_tr("Starting Creality's services...")),
                stopping = std::string(lv_tr("Stopping Creality's services...")),
+               not_saved = std::string(lv_tr("Changed for now, but the choice could not be "
+                                             "saved and may not last")),
                start_failed = std::string(lv_tr("Creality's services did not start")),
                stop_failed = std::string(lv_tr("Creality's services did not stop"))](
                   bool on, const auto& progress) -> std::string {
         progress(on ? starting : stopping);
         bool ran = true;
+        bool saved = true;
         if (host.simulated) {
             std::this_thread::sleep_for(std::chrono::seconds(2));
             s_simulated_on = on;
@@ -104,8 +109,9 @@ Setting creality_services(const Host& host) {
             const CommandResult result =
                 run_process({"/bin/sh", host.install_root + kCrealityScript, on ? "on" : "off"},
                             kCrealityTimeoutSeconds);
-            ran = result.succeeded();
-            if (!ran) {
+            saved = result.exit_code != kCrealityExitNotSaved;
+            ran = result.succeeded() || !saved;
+            if (!result.succeeded()) {
                 spdlog::error(
                     "[MakerSettings] {} {} failed (exit {}{}): {}", kCrealityScript,
                     on ? "on" : "off", result.exit_code, result.timed_out ? ", timed out" : "",
@@ -113,7 +119,7 @@ Setting creality_services(const Host& host) {
             }
         }
         if (ran && read() == on) {
-            return {};
+            return saved ? std::string() : not_saved;
         }
         return on ? start_failed : stop_failed;
     };

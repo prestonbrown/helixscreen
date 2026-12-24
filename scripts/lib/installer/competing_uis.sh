@@ -607,7 +607,7 @@ install_k1_creality_backend() {
     resolve_k1_creality_backend
     # A failed step is logged inside; the install goes on.
     apply_k1_creality_backend "$K1_CREALITY_BACKEND_ENABLED" \
-        "${K1_CREALITY_BACKEND_ASKED:+save}" || true
+        "$([ -n "${K1_CREALITY_BACKEND_ASKED:-}" ] && echo save || echo resolved)" || true
 }
 
 # Put the Creality backend into the state a choice names, on the running
@@ -619,10 +619,12 @@ install_k1_creality_backend() {
 #   0 = stop the three servers and make the init script non-executable, so
 #       they stay down at the next boot (the script stays for a later 1)
 # Args: $1 = 1 or 0
-#       $2 = "save" to also write the choice to config/helixscreen.env (an
-#            explicit choice); omitted, the file is left as it is
+#       $2 = "save" to also write the choice to config/helixscreen.env: someone
+#            just made it, and unsaved it is lost at the next update.
+#            "resolved" when resolve_k1_creality_backend settled the choice,
+#            which has written what belongs in the file. One is required.
 # Returns 0 when the printer is in the named state. Returns 1, changing
-# nothing, for any $1 but 0 or 1 (an empty one too) and for a printer that is
+# nothing, for any other $1 or $2 (a missing one too) and for a printer that is
 # not a stock or Helper Script K1: the caller sets K1_FIRMWARE from its
 # platform detection, and other printers (a K2 has a web-server of its own)
 # are never touched. Returns 1 after a step that failed, with the reason logged.
@@ -632,6 +634,13 @@ apply_k1_creality_backend() {
         0|1) ;;
         *)
             log_warn "Creality backend: '$choice' is not 0 or 1; nothing changed"
+            return 1
+            ;;
+    esac
+    case "${2:-}" in
+        save|resolved) ;;
+        *)
+            log_warn "Creality backend: say save or resolved; nothing changed"
             return 1
             ;;
     esac

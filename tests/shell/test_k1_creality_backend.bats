@@ -209,6 +209,10 @@ EOF
     local env="$INSTALL_DIR/config/helixscreen.env" servers="$BATS_TEST_TMPDIR/servers.log"
     sed "s|/usr/sbin:/usr/bin:/sbin:/bin:||" "$WORKTREE_ROOT/scripts/k1-creality-services.sh" > "$script"
     cp "$WORKTREE_ROOT/scripts/lib/installer/common.sh" "$BATS_TEST_TMPDIR/competing_uis.sh" "$INSTALL_DIR/scripts/"
+    # Platform detection reads the host; what it answers is the case's to say.
+    printf 'detect_platform() { echo "$PRINTER"; }\ndetect_k1_firmware() { echo stock_klipper; }\n' \
+        > "$INSTALL_DIR/scripts/platform.sh"
+    export PRINTER=k1
     mock_command_script "sleep" "exec /bin/sleep 0.1"
 
     # A launch in the log is a server running; no process has this PID.
@@ -230,6 +234,16 @@ EOF
     [ "$status" -ne 0 ] || fail "no server running reported as on"
     run sh "$script" "on; off"
     [ "$status" -eq 2 ]
+
+    # Followed, but nowhere to keep the choice.
+    printf 'K1_CREALITY_BACKEND_ENABLED=1\n' > "$env"
+    TMP_DIR="$BATS_TEST_TMPDIR/no-such-dir" run sh "$script" off
+    [ "$status" -eq 3 ] || fail "unsaved choice: $status $output"
+
+    # Another printer: a K2 has a web-server of its own.
+    chmod +x "$dest"
+    PRINTER=k2 run sh "$script" off
+    [ "$status" -ne 0 ] && [ -x "$dest" ] || fail "acted on a printer that is no K1"
 }
 
 # An update runs the same install step again. What the user did to the script
@@ -283,21 +297,23 @@ EOF
     : > "$kills"
     chmod +x "$dest"
     for bad in "" 2 on; do
-        run apply_k1_creality_backend "$bad"
+        run apply_k1_creality_backend "$bad" save
         [ "$status" -ne 0 ] || fail "'$bad' accepted"
     done
+    run apply_k1_creality_backend 0 # a caller that forgot to say save
+    [ "$status" -ne 0 ] || fail "no save accepted"
     K1_FIRMWARE=simple_af
-    run apply_k1_creality_backend 0
+    run apply_k1_creality_backend 0 save
     [ "$status" -ne 0 ]
     K1_FIRMWARE=""
-    run apply_k1_creality_backend 0
+    run apply_k1_creality_backend 0 save
     [ "$status" -ne 0 ]
     [ ! -s "$kills" ] && [ -x "$dest" ] || fail "a refused call changed something"
     K1_FIRMWARE=stock_klipper
 
     # A failed step is reported: a payload without the init script.
     rm -f "$INSTALL_DIR/config/creality-backend.init"
-    run apply_k1_creality_backend 1
+    run apply_k1_creality_backend 1 resolved
     [ "$status" -ne 0 ]
 }
 

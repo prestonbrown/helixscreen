@@ -1049,6 +1049,7 @@ translations:
   : 'Изменяет настройки принтера через Moonraker, включая загрузку, перезапись и удаление файлов в папке конфигурации принтера.'
   Change the name or the linked spool in Spoolman.: "Меняйте название или привязанную катушку в Spoolman."
   Change tool: Сменить инструмент
+  Changed for now, but the choice could not be saved and may not last: 'Пока изменено, но выбор не удалось сохранить, и он может не сохраниться'
   Changes apply immediately. Adjust during print for tuning.: Изменения применяются немедленно. Корректируйте во время печати.
   Changes are temporary and reset on printer reboot: Изменения временные и сбрасываются при перезагрузке принтера
   Changes printer.cfg and restarts Klipper first: Сначала изменяет printer.cfg и перезапускает Klipper

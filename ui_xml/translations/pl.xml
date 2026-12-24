@@ -1064,6 +1064,7 @@
   <translation tag="Change printer settings through Moonraker, including uploading, rewriting and deleting files in the printer&apos;s config folder." pl="Zmieniaj ustawienia drukarki przez Moonraker, w tym wysyłanie, nadpisywanie i usuwanie plików w folderze konfiguracji."/>
   <translation tag="Change the name or the linked spool in Spoolman." pl="Zmień nazwę lub powiązaną szpulę w Spoolman."/>
   <translation tag="Change tool" pl="Zmień narzędzie"/>
+  <translation tag="Changed for now, but the choice could not be saved and may not last" pl="Na razie zmieniono, ale nie udało się zapisać wyboru i może się nie utrzymać"/>
   <translation tag="Changes apply immediately. Adjust during print for tuning." pl="Zmiany działają od razu. Dostrajaj w trakcie druku."/>
   <translation tag="Changes are temporary and reset on printer reboot" pl="Zmiany są tymczasowe i znikają po restarcie drukarki"/>
   <translation tag="Changes printer.cfg and restarts Klipper first" pl="Najpierw zmienia printer.cfg i restartuje Klippera"/>

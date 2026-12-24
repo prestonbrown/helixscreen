@@ -1049,6 +1049,7 @@ translations:
   : '通过Moonraker更改打印机设置，包括上传、改写和删除打印机配置文件夹中的文件。'
   Change the name or the linked spool in Spoolman.: "请在 Spoolman 中更改名称或关联的料盘。"
   Change tool: 切换工具
+  Changed for now, but the choice could not be saved and may not last: '暂时已更改，但无法保存该选择，可能不会保留'
   Changes apply immediately. Adjust during print for tuning.: 更改立即生效。可在打印时调整进行调优。
   Changes are temporary and reset on printer reboot: 更改是临时的，打印机重启后会重置
   Changes printer.cfg and restarts Klipper first: 先修改 printer.cfg 并重启 Klipper

@@ -1049,6 +1049,7 @@ translations:
   : Printerinstellingen wijzigen via Moonraker, inclusief bestanden uploaden, herschrijven en verwijderen in de configmap van de printer.
   Change the name or the linked spool in Spoolman.: Wijzig de naam of de gekoppelde spoel in Spoolman.
   Change tool: Tool wisselen
+  Changed for now, but the choice could not be saved and may not last: 'Voorlopig gewijzigd, maar de keuze kon niet worden opgeslagen en blijft mogelijk niet behouden'
   Changes apply immediately. Adjust during print for tuning.: Wijzigingen gelden direct. Pas aan tijdens het printen om af te stellen.
   Changes are temporary and reset on printer reboot: Wijzigingen zijn tijdelijk en worden gereset bij herstart van de printer
   Changes printer.cfg and restarts Klipper first: Wijzigt printer.cfg en herstart eerst Klipper

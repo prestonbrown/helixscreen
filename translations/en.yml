@@ -1054,6 +1054,7 @@ translations:
   : Change printer settings through Moonraker, including uploading, rewriting and deleting files in the printer's config folder.
   Change the name or the linked spool in Spoolman.: Change the name or the linked spool in Spoolman.
   Change tool: Change tool
+  Changed for now, but the choice could not be saved and may not last: Changed for now, but the choice could not be saved and may not last
   Changes apply immediately. Adjust during print for tuning.: Changes apply immediately. Adjust during print for tuning.
   Changes are temporary and reset on printer reboot: Changes are temporary and reset on printer reboot
   Changes printer.cfg and restarts Klipper first: Changes printer.cfg and restarts Klipper first

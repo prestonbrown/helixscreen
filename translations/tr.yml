@@ -1044,6 +1044,7 @@ translations:
   : "Yazıcının yapılandırma klasöründeki dosyaları yükleme, yeniden yazma ve silme dâhil ayarları Moonraker üzerinden değiştirin."
   "Change the name or the linked spool in Spoolman.": "Spoolman'da adı veya bağlı makarayı değiştirin."
   "Change tool": "Kafayı değiştir"
+  Changed for now, but the choice could not be saved and may not last: 'Şimdilik değiştirildi, ancak seçim kaydedilemedi ve kalıcı olmayabilir'
   "Changes apply immediately. Adjust during print for tuning.": "Değişiklikler hemen uygulanır. İnce ayar için baskı sırasında düzenleyebilirsiniz."
   "Changes are temporary and reset on printer reboot": "Değişiklikler geçicidir; yazıcı yeniden açılınca sıfırlanır"
   "Changes printer.cfg and restarts Klipper first": "printer.cfg dosyasını değiştirir ve önce Klipper'ı yeniden başlatır"

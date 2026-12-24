@@ -1049,6 +1049,7 @@ translations:
   : 'Altera configurações da impressora através do Moonraker, incluindo enviar, reescrever e excluir arquivos na pasta de configuração da impressora.'
   Change the name or the linked spool in Spoolman.: "Altere o nome ou o carretel vinculado no Spoolman."
   Change tool: Trocar ferramenta
+  Changed for now, but the choice could not be saved and may not last: 'Alterado por enquanto, mas a escolha não pôde ser salva e pode não durar'
   Changes apply immediately. Adjust during print for tuning.: Alterações aplicadas imediatamente. Ajuste durante a impressão para calibrar.
   Changes are temporary and reset on printer reboot: Alterações são temporárias e resetam ao reiniciar a impressora
   Changes printer.cfg and restarts Klipper first: Primeiro altera o printer.cfg e reinicia o Klipper

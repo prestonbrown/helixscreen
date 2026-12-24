@@ -1053,6 +1053,7 @@ translations:
   : Zmieniaj ustawienia drukarki przez Moonraker, w tym wysyłanie, nadpisywanie i usuwanie plików w folderze konfiguracji.
   Change the name or the linked spool in Spoolman.: Zmień nazwę lub powiązaną szpulę w Spoolman.
   Change tool: Zmień narzędzie
+  Changed for now, but the choice could not be saved and may not last: 'Na razie zmieniono, ale nie udało się zapisać wyboru i może się nie utrzymać'
   Changes apply immediately. Adjust during print for tuning.: Zmiany działają od razu. Dostrajaj w trakcie druku.
   Changes are temporary and reset on printer reboot: Zmiany są tymczasowe i znikają po restarcie drukarki
   Changes printer.cfg and restarts Klipper first: Najpierw zmienia printer.cfg i restartuje Klippera

@@ -2331,7 +2331,7 @@ K1_SSH_TARGET := $(K1_USER)@$(K1_HOST)
 
 # What Settings > System runs to turn Creality's servers on or off, with the installer
 # modules it sources (src/settings/maker_settings.cpp).
-K1_SERVICE_SCRIPTS := scripts/k1-creality-services.sh scripts/lib/installer/common.sh scripts/lib/installer/competing_uis.sh
+K1_SERVICE_SCRIPTS := scripts/k1-creality-services.sh scripts/lib/installer/common.sh scripts/lib/installer/competing_uis.sh scripts/lib/installer/platform.sh
 define deploy-k1-service-scripts
 	ssh $(K1_SSH_TARGET) "mkdir -p $(K1_DEPLOY_DIR)/scripts"
 	@for f in $(K1_SERVICE_SCRIPTS); do \
