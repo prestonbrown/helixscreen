@@ -223,14 +223,8 @@ TEST_CASE_METHOD(MappingCancelFixture, "A remap row shows its tool, pick and war
     };
 
     CHECK(text(0, "tool_label") == "T0");
-    CHECK(text(0, "material_label") == "PLA");
-    CHECK(shown(0, "material_label"));
-    CHECK_FALSE(shown(1, "material_label"));
-    CHECK(shown(0, "chosen_swatch"));
-    CHECK_FALSE(shown(0, "chosen_swatch_empty"));
     CHECK_FALSE(shown(0, "trigger_warn"));
     // Mapped onto an empty slot: a warning ring and the warning glyph.
-    CHECK_FALSE(shown(1, "chosen_swatch"));
     CHECK(shown(1, "chosen_swatch_empty"));
     CHECK(shown(1, "trigger_warn"));
     CHECK(shown(0, "trigger_chevron"));

@@ -2137,6 +2137,10 @@ void set_active(PanelId panel_id) {
     NavigationManager::instance().set_active(panel_id);
 }
 
+void set_setup_screen(lv_obj_t* setup_screen) {
+    NavigationManager::instance().set_setup_screen(setup_screen);
+}
+
 void shutdown() {
     NavigationManager::instance().shutdown();
 }

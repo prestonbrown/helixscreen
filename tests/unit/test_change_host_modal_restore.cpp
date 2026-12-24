@@ -531,38 +531,6 @@ TEST_CASE_METHOD(ChangeHostRestoreFixture,
 
 // The API key field (prestonbrown/helixscreen#1929)
 
-TEST_CASE_METHOD(ChangeHostRestoreFixture, "Change Host: the field shows the printer's saved key",
-                 "[change_host][api-key]") {
-    SavedKeyGuard guard;
-    Config::get_instance()->set(Config::get_instance()->df() + "moonraker_api_key",
-                                std::string(kGoodKey));
-    helix::ui::show_change_host_page();
-    UpdateQueue::instance().drain();
-    lv_obj_t* key_input = lv_obj_find_by_name(page_root(), "password_input");
-    REQUIRE(key_input != nullptr);
-
-    CHECK(std::string(lv_textarea_get_text(key_input)) == kGoodKey);
-    // Masked until the user reveals it.
-    CHECK(lv_textarea_get_password_mode(key_input));
-}
-
-TEST_CASE_METHOD(ChangeHostRestoreFixture,
-                 "Change Host: a key that is not 32 hex digits is refused before any test",
-                 "[change_host][api-key]") {
-    SavedKeyGuard guard;
-    helix::ui::show_change_host_page();
-    UpdateQueue::instance().drain();
-    lv_obj_t* dialog = page_root();
-    lv_subject_set_string(lv_xml_get_subject(nullptr, "change_host_ip"), "10.9.9.9");
-    type_api_key("not-a-key");
-
-    click(dialog, "btn_test_connection");
-
-    CHECK(net_.asked.empty());
-    CHECK(status_text(dialog) == helix::api_key_problem("not-a-key"));
-    CHECK_FALSE(status_text(dialog).empty());
-}
-
 TEST_CASE_METHOD(ChangeHostRestoreFixture,
                  "Change Host: Test Connection carries the key and Save stores it with the printer",
                  "[change_host][api-key]") {

@@ -350,7 +350,6 @@
 -   ui_xml/history_detail_overlay.xml
 -   ui_xml/history_list_panel.xml
 -   ui_xml/history_list_row.xml
--   ui_xml/home_layout_picker_overlay.xml
 -   ui_xml/home_panel.xml
 # A shell on the host: nothing here commands the printer through Klipper.
 -   ui_xml/host_terminal_panel.xml
@@ -429,7 +428,6 @@
 -   ui_xml/retraction_settings_overlay.xml
 -   ui_xml/runout_guidance_modal.xml
 -   ui_xml/runout_other_head_modal.xml
--   ui_xml/screws_tilt_share_overlay.xml
 -   ui_xml/security_settings_overlay.xml
 -   ui_xml/sensor_row.xml
 -   ui_xml/sensors_overlay.xml
