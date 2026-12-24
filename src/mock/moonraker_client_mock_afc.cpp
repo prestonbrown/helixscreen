@@ -851,6 +851,15 @@ const char* mock_turtleneck_state() {
     return "Trailing";
 }
 
+/// Units whose lanes AFC gives no prep switch, and whose empty lane the mock lets a feed
+/// carry to the load sensor (the ACE units judge presence at their slot, not by a feed).
+bool no_prep_switch_type(const std::string& type) {
+    return type == "HTLF" || type == "Claymore" || type == "OpenAMS";
+}
+
+/// How far a strand fed into an empty lane travels before its load sensor reads it.
+constexpr double kFeedToLoadSensorMm = 150.0;
+
 /// Whether a unit of @p type is an ACE, which AFC_ACE.py drives.
 bool ace_type(const std::string& type) {
     return type == "ACE" || type == "ACE2";
@@ -1540,7 +1549,15 @@ MoonrakerClientMock::Impl::AfcRig::gcode_afc_rig(const std::string& gcode) {
         }
         {
             std::lock_guard<std::mutex> lock(afc_mutex_);
-            if (*distance > 0.0f) {
+            AfcLane& moved = afc_lanes_[static_cast<size_t>(lane)];
+            if (!moved.present &&
+                no_prep_switch_type(afc_units_[static_cast<size_t>(moved.unit)].type)) {
+                // A strand inserted by hand in an empty lane with no prep switch: the lane's
+                // drive carries it to the load sensor, and back off it on a retract.
+                moved.fed_mm = std::max(0.0, moved.fed_mm + *distance);
+                moved.present = moved.fed_mm >= kFeedToLoadSensorMm;
+                moved.staged = true;
+            } else if (*distance > 0.0f) {
                 afc_hub_strand_ = true;
                 afc_hub_strand_lane_ = lane;
             } else if (lane == afc_hub_strand_lane_) {

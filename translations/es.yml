@@ -530,6 +530,7 @@ translations:
   Another extruder found. Is it a tool?: 'Se encontró otro extrusor. ¿Es una herramienta?'
   Another filament is already in the toolhead, so the Box will not feed {}.: Ya hay otro filamento en el cabezal, así que la Caja no alimentará {}.
   Another filament operation is heating the nozzle.: "Otra operación de filamento está calentando la boquilla."
+  Another lane is loaded. Feed in steps of 20 mm or less.: "Hay otro carril cargado. Avanza en pasos de 20 mm o menos."
   Another print is in progress.: 'Hay otra impresión en curso.'
   Another tool was selected.: 'Se seleccionó otra herramienta.'
   Another toolhead is active: 'Otro cabezal está activo'
@@ -1474,6 +1475,8 @@ translations:
   "Load and unload": "Cargar y descargar"
   ? Load or unload in shorter steps, or raise max_extrude_only_distance in the extruder section. Check that the slicer and the start G-code agree on relative or absolute extrusion.
   : Carga o descarga en pasos más cortos, o sube max_extrude_only_distance en la sección del extrusor. Comprueba que el laminador y el G-code de inicio coincidan en extrusión relativa o absoluta.
+  'Load sensor: clear': "Sensor de carga: libre"
+  'Load sensor: filament': "Sensor de carga: filamento"
   Load stopped: Carga detenida
   "Load, unload, purge, and extrude filament": "Cargar, descargar, purgar y extruir filamento"
   Load {}: 'Cargar {}'
@@ -1870,6 +1873,7 @@ translations:
   Emergency stop pressed: Parada de emergencia pulsada
   Empty: Vacío
   Empty slots disable the associated functionality: Las ranuras vacías desactivan la funcionalidad asociada
+  'Empty: feed filament to load': "Vacío: avanza el filamento para cargar"
   'Empty: insert filament to load': 'Vacío: inserta filamento para cargar'
   Enable: Activar
   Enable Brush Wipe: 'Activar limpieza con cepillo'
@@ -2211,6 +2215,7 @@ translations:
   'Features: ': 'Características: '
   Feed: 'Avanzar'
   Feed Assist: 'Asistencia de alimentación'
+  Feed Filament: "Avanzar filamento"
   Feed assist and bypass macros: 'Asistencia de avance y macros de bypass'
   Feed assist and debug tools: Asistencia de avance y herramientas de depuración
   Feed failed: Falló la alimentación
@@ -4534,6 +4539,7 @@ translations:
   Push the cleaning filament into the extruder until it stops, then tap Extrude.: "Empuje el filamento de limpieza en el extrusor hasta el tope y pulse Extruir."
   Push the filament into the extruder until it stops. It is gripped automatically, or tap Extrude.: "Empuja el filamento dentro del extrusor hasta que se detenga. Se sujeta automáticamente, o pulsa Extruir."
   Push the filament into the head until the extruder grabs it, then try again.: 'Empuja el filamento en el cabezal hasta que el extrusor lo agarre e inténtalo de nuevo.'
+  Push the filament into the lane, then feed until the load sensor reads it.: "Empuja el filamento dentro del carril y avanza hasta que el sensor de carga lo detecte."
   ? Push the filament into {} until the feeder grabs it, cut its end clean and check that the slot's sensor is not stuck, then try again.
   : Empuja el filamento en {} hasta que el alimentador lo agarre, corta su extremo limpio y comprueba que el sensor de la ranura no esté atascado, e inténtalo de nuevo.
   'Put it in:': 'Ponerla en:'
@@ -5762,6 +5768,7 @@ translations:
   That turn didn't register yet. Tighten {0} one more full turn.: "Ese giro aún no se notó. Tensa {0} una vuelta completa más."
   That was a big change. Measure again to check it.: 'Ha sido un cambio grande. Mide de nuevo para comprobarlo.'
   That was a big change. Run it again to check it.: 'Ha sido un cambio grande. Repítelo para comprobarlo.'
+  That would pass the 600 mm feed limit. Retract, or use a shorter step.: "Eso superaría el límite de avance de 600 mm. Retrae o usa un paso más corto."
   The ACE pushes the loaded filament along with the extruder. The driver turns Feed Assist on after a load: "El ACE empuja el filamento cargado junto con el extrusor. El controlador activa la asistencia de alimentación tras una carga"
   The ACE state can't be read.: "No se puede leer el estado del ACE."
   ? 'The BLTouch pin did not report the state the firmware expected: a bent or stuck pin, a self-test fault (blinking red), loose wiring, or a clone that needs its touch-mode options.'
@@ -6001,6 +6008,7 @@ translations:
   : 'La celda de carga leyó {1} g en la cama: la boquilla golpeó la impresión o una pieza se soltó. Durante una impresión, el firmware detiene la impresora.'
   The load cell would not zero: La celda de carga no se puso a cero
   The load failed without a more specific reason.: 'La carga falló sin un motivo más concreto.'
+  The load sensor reads the filament. Load it, or retract to back it out.: "El sensor de carga detecta el filamento. Cárgalo o retráelo para sacarlo."
   The loaded slot is not known yet: "La ranura cargada aún no se conoce"
   ? The loaded spool is {}, but this file was sliced for {}. Filled filament runs at a lower flow rate and needs a hardened nozzle.
   : La bobina cargada es {}, pero este archivo se laminó para {}. El filamento con relleno funciona con un caudal menor y necesita una boquilla endurecida.

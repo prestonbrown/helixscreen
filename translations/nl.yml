@@ -530,6 +530,7 @@ translations:
   Another extruder found. Is it a tool?: Nog een extruder gevonden. Is het een tool?
   Another filament is already in the toolhead, so the Box will not feed {}.: Er zit al een ander filament in de printkop, dus de Box voert {} niet toe.
   Another filament operation is heating the nozzle.: Een andere filamentbewerking verwarmt de nozzle.
+  Another lane is loaded. Feed in steps of 20 mm or less.: "Een andere baan is geladen. Voer in stappen van maximaal 20 mm in."
   Another print is in progress.: Er loopt al een andere print.
   Another tool was selected.: 'Er is een andere tool gekozen.'
   Another toolhead is active: Een andere printkop is actief
@@ -1472,6 +1473,8 @@ translations:
   Load and unload: Laden en ontladen
   ? Load or unload in shorter steps, or raise max_extrude_only_distance in the extruder section. Check that the slicer and the start G-code agree on relative or absolute extrusion.
   : Laad of ontlaad in kortere stappen, of verhoog max_extrude_only_distance in de extrudersectie. Controleer dat slicer en start-G-code het eens zijn over relatieve of absolute extrusie.
+  'Load sensor: clear': "Laadsensor: vrij"
+  'Load sensor: filament': "Laadsensor: filament"
   Load stopped: Laden gestopt
   Load, unload, purge, and extrude filament: Filament laden, ontladen, purgen en extruderen
   Load {}: '{} laden'
@@ -1864,6 +1867,7 @@ translations:
   Emergency stop pressed: Noodstop ingedrukt
   Empty: Leeg
   Empty slots disable the associated functionality: Lege slots schakelen de bijbehorende functie uit
+  'Empty: feed filament to load': "Leeg: voer filament in om te laden"
   'Empty: insert filament to load': 'Leeg: voer filament in om te laden'
   Enable: Inschakelen
   Enable Brush Wipe: Borstelreiniging inschakelen
@@ -2219,6 +2223,7 @@ translations:
   'Features: ': 'Functies: '
   Feed: Invoeren
   Feed Assist: Invoerhulp
+  Feed Filament: "Filament invoeren"
   Feed assist and bypass macros: Invoerhulp- en bypassmacro's
   Feed assist and debug tools: Invoerhulp en debugtools
   Feed failed: Invoeren mislukt
@@ -4623,6 +4628,7 @@ translations:
   Push the cleaning filament into the extruder until it stops, then tap Extrude.: Duw het reinigingsfilament in de extruder tot het niet verder kan en tik dan op Extruderen.
   Push the filament into the extruder until it stops. It is gripped automatically, or tap Extrude.: Duw het filament in de extruder tot het niet verder kan. Het wordt automatisch gepakt, of tik op Extruderen.
   Push the filament into the head until the extruder grabs it, then try again.: Duw het filament in de printkop tot de extruder het pakt en probeer het opnieuw.
+  Push the filament into the lane, then feed until the load sensor reads it.: "Duw het filament in de baan en voer in tot de laadsensor het detecteert."
   ? Push the filament into {} until the feeder grabs it, cut its end clean and check that the slot's sensor is not stuck, then try again.
   : Duw het filament in {} tot de toevoer het pakt, knip het uiteinde recht af, controleer dat de sensor van het slot niet vastzit en probeer het opnieuw.
   'Put it in:': 'Plaatsen in:'
@@ -5858,6 +5864,7 @@ translations:
   That turn didn't register yet. Tighten {0} one more full turn.: Die draai is nog niet geregistreerd. Draai {0} nog een volle slag strakker.
   That was a big change. Measure again to check it.: 'Dat was een grote wijziging. Meet opnieuw om het te controleren.'
   That was a big change. Run it again to check it.: 'Dat was een grote wijziging. Doe het opnieuw om het te controleren.'
+  That would pass the 600 mm feed limit. Retract, or use a shorter step.: "Dat zou de invoerlimiet van 600 mm overschrijden. Retract of kies een kortere stap."
   The ACE pushes the loaded filament along with the extruder. The driver turns Feed Assist on after a load: De ACE duwt het geladen filament mee met de extruder. De driver zet Invoerhulp aan na het laden
   The ACE state can't be read.: De ACE-status kan niet worden gelezen.
   ? 'The BLTouch pin did not report the state the firmware expected: a bent or stuck pin, a self-test fault (blinking red), loose wiring, or a clone that needs its touch-mode options.'
@@ -6096,6 +6103,7 @@ translations:
   : 'De weegcel mat {1} g op het bed: de nozzle raakte de print of een onderdeel is losgekomen. Tijdens een print stopt de firmware de printer.'
   The load cell would not zero: De weegcel kon niet op nul worden gezet
   The load failed without a more specific reason.: Het laden is mislukt zonder nadere oorzaak.
+  The load sensor reads the filament. Load it, or retract to back it out.: "De laadsensor detecteert het filament. Laad het of retract het om het eruit te halen."
   The loaded slot is not known yet: Het geladen slot is nog niet bekend
   ? The loaded spool is {}, but this file was sliced for {}. Filled filament runs at a lower flow rate and needs a hardened nozzle.
   : De geladen spoel is {}, maar dit bestand is gesliced voor {}. Gevuld filament loopt op een lagere flowrate en heeft een geharde nozzle nodig.

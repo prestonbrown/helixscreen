@@ -542,6 +542,7 @@
   <translation tag="Another extruder found. Is it a tool?" ru="Найден ещё один экструдер. Это инструмент?"/>
   <translation tag="Another filament is already in the toolhead, so the Box will not feed {}." ru="В печатающей головке уже есть другой филамент, поэтому Бокс не будет подавать {}."/>
   <translation tag="Another filament operation is heating the nozzle." ru="Другая операция с филаментом нагревает сопло."/>
+  <translation tag="Another lane is loaded. Feed in steps of 20 mm or less." ru="Загружен другой канал. Подавайте шагами не более 20 мм."/>
   <translation tag="Another print is in progress." ru="Идёт другая печать."/>
   <translation tag="Another tool was selected." ru="Выбран другой инструмент."/>
   <translation tag="Another toolhead is active" ru="Активна другая печатающая головка"/>
@@ -1819,6 +1820,7 @@
   <translation tag="Emergency stop pressed" ru="Нажата аварийная остановка"/>
   <translation tag="Empty" ru="Пусто"/>
   <translation tag="Empty slots disable the associated functionality" ru="Пустые слоты отключают связанный функционал"/>
+  <translation tag="Empty: feed filament to load" ru="Пусто: подайте филамент для загрузки"/>
   <translation tag="Empty: insert filament to load" ru="Пусто: вставьте филамент для загрузки"/>
   <translation tag="Enable" ru="Включить"/>
   <translation tag="Enable Brush Wipe" ru="Включить очистку щёткой"/>
@@ -2157,6 +2159,7 @@
   <translation tag="Features: " ru="Функции: "/>
   <translation tag="Feed" ru="Подать"/>
   <translation tag="Feed Assist" ru="Помощь подачи"/>
+  <translation tag="Feed Filament" ru="Подать филамент"/>
   <translation tag="Feed assist and bypass macros" ru="Помощь подачи и макросы обхода"/>
   <translation tag="Feed assist and debug tools" ru="Помощь подачи и инструменты отладки"/>
   <translation tag="Feed failed" ru="Не удалась подача"/>
@@ -3179,6 +3182,8 @@
   <translation tag="Load not sent: the printer reported an error while it waited" ru="Загрузка не отправлена: принтер сообщил об ошибке во время ожидания"/>
   <translation tag="Load or unload filament." ru="Загружайте или выгружайте филамент."/>
   <translation tag="Load or unload in shorter steps, or raise max_extrude_only_distance in the extruder section. Check that the slicer and the start G-code agree on relative or absolute extrusion." ru="Загружайте или выгружайте более короткими шагами или увеличьте max_extrude_only_distance в секции экструдера. Убедитесь, что слайсер и стартовый G-code согласованы по относительной или абсолютной экструзии."/>
+  <translation tag="Load sensor: clear" ru="Датчик загрузки: свободно"/>
+  <translation tag="Load sensor: filament" ru="Датчик загрузки: филамент"/>
   <translation tag="Load stopped" ru="Загрузка остановлена"/>
   <translation tag="Load the head again. If it fails again, unload it, cut the filament end square and load it once more." ru="Снова загрузите головку. Если снова не удастся, выгрузите её, ровно обрежьте конец филамента и загрузите ещё раз."/>
   <translation tag="Load the lane to the nozzle" ru="Загрузить канал до сопла"/>
@@ -4466,6 +4471,7 @@
   <translation tag="Push the cleaning filament into the extruder until it stops, then tap Extrude." ru="Вставьте чистящий филамент в экструдер до упора и нажмите Экструзия."/>
   <translation tag="Push the filament into the extruder until it stops. It is gripped automatically, or tap Extrude." ru="Вставьте филамент в экструдер до упора. Он будет захвачен автоматически, или нажмите «Экструзия»."/>
   <translation tag="Push the filament into the head until the extruder grabs it, then try again." ru="Вставьте филамент в головку до захвата экструдером, затем попробуйте снова."/>
+  <translation tag="Push the filament into the lane, then feed until the load sensor reads it." ru="Вставьте филамент в канал и подавайте, пока датчик загрузки его не обнаружит."/>
   <translation tag="Push the filament into {} until the feeder grabs it, cut its end clean and check that the slot&apos;s sensor is not stuck, then try again." ru="Протолкните филамент в {}, пока фидер его не захватит, ровно обрежьте его конец и убедитесь, что датчик слота не залип, затем попробуйте снова."/>
   <translation tag="Put it in:" ru="Поставить в:"/>
   <translation tag="Put the build plate back on the bed." ru="Установите печатную пластину обратно на стол."/>
@@ -5681,6 +5687,7 @@
   <translation tag="That turn didn&apos;t register yet. Tighten {0} one more full turn." ru="Этот поворот ещё не отразился. Натяните {0} ещё на один полный оборот."/>
   <translation tag="That was a big change. Measure again to check it." ru="Это большое изменение. Измерьте снова для проверки."/>
   <translation tag="That was a big change. Run it again to check it." ru="Это большое изменение. Повторите для проверки."/>
+  <translation tag="That would pass the 600 mm feed limit. Retract, or use a shorter step." ru="Это превысит лимит подачи 600 мм. Выполните ретракцию или выберите шаг короче."/>
   <translation tag="The ACE pushes the loaded filament along with the extruder. The driver turns Feed Assist on after a load" ru="ACE проталкивает загруженный филамент вместе с экструдером. Драйвер включает помощь подачи после загрузки"/>
   <translation tag="The ACE state can&apos;t be read." ru="Не удаётся прочитать состояние ACE."/>
   <translation tag="The BLTouch pin did not report the state the firmware expected: a bent or stuck pin, a self-test fault (blinking red), loose wiring, or a clone that needs its touch-mode options." ru="Щуп BLTouch не сообщил состояние, которого ожидала прошивка: щуп погнут или залип, ошибка самопроверки (мигает красным), ослаблена проводка или клону нужны параметры режима касания."/>
@@ -5897,6 +5904,7 @@
   <translation tag="The load cell read {1} g on the bed: the nozzle hit the print or a part came loose. During a print the firmware stops the printer." ru="Тензодатчик показал {1} г на столе: сопло ударилось о модель или деталь отвалилась. Во время печати прошивка останавливает принтер."/>
   <translation tag="The load cell would not zero" ru="Тензодатчик не обнуляется"/>
   <translation tag="The load failed without a more specific reason." ru="Загрузка не удалась без более точной причины."/>
+  <translation tag="The load sensor reads the filament. Load it, or retract to back it out." ru="Датчик загрузки обнаружил филамент. Загрузите его или выполните ретракцию, чтобы извлечь."/>
   <translation tag="The loaded slot is not known yet" ru="Загруженный слот пока неизвестен"/>
   <translation tag="The loaded spool is {}, but this file was sliced for {}. Filled filament runs at a lower flow rate and needs a hardened nozzle." ru="Загружена катушка {}, но файл нарезан для {}. Филамент с наполнителем печатается с меньшим потоком и требует закалённого сопла."/>
   <translation tag="The lowest strip you can pick: the one before you backed off." ru="Самая низкая полоска, которую можно выбрать: та, что перед подъёмом."/>

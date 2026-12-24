@@ -497,6 +497,7 @@
   <translation tag="Another extruder found. Is it a tool?" ko="다른 익스트루더가 감지되었습니다. 툴헤드인가요?"/>
   <translation tag="Another filament is already in the toolhead, so the Box will not feed {}." ko="다른 필라멘트가 이미 툴헤드에 있어 Box가 {}을(를) 공급하지 않습니다."/>
   <translation tag="Another filament operation is heating the nozzle." ko="다른 필라멘트 작업에서 노즐을 가열하고 있습니다."/>
+  <translation tag="Another lane is loaded. Feed in steps of 20 mm or less." ko="다른 레인이 로드되어 있습니다. 20 mm 이하 단계로 공급하세요."/>
   <translation tag="Another print is in progress." ko="다른 출력이 진행 중입니다."/>
   <translation tag="Another tool was selected." ko="다른 툴이 선택되었습니다."/>
   <translation tag="Another toolhead is active" ko="다른 툴헤드가 활성화되어 있습니다"/>
@@ -1762,6 +1763,7 @@
   <translation tag="Emergency stop pressed" ko="비상 정지 눌림"/>
   <translation tag="Empty" ko="비어 있음"/>
   <translation tag="Empty slots disable the associated functionality" ko="빈 슬롯은 해당 기능을 비활성화합니다"/>
+  <translation tag="Empty: feed filament to load" ko="비어 있음: 로드하려면 필라멘트를 공급하세요"/>
   <translation tag="Empty: insert filament to load" ko="비어 있음: 로드하려면 필라멘트를 넣으세요"/>
   <translation tag="Enable" ko="활성화"/>
   <translation tag="Enable Brush Wipe" ko="브러시 닦기 활성화"/>
@@ -2100,6 +2102,7 @@
   <translation tag="Features: " ko="기능: "/>
   <translation tag="Feed" ko="공급"/>
   <translation tag="Feed Assist" ko="공급 보조"/>
+  <translation tag="Feed Filament" ko="필라멘트 공급"/>
   <translation tag="Feed assist and bypass macros" ko="공급 보조 및 바이패스 매크로"/>
   <translation tag="Feed assist and debug tools" ko="공급 보조 및 디버그 도구"/>
   <translation tag="Feed failed" ko="공급 실패"/>
@@ -3119,6 +3122,8 @@
   <translation tag="Load not sent: the printer reported an error while it waited" ko="로드 명령 전송 안 됨: 대기 중 프린터에서 오류가 보고되었습니다"/>
   <translation tag="Load or unload filament." ko="필라멘트를 로드하거나 언로드합니다."/>
   <translation tag="Load or unload in shorter steps, or raise max_extrude_only_distance in the extruder section. Check that the slicer and the start G-code agree on relative or absolute extrusion." ko="더 짧은 단위로 로드 또는 언로드하거나 extruder 섹션의 max_extrude_only_distance 값을 높이세요. 슬라이서와 시작 G-code의 상대/절대 압출 설정이 일치하는지 확인하세요."/>
+  <translation tag="Load sensor: clear" ko="로드 센서: 감지 안 됨"/>
+  <translation tag="Load sensor: filament" ko="로드 센서: 필라멘트 감지"/>
   <translation tag="Load stopped" ko="로드 중지됨"/>
   <translation tag="Load the head again. If it fails again, unload it, cut the filament end square and load it once more." ko="헤드를 다시 로드하세요. 계속 실패하면 언로드한 뒤 필라멘트 끝을 직각으로 자르고 다시 로드하세요."/>
   <translation tag="Load the lane to the nozzle" ko="레인에서 노즐까지 필라멘트 로드"/>
@@ -4394,6 +4399,7 @@
   <translation tag="Push the cleaning filament into the extruder until it stops, then tap Extrude." ko="클리닝 필라멘트가 멈출 때까지 익스트루더 안으로 밀어 넣은 후 압출을 누르세요."/>
   <translation tag="Push the filament into the extruder until it stops. It is gripped automatically, or tap Extrude." ko="필라멘트가 멈출 때까지 익스트루더 안으로 밀어 넣으세요. 자동으로 물리거나 압출을 눌러 공급할 수 있습니다."/>
   <translation tag="Push the filament into the head until the extruder grabs it, then try again." ko="익스트루더가 필라멘트를 물릴 때까지 헤드 안으로 밀어 넣은 후 다시 시도하세요."/>
+  <translation tag="Push the filament into the lane, then feed until the load sensor reads it." ko="필라멘트를 레인에 밀어 넣은 다음 로드 센서가 감지할 때까지 공급하세요."/>
   <translation tag="Push the filament into {} until the feeder grabs it, cut its end clean and check that the slot&apos;s sensor is not stuck, then try again." ko="피더가 물릴 때까지 {}에 필라멘트를 밀어 넣고 끝부분을 깔끔하게 자른 뒤 슬롯 센서가 고착되지 않았는지 확인하고 다시 시도하세요."/>
   <translation tag="Put it in:" ko="넣을 위치:"/>
   <translation tag="Put the build plate back on the bed." ko="빌드 플레이트를 베드 위에 다시 올려놓으세요."/>
@@ -5609,6 +5615,7 @@
   <translation tag="That turn didn&apos;t register yet. Tighten {0} one more full turn." ko="조절량이 아직 감지되지 않았습니다. {0}을(를) 한 바퀴 더 조이세요."/>
   <translation tag="That was a big change. Measure again to check it." ko="변화가 큽니다. 다시 측정하여 확인하세요."/>
   <translation tag="That was a big change. Run it again to check it." ko="변화가 큽니다. 다시 실행하여 확인하세요."/>
+  <translation tag="That would pass the 600 mm feed limit. Retract, or use a shorter step." ko="이 단계는 공급 한도 600 mm를 초과합니다. 리트랙트하거나 더 짧은 단계를 선택하세요."/>
   <translation tag="The ACE pushes the loaded filament along with the extruder. The driver turns Feed Assist on after a load" ko="ACE가 익스트루더와 함께 로드된 필라멘트를 밀어줍니다. 로드 완료 후 드라이버가 공급 보조(Feed Assist)를 켭니다"/>
   <translation tag="The ACE state can&apos;t be read." ko="ACE 상태를 읽을 수 없습니다."/>
   <translation tag="The BLTouch pin did not report the state the firmware expected: a bent or stuck pin, a self-test fault (blinking red), loose wiring, or a clone that needs its touch-mode options." ko="BLTouch 핀이 펌웨어에서 예상한 상태를 보고하지 않았습니다. 핀 휨 또는 고착, 자가 진단 오류(빨간색 점멸), 배선 풀림 또는 호환(클론) 제품의 터치 모드 옵션 설정이 필요한지 확인하세요."/>
@@ -5825,6 +5832,7 @@
   <translation tag="The load cell read {1} g on the bed: the nozzle hit the print or a part came loose. During a print the firmware stops the printer." ko="베드 로드셀에서 {1} g이 측정되었습니다: 노즐이 출력물과 충돌했거나 파트가 떨어졌습니다. 출력 중에는 펌웨어가 프린터를 정지시킵니다."/>
   <translation tag="The load cell would not zero" ko="로드셀 영점 조정이 완료되지 않았습니다"/>
   <translation tag="The load failed without a more specific reason." ko="상세 사유 없이 로드에 실패했습니다."/>
+  <translation tag="The load sensor reads the filament. Load it, or retract to back it out." ko="로드 센서가 필라멘트를 감지했습니다. 로드하거나 리트랙트하여 빼내세요."/>
   <translation tag="The loaded slot is not known yet" ko="현재 로드된 슬롯이 아직 확인되지 않았습니다"/>
   <translation tag="The loaded spool is {}, but this file was sliced for {}. Filled filament runs at a lower flow rate and needs a hardened nozzle." ko="현재 로드된 스풀은 {0}이지만 이 파일은 {1}용으로 슬라이싱되었습니다. 충진재 함유(Filled) 필라멘트는 유량을 낮춰야 하며 경화 노즐이 필요합니다."/>
   <translation tag="The lowest strip you can pick: the one before you backed off." ko="선택할 수 있는 가장 낮은 스트립: 중단하기 직전의 스트립입니다."/>

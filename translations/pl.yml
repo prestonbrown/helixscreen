@@ -534,6 +534,7 @@ translations:
   Another extruder found. Is it a tool?: 'Znaleziono kolejny ekstruder. Czy to narzędzie?'
   Another filament is already in the toolhead, so the Box will not feed {}.: W głowicy jest już inny filament, więc Box nie poda {}.
   Another filament operation is heating the nozzle.: Inna operacja na filamencie grzeje dyszę.
+  Another lane is loaded. Feed in steps of 20 mm or less.: "Inny tor jest załadowany. Podawaj krokami do 20 mm."
   Another print is in progress.: Trwa inny druk.
   Another tool was selected.: 'Wybrano inne narzędzie.'
   Another toolhead is active: Aktywna jest inna głowica
@@ -1476,6 +1477,8 @@ translations:
   Load and unload: Ładowanie i rozładowanie
   ? Load or unload in shorter steps, or raise max_extrude_only_distance in the extruder section. Check that the slicer and the start G-code agree on relative or absolute extrusion.
   : Ładuj lub rozładowuj krótszymi krokami albo zwiększ max_extrude_only_distance w sekcji ekstrudera. Sprawdź, czy slicer i początkowy G-code zgadzają się co do ekstruzji względnej lub bezwzględnej.
+  'Load sensor: clear': "Czujnik ładowania: wolny"
+  'Load sensor: filament': "Czujnik ładowania: filament"
   Load stopped: Ładowanie zatrzymane
   Load, unload, purge, and extrude filament: Ładuj, rozładowuj, płucz i wytłaczaj filament
   Load {}: 'Ładuj {}'
@@ -1869,6 +1872,7 @@ translations:
   Emergency stop pressed: Naciśnięto zatrzymanie awaryjne
   Empty: Pusty
   Empty slots disable the associated functionality: Puste sloty wyłączają powiązaną funkcję
+  'Empty: feed filament to load': "Pusto: podaj filament, aby załadować"
   'Empty: insert filament to load': 'Pusto: włóż filament, aby załadować'
   Enable: Włącz
   Enable Brush Wipe: Włącz wycieranie szczotką
@@ -2224,6 +2228,7 @@ translations:
   'Features: ': 'Funkcje: '
   Feed: 'Podaj'
   Feed Assist: Wspomaganie podawania
+  Feed Filament: "Podaj filament"
   Feed assist and bypass macros: Makra wspomagania podawania i obejścia
   Feed assist and debug tools: Wspomaganie podawania i narzędzia diagnostyczne
   Feed failed: Podawanie nieudane
@@ -4617,6 +4622,7 @@ translations:
   Push the cleaning filament into the extruder until it stops, then tap Extrude.: Wsuń filament czyszczący do ekstrudera do oporu, potem dotknij Wytłocz.
   Push the filament into the extruder until it stops. It is gripped automatically, or tap Extrude.: Wsuń filament do ekstrudera do oporu. Zostanie chwycony automatycznie albo dotknij Wytłocz.
   Push the filament into the head until the extruder grabs it, then try again.: Wsuń filament do głowicy, aż ekstruder go chwyci, potem spróbuj ponownie.
+  Push the filament into the lane, then feed until the load sensor reads it.: "Wsuń filament do toru, a potem podawaj, aż czujnik ładowania go wykryje."
   ? Push the filament into {} until the feeder grabs it, cut its end clean and check that the slot's sensor is not stuck, then try again.
   : Wsuń filament do {}, aż podajnik go chwyci, utnij koniec równo i sprawdź, czy czujnik slotu się nie zaciął, potem spróbuj ponownie.
   'Put it in:': 'Włóż do:'
@@ -5851,6 +5857,7 @@ translations:
   That turn didn't register yet. Tighten {0} one more full turn.: Ten obrót jeszcze nie został wykryty. Dokręć {0} o jeszcze jeden pełny obrót.
   That was a big change. Measure again to check it.: 'To duża zmiana. Zmierz ponownie, aby ją sprawdzić.'
   That was a big change. Run it again to check it.: 'To duża zmiana. Powtórz, aby ją sprawdzić.'
+  That would pass the 600 mm feed limit. Retract, or use a shorter step.: "To przekroczyłoby limit podawania 600 mm. Cofnij lub wybierz krótszy krok."
   The ACE pushes the loaded filament along with the extruder. The driver turns Feed Assist on after a load: ACE pcha załadowany filament razem z ekstruderem. Sterownik włącza Feed Assist po załadowaniu
   The ACE state can't be read.: Nie można odczytać stanu ACE.
   ? 'The BLTouch pin did not report the state the firmware expected: a bent or stuck pin, a self-test fault (blinking red), loose wiring, or a clone that needs its touch-mode options.'
@@ -6088,6 +6095,7 @@ translations:
   : 'Czujnik nacisku odczytał {1} g na stole: dysza uderzyła w wydruk albo część się oderwała. Podczas druku firmware zatrzymuje drukarkę.'
   The load cell would not zero: Nie udało się wyzerować czujnika nacisku
   The load failed without a more specific reason.: Ładowanie nie powiodło się bez bliższej przyczyny.
+  The load sensor reads the filament. Load it, or retract to back it out.: "Czujnik ładowania wykrył filament. Załaduj go albo cofnij, aby go wyjąć."
   The loaded slot is not known yet: Załadowany slot nie jest jeszcze znany
   ? The loaded spool is {}, but this file was sliced for {}. Filled filament runs at a lower flow rate and needs a hardened nozzle.
   : Załadowana szpula to {}, a plik pokrojono dla {}. Filament z wypełniaczem drukuje się z mniejszym przepływem i wymaga utwardzonej dyszy.

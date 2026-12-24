@@ -530,6 +530,7 @@ translations:
   Another extruder found. Is it a tool?: '別のエクストルーダーが見つかりました。ツールですか？'
   Another filament is already in the toolhead, so the Box will not feed {}.: ツールヘッドに別のフィラメントがあるため、ボックスは {} を送りません。
   Another filament operation is heating the nozzle.: "別のフィラメント操作がノズルを加熱しています。"
+  Another lane is loaded. Feed in steps of 20 mm or less.: "別のレーンが装填されています。20 mm以下のステップで送ってください。"
   Another print is in progress.: '別の印刷が進行中です。'
   Another tool was selected.: '別のツールが選択されました。'
   Another toolhead is active: '別のツールヘッドが使用中です'
@@ -1474,6 +1475,8 @@ translations:
   "Load and unload": "装填と排出"
   ? Load or unload in shorter steps, or raise max_extrude_only_distance in the extruder section. Check that the slicer and the start G-code agree on relative or absolute extrusion.
   : 装填や排出を短く分けて行うか、エクストルーダーセクションの max_extrude_only_distance を上げてください。スライサーと開始 G-code で相対／絶対押し出しの設定が一致しているか確認してください。
+  'Load sensor: clear': "ロードセンサー: 未検出"
+  'Load sensor: filament': "ロードセンサー: フィラメント検出"
   Load stopped: 'ロードを停止しました'
   "Load, unload, purge, and extrude filament": "フィラメントのロード、アンロード、パージ、押し出し"
   Load {}: '{}を装填'
@@ -1870,6 +1873,7 @@ translations:
   Emergency stop pressed: 緊急停止が押されました
   Empty: 空
   Empty slots disable the associated functionality: 空のスロットは関連機能を無効にします
+  'Empty: feed filament to load': "空です: フィラメントを送って装填"
   'Empty: insert filament to load': '空です: フィラメントを挿入して装填'
   Enable: 有効化
   Enable Brush Wipe: 'ブラシワイプを有効化'
@@ -2211,6 +2215,7 @@ translations:
   'Features: ': '機能: '
   Feed: '送り'
   Feed Assist: '送りアシスト'
+  Feed Filament: "フィラメントを送る"
   Feed assist and bypass macros: '送りアシストとバイパスマクロ'
   Feed assist and debug tools: 送りアシストとデバッグツール
   Feed failed: 送り出しに失敗しました
@@ -4534,6 +4539,7 @@ translations:
   Push the cleaning filament into the extruder until it stops, then tap Extrude.: "清掃用フィラメントを止まるまでエクストルーダーに押し込み、押し出しをタップしてください。"
   Push the filament into the extruder until it stops. It is gripped automatically, or tap Extrude.: "フィラメントを止まるまでエクストルーダーに差し込んでください。自動的につかまれます。または「押し出し」をタップしてください。"
   Push the filament into the head until the extruder grabs it, then try again.: 'エクストルーダーがつかむまでフィラメントをヘッドに押し込んでから、もう一度お試しください。'
+  Push the filament into the lane, then feed until the load sensor reads it.: "フィラメントをレーンに差し込み、ロードセンサーが検出するまで送ってください。"
   ? Push the filament into {} until the feeder grabs it, cut its end clean and check that the slot's sensor is not stuck, then try again.
   : フィーダーがつかむまで {} にフィラメントを押し込み、先端をきれいにカットし、スロットのセンサーが固着していないことを確認してから、もう一度お試しください。
   'Put it in:': '入れる場所:'
@@ -5762,6 +5768,7 @@ translations:
   That turn didn't register yet. Tighten {0} one more full turn.: "その回転はまだ反映されていません。{0}をもう1回転締めてください。"
   That was a big change. Measure again to check it.: '大きな変更です。もう一度測定して確認してください。'
   That was a big change. Run it again to check it.: '大きな変更です。もう一度実行して確認してください。'
+  That would pass the 600 mm feed limit. Retract, or use a shorter step.: "この送りは600 mmの上限を超えます。引き戻すか、短いステップにしてください。"
   The ACE pushes the loaded filament along with the extruder. The driver turns Feed Assist on after a load: "ACEがエクストルーダーとともに装填済みのフィラメントを送り出します。ドライバーは装填後に送りアシストをオンにします"
   The ACE state can't be read.: "ACEの状態を読み取れません。"
   ? 'The BLTouch pin did not report the state the firmware expected: a bent or stuck pin, a self-test fault (blinking red), loose wiring, or a clone that needs its touch-mode options.'
@@ -6001,6 +6008,7 @@ translations:
   : 'ロードセルがベッドで {1} g を検出しました: ノズルが造形物に当たったか、部品が外れました。印刷中はファームウェアがプリンターを停止します。'
   The load cell would not zero: ロードセルのゼロ点を設定できません
   The load failed without a more specific reason.: '詳しい理由なしに装填が失敗しました。'
+  The load sensor reads the filament. Load it, or retract to back it out.: "ロードセンサーがフィラメントを検出しました。装填するか、引き戻して取り出してください。"
   The loaded slot is not known yet: "装填済みのスロットはまだ不明です"
   ? The loaded spool is {}, but this file was sliced for {}. Filled filament runs at a lower flow rate and needs a hardened nozzle.
   : 装填中のスプールは {} ですが、このファイルは {} 用にスライスされています。充填材入りフィラメントはフローレートが低くなり、硬化ノズルが必要です。

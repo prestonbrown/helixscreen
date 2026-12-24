@@ -193,7 +193,7 @@ TEST_CASE("AFC lane move: LANE_MOVE with the lane and signed distance", "[afc][h
     REQUIRE(mover != nullptr);
 
     bool done = false;
-    CHECK(mover->move_lane(1, -10.0f, [&done]() { done = true; }).success());
+    CHECK(mover->move_lane(1, -10.0f, [&done](bool) { done = true; }).success());
     // Finished only once the firmware answers.
     CHECK_FALSE(done);
     REQUIRE(afc.pending_gcode_complete);
@@ -209,7 +209,7 @@ TEST_CASE("AFC lane move: LANE_MOVE with the lane and signed distance", "[afc][h
 
     // A refusal ends the move too.
     done = false;
-    CHECK(mover->move_lane(1, 5.0f, [&done]() { done = true; }).success());
+    CHECK(mover->move_lane(1, 5.0f, [&done](bool) { done = true; }).success());
     REQUIRE(afc.pending_gcode_error);
     afc.pending_gcode_error(MoonrakerError{});
     CHECK(done);

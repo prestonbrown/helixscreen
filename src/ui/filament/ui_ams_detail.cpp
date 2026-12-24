@@ -7,6 +7,7 @@
 #include "ui_ams_detail_tray.h"
 #include "ui_ams_device_operations_overlay.h"
 #include "ui_ams_edit_follow_up.h"
+#include "ui_ams_lane_feed_modal.h"
 #include "ui_ams_lane_pull_out_modal.h"
 #include "ui_ams_lane_spool.h"
 #include "ui_ams_slot.h"
@@ -1894,6 +1895,7 @@ bool ams_dispatch_backend_action(AmsContextMenu::MenuAction action, int slot, lv
     case MenuAction::RECOVER_POSITION:
     case MenuAction::CHECK_GATE:
     case MenuAction::PRELOAD:
+    case MenuAction::FEED_FILAMENT:
     case MenuAction::LOAD_MEASURED:
     case MenuAction::CLEAR_SPOOL:
     case MenuAction::MOUNT:
@@ -2001,6 +2003,10 @@ bool ams_dispatch_backend_action(AmsContextMenu::MenuAction action, int slot, lv
         }
         break;
     }
+
+    case MenuAction::FEED_FILAMENT:
+        AmsLaneFeedModal::show_for(slot, std::move(load_back));
+        break;
 
     case MenuAction::LOAD_MEASURED: {
         AmsError error = backend->load_filament_measured(slot);

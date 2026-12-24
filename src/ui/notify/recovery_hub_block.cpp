@@ -244,7 +244,7 @@ void RecoveryHubBlock::jog(int direction) {
     in_flight_ = true;
     const unsigned generation = jog_generation_;
     auto tok = lifetime_.token();
-    const AmsError err = mover->move_lane(block_.hub_lane, mm, [tok, this, generation]() {
+    const AmsError err = mover->move_lane(block_.hub_lane, mm, [tok, this, generation](bool) {
         tok.defer("RecoveryHubBlock::jog_done", [this, generation]() {
             if (generation == jog_generation_) {
                 in_flight_ = false;

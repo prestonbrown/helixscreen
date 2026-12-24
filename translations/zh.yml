@@ -530,6 +530,7 @@ translations:
   Another extruder found. Is it a tool?: '发现另一个挤出机。它是工具吗？'
   Another filament is already in the toolhead, so the Box will not feed {}.: 工具头内已有其他耗材，料盒不会送入 {}。
   Another filament operation is heating the nozzle.: "其他耗材操作正在加热喷嘴。"
+  Another lane is loaded. Feed in steps of 20 mm or less.: "另一条耗材通道已加载。请以 20 mm 或更小的步长送料。"
   Another print is in progress.: '另一个打印正在进行。'
   Another tool was selected.: '已选择其他工具。'
   Another toolhead is active: '另一个工具头正在使用'
@@ -1474,6 +1475,8 @@ translations:
   "Load and unload": "加载和卸载"
   ? Load or unload in shorter steps, or raise max_extrude_only_distance in the extruder section. Check that the slicer and the start G-code agree on relative or absolute extrusion.
   : 请分多次短距离加载或卸载，或调高挤出机段中的 max_extrude_only_distance。请检查切片软件与起始 G-code 在相对/绝对挤出上是否一致。
+  'Load sensor: clear': "加载传感器：未检测到"
+  'Load sensor: filament': "加载传感器：检测到耗材"
   Load stopped: '装载已停止'
   "Load, unload, purge, and extrude filament": "装载、卸载、清洗和挤出耗材"
   Load {}: '加载{}'
@@ -1870,6 +1873,7 @@ translations:
   Emergency stop pressed: 已按下紧急停止
   Empty: 空
   Empty slots disable the associated functionality: 空槽位将禁用相关功能
+  'Empty: feed filament to load': "空：送入耗材以加载"
   'Empty: insert filament to load': '空：插入耗材以加载'
   Enable: 启用
   Enable Brush Wipe: '启用刷子擦拭'
@@ -2211,6 +2215,7 @@ translations:
   'Features: ': '特性: '
   Feed: '送料'
   Feed Assist: '送料辅助'
+  Feed Filament: "送入耗材"
   Feed assist and bypass macros: '送料辅助与旁路宏'
   Feed assist and debug tools: 送料辅助与调试工具
   Feed failed: 送料失败
@@ -4534,6 +4539,7 @@ translations:
   Push the cleaning filament into the extruder until it stops, then tap Extrude.: "将清洁耗材推入挤出机直到推不动,然后点击挤出。"
   Push the filament into the extruder until it stops. It is gripped automatically, or tap Extrude.: "将耗材推入挤出机直到推不动为止。挤出机会自动咬入，或点击“挤出”。"
   Push the filament into the head until the extruder grabs it, then try again.: '请将耗材推入工具头直到挤出机咬住，然后重试。'
+  Push the filament into the lane, then feed until the load sensor reads it.: "将耗材推入耗材通道，然后送料，直到加载传感器检测到。"
   ? Push the filament into {} until the feeder grabs it, cut its end clean and check that the slot's sensor is not stuck, then try again.
   : 请将耗材推入 {} 直到送料器夹住它，将末端剪平，并检查槽位传感器没有卡住，然后重试。
   'Put it in:': '放入：'
@@ -5762,6 +5768,7 @@ translations:
   That turn didn't register yet. Tighten {0} one more full turn.: "这次转动还没有体现出来。请将 {0} 再拉紧一整圈。"
   That was a big change. Measure again to check it.: '改动较大。请重新测量以确认。'
   That was a big change. Run it again to check it.: '改动较大。请重新运行以确认。'
+  That would pass the 600 mm feed limit. Retract, or use a shorter step.: "这会超过 600 mm 的送料上限。请回抽，或选择更短的步长。"
   The ACE pushes the loaded filament along with the extruder. The driver turns Feed Assist on after a load: "ACE 与挤出机一起推送已加载的耗材。驱动程序会在加载后开启送料辅助"
   The ACE state can't be read.: "无法读取 ACE 状态。"
   ? 'The BLTouch pin did not report the state the firmware expected: a bent or stuck pin, a self-test fault (blinking red), loose wiring, or a clone that needs its touch-mode options.'
@@ -6001,6 +6008,7 @@ translations:
   : 称重传感器在热床上读数为 {1} g：喷嘴撞到打印件或零件松脱。打印过程中固件会停止打印机。
   The load cell would not zero: 称重传感器无法归零
   The load failed without a more specific reason.: '装载失败，无更具体的原因。'
+  The load sensor reads the filament. Load it, or retract to back it out.: "加载传感器检测到耗材。请加载，或回抽将其取出。"
   The loaded slot is not known yet: "已加载的槽位尚未报告"
   ? The loaded spool is {}, but this file was sliced for {}. Filled filament runs at a lower flow rate and needs a hardened nozzle.
   : 当前装载的料盘是 {}，但此文件为 {} 切片。填充耗材需要以更低的流量运行，且需要硬化喷嘴。
