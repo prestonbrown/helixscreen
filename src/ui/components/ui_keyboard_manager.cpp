@@ -1338,6 +1338,10 @@ void KeyboardManager::set_scroll_container(lv_obj_t* textarea, lv_obj_t* contain
 void KeyboardManager::restore_container_padding() {
     if (lv_obj_t* padded = padded_container_.get()) {
         lv_obj_set_style_pad_bottom(padded, padded_container_pad_, LV_PART_MAIN);
+        // The room the keyboard's padding made is gone: a container scrolled into it
+        // would keep its top cut off.
+        lv_obj_update_layout(padded);
+        lv_obj_readjust_scroll(padded, LV_ANIM_OFF);
     }
     padded_container_ = nullptr;
 }
