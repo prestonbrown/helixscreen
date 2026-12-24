@@ -17,7 +17,8 @@
 # branch only reads it: whatever is in the cache ends up in every release
 # image. The caller logs in to ghcr.io with `packages: write` only on the jobs
 # that set TOOLCHAIN_CACHE_WRITE=1; a refused write is logged and the image
-# still builds. A failed cache export never fails the build.
+# still builds. A failed cache export warns and never fails the build, except
+# where TOOLCHAIN_CACHE_REQUIRED=1 (a job that only exists to refresh it).
 set -uo pipefail
 
 TOOLCHAIN_WRITE_REF=refs/heads/main
@@ -31,14 +32,19 @@ ref="$TOOLCHAIN_CACHE_REPO:$image$TOOLCHAIN_TAG_SUFFIX"
 log() { echo "$(date -u +%H:%M:%S) toolchain_image: $*"; }
 
 from=()
-if docker buildx imagetools inspect "$ref" >/dev/null 2>&1; then
+if timeout 60 docker buildx imagetools inspect "$ref" >/dev/null 2>&1; then
     from=(--cache-from "type=registry,ref=$ref")
 else
     log "registry cache $ref is missing or unreachable: building $image without it"
 fi
 
-docker buildx build "${from[@]}" --load -t "helixscreen/toolchain-$image" \
-    -f "docker/Dockerfile.$image" docker/ || exit $?
+build=(docker buildx build --load -t "helixscreen/toolchain-$image" -f "docker/Dockerfile.$image")
+if ! "${build[@]}" "${from[@]}" docker/; then
+    [ "${#from[@]}" -gt 0 ] || exit 1
+    log "build with registry cache $ref failed: building $image once more without it"
+    from=()
+    "${build[@]}" docker/ || exit $?
+fi
 
 [ "${TOOLCHAIN_CACHE_WRITE:-0}" = 1 ] || exit 0
 
@@ -56,6 +62,10 @@ if docker buildx build "${from[@]}" --output type=cacheonly -f "docker/Dockerfil
     --cache-to "type=registry,ref=$ref,mode=max,image-manifest=true,oci-mediatypes=true" docker/; then
     log "refreshed $ref"
 else
-    log "WARNING: could not write $ref; the image was built and the next run builds it again"
+    log "could not write $ref; the image was built and the next run builds it again"
+    # A job whose whole purpose is the write (TOOLCHAIN_CACHE_REQUIRED=1) fails;
+    # any other job warns.
+    [ "${TOOLCHAIN_CACHE_REQUIRED:-0}" = 1 ] && exit 1
+    echo "::warning::toolchain cache $ref was not refreshed"
 fi
 exit 0

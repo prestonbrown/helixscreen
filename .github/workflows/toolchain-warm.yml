@@ -62,9 +62,11 @@ jobs:
 
     # The same image, cache and retry as release.yml build-verify.
     - name: Build ${{ matrix.platform }} toolchain image
-      uses: nick-fields/retry@v4
+      # nick-fields/retry v4.0.0, pinned: this job holds packages: write.
+      uses: nick-fields/retry@ad984534de44a9489a53aefd81eb77f87c70dc60
       env:
         TOOLCHAIN_CACHE_WRITE: '1'
+        TOOLCHAIN_CACHE_REQUIRED: '1'
       with:
         timeout_minutes: 45
         max_attempts: 3
