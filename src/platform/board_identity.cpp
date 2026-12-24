@@ -52,11 +52,11 @@ constexpr std::array<Info, kBoardCount> kRows = {{
      "/oem/apps/helixscreen", "/userdata/helixscreen", false, false, false, true, false},
 }};
 
-/// Device tree models fast enough for video beside a print: the Raspberry Pi 4, where it
-/// is measured, and the faster Pi 5.
-constexpr std::array<const char*, 4> kPrintCameraModels = {"Raspberry Pi 4", "Raspberry Pi 5",
-                                                           "Raspberry Pi Compute Module 4",
-                                                           "Raspberry Pi Compute Module 5"};
+/// Device tree models fast enough for video beside a print. 640x480 video takes 13% of
+/// one core on a Pi 4 and up to 25% on a Pi 3B; the Pi 5 is faster than both.
+constexpr std::array<const char*, 5> kPrintCameraModels = {
+    "Raspberry Pi 3 Model B", "Raspberry Pi 4", "Raspberry Pi 5", "Raspberry Pi Compute Module 4",
+    "Raspberry Pi Compute Module 5"};
 
 constexpr bool rows_follow_enum_order() {
     for (int i = 0; i < kBoardCount; ++i) {

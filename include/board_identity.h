@@ -138,7 +138,7 @@ inline const Info& current_info() {
 }
 
 /// Whether the print screen may show the live camera on @p board while it also runs the
-/// printer: the board's camera_beside_print, and for Generic a Raspberry Pi 4 or 5
+/// printer: the board's camera_beside_print, and for Generic a Raspberry Pi 3B, 4 or 5
 /// (@p dt_model, the device tree's model) of the STANDARD tier (@p tier). Other hosts are
 /// unmeasured.
 bool print_camera_allowed(Board board, const std::string& dt_model, PlatformTier tier);
