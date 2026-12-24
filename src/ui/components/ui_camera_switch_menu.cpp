@@ -10,6 +10,7 @@
 #include "app_globals.h"
 #include "printer_capabilities_state.h"
 #include "printer_state.h"
+#include "theme_manager.h"
 #include "ui/ui_widget_helpers.h"
 #include "webcam_selection.h"
 
@@ -58,6 +59,8 @@ class CameraSwitchMenu : public ContextMenu {
         }
         lv_obj_set_style_max_height(list, screen_height_pct(60), 0);
         std::vector<std::pair<lv_obj_t*, std::string>> rows;
+        const std::string row_height =
+            std::to_string(theme_manager_get_spacing("touch_target_min"));
         for (size_t i = 0; i < choices_.size(); ++i) {
             const auto& choice = choices_[i];
             const char* note = choice.note == webcam::CameraNote::Unavailable ? lv_tr("Unavailable")
@@ -68,7 +71,7 @@ class CameraSwitchMenu : public ContextMenu {
             lv_obj_t* row =
                 create_picker_option_row(list, choice.name.c_str(), kCameraChoice, index,
                                          [this, index] { dispatch_action(index); },
-                                         {"value", note, "height", "#touch_target_min"});
+                                         {"value", note, "height", row_height.c_str()});
             if (!row) {
                 continue;
             }
