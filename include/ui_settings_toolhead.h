@@ -108,6 +108,7 @@ class ToolheadSettingsOverlay : public OverlayBase {
 
     void on_ui_destroyed() override {
         colors_focus_ = -1;
+        custom_colors_.clear();
         list_.reset();
     }
     helix::ui::WidgetRef list_;
