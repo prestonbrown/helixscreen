@@ -128,21 +128,27 @@ class CameraToggleFixture : public LVGLUITestFixture {
 } // namespace
 
 TEST_CASE_METHOD(CameraToggleFixture,
-                 "Print status camera button needs a webcam and a remote screen",
+                 "Print status camera button needs a webcam and a screen that may show it",
                  "[print_status][camera]") {
     open();
     lv_obj_t* button = find("btn_camera_toggle");
-    for (const auto& [webcam, remote] :
-         {std::pair{true, true}, std::pair{true, false}, std::pair{false, true}}) {
-        CAPTURE(webcam, remote);
+    lv_subject_t* board_allows = lv_xml_get_subject(nullptr, "platform_print_camera");
+    REQUIRE(board_allows != nullptr);
+    const int board_was = lv_subject_get_int(board_allows);
+    const std::tuple<bool, bool, bool> cases[] = {
+        {true, true, false}, {true, false, false}, {true, false, true}, {false, true, true}};
+    for (const auto& [webcam, remote, board] : cases) {
+        CAPTURE(webcam, remote, board);
+        lv_subject_set_int(board_allows, board ? 1 : 0);
         set_webcam(webcam);
         set_remote(remote);
-        const bool shown = webcam && remote;
+        const bool shown = webcam && (remote || board);
         CHECK(subject("print_status_camera_available") == (shown ? 1 : 0));
         CHECK(hidden(button) == !shown);
         lv_obj_t* row = more_menu_camera_row();
         CHECK(hidden(row) == !shown);
     }
+    lv_subject_set_int(board_allows, board_was);
 }
 
 TEST_CASE_METHOD(CameraToggleFixture,
