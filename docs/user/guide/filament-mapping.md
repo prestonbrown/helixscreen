@@ -1,6 +1,6 @@
 # Filament Mapping
 
-Which slot feeds which tool, for one print and as a standing table, and how the assignments reach OrcaSlicer. Back to [Filament Management](filament.md).
+Which slot feeds which tool, for one print and as a standing table. Back to [Filament Management](filament.md).
 
 ---
 
@@ -81,21 +81,6 @@ M109 T[initial_tool] S{first_layer_temperature[initial_tool]}
 
 Keep the `M109` for the first tool last. It sets that tool from its idle temperature up to printing temperature and waits, so it has to come after the idle lines. `INITIAL_TOOL=` and `TOOL=` are fine to keep if your macro uses them: the rewrite moves them along with everything else. OrcaSlicer adds a `T[initial_tool]` line right after the start G-code, and that line is rewritten too.
 
-## Syncing with OrcaSlicer (2.3.2 and later)
+## Syncing with OrcaSlicer
 
-When you edit spool info in HelixScreen, on any supported filament system (AD5X IFS, Snapmaker U1, ACE, CFS), that information is saved to your printer in the standard location OrcaSlicer 2.3.2 and later reads automatically. Open OrcaSlicer after editing and your slot's vendor, material, color, and temperatures show up in the filament panel with no extra setup.
-
-**AFC (Box Turtle) and Happy Hare** work the same way automatically: your lane assignments flow through to OrcaSlicer with nothing to configure.
-
-Either way, your printer's filament info and OrcaSlicer stay in sync. The sync is one-way (your printer → OrcaSlicer): editing in OrcaSlicer doesn't change what's loaded in your AMS.
-
-**Precise names on-screen, matchable names in OrcaSlicer.** You can name your filament as specifically as you like ("ASA-GF", "PLA Silk", "PPS-CF"), and HelixScreen keeps showing that exact name on the printer. OrcaSlicer only recognizes broader material families, so when HelixScreen syncs it automatically translates your precise name to the closest one OrcaSlicer knows. That's why a slot showing "ASA-GF" on your printer may appear as "ASA" in OrcaSlicer. This is expected, the color and temperatures still come across correctly, and OrcaSlicer now picks a real ASA preset instead of falling back to a generic PLA one.
-
-> **Tip:** For an unusual material OrcaSlicer doesn't recognize at all, the slot may sync with its color and temperatures but no material selected, rather than a wrong guess. Just pick the filament yourself in OrcaSlicer that one time: your printer keeps showing the precise name.
-
-> **Requirements:** OrcaSlicer 2.3.2 or newer, connected to the same printer's Moonraker. Nothing to enable on the HelixScreen side: it's automatic.
-
-> **OrcaSlicer 2.5:** sync works the same way, with nothing to change. 2.5 also re-reads the slots when you switch OrcaSlicer to a different printer, so each printer's filaments show up without a manual sync. When a slot's filament is a product from HelixScreen's filament catalog with its own OrcaSlicer preset, 2.5 also selects that exact preset (for example a brand's own PLA) instead of a generic one for the material. Earlier versions match by material type only.
-
-> **Nothing comes across on OrcaSlicer 2.4?** If your Moonraker connection in OrcaSlicer has no API key, 2.4 sends a placeholder key that Moonraker rejects, so the sync silently fails. See [Troubleshooting](../TROUBLESHOOTING.md#orcaslicer-doesnt-pick-up-your-slot-colors-or-materials).
-
+OrcaSlicer can read each slot's material and color from your printer. See [Filament Sync with OrcaSlicer](orca-filament-sync.md).

@@ -252,7 +252,7 @@ Details on each are in [Filament Management](filament.md#ams--multi-material-sys
 
 ### Where Each System Keeps a Spool's Details
 
-HelixScreen keeps nothing about your lanes on the screen itself. A lane's details are kept on the printer: partly by the filament system, and the rest in a lane record the printer shares with OrcaSlicer, Mainsail and any other screen. When you edit a spool, HelixScreen writes the change to the place shown below.
+HelixScreen keeps nothing about your lanes on the screen itself. A lane's details are kept on the printer: partly by the filament system, and the rest in a lane record the printer shares with OrcaSlicer, Mainsail and any other screen. When you edit a spool, HelixScreen writes the change to the place shown below. What reaches the slicer is in [Filament Sync with OrcaSlicer](orca-filament-sync.md).
 
 | System | Kept by the system itself | Kept in the shared lane record |
 |--------|---------------------------|--------------------------------|

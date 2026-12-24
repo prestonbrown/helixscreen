@@ -57,7 +57,7 @@ Once connected, OrcaSlicer's **Print** button uploads the sliced file and, if yo
 
 > **Older OrcaSlicer (2.3.x):** the native Moonraker option is not available. Upgrade to 2.4.0 or newer, use the older **Octo (Klipper)** host type, or export the G-code and copy it through Mainsail or Fluidd.
 
-> **Filament presets come along for the ride:** if your AMS slots are configured in HelixScreen, OrcaSlicer pre-selects matching filament presets automatically. See the [Filament guide](filament.md#syncing-with-orcaslicer-232-and-later).
+> **Filament presets come along for the ride:** if your AMS slots are configured in HelixScreen, OrcaSlicer can set up matching filament presets when you press its sync button. See [Filament Sync with OrcaSlicer](orca-filament-sync.md).
 
 ---
 

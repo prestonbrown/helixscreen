@@ -542,6 +542,10 @@ images:
       - {n: 3, widget: nav_btn_filament, at: top_right}
       - {n: 4, widget: nav_btn_settings, at: top_right}
       - {n: 5, widget: nav_btn_advanced, at: top_right}
+  - path: docs/images/user/orca-sync-overwriting.png
+    kind: manual
+    source: "OrcaSlicer 2.5.4's Synchronize AMS Filament Information dialog, not a HelixScreen screen"
+    recapture: "in a virtual desktop, point OrcaSlicer at a Moonraker serving four ASA/ABS slots, open a project whose filaments are PLA, press the filament sync button, choose Overwriting, crop to the tiles and the preview"
   - path: docs/images/user/preflight-check.png
     kind: app
     recipe: preflight-check

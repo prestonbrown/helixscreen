@@ -49,7 +49,8 @@ These docs are **end-user facing**. They must be written for people who are NOT 
 | `guide/motion.md` | Jog/Move/Bed tabs, jog pad, bed map, tap-to-move coordinates, bed position grid, lifting over a print left on the bed (Cleared), park, motors off, homing, E-stop |
 | `guide/filament.md` | Extrusion, the QIDI M604 load wizard, AMS, the Elegoo CANVAS on COSMOS, CFS (and a K2 with none), Spoolman, filament drying and humidity by box |
 | `guide/filament-ams-panel.md` | The multi-filament panel: slots, path, sidebar (Mounted line), slot editor, load/unload, tool picker |
-| `guide/filament-mapping.md` | Slot-to-tool mapping per print and as a standing table, OrcaSlicer sync |
+| `guide/filament-mapping.md` | Slot-to-tool mapping per print and as a standing table |
+| `guide/orca-filament-sync.md` | Filament sync with OrcaSlicer: which systems sync, how to sync, the sync dialog's traps, what does not sync, the lane data fields |
 | `guide/filament-tool-changers.md` | Tool Changers: MedusaHC, Snapmaker U1 (runout and resume, continuing on another toolhead, a failed load, ACE units through multiACE), Creator 5, Bondtech INDX (Suite and Macros), pick up/park and the target tool |
 | `guide/filament-cfs.md` | Creality CFS (K1/K2), RFID tags, a K2 with no CFS |
 | `guide/filament-drying.md` | Filament drying by box, the dryer page, presets, humidity |
