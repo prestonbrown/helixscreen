@@ -143,6 +143,9 @@ Five wrong codes in a minute pause pairing for everyone. Wait a minute.
 **Nothing at `http://<printer address>/helixscreen/screen/` (no-code printers).**
 Your computer isn't on Moonraker's trusted list and Moonraker requires logins. Add your network to `trusted_clients` in `moonraker.conf`, or use the printer from a trusted computer.
 
+**"401 Authorization Required" at `http://<printer address>/helixscreen/screen/` after a Moonraker update.**
+Newer Moonraker checks the host name a request arrives under. Restart HelixScreen once, or run the installer again, to refresh the route. A name Moonraker does not know (your own domain) also gets 401 until it is added to `cors_domains` in `moonraker.conf`, as for Mainsail.
+
 **Nothing at `http://<printer address>:7130/` (port 7130 printers).**
 Check **Share Screen** is on, and that nothing on your network blocks port 7130.
 
