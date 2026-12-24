@@ -3132,6 +3132,7 @@
   <translation tag="Listen to all theme sounds" pl="Odsłuchaj wszystkie dźwięki motywu"/>
   <translation tag="Listening" pl="Nasłuchiwanie"/>
   <translation tag="Listening to the room" pl="Nasłuchiwanie otoczenia"/>
+  <translation tag="Live" pl="Na żywo"/>
   <translation tag="Live Z-offset, with baby steps and Save" pl="Offset Z na żywo, z babystepami i zapisem"/>
   <translation tag="Live now, until Klipper restarts" pl="Aktywna teraz, do restartu Klippera"/>
   <translation tag="Live view from your webcam" pl="Obraz na żywo z kamery"/>
@@ -5289,6 +5290,8 @@
   <translation tag="Snapmaker SnapSwap" pl="Snapmaker SnapSwap"/>
   <translation tag="Snapmaker U1" pl="Snapmaker U1"/>
   <translation tag="Snapshot only" pl="Tylko zdjęcie"/>
+  <translation tag="Snapshots, 2 per second" pl="Zdjęcia, 2 na sekundę"/>
+  <translation tag="Snapshots, every %d s" pl="Zdjęcia, co %d s"/>
   <translation tag="Soak" pl="Wygrzewanie"/>
   <translation tag="Soaking hot enough to melt what is left in the nozzle." pl="Wygrzewanie do temperatury topiącej resztki w dyszy."/>
   <translation tag="Soft" pl="Miękki"/>
@@ -6214,6 +6217,8 @@
   <translation tag="This calibration cannot run on this printer." pl="Tej kalibracji nie można uruchomić na tej drukarce."/>
   <translation tag="This calibration is not available on this printer" pl="Ta kalibracja nie jest dostępna na tej drukarce"/>
   <translation tag="This calibration uses the paper friction method to set your Z-offset." pl="Ta kalibracja ustawia offset Z metodą tarcia kartki."/>
+  <translation tag="This camera sends %s video, which HelixScreen can&apos;t play, so it shows snapshots." pl="Ta kamera wysyła wideo %s, którego HelixScreen nie może odtworzyć, więc pokazuje zdjęcia."/>
+  <translation tag="This camera&apos;s video type isn&apos;t supported, so it shows snapshots." pl="Typ wideo tej kamery nie jest obsługiwany, więc pokazuje zdjęcia."/>
   <translation tag="This cannot be undone." pl="Tego nie można cofnąć."/>
   <translation tag="This channel offers v{}, older than the installed v{}. Anything added since then will be removed." pl="Ten kanał oferuje v{}, starszą niż zainstalowana v{}. Wszystko dodane od tamtej pory zostanie usunięte."/>
   <translation tag="This check reads the accelerometer directly, so HelixScreen must run on the printer&apos;s own computer." pl="To sprawdzenie czyta akcelerometr bezpośrednio, więc HelixScreen musi działać na komputerze samej drukarki."/>

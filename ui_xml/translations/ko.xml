@@ -3072,6 +3072,7 @@
   <translation tag="Listen to all theme sounds" ko="모든 테마 사운드 미리 듣기"/>
   <translation tag="Listening" ko="수신 대기 중"/>
   <translation tag="Listening to the room" ko="주변 소음 측정 중"/>
+  <translation tag="Live" ko="실시간"/>
   <translation tag="Live Z-offset, with baby steps and Save" ko="실시간 Z 오프셋, 미세 조정(Baby step) 및 저장"/>
   <translation tag="Live now, until Klipper restarts" ko="현재 즉시 적용됨 (Klipper 재시작 전까지 유지)"/>
   <translation tag="Live view from your webcam" ko="웹캠 실시간 화면"/>
@@ -5217,6 +5218,8 @@
   <translation tag="Snapmaker SnapSwap" ko="Snapmaker SnapSwap"/>
   <translation tag="Snapmaker U1" ko="Snapmaker U1"/>
   <translation tag="Snapshot only" ko="스냅샷만 저장"/>
+  <translation tag="Snapshots, 2 per second" ko="스냅샷, 초당 2장"/>
+  <translation tag="Snapshots, every %d s" ko="스냅샷, %d초마다"/>
   <translation tag="Soak" ko="예열 유지 (Soak)"/>
   <translation tag="Soaking hot enough to melt what is left in the nozzle." ko="노즐 내부에 남은 잔여물이 녹을 수 있도록 충분한 온도로 유지하는 중입니다."/>
   <translation tag="Soft" ko="부드러움"/>
@@ -6142,6 +6145,8 @@
   <translation tag="This calibration cannot run on this printer." ko="이 프린터에서는 이 보정을 실행할 수 없습니다."/>
   <translation tag="This calibration is not available on this printer" ko="이 프린터에서는 이 보정을 사용할 수 없습니다"/>
   <translation tag="This calibration uses the paper friction method to set your Z-offset." ko="이 보정은 종이 마찰 방식을 사용하여 Z 오프셋을 설정합니다."/>
+  <translation tag="This camera sends %s video, which HelixScreen can&apos;t play, so it shows snapshots." ko="이 카메라는 HelixScreen에서 재생할 수 없는 %s 영상을 보내므로 스냅샷으로 표시됩니다."/>
+  <translation tag="This camera&apos;s video type isn&apos;t supported, so it shows snapshots." ko="이 카메라의 영상 형식은 지원되지 않으므로 스냅샷으로 표시됩니다."/>
   <translation tag="This cannot be undone." ko="이 작업은 되돌릴 수 없습니다."/>
   <translation tag="This channel offers v{}, older than the installed v{}. Anything added since then will be removed." ko="이 채널에서는 현재 설치된 v{1}보다 이전 버전인 v{0}을(를) 제공합니다. 해당 버전 이후 추가된 기능은 제거됩니다."/>
   <translation tag="This check reads the accelerometer directly, so HelixScreen must run on the printer&apos;s own computer." ko="이 점검은 가속도계를 직접 읽으므로 HelixScreen이 프린터 본체 컴퓨터에서 실행되어야 합니다."/>

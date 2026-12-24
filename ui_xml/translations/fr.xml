@@ -3080,6 +3080,7 @@
   <translation tag="Listen to all theme sounds" fr="Écouter tous les sons du thème"/>
   <translation tag="Listening" fr="À l&apos;écoute"/>
   <translation tag="Listening to the room" fr="À l&apos;écoute de la pièce"/>
+  <translation tag="Live" fr="En direct"/>
   <translation tag="Live Z-offset, with baby steps and Save" fr="Z-Offset en direct, avec micro-pas et Enregistrer"/>
   <translation tag="Live now, until Klipper restarts" fr="Actif maintenant, jusqu&apos;au redémarrage de Klipper"/>
   <translation tag="Live view from your webcam" fr="Vue en direct de votre webcam"/>
@@ -5225,6 +5226,8 @@
   <translation tag="Snapmaker SnapSwap" fr="Snapmaker SnapSwap"/>
   <translation tag="Snapmaker U1" fr="Snapmaker U1"/>
   <translation tag="Snapshot only" fr="Instantané seulement"/>
+  <translation tag="Snapshots, 2 per second" fr="Instantanés, 2 par seconde"/>
+  <translation tag="Snapshots, every %d s" fr="Instantanés, toutes les %d s"/>
   <translation tag="Soak" fr="Maintien"/>
   <translation tag="Soaking hot enough to melt what is left in the nozzle." fr="Maintien assez chaud pour faire fondre ce qui reste dans la buse."/>
   <translation tag="Soft" fr="Doux"/>
@@ -6150,6 +6153,8 @@
   <translation tag="This calibration cannot run on this printer." fr="Cette calibration ne peut pas s&apos;exécuter sur cette imprimante."/>
   <translation tag="This calibration is not available on this printer" fr="Cette calibration n&apos;est pas disponible sur cette imprimante"/>
   <translation tag="This calibration uses the paper friction method to set your Z-offset." fr="Cette calibration utilise la méthode de friction du papier pour définir votre Z-offset."/>
+  <translation tag="This camera sends %s video, which HelixScreen can&apos;t play, so it shows snapshots." fr="Cette caméra envoie de la vidéo %s, que HelixScreen ne peut pas lire, elle affiche donc des instantanés."/>
+  <translation tag="This camera&apos;s video type isn&apos;t supported, so it shows snapshots." fr="Le type de vidéo de cette caméra n&apos;est pas pris en charge, elle affiche donc des instantanés."/>
   <translation tag="This cannot be undone." fr="Cette action est irréversible."/>
   <translation tag="This channel offers v{}, older than the installed v{}. Anything added since then will be removed." fr="Ce canal propose la v{}, plus ancienne que la v{} installée. Tout ce qui a été ajouté depuis sera supprimé."/>
   <translation tag="This check reads the accelerometer directly, so HelixScreen must run on the printer&apos;s own computer." fr="Cette vérification lit directement l&apos;accéléromètre, HelixScreen doit donc tourner sur l&apos;ordinateur de l&apos;imprimante elle-même."/>

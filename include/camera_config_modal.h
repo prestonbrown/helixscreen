@@ -75,6 +75,8 @@ class CameraConfigModal : public Modal {
     void sync_rotation_subjects();
     void sync_flip_subjects();
     void sync_source_subjects();
+    /// Say why the camera the picker now selects shows snapshots, or nothing.
+    void sync_why_subjects();
 
     /// Take the widget's saved config as the editing baseline.
     void load_config(const nlohmann::json& config);
@@ -94,6 +96,7 @@ class CameraConfigModal : public Modal {
     bool flip_v_ = false;
     std::string source_;                    // webcam name; "" = Automatic
     std::vector<std::string> source_names_; // row index -> webcam name
+    std::vector<WebcamInfo> cams_;          // the list the rows were built from
 
     // C++-owned subjects for XML bindings
     bool subjects_initialized_ = false;
@@ -104,6 +107,10 @@ class CameraConfigModal : public Modal {
     helix::Subject rot_270_active_{};
     helix::Subject flip_h_active_{};
     helix::Subject flip_v_active_{};
+    helix::Subject why_shown_{}; // 1 while the selected camera shows snapshots for want of a player
+    helix::Subject why_text_{};
+    static constexpr size_t kWhyTextLen = 160;
+    std::array<char, kWhyTextLen> why_buf_{};
     helix::Subject source_count_{}; // rows in the picker (Automatic + cameras); drives the <repeat>
     std::array<helix::Subject, kMaxRows> source_active_{}; // 1 on the selected row
     std::array<helix::Subject, kMaxRows> source_name_{};

@@ -3072,6 +3072,7 @@
   <translation tag="Listen to all theme sounds" ja="すべてのテーマサウンドを試聴"/>
   <translation tag="Listening" ja="聴取中"/>
   <translation tag="Listening to the room" ja="周囲の音を聴取中"/>
+  <translation tag="Live" ja="ライブ"/>
   <translation tag="Live Z-offset, with baby steps and Save" ja="ライブ Z-Offset、微調整と保存つき"/>
   <translation tag="Live now, until Klipper restarts" ja="今すぐ有効、Klipper の再起動まで"/>
   <translation tag="Live view from your webcam" ja="ウェブカメラのライブ表示"/>
@@ -5217,6 +5218,8 @@
   <translation tag="Snapmaker SnapSwap" ja="Snapmaker SnapSwap"/>
   <translation tag="Snapmaker U1" ja="Snapmaker U1"/>
   <translation tag="Snapshot only" ja="スナップショットのみ"/>
+  <translation tag="Snapshots, 2 per second" ja="スナップショット、毎秒2枚"/>
+  <translation tag="Snapshots, every %d s" ja="スナップショット、%d秒ごと"/>
   <translation tag="Soak" ja="保持"/>
   <translation tag="Soaking hot enough to melt what is left in the nozzle." ja="ノズル内の残留物が溶ける温度で保持します。"/>
   <translation tag="Soft" ja="ソフト"/>
@@ -6142,6 +6145,8 @@
   <translation tag="This calibration cannot run on this printer." ja="このキャリブレーションはこのプリンターでは実行できません。"/>
   <translation tag="This calibration is not available on this printer" ja="このキャリブレーションはこのプリンターでは利用できません"/>
   <translation tag="This calibration uses the paper friction method to set your Z-offset." ja="このキャリブレーションは紙の摩擦方式を使用して Z-offset を設定します。"/>
+  <translation tag="This camera sends %s video, which HelixScreen can&apos;t play, so it shows snapshots." ja="このカメラは HelixScreen で再生できない%s映像を送信するため、スナップショットを表示します。"/>
+  <translation tag="This camera&apos;s video type isn&apos;t supported, so it shows snapshots." ja="このカメラの映像形式には対応していないため、スナップショットを表示します。"/>
   <translation tag="This cannot be undone." ja="この操作は元に戻せません。"/>
   <translation tag="This channel offers v{}, older than the installed v{}. Anything added since then will be removed." ja="このチャンネルが提供するのは v{} で、インストール済みの v{} より古いバージョンです。それ以降に追加されたものは削除されます。"/>
   <translation tag="This check reads the accelerometer directly, so HelixScreen must run on the printer&apos;s own computer." ja="このチェックは加速度センサーを直接読み取るため、HelixScreen はプリンター本体のコンピューターで動作している必要があります。"/>

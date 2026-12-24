@@ -11,6 +11,7 @@
 #include <spdlog/spdlog.h>
 
 #include <algorithm>
+#include <cstdio>
 #include <utility>
 #include <vector>
 
@@ -292,6 +293,27 @@ void CameraView::stop(std::initializer_list<lv_obj_t*> images) {
         retune(*shared);
     }
     spdlog::debug("[CameraView] Left the stream of '{}'", client_url(feed_));
+}
+
+std::string CameraView::feed_label(bool polling, int interval_ms) {
+    if (!polling) {
+        return lv_tr("Live");
+    }
+    if (interval_ms <= 500) {
+        return lv_tr("Snapshots, 2 per second");
+    }
+    char buf[64];
+    std::snprintf(buf, sizeof(buf), lv_tr("Snapshots, every %d s"),
+                  std::max(1, (interval_ms + 500) / 1000));
+    return buf;
+}
+
+std::string CameraView::feed_label() const {
+    if (!shared_ || !shared_->stream) {
+        return {};
+    }
+    return feed_label(shared_->stream->is_polling_snapshots(),
+                      shared_->stream->current_snapshot_interval_ms());
 }
 
 void CameraView::set_max_fps(int fps) {

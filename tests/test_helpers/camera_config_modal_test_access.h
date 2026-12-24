@@ -51,6 +51,12 @@ class CameraConfigModalTestAccess {
     static const char* row_name(const helix::CameraConfigModal& modal, size_t i) {
         return lv_subject_get_string(const_cast<lv_subject_t*>(&modal.source_name_[i]));
     }
+    static const char* why(const helix::CameraConfigModal& modal) {
+        return lv_subject_get_string(const_cast<lv_subject_t*>(&modal.why_text_));
+    }
+    static int why_shown(const helix::CameraConfigModal& modal) {
+        return lv_subject_get_int(const_cast<lv_subject_t*>(&modal.why_shown_));
+    }
     static const char* row_note(const helix::CameraConfigModal& modal, size_t i) {
         return lv_subject_get_string(const_cast<lv_subject_t*>(&modal.source_note_[i]));
     }

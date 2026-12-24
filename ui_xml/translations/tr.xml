@@ -3072,6 +3072,7 @@
   <translation tag="Listen to all theme sounds" tr="Tüm tema seslerini dinle"/>
   <translation tag="Listening" tr="Dinleniyor"/>
   <translation tag="Listening to the room" tr="Ortam sesi dinleniyor"/>
+  <translation tag="Live" tr="Canlı"/>
   <translation tag="Live Z-offset, with baby steps and Save" tr="Küçük adımlarla canlı Z ofset ayarı ve Kaydet"/>
   <translation tag="Live now, until Klipper restarts" tr="Klipper yeniden başlayana kadar geçerli"/>
   <translation tag="Live view from your webcam" tr="Kameranızdan canlı görüntü"/>
@@ -5217,6 +5218,8 @@
   <translation tag="Snapmaker SnapSwap" tr="Snapmaker SnapSwap"/>
   <translation tag="Snapmaker U1" tr="Snapmaker U1"/>
   <translation tag="Snapshot only" tr="Yalnızca anlık görüntü"/>
+  <translation tag="Snapshots, 2 per second" tr="Anlık görüntüler, saniyede 2"/>
+  <translation tag="Snapshots, every %d s" tr="Anlık görüntüler, her %d sn"/>
   <translation tag="Soak" tr="Isıl bekletme"/>
   <translation tag="Soaking hot enough to melt what is left in the nozzle." tr="Nozulda kalan malzemeyi eritecek sıcaklıkta bekletiliyor."/>
   <translation tag="Soft" tr="Yumuşak"/>
@@ -6142,6 +6145,8 @@
   <translation tag="This calibration cannot run on this printer." tr="Bu kalibrasyon bu yazıcıda çalıştırılamaz."/>
   <translation tag="This calibration is not available on this printer" tr="Bu kalibrasyon bu yazıcıda kullanılamıyor"/>
   <translation tag="This calibration uses the paper friction method to set your Z-offset." tr="Bu kalibrasyon, Z ofsetini belirlemek için kâğıdın sürtünmesini kullanır."/>
+  <translation tag="This camera sends %s video, which HelixScreen can&apos;t play, so it shows snapshots." tr="Bu kamera, HelixScreen&apos;in oynatamadığı %s video gönderiyor, bu yüzden anlık görüntüler gösteriyor."/>
+  <translation tag="This camera&apos;s video type isn&apos;t supported, so it shows snapshots." tr="Bu kameranın video türü desteklenmiyor, bu yüzden anlık görüntüler gösteriyor."/>
   <translation tag="This cannot be undone." tr="Bu işlem geri alınamaz."/>
   <translation tag="This channel offers v{}, older than the installed v{}. Anything added since then will be removed." tr="Bu kanal, yüklü v{} sürümünden eski olan v{} sürümünü sunuyor. O zamandan beri eklenen özellikler kaldırılacak."/>
   <translation tag="This check reads the accelerometer directly, so HelixScreen must run on the printer&apos;s own computer." tr="Bu kontrol ivmeölçeri doğrudan okur; dolayısıyla HelixScreen yazıcının kendi bilgisayarında çalışmalıdır."/>

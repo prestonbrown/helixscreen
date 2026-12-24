@@ -3213,6 +3213,7 @@ translations:
   Listen to all theme sounds: Ascolta tutti i suoni del tema
   Listening: 'In ascolto'
   Listening to the room: 'In ascolto dell''ambiente'
+  "Live": "In diretta"
   Live Z-offset, with baby steps and Save: Z-Offset in tempo reale, con micro-passi e Salva
   Live now, until Klipper restarts: "Attivo ora, fino al riavvio di Klipper"
   Live view from your webcam: Vista live dalla webcam
@@ -5366,6 +5367,8 @@ translations:
   Snapmaker SnapSwap: Snapmaker SnapSwap
   Snapmaker U1: Snapmaker U1
   Snapshot only: Solo istantanea
+  "Snapshots, 2 per second": "Istantanee, 2 al secondo"
+  "Snapshots, every %d s": "Istantanee, ogni %d s"
   Soak: "Mantenimento"
   Soaking hot enough to melt what is left in the nozzle.: "Mantenimento abbastanza caldo da fondere ciò che resta nell'ugello."
   Soft: Morbido
@@ -6353,6 +6356,8 @@ translations:
   This calibration cannot run on this printer.: "Questa calibrazione non può essere eseguita su questa stampante."
   This calibration is not available on this printer: "Questa calibrazione non è disponibile su questa stampante"
   This calibration uses the paper friction method to set your Z-offset.: Questa calibrazione utilizza il metodo della frizione della carta per impostare lo Z-offset.
+  "This camera sends %s video, which HelixScreen can't play, so it shows snapshots.": "Questa telecamera invia video %s, che HelixScreen non può riprodurre, quindi mostra istantanee."
+  "This camera's video type isn't supported, so it shows snapshots.": "Il tipo di video di questa telecamera non è supportato, quindi mostra istantanee."
   This cannot be undone.: Questa azione non può essere annullata.
   This channel offers v{}, older than the installed v{}. Anything added since then will be removed.: 'Questo canale offre la v{}, precedente alla v{} installata. Tutto ciò che è stato aggiunto da allora verrà rimosso.'
   This check reads the accelerometer directly, so HelixScreen must run on the printer's own computer.: 'Questa verifica legge direttamente l''accelerometro, quindi HelixScreen deve essere in esecuzione sul computer della stampante stessa.'

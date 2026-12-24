@@ -3213,6 +3213,7 @@ translations:
   Listen to all theme sounds: Alle Themensounds anhören
   Listening: 'Hört zu'
   Listening to the room: 'Hört auf die Umgebung'
+  "Live": "Live"
   Live Z-offset, with baby steps and Save: Live-Z-Offset mit Feinjustierung und Speichern
   Live now, until Klipper restarts: "Sofort aktiv, bis Klipper neu startet"
   Live view from your webcam: Livebild Ihrer Webcam
@@ -5366,6 +5367,8 @@ translations:
   Snapmaker SnapSwap: Snapmaker SnapSwap
   Snapmaker U1: Snapmaker U1
   Snapshot only: Nur Momentaufnahme
+  "Snapshots, 2 per second": "Momentaufnahmen, 2 pro Sekunde"
+  "Snapshots, every %d s": "Momentaufnahmen, alle %d s"
   Soak: "Einweichen"
   Soaking hot enough to melt what is left in the nozzle.: "Heiß genug einweichen, um die Reste in der Düse zu schmelzen."
   Soft: Weich
@@ -6353,6 +6356,8 @@ translations:
   This calibration cannot run on this printer.: "Diese Kalibrierung kann auf diesem Drucker nicht laufen."
   This calibration is not available on this printer: "Diese Kalibrierung ist auf diesem Drucker nicht verfügbar"
   This calibration uses the paper friction method to set your Z-offset.: Diese Kalibrierung verwendet die Papierreibungsmethode zur Einstellung Ihres Z-Offsets.
+  "This camera sends %s video, which HelixScreen can't play, so it shows snapshots.": "Diese Kamera sendet %s-Video, das HelixScreen nicht abspielen kann, daher zeigt sie Momentaufnahmen."
+  "This camera's video type isn't supported, so it shows snapshots.": "Der Videotyp dieser Kamera wird nicht unterstützt, daher zeigt sie Momentaufnahmen."
   This cannot be undone.: Dies kann nicht rückgängig gemacht werden.
   This channel offers v{}, older than the installed v{}. Anything added since then will be removed.: 'Dieser Kanal bietet v{}, älter als die installierte v{}. Alles seither Hinzugekommene wird entfernt.'
   This check reads the accelerometer directly, so HelixScreen must run on the printer's own computer.: 'Diese Prüfung liest den Beschleunigungssensor direkt aus, daher muss HelixScreen auf dem eigenen Computer des Druckers laufen.'

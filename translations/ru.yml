@@ -3213,6 +3213,7 @@ translations:
   Listen to all theme sounds: Прослушать все звуки темы
   Listening: 'Слушаю'
   Listening to the room: 'Слушаю окружение'
+  "Live": "Прямой эфир"
   Live Z-offset, with baby steps and Save: Z-смещение в реальном времени, с подстройкой и сохранением
   Live now, until Klipper restarts: "Действует сейчас, до перезапуска Klipper"
   Live view from your webcam: Прямая трансляция с веб-камеры
@@ -5366,6 +5367,8 @@ translations:
   Snapmaker SnapSwap: Snapmaker SnapSwap
   Snapmaker U1: Snapmaker U1
   Snapshot only: Только снимок
+  "Snapshots, 2 per second": "Снимки, 2 в секунду"
+  "Snapshots, every %d s": "Снимки, каждые %d с"
   Soak: "Прогрев"
   Soaking hot enough to melt what is left in the nozzle.: "Прогрев до температуры, расплавляющей остатки в сопле."
   Soft: Мягкий
@@ -6353,6 +6356,8 @@ translations:
   This calibration cannot run on this printer.: "Эту калибровку нельзя запустить на этом принтере."
   This calibration is not available on this printer: "Эта калибровка недоступна на этом принтере"
   This calibration uses the paper friction method to set your Z-offset.: Эта калибровка использует метод трения бумаги об сопло для установки Z-смещения.
+  "This camera sends %s video, which HelixScreen can't play, so it shows snapshots.": "Эта камера передает видео %s, которое HelixScreen не может воспроизвести, поэтому показывает снимки."
+  "This camera's video type isn't supported, so it shows snapshots.": "Тип видео этой камеры не поддерживается, поэтому она показывает снимки."
   This cannot be undone.: Это действие нельзя отменить.
   This channel offers v{}, older than the installed v{}. Anything added since then will be removed.: 'Этот канал предлагает v{}, старее установленной v{}. Всё добавленное с тех пор будет удалено.'
   This check reads the accelerometer directly, so HelixScreen must run on the printer's own computer.: 'Эта проверка читает акселерометр напрямую, поэтому HelixScreen должен работать на собственном компьютере принтера.'

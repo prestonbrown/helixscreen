@@ -3251,6 +3251,7 @@ translations:
   Listen to all theme sounds: Odsłuchaj wszystkie dźwięki motywu
   Listening: 'Nasłuchiwanie'
   Listening to the room: 'Nasłuchiwanie otoczenia'
+  "Live": "Na żywo"
   Live Z-offset, with baby steps and Save: Offset Z na żywo, z babystepami i zapisem
   Live now, until Klipper restarts: Aktywna teraz, do restartu Klippera
   Live view from your webcam: Obraz na żywo z kamery
@@ -5455,6 +5456,8 @@ translations:
   Snapmaker SnapSwap: Snapmaker SnapSwap
   Snapmaker U1: Snapmaker U1
   Snapshot only: Tylko zdjęcie
+  "Snapshots, 2 per second": "Zdjęcia, 2 na sekundę"
+  "Snapshots, every %d s": "Zdjęcia, co %d s"
   Soak: Wygrzewanie
   Soaking hot enough to melt what is left in the nozzle.: Wygrzewanie do temperatury topiącej resztki w dyszy.
   Soft: Miękki
@@ -6435,6 +6438,8 @@ translations:
   This calibration cannot run on this printer.: "Tej kalibracji nie można uruchomić na tej drukarce."
   This calibration is not available on this printer: "Ta kalibracja nie jest dostępna na tej drukarce"
   This calibration uses the paper friction method to set your Z-offset.: Ta kalibracja ustawia offset Z metodą tarcia kartki.
+  "This camera sends %s video, which HelixScreen can't play, so it shows snapshots.": "Ta kamera wysyła wideo %s, którego HelixScreen nie może odtworzyć, więc pokazuje zdjęcia."
+  "This camera's video type isn't supported, so it shows snapshots.": "Typ wideo tej kamery nie jest obsługiwany, więc pokazuje zdjęcia."
   This cannot be undone.: Tego nie można cofnąć.
   This channel offers v{}, older than the installed v{}. Anything added since then will be removed.: Ten kanał oferuje v{}, starszą niż zainstalowana v{}. Wszystko dodane od tamtej pory zostanie usunięte.
   This check reads the accelerometer directly, so HelixScreen must run on the printer's own computer.: To sprawdzenie czyta akcelerometr bezpośrednio, więc HelixScreen musi działać na komputerze samej drukarki.

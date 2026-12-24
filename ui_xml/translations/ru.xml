@@ -3132,6 +3132,7 @@
   <translation tag="Listen to all theme sounds" ru="Прослушать все звуки темы"/>
   <translation tag="Listening" ru="Слушаю"/>
   <translation tag="Listening to the room" ru="Слушаю окружение"/>
+  <translation tag="Live" ru="Прямой эфир"/>
   <translation tag="Live Z-offset, with baby steps and Save" ru="Z-смещение в реальном времени, с подстройкой и сохранением"/>
   <translation tag="Live now, until Klipper restarts" ru="Действует сейчас, до перезапуска Klipper"/>
   <translation tag="Live view from your webcam" ru="Прямая трансляция с веб-камеры"/>
@@ -5289,6 +5290,8 @@
   <translation tag="Snapmaker SnapSwap" ru="Snapmaker SnapSwap"/>
   <translation tag="Snapmaker U1" ru="Snapmaker U1"/>
   <translation tag="Snapshot only" ru="Только снимок"/>
+  <translation tag="Snapshots, 2 per second" ru="Снимки, 2 в секунду"/>
+  <translation tag="Snapshots, every %d s" ru="Снимки, каждые %d с"/>
   <translation tag="Soak" ru="Прогрев"/>
   <translation tag="Soaking hot enough to melt what is left in the nozzle." ru="Прогрев до температуры, расплавляющей остатки в сопле."/>
   <translation tag="Soft" ru="Мягкий"/>
@@ -6214,6 +6217,8 @@
   <translation tag="This calibration cannot run on this printer." ru="Эту калибровку нельзя запустить на этом принтере."/>
   <translation tag="This calibration is not available on this printer" ru="Эта калибровка недоступна на этом принтере"/>
   <translation tag="This calibration uses the paper friction method to set your Z-offset." ru="Эта калибровка использует метод трения бумаги об сопло для установки Z-смещения."/>
+  <translation tag="This camera sends %s video, which HelixScreen can&apos;t play, so it shows snapshots." ru="Эта камера передает видео %s, которое HelixScreen не может воспроизвести, поэтому показывает снимки."/>
+  <translation tag="This camera&apos;s video type isn&apos;t supported, so it shows snapshots." ru="Тип видео этой камеры не поддерживается, поэтому она показывает снимки."/>
   <translation tag="This cannot be undone." ru="Это действие нельзя отменить."/>
   <translation tag="This channel offers v{}, older than the installed v{}. Anything added since then will be removed." ru="Этот канал предлагает v{}, старее установленной v{}. Всё добавленное с тех пор будет удалено."/>
   <translation tag="This check reads the accelerometer directly, so HelixScreen must run on the printer&apos;s own computer." ru="Эта проверка читает акселерометр напрямую, поэтому HelixScreen должен работать на собственном компьютере принтера."/>

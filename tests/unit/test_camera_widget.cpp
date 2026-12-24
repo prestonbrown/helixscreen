@@ -103,6 +103,35 @@ TEST_CASE("CameraStream: parse_boundary extracts boundary from Content-Type", "[
     }
 }
 
+TEST_CASE("CameraStream: snapshots come twice a second while idle, slower for a job or a slow link",
+          "[camera]") {
+    struct Row {
+        const char* what;
+        bool job;
+        int max_fps;
+        int fetch_ms;
+        int interval_ms; ///< between request starts
+        int wait_ms;     ///< sleep after the picture arrived
+    };
+    const Row rows[] = {
+        {"idle", false, -1, 40, 500, 460},
+        {"a job holds the printer", true, -1, 40, 2000, 1960},
+        {"a view paused", false, 0, 40, 500, 460},
+        {"the camera's own rate is lower", false, 1, 40, 1000, 960},
+        {"a faster camera rate changes nothing", false, 15, 40, 500, 460},
+        {"half the interval is still on schedule", false, -1, 250, 500, 250},
+        {"a slow picture waits as long as it took", false, -1, 400, 500, 400},
+        {"a picture slower than the interval", false, -1, 1500, 500, 1500},
+        {"a slow picture during a job", true, -1, 1500, 2000, 1500},
+    };
+    for (const Row& row : rows) {
+        INFO(row.what);
+        const int interval = CameraStream::snapshot_interval_ms(row.job, row.max_fps);
+        CHECK(interval == row.interval_ms);
+        CHECK(CameraStream::snapshot_wait_ms(interval, row.fetch_ms) == row.wait_ms);
+    }
+}
+
 // Worker-thread liveness — running_ must mean "the worker is alive" (#1245)
 
 /// Bounded, real-clock wait for the worker to drop its liveness flag. Bounded

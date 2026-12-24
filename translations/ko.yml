@@ -3187,6 +3187,7 @@ translations:
   Listen to all theme sounds: '모든 테마 사운드 미리 듣기'
   Listening: '수신 대기 중'
   Listening to the room: '주변 소음 측정 중'
+  "Live": "실시간"
   Live Z-offset, with baby steps and Save: '실시간 Z 오프셋, 미세 조정(Baby step) 및 저장'
   Live now, until Klipper restarts: '현재 즉시 적용됨 (Klipper 재시작 전까지 유지)'
   Live view from your webcam: '웹캠 실시간 화면'
@@ -5339,6 +5340,8 @@ translations:
   Snapmaker SnapSwap: 'Snapmaker SnapSwap'
   Snapmaker U1: 'Snapmaker U1'
   Snapshot only: '스냅샷만 저장'
+  "Snapshots, 2 per second": "스냅샷, 초당 2장"
+  "Snapshots, every %d s": "스냅샷, %d초마다"
   Soak: '예열 유지 (Soak)'
   Soaking hot enough to melt what is left in the nozzle.: '노즐 내부에 남은 잔여물이 녹을 수 있도록 충분한 온도로 유지하는 중입니다.'
   Soft: '부드러움'
@@ -6316,6 +6319,8 @@ translations:
   This calibration cannot run on this printer.: '이 프린터에서는 이 보정을 실행할 수 없습니다.'
   This calibration is not available on this printer: '이 프린터에서는 이 보정을 사용할 수 없습니다'
   This calibration uses the paper friction method to set your Z-offset.: '이 보정은 종이 마찰 방식을 사용하여 Z 오프셋을 설정합니다.'
+  "This camera sends %s video, which HelixScreen can't play, so it shows snapshots.": "이 카메라는 HelixScreen에서 재생할 수 없는 %s 영상을 보내므로 스냅샷으로 표시됩니다."
+  "This camera's video type isn't supported, so it shows snapshots.": "이 카메라의 영상 형식은 지원되지 않으므로 스냅샷으로 표시됩니다."
   This cannot be undone.: '이 작업은 되돌릴 수 없습니다.'
   This channel offers v{}, older than the installed v{}. Anything added since then will be removed.: '이 채널에서는 현재 설치된 v{1}보다 이전 버전인 v{0}을(를) 제공합니다. 해당 버전 이후 추가된 기능은 제거됩니다.'
   This check reads the accelerometer directly, so HelixScreen must run on the printer's own computer.: '이 점검은 가속도계를 직접 읽으므로 HelixScreen이 프린터 본체 컴퓨터에서 실행되어야 합니다.'

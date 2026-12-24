@@ -112,6 +112,18 @@ TEST_CASE_METHOD(LVGLTestFixture, "CameraConfigModal: rows mirror the named webc
     CHECK(std::string(Access::row_note(modal, 3)) == "Unavailable");
     CHECK(std::string(Access::row_name(modal, 4)).empty());
 
+    // The note under the picker follows the pick: Automatic is the Nozzle
+    // (streams), the WebRTC camera says which video it sends.
+    CHECK(Access::why_shown(modal) == 0);
+    Access::select_source(modal, 2);
+    CHECK(Access::why_shown(modal) == 1);
+    CHECK(std::string(Access::why(modal)).find("WebRTC") != std::string::npos);
+    Access::select_source(modal, 0);
+    CHECK(Access::why_shown(modal) == 0);
+    Access::publish_sources(modal, {cam("Camera", "somethingnew")});
+    CHECK(Access::why_shown(modal) == 1);
+    CHECK(std::string(Access::why(modal)).find("isn't supported") != std::string::npos);
+
     // A saved name no row carries reads as Automatic in the picker.
     Access::load_config(modal, {{"source", "Gone"}});
     CHECK(Access::row_active(modal, 0) == 1);

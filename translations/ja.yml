@@ -3213,6 +3213,7 @@ translations:
   Listen to all theme sounds: すべてのテーマサウンドを試聴
   Listening: '聴取中'
   Listening to the room: '周囲の音を聴取中'
+  "Live": "ライブ"
   Live Z-offset, with baby steps and Save: ライブ Z-Offset、微調整と保存つき
   Live now, until Klipper restarts: "今すぐ有効、Klipper の再起動まで"
   Live view from your webcam: ウェブカメラのライブ表示
@@ -5366,6 +5367,8 @@ translations:
   Snapmaker SnapSwap: Snapmaker SnapSwap
   Snapmaker U1: Snapmaker U1
   Snapshot only: スナップショットのみ
+  "Snapshots, 2 per second": "スナップショット、毎秒2枚"
+  "Snapshots, every %d s": "スナップショット、%d秒ごと"
   Soak: "保持"
   Soaking hot enough to melt what is left in the nozzle.: "ノズル内の残留物が溶ける温度で保持します。"
   Soft: ソフト
@@ -6353,6 +6356,8 @@ translations:
   This calibration cannot run on this printer.: "このキャリブレーションはこのプリンターでは実行できません。"
   This calibration is not available on this printer: "このキャリブレーションはこのプリンターでは利用できません"
   This calibration uses the paper friction method to set your Z-offset.: このキャリブレーションは紙の摩擦方式を使用して Z-offset を設定します。
+  "This camera sends %s video, which HelixScreen can't play, so it shows snapshots.": "このカメラは HelixScreen で再生できない%s映像を送信するため、スナップショットを表示します。"
+  "This camera's video type isn't supported, so it shows snapshots.": "このカメラの映像形式には対応していないため、スナップショットを表示します。"
   This cannot be undone.: この操作は元に戻せません。
   This channel offers v{}, older than the installed v{}. Anything added since then will be removed.: 'このチャンネルが提供するのは v{} で、インストール済みの v{} より古いバージョンです。それ以降に追加されたものは削除されます。'
   This check reads the accelerometer directly, so HelixScreen must run on the printer's own computer.: 'このチェックは加速度センサーを直接読み取るため、HelixScreen はプリンター本体のコンピューターで動作している必要があります。'
