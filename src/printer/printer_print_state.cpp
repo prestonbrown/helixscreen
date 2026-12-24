@@ -487,6 +487,34 @@ void PrinterPrintState::clear_print_exception() {
     }
 }
 
+void PrinterPrintState::note_display_progress(double progress) {
+    // With no M73 in force Klipper fills display_status.progress from
+    // virtual_sdcard, in the same status pass, so the two are the same number.
+    // That is a byte position, not the slicer's time: a file without M73 stays
+    // on the byte position, and a file with it keeps its last M73 percent after
+    // a pause until the next one arrives. An M73 that lapses while the job is
+    // preparing came from a macro or an earlier job, so it says nothing about
+    // this print. At 1.0 both scales agree.
+    if (progress < 1.0 && progress == reported_file_progress_) {
+        if (slicer_progress_active_ && get_print_lifecycle() == PrintState::Preparing) {
+            slicer_progress_ = 0.0;
+            slicer_progress_active_ = false;
+            // The byte position may stand still until printing starts.
+            commit_progress(helix::units::to_percent(progress));
+        }
+        return;
+    }
+    if (progress > 0.0 && progress != slicer_progress_ && eta_prep_end_.clock_s > 0 &&
+        !eta_prep_end_.on_slicer_scale) {
+        eta_prep_end_ = {lv_subject_get_int(&print_duration_), progress, true};
+    }
+    slicer_progress_ = progress;
+    if (progress > 0.0 && !slicer_progress_active_) {
+        slicer_progress_active_ = true;
+        spdlog::info("[PrinterPrintState] Slicer progress active (M73 detected)");
+    }
+}
+
 void PrinterPrintState::update_from_status(const nlohmann::json& status, bool whole_objects) {
     // Layer tracking has two sources within a single status update:
     //   primary  — print_stats.info.{current_layer,total_layer} (slicer
@@ -834,10 +862,9 @@ void PrinterPrintState::update_from_status(const nlohmann::json& status, bool wh
             eta_in.progress_pct = progress;
             eta_in.progress_fraction =
                 slicer_progress_active_ ? slicer_progress_ : file_progress_fraction_;
-            eta_in.file_fraction = file_progress_fraction_;
             eta_in.print_duration_s = print_time;
             eta_in.prep_clock_s = eta_prep_end_.clock_s;
-            eta_in.prep_file_fraction = eta_prep_end_.file_fraction;
+            eta_in.prep_fraction = eta_prep_end_.fraction;
             eta_in.slicer_estimate_s = estimated_print_time_;
             eta_in.preprint_remaining_s = lv_subject_get_int(&preprint_remaining_);
 
@@ -846,6 +873,13 @@ void PrinterPrintState::update_from_status(const nlohmann::json& status, bool wh
                 lv_subject_get_int(&print_time_left_) != remaining) {
                 lv_subject_set_int(&print_time_left_, remaining);
             }
+        }
+    }
+
+    if (status.contains("virtual_sdcard")) {
+        const auto& sdcard = status["virtual_sdcard"];
+        if (sdcard.contains("progress") && sdcard["progress"].is_number()) {
+            reported_file_progress_ = sdcard["progress"].get<double>();
         }
     }
 
@@ -861,12 +895,7 @@ void PrinterPrintState::update_from_status(const nlohmann::json& status, bool wh
         // position as though it were the slicer's estimate.
         if (display.contains("progress") && display["progress"].is_number() &&
             get_print_lifecycle() != PrintState::Paused) {
-            double raw = display["progress"].get<double>();
-            slicer_progress_ = raw;
-            if (raw > 0.0 && !slicer_progress_active_) {
-                slicer_progress_active_ = true;
-                spdlog::info("[PrinterPrintState] Slicer progress active (M73 detected)");
-            }
+            note_display_progress(display["progress"].get<double>());
         }
         // Klipper keeps the last M117 after a job ends, so a subscription response for
         // an ended job usually carries a PRINT_START message that the live path
@@ -974,8 +1003,9 @@ void PrinterPrintState::update_from_status(const nlohmann::json& status, bool wh
                 // The byte position stands still through PRINT_START, so Moonraker
                 // may not have resent it since this print's reset. Then the first
                 // position after preparation ends is where printing began.
-                if (eta_prep_end_.clock_s > 0 && eta_prep_end_.file_fraction < 0.0) {
-                    eta_prep_end_.file_fraction = file_progress_fraction_;
+                if (eta_prep_end_.clock_s > 0 && eta_prep_end_.fraction < 0.0 &&
+                    !slicer_progress_active_) {
+                    eta_prep_end_.fraction = file_progress_fraction_;
                 }
             }
 
@@ -1835,10 +1865,15 @@ void PrinterPrintState::publish_lifecycle_state() {
     // leave out.
     if (current == static_cast<int>(PrintState::Preparing) &&
         derived == static_cast<int>(PrintState::Printing)) {
+        eta_prep_end_ = {};
         eta_prep_end_.clock_s = lv_subject_get_int(&print_duration_);
-        eta_prep_end_.file_fraction = file_progress_fraction_;
+        // An M73 percent may have stood since before the preparation, so with
+        // M73 active the next one marks the progress.
+        if (!slicer_progress_active_) {
+            eta_prep_end_.fraction = file_progress_fraction_;
+        }
         spdlog::debug("[PrinterPrintState] Preparation ended at print_duration={}s, file {:.4f}",
-                      eta_prep_end_.clock_s, eta_prep_end_.file_fraction);
+                      eta_prep_end_.clock_s, file_progress_fraction_);
     }
 
     if (current != derived) {

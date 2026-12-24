@@ -267,15 +267,10 @@ TEST_CASE("ETA: inputs that support no answer say so rather than saying zero", "
 namespace {
 
 /// A sample from a job whose preparation ended at prep_clock_s of print_duration
-/// with the file prep_file_fraction of the way through. Unless the sample says
-/// otherwise, its progress is the file's byte position.
-PrintEtaInputs after_prep(PrintEtaInputs in, int prep_clock_s, double prep_file_fraction = 0.0) {
+/// with the job prep_fraction of the way through.
+PrintEtaInputs after_prep(PrintEtaInputs in, int prep_clock_s, double prep_fraction = 0.0) {
     in.prep_clock_s = prep_clock_s;
-    in.prep_file_fraction = prep_file_fraction;
-    if (in.file_fraction < 0.0) {
-        in.file_fraction =
-            in.progress_fraction >= 0.0 ? in.progress_fraction : in.progress_pct / 100.0;
-    }
+    in.prep_fraction = prep_fraction;
     return in;
 }
 
@@ -294,18 +289,6 @@ TEST_CASE("ETA: progress already made when preparation ended is not credited to 
     // Thumbnails put the file 10% in before the first printed move: 400s
     // printed the 40 points from 10% to 50%, 10s per point, 50 points left.
     CHECK(est.remaining_seconds(after_prep(fine_job(0.5, 1000), 600, 0.10)) == 500);
-}
-
-TEST_CASE("ETA: the printed span is measured in file bytes when M73 takes over from them",
-          "[print][eta][prep_clock]") {
-    PrintEtaEstimator est;
-    // Preparation ends with the file 10% in, read off display_status while M73
-    // had lapsed. Printing then reaches byte 22% while M73 reads 12%: 500s
-    // printed 12 byte points, so the 78 points left take 3250s. Measured from
-    // the 10% mark to M73's 12%, the same 500s would read as 2 points.
-    PrintEtaInputs in = fine_job(0.12, 1100);
-    in.file_fraction = 0.22;
-    CHECK(est.remaining_seconds(after_prep(in, 600, 0.10)) == 3250);
 }
 
 TEST_CASE("ETA: a clock below the end of preparation is another job's sample",
@@ -341,24 +324,38 @@ nlohmann::json progress_frame(double print_duration_s, double progress) {
     return frame;
 }
 
+nlohmann::json m73_frame(double percent, double file_percent) {
+    nlohmann::json frame = bytes_frame(file_percent / 100.0);
+    frame["display_status"] = {{"progress", percent / 100.0}};
+    return frame;
+}
+
 void set_phase(helix::PrinterState& state, helix::PrintStartPhase phase) {
     state.print_state().set_print_start_state(phase, "", 0);
     helix::ui::UpdateQueue::instance().drain();
 }
 
 /// A job whose PRINT_START extrudes a prime blob and then spends ten minutes
-/// loading lanes on print_duration's clock, then prints from byte 3% to 53% in
-/// 500s: 10s per point, 470s for the 47 points left.
-void run_prep_then_print(helix::PrinterState& state) {
+/// loading lanes on print_duration's clock.
+void run_prep(helix::PrinterState& state) {
     state.update_from_status(nlohmann::json{{"print_stats", {{"state", "standby"}}}});
     nlohmann::json start = progress_frame(0, 0.0);
     start["print_stats"]["state"] = "printing";
     state.update_from_status(start);
     set_phase(state, helix::PrintStartPhase::HOMING);
     REQUIRE(state.print_state().get_print_lifecycle() == PrintState::Preparing);
+    // A macro's own M73, which lapses to the byte position before printing starts.
+    for (const double percent : {0.1, 0.0}) {
+        state.update_from_status(nlohmann::json{{"display_status", {{"progress", percent}}}});
+    }
     state.update_from_status(clock_frame(600));
     set_phase(state, helix::PrintStartPhase::IDLE);
     REQUIRE(state.print_state().get_print_lifecycle() == PrintState::Printing);
+}
+
+/// The same, then byte 3% to 53% in 500s: 10s per point, 470s for the 47 points left.
+void run_prep_then_print(helix::PrinterState& state) {
+    run_prep(state);
     // The byte position stood still through PRINT_START, so its first move
     // after the reset arrives once printing starts.
     state.update_from_status(bytes_frame(0.03));
@@ -411,4 +408,34 @@ TEST_CASE_METHOD(HelixTestFixture,
     state.update_from_status(bytes_frame(0.4));
     state.update_from_status(clock_frame(800));
     CHECK(lv_subject_get_int(time_left) == 1200);
+}
+
+TEST_CASE_METHOD(HelixTestFixture,
+                 "ETA: with M73 the rate after preparation follows the slicer's percent, not bytes",
+                 "[print][eta][prep_clock][printer_state]") {
+    // A slow first layer with few bytes, then dense layers. Printing reaches M73
+    // 1% at 643s, and the time left is the rate since then over the points left.
+    struct Row {
+        double m73, file_percent;
+        int clock_s, time_left;
+    };
+    const Row rows[] = {
+        {15, 1.9, 1239, 3618},  // 596s for 14 points, 85 left; bytes say 10.9 hours
+        {54, 64.7, 2852, 1917}, // 2209s for 53 points, 46 left; bytes say 20 min
+    };
+    lv_init_safe();
+    for (const Row& r : rows) {
+        CAPTURE(r.m73);
+        helix::PrinterState& state = get_printer_state();
+        PrinterStateTestAccess::reset(state);
+        state.init_subjects(false);
+        run_prep(state);
+        state.update_from_status(m73_frame(0.3, 0.3));
+        state.update_from_status(clock_frame(643));
+        state.update_from_status(m73_frame(1, 0.4));
+        state.update_from_status(m73_frame(r.m73, r.file_percent));
+        state.update_from_status(clock_frame(r.clock_s));
+        CHECK(lv_subject_get_int(state.print_state().get_print_time_left_subject()) == r.time_left);
+        state.update_from_status(nlohmann::json{{"print_stats", {{"state", "complete"}}}});
+    }
 }

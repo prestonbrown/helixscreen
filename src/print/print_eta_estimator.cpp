@@ -17,17 +17,14 @@ void PrintEtaEstimator::reset() {
 }
 
 double PrintEtaEstimator::seconds_left_at_rate(const PrintEtaInputs& in, double fraction) {
-    // Taking the preparation out needs progress on one scale at both ends, and
-    // only the byte position is: display_status reads bytes while M73 has
-    // lapsed and the slicer's time percent once it is fresh. Klipper never
-    // winds print_duration back within one job, so a clock below the end of
-    // preparation is a sample from another job and gets no offset.
-    const double printed_pct = (in.file_fraction - in.prep_file_fraction) * 100.0;
-    if (in.prep_clock_s > 0 && in.print_duration_s >= in.prep_clock_s &&
-        in.prep_file_fraction >= 0.0 && in.file_fraction >= 0.0 &&
-        printed_pct >= kMinPrintedSpanPct) {
-        const double file_pct_now = std::min(in.file_fraction, 1.0) * 100.0;
-        return (in.print_duration_s - in.prep_clock_s) / printed_pct * (100.0 - file_pct_now);
+    // Klipper never winds print_duration back within one job, so a clock below
+    // the end of preparation is a sample from another job and gets no offset.
+    // The tolerance keeps whole M73 percents one point apart from missing the
+    // minimum span by a binary fraction.
+    const double printed = fraction - in.prep_fraction;
+    if (in.prep_clock_s > 0 && in.print_duration_s >= in.prep_clock_s && in.prep_fraction >= 0.0 &&
+        printed * 100.0 >= kMinPrintedSpanPct - 1e-6) {
+        return (in.print_duration_s - in.prep_clock_s) / printed * (1.0 - fraction);
     }
     return in.print_duration_s * (1.0 - fraction) / fraction;
 }
