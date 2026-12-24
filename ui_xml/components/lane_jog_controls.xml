@@ -45,9 +45,9 @@
                     text0="$text0" text1="$text1" text2="$text2" text3="$text3" chip3_hidden="$chip3_hidden"
                     two_rows="false" chip_h="#cal_button_h"/>
     <lv_obj name="jog_buttons"
-            width="$buttons_w" height="$buttons_h" flex_grow="$buttons_grow" style_max_height="#button_height_xxlarge"
-            style_min_width="content" flex_flow="row" style_pad_all="0" style_pad_gap="#space_sm" style_bg_opa="0"
-            style_border_width="0" scrollable="false">
+            width="$buttons_w" height="$buttons_h" flex_grow="$buttons_grow" style_min_height="#cal_button_h"
+            style_max_height="#button_height_xxlarge" style_min_width="content" flex_flow="row" style_pad_all="0"
+            style_pad_gap="#space_sm" style_bg_opa="0" style_border_width="0" scrollable="false">
       <ui_button name="btn_jog_retract"
                  width="0" height="100%" flex_grow="1" style_min_width="content" style_pad_hor="#space_sm"
                  icon="arrow_up" icon_size="$icon_size" text="Retract" variant="secondary" solid="true"
