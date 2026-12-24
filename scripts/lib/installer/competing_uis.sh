@@ -349,14 +349,72 @@ stop_kmod_competing_uis() {
 # 1 = install /etc/init.d/S99creality-backend so the trio starts at boot and
 #     Creality Print / Creality Cloud keep reaching the printer.
 # 0 = leave the whole stock stack down (the backend ports stay closed).
-# This is the one-line default the platform carries; flip it here if the
-# on-device coexistence verification says otherwise.
-K1_CREALITY_BACKEND_ENABLED="${K1_CREALITY_BACKEND_ENABLED:-1}"
+# resolve_k1_creality_backend settles the choice and leaves it in
+# K1_CREALITY_BACKEND_ENABLED; a new install that chose nothing gets 1.
 
 # Where the backend init script is deployed. S99creality-backend sorts before
 # S99helixscreen and S99start_app, so the backend is up before the UI takes
 # the display and before any stock script a later restore re-enables.
 K1_CREALITY_BACKEND_INIT="/etc/init.d/S99creality-backend"
+
+# The saved backend choice: the last K1_CREALITY_BACKEND_ENABLED=0|1 line in
+# config/helixscreen.env, empty when there is none. The init script reads the
+# same line at boot.
+_k1_backend_saved_choice() {
+    local f="${INSTALL_DIR}/config/helixscreen.env"
+    [ -f "$f" ] || return 0
+    tr -d '\r' < "$f" \
+        | sed -n "s/^[[:space:]]*K1_CREALITY_BACKEND_ENABLED=[\"']*\([01]\)[\"']*[[:space:]]*\$/\1/p" \
+        | tail -n 1
+}
+
+# Write the choice into config/helixscreen.env, which updates, config
+# migration and a reinstall that keeps the config all carry.
+# Args: $1 = 0 or 1
+_k1_backend_save_choice() {
+    local f="${INSTALL_DIR}/config/helixscreen.env" tmp
+    [ "$(_k1_backend_saved_choice)" = "$1" ] && return 0
+    if [ -f "$f" ] && grep -q '^[[:space:]]*K1_CREALITY_BACKEND_ENABLED=' "$f" 2>/dev/null; then
+        tmp="${TMP_DIR:-/tmp}/k1-backend-env.$$"
+        sed "s/^[[:space:]]*K1_CREALITY_BACKEND_ENABLED=.*/K1_CREALITY_BACKEND_ENABLED=$1/" "$f" > "$tmp" \
+            && $(file_sudo "$f") tee "$f" < "$tmp" >/dev/null \
+            || log_warn "Could not save K1_CREALITY_BACKEND_ENABLED=$1 to $f"
+        rm -f "$tmp"
+    else
+        printf '\n# Stock Creality backend on K1 (master-server, app-server, web-server): 1 = keep, 0 = leave off.\nK1_CREALITY_BACKEND_ENABLED=%s\n' "$1" \
+            | $(file_sudo "$f") tee -a "$f" >/dev/null \
+            || log_warn "Could not save K1_CREALITY_BACKEND_ENABLED=$1 to $f"
+    fi
+}
+
+# Decide whether the Creality backend is wanted; sets
+# K1_CREALITY_BACKEND_ENABLED to 0 or 1. In order:
+#   1. K1_CREALITY_BACKEND_ENABLED already set (the installer's environment).
+#   2. K1_CREALITY_BACKEND_ENABLED=0|1 in config/helixscreen.env.
+#   3. An init script we installed (it has a ledger entry) that is now missing
+#      or not executable: the user turned it off by hand.
+#   4. On.
+# A 0 is saved to helixscreen.env, so later updates, the init script at boot
+# and a reinstall that keeps the config see the same answer. A 1 replaces a
+# saved 0 and otherwise leaves the file alone.
+resolve_k1_creality_backend() {
+    local want="${K1_CREALITY_BACKEND_ENABLED:-}" saved ledger
+    case "$want" in 0|1) ;; *) want="" ;; esac
+    saved="$(_k1_backend_saved_choice)"
+    [ -n "$want" ] || want="$saved"
+    if [ -z "$want" ]; then
+        ledger="$(_ledger_path .disabled_services)"
+        if [ -f "$ledger" ] && grep -qxF "sysv-created:${K1_CREALITY_BACKEND_INIT}" "$ledger" 2>/dev/null \
+           && [ ! -x "$K1_CREALITY_BACKEND_INIT" ]; then
+            log_info "The Creality backend init script was turned off by hand; leaving it off"
+            want=0
+        fi
+    fi
+    K1_CREALITY_BACKEND_ENABLED="${want:-1}"
+    if [ "$K1_CREALITY_BACKEND_ENABLED" = "0" ] || [ -n "$saved" ]; then
+        _k1_backend_save_choice "$K1_CREALITY_BACKEND_ENABLED"
+    fi
+}
 
 # Stop the stock Creality display stack on K1 series. Monitor and
 # display-server are the framebuffer contenders; the backend trio
@@ -384,6 +442,7 @@ record_k1_stock_ui_disable() {
 }
 
 stop_k1_stock_competing_uis() {
+    resolve_k1_creality_backend
     if [ -f /etc/init.d/S99start_app ]; then
         if [ -x /etc/init.d/S99start_app ]; then
             log_info "Stopping stock Creality UI (S99start_app)..."
@@ -421,14 +480,21 @@ stop_k1_stock_competing_uis() {
 # stack themselves, so there is no stock backend of ours to spare) and on
 # every non-K1 firmware.
 install_k1_creality_backend() {
-    if [ "$K1_CREALITY_BACKEND_ENABLED" != "1" ]; then
-        return 0
-    fi
-
     case "${K1_FIRMWARE:-}" in
         stock_klipper|guilouz) ;;
         *) return 0 ;;
     esac
+
+    resolve_k1_creality_backend
+    if [ "$K1_CREALITY_BACKEND_ENABLED" != "1" ]; then
+        # Off by choice: an init script left from an earlier install must not
+        # start at the next boot, and nothing here starts the servers.
+        if [ -x "$K1_CREALITY_BACKEND_INIT" ]; then
+            chmod a-x "$K1_CREALITY_BACKEND_INIT" 2>/dev/null \
+                || $SUDO chmod a-x "$K1_CREALITY_BACKEND_INIT" 2>/dev/null || true
+        fi
+        return 0
+    fi
 
     local src="${INSTALL_DIR}/config/creality-backend.init"
     if [ ! -f "$src" ]; then

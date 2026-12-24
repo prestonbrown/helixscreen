@@ -792,6 +792,7 @@ except `config/` and `platform/`, so a cache there would be wiped on every refre
 |---------|-------|
 | **Detection** | Buildroot OS + `/usr/data` + 2+ K1 indicators (pellcorp, printer_data, get_sn_mac.sh, etc.) |
 | **Firmware** | `detect_k1_firmware`: `/usr/data/pellcorp` is `simple_af`, else `/usr/data/helper-script` is `guilouz`, else `stock_klipper`. GuppyScreen is not a marker. Only `simple_af` skips stopping the stock stack (`S99start_app`) and installing `S99creality-backend` |
+| **Creality backend choice** | `scripts/lib/installer/competing_uis.sh#resolve_k1_creality_backend` decides, in order: `K1_CREALITY_BACKEND_ENABLED` in the installer's environment, the same key in `config/helixscreen.env`, then an init script we recorded in `.disabled_services` that is now missing or not executable (the user turned it off). A resolved 0 is saved to `helixscreen.env`, so updates, config migration, a kept-config reinstall and `config/creality-backend.init` at boot all honor it; an off backend is never started by an update. Uninstall drops the script's ledger entry. In-app updates run the INSTALLED `install.sh`, so the first update to a version with this logic still runs the old installer: only the saved `helixscreen.env` line is honored there (the new init script reads it) |
 | **Install dir** | `/usr/data/helixscreen` |
 | **Init script** | `/etc/init.d/S99helixscreen` |
 | **Previous UI** | `/etc/init.d/S99guppyscreen` for `simple_af`; on `guilouz` and `stock_klipper` the generic loop stops and records `S*guppyscreen*` |
