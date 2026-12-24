@@ -10,10 +10,15 @@
 
 #include "../test_fixtures.h"
 #include "../test_helpers/camera_settings_overlay_test_access.h"
+#include "app_globals.h"
 #include "camera_settings_overlay.h"
+#include "core/update_queue.h"
 #include "panel_widget_config.h"
+#include "printer_capabilities_state.h"
+#include "printer_state.h"
 #include "scope_exit.h"
 
+#include <array>
 #include <string>
 #include <vector>
 
@@ -177,6 +182,57 @@ TEST_CASE_METHOD(CameraSettingsFixture,
     CHECK(saved().value("flip_h", true) == false);
     CHECK(saved().value("flip_v", false) == true);
     CHECK(saved().value("source", "") == "Chamber");
+}
+
+TEST_CASE_METHOD(CameraSettingsFixture,
+                 "CameraSettingsOverlay: covered or asleep, the panel lets the camera go",
+                 "[camera][webcam]") {
+    const auto drain = [this] {
+        for (int i = 0; i < 4; ++i) {
+            helix::ui::UpdateQueue::instance().drain();
+            process_lvgl(5); // the next tick
+        }
+    };
+    auto& nav = NavigationManager::instance();
+    nav.init();
+    std::array<lv_obj_t*, kUiPanelCount> roots{};
+    for (auto& root : roots) {
+        root = lv_obj_create(test_screen());
+    }
+    nav.set_panels(roots.data());
+    auto& printer = get_printer_state().capabilities_state();
+    printer.set_webcam_available(true, "http://127.0.0.1:9/stream", ""); // refuses connections
+    drain();
+    ScopeExit close([&] {
+        overlay.destroy_overlay_ui();
+        printer.set_webcam_available(false);
+        drain();
+        nav.deinit_subjects();
+    });
+
+    REQUIRE(overlay.show(test_screen()));
+    drain();
+    REQUIRE(overlay.is_visible());
+    REQUIRE(Access::has_stream(overlay));
+
+    SECTION("another screen on top") {
+        lv_obj_t* cover = lv_obj_create(test_screen());
+        nav.register_overlay_instance(cover, nullptr);
+        nav.push_overlay(cover);
+        drain();
+        CHECK_FALSE(Access::has_stream(overlay));
+        nav.go_back();
+        drain();
+    }
+    SECTION("the display asleep") {
+        nav.suspend_active(DeactivateReason::Suspended);
+        drain();
+        CHECK_FALSE(Access::has_stream(overlay));
+        nav.resume_active();
+        drain();
+    }
+    CHECK(overlay.is_visible());
+    CHECK(Access::has_stream(overlay));
 }
 
 #endif // HELIX_HAS_CAMERA

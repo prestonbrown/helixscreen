@@ -36,7 +36,7 @@ namespace helix {
  * The picture is a CameraView like the tile's. It joins the tile's stream before
  * the tile leaves it and holds it until the tile is back, so opening the panel
  * never makes a second connection to a camera, and it asks for no more frames
- * than the tile does. Covered or asleep, it is paused.
+ * than the tile does. Covered by another screen or asleep, it lets the camera go.
  */
 class CameraSettingsOverlay : public OverlayBase {
   public:

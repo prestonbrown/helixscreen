@@ -8,6 +8,8 @@
 #if HELIX_HAS_CAMERA
 
 #include "ui_callback_helpers.h"
+#include "ui_nav.h"
+#include "ui_next_tick.h"
 #include "ui_picker_option_row.h"
 #include "ui_utils.h"
 
@@ -139,9 +141,16 @@ void CameraSettingsOverlay::on_deactivating(DeactivateReason reason) {
         stop_picture(); // the image goes
         return;
     }
-    // Paused rather than left: the tile joins the stream as the home screen comes
-    // back, and only then does on_dismissed() leave it.
+    // Paused rather than left: on a close the tile joins the stream as the home screen
+    // comes back, within this same navigation, and on_dismissed() leaves it once the
+    // panel has slid out. Covered by another screen or asleep, nothing comes to join:
+    // the camera is let go on the next tick, and on_activate() connects again.
     view_.set_max_fps(0);
+    helix::ui::run_next_tick(object_lifetime_.token(), [this]() {
+        if (!is_visible() && overlay_root_ && helix::nav::is_in_stack(overlay_root_)) {
+            stop_picture();
+        }
+    });
 }
 
 void CameraSettingsOverlay::on_dismissed() {

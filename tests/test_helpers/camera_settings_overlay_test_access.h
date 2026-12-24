@@ -22,6 +22,9 @@ class CameraSettingsOverlayTestAccess {
     static void publish_sources(CameraSettingsOverlay& o, const std::vector<WebcamInfo>& cams) {
         o.publish_sources(cams);
     }
+    static bool has_stream(const CameraSettingsOverlay& o) {
+        return o.view_.has_stream();
+    }
     static void select_source(CameraSettingsOverlay& o, int index) {
         o.select_source(index);
     }
