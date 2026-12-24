@@ -104,6 +104,8 @@ bool CameraView::start(const std::string& source, const nlohmann::json& transfor
 
     feed_ = *feed;
     stream_ = std::make_unique<CameraStream>();
+    // The active printer's own camera may poll fast while that printer is proven idle.
+    stream_->set_follow_active_printer(true);
     apply_transform(transform_config);
 
     // Decode at display resolution instead of full camera resolution, which

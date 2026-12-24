@@ -177,12 +177,23 @@ CameraStream::FetchMode CameraStream::choose_fetch_mode(const std::string& strea
     return snapshot_url.empty() ? FetchMode::None : FetchMode::Snapshot;
 }
 
-int CameraStream::snapshot_interval_ms(bool job_holds_machine, int max_fps) {
-    const int base = job_holds_machine ? kBusySnapshotIntervalMs : kIdleSnapshotIntervalMs;
+bool CameraStream::fast_pace(bool follows_active_printer, bool active_printer_idle,
+                             bool tile_reported, bool tile_idle) {
+    if (!follows_active_printer && !tile_reported) {
+        return false;
+    }
+    return (!follows_active_printer || active_printer_idle) && (!tile_reported || tile_idle);
+}
+
+int CameraStream::snapshot_interval_ms(bool fast, int max_fps) {
+    const int base = fast ? kIdleSnapshotIntervalMs : kBusySnapshotIntervalMs;
     return max_fps > 0 ? std::max(base, 1000 / max_fps) : base;
 }
 
-int CameraStream::snapshot_wait_ms(int interval_ms, int fetch_ms) {
+int CameraStream::snapshot_wait_ms(bool fast, int interval_ms, int fetch_ms) {
+    if (!fast) {
+        return interval_ms;
+    }
     fetch_ms = std::max(fetch_ms, 0);
     if (fetch_ms > interval_ms / 2) {
         return fetch_ms;
@@ -190,9 +201,15 @@ int CameraStream::snapshot_wait_ms(int interval_ms, int fetch_ms) {
     return interval_ms - fetch_ms;
 }
 
+bool CameraStream::fast_pace_now() const {
+    const bool follows = follow_active_printer_.load(std::memory_order_relaxed);
+    const bool active_idle = follows && get_printer_state().print_state().idle_proven_any_thread();
+    return fast_pace(follows, active_idle, tile_reported_.load(std::memory_order_relaxed),
+                     tile_idle_.load(std::memory_order_relaxed));
+}
+
 int CameraStream::current_snapshot_interval_ms() const {
-    return snapshot_interval_ms(get_printer_state().print_state().job_holds_machine_any_thread(),
-                                get_max_fps());
+    return snapshot_interval_ms(fast_pace_now(), get_max_fps());
 }
 
 void CameraStream::start(const std::string& stream_url, const std::string& snapshot_url,
@@ -679,17 +696,20 @@ void CameraStream::snapshot_poll_loop() {
                 note_snapshot_failure(poll_token);
             }
         }
+        const auto fetch_ended = Clock::now();
         const auto fetch_ms = static_cast<int>(
-            std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - started).count());
+            std::chrono::duration_cast<std::chrono::milliseconds>(fetch_ended - started).count());
 
         // The wait is re-read every step, so a print starting or ending changes
         // the pace of the picture already being waited for.
         while (!poll_token.expired_no_lvgl() && running_.load()) {
-            const int wait_ms = snapshot_wait_ms(current_snapshot_interval_ms(), fetch_ms);
-            const auto elapsed_ms =
-                std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - started)
+            const bool fast = fast_pace_now();
+            const int wait_ms =
+                snapshot_wait_ms(fast, snapshot_interval_ms(fast, get_max_fps()), fetch_ms);
+            const auto since_fetch_end_ms =
+                std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now() - fetch_ended)
                     .count();
-            const auto remaining = static_cast<int64_t>(fetch_ms) + wait_ms - elapsed_ms;
+            const auto remaining = static_cast<int64_t>(wait_ms) - since_fetch_end_ms;
             if (remaining <= 0) {
                 break;
             }
@@ -715,13 +735,7 @@ void CameraStream::fetch_snapshot() {
         if (fps == 0) {
             return; // Paused — skip snapshot fetch
         }
-        if (fps > 0) {
-            auto now = std::chrono::steady_clock::now();
-            auto min_interval = std::chrono::microseconds(1000000 / fps);
-            if (now - last_frame_time_ < min_interval) {
-                return; // Too soon — skip this snapshot
-            }
-        }
+        // The poll loop already spaces requests by this rate.
     }
 
     spdlog::trace("[CameraStream] Fetching snapshot from {}", snapshot_url_);

@@ -113,7 +113,7 @@ class CameraConfigModal : public Modal {
     lv_subject_t flip_v_active_{};
     lv_subject_t why_shown_{}; // 1 while the selected camera shows snapshots for want of a player
     lv_subject_t why_text_{};
-    static constexpr size_t kWhyTextLen = 160;
+    static constexpr size_t kWhyTextLen = 256;
     std::array<char, kWhyTextLen> why_buf_{};
     lv_subject_t source_count_{}; // rows in the picker (Automatic + cameras); drives the <repeat>
     std::array<lv_subject_t, kMaxRows> source_active_{}; // 1 on the selected row

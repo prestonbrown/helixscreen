@@ -69,8 +69,8 @@ static void camera_widget_init_subjects() {
     });
 }
 
-// Shows what @p view's stream is doing, once per change.
-static void show_feed_label(const helix::CameraView& view, bool picture_shown) {
+// Writes what @p view's stream is doing, once per change.
+static void update_feed_label(const helix::CameraView& view) {
     if (!s_subjects.initialized()) {
         return;
     }
@@ -78,6 +78,14 @@ static void show_feed_label(const helix::CameraView& view, bool picture_shown) {
     if (label != s_feed_label_buf) {
         lv_subject_copy_string(&s_camera_feed_label_subject, label.c_str());
     }
+}
+
+// Writes the label and whether a picture is showing, which reveals it.
+static void show_feed_label(const helix::CameraView& view, bool picture_shown) {
+    if (!s_subjects.initialized()) {
+        return;
+    }
+    update_feed_label(view);
     lv_subject_set_int(&s_camera_feed_shown_subject, picture_shown ? 1 : 0);
 }
 
@@ -289,10 +297,14 @@ void CameraWidget::on_activate() {
             if (!fullscreen_overlay_) {
                 spdlog::debug("[CameraWidget] Display sleeping — stopping camera stream");
                 stop_stream();
+            } else {
+                // Nobody sees the picture, so stop fetching it.
+                view_.set_max_fps(0);
             }
         } else if (fullscreen_overlay_ || (active_ && !compact_)) {
             spdlog::debug("[CameraWidget] Display waking — restarting camera stream");
             start_stream();
+            update_stream_fps();
         }
     });
 
@@ -396,7 +408,13 @@ void CameraWidget::start_stream() {
                 }
             }
         },
-        [this](const std::string& status) { set_status_text(status.c_str()); });
+        [this](const std::string& status) {
+            set_status_text(status.c_str());
+            // A stream that gave up on MJPEG changes the kind of feed.
+            if (fullscreen_image_) {
+                update_feed_label(view_);
+            }
+        });
     if (!started) {
         spdlog::debug("[CameraWidget] start_stream: no URLs available yet, waiting for observer");
         return;
@@ -736,9 +754,13 @@ bool StandaloneCameraViewer::open(lv_obj_t* parent_screen) {
                 lv_obj_add_flag(viewer->spinner_, LV_OBJ_FLAG_HIDDEN);
             }
         },
-        [](const std::string& status) {
+        [viewer](const std::string& status) {
             spdlog::debug("[CameraWidget] Standalone stream status: {}", status);
+            update_feed_label(viewer->view_);
         });
+    viewer->view_.on_display_sleep([viewer](bool sleeping) {
+        viewer->view_.set_max_fps(sleeping ? 0 : viewer->view_.target_fps());
+    });
     if (!started) {
         spdlog::warn("[CameraWidget] Standalone fullscreen: no webcam URLs available");
         delete viewer;
