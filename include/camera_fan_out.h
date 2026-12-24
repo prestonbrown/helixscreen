@@ -104,7 +104,8 @@ class CameraFanOut {
         Sink(const Sink&) = delete;
         Sink& operator=(const Sink&) = delete;
 
-        void set_transform(const CameraStream::Transform& transform);
+        /// @return whether that changed anything.
+        bool set_transform(const CameraStream::Transform& transform);
 
         /// Frames per second this view wants; 0 pauses it, -1 is unlimited.
         /// @return whether that changed anything.
@@ -139,6 +140,8 @@ class CameraFanOut {
         std::chrono::steady_clock::time_point last_delivery_{};
         lv_draw_buf_t* front_ = nullptr;
         lv_draw_buf_t* back_ = nullptr;
+        /// How the picture in front_ is turned, as transform_bits_.
+        uint32_t front_bits_ = 0;
         std::unique_ptr<uint8_t[]> scratch_;
         size_t scratch_size_ = 0;
     };
@@ -160,6 +163,12 @@ class CameraFanOut {
     /// claim on stream buffers. Shown, the copy keeps the frozen frame while
     /// the stream decodes and resizes for other views. Main thread.
     void freeze(const std::shared_ptr<Sink>& sink);
+
+    /// Hand @p sink the camera's last picture again, turned as the sink now asks,
+    /// without waiting for the next frame: the one it shows, else the one another
+    /// view shows. A feed of slow snapshots so answers a turn, and a view that joins
+    /// it, at once. Nothing when no view has a picture yet. Main thread.
+    void redraw(const std::shared_ptr<Sink>& sink);
 
     /// The size to decode at, in camera orientation: on each axis the largest
     /// any unpaused view asks for, with a quarter-turned view's box turned
@@ -185,6 +194,12 @@ class CameraFanOut {
         RetiredPtr pending;
     };
     static void release_stream_ref(StreamLedger& ledger);
+
+    /// Draw @p src, a picture already turned by @p src_bits, into @p sink's own
+    /// buffers the way the sink asks for, and move the sink off the stream's
+    /// buffer. Buffers no longer shown join @p retired. Call with the sink's buffer
+    /// lock held. Returns false, changing nothing, when out of memory.
+    bool draw_into(Sink& sink, const lv_draw_buf_t* src, uint32_t src_bits, RetiredPtr& retired);
 
     std::vector<std::shared_ptr<Sink>> snapshot() const;
 

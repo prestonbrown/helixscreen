@@ -4,7 +4,6 @@
 action_prompt_modal
 batch_filament_modal
 bed_drying_modal
-camera_config_modal
 change_host_modal
 clog_detection_config_modal
 create_filament_modal

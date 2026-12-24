@@ -144,10 +144,11 @@ If your camera is mounted at an angle or its image comes in mirrored, you can co
 
 1. Enter **Edit Mode** (long-press the grid)
 2. **Tap** the Camera widget to select it, then tap it again to open its menu
-3. Tap **Configure** to open the Camera configuration modal
-4. Adjust the settings and tap **Save** (or **Cancel** to discard)
+3. Tap **Configure** to open the Camera panel, which shows the live picture next to its settings
+4. Adjust the settings. Each change shows in the picture and is saved right away
+5. Tap the back arrow to return to arranging the home screen
 
-The modal offers:
+The panel offers:
 
 - **Source** - which webcam the widget shows: **Automatic** (the printer's preferred camera), or one of your printer's named webcams. The choice is saved per widget, so two Camera widgets can show two different feeds. If the named camera disappears from Moonraker, the widget falls back to the automatic choice until it returns. See [Camera](camera.md) for details.
 - **Rotation**: rotate the feed by **0°, 90°, 180°, or 270°**. The current rotation is highlighted.

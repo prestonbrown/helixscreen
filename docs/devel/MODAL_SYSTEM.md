@@ -81,7 +81,7 @@ the edge.
 | Mechanism | Use Case | Examples |
 |-----------|----------|---------|
 | **Dialog** (`Modal`) | A confirmation, or one value to enter | Print cancel, Z-offset save, rename, WiFi password |
-| **Slide-in panel** (`OverlayBase`) | Settings, a list to pick from, a form, anything with a picture | Network settings, print tune, theme editor |
+| **Slide-in panel** (`OverlayBase`) | Settings, a list to pick from, a form, anything with a picture | Camera settings, network settings, print tune |
 | **Panel** | Main navigation content | Home, controls, settings, print select |
 
 - Settings in a slide-in panel apply right away, with no Save or Cancel. A form that composes
@@ -91,6 +91,21 @@ the edge.
   list, a scroll area of its own, more than one text field or more than two settings. Dialogs
   older than the rule are named in `scripts/dialog_content_baseline.txt`, which only shrinks:
   convert one, delete its line. A deliberate exception says `DIALOG_OK: <reason>` in the file.
+
+### A home tile's settings panel
+
+`CameraSettingsOverlay` (`src/ui/home/camera_settings_overlay.cpp`, `ui_xml/camera_settings_overlay.xml`)
+is the pattern for a tile's settings, opened by the gear while the user arranges the home screen:
+
+- The tile returns the overlay from `PanelWidget::edit_settings_overlay()` in place of
+  `on_edit_configure()`. `GridEditMode` shows it, holds the edit session, its page and the
+  selected tile while it is open, and is back on them when it closes. Leaving for another
+  screen ends the session as it always does.
+- The overlay saves each change as it is made
+  (`PanelWidgetManager::save_widget_config()`), so no way out can lose one. It knows the tile
+  by its ids only: the tile may be rebuilt or gone.
+- The tile gets the saved config through `set_config()` as the home screen comes back, before
+  its `on_activate()`, and must apply it there while it is live.
 
 ---
 

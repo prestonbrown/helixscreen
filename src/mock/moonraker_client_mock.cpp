@@ -35,6 +35,7 @@
 #include "runtime_config.h"
 #include "shaper_response.h"
 #include "simulated_clock.h"
+#include "webcam_selection.h"
 
 #include <spdlog/spdlog.h>
 
@@ -133,7 +134,8 @@ std::vector<WebcamInfo> MoonrakerClientMock::Impl::parse_mock_webcams(const char
         if (item.empty())
             continue;
         WebcamInfo cam;
-        // "Name=URL" streams from an absolute MJPEG URL (a local test server).
+        // "Name=URL" is an absolute URL on a local test server: the MJPEG stream, or
+        // the snapshot of a service whose video cannot be played.
         std::string url;
         if (size_t eq = item.find('='); eq != std::string::npos) {
             url = item.substr(eq + 1);
@@ -145,6 +147,9 @@ std::vector<WebcamInfo> MoonrakerClientMock::Impl::parse_mock_webcams(const char
         std::string path = index == 0 ? "/webcam/" : "/webcam" + std::to_string(index + 1) + "/";
         cam.stream_url = url.empty() ? path + "?action=stream" : url;
         cam.snapshot_url = path + "?action=snapshot";
+        if (!url.empty() && !webcam::is_mjpeg_service(cam.service)) {
+            cam.snapshot_url = url;
+        }
         cams.push_back(std::move(cam));
         ++index;
     }

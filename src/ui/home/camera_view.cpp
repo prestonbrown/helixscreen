@@ -259,6 +259,8 @@ void CameraView::join(std::shared_ptr<Shared> shared, const CameraStream::Transf
         transform, target_w, target_h, target_fps_);
     shared_ = std::move(shared);
     retune(*shared_);
+    // The picture another view of this camera shows is this one's until a frame comes.
+    shared_->fan_out->redraw(sink_);
 }
 
 void CameraView::retune(Shared& shared) {
@@ -340,13 +342,22 @@ void CameraView::set_max_fps(int fps) {
     }
 }
 
+bool CameraView::feed_changed(const std::string& source) const {
+    const auto feed = CameraStream::resolve_from_printer(source);
+    return !feed || feed->stream_url != feed_.stream_url ||
+           feed->snapshot_url != feed_.snapshot_url;
+}
+
 void CameraView::apply_transform(const nlohmann::json& transform_config) {
     if (!sink_) {
         return;
     }
     const auto t = CameraStream::transform_from_config(transform_config, feed_);
-    sink_->set_transform(t);
+    if (!sink_->set_transform(t)) {
+        return;
+    }
     retune(*shared_);
+    shared_->fan_out->redraw(sink_);
     spdlog::debug("[CameraView] Transform: rotation={}, flip_h={}, flip_v={}",
                   static_cast<int>(t.rotation), t.flip_h, t.flip_v);
 }

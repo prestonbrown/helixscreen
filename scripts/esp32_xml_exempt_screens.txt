@@ -22,6 +22,7 @@ calibration_pid_panel.xml
 calibration_routine_overlay.xml
 calibration_run_overlay.xml
 calibration_tool_offset_panel.xml
+camera_settings_overlay.xml
 calibration_zoffset_panel.xml
 clock_face_picker.xml
 components/action_prompt_button.xml
@@ -43,7 +44,6 @@ components/calibration_run_pick_row.xml
 components/calibration_run_prereq_row.xml
 components/calibration_run_result_row.xml
 components/calibration_run_step_row.xml
-components/camera_config_modal.xml
 components/camera_fullscreen.xml
 components/dashboard_row.xml
 components/dashboard_tile.xml

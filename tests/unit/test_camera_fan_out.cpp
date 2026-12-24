@@ -132,6 +132,54 @@ TEST_CASE("CameraFanOut: every view of a stream gets each frame, turned its own 
     CHECK(mirrored.statuses == std::vector<std::string>{"Stream error"});
 }
 
+TEST_CASE("CameraFanOut: a redraw turns the last picture as the next frame would be",
+          "[camera][camera_fan_out]") {
+    TestFrame frame;
+    std::vector<CameraStream::Transform> turns;
+    for (const auto r : {CameraRotation::None, CameraRotation::Rotate90, CameraRotation::Rotate180,
+                         CameraRotation::Rotate270}) {
+        for (int flips = 0; flips < 4; ++flips) {
+            turns.push_back(rotated(r));
+            turns.back().flip_h = (flips & 1) != 0;
+            turns.back().flip_v = (flips & 2) != 0;
+        }
+    }
+    const auto pixels = [](const lv_draw_buf_t* f) {
+        std::vector<std::pair<int, int>> out{{f->header.w, f->header.h}};
+        for (int y = 0; y < static_cast<int>(f->header.h); ++y) {
+            for (int x = 0; x < static_cast<int>(f->header.w); ++x) {
+                out.push_back(source_of(f, x, y));
+            }
+        }
+        return out;
+    };
+    int differ = 0;
+    for (const auto& from : turns) {
+        for (const auto& to : turns) {
+            CameraFanOut fan_out;
+            Received view;
+            Received joined;
+            auto sink = fan_out.add(view.deliver(), view.status(), from, 0, 0, 15);
+            fan_out.redraw(sink); // no picture yet
+            REQUIRE(view.frames.empty());
+            fan_out.deliver(frame.buf);
+            // A view joining gets the picture the first one shows.
+            auto second = fan_out.add(joined.deliver(), joined.status(), to, 0, 0, 0);
+            fan_out.redraw(second);
+            sink->set_transform(to);
+            fan_out.redraw(sink);
+            REQUIRE(view.frames.size() == 2);
+            REQUIRE(joined.frames.size() == 1);
+            const auto redrawn = pixels(view.frames[1]);
+            const auto given = pixels(joined.frames[0]);
+            fan_out.deliver(frame.buf);
+            const auto next = pixels(view.frames[2]);
+            differ += (redrawn != next) + (given != next);
+        }
+    }
+    CHECK(differ == 0);
+}
+
 TEST_CASE("CameraFanOut: each view keeps its own frame rate", "[camera][camera_fan_out]") {
     CameraFanOut fan_out;
     Received fast;

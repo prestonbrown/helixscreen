@@ -2,6 +2,7 @@
 
 #include "grid_edit_mode.h"
 
+#include "ui_nav.h"
 #include "ui_next_tick.h"
 #include "ui_tile_edit_callout.h"
 #include "ui_toast_manager.h"
@@ -14,6 +15,7 @@
 #include "display_settings_manager.h"
 #include "grid_layout.h"
 #include "lvgl.h"
+#include "overlay_base.h"
 #include "panel_widget.h"
 #include "panel_widget_config.h"
 #include "panel_widget_manager.h"
@@ -359,10 +361,10 @@ void GridEditMode::switch_page(lv_obj_t* container, int page_index) {
         return;
     }
     // The widget catalog places onto the page it was opened from, at the cell
-    // the hold measured there, so the session keeps that page while it is open.
-    if (catalog_open_) {
-        spdlog::debug("[GridEditMode] Keeping page {} while the widget catalog is open",
-                      page_index_);
+    // the hold measured there, and a tile's settings panel returns to the tile, so
+    // the session keeps that page while either is open.
+    if (is_overlay_open()) {
+        spdlog::debug("[GridEditMode] Keeping page {} while an overlay is open", page_index_);
         return;
     }
     close_tile_callout();
@@ -422,6 +424,7 @@ void GridEditMode::exit() {
     if (catalog_open_) {
         WidgetCatalogOverlay::close();
     }
+    close_tile_settings();
 
     // The owner ends a live gesture before exiting
     // (HomePanel::exit_grid_edit_mode), so what is left of one here is its
@@ -1062,9 +1065,8 @@ void GridEditMode::undo_last_removal() {
     if (!removed || !active_ || !config_) {
         return;
     }
-    if (catalog_open_) {
-        spdlog::info("[GridEditMode] Undo of '{}' ignored: the widget catalog is open",
-                     removed->entry.id);
+    if (is_overlay_open()) {
+        spdlog::info("[GridEditMode] Undo of '{}' ignored: an overlay is open", removed->entry.id);
         return;
     }
     PanelWidgetEntry entry = std::move(removed->entry);
@@ -1166,7 +1168,7 @@ void GridEditMode::configure_selected_widget() {
     }
 
     auto* widget = static_cast<PanelWidget*>(raw);
-    if (!widget->on_edit_configure()) {
+    if (open_tile_settings(*widget) || !widget->on_edit_configure()) {
         return;
     }
 
@@ -1180,6 +1182,51 @@ void GridEditMode::configure_selected_widget() {
     select_widget(nullptr);
     forget_container_children();
     rebuild_then_select(widget_id);
+}
+
+bool GridEditMode::open_tile_settings(PanelWidget& widget) {
+    OverlayBase* settings = widget.edit_settings_overlay();
+    if (!settings) {
+        return false;
+    }
+    configured_tile_ = selected_widget_id();
+    spdlog::info("[GridEditMode] Opening the settings panel of '{}'", configured_tile_);
+    close_tile_callout();
+    withdraw_undo();
+    tile_settings_open_ = true;
+    notify_gesture_ownership();
+
+    settings->on_next_dismissal([this, token = lifetime_.token()]() {
+        if (!token.expired()) {
+            on_tile_settings_closed();
+        }
+    });
+    if (settings->show(lv_obj_get_screen(container_))) {
+        tile_settings_root_ = settings->get_root();
+    } else {
+        settings->on_next_dismissal(nullptr);
+        on_tile_settings_closed();
+    }
+    return true;
+}
+
+void GridEditMode::on_tile_settings_closed() {
+    if (!tile_settings_open_) {
+        return;
+    }
+    tile_settings_open_ = false;
+    notify_gesture_ownership();
+    // The carousel may have paged while the panel held the session to its page.
+    if (show_page_cb_) {
+        show_page_cb_(page_index_);
+    }
+}
+
+void GridEditMode::close_tile_settings() {
+    if (tile_settings_open_) {
+        tile_settings_open_ = false;
+        helix::nav::close_overlay(tile_settings_root_);
+    }
 }
 
 // screen_to_grid_cell
@@ -3222,6 +3269,7 @@ void GridEditMode::open_widget_catalog(lv_obj_t* screen) {
                  catalog_origin_row_);
 
     close_tile_callout();
+    close_tile_settings();
     // The catalog places, resets and copies layouts: an Undo over it would
     // restore into a layout it has since changed.
     withdraw_undo();

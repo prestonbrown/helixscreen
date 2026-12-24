@@ -326,12 +326,12 @@ void HomePanel::apply_edit_swipe_policy() {
         return;
     }
     using helix::ui::CarouselSwipe;
-    // A gesture or the open widget catalog holds the page. Outside edit mode,
+    // A gesture or an overlay edit mode opened holds the page. Outside edit mode,
     // shown paging arrows are the only way to turn a page, so a press on a
     // tile never drifts into a page change (prestonbrown/helixscreen#1978).
     // Otherwise the pages swipe by their count.
     const bool edit_holds_page =
-        grid_edit_mode_.owns_gesture() || grid_edit_mode_.is_catalog_open();
+        grid_edit_mode_.owns_gesture() || grid_edit_mode_.is_overlay_open();
     const bool arrows_page =
         arrow_left_ != nullptr && pages_.size() > 1 && !grid_edit_mode_.is_active();
     helix::ui::carousel_set_swipe(
@@ -1114,6 +1114,19 @@ void HomePanel::repopulate() {
 void HomePanel::on_activate() {
     panel_active_ = true;
 
+    // A tile whose settings panel was open shows what the panel saved, before the
+    // activation below restarts what the tile runs from its config.
+    if (const std::string id = grid_edit_mode_.take_configured_tile(); !id.empty()) {
+        const auto config =
+            helix::PanelWidgetManager::instance().get_widget_config("home").get_widget_config(id);
+        for (auto& page : pages_) {
+            for (auto& w : page.widgets) {
+                if (w && id == w->id())
+                    w->set_config(config);
+            }
+        }
+    }
+
     // Notify only the active page's widgets that the panel is visible
     if (active_page_index_ >= 0 && active_page_index_ < static_cast<int>(pages_.size())) {
         for (auto& w : pages_[static_cast<size_t>(active_page_index_)].widgets) {
@@ -1130,12 +1143,15 @@ void HomePanel::on_activate() {
 }
 
 void HomePanel::on_deactivating(DeactivateReason reason) {
-    panel_active_ = false;
-    // Leave edit mode. Pushing the widget catalog deactivates this panel, and
-    // the session outlives that push, since the catalog places into it. A
-    // hot-reload rebuild replaces every object the session points into, so it
-    // ends the session whether the catalog is open or not.
-    if (reason == DeactivateReason::Rebuild || !grid_edit_mode_.is_catalog_open()) {
+    // Deactivated again while an overlay already covers it: another panel takes
+    // its place.
+    const bool leaving = !std::exchange(panel_active_, false);
+    // Leave edit mode. Pushing the widget catalog or a tile's settings panel
+    // deactivates this panel, and the session outlives that push, since both come
+    // back to it. A hot-reload rebuild replaces every object the session points
+    // into, so it ends the session whatever is open.
+    if (reason == DeactivateReason::Rebuild || !grid_edit_mode_.is_overlay_open() ||
+        (leaving && grid_edit_mode_.is_tile_settings_open())) {
         exit_grid_edit_mode();
     }
 

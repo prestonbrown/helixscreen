@@ -2388,6 +2388,13 @@ void PanelWidgetManager::on_container_delete(lv_event_t* e) {
     PanelWidgetManager::instance().grid_descriptors_.erase(container);
 }
 
+void PanelWidgetManager::save_widget_config(const std::string& panel_id,
+                                            const std::string& widget_id,
+                                            const nlohmann::json& config) {
+    get_widget_config(panel_id).set_widget_config(widget_id, config);
+    ++widget_config_saves_;
+}
+
 PanelWidgetConfig& PanelWidgetManager::get_widget_config(const std::string& panel_id) {
     return cached_panel_widget_config(panel_id);
 }
