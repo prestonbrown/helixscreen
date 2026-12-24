@@ -6,12 +6,14 @@
 #include "../test_helpers/unique_temp_dir.h"
 #include "audio_settings_manager.h"
 #include "config.h"
+#include "json_utils.h"
 
 #include <filesystem>
 #include <fstream>
 #include <string>
 
 #include "../catch_amalgamated.hpp"
+#include "hv/json.hpp"
 
 using namespace helix;
 
@@ -181,12 +183,18 @@ TEST_CASE_METHOD(LVGLTestFixture,
     std::ofstream(dir.path() + "/sounds/miami_vice.json") << "{}";
 
     auto* config = Config::get_instance();
+    config->init(dir.path() + "/settings.json");
+    const auto saved_theme = [&dir] {
+        std::ifstream file(dir.path() + "/settings.json");
+        return helix::json_util::safe_string(nlohmann::json::parse(file, nullptr, false),
+                                             "sound_theme");
+    };
     auto& audio = AudioSettingsManager::instance();
     const std::string before = audio.get_sound_theme();
 
     config->set<std::string>("/sound_theme", "crocketts_theme");
     CHECK(audio.get_sound_theme() == "midnight_toolpath");
-    CHECK(config->get<std::string>("/sound_theme", "") == "midnight_toolpath");
+    CHECK(saved_theme() == "midnight_toolpath");
 
     config->set<std::string>("/sound_theme", "miami_vice");
     CHECK(audio.get_sound_theme() == "miami_vice");

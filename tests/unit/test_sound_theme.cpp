@@ -3,6 +3,8 @@
 
 #include "sound_theme.h"
 
+#include <filesystem>
+
 #include "../catch_amalgamated.hpp"
 
 using Catch::Approx;
@@ -552,9 +554,16 @@ TEST_CASE("SoundTheme: theme without defaults section uses struct defaults", "[s
 }
 
 // ============================================================================
-// Edge case: load_from_file with nonexistent file
+// load_from_file: every shipped theme, and a nonexistent file
 // ============================================================================
 
-TEST_CASE("SoundTheme: load_from_file with nonexistent file returns nullopt", "[sound][theme]") {
+TEST_CASE("SoundTheme: load_from_file loads each shipped theme and refuses a missing file",
+          "[sound][theme]") {
+    for (const auto& file : std::filesystem::directory_iterator("assets/config/sounds")) {
+        CAPTURE(file.path().string());
+        const auto shipped = SoundThemeParser::load_from_file(file.path().string());
+        REQUIRE(shipped.has_value());
+        CHECK_FALSE(shipped->sounds.empty());
+    }
     CHECK_FALSE(SoundThemeParser::load_from_file("/nonexistent/path/theme.json").has_value());
 }
