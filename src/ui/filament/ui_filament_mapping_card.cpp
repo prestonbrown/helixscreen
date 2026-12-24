@@ -497,24 +497,29 @@ std::vector<uint32_t> FilamentMappingCard::get_mapped_colors() const {
     return helix::FilamentMapper::resolve_display_colors(tool_info_, mappings_, available_slots_);
 }
 
-// Modal interaction
+// Mapping page interaction
 
-void FilamentMappingCard::open_mapping_modal() {
-    spdlog::debug("[FilamentMapping] Opening mapping modal");
+void FilamentMappingCard::open_mapping_page() {
+    spdlog::debug("[FilamentMapping] Opening mapping page");
 
-    mapping_modal_.set_tool_info(tool_info_);
-    mapping_modal_.set_available_slots(available_slots_);
-    mapping_modal_.set_mappings(mappings_);
-    mapping_modal_.set_on_mappings_updated(
-        [this](auto mappings) { set_mappings(std::move(mappings)); });
-    mapping_modal_.show(lv_screen_active());
+    auto& page = get_filament_mapping_overlay();
+    if (page.already_open()) {
+        return;
+    }
+    page.set_tool_info(tool_info_);
+    page.set_available_slots(available_slots_);
+    page.set_mappings(mappings_);
+    page.set_on_mappings_updated([this](auto mappings) { set_mappings(std::move(mappings)); });
+    page.set_start_macro_note("");
+    page.set_starts_print(false);
+    page.open(lv_screen_active());
 }
 
 void FilamentMappingCard::open_full_mapping() {
     if (on_tap_) {
         on_tap_();
     } else {
-        open_mapping_modal();
+        open_mapping_page();
     }
 }
 

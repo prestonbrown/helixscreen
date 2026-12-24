@@ -125,7 +125,7 @@ class AmsBackendQidi : public AmsSubscriptionBackend, public helix::IDryer {
     // QIDI Box reassigns a logical tool to a physical slot by rewriting the
     // save_variables entry (value_t<N>="slot<M>") that the stock T<N> macros
     // read at load time — applied via set_tool_mapping(). Same shape as CFS, so
-    // it joins the unified Native remap path (the single FilamentMappingModal +
+    // it joins the unified Native remap path (the single FilamentMappingOverlay +
     // print-start set_tool_mapping apply); without this it inherits the base
     // None default and the unified apply_remap would no-op for QIDI.
     [[nodiscard]] RemapStrategy get_remap_strategy() const override {

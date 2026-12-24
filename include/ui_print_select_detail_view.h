@@ -669,7 +669,7 @@ class PrintSelectDetailView : public OverlayBase {
      * Hare, CFS, AD5X-IFS, toolchanger). Applied mappings flow through the card's
      * existing on_mappings_changed path, which recomputes pre-flight.
      */
-    void open_filament_mapping_modal();
+    void open_filament_mapping_page();
 
     /**
      * @brief Get cached file metadata from the most recent async fetch

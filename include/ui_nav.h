@@ -106,6 +106,10 @@ void set_overlay_width_unmanaged(lv_obj_t* overlay);
 /// Swap the base panel. See NavigationManager::set_active().
 void set_active(PanelId panel_id);
 
+/// Register the full-screen setup page beside the app layout. See
+/// NavigationManager::set_setup_screen().
+void set_setup_screen(lv_obj_t* setup_screen);
+
 /// Do what tapping @p panel_id's navigation bar button does, queued for a later
 /// UpdateQueue drain, as an LVGL event callback needs. See
 /// NavigationManager::request_panel(). True when the switch ran or was queued; false

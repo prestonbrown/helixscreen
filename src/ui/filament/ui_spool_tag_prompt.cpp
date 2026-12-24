@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "ui_spool_tag_prompt.h"
 
-#include "ui_spool_tag_pick_modal.h"
+#include "ui_spool_tag_pick_overlay.h"
 #include "ui_toast_manager.h"
 
 #include "ams_backend.h"
@@ -26,15 +26,8 @@ int s_anchor = 0;
 std::string s_offered;
 bool s_offered_picker = false;
 
-/// The pick modal this prompt opened, while it is up; ModalStack owns it.
-SpoolTagPickModal* s_modal = nullptr;
-/// Which opening s_modal is, so a late close of an older one leaves it alone.
-int s_modal_opening = 0;
-
-void close_modal() {
-    if (s_modal != nullptr) {
-        s_modal->withdraw();
-    }
+void close_picker() {
+    get_spool_tag_pick_overlay().withdraw();
 }
 
 /// What a read is called in a heading: its title, else its UID.
@@ -62,7 +55,7 @@ void refresh() {
         if (key.empty()) {
             s_offered.clear();
         }
-        close_modal();
+        close_picker();
         ToastManager::instance().hide(toast_pick_cb, nullptr);
         return;
     case TagPromptAction::Keep:
@@ -121,8 +114,7 @@ void open_spool_tag_picker() {
         spdlog::info("[SpoolTagPrompt] A tag was read but there is no lane to offer");
         return;
     }
-    close_modal();
-    SpoolTagPickModal::Handlers handlers;
+    SpoolTagPickOverlay::Handlers handlers;
     handlers.on_pick = [has_lanes = !lanes.empty(), offer](int answer) {
         auto& ctl = spool_tags::controller();
         if (!has_lanes) {
@@ -138,17 +130,7 @@ void open_spool_tag_picker() {
     };
     handlers.on_create = [] { spool_tags::controller().create_spool(); };
     handlers.on_dismiss = [] { spool_tags::controller().cancel(); };
-    const int opening = ++s_modal_opening;
-    handlers.on_closed = [opening] {
-        if (s_modal_opening == opening) {
-            s_modal = nullptr;
-        }
-    };
-    auto modal = std::make_unique<SpoolTagPickModal>(*s.last, std::move(lanes), offer, handlers);
-    SpoolTagPickModal* shown = modal.get();
-    if (Modal::show_owned(std::move(modal), lv_screen_active())) {
-        s_modal = shown;
-    }
+    get_spool_tag_pick_overlay().open(*s.last, std::move(lanes), offer, std::move(handlers));
 }
 
 } // namespace helix::ui

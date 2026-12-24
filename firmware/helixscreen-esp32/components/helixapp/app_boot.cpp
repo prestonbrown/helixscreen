@@ -32,7 +32,7 @@
 
 #include "app_boot.h"
 
-#include "ui_change_host_modal.h"
+#include "ui_change_host_overlay.h"
 #include "ui_guided_device_flow.h"
 #include "ui_nav_manager.h"
 #include "ui_notification_history.h"
@@ -169,7 +169,7 @@ void log_heap_milestone(const char* stage) {
 // Task 12 R2: Config (settings.json, the `cfg` partition) is the source of
 // truth for the Moonraker host/port — same schema desktop uses
 // (df()+"moonraker_host" / df()+"moonraker_port", see src/settings/config.cpp
-// and src/ui/printers/ui_change_host_modal.cpp). CONFIG_HELIX_HIL_MOONRAKER_URL is only
+// and src/ui/printers/ui_change_host_overlay.cpp). CONFIG_HELIX_HIL_MOONRAKER_URL is only
 // the FIRST-BOOT seed for that schema: a full "ws://host:port/path" string
 // (Kconfig's format), parsed once when Config has no value yet. Split out as
 // its own struct/function because Config's two keys need host and port
@@ -466,7 +466,7 @@ bool build_shell() {
     lv_obj_t* app_layout = helix::create_app_layout(
         screen, [](const std::string& printer_id) { switch_flow().request_switch(printer_id); },
         [] {
-            helix::ui::show_add_printer_modal(
+            helix::ui::show_add_printer_page(
                 [](const std::string& host, int port, const std::string& api_key) {
                     return switch_flow().add_printer(host, port, api_key);
                 });
@@ -696,7 +696,7 @@ void start_moonraker_connect() {
         // No host yet (empty Kconfig seed, nothing saved in Settings): connecting to
         // "ws://:7125/websocket" would hand the websocket client an unresolvable URL
         // and spin the auto-reconnect loop forever. Leave the not-ready UI up
-        // instead; ChangeHostModal connects directly once a host is entered, so no
+        // instead; the Change Host page connects directly once a host is entered, so no
         // reboot is needed. Logged once: the poll answers Connect once.
         if (host.empty()) {
             ESP_LOGI(TAG, "app_net: no Moonraker host configured — set it in Settings");

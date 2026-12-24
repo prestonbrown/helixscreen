@@ -1,0 +1,84 @@
+<?xml version="1.0"?>
+<!-- Copyright (C) 2025-2026 356C LLC -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Change Host as a slide-in panel (helix::ui::ChangeHostOverlay): the Moonraker -->
+<!-- address, port and API key. Test Connection and Save sit in the header. Titled -->
+<!-- Add Printer when it adds one. Subjects are managed in C++. -->
+<component>
+  <styles>
+    <!-- The scrollbar at the panel's very edge, in the right padding, clear of the fields. -->
+    <style name="form_scrollbar_edge" pad_right="0"/>
+  </styles>
+  <view name="change_host_overlay"
+        extends="overlay_panel" title="Host" title_subject="change_host_title" z_offset_save_subject="">
+    <overlay_panel-actions>
+      <header_action name="btn_test_connection"
+                     icon="lan" text="Test Connection" role="neutral" callback="on_change_host_test">
+        <bind_state_if_eq subject="change_host_testing" state="disabled" ref_value="1"/>
+      </header_action>
+      <header_action name="btn_change_host_save" icon="check" text="Save" role="primary" callback="on_change_host_save">
+        <bind_state_if_eq subject="change_host_save_locked" state="disabled" ref_value="1"/>
+      </header_action>
+    </overlay_panel-actions>
+    <overlay_panel-overlay_content style_pad_left="#space_md"
+                                   style_pad_right="#space_md" style_pad_top="#space_xs" style_pad_bottom="#space_sm"
+                                   flex_flow="column" style_pad_gap="#space_sm" scrollable="true">
+      <style name="form_scrollbar_edge" selector="scrollbar"/>
+      <!-- Printers found on the network (mDNS and the LAN sweep); shown while discovery runs -->
+      <lv_obj name="discovery_section"
+              width="100%" height="content" style_pad_all="0" style_pad_gap="#space_xs" flex_flow="column"
+              scrollable="false">
+        <bind_flag_if_eq subject="change_host_discovery_active" flag="hidden" ref_value="0"/>
+        <text_body width="100%" text="Discovered Printers"/>
+        <lv_dropdown name="printer_dropdown" width="100%">
+          <event_cb trigger="value_changed" callback="on_change_host_printer_picked"/>
+          <event_cb trigger="cancel" callback="on_change_host_dropdown_closed"/>
+        </lv_dropdown>
+      </lv_obj>
+      <!-- Input row: Host (75%) + Port (25%) -->
+      <lv_obj width="100%"
+              height="content" scrollable="false" style_pad_all="0" style_pad_gap="#space_sm" flex_flow="row">
+        <lv_obj height="content"
+                flex_grow="3" style_pad_all="0" style_pad_gap="#space_xs" flex_flow="column"
+                style_flex_main_place="start" style_flex_cross_place="start" scrollable="false">
+          <text_body width="100%" text="Host"/>
+          <text_input name="host_input"
+                      width="100%" bind_text="change_host_ip" placeholder_text="192.168.1.100"
+                      placeholder_tag="192.168.1.100"/>
+        </lv_obj>
+        <lv_obj height="content"
+                flex_grow="1" style_pad_all="0" style_pad_gap="#space_xs" flex_flow="column"
+                style_flex_main_place="start" style_flex_cross_place="start" scrollable="false">
+          <text_body width="100%" text="Port"/>
+          <text_input name="port_input"
+                      width="100%" bind_text="change_host_port" placeholder_text="7125" keyboard_hint="numeric"/>
+        </lv_obj>
+      </lv_obj>
+      <!-- API key for a Moonraker that requires a login: the active printer's, or the one being added -->
+      <api_key_field name="api_key_section" subject="change_host_api_key"/>
+      <!-- Status of the last test or check -->
+      <lv_obj width="100%"
+              height="content" style_pad_all="0" style_pad_column="#space_sm" flex_flow="row"
+              style_flex_main_place="start" style_flex_cross_place="center" scrollable="false">
+        <!-- One icon per status kind (ChangeHostOverlay::StatusKind); none for 0 -->
+        <lv_obj name="status_icon"
+                width="content" height="content" style_pad_all="0" style_bg_opa="0" style_border_width="0"
+                scrollable="false">
+          <lv_label text="#icon_question_circle" style_text_font="mdi_icons_16" style_text_color="#text_muted">
+            <bind_flag_if_not_eq subject="change_host_status_kind" flag="hidden" ref_value="1"/>
+          </lv_label>
+          <lv_label text="#icon_check_circle" style_text_font="mdi_icons_16" style_text_color="#success">
+            <bind_flag_if_not_eq subject="change_host_status_kind" flag="hidden" ref_value="2"/>
+          </lv_label>
+          <lv_label text="#icon_close_circle" style_text_font="mdi_icons_16" style_text_color="#warning">
+            <bind_flag_if_not_eq subject="change_host_status_kind" flag="hidden" ref_value="3"/>
+          </lv_label>
+          <lv_label text="#icon_close_circle" style_text_font="mdi_icons_16" style_text_color="#danger">
+            <bind_flag_if_not_eq subject="change_host_status_kind" flag="hidden" ref_value="4"/>
+          </lv_label>
+        </lv_obj>
+        <text_body name="status_text" width="0" bind_text="change_host_status_text" flex_grow="1" long_mode="wrap"/>
+      </lv_obj>
+    </overlay_panel-overlay_content>
+  </view>
+</component>

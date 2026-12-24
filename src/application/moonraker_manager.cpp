@@ -14,6 +14,7 @@
 #include "moonraker_manager.h"
 
 #include "ui_change_host_modal.h"
+#include "ui_change_host_overlay.h"
 #include "ui_emergency_stop.h"
 #include "ui_error_reporting.h"
 #include "ui_modal.h"
@@ -810,7 +811,7 @@ void MoonrakerManager::present_event(const MoonrakerEvent& evt) {
             return;
         }
         helix::ui::modal_confirm(title, message, ModalSeverity::Warning, lv_tr("Enter API Key"),
-                                 [] { helix::ui::show_change_host_modal(); });
+                                 [] { helix::ui::show_change_host_page(); });
         return;
     }
 

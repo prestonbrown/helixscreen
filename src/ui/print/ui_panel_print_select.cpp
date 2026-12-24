@@ -3081,6 +3081,15 @@ bool PrintSelectPanel::prepare_archive_start() {
     return true;
 }
 
+bool PrintSelectPanel::refuse_start_while_printer_busy() {
+    if (printer_state_.print_state().can_start_new_print()) {
+        return false;
+    }
+    // The caption the file page's own button shows in this state.
+    NOTIFY_WARNING(lv_tr("Starts after the current print"));
+    return true;
+}
+
 bool PrintSelectPanel::refuse_start_with_every_object_picked() {
     if (!detail_view_ || !detail_view_->all_objects_picked()) {
         return false;
@@ -3664,16 +3673,23 @@ void PrintSelectPanel::open_remap_modal() {
     // job and prints it, so a suggestion there prints as shown.
     auto mappings = helix::remap_modal_mappings(detail_view_->effective_mappings(), tool_info);
 
-    remap_modal_.set_tool_info(tool_info);
-    remap_modal_.set_available_slots(slots);
-    remap_modal_.set_mappings(mappings);
-    remap_modal_.set_on_mappings_updated(
+    auto& remap_page = helix::ui::get_filament_mapping_overlay();
+    if (remap_page.already_open()) {
+        return;
+    }
+    remap_page.set_tool_info(tool_info);
+    remap_page.set_available_slots(slots);
+    remap_page.set_mappings(mappings);
+    remap_page.set_on_mappings_updated(
         [this](std::vector<helix::ToolMapping> updated) { apply_remap(updated); });
     auto* prep = detail_view_->get_prep_manager();
-    remap_modal_.set_start_macro_note(
+    remap_page.set_start_macro_note(
         start_macro_remap_note(backend->get_remap_strategy(),
                                prep ? prep->print_start_for(selected_scan_key()) : nullptr));
-    remap_modal_.show(lv_screen_active());
+    // The rewrite strategy prints the modified copy when it is confirmed.
+    const bool rewrites = backend->get_remap_strategy() == AmsBackend::RemapStrategy::GcodeRewrite;
+    remap_page.set_starts_print(rewrites, [this]() { return !refuse_start_while_printer_busy(); });
+    remap_page.open(lv_screen_active());
 }
 
 // A rewrite that moves the body's tool changes but not a start macro's own
@@ -3742,6 +3758,10 @@ void PrintSelectPanel::apply_remap(const std::vector<helix::ToolMapping>& update
         spdlog::info("[{}] Applying gcode remap: {} tool(s) for {}", get_name(), remap.size(),
                      file_path);
         if (refuse_start_with_every_object_picked()) {
+            return;
+        }
+        // The mapping page may have been open while another job took the machine.
+        if (refuse_start_while_printer_busy()) {
             return;
         }
         // The pipeline guards identity remaps internally (prints the original

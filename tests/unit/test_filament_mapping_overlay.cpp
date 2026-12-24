@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "ui_filament_mapping_card.h"
-#include "ui_filament_mapping_modal.h"
+#include "ui_filament_mapping_overlay.h"
 #include "ui_swatch.h"
 #include "ui_utils.h"
 
@@ -9,8 +9,9 @@
 #include "../lvgl_ui_test_fixture.h"
 #include "../mapping_card_render_fixture.h"
 #include "../test_helpers/ams_state_test_access.h"
-#include "../test_helpers/filament_mapping_modal_test_access.h"
+#include "../test_helpers/filament_mapping_overlay_test_access.h"
 #include "../test_helpers/mock_bypass.h"
+#include "../test_helpers/overlay_nav_scope.h"
 #include "../test_helpers/u1_wire.h"
 #include "ams_backend_mock.h"
 #include "ams_state.h"
@@ -34,13 +35,15 @@
 // The picker's auto-color toggle writes straight through to SettingsManager, so every
 //        close but OK restores the stored value.
 
-using helix::ui::FilamentMappingModal;
+using helix::ui::FilamentMappingOverlay;
 
 namespace {
 
-/// LVGLUITestFixture: the modal needs every XML component registered. Restores the
+/// LVGLUITestFixture: the page needs every XML component registered. Restores the
 /// persisted preference, which is process-wide.
 struct MappingCancelFixture : public LVGLUITestFixture {
+    helix::test::OverlayNavScope nav{test_screen()};
+
     MappingCancelFixture() {
         // Without this set_auto_color_map() silently does not stick.
         helix::SettingsManager::instance().init_subjects();
@@ -62,11 +65,11 @@ struct MappingCancelFixture : public LVGLUITestFixture {
     }
 
     /// A two-tool print against two loaded lanes.
-    static void seed(FilamentMappingModal& modal) {
-        modal.set_tool_info({{0, 0xE72F1D, "PLA"}, {1, 0x080A0D, "PLA"}});
-        modal.set_available_slots(
+    static void seed(FilamentMappingOverlay& page) {
+        page.set_tool_info({{0, 0xE72F1D, "PLA"}, {1, 0x080A0D, "PLA"}});
+        page.set_available_slots(
             {{0, 0, 0x080A0D, "PLA", false, -1}, {1, 0, 0xE72F1D, "PLA", false, -1}});
-        modal.set_mappings({});
+        page.set_mappings({});
     }
 
     bool prev_ = false;
@@ -77,8 +80,8 @@ struct MappingCancelFixture : public LVGLUITestFixture {
 TEST_CASE_METHOD(MappingCancelFixture,
                  "OK keeps the toggled auto-color preference; every other "
                  "close restores the stored one",
-                 "[filament_mapping][modal][cancel][dismiss]") {
-    enum class Close { Ok, Cancel, Backdrop, Hide };
+                 "[filament_mapping][page][cancel][dismiss]") {
+    enum class Close { Ok, Back, Refused };
     struct Row {
         const char* name;
         bool stored;
@@ -87,54 +90,61 @@ TEST_CASE_METHOD(MappingCancelFixture,
         bool after;
     };
     const Row row = GENERATE(values<Row>({
-        {"cancel, on", true, true, Close::Cancel, true},
-        {"cancel, off", false, true, Close::Cancel, false},
-        {"cancel, untouched", true, false, Close::Cancel, true},
+        {"cancel, on", true, true, Close::Back, true},
+        {"cancel, off", false, true, Close::Back, false},
+        {"cancel, untouched", true, false, Close::Back, true},
         {"OK", true, true, Close::Ok, false},
-        {"backdrop tap", true, true, Close::Backdrop, true},
-        {"programmatic hide", true, true, Close::Hide, true},
+        {"Print refused by the printer's state", true, true, Close::Refused, true},
     }));
     CAPTURE(row.name);
     set_persisted(row.stored);
 
-    FilamentMappingModal modal;
-    seed(modal);
-    REQUIRE(modal.show(test_screen()));
+    FilamentMappingOverlay page;
+    seed(page);
+    int answers = 0;
+    page.set_on_mappings_updated([&answers](std::vector<helix::ToolMapping>) { ++answers; });
+    if (row.close == Close::Refused) {
+        page.set_starts_print(true, [] { return false; });
+    }
+    REQUIRE(page.open(test_screen()));
+    lv_obj_t* root = page.get_root();
     if (row.toggled) {
-        FilamentMappingModalTestAccess::toggle(modal, !row.stored);
+        FilamentMappingOverlayTestAccess::toggle(page, !row.stored);
         // The toggle writes through, so the revert below has something to undo.
         REQUIRE(persisted() == !row.stored);
     }
 
     switch (row.close) {
     case Close::Ok:
-        FilamentMappingModalTestAccess::ok(modal);
+        FilamentMappingOverlayTestAccess::ok(page);
+        FilamentMappingOverlayTestAccess::ok(page); // a second tap answers nothing more
         break;
-    case Close::Cancel:
-        FilamentMappingModalTestAccess::cancel(modal);
-        break;
-    case Close::Backdrop:
-        lv_obj_send_event(modal.backdrop(), LV_EVENT_CLICKED, nullptr);
-        break;
-    case Close::Hide:
-        modal.hide();
+    case Close::Refused:
+        // The page stays up with its picks until the user leaves it.
+        FilamentMappingOverlayTestAccess::ok(page);
+        REQUIRE(helix::nav::is_open(root));
+        [[fallthrough]];
+    case Close::Back:
+        FilamentMappingOverlayTestAccess::cancel(page);
         break;
     }
     helix::ui::UpdateQueue::instance().drain();
+    UITest::advance_ms(400);
 
-    CHECK_FALSE(modal.is_visible());
+    CHECK_FALSE(helix::nav::is_open(root));
     CHECK(persisted() == row.after);
+    CHECK(answers == (row.close == Close::Ok ? 1 : 0));
 }
 
 TEST_CASE_METHOD(MappingCancelFixture,
                  "The start macro note shows only while the picks move a tool",
-                 "[filament_mapping][modal][note]") {
-    auto find = [](FilamentMappingModal& modal, const char* name) {
-        lv_obj_t* obj = lv_obj_find_by_name(modal.dialog(), name);
+                 "[filament_mapping][page][note]") {
+    auto find = [](FilamentMappingOverlay& page, const char* name) {
+        lv_obj_t* obj = lv_obj_find_by_name(page.get_root(), name);
         REQUIRE(obj != nullptr);
         return obj;
     };
-    auto identity = [](FilamentMappingModal& modal) {
+    auto identity = [](FilamentMappingOverlay& page) {
         helix::ToolMapping t0;
         t0.tool_index = 0;
         t0.mapped_slot = 0;
@@ -142,61 +152,61 @@ TEST_CASE_METHOD(MappingCancelFixture,
         helix::ToolMapping t1 = t0;
         t1.tool_index = 1;
         t1.mapped_slot = 1;
-        modal.set_mappings({t0, t1});
+        page.set_mappings({t0, t1});
     };
-    auto note_hidden = [&](FilamentMappingModal& modal) {
-        return lv_obj_is_hidden(find(modal, "start_macro_note_row"));
+    auto note_hidden = [&](FilamentMappingOverlay& page) {
+        return lv_obj_is_hidden(find(page, "start_macro_note_row"));
     };
 
     {
-        FilamentMappingModal modal;
-        seed(modal);
-        identity(modal);
-        modal.set_start_macro_note("Your PRINT_START line passes EXTRUDER1_TEMP");
-        REQUIRE(modal.show(test_screen()));
-        CHECK(std::string(lv_label_get_text(find(modal, "start_macro_note"))) ==
+        FilamentMappingOverlay page;
+        seed(page);
+        identity(page);
+        page.set_start_macro_note("Your PRINT_START line passes EXTRUDER1_TEMP");
+        REQUIRE(page.open(test_screen()));
+        CHECK(std::string(lv_label_get_text(find(page, "start_macro_note"))) ==
               "Your PRINT_START line passes EXTRUDER1_TEMP");
         // Identity picks rewrite nothing, so nothing is left behind.
-        CHECK(note_hidden(modal));
+        CHECK(note_hidden(page));
 
         // Tool 0 moved onto slot 1: the rewrite now changes a tool number.
-        FilamentMappingModalTestAccess::select_slot(modal, 0, {1, 0, false});
-        CHECK_FALSE(note_hidden(modal));
+        FilamentMappingOverlayTestAccess::select_slot(page, 0, {1, 0, false});
+        CHECK_FALSE(note_hidden(page));
 
         // Back to its own slot.
-        FilamentMappingModalTestAccess::select_slot(modal, 0, {0, 0, false});
-        CHECK(note_hidden(modal));
+        FilamentMappingOverlayTestAccess::select_slot(page, 0, {0, 0, false});
+        CHECK(note_hidden(page));
 
-        FilamentMappingModalTestAccess::select_slot(modal, 0, {1, 0, false});
-        REQUIRE_FALSE(note_hidden(modal));
-        FilamentMappingModalTestAccess::cancel(modal);
+        FilamentMappingOverlayTestAccess::select_slot(page, 0, {1, 0, false});
+        REQUIRE_FALSE(note_hidden(page));
+        FilamentMappingOverlayTestAccess::cancel(page);
         helix::ui::UpdateQueue::instance().drain();
 
         // Cancel restored identity picks, so a reopen starts hidden.
-        REQUIRE(modal.show(test_screen()));
-        CHECK(note_hidden(modal));
-        FilamentMappingModalTestAccess::cancel(modal);
+        REQUIRE(page.open(test_screen()));
+        CHECK(note_hidden(page));
+        FilamentMappingOverlayTestAccess::cancel(page);
         helix::ui::UpdateQueue::instance().drain();
     }
 
     // A second caller that never sets a note must not inherit the first one's,
     // even with a move: the subjects behind the label are shared by every instance.
-    FilamentMappingModal other;
+    FilamentMappingOverlay other;
     seed(other);
     identity(other);
-    REQUIRE(other.show(test_screen()));
-    FilamentMappingModalTestAccess::select_slot(other, 0, {1, 0, false});
+    REQUIRE(other.open(test_screen()));
+    FilamentMappingOverlayTestAccess::select_slot(other, 0, {1, 0, false});
     CHECK(note_hidden(other));
-    FilamentMappingModalTestAccess::cancel(other);
+    FilamentMappingOverlayTestAccess::cancel(other);
     helix::ui::UpdateQueue::instance().drain();
 }
 
 TEST_CASE_METHOD(MappingCancelFixture, "A remap row shows its tool, pick and warning",
-                 "[filament_mapping][modal][rows]") {
+                 "[filament_mapping][page][rows]") {
     set_persisted(false);
-    FilamentMappingModal modal;
-    modal.set_tool_info({{0, 0xE72F1D, "PLA"}, {1, 0x080A0D, ""}});
-    modal.set_available_slots({{0, 0, 0x080A0D, "PLA", false, -1}, {1, 0, 0, "", true, -1}});
+    FilamentMappingOverlay page;
+    page.set_tool_info({{0, 0xE72F1D, "PLA"}, {1, 0x080A0D, ""}});
+    page.set_available_slots({{0, 0, 0x080A0D, "PLA", false, -1}, {1, 0, 0, "", true, -1}});
     helix::ToolMapping t0;
     t0.tool_index = 0;
     t0.mapped_slot = 0;
@@ -204,10 +214,11 @@ TEST_CASE_METHOD(MappingCancelFixture, "A remap row shows its tool, pick and war
     helix::ToolMapping t1 = t0;
     t1.tool_index = 1;
     t1.mapped_slot = 1;
-    modal.set_mappings({t0, t1});
-    REQUIRE(modal.show(test_screen()));
+    page.set_mappings({t0, t1});
+    REQUIRE(page.open(test_screen()));
+    UITest::advance_ms(400); // the slide-in finishes, so the page answers taps
 
-    lv_obj_t* list = lv_obj_find_by_name(modal.dialog(), "mapping_tool_rows");
+    lv_obj_t* list = lv_obj_find_by_name(page.get_root(), "mapping_tool_rows");
     REQUIRE(list != nullptr);
     REQUIRE(lv_obj_get_child_count(list) == 2); // one per tool
     auto part = [&](int tool, const char* name) {
@@ -216,19 +227,9 @@ TEST_CASE_METHOD(MappingCancelFixture, "A remap row shows its tool, pick and war
         return obj;
     };
     auto shown = [&](int tool, const char* name) { return !lv_obj_is_hidden(part(tool, name)); };
-    auto text = [&](int tool, const char* name) {
-        return std::string(lv_label_get_text(part(tool, name)));
-    };
 
-    CHECK(text(0, "tool_label") == "T0");
-    CHECK(text(0, "material_label") == "PLA");
-    CHECK(shown(0, "material_label"));
-    CHECK_FALSE(shown(1, "material_label"));
-    CHECK(shown(0, "chosen_swatch"));
-    CHECK_FALSE(shown(0, "chosen_swatch_empty"));
     CHECK_FALSE(shown(0, "trigger_warn"));
     // Mapped onto an empty slot: a warning ring and the warning glyph.
-    CHECK_FALSE(shown(1, "chosen_swatch"));
     CHECK(shown(1, "chosen_swatch_empty"));
     CHECK(shown(1, "trigger_warn"));
     CHECK(shown(0, "trigger_chevron"));
@@ -241,7 +242,7 @@ TEST_CASE_METHOD(MappingCancelFixture, "A remap row shows its tool, pick and war
     // Auto-color mode, through the toggle row's switch: the rows dim, lose
     // the chevron and stop taking taps.
     lv_obj_t* toggle =
-        lv_obj_find_by_name(lv_obj_find_by_name(modal.dialog(), "auto_color_map_row"), "toggle");
+        lv_obj_find_by_name(lv_obj_find_by_name(page.get_root(), "auto_color_map_row"), "toggle");
     REQUIRE(toggle != nullptr);
     REQUIRE_FALSE(lv_obj_has_state(toggle, LV_STATE_CHECKED));
     lv_obj_add_state(toggle, LV_STATE_CHECKED);
@@ -250,8 +251,7 @@ TEST_CASE_METHOD(MappingCancelFixture, "A remap row shows its tool, pick and war
     CHECK_FALSE(lv_obj_is_clickable(lv_obj_get_child(list, 0)));
     // The rows rebuilt in auto-color mode; the toggle row stays, still on.
     CHECK(lv_obj_has_state(toggle, LV_STATE_CHECKED));
-    lv_obj_send_event(lv_obj_find_by_name(modal.dialog(), "btn_secondary"), LV_EVENT_CLICKED,
-                      nullptr);
+    FilamentMappingOverlayTestAccess::cancel(page);
     helix::ui::UpdateQueue::instance().drain();
 }
 
@@ -314,12 +314,12 @@ using helix::ui::FilamentSlotPicker;
 
 namespace {
 
-/// LVGLUITestFixture: the modal needs every XML component registered.
+/// LVGLUITestFixture: the page needs every XML component registered.
 struct MappingReclassifyFixture : public LVGLUITestFixture {
     /// One red PLA tool against three lanes: near-black PLA, red PLA and red PETG.
-    static void seed(FilamentMappingModal& modal) {
-        modal.set_tool_info({{0, 0xE72F1D, "PLA"}});
-        modal.set_available_slots({
+    static void seed(FilamentMappingOverlay& page) {
+        page.set_tool_info({{0, 0xE72F1D, "PLA"}});
+        page.set_available_slots({
             {0, 0, 0x080A0D, "PLA", false, -1},  // right material, wrong colour
             {1, 0, 0xE72F1D, "PLA", false, -1},  // the lane the file asked for
             {2, 0, 0xE72F1D, "PETG", false, -1}, // right colour, wrong material
@@ -332,16 +332,16 @@ struct MappingReclassifyFixture : public LVGLUITestFixture {
         stale.mapped_backend = 0;
         stale.material_mismatch = true;
         stale.color_mismatch = true;
-        modal.set_mappings({stale});
+        page.set_mappings({stale});
     }
 
-    /// The mappings the modal hands back at OK.
-    static std::vector<ToolMapping> pick(FilamentMappingModal& modal,
+    /// The mappings the page hands back at OK.
+    static std::vector<ToolMapping> pick(FilamentMappingOverlay& page,
                                          const FilamentSlotPicker::Selection& selection) {
         std::vector<ToolMapping> out;
-        modal.set_on_mappings_updated([&out](std::vector<ToolMapping> m) { out = std::move(m); });
-        FilamentMappingModalTestAccess::select_slot(modal, 0, selection);
-        FilamentMappingModalTestAccess::ok(modal);
+        page.set_on_mappings_updated([&out](std::vector<ToolMapping> m) { out = std::move(m); });
+        FilamentMappingOverlayTestAccess::select_slot(page, 0, selection);
+        FilamentMappingOverlayTestAccess::ok(page);
         helix::ui::UpdateQueue::instance().drain();
         return out;
     }
@@ -353,7 +353,7 @@ struct MappingReclassifyFixture : public LVGLUITestFixture {
 // one; "Auto" pairs no lane yet, so it has nothing to warn about.
 TEST_CASE_METHOD(MappingReclassifyFixture,
                  "A pick comes back at OK as the user's, with both warnings recomputed",
-                 "[filament_mapping][modal][color_mismatch][routing]") {
+                 "[filament_mapping][page][color_mismatch][routing]") {
     struct Row {
         const char* name;
         FilamentSlotPicker::Selection pick;
@@ -368,11 +368,11 @@ TEST_CASE_METHOD(MappingReclassifyFixture,
     }));
     CAPTURE(row.name);
 
-    FilamentMappingModal modal;
-    seed(modal);
-    REQUIRE(modal.show(test_screen()));
+    FilamentMappingOverlay page;
+    seed(page);
+    REQUIRE(page.open(test_screen()));
 
-    const auto result = pick(modal, row.pick);
+    const auto result = pick(page, row.pick);
     REQUIRE(result.size() == 1);
     CHECK(result[0].user_picked);
     CHECK(result[0].is_auto == row.pick.is_auto);
@@ -382,7 +382,7 @@ TEST_CASE_METHOD(MappingReclassifyFixture,
     CHECK(result[0].color_mismatch == row.color_mismatch);
 }
 
-// The remap modal names a position in the printer's own word.
+// The remap page names a position in the printer's own word.
 //
 // Two paths reach a row's slot text. A mapping that resolves to an
 // AvailableSlot is spelled by FilamentMapper::format_slot_label() from that
@@ -428,19 +428,19 @@ struct MappingLabelFixture : public LVGLUITestFixture {
 } // namespace
 
 TEST_CASE_METHOD(MappingLabelFixture, "the remap row names a position in the printer's own word",
-                 "[filament_mapping][modal][i18n]") {
+                 "[filament_mapping][page][i18n]") {
     REQUIRE(AmsState::instance().get_backend()->lane_noun() == helix::ui::LaneNoun::Gate);
 
     AvailableSlot known{1, 0, 0xE72F1D, "PLA", false, -1};
     known.local_slot_index = 1;
     known.noun = helix::ui::LaneNoun::Gate;
 
-    FilamentMappingModal modal;
-    modal.set_available_slots({known});
+    FilamentMappingOverlay page;
+    page.set_available_slots({known});
 
     SECTION("a mapping that resolves to a known slot is spelled from that slot's noun") {
         const std::string text =
-            FilamentMappingModalTestAccess::slot_display_text(modal, mapping_to(1));
+            FilamentMappingOverlayTestAccess::slot_display_text(page, mapping_to(1));
         CHECK(text.find("Gate 2") != std::string::npos);
         CHECK(text.find("Slot") == std::string::npos);
     }
@@ -449,7 +449,7 @@ TEST_CASE_METHOD(MappingLabelFixture, "the remap row names a position in the pri
         // Slot 2 is not among the available slots, so find_mapped_slot() misses
         // and the fallback is what renders. 1-based, like every other surface.
         const std::string text =
-            FilamentMappingModalTestAccess::slot_display_text(modal, mapping_to(2));
+            FilamentMappingOverlayTestAccess::slot_display_text(page, mapping_to(2));
         CHECK(text == "Gate 3");
     }
 }

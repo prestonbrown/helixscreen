@@ -1824,8 +1824,8 @@ void PrintSelectDetailView::set_filament_mappings(std::vector<helix::ToolMapping
     filament_mapping_card_.set_mappings(std::move(mappings));
 }
 
-void PrintSelectDetailView::open_filament_mapping_modal() {
-    filament_mapping_card_.open_mapping_modal();
+void PrintSelectDetailView::open_filament_mapping_page() {
+    filament_mapping_card_.open_mapping_page();
 }
 
 void PrintSelectDetailView::publish_card_visibility() {

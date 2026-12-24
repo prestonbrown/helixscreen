@@ -4,7 +4,7 @@
 #include "ui_settings_connection.h"
 
 #include "ui_callback_helpers.h"
-#include "ui_change_host_modal.h"
+#include "ui_change_host_overlay.h"
 #include "ui_overlay_network_settings.h"
 #include "ui_printer_list_overlay.h"
 #include "ui_settings_screen_sharing.h"
@@ -39,7 +39,7 @@ std::string ConnectionSettingsOverlay::printer_api_key_display() {
 void ConnectionSettingsOverlay::init_subjects() {
     init_subjects_guarded([this]() {
         // Seeded from config so the first paint shows the current host:port
-        // rather than waiting for ChangeHostModal's completion callback.
+        // rather than waiting for the Change Host page's completion callback.
         UI_MANAGED_SUBJECT_STRING(printer_host_value_subject_, printer_host_value_buf_,
                                   printer_host_display().c_str(), "printer_host_value", subjects_);
         UI_MANAGED_SUBJECT_STRING(printer_api_key_value_subject_, printer_api_key_value_buf_,
@@ -66,10 +66,10 @@ void ConnectionSettingsOverlay::register_callbacks() {
         {"on_change_host_clicked",
          [](lv_event_t*) {
              spdlog::debug("[Connection] Change Host clicked");
-             // Ownership and the reconnect sequence live in show_change_host_modal(); the
+             // Ownership and the reconnect sequence live in show_change_host_page(); the
              // connection-failed prompt reaches the same modal, and duplicating the
              // reconnect here is how the two would drift.
-             helix::ui::show_change_host_modal([](bool changed) {
+             helix::ui::show_change_host_page([](bool changed) {
                  if (changed) {
                      get_connection_settings_overlay().refresh_printer_host();
                  }

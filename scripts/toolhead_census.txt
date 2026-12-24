@@ -133,7 +133,7 @@
 -   ui_xml/components/bed_mesh_intro_settings.xml
 -   ui_xml/bed_mesh_rename_modal.xml
 -   ui_xml/bed_mesh_save_config_modal.xml
--   ui_xml/belt_names_modal.xml
+-   ui_xml/belt_names_overlay.xml
 -   ui_xml/belt_settle_modal.xml
 -   ui_xml/belt_retest_menu.xml
 -   ui_xml/components/cal_intro_chip.xml
@@ -150,7 +150,7 @@
 -   ui_xml/wizard_frame_footer.xml
 -   ui_xml/wizard_frame_header.xml
 -   ui_xml/chamber_air_target_row.xml
--   ui_xml/change_host_modal.xml
+-   ui_xml/change_host_overlay.xml
 -   ui_xml/color_picker_page.xml
 -   ui_xml/common_spool_tile.xml
 -   ui_xml/components/action_prompt_button.xml
@@ -342,18 +342,17 @@
 -   ui_xml/fan_settings_row.xml
 -   ui_xml/fan_status_card.xml
 -   ui_xml/favorite_macro_overlay.xml
--   ui_xml/filament_mapping_modal.xml
+-   ui_xml/filament_mapping_overlay.xml
 -   ui_xml/filament_panel.xml
 -   ui_xml/filament_product_edit_overlay.xml
 -   ui_xml/form_field.xml
 -   ui_xml/hardware_issue_row.xml
 -   ui_xml/header_action.xml
--   ui_xml/hidden_network_modal.xml
+-   ui_xml/hidden_network_overlay.xml
 -   ui_xml/history_dashboard_panel.xml
 -   ui_xml/history_detail_overlay.xml
 -   ui_xml/history_list_panel.xml
 -   ui_xml/history_list_row.xml
--   ui_xml/home_layout_picker_modal.xml
 -   ui_xml/home_panel.xml
 # A shell on the host: nothing here commands the printer through Klipper.
 -   ui_xml/host_terminal_panel.xml
@@ -432,7 +431,6 @@
 -   ui_xml/retraction_settings_overlay.xml
 -   ui_xml/runout_guidance_modal.xml
 -   ui_xml/runout_other_head_modal.xml
--   ui_xml/screws_tilt_share_modal.xml
 -   ui_xml/security_settings_overlay.xml
 -   ui_xml/sensor_row.xml
 -   ui_xml/sensors_overlay.xml
@@ -468,7 +466,7 @@
 -   ui_xml/settings_updates_overlay.xml
 -   ui_xml/shutdown_modal.xml
 -   ui_xml/spool_assign_row.xml
--   ui_xml/spool_tag_pick_modal.xml
+-   ui_xml/spool_tag_pick_overlay.xml
 -   ui_xml/spool_wizard.xml
 -   ui_xml/spoolman_context_menu.xml
 -   ui_xml/spoolman_edit_overlay.xml

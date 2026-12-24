@@ -229,17 +229,16 @@ class HomePanel : public PanelBase {
     helix::Subject layout_choice_subject_{};
     helix::Subject layout_pro_offered_subject_{};
     helix::Subject layout_adding_subject_{};
-    helix::ui::WidgetRef layout_picker_;
     /// The page the open picker was opened on: the one it replaces, or the one
     /// whose grid a page it adds takes.
     int layout_picker_page_ = 0;
     void init_panel_subjects();
     /// The picker's choice @p choice (0 Glance, 1 Balanced, 2 Pro, 3 Empty).
     void on_layout_chosen(int choice);
-    void close_layout_picker();
-    /// Draw each card's map: its template's tiles on edit page @p page's grid,
-    /// in the page's proportions.
-    void fill_layout_maps(lv_obj_t* dialog, int page);
+    /// Draw each card's map in the picker @p root: its template's tiles on page @p page's grid.
+    void build_layout_maps(lv_obj_t* root, int page);
+    /// Give each map page @p page's proportions at the width its card has now.
+    void size_layout_maps(lv_obj_t* root, int page);
     /// Replace page @p page with template @p name and leave edit mode, if the
     /// session is still on that page.
     void apply_layout_template(int page, const std::string& name);

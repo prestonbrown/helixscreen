@@ -26,17 +26,17 @@ Chips are narrower on small screens. When the print uses more tools than fit in 
 - **Auto** comes first, and lets HelixScreen pick the closest loaded match.
 - Then every slot, best match first, each with its color, name, material and a short reason: **exact match**, **color differs**, **material differs** or **empty**. A slot another tool already uses adds that tool, for example "exact match, also T0". Two tools may share a slot.
 - The tool's current pick is highlighted.
-- **More options…** at the bottom opens the full **Filament Mapping** dialog.
+- **More options…** at the bottom opens the full **Filament Mapping** page.
 
 Pick a slot and the chip updates straight away. If your filament system can't remap this file (see [Printers that map filament by rewriting the file](#printers-that-map-filament-by-rewriting-the-file)), the chips' arrows are hidden: tapping a chip offers to install the HelixPrint plugin when that is what's missing, and otherwise does nothing.
 
-Tapping the card's header opens the full **Filament Mapping** dialog, with one row per tool in the file:
+Tapping the card's header opens the full **Filament Mapping** page, with one row per tool in the file:
 
 - **Map to closest colors with matching material** (toggle at the top): When on, HelixScreen auto-assigns each tool to the loaded slot with the nearest color and a compatible material; the rows become read-only. When off, you assign tools yourself.
 - **Manual assignment**: With the toggle off, tap a tool's row to pick which slot feeds it. The list is the same one a chip opens.
 - **Mismatch warnings**: A warning icon appears on any row mapped to an empty slot or a slot whose material doesn't match what the tool needs.
 
-Tap **Done** to keep your mapping, or **Cancel** to discard it.
+Tap **Done** (or **Print**, when this applies the mapping and starts the print) to keep your mapping, or go **Back** to discard it.
 
 **Printers with no filament system.** On a single-extruder printer without a filament system, the card still shows when the file names its material, so you can check it against what is loaded. There is one chip per tool the print uses. The first chip's bottom is a spool dot in the color of the filament loaded in the extruder, and its outline compares the file with that filament, judged by the same outline colors. Later chips show a swap icon (two arrows), because a file that changes filament mid-print (with `M600`) asks you to swap spools; they stay grey. When HelixScreen doesn't know what is loaded, the first chip shows a question mark with a grey outline. These chips have no arrow and open nothing: there is nothing to map.
 
@@ -62,7 +62,7 @@ This needs the **HelixPrint plugin** on your printer. Without it the mapping car
 
 **What it does not change:** any other per-tool value you pass to your start macro, such as `EXTRUDER_TEMP=`, `EXTRUDER1_TEMP=`, `T0_TEMP=`, `TOOL_TEMP=` or `T=`, and a tool given by name rather than number (`TOOL=T0`). Those names are your own macro's, and HelixScreen can't know whether `EXTRUDER_TEMP` means "tool 0" or "the tool this print starts with", so it leaves them as sliced. If your start macro heats tools from those values, a job whose tool 0 you map to tool 1 heats tool 0 and then switches to a cold tool 1.
 
-When the file you picked passes values like these and your picks move at least one tool to a different number, the **Filament Mapping** dialog shows a warning naming them, for example:
+When the file you picked passes values like these and your picks move at least one tool to a different number, the **Filament Mapping** page shows a warning naming them, for example:
 
 > Your PRINT_START line passes per-tool settings that Filament Mapping does not change (EXTRUDER_TEMP, EXTRUDER1_TEMP). A tool you map filament to may not be heated.
 

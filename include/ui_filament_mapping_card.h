@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
-#include "ui_filament_mapping_modal.h"
+#include "ui_filament_mapping_overlay.h"
 #include "ui_filament_slot_picker.h"
 
 #include "core/observer_guard.h"
@@ -23,7 +23,7 @@ namespace helix::ui {
  * (helix::chip_severity). The chips are filament_swatch.xml repeated by
  * filament_chip_row.xml; the card only publishes the filament_chip_* subjects
  * they bind and creates no widget. Tapping the card opens the
- * FilamentMappingModal for full interaction.
+ * FilamentMappingOverlay for full interaction.
  *
  * Visibility: declarative. The card itself does NOT toggle the LVGL HIDDEN
  * flag. After each `update()` it caches whether it should be visible
@@ -195,10 +195,10 @@ class FilamentMappingCard {
      * @brief Override what happens when the card is tapped.
      *
      * When set, a tap on the card fires this callback INSTEAD of opening the
-     * card's internal mapping modal. The print detail view uses this to route
+     * card's internal mapping page. The print detail view uses this to route
      * the tap to PrintSelectPanel::open_remap_modal(), so there is exactly one
      * remap opener and one modal instance across all backends. When unset, the
-     * card falls back to opening its own modal (open_mapping_modal()).
+     * card falls back to opening its own page (open_mapping_page()).
      */
     void set_on_tap(TapCallback cb) {
         on_tap_ = std::move(cb);
@@ -284,7 +284,7 @@ class FilamentMappingCard {
      * (data population + on_mappings_updated → on_mappings_changed_) for
      * native-routing backends rather than duplicating it.
      */
-    void open_mapping_modal();
+    void open_mapping_page();
 
     /// Width of one chip when the #filament_chip_width token cannot be read
     /// (the theme is not up yet); the token's 800x480 value.
@@ -380,7 +380,6 @@ class FilamentMappingCard {
     /// The card's tap: on_tap_ when set, else the internal modal.
     void open_full_mapping();
 
-    FilamentMappingModal mapping_modal_;
     FilamentSlotPicker slot_picker_;
     ChipTapCallback on_chip_tap_;
     PickGate pick_gate_;

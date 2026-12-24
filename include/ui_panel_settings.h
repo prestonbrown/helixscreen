@@ -16,7 +16,6 @@
 #include <string>
 #include <vector>
 
-class ChangeHostModal;
 class EthernetManager; // NAMESPACE_OK: matches its own definition (ethernet_manager.h), global by
                        // design
 namespace helix {
@@ -133,9 +132,9 @@ class SettingsPanel : public PanelBase {
     // Restart prompt dialog
     helix::ui::WidgetRef restart_prompt_dialog_;
 
-    // Change host modal is owned by helix::ui::show_change_host_modal(); the
-    // connection-failed prompt reaches the same dialog, and ChangeHostModal publishes
-    // its subjects under fixed XML names, so a second owner here would fight it.
+    // The Change Host page is owned by helix::ui::show_change_host_page(); the
+    // connection-failed prompt reaches the same page, and it publishes its subjects under
+    // fixed XML names, so a second owner here would fight it.
 
     //
     // Reactive Subjects

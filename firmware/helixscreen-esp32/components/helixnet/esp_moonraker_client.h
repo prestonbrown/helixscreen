@@ -233,7 +233,7 @@ class EspMoonrakerClient final : public IMoonrakerClient {
     // task spends that budget inside esp_transport_connect() when the address
     // is unreachable, and esp_websocket_client_stop() waits on STOPPED_BIT with
     // portMAX_DELAY for the task to come back — so a stop() issued from the
-    // LVGL thread inherits the connect budget as a freeze. ChangeHostModal is
+    // LVGL thread inherits the connect budget as a freeze. the Change Host page is
     // exactly that path: its connect() tears down the previous probe's client
     // while that one is still mid-connect to a bad address, which at the
     // configured 10s left the modal unresponsive for ten seconds.

@@ -51,7 +51,7 @@
 
 #pragma once
 
-#include "ui_hidden_network_modal.h"
+#include "ui_hidden_network_overlay.h"
 #include "ui_step_progress.h"
 #include "ui_widget_ref.h"
 
