@@ -957,6 +957,7 @@ src/ui/lvgl_offscreen.cpp
 src/ui/ui_variant.cpp
 src/ui/ui_view_state_carry.cpp
 src/ui/home/ui_widget_catalog_overlay.cpp
+src/ui/home/home_layout_picker_overlay.cpp
 src/ui/ui_widget_ref.cpp
 src/ui/wizard/ui_wizard.cpp
 src/ui/calibration/ui_z_offset_indicator.cpp

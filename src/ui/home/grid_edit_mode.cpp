@@ -1191,21 +1191,27 @@ bool GridEditMode::open_tile_settings(PanelWidget& widget) {
     }
     configured_tile_ = selected_widget_id();
     spdlog::info("[GridEditMode] Opening the settings panel of '{}'", configured_tile_);
+    show_held_page(*settings, /*restore_page=*/true);
+    return true;
+}
+
+bool GridEditMode::show_held_page(OverlayBase& page, bool restore_page) {
+    restore_page_on_end_ = restore_page;
     close_tile_callout();
     withdraw_undo();
     tile_settings_open_ = true;
     notify_gesture_ownership();
 
     // The hold ends when the home screen is back in front (end_tile_settings()) or
-    // left for another panel (exit()), whatever closed the settings panel.
-    if (settings->show(lv_obj_get_screen(container_))) {
-        tile_settings_root_ = settings->get_root();
-    } else {
-        tile_settings_open_ = false;
-        configured_tile_.clear();
-        notify_gesture_ownership();
+    // left for another panel (exit()), whatever closed the page.
+    if (page.show(lv_obj_get_screen(container_))) {
+        tile_settings_root_ = page.get_root();
+        return true;
     }
-    return true;
+    tile_settings_open_ = false;
+    configured_tile_.clear();
+    notify_gesture_ownership();
+    return false;
 }
 
 std::string GridEditMode::end_tile_settings() {
@@ -1214,7 +1220,7 @@ std::string GridEditMode::end_tile_settings() {
         tile_settings_open_ = false;
         notify_gesture_ownership();
         // The carousel may have paged while the panel held the session to its page.
-        if (show_page_cb_) {
+        if (show_page_cb_ && restore_page_on_end_) {
             show_page_cb_(page_index_);
         }
     }

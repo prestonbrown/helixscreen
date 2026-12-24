@@ -21,6 +21,9 @@
 #include <utility>
 #include <vector>
 
+// NAMESPACE_OK: names the global view base, include/overlay_base.h
+class OverlayBase;
+
 namespace helix::ui {
 class TileEditCallout;
 enum class TileCalloutAction : int;
@@ -165,14 +168,22 @@ class GridEditMode {
     }
 
     /// True while a view the session opened covers the grid: the widget catalog or
-    /// a tile's settings panel (PanelWidget::edit_settings_overlay()). Both hold the
-    /// session as is_catalog_open() says.
+    /// a tile's settings panel (PanelWidget::edit_settings_overlay()), or the layout picker. All
+    /// hold the session as is_catalog_open() says.
     bool is_overlay_open() const {
         return catalog_open_ || tile_settings_open_;
     }
 
     bool is_tile_settings_open() const {
         return tile_settings_open_;
+    }
+
+    /// Show @p page (the layout picker) over the grid and hold the session on its page
+    /// until the home screen is back in front, as end_tile_settings() says. The carousel
+    /// is left where it is: a page added from the next-page slot lands from there. False
+    /// when there is no session or the page could not be shown.
+    bool open_held_page(OverlayBase& page) {
+        return active_ && container_ && show_held_page(page, /*restore_page=*/false);
     }
 
     /// The home screen is back in front: an open settings panel holds the session no
@@ -686,6 +697,10 @@ class GridEditMode {
     /// Show @p widget's settings panel, holding the session on its page and its
     /// selection until the panel closes. False when the widget has none.
     bool open_tile_settings(PanelWidget& widget);
+    /// Show @p page, a view the session opens over the grid, holding the session as a tile's
+    /// settings panel does. With @p restore_page, the carousel is shown the session's page
+    /// again when the hold ends. False when it could not be shown.
+    bool show_held_page(OverlayBase& page, bool restore_page);
     /// Close an open settings panel and stop holding the session for it. The panel
     /// has saved every change already.
     void close_tile_settings();
@@ -922,6 +937,8 @@ class GridEditMode {
     // on_deactivate → exit() from killing edit mode state.
     bool catalog_open_ = false;
     bool tile_settings_open_ = false;
+    /// Whether end_tile_settings() shows the carousel the session's page again.
+    bool restore_page_on_end_ = true;
     helix::ui::WidgetRef tile_settings_root_; ///< The open settings panel, for exit()
     std::string configured_tile_;             ///< See end_tile_settings()
 
