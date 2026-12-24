@@ -6,6 +6,7 @@
 
 #include "ui_button.h"
 #include "ui_nav_manager.h"
+#include "ui_print_tune_detail_overlay.h"
 #include "ui_print_tune_overlay.h"
 #include "ui_utils.h"
 #include "ui_z_offset_indicator.h"
@@ -26,6 +27,8 @@
 #include "settings_manager.h"
 #include "spool_tag_controller.h"
 #include "tool_state.h"
+#include "tune_change_log.h"
+#include "tune_controller.h"
 #include "z_offset_utils.h"
 
 #include <array>
@@ -39,6 +42,8 @@
 
 using helix::Capability;
 using helix::PrinterState;
+using helix::ui::PrintTunePaOverlay;
+using helix::ui::PrintTuneZOverlay;
 using nlohmann::json;
 
 namespace {
@@ -78,6 +83,15 @@ class PrintTuneZOffsetFixture : public LVGLUITestFixture {
         // dirty offset; Catch2 shuffles order within a shard, so whatever runs
         // next must not inherit it.
         helix::ToolState::instance().deinit_subjects();
+    }
+
+    /// Open the Z or pressure advance screen; its root.
+    template <typename Screen> lv_obj_t* show_detail() {
+        const auto open = std::is_same_v<Screen, PrintTuneZOverlay> ? &PrintTuneOverlay::show_z
+                                                                    : &PrintTuneOverlay::show_pa;
+        (get_print_tune_overlay().*open)(lv_screen_active(), capture_api.get(), state());
+        helix::ui::UpdateQueue::instance().drain();
+        return helix::lazy_global_if_exists<Screen>()->get_root();
     }
 
     /// Bring the overlay up the way ControlsPanel::handle_zoffset_tune() does.
@@ -256,9 +270,10 @@ TEST_CASE_METHOD(PrintTuneZOffsetFixture,
                                                       {"nonlinear_offset", 0.1},
                                                       {"linearization_velocity", 1.0}}}});
     helix::ui::UpdateQueue::instance().drain();
-    auto& overlay = show_overlay();
-    lv_obj_t* k_label = lv_obj_find_by_name(overlay.get_panel(), "pa_label");
-    lv_obj_t* la_label = lv_obj_find_by_name(overlay.get_panel(), "pa_label_nonlinear");
+    auto& overlay = get_print_tune_overlay();
+    lv_obj_t* root = show_detail<PrintTunePaOverlay>();
+    lv_obj_t* k_label = lv_obj_find_by_name(root, "pa_label");
+    lv_obj_t* la_label = lv_obj_find_by_name(root, "pa_label_nonlinear");
     REQUIRE(k_label != nullptr);
     REQUIRE(la_label != nullptr);
     CHECK(lv_obj_has_flag(k_label, LV_OBJ_FLAG_HIDDEN));
@@ -269,7 +284,7 @@ TEST_CASE_METHOD(PrintTuneZOffsetFixture,
     const char* steps[] = {"btn_pa_minus_5", "btn_pa_minus_1", "btn_pa_plus_1", "btn_pa_plus_5"};
     const auto all_steps_disabled = [&](bool disabled) {
         for (const char* name : steps) {
-            lv_obj_t* btn = lv_obj_find_by_name(overlay.get_panel(), name);
+            lv_obj_t* btn = lv_obj_find_by_name(root, name);
             REQUIRE(btn != nullptr);
             CAPTURE(name);
             CHECK(lv_obj_has_state(btn, LV_STATE_DISABLED) == disabled);
@@ -299,9 +314,9 @@ TEST_CASE_METHOD(PrintTuneZOffsetFixture,
                 [](int, const helix::spool_tags::Scan&, auto) {});
     tags.update_from_status({{"lanetag_klipper", {{"contract", "1.0"}, {"pa_override", true}}}});
     helix::ui::UpdateQueue::instance().drain();
-    auto& overlay = show_overlay();
-    lv_obj_t* owner = lv_obj_find_by_name(overlay.get_panel(), "pa_owner");
-    lv_obj_t* step = lv_obj_find_by_name(overlay.get_panel(), "btn_pa_plus_1");
+    lv_obj_t* root = show_detail<PrintTunePaOverlay>();
+    lv_obj_t* owner = lv_obj_find_by_name(root, "pa_owner");
+    lv_obj_t* step = lv_obj_find_by_name(root, "btn_pa_plus_1");
     REQUIRE(owner != nullptr);
     REQUIRE(step != nullptr);
     CHECK_FALSE(lv_obj_is_hidden(owner));
@@ -317,28 +332,11 @@ TEST_CASE_METHOD(PrintTuneZOffsetFixture,
     CHECK_FALSE(step_disabled);
 }
 
-TEST_CASE_METHOD(PrintTuneZOffsetFixture,
-                 "PrintTune: flow buttons step 5 and 1 percent, speed buttons 10 and 5",
-                 "[ui_integration][print_tune][speed_flow_steps]") {
-    auto& overlay = show_overlay();
-    overlay.update_speed_flow_display(100, 100);
-    auto tap = [&](const char* name) {
-        lv_obj_t* btn = lv_obj_find_by_name(overlay.get_panel(), name);
-        REQUIRE(btn != nullptr);
-        helix::ui::send_tap(btn);
-        helix::ui::UpdateQueue::instance().drain();
-        return last_gcode();
-    };
-
-    CHECK(tap("btn_flow_minus_5") == "M221 S95");
-    CHECK(tap("btn_flow_minus_1") == "M221 S94");
-    CHECK(tap("btn_flow_plus_1") == "M221 S95");
-    CHECK(tap("btn_flow_plus_5") == "M221 S100");
-
-    CHECK(tap("btn_speed_minus_10") == "M220 S90");
-    CHECK(tap("btn_speed_minus_5") == "M220 S85");
-    CHECK(tap("btn_speed_plus_5") == "M220 S90");
-    CHECK(tap("btn_speed_plus_10") == "M220 S100");
+TEST_CASE("PrintTune: a step in mm/s becomes a whole percent, never none",
+          "[print_tune][speed_flow_steps]") {
+    CHECK(helix::tune::physical_step_percent(10, 200) == 5);
+    CHECK(helix::tune::physical_step_percent(0.5, 12) == 4);
+    CHECK(helix::tune::physical_step_percent(0.1, 40) == 1);
 }
 
 TEST_CASE_METHOD(PrintTuneZOffsetFixture,
@@ -358,8 +356,8 @@ TEST_CASE_METHOD(PrintTuneZOffsetFixture,
     set_printing(true);
     set_homed(true);
 
-    auto& overlay = show_overlay();
-    lv_obj_t* line = lv_obj_find_by_name(overlay.get_root(), "z_offset_saved_line");
+    auto& overlay = get_print_tune_overlay();
+    lv_obj_t* line = lv_obj_find_by_name(show_detail<PrintTuneZOverlay>(), "z_offset_saved_line");
     REQUIRE(line != nullptr);
     CHECK_FALSE(lv_obj_is_hidden(line));
     CHECK(std::string(lv_label_get_text(line)).find("235.000") != std::string::npos);
@@ -395,7 +393,7 @@ TEST_CASE_METHOD(PrintTuneZOffsetFixture,
     lv_subject_t* blocked = state().print_state().get_machine_motion_blocked_subject();
     const int blocked_before = lv_subject_get_int(blocked);
     lv_subject_set_int(blocked, 1);
-    lv_obj_t* root = show_overlay().get_root();
+    lv_obj_t* root = show_detail<PrintTuneZOverlay>();
     lv_subject_t* step_microns = lv_xml_get_subject(nullptr, "tune_z_step_microns");
     REQUIRE(step_microns != nullptr);
 
@@ -459,25 +457,39 @@ std::string tap_in(lv_obj_t* root, const char* name, MoonrakerClientMock& client
 TEST_CASE_METHOD(PrintTuneZOffsetFixture,
                  "PrintTune: the inline section sends the overlay's commands without the overlay",
                  "[ui_integration][print_tune][tune_inline]") {
-    state().update_from_status(json{{"extruder", json{{"pressure_advance", 0.04}}}});
+    // The slicer's own 90% and 95%: Reset returns to these, not to 100%.
+    state().update_from_status(
+        json{{"extruder", json{{"pressure_advance", 0.04}}},
+             {"gcode_move", json{{"speed_factor", 0.9}, {"extrude_factor", 0.95}}}});
     set_live_offset(-0.1);
     set_printing(true);
     set_homed(true);
+    helix::tune::ChangeTracker::instance().edit([](auto& log) { log = {}; });
+    helix::tune::set_step_pick(helix::tune::StepValue::Speed, 1);
+    helix::tune::set_step_pick(helix::tune::StepValue::Flow, 0);
     lv_obj_t* section = build_inline_tune(capture_api.get(), state());
     auto& tune = get_print_tune_overlay();
     REQUIRE(tune.get_panel() == nullptr);
+    lv_obj_t* reset = lv_obj_find_by_name(section, "ps_tune_reset");
+    CHECK(lv_obj_has_state(reset, LV_STATE_DISABLED));
 
     // The same wire forms the overlay's buttons send (cases above).
-    CHECK(tap_in(section, "btn_speed_plus_5", mock_client) == "M220 S105");
-    CHECK(tap_in(section, "btn_flow_minus_1", mock_client) == "M221 S99");
-    CHECK(tap_in(section, "btn_pa_plus_1", mock_client) ==
-          "SET_PRESSURE_ADVANCE EXTRUDER=extruder ADVANCE=0.0410");
+    CHECK(tap_in(section, "btn_speed_plus", mock_client) == "M220 S95");
+    CHECK(tap_in(section, "btn_speed_plus", mock_client) == "M220 S100");
+    CHECK(tap_in(section, "btn_flow_minus", mock_client) == "M221 S94");
+    CHECK(tap_in(section, "btn_flow_plus", mock_client) == "M221 S95");
     tune.handle_z_step_select(2); // 0.010mm
     CHECK(tap_in(section, "btn_z_lower_nozzle", mock_client) ==
           "SET_GCODE_OFFSET Z_ADJUST=-0.010 MOVE=1");
+    tap_in(section, "btn_z_lower_nozzle", mock_client);
+    CHECK_FALSE(lv_obj_has_state(reset, LV_STATE_DISABLED));
+
+    // Flow is back where it was, so Reset sends the other two only.
     mock_client.clear_gcode_script_history();
     tap_in(section, "ps_tune_reset", mock_client);
-    CHECK(mock_client.gcode_script_history() == std::vector<std::string>{"M220 S100", "M221 S100"});
+    CHECK(mock_client.gcode_script_history() ==
+          std::vector<std::string>{"M220 S90", "SET_GCODE_OFFSET Z_ADJUST=0.020 MOVE=1"});
+    CHECK(lv_obj_has_state(reset, LV_STATE_DISABLED));
 
     CHECK(tune.get_panel() == nullptr);
     lv_obj_delete(section);
@@ -490,7 +502,6 @@ TEST_CASE_METHOD(PrintTuneZOffsetFixture,
     set_printing(true);
     set_homed(true);
     lv_obj_t* section = build_inline_tune(capture_api.get(), state());
-    REQUIRE(lv_obj_find_by_name(section, "z_offset_indicator") != nullptr);
     lv_obj_delete(section);
 
     // The overlay opening later reuses the subjects the section bound.
@@ -499,7 +510,7 @@ TEST_CASE_METHOD(PrintTuneZOffsetFixture,
     overlay.handle_z_adjust(-1);
     helix::ui::UpdateQueue::instance().drain();
     CHECK(last_gcode() == "SET_GCODE_OFFSET Z_ADJUST=-0.010 MOVE=1");
-    CHECK(tap_in(overlay.get_panel(), "btn_speed_plus_10", mock_client) == "M220 S110");
+    CHECK(tap_in(overlay.get_panel(), "btn_speed_plus", mock_client) == "M220 S105");
 }
 
 TEST_CASE_METHOD(PrintTuneZOffsetFixture,
@@ -547,11 +558,6 @@ TEST_CASE_METHOD(PrintTuneZOffsetFixture,
     CHECK_FALSE(hidden("btn_z_lower_nozzle"));
     lv_subject_set_int(bed_moves, 1);
     helix::ui::UpdateQueue::instance().drain();
-
-    // Saving folds the babystep into every head, and the help line says so.
-    lv_obj_t* all_heads = lv_obj_find_by_name(section, "z_offset_help_text_all_heads");
-    REQUIRE(all_heads != nullptr);
-    CHECK_FALSE(lv_obj_is_hidden(all_heads));
 
     // Raise bed brings the bed to the nozzle: closer.
     get_print_tune_overlay().handle_z_step_select(2); // 0.010mm

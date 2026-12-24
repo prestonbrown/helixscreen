@@ -25,6 +25,24 @@ int step_percent(int current, int delta, int lo, int hi);
 int step_speed_percent(int current, int delta);
 int step_flow_percent(int current, int delta);
 
+/// The step sizes a Speed, Flow stepper offers, small to large. One stored pick serves the
+/// percent and the physical-unit list, so switching units keeps the size.
+inline constexpr int kStepPickCount = 3;
+inline constexpr int kPercentSteps[kStepPickCount] = {1, 5, 10};
+inline constexpr double kSpeedStepsMmS[kStepPickCount] = {5, 10, 25};
+inline constexpr double kFlowStepsMm3S[kStepPickCount] = {0.1, 0.5, 1.0};
+
+enum class StepValue { Speed, Flow };
+
+/// The stored pick (an index into the lists above) for this printer. Speed starts on the middle
+/// one, flow on the smallest.
+int step_pick(StepValue value);
+void set_step_pick(StepValue value, int pick);
+
+/// A physical step as the whole percentage Klipper takes: its share of @p rate_at_100, never
+/// below 1.
+int physical_step_percent(double step, double rate_at_100);
+
 /// Send M220. Values below 1 are sent as 1: M220 S0 would stop all motion.
 /// No-op when `api` is null. Errors surface via NOTIFY_ERROR.
 void set_speed_percent(IMoonrakerAPI* api, int pct);

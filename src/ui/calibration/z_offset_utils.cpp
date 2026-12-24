@@ -29,6 +29,7 @@
 #include "tool_offsets.h"
 #include "tool_state.h"
 #include "toolhead_homing.h"
+#include "tune_change_log.h"
 #include "z_offset_persistence.h"
 
 #include <spdlog/fmt/fmt.h>
@@ -140,6 +141,12 @@ bool adjust_tool_offset(IMoonrakerAPI* api, PrinterState* ps, int tool, double d
 
 namespace {
 
+/// A save took the Z steps, so a Reset in Print Tune must not undo them.
+void accept_z_changes() {
+    helix::tune::ChangeTracker::instance().edit(
+        [](helix::tune::ChangeLog& log) { log.forget_z(); });
+}
+
 /// A success callback that first spends @p ps's pending Z-offset delta, so every
 /// path that persisted the offset (including a firmware that did it itself)
 /// clears it.
@@ -148,6 +155,7 @@ helix::SharedCallback<void()> clearing_pending_delta(PrinterState* ps,
     return helix::SharedCallback<void()>([ps, on_success = std::move(on_success)]() {
         if (ps) {
             ps->motion_state().clear_pending_z_offset_delta();
+            accept_z_changes();
         }
         if (on_success) {
             on_success();
@@ -252,6 +260,7 @@ void apply_and_save_or(IMoonrakerAPI* api, helix::ui::SaveConfigWatch& save_watc
                 if (spends_pending_delta) {
                     helix::ui::run_on_main("ZOffsetUtils::spend_pending_delta", [ps]() {
                         ps->motion_state().clear_pending_z_offset_delta();
+                        accept_z_changes();
                     });
                 }
                 begin_save_config(api, save_watch, on_saved, on_error);
@@ -1065,6 +1074,7 @@ void run_material_save(const std::string& material, int microns) {
             end_shared_save();
             if (ok) {
                 get_printer_state().motion_state().clear_pending_z_offset_delta();
+                accept_z_changes();
                 NOTIFY_SUCCESS("{}", message);
             } else {
                 NOTIFY_ERROR("{}", message);

@@ -1,0 +1,45 @@
+<?xml version="1.0"?>
+<!-- Copyright (C) 2026 356C LLC -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<component>
+  <!-- The Z offset in Print Status's inline Tune section: a tune_rate_tile's two rows, with Raise
+       and Lower for the ends. A tap on the value opens the Z offset screen. -->
+  <view name="tune_z_row"
+        extends="lv_obj" width="100%" height="content" style_pad_all="0" style_pad_gap="#space_xs" flex_flow="column"
+        scrollable="false">
+    <lv_obj width="100%"
+            height="content" style_pad_all="0" style_pad_gap="#space_xs" flex_flow="row" style_flex_cross_place="center"
+            style_radius="#border_radius" scrollable="false" clickable="true">
+      <style name="styles.press_wash" selector="pressed"/>
+      <event_cb trigger="clicked" callback="on_tune_open_z"/>
+      <icon src="layers" size="xs" variant="secondary" clickable="false" event_bubble="true"/>
+      <text_small text="Z-Offset" style_text_color="#text_muted" clickable="false" event_bubble="true"/>
+      <text_heading name="z_offset_display"
+                    flex_grow="1" bind_text="tune_z_offset_display" style_text_font="#font_xl" clickable="false"
+                    event_bubble="true">
+        <bind_style_if_eq name="styles.text_tone_warning" subject="tune_z_changed" ref_value="1"/>
+      </text_heading>
+      <icon src="chevron_right" size="xs" variant="muted" clickable="false" event_bubble="true"/>
+    </lv_obj>
+    <lv_obj width="100%"
+            height="#button_height_sm" style_pad_all="0" style_pad_gap="#space_xs" flex_flow="row" scrollable="false">
+      <ui_button name="btn_z_lower_nozzle" height="100%" flex_grow="1" icon="chevron_down">
+        <bind_flag_if_eq subject="printer_bed_moves" flag="hidden" ref_value="1"/>
+        <event_cb trigger="clicked" callback="on_tune_z_adjust" user_data="-1"/>
+      </ui_button>
+      <ui_button name="btn_z_lower_bed" height="100%" flex_grow="1" icon="arrow_expand_down">
+        <bind_flag_if_eq subject="printer_bed_moves" flag="hidden" ref_value="0"/>
+        <event_cb trigger="clicked" callback="on_tune_z_adjust" user_data="1"/>
+      </ui_button>
+      <tune_step_button name="btn_z_step" height="100%" flex_grow="1" stepper="2" text_subject="tune_z_step_text"/>
+      <ui_button name="btn_z_raise_nozzle" height="100%" flex_grow="1" icon="chevron_up">
+        <bind_flag_if_eq subject="printer_bed_moves" flag="hidden" ref_value="1"/>
+        <event_cb trigger="clicked" callback="on_tune_z_adjust" user_data="1"/>
+      </ui_button>
+      <ui_button name="btn_z_raise_bed" height="100%" flex_grow="1" icon="arrow_expand_up">
+        <bind_flag_if_eq subject="printer_bed_moves" flag="hidden" ref_value="0"/>
+        <event_cb trigger="clicked" callback="on_tune_z_adjust" user_data="-1"/>
+      </ui_button>
+    </lv_obj>
+  </view>
+</component>

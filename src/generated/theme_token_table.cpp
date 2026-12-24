@@ -1767,18 +1767,24 @@ const char k_token_names[] =
     "z_tune_indicator_h_medium\0"
     "z_tune_indicator_h_large\0"
     "z_tune_indicator_h_xlarge\0"
-    "z_tune_dir_col_w_micro\0"
-    "z_tune_dir_col_w_tiny\0"
-    "z_tune_dir_col_w_small\0"
-    "z_tune_dir_col_w_medium\0"
-    "z_tune_dir_col_w_large\0"
-    "z_tune_dir_col_w_xlarge\0"
-    "tune_pa_btn_w_micro\0"
-    "tune_pa_btn_w_tiny\0"
-    "tune_pa_btn_w_small\0"
-    "tune_pa_btn_w_medium\0"
-    "tune_pa_btn_w_large\0"
-    "tune_pa_btn_w_xlarge\0"
+    "tune_pa_line_h_micro\0"
+    "tune_pa_line_h_tiny\0"
+    "tune_pa_line_h_small\0"
+    "tune_pa_line_h_medium\0"
+    "tune_pa_line_h_large\0"
+    "tune_pa_line_h_xlarge\0"
+    "tune_z_key_h_micro\0"
+    "tune_z_key_h_tiny\0"
+    "tune_z_key_h_small\0"
+    "tune_z_key_h_medium\0"
+    "tune_z_key_h_large\0"
+    "tune_z_key_h_xlarge\0"
+    "tune_step_choice_w_micro\0"
+    "tune_step_choice_w_tiny\0"
+    "tune_step_choice_w_small\0"
+    "tune_step_choice_w_medium\0"
+    "tune_step_choice_w_large\0"
+    "tune_step_choice_w_xlarge\0"
     "pm_image_size_small\0"
     "pm_image_size_medium\0"
     "pm_image_size_large\0"
@@ -3926,106 +3932,112 @@ const TokenEntry k_token_table[] = {
     {40231, 8, 1}, // px z_tune_indicator_h_medium
     {40257, 100, 1}, // px z_tune_indicator_h_large
     {40282, 1300, 1}, // px z_tune_indicator_h_xlarge
-    {40308, 86, 1}, // px z_tune_dir_col_w_micro
-    {40331, 23, 1}, // px z_tune_dir_col_w_tiny
-    {40353, 93, 1}, // px z_tune_dir_col_w_small
-    {40376, 706, 1}, // px z_tune_dir_col_w_medium
-    {40400, 32, 1}, // px z_tune_dir_col_w_large
-    {40423, 104, 1}, // px z_tune_dir_col_w_xlarge
-    {40447, 787, 1}, // px tune_pa_btn_w_micro
-    {40467, 549, 1}, // px tune_pa_btn_w_tiny
-    {40486, 155, 1}, // px tune_pa_btn_w_small
-    {40506, 383, 1}, // px tune_pa_btn_w_medium
-    {40527, 380, 1}, // px tune_pa_btn_w_large
-    {40547, 29, 1}, // px tune_pa_btn_w_xlarge
-    {40568, 4, 1}, // px pm_image_size_small
-    {40588, 8, 1}, // px pm_image_size_medium
-    {40609, 12, 1}, // px pm_image_size_large
-    {40629, 39, 1}, // px pm_identity_width_tiny
-    {40652, 801, 1}, // px pm_identity_width_small
-    {40676, 1814, 1}, // px pm_identity_width_medium
-    {40701, 1818, 1}, // px pm_identity_width_large
-    {40725, 4, 1}, // px pm_image_size_portrait
-    {40748, 108, 1}, // px bed_diagram_height_small
-    {40773, 8, 1}, // px bed_diagram_height_medium
-    {40799, 12, 1}, // px bed_diagram_height_large
-    {40824, 367, 1}, // px screw_indicator_width_small
-    {40852, 86, 1}, // px screw_indicator_width_medium
-    {40881, 93, 1}, // px screw_indicator_width_large
-    {40909, 152, 1}, // px screw_indicator_height_small
-    {40938, 352, 1}, // px screw_indicator_height_medium
-    {40968, 380, 1}, // px screw_indicator_height_large
-    {40997, 89, 1}, // px panel_button_width
-    {41016, 119, 1}, // px spool_assign_row_spool_micro
-    {41045, 122, 1}, // px spool_assign_row_spool_tiny
-    {41073, 332, 1}, // px spool_assign_row_spool_small
-    {41102, 149, 1}, // px spool_assign_row_spool_medium
-    {41132, 152, 1}, // px spool_assign_row_spool_large
-    {41161, 352, 1}, // px spool_tag_scanned_spool
-    {41185, 4, 1}, // px left_column_width
-    {41203, 62, 1}, // px step_indicator_small
-    {41224, 65, 1}, // px step_indicator_medium
-    {41246, 133, 1}, // px step_indicator_large
-    {41267, 43, 1}, // px step_connector_small
-    {41288, 43, 1}, // px step_connector_medium
-    {41310, 400, 1}, // px step_connector_large
-    {41331, 68, 1}, // px step_label_gap_small
-    {41352, 53, 1}, // px step_label_gap_medium
-    {41374, 143, 1}, // px step_label_gap_large
-    {41395, 53, 1}, // px step_row_gap_small
-    {41414, 47, 1}, // px step_row_gap_medium
-    {41434, 62, 1}, // px step_row_gap_large
-    {41453, 4, 1}, // px step_label_max_width_small
-    {41480, 4, 1}, // px step_label_max_width_medium
-    {41508, 4, 1}, // px step_label_max_width_large
-    {41535, 390, 1}, // px chamber_readout_h_micro
-    {41559, 390, 1}, // px chamber_readout_h_tiny
-    {41582, 65, 1}, // px chamber_readout_h_small
-    {41606, 346, 1}, // px chamber_readout_h_medium
-    {41631, 119, 1}, // px chamber_readout_h_large
-    {41655, 361, 1}, // px chamber_readout_h_xlarge
-    {41680, 393, 1}, // px chamber_readout_h_xxlarge
-    {41706, 78, 1}, // px theme_roles_w_micro
-    {41726, 112, 1}, // px theme_roles_w_tiny
-    {41745, 39, 1}, // px theme_roles_w_small
-    {41765, 78, 1}, // px theme_roles_w_medium
-    {41786, 1750, 1}, // px theme_roles_w_large
-    {41806, 108, 1}, // px timelapse_card_min_w_tiny
-    {41832, 89, 1}, // px timelapse_card_min_w_small
-    {41859, 35, 1}, // px timelapse_card_min_w_medium
-    {41887, 112, 1}, // px timelapse_card_min_w_large
-    {41914, 12, 1}, // px timelapse_card_min_w_xlarge
-    {41942, 168, 1}, // px timelapse_card_min_w_xxlarge
-    {41971, 1750, 1}, // px timelapse_card_max_w_small
-    {41998, 168, 1}, // px timelapse_card_max_w_medium
-    {42026, 945, 1}, // px timelapse_card_max_w_large
-    {42053, 74, 1}, // px timelapse_card_max_w_xlarge
-    {42081, 1793, 1}, // px timelapse_card_max_w_xxlarge
-    {42110, 4, 1}, // px timelapse_card_height_tiny
-    {42137, 108, 1}, // px timelapse_card_height_small
-    {42165, 1822, 1}, // px timelapse_card_height_medium
-    {42194, 112, 1}, // px timelapse_card_height_large
-    {42222, 436, 1}, // px timelapse_card_height_xlarge
-    {42251, 440, 1}, // px timelapse_card_height_xxlarge
-    {42281, 332, 1}, // px timelapse_badge_size_small
-    {42308, 149, 1}, // px timelapse_badge_size_medium
-    {42336, 20, 1}, // px timelapse_badge_size_large
-    {42363, 152, 1}, // px timelapse_badge_size_xlarge
-    {42391, 155, 1}, // px timelapse_badge_size_xxlarge
-    {42420, 53, 1}, // px btn_radius
-    {42431, 68, 1}, // px bar_h
-    {42437, 20, 1}, // px back_size
-    {42447, 642, 1}, // px back_pull
-    {42457, 122, 1}, // px language_flag_w
-    {42473, 133, 1}, // px language_flag_h
-    {42489, 68, 1}, // px zo_ctrl_gap
-    {42501, 155, 1}, // px zo_ctrl_h
-    {42511, 143, 1}, // px zo_ctrl_radius
-    {42526, 86, 1}, // px zo_head_box
-    {42538, 53, 1}, // px zo_step_gap
-    {42550, 155, 1}, // px zo_step_h
-    {42560, 53, 1}, // px zo_step_radius
-    {42575, 43, 1}, // px zo_step_border
+    {40308, 122, 1}, // px tune_pa_line_h_micro
+    {40329, 364, 1}, // px tune_pa_line_h_tiny
+    {40349, 787, 1}, // px tune_pa_line_h_small
+    {40370, 155, 1}, // px tune_pa_line_h_medium
+    {40392, 383, 1}, // px tune_pa_line_h_large
+    {40413, 380, 1}, // px tune_pa_line_h_xlarge
+    {40435, 20, 1}, // px tune_z_key_h_micro
+    {40454, 152, 1}, // px tune_z_key_h_tiny
+    {40472, 155, 1}, // px tune_z_key_h_small
+    {40491, 86, 1}, // px tune_z_key_h_medium
+    {40511, 23, 1}, // px tune_z_key_h_large
+    {40530, 93, 1}, // px tune_z_key_h_xlarge
+    {40550, 0, 1}, // px tune_step_choice_w_micro
+    {40575, 4, 1}, // px tune_step_choice_w_tiny
+    {40599, 108, 1}, // px tune_step_choice_w_small
+    {40624, 112, 1}, // px tune_step_choice_w_medium
+    {40650, 12, 1}, // px tune_step_choice_w_large
+    {40675, 16, 1}, // px tune_step_choice_w_xlarge
+    {40701, 4, 1}, // px pm_image_size_small
+    {40721, 8, 1}, // px pm_image_size_medium
+    {40742, 12, 1}, // px pm_image_size_large
+    {40762, 39, 1}, // px pm_identity_width_tiny
+    {40785, 801, 1}, // px pm_identity_width_small
+    {40809, 1814, 1}, // px pm_identity_width_medium
+    {40834, 1818, 1}, // px pm_identity_width_large
+    {40858, 4, 1}, // px pm_image_size_portrait
+    {40881, 108, 1}, // px bed_diagram_height_small
+    {40906, 8, 1}, // px bed_diagram_height_medium
+    {40932, 12, 1}, // px bed_diagram_height_large
+    {40957, 367, 1}, // px screw_indicator_width_small
+    {40985, 86, 1}, // px screw_indicator_width_medium
+    {41014, 93, 1}, // px screw_indicator_width_large
+    {41042, 152, 1}, // px screw_indicator_height_small
+    {41071, 352, 1}, // px screw_indicator_height_medium
+    {41101, 380, 1}, // px screw_indicator_height_large
+    {41130, 89, 1}, // px panel_button_width
+    {41149, 119, 1}, // px spool_assign_row_spool_micro
+    {41178, 122, 1}, // px spool_assign_row_spool_tiny
+    {41206, 332, 1}, // px spool_assign_row_spool_small
+    {41235, 149, 1}, // px spool_assign_row_spool_medium
+    {41265, 152, 1}, // px spool_assign_row_spool_large
+    {41294, 352, 1}, // px spool_tag_scanned_spool
+    {41318, 4, 1}, // px left_column_width
+    {41336, 62, 1}, // px step_indicator_small
+    {41357, 65, 1}, // px step_indicator_medium
+    {41379, 133, 1}, // px step_indicator_large
+    {41400, 43, 1}, // px step_connector_small
+    {41421, 43, 1}, // px step_connector_medium
+    {41443, 400, 1}, // px step_connector_large
+    {41464, 68, 1}, // px step_label_gap_small
+    {41485, 53, 1}, // px step_label_gap_medium
+    {41507, 143, 1}, // px step_label_gap_large
+    {41528, 53, 1}, // px step_row_gap_small
+    {41547, 47, 1}, // px step_row_gap_medium
+    {41567, 62, 1}, // px step_row_gap_large
+    {41586, 4, 1}, // px step_label_max_width_small
+    {41613, 4, 1}, // px step_label_max_width_medium
+    {41641, 4, 1}, // px step_label_max_width_large
+    {41668, 390, 1}, // px chamber_readout_h_micro
+    {41692, 390, 1}, // px chamber_readout_h_tiny
+    {41715, 65, 1}, // px chamber_readout_h_small
+    {41739, 346, 1}, // px chamber_readout_h_medium
+    {41764, 119, 1}, // px chamber_readout_h_large
+    {41788, 361, 1}, // px chamber_readout_h_xlarge
+    {41813, 393, 1}, // px chamber_readout_h_xxlarge
+    {41839, 78, 1}, // px theme_roles_w_micro
+    {41859, 112, 1}, // px theme_roles_w_tiny
+    {41878, 39, 1}, // px theme_roles_w_small
+    {41898, 78, 1}, // px theme_roles_w_medium
+    {41919, 1750, 1}, // px theme_roles_w_large
+    {41939, 108, 1}, // px timelapse_card_min_w_tiny
+    {41965, 89, 1}, // px timelapse_card_min_w_small
+    {41992, 35, 1}, // px timelapse_card_min_w_medium
+    {42020, 112, 1}, // px timelapse_card_min_w_large
+    {42047, 12, 1}, // px timelapse_card_min_w_xlarge
+    {42075, 168, 1}, // px timelapse_card_min_w_xxlarge
+    {42104, 1750, 1}, // px timelapse_card_max_w_small
+    {42131, 168, 1}, // px timelapse_card_max_w_medium
+    {42159, 945, 1}, // px timelapse_card_max_w_large
+    {42186, 74, 1}, // px timelapse_card_max_w_xlarge
+    {42214, 1793, 1}, // px timelapse_card_max_w_xxlarge
+    {42243, 4, 1}, // px timelapse_card_height_tiny
+    {42270, 108, 1}, // px timelapse_card_height_small
+    {42298, 1822, 1}, // px timelapse_card_height_medium
+    {42327, 112, 1}, // px timelapse_card_height_large
+    {42355, 436, 1}, // px timelapse_card_height_xlarge
+    {42384, 440, 1}, // px timelapse_card_height_xxlarge
+    {42414, 332, 1}, // px timelapse_badge_size_small
+    {42441, 149, 1}, // px timelapse_badge_size_medium
+    {42469, 20, 1}, // px timelapse_badge_size_large
+    {42496, 152, 1}, // px timelapse_badge_size_xlarge
+    {42524, 155, 1}, // px timelapse_badge_size_xxlarge
+    {42553, 53, 1}, // px btn_radius
+    {42564, 68, 1}, // px bar_h
+    {42570, 20, 1}, // px back_size
+    {42580, 642, 1}, // px back_pull
+    {42590, 122, 1}, // px language_flag_w
+    {42606, 133, 1}, // px language_flag_h
+    {42622, 68, 1}, // px zo_ctrl_gap
+    {42634, 155, 1}, // px zo_ctrl_h
+    {42644, 143, 1}, // px zo_ctrl_radius
+    {42659, 86, 1}, // px zo_head_box
+    {42671, 53, 1}, // px zo_step_gap
+    {42683, 155, 1}, // px zo_step_h
+    {42693, 53, 1}, // px zo_step_radius
+    {42708, 43, 1}, // px zo_step_border
 };
 
 const size_t k_token_table_count = sizeof(k_token_table) / sizeof(k_token_table[0]);

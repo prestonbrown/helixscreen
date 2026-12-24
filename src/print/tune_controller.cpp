@@ -3,6 +3,7 @@
 #include "tune_controller.h"
 
 #include "app_globals.h"
+#include "config.h"
 #include "filament_database.h"
 #include "format_utils.h"
 #include "i_moonraker_api.h"
@@ -14,6 +15,7 @@
 #include "system/notify_tr.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <string>
 
@@ -36,6 +38,37 @@ int step_speed_percent(int current, int delta) {
 
 int step_flow_percent(int current, int delta) {
     return step_percent(current, delta, kFlowMinPct, kFlowMaxPct);
+}
+
+namespace {
+
+std::string step_pick_key(StepValue value) {
+    return Config::get_instance()->df() +
+           (value == StepValue::Speed ? "tune/speed_step" : "tune/flow_step");
+}
+
+} // namespace
+
+int step_pick(StepValue value) {
+    const int fallback = value == StepValue::Speed ? 1 : 0;
+    const int pick = Config::get_instance()->get<int>(step_pick_key(value), fallback);
+    return pick >= 0 && pick < kStepPickCount ? pick : fallback;
+}
+
+void set_step_pick(StepValue value, int pick) {
+    if (pick < 0 || pick >= kStepPickCount) {
+        return;
+    }
+    Config* config = Config::get_instance();
+    config->set<int>(step_pick_key(value), pick);
+    config->save();
+}
+
+int physical_step_percent(double step, double rate_at_100) {
+    if (rate_at_100 <= 0) {
+        return 1;
+    }
+    return std::max(1, static_cast<int>(std::lround(step / rate_at_100 * 100.0)));
 }
 
 void set_speed_percent(IMoonrakerAPI* api, int pct) {

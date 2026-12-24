@@ -23,6 +23,7 @@
 #include "src/ui/panel_widgets/panel_widget_fonts.h"
 #include "text_measure.h"
 #include "theme_manager.h"
+#include "tune_change_log.h"
 #include "tune_controller.h"
 #include "value_status.h"
 
@@ -389,6 +390,8 @@ void register_speed_flow_widget() {
                 lv_subject_get_int(get_printer_state().motion_state().get_speed_factor_subject());
             const int next = tune::step_speed_percent(current, *delta);
             if (next != current) {
+                tune::ChangeTracker::instance().edit(
+                    [&](tune::ChangeLog& log) { log.note_speed(current); });
                 tune::set_speed_percent(get_moonraker_api(), next);
             }
         }
@@ -403,6 +406,8 @@ void register_speed_flow_widget() {
                 lv_subject_get_int(get_printer_state().motion_state().get_flow_factor_subject());
             const int next = tune::step_flow_percent(current, *delta);
             if (next != current) {
+                tune::ChangeTracker::instance().edit(
+                    [&](tune::ChangeLog& log) { log.note_flow(current); });
                 tune::set_flow_percent(get_moonraker_api(), next);
             }
         }
@@ -413,7 +418,11 @@ void register_speed_flow_widget() {
         lv_event_stop_bubbling(e);
         if (steppers_shown(e)) {
             ui::end_press(e);
-            tune::set_speed_percent(get_moonraker_api(), kResetPct);
+            // What the print used before the user's change, as Reset in Print Tune does.
+            auto& changes = tune::ChangeTracker::instance();
+            const int before = changes.log().speed_before().value_or(kResetPct);
+            changes.edit([](tune::ChangeLog& log) { log.forget_speed(); });
+            tune::set_speed_percent(get_moonraker_api(), before);
         }
         LVGL_SAFE_EVENT_CB_END();
     });
@@ -422,7 +431,11 @@ void register_speed_flow_widget() {
         lv_event_stop_bubbling(e);
         if (steppers_shown(e)) {
             ui::end_press(e);
-            tune::set_flow_percent(get_moonraker_api(), kResetPct);
+            // What the print used before the user's change, as Reset in Print Tune does.
+            auto& changes = tune::ChangeTracker::instance();
+            const int before = changes.log().flow_before().value_or(kResetPct);
+            changes.edit([](tune::ChangeLog& log) { log.forget_flow(); });
+            tune::set_flow_percent(get_moonraker_api(), before);
         }
         LVGL_SAFE_EVENT_CB_END();
     });

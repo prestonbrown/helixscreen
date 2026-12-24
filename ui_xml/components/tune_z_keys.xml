@@ -1,0 +1,40 @@
+<?xml version="1.0"?>
+<!-- Copyright (C) 2026 356C LLC -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<component>
+  <!-- Raise, step size, Lower in a column, named for what moves on Z (the nozzle, or the bed where
+       printer_bed_moves is 1), as z_adjust_buttons does. A portrait tile is short, so there the
+       step size stands beside the pair (btn_z_step_side). Each key sends +1 for the nozzle away
+       from the bed. -->
+  <view extends="lv_obj"
+        style_pad_all="0" style_pad_gap="#space_xs" flex_flow="row" style_flex_track_place="center" scrollable="false">
+    <tune_step_button name="btn_z_step_side"
+                      width="0" height="100%" flex_grow="2" stepper="2" text_subject="tune_z_step_text">
+      <bind_flag_if_eq subject="ui_is_portrait" flag="hidden" ref_value="0"/>
+    </tune_step_button>
+    <lv_obj width="0"
+            height="100%" flex_grow="3" style_pad_all="0" style_pad_gap="#space_xs" flex_flow="column"
+            scrollable="false">
+      <ui_button name="btn_z_raise_nozzle" width="100%" height="0" flex_grow="1" icon="chevron_up">
+        <bind_flag_if_eq subject="printer_bed_moves" flag="hidden" ref_value="1"/>
+        <event_cb trigger="clicked" callback="on_tune_z_adjust" user_data="1"/>
+      </ui_button>
+      <ui_button name="btn_z_raise_bed" width="100%" height="0" flex_grow="1" icon="arrow_expand_up">
+        <bind_flag_if_eq subject="printer_bed_moves" flag="hidden" ref_value="0"/>
+        <event_cb trigger="clicked" callback="on_tune_z_adjust" user_data="-1"/>
+      </ui_button>
+      <tune_step_button name="btn_z_step"
+                        width="100%" height="0" flex_grow="1" stepper="2" text_subject="tune_z_step_text">
+        <bind_flag_if_eq subject="ui_is_portrait" flag="hidden" ref_value="1"/>
+      </tune_step_button>
+      <ui_button name="btn_z_lower_nozzle" width="100%" height="0" flex_grow="1" icon="chevron_down">
+        <bind_flag_if_eq subject="printer_bed_moves" flag="hidden" ref_value="1"/>
+        <event_cb trigger="clicked" callback="on_tune_z_adjust" user_data="-1"/>
+      </ui_button>
+      <ui_button name="btn_z_lower_bed" width="100%" height="0" flex_grow="1" icon="arrow_expand_down">
+        <bind_flag_if_eq subject="printer_bed_moves" flag="hidden" ref_value="0"/>
+        <event_cb trigger="clicked" callback="on_tune_z_adjust" user_data="1"/>
+      </ui_button>
+    </lv_obj>
+  </view>
+</component>

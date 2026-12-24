@@ -69,8 +69,7 @@
             hidden="true">
       <bind_flag_if cond="ps_tune_h eq 0 or ps_tune_build eq 0" flag="hidden"/>
       <if cond="ps_tune_build eq 1">
-        <print_status_tune name="ps_tune"
-                           width="100%" height="content" indicator_hidden="true" help_hidden_cond="ui_is_portrait ge 0"/>
+        <print_status_tune name="ps_tune" width="100%" height="content"/>
       </if>
     </lv_obj>
   </view>

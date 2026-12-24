@@ -1,0 +1,36 @@
+<?xml version="1.0"?>
+<!-- Copyright (C) 2026 356C LLC -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<component>
+  <!-- Pressure advance as one line: the value and where it came from. A tap opens its screen.
+       PrintTuneOverlay owns the subjects. -->
+  <api>
+    <!-- When the line has room for "Pressure advance" in place of "PA"; a narrow column passes
+         "ui_is_portrait lt 0" (never) -->
+    <prop name="full_name_cond" type="string" default="ui_is_portrait eq 0"/>
+  </api>
+  <view name="tune_pa_line"
+        extends="lv_obj" width="100%" height="#tune_pa_line_h" style_pad_hor="#space_sm" style_pad_ver="0"
+        style_pad_gap="#space_sm" style_bg_color="#card_bg" style_bg_opa="255" style_border_width="0"
+        style_radius="#border_radius" flex_flow="row" style_flex_cross_place="center" style_flex_track_place="center"
+        scrollable="false" clickable="true">
+    <style name="styles.press_wash" selector="pressed"/>
+    <event_cb trigger="clicked" callback="on_tune_open_pa"/>
+    <icon src="gauge" size="xs" variant="secondary" clickable="false" event_bubble="true"/>
+    <text_small name="pa_line_label" text="PA" style_text_color="#text_muted" clickable="false" event_bubble="true">
+      <bind_flag_if cond="$full_name_cond" flag="hidden"/>
+    </text_small>
+    <text_small name="pa_line_label_full"
+                text="Pressure advance" style_text_color="#text_muted" clickable="false" event_bubble="true">
+      <bind_flag_if cond="$full_name_cond" flag="hidden" invert="true"/>
+    </text_small>
+    <text_body name="pa_line_value"
+               bind_text="tune_pa_display" style_text_font="#font_body_bold" clickable="false" event_bubble="true">
+      <bind_style_if_eq name="styles.text_tone_warning" subject="tune_pa_changed" ref_value="1"/>
+    </text_body>
+    <text_small name="pa_line_source"
+                width="0" flex_grow="1" bind_text="tune_pa_source" long_mode="dots" style_text_align="right"
+                style_text_color="#text_muted" clickable="false" event_bubble="true"/>
+    <icon src="chevron_right" size="xs" variant="muted" clickable="false" event_bubble="true"/>
+  </view>
+</component>

@@ -765,7 +765,7 @@ void ControlsPanel::handle_zoffset_tune() {
     spdlog::debug("[{}] Z-offset tune clicked - opening Print Tune overlay", get_name());
 
     // Use singleton - handles lazy init, subject registration, and nav push
-    get_print_tune_overlay().show(parent_screen_, api_, printer_state_);
+    get_print_tune_overlay().show_z(parent_screen_, api_, printer_state_);
 }
 
 void ControlsPanel::handle_save_z_offset() {

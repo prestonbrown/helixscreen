@@ -3,6 +3,7 @@
 
 #include "core/subject.h"
 #include "json_fwd.h"
+#include "recent_peak.h"
 #include "subject_managed_panel.h"
 
 #include <lvgl.h>
@@ -163,6 +164,17 @@ class PrinterMotionState {
         return &live_velocity_;
     }
 
+    /// The print's own recent top toolhead speed (mm/s), scaled to a 100% speed factor: what a
+    /// speed change in mm/s is a share of. Only moves that extrude count, so travel does not.
+    /// Empty when nothing has printed in the last minute.
+    std::optional<double> recent_print_speed_at_100() {
+        return print_speed_peak_.value(lv_tick_get());
+    }
+    /// The same for filament speed (mm/s of filament), scaled to a 100% flow factor.
+    std::optional<double> recent_extrude_speed_at_100() {
+        return extrude_speed_peak_.value(lv_tick_get());
+    }
+
     /// Whether the printer has reported gcode_move.homing_origin since connecting:
     /// until it has, get_gcode_z_offset_subject() holds a default, not a reading.
     bool z_offset_reported() const {
@@ -256,6 +268,8 @@ class PrinterMotionState {
     helix::Subject max_velocity_{};           // mm/s (from toolhead.max_velocity)
     helix::Subject live_extruder_velocity_{}; // centimm/s (from motion_report, ×100 for precision)
     helix::Subject live_velocity_{};          // mm/s, measured toolhead speed (from motion_report)
+    RecentPeak print_speed_peak_;             // mm/s at a 100% speed factor
+    RecentPeak extrude_speed_peak_;           // mm/s of filament at a 100% flow factor
 
     // Z-offset subjects
     helix::Subject gcode_z_offset_{};

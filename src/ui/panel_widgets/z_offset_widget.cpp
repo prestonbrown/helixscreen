@@ -23,6 +23,7 @@
 #include "text_measure.h"
 #include "theme_manager.h"
 #include "tool_state.h"
+#include "tune_change_log.h"
 #include "value_status.h"
 #include "z_offset_utils.h"
 
@@ -353,6 +354,12 @@ void ZOffsetWidget::step(int direction) {
     bool moved = false;
     if (live.readings.tool_changer) {
         moved = zoffset::adjust_tool_offset(api, &printer_state_, live.tool_index, delta);
+        if (moved) {
+            tune::ChangeTracker::instance().edit([&](tune::ChangeLog& log) {
+                log.note_tool_z(ToolState::instance().offset_tool_for(live.tool_index),
+                                static_cast<int>(std::lround(delta * 1000.0)));
+            });
+        }
     } else {
         const double current_mm = live.readings.microns.value_or(0) / 1000.0;
         // Travel is bounded from where a run of steps began: with nothing pending the
@@ -361,6 +368,11 @@ void ZOffsetWidget::step(int direction) {
             session_base_mm_ = current_mm;
         const auto r = zoffset::adjust(api, &printer_state_, session_base_mm_, current_mm, delta);
         moved = !r.clamped_to_noop;
+        if (moved) {
+            tune::ChangeTracker::instance().edit([&](tune::ChangeLog& log) {
+                log.note_z(static_cast<int>(std::lround(r.applied_delta_mm * 1000.0)));
+            });
+        }
     }
     if (moved) {
         publish(read_live());
@@ -388,7 +400,7 @@ void ZOffsetWidget::save() {
 }
 
 void ZOffsetWidget::open_tune_overlay() {
-    get_print_tune_overlay().show(parent_screen_, get_moonraker_api(), printer_state_);
+    get_print_tune_overlay().show_z(parent_screen_, get_moonraker_api(), printer_state_);
 }
 
 void ZOffsetWidget::clicked_cb(lv_event_t* e) {

@@ -1,50 +1,45 @@
 <?xml version="1.0"?>
-<!-- Copyright (C) 2025-2026 356C LLC -->
+<!-- Copyright (C) 2026 356C LLC -->
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <component>
   <styles>
-    <!-- Portrait runs tighter: every row below the header competes for the
-         height. -->
-    <style name="tune_content_landscape" pad_bottom="#space_lg" pad_gap="#space_md"/>
-    <style name="tune_content_portrait" pad_bottom="#space_xxs" pad_gap="#space_sm"/>
+    <style name="tiles_side" flex_flow="row"/>
+    <style name="tiles_stacked" flex_flow="column"/>
+    <style name="z_side" width="0" height="100%" flex_grow="1"/>
+    <style name="z_stacked" width="100%" height="0" flex_grow="9"/>
+    <style name="rates_stacked" width="100%" height="0" flex_grow="11"/>
   </styles>
-  <!-- Print Tuning Panel: Speed and Flow adjustment during active print. The
-       sections are components Print Status's inline Tune section shares. -->
-  <view name="print_tune_panel" extends="overlay_panel" title="Print Tuning">
-    <!-- Content Area -->
-    <overlay_panel-overlay_content style_pad_left="#space_lg"
-                                   style_pad_right="#space_lg" style_pad_top="0" flex_flow="column"
-                                   style_flex_main_place="start">
-      <bind_style_if_eq name="tune_content_landscape" subject="ui_is_portrait" ref_value="0"/>
-      <bind_style_if_eq name="tune_content_portrait" subject="ui_is_portrait" ref_value="1"/>
+  <view name="print_tune_panel" extends="overlay_panel" title="Print Tuning" bg_color="#screen_bg">
+    <overlay_panel-actions>
+      <header_action name="btn_reset" icon="refresh" text="Reset" collapse="never" callback="on_tune_reset_clicked">
+        <bind_flag_if_eq subject="tune_any_changed" flag="hidden" ref_value="0"/>
+      </header_action>
+    </overlay_panel-actions>
+    <!-- Z beside speed over flow, or all stacked in portrait, with pressure advance as one line
+         below. Print Status's inline Tune section shows the same pieces. -->
+    <overlay_panel-overlay_content style_pad_hor="#space_md"
+                                   style_pad_top="0" style_pad_bottom="#space_md" style_pad_gap="#space_sm"
+                                   flex_flow="column" scrollable="false">
       <!-- Disable content when printer not connected or klippy not ready -->
       <bind_state_if_not_eq subject="nav_buttons_enabled" state="disabled" ref_value="1"/>
-      <!-- Speed + Flow: side by side in landscape, stacked in portrait -->
-      <tune_speed_flow/>
-      <!-- Reset Speed & Flow, with live pressure advance beside it; the PA group
-           wraps under the button where the row is too narrow for both. -->
-      <lv_obj name="reset_pa_row"
-              width="100%" height="content" style_pad_all="0" flex_flow="row_wrap" style_pad_gap="#space_xs"
-              style_flex_cross_place="center" scrollable="false">
-        <!-- Portrait says just "Reset": there it shares the row with pressure
-             advance, directly under the speed and flow steppers it resets. The
-             <if> has this cell to itself because it rebuilds on rotation. -->
-        <lv_obj height="content" flex_grow="1" style_min_width="40%" style_pad_all="0" scrollable="false">
-          <if cond="ui_is_portrait eq 1">
-            <ui_button name="btn_reset" width="100%" height="#button_height_sm" icon="refresh" text="Reset">
-              <event_cb trigger="clicked" callback="on_tune_reset_clicked"/>
-            </ui_button>
-            <else/>
-            <ui_button name="btn_reset"
-                       width="100%" height="#button_height_sm" icon="refresh" text="Reset Speed &amp; Flow to 100%">
-              <event_cb trigger="clicked" callback="on_tune_reset_clicked"/>
-            </ui_button>
-          </if>
+      <lv_obj name="tune_tiles"
+              width="100%" height="0" flex_grow="1" style_pad_all="0" style_pad_gap="#space_sm" style_layout="flex"
+              scrollable="false">
+        <style name="tiles_side"/>
+        <bind_style_if_eq name="tiles_stacked" subject="ui_is_portrait" ref_value="1"/>
+        <tune_z_tile>
+          <style name="z_side"/>
+          <bind_style_if_eq name="z_stacked" subject="ui_is_portrait" ref_value="1"/>
+        </tune_z_tile>
+        <lv_obj name="tune_rates" style_pad_all="0" style_pad_gap="#space_sm" flex_flow="column" scrollable="false">
+          <style name="z_side"/>
+          <bind_style_if_eq name="rates_stacked" subject="ui_is_portrait" ref_value="1"/>
+          <tune_rate_tile name="speed_section" height="0" flex_grow="1"/>
+          <tune_rate_tile name="flow_section"
+                          height="0" flex_grow="1" key="flow" icon="filament" label="Flow" stepper="1"/>
         </lv_obj>
-        <tune_pa_row name="tune_pa_row"/>
       </lv_obj>
-      <!-- Z-Offset baby stepping -->
-      <tune_z_offset/>
+      <tune_pa_line/>
     </overlay_panel-overlay_content>
   </view>
 </component>
