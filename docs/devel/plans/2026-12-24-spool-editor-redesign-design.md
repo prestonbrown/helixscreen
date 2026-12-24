@@ -217,3 +217,18 @@ there.
 - Mockups first: an HTML page to settle the flow, then real XML screens at 480x272 and 800x480 for
   the ones kept. No implementation before Preston signs off on them.
 - No direct V4L2 webcam path for now.
+
+## Settled (12-24, afternoon)
+
+- The editor has four states (EMPTY, SHOWING, EDITING, SAVING); the drawing and the transition
+  table are in `2026-12-24-spool-editor-state-machine.md`, which phase 2d builds.
+- Picking a spool from the list, or scanning one, puts it in at once with Undo in the toast: the
+  writes outside Save are a pick, Remove, Re-apply and Unlink.
+- The form is locked while a save runs.
+- Save closes the editor once the save holds; a pick and Remove stay open.
+- A spool pulled or run out under a draft keeps the draft; a different spool appearing drops it,
+  with a notice naming both.
+- Leaving other than Back: the lane strip asks; home, a disconnect and a printer switch show
+  "changes not saved". No drafts are kept for later.
+- A loaded but undescribed lane, and a ran-out record, open on the empty-holder screen.
+- The Color tile drops the color's name when it does not fit whole.
