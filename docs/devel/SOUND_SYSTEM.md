@@ -668,7 +668,7 @@ if (SoundManager::instance().is_available()) {
 | **default** | `config/sounds/default.json` | 13 | Balanced, tasteful. Saw waves with filter sweeps for nav, clean square taps. |
 | **minimal** | `config/sounds/minimal.json` | 7 | Event/alarm sounds only. No UI interaction sounds. |
 | **retro** | `config/sounds/retro.json` | 13 | 8-bit chiptune. Fast arpeggios, narrow duty cycles, game-style chirps. |
-| **midnight_toolpath** | `assets/config/sounds/midnight_toolpath.json` | 13 | Dark synthwave. Warm saw waves, filter sweeps, long sustains. |
+| **midnight_toolpath** | `assets/config/sounds/midnight_toolpath.json` | 13 | Dark synthwave in C minor: hollow muted lead, saw chords, filter sweeps. |
 | **glass** | `assets/config/sounds/glass.json` | 13 | Soft struck-glass bells that ring and fade. |
 
 A saved `sound_theme` of `crocketts_theme` reads as `midnight_toolpath`, and `miami_vice` as `glass` (`src/system/audio_settings_manager.cpp#get_sound_theme`), unless the writable `config/sounds/` holds a theme of that name.

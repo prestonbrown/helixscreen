@@ -39,7 +39,7 @@ Picks the style of every sound. A test sound plays when you switch. The menu lis
 | **Default** | Balanced and understated. Soft clicks, smooth navigation chirps and a melodic fanfare when a print finishes |
 | **Minimal** | Only the important events: print finished, errors and alarms. No button or navigation sounds |
 | **Retro** | 8-bit chiptune. Square-wave arpeggios, a victory fanfare and buzzy retro alarms |
-| **Midnight Toolpath** | Dark synthwave: warm synth with long sustains and filter sweeps |
+| **Midnight Toolpath** | Dark synthwave: a hollow, muted lead over deep chords. Startup is a racing arpeggio |
 | **Glass** | Soft struck-glass bells that ring and fade |
 
 You can also make your own theme. See [Custom Sound Themes](#custom-sound-themes).
