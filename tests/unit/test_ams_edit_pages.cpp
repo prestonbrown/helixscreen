@@ -183,8 +183,12 @@ TEST_CASE_METHOD(PagesFixture, "Clear Lane asks first and archives the spool onl
         lane.remaining_weight_g = 15;
         ticked = archive = true;
     }
-    SECTION("ran out while linked: ticked, and archived") {
-        lane.remaining_weight_g = 300;
+    SECTION("reads empty but weighs 850 g (never loaded): unticked, and kept") {
+        lane.remaining_weight_g = 850;
+        lane.status = SlotStatus::EMPTY;
+    }
+    SECTION("reads empty and weighs 15 g: ticked, and archived") {
+        lane.remaining_weight_g = 15;
         lane.status = SlotStatus::EMPTY;
         ticked = archive = true;
     }

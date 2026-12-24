@@ -1381,14 +1381,12 @@ void AmsEditOverlay::show_clear_confirm() {
         fmt::format(fmt::runtime(lv_tr("Clear {}?")), editor_lane_label(slot_index_));
     snprintf(clear_title_buf_, sizeof(clear_title_buf_), "%s", title.c_str());
     lv_subject_copy_string(&clear_title_subject_, clear_title_buf_);
-    // Pre-checked when the spool ran out (the lane reads empty while still
-    // linked) or Spoolman says it is all but gone.
+    // Pre-checked only when the spool's own weight says it is all but gone: a lane
+    // that reads empty may hold a full spool that was never loaded.
     const bool can_archive = can_archive_lane_spool();
     lv_subject_set_int(&clear_can_archive_subject_, can_archive ? 1 : 0);
-    const bool nearly_empty =
-        can_archive && (original_info_.status == SlotStatus::EMPTY ||
-                        (original_info_.remaining_weight_g >= 0 &&
-                         original_info_.remaining_weight_g < spool_assign::kArchiveBelowGrams));
+    const bool nearly_empty = can_archive && original_info_.remaining_weight_g >= 0 &&
+                              original_info_.remaining_weight_g < spool_assign::kArchiveBelowGrams;
     lv_subject_set_int(&clear_archive_subject_, nearly_empty ? 1 : 0);
     // The confirmation belongs to this session of this lane.
     clear_session_ = session_;
