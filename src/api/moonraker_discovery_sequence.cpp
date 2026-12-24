@@ -54,7 +54,6 @@
 #include "printer_capabilities_state.h"
 #include "printer_detector.h"
 #include "printer_discovery.h"
-#include "printer_print_state.h"
 #include "printer_profile_state.h"
 #include "printer_state.h"
 #include "printer_versions_state.h"
@@ -2134,7 +2133,7 @@ void MoonrakerDiscoverySequence::send_discovery_subscribe(uint64_t seq, const Pr
                 fail_pass(seq, fmt::format("printer.objects.subscribe: {}", err.message));
                 return;
             }
-            get_printer_state().print_state().mark_status_unproven();
+            get_printer_state().mark_status_unproven();
             finish_discovery_subscription(
                 hw, num_subscribed,
                 json{{"error", {{"code", err.code}, {"message", err.message}}}});

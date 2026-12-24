@@ -433,6 +433,10 @@ void PrinterState::apply_klippy_status(const json& webhooks, double eventtime,
     }
 }
 
+void PrinterState::mark_status_unproven() {
+    print_state().mark_status_unproven();
+}
+
 void PrinterState::update_from_status(const json& state, double eventtime,
                                       bool from_cached_snapshot,
                                       std::optional<uint64_t> frame_epoch, bool whole_objects) {
