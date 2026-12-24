@@ -65,6 +65,10 @@ void push_overlay(lv_obj_t* overlay, bool hide_previous = true);
 /// Pop the top overlay. Queued; see NavigationManager::go_back().
 bool go_back();
 
+/// go_back() for a pop the user asked for (Escape, a back control): a form that holds
+/// edits asks before it goes. See NavigationManager::mark_user_back().
+bool go_back_by_user();
+
 /// Switch the app to @p printer_id; see NavigationManager::trigger_printer_switch().
 void trigger_printer_switch(const std::string& printer_id);
 

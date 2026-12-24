@@ -26,7 +26,7 @@ lv_obj_t* field_in(lv_obj_t* root, const char* name) {
     return root ? lv_obj_find_by_name(root, name) : nullptr;
 }
 
-std::string text_of(lv_obj_t* root, const char* name) {
+std::string field_text_of(lv_obj_t* root, const char* name) {
     lv_obj_t* field = field_in(root, name);
     const char* text = field ? lv_textarea_get_text(field) : nullptr;
     return text ? text : "";
@@ -34,7 +34,7 @@ std::string text_of(lv_obj_t* root, const char* name) {
 
 /// The field holds the display unit; the filament stores Celsius.
 int celsius_of(lv_obj_t* root, const char* name) {
-    const std::string text = text_of(root, name);
+    const std::string text = field_text_of(root, name);
     return text.empty() ? 0 : helix::units::display_temp_to_celsius(std::atoi(text.c_str()));
 }
 
@@ -120,7 +120,7 @@ NewFilamentDraft NewFilamentOverlay::read_form() const {
     lv_obj_t* root = get_root();
     NewFilamentDraft d;
     d.material = material_;
-    d.name = text_of(root, "new_filament_name");
+    d.name = field_text_of(root, "new_filament_name");
     d.color_hex = color_hex_;
     d.color_name = color_name_;
     d.nozzle_min = celsius_of(root, "nozzle_temp_min");
@@ -128,8 +128,8 @@ NewFilamentDraft NewFilamentOverlay::read_form() const {
     d.bed_min = celsius_of(root, "bed_temp_min");
     d.bed_max = celsius_of(root, "bed_temp_max");
     d.density = density_;
-    d.weight = std::atof(text_of(root, "filament_weight").c_str());
-    d.spool_weight = std::atof(text_of(root, "filament_spool_weight").c_str());
+    d.weight = std::atof(field_text_of(root, "filament_weight").c_str());
+    d.spool_weight = std::atof(field_text_of(root, "filament_spool_weight").c_str());
     return d;
 }
 

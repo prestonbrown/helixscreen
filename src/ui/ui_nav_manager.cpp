@@ -2014,6 +2014,11 @@ bool go_back() {
     return NavigationManager::instance().go_back();
 }
 
+bool go_back_by_user() {
+    NavigationManager::instance().mark_user_back();
+    return NavigationManager::instance().go_back();
+}
+
 void trigger_printer_switch(const std::string& printer_id) {
     NavigationManager::instance().trigger_printer_switch(printer_id);
 }
