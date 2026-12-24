@@ -577,6 +577,17 @@ TEST_CASE_METHOD(RecoveryPreheatFixture, "A tap never sends a fault's G-code int
     TA::tap(presenter(), "TOOL_UNLOAD");
     process_lvgl(20);
     CHECK(gcode_count(mock_client_, "TOOL_UNLOAD") == 1);
+
+    // Tapped while paused with a cold nozzle, resumed before it is hot: the wait ends unsent.
+    set_nozzle_c(25);
+    presenter().present(fault);
+    TA::tap(presenter(), "TOOL_UNLOAD");
+    REQUIRE(TA::preheating(presenter()));
+    helix::test::set_wire_state(get_printer_state(), helix::PrintJobState::PRINTING);
+    set_nozzle_c(300);
+    process_lvgl(1500);
+    CHECK_FALSE(TA::preheating(presenter()));
+    CHECK(gcode_count(mock_client_, "TOOL_UNLOAD") == 1);
 }
 
 TEST_CASE_METHOD(RecoveryPreheatFixture, "A fault button with confirm_message asks before it sends",

@@ -116,6 +116,17 @@ bool job_running_unpaused() {
     return get_printer_state().print_state().get_print_job_state() ==
            helix::PrintJobState::PRINTING;
 }
+
+/// Whatever the panel was left showing, a running job is not sent filament G-code.
+bool refused_in_running_job(const std::string& tag) {
+    if (!job_running_unpaused()) {
+        return false;
+    }
+    spdlog::warn("[RecoveryModal] Refusing {}: a job is running", tag);
+    ToastManager::instance().show(ToastSeverity::WARNING, lv_tr("The print is no longer paused"),
+                                  6000);
+    return true;
+}
 } // namespace
 
 bool RecoveryModalPresenter::is_visible() const {
@@ -451,11 +462,7 @@ void RecoveryModalPresenter::on_recovery_tapped(const std::string& gcode) {
         return;
     }
 
-    // Whatever the panel was left showing, a running job is not sent filament G-code.
-    if (job_running_unpaused()) {
-        spdlog::warn("[RecoveryModal] Refusing {}: a job is running", tag);
-        ToastManager::instance().show(ToastSeverity::WARNING,
-                                      lv_tr("The print is no longer paused"), 6000);
+    if (refused_in_running_job(tag)) {
         return;
     }
 
@@ -612,6 +619,11 @@ void RecoveryModalPresenter::continue_recovery(const std::string& gcode, const s
 }
 
 void RecoveryModalPresenter::dispatch_recovery(const std::string& gcode, const std::string& tag) {
+    // A confirm or a preheat can sit between the tap and here for minutes, long enough for
+    // the print to resume.
+    if (refused_in_running_job(tag)) {
+        return;
+    }
     if (load_watch_lane_ >= 0 && gcode == load_watch_gcode_) {
         load_sent_ = true;
     }
