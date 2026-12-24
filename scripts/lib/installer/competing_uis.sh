@@ -294,33 +294,67 @@ stop_kmod_competing_uis() {
 K1_CREALITY_BACKEND_INIT="/etc/init.d/S99creality-backend"
 
 # The saved backend choice: the last K1_CREALITY_BACKEND_ENABLED=0|1 line in
-# config/helixscreen.env, empty when there is none. The init script reads the
-# same line at boot.
+# config/helixscreen.env, empty when there is none. Reads the line as the
+# launcher does: optional `export`, spaces around `=`, one pair of quotes, a
+# trailing `# comment`. config/creality-backend.init carries the same pattern
+# and reads it at boot.
 _k1_backend_saved_choice() {
     local f="${INSTALL_DIR}/config/helixscreen.env"
     [ -f "$f" ] || return 0
     tr -d '\r' < "$f" \
-        | sed -n "s/^[[:space:]]*K1_CREALITY_BACKEND_ENABLED=[\"']*\([01]\)[\"']*[[:space:]]*\$/\1/p" \
+        | sed -n \
+            -e "s/^[[:space:]]*\(export[[:space:]]\{1,\}\)\{0,1\}K1_CREALITY_BACKEND_ENABLED[[:space:]]*=[[:space:]]*[\"']\([01]\)[\"'][[:space:]]*\(#.*\)\{0,1\}\$/\2/p" \
+            -e "s/^[[:space:]]*\(export[[:space:]]\{1,\}\)\{0,1\}K1_CREALITY_BACKEND_ENABLED[[:space:]]*=[[:space:]]*\([01]\)\([[:space:]]\{1,\}#.*\)\{0,1\}[[:space:]]*\$/\2/p" \
         | tail -n 1
+}
+
+# Replace $1 with the file $2 without ever truncating $1: the new content goes
+# to a copy beside the real file (a symlink is followed first, so the copy is
+# on the same filesystem), is checked for size, and is renamed over it. A full
+# disk leaves the original as it was. The copy starts as `cp -p` of the
+# original, so mode and owner carry over.
+_k1_backend_replace_file() {
+    local f="$1" new="$2" dir tmp t sudo_cmd
+    while [ -L "$f" ]; do
+        t="$(readlink "$f")"
+        case "$t" in
+            /*) f="$t" ;;
+            *) f="$(dirname "$f")/$t" ;;
+        esac
+    done
+    dir="$(dirname "$f")"
+    tmp="${f}.k1tmp.$$"
+    sudo_cmd="$(file_sudo "$dir")"
+    if [ -f "$f" ]; then
+        $sudo_cmd cp -p "$f" "$tmp" 2>/dev/null || return 1
+    fi
+    if $sudo_cmd tee "$tmp" < "$new" >/dev/null 2>&1 \
+       && [ "$(wc -c < "$new")" = "$(wc -c < "$tmp")" ] \
+       && $sudo_cmd mv "$tmp" "$f" 2>/dev/null; then
+        return 0
+    fi
+    $sudo_cmd rm -f "$tmp" 2>/dev/null
+    return 1
 }
 
 # Write the choice into config/helixscreen.env, which updates, config
 # migration and a reinstall that keeps the config all carry.
 # Args: $1 = 0 or 1
 _k1_backend_save_choice() {
-    local f="${INSTALL_DIR}/config/helixscreen.env" tmp
+    local f="${INSTALL_DIR}/config/helixscreen.env" new
+    local keyline='^[[:space:]]*\(export[[:space:]]\{1,\}\)\{0,1\}K1_CREALITY_BACKEND_ENABLED[[:space:]]*='
     [ "$(_k1_backend_saved_choice)" = "$1" ] && return 0
-    if [ -f "$f" ] && grep -q '^[[:space:]]*K1_CREALITY_BACKEND_ENABLED=' "$f" 2>/dev/null; then
-        tmp="${TMP_DIR:-/tmp}/k1-backend-env.$$"
-        sed "s/^[[:space:]]*K1_CREALITY_BACKEND_ENABLED=.*/K1_CREALITY_BACKEND_ENABLED=$1/" "$f" > "$tmp" \
-            && $(file_sudo "$f") tee "$f" < "$tmp" >/dev/null \
-            || log_warn "Could not save K1_CREALITY_BACKEND_ENABLED=$1 to $f"
-        rm -f "$tmp"
+    new="${TMP_DIR:-/tmp}/k1-backend-env.$$"
+    if [ -f "$f" ] && grep -q "$keyline" "$f" 2>/dev/null; then
+        sed "s/${keyline}.*/K1_CREALITY_BACKEND_ENABLED=$1/" "$f" > "$new"
     else
-        printf '\n# Stock Creality backend on K1 (master-server, app-server, web-server): 1 = keep, 0 = leave off.\nK1_CREALITY_BACKEND_ENABLED=%s\n' "$1" \
-            | $(file_sudo "$f") tee -a "$f" >/dev/null \
-            || log_warn "Could not save K1_CREALITY_BACKEND_ENABLED=$1 to $f"
+        { [ ! -f "$f" ] || cat "$f"
+          printf '\n# Stock Creality backend on K1 (master-server, app-server, web-server): 1 = keep, 0 = leave off.\nK1_CREALITY_BACKEND_ENABLED=%s\n' "$1"
+        } > "$new"
     fi
+    _k1_backend_replace_file "$f" "$new" \
+        || log_warn "Could not save K1_CREALITY_BACKEND_ENABLED=$1 to $f"
+    rm -f "$new"
 }
 
 # Decide whether the Creality backend is wanted; sets
@@ -328,7 +362,10 @@ _k1_backend_save_choice() {
 #   1. K1_CREALITY_BACKEND_ENABLED already set (the installer's environment).
 #   2. K1_CREALITY_BACKEND_ENABLED=0|1 in config/helixscreen.env.
 #   3. An init script we installed (it has a ledger entry) that is now missing
-#      or not executable: the user turned it off by hand.
+#      or not executable: the user turned it off by hand. Read as a choice
+#      only while the HelixScreen init script is installed: an uninstall and a
+#      firmware restore both remove it, and the ledger can outlive either.
+#      The first call of a run decides; later calls find the variable set.
 #   4. On.
 # A 0 is saved to helixscreen.env, so later updates, the init script at boot
 # and a reinstall that keeps the config see the same answer. A 1 replaces a
@@ -340,7 +377,8 @@ resolve_k1_creality_backend() {
     [ -n "$want" ] || want="$saved"
     if [ -z "$want" ]; then
         ledger="$(_ledger_path .disabled_services)"
-        if [ -f "$ledger" ] && grep -qxF "sysv-created:${K1_CREALITY_BACKEND_INIT}" "$ledger" 2>/dev/null \
+        if [ -e "${INIT_SCRIPT_DEST:-/etc/init.d/S99helixscreen}" ] \
+           && [ -f "$ledger" ] && grep -qxF "sysv-created:${K1_CREALITY_BACKEND_INIT}" "$ledger" 2>/dev/null \
            && [ ! -x "$K1_CREALITY_BACKEND_INIT" ]; then
             log_info "The Creality backend init script was turned off by hand; leaving it off"
             want=0
