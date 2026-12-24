@@ -5429,6 +5429,7 @@ translations:
   Sleep {} min: Sospensione tra {} min
   Slice again with the installed nozzle size, or fit the matching nozzle.: 'Esegui di nuovo lo slicing con il diametro dell''ugello installato, oppure monta l''ugello corrispondente.'
   Slice again with the installed nozzle type, or set the head's nozzle type on the screen.: 'Esegui di nuovo lo slicing con il tipo di ugello installato, oppure imposta il tipo di ugello della testina sullo schermo.'
+  "Slice older files again: they keep the last print's offset. A stored mesh for a material replaces the printer's own mesh.": "Elabora di nuovo i file più vecchi: mantengono l'offset dell'ultima stampa. Una mesh salvata per un materiale sostituisce quella della stampante."
   Slice the file again and send the print again.: 'Esegui di nuovo lo slicing del file e invia di nuovo la stampa.'
   Slice the file again with the U1 profile and check that the model fits on the plate.: 'Esegui di nuovo lo slicing del file con il profilo U1 e verifica che il modello entri nel piano.'
   Slice the file again with the U1 profile, or fix the macro or command you sent.: 'Esegui di nuovo lo slicing del file con il profilo U1, oppure correggi la macro o il comando inviato.'
@@ -7288,6 +7289,7 @@ translations:
   : 'Il firmware della stampante gestisce il software di HelixScreen, quindi il plugin HelixPrint deve essere fornito dal firmware. Non può essere installato da questa schermata.'
   Your printer's firmware manages its configuration, so set these values there.: 'Il firmware della stampante gestisce la sua configurazione, quindi imposta questi valori lì.'
   Your printer's manual has the parts and lubricant for your model.: "Il manuale della stampante indica ricambi e lubrificante per il tuo modello."
+  Your start macro already sets a Z offset.: "La tua macro di avvio imposta già un offset Z."
   Your tool map changes have not been applied.: "Le modifiche alla mappa strumenti non sono state applicate."
   Your usual build plate is on: 'Il tuo piatto di stampa abituale è montato'
   Your value holds to the top: "Il tuo valore resta fino in cima"

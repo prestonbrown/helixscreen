@@ -162,10 +162,29 @@ Traits traits_of(const std::map<std::string, std::string>& files, const Macros& 
     traits.clears_mesh = command.name == "BED_MESH_CLEAR";
     traits.fresh_mesh = command.name == "G29" || command.name == "BED_MESH_CALIBRATE" ||
                         command.name == "BED_MESH_CALIBRATE_BASE";
-    traits.sets_z_offset =
-        command.name == "SET_GCODE_OFFSET" &&
-        std::any_of(command.params.begin(), command.params.end(),
-                    [](const std::string& p) { return upper(p).rfind("Z=", 0) == 0; });
+    if (!command.name.empty())
+        traits.called.insert(command.name);
+    if (command.name == "SET_GCODE_OFFSET") {
+        for (const auto& raw : command.params) {
+            const std::string p = upper(raw);
+            const bool adjust = p.rfind("Z_ADJUST=", 0) == 0;
+            if (!adjust && p.rfind("Z=", 0) != 0)
+                continue;
+            traits.sets_z_offset = true;
+            const std::string value = p.substr(p.find('=') + 1);
+            const bool zero = !adjust && value.find('0') != std::string::npos &&
+                              value.find_first_not_of("+-0.") == std::string::npos;
+            traits.own_z_offset |= !zero;
+        }
+    }
+    if (command.name == "SAVE_GCODE_STATE" || command.name == "RESTORE_GCODE_STATE") {
+        std::string state = "default";
+        for (const auto& raw : command.params) {
+            if (upper(raw).rfind("NAME=", 0) == 0)
+                state = raw.substr(5);
+        }
+        (command.name[0] == 'S' ? traits.saved : traits.restored).insert(state);
+    }
     traits.stored_mesh =
         command.name == "BED_MESH_PROFILE" &&
         std::any_of(command.params.begin(), command.params.end(),
@@ -186,12 +205,23 @@ Traits traits_of(const std::map<std::string, std::string>& files, const Macros& 
         }
         traits.prints = xy && extrudes;
     }
-    const auto called = macros.find(command.name);
-    if (called != macros.end() && visiting.size() < kMaxCallDepth &&
-        visiting.insert(command.name).second) {
-        for (const auto& line : read_body(files, called->second).lines)
+    // A tool change runs the macro of the tool named by an expression: any of them.
+    std::vector<const Macro*> run;
+    if (command.name == "T?") {
+        for (const auto& [name, macro] : macros) {
+            if (name.size() > 1 && name[0] == 'T' &&
+                name.find_first_not_of("0123456789", 1) == std::string::npos)
+                run.push_back(&macro);
+        }
+    } else if (const auto called = macros.find(command.name); called != macros.end()) {
+        run.push_back(&called->second);
+    }
+    for (const Macro* macro : run) {
+        if (visiting.size() >= kMaxCallDepth || !visiting.insert(macro->name).second)
+            continue;
+        for (const auto& line : read_body(files, *macro).lines)
             traits.add(traits_of(files, macros, line.command, visiting));
-        visiting.erase(command.name);
+        visiting.erase(macro->name);
     }
     return traits;
 }
@@ -288,6 +318,10 @@ void Traits::add(const Traits& o) {
     fresh_mesh |= o.fresh_mesh;
     stored_mesh |= o.stored_mesh;
     sets_z_offset |= o.sets_z_offset;
+    own_z_offset |= o.own_z_offset;
+    called.insert(o.called.begin(), o.called.end());
+    saved.insert(o.saved.begin(), o.saved.end());
+    restored.insert(o.restored.begin(), o.restored.end());
 }
 
 bool managed_by_firmware(const std::string& path, const std::string& content) {
@@ -304,15 +338,19 @@ bool managed_by_firmware(const std::string& path, const std::string& content) {
         rest.remove_prefix(slash + 1);
     }
     static const char* const kLostEdits[] = {
-        "DO NOT EDIT",        "DO NOT MODIFY",        "DON'T EDIT",        "WILL BE OVERWRITTEN",
-        "EDITS WILL BE LOST", "WILL RESET THIS FILE", "UPDATES WILL RESET"};
+        "DO NOT EDIT",         "DO NOT MODIFY",      "DON'T EDIT",
+        "WILL BE OVERWRITTEN", "EDITS WILL BE LOST", "WILL RESET THIS FILE",
+        "UPDATES WILL RESET",  "READ ONLY",          "READ-ONLY"};
+    // The user's own file starts with the user's own comments.
+    if (path == kRootFile)
+        return false;
     for (std::string_view line : helix::text_io::lines(content)) {
         const std::string text = trimmed(line);
         if (text.empty())
             continue;
         // Only the header: the first line of config ends it. Klipper's own SAVE_CONFIG
         // block ("#*#") is at the end of a file and says nothing about the rest.
-        if (text[0] != '#' || text.rfind("#*#", 0) == 0)
+        if ((text[0] != '#' && text[0] != ';') || text.rfind("#*#", 0) == 0)
             break;
         const std::string upper_text = upper(text);
         for (const char* phrase : kLostEdits) {

@@ -6,8 +6,9 @@
 // put one line in the slicer, or say why it can do neither.
 //
 // A line goes in only where it is certain: at the top level of the start macro, after the
-// last homing, leveling or probing and ahead of a mesh the macro measures. Anything else is
-// left to the user. No LVGL, no network.
+// last homing, leveling or probing and ahead of a mesh the macro measures, with nothing after
+// it that homes, probes, touches the bed, changes tools or restores a saved state. A macro
+// that sets a Z offset of its own is left alone. Unsure means no edit. No LVGL, no network.
 
 #include "macro_edit.h"
 
@@ -32,9 +33,10 @@ enum class Why {
     NoConfig,      ///< printer.cfg could not be read
     NoMacro,       ///< the printer has no start macro
     OutsideConfig, ///< loaded, but defined outside the config folder
-    ReadOnly,      ///< Moonraker will not write its file
+    ReadOnly,      ///< Moonraker or the supervising firmware will not write the file
     StagedValues,  ///< SAVE_CONFIG values wait, and the restart would drop them
     NoSafePlace,   ///< no spot in the macro is certain
+    OwnZOffset,    ///< the macro sets a Z offset of its own, which the helper would replace
 };
 
 struct Plan {

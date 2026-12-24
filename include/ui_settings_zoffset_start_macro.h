@@ -20,11 +20,21 @@
 
 #include <optional>
 #include <string>
+#include <utility>
 
 namespace helix::settings {
 
 /// Translated: the plain-language reason the page cannot add the line itself.
 [[nodiscard]] std::string zoffset_start_macro_reason(material_zoffset::start_macro::Why why);
+
+/// Whether @p now is the edit @p previewed showed: a file that moved since is never written.
+[[nodiscard]] bool
+zoffset_start_macro_same_edit(const material_zoffset::start_macro::Plan& previewed,
+                              const material_zoffset::start_macro::Plan& now);
+
+/// Heading and body for how the edit ended. A save the restart will pick up counts as added.
+[[nodiscard]] std::pair<std::string, std::string>
+zoffset_start_macro_result(const settings_apply::Result& result);
 
 /// What the preview lists for an Add plan: the file and macro, then the new line with the
 /// line above and below it.

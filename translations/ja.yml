@@ -5429,6 +5429,7 @@ translations:
   Sleep {} min: '{}分でスリープ'
   Slice again with the installed nozzle size, or fit the matching nozzle.: '取り付けたノズル径で再スライスするか、合うノズルを取り付けてください。'
   Slice again with the installed nozzle type, or set the head's nozzle type on the screen.: '取り付けたノズルの種類で再スライスするか、画面でヘッドのノズルの種類を設定してください。'
+  "Slice older files again: they keep the last print's offset. A stored mesh for a material replaces the printer's own mesh.": "古いファイルはスライスし直してください。前回の印刷のオフセットが残ります。材料ごとに保存したメッシュは、プリンターのメッシュに置き換わります。"
   Slice the file again and send the print again.: 'ファイルを再スライスし、もう一度印刷を送信してください。'
   Slice the file again with the U1 profile and check that the model fits on the plate.: 'U1 プロファイルでファイルを再スライスし、モデルがプレートに収まるか確認してください。'
   Slice the file again with the U1 profile, or fix the macro or command you sent.: 'U1 プロファイルでファイルを再スライスするか、送信したマクロやコマンドを修正してください。'
@@ -7288,6 +7289,7 @@ translations:
   : 'プリンターのファームウェアがHelixScreenのソフトウェアを管理しているため、HelixPrintプラグインはファームウェアから提供される必要があります。この画面からはインストールできません。'
   Your printer's firmware manages its configuration, so set these values there.: 'プリンターの設定はファームウェアが管理しているため、これらの値はファームウェア側で設定してください。'
   Your printer's manual has the parts and lubricant for your model.: "部品と潤滑剤はプリンターのマニュアルで確認できます。"
+  Your start macro already sets a Z offset.: "スタートマクロはすでにZオフセットを設定しています。"
   Your tool map changes have not been applied.: "ツールマップの変更は適用されていません。"
   Your usual build plate is on: 'いつものビルドプレートが載っている'
   Your value holds to the top: "あなたの値は最上部まで維持されます"

@@ -5273,6 +5273,7 @@
   <translation tag="Sleep {} min" nl="Slaapstand {} min"/>
   <translation tag="Slice again with the installed nozzle size, or fit the matching nozzle." nl="Slice opnieuw met de geplaatste nozzlemaat, of monteer de passende nozzle."/>
   <translation tag="Slice again with the installed nozzle type, or set the head&apos;s nozzle type on the screen." nl="Slice opnieuw met het geplaatste nozzletype, of stel het nozzletype van de kop in op het scherm."/>
+  <translation tag="Slice older files again: they keep the last print&apos;s offset. A stored mesh for a material replaces the printer&apos;s own mesh." nl="Slice oudere bestanden opnieuw: ze houden de offset van de laatste print. Een opgeslagen mesh voor een materiaal vervangt de eigen mesh van de printer."/>
   <translation tag="Slice the file again and send the print again." nl="Slice het bestand opnieuw en stuur de print opnieuw."/>
   <translation tag="Slice the file again with the U1 profile and check that the model fits on the plate." nl="Slice het bestand opnieuw met het U1-profiel en controleer of het model op de plaat past."/>
   <translation tag="Slice the file again with the U1 profile, or fix the macro or command you sent." nl="Slice het bestand opnieuw met het U1-profiel, of corrigeer de verstuurde macro of het commando."/>
@@ -7068,6 +7069,7 @@
   <translation tag="Your printer&apos;s firmware manages HelixScreen&apos;s software, so the HelixPrint plugin has to be provided by the firmware. It can&apos;t be installed from this screen." nl="De firmware van je printer beheert de software van HelixScreen, dus de HelixPrint-plug-in moet door de firmware worden geleverd. Hij kan niet via dit scherm worden geïnstalleerd."/>
   <translation tag="Your printer&apos;s firmware manages its configuration, so set these values there." nl="De firmware van je printer beheert zijn configuratie, dus stel deze waarden daar in."/>
   <translation tag="Your printer&apos;s manual has the parts and lubricant for your model." nl="De handleiding van je printer noemt de onderdelen en het smeermiddel voor jouw model."/>
+  <translation tag="Your start macro already sets a Z offset." nl="Je startmacro stelt al een Z-offset in."/>
   <translation tag="Your tool map changes have not been applied." nl="Je wijzigingen aan de tooltabel zijn niet toegepast."/>
   <translation tag="Your usual build plate is on" nl="Je gebruikelijke printplaat ligt erop"/>
   <translation tag="Your value holds to the top" nl="Je waarde geldt tot bovenaan"/>

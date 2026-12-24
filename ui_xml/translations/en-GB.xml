@@ -155,6 +155,7 @@
   <translation tag="Show sliced colors" en-GB="Show sliced colours"/>
   <translation tag="Shows how far to turn each screw" en-GB="Shows how far to turn each screw"/>
   <translation tag="Shows which way and how far to turn each one" en-GB="Shows which way and how far to turn each one"/>
+  <translation tag="Slice older files again: they keep the last print&apos;s offset. A stored mesh for a material replaces the printer&apos;s own mesh." en-GB="Slice older files again: they keep the last print&apos;s offset. A stored mesh for a material replaces the printer&apos;s own mesh."/>
   <translation tag="Sliced colors" en-GB="Sliced colours"/>
   <translation tag="Slot colors, materials, and levels" en-GB="Slot colours, materials, and levels"/>
   <translation tag="Speeds to avoid" en-GB="Speeds to avoid"/>
@@ -209,6 +210,7 @@
   <translation tag="WiFi initialization failed: {}" en-GB="WiFi initialisation failed: {}"/>
   <translation tag="Your file asks for outer walls at {0:.0f} mm/s. This printer shook hardest at {1:.0f}-{2:.0f} mm/s in its last Vertical Artifact Check, which can print fine vertical lines on walls along X or Y. {3} (Orca: Outer wall speed; PrusaSlicer: External perimeters)." en-GB="Your file asks for outer walls at {0:.0f} mm/s. This printer shook hardest at {1:.0f}-{2:.0f} mm/s in its last Vertical Artefact Check, which can print fine vertical lines on walls along X or Y. {3} (Orca: Outer wall speed; PrusaSlicer: External perimeters)."/>
   <translation tag="Your icons" en-GB="Your icons"/>
+  <translation tag="Your start macro already sets a Z offset." en-GB="Your start macro already sets a Z offset."/>
   <translation tag="Z probes for bed leveling and mesh generation" en-GB="Z probes for bed levelling and mesh generation"/>
   <translation tag="about {} min with heat-up" en-GB="about {} min with heat-up"/>
   <translation tag="color differs" en-GB="colour differs"/>

@@ -220,6 +220,9 @@ void MaterialZOffsetOverlay::before_show() {
 }
 
 void MaterialZOffsetOverlay::check_print_start() {
+    // What a previous printer's start macro was does not carry over.
+    start_case_ = 0;
+    lv_subject_set_int(&start_case_subject_, 0);
     auto* api = get_moonraker_api();
     const std::string helper =
         material_zoffset::helper_call_macro(get_printer_state().get_discovery());
@@ -251,7 +254,7 @@ void MaterialZOffsetOverlay::refresh_setup_steps() {
     const auto steps = material_zoffset::setup_steps(
         material_zoffset::supported(hw), material_zoffset::helper_call_macro(hw),
         print_start_calls_, material_zoffset::MaterialZOffsetState::instance().slicer_step_done(),
-        start_case_ == 2);
+        start_managed());
     lv_subject_set_int(&step_print_start_subject_, steps.print_start ? 1 : 0);
     lv_subject_set_int(&step_slicer_subject_, steps.slicer ? 1 : 0);
     lv_subject_set_int(&step_managed_subject_, steps.managed ? 1 : 0);

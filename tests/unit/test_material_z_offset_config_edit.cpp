@@ -77,6 +77,9 @@ TEST_CASE("material zoffset config edit: inserting a missing line", "[material_z
 }
 
 TEST_CASE("material zoffset config edit: line endings survive", "[material_zoffset]") {
+    CHECK(edited("[gcode_macro _START_PRINT_VARS]\nvariable_offset_pla = 0\n", "PLA", 50) ==
+          "[gcode_macro _START_PRINT_VARS]\nvariable_offset_pla = 0.050\n"); // separator and case
+                                                                             // kept
     CHECK(edited("[gcode_macro _START_PRINT_VARS]\r\nvariable_offset_PLA: 0\r\ngcode:\r\n", "PLA",
                  50) == "[gcode_macro _START_PRINT_VARS]\r\nvariable_offset_PLA: 0.050\r\n"
                         "gcode:\r\n");
@@ -100,6 +103,7 @@ TEST_CASE("material zoffset config edit: finding the file through includes", "[m
     CHECK_FALSE(mz::include_matches("macros/*.cfg", "macros/sub/start.cfg"));
     CHECK_FALSE(mz::include_matches("macros/*.cfg", "macros/start.cfg.bak"));
     CHECK(mz::include_matches("overrides.cfg", "overrides.cfg"));
+    CHECK(mz::include_matches("k?.cfg", "k2.cfg"));
     CHECK_FALSE(mz::include_matches("k?.cfg", "k22.cfg"));
     // Klipper globs with Python's fnmatch: [...] is a class, [!...] its complement.
     CHECK(mz::include_matches("k[0-9].cfg", "k7.cfg"));

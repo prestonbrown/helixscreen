@@ -5525,6 +5525,7 @@ translations:
   Sleep {} min: Slaapstand {} min
   Slice again with the installed nozzle size, or fit the matching nozzle.: Slice opnieuw met de geplaatste nozzlemaat, of monteer de passende nozzle.
   Slice again with the installed nozzle type, or set the head's nozzle type on the screen.: Slice opnieuw met het geplaatste nozzletype, of stel het nozzletype van de kop in op het scherm.
+  "Slice older files again: they keep the last print's offset. A stored mesh for a material replaces the printer's own mesh.": "Slice oudere bestanden opnieuw: ze houden de offset van de laatste print. Een opgeslagen mesh voor een materiaal vervangt de eigen mesh van de printer."
   Slice the file again and send the print again.: Slice het bestand opnieuw en stuur de print opnieuw.
   Slice the file again with the U1 profile and check that the model fits on the plate.: Slice het bestand opnieuw met het U1-profiel en controleer of het model op de plaat past.
   Slice the file again with the U1 profile, or fix the macro or command you sent.: Slice het bestand opnieuw met het U1-profiel, of corrigeer de verstuurde macro of het commando.
@@ -7414,6 +7415,7 @@ translations:
   : De firmware van je printer beheert de software van HelixScreen, dus de HelixPrint-plug-in moet door de firmware worden geleverd. Hij kan niet via dit scherm worden geïnstalleerd.
   Your printer's firmware manages its configuration, so set these values there.: De firmware van je printer beheert zijn configuratie, dus stel deze waarden daar in.
   Your printer's manual has the parts and lubricant for your model.: De handleiding van je printer noemt de onderdelen en het smeermiddel voor jouw model.
+  Your start macro already sets a Z offset.: "Je startmacro stelt al een Z-offset in."
   Your tool map changes have not been applied.: "Je wijzigingen aan de tooltabel zijn niet toegepast."
   Your usual build plate is on: Je gebruikelijke printplaat ligt erop
   Your value holds to the top: Je waarde geldt tot bovenaan

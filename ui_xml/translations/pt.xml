@@ -5273,6 +5273,7 @@
   <translation tag="Sleep {} min" pt="Suspender em {} min"/>
   <translation tag="Slice again with the installed nozzle size, or fit the matching nozzle." pt="Fatie novamente com o tamanho de bico instalado, ou instale o bico correspondente."/>
   <translation tag="Slice again with the installed nozzle type, or set the head&apos;s nozzle type on the screen." pt="Fatie novamente com o tipo de bico instalado, ou defina o tipo de bico do cabeçote na tela."/>
+  <translation tag="Slice older files again: they keep the last print&apos;s offset. A stored mesh for a material replaces the printer&apos;s own mesh." pt="Fatie de novo os arquivos mais antigos: eles mantêm o deslocamento da última impressão. Uma malha guardada para um material substitui a malha própria da impressora."/>
   <translation tag="Slice the file again and send the print again." pt="Fatie o arquivo novamente e envie a impressão de novo."/>
   <translation tag="Slice the file again with the U1 profile and check that the model fits on the plate." pt="Fatie o arquivo novamente com o perfil U1 e verifique se o modelo cabe na placa."/>
   <translation tag="Slice the file again with the U1 profile, or fix the macro or command you sent." pt="Fatie o arquivo novamente com o perfil U1, ou corrija a macro ou o comando enviado."/>
@@ -7068,6 +7069,7 @@
   <translation tag="Your printer&apos;s firmware manages HelixScreen&apos;s software, so the HelixPrint plugin has to be provided by the firmware. It can&apos;t be installed from this screen." pt="O firmware da sua impressora gerencia o software do HelixScreen, então o plugin HelixPrint precisa ser fornecido pelo firmware. Ele não pode ser instalado por esta tela."/>
   <translation tag="Your printer&apos;s firmware manages its configuration, so set these values there." pt="O firmware da impressora gerencia a configuração dela, então defina esses valores lá."/>
   <translation tag="Your printer&apos;s manual has the parts and lubricant for your model." pt="O manual da impressora indica peças e lubrificante para o seu modelo."/>
+  <translation tag="Your start macro already sets a Z offset." pt="A sua macro de início já define um deslocamento Z."/>
   <translation tag="Your tool map changes have not been applied." pt="As suas alterações ao mapa de ferramentas não foram aplicadas."/>
   <translation tag="Your usual build plate is on" pt="Sua placa de impressão de sempre está colocada"/>
   <translation tag="Your value holds to the top" pt="Seu valor é mantido até o topo"/>

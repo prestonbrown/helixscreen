@@ -41,8 +41,29 @@ std::string zoffset_start_macro_reason(sm::Why why) {
                      "this page again.");
     case sm::Why::NoSafePlace:
         return lv_tr("The start macro has no spot HelixScreen can be sure of.");
+    case sm::Why::OwnZOffset:
+        return lv_tr("Your start macro already sets a Z offset.");
     }
     return {};
+}
+
+bool zoffset_start_macro_same_edit(const sm::Plan& previewed, const sm::Plan& now) {
+    return previewed.kind == sm::Kind::Add && now.kind == sm::Kind::Add &&
+           !previewed.files.empty() && now.files.size() == previewed.files.size() &&
+           now.files.front().before == previewed.files.front().before;
+}
+
+std::pair<std::string, std::string>
+zoffset_start_macro_result(const settings_apply::Result& result) {
+    using Outcome = settings_apply::Outcome;
+    if (result.outcome == Outcome::Applied) {
+        return {lv_tr("Added"),
+                lv_tr("Klipper restarted. PRINT_START now applies each material's offset.")};
+    }
+    if (result.outcome == Outcome::SavedForNextRestart) {
+        return {lv_tr("Added"), lv_tr(settings_apply::saved_for_next_restart_message())};
+    }
+    return {lv_tr("Not added"), result.error};
 }
 
 std::string zoffset_start_macro_preview(const sm::Plan& plan) {
@@ -162,11 +183,7 @@ void ZOffsetStartMacroOverlay::confirm() {
                         *config,
                         material_zoffset::helper_call_macro(get_printer_state().get_discovery()),
                         kZOffsetMacroLine);
-                    const bool same = now.kind == sm::Kind::Add &&
-                                      now.files.size() == plan_->files.size() &&
-                                      now.files.front().before == plan_->files.front().before &&
-                                      now.files.front().after == plan_->files.front().after;
-                    if (!same) {
+                    if (!zoffset_start_macro_same_edit(*plan_, now)) {
                         finish_with(lv_tr("Nothing was changed"),
                                     lv_tr("The config changed since the preview. Close this "
                                           "screen and open it again."));
@@ -177,13 +194,13 @@ void ZOffsetStartMacroOverlay::confirm() {
                     change.files = plan_->files;
                     const bool sent = applier_.apply(
                         api, std::move(change), [this](const settings_apply::Result& r) {
-                            if (r.outcome == settings_apply::Outcome::Applied) {
-                                finish_with(lv_tr("Added"),
-                                            lv_tr("Klipper restarted. PRINT_START now applies each "
-                                                  "material's offset."));
+                            auto [heading, body] = zoffset_start_macro_result(r);
+                            if (r.outcome == settings_apply::Outcome::Applied ||
+                                r.outcome == settings_apply::Outcome::SavedForNextRestart) {
+                                finish_with(heading, body);
                             } else {
                                 spdlog::warn("[{}] Not applied: {}", kLogTag, r.error);
-                                finish_with(lv_tr("Not added"), r.error + "\n\n" + by_hand());
+                                finish_with(heading, body + "\n\n" + by_hand());
                             }
                         });
                     if (!sent) {

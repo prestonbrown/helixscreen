@@ -48,13 +48,14 @@ inline constexpr int kZOffsetDecimals = 3;
 /// value outside the bound marked "(out of range)".
 [[nodiscard]] std::string zoffset_value_text(std::optional<int> microns);
 
-/// The setup's two lines of code, shown as written in every language.
+/// The setup's lines of code, shown as written in every language. The material sits in
+/// quotes: "PLA Silk" is one value, and an unquoted space aborts the print.
 inline constexpr const char* kZOffsetMacroLine =
-    "HELIX_MATERIAL_OFFSET MATERIAL={params.MATERIAL|default(\"\")}";
-inline constexpr const char* kZOffsetSlicerLine = "MATERIAL={filament_type[initial_extruder]}";
+    "HELIX_MATERIAL_OFFSET MATERIAL=\"{params.MATERIAL|default(\"\")}\"";
+inline constexpr const char* kZOffsetSlicerLine = "MATERIAL=\"{filament_type[initial_extruder]}\"";
 /// Where the firmware keeps the start macro: the slicer's start G-code, after its start line.
 inline constexpr const char* kZOffsetManagedLine =
-    "HELIX_MATERIAL_OFFSET MATERIAL={filament_type[initial_extruder]}";
+    "HELIX_MATERIAL_OFFSET MATERIAL=\"{filament_type[initial_extruder]}\"";
 
 /// The offset stored for a row's material (@p row_material "DEFAULT" is the fallback
 /// entry), in microns; nullopt when the printer keeps none for it.
@@ -109,6 +110,11 @@ class MaterialZOffsetOverlay : public OverlayBase {
     /// nullopt until it has (setup_steps counts that as not done).
     [[nodiscard]] std::optional<bool> print_start_calls() const {
         return print_start_calls_;
+    }
+
+    /// Whether the firmware keeps PRINT_START, so the slicer's start G-code calls the helper.
+    [[nodiscard]] bool start_managed() const {
+        return start_case_ == 2;
     }
 
   protected:

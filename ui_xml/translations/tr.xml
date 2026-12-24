@@ -5273,6 +5273,7 @@
   <translation tag="Sleep {} min" tr="{} dakika uyku"/>
   <translation tag="Slice again with the installed nozzle size, or fit the matching nozzle." tr="Takılı nozul çapıyla yeniden dilimleyin veya uygun nozulu takın."/>
   <translation tag="Slice again with the installed nozzle type, or set the head&apos;s nozzle type on the screen." tr="Takılı nozul türüyle yeniden dilimleyin veya ekran üzerinden kafanın nozul türünü ayarlayın."/>
+  <translation tag="Slice older files again: they keep the last print&apos;s offset. A stored mesh for a material replaces the printer&apos;s own mesh." tr="Eski dosyaları yeniden dilimleyin: son baskının ofsetini korurlar. Bir malzeme için kayıtlı ağ, yazıcının kendi ağının yerine geçer."/>
   <translation tag="Slice the file again and send the print again." tr="Dosyayı yeniden dilimleyip baskıyı tekrar gönderin."/>
   <translation tag="Slice the file again with the U1 profile and check that the model fits on the plate." tr="Dosyayı U1 profiliyle yeniden dilimleyin ve modelin tablaya sığdığını kontrol edin."/>
   <translation tag="Slice the file again with the U1 profile, or fix the macro or command you sent." tr="Dosyayı U1 profiliyle yeniden dilimleyin veya gönderdiğiniz makroyu ya da komutu düzeltin."/>
@@ -7068,6 +7069,7 @@
   <translation tag="Your printer&apos;s firmware manages HelixScreen&apos;s software, so the HelixPrint plugin has to be provided by the firmware. It can&apos;t be installed from this screen." tr="HelixScreen yazılımını yazıcınızın firmware&apos;i yönettiği için HelixPrint eklentisinin firmware ile birlikte sağlanması gerekir. Bu ekrandan yüklenemez."/>
   <translation tag="Your printer&apos;s firmware manages its configuration, so set these values there." tr="Yazıcı yapılandırmasını firmware yönetiyor; bu değerleri oradan ayarlayın."/>
   <translation tag="Your printer&apos;s manual has the parts and lubricant for your model." tr="Modelinize uygun parçalar ve yağlayıcı yazıcınızın kullanım kılavuzunda belirtilir."/>
+  <translation tag="Your start macro already sets a Z offset." tr="Başlangıç makronuz zaten bir Z ofseti ayarlıyor."/>
   <translation tag="Your tool map changes have not been applied." tr="Araç haritası değişiklikleriniz uygulanmadı."/>
   <translation tag="Your usual build plate is on" tr="Her zamanki baskı tablanız takılı"/>
   <translation tag="Your value holds to the top" tr="Değeriniz üst sınıra kadar geçerli"/>

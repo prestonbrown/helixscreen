@@ -5429,6 +5429,7 @@ translations:
   Sleep {} min: Ruhezustand nach {} Min.
   Slice again with the installed nozzle size, or fit the matching nozzle.: 'Mit der eingebauten Düsengröße neu slicen oder die passende Düse einbauen.'
   Slice again with the installed nozzle type, or set the head's nozzle type on the screen.: 'Mit dem eingebauten Düsentyp neu slicen oder den Düsentyp des Kopfs am Bildschirm einstellen.'
+  "Slice older files again: they keep the last print's offset. A stored mesh for a material replaces the printer's own mesh.": "Slicere ältere Dateien neu: Sie behalten den Versatz des letzten Drucks. Ein gespeichertes Mesh für ein Material ersetzt das eigene Mesh des Druckers."
   Slice the file again and send the print again.: 'Datei neu slicen und den Druck erneut senden.'
   Slice the file again with the U1 profile and check that the model fits on the plate.: 'Datei mit dem U1-Profil neu slicen und prüfen, ob das Modell auf die Platte passt.'
   Slice the file again with the U1 profile, or fix the macro or command you sent.: 'Datei mit dem U1-Profil neu slicen oder das gesendete Makro bzw. den Befehl korrigieren.'
@@ -7288,6 +7289,7 @@ translations:
   : 'Die Firmware Ihres Druckers verwaltet die Software von HelixScreen, daher muss das HelixPrint-Plugin von der Firmware bereitgestellt werden. Es kann nicht über diesen Bildschirm installiert werden.'
   Your printer's firmware manages its configuration, so set these values there.: 'Die Firmware deines Druckers verwaltet seine Konfiguration, stelle diese Werte also dort ein.'
   Your printer's manual has the parts and lubricant for your model.: "Im Druckerhandbuch stehen Teile und Schmiermittel für dieses Modell."
+  Your start macro already sets a Z offset.: "Dein Startmakro setzt bereits einen Z-Versatz."
   Your tool map changes have not been applied.: "Deine Änderungen an der Werkzeugzuordnung wurden nicht angewendet."
   Your usual build plate is on: 'Deine übliche Druckplatte liegt auf'
   Your value holds to the top: "Dein Wert gilt bis nach oben"

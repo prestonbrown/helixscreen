@@ -62,6 +62,9 @@
                      text="2. Your printer's firmware replaces its PRINT_START macro at each update, so HelixScreen leaves it alone. In the slicer's start G-code, add this line right after the PRINT_START line:"
                      long_mode="wrap"/>
           <code_block bind_text="material_zoffset_managed_line"/>
+          <text_small width="100%"
+                      text="Slice older files again: they keep the last print's offset. A stored mesh for a material replaces the printer's own mesh."
+                      long_mode="wrap"/>
           <ui_button name="btn_managed_done" width="100%" variant="secondary" text="Done">
             <event_cb trigger="clicked" callback="on_material_zoffset_slicer_done"/>
           </ui_button>

@@ -5273,6 +5273,7 @@
   <translation tag="Sleep {} min" ko="{}분 후 절전"/>
   <translation tag="Slice again with the installed nozzle size, or fit the matching nozzle." ko="장착된 노즐 크기로 다시 슬라이싱하거나 일치하는 노즐을 장착하세요."/>
   <translation tag="Slice again with the installed nozzle type, or set the head&apos;s nozzle type on the screen." ko="장착된 노즐 유형으로 다시 슬라이싱하거나 화면에서 헤드의 노즐 유형을 변경하세요."/>
+  <translation tag="Slice older files again: they keep the last print&apos;s offset. A stored mesh for a material replaces the printer&apos;s own mesh." ko="이전 파일은 다시 슬라이스하세요. 마지막 출력의 오프셋이 남아 있습니다. 재료별로 저장한 메시가 프린터의 메시를 대체합니다."/>
   <translation tag="Slice the file again and send the print again." ko="파일을 다시 슬라이싱한 후 출력을 다시 전송하세요."/>
   <translation tag="Slice the file again with the U1 profile and check that the model fits on the plate." ko="U1 프로필로 파일을 다시 슬라이싱하고 모델이 플레이트 영역 안에 들어오는지 확인하세요."/>
   <translation tag="Slice the file again with the U1 profile, or fix the macro or command you sent." ko="U1 프로필로 파일을 다시 슬라이싱하거나 전송한 매크로 또는 명령을 수정하세요."/>
@@ -7068,6 +7069,7 @@
   <translation tag="Your printer&apos;s firmware manages HelixScreen&apos;s software, so the HelixPrint plugin has to be provided by the firmware. It can&apos;t be installed from this screen." ko="프린터 펌웨어가 HelixScreen 소프트웨어를 관리하므로 HelixPrint 플러그인도 펌웨어에서 제공되어야 합니다. 이 화면에서는 설치할 수 없습니다."/>
   <translation tag="Your printer&apos;s firmware manages its configuration, so set these values there." ko="프린터 펌웨어가 구성을 관리하므로 해당 위치에서 이 값을 설정하세요."/>
   <translation tag="Your printer&apos;s manual has the parts and lubricant for your model." ko="사용 중인 모델에 맞는 부품 및 윤활유 정보는 프린터 설명서를 참조하세요."/>
+  <translation tag="Your start macro already sets a Z offset." ko="시작 매크로가 이미 Z 오프셋을 설정합니다."/>
   <translation tag="Your tool map changes have not been applied." ko="툴 맵 변경 사항이 적용되지 않았습니다."/>
   <translation tag="Your usual build plate is on" ko="기본 빌드 플레이트가 장착됨"/>
   <translation tag="Your value holds to the top" ko="설정한 값이 맨 위까지 유지됩니다"/>

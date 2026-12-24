@@ -5429,6 +5429,7 @@ translations:
   Sleep {} min: '{} 分钟后休眠'
   Slice again with the installed nozzle size, or fit the matching nozzle.: '请按已安装的喷嘴尺寸重新切片，或换上匹配的喷嘴。'
   Slice again with the installed nozzle type, or set the head's nozzle type on the screen.: '请按已安装的喷嘴类型重新切片，或在屏幕上设置该工具头的喷嘴类型。'
+  "Slice older files again: they keep the last print's offset. A stored mesh for a material replaces the printer's own mesh.": "请重新切片较早的文件：它们会沿用上一次打印的偏移。为某种材料保存的网格会取代打印机自己的网格。"
   Slice the file again and send the print again.: '请重新切片并再次发送打印。'
   Slice the file again with the U1 profile and check that the model fits on the plate.: '请使用 U1 配置重新切片，并检查模型能放入打印板。'
   Slice the file again with the U1 profile, or fix the macro or command you sent.: '请使用 U1 配置重新切片，或修正你发送的宏或命令。'
@@ -7288,6 +7289,7 @@ translations:
   : '打印机固件管理 HelixScreen 的软件，因此 HelixPrint 插件必须由固件提供，无法在此屏幕上安装。'
   Your printer's firmware manages its configuration, so set these values there.: '打印机的配置由其固件管理，请在固件中设置这些值。'
   Your printer's manual has the parts and lubricant for your model.: "打印机手册列有适合您机型的部件和润滑剂。"
+  Your start macro already sets a Z offset.: "你的启动宏已经设置了 Z 偏移。"
   Your tool map changes have not been applied.: "你的工具映射更改尚未应用。"
   Your usual build plate is on: '已放上常用的打印板'
   Your value holds to the top: "你的值保持到顶部"

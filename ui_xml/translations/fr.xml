@@ -5281,6 +5281,7 @@
   <translation tag="Sleep {} min" fr="Veille dans {} min"/>
   <translation tag="Slice again with the installed nozzle size, or fit the matching nozzle." fr="Retranchez avec la taille de buse installée, ou montez la buse correspondante."/>
   <translation tag="Slice again with the installed nozzle type, or set the head&apos;s nozzle type on the screen." fr="Retranchez avec le type de buse installé, ou définissez le type de buse de la tête sur l&apos;écran."/>
+  <translation tag="Slice older files again: they keep the last print&apos;s offset. A stored mesh for a material replaces the printer&apos;s own mesh." fr="Retranchez les anciens fichiers : ils gardent le décalage de la dernière impression. Un maillage enregistré pour un matériau remplace celui de l&apos;imprimante."/>
   <translation tag="Slice the file again and send the print again." fr="Retranchez le fichier et renvoyez l&apos;impression."/>
   <translation tag="Slice the file again with the U1 profile and check that the model fits on the plate." fr="Retranchez le fichier avec le profil U1 et vérifiez que le modèle tient sur le plateau."/>
   <translation tag="Slice the file again with the U1 profile, or fix the macro or command you sent." fr="Retranchez le fichier avec le profil U1, ou corrigez la macro ou la commande envoyée."/>
@@ -7076,6 +7077,7 @@
   <translation tag="Your printer&apos;s firmware manages HelixScreen&apos;s software, so the HelixPrint plugin has to be provided by the firmware. It can&apos;t be installed from this screen." fr="Le firmware de votre imprimante gère le logiciel de HelixScreen, le plugin HelixPrint doit donc être fourni par le firmware. Il ne peut pas être installé depuis cet écran."/>
   <translation tag="Your printer&apos;s firmware manages its configuration, so set these values there." fr="Le firmware de votre imprimante gère sa configuration, réglez donc ces valeurs là-bas."/>
   <translation tag="Your printer&apos;s manual has the parts and lubricant for your model." fr="Le manuel de votre imprimante indique pièces et lubrifiant pour votre modèle."/>
+  <translation tag="Your start macro already sets a Z offset." fr="Votre macro de démarrage définit déjà un décalage Z."/>
   <translation tag="Your tool map changes have not been applied." fr="Vos modifications de la table des outils n&apos;ont pas été appliquées."/>
   <translation tag="Your usual build plate is on" fr="Votre plaque d&apos;impression habituelle est en place"/>
   <translation tag="Your value holds to the top" fr="Votre valeur est conservée jusqu&apos;en haut"/>

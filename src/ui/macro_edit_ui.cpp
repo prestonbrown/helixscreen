@@ -7,6 +7,7 @@
 #include "i_moonraker_api.h"
 #include "klipper_config_includes.h"
 #include "moonraker_types.h"
+#include "platform_info.h"
 #include "print_job_state.h"
 #include "printer_discovery.h"
 #include "printer_print_state.h"
@@ -102,6 +103,7 @@ void read_printer_config(PrinterState& state, AsyncLifetimeGuard& lifetime, cons
             }
             macro_edit::PrinterConfig config;
             config.files = files;
+            config.write_refused = firmware_supervised();
             {
                 std::lock_guard<std::mutex> lock(read_only->mutex);
                 config.read_only = read_only->paths;

@@ -39,9 +39,33 @@ struct Unit {
     bool calls_macro = false;
 };
 
+/// Commands that can home, probe, touch the bed or move the Z offset, by name. The mesh
+/// commands (BED_MESH_*) are judged on their own.
+bool may_reset_offset(const std::string& name) {
+    static const char* const kParts[] = {"HOME",      "HOMING", "G28",          "TOUCH",
+                                         "PROBE",     "TAP",    "TILT",         "LEVEL",
+                                         "CALIBRATE", "BEACON", "CARTOGRAPHER", "Z_OFFSET"};
+    if (name.find("BED_MESH") != std::string::npos || name == "G29")
+        return false;
+    return std::any_of(std::begin(kParts), std::end(kParts),
+                       [&](const char* part) { return name.find(part) != std::string::npos; });
+}
+
+/// Whether the macro, or one it calls, sets a Z offset that is not a literal zero.
+bool sets_own_offset(const std::map<std::string, std::string>& files, const Macros& macros,
+                     const Macro& macro) {
+    for (const auto& line : read_body(files, macro).lines) {
+        std::set<std::string> visiting{macro.name};
+        if (traits_of(files, macros, line.command, visiting).own_z_offset)
+            return true;
+    }
+    return false;
+}
+
 /// The file line to put the call ahead of; nullopt when no place is certain.
-std::optional<int> place_for(const std::map<std::string, std::string>& files, const Macros& macros,
+std::optional<int> place_for(const PrinterConfig& config, const Macros& macros,
                              const Macro& macro) {
+    const auto& files = config.files;
     const Body body = read_body(files, macro);
     if (!body.balanced)
         return std::nullopt;
@@ -92,6 +116,27 @@ std::optional<int> place_for(const std::map<std::string, std::string>& files, co
         if (units[i].traits.prints && static_cast<int>(i) <= last)
             return std::nullopt;
     }
+    // After the spot only what is known not to home, probe or touch the Z offset may run.
+    std::set<std::string> loaded;
+    for (const auto& name : config.loaded_macros)
+        loaded.insert(upper(name));
+    std::set<std::string> saved_before;
+    for (size_t i = 0; i < units.size(); ++i) {
+        const Traits& t = units[i].traits;
+        const bool after = static_cast<int>(i) > last;
+        if (!after) {
+            saved_before.insert(t.saved.begin(), t.saved.end());
+            continue;
+        }
+        for (const auto& name : t.called) {
+            if (may_reset_offset(name) || (loaded.count(name) && !macros.count(name)))
+                return std::nullopt;
+        }
+        for (const auto& state : t.restored) {
+            if (saved_before.count(state))
+                return std::nullopt;
+        }
+    }
     const size_t next = static_cast<size_t>(last) + 1;
     return next < units.size() ? units[next].first : macro.gcode.end_line + 1;
 }
@@ -129,6 +174,8 @@ Plan plan(const PrinterConfig& config, const std::string& helper, const std::str
         done.file = macro.file;
         return done;
     }
+    if (sets_own_offset(config.files, macros, macro))
+        return by_hand(Why::OwnZOffset, name, macro.file);
     if (managed_by_firmware(macro.file, config.files.at(macro.file))) {
         Plan managed;
         managed.kind = Kind::Managed;
@@ -136,11 +183,11 @@ Plan plan(const PrinterConfig& config, const std::string& helper, const std::str
         managed.file = macro.file;
         return managed;
     }
-    if (config.read_only.count(macro.file))
+    if (config.write_refused || config.read_only.count(macro.file))
         return by_hand(Why::ReadOnly, name, macro.file);
     if (config.save_config_pending)
         return by_hand(Why::StagedValues, name, macro.file);
-    const auto before = place_for(config.files, macros, macro);
+    const auto before = place_for(config, macros, macro);
     if (!before)
         return by_hand(Why::NoSafePlace, name, macro.file);
     const auto edited = system::KlipperConfigEditor::insert_value_line(

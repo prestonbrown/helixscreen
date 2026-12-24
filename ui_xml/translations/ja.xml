@@ -5273,6 +5273,7 @@
   <translation tag="Sleep {} min" ja="{}分でスリープ"/>
   <translation tag="Slice again with the installed nozzle size, or fit the matching nozzle." ja="取り付けたノズル径で再スライスするか、合うノズルを取り付けてください。"/>
   <translation tag="Slice again with the installed nozzle type, or set the head&apos;s nozzle type on the screen." ja="取り付けたノズルの種類で再スライスするか、画面でヘッドのノズルの種類を設定してください。"/>
+  <translation tag="Slice older files again: they keep the last print&apos;s offset. A stored mesh for a material replaces the printer&apos;s own mesh." ja="古いファイルはスライスし直してください。前回の印刷のオフセットが残ります。材料ごとに保存したメッシュは、プリンターのメッシュに置き換わります。"/>
   <translation tag="Slice the file again and send the print again." ja="ファイルを再スライスし、もう一度印刷を送信してください。"/>
   <translation tag="Slice the file again with the U1 profile and check that the model fits on the plate." ja="U1 プロファイルでファイルを再スライスし、モデルがプレートに収まるか確認してください。"/>
   <translation tag="Slice the file again with the U1 profile, or fix the macro or command you sent." ja="U1 プロファイルでファイルを再スライスするか、送信したマクロやコマンドを修正してください。"/>
@@ -7068,6 +7069,7 @@
   <translation tag="Your printer&apos;s firmware manages HelixScreen&apos;s software, so the HelixPrint plugin has to be provided by the firmware. It can&apos;t be installed from this screen." ja="プリンターのファームウェアがHelixScreenのソフトウェアを管理しているため、HelixPrintプラグインはファームウェアから提供される必要があります。この画面からはインストールできません。"/>
   <translation tag="Your printer&apos;s firmware manages its configuration, so set these values there." ja="プリンターの設定はファームウェアが管理しているため、これらの値はファームウェア側で設定してください。"/>
   <translation tag="Your printer&apos;s manual has the parts and lubricant for your model." ja="部品と潤滑剤はプリンターのマニュアルで確認できます。"/>
+  <translation tag="Your start macro already sets a Z offset." ja="スタートマクロはすでにZオフセットを設定しています。"/>
   <translation tag="Your tool map changes have not been applied." ja="ツールマップの変更は適用されていません。"/>
   <translation tag="Your usual build plate is on" ja="いつものビルドプレートが載っている"/>
   <translation tag="Your value holds to the top" ja="あなたの値は最上部まで維持されます"/>

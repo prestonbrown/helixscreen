@@ -5429,6 +5429,7 @@ translations:
   Sleep {} min: Suspender em {} min
   Slice again with the installed nozzle size, or fit the matching nozzle.: 'Fatie novamente com o tamanho de bico instalado, ou instale o bico correspondente.'
   Slice again with the installed nozzle type, or set the head's nozzle type on the screen.: 'Fatie novamente com o tipo de bico instalado, ou defina o tipo de bico do cabeçote na tela.'
+  "Slice older files again: they keep the last print's offset. A stored mesh for a material replaces the printer's own mesh.": "Fatie de novo os arquivos mais antigos: eles mantêm o deslocamento da última impressão. Uma malha guardada para um material substitui a malha própria da impressora."
   Slice the file again and send the print again.: 'Fatie o arquivo novamente e envie a impressão de novo.'
   Slice the file again with the U1 profile and check that the model fits on the plate.: 'Fatie o arquivo novamente com o perfil U1 e verifique se o modelo cabe na placa.'
   Slice the file again with the U1 profile, or fix the macro or command you sent.: 'Fatie o arquivo novamente com o perfil U1, ou corrija a macro ou o comando enviado.'
@@ -7288,6 +7289,7 @@ translations:
   : 'O firmware da sua impressora gerencia o software do HelixScreen, então o plugin HelixPrint precisa ser fornecido pelo firmware. Ele não pode ser instalado por esta tela.'
   Your printer's firmware manages its configuration, so set these values there.: 'O firmware da impressora gerencia a configuração dela, então defina esses valores lá.'
   Your printer's manual has the parts and lubricant for your model.: "O manual da impressora indica peças e lubrificante para o seu modelo."
+  Your start macro already sets a Z offset.: "A sua macro de início já define um deslocamento Z."
   Your tool map changes have not been applied.: "As suas alterações ao mapa de ferramentas não foram aplicadas."
   Your usual build plate is on: 'Sua placa de impressão de sempre está colocada'
   Your value holds to the top: "Seu valor é mantido até o topo"

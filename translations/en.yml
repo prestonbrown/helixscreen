@@ -5406,6 +5406,7 @@ translations:
   Sleep {} min: Sleep {} min
   Slice again with the installed nozzle size, or fit the matching nozzle.: Slice again with the installed nozzle size, or fit the matching nozzle.
   Slice again with the installed nozzle type, or set the head's nozzle type on the screen.: Slice again with the installed nozzle type, or set the head's nozzle type on the screen.
+  "Slice older files again: they keep the last print's offset. A stored mesh for a material replaces the printer's own mesh.": "Slice older files again: they keep the last print's offset. A stored mesh for a material replaces the printer's own mesh."
   Slice the file again and send the print again.: Slice the file again and send the print again.
   Slice the file again with the U1 profile and check that the model fits on the plate.: Slice the file again with the U1 profile and check that the model fits on the plate.
   Slice the file again with the U1 profile, or fix the macro or command you sent.: Slice the file again with the U1 profile, or fix the macro or command you sent.
@@ -7254,6 +7255,7 @@ translations:
   : Your printer's firmware manages HelixScreen's software, so the HelixPrint plugin has to be provided by the firmware. It can't be installed from this screen.
   Your printer's firmware manages its configuration, so set these values there.: Your printer's firmware manages its configuration, so set these values there.
   Your printer's manual has the parts and lubricant for your model.: Your printer's manual has the parts and lubricant for your model.
+  Your start macro already sets a Z offset.: Your start macro already sets a Z offset.
   Your tool map changes have not been applied.: Your tool map changes have not been applied.
   Your usual build plate is on: Your usual build plate is on
   Your value holds to the top: Your value holds to the top

@@ -5429,6 +5429,7 @@ translations:
   Sleep {} min: Reposo en {} min
   Slice again with the installed nozzle size, or fit the matching nozzle.: 'Vuelve a laminar con el tamaño de boquilla instalado, o monta la boquilla correspondiente.'
   Slice again with the installed nozzle type, or set the head's nozzle type on the screen.: 'Vuelve a laminar con el tipo de boquilla instalado, o ajusta el tipo de boquilla del cabezal en la pantalla.'
+  "Slice older files again: they keep the last print's offset. A stored mesh for a material replaces the printer's own mesh.": "Lamina de nuevo los archivos anteriores: conservan el desfase de la última impresión. Una malla guardada para un material reemplaza la malla propia de la impresora."
   Slice the file again and send the print again.: 'Vuelve a laminar el archivo y envía de nuevo la impresión.'
   Slice the file again with the U1 profile and check that the model fits on the plate.: 'Vuelve a laminar el archivo con el perfil U1 y comprueba que el modelo quepa en la placa.'
   Slice the file again with the U1 profile, or fix the macro or command you sent.: 'Vuelve a laminar el archivo con el perfil U1, o corrige la macro o el comando que enviaste.'
@@ -7288,6 +7289,7 @@ translations:
   : 'El firmware de tu impresora gestiona el software de HelixScreen, así que el plugin HelixPrint debe proporcionarlo el firmware. No se puede instalar desde esta pantalla.'
   Your printer's firmware manages its configuration, so set these values there.: 'El firmware de tu impresora gestiona su configuración, así que ajusta estos valores allí.'
   Your printer's manual has the parts and lubricant for your model.: "El manual de tu impresora indica piezas y lubricante para tu modelo."
+  Your start macro already sets a Z offset.: "Tu macro de inicio ya establece un desfase de Z."
   Your tool map changes have not been applied.: "Tus cambios en el mapa de herramientas no se han aplicado."
   Your usual build plate is on: 'Tu placa de impresión habitual está puesta'
   Your value holds to the top: "Tu valor se mantiene hasta arriba"

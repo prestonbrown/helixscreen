@@ -5429,6 +5429,7 @@ translations:
   Sleep {} min: Сон через {} мин
   Slice again with the installed nozzle size, or fit the matching nozzle.: 'Нарежьте заново под установленный диаметр сопла или поставьте подходящее сопло.'
   Slice again with the installed nozzle type, or set the head's nozzle type on the screen.: 'Нарежьте заново под установленный тип сопла или задайте тип сопла головки на экране.'
+  "Slice older files again: they keep the last print's offset. A stored mesh for a material replaces the printer's own mesh.": "Нарежьте старые файлы заново: они сохраняют смещение прошлой печати. Сохранённая сетка материала заменяет собственную сетку принтера."
   Slice the file again and send the print again.: 'Нарежьте файл заново и снова отправьте на печать.'
   Slice the file again with the U1 profile and check that the model fits on the plate.: 'Нарежьте файл заново с профилем U1 и проверьте, что модель помещается на пластине.'
   Slice the file again with the U1 profile, or fix the macro or command you sent.: 'Нарежьте файл заново с профилем U1 или исправьте отправленный макрос или команду.'
@@ -7288,6 +7289,7 @@ translations:
   : 'Прошивка принтера управляет программным обеспечением HelixScreen, поэтому плагин HelixPrint должен предоставляться прошивкой. Его нельзя установить с этого экрана.'
   Your printer's firmware manages its configuration, so set these values there.: 'Конфигурацией принтера управляет его прошивка, поэтому задайте эти значения там.'
   Your printer's manual has the parts and lubricant for your model.: "В руководстве указаны детали и смазка для вашей модели."
+  Your start macro already sets a Z offset.: "Ваш стартовый макрос уже задаёт смещение Z."
   Your tool map changes have not been applied.: "Изменения карты инструментов не применены."
   Your usual build plate is on: 'Установлена ваша обычная печатная пластина'
   Your value holds to the top: "Ваше значение держится до верха"

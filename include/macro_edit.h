@@ -25,6 +25,7 @@ struct PrinterConfig {
     /// defined in none of @c files comes from outside the config folder.
     std::vector<std::string> loaded_macros;
     bool save_config_pending = false; ///< configfile.save_config_pending
+    bool write_refused = false; ///< the firmware supervising the printer refuses config writes
 };
 
 /// One macro line added or removed, with its neighbors for the preview.
@@ -63,11 +64,15 @@ struct Traits {
     bool prepares = false; ///< homes, levels or waits for heat
     bool prints = false;   ///< extrudes while moving in XY
     bool moves = false;
-    bool levels = false;        ///< homes, levels or probes
-    bool clears_mesh = false;   ///< BED_MESH_CLEAR
-    bool fresh_mesh = false;    ///< measures a new bed mesh
-    bool stored_mesh = false;   ///< loads a stored bed mesh
-    bool sets_z_offset = false; ///< SET_GCODE_OFFSET with a Z value
+    bool levels = false;          ///< homes, levels or probes
+    bool clears_mesh = false;     ///< BED_MESH_CLEAR
+    bool fresh_mesh = false;      ///< measures a new bed mesh
+    bool stored_mesh = false;     ///< loads a stored bed mesh
+    bool sets_z_offset = false;   ///< SET_GCODE_OFFSET with a Z or Z_ADJUST value
+    bool own_z_offset = false;    ///< ... that is not a literal zero: an offset a later reset loses
+    std::set<std::string> called; ///< every command run, uppercased, callees included
+    std::set<std::string> saved;  ///< SAVE_GCODE_STATE names
+    std::set<std::string> restored; ///< RESTORE_GCODE_STATE names
     void add(const Traits& o);
 };
 
@@ -127,8 +132,9 @@ rewrites(const std::map<std::string, std::string>& before,
 
 /// Whether the firmware keeps @p path and puts it back at its next update, so an edit made
 /// there is lost. Decided from the config alone: the file sits in a folder named for being
-/// read-only (`klipper-readonly/`), or its first comment block says that edits are lost.
-/// A printer's name never counts.
+/// read-only (`klipper-readonly/`), or its first comment block (`#` or `;`) says that edits
+/// are lost or that the file is read-only. printer.cfg never counts: its header is the
+/// user's own. A printer's name never counts.
 [[nodiscard]] bool managed_by_firmware(const std::string& path, const std::string& content);
 
 } // namespace helix::macro_edit

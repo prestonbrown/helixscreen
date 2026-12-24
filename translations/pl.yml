@@ -5519,6 +5519,7 @@ translations:
   Sleep {} min: Uśpienie {} min
   Slice again with the installed nozzle size, or fit the matching nozzle.: Pokrój ponownie dla zainstalowanego rozmiaru dyszy albo załóż pasującą dyszę.
   Slice again with the installed nozzle type, or set the head's nozzle type on the screen.: Pokrój ponownie dla zainstalowanego typu dyszy albo ustaw typ dyszy głowicy na ekranie.
+  "Slice older files again: they keep the last print's offset. A stored mesh for a material replaces the printer's own mesh.": "Pokrój starsze pliki ponownie: zachowują offset ostatniego wydruku. Zapisana siatka materiału zastępuje własną siatkę drukarki."
   Slice the file again and send the print again.: Pokrój plik ponownie i wyślij wydruk jeszcze raz.
   Slice the file again with the U1 profile and check that the model fits on the plate.: Pokrój plik ponownie profilem U1 i sprawdź, czy model mieści się na płycie.
   Slice the file again with the U1 profile, or fix the macro or command you sent.: Pokrój plik ponownie profilem U1 albo popraw wysłane makro lub polecenie.
@@ -7402,6 +7403,7 @@ translations:
   : Firmware drukarki zarządza oprogramowaniem HelixScreen, więc wtyczkę HelixPrint musi dostarczyć firmware. Nie można jej zainstalować z tego ekranu.
   Your printer's firmware manages its configuration, so set these values there.: Firmware drukarki zarządza jej konfiguracją, więc ustaw te wartości tam.
   Your printer's manual has the parts and lubricant for your model.: Instrukcja drukarki podaje części i smar dla twojego modelu.
+  Your start macro already sets a Z offset.: "Twoje makro startowe już ustawia offset Z."
   Your tool map changes have not been applied.: "Zmiany w mapie narzędzi nie zostały zastosowane."
   Your usual build plate is on: Leży twoja zwykła płyta robocza
   Your value holds to the top: Twoja wartość obowiązuje do góry

@@ -5273,6 +5273,7 @@
   <translation tag="Sleep {} min" de="Ruhezustand nach {} Min."/>
   <translation tag="Slice again with the installed nozzle size, or fit the matching nozzle." de="Mit der eingebauten Düsengröße neu slicen oder die passende Düse einbauen."/>
   <translation tag="Slice again with the installed nozzle type, or set the head&apos;s nozzle type on the screen." de="Mit dem eingebauten Düsentyp neu slicen oder den Düsentyp des Kopfs am Bildschirm einstellen."/>
+  <translation tag="Slice older files again: they keep the last print&apos;s offset. A stored mesh for a material replaces the printer&apos;s own mesh." de="Slicere ältere Dateien neu: Sie behalten den Versatz des letzten Drucks. Ein gespeichertes Mesh für ein Material ersetzt das eigene Mesh des Druckers."/>
   <translation tag="Slice the file again and send the print again." de="Datei neu slicen und den Druck erneut senden."/>
   <translation tag="Slice the file again with the U1 profile and check that the model fits on the plate." de="Datei mit dem U1-Profil neu slicen und prüfen, ob das Modell auf die Platte passt."/>
   <translation tag="Slice the file again with the U1 profile, or fix the macro or command you sent." de="Datei mit dem U1-Profil neu slicen oder das gesendete Makro bzw. den Befehl korrigieren."/>
@@ -7068,6 +7069,7 @@
   <translation tag="Your printer&apos;s firmware manages HelixScreen&apos;s software, so the HelixPrint plugin has to be provided by the firmware. It can&apos;t be installed from this screen." de="Die Firmware Ihres Druckers verwaltet die Software von HelixScreen, daher muss das HelixPrint-Plugin von der Firmware bereitgestellt werden. Es kann nicht über diesen Bildschirm installiert werden."/>
   <translation tag="Your printer&apos;s firmware manages its configuration, so set these values there." de="Die Firmware deines Druckers verwaltet seine Konfiguration, stelle diese Werte also dort ein."/>
   <translation tag="Your printer&apos;s manual has the parts and lubricant for your model." de="Im Druckerhandbuch stehen Teile und Schmiermittel für dieses Modell."/>
+  <translation tag="Your start macro already sets a Z offset." de="Dein Startmakro setzt bereits einen Z-Versatz."/>
   <translation tag="Your tool map changes have not been applied." de="Deine Änderungen an der Werkzeugzuordnung wurden nicht angewendet."/>
   <translation tag="Your usual build plate is on" de="Deine übliche Druckplatte liegt auf"/>
   <translation tag="Your value holds to the top" de="Dein Wert gilt bis nach oben"/>

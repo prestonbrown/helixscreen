@@ -5434,6 +5434,7 @@ translations:
   Sleep {} min: Veille dans {} min
   Slice again with the installed nozzle size, or fit the matching nozzle.: 'Retranchez avec la taille de buse installée, ou montez la buse correspondante.'
   Slice again with the installed nozzle type, or set the head's nozzle type on the screen.: 'Retranchez avec le type de buse installé, ou définissez le type de buse de la tête sur l''écran.'
+  "Slice older files again: they keep the last print's offset. A stored mesh for a material replaces the printer's own mesh.": "Retranchez les anciens fichiers : ils gardent le décalage de la dernière impression. Un maillage enregistré pour un matériau remplace celui de l'imprimante."
   Slice the file again and send the print again.: 'Retranchez le fichier et renvoyez l''impression.'
   Slice the file again with the U1 profile and check that the model fits on the plate.: 'Retranchez le fichier avec le profil U1 et vérifiez que le modèle tient sur le plateau.'
   Slice the file again with the U1 profile, or fix the macro or command you sent.: 'Retranchez le fichier avec le profil U1, ou corrigez la macro ou la commande envoyée.'
@@ -7288,6 +7289,7 @@ translations:
   : 'Le firmware de votre imprimante gère le logiciel de HelixScreen, le plugin HelixPrint doit donc être fourni par le firmware. Il ne peut pas être installé depuis cet écran.'
   Your printer's firmware manages its configuration, so set these values there.: 'Le firmware de votre imprimante gère sa configuration, réglez donc ces valeurs là-bas.'
   Your printer's manual has the parts and lubricant for your model.: "Le manuel de votre imprimante indique pièces et lubrifiant pour votre modèle."
+  Your start macro already sets a Z offset.: "Votre macro de démarrage définit déjà un décalage Z."
   Your tool map changes have not been applied.: "Vos modifications de la table des outils n'ont pas été appliquées."
   Your usual build plate is on: 'Votre plaque d''impression habituelle est en place'
   Your value holds to the top: "Votre valeur est conservée jusqu'en haut"

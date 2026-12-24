@@ -5273,6 +5273,7 @@
   <translation tag="Sleep {} min" zh="{} 分钟后休眠"/>
   <translation tag="Slice again with the installed nozzle size, or fit the matching nozzle." zh="请按已安装的喷嘴尺寸重新切片，或换上匹配的喷嘴。"/>
   <translation tag="Slice again with the installed nozzle type, or set the head&apos;s nozzle type on the screen." zh="请按已安装的喷嘴类型重新切片，或在屏幕上设置该工具头的喷嘴类型。"/>
+  <translation tag="Slice older files again: they keep the last print&apos;s offset. A stored mesh for a material replaces the printer&apos;s own mesh." zh="请重新切片较早的文件：它们会沿用上一次打印的偏移。为某种材料保存的网格会取代打印机自己的网格。"/>
   <translation tag="Slice the file again and send the print again." zh="请重新切片并再次发送打印。"/>
   <translation tag="Slice the file again with the U1 profile and check that the model fits on the plate." zh="请使用 U1 配置重新切片，并检查模型能放入打印板。"/>
   <translation tag="Slice the file again with the U1 profile, or fix the macro or command you sent." zh="请使用 U1 配置重新切片，或修正你发送的宏或命令。"/>
@@ -7068,6 +7069,7 @@
   <translation tag="Your printer&apos;s firmware manages HelixScreen&apos;s software, so the HelixPrint plugin has to be provided by the firmware. It can&apos;t be installed from this screen." zh="打印机固件管理 HelixScreen 的软件，因此 HelixPrint 插件必须由固件提供，无法在此屏幕上安装。"/>
   <translation tag="Your printer&apos;s firmware manages its configuration, so set these values there." zh="打印机的配置由其固件管理，请在固件中设置这些值。"/>
   <translation tag="Your printer&apos;s manual has the parts and lubricant for your model." zh="打印机手册列有适合您机型的部件和润滑剂。"/>
+  <translation tag="Your start macro already sets a Z offset." zh="你的启动宏已经设置了 Z 偏移。"/>
   <translation tag="Your tool map changes have not been applied." zh="你的工具映射更改尚未应用。"/>
   <translation tag="Your usual build plate is on" zh="已放上常用的打印板"/>
   <translation tag="Your value holds to the top" zh="你的值保持到顶部"/>
