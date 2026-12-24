@@ -831,19 +831,6 @@ std::vector<std::string> FilamentCatalog::brands_in_family(const std::string& fa
     return out;
 }
 
-std::vector<const EffectiveFilament*>
-FilamentCatalog::products_in_family(const std::string& brand, const std::string& family) const {
-    std::vector<const EffectiveFilament*> out;
-    for (const auto& p : products_) {
-        if (tio::equals_ignore_case(p.brand, brand) &&
-            tio::equals_ignore_case(filament::display_family(p.type), family)) {
-            out.push_back(&p);
-        }
-    }
-    sort_for_display(out, family);
-    return out;
-}
-
 void sort_for_display(std::vector<const EffectiveFilament*>& products, const std::string& family) {
     const std::string family_lc = tio::to_lower(family);
     // 0 = named exactly the family, 1 = the family's name extended with no space

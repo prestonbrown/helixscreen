@@ -149,23 +149,6 @@ TEST_CASE_METHOD(HelixTestFixture, "brands_in_family scopes to the material",
     CHECK(cat.brands_in_family("PA").empty());
 }
 
-TEST_CASE_METHOD(HelixTestFixture, "products_in_family scopes to brand and material",
-                 "[catalog][edit-spool]") {
-    auto cat = load_edit_fixture();
-    const auto generic_pla = cat.products_in_family("Generic", "PLA");
-    // Generic's PLA family products: PLA, PLA-CF, PLA+, Silk PLA and the
-    // recycled rPLA.
-    REQUIRE(generic_pla.size() == 5);
-    for (const auto* p : generic_pla) {
-        CHECK(p->brand == "Generic");
-        CHECK(filament::display_family(p->type) == "PLA");
-    }
-    // Case-insensitive on both arguments.
-    CHECK(cat.products_in_family("generic", "pla").size() == 5);
-    CHECK(cat.products_in_family("eSUN", "PLA").empty());
-    CHECK(cat.products_in_family("eSUN", "PETG+HF").size() == 1);
-}
-
 TEST_CASE("product display order: base, then names extending it, then the rest",
           "[catalog][edit-spool][ordering]") {
     using helix::printer::EffectiveFilament;

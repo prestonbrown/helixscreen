@@ -130,14 +130,6 @@ struct Capability {
 /// reads. nullopt for a head the printer does not have or that reports nothing.
 [[nodiscard]] std::optional<double> head_nozzle(const PrinterInputs& inputs, int extruder_index);
 
-/// The nozzle behind tool @p tool. @p tool_extruders names the extruder each tool
-/// heats (ToolState::extruder_name_for_tool; "" for none). Where tools are lanes
-/// into one nozzle every tool resolves to that head. An empty list means a tool
-/// is its own head.
-[[nodiscard]] std::optional<double>
-head_nozzle_for_tool(const PrinterInputs& inputs, const std::vector<std::string>& tool_extruders,
-                     int tool);
-
 /// What to do to change a head's nozzle. The caller executes it.
 struct ChangePlan {
     enum class Kind {

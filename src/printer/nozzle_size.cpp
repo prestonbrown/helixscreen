@@ -6,7 +6,6 @@
 #include "core/update_queue.h"
 #include "gcode_help.h"
 #include "i_moonraker_client.h"
-#include "klipper_extruder_naming.h"
 #include "platform_info.h"
 #include "printer_discovery.h"
 #include "printer_network_state.h"
@@ -62,20 +61,6 @@ std::optional<double> resolve(std::optional<double> live, std::optional<double> 
 std::optional<double> head_nozzle(const PrinterInputs& inputs, int extruder_index) {
     return resolve(entry_at(inputs.live_diameters, extruder_index),
                    entry_at(inputs.config_diameters, extruder_index));
-}
-
-std::optional<double> head_nozzle_for_tool(const PrinterInputs& inputs,
-                                           const std::vector<std::string>& tool_extruders,
-                                           int tool) {
-    if (tool_extruders.empty()) {
-        return head_nozzle(inputs, tool);
-    }
-    if (tool < 0 || static_cast<size_t>(tool) >= tool_extruders.size()) {
-        return std::nullopt;
-    }
-    const std::optional<int> extruder =
-        tool_number_for_extruder(tool_extruders[static_cast<size_t>(tool)]);
-    return extruder ? head_nozzle(inputs, *extruder) : std::nullopt;
 }
 
 std::string resolve_volume_type(const std::string& live, const std::string& stored) {
