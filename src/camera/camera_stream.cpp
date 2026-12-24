@@ -9,6 +9,7 @@
 #if HELIX_HAS_CAMERA
 
 #include "app_globals.h"
+#include "camera_view_settings.h"
 #include "helix_version.h"
 #include "hv/hssl.h"
 #include "hv/requests.h"
@@ -156,8 +157,7 @@ std::optional<WebcamInfo> CameraStream::resolve_from_printer(const std::string& 
         api->resolve_webcam_url(feed->snapshot_url);
     }
 
-    // Flip/rotation are set by the caller (CameraWidget::apply_transform)
-    // which XORs Moonraker values with user overrides.
+    // Flip/rotation are the caller's to apply (transform_for).
     return feed;
 }
 
@@ -898,28 +898,25 @@ CameraStream::TransformParams CameraStream::resolve_transform(int src_w, int src
         src_w, src_h);
 }
 
-CameraStream::Transform CameraStream::transform_from_config(const nlohmann::json& config,
-                                                            const WebcamInfo& feed) {
+CameraStream::Transform CameraStream::transform_for(const WebcamInfo& feed,
+                                                    const std::string& printer_id) {
+    const CameraViewSetting shown = camera_views::view_of(feed, printer_id);
     Transform t;
-    if (auto rotation = helix::json_util::read_integer_field(config, "rotation")) {
-        switch (*rotation) {
-        case 90:
-            t.rotation = CameraRotation::Rotate90;
-            break;
-        case 180:
-            t.rotation = CameraRotation::Rotate180;
-            break;
-        case 270:
-            t.rotation = CameraRotation::Rotate270;
-            break;
-        default:
-            break;
-        }
+    switch (shown.rotation) {
+    case 90:
+        t.rotation = CameraRotation::Rotate90;
+        break;
+    case 180:
+        t.rotation = CameraRotation::Rotate180;
+        break;
+    case 270:
+        t.rotation = CameraRotation::Rotate270;
+        break;
+    default:
+        break;
     }
-    bool user_flip_h = helix::json_util::read_field<bool>(config, "flip_h").value_or(false);
-    bool user_flip_v = helix::json_util::read_field<bool>(config, "flip_v").value_or(false);
-    t.flip_h = feed.flip_horizontal != user_flip_h;
-    t.flip_v = feed.flip_vertical != user_flip_v;
+    t.flip_h = shown.flip_h;
+    t.flip_v = shown.flip_v;
     return t;
 }
 

@@ -73,7 +73,6 @@ A widget's `config` holds the choices you make with its gear button. Which keys 
 | `macro`, `color`, `require_confirmation` | Macro Button | The macro to run, the icon tint, and whether a tap asks first |
 | `device` | Power | The Moonraker power device to bind |
 | `icon` | Macro Button, Power, Temperatures, Fan Speeds, Temperature Sensors | An icon name |
-| `rotation`, `flip_h`, `flip_v` | Camera | `0`, `90`, `180` or `270`, and two booleans |
 | `source` | Camera | The webcam to show, exactly as Moonraker lists it. Empty or absent picks one automatically |
 | `source`, `danger_threshold` | Clog Detection | The detection source, and the danger-zone percentage |
 | `source` | Filament Sensor | Which sensor role the tile follows: `"auto"` (default), `"runout"`, `"toolhead"` or `"entry"` |

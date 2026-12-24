@@ -65,15 +65,6 @@ json record(double start, json photos) {
 
 } // namespace
 
-TEST_CASE("a still of a camera turns the way the camera widget turns it",
-          "[plugin_photos][webcam]") {
-    const json widget = {{"rotation", 180}, {"flip_h", true}};
-    auto shown = cam("main", "mjpegstreamer", "/s.jpg");
-    CHECK(webcam::view_config_for("main", shown, widget) == widget);
-    CHECK(webcam::view_config_for("other", shown, widget) == json::object());
-    CHECK(webcam::view_config_for("main", std::nullopt, widget) == json::object());
-}
-
 TEST_CASE("photo paths carry the job and its start, and stay in the photos dir",
           "[plugin_photos]") {
     CHECK(photo_path("00002A", kT0, kPhotoKindEnd) == ".helix_photos/00002A_1700000000_end.jpg");

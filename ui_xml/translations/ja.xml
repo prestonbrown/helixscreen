@@ -4833,6 +4833,7 @@
   <translation tag="Rotate" ja="回転"/>
   <translation tag="Rotating tips for using your printer" ja="プリンターの使い方のヒントを順に表示"/>
   <translation tag="Rotation" ja="回転"/>
+  <translation tag="Rotation and flip for %s" ja="%s の回転と反転"/>
   <translation tag="Rotation distance" ja="回転距離"/>
   <translation tag="Rotation: %d° - %ds remaining (or wait to retry)" ja="回転: %d° - %ds残り (待つと再試行)"/>
   <translation tag="Round lines with gaps; peels off" ja="丸い線にすき間、はがれる"/>

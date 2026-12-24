@@ -4841,6 +4841,7 @@
   <translation tag="Rotate" fr="Tourner"/>
   <translation tag="Rotating tips for using your printer" fr="Conseils variés pour votre imprimante"/>
   <translation tag="Rotation" fr="Rotation"/>
+  <translation tag="Rotation and flip for %s" fr="Rotation et retournement de %s"/>
   <translation tag="Rotation distance" fr="Distance de rotation"/>
   <translation tag="Rotation: %d° - %ds remaining (or wait to retry)" fr="Rotation : %d° - %ds restantes (ou attendre pour réessayer)"/>
   <translation tag="Round lines with gaps; peels off" fr="Lignes rondes avec des espaces ; se décolle"/>

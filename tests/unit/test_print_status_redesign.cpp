@@ -9,6 +9,7 @@
 #include "ui_gcode_viewer.h"
 #include "ui_print_status_tiles.h"
 
+#include "../test_helpers/job_queue_subjects_fixture.h"
 #include "../test_helpers/log_capture.h"
 #include "../test_helpers/print_status_panel_fixture.h"
 #include "../test_helpers/printer_state_test_access.h"
@@ -129,10 +130,19 @@ std::optional<PreprintChecklistInput> five_steps() {
     return in;
 }
 
+/// The job queue's subjects, which the strip's lines follow.
+struct JobQueueSubjects {
+    JobQueueSubjects() {
+        state.init_subjects();
+    }
+    JobQueueState state{nullptr, nullptr};
+    helix::ScopedJobQueueSubjects names;
+};
+
 /// The lane tray's ams_mini_status, which the app registers with AmsState
-/// standing, a four-lane filament system for it to draw, and the gate
-/// following AmsState as it does in the app. The returned token takes the
-/// filament system away again.
+/// standing, a four-lane filament system for it to draw, the job queue, and
+/// the gate following AmsState as it does in the app. The returned token takes
+/// the filament system and the queue away again.
 std::shared_ptr<void> enable_lane_tray_widget() {
     auto& ams = AmsState::instance();
     ams.init_subjects();
@@ -142,7 +152,9 @@ std::shared_ptr<void> enable_lane_tray_widget() {
     ams.sync_from_backend();
     ui_ams_mini_status_init();
     helix::ui::TargetTool::instance().attach(get_printer_state());
-    return std::shared_ptr<void>(nullptr, [](void*) { AmsState::instance().clear_backends(); });
+    auto queue = std::make_shared<JobQueueSubjects>();
+    return std::shared_ptr<void>(queue.get(),
+                                 [queue](void*) { AmsState::instance().clear_backends(); });
 }
 
 /// The panel's own XML built at a screen size, with a tagged printer picture.
@@ -542,6 +554,7 @@ TEST_CASE_METHOD(Portrait272,
     lv_obj_t* layer = lv_obj_find_by_name(root_, "ps_callout_layer");
     REQUIRE(layer != nullptr);
     lv_subject_set_int(lv_xml_get_subject(nullptr, "ps_arrangement"), 1);
+    lv_subject_set_int(lv_xml_get_subject(nullptr, "ps_printer_tile_h"), lv_pct(45));
     tiles().update_now();
     tiles().update_now(); // a mode change reschedules once
     CHECK(subject_int("ps_callout_mode") != static_cast<int>(CalloutMode::RowBelow));
@@ -1545,8 +1558,8 @@ bool shown(lv_obj_t* obj) {
 struct Portrait600 : TileFixture {
     Portrait600() : TileFixture(600, 1024, true) {}
 };
-struct Portrait480x680Tray : TileFixture {
-    Portrait480x680Tray() : TileFixture(480, 680, true) {}
+struct TallPortrait480Tray : TileFixture {
+    TallPortrait480Tray() : TileFixture(480, 1480, true) {}
 };
 struct UltrawideTray : Ultrawide1480 {
     UltrawideTray() : Ultrawide1480(true) {}
@@ -1598,7 +1611,39 @@ TEST_CASE_METHOD(UltrawideTray, "ultrawide shows the lane tray over the info car
     CHECK_FALSE(shown(tray));
 }
 
-TEST_CASE_METHOD(Portrait600, "stacked tiles give the lane tray a strip under the strip when gated",
+TEST_CASE_METHOD(Portrait600,
+                 "with no room for the lane tray its bars stand clear of the strip's text",
+                 "[print_status_tray]") {
+    ScopedLaneTrayGate gate(0);
+    settle();
+    settle();
+    const int32_t printer_h = lv_obj_get_height(tile_);
+    gate.set(1);
+    // No lane in use, with and without a job up next: the lines hold no text of their own.
+    for (const int queued : {0, 1}) {
+        lv_subject_set_int(lv_xml_get_subject(nullptr, "job_queue_count"), queued);
+        settle();
+        settle();
+        CAPTURE(queued);
+        CHECK_FALSE(shown(lv_obj_find_by_name(root_, "ps_lane_tray")));
+        // The preview gives the bars their height, never the printer picture.
+        if (queued == 0) {
+            CHECK(lv_obj_get_height(tile_) == printer_h);
+        }
+        lv_obj_t* bars = lv_obj_find_by_name(root_, "ps_strip_lanes");
+        REQUIRE(shown(bars));
+        lv_area_t bars_a, progress_a, line_a;
+        lv_obj_get_coords(bars, &bars_a);
+        lv_obj_get_coords(lv_obj_find_by_name(root_, "print_progress"), &progress_a);
+        lv_obj_get_coords(lv_obj_find_by_name(root_, "filament_ams_status_row"), &line_a);
+        CHECK(bars_a.y1 > progress_a.y2);
+        CHECK(bars_a.x1 > line_a.x2);
+    }
+    lv_subject_set_int(lv_xml_get_subject(nullptr, "job_queue_count"), 0);
+}
+
+TEST_CASE_METHOD(TallPortrait480Tray,
+                 "stacked tiles give the lane tray a strip under the strip when gated",
                  "[print_status_tray]") {
     ScopedLaneTrayGate gate(0);
     settle();
@@ -1654,7 +1699,7 @@ TEST_CASE_METHOD(UltrawideTray, "several heads with no lanes keep the readouts, 
     UpdateQueue::instance().drain();
 }
 
-TEST_CASE_METHOD(Portrait600, "the lane tray leaves the pre-print checklist every row",
+TEST_CASE_METHOD(TallPortrait480Tray, "the lane tray leaves the pre-print checklist every row",
                  "[print_status_tray]") {
     ScopedLaneTrayGate gate(1);
     settle();

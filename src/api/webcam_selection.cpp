@@ -75,6 +75,8 @@ WebcamInfo parse_webcam_entry(const nlohmann::json& entry) {
     cam.enabled = json_util::safe_bool(entry, "enabled", true);
     cam.flip_horizontal = json_util::safe_bool(entry, "flip_horizontal", false);
     cam.flip_vertical = json_util::safe_bool(entry, "flip_vertical", false);
+    const int rotation = json_util::safe_int(entry, "rotation", 0);
+    cam.rotation = (rotation == 90 || rotation == 180 || rotation == 270) ? rotation : 0;
     cam.target_fps = json_util::safe_int(entry, "target_fps", 15);
     const auto* extra = json_util::find_object(entry, "extra_data");
     cam.screen_server =
@@ -169,15 +171,6 @@ std::optional<WebcamInfo> auto_pick(const std::vector<WebcamInfo>& cams) {
     return feed_for(cams[*idx]);
 }
 
-nlohmann::json view_config_for(const std::string& cam_name,
-                               const std::optional<WebcamInfo>& widget_feed,
-                               const nlohmann::json& widget_config) {
-    if (widget_feed && widget_feed->name == cam_name && widget_config.is_object()) {
-        return widget_config;
-    }
-    return nlohmann::json::object();
-}
-
 std::optional<WebcamInfo> photo_pick(const std::vector<WebcamInfo>& cams) {
     const WebcamInfo* first = nullptr;
     for (const auto& cam : cams) {
@@ -216,6 +209,39 @@ std::optional<WebcamInfo> select_webcam(const std::vector<WebcamInfo>& cams,
         return feed_for(*named);
     }
     return auto_pick(cams);
+}
+
+std::vector<CameraChoice> camera_choices(const std::vector<WebcamInfo>& cams) {
+    std::vector<CameraChoice> choices;
+    for (const auto& cam : cams) {
+        if (cam.name.empty()) {
+            continue; // The local-probe entry has no name; nothing to pick
+        }
+        CameraNote note = CameraNote::None;
+        if (!cam.unavailable_reason.empty()) {
+            note = CameraNote::Unavailable;
+        } else if (!is_mjpeg_service(cam.service)) {
+            note = CameraNote::SnapshotOnly;
+        }
+        choices.push_back({cam.name, note});
+    }
+    return choices;
+}
+
+CameraStep next_camera(const std::vector<WebcamInfo>& cams, const std::string& shown) {
+    std::vector<std::string> showable;
+    for (const auto& cam : cams) {
+        if (!cam.name.empty() && is_usable(cam)) {
+            showable.push_back(cam.name);
+        }
+    }
+    if (showable.size() < 2) {
+        return {};
+    }
+    if (showable.size() > 2) {
+        return {CameraStep::Kind::List, {}};
+    }
+    return {CameraStep::Kind::Flip, showable[0] == shown ? showable[1] : showable[0]};
 }
 
 bool source_is_honored(const std::vector<WebcamInfo>& cams, const std::string& source) {

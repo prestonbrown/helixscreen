@@ -84,24 +84,16 @@ namespace {
 constexpr size_t kMaxSnapshotBytes = 4 * 1024 * 1024;
 constexpr int kSnapshotTimeoutSec = 5;
 
-/// A Camera tile's camera: its configured source (the auto-pick when none is
-/// configured) and the tile's own config for rotation/flips.
-struct ConfiguredFeed {
-    std::optional<WebcamInfo> feed;
-    nlohmann::json config;
-};
-
-ConfiguredFeed feed_for_config(nlohmann::json config) {
-    ConfiguredFeed c;
-    c.config = std::move(config);
-    std::string source = helix::json_util::read_field<std::string>(c.config, "source").value_or("");
-    c.feed = CameraStream::resolve_from_printer(source);
-    return c;
+/// A Camera tile's camera: its configured source, or the auto-pick when none
+/// is configured.
+std::optional<WebcamInfo> feed_for_config(const nlohmann::json& config) {
+    return CameraStream::resolve_from_printer(
+        helix::json_util::read_field<std::string>(config, "source").value_or(""));
 }
 
-/// Every placed Camera tile, in page order.
-std::vector<ConfiguredFeed> placed_camera_feeds() {
-    std::vector<ConfiguredFeed> placed;
+/// Every placed Camera tile's camera, in page order.
+std::vector<std::optional<WebcamInfo>> placed_camera_feeds() {
+    std::vector<std::optional<WebcamInfo>> placed;
     const auto& wc = cached_panel_widget_config("home");
     for (size_t page = 0; page < wc.page_count(); ++page) {
         for (const auto& entry : wc.page_entries(page)) {
@@ -115,11 +107,11 @@ std::vector<ConfiguredFeed> placed_camera_feeds() {
 
 /// The camera a still is taken of: the first Camera tile whose camera is
 /// streaming, else the first placed tile, else the auto-pick.
-ConfiguredFeed configured_feed() {
+std::optional<WebcamInfo> configured_feed() {
     auto placed = placed_camera_feeds();
-    for (auto& c : placed) {
-        if (c.feed && CameraStream::is_streaming(*c.feed))
-            return std::move(c);
+    for (auto& feed : placed) {
+        if (feed && CameraStream::is_streaming(*feed))
+            return std::move(feed);
     }
     if (!placed.empty())
         return std::move(placed.front());
@@ -143,41 +135,29 @@ CameraFrame transform_frame(const CameraFrame& f, const CameraStream::Transform&
     return out;
 }
 
-CameraStream::Transform camera_view_transform(const WebcamInfo& cam) {
-    // The first tile showing this very camera turns it its way.
-    for (const auto& placed : placed_camera_feeds()) {
-        if (placed.feed && placed.feed->stream_url == cam.stream_url &&
-            placed.feed->snapshot_url == cam.snapshot_url)
-            return CameraStream::transform_from_config(placed.config, cam);
-    }
-    auto c = configured_feed();
-    return CameraStream::transform_from_config(webcam::view_config_for(cam.name, c.feed, c.config),
-                                               cam);
-}
-
 CameraFrameSources live_camera_sources() {
     CameraFrameSources s;
     s.stream_frame = [](int max_w, int max_h) {
-        auto c = configured_feed();
-        if (!c.feed)
+        const auto feed = configured_feed();
+        if (!feed)
             return CameraFrame{};
         // A stream decodes untransformed; the still is turned like the camera view.
-        const auto t = CameraStream::transform_from_config(c.config, *c.feed);
+        const auto t = CameraStream::transform_for(*feed);
         const bool quarter_turn =
             t.rotation == CameraRotation::Rotate90 || t.rotation == CameraRotation::Rotate270;
-        return transform_frame(CameraStream::latest_running_frame(*c.feed,
+        return transform_frame(CameraStream::latest_running_frame(*feed,
                                                                   quarter_turn ? max_h : max_w,
                                                                   quarter_turn ? max_w : max_h),
                                t);
     };
     s.snapshot = [] {
-        auto c = configured_feed();
-        if (!c.feed)
+        const auto feed = configured_feed();
+        if (!feed)
             return SnapshotTarget{};
         SnapshotTarget t;
-        t.url = c.feed->snapshot_url;
-        t.decode = [tf = CameraStream::transform_from_config(c.config, *c.feed)](
-                       const std::string& jpeg, int max_w, int max_h) {
+        t.url = feed->snapshot_url;
+        t.decode = [tf = CameraStream::transform_for(*feed)](const std::string& jpeg, int max_w,
+                                                             int max_h) {
             return CameraStream::decode_snapshot(jpeg, max_w, max_h, tf);
         };
         return t;

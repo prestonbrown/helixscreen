@@ -63,6 +63,7 @@ enum class Capability : uint8_t {
     SupportsRippleCheck,         ///< accelerometer + kinematics for the motor ripple speed sweep
     HasWebcam,                   ///< an enabled webcam is configured
     WebcamCount,                 ///< named webcams (what a picker can offer)
+    WebcamListGeneration,        ///< bumped by every webcam list, a camera going down included
     HasExtraFans,                ///< controllable fans beyond part cooling
     PowerDeviceCount,            ///< power devices (0 = none)
     SensorCount,                 ///< Moonraker sensors (0 = none)

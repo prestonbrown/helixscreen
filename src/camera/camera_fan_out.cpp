@@ -154,6 +154,12 @@ CameraStream::Transform CameraFanOut::Sink::transform() const {
     return unpack(transform_bits_.load(std::memory_order_relaxed));
 }
 
+bool CameraFanOut::Sink::set_target_size(int w, int h) {
+    const bool width_changed = target_w_.exchange(w, std::memory_order_relaxed) != w;
+    const bool height_changed = target_h_.exchange(h, std::memory_order_relaxed) != h;
+    return width_changed || height_changed;
+}
+
 bool CameraFanOut::Sink::set_max_fps(int fps) {
     return max_fps_.exchange(fps, std::memory_order_relaxed) != fps;
 }

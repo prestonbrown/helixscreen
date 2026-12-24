@@ -11,9 +11,10 @@ namespace helix {
 enum class PrintStatusArrangement { SideBySide = 0, Stacked = 1 };
 
 /// Where the panel shows the filament system's lane tray, if anywhere: over
-/// the ultrawide info card in the info column, or as a strip under the
-/// stacked tiles' strip. The int values are what `ps_lane_tray` publishes.
-enum class PrintStatusLaneTray { None = 0, Column = 1, Strip = 2 };
+/// the ultrawide info card in the info column, as a strip under the stacked
+/// tiles' strip, or as bars at the end of that strip's filament and up-next
+/// lines (Lines). The int values are what `ps_lane_tray` publishes.
+enum class PrintStatusLaneTray { None = 0, Column = 1, Strip = 2, Lines = 3 };
 
 /// Column widths of the ultrawide arrangement, left to right: the square
 /// preview, the printer picture, the readouts (when shown), the info column,
@@ -44,21 +45,24 @@ struct PrintStatusTileLayout {
 /// `content_w` x `content_h` is the panel's content box, `gap` the token gap,
 /// `strip_row_h` / `strip_stacked_h` the strip heights the current tier's fonts need.
 /// Carve order: the strip comes off `content_h` first, then the tiles split
-/// the rest (236:196 stacked, halves side by side), then any extra comes out
-/// of the job tile alone. With `lane_tray`, stacked tiles give the lane tray
-/// strip, up to its natural height, what the job tile can spare above the
-/// height its checklist goes compact at, or above `job_content_h` (what the job
-/// tile shows now needs, the pre-print checklist in full) when that is more.
-/// The printer tile keeps the height it
-/// has without the tray: too little room shrinks the tray or shows none,
-/// never the picture. Side by side never shows the tray.
+/// the rest (236:196 stacked, the printer tile no taller than its picture can
+/// fill at that width; halves side by side), then any extra comes out
+/// of the job tile alone; the printer tile keeps the height it has without
+/// them. The picture area a preview wants is 16:9 at the full width, over
+/// `job_text_h` of text under it, and never less than the height the checklist
+/// goes compact at or `job_content_h` (what the job tile shows now needs, the
+/// pre-print checklist in full). With `lane_tray`, stacked tiles show the lane
+/// tray strip at its natural height where that stays whole, else the bars in
+/// the strip's lines, whose `lines_extra_h` (what they add to the strip) the job
+/// tile gives. Side by side shows neither.
 /// `tune_natural_h` is the inline Tune section's laid-out height (0 when not
-/// yet measured). After the lane tray, stacked tiles give it that height out
-/// of the job tile alone, down to the same floor; too little room shows none,
-/// leaving the Tune button. Side by side never shows it.
+/// yet measured). After the lane tray, stacked tiles show it only where the
+/// picture area stays whole, else the Tune button opens it. Side by side never
+/// shows it.
 [[nodiscard]] PrintStatusTileLayout decide_print_status_tile_layout(
     int32_t content_w, int32_t content_h, int32_t gap, int32_t strip_row_h, int32_t strip_stacked_h,
-    bool lane_tray = false, int32_t job_content_h = 0, int32_t tune_natural_h = 0);
+    bool lane_tray = false, int32_t job_content_h = 0, int32_t tune_natural_h = 0,
+    int32_t job_text_h = 0, int32_t lines_extra_h = 0);
 
 /// The ultrawide arrangement of a `content_w` x `content_h` box whose columns sit
 /// `gap` apart, left to right: the preview square at the full height, the

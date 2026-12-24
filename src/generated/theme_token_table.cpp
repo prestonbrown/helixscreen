@@ -1748,6 +1748,27 @@ const char k_token_names[] =
     "font_ps_hero_regular_large\0"
     "font_ps_hero_regular_xlarge\0"
     "font_ps_hero_regular_xxlarge\0"
+    "ps_strip_lanes_h_micro\0"
+    "ps_strip_lanes_h_tiny\0"
+    "ps_strip_lanes_h_small\0"
+    "ps_strip_lanes_h_medium\0"
+    "ps_strip_lanes_h_large\0"
+    "ps_strip_lanes_h_xlarge\0"
+    "ps_strip_lanes_h_xxlarge\0"
+    "ps_strip_lanes_line_micro\0"
+    "ps_strip_lanes_line_tiny\0"
+    "ps_strip_lanes_line_small\0"
+    "ps_strip_lanes_line_medium\0"
+    "ps_strip_lanes_line_large\0"
+    "ps_strip_lanes_line_xlarge\0"
+    "ps_strip_lanes_line_xxlarge\0"
+    "ps_strip_lanes_w_micro\0"
+    "ps_strip_lanes_w_tiny\0"
+    "ps_strip_lanes_w_small\0"
+    "ps_strip_lanes_w_medium\0"
+    "ps_strip_lanes_w_large\0"
+    "ps_strip_lanes_w_xlarge\0"
+    "ps_strip_lanes_w_xxlarge\0"
     "z_tune_indicator_w_micro\0"
     "z_tune_indicator_w_tiny\0"
     "z_tune_indicator_w_small\0"
@@ -3900,118 +3921,139 @@ const TokenEntry k_token_table[] = {
     {39702, 962, 2}, // string font_ps_hero_regular_large
     {39729, 975, 2}, // string font_ps_hero_regular_xlarge
     {39757, 988, 2}, // string font_ps_hero_regular_xxlarge
-    {39786, 4, 1}, // px z_tune_indicator_w_micro
-    {39811, 89, 1}, // px z_tune_indicator_w_tiny
-    {39835, 35, 1}, // px z_tune_indicator_w_small
-    {39860, 112, 1}, // px z_tune_indicator_w_medium
-    {39886, 78, 1}, // px z_tune_indicator_w_large
-    {39911, 436, 1}, // px z_tune_indicator_w_xlarge
-    {39937, 1811, 1}, // px z_tune_indicator_h_micro
-    {39962, 4, 1}, // px z_tune_indicator_h_tiny
-    {39986, 89, 1}, // px z_tune_indicator_h_small
-    {40011, 8, 1}, // px z_tune_indicator_h_medium
-    {40037, 100, 1}, // px z_tune_indicator_h_large
-    {40062, 1300, 1}, // px z_tune_indicator_h_xlarge
-    {40088, 86, 1}, // px z_tune_dir_col_w_micro
-    {40111, 23, 1}, // px z_tune_dir_col_w_tiny
-    {40133, 93, 1}, // px z_tune_dir_col_w_small
-    {40156, 706, 1}, // px z_tune_dir_col_w_medium
-    {40180, 32, 1}, // px z_tune_dir_col_w_large
-    {40203, 104, 1}, // px z_tune_dir_col_w_xlarge
-    {40227, 787, 1}, // px tune_pa_btn_w_micro
-    {40247, 549, 1}, // px tune_pa_btn_w_tiny
-    {40266, 155, 1}, // px tune_pa_btn_w_small
-    {40286, 383, 1}, // px tune_pa_btn_w_medium
-    {40307, 380, 1}, // px tune_pa_btn_w_large
-    {40327, 29, 1}, // px tune_pa_btn_w_xlarge
-    {40348, 4, 1}, // px pm_image_size_small
-    {40368, 8, 1}, // px pm_image_size_medium
-    {40389, 12, 1}, // px pm_image_size_large
-    {40409, 39, 1}, // px pm_identity_width_tiny
-    {40432, 801, 1}, // px pm_identity_width_small
-    {40456, 1814, 1}, // px pm_identity_width_medium
-    {40481, 1818, 1}, // px pm_identity_width_large
-    {40505, 4, 1}, // px pm_image_size_portrait
-    {40528, 108, 1}, // px bed_diagram_height_small
-    {40553, 8, 1}, // px bed_diagram_height_medium
-    {40579, 12, 1}, // px bed_diagram_height_large
-    {40604, 367, 1}, // px screw_indicator_width_small
-    {40632, 86, 1}, // px screw_indicator_width_medium
-    {40661, 93, 1}, // px screw_indicator_width_large
-    {40689, 152, 1}, // px screw_indicator_height_small
-    {40718, 352, 1}, // px screw_indicator_height_medium
-    {40748, 380, 1}, // px screw_indicator_height_large
-    {40777, 89, 1}, // px panel_button_width
-    {40796, 119, 1}, // px spool_assign_row_spool_micro
-    {40825, 122, 1}, // px spool_assign_row_spool_tiny
-    {40853, 332, 1}, // px spool_assign_row_spool_small
-    {40882, 149, 1}, // px spool_assign_row_spool_medium
-    {40912, 152, 1}, // px spool_assign_row_spool_large
-    {40941, 352, 1}, // px spool_tag_scanned_spool
-    {40965, 4, 1}, // px left_column_width
-    {40983, 62, 1}, // px step_indicator_small
-    {41004, 65, 1}, // px step_indicator_medium
-    {41026, 133, 1}, // px step_indicator_large
-    {41047, 43, 1}, // px step_connector_small
-    {41068, 43, 1}, // px step_connector_medium
-    {41090, 400, 1}, // px step_connector_large
-    {41111, 68, 1}, // px step_label_gap_small
-    {41132, 53, 1}, // px step_label_gap_medium
-    {41154, 143, 1}, // px step_label_gap_large
-    {41175, 53, 1}, // px step_row_gap_small
-    {41194, 47, 1}, // px step_row_gap_medium
-    {41214, 62, 1}, // px step_row_gap_large
-    {41233, 4, 1}, // px step_label_max_width_small
-    {41260, 4, 1}, // px step_label_max_width_medium
-    {41288, 4, 1}, // px step_label_max_width_large
-    {41315, 390, 1}, // px chamber_readout_h_micro
-    {41339, 390, 1}, // px chamber_readout_h_tiny
-    {41362, 65, 1}, // px chamber_readout_h_small
-    {41386, 346, 1}, // px chamber_readout_h_medium
-    {41411, 119, 1}, // px chamber_readout_h_large
-    {41435, 361, 1}, // px chamber_readout_h_xlarge
-    {41460, 393, 1}, // px chamber_readout_h_xxlarge
-    {41486, 78, 1}, // px theme_roles_w_micro
-    {41506, 112, 1}, // px theme_roles_w_tiny
-    {41525, 39, 1}, // px theme_roles_w_small
-    {41545, 78, 1}, // px theme_roles_w_medium
-    {41566, 1750, 1}, // px theme_roles_w_large
-    {41586, 108, 1}, // px timelapse_card_min_w_tiny
-    {41612, 89, 1}, // px timelapse_card_min_w_small
-    {41639, 35, 1}, // px timelapse_card_min_w_medium
-    {41667, 112, 1}, // px timelapse_card_min_w_large
-    {41694, 12, 1}, // px timelapse_card_min_w_xlarge
-    {41722, 168, 1}, // px timelapse_card_min_w_xxlarge
-    {41751, 1750, 1}, // px timelapse_card_max_w_small
-    {41778, 168, 1}, // px timelapse_card_max_w_medium
-    {41806, 945, 1}, // px timelapse_card_max_w_large
-    {41833, 74, 1}, // px timelapse_card_max_w_xlarge
-    {41861, 1793, 1}, // px timelapse_card_max_w_xxlarge
-    {41890, 4, 1}, // px timelapse_card_height_tiny
-    {41917, 108, 1}, // px timelapse_card_height_small
-    {41945, 1822, 1}, // px timelapse_card_height_medium
-    {41974, 112, 1}, // px timelapse_card_height_large
-    {42002, 436, 1}, // px timelapse_card_height_xlarge
-    {42031, 440, 1}, // px timelapse_card_height_xxlarge
-    {42061, 332, 1}, // px timelapse_badge_size_small
-    {42088, 149, 1}, // px timelapse_badge_size_medium
-    {42116, 20, 1}, // px timelapse_badge_size_large
-    {42143, 152, 1}, // px timelapse_badge_size_xlarge
-    {42171, 155, 1}, // px timelapse_badge_size_xxlarge
-    {42200, 53, 1}, // px btn_radius
-    {42211, 68, 1}, // px bar_h
-    {42217, 20, 1}, // px back_size
-    {42227, 642, 1}, // px back_pull
-    {42237, 122, 1}, // px language_flag_w
-    {42253, 133, 1}, // px language_flag_h
-    {42269, 68, 1}, // px zo_ctrl_gap
-    {42281, 155, 1}, // px zo_ctrl_h
-    {42291, 143, 1}, // px zo_ctrl_radius
-    {42306, 86, 1}, // px zo_head_box
-    {42318, 53, 1}, // px zo_step_gap
-    {42330, 155, 1}, // px zo_step_h
-    {42340, 53, 1}, // px zo_step_radius
-    {42355, 43, 1}, // px zo_step_border
+    {39786, 149, 1}, // px ps_strip_lanes_h_micro
+    {39809, 20, 1}, // px ps_strip_lanes_h_tiny
+    {39831, 20, 1}, // px ps_strip_lanes_h_small
+    {39854, 152, 1}, // px ps_strip_lanes_h_medium
+    {39878, 155, 1}, // px ps_strip_lanes_h_large
+    {39901, 86, 1}, // px ps_strip_lanes_h_xlarge
+    {39925, 433, 1}, // px ps_strip_lanes_h_xxlarge
+    {39950, 65, 1}, // px ps_strip_lanes_line_micro
+    {39976, 130, 1}, // px ps_strip_lanes_line_tiny
+    {40001, 130, 1}, // px ps_strip_lanes_line_small
+    {40027, 133, 1}, // px ps_strip_lanes_line_medium
+    {40054, 116, 1}, // px ps_strip_lanes_line_large
+    {40080, 349, 1}, // px ps_strip_lanes_line_xlarge
+    {40107, 549, 1}, // px ps_strip_lanes_line_xxlarge
+    {40135, 86, 1}, // px ps_strip_lanes_w_micro
+    {40158, 23, 1}, // px ps_strip_lanes_w_tiny
+    {40180, 26, 1}, // px ps_strip_lanes_w_small
+    {40203, 104, 1}, // px ps_strip_lanes_w_medium
+    {40227, 4, 1}, // px ps_strip_lanes_w_large
+    {40250, 8, 1}, // px ps_strip_lanes_w_xlarge
+    {40274, 16, 1}, // px ps_strip_lanes_w_xxlarge
+    {40299, 4, 1}, // px z_tune_indicator_w_micro
+    {40324, 89, 1}, // px z_tune_indicator_w_tiny
+    {40348, 35, 1}, // px z_tune_indicator_w_small
+    {40373, 112, 1}, // px z_tune_indicator_w_medium
+    {40399, 78, 1}, // px z_tune_indicator_w_large
+    {40424, 436, 1}, // px z_tune_indicator_w_xlarge
+    {40450, 1811, 1}, // px z_tune_indicator_h_micro
+    {40475, 4, 1}, // px z_tune_indicator_h_tiny
+    {40499, 89, 1}, // px z_tune_indicator_h_small
+    {40524, 8, 1}, // px z_tune_indicator_h_medium
+    {40550, 100, 1}, // px z_tune_indicator_h_large
+    {40575, 1300, 1}, // px z_tune_indicator_h_xlarge
+    {40601, 86, 1}, // px z_tune_dir_col_w_micro
+    {40624, 23, 1}, // px z_tune_dir_col_w_tiny
+    {40646, 93, 1}, // px z_tune_dir_col_w_small
+    {40669, 706, 1}, // px z_tune_dir_col_w_medium
+    {40693, 32, 1}, // px z_tune_dir_col_w_large
+    {40716, 104, 1}, // px z_tune_dir_col_w_xlarge
+    {40740, 787, 1}, // px tune_pa_btn_w_micro
+    {40760, 549, 1}, // px tune_pa_btn_w_tiny
+    {40779, 155, 1}, // px tune_pa_btn_w_small
+    {40799, 383, 1}, // px tune_pa_btn_w_medium
+    {40820, 380, 1}, // px tune_pa_btn_w_large
+    {40840, 29, 1}, // px tune_pa_btn_w_xlarge
+    {40861, 4, 1}, // px pm_image_size_small
+    {40881, 8, 1}, // px pm_image_size_medium
+    {40902, 12, 1}, // px pm_image_size_large
+    {40922, 39, 1}, // px pm_identity_width_tiny
+    {40945, 801, 1}, // px pm_identity_width_small
+    {40969, 1814, 1}, // px pm_identity_width_medium
+    {40994, 1818, 1}, // px pm_identity_width_large
+    {41018, 4, 1}, // px pm_image_size_portrait
+    {41041, 108, 1}, // px bed_diagram_height_small
+    {41066, 8, 1}, // px bed_diagram_height_medium
+    {41092, 12, 1}, // px bed_diagram_height_large
+    {41117, 367, 1}, // px screw_indicator_width_small
+    {41145, 86, 1}, // px screw_indicator_width_medium
+    {41174, 93, 1}, // px screw_indicator_width_large
+    {41202, 152, 1}, // px screw_indicator_height_small
+    {41231, 352, 1}, // px screw_indicator_height_medium
+    {41261, 380, 1}, // px screw_indicator_height_large
+    {41290, 89, 1}, // px panel_button_width
+    {41309, 119, 1}, // px spool_assign_row_spool_micro
+    {41338, 122, 1}, // px spool_assign_row_spool_tiny
+    {41366, 332, 1}, // px spool_assign_row_spool_small
+    {41395, 149, 1}, // px spool_assign_row_spool_medium
+    {41425, 152, 1}, // px spool_assign_row_spool_large
+    {41454, 352, 1}, // px spool_tag_scanned_spool
+    {41478, 4, 1}, // px left_column_width
+    {41496, 62, 1}, // px step_indicator_small
+    {41517, 65, 1}, // px step_indicator_medium
+    {41539, 133, 1}, // px step_indicator_large
+    {41560, 43, 1}, // px step_connector_small
+    {41581, 43, 1}, // px step_connector_medium
+    {41603, 400, 1}, // px step_connector_large
+    {41624, 68, 1}, // px step_label_gap_small
+    {41645, 53, 1}, // px step_label_gap_medium
+    {41667, 143, 1}, // px step_label_gap_large
+    {41688, 53, 1}, // px step_row_gap_small
+    {41707, 47, 1}, // px step_row_gap_medium
+    {41727, 62, 1}, // px step_row_gap_large
+    {41746, 4, 1}, // px step_label_max_width_small
+    {41773, 4, 1}, // px step_label_max_width_medium
+    {41801, 4, 1}, // px step_label_max_width_large
+    {41828, 390, 1}, // px chamber_readout_h_micro
+    {41852, 390, 1}, // px chamber_readout_h_tiny
+    {41875, 65, 1}, // px chamber_readout_h_small
+    {41899, 346, 1}, // px chamber_readout_h_medium
+    {41924, 119, 1}, // px chamber_readout_h_large
+    {41948, 361, 1}, // px chamber_readout_h_xlarge
+    {41973, 393, 1}, // px chamber_readout_h_xxlarge
+    {41999, 78, 1}, // px theme_roles_w_micro
+    {42019, 112, 1}, // px theme_roles_w_tiny
+    {42038, 39, 1}, // px theme_roles_w_small
+    {42058, 78, 1}, // px theme_roles_w_medium
+    {42079, 1750, 1}, // px theme_roles_w_large
+    {42099, 108, 1}, // px timelapse_card_min_w_tiny
+    {42125, 89, 1}, // px timelapse_card_min_w_small
+    {42152, 35, 1}, // px timelapse_card_min_w_medium
+    {42180, 112, 1}, // px timelapse_card_min_w_large
+    {42207, 12, 1}, // px timelapse_card_min_w_xlarge
+    {42235, 168, 1}, // px timelapse_card_min_w_xxlarge
+    {42264, 1750, 1}, // px timelapse_card_max_w_small
+    {42291, 168, 1}, // px timelapse_card_max_w_medium
+    {42319, 945, 1}, // px timelapse_card_max_w_large
+    {42346, 74, 1}, // px timelapse_card_max_w_xlarge
+    {42374, 1793, 1}, // px timelapse_card_max_w_xxlarge
+    {42403, 4, 1}, // px timelapse_card_height_tiny
+    {42430, 108, 1}, // px timelapse_card_height_small
+    {42458, 1822, 1}, // px timelapse_card_height_medium
+    {42487, 112, 1}, // px timelapse_card_height_large
+    {42515, 436, 1}, // px timelapse_card_height_xlarge
+    {42544, 440, 1}, // px timelapse_card_height_xxlarge
+    {42574, 332, 1}, // px timelapse_badge_size_small
+    {42601, 149, 1}, // px timelapse_badge_size_medium
+    {42629, 20, 1}, // px timelapse_badge_size_large
+    {42656, 152, 1}, // px timelapse_badge_size_xlarge
+    {42684, 155, 1}, // px timelapse_badge_size_xxlarge
+    {42713, 53, 1}, // px btn_radius
+    {42724, 68, 1}, // px bar_h
+    {42730, 20, 1}, // px back_size
+    {42740, 642, 1}, // px back_pull
+    {42750, 122, 1}, // px language_flag_w
+    {42766, 133, 1}, // px language_flag_h
+    {42782, 68, 1}, // px zo_ctrl_gap
+    {42794, 155, 1}, // px zo_ctrl_h
+    {42804, 143, 1}, // px zo_ctrl_radius
+    {42819, 86, 1}, // px zo_head_box
+    {42831, 53, 1}, // px zo_step_gap
+    {42843, 155, 1}, // px zo_step_h
+    {42853, 53, 1}, // px zo_step_radius
+    {42868, 43, 1}, // px zo_step_border
 };
 
 const size_t k_token_table_count = sizeof(k_token_table) / sizeof(k_token_table[0]);

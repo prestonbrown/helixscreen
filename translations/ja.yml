@@ -4978,6 +4978,7 @@ translations:
   Rotate: 回転
   Rotating tips for using your printer: プリンターの使い方のヒントを順に表示
   Rotation: 回転
+  Rotation and flip for %s: '%s の回転と反転'
   Rotation distance: '回転距離'
   'Rotation: %d° - %ds remaining (or wait to retry)': '回転: %d° - %ds残り (待つと再試行)'
   Round lines with gaps; peels off: 丸い線にすき間、はがれる

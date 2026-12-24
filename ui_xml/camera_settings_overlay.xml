@@ -73,6 +73,12 @@
           <bind_style_prop prop="min_height" subject="cam_source_list_min"/>
           <bind_style_prop prop="max_height" subject="cam_source_list_max"/>
         </lv_obj>
+        <!-- Rotation and flips are the shown camera's, on every view of it. -->
+        <text_small name="cam_view_for"
+                    width="100%" bind_text="cam_view_for" long_mode="wrap" style_text_color="#text_muted"
+                    style_pad_top="#space_xs">
+          <bind_flag_if_eq subject="cam_view_for_shown" flag="hidden" ref_value="0"/>
+        </text_small>
         <lv_obj name="cam_rotation_part"
                 width="100%" height="content" style_pad_hor="0" style_pad_top="#space_xs" style_pad_bottom="0"
                 style_pad_gap="#space_xs" style_bg_opa="0" style_border_width="0" flex_flow="column" scrollable="false">

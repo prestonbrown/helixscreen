@@ -4913,6 +4913,7 @@ translations:
   "Rotate": "Döndür"
   "Rotating tips for using your printer": "Yazıcınızı kullanmaya yönelik dönüşümlü ipuçları"
   "Rotation": "Döndürme"
+  Rotation and flip for %s: '%s için döndürme ve çevirme'
   Rotation distance: 'Dönüş mesafesi'
   "Rotation: %d° - %ds remaining (or wait to retry)": "Dönüş: %d° - %ds kaldı (veya yeniden denemeyi bekleyin)"
   "Round {}": "Tur {}"
