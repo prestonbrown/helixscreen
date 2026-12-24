@@ -90,10 +90,6 @@ void store_table(const std::map<FilamentKey, FilamentTemperatures>& table, uint6
 
 } // namespace
 
-bool firmware_publishes_filament_temperatures(const PrinterDiscovery& hw) {
-    return match(hw) != nullptr;
-}
-
 std::string filament_temperature_root(const PrinterDiscovery& hw) {
     const Provider* p = match(hw);
     return p ? std::string(p->root) : std::string();
