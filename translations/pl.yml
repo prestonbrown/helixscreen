@@ -1063,6 +1063,7 @@ translations:
   Change LED color based on printer state: Zmieniaj kolor LED zależnie od stanu drukarki
   Change PIN: Zmień PIN
   Change Printer Host: Zmień host drukarki
+  Change Spool: Zmień szpulę
   Change Tool: Zmień narzędzie
   Change Tool While Paused: Zmień narzędzie podczas pauzy
   Change distance: 'Zmień odległość'
@@ -1077,6 +1078,7 @@ translations:
   Changed for now, but the choice could not be saved and may not last: 'Na razie zmieniono, ale nie udało się zapisać wyboru i może się nie utrzymać'
   Changes apply immediately. Adjust during print for tuning.: Zmiany działają od razu. Dostrajaj w trakcie druku.
   Changes are temporary and reset on printer reboot: Zmiany są tymczasowe i znikają po restarcie drukarki
+  Changes not saved: 'Zmiany niezapisane'
   Changes printer.cfg and restarts Klipper first: Najpierw zmienia printer.cfg i restartuje Klippera
   Changing filament: Zmiana filamentu
   Check AFC configuration: Sprawdź konfigurację AFC
@@ -3962,7 +3964,6 @@ translations:
   Not Enough Filament: Za mało filamentu
   Not Enough Memory: Za mało pamięci
   Not Initialized: Niezainicjalizowano
-  Not Listed? Add New Spool: Nie ma na liście? Dodaj nową szpulę
   Not Now: Nie teraz
   Not Supported: Nieobsługiwane
   Not a tool: 'Nie narzędzie'
@@ -4001,6 +4002,14 @@ translations:
   Not removed: Nie usunięto
   Not run: Nie uruchomiono
   'Choose a material to save this.': 'Wybierz materiał, aby to zapisać.'
+  'Choose a filament to save this.': 'Wybierz filament, aby to zapisać.'
+  'Choose a color to save this.': 'Wybierz kolor, aby to zapisać.'
+  'Your changes to {} won''t be saved.': 'Zmiany w {} nie zostaną zapisane.'
+  'Your changes won''t be saved.': 'Zmiany nie zostaną zapisane.'
+  'Not loaded': 'Nie załadowano'
+  '{}: changes not saved': '{}: zmiany nie zostały zapisane'
+  '{} now holds {}; your changes to {} were not saved.': '{} zawiera teraz {}; zmiany w {} nie zostały zapisane.'
+  Not saved until you tap Save: 'Nie zostanie zapisane, dopóki nie dotkniesz Zapisz'
   'Not saved: no material was chosen.': 'Nie zapisano: nie wybrano materiału.'
   Not saved: Nie zapisano
   'Not saved: a different spool is here now.': 'Nie zapisano: jest tu teraz inna szpula.'
@@ -4528,6 +4537,7 @@ translations:
   Print issue detected: Wykryto problem z drukiem
   Print it again: Drukuj ponownie
   Print jobs waiting to run: Zadania druku czekające w kolejce
+  Print label: 'Drukuj etykietę'
   Print paused: Druk wstrzymany
   Print photos: Zdjęcia wydruków
   'Print preparation failed: {}': 'Przygotowanie druku nieudane: {}'
@@ -5183,6 +5193,8 @@ translations:
   Save for {}: Zapisz dla {}
   Save keeps the values this pass ran. Try again runs the marked changes.: 'Zapisz zachowuje wartości tego przebiegu. Spróbuj ponownie użyje zaznaczonych zmian.'
   Save offsets?: Zapisać offsety?
+  Save or discard your changes before scanning a spool: 'Zapisz lub odrzuć zmiany przed zeskanowaniem szpuli'
+  Save or discard your changes first: 'Najpierw zapisz lub odrzuć zmiany'
   Save skew: Zapisz przekos
   'Save the Z-offset after the print: saving restarts Klipper.': 'Zapisz offset Z po wydruku: zapis restartuje Klippera.'
   Save the changes to this spool?: Zapisać zmiany tej szpuli?
@@ -5298,6 +5310,7 @@ translations:
   Scroll Buttons: Przyciski przewijania
   Scroll Engage Distance: Dystans aktywacji przewijania
   Scroll Guard: Ochrona przewijania
+  Search brand or product...: Szukaj marki lub produktu...
   Search filename...: Szukaj pliku...
   Search printers...: Szukaj drukarek...
   Search spools...: Szukaj szpul...
@@ -5617,7 +5630,7 @@ translations:
   Spoolman Details: Szczegóły Spoolman
   Spoolman Not Available: Spoolman niedostępny
   Spoolman Server: Serwer Spoolman
-  Spoolman already has "{}" from this brand in a close color. Use it for lane {}, or add a new filament?: Spoolman ma już „{}” tego producenta w zbliżonym kolorze. Użyć go dla toru {} czy dodać nowy filament?
+  Spoolman already has "{}" from this brand in a close color. Use it for {}, or add a new filament?: Spoolman ma już „{}” tego producenta w zbliżonym kolorze. Użyć go dla {} czy dodać nowy filament?
   Spoolman connected!: Połączono ze Spoolman!
   'Spoolman filament: {} applies': 'Filament Spoolman: obowiązuje {}'
   Spoolman found! Configuring...: Znaleziono Spoolman! Konfiguracja...
@@ -6192,7 +6205,7 @@ translations:
   The hub is clear. {} can load now.: 'Hub jest wolny. {} może teraz ładować.'
   'The label didn''t print: {}': 'Etykieta się nie wydrukowała: {}'
   The lane did not reach the toolhead: 'Tor nie dotarł do głowicy'
-  The lane forgets this spool. The filament itself stays where it is.: Tor zapomina tę szpulę. Sam filament zostaje na miejscu.
+  The lane forgets this spool. Nothing is unloaded.: 'Tor zapomina tę szpulę. Nic nie zostaje rozładowane.'
   The lane is empty and ready for a new spool.: 'Tor jest pusty i gotowy na nową szpulę.'
   The lane is loaded. Resume the print?: 'Tor jest załadowany. Wznowić wydruk?'
   The lane settings weren't changed, and the spool wasn't saved. Change the spool again to save it.: 'Ustawienia toru nie zostały zmienione, a szpula nie została zapisana. Zmień szpulę ponownie, aby ją zapisać.'
@@ -6717,6 +6730,7 @@ translations:
   This skew is saved. Prints run with it.: Ten przekos jest zapisany. Wydruki go używają.
   This skew is too large to be real. Measure the ring again.: Ten przekos jest zbyt duży, by był prawdziwy. Zmierz pierścień ponownie.
   This slot feeds no tool: Ten slot nie zasila żadnego narzędzia
+  This spool is no longer here. Discard, put it back, then edit it.: 'Tej szpuli już tu nie ma. Odrzuć, włóż ją z powrotem, a potem edytuj.'
   This spool ran out, so the CFS cannot pull the leftover filament back.: Ta szpula się skończyła, więc CFS nie może cofnąć pozostałego filamentu.
   This spool's details haven't loaded from Spoolman yet. Try Save again.: Dane tej szpuli nie wczytały się jeszcze ze Spoolman. Spróbuj Zapisz ponownie.
   This spool's details haven't loaded from Spoolman yet. Try again.: 'Szczegóły tej szpuli nie zostały jeszcze wczytane ze Spoolman. Spróbuj ponownie.'
@@ -6913,7 +6927,6 @@ translations:
   Towers print at max_accel. Set it to the highest you print with.: Wieże drukują się przy max_accel. Ustaw go na najwyższą wartość, z jaką drukujesz.
   Trace: Śledzenie
   Trigger: Wyzwalacz
-  Track this spool's weight there: Śledź tam wagę tej szpuli
   Trailing: Na końcu
   Translucent: Półprzezroczysty
   Tried ports {} and {}.: Próbowano portów {} i {}.
@@ -7970,6 +7983,7 @@ translations:
   The plugin didn't say why.: Wtyczka nie podała przyczyny.
   '• Below 100%: the extruder pulls less than the gear feeds.': '• Poniżej 100%: ekstruder ciągnie mniej, niż podaje koło.'
   • It never means the nozzle over-extrudes.: '• Nigdy nie oznacza nadmiernej ekstruzji dyszy.'
+  · changed: '· zmienione'
   ±{:.2f} mm. Too small to tell from the measuring error.: ±{:.2f} mm. Za mało, by odróżnić od błędu pomiaru.
   '• Amber: the reading disagrees with where the filament should be.': '• Bursztynowy: odczyt nie zgadza się z oczekiwanym położeniem filamentu.'
   '• Disabled: ignored until switched back on, and the firmware remembers it.': '• Wyłączony: ignorowany do ponownego włączenia, a firmware to zapamiętuje.'

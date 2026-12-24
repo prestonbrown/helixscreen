@@ -104,6 +104,19 @@ lv_obj_t* resolve_path(const std::string& path, lv_obj_t* base = nullptr,
                        std::vector<lv_obj_t*>* ambiguous = nullptr);
 
 /**
+ * @brief Widgets whose path ends in every segment of the relative locator @p path.
+ *
+ * Searches under @p base, or the active screen and top layer when null. A segment
+ * is a name, a "name[k]" ordinal or a child index. On-screen widgets are
+ * preferred; hidden ones are returned only when no visible widget fits.
+ */
+std::vector<lv_obj_t*> find_by_path_suffix(const std::string& path, lv_obj_t* base = nullptr);
+
+/// Widgets matching only the last segment of @p path: the candidates to offer when
+/// the whole locator matched nothing.
+std::vector<lv_obj_t*> find_by_last_segment(const std::string& path, lv_obj_t* base = nullptr);
+
+/**
  * @brief A widget carrying a value the user manipulates directly.
  *
  * As opposed to a container that merely happens to be clickable. Composite
@@ -268,5 +281,16 @@ search_widgets(lv_obj_t* scope, const std::function<bool(const char* name)>& pre
  * @return nullptr when neither root has a qualifying child.
  */
 [[nodiscard]] lv_obj_t* topmost_layer_root();
+
+/**
+ * @brief Every label a user can read on the current screen, in reading order.
+ *
+ * Covers the active screen and the top layer, or only @p within when given (an open
+ * dialog, whose backdrop covers the rest). A label is left out when it has no text,
+ * sits in a hidden subtree, or is clipped out of view (see view_clipper()), so a row
+ * scrolled off a list does not appear. A row is the topmost remaining label and the
+ * labels whose vertical middle falls inside it; rows run top to bottom, left to right.
+ */
+[[nodiscard]] std::vector<lv_obj_t*> visible_labels_in_reading_order(lv_obj_t* within = nullptr);
 
 } // namespace helix

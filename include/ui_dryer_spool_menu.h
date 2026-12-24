@@ -98,8 +98,7 @@ class DryerSpoolPlaces {
     /// The spool editor's target for place @p place, named @p place_label: it reads and
     /// sets the place, and its Undo puts back what the place held before, a lane link
     /// included.
-    [[nodiscard]] AmsEditOverlay::SpoolTarget editor_target(int place,
-                                                            const std::string& place_label);
+    [[nodiscard]] SpoolPlace editor_target(int place, const std::string& place_label);
 
     /// Set what place @p place holds, redraw, and save the dryer's places.
     void set_place(int place, standalone_dryer::SpoolPosition position);

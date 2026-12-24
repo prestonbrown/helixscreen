@@ -1073,6 +1073,7 @@
   <translation tag="Change LED color based on printer state" pl="Zmieniaj kolor LED zależnie od stanu drukarki"/>
   <translation tag="Change PIN" pl="Zmień PIN"/>
   <translation tag="Change Printer Host" pl="Zmień host drukarki"/>
+  <translation tag="Change Spool" pl="Zmień szpulę"/>
   <translation tag="Change Tool" pl="Zmień narzędzie"/>
   <translation tag="Change Tool While Paused" pl="Zmień narzędzie podczas pauzy"/>
   <translation tag="Change distance" pl="Zmień odległość"/>
@@ -1086,6 +1087,7 @@
   <translation tag="Changed for now, but the choice could not be saved and may not last" pl="Na razie zmieniono, ale nie udało się zapisać wyboru i może się nie utrzymać"/>
   <translation tag="Changes apply immediately. Adjust during print for tuning." pl="Zmiany działają od razu. Dostrajaj w trakcie druku."/>
   <translation tag="Changes are temporary and reset on printer reboot" pl="Zmiany są tymczasowe i znikają po restarcie drukarki"/>
+  <translation tag="Changes not saved" pl="Zmiany niezapisane"/>
   <translation tag="Changes printer.cfg and restarts Klipper first" pl="Najpierw zmienia printer.cfg i restartuje Klippera"/>
   <translation tag="Changing filament" pl="Zmiana filamentu"/>
   <translation tag="Check AFC configuration" pl="Sprawdź konfigurację AFC"/>
@@ -1191,7 +1193,9 @@
   <translation tag="Choose Layer" pl="Wybierz warstwę"/>
   <translation tag="Choose Model" pl="Wybierz model"/>
   <translation tag="Choose a Different Spool" pl="Wybierz inną szpulę"/>
+  <translation tag="Choose a color to save this." pl="Wybierz kolor, aby to zapisać."/>
   <translation tag="Choose a discovered printer" pl="Wybierz wykrytą drukarkę"/>
+  <translation tag="Choose a filament to save this." pl="Wybierz filament, aby to zapisać."/>
   <translation tag="Choose a lane" pl="Wybierz tor"/>
   <translation tag="Choose a material to save this." pl="Wybierz materiał, aby to zapisać."/>
   <translation tag="Choose an existing filament, or tap + New to create one." pl="Wybierz istniejący filament albo dotknij + Nowy, aby utworzyć nowy."/>
@@ -3813,7 +3817,6 @@
   <translation tag="Not Enough Filament" pl="Za mało filamentu"/>
   <translation tag="Not Enough Memory" pl="Za mało pamięci"/>
   <translation tag="Not Initialized" pl="Niezainicjalizowano"/>
-  <translation tag="Not Listed? Add New Spool" pl="Nie ma na liście? Dodaj nową szpulę"/>
   <translation tag="Not Now" pl="Nie teraz"/>
   <translation tag="Not Supported" pl="Nieobsługiwane"/>
   <translation tag="Not a tool" pl="Nie narzędzie"/>
@@ -3844,12 +3847,14 @@
   <translation tag="Not found" pl="Nie znaleziono"/>
   <translation tag="Not in use yet. Klipper holds it until a save or a restart." pl="Jeszcze nieużywana. Klipper trzyma ją do zapisu lub restartu."/>
   <translation tag="Not in your spools? Set it up" pl="Nie ma wśród szpul? Skonfiguruj ją"/>
+  <translation tag="Not loaded" pl="Nie załadowano"/>
   <translation tag="Not loaded by its feeder" pl="Nie załadowane przez swój podajnik"/>
   <translation tag="Not measured" pl="Niezmierzone"/>
   <translation tag="Not now" pl="Nie teraz"/>
   <translation tag="Not removed" pl="Nie usunięto"/>
   <translation tag="Not run" pl="Nie uruchomiono"/>
   <translation tag="Not saved" pl="Nie zapisano"/>
+  <translation tag="Not saved until you tap Save" pl="Nie zostanie zapisane, dopóki nie dotkniesz Zapisz"/>
   <translation tag="Not saved: a different spool is here now." pl="Nie zapisano: jest tu teraz inna szpula."/>
   <translation tag="Not saved: no material was chosen." pl="Nie zapisano: nie wybrano materiału."/>
   <translation tag="Not saved: the printer changed." pl="Nie zapisano: zmieniono drukarkę."/>
@@ -4370,6 +4375,7 @@
   <translation tag="Print issue detected" pl="Wykryto problem z drukiem"/>
   <translation tag="Print it again" pl="Drukuj ponownie"/>
   <translation tag="Print jobs waiting to run" pl="Zadania druku czekające w kolejce"/>
+  <translation tag="Print label" pl="Drukuj etykietę"/>
   <translation tag="Print paused" pl="Druk wstrzymany"/>
   <translation tag="Print photos" pl="Zdjęcia wydruków"/>
   <translation tag="Print preparation failed: {}" pl="Przygotowanie druku nieudane: {}"/>
@@ -5018,6 +5024,8 @@
   <translation tag="Save for {}" pl="Zapisz dla {}"/>
   <translation tag="Save keeps the values this pass ran. Try again runs the marked changes." pl="Zapisz zachowuje wartości tego przebiegu. Spróbuj ponownie użyje zaznaczonych zmian."/>
   <translation tag="Save offsets?" pl="Zapisać offsety?"/>
+  <translation tag="Save or discard your changes before scanning a spool" pl="Zapisz lub odrzuć zmiany przed zeskanowaniem szpuli"/>
+  <translation tag="Save or discard your changes first" pl="Najpierw zapisz lub odrzuć zmiany"/>
   <translation tag="Save skew" pl="Zapisz przekos"/>
   <translation tag="Save the Z-offset after the print: saving restarts Klipper." pl="Zapisz offset Z po wydruku: zapis restartuje Klippera."/>
   <translation tag="Save the changes to this spool?" pl="Zapisać zmiany tej szpuli?"/>
@@ -5131,6 +5139,7 @@
   <translation tag="Scroll Buttons" pl="Przyciski przewijania"/>
   <translation tag="Scroll Engage Distance" pl="Dystans aktywacji przewijania"/>
   <translation tag="Scroll Guard" pl="Ochrona przewijania"/>
+  <translation tag="Search brand or product..." pl="Szukaj marki lub produktu..."/>
   <translation tag="Search filename..." pl="Szukaj pliku..."/>
   <translation tag="Search printers..." pl="Szukaj drukarek..."/>
   <translation tag="Search spools..." pl="Szukaj szpul..."/>
@@ -5451,7 +5460,7 @@
   <translation tag="Spoolman Details" pl="Szczegóły Spoolman"/>
   <translation tag="Spoolman Not Available" pl="Spoolman niedostępny"/>
   <translation tag="Spoolman Server" pl="Serwer Spoolman"/>
-  <translation tag="Spoolman already has &quot;{}&quot; from this brand in a close color. Use it for lane {}, or add a new filament?" pl="Spoolman ma już „{}” tego producenta w zbliżonym kolorze. Użyć go dla toru {} czy dodać nowy filament?"/>
+  <translation tag="Spoolman already has &quot;{}&quot; from this brand in a close color. Use it for {}, or add a new filament?" pl="Spoolman ma już „{}” tego producenta w zbliżonym kolorze. Użyć go dla {} czy dodać nowy filament?"/>
   <translation tag="Spoolman connected!" pl="Połączono ze Spoolman!"/>
   <translation tag="Spoolman filament: {} applies" pl="Filament Spoolman: obowiązuje {}"/>
   <translation tag="Spoolman found! Configuring..." pl="Znaleziono Spoolman! Konfiguracja..."/>
@@ -6004,7 +6013,7 @@
   <translation tag="The hub is clear. {} can load now." pl="Hub jest wolny. {} może teraz ładować."/>
   <translation tag="The label didn&apos;t print: {}" pl="Etykieta się nie wydrukowała: {}"/>
   <translation tag="The lane did not reach the toolhead" pl="Tor nie dotarł do głowicy"/>
-  <translation tag="The lane forgets this spool. The filament itself stays where it is." pl="Tor zapomina tę szpulę. Sam filament zostaje na miejscu."/>
+  <translation tag="The lane forgets this spool. Nothing is unloaded." pl="Tor zapomina tę szpulę. Nic nie zostaje rozładowane."/>
   <translation tag="The lane is empty and ready for a new spool." pl="Tor jest pusty i gotowy na nową szpulę."/>
   <translation tag="The lane is loaded. Resume the print?" pl="Tor jest załadowany. Wznowić wydruk?"/>
   <translation tag="The lane settings weren&apos;t changed, and the spool wasn&apos;t saved. Change the spool again to save it." pl="Ustawienia toru nie zostały zmienione, a szpula nie została zapisana. Zmień szpulę ponownie, aby ją zapisać."/>
@@ -6466,6 +6475,7 @@
   <translation tag="This skew is saved. Prints run with it." pl="Ten przekos jest zapisany. Wydruki go używają."/>
   <translation tag="This skew is too large to be real. Measure the ring again." pl="Ten przekos jest zbyt duży, by był prawdziwy. Zmierz pierścień ponownie."/>
   <translation tag="This slot feeds no tool" pl="Ten slot nie zasila żadnego narzędzia"/>
+  <translation tag="This spool is no longer here. Discard, put it back, then edit it." pl="Tej szpuli już tu nie ma. Odrzuć, włóż ją z powrotem, a potem edytuj."/>
   <translation tag="This spool ran out, so the CFS cannot pull the leftover filament back." pl="Ta szpula się skończyła, więc CFS nie może cofnąć pozostałego filamentu."/>
   <translation tag="This spool&apos;s details haven&apos;t loaded from Spoolman yet. Try Save again." pl="Dane tej szpuli nie wczytały się jeszcze ze Spoolman. Spróbuj Zapisz ponownie."/>
   <translation tag="This spool&apos;s details haven&apos;t loaded from Spoolman yet. Try again." pl="Szczegóły tej szpuli nie zostały jeszcze wczytane ze Spoolman. Spróbuj ponownie."/>
@@ -6651,7 +6661,6 @@
   <translation tag="Towers print at max_accel, {:.0f} mm/s². Set it to the highest you print with." pl="Wieże drukują się przy max_accel, {:.0f} mm/s². Ustaw go na najwyższą wartość, z jaką drukujesz."/>
   <translation tag="Towers print at max_accel. Set it to the highest you print with." pl="Wieże drukują się przy max_accel. Ustaw go na najwyższą wartość, z jaką drukujesz."/>
   <translation tag="Trace" pl="Śledzenie"/>
-  <translation tag="Track this spool&apos;s weight there" pl="Śledź tam wagę tej szpuli"/>
   <translation tag="Trailing" pl="Na końcu"/>
   <translation tag="Translucent" pl="Półprzezroczysty"/>
   <translation tag="Tried ports {} and {}." pl="Próbowano portów {} i {}."/>
@@ -7131,6 +7140,8 @@
   <translation tag="You: about {} min at the start, then it runs on its own" pl="Ty: około {} min na początku, potem działa samo"/>
   <translation tag="Your PID values are kept. You can switch back here any time." pl="Twoje wartości PID zostają zachowane. Możesz tu wrócić w każdej chwili."/>
   <translation tag="Your arrangement on this page is replaced. Widget settings stay." pl="Twój układ tej strony zostanie zastąpiony. Ustawienia widżetów pozostaną."/>
+  <translation tag="Your changes to {} won&apos;t be saved." pl="Zmiany w {} nie zostaną zapisane."/>
+  <translation tag="Your changes won&apos;t be saved." pl="Zmiany nie zostaną zapisane."/>
   <translation tag="Your completed prints will appear here" pl="Tu pojawią się zakończone wydruki"/>
   <translation tag="Your config could not be put back: {}" pl="Nie udało się przywrócić Twojej konfiguracji: {}"/>
   <translation tag="Your filament system" pl="Twój system filamentu"/>
@@ -7639,6 +7650,7 @@
   <translation tag="{} new items_many" pl="{} nowych elementów"/>
   <translation tag="{} new items_one" pl="{} nowy element"/>
   <translation tag="{} new plugins available. Enable them in Settings &gt; Plugins." pl="Nowe wtyczki dostępne: {}. Włącz je w Ustawienia &gt; Wtyczki."/>
+  <translation tag="{} now holds {}; your changes to {} were not saved." pl="{} zawiera teraz {}; zmiany w {} nie zostały zapisane."/>
   <translation tag="{} nozzle" pl="Dysza {}"/>
   <translation tag="{} nozzle sensor fault" pl="Usterka czujnika dyszy {}"/>
   <translation tag="{} of {} points" pl="{} z {} punktów"/>
@@ -7720,6 +7732,7 @@
   <translation tag="{}. Your config was put back, but the restart did not go through. Restart Klipper from the printer." pl="{}. Twoja konfiguracja została przywrócona, ale ponowne uruchomienie się nie powiodło. Uruchom Klippera ponownie z drukarki."/>
   <translation tag="{}. Your config was put back." pl="{}. Twoja konfiguracja została przywrócona."/>
   <translation tag="{}/{} · needs you" pl="{}/{} · wymaga twojej uwagi"/>
+  <translation tag="{}: changes not saved" pl="{}: zmiany nie zostały zapisane"/>
   <translation tag="{}: new, {}" pl="{}: nowe, {}"/>
   <translation tag="{}: the second change was not saved" pl="{}: druga zmiana nie została zapisana"/>
   <translation tag="{}: the tag names Spoolman spool #{}, which doesn&apos;t exist" pl="{}: tag wskazuje szpulę Spoolman #{}, która nie istnieje"/>
@@ -7730,6 +7743,7 @@
   <translation tag="{}×{} points · saved as &quot;{}&quot;" pl="{}×{} punktów · zapisano jako „{}”"/>
   <translation tag="~{:.1f} Hz / turn" pl="~{:.1f} Hz / obrót"/>
   <translation tag="±{:.2f} mm. Too small to tell from the measuring error." pl="±{:.2f} mm. Za mało, by odróżnić od błędu pomiaru."/>
+  <translation tag="· changed" pl="· zmienione"/>
   <translation tag="• Amber: the reading disagrees with where the filament should be." pl="• Bursztynowy: odczyt nie zgadza się z oczekiwanym położeniem filamentu."/>
   <translation tag="• Below 100%: the extruder pulls less than the gear feeds." pl="• Poniżej 100%: ekstruder ciągnie mniej, niż podaje koło."/>
   <translation tag="• Disabled: ignored until switched back on, and the firmware remembers it." pl="• Wyłączony: ignorowany do ponownego włączenia, a firmware to zapamiętuje."/>

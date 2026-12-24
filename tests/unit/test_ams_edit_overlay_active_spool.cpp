@@ -12,7 +12,6 @@
 #include "../test_helpers/backend_user_edit.h"
 #include "../test_helpers/modal_answer.h"
 #include "../test_helpers/registered_backend.h"
-#include "../test_helpers/spool_op_between.h"
 #include "../test_helpers/toast_log.h"
 #include "ams_backend_mock.h"
 #include "ams_edit_follow_up.h"
@@ -50,10 +49,11 @@ class AmsEditOverlayTestAccess {
     explicit AmsEditOverlayTestAccess(AmsEditOverlay& overlay) : overlay_(overlay) {}
 
     void set_original_info(const SlotInfo& info) {
-        overlay_.original_info_ = info;
+        overlay_.form_.original = info;
     }
     void set_working_info(const SlotInfo& info) {
-        overlay_.working_info_ = info;
+        overlay_.form_.working = info;
+        overlay_.form_.sel.family = info.material;
     }
     void set_api(MoonrakerAPI* api) {
         overlay_.api_ = api;
@@ -65,39 +65,31 @@ class AmsEditOverlayTestAccess {
         see_lane();
         overlay_.handle_add_to_spoolman();
     }
-    void call_handle_link_to_spoolman() {
-        see_lane();
-        overlay_.handle_link_to_spoolman();
-    }
 
-    void set_target(AmsEditOverlay::SpoolTarget target) {
-        overlay_.target_ = std::move(target);
-    }
-    void set_completion_callback(AmsEditOverlay::CompletionCallback cb) {
-        overlay_.completion_callback_ = std::move(cb);
-        overlay_.completion_fired_ = false;
+    void set_place(SpoolPlace place) {
+        overlay_.place_ = std::move(place);
+        overlay_.closed_ = false;
     }
 
     void init_subjects() {
         overlay_.init_subjects();
     }
+    void set_new() {
+        overlay_.editor_.state.is_new = true;
+    }
 
     void call_handle_save() {
         see_lane();
-        overlay_.handle_save(
-            helix::test::op_between(overlay_.original_info_, overlay_.working_info_));
-    }
-
-    bool completion_fired() const {
-        return overlay_.completion_fired_;
+        overlay_.handle_save();
     }
 
   private:
-    /// The form was filled by hand: the lane as it reads now is what the user saw.
+    /// The form was filled by hand: the lane and backend as they read now are what the user saw.
     void see_lane() {
-        overlay_.lane_baseline_ =
-            spool_change::read_place(overlay_.slot_index_, overlay_.target_.read)
-                .value_or(overlay_.original_info_);
+        overlay_.editor_.state.generation = AmsState::instance().backend_generation();
+        overlay_.form_.lane_baseline =
+            spool_change::read_place(overlay_.slot_index_, overlay_.place_.read)
+                .value_or(overlay_.form_.original);
     }
     AmsEditOverlay& overlay_;
 };
@@ -182,8 +174,9 @@ TEST_CASE_METHOD(OverlayCommitFixture, "handle_save sets active spool when spool
 
     SlotInfo original;
     original.spoolman_id = 42;
+    original.material = "PLA";
 
-    SlotInfo working;
+    SlotInfo working = original;
     working.spoolman_id = 99;
 
     access.set_original_info(original);
@@ -191,17 +184,11 @@ TEST_CASE_METHOD(OverlayCommitFixture, "handle_save sets active spool when spool
     access.set_api(&api);
     access.set_slot_index(-2);
 
-    bool completion_fired = false;
-    access.set_completion_callback([&](const AmsEditOverlay::EditResult& result) {
-        completion_fired = true;
-        REQUIRE(result.saved);
-        AmsState::instance().commit_external_spool_edit(result.slot_info);
-    });
+    access.set_place(external_place());
 
     access.call_handle_save();
     UpdateQueue::instance().drain();
 
-    REQUIRE(completion_fired);
     REQUIRE(client.spoolman_mock().get_mock_active_spool_id() == 99);
 }
 
@@ -275,13 +262,10 @@ int add_new_spool_from_editor(OverlayCommitFixture& f, int slot) {
     access.set_working_info(working);
     access.set_api(&f.api);
     access.set_slot_index(slot);
+    access.set_new();
     int committed_id = 0;
-    access.set_completion_callback([&](const AmsEditOverlay::EditResult& result) {
-        REQUIRE(result.saved);
-        committed_id = result.slot_info.spoolman_id;
-        SlotInfo pre_edit = AmsState::instance().get_backend()->get_slot_info(result.slot_index);
-        AmsState::instance().commit_slot_edit(result.slot_index, pre_edit, result.slot_info);
-    });
+    access.set_place(recording_place(
+        slot, [&](const SlotInfo& written) { committed_id = written.spoolman_id; }));
     access.call_handle_add_to_spoolman();
     for (int i = 0; i < 4; ++i) {
         UpdateQueue::instance().drain();
@@ -415,7 +399,7 @@ TEST_CASE_METHOD(OverlayCommitFixture,
     CHECK(spoolman.get_mock_active_spool_id() == 55);
 }
 
-// A spool added to Spoolman prints its label at once; the save's closing toast
+// A label asked for with a new Spoolman spool: the save's closing toast
 // reports that print, but never waits long on it, and a label whose editor
 // closed without a toast still reports on its own.
 
@@ -423,7 +407,7 @@ namespace {
 AssignedSpool new_external_spool() {
     AssignedSpool spool;
     spool.slot_index = -2;
-    spool.place = "External Filament";
+    spool.place = "External Spool";
     spool.after.slot_index = -2;
     spool.after.spoolman_id = 153;
     spool.after.brand = "Generic";
@@ -468,50 +452,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "a label's answer rides in the save's toast or
     alone->settle(true, "");
     REQUIRE(toasts.shown.size() == 1);
     CHECK_FALSE(toasts.shown[0].message.empty());
-}
-
-TEST_CASE_METHOD(OverlayCommitFixture,
-                 "Link to Spoolman on a dryer place keeps the linked spool in the editor",
-                 "[ams_edit_overlay][spoolman][dryer_spools]") {
-    get_printer_state().capabilities_state().set_spoolman_available(true);
-    UpdateQueue::instance().drain();
-    client.spoolman_mock().get_mock_spools().clear();
-    client.spoolman_mock().add_vendor(7, "Polymaker");
-    client.spoolman_mock().next_created_filament_id = 101;
-    client.spoolman_mock().next_created_spool_id = 500;
-    helix::test::ToastLog toasts;
-    // A filament system beside the dryer: its lanes are not where a dryer place saves.
-    install_backend(0);
-
-    SlotInfo place;
-    place.status = SlotStatus::AVAILABLE;
-    place.brand = "Polymaker";
-    place.material = "PLA";
-    place.color_rgb = 0xFF0000;
-    AmsEditOverlay::SpoolTarget target;
-    target.label = "Chamber A · Left";
-    target.read = [&place]() { return place; };
-    target.commit = [&place](const SlotInfo& spool) {
-        place = spool;
-        return true;
-    };
-
-    AmsEditOverlay overlay;
-    AmsEditOverlayTestAccess access(overlay);
-    access.init_subjects();
-    access.set_original_info(place);
-    access.set_working_info(place);
-    access.set_api(&api);
-    access.set_slot_index(AmsEditOverlay::kSpoolTargetSlot);
-    access.set_target(target);
-    access.call_handle_link_to_spoolman();
-    UpdateQueue::instance().drain_until_empty();
-
-    CHECK(place.spoolman_id == 500);
-    REQUIRE_FALSE(toasts.shown.empty());
-    CHECK(toasts.shown.back().message.find("#500") != std::string::npos);
-    get_printer_state().capabilities_state().set_spoolman_available(false);
-    UpdateQueue::instance().drain();
 }
 
 namespace {
@@ -601,7 +541,7 @@ struct MeasuredRowFixture : OverlayConsumerCommitFixture {
     AmsEditOverlayViewTestAccess access{overlay};
 
     void open(int slot, const SlotInfo& info) {
-        REQUIRE(overlay.show_for_slot(test_screen(), slot, info, &api, nullptr));
+        REQUIRE(overlay.show_for_slot(test_screen(), slot, info, &api));
         UpdateQueue::instance().drain();
         process_lvgl(10);
     }

@@ -90,7 +90,13 @@ void BrotherQLPrinter::print_label(const std::string& host, int port, const Labe
                 spdlog::error("Brother QL: {}", error);
             } else {
                 if (connect(sockfd, reinterpret_cast<struct sockaddr*>(&addr), sizeof(addr)) < 0) {
-                    error = fmt::format("connect to {}:{} failed: {}", host, port, strerror(errno));
+                    // A connect cut short by SO_SNDTIMEO reports EINPROGRESS: the
+                    // printer never answered, so it is named a timeout.
+                    const int err = errno;
+                    error =
+                        err == EINPROGRESS || err == ETIMEDOUT
+                            ? fmt::format("connect to {}:{} timed out", host, port)
+                            : fmt::format("connect to {}:{} failed: {}", host, port, strerror(err));
                     spdlog::error("Brother QL: {}", error);
                 } else {
                     // Send all data

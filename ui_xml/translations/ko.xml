@@ -1022,6 +1022,7 @@
   <translation tag="Change LED color based on printer state" ko="프린터 상태에 따라 LED 색상 변경"/>
   <translation tag="Change PIN" ko="PIN 변경"/>
   <translation tag="Change Printer Host" ko="프린터 호스트 변경"/>
+  <translation tag="Change Spool" ko="스풀 교체"/>
   <translation tag="Change Tool" ko="툴 교체"/>
   <translation tag="Change Tool While Paused" ko="일시정지 중 툴 교체"/>
   <translation tag="Change distance" ko="거리 변경"/>
@@ -1035,6 +1036,7 @@
   <translation tag="Changed for now, but the choice could not be saved and may not last" ko="지금은 변경되었지만 선택을 저장하지 못해 유지되지 않을 수 있습니다"/>
   <translation tag="Changes apply immediately. Adjust during print for tuning." ko="변경 사항이 즉시 적용됩니다. 튜닝하려면 출력 중에 조절하세요."/>
   <translation tag="Changes are temporary and reset on printer reboot" ko="변경 사항은 임시로 적용되며 프린터 재부팅 시 초기화됩니다"/>
+  <translation tag="Changes not saved" ko="변경 사항이 저장되지 않음"/>
   <translation tag="Changes printer.cfg and restarts Klipper first" ko="먼저 printer.cfg를 수정하고 Klipper를 재시작합니다"/>
   <translation tag="Changing filament" ko="필라멘트 교체 중"/>
   <translation tag="Check AFC configuration" ko="AFC 설정을 확인하세요"/>
@@ -1140,7 +1142,9 @@
   <translation tag="Choose Layer" ko="레이어 선택"/>
   <translation tag="Choose Model" ko="모델 선택"/>
   <translation tag="Choose a Different Spool" ko="다른 스풀 선택"/>
+  <translation tag="Choose a color to save this." ko="저장하려면 색상을 선택하세요."/>
   <translation tag="Choose a discovered printer" ko="검색된 프린터 선택"/>
+  <translation tag="Choose a filament to save this." ko="저장하려면 필라멘트를 선택하세요."/>
   <translation tag="Choose a lane" ko="레인 선택"/>
   <translation tag="Choose a material to save this." ko="저장하려면 소재를 선택하세요."/>
   <translation tag="Choose an existing filament, or tap + New to create one." ko="기존 필라멘트를 선택하거나 + 새로 만들기를 눌러 추가하세요."/>
@@ -3753,7 +3757,6 @@
   <translation tag="Not Enough Filament" ko="필라멘트 부족"/>
   <translation tag="Not Enough Memory" ko="메모리 부족"/>
   <translation tag="Not Initialized" ko="초기화되지 않음"/>
-  <translation tag="Not Listed? Add New Spool" ko="목록에 없나요? 새 스풀 추가"/>
   <translation tag="Not Now" ko="나중에"/>
   <translation tag="Not Supported" ko="지원되지 않음"/>
   <translation tag="Not a tool" ko="툴 아님"/>
@@ -3784,12 +3787,14 @@
   <translation tag="Not found" ko="찾을 수 없음"/>
   <translation tag="Not in use yet. Klipper holds it until a save or a restart." ko="아직 적용되지 않았습니다. 저장하거나 재시작할 때까지 Klipper가 임시로 보관합니다."/>
   <translation tag="Not in your spools? Set it up" ko="보유 중인 스풀 목록에 없나요? 새로 설정하세요"/>
+  <translation tag="Not loaded" ko="로드되지 않음"/>
   <translation tag="Not loaded by its feeder" ko="피더에 의해 로드되지 않음"/>
   <translation tag="Not measured" ko="측정 안 됨"/>
   <translation tag="Not now" ko="나중에"/>
   <translation tag="Not removed" ko="제거되지 않음"/>
   <translation tag="Not run" ko="실행되지 않음"/>
   <translation tag="Not saved" ko="저장되지 않음"/>
+  <translation tag="Not saved until you tap Save" ko="저장을 누를 때까지 저장되지 않음"/>
   <translation tag="Not saved: a different spool is here now." ko="저장되지 않음: 지금은 다른 스풀이 있습니다."/>
   <translation tag="Not saved: no material was chosen." ko="저장되지 않음: 소재를 선택하지 않았습니다."/>
   <translation tag="Not saved: the printer changed." ko="저장되지 않음: 프린터가 변경되었습니다."/>
@@ -4304,6 +4309,7 @@
   <translation tag="Print issue detected" ko="출력 문제 감지됨"/>
   <translation tag="Print it again" ko="다시 출력"/>
   <translation tag="Print jobs waiting to run" ko="실행 대기 중인 출력 작업"/>
+  <translation tag="Print label" ko="라벨 인쇄"/>
   <translation tag="Print paused" ko="출력 일시정지됨"/>
   <translation tag="Print photos" ko="출력 사진"/>
   <translation tag="Print preparation failed: {}" ko="출력 준비 실패: {}"/>
@@ -4946,6 +4952,8 @@
   <translation tag="Save for {}" ko="{}용으로 저장"/>
   <translation tag="Save keeps the values this pass ran. Try again runs the marked changes." ko="저장을 누르면 이번 패스에서 실행된 값을 유지합니다. 다시 시도를 누르면 표시된 변경 사항으로 재실행합니다."/>
   <translation tag="Save offsets?" ko="오프셋을 저장할까요?"/>
+  <translation tag="Save or discard your changes before scanning a spool" ko="스풀을 스캔하기 전에 변경 사항을 저장하거나 취소하세요"/>
+  <translation tag="Save or discard your changes first" ko="먼저 변경 사항을 저장하거나 취소하세요"/>
   <translation tag="Save skew" ko="틀어짐 저장"/>
   <translation tag="Save the Z-offset after the print: saving restarts Klipper." ko="출력 후 Z 오프셋 저장: 저장 시 Klipper가 재시작됩니다."/>
   <translation tag="Save the changes to this spool?" ko="이 스풀의 변경 사항을 저장할까요?"/>
@@ -5059,6 +5067,7 @@
   <translation tag="Scroll Buttons" ko="스크롤 버튼"/>
   <translation tag="Scroll Engage Distance" ko="스크롤 인식 거리"/>
   <translation tag="Scroll Guard" ko="스크롤 오작동 방지"/>
+  <translation tag="Search brand or product..." ko="브랜드 또는 제품 검색..."/>
   <translation tag="Search filename..." ko="파일 이름 검색..."/>
   <translation tag="Search printers..." ko="프린터 검색..."/>
   <translation tag="Search spools..." ko="스풀 검색..."/>
@@ -5379,7 +5388,7 @@
   <translation tag="Spoolman Details" ko="Spoolman 세부 정보"/>
   <translation tag="Spoolman Not Available" ko="Spoolman을 사용할 수 없음"/>
   <translation tag="Spoolman Server" ko="Spoolman 서버"/>
-  <translation tag="Spoolman already has &quot;{}&quot; from this brand in a close color. Use it for lane {}, or add a new filament?" ko="Spoolman에 이 브랜드의 비슷한 색상 &quot;{}&quot; 필라멘트가 이미 있습니다. 레인 {}에 이 필라멘트를 사용할까요, 아니면 새 필라멘트를 추가할까요?"/>
+  <translation tag="Spoolman already has &quot;{}&quot; from this brand in a close color. Use it for {}, or add a new filament?" ko="Spoolman에 이 브랜드의 비슷한 색상 &quot;{}&quot; 필라멘트가 이미 있습니다. {}에 이 필라멘트를 사용할까요, 아니면 새 필라멘트를 추가할까요?"/>
   <translation tag="Spoolman connected!" ko="Spoolman에 연결되었습니다!"/>
   <translation tag="Spoolman filament: {} applies" ko="Spoolman 필라멘트: {} 적용"/>
   <translation tag="Spoolman found! Configuring..." ko="Spoolman을 찾았습니다! 구성 중..."/>
@@ -5932,7 +5941,7 @@
   <translation tag="The hub is clear. {} can load now." ko="허브가 비었습니다. 이제 {}을(를) 로드할 수 있습니다."/>
   <translation tag="The label didn&apos;t print: {}" ko="라벨이 인쇄되지 않았습니다: {}"/>
   <translation tag="The lane did not reach the toolhead" ko="레인의 필라멘트가 툴헤드에 도달하지 못했습니다"/>
-  <translation tag="The lane forgets this spool. The filament itself stays where it is." ko="레인에서 이 스풀 정보를 해제합니다. 필라멘트 자체는 현재 위치에 그대로 유지됩니다."/>
+  <translation tag="The lane forgets this spool. Nothing is unloaded." ko="레인에서 이 스풀 정보를 해제합니다. 언로드는 하지 않습니다."/>
   <translation tag="The lane is empty and ready for a new spool." ko="레인이 비어 있으며 새 스풀을 장착할 수 있습니다."/>
   <translation tag="The lane is loaded. Resume the print?" ko="레인이 로드되었습니다. 출력을 재개할까요?"/>
   <translation tag="The lane settings weren&apos;t changed, and the spool wasn&apos;t saved. Change the spool again to save it." ko="레인 설정이 변경되지 않았고 스풀도 저장되지 않았습니다. 스풀을 다시 변경하여 저장하세요."/>
@@ -6394,6 +6403,7 @@
   <translation tag="This skew is saved. Prints run with it." ko="이 틀어짐은 저장되었습니다. 출력에 적용됩니다."/>
   <translation tag="This skew is too large to be real. Measure the ring again." ko="실제로 있을 수 없을 만큼 큰 틀어짐입니다. 링을 다시 측정하세요."/>
   <translation tag="This slot feeds no tool" ko="이 슬롯은 어떤 툴에도 연결되어 있지 않습니다"/>
+  <translation tag="This spool is no longer here. Discard, put it back, then edit it." ko="이 스풀은 더 이상 여기에 없습니다. 버리고 다시 넣은 뒤 편집하세요."/>
   <translation tag="This spool ran out, so the CFS cannot pull the leftover filament back." ko="이 스풀이 소진되어 CFS가 남은 필라멘트를 뒤로 되감을 수 없습니다."/>
   <translation tag="This spool&apos;s details haven&apos;t loaded from Spoolman yet. Try Save again." ko="Spoolman에서 이 스풀의 세부 정보를 아직 불러오지 못했습니다. 다시 저장을 시도하세요."/>
   <translation tag="This spool&apos;s details haven&apos;t loaded from Spoolman yet. Try again." ko="이 스풀의 세부 정보를 아직 Spoolman에서 불러오지 못했습니다. 다시 시도하세요."/>
@@ -6579,7 +6589,6 @@
   <translation tag="Towers print at max_accel, {:.0f} mm/s². Set it to the highest you print with." ko="Towers print at max_accel, {:.0f} mm/s². Set it to the highest you print with."/>
   <translation tag="Towers print at max_accel. Set it to the highest you print with." ko="타워는 max_accel 속도로 출력됩니다. 실제 출력에 사용하는 최고 가속도로 설정하세요."/>
   <translation tag="Trace" ko="추적선"/>
-  <translation tag="Track this spool&apos;s weight there" ko="해당 위치에서 이 스풀의 무게 추적"/>
   <translation tag="Trailing" ko="잔상 효과"/>
   <translation tag="Translucent" ko="반투명"/>
   <translation tag="Tried ports {} and {}." ko="{} 및 {} 포트를 시도했습니다."/>
@@ -7059,6 +7068,8 @@
   <translation tag="You: about {} min at the start, then it runs on its own" ko="사용자 조작: 시작 시 약 {}분, 이후 자동 진행"/>
   <translation tag="Your PID values are kept. You can switch back here any time." ko="기존 PID 값은 유지되며 언제든지 여기에서 다시 전환할 수 있습니다."/>
   <translation tag="Your arrangement on this page is replaced. Widget settings stay." ko="이 페이지의 배치가 바뀝니다. 위젯 설정은 유지됩니다."/>
+  <translation tag="Your changes to {} won&apos;t be saved." ko="{}에 대한 변경 사항은 저장되지 않습니다."/>
+  <translation tag="Your changes won&apos;t be saved." ko="변경 사항은 저장되지 않습니다."/>
   <translation tag="Your completed prints will appear here" ko="완료된 출력물이 여기에 표시됩니다"/>
   <translation tag="Your config could not be put back: {}" ko="설정을 되돌리지 못했습니다: {}"/>
   <translation tag="Your filament system" ko="필라멘트 시스템"/>
@@ -7546,6 +7557,7 @@
   <translation tag="{} new items" ko="새 항목 {}개"/>
   <translation tag="{} new items found" ko="새 항목 {}개 발견됨"/>
   <translation tag="{} new plugins available. Enable them in Settings &gt; Plugins." ko="새 플러그인 {}개를 사용할 수 있습니다. 설정 &gt; 플러그인에서 활성화하세요."/>
+  <translation tag="{} now holds {}; your changes to {} were not saved." ko="{}에 이제 {}이(가) 있습니다. {}에 대한 변경 사항은 저장되지 않았습니다."/>
   <translation tag="{} nozzle" ko="{} 노즐"/>
   <translation tag="{} nozzle sensor fault" ko="{} 노즐 센서 오류"/>
   <translation tag="{} of {} points" ko="{}/{}개 지점"/>
@@ -7618,6 +7630,7 @@
   <translation tag="{}. Your config was put back, but the restart did not go through. Restart Klipper from the printer." ko="{}. 설정을 되돌렸지만 재시작이 완료되지 않았습니다. 프린터에서 Klipper를 다시 시작하세요."/>
   <translation tag="{}. Your config was put back." ko="{}. 설정을 되돌렸습니다."/>
   <translation tag="{}/{} · needs you" ko="{}/{} · 사용자 확인 필요"/>
+  <translation tag="{}: changes not saved" ko="{}: 변경 사항이 저장되지 않음"/>
   <translation tag="{}: new, {}" ko="{}: 새 항목, {}"/>
   <translation tag="{}: the second change was not saved" ko="{}: 두 번째 변경이 저장되지 않았습니다"/>
   <translation tag="{}: the tag names Spoolman spool #{}, which doesn&apos;t exist" ko="{0}: 태그에 지정된 Spoolman 스풀 #{1}이(가) 존재하지 않습니다"/>
@@ -7628,6 +7641,7 @@
   <translation tag="{}×{} points · saved as &quot;{}&quot;" ko="{}×{}개 지점 · &quot;{}&quot;(으)로 저장됨"/>
   <translation tag="~{:.1f} Hz / turn" ko="~{:.1f} Hz / turn"/>
   <translation tag="±{:.2f} mm. Too small to tell from the measuring error." ko="±{:.2f} mm. 측정 오차와 구별하기에는 너무 작습니다."/>
+  <translation tag="· changed" ko="· 변경됨"/>
   <translation tag="• Amber: the reading disagrees with where the filament should be." ko="• 호박색: 측정값이 필라멘트의 예상 위치와 다릅니다."/>
   <translation tag="• Below 100%: the extruder pulls less than the gear feeds." ko="• 100% 미만: 익스트루더가 기어 공급량보다 적게 당깁니다."/>
   <translation tag="• Disabled: ignored until switched back on, and the firmware remembers it." ko="• 비활성화됨: 다시 켤 때까지 무시되며 이 설정은 펌웨어에 저장됩니다."/>

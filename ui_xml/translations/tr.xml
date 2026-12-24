@@ -1022,6 +1022,7 @@
   <translation tag="Change LED color based on printer state" tr="Yazıcı durumuna göre LED rengini değiştir"/>
   <translation tag="Change PIN" tr="PIN Değiştir"/>
   <translation tag="Change Printer Host" tr="Yazıcı Sunucu Ayarları"/>
+  <translation tag="Change Spool" tr="Makarayı değiştir"/>
   <translation tag="Change Tool" tr="Baskı Kafasını Değiştir"/>
   <translation tag="Change Tool While Paused" tr="Duraklatılmışken Kafayı Değiştir"/>
   <translation tag="Change distance" tr="Mesafeyi değiştir"/>
@@ -1035,6 +1036,7 @@
   <translation tag="Changed for now, but the choice could not be saved and may not last" tr="Şimdilik değiştirildi, ancak seçim kaydedilemedi ve kalıcı olmayabilir"/>
   <translation tag="Changes apply immediately. Adjust during print for tuning." tr="Değişiklikler hemen uygulanır. İnce ayar için baskı sırasında düzenleyebilirsiniz."/>
   <translation tag="Changes are temporary and reset on printer reboot" tr="Değişiklikler geçicidir; yazıcı yeniden açılınca sıfırlanır"/>
+  <translation tag="Changes not saved" tr="Değişiklikler kaydedilmedi"/>
   <translation tag="Changes printer.cfg and restarts Klipper first" tr="printer.cfg dosyasını değiştirir ve önce Klipper&apos;ı yeniden başlatır"/>
   <translation tag="Changing filament" tr="Filament değiştiriliyor"/>
   <translation tag="Check AFC configuration" tr="AFC yapılandırmasını kontrol et"/>
@@ -1140,7 +1142,9 @@
   <translation tag="Choose Layer" tr="Katman Seç"/>
   <translation tag="Choose Model" tr="Model Seç"/>
   <translation tag="Choose a Different Spool" tr="Başka Bir Makara Seç"/>
+  <translation tag="Choose a color to save this." tr="Kaydetmek için bir renk seçin."/>
   <translation tag="Choose a discovered printer" tr="Bulunan yazıcılardan birini seçin"/>
+  <translation tag="Choose a filament to save this." tr="Kaydetmek için bir filament seçin."/>
   <translation tag="Choose a lane" tr="Kanal seçin"/>
   <translation tag="Choose a material to save this." tr="Kaydetmek için bir malzeme seçin."/>
   <translation tag="Choose an existing filament, or tap + New to create one." tr="Mevcut bir filament seçin veya oluşturmak için + Yeni&apos;ye dokunun."/>
@@ -3753,7 +3757,6 @@
   <translation tag="Not Enough Filament" tr="Yeterli Filament Yok"/>
   <translation tag="Not Enough Memory" tr="Yetersiz Bellek"/>
   <translation tag="Not Initialized" tr="Başlatılmadı"/>
-  <translation tag="Not Listed? Add New Spool" tr="Listede Yok mu? Yeni Makara Ekle"/>
   <translation tag="Not Now" tr="Şimdi Değil"/>
   <translation tag="Not Supported" tr="Desteklenmiyor"/>
   <translation tag="Not a tool" tr="Baskı kafası değil"/>
@@ -3784,12 +3787,14 @@
   <translation tag="Not found" tr="Bulunamadı"/>
   <translation tag="Not in use yet. Klipper holds it until a save or a restart." tr="Henüz kullanılmıyor. Klipper kaydedilene veya yeniden başlatılana kadar değeri bekletir."/>
   <translation tag="Not in your spools? Set it up" tr="Makaralarınızda yok mu? Ekleyin"/>
+  <translation tag="Not loaded" tr="Yüklenmedi"/>
   <translation tag="Not loaded by its feeder" tr="Besleyicisi tarafından yüklenmedi"/>
   <translation tag="Not measured" tr="Ölçülmedi"/>
   <translation tag="Not now" tr="Şimdi değil"/>
   <translation tag="Not removed" tr="Kaldırılmadı"/>
   <translation tag="Not run" tr="Çalıştırılmadı"/>
   <translation tag="Not saved" tr="Kaydedilmedi"/>
+  <translation tag="Not saved until you tap Save" tr="Kaydet&apos;e dokunana kadar kaydedilmez"/>
   <translation tag="Not saved: a different spool is here now." tr="Kaydedilemedi: burada artık başka bir makara var."/>
   <translation tag="Not saved: no material was chosen." tr="Kaydedilemedi: malzeme seçilmedi."/>
   <translation tag="Not saved: the printer changed." tr="Kaydedilemedi: yazıcı değişti."/>
@@ -4304,6 +4309,7 @@
   <translation tag="Print issue detected" tr="Baskı sorunu algılandı"/>
   <translation tag="Print it again" tr="Yeniden bas"/>
   <translation tag="Print jobs waiting to run" tr="Çalıştırılmayı bekleyen baskılar"/>
+  <translation tag="Print label" tr="Etiket yazdır"/>
   <translation tag="Print paused" tr="Baskı duraklatıldı"/>
   <translation tag="Print photos" tr="Baskı Fotoğrafları"/>
   <translation tag="Print preparation failed: {}" tr="Baskı hazırlığı başarısız: {}"/>
@@ -4946,6 +4952,8 @@
   <translation tag="Save for {}" tr="{} için kaydet"/>
   <translation tag="Save keeps the values this pass ran. Try again runs the marked changes." tr="Kaydet, bu denemede kullanılan değerleri korur. Tekrar dene, işaretlenen değişiklikleri uygular."/>
   <translation tag="Save offsets?" tr="Ofsetler kaydedilsin mi?"/>
+  <translation tag="Save or discard your changes before scanning a spool" tr="Makara taramadan önce değişikliklerinizi kaydedin veya atın"/>
+  <translation tag="Save or discard your changes first" tr="Önce değişikliklerinizi kaydedin veya atın"/>
   <translation tag="Save skew" tr="Eğikliği kaydet"/>
   <translation tag="Save the Z-offset after the print: saving restarts Klipper." tr="Z ofsetini baskıdan sonra kaydedin: kaydetmek Klipper&apos;ı yeniden başlatır."/>
   <translation tag="Save the changes to this spool?" tr="Bu makaraya yapılan değişiklikler kaydedilsin mi?"/>
@@ -5059,6 +5067,7 @@
   <translation tag="Scroll Buttons" tr="Kaydırma Düğmeleri"/>
   <translation tag="Scroll Engage Distance" tr="Kaydırmayı Başlatma Mesafesi"/>
   <translation tag="Scroll Guard" tr="Kaydırma Koruması"/>
+  <translation tag="Search brand or product..." tr="Marka veya ürün ara..."/>
   <translation tag="Search filename..." tr="Dosya adı ara..."/>
   <translation tag="Search printers..." tr="Yazıcı ara..."/>
   <translation tag="Search spools..." tr="Makara ara..."/>
@@ -5379,7 +5388,7 @@
   <translation tag="Spoolman Details" tr="Spoolman ayrıntıları"/>
   <translation tag="Spoolman Not Available" tr="Spoolman kullanılamıyor"/>
   <translation tag="Spoolman Server" tr="Spoolman sunucusu"/>
-  <translation tag="Spoolman already has &quot;{}&quot; from this brand in a close color. Use it for lane {}, or add a new filament?" tr="Spoolman&apos;da bu markanın benzer renkte &quot;{}&quot; filamenti zaten var. {} kanalı için bunu mu kullanmak, yoksa yeni filament mi eklemek istersiniz?"/>
+  <translation tag="Spoolman already has &quot;{}&quot; from this brand in a close color. Use it for {}, or add a new filament?" tr="Spoolman&apos;da bu markanın benzer renkte &quot;{}&quot; filamenti zaten var. {} için bunu mu kullanmak, yoksa yeni filament mi eklemek istersiniz?"/>
   <translation tag="Spoolman connected!" tr="Spoolman bağlantısı kuruldu!"/>
   <translation tag="Spoolman filament: {} applies" tr="Spoolman filamenti: {} geçerli"/>
   <translation tag="Spoolman found! Configuring..." tr="Spoolman bulundu! Yapılandırılıyor..."/>
@@ -5932,7 +5941,7 @@
   <translation tag="The hub is clear. {} can load now." tr="Birleştirme noktası boş. {} artık yüklenebilir."/>
   <translation tag="The label didn&apos;t print: {}" tr="Etiket yazdırılamadı: {}"/>
   <translation tag="The lane did not reach the toolhead" tr="Kanaldaki filament baskı kafasına ulaşmadı"/>
-  <translation tag="The lane forgets this spool. The filament itself stays where it is." tr="Kanal bu makaraya ait eşleştirmeyi unutacak. Filament fiziksel olarak yerinde kalacak."/>
+  <translation tag="The lane forgets this spool. Nothing is unloaded." tr="Kanal bu makaraya ait eşleştirmeyi unutacak. Hiçbir şey boşaltılmaz."/>
   <translation tag="The lane is empty and ready for a new spool." tr="Kanal boş ve yeni makara için hazır."/>
   <translation tag="The lane is loaded. Resume the print?" tr="Kanal yüklendi. Baskı sürdürülsün mü?"/>
   <translation tag="The lane settings weren&apos;t changed, and the spool wasn&apos;t saved. Change the spool again to save it." tr="Kanal ayarları değiştirilmedi ve makara kaydedilmedi. Kaydetmek için makarayı yeniden değiştirin."/>
@@ -6394,6 +6403,7 @@
   <translation tag="This skew is saved. Prints run with it." tr="Bu eğiklik kaydedildi. Baskılarda kullanılıyor."/>
   <translation tag="This skew is too large to be real. Measure the ring again." tr="Bu eğiklik gerçek olamayacak kadar büyük. Halkayı yeniden ölçün."/>
   <translation tag="This slot feeds no tool" tr="Bu yuva hiçbir baskı kafasına filament beslemiyor"/>
+  <translation tag="This spool is no longer here. Discard, put it back, then edit it." tr="Bu makara artık burada değil. Vazgeçin, geri takın, sonra düzenleyin."/>
   <translation tag="This spool ran out, so the CFS cannot pull the leftover filament back." tr="Bu makarada filament bittiği için CFS kalan filamenti geri çekemiyor."/>
   <translation tag="This spool&apos;s details haven&apos;t loaded from Spoolman yet. Try Save again." tr="Bu makaranın bilgileri Spoolman&apos;dan henüz yüklenmedi. Yeniden Kaydet&apos;i deneyin."/>
   <translation tag="This spool&apos;s details haven&apos;t loaded from Spoolman yet. Try again." tr="Bu makaranın ayrıntıları henüz Spoolman&apos;dan yüklenmedi. Tekrar deneyin."/>
@@ -6579,7 +6589,6 @@
   <translation tag="Towers print at max_accel, {:.0f} mm/s². Set it to the highest you print with." tr="Kuleler max_accel değerinde, {:.0f} mm/sn² ile basılır. Bu değeri kullandığınız en yüksek baskı ivmesine ayarlayın."/>
   <translation tag="Towers print at max_accel. Set it to the highest you print with." tr="Kuleler max_accel değerinde basılır. Bu değeri kullandığınız en yüksek baskı ivmesine ayarlayın."/>
   <translation tag="Trace" tr="İz"/>
-  <translation tag="Track this spool&apos;s weight there" tr="Bu makaranın ağırlığını oradan takip et"/>
   <translation tag="Trailing" tr="Sonda"/>
   <translation tag="Translucent" tr="Yarı saydam"/>
   <translation tag="Tried ports {} and {}." tr="{} ve {} bağlantı noktaları denendi."/>
@@ -7059,6 +7068,8 @@
   <translation tag="You: about {} min at the start, then it runs on its own" tr="Başlangıçta yaklaşık {} dakika müdahaleniz gerekir, ardından kendi kendine çalışır"/>
   <translation tag="Your PID values are kept. You can switch back here any time." tr="PID değerleriniz korundu. İstediğiniz zaman buradan geri dönebilirsiniz."/>
   <translation tag="Your arrangement on this page is replaced. Widget settings stay." tr="Bu sayfadaki düzeniniz değiştirilecek. Widget ayarları korunur."/>
+  <translation tag="Your changes to {} won&apos;t be saved." tr="{} üzerindeki değişiklikleriniz kaydedilmeyecek."/>
+  <translation tag="Your changes won&apos;t be saved." tr="Değişiklikleriniz kaydedilmeyecek."/>
   <translation tag="Your completed prints will appear here" tr="Tamamlanan baskılarınız burada görünecek"/>
   <translation tag="Your config could not be put back: {}" tr="Yapılandırmanız geri yüklenemedi: {}"/>
   <translation tag="Your filament system" tr="Filament sisteminiz"/>
@@ -7546,6 +7557,7 @@
   <translation tag="{} new items" tr="{} yeni öğe"/>
   <translation tag="{} new items found" tr="{} yeni öğe bulundu"/>
   <translation tag="{} new plugins available. Enable them in Settings &gt; Plugins." tr="{} yeni eklenti mevcut. Ayarlar &gt; Eklentiler bölümünden etkinleştirin."/>
+  <translation tag="{} now holds {}; your changes to {} were not saved." tr="{} artık {} içeriyor; {} üzerindeki değişiklikleriniz kaydedilmedi."/>
   <translation tag="{} nozzle" tr="{} nozul"/>
   <translation tag="{} nozzle sensor fault" tr="{} nozul sensörü arızası"/>
   <translation tag="{} of {} points" tr="{} / {} nokta"/>
@@ -7618,6 +7630,7 @@
   <translation tag="{}. Your config was put back, but the restart did not go through. Restart Klipper from the printer." tr="{}. Yapılandırmanız geri yüklendi, ancak yeniden başlatma tamamlanmadı. Klipper&apos;ı yazıcıdan yeniden başlatın."/>
   <translation tag="{}. Your config was put back." tr="{}. Yapılandırmanız geri yüklendi."/>
   <translation tag="{}/{} · needs you" tr="{}/{} · sizden işlem bekleniyor"/>
+  <translation tag="{}: changes not saved" tr="{}: değişiklikler kaydedilmedi"/>
   <translation tag="{}: new, {}" tr="{}: yeni, {}"/>
   <translation tag="{}: the second change was not saved" tr="{}: ikinci değişiklik kaydedilmedi"/>
   <translation tag="{}: the tag names Spoolman spool #{}, which doesn&apos;t exist" tr="{}: etikette Spoolman makarası #{} belirtiliyor ancak böyle bir makara yok"/>
@@ -7628,6 +7641,7 @@
   <translation tag="{}×{} points · saved as &quot;{}&quot;" tr="{}×{} nokta · &quot;{}&quot; olarak kaydedildi"/>
   <translation tag="~{:.1f} Hz / turn" tr="~{:.1f} Hz / tur"/>
   <translation tag="±{:.2f} mm. Too small to tell from the measuring error." tr="±{:.2f} mm. Ölçüm hatasından ayırt edilemeyecek kadar küçük."/>
+  <translation tag="· changed" tr="· değişti"/>
   <translation tag="• Amber: the reading disagrees with where the filament should be." tr="• Kehribar: okuma, filamentin olması gereken yerle uyuşmuyor."/>
   <translation tag="• Below 100%: the extruder pulls less than the gear feeds." tr="• %100&apos;ün altı: ekstrüder dişlinin beslediğinden az çekiyor."/>
   <translation tag="• Disabled: ignored until switched back on, and the firmware remembers it." tr="• Devre dışı: yeniden açılana kadar yok sayılır ve bellenim bunu hatırlar."/>

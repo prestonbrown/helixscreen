@@ -8,6 +8,7 @@
 #include "ams_own_tool_numbers.h"
 #include "ams_shared_spool_lanes.h"
 #include "ams_state.h"
+#include "external_spool_slot.h"
 #include "klipper_extruder_naming.h"
 #include "lvgl.h"
 #include "settings_manager.h"
@@ -406,6 +407,15 @@ int active_lane_own_tool_number(int index) {
 std::string active_tool_lane_label(LaneNoun noun, int index) {
     return tool_lane_label(noun, active_tool_number_style(), index,
                            active_lane_own_tool_number(index));
+}
+
+std::string active_place_label(int slot) {
+    if (slot == kExternalSpoolSlot) {
+        return lv_tr("External Spool");
+    }
+    const AmsBackend* backend = AmsState::instance().get_backend();
+    return active_tool_lane_label(
+        backend ? helix::lane_noun_for(*backend, slot) : active_lane_noun(), slot);
 }
 
 std::string active_tool_lane_label(LaneNoun noun, std::string_view unit_display_name, int index) {

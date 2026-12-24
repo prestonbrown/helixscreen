@@ -5,13 +5,14 @@
      ams_edit_page int subject (AmsEditOverlay::kPage*):
        0 = the lane summary (the lane strip, the filament, color and remaining fields,
            Slot Settings, Clear and My Spools),
-       1 = the empty lane (what it last held, Same Filament, Edit Filament, Choose),
-       2 = the New Spool list (the user's spools, Use, Add New),
+       1 = the empty lane (what it last held, Same Filament, New Spool, Choose),
+       2 = the spools list (the user's spools, Use, New Spool),
        3 = the Filament screen (material, brand, product, color),
        4 = the Lane Settings screen (tool, runout backup),
        5 = the Spoolman Details screen (price, location, lot, notes).
      The Filament panel is its own overlay (ams_edit_filament_panel.xml).
-     Each confirmed change saves at once and the overlay stays open. Colors open the color page (ColorPickerPage) over the overlay.
+     Every page edits one draft; only the summary's Save writes it, and Back there asks before
+     dropping it. Colors open the color page (ColorPickerPage) over the overlay.
      Subjects are written from AmsEditOverlay. -->
 <component>
   <consts>
@@ -119,6 +120,13 @@
     <px name="ams_edit_check_hit_small" value="9"/>
     <px name="ams_edit_check_hit_medium" value="7"/>
     <px name="ams_edit_check_hit_large" value="7"/>
+    <!-- The summary's tiles and buttons: a comfortable finger target on the
+         smallest screens, the app's button height above them. -->
+    <px name="ams_edit_row_h_micro" value="40"/>
+    <px name="ams_edit_row_h_tiny" value="44"/>
+    <px name="ams_edit_row_h_small" value="48"/>
+    <px name="ams_edit_row_h_medium" value="52"/>
+    <px name="ams_edit_row_h_large" value="72"/>
     <px name="ams_edit_preview_h_micro" value="18"/>
     <px name="ams_edit_preview_h_tiny" value="20"/>
     <px name="ams_edit_preview_h_small" value="22"/>
@@ -202,6 +210,8 @@
     <style name="nav_row"
            bg_color="#elevated_bg" bg_opa="255" radius="#border_radius" border_width="0" pad_hor="#space_sm"
            pad_ver="#space_xs"/>
+    <!-- A summary field holding a change Save has not written. -->
+    <style name="tile_changed" border_width="2" border_color="#primary"/>
   </styles>
   <view name="ams_edit_overlay"
         extends="overlay_panel" z_offset_save_subject="" title="Lane" title_transform="none" title_badge_icon="spoolman"
@@ -219,7 +229,8 @@
       <!-- Scan Label, where Spoolman is set up. -->
       <header_action name="btn_hdr_scan_qr"
                      icon="qrcode_scan" text="Scan Label" callback="ams_edit_scan_qr_cb" hidden="true">
-        <bind_flag_if cond="ams_edit_scan_enabled eq 0 or ams_edit_page gt 2" flag="hidden"/>
+        <bind_flag_if cond="ams_edit_scan_enabled eq 0 or ams_edit_page gt 2 or ams_edit_dirty eq 1 or ams_edit_adding eq 1"
+                      flag="hidden"/>
       </header_action>
     </overlay_panel-actions>
     <overlay_panel-overlay_content style_pad_left="#space_md"
@@ -249,6 +260,8 @@
                   width="content" height="content" style_pad_hor="#space_xs" style_pad_ver="#space_xxs" flex_flow="row"
                   style_flex_cross_place="center" style_radius="#border_radius" style_bg_opa="0" style_border_width="0"
                   clickable="true" scrollable="false" ext_click_area="#ams_edit_bar_hit">
+            <!-- A one-tap fix is offered only over no draft. -->
+            <bind_flag_if cond="ams_edit_dirty eq 1 or ams_edit_adding eq 1" flag="hidden"/>
             <style name="styles.press_wash" selector="pressed"/>
             <event_cb trigger="clicked" callback="ams_edit_unlink_spool_cb"/>
             <text_small text="Unlink" style_text_color="#primary" clickable="false" event_bubble="true"/>
@@ -259,6 +272,8 @@
                   style_pad_ver="#space_xxs" flex_flow="row" style_flex_cross_place="center"
                   style_radius="#border_radius" style_bg_opa="0" style_border_width="0" clickable="true"
                   scrollable="false" ext_click_area="#ams_edit_bar_hit">
+            <!-- A one-tap fix is offered only over no draft. -->
+            <bind_flag_if cond="ams_edit_dirty eq 1 or ams_edit_adding eq 1" flag="hidden"/>
             <style name="styles.press_wash" selector="pressed"/>
             <event_cb trigger="clicked" callback="ams_edit_reapply_spool_cb"/>
             <text_small text="Re-apply spool" style_text_color="#primary" clickable="false" event_bubble="true"/>
@@ -294,6 +309,10 @@
           </repeat>
         </lv_obj>
 
+        <lv_obj width="100%"
+                flex_grow="1" style_pad_all="0" style_bg_opa="0" style_border_width="0" scrollable="false"
+                clickable="false"/>
+
         <!-- The spool, as three fields: what it is, its color, what is left.
              Each opens its own panel. -->
         <lv_obj name="edit_row"
@@ -302,12 +321,20 @@
           <lv_obj name="filament_field"
                   width="1" height="content" flex_grow="3" flex_flow="column" style_pad_all="0" style_pad_gap="0"
                   scrollable="false">
-            <text_small text="Filament" style_text_color="#text_muted" long_mode="dots"/>
+            <lv_obj width="100%"
+                    height="content" flex_flow="row" style_pad_all="0" style_pad_gap="#space_xxs" scrollable="false">
+              <text_small text="Filament" style_text_color="#text_muted" long_mode="dots"/>
+              <text_small text="· changed" style_text_color="#primary" long_mode="dots" hidden="true">
+                <bind_flag_if_eq subject="ams_edit_changed_filament" flag="hidden" ref_value="0"/>
+              </text_small>
+            </lv_obj>
             <lv_obj name="filament_tile"
-                    width="100%" height="#button_height" flex_flow="row" style_flex_cross_place="center"
+                    width="100%" height="#ams_edit_row_h" flex_flow="row" style_flex_cross_place="center"
                     style_flex_track_place="center" style_pad_gap="#space_xs" scrollable="false" clickable="true">
               <style name="nav_row"/>
               <style name="styles.press_wash" selector="pressed"/>
+              <bind_style_if name="tile_changed" cond="ams_edit_changed_filament eq 1"/>
+              <bind_state_if cond="ams_edit_save_state eq 1" state="disabled"/>
               <event_cb trigger="clicked" callback="ams_edit_open_filament_cb"/>
               <text_body width="1"
                          flex_grow="1" bind_text="ams_edit_product_line" long_mode="dots" clickable="false"
@@ -318,36 +345,51 @@
           <lv_obj name="color_field"
                   width="content" height="content" flex_grow="0" flex_flow="column" style_pad_all="0" style_pad_gap="0"
                   scrollable="false">
-            <text_small text="Color" style_text_color="#text_muted"/>
+            <lv_obj width="100%"
+                    height="content" flex_flow="row" style_pad_all="0" style_pad_gap="#space_xxs" scrollable="false">
+              <text_small text="Color" style_text_color="#text_muted"/>
+              <text_small text="· changed" style_text_color="#primary" long_mode="dots" hidden="true">
+                <bind_flag_if_eq subject="ams_edit_changed_color" flag="hidden" ref_value="0"/>
+              </text_small>
+            </lv_obj>
             <lv_obj name="color_tile"
-                    width="content" height="#button_height" style_min_width="#button_height"
+                    width="content" height="#ams_edit_row_h" style_min_width="#ams_edit_row_h"
                     style_flex_main_place="center" flex_flow="row" style_flex_cross_place="center"
                     style_flex_track_place="center" style_pad_gap="#space_xs" scrollable="false" clickable="true">
               <style name="nav_row"/>
               <style name="styles.press_wash" selector="pressed"/>
+              <bind_style_if name="tile_changed" cond="ams_edit_changed_color eq 1"/>
+              <bind_state_if cond="ams_edit_save_state eq 1" state="disabled"/>
               <event_cb trigger="clicked" callback="ams_edit_color_page_cb"/>
               <color_swatch name="color_tile_swatch"
                             color_subject="ams_edit_seg_0" colors_subject="ams_edit_color_current_multi"
                             translucent_subject="ams_edit_translucent" size="#ams_edit_preview_h" hit="0" reach="0"
                             clickable="false" bubble="true"/>
               <text_body name="color_tile_name"
-                         bind_text="ams_edit_color_name" long_mode="dots" clickable="false" event_bubble="true">
-                <bind_flag_if cond="ui_breakpoint le 1" flag="hidden"/>
+                         bind_text="ams_edit_color_name" long_mode="clip" clickable="false" event_bubble="true">
+                <bind_flag_if_eq subject="ams_edit_color_name_fits" flag="hidden" ref_value="0"/>
               </text_body>
-              <icon src="chevron_right" size="sm" variant="muted" clickable="false" event_bubble="true">
-                <bind_flag_if cond="ui_breakpoint le 1" flag="hidden"/>
-              </icon>
+              <icon name="color_tile_chevron"
+                    src="chevron_right" size="sm" variant="muted" clickable="false" event_bubble="true"/>
             </lv_obj>
           </lv_obj>
           <lv_obj name="remaining_field"
                   width="1" height="content" flex_grow="2" flex_flow="column" style_pad_all="0" style_pad_gap="0"
                   scrollable="false">
-            <text_small text="Remaining" style_text_color="#text_muted" long_mode="dots"/>
+            <lv_obj width="100%"
+                    height="content" flex_flow="row" style_pad_all="0" style_pad_gap="#space_xxs" scrollable="false">
+              <text_small text="Remaining" style_text_color="#text_muted" long_mode="dots"/>
+              <text_small text="· changed" style_text_color="#primary" long_mode="dots" hidden="true">
+                <bind_flag_if_eq subject="ams_edit_changed_remaining" flag="hidden" ref_value="0"/>
+              </text_small>
+            </lv_obj>
             <lv_obj name="remaining_tile"
-                    width="100%" height="#button_height" flex_flow="row" style_flex_cross_place="center"
+                    width="100%" height="#ams_edit_row_h" flex_flow="row" style_flex_cross_place="center"
                     style_flex_track_place="center" style_pad_gap="#space_xs" scrollable="false" clickable="true">
               <style name="nav_row"/>
               <style name="styles.press_wash" selector="pressed"/>
+              <bind_style_if name="tile_changed" cond="ams_edit_changed_remaining eq 1"/>
+              <bind_state_if cond="ams_edit_save_state eq 1" state="disabled"/>
               <event_cb trigger="clicked" callback="ams_edit_weight_cb"/>
               <text_body width="1"
                          flex_grow="1" bind_text="ams_edit_remaining_text" long_mode="dots" clickable="false"
@@ -361,29 +403,34 @@
         <lv_obj name="temps_line"
                 width="100%" height="content" flex_flow="row" style_flex_cross_place="center" style_pad_all="0"
                 style_pad_gap="#space_xs" scrollable="false">
+          <bind_flag_if cond="ams_edit_dirty eq 1 and label_printer_configured eq 1 and ui_breakpoint le 1"
+                        flag="hidden"/>
           <text_small name="summary_temps"
                       bind_text="ams_edit_temp_text" long_mode="dots" style_text_color="#text_muted"/>
           <tag_badge subject="ams_edit_tag_temps"/>
         </lv_obj>
 
         <!-- The rows that open more: the lane's settings, only where one can
-             change, and Add to Spoolman for a spool Spoolman does not track
-             yet. Side by side when both show, so the page still fits. -->
+             change, and a tracked spool's Spoolman details. Side by side when
+             both show, so the page still fits. -->
         <lv_obj name="summary_links"
                 width="100%" height="content" style_margin_top="#ams_edit_lane_gap" flex_flow="row"
                 style_flex_cross_place="start" style_pad_all="0" style_pad_gap="#space_sm" style_bg_opa="0"
                 style_border_width="0" scrollable="false" clickable="false">
-          <bind_flag_if cond="(ams_edit_lane_visible eq 0 or (ams_edit_lane_tap ne 1 and ams_edit_runout_stated eq 0)) and (printer_has_spoolman eq 0 or ams_edit_adding eq 1)"
+          <!-- On the small screens a draft's Print label checkbox takes the foot of the page, and
+               these rows give way to it; they return after Save. -->
+          <bind_flag_if cond="((ams_edit_lane_visible eq 0 or (ams_edit_lane_tap ne 1 and ams_edit_runout_stated eq 0)) and (ams_edit_is_managed eq 0 or ams_edit_adding eq 1)) or (ams_edit_dirty eq 1 and label_printer_configured eq 1 and ui_breakpoint le 1)"
                         flag="hidden"/>
           <!-- "Lane Settings" over what they do now, "Assigned T0 · Pauses on runout". -->
           <lv_obj name="lane_line"
-                  width="1" height="content" flex_grow="1" style_min_height="#button_height" flex_flow="row"
+                  width="1" height="content" flex_grow="1" style_min_height="#ams_edit_row_h" flex_flow="row"
                   style_flex_cross_place="center" style_pad_gap="#space_sm" scrollable="false" clickable="true"
                   hidden="true">
             <style name="nav_row"/>
             <style name="styles.press_wash" selector="pressed"/>
             <bind_flag_if cond="ams_edit_lane_visible eq 0 or (ams_edit_lane_tap ne 1 and ams_edit_runout_stated eq 0)"
                           flag="hidden"/>
+            <bind_state_if cond="ams_edit_save_state eq 1" state="disabled"/>
             <event_cb trigger="clicked" callback="ams_edit_open_lane_cb"/>
             <lv_obj height="content"
                     flex_grow="1" style_pad_all="0" style_pad_gap="0" flex_flow="column" style_bg_opa="0"
@@ -402,35 +449,15 @@
               <bind_flag_if_eq subject="ams_edit_lane_tap" flag="hidden" ref_value="0"/>
             </icon>
           </lv_obj>
-          <!-- One tap files the spool in Spoolman as the lane holds it and
-               links the lane. -->
-          <lv_obj name="add_spoolman_row"
-                  width="1" height="content" flex_grow="1" style_min_height="#button_height" flex_flow="row"
-                  style_flex_cross_place="center" style_pad_gap="#space_sm" scrollable="false" clickable="true"
-                  hidden="true">
-            <style name="nav_row"/>
-            <style name="styles.press_wash" selector="pressed"/>
-            <bind_flag_if cond="printer_has_spoolman eq 0 or ams_edit_is_managed eq 1 or ams_edit_adding eq 1"
-                          flag="hidden"/>
-            <event_cb trigger="clicked" callback="ams_edit_link_spoolman_cb"/>
-            <lv_obj height="content"
-                    flex_grow="1" style_pad_all="0" style_pad_gap="0" flex_flow="column" style_bg_opa="0"
-                    style_border_width="0" scrollable="false" clickable="false" event_bubble="true">
-              <text_body width="100%" text="Add to Spoolman" long_mode="dots" clickable="false" event_bubble="true"/>
-              <text_small width="100%"
-                          text="Track this spool's weight there" long_mode="dots" style_text_color="#text_muted"
-                          clickable="false" event_bubble="true"/>
-            </lv_obj>
-            <icon src="chevron_right" size="sm" variant="muted" clickable="false" event_bubble="true"/>
-          </lv_obj>
           <!-- A linked spool's Spoolman-only details, on a page of their own. -->
           <lv_obj name="more_row"
-                  width="1" height="content" flex_grow="1" style_min_height="#button_height" flex_flow="row"
+                  width="1" height="content" flex_grow="1" style_min_height="#ams_edit_row_h" flex_flow="row"
                   style_flex_cross_place="center" style_pad_gap="#space_sm" scrollable="false" clickable="true"
                   hidden="true">
             <style name="nav_row"/>
             <style name="styles.press_wash" selector="pressed"/>
             <bind_flag_if cond="ams_edit_is_managed eq 0 or ams_edit_adding eq 1" flag="hidden"/>
+            <bind_state_if cond="ams_edit_save_state eq 1" state="disabled"/>
             <event_cb trigger="clicked" callback="ams_edit_open_details_cb"/>
             <lv_obj height="content"
                     flex_grow="1" style_pad_all="0" style_pad_gap="0" flex_flow="column" style_bg_opa="0"
@@ -447,56 +474,6 @@
         <lv_obj width="100%"
                 flex_grow="1" style_pad_all="0" style_bg_opa="0" style_border_width="0" scrollable="false"
                 clickable="false"/>
-
-        <!-- Clear Lane at left, then one status slot. -->
-        <lv_obj name="summary_actions"
-                width="100%" height="content" flex_flow="row" style_flex_cross_place="center" style_pad_all="0"
-                style_pad_gap="#space_md" scrollable="false">
-          <ui_button name="btn_clear_spool"
-                     width="content" height="#button_height" text="Clear Lane" variant="outline"
-                     style_border_color="#danger" style_text_color="#danger" hidden="true">
-            <bind_flag_if_eq subject="ams_edit_clear_visible" flag="hidden" ref_value="0"/>
-            <bind_state_if_eq subject="ams_edit_clear_blocked" state="disabled" ref_value="1"/>
-            <event_cb trigger="clicked" callback="ams_edit_clear_spool_cb"/>
-          </ui_button>
-          <ui_button name="btn_my_spools"
-                     width="content" height="#button_height" icon="filament" text="My Spools" variant="secondary">
-            <bind_flag_if cond="ams_edit_adding eq 1" flag="hidden"/>
-            <event_cb trigger="clicked" callback="ams_edit_new_spool_cb"/>
-          </ui_button>
-          <!-- A new spool has no lane or place until this is pressed: the panels above
-               only stage what they pick. -->
-          <ui_button name="btn_add_spool"
-                     width="content" height="#button_height" text="Assign Spool" variant="primary" hidden="true">
-            <bind_flag_if cond="ams_edit_adding eq 0" flag="hidden"/>
-            <bind_state_if cond="ams_edit_save_state eq 1" state="disabled"/>
-            <event_cb trigger="clicked" callback="ams_edit_add_spool_cb"/>
-          </ui_button>
-          <!-- One status slot: lane records still loading, what a waiting
-               save is queued behind, a save that failed, or why Clear is
-               greyed (the print draws from this lane). The slot sits in the
-               action row, so a status never moves the rows above it. -->
-          <text_small name="lane_records_loading"
-                      width="1" height="#button_height" flex_grow="1" long_mode="dots" text="Loading lane details…"
-                      style_text_color="#text_muted">
-            <bind_flag_if_eq subject="ams_lane_records_ready" flag="hidden" ref_value="1"/>
-          </text_small>
-          <text_small name="save_waiting"
-                      width="1" height="#button_height" flex_grow="1" long_mode="dots"
-                      bind_text="ams_edit_save_wait_text" style_text_color="#text_muted">
-            <bind_flag_if cond="ams_edit_save_state ne 1" flag="hidden"/>
-          </text_small>
-          <text_small name="save_error"
-                      width="1" height="#button_height" flex_grow="1" long_mode="dots" bind_text="ams_edit_save_error"
-                      style_text_color="#danger">
-            <bind_flag_if cond="ams_edit_save_state ne 2" flag="hidden"/>
-          </text_small>
-          <text_small name="clear_hint"
-                      width="1" flex_grow="1" bind_text="ams_edit_clear_hint" long_mode="wrap"
-                      style_text_color="#text_muted">
-            <bind_flag_if cond="ams_edit_clear_blocked eq 0 or ams_edit_save_state ne 0" flag="hidden"/>
-          </text_small>
-        </lv_obj>
       </lv_obj>
 
       <!-- ============================================================ -->
@@ -511,27 +488,18 @@
                              spool_name="empty_last_spool" title_subject="ams_edit_empty_title"
                              line1_subject="ams_edit_last_product" line2_subject="ams_edit_last_material"
                              hide_badge="true" hide_chevron="true" spool_opa="70"/>
-        <ui_button name="btn_same_filament"
-                   width="100%" height="#button_height" text="Same Filament, New Spool" variant="primary" hidden="true">
-          <bind_flag_if_eq subject="ams_edit_has_last" flag="hidden" ref_value="0"/>
-          <bind_state_if cond="ams_edit_save_state eq 1 or ams_lane_records_ready eq 0" state="disabled"/>
-          <event_cb trigger="clicked" callback="ams_edit_same_filament_cb"/>
-        </ui_button>
-        <ui_button name="btn_edit_filament" width="100%" height="#button_height" text="Edit Filament" variant="outline">
-          <bind_state_if cond="ams_edit_save_state eq 1" state="disabled"/>
-          <event_cb trigger="clicked" callback="ams_edit_edit_filament_cb"/>
-        </ui_button>
         <ui_button name="btn_choose_spool"
                    width="100%" height="#button_height" text="Choose a Different Spool" variant="outline">
+          <bind_state_if cond="ams_edit_save_state eq 1" state="disabled"/>
           <event_cb trigger="clicked" callback="ams_edit_choose_spool_cb"/>
         </ui_button>
         <!-- A lane that ran out still holds its record or Spoolman link:
              clearing it (and archiving the spool) happens here. -->
         <ui_button name="btn_clear_empty"
-                   width="100%" height="#button_height" text="Clear Lane" variant="outline" style_border_color="#danger"
-                   style_text_color="#danger" hidden="true">
+                   width="100%" height="#button_height" text="Clear Spool" variant="outline"
+                   style_border_color="#danger" style_text_color="#danger" hidden="true">
           <bind_flag_if_eq subject="ams_edit_clear_visible" flag="hidden" ref_value="0"/>
-          <bind_state_if_eq subject="ams_edit_clear_blocked" state="disabled" ref_value="1"/>
+          <bind_state_if cond="ams_edit_clear_blocked eq 1 or ams_edit_save_state eq 1" state="disabled"/>
           <event_cb trigger="clicked" callback="ams_edit_clear_spool_cb"/>
         </ui_button>
       </lv_obj>
@@ -582,17 +550,6 @@
                     hidden="true">
           <bind_flag_if cond="ams_edit_save_state ne 1" flag="hidden"/>
         </text_small>
-        <lv_obj name="btn_add_new"
-                width="100%" height="#button_height" style_bg_opa="0" style_border_width="1"
-                style_border_color="#text_muted" style_border_opa="120" style_radius="#border_radius"
-                style_pad_hor="#space_sm" style_pad_ver="0" flex_flow="row" style_flex_main_place="center"
-                style_flex_cross_place="center" style_flex_track_place="center" style_pad_gap="#space_xs"
-                clickable="true" scrollable="false">
-          <style name="styles.press_wash" selector="pressed"/>
-          <event_cb trigger="clicked" callback="ams_edit_add_new_spool_cb"/>
-          <icon src="plus" size="sm" variant="muted" clickable="false" event_bubble="true"/>
-          <text_body text="Not Listed? Add New Spool" clickable="false" event_bubble="true"/>
-        </lv_obj>
       </lv_obj>
 
       <!-- ============================================================ -->
@@ -744,22 +701,7 @@
                 style_pad_gap="#space_xs" scrollable="false">
           <text_body width="#ams_edit_label_w" text="Temps" long_mode="dots"/>
           <text_small name="filament_temps"
-                      flex_grow="1" bind_text="ams_edit_temp_text" long_mode="dots" style_text_color="#text_muted">
-            <bind_flag_if_eq subject="ams_edit_material_wait" flag="hidden" ref_value="1"/>
-          </text_small>
-          <!-- A change waits for its material. There are no temperatures without one, and the
-               open material list leaves this half of the row free. -->
-          <text_small name="material_wait_note"
-                      flex_grow="1" text="Choose a material to save this." long_mode="wrap" style_text_color="#warning"
-                      hidden="true">
-            <bind_flag_if_eq subject="ams_edit_material_wait" flag="hidden" ref_value="0"/>
-          </text_small>
-          <!-- The half the list covers: a long note wraps beside it. -->
-          <lv_obj height="1"
-                  flex_grow="1" style_pad_all="0" style_bg_opa="0" style_border_width="0" scrollable="false"
-                  clickable="false" hidden="true">
-            <bind_flag_if_eq subject="ams_edit_material_wait" flag="hidden" ref_value="0"/>
-          </lv_obj>
+                      flex_grow="1" bind_text="ams_edit_temp_text" long_mode="dots" style_text_color="#text_muted"/>
           <tag_badge subject="ams_edit_tag_temps"/>
         </lv_obj>
 
@@ -789,12 +731,6 @@
                                favorite_subject="ams_edit_tile_fav_${i}" show_subject="ams_edit_tile_fav_${i}"/>
           </repeat>
         </lv_obj>
-
-        <!-- Adding with Spoolman set up: whether the spool goes into it. -->
-        <lv_checkbox name="add_to_spoolman_check"
-                     text="Add to Spoolman" bind_checked="ams_edit_add_to_spoolman" hidden="true">
-          <bind_flag_if cond="ams_edit_adding eq 0 or printer_has_spoolman eq 0" flag="hidden"/>
-        </lv_checkbox>
       </lv_obj>
 
       <!-- ============================================================ -->
@@ -948,5 +884,99 @@
       </lv_obj>
 
     </overlay_panel-overlay_content>
+
+    <!-- What the page's action needs, pinned above its buttons: what a save is waiting on or
+         failed with, and the checkboxes that ride along with it. -->
+    <overlay_panel-overlay_footer>
+      <lv_obj name="footer_notes"
+              width="100%" height="content" flex_flow="row_wrap" style_flex_cross_place="center"
+              style_pad_hor="#space_md" style_pad_ver="0" style_pad_gap="#space_xs" style_pad_column="#space_md"
+              scrollable="false" hidden="true">
+        <bind_flag_if cond="ams_edit_page ne 0" flag="hidden"/>
+        <!-- A new spool is not written yet, why Save is disabled, or that the spool is not loaded. An
+             edit that can be saved needs no note: its changed fields and Save say so. -->
+        <text_small name="draft_note"
+                    width="100%" bind_text="ams_edit_draft_note" long_mode="dots" style_text_color="#text_muted"
+                    hidden="true">
+          <bind_flag_if cond="(ams_edit_adding eq 0 and ams_edit_dirty eq 0 and ams_edit_not_loaded eq 0) or (ams_edit_adding eq 0 and ams_edit_dirty eq 1 and ams_edit_save_ready eq 1)"
+                        flag="hidden"/>
+        </text_small>
+        <!-- A new spool goes into Spoolman only when this is ticked. -->
+        <lv_checkbox name="add_to_spoolman_check"
+                     text="Add to Spoolman" bind_checked="ams_edit_add_to_spoolman" ext_click_area="#ams_edit_check_hit"
+                     hidden="true">
+          <bind_flag_if cond="ams_edit_adding eq 0 or printer_has_spoolman eq 0" flag="hidden"/>
+        </lv_checkbox>
+        <!-- Prints the spool's label once Save has written it. -->
+        <lv_checkbox name="print_label_check"
+                     text="Print label" bind_checked="ams_edit_print_label" ext_click_area="#ams_edit_check_hit"
+                     hidden="true">
+          <bind_flag_if cond="(ams_edit_adding eq 0 and ams_edit_dirty eq 0) or label_printer_configured eq 0"
+                        flag="hidden"/>
+        </lv_checkbox>
+        <!-- One status slot: lane records still loading, what a waiting save is queued behind,
+             a save that failed, or why Remove is greyed (the print draws from this lane). -->
+        <text_small name="lane_records_loading"
+                    width="1" flex_grow="1" long_mode="dots" text="Loading lane details…" style_text_color="#text_muted">
+          <bind_flag_if_eq subject="ams_lane_records_ready" flag="hidden" ref_value="1"/>
+        </text_small>
+        <text_small name="save_waiting"
+                    width="1" flex_grow="1" long_mode="dots" bind_text="ams_edit_save_wait_text"
+                    style_text_color="#text_muted">
+          <bind_flag_if cond="ams_edit_save_state ne 1" flag="hidden"/>
+        </text_small>
+        <text_small name="save_error"
+                    width="1" flex_grow="1" long_mode="dots" bind_text="ams_edit_save_error" style_text_color="#danger">
+          <bind_flag_if cond="ams_edit_save_state ne 2" flag="hidden"/>
+        </text_small>
+        <text_small name="clear_hint"
+                    width="1" flex_grow="1" bind_text="ams_edit_clear_hint" long_mode="wrap"
+                    style_text_color="#text_muted">
+          <bind_flag_if cond="ams_edit_clear_blocked eq 0 or ams_edit_save_state ne 0" flag="hidden"/>
+        </text_small>
+      </lv_obj>
+    </overlay_panel-overlay_footer>
+    <!-- The summary: Change Spool (Save while a draft is open). The empty lane: New Spool or
+         Same Filament. The New Spool list: New Spool. The other pages have no main action. -->
+    <overlay_panel-footer_actions>
+      <bind_flag_if cond="ams_edit_page gt 2" flag="hidden"/>
+      <page_action name="btn_clear_spool"
+                   text="Remove" variant="danger" solid="false" callback="ams_edit_clear_spool_cb" hidden="true">
+        <bind_flag_if cond="ams_edit_page ne 0 or ams_edit_clear_visible eq 0 or ams_edit_dirty eq 1 or ams_edit_adding eq 1"
+                      flag="hidden"/>
+        <bind_state_if cond="ams_edit_clear_blocked eq 1 or ams_edit_save_state eq 1" state="disabled"/>
+      </page_action>
+      <page_action name="btn_summary_print_label"
+                   text="Print Label" variant="secondary" solid="false" callback="ams_edit_print_label_cb" hidden="true">
+        <bind_flag_if cond="ams_edit_page ne 0 or ams_edit_adding eq 1 or ams_edit_dirty eq 1 or label_printer_configured eq 0"
+                      flag="hidden"/>
+      </page_action>
+      <page_action name="btn_my_spools" text="Change Spool" callback="ams_edit_new_spool_cb" hidden="true">
+        <bind_flag_if cond="ams_edit_page ne 0 or ams_edit_adding eq 1 or ams_edit_dirty eq 1" flag="hidden"/>
+        <bind_state_if cond="ams_edit_save_state eq 1" state="disabled"/>
+      </page_action>
+      <!-- New Spool is the second action beside Same Filament, and the main one when it stands alone. -->
+      <page_action name="btn_new_spool"
+                   text="New Spool" variant="secondary" solid="false" callback="ams_edit_start_new_cb" hidden="true">
+        <bind_flag_if cond="ams_edit_page ne 1 or ams_edit_has_last eq 0" flag="hidden"/>
+        <bind_state_if cond="ams_edit_save_state eq 1" state="disabled"/>
+      </page_action>
+      <page_action name="btn_new_spool_only" text="New Spool" callback="ams_edit_start_new_cb" hidden="true">
+        <bind_flag_if cond="ams_edit_page ne 1 or ams_edit_has_last ne 0" flag="hidden"/>
+        <bind_state_if cond="ams_edit_save_state eq 1" state="disabled"/>
+      </page_action>
+      <page_action name="btn_same_filament"
+                   text="Same Filament, New Spool" callback="ams_edit_same_filament_cb" hidden="true">
+        <bind_flag_if cond="ams_edit_page ne 1 or ams_edit_has_last eq 0" flag="hidden"/>
+        <bind_state_if cond="ams_edit_save_state eq 1 or ams_lane_records_ready eq 0" state="disabled"/>
+      </page_action>
+      <page_action name="btn_add_new" text="New Spool" callback="ams_edit_start_new_cb" hidden="true">
+        <bind_flag_if cond="ams_edit_page ne 2" flag="hidden"/>
+      </page_action>
+      <page_action name="btn_save" text="Save" callback="ams_edit_save_cb" hidden="true">
+        <bind_flag_if cond="ams_edit_page ne 0 or (ams_edit_dirty eq 0 and ams_edit_adding eq 0)" flag="hidden"/>
+        <bind_state_if cond="ams_edit_save_ready eq 0 or ams_edit_save_state eq 1" state="disabled"/>
+      </page_action>
+    </overlay_panel-footer_actions>
   </view>
 </component>

@@ -1059,6 +1059,7 @@ translations:
   Change LED color based on printer state: プリンターの状態に応じて LED の色を変更
   Change PIN: PIN を変更
   Change Printer Host: プリンターホスト変更
+  Change Spool: スプールを交換
   Change Tool: ツール交換
   Change Tool While Paused: 一時停止中のツール交換
   Change distance: '距離を変更'
@@ -1073,6 +1074,7 @@ translations:
   Changed for now, but the choice could not be saved and may not last: '変更しましたが、選択を保存できなかったため、元に戻ることがあります'
   Changes apply immediately. Adjust during print for tuning.: 変更は即座に適用されます。印刷中に調整して最適化できます。
   Changes are temporary and reset on printer reboot: 変更は一時的で、プリンター再起動時にリセットされます
+  Changes not saved: '変更は保存されていません'
   Changes printer.cfg and restarts Klipper first: 先に printer.cfg を変更し Klipper を再起動します
   Changing filament: "フィラメント交換中"
   Check AFC configuration: 'AFC 設定を確認してください'
@@ -3881,7 +3883,6 @@ translations:
   Not Enough Filament: フィラメントが不足しています
   Not Enough Memory: "メモリ不足"
   Not Initialized: '初期化されていません'
-  Not Listed? Add New Spool: 見つからない場合は新しいスプールを追加
   Not Now: 今はしない
   Not Supported: 'サポートされていません'
   Not a tool: 'ツールではない'
@@ -3920,6 +3921,14 @@ translations:
   Not removed: '削除されていません'
   Not run: '未実行'
   'Choose a material to save this.': '保存するには素材を選択してください。'
+  'Choose a filament to save this.': '保存するにはフィラメントを選択してください。'
+  'Choose a color to save this.': '保存するには色を選択してください。'
+  'Your changes to {} won''t be saved.': '{}への変更は保存されません。'
+  'Your changes won''t be saved.': '変更は保存されません。'
+  'Not loaded': '未装填'
+  '{}: changes not saved': '{}: 変更は保存されていません'
+  '{} now holds {}; your changes to {} were not saved.': '{}には現在{}が入っています。{}への変更は保存されませんでした。'
+  Not saved until you tap Save: '保存をタップするまで保存されません'
   'Not saved: no material was chosen.': '保存されていません: 素材が選択されていません。'
   Not saved: '保存されていません'
   'Not saved: a different spool is here now.': '保存されていません: 現在は別のスプールが入っています。'
@@ -4443,6 +4452,7 @@ translations:
   Print issue detected: 印刷の問題を検出
   Print it again: 'もう一度印刷'
   Print jobs waiting to run: 実行待ちの印刷ジョブ
+  Print label: 'ラベルを印刷'
   Print paused: 印刷一時停止
   Print photos: '印刷写真'
   'Print preparation failed: {}': '印刷準備に失敗しました: {}'
@@ -5095,6 +5105,7 @@ translations:
   Save for {}: "{} 用に保存"
   Save keeps the values this pass ran. Try again runs the marked changes.: '保存するとこのパスの値が残ります。再試行すると印の付いた変更で実行します。'
   Save offsets?: オフセットを保存しますか？
+  Save or discard your changes before scanning a spool: 'スプールをスキャンする前に、変更を保存または破棄してください'
   Save the corrected value: '補正した値を保存する'
   Save the new heater values to printer.cfg?: 新しいヒーター値をprinter.cfgに保存しますか？
   Save the new heater values to printer.cfg? Klipper restarts.: 新しいヒーター値をprinter.cfgに保存しますか？Klipperが再起動します。
@@ -5208,6 +5219,7 @@ translations:
   Scroll Buttons: スクロールボタン
   Scroll Engage Distance: スクロール開始距離
   Scroll Guard: スクロールガード
+  Search brand or product...: ブランドまたは製品を検索...
   Search filename...: ファイル名を検索...
   Search printers...: プリンターを検索...
   Search spools...: スプール検索...
@@ -5527,7 +5539,7 @@ translations:
   Spoolman Details: 'Spoolmanの詳細'
   Spoolman Not Available: 'Spoolman は利用できません'
   Spoolman Server: Spoolman サーバー
-  Spoolman already has "{}" from this brand in a close color. Use it for lane {}, or add a new filament?: "Spoolman には、このブランドの近い色の「{}」がすでにあります。レーン {} に使用しますか、それとも新しいフィラメントを追加しますか？"
+  Spoolman already has "{}" from this brand in a close color. Use it for {}, or add a new filament?: "Spoolman には、このブランドの近い色の「{}」がすでにあります。{} に使用しますか、それとも新しいフィラメントを追加しますか？"
   Spoolman connected!: Spoolman に接続しました！
   'Spoolman filament: {} applies': 'Spoolmanフィラメント: {}が適用されます'
   Spoolman found! Configuring...: Spoolman を検出しました！設定中...
@@ -6104,7 +6116,7 @@ translations:
   The hub is clear. {} can load now.: 'ハブが空きました。{}を装填できます。'
   "The label didn't print: {}": "ラベルを印刷できませんでした: {}"
   The lane did not reach the toolhead: 'レーンがツールヘッドに届きませんでした'
-  The lane forgets this spool. The filament itself stays where it is.: 'レーンはこのスプールの情報を消去します。フィラメント自体はそのままです。'
+  The lane forgets this spool. Nothing is unloaded.: 'レーンはこのスプールの情報を消去します。排出は行いません。'
   The lane is empty and ready for a new spool.: 'レーンは空で、新しいスプールを入れられます。'
   The lane is loaded. Resume the print?: 'レーンを装填しました。印刷を再開しますか?'
   The lane settings weren't changed, and the spool wasn't saved. Change the spool again to save it.: 'レーンの設定は変更されず、スプールも保存されませんでした。スプールをもう一度変更して保存してください。'
@@ -6621,6 +6633,7 @@ translations:
   This skew is saved. Prints run with it.: 'このスキューは保存済みです。印刷に適用されます。'
   This skew is too large to be real. Measure the ring again.: 'このスキューは実際にはあり得ないほど大きいです。リングをもう一度測ってください。'
   This slot feeds no tool: 'このスロットはどのツールにも供給しません'
+  This spool is no longer here. Discard, put it back, then edit it.: 'このスプールはもうここにありません。破棄して戻してから編集してください。'
   This spool ran out, so the CFS cannot pull the leftover filament back.: 'このスプールは使い切られたため、CFS は残ったフィラメントを引き戻せません。'
   This spool's details haven't loaded from Spoolman yet. Try Save again.: 'このスプールの詳細はまだSpoolmanから読み込まれていません。もう一度保存してください。'
   This spool's details haven't loaded from Spoolman yet. Try again.: 'このスプールの詳細はまだ Spoolman から読み込まれていません。もう一度お試しください。'
@@ -6811,7 +6824,6 @@ translations:
   Towers print at max_accel. Set it to the highest you print with.: タワーは max_accel で印刷されます。実際に使う最も高い値に設定してください。
   Trace: トレース
   Trigger: トリガー
-  Track this spool's weight there: 'このスプールの重量をそこで管理'
   Trailing: 遅延
   Translucent: '半透明'
   'Tried ports {} and {}.': "ポート{}と{}を試しました。"
@@ -7862,6 +7874,7 @@ translations:
   Remaining distance: '残りの距離'
   'Remaining weight': '残り重量'
   'Reset to tag': 'タグから復元'
+  Save or discard your changes first: '先に変更を保存または破棄してください'
   Save skew: 'スキューを保存'
   'Save the Z-offset after the print: saving restarts Klipper.': "印刷後に Z-Offset を保存してください。保存すると Klipper が再起動します。"
   'Save the changes to this spool?': 'このスプールの変更を保存しますか？'
@@ -7882,6 +7895,7 @@ translations:
   The plugin didn't say why.: "プラグインは理由を示していません。"
   '• Below 100%: the extruder pulls less than the gear feeds.': '• 100% より下: エクストルーダーの引き込みがギアの送りより少ない。'
   • It never means the nozzle over-extrudes.: '• ノズルの押し出し過多を意味することはありません。'
+  · changed: '· 変更あり'
   ±{:.2f} mm. Too small to tell from the measuring error.: '±{:.2f} mm。測定誤差と区別できないほど小さい値です。'
   '• Amber: the reading disagrees with where the filament should be.': '• オレンジ色: 読み取り値がフィラメントの想定位置と一致しません。'
   '• Disabled: ignored until switched back on, and the firmware remembers it.': '• 無効: 再び有効にするまで無視され、ファームウェアがその設定を記憶します。'

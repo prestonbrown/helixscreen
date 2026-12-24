@@ -56,11 +56,6 @@ std::string about_lane(const std::string& lane, const std::string& message) {
     return fmt::format(fmt::runtime(lv_tr("{}: {}")), lane, message);
 }
 
-/// @p slot as the editor and the clear toast name it.
-std::string lane_name(const AmsBackend& backend, int slot) {
-    return active_tool_lane_label(helix::lane_noun_for(backend, slot), slot);
-}
-
 /// How a write to a place ended.
 struct Written {
     PendingOutcome outcome = PendingOutcome::Echoed;
@@ -236,12 +231,12 @@ void offer_similar_filament(const FilamentInfo& similar, int slot_index,
     opts.on_cancel = [send] { send(Choice::CreateNew); };
     opts.on_dismiss = [send] { send(Choice::Cancel); };
     opts.owner_token = owner;
-    // Named by lane: the editor may have closed, and the dialog then stands over whatever
-    // screen is up.
+    // Named by place: the editor may have closed, and the dialog then stands over
+    // whatever screen is up.
     const std::string message = fmt::format(
         fmt::runtime(lv_tr("Spoolman already has \"{}\" from this brand in a close color. Use "
-                           "it for lane {}, or add a new filament?")),
-        name, helix::ui::lane_number(slot_index));
+                           "it for {}, or add a new filament?")),
+        name, helix::ui::active_place_label(slot_index));
     if (!modal_confirm(
             lv_tr("Use existing filament?"), message.c_str(), ModalSeverity::Info,
             lv_tr("Use existing"), [send] { send(Choice::UseExisting); }, opts)) {
@@ -401,13 +396,6 @@ void SpoolSaveQueue::patch_details(const std::shared_ptr<Run>& run) {
 
 void SpoolSaveQueue::write_record(const std::shared_ptr<Run>& run) {
     SpoolChange& change = run->change;
-    if (change.files_lane_spool) {
-        // The record describes the spool in the lane as it is now, filament used since the
-        // form was filled included.
-        const SlotInfo now = read_place(change).value_or(change.seen);
-        change.wanted = spool_change::lane_write(change, now);
-        change.base = change.seen = now;
-    }
     const bool spoolman = change.api && get_printer_state().is_spoolman_available();
     switch (change.op) {
     case SpoolOp::CreateSpoolman:
@@ -766,7 +754,7 @@ bool SpoolSaveQueue::start_move(const std::shared_ptr<Run>& run) {
     if (busy(from)) {
         // Two spools trading lanes would each wait for the other.
         fail(run, fmt::format(fmt::runtime(lv_tr("Not saved: {} is still saving. Try again.")),
-                              lane_name(*backend, from)));
+                              active_place_label(from)));
         return false;
     }
     if (const std::string refusal = clear_slot_refusal(from); !refusal.empty()) {
@@ -785,7 +773,7 @@ bool SpoolSaveQueue::start_move(const std::shared_ptr<Run>& run) {
     }
     run->from = from;
     run->from_held = backend->get_slot_info(from);
-    run->from_name = lane_name(*backend, from);
+    run->from_name = active_place_label(from);
     if (run->from_held.remaining_weight_g >= 0.0f) {
         // What is left on the spool is what its lane says now, not what the list said.
         run->change.wanted.remaining_weight_g = run->from_held.remaining_weight_g;
@@ -936,8 +924,9 @@ void SpoolSaveQueue::announce(const Run& run) {
     const SpoolInfo label = change.listed ? *change.listed : label_spool(report.wanted);
     std::shared_ptr<helix::LabelOutcomeHold> printed;
 #if HELIX_HAS_LABEL_PRINTER
-    // A spool new to Spoolman gets its label printed at once, also when its lane refused it.
-    if (report.created.spoolman_id > 0 &&
+    // The label the user asked for prints once the spool is saved, and for a spool new to
+    // Spoolman also when its lane refused it.
+    if (change.print_label && (report.saved || report.created.spoolman_id > 0) &&
         helix::LabelPrinterSettingsManager::instance().is_configured()) {
         printed = print_new_spool_label(label_spool(report.wanted));
     }
@@ -1033,21 +1022,22 @@ void SpoolSaveQueue::show_abandoned() {
     }
 }
 
-bool ask_different_filament(bool registry, std::function<void()> on_update,
-                            std::function<void()> on_unlink, std::function<void()> on_dismiss) {
+lv_obj_t* ask_different_filament(bool registry, std::function<void()> on_update,
+                                 std::function<void()> on_unlink, std::function<void()> on_dismiss,
+                                 std::optional<helix::LifetimeToken> owner_token) {
     ConfirmOptions opts;
     opts.cancel_text = lv_tr("Unlink, keep on this slot");
     opts.on_cancel = std::move(on_unlink);
     opts.on_dismiss = std::move(on_dismiss);
+    opts.owner_token = std::move(owner_token);
     return modal_confirm(
-               lv_tr("Different filament?"),
-               registry ? lv_tr("This doesn't match the linked spool. Update it, or unlink and "
-                                "keep it on this slot?")
-                        : lv_tr("This doesn't match the linked Spoolman spool. Update it in "
-                                "Spoolman, or unlink and keep it on this slot?"),
-               ModalSeverity::Warning,
-               registry ? lv_tr("Update spool") : lv_tr("Update in Spoolman"), std::move(on_update),
-               opts) != nullptr;
+        lv_tr("Different filament?"),
+        registry ? lv_tr("This doesn't match the linked spool. Update it, or unlink and "
+                         "keep it on this slot?")
+                 : lv_tr("This doesn't match the linked Spoolman spool. Update it in "
+                         "Spoolman, or unlink and keep it on this slot?"),
+        ModalSeverity::Warning, registry ? lv_tr("Update spool") : lv_tr("Update in Spoolman"),
+        std::move(on_update), opts);
 }
 
 } // namespace helix::ui

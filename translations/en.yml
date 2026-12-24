@@ -1064,6 +1064,7 @@ translations:
   Change LED color based on printer state: Change LED color based on printer state
   Change PIN: Change PIN
   Change Printer Host: Change Printer Host
+  Change Spool: Change Spool
   Change Tool: Change Tool
   Change Tool While Paused: Change Tool While Paused
   Change distance: Change distance
@@ -1078,6 +1079,7 @@ translations:
   Changed for now, but the choice could not be saved and may not last: Changed for now, but the choice could not be saved and may not last
   Changes apply immediately. Adjust during print for tuning.: Changes apply immediately. Adjust during print for tuning.
   Changes are temporary and reset on printer reboot: Changes are temporary and reset on printer reboot
+  Changes not saved: 'Changes not saved'
   Changes printer.cfg and restarts Klipper first: Changes printer.cfg and restarts Klipper first
   Changing filament: Changing filament
   Check AFC configuration: Check AFC configuration
@@ -3858,7 +3860,6 @@ translations:
   Not Enough Filament: Not Enough Filament
   Not Enough Memory: Not Enough Memory
   Not Initialized: Not Initialized
-  Not Listed? Add New Spool: Not Listed? Add New Spool
   Not Now: Not Now
   Not Supported: Not Supported
   Not a tool: Not a tool
@@ -3897,6 +3898,14 @@ translations:
   Not removed: Not removed
   Not run: Not run
   'Choose a material to save this.': 'Choose a material to save this.'
+  'Choose a filament to save this.': 'Choose a filament to save this.'
+  'Choose a color to save this.': 'Choose a color to save this.'
+  'Your changes to {} won''t be saved.': 'Your changes to {} won''t be saved.'
+  'Your changes won''t be saved.': 'Your changes won''t be saved.'
+  'Not loaded': 'Not loaded'
+  '{}: changes not saved': '{}: changes not saved'
+  '{} now holds {}; your changes to {} were not saved.': '{} now holds {}; your changes to {} were not saved.'
+  Not saved until you tap Save: 'Not saved until you tap Save'
   'Not saved: no material was chosen.': 'Not saved: no material was chosen.'
   Not saved: Not saved
   'Not saved: a different spool is here now.': 'Not saved: a different spool is here now.'
@@ -4420,6 +4429,7 @@ translations:
   Print issue detected: Print issue detected
   Print it again: Print it again
   Print jobs waiting to run: Print jobs waiting to run
+  Print label: 'Print label'
   Print paused: Print paused
   Print photos: Print photos
   'Print preparation failed: {}': 'Print preparation failed: {}'
@@ -5070,6 +5080,8 @@ translations:
   Save for {}: Save for {}
   Save keeps the values this pass ran. Try again runs the marked changes.: Save keeps the values this pass ran. Try again runs the marked changes.
   Save offsets?: Save offsets?
+  Save or discard your changes before scanning a spool: Save or discard your changes before scanning a spool
+  Save or discard your changes first: Save or discard your changes first
   Save skew: Save skew
   'Save the Z-offset after the print: saving restarts Klipper.': 'Save the Z-offset after the print: saving restarts Klipper.'
   Save the changes to this spool?: Save the changes to this spool?
@@ -5185,6 +5197,7 @@ translations:
   Scroll Buttons: Scroll Buttons
   Scroll Engage Distance: Scroll Engage Distance
   Scroll Guard: Scroll Guard
+  Search brand or product...: Search brand or product...
   Search filename...: Search filename...
   Search printers...: Search printers...
   Search spools...: Search spools...
@@ -5504,7 +5517,7 @@ translations:
   Spoolman Details: Spoolman Details
   Spoolman Not Available: Spoolman Not Available
   Spoolman Server: Spoolman Server
-  Spoolman already has "{}" from this brand in a close color. Use it for lane {}, or add a new filament?: Spoolman already has "{}" from this brand in a close color. Use it for lane {}, or add a new filament?
+  Spoolman already has "{}" from this brand in a close color. Use it for {}, or add a new filament?: Spoolman already has "{}" from this brand in a close color. Use it for {}, or add a new filament?
   Spoolman connected!: Spoolman connected!
   'Spoolman filament: {} applies': 'Spoolman filament: {} applies'
   Spoolman found! Configuring...: Spoolman found! Configuring...
@@ -6074,7 +6087,7 @@ translations:
   The hub is clear. {} can load now.: The hub is clear. {} can load now.
   "The label didn't print: {}": "The label didn't print: {}"
   The lane did not reach the toolhead: The lane did not reach the toolhead
-  The lane forgets this spool. The filament itself stays where it is.: The lane forgets this spool. The filament itself stays where it is.
+  The lane forgets this spool. Nothing is unloaded.: The lane forgets this spool. Nothing is unloaded.
   The lane is empty and ready for a new spool.: The lane is empty and ready for a new spool.
   The lane is loaded. Resume the print?: The lane is loaded. Resume the print?
   The lane settings weren't changed, and the spool wasn't saved. Change the spool again to save it.: The lane settings weren't changed, and the spool wasn't saved. Change the spool again to save it.
@@ -6583,6 +6596,7 @@ translations:
   This skew is saved. Prints run with it.: This skew is saved. Prints run with it.
   This skew is too large to be real. Measure the ring again.: This skew is too large to be real. Measure the ring again.
   This slot feeds no tool: This slot feeds no tool
+  This spool is no longer here. Discard, put it back, then edit it.: This spool is no longer here. Discard, put it back, then edit it.
   This spool ran out, so the CFS cannot pull the leftover filament back.: This spool ran out, so the CFS cannot pull the leftover filament back.
   This spool's details haven't loaded from Spoolman yet. Try Save again.: This spool's details haven't loaded from Spoolman yet. Try Save again.
   This spool's details haven't loaded from Spoolman yet. Try again.: This spool's details haven't loaded from Spoolman yet. Try again.
@@ -6773,7 +6787,6 @@ translations:
   Towers print at max_accel. Set it to the highest you print with.: Towers print at max_accel. Set it to the highest you print with.
   Trace: Trace
   Trigger: Trigger
-  Track this spool's weight there: Track this spool's weight there
   Trailing: Trailing
   Translucent: Translucent
   'Tried ports {} and {}.': 'Tried ports {} and {}.'
@@ -7820,6 +7833,7 @@ translations:
   The plugin didn't say why.: "The plugin didn't say why."
   '• Below 100%: the extruder pulls less than the gear feeds.': '• Below 100%: the extruder pulls less than the gear feeds.'
   • It never means the nozzle over-extrudes.: • It never means the nozzle over-extrudes.
+  · changed: '· changed'
   ±{:.2f} mm. Too small to tell from the measuring error.: ±{:.2f} mm. Too small to tell from the measuring error.
   '• Amber: the reading disagrees with where the filament should be.': '• Amber: the reading disagrees with where the filament should be.'
   '• Disabled: ignored until switched back on, and the firmware remembers it.': '• Disabled: ignored until switched back on, and the firmware remembers it.'

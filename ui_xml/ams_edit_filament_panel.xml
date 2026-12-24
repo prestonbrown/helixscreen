@@ -1,10 +1,11 @@
 <?xml version="1.0"?>
 <!-- Copyright (C) 2026 356C LLC -->
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-<!-- The lane editor's Filament panel, its own overlay over the editor: brands on
-     the left, the chosen brand's products on the right, Confirm in the header.
-     The data and callbacks belong to AmsEditOverlay (ams_edit_brand_*,
-     ams_edit_product_*); Back drops the pick. -->
+<!-- The lane editor's Filament panel, its own overlay over the editor: a search
+     and material chips on top, brands on the left, the chosen brand's products on
+     the right. A tap on a product picks it and returns. The data and callbacks
+     belong to AmsEditOverlay (ams_edit_brand_*, ams_edit_product_*,
+     ams_edit_pick_*); Back drops the pick. -->
 <component>
   <styles>
     <!-- The scrollbar at the column's very edge, in the right padding, clear of the rows. -->
@@ -12,21 +13,21 @@
   </styles>
   <view name="ams_edit_filament_panel"
         extends="overlay_panel" z_offset_save_subject="" title="Filament" title_transform="none">
-    <overlay_panel-actions>
-      <header_action name="btn_hdr_confirm"
-                     icon="check" text="Confirm" role="primary" callback="ams_edit_panel_confirm_cb">
-        <bind_state_if_eq subject="ams_edit_panel_ready" state="disabled" ref_value="0"/>
-      </header_action>
-    </overlay_panel-actions>
+    <!-- Brand and product words, any case. -->
+    <overlay_panel-header_content>
+      <text_input name="pick_search"
+                  width="#ams_edit_search_w" placeholder_text="Search brand or product..."
+                  placeholder_tag="Search brand or product..." show_clear_button="true">
+        <event_cb trigger="value_changed" callback="ams_edit_pick_search_cb"/>
+      </text_input>
+    </overlay_panel-header_content>
     <overlay_panel-overlay_content style_pad_left="#space_md"
                                    style_pad_right="#space_md" style_pad_top="#space_xs" style_pad_bottom="#space_sm"
                                    flex_flow="column" style_pad_gap="#space_xs" scrollable="false">
-      <!-- A refused Confirm keeps the panel open and says why. -->
-      <text_small name="brand_error"
-                  width="100%" height="content" long_mode="wrap" bind_text="ams_edit_save_error"
-                  style_text_color="#danger" hidden="true">
-        <bind_flag_if cond="ams_edit_save_state ne 2" flag="hidden"/>
-      </text_small>
+      <!-- One chip per material, built from C++ (build_material_chips): scrolls sideways. -->
+      <lv_obj name="material_row"
+              width="100%" height="content" flex_flow="row" style_pad_all="0" style_pad_gap="#space_xs" scroll_dir="hor"
+              scrollbar_mode="off"/>
       <lv_obj name="brand_columns"
               width="100%" flex_grow="1" flex_flow="row" style_pad_all="0" style_pad_gap="#space_sm" scrollable="false">
         <lv_obj name="brand_column"

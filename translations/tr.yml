@@ -1054,6 +1054,7 @@ translations:
   "Change LED color based on printer state": "Yazıcı durumuna göre LED rengini değiştir"
   "Change PIN": "PIN Değiştir"
   "Change Printer Host": "Yazıcı Sunucu Ayarları"
+  Change Spool: Makarayı değiştir
   "Change Tool": "Baskı Kafasını Değiştir"
   "Change Tool While Paused": "Duraklatılmışken Kafayı Değiştir"
   Change distance: 'Mesafeyi değiştir'
@@ -1068,6 +1069,7 @@ translations:
   Changed for now, but the choice could not be saved and may not last: 'Şimdilik değiştirildi, ancak seçim kaydedilemedi ve kalıcı olmayabilir'
   "Changes apply immediately. Adjust during print for tuning.": "Değişiklikler hemen uygulanır. İnce ayar için baskı sırasında düzenleyebilirsiniz."
   "Changes are temporary and reset on printer reboot": "Değişiklikler geçicidir; yazıcı yeniden açılınca sıfırlanır"
+  Changes not saved: 'Değişiklikler kaydedilmedi'
   "Changes printer.cfg and restarts Klipper first": "printer.cfg dosyasını değiştirir ve önce Klipper'ı yeniden başlatır"
   "Changing filament": "Filament değiştiriliyor"
   "Check AFC configuration": "AFC yapılandırmasını kontrol et"
@@ -3823,7 +3825,6 @@ translations:
   "Not Enough Filament": "Yeterli Filament Yok"
   "Not Enough Memory": "Yetersiz Bellek"
   "Not Initialized": "Başlatılmadı"
-  "Not Listed? Add New Spool": "Listede Yok mu? Yeni Makara Ekle"
   "Not Now": "Şimdi Değil"
   "Not Supported": "Desteklenmiyor"
   "Not a tool": "Baskı kafası değil"
@@ -3861,6 +3862,14 @@ translations:
   Not removed: "Kaldırılmadı"
   "Not run": "Çalıştırılmadı"
   'Choose a material to save this.': 'Kaydetmek için bir malzeme seçin.'
+  'Choose a filament to save this.': 'Kaydetmek için bir filament seçin.'
+  'Choose a color to save this.': 'Kaydetmek için bir renk seçin.'
+  'Your changes to {} won''t be saved.': '{} üzerindeki değişiklikleriniz kaydedilmeyecek.'
+  'Your changes won''t be saved.': 'Değişiklikleriniz kaydedilmeyecek.'
+  'Not loaded': 'Yüklenmedi'
+  '{}: changes not saved': '{}: değişiklikler kaydedilmedi'
+  '{} now holds {}; your changes to {} were not saved.': '{} artık {} içeriyor; {} üzerindeki değişiklikleriniz kaydedilmedi.'
+  Not saved until you tap Save: 'Kaydet''e dokunana kadar kaydedilmez'
   'Not saved: no material was chosen.': 'Kaydedilemedi: malzeme seçilmedi.'
   Not saved: "Kaydedilmedi"
   'Not saved: a different spool is here now.': 'Kaydedilemedi: burada artık başka bir makara var.'
@@ -4382,6 +4391,7 @@ translations:
   "Print issue detected": "Baskı sorunu algılandı"
   Print it again: "Yeniden bas"
   "Print jobs waiting to run": "Çalıştırılmayı bekleyen baskılar"
+  Print label: 'Etiket yazdır'
   "Print paused": "Baskı duraklatıldı"
   "Print photos": "Baskı Fotoğrafları"
   "Print preparation failed: {}": "Baskı hazırlığı başarısız: {}"
@@ -5027,6 +5037,8 @@ translations:
   "Save for {}": "{} için kaydet"
   "Save keeps the values this pass ran. Try again runs the marked changes.": "Kaydet, bu denemede kullanılan değerleri korur. Tekrar dene, işaretlenen değişiklikleri uygular."
   "Save offsets?": "Ofsetler kaydedilsin mi?"
+  "Save or discard your changes before scanning a spool": "Makara taramadan önce değişikliklerinizi kaydedin veya atın"
+  "Save or discard your changes first": "Önce değişikliklerinizi kaydedin veya atın"
   Save skew: "Eğikliği kaydet"
   "Save the Z-offset after the print: saving restarts Klipper.": "Z ofsetini baskıdan sonra kaydedin: kaydetmek Klipper'ı yeniden başlatır."
   "Save the changes to this spool?": "Bu makaraya yapılan değişiklikler kaydedilsin mi?"
@@ -5141,6 +5153,7 @@ translations:
   "Scroll Buttons": "Kaydırma Düğmeleri"
   "Scroll Engage Distance": "Kaydırmayı Başlatma Mesafesi"
   "Scroll Guard": "Kaydırma Koruması"
+  Search brand or product...: Marka veya ürün ara...
   "Search filename...": "Dosya adı ara..."
   "Search printers...": "Yazıcı ara..."
   "Search spools...": "Makara ara..."
@@ -5458,7 +5471,7 @@ translations:
   "Spoolman Details": "Spoolman ayrıntıları"
   "Spoolman Not Available": "Spoolman kullanılamıyor"
   "Spoolman Server": "Spoolman sunucusu"
-  "Spoolman already has \"{}\" from this brand in a close color. Use it for lane {}, or add a new filament?": "Spoolman'da bu markanın benzer renkte \"{}\" filamenti zaten var. {} kanalı için bunu mu kullanmak, yoksa yeni filament mi eklemek istersiniz?"
+  "Spoolman already has \"{}\" from this brand in a close color. Use it for {}, or add a new filament?": "Spoolman'da bu markanın benzer renkte \"{}\" filamenti zaten var. {} için bunu mu kullanmak, yoksa yeni filament mi eklemek istersiniz?"
   "Spoolman connected!": "Spoolman bağlantısı kuruldu!"
   'Spoolman filament: {} applies': 'Spoolman filamenti: {} geçerli'
   "Spoolman found! Configuring...": "Spoolman bulundu! Yapılandırılıyor..."
@@ -6014,7 +6027,7 @@ translations:
   "The hub is clear. {} can load now.": "Birleştirme noktası boş. {} artık yüklenebilir."
   "The label didn't print: {}": "Etiket yazdırılamadı: {}"
   "The lane did not reach the toolhead": "Kanaldaki filament baskı kafasına ulaşmadı"
-  "The lane forgets this spool. The filament itself stays where it is.": "Kanal bu makaraya ait eşleştirmeyi unutacak. Filament fiziksel olarak yerinde kalacak."
+  "The lane forgets this spool. Nothing is unloaded.": "Kanal bu makaraya ait eşleştirmeyi unutacak. Hiçbir şey boşaltılmaz."
   "The lane is empty and ready for a new spool.": "Kanal boş ve yeni makara için hazır."
   "The lane is loaded. Resume the print?": "Kanal yüklendi. Baskı sürdürülsün mü?"
   The lane settings weren't changed, and the spool wasn't saved. Change the spool again to save it.: 'Kanal ayarları değiştirilmedi ve makara kaydedilmedi. Kaydetmek için makarayı yeniden değiştirin.'
@@ -6506,6 +6519,7 @@ translations:
   This skew is saved. Prints run with it.: "Bu eğiklik kaydedildi. Baskılarda kullanılıyor."
   This skew is too large to be real. Measure the ring again.: "Bu eğiklik gerçek olamayacak kadar büyük. Halkayı yeniden ölçün."
   "This slot feeds no tool": "Bu yuva hiçbir baskı kafasına filament beslemiyor"
+  "This spool is no longer here. Discard, put it back, then edit it.": "Bu makara artık burada değil. Vazgeçin, geri takın, sonra düzenleyin."
   "This spool ran out, so the CFS cannot pull the leftover filament back.": "Bu makarada filament bittiği için CFS kalan filamenti geri çekemiyor."
   "This spool's details haven't loaded from Spoolman yet. Try Save again.": "Bu makaranın bilgileri Spoolman'dan henüz yüklenmedi. Yeniden Kaydet'i deneyin."
   "This system does not support bypass mode": "Bu sistem baypas modunu desteklemiyor"
@@ -6689,7 +6703,6 @@ translations:
   "Towers print at max_accel. Set it to the highest you print with.": "Kuleler max_accel değerinde basılır. Bu değeri kullandığınız en yüksek baskı ivmesine ayarlayın."
   "Trace": "İz"
   "Trigger": "Tetikle"
-  "Track this spool's weight there": "Bu makaranın ağırlığını oradan takip et"
   "Trailing": "Sonda"
   "Translucent": "Yarı saydam"
   "Tried ports {} and {}.": "{} ve {} bağlantı noktaları denendi."
@@ -7820,6 +7833,7 @@ translations:
   "{} is no longer connected. A cycle already running continues on the dryer.": "{} artık bağlı değil. Başlatılmış kurutma döngüsü cihazda devam eder."
   '• Below 100%: the extruder pulls less than the gear feeds.': '• %100''ün altı: ekstrüder dişlinin beslediğinden az çekiyor.'
   • It never means the nozzle over-extrudes.: '• Asla nozülün fazla ekstrüzyon yaptığı anlamına gelmez.'
+  · changed: '· değişti'
   ±{:.2f} mm. Too small to tell from the measuring error.: "±{:.2f} mm. Ölçüm hatasından ayırt edilemeyecek kadar küçük."
   '• Amber: the reading disagrees with where the filament should be.': '• Kehribar: okuma, filamentin olması gereken yerle uyuşmuyor.'
   '• Disabled: ignored until switched back on, and the firmware remembers it.': '• Devre dışı: yeniden açılana kadar yok sayılır ve bellenim bunu hatırlar.'

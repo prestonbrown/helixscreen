@@ -10,6 +10,7 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -128,9 +129,11 @@ enum class SavedPart {
                                             const std::string& suggestion = {},
                                             SavedPart saved = SavedPart::None);
 
-/// Ask whether a linked spool whose filament changed is updated or unlinked. Exactly one of
-/// the three runs, editor open or not. @p registry words it for the printer's own registry.
-bool ask_different_filament(bool registry, std::function<void()> on_update,
-                            std::function<void()> on_unlink, std::function<void()> on_dismiss);
+/// Ask whether a linked spool whose filament changed is updated or unlinked. At most one of the
+/// three runs, and none once @p owner_token expires. @p registry words it for the printer's own
+/// registry. Returns the dialog, or nullptr when it did not show.
+lv_obj_t* ask_different_filament(bool registry, std::function<void()> on_update,
+                                 std::function<void()> on_unlink, std::function<void()> on_dismiss,
+                                 std::optional<helix::LifetimeToken> owner_token);
 
 } // namespace helix::ui

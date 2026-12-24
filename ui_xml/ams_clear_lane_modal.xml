@@ -9,8 +9,7 @@
         extends="dialog_frame" title="Clear Lane?" title_subject="ams_edit_clear_title" icon="alert"
         icon_variant="danger">
     <dialog_frame-body>
-      <text_body width="100%"
-                 text="The lane forgets this spool. The filament itself stays where it is." long_mode="wrap"/>
+      <text_body width="100%" text="The lane forgets this spool. Nothing is unloaded." long_mode="wrap"/>
       <lv_checkbox name="clear_archive_check"
                    text="Spool is empty, archive it in Spoolman" bind_checked="ams_edit_clear_archive"
                    style_margin_top="#space_sm" hidden="true">

@@ -53,13 +53,17 @@ bool only_weight_differs(const SlotInfo& a, const SlotInfo& b) {
     return !contents_differ(weighed, b);
 }
 
+bool same_description(const SlotInfo& a, const SlotInfo& b) {
+    return helix::text_io::equals_ignore_case(a.material, b.material) &&
+           helix::text_io::equals_ignore_case(a.brand, b.brand) && a.color_rgb == b.color_rgb;
+}
+
 bool same_filament(const SlotInfo& a, const SlotInfo& b) {
     const std::optional<bool> a_holds = slot_status_reports_filament(a.status);
     const std::optional<bool> b_holds = slot_status_reports_filament(b.status);
     // A status that says nothing about filament settles nothing.
     const bool presence_differs = a_holds && b_holds && *a_holds != *b_holds;
-    return !presence_differs && helix::text_io::equals_ignore_case(a.material, b.material) &&
-           helix::text_io::equals_ignore_case(a.brand, b.brand) && a.color_rgb == b.color_rgb;
+    return !presence_differs && same_description(a, b);
 }
 
 bool still_holds(const SpoolChange& change, const SlotInfo& now) {
@@ -67,8 +71,12 @@ bool still_holds(const SpoolChange& change, const SlotInfo& now) {
     if (spool_link_of(now) != link) {
         return false;
     }
-    return link.any() || (goes_in(change.op) && !change.files_lane_spool) ||
-           same_filament(change.seen, now);
+    if (link.any() || goes_in(change.op)) {
+        return true;
+    }
+    // An edit describes the spool the lane records, whether or not it is loaded right now.
+    return change.op == SpoolOp::Edit ? same_description(change.seen, now)
+                                      : same_filament(change.seen, now);
 }
 
 SlotInfo rebase_edits(const SlotInfo& base, const SlotInfo& edited, SlotInfo onto) {
@@ -93,6 +101,14 @@ SlotInfo rebase_edits(const SlotInfo& base, const SlotInfo& edited, SlotInfo ont
     take(&SlotInfo::bed_temp);
     take(&SlotInfo::remaining_weight_g);
     take(&SlotInfo::total_weight_g);
+    // A K belongs to the nozzle it was found with and to its source: the three move together.
+    if (base.pressure_advance != edited.pressure_advance ||
+        base.pressure_advance_nozzle_mm != edited.pressure_advance_nozzle_mm ||
+        base.pressure_advance_source != edited.pressure_advance_source) {
+        onto.pressure_advance = edited.pressure_advance;
+        onto.pressure_advance_nozzle_mm = edited.pressure_advance_nozzle_mm;
+        onto.pressure_advance_source = edited.pressure_advance_source;
+    }
     return onto;
 }
 
@@ -108,16 +124,12 @@ void follow(SpoolChange& change, const SlotInfo& settled) {
 }
 
 SlotInfo lane_write(const SpoolChange& change, const SlotInfo& now) {
-    if ((goes_in(change.op) && !change.files_lane_spool) || !contents_differ(now, change.seen)) {
+    if (goes_in(change.op) || !contents_differ(now, change.seen)) {
         return change.wanted;
     }
     SlotInfo out = rebase_edits(change.base, change.wanted, now);
     if (change.op == SpoolOp::Unlink) {
         out.clear_spoolman_link();
-    } else if (change.files_lane_spool) {
-        set_spool_link(out, spool_link_of(change.wanted));
-        out.spoolman_filament_id = change.wanted.spoolman_filament_id;
-        out.spoolman_vendor_id = change.wanted.spoolman_vendor_id;
     }
     return out;
 }

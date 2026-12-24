@@ -1059,6 +1059,7 @@ translations:
   Change LED color based on printer state: Cambia colore LED in base allo stato della stampante
   Change PIN: Cambia PIN
   Change Printer Host: Cambia Host Stampante
+  Change Spool: Cambia bobina
   Change Tool: Cambia utensile
   Change Tool While Paused: Cambia utensile in pausa
   Change distance: 'Cambia distanza'
@@ -1073,6 +1074,7 @@ translations:
   Changed for now, but the choice could not be saved and may not last: 'Modificato per ora, ma la scelta non è stata salvata e potrebbe non durare'
   Changes apply immediately. Adjust during print for tuning.: Le modifiche si applicano immediatamente. Regolare durante la stampa per la messa a punto.
   Changes are temporary and reset on printer reboot: Le modifiche sono temporanee e si resettano al riavvio della stampante
+  Changes not saved: 'Modifiche non salvate'
   Changes printer.cfg and restarts Klipper first: Prima modifica printer.cfg e riavvia Klipper
   Changing filament: "Cambio filamento"
   Check AFC configuration: 'Controlla la configurazione di AFC'
@@ -3881,7 +3883,6 @@ translations:
   Not Enough Filament: Filamento insufficiente
   Not Enough Memory: "Memoria insufficiente"
   Not Initialized: 'Non inizializzato'
-  Not Listed? Add New Spool: Non c'è? Aggiungi nuova bobina
   Not Now: Non ora
   Not Supported: 'Non supportato'
   Not a tool: 'Non è uno strumento'
@@ -3920,6 +3921,14 @@ translations:
   Not removed: Non rimosso
   Not run: 'Non eseguito'
   'Choose a material to save this.': 'Scegli un materiale per salvare.'
+  'Choose a filament to save this.': 'Scegli un filamento per salvare.'
+  'Choose a color to save this.': 'Scegli un colore per salvare.'
+  'Your changes to {} won''t be saved.': 'Le modifiche a {} non verranno salvate.'
+  'Your changes won''t be saved.': 'Le modifiche non verranno salvate.'
+  'Not loaded': 'Non caricato'
+  '{}: changes not saved': '{}: modifiche non salvate'
+  '{} now holds {}; your changes to {} were not saved.': '{} ora contiene {}; le modifiche a {} non sono state salvate.'
+  Not saved until you tap Save: 'Non salvato finché non tocchi Salva'
   'Not saved: no material was chosen.': 'Non salvato: nessun materiale scelto.'
   Not saved: Non salvato
   'Not saved: a different spool is here now.': 'Non salvato: ora qui c''è un''altra bobina.'
@@ -4443,6 +4452,7 @@ translations:
   Print issue detected: Problema di stampa rilevato
   Print it again: Stampa di nuovo
   Print jobs waiting to run: Lavori di stampa in attesa
+  Print label: 'Stampa etichetta'
   Print paused: Stampa in pausa
   Print photos: 'Foto di stampa'
   'Print preparation failed: {}': 'Preparazione stampa fallita: {}'
@@ -5095,6 +5105,7 @@ translations:
   Save for {}: "Salva per {}"
   Save keeps the values this pass ran. Try again runs the marked changes.: 'Salva mantiene i valori di questo passaggio. Riprova usa le modifiche evidenziate.'
   Save offsets?: Salvare gli offset?
+  Save or discard your changes before scanning a spool: 'Salva o scarta le modifiche prima di scansionare una bobina'
   Save the corrected value: 'Salva il valore corretto'
   Save the new heater values to printer.cfg?: Salvare i nuovi valori del riscaldatore in printer.cfg?
   Save the new heater values to printer.cfg? Klipper restarts.: Salvare i nuovi valori del riscaldatore in printer.cfg? Klipper si riavvia.
@@ -5208,6 +5219,7 @@ translations:
   Scroll Buttons: Pulsanti di scorrimento
   Scroll Engage Distance: Distanza di attivazione scorrimento
   Scroll Guard: Protezione scorrimento
+  Search brand or product...: Cerca marca o prodotto...
   Search filename...: Cerca nome file...
   Search printers...: Cerca stampanti...
   Search spools...: Cerca bobine...
@@ -5527,7 +5539,7 @@ translations:
   Spoolman Details: 'Dettagli Spoolman'
   Spoolman Not Available: 'Spoolman non disponibile'
   Spoolman Server: Server Spoolman
-  Spoolman already has "{}" from this brand in a close color. Use it for lane {}, or add a new filament?: "Spoolman ha già \"{}\" di questa marca in un colore simile. Usarlo per la corsia {} o aggiungere un nuovo filamento?"
+  Spoolman already has "{}" from this brand in a close color. Use it for {}, or add a new filament?: "Spoolman ha già \"{}\" di questa marca in un colore simile. Usarlo per {} o aggiungere un nuovo filamento?"
   Spoolman connected!: Spoolman connesso!
   'Spoolman filament: {} applies': 'Filamento Spoolman: vale {}'
   Spoolman found! Configuring...: Spoolman trovato! Configurazione...
@@ -6104,7 +6116,7 @@ translations:
   The hub is clear. {} can load now.: 'L''hub è libero. {} ora può caricare.'
   "The label didn't print: {}": "L'etichetta non è stata stampata: {}"
   The lane did not reach the toolhead: 'La corsia non ha raggiunto la testina'
-  The lane forgets this spool. The filament itself stays where it is.: 'La corsia dimentica questa bobina. Il filamento resta dov''è.'
+  The lane forgets this spool. Nothing is unloaded.: 'La corsia dimentica questa bobina. Non viene scaricato nulla.'
   The lane is empty and ready for a new spool.: 'La corsia è vuota e pronta per una nuova bobina.'
   The lane is loaded. Resume the print?: 'La corsia è caricata. Riprendere la stampa?'
   The lane settings weren't changed, and the spool wasn't saved. Change the spool again to save it.: 'Le impostazioni della corsia non sono state modificate e la bobina non è stata salvata. Modifica di nuovo la bobina per salvarla.'
@@ -6621,6 +6633,7 @@ translations:
   This skew is saved. Prints run with it.: Questo fuorisquadro è salvato. Le stampe lo usano.
   This skew is too large to be real. Measure the ring again.: Questo fuorisquadro è troppo grande per essere reale. Rimisura l'anello.
   This slot feeds no tool: 'Questo slot non alimenta alcuno strumento'
+  This spool is no longer here. Discard, put it back, then edit it.: 'Questa bobina non è più qui. Scarta, rimettila al suo posto, poi modificala.'
   This spool ran out, so the CFS cannot pull the leftover filament back.: 'Questa bobina è finita, quindi il CFS non può ritirare il filamento rimasto.'
   This spool's details haven't loaded from Spoolman yet. Try Save again.: 'I dettagli di questa bobina non sono ancora stati caricati da Spoolman. Premi di nuovo Salva.'
   This spool's details haven't loaded from Spoolman yet. Try again.: 'I dettagli di questa bobina non sono ancora stati caricati da Spoolman. Riprova.'
@@ -6811,7 +6824,6 @@ translations:
   Towers print at max_accel. Set it to the highest you print with.: Le torri vengono stampate a max_accel. Impostalo al valore più alto con cui stampi.
   Trace: Traccia
   Trigger: Attivazione
-  Track this spool's weight there: 'Traccia lì il peso di questa bobina'
   Trailing: In ritardo
   Translucent: 'Traslucido'
   'Tried ports {} and {}.': "Provate le porte {} e {}."
@@ -7862,6 +7874,7 @@ translations:
   Remaining distance: 'Distanza rimasta'
   'Remaining weight': 'Peso rimanente'
   'Reset to tag': 'Ripristina dal tag'
+  Save or discard your changes first: 'Salva o scarta prima le modifiche'
   Save skew: Salva fuorisquadro
   'Save the Z-offset after the print: saving restarts Klipper.': "Salva lo Z-Offset dopo la stampa: il salvataggio riavvia Klipper."
   'Save the changes to this spool?': 'Salvare le modifiche a questa bobina?'
@@ -7882,6 +7895,7 @@ translations:
   The plugin didn't say why.: "Il plugin non ha indicato il motivo."
   '• Below 100%: the extruder pulls less than the gear feeds.': '• Sotto il 100%: l''estrusore tira meno di quanto spinge l''ingranaggio.'
   • It never means the nozzle over-extrudes.: '• Non significa mai che l''ugello sovraestrude.'
+  · changed: '· modificato'
   ±{:.2f} mm. Too small to tell from the measuring error.: ±{:.2f} mm. Troppo piccolo per distinguerlo dall'errore di misura.
   '• Amber: the reading disagrees with where the filament should be.': '• Ambra: la lettura non corrisponde a dove dovrebbe trovarsi il filamento.'
   '• Disabled: ignored until switched back on, and the firmware remembers it.': '• Disattivato: ignorato finché non viene riattivato, e il firmware lo ricorda.'

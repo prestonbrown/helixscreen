@@ -1059,6 +1059,7 @@ translations:
   Change LED color based on printer state: 根据打印机状态更改 LED 颜色
   Change PIN: 更改 PIN
   Change Printer Host: 更改打印机主机
+  Change Spool: 更换料盘
   Change Tool: 切换工具
   Change Tool While Paused: 暂停时切换工具
   Change distance: '更改距离'
@@ -1073,6 +1074,7 @@ translations:
   Changed for now, but the choice could not be saved and may not last: '暂时已更改，但无法保存该选择，可能不会保留'
   Changes apply immediately. Adjust during print for tuning.: 更改立即生效。可在打印时调整进行调优。
   Changes are temporary and reset on printer reboot: 更改是临时的，打印机重启后会重置
+  Changes not saved: '更改未保存'
   Changes printer.cfg and restarts Klipper first: 先修改 printer.cfg 并重启 Klipper
   Changing filament: "正在更换耗材"
   Check AFC configuration: '请检查 AFC 配置'
@@ -3881,7 +3883,6 @@ translations:
   Not Enough Filament: 耗材不足
   Not Enough Memory: "内存不足"
   Not Initialized: '未初始化'
-  Not Listed? Add New Spool: 不在列表中？添加新料盘
   Not Now: 暂不
   Not Supported: '不支持'
   Not a tool: '不是工具'
@@ -3920,6 +3921,14 @@ translations:
   Not removed: '未移除'
   Not run: '未运行'
   'Choose a material to save this.': '请选择材料以保存。'
+  'Choose a filament to save this.': '选择耗材以保存。'
+  'Choose a color to save this.': '选择颜色以保存。'
+  'Your changes to {} won''t be saved.': '对{}的更改将不会保存。'
+  'Your changes won''t be saved.': '更改将不会保存。'
+  'Not loaded': '未装载'
+  '{}: changes not saved': '{}：更改未保存'
+  '{} now holds {}; your changes to {} were not saved.': '{} 现在装有 {}；你对 {} 的更改未保存。'
+  Not saved until you tap Save: '点击保存后才会保存'
   'Not saved: no material was chosen.': '未保存：未选择材料。'
   Not saved: '未保存'
   'Not saved: a different spool is here now.': '未保存：此处现在是另一个料盘。'
@@ -4443,6 +4452,7 @@ translations:
   Print issue detected: 检测到打印问题
   Print it again: '再次打印'
   Print jobs waiting to run: 等待执行的打印任务
+  Print label: '打印标签'
   Print paused: 打印已暂停
   Print photos: '打印照片'
   'Print preparation failed: {}': '打印准备失败: {}'
@@ -5095,6 +5105,7 @@ translations:
   Save for {}: "为 {} 保存"
   Save keeps the values this pass ran. Try again runs the marked changes.: '保存将保留本轮的数值。重试将使用标记的更改。'
   Save offsets?: 保存偏移？
+  Save or discard your changes before scanning a spool: '扫描料盘前，请先保存或放弃更改'
   Save the corrected value: '保存修正后的值'
   Save the new heater values to printer.cfg?: 将新的加热器参数保存到printer.cfg？
   Save the new heater values to printer.cfg? Klipper restarts.: 将新的加热器参数保存到printer.cfg？Klipper将重启。
@@ -5208,6 +5219,7 @@ translations:
   Scroll Buttons: 滚动按钮
   Scroll Engage Distance: 滚动触发距离
   Scroll Guard: 滚动保护
+  Search brand or product...: 搜索品牌或产品...
   Search filename...: 搜索文件名...
   Search printers...: 搜索打印机...
   Search spools...: 搜索料盘...
@@ -5527,7 +5539,7 @@ translations:
   Spoolman Details: 'Spoolman 详情'
   Spoolman Not Available: 'Spoolman 不可用'
   Spoolman Server: Spoolman 服务器
-  Spoolman already has "{}" from this brand in a close color. Use it for lane {}, or add a new filament?: "Spoolman 中已有此品牌颜色相近的“{}”。用于耗材通道{}，还是添加新耗材？"
+  Spoolman already has "{}" from this brand in a close color. Use it for {}, or add a new filament?: "Spoolman 中已有此品牌颜色相近的“{}”。用于{}，还是添加新耗材？"
   Spoolman connected!: Spoolman 已连接！
   'Spoolman filament: {} applies': 'Spoolman耗材：使用{}'
   Spoolman found! Configuring...: 已找到 Spoolman！正在配置...
@@ -6104,7 +6116,7 @@ translations:
   The hub is clear. {} can load now.: '集线器已空闲。{}现在可以加载。'
   "The label didn't print: {}": "标签未打印：{}"
   The lane did not reach the toolhead: '耗材通道未到达工具头'
-  The lane forgets this spool. The filament itself stays where it is.: '耗材通道将忘记此料盘。耗材本身保持原位。'
+  The lane forgets this spool. Nothing is unloaded.: '耗材通道将忘记此料盘。不会卸载耗材。'
   The lane is empty and ready for a new spool.: '耗材通道已空，可放入新料盘。'
   The lane is loaded. Resume the print?: '耗材通道已加载。恢复打印?'
   The lane settings weren't changed, and the spool wasn't saved. Change the spool again to save it.: '料盘通道设置未更改,料盘也未保存。请再次更改料盘以保存。'
@@ -6621,6 +6633,7 @@ translations:
   This skew is saved. Prints run with it.: '此偏斜值已保存。打印时会应用。'
   This skew is too large to be real. Measure the ring again.: '此偏斜值过大，不可能属实。请重新测量圆环。'
   This slot feeds no tool: '此槽位不向任何工具供料'
+  This spool is no longer here. Discard, put it back, then edit it.: '此料盘已不在这里。请先丢弃，放回后再编辑。'
   This spool ran out, so the CFS cannot pull the leftover filament back.: '此料盘已用完，CFS 无法将剩余耗材抽回。'
   This spool's details haven't loaded from Spoolman yet. Try Save again.: '此料盘的详细信息尚未从 Spoolman 加载。请再次点击保存。'
   This spool's details haven't loaded from Spoolman yet. Try again.: '此料盘的详细信息尚未从 Spoolman 加载。请重试。'
@@ -6811,7 +6824,6 @@ translations:
   Towers print at max_accel. Set it to the highest you print with.: 测试塔以 max_accel 打印。请设为你打印时用的最高值。
   Trace: 跟踪
   Trigger: 触发器
-  Track this spool's weight there: '在其中跟踪此料盘的重量'
   Trailing: 滞后
   Translucent: '半透明'
   'Tried ports {} and {}.': "已尝试端口 {} 和 {}。"
@@ -7862,6 +7874,7 @@ translations:
   Remaining distance: '剩余距离'
   'Remaining weight': '剩余重量'
   'Reset to tag': '恢复标签值'
+  Save or discard your changes first: '请先保存或放弃更改'
   Save skew: '保存偏斜'
   'Save the Z-offset after the print: saving restarts Klipper.': "请在打印结束后保存 Z 偏移：保存会重启 Klipper。"
   'Save the changes to this spool?': '保存此料盘的更改？'
@@ -7882,6 +7895,7 @@ translations:
   The plugin didn't say why.: "插件未说明原因。"
   '• Below 100%: the extruder pulls less than the gear feeds.': '• 低于 100%：挤出机拉入的少于齿轮送出的。'
   • It never means the nozzle over-extrudes.: '• 这从不表示喷嘴挤出过量。'
+  · changed: '· 已更改'
   ±{:.2f} mm. Too small to tell from the measuring error.: '±{:.2f} mm。数值太小，无法与测量误差区分。'
   '• Amber: the reading disagrees with where the filament should be.': '• 警告色：读数与耗材应在的位置不符。'
   '• Disabled: ignored until switched back on, and the firmware remembers it.': '• 已禁用：在重新启用前将被忽略，固件会记住此设置。'

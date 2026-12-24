@@ -705,6 +705,8 @@ src/ui/filament/ui_ams_slot.cpp
 src/ui/filament/spool_spin.cpp
 src/ui/filament/spool_assign.cpp
 src/ui/filament/spool_change.cpp
+src/ui/filament/spool_editor.cpp
+src/ui/filament/spool_form.cpp
 src/ui/filament/spool_assigned_notice.cpp
 src/ui/filament/spool_save_queue.cpp
 src/ui/filament/ui_ams_slot_spin.cpp

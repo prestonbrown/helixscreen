@@ -92,7 +92,6 @@
 0.057	ActionPromptModal: swatch grid uses the room a 480x272 screen has
 0.057	ActionPromptModal: the hex color prompt fits a 480x320 card unscrolled
 0.052	Add printer: an untested Save is enabled, asks, and Save anyway adds
-0.112	Add to Spoolman files the lane's spool as it stands and links it
 0.197	After an RPC timeout a dropped socket hands over to the busy->idle edge
 0.109	After an RPC timeout only the backstop ends a run that never answers
 0.147	Alert outcomes: each way a dialog closes counts once
@@ -263,7 +262,6 @@
 0.089	Opening another file while the start is in flight keeps the started file's picks
 0.058	Options shows Default Parameters only for macros that take parameters
 0.107	Orientation flip rewires the panel's widget pointers into the rebuilt tree
-0.091	Other on a lane with no material asks for one, and Back drops the pick
 0.051	OutputBuffer holds the reader back while full
 3.265	Overlays rebuild on reopen and take late callbacks closed
 0.067	Overview tile: a unit that gains art becomes a tile
@@ -353,7 +351,6 @@
 0.145	Reset to tag restores identity, not just the color
 0.157	Ring dumps stay whole while another thread logs and seals chunks
 0.125	SDL clear_render_source waits out a render call in flight
-0.131	Same Filament, New Spool assigns a full spool of what the lane held
 0.067	Save to Config reports what became of the value
 0.066	Saving keeps how the macro heats with the material
 0.050	Screen & Power rows write the setting Settings reads
@@ -470,7 +467,6 @@
 0.108	a Print Files start ends a reprint waiting on a gate dialog
 0.101	a Print Files start while a reprint reads its file ends the reprint
 0.119	a RESTART that never went out is not read as a restart because Moonraker was silent
-0.131	a Runout Backup pick saves at once and the page says what a runout does
 0.254	a Spoolman save completes though the editor is covered or closed
 0.078	a Stop or a sweep that dies drops the preview and its stream
 0.179	a USB copy that lands after another file opened keeps the tap's picks
@@ -483,7 +479,6 @@
 0.060	a bed temperature picked on the intro is the probe's
 0.066	a bouncing saver restarted on a finished print, its old overlay not yet deleted, runs on
 0.238	a box-held lane shows the box and names only a disagreeing spool
-0.221	a brand picked on the form asks for its material at once
 0.076	a built widget sized by a style token follows a token change
 0.203	a cache generation landing after deinit leaves the tile alone
 0.067	a calibration asks about the bed only while a print may be on it
@@ -492,15 +487,10 @@
 0.120	a capture with dropped samples is retried once, then fails
 0.232	a card more than one step away runs through the values between, then settles
 0.210	a chained More PATCH that fails says so and still commits
-0.150	a change confirmed for a spool that was swapped writes nothing
-0.137	a change queued behind a save is delivered to its own lane after the editor closes
-1.881	a change to filament with no material waits for one
-0.088	a change waiting on a Spoolman save is saved after the editor closes
 0.332	a changed high fly text line waits for a frame that repaints under it
 0.077	a chip the phase sheds is never placed without room
 0.061	a chunk size past 31 bits ends the request without a crash
 0.067	a clean editor shows the lane's filament as a print uses it up
-0.113	a cleared lane that still reads filament offers Edit Filament, not 'is empty'
 0.050	a click on the install row's XML reaches the panel handler
 0.109	a color confirmed after a strip switch lands on the lane shown
 0.112	a combined material+notes save loses neither
@@ -523,7 +513,6 @@
 0.178	a dismissed exclude confirm does not lock exclusion
 0.167	a double tap on Print copies the USB file once
 0.187	a dropped connection stales the cache and keeps its jobs
-0.165	a failed Add to Spoolman says so and leaves the lane as it was
 0.173	a failed USB copy says so and starts nothing
 0.064	a failed print tints the sprite red and burns the toast
 0.132	a failed print turns the swarm red and scatters it
@@ -544,7 +533,6 @@
 0.813	a history notification that cannot patch refetches
 0.132	a job Home cannot check opens in the file view, never starts
 0.177	a label scanned on the empty page or the list opens the summary
-0.165	a lane change never moves an edit in progress or the spools list
 0.058	a lane that cannot store colors shows a multi-color spool read-only; a pick replaces it
 0.058	a lane whose backend reads no tag badges the scan assigned to it
 0.097	a large reprint's file read gets time for its size
@@ -607,7 +595,6 @@
 0.097	a rebuilt tree shows the exact-size copy as an exact copy
 0.100	a reference peak that leaves the zone names the reference
 0.092	a refused Assigned Tool write at Save rolls the lane back and says what saved
-0.105	a refused Filament Confirm keeps the panel open and Back drops the pick
 0.081	a refused add re-enables the button and surfaces the failure
 0.119	a refused final restore still delivers the measured sweep
 0.125	a refused head tap says why and opens and sends nothing
@@ -642,16 +629,13 @@
 0.824	a screensaver preview ignores the activity that launched it, then dismisses
 0.252	a script that never ends is stopped and faults the plugin
 0.116	a second Add to Queue tap during the flight is a no-op
-0.071	a second confirm while a save is in flight is resent and keeps both edits
 0.062	a second size of a .3mf render keeps the card's prescaled image
 0.143	a self-preparing mesh sequence is sent alone, at the bed temperature it needs
 0.077	a self-preparing sequence turns off afterwards the heaters that were off
 0.053	a settle that cannot run or is rejected lands on ERROR
 0.190	a slow Spoolman write shows the save spinner until it answers
 0.095	a spool added by hand is made in the registry and linked to the lane
-0.167	a spool added once and linked is not what the next add links
 0.119	a spool another lane holds is shown there, and picking it moves it
-0.112	a spool refused from the spool list says so over the list
 0.131	a spool swapped under the editor clears the old spool's details
 0.052	a spring printer skips calibration
 0.076	a stalled start gives up, and a later tap starts again
@@ -679,7 +663,6 @@
 0.079	ams_mini spool mode: cells follow a row that resizes
 0.097	ams_mini spool mode: material label fits its reserved column
 0.052	ams_mini: a tile widened from 1x1 to 4x1 at 480x272 draws its lanes
-0.061	an Assigned Tool pick writes through the backend as soon as it is picked
 0.232	an MCU fault is undone with FIRMWARE_RESTART until Klippy is READY
 2.013	an abandoned start never reaches the prep manager its printer freed
 0.308	an applier destroyed with a change in flight answers nobody
@@ -687,7 +670,6 @@
 0.180	an earlier read of a file leaves the detail view judging what it sends
 0.102	an editor open through a host change ends its save, saying why
 0.244	an empty lane opens on its empty page and a filled one on its summary
-0.072	an empty lane's New Spool pages lead back to it
 0.382	an empty-slot block offers Force and Remap; Remap opens the file view
 0.087	an enabled reload rebuilds a placed home tile onto the new runtime
 0.065	an in-flight start refuses a second, then the controller refuses it
@@ -708,7 +690,6 @@
 0.113	another filament on a registry lane is not written until the person says so
 0.348	aqua draws the same frames on several lanes as on one
 0.790	aqua frames and step-downs never grow the heap, and the still rung keeps only the clock
-0.099	assigning a new spool to a lane linked to a registry spool unlinks it
 0.165	auto screws collector sends the gated exit on success
 0.104	auto screws plate gate classifies the DETECT_BED_PLATE verdict
 0.144	auto_detect_and_save on a preset install names the machine or leaves it unset
@@ -757,7 +738,6 @@
 0.076	each field the tag states carries its own badge
 0.686	each modal's own widget closes it and leaves its twin open
 0.237	each outcome has its own last-turn line
-0.110	each page's Back returns to the page that opened it
 0.077	each print state has its colour, ring fill and end mark
 0.140	each way to close sends its gcode and reports its kind
 0.207	ensure_loaded joins the load under way and fetch always asks again
@@ -893,7 +873,6 @@
 0.208	opening the panel asks the printer for klippy's socket
 0.085	pa_tower: a banded tower with no bands yet draws
 0.152	park runs the macro, or lifts and parks over the rear
-0.108	pick-a-spool entry then Back builds Edit Spool from this slot alone
 0.144	picker macro row names the preset material's macro and opens its setting
 0.116	picker row names a spool by its filament name
 0.057	picker search burst renders once, after the pause
@@ -940,14 +919,12 @@
 0.051	stop does not wait out the poll interval
 0.252	stream: first two parts are JPEGs with the boundary
 0.302	stream: stop() ends an open stream within 1s
-0.271	taking over a spool that names no material asks for one
 0.089	tapping a job queue row starts that row's job
 0.092	tapping a job queue row's trash icon removes that job and starts nothing
 0.064	tapping anywhere on a spool row picks it, as Use does
 0.157	temp graph overlay chamber card diagnostics visibility and content
 0.050	the AMS panel switches the active spool only where HelixScreen owns it
 0.063	the Filament panel lists only the products the firmware accepts
-0.122	the Filament panel saves its pick on Confirm and not before
 0.165	the Filament row's product says the material; Material shows only without one
 0.183	the Filament row's star adds the lane's product to the favorites
 0.225	the Remaining keypad opens on the weight the summary shows
@@ -961,13 +938,11 @@
 0.076	the checklist shows a row per step and none past them
 0.074	the checklist shows no picture for a file without a thumbnail (#2057)
 0.070	the choice dialog cancels once by button or backdrop
-0.096	the color page's Translucent checkbox is staged, and Confirm commits it
 0.766	the control breaker trips on slow status reads, answers from cache, and recovers on a probe
 0.083	the detail view reads the plugin's record, and drops it for the next file
 0.085	the detail view shows a blocking finding and the gate stops it
 0.053	the diagram still binds after a printer switch
 0.062	the digit order and corner key follow the layout setting
-0.099	the editor follows its lane as a spool goes in and runs out
 0.087	the editor reopens while its last close is still sliding out
 0.134	the editor shows Spoolman's parts only for a linked spool
 0.135	the editor's non-swatch targets reach 44px

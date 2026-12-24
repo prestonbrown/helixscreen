@@ -409,6 +409,19 @@ TEST_CASE_METHOD(QueueFixture, "filament used while a change waits is kept", "[l
     CHECK(lane(0).remaining_weight_g == Catch::Approx(600.0f));
 }
 
+TEST_CASE_METHOD(QueueFixture, "a described spool that ran out before its edit ran takes it",
+                 "[live_save][ams]") {
+    describe_lane(1, "PLA");
+    SpoolChange change = change_for(1);
+    change.wanted.brand = "Polymaker";
+    lanes->force_slot_status(1, SlotStatus::EMPTY);
+    submit_watched(change);
+    settle();
+    REQUIRE(reports.size() == 1);
+    CHECK(reports[0].saved);
+    CHECK(lane(1).brand == "Polymaker");
+}
+
 TEST_CASE_METHOD(QueueFixture, "details held back by an offline Spoolman are said to be unsaved",
                  "[live_save][ams]") {
     get_printer_state().capabilities_state().set_spoolman_available(false);
@@ -665,31 +678,16 @@ TEST_CASE_METHOD(QueueFixture, "a change waiting for a lane that took another sp
     CHECK(lane(0).remaining_weight_g == Catch::Approx(900.0f));
 }
 
-TEST_CASE_METHOD(QueueFixture, "a spool's record and its new lane take what is left on it now",
+TEST_CASE_METHOD(QueueFixture, "a spool moved from another lane takes what is left on it now",
                  "[live_save][ams]") {
-    SECTION("filed in Spoolman from its lane") {
-        describe_lane(1, "PETG", 500.0f);
-        SpoolChange file = change_for(1, SpoolOp::CreateSpoolman);
-        file.wanted.brand = "Polymaker";
-        file.files_lane_spool = true;
-        describe_lane(1, "PETG", 430.0f); // a print draws from it first
-        submit_watched(file);
-        settle();
-        const auto& made = client.spoolman_mock().created_spools;
-        REQUIRE(made.size() == 1);
-        CHECK(made[0].value("remaining_weight", 0.0) == Catch::Approx(430.0));
-        CHECK(lane(1).remaining_weight_g == Catch::Approx(430.0f));
-    }
-    SECTION("moved from another lane") {
-        put_in_lane(2, 9, 640.0f);
-        SpoolChange take = change_for(0, SpoolOp::Take);
-        take.wanted.spoolman_id = 9;
-        take.wanted.remaining_weight_g = 700.0f; // as the spool list read it
-        submit_watched(take);
-        settle();
-        CHECK(lane(0).spoolman_id == 9);
-        CHECK(lane(0).remaining_weight_g == Catch::Approx(640.0f));
-    }
+    put_in_lane(2, 9, 640.0f);
+    SpoolChange take = change_for(0, SpoolOp::Take);
+    take.wanted.spoolman_id = 9;
+    take.wanted.remaining_weight_g = 700.0f; // as the spool list read it
+    submit_watched(take);
+    settle();
+    CHECK(lane(0).spoolman_id == 9);
+    CHECK(lane(0).remaining_weight_g == Catch::Approx(640.0f));
 }
 
 TEST_CASE_METHOD(QueueFixture, "a printer switch midway through a move names the emptied lane",

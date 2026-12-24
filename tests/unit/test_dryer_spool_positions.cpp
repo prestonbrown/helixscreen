@@ -165,7 +165,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "Undo of a spool chosen for a lane-linked plac
     places.open("ff_vds", 4, nullptr);
     places.set_place(0, linked(1));
 
-    helix::ui::AmsEditOverlay::SpoolTarget target = places.editor_target(0, "Chamber A · Left");
+    helix::ui::SpoolPlace target = places.editor_target(0, "Chamber A · Left");
     target.commit(spool(0xD02020, "PETG"));
     REQUIRE(places.positions()[0].kind == Kind::Spool);
 
@@ -179,8 +179,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "a spool for a place that is gone is not repor
                  "[dryer_spools][live_save]") {
     auto places = std::make_unique<helix::ui::DryerSpoolPlaces>();
     places->open("ff_vds", 4, nullptr);
-    const helix::ui::AmsEditOverlay::SpoolTarget target =
-        places->editor_target(0, "Chamber A · Left");
+    const helix::ui::SpoolPlace target = places->editor_target(0, "Chamber A · Left");
     SECTION("another dryer is shown") {
         places->open("other", 4, nullptr);
     }

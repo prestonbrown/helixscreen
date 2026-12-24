@@ -1059,6 +1059,7 @@ translations:
   Change LED color based on printer state: Ledkleur wijzigen op basis van printerstatus
   Change PIN: PIN wijzigen
   Change Printer Host: Printerhost wijzigen
+  Change Spool: Spoel wisselen
   Change Tool: Tool wisselen
   Change Tool While Paused: Tool wisselen tijdens pauze
   Change distance: 'Afstand wijzigen'
@@ -1073,6 +1074,7 @@ translations:
   Changed for now, but the choice could not be saved and may not last: 'Voorlopig gewijzigd, maar de keuze kon niet worden opgeslagen en blijft mogelijk niet behouden'
   Changes apply immediately. Adjust during print for tuning.: Wijzigingen gelden direct. Pas aan tijdens het printen om af te stellen.
   Changes are temporary and reset on printer reboot: Wijzigingen zijn tijdelijk en worden gereset bij herstart van de printer
+  Changes not saved: 'Wijzigingen niet opgeslagen'
   Changes printer.cfg and restarts Klipper first: Wijzigt printer.cfg en herstart eerst Klipper
   Changing filament: Filament wisselen
   Check AFC configuration: AFC-configuratie controleren
@@ -3968,7 +3970,6 @@ translations:
   Not Enough Filament: Niet genoeg filament
   Not Enough Memory: Niet genoeg geheugen
   Not Initialized: Niet geïnitialiseerd
-  Not Listed? Add New Spool: Staat er niet bij? Nieuwe spoel toevoegen
   Not Now: Niet nu
   Not Supported: Niet ondersteund
   Not a tool: Geen tool
@@ -4007,6 +4008,14 @@ translations:
   Not removed: Niet verwijderd
   Not run: Niet uitgevoerd
   'Choose a material to save this.': 'Kies een materiaal om dit op te slaan.'
+  'Choose a filament to save this.': 'Kies een filament om dit op te slaan.'
+  'Choose a color to save this.': 'Kies een kleur om dit op te slaan.'
+  'Your changes to {} won''t be saved.': 'Je wijzigingen aan {} worden niet opgeslagen.'
+  'Your changes won''t be saved.': 'Je wijzigingen worden niet opgeslagen.'
+  'Not loaded': 'Niet geladen'
+  '{}: changes not saved': '{}: wijzigingen niet opgeslagen'
+  '{} now holds {}; your changes to {} were not saved.': '{} bevat nu {}; je wijzigingen aan {} zijn niet opgeslagen.'
+  Not saved until you tap Save: 'Pas opgeslagen als je op Opslaan tikt'
   'Not saved: no material was chosen.': 'Niet opgeslagen: er is geen materiaal gekozen.'
   Not saved: Niet opgeslagen
   'Not saved: a different spool is here now.': 'Niet opgeslagen: er zit hier nu een andere spoel.'
@@ -4534,6 +4543,7 @@ translations:
   Print issue detected: Printprobleem gedetecteerd
   Print it again: Opnieuw printen
   Print jobs waiting to run: Printopdrachten in de wachtrij
+  Print label: 'Label printen'
   Print paused: Print gepauzeerd
   Print photos: Printfoto's
   'Print preparation failed: {}': 'Printvoorbereiding mislukt: {}'
@@ -5189,6 +5199,8 @@ translations:
   Save for {}: Opslaan voor {}
   Save keeps the values this pass ran. Try again runs the marked changes.: Opslaan behoudt de waarden van deze doorgang. Opnieuw proberen voert de gemarkeerde wijzigingen uit.
   Save offsets?: Offsets opslaan?
+  Save or discard your changes before scanning a spool: 'Sla je wijzigingen op of verwerp ze voordat je een spoel scant'
+  Save or discard your changes first: 'Sla je wijzigingen eerst op of verwerp ze'
   Save skew: Scheefstand opslaan
   'Save the Z-offset after the print: saving restarts Klipper.': 'Sla de Z-offset op na de print: opslaan herstart Klipper.'
   Save the changes to this spool?: Wijzigingen aan deze spoel opslaan?
@@ -5304,6 +5316,7 @@ translations:
   Scroll Buttons: Scrollknoppen
   Scroll Engage Distance: Scroll-activeringsafstand
   Scroll Guard: Scrollbeveiliging
+  Search brand or product...: Merk of product zoeken...
   Search filename...: Bestandsnaam zoeken...
   Search printers...: Printers zoeken...
   Search spools...: Spoelen zoeken...
@@ -5624,7 +5637,7 @@ translations:
   Spoolman Details: Spoolman-details
   Spoolman Not Available: Spoolman niet beschikbaar
   Spoolman Server: Spoolman-server
-  Spoolman already has "{}" from this brand in a close color. Use it for lane {}, or add a new filament?: Spoolman heeft al "{}" van dit merk in een vergelijkbare kleur. Gebruiken voor baan {}, of nieuw filament toevoegen?
+  Spoolman already has "{}" from this brand in a close color. Use it for {}, or add a new filament?: Spoolman heeft al "{}" van dit merk in een vergelijkbare kleur. Gebruiken voor {}, of nieuw filament toevoegen?
   Spoolman connected!: Spoolman verbonden!
   'Spoolman filament: {} applies': 'Spoolman-filament: {} geldt'
   Spoolman found! Configuring...: Spoolman gevonden! Configureren...
@@ -6200,7 +6213,7 @@ translations:
   The hub is clear. {} can load now.: De hub is vrij. {} kan nu laden.
   'The label didn''t print: {}': 'Het label is niet geprint: {}'
   The lane did not reach the toolhead: De baan bereikte de printkop niet
-  The lane forgets this spool. The filament itself stays where it is.: De baan vergeet deze spoel. Het filament zelf blijft waar het is.
+  The lane forgets this spool. Nothing is unloaded.: De baan vergeet deze spoel. Er wordt niets ontladen.
   The lane is empty and ready for a new spool.: De baan is leeg en klaar voor een nieuwe spoel.
   The lane is loaded. Resume the print?: De baan is geladen. Print hervatten?
   The lane settings weren't changed, and the spool wasn't saved. Change the spool again to save it.: 'De baaninstellingen zijn niet gewijzigd en de spoel is niet opgeslagen. Wijzig de spoel opnieuw om hem op te slaan.'
@@ -6725,6 +6738,7 @@ translations:
   This skew is saved. Prints run with it.: Deze scheefstand is opgeslagen. Prints gebruiken hem.
   This skew is too large to be real. Measure the ring again.: Deze scheefstand is te groot om te kloppen. Meet de ring opnieuw.
   This slot feeds no tool: Dit slot voedt geen tool
+  This spool is no longer here. Discard, put it back, then edit it.: 'Deze spoel is hier niet meer. Verwerp, plaats hem terug en bewerk hem daarna.'
   This spool ran out, so the CFS cannot pull the leftover filament back.: Deze spoel is leeg, dus de CFS kan het resterende filament niet terugtrekken.
   This spool's details haven't loaded from Spoolman yet. Try Save again.: De gegevens van deze spoel zijn nog niet uit Spoolman geladen. Probeer opnieuw op te slaan.
   This spool's details haven't loaded from Spoolman yet. Try again.: 'De details van deze spoel zijn nog niet geladen uit Spoolman. Probeer het opnieuw.'
@@ -6925,7 +6939,6 @@ translations:
   Towers print at max_accel. Set it to the highest you print with.: Torens printen op max_accel. Stel dit in op de hoogste waarde waarmee je print.
   Trace: Trace
   Trigger: Trigger
-  Track this spool's weight there: Volg daar het gewicht van deze spoel
   Trailing: Achterlopend
   Translucent: Doorschijnend
   Tried ports {} and {}.: Poorten {} en {} geprobeerd.
@@ -7982,6 +7995,7 @@ translations:
   The plugin didn't say why.: De plug-in gaf geen reden.
   '• Below 100%: the extruder pulls less than the gear feeds.': '• Onder 100%: de extruder trekt minder dan het tandwiel toevoert.'
   • It never means the nozzle over-extrudes.: '• Het betekent nooit dat de nozzle overextrudeert.'
+  · changed: '· gewijzigd'
   ±{:.2f} mm. Too small to tell from the measuring error.: ±{:.2f} mm. Te klein om van de meetfout te onderscheiden.
   '• Amber: the reading disagrees with where the filament should be.': '• Amber: de meting klopt niet met waar het filament zou moeten zijn.'
   '• Disabled: ignored until switched back on, and the firmware remembers it.': '• Uitgeschakeld: genegeerd tot hij weer aan staat, en de firmware onthoudt dat.'
