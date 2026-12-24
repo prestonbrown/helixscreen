@@ -1932,8 +1932,7 @@ void set_material(AmsBackendMock& backend, int slot, const char* material) {
 
 } // namespace
 
-TEST_CASE_METHOD(CommitViewFixture,
-                 "an Assigned Tool pick writes through the backend as soon as it is picked",
+TEST_CASE_METHOD(CommitViewFixture, "an Assigned Tool pick is written through the backend at Save",
                  "[ams_edit_overlay][lane_settings]") {
     REQUIRE(helix::ui::lane_settings::show_tool_row(backend));
     std::vector<std::pair<ToastSeverity, std::string>> toasts;
@@ -1958,22 +1957,25 @@ TEST_CASE_METHOD(CommitViewFixture,
     REQUIRE(t0_before != 2);
     CHECK(access.dropdown_selected("tool_dropdown") == "T2");
 
-    // A lone dropdown saves when it changes: the same backend call the slot menu makes,
-    // and the shared-lane warning naming both tools by their labels.
+    // The pick waits for Save, which makes the same backend call the slot menu makes, and
+    // the shared-lane warning names both tools by their labels.
     REQUIRE(access.pick_dropdown("tool_dropdown", "T0"));
+    pump(*this);
+    CHECK(backend->get_tool_mapping()[0] == t0_before);
+    CHECK(access.subject_text("ams_edit_lane_line").rfind("Assigned T0", 0) == 0);
+    access.call_handle_back();
+    REQUIRE(access.page() == AmsEditOverlay::kPageSummary);
+    REQUIRE(AmsEditOverlayViewTestAccess::subject_int("ams_edit_dirty") == 1);
+    access.call_handle_save();
     pump(*this);
     CHECK(backend->get_tool_mapping()[0] == 2);
     CHECK_FALSE(access.is_dirty());
-    CHECK(access.subject_text("ams_edit_lane_line").rfind("Assigned T0", 0) == 0);
     helix::ui::set_test_toast_hook(nullptr);
     REQUIRE(toasts.size() == 1);
     CHECK(toasts[0].first == ToastSeverity::WARNING);
     CHECK(toasts[0].second.find("T0") != std::string::npos);
     CHECK(toasts[0].second.find("T2") != std::string::npos);
-    // Back changes nothing more; no slot edit is sent.
-    access.call_handle_back();
-    REQUIRE(access.page() == AmsEditOverlay::kPageSummary);
-    CHECK(completions == 0);
+    CHECK(completions == 0); // no slot edit is sent
     close_editor_overlay();
 }
 
@@ -1989,8 +1991,9 @@ TEST_CASE_METHOD(BoxWinsFixture,
     access.open_page(AmsEditOverlay::kPageLane);
     const std::string before = access.dropdown_selected("tool_dropdown");
     REQUIRE(access.pick_dropdown("tool_dropdown", "T1"));
+    access.call_handle_save();
     settle();
-    // The pick is written at once and refused: the lane goes back.
+    // The pick is written at Save and refused: the lane goes back.
     SECTION("only the lane changed") {
         CHECK(access.dropdown_selected("tool_dropdown") == before);
         CHECK_FALSE(access.dirty());
@@ -2070,7 +2073,7 @@ TEST_CASE_METHOD(CommitViewFixture,
 }
 
 TEST_CASE_METHOD(CommitViewFixture,
-                 "a Runout Backup pick saves at once and the page says what a runout does",
+                 "a Runout Backup pick is written at Save and the page says what a runout does",
                  "[ams_edit_overlay][lane_settings][endless_spool]") {
     set_material(*backend, 1, "PLA");
     set_material(*backend, 2, "PLA");
@@ -2085,14 +2088,14 @@ TEST_CASE_METHOD(CommitViewFixture,
     CHECK(access.subject_text("ams_edit_runout_text") ==
           "When this spool runs out, the print pauses.");
 
-    SECTION("a compatible lane is written at the pick") {
+    SECTION("a compatible lane is written at Save") {
         AmsState::instance().init_subjects(true);
         lv_subject_t* endless = lv_xml_get_subject(nullptr, "ams_endless_state");
         REQUIRE(endless != nullptr);
         lv_subject_set_int(endless, static_cast<int>(printer::EndlessSpoolStatusKind::On));
         REQUIRE(access.pick_dropdown("backup_dropdown", "Gate 3"));
         UpdateQueue::instance().drain();
-        CHECK(helix::ui::lane_settings::backup_of(*backend, 1) == 2);
+        CHECK(helix::ui::lane_settings::backup_of(*backend, 1) == -1);
         CHECK(access.subject_text("ams_edit_runout_text") ==
               "When this spool runs out, printing continues from Gate 3.");
         // Switching off at the printer leaves a backup that does nothing.
@@ -2101,6 +2104,7 @@ TEST_CASE_METHOD(CommitViewFixture,
         CHECK(access.subject_text("ams_edit_runout_text") ==
               "When this spool runs out, the print pauses.");
         access.call_handle_back();
+        access.call_handle_save();
         UpdateQueue::instance().drain();
         CHECK(helix::ui::lane_settings::backup_of(*backend, 1) == 2);
     }
@@ -2366,6 +2370,7 @@ struct SaveAckFixture : ViewFixture {
         settle();
     }
 
+    /// Confirm color @p cell on the color page, then Save.
     void confirm_color(int cell) {
         access.call_open_color_page();
         settle();
@@ -2375,6 +2380,7 @@ struct SaveAckFixture : ViewFixture {
         page.confirm();
         settle();
         process_lvgl(400);
+        access.call_handle_save();
         settle();
     }
 
@@ -2543,6 +2549,7 @@ TEST_CASE_METHOD(SaveAckFixture,
     page.confirm();
     settle();
     process_lvgl(400);
+    access.call_handle_save();
     settle();
     CHECK(backend->get_slot_info(1).color_rgb == picked);
     CHECK(backend->get_slot_info(1).remaining_weight_g == Catch::Approx(123.0f));
@@ -2630,7 +2637,8 @@ TEST_CASE_METHOD(SaveAckFixture, "Back on the color page drops a Translucent tog
     close_editor_overlay();
 }
 
-TEST_CASE_METHOD(SaveAckFixture, "the Filament panel saves its pick on Confirm and not before",
+TEST_CASE_METHOD(SaveAckFixture,
+                 "the Filament panel's Confirm puts its pick on the form, and Save writes it",
                  "[ams_edit_overlay][save_ack][filament_panel]") {
     save_petg(access);
     settle();
@@ -2678,8 +2686,10 @@ TEST_CASE_METHOD(SaveAckFixture, "the Filament panel saves its pick on Confirm a
     settle();
     process_lvgl(400);
     CHECK_FALSE(access.brand_panel_open());
+    CHECK(backend->get_slot_info(1).brand != brands[other]);
+    access.call_handle_save();
+    settle();
     CHECK(backend->get_slot_info(1).brand == brands[other]);
-    CHECK(access.save_state() == 0);
     close_editor_overlay();
 }
 
@@ -2704,7 +2714,7 @@ TEST_CASE_METHOD(SaveAckFixture, "the Remaining keypad opens on the weight the s
         lv_obj_send_event(set, LV_EVENT_CLICKED, nullptr);
         UpdateQueue::instance().drain();
         process_lvgl(400);
-        UpdateQueue::instance().drain();
+        access.call_handle_save();
         settle();
         CHECK(backend->get_slot_info(1).remaining_weight_g == Catch::Approx(640.0f));
     }
@@ -2940,7 +2950,7 @@ TEST_CASE_METHOD(ViewFixture, "a common spool tile fills the form",
     CHECK_FALSE(access.shown("common_spools"));
     access.click("btn_choose_spool");
     access.click("btn_add_new");
-    process_lvgl(10);
+    access.open_page(AmsEditOverlay::kPageFilament);
     REQUIRE(access.shown("common_spools"));
 
     // "ABS White": the tiles read a color at a time, ABS the third of four.

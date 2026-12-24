@@ -194,7 +194,7 @@ class AmsEditOverlay : public OverlayBase {
                        bool open_on_picker = false);
 
     /// Open the editor on @p target (see SpoolTarget); a save commits through it.
-    /// @p open_on_add_form opens the Not Listed? Add New Spool form instead of the spool page.
+    /// @p open_on_add_form opens the form blank, on a new spool, instead of the spool page.
     bool show_for_target(lv_obj_t* parent, SpoolTarget target, IMoonrakerAPI* api,
                          bool open_on_picker = false, bool open_on_add_form = false);
 
@@ -523,12 +523,20 @@ class AmsEditOverlay : public OverlayBase {
     helix::Subject product_line_subject_{};  ///< "Polymaker PolyTerra" ("ams_edit_product_line")
     helix::Subject material_line_subject_{}; ///< "PLA · Charcoal Black" ("ams_edit_material_line")
     helix::Subject lane_line_subject_{}; ///< "Tool T0 · Runout → Lane 3" ("ams_edit_lane_line")
-    helix::Subject empty_title_subject_{};       ///< "Lane 3 is empty" ("ams_edit_empty_title")
-    helix::Subject has_last_subject_{};          ///< 1 = the empty lane records what it last held
-    helix::Subject last_product_subject_{};      ///< what it last held, product line
-    helix::Subject last_material_subject_{};     ///< what it last held, material · color
-    helix::Subject add_to_spoolman_subject_{};   ///< the Add to Spoolman checkbox
-    helix::Subject adding_subject_{};            ///< 1 while the summary holds a new spool going in
+    helix::Subject empty_title_subject_{};     ///< "Lane 3 is empty" ("ams_edit_empty_title")
+    helix::Subject has_last_subject_{};        ///< 1 = the empty lane records what it last held
+    helix::Subject last_product_subject_{};    ///< what it last held, product line
+    helix::Subject last_material_subject_{};   ///< what it last held, material · color
+    helix::Subject add_to_spoolman_subject_{}; ///< the Add to Spoolman checkbox
+    helix::Subject adding_subject_{};          ///< 1 while the summary holds a new spool going in
+    helix::Subject print_label_subject_{};     ///< the Print label checkbox: print after Save
+    helix::Subject dirty_subject_{};           ///< 1 = the summary holds a change Save would write
+    helix::Subject save_ready_subject_{}; ///< 0 = Save stays disabled (a new spool lacks a field)
+    /// 1 = that summary field holds a change ("ams_edit_changed_filament", ..._color,
+    /// ..._remaining).
+    helix::Subject changed_filament_subject_{};
+    helix::Subject changed_color_subject_{};
+    helix::Subject changed_remaining_subject_{};
     helix::Subject clear_archive_subject_{};     ///< the Clear Lane archive checkbox
     helix::Subject clear_can_archive_subject_{}; ///< 1 = the archive box may show
     helix::Subject clear_blocked_subject_{};     ///< 1 = the print draws from this lane
@@ -569,9 +577,18 @@ class AmsEditOverlay : public OverlayBase {
         float total_g = 0;
     };
     [[nodiscard]] ShownWeight shown_spool_weight() const;
+    /// The form, as a new spool of the filament the lane last held. Nothing is written until
+    /// Save.
     void handle_same_filament();
-    /// Edit Filament on the empty page: the summary, to set the lane's material and color.
-    void handle_edit_filament();
+    /// The form, blank, as a new spool. Nothing is written until Save.
+    void handle_start_new_spool();
+    /// The form holds a new spool or a change: Back asks before dropping it.
+    [[nodiscard]] bool draft_pending() const;
+    /// Show what the draft holds: Save, the changed fields, the checkboxes and the title.
+    void update_draft_state();
+    /// Back on the summary as it goes without a draft: to the empty page, the spool the
+    /// list was opened over, or out of the editor.
+    void leave_summary();
     /// The empty page is showing a lane that has since been described or given a spool.
     [[nodiscard]] bool described_under_empty_page() const;
     void show_clear_confirm();
@@ -610,7 +627,6 @@ class AmsEditOverlay : public OverlayBase {
     void save_new_spool(bool add_to_spoolman);
     /// Show a lane-setting pick as staged; Save writes it.
     void stage_lane_settings();
-    void handle_add_new_spool();
     /// The save's progress, bound in XML ("ams_edit_save_state"): kSaveIdle,
     /// kSaveWaiting while the commit waits for Moonraker to hold it,
     /// kSaveFailed with save_error_subject_ saying why.
@@ -688,7 +704,7 @@ class AmsEditOverlay : public OverlayBase {
     void open_brand_panel();
     void handle_brand_chip(int index);
     void handle_product_chip(int index);
-    /// Confirm writes the pick to the printer at once.
+    /// Confirm puts the pick on the draft and returns to the summary.
     void confirm_brand_panel();
     void drop_brand_panel_pick();
     void scroll_brand_panel_to_pick();
@@ -716,29 +732,24 @@ class AmsEditOverlay : public OverlayBase {
     char pick_no_detail_buf_[4] = {0};
     std::vector<std::string> panel_brands_;
     std::vector<const printer::EffectiveFilament*> panel_products_;
-    /// What the lane showed before a Confirm the printer refused: Back puts it back.
-    struct PanelUndo {
-        SlotInfo working;
-        SpoolEditSelection sel;
-        bool selection_moved = false;
-    };
-    std::optional<PanelUndo> panel_undo_;
-    /// Set while a confirmed change to a lane with no material waits for one: the page to
-    /// return to once it is picked.
+    /// Set while a change to a lane with no material waits for one: the page to return to
+    /// once it is picked.
     std::optional<int> material_wait_page_;
+    /// The wait started from Save: the pick saves the change.
+    bool material_wait_saves_ = false;
     /// 1 while it waits; the Filament page says so ("ams_edit_material_wait").
     helix::Subject material_wait_subject_{};
     /// Ends the wait. @return the page it came from, or nullopt when nothing waited.
     std::optional<int> end_material_wait();
     /// The lane's filament has no material and none has been picked.
     [[nodiscard]] bool lacks_material() const;
-    /// Say that a material is needed and open the list of them; what was confirmed stays on
-    /// the form, unsaved.
-    void ask_for_material();
+    /// Say that a material is needed and open the list of them; the draft stays on the form,
+    /// unsaved. @p saves: the pick then saves it.
+    void ask_for_material(bool saves = false);
     void open_material_list();
     /// The list was left without a pick: the form goes back to the lane, and says so.
     void drop_for_no_material();
-    /// A brand, product or material was picked: show it, and save what waited for it.
+    /// A brand, product or material was picked: show it, and save what a Save left waiting.
     void selection_changed();
     /// Set the selection to what the working copy says (SpoolForm::rest_selection()).
     void rest_selection();
@@ -851,6 +862,8 @@ class AmsEditOverlay : public OverlayBase {
     [[nodiscard]] const SpoolInfo* listed_spool(int spoolman_id) const;
     /// The form as one change doing @p op to the lane.
     [[nodiscard]] SpoolChange change_from_form(SpoolOp op) const;
+    /// change_from_form() for the form's Save: it carries the Print label checkbox.
+    [[nodiscard]] SpoolChange saved_change(SpoolOp op) const;
     /// Ask about a different filament when the change needs it, then send() it.
     void confirm(SpoolChange change, AfterSave after);
     void send(SpoolChange change, AfterSave after);
@@ -878,23 +891,18 @@ class AmsEditOverlay : public OverlayBase {
     friend class ::AmsEditOverlayViewTestAccess;
 
     // Event Handlers
-    void handle_back(); ///< Header back: per-view routing
-    /// Save what the form holds. A change confirmed while another runs waits its turn.
+    /// Header back: per-page routing; on the summary a pending draft asks "Discard changes?".
+    void handle_back();
+    /// Save what the form holds: the one write the editor makes. A change confirmed while
+    /// another runs waits its turn.
     void handle_save(SpoolOp op = SpoolOp::Edit);
-    /// Commit the held edits when there are any (a page left, a weight set).
-    void commit_live_if_dirty();
     /// Whether a save leaves the editor open (it edits a spool; it is not assigning one).
     [[nodiscard]] bool keeps_editor_open() const;
     void handle_weight_tap(); ///< Weight pill → numeric keypad
-    /// Keypad result → remaining weight, saved at once.
-    void apply_weight(float grams);
-    /// Show @p grams as the spool's remaining weight without saving it.
+    /// Show @p grams as the spool's remaining weight; Save writes it.
     void stage_weight(float grams);
     void handle_add_to_spoolman(); ///< Add to Spoolman & Assign
-    /// The summary's Add to Spoolman: files the lane's untracked spool in
-    /// Spoolman as it stands and links the lane to it, keeping the editor.
-    void handle_link_to_spoolman();
-    void handle_reset_to_tag(); ///< Reset every tag-stated field to the tag
+    void handle_reset_to_tag();    ///< Reset every tag-stated field to the tag
     /// Take the spool the form shows off its lane.
     [[nodiscard]] SpoolChange clear_from_form() const;
     void send_clear(SpoolChange change);

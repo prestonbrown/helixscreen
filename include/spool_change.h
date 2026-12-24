@@ -65,8 +65,6 @@ struct SpoolChange {
     /// The spool's own record, on a lane whose firmware identity contradicts it: the record is
     /// then edited from its own values, so the lane's never reach it.
     std::optional<SpoolInfo> contradicting_record;
-    /// CreateSpoolman files the spool already in the lane: its contents stay as the lane has them.
-    bool files_lane_spool = false;
     /// The user answered "Different filament?" with "update the spool".
     bool update_record = false;
 
@@ -79,7 +77,7 @@ struct SpoolChange {
     /// toast names it and offers Undo, whether or not the editor is still open.
     bool announce = false;
     std::optional<SpoolInfo> listed; ///< the picked spool's record, for its label
-    /// The user asked for a label: a spool new to Spoolman prints one once it is filed.
+    /// The user asked for a label: it prints once the change is saved.
     bool print_label = false;
 
     std::vector<uint32_t> picked_colors; ///< join the recents once the change is saved

@@ -253,6 +253,7 @@ TEST_CASE_METHOD(LinkedLaneEditor,
         REQUIRE(access.pick_dropdown("dropdown_brand", "Generic"));
         REQUIRE(access.pick_dropdown("dropdown_material", "ABS"));
         access.call_apply_color(0x12F0A0);
+        lv_subject_set_int(lv_xml_get_subject(nullptr, "ams_edit_add_to_spoolman"), 1);
         client.defer_next(kProxy);
         access.call_handle_save();
     } else {
@@ -391,6 +392,12 @@ TEST_CASE_METHOD(NoMaterialEditor, "a change to filament with no material waits 
         access.call_confirm_panel();
         slide();
     }
+    if (change != "brand") {
+        // A brand alone asks at once; any other change asks when it is saved.
+        CHECK(access.page() == AmsEditOverlay::kPageSummary);
+        access.call_handle_save();
+        slide();
+    }
 
     // Nothing is written; the list of materials is up, and none of them is marked.
     CHECK(lanes->writes == 0);
@@ -407,6 +414,10 @@ TEST_CASE_METHOD(NoMaterialEditor, "a change to filament with no material waits 
     SECTION("PLA is a choice like any other") {
         REQUIRE(access.pick_dropdown("dropdown_material", "PLA"));
         slide();
+        if (change == "brand") {
+            access.call_handle_save();
+            slide();
+        }
         CHECK(now().material == "PLA");
         CHECK(now().color_rgb == (change == "color" ? color : before.color_rgb));
         if (change == "weight") {
@@ -452,6 +463,9 @@ TEST_CASE_METHOD(NoMaterialEditor, "a brand picked on the form asks for its mate
     const std::string material = GENERATE("PETG", "PPS"); // eSUN lists no PPS
     REQUIRE(access.pick_dropdown("dropdown_material", material));
     settle();
+    CHECK(lanes->writes == 0);
+    access.call_handle_save();
+    settle();
     CHECK(now().material == material);
     CHECK(now().brand == "eSUN");
     CHECK(lanes->writes == 1);
@@ -479,6 +493,7 @@ TEST_CASE_METHOD(NoMaterialEditor,
     access.call_set_page(AmsEditOverlay::kPageFilament);
     REQUIRE(access.pick_dropdown("dropdown_material", "PETG"));
     access.call_handle_back();
+    access.call_handle_save();
     settle();
     CHECK(backend->get_slot_info(0).material == "PETG");
     leave();
@@ -502,38 +517,25 @@ TEST_CASE_METHOD(LinkedLaneEditor, "an editor open through a host change ends it
     leave();
 }
 
-TEST_CASE_METHOD(LinkedLaneEditor, "a spool added once and linked is not what the next add links",
+TEST_CASE_METHOD(LinkedLaneEditor, "a new spool Spoolman took is not made again on a retry",
                  "[ams_edit_overlay][live_save]") {
-    const auto untracked = [this](float grams) {
-        SlotInfo spool = backend->get_slot_info(0);
-        spool.clear_spoolman_link();
-        spool.brand = "Polymaker"; // no filament of theirs to offer instead
-        spool.color_rgb = 0x12F0A0;
-        spool.remaining_weight_g = grams;
-        REQUIRE(helix::test::apply_edit(*backend, 0, spool).success());
-        AmsState::instance().bump_slots_version();
-        settle();
-    };
-    untracked(850.0f);
+    put_in_lane(0, 0, 850.0f);
     open(0);
     auto& spoolman = client.spoolman_mock();
     spoolman.next_created_spool_id = 500;
+    access.call_add_new_spool();
+    REQUIRE(access.pick_dropdown("dropdown_material", "ABS"));
+    access.call_apply_color(0x12F0A0);
+    lv_subject_set_int(lv_xml_get_subject(nullptr, "ams_edit_add_to_spoolman"), 1);
     lanes->refuse = true;
-    access.call_handle_link_to_spoolman(); // the spool is made, and the lane refuses it
+    access.call_handle_save(); // the spool is made, and the lane refuses it
     settle();
     REQUIRE(spoolman.created_spools.size() == 1);
     lanes->refuse = false;
-    access.call_handle_link_to_spoolman();
+    access.call_handle_save();
     settle();
-    REQUIRE(spoolman.created_spools.size() == 1);
-    REQUIRE(backend->get_slot_info(0).spoolman_id == 500);
-
-    untracked(900.0f); // unlinked elsewhere: another spool by now
-    spoolman.next_created_spool_id = 501;
-    access.call_handle_link_to_spoolman();
-    settle();
-    CHECK(spoolman.created_spools.size() == 2);
-    CHECK(backend->get_slot_info(0).spoolman_id == 501);
+    CHECK(spoolman.created_spools.size() == 1);
+    CHECK(backend->get_slot_info(0).spoolman_id == 500);
     leave();
 }
 

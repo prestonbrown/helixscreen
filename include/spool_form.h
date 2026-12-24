@@ -151,8 +151,6 @@ class SpoolForm {
 
     // Pending changes
 
-    /// The selection or color draft holds a change not yet staged.
-    [[nodiscard]] bool selection_dirty() const;
     /// A staged lane-setting change Save would write. "None" for the tool writes nothing: a
     /// mapping is cleared by mapping that tool elsewhere.
     [[nodiscard]] bool lane_settings_dirty() const;
@@ -160,6 +158,14 @@ class SpoolForm {
     [[nodiscard]] bool details_changed() const;
     /// Anything Save would write: the lane, the record's fields, the drafts, the lane settings.
     [[nodiscard]] bool is_dirty() const;
+
+    /// Which of the summary's fields hold a change Save would write.
+    struct ChangedFields {
+        bool filament = false;  ///< material, brand or product
+        bool color = false;     ///< a color, colors or translucency
+        bool remaining = false; ///< the remaining or total weight
+    };
+    [[nodiscard]] ChangedFields changed_fields() const;
 
     // Staging the drafts into the working copy
 

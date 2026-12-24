@@ -127,36 +127,38 @@ TEST_CASE_METHOD(PagesFixture, "each page's Back returns to the page that opened
     open(1, lane);
     REQUIRE(access.page() == AmsEditOverlay::kPageSummary);
 
-    // Filament: leaving the page sends the pick. The lane is linked to a Spoolman spool and
-    // Spoolman is offline, so the brand and material cannot be saved: the pick stays, with why.
-    access.open_page(AmsEditOverlay::kPageFilament);
-    REQUIRE(access.page() == AmsEditOverlay::kPageFilament);
-    REQUIRE(access.pick_dropdown("dropdown_material", "PETG"));
-    back();
-    CHECK(access.page() == AmsEditOverlay::kPageSummary);
-    CHECK(access.subject_text("ams_edit_material_line").rfind("PETG", 0) == 0);
-    CHECK(access.is_dirty());
-    CHECK(access.save_error() == "Spoolman is offline, so brand and material can't be saved.");
-
     // Lane Settings.
     access.click("lane_line");
     REQUIRE(access.page() == AmsEditOverlay::kPageLane);
     back();
     CHECK(access.page() == AmsEditOverlay::kPageSummary);
 
-    // New Spool, and Back to the lane's own spool.
+    // Change Spool, and Back to the lane's own spool.
     access.click("btn_my_spools");
     REQUIRE(access.page() == AmsEditOverlay::kPageList);
     back();
     CHECK(access.page() == AmsEditOverlay::kPageSummary);
     CHECK(access.mode() == AmsEditOverlay::kModeEdit);
-    CHECK(access.subject_text("ams_edit_material_line").rfind("PETG", 0) == 0);
 
-    // The summary's Back closes: every change is already saved.
+    // Filament: Back keeps the pick on the summary, unsaved, with Save showing.
+    access.open_page(AmsEditOverlay::kPageFilament);
+    REQUIRE(access.pick_dropdown("dropdown_material", "PETG"));
     back();
+    CHECK(access.page() == AmsEditOverlay::kPageSummary);
+    CHECK(access.subject_text("ams_edit_material_line").rfind("PETG", 0) == 0);
+    CHECK(AmsEditOverlayViewTestAccess::subject_int("ams_edit_dirty") == 1);
+    CHECK(AmsEditOverlayViewTestAccess::subject_int("ams_edit_changed_filament") == 1);
+    CHECK(AmsEditOverlayViewTestAccess::subject_int("ams_edit_changed_remaining") == 0);
+
+    // The summary's Back asks; Discard leaves with nothing written.
+    back();
+    CHECK_FALSE(result.has_value());
+    REQUIRE(ModalStack::instance().top_dialog() != nullptr);
+    helix::test::answer_top_modal("btn_primary");
     settle();
     REQUIRE(result.has_value());
     CHECK_FALSE(result->saved);
+    CHECK(backend->get_slot_info(1).material == "PLA");
 }
 
 TEST_CASE_METHOD(PagesFixture, "an empty lane's New Spool pages lead back to it",
@@ -172,17 +174,20 @@ TEST_CASE_METHOD(PagesFixture, "an empty lane's New Spool pages lead back to it"
     back();
     CHECK(access.page() == AmsEditOverlay::kPageEmpty);
 
-    // Not Listed? Add New Spool: a full 1 kg Generic spool, held on the summary.
-    access.click("btn_choose_spool");
-    access.click("btn_add_new");
-    REQUIRE(access.page() == AmsEditOverlay::kPageFilament);
-    back();
-    CHECK(access.page() == AmsEditOverlay::kPageSummary);
+    // New Spool, from the list or the empty page: the form, blank, as a full 1 kg spool.
+    const std::string entry = GENERATE("btn_add_new", "btn_new_spool");
+    if (entry == "btn_add_new") {
+        access.click("btn_choose_spool");
+    }
+    access.click(entry.c_str());
+    REQUIRE(access.page() == AmsEditOverlay::kPageSummary);
     CHECK(access.adding() == 1);
     CHECK(access.subject_text("ams_edit_remaining_text") == "1000 g");
-    CHECK(access.subject_text("ams_edit_product_line") == "Generic PLA");
-    CHECK(access.subject_text("ams_edit_material_line").rfind("PLA", 0) == 0);
+    CHECK(access.subject_text("ams_edit_product_line") == "Not set");
+    CHECK(AmsEditOverlayViewTestAccess::subject_int("ams_edit_save_ready") == 0);
     back();
+    helix::test::answer_top_modal("btn_primary");
+    settle();
     CHECK(access.page() == AmsEditOverlay::kPageEmpty);
     CHECK(access.adding() == 0);
     CHECK_FALSE(result.has_value());
@@ -215,8 +220,7 @@ TEST_CASE_METHOD(PagesFixture, "Cancel and an untracked spool's Clear leave Spoo
     close_editor_overlay();
 }
 
-TEST_CASE_METHOD(PagesFixture,
-                 "Same Filament, New Spool assigns a full spool of what the lane held",
+TEST_CASE_METHOD(PagesFixture, "Same Filament, New Spool saves a full spool of what the lane held",
                  "[ams_edit_overlay][pages][same_filament]") {
     SlotInfo ran_out = describe_lane(*backend, 1, "PETG");
     ran_out.remaining_weight_g = 0;
@@ -224,20 +228,34 @@ TEST_CASE_METHOD(PagesFixture,
     ran_out.status = SlotStatus::EMPTY;
 
     int created = 0;
+    bool add_to_spoolman = false;
     SECTION("without Spoolman: the lane alone") {
         set_spoolman_available(false);
     }
-    SECTION("with Spoolman: a new Spoolman spool") {
+    SECTION("Spoolman set up, Add to Spoolman left unticked: the lane alone") {
+        set_spoolman_available(true);
+    }
+    SECTION("Add to Spoolman ticked: a new Spoolman spool") {
         set_spoolman_available(true);
         client.spoolman_mock().get_mock_spools().clear();
         client.spoolman_mock().next_created_filament_id = 117;
         client.spoolman_mock().next_created_spool_id = 152;
         created = 152;
+        add_to_spoolman = true;
     }
     open(1, ran_out);
     REQUIRE(access.page() == AmsEditOverlay::kPageEmpty);
     REQUIRE(access.shown("btn_same_filament"));
     access.click("btn_same_filament");
+    settle();
+    // The form, filled and unsaved, until Save.
+    REQUIRE(access.page() == AmsEditOverlay::kPageSummary);
+    CHECK(AmsEditOverlayViewTestAccess::subject_int("ams_edit_save_ready") == 1);
+    CHECK_FALSE(result.has_value());
+    if (add_to_spoolman) {
+        lv_subject_set_int(lv_xml_get_subject(nullptr, "ams_edit_add_to_spoolman"), 1);
+    }
+    access.call_handle_save();
     settle();
     settle();
 
@@ -363,8 +381,7 @@ TEST_CASE_METHOD(PagesFixture, "tapping anywhere on a spool row picks it, as Use
     close_editor_overlay();
 }
 
-TEST_CASE_METHOD(PagesFixture,
-                 "a refused Filament Confirm keeps the panel open and Back drops the pick",
+TEST_CASE_METHOD(PagesFixture, "a Filament Confirm writes nothing: the pick waits for Save",
                  "[ams_edit_overlay][pages][filament_panel]") {
     // The lane is linked to a Spoolman spool and Spoolman is offline: the brand cannot be saved.
     const SlotInfo lane = describe_lane(*backend, 1, "PLA");
@@ -376,18 +393,16 @@ TEST_CASE_METHOD(PagesFixture,
     access.call_product_chip(0);
     access.call_confirm_panel();
     settle();
-    CHECK(access.brand_panel_open());
-    CHECK(AmsEditOverlayViewTestAccess::subject_int("ams_edit_save_state") == 2);
-    CHECK_FALSE(access.subject_text("ams_edit_save_error").empty());
-    CHECK(lv_obj_is_hidden(access.panel_widget("brand_error")) == false);
-
-    NavigationManager::instance().go_back();
-    settle();
     process_lvgl(400);
     CHECK_FALSE(access.brand_panel_open());
-    CHECK(access.working_info().brand == brand_before);
-    CHECK_FALSE(access.is_dirty());
-    CHECK(AmsEditOverlayViewTestAccess::subject_int("ams_edit_save_state") == 0);
+    CHECK(access.is_dirty());
+    CHECK(backend->get_slot_info(1).brand == brand_before);
+
+    access.call_handle_save();
+    settle();
+    CHECK(AmsEditOverlayViewTestAccess::subject_int("ams_edit_save_state") == 2);
+    CHECK_FALSE(access.subject_text("ams_edit_save_error").empty());
+    CHECK(backend->get_slot_info(1).brand == brand_before);
     close_editor_overlay();
 }
 
@@ -482,10 +497,11 @@ TEST_CASE_METHOD(PagesFixture,
     REQUIRE(colors.size() == (pick == AmsEditOverlay::kColorModeSingle ? 1u : 2u));
     CHECK(colors.front() == 0x2050C0);
     client.spoolman_mock().next_created_filament_id = 117;
-    // Confirm on the color page sends the colors.
+    // Confirm on the color page puts the colors on the form; Save sends them.
     page.confirm();
     settle();
     process_lvgl(400);
+    access.call_handle_save();
     settle();
     // One color close to a filament on file is offered first: file a new one.
     if (!ModalStack::instance().stack_empty()) {
@@ -533,7 +549,7 @@ TEST_CASE_METHOD(PagesFixture,
 }
 
 TEST_CASE_METHOD(PagesFixture,
-                 "the color page's Translucent checkbox is staged, and Confirm commits it",
+                 "the color page's Translucent checkbox is staged, and Save commits it",
                  "[ams_edit_overlay][pages][translucent]") {
     open(0, describe_lane(*backend, 0, "PETG"));
     REQUIRE_FALSE(backend->get_slot_info(0).translucent);
@@ -556,94 +572,10 @@ TEST_CASE_METHOD(PagesFixture,
     page.confirm();
     settle();
     process_lvgl(400);
+    CHECK_FALSE(backend->get_slot_info(0).translucent);
+    access.call_handle_save();
     settle();
     CHECK(backend->get_slot_info(0).translucent);
-    close_editor_overlay();
-}
-
-namespace {
-/// A lane holding a described spool that Spoolman does not track.
-SlotInfo untracked_lane(AmsBackendMock& backend, int slot, const char* material) {
-    SlotInfo info = describe_lane(backend, slot, material);
-    info.spoolman_id = 0;
-    REQUIRE(helix::test::apply_edit(backend, slot, info).success());
-    return backend.get_slot_info(slot);
-}
-} // namespace
-
-TEST_CASE_METHOD(PagesFixture, "Add to Spoolman files the lane's spool as it stands and links it",
-                 "[ams_edit_overlay][pages][link_spoolman]") {
-    set_spoolman_available(true);
-    client.spoolman_mock().get_mock_spools().clear();
-    client.spoolman_mock().next_created_filament_id = 117;
-    client.spoolman_mock().next_created_spool_id = 152;
-    SlotInfo lane = untracked_lane(*backend, 1, "ASA");
-    lane.color_rgb = 0x101010;
-    lane.remaining_weight_g = 640.0F;
-    lane.total_weight_g = 750.0F;
-    REQUIRE(helix::test::apply_edit(*backend, 1, lane).success());
-    open(1, backend->get_slot_info(1));
-    REQUIRE(access.shown("add_spoolman_row"));
-    helix::test::ToastLog toasts;
-
-    access.click("add_spoolman_row");
-    settle();
-    settle();
-    REQUIRE_FALSE(toasts.shown.empty());
-    CHECK(toasts.shown.back().message.find("#152") != std::string::npos);
-
-    REQUIRE(client.spoolman_mock().created_spools.size() == 1U);
-    const auto& spool = client.spoolman_mock().created_spools[0];
-    CHECK(spool["remaining_weight"].get<double>() == Catch::Approx(640.0));
-    CHECK(spool["initial_weight"].get<double>() == Catch::Approx(750.0));
-    REQUIRE(client.spoolman_mock().created_filaments.size() == 1U);
-    const auto& filament = client.spoolman_mock().created_filaments[0];
-    CHECK(filament["material"] == "ASA");
-    CHECK(helix::text_io::to_lower(filament["color_hex"].get<std::string>()) == "101010");
-
-    // The lane is linked, and the editor stays on it, showing the link.
-    const SlotInfo now = backend->get_slot_info(1);
-    CHECK(now.spoolman_id == 152);
-    CHECK(now.remaining_weight_g == Catch::Approx(640.0F));
-    CHECK(access.page() == AmsEditOverlay::kPageSummary);
-    CHECK(access.working_info().spoolman_id == 152);
-    CHECK(lv_subject_get_int(lv_xml_get_subject(nullptr, "ams_edit_is_managed")) == 1);
-    CHECK_FALSE(access.shown("add_spoolman_row"));
-    close_editor_overlay();
-}
-
-TEST_CASE_METHOD(PagesFixture, "a failed Add to Spoolman says so and leaves the lane as it was",
-                 "[ams_edit_overlay][pages][link_spoolman]") {
-    const bool no_brand = GENERATE(true, false); // else Spoolman refuses the call
-    CAPTURE(no_brand);
-    set_spoolman_available(true);
-    SlotInfo lane = untracked_lane(*backend, 1, "ASA");
-    REQUIRE(lane.spoolman_id == 0);
-    if (no_brand) {
-        lane.brand.clear();
-        REQUIRE(helix::test::apply_edit(*backend, 1, lane).success());
-        lane = backend->get_slot_info(1);
-    }
-    open(1, lane);
-    if (!no_brand) {
-        client.set_mock_spoolman_enabled(false);
-    }
-    helix::test::ToastLog toasts;
-
-    access.click("add_spoolman_row");
-    settle();
-    settle();
-    CHECK(toasts.shown.size() == 1U);
-    if (no_brand) {
-        CHECK(access.subject_text("ams_edit_save_error").empty());
-    }
-
-    const SlotInfo now = backend->get_slot_info(1);
-    CHECK(now.spoolman_id == 0);
-    CHECK(now.material == lane.material);
-    CHECK(now.color_rgb == lane.color_rgb);
-    CHECK(access.page() == AmsEditOverlay::kPageSummary);
-    CHECK(access.shown("add_spoolman_row"));
     close_editor_overlay();
 }
 
@@ -658,8 +590,8 @@ TEST_CASE_METHOD(PagesFixture,
     open(1, SlotInfo{});
     access.click("btn_choose_spool");
     access.click("btn_add_new");
+    access.open_page(AmsEditOverlay::kPageFilament);
     settle();
-    REQUIRE(access.page() == AmsEditOverlay::kPageFilament);
     REQUIRE(access.shown("common_spools"));
 
     // Star order, each named; the common spools after them.
@@ -683,9 +615,9 @@ TEST_CASE_METHOD(PagesFixture,
     CHECK(access.sel().brand == favs[1]->brand);
     CHECK(access.sel().family == filament::display_family(favs[1]->type));
 
-    // Assign Spool writes the product the tile named onto the lane.
+    // Save writes the product the tile named onto the lane.
     back();
-    access.click("btn_add_spool");
+    access.call_handle_save();
     settle();
     const SlotInfo saved = backend->get_slot_info(1);
     CHECK(saved.material == favs[1]->type);
@@ -823,7 +755,7 @@ TEST_CASE_METHOD(PagesFixture, "the editor follows its lane as a spool goes in a
 }
 
 TEST_CASE_METHOD(PagesFixture,
-                 "a cleared lane that still reads filament offers Edit Filament, not 'is empty'",
+                 "a cleared lane that still reads filament offers New Spool, not 'is empty'",
                  "[ams_edit_overlay][pages][clear_spool]") {
     const SlotInfo lane = describe_lane(*backend, 1, "PLA");
     open(1, lane);
@@ -838,15 +770,15 @@ TEST_CASE_METHOD(PagesFixture,
     CHECK(title.find("has no filament type set") != std::string::npos);
     CHECK(title.find("is empty") == std::string::npos);
 
-    REQUIRE(access.shown("btn_edit_filament"));
-    access.click("btn_edit_filament");
+    REQUIRE(access.shown("btn_new_spool"));
+    access.click("btn_new_spool");
     settle();
     REQUIRE(access.page() == AmsEditOverlay::kPageSummary);
-    CHECK(access.mode() == AmsEditOverlay::kModeEdit);
 
     access.open_page(AmsEditOverlay::kPageFilament);
     REQUIRE(access.pick_dropdown("dropdown_material", "PETG"));
     back();
+    access.call_handle_save();
     settle();
     CHECK(backend->get_slot_info(1).material == "PETG");
     close_editor_overlay();
@@ -895,9 +827,11 @@ TEST_CASE_METHOD(PagesFixture, "the lane page edits the lane's own pressure adva
     CHECK(access.subject_text("ams_edit_pa_value") == "Not set");
     CHECK(access.subject_text("ams_edit_pa_note") == "Config default applies");
 
-    SECTION("an entered K is written to the lane, as the user's") {
+    SECTION("an entered K is written to the lane at Save, as the user's") {
         CHECK(access.stage_pressure_advance(0.0425f).empty());
         settle();
+        CHECK_FALSE(backend->get_slot_info(1).pressure_advance.has_value());
+        access.call_handle_save();
         settle();
         REQUIRE(result.has_value());
         CHECK(result->saved);
@@ -910,13 +844,13 @@ TEST_CASE_METHOD(PagesFixture, "the lane page edits the lane's own pressure adva
 
     SECTION("clearing it writes a lane with no K") {
         REQUIRE(access.stage_pressure_advance(0.05f).empty());
-        settle();
+        access.call_handle_save();
         settle();
         REQUIRE(backend->get_slot_info(1).pressure_advance.has_value());
         result.reset();
 
         CHECK(access.stage_pressure_advance(std::nullopt).empty());
-        settle();
+        access.call_handle_save();
         settle();
         REQUIRE(result.has_value());
         const SlotInfo saved = backend->get_slot_info(1);
@@ -941,6 +875,7 @@ TEST_CASE_METHOD(PagesFixture, "the lane page edits the lane's own pressure adva
                           LV_EVENT_CLICKED, nullptr);
         settle();
         process_lvgl(400);
+        access.call_handle_save();
         settle();
         CHECK(backend->get_slot_info(1).pressure_advance == std::optional<float>(0.0325f));
     }

@@ -151,11 +151,6 @@ void SpoolForm::set_draft_colors(const std::vector<uint32_t>& picked) {
     }
 }
 
-bool SpoolForm::selection_dirty() const {
-    return selection_moved || details_color_set || multi_set ||
-           (translucent_set && translucent_value != working.translucent);
-}
-
 bool SpoolForm::lane_settings_dirty() const {
     return (lane_working.tool >= 0 && lane_working.tool != lane_original.tool) ||
            lane_working.backup != lane_original.backup;
@@ -169,23 +164,31 @@ bool SpoolForm::details_changed() const {
     return !spool_patch.empty();
 }
 
+SpoolForm::ChangedFields SpoolForm::changed_fields() const {
+    ChangedFields changed;
+    changed.filament =
+        selection_moved || working.material != original.material || working.brand != original.brand;
+    changed.color = details_color_set || multi_set ||
+                    (translucent_set && translucent_value != working.translucent) ||
+                    working.color_rgb != original.color_rgb ||
+                    working.translucent != original.translucent;
+    changed.remaining = std::abs(working.remaining_weight_g - original.remaining_weight_g) > 0.1f ||
+                        std::abs(working.total_weight_g - original.total_weight_g) > 0.1f;
+    return changed;
+}
+
 bool SpoolForm::is_dirty() const {
-    const bool identity_dirty =
-        working.color_rgb != original.color_rgb || working.material != original.material ||
-        working.brand != original.brand || working.translucent != original.translucent ||
-        working.spoolman_id != original.spoolman_id ||
-        working.pressure_advance != original.pressure_advance;
-    const bool weight_dirty =
-        std::abs(working.remaining_weight_g - original.remaining_weight_g) > 0.1f ||
-        std::abs(working.total_weight_g - original.total_weight_g) > 0.1f;
+    const ChangedFields fields = changed_fields();
+    const bool identity_dirty = fields.filament || fields.color ||
+                                working.spoolman_id != original.spoolman_id ||
+                                working.pressure_advance != original.pressure_advance;
     // The More-section fields ride the same save (build_spool_patches), so an
     // edit there alone must light Save and prompt on Back.
     const bool details_dirty = detail_working.price != detail_original.price ||
                                detail_working.location != detail_original.location ||
                                detail_working.lot_nr != detail_original.lot_nr ||
                                detail_working.comment != detail_original.comment;
-    return identity_dirty || weight_dirty || details_dirty || selection_dirty() ||
-           lane_settings_dirty();
+    return identity_dirty || fields.remaining || details_dirty || lane_settings_dirty();
 }
 
 void SpoolForm::apply_material_defaults(const std::string& material) {

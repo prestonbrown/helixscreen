@@ -272,7 +272,7 @@ bool AmsEditOverlay::show_for_target(lv_obj_t* parent, SpoolTarget target, IMoon
     target_ = std::move(target);
     const bool shown = show_for_slot(parent, kSpoolTargetSlot, initial, api, {}, open_on_picker);
     if (shown && open_on_add_form) {
-        handle_add_new_spool();
+        handle_start_new_spool();
     }
     return shown;
 }
@@ -389,7 +389,8 @@ void AmsEditOverlay::open_lane_page(const SlotInfo& info, bool open_on_picker) {
     if (!edit) {
         populate_picker();
     }
-    lv_subject_set_int(&add_to_spoolman_subject_, 1);
+    lv_subject_set_int(&add_to_spoolman_subject_, 0);
+    lv_subject_set_int(&print_label_subject_, 0);
     lv_subject_set_int(&adding_subject_, 0);
     update_empty_page();
     // A lane holding a spool opens on its summary, an empty one on the empty
@@ -821,8 +822,16 @@ void AmsEditOverlay::init_subjects() {
                                   "ams_edit_last_product", subjects_);
         UI_MANAGED_SUBJECT_STRING(last_material_subject_, last_material_buf_, "",
                                   "ams_edit_last_material", subjects_);
-        UI_MANAGED_SUBJECT_INT(add_to_spoolman_subject_, 1, "ams_edit_add_to_spoolman", subjects_);
+        UI_MANAGED_SUBJECT_INT(add_to_spoolman_subject_, 0, "ams_edit_add_to_spoolman", subjects_);
         UI_MANAGED_SUBJECT_INT(adding_subject_, 0, "ams_edit_adding", subjects_);
+        UI_MANAGED_SUBJECT_INT(print_label_subject_, 0, "ams_edit_print_label", subjects_);
+        UI_MANAGED_SUBJECT_INT(dirty_subject_, 0, "ams_edit_dirty", subjects_);
+        UI_MANAGED_SUBJECT_INT(save_ready_subject_, 1, "ams_edit_save_ready", subjects_);
+        UI_MANAGED_SUBJECT_INT(changed_filament_subject_, 0, "ams_edit_changed_filament",
+                               subjects_);
+        UI_MANAGED_SUBJECT_INT(changed_color_subject_, 0, "ams_edit_changed_color", subjects_);
+        UI_MANAGED_SUBJECT_INT(changed_remaining_subject_, 0, "ams_edit_changed_remaining",
+                               subjects_);
         s_lane_colors.ensure_size(kMaxLaneChips);
         s_lane_labels.ensure_size(kMaxLaneChips);
         UI_MANAGED_SUBJECT_INT(brand_count_subject_, 0, "ams_edit_brand_count", subjects_);
@@ -1253,15 +1262,18 @@ void AmsEditOverlay::selection_changed() {
     update_summary();
     update_temp_display();
     if (lacks_material()) {
-        ask_for_material(); // a brand alone
-    } else if (const auto page = end_material_wait()) {
-        // Everything that waited for the material saves with it, in one change.
+        ask_for_material(material_wait_saves_); // a brand alone
+    } else if (const bool saves = material_wait_saves_; const auto page = end_material_wait()) {
+        // A Save that waited for the material goes now, everything in one change.
         set_page(*page);
-        handle_save();
+        if (saves) {
+            handle_save();
+        }
     }
 }
 
-void AmsEditOverlay::ask_for_material() {
+void AmsEditOverlay::ask_for_material(bool saves) {
+    material_wait_saves_ = saves;
     if (!material_wait_page_) {
         material_wait_page_ = lv_subject_get_int(&page_subject_);
         lv_subject_set_int(&material_wait_subject_, 1);
@@ -1280,6 +1292,7 @@ std::optional<int> AmsEditOverlay::end_material_wait() {
     if (subjects_initialized_) {
         lv_subject_set_int(&material_wait_subject_, 0);
     }
+    material_wait_saves_ = false;
     return std::exchange(material_wait_page_, std::nullopt);
 }
 
@@ -1352,8 +1365,12 @@ void AmsEditOverlay::update_page_title() {
         break;
     default:
         // The lane strip names the lane; a spool in no lane names itself.
-        title =
-            slot_index_ >= 0 ? std::string(lv_tr("Edit Filament")) : editor_lane_label(slot_index_);
+        if (lv_subject_get_int(&adding_subject_) == 1) {
+            title = lv_tr("New Spool");
+        } else {
+            title = slot_index_ >= 0 ? std::string(lv_tr("Edit Filament"))
+                                     : editor_lane_label(slot_index_);
+        }
         break;
     }
     snprintf(title_buf_, sizeof(title_buf_), "%s", title.c_str());
@@ -1544,33 +1561,17 @@ void AmsEditOverlay::handle_new_spool() {
     set_page(kPageList);
 }
 
-void AmsEditOverlay::handle_add_new_spool() {
+void AmsEditOverlay::handle_start_new_spool() {
     if (!subjects_initialized_ || save_running()) {
         return;
     }
-    // A spool Spoolman does not know: the Filament screen, preset to a full
-    // 1 kg Generic spool. Back from it lands on the summary with it held.
+    // A spool going in, full and 1 kg until the form says otherwise. Back from it asks before
+    // dropping it.
     begin_fresh_assign();
     set_mode(kModeAssign);
     lv_subject_set_int(&adding_subject_, 1);
-    rebuild_option_lists();
-    update_ui();
-    set_page(kPageFilament);
-}
-
-void AmsEditOverlay::handle_edit_filament() {
-    if (!subjects_initialized_ || save_running()) {
-        return;
-    }
-    // The lane holds no tracked spool: the summary every untracked lane opens on, where its
-    // material and color are set and saved as they are confirmed.
-    form_.working = form_.original;
-    rest_selection();
-    form_.selection_moved = false;
-    reset_color_draft();
-    reseed_details_for_spool();
-    lv_subject_set_int(&adding_subject_, 0);
-    set_mode(kModeEdit);
+    lv_subject_set_int(&add_to_spoolman_subject_, 0);
+    lv_subject_set_int(&print_label_subject_, 0);
     rebuild_option_lists();
     update_ui();
     set_page(kPageSummary);
@@ -1580,8 +1581,8 @@ void AmsEditOverlay::handle_same_filament() {
     if (!subjects_initialized_ || save_running()) {
         return;
     }
-    // One tap: a full spool of the filament the lane last held, created in
-    // Spoolman where it is set up, and assigned.
+    // The form as a new, full spool of the filament the lane last held.
+    handle_start_new_spool();
     form_.working = last_held_;
     form_.working.status = form_.original.status;
     form_.working.clear_spoolman_link();
@@ -1590,9 +1591,9 @@ void AmsEditOverlay::handle_same_filament() {
     form_.selection_moved = false;
     reset_color_draft();
     reseed_details_for_spool();
-    set_mode(kModeAssign);
     apply_size_chip(0, spool_assign::kDefaultSpoolGrams, spool_assign::kDefaultSpoolGrams);
-    save_new_spool(spoolman_set_up());
+    rebuild_option_lists();
+    update_ui();
 }
 
 bool AmsEditOverlay::spoolman_set_up() const {
@@ -2227,7 +2228,7 @@ void AmsEditOverlay::handle_assign_local() {
     if (has_tracked_spool(form_.working)) {
         form_.working.clear_spoolman_link();
     }
-    confirm(change_from_form(SpoolOp::Untracked), AfterSave::closing(true));
+    confirm(saved_change(SpoolOp::Untracked), AfterSave::closing(true));
 }
 
 void AmsEditOverlay::fetch_recents() {
@@ -2504,8 +2505,9 @@ void AmsEditOverlay::update_summary() {
         std::max(0, helix::spool_remaining_percent(shown_weight.remaining_g, shown_weight.total_g));
     {
         SlotInfo shown = shown_slot();
-        // A spool going in is what the form's resting values say until a pick.
-        if (shown.material.empty() && lv_subject_get_int(&adding_subject_) == 1 && catalog_) {
+        // A new spool is what the form's selection says once one is picked.
+        if (shown.material.empty() && lv_subject_get_int(&adding_subject_) == 1 &&
+            form_.selection_moved && catalog_) {
             shown.material = SpoolForm::selected_type(form_.sel, *catalog_);
             shown.brand = form_.sel.brand;
         }
@@ -2540,6 +2542,41 @@ void AmsEditOverlay::update_summary() {
     update_tag_badges();
     update_tag_reset();
     refresh_spool_list();
+    update_draft_state();
+}
+
+bool AmsEditOverlay::draft_pending() const {
+    if (!subjects_initialized_) {
+        return false;
+    }
+    // A new spool already sent is the queue's: nothing is left to discard.
+    const bool unsent_spool = lv_subject_get_int(&adding_subject_) == 1 && !save_running();
+    return unsent_spool || (keeps_editor_open() && form_.is_dirty());
+}
+
+void AmsEditOverlay::update_draft_state() {
+    if (!subjects_initialized_) {
+        return;
+    }
+    const bool adding = lv_subject_get_int(&adding_subject_) == 1;
+    const bool dirty = !adding && keeps_editor_open() && form_.is_dirty();
+    lv_subject_set_int(&dirty_subject_, dirty ? 1 : 0);
+    // A new spool is filed with what it is and its color; an edit has both already.
+    const bool has_filament = form_.selection_moved || !form_.working.material.empty();
+    const bool has_color = form_.details_color_set || form_.multi_set ||
+                           helix::ams::is_declarable_color(form_.working.color_rgb);
+    lv_subject_set_int(&save_ready_subject_, !adding || (has_filament && has_color) ? 1 : 0);
+    // A new spool is new whole: no field of it reads as changed.
+    const SpoolForm::ChangedFields changed =
+        dirty ? form_.changed_fields() : SpoolForm::ChangedFields{};
+    lv_subject_set_int(&changed_filament_subject_, changed.filament ? 1 : 0);
+    lv_subject_set_int(&changed_color_subject_, changed.color ? 1 : 0);
+    lv_subject_set_int(&changed_remaining_subject_, changed.remaining ? 1 : 0);
+    if (!dirty && !adding) {
+        // The checkbox is per Save: it never carries over to the next change.
+        lv_subject_set_int(&print_label_subject_, 0);
+    }
+    update_page_title();
 }
 
 void AmsEditOverlay::refresh_lane_strip() {
@@ -2657,7 +2694,6 @@ void AmsEditOverlay::open_brand_panel() {
         s_brand_labels.set_string(i, panel_brands_[i]);
     }
     lv_subject_set_int(&brand_count_subject_, static_cast<int>(panel_brands_.size()));
-    panel_undo_.reset();
     brand_panel_confirmed_ = false;
     if (lv_subject_get_int(&save_state_subject_) == kSaveFailed) {
         set_save_state(kSaveIdle);
@@ -2793,7 +2829,6 @@ void AmsEditOverlay::confirm_brand_panel() {
     if (panel_brand_ < 0 || panel_product_ < 0 || lv_subject_get_int(&panel_ready_subject_) == 0) {
         return;
     }
-    const PanelUndo before{form_.working, form_.sel, form_.selection_moved};
     if (!save_running()) {
         set_save_state(kSaveIdle);
     }
@@ -2808,35 +2843,13 @@ void AmsEditOverlay::confirm_brand_panel() {
                      brand);
         form_.sel.brand = brand;
         form_.sel.product_id.clear();
-        form_.selection_moved = true;
-        rebuild_option_lists();
-        update_summary();
-        update_temp_display();
+        selection_changed();
     }
-    // A spool still being added has nowhere to go yet: its Assign button saves it.
-    if (keeps_editor_open()) {
-        handle_save();
-    }
-    if (lv_subject_get_int(&save_state_subject_) == kSaveFailed) {
-        // Refused: the panel stays, with the reason, until the user backs out.
-        panel_undo_ = before;
-        return;
-    }
-    panel_undo_.reset();
     brand_panel_confirmed_ = true;
     helix::nav::go_back();
 }
 
 void AmsEditOverlay::drop_brand_panel_pick() {
-    if (panel_undo_) {
-        form_.working = panel_undo_->working;
-        form_.sel = panel_undo_->sel;
-        form_.selection_moved = panel_undo_->selection_moved;
-        panel_undo_.reset();
-        rebuild_option_lists();
-        update_summary();
-        update_temp_display();
-    }
     if (lv_subject_get_int(&save_state_subject_) == kSaveFailed) {
         set_save_state(kSaveIdle);
     }
@@ -3081,7 +3094,7 @@ std::string AmsEditOverlay::stage_pressure_advance(std::optional<float> k) {
         form_.working.clear_pressure_advance();
     }
     update_pa_row();
-    commit_live_if_dirty();
+    update_draft_state();
     return {};
 }
 
@@ -3161,9 +3174,8 @@ void AmsEditOverlay::handle_backup_selected(int index) {
 }
 
 void AmsEditOverlay::stage_lane_settings() {
-    // A lone dropdown saves when it changes.
     update_lane_line();
-    commit_live_if_dirty();
+    update_draft_state();
 }
 
 bool AmsEditOverlay::commit_lane_settings_for_save() {
@@ -3475,8 +3487,7 @@ void AmsEditOverlay::open_color_page() {
             editor.color_page_open_ = false;
             // Back drops the pick; only Confirm keeps it.
             if (editor.color_page_confirmed_) {
-                editor.update_color_row();
-                editor.commit_live_if_dirty();
+                editor.update_summary();
             } else {
                 editor.restore_color_draft();
             }
@@ -3611,7 +3622,7 @@ void AmsEditOverlay::handle_weight_tap() {
                                  .allow_negative = false,
                                  .callback =
                                      [](float value, void* user_data) {
-                                         static_cast<AmsEditOverlay*>(user_data)->apply_weight(
+                                         static_cast<AmsEditOverlay*>(user_data)->stage_weight(
                                              value);
                                      },
                                  .user_data = this};
@@ -3627,13 +3638,6 @@ void AmsEditOverlay::handle_weight_tap() {
         }
     };
     ui_keypad_show(&config);
-}
-
-void AmsEditOverlay::apply_weight(float grams) {
-    stage_weight(grams);
-    if (lv_subject_get_int(&mode_subject_) == kModeEdit) {
-        handle_save();
-    }
 }
 
 void AmsEditOverlay::stage_weight(float grams) {
@@ -3868,7 +3872,7 @@ void AmsEditOverlay::handle_reapply_linked_spool() {
     form_.selection_moved = false;
     reset_color_draft();
     if (lacks_material()) {
-        ask_for_material(); // the spool's record names none either
+        ask_for_material(true); // the spool's record names none either
         return;
     }
     confirm(change_from_form(SpoolOp::Edit), AfterSave::reverting());
@@ -3887,7 +3891,6 @@ void AmsEditOverlay::handle_unlink_disagreeing_spool() {
 }
 
 void AmsEditOverlay::handle_back() {
-    int view = lv_subject_get_int(&view_mode_subject_);
     switch (lv_subject_get_int(&page_subject_)) {
     case kPageLane:
         set_page(kPageSummary);
@@ -3898,10 +3901,10 @@ void AmsEditOverlay::handle_back() {
             drop_for_no_material();
             return;
         }
-        // Back leaves the whole Filament form: what was changed saves now.
+        // Back keeps the page's edits on the draft; Save writes them.
         end_material_wait();
         set_page(kPageSummary);
-        commit_live_if_dirty();
+        update_draft_state();
         return;
     case kPageList:
         if (list_return_page_ == kPageSummary && held_form_) {
@@ -3923,34 +3926,59 @@ void AmsEditOverlay::handle_back() {
         }
         break;
     case kPageSummary:
-        // A spool going into an empty lane, or an undescribed lane being described, unsaved:
-        // back to the empty page.
-        if (spool_assign::screen_for_lane(form_.original) != spool_assign::LaneScreen::Edit) {
-            form_.working = form_.original;
-            rest_selection();
-            form_.selection_moved = false;
-            reset_color_draft();
-            update_summary();
-            lv_subject_set_int(&adding_subject_, 0);
-            set_page(kPageEmpty);
+        if (draft_pending()) {
+            ConfirmOptions opts;
+            opts.on_dismiss = [] { /* the draft stays on the form */ };
+            opts.owner_token = object_lifetime_.token();
+            const bool adding = lv_subject_get_int(&adding_subject_) == 1;
+            modal_confirm(
+                lv_tr("Discard changes?"),
+                adding ? lv_tr("Not saved until you tap Save") : lv_tr("Changes not saved"),
+                ModalSeverity::Info, lv_tr("Discard"),
+                [session = session_] {
+                    auto& editor = get_ams_edit_overlay();
+                    // A dialog left open while the editor moved on discards nothing.
+                    if (editor.session_ == session && !editor.completion_fired_) {
+                        editor.leave_summary();
+                    }
+                },
+                opts);
             return;
         }
-        break;
+        leave_summary();
+        return;
     default:
         break;
     }
-    switch (view) {
-    case kViewEditor:
-    default:
-        if (back_to_edit_spool()) {
-            return;
-        }
-        // A save still running is the queue's to finish and report.
-        spdlog::debug("[AmsEditOverlay] Back on editor - closing");
+    if (back_to_edit_spool()) {
+        return;
+    }
+    // A save still running is the queue's to finish and report.
+    spdlog::debug("[AmsEditOverlay] Back on editor - closing");
+    form_.working = form_.original;
+    close_editor(false);
+}
+
+void AmsEditOverlay::leave_summary() {
+    if (spool_assign::screen_for_lane(form_.original) != spool_assign::LaneScreen::Edit) {
+        // A spool going into an empty lane, or an undescribed lane being described: back to the
+        // empty page with nothing of it kept.
         form_.working = form_.original;
-        close_editor(false);
-        break;
+        rest_selection();
+        form_.selection_moved = false;
+        reset_color_draft();
+        lv_subject_set_int(&adding_subject_, 0);
+        update_summary();
+        set_page(kPageEmpty);
+        return;
     }
+    if (back_to_edit_spool()) {
+        set_page(kPageSummary);
+        return;
+    }
+    spdlog::debug("[AmsEditOverlay] Back on the summary - closing");
+    form_.working = form_.original;
+    close_editor(false);
 }
 
 AmsEditOverlay::SpoolContradiction
@@ -4086,7 +4114,7 @@ void AmsEditOverlay::add_spool(SpoolOp create) {
     if (!commit_lane_settings_for_assign()) {
         return;
     }
-    confirm(change_from_form(link_added_spool() ? SpoolOp::Take : create),
+    confirm(saved_change(link_added_spool() ? SpoolOp::Take : create),
             AfterSave::closing(!keeps_editor_open()));
 }
 
@@ -4096,36 +4124,6 @@ bool AmsEditOverlay::link_added_spool() {
     }
     set_spool_link(form_.working, added_spool_);
     return true;
-}
-
-void AmsEditOverlay::handle_link_to_spoolman() {
-    // The spool the lane holds, as it stands: the same find-or-create the
-    // Add New Spool path runs, then the summary shows it linked.
-    if (save_running() || !spoolman_set_up() || form_.working.spoolman_id > 0) {
-        return;
-    }
-    form_.stage_selection(loaded_catalog());
-    form_.stage_pending_color();
-    const helix::MissingFilamentFields missing =
-        helix::SpoolmanSlotSaver::missing_filament_fields(form_.working);
-    if (missing.any()) {
-        // A toast, like the add's other failures: the summary keeps its rows.
-        ToastManager::instance().show(
-            ToastSeverity::WARNING, spool_change::missing_filament_message(missing).c_str(), 4000);
-        return;
-    }
-    SpoolChange change =
-        change_from_form(link_added_spool() ? SpoolOp::Take : SpoolOp::CreateSpoolman);
-    change.files_lane_spool = true;
-    AfterSave after;
-    after.failure_as_toast = true;
-    confirm(std::move(change), after);
-}
-
-void AmsEditOverlay::commit_live_if_dirty() {
-    if (keeps_editor_open() && form_.is_dirty()) {
-        handle_save();
-    }
 }
 
 bool AmsEditOverlay::keeps_editor_open() const {
@@ -4159,8 +4157,8 @@ bool AmsEditOverlay::details_can_save() {
 
 void AmsEditOverlay::handle_save(SpoolOp op) {
     spdlog::info("[AmsEditOverlay] Saving edits for slot {}", slot_index_);
-    // A spool going in (Not Listed? Add New Spool) is filed in Spoolman when
-    // the Add to Spoolman box is ticked, else assigned to the lane alone.
+    // A new spool is filed in Spoolman when the Add to Spoolman box is ticked, else assigned
+    // to the lane alone.
     if (lv_subject_get_int(&adding_subject_) == 1) {
         if (!save_running()) {
             save_new_spool(spoolman_set_up() && lv_subject_get_int(&add_to_spoolman_subject_) == 1);
@@ -4184,13 +4182,15 @@ void AmsEditOverlay::handle_save(SpoolOp op) {
         // Only the lane's settings changed: there is no slot edit to commit.
         if (closes) {
             close_editor(false);
+        } else {
+            update_draft_state();
         }
         return;
     }
     if (op == SpoolOp::Edit && lacks_material()) {
         // A filament always has a material, and one the user chose. Nothing is sent without it.
         if (form_.is_dirty()) {
-            ask_for_material();
+            ask_for_material(true);
         }
         return;
     }
@@ -4203,7 +4203,7 @@ void AmsEditOverlay::handle_save(SpoolOp op) {
     }
     AfterSave after = AfterSave::closing(closes);
     after.revert_on_failure = op != SpoolOp::Edit;
-    confirm(change_from_form(op), after);
+    confirm(saved_change(op), after);
 }
 
 const SpoolInfo* AmsEditOverlay::listed_spool(int spoolman_id) const {
@@ -4235,6 +4235,12 @@ SpoolChange AmsEditOverlay::change_from_form(SpoolOp op) const {
         change.listed = *listed;
     }
     form_.describe_change(change, op, lane_contradicts_linked_spool(), spoolman_set_up());
+    return change;
+}
+
+SpoolChange AmsEditOverlay::saved_change(SpoolOp op) const {
+    SpoolChange change = change_from_form(op);
+    change.print_label = lv_subject_get_int(&print_label_subject_) == 1;
     return change;
 }
 
@@ -4407,6 +4413,7 @@ void AmsEditOverlay::set_save_state(int state, const std::string& error) {
         save_wait_action_observer_.reset();
     }
     lv_subject_set_int(&save_state_subject_, state);
+    update_draft_state();
 }
 
 std::string AmsEditOverlay::save_wait_reason(const AmsBackend& backend, const AmsSystemInfo& info) {
@@ -4554,11 +4561,9 @@ void AmsEditOverlay::register_callbacks() {
         {"ams_edit_new_spool_cb", [](lv_event_t*) { get_ams_edit_overlay().handle_new_spool(); }},
         {"ams_edit_choose_spool_cb",
          [](lv_event_t*) { get_ams_edit_overlay().handle_new_spool(); }},
-        {"ams_edit_add_spool_cb", [](lv_event_t*) { get_ams_edit_overlay().handle_save(); }},
-        {"ams_edit_add_new_spool_cb",
-         [](lv_event_t*) { get_ams_edit_overlay().handle_add_new_spool(); }},
-        {"ams_edit_edit_filament_cb",
-         [](lv_event_t*) { get_ams_edit_overlay().handle_edit_filament(); }},
+        {"ams_edit_save_cb", [](lv_event_t*) { get_ams_edit_overlay().handle_save(); }},
+        {"ams_edit_start_new_cb",
+         [](lv_event_t*) { get_ams_edit_overlay().handle_start_new_spool(); }},
         {"ams_edit_same_filament_cb",
          [](lv_event_t*) { get_ams_edit_overlay().handle_same_filament(); }},
         {"ams_edit_open_filament_cb",
@@ -4582,8 +4587,6 @@ void AmsEditOverlay::register_callbacks() {
          [](lv_event_t*) { get_ams_edit_overlay().handle_runout_card(); }},
         {"ams_edit_open_details_cb",
          [](lv_event_t*) { get_ams_edit_overlay().set_page(kPageDetails); }},
-        {"ams_edit_link_spoolman_cb",
-         [](lv_event_t*) { get_ams_edit_overlay().handle_link_to_spoolman(); }},
         {"ams_edit_lane_chip_cb",
          [](lv_event_t* e) {
              if (const auto i = helix::ui::event_user_int(e)) {
@@ -4598,6 +4601,7 @@ void AmsEditOverlay::register_callbacks() {
          [](lv_event_t*) {
              auto& editor = get_ams_edit_overlay();
              editor.read_detail_fields();
+             editor.update_draft_state();
          }},
         {"ams_edit_weight_cb", [](lv_event_t*) { get_ams_edit_overlay().handle_weight_tap(); }},
         {"ams_edit_material_dd_cb",

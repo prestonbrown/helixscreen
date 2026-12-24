@@ -67,8 +67,7 @@ bool still_holds(const SpoolChange& change, const SlotInfo& now) {
     if (spool_link_of(now) != link) {
         return false;
     }
-    return link.any() || (goes_in(change.op) && !change.files_lane_spool) ||
-           same_filament(change.seen, now);
+    return link.any() || goes_in(change.op) || same_filament(change.seen, now);
 }
 
 SlotInfo rebase_edits(const SlotInfo& base, const SlotInfo& edited, SlotInfo onto) {
@@ -108,16 +107,12 @@ void follow(SpoolChange& change, const SlotInfo& settled) {
 }
 
 SlotInfo lane_write(const SpoolChange& change, const SlotInfo& now) {
-    if ((goes_in(change.op) && !change.files_lane_spool) || !contents_differ(now, change.seen)) {
+    if (goes_in(change.op) || !contents_differ(now, change.seen)) {
         return change.wanted;
     }
     SlotInfo out = rebase_edits(change.base, change.wanted, now);
     if (change.op == SpoolOp::Unlink) {
         out.clear_spoolman_link();
-    } else if (change.files_lane_spool) {
-        set_spool_link(out, spool_link_of(change.wanted));
-        out.spoolman_filament_id = change.wanted.spoolman_filament_id;
-        out.spoolman_vendor_id = change.wanted.spoolman_vendor_id;
     }
     return out;
 }

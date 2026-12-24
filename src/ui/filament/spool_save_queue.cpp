@@ -396,13 +396,6 @@ void SpoolSaveQueue::patch_details(const std::shared_ptr<Run>& run) {
 
 void SpoolSaveQueue::write_record(const std::shared_ptr<Run>& run) {
     SpoolChange& change = run->change;
-    if (change.files_lane_spool) {
-        // The record describes the spool in the lane as it is now, filament used since the
-        // form was filled included.
-        const SlotInfo now = read_place(change).value_or(change.seen);
-        change.wanted = spool_change::lane_write(change, now);
-        change.base = change.seen = now;
-    }
     const bool spoolman = change.api && get_printer_state().is_spoolman_available();
     switch (change.op) {
     case SpoolOp::CreateSpoolman:
@@ -931,8 +924,9 @@ void SpoolSaveQueue::announce(const Run& run) {
     const SpoolInfo label = change.listed ? *change.listed : label_spool(report.wanted);
     std::shared_ptr<helix::LabelOutcomeHold> printed;
 #if HELIX_HAS_LABEL_PRINTER
-    // A spool new to Spoolman gets the label the user asked for, also when its lane refused it.
-    if (change.print_label && report.created.spoolman_id > 0 &&
+    // The label the user asked for prints once the spool is saved, and for a spool new to
+    // Spoolman also when its lane refused it.
+    if (change.print_label && (report.saved || report.created.spoolman_id > 0) &&
         helix::LabelPrinterSettingsManager::instance().is_configured()) {
         printed = print_new_spool_label(label_spool(report.wanted));
     }

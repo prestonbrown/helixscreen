@@ -135,9 +135,6 @@ class AmsEditOverlayViewTestAccess {
     void call_switch_lane(int index) {
         overlay_.switch_lane(index);
     }
-    void call_handle_link_to_spoolman() {
-        overlay_.handle_link_to_spoolman();
-    }
     void call_assign_local() {
         overlay_.handle_assign_local();
     }
@@ -145,7 +142,7 @@ class AmsEditOverlayViewTestAccess {
         overlay_.handle_row_use(row);
     }
     void call_add_new_spool() {
-        overlay_.handle_add_new_spool();
+        overlay_.handle_start_new_spool();
     }
     /// The lane the spool on picker row @p row sits in, as the row says it.
     std::string picker_row_detail(size_t row) {
@@ -257,8 +254,10 @@ class AmsEditOverlayViewTestAccess {
     std::string stage_pressure_advance(std::optional<float> k) {
         return overlay_.stage_pressure_advance(k);
     }
+    /// The keypad's weight, then Save.
     void confirm_weight(float grams) {
-        overlay_.apply_weight(grams);
+        overlay_.stage_weight(grams);
+        call_handle_save();
     }
     void set_tag(const helix::ams::TagReading& tag) {
         overlay_.tag_ = tag;
