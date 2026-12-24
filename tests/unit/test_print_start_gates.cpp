@@ -683,16 +683,24 @@ TEST_CASE("gate runner: a block never starts the print",
 
 TEST_CASE("gate filament_fault: a fault that stands asks, and only the answer starts the print",
           "[print-start][gate-pipeline][filament_fault]") {
+    struct FaultBackend : AmsBackendMock {
+        FaultBackend() : AmsBackendMock(4) {}
+        std::optional<std::string> live_fault_text() const override {
+            return fault ? std::optional<std::string>("lane 2 jammed") : std::nullopt;
+        }
+        bool fault = false;
+    };
     auto& ams = AmsState::instance();
     struct ClearBackend {
         ~ClearBackend() {
-            AmsState::instance().set_action(AmsAction::IDLE);
             AmsState::instance().set_backend(nullptr);
         }
     } clear;
     GateRunnerFixture fx;
     ams.init_subjects(true);
-    ams.set_backend(std::make_unique<AmsBackendMock>(4));
+    auto backend = std::make_unique<FaultBackend>();
+    auto* fault = &backend->fault;
+    ams.set_backend(std::move(backend));
     PrintStartControllerTestAccess::set_gates(fx.controller, {gate_named("filament_fault")});
 
     // No fault: no question, the start runs (and ends on the missing prep manager).
@@ -701,7 +709,7 @@ TEST_CASE("gate filament_fault: a fault that stands asks, and only the answer st
     CHECK(fx.cancelled == 1);
 
     // Cancel sends nothing.
-    ams.set_action(AmsAction::ERROR);
+    *fault = true;
     PrintStartControllerTestAccess::run_gates(fx.controller);
     REQUIRE(PrintStartControllerTestAccess::print_gate_modal(fx.controller) != nullptr);
     CHECK(UITest::button_text(PrintStartControllerTestAccess::print_gate_modal(fx.controller),
@@ -711,7 +719,7 @@ TEST_CASE("gate filament_fault: a fault that stands asks, and only the answer st
 
     // The fault clears while the question is open: Print Anyway still starts, once.
     PrintStartControllerTestAccess::run_gates(fx.controller);
-    ams.set_action(AmsAction::IDLE);
+    *fault = false;
     lv_obj_t* modal = PrintStartControllerTestAccess::print_gate_modal(fx.controller);
     REQUIRE(modal != nullptr);
     lv_obj_send_event(lv_obj_find_by_name(modal, "btn_primary"), LV_EVENT_CLICKED, nullptr);
@@ -719,13 +727,19 @@ TEST_CASE("gate filament_fault: a fault that stands asks, and only the answer st
     CHECK(PrintStartControllerTestAccess::print_gate_modal(fx.controller) == nullptr);
     CHECK(fx.cancelled == 3);
 
-    // An empty lane the print needs was asked about already.
-    CHECK(gate_named("filament_fault")
-              .evaluate(ctx_with([](PrintStartContext& c) {
-                  c.filament_fault = "lane 2 jammed";
-                  c.empty_required_lanes = {{0, 1}};
-              }))
-              .verdict == CheckResult::Verdict::Pass);
+    // An empty lane or a strand in the toolhead was asked about already.
+    for (const bool strand : {false, true}) {
+        CHECK(gate_named("filament_fault")
+                  .evaluate(ctx_with([strand](PrintStartContext& c) {
+                      c.filament_fault = "lane 2 jammed";
+                      if (strand) {
+                          c.toolhead_unaccounted = {true};
+                      } else {
+                          c.empty_required_lanes = {{0, 1}};
+                      }
+                  }))
+                  .verdict == CheckResult::Verdict::Pass);
+    }
 }
 
 // insufficient_lane_weights_in - the lane-fed counterpart

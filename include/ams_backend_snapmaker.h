@@ -444,6 +444,12 @@ class AmsBackendSnapmaker : public AmsSubscriptionBackend,
     [[nodiscard]] std::optional<helix::ErrorEvent>
     classify_error(const std::string& raw_line, const helix::ClassifyContext& ctx) const override;
 
+    /// A feeder that reports a failure now: a fault channel_error or a *_fail
+    /// state, on a lane that holds filament, is the active head's, or is
+    /// operating. "no_filament" alone is an empty feeder, not a fault, and
+    /// a channel that reads "ok" again is not asked about.
+    [[nodiscard]] std::optional<std::string> live_fault_text() const override;
+
     /// A coded fault in @p raw_line that the U1 table words, worded with the
     /// head named and a feeder failure's ways on; nullopt for any other line.
     [[nodiscard]] std::optional<helix::ErrorEvent>
