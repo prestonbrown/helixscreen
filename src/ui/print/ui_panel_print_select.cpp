@@ -3664,16 +3664,20 @@ void PrintSelectPanel::open_remap_modal() {
     // job and prints it, so a suggestion there prints as shown.
     auto mappings = helix::remap_modal_mappings(detail_view_->effective_mappings(), tool_info);
 
-    remap_modal_.set_tool_info(tool_info);
-    remap_modal_.set_available_slots(slots);
-    remap_modal_.set_mappings(mappings);
-    remap_modal_.set_on_mappings_updated(
+    auto& remap_page = helix::ui::get_filament_mapping_overlay();
+    remap_page.set_tool_info(tool_info);
+    remap_page.set_available_slots(slots);
+    remap_page.set_mappings(mappings);
+    remap_page.set_on_mappings_updated(
         [this](std::vector<helix::ToolMapping> updated) { apply_remap(updated); });
     auto* prep = detail_view_->get_prep_manager();
-    remap_modal_.set_start_macro_note(
+    remap_page.set_start_macro_note(
         start_macro_remap_note(backend->get_remap_strategy(),
                                prep ? prep->print_start_for(selected_scan_key()) : nullptr));
-    remap_modal_.show(lv_screen_active());
+    // The rewrite strategy prints the modified copy when it is confirmed.
+    remap_page.set_starts_print(backend->get_remap_strategy() ==
+                                AmsBackend::RemapStrategy::GcodeRewrite);
+    remap_page.open(lv_screen_active());
 }
 
 // A rewrite that moves the body's tool changes but not a start macro's own

@@ -186,7 +186,7 @@ means you'll pick up the newer commands for free if you migrate later.
 
 You can point a G-code tool number at a different physical tool, which is useful when a
 slicer project expects a different tool order than your machine is loaded with. See
-[Filament Mapping](filament-mapping.md#filament-mapping) for the dialog itself.
+[Filament Mapping](filament-mapping.md#filament-mapping) for the page itself.
 
 Your printer's own `T0`, `T1`, ... macros decide which hot end each tool number picks, and
 nothing can remap them (klipper-toolchanger's mapping does not reach them either). So

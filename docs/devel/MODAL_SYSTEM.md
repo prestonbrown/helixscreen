@@ -328,8 +328,7 @@ The Modal destructor auto-hides if visible, so storing a `Modal` subclass as a m
 A button's answer closes with `hide(ModalCloseReason::ButtonPress)`; every other close reaches
 `on_dismissed()` once. Override it when the caller holds a pending guard or the dialog previews a
 change it must revert: `ExcludeObjectModal` reports a cancel, `LanAuthPromptModal` drops the
-request, `FilamentMappingModal` reverts the auto-color-map toggle. Cleanup that must run on every
-close, answered or not, belongs in `on_hide()`. A button handler that closes the dialog passes `ButtonPress`, or its close reads as a
+request. Cleanup that must run on every close, answered or not, belongs in `on_hide()`. A button handler that closes the dialog passes `ButtonPress`, or its close reads as a
 dismissal.
 
 ### Button Wiring Helpers

@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "ui_filament_mapping_modal.h"
+#include "ui_filament_mapping_overlay.h"
 #include "ui_panel_base.h"
 #include "ui_plugin_install_modal.h"
 #include "ui_print_select_card_view.h"
@@ -701,7 +701,7 @@ class PrintSelectPanel : public PanelBase {
 
     // Single unified remap entry point. Builds the picker UNIFORMLY for every
     // backend (tool_info from preflight checks, slots from AmsState) and shows
-    // the one shared remap_modal_. Called by on_preflight_remap(), the detail
+    // the one shared FilamentMappingOverlay. Called by on_preflight_remap(), the detail
     // card tap (any non-None backend), and the embedded mapping card tap.
     void open_remap_modal();
     // Strategy-dispatched APPLY for the chosen mappings. The ONLY per-backend
@@ -920,13 +920,6 @@ class PrintSelectPanel : public PanelBase {
     void cancel_archive_reads();
 
     std::unique_ptr<helix::ui::PrintStartController> print_controller_;
-
-    // THE single tool-remap picker for every backend. Embedded so its lifecycle
-    // follows the panel; ModalStack manages the on-screen dialog. Reused across
-    // all remap invocations (AFC/CFS/Happy Hare/AD5X-IFS native, ACE gcode
-    // rewrite, Snapmaker U1 native). open_remap_modal() configures it; the apply
-    // strategy lives in apply_remap().
-    helix::ui::FilamentMappingModal remap_modal_;
 
     helix::ui::PrintSelectFileSorter file_sorter_;
 

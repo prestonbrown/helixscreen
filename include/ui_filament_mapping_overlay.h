@@ -2,38 +2,53 @@
 #pragma once
 
 #include "ui_filament_slot_picker.h"
-#include "ui_modal.h"
 
+#include "core/static_panel_registry.h"
 #include "filament_mapper.h"
+#include "overlay_base.h"
 
 #include <functional>
 #include <string>
 #include <vector>
 
-class FilamentMappingModalTestAccess;
+class FilamentMappingOverlayTestAccess;
 
 namespace helix::ui {
 
 /**
- * @brief Modal dialog showing all tool-to-slot filament mappings
+ * @brief Slide-in page showing all tool-to-slot filament mappings
  *
  * Displays per-tool rows with color swatches, slot info, and mismatch
  * warnings. Each row is tappable to open an inline slot picker context
- * menu for reassignment. Changes are applied immediately to the internal
- * mappings vector and reported via callback when the user clicks "Done".
+ * menu for reassignment. Changes are applied to the internal mappings
+ * vector and reported through the callback when the user taps the header
+ * action, once the page has closed. Back, Home, a printer switch or any
+ * other close reverts them and answers nothing.
  */
-class FilamentMappingModal : public Modal {
+class FilamentMappingOverlay : public OverlayBase {
   public:
-    HELIX_KIND_TAG(FilamentMappingModal)
+    HELIX_KIND_TAG(FilamentMappingOverlay)
 
-    FilamentMappingModal();
+    FilamentMappingOverlay();
 
     const char* get_name() const override {
         return "Filament Mapping";
     }
-    const char* component_name() const override {
-        return "filament_mapping_modal";
+    const char* xml_component() const override {
+        return "filament_mapping_overlay";
     }
+    /// The rows are built from the tools and lanes each open names.
+    bool keep_tree_when_closed() const override {
+        return false;
+    }
+    /// Opened from the file's own mapping card: the file view under it stays as it is.
+    bool keeps_covered_view_running() const override {
+        return true;
+    }
+    void register_callbacks() override;
+
+    /// Open the page on @p parent. A page already open is left as it is.
+    bool open(lv_obj_t* parent);
 
     /// Set G-code tool info (colors, materials)
     void set_tool_info(const std::vector<helix::GcodeToolInfo>& tools);
@@ -44,7 +59,7 @@ class FilamentMappingModal : public Modal {
     /// Set current mappings (copied in)
     void set_mappings(std::vector<helix::ToolMapping> mappings);
 
-    /// Callback when user clicks "Done" — receives updated mappings
+    /// Callback when the user confirms — receives updated mappings, after the page has closed
     using MappingsUpdatedCallback = std::function<void(std::vector<helix::ToolMapping>)>;
     void set_on_mappings_updated(MappingsUpdatedCallback cb);
 
@@ -52,15 +67,24 @@ class FilamentMappingModal : public Modal {
     /// show() only when set before it; a caller that never sets it shows none.
     void set_start_macro_note(std::string note);
 
+    /// Whether confirming starts a print (the mapping is applied by rewriting and printing
+    /// the file) rather than storing picks. Names the header action: Print or Done.
+    void set_starts_print(bool starts_print);
+
   protected:
-    void on_show() override;
-    void on_ok() override;
-    void on_cancel() override;
-    /// A close no button answered reverts like Cancel.
+    void before_show() override;
+    void repopulate() override {
+        before_show();
+    }
+    void on_deactivating(DeactivateReason reason) override;
+    /// A close the header action did not answer reverts the picks.
     void on_dismissed() override;
 
   private:
-    friend class ::FilamentMappingModalTestAccess;
+    friend class ::FilamentMappingOverlayTestAccess;
+
+    /// The header action: close the page, then hand the picks to the caller.
+    void confirm();
 
     /// Undo the picks and the auto-color-map preference flipped while open.
     void revert();
@@ -87,14 +111,17 @@ class FilamentMappingModal : public Modal {
     MappingsUpdatedCallback on_updated_cb_;
     std::string start_macro_note_;
     bool auto_color_map_ = false;
-    /// The persisted preference as it stood when the modal opened.
+    /// The persisted preference as it stood when the page opened.
     ///
     /// on_toggle_changed() writes SettingsManager straight through, because the
     /// rows have to rebuild in the new mode immediately. That makes the write a
-    /// side effect of LOOKING, so Cancel has to undo it — the snapshot is taken
-    /// in on_show() alongside original_mappings_, and the two are restored
+    /// side effect of LOOKING, so a close without confirming has to undo it — the snapshot is taken
+    /// in open() alongside original_mappings_, and the two are restored
     /// together.
     bool original_auto_color_map_ = false;
+    bool starts_print_ = false;
+    /// The header action answered: the close that follows must not revert.
+    bool confirmed_ = false;
 
     // UI
     lv_obj_t* tool_list_ = nullptr;
@@ -103,5 +130,10 @@ class FilamentMappingModal : public Modal {
     // Per-row dropdown trigger widgets (indexed by tool_index)
     std::vector<lv_obj_t*> trigger_widgets_;
 };
+
+/// The one mapping page the print file view opens.
+inline FilamentMappingOverlay& get_filament_mapping_overlay() {
+    return lazy_global<FilamentMappingOverlay>("FilamentMappingOverlay");
+}
 
 } // namespace helix::ui

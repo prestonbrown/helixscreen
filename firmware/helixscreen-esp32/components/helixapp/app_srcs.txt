@@ -755,7 +755,7 @@ src/ui/controls/ui_fan_dial.cpp
 src/ui/filament/ui_filament_catalog_picker.cpp
 src/ui/filament/ui_filament_catalog_selector.cpp
 src/ui/filament/ui_filament_mapping_card.cpp
-src/ui/filament/ui_filament_mapping_modal.cpp
+src/ui/filament/ui_filament_mapping_overlay.cpp
 src/ui/filament/filament_product_form.cpp
 src/ui/filament/ui_filament_product_edit_overlay.cpp
 src/ui/filament/ui_filament_motion_glyph.cpp
