@@ -6512,6 +6512,7 @@ translations:
 
     Hyperlapse neemt in plaats daarvan frames op een timer.'
   This firmware can only switch slots by loading them: Deze firmware kan alleen van slot wisselen door ze te laden
+  'The filament system still reports an error: {}. Print anyway?': "Het filamentsysteem meldt nog steeds een fout: {}. Toch printen?"
   The filament system went away: Het filamentsysteem is weggevallen
   The filament took too long to reach the feeder's sensor.: Het filament deed er te lang over om de sensor van de toevoer te bereiken.
   The filament went into the toolhead past its feeder. Load it by hand.: Het filament ging langs de toevoer de printkop in. Laad het handmatig.

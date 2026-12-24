@@ -6411,6 +6411,7 @@ translations:
 
     超延时则按固定时间间隔拍摄。'
   This firmware can only switch slots by loading them: '此固件只能通过装载来切换槽位'
+  'The filament system still reports an error: {}. Print anyway?': "耗材系统仍然报告错误：{}。仍然打印吗？"
   The filament system went away: '耗材系统已不可用'
   The filament took too long to reach the feeder's sensor.: '耗材到达送料器传感器用时过长。'
   The filament went into the toolhead past its feeder. Load it by hand.: "耗材绕过送料器直接进入了工具头。请手动装入。"

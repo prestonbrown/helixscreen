@@ -5843,6 +5843,7 @@
   <translation tag="The filament system is still busy, so the load was not sent" ru="Система подачи филамента всё ещё занята, поэтому загрузка не отправлена"/>
   <translation tag="The filament system needs attention" ru="Системе подачи филамента требуется внимание"/>
   <translation tag="The filament system reported an error" ru="Система филамента сообщила об ошибке"/>
+  <translation tag="The filament system still reports an error: {}. Print anyway?" ru="Система филамента всё ещё сообщает об ошибке: {}. Всё равно печатать?"/>
   <translation tag="The filament system went away" ru="Система подачи больше недоступна"/>
   <translation tag="The filament took too long to reach the feeder&apos;s sensor." ru="Филамент слишком долго шёл до датчика фидера."/>
   <translation tag="The filament went into the toolhead past its feeder. Load it by hand." ru="Филамент вставлен в печатающую головку в обход фидера. Загрузите его вручную."/>

@@ -5771,6 +5771,7 @@
   <translation tag="The filament system is still busy, so the load was not sent" nl="Het filamentsysteem is nog bezig, dus het laden is niet verzonden"/>
   <translation tag="The filament system needs attention" nl="Het filamentsysteem vraagt aandacht"/>
   <translation tag="The filament system reported an error" nl="Het filamentsysteem meldde een fout"/>
+  <translation tag="The filament system still reports an error: {}. Print anyway?" nl="Het filamentsysteem meldt nog steeds een fout: {}. Toch printen?"/>
   <translation tag="The filament system went away" nl="Het filamentsysteem is weggevallen"/>
   <translation tag="The filament took too long to reach the feeder&apos;s sensor." nl="Het filament deed er te lang over om de sensor van de toevoer te bereiken."/>
   <translation tag="The filament went into the toolhead past its feeder. Load it by hand." nl="Het filament ging langs de toevoer de printkop in. Laad het handmatig."/>

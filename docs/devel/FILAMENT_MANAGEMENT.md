@@ -3881,6 +3881,13 @@ The filament gates follow:
    notes it will run slower and hotter than needed. Both are click-through warnings, and
    neither changes what the mapper ROUTES: `materials_match()` still treats the two grades as
    interchangeable when picking a lane
+7. `filament_fault`: "Print anyway?" while the filament system reports an error now.
+   Asked fresh at the tap through `AmsState::standing_fault_summary()`: the backend's
+   `current_error()` (told by `fault_cause()`), else the system's own ERROR action. Nothing is
+   remembered, and a fault that clears while the dialog is open changes nothing: Print Anyway
+   starts. A backend with neither (Happy Hare) is never asked. It stands down when
+   `required_filament_present` found an empty lane, which already asked. Only a start from this
+   screen runs the gates: Moonraker, a slicer and the queue running on its own never do.
 
 #### The mixed-temperature materials gate
 
