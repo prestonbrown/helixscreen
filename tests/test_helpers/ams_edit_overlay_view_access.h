@@ -44,7 +44,7 @@ class AmsEditOverlayViewTestAccess {
         return overlay_.find_widget(name);
     }
     void set_working_info(const SlotInfo& info) {
-        overlay_.working_info_ = info;
+        overlay_.form_.working = info;
     }
     int view() {
         return lv_subject_get_int(&overlay_.view_mode_subject_);
@@ -56,7 +56,7 @@ class AmsEditOverlayViewTestAccess {
         return lv_subject_get_string(&overlay_.spool_disagreement_text_subject_);
     }
     bool dirty() {
-        return overlay_.is_dirty();
+        return overlay_.form_.is_dirty();
     }
     int clear_visible() {
         return lv_subject_get_int(&overlay_.clear_visible_subject_);
@@ -92,7 +92,7 @@ class AmsEditOverlayViewTestAccess {
     /// control that names that operation.
     void call_handle_save() {
         overlay_.handle_save(
-            helix::test::op_between(overlay_.original_info_, overlay_.working_info_));
+            helix::test::op_between(overlay_.form_.original, overlay_.form_.working));
     }
     /// What a QR scan's result does to the open editor.
     void scan_spool(const SpoolInfo& spool) {
@@ -235,15 +235,15 @@ class AmsEditOverlayViewTestAccess {
         }
     }
     AmsEditOverlay::SpoolEditSelection sel() {
-        return overlay_.sel_;
+        return overlay_.form_.sel;
     }
     void set_sel(const AmsEditOverlay::SpoolEditSelection& sel) {
-        overlay_.sel_ = sel;
+        overlay_.form_.sel = sel;
         overlay_.rebuild_option_lists();
     }
     void stage_selection() {
-        overlay_.selection_moved_ = true;
-        overlay_.stage_selection_into_working();
+        overlay_.form_.selection_moved = true;
+        overlay_.form_.stage_selection(overlay_.loaded_catalog());
     }
     /// Stages the weight without saving it.
     void call_apply_weight(float grams) {
@@ -289,7 +289,7 @@ class AmsEditOverlayViewTestAccess {
         return true;
     }
     int detail_id() const {
-        return overlay_.detail_working_.id;
+        return overlay_.form_.detail_working.id;
     }
     std::string dropdown_options(const char* name) {
         lv_obj_t* dd = overlay_.find_widget(name);
@@ -318,23 +318,23 @@ class AmsEditOverlayViewTestAccess {
         return buf;
     }
     void set_details_color(uint32_t rgb) {
-        overlay_.details_color_ = rgb;
-        overlay_.details_color_set_ = true;
+        overlay_.form_.details_color = rgb;
+        overlay_.form_.details_color_set = true;
     }
     SlotInfo working_info() {
-        return overlay_.working_info_;
+        return overlay_.form_.working;
     }
     // Simulate the async Spoolman fetch in enter_spool_edit() that overwrites
-    // detail_original_/detail_working_ wholesale with the fetched record
+    // the form's detail_original/detail_working wholesale with the fetched record
     // (spool_weight_g = empty-spool CORE weight, not the filament total) and
     // repopulates the on-screen fields — exactly what the fetch callback does.
     void seed_detail_fetch(const SpoolInfo& spool) {
-        overlay_.detail_original_ = spool;
-        overlay_.detail_working_ = spool;
+        overlay_.form_.detail_original = spool;
+        overlay_.form_.detail_working = spool;
         overlay_.populate_detail_fields();
     }
     bool is_dirty() {
-        return overlay_.is_dirty();
+        return overlay_.form_.is_dirty();
     }
     /// The form confirmed with "Different filament?" already answered "update the spool".
     void save_to_record() {
@@ -377,22 +377,22 @@ class AmsEditOverlayViewTestAccess {
         overlay_.handle_color_mode(mode);
     }
     std::vector<uint32_t> draft_colors() {
-        return overlay_.draft_colors();
+        return overlay_.form_.draft_colors();
     }
     std::string draft_mode() {
-        return overlay_.draft_mode();
+        return overlay_.form_.draft_mode();
     }
     bool multi_set() {
-        return overlay_.multi_set_;
+        return overlay_.form_.multi_set;
     }
     void call_apply_color(uint32_t rgb) {
         overlay_.apply_color(rgb);
     }
     uint32_t details_color() {
-        return overlay_.details_color_;
+        return overlay_.form_.details_color;
     }
     bool details_color_set() {
-        return overlay_.details_color_set_;
+        return overlay_.form_.details_color_set;
     }
     void call_update_tag_badges() {
         overlay_.update_tag_badges();
@@ -433,7 +433,7 @@ class AmsEditOverlayViewTestAccess {
         return overlay_.completion_fired_;
     }
     SlotInfo working_info() const {
-        return overlay_.working_info_;
+        return overlay_.form_.working;
     }
     /// The slot a Save would commit now.
     SlotInfo saving() const {

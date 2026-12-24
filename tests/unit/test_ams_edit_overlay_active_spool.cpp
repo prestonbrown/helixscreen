@@ -50,10 +50,10 @@ class AmsEditOverlayTestAccess {
     explicit AmsEditOverlayTestAccess(AmsEditOverlay& overlay) : overlay_(overlay) {}
 
     void set_original_info(const SlotInfo& info) {
-        overlay_.original_info_ = info;
+        overlay_.form_.original = info;
     }
     void set_working_info(const SlotInfo& info) {
-        overlay_.working_info_ = info;
+        overlay_.form_.working = info;
     }
     void set_api(MoonrakerAPI* api) {
         overlay_.api_ = api;
@@ -85,7 +85,7 @@ class AmsEditOverlayTestAccess {
     void call_handle_save() {
         see_lane();
         overlay_.handle_save(
-            helix::test::op_between(overlay_.original_info_, overlay_.working_info_));
+            helix::test::op_between(overlay_.form_.original, overlay_.form_.working));
     }
 
     bool completion_fired() const {
@@ -95,9 +95,9 @@ class AmsEditOverlayTestAccess {
   private:
     /// The form was filled by hand: the lane as it reads now is what the user saw.
     void see_lane() {
-        overlay_.lane_baseline_ =
+        overlay_.form_.lane_baseline =
             spool_change::read_place(overlay_.slot_index_, overlay_.target_.read)
-                .value_or(overlay_.original_info_);
+                .value_or(overlay_.form_.original);
     }
     AmsEditOverlay& overlay_;
 };
