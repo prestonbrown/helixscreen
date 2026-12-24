@@ -455,6 +455,7 @@
   <translation tag="Bed {:.0f} / {:.0f}°C" en="Bed {:.0f} / {:.0f}°C"/>
   <translation tag="Bed {:.0f}°C" en="Bed {:.0f}°C"/>
   <translation tag="Before starting" en="Before starting"/>
+  <translation tag="Before you start, take the build plate off the bed." en="Before you start, take the build plate off the bed."/>
   <translation tag="Below target" en="Below target"/>
   <translation tag="Belt Tension" en="Belt Tension"/>
   <translation tag="Belt Tension Check" en="Belt Tension Check"/>

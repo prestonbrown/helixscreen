@@ -455,6 +455,7 @@
   <translation tag="Bed {:.0f} / {:.0f}°C" it="Piano {:.0f} / {:.0f}°C"/>
   <translation tag="Bed {:.0f}°C" it="Piano {:.0f}°C"/>
   <translation tag="Before starting" it="Prima di iniziare"/>
+  <translation tag="Before you start, take the build plate off the bed." it="Prima di iniziare, rimuovi il piano di stampa dal piatto."/>
   <translation tag="Below target" it="Sotto il target"/>
   <translation tag="Belt Tension" it="Tensione cinghia"/>
   <translation tag="Belt Tension Check" it="Controllo tensione cinghia"/>

@@ -32,6 +32,10 @@ bool start_dialect_sequence(IMoonrakerClient& client, IMoonrakerAPI& api,
     return false;
 }
 
+bool plate_must_be_off(const PrinterDiscovery& hw) {
+    return hw.screws_tilt_dialect() == ScrewsTiltDialect::SnapmakerAuto;
+}
+
 const std::vector<const char*>& config_section_names() {
     static const std::vector<const char*> names{"screws_tilt_adjust",
                                                 snapmaker::screws_tilt::kModuleName};

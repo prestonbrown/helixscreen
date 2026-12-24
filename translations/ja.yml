@@ -472,6 +472,7 @@ translations:
   Bed {:.0f} / {:.0f}°C: ベッド {:.0f} / {:.0f}°C
   Bed {:.0f}°C: ベッド {:.0f}°C
   Before starting: '開始前に'
+  Before you start, take the build plate off the bed.: '開始前にビルドプレートをベッドから外してください。'
   Below target: 目標より低い
   Belt Tension: ベルトテンション
   Belt Tension Check: ベルトテンション確認

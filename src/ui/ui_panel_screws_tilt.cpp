@@ -130,6 +130,7 @@ void ScrewsTiltPanel::init_subjects() {
     UI_MANAGED_SUBJECT_INT(recenter_hint_available_, 0, "screws_tilt_recenter_available",
                            subjects_);
     UI_MANAGED_SUBJECT_INT(results_is_leveled_subject_, 0, "results_is_leveled", subjects_);
+    UI_MANAGED_SUBJECT_INT(plate_off_subject_, 0, "screws_tilt_plate_off", subjects_);
     UI_MANAGED_SUBJECT_STRING(tilt_spread_subject_, tilt_spread_buf_, "", "screws_tilt_spread_text",
                               subjects_);
 
@@ -210,6 +211,8 @@ void ScrewsTiltPanel::on_activate() {
     lv_subject_set_int(&results_is_leveled_subject_, 0);
     set_state(State::IDLE);
     clear_results();
+    lv_subject_set_int(&plate_off_subject_,
+                       client_ && screws_tilt::plate_must_be_off(client_->hardware()) ? 1 : 0);
 
     // Refresh the thread pitch each time: it decides how wide the level window
     // is, and the answer arrives well before the first probe completes.
@@ -411,6 +414,10 @@ void ScrewsTiltPanel::on_screws_tilt_error(const std::string& message) {
         clean = lv_tr("An error occurred during probing.");
     }
     lv_subject_copy_string(&error_message_subject_, clean.c_str());
+    // A run that failed produced no results, so Retry is not a second probe.
+    if (probe_count_ > 0) {
+        probe_count_--;
+    }
     set_state(State::ERROR);
 }
 

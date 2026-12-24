@@ -455,6 +455,7 @@
   <translation tag="Bed {:.0f} / {:.0f}°C" de="Heizbett {:.0f} / {:.0f}°C"/>
   <translation tag="Bed {:.0f}°C" de="Heizbett {:.0f}°C"/>
   <translation tag="Before starting" de="Vor dem Start"/>
+  <translation tag="Before you start, take the build plate off the bed." de="Nimm vor dem Start die Druckplatte vom Bett."/>
   <translation tag="Below target" de="Unter dem Ziel"/>
   <translation tag="Belt Tension" de="Riemenspannung"/>
   <translation tag="Belt Tension Check" de="Riemenspannungsprüfung"/>

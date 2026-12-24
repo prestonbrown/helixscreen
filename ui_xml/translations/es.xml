@@ -455,6 +455,7 @@
   <translation tag="Bed {:.0f} / {:.0f}°C" es="Cama {:.0f} / {:.0f}°C"/>
   <translation tag="Bed {:.0f}°C" es="Cama {:.0f}°C"/>
   <translation tag="Before starting" es="Antes de empezar"/>
+  <translation tag="Before you start, take the build plate off the bed." es="Antes de empezar, retira la placa de impresión de la cama."/>
   <translation tag="Below target" es="Por debajo del objetivo"/>
   <translation tag="Belt Tension" es="Tensión de correa"/>
   <translation tag="Belt Tension Check" es="Verificación de tensión de correa"/>

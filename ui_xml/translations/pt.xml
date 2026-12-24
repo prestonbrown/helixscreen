@@ -455,6 +455,7 @@
   <translation tag="Bed {:.0f} / {:.0f}°C" pt="Mesa {:.0f} / {:.0f}°C"/>
   <translation tag="Bed {:.0f}°C" pt="Mesa {:.0f}°C"/>
   <translation tag="Before starting" pt="Antes de começar"/>
+  <translation tag="Before you start, take the build plate off the bed." pt="Antes de começar, retire a placa da mesa."/>
   <translation tag="Below target" pt="Abaixo do alvo"/>
   <translation tag="Belt Tension" pt="Tensão da correia"/>
   <translation tag="Belt Tension Check" pt="Verificação de tensão da correia"/>

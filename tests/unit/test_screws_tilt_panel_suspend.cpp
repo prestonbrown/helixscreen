@@ -12,6 +12,9 @@
 
 #include "../lvgl_test_fixture.h"
 #include "calibration_types.h"
+#include "moonraker_api.h"
+#include "moonraker_client_mock.h"
+#include "printer_state.h"
 
 #include <vector>
 
@@ -60,6 +63,32 @@ TEST_CASE_METHOD(LVGLTestFixture, "screws tilt results survive the screensaver",
     CHECK(panel.get_state() == ScrewsTiltPanel::State::RESULTS);
     CHECK(screw_row_visible(0) == 1);
     CHECK(screw_row_visible(1) == 1);
+
+    panel.on_deactivate(DeactivateReason::NavigateAway);
+    helix::ui::UpdateQueue::instance().drain();
+}
+
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "screws tilt intro asks for the plate off only where probing needs it",
+                 "[screws_tilt][intro]") {
+    MoonrakerClientMock client(MoonrakerClientMock::PrinterType::GENERIC_COREXY);
+    helix::PrinterState state;
+    state.init_subjects(false);
+    MoonrakerAPI api(client, state);
+    ScrewsTiltPanel panel;
+    panel.set_client(&client, &api);
+    panel.init_subjects();
+    auto plate_off = [] {
+        return lv_subject_get_int(lv_xml_get_subject(nullptr, "screws_tilt_plate_off"));
+    };
+
+    panel.on_activate();
+    CHECK(plate_off() == 0);
+    panel.on_deactivate(DeactivateReason::NavigateAway);
+
+    client.set_additional_objects({"auto_screws_tilt_adjust"});
+    panel.on_activate();
+    CHECK(plate_off() == 1);
 
     panel.on_deactivate(DeactivateReason::NavigateAway);
     helix::ui::UpdateQueue::instance().drain();

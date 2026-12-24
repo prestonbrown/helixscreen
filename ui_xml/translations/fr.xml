@@ -461,6 +461,7 @@
   <translation tag="Bed {:.0f} / {:.0f}°C" fr="Plateau {:.0f} / {:.0f}°C"/>
   <translation tag="Bed {:.0f}°C" fr="Plateau {:.0f}°C"/>
   <translation tag="Before starting" fr="Avant de commencer"/>
+  <translation tag="Before you start, take the build plate off the bed." fr="Avant de commencer, retirez la plaque d&apos;impression du plateau."/>
   <translation tag="Below target" fr="Sous la cible"/>
   <translation tag="Belt Tension" fr="Tension de courroie"/>
   <translation tag="Belt Tension Check" fr="Vérification de tension de courroie"/>

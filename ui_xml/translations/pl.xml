@@ -491,6 +491,7 @@
   <translation tag="Bed {:.0f} / {:.0f}°C" pl="Stół {:.0f} / {:.0f}°C"/>
   <translation tag="Bed {:.0f}°C" pl="Stół {:.0f}°C"/>
   <translation tag="Before starting" pl="Przed startem"/>
+  <translation tag="Before you start, take the build plate off the bed." pl="Przed startem zdejmij płytę roboczą ze stołu."/>
   <translation tag="Below target" pl="Poniżej celu"/>
   <translation tag="Belt Tension" pl="Napięcie pasków"/>
   <translation tag="Belt Tension Check" pl="Sprawdzenie napięcia pasków"/>

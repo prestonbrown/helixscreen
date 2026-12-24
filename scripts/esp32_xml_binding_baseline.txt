@@ -488,6 +488,7 @@ subject:scanner_current_device_label
 subject:scanner_device_status
 subject:scanner_keymap_index
 subject:screws_share_count
+subject:screws_tilt_plate_off
 subject:screws_tilt_recenter_available
 subject:screws_tilt_recenter_hint
 subject:screws_tilt_spread_text

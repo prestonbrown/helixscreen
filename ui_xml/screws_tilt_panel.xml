@@ -52,6 +52,12 @@
                       text="Have your bed adjustment tool (screwdriver, hex-key, etc.) ready if your bed isn't adjusted with thumb wheels or some other built-in mechanism."
                       style_text_align="center"/>
         </lv_obj>
+        <!-- The U1 homes for minutes before it checks for the plate -->
+        <text_small width="90%"
+                    text="Before you start, take the build plate off the bed." style_text_color="#warning"
+                    style_text_align="center">
+          <bind_flag_if_eq subject="screws_tilt_plate_off" flag="hidden" ref_value="0"/>
+        </text_small>
         <!-- Steps Preview -->
         <lv_obj width="90%"
                 height="content" style_bg_color="#section_bg_color" style_radius="#border_radius"

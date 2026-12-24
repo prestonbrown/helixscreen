@@ -496,6 +496,7 @@ translations:
   Bed {:.0f} / {:.0f}°C: Mesa {:.0f} / {:.0f}°C
   Bed {:.0f}°C: Mesa {:.0f}°C
   Before starting: 'Antes de começar'
+  Before you start, take the build plate off the bed.: 'Antes de começar, retire a placa da mesa.'
   Below target: Abaixo do alvo
   Belt Tension: Tensão da correia
   Belt Tension Check: Verificação de tensão da correia

@@ -502,6 +502,7 @@ translations:
   Bed {:.0f} / {:.0f}°C: Heizbett {:.0f} / {:.0f}°C
   Bed {:.0f}°C: Heizbett {:.0f}°C
   Before starting: 'Vor dem Start'
+  Before you start, take the build plate off the bed.: 'Nimm vor dem Start die Druckplatte vom Bett.'
   Below target: Unter dem Ziel
   Belt Tension: Riemenspannung
   Belt Tension Check: Riemenspannungsprüfung

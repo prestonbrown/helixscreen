@@ -455,6 +455,7 @@
   <translation tag="Bed {:.0f} / {:.0f}°C" ja="ベッド {:.0f} / {:.0f}°C"/>
   <translation tag="Bed {:.0f}°C" ja="ベッド {:.0f}°C"/>
   <translation tag="Before starting" ja="開始前に"/>
+  <translation tag="Before you start, take the build plate off the bed." ja="開始前にビルドプレートをベッドから外してください。"/>
   <translation tag="Below target" ja="目標より低い"/>
   <translation tag="Belt Tension" ja="ベルトテンション"/>
   <translation tag="Belt Tension Check" ja="ベルトテンション確認"/>

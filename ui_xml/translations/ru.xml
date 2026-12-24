@@ -494,6 +494,7 @@
   <translation tag="Bed {:.0f} / {:.0f}°C" ru="Стол {:.0f} / {:.0f}°C"/>
   <translation tag="Bed {:.0f}°C" ru="Стол {:.0f}°C"/>
   <translation tag="Before starting" ru="Перед началом"/>
+  <translation tag="Before you start, take the build plate off the bed." ru="Перед началом снимите печатную пластину со стола."/>
   <translation tag="Below target" ru="Ниже цели"/>
   <translation tag="Belt Tension" ru="Натяжение ремня"/>
   <translation tag="Belt Tension Check" ru="Проверка натяжения ремня"/>

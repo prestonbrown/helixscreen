@@ -455,6 +455,7 @@
   <translation tag="Bed {:.0f} / {:.0f}°C" zh="热床 {:.0f} / {:.0f}°C"/>
   <translation tag="Bed {:.0f}°C" zh="热床 {:.0f}°C"/>
   <translation tag="Before starting" zh="开始之前"/>
+  <translation tag="Before you start, take the build plate off the bed." zh="开始前请先将打印板从热床上取下。"/>
   <translation tag="Below target" zh="低于目标"/>
   <translation tag="Belt Tension" zh="皮带张力"/>
   <translation tag="Belt Tension Check" zh="皮带张力检查"/>

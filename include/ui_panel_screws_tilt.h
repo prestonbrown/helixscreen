@@ -233,6 +233,7 @@ class ScrewsTiltPanel : public OverlayBase {
     char tilt_spread_buf_[kTiltSpreadBufSize] = {};
     char probe_count_buf_[kProbeCountBufSize] = {};
     char error_message_buf_[kErrorMsgBufSize] = {};
+    lv_subject_t plate_off_subject_{}; ///< 1 when the probing needs the build plate off the bed
     static constexpr size_t kRecenterHintBufSize = 160;
     char recenter_hint_buf_[kRecenterHintBufSize] = {};
 
