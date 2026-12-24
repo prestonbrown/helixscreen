@@ -25,6 +25,7 @@
 #include "async_lifetime_guard.h"
 #include "chamber_light_sleep_wiring.h"
 #include "config.h"
+#include "core/static_panel_registry.h"
 #include "core/update_queue.h"
 #include "discovery_steps.h"
 #include "filament_sensor_manager.h"
@@ -93,6 +94,11 @@ struct StepFixture : LVGLTestFixture {
         : api(client, get_printer_state()),
           prompter(lifetime, [] { return nullptr; }, [] { return nullptr; }) {
         ran().clear();
+    }
+
+    ~StepFixture() override {
+        // The remap recovery step creates the global print-select panel on `api`.
+        StaticPanelRegistry::instance().destroy_all();
     }
 
     DiscoveryContext context(bool hw_changed, long n = 7) {

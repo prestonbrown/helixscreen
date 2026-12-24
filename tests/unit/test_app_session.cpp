@@ -12,6 +12,7 @@
 #include "capability_overrides.h"
 #include "cleanup_hold.h"
 #include "config.h"
+#include "core/static_panel_registry.h"
 #include "core/update_queue.h"
 #include "discovery_steps.h"
 #include "discovery_wiring.h"
@@ -97,6 +98,8 @@ struct SessionWiringFixture : public LVGLTestFixture {
         drain();
         helix::init_subsystems_from_hardware(PrinterDiscovery{}, nullptr, nullptr);
         drain();
+        // Discovery creates the global print-select panel on `api`.
+        StaticPanelRegistry::instance().destroy_all();
         // A backend discovery built unregisters on `client` as it stops, so it
         // stops here, while the client is still alive.
         helix::AmsState::instance().clear_backends();
