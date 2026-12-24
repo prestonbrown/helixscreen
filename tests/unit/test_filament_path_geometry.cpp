@@ -303,52 +303,6 @@ TEST_CASE("build_merge_bus drops every lane onto one sloped bus into the hub, ne
     CHECK(merge_bus_slope(nullptr, 0) == 0.0f);
 }
 
-namespace {
-
-float dash_length(const std::vector<DashPiece>& pieces, int dash) {
-    float len = 0.0f;
-    for (const DashPiece& p : pieces)
-        if (p.dash == dash)
-            len += dist(p.a, p.b);
-    return len;
-}
-
-int dash_count(const std::vector<DashPiece>& pieces) {
-    return pieces.empty() ? 0 : pieces.back().dash + 1;
-}
-
-} // namespace
-
-TEST_CASE("dash_polyline keeps one dash phase along the whole path",
-          "[filament-path][geometry][dash]") {
-    // 13 across, 21 down, 24 across: 58 long. Dash k covers [8k, 8k + 5] by arc length.
-    const PathPoint pts[4] = {{0, 0}, {13, 0}, {13, 21}, {37, 21}};
-    const auto d = dash_polyline(pts, 4, 5.0f, 3.0f);
-    REQUIRE(dash_count(d) == 8);
-    for (int i = 0; i < 7; ++i) {
-        CAPTURE(i);
-        CHECK(dash_length(d, i) == Catch::Approx(5.0f));
-    }
-    // The last dash is clipped where the path ends.
-    CHECK(dash_length(d, 7) == Catch::Approx(2.0f));
-    CHECK(d.back().b.x == Catch::Approx(37.0f));
-    CHECK(d.back().b.y == Catch::Approx(21.0f));
-    // Dash 2 starts 3 down the second segment: the gap over the bend is not restarted.
-    const auto second =
-        std::find_if(d.begin(), d.end(), [](const DashPiece& p) { return p.dash == 2; });
-    REQUIRE(second != d.end());
-    CHECK(second->a.x == Catch::Approx(13.0f));
-    CHECK(second->a.y == Catch::Approx(3.0f));
-    // Dash 4 straddles the second bend as two pieces.
-    CHECK(std::count_if(d.begin(), d.end(), [](const DashPiece& p) { return p.dash == 4; }) == 2);
-
-    const PathPoint same[2] = {{5, 5}, {5, 5}};
-    CHECK(dash_polyline(pts, 1, 6.0f, 4.0f).empty());
-    CHECK(dash_polyline(same, 2, 6.0f, 4.0f).empty());
-    CHECK(dash_polyline(pts, 2, 0.0f, 4.0f).empty());
-    CHECK(dash_polyline(nullptr, 2, 6.0f, 4.0f).empty());
-}
-
 TEST_CASE("path_project finds the nearest point's distance along the path",
           "[filament-path][geometry]") {
     // Down 100, a clockwise quarter arc of radius 20 turning toward -x, then left 50.

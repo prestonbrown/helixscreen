@@ -606,22 +606,6 @@ float segment_distance(PathPoint a0, PathPoint a1, PathPoint b0, PathPoint b1) {
     return dist_seg_seg({a0, a1}, {b0, b1});
 }
 
-float required_span(const Bus* buses, int bus_count, const RouterConfig& cfg) {
-    Work w[kMaxTraces];
-    int n = 0;
-    if (load(buses, bus_count, w, &n) != RouteStatus::Ok || !(cfg.slope > 0.0f) ||
-        !(cfg.clearance > 0.0f))
-        return -1.0f;
-    Params p = params_for(cfg, cfg.slope);
-    Attempt a;
-    if (!place_all(w, n, p, a))
-        return -1.0f;
-    float top = w[0].sy;
-    for (int t = 1; t < n; ++t)
-        top = std::min(top, w[t].sy);
-    return std::max(0.0f, a.required_bottom - top);
-}
-
 void spread_entries(float cx, float y, int count, float pitch, PathPoint* out) {
     if (!out || count <= 0)
         return;
