@@ -5,7 +5,8 @@
 <!-- Interactive calibration using PROBE_CALIBRATE, TESTZ, ACCEPT, ABORT commands -->
 <component>
   <!-- Sizes are the design canvas's (WizardHandsOn 800x480, ZOffsetPortrait
-       480x800, ZOffsetMicro 480x272; the zo_m_ ones are the micro screen's). -->
+       480x800, ZOffsetMicro 480x272; the zo_m_ ones are the compact
+       arrangement's, drawn for the micro screen). -->
   <!-- The Raise / Lower pair and the step chips are components/z_adjust_buttons
        and z_adjust_steps; their regular sizes are in z_adjust_tokens.xml. -->
   <consts>
@@ -35,6 +36,15 @@
     <px name="zo_m_btn_h" value="44"/>
     <px name="zo_m_step_gap" value="4"/>
     <px name="zo_m_step_radius" value="6"/>
+    <!-- The least width of the two control columns side by side: the Raise /
+         Lower column, the gap and two step chips. The tape gives way below it. -->
+    <px name="zo_m_ctrls_min" value="254"/>
+    <!-- The Raise / Lower column: wider above the micro tier, whose button type
+         is larger. Portrait puts the two columns, at a fixed height, under the
+         tape; its narrow width is the micro tier's. -->
+    <px name="zo_m_col_wide_w" value="160"/>
+    <px name="zo_m_col_narrow_w" value="128"/>
+    <px name="zo_m_ctrls_h" value="168"/>
   </consts>
   <styles>
     <style name="zo_w_transient" width="#overlay_width_transient"/>
@@ -48,6 +58,13 @@
     <style name="zo_fig_top" width="100%" height="0" flex_grow="1"/>
     <style name="zo_sec_side" width="0" height="100%" flex_grow="1"/>
     <style name="zo_sec_below" width="100%" height="content" flex_grow="0"/>
+    <style name="zo_m_tape_side" width="0" height="100%" flex_grow="1" max_width="#zo_m_tape_w"/>
+    <style name="zo_m_tape_top" width="100%" height="0" flex_grow="1"/>
+    <style name="zo_m_ctrls_side" width="0" height="100%" flex_grow="1" min_width="#zo_m_ctrls_min"/>
+    <style name="zo_m_ctrls_below" width="100%" height="#zo_m_ctrls_h"/>
+    <style name="zo_m_col_side" width="#zo_m_col_w"/>
+    <style name="zo_m_col_below" width="#zo_m_col_narrow_w"/>
+    <style name="zo_m_col_wide" width="#zo_m_col_wide_w"/>
   </styles>
   <view name="calibration_zoffset_panel"
         extends="lv_obj" height="100%" align="right_mid" style_bg_opa="255" style_bg_color="#screen_bg"
@@ -154,61 +171,76 @@
       </lv_obj>
       <!-- ================================================================== -->
       <!-- STATE: ADJUSTING (2) - the paper test: a tape diagram, the Z readout,
-           Raise / Lower around what moves in Z, and four step sizes. The 480x272
-           screen packs the same parts into three tight columns. -->
+           Raise / Lower around what moves in Z, and four step sizes. A screen
+           under 461px on its cramped axis packs the same parts tightly: three
+           columns in landscape, the tape over two columns in portrait. -->
       <!-- ================================================================== -->
       <lv_obj name="state_adjusting"
               width="100%" flex_grow="1" style_pad_all="0" style_pad_gap="0" flex_flow="column" scrollable="false">
         <bind_flag_if_not_eq subject="zoffset_cal_state" flag="hidden" ref_value="2"/>
-        <if cond="ui_breakpoint eq 0">
+        <if cond="ui_breakpoint eq 0 or (ui_breakpoint le 2 and ui_is_ultrawide eq 0)">
           <lv_obj name="zo_adjust_body"
                   width="100%" flex_grow="1" style_pad_ver="#zo_m_pad_v" style_pad_hor="#zo_m_pad_h"
-                  style_pad_gap="#zo_m_gap" flex_flow="row" scrollable="false">
-            <lv_obj width="#zo_m_tape_w"
-                    height="100%" style_pad_all="0" style_bg_color="#card_bg" style_bg_opa="255"
-                    style_radius="#zo_m_radius" style_border_width="0" style_clip_corner="true" scrollable="false">
+                  style_pad_gap="#zo_m_gap" scrollable="false">
+            <bind_style name="zo_body_row" subject="ui_is_portrait" ref_value="0"/>
+            <bind_style name="zo_body_col" subject="ui_is_portrait" ref_value="1"/>
+            <lv_obj name="zo_figure"
+                    style_pad_all="0" style_bg_color="#card_bg" style_bg_opa="255" style_radius="#zo_m_radius"
+                    style_border_width="0" style_clip_corner="true" scrollable="false">
+              <bind_style name="zo_m_tape_side" subject="ui_is_portrait" ref_value="0"/>
+              <bind_style name="zo_m_tape_top" subject="ui_is_portrait" ref_value="1"/>
               <z_offset_indicator name="z_offset_indicator"
                                   width="100%" height="100%" mode="tape" bind_microns="zoffset_z_microns"
                                   bind_step_microns="zoffset_step_microns" bind_estimate="zoffset_estimate"/>
             </lv_obj>
-            <lv_obj width="#zo_m_col_w"
-                    height="100%" style_pad_all="0" style_pad_gap="#zo_m_col_gap" flex_flow="column" scrollable="false">
-              <lv_obj width="100%"
-                      height="content" style_pad_all="0" style_pad_gap="#zo_m_z_gap" flex_flow="row" scrollable="false">
-                <lv_label text="Z" style_text_font="#font_xl" style_text_color="#text"/>
-                <lv_label name="z_position_display"
-                          bind_text="zoffset_z_text" style_text_font="#font_xl" style_text_color="#text"/>
+            <lv_obj name="zo_section" style_pad_all="0" style_pad_gap="#zo_m_gap" flex_flow="row" scrollable="false">
+              <bind_style name="zo_m_ctrls_side" subject="ui_is_portrait" ref_value="0"/>
+              <bind_style name="zo_m_ctrls_below" subject="ui_is_portrait" ref_value="1"/>
+              <lv_obj name="zo_m_column"
+                      height="100%" style_pad_all="0" style_pad_gap="#zo_m_col_gap" flex_flow="column"
+                      scrollable="false">
+                <bind_style name="zo_m_col_side" subject="ui_is_portrait" ref_value="0"/>
+                <bind_style name="zo_m_col_below" subject="ui_is_portrait" ref_value="1"/>
+                <bind_style_if_ge name="zo_m_col_wide" subject="ui_breakpoint" ref_value="1"/>
+                <lv_obj width="100%"
+                        height="content" style_pad_all="0" style_pad_gap="#zo_m_z_gap" flex_flow="row"
+                        scrollable="false">
+                  <lv_label text="Z" style_text_font="#font_xl" style_text_color="#text"/>
+                  <lv_label name="z_position_display"
+                            bind_text="zoffset_z_text" style_text_font="#font_xl" style_text_color="#text"/>
+                </lv_obj>
+                <lv_label name="zo_guide"
+                          width="100%" bind_text="zoffset_guide_short" long_mode="wrap"
+                          style_text_font="#cal_font_detail">
+                  <bind_style name="zo_tone_neutral" subject="zoffset_guide_tone" ref_value="0"/>
+                  <bind_style name="zo_tone_above" subject="zoffset_guide_tone" ref_value="1"/>
+                  <bind_style name="zo_tone_past" subject="zoffset_guide_tone" ref_value="2"/>
+                </lv_label>
+                <z_adjust_buttons width="100%"
+                                  height="0" flex_grow="1" callback="on_zoffset_nudge" gap="#zo_m_col_gap"
+                                  btn_h="#zo_m_btn_h" radius="#zo_m_radius" head_h="0" head_grow="1" head_icon_size="sm"/>
               </lv_obj>
-              <lv_label name="zo_guide"
-                        width="100%" bind_text="zoffset_guide_short" long_mode="wrap" style_text_font="#cal_font_detail">
-                <bind_style name="zo_tone_neutral" subject="zoffset_guide_tone" ref_value="0"/>
-                <bind_style name="zo_tone_above" subject="zoffset_guide_tone" ref_value="1"/>
-                <bind_style name="zo_tone_past" subject="zoffset_guide_tone" ref_value="2"/>
-              </lv_label>
-              <z_adjust_buttons width="100%"
-                                height="0" flex_grow="1" callback="on_zoffset_nudge" gap="#zo_m_col_gap"
-                                btn_h="#zo_m_btn_h" radius="#zo_m_radius" head_h="0" head_grow="1" head_icon_size="sm"/>
-            </lv_obj>
-            <lv_obj width="0"
-                    height="100%" flex_grow="1" style_pad_all="0" style_pad_gap="#zo_m_step_gap" flex_flow="column"
-                    scrollable="false">
-              <lv_label text="STEP"
-                        style_text_font="#cal_font_detail" style_text_color="#text_muted" style_text_letter_space="1"/>
-              <z_adjust_steps width="100%"
-                              subject="zoffset_step" callback="on_zoffset_step_pick" text0="0.01" text1="0.05"
-                              text2="0.10" text3="1 mm" chip_h="#zo_m_btn_h" gap="#zo_m_step_gap"
-                              radius="#zo_m_step_radius"/>
-              <lv_obj width="100%" height="0" flex_grow="1" style_pad_all="0" scrollable="false"/>
-              <lv_label width="100%"
-                        text="Big steps first, then 0.01." long_mode="wrap" wrap_at_spaces="true"
-                        style_text_font="#cal_font_detail" style_text_color="#text_subtle">
-                <bind_flag_if_eq subject="zoffset_step" flag="hidden" ref_value="3"/>
-              </lv_label>
-              <lv_label width="100%"
-                        text="1 mm steps can press the nozzle into the bed." long_mode="wrap" wrap_at_spaces="true"
-                        style_text_font="#cal_font_detail" style_text_color="#warning">
-                <bind_flag_if_not_eq subject="zoffset_step" flag="hidden" ref_value="3"/>
-              </lv_label>
+              <lv_obj width="0"
+                      height="100%" flex_grow="1" style_pad_all="0" style_pad_gap="#zo_m_step_gap" flex_flow="column"
+                      scrollable="false">
+                <lv_label text="STEP"
+                          style_text_font="#cal_font_detail" style_text_color="#text_muted" style_text_letter_space="1"/>
+                <z_adjust_steps width="100%"
+                                subject="zoffset_step" callback="on_zoffset_step_pick" text0="0.01" text1="0.05"
+                                text2="0.10" text3="1 mm" chip_h="#zo_m_btn_h" gap="#zo_m_step_gap"
+                                radius="#zo_m_step_radius"/>
+                <lv_obj width="100%" height="0" flex_grow="1" style_pad_all="0" scrollable="false"/>
+                <lv_label width="100%"
+                          text="Big steps first, then 0.01." long_mode="wrap" wrap_at_spaces="true"
+                          style_text_font="#cal_font_detail" style_text_color="#text_subtle">
+                  <bind_flag_if_eq subject="zoffset_step" flag="hidden" ref_value="3"/>
+                </lv_label>
+                <lv_label width="100%"
+                          text="1 mm steps can press the nozzle into the bed." long_mode="wrap" wrap_at_spaces="true"
+                          style_text_font="#cal_font_detail" style_text_color="#warning">
+                  <bind_flag_if_not_eq subject="zoffset_step" flag="hidden" ref_value="3"/>
+                </lv_label>
+              </lv_obj>
             </lv_obj>
           </lv_obj>
           <else/>
