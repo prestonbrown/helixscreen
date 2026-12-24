@@ -6,11 +6,11 @@
 #include "ui_ams_context_menu.h"
 #include "ui_ams_device_operations_overlay.h"
 #include "ui_ams_slot_layout.h"
-#include "ui_batch_filament_modal.h"
 #include "ui_button.h"
 #include "ui_callback_helpers.h"
 #include "ui_error_reporting.h"
 #include "ui_event_safety.h"
+#include "ui_head_picker_overlay.h"
 #include "ui_manual_pull_prompt.h"
 #include "ui_open_instances.h"
 #include "ui_spool_canvas.h"
@@ -1998,7 +1998,7 @@ void AmsOperationSidebar::open_head_picker(HeadPickOp op) {
     auto token = lifetime_.token();
     spdlog::info("[AmsSidebar] Opening head picker ({})",
                  op == HeadPickOp::Load ? "load" : (op == HeadPickOp::Unload ? "unload" : "mount"));
-    BatchFilamentModal::show_owned(op, [this, token, op](const std::vector<HeadPickRow>& chosen) {
+    HeadPickerOverlay::show_owned(op, [this, token, op](const std::vector<HeadPickRow>& chosen) {
         if (token.expired()) {
             return;
         }
@@ -2045,7 +2045,7 @@ void AmsOperationSidebar::run_picked(HeadPickOp op, const std::vector<HeadPickRo
     const StepOperationType op_type =
         op == HeadPickOp::Load ? StepOperationType::LOAD_FRESH : StepOperationType::UNLOAD;
     start_operation(op_type, slots.front());
-    if (!BatchFilamentModal::dispatch_batch(*backend, slots, op == HeadPickOp::Load)) {
+    if (!HeadPickerOverlay::dispatch_batch(*backend, slots, op == HeadPickOp::Load)) {
         abandon_started_operation();
         return;
     }

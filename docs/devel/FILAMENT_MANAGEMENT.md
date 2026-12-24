@@ -2648,7 +2648,7 @@ None of the five surfaces navigate away to dispatch anymore. `plan_load()` /
 `plan_unload()` answer the tier decision for all of them; `filament_op_execute.h` runs
 that decision for the three surfaces above that don't own a per-surface execution ladder.
 
-**The head picker** (`BatchFilamentModal`, `include/ui_batch_filament_modal.h`) is what the
+**The head picker** (`HeadPickerOverlay`, `include/ui_head_picker_overlay.h`) is what the
 sidebar's Load and Unload open, described in
 [§ Backend-neutral filament operations](#backend-neutral-filament-operations). It decides
 nothing: it hands the chosen heads back to the sidebar. One head takes the per-slot path

@@ -12,9 +12,9 @@
 #include "ui_ams_detail.h"
 #include "ui_ams_sidebar.h"
 #include "ui_ams_tool_text.h"
-#include "ui_batch_filament_modal.h"
 #include "ui_filament_path_canvas.h"
 #include "ui_head_picker.h"
+#include "ui_head_picker_overlay.h"
 #include "ui_language_refresh.h"
 #include "ui_modal.h"
 #include "ui_runout_other_head_modal.h"
@@ -241,11 +241,11 @@ TEST_CASE_METHOD(ToolStyleFixture, "a printer names its heads in one numbering o
             REQUIRE(chip != nullptr);
             CHECK(std::string(lv_subject_get_string(chip)) == number);
 
-            helix::ui::BatchFilamentModal::HeadRowText row;
+            helix::ui::HeadPickerOverlay::HeadRowText row;
             row.slot_noun = backend->lane_noun();
             row.head = static_cast<int>(i);
             const std::string picker_row =
-                helix::ui::BatchFilamentModal::head_row_label(*backend, row);
+                helix::ui::HeadPickerOverlay::head_row_label(*backend, row);
             // The picker row names the head by its badge, and a 1-based
             // printer's row never names it by a G-code number.
             CHECK(picker_row == number);
@@ -289,11 +289,11 @@ TEST_CASE_METHOD(ToolStyleFixture, "a head known by its tool is named by its hea
     // A tool the list does not hold is still named as a tool.
     CHECK(active_head_name_label_for_tool(7) == "Tool 8");
 
-    helix::ui::BatchFilamentModal::HeadRowText row;
+    helix::ui::HeadPickerOverlay::HeadRowText row;
     row.slot_noun = helix::ui::LaneNoun::Slot;
     row.head = left;
     // The picker names the head by its badge, as the switcher does.
-    CHECK(helix::ui::BatchFilamentModal::head_row_label(*AmsState::instance().get_backend(), row) ==
+    CHECK(helix::ui::HeadPickerOverlay::head_row_label(*AmsState::instance().get_backend(), row) ==
           "1");
 
     discover_changer(changer_named({"T0", "T1", "T2", "T3"}), 0);
@@ -370,9 +370,9 @@ TEST_CASE_METHOD(ToolStyleFixture, "a backend's head is named by its extruder, n
         REQUIRE(extruder2 == "Tool 3");
         CHECK(helix::ui::active_backend_head_name_label(backend, 0) == extruder2);
         CHECK(helix::ui::active_slot_head_name_label(backend, 0) == extruder2);
-        helix::ui::BatchFilamentModal::HeadRowText row;
+        helix::ui::HeadPickerOverlay::HeadRowText row;
         row.head = 0;
-        CHECK(helix::ui::BatchFilamentModal::head_row_label(backend, row) == "3");
+        CHECK(helix::ui::HeadPickerOverlay::head_row_label(backend, row) == "3");
     }
 }
 

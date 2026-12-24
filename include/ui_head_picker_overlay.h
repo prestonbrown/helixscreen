@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
-#include "ui_modal.h"
 #include "ui_multiselect.h"
 
 #include "ams_backend.h"
 #include "ams_types.h"
+#include "core/static_panel_registry.h"
 #include "display_numbering.h"
 #include "filament_action_set.h"
+#include "overlay_base.h"
 
 #include <functional>
 #include <optional>
@@ -17,7 +18,8 @@
 namespace helix::ui {
 
 /**
- * @brief The head picker: which heads a Load, Unload, Mount or seat-by-hand acts on.
+ * @brief The head picker, a slide-in panel: which heads a Load, Unload, Mount or
+ * seat-by-hand acts on.
  *
  * One row per head (decide_head_picker_rows()), naming the slot the op will
  * use. A row the backend cannot serve is shown disabled with its reason. The
@@ -25,21 +27,29 @@ namespace helix::ui {
  * single_select() op. The picker decides nothing itself: its primary button hands the
  * chosen rows to the caller, which dispatches.
  */
-class BatchFilamentModal : public Modal {
+class HeadPickerOverlay : public OverlayBase {
   public:
     using Confirm = std::function<void(const std::vector<HeadPickRow>& chosen)>;
 
-    /// One-shot owned show for @p op: create, name the title and the primary
-    /// button after it, build the rows from the active backend, and hand the
-    /// instance to ModalStack, which frees it when its entry goes.
+    /// Open the picker for @p op: name the title and the primary button after
+    /// it and build the rows from the active backend. @p on_confirm runs once,
+    /// after the panel has started closing, and only when the user taps the
+    /// primary button; leaving any other way drops it. False while the picker
+    /// is already open.
     static bool show_owned(HeadPickOp op, Confirm on_confirm);
 
     const char* get_name() const override {
         return "Head Picker";
     }
-    const char* component_name() const override {
-        return "batch_filament_modal";
+    const char* xml_component() const override {
+        return "head_picker_overlay";
     }
+    /// The rows are built from the backend for each open.
+    bool keep_tree_when_closed() const override {
+        return false;
+    }
+    void register_callbacks() override;
+    HELIX_KIND_TAG(HeadPickerOverlay)
 
     /// Pure: whether the picker heads its rows with an All row. Only where a
     /// pick is a set (not single_select()), there are two or more enabled
@@ -106,17 +116,24 @@ class BatchFilamentModal : public Modal {
     static bool dispatch_batch(AmsBackend& backend, const std::vector<int>& slots, bool load);
 
   protected:
-    void on_show() override;
-
-    /// btn_primary: hands the chosen rows to the caller.
-    void on_ok() override;
+    void before_show() override;
+    void on_dismissed() override;
+    void on_ui_destroyed() override;
 
   private:
+    /// btn_primary: hands the chosen rows to the caller and closes the panel.
+    void on_ok();
+
     HeadPickOp op_ = HeadPickOp::Load;
     Confirm on_confirm_;
     std::vector<HeadPickRow> rows_;
 
     UiMultiselect multiselect_;
 };
+
+/// The one picker every opener shares.
+inline HeadPickerOverlay& get_head_picker_overlay() {
+    return lazy_global<HeadPickerOverlay>("HeadPickerOverlay");
+}
 
 } // namespace helix::ui

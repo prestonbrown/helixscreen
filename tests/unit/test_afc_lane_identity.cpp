@@ -10,7 +10,7 @@
  * judged by the sensors of the extruder it feeds.
  */
 
-#include "ui_batch_filament_modal.h"
+#include "ui_head_picker_overlay.h"
 
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/afc_lane_feed.h"

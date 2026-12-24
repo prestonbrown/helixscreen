@@ -4,7 +4,7 @@
 // More of test_toolchanger_mount_feed.cpp: the carriage, tool numbers and the AMS surface.
 
 #include "ui_ams_device_operations_overlay.h"
-#include "ui_batch_filament_modal.h"
+#include "ui_head_picker_overlay.h"
 
 #include "../busy_guard_fixture.h"
 #include "../lvgl_test_fixture.h"
@@ -477,8 +477,8 @@ TEST_CASE("MedusaHC remembers which docked hot ends a completed load fed",
     CHECK(tc.head_has_filament(2) == std::optional<bool>(true));
     CHECK_FALSE(tc.head_has_filament(1).has_value());
     // The Unload picker reads the docked tool as loaded, not ready to load.
-    CHECK(helix::ui::BatchFilamentModal::row_at_toolhead(tc, 2, 2));
-    CHECK_FALSE(helix::ui::BatchFilamentModal::row_at_toolhead(tc, 1, 1));
+    CHECK(helix::ui::HeadPickerOverlay::row_at_toolhead(tc, 2, 2));
+    CHECK_FALSE(helix::ui::HeadPickerOverlay::row_at_toolhead(tc, 1, 1));
 
     REQUIRE(tc.unload_filament(2).success());
     tc.ack(); // mounted
