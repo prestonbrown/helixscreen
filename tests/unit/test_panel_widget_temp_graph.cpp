@@ -11,6 +11,7 @@
 #include "../lvgl_test_fixture.h"
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/discovery_of_objects.h"
+#include "../test_helpers/kept_overlay_trees.h"
 #include "../test_helpers/sensors_forget.h"
 #include "../ui_test_utils.h"
 #include "app_globals.h"
@@ -425,6 +426,61 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     CHECK(saved["sensors"][1]["name"] == "heater_bed");
     CHECK(saved["sensors"][1]["enabled"] == false);
     CHECK(saved["follow_overlay"] == true);
+}
+
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "TempGraphWidget config: a second tile's panel shows and saves that tile's rows",
+                 "[temp_graph][panel_widget][config][rows]") {
+    init_widget_registrations();
+    helix::test::KeptOverlayTrees kept; // a closed panel keeps its tree where memory allows
+    PanelWidgetConfig& layout = cached_panel_widget_config("home");
+    if (layout.page_count() == 0)
+        layout.add_page();
+    const auto kept_layout = layout.page_entries(0);
+    PanelWidgetEntry a;
+    a.id = "temp_graph";
+    a.enabled = true;
+    PanelWidgetEntry b;
+    b.id = "temp_graph:2";
+    b.enabled = true;
+    layout.page_entries_mut(0) = {a, b};
+    NavigationManager::instance().init();
+    auto& overlay = get_temp_graph_settings_overlay();
+    ScopeExit restore([&] {
+        overlay.destroy_overlay_ui();
+        NavigationManager::instance().deinit_subjects();
+        layout.page_entries_mut(0) = kept_layout;
+    });
+    const nlohmann::json only_nozzle = {{"sensors", {{{"name", "extruder"}, {"enabled", true}}}}};
+    const nlohmann::json only_bed = {{"sensors", {{{"name", "heater_bed"}, {"enabled", true}}}}};
+
+    overlay.edit("home", "temp_graph", only_nozzle);
+    REQUIRE(overlay.show(test_screen()));
+    helix::ui::UpdateQueue::instance().drain();
+    NavigationManager::instance().go_back();
+    helix::ui::UpdateQueue::instance().drain();
+    process_lvgl(500); // the slide-out ends and the closed tree is kept or freed
+    helix::ui::UpdateQueue::instance().drain();
+
+    overlay.edit("home", "temp_graph:2", only_bed);
+    REQUIRE(overlay.show(test_screen()));
+    helix::ui::UpdateQueue::instance().drain();
+    lv_obj_t* root = overlay.get_root();
+    REQUIRE(root != nullptr);
+    lv_obj_t* name0 = lv_obj_find_by_name(root, "sensor_name_0");
+    REQUIRE(name0 != nullptr);
+    CHECK(std::string(lv_label_get_text(name0)) == "Bed");
+    CHECK(lv_obj_find_by_name(root, "sensor_name_1") == nullptr);
+
+    lv_obj_t* sw = lv_obj_find_by_name(root, "sensor_switch_0");
+    REQUIRE(sw != nullptr);
+    lv_obj_remove_state(sw, LV_STATE_CHECKED);
+    lv_obj_send_event(sw, LV_EVENT_VALUE_CHANGED, nullptr);
+    const auto saved_b = layout.get_widget_config("temp_graph:2");
+    REQUIRE(saved_b.contains("sensors"));
+    CHECK(saved_b["sensors"][0]["name"] == "heater_bed");
+    CHECK(saved_b["sensors"][0]["enabled"] == false);
+    CHECK_FALSE(layout.get_widget_config("temp_graph").contains("sensors"));
 }
 
 // Follow active tool: a toolchanger's graph shows the mounted nozzle

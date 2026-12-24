@@ -1164,7 +1164,12 @@ void HomePanel::on_activate() {
     // A tile whose settings panel was open is built again from what the panel saved.
     // Told its config now, so the activation below starts nothing from the old one, and
     // re-created on the next tick, outside the navigation that is bringing this back.
-    if (const std::string id = grid_edit_mode_.end_tile_settings(); !id.empty()) {
+    std::vector<std::string> rebuild = std::move(tiles_to_rebuild_);
+    tiles_to_rebuild_.clear();
+    if (std::string id = grid_edit_mode_.end_tile_settings(); !id.empty()) {
+        rebuild.push_back(std::move(id));
+    }
+    for (const std::string& id : rebuild) {
         const auto config =
             helix::PanelWidgetManager::instance().get_widget_config("home").get_widget_config(id);
         for (auto& page : pages_) {

@@ -49,11 +49,9 @@ FavoriteMacroOverlay::~FavoriteMacroOverlay() {
     preview_.stop();
 }
 
-void FavoriteMacroOverlay::edit(const std::string& panel_id, const std::string& widget_id,
-                                std::function<void()> on_change) {
+void FavoriteMacroOverlay::edit(const std::string& panel_id, const std::string& widget_id) {
     panel_id_ = panel_id;
     widget_id_ = widget_id;
-    on_change_ = std::move(on_change);
 }
 
 void FavoriteMacroOverlay::init_subjects() {
@@ -119,8 +117,6 @@ void FavoriteMacroOverlay::persist() {
     const nlohmann::json config = favorite_macro_config_to_json(c);
     PanelWidgetManager::instance().save_widget_config(panel_id_, widget_id_, config);
     preview_.apply(config);
-    if (on_change_)
-        on_change_();
 }
 
 void FavoriteMacroOverlay::before_show() {
@@ -161,6 +157,10 @@ void FavoriteMacroOverlay::on_activate() {
 
 void FavoriteMacroOverlay::on_deactivating(DeactivateReason /*reason*/) {
     preview_.pause();
+}
+
+void FavoriteMacroOverlay::on_ui_destroyed() {
+    preview_.stop();
 }
 
 void FavoriteMacroOverlay::on_dismissed() {

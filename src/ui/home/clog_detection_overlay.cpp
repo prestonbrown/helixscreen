@@ -226,23 +226,41 @@ void ClogDetectionOverlay::send_detection_mode() {
     if (!cmd) {
         return;
     }
-    if (detection_mode_ == 1 && std::abs(detection_length_ - sent_detection_length_) >= 0.5f) {
-        sent_detection_length_ = detection_length_;
-    }
-    sent_detection_mode_ = detection_mode_;
-
     auto* api = get_moonraker_api();
     if (!api) {
         spdlog::warn("[ClogConfig] No API available to send detection mode gcode");
         return;
     }
     const int mode = detection_mode_;
+    const float length = detection_length_;
+    // What the printer has changes only when it accepts the command; one that fails puts
+    // the panel back on what the printer still has.
     api->execute_gcode(
-        *cmd, [mode]() { spdlog::info("[ClogConfig] Detection mode set to {}", mode); },
-        // Log-only error handler, so the report stays with GcodeErrorRouter's
-        // `!!` broadcast (include/rpc_error_policy.h).
-        [](const MoonrakerError& err) {
+        *cmd,
+        [this, tok = object_lifetime_.token(), mode, length]() {
+            spdlog::info("[ClogConfig] Detection mode set to {}", mode);
+            tok.defer("ClogDetectionOverlay::sent", [this, mode, length]() {
+                if (mode == 1 && std::abs(length - sent_detection_length_) >= 0.5f) {
+                    sent_detection_length_ = length;
+                }
+                sent_detection_mode_ = mode;
+            });
+        },
+        // The report itself stays with GcodeErrorRouter's `!!` broadcast
+        // (include/rpc_error_policy.h); this puts the controls back.
+        [this, tok = object_lifetime_.token()](const MoonrakerError& err) {
             spdlog::error("[ClogConfig] Detection mode gcode failed: {}", err.message);
+            tok.defer("ClogDetectionOverlay::revert", [this]() {
+                detection_mode_ = sent_detection_mode_;
+                detection_length_ = sent_detection_length_;
+                lv_subject_set_int(&mode_subject_, detection_mode_);
+                lv_subject_set_int(&length_disabled_subject_, detection_mode_ == 1 ? 0 : 1);
+                sync_det_length_text();
+                if (auto* slider = slider_of(overlay_root_, "clog_det_length_row")) {
+                    lv_slider_set_value(slider, static_cast<int>(detection_length_ + 0.5f),
+                                        LV_ANIM_OFF);
+                }
+            });
         },
         /*timeout_ms=*/0, /*silent=*/false, /*on_queued=*/nullptr,
         /*caller_surfaces_errors=*/false);

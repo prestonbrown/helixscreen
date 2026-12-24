@@ -181,6 +181,7 @@ class ConfigModalDefaultsFixture : public LVGLUITestFixture {
         ModalStack::instance().clear();
         helix::get_favorite_macro_overlay().destroy_overlay_ui();
         NavigationManager::instance().deinit_subjects();
+        process_lvgl(20); // the preview's deferred delete runs before the display goes
         helix::MacroParamCache::instance().clear();
     }
 

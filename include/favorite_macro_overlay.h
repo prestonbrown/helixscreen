@@ -37,10 +37,8 @@ class FavoriteMacroOverlay : public OverlayBase {
         return "favorite_macro_overlay";
     }
 
-    /// Edit tile @p widget_id of @p panel_id at the next show(). @p on_change runs after
-    /// each save, for a tile the home grid does not rebuild afterwards.
-    void edit(const std::string& panel_id, const std::string& widget_id,
-              std::function<void()> on_change = nullptr);
+    /// Edit tile @p widget_id of @p panel_id at the next show().
+    void edit(const std::string& panel_id, const std::string& widget_id);
 
     void init_subjects() override;
     void register_callbacks() override;
@@ -62,6 +60,8 @@ class FavoriteMacroOverlay : public OverlayBase {
     void before_show() override;
     void on_deactivating(DeactivateReason reason) override;
     void on_dismissed() override;
+    /// The tree the tile was drawn in is gone, and the tile's widget with it.
+    void on_ui_destroyed() override;
 
   private:
     void load_config();
@@ -82,7 +82,6 @@ class FavoriteMacroOverlay : public OverlayBase {
 
     std::string panel_id_;
     std::string widget_id_;
-    std::function<void()> on_change_;
 
     std::string macro_name_;
     std::string icon_name_;

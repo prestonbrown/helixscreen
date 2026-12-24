@@ -98,9 +98,8 @@ void TilePreview::stop() {
         widget_->on_deactivate();
         widget_->detach_tile();
     }
-    if (tile_) {
-        lv_obj_delete(tile_);
-    }
+    // Clicks in the panel call this, so the tile goes the deferred way.
+    helix::ui::safe_delete_deferred(tile_);
     tile_ = nullptr;
     widget_.reset();
 }

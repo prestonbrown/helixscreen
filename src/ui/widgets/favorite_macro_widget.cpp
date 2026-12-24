@@ -7,6 +7,7 @@
 #include "ui_icon.h"
 #include "ui_icon_codepoints.h"
 #include "ui_modal.h"
+#include "ui_panel_home.h"
 #include "ui_utils.h"
 
 #include "app_globals.h"
@@ -135,17 +136,11 @@ void FavoriteMacroWidget::handle_clicked() {
 }
 
 void FavoriteMacroWidget::open_config_overlay() {
-    // Outside edit mode nothing rebuilds the tile when the panel closes, so it takes
-    // each saved change itself, for as long as it is attached.
+    // Outside edit mode nothing holds the tile while the panel is open, and it may be
+    // rebuilt meanwhile. Home builds it again from what was saved when it is back in front.
     auto& overlay = get_favorite_macro_overlay();
-    overlay.edit(panel_id(), id(), [this, tok = lifetime_.token()]() {
-        if (tok.expired()) { // L081_OK: runs on the main thread
-            return;
-        }
-        auto& wc = PanelWidgetManager::instance().get_widget_config(panel_id());
-        set_config(wc.get_widget_config(id()));
-        update_display();
-    });
+    overlay.edit(panel_id(), id());
+    get_global_home_panel().rebuild_tile_on_return(id());
     overlay.show(parent_screen_);
 }
 

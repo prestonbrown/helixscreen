@@ -146,6 +146,11 @@ void TempGraphSettingsOverlay::before_show() {
     spdlog::debug("[{}] Editing '{}' with {} sensor rows", get_name(), widget_id_, rows_.size());
 }
 
+void TempGraphSettingsOverlay::repopulate() {
+    // A rebuilt tree (a rotation) has an empty frame again.
+    show_preview();
+}
+
 void TempGraphSettingsOverlay::on_activate() {
     OverlayBase::on_activate();
     preview_.resume();
@@ -153,6 +158,10 @@ void TempGraphSettingsOverlay::on_activate() {
 
 void TempGraphSettingsOverlay::on_deactivating(DeactivateReason /*reason*/) {
     preview_.pause();
+}
+
+void TempGraphSettingsOverlay::on_ui_destroyed() {
+    preview_.stop();
 }
 
 void TempGraphSettingsOverlay::on_dismissed() {

@@ -46,6 +46,11 @@ class TempGraphSettingsOverlay : public OverlayBase {
     /// The rows are published before the XML <repeat> that expands them is built.
     lv_obj_t* create(lv_obj_t* parent) override;
     void on_activate() override;
+    /// The rows are built into the tree (create()), so every open builds a fresh one.
+    bool keep_tree_when_closed() const override {
+        return false;
+    }
+    void repopulate() override;
     bool rebuild_safe() const override {
         return true;
     }
@@ -60,6 +65,8 @@ class TempGraphSettingsOverlay : public OverlayBase {
     void before_show() override;
     void on_deactivating(DeactivateReason reason) override;
     void on_dismissed() override;
+    /// The tree the tile was drawn in is gone, and the tile's widget with it.
+    void on_ui_destroyed() override;
 
   private:
     /// Per-row state for sensor toggles

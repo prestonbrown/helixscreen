@@ -311,6 +311,18 @@ class HomePanel : public PanelBase {
     /// Build tile @p id again from its saved config, in the cell it holds, and select
     /// it again in an edit session. No other tile is touched.
     void recreate_tile(const std::string& id);
+    /// Tile @p id was configured through a settings panel the grid does not hold open
+    /// (an unconfigured tile tapped outside edit mode): the next on_activate() builds
+    /// it again from what was saved, as for a gear's panel.
+    std::vector<std::string> tiles_to_rebuild_;
+
+  public:
+    /// Build tile @p id again from its saved config the next time Home is in front.
+    void rebuild_tile_on_return(const std::string& id) {
+        tiles_to_rebuild_.push_back(id);
+    }
+
+  private:
     /// Build page @p page_index's widgets. False when queued work run by its
     /// drain rebuilt the carousel (every page is refilled on the next tick) or
     /// freed the panel: the caller's page list is stale, and it must return
