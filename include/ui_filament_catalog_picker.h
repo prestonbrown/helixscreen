@@ -77,6 +77,8 @@ class FilamentCatalogPickerOverlay : public OverlayBase {
     std::optional<std::string> seed_type_;
     std::optional<std::vector<std::string>> allowed_types_;
     SelectCallback on_select_;
+    /// Set by the first pick or Reset; a tap during the slide-out is ignored.
+    bool closing_ = false;
     std::function<void()> reset_callback_; // set -> show the "Reset to defaults" action
     MacroOpenCallback macro_callback_;     // set -> show the preset material's macro row
     std::string macro_name_;

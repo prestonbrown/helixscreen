@@ -26,6 +26,17 @@ void FormPanelOverlay::on_deactivating(DeactivateReason reason) {
 }
 
 bool FormPanelOverlay::hold_user_back() {
+    return ask_to_discard([this] { leave(); });
+}
+
+bool FormPanelOverlay::hold_user_navigation(int panel_id) {
+    return ask_to_discard([this, panel_id] {
+        leaving_ = true;
+        helix::nav::request_panel(static_cast<PanelId>(panel_id));
+    });
+}
+
+bool FormPanelOverlay::ask_to_discard(std::function<void()> discard) {
     if (leaving_ || !form_dirty()) {
         return false;
     }
@@ -39,9 +50,9 @@ bool FormPanelOverlay::hold_user_back() {
     discard_dialog_ = modal_confirm(
         lv_tr("Discard Changes?"), lv_tr("You have unsaved changes. Discard them?"),
         ModalSeverity::Warning, lv_tr("Discard"),
-        [this] {
+        [this, discard = std::move(discard)] {
             discard_dialog_ = nullptr;
-            leave();
+            discard();
         },
         options);
     if (!discard_dialog_) {

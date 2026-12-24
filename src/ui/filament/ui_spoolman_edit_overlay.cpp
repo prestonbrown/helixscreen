@@ -478,9 +478,11 @@ void SpoolEditOverlay::handle_save() {
                 if (done) {
                     done(true);
                 }
-                if (generation == open_generation() && is_visible()) {
+                // Also when the panel is covered (a print started, the color page is up): the
+                // save is done, so the panel goes, wherever it sits in the stack.
+                if (generation == open_generation()) {
                     saved_ = true;
-                    leave();
+                    close();
                 }
             });
         },

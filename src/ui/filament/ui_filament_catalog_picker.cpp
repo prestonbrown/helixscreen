@@ -49,9 +49,12 @@ void FilamentCatalogPickerOverlay::register_callbacks() {
              auto* self = from_event<FilamentCatalogPickerOverlay>(e);
              if (!self)
                  return;
+             if (self->closing_)
+                 return;
+             self->closing_ = true;
              if (self->reset_callback_)
                  self->reset_callback_();
-             helix::nav::go_back();
+             self->close();
          }},
         {"catalog_picker_macro_cb",
          [](lv_event_t* e) {
@@ -101,6 +104,7 @@ void FilamentCatalogPickerOverlay::open(lv_obj_t* parent, std::optional<std::str
 }
 
 void FilamentCatalogPickerOverlay::before_show() {
+    closing_ = false;
     lv_obj_t* fragment = helix::ui::find_required(get_root(), "catalog_selector", get_name());
     selector_.attach(fragment);
     // A tap on a product row is the pick: it commits and closes the picker.
@@ -121,12 +125,17 @@ void FilamentCatalogPickerOverlay::on_ui_destroyed() {
 }
 
 void FilamentCatalogPickerOverlay::commit_pick(const helix::printer::EffectiveFilament& ef) {
+    // A second tap during the slide-out must not pick again or pop the form underneath.
+    if (closing_) {
+        return;
+    }
+    closing_ = true;
     // By value: closing frees the catalog @p ef lives in.
     const helix::printer::EffectiveFilament picked = ef;
     if (on_select_) {
         on_select_(picked);
     }
-    helix::nav::go_back();
+    close();
 }
 
 } // namespace helix::ui

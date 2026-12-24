@@ -453,6 +453,7 @@ TEST_CASE_METHOD(
     settle(*this);
     source->answer = FakeSource::Answer::Ok;
     open(9);
+    CHECK(std::string(lv_textarea_get_text(field("field_location"))).empty()); // not 4's
     type("field_comment", "second spool, unsaved");
 
     source->held_ok[0]();
@@ -466,16 +467,70 @@ TEST_CASE_METHOD(
 }
 
 TEST_CASE_METHOD(SpoolEditPanelFixture,
-                 "Spool edit: two spools opened in a row never share a field",
+                 "Spool edit: a save answered while the panel is covered closes it",
                  "[spool_source][edit_modal]") {
     open(4);
-    type("field_comment", "note for four");
-    panel.close();
+    type("field_location", "Shelf B");
+    source->answer = FakeSource::Answer::Hold;
+    tap_save();
+    REQUIRE(source->held_ok.size() == 1);
+    lv_obj_t* editor = panel.get_root();
+
+    // A print starts: another panel covers the editor before the answer comes.
+    lv_obj_t* cover = lv_obj_create(test_screen());
+    NavigationManager::instance().register_overlay_instance(cover, nullptr);
+    NavigationManager::instance().push_overlay(cover);
     settle(*this);
-    open(9);
-    CHECK(std::string(lv_textarea_get_text(field("field_comment"))).empty());
-    CHECK(std::string(lv_label_get_text(lv_obj_find_by_name(panel.get_root(), "vendor_label"))) ==
-          "Example");
+    REQUIRE_FALSE(panel.is_visible());
+
+    source->held_ok[0]();
+    settle(*this);
+    CHECK_FALSE(helix::nav::is_in_stack(editor));
+    REQUIRE(completions.size() == 1);
+    CHECK(completions[0]);
+
+    // Nothing is left stuck: the next open saves again.
+    source->answer = FakeSource::Answer::Ok;
+    open(4);
+    type("field_location", "Shelf C");
+    tap_save();
+    CHECK(source->edits.size() == 2);
+}
+
+TEST_CASE_METHOD(SpoolEditPanelFixture,
+                 "Spool edit: a navigation bar tap with edits asks first, and Discard goes there",
+                 "[spool_source][edit_modal]") {
+    lv_obj_t* tab = lv_button_create(test_screen());
+    auto* tap = lv_xml_get_event_cb(nullptr, "on_nav_clicked");
+    REQUIRE(tap != nullptr);
+    static const char kHome[] = "0"; // NOLINT: LVGL keeps the pointer
+    lv_obj_add_event_cb(tab, tap, LV_EVENT_CLICKED, const_cast<char*>(kHome));
+    const auto press_tab = [&] {
+        lv_obj_send_event(tab, LV_EVENT_CLICKED, nullptr);
+        settle(*this);
+    };
+
+    open(4);
+    press_tab(); // no edits: the tap goes straight through
+    CHECK_FALSE(panel.is_visible());
+
+    open(4);
+    type("field_location", "Shelf B");
+    press_tab();
+    CHECK(panel.is_visible()); // the discard question is up
+    CHECK(lv_obj_find_by_name(lv_screen_active(), "btn_secondary") != nullptr);
+    lv_obj_send_event(lv_obj_find_by_name(lv_screen_active(), "btn_secondary"), LV_EVENT_CLICKED,
+                      nullptr); // Cancel: keep editing
+    settle(*this);
+    CHECK(panel.is_visible());
+    CHECK(std::string(lv_textarea_get_text(field("field_location"))) == "Shelf B");
+
+    press_tab();
+    lv_obj_send_event(lv_obj_find_by_name(lv_screen_active(), "btn_primary"), LV_EVENT_CLICKED,
+                      nullptr); // Discard
+    settle(*this);
+    CHECK_FALSE(panel.is_visible());
+    CHECK(source->edits.empty());
 }
 
 TEST_CASE_METHOD(SpoolEditPanelFixture,

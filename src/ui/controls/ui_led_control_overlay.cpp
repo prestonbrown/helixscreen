@@ -186,6 +186,19 @@ void LedControlOverlay::on_deactivating(DeactivateReason reason) {
         resuming_from_picker_ = true;
         return;
     }
+    end_visit();
+}
+
+void LedControlOverlay::before_show() {
+    // A visit that ended under its color page (both swept by a navigation bar tap or a lost
+    // connection) never got its close work: it runs now, for the light it was on, before
+    // this open picks its own.
+    if (std::exchange(resuming_from_picker_, false)) {
+        end_visit();
+    }
+}
+
+void LedControlOverlay::end_visit() {
     // A close deactivates the overlay before anything destroys it, and what
     // follows saves the look it shows: an open preview ends first.
     before_disconnect();

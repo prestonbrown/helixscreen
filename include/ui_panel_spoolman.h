@@ -66,6 +66,7 @@ class SpoolmanPanel : public OverlayBase {
     }
 
     // Lifecycle hooks
+    void before_show() override;
     void on_activate() override;
     void on_deactivating(DeactivateReason reason) override;
 
@@ -106,6 +107,10 @@ class SpoolmanPanel : public OverlayBase {
 
     // Virtualized List View
     helix::ui::SpoolmanListView list_view_;
+    /// Set by before_show(): the next activation is a fresh open, not an uncover.
+    bool fresh_open_ = false;
+    /// The spool editor is over the list: the list, source and filters stay as they are.
+    bool covered_by_edit_ = false;
     bool preserve_scroll_ = false; ///< Preserve scroll position on next populate
 
     SubjectManager subjects_;              ///< RAII subject manager

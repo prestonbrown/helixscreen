@@ -83,8 +83,6 @@ void SpoolWizardOverlay::init_subjects() {
         UI_MANAGED_SUBJECT_STRING(step_label_subject_, step_label_buf_, step_label_buf_,
                                   "spool_wizard_step_label", subjects_);
 
-        // Create Filament modal: missing-field highlights
-
         // Creating spinner state
         UI_MANAGED_SUBJECT_INT(creating_subject_, 0, "wizard_creating", subjects_);
 
@@ -226,6 +224,14 @@ void SpoolWizardOverlay::register_callbacks() {
 
 // Lifecycle Hooks
 
+void SpoolWizardOverlay::before_show() {
+    // A flag left by a form panel that was swept away with this wizard (a navigation bar tap,
+    // a lost connection) must not carry the old entries into this open.
+    child_panel_open_ = false;
+    takes_answers_ = true;
+    ++session_;
+}
+
 void SpoolWizardOverlay::on_activate() {
     OverlayBase::on_activate();
     spdlog::debug("[{}] on_activate()", get_name());
@@ -236,7 +242,9 @@ void SpoolWizardOverlay::on_activate() {
         return;
     }
 
-    // Reset ALL wizard state for a fresh session
+    // Reset ALL wizard state for a fresh session; answers asked for before it are stale.
+    takes_answers_ = true;
+    ++session_;
     reset_state();
 
     // Reset wizard to step 0
@@ -257,6 +265,7 @@ void SpoolWizardOverlay::on_deactivating(DeactivateReason reason) {
         return;
     }
     child_panel_open_ = false;
+    takes_answers_ = false;
 
     // A search answering after the wizard closed has nothing to show.
     cancel_search_timer();
@@ -716,6 +725,44 @@ SpoolWizardOverlay::filter_vendor_list(const std::vector<VendorEntry>& vendors,
     return result;
 }
 
+void SpoolWizardOverlay::merge_server_vendors(const std::vector<VendorEntry>& server_vendors) {
+    // A vendor typed in "+ New" before the list arrived stays, unless the server has it too:
+    // then the server's one is used, so Create cannot make a second.
+    std::vector<VendorEntry> merged = sorted_vendors(server_vendors);
+    for (const auto& local : all_vendors_) {
+        if (local.from_server) {
+            continue;
+        }
+        const std::string lower = helix::text_io::to_lower(local.name);
+        const auto same = std::find_if(merged.begin(), merged.end(), [&](const VendorEntry& v) {
+            return helix::text_io::to_lower(v.name) == lower;
+        });
+        if (same != merged.end()) {
+            if (helix::text_io::to_lower(selected_vendor_.name) == lower &&
+                selected_vendor_.server_id < 0) {
+                selected_vendor_ = *same;
+                new_vendor_name_.clear();
+                new_vendor_url_.clear();
+            }
+        } else {
+            merged.push_back(local);
+        }
+    }
+    std::sort(merged.begin(), merged.end(), [](const VendorEntry& a, const VendorEntry& b) {
+        return helix::text_io::to_lower(a.name) < helix::text_io::to_lower(b.name);
+    });
+    all_vendors_ = std::move(merged);
+    filtered_vendors_ = filter_vendor_list(all_vendors_, vendor_search_query_);
+
+    if (subjects_initialized_) {
+        lv_subject_set_int(&vendors_loading_subject_, 0);
+        lv_subject_set_int(&vendor_count_subject_, static_cast<int32_t>(filtered_vendors_.size()));
+    }
+
+    populate_vendor_list();
+    spdlog::info("[SpoolWizard] Loaded {} vendors", all_vendors_.size());
+}
+
 void SpoolWizardOverlay::load_vendors() {
     spdlog::debug("[{}] Loading vendors", get_name());
 
@@ -749,20 +796,14 @@ void SpoolWizardOverlay::load_vendors() {
     // Captures a lifetime token rather than touching `this->lifetime_`
     // off-thread (#707 TOCTOU); the deferred body is skipped outright if the
     // overlay was deactivated in the meantime.
-    auto apply = [this, tok = lifetime_.token()](std::vector<VendorEntry> server_vendors) {
+    auto apply = [this, tok = object_lifetime_.token(),
+                  gen = session_](std::vector<VendorEntry> server_vendors) {
         tok.defer("SpoolWizard::load_vendors_apply",
-                  [this, server_vendors = std::move(server_vendors)]() {
-                      all_vendors_ = sorted_vendors(server_vendors);
-                      filtered_vendors_ = filter_vendor_list(all_vendors_, vendor_search_query_);
-
-                      if (subjects_initialized_) {
-                          lv_subject_set_int(&vendors_loading_subject_, 0);
-                          lv_subject_set_int(&vendor_count_subject_,
-                                             static_cast<int32_t>(filtered_vendors_.size()));
+                  [this, gen, server_vendors = std::move(server_vendors)]() {
+                      if (gen != session_ || !takes_answers_) {
+                          return;
                       }
-
-                      populate_vendor_list();
-                      spdlog::info("[SpoolWizard] Loaded {} vendors", all_vendors_.size());
+                      merge_server_vendors(server_vendors);
                   });
     };
 
@@ -968,6 +1009,34 @@ bool SpoolWizardOverlay::add_new_vendor(const std::string& typed_name, const std
 
 // Filament Step Logic
 
+void SpoolWizardOverlay::drop_local_duplicates_of_server_filaments() {
+    // A filament typed in "+ New" before the list arrived stays, unless the server has it
+    // too: then the server's one is used, so Create cannot make a second.
+    const auto key = [](const FilamentEntry& f) {
+        return helix::text_io::to_lower(f.material) + '\n' + helix::text_io::to_lower(f.name);
+    };
+    std::vector<FilamentEntry> kept;
+    for (const auto& f : all_filaments_) {
+        if (f.from_server) {
+            kept.push_back(f);
+        }
+    }
+    for (const auto& local : all_filaments_) {
+        if (local.from_server) {
+            continue;
+        }
+        const auto same = std::find_if(kept.begin(), kept.end(), [&](const FilamentEntry& f) {
+            return f.from_server && key(f) == key(local);
+        });
+        if (same == kept.end()) {
+            kept.push_back(local);
+        } else if (selected_filament_.server_id < 0 && key(selected_filament_) == key(local)) {
+            selected_filament_ = *same;
+        }
+    }
+    all_filaments_ = std::move(kept);
+}
+
 void SpoolWizardOverlay::load_filaments() {
     spdlog::debug("[{}] Loading filaments for vendor '{}' (server_id={})", get_name(),
                   selected_vendor_.name, selected_vendor_.server_id);
@@ -1014,51 +1083,53 @@ void SpoolWizardOverlay::load_filaments() {
     int vendor_id = selected_vendor_.server_id;
     api->spoolman().get_spoolman_filaments(
         vendor_id,
-        lifetime_.bg_cb("SpoolWizard::load_filaments_apply",
-                        [this, vendor_id](const std::vector<FilamentInfo>& server_list) {
-                            // Convert FilamentInfo -> FilamentEntry
-                            for (const auto& fi : server_list) {
-                                FilamentEntry entry;
-                                entry.name = fi.display_name();
-                                entry.material = fi.material;
-                                entry.color_hex = fi.color_hex;
-                                // See to_entry(): a filament name is not a colour name.
-                                entry.server_id = fi.id;
-                                entry.vendor_id = fi.vendor_id;
-                                entry.density = fi.density;
-                                entry.diameter = fi.diameter;
-                                entry.weight = fi.weight;
-                                entry.spool_weight = fi.spool_weight;
-                                entry.nozzle_temp_min = fi.nozzle_temp_min;
-                                entry.nozzle_temp_max = fi.nozzle_temp_max;
-                                entry.bed_temp_min = fi.bed_temp_min;
-                                entry.bed_temp_max = fi.bed_temp_max;
-                                entry.from_server = true;
-                                all_filaments_.push_back(entry);
-                            }
+        session_cb("SpoolWizard::load_filaments_apply",
+                   [this, vendor_id](const std::vector<FilamentInfo>& server_list) {
+                       // Convert FilamentInfo -> FilamentEntry
+                       for (const auto& fi : server_list) {
+                           FilamentEntry entry;
+                           entry.name = fi.display_name();
+                           entry.material = fi.material;
+                           entry.color_hex = fi.color_hex;
+                           // See to_entry(): a filament name is not a colour name.
+                           entry.server_id = fi.id;
+                           entry.vendor_id = fi.vendor_id;
+                           entry.density = fi.density;
+                           entry.diameter = fi.diameter;
+                           entry.weight = fi.weight;
+                           entry.spool_weight = fi.spool_weight;
+                           entry.nozzle_temp_min = fi.nozzle_temp_min;
+                           entry.nozzle_temp_max = fi.nozzle_temp_max;
+                           entry.bed_temp_min = fi.bed_temp_min;
+                           entry.bed_temp_max = fi.bed_temp_max;
+                           entry.from_server = true;
+                           all_filaments_.push_back(entry);
+                       }
 
-                            // Sort by material then name
-                            std::sort(all_filaments_.begin(), all_filaments_.end(),
-                                      [](const FilamentEntry& a, const FilamentEntry& b) {
-                                          std::string a_mat = helix::text_io::to_lower(a.material);
-                                          std::string b_mat = helix::text_io::to_lower(b.material);
-                                          if (a_mat != b_mat)
-                                              return a_mat < b_mat;
-                                          return helix::text_io::to_lower(a.name) <
-                                                 helix::text_io::to_lower(b.name);
-                                      });
+                       drop_local_duplicates_of_server_filaments();
 
-                            if (subjects_initialized_) {
-                                lv_subject_set_int(&filaments_loading_subject_, 0);
-                                lv_subject_set_int(&filament_count_subject_,
-                                                   static_cast<int32_t>(all_filaments_.size()));
-                            }
+                       // Sort by material then name
+                       std::sort(all_filaments_.begin(), all_filaments_.end(),
+                                 [](const FilamentEntry& a, const FilamentEntry& b) {
+                                     std::string a_mat = helix::text_io::to_lower(a.material);
+                                     std::string b_mat = helix::text_io::to_lower(b.material);
+                                     if (a_mat != b_mat)
+                                         return a_mat < b_mat;
+                                     return helix::text_io::to_lower(a.name) <
+                                            helix::text_io::to_lower(b.name);
+                                 });
 
-                            populate_filament_list();
-                            spdlog::info("[SpoolWizard] Loaded {} filaments for vendor_id {}",
-                                         all_filaments_.size(), vendor_id);
-                        }),
-        lifetime_.bg_cb("SpoolWizard::load_filaments_error", [this](const MoonrakerError& err) {
+                       if (subjects_initialized_) {
+                           lv_subject_set_int(&filaments_loading_subject_, 0);
+                           lv_subject_set_int(&filament_count_subject_,
+                                              static_cast<int32_t>(all_filaments_.size()));
+                       }
+
+                       populate_filament_list();
+                       spdlog::info("[SpoolWizard] Loaded {} filaments for vendor_id {}",
+                                    all_filaments_.size(), vendor_id);
+                   }),
+        session_cb("SpoolWizard::load_filaments_error", [this](const MoonrakerError& err) {
             spdlog::warn("[SpoolWizard] Failed to fetch filaments: {}", err.message);
             if (cleanup_called())
                 return;
@@ -1345,18 +1416,17 @@ void SpoolWizardOverlay::probe_catalog_search() {
     // The cheapest question the route can answer: does it exist.
     api->spoolman().search_spoolman_external_filaments(
         "", 1,
-        lifetime_.bg_cb("SpoolWizard::catalog_probe_ok",
-                        [this, conn](const std::vector<helix::ExternalFilament>&) {
-                            helix::SpoolmanCatalogSearch::record_success(conn);
-                            sync_catalog_available();
-                        }),
-        lifetime_.bg_cb("SpoolWizard::catalog_probe_error",
-                        [this, conn](const MoonrakerError& err) {
-                            helix::SpoolmanCatalogSearch::record_error(conn, err);
-                            sync_catalog_available();
-                            spdlog::debug("[SpoolWizard] SpoolmanDB search probe: {} (code {})",
-                                          err.message, err.code);
-                        }));
+        session_cb("SpoolWizard::catalog_probe_ok",
+                   [this, conn](const std::vector<helix::ExternalFilament>&) {
+                       helix::SpoolmanCatalogSearch::record_success(conn);
+                       sync_catalog_available();
+                   }),
+        session_cb("SpoolWizard::catalog_probe_error", [this, conn](const MoonrakerError& err) {
+            helix::SpoolmanCatalogSearch::record_error(conn, err);
+            sync_catalog_available();
+            spdlog::debug("[SpoolWizard] SpoolmanDB search probe: {} (code {})", err.message,
+                          err.code);
+        }));
 }
 
 void SpoolWizardOverlay::on_search_key() {
@@ -1445,20 +1515,20 @@ void SpoolWizardOverlay::send_catalog_search(std::string query) {
 
     api->spoolman().search_spoolman_external_filaments(
         std::string(helix::text_io::trim(query)), helix::SpoolmanCatalogSearch::kResultLimit,
-        lifetime_.bg_cb("SpoolWizard::catalog_results",
-                        [this, ticket, conn, finish](std::vector<helix::ExternalFilament> results) {
-                            helix::SpoolmanCatalogSearch::record_success(conn);
-                            sync_catalog_available();
-                            const bool current = catalog_.is_current(ticket);
-                            if (finish() || !current) {
-                                spdlog::debug("[SpoolWizard] SpoolmanDB search #{} superseded; "
-                                              "answer dropped",
-                                              ticket);
-                                return;
-                            }
-                            apply_catalog_results(std::move(results));
-                        }),
-        lifetime_.bg_cb(
+        session_cb("SpoolWizard::catalog_results",
+                   [this, ticket, conn, finish](std::vector<helix::ExternalFilament> results) {
+                       helix::SpoolmanCatalogSearch::record_success(conn);
+                       sync_catalog_available();
+                       const bool current = catalog_.is_current(ticket);
+                       if (finish() || !current) {
+                           spdlog::debug("[SpoolWizard] SpoolmanDB search #{} superseded; "
+                                         "answer dropped",
+                                         ticket);
+                           return;
+                       }
+                       apply_catalog_results(std::move(results));
+                   }),
+        session_cb(
             "SpoolWizard::catalog_error", [this, ticket, conn, finish](const MoonrakerError& err) {
                 helix::SpoolmanCatalogSearch::record_error(conn, err);
                 sync_catalog_available();
@@ -1557,7 +1627,7 @@ void SpoolWizardOverlay::select_catalog_result(int index) {
     const uint64_t ticket = catalog_.begin();
     api->spoolman().get_spoolman_filaments(
         vendor_id,
-        lifetime_.bg_cb(
+        session_cb(
             "SpoolWizard::catalog_pick_filaments",
             [this, ticket, vendor_id, show_details](const std::vector<FilamentInfo>& filaments) {
                 if (!catalog_.is_current(ticket)) {
@@ -1571,14 +1641,14 @@ void SpoolWizardOverlay::select_catalog_result(int index) {
                 }
                 show_details();
             }),
-        lifetime_.bg_cb("SpoolWizard::catalog_pick_filaments_error",
-                        [this, ticket, show_details](const MoonrakerError& err) {
-                            if (!catalog_.is_current(ticket)) {
-                                return;
-                            }
-                            spdlog::warn("[SpoolWizard] Could not list the vendor's filaments "
-                                         "({}); a new one will be created",
-                                         err.message);
-                            show_details();
-                        }));
+        session_cb("SpoolWizard::catalog_pick_filaments_error",
+                   [this, ticket, show_details](const MoonrakerError& err) {
+                       if (!catalog_.is_current(ticket)) {
+                           return;
+                       }
+                       spdlog::warn("[SpoolWizard] Could not list the vendor's filaments "
+                                    "({}); a new one will be created",
+                                    err.message);
+                       show_details();
+                   }));
 }

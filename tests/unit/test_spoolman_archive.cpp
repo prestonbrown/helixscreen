@@ -7,6 +7,7 @@
 
 #include "../lvgl_test_fixture.h"
 #include "../lvgl_ui_test_fixture.h"
+#include "../test_helpers/overlay_nav_scope.h"
 #include "../test_helpers/spoolman_panel_test_access.h"
 #include "ams_state.h"
 #include "ams_types.h"
@@ -143,6 +144,36 @@ TEST_CASE("context menu withholds Archive from the active spool only, and titles
         f.process_lvgl(50);
         lv_obj_delete(row);
     }
+}
+
+TEST_CASE("a spool edit leaves the list's search as it was, and a new open starts clean",
+          "[spoolman][edit_modal]") {
+    SpoolmanArchiveFixture f;
+    helix::test::OverlayNavScope nav(f.test_screen());
+    SpoolmanPanel& panel = get_global_spoolman_panel();
+    panel.init_subjects();
+    REQUIRE(panel.show(f.test_screen()));
+    f.process_lvgl(500);
+
+    SpoolmanPanelTestAccess::set_search(panel, "Jet");
+    lv_obj_t* box = lv_obj_find_by_name(panel.get_root(), "search_box");
+    REQUIRE(box != nullptr);
+    lv_textarea_set_text(box, "Jet");
+
+    SpoolmanPanelTestAccess::show_edit(panel, 42);
+    f.process_lvgl(500);
+    NavigationManager::instance().go_back();
+    f.process_lvgl(500);
+    CHECK(SpoolmanPanelTestAccess::search_query(panel) == "Jet");
+    CHECK(std::string(lv_textarea_get_text(box)) == "Jet");
+
+    panel.close();
+    f.process_lvgl(500);
+    REQUIRE(panel.show(f.test_screen()));
+    f.process_lvgl(500);
+    CHECK(SpoolmanPanelTestAccess::search_query(panel).empty());
+    panel.close();
+    f.process_lvgl(500);
 }
 
 TEST_CASE("the location filter shows only while a spool names a location", "[spoolman][location]") {

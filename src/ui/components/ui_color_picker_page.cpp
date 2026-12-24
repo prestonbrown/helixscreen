@@ -57,13 +57,19 @@ bool ColorPickerPage::open(lv_obj_t* parent_screen, uint32_t initial_rgb,
 }
 
 void ColorPickerPage::confirm() {
+    // A second tap during the slide-out must not confirm again or pop the form underneath.
+    if (closing_) {
+        return;
+    }
+    closing_ = true;
     if (on_confirm_) {
         on_confirm_(view_.color());
     }
-    helix::nav::go_back();
+    close();
 }
 
 void ColorPickerPage::before_show() {
+    closing_ = false;
     lv_obj_t* root = get_root();
     lv_obj_t* body = root ? lv_obj_find_by_name(root, "cpp_body") : nullptr;
     if (!body) {

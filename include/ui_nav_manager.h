@@ -868,6 +868,8 @@ class NavigationManager {
     /// content cap unless its lifecycle opts out (uses_full_content_width()).
     void write_overlay_geometry(lv_obj_t* overlay, const OverlayGeometry& geometry);
     static void nav_button_clicked_cb(lv_event_t* event);
+    /// The top overlay, if it holds edits, asks before a navigation bar tap to @p panel_id.
+    bool hold_user_navigation(int panel_id);
 
     // Active panel tracking
     helix::Subject active_panel_subject_{};

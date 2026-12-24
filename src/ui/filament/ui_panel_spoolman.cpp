@@ -39,6 +39,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
+#include <utility>
 
 namespace {
 constexpr const char* kPanelTitle = "Filament Management";
@@ -205,21 +206,33 @@ lv_obj_t* SpoolmanPanel::create(lv_obj_t* parent) {
 
 // Lifecycle Hooks
 
-void SpoolmanPanel::on_activate() {
-    // Call base class first
-    OverlayBase::on_activate();
-
-    spdlog::debug("[{}] on_activate()", get_name());
-
+void SpoolmanPanel::before_show() {
+    // Each open starts unfiltered; an editor closing over the list leaves it as it was.
     search_query_.clear();
     selected_location_.clear();
     lv_obj_t* search_box = helix::ui::find_required(overlay_root_, "search_box", get_name());
     if (search_box) {
         lv_textarea_set_text(search_box, "");
     }
+    fresh_open_ = true;
+    covered_by_edit_ = false;
+}
 
-    // Refresh spool list when panel becomes visible
-    refresh_spools();
+void SpoolmanPanel::on_activate() {
+    // Call base class first
+    OverlayBase::on_activate();
+
+    spdlog::debug("[{}] on_activate()", get_name());
+    covered_by_edit_ = false;
+
+    if (std::exchange(fresh_open_, false)) {
+        refresh_spools();
+    } else {
+        // Uncovered (an edit saved, a print ended): the same list again, reloaded where it
+        // stands, under the same filters.
+        preserve_scroll_ = true;
+        load_spools(/*quiet=*/true);
+    }
 
     // A reconnect starts the registry's session again with a source of its own.
     helix::set_registry_session_listener([this, tok = lifetime_.token()] {
@@ -243,9 +256,13 @@ void SpoolmanPanel::on_ui_destroyed() {
     list_view_.cleanup();
 }
 
-void SpoolmanPanel::on_deactivating(DeactivateReason) {
+void SpoolmanPanel::on_deactivating(DeactivateReason reason) {
     SpoolmanManager::instance().stop_spoolman_polling();
     helix::set_registry_session_listener({});
+    // The editor over the list will hand back to it: the rows stay put under it.
+    if (covered_by_edit_ && reason == DeactivateReason::NavigateAway) {
+        return;
+    }
     if (source_) {
         source_->set_on_change({});
         // The printer may change before the panel opens again.
@@ -655,14 +672,13 @@ void SpoolmanPanel::show_edit_modal(int spool_id) {
         return;
     }
 
-    edit_panel_.set_completion_callback([this](bool saved) {
-        if (saved) {
-            preserve_scroll_ = true;
-            refresh_spools();
-        }
-    });
+    // A saved edit closes the panel, and the list reloads when it is uncovered.
+    edit_panel_.set_completion_callback([](bool) {});
 
-    edit_panel_.show_for_source(lv_screen_active(), *spool, shown_source());
+    covered_by_edit_ = true;
+    if (!edit_panel_.show_for_source(lv_screen_active(), *spool, shown_source())) {
+        covered_by_edit_ = false;
+    }
 }
 
 // Delete Spool

@@ -21,9 +21,6 @@
 #include <string>
 #include <vector>
 
-// Forward declarations
-namespace helix::ui {}
-
 /**
  * @brief 3-step wizard overlay for creating new spools in Spoolman
  *
@@ -68,6 +65,7 @@ class SpoolWizardOverlay : public OverlayBase {
     }
     void on_activate() override;
     void on_deactivating(DeactivateReason reason) override;
+    void before_show() override;
 
     // Step navigation (public for testing)
     Step current_step() const {
@@ -269,8 +267,7 @@ class SpoolWizardOverlay : public OverlayBase {
     helix::Subject step_subject_{};
     helix::Subject can_proceed_subject_{};
     helix::Subject step_label_subject_{};
-    // 1 while Create is refused for a missing material / color: the Create
-    // Filament modal's field label turns red.
+    // 1 while the Create request is out: the footer shows its spinner.
     helix::Subject creating_subject_{};
     helix::Subject selected_vendor_name_subject_{};
     helix::Subject summary_vendor_subject_{};
@@ -337,6 +334,8 @@ class SpoolWizardOverlay : public OverlayBase {
     void apply_search_text();
     void send_catalog_search(std::string query);
     void set_catalog_state(CatalogState state);
+    void merge_server_vendors(const std::vector<VendorEntry>& server_vendors);
+    void drop_local_duplicates_of_server_filaments();
     void sync_catalog_available();
     void probe_catalog_search();
     void enter_spool_details();
@@ -348,7 +347,26 @@ class SpoolWizardOverlay : public OverlayBase {
     helix::ui::NewVendorOverlay vendor_panel_;
     bool child_panel_open_ = false;
 
-    // Create filament modal
+    /// Counts opens. A list or search answer belongs to the open that asked for it.
+    unsigned session_ = 0;
+
+    /// False from the moment the wizard leaves the screen for good (not behind the screensaver,
+    /// not under a form panel it opened) until it is shown again.
+    bool takes_answers_ = true;
+
+    /// A background callback that lands on the main thread, and only while the open that sent
+    /// it is still the current one. Unlike lifetime_, it survives a form panel covering the
+    /// wizard, so a list requested before "+ New" still arrives.
+    template <typename F> auto session_cb(const char* tag, F&& fn) {
+        return object_lifetime_.bg_cb(
+            tag, [this, gen = session_, fn = std::forward<F>(fn)](auto&&... args) mutable {
+                if (gen == session_ && takes_answers_) {
+                    fn(std::forward<decltype(args)>(args)...);
+                }
+            });
+    }
+
+    // The new filament form, a panel over the wizard.
     helix::ui::NewFilamentOverlay filament_panel_;
 
     // Creation flow tracking

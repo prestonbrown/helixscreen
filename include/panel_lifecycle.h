@@ -159,6 +159,20 @@ class IPanelLifecycle {
     }
 
     /**
+     * @brief Take the user's navigation bar tap to ask them first
+     *
+     * The same question as hold_user_back(), for a tap on a navigation bar button
+     * (@p panel_id is the PanelId it leads to) while this view is the top overlay. On
+     * "discard" the view goes to that panel with nav::request_panel(); on "keep editing"
+     * nothing moves. Only a tap by the user comes here: a printer switch, a lost
+     * connection and code-driven navigation never ask.
+     */
+    virtual bool hold_user_navigation(int panel_id) {
+        (void)panel_id;
+        return false;
+    }
+
+    /**
      * @brief Whether this view is a destination rather than a transient layer
      *
      * Destinations render full width (screen - nav) and occlude the backdrop;

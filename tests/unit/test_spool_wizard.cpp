@@ -10,6 +10,7 @@
 #include "../lvgl_test_fixture.h"
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/overlay_nav_scope.h"
+#include "app_globals.h"
 #include "core/text_io.h"
 #include "core/update_queue.h"
 #include "filament_database.h"
@@ -119,6 +120,77 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     CHECK(find("color_label") == nullptr);
     open_panel();
     CHECK(color_label_is("text_muted"));
+}
+
+namespace {
+
+/// The wizard on screen over a navigation stack, with the mock Spoolman behind it.
+struct WizardOverPanelFixture : LVGLUITestFixture {
+    helix::test::OverlayNavScope nav{test_screen()};
+    helix::PrinterState state;
+    MoonrakerClientMock client;
+    MoonrakerAPIMock api{client, state};
+    SpoolWizardOverlay& wizard = get_global_spool_wizard();
+
+    WizardOverPanelFixture() {
+        set_moonraker_api(&api);
+    }
+    ~WizardOverPanelFixture() override {
+        helix::ui::UpdateQueue::instance().drain();
+        wizard.destroy_overlay_ui();
+        set_moonraker_api(nullptr);
+    }
+    void open_wizard() {
+        REQUIRE(wizard.show(test_screen()));
+        wizard.register_callbacks();
+    }
+    void open_vendor_panel() {
+        lv_xml_get_event_cb(nullptr, "on_wizard_show_create_vendor")(nullptr);
+        process_lvgl(20);
+    }
+};
+
+} // namespace
+
+TEST_CASE_METHOD(WizardOverPanelFixture,
+                 "the wizard opens clean after its form panel was swept away with it",
+                 "[spool_wizard]") {
+    open_wizard();
+    process_lvgl(500);
+    open_vendor_panel();
+    REQUIRE(wizard.add_new_vendor("Acme Filaments", ""));
+
+    // A navigation bar tap closes the panel and the wizard together.
+    NavigationManager::instance().set_active(helix::PanelId::Controls);
+    process_lvgl(500);
+    wizard.destroy_overlay_ui();
+
+    open_wizard();
+    process_lvgl(500);
+    const auto& vendors = wizard.all_vendors();
+    CHECK(std::none_of(vendors.begin(), vendors.end(),
+                       [](const auto& v) { return v.name == "Acme Filaments"; }));
+}
+
+TEST_CASE_METHOD(WizardOverPanelFixture,
+                 "a vendor list requested before + New still arrives, keeping the typed vendor",
+                 "[spool_wizard]") {
+    open_wizard();
+    process_lvgl(500);
+    // The mock answers at once, but the list is applied on the next tick: the panel covers
+    // the wizard first.
+    wizard.load_vendors();
+    REQUIRE(wizard.all_vendors().empty());
+    REQUIRE(helix::ui::UpdateQueue::instance().pending_count() > 0);
+    lv_xml_get_event_cb(nullptr, "on_wizard_show_create_vendor")(nullptr);
+    wizard.on_deactivate(DeactivateReason::NavigateAway);
+    REQUIRE(wizard.add_new_vendor("Acme Filaments", ""));
+    process_lvgl(500);
+
+    const auto& vendors = wizard.all_vendors();
+    CHECK(vendors.size() > 1);
+    CHECK(std::count_if(vendors.begin(), vendors.end(),
+                        [](const auto& v) { return v.name == "Acme Filaments"; }) == 1);
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture,

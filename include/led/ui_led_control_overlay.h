@@ -70,6 +70,7 @@ class LedControlOverlay : public OverlayBase {
 
     void on_activate() override;
     void on_deactivating(DeactivateReason reason) override;
+    void before_show() override;
     void cleanup() override;
 
     /// Ends a Custom color preview that is still open: the light goes back to
@@ -217,6 +218,7 @@ class LedControlOverlay : public OverlayBase {
     /// The Custom color picker. Its callbacks capture this overlay, so it lives
     /// and dies with it; created on first use.
     std::unique_ptr<helix::ui::ColorPickerPanel> color_picker_;
+    void end_visit();
     bool resuming_from_picker_ = false; ///< the color page is closing over this overlay
 };
 

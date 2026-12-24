@@ -395,8 +395,11 @@ TEST_CASE_METHOD(XMLTestFixture, "a tap on a product row picks it and closes the
     FilamentCatalogPickerOverlay modal;
     helix::ScopeExit close([&] { modal.destroy_overlay_ui(); });
     std::optional<EffectiveFilament> got;
-    modal.open(lv_screen_active(), std::string("PLA"),
-               [&](const EffectiveFilament& ef) { got = ef; });
+    int picks = 0;
+    modal.open(lv_screen_active(), std::string("PLA"), [&](const EffectiveFilament& ef) {
+        got = ef;
+        ++picks;
+    });
 
     // A highlight the picker moves on its own is not a pick.
     FilamentPickerTestAccess::select_first_product(modal);
@@ -404,10 +407,13 @@ TEST_CASE_METHOD(XMLTestFixture, "a tap on a product row picks it and closes the
     REQUIRE_FALSE(id.empty());
     REQUIRE_FALSE(got.has_value());
 
+    // A second tap during the slide-out picks nothing and pops nothing more.
+    FilamentPickerTestAccess::tap_row(modal, id);
     FilamentPickerTestAccess::tap_row(modal, id);
     helix::ui::UpdateQueue::instance().drain();
 
     REQUIRE(got.has_value());
+    CHECK(picks == 1);
     CHECK(got->id == id);
     CHECK_FALSE(modal.is_visible());
 }

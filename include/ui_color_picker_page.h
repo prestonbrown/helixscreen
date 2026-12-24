@@ -60,6 +60,8 @@ class ColorPickerPage : public OverlayBase {
     ColorPickerView view_;
     ColorPickerConfig config_;
     uint32_t initial_ = 0;
+    /// Set by the first Confirm; a tap during the slide-out is ignored.
+    bool closing_ = false;
     std::function<void(uint32_t)> on_change_;
     std::function<void()> on_close_;
     std::function<void(uint32_t)> on_confirm_;

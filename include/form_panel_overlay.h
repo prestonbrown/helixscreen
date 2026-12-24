@@ -7,6 +7,8 @@
 
 #include "overlay_base.h"
 
+#include <functional>
+
 namespace helix::ui {
 
 /**
@@ -24,6 +26,7 @@ namespace helix::ui {
 class FormPanelOverlay : public OverlayBase {
   public:
     bool hold_user_back() override;
+    bool hold_user_navigation(int panel_id) override;
 
   protected:
     /// The form holds edits that leaving would lose.
@@ -50,6 +53,9 @@ class FormPanelOverlay : public OverlayBase {
     }
 
   private:
+    /// Raise the discard question; @p discard runs if the user confirms.
+    bool ask_to_discard(std::function<void()> discard);
+
     bool leaving_ = false;
     bool saving_ = false;
     unsigned open_generation_ = 0;

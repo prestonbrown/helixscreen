@@ -297,6 +297,7 @@ TEST_CASE_METHOD(PickerFixture, "LED picker: Confirm keeps the color and adds it
     uint32_t chosen = 0;
     modal.set_color_callback([&](uint32_t c, const std::string&) { chosen = c; });
     REQUIRE(modal.show_with_color(test_screen(), 0xFFA757));
+    process_lvgl(500);
     const uint32_t picked = helix::color_palette(ColorPalette::Led)[24];
     const auto before = ColorRecents::list(ColorRecents::Kind::Led);
     REQUIRE(std::find(before.begin(), before.end(), picked) == before.end());
@@ -310,6 +311,29 @@ TEST_CASE_METHOD(PickerFixture, "LED picker: Confirm keeps the color and adds it
     // The filament list is another list.
     CHECK(ColorRecents::list(ColorRecents::Kind::Filament) ==
           ColorRecents::seed(ColorRecents::Kind::Filament));
+}
+
+TEST_CASE_METHOD(PickerFixture, "color picker panel: a double tap on Confirm leaves the host open",
+                 "[color_picker][led]") {
+    helix::test::OverlayNavScope nav(test_screen());
+    lv_obj_t* host = lv_obj_create(test_screen());
+    NavigationManager::instance().register_overlay_instance(host, nullptr);
+    NavigationManager::instance().push_overlay(host);
+    process_lvgl(500);
+    helix::ui::ColorPickerPanel modal;
+    modal.set_config(led_config());
+    int confirmed = 0;
+    modal.set_color_callback([&](uint32_t, const std::string&) { ++confirmed; });
+    REQUIRE(modal.show_with_color(test_screen(), 0xFFA757));
+    process_lvgl(500);
+
+    lv_obj_t* confirm = named(test_screen(), "btn_cpp_confirm");
+    lv_obj_send_event(confirm, LV_EVENT_CLICKED, nullptr);
+    lv_obj_send_event(confirm, LV_EVENT_CLICKED, nullptr);
+    process_lvgl(500);
+    CHECK(confirmed == 1);
+    CHECK(helix::nav::is_in_stack(host));
+    CHECK(helix::nav::is_on_top(host));
 }
 
 TEST_CASE_METHOD(PickerFixture,

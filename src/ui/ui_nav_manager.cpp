@@ -1699,6 +1699,19 @@ void NavigationManager::close_overlay(lv_obj_t* overlay_panel) {
     });
 }
 
+bool NavigationManager::hold_user_navigation(int panel_id) {
+    if (panel_stack_.empty()) {
+        return false;
+    }
+    lv_obj_t* top = panel_stack_.back();
+    if (panels_.is_main_panel(top)) {
+        return false;
+    }
+    const auto held = overlay_instances_.find(top);
+    return held != overlay_instances_.end() && held->second &&
+           held->second->hold_user_navigation(panel_id);
+}
+
 void NavigationManager::go_back_now(lv_obj_t* user_target) {
     auto& mgr = NavigationManager::instance();
     // A view holding edits asks before the user's Back takes them.
