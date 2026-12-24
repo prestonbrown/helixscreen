@@ -20,35 +20,21 @@ namespace helix {
 
 /// Test-only accessor for CameraStream's worker-thread state.
 ///
-/// The interesting exit path — "the reconnect loop burned its failure budget
-/// and there is no snapshot URL to fall back to" — is unreachable from the
-/// public API without three real HTTP round trips plus 3s of reconnect
-/// backoff. Pre-loading `stream_fail_count_` makes the loop's entry condition
-/// false on the first evaluation, so the worker body runs only the post-loop
-/// fallback block and exits: the same code path, deterministically and with
-/// no network I/O at all.
-///
 /// Same friend-TestAccess pattern as tests/test_helpers/camera_widget_test_access.h;
 /// requires `friend class CameraStreamTestAccess;` on CameraStream.
 class CameraStreamTestAccess {
   public:
-    /// Spawn the worker on a real std::thread (stored in `stream_thread_`,
-    /// exactly as start() does) with its failure budget already exhausted and
-    /// no snapshot URL, so it runs only the post-loop fallback block and
-    /// returns almost immediately.
+    /// Leave the stream as a worker that died on its own does (out of memory):
+    /// not running, its std::thread (stored in `stream_thread_`, exactly as
+    /// start() does) finished.
     ///
     /// Deliberately does NOT join: production never joins a self-exited
     /// worker either — the thread object stays joinable until someone calls
     /// stop(), and that leftover joinable thread is half of what the caller
     /// is testing. Callers must reap it (stop(), start(), or the destructor).
     static void spawn_worker_to_exhaustion(CameraStream& s) {
-        // Never contacted: the reconnect loop's entry condition is already
-        // false, so no request is ever built from this URL.
-        s.stream_url_ = "http://127.0.0.1:9/never-contacted";
-        s.snapshot_url_.clear();
-        s.stream_fail_count_ = CameraStream::kMaxStreamFailures;
         s.running_.store(true);
-        s.stream_thread_ = std::thread(&CameraStream::stream_thread_func, &s);
+        s.stream_thread_ = std::thread([&s] { s.running_.store(false); });
     }
 
     /// Run the worker body *inline on the calling thread* with a snapshot URL

@@ -164,6 +164,36 @@ std::optional<size_t> auto_pick_index(const std::vector<WebcamInfo>& cams) {
     return std::nullopt;
 }
 
+bool keep_working(std::vector<WebcamInfo>& cams, const WebcamDetection& before) {
+    const auto checked = auto_pick_index(before.published);
+    std::optional<size_t> checked_now;
+    const size_t known = std::min(before.listed.size(), before.published.size());
+    for (size_t i = 0; i < known; ++i) {
+        const WebcamInfo& was = before.listed[i];
+        const WebcamInfo& worked = before.published[i];
+        if (!is_usable(worked)) {
+            continue;
+        }
+        const auto it = std::find_if(cams.begin(), cams.end(), [&was](const WebcamInfo& cam) {
+            return cam.name == was.name && cam.service == was.service &&
+                   cam.stream_url == was.stream_url && cam.snapshot_url == was.snapshot_url;
+        });
+        if (it == cams.end()) {
+            continue;
+        }
+        it->snapshot_url = worked.snapshot_url;
+        it->unavailable_reason.clear();
+        if (checked == i) {
+            checked_now = static_cast<size_t>(it - cams.begin());
+        }
+    }
+    if (!auto_pick_index(cams) && checked && *checked >= before.listed.size()) {
+        cams.push_back(before.published[*checked]);
+        return true;
+    }
+    return checked_now && auto_pick_index(cams) == checked_now;
+}
+
 std::optional<WebcamInfo> auto_pick(const std::vector<WebcamInfo>& cams) {
     auto idx = auto_pick_index(cams);
     if (!idx)
