@@ -314,7 +314,7 @@ HelixScreen uses 16 semantic color tokens. These work across light and dark mode
 | `#tertiary` | Tertiary accent |
 | `#info` | Info state (blue) |
 | `#success` | Success state (green) |
-| `#warning` | Warning state (amber) |
+| `#warning` | Warning state (amber): something needs attention, or heat. A value the user changed is `styles.text_tone_changed` (the accent), never this |
 | `#danger` | Error/danger (red) |
 | `#focus` | Focus ring outline |
 

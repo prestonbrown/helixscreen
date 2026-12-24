@@ -120,10 +120,10 @@ void ChangeTracker::attach() {
     }
     first_look_ = true;
     held_ = false;
-    lifecycle_observer_ = helix::ui::observe<int>(
+    lifecycle_observer_ = helix::ui::observe_print_lifecycle(
         get_printer_state().print_state().get_print_lifecycle_subject(), this,
-        [](ChangeTracker* self, int state) {
-            self->on_job_changed(job_holds_machine(static_cast<PrintState>(state)));
+        [](ChangeTracker* self, PrintState state) {
+            self->on_job_changed(job_holds_machine(state));
         },
         get_printer_state().get_subjects_lifetime());
 }

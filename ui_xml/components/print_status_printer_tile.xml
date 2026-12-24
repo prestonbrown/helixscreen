@@ -38,7 +38,7 @@
         <region_glow name="ps_glow_light"
                      color="#warning" tone_subject="ps_chip_light_tone" shown_subject="ps_glow_light"/>
         <region_glow name="ps_glow_speed_flow"
-                     color="#warning" tone_subject="ps_chip_speed_flow_tone" shown_subject="ps_glow_speed_flow"/>
+                     color="#primary" tone_subject="ps_chip_speed_flow_tone" shown_subject="ps_glow_speed_flow"/>
         <chip_leader_line name="ps_line_nozzle" line_subject="ps_line_nozzle" shown_subject="ps_chip_nozzle_shown"/>
         <chip_leader_line name="ps_line_bed" line_subject="ps_line_bed" shown_subject="ps_chip_bed_shown"/>
         <chip_leader_line name="ps_line_chamber" line_subject="ps_line_chamber" shown_subject="ps_chip_chamber_shown"/>

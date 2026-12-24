@@ -10,21 +10,22 @@
 
 namespace helix {
 
-/// The ints match the ams_env_ind_<n>_humidity_status encoding (0 ok, 1 warn, 2 danger).
-enum class ValueStatus : int { Normal = 0, Warn = 1, Danger = 2 };
+/// The first three match the ams_env_ind_<n>_humidity_status encoding (0 ok, 1 warn, 2 danger).
+/// Changed is a value someone set, with nothing wrong: styles.text_tone_changed.
+enum class ValueStatus : int { Normal = 0, Warn = 1, Danger = 2, Changed = 3 };
 
 } // namespace helix
 
 namespace helix::status {
 
-/// A speed or flow override is Warn whenever it is off 100%.
+/// A speed or flow override is Changed whenever it is off 100%.
 constexpr ValueStatus override_status(int pct) {
-    return pct != 100 ? ValueStatus::Warn : ValueStatus::Normal;
+    return pct != 100 ? ValueStatus::Changed : ValueStatus::Normal;
 }
 
-/// A Z-offset is Warn while there is an unsaved one to save.
+/// A Z-offset is Changed while there is an unsaved one to save.
 constexpr ValueStatus z_offset_status(bool save_available) {
-    return save_available ? ValueStatus::Warn : ValueStatus::Normal;
+    return save_available ? ValueStatus::Changed : ValueStatus::Normal;
 }
 
 /// How flat a bed mesh is, from its Z range in millimetres: Normal below 0.15, Warn below

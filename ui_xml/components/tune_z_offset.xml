@@ -20,7 +20,7 @@
             height="content" style_pad_all="0" scrollable="false" flex_flow="row" style_flex_cross_place="center"
             style_pad_column="#space_sm">
       <text_heading name="z_offset_display" flex_grow="1" bind_text="tune_z_offset_display" style_text_font="#font_xl">
-        <bind_style_if_eq name="styles.text_tone_warning" subject="tune_z_changed" ref_value="1"/>
+        <bind_style_if_eq name="styles.text_tone_changed" subject="tune_z_changed" ref_value="1"/>
       </text_heading>
       <!-- The offset in the printer config and what a save turns it into: context for the
            adjustment, which stays the big number. -->

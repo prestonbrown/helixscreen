@@ -22,7 +22,7 @@
       <text_small text="Z-Offset" style_text_color="#text_muted" clickable="false" event_bubble="true"/>
       <text_heading name="z_offset_display"
                     bind_text="tune_z_offset_display" style_text_font="#font_xl" clickable="false" event_bubble="true">
-        <bind_style_if_eq name="styles.text_tone_warning" subject="tune_z_changed" ref_value="1"/>
+        <bind_style_if_eq name="styles.text_tone_changed" subject="tune_z_changed" ref_value="1"/>
       </text_heading>
       <!-- On a tool changer, whose offset the keys move -->
       <text_small name="z_tile_target_global"

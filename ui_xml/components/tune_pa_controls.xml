@@ -21,7 +21,7 @@
         <bind_flag_if_eq subject="extruder_pa_nonlinear" flag="hidden" ref_value="0"/>
       </text_small>
       <text_heading name="pa_display" flex_grow="1" bind_text="tune_pa_display" style_text_font="#font_xl">
-        <bind_style_if_eq name="styles.text_tone_warning" subject="tune_pa_changed" ref_value="1"/>
+        <bind_style_if_eq name="styles.text_tone_changed" subject="tune_pa_changed" ref_value="1"/>
       </text_heading>
       <ui_button name="btn_pa_tuner" height="#button_height" text="Tuner" icon="gauge" hidden="true">
         <bind_flag_if_eq subject="tune_pa_session_active" flag="hidden" ref_value="0"/>

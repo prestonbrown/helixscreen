@@ -17,7 +17,7 @@
       <text_heading name="z_offset_display"
                     flex_grow="1" bind_text="tune_z_offset_display" style_text_font="#font_xl" clickable="false"
                     event_bubble="true">
-        <bind_style_if_eq name="styles.text_tone_warning" subject="tune_z_changed" ref_value="1"/>
+        <bind_style_if_eq name="styles.text_tone_changed" subject="tune_z_changed" ref_value="1"/>
       </text_heading>
       <icon src="chevron_right" size="xs" variant="muted" clickable="false" event_bubble="true"/>
     </lv_obj>

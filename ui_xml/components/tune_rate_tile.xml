@@ -28,7 +28,7 @@
       <text_small text="$label" style_text_color="#text_muted" clickable="false" event_bubble="true"/>
       <text_heading name="${key}_display"
                     bind_text="tune_${key}_display" style_text_font="#font_xl" clickable="false" event_bubble="true">
-        <bind_style_if_eq name="styles.text_tone_warning" subject="tune_${key}_changed" ref_value="1"/>
+        <bind_style_if_eq name="styles.text_tone_changed" subject="tune_${key}_changed" ref_value="1"/>
       </text_heading>
       <text_small name="actual_${key}_display"
                   width="0" flex_grow="1" bind_text="tune_actual_${key}_display" long_mode="dots"

@@ -26,7 +26,7 @@
     </text_small>
     <text_body name="pa_line_value"
                bind_text="tune_pa_display" style_text_font="#font_body_bold" clickable="false" event_bubble="true">
-      <bind_style_if_eq name="styles.text_tone_warning" subject="tune_pa_changed" ref_value="1"/>
+      <bind_style_if_eq name="styles.text_tone_changed" subject="tune_pa_changed" ref_value="1"/>
     </text_body>
     <text_small name="pa_line_source"
                 width="0" flex_grow="1" bind_text="tune_pa_source" long_mode="dots" style_text_align="right"

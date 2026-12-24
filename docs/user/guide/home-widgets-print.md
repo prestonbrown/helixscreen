@@ -59,7 +59,7 @@ The job queue is managed by Moonraker, so jobs added from Mainsail, Fluidd, or t
 
 ## Speed / Flow Widget
 
-The Speed / Flow widget shows the speed and flow overrides you set in the [Print Tune overlay](printing.md#print-tune-overlay), so you can see at a glance whether a print is running faster or slower than sliced. A reading turns the warning color whenever it is not 100%.
+The Speed / Flow widget shows the speed and flow overrides you set in the [Print Tune overlay](printing.md#print-tune-overlay), so you can see at a glance whether a print is running faster or slower than sliced. A reading is highlighted whenever it is not 100%.
 
 ![Speed / Flow at 2x2 during a print: both overrides, the live readings and the step buttons](../../images/user/home-widget-speed-flow.png)
 
@@ -92,7 +92,7 @@ The Z-Offset widget shows the live Z-offset, the same number as the Z-Offset row
 | 2x2 and larger | A large offset beside the same ruler, a row of up and down arrows with a step button between them, and a full-width **Save** button. On a tool changer the active tool's name appears too |
 
 - The **arrow buttons** raise or lower the offset by the chosen step. The **step button** between them cycles 0.05, 0.025, 0.01 and 0.005 mm, and the Print Tune overlay uses the same remembered step. On the 2x1 and larger tiles the ruler zooms to the step you pick, here or in Print Tune, so a finer step shows a finer scale.
-- The caption reads "mm Z-offset" until you change it. After that it shows how far you have moved since the last save, for example "+0.020 unsaved", and the number turns the warning color.
+- The caption reads "mm Z-offset" until you change it. After that it shows how far you have moved since the last save, for example "+0.020 unsaved", and the number is highlighted.
 - **Save** writes the offset to your printer's config. Klipper restarts when it does, and you are asked to confirm first. It is grayed out while a print is running.
 - On a tool changer the number is the active tool's own offset. Printers whose firmware keeps the offset itself, such as the FlashForge AD5M and AD5X on ZMOD, have nothing to save, so **Save** never appears.
 - **Save** also stays hidden when **Save Z-Offset Buttons** is off in the [Motion settings](motion.md#motion-settings), which it is by default on tool changers.
