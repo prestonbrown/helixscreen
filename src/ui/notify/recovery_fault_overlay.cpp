@@ -171,7 +171,7 @@ lv_obj_t* RecoveryFaultOverlay::surface() const {
     if (dialog_open()) {
         return dialog_.get();
     }
-    return overlay_root_ && helix::nav::is_open(overlay_root_) ? overlay_root_ : nullptr;
+    return overlay_root_ && helix::nav::is_open(overlay_root_) ? overlay_root_.get() : nullptr;
 }
 
 bool RecoveryFaultOverlay::is_open() const {
