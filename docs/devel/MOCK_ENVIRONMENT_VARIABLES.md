@@ -29,7 +29,7 @@ HELIX_AMS_GATES=16 ./build/bin/helix-screen --test
 
 ### `HELIX_MOCK_DISCOVERED_PRINTERS`
 
-Under `--test`, gives the setup wizard's connection step and the Add Printer / Change Host dialog a discovery that finds three printers, one of each row shape: an mDNS printer advertising a model, a LAN-sweep find carrying Klipper's host name, and a bare address on a non-default port. Without it `--test` runs no discovery and the discovered-printers dropdown stays hidden.
+Under `--test`, gives the setup wizard's connection step and the Add Printer / Change Host page a discovery that finds three printers, one of each row shape: an mDNS printer advertising a model, a LAN-sweep find carrying Klipper's host name, and a bare address on a non-default port. Without it `--test` runs no discovery and the discovered-printers dropdown stays hidden.
 
 | Property | Value |
 |----------|-------|

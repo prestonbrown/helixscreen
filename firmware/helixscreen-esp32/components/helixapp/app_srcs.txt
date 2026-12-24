@@ -715,6 +715,7 @@ src/ui/components/ui_carousel.cpp
 src/ui/filament/ui_chamber_dryer_modal.cpp
 src/ui/filament/ui_bed_drying_modal.cpp
 src/ui/printers/ui_change_host_modal.cpp
+src/ui/printers/ui_change_host_overlay.cpp
 src/ui/filament/ui_clog_bar.cpp
 src/ui/filament/ui_clog_meter.cpp
 src/generated/ams_unit_shells_gen.cpp

@@ -9,7 +9,6 @@
  * Run with: ./build/bin/helix-tests "[from_event]"
  */
 
-#include "ui_change_host_modal.h"
 #include "ui_crash_report_modal.h"
 #include "ui_debug_bundle_modal.h"
 #include "ui_guided_load_modal.h"
@@ -159,12 +158,6 @@ TEST_CASE_METHOD(FromEventFixture, "each modal's own widget closes it and leaves
         PreflightCheckModal a;
         PreflightCheckModal b;
         check_widget_closes_own_modal(a, b, "btn_set_material", [&](auto& m) { m.show(screen); });
-    }
-    SECTION("ChangeHostModal") {
-        ChangeHostModal a;
-        ChangeHostModal b;
-        check_widget_closes_own_modal(a, b, "modal_cancel_btn",
-                                      [&](auto& m) { m.show_modal(screen); });
     }
 }
 

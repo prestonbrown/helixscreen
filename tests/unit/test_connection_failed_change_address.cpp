@@ -6,22 +6,26 @@
  * @brief The "can't reach the printer" modal must offer a way to fix it.
  *
  * A stale or wrong address must not be a dead end: the prompt carries
- * Reconnect, and Change Address opens ChangeHostModal. The cases press the
+ * Reconnect, and Change Address opens the Change Host page. The cases press the
  * real buttons.
  */
 
 #include "ui_change_host_modal.h"
+#include "ui_change_host_overlay.h"
 #include "ui_modal.h"
+#include "ui_nav.h"
 #include "ui_printer_switch_menu.h"
 
 #include "../fake_moonraker_client.h"
 #include "../mocks/mock_mdns_discovery.h"
 #include "../test_fixtures.h"
 #include "../test_helpers/config_test_access.h"
+#include "../test_helpers/overlay_nav_scope.h"
 #include "../test_helpers/scoped_config_write_counter.h"
 #include "../ui_test_utils.h"
 #include "app_globals.h"
 #include "config.h"
+#include "core/static_panel_registry.h"
 #include "core/update_queue.h"
 #include "discovery_wiring.h"
 #include "host_identity.h"
@@ -84,13 +88,15 @@ struct SavedPrinter {
 
 class ConnFailedFixture : public XMLTestFixture {
   public:
+    helix::test::OverlayNavScope nav{lv_screen_active()};
     ConnFailedFixture() {
         // The app registers the modal callbacks at startup.
         helix::ui::modal_init_subjects();
         REQUIRE(register_component("modal_dialog"));
-        REQUIRE(register_component("change_host_modal"));
+        REQUIRE(register_component("change_host_overlay"));
     }
     ~ConnFailedFixture() override {
+        helix::lazy_global<helix::ui::ChangeHostOverlay>("ChangeHostOverlay").destroy_overlay_ui();
         while (lv_obj_t* top = Modal::get_top()) {
             Modal::hide(top);
             UpdateQueue::instance().drain();
@@ -133,10 +139,12 @@ TEST_CASE_METHOD(ConnFailedFixture, "Connection-failed prompt offers Reconnect a
     }
     CHECK(UITest::button_text(dialog, "btn_secondary").find("Change Address") != std::string::npos);
     press(dialog, "btn_secondary");
-    lv_obj_t* now_top = Modal::get_top();
-    REQUIRE(now_top != nullptr);
-    CHECK(now_top != dialog);
-    CHECK(lv_obj_find_by_name(now_top, "host_input") != nullptr);
+    process_lvgl(400);
+    lv_obj_t* page =
+        helix::lazy_global<helix::ui::ChangeHostOverlay>("ChangeHostOverlay").get_root();
+    REQUIRE(page != nullptr);
+    CHECK(helix::nav::is_open(page));
+    CHECK(lv_obj_find_by_name(page, "host_input") != nullptr);
 }
 
 TEST_CASE_METHOD(ConnFailedFixture, "An unconfigured host still offers Change Address",
