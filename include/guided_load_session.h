@@ -60,6 +60,11 @@ enum class ManualLoadRefusal : int {
                                                     const std::string& slot_extruder,
                                                     const std::string& active_extruder);
 
+/// Whether a command runs under a paused job: Klipper reports a job paused until its
+/// resume macro ends, and idle_timeout is "Printing" for all of that time. Raw, not
+/// the debounced busy flag, which leaves a second of hole.
+[[nodiscard]] bool paused_job_busy(PrinterState& state);
+
 /// The Klipper extruder a manual load on @p slot pushes: the active one for a
 /// negative slot or no backend, else the slot's mapped tool's. Empty when the slot
 /// names no tool, or a tool with no extruder the printer reports: a load there must
@@ -110,8 +115,9 @@ class GuidedLoadSession {
         return manual_;
     }
     /// Whether the dialog's feed and flush buttons must be disabled now: a job that
-    /// holds the printer, or spools on the bed or a firmware activity holding the
-    /// toolhead. A paused job alone does not hold them for the printer's own wizard.
+    /// holds the printer, spools on the bed or a firmware activity holding the
+    /// toolhead, or a resume running under the paused job. A paused job alone does
+    /// not hold them for the printer's own wizard.
     [[nodiscard]] bool motion_blocked_now() const;
     /// While Heating: the nozzle's reading and the temperature waited for.
     [[nodiscard]] int heat_current_c() const {
@@ -134,6 +140,8 @@ class GuidedLoadSession {
     /// too for a manual load, whose heater is the job's. The printer's own wizard
     /// is allowed on a paused job (print_blocks_filament_op() with no backend).
     [[nodiscard]] bool job_blocks() const;
+    /// Someone else's command (a resume) runs under the paused job, and ours is idle.
+    [[nodiscard]] bool command_under_paused_job() const;
     /// Spools on the bed or a firmware activity that moves the machine.
     [[nodiscard]] bool motion_held_elsewhere() const;
     /// Tells the flow whether the print is paused, which picks its ending.
@@ -162,6 +170,8 @@ class GuidedLoadSession {
     ObserverGuard connection_observer_;
     ObserverGuard klippy_observer_;
     ObserverGuard active_extruder_observer_;
+    ObserverGuard motion_observer_;
+    ObserverGuard resume_observer_;
     AsyncLifetimeGuard lifetime_;
 };
 

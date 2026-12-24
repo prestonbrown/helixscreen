@@ -29,8 +29,8 @@ struct GuidedLoadProfile {
     const char* release;
     const char* cleanup;
     /// The release and cleanup for an ending while the print is paused. The job
-    /// owns the nozzle target, the filament sensors and the printer's status
-    /// there, and its resume puts them back.
+    /// owns the filament sensors and the printer's status there, and its resume
+    /// puts them back.
     const char* paused_release;
     const char* paused_cleanup;
 };
@@ -65,11 +65,12 @@ struct MacroProfile {
 // waiting check answers false there and the 01.01.02-only commands are never
 // sent. T2 leaves the nozzle hot.
 //
-// On a paused print the endings send less. QIDI's RESUME_PRINT restores the
-// nozzle temperature PAUSE saved, purges, and turns the filament sensors back on,
-// so each command of a cleanup is either the resume's or the job's to do:
-//   - `M104 S0` would cool the nozzle under the paused job; the target stays for
-//     the resume to replace.
+// On a paused print the endings send less. QIDI's PAUSE already turned the nozzle off
+// (`M104 S0`) and its RESUME_PRINT reheats to the temperature saved at pause, purges
+// and turns the filament sensors back on, so each command of a cleanup is either
+// still the load's to undo or the resume's to do:
+//   - `M104 S0` stays: the load heated a nozzle the pause had cooled, and nothing
+//     else cools it before Resume heats it again.
 //   - `ENABLE_ALL_SENSOR` is the resume's; the sensors stay off until then.
 //   - `SET_PRINT_MAIN_STATUS MAIN_STATUS=ready` would tell the printer's screen
 //     the job is over; the job's own status stands.
@@ -87,7 +88,7 @@ constexpr GuidedLoadProfile kQidiM604Wizard{
     /*release=*/"SET_PRINT_MAIN_STATUS MAIN_STATUS=ready",
     /*cleanup=*/"M104 S0\nENABLE_ALL_SENSOR",
     /*paused_release=*/"",
-    /*paused_cleanup=*/"",
+    /*paused_cleanup=*/"M104 S0",
 };
 
 // QIDI's stock screen drives M604 to load and M603 to unload. Both take the

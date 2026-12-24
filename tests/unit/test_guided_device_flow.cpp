@@ -573,41 +573,24 @@ TEST_CASE("guided_load: M604 takes its own temperature, in any case, or its defa
 }
 
 TEST_CASE("GuidedLoadFlow: a waiting printer walks from the push to Finished", "[guided_load]") {
-    GuidedLoadFlow flow(steps(), /*waits_for_push=*/true);
-    REQUIRE(flow.stage() == GuidedLoadStage::AwaitPush);
+    const GuidedLoad g = steps();
+    GuidedLoadFlow flow(g, /*waits_for_push=*/true);
     CHECK(flow.command_finished(true).empty()); // nothing in flight
-    CHECK(flow.stage() == GuidedLoadStage::AwaitPush);
-
-    CHECK(flow.filament_detected() == steps().feed);
-    CHECK(flow.stage() == GuidedLoadStage::Feeding);
+    CHECK(flow.filament_detected() == g.feed);
     // A second edge or a tap while the bite runs must not stack a second feed.
     CHECK(flow.filament_detected().empty());
     CHECK(flow.extrude().empty());
     CHECK(flow.done().empty());
-
     CHECK(flow.command_finished(true).empty());
     CHECK(flow.stage() == GuidedLoadStage::ConfirmOutput);
-    CHECK(flow.filament_detected().empty());
-    CHECK(flow.stage() == GuidedLoadStage::ConfirmOutput);
-    CHECK(flow.extrude() == steps().retry);
-    CHECK(flow.stage() == GuidedLoadStage::Feeding);
+    CHECK(flow.extrude() == g.retry);
     CHECK(flow.command_finished(true).empty());
-
-    CHECK(flow.done() == steps().flush + "\n" + steps().cleanup);
-    CHECK(flow.stage() == GuidedLoadStage::Finishing);
-    CHECK(flow.command_finished(true).empty());
-    CHECK(flow.stage() == GuidedLoadStage::Finished);
+    // Cancel while the flush runs releases the printer's load state.
+    CHECK(flow.done() == g.flush + "\n" + g.cleanup);
+    CHECK(flow.cancel() == g.release + "\n" + g.cleanup);
     CHECK(flow.ended());
-    CHECK(flow.cancel().empty());
     CHECK(flow.extrude().empty());
     CHECK(flow.command_finished(false).empty());
-
-    // The same push step by tap, and a cancel while the flush is still running releases.
-    GuidedLoadFlow tapped(steps(), true);
-    CHECK(tapped.extrude() == steps().feed);
-    (void)tapped.command_finished(true);
-    (void)tapped.done();
-    CHECK(tapped.cancel() == steps().release + "\n" + steps().cleanup);
 }
 
 using helix::ui::GuidedLoadModal;

@@ -2766,8 +2766,13 @@ out of the params), sends `guided_load_status_query()`, and reads the reply with
 (`GuidedLoadModal::opens_during()`, over `print_blocks_filament_op()` with no backend, the
 macro tier's own gate), and `execute_filament_load()` asks the same question before the first
 macro heats anything. A paused job opens it (#2454): the session re-reads the lifecycle at
-every tap and ending (`GuidedLoadSession::job_blocks()`), so a resume ends it sending nothing,
-a canceled print gets the idle ending, and a disconnect ends it. Extrude and Done bind
+every tap and ending (`GuidedLoadSession::job_blocks()`), so a resume that has finished ends it
+sending nothing, a canceled print gets the idle ending, and a disconnect ends it. Klipper
+reports a job paused until the resume macro ENDS, and QIDI's `RESUME_PRINT` reheats, purges and
+wipes first, so `paused_job_busy()` (paused and the raw `idle_timeout` busy flag) means a
+resume is running: taps, the sensor's automatic feed and Cancel send nothing, the buttons grey,
+the dialog waits it out, and `execute_filament_load()` refuses to start a load, at the tap and
+again when Run lands on the parameter page. Extrude and Done bind
 `guided_load_motion_blocked` (`GuidedLoadSession::motion_blocked_now()`) instead of
 `machine_motion_blocked`: a paused job alone does not grey them, while spools on the bed or a
 firmware activity that moves the machine still do. A manual load keeps refusing a paused job,
@@ -2781,10 +2786,10 @@ because its heater is the job's. While a step runs it offers Cancel. For `M604`:
 Every ending sends the cleanup (`M104 S0`, `ENABLE_ALL_SENSOR`): the macro leaves the nozzle
 hot and the filament sensor switched off. A cancel on the waiting generation also releases
 the printer's load state (`SET_PRINT_MAIN_STATUS MAIN_STATUS=ready`). On a paused job the
-profile's `paused_cleanup` and `paused_release` are empty for `M604`: QIDI's `RESUME_PRINT`
-restores the nozzle temperature PAUSE saved, re-enables the sensors and purges, and the
-job's own status stands, so the endings send nothing and the flush (`M604 T2`) is the whole
-Done. Commands only the
+profile's `paused_release` is empty and `paused_cleanup` is `M104 S0` for `M604`: QIDI's `PAUSE`
+already turned the nozzle off, and `RESUME_PRINT` reheats to the temperature saved at pause,
+re-enables the sensors and purges. The load cools what it heated, the sensors and the job's own
+status are the resume's, and Done is the flush (`M604 T2`) then `M104 S0`. Commands only the
 waiting generation knows are never sent to the other: an unknown command aborts the whole
 script it sits in. `GuidedLoadFlow` (`include/guided_load_flow.h`) makes every decision
 without UI or I/O, so `[guided_load]` tests it directly. `GuidedLoadSession`
