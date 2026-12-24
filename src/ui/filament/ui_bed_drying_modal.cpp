@@ -2,7 +2,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "ui_bed_drying_modal.h"
 
+#include "ui_callback_helpers.h"
 #include "ui_event_safety.h"
+#include "ui_modal.h"
+#include "ui_nav.h"
 #include "ui_toast_manager.h"
 #include "ui_unload_lane_choice.h"
 
@@ -28,34 +31,34 @@ namespace helix::ui {
 
 using namespace bed_drying;
 
-std::string BedDryingModal::material_label(const Material& m, int bed_c) {
+std::string BedDryingOverlay::material_label(const Material& m, int bed_c) {
     return drying_preset_label(m.name, static_cast<float>(bed_c), m.hours * 60);
 }
 
-bool BedDryingModal::show_owned() {
+bool BedDryingOverlay::show_owned() {
     auto* ctrl = get_bed_drying_controller();
     if (!ctrl) {
-        spdlog::warn("[BedDryingModal] no controller");
+        spdlog::warn("[BedDryingOverlay] no controller");
         return false;
     }
-    auto modal = std::make_unique<BedDryingModal>();
-    if (!modal->show(lv_screen_active())) {
-        return false;
-    }
-    lv_obj_t* backdrop = modal->backdrop();
-    ModalStack::instance().assume_ownership(backdrop, std::move(modal));
-    return true;
+    return get_bed_drying_overlay().show(lv_screen_active());
 }
 
-void BedDryingModal::on_show() {
-    wire_ok_button("btn_primary");
-    wire_cancel_button("btn_secondary");
+void BedDryingOverlay::register_callbacks() {
+    register_xml_callbacks({{"on_bed_drying_overlay_start", [](lv_event_t* e) {
+                                 if (auto* self = from_event<BedDryingOverlay>(e)) {
+                                     self->on_start();
+                                 }
+                             }}});
+}
 
+void BedDryingOverlay::before_show() {
+    answered_ = false;
     auto* ctrl = get_bed_drying_controller();
     if (ctrl) {
         lv_subject_set_int(ctrl->get_ack_subject(), 0);
     }
-    lv_obj_t* dropdown = find_widget("material_dropdown");
+    lv_obj_t* dropdown = lv_obj_find_by_name(get_root(), "material_dropdown");
     if (!ctrl || !dropdown) {
         return;
     }
@@ -69,17 +72,22 @@ void BedDryingModal::on_show() {
     ctrl->choose(0);
 }
 
-void BedDryingModal::on_ok() {
-    lv_obj_t* dropdown = find_widget("material_dropdown");
+void BedDryingOverlay::on_start() {
+    if (answered_) {
+        return;
+    }
+    lv_obj_t* dropdown = lv_obj_find_by_name(get_root(), "material_dropdown");
     const auto index = dropdown ? lv_dropdown_get_selected(dropdown) : 0;
-    lv_obj_t* appliance = find_widget("appliance_switch");
+    lv_obj_t* appliance = lv_obj_find_by_name(get_root(), "appliance_switch");
     const bool with_appliance = appliance && lv_obj_has_state(appliance, LV_STATE_CHECKED);
     auto* ctrl = get_bed_drying_controller();
     if (!ctrl) {
         return;
     }
+    answered_ = true;
     const Material material = ctrl->choice(index);
-    hide();
+    // The pop is queued ahead of the prompts the flow opens.
+    helix::nav::go_back();
     start_bed_drying_flow(material, with_appliance);
 }
 
@@ -335,7 +343,7 @@ void on_bed_drying_start_clicked_cb(lv_event_t* /*e*/) {
     if (ctrl && ctrl->state() != BedDryingController::State::Idle) {
         on_bed_drying_banner_clicked();
     } else {
-        BedDryingModal::show_owned();
+        BedDryingOverlay::show_owned();
     }
     LVGL_SAFE_EVENT_CB_END();
 }

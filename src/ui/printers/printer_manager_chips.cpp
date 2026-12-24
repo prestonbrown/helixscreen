@@ -78,7 +78,7 @@ void open_chamber_dryer() {
 }
 
 void open_bed_drying() {
-    ui::BedDryingModal::show_owned();
+    ui::BedDryingOverlay::show_owned();
 }
 
 void open_fan_control() {

@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
-#include "ui_modal.h"
-
 #include "bed_drying.h"
+#include "core/static_panel_registry.h"
 #include "helix_shared_callback.h"
+#include "overlay_base.h"
 
 #include <functional>
 #include <string>
@@ -16,30 +16,46 @@ class BedDryingController;
 
 namespace helix::ui {
 
-/// Starts drying filament on the heated bed (prestonbrown/helixscreen#1730):
-/// a material from the heated-bed table, capped for this printer, an
+/// Starts drying filament on the heated bed (prestonbrown/helixscreen#1730), as a
+/// slide-in panel: a material from the heated-bed table, capped for this printer, an
 /// optional chamber dryer alongside, and an acknowledgement before Start. The
 /// rest of the flow (unload offer, clearance move, place prompt) follows from
-/// on_ok() through BedDryingController.
-class BedDryingModal : public Modal {
+/// the Start tap through BedDryingController. Back or Home starts nothing.
+class BedDryingOverlay : public OverlayBase {
   public:
     const char* get_name() const override {
         return "Bed Drying";
     }
-    const char* component_name() const override {
-        return "bed_drying_modal";
+    const char* xml_component() const override {
+        return "bed_drying_overlay";
     }
+    /// The choices and the acknowledgement are fresh for each open.
+    bool keep_tree_when_closed() const override {
+        return false;
+    }
+    void register_callbacks() override;
+    HELIX_KIND_TAG(BedDryingOverlay)
 
-    /// One-shot owned show over the active screen. False without a controller.
+    /// Open the panel over the active screen. False without a controller.
     static bool show_owned();
 
     /// "PLA  70°C  12h": the material as this printer will run it.
     static std::string material_label(const bed_drying::Material& m, int bed_c);
 
   protected:
-    void on_show() override;
-    void on_ok() override;
+    void before_show() override;
+
+  private:
+    /// The Start tap: closes the panel, then runs the flow for the chosen material.
+    void on_start();
+
+    bool answered_ = false; ///< Start was tapped for this open: a second tap is a repeat
 };
+
+/// The one bed drying panel every opener shares.
+inline BedDryingOverlay& get_bed_drying_overlay() {
+    return lazy_global<BedDryingOverlay>("BedDryingOverlay");
+}
 
 /// Unload through the shared filament ladder, then @p then once the toolhead
 /// is clear. A failed unload, or a filament-system one that never starts, stops

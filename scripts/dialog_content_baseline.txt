@@ -2,7 +2,6 @@
 # Shrink-only: delete a dialog's line when it becomes a panel, and add none.
 # scripts/check_xml_rules.py --rule dialog-content; docs/devel/MODAL_SYSTEM.md "Dialog or panel".
 action_prompt_modal
-bed_drying_modal
 change_host_modal
 filament_mapping_modal
 hidden_network_modal

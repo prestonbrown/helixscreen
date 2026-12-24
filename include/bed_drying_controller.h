@@ -129,19 +129,19 @@ class BedDryingController {
     /// The target a plain chamber heater would hold for @p material.
     [[nodiscard]] int chamber_temp_for(const bed_drying::Material& material) const;
 
-    /// Publish the start modal's chamber row for @p material: which form it
+    /// Publish the start panel's chamber row for @p material: which form it
     /// takes (a ChamberAssist) and the heater form's label.
     void describe_chamber(const bed_drying::Material& material);
 
-    /// The start modal's choice @p index: a table row, or past them the Custom
+    /// The start panel's choice @p index: a table row, or past them the Custom
     /// choice with its saved values.
     [[nodiscard]] bed_drying::Material choice(size_t index) const;
-    /// The start modal picked @p index: publish the chamber row and whether the
+    /// The start panel picked @p index: publish the chamber row and whether the
     /// custom fields show.
     void choose(size_t index);
     /// Keep @p run, held to the custom bounds, as the Custom choice's values.
     void set_custom(const bed_drying::CustomRun& run);
-    /// The start modal's custom temperature or length list picked @p index.
+    /// The start panel's custom temperature or length list picked @p index.
     void pick_custom_temp(size_t index);
     void pick_custom_hours(size_t index);
     /// The highest custom bed temperature this printer takes.
@@ -177,7 +177,7 @@ class BedDryingController {
     lv_subject_t* get_progress_pct_subject() {
         return &bed_drying_progress_pct_;
     }
-    /// The start modal's "I understand" checkbox; Start enables on 1.
+    /// The start panel's "I understand" checkbox; Start enables on 1.
     lv_subject_t* get_ack_subject() {
         return &bed_drying_ack_;
     }
@@ -187,7 +187,7 @@ class BedDryingController {
     lv_subject_t* get_chamber_text_subject() {
         return &bed_drying_chamber_text_;
     }
-    /// 1 while the start modal's choice is Custom.
+    /// 1 while the start panel's choice is Custom.
     lv_subject_t* get_custom_shown_subject() {
         return &bed_drying_custom_shown_;
     }

@@ -14,7 +14,7 @@
 # Start, and the primary that extrudes the measured length.
 2   ui_xml/rotation_distance_overlay.xml
 1   ui_xml/head_picker_overlay.xml
-1   ui_xml/bed_drying_modal.xml
+1   ui_xml/bed_drying_overlay.xml
 # Start on the intro, and the primary that answers a hand-on prompt or resumes.
 2   ui_xml/calibration_routine_overlay.xml
 1   ui_xml/calibration_run_overlay.xml

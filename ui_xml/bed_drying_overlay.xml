@@ -1,0 +1,64 @@
+<?xml version="1.0"?>
+<!-- Copyright (C) 2025-2026 356C LLC -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<component>
+  <!-- Start drying filament on the heated bed (prestonbrown/helixscreen#1730) as a
+       slide-in panel (helix::ui::BedDryingOverlay): pick a material (its bed temperature
+       and length already capped for this printer) or Custom with a temperature and length
+       of the user's own, optionally heat the chamber alongside (its dryer, or a plain
+       chamber heater without one), and acknowledge what the run does before Start
+       enables. The Start button carries the toolhead guard; Back starts nothing. -->
+  <view name="bed_drying_overlay"
+        extends="overlay_panel" title="Dry Filament on the Bed" title_transform="none" z_offset_save_subject="">
+    <overlay_panel-overlay_content style_pad_left="#space_md"
+                                   style_pad_right="#space_md" style_pad_top="#space_xs" style_pad_bottom="#space_sm"
+                                   flex_flow="column" style_pad_gap="#space_sm" scrollable="true">
+      <lv_dropdown name="material_dropdown" width="100%" height="#input_height">
+        <event_cb trigger="value_changed" callback="on_bed_drying_material_changed"/>
+      </lv_dropdown>
+      <!-- The Custom choice's own bed temperature and length. -->
+      <lv_obj name="custom_row"
+              width="100%" height="content" flex_flow="row" style_pad_all="0" style_pad_gap="#space_sm"
+              scrollable="false">
+        <bind_flag_if_eq subject="bed_drying_custom_shown" flag="hidden" ref_value="0"/>
+        <lv_dropdown name="custom_temp_dropdown"
+                     width="1" height="#input_height" flex_grow="1" bind_options="bed_drying_custom_temp_options"
+                     bind_value="bed_drying_custom_temp_index">
+          <event_cb trigger="value_changed" callback="on_bed_drying_custom_temp_changed"/>
+          <lv_dropdown-list style_max_height="40%"/>
+        </lv_dropdown>
+        <lv_dropdown name="custom_hours_dropdown"
+                     width="1" height="#input_height" flex_grow="1" bind_options="bed_drying_custom_hours_options"
+                     bind_value="bed_drying_custom_hours_index">
+          <event_cb trigger="value_changed" callback="on_bed_drying_custom_hours_changed"/>
+          <lv_dropdown-list style_max_height="40%"/>
+        </lv_dropdown>
+      </lv_obj>
+      <!-- bed_drying_chamber_assist: 0 nothing heats the chamber, 1 its dryer, 2 a plain heater -->
+      <lv_obj name="appliance_row"
+              width="100%" height="content" flex_flow="row" style_pad_all="0" style_pad_gap="#space_sm"
+              style_flex_main_place="space_between" style_flex_cross_place="center" scrollable="false">
+        <bind_flag_if_eq subject="bed_drying_chamber_assist" flag="hidden" ref_value="0"/>
+        <text_body text="Run the chamber dryer too" flex_grow="1" long_mode="wrap">
+          <bind_flag_if_not_eq subject="bed_drying_chamber_assist" flag="hidden" ref_value="1"/>
+        </text_body>
+        <text_body name="chamber_heater_label" bind_text="bed_drying_chamber_text" flex_grow="1" long_mode="wrap">
+          <bind_flag_if_not_eq subject="bed_drying_chamber_assist" flag="hidden" ref_value="2"/>
+        </text_body>
+        <ui_switch name="appliance_switch" checked="true"/>
+      </lv_obj>
+      <text_small name="warning_text"
+                  width="100%" long_mode="wrap"
+                  text="The printer homes, then moves the plate as far from the nozzle as it goes. Some spools are not heat-resistant enough and can deform. Nothing moves from this screen until you confirm the spools are off the bed; Mainsail, macros and prints sent from a slicer are not blocked."/>
+      <lv_checkbox name="ack_checkbox" text="I understand" bind_checked="bed_drying_ack"/>
+    </overlay_panel-overlay_content>
+    <overlay_panel-overlay_footer style_pad_all="#space_md">
+      <ui_button name="btn_bed_drying_start"
+                 width="100%" height="#cal_button_h" text="Start drying" variant="primary" solid="true"
+                 moves_machine="true">
+        <bind_state_if_eq subject="bed_drying_ack" state="disabled" ref_value="0"/>
+        <event_cb trigger="clicked" callback="on_bed_drying_overlay_start"/>
+      </ui_button>
+    </overlay_panel-overlay_footer>
+  </view>
+</component>
