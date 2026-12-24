@@ -4,6 +4,8 @@
 #include "audio_settings_manager.h"
 
 #include "config.h"
+#include "data_root_resolver.h"
+#include "helix_fs.h"
 #include "lvgl/src/others/translation/lv_translation.h"
 #include "sound_manager.h"
 #include "spdlog/spdlog.h"
@@ -11,6 +13,7 @@
 
 #include <algorithm>
 #include <iterator>
+#include <utility>
 
 using namespace helix;
 
@@ -24,6 +27,12 @@ static constexpr settings::PersistedSetting kAudioSettings[] = {
     // CompletionAlertMode: 0=Off, 1=Notification, 2=Alert
     {"settings_completion_alert", "/completion_alert", Scope::Global, false, 2, 0, 2,
      "completion_alert"},
+};
+
+// Theme names that are not shipped, each with the shipped theme that stands in for it.
+static constexpr std::pair<const char*, const char*> kReplacedThemes[] = {
+    {"crocketts_theme", "midnight_toolpath"},
+    {"miami_vice", "glass"},
 };
 
 AudioSettingsManager& AudioSettingsManager::instance() {
@@ -103,7 +112,20 @@ int AudioSettingsManager::preview_volume(int volume) {
 
 std::string AudioSettingsManager::get_sound_theme() const {
     Config* config = Config::get_instance();
-    return config->get<std::string>("/sound_theme", "default");
+    std::string name = config->get<std::string>("/sound_theme", "default");
+
+    // A saved choice of a theme that is not shipped moves to its replacement,
+    // unless the user has a theme of their own under that name.
+    for (const auto& [unshipped, replacement] : kReplacedThemes) {
+        if (name == unshipped &&
+            !helix::fs::exists(helix::writable_path("sounds/" + name + ".json"))) {
+            spdlog::info("[AudioSettingsManager] Sound theme '{}' is now '{}'", name, replacement);
+            config->set<std::string>("/sound_theme", replacement);
+            config->save();
+            return replacement;
+        }
+    }
+    return name;
 }
 
 void AudioSettingsManager::set_sound_theme(const std::string& name) {

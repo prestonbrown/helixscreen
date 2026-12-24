@@ -2910,7 +2910,7 @@ translations:
   Plate {}: 'プレート {}'
   Platform: プラットフォーム
   'Platform: ': 'プラットフォーム: '
-  Play / stop Crockett's Theme: Crockett's Theme を再生/停止
+  Play / stop Midnight Toolpath: Midnight Toolpath を再生/停止
   Please enter a theme name: テーマ名を入力してください
   Please enter a valid port (1-65535).: 有効なポート番号を入力してください (1-65535)。
   Please enter an IP address or hostname.: IPアドレスまたはホスト名を入力してください。
@@ -2931,6 +2931,7 @@ translations:
   Plugin uninstalled successfully.: プラグインが正常にアンインストールされました。
   Plugins: プラグイン
   Point camera at QR code on spool: スプールの QR コードにカメラを向けてください
+  Pole Position Nights · V10 engine sound by Edvvc (CC BY-SA 3.0): 'Pole Position Nights · V10 engine sound by Edvvc (CC BY-SA 3.0)'
   Polymaker: Polymaker
   Poor Accuracy: 精度不良
   Poor match: "不十分な一致"
@@ -3759,8 +3760,6 @@ translations:
   Sound Theme: サウンドテーマ
   Sounds: サウンド
   Source: ソース
-  Space Debris mod by Markus 'Captain' Kaarlonen: Space Debris mod by Markus 'Captain'
-    Kaarlonen
   Spaghetti Detection: スパゲッティ検出
   Spaghetti detected: スパゲッティを検出しました
   Spaghetti detected (%d%%): スパゲッティを検出しました（%d%%）

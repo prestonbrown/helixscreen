@@ -32,15 +32,15 @@ Button taps, switch clicks, menu opening and the sounds for opening and closing 
 
 ## Sound Theme
 
-Picks the style of every sound. A test sound plays when you switch. The menu lists each theme by its file name, such as *default*, *miami_vice* or *crocketts_theme*. The five built-in themes:
+Picks the style of every sound. A test sound plays when you switch. The menu lists each theme by its file name, such as *default*, *glass* or *midnight_toolpath*. The five built-in themes:
 
 | Theme | Sound |
 |-------|-------|
 | **Default** | Balanced and understated. Soft clicks, smooth navigation chirps and a melodic fanfare when a print finishes |
 | **Minimal** | Only the important events: print finished, errors and alarms. No button or navigation sounds |
 | **Retro** | 8-bit chiptune. Square-wave arpeggios, a victory fanfare and buzzy retro alarms |
-| **Miami Vice** | Punchy 80s synth with a driving rhythm and a soaring lead for print finished |
-| **Crockett's Theme** | Warm, cinematic 80s synth with long sustains and filter sweeps. Startup plays the Crockett's Theme melody |
+| **Midnight Toolpath** | Dark synthwave: warm synth with long sustains and filter sweeps |
+| **Glass** | Soft struck-glass bells that ring and fade |
 
 You can also make your own theme. See [Custom Sound Themes](#custom-sound-themes).
 
@@ -60,7 +60,7 @@ Opens a screen with a button for every sound in the current theme. Tap one to he
 
 ## Test Tracker
 
-Plays, or stops, the Crockett's Theme music track. Use it to check that music plays properly on your printer. Only shown on printers that can play music tracks.
+Plays, or stops, the Midnight Toolpath music track. Use it to check that music plays properly on your printer. Only shown on printers that can play music tracks.
 
 ---
 

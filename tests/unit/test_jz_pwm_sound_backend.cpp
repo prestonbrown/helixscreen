@@ -191,7 +191,7 @@ TEST_CASE("voices_to_events: snapshot becomes sustained chord events", "[sound][
 }
 
 TEST_CASE("voices_to_events: octave shift moves register, ceiling holds", "[sound][jz]") {
-    // crocketts bass sits at 110 Hz - inaudible on the piezo. +2 octaves
+    // A 110 Hz bass note is inaudible on the piezo. +2 octaves
     // lifts it into the band; the ultrasonic ceiling still trims anything
     // above 4 kHz back down regardless of shift.
     float freq[2] = {110.0f, 3000.0f};
