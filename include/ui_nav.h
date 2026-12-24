@@ -104,8 +104,9 @@ void set_active(PanelId panel_id);
 
 /// Do what tapping @p panel_id's navigation bar button does, queued for a later
 /// UpdateQueue drain, as an LVGL event callback needs. See
-/// NavigationManager::request_panel().
-void request_panel(PanelId panel_id);
+/// NavigationManager::request_panel(). True when the switch ran or was queued; false
+/// when the request was declined (already there, printer disconnected, Klipper not ready).
+bool request_panel(PanelId panel_id);
 
 /// Deactivate the current panel and overlay and clear the navigation registries. See
 /// NavigationManager::shutdown().

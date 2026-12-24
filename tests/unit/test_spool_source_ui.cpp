@@ -12,10 +12,13 @@
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/golden_json.h"
 #include "../test_helpers/overlay_nav_scope.h"
+#include "app_globals.h"
 #include "core/update_queue.h"
 #include "label_printer_settings.h"
 #include "mock/lanetag_mock_producer.h"
 #include "panel_lifecycle.h"
+#include "printer_network_state.h"
+#include "printer_state.h"
 #include "spool_source_registry.h"
 #include "spool_tag_controller.h"
 
@@ -538,13 +541,14 @@ namespace {
 /// A panel that opens by itself (a fault), as the navigation manager sees one.
 class UnaskedCover : public IPanelLifecycle {
   public:
+    bool unasked = true;
     void on_activate() override {}
     void on_deactivate(DeactivateReason) override {}
     const char* get_name() const override {
         return "unasked_cover";
     }
     bool opens_unasked() const override {
-        return true;
+        return unasked;
     }
 };
 
@@ -582,7 +586,9 @@ TEST_CASE_METHOD(
         CHECK(helix::nav::is_in_stack(cover));
     }
 
-    SECTION("a navigation bar tap over the fault asks about the form below it") {
+    SECTION("a navigation bar tap over the fault, or over the form's own color page, asks about "
+            "the form below it") {
+        fault.unasked = GENERATE(true, false);
         lv_obj_t* tab = lv_button_create(test_screen());
         static const char kHome[] = "0"; // NOLINT: LVGL keeps the pointer
         lv_obj_add_event_cb(tab, lv_xml_get_event_cb(nullptr, "on_nav_clicked"), LV_EVENT_CLICKED,
@@ -596,6 +602,26 @@ TEST_CASE_METHOD(
         CHECK(helix::nav::is_in_stack(editor)); // the question is up, nothing moved
         press("btn_primary");
         CHECK_FALSE(helix::nav::is_in_stack(editor));
+    }
+
+    SECTION("a panel the disconnected printer declines leaves the form asking") {
+        lv_subject_set_int(
+            get_printer_state().network_state().get_printer_connection_state_subject(),
+            static_cast<int>(helix::ConnectionState::DISCONNECTED));
+        lv_obj_t* tab = lv_button_create(test_screen());
+        static const char kControls[] = "2"; // NOLINT: LVGL keeps the pointer
+        lv_obj_add_event_cb(tab, lv_xml_get_event_cb(nullptr, "on_nav_clicked"), LV_EVENT_CLICKED,
+                            const_cast<char*>(kControls));
+        open(4);
+        type("field_location", "Shelf B");
+        lv_obj_t* editor = panel.get_root();
+        lv_obj_send_event(tab, LV_EVENT_CLICKED, nullptr);
+        settle(*this);
+        press("btn_primary"); // Discard: nowhere to go
+        CHECK(helix::nav::is_in_stack(editor));
+        lv_obj_send_event(tab, LV_EVENT_CLICKED, nullptr);
+        settle(*this);
+        CHECK(lv_obj_find_by_name(lv_screen_active(), "btn_primary") != nullptr); // asking again
     }
 }
 

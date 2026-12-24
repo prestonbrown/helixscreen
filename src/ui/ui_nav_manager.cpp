@@ -1735,21 +1735,15 @@ void NavigationManager::close_overlay(lv_obj_t* overlay_panel) {
 }
 
 bool NavigationManager::hold_user_navigation(int panel_id) {
-    // From the top down: a view that opened by itself (a fault) sits over the form that
-    // holds the edits, and the tap is that form's to ask about.
+    // From the top down, to the first view that holds: a color page or a fault over a
+    // half-filled form leaves the question to the form below it.
     for (size_t index = panel_stack_.size(); index-- > 0;) {
         if (panels_.is_main_panel(panel_stack_[index])) {
             return false;
         }
         IPanelLifecycle* view = lifecycle_at(index);
-        if (!view) {
-            return false;
-        }
-        if (view->hold_user_navigation(panel_id)) {
+        if (view && view->hold_user_navigation(panel_id)) {
             return true;
-        }
-        if (!view->opens_unasked()) {
-            return false;
         }
     }
     return false;
@@ -2122,9 +2116,10 @@ void set_overlay_width_unmanaged(lv_obj_t* overlay) {
     NavigationManager::instance().set_overlay_width_unmanaged(overlay);
 }
 
-void request_panel(PanelId panel_id) {
-    NavigationManager::instance().request_panel(panel_id,
-                                                NavigationManager::SwitchDispatch::Queued);
+bool request_panel(PanelId panel_id) {
+    return NavigationManager::instance().request_panel(panel_id,
+                                                       NavigationManager::SwitchDispatch::Queued) ==
+           NavigationManager::PanelRequest::Switched;
 }
 
 void set_active(PanelId panel_id) {

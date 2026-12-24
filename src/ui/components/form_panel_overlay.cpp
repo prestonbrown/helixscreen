@@ -51,7 +51,10 @@ bool FormPanelOverlay::hold_user_back() {
 bool FormPanelOverlay::hold_user_navigation(int panel_id) {
     return ask_to_discard([this, panel_id] {
         leaving_ = true;
-        helix::nav::request_panel(static_cast<PanelId>(panel_id));
+        // A declined switch leaves the form open and asking.
+        if (!helix::nav::request_panel(static_cast<PanelId>(panel_id))) {
+            leaving_ = false;
+        }
     });
 }
 
