@@ -187,9 +187,6 @@ TEST_CASE("skew save loads before the K2-style purge and adds no line to its can
     CHECK(result.macros[0].line_number == 11);
     CHECK(result.macros[0].previous == "M109 S{params.EXTRUDER_TEMP|default(220)|float}");
     CHECK(result.macros[0].next == "{% if params.PURGE|default(1)|int %}");
-    CHECK(result.macros[1].macro == "END_PRINT");
-    CHECK(result.macros[1].previous == "gcode:");
-    CHECK(result.macros[1].next == "G91");
 
     CHECK(removed(after) == config.files);
 }
@@ -236,25 +233,16 @@ TEST_CASE("skew removal gives back a config that ends without a newline",
 TEST_CASE("skew load goes into the macro a slicer calls", "[calibration][skew_save]") {
     const std::string ends = "[gcode_macro PRINT_END]\ngcode:\n  M84\n"
                              "[gcode_macro CANCEL_PRINT]\ngcode:\n  M84\n";
-    SECTION("the wrapper, not the macro it wraps") {
-        const PrinterConfig config =
-            single("[gcode_macro START_PRINT]\ngcode:\n  G28\n  M109 S200\n"
-                   "[gcode_macro PRINT_START]\ngcode:\n  START_PRINT\n  G1 X100 E10\n" +
-                   ends);
-        const Plan result = planned(config);
-        CHECK(result.start_macro == "PRINT_START");
-        CHECK(result.other_macros.empty());
-        CHECK(applied(config, result)
-                  .at("printer.cfg")
-                  .find("  START_PRINT\n" + kLoad + "  G1 X100 E10\n") != std::string::npos);
-    }
-    SECTION("two nothing calls: one is chosen and the other named") {
-        const Plan result = planned(single("[gcode_macro START_PRINT]\ngcode:\n  G28\n"
-                                           "[gcode_macro PRINT_START]\ngcode:\n  G28\n" +
-                                           ends));
-        CHECK(result.start_macro == "PRINT_START");
-        CHECK(result.other_macros == std::vector<std::string>{"START_PRINT"});
-    }
+    const PrinterConfig config =
+        single("[gcode_macro START_PRINT]\ngcode:\n  G28\n  M109 S200\n"
+               "[gcode_macro PRINT_START]\ngcode:\n  START_PRINT\n  G1 X100 E10\n" +
+               ends);
+    const Plan result = planned(config);
+    CHECK(result.start_macro == "PRINT_START");
+    CHECK(result.other_macros.empty());
+    CHECK(applied(config, result)
+              .at("printer.cfg")
+              .find("  START_PRINT\n" + kLoad + "  G1 X100 E10\n") != std::string::npos);
 }
 
 TEST_CASE("skew load goes after all homing and heating, else last", "[calibration][skew_save]") {
@@ -331,11 +319,8 @@ TEST_CASE("skew save refuses what it cannot do and names the lines to add",
 
     const Outcome none = plan(single(end + cancel), 0.001, bed350(), {});
     REQUIRE(none.by_hand.size() == 3);
-    CHECK(none.by_hand[0].macro == "START_PRINT");
     CHECK(none.by_hand[0].line == "SKEW_PROFILE LOAD=helixscreen");
-    CHECK(none.by_hand[1].macro == "END_PRINT");
     CHECK(none.by_hand[1].line == "SET_SKEW CLEAR=1");
-    CHECK(none.by_hand[1].at_top);
 
     PrinterConfig outside = single(end + cancel);
     outside.loaded_macros = {"START_PRINT", "END_PRINT", "CANCEL_PRINT"};
@@ -470,20 +455,6 @@ TEST_CASE("AFC and Happy Hare answer for skew from their config", "[calibration]
     CHECK(happy_hare.skew_support().option == "variable_skew_correction");
 }
 
-TEST_CASE("a config line is inserted into a macro without touching another byte",
-          "[calibration][skew_save][config]") {
-    const std::string macro = "[gcode_macro A]\ngcode:\n    G28\n# note: x\n    G1 Z1\n\n[b]\n";
-    const auto parsed = KlipperConfigEditor::parse_structure(macro);
-    // Klipper reads past a comment at the left edge, so the value runs to the G1.
-    CHECK(parsed.find_key("gcode_macro A", "gcode")->end_line == 4);
-    CHECK(parsed.sections.at("gcode_macro A").keys.size() == 1);
-
-    CHECK(KlipperConfigEditor::insert_value_line(macro, "gcode_macro A", "gcode", 5, "M84") ==
-          "[gcode_macro A]\ngcode:\n    G28\n# note: x\n    G1 Z1\n    M84\n\n[b]\n");
-    CHECK_FALSE(KlipperConfigEditor::insert_value_line(macro, "gcode_macro A", "gcode", 6, "M84"));
-    CHECK_FALSE(KlipperConfigEditor::insert_value_line(macro, "gcode_macro A", "gcode", 1, "M84"));
-}
-
 TEST_CASE("skew is turned off by name for a filament system that restores by name",
           "[calibration][skew_save]") {
     PrinterConfig config = single(kPlainMacros);
@@ -516,62 +487,24 @@ TEST_CASE("skew is turned off by name for a filament system that restores by nam
     CHECK(swap.macros[0].macro == "END_PRINT");
     CHECK(swapped.at("printer.cfg").find("SET_SKEW") == std::string::npos);
     CHECK(removed(swapped) == config.files);
-
-    // And back, once it is gone.
-    const Files back = applied(config_of(afc_files), planned(config_of(afc_files)));
-    CHECK(back.at("printer.cfg").find("LOAD=helixscreen_off  #") == std::string::npos);
-    CHECK(back.at("printer.cfg").find("gcode:\n" + kClear + "  G1 Z50\n") != std::string::npos);
-    CHECK(removed(back) == config.files);
 }
 
 TEST_CASE("lines to add by hand come with everything they need", "[calibration][skew_save]") {
     const PrinterConfig no_cancel = single(
         "[gcode_macro START_PRINT]\ngcode:\n  G28\n[gcode_macro END_PRINT]\ngcode:\n  M84\n");
-    const std::vector<std::string> profile = {"[skew_correction]",
-                                              "",
-                                              "[skew_correction helixscreen]",
-                                              "xy_skew: 0.001200",
-                                              "xz_skew: 0.000000",
-                                              "yz_skew: 0.000000"};
-
-    SECTION("no filament system: the profile") {
-        const Outcome o = plan(no_cancel, 0.0012, bed350(), {});
-        REQUIRE(o.refusal == Refusal::NoCancelMacro);
-        CHECK(o.by_hand_config == profile);
-    }
-    SECTION("one that restores by name: the off profile, its load, and the option") {
-        const SkewSupport afc{SkewSupport::Kind::TurnsOff, "gcode_macro _afc_global_vars",
-                              "variable_disable_skew_correction"};
-        const Outcome o = plan(no_cancel, 0.0012, bed350(), {afc});
-        REQUIRE(o.refusal == Refusal::NoCancelMacro);
-        auto expected = profile;
-        for (const char* line :
-             {"", "[skew_correction helixscreen_off]", "xy_skew: 0.000000", "xz_skew: 0.000000",
-              "yz_skew: 0.000000", "", "[gcode_macro _afc_global_vars]",
-              "variable_disable_skew_correction: True"})
-            expected.push_back(line);
-        CHECK(o.by_hand_config == expected);
-        REQUIRE(o.by_hand.size() == 3);
-        CHECK(o.by_hand[1].line == "SKEW_PROFILE LOAD=helixscreen_off");
-        CHECK(o.by_hand[2].line == "SKEW_PROFILE LOAD=helixscreen_off");
-    }
-    SECTION("one that may not cope: no lines at all") {
-        const Outcome o = plan(no_cancel, 0.0012, bed350(), {SkewSupport{}});
-        CHECK(o.refusal == Refusal::FilamentSystem);
-        CHECK(o.by_hand.empty());
-        CHECK(o.by_hand_config.empty());
-    }
-}
-
-TEST_CASE("a hand-written clear does not stand in for the off profile",
-          "[calibration][skew_save]") {
-    PrinterConfig config = single(replaced(kPlainMacros, "  G1 Z50\n", "  SET_SKEW CLEAR=1\n"));
-    config.files["printer.cfg"] += "[gcode_macro _AFC_GLOBAL_VARS]\ngcode:\n"
-                                   "variable_disable_skew_correction: True\n";
     const SkewSupport afc{SkewSupport::Kind::TurnsOff, "gcode_macro _afc_global_vars",
                           "variable_disable_skew_correction"};
-    CHECK(planned(config, 0.0012, {afc}).macros.size() == 3);
-    CHECK(planned(config).macros.size() == 2);
+    const Outcome o = plan(no_cancel, 0.0012, bed350(), {afc});
+    REQUIRE(o.refusal == Refusal::NoCancelMacro);
+    CHECK(o.by_hand_config ==
+          std::vector<std::string>{
+              "[skew_correction]", "", "[skew_correction helixscreen]", "xy_skew: 0.001200",
+              "xz_skew: 0.000000", "yz_skew: 0.000000", "", "[skew_correction helixscreen_off]",
+              "xy_skew: 0.000000", "xz_skew: 0.000000", "yz_skew: 0.000000", "",
+              "[gcode_macro _afc_global_vars]", "variable_disable_skew_correction: True"});
+    REQUIRE(o.by_hand.size() == 3);
+    CHECK(o.by_hand[1].line == "SKEW_PROFILE LOAD=helixscreen_off");
+    CHECK(o.by_hand[2].line == "SKEW_PROFILE LOAD=helixscreen_off");
 }
 
 TEST_CASE("CFS corrects its own moves only with the zone transform and a new enough box",

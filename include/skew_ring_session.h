@@ -80,7 +80,8 @@ class Session {
     [[nodiscard]] bool done() const;
     /// The solved set, once done().
     [[nodiscard]] std::optional<Result> result() const;
-    /// The set was measured again and still contradicts itself: the print itself is uneven.
+    /// The set was measured again and still contradicts itself, or one diagonal's walls are
+    /// still odd: the print itself is uneven, and its skew is not to be trusted.
     [[nodiscard]] bool uneven() const;
 
     [[nodiscard]] nlohmann::json to_json() const;

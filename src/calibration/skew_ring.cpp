@@ -202,8 +202,4 @@ bool skew_established(const Result& result) {
     return std::abs(result.skew) > 2.0 * result.skew_error && consistent(result);
 }
 
-TurnedCheck compare_turned(const Result& normal, const Result& turned) {
-    return {(normal.skew - turned.skew) / 2.0, (normal.skew + turned.skew) / 2.0};
-}
-
 } // namespace helix::skew_ring

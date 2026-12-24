@@ -121,7 +121,13 @@ std::optional<Result> Session::result() const {
 
 bool Session::uneven() const {
     const auto solved = result();
-    return set_aside_ && solved && !consistent(*solved);
+    if (!set_aside_ || !solved) {
+        return false;
+    }
+    // Odd walls on a diagonal read as skew, on a straight direction only as size.
+    const bool odd_diagonal =
+        solved->odd_walls == Direction::RightBack || solved->odd_walls == Direction::LeftBack;
+    return odd_diagonal || !consistent(*solved);
 }
 
 ReadingCheck Session::enter(double mm) {

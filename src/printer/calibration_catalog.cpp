@@ -67,7 +67,7 @@ constexpr std::array<StepRow, kBuiltinCount> kBuiltin{{
      true, false, true, true, kPrereqNone},
     {StepKind::RotationDistance, "rotation_distance", TR_NOOP("Rotation distance"),
      Tier::OnRequest, 10, true, false, false, true, kPrereqNone},
-    {StepKind::SkewRing, "skew_ring", TR_NOOP("Skew and shrinkage"), Tier::Optional, 45,
+    {StepKind::SkewRing, "skew_ring", TR_NOOP("Skew and shrinkage"), Tier::Optional, 90,
      true, false, true, true, kPrereqBedClear | kPrereqBuildPlate | kPrereqFilamentLoaded},
 }};
 // clang-format on

@@ -214,18 +214,22 @@ class SkewRingRunner {
     /// The print file puts the limit back at its end, which a print cut short never reaches.
     void put_back_max_accel();
     void watch_job();
+    /// The start can end without an answer: its job retired before the printer ran it.
+    void watch_start(std::function<void(const std::string&)> on_failed);
+    /// Follow the ring print an earlier run of the app started.
+    void resume_print(const nlohmann::json& doc);
     void on_print_state(PrintJobState state);
     void begin_cooling();
     void watch_bed(bool on);
     void start_session(int ring_mm, const std::string& material);
-    /// Why the ring cannot be printed now, or true after asking @p title / @p message.
+    /// Asks @p title / @p message, plus what the ring does to a skew correction; @p on_yes on a
+    /// yes.
     void confirm_print(const char* title, const char* message, std::function<void()> on_yes);
     [[nodiscard]] bool can_save() const;
     /// The printer's config already holds the last result's skew.
     [[nodiscard]] bool result_saved() const;
     void finish();
     void store();
-    [[nodiscard]] int chosen_ring() const;
     [[nodiscard]] tuning::MachineSetup machine_setup() const;
     [[nodiscard]] float nozzle_mm() const;
     [[nodiscard]] int bed_c() const;
@@ -267,6 +271,8 @@ class SkewRingRunner {
     std::string printing_material_;
     /// The printer's own acceleration limit, read before the print; 0 when unknown.
     double printing_max_accel_ = 0.0;
+    /// A ring print was started and has not ended: stored, so a restart finds it again.
+    bool printing_ = false;
     bool saw_printing_ = false;
     /// The record changed since the last load() was asked for.
     bool changed_ = false;
@@ -277,6 +283,7 @@ class SkewRingRunner {
     std::function<void()> on_printed_;
 
     ObserverGuard print_state_observer_;
+    ObserverGuard start_observer_;
     ObserverGuard bed_observer_;
     ObserverGuard lanes_observer_;
     AsyncLifetimeGuard lifetime_;

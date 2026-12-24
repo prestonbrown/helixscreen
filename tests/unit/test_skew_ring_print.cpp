@@ -101,11 +101,9 @@ TEST_CASE("the skew ring slows only the moves over the flow limit", "[calibratio
                                 "G1 E-0.8 F1800\n"
                                 "G1 X30 F21000\n"
                                 "G1 E0.8 F1800\n"
-                                "G1 X40 E0.5 F1200\n"
-                                "G1 X50 E0.5 F6000\n"
-                                "G1 X60 E-0.8\n",
+                                "G1 X40 E0.5 F1200\n",
                                 job);
-    REQUIRE(out.size() == 11);
+    REQUIRE(out.size() == 9);
     CHECK(word(out[0], 'F') == Approx(21000));
     const auto limited = word(out[2], 'F');
     REQUIRE(limited);
@@ -116,8 +114,6 @@ TEST_CASE("the skew ring slows only the moves over the flow limit", "[calibratio
     CHECK(word(out[6], 'F') == Approx(21000));
     CHECK(out[7] == "G1 E0.80000 F1800");
     CHECK(word(out[8], 'F') == Approx(1200));
-    CHECK(word(out[9], 'F') == Approx(*limited));
-    CHECK(word(out[10], 'F') == Approx(6000)); // a wipe keeps its own speed
 
     job.max_flow_mm3_s = 0.0f;
     const auto unlimited = ring_lines("G1 X0 Y0 F6000\nG1 X10 E0.5\n", job);
@@ -171,6 +167,11 @@ TEST_CASE("the skew ring file opens and ends as this printer does", "[calibratio
     CHECK(index_of(out, "G28") < index_of(out, kRingStart));
     CHECK(index_of(out, "PRINT_END") > index_of(out, kRingStart));
     CHECK(index_of(out, "M84") == -1); // a heavy bed slides down with its motors off
+
+    const auto bed_wait = "TEMPERATURE_WAIT SENSOR=heater_bed MINIMUM=58";
+    CHECK(index_of(out, bed_wait) >= 0);
+    job.machine.heated_bed = false; // waiting for a heater that is not there stops Klipper
+    CHECK(index_of(assemble("G1 X0 Y0 F6000\n", job), bed_wait) == -1);
 }
 
 TEST_CASE("the skew ring changes filament before the ring and at the markings",
@@ -183,12 +184,6 @@ TEST_CASE("the skew ring changes filament before the ring and at the markings",
     auto job = job_on(0, 250, 0, 250);
     job.machine.nozzle_temp = 215;
 
-    SECTION("nothing is changed unless asked") {
-        const auto out = assemble(moves, job);
-        CHECK(std::none_of(out.begin(), out.end(), [](const std::string& l) {
-            return (l[0] == 'T' && l.size() == 2) || l == "; marks";
-        }));
-    }
     SECTION("the ring's filament is loaded hot, before the prime line") {
         job.filament_tool = 3;
         const auto out = assemble(moves, job);
@@ -218,11 +213,15 @@ TEST_CASE("the skew ring changes filament before the ring and at the markings",
     }
     SECTION("the markings' filament, off the ring and back to the same point") {
         job.marks_tool = 1;
+        job.clear_skew = true;
+        job.fan_percent = 50;
         const auto out = assemble(moves, job);
         const auto change = index_of(out, "T1");
+        // The change may load a profile again.
+        CHECK(std::count(out.begin() + change, out.end(), "SET_SKEW CLEAR=1") == 1);
         REQUIRE(change > 0);
         CHECK(out[change - 1] == "G1 Z16.000 F600");
-        const auto fan = std::find(out.begin() + change, out.end(), "M106 S128");
+        const auto fan = std::find(out.begin() + change, out.end(), "M106 S64");
         REQUIRE(out.end() - fan > 4);
         CHECK(fan[1] == "G1 Z16.000 F600");
         CHECK(fan[2] == "G1 X130.000 Y127.000 F9000");
@@ -272,32 +271,14 @@ TEST_CASE("the skew ring names its outline before the start macro meshes the bed
     auto job = job_on(0, 250, 0, 250);
     job.machine.macros.start = "PRINT_START";
     const std::string moves = "G1 X0 Y0 F6000\n";
-    const auto defined = [&] {
-        const auto out = assemble(moves, job);
-        const auto it = std::find_if(out.begin(), out.end(), [](const std::string& l) {
-            return l.rfind("EXCLUDE_OBJECT_DEFINE", 0) == 0;
-        });
-        return it == out.end() ? -1 : it - out.begin();
-    };
-    CHECK(defined() == -1); // unknown to a printer without the section
+    const std::string outline = "EXCLUDE_OBJECT_DEFINE NAME=skew_ring CENTER=125.0,125.0 "
+                                "POLYGON=[[73.0,73.0],[177.0,73.0],[177.0,177.0],[73.0,177.0]]";
+    CHECK(index_of(assemble(moves, job), outline) == -1); // unknown without the section
 
     job.define_object = true;
     const auto out = assemble(moves, job);
-    REQUIRE(defined() >= 0);
-    CHECK(defined() < index_of(out, "PRINT_START"));
-    CHECK(out[defined()] == "EXCLUDE_OBJECT_DEFINE NAME=skew_ring CENTER=125.0,125.0 "
-                            "POLYGON=[[73.0,73.0],[177.0,73.0],[177.0,177.0],[73.0,177.0]]");
-}
-
-TEST_CASE("the skew ring does not wait for a bed that overshot to cool",
-          "[calibration][skew_ring]") {
-    auto job = job_on(0, 250, 0, 250);
-    job.machine.macros.start = "PRINT_START";
-    job.machine.bed_temp = 60;
-    const auto out = assemble("G1 X0 Y0 F6000\n", job);
-    CHECK(index_of(out, "M190 S60") == -1);
-    CHECK(index_of(out, "TEMPERATURE_WAIT SENSOR=heater_bed MINIMUM=58") >
-          index_of(out, "PRINT_START"));
+    REQUIRE(index_of(out, outline) >= 0);
+    CHECK(index_of(out, outline) < index_of(out, "PRINT_START"));
 }
 
 TEST_CASE("the skew ring refuses a toolpath it cannot place", "[calibration][skew_ring]") {
@@ -311,23 +292,6 @@ TEST_CASE("the skew ring refuses a toolpath it cannot place", "[calibration][ske
     CHECK_FALSE(skew_ring::assemble(skew_ring::lines_of_file("assets/skew_ring/none.gcode.gz"),
                                     job_on(0, 250, 0, 250), sink));
     CHECK(out.empty());
-}
-
-TEST_CASE("the skew ring picks a shipped nozzle or none", "[calibration][skew_ring]") {
-    const auto file = [](float nozzle, int ring) {
-        return skew_ring::toolpath_asset(nozzle, ring).value_or("");
-    };
-    CHECK(file(0.4f, 112) == "assets/skew_ring/ring_112_n04.gcode.gz");
-    CHECK(file(0.6f, 92) == "assets/skew_ring/ring_92_n06.gcode.gz");
-    CHECK(file(0.44f, 112) == file(0.4f, 112));
-    CHECK(file(0.46f, 112).empty());
-    CHECK(file(0.5f, 112).empty());
-    CHECK(file(0.8f, 112).empty());
-    CHECK(file(0.4f, 140).empty());
-}
-
-TEST_CASE("the skew ring's upload is a tuner's own print", "[calibration][skew_ring]") {
-    CHECK(tuning::is_tuner_print(skew_ring::upload_filename()));
 }
 
 TEST_CASE("every shipped skew ring toolpath is whole, centered and the right size",

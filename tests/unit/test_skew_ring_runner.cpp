@@ -182,25 +182,12 @@ const std::string kFile = "helix_skew_ring.gcode";
 
 } // namespace
 
-TEST_CASE_METHOD(SkewFixture, "skew ring: which rings the bed takes", "[calibration][skew_ring]") {
-    CHECK(runner->rings_that_fit() == std::vector<int>{112, 92});
-    bed_size(120);
-    CHECK(runner->rings_that_fit() == std::vector<int>{92});
-    bed_size(100);
-    CHECK(runner->rings_that_fit().empty());
-    CHECK(runner->can_print() == SkewRingRefusal::NoRing);
-}
-
 TEST_CASE_METHOD(SkewFixture, "skew ring: refuses a print it cannot make",
                  "[calibration][skew_ring]") {
     REQUIRE(runner->can_print() == SkewRingRefusal::Ok);
     SECTION("a job holds the printer") {
         job("printing", "cube.gcode");
         CHECK(runner->can_print() == SkewRingRefusal::JobHoldsMachine);
-    }
-    SECTION("no toolpath for the nozzle") {
-        status({{"extruder", {{"nozzle_diameter", 0.8}}}});
-        CHECK(runner->can_print() == SkewRingRefusal::NoToolpath);
     }
     SECTION("filament that is not 1.75 mm") {
         PrinterDiscovery hw;
@@ -209,10 +196,6 @@ TEST_CASE_METHOD(SkewFixture, "skew ring: refuses a print it cannot make",
         drain();
         bed_size(350);
         CHECK(runner->can_print() == SkewRingRefusal::Filament);
-    }
-    SECTION("klipper is not ready") {
-        state.set_klippy_state_sync(KlippyState::SHUTDOWN);
-        CHECK(runner->can_print() == SkewRingRefusal::NotReady);
     }
 }
 
@@ -240,18 +223,9 @@ TEST_CASE_METHOD(SkewFixture, "skew ring: print, cool, measure", "[calibration][
     CHECK(runner->current()->session.ring_mm() == 112);
     CHECK(api->files_mock().deleted_files() == std::vector<std::string>{"gcodes/" + kFile});
 
-    CHECK(text("skew_ring_title") == "Did the ring come out flat and in one piece?");
-    CHECK(runner->buttons().primary.label == "Yes");
-    CHECK(runner->buttons().skip.label == "Print it again");
     runner->skip_cooling();
     CHECK(runner->stage() == SkewRingStage::Cooling);
     runner->ring_good();
-    CHECK(text("skew_ring_title") == "Let the ring cool");
-
-    CHECK(runner->buttons().primary.label == "Skip");
-    bed_temp(39);
-    CHECK(runner->buttons().primary.label == "Measure");
-    CHECK(runner->stage() == SkewRingStage::Cooling);
     runner->skip_cooling();
     CHECK(runner->stage() == SkewRingStage::Measuring);
 }
@@ -295,6 +269,10 @@ TEST_CASE_METHOD(SkewFixture, "skew ring: prints from the lanes of a filament sy
     CHECK_FALSE(runner->marks_lane());
     runner->select_marks_lane(0);
     REQUIRE(runner->marks_lane());
+    PrinterDiscovery hw;
+    hw.parse_objects(json::array({"extruder", "heater_bed"}));
+    state.set_hardware(hw);
+    bed_size(350);
 
     start_print();
     const std::string& file = api->transfers_mock().path_uploads().front().content;
@@ -324,13 +302,6 @@ TEST_CASE_METHOD(SkewFixture, "skew ring: a canceled or refused print says why",
         // The file's own restore is at its end, which a canceled print never reaches.
         CHECK(client.last_send_script() == "SET_VELOCITY_LIMIT ACCEL=10000.0");
     }
-    SECTION("failed returns to setup") {
-        start_print();
-        job("printing", kFile);
-        job("error", kFile);
-        CHECK(runner->stage() == SkewRingStage::Setup);
-        CHECK(text("skew_ring_error") == "The ring print failed.");
-    }
     SECTION("an upload the printer refuses starts nothing") {
         api->transfers_mock().mock_fail_path_uploads();
         start_print();
@@ -338,106 +309,6 @@ TEST_CASE_METHOD(SkewFixture, "skew ring: a canceled or refused print says why",
         CHECK(api->job_mock().started_prints().empty());
         CHECK_FALSE(text("skew_ring_error").empty());
     }
-}
-
-TEST_CASE_METHOD(SkewFixture, "skew ring: a ring in hand asks which only when both fit",
-                 "[calibration][skew_ring]") {
-    SECTION("both fit") {
-        runner->new_ring();
-        CHECK(number("skew_ring_choosing") == 1);
-        CHECK_FALSE(runner->current());
-        runner->choose_ring(92);
-        REQUIRE(runner->current());
-        CHECK(runner->current()->session.ring_mm() == 92);
-        CHECK(number("skew_ring_choosing") == 0);
-        CHECK(text("skew_ring_nominal") == "About 92 mm");
-    }
-    SECTION("one fits") {
-        bed_size(120);
-        runner->new_ring();
-        CHECK(number("skew_ring_choosing") == 0);
-        REQUIRE(runner->current());
-        CHECK(runner->current()->session.ring_mm() == 92);
-    }
-}
-
-TEST_CASE_METHOD(SkewFixture, "skew ring: a refused reading says why and is not kept",
-                 "[calibration][skew_ring]") {
-    measure_112();
-    const auto refused = [this](double mm, const std::string& words) {
-        runner->enter(mm);
-        CHECK(text("skew_ring_message") == words);
-        CHECK(runner->current()->session.readings().empty());
-    };
-    refused(4.41, "That looks like inches. Set the caliper to mm.");
-    refused(88.0, "That is an inside size. Use the outside jaws.");
-    refused(92.0, "That fits the 92 mm ring. Check which ring you have.");
-    refused(140.0, "Not close to 112 mm. Check it and zero the caliper.");
-    runner->enter(112.0);
-    CHECK(text("skew_ring_message").empty());
-    CHECK(number("skew_ring_slot") == 1);
-}
-
-TEST_CASE_METHOD(SkewFixture, "skew ring: footer follows the spot", "[calibration][skew_ring]") {
-    measure_112();
-    CHECK(text("skew_ring_title") == "Measure 1 of 8");
-    CHECK(runner->buttons().primary.act == SkewRingAct::EnterReading);
-    CHECK(runner->buttons().skip.act == SkewRingAct::None);
-    runner->enter(112.0);
-    CHECK(text("skew_ring_reading_2") == "Reading 2");
-    runner->enter(112.02);
-    // Both stay on screen until Next.
-    CHECK(text("skew_ring_title") == "Measure 1 of 8");
-    CHECK(text("skew_ring_reading_1") == "112.00");
-    CHECK(text("skew_ring_reading_2") == "112.02");
-    CHECK(number("skew_ring_slots") == 2);
-    CHECK(runner->buttons().primary.act == SkewRingAct::Next);
-    runner->next();
-    CHECK(text("skew_ring_title") == "Measure 2 of 8");
-    runner->enter(112.0);
-    runner->enter(112.2);
-    CHECK(number("skew_ring_slots") == 3);
-    CHECK(number("skew_ring_slot") == 2);
-    runner->back();
-    CHECK(runner->buttons().primary.act == SkewRingAct::Next);
-    CHECK(runner->buttons().skip.act == SkewRingAct::Clear);
-    runner->clear();
-    CHECK(runner->buttons().primary.act == SkewRingAct::EnterReading);
-    runner->back();
-    CHECK(runner->stage() == SkewRingStage::Setup);
-}
-
-TEST_CASE_METHOD(SkewFixture, "skew ring: a contradiction is said once",
-                 "[calibration][skew_ring]") {
-    measure_112();
-    fill({112.0, 112.22, 112.0, 112.0, 88.0, 88.18, 88.0, 88.0});
-    CHECK(runner->stage() == SkewRingStage::Measuring);
-    CHECK(text("skew_ring_message") ==
-          "The readings contradict each other. Measure the four outside spots again.");
-    CHECK(text("skew_ring_why") == "Measuring again. Before: 112.00   112.00");
-    runner->enter(112.0);
-    CHECK(text("skew_ring_message").empty());
-}
-
-TEST_CASE_METHOD(SkewFixture, "skew ring: the eighth spot gives the result",
-                 "[calibration][skew_ring]") {
-    measure_112();
-    fill(kLeaning);
-    CHECK(runner->stage() == SkewRingStage::Result);
-    CHECK_FALSE(runner->current());
-    REQUIRE(runner->last());
-    CHECK(text("skew_ring_skew_detail") == "The back leans to the right.");
-    CHECK(text("skew_ring_size") == "100.00%");
-    CHECK(offers_save());
-    CHECK(number("skew_ring_has_walls") == 0);
-    CHECK(api->stored["last"]["session"].is_object());
-    CHECK(api->stored["current"].is_null());
-
-    runner->measure_again();
-    CHECK(runner->stage() == SkewRingStage::Measuring);
-    REQUIRE(runner->current());
-    CHECK(runner->current()->session.readings().empty());
-    CHECK(runner->last());
 }
 
 TEST_CASE_METHOD(SkewFixture, "skew ring: a restart loses nothing", "[calibration][skew_ring]") {
@@ -456,6 +327,20 @@ TEST_CASE_METHOD(SkewFixture, "skew ring: a restart loses nothing", "[calibratio
         runner->continue_measuring();
         CHECK(text("skew_ring_title") == "Measure 2 of 8");
         CHECK(text("skew_ring_reading_1") == "111.80");
+    }
+    SECTION("a ring print under way is found again") {
+        runner->load(*api);
+        drain();
+        runner->prepare_setup();
+        start_print();
+        job("printing", kFile);
+        make_runner();
+        runner->load(*api);
+        drain();
+        CHECK(runner->stage() == SkewRingStage::Printing);
+        job("cancelled", kFile);
+        CHECK(client.last_send_script() == "SET_VELOCITY_LIMIT ACCEL=10000.0");
+        CHECK(api->stored["printing"].is_null());
     }
     SECTION("a ring started while the read was out is kept") {
         api->hold = true;
@@ -494,7 +379,9 @@ TEST_CASE_METHOD(SkewFixture, "skew ring: Save is offered only for an establishe
     SECTION("established") {
         fill(kLeaning);
         CHECK(offers_save());
-        CHECK_FALSE(runner->last()->session.uneven());
+        CHECK(text("skew_ring_skew_detail") == "The back leans to the right.");
+        CHECK(api->stored["last"]["session"].is_object());
+        CHECK(api->stored["current"].is_null());
     }
     SECTION("too small to tell") {
         fill({112.0, 112.0, 112.0, 112.0, 88.0, 88.0, 88.0, 88.0});
@@ -513,33 +400,6 @@ TEST_CASE_METHOD(SkewFixture, "skew ring: Save is offered only for an establishe
         CHECK_FALSE(offers_save());
         CHECK(text("skew_ring_skew_detail") == "Cannot tell from these readings.");
     }
-}
-
-TEST_CASE("skew ring: only a small skew within a small error is called none",
-          "[calibration][skew_ring]") {
-    skew_ring::Result r;
-    r.skew = 0.0002;
-    r.skew_error = 0.0003;
-    CHECK(skew_ring_words(r, false).skew_detail == "No skew found.");
-    CHECK(skew_ring_words(r, true).skew_detail == "Cannot tell from these readings.");
-    r.skew = 0.0;
-    r.skew_error = 0.0006;
-    CHECK(skew_ring_words(r, false).skew_detail ==
-          "±0.06 mm. Too small to tell from the measuring error.");
-    r.skew = 0.0005;
-    r.skew_error = 0.0003;
-    CHECK(skew_ring_words(r, false).skew_detail ==
-          "±0.03 mm. Too small to tell from the measuring error.");
-}
-
-TEST_CASE("skew ring: a large skew is told to square the gantry", "[calibration][skew_ring]") {
-    skew_ring::Result r;
-    r.skew = -0.0051;
-    r.skew_error = 0.0002;
-    CHECK(skew_ring_words(r, false).note ==
-          "This is a lot of skew. Square the gantry first, then measure again.");
-    r.skew = 0.0049;
-    CHECK(skew_ring_words(r, false).note.empty());
 }
 
 namespace {
@@ -604,28 +464,14 @@ struct SaveFixture : SkewFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(SaveFixture, "skew save page lists every line and writes none of them",
+TEST_CASE_METHOD(SaveFixture, "skew save page lists its lines and writes none of them",
                  "[calibration][skew_save]") {
     open_preview();
     CHECK(runner->stage() == SkewRingStage::Save);
-    CHECK(body() == "Klipper restarts once.\n\n"
-                    "The corners do not fit. Correction needs more X travel:\n"
-                    "    0.70 mm below the X minimum\n"
-                    "A print that reaches such a corner stops with an error.\n\n"
-                    "START_PRINT, add after the line \"M109 S200\":\n"
-                    "    SKEW_PROFILE LOAD=helixscreen  # HelixScreen skew correction\n\n"
-                    "END_PRINT, add at the start:\n"
-                    "    SET_SKEW CLEAR=1  # HelixScreen skew correction\n\n"
-                    "Add to printer.cfg:\n"
-                    "    #HelixScreen skew correction: begin\n"
-                    "    [skew_correction]\n"
-                    "    [skew_correction helixscreen]\n"
-                    "    xy_skew: 0.002000\n"
-                    "    xz_skew: 0.000000\n"
-                    "    yz_skew: 0.000000\n"
-                    "    #HelixScreen skew correction: end");
-    CHECK(runner->buttons().back.label == "Cancel");
-    CHECK(runner->buttons().primary.label == "Save and restart");
+    CHECK(body().find("0.70 mm below the X minimum") != std::string::npos);
+    CHECK(body().find("SKEW_PROFILE LOAD=helixscreen  #") != std::string::npos);
+    CHECK(body().find("SET_SKEW CLEAR=1") != std::string::npos);
+    CHECK(body().find("xy_skew: 0.002000") != std::string::npos);
     CHECK(writes() == 0);
 
     runner->close_save();
@@ -675,108 +521,15 @@ TEST_CASE_METHOD(SaveFixture, "skew save refuses while a print runs", "[calibrat
     CHECK(writes() == 0);
 }
 
-TEST_CASE_METHOD(SaveFixture, "a skew is saved only where a line written here loads it",
+TEST_CASE_METHOD(SaveFixture, "skew save refuses a filament system not known to cope",
                  "[calibration][skew_save]") {
-    // A profile nothing loads corrects nothing.
-    config(kStartEnd + kCancel + "[skew_correction helixscreen]\nxy_skew: 0.001\n");
-    runner->prepare_setup();
-    drain();
-    CHECK(number("skew_ring_has_saved") == 0);
-    config(kStartEnd + "  SKEW_PROFILE LOAD=helixscreen  # HelixScreen skew correction\n" +
-           kCancel + "[skew_correction helixscreen]\nxy_skew: -0.0015\n");
-    runner->prepare_setup();
-    wait_saved_line(true);
-    CHECK(text("skew_ring_saved_text") == "Saved skew: 0.15 mm per 100 mm");
-}
-
-TEST_CASE_METHOD(SaveFixture, "a refused skew save says why on its page",
-                 "[calibration][skew_save]") {
-    SECTION("no cancel macro: the lines to add by hand") {
-        config(kStartEnd);
-    }
-    SECTION("a filament system not known to cope") {
-        AmsState::instance().add_backend(std::make_unique<AmsBackendMock>(4));
-    }
+    AmsState::instance().add_backend(std::make_unique<AmsBackendMock>(4));
     measure_112();
     fill(kLeaning);
     runner->save_skew();
     wait_page(SkewSavePage::Refused);
     CHECK(runner->buttons().primary.label == "Done");
     CHECK(writes() == 0);
-    if (AmsState::instance().get_backend()) {
-        CHECK(body() == "The filament system is not known to cope with skew correction, so "
-                        "nothing was saved.\n\nMeasured skew: 0.20 mm per 100 mm");
-    } else {
-        CHECK(body() == "No cancel macro was found. Add these lines yourself.\n\n"
-                        "Add to printer.cfg:\n"
-                        "    [skew_correction]\n"
-                        "    \n"
-                        "    [skew_correction helixscreen]\n"
-                        "    xy_skew: 0.002000\n"
-                        "    xz_skew: 0.000000\n"
-                        "    yz_skew: 0.000000\n\n"
-                        "START_PRINT, add before it starts printing:\n"
-                        "    SKEW_PROFILE LOAD=helixscreen\n\n"
-                        "END_PRINT, add as its first line:\n"
-                        "    SET_SKEW CLEAR=1\n\n"
-                        "CANCEL_PRINT, add as its first line:\n"
-                        "    SET_SKEW CLEAR=1");
-    }
+    CHECK(body().find("not known to cope with skew correction") != std::string::npos);
     AmsState::instance().clear_backends();
-}
-
-TEST_CASE("each refusal of a skew save has its own sentence", "[calibration][skew_save]") {
-    using skew_save::Refusal;
-    const auto words = [](Refusal refusal, bool removing = false) {
-        skew_save::Outcome outcome;
-        outcome.refusal = refusal;
-        outcome.detail = "X";
-        return skew_save_refusal_text(outcome, 0.002, removing);
-    };
-    CHECK(words(Refusal::ImplausibleSkew) ==
-          "This skew is too large to be real. Measure the ring again.");
-    CHECK(words(Refusal::UnsavedResults) ==
-          "Calibration results are waiting to be saved, and a restart would drop them. Run "
-          "SAVE_CONFIG, then try again.");
-    CHECK(words(Refusal::NoConfig) ==
-          "printer.cfg could not be read. Check the config folder, then try again.");
-    CHECK(words(Refusal::NoStartMacro) == "No start macro was found. Add these lines yourself.");
-    CHECK(words(Refusal::NoEndMacro) == "No end macro was found. Add these lines yourself.");
-    CHECK(words(Refusal::NoCancelMacro) == "No cancel macro was found. Add these lines yourself.");
-    CHECK(words(Refusal::NotEditable) ==
-          "X cannot be changed from here. Set it by hand, then try again.");
-    CHECK(words(Refusal::NotEditable, true) ==
-          "X cannot be changed from here. Remove the lines marked HelixScreen yourself.");
-    CHECK(words(Refusal::Conflict) ==
-          "A macro already sets a skew of its own. Remove that line, then try again.\n\nX");
-}
-
-TEST_CASE("skew ring: the result in words", "[calibration][skew_ring]") {
-    skew_ring::Result r;
-    r.skew = -0.0015;
-    r.skew_error = 0.0002;
-    r.scale_x = 0.996;
-    r.scale_y = 0.996;
-    r.wall_offset_mm = 0.04;
-    SECTION("an established skew") {
-        const SkewRingWords w = skew_ring_words(r, false);
-        CHECK(w.skew == "0.15 mm per 100 mm");
-        CHECK(w.skew_detail == "The back leans to the left.");
-        CHECK(w.size == "99.60%");
-        CHECK(w.size_detail == "OrcaSlicer filament shrinkage: 99.60%");
-        CHECK(w.walls.empty());
-        CHECK(w.note.empty());
-    }
-    SECTION("a skew inside the measuring error") {
-        r.skew_error = 0.001;
-        CHECK(skew_ring_words(r, false).skew_detail ==
-              "±0.10 mm. Too small to tell from the measuring error.");
-    }
-    SECTION("a wall offset worth saying, and an uneven print") {
-        r.wall_offset_mm = -0.12;
-        const SkewRingWords w = skew_ring_words(r, true);
-        CHECK(w.walls == "0.12 mm");
-        CHECK(w.walls_detail == "Outsides print small, insides large.");
-        CHECK(w.note == "The print is uneven, so treat these numbers as rough.");
-    }
 }

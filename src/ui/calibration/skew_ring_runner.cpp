@@ -337,6 +337,7 @@ void SkewRingRunner::load(IMoonrakerAPI& api) {
                             }
                             current_ = record_from_json(doc, "current");
                             last_ = record_from_json(doc, "last");
+                            resume_print(doc);
                             spdlog::debug("{} Loaded: current {}, last {}", kLogTag,
                                           current_.has_value(), last_.has_value());
                             publish();
@@ -355,7 +356,11 @@ void SkewRingRunner::store() {
     }
     const json doc = {{"version", kStoreVersion},
                       {"current", record_to_json(current_)},
-                      {"last", record_to_json(last_)}};
+                      {"last", record_to_json(last_)},
+                      {"printing", printing_ ? json{{"ring_mm", printing_ring_},
+                                                    {"material", printing_material_},
+                                                    {"max_accel", printing_max_accel_}}
+                                             : json(nullptr)}};
     api->database_post_item(
         kSkewRingDbNamespace, kSkewRingDbKey, doc,
         lifetime_.bg_cb("SkewRingRunner::stored", [this]() { unsaved_ = false; }),
@@ -489,6 +494,7 @@ tuning::MachineSetup SkewRingRunner::machine_setup() const {
         m.nozzle_temp = temps->nozzle;
         m.bed_temp = temps->bed;
     }
+    m.heated_bed = state_.get_discovery().has_heater_bed();
     m.material = ring_material();
     m.heater = state_.temperature_state().active_extruder_name();
     if (m.heater.empty()) {
@@ -567,7 +573,14 @@ void SkewRingRunner::confirm_print(const char* title, const char* message,
         set_stage(SkewRingStage::Setup);
         return;
     }
-    confirm_calibration_start(title, message, lv_tr("Start"), lifetime_.token(), std::move(on_yes));
+    std::string text = message;
+    if (state_.get_discovery().has_skew_correction() && !save_.saved()) {
+        text += " ";
+        text += lv_tr("The ring turns skew correction off. If yours loads only when Klipper "
+                      "starts, restart Klipper afterward.");
+    }
+    confirm_calibration_start(title, text.c_str(), lv_tr("Start"), lifetime_.token(),
+                              std::move(on_yes));
 }
 
 void SkewRingRunner::print_again() {
@@ -616,6 +629,7 @@ void SkewRingRunner::begin_print() {
         return;
     }
     job.bed = *tuning::print_area_of(state_);
+    job.fan_percent = tuning::fan_percent_for(job.machine.material);
     const int tool = tool_number_for_extruder(job.machine.heater).value_or(0);
     print_routing_.clear();
     if (const auto from = lane()) {
@@ -675,18 +689,22 @@ void SkewRingRunner::begin_print() {
                                 write_print(limited, ring, dir);
                             }
                         }),
-        lifetime_.bg_cb("SkewRingRunner::limits_failed",
-                        [this, job, ring, dir, gen](const MoonrakerError& err) {
-                            if (gen == print_gen_ && stage_ == SkewRingStage::Preparing) {
-                                spdlog::warn("{} No motion limits ({}), so none are put back",
-                                             kLogTag, err.message);
-                                write_print(job, ring, dir);
-                            }
-                        }));
+        lifetime_.bg_cb("SkewRingRunner::limits_failed", [this, gen](const MoonrakerError& err) {
+            // The print sets its own acceleration, so without the
+            // printer's there would be none to put back.
+            if (gen == print_gen_ && stage_ == SkewRingStage::Preparing) {
+                fail_print(err.message);
+            }
+        }));
 }
 
 void SkewRingRunner::write_print(const skew_ring::PrintJob& job, int ring, const std::string& dir) {
-    const std::string source = asset_path(*skew_ring::toolpath_asset(nozzle_mm(), ring));
+    const auto asset = skew_ring::toolpath_asset(nozzle_mm(), ring);
+    if (!asset) {
+        fail_print(lv_tr("Could not write the print file."));
+        return;
+    }
+    const std::string source = asset_path(*asset);
     const std::string out = dir + "/" + skew_ring::upload_filename();
     spdlog::info("{} Writing {} mm ring from {}", kLogTag, ring, source);
     // A megabyte of moves to unpack and place: off the UI thread.
@@ -748,13 +766,19 @@ void SkewRingRunner::start_uploaded_print() {
         fail_print(lv_tr("A print is already running."));
         return;
     }
+    printing_ = true;
+    store();
     // Watched before the start, so the first "printing" report cannot slip past.
+    saw_printing_ = false;
     watch_job();
     auto on_failed = [this, gen = print_gen_](const std::string& message) {
         if (gen != print_gen_ || stage_ != SkewRingStage::Preparing) {
             return;
         }
         print_state_observer_.reset();
+        start_observer_.reset();
+        printing_ = false;
+        store();
         delete_uploaded_file();
         fail_print(message.empty() ? std::string(lv_tr("The printer did not start the print."))
                                    : message);
@@ -764,6 +788,7 @@ void SkewRingRunner::start_uploaded_print() {
     // apply as to any print.
     auto* select_panel = find_print_select_panel();
     if (auto* controller = select_panel ? select_panel->get_print_start_controller() : nullptr) {
+        watch_start(on_failed);
         std::set<int> tools;
         for (const auto& [tool, slot] : print_routing_) {
             tools.insert(tool);
@@ -816,13 +841,50 @@ void SkewRingRunner::delete_uploaded_file() {
 // The job
 
 void SkewRingRunner::watch_job() {
-    saw_printing_ = false;
     // RAW_PRINT_STATE_OK: the run follows the printer's own job for the uploaded file,
     // from the edge Klipper accepts it to the edge it ends, error included.
     print_state_observer_ = observe_print_state(
         state_.print_state().get_print_state_enum_subject(), this,
         [](SkewRingRunner* self, PrintJobState s) { self->on_print_state(s); },
         state_.get_subjects_lifetime());
+}
+
+void SkewRingRunner::watch_start(std::function<void(const std::string&)> on_failed) {
+    start_observer_ = observe<int>(
+        state_.print_state().get_preparing_epoch_subject(), this,
+        [on_failed = std::move(on_failed), armed = false](SkewRingRunner* self, int epoch) mutable {
+            if (epoch != 0) {
+                armed = true;
+            } else if (armed && self->state_.print_state().last_preparing_exit() !=
+                                    PreparingExit::Confirmed) {
+                const auto fail = on_failed; // it drops this observer
+                fail({});
+            }
+        },
+        state_.get_subjects_lifetime());
+}
+
+void SkewRingRunner::resume_print(const json& doc) {
+    const json* job = json_util::find_object(doc, "printing");
+    if (!job || printing_ || stage_ != SkewRingStage::Setup) {
+        return;
+    }
+    const int ring = json_util::safe_int(*job, "ring_mm");
+    if (std::find(skew_ring::kRingSizesMm.begin(), skew_ring::kRingSizesMm.end(), ring) ==
+        skew_ring::kRingSizesMm.end()) {
+        return;
+    }
+    printing_ = true;
+    printing_ring_ = ring;
+    printing_material_ = json_util::safe_string(*job, "material");
+    printing_max_accel_ = json_util::safe_double(*job, "max_accel");
+    // Its file still named by the printer means the print ran, whatever became of it since.
+    const std::string& file = state_.print_state().get_effective_print_filename();
+    saw_printing_ = file.find(skew_ring::upload_filename()) != std::string::npos;
+    if (saw_printing_) {
+        set_stage(SkewRingStage::Printing);
+    }
+    watch_job();
 }
 
 void SkewRingRunner::on_print_state(PrintJobState job) {
@@ -840,9 +902,12 @@ void SkewRingRunner::on_print_state(PrintJobState job) {
     }
     saw_printing_ = false;
     print_state_observer_.reset();
+    start_observer_.reset();
     delete_uploaded_file();
+    printing_ = false;
     if (job != PrintJobState::COMPLETE) {
         put_back_max_accel();
+        store();
         error_text_ = job == PrintJobState::CANCELLED ? lv_tr("The ring print was canceled.")
                                                       : lv_tr("The ring print failed.");
         set_stage(SkewRingStage::Setup);

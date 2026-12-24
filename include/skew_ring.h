@@ -125,12 +125,4 @@ inline constexpr double kMinReadingSdMm = 0.02;
 /// nullopt while a spot has no reading, or its middle one is not plausible.
 [[nodiscard]] std::optional<Result> solve(const Readings& readings);
 
-/// A ring printed as it is and one turned 90 degrees on the bed, each read by its own
-/// markings. Turning flips the printer's skew on the ring, and nothing else's.
-struct TurnedCheck {
-    double printer_skew = 0.0;
-    double other = 0.0; ///< from the caliper or the print, not the printer's axes
-};
-[[nodiscard]] TurnedCheck compare_turned(const Result& normal, const Result& turned);
-
 } // namespace helix::skew_ring

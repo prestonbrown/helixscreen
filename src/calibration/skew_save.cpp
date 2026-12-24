@@ -603,7 +603,7 @@ std::vector<std::string> off_section_lines() {
 /// What @p support's option has to say for @p skew.
 std::string option_value(const ams::SkewSupport& support, double skew, const BedLimits& limits) {
     if (support.kind != ams::SkewSupport::Kind::NeedsMargin)
-        return "True";
+        return "True"; // i18n: do not translate
     // How far correction moves X at the far edge, to the next 0.1 mm.
     return fmt::format("{:.1f}",
                        std::ceil(std::fabs(skew) * limits.axes.y_max * 10.0 - 1e-6) / 10.0);

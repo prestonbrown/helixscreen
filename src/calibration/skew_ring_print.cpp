@@ -115,9 +115,11 @@ class Placer {
         const auto parsed = parse_move(in);
         if (!parsed) {
             if (in.substr(0, 3) == "M10") {
-                fan_.assign(in);
+                fan_ = fan_line(in);
+                out(fan_);
+            } else {
+                out(in);
             }
-            out(in);
             return;
         }
         const Move& m = *parsed;
@@ -193,11 +195,26 @@ class Placer {
     }
 
   private:
+    /// The toolpath's fan speed, held to the material's share of it.
+    [[nodiscard]] std::string fan_line(std::string_view in) const {
+        std::string_view rest = in;
+        if (text_io::consume_literal(rest, "M106 S")) {
+            if (const auto speed = text_io::scan_number<int>(rest)) {
+                return fmt::format("M106 S{}", *speed * job_.fan_percent / 100);
+            }
+        }
+        return std::string(in);
+    }
+
     /// Lift, change, and come back to the same point: the macro may leave the nozzle, the
     /// fan and the speed anywhere.
     void change_for_marks(int tool, const LineSink& out) {
         out(fmt::format("G1 Z{:.3f} F600", z_ + kChangeLiftMm));
         change_filament(machine_, tool, out);
+        // A filament system may load a skew profile again when its change ends.
+        if (job_.clear_skew) {
+            out("SET_SKEW CLEAR=1");
+        }
         set_accel(kAccel, job_, out);
         if (!fan_.empty()) {
             out(fan_);

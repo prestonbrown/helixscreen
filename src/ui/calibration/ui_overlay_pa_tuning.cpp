@@ -487,11 +487,9 @@ helix::pa::TestPrintParams PaTuningOverlay::build_params() const {
     p.nozzle_temp = nozzle_temp_;
     p.bed_temp = bed_temp_;
     p.material = helix::presets::name(selected_preset_);
-    if (const auto mat = filament::find_material(p.material)) {
-        // An enclosure material warps under a full part-cooling fan.
-        p.fan_percent = mat->needs_enclosure() ? 20 : 100;
-    }
+    p.fan_percent = helix::tuning::fan_percent_for(p.material);
     auto& state = get_printer_state();
+    p.heated_bed = state.get_discovery().has_heater_bed();
     p.filament_diameter_mm = state.get_discovery().filament_diameter_mm();
     p.macros = test_print_macros();
     p.skip_prime = start_macro_purges_;
