@@ -1141,10 +1141,10 @@ jobs:
         rc=0
         xcrun altool --validate-app --type ios \
           --file release-ios/*.ipa \
-          --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER" 2>&1 | tee altool.log || rc=$?
+          --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER" 2>&1 | tee app-store-check.log || rc=$?
         [ "$rc" -ne 0 ] || exit 0
         used='The bundle version must be higher than the previously uploaded version'
-        refusals=$(grep -E 'ERROR: \[ContentDelivery' altool.log || true)
+        refusals=$(grep -E 'ERROR: \[ContentDelivery' app-store-check.log || true)
         if [ -n "$refusals" ] && ! grep -qvF "$used" <<<"$refusals"; then
           echo "::notice::Apple refused only the build number, which the last release already used"
           exit 0
