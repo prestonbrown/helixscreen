@@ -109,6 +109,10 @@ class GuidedLoadSession {
     [[nodiscard]] bool manual() const {
         return manual_;
     }
+    /// Whether the dialog's feed and flush buttons must be disabled now: a job that
+    /// holds the printer, or spools on the bed or a firmware activity holding the
+    /// toolhead. A paused job alone does not hold them for the printer's own wizard.
+    [[nodiscard]] bool motion_blocked_now() const;
     /// While Heating: the nozzle's reading and the temperature waited for.
     [[nodiscard]] int heat_current_c() const {
         return heat_current_c_;
@@ -126,6 +130,14 @@ class GuidedLoadSession {
     /// A manual load pushes the extruder it heated; any other active one is a
     /// different nozzle. Always true for the printer's own wizard.
     [[nodiscard]] bool on_heated_extruder() const;
+    /// A print holds the printer for this load: any running job, and a paused one
+    /// too for a manual load, whose heater is the job's. The printer's own wizard
+    /// is allowed on a paused job (print_blocks_filament_op() with no backend).
+    [[nodiscard]] bool job_blocks() const;
+    /// Spools on the bed or a firmware activity that moves the machine.
+    [[nodiscard]] bool motion_held_elsewhere() const;
+    /// Tells the flow whether the print is paused, which picks its ending.
+    void sync_job();
     void on_printer_changed();
     void send(const std::string& script, bool report_outcome);
     void on_command_finished(bool ok);

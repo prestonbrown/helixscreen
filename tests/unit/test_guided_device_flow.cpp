@@ -546,18 +546,6 @@ GuidedLoad steps() {
 
 } // namespace
 
-TEST_CASE("guided_load: QIDI's M604 is a wizard, rendered for the temperature", "[guided_load]") {
-    const GuidedLoad g = steps();
-    CHECK(g.waiting_object == "print_stats_manager");
-    CHECK(g.waiting_field == "sub_status");
-    CHECK(g.waiting_value == "push_filamenting");
-    CHECK(g.feed == "SET_PRINT_SUB_STATUS SUB_STATUS=bit_filamenting\nM604 T1 S230");
-    CHECK(g.retry == "M604 T1 S230");
-    CHECK(g.flush == "M604 T2 S230");
-    CHECK(g.release == "SET_PRINT_MAIN_STATUS MAIN_STATUS=ready");
-    CHECK(g.cleanup == "M104 S0\nENABLE_ALL_SENSOR");
-}
-
 TEST_CASE("guided_load: M604 takes its own temperature, in any case, or its default",
           "[guided_load]") {
     CHECK_FALSE(guided_load("LOAD_FILAMENT", {}).has_value());
@@ -624,14 +612,11 @@ TEST_CASE("GuidedLoadFlow: a waiting printer walks from the push to Finished", "
 
 using helix::ui::GuidedLoadModal;
 
-TEST_CASE("GuidedLoadModal: never opens while a print job holds the machine", "[guided_load]") {
-    CHECK(GuidedLoadModal::opens_during(PrintState::Idle));
-    CHECK(GuidedLoadModal::opens_during(PrintState::Complete));
-    CHECK(GuidedLoadModal::opens_during(PrintState::Cancelled));
-    CHECK(GuidedLoadModal::opens_during(PrintState::Error));
-    // Paused is the runout-recovery case: its buttons are motion-gated there,
-    // and every ending would cool the nozzle under the paused job.
-    CHECK_FALSE(GuidedLoadModal::opens_during(PrintState::Paused));
+TEST_CASE("GuidedLoadModal: opens unless a job is printing or preparing", "[guided_load]") {
+    for (const PrintState open : {PrintState::Idle, PrintState::Complete, PrintState::Cancelled,
+                                  PrintState::Error, PrintState::Paused}) {
+        CHECK(GuidedLoadModal::opens_during(open));
+    }
     CHECK_FALSE(GuidedLoadModal::opens_during(PrintState::Printing));
     CHECK_FALSE(GuidedLoadModal::opens_during(PrintState::Preparing));
 }

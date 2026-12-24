@@ -19,6 +19,7 @@
 #include "moonraker_client_mock.h"
 #include "post_op_cooldown_manager.h"
 #include "printer_discovery.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "printer_temperature_state.h"
 #include "safety_settings_manager.h"
@@ -56,7 +57,8 @@ class HeldExtrusionAPI : public MoonrakerAPI {
                        uint32_t timeout_ms = 0, bool silent = false,
                        SuccessCallback on_queued = nullptr, bool caller_surfaces_errors = true,
                        bool bypass_busy_gate = false) override {
-        if (gcode.find("G1 E") != std::string::npos) {
+        sent.push_back(gcode);
+        if (gcode.find("G1 E") != std::string::npos || gcode.find("M604") != std::string::npos) {
             extrusions.push_back(gcode);
             ok = std::move(on_success);
             fail = std::move(on_error);
@@ -68,6 +70,7 @@ class HeldExtrusionAPI : public MoonrakerAPI {
     }
 
     std::vector<std::string> extrusions;
+    std::vector<std::string> sent; ///< every script, held or not
     SuccessCallback ok;
     ErrorCallback fail;
 };
@@ -261,11 +264,15 @@ TEST_CASE_METHOD(ManualLoadFixture, "manual load: every way out turns the heater
         CHECK(session->stage() == GuidedLoadStage::Cancelled);
         CHECK(count(kHeatOff) == 1);
     }
-    SECTION("the dialog going away (app exit, a dismissal)") {
+    SECTION("a print taking the machine: the heat is left to the job") {
         begin_at_push();
+        set_print_state("printing");
+        CHECK(session->ended());
+        session->extrude();
         session.reset();
         drain();
-        CHECK(count(kHeatOff) == 1);
+        CHECK(api->extrusions.empty());
+        CHECK(count(kHeatOff) == 0);
     }
     SECTION("teardown before the disconnect, then nothing more is sent") {
         begin_at_push();
@@ -338,34 +345,112 @@ TEST_CASE_METHOD(ManualLoadFixture, "manual load: a slot's tool must resolve to 
     helix::ToolState::instance().init_tools(one);
 }
 
-TEST_CASE_METHOD(ManualLoadFixture, "manual load: a print taking the machine ends it, heat left",
+// The printer's own wizard (QIDI M604) on a paused print (#2454): state x step x commands sent.
+TEST_CASE_METHOD(ManualLoadFixture, "guided wizard: state x step x commands sent",
                  "[manual_load]") {
-    begin_at_push();
-    set_print_state("printing");
-    CHECK(session->ended());
-    session->extrude();
-    session.reset();
-    drain();
-    CHECK(api->extrusions.empty());
-    CHECK(count(kHeatOff) == 0);
+    const auto wizard = *helix::filament_macros::guided_load("M604", {{"S", "280"}});
+    const auto open_in = [&](const char* wire) {
+        set_print_state(wire);
+        session = std::make_unique<GuidedLoadSession>(state, wizard, /*waits_for_push=*/true);
+        session->begin();
+        drain();
+        api->sent.clear();
+    };
+    using Sent = std::vector<std::string>;
+
+    SECTION("paused: feed, retry, Done send the load's steps and none of the cleanup") {
+        open_in("paused");
+        CHECK_FALSE(session->motion_blocked_now());
+        session->extrude();
+        answer_extrusion(true);
+        session->extrude();
+        answer_extrusion(true);
+        session->done();
+        answer_extrusion(true);
+        CHECK(api->sent == Sent{wizard.feed, wizard.retry, wizard.flush});
+        CHECK(session->stage() == GuidedLoadStage::Finished);
+        for (const std::string& s : api->sent) {
+            CHECK(s.find("M104") == std::string::npos);
+            CHECK(s.find("ENABLE_ALL_SENSOR") == std::string::npos);
+            CHECK(s.find("SET_PRINT_MAIN_STATUS") == std::string::npos);
+        }
+    }
+    SECTION("paused: Cancel sends nothing; resumed, disconnected or latched, no tap does") {
+        const char* const how = GENERATE("cancel", "resume", "disconnect", "latch");
+        CAPTURE(how);
+        open_in("paused");
+        if (std::string(how) == "resume") {
+            set_print_state("printing");
+        } else if (std::string(how) == "disconnect") {
+            state.set_printer_connection_state(0, "Disconnected");
+        } else if (std::string(how) == "latch") {
+            state.print_state().set_spool_latch(true);
+            CHECK(session->motion_blocked_now());
+        }
+        drain();
+        if (std::string(how) != "cancel") {
+            session->extrude();
+            session->done();
+        }
+        session->cancel();
+        state.print_state().set_spool_latch(false);
+        CHECK(api->sent.empty());
+    }
+    SECTION("paused, then the print is canceled: the idle ending cools the nozzle") {
+        open_in("paused");
+        set_print_state("cancelled");
+        session->cancel();
+        drain();
+        CHECK(api->sent == Sent{wizard.release + "\n" + wizard.cleanup});
+    }
+    SECTION("printing: blocked, and a tap sends nothing") {
+        open_in("printing");
+        CHECK(session->motion_blocked_now());
+        session->extrude();
+        CHECK(api->sent.empty());
+    }
+    SECTION("idle: Done flushes, then cools the nozzle and re-arms the sensors") {
+        open_in("standby");
+        CHECK_FALSE(session->motion_blocked_now());
+        session->extrude();
+        answer_extrusion(true);
+        session->done();
+        CHECK(api->sent.back() == wizard.flush + "\n" + wizard.cleanup);
+    }
 }
 
 TEST_CASE_METHOD(ManualLoadFixture, "load_is_by_hand: no filament system, no load macro, no job",
                  "[manual_load]") {
-    StandardMacros::instance().reset();
-    helix::PrinterDiscovery bare;
-    bare.parse_objects(nlohmann::json{"extruder"});
-    StandardMacros::instance().init(bare);
+    const auto discover = [](nlohmann::json objects) {
+        helix::PrinterDiscovery hw;
+        hw.parse_objects(objects);
+        StandardMacros::instance().reset();
+        StandardMacros::instance().init(hw);
+    };
+    discover({"extruder"});
     CHECK(helix::ui::load_is_by_hand(nullptr, -1, state));
     set_print_state("paused");
     CHECK_FALSE(helix::ui::load_is_by_hand(nullptr, -1, state));
     set_print_state("standby");
-
-    helix::PrinterDiscovery with_macro;
-    with_macro.parse_objects(nlohmann::json{"extruder", "gcode_macro LOAD_FILAMENT"});
-    StandardMacros::instance().reset();
-    StandardMacros::instance().init(with_macro);
+    discover({"extruder", "gcode_macro LOAD_FILAMENT"});
     CHECK_FALSE(helix::ui::load_is_by_hand(nullptr, -1, state));
+
+    // QIDI's M604 starts a wizard: a printing job refuses the load before the macro heats.
+    discover({"extruder", "gcode_macro M604"});
+    for (const char* wire : {"printing", "paused"}) {
+        // execute_filament_load() reads the app's printer state.
+        get_printer_state().update_from_status({{"print_stats", {{"state", wire}}}});
+        drain();
+        api->sent.clear();
+        helix::ui::FilamentOpSurface surface;
+        surface.log_tag = "[Test]";
+        helix::ui::execute_filament_load(nullptr, -1, surface);
+        drain();
+        CHECK(api->sent.size() == (std::string(wire) == "paused" ? 1u : 0u));
+        CHECK(count("SET_HEATER_TEMPERATURE") == 0);
+    }
+    get_printer_state().update_from_status({{"print_stats", {{"state", "standby"}}}});
+    drain();
 }
 
 // When the "pull the filament out" prompt speaks after an unload with no lane to retract into. Two

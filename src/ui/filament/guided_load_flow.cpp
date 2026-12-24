@@ -50,11 +50,12 @@ std::string GuidedLoadFlow::feed() {
 }
 
 std::string GuidedLoadFlow::cleanup_script() const {
+    const std::string& cleanup = job_paused_ ? steps_.paused_cleanup : steps_.cleanup;
     // A printer that waited is still in its load state until released.
     if (waits_for_push_) {
-        return join_script(steps_.release, steps_.cleanup);
+        return join_script(job_paused_ ? steps_.paused_release : steps_.release, cleanup);
     }
-    return steps_.cleanup;
+    return cleanup;
 }
 
 std::string GuidedLoadFlow::filament_detected() {
@@ -81,8 +82,8 @@ std::string GuidedLoadFlow::done() {
         return {};
     }
     // The flush ends the printer's load state itself, so no release follows it.
-    std::string script =
-        waits_for_push_ ? join_script(steps_.flush, steps_.cleanup) : steps_.cleanup;
+    const std::string& cleanup = job_paused_ ? steps_.paused_cleanup : steps_.cleanup;
+    std::string script = waits_for_push_ ? join_script(steps_.flush, cleanup) : cleanup;
     // Nothing to send means nothing to wait for.
     stage_ = script.empty() ? GuidedLoadStage::Finished : GuidedLoadStage::Finishing;
     return script;

@@ -130,6 +130,8 @@ QIDI's own load macro, `M604`, is only the first step of a wizard that QIDI's st
 
 However the dialog ends, with **Done** or **Cancel**, HelixScreen cools the nozzle and turns the filament sensor back on, which the stock macro leaves off. An unload with QIDI's `M603` turns the sensor back on afterward too. On firmware older than 01.01.02.x, which has no push-in step, the dialog opens straight on the question.
 
+**On a paused print** the dialog opens and works the same way, so you can change filament mid-print. Cancel and Done leave the nozzle as it is: the nozzle stays at the load temperature until **Resume** puts back the temperature the print paused at, turns the filament sensors on and purges. While a print is running, **Load** is refused with "A print holds the printer." before anything heats. If the print resumes, is canceled or the printer disconnects while the dialog is open, it follows: a resumed print or a lost connection ends the dialog without touching the nozzle, and a canceled print ends it like an idle printer, cooling the nozzle.
+
 With a QIDI Box, box slots load and unload the way the stock screen does them.
 
 ---

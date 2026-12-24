@@ -2761,11 +2761,17 @@ templates. Today that is QIDI's `M604`. Generic code never sees those pieces: it
 out of the params), sends `guided_load_status_query()`, and reads the reply with
 `guided_load_waits()`. When the macro tier's load succeeds and the macro has a wizard,
 `start_guided_load()` in `src/ui/filament/filament_op_execute.cpp` does exactly that and opens
-`GuidedLoadModal` (`src/ui/filament/ui_guided_load_modal.cpp`). The modal declines to open while a
-job holds the machine (`GuidedLoadModal::opens_during()`, over `job_holds_machine()` in
-`include/print_lifecycle_state.h`): a load is allowed on a paused print for runout recovery,
-but the wizard's Extrude and Done are motion-gated during a job and its cleanup would cool
-the nozzle under the paused print. While a step runs it offers Cancel. For `M604`:
+`GuidedLoadModal` (`src/ui/filament/ui_guided_load_modal.cpp`). The modal declines, with the
+"A print holds the printer." toast, while a job is printing or preparing
+(`GuidedLoadModal::opens_during()`, over `print_blocks_filament_op()` with no backend, the
+macro tier's own gate), and `execute_filament_load()` asks the same question before the first
+macro heats anything. A paused job opens it (#2454): the session re-reads the lifecycle at
+every tap and ending (`GuidedLoadSession::job_blocks()`), so a resume ends it sending nothing,
+a canceled print gets the idle ending, and a disconnect ends it. Extrude and Done bind
+`guided_load_motion_blocked` (`GuidedLoadSession::motion_blocked_now()`) instead of
+`machine_motion_blocked`: a paused job alone does not grey them, while spools on the bed or a
+firmware activity that moves the machine still do. A manual load keeps refusing a paused job,
+because its heater is the job's. While a step runs it offers Cancel. For `M604`:
 
 | The printer reports | The modal opens on | Steps |
 |---|---|---|
@@ -2774,7 +2780,11 @@ the nozzle under the paused print. While a step runs it offers Cancel. For `M604
 
 Every ending sends the cleanup (`M104 S0`, `ENABLE_ALL_SENSOR`): the macro leaves the nozzle
 hot and the filament sensor switched off. A cancel on the waiting generation also releases
-the printer's load state (`SET_PRINT_MAIN_STATUS MAIN_STATUS=ready`). Commands only the
+the printer's load state (`SET_PRINT_MAIN_STATUS MAIN_STATUS=ready`). On a paused job the
+profile's `paused_cleanup` and `paused_release` are empty for `M604`: QIDI's `RESUME_PRINT`
+restores the nozzle temperature PAUSE saved, re-enables the sensors and purges, and the
+job's own status stands, so the endings send nothing and the flush (`M604 T2`) is the whole
+Done. Commands only the
 waiting generation knows are never sent to the other: an unknown command aborts the whole
 script it sits in. `GuidedLoadFlow` (`include/guided_load_flow.h`) makes every decision
 without UI or I/O, so `[guided_load]` tests it directly. `GuidedLoadSession`

@@ -45,7 +45,8 @@
 1   ui_xml/components/bed_mesh_intro_footer.xml
 18  ui_xml/controls_panel.xml
 1   ui_xml/components/quick_action_slot.xml
-2   ui_xml/guided_load_modal.xml
+# Extrude, Extrude more and Done: guided_load_motion_blocked, which leaves a paused job's own wizard open.
+3   ui_xml/guided_load_modal.xml
 1   ui_xml/header_bar.xml
 1   ui_xml/pa_nonlinear_overlay.xml
 # Print the ring; everything after it asks first or only takes readings.

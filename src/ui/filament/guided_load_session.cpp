@@ -223,7 +223,7 @@ void GuidedLoadSession::on_printer_changed() {
     if (ended()) {
         return;
     }
-    if (job_holds_machine(state_.print_state().get_print_lifecycle())) {
+    if (job_blocks()) {
         lose("a print took the machine");
     } else if (!printer_reachable(state_)) {
         lose("the printer went away");
@@ -247,19 +247,41 @@ void GuidedLoadSession::lose(const char* why, const char* toast) {
     }
     (void)flow_.cancel();
     // A preheat a job abandoned is the heater's to settle, not ours to cancel.
-    if (job_holds_machine(state_.print_state().get_print_lifecycle())) {
+    if (job_blocks()) {
         heat_requested_ = false;
     }
     finish();
     changed();
 }
 
+bool GuidedLoadSession::job_blocks() const {
+    const PrintState lifecycle = state_.print_state().get_print_lifecycle();
+    // The printer's own wizard runs on a macro tier with no backend to home: the
+    // question is the router's, and a paused job answers it with "allowed".
+    return manual_ ? job_holds_machine(lifecycle) : print_blocks_filament_op(lifecycle, false);
+}
+
+bool GuidedLoadSession::motion_held_elsewhere() const {
+    auto& ps = state_.print_state();
+    return ps.spool_latch_active() || ps.motion_holding_firmware_activity() != nullptr;
+}
+
+bool GuidedLoadSession::motion_blocked_now() const {
+    return job_blocks() || motion_held_elsewhere();
+}
+
+void GuidedLoadSession::sync_job() {
+    flow_.set_job_paused(state_.print_state().get_print_lifecycle() == PrintState::Paused);
+}
+
 void GuidedLoadSession::extrude() {
+    sync_job();
     send(flow_.extrude(), /*report_outcome=*/true);
     changed();
 }
 
 void GuidedLoadSession::done() {
+    sync_job();
     const std::string script = flow_.done();
     if (flow_.ended()) {
         finish();
@@ -272,12 +294,14 @@ void GuidedLoadSession::cancel() {
     if (ended()) {
         return;
     }
+    sync_job();
     send(flow_.cancel(), /*report_outcome=*/false);
     finish();
     changed();
 }
 
 void GuidedLoadSession::filament_detected() {
+    sync_job();
     send(flow_.filament_detected(), /*report_outcome=*/true);
     changed();
 }
@@ -287,11 +311,24 @@ void GuidedLoadSession::send(const std::string& script, bool report_outcome) {
         return;
     }
     // The extruder and the heater are the job's once one holds the machine.
-    if (job_holds_machine(state_.print_state().get_print_lifecycle())) {
+    if (job_blocks()) {
         spdlog::warn("{} A job holds the machine; not sending: {}", kLogTag, script);
         if (report_outcome) {
             lose("a print took the machine");
         }
+        return;
+    }
+    if (report_outcome && !printer_reachable(state_)) {
+        spdlog::warn("{} The printer is not reachable; not sending: {}", kLogTag, script);
+        lose("the printer went away");
+        return;
+    }
+    // A paused job leaves the motion gate open for this dialog and nothing else:
+    // spools on the bed or a firmware activity still hold the toolhead.
+    if (report_outcome && state_.print_state().get_print_lifecycle() == PrintState::Paused &&
+        motion_held_elsewhere()) {
+        spdlog::warn("{} Motion is held; not sending: {}", kLogTag, script);
+        lose("the machine is held", lv_tr("The printer is not ready."));
         return;
     }
     // G1 E moves the active extruder: never push a nozzle this load did not heat.
@@ -331,6 +368,7 @@ void GuidedLoadSession::send(const std::string& script, bool report_outcome) {
 }
 
 void GuidedLoadSession::on_command_finished(bool ok) {
+    sync_job();
     const std::string follow_up = flow_.command_finished(ok);
     send(follow_up, /*report_outcome=*/false);
     if (flow_.ended()) {

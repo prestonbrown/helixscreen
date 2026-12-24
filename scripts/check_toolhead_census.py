@@ -45,8 +45,16 @@ SOCKET = 'moves_machine="$'
 
 # A guard published from C++ for a control whose risk depends on what a tap would do now, and
 # the only controls that may carry it. Save Z-Offset's machine-wide save restarts Klipper; a
-# per-material save moves nothing.
+# per-material save moves nothing. The guided load's Extrude and Done feed the extruder of the
+# printer's own load wizard, which a paused job may run: the session publishes the guard.
 DERIVED = {
+    'primary_disable_subject="guided_load_motion_blocked"': {
+        ("ui_xml/guided_load_modal.xml", "btn_extrude"),
+        ("ui_xml/guided_load_modal.xml", "btn_done"),
+    },
+    'secondary_disable_subject="guided_load_motion_blocked"': {
+        ("ui_xml/guided_load_modal.xml", "btn_done"),
+    },
     '<bind_state_if_eq subject="z_offset_save_motion_blocked" state="disabled" ref_value="1"/>': {
         ("ui_xml/header_bar.xml", "header_save_z_offset"),
         ("ui_xml/controls_panel.xml", "btn_save_z_offset"),
