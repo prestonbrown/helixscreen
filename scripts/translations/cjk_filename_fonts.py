@@ -162,13 +162,13 @@ def registered_names() -> dict[str, set[str]]:
     return out
 
 
-def _tier_faces(root: Path) -> dict[str, set[str]]:
+def _tier_faces(root: Path, tokens: tuple[str, ...]) -> dict[str, set[str]]:
     text = (root / 'ui_xml' / 'globals.xml').read_text(encoding='utf-8')
     values = dict(re.findall(r'<string\s+name="([a-z_]+)"\s+value="([a-z0-9_]+)"', text))
     out = {}
     for tier in TIERS:
         faces = set()
-        for token in FILENAME_FONT_TOKENS:
+        for token in tokens:
             face = values.get(f'{token}_{tier}')
             if not re.fullmatch(r'noto_sans(?:_light|_bold)?_\d+', face or ''):
                 raise FilenameFontError(
@@ -179,14 +179,16 @@ def _tier_faces(root: Path) -> dict[str, set[str]]:
 
 
 def sizes_by_tier(root: Path = REPO_ROOT,
-                  max_font_tier: int = MAX_FONT_TIER) -> dict[str, list[int]]:
-    """Pixel sizes a filename label can take at each breakpoint tier, at any UI
-    scale, in a build of that font tier."""
+                  max_font_tier: int = MAX_FONT_TIER,
+                  tokens: tuple[str, ...] = FILENAME_FONT_TOKENS) -> dict[str, list[int]]:
+    """Pixel sizes a label in one of @p tokens (the filename labels' by default)
+    can take at each breakpoint tier, at any UI scale, in a build of that font
+    tier."""
     linked = {face: px for face, _bin, px in face_rows(max_font_tier, root)}
     reach = scale_reach()
     registered = registered_names()
     out = {}
-    for tier, faces in _tier_faces(root).items():
+    for tier, faces in _tier_faces(root, tokens).items():
         sizes = set()
         for face in faces:
             if face not in reach:

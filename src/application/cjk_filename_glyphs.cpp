@@ -42,6 +42,7 @@ void on_displayed_filename(std::string_view /*name*/) {
 
 void init_cjk_fonts(const std::string& lang) {
     system::CjkFontManager::instance().on_language_changed(lang);
+    system::CjkFontManager::instance().enable_hangul();
     gcode::set_displayed_filename_hook(&on_displayed_filename);
 }
 

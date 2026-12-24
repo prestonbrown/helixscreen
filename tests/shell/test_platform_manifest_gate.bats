@@ -216,9 +216,10 @@ EOF
 
 make_font_stage() {
     make_stage
-    mkdir -p "$STAGE/assets/fonts/cjk/filename"
+    mkdir -p "$STAGE/assets/fonts/cjk/filename" "$STAGE/assets/fonts/cjk/hangul"
     for px in 10 11 12 14 16 18 20 24 26 28 32 36 40 48 64; do
         echo x > "$STAGE/assets/fonts/cjk/filename/noto_sans_cjk_filename_$px.bin"
+        echo x > "$STAGE/assets/fonts/cjk/hangul/noto_sans_hangul_$px.bin"
     done
 }
 
@@ -230,9 +231,21 @@ make_font_stage() {
     contains "noto_sans_cjk_filename_16.bin" "$output"
 }
 
+@test "prune: keeps the Hangul sizes a panel draws and refuses a missing one" {
+    make_font_stage
+    run python3 "$DERIVE" prune-assets ad5m "$STAGE"
+    [ "$status" -eq 0 ] || fail "prune failed: $output"
+    [ -f "$STAGE/assets/fonts/cjk/hangul/noto_sans_hangul_16.bin" ] || fail "dropped 16px: $output"
+    [ ! -f "$STAGE/assets/fonts/cjk/hangul/noto_sans_hangul_64.bin" ] || fail "kept 64px: $output"
+    rm "$STAGE/assets/fonts/cjk/hangul/noto_sans_hangul_16.bin"
+    run python3 "$DERIVE" prune-assets ad5m "$STAGE"
+    [ "$status" -ne 0 ] || fail "pruned a package that cannot draw 16px Hangul: $output"
+    contains "noto_sans_hangul_16.bin" "$output"
+}
+
 make_ui_font_stage() {
     make_font_stage
-    git ls-files 'assets/fonts/cjk/*.bin' | grep -v '/filename/' | while read -r f; do
+    git ls-files 'assets/fonts/cjk/*.bin' | grep -vE '/(filename|hangul)/' | while read -r f; do
         echo x > "$STAGE/assets/fonts/cjk/$(basename "$f")"
     done
 }

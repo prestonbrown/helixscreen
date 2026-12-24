@@ -10,6 +10,7 @@
 # - Cyrillic (Russian, Ukrainian, etc.)
 # - CJK wizard subset (20 codepoints compiled into .c fonts)
 # - CJK runtime (Chinese, Japanese and Korean translation glyphs as .bin files)
+# - Filename glyphs (hanzi and kana) and Hangul (.bin files, loaded on demand)
 #
 # Source fonts:
 # - assets/fonts/NotoSans-*.ttf (Latin/Cyrillic)
@@ -332,6 +333,10 @@ if [ -n "$RUNTIME_CJKCHARS" ]; then
             -o "$OUTPUT"
     done
     printf '%s\n' "$FILENAME_CJKCHARS" > assets/fonts/cjk/filename/.filename_codepoints.manifest
+
+    echo ""
+    echo "Hangul .bin files:"
+    ./scripts/regen_hangul_fonts.sh
 else
     echo ""
     echo "WARNING: No CJK characters extracted - skipping .bin generation"

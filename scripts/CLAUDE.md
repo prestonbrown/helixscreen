@@ -66,6 +66,7 @@ are in `docs/devel/SCRIPTS_REFERENCE.md`, and the script's own header carries th
 |--------|---------|
 | `regen_mdi_fonts.sh` | Regenerate MDI icon fonts from the list `mdi_icon_codepoints.py` computes. Run after adding icons |
 | `regen_text_fonts.sh` | Regenerate Noto Sans text fonts for LVGL |
+| `regen_hangul_fonts.sh` | Bake only the Hangul `.bin` fonts; byte-identical on a rerun |
 | `regen_images.sh` | Pre-render splash screen images to LVGL binary format |
 | `regen_placeholder_images.sh` | Generate placeholder/fallback images |
 | `regen_printer_images.sh` | Process printer model images for the printer database |
