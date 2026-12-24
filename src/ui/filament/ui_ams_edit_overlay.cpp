@@ -129,12 +129,11 @@ helix::xml::IndexedSubjectPool s_product_labels{"ams_edit_product_label",
                                                 helix::xml::IndexedSubjectPool::Type::String};
 helix::xml::IndexedSubjectPool s_product_details{"ams_edit_product_detail",
                                                  helix::xml::IndexedSubjectPool::Type::String};
-/// The panel's material chips, ams_edit_pick_filter_label_<i>: the quick materials, then
-/// "More" (or the material it has cycled to).
+/// The panel's material chips, ams_edit_pick_filter_label_<i>: the common materials, then
+/// every other one the catalog has, alphabetically.
 helix::xml::IndexedSubjectPool s_filter_labels{"ams_edit_pick_filter_label",
                                                helix::xml::IndexedSubjectPool::Type::String};
 constexpr std::array<const char*, 5> kQuickMaterials{"PLA", "PETG", "ABS", "ASA", "TPU"};
-constexpr int kMoreChip = static_cast<int>(kQuickMaterials.size());
 /// The most recent chips the color row shows.
 // The color row's swatches: ams_edit_overlay.xml's ams_edit_swatch_cap, which
 // its <repeat> builds; this stands in only if the XML has not registered it.
@@ -771,7 +770,6 @@ void AmsEditOverlay::init_subjects() {
         UI_MANAGED_SUBJECT_INT(product_selected_subject_, -1, "ams_edit_product_selected",
                                subjects_);
         UI_MANAGED_SUBJECT_INT(pick_filter_subject_, -1, "ams_edit_pick_filter", subjects_);
-        s_filter_labels.ensure_size(kMoreChip + 1);
         UI_MANAGED_SUBJECT_STRING(pick_no_detail_subject_, pick_no_detail_buf_, "",
                                   "ams_edit_pick_no_detail", subjects_);
         UI_MANAGED_SUBJECT_INT(lane_count_subject_, 0, "ams_edit_lane_count", subjects_);
@@ -2632,11 +2630,6 @@ void AmsEditOverlay::open_brand_panel() {
     pick_search_debounce_.cancel();
     panel_query_.clear();
     panel_material_.clear();
-    panel_more_index_ = -1;
-    for (size_t i = 0; i < kQuickMaterials.size(); ++i) {
-        s_filter_labels.set_string(i, kQuickMaterials[i]);
-    }
-    s_filter_labels.set_string(kMoreChip, lv_tr("More"));
     lv_subject_set_int(&pick_filter_subject_, -1);
     panel_brand_ = -1;
     panel_product_ = -1;
@@ -2683,6 +2676,7 @@ void AmsEditOverlay::open_brand_panel() {
     }
     brand_panel_open_ = true;
     helix::ui::get_ams_edit_filament_panel().open(lv_obj_get_parent(overlay_root_));
+    build_material_chips();
     scroll_brand_panel_to_pick();
 }
 
@@ -2778,43 +2772,62 @@ void AmsEditOverlay::handle_pick_search(const std::string& query) {
     apply_panel_filter();
 }
 
-void AmsEditOverlay::handle_pick_filter(int chip) {
-    if (!brand_panel_open_ || !catalog_ || chip < 0 || chip > kMoreChip) {
+void AmsEditOverlay::build_material_chips() {
+    panel_materials_.clear();
+    const auto allowed = firmware_materials();
+    std::vector<std::string> families =
+        allowed ? catalog_->families_allowing(*allowed) : catalog_->all_families();
+    for (const char* quick : kQuickMaterials) {
+        for (auto it = families.begin(); it != families.end(); ++it) {
+            if (helix::text_io::equals_ignore_case(*it, quick)) {
+                panel_materials_.push_back(std::move(*it));
+                families.erase(it);
+                break;
+            }
+        }
+    }
+    std::sort(families.begin(), families.end(), [](const std::string& a, const std::string& b) {
+        return std::lexicographical_compare(
+            a.begin(), a.end(), b.begin(), b.end(),
+            [](unsigned char x, unsigned char y) { return std::tolower(x) < std::tolower(y); });
+    });
+    for (std::string& family : families) {
+        panel_materials_.push_back(std::move(family));
+    }
+    s_filter_labels.ensure_size(panel_materials_.size());
+    lv_obj_t* screen = overlay_root_ ? lv_obj_get_screen(overlay_root_) : nullptr;
+    lv_obj_t* row = screen ? lv_obj_find_by_name(screen, "material_row") : nullptr;
+    if (!row) {
         return;
     }
-    const int active = lv_subject_get_int(&pick_filter_subject_);
-    int next = chip;
-    if (chip < kMoreChip) {
-        next = active == chip ? -1 : chip;
-        panel_material_ = next < 0 ? std::string() : std::string(kQuickMaterials[chip]);
-    } else {
-        // The materials past the quick row, one per tap, then back to none.
-        std::vector<std::string> more;
-        const auto allowed = firmware_materials();
-        for (const std::string& family :
-             allowed ? catalog_->families_allowing(*allowed) : catalog_->all_families()) {
-            bool quick = false;
-            for (const char* q : kQuickMaterials) {
-                quick = quick || helix::text_io::equals_ignore_case(family, q);
-            }
-            if (!quick) {
-                more.push_back(family);
-            }
-        }
-        panel_more_index_ = active == kMoreChip ? panel_more_index_ + 1 : 0;
-        if (panel_more_index_ >= static_cast<int>(more.size())) {
-            panel_more_index_ = -1;
-            next = -1;
-            panel_material_.clear();
-        } else {
-            panel_material_ = more[static_cast<size_t>(panel_more_index_)];
-        }
+    lv_obj_clean(row);
+    for (size_t i = 0; i < panel_materials_.size(); ++i) {
+        s_filter_labels.set_string(i, panel_materials_[i]);
+        const std::string index = std::to_string(i);
+        const std::string label_subject = "ams_edit_pick_filter_label_" + index;
+        const char* attrs[] = {"index",
+                               index.c_str(),
+                               "label_subject",
+                               label_subject.c_str(),
+                               "selected_subject",
+                               "ams_edit_pick_filter",
+                               "selected_value",
+                               index.c_str(),
+                               "callback",
+                               "ams_edit_pick_filter_cb",
+                               nullptr};
+        lv_xml_create(row, "choice_chip", attrs);
     }
-    if (next != kMoreChip) {
-        panel_more_index_ = -1;
+}
+
+void AmsEditOverlay::handle_pick_filter(int chip) {
+    if (!brand_panel_open_ || !catalog_ || chip < 0 ||
+        chip >= static_cast<int>(panel_materials_.size())) {
+        return;
     }
-    s_filter_labels.set_string(kMoreChip, next == kMoreChip ? panel_material_ : lv_tr("More"));
-    lv_subject_set_int(&pick_filter_subject_, next);
+    const bool lit = lv_subject_get_int(&pick_filter_subject_) == chip;
+    panel_material_ = lit ? std::string() : panel_materials_[static_cast<size_t>(chip)];
+    lv_subject_set_int(&pick_filter_subject_, lit ? -1 : chip);
     apply_panel_filter();
 }
 

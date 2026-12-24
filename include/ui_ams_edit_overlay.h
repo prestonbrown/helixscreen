@@ -705,7 +705,7 @@ class AmsEditOverlay : public OverlayBase {
     std::vector<std::string> panel_brand_order_; ///< every brand, favorites and recents first
     std::string panel_query_;                    ///< the search text
     std::string panel_material_;                 ///< the material filter, empty for none
-    int panel_more_index_ = -1;                  ///< the "More" chip's place in the other materials
+    std::vector<std::string> panel_materials_;   ///< the material chips, in order
     bool panel_other_shown_ = false;             ///< the "Other" row follows the products
     helix::ui::SearchDebounce pick_search_debounce_;
     /// Brands matching the search and material, from panel_brand_order_.
@@ -714,6 +714,8 @@ class AmsEditOverlay : public OverlayBase {
     void apply_panel_filter();
     void handle_pick_search(const std::string& query);
     void handle_pick_filter(int chip);
+    /// One chip per material the catalog has: the common ones first, the rest alphabetical.
+    void build_material_chips();
     static constexpr size_t kMaxLaneChips = 64;
     helix::Subject lane_count_subject_{};    ///< chips in the strip ("ams_edit_lane_count")
     helix::Subject lane_selected_subject_{}; ///< the lit chip ("ams_edit_lane_selected")

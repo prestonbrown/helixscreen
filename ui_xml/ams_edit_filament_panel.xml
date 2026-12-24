@@ -24,16 +24,10 @@
     <overlay_panel-overlay_content style_pad_left="#space_md"
                                    style_pad_right="#space_md" style_pad_top="#space_xs" style_pad_bottom="#space_sm"
                                    flex_flow="column" style_pad_gap="#space_xs" scrollable="false">
+      <!-- One chip per material, built from C++ (build_material_chips): scrolls sideways. -->
       <lv_obj name="material_row"
-              width="100%" height="content" flex_flow="row" style_pad_all="0" style_pad_gap="#space_xs"
-              scrollable="false">
-        <repeat count="6">
-          <choice_chip width="1"
-                       grow="1" min_width="0" pad_hor="#space_xs" index="${i}"
-                       label_subject="ams_edit_pick_filter_label_${i}" selected_subject="ams_edit_pick_filter"
-                       selected_value="${i}" callback="ams_edit_pick_filter_cb"/>
-        </repeat>
-      </lv_obj>
+              width="100%" height="content" flex_flow="row" style_pad_all="0" style_pad_gap="#space_xs" scroll_dir="hor"
+              scrollbar_mode="off"/>
       <lv_obj name="brand_columns"
               width="100%" flex_grow="1" flex_flow="row" style_pad_all="0" style_pad_gap="#space_sm" scrollable="false">
         <lv_obj name="brand_column"
