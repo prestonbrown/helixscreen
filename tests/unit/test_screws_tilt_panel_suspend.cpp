@@ -90,6 +90,13 @@ TEST_CASE_METHOD(LVGLTestFixture,
     panel.on_activate();
     CHECK(plate_off() == 1);
 
+    // Its sequence homes by itself, so the panel sends no homing of its own first.
+    client.clear_gcode_script_history();
+    panel.handle_start_clicked();
+    helix::ui::UpdateQueue::instance().drain();
+    REQUIRE_FALSE(client.gcode_script_history().empty());
+    CHECK(client.gcode_script_history().front().rfind("AUTO_SCREWS_TILT_ADJUST_ENTRY", 0) == 0);
+
     panel.on_deactivate(DeactivateReason::NavigateAway);
     helix::ui::UpdateQueue::instance().drain();
 }
