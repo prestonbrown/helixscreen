@@ -307,7 +307,7 @@ class AmsPanel : public PanelBase {
     /// When setting the path up capped the drawn unit's spools (@p capped), lays the slots out
     /// again at that size, once the caller's callback has returned.
     void relayout_if_capped(bool capped);
-    /// (Re)wire per-slot LIVE path observers for the current slot count (Task 1).
+    /// (Re)wire per-slot LIVE path observers for the current slot count.
     void setup_slot_path_observers(int slot_count);
     void setup_bypass_spool();
     void update_bypass_spool_position();
@@ -336,9 +336,6 @@ class AmsPanel : public PanelBase {
     /// its path is laid out again by resize_slots(@p count).
     void lay_out_slots(int slot_count, int count);
 
-    // Slot Count Observer
-    // on_slot_count_changed migrated to lambda observer factory
-
     // UI Update Handlers
 
     void update_slot_colors();
@@ -348,8 +345,7 @@ class AmsPanel : public PanelBase {
 
     static void on_slot_clicked(lv_event_t* e);
 
-    // Observer Callbacks
-    // All observer callbacks migrated to lambda observer factory in init_subjects()
+    // Observer callbacks are lambdas from the observer factory, in init_subjects()
 
     // Path Canvas Callbacks
 

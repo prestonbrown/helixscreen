@@ -51,9 +51,6 @@
  */
 class StaticSubjectRegistry {
   public:
-    /**
-     * @brief Get the singleton instance
-     */
     static StaticSubjectRegistry& instance();
 
     /**

@@ -41,9 +41,6 @@ typedef struct _lv_obj_t lv_obj_t;
  */
 class StaticPanelRegistry {
   public:
-    /**
-     * @brief Get the singleton instance
-     */
     static StaticPanelRegistry& instance();
 
     /**

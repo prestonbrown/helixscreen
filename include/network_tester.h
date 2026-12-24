@@ -87,9 +87,6 @@ class NetworkTester {
     static TestResult run_sequence(const Probes& probes, const Callback& on_state,
                                    const std::atomic<bool>& cancelled);
 
-    /**
-     * @brief Constructor
-     */
     NetworkTester();
 
     /**
