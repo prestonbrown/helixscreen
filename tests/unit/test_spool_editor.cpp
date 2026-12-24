@@ -111,6 +111,7 @@ SpoolEditor at(Start start) {
     }
     if (start >= Start::EditingAsked && start <= Start::Saving) {
         editor.form.detail_working.comment = "dry it";
+        editor.form.lane_working.backup = 3;
         then(start == Start::EditingAsked          ? K::Save
              : start == Start::EditingDiscard      ? K::Back
              : start == Start::EditingStripDiscard ? K::LaneStrip
@@ -129,6 +130,7 @@ TEST_CASE("each event lands where the table says", "[ams_edit_overlay][editor_st
         SubScreen sub;
         std::optional<FX> first;
         bool other_backend = false;
+        bool busy = false;
     };
     const SubScreen none = SubScreen::None;
     const std::optional<FX> nothing;
@@ -160,6 +162,9 @@ TEST_CASE("each event lands where the table says", "[ams_edit_overlay][editor_st
         {Start::Editing, K::LaneStrip, S::Editing, none, FX::Ask},
         {Start::EditingStripDiscard, K::Confirm, S::Showing, none, FX::SwitchHolder},
         {Start::Showing, K::LaneStrip, S::Showing, none, FX::SwitchHolder},
+        {Start::Editing, K::LaneStrip, S::Editing, none, FX::Toast, false, true},
+        {Start::Showing, K::Fix, S::Saving, none, FX::Submit},
+        {Start::Editing, K::Fix, S::Editing, none, nothing},
         {Start::Editing, K::Left, S::Editing, none, FX::Toast},
         {Start::Editing, K::Read, S::Editing, none, FX::Toast, true},
         {Start::Showing, K::Read, S::Showing, none, FX::Close, true},
@@ -180,6 +185,7 @@ TEST_CASE("each event lands where the table says", "[ams_edit_overlay][editor_st
         e.tracked = true;
         e.read = row.start == Start::SavingRemove ? kEmpty : kHeld;
         e.generation = row.other_backend ? 1 : 0;
+        e.busy = row.busy;
         const auto effects = step(editor, e);
         CHECK(screen(editor) == row.screen);
         CHECK(editor.state.sub == row.sub);
@@ -205,6 +211,8 @@ TEST_CASE("a printer read under each state", "[ams_edit_overlay][editor_state]")
         {Start::Editing, Read::Weight, S::Editing, true, 500},
         {Start::Editing, Read::Pulled, S::Editing, true, 800},
         {Start::Editing, Read::Other, S::Showing, false, 300},
+        {Start::EditingAsked, Read::Other, S::Showing, false, 300},
+        {Start::EditingStripDiscard, Read::Other, S::Showing, false, 300},
         {Start::Editing, Read::Record, S::Editing, true, 800},
         {Start::EditingNew, Read::Other, S::Editing, true, 1000},
         {Start::Saving, Read::Pulled, S::Saving, true, 800},
@@ -234,5 +242,7 @@ TEST_CASE("a printer read under each state", "[ams_edit_overlay][editor_state]")
         CHECK((editor.state.is_new || editor.form.detail_working.comment == "dry it") ==
               row.draft_kept);
         CHECK(editor.form.working.remaining_weight_g == row.weight_shown);
+        CHECK((screen(editor) == S::Editing ||
+               (editor.state.question == EditorQuestion::None && !editor.state.discard_switch_to)));
     }
 }

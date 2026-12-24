@@ -55,10 +55,16 @@ void begin_saving(EditorState& state, SaveKind kind) {
     state.error.clear();
 }
 
-/// The draft dropped: the editor shows the holder as it reads.
+/// The draft dropped: the editor shows the holder as it reads, and no question about the draft
+/// stays open. Remove asks about the holder: its answer is checked against the holder then.
 void drop_draft(SpoolEditor& editor) {
     editor.state.is_new = false;
+    if (editor.state.question != EditorQuestion::Remove) {
+        editor.state.question = EditorQuestion::None;
+    }
+    editor.state.discard_switch_to.reset();
     reset_draft(editor.form, editor.form.lane_baseline);
+    editor.form.lane_working = editor.form.lane_original;
 }
 
 std::vector<Effect> fetch_if_linked(const SpoolForm& form) {
@@ -69,9 +75,6 @@ std::vector<Effect> fetch_if_linked(const SpoolForm& form) {
 }
 
 std::vector<Effect> open(SpoolEditor& editor, const EditorEvent& event) {
-    if (event.busy) {
-        return {toast(Effect::ToastKind::StillSaving)};
-    }
     editor.state = EditorState{};
     editor.state.generation = event.generation;
     reset_draft(editor.form, event.read);
@@ -210,8 +213,9 @@ std::vector<Effect> confirm(SpoolEditor& editor) {
     EditorState& state = editor.state;
     const EditorQuestion question = std::exchange(state.question, EditorQuestion::None);
     if (question == EditorQuestion::Discard) {
+        const std::optional<int> to = state.discard_switch_to;
         drop_draft(editor);
-        if (const std::optional<int> to = std::exchange(state.discard_switch_to, std::nullopt)) {
+        if (to) {
             return {switch_holder(*to)};
         }
         return {effect(Effect::Kind::Close)};
@@ -319,6 +323,10 @@ std::vector<EditorEffect> step(SpoolEditor& editor, const EditorEvent& event) {
         state.error = event.reason;
         return {};
     }
+    if (event.kind == Kind::LaneStrip && event.busy) {
+        // Nothing is asked, and no draft dropped, for a holder that cannot open yet.
+        return {toast(Effect::ToastKind::StillSaving)};
+    }
     const EditorScreen now = screen(editor);
     if (now == EditorScreen::Saving) {
         switch (event.kind) {
@@ -392,7 +400,8 @@ std::vector<EditorEffect> step(SpoolEditor& editor, const EditorEvent& event) {
         begin_saving(state, SaveKind::Pick);
         return {submit(event.tracked ? SpoolOp::Take : SpoolOp::Untracked)};
     case Kind::Fix:
-        if (state.sub != SubScreen::None) {
+        // A one-tap fix of the spool as it is stored; a draft would ride along unsaved.
+        if (state.sub != SubScreen::None || now != EditorScreen::Showing) {
             return {};
         }
         begin_saving(state, SaveKind::Fix);

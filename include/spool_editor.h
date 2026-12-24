@@ -97,7 +97,7 @@ struct EditorEvent {
     Kind kind = Kind::Back;
     SlotInfo read;
     Entry entry = Entry::Holder;
-    bool busy = false; ///< Open: a save for this holder is still running
+    bool busy = false; ///< LaneStrip: a save for the holder chosen is still running
     SubScreen page = SubScreen::None;
     SlotInfo last;
     SpoolOp op = SpoolOp::Untracked;
