@@ -249,6 +249,50 @@ TEST_CASE_METHOD(ClogConfigFixture, "Clog config: the mode command goes out once
     }
 }
 
+TEST_CASE_METHOD(ClogConfigFixture,
+                 "Clog config: a second tap before the first answer is sent, and a late error "
+                 "leaves the newer choice standing",
+                 "[clog_config][ui_interaction]") {
+    open();
+    lv_subject_t* mode = lv_xml_get_subject(nullptr, "clog_cfg_mode");
+    REQUIRE(mode != nullptr);
+
+    SECTION("Manual, then Auto, with nothing answered in between: both go out") {
+        lv_obj_send_event(named("btn_mode_manual"), LV_EVENT_CLICKED, nullptr);
+        lv_obj_send_event(named("btn_mode_auto"), LV_EVENT_CLICKED, nullptr);
+        pump();
+        const auto sent = mode_commands();
+        REQUIRE(sent.size() == 2);
+        CHECK(sent[0] == "CLOG_MODE 1");
+        CHECK(sent[1] == "CLOG_MODE 2");
+    }
+    SECTION("a length send failing late does not put back a length moved after it") {
+        click("btn_mode_manual");
+        client.force_next_gcode_error_after_send(MoonrakerErrorType::CONNECTION_LOST, "dropped",
+                                                 "CLOG_MODE 1 14");
+        // The newer send is still waiting for its answer when the older one fails.
+        client.force_next_gcode_dropped_response("CLOG_MODE 1 16");
+        lv_obj_t* s = slider_in(named("clog_det_length_row"));
+        REQUIRE(s != nullptr);
+        for (int pos : {14, 16}) {
+            lv_slider_set_value(s, pos, LV_ANIM_OFF);
+            lv_obj_send_event(s, LV_EVENT_VALUE_CHANGED, nullptr);
+            lv_obj_send_event(s, LV_EVENT_RELEASED, nullptr);
+        }
+        pump();
+        const auto sent = mode_commands();
+        REQUIRE(sent.size() == 3);
+        CHECK(sent[2] == "CLOG_MODE 1 16");
+        CHECK(lv_slider_get_value(s) == 16);
+    }
+    SECTION("the newest send failing puts the panel back on what the printer confirmed") {
+        client.force_next_gcode_error_after_send(MoonrakerErrorType::CONNECTION_LOST, "dropped",
+                                                 "CLOG_MODE 1");
+        click("btn_mode_manual");
+        CHECK(lv_subject_get_int(mode) == 2);
+    }
+}
+
 // Backend gating for the clog detection panel (#1155).
 //
 // MMU_TEST_CONFIG is a Happy Hare command, so a command goes out only for a backend that names

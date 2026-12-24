@@ -100,9 +100,15 @@ class ClogDetectionOverlay : public OverlayBase {
     int detection_mode_ = 2;     ///< 0=off, 1=manual, 2=auto
     int danger_threshold_ = 0;   ///< 0=use computed default
     float detection_length_ = 0; ///< mm
-    /// What the printer holds: as loaded, then as last sent.
-    int sent_detection_mode_ = 2;
-    float sent_detection_length_ = 0;
+    /// What was last asked of the printer (the comparison for the next send), and what it
+    /// last accepted (where a failed send puts the panel back). Each send has a number;
+    /// before_show() raises it so an answer from an earlier open changes nothing.
+    int requested_detection_mode_ = 2;
+    float requested_detection_length_ = 0;
+    int confirmed_detection_mode_ = 2;
+    float confirmed_detection_length_ = 0;
+    uint32_t send_seq_ = 0;
+    uint32_t confirmed_seq_ = 0;
 
     SubjectManager subjects_;
     helix::Subject source_subject_{};          ///< int: the source picked

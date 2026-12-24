@@ -140,13 +140,14 @@ void ClogDetectionOverlay::before_show() {
             }
         }
     }
-    sent_detection_mode_ = detection_mode_;
+    confirmed_seq_ = ++send_seq_;
+    requested_detection_mode_ = confirmed_detection_mode_ = detection_mode_;
 
     if (detection_length_ < static_cast<float>(kMinDetectionLengthMm)) {
         detection_length_ = 10.0f;
     }
     detection_length_ = std::min(detection_length_, static_cast<float>(kMaxDetectionLengthMm));
-    sent_detection_length_ = detection_length_;
+    requested_detection_length_ = confirmed_detection_length_ = detection_length_;
 
     // A source the backend lacks hides its button, and a saved one it lacks reads as Auto.
     lv_subject_set_int(&src_encoder_available_, has_encoder ? 1 : 0);
@@ -221,8 +222,8 @@ void ClogDetectionOverlay::commit_threshold() {
 
 void ClogDetectionOverlay::send_detection_mode() {
     auto* backend = AmsState::instance().get_backend();
-    const auto cmd = detection_save_gcode(backend, detection_mode_, sent_detection_mode_,
-                                          detection_length_, sent_detection_length_);
+    const auto cmd = detection_save_gcode(backend, detection_mode_, requested_detection_mode_,
+                                          detection_length_, requested_detection_length_);
     if (!cmd) {
         return;
     }
@@ -233,26 +234,38 @@ void ClogDetectionOverlay::send_detection_mode() {
     }
     const int mode = detection_mode_;
     const float length = detection_length_;
-    // What the printer has changes only when it accepts the command; one that fails puts
-    // the panel back on what the printer still has.
+    // The comparison runs against what was last asked for, so a second tap before the first
+    // answer still sends. The panel goes back to what the printer confirmed only when the
+    // failing send is the newest one.
+    if (mode == 1 && std::abs(length - requested_detection_length_) >= 0.5f) {
+        requested_detection_length_ = length;
+    }
+    requested_detection_mode_ = mode;
+    const uint32_t seq = ++send_seq_;
+    const float sent_length = requested_detection_length_;
     api->execute_gcode(
         *cmd,
-        [this, tok = object_lifetime_.token(), mode, length]() {
+        [this, tok = object_lifetime_.token(), mode, sent_length, seq]() {
             spdlog::info("[ClogConfig] Detection mode set to {}", mode);
-            tok.defer("ClogDetectionOverlay::sent", [this, mode, length]() {
-                if (mode == 1 && std::abs(length - sent_detection_length_) >= 0.5f) {
-                    sent_detection_length_ = length;
+            tok.defer("ClogDetectionOverlay::confirmed", [this, mode, sent_length, seq]() {
+                if (seq < confirmed_seq_) {
+                    return;
                 }
-                sent_detection_mode_ = mode;
+                confirmed_seq_ = seq;
+                confirmed_detection_mode_ = mode;
+                confirmed_detection_length_ = sent_length;
             });
         },
         // The report itself stays with GcodeErrorRouter's `!!` broadcast
         // (include/rpc_error_policy.h); this puts the controls back.
-        [this, tok = object_lifetime_.token()](const MoonrakerError& err) {
+        [this, tok = object_lifetime_.token(), seq](const MoonrakerError& err) {
             spdlog::error("[ClogConfig] Detection mode gcode failed: {}", err.message);
-            tok.defer("ClogDetectionOverlay::revert", [this]() {
-                detection_mode_ = sent_detection_mode_;
-                detection_length_ = sent_detection_length_;
+            tok.defer("ClogDetectionOverlay::revert", [this, seq]() {
+                if (seq != send_seq_) {
+                    return;
+                }
+                requested_detection_mode_ = detection_mode_ = confirmed_detection_mode_;
+                requested_detection_length_ = detection_length_ = confirmed_detection_length_;
                 lv_subject_set_int(&mode_subject_, detection_mode_);
                 lv_subject_set_int(&length_disabled_subject_, detection_mode_ == 1 ? 0 : 1);
                 sync_det_length_text();
