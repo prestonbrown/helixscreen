@@ -412,8 +412,6 @@ class PrintStatusPanel : public OverlayBase {
     helix::Subject camera_switch_shown_subject_{};
     helix::Subject camera_name_subject_{};
     std::array<char, 64> camera_name_buf_{};
-    /// The webcam the card was switched to; "" = the automatic pick.
-    std::string camera_source_;
 
     // 1 once the user taps the print end overlay to dismiss it. Reset to 0
     // on new-print transitions so the next outcome's overlay appears normally.
@@ -590,7 +588,10 @@ class PrintStatusPanel : public OverlayBase {
     void stop_preview_camera();
     void handle_camera_toggle();
     void handle_camera_switch(lv_obj_t* button);
-    /// Show camera @p name on the card.
+    /// Open the fullscreen view on the card's camera. A switch made there is
+    /// the card's too.
+    void open_camera_fullscreen();
+    /// Show camera @p name on the card, and remember it for this printer.
     void show_camera(const std::string& name);
     /// Name the shown camera and offer the switch button when there is another.
     void update_camera_switch();

@@ -57,13 +57,13 @@
                      thumbnail_hidden="gcode_viewer_mode gt 0 or exclude_map_active eq 1 or print_has_thumbnail eq 0"
                      hint_hidden_when="gcode_viewer_mode ne 1 or preparing_visible eq 1 or print_preview_drawn_2d eq 1"/>
       <!-- Live camera in place of the preview, cover-fit and clipped to the
-           band. It takes taps so they do nothing rather than reach the paused
-           viewer underneath. -->
+           band. A tap opens it fullscreen. -->
       <lv_obj name="preview_camera"
               width="100%" height="100%" align="center" style_pad_all="0" style_bg_color="#card_bg" style_bg_opa="255"
               style_border_width="0" style_radius="0" style_clip_corner="true" clickable="true" scrollable="false"
               hidden="true">
         <bind_flag_if_eq subject="print_status_camera_showing" flag="hidden" ref_value="0"/>
+        <event_cb trigger="clicked" callback="on_print_status_camera_tap"/>
         <lv_image name="preview_camera_image"
                   width="100%" height="100%" align="center" inner_align="cover" clickable="false" event_bubble="true"/>
         <lv_obj name="preview_camera_connecting"

@@ -40,6 +40,12 @@ void save(const std::string& name, const CameraViewSetting& setting);
 /// What a view of @p cam draws: setting_for(), each flip XORed with Moonraker's.
 [[nodiscard]] CameraViewSetting view_of(const WebcamInfo& cam, const std::string& printer_id = {});
 
+/// The camera the print screen was last switched to on the active printer, or
+/// "" for the automatic pick. A camera that is gone stays remembered: the view
+/// falls back meanwhile.
+[[nodiscard]] std::string print_screen_camera();
+void set_print_screen_camera(const std::string& name);
+
 /// Move rotation and flips held by Camera tiles' configs to their cameras, once
 /// @p cams, the printer's webcam list, is known. A tile naming a camera moves to
 /// that name; an Automatic tile to the automatic pick, and keeps its values

@@ -19,6 +19,8 @@ namespace {
 /// Under the printer's section: an object keyed by webcam name.
 constexpr const char* kViewsKey = "camera_views";
 
+constexpr const char* kPrintScreenKey = "print_status_camera";
+
 std::string views_path(const std::string& printer_id) {
     const Config* cfg = Config::get_instance();
     return (printer_id.empty() ? cfg->df() : "/printers/" + printer_id + "/") + kViewsKey;
@@ -73,6 +75,17 @@ CameraViewSetting view_of(const WebcamInfo& cam, const std::string& printer_id) 
     s.flip_h = cam.flip_horizontal != s.flip_h;
     s.flip_v = cam.flip_vertical != s.flip_v;
     return s;
+}
+
+std::string print_screen_camera() {
+    const Config* cfg = Config::get_instance();
+    return cfg->get<std::string>(cfg->df() + kPrintScreenKey, std::string());
+}
+
+void set_print_screen_camera(const std::string& name) {
+    Config* cfg = Config::get_instance();
+    cfg->set<std::string>(cfg->df() + kPrintScreenKey, name);
+    cfg->save();
 }
 
 void adopt_tile_settings(const std::vector<WebcamInfo>& cams) {

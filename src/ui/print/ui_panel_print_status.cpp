@@ -30,6 +30,8 @@
 #include "app_constants.h"
 #include "app_globals.h"
 #include "bed_dimensions.h"
+#include "camera_fullscreen.h"
+#include "camera_view_settings.h"
 #include "config.h"
 #include "core/file_io.h"
 #include "core/gcode_filename.h"
@@ -99,15 +101,6 @@ namespace tio = helix::text_io;
 #include <set>
 #include <vector>
 
-#if HELIX_HAS_CAMERA
-// Defined in src/ui/panel_widgets/camera_widget.cpp; that directory is not on
-// this file's include path, so forward-declare rather than including the
-// header (same pattern as ui_settings_hardware.cpp).
-namespace helix {
-bool open_standalone_camera_fullscreen(lv_obj_t* parent_screen);
-}
-#endif
-
 // Take the panel's LV_EVENT_DELETE hook, and the viewer-leaves observer installed
 // beside it, off the tree @p root names and clear the tracking pointer. Both carry
 // the panel's `this`, and the tree can outlive the panel. The lv_is_initialized()
@@ -174,19 +167,6 @@ static void log_tree_created(PrintState state, size_t available_mb) {
                     "tree #{} has no recorded destruction",
                     s_tree_number, print_state_name(state), available_mb, s_tree_number - 1);
     }
-}
-
-// No-ops when no webcam is configured or a fullscreen view is already open;
-// reuses an attached home CameraWidget's stream when one exists
-// (single-MJPEG-client safe).
-// Returns whether a fullscreen view opened.
-static bool open_print_status_camera() {
-#if HELIX_HAS_CAMERA
-    return helix::open_standalone_camera_fullscreen(lv_screen_active());
-#else
-    spdlog::debug("[PrintStatusPanel] Camera support disabled in this build");
-    return false;
-#endif
 }
 
 using helix::ui::find_required;
@@ -910,6 +890,8 @@ void PrintStatusPanel::init_subjects() {
          [](lv_event_t*) { get_global_print_status_panel().handle_view_toggle(); }},
         {"on_print_status_camera_toggle",
          [](lv_event_t*) { get_global_print_status_panel().handle_camera_toggle(); }},
+        {"on_print_status_camera_tap",
+         [](lv_event_t*) { get_global_print_status_panel().open_camera_fullscreen(); }},
         {"on_print_status_camera_switch",
          [](lv_event_t* e) {
              get_global_print_status_panel().handle_camera_switch(
@@ -1805,7 +1787,8 @@ void PrintStatusPanel::update_preview_camera() {
     }
     if (showing && is_active_ && !display_asleep_) {
 #if HELIX_HAS_CAMERA
-        if (camera_view_.has_stream() && camera_view_.feed_changed(camera_source_)) {
+        if (camera_view_.has_stream() &&
+            camera_view_.feed_changed(helix::camera_views::print_screen_camera())) {
             stop_preview_camera();
         }
 #endif
@@ -1822,7 +1805,7 @@ void PrintStatusPanel::start_preview_camera() {
         return;
     }
     const bool started = camera_view_.start(
-        camera_source_, {preview_camera_image_},
+        helix::camera_views::print_screen_camera(), {preview_camera_image_},
         [this](lv_draw_buf_t* frame) {
             if (!preview_camera_image_) {
                 return;
@@ -1879,10 +1862,18 @@ void PrintStatusPanel::handle_camera_switch(lv_obj_t* button) {
 }
 
 void PrintStatusPanel::show_camera(const std::string& name) {
-    camera_source_ = name;
+    helix::camera_views::set_print_screen_camera(name);
     // The old picture goes with its stream; "Connecting Camera..." stands in.
     stop_preview_camera();
     update_preview_camera();
+}
+
+void PrintStatusPanel::open_camera_fullscreen() {
+#if HELIX_HAS_CAMERA
+    // The view joins the card's stream before the card leaves it.
+    helix::CameraFullscreen::open(helix::camera_views::print_screen_camera(),
+                                  [this](const std::string& name) { show_camera(name); });
+#endif
 }
 
 void PrintStatusPanel::handle_camera_toggle() {
@@ -2366,13 +2357,7 @@ void PrintStatusPanel::handle_more_clicked(lv_obj_t* anchor) {
 void PrintStatusPanel::handle_more_action(int action) {
     switch (action) {
     case helix::ui::PrintStatusMoreMenu::kActionCamera:
-        // Most MJPEG streamers serve one client: the fullscreen viewer's
-        // stream replaces the card's, which restarts when this panel returns,
-        // or now when no viewer opened.
-        stop_preview_camera();
-        if (!open_print_status_camera()) {
-            update_preview_camera();
-        }
+        open_camera_fullscreen();
         break;
     case helix::ui::PrintStatusMoreMenu::kActionTimelapse:
         light_timelapse_controls_.handle_timelapse_button();
