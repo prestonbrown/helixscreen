@@ -35,6 +35,24 @@ CornerFit corners_fit(double skew, const BedLimits& limits) {
 
 namespace {
 
+using macro_edit::Body;
+using macro_edit::code_of;
+using macro_edit::Command;
+using macro_edit::describe;
+using macro_edit::Macro;
+using macro_edit::macro_at;
+using macro_edit::Macros;
+using macro_edit::pick_macro;
+using macro_edit::read_body;
+using macro_edit::read_command;
+using macro_edit::read_macros;
+using macro_edit::rewrites;
+using macro_edit::split;
+using macro_edit::Traits;
+using macro_edit::traits_of;
+using macro_edit::trimmed;
+using macro_edit::upper;
+
 constexpr const char* kRootFile = "printer.cfg";
 constexpr const char* kSkewSection = "skew_correction";
 constexpr const char* kMacroPrefix = "gcode_macro ";
@@ -45,23 +63,6 @@ constexpr const char* kBlockEnd = "#HelixScreen skew correction: end";
 /// in place, so removal can put the line back.
 constexpr const char* kRecordPrefix = "#HelixScreen set [";
 constexpr int kMaxCallDepth = 8;
-
-std::string upper(std::string text) {
-    for (char& c : text)
-        c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
-    return text;
-}
-
-std::string trimmed(std::string_view text) {
-    return std::string(helix::text_io::trim(text));
-}
-
-std::vector<std::string> split(const std::string& content) {
-    std::vector<std::string> lines;
-    for (std::string_view line : helix::text_io::lines(content))
-        lines.emplace_back(line);
-    return lines;
-}
 
 /// The byte where line @p index starts, or content.size() past the last.
 size_t line_offset(const std::string& content, int index) {
@@ -94,69 +95,6 @@ std::string without_line(const std::string& content, int index) {
     return result;
 }
 
-// G-code and Jinja, as far as placing a line needs them
-
-/// A config line as Klipper reads it: everything from a '#' is gone, and a ';' comment is
-/// no command either.
-std::string code_of(std::string_view line) {
-    return trimmed(line.substr(0, line.find_first_of("#;")));
-}
-
-struct Command {
-    std::string name; ///< uppercased; empty for a blank or template-only line
-    std::vector<std::string> params;
-    int depth_change = 0; ///< Jinja blocks opened less those closed
-    std::string text;     ///< the line's G-code with single spaces
-};
-
-Command read_command(std::string_view line) {
-    Command command;
-    const std::string code = code_of(line);
-    std::string gcode;
-    for (size_t i = 0; i < code.size(); ++i) {
-        if (code[i] != '{') {
-            gcode += code[i];
-            continue;
-        }
-        const size_t close = code.find(code.compare(i, 2, "{%") == 0 ? "%}" : "}", i);
-        const size_t end = close == std::string::npos ? code.size() : close;
-        if (i + 1 < code.size() && code[i + 1] == '%') {
-            std::string tag = trimmed(std::string_view(code).substr(i + 2, end - i - 2));
-            if (!tag.empty() && tag.front() == '-')
-                tag = trimmed(std::string_view(tag).substr(1));
-            const std::string word = tag.substr(0, tag.find_first_of(" \t("));
-            const bool block = word == "if" || word == "for" || word == "macro" || word == "call" ||
-                               word == "filter" || word == "with" || word == "block" ||
-                               word == "raw" ||
-                               (word == "set" && tag.find('=') == std::string::npos);
-            if (block)
-                ++command.depth_change;
-            else if (word.rfind("end", 0) == 0)
-                --command.depth_change;
-            gcode += ' ';
-            i = end + 1;
-        } else {
-            gcode += '?'; // an expression: a value not known until it runs
-            i = end;
-        }
-    }
-    for (std::string_view rest = gcode; !rest.empty();) {
-        const size_t start = rest.find_first_not_of(" \t\r");
-        if (start == std::string_view::npos)
-            break;
-        rest.remove_prefix(start);
-        const size_t end = std::min(rest.find_first_of(" \t\r"), rest.size());
-        const std::string word(rest.substr(0, end));
-        rest.remove_prefix(end);
-        command.text += (command.text.empty() ? "" : " ") + word;
-        if (command.name.empty())
-            command.name = upper(word);
-        else
-            command.params.push_back(word);
-    }
-    return command;
-}
-
 bool is_load_or_set(const Command& c) {
     if (c.name == "SET_SKEW")
         return true;
@@ -181,126 +119,6 @@ bool is_off_load(const Command& c) {
 /// A line that leaves correction off.
 bool turns_correction_off(const Command& c) {
     return is_clear(c) || is_off_load(c);
-}
-
-/// What running a line does, itself or through the macros it calls.
-struct Traits {
-    bool prepares = false; ///< homes, levels or waits for heat
-    bool prints = false;   ///< extrudes while moving in XY
-    bool moves = false;
-    void add(const Traits& o) {
-        prepares |= o.prepares;
-        prints |= o.prints;
-        moves |= o.moves;
-    }
-};
-
-struct Macro {
-    std::string name; ///< uppercased
-    std::string section;
-    std::string file;
-    ConfigKey gcode; ///< line numbers within @c file
-};
-
-using Macros = std::map<std::string, Macro>;
-
-/// Every macro's effective gcode: the last definition Klipper reads wins.
-Macros read_macros(const std::map<std::string, std::string>& files) {
-    std::vector<system::ConfigSegment> read_order;
-    (void)system::resolve_active_files(files, kRootFile, 5, &read_order);
-    Macros macros;
-    for (const auto& segment : read_order) {
-        const std::string& content = files.at(segment.file);
-        const int first_line =
-            static_cast<int>(std::count(content.begin(), content.begin() + segment.begin, '\n'));
-        const auto structure = KlipperConfigEditor::parse_structure(
-            content.substr(segment.begin, segment.end - segment.begin));
-        for (const auto& [section, parsed] : structure.sections) {
-            if (section.rfind(kMacroPrefix, 0) != 0)
-                continue;
-            auto gcode = structure.find_key(section, "gcode");
-            if (!gcode)
-                continue;
-            gcode->line_number += first_line;
-            gcode->end_line += first_line;
-            const std::string name = upper(trimmed(section.substr(std::strlen(kMacroPrefix))));
-            macros[name] = {name, section, segment.file, *gcode};
-        }
-    }
-    return macros;
-}
-
-/// A macro's gcode, one entry per file line, the key's own line first.
-struct Body {
-    struct Line {
-        int index = 0; ///< in the file
-        int depth = 0; ///< Jinja blocks open when it starts
-        Command command;
-        std::string raw;
-    };
-    std::vector<Line> lines;
-    bool balanced = true;
-};
-
-Body read_body(const std::map<std::string, std::string>& files, const Macro& macro) {
-    const auto lines = split(files.at(macro.file));
-    Body body;
-    int depth = 0;
-    for (int i = macro.gcode.line_number; i <= macro.gcode.end_line; ++i) {
-        const bool key_line = i == macro.gcode.line_number;
-        Body::Line line{i, depth, read_command(key_line ? macro.gcode.value : lines[i]), lines[i]};
-        depth += line.command.depth_change;
-        body.balanced &= depth >= 0;
-        body.lines.push_back(std::move(line));
-    }
-    body.balanced &= depth == 0;
-    return body;
-}
-
-Traits traits_of(const std::map<std::string, std::string>& files, const Macros& macros,
-                 const Command& command, std::set<std::string>& visiting) {
-    static const std::set<std::string> kPreparing = {"G28",
-                                                     "G29",
-                                                     "G32",
-                                                     "G34",
-                                                     "M109",
-                                                     "M190",
-                                                     "M191",
-                                                     "TEMPERATURE_WAIT",
-                                                     "QUAD_GANTRY_LEVEL",
-                                                     "Z_TILT_ADJUST",
-                                                     "BED_MESH_CALIBRATE",
-                                                     "BED_MESH_PROFILE",
-                                                     "SCREWS_TILT_CALCULATE",
-                                                     "CALIBRATE_Z",
-                                                     "PROBE"};
-    Traits traits;
-    traits.prepares = kPreparing.count(command.name) > 0;
-    traits.moves = command.name == "G28" || command.name == "G29";
-    if (command.name == "G0" || command.name == "G1" || command.name == "G2" ||
-        command.name == "G3") {
-        bool xy = false;
-        bool extrudes = false;
-        for (const auto& raw : command.params) {
-            const std::string p = upper(raw);
-            xy |= p[0] == 'X' || p[0] == 'Y';
-            traits.moves |= p[0] == 'X' || p[0] == 'Y' || p[0] == 'Z';
-            if (p[0] == 'E' && p.size() > 1) {
-                const std::string value = p.substr(p[1] == '=' ? 2 : 1);
-                extrudes = !value.empty() && value[0] != '-' &&
-                           value.find_first_not_of("0.") != std::string::npos;
-            }
-        }
-        traits.prints = xy && extrudes;
-    }
-    const auto called = macros.find(command.name);
-    if (called != macros.end() && visiting.size() < kMaxCallDepth &&
-        visiting.insert(command.name).second) {
-        for (const auto& line : read_body(files, called->second).lines)
-            traits.add(traits_of(files, macros, line.command, visiting));
-        visiting.erase(command.name);
-    }
-    return traits;
 }
 
 /// The file line to put the load ahead of: before the first top-level line or Jinja block
@@ -332,48 +150,6 @@ int load_position(const std::map<std::string, std::string>& files, const Macros&
             return units[i].first;
     }
     return end;
-}
-
-bool calls(const std::map<std::string, std::string>& files, const Macro& from,
-           const std::string& name) {
-    const Body body = read_body(files, from);
-    return std::any_of(body.lines.begin(), body.lines.end(),
-                       [&](const Body::Line& l) { return l.command.name == name; });
-}
-
-/// The macro a slicer calls among @p names: one none of the others calls, a public name
-/// before a hidden one. "" when the printer has none. The rest nothing calls go to
-/// @p others.
-std::string pick_macro(const PrinterConfig& config, const Macros& macros,
-                       const std::vector<std::string>& names, std::vector<std::string>& others) {
-    std::vector<std::string> present;
-    for (const auto& name : names) {
-        const bool loaded = std::any_of(config.loaded_macros.begin(), config.loaded_macros.end(),
-                                        [&](const std::string& m) { return upper(m) == name; });
-        if (loaded || macros.count(name))
-            present.push_back(name);
-    }
-    std::vector<std::string> outer;
-    for (const auto& name : present) {
-        const bool wrapped =
-            std::any_of(present.begin(), present.end(), [&](const std::string& other) {
-                const auto it = macros.find(other);
-                return other != name && it != macros.end() && calls(config.files, it->second, name);
-            });
-        if (!wrapped)
-            outer.push_back(name);
-    }
-    if (outer.empty())
-        outer = present; // macros that call each other: no outer one to find
-    if (outer.empty())
-        return {};
-    std::stable_partition(outer.begin(), outer.end(),
-                          [](const std::string& n) { return n[0] != '_'; });
-    for (size_t i = 1; i < outer.size(); ++i) {
-        if (outer[i][0] != '_')
-            others.push_back(outer[i]);
-    }
-    return outer.front();
 }
 
 /// The top of a macro already turns correction off: our line, or one that does the same,
@@ -543,47 +319,6 @@ std::string section_of_line(const std::string& line) {
     const size_t close = line.find(']');
     return !line.empty() && line[0] == '[' && close != std::string::npos ? line.substr(1, close - 1)
                                                                          : std::string();
-}
-
-std::vector<system::FileRewrite> rewrites(const std::map<std::string, std::string>& before,
-                                          const std::map<std::string, std::string>& after) {
-    std::vector<system::FileRewrite> files;
-    for (const auto& [path, content] : after) {
-        if (content != before.at(path))
-            files.push_back({path, before.at(path), content});
-    }
-    return files;
-}
-
-std::string neighbor(const std::vector<std::string>& lines, int index) {
-    return index >= 0 && index < static_cast<int>(lines.size()) ? trimmed(lines[index])
-                                                                : std::string();
-}
-
-/// The macro whose gcode holds line @p index of @p file; empty for none.
-std::string macro_at(const Macros& macros, const std::string& file, int index) {
-    for (const auto& [name, macro] : macros) {
-        if (macro.file == file && index > macro.gcode.line_number && index <= macro.gcode.end_line)
-            return name;
-    }
-    return {};
-}
-
-MacroEdit describe(const std::vector<std::string>& lines, const Macros& macros,
-                   const std::string& macro, const std::string& file, int index, bool removed) {
-    MacroEdit edit;
-    edit.macro = macro;
-    edit.file = file;
-    edit.line = trimmed(lines[index]);
-    edit.line_number = index + 1;
-    edit.previous = neighbor(lines, index - 1);
-    edit.next = neighbor(lines, index + 1);
-    edit.removed = removed;
-    if (const auto it = macros.find(macro); it != macros.end()) {
-        edit.at_start = index == it->second.gcode.line_number + 1;
-        edit.at_end = index == it->second.gcode.end_line;
-    }
-    return edit;
 }
 
 /// What the user adds themselves in place of a refused plan.

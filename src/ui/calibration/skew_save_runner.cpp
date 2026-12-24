@@ -8,7 +8,7 @@
 #include "app_globals.h"
 #include "filament_op_heater.h"
 #include "i_moonraker_api.h"
-#include "klipper_config_includes.h"
+#include "macro_edit_ui.h"
 #include "moonraker_types.h"
 #include "print_area.h"
 #include "print_job_state.h"
@@ -41,34 +41,12 @@ std::string skew_amount(double skew) {
     return fmt::format(fmt::runtime(lv_tr("{:.2f} mm per 100 mm")), std::fabs(skew * 100.0));
 }
 
-/// Where in its macro @p edit's line goes.
-std::string add_place(const skew_save::MacroEdit& edit) {
-    if (edit.at_start) {
-        return fmt::format(fmt::runtime(lv_tr("{}, add at the start:")), edit.macro);
-    }
-    if (edit.at_end) {
-        return fmt::format(fmt::runtime(lv_tr("{}, add at the end:")), edit.macro);
-    }
-    return fmt::format(fmt::runtime(lv_tr("{}, add after the line \"{}\":")), edit.macro,
-                       edit.previous);
-}
-
-void add_block(std::string& text, const std::string& head, const std::vector<std::string>& lines) {
-    if (!text.empty()) {
-        text += "\n\n";
-    }
-    text += head;
-    for (const auto& line : lines) {
-        text += "\n    " + line;
-    }
-}
-
 /// The config and macro lines @p outcome gives the user to type in.
 std::string by_hand_text(const skew_save::Outcome& outcome) {
     std::string text;
-    add_block(text, lv_tr("Add to printer.cfg:"), outcome.by_hand_config);
+    add_text_block(text, lv_tr("Add to printer.cfg:"), outcome.by_hand_config);
     for (const auto& hand : outcome.by_hand) {
-        add_block(
+        add_text_block(
             text,
             fmt::format(fmt::runtime(hand.at_top ? lv_tr("{}, add as its first line:")
                                                  : lv_tr("{}, add before it starts printing:")),
@@ -119,29 +97,21 @@ std::string skew_save_preview_text(const skew_save::Plan& plan) {
             past.push_back(fmt::format(fmt::runtime(lv_tr("{:.2f} mm above the X maximum")),
                                        plan.fit.missing_high_mm));
         }
-        add_block(text, lv_tr("The corners do not fit. Correction needs more X travel:"), past);
+        add_text_block(text, lv_tr("The corners do not fit. Correction needs more X travel:"),
+                       past);
         text +=
             std::string("\n") + lv_tr("A print that reaches such a corner stops with an error.");
     }
 
     for (const auto& edit : plan.macros) {
-        if (edit.removed) {
-            add_block(text, fmt::format(fmt::runtime(lv_tr("{}, remove:")), edit.macro),
-                      {edit.line});
-        } else if (!edit.replaces.empty()) {
-            add_block(text, fmt::format(fmt::runtime(lv_tr("{}, replace:")), edit.macro),
-                      {edit.replaces});
-            text += std::string("\n") + lv_tr("with:") + "\n    " + edit.line;
-        } else {
-            add_block(text, add_place(edit), {edit.line});
-        }
+        add_macro_edit_text(text, edit);
     }
 
     if (!plan.lines_added.empty()) {
-        add_block(text, lv_tr("Add to printer.cfg:"), plan.lines_added);
+        add_text_block(text, lv_tr("Add to printer.cfg:"), plan.lines_added);
     }
     if (!plan.lines_removed.empty()) {
-        add_block(text, lv_tr("Remove from printer.cfg:"), plan.lines_removed);
+        add_text_block(text, lv_tr("Remove from printer.cfg:"), plan.lines_removed);
     }
     for (const auto& value : plan.values) {
         // A new section's values are among the lines above.
@@ -152,11 +122,11 @@ std::string skew_save_preview_text(const skew_save::Plan& plan) {
         if (listed) {
             continue;
         }
-        add_block(text, fmt::format("{}, [{}]:", value.file, value.section),
-                  {value.from.empty()
-                       ? fmt::format(fmt::runtime(lv_tr("{}: new, {}")), value.key, value.to)
-                       : fmt::format(fmt::runtime(lv_tr("{}: {} becomes {}")), value.key,
-                                     value.from, value.to)});
+        add_text_block(text, fmt::format("{}, [{}]:", value.file, value.section),
+                       {value.from.empty()
+                            ? fmt::format(fmt::runtime(lv_tr("{}: new, {}")), value.key, value.to)
+                            : fmt::format(fmt::runtime(lv_tr("{}: {} becomes {}")), value.key,
+                                          value.from, value.to)});
     }
     for (const auto& macro : plan.other_macros) {
         text += "\n\n" + fmt::format(fmt::runtime(lv_tr("{} gets no line. A file sliced to call "
@@ -176,8 +146,7 @@ std::string skew_save_refusal_text(const skew_save::Outcome& outcome, double ske
         text = lv_tr("This skew is too large to be real. Measure the ring again.");
         break;
     case Refusal::UnsavedResults:
-        text = lv_tr("Calibration results are waiting to be saved, and a restart would drop "
-                     "them. Run SAVE_CONFIG, then try again.");
+        text = unsaved_results_text();
         break;
     case Refusal::FilamentSystem:
         text = lv_tr("The filament system is not known to cope with skew correction, so nothing "
@@ -256,59 +225,7 @@ void SkewSaveRunner::show(SkewSavePage page, const std::string& heading, const s
 }
 
 void SkewSaveRunner::read(Reader done) {
-    IMoonrakerAPI* api = get_moonraker_api();
-    if (!api || !printer_reachable(state_)) {
-        done(std::nullopt);
-        return;
-    }
-    struct ReadOnly {
-        std::mutex mutex;
-        std::set<std::string> paths;
-    };
-    auto read_only = std::make_shared<ReadOnly>();
-    auto seen = [read_only](const std::string& path, const FileInfo& info) {
-        // A listing that says nothing about permissions locks nothing.
-        if (!info.permissions.empty() && info.permissions.find('w') == std::string::npos) {
-            std::lock_guard<std::mutex> lock(read_only->mutex);
-            read_only->paths.insert(path);
-        }
-    };
-    auto loaded = lifetime_.bg_cb(
-        "SkewSaveRunner::files",
-        [this, api, read_only, done](const std::set<std::string>&,
-                                     const std::map<std::string, std::string>& files) {
-            if (get_moonraker_api() != api) {
-                done(std::nullopt);
-                return;
-            }
-            skew_save::PrinterConfig config;
-            config.files = files;
-            {
-                std::lock_guard<std::mutex> lock(read_only->mutex);
-                config.read_only = read_only->paths;
-            }
-            const auto& macros = state_.get_discovery().macros();
-            config.loaded_macros.assign(macros.begin(), macros.end());
-            api->advanced().get_save_config_pending_items(
-                lifetime_.bg_cb("SkewSaveRunner::pending",
-                                [done, config](const json& items) {
-                                    auto complete = config;
-                                    complete.save_config_pending =
-                                        items.is_object() && !items.empty();
-                                    done(std::move(complete));
-                                }),
-                lifetime_.bg_cb(
-                    "SkewSaveRunner::pending_failed", [done](const MoonrakerError& err) {
-                        spdlog::warn("{} Staged values unknown: {}", kLogTag, err.message);
-                        done(std::nullopt);
-                    }));
-        });
-    auto failed = lifetime_.bg_cb("SkewSaveRunner::read_failed", [done](const std::string& error) {
-        spdlog::warn("{} Could not read the config: {}", kLogTag, error);
-        done(std::nullopt);
-    });
-    system::walk_include_graph("printer.cfg", system::api_config_list(*api, ".cfg", seen),
-                               system::api_config_download(*api), loaded, failed);
+    read_printer_config(state_, lifetime_, "SkewSave", std::move(done));
 }
 
 void SkewSaveRunner::begin_save(double skew) {
@@ -381,51 +298,22 @@ void SkewSaveRunner::confirm() {
 }
 
 void SkewSaveRunner::apply() {
-    const auto refuse = [this](const char* why) {
-        show(SkewSavePage::Finished, lv_tr("Nothing was changed"), why);
-    };
-    IMoonrakerAPI* api = get_moonraker_api();
-    if (!api || !printer_reachable(state_)) {
-        refuse(lv_tr("No connection to the printer."));
-        return;
-    }
-    if (job_holds_machine(state_.print_state().get_print_lifecycle())) {
-        refuse(lv_tr("A print is running. Try again when it ends."));
-        return;
-    }
     show(SkewSavePage::Applying, removing_ ? lv_tr("Removing") : lv_tr("Saving"),
          lv_tr("Klipper restarts. This takes a moment."));
-    // Asked again: a calibration may have staged values since the preview was read, and the
-    // restart would drop them.
-    api->advanced().get_save_config_pending_items(
-        lifetime_.bg_cb(
-            "SkewSaveRunner::apply",
-            [this, api](const json& items) {
-                if (get_moonraker_api() != api) {
-                    show(SkewSavePage::Finished, lv_tr("Nothing was changed"),
-                         lv_tr("The printer changed."));
-                    return;
-                }
-                if (items.is_object() && !items.empty()) {
-                    skew_save::Outcome staged;
-                    staged.refusal = Refusal::UnsavedResults;
-                    show(SkewSavePage::Finished, lv_tr("Nothing was changed"),
-                         skew_save_refusal_text(staged, skew_, removing_));
-                    return;
-                }
-                const bool sent =
-                    applier_.apply(*api, skew_save::as_change(*plan_),
-                                   [this](const settings_apply::Result& r) { on_applied(r); });
-                if (!sent) {
-                    show(SkewSavePage::Finished, lv_tr("Nothing was changed"),
-                         lv_tr("Another change is still being saved. Try again in a moment."));
-                }
-            }),
-        lifetime_.bg_cb("SkewSaveRunner::apply_failed", [this](const MoonrakerError& err) {
-            spdlog::warn("{} Staged values unknown: {}", kLogTag, err.message);
-            show(SkewSavePage::Finished, lv_tr("Nothing was changed"),
-                 lv_tr("Could not check for unsaved calibration results. Try again."));
-        }));
+    when_restart_is_safe(
+        state_, lifetime_, "SkewSave",
+        [this](IMoonrakerAPI& api) {
+            const bool sent =
+                applier_.apply(api, skew_save::as_change(*plan_),
+                               [this](const settings_apply::Result& r) { on_applied(r); });
+            if (!sent) {
+                show(SkewSavePage::Finished, lv_tr("Nothing was changed"),
+                     lv_tr("Another change is still being saved. Try again in a moment."));
+            }
+        },
+        [this](const std::string& why) {
+            show(SkewSavePage::Finished, lv_tr("Nothing was changed"), why);
+        });
 }
 
 void SkewSaveRunner::on_applied(const settings_apply::Result& result) {
