@@ -18,18 +18,11 @@
         <style name="plain_row"/>
         <color_swatch color_subject="ams_feed_color" clickable="false" size="#space_xl" hit="0" reach="0"/>
         <text_body width="0" flex_grow="1" bind_text="ams_feed_lane" long_mode="dots"/>
-        <feed_sensor_reading name="sensor_inline">
-          <bind_flag_if cond="ui_breakpoint ne 0" flag="hidden"/>
-        </feed_sensor_reading>
         <status_pill name="pill_moving" text="Moving lane" variant="info">
           <bind_flag_if_eq subject="ams_feed_moving" flag="hidden" ref_value="0"/>
         </status_pill>
+        <feed_sensor_reading name="sensor_row"/>
       </lv_obj>
-      <!-- The load sensor is what to watch while feeding. It sits on the lane's row
-           where the height is short and on a row of its own where it is not. -->
-      <feed_sensor_reading name="sensor_row">
-        <bind_flag_if cond="ui_breakpoint eq 0" flag="hidden"/>
-      </feed_sensor_reading>
       <lane_jog_controls flow="column"
                          box_h="0" box_grow="1" buttons_w="100%" buttons_h="0" buttons_grow="1"
                          button_font="#font_heading" icon_size="md" steps_subject="ams_feed_step"
@@ -37,12 +30,10 @@
                          retract_ok="ams_feed_retract_ok" feed_ok="ams_feed_feed_ok"
                          retract_callback="on_ams_feed_retract" feed_callback="on_ams_feed_feed"/>
     </overlay_panel-overlay_content>
-    <overlay_panel-overlay_footer style_pad_all="#space_md">
-      <ui_button name="btn_feed_load"
-                 width="100%" height="#cal_button_h" text="Load" variant="primary" solid="true" moves_machine="true">
+    <overlay_panel-footer_actions>
+      <page_action name="btn_feed_load" text="Load" moves_machine="true" callback="on_ams_feed_load">
         <bind_state_if_eq subject="ams_feed_load_ok" state="disabled" ref_value="0"/>
-        <event_cb trigger="clicked" callback="on_ams_feed_load"/>
-      </ui_button>
-    </overlay_panel-overlay_footer>
+      </page_action>
+    </overlay_panel-footer_actions>
   </view>
 </component>

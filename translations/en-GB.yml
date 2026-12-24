@@ -126,7 +126,7 @@ translations:
   --°C: ''
   '...': ''
   /wk: ''
-  0 = computed: ''
+  0 = automatic: ''
   0 events queued: ''
   0 slots: ''
   '0.4-2mm direct drive, 4-6mm bowden': ''
@@ -6221,8 +6221,6 @@ translations:
   : ''
   The printer homes and sweeps the cutter (about 1 minute). Keep the filament path clear.: ''
   The printer homes if needed, then finds the cutter's position. Keep the filament path clear.: ''
-  ? The printer homes, then moves the plate as far from the nozzle as it goes. Some spools are not heat-resistant enough and can deform. Nothing moves from this screen until you confirm the spools are off the bed; Mainsail, macros and prints sent from a slicer are not blocked.
-  : ''
   The printer homes, then probes each screw position.: ''
   The printer is already resuming the print: ''
   The printer is back: ''
@@ -7860,3 +7858,9 @@ translations:
   'Install the HelixPrint plugin to change it here.': ''
   'Still reading this file. Try again in a moment.': ''
   'Can''t tell which tool {} is for, so it was not run': ''
+  Camera Settings: Camera Settings
+  Toolhead Presets: Toolhead Presets
+  Pause Queue: Pause Queue
+  Start Queue: Start Queue
+  ? The printer homes and moves the plate away from the nozzle. Some spools soften and deform in the heat. Nothing moves from this screen until you confirm the spools are off the bed. Prints and macros sent from a computer are not blocked.
+  : The printer homes and moves the plate away from the nozzle. Some spools soften and deform in the heat. Nothing moves from this screen until you confirm the spools are off the bed. Prints and macros sent from a computer are not blocked.

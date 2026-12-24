@@ -123,7 +123,7 @@ translations:
   --°C: --°C
   '...': '...'
   /wk: '/Wo.'
-  0 = computed: 0 = berechnet
+  0 = automatic: 0 = automatisch
   0 events queued: 0 Ereignisse in Warteschlange
   0 slots: 0 Slots
   '0.4-2mm direct drive, 4-6mm bowden': '0,4-2mm Direct Drive, 4-6mm Bowden'
@@ -6253,10 +6253,6 @@ translations:
   : "Der Drucker referenziert X und Y, fährt den Druckkopf in die Mitte des Betts und stellt jeden Riemen mit seinem Spanner ein. Danach sind die Motoren stromlos, referenzieren Sie also, bevor Sie den Drucker bewegen. Räume zuerst das Heizbett ab."
   The printer homes and sweeps the cutter (about 1 minute). Keep the filament path clear.: Der Drucker referenziert und vermisst den Schneider (ca. 1 Minute). Halten Sie den Filamentweg frei.
   The printer homes if needed, then finds the cutter's position. Keep the filament path clear.: "Der Drucker referenziert bei Bedarf und ermittelt dann die Position des Schneiders. Halten Sie den Filamentweg frei."
-  ? The printer homes, then moves the plate as far from the nozzle as it goes. Some spools are not heat-resistant enough and can deform. Nothing moves from this screen until you confirm the spools are off the bed; Mainsail, macros and prints sent from a slicer are not blocked.
-
-  : Der Drucker referenziert und fährt das Heizbett dann so weit wie möglich von der Düse weg. Manche Spulen sind nicht hitzebeständig genug und können sich verformen. Von diesem Bildschirm aus bewegt sich nichts, bis du bestätigst, dass die Spulen vom Heizbett sind; Mainsail, Makros und von einem Slicer gesendete Drucke werden nicht blockiert.
-
   The printer homes, then probes each screw position.: "Der Drucker fährt die Referenz an und misst dann jede Schraubenposition."
   The printer is already resuming the print: 'Der Drucker setzt den Druck bereits fort'
   The printer is back: "Der Drucker ist wieder da"
@@ -7921,3 +7917,9 @@ translations:
   'Install the HelixPrint plugin to change it here.': 'Zum Ändern hier das HelixPrint-Plugin installieren.'
   'Still reading this file. Try again in a moment.': 'Datei wird noch gelesen. Gleich erneut versuchen.'
   'Can''t tell which tool {} is for, so it was not run': 'Es ist nicht erkennbar, für welches Werkzeug {} gedacht ist, daher wurde es nicht ausgeführt'
+  Camera Settings: Kameraeinstellungen
+  Toolhead Presets: Werkzeugkopf-Voreinstellungen
+  Pause Queue: Warteschlange pausieren
+  Start Queue: Warteschlange starten
+  ? The printer homes and moves the plate away from the nozzle. Some spools soften and deform in the heat. Nothing moves from this screen until you confirm the spools are off the bed. Prints and macros sent from a computer are not blocked.
+  : Der Drucker referenziert und fährt das Heizbett von der Düse weg. Manche Spulen werden in der Hitze weich und verformen sich. Von diesem Bildschirm aus bewegt sich nichts, bis du bestätigst, dass die Spulen vom Heizbett sind. Drucke und Makros von einem Computer werden nicht blockiert.

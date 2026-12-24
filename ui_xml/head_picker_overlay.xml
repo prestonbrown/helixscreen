@@ -9,19 +9,16 @@
      carries the toolhead guard; Back picks nothing. -->
 <component>
   <view name="head_picker_overlay"
-        extends="overlay_panel" title_subject="head_picker_title_text" title_transform="none" z_offset_save_subject="">
+        extends="overlay_panel" title_subject="head_picker_title_text" z_offset_save_subject="">
     <!-- A long list scrolls here; the button stays below it. -->
     <overlay_panel-overlay_content style_pad_left="#space_md"
-                                   style_pad_right="#space_md" style_pad_top="#space_xs" style_pad_bottom="#space_sm"
+                                   style_pad_right="#space_md" style_pad_top="#space_xs" style_pad_bottom="0"
                                    flex_flow="column" scrollable="true">
       <ui_multiselect name="batch_multiselect"/>
     </overlay_panel-overlay_content>
-    <overlay_panel-overlay_footer style_pad_all="#space_md">
-      <ui_button name="btn_primary"
-                 width="100%" height="#cal_button_h" bind_text="head_picker_action_text" variant="primary" solid="true"
-                 moves_machine="true">
-        <event_cb trigger="clicked" callback="head_picker_confirm_cb"/>
-      </ui_button>
-    </overlay_panel-overlay_footer>
+    <overlay_panel-footer_actions>
+      <page_action name="btn_primary"
+                   bind_text="head_picker_action_text" moves_machine="true" callback="head_picker_confirm_cb"/>
+    </overlay_panel-footer_actions>
   </view>
 </component>

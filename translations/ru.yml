@@ -123,7 +123,7 @@ translations:
   --°C: --°C
   '...': '...'
   /wk: '/нед.'
-  0 = computed: 0 = вычислено
+  0 = automatic: 0 = автоматически
   0 events queued: 0 событий в очереди
   0 slots: '{0} Слотов'
   '0.4-2mm direct drive, 4-6mm bowden': '0.4-2мм для директа, 4-6мм для боудена'
@@ -6253,10 +6253,6 @@ translations:
   : "Принтер паркует X и Y, переводит головку в центр стола и настраивает каждый ремень его натяжителем. По окончании моторы отключаются, поэтому выполните парковку перед перемещением принтера. Сначала освободите стол."
   The printer homes and sweeps the cutter (about 1 minute). Keep the filament path clear.: Принтер ищет ноль и прощупывает резак (около 1 минуты). Держите путь филамента свободным.
   The printer homes if needed, then finds the cutter's position. Keep the filament path clear.: "Принтер при необходимости ищет ноль, затем определяет положение резака. Держите путь филамента свободным."
-  ? The printer homes, then moves the plate as far from the nozzle as it goes. Some spools are not heat-resistant enough and can deform. Nothing moves from this screen until you confirm the spools are off the bed; Mainsail, macros and prints sent from a slicer are not blocked.
-
-  : Принтер выполнит парковку, затем отведёт стол как можно дальше от сопла. Некоторые катушки недостаточно термостойкие и могут деформироваться. С этого экрана ничего не будет двигаться, пока вы не подтвердите, что катушки сняты со стола; Mainsail, макросы и печать, отправленная из слайсера, не блокируются.
-
   The printer homes, then probes each screw position.: "Принтер выполняет парковку, затем измеряет каждую позицию винта."
   The printer is already resuming the print: 'Принтер уже продолжает печать'
   The printer is back: "Принтер снова на связи"
@@ -7921,3 +7917,9 @@ translations:
   'Install the HelixPrint plugin to change it here.': 'Чтобы изменить здесь, установите плагин HelixPrint.'
   'Still reading this file. Try again in a moment.': 'Файл ещё читается. Повторите чуть позже.'
   'Can''t tell which tool {} is for, so it was not run': 'Не удалось определить, для какого инструмента предназначен {}, поэтому он не выполнен'
+  Camera Settings: Настройки камеры
+  Toolhead Presets: Пресеты головки
+  Pause Queue: Приостановить очередь
+  Start Queue: Запустить очередь
+  ? The printer homes and moves the plate away from the nozzle. Some spools soften and deform in the heat. Nothing moves from this screen until you confirm the spools are off the bed. Prints and macros sent from a computer are not blocked.
+  : Принтер выполнит парковку и отведёт стол от сопла. Некоторые катушки размягчаются и деформируются от нагрева. С этого экрана ничего не будет двигаться, пока вы не подтвердите, что катушки сняты со стола. Печать и макросы, отправленные с компьютера, не блокируются.

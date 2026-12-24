@@ -165,7 +165,7 @@ translations:
   --°C: --°C
   '...': '...'
   /wk: '/sem.'
-  0 = computed: 0 = calculé
+  0 = automatic: 0 = automatique
   0 events queued: 0 événement en file
   0 slots: 0 emplacements
   '0.4-2mm direct drive, 4-6mm bowden': '0.4-2mm entraînement direct, 4-6mm bowden'
@@ -6256,10 +6256,6 @@ translations:
   : "L'imprimante prend l'origine de X et Y, place la tête au centre du plateau et règle chaque courroie avec son tendeur. Les moteurs sont relâchés à la fin : prenez l'origine avant de déplacer l'imprimante. Dégagez d'abord le plateau."
   The printer homes and sweeps the cutter (about 1 minute). Keep the filament path clear.: L'imprimante prend l'origine et balaie le coupeur (environ 1 minute). Laissez le chemin du filament dégagé.
   The printer homes if needed, then finds the cutter's position. Keep the filament path clear.: "L'imprimante prend l'origine si nécessaire, puis localise la position du coupeur. Laissez le chemin du filament dégagé."
-  ? The printer homes, then moves the plate as far from the nozzle as it goes. Some spools are not heat-resistant enough and can deform. Nothing moves from this screen until you confirm the spools are off the bed; Mainsail, macros and prints sent from a slicer are not blocked.
-
-  : L'imprimante fait sa prise d'origine, puis éloigne le plateau de la buse autant que possible. Certaines bobines ne supportent pas assez la chaleur et peuvent se déformer. Rien ne bouge depuis cet écran tant que vous n'avez pas confirmé que les bobines ne sont plus sur le plateau ; Mainsail, les macros et les impressions envoyées depuis un slicer ne sont pas bloqués.
-
   The printer homes, then probes each screw position.: "L'imprimante se met à l'origine, puis palpe chaque position de vis."
   The printer is already resuming the print: 'L''imprimante reprend déjà l''impression'
   The printer is back: "L'imprimante est de retour"
@@ -7921,3 +7917,9 @@ translations:
   'Install the HelixPrint plugin to change it here.': 'Installez le plugin HelixPrint pour le modifier ici.'
   'Still reading this file. Try again in a moment.': 'Lecture du fichier en cours. Réessayez dans un instant.'
   'Can''t tell which tool {} is for, so it was not run': 'Impossible de savoir à quel outil {} est destiné, la macro n''a donc pas été exécutée'
+  Camera Settings: Paramètres de la caméra
+  Toolhead Presets: Préréglages de la tête
+  Pause Queue: Suspendre la file
+  Start Queue: Démarrer la file
+  ? The printer homes and moves the plate away from the nozzle. Some spools soften and deform in the heat. Nothing moves from this screen until you confirm the spools are off the bed. Prints and macros sent from a computer are not blocked.
+  : L'imprimante fait sa prise d'origine et éloigne le plateau de la buse. Certaines bobines ramollissent et se déforment à la chaleur. Rien ne bouge depuis cet écran tant que vous n'avez pas confirmé que les bobines ne sont plus sur le plateau. Les impressions et macros envoyées depuis un ordinateur ne sont pas bloquées.

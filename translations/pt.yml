@@ -123,7 +123,7 @@ translations:
   --°C: --°C
   '...': '...'
   /wk: '/sem.'
-  0 = computed: 0 = calculado
+  0 = automatic: 0 = automático
   0 events queued: 0 eventos na fila
   0 slots: '{0} Slots'
   '0.4-2mm direct drive, 4-6mm bowden': '0.4-2mm direct drive, 4-6mm bowden'
@@ -6253,10 +6253,6 @@ translations:
   : "A impressora faz home de X e Y, leva o cabeçote ao centro da mesa e ajusta cada correia com seu tensor. Ao terminar, os motores ficam liberados, então faça home antes de mover a impressora. Libere a mesa primeiro."
   The printer homes and sweeps the cutter (about 1 minute). Keep the filament path clear.: A impressora referencia e varre o cortador (cerca de 1 minuto). Mantenha o caminho do filamento livre.
   The printer homes if needed, then finds the cutter's position. Keep the filament path clear.: "A impressora referencia se necessário e depois localiza a posição do cortador. Mantenha o caminho do filamento livre."
-  ? The printer homes, then moves the plate as far from the nozzle as it goes. Some spools are not heat-resistant enough and can deform. Nothing moves from this screen until you confirm the spools are off the bed; Mainsail, macros and prints sent from a slicer are not blocked.
-
-  : A impressora faz o home e depois afasta a mesa do bico o máximo possível. Alguns carretéis não resistem ao calor o suficiente e podem deformar. Nada se move a partir desta tela até você confirmar que os carretéis saíram da mesa; Mainsail, macros e impressões enviadas por um fatiador não são bloqueados.
-
   The printer homes, then probes each screw position.: "A impressora faz home e depois sonda cada posição de parafuso."
   The printer is already resuming the print: 'A impressora já está retomando a impressão'
   The printer is back: "A impressora voltou"
@@ -7921,3 +7917,9 @@ translations:
   'Install the HelixPrint plugin to change it here.': 'Instale o plugin HelixPrint para alterar aqui.'
   'Still reading this file. Try again in a moment.': 'O arquivo ainda está sendo lido. Tente daqui a pouco.'
   'Can''t tell which tool {} is for, so it was not run': 'Não é possível saber para qual ferramenta é {}, por isso não foi executado'
+  Camera Settings: Configurações da câmera
+  Toolhead Presets: Predefinições do cabeçote
+  Pause Queue: Pausar fila
+  Start Queue: Iniciar fila
+  ? The printer homes and moves the plate away from the nozzle. Some spools soften and deform in the heat. Nothing moves from this screen until you confirm the spools are off the bed. Prints and macros sent from a computer are not blocked.
+  : A impressora faz o home e afasta a mesa do bico. Alguns carretéis amolecem e deformam com o calor. Nada se move a partir desta tela até você confirmar que os carretéis saíram da mesa. Impressões e macros enviadas de um computador não são bloqueadas.

@@ -47,7 +47,7 @@ Then a tap on the plate opens the Motion panel, like a tap anywhere else on the 
 At 2x3 and larger, three preset buttons sit under the plate. By default they are **Front**, **Center** and **Park**. On a printer with docked tools (a tool changer or the Snapmaker U1) the third button is **Dock tool** instead. To change them:
 
 1. Enter Edit Mode and open the Toolhead widget's menu.
-2. Tap **Configure**. The **Presets** picker opens with a tab for each of the three buttons.
+2. Tap **Configure**. The **Toolhead Presets** page opens with a tab for each of the three buttons.
 3. Pick a tab, then pick what that button does. Your choice is saved straight away.
 
 | Choice | What the button does |

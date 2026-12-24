@@ -123,7 +123,7 @@ translations:
   "--°C": "--°C"
   "...": "..."
   "/wk": "/hafta"
-  "0 = computed": "0 = hesaplanan"
+  "0 = automatic": "0 = otomatik"
   "0 events queued": "Sırada 0 olay"
   "0 slots": "0 yuva"
   "0.4-2mm direct drive, 4-6mm bowden": "0,4–2 mm doğrudan tahrik, 4–6 mm Bowden"
@@ -6148,8 +6148,6 @@ translations:
   : "Yazıcı X ve Y eksenlerini referanslar, baskı kafasını tablanın ortasına taşır ve her kayışı gerdiricisiyle ayarlar. İşlem bitince motorlar serbest bırakılır; yazıcıyı hareket ettirmeden önce eksenleri yeniden referanslayın. Önce tablayı boşaltın."
   "The printer homes and sweeps the cutter (about 1 minute). Keep the filament path clear.": "Yazıcı eksenleri referanslayıp kesiciyi hareket ettirir (yaklaşık 1 dakika). Filament yolunu açık tutun."
   "The printer homes if needed, then finds the cutter's position. Keep the filament path clear.": "Yazıcı gerekirse eksenleri referanslar, ardından kesicinin konumunu belirler. Filament yolunu açık tutun."
-  ? "The printer homes, then moves the plate as far from the nozzle as it goes. Some spools are not heat-resistant enough and can deform. Nothing moves from this screen until you confirm the spools are off the bed; Mainsail, macros and prints sent from a slicer are not blocked."
-  : "Yazıcı önce eksenleri referanslar, ardından tablayı nozuldan olabildiğince uzaklaştırır. Bazı makaralar ısıya dayanıklı olmayabilir ve şekilleri bozulabilir. Makaraların tabladan kaldırıldığını onaylayana kadar bu ekrandan hareket başlatılmaz; ancak Mainsail, makrolar ve dilimleyiciden gönderilen baskılar engellenmez."
   "The printer homes, then probes each screw position.": "Yazıcı eksenleri referanslar, ardından her vidanın konumunu problar."
   "The printer is already resuming the print": "Yazıcı baskıyı sürdürme işlemine zaten başladı"
   "The printer is back": "Yazıcı yeniden bağlandı"
@@ -7857,3 +7855,9 @@ translations:
   'Install the HelixPrint plugin to change it here.': 'Burada değiştirmek için HelixPrint eklentisini kurun.'
   'Still reading this file. Try again in a moment.': 'Dosya hâlâ okunuyor. Birazdan yeniden deneyin.'
   'Can''t tell which tool {} is for, so it was not run': '{} makrosunun hangi baskı kafası için olduğu belirlenemedi, bu yüzden çalıştırılmadı'
+  Camera Settings: Kamera Ayarları
+  Toolhead Presets: Baskı Kafası Ön Ayarları
+  Pause Queue: Kuyruğu Duraklat
+  Start Queue: Kuyruğu Başlat
+  ? The printer homes and moves the plate away from the nozzle. Some spools soften and deform in the heat. Nothing moves from this screen until you confirm the spools are off the bed. Prints and macros sent from a computer are not blocked.
+  : Yazıcı eksenleri referanslar ve tablayı nozuldan uzaklaştırır. Bazı makaralar ısıda yumuşayıp şekil bozar. Makaraların tabladan alındığını onaylayana kadar bu ekrandan hiçbir şey hareket etmez. Bilgisayardan gönderilen baskılar ve makrolar engellenmez.

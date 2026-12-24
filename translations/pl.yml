@@ -123,7 +123,7 @@ translations:
   --°C: --°C
   '...': '...'
   /wk: /tydz.
-  0 = computed: 0 = obliczane
+  0 = automatic: 0 = automatycznie
   0 events queued: 0 zdarzeń w kolejce
   0 slots: 0 slotów
   0.4-2mm direct drive, 4-6mm bowden: 0,4-2 mm direct drive, 4-6 mm bowden
@@ -6338,8 +6338,6 @@ translations:
   : Drukarka zbazuje X i Y, przesunie głowicę na środek stołu i ustawi każdy pas jego napinaczem. Po zakończeniu silniki zostaną zwolnione, więc przed kolejnym ruchem zbazuj drukarkę. Najpierw opróżnij stół.
   The printer homes and sweeps the cutter (about 1 minute). Keep the filament path clear.: Drukarka bazuje i przemiata obcinak (około 1 minuty). Utrzymuj ścieżkę filamentu drożną.
   The printer homes if needed, then finds the cutter's position. Keep the filament path clear.: Drukarka bazuje w razie potrzeby, potem ustala pozycję obcinaka. Utrzymuj ścieżkę filamentu drożną.
-  ? The printer homes, then moves the plate as far from the nozzle as it goes. Some spools are not heat-resistant enough and can deform. Nothing moves from this screen until you confirm the spools are off the bed; Mainsail, macros and prints sent from a slicer are not blocked.
-  : Drukarka bazuje, potem odsuwa płytę maksymalnie od dyszy. Niektóre szpule nie są wystarczająco odporne na ciepło i mogą się odkształcić. Z tego ekranu nic się nie poruszy, dopóki nie potwierdzisz, że szpule są zdjęte ze stołu; Mainsail, makra i wydruki wysłane ze slicera nie są blokowane.
   The printer homes, then probes each screw position.: Drukarka bazuje, potem mierzy każdą pozycję śruby.
   The printer is already resuming the print: Drukarka już wznawia wydruk
   The printer is back: "Drukarka jest z powrotem"
@@ -8007,3 +8005,9 @@ translations:
   'Install the HelixPrint plugin to change it here.': 'Zainstaluj wtyczkę HelixPrint, aby zmienić to tutaj.'
   'Still reading this file. Try again in a moment.': 'Plik jest jeszcze czytany. Spróbuj za chwilę.'
   'Can''t tell which tool {} is for, so it was not run': 'Nie można ustalić, którego narzędzia dotyczy {}, więc nie uruchomiono'
+  Camera Settings: Ustawienia kamery
+  Toolhead Presets: Presety głowicy
+  Pause Queue: Wstrzymaj kolejkę
+  Start Queue: Uruchom kolejkę
+  ? The printer homes and moves the plate away from the nozzle. Some spools soften and deform in the heat. Nothing moves from this screen until you confirm the spools are off the bed. Prints and macros sent from a computer are not blocked.
+  : Drukarka bazuje i odsuwa płytę od dyszy. Niektóre szpule miękną i odkształcają się pod wpływem ciepła. Z tego ekranu nic się nie poruszy, dopóki nie potwierdzisz, że szpule są zdjęte ze stołu. Wydruki i makra wysłane z komputera nie są blokowane.
