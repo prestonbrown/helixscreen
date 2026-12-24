@@ -7,20 +7,25 @@
      (helix::ui::SpoolTagPickOverlay) -->
 <component>
   <consts>
-    <px name="spool_tag_scanned_spool" value="56"/>
+    <px name="spool_tag_scanned_spool_micro" value="32"/>
+    <px name="spool_tag_scanned_spool_tiny" value="56"/>
+    <px name="spool_tag_scanned_spool_small" value="56"/>
+    <px name="spool_tag_scanned_spool_medium" value="64"/>
+    <px name="spool_tag_scanned_spool_large" value="80"/>
+    <!-- The most a lane's spool grows to; narrower lists keep it smaller so all lanes fit. -->
+    <px name="spool_tag_choice_spool_micro" value="64"/>
+    <px name="spool_tag_choice_spool_tiny" value="64"/>
+    <px name="spool_tag_choice_spool_small" value="80"/>
+    <px name="spool_tag_choice_spool_medium" value="96"/>
+    <px name="spool_tag_choice_spool_large" value="112"/>
   </consts>
   <styles>
     <!-- The lanes all fit (LV_STATE_USER_1 on the list): centered as a row. -->
     <style name="lanes_centered" flex_main_place="center"/>
   </styles>
   <view name="spool_tag_pick_overlay" extends="overlay_panel" title="Spool scanned" z_offset_save_subject="">
-    <overlay_panel-actions>
-      <header_action name="btn_primary" icon="plus" text="Add to Spoolman" callback="spool_tag_create_cb">
-        <bind_flag_if_eq subject="spool_tag_pick_no_create" flag="hidden" ref_value="1"/>
-      </header_action>
-    </overlay_panel-actions>
     <overlay_panel-overlay_content style_pad_left="#space_md"
-                                   style_pad_right="#space_md" style_pad_top="#space_xs" style_pad_bottom="#space_sm"
+                                   style_pad_right="#space_md" style_pad_top="#space_xs" style_pad_bottom="0"
                                    flex_flow="column" style_pad_gap="#space_sm" scrollable="false">
       <!-- The scanned spool: drawn in its tag color, name over details. -->
       <lv_obj width="100%"
@@ -34,7 +39,7 @@
                       width="100%" bind_text="spool_tag_pick_details" style_text_color="#text_muted" long_mode="dots"/>
         </lv_obj>
       </lv_obj>
-      <text_small text="Put it in:"/>
+      <text_body text="Put it in:"/>
       <!-- The lanes scroll sideways when there are more than fit. -->
       <lv_obj name="spool_tag_lane_choices"
               width="100%" height="content" flex_flow="row" style_pad_all="0" style_pad_column="#space_xs"
@@ -42,5 +47,11 @@
         <style name="lanes_centered" selector="user_1"/>
       </lv_obj>
     </overlay_panel-overlay_content>
+    <overlay_panel-footer_actions>
+      <page_action name="btn_primary"
+                   text="Add to Spoolman" variant="secondary" solid="false" callback="spool_tag_create_cb">
+        <bind_flag_if_eq subject="spool_tag_pick_no_create" flag="hidden" ref_value="1"/>
+      </page_action>
+    </overlay_panel-footer_actions>
   </view>
 </component>

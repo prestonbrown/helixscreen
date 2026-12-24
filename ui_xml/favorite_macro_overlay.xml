@@ -52,7 +52,23 @@
           <choice_button name="tab_appearance"
                          width="0" height="#touch_target_min" text="Appearance" flex_grow="1" variant="ghost"
                          focusable="false" subject="fav_macro_config_tab" value="1" look="tab"
-                         callback="fav_macro_config_tab_cb" user_data="1"/>
+                         callback="fav_macro_config_tab_cb" user_data="1">
+            <bind_flag_if cond="ui_is_portrait eq 0 and ui_breakpoint le 1" flag="hidden"/>
+          </choice_button>
+          <choice_button name="tab_icon"
+                         width="0" height="#touch_target_min" text="Icon" flex_grow="1" variant="ghost"
+                         focusable="false" subject="fav_macro_config_tab" value="1" look="tab"
+                         callback="fav_macro_config_tab_cb" user_data="1">
+            <bind_flag_if cond="ui_is_portrait eq 1 or ui_breakpoint ge 2" flag="hidden"/>
+          </choice_button>
+          <!-- A short screen has no room for the icons and the colors at once: the colors
+               are a part of their own there. -->
+          <choice_button name="tab_color"
+                         width="0" height="#touch_target_min" text="Color" flex_grow="1" variant="ghost"
+                         focusable="false" subject="fav_macro_config_tab" value="3" look="tab"
+                         callback="fav_macro_config_tab_cb" user_data="3">
+            <bind_flag_if cond="ui_is_portrait eq 1 or ui_breakpoint ge 2" flag="hidden"/>
+          </choice_button>
           <choice_button name="tab_options"
                          width="0" height="#touch_target_min" text="Options" flex_grow="1" variant="ghost"
                          focusable="false" subject="fav_macro_config_tab" value="2" look="tab"
@@ -73,7 +89,7 @@
         <lv_obj name="section_appearance"
                 width="100%" flex_grow="1" style_pad_all="0" style_pad_gap="#space_md" style_bg_opa="0"
                 style_border_width="0" scrollable="true" hidden="true">
-          <bind_flag_if_not_eq subject="fav_macro_config_tab" flag="hidden" ref_value="1"/>
+          <bind_flag_if cond="fav_macro_config_tab ne 1 and fav_macro_config_tab ne 3" flag="hidden"/>
           <bind_style_if name="look_beside" cond="ui_is_portrait eq 0 and ui_breakpoint ge 2"/>
           <bind_style_if name="look_stacked" cond="ui_is_portrait eq 1 or ui_breakpoint le 1"/>
           <lv_obj name="fav_icon_part"
@@ -81,7 +97,10 @@
                   scrollable="false">
             <bind_style_if name="icons_beside" cond="ui_is_portrait eq 0 and ui_breakpoint ge 2"/>
             <bind_style_if name="icons_stacked" cond="ui_is_portrait eq 1 or ui_breakpoint le 1"/>
-            <text_small text="Icon"/>
+            <bind_flag_if cond="fav_macro_config_tab eq 3" flag="hidden"/>
+            <text_small text="Icon">
+              <bind_flag_if cond="ui_is_portrait eq 0 and ui_breakpoint le 1" flag="hidden"/>
+            </text_small>
             <lv_obj name="icon_grid"
                     width="100%" height="content" flex_flow="row_wrap" style_pad_all="#space_xs"
                     style_pad_gap="#space_xs" scrollable="false"/>
@@ -91,7 +110,10 @@
                   flex_flow="column" scrollable="false">
             <bind_style_if name="colors_beside" cond="ui_is_portrait eq 0 and ui_breakpoint ge 2"/>
             <bind_style_if name="colors_stacked" cond="ui_is_portrait eq 1 or ui_breakpoint le 1"/>
-            <text_small text="Color"/>
+            <bind_flag_if cond="ui_is_portrait eq 0 and ui_breakpoint le 1 and fav_macro_config_tab ne 3" flag="hidden"/>
+            <text_small text="Color">
+              <bind_flag_if cond="ui_is_portrait eq 0 and ui_breakpoint le 1" flag="hidden"/>
+            </text_small>
             <tile_color_grid name="color_grid" swatch_callback="fav_macro_config_color_cb"/>
           </lv_obj>
         </lv_obj>

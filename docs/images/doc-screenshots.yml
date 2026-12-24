@@ -1055,7 +1055,7 @@ images:
       - {n: 1, widget: host_input, at: top_right}
       - {n: 2, widget: port_input, at: top_right}
       - {n: 3, widget: btn_test_connection, at: top_right}
-      - {n: 4, widget: modal_save_btn, at: top_right}
+      - {n: 4, widget: btn_change_host_save, at: top_right}
   - path: docs/images/user/language-time-rows.png
     kind: app
     recipe: language-time

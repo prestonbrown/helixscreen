@@ -1338,6 +1338,10 @@ void KeyboardManager::set_scroll_container(lv_obj_t* textarea, lv_obj_t* contain
 void KeyboardManager::restore_container_padding() {
     if (lv_obj_t* padded = padded_container_.get()) {
         lv_obj_set_style_pad_bottom(padded, padded_container_pad_, LV_PART_MAIN);
+        // The room the keyboard's padding made is gone: a container scrolled into it
+        // would keep its top cut off.
+        lv_obj_update_layout(padded);
+        lv_obj_readjust_scroll(padded, LV_ANIM_OFF);
     }
     padded_container_ = nullptr;
 }
@@ -1430,6 +1434,9 @@ void KeyboardManager::show(lv_obj_t* textarea) {
     context_textarea_ = textarea;
 
     lv_anim_delete(keyboard_, nullptr);
+    // The layout below is measured where the keyboard comes to rest. Left part-way through a
+    // slide, as a second show() in one event finds it, it would read as covering nothing.
+    lv_obj_set_style_translate_y(keyboard_, 0, LV_PART_MAIN);
 
     KeyboardHint hint = ui_text_input_get_keyboard_hint(textarea);
 

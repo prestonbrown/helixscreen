@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include "ui_modal.h"
 #include "ui_nav.h"
 
 #include "recovery_modal_presenter.h"
@@ -25,12 +26,13 @@ struct RecoveryModalPresenterTestAccess {
     static bool preheating(const helix::ui::RecoveryModalPresenter& p) {
         return p.preheat_timer_ != nullptr;
     }
-    /// The user leaving the panel with Back: a close nobody asked the owner for,
-    /// which the presenter learns from the panel's dismiss callback and parks.
+    /// Back or a tap beside the dialog: the presenter learns of it from the dismiss callback.
     static void user_dismiss(helix::ui::RecoveryModalPresenter&) {
-        helix::ui::RecoveryFaultOverlay& panel = helix::ui::get_recovery_fault_overlay();
-        if (panel.get_root()) {
-            helix::nav::close_overlay(panel.get_root());
+        lv_obj_t* surface = helix::ui::get_recovery_fault_overlay().surface();
+        if (surface && ModalStack::instance().backdrop_for(surface)) {
+            Modal::hide(surface, ModalCloseReason::BackdropTap);
+        } else if (surface) {
+            helix::nav::close_overlay(surface);
         }
     }
     /// Whether the fault is parked behind its reopen toast.

@@ -100,7 +100,7 @@
   <translation tag="--°C" it="--°C"/>
   <translation tag="..." it="..."/>
   <translation tag="/wk" it="/sett."/>
-  <translation tag="0 = computed" it="0 = calcolato"/>
+  <translation tag="0 = automatic" it="0 = automatico"/>
   <translation tag="0 events queued" it="0 eventi in coda"/>
   <translation tag="0 slots" it="{0} Slot"/>
   <translation tag="0.4-2mm direct drive, 4-6mm bowden" it="0,4-2mm direct drive, 4-6mm bowden"/>
@@ -934,6 +934,7 @@
   <translation tag="Caliper reading" it="Lettura del calibro"/>
   <translation tag="Cam" it="Cam"/>
   <translation tag="Camera" it="Telecamera"/>
+  <translation tag="Camera Settings" it="Impostazioni telecamera"/>
   <translation tag="Camera checks the bed is empty before each print" it="La telecamera controlla che il piano sia vuoto prima di ogni stampa"/>
   <translation tag="Can&apos;t change this while a print is running." it="Non si può cambiare durante una stampa."/>
   <translation tag="Can&apos;t connect — try forgetting and re-pairing the printer" it="Impossibile connettersi — prova a dimenticare e associare di nuovo la stampante"/>
@@ -4064,6 +4065,7 @@
   <translation tag="Path Sensors" it="Sensori del percorso"/>
   <translation tag="Pause" it="Pausa"/>
   <translation tag="Pause Layer" it="Strato di pausa"/>
+  <translation tag="Pause Queue" it="Sospendi coda"/>
   <translation tag="Pause at Layer" it="Pausa allo strato"/>
   <translation tag="Pause macro not configured" it="Macro pausa non configurata"/>
   <translation tag="Pause on Detection" it="Pausa al rilevamento"/>
@@ -5095,7 +5097,6 @@
   <translation tag="Select a valid tool" it="Seleziona uno strumento valido"/>
   <translation tag="Select a valid {}" it="Seleziona un valore valido per {}"/>
   <translation tag="Select a {}" it="Seleziona {}"/>
-  <translation tag="Select at least one" it="Seleziona almeno uno"/>
   <translation tag="Select fan" it="Seleziona ventola"/>
   <translation tag="Select gate" it="Seleziona la gate"/>
   <translation tag="Select macro for first button" it="Seleziona macro per il primo pulsante"/>
@@ -5426,6 +5427,7 @@
   <translation tag="Start Over" it="Ricomincia"/>
   <translation tag="Start Print" it="Avvia stampa"/>
   <translation tag="Start Probing" it="Avvia sondaggio"/>
+  <translation tag="Start Queue" it="Avvia coda"/>
   <translation tag="Start Tuning" it="Avvia la taratura"/>
   <translation tag="Start a new {} h interval? The hours counted so far are discarded." it="Iniziare un nuovo intervallo di {} h? Le ore contate finora vengono scartate."/>
   <translation tag="Start anyway?" it="Avviare comunque?"/>
@@ -6068,9 +6070,9 @@
   <translation tag="The printer homes X and Y if needed, then drives the toolhead into the cutter to find its position. Unload the filament first." it="La stampante esegue l&apos;homing di X e Y se serve, poi porta la testina contro la taglierina per trovarne la posizione. Scaricare prima il filamento."/>
   <translation tag="The printer homes X and Y, moves the toolhead to the middle of the bed and sets each belt with its tensioner. The motors are released when it finishes, so home before moving the printer." it="La stampante esegue l&apos;homing di X e Y, porta la testina al centro del piano e regola ogni cinghia con il suo tenditore. Alla fine i motori vengono rilasciati, quindi eseguire l&apos;homing prima di muovere la stampante."/>
   <translation tag="The printer homes X and Y, moves the toolhead to the middle of the bed and sets each belt with its tensioner. The motors are released when it finishes, so home before moving the printer. Clear the bed first." it="La stampante esegue l&apos;homing di X e Y, porta la testina al centro del piano e regola ogni cinghia con il suo tenditore. Alla fine i motori vengono rilasciati, quindi eseguire l&apos;homing prima di muovere la stampante. Prima libera il piano."/>
+  <translation tag="The printer homes and moves the plate away from the nozzle. Some spools soften and deform in the heat. Nothing moves from this screen until you confirm the spools are off the bed. Prints and macros sent from a computer are not blocked." it="La stampante esegue l&apos;homing e allontana il piano dall&apos;ugello. Alcune bobine si ammorbidiscono e si deformano con il calore. Da questa schermata non si muove nulla finché non confermi che le bobine non sono più sul piano. Le stampe e le macro inviate da un computer non vengono bloccate."/>
   <translation tag="The printer homes and sweeps the cutter (about 1 minute). Keep the filament path clear." it="La stampante si azzera e fa scorrevolare la taglierina (circa 1 minuto). Mantenere libero il percorso del filamento."/>
   <translation tag="The printer homes if needed, then finds the cutter&apos;s position. Keep the filament path clear." it="La stampante si azzera se serve, poi individua la posizione della taglierina. Mantenere libero il percorso del filamento."/>
-  <translation tag="The printer homes, then moves the plate as far from the nozzle as it goes. Some spools are not heat-resistant enough and can deform. Nothing moves from this screen until you confirm the spools are off the bed; Mainsail, macros and prints sent from a slicer are not blocked." it="La stampante esegue l&apos;homing, poi allontana il piano dall&apos;ugello il più possibile. Alcune bobine non resistono abbastanza al calore e possono deformarsi. Da questa schermata non si muove nulla finché non confermi che le bobine non sono più sul piano; Mainsail, le macro e le stampe inviate da uno slicer non vengono bloccati."/>
   <translation tag="The printer homes, then probes each screw position." it="La stampante esegue l&apos;homing, poi tasta ogni posizione delle viti."/>
   <translation tag="The printer is already resuming the print" it="La stampante sta già riprendendo la stampa"/>
   <translation tag="The printer is back" it="La stampante è tornata disponibile"/>
@@ -6537,6 +6539,7 @@
   <translation tag="Toolhead Calibration Running" it="Calibrazione testine in corso"/>
   <translation tag="Toolhead LED" it="LED della testina"/>
   <translation tag="Toolhead Offset Calibration" it="Calibrazione offset testine"/>
+  <translation tag="Toolhead Presets" it="Preset della testina"/>
   <translation tag="Toolhead Sensor" it="Sensore testina"/>
   <translation tag="Toolhead Style" it="Stile testina"/>
   <translation tag="Toolhead X" it="Testina X"/>

@@ -100,7 +100,7 @@
   <translation tag="--°C" tr="--°C"/>
   <translation tag="..." tr="..."/>
   <translation tag="/wk" tr="/hafta"/>
-  <translation tag="0 = computed" tr="0 = hesaplanan"/>
+  <translation tag="0 = automatic" tr="0 = otomatik"/>
   <translation tag="0 events queued" tr="Sırada 0 olay"/>
   <translation tag="0 slots" tr="0 yuva"/>
   <translation tag="0.4-2mm direct drive, 4-6mm bowden" tr="0,4–2 mm doğrudan tahrik, 4–6 mm Bowden"/>
@@ -934,6 +934,7 @@
   <translation tag="Caliper reading" tr="Kumpas ölçümü"/>
   <translation tag="Cam" tr="Kamera"/>
   <translation tag="Camera" tr="Kamera"/>
+  <translation tag="Camera Settings" tr="Kamera Ayarları"/>
   <translation tag="Camera checks the bed is empty before each print" tr="Kamera her baskı öncesi tablanın boş olduğunu kontrol eder"/>
   <translation tag="Can&apos;t change this while a print is running." tr="Baskı sırasında değiştirilemez."/>
   <translation tag="Can&apos;t connect — try forgetting and re-pairing the printer" tr="Bağlanılamadı — yazıcıyı kaldırıp yeniden eşleştirin"/>
@@ -4064,6 +4065,7 @@
   <translation tag="Path Sensors" tr="Yol Sensörleri"/>
   <translation tag="Pause" tr="Duraklat"/>
   <translation tag="Pause Layer" tr="Duraklatma Katmanı"/>
+  <translation tag="Pause Queue" tr="Kuyruğu Duraklat"/>
   <translation tag="Pause at Layer" tr="Katmanda Duraklat"/>
   <translation tag="Pause macro not configured" tr="Duraklatma makrosu yapılandırılmamış"/>
   <translation tag="Pause on Detection" tr="Algılandığında Duraklat"/>
@@ -5095,7 +5097,6 @@
   <translation tag="Select a valid tool" tr="Geçerli bir baskı kafası seçin"/>
   <translation tag="Select a valid {}" tr="Geçerli bir {} seçin"/>
   <translation tag="Select a {}" tr="Bir {} seçin"/>
-  <translation tag="Select at least one" tr="En az birini seçin"/>
   <translation tag="Select fan" tr="Fan seç"/>
   <translation tag="Select gate" tr="Geçit seç"/>
   <translation tag="Select macro for first button" tr="Birinci düğme için makro seç"/>
@@ -5426,6 +5427,7 @@
   <translation tag="Start Over" tr="Baştan başla"/>
   <translation tag="Start Print" tr="Baskıyı Başlat"/>
   <translation tag="Start Probing" tr="Ölçümü başlat"/>
+  <translation tag="Start Queue" tr="Kuyruğu Başlat"/>
   <translation tag="Start Tuning" tr="Ayarlamayı başlat"/>
   <translation tag="Start a new {} h interval? The hours counted so far are discarded." tr="Yeni bir {} saatlik dönem başlatılsın mı? Şimdiye kadar sayılan saatler sıfırlanır."/>
   <translation tag="Start anyway?" tr="Yine de başlatılsın mı?"/>
@@ -6068,9 +6070,9 @@
   <translation tag="The printer homes X and Y if needed, then drives the toolhead into the cutter to find its position. Unload the filament first." tr="Yazıcı gerekirse X ve Y eksenlerini referanslar, ardından kesicinin konumunu belirlemek için baskı kafasını kesiciye götürür. Önce filamenti boşaltın."/>
   <translation tag="The printer homes X and Y, moves the toolhead to the middle of the bed and sets each belt with its tensioner. The motors are released when it finishes, so home before moving the printer." tr="Yazıcı X ve Y eksenlerini referanslar, baskı kafasını tablanın ortasına taşır ve kayışların gerginliğini ayarlar. İşlem bitince motorlar serbest kalır; yazıcıyı hareket ettirmeden önce eksenleri yeniden referanslayın."/>
   <translation tag="The printer homes X and Y, moves the toolhead to the middle of the bed and sets each belt with its tensioner. The motors are released when it finishes, so home before moving the printer. Clear the bed first." tr="Yazıcı X ve Y eksenlerini referanslar, baskı kafasını tablanın ortasına taşır ve her kayışı gerdiricisiyle ayarlar. İşlem bitince motorlar serbest bırakılır; yazıcıyı hareket ettirmeden önce eksenleri yeniden referanslayın. Önce tablayı boşaltın."/>
+  <translation tag="The printer homes and moves the plate away from the nozzle. Some spools soften and deform in the heat. Nothing moves from this screen until you confirm the spools are off the bed. Prints and macros sent from a computer are not blocked." tr="Yazıcı eksenleri referanslar ve tablayı nozuldan uzaklaştırır. Bazı makaralar ısıda yumuşayıp şekil bozar. Makaraların tabladan alındığını onaylayana kadar bu ekrandan hiçbir şey hareket etmez. Bilgisayardan gönderilen baskılar ve makrolar engellenmez."/>
   <translation tag="The printer homes and sweeps the cutter (about 1 minute). Keep the filament path clear." tr="Yazıcı eksenleri referanslayıp kesiciyi hareket ettirir (yaklaşık 1 dakika). Filament yolunu açık tutun."/>
   <translation tag="The printer homes if needed, then finds the cutter&apos;s position. Keep the filament path clear." tr="Yazıcı gerekirse eksenleri referanslar, ardından kesicinin konumunu belirler. Filament yolunu açık tutun."/>
-  <translation tag="The printer homes, then moves the plate as far from the nozzle as it goes. Some spools are not heat-resistant enough and can deform. Nothing moves from this screen until you confirm the spools are off the bed; Mainsail, macros and prints sent from a slicer are not blocked." tr="Yazıcı önce eksenleri referanslar, ardından tablayı nozuldan olabildiğince uzaklaştırır. Bazı makaralar ısıya dayanıklı olmayabilir ve şekilleri bozulabilir. Makaraların tabladan kaldırıldığını onaylayana kadar bu ekrandan hareket başlatılmaz; ancak Mainsail, makrolar ve dilimleyiciden gönderilen baskılar engellenmez."/>
   <translation tag="The printer homes, then probes each screw position." tr="Yazıcı eksenleri referanslar, ardından her vidanın konumunu problar."/>
   <translation tag="The printer is already resuming the print" tr="Yazıcı baskıyı sürdürme işlemine zaten başladı"/>
   <translation tag="The printer is back" tr="Yazıcı yeniden bağlandı"/>
@@ -6537,6 +6539,7 @@
   <translation tag="Toolhead Calibration Running" tr="Baskı Kafası Kalibrasyonu Çalışıyor"/>
   <translation tag="Toolhead LED" tr="Baskı Kafası LED&apos;i"/>
   <translation tag="Toolhead Offset Calibration" tr="Baskı Kafası Ofset Kalibrasyonu"/>
+  <translation tag="Toolhead Presets" tr="Baskı Kafası Ön Ayarları"/>
   <translation tag="Toolhead Sensor" tr="Baskı Kafası Sensörü"/>
   <translation tag="Toolhead Style" tr="Baskı Kafası Stili"/>
   <translation tag="Toolhead X" tr="Baskı Kafası X"/>

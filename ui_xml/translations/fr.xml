@@ -107,7 +107,7 @@
   <translation tag="--°C" fr="--°C"/>
   <translation tag="..." fr="..."/>
   <translation tag="/wk" fr="/sem."/>
-  <translation tag="0 = computed" fr="0 = calculé"/>
+  <translation tag="0 = automatic" fr="0 = automatique"/>
   <translation tag="0 events queued" fr="0 événement en file"/>
   <translation tag="0 slots" fr="0 emplacements"/>
   <translation tag="0.4-2mm direct drive, 4-6mm bowden" fr="0.4-2mm entraînement direct, 4-6mm bowden"/>
@@ -941,6 +941,7 @@
   <translation tag="Caliper reading" fr="Mesure au pied à coulisse"/>
   <translation tag="Cam" fr="Cam"/>
   <translation tag="Camera" fr="Caméra"/>
+  <translation tag="Camera Settings" fr="Paramètres de la caméra"/>
   <translation tag="Camera checks the bed is empty before each print" fr="La caméra vérifie que le plateau est vide avant chaque impression"/>
   <translation tag="Can&apos;t change this while a print is running." fr="Impossible de modifier pendant une impression."/>
   <translation tag="Can&apos;t connect — try forgetting and re-pairing the printer" fr="Connexion impossible — essayez d&apos;oublier et de réappairer l&apos;imprimante"/>
@@ -4072,6 +4073,7 @@
   <translation tag="Path Sensors" fr="Capteurs du trajet"/>
   <translation tag="Pause" fr="Pause"/>
   <translation tag="Pause Layer" fr="Couche de pause"/>
+  <translation tag="Pause Queue" fr="Suspendre la file"/>
   <translation tag="Pause at Layer" fr="Pause à la couche"/>
   <translation tag="Pause macro not configured" fr="Macro de pause non configurée"/>
   <translation tag="Pause on Detection" fr="Pause à la détection"/>
@@ -5103,7 +5105,6 @@
   <translation tag="Select a valid tool" fr="Sélectionnez un outil valide"/>
   <translation tag="Select a valid {}" fr="Sélectionnez une valeur valide pour {}"/>
   <translation tag="Select a {}" fr="Sélectionnez {}"/>
-  <translation tag="Select at least one" fr="Sélectionnez au moins un"/>
   <translation tag="Select fan" fr="Sélectionner un ventilateur"/>
   <translation tag="Select gate" fr="Sélectionner la gate"/>
   <translation tag="Select macro for first button" fr="Sélectionner la macro pour le premier bouton"/>
@@ -5434,6 +5435,7 @@
   <translation tag="Start Over" fr="Recommencer"/>
   <translation tag="Start Print" fr="Lancer l&apos;impression"/>
   <translation tag="Start Probing" fr="Démarrer le palpage"/>
+  <translation tag="Start Queue" fr="Démarrer la file"/>
   <translation tag="Start Tuning" fr="Démarrer le réglage"/>
   <translation tag="Start a new {} h interval? The hours counted so far are discarded." fr="Commencer un nouvel intervalle de {} h ? Les heures comptées jusqu’ici sont perdues."/>
   <translation tag="Start anyway?" fr="Démarrer quand même ?"/>
@@ -6076,9 +6078,9 @@
   <translation tag="The printer homes X and Y if needed, then drives the toolhead into the cutter to find its position. Unload the filament first." fr="L&apos;imprimante prend l&apos;origine de X et Y si nécessaire, puis pousse la tête contre le coupeur pour trouver sa position. Déchargez d&apos;abord le filament."/>
   <translation tag="The printer homes X and Y, moves the toolhead to the middle of the bed and sets each belt with its tensioner. The motors are released when it finishes, so home before moving the printer." fr="L&apos;imprimante prend l&apos;origine de X et Y, place la tête au centre du plateau et règle chaque courroie avec son tendeur. Les moteurs sont relâchés à la fin : prenez l&apos;origine avant de déplacer l&apos;imprimante."/>
   <translation tag="The printer homes X and Y, moves the toolhead to the middle of the bed and sets each belt with its tensioner. The motors are released when it finishes, so home before moving the printer. Clear the bed first." fr="L&apos;imprimante prend l&apos;origine de X et Y, place la tête au centre du plateau et règle chaque courroie avec son tendeur. Les moteurs sont relâchés à la fin : prenez l&apos;origine avant de déplacer l&apos;imprimante. Dégagez d&apos;abord le plateau."/>
+  <translation tag="The printer homes and moves the plate away from the nozzle. Some spools soften and deform in the heat. Nothing moves from this screen until you confirm the spools are off the bed. Prints and macros sent from a computer are not blocked." fr="L&apos;imprimante fait sa prise d&apos;origine et éloigne le plateau de la buse. Certaines bobines ramollissent et se déforment à la chaleur. Rien ne bouge depuis cet écran tant que vous n&apos;avez pas confirmé que les bobines ne sont plus sur le plateau. Les impressions et macros envoyées depuis un ordinateur ne sont pas bloquées."/>
   <translation tag="The printer homes and sweeps the cutter (about 1 minute). Keep the filament path clear." fr="L&apos;imprimante prend l&apos;origine et balaie le coupeur (environ 1 minute). Laissez le chemin du filament dégagé."/>
   <translation tag="The printer homes if needed, then finds the cutter&apos;s position. Keep the filament path clear." fr="L&apos;imprimante prend l&apos;origine si nécessaire, puis localise la position du coupeur. Laissez le chemin du filament dégagé."/>
-  <translation tag="The printer homes, then moves the plate as far from the nozzle as it goes. Some spools are not heat-resistant enough and can deform. Nothing moves from this screen until you confirm the spools are off the bed; Mainsail, macros and prints sent from a slicer are not blocked." fr="L&apos;imprimante fait sa prise d&apos;origine, puis éloigne le plateau de la buse autant que possible. Certaines bobines ne supportent pas assez la chaleur et peuvent se déformer. Rien ne bouge depuis cet écran tant que vous n&apos;avez pas confirmé que les bobines ne sont plus sur le plateau ; Mainsail, les macros et les impressions envoyées depuis un slicer ne sont pas bloqués."/>
   <translation tag="The printer homes, then probes each screw position." fr="L&apos;imprimante se met à l&apos;origine, puis palpe chaque position de vis."/>
   <translation tag="The printer is already resuming the print" fr="L&apos;imprimante reprend déjà l&apos;impression"/>
   <translation tag="The printer is back" fr="L&apos;imprimante est de retour"/>
@@ -6545,6 +6547,7 @@
   <translation tag="Toolhead Calibration Running" fr="Calibration des têtes d&apos;outil en cours"/>
   <translation tag="Toolhead LED" fr="LED de la tête d&apos;outil"/>
   <translation tag="Toolhead Offset Calibration" fr="Calibration des offsets des têtes d&apos;outil"/>
+  <translation tag="Toolhead Presets" fr="Préréglages de la tête"/>
   <translation tag="Toolhead Sensor" fr="Capteur de tête d&apos;outil"/>
   <translation tag="Toolhead Style" fr="Style de tête d&apos;outil"/>
   <translation tag="Toolhead X" fr="Tête d&apos;outil X"/>

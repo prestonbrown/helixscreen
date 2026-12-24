@@ -119,7 +119,7 @@ translations:
   --°C: --°C
   '...': '...'
   /wk: '/주'
-  0 = computed: 0 = 자동 계산
+  0 = automatic: 0 = 자동
   0 events queued: 대기 중인 이벤트 0개
   0 slots: 슬롯 0개
   '0.4-2mm direct drive, 4-6mm bowden': '직결식(Direct drive) 0.4-2mm, 보우덴(Bowden) 4-6mm'
@@ -5220,7 +5220,6 @@ translations:
   Select a valid tool: '유효한 툴을 선택하세요'
   Select a valid {}: '유효한 {}을(를) 선택하세요'
   Select a {}: '{} 선택'
-  Select at least one: '하나 이상 선택하세요'
   Select fan: '팬 선택'
   Select gate: '게이트 선택'
   Select macro for first button: '첫 번째 버튼 매크로 선택'
@@ -6220,8 +6219,6 @@ translations:
   : '프린터가 X축 및 Y축 원점 복귀 후 툴헤드를 베드 중앙으로 이동해 텐셔너로 각 벨트 장력을 조절합니다. 완료 후 모터 잠금이 해제되므로 프린터를 움직이기 전에 원점 복귀를 실행하세요. 먼저 베드를 비우세요.'
   The printer homes and sweeps the cutter (about 1 minute). Keep the filament path clear.: '프린터가 원점 복귀 후 커터를 이동해 보정합니다(약 1분 소요). 필라멘트 경로를 비워 두세요.'
   The printer homes if needed, then finds the cutter's position. Keep the filament path clear.: '필요 시 원점 복귀 후 커터 위치를 찾습니다. 필라멘트 경로를 비워 두세요.'
-  ? The printer homes, then moves the plate as far from the nozzle as it goes. Some spools are not heat-resistant enough and can deform. Nothing moves from this screen until you confirm the spools are off the bed; Mainsail, macros and prints sent from a slicer are not blocked.
-  : '프린터가 원점 복귀 후 플레이트를 노즐에서 가장 먼 위치로 내립니다. 일부 스풀은 내열성이 약해 변형될 수 있습니다. 베드에서 스풀을 내렸음을 확인할 때까지 이 화면에서는 모터가 움직이지 않지만 Mainsail, 매크로 및 슬라이서에서 전송된 출력은 차단되지 않습니다.'
   The printer homes, then probes each screw position.: '프린터가 원점 복귀 후 각 나사 위치를 프로빙합니다.'
   The printer is already resuming the print: '프린터가 이미 출력을 재개하는 중입니다'
   The printer is back: '프린터가 다시 연결되었습니다'
@@ -7861,3 +7858,9 @@ translations:
   'Install the HelixPrint plugin to change it here.': '여기서 변경하려면 HelixPrint 플러그인을 설치하세요.'
   'Still reading this file. Try again in a moment.': '파일을 읽는 중입니다. 잠시 후 다시 시도하세요.'
   'Can''t tell which tool {} is for, so it was not run': '{}의 대상 툴을 알 수 없어 실행하지 않았습니다'
+  Camera Settings: 카메라 설정
+  Toolhead Presets: 툴헤드 프리셋
+  Pause Queue: 대기열 일시정지
+  Start Queue: 대기열 시작
+  ? The printer homes and moves the plate away from the nozzle. Some spools soften and deform in the heat. Nothing moves from this screen until you confirm the spools are off the bed. Prints and macros sent from a computer are not blocked.
+  : 프린터가 원점 복귀 후 플레이트를 노즐에서 멀리 이동합니다. 일부 스풀은 열에 물러져 변형될 수 있습니다. 베드에서 스풀을 내렸음을 확인할 때까지 이 화면에서는 모터가 움직이지 않습니다. 컴퓨터에서 보낸 출력과 매크로는 차단되지 않습니다.

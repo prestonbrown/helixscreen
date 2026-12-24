@@ -1093,6 +1093,19 @@ const char* NavigationManager::top_overlay_fault_title() const {
     return view ? view->fault_title() : nullptr;
 }
 
+void NavigationManager::tell_views_fault_raised() {
+    // A view may close itself from the call, which is queued: the stack holds still.
+    if (IPanelLifecycle* panel = panels_.instance(static_cast<int>(active_panel_))) {
+        panel->on_fault_raised();
+    }
+    for (lv_obj_t* entry : panel_stack_) {
+        const auto it = overlay_instances_.find(entry);
+        if (it != overlay_instances_.end() && it->second) {
+            it->second->on_fault_raised();
+        }
+    }
+}
+
 void NavigationManager::publish_top_overlay() const {
     std::string id;
     if (panel_stack_.size() > 1 && panel_stack_.back()) {
@@ -2154,6 +2167,12 @@ const char* top_overlay_fault_title() {
     return NavigationManager::is_destroyed()
                ? nullptr
                : NavigationManager::instance().top_overlay_fault_title();
+}
+
+void tell_views_fault_raised() {
+    if (!NavigationManager::is_destroyed()) {
+        NavigationManager::instance().tell_views_fault_raised();
+    }
 }
 
 lv_obj_t* app_layout() {

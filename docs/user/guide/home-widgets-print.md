@@ -21,7 +21,7 @@ Tap anywhere else on the widget to open the [Job Queue Manager](#job-queue-manag
 
 ## Job Queue Manager
 
-Tap the **Job Queue** widget to open the queue manager, a full-screen modal for managing your print queue.
+Tap the **Job Queue** widget to open the queue manager, a full-screen page for managing your print queue.
 
 ### Queue State
 
@@ -30,7 +30,7 @@ At the top, you'll see the current queue state:
 - **Queue: Ready** - the queue is active. It starts jobs in order by itself only if Moonraker's `automatic_transition` is enabled in `moonraker.conf`; otherwise you start each one (see [Printing - Queueing a Print](printing.md#queueing-a-print))
 - **Queue: Paused** - the queue is paused; queued jobs won't start automatically
 
-Tap the **Start** or **Pause** button to toggle the queue state.
+Tap **Pause Queue** or **Start Queue** at the bottom to change it. This holds or releases the queue; it does not start a job.
 
 ### Job List
 
@@ -49,7 +49,7 @@ Jobs queued from HelixScreen's file view carry their saved options; jobs queued 
 
 **Close:** Tap the **back arrow** in the top-left corner to return to Home.
 
-![Job Queue panel, queue state, Pause button, job list](../../images/user/home-job-queue.png)
+![Job Queue page: queue state, job list, Pause Queue button](../../images/user/home-job-queue.png)
 
 ### Sync with Other Interfaces
 

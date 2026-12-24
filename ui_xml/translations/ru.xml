@@ -145,7 +145,7 @@
   <translation tag="--°C" ru="--°C"/>
   <translation tag="..." ru="..."/>
   <translation tag="/wk" ru="/нед."/>
-  <translation tag="0 = computed" ru="0 = вычислено"/>
+  <translation tag="0 = automatic" ru="0 = автоматически"/>
   <translation tag="0 events queued" ru="0 событий в очереди"/>
   <translation tag="0 slots" ru="{0} Слотов"/>
   <translation tag="0.4-2mm direct drive, 4-6mm bowden" ru="0.4-2мм для директа, 4-6мм для боудена"/>
@@ -985,6 +985,7 @@
   <translation tag="Caliper reading" ru="Показание штангенциркуля"/>
   <translation tag="Cam" ru="Кам"/>
   <translation tag="Camera" ru="Камера"/>
+  <translation tag="Camera Settings" ru="Настройки камеры"/>
   <translation tag="Camera checks the bed is empty before each print" ru="Камера проверяет, что стол пуст, перед каждой печатью"/>
   <translation tag="Can&apos;t change this while a print is running." ru="Нельзя изменить во время печати."/>
   <translation tag="Can&apos;t connect — try forgetting and re-pairing the printer" ru="Не удаётся подключиться — забудьте принтер и выполните сопряжение заново"/>
@@ -4124,6 +4125,7 @@
   <translation tag="Path Sensors" ru="Датчики пути"/>
   <translation tag="Pause" ru="Пауза"/>
   <translation tag="Pause Layer" ru="Слой паузы"/>
+  <translation tag="Pause Queue" ru="Приостановить очередь"/>
   <translation tag="Pause at Layer" ru="Пауза на слое"/>
   <translation tag="Pause macro not configured" ru="Макрос паузы не настроен"/>
   <translation tag="Pause on Detection" ru="Пауза при обнаружении"/>
@@ -5167,7 +5169,6 @@
   <translation tag="Select a valid tool" ru="Выберите корректный инструмент"/>
   <translation tag="Select a valid {}" ru="Выберите допустимое значение для {}"/>
   <translation tag="Select a {}" ru="Выберите {}"/>
-  <translation tag="Select at least one" ru="Выберите хотя бы один"/>
   <translation tag="Select fan" ru="Выберите вентилятор"/>
   <translation tag="Select gate" ru="Выбор шлюза"/>
   <translation tag="Select macro for first button" ru="Выберите макрос для первой кнопки"/>
@@ -5498,6 +5499,7 @@
   <translation tag="Start Over" ru="Начать заново"/>
   <translation tag="Start Print" ru="Начать печать"/>
   <translation tag="Start Probing" ru="Начать зондирование"/>
+  <translation tag="Start Queue" ru="Запустить очередь"/>
   <translation tag="Start Tuning" ru="Начать настройку"/>
   <translation tag="Start a new {} h interval? The hours counted so far are discarded." ru="Начать новый интервал {} ч? Отсчитанные часы будут сброшены."/>
   <translation tag="Start anyway?" ru="Всё равно начать?"/>
@@ -6140,9 +6142,9 @@
   <translation tag="The printer homes X and Y if needed, then drives the toolhead into the cutter to find its position. Unload the filament first." ru="Принтер при необходимости паркует X и Y, затем подводит головку к резаку, чтобы определить его положение. Сначала выгрузите филамент."/>
   <translation tag="The printer homes X and Y, moves the toolhead to the middle of the bed and sets each belt with its tensioner. The motors are released when it finishes, so home before moving the printer." ru="Принтер паркует X и Y, переводит головку в центр стола и настраивает каждый ремень его натяжителем. По окончании моторы отключаются, поэтому выполните парковку перед перемещением принтера."/>
   <translation tag="The printer homes X and Y, moves the toolhead to the middle of the bed and sets each belt with its tensioner. The motors are released when it finishes, so home before moving the printer. Clear the bed first." ru="Принтер паркует X и Y, переводит головку в центр стола и настраивает каждый ремень его натяжителем. По окончании моторы отключаются, поэтому выполните парковку перед перемещением принтера. Сначала освободите стол."/>
+  <translation tag="The printer homes and moves the plate away from the nozzle. Some spools soften and deform in the heat. Nothing moves from this screen until you confirm the spools are off the bed. Prints and macros sent from a computer are not blocked." ru="Принтер выполнит парковку и отведёт стол от сопла. Некоторые катушки размягчаются и деформируются от нагрева. С этого экрана ничего не будет двигаться, пока вы не подтвердите, что катушки сняты со стола. Печать и макросы, отправленные с компьютера, не блокируются."/>
   <translation tag="The printer homes and sweeps the cutter (about 1 minute). Keep the filament path clear." ru="Принтер ищет ноль и прощупывает резак (около 1 минуты). Держите путь филамента свободным."/>
   <translation tag="The printer homes if needed, then finds the cutter&apos;s position. Keep the filament path clear." ru="Принтер при необходимости ищет ноль, затем определяет положение резака. Держите путь филамента свободным."/>
-  <translation tag="The printer homes, then moves the plate as far from the nozzle as it goes. Some spools are not heat-resistant enough and can deform. Nothing moves from this screen until you confirm the spools are off the bed; Mainsail, macros and prints sent from a slicer are not blocked." ru="Принтер выполнит парковку, затем отведёт стол как можно дальше от сопла. Некоторые катушки недостаточно термостойкие и могут деформироваться. С этого экрана ничего не будет двигаться, пока вы не подтвердите, что катушки сняты со стола; Mainsail, макросы и печать, отправленная из слайсера, не блокируются."/>
   <translation tag="The printer homes, then probes each screw position." ru="Принтер выполняет парковку, затем измеряет каждую позицию винта."/>
   <translation tag="The printer is already resuming the print" ru="Принтер уже продолжает печать"/>
   <translation tag="The printer is back" ru="Принтер снова на связи"/>
@@ -6609,6 +6611,7 @@
   <translation tag="Toolhead Calibration Running" ru="Идёт калибровка головок"/>
   <translation tag="Toolhead LED" ru="LED печатающей головки"/>
   <translation tag="Toolhead Offset Calibration" ru="Калибровка смещений головок"/>
+  <translation tag="Toolhead Presets" ru="Пресеты головки"/>
   <translation tag="Toolhead Sensor" ru="Датчик печатающей головки"/>
   <translation tag="Toolhead Style" ru="Стиль печатающей головки"/>
   <translation tag="Toolhead X" ru="Печатающая головка X"/>

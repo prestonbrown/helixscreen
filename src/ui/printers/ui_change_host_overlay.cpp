@@ -108,7 +108,8 @@ bool ChangeHostOverlay::open(CompletionCallback on_changed, AddCallback on_add) 
     add_callback_ = std::move(on_add);
     const bool adding = static_cast<bool>(add_callback_);
     lv_subject_set_int(&adding_subject_, adding ? 1 : 0);
-    lv_subject_set_string(&title_subject_, adding ? lv_tr("Add Printer") : lv_tr("Host"));
+    lv_subject_set_string(&title_subject_,
+                          adding ? lv_tr("Add Printer") : lv_tr("Change Printer Host"));
 
     // A new printer starts empty; otherwise the fields show the active printer's host.
     Config* config = Config::get_instance();

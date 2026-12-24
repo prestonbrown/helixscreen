@@ -100,7 +100,7 @@
   <translation tag="--°C" ko="--°C"/>
   <translation tag="..." ko="..."/>
   <translation tag="/wk" ko="/주"/>
-  <translation tag="0 = computed" ko="0 = 자동 계산"/>
+  <translation tag="0 = automatic" ko="0 = 자동"/>
   <translation tag="0 events queued" ko="대기 중인 이벤트 0개"/>
   <translation tag="0 slots" ko="슬롯 0개"/>
   <translation tag="0.4-2mm direct drive, 4-6mm bowden" ko="직결식(Direct drive) 0.4-2mm, 보우덴(Bowden) 4-6mm"/>
@@ -934,6 +934,7 @@
   <translation tag="Caliper reading" ko="캘리퍼스 측정값"/>
   <translation tag="Cam" ko="카메라"/>
   <translation tag="Camera" ko="카메라"/>
+  <translation tag="Camera Settings" ko="카메라 설정"/>
   <translation tag="Camera checks the bed is empty before each print" ko="출력 전마다 카메라로 베드가 비어 있는지 확인합니다"/>
   <translation tag="Can&apos;t change this while a print is running." ko="출력 중에는 변경할 수 없습니다."/>
   <translation tag="Can&apos;t connect — try forgetting and re-pairing the printer" ko="연결할 수 없습니다 — 프린터를 등록 해제한 후 다시 페어링해 보세요"/>
@@ -4064,6 +4065,7 @@
   <translation tag="Path Sensors" ko="경로 센서"/>
   <translation tag="Pause" ko="일시정지"/>
   <translation tag="Pause Layer" ko="일시정지 레이어"/>
+  <translation tag="Pause Queue" ko="대기열 일시정지"/>
   <translation tag="Pause at Layer" ko="지정 레이어에서 일시정지"/>
   <translation tag="Pause macro not configured" ko="일시정지 매크로가 구성되지 않음"/>
   <translation tag="Pause on Detection" ko="감지 시 일시정지"/>
@@ -5095,7 +5097,6 @@
   <translation tag="Select a valid tool" ko="유효한 툴을 선택하세요"/>
   <translation tag="Select a valid {}" ko="유효한 {}을(를) 선택하세요"/>
   <translation tag="Select a {}" ko="{} 선택"/>
-  <translation tag="Select at least one" ko="하나 이상 선택하세요"/>
   <translation tag="Select fan" ko="팬 선택"/>
   <translation tag="Select gate" ko="게이트 선택"/>
   <translation tag="Select macro for first button" ko="첫 번째 버튼 매크로 선택"/>
@@ -5426,6 +5427,7 @@
   <translation tag="Start Over" ko="처음부터 다시 시작"/>
   <translation tag="Start Print" ko="출력 시작"/>
   <translation tag="Start Probing" ko="프로빙 시작"/>
+  <translation tag="Start Queue" ko="대기열 시작"/>
   <translation tag="Start Tuning" ko="튜닝 시작"/>
   <translation tag="Start a new {} h interval? The hours counted so far are discarded." ko="새 {}시간 주기를 시작할까요? 지금까지 누적된 시간은 초기화됩니다."/>
   <translation tag="Start anyway?" ko="그래도 시작할까요?"/>
@@ -6068,9 +6070,9 @@
   <translation tag="The printer homes X and Y if needed, then drives the toolhead into the cutter to find its position. Unload the filament first." ko="필요 시 X축과 Y축 원점 복귀 후 툴헤드를 커터로 이동해 위치를 찾습니다. 먼저 필라멘트를 언로드하세요."/>
   <translation tag="The printer homes X and Y, moves the toolhead to the middle of the bed and sets each belt with its tensioner. The motors are released when it finishes, so home before moving the printer." ko="프린터가 X축과 Y축 원점 복귀 후 툴헤드를 베드 중앙으로 이동하여 텐셔너로 각 벨트를 조절합니다. 완료 후 모터 잠금이 해제되므로 이동하기 전에 원점 복귀하세요."/>
   <translation tag="The printer homes X and Y, moves the toolhead to the middle of the bed and sets each belt with its tensioner. The motors are released when it finishes, so home before moving the printer. Clear the bed first." ko="프린터가 X축 및 Y축 원점 복귀 후 툴헤드를 베드 중앙으로 이동해 텐셔너로 각 벨트 장력을 조절합니다. 완료 후 모터 잠금이 해제되므로 프린터를 움직이기 전에 원점 복귀를 실행하세요. 먼저 베드를 비우세요."/>
+  <translation tag="The printer homes and moves the plate away from the nozzle. Some spools soften and deform in the heat. Nothing moves from this screen until you confirm the spools are off the bed. Prints and macros sent from a computer are not blocked." ko="프린터가 원점 복귀 후 플레이트를 노즐에서 멀리 이동합니다. 일부 스풀은 열에 물러져 변형될 수 있습니다. 베드에서 스풀을 내렸음을 확인할 때까지 이 화면에서는 모터가 움직이지 않습니다. 컴퓨터에서 보낸 출력과 매크로는 차단되지 않습니다."/>
   <translation tag="The printer homes and sweeps the cutter (about 1 minute). Keep the filament path clear." ko="프린터가 원점 복귀 후 커터를 이동해 보정합니다(약 1분 소요). 필라멘트 경로를 비워 두세요."/>
   <translation tag="The printer homes if needed, then finds the cutter&apos;s position. Keep the filament path clear." ko="필요 시 원점 복귀 후 커터 위치를 찾습니다. 필라멘트 경로를 비워 두세요."/>
-  <translation tag="The printer homes, then moves the plate as far from the nozzle as it goes. Some spools are not heat-resistant enough and can deform. Nothing moves from this screen until you confirm the spools are off the bed; Mainsail, macros and prints sent from a slicer are not blocked." ko="프린터가 원점 복귀 후 플레이트를 노즐에서 가장 먼 위치로 내립니다. 일부 스풀은 내열성이 약해 변형될 수 있습니다. 베드에서 스풀을 내렸음을 확인할 때까지 이 화면에서는 모터가 움직이지 않지만 Mainsail, 매크로 및 슬라이서에서 전송된 출력은 차단되지 않습니다."/>
   <translation tag="The printer homes, then probes each screw position." ko="프린터가 원점 복귀 후 각 나사 위치를 프로빙합니다."/>
   <translation tag="The printer is already resuming the print" ko="프린터가 이미 출력을 재개하는 중입니다"/>
   <translation tag="The printer is back" ko="프린터가 다시 연결되었습니다"/>
@@ -6537,6 +6539,7 @@
   <translation tag="Toolhead Calibration Running" ko="툴헤드 보정 실행 중"/>
   <translation tag="Toolhead LED" ko="툴헤드 LED"/>
   <translation tag="Toolhead Offset Calibration" ko="툴헤드 오프셋 보정"/>
+  <translation tag="Toolhead Presets" ko="툴헤드 프리셋"/>
   <translation tag="Toolhead Sensor" ko="툴헤드 센서"/>
   <translation tag="Toolhead Style" ko="툴헤드 스타일"/>
   <translation tag="Toolhead X" ko="툴헤드 X"/>

@@ -32,6 +32,7 @@
   <translation tag="Calibrate input shaping to reduce ringing artifacts in prints" en-GB="Calibrate input shaping to reduce ringing artefacts in prints"/>
   <translation tag="Calibration canceled." en-GB="Calibration cancelled."/>
   <translation tag="Calibration results are waiting to be saved. Run SAVE_CONFIG, then open this page again." en-GB="Calibration results are waiting to be saved. Run SAVE_CONFIG, then open this page again."/>
+  <translation tag="Camera Settings" en-GB="Camera Settings"/>
   <translation tag="Canceled" en-GB="Cancelled"/>
   <translation tag="Canceled From" en-GB="Cancelled From"/>
   <translation tag="Canceling turns the chamber target off so the wait ends, then stops the print." en-GB="Cancelling turns the chamber target off so the wait ends, then stops the print."/>
@@ -128,6 +129,7 @@
   <translation tag="PC" en-GB="PC"/>
   <translation tag="Parts printed in the accent color" en-GB="Parts printed in the accent colour"/>
   <translation tag="Parts printed in the main color" en-GB="Parts printed in the main colour"/>
+  <translation tag="Pause Queue" en-GB="Pause Queue"/>
   <translation tag="Pick Color" en-GB="Pick Colour"/>
   <translation tag="Plugin: %s" en-GB="Plugin: %s"/>
   <translation tag="Preheat canceled" en-GB="Preheat cancelled"/>
@@ -162,6 +164,7 @@
   <translation tag="Spool {}" en-GB="Spool {}"/>
   <translation tag="Spoolman already has &quot;{}&quot; from this brand in a close color. Use it for lane {}, or add a new filament?" en-GB="Spoolman already has &quot;{}&quot; from this brand in a close colour. Use it for lane {}, or add a new filament?"/>
   <translation tag="Spoolman needs a color for this filament." en-GB="Spoolman needs a colour for this filament."/>
+  <translation tag="Start Queue" en-GB="Start Queue"/>
   <translation tag="Still reading the printer&apos;s lane records" en-GB="Still reading the printer&apos;s lane records"/>
   <translation tag="Switches the chamber light on when a print pauses, fails or is canceled.&#10;&#10;- It stays on until the next print starts or you switch it off.&#10;- Printer firmware that switches the light off when idle is paused meanwhile, where HelixScreen knows it.&#10;- Needs a chamber light HelixScreen can switch." en-GB="Switches the chamber light on when a print pauses, fails or is cancelled.&#10;&#10;- It stays on until the next print starts or you switch it off.&#10;- Printer firmware that switches the light off when idle is paused meanwhile, where HelixScreen knows it.&#10;- Needs a chamber light HelixScreen can switch."/>
   <translation tag="TD-1 filament color detection" en-GB="TD-1 filament colour detection"/>
@@ -182,6 +185,7 @@
   <translation tag="The printable size in millimeters (X × Y × Z), from the axis limits in the printer&apos;s Klipper config." en-GB="The printable size in millimetres (X × Y × Z), from the axis limits in the printer&apos;s Klipper config."/>
   <translation tag="The printer did not say how to pick up this toolhead yet. Try again once its filament system has finished connecting." en-GB="The printer did not say how to pick up this toolhead yet. Try again once its filament system has finished connecting."/>
   <translation tag="The printer has not reported whether Auto-Replenish is on" en-GB="The printer has not reported whether Auto-Replenish is on"/>
+  <translation tag="The printer homes and moves the plate away from the nozzle. Some spools soften and deform in the heat. Nothing moves from this screen until you confirm the spools are off the bed. Prints and macros sent from a computer are not blocked." en-GB="The printer homes and moves the plate away from the nozzle. Some spools soften and deform in the heat. Nothing moves from this screen until you confirm the spools are off the bed. Prints and macros sent from a computer are not blocked."/>
   <translation tag="The printer may home and move the toolhead, then the motorized tensioners set the X and Y belts. Keep the bed and gantry clear." en-GB="The printer may home and move the toolhead, then the motorised tensioners set the X and Y belts. Keep the bed and gantry clear."/>
   <translation tag="The ring print was canceled." en-GB="The ring print was cancelled."/>
   <translation tag="The ring turns skew correction off. If yours loads only when Klipper starts, restart Klipper afterward." en-GB="The ring turns skew correction off. If yours loads only when Klipper starts, restart Klipper afterwards."/>
@@ -196,6 +200,7 @@
   <translation tag="This unit has no calibration" en-GB="This unit has no calibration"/>
   <translation tag="This wait ends only at its temperature: canceling takes an emergency stop and a firmware restart." en-GB="This wait ends only at its temperature: cancelling takes an emergency stop and a firmware restart."/>
   <translation tag="Thread" en-GB="Thread"/>
+  <translation tag="Toolhead Presets" en-GB="Toolhead Presets"/>
   <translation tag="Tools: {}" en-GB="Tools: {}"/>
   <translation tag="Translucent" en-GB="Translucent"/>
   <translation tag="Try again in a moment." en-GB="Try again in a moment."/>

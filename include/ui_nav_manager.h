@@ -161,6 +161,9 @@ class NavigationManager {
 
     /// The fault_title() of the overlay on top, or nullptr when it shows no fault.
     [[nodiscard]] const char* top_overlay_fault_title() const;
+    /// Tell the active main panel and every open overlay that a printer fault's dialog
+    /// came up over them (IPanelLifecycle::on_fault_raised()).
+    void tell_views_fault_raised();
 
     /// True when @p obj is an overlay backdrop this manager tracks.
     [[nodiscard]] bool is_overlay_backdrop(const lv_obj_t* obj) const {
