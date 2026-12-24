@@ -154,7 +154,8 @@ const PrintStatusTileLayout& PrintStatusLayoutFitter::recompute() {
         lv_obj_t* progress = lv_obj_find_by_name(root, "ps_strip_progress");
         last_ = decide_print_status_tile_layout(
             w, h, gap, strip_row_height(progress), strip_stacked_height(progress), lane_tray,
-            checklist_height(root), tune ? tune_section_height(root) : 0);
+            checklist_height(root), tune ? tune_section_height(root) : 0,
+            theme_manager_get_spacing("metadata_clip_height"));
     }
     const auto set = [](lv_subject_t* s, int v) {
         if (s && lv_subject_get_int(s) != v) {

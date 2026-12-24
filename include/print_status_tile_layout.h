@@ -45,20 +45,23 @@ struct PrintStatusTileLayout {
 /// `strip_row_h` / `strip_stacked_h` the strip heights the current tier's fonts need.
 /// Carve order: the strip comes off `content_h` first, then the tiles split
 /// the rest (236:196 stacked, halves side by side), then any extra comes out
-/// of the job tile alone. With `lane_tray`, stacked tiles give the lane tray
-/// strip, up to its natural height, what the job tile can spare above the
-/// height its checklist goes compact at, or above `job_content_h` (what the job
-/// tile shows now needs, the pre-print checklist in full) when that is more.
-/// The printer tile keeps the height it
-/// has without the tray: too little room shrinks the tray or shows none,
-/// never the picture. Side by side never shows the tray.
+/// of the job tile alone; the printer tile keeps the height it has without
+/// them. The picture area a preview wants is 16:9 at the full width, over
+/// `job_text_h` of text under it. With `lane_tray`, stacked tiles give the
+/// lane tray strip up to its natural height while the picture area stays
+/// whole, else its smallest height while the job tile keeps the height its
+/// checklist goes compact at, or `job_content_h` (what the job tile shows now
+/// needs, the pre-print checklist in full) when that is more; below that the
+/// tray does not show. Side by side never shows it.
 /// `tune_natural_h` is the inline Tune section's laid-out height (0 when not
-/// yet measured). After the lane tray, stacked tiles give it that height out
-/// of the job tile alone, down to the same floor; too little room shows none,
-/// leaving the Tune button. Side by side never shows it.
-[[nodiscard]] PrintStatusTileLayout decide_print_status_tile_layout(
-    int32_t content_w, int32_t content_h, int32_t gap, int32_t strip_row_h, int32_t strip_stacked_h,
-    bool lane_tray = false, int32_t job_content_h = 0, int32_t tune_natural_h = 0);
+/// yet measured). After the lane tray, stacked tiles show it only where the
+/// picture area stays whole, else the Tune button opens it. Side by side never
+/// shows it.
+[[nodiscard]] PrintStatusTileLayout
+decide_print_status_tile_layout(int32_t content_w, int32_t content_h, int32_t gap,
+                                int32_t strip_row_h, int32_t strip_stacked_h,
+                                bool lane_tray = false, int32_t job_content_h = 0,
+                                int32_t tune_natural_h = 0, int32_t job_text_h = 0);
 
 /// The ultrawide arrangement of a `content_w` x `content_h` box whose columns sit
 /// `gap` apart, left to right: the preview square at the full height, the

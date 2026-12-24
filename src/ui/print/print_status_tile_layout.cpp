@@ -53,6 +53,12 @@ constexpr int32_t kPreviewFloorPct = 60;
 constexpr int32_t kLaneTrayMaxHeight = 120;
 constexpr int32_t kLaneTrayMinHeight = 48;
 
+// The stacked preview's picture area: a wide camera's shape at the full width.
+// The extras that have another home (Tune's button) or a short form (the tray)
+// give way to it.
+constexpr int32_t kPictureAspectW = 16;
+constexpr int32_t kPictureAspectH = 9;
+
 bool is_compact_job(int32_t job_w, int32_t job_h) {
     return job_w < kCompactMinJobWidth || job_h < kCompactMinJobHeight;
 }
@@ -61,8 +67,8 @@ bool is_compact_job(int32_t job_w, int32_t job_h) {
 PrintStatusTileLayout decide_print_status_tile_layout(int32_t content_w, int32_t content_h,
                                                       int32_t gap, int32_t strip_row_h,
                                                       int32_t strip_stacked_h, bool lane_tray,
-                                                      int32_t job_content_h,
-                                                      int32_t tune_natural_h) {
+                                                      int32_t job_content_h, int32_t tune_natural_h,
+                                                      int32_t job_text_h) {
     PrintStatusTileLayout out;
     const bool stacked = content_h > content_w && content_h >= kStackedMinHeight;
     out.arrangement =
@@ -73,32 +79,29 @@ PrintStatusTileLayout decide_print_status_tile_layout(int32_t content_w, int32_t
     // Carve order, top to bottom of the decision:
     //  1. the strip and its gap come off the content height;
     //  2. the tiles split what is left, 236:196 stacked or halves side by side;
-    //  3. extras come out of the job tile only, down to the height its
-    //     checklist goes compact at or the height what it shows now needs,
-    //     whichever is more. The printer tile keeps its step-2 height: the
-    //     picture is never squeezed to make room. The lane tray goes first; the
-    //     inline Tune section takes what is left after it, or none, and the
-    //     Tune button stays.
+    //  3. extras come out of the job tile only. The printer tile keeps its
+    //     step-2 height: the picture is never squeezed to make room. The lane
+    //     tray goes first: its natural height while the preview keeps its full
+    //     picture area over its text, else its smallest while the job tile
+    //     keeps the height its checklist goes compact at, or the height what
+    //     it shows now needs. The inline Tune section shows only where the
+    //     full picture area stays; elsewhere the Tune button opens it.
     const int32_t area_h = std::max<int32_t>(0, content_h - out.strip_h - gap);
     if (stacked) {
         const int32_t usable = std::max<int32_t>(0, area_h - gap);
         out.job_w = out.printer_w = content_w;
         out.job_h = usable * kJobTileWeight / (kJobTileWeight + kPrinterTileWeight);
         out.printer_h = usable - out.job_h;
-        if (lane_tray) {
-            // The tray strip and its gap, up to its natural height; less room
-            // than its smallest shows none.
-            const int32_t job_floor = std::max(kCompactMinJobHeight, job_content_h);
-            const int32_t job_spare = std::max<int32_t>(0, out.job_h - job_floor);
-            const int32_t tray_h = std::min(kLaneTrayMaxHeight, job_spare - gap);
-            if (tray_h >= kLaneTrayMinHeight) {
-                out.job_h -= tray_h + gap;
-                out.lane_tray = PrintStatusLaneTray::Strip;
-                out.lane_tray_h = tray_h;
-            }
+        const int32_t compact_floor = std::max(kCompactMinJobHeight, job_content_h);
+        const int32_t picture_floor =
+            std::max(compact_floor, job_text_h + content_w * kPictureAspectH / kPictureAspectW);
+        if (lane_tray && out.job_h - gap - kLaneTrayMinHeight >= compact_floor) {
+            out.lane_tray = PrintStatusLaneTray::Strip;
+            out.lane_tray_h =
+                std::clamp(out.job_h - gap - picture_floor, kLaneTrayMinHeight, kLaneTrayMaxHeight);
+            out.job_h -= out.lane_tray_h + gap;
         }
-        const int32_t tune_room = out.job_h - std::max(kCompactMinJobHeight, job_content_h);
-        if (tune_natural_h > 0 && tune_natural_h + gap <= tune_room) {
+        if (tune_natural_h > 0 && out.job_h - gap - tune_natural_h >= picture_floor) {
             out.job_h -= tune_natural_h + gap;
             out.tune_h = tune_natural_h;
         }
