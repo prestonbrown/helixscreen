@@ -20,8 +20,23 @@ constexpr int32_t kHeightPerScale = 8;
 constexpr int32_t kPathTierHeight = 72;
 constexpr uint32_t kNoFilament = 0xff000000u;
 constexpr uint32_t kUnloadedTip = 0x3a3a3a;
+// The darkest a nozzle tip is painted, so it stands off the dark theme's panel. The bake holds a
+// dark head's outline at the same level (RIM_FLOOR in scripts/unit_art/build.py).
+constexpr int kDarkestTip = 58;
 
 unsigned g_builds = 0;
+
+// A darker filament color raised to kDarkestTip, every channel by the same amount so its hue stays.
+lv_color_t tip_color(uint32_t rgb) {
+    lv_color_t c = lv_color_hex(rgb);
+    const int lift = kDarkestTip - (c.red * 54 + c.green * 183 + c.blue * 19) / 256;
+    if (lift > 0) {
+        c.red = static_cast<uint8_t>(std::min(255, c.red + lift));
+        c.green = static_cast<uint8_t>(std::min(255, c.green + lift));
+        c.blue = static_cast<uint8_t>(std::min(255, c.blue + lift));
+    }
+    return c;
+}
 
 lv_draw_buf_t* build_image(const ToolheadArt& art, int32_t height, int32_t width, uint32_t color,
                            const std::vector<UnitColorLayer>& regions) {
@@ -39,7 +54,7 @@ lv_draw_buf_t* build_image(const ToolheadArt& art, int32_t height, int32_t width
     // Each colored region under the nozzle, inside the drawing's own outline.
     baked_art_fill_regions(body, base, regions, UnitArtDepth::Back, "ToolheadArt");
     toolhead_art_compose(body.data.data(), tint.data.data(), shade.data.data(), body.w, body.h,
-                         lv_color_hex(color == kNoFilament ? kUnloadedTip : color));
+                         tip_color(color == kNoFilament ? kUnloadedTip : color));
     lv_draw_buf_t* buf = baked_art_buffer(body, width, height);
     if (buf)
         ++g_builds;
