@@ -6,7 +6,7 @@
 #include "ui_search_debounce.h"
 #include "ui_spool_wizard.h"
 #include "ui_spoolman_context_menu.h"
-#include "ui_spoolman_edit_modal.h"
+#include "ui_spoolman_edit_overlay.h"
 #include "ui_spoolman_list_view.h"
 
 #include "core/static_panel_registry.h"
@@ -159,7 +159,7 @@ class SpoolmanPanel : public OverlayBase {
 #endif
 
     helix::ui::SpoolmanContextMenu context_menu_;
-    helix::ui::SpoolEditModal edit_modal_;
+    helix::ui::SpoolEditOverlay edit_panel_;
 
     // Label Printing
 

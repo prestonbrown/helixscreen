@@ -812,18 +812,18 @@ must not assume destruction has begun.
 
 ## Advanced Patterns
 
-### Modals with Dynamic Content (SpoolEditModal)
+### Modals with Dynamic Content
 
 For modals that manage their own subjects and complex state:
 
 ```cpp
-class SpoolEditModal : public Modal {
+class DynamicContentModal : public Modal {
     SubjectManager subjects_;       // RAII subject lifecycle
     helix::Subject color_subject_;  // Bound to XML elements
     char color_buf_[32] = {0};      // String buffer for subject
 
-    const char* get_name() const override { return "Spool Edit Modal"; }
-    const char* component_name() const override { return "spoolman_edit_modal"; }
+    const char* get_name() const override { return "Dynamic Content Modal"; }
+    const char* component_name() const override { return "dynamic_content_modal"; }
 
     void on_show() override {
         init_subjects();
@@ -838,10 +838,11 @@ class SpoolEditModal : public Modal {
 
 > **Note:** The AMS slot editor is not a modal: it is `AmsEditOverlay`, a
 > NavigationManager overlay (`include/ui_ams_edit_overlay.h`) whose colors open
-> the color page (`ColorPickerPage`), another overlay. `SpoolEditModal`,
-> `ColorPickerModal` and `FilamentCatalogPickerModal` remain standalone modals
-> for their other consumers (SpoolmanPanel, the LED control, FilamentPanel
-> presets).
+> the color page (`ColorPickerPage`), another overlay. The spool editor
+> (`SpoolEditOverlay`) and the catalog picker (`FilamentCatalogPickerOverlay`) are
+> overlays too: a form that composes one thing is a slide-in panel with a header
+> Save (`FormPanelOverlay`), and Back with edits asks first. `ColorPickerModal`
+> remains a standalone modal for its other consumers (the LED control).
 
 ### Modals with Many Buttons (RunoutGuidanceModal)
 

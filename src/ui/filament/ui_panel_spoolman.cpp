@@ -655,14 +655,14 @@ void SpoolmanPanel::show_edit_modal(int spool_id) {
         return;
     }
 
-    edit_modal_.set_completion_callback([this](bool saved) {
+    edit_panel_.set_completion_callback([this](bool saved) {
         if (saved) {
             preserve_scroll_ = true;
             refresh_spools();
         }
     });
 
-    edit_modal_.show_for_source(lv_screen_active(), *spool, shown_source());
+    edit_panel_.show_for_source(lv_screen_active(), *spool, shown_source());
 }
 
 // Delete Spool

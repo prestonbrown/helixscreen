@@ -86,10 +86,10 @@ enum class ModalCloseReason {
  *
  * ## Usage - Complex Modals (subclass):
  * @code
- * class SpoolEditModal : public Modal {
+ * class ConfirmCalibrationModal : public Modal {
  * public:
- *     const char* get_name() const override { return "Spool Edit"; }
- *     const char* component_name() const override { return "spoolman_edit_modal"; }
+ *     const char* get_name() const override { return "Confirm Calibration"; }
+ *     const char* component_name() const override { return "confirm_calibration_modal"; }
  *
  * protected:
  *     void on_ok() override {

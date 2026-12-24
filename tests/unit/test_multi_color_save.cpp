@@ -6,10 +6,11 @@
 // multi_color_direction, and the mode names that join them.
 
 #include "ui_color_picker_view.h"
-#include "ui_spoolman_edit_modal.h"
+#include "ui_spoolman_edit_overlay.h"
 
 #include "../../src/ui/filament/ui_spool_canvas_internal.h"
 #include "../lvgl_ui_test_fixture.h"
+#include "../test_helpers/overlay_nav_scope.h"
 #include "ams_types.h"
 #include "core/update_queue.h"
 #include "filament_color_mode.h"
@@ -216,7 +217,8 @@ struct SpoolColorFixture : LVGLUITestFixture {
     MoonrakerClientMock client;
     MoonrakerAPIMock api{client, state};
     std::optional<SpoolInfo> spool;
-    helix::ui::SpoolEditModal modal;
+    std::optional<helix::test::OverlayNavScope> nav;
+    helix::ui::SpoolEditOverlay modal;
 
     SpoolColorFixture() {
         api.spoolman().get_spoolman_spool(
@@ -227,7 +229,7 @@ struct SpoolColorFixture : LVGLUITestFixture {
     }
     ~SpoolColorFixture() override {
         if (modal.is_visible()) {
-            modal.hide();
+            modal.close();
         }
     }
     void settle() {
@@ -237,12 +239,14 @@ struct SpoolColorFixture : LVGLUITestFixture {
         }
     }
     void open() {
+        nav.emplace(test_screen());
         REQUIRE(modal.show_for_spool(test_screen(), *spool, &api));
         settle();
     }
     /// Picks red in the color picker, saves, and returns the filament PATCH.
     json pick_red_and_save() {
-        lv_obj_t* color_row = lv_obj_get_parent(lv_obj_find_by_name(modal.dialog(), "color_label"));
+        lv_obj_t* color_row =
+            lv_obj_get_parent(lv_obj_find_by_name(modal.get_root(), "color_label"));
         REQUIRE(color_row != nullptr);
         lv_obj_send_event(color_row, LV_EVENT_CLICKED, nullptr);
         settle();
@@ -253,7 +257,7 @@ struct SpoolColorFixture : LVGLUITestFixture {
                           nullptr);
         settle();
         client.spoolman_mock().filament_updates.clear();
-        lv_obj_send_event(lv_obj_find_by_name(modal.dialog(), "btn_primary"), LV_EVENT_CLICKED,
+        lv_obj_send_event(lv_obj_find_by_name(modal.get_root(), "btn_spool_save"), LV_EVENT_CLICKED,
                           nullptr);
         settle();
         REQUIRE_FALSE(client.spoolman_mock().filament_updates.empty());
@@ -284,7 +288,7 @@ TEST_CASE_METHOD(SpoolColorFixture,
     spool->color_hex = "#E8E8FF80";
     REQUIRE(spool->is_translucent());
     open();
-    lv_obj_t* preview = lv_obj_find_by_name(modal.dialog(), "spool_preview");
+    lv_obj_t* preview = lv_obj_find_by_name(modal.get_root(), "spool_preview");
     REQUIRE(preview != nullptr);
     REQUIRE(helix::ui::spool_canvas_data(preview) != nullptr);
     CHECK(helix::ui::spool_canvas_data(preview)->translucent);

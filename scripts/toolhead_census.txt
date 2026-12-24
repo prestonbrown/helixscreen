@@ -469,7 +469,7 @@
 -   ui_xml/spool_tag_pick_modal.xml
 -   ui_xml/spool_wizard.xml
 -   ui_xml/spoolman_context_menu.xml
--   ui_xml/spoolman_edit_modal.xml
+-   ui_xml/spoolman_edit_overlay.xml
 -   ui_xml/spoolman_panel.xml
 -   ui_xml/spoolman_settings.xml
 -   ui_xml/spoolman_spool_row.xml

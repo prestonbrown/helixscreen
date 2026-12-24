@@ -21,7 +21,6 @@
 #include "ui_plugin_install_modal.h"
 #include "ui_preflight_check_modal.h"
 #include "ui_settings_barcode_scanner.h"
-#include "ui_spoolman_edit_modal.h"
 
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/print_control_buttons_test_access.h"
@@ -223,22 +222,4 @@ TEST_CASE_METHOD(FromEventFixture, "GuidedLoadModal: Cancel closes the wizard",
     REQUIRE(ModalStack::instance().owner_for(dialog) != nullptr);
     lv_obj_send_event(named(dialog, "btn_cancel_push"), LV_EVENT_CLICKED, nullptr);
     CHECK(ModalStack::instance().owner_for(dialog) == nullptr);
-}
-
-TEST_CASE_METHOD(FromEventFixture, "SpoolEditModal: the header's close ends the edit unsaved",
-                 "[modal][spoolman]") {
-    helix::ui::SpoolEditModal modal;
-    int completions = 0;
-    bool saved = true;
-    modal.set_completion_callback([&](bool s) {
-        ++completions;
-        saved = s;
-    });
-    SpoolInfo spool;
-    spool.id = 7;
-    REQUIRE(modal.show_for_spool(test_screen(), spool, nullptr));
-    lv_obj_send_event(named(modal.dialog(), "btn_close"), LV_EVENT_CLICKED, nullptr);
-    CHECK(completions == 1);
-    CHECK_FALSE(saved);
-    CHECK_FALSE(modal.is_visible());
 }

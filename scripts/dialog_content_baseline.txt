@@ -13,4 +13,3 @@ preflight_check_modal
 runout_other_head_modal
 screws_tilt_share_modal
 spool_tag_pick_modal
-spoolman_edit_modal

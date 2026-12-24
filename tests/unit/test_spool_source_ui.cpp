@@ -6,11 +6,12 @@
 
 #include "ui_panel_spoolman.h"
 #include "ui_spool_canvas.h"
-#include "ui_spoolman_edit_modal.h"
+#include "ui_spoolman_edit_overlay.h"
 #include "ui_spoolman_list_view.h"
 
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/golden_json.h"
+#include "../test_helpers/overlay_nav_scope.h"
 #include "core/update_queue.h"
 #include "label_printer_settings.h"
 #include "mock/lanetag_mock_producer.h"
@@ -18,6 +19,7 @@
 #include "spool_source_registry.h"
 #include "spool_tag_controller.h"
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <fstream>
@@ -58,9 +60,16 @@ class FakeSource final : public ISpoolSource {
     void list(ListDone ok, Fail) override {
         ok({});
     }
-    void edit(const SpoolInfo& was, const SpoolInfo& edited, Done ok, Fail) override {
+    void edit(const SpoolInfo& was, const SpoolInfo& edited, Done ok, Fail fail) override {
         edits.emplace_back(was, edited);
-        ok();
+        if (answer == Answer::Hold) {
+            held_ok.push_back(std::move(ok));
+            held_fail.push_back(std::move(fail));
+        } else if (answer == Answer::Fail) {
+            fail("server said no");
+        } else {
+            ok();
+        }
     }
     void archive(int, Done ok, Fail) override {
         ok();
@@ -69,6 +78,11 @@ class FakeSource final : public ISpoolSource {
         ok();
     }
     std::vector<std::pair<SpoolInfo, SpoolInfo>> edits;
+    /// What edit() does: answer at once, fail, or keep the answer for the test to send.
+    enum class Answer { Ok, Fail, Hold };
+    Answer answer = Answer::Ok;
+    std::vector<Done> held_ok;
+    std::vector<Fail> held_fail;
 
   private:
     SpoolSourceCaps caps_;
@@ -100,16 +114,17 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     lv_subject_set_int(helix::label_printer_configured_subject(), 1);
     auto source =
         std::make_shared<FakeSource>(full ? helix::full_spool_source_caps() : SpoolSourceCaps{});
-    helix::ui::SpoolEditModal modal;
+    helix::test::OverlayNavScope nav(test_screen());
+    helix::ui::SpoolEditOverlay modal;
     REQUIRE(modal.show_for_source(test_screen(), spool_of(3, 900), source));
     settle(*this);
     for (const char* name : {"field_price_column", "row_print_label"}) {
         CAPTURE(name);
-        lv_obj_t* w = lv_obj_find_by_name(modal.dialog(), name);
+        lv_obj_t* w = lv_obj_find_by_name(modal.get_root(), name);
         REQUIRE(w != nullptr);
         CHECK(lv_obj_is_hidden(w) == !full);
     }
-    modal.hide();
+    modal.close();
     settle(*this);
     lv_subject_set_int(helix::label_printer_configured_subject(), 0);
 }
@@ -121,13 +136,14 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     const bool typed = GENERATE(false, true);
     CAPTURE(typed);
     auto source = std::make_shared<FakeSource>(SpoolSourceCaps{});
-    helix::ui::SpoolEditModal modal;
+    helix::test::OverlayNavScope nav(test_screen());
+    helix::ui::SpoolEditOverlay modal;
     SpoolInfo spool = spool_of(5, SpoolInfo::kRemainingUnknown);
     spool.initial_weight_g = 1000;
     REQUIRE(modal.show_for_source(test_screen(), spool, source));
     settle(*this);
     const auto field = [&](const char* name) {
-        lv_obj_t* w = lv_obj_find_by_name(modal.dialog(), name);
+        lv_obj_t* w = lv_obj_find_by_name(modal.get_root(), name);
         REQUIRE(w != nullptr);
         return w;
     };
@@ -140,7 +156,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     lv_obj_t* edited = field(typed ? "field_remaining" : "field_comment");
     lv_textarea_set_text(edited, typed ? "640" : "From a drawer");
     lv_obj_send_event(edited, LV_EVENT_VALUE_CHANGED, nullptr);
-    lv_obj_send_event(field("btn_primary"), LV_EVENT_CLICKED, nullptr);
+    lv_obj_send_event(field("btn_spool_save"), LV_EVENT_CLICKED, nullptr);
     settle(*this);
 
     REQUIRE(source->edits.size() == 1);
@@ -353,4 +369,132 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     printer.connect();
     settle(*this);
     CHECK(printer.reads == reads_when_destroyed);
+}
+
+namespace {
+
+/// The spool editor over a navigation stack, on a source the test controls.
+struct SpoolEditPanelFixture : LVGLUITestFixture {
+    helix::test::OverlayNavScope nav{test_screen()};
+    std::shared_ptr<FakeSource> source = std::make_shared<FakeSource>(SpoolSourceCaps{});
+    helix::ui::SpoolEditOverlay panel;
+    std::vector<bool> completions;
+
+    SpoolEditPanelFixture() {
+        panel.set_completion_callback([this](bool saved) { completions.push_back(saved); });
+    }
+    ~SpoolEditPanelFixture() override {
+        if (panel.is_visible()) {
+            panel.close();
+        }
+    }
+    void open(int id) {
+        REQUIRE(panel.show_for_source(test_screen(), spool_of(id, 800), source));
+        settle(*this);
+    }
+    lv_obj_t* field(const char* name) {
+        return lv_obj_find_by_name(panel.get_root(), name);
+    }
+    void type(const char* name, const char* text) {
+        lv_textarea_set_text(field(name), text);
+        lv_obj_send_event(field(name), LV_EVENT_VALUE_CHANGED, nullptr);
+    }
+    void tap_save() {
+        lv_obj_send_event(field("btn_spool_save"), LV_EVENT_CLICKED, nullptr);
+        settle(*this);
+    }
+};
+
+} // namespace
+
+TEST_CASE_METHOD(
+    SpoolEditPanelFixture,
+    "Spool edit: a failed save keeps the panel open with what was typed, and a retry saves",
+    "[spool_source][edit_modal]") {
+    open(4);
+    type("field_location", "Shelf B");
+    source->answer = FakeSource::Answer::Fail;
+    tap_save();
+    REQUIRE(panel.is_visible());
+    CHECK(std::string(lv_textarea_get_text(field("field_location"))) == "Shelf B");
+    CHECK(completions.empty());
+
+    source->answer = FakeSource::Answer::Ok;
+    tap_save();
+    CHECK(source->edits.size() == 2);
+    CHECK(source->edits.back().second.location == "Shelf B");
+    CHECK_FALSE(panel.is_visible());
+    REQUIRE(completions.size() == 1);
+    CHECK(completions[0]);
+}
+
+TEST_CASE_METHOD(SpoolEditPanelFixture, "Spool edit: a second tap on Save sends one edit",
+                 "[spool_source][edit_modal]") {
+    open(4);
+    type("field_location", "Shelf B");
+    source->answer = FakeSource::Answer::Hold;
+    tap_save();
+    tap_save();
+    CHECK(source->edits.size() == 1);
+}
+
+TEST_CASE_METHOD(
+    SpoolEditPanelFixture,
+    "Spool edit: an answer that arrives for an earlier spool leaves the open one alone",
+    "[spool_source][edit_modal]") {
+    open(4);
+    type("field_location", "Shelf B");
+    source->answer = FakeSource::Answer::Hold;
+    tap_save();
+    REQUIRE(source->held_ok.size() == 1);
+
+    // The panel goes away mid-save and opens again for another spool.
+    panel.close();
+    settle(*this);
+    source->answer = FakeSource::Answer::Ok;
+    open(9);
+    type("field_comment", "second spool, unsaved");
+
+    source->held_ok[0]();
+    settle(*this);
+
+    REQUIRE(panel.is_visible());
+    CHECK(std::string(lv_textarea_get_text(field("field_comment"))) == "second spool, unsaved");
+    CHECK(source->edits.size() == 1);
+    // The first spool's save still reports, so the list refreshes.
+    CHECK(std::count(completions.begin(), completions.end(), true) == 1);
+}
+
+TEST_CASE_METHOD(SpoolEditPanelFixture,
+                 "Spool edit: two spools opened in a row never share a field",
+                 "[spool_source][edit_modal]") {
+    open(4);
+    type("field_comment", "note for four");
+    panel.close();
+    settle(*this);
+    open(9);
+    CHECK(std::string(lv_textarea_get_text(field("field_comment"))).empty());
+    CHECK(std::string(lv_label_get_text(lv_obj_find_by_name(panel.get_root(), "vendor_label"))) ==
+          "Example");
+}
+
+TEST_CASE_METHOD(SpoolEditPanelFixture,
+                 "Spool edit: Back with edits asks first, and without edits ends the edit unsaved",
+                 "[spool_source][edit_modal]") {
+    open(4);
+    NavigationManager::instance().mark_user_back();
+    NavigationManager::instance().go_back();
+    settle(*this);
+    CHECK_FALSE(panel.is_visible());
+    REQUIRE(completions.size() == 1);
+    CHECK_FALSE(completions[0]);
+
+    open(4);
+    type("field_location", "Shelf B");
+    NavigationManager::instance().mark_user_back();
+    NavigationManager::instance().go_back();
+    settle(*this);
+    CHECK(panel.is_visible()); // the discard question is up
+    CHECK(std::string(lv_textarea_get_text(field("field_location"))) == "Shelf B");
+    CHECK(completions.size() == 1);
 }
