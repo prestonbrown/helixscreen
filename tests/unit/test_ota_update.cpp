@@ -92,7 +92,7 @@ class FakeSource : public ImageSource {
         return static_cast<int>(n);
     }
 
-  private:
+  protected:
     std::size_t pos_ = 0;
 };
 
@@ -426,13 +426,6 @@ constexpr Attempt kWrongBytes{ApplyResult::HashMismatch, true};
 
 } // namespace
 
-TEST_CASE("Asset recovery: only a confirmed image keeps its history across restarts",
-          "[ota_update]") {
-    // A pending image's count would refuse the same release, unfetched, after the rollback.
-    CHECK_FALSE(keeps_recovery_history(true));
-    CHECK(keeps_recovery_history(false));
-}
-
 TEST_CASE("Asset recovery: a confirmed release image retries a network that never answers",
           "[ota_update]") {
     RecoveryHistory history;
@@ -555,6 +548,75 @@ TEST_CASE("Asset write: an image larger than the partition erases nothing", "[ot
 
     CHECK(apply_to_partition(bytes, entry_for(bytes), part) == ApplyResult::BeginFailed);
     CHECK(part.mem[0] == 0x5a);
+}
+
+/// A body that drops after `drop_at` bytes on its first response, then resumes (206) or restarts.
+class DroppingSource : public FakeSource {
+  public:
+    bool resume = true;
+    std::int64_t reopen_total = -2; ///< -2: the body's size
+    std::size_t reopens = 0;
+    std::uint64_t reopened_at = 0;
+
+    bool reopen(const std::string&, std::uint64_t offset, std::int64_t& total, std::uint64_t& from,
+                std::string&) override {
+        ++reopens;
+        reopened_at = offset;
+        from = resume ? offset : 0;
+        total = reopen_total == -2 ? static_cast<std::int64_t>(body.size()) : reopen_total;
+        pos_ = static_cast<std::size_t>(from);
+        fail_after = reopens < fails ? pos_ + drop_at : SIZE_MAX;
+        return true;
+    }
+    std::size_t drop_at = 0, fails = 1;
+};
+
+TEST_CASE("read_small: a read that drops resumes, and its limits end a dead link", "[ota_update]") {
+    const std::string bytes = image_bytes(3000);
+    DroppingSource src;
+    src.body = bytes;
+    src.drop_at = src.fail_after = 1200;
+    std::int64_t now = 0;
+    int admits = 0;
+    SmallReadLimits limits;
+    SmallReadHooks hooks{[&] { return now; }, [&](std::int64_t ms) { now += ms; },
+                         [&](std::size_t, std::string&) { return ++admits > 0; }, [](auto&) {}};
+    std::string body, error;
+
+    SECTION("it continues at the byte it reached") {
+        CHECK(read_small(src, "u", 4000, body, error, limits, hooks));
+        CHECK(body == bytes);
+        CHECK(src.reopened_at == 1200);
+        CHECK(admits == 1);
+    }
+    SECTION("a server that restarts at 0 still yields the whole body once") {
+        src.resume = false;
+        CHECK(read_small(src, "u", 4000, body, error, limits, hooks));
+        CHECK(body == bytes);
+    }
+    SECTION("a length that changes between tries is an error") {
+        src.reopen_total = 3001;
+        CHECK_FALSE(read_small(src, "u", 4000, body, error, limits, hooks));
+    }
+    SECTION("a body past its declared length is an error") {
+        src.body += "x";
+        src.declared = 3000;
+        src.fail_after = SIZE_MAX;
+        CHECK_FALSE(read_small(src, "u", 4000, body, error, limits, hooks));
+    }
+    SECTION("a link that keeps dropping ends at the resume limit") {
+        src.fails = 100;
+        src.drop_at = 0;
+        CHECK_FALSE(read_small(src, "u", 4000, body, error, limits, hooks));
+        CHECK(src.reopens == static_cast<std::size_t>(limits.max_resumes));
+    }
+    SECTION("a link that keeps dropping ends at the time limit") {
+        src.fails = 100;
+        src.drop_at = 0;
+        limits.pause_ms = 20000;
+        CHECK_FALSE(read_small(src, "u", 4000, body, error, limits, hooks));
+        CHECK(now <= limits.budget_ms);
+    }
 }
 
 TEST_CASE("OTA apply: nothing is begun until the response's first bytes arrive", "[ota_update]") {

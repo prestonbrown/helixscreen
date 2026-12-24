@@ -128,7 +128,46 @@ class ImageSource {
     virtual bool open(const std::string& url, std::int64_t& content_length, std::string& error) = 0;
     /// Reads up to @p len bytes of the body: the count read, 0 at its end, negative on an error.
     virtual int read(std::uint8_t* buf, std::size_t len) = 0;
+    /// Starts the GET again at byte @p offset of the same body. On true, @p total is the whole
+    /// body's declared length and @p from the byte the new response starts at: @p offset when the
+    /// server resumed, 0 when it answered the whole body again. The default has no resume and
+    /// restarts at 0.
+    virtual bool reopen(const std::string& url, std::uint64_t offset, std::int64_t& total,
+                        std::uint64_t& from, std::string& error) {
+        (void)offset;
+        from = 0;
+        return open(url, total, error);
+    }
 };
+
+/// How long and how often read_small() keeps at one file.
+struct SmallReadLimits {
+    /// A file still unread this long after its first try is given up, so a dead link ends in a
+    /// bounded time: three files of one request stay well inside the minute the next attempt waits.
+    std::int64_t budget_ms = 45000;
+    /// Reopens after a failed, stalled or short read.
+    int max_resumes = 8;
+    std::int64_t pause_ms = 1000;
+};
+
+/// The clock, the wait, the memory check and the log a read_small() call runs on.
+struct SmallReadHooks {
+    std::function<std::int64_t()> now_ms;
+    std::function<void(std::int64_t)> sleep_ms;
+    /// Called once with the declared length before any body is held; false, with @p error,
+    /// refuses the read.
+    std::function<bool(std::size_t want, std::string& error)> admit;
+    std::function<void(const std::string&)> log;
+};
+
+/// Reads @p url whole into @p body, at most @p cap bytes. A read that fails or ends short is
+/// resumed at the byte it reached (or restarted when the server answers the whole body again),
+/// within @p limits. The declared length is fixed by the first response: a reopen that declares
+/// another, a body past it, or one that resumes anywhere but where the read stopped is an error,
+/// never a longer read. A file replaced between two tries is not told apart here; the signatures
+/// the caller checks next refuse a mixed body.
+bool read_small(ImageSource& source, const std::string& url, std::size_t cap, std::string& body,
+                std::string& error, const SmallReadLimits& limits, const SmallReadHooks& hooks);
 
 /// Where an image is written: the inactive app slot, or a data partition (HeaderLastWriter).
 class SlotWriter {

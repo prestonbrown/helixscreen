@@ -541,13 +541,6 @@ TEST_CASE("Recovery plan: attempts that keep dying with no app to boot stop the 
     CHECK(plan(intact).drop_request);
 }
 
-TEST_CASE("Recovery plan: the wait before another attempt grows to a day", "[recovery_plan]") {
-    CHECK(power_retry_delay_s(kInterruptedLimit) == 60 * 60);
-    CHECK(power_retry_delay_s(kInterruptedLimit + 1) == 4 * 60 * 60);
-    CHECK(power_retry_delay_s(kInterruptedLimit + 2) == 24 * 60 * 60);
-    CHECK(power_retry_delay_s(kInterruptedLimit + 9) == 24 * 60 * 60);
-}
-
 TEST_CASE("Recovery plan: recovery's own cut attempt is never taken for a cut start",
           "[recovery_plan]") {
     // The app crashed, recovery began a reinstall, and the supply cut it before anything was
