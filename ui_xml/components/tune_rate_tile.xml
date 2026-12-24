@@ -25,7 +25,8 @@
       <style name="styles.press_wash" selector="pressed"/>
       <event_cb trigger="clicked" callback="on_tune_units_toggle"/>
       <icon src="$icon" size="xs" variant="secondary" clickable="false" event_bubble="true"/>
-      <text_small text="$label" style_text_color="#text_muted" clickable="false" event_bubble="true"/>
+      <text_small text="$label"
+                  translation_tag="$label" style_text_color="#text_muted" clickable="false" event_bubble="true"/>
       <text_heading name="${key}_display"
                     bind_text="tune_${key}_display" style_text_font="#font_xl" clickable="false" event_bubble="true">
         <bind_style_if_eq name="styles.text_tone_changed" subject="tune_${key}_changed" ref_value="1"/>
