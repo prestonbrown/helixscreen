@@ -40,7 +40,7 @@ int choice_spool_px(lv_obj_t* list, std::size_t count) {
     const int text = each - 3 * theme_manager_get_spacing("space_xs");
     const int base = ui_px(kChoiceSpoolPx);
     return std::clamp(text * kChoiceSpoolPx / kChoiceTextPx, base,
-                      std::max(base, theme_manager_get_spacing("spool_tag_choice_spool")));
+                      std::max<int>(base, theme_manager_get_spacing("spool_tag_choice_spool")));
 }
 
 // Process-wide: the tree outlives the panel's exit animation, so instance-owned
