@@ -4758,6 +4758,7 @@
   <translation tag="Rotate" tr="Döndür"/>
   <translation tag="Rotating tips for using your printer" tr="Yazıcınızı kullanmaya yönelik dönüşümlü ipuçları"/>
   <translation tag="Rotation" tr="Döndürme"/>
+  <translation tag="Rotation and flip for %s" tr="%s için döndürme ve çevirme"/>
   <translation tag="Rotation distance" tr="Dönüş mesafesi"/>
   <translation tag="Rotation: %d° - %ds remaining (or wait to retry)" tr="Dönüş: %d° - %ds kaldı (veya yeniden denemeyi bekleyin)"/>
   <translation tag="Round lines with gaps; peels off" tr="Aralıklı yuvarlak çizgiler; tabladan ayrılıyor"/>

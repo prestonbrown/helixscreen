@@ -187,10 +187,10 @@ class CameraStream {
         bool flip_v = false;
     };
 
-    /// The transform a camera view's per-widget config (`rotation`, `flip_h`,
-    /// `flip_v`) asks of @p feed: the user's flips XOR Moonraker's own, so
-    /// toggling a flip Moonraker already applies undoes it.
-    static Transform transform_from_config(const nlohmann::json& config, const WebcamInfo& feed);
+    /// How every view of @p feed turns it: the camera's settings on
+    /// @p printer_id ("" = the active printer), see camera_view_settings.h.
+    /// Main thread.
+    static Transform transform_for(const WebcamInfo& feed, const std::string& printer_id = {});
 
     /// Decode one JPEG through the stream's own decoder (turbojpeg with
     /// decode-time scaling when available), apply @p t, and fit the result to
@@ -445,11 +445,6 @@ class CameraStream {
 
 /// @p f turned by @p t; a copy of @p f when @p t turns nothing.
 CameraFrame transform_frame(const CameraFrame& f, const CameraStream::Transform& t);
-
-/// How a camera view turns @p cam: the camera widget's rotation and flips
-/// when it shows that camera, else Moonraker's own flips. Main thread.
-/// Defined in camera_frame.cpp, beside the widget config it reads.
-CameraStream::Transform camera_view_transform(const WebcamInfo& cam);
 
 } // namespace helix
 

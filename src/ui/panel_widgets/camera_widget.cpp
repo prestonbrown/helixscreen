@@ -377,7 +377,7 @@ void CameraWidget::start_stream() {
     }
 
     const bool started = view_.start(
-        configured_source(), config_, {fullscreen_image_, camera_image_},
+        configured_source(), {fullscreen_image_, camera_image_},
         [this](lv_draw_buf_t* frame) {
             // Re-evaluate fps on the UI thread (overlay/edit state is UI-thread only)
             update_stream_fps();
@@ -439,7 +439,6 @@ void CameraWidget::stop_stream() {
 
 void CameraWidget::set_config(const nlohmann::json& config) {
     config_ = config;
-    view_.apply_transform(config_);
     resync_source();
 }
 
@@ -714,9 +713,8 @@ bool StandaloneCameraViewer::open(lv_obj_t* parent_screen) {
         lv_image_set_inner_align(viewer->image_, LV_IMAGE_ALIGN_COVER);
     }
 
-    // No per-user transform is persisted for this view: the camera's own flips.
     const bool started = viewer->view_.start(
-        "", nlohmann::json::object(), {viewer->image_},
+        "", {viewer->image_},
         [viewer](lv_draw_buf_t* frame) {
             if (!viewer->image_) {
                 return;

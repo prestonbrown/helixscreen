@@ -118,7 +118,7 @@ class CameraWidget : public TiledPanelWidget {
     lv_timer_t* fps_recheck_timer_ = nullptr; // Periodic re-eval when paused
     bool asleep_ = false;                     // Display off: no fps rule may resume fetching
 
-    // Persisted transform config
+    // The tile's persisted config
     nlohmann::json config_;
 
     // Test-observable call counts for the stream lifecycle. start_stream()/

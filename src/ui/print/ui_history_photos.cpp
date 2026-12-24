@@ -208,7 +208,7 @@ void HistoryPhotoViewer::load(const PrintPhoto& photo) {
     const std::optional<WebcamInfo> cam =
         webcam::photo_pick(get_printer_state().capabilities_state().get_webcams());
     const CameraStream::Transform transform =
-        cam ? camera_view_transform(*cam) : CameraStream::Transform{};
+        cam ? CameraStream::transform_for(*cam) : CameraStream::Transform{};
     const uint32_t generation = generation_;
     const std::string path = photo.path;
     api->transfers().download_file(

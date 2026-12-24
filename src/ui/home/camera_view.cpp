@@ -124,9 +124,8 @@ bool CameraView::is_running() const {
     return sink_ && shared_ && shared_->stream && shared_->stream->is_running();
 }
 
-bool CameraView::start(const std::string& source, const nlohmann::json& transform_config,
-                       std::initializer_list<lv_obj_t*> images, FrameFn on_frame,
-                       StatusFn on_status) {
+bool CameraView::start(const std::string& source, std::initializer_list<lv_obj_t*> images,
+                       FrameFn on_frame, StatusFn on_status) {
     if (is_running()) {
         spdlog::debug("[CameraView] start: already running, skipping");
         return true;
@@ -137,7 +136,7 @@ bool CameraView::start(const std::string& source, const nlohmann::json& transfor
         spdlog::debug("[CameraView] start: no feed resolves for '{}' yet", source);
         return false;
     }
-    if (!start_feed(*feed, transform_config, images, std::move(on_frame), std::move(on_status))) {
+    if (!start_feed(*feed, images, std::move(on_frame), std::move(on_status))) {
         return false;
     }
     // The active printer's own camera may poll fast while that printer is proven idle.
@@ -153,9 +152,9 @@ void CameraView::set_tile_idle(bool idle) {
     }
 }
 
-bool CameraView::start_feed(const WebcamInfo& feed_in, const nlohmann::json& transform_config,
-                            std::initializer_list<lv_obj_t*> images, FrameFn on_frame,
-                            StatusFn on_status, int target_w, int target_h) {
+bool CameraView::start_feed(const WebcamInfo& feed_in, std::initializer_list<lv_obj_t*> images,
+                            FrameFn on_frame, StatusFn on_status, int target_w, int target_h,
+                            const std::string& printer_id) {
     if (is_running()) {
         return true;
     }
@@ -173,7 +172,8 @@ bool CameraView::start_feed(const WebcamInfo& feed_in, const nlohmann::json& tra
             target_h = lv_display_get_vertical_resolution(disp);
         }
     }
-    const auto transform = CameraStream::transform_from_config(transform_config, feed);
+    printer_id_ = printer_id;
+    const auto transform = CameraStream::transform_for(feed, printer_id_);
 
     // Most MJPEG streamers serve a single client: a view of a camera another
     // view already streams shares that stream. One whose worker gave up is
@@ -258,6 +258,7 @@ void CameraView::join(std::shared_ptr<Shared> shared, const CameraStream::Transf
         },
         transform, target_w, target_h, target_fps_);
     shared_ = std::move(shared);
+    joined_views().push_back(this);
     retune(*shared_);
     // The picture another view of this camera shows is this one's until a frame comes.
     shared_->fan_out->redraw(sink_);
@@ -299,6 +300,9 @@ void CameraView::stop(std::initializer_list<lv_obj_t*> images) {
     // whichever thread drops it. No deferral runs in between, as both run on
     // this thread.
     stream_lifetime_.invalidate();
+
+    auto& joined = joined_views();
+    joined.erase(std::remove(joined.begin(), joined.end(), this), joined.end());
 
     std::shared_ptr<Shared> shared = std::move(shared_);
     shared->fan_out->remove(sink_);
@@ -354,11 +358,23 @@ void CameraView::redraw() {
     }
 }
 
-void CameraView::apply_transform(const nlohmann::json& transform_config) {
+std::vector<CameraView*>& CameraView::joined_views() {
+    // Never freed, for the same reason as all_shared().
+    static auto* views = new std::vector<CameraView*>();
+    return *views;
+}
+
+void CameraView::refresh_all_transforms() {
+    for (CameraView* view : joined_views()) {
+        view->refresh_transform();
+    }
+}
+
+void CameraView::refresh_transform() {
     if (!sink_) {
         return;
     }
-    const auto t = CameraStream::transform_from_config(transform_config, feed_);
+    const auto t = CameraStream::transform_for(feed_, printer_id_);
     if (!sink_->set_transform(t)) {
         return;
     }

@@ -1015,8 +1015,8 @@ switch: Settings > Devices > Print photos.
 | `include/print_photos.h`, `src/printer/print_photos.cpp` | Constants (`kPhotosDir`), `photo_taker`, `layer_two_done`, `ends_with_photo`, `is_photo_path`, record and aux parsers, `photo_record_with`, `photo_record_is_newer`, `merge_photo_lists`, `photo_records_to_prune`; firmware-compiled |
 | `include/print_photos_controller.h`, `src/printer/print_photos_controller.cpp` | `PrintPhotosController`, the app fallback, owned by `SubjectInitializer` |
 | `include/ui_history_photos.h`, `src/ui/print/ui_history_photos.cpp` | `HistoryPhotoViewer`: the detail card's photos, `default_photo_view`, `photo_for_view`, `delete_photos` |
-| `include/webcam_selection.h#photo_pick`, `src/api/webcam_selection.cpp#view_config_for` | The camera both sides photograph; the flip and rotation a photo is shown with |
-| `include/camera_stream.h#camera_view_transform` | That transform as the camera widget applies it |
+| `include/webcam_selection.h#photo_pick` | The camera both sides photograph |
+| `include/camera_view_settings.h`, `include/camera_stream.h#transform_for` | The rotation and flips that camera is shown with |
 
 **Files and record.** `gcodes/.helix_photos/<job id>_<int start_time>_<layer2|end>.jpg`
 (the start time keeps a reused job id from overwriting an older job's photos). Namespace

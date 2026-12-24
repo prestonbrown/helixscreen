@@ -75,6 +75,8 @@ WebcamInfo parse_webcam_entry(const nlohmann::json& entry) {
     cam.enabled = json_util::safe_bool(entry, "enabled", true);
     cam.flip_horizontal = json_util::safe_bool(entry, "flip_horizontal", false);
     cam.flip_vertical = json_util::safe_bool(entry, "flip_vertical", false);
+    const int rotation = json_util::safe_int(entry, "rotation", 0);
+    cam.rotation = (rotation == 90 || rotation == 180 || rotation == 270) ? rotation : 0;
     cam.target_fps = json_util::safe_int(entry, "target_fps", 15);
     const auto* extra = json_util::find_object(entry, "extra_data");
     cam.screen_server =
@@ -167,15 +169,6 @@ std::optional<WebcamInfo> auto_pick(const std::vector<WebcamInfo>& cams) {
     if (!idx)
         return std::nullopt;
     return feed_for(cams[*idx]);
-}
-
-nlohmann::json view_config_for(const std::string& cam_name,
-                               const std::optional<WebcamInfo>& widget_feed,
-                               const nlohmann::json& widget_config) {
-    if (widget_feed && widget_feed->name == cam_name && widget_config.is_object()) {
-        return widget_config;
-    }
-    return nlohmann::json::object();
 }
 
 std::optional<WebcamInfo> photo_pick(const std::vector<WebcamInfo>& cams) {

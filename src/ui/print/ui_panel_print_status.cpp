@@ -1799,7 +1799,7 @@ void PrintStatusPanel::start_preview_camera() {
         return;
     }
     const bool started = camera_view_.start(
-        "", nlohmann::json::object(), {preview_camera_image_},
+        "", {preview_camera_image_},
         [this](lv_draw_buf_t* frame) {
             if (!preview_camera_image_) {
                 return;
