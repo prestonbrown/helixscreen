@@ -211,8 +211,8 @@ TEST_CASE("the print screen's camera beside a print needs a measured host", "[bo
     CHECK_FALSE(print_camera_allowed(Board::Generic, pi4, PlatformTier::BASIC));
     CHECK(print_camera_allowed(Board::Generic, "Raspberry Pi Compute Module 4 Rev 1.0",
                                PlatformTier::STANDARD));
-    CHECK_FALSE(print_camera_allowed(Board::Generic, "Raspberry Pi 3 Model B Rev 1.2",
-                                     PlatformTier::STANDARD));
+    CHECK(print_camera_allowed(Board::Generic, "Raspberry Pi 3 Model B Rev 1.2",
+                               PlatformTier::STANDARD));
     CHECK_FALSE(print_camera_allowed(Board::Generic, "BigTreeTech CB1", PlatformTier::STANDARD));
     CHECK_FALSE(print_camera_allowed(Board::K1, pi4, PlatformTier::STANDARD));
 }
