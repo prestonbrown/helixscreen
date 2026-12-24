@@ -73,7 +73,6 @@ class NewFilamentOverlay : public FormPanelOverlay {
 
   protected:
     void before_show() override;
-    void on_deactivating(DeactivateReason reason) override;
     [[nodiscard]] bool form_dirty() const override;
 
   private:

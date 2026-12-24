@@ -1,6 +1,7 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "ui_color_picker_view.h"
 #include "ui_modal.h"
 #include "ui_nav_manager.h"
 #include "ui_spool_wizard.h"
@@ -118,6 +119,40 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     CHECK(find("color_label") == nullptr);
     open_panel();
     CHECK(color_label_is("text_muted"));
+}
+
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "the new filament panel stays under its color page, takes the pick, and saves it",
+                 "[spool_wizard]") {
+    helix::test::OverlayNavScope nav(test_screen());
+    SpoolWizardOverlay& wizard = get_global_spool_wizard();
+    helix::ScopeExit teardown([&] { wizard.destroy_overlay_ui(); });
+    REQUIRE(wizard.show(test_screen()));
+    process_lvgl(20);
+    wizard.register_callbacks();
+    const auto find = [this](const char* name) { return lv_obj_find_by_name(test_screen(), name); };
+    lv_xml_get_event_cb(nullptr, "on_wizard_show_create_filament")(nullptr);
+    process_lvgl(20);
+    REQUIRE(find("pick_color_btn") != nullptr);
+
+    lv_obj_send_event(find("pick_color_btn"), LV_EVENT_CLICKED, nullptr);
+    process_lvgl(500);
+    // The panel going under the page must not close the page.
+    REQUIRE(find("btn_cpp_confirm") != nullptr);
+    helix::ui::ColorPickerView* picker = helix::ui::ColorPickerView::active();
+    REQUIRE(picker != nullptr);
+    picker->pick_cell(10);
+    const uint32_t picked = picker->color();
+    lv_obj_send_event(find("btn_cpp_confirm"), LV_EVENT_CLICKED, nullptr);
+    process_lvgl(500);
+    REQUIRE(find("btn_cpp_confirm") == nullptr);
+
+    lv_obj_send_event(find("btn_new_filament_save"), LV_EVENT_CLICKED, nullptr);
+    process_lvgl(500);
+    CHECK(find("btn_new_filament_save") == nullptr);
+    char hex[8];
+    std::snprintf(hex, sizeof(hex), "%06X", picked);
+    CHECK(wizard.selected_filament().color_hex == hex);
 }
 
 TEST_CASE("a new filament joins the wizard's list and is selected, a duplicate or incomplete one "

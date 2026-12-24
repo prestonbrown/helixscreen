@@ -109,13 +109,6 @@ void NewFilamentOverlay::before_show() {
     baseline_ = read_form();
 }
 
-void NewFilamentOverlay::on_deactivating(DeactivateReason reason) {
-    if (reason != DeactivateReason::Suspended) {
-        color_picker_.reset();
-    }
-    FormPanelOverlay::on_deactivating(reason);
-}
-
 NewFilamentDraft NewFilamentOverlay::read_form() const {
     lv_obj_t* root = get_root();
     NewFilamentDraft d;
