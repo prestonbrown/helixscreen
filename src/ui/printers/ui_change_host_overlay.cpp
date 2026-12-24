@@ -202,9 +202,6 @@ void ChangeHostOverlay::on_test_success(const std::string& host,
                                         const MoonrakerConnectionTest::Result& result) {
     spdlog::info("[ChangeHostOverlay] Moonraker answered at {}:{}", host, result.port);
 
-    if (!is_visible())
-        return;
-
     // A fallback port is where Moonraker answered, so the field and Save carry it.
     const std::string port_text = std::to_string(result.port);
     if (sanitize_port(lv_subject_get_string(&host_port_subject_)) != port_text) {
@@ -229,9 +226,6 @@ void ChangeHostOverlay::on_test_success(const std::string& host,
 
 void ChangeHostOverlay::on_test_failure(const MoonrakerConnectionTest::Result& result) {
     spdlog::warn("[ChangeHostOverlay] Test connection failed");
-
-    if (!is_visible())
-        return;
 
     set_status(StatusKind::Error, connect_failure_status(result.failure, result.tried).c_str());
     lv_subject_set_int(&testing_subject_, 0);

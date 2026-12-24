@@ -57,6 +57,10 @@ void HiddenNetworkOverlay::on_activate() {
     FormPanelOverlay::on_activate();
     // The name is the first thing typed. Focusing it raises the keyboard, so it waits
     // until the panel is on top of the stack: earlier, the panel would cover the keyboard.
+    // A wake from sleep or a fault screen keeps the field the user is in.
+    if (take_wake()) {
+        return;
+    }
     if (lv_obj_t* ssid_input = find_widget("ssid_input")) {
         if (lv_group_get_default() && !(lv_obj_get_state(ssid_input) & LV_STATE_FOCUSED)) {
             lv_group_focus_obj(ssid_input);
@@ -131,6 +135,7 @@ void HiddenNetworkOverlay::handle_connect() {
     show_error("");
     lv_subject_set_int(&connecting_, 1);
     const uint32_t generation = ++join_generation_;
+    const unsigned opening = open_generation();
     if (on_event_) {
         on_event_(HiddenJoin::Started, ssid);
     }
@@ -138,11 +143,14 @@ void HiddenNetworkOverlay::handle_connect() {
     auto token = join_lifetime_.token();
     wifi_->connect(
         ssid, password,
-        [this, token, ssid, generation,
+        [this, token, ssid, generation, opening,
          on_event = on_event_](bool success, const std::string& error, WiFiResult result) {
-            token.defer([this, ssid, generation, on_event, success, error, result]() {
-                // A later join owns the form; this one only reports.
-                const bool current = generation == join_generation_ && is_visible();
+            token.defer([this, ssid, generation, opening, on_event, success, error, result]() {
+                // A later join or a later opening owns the form; this one only reports. A page
+                // hidden by sleep or a fault screen is still this opening's.
+                const bool current = generation == join_generation_ &&
+                                     opening == open_generation() &&
+                                     helix::nav::is_open(get_root());
                 if (current) {
                     lv_subject_set_int(&connecting_, 0);
                 }
