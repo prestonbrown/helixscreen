@@ -79,6 +79,8 @@ struct SpoolChange {
     /// toast names it and offers Undo, whether or not the editor is still open.
     bool announce = false;
     std::optional<SpoolInfo> listed; ///< the picked spool's record, for its label
+    /// The user asked for a label: a spool new to Spoolman prints one once it is filed.
+    bool print_label = false;
 
     std::vector<uint32_t> picked_colors; ///< join the recents once the change is saved
     /// Shows the outcome in the editor that confirmed the change. False when that editor is

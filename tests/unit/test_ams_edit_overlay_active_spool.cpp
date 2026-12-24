@@ -415,7 +415,7 @@ TEST_CASE_METHOD(OverlayCommitFixture,
     CHECK(spoolman.get_mock_active_spool_id() == 55);
 }
 
-// A spool added to Spoolman prints its label at once; the save's closing toast
+// A label asked for with a new Spoolman spool: the save's closing toast
 // reports that print, but never waits long on it, and a label whose editor
 // closed without a toast still reports on its own.
 

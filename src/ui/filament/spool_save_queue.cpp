@@ -931,8 +931,8 @@ void SpoolSaveQueue::announce(const Run& run) {
     const SpoolInfo label = change.listed ? *change.listed : label_spool(report.wanted);
     std::shared_ptr<helix::LabelOutcomeHold> printed;
 #if HELIX_HAS_LABEL_PRINTER
-    // A spool new to Spoolman gets its label printed at once, also when its lane refused it.
-    if (report.created.spoolman_id > 0 &&
+    // A spool new to Spoolman gets the label the user asked for, also when its lane refused it.
+    if (change.print_label && report.created.spoolman_id > 0 &&
         helix::LabelPrinterSettingsManager::instance().is_configured()) {
         printed = print_new_spool_label(label_spool(report.wanted));
     }
