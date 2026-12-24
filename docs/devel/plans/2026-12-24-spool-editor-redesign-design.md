@@ -188,7 +188,8 @@ is not read: the app has no V4L2 path. Out of scope unless Preston wants it.
    product as chips.
 4. **Spool match at Save**, replacing the filament-record question.
 5. **Empty holder, Change Spool and Remove screens** as above.
-6. **Scan source**: the "Camera for scanning labels" setting and no bed move for another camera.
+6. **Insert opens the editor** after a busy guard clears.
+7. **Scan source**: the "Camera for scanning labels" setting and no bed move for another camera.
 
 `src/ui/filament/ui_ams_edit_overlay.cpp` is 4,889 lines with six pages, two modes and an
 "adding" flag. Phase 2 moves the draft and its commit into their own class (the form's model),
@@ -201,9 +202,18 @@ own commit, with no behavior change.
 - At the finish: one review, screenshots of every changed screen at 480x272 and 800x480, one
   `land-gate`, then the swap Preston did, repeated on the CC1 through `ctl`.
 
-## Open questions
+## Opening on insert
 
-- Should the summary's Edit and Change Spool merge into one "Change or Edit" chooser? This spec
-  keeps them apart: editing the spool that is present and putting in another are different jobs.
-- Unload then insert on the external spool could open the empty holder by itself ("What did you
-  load?"). Not in these phases unless Preston wants it.
+The editor opens on its own after an insert only under the existing "Edit filament on insert"
+setting (`filament/auto_open_editor`, on by default; `FilamentInsertWatcher`). On a real swap it
+did not open: the CC1's unload macro was still waiting on its "Unload completed" prompt when the
+filament went in, `operation_busy()` read true, and the insert edge was dropped. An insert a busy
+guard blocks is held instead, and opens the editor when the guard clears if the filament is still
+there.
+
+## Settled (12-24)
+
+- Edit and Change Spool stay two buttons on the summary.
+- Mockups first: an HTML page to settle the flow, then real XML screens at 480x272 and 800x480 for
+  the ones kept. No implementation before Preston signs off on them.
+- No direct V4L2 webcam path for now.
