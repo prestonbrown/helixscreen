@@ -9,7 +9,6 @@
 .text	*libhv.a:HttpMiddleware.o(.text.startup)	52
 .text	*libhv.a:AsyncHttpClient.o(.text.startup)	52
 .text	*libhv.a:Http1Parser.o(.text.startup)	52
-.text	*libcrypto.a:armcap.o(.text.startup)	332
 .text	*libstdc++.a:eh_alloc.o(.text.startup._GLOBAL__sub_I_eh_alloc.cc)	56
 .text	*libstdc++.a:cxx11-locale-inst.o(.text.startup._GLOBAL__sub_I_cxx11_locale_inst.cc)	156
 .text	*libstdc++.a:cxx11-wlocale-inst.o(.text.startup._GLOBAL__sub_I_cxx11_wlocale_inst.cc)	156
@@ -20358,9 +20357,6 @@
 .text	*libpthread.a:pthread_rwlock_rdlock.o(.text)	488
 .text	*libpthread.a:pthread_rwlock_wrlock.o(.text)	916
 .text	*libpthread.a:pthread_rwlock_unlock.o(.text)	420
-.text	*libssl.a:methods.o(.text)	448
-.text	*libssl.a:rec_layer_d1.o(.text)	4036
-.text	*libcrypto.a:p12_attr.o(.text)	264
 .text	*libstdc++.a:atexit_arm.o(.text.__aeabi_atexit)	12
 .text	*libstdc++.a:atexit_thread.o(.text.__cxa_thread_atexit)	8
 .text	*libstdc++.a:bad_alloc.o(.text._ZNKSt9bad_alloc4whatEv)	12
@@ -24149,7 +24145,6 @@
 .rodata	*libz.a:trees.o(.rodata)	2620
 .rodata	*libpthread.a:pt-raise.o(.rodata)	128
 .rodata	*libpthread.a:pthread_rwlock_init.o(.rodata)	8
-.rodata	*libssl.a:ssl3_record.o(.rodata)	96
 .rodata	*libstdc++.a:eh_alloc.o(.rodata._ZTSN9__gnu_cxx24__concurrence_lock_errorE)	39
 .rodata	*libstdc++.a:eh_alloc.o(.rodata._ZTSN9__gnu_cxx26__concurrence_unlock_errorE)	41
 .rodata	*libstdc++.a:eh_exception.o(.rodata._ZTSN10__cxxabiv115__forced_unwindE)	32
