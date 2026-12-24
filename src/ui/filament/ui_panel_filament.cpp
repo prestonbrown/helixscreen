@@ -1432,7 +1432,7 @@ bool FilamentPanel::handle_preset_longpress(int slot) {
     // Fires synchronously on the main thread from a product row tap —
     // so call straight through get_global_filament_panel() (singleton, lives for
     // process lifetime) with no defer/lifetime-token needed.
-    catalog_picker_.show(screen, std::optional<std::string>(helix::presets::name(slot)),
+    catalog_picker_.open(screen, std::optional<std::string>(helix::presets::name(slot)),
                          [slot](const helix::printer::EffectiveFilament& ef) {
                              get_global_filament_panel().apply_preset_pick(slot, ef);
                          });

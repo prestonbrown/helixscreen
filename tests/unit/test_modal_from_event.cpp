@@ -178,13 +178,6 @@ TEST_CASE_METHOD(FromEventFixture, "each modal's own widget closes it and leaves
         check_widget_closes_own_modal(a, b, "modal_cancel_btn",
                                       [&](auto& m) { m.show_modal(screen); });
     }
-    SECTION("FilamentCatalogPickerModal") {
-        FilamentCatalogPickerModal a;
-        FilamentCatalogPickerModal b;
-        check_widget_closes_own_modal(a, b, "btn_close", [&](auto& m) {
-            m.show(screen, std::nullopt, FilamentCatalogPickerModal::SelectCallback{});
-        });
-    }
     SECTION("FilamentProductEditModal") {
         FilamentProductEditModal a;
         FilamentProductEditModal b;

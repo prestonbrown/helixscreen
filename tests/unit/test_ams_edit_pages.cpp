@@ -749,14 +749,14 @@ TEST_CASE_METHOD(PagesFixture, "the Filament row's star adds the lane's product 
     REQUIRE(first_brand() == "Favorites \xE2\x98\x85");
     REQUIRE(access.pick_dropdown("dropdown_brand", "Favorites \xE2\x98\x85"));
     settle();
-    lv_obj_t* picker = ModalStack::instance().top_dialog();
+    lv_obj_t* picker = access.catalog_sheet_root();
     REQUIRE(picker != nullptr);
     lv_obj_t* vendor = lv_obj_find_by_name(picker, "vendor_dropdown");
     REQUIRE(vendor != nullptr);
     char buf[64] = {};
     lv_dropdown_get_selected_str(vendor, buf, sizeof(buf));
     CHECK(std::string(buf) == "Favorites");
-    ModalStack::instance().clear();
+    access.hide_catalog_sheet();
 
     // Generic has no product to star.
     REQUIRE(access.pick_dropdown("dropdown_brand", "Generic"));

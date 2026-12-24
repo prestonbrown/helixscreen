@@ -6,6 +6,7 @@
 
 #include "../test_fixtures.h"
 #include "../test_helpers/filament_picker_test_access.h"
+#include "../test_helpers/overlay_nav_scope.h"
 #include "config.h"
 #include "core/update_queue.h"
 #include "filament_catalog.h"
@@ -13,6 +14,7 @@
 #include "filament_favorites.h"
 #include "filament_variants.h"
 #include "material_settings_manager.h"
+#include "scope_exit.h"
 #include "theme_manager.h"
 
 #include <algorithm>
@@ -384,14 +386,16 @@ TEST_CASE_METHOD(SelectorFixture, "browsing to favorites leaves an unstarred ent
     CHECK(sel.highlighted()->name == "ABS");
 }
 
-using helix::ui::FilamentCatalogPickerModal;
+using helix::ui::FilamentCatalogPickerOverlay;
 using helix::ui::FilamentPickerTestAccess;
 
 TEST_CASE_METHOD(XMLTestFixture, "a tap on a product row picks it and closes the picker",
                  "[filament_picker][lane_material_save]") {
-    FilamentCatalogPickerModal modal;
+    helix::test::OverlayNavScope nav(test_screen());
+    FilamentCatalogPickerOverlay modal;
+    helix::ScopeExit close([&] { modal.destroy_overlay_ui(); });
     std::optional<EffectiveFilament> got;
-    modal.show(lv_screen_active(), std::string("PLA"),
+    modal.open(lv_screen_active(), std::string("PLA"),
                [&](const EffectiveFilament& ef) { got = ef; });
 
     // A highlight the picker moves on its own is not a pick.
@@ -425,7 +429,9 @@ TEST_CASE_METHOD(XMLTestFixture,
     const bool with_macro = GENERATE(false, true, true);
     const bool heats = GENERATE(true, false);
     CAPTURE(with_macro, heats);
-    FilamentCatalogPickerModal modal;
+    helix::test::OverlayNavScope nav(test_screen());
+    FilamentCatalogPickerOverlay modal;
+    helix::ScopeExit close([&] { modal.destroy_overlay_ui(); });
     int opened = 0;
     lv_obj_t* opened_on = nullptr;
     modal.set_macro_callback(
@@ -434,22 +440,22 @@ TEST_CASE_METHOD(XMLTestFixture,
             opened_on = screen;
         },
         with_macro ? "HEAT_ABS" : "", heats);
-    modal.show(lv_screen_active(), std::string("ABS"), [](const EffectiveFilament&) {});
+    modal.open(lv_screen_active(), std::string("ABS"), [](const EffectiveFilament&) {});
     helix::ui::UpdateQueue::instance().drain();
 
     REQUIRE_FALSE(lv_obj_is_hidden(FilamentPickerTestAccess::macro_row(modal)));
-    CHECK(lv_obj_is_hidden(widget_in(modal.dialog(), "preheat_macro_label_heats")) == !heats);
-    CHECK(lv_obj_is_hidden(widget_in(modal.dialog(), "preheat_macro_label")) == heats);
-    CHECK(lv_obj_is_hidden(widget_in(modal.dialog(), "preheat_macro_none")) == with_macro);
-    CHECK(std::string(lv_label_get_text(widget_in(modal.dialog(), "preheat_macro_value"))) ==
+    CHECK(lv_obj_is_hidden(widget_in(modal.get_root(), "preheat_macro_label_heats")) == !heats);
+    CHECK(lv_obj_is_hidden(widget_in(modal.get_root(), "preheat_macro_label")) == heats);
+    CHECK(lv_obj_is_hidden(widget_in(modal.get_root(), "preheat_macro_none")) == with_macro);
+    CHECK(std::string(lv_label_get_text(widget_in(modal.get_root(), "preheat_macro_value"))) ==
           (with_macro ? "HEAT_ABS" : ""));
 
     FilamentPickerTestAccess::press_macro(modal);
     helix::ui::UpdateQueue::instance().drain();
     CHECK(opened == 1);
-    // The row's callback gets the screen the picker was on.
+    // The row's callback gets the screen the picker was on, and the picker stays open under it.
     CHECK(opened_on == lv_screen_active());
-    CHECK(ModalStack::instance().top_dialog() == nullptr);
+    CHECK(modal.is_visible());
 }
 
 namespace fs = std::filesystem;

@@ -1,18 +1,23 @@
 <?xml version="1.0"?>
 <!-- Copyright (C) 2026 356C LLC -->
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
-<!-- Offline branded-filament picker: Vendor -> Type -> product list -->
-<!-- NOTE: Backdrop created programmatically by Modal system -->
+<!-- Offline branded-filament picker as a slide-in panel: Vendor -> Type -> product list.
+     A product row tap is the pick; Back picks nothing. -->
 <component>
-  <!-- 400 wide at least: the selector's Vendor and Type groups (180 each)
-       share one row inside the body's side padding on a 480-wide panel. -->
   <view name="filament_catalog_picker"
-        extends="dialog_frame" height="85%" style_min_width="400" title="Choose Filament" icon="filament"
-        hide_close="false" close_callback="catalog_picker_close_cb">
-    <!-- The body fills the card between the header and the button row; the
-         fragment's own product_list is the sole scroll region (dropdowns stay
-         put). -->
-    <dialog_frame-body flex_grow="1" style_max_height="100%" scrollable="false">
+        extends="overlay_panel" title="Choose Filament" title_transform="none" z_offset_save_subject="">
+    <!-- Reset-to-defaults is only meaningful in the preset-editing context (a reset
+         callback set before open()). -->
+    <overlay_panel-actions>
+      <header_action name="btn_catalog_reset"
+                     icon="undo" text="Reset to defaults" callback="catalog_picker_reset_cb" hidden="true">
+        <bind_flag_if_eq subject="catalog_picker_reset_shown" flag="hidden" ref_value="0"/>
+      </header_action>
+    </overlay_panel-actions>
+    <!-- The fragment's own product_list is the sole scroll region (dropdowns stay put). -->
+    <overlay_panel-overlay_content style_pad_left="#space_md"
+                                   style_pad_right="#space_md" style_pad_top="#space_xs" style_pad_bottom="#space_sm"
+                                   flex_flow="column" scrollable="false">
       <!-- Preset-editing only: the preset material's macro and the way to its
            setting. The product list gives the row its height, so the list
            still ends above the buttons. -->
@@ -46,19 +51,6 @@
               style_border_width="0">
         <filament_catalog_selector name="catalog_selector"/>
       </lv_obj>
-    </dialog_frame-body>
-    <!-- Reset-to-defaults is the leading (tertiary) action in the button row. It is only
-         meaningful in the preset-editing context (a reset callback set before show()), so
-         on_show() hides btn_tertiary/div_tertiary for other pickers (e.g. AMS slot
-         assignment). hide_tertiary="false" reveals it here by default; the C++ gate narrows
-         it to the preset case. -->
-    <dialog_frame-footer>
-      <!-- A product row tap is the pick, so the only button is Cancel. -->
-      <modal_button_row primary_text="Cancel"
-                        primary_variant="secondary" primary_callback="catalog_picker_close_cb" hide_secondary="true"
-                        tertiary_text="Reset to defaults" tertiary_callback="catalog_picker_reset_cb"
-                        tertiary_variant="secondary" hide_tertiary="false"
-                        tertiary_show_subject="catalog_picker_reset_shown"/>
-    </dialog_frame-footer>
+    </overlay_panel-overlay_content>
   </view>
 </component>

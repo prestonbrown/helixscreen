@@ -720,7 +720,7 @@ class AmsEditOverlay : public OverlayBase {
     /// Debounce for the picker's search input.
     helix::ui::SearchDebounce picker_search_debounce_;
     /// The "Browse catalog..." sheet (created lazily, reused).
-    std::unique_ptr<FilamentCatalogPickerModal> catalog_sheet_;
+    std::unique_ptr<FilamentCatalogPickerOverlay> catalog_sheet_;
 
     // Internal Methods
     void deinit_subjects();
