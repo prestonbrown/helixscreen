@@ -46,68 +46,29 @@ setup() {
     [[ "$output" == *"--source requires"* ]]
 }
 
-@test "a fresh install writes the named source, and curl when none is named" {
-    INSTALL_SOURCE_ARG=helper-script
-    record_install_source
-    [ "$(cat "$MARKER")" = helper-script ]
-
-    rm "$MARKER"
-    INSTALL_SOURCE_ARG=""
-    record_install_source
-    [ "$(cat "$MARKER")" = curl ]
-}
-
-@test "--update keeps the marker, even against another --source" {
-    printf 'kiauh\n' > "$MARKER"
-    update_mode=true
-    record_install_source
-    [ "$(cat "$MARKER")" = kiauh ]
-    INSTALL_SOURCE_ARG=curl
-    record_install_source
-    [ "$(cat "$MARKER")" = kiauh ]
-}
-
-@test "--update on an install with no marker does not guess one" {
-    update_mode=true
-    record_install_source
-    [ ! -e "$MARKER" ]
-}
-
-@test "--update with a named source fills in a missing or invalid marker" {
-    update_mode=true
-    INSTALL_SOURCE_ARG=kiauh
-    record_install_source
-    [ "$(cat "$MARKER")" = kiauh ]
-    printf 'not-a-source\n' > "$MARKER"
-    INSTALL_SOURCE_ARG=curl
-    record_install_source
-    [ "$(cat "$MARKER")" = curl ]
-}
-
-@test "a reinstall keeps the marker unless it names a source" {
-    printf 'kiauh\n' > "$MARKER"
-    record_install_source
-    [ "$(cat "$MARKER")" = kiauh ]
-    INSTALL_SOURCE_ARG=helix-installer
-    record_install_source
-    [ "$(cat "$MARKER")" = helix-installer ]
-}
-
-@test "the write follows a marker relocated into printer_data" {
-    local pd="$BATS_TEST_TMPDIR/printer_data_install_source"
-    printf 'not-a-source\n' > "$pd"
-    ln -s "$pd" "$MARKER"
-    INSTALL_SOURCE_ARG=kiauh
-    record_install_source
-    [ -L "$MARKER" ]
-    [ "$(cat "$pd")" = kiauh ]
-}
-
-@test "the marker is relocated with the install's other user config" {
-    case " $HELIX_USER_CONFIG_FILES " in
-        *" .install_source "*) ;;
-        *) false ;;
-    esac
+# Columns: --update, marker before, --source, marker after ("-" is none).
+@test "the marker: a fresh install names one, --update and a reinstall keep it unless told otherwise" {
+    local update before arg want got
+    while read -r update before arg want; do
+        rm -f "$MARKER"
+        [ "$before" = - ] || printf '%s\n' "$before" > "$MARKER"
+        [ "$arg" != - ] || arg=""
+        update_mode="$update" INSTALL_SOURCE_ARG="$arg"
+        record_install_source
+        got=-
+        [ ! -e "$MARKER" ] || got=$(cat "$MARKER")
+        [ "$got" = "$want" ] || fail "update=$update before=$before source=$arg: $got"
+    done <<'EOF'
+false - helper-script helper-script
+false - - curl
+true kiauh - kiauh
+true kiauh curl kiauh
+true - - -
+true - kiauh kiauh
+true not-a-source curl curl
+false kiauh - kiauh
+false kiauh helix-installer helix-installer
+EOF
 }
 
 @test "an unwritable config dir warns and does not fail the install" {

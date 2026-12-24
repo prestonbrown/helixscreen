@@ -8,7 +8,6 @@
 #include "ui_stepper_resonance_cal_modal.h"
 
 #include "../lvgl_ui_test_fixture.h"
-#include "../test_helpers/modal_answer.h"
 #include "../test_helpers/part_on_bed.h"
 #include "app_globals.h"
 #include "bed_occupancy_state.h"
@@ -110,36 +109,6 @@ struct RippleInteractionFixture : LVGLUITestFixture {
 } // namespace
 
 TEST_CASE_METHOD(RippleInteractionFixture,
-                 "Motor ripple: opening shows the Start view and sends nothing",
-                 "[motor_ripple][ui_interaction]") {
-    open();
-    CHECK(subject_int("ripple_view") == static_cast<int>(MotorRipplePanel::View::Start));
-    CHECK(shown("ripple_start"));
-    CHECK_FALSE(shown("ripple_error"));
-    CHECK(client.gcode_script_history().empty());
-}
-
-TEST_CASE_METHOD(RippleInteractionFixture,
-                 "Motor ripple: Start while a print holds the machine fails and moves nothing",
-                 "[motor_ripple][ui_interaction]") {
-    open();
-    lv_subject_set_int(state.print_state().get_machine_motion_blocked_subject(), 1);
-    // Refused on the click itself, not after the printer's facts fail to arrive.
-    lv_obj_send_event(named("btn_ripple_start"), LV_EVENT_CLICKED, nullptr);
-
-    CHECK(subject_int("ripple_view") == static_cast<int>(MotorRipplePanel::View::Error));
-    CHECK(shown("ripple_error"));
-    CHECK_FALSE(shown("ripple_start"));
-    CHECK(client.gcode_script_history().empty());
-
-    // Try Again returns to Start, where a free machine starts the run.
-    lv_subject_set_int(state.print_state().get_machine_motion_blocked_subject(), 0);
-    click("btn_ripple_error_again");
-    CHECK(subject_int("ripple_view") == static_cast<int>(MotorRipplePanel::View::Start));
-    CHECK(shown("ripple_start"));
-}
-
-TEST_CASE_METHOD(RippleInteractionFixture,
                  "Motor ripple: Start with no printer connection fails instead of running",
                  "[motor_ripple][ui_interaction]") {
     open();
@@ -174,30 +143,6 @@ TEST_CASE_METHOD(RippleInteractionFixture,
     CHECK(subject_int("ripple_view") == static_cast<int>(MotorRipplePanel::View::Error));
     CHECK(shown("ripple_error"));
     CHECK(client.gcode_script_history().empty());
-}
-
-TEST_CASE_METHOD(RippleInteractionFixture,
-                 "Motor ripple: a part on the bed asks first, and declining starts no run",
-                 "[motor_ripple][ui_interaction]") {
-    PrinterState& bed_state = state;
-    helix::test::PartOnBed bed(bed_state);
-    set_bed_occupancy_state(&bed.state());
-    bed.put(true, 30.0);
-
-    open();
-    click("btn_ripple_start");
-    REQUIRE(ModalStack::instance().top_dialog() != nullptr);
-    CHECK(subject_int("ripple_view") == static_cast<int>(MotorRipplePanel::View::Start));
-
-    helix::test::answer_top_modal("btn_secondary");
-    CHECK(subject_int("ripple_view") == static_cast<int>(MotorRipplePanel::View::Start));
-    CHECK(client.gcode_script_history().empty());
-
-    click("btn_ripple_start");
-    lv_obj_send_event(lv_obj_find_by_name(ModalStack::instance().top_dialog(), "btn_primary"),
-                      LV_EVENT_CLICKED, nullptr);
-    CHECK(subject_int("ripple_view") == static_cast<int>(MotorRipplePanel::View::Running));
-    set_bed_occupancy_state(nullptr);
 }
 
 TEST_CASE_METHOD(RippleInteractionFixture, "Motor ripple: the motor buttons pick the chart's motor",

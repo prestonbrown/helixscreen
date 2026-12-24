@@ -25,8 +25,8 @@ int TargetToolSelection::current(int tool_count) const {
 }
 
 TargetToolAction decide_target_tool_action(int target_tool, int active_tool, bool multiple_heads,
-                                           bool supports_park) {
-    if (!multiple_heads) {
+                                           bool supports_park, bool heads_are_fixed) {
+    if (!multiple_heads || heads_are_fixed) {
         return TargetToolAction::None;
     }
     if (target_tool != active_tool) {

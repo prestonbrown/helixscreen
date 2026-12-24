@@ -6,9 +6,13 @@
 #include "ui_gcode_viewer.h"
 
 #include "app_globals.h"
+#include "board_identity.h"
 #include "config.h"
+#include "core/update_queue.h"
 #include "display_settings_manager.h"
 #include "gcode_render_mode_policy.h"
+#include "printer_print_state.h"
+#include "printer_state.h"
 #include "runtime_config.h"
 
 #include <spdlog/spdlog.h>
@@ -67,11 +71,34 @@ bool apply_preview_render_mode(lv_obj_t* viewer, const char* log_tag) {
         break;
     }
 
-    return decision.uses_viewer();
+    return preview_viewer_enabled();
+}
+
+bool preview_waits_for_print() {
+    return board::current_info().preview_waits_for_print &&
+           job_holds_machine(get_printer_state().print_state().get_print_lifecycle());
+}
+
+ObserverGuard init_preview_print_start_observer() {
+    return ObserverGuard(
+        get_printer_state().print_state().get_job_holds_machine_subject(),
+        [](lv_observer_t* /*obs*/, lv_subject_t* subject) {
+            if (lv_subject_get_int(subject) == 0) {
+                return;
+            }
+            // Clearing joins the load threads and deletes the spinner, so not inside
+            // the notification.
+            queue_update("gcode_preview::print_started", []() {
+                if (preview_waits_for_print()) {
+                    gcode_viewer_clear_all_active();
+                }
+            });
+        },
+        nullptr);
 }
 
 bool preview_viewer_enabled() {
-    return live_preview_mode().uses_viewer();
+    return live_preview_mode().uses_viewer() && !preview_waits_for_print();
 }
 
 bool preview_fetch_enabled() {

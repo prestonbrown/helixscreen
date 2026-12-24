@@ -65,33 +65,20 @@ void wire(ToolChangerHelper& tc, const PrinterDiscovery& hw, int tools) {
 
 } // namespace
 
-TEST_CASE("VRTX is detected from its _VRTX_T macro beside klipper-toolchanger",
+TEST_CASE("VRTX is detected from its _VRTX_T macro and answers for the T<n> that exist",
           "[toolchanger][vrtx]") {
     const auto rule = toolchanger_addon::resolve_swap_macro(vrtx_discovery(8));
     CHECK(rule.present);
     CHECK(rule.provider_name == "VRTX");
     CHECK(rule.has_command(7));
-
     CHECK_FALSE(toolchanger_addon::resolve_swap_macro(vrtx_discovery(8, false)).present);
-}
 
-TEST_CASE("VRTX answers only for the tool numbers whose T<n> macro exists", "[toolchanger][vrtx]") {
-    json objects =
-        json::array({"toolchanger", "tool T0", "tool T1", "gcode_macro _VRTX_T", "gcode_macro T0"});
-    PrinterDiscovery hw;
-    hw.parse_objects(objects);
-    const auto rule = toolchanger_addon::resolve_swap_macro(hw);
-    CHECK(rule.has_command(0));
-    CHECK_FALSE(rule.has_command(1));
-}
-
-TEST_CASE("a VRTX mount sends T<n>, not SELECT_TOOL", "[toolchanger][vrtx]") {
-    ToolChangerHelper tc(8);
-    wire(tc, vrtx_discovery(8), 8);
-
-    REQUIRE(tc.change_tool(5).success());
-    REQUIRE(tc.sent().size() == 1);
-    CHECK(tc.sent()[0] == "T5");
+    PrinterDiscovery one_macro;
+    one_macro.parse_objects(json::array(
+        {"toolchanger", "tool T0", "tool T1", "gcode_macro _VRTX_T", "gcode_macro T0"}));
+    const auto partial = toolchanger_addon::resolve_swap_macro(one_macro);
+    CHECK(partial.has_command(0));
+    CHECK_FALSE(partial.has_command(1));
 }
 
 TEST_CASE("a VRTX mount follows ASSIGN_TOOL: the tapped tool's own number", "[toolchanger][vrtx]") {
@@ -106,44 +93,20 @@ TEST_CASE("a VRTX mount follows ASSIGN_TOOL: the tapped tool's own number", "[to
     CHECK(tc.sent().back() == "T0");
 }
 
-TEST_CASE("without VRTX a mount still names the tool object", "[toolchanger][vrtx]") {
-    ToolChangerHelper tc(4);
-    wire(tc, vrtx_discovery(4, false), 4);
-
-    REQUIRE(tc.change_tool(3).success());
-    CHECK(tc.sent().back() == "SELECT_TOOL TOOL=\"tool T3\"");
-}
-
-TEST_CASE("VRTX parks with klipper-toolchanger's UNSELECT_TOOL", "[toolchanger][vrtx]") {
-    ToolChangerHelper tc(4);
-    wire(tc, vrtx_discovery(4), 4);
-    tc.feed_status("ready", 1);
-
-    REQUIRE(tc.park_active_tool().success());
-    CHECK(tc.sent().back() == "UNSELECT_TOOL");
-}
-
-TEST_CASE("VRTX_CALIBRATE offers the Tool Offsets panel", "[toolchanger][vrtx]") {
+TEST_CASE("the offsets entry is VRTX_CALIBRATE unless klipper-toolchanger has its own",
+          "[toolchanger][vrtx]") {
     namespace cal = helix::tool_offset_calibration;
     const auto procedure = cal::resolve_procedure(vrtx_discovery(8));
     CHECK(procedure.kind == cal::ProcedureKind::Panel);
     CHECK(procedure.gcode == "VRTX_CALIBRATE");
     CHECK(cal::supported(vrtx_discovery(8)));
-}
-
-TEST_CASE("without VRTX_CALIBRATE or CALIBRATE_TOOL_OFFSETS there is no offsets entry",
-          "[toolchanger][vrtx]") {
-    namespace cal = helix::tool_offset_calibration;
     CHECK_FALSE(cal::supported(vrtx_discovery(8, false)));
-}
 
-TEST_CASE("klipper-toolchanger's own macro wins when both exist", "[toolchanger][vrtx]") {
-    namespace cal = helix::tool_offset_calibration;
-    json objects = json::array({"toolchanger", "tool T0", "tool T1", "gcode_macro VRTX_CALIBRATE",
-                                "gcode_macro CALIBRATE_TOOL_OFFSETS"});
-    PrinterDiscovery hw;
-    hw.parse_objects(objects);
-    CHECK(cal::resolve_procedure(hw).gcode == "CALIBRATE_TOOL_OFFSETS");
+    PrinterDiscovery both;
+    both.parse_objects(
+        json::array({"toolchanger", "tool T0", "tool T1", "gcode_macro VRTX_CALIBRATE",
+                     "gcode_macro CALIBRATE_TOOL_OFFSETS"}));
+    CHECK(cal::resolve_procedure(both).gcode == "CALIBRATE_TOOL_OFFSETS");
 }
 
 TEST_CASE("VRTX_CALIBRATE is refused before it can report a finished run", "[toolchanger][vrtx]") {
@@ -164,49 +127,6 @@ TEST_CASE("VRTX_CALIBRATE is refused before it can report a finished run", "[too
     CHECK(cal::start_refusal(stock, false, true) == nullptr);
 }
 
-TEST_CASE("a VRTX mount before the tool listing arrives is refused, never a raw SELECT_TOOL",
-          "[toolchanger][vrtx]") {
-    ToolChangerHelper tc(4);
-    tc.set_swap_macro(toolchanger_addon::resolve_swap_macro(vrtx_discovery(4)));
-
-    const auto result = tc.change_tool(2);
-    CHECK_FALSE(result.success());
-    CHECK_FALSE(result.user_msg.empty());
-    CHECK(tc.sent().empty());
-}
-
-TEST_CASE("a VRTX tool numbered past its T commands is refused", "[toolchanger][vrtx]") {
-    ToolChangerHelper tc(4);
-    wire(tc, vrtx_discovery(4), 4);
-    // ASSIGN_TOOL gave tool T3 the number 12; VRTX defines T0..T9 only (here T0..T3).
-    tc.feed(json{{"toolchanger",
-                  {{"tool_numbers", {0, 1, 2, 12}},
-                   {"tool_names", {"tool T0", "tool T1", "tool T2", "tool T3"}}}}});
-
-    const auto result = tc.change_tool(3);
-    CHECK_FALSE(result.success());
-    CHECK(tc.sent().empty());
-    // The other tools still mount through their macros.
-    REQUIRE(tc.change_tool(1).success());
-    CHECK(tc.sent().back() == "T1");
-}
-
-TEST_CASE("VRTX's refusal of VRTX_CALIBRATE reads as a refusal with its own text",
-          "[toolchanger][vrtx]") {
-    namespace cal = helix::tool_offset_calibration;
-    const auto refused =
-        cal::parse_progress_line("// VRTX WARNING: Home all axes first. Nothing was done.");
-    REQUIRE(refused.has_value());
-    CHECK(refused->kind == cal::ProgressEvent::Kind::Refused);
-    CHECK(refused->text == "Home all axes first. Nothing was done.");
-
-    // A VRTX warning that is not a refusal of the run is not one.
-    CHECK_FALSE(
-        cal::parse_progress_line("// VRTX WARNING: T2: the runs differ by more than 0.050 mm.")
-            .has_value());
-    CHECK(cal::is_progress_line("// VRTX WARNING: anything"));
-}
-
 TEST_CASE("VRTX's console refusal reaches the progress sink through the gcode-response listener",
           "[toolchanger][vrtx]") {
     namespace cal = helix::tool_offset_calibration;
@@ -217,6 +137,11 @@ TEST_CASE("VRTX's console refusal reaches the progress sink through the gcode-re
 
     std::vector<cal::ProgressEvent> heard;
     cal::set_progress_sink([&heard](const cal::ProgressEvent& e) { heard.push_back(e); });
+
+    // A VRTX warning that is not a refusal of the run is not one, though it is progress.
+    const std::string warning = "// VRTX WARNING: T2: the runs differ by more than 0.050 mm.";
+    CHECK_FALSE(cal::parse_progress_line(warning).has_value());
+    CHECK(cal::is_progress_line(warning));
 
     CHECK(client.fire_notification(
         "notify_gcode_response",

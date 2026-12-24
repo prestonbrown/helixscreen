@@ -623,6 +623,17 @@ When the period is longer than 33 ms, the main loop's awake sleep cap follows it
 HELIX_REFR_PERIOD_MS=16 ./build/bin/helix-screen --test -vv
 ```
 
+### `HELIX_TOUCH_REFR_PERIOD_MS`
+
+Refresh and animation period while someone touches the screen and until what they moved settles, in milliseconds. Boards with room for it pick their panel's rate themselves (`src/application/frame_pacing.cpp#decide_frame_pacing`); this overrides the choice on any board. `0` turns it off, which also puts touch reads back on LVGL's 33 ms timer. The startup log says what was decided: `[FramePacing] While touched: 16 ms (panel rate; ...)`. A board that cannot keep up (`include/frame_pacing.h#RenderBudget`) goes back to 33 ms for five minutes and tries again, resting twice as long each time, whatever set the period.
+
+| Property | Value |
+|----------|-------|
+| **Values** | Whole milliseconds, `8` to `100`, or `0` for off |
+| **Default** | Unset: the panel's rate on DRM boards with 4 or more cores, off elsewhere and while `HELIX_REFR_PERIOD_MS` is set |
+| **Invalid** | Ignored with a warning |
+| **File** | `include/refresh_timing_env.h`, `src/application/frame_pacing.cpp` |
+
 ### `HELIX_REFR_PERIOD_SCOPE`
 
 Which timers `HELIX_REFR_PERIOD_MS` sets. `display` sets the display refresh and animation timers. `all` also sets every input device's read timer and the UpdateQueue drain timer, and applies them again when the input devices are rebuilt after a backend swap. Has no effect without `HELIX_REFR_PERIOD_MS`. The synthetic pointer `helix-screen ctl` creates on its first pointer command appears after startup, so it keeps LVGL's default read period.
@@ -2384,7 +2395,7 @@ The Snapmaker U1 restore-stock trigger file. The boot delegate the installer wri
 |----------|-------|
 | **Values** | A file path |
 | **Default** | `/home/lava/printer_data/config/helixscreen-restore-stock` (Moonraker's config root, so Mainsail and Fluidd can create it) |
-| **Files** | `scripts/snapmaker-u1-setup-autostart.sh` (step 4c delegate), `assets/config/platform/hooks-snapmaker-u1.sh` (export), `scripts/lib/installer/u1_stock_ui.sh` (`u1_restore_stock_ui`), `src/platform/u1_stock_screen.cpp` (`restore_stock_screen_offered`) |
+| **Files** | `scripts/snapmaker-u1-setup-autostart.sh` (step 4c delegate), `assets/config/platform/hooks-snapmaker-u1.sh` (export), `scripts/lib/installer/u1_stock_ui.sh` (`u1_restore_stock_ui`), `src/platform/u1_stock_screen.cpp` (`restore_stock_screen_offered`), `src/settings/maker_settings.cpp` (the Settings row) |
 
 Tests also set `HELIX_U1_RESTORE_LOG` and `HELIX_U1_ROOT` (a mock rootfs prefix for the delegate and `u1_restore_stock_ui`); boot runs with none of them set.
 

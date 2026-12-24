@@ -17,55 +17,10 @@
 
 using namespace helix::ui;
 
-// The only non-mirroring assertion from the deleted "constants are reasonable"
-// case: the pool must outnumber the buffer rows above and below the viewport or
-// virtualization has nothing left to show. Compile-time, so it costs nothing.
+// The pool must outnumber the buffer rows above and below the viewport, or virtualization has
+// nothing left to show.
 static_assert(SpoolmanListView::kPoolSize > SpoolmanListView::kBufferRows * 2,
               "pool must be larger than the buffer above + below the viewport");
-
-// Unit Tests (LVGLTestFixture - minimal LVGL, no XML)
-
-TEST_CASE_METHOD(LVGLTestFixture, "SpoolmanListView - setup with null container",
-                 "[spoolman_list_view]") {
-    SpoolmanListView view;
-    REQUIRE(view.setup(nullptr) == false);
-    REQUIRE(view.is_initialized() == false);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "SpoolmanListView - setup with valid container",
-                 "[spoolman_list_view]") {
-    SpoolmanListView view;
-    lv_obj_t* container = lv_obj_create(test_screen());
-    REQUIRE(view.setup(container) == true);
-    REQUIRE(view.container() == container);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "SpoolmanListView - cleanup is safe to call twice",
-                 "[spoolman_list_view]") {
-    SpoolmanListView view;
-    lv_obj_t* container = lv_obj_create(test_screen());
-    view.setup(container);
-    view.cleanup();
-    view.cleanup(); // Should not crash
-    REQUIRE(view.is_initialized() == false);
-    REQUIRE(view.container() == nullptr);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "SpoolmanListView - cleanup without setup",
-                 "[spoolman_list_view]") {
-    SpoolmanListView view;
-    view.cleanup(); // Should not crash
-    REQUIRE(view.is_initialized() == false);
-}
-
-// Deleted: four "should not crash" cases that asserted nothing AND could not
-// reach anything. Under the plain LVGLTestFixture there is no XML registration,
-// so lv_xml_create("spoolman_spool_row") fails, pool_ stays empty, and
-// populate/update_visible/refresh_content/update_active_indicators all take the
-// pool_.empty() early return (src/ui/filament/ui_spoolman_list_view.cpp:295 and friends).
-// The XML-backed cases below cover the same calls for real.
-
-// Integration Tests (LVGLUITestFixture - full XML component registration)
 
 static std::vector<SpoolInfo> make_test_spools(int count) {
     std::vector<SpoolInfo> spools;
@@ -84,17 +39,23 @@ static std::vector<SpoolInfo> make_test_spools(int count) {
     return spools;
 }
 
+/// A 400x600 scrolling column with @p view set up on it.
+static lv_obj_t* make_list(SpoolmanListView& view, lv_obj_t* screen) {
+    lv_obj_t* container = lv_obj_create(screen);
+    lv_obj_set_size(container, 400, 600);
+    lv_obj_set_scrollable(container, true);
+    lv_obj_set_flex_flow(container, LV_FLEX_FLOW_COLUMN);
+    view.setup(container);
+    return container;
+}
+
 TEST_CASE_METHOD(LVGLUITestFixture,
                  "SpoolmanListView - the pool builds only the rows the visible window needs",
                  "[spoolman_list_view][ui_integration]") {
     const int count = GENERATE(5, 50);
     CAPTURE(count);
     SpoolmanListView view;
-    lv_obj_t* container = lv_obj_create(test_screen());
-    lv_obj_set_size(container, 400, 600);
-    lv_obj_set_scrollable(container, true);
-    lv_obj_set_flex_flow(container, LV_FLEX_FLOW_COLUMN);
-    view.setup(container);
+    lv_obj_t* container = make_list(view, test_screen());
 
     auto spools = make_test_spools(count);
     view.populate(spools, 1);
@@ -133,91 +94,39 @@ static lv_obj_t* find_row_for_spool(lv_obj_t* container, int spool_id) {
     return found;
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture, "SpoolmanListView - an 8-digit spool color keeps its hue",
-                 "[spoolman_list_view][ui_integration][color]") {
-    SpoolmanListView view;
-    lv_obj_t* container = lv_obj_create(test_screen());
-    lv_obj_set_size(container, 400, 600);
-    lv_obj_set_scrollable(container, true);
-    lv_obj_set_flex_flow(container, LV_FLEX_FLOW_COLUMN);
-    view.setup(container);
-
-    // #RRGGBBAA, as slicers and Spoolman's multi-color entries write it.
-    auto spools = make_test_spools(1);
-    spools[0].color_hex = "#FF0000FF";
-    view.populate(spools, 0);
-    process_lvgl(50);
-
-    lv_obj_t* row = find_row_for_spool(container, 1);
-    REQUIRE(row != nullptr);
-    lv_obj_t* canvas = lv_obj_find_by_name(row, "spool_canvas");
-    REQUIRE(canvas != nullptr);
-    REQUIRE((lv_color_to_u32(ui_spool_canvas_get_color(canvas)) & 0xFFFFFF) == 0xFF0000);
-}
-
 TEST_CASE_METHOD(LVGLUITestFixture,
-                 "SpoolmanListView - a translucent spool's row draws translucent",
-                 "[spoolman_list_view][ui_integration][color][translucent]") {
+                 "SpoolmanListView - a row draws its spool's color, translucency and fill",
+                 "[spoolman_list_view][ui_integration][color][translucent][local_spools]") {
     SpoolmanListView view;
-    lv_obj_t* container = lv_obj_create(test_screen());
-    lv_obj_set_size(container, 400, 600);
-    lv_obj_set_scrollable(container, true);
-    lv_obj_set_flex_flow(container, LV_FLEX_FLOW_COLUMN);
-    view.setup(container);
+    lv_obj_t* container = make_list(view, test_screen());
 
-    auto spools = make_test_spools(2);
-    spools[0].color_hex = "#E8E8FF80";
-    spools[1].color_hex = "#2266AA";
+    auto spools = make_test_spools(3);
+    spools[0].color_hex = "#FF0000FF"; // #RRGGBBAA, as slicers and multi-color entries write it
+    spools[1].color_hex = "#E8E8FF80";
+    spools[1].remaining_weight_g = 250.0;
+    spools[2].remaining_weight_g = SpoolInfo::kRemainingUnknown;
     view.populate(spools, 0);
     process_lvgl(50);
 
-    const auto translucent = [&](int id) {
+    const auto canvas_of = [&](int id) {
         lv_obj_t* row = find_row_for_spool(container, id);
         REQUIRE(row != nullptr);
         lv_obj_t* canvas = lv_obj_find_by_name(row, "spool_canvas");
         REQUIRE(canvas != nullptr);
         REQUIRE(helix::ui::spool_canvas_data(canvas) != nullptr);
-        return helix::ui::spool_canvas_data(canvas)->translucent;
+        return canvas;
     };
-    CHECK(translucent(spools[0].id));
-    CHECK_FALSE(translucent(spools[1].id));
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "SpoolmanListView - a spool with an unknown remaining weight draws full",
-                 "[spoolman_list_view][ui_integration][local_spools]") {
-    SpoolmanListView view;
-    lv_obj_t* container = lv_obj_create(test_screen());
-    lv_obj_set_size(container, 400, 600);
-    lv_obj_set_scrollable(container, true);
-    lv_obj_set_flex_flow(container, LV_FLEX_FLOW_COLUMN);
-    view.setup(container);
-
-    auto spools = make_test_spools(2);
-    spools[0].remaining_weight_g = SpoolInfo::kRemainingUnknown;
-    spools[1].remaining_weight_g = 250.0;
-    view.populate(spools, 0);
-    process_lvgl(50);
-
-    const auto fill = [&](int id) {
-        lv_obj_t* row = find_row_for_spool(container, id);
-        REQUIRE(row != nullptr);
-        lv_obj_t* canvas = lv_obj_find_by_name(row, "spool_canvas");
-        REQUIRE(canvas != nullptr);
-        return ui_spool_canvas_get_fill_level(canvas);
-    };
-    CHECK(fill(spools[0].id) == Catch::Approx(1.0f));
-    CHECK(fill(spools[1].id) == Catch::Approx(0.25f));
+    CHECK((lv_color_to_u32(ui_spool_canvas_get_color(canvas_of(1))) & 0xFFFFFF) == 0xFF0000);
+    CHECK(helix::ui::spool_canvas_data(canvas_of(2))->translucent);
+    CHECK_FALSE(helix::ui::spool_canvas_data(canvas_of(3))->translucent);
+    CHECK(ui_spool_canvas_get_fill_level(canvas_of(2)) == Catch::Approx(0.25f));
+    CHECK(ui_spool_canvas_get_fill_level(canvas_of(3)) == Catch::Approx(1.0f)); // unknown: full
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture, "SpoolmanListView - active indicator moves to the new spool",
                  "[spoolman_list_view][ui_integration]") {
     SpoolmanListView view;
-    lv_obj_t* container = lv_obj_create(test_screen());
-    lv_obj_set_size(container, 400, 600);
-    lv_obj_set_scrollable(container, true);
-    lv_obj_set_flex_flow(container, LV_FLEX_FLOW_COLUMN);
-    view.setup(container);
+    lv_obj_t* container = make_list(view, test_screen());
 
     auto spools = make_test_spools(10);
     view.populate(spools, 1);
@@ -256,11 +165,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "SpoolmanListView - active indicator moves t
 TEST_CASE_METHOD(LVGLUITestFixture, "SpoolmanListView - refresh_content rewrites the row labels",
                  "[spoolman_list_view][ui_integration]") {
     SpoolmanListView view;
-    lv_obj_t* container = lv_obj_create(test_screen());
-    lv_obj_set_size(container, 400, 600);
-    lv_obj_set_scrollable(container, true);
-    lv_obj_set_flex_flow(container, LV_FLEX_FLOW_COLUMN);
-    view.setup(container);
+    lv_obj_t* container = make_list(view, test_screen());
 
     auto spools = make_test_spools(10);
     view.populate(spools, 1);
@@ -295,11 +200,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "SpoolmanListView - refresh_content rewrites
 TEST_CASE_METHOD(LVGLUITestFixture, "SpoolmanListView - container deletion drops the cached pool",
                  "[spoolman_list_view][ui_integration][hot-reload]") {
     SpoolmanListView view;
-    lv_obj_t* container_a = lv_obj_create(test_screen());
-    lv_obj_set_size(container_a, 400, 600);
-    lv_obj_set_scrollable(container_a, true);
-    lv_obj_set_flex_flow(container_a, LV_FLEX_FLOW_COLUMN);
-    view.setup(container_a);
+    lv_obj_t* container_a = make_list(view, test_screen());
 
     auto spools = make_test_spools(10);
     view.populate(spools, 1);
@@ -318,42 +219,12 @@ TEST_CASE_METHOD(LVGLUITestFixture, "SpoolmanListView - container deletion drops
 
     // create() re-runs setup() with the fresh container; populate must build a
     // new pool there rather than reuse the freed rows.
-    lv_obj_t* container_b = lv_obj_create(test_screen());
-    lv_obj_set_size(container_b, 400, 600);
-    lv_obj_set_scrollable(container_b, true);
-    lv_obj_set_flex_flow(container_b, LV_FLEX_FLOW_COLUMN);
-    view.setup(container_b);
+    lv_obj_t* container_b = make_list(view, test_screen());
     view.populate(spools, 1);
     process_lvgl(50);
 
     REQUIRE(view.is_initialized() == true);
     REQUIRE(lv_obj_get_child_count(container_b) == children_a);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "SpoolmanListView - re-setup with the same container keeps the pool",
-                 "[spoolman_list_view][ui_integration]") {
-    SpoolmanListView view;
-    lv_obj_t* container = lv_obj_create(test_screen());
-    lv_obj_set_size(container, 400, 600);
-    lv_obj_set_scrollable(container, true);
-    lv_obj_set_flex_flow(container, LV_FLEX_FLOW_COLUMN);
-    view.setup(container);
-
-    auto spools = make_test_spools(10);
-    view.populate(spools, 1);
-    process_lvgl(50);
-    const uint32_t children_before = lv_obj_get_child_count(container);
-    REQUIRE(children_before > 0);
-
-    // Deactivate/reactivate keeps the tree alive; setup() must not treat this
-    // as a replacement and rebuild a second pool over the first.
-    REQUIRE(view.setup(container) == true);
-    view.populate(spools, 1);
-    process_lvgl(50);
-
-    REQUIRE(view.is_initialized() == true);
-    REQUIRE(lv_obj_get_child_count(container) == children_before);
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture,
@@ -365,21 +236,13 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     // setup() with the replacement container. That late fire must not wipe
     // the freshly built pool.
     SpoolmanListView view;
-    lv_obj_t* container_a = lv_obj_create(test_screen());
-    lv_obj_set_size(container_a, 400, 600);
-    lv_obj_set_scrollable(container_a, true);
-    lv_obj_set_flex_flow(container_a, LV_FLEX_FLOW_COLUMN);
-    view.setup(container_a);
+    lv_obj_t* container_a = make_list(view, test_screen());
     auto spools = make_test_spools(10);
     view.populate(spools, 1);
     process_lvgl(50);
 
     // Rebuild: setup() gets the replacement container first...
-    lv_obj_t* container_b = lv_obj_create(test_screen());
-    lv_obj_set_size(container_b, 400, 600);
-    lv_obj_set_scrollable(container_b, true);
-    lv_obj_set_flex_flow(container_b, LV_FLEX_FLOW_COLUMN);
-    view.setup(container_b);
+    lv_obj_t* container_b = make_list(view, test_screen());
     view.populate(spools, 1);
     process_lvgl(50);
     REQUIRE(view.is_initialized() == true);

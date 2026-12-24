@@ -142,17 +142,6 @@ class AmsBackendAfcTestHelper : public AmsBackendAfc {
         return AfcTestAccess::active_load_lane(*this);
     }
 
-    // Lane AFC reports as gripped by the extruder (AFC.current_load only), as
-    // tracked by apply_afc_state() — distinct from active_load_lane_, which
-    // prefers the transient AFC.current_lane.
-    void set_toolhead_lane(const std::string& lane_name) {
-        AfcTestAccess::toolhead_lane(*this) = lane_name;
-    }
-
-    std::string get_toolhead_lane() const {
-        return AfcTestAccess::toolhead_lane(*this);
-    }
-
     void set_current_lane(const std::string& lane_name) {
         AfcTestAccess::current_lane_name(*this) = lane_name;
     }
@@ -193,14 +182,6 @@ class AmsBackendAfcTestHelper : public AmsBackendAfc {
             AfcTestAccess::lane_sensors(*this)[AfcTestAccess::slots(*this).name_of(lane_index)]
                 .loaded_to_hub = state;
         }
-    }
-
-    // AFC_stepper.extruder — which extruder this lane feeds. Present whether or
-    // not the lane is seated, unlike the lane_loaded back-reference.
-    void set_lane_extruder(int lane_index, const std::string& extruder_name) {
-        auto* entry = AfcTestAccess::slots(*this).get_mut(lane_index);
-        if (entry)
-            entry->info.extruder_name = extruder_name;
     }
 
     // Put a whole Spoolman link on the live slot — the shape a linked slot
@@ -525,9 +506,6 @@ class AmsBackendAfcTestHelper : public AmsBackendAfc {
     std::string get_operation_detail() const {
         return system_info_.operation_detail;
     }
-    std::vector<int> get_tool_to_slot_map() const {
-        return get_system_info().tool_to_slot_map;
-    }
 
     /// Per-slot backup edges, via the one shared group-to-edge projection.
     std::vector<int> get_endless_spool_edges() const {
@@ -572,23 +550,7 @@ class AmsBackendAfcTestHelper : public AmsBackendAfc {
         auto it = map.find(AfcTestAccess::slots(*this).name_of(index));
         return it != map.end() ? it->second : helix::AfcLaneSensors{};
     }
-    bool get_hub_sensor() const {
-        // Returns true if any hub sensor is triggered (backward compat)
-        for (const auto& [name, triggered] : AfcTestAccess::hub_sensors(*this)) {
-            if (triggered)
-                return true;
-        }
-        return false;
-    }
 
-    bool get_hub_sensor(const std::string& hub_name) const {
-        auto it = AfcTestAccess::hub_sensors(*this).find(hub_name);
-        return it != AfcTestAccess::hub_sensors(*this).end() && it->second;
-    }
-
-    const std::unordered_map<std::string, bool>& get_hub_sensors() const {
-        return AfcTestAccess::hub_sensors(*this);
-    }
     bool get_tool_start_sensor() const {
         const auto& sensors = AfcTestAccess::extruder_sensors(*this);
         const auto it = sensors.find("extruder");
@@ -598,9 +560,6 @@ class AmsBackendAfcTestHelper : public AmsBackendAfc {
         const auto& sensors = AfcTestAccess::extruder_sensors(*this);
         const auto it = sensors.find("extruder");
         return it != sensors.end() && it->second.tool_end;
-    }
-    bool get_quiet_mode() const {
-        return AfcTestAccess::afc_quiet_mode(*this);
     }
     // AFC.maps — the T-commands AFC registered with Klipper (v1.2.0+)
     const std::vector<std::string>& get_afc_tool_cmds() const {
@@ -613,9 +572,6 @@ class AmsBackendAfcTestHelper : public AmsBackendAfc {
             return std::nullopt;
         }
         return it->second;
-    }
-    bool get_led_state() const {
-        return AfcTestAccess::afc_led_state(*this);
     }
 
     // Feed AFC_hub update
@@ -661,11 +617,6 @@ class AmsBackendAfcTestHelper : public AmsBackendAfc {
         AfcTestAccess::extruder_klipper_names(*this) = section_to_klipper;
         AfcTestAccess::configfile_answered(*this) = true; // stands in for the query having landed
         AfcTestAccess::extruder_tool_index_warned(*this).clear();
-    }
-
-    int tool_index_for(const std::string& ext_name) const {
-        std::lock_guard<std::mutex> lock(mutex_);
-        return AfcTestAccess::tool_index_for_extruder_unlocked(*this, ext_name);
     }
 
     /// N extruders, as AFC.extruders reports them on a multi-head machine.
@@ -1060,20 +1011,6 @@ inline nlohmann::json two_unit_objects() {
     nlohmann::json params;
     params["AFC_BoxTurtle Turtle_1"] = bt1;
     params["AFC_BoxTurtle Turtle_2"] = bt2;
-    return params;
-}
-
-/// The two AFC_buffer objects, distinguishable by state and sensitivity.
-inline nlohmann::json two_buffer_objects() {
-    nlohmann::json params;
-    params["AFC_buffer TN1"] = nlohmann::json{{"state", "Advancing"},
-                                              {"lanes", {"lane1", "lane2", "lane3", "lane4"}},
-                                              {"error_sensitivity", 3},
-                                              {"distance_to_fault", 11.0}};
-    params["AFC_buffer TN2"] = nlohmann::json{{"state", "Trailing"},
-                                              {"lanes", {"lane5", "lane6", "lane7", "lane8"}},
-                                              {"error_sensitivity", 7},
-                                              {"distance_to_fault", 22.0}};
     return params;
 }
 

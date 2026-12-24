@@ -305,10 +305,10 @@ std::string MoonrakerMotionAPI::generate_move_gcode(char axis, double distance, 
         return "";
     }
 
-    std::string gcode = fmt::format("G91\nG0 {}{:g}", static_cast<char>(std::toupper(axis)),
-                                    distance); // Relative positioning
+    std::string gcode = fmt::format("G91\nG0 {}{}", static_cast<char>(std::toupper(axis)),
+                                    format_gcode_value(distance)); // Relative positioning
     if (feedrate > 0) {
-        gcode += fmt::format(" F{:g}", feedrate);
+        gcode += " F" + format_gcode_value(feedrate);
     }
     gcode += "\nG90"; // Back to absolute positioning
     return gcode;
@@ -415,10 +415,10 @@ std::string MoonrakerMotionAPI::generate_absolute_move_gcode(char axis, double p
         return "";
     }
 
-    std::string gcode = fmt::format("G90\nG0 {}{:g}", static_cast<char>(std::toupper(axis)),
-                                    position); // Absolute positioning
+    std::string gcode = fmt::format("G90\nG0 {}{}", static_cast<char>(std::toupper(axis)),
+                                    format_gcode_value(position)); // Absolute positioning
     if (feedrate > 0) {
-        gcode += fmt::format(" F{:g}", feedrate);
+        gcode += " F" + format_gcode_value(feedrate);
     }
     return gcode;
 }

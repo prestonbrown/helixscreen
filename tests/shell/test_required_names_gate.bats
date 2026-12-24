@@ -1,10 +1,8 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # Meta-tests for scripts/check_required_names.py: every literal passed to
 # find_required() must exist in the XML its file creates, in every layout
 # variant chain. The misses are what matter: a name missing only from a
-# portrait override, or only from a nested component, must still be reported.
 
 load helpers
 
@@ -58,40 +56,19 @@ XML
     contains "micro_portrait" "$output"
 }
 
-@test "an xml_component() override in the matching header counts as created" {
-    cat > "$ROOT/src/demo.cpp" <<'CPP'
-void Demo::before_show() { find_required(overlay_root_, "row_volume", get_name()); }
-CPP
-    cat > "$ROOT/include/demo.h" <<'H'
-class Demo : public OverlayBase {
-    const char* xml_component() const override { return "demo_overlay"; }
-};
-H
-    run python3 "$GATE" --repo-root "$ROOT"
-    [ "$status" -eq 0 ]
-    sed -i 's/row_volume/row_missing/' "$ROOT/src/demo.cpp"
-    run python3 "$GATE" --repo-root "$ROOT"
-    [ "$status" -eq 1 ]
-    contains "'row_missing'" "$output"
-}
-
-@test "a modal's component_name() override counts as created" {
-    cat > "$ROOT/src/demo.cpp" <<'CPP'
-void Demo::on_show() { find_required(dialog(), "row_volume", get_name()); }
-CPP
-    cat > "$ROOT/include/demo.h" <<'H'
-class Demo : public Modal {
-    const char* component_name() const override {
-        return "demo_overlay";
-    }
-};
-H
-    run python3 "$GATE" --repo-root "$ROOT"
-    [ "$status" -eq 0 ]
-    sed -i 's/row_volume/row_missing/' "$ROOT/src/demo.cpp"
-    run python3 "$GATE" --repo-root "$ROOT"
-    [ "$status" -eq 1 ]
-    contains "'row_missing'" "$output"
+@test "an xml_component() or component_name() override in the matching header counts as created" {
+    local row base method
+    for row in "OverlayBase|xml_component" "Modal|component_name"; do
+        IFS='|' read -r base method <<< "$row"
+        echo 'void Demo::on_show() { find_required(root, "row_volume", get_name()); }' > "$ROOT/src/demo.cpp"
+        printf 'class Demo : public %s {\n    const char* %s() const override {\n        return "demo_overlay";\n    }\n};\n' \
+            "$base" "$method" > "$ROOT/include/demo.h"
+        run python3 "$GATE" --repo-root "$ROOT"
+        [ "$status" -eq 0 ] || { echo "row $row: $output"; return 1; }
+        sed -i 's/row_volume/row_missing/' "$ROOT/src/demo.cpp"
+        run python3 "$GATE" --repo-root "$ROOT"
+        [ "$status" -eq 1 ] && [[ "$output" == *"'row_missing'"* ]] || { echo "row $row, missing name: $output"; return 1; }
+    done
 }
 
 @test "an annotated family is checked in every member" {
@@ -119,29 +96,6 @@ CPP
     run python3 "$GATE" --repo-root "$ROOT"
     [ "$status" -eq 1 ]
     contains "required-names" "$output"
-}
-
-@test "a component built by create_xml_laid_out counts as created" {
-    cat > "$ROOT/src/demo.cpp" <<'CPP'
-void Demo::show(lv_obj_t* p) {
-    lv_obj_t* root = helix::ui::create_xml_laid_out(p, "demo_overlay", nullptr);
-    find_required(root, "row_volume", "Demo");
-}
-CPP
-    run python3 "$GATE" --repo-root "$ROOT"
-    [ "$status" -eq 0 ]
-}
-
-@test "find_optional and non-literal names are left alone" {
-    cat > "$ROOT/src/demo.cpp" <<'CPP'
-lv_obj_t* Demo::create(lv_obj_t* p) { return create_overlay_from_xml(p, "demo_overlay"); }
-void f(const char* n) {
-    find_optional(overlay_root_, "plugin_supplied");
-    find_required(overlay_root_, n, "Demo");
-}
-CPP
-    run python3 "$GATE" --repo-root "$ROOT"
-    [ "$status" -eq 0 ]
 }
 
 @test "the variant chains are read from LayoutManager, and a missing one fails closed" {

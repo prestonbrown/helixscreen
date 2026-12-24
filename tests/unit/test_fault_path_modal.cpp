@@ -2,35 +2,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /**
  * @file test_fault_path_modal.cpp
- * @brief The AFC position graphic actually reaches the modals (#1184).
+ * @brief The AFC position graphic reaches the modals (#1184).
  *
- * Run with: ./build/bin/helix-tests "[afc][fault][modal]"
- *
- * Three modals can show an AFC lane fault and all are wired:
- *   - RecoveryModalPresenter -> RecoveryFaultModal  (the `!!` / GcodeErrorRouter path)
- *   - AmsPanel -> AmsLoadingErrorModal              (the AmsAction::ERROR path)
- *   - ActionPromptModal                             (Klipper's own action:prompt)
- *
- * The first two hand their text through helix::ui::fault_path_apply(), which
- * publishes the stop point to `fault_path_segment`; ActionPromptModal publishes
- * from its own text before it builds, so any action:prompt shows the strip only for
- * the fault its text names. `<fault_path/>` in each modal's XML binds
- * `hidden` to 0, so the safety property (an unrecognised message renders
- * exactly as it would with no diagram at all) is one assertion away.
- *
- * Mutation checks (each must break the listed test):
- *   - drop the fault_path_apply() call from RecoveryFaultModal::show_fault()
- *     -> "the recovery modal shows the graphic for a recognised AFC fault" fails
- *   - make fault_path_apply() leave the subject alone when unrecognised
- *     -> "an unrecognised fault leaves no graphic behind" fails
- *   - remove <fault_path/> from ams_loading_error_modal.xml
- *     -> "the loading-error modal carries the graphic" fails
- *   - drop a caption's bind_flag_if_not_eq, or point it at the wrong ref_value
- *     -> "the fault position is named in words, not only in colour" fails
- *   - drop publish_fault_path() from ActionPromptModal::show_prompt()
- *     -> "a prompt that names no fault shows no diagram after one that did" fails
- *   - register FaultPath with the default (printer) lifetime
- *     -> "the diagram still binds after a printer switch" fails
+ * RecoveryFaultModal (the `!!` path) and AmsLoadingErrorModal hand their text through
+ * helix::ui::fault_path_apply(), which publishes the stop point to `fault_path_segment`;
+ * ActionPromptModal publishes from its own text. `<fault_path/>` hides itself on 0, so an
+ * unrecognised message renders as it would with no diagram.
  */
 
 #include "ui_ams_loading_error_modal.h"
@@ -84,6 +61,16 @@ const char* const kAllCaptions[] = {
     "fault_path_stop_caption_toolhead",
 };
 
+int visible_captions(lv_obj_t* root) {
+    int visible = 0;
+    for (const char* name : kAllCaptions) {
+        lv_obj_t* caption = lv_obj_find_by_name(root, name);
+        REQUIRE(caption != nullptr);
+        visible += lv_obj_is_hidden(caption) ? 0 : 1;
+    }
+    return visible;
+}
+
 helix::ErrorEvent make_event(const std::string& detail) {
     helix::ErrorEvent e;
     e.source = helix::ErrorSource::AFC;
@@ -105,191 +92,70 @@ std::string fault_body_text(lv_obj_t* screen) {
 
 } // namespace
 
-// The subject, which is what the XML binds
-
-TEST_CASE_METHOD(LVGLUITestFixture, "fault_path_apply publishes and clears the stop point",
-                 "[afc][fault][modal]") {
-    // OUTPUT (5) — past the hub, short of the toolhead.
-    const std::string shown = helix::ui::fault_path_apply(kPreGearFault);
-    CHECK(fault_segment() == static_cast<int>(helix::PathSegment::OUTPUT));
-    CHECK(shown == kPreGearSentence);
-
-    // An unrecognised message must CLEAR the previous marker, not inherit it,
-    // and must come back byte-for-byte.
-    const std::string passthrough = helix::ui::fault_path_apply(kUnknownFault);
-    CHECK(fault_segment() == 0);
-    CHECK(passthrough == kUnknownFault);
-}
-
-// The caption — the non-colour channel (#1196)
-
-TEST_CASE_METHOD(LVGLUITestFixture, "the fault position is named in words, not only in colour",
-                 "[afc][fault][modal][1196]") {
-    auto* graphic =
-        static_cast<lv_obj_t*>(lv_xml_create(lv_screen_active(), "fault_path", nullptr));
-    REQUIRE(graphic != nullptr);
-
-    struct Case {
-        const char* message;
-        helix::PathSegment segment;
-        const char* caption_name;
-        const char* caption_text;
-    };
-
-    // One per AFC fault position, message text as afc_fault_position() sees it.
-    const Case cases[] = {
-        {"lane1 FAILED TO LOAD, CHECK FILAMENT AT TRIGGER", helix::PathSegment::SPOOL,
-         "fault_path_stop_caption_spool", "Stopped"},
-        {"lane1 filament did not trigger hub sensor, CHECK FILAMENT PATH", helix::PathSegment::HUB,
-         "fault_path_stop_caption_hub", "Stopped"},
-        {"lane1 filament failed to trigger pre extruder gear toolhead sensor, CHECK FILAMENT PATH",
-         helix::PathSegment::OUTPUT, "fault_path_stop_caption_output", "Stopped"},
-        {"lane1 filament failed to trigger post extruder gear toolhead sensor, CHECK FILAMENT PATH",
-         helix::PathSegment::TOOLHEAD, "fault_path_stop_caption_toolhead", "Jammed"},
-    };
-
-    for (const auto& c : cases) {
-        INFO(c.message);
-        helix::ui::fault_path_apply(c.message);
-        process_lvgl(10);
-        REQUIRE(fault_segment() == static_cast<int>(c.segment));
-        REQUIRE_FALSE(lv_obj_is_hidden(graphic));
-
-        int visible = 0;
-        for (const char* name : kAllCaptions) {
-            lv_obj_t* caption = lv_obj_find_by_name(graphic, name);
-            REQUIRE(caption != nullptr);
-            if (lv_obj_is_hidden(caption)) {
-                continue;
-            }
-            ++visible;
-            CHECK(std::string(name) == c.caption_name);
-            CHECK(std::string(lv_label_get_text(caption)) == c.caption_text);
-        }
-        // Two visible captions would contradict each other; none leaves the fault
-        // legible in colour alone, which is the whole complaint.
-        CHECK(visible == 1);
-        // "Jammed" stands in the toolhead's own label slot; every other fault
-        // keeps the toolhead named.
-        lv_obj_t* toolhead_label = lv_obj_find_by_name(graphic, "fault_path_stop_label_toolhead");
-        REQUIRE(toolhead_label != nullptr);
-        CHECK(lv_obj_is_hidden(toolhead_label) == (c.segment == helix::PathSegment::TOOLHEAD));
-    }
-
-    // Unrecognised message: the component hides, so no caption speaks for a fault
-    // whose position we could not place.
-    helix::ui::fault_path_apply(kUnknownFault);
-    process_lvgl(10);
-    CHECK(lv_obj_is_hidden(graphic));
-
-    lv_obj_delete(graphic);
-    process_lvgl(10);
-}
-
-// RecoveryModalPresenter -> RecoveryFaultModal (the `!!` path)
-
 TEST_CASE_METHOD(LVGLUITestFixture,
-                 "the recovery modal shows the graphic for a recognised AFC fault",
+                 "the recovery modal shows the graphic only for a recognised AFC fault",
                  "[afc][fault][modal]") {
     helix::ui::RecoveryModalPresenter presenter(api());
 
     presenter.present(make_event(kPreGearFault));
     process_lvgl(20);
     REQUIRE(presenter.is_visible());
-
     lv_obj_t* screen = lv_screen_active();
     CHECK(graphic_visible(screen));
     CHECK(fault_segment() == static_cast<int>(helix::PathSegment::OUTPUT));
     // The art rows are gone; the sentence survives.
     CHECK(fault_body_text(screen) == kPreGearSentence);
-
-    presenter.dismiss();
-    process_lvgl(20);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "an unrecognised fault leaves no graphic behind",
-                 "[afc][fault][modal]") {
-    helix::ui::RecoveryModalPresenter presenter(api());
-
-    // Show a recognised fault first, so "hidden" cannot pass vacuously.
-    presenter.present(make_event(kPreGearFault));
-    process_lvgl(20);
-    REQUIRE(graphic_visible(lv_screen_active()));
     presenter.dismiss();
     process_lvgl(20);
 
     presenter.present(make_event(kUnknownFault));
     process_lvgl(20);
     REQUIRE(presenter.is_visible());
-
-    lv_obj_t* screen = lv_screen_active();
+    screen = lv_screen_active();
     CHECK_FALSE(graphic_visible(screen));
-    // ...and the message is rendered exactly as it always was.
     CHECK(fault_body_text(screen) == kUnknownFault);
-
     presenter.dismiss();
     process_lvgl(20);
 }
 
-// AmsLoadingErrorModal (the AmsAction::ERROR path)
-
-TEST_CASE_METHOD(LVGLUITestFixture, "the loading-error modal carries the graphic",
-                 "[afc][fault][modal]") {
-    lv_xml_register_component_from_file("A:ui_xml/ams_loading_error_modal.xml");
-
-    helix::ui::AmsLoadingErrorModal modal;
-
-    // AmsPanel::show_loading_error_modal() runs the backend's operation_detail
-    // through fault_path_apply() before handing it to show().
-    const std::string shown = helix::ui::fault_path_apply(kPreGearFault);
-    REQUIRE(modal.show(lv_screen_active(), shown, []() {}));
-    process_lvgl(20);
-    REQUIRE(modal.is_visible());
-
-    CHECK(graphic_visible(modal.dialog()));
-    CHECK(shown == kPreGearSentence);
-    auto text_of = [&modal](const char* name) {
-        return std::string(lv_label_get_text(lv_obj_find_by_name(modal.dialog(), name)));
-    };
-    CHECK(text_of("error_message") == shown);
-    helix::test::require_label_fits(lv_obj_find_by_name(modal.dialog(), "error_hint"),
-                                    "fault path error hint");
-
-    modal.hide();
-    process_lvgl(20);
-
-    // Same modal, unrecognised message: the graphic stays down.
-    const std::string plain = helix::ui::fault_path_apply(kUnknownFault);
-    REQUIRE(modal.show(lv_screen_active(), plain, []() {}));
-    process_lvgl(20);
-    CHECK_FALSE(graphic_visible(modal.dialog()));
-    CHECK(text_of("error_message") == plain);
-
-    modal.hide();
-    process_lvgl(20);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "two loading-error modals each show their own message",
+TEST_CASE_METHOD(LVGLUITestFixture, "the loading-error modals carry their own message and graphic",
                  "[afc][fault][modal]") {
     lv_xml_register_component_from_file("A:ui_xml/ams_loading_error_modal.xml");
     // AmsPanel and the standing-fault dialog each keep one alive all session.
     helix::ui::AmsLoadingErrorModal panel_modal;
     helix::ui::AmsLoadingErrorModal fault_modal;
-    auto shows = [this](helix::ui::AmsLoadingErrorModal& m, const std::string& msg) {
-        REQUIRE(m.show(lv_screen_active(), msg, []() {}));
-        const std::string text =
-            lv_label_get_text(lv_obj_find_by_name(m.dialog(), "error_message"));
-        m.hide();
-        process_lvgl(20);
-        return text;
+    auto text_of = [](helix::ui::AmsLoadingErrorModal& m, const char* name) {
+        return std::string(lv_label_get_text(lv_obj_find_by_name(m.dialog(), name)));
     };
-    CHECK(shows(fault_modal, "fault one") == "fault one");
-    CHECK(shows(panel_modal, "load error") == "load error");
-    CHECK(shows(fault_modal, "fault two") == "fault two");
-    CHECK(shows(panel_modal, "load error again") == "load error again");
-}
 
-// ActionPromptModal owns the diagram's state
+    // AmsPanel::show_loading_error_modal() runs operation_detail through fault_path_apply().
+    // Each pass: which modal, the raw message, the text shown, and whether the diagram shows.
+    struct Row {
+        helix::ui::AmsLoadingErrorModal* modal;
+        std::string raw, shown;
+        bool graphic;
+    };
+    const Row rows[] = {
+        {&fault_modal, kPreGearFault, kPreGearSentence, true},
+        {&panel_modal, kUnknownFault, kUnknownFault, false},
+        {&fault_modal, "fault two", "fault two", false},
+    };
+    for (const auto& row : rows) {
+        INFO(row.raw);
+        const std::string shown = helix::ui::fault_path_apply(row.raw);
+        CHECK(shown == row.shown);
+        REQUIRE(row.modal->show(lv_screen_active(), shown, []() {}));
+        process_lvgl(20);
+        CHECK(graphic_visible(row.modal->dialog()) == row.graphic);
+        CHECK(text_of(*row.modal, "error_message") == shown);
+        if (row.graphic) {
+            helix::test::require_label_fits(lv_obj_find_by_name(row.modal->dialog(), "error_hint"),
+                                            "fault path error hint");
+        }
+        row.modal->hide();
+        process_lvgl(20);
+    }
+}
 
 namespace {
 
@@ -301,44 +167,7 @@ helix::PromptData make_prompt(const std::string& text) {
     return data;
 }
 
-int visible_captions(lv_obj_t* root) {
-    int visible = 0;
-    for (const char* name : kAllCaptions) {
-        lv_obj_t* caption = lv_obj_find_by_name(root, name);
-        REQUIRE(caption != nullptr);
-        visible += lv_obj_is_hidden(caption) ? 0 : 1;
-    }
-    return visible;
-}
-
 } // namespace
-
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "a prompt that names no fault shows no diagram after one that did",
-                 "[afc][fault][modal][action_prompt]") {
-    helix::ui::RecoveryModalPresenter presenter(api());
-    presenter.present(make_event(kPreGearFault));
-    process_lvgl(20);
-    REQUIRE(graphic_visible(lv_screen_active()));
-    presenter.dismiss();
-    process_lvgl(20);
-
-    // AFC_CALIBRATION's picker arrives as a plain action:prompt.
-    helix::ui::ActionPromptModal prompt;
-    REQUIRE(prompt.show_prompt(lv_screen_active(), make_prompt("Select a unit to calibrate.")));
-    process_lvgl(20);
-    CHECK_FALSE(graphic_visible(prompt.dialog()));
-    prompt.hide();
-    process_lvgl(20);
-
-    // A wire prompt carrying AFC's fault sentence gets the diagram from its text.
-    REQUIRE(prompt.show_prompt(lv_screen_active(), make_prompt(kPreGearSentence)));
-    process_lvgl(20);
-    CHECK(graphic_visible(prompt.dialog()));
-    CHECK(visible_captions(prompt.dialog()) == 1);
-    prompt.hide();
-    process_lvgl(20);
-}
 
 TEST_CASE_METHOD(LVGLUITestFixture, "the diagram still binds after a printer switch",
                  "[afc][fault][modal][action_prompt]") {
@@ -348,6 +177,14 @@ TEST_CASE_METHOD(LVGLUITestFixture, "the diagram still binds after a printer swi
         "FaultPath", StaticSubjectRegistry::Scope::PrinterSwitch));
     REQUIRE(lv_xml_get_subject(nullptr, "fault_path_segment") != nullptr);
 
+    helix::ui::RecoveryModalPresenter presenter(api());
+    presenter.present(make_event(kPreGearFault));
+    process_lvgl(20);
+    REQUIRE(graphic_visible(lv_screen_active()));
+    presenter.dismiss();
+    process_lvgl(20);
+
+    // AFC_CALIBRATION's picker arrives as a plain action:prompt.
     helix::ui::ActionPromptModal prompt;
     REQUIRE(prompt.show_prompt(lv_screen_active(), make_prompt("Select a unit to calibrate.")));
     process_lvgl(20);

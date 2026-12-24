@@ -33,10 +33,6 @@ class PrintStartControllerTestAccess {
         c.run_gates_from(index);
     }
 
-    static void gate_proceed(helix::ui::PrintStartController& c) {
-        c.on_gate_proceed();
-    }
-
     static void gate_cancel(helix::ui::PrintStartController& c) {
         c.on_gate_cancel();
     }
@@ -86,7 +82,7 @@ class PrintStartControllerTestAccess {
         }
     }
 
-    // --- remap-unsupported discriminator (test_print_start_filament_gate.cpp) ---
+    // --- remap-unsupported discriminator ---
 
     static bool should_warn_remap_unsupported(const helix::AmsBackend& backend) {
         return helix::ui::PrintStartController::should_warn_remap_unsupported(backend);

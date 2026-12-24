@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include <cstddef>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -28,5 +29,10 @@ bool is_traditional_gcode(std::string_view command);
 /// X-1.5); 5X100, 1E5 and 220C would each become more than one parameter.
 std::optional<std::string> gcode_param_arg(std::string_view command, std::string_view key,
                                            std::string_view value);
+
+/// Where the comment of an extended command (a macro call) starts, or npos:
+/// Klipper reads such a line shell-style, so the first `;` or `#` outside
+/// quotes ends it and one inside NAME="a;b" is part of the value.
+size_t gcode_comment_pos(std::string_view line);
 
 } // namespace helix::gcode

@@ -326,7 +326,7 @@ images:
     steps:
       - navigate advanced
       - click row_calibration
-      - click cal_tile_pa_tuning
+      - click cal_tile_pressure_advance
   - path: docs/images/user/color-mismatch.png
     kind: app
     recipe: color-mismatch
@@ -916,11 +916,11 @@ images:
       HELIX_MOCK_AMS: "toolchanger"
     steps:
       - navigate filament
+      - click tool_target_cell_2
       - wait_idle
-    crop: filament_operations_group
-    margin: 12
     markers:
-      - {n: 1, widget: tool_card_row, at: top_right}
+      - {n: 1, widget: tool_target_cell_1, at: top_right}
+      - {n: 2, widget: btn_target_tool_pickup, at: top_right}
   - path: docs/images/user/spoolman-settings.png
     kind: app
     steps:

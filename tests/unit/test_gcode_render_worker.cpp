@@ -102,9 +102,15 @@ TEST_CASE("render worker: a request wakes the step, and coalesced requests draw 
 TEST_CASE("render worker: a published frame is taken once, then there is no newer frame",
           "[gcode][render_worker]") {
     std::atomic<int> frames{0};
+    std::thread::id step_thread;
+    std::thread::id callback_thread;
     GCodeRenderWorker worker;
-    worker.set_frame_ready_callback([&] { frames++; });
-    worker.start([](const RenderRequest& req, RenderFrame& back) {
+    worker.set_frame_ready_callback([&] {
+        callback_thread = std::this_thread::get_id();
+        frames++;
+    });
+    worker.start([&](const RenderRequest& req, RenderFrame& back) {
+        step_thread = std::this_thread::get_id();
         back.width = req.width;
         back.height = 1;
         back.pixels.assign(static_cast<size_t>(req.width) * 4, 0xAB);
@@ -124,6 +130,8 @@ TEST_CASE("render worker: a published frame is taken once, then there is no newe
     REQUIRE_FALSE(worker.take_frame(again));
     REQUIRE(again.width == 0);
     worker.stop();
+    CHECK(callback_thread == step_thread);
+    CHECK(callback_thread != std::this_thread::get_id());
 }
 
 TEST_CASE("render worker: the step keeps running while it reports more work",
@@ -181,32 +189,4 @@ TEST_CASE("render worker: stop joins a step in progress and no callback fires af
     REQUIRE(callbacks.load() <= 1);
     std::this_thread::sleep_for(std::chrono::milliseconds(30));
     REQUIRE(late_callbacks.load() == 0);
-}
-
-TEST_CASE("render worker: the frame-ready callback runs on the worker thread",
-          "[gcode][render_worker]") {
-    std::mutex m;
-    std::thread::id step_thread;
-    std::thread::id callback_thread;
-    std::atomic<bool> called{false};
-    GCodeRenderWorker worker;
-    worker.set_frame_ready_callback([&] {
-        {
-            std::lock_guard<std::mutex> lock(m);
-            callback_thread = std::this_thread::get_id();
-        }
-        called = true;
-    });
-    worker.start([&](const RenderRequest&, RenderFrame&) {
-        std::lock_guard<std::mutex> lock(m);
-        step_thread = std::this_thread::get_id();
-        return Outcome{false, false, true};
-    });
-
-    worker.post(request_of_width(1));
-    REQUIRE(wait_until([&] { return called.load(); }));
-    worker.stop();
-    std::lock_guard<std::mutex> lock(m);
-    REQUIRE(callback_thread == step_thread);
-    REQUIRE(callback_thread != std::this_thread::get_id());
 }

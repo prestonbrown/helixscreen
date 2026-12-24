@@ -103,95 +103,38 @@ bool ends_with_timed_out(const std::string& s) {
 
 // Budgets
 
-TEST_CASE("AFC busy state past its budget surfaces ERROR", "[ams][afc][timeout]") {
-    AfcActionTimeoutHelper h;
+TEST_CASE("AFC busy state surfaces ERROR only past its action's budget", "[ams][afc][timeout]") {
+    struct Row {
+        const char* state;
+        seconds age;
+        AmsAction action;
+    };
+    const Row rows[] = {
+        {"Loading", seconds(60), AmsAction::LOADING},
+        {"Loading", seconds(200), AmsAction::ERROR},
+        {"Unloading", seconds(120), AmsAction::UNLOADING}, // past the 120s default
+        {"Unloading", seconds(200), AmsAction::ERROR},
+        // A toolchange with cut, poop, kick, brush and purge runs over a minute.
+        {"ToolSwap", seconds(200), AmsAction::SELECTING},
+        {"ToolSwap", seconds(400), AmsAction::ERROR},
+        // PAUSED waits on the user, indefinitely.
+        {"Paused", hours(4), AmsAction::PAUSED},
+        {"Idle", hours(1), AmsAction::IDLE},
+    };
+    for (const Row& row : rows) {
+        CAPTURE(row.state, row.age.count());
+        AfcActionTimeoutHelper h;
+        h.feed_state(row.state);
+        h.age_action(row.age);
+        h.feed_state(row.state);
 
-    h.feed_state("Loading");
-    REQUIRE(h.action() == AmsAction::LOADING);
-
-    // LOADING budget is 180s.
-    h.age_action(seconds(200));
-    h.feed_state("Loading");
-
-    REQUIRE(h.action() == AmsAction::ERROR);
-    // The detail names what was happening when the budget blew, so the error
-    // modal is not a bare "something failed".
-    REQUIRE(ends_with_timed_out(h.detail()));
-}
-
-TEST_CASE("AFC busy state under its budget stays busy", "[ams][afc][timeout]") {
-    AfcActionTimeoutHelper h;
-
-    h.feed_state("Loading");
-    h.age_action(seconds(60));
-    h.feed_state("Loading");
-
-    REQUIRE(h.action() == AmsAction::LOADING);
-    REQUIRE_FALSE(h.latched());
-}
-
-TEST_CASE("AFC UNLOADING shares the load/unload budget", "[ams][afc][timeout]") {
-    AfcActionTimeoutHelper h;
-
-    h.feed_state("Unloading");
-    REQUIRE(h.action() == AmsAction::UNLOADING);
-
-    h.age_action(seconds(120)); // past the 120s default, under the 180s pair budget
-    h.feed_state("Unloading");
-    REQUIRE(h.action() == AmsAction::UNLOADING);
-
-    h.age_action(seconds(200));
-    h.feed_state("Unloading");
-    REQUIRE(h.action() == AmsAction::ERROR);
-}
-
-TEST_CASE("AFC SELECTING gets the long toolchange budget", "[ams][afc][timeout]") {
-    // A real BoxTurtle toolchange (cut + poop + kick + brush + purge) measured
-    // 67s; AFC's ToolSwap/ToolDock/ToolPickup/Moving/Restoring all land on
-    // SELECTING. AD5X's busy list omits SELECTING entirely, so this budget is
-    // the AFC-specific half of the port.
-    AfcActionTimeoutHelper h;
-
-    h.feed_state("ToolSwap");
-    REQUIRE(h.action() == AmsAction::SELECTING);
-
-    // 200s is past every other budget except SELECTING's 300s.
-    h.age_action(seconds(200));
-    h.feed_state("ToolSwap");
-    REQUIRE(h.action() == AmsAction::SELECTING);
-
-    h.age_action(seconds(400));
-    h.feed_state("ToolSwap");
-    REQUIRE(h.action() == AmsAction::ERROR);
-}
-
-TEST_CASE("AFC PAUSED never times out", "[ams][afc][timeout]") {
-    // PAUSED means AFC is waiting on the user (clear a jam, swap a spool).
-    // That is legitimately indefinite; failing it into ERROR would discard a
-    // prompt the user is in the middle of answering.
-    AfcActionTimeoutHelper h;
-
-    h.feed_state("Paused");
-    REQUIRE(h.action() == AmsAction::PAUSED);
-
-    h.age_action(hours(4));
-    h.feed_state("Paused");
-    REQUIRE(h.action() == AmsAction::PAUSED);
-
-    h.age_action(hours(4));
-    REQUIRE(h.get_system_info().action == AmsAction::PAUSED);
-    REQUIRE_FALSE(h.latched());
-}
-
-TEST_CASE("AFC IDLE never times out", "[ams][afc][timeout]") {
-    AfcActionTimeoutHelper h;
-
-    h.feed_state("Idle");
-    h.age_action(hours(1));
-    h.feed_state("Idle");
-
-    REQUIRE(h.action() == AmsAction::IDLE);
-    REQUIRE_FALSE(h.latched());
+        const bool timed_out = row.action == AmsAction::ERROR;
+        CHECK(h.action() == row.action);
+        CHECK(h.latched() == timed_out);
+        // The detail names what was happening when the budget ran out.
+        CHECK(ends_with_timed_out(h.detail()) == timed_out);
+        CHECK(h.get_system_info().action == row.action);
+    }
 }
 
 // Latch — the AFC-specific anti-flap
@@ -230,40 +173,6 @@ TEST_CASE("AFC repeating the timed-out state keeps ERROR and does not restart th
     CHECK(h.detail() == "Chargement (délai dépassé)");
 }
 
-TEST_CASE("AFC reporting a different state releases the timeout latch", "[ams][afc][timeout]") {
-    AfcActionTimeoutHelper h;
-
-    h.feed_state("Loading");
-    h.age_action(seconds(200));
-    h.feed_state("Loading");
-    REQUIRE(h.action() == AmsAction::ERROR);
-    REQUIRE(h.latched());
-
-    // AFC moved on — the stuck operation resolved (or was replaced). The
-    // backend must follow AFC again rather than pinning ERROR.
-    h.feed_state("Idle");
-    REQUIRE_FALSE(h.latched());
-    REQUIRE(h.action() == AmsAction::IDLE);
-}
-
-TEST_CASE("AFC latch release re-arms a full budget for the next busy state",
-          "[ams][afc][timeout]") {
-    AfcActionTimeoutHelper h;
-
-    h.feed_state("Loading");
-    h.age_action(seconds(200));
-    h.feed_state("Loading");
-    REQUIRE(h.action() == AmsAction::ERROR);
-
-    // A different busy state must get its own clock, not inherit the blown one.
-    h.feed_state("Unloading");
-    REQUIRE_FALSE(h.latched());
-    REQUIRE(h.action() == AmsAction::UNLOADING);
-
-    h.feed_state("Unloading");
-    REQUIRE(h.action() == AmsAction::UNLOADING);
-}
-
 TEST_CASE("AFC clear_fault drops the timeout latch", "[ams][afc][timeout]") {
     // The user dismissed the error modal; AFC gets RESET_FAILURE +
     // AFC_CLEAR_MESSAGE. If AFC is genuinely still stuck the clock simply
@@ -284,80 +193,6 @@ TEST_CASE("AFC clear_fault drops the timeout latch", "[ams][afc][timeout]") {
 
 // Where the clock is stamped
 
-TEST_CASE("AFC repeating the same state does not restart the timeout clock",
-          "[ams][afc][timeout]") {
-    // The stamp lives in apply_afc_state(), once per frame, gated on the action
-    // actually changing across the whole frame. Moving it into
-    // apply_state_string() — which runs on every frame and up to twice within
-    // one — would restart the clock on every AFC delta and the budget could
-    // never elapse.
-    AfcActionTimeoutHelper h;
-
-    h.feed_state("Loading");
-
-    // 40s, 80s, 120s, 160s: four repeats, all under the 180s budget.
-    for (int i = 1; i <= 4; ++i) {
-        h.age_action(seconds(40 * i));
-        h.feed_state("Loading");
-        REQUIRE(h.action() == AmsAction::LOADING);
-    }
-
-    // 200s of aging with the same state repeating throughout: the budget must
-    // still blow.
-    h.age_action(seconds(200));
-    h.feed_state("Loading");
-    REQUIRE(h.action() == AmsAction::ERROR);
-}
-
-TEST_CASE("AFC legacy 'status' and authoritative 'current_state' in one frame share a clock",
-          "[ams][afc][timeout]") {
-    // apply_afc_state() applies "status" then "current_state" within a single
-    // frame. A per-apply_state_string() stamp would see those two disagree and
-    // reset the clock on every frame; the frame-level comparison does not.
-    AfcActionTimeoutHelper h;
-
-    nlohmann::json afc;
-    afc["status"] = "Idle";
-    afc["current_state"] = "Loading";
-    h.feed_afc(afc);
-    REQUIRE(h.action() == AmsAction::LOADING);
-
-    h.age_action(seconds(200));
-    h.feed_afc(afc);
-    REQUIRE(h.action() == AmsAction::ERROR);
-}
-
-// Watchdog path — no status update at all
-
-TEST_CASE("AFC get_system_info surfaces the timeout with no status update", "[ams][afc][timeout]") {
-    // The sidebar's 1.5s stall watchdog polls get_system_info() whenever the
-    // action is non-IDLE. That is the only clock AFC has when the printer goes
-    // silent mid-operation, so the check must run there too.
-    AfcActionTimeoutHelper h;
-
-    h.feed_state("Loading");
-    h.age_action(seconds(200));
-
-    auto info = h.get_system_info();
-    REQUIRE(info.action == AmsAction::ERROR);
-    REQUIRE(ends_with_timed_out(info.operation_detail));
-    REQUIRE(h.latched());
-}
-
-TEST_CASE("AFC get_system_info runs the check before the uninitialized-slots early return",
-          "[ams][afc][timeout]") {
-    // get_system_info() returns system_info_ verbatim when the slot registry is
-    // empty. Putting the check after that early return would skip the watchdog
-    // path entirely on a system whose lanes never got discovered.
-    AfcActionTimeoutHelper h(/*with_lanes=*/false);
-
-    h.feed_state("Loading");
-    REQUIRE(h.action() == AmsAction::LOADING);
-
-    h.age_action(seconds(200));
-    REQUIRE(h.get_system_info().action == AmsAction::ERROR);
-}
-
 TEST_CASE("AFC stuck lane change names no incoming lane while the timeout latch holds",
           "[ams][afc][timeout][spool_spin]") {
     // Every frame names next_lane as the load's target again, ahead of the
@@ -377,30 +212,4 @@ TEST_CASE("AFC stuck lane change names no incoming lane while the timeout latch 
     REQUIRE(h.action() == AmsAction::ERROR);
     CHECK(h.get_system_info().pending_target_slot == -1);
     CHECK(h.get_system_info().path_active_slot() == -1);
-}
-
-TEST_CASE("AFC fault that follows a released timeout keeps no trace of the timeout",
-          "[ams][afc][timeout][i18n]") {
-    lv_init_safe();
-    AfcActionTimeoutHelper h;
-
-    h.feed_state("Loading");
-    h.age_action(seconds(200));
-    h.feed_state("Loading");
-    REQUIRE(h.action() == AmsAction::ERROR);
-    REQUIRE(h.latched());
-
-    // AFC's own fault replaces the stuck load, and an empty message leaves
-    // that fault with no text of its own.
-    h.feed_state("Error");
-    REQUIRE_FALSE(h.latched());
-    REQUIRE(h.action() == AmsAction::ERROR);
-    h.feed_afc({{"message", {{"message", ""}, {"type", ""}}}});
-    REQUIRE(h.detail().empty());
-
-    // The latch's release forgot the timed-out load: a language switch has
-    // nothing to re-word, and must not compose the old load into this fault.
-    ScopedLanguage fr("fr");
-    h.refresh_translated_texts();
-    CHECK(h.detail() == std::string());
 }

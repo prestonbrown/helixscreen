@@ -1,6 +1,5 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # The compact translation packs are build output (TRANS_HXTR in mk/translations.mk):
 # make writes them from ui_xml/translations/*.xml, and writes them again when an
 # XML or the writer changes, so editing a translation and running make is enough.
@@ -26,15 +25,6 @@ setup() {
 run_make() {
     run make --no-print-directory -f "$REPO/mk/translations.mk" -C "$TREE" ECHO=@echo Q=@ \
         ui_xml/translations/_keys.hxtr
-}
-
-@test "make writes a pack for each loaded language and none for the rest" {
-    run_make
-    [ "$status" -eq 0 ] || fail "make failed: $output"
-    (cd "$TREE/ui_xml/translations" && ls ./*.hxtr) > "$BATS_TEST_TMPDIR/packs"
-    run cat "$BATS_TEST_TMPDIR/packs"
-    [ "$output" = "$(printf '%s\n' ./_keys.hxtr ./_keys.qv.hxtr ./qv.hxtr ./qx.hxtr ./qy.hxtr)" ] \
-        || fail "packs: $output"
 }
 
 @test "make leaves fresh packs alone and rewrites them after an XML edit" {

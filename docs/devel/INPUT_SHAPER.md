@@ -73,13 +73,11 @@ Klipper SHAPER_CALIBRATE
 
 | File | Coverage |
 |------|----------|
-| `tests/unit/test_shaper_csv_parser.cpp` | CSV parsing: realistic data, axis selection, edge cases |
-| `tests/unit/test_shaper_response.cpp` | Transfer math: pinned against a K1C firmware CSV column, residual guards |
+| `tests/unit/test_shaper_data.cpp` | CSV parsing: realistic data, axis selection, edge cases. Transfer math: pinned against a K1C firmware CSV column, residual guards |
 | `tests/unit/test_frequency_response_chart.cpp` | Chart widget: lifecycle, series, data, downsampling, platform tiers |
 | `tests/unit/test_input_shaper_calibrator.cpp` | Calibrator: state machine, callbacks, validation, error handling |
 | `tests/unit/test_input_shaper_panel_integration.cpp` | Panel integration tests |
-| `tests/unit/test_input_shaper_panel_progress_display.cpp` | Progress display across phases: determinate bar while sweeping, spinner + elapsed-seconds label while analyzing, bar restored on complete |
-| `tests/unit/test_input_shaper_chart.cpp` | Chart-specific integration tests |
+| `tests/unit/test_input_shaper_panel_display.cpp` | Progress display across phases: determinate bar while sweeping, spinner + elapsed-seconds label while analyzing, bar restored on complete |
 | `tests/unit/test_moonraker_api_input_shaper.cpp` | Moonraker API shaper endpoints |
 | `tests/unit/test_pid_calibrate_collector.cpp` | PID calibration data collection |
 
@@ -334,7 +332,7 @@ Per axis, when a before-value exists and the result is valid:
 
 Some klippy forks (Creality's K1C build) overwrite the staged X result with the Y-axis values at the end of a Y-axis run and announce it with a console line starting `copy_TestAxis_y_to_x Recommended shaper_type_x = ...`. The collector's marker matcher runs BEFORE the recommendation parser - the marker embeds a real `Recommended shaper_type_x` wording that would otherwise clobber the Y run's own recommendation - and sets `InputShaperResult::x_overwritten_by_firmware` on the Y result. The panel carries that onto the X results card (`fw_overwrite_warn_x`, gated on `is_x_fw_overwrite_warn`) with a warning row: the measured X recommendation shown on screen was discarded by the firmware and the saved config holds Y's values for both axes. A Y-only run has no X card to carry it, so the same warning also renders on the Y card (`fw_overwrite_warn_y`, gated `is_x_fw_overwrite_warn eq 1 and is_results_has_x eq 0`).
 
-The transfer math lives in `src/calibration/shaper_response.cpp` and reproduces the klippy shaper tap definitions plus the damping-aware `_estimate_shaper()` (pessimized over Klipper's `kTestDampingRatios`), which is what the firmware writes into a calibration CSV's fitted columns. `tests/unit/test_shaper_response.cpp` pins it against a real K1C CSV column so the port cannot silently drift from firmware output.
+The transfer math lives in `src/calibration/shaper_response.cpp` and reproduces the klippy shaper tap definitions plus the damping-aware `_estimate_shaper()` (pessimized over Klipper's `kTestDampingRatios`), which is what the firmware writes into a calibration CSV's fitted columns. `tests/unit/test_shaper_data.cpp` pins it against a real K1C CSV column so the port cannot silently drift from firmware output.
 
 ---
 
@@ -655,4 +653,4 @@ Test tags:
 - `[input_shaper]` -- Combined input shaper tests
 - `[platform]` -- Platform tier detection and adaptation
 - `[downsampling]` -- Data downsampling behavior
-- Live sweep chart: `tests/unit/test_shaper_sweep_chart.cpp`, `test_live_sweep_preview.cpp`, `test_sweep_response_estimator.cpp`, `test_mock_accel_batch_source.cpp`
+- Live sweep chart: `tests/unit/test_shaper_data.cpp`, `test_live_sweep_preview.cpp`, `test_sweep_response_estimator.cpp`

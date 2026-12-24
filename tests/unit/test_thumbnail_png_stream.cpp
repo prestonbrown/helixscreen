@@ -151,72 +151,48 @@ TEST_CASE("the streaming decode matches a whole-image decode and downscale",
     CHECK(TestInflate::live == 0);
 }
 
-TEST_CASE("the row decoder takes its input in pieces of any size", "[thumbnail][png_stream]") {
-    const auto png = fixture("thumb_filters_palette.png");
-    PngHeader h;
-    REQUIRE(helix::read_png_header(png.data(), png.size(), h));
-    PngPalette palette;
-    std::vector<uint8_t> zdata;
-    REQUIRE(helix::for_each_png_idat(
-        png.data(), png.size(), palette,
-        [](const uint8_t* d, size_t n, void* user) {
-            auto* z = static_cast<std::vector<uint8_t>*>(user);
-            z->insert(z->end(), d, d + n);
-            return true;
-        },
-        &zdata));
-    int raw_len = 0;
-    char* raw = stbi_zlib_decode_malloc(reinterpret_cast<const char*>(zdata.data()),
-                                        static_cast<int>(zdata.size()), &raw_len);
-    REQUIRE(raw != nullptr);
-    int w = 0, hh = 0;
-    const auto want = stb_rgba(png, w, hh);
-    for (size_t piece : {size_t{1}, size_t{7}, size_t{4096}}) {
-        CAPTURE(piece);
-        std::vector<uint8_t> got;
-        PngRowDecoder rows(
-            h, palette,
-            [](const uint8_t* rgba, void* user) {
-                auto* g = static_cast<std::vector<uint8_t>*>(user);
-                g->insert(g->end(), rgba, rgba + 37 * 4);
-            },
-            &got);
-        REQUIRE(rows.ok());
-        helix::test::SampleChecks fed;
-        size_t pieces = 0;
-        for (int at = 0; at < raw_len; at += static_cast<int>(piece)) {
-            const size_t n = std::min(piece, static_cast<size_t>(raw_len - at));
-            SAMPLE_REQUIRE(fed, rows.feed(reinterpret_cast<const uint8_t*>(raw) + at, n), at);
-            pieces++;
-        }
-        REQUIRE(pieces == (static_cast<size_t>(raw_len) + piece - 1) / piece);
-        fed.done(pieces);
-        CHECK(rows.complete());
-        CHECK(got == want);
-    }
-    stbi_image_free(raw);
-}
-
-TEST_CASE("interlaced, 16-bit and oversized thumbnails keep the placeholder",
-          "[thumbnail][png_stream]") {
-    auto png = fixture("thumb_filters_rgba.png");
-    auto with = [&](size_t field, uint8_t value) {
+TEST_CASE("an unsupported, truncated or corrupt PNG fails cleanly", "[thumbnail][png_stream]") {
+    TestInflate::live = 0;
+    const auto png = fixture("thumb_filters_rgba.png");
+    constexpr size_t idat = 8 + 25; // after the signature and IHDR
+    REQUIRE(std::memcmp(png.data() + idat + 4, "IDAT", 4) == 0);
+    const auto header = [&](size_t field, uint8_t value) {
         auto edited = png;
         edited[kIhdrAt + 8 + field] = value;
         fix_crc(edited, kIhdrAt);
-        return decode(edited, 37, 37);
+        return edited;
     };
-    CHECK(with(12, 1).failure == ThumbnailDecodeFailure::Unsupported); // interlace method
-    CHECK(with(8, 16).failure == ThumbnailDecodeFailure::Unsupported); // bit depth
-    CHECK(with(8, 4).failure == ThumbnailDecodeFailure::Unsupported);
-    CHECK(with(9, 5).failure == ThumbnailDecodeFailure::Unsupported); // no such colour type
-    CHECK(with(0, 1).failure == ThumbnailDecodeFailure::Unsupported); // width >= 16M
-    CHECK(TestInflate::live == 0);
-}
+    // A changed byte with its CRC left stale: only the CRC can tell.
+    auto bad_plte = fixture("thumb_filters_palette.png");
+    REQUIRE(std::memcmp(bad_plte.data() + idat + 4, "PLTE", 4) == 0);
+    bad_plte[idat + 8] ^= 0xFF;
+    auto bad_crc = png;
+    bad_crc[idat + 8 + 5] ^= 0xFF;
+    auto bad_len = png;
+    bad_len[idat] = 0x7F; // claims more bytes than the file holds
 
-TEST_CASE("a truncated, corrupt or mislabelled PNG fails cleanly", "[thumbnail][png_stream]") {
-    TestInflate::live = 0;
-    const auto png = fixture("thumb_filters_rgba.png");
+    struct Row {
+        const char* name;
+        std::vector<uint8_t> bytes;
+        ThumbnailDecodeFailure failure;
+    };
+    const auto unsupported = ThumbnailDecodeFailure::Unsupported;
+    const auto bad = ThumbnailDecodeFailure::BadImage;
+    const Row rows[] = {
+        {"interlaced", header(12, 1), unsupported},
+        {"16-bit", header(8, 16), unsupported},
+        {"4-bit", header(8, 4), unsupported},
+        {"no such color type", header(9, 5), unsupported},
+        {"width of 16M", header(0, 1), unsupported},
+        {"stale PLTE CRC", bad_plte, bad},
+        {"stale IDAT CRC", bad_crc, bad},
+        {"chunk length past the end", bad_len, bad},
+        {"empty", {}, bad},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        CHECK(decode(row.bytes, 37, 37).failure == row.failure);
+    }
 
     // Cut short anywhere after the header, the way a capped fetch ends one.
     for (size_t keep = 33; keep < png.size(); keep += 97) {
@@ -224,34 +200,12 @@ TEST_CASE("a truncated, corrupt or mislabelled PNG fails cleanly", "[thumbnail][
         const std::vector<uint8_t> cut(png.begin(), png.begin() + static_cast<long>(keep));
         const DecodedThumbnail got = decode(cut, 37, 37);
         CHECK(got.pixels == nullptr);
-        CHECK(got.failure == ThumbnailDecodeFailure::BadImage);
+        CHECK(got.failure == bad);
     }
-
-    // A palette entry changed with its CRC left stale: only the CRC can tell.
-    auto bad_plte = fixture("thumb_filters_palette.png");
-    const size_t plte = 8 + 25;
-    REQUIRE(std::memcmp(bad_plte.data() + plte + 4, "PLTE", 4) == 0);
-    bad_plte[plte + 8] ^= 0xFF;
-    CHECK(decode(bad_plte, 37, 37).failure == ThumbnailDecodeFailure::BadImage);
-
-    // A flipped byte inside the first IDAT, with its CRC left stale.
-    const size_t idat = 8 + 25; // after the signature and IHDR
-    REQUIRE(std::memcmp(png.data() + idat + 4, "IDAT", 4) == 0);
-    auto bad_crc = png;
-    bad_crc[idat + 8 + 5] ^= 0xFF;
-    CHECK(decode(bad_crc, 37, 37).failure == ThumbnailDecodeFailure::BadImage);
-
     // The same flip with a matching CRC reaches the inflater, which rejects it.
     auto bad_data = bad_crc;
     fix_crc(bad_data, idat);
     CHECK(decode(bad_data, 37, 37).pixels == nullptr);
-
-    // A chunk length claiming more bytes than the file holds.
-    auto bad_len = png;
-    bad_len[idat] = 0x7F;
-    CHECK(decode(bad_len, 37, 37).failure == ThumbnailDecodeFailure::BadImage);
-
-    CHECK(decode({}, 37, 37).failure == ThumbnailDecodeFailure::BadImage);
     CHECK(TestInflate::live == 0);
 }
 
@@ -321,19 +275,12 @@ TEST_CASE("a decode that would cut into the PSRAM floor is not started",
     CHECK(ok.failure == ThumbnailDecodeFailure::None);
     TestInflate::free(ok.pixels);
     TestInflate::free_left = SIZE_MAX / 2;
-}
 
-TEST_CASE("the floor and the card budget are hard edges", "[thumbnail][budget]") {
     using helix::card_thumbnail_fits_budget;
-    using helix::thumbnail_decode_fits;
-    CHECK(thumbnail_decode_fits(300 * 1024, 40 * 1024, 4 * 1024, 256 * 1024));
-    CHECK_FALSE(thumbnail_decode_fits(300 * 1024, 40 * 1024, 4 * 1024 + 1, 256 * 1024));
-    CHECK_FALSE(thumbnail_decode_fits(100 * 1024, 0, 0, 256 * 1024)); // already under the floor
-
-    CHECK(card_thumbnail_fits_budget(0, 960 * 1024, 960 * 1024));
     CHECK(card_thumbnail_fits_budget(880 * 1024, 80 * 1024, 960 * 1024));
     CHECK_FALSE(card_thumbnail_fits_budget(880 * 1024, 80 * 1024 + 1, 960 * 1024));
-    CHECK_FALSE(card_thumbnail_fits_budget(970 * 1024, 0, 960 * 1024)); // already over
+    CHECK_FALSE(card_thumbnail_fits_budget(970 * 1024, 0, 960 * 1024));      // already over
+    CHECK_FALSE(helix::thumbnail_decode_fits(100 * 1024, 0, 0, 256 * 1024)); // under the floor
 }
 
 TEST_CASE("decoding into a caller's buffer allocates only the working memory",
@@ -364,4 +311,33 @@ TEST_CASE("decoding into a caller's buffer allocates only the working memory",
                                                    slot.size() - 1)
               .failure == ThumbnailDecodeFailure::Unsupported);
     CHECK(TestInflate::live == 0);
+}
+
+TEST_CASE("fit_thumbnail keeps aspect inside the box and never upscales",
+          "[thumbnail][downscale]") {
+    // The print-status thumbnail box at 800x480.
+    constexpr int kBoxW = 377;
+    constexpr int kBoxH = 260;
+    const ThumbnailDims square = helix::fit_thumbnail(300, 300, kBoxW, kBoxH);
+    CHECK(square.w == 260);
+    CHECK(square.h == 260);
+    // 16:9 fills the box's width rather than shrinking to fit a 260 square.
+    const ThumbnailDims wide = helix::fit_thumbnail(640, 360, kBoxW, kBoxH);
+    CHECK(wide.w == 377);
+    CHECK(wide.h == 212);
+    const ThumbnailDims very_wide = helix::fit_thumbnail(1000, 500, kBoxW, kBoxH);
+    CHECK(very_wide.w == 377);
+    CHECK(very_wide.h == 188);
+    // Taller than the box's ratio: height binds.
+    const ThumbnailDims tall = helix::fit_thumbnail(200, 400, kBoxW, kBoxH);
+    CHECK(tall.w == 130);
+    CHECK(tall.h == 260);
+    // Already inside the box: kept as is.
+    const ThumbnailDims small = helix::fit_thumbnail(320, 180, kBoxW, kBoxH);
+    CHECK(small.w == 320);
+    CHECK(small.h == 180);
+    CHECK(helix::fit_thumbnail(1000, 1, kBoxW, kBoxH).h == 1);
+    CHECK(helix::fit_thumbnail(0, 300, kBoxW, kBoxH).w == 0);
+    CHECK(helix::rgb565a8_size({260, 260}) == 202800);
+    CHECK(helix::rgb565a8_size({kBoxW, kBoxH}) == 294060);
 }

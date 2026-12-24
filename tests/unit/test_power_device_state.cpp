@@ -1,4 +1,3 @@
-// Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "../lvgl_test_fixture.h"
@@ -10,90 +9,42 @@
 #include "moonraker_client_mock.h"
 #include "moonraker_types.h"
 #include "notice.h"
+#include "power_device_parse.h"
 #include "power_device_state.h"
 #include "print_start_phase.h"
 #include "printer_print_state.h"
 #include "printer_state.h"
 
 #include "../catch_amalgamated.hpp"
+#include "hv/json.hpp"
 
 using namespace helix;
+using helix::parse_power_devices;
 
-TEST_CASE_METHOD(LVGLTestFixture, "PowerDeviceState tracks device state", "[power_device_state]") {
-    auto& state = PowerDeviceState::instance();
-
-    std::vector<PowerDevice> devices = {
-        {"printer_psu", "gpio", "off", false},
-        {"chamber_light", "klipper_device", "on", true},
-    };
-    state.set_devices(devices);
-
-    REQUIRE(state.device_names().size() == 2);
-    REQUIRE(state.is_locked_while_printing("chamber_light") == true);
-    REQUIRE(state.is_locked_while_printing("printer_psu") == false);
-
-    SubjectLifetime lt;
-    auto* psu_subj = state.get_status_subject("printer_psu", lt);
-    REQUIRE(psu_subj != nullptr);
-    REQUIRE(lv_subject_get_int(psu_subj) == 0); // off
-
-    auto* light_subj = state.get_status_subject("chamber_light", lt);
-    REQUIRE(light_subj != nullptr);
-    REQUIRE(lv_subject_get_int(light_subj) == 1); // on
-
-    REQUIRE(state.get_status_subject("nonexistent", lt) == nullptr);
-
-    state.deinit_subjects();
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "PowerDeviceState replaces devices on re-discovery",
+TEST_CASE_METHOD(LVGLTestFixture, "PowerDeviceState holds a subject per device in the last set",
                  "[power_device_state]") {
     auto& state = PowerDeviceState::instance();
+    state.set_devices(
+        {{"printer_psu", "gpio", "off", false}, {"chamber_light", "klipper_device", "on", true}});
 
-    // Initial set
-    state.set_devices({{"dev_a", "gpio", "on", false}});
-    REQUIRE(state.device_names().size() == 1);
-
-    // Replace with different set
-    state.set_devices({{"dev_b", "gpio", "off", true}, {"dev_c", "klipper_device", "on", false}});
     REQUIRE(state.device_names().size() == 2);
-
+    CHECK(state.is_locked_while_printing("chamber_light"));
+    CHECK_FALSE(state.is_locked_while_printing("printer_psu"));
     SubjectLifetime lt;
-    REQUIRE(state.get_status_subject("dev_a", lt) == nullptr);
-    REQUIRE(state.get_status_subject("dev_b", lt) != nullptr);
-    REQUIRE(lv_subject_get_int(state.get_status_subject("dev_b", lt)) == 0); // off
+    REQUIRE(state.get_status_subject("printer_psu", lt) != nullptr);
+    CHECK(lv_subject_get_int(state.get_status_subject("printer_psu", lt)) == 0); // off
+    REQUIRE(state.get_status_subject("chamber_light", lt) != nullptr);
+    CHECK(lv_subject_get_int(state.get_status_subject("chamber_light", lt)) == 1); // on
+    CHECK(state.get_status_subject("nonexistent", lt) == nullptr);
 
     state.deinit_subjects();
+    CHECK(state.device_names().empty());
+    CHECK(state.get_status_subject("printer_psu", lt) == nullptr);
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "PowerDeviceState deinit clears all subjects",
-                 "[power_device_state]") {
-    auto& state = PowerDeviceState::instance();
-
-    state.set_devices({{"psu", "gpio", "on", false}});
-    REQUIRE(state.device_names().size() == 1);
-
-    state.deinit_subjects();
-    REQUIRE(state.device_names().empty());
-
-    SubjectLifetime lt;
-    REQUIRE(state.get_status_subject("psu", lt) == nullptr);
-}
-
-// locked_while_printing during a pre-print block
-//
-// A device flagged locked_while_printing is typically the printer PSU or a bound
-// relay. The lock existed only for PRINTING/PAUSED, read off the wire — so during
-// a HOST-side pre-start block, where print_stats still says standby, the toggle
-// was live while the printer was homing and probing under power. Cutting the PSU
-// mid-probe is as destructive as cutting it mid-layer.
-//
-// `effective` is 0=off, 1=on, 2=locked, and had NO coverage at all before this.
-//
-// Mutation check: revert the predicate to `state == PRINTING || state == PAUSED`
-// and the Preparing cases below drop to 1 (unlocked). Re-point the observer back
-// to print_state_enum and they fail too — the wire never moves during the block,
-// so reevaluate_lock_states() would never run.
+// `effective` is 0=off, 1=on, 2=locked. A locked device is typically the printer
+// PSU, and cutting it mid-probe is as destructive as cutting it mid-layer, so a
+// host-side pre-print block (print_stats still standby) locks it too.
 
 namespace {
 
@@ -110,85 +61,39 @@ int effective_status(PowerDeviceState& st, const char* name) {
 
 } // namespace
 
-TEST_CASE_METHOD(LVGLTestFixture, "PowerDeviceState locks a device during a host-side pre-print",
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "PowerDeviceState locks a flagged device while a job holds the machine",
                  "[power_device_state][preparing]") {
     auto& ps = get_printer_state();
     ps.init_subjects(false);
     auto& state = PowerDeviceState::instance();
-    // The print-state observer is registered once, guarded on
-    // !subjects_initialized_, and this is a process singleton - so whichever test
-    // called set_devices() first owns it. Tear down so it re-registers against
-    // THIS PrinterState, or the lock never re-evaluates here.
+    // The print-state observer is registered once per process singleton, so tear
+    // down for it to register against THIS PrinterState.
     state.deinit_subjects();
-
-    // locked_while_printing=true, currently on.
-    state.set_devices({{"psu", "gpio", "on", true}});
-    drain_queue();
-
+    // The lock is opt-in: a chamber light stays controllable throughout.
+    state.set_devices({{"psu", "gpio", "on", true}, {"light", "gpio", "on", false}});
     helix::test::set_wire_state(ps, helix::PrintJobState::STANDBY);
     ps.print_state().reset_print_start_state();
     drain_queue();
-    REQUIRE(effective_status(state, "psu") == 1); // on, reachable
-
+    const auto check = [&](const char* when, int psu) {
+        INFO(when);
+        drain_queue();
+        CHECK(effective_status(state, "psu") == psu);
+        CHECK(effective_status(state, "light") == 1);
+    };
+    check("idle", 1);
     // A host-side block: the wire still says standby.
     ps.print_state().set_print_start_state(helix::PrintStartPhase::BED_MESH, "", 0);
-    drain_queue();
-    CHECK(effective_status(state, "psu") == 2); // locked
-
-    // And it unlocks when the block is abandoned — a latched lock would strand
-    // the user's PSU control for the rest of the session.
+    check("host-side pre-print", 2);
+    // A latched lock would strand the PSU control for the rest of the session.
     ps.print_state().reset_print_start_state();
-    drain_queue();
-    CHECK(effective_status(state, "psu") == 1);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "PowerDeviceState still locks while printing and paused",
-                 "[power_device_state][preparing]") {
-    auto& ps = get_printer_state();
-    ps.init_subjects(false);
-    auto& state = PowerDeviceState::instance();
-    // The print-state observer is registered once, guarded on
-    // !subjects_initialized_, and this is a process singleton - so whichever test
-    // called set_devices() first owns it. Tear down so it re-registers against
-    // THIS PrinterState, or the lock never re-evaluates here.
-    state.deinit_subjects();
-    state.set_devices({{"psu", "gpio", "on", true}});
-    drain_queue();
-
+    check("block abandoned", 1);
     helix::test::set_wire_state(ps, helix::PrintJobState::PRINTING);
-    drain_queue();
-    CHECK(effective_status(state, "psu") == 2);
-
+    check("printing", 2);
     helix::test::set_wire_state(ps, helix::PrintJobState::PAUSED);
-    drain_queue();
-    CHECK(effective_status(state, "psu") == 2);
-
+    check("paused", 2);
     helix::test::set_wire_state(ps, helix::PrintJobState::COMPLETE);
-    drain_queue();
-    CHECK(effective_status(state, "psu") == 1);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "PowerDeviceState leaves unflagged devices reachable",
-                 "[power_device_state][preparing]") {
-    // The lock is opt-in per device: a chamber light must stay controllable
-    // through a pre-print block.
-    auto& ps = get_printer_state();
-    ps.init_subjects(false);
-    auto& state = PowerDeviceState::instance();
-    // The print-state observer is registered once, guarded on
-    // !subjects_initialized_, and this is a process singleton - so whichever test
-    // called set_devices() first owns it. Tear down so it re-registers against
-    // THIS PrinterState, or the lock never re-evaluates here.
-    state.deinit_subjects();
-    state.set_devices({{"light", "gpio", "on", false}});
-    drain_queue();
-
-    ps.print_state().set_print_start_state(helix::PrintStartPhase::BED_MESH, "", 0);
-    drain_queue();
-    CHECK(effective_status(state, "light") == 1);
-
-    ps.print_state().reset_print_start_state();
-    drain_queue();
+    check("complete", 1);
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "PowerDeviceState teardown detaches its print-lifecycle observer",
@@ -264,8 +169,7 @@ TEST_CASE_METHOD(RediscoveryFixture,
                  "PowerDeviceState: an observer keeps seeing changes after rediscovery",
                  "[power_device_state][rediscovery]") {
     auto& state = PowerDeviceState::instance();
-    const std::vector<PowerDevice> devices = {{"printer_psu", "gpio", "off", false},
-                                              {"chamber_light", "gpio", "on", false}};
+    const std::vector<PowerDevice> devices = {{"printer_psu", "gpio", "off", false}};
     state.set_devices(devices);
 
     SubjectLifetime lt;
@@ -286,28 +190,12 @@ TEST_CASE_METHOD(RediscoveryFixture,
     CHECK(seen.values == std::vector<int>{0, 1});
     notify("printer_psu", "off");
     CHECK(seen.values == std::vector<int>{0, 1, 0});
-}
-
-TEST_CASE_METHOD(RediscoveryFixture,
-                 "PowerDeviceState: rediscovery publishes a changed status in place",
-                 "[power_device_state][rediscovery]") {
-    auto& state = PowerDeviceState::instance();
-    state.set_devices({{"printer_psu", "gpio", "off", false}});
-
-    SubjectLifetime lt;
-    lv_subject_t* subj = state.get_status_subject("printer_psu", lt);
-    REQUIRE(subj != nullptr);
-    SeenValues seen;
-    lv_subject_add_observer(subj, SeenValues::cb, &seen);
-
     // The relay was switched on while Klipper was down.
     state.set_devices({{"printer_psu", "gpio", "on", false}});
-
-    CHECK(seen.values == std::vector<int>{0, 1});
+    CHECK(seen.values == std::vector<int>{0, 1, 0, 1});
 }
 
-TEST_CASE_METHOD(RediscoveryFixture,
-                 "PowerDeviceState: rediscovery drops a vanished device and keeps the rest",
+TEST_CASE_METHOD(RediscoveryFixture, "PowerDeviceState: rediscovery drops, keeps and adds devices",
                  "[power_device_state][rediscovery]") {
     auto& state = PowerDeviceState::instance();
     state.set_devices(
@@ -319,19 +207,25 @@ TEST_CASE_METHOD(RediscoveryFixture,
     REQUIRE(state.get_status_subject("chamber_light", light_lt) != nullptr);
     REQUIRE(light_lt);
 
-    state.set_devices({{"printer_psu", "gpio", "off", false}});
+    state.set_devices(
+        {{"printer_psu", "gpio", "off", false}, {"chamber_heater", "gpio", "on", true}});
 
     // The vanished device's observers learn it is gone before its subject dies.
     CHECK_FALSE(*light_lt);
     SubjectLifetime probe;
     CHECK(state.get_status_subject("chamber_light", probe) == nullptr);
-    CHECK(state.device_names() == std::vector<std::string>{"printer_psu"});
-
     CHECK(*psu_lt);
     CHECK(state.get_status_subject("printer_psu", probe) == psu);
+    lv_subject_t* heater = state.get_status_subject("chamber_heater", probe);
+    REQUIRE(heater != nullptr);
+    CHECK(lv_subject_get_int(heater) == 1);
+    CHECK(state.is_locked_while_printing("chamber_heater"));
+
     notify("chamber_light", "off"); // an update for the dropped device is ignored
     notify("printer_psu", "on");
     CHECK(lv_subject_get_int(psu) == 1);
+    notify("chamber_heater", "off");
+    CHECK(lv_subject_get_int(heater) == 0);
 }
 
 TEST_CASE_METHOD(
@@ -371,31 +265,6 @@ TEST_CASE_METHOD(RediscoveryFixture,
     CHECK(state.device_names().empty());
     CHECK_FALSE(*psu_lt);
     CHECK_FALSE(helix::subject_has_observer(psu, observer));
-}
-
-TEST_CASE_METHOD(RediscoveryFixture,
-                 "PowerDeviceState: rediscovery adds a new device beside the kept ones",
-                 "[power_device_state][rediscovery]") {
-    auto& state = PowerDeviceState::instance();
-    state.set_devices({{"printer_psu", "gpio", "off", false}});
-
-    SubjectLifetime psu_lt;
-    lv_subject_t* psu = state.get_status_subject("printer_psu", psu_lt);
-    REQUIRE(psu != nullptr);
-
-    state.set_devices(
-        {{"printer_psu", "gpio", "off", false}, {"chamber_heater", "gpio", "on", true}});
-
-    SubjectLifetime probe;
-    CHECK(state.get_status_subject("printer_psu", probe) == psu);
-    CHECK(*psu_lt);
-    lv_subject_t* heater = state.get_status_subject("chamber_heater", probe);
-    REQUIRE(heater != nullptr);
-    CHECK(lv_subject_get_int(heater) == 1);
-    CHECK(state.is_locked_while_printing("chamber_heater"));
-
-    notify("chamber_heater", "off");
-    CHECK(lv_subject_get_int(heater) == 0);
 }
 
 TEST_CASE_METHOD(
@@ -443,4 +312,99 @@ TEST_CASE_METHOD(RediscoveryFixture, "A Klipper-bound device counts as off only 
     state.deinit_subjects();
     state.set_devices({PowerDevice{"printer", "gpio", "off", false}});
     CHECK_FALSE(state.klipper_bound_device_off());
+}
+
+using json = nlohmann::json;
+
+// The parser MoonrakerAPI::get_power_devices() runs on every device_power reply
+// (src/api/moonraker_api_power.cpp). Called directly rather than restated here,
+// so a change to the shape rules cannot pass this file by.
+
+TEST_CASE("Power device parsing reads each named array element", "[power][parsing][moonraker]") {
+    // Moonraker returns devices as an array, not an object; the "device" field names
+    // each one (prestonbrown/helixscreen#466).
+    struct Row {
+        const char* name;
+        const char* reply;
+        const char* devices; ///< "device|type|status|locked;" per parsed device
+    };
+    const Row rows[] = {
+        {"named elements", R"({"result": {"devices": [
+             {"device": "Printer", "status": "on", "type": "homeassistant",
+              "locked_while_printing": true},
+             {"device": "Automatic Power Off", "status": "off", "type": "klipper_device",
+              "locked_while_printing": false}]}})",
+         "Printer|homeassistant|on|1;Automatic Power Off|klipper_device|off|0;"},
+        {"empty list", R"({"result": {"devices": []}})", ""},
+        {"no name, or an empty one", R"({"result": {"devices": [
+             {"device": "valid_device", "status": "on", "type": "gpio"},
+             {"status": "off", "type": "gpio"},
+             {"device": "", "status": "off", "type": "gpio"}]}})",
+         "valid_device|gpio|on|0;"},
+        {"no result", R"({"error": "not found"})", ""},
+        // nlohmann's .value() throws on a null, which would lose every device in the reply.
+        {"null fields", R"({"result": {"devices": [
+             {"device": "printer", "status": null, "type": null, "locked_while_printing": null},
+             {"device": "lamp", "status": "on", "type": "gpio"}]}})",
+         "printer|unknown|off|0;lamp|gpio|on|0;"},
+        // Iterating an object hands back keys, so devices would be named after them.
+        {"object instead of a list",
+         R"({"result": {"devices": {"printer": {"status": "on", "type": "gpio"}}}})", ""},
+        {"elements that are not objects", R"({"result": {"devices": ["printer", 42, null,
+             {"device": "lamp", "status": "on", "type": "gpio"}]}})",
+         "lamp|gpio|on|0;"},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        std::string got;
+        for (const auto& d : parse_power_devices(json::parse(row.reply))) {
+            got += d.device + "|" + d.type + "|" + d.status + "|" +
+                   (d.locked_while_printing ? "1;" : "0;");
+        }
+        CHECK(got == row.devices);
+    }
+}
+
+// bound_services from server.config (prestonbrown/helixscreen#2076)
+
+TEST_CASE("Power devices bound to Klipper are read from server.config",
+          "[power][parsing][moonraker]") {
+    using helix::parse_klipper_bound_power_devices;
+    using Names = std::vector<std::string>;
+
+    SECTION("only sections naming a Klipper service count") {
+        const json reply = json::parse(R"({"result": {"config": {
+            "power": {},
+            "power printer": {"bound_services": ["klipper"]},
+            "power light": {"bound_services": ["crowsnest"]},
+            "power spare": {"type": "gpio"},
+            "power old": {"bound_service": "klipper"},
+            "powerline": {"bound_services": ["klipper"]},
+            "job_queue": {"bound_services": ["klipper"]}
+        }}})");
+        auto bound = parse_klipper_bound_power_devices(reply);
+        std::sort(bound.begin(), bound.end());
+        CHECK(bound == Names{"old", "printer"});
+    }
+    SECTION("malformed replies read as unbound") {
+        for (const char* text :
+             {R"({})", R"({"result": []})", R"({"result": {"config": 3}})",
+              R"({"result": {"config": {"power a": {"bound_services": "klipper"}}}})",
+              R"({"result": {"config": {"power a": {"bound_services": [1, null]}}}})",
+              R"({"result": {"config": {"power a": 7}}})"}) {
+            CAPTURE(text);
+            CHECK(parse_klipper_bound_power_devices(json::parse(text)).empty());
+        }
+    }
+    SECTION("service names") {
+        using helix::is_klipper_service_name;
+        CHECK(is_klipper_service_name("klipper"));
+        CHECK(is_klipper_service_name("klipper.service"));
+        CHECK(is_klipper_service_name("klipper-1"));
+        CHECK(is_klipper_service_name("klipper-1.service"));
+        CHECK_FALSE(is_klipper_service_name("klipper_mcu"));
+        CHECK_FALSE(is_klipper_service_name("klipperscreen"));
+        CHECK_FALSE(is_klipper_service_name("moonraker"));
+        CHECK_FALSE(is_klipper_service_name(""));
+    }
 }

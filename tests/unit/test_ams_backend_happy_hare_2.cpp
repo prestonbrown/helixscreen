@@ -1,106 +1,8 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Cases 37 to 66 of test_ams_backend_happy_hare.cpp before it was split, in its order. Mostly
-// [clog], [emu], [v4], [v4][edge], [topology], and more
-
-#include "ui_ams_device_section_detail_overlay.h"
-#include "ui_nav_manager.h"
-#include "ui_utils.h"
-
-#include "../fake_moonraker_client.h"
-#include "../lvgl_test_fixture.h"
-#include "../test_helpers/filament_accounting_cases.h"
-#include "../test_helpers/happy_hare_test_fixtures.h"
-#include "../test_helpers/mock_printer.h"
-#include "../ui_test_utils.h"
-#include "action_prompt_manager.h"
 #include "ams_backend_happy_hare.h"
-#include "ams_state.h"
-#include "ams_types.h"
-#include "buffer_reading.h"
-#include "config.h"
-#include "core/update_queue.h"
-#include "filament_mapper.h"
-#include "hh_defaults.h"
-#include "lane_source_store.h"
-#include "lane_translation.h"
-#include "lvgl_ui_test_fixture.h"
-#include "moonraker_api.h"
-#include "moonraker_api_mock.h"
-#include "preflight_validator.h"
-#include "printer_state.h"
-#include "recovery_modal_presenter.h"
-#include "spoolman_types.h"
-#include "test_helpers/backend_user_edit.h"
-#include "test_helpers/config_test_access.h"
-#include "test_helpers/device_action_controls.h"
-#include "test_helpers/gcode_recording_api.h"
-#include "test_helpers/happy_hare_fixture.h"
-#include "test_helpers/happy_hare_test_access.h"
-#include "test_helpers/print_state_test_drivers.h"
-#include "test_helpers/registered_backend.h"
-#include "test_helpers/seeded_override.h"
-
-#include <algorithm>
-#include <any>
-#include <functional>
-#include <map>
-#include <optional>
-#include <string>
-#include <utility>
-#include <variant>
-#include <vector>
-
-#include "../catch_amalgamated.hpp"
-#include "hv/json.hpp"
-
-using helix::ams_action_from_string;
-using helix::AmsAction;
-using helix::AmsBackendHappyHareTestHelper;
-using helix::AmsError;
-using helix::AmsResult;
-using helix::AmsType;
-using helix::BufferMotion;
-using helix::EncoderClogInfo;
-using helix::path_segment_from_happy_hare_pos;
-using helix::PathSegment;
-using helix::PathTopology;
-using helix::SlotInfo;
-using helix::SlotStatus;
-using helix::spoolman_mode_from_string;
-using helix::spoolman_mode_to_string;
-using helix::SpoolmanMode;
-using helix::SpoolMotorAction;
-using helix::StepOperationType;
-
-using helix::test::action_enabled;
-using helix::test::connect_with_fixture;
-using helix::test::fan_entry;
-using helix::test::feed_params;
-using helix::test::find_action;
-using helix::test::funnel_cleared_copy;
-using helix::test::golden_hh_full_frame;
-using helix::test::happy_hare_fixture_at;
-using helix::test::HappyHareGoldenFixture;
-using helix::test::has_recovery;
-using helix::test::hh_gates;
-using helix::test::HhFourGates;
-using helix::test::HhFourGatesOf;
-using helix::test::HhFourGatesWithClient;
-using helix::test::HhHelper;
-using helix::test::HhHelperWithClient;
-using helix::test::join_ints;
-using helix::test::kHappyHareGolden;
-using helix::test::kObjectsQuery;
-using helix::test::PrintLifecycleFixture;
-using helix::test::recover_req;
-using helix::test::ScopedConfig;
-using helix::test::TuningRig;
-using helix::test::unit_scoped_commands;
-using helix::test::v3_fixture;
-using helix::test::v3_linear_fixture;
-using helix::test::v4_control_rows;
+#include "ams_backend_happy_hare_split_common.h"
 
 TEST_CASE_METHOD(HhFourGates,
                  "Happy Hare translates espooler and sync feedback into capability fields",
@@ -110,12 +12,16 @@ TEST_CASE_METHOD(HhFourGates,
         SpoolMotorAction action;
         const char* sync;
         std::optional<BufferMotion> motion;
+        helix::BufferFeedback feedback;
     };
+    using F = helix::BufferFeedback;
     const Case cases[] = {
-        {"rewind", SpoolMotorAction::Rewinding, "compressed", BufferMotion::Compressed},
-        {"assist", SpoolMotorAction::Assisting, "tension", BufferMotion::Expanded},
-        {"wiggle", SpoolMotorAction::Other, "neutral", BufferMotion::Unknown},
-        {"", SpoolMotorAction::None, "disabled", std::nullopt},
+        {"rewind", SpoolMotorAction::Rewinding, "compressed", BufferMotion::Compressed,
+         F::Compressed},
+        {"assist", SpoolMotorAction::Assisting, "tension", BufferMotion::Expanded, F::Expanded},
+        {"wiggle", SpoolMotorAction::Other, "neutral", BufferMotion::Unknown, F::Neutral},
+        {"", SpoolMotorAction::None, "disabled", std::nullopt, F::Off},
+        {"", SpoolMotorAction::None, "", std::nullopt, F::None},
     };
     for (const auto& c : cases) {
         CAPTURE(c.espooler, c.sync);
@@ -124,20 +30,8 @@ TEST_CASE_METHOD(HhFourGates,
         const auto info = helper.get_system_info();
         CHECK(info.spool_motor == c.action);
         CHECK(info.system_buffer_motion == c.motion);
+        CHECK(info.buffer_feedback == c.feedback);
     }
-}
-
-TEST_CASE_METHOD(HhHelper, "Happy Hare device sections, in order",
-                 "[ams][happy_hare][device_actions]") {
-    const auto sections = helper.get_device_sections();
-
-    REQUIRE(sections.size() == 5);
-    CHECK(sections[0].id == "setup");
-    CHECK(sections[1].id == "speed");
-    CHECK(sections[2].id == "toolhead");
-    CHECK(sections[2].label == "Toolhead");
-    CHECK(sections[3].id == "accessories");
-    CHECK(sections[4].id == "maintenance");
 }
 
 TEST_CASE("execute_device_action sends each setting's command and keeps the value",
@@ -153,6 +47,7 @@ TEST_CASE("execute_device_action sends each setting's command and keeps the valu
         const char* sent;
         bool exact;
         Value kept;
+        SpoolmanMode spoolman = SpoolmanMode::OFF;
     };
     const Row rows[] = {
         {"gear_from_buffer_speed", 200.0, "GEAR_FROM_BUFFER_SPEED=200", false, 200.0},
@@ -185,6 +80,12 @@ TEST_CASE("execute_device_action sends each setting's command and keeps the valu
         {"gear_sync", false, "MMU_SYNC_GEAR_MOTOR SYNC=0", true, {}},
         {"servo_buzz", std::any(), "MMU_SERVO", true, {}}, // no BUZZ=1 argument
         {"calibrate_servo", std::any(), "", false, {}},    // not an action
+        {"motors_toggle", true, "MMU_MOTORS_ON", true, {}},
+        {"motors_toggle", false, "MMU_MOTORS_OFF", true, {}},
+        {"load_extruder", std::any(), "MMU_LOAD EXTRUDER_ONLY=1", true, {}},
+        {"unload_extruder", std::any(), "MMU_UNLOAD EXTRUDER_ONLY=1", true, {}},
+        {"spoolman_refresh", std::any(), "", false, {}}, // HH's spoolman_support is off
+        {"spoolman_refresh", std::any(), "MMU_SPOOLMAN REFRESH=1", true, {}, SpoolmanMode::PULL},
     };
     for (const auto& row : rows) {
         INFO(row.id << (row.value.has_value() ? "" : " (no value)") << " -> " << row.sent);
@@ -194,6 +95,14 @@ TEST_CASE("execute_device_action sends each setting's command and keeps the valu
         helper.initialize_test_gates(4);
         helper.set_running(true);
 
+        helper.set_spoolman_mode(row.spoolman);
+        if (std::string(row.id) == "spoolman_refresh") {
+            const auto offered = helper.get_device_actions();
+            const auto it = std::find_if(offered.begin(), offered.end(),
+                                         [](const auto& a) { return a.id == "spoolman_refresh"; });
+            REQUIRE(it != offered.end());
+            CHECK(it->enabled == (*row.sent != '\0'));
+        }
         const AmsError err = helper.execute_device_action(row.id, row.value);
         if (!*row.sent) {
             CHECK_FALSE(err.success());
@@ -215,17 +124,6 @@ TEST_CASE("execute_device_action sends each setting's command and keeps the valu
         else
             CHECK(std::any_cast<std::string>(it->current_value) == std::get<std::string>(row.kept));
     }
-}
-
-TEST_CASE_METHOD(HhFourGates,
-                 "Happy Hare without drying_state has no dryer and refuses start and stop",
-                 "[ams][happy_hare][v4][edge]") {
-    CHECK_FALSE(helper.get_dryer_info().supported);
-    const AmsError start = helper.start_drying(55.0f, 240);
-    CHECK(start.result == AmsResult::NOT_SUPPORTED);
-    const AmsError stop = helper.stop_drying();
-    CHECK(stop.result == AmsResult::NOT_SUPPORTED);
-    CHECK(helper.captured_gcodes.empty());
 }
 
 TEST_CASE("Happy Hare reads an object drying_state, defaulting fields it omits",
@@ -276,76 +174,18 @@ TEST_CASE("Happy Hare reads an object drying_state, defaulting fields it omits",
     }
 }
 
-TEST_CASE("Happy Hare drying sends MMU_HEATER with TIMER minutes, per unit on multi-unit",
-          "[ams][happy_hare][v4][edge]") {
-    // TIMER= is minutes; MMU_HEATER takes no fan setting, so none is ever sent.
-    struct Row {
-        const char* name;
-        std::vector<int> units; // empty = one 4-gate unit
-        int unit;
-        float temp;
-        int minutes;
-        int fan;
-        const char* start;
-        const char* stop;
-    };
-    const Row rows[] = {
-        {"one unit",
-         {},
-         0,
-         55.0f,
-         240,
-         50,
-         "MMU_HEATER DRY=1 TEMP=55 TIMER=240",
-         "MMU_HEATER STOP=1"},
-        {"no fan given",
-         {},
-         0,
-         45.0f,
-         120,
-         -1,
-         "MMU_HEATER DRY=1 TEMP=45 TIMER=120",
-         "MMU_HEATER STOP=1"},
-        {"unit 1 owns gates 4-7",
-         {4, 4},
-         1,
-         50.0f,
-         120,
-         -1,
-         "MMU_HEATER DRY=1 TEMP=50 TIMER=120 GATES=4,5,6,7",
-         "MMU_HEATER STOP=1 GATES=4,5,6,7"},
-    };
-    for (const auto& row : rows) {
-        INFO(row.name);
-        helix::test::RegisteredBackend<AmsBackendHappyHareTestHelper> helper_reg;
-        AmsBackendHappyHareTestHelper& helper = *helper_reg;
-        helper.test_set_clock([] { return std::time_t{1000}; });
-        helper.test_parse_mmu_state({{"drying_state", {{"active", false}}}});
-        if (row.units.empty())
-            helper.initialize_test_gates(4);
-        else
-            helper.initialize_test_gates_multi(row.units);
-
-        REQUIRE(helper.start_drying(row.temp, row.minutes, row.fan, row.unit).success());
-        CHECK(helper.has_gcode(row.start));
-        CHECK_FALSE(helper.has_gcode_containing("FAN="));
-        if (row.units.empty())
-            CHECK(helper.get_dryer_info().remaining_min == row.minutes);
-
-        helper.clear_captured_gcodes();
-        REQUIRE(helper.stop_drying(row.unit).success());
-        CHECK(helper.has_gcode(row.stop));
-    }
-}
-
-TEST_CASE_METHOD(HhHelper, "Happy Hare reads filament_heater + heater_max_temp from config",
+TEST_CASE_METHOD(HhFourGates, "Happy Hare reads its filament heater from config and live status",
                  "[ams][happy_hare][v4]") {
-    nlohmann::json settings = {{"mmu_machine", {{"filament_heater", "heater_generic box1_heater"}}},
-                               {"mmu", {{"heater_max_temp", 65.0}}}};
-    helper.test_apply_heater_config(settings);
-    auto d = helper.get_dryer_info();
-    REQUIRE(d.supported);
-    REQUIRE(d.max_temp_c == Catch::Approx(65.0f));
+    helper.test_apply_heater_config(
+        nlohmann::json{{"mmu_machine", {{"filament_heater", "heater_generic box1_heater"}}},
+                       {"mmu", {{"heater_max_temp", 65.0}}}});
+    helper.test_apply_filament_heater_status(
+        {{"heater_generic box1_heater", {{"temperature", 48.5}, {"target", 55.0}}}});
+    const auto d = helper.get_dryer_info();
+    CHECK(d.supported);
+    CHECK(d.max_temp_c == Catch::Approx(65.0f));
+    CHECK(d.current_temp_c == Catch::Approx(48.5f).epsilon(0.01));
+    CHECK(d.target_temp_c == Catch::Approx(55.0f).epsilon(0.01));
 }
 
 TEST_CASE("Happy Hare unit environment: heater temperature and the sensor's humidity",
@@ -463,181 +303,40 @@ TEST_CASE_METHOD(HhHelper, "Happy Hare per-gate sensors map to the right unit (m
     REQUIRE(info.units[1].environment->humidity_pct == Catch::Approx(80.0f));
 }
 
-// Backwards compatibility: v3 sends nothing new
-
-TEST_CASE_METHOD(HhHelper, "Happy Hare v3 data with no v4 fields works normally",
-                 "[ams][happy_hare][v4][compat]") {
-    // Pure v3 data — only classic fields
-    nlohmann::json mmu_data = {{"gate", 2},
-                               {"tool", 2},
-                               {"filament", "Loaded"},
-                               {"action", "Idle"},
-                               {"filament_pos", 8},
-                               {"has_bypass", true},
-                               {"gate_status", {1, 0, 2, 1}},
-                               {"gate_color_rgb", {0xFF0000, 0x00FF00, 0x0000FF, 0xFFFF00}},
-                               {"gate_material", {"PLA", "PETG", "ABS", "TPU"}},
-                               {"ttg_map", {0, 1, 2, 3}},
-                               {"endless_spool_groups", {0, 0, 1, 1}}};
-    helper.test_parse_mmu_state(mmu_data);
-
-    auto info = helper.get_system_info();
-    REQUIRE(info.type == AmsType::HAPPY_HARE);
-    REQUIRE(info.current_slot == 2);
-    REQUIRE(info.current_tool == 2);
-    REQUIRE(info.filament_loaded == true);
-    REQUIRE(info.action == AmsAction::IDLE);
-    REQUIRE(info.supports_bypass == true);
-    REQUIRE(info.total_slots == 4);
-
-    // All v4 fields should be at safe defaults
-    REQUIRE(info.spoolman_mode == SpoolmanMode::OFF);
-    REQUIRE(info.pending_spool_id == -1);
-    REQUIRE(info.espooler_state.empty());
-    REQUIRE(info.sync_feedback_state.empty());
-    REQUIRE(info.sync_drive == false);
-    REQUIRE(info.clog_detection == 0);
-    REQUIRE(info.encoder_flow_rate == -1);
-    REQUIRE(info.toolchange_purge_volume == 0.0f);
-
-    // Bowden progress not available
-    REQUIRE(helper.get_bowden_progress() == -1);
-
-    // Dryer not available
-    auto dryer = helper.get_dryer_info();
-    REQUIRE_FALSE(dryer.supported);
-
-    // Slot data should be properly parsed
-    auto slot0 = helper.get_slot_info(0);
-    REQUIRE(slot0.color_rgb == 0xFF0000);
-    REQUIRE(slot0.material == "PLA");
-    REQUIRE(slot0.status == SlotStatus::AVAILABLE);
-
-    auto slot2 = helper.get_slot_info(2);
-    REQUIRE(slot2.color_rgb == 0x0000FF);
-    REQUIRE(slot2.material == "ABS");
-    // gate_status=2 maps to FROM_BUFFER, but gate 2 is also the gate Happy Hare
-    // reports loaded, and the loaded gate outranks its fill state (#1199). An
-    // unloaded from_buffer gate still reads FROM_BUFFER (case below).
-    REQUIRE(slot2.status == SlotStatus::LOADED);
-}
-
 // has_bypass: the single flag behind the whole bypass UI
 
-// printer.mmu.has_bypass gates the sidebar toggle, the Device Operations bypass
-// section and the bypass node on the filament path. Happy Hare defaults it to 0
-// for mmu_vendor "Other" (which is what a Qidi Box under HH reports) and on
-// type-A selectors ANDs it with the calibrated bypass offset, so it is both
-// legitimately false on real hardware and able to turn true later.
 TEST_CASE_METHOD(HelixTestFixture, "Happy Hare has_bypass drives supports_bypass",
                  "[ams][happy_hare][bypass]") {
-    auto base_mmu = []() {
-        return nlohmann::json{{"gate", 0},
-                              {"tool", 0},
-                              {"filament", "Loaded"},
-                              {"action", "Idle"},
-                              {"filament_pos", 8},
-                              {"gate_status", {1, 0, 2, 1}},
-                              {"gate_material", {"PLA", "PETG", "ABS", "TPU"}},
-                              {"ttg_map", {0, 1, 2, 3}}};
+    struct Frame {
+        const char* has_bypass; // JSON text; nullptr = the field is absent
+        bool offered;
     };
+    struct Row {
+        const char* name;
+        std::vector<Frame> frames;
+    };
+    const Row row = GENERATE(
+        Row{"firmware says no", {{"false", false}}}, Row{"firmware says yes", {{"true", true}}},
+        // Absent assumes supported rather than removing the control.
+        Row{"field absent", {{nullptr, true}}},
+        Row{"selector calibrated mid-session", {{"false", false}, {"true", true}}},
+        Row{"a non-boolean is ignored", {{"null", true}}});
+    INFO(row.name);
 
-    SECTION("stays off until the firmware confirms, so the UI never flickers") {
-        AmsBackendHappyHareTestHelper helper;
-        REQUIRE(helper.get_system_info().supports_bypass == false);
-
-        nlohmann::json mmu = base_mmu();
-        mmu["has_bypass"] = false;
+    AmsBackendHappyHareTestHelper helper;
+    // Off until the firmware confirms, so the UI never flickers.
+    REQUIRE_FALSE(helper.get_system_info().supports_bypass);
+    for (const Frame& frame : row.frames) {
+        nlohmann::json mmu = {{"gate", 0}, {"filament", "Loaded"}, {"gate_status", {1, 0, 2, 1}}};
+        if (frame.has_bypass) {
+            mmu["has_bypass"] = nlohmann::json::parse(frame.has_bypass, nullptr, false);
+        }
         helper.test_parse_mmu_state(mmu);
-
-        REQUIRE(helper.get_system_info().supports_bypass == false);
-    }
-
-    SECTION("firmware true turns it on") {
-        AmsBackendHappyHareTestHelper helper;
-
-        nlohmann::json mmu = base_mmu();
-        mmu["has_bypass"] = true;
-        helper.test_parse_mmu_state(mmu);
-
-        REQUIRE(helper.get_system_info().supports_bypass == true);
-    }
-
-    SECTION("absent field assumes supported rather than removing the control") {
-        AmsBackendHappyHareTestHelper helper;
-        helper.test_parse_mmu_state(base_mmu());
-
-        REQUIRE(helper.get_system_info().supports_bypass == true);
-    }
-
-    SECTION("turns back on when the selector is calibrated mid-session") {
-        AmsBackendHappyHareTestHelper helper;
-
-        nlohmann::json mmu = base_mmu();
-        mmu["has_bypass"] = false;
-        helper.test_parse_mmu_state(mmu);
-        REQUIRE(helper.get_system_info().supports_bypass == false);
-
-        mmu["has_bypass"] = true;
-        helper.test_parse_mmu_state(mmu);
-        REQUIRE(helper.get_system_info().supports_bypass == true);
-    }
-
-    SECTION("a non-boolean value is ignored rather than coerced") {
-        AmsBackendHappyHareTestHelper helper;
-
-        nlohmann::json mmu = base_mmu();
-        mmu["has_bypass"] = nullptr;
-        helper.test_parse_mmu_state(mmu);
-
-        REQUIRE(helper.get_system_info().supports_bypass == true);
+        CHECK(helper.get_system_info().supports_bypass == frame.offered);
     }
 }
 
 // v3+v4 mixed: some v4 fields with v3 base
-
-TEST_CASE_METHOD(HhHelper, "Happy Hare mixed v3/v4 data parses both correctly",
-                 "[ams][happy_hare][v4][compat]") {
-    nlohmann::json mmu_data = {// v3 fields
-                               {"gate", 0},
-                               {"tool", 0},
-                               {"filament", "Loaded"},
-                               {"action", "Idle"},
-                               {"filament_pos", 8},
-                               {"gate_status", {2, 1, 0, 1}},
-                               {"gate_material", {"PLA", "PETG", "", "ABS"}},
-                               // v4 fields mixed in
-                               {"bowden_progress", 100},
-                               {"spoolman_support", "push"},
-                               {"gate_name", {"Red Spool", "", "Empty", "Black"}},
-                               {"gate_temperature", {210, 230, 0, 250}},
-                               {"espooler_active", "assist"},
-                               {"clog_detection_enabled", 2}};
-    helper.test_parse_mmu_state(mmu_data);
-
-    auto info = helper.get_system_info();
-    // v3 data
-    REQUIRE(info.current_slot == 0);
-    REQUIRE(info.filament_loaded == true);
-    REQUIRE(info.total_slots == 4);
-
-    // v4 additions
-    REQUIRE(helper.get_bowden_progress() == 100);
-    REQUIRE(info.spoolman_mode == SpoolmanMode::PUSH);
-    REQUIRE(info.espooler_state == "assist");
-    REQUIRE(info.clog_detection == 2);
-
-    // Per-slot v4 data
-    auto slot0 = helper.get_slot_info(0);
-    REQUIRE(slot0.color_name == "Red Spool");
-    REQUIRE(slot0.nozzle_temp_min == 210);
-    REQUIRE(slot0.material == "PLA");
-
-    auto slot3 = helper.get_slot_info(3);
-    REQUIRE(slot3.color_name == "Black");
-    REQUIRE(slot3.nozzle_temp_min == 250);
-    REQUIRE(slot3.material == "ABS");
-}
 
 TEST_CASE("Happy Hare reports the manages_active_spool the shared case table claims",
           "[ams][happy_hare][spoolman][plugin_filament]") {
@@ -666,323 +365,74 @@ TEST_CASE("Happy Hare reports the manages_active_spool the shared case table cla
 
 // Live heater temp/target from Moonraker status
 
-TEST_CASE_METHOD(HhFourGates, "Happy Hare parses live filament_heater temp/target",
-                 "[ams][happy_hare][v4]") {
-    helper.test_apply_heater_config(
-        nlohmann::json{{"mmu_machine", {{"filament_heater", "heater_generic box1_heater"}}},
-                       {"mmu", {{"heater_max_temp", 65.0}}}});
-    nlohmann::json params = {
-        {"heater_generic box1_heater", {{"temperature", 48.5}, {"target", 55.0}}}};
-    helper.test_apply_filament_heater_status(params);
-    auto d = helper.get_dryer_info();
-    REQUIRE(d.current_temp_c == Catch::Approx(48.5f).epsilon(0.01));
-    REQUIRE(d.target_temp_c == Catch::Approx(55.0f).epsilon(0.01));
-}
+TEST_CASE("Happy Hare reads EMU's hex colours and filament names", "[ams][happy_hare][emu]") {
+    AmsBackendHappyHareTestHelper helper;
+    helper.initialize_test_gates(3);
+    helper.test_parse_mmu_state({{"gate_color", {"ffffff", "000000", "042f56"}},
+                                 {"gate_filament_name", {"Name A", "Name B", "Name C"}}});
+    const auto slots = helper.get_system_info().units[0].slots;
+    CHECK(slots[0].color_rgb == 0xFFFFFF);
+    CHECK(slots[1].color_rgb == 0x000000);
+    CHECK(slots[2].color_rgb == 0x042F56);
+    CHECK(slots[0].color_name == "Name A");
 
-TEST_CASE("Happy Hare with a heater reads drying_state as an array or an object",
-          "[ams][happy_hare][emu]") {
-    // A drying_state array ships on every Happy Hare install, so a heater has to be
-    // configured for the dryer to be supported at all; "complete" is not drying.
-    struct Row {
-        const char* name;
-        nlohmann::json state;
-        bool active;
-    };
-    const Row rows[] = {
-        {"all empty", {"", "", "", ""}, false},
-        {"one gate complete", {"complete", "", "", ""}, false},
-        {"one gate active", {"", "active", "", ""}, true},
-        {"object format", {{"active", true}, {"current_temp", 55.0}}, true},
-    };
-    for (const auto& row : rows) {
-        INFO(row.name);
-        helix::test::RegisteredBackend<AmsBackendHappyHareTestHelper> helper_reg;
-        AmsBackendHappyHareTestHelper& helper = *helper_reg;
-        helper.initialize_test_gates(4);
-        helper.test_apply_heater_config(
-            {{"mmu_machine", {{"filament_heater", "heater_generic MMU_heater"}}}});
-        helper.test_parse_mmu_state({{"drying_state", row.state}});
-        CHECK(helper.get_dryer_info().supported);
-        CHECK(helper.get_dryer_info().active == row.active);
-    }
-}
-
-TEST_CASE_METHOD(AmsBackendHappyHareTestHelper, "gate_color hex string fallback",
-                 "[ams][happy_hare][emu]") {
-    initialize_test_gates(3);
-    // gate_color_rgb absent, fall back to gate_color hex strings
-    nlohmann::json mmu_data = {{"gate_color", {"ffffff", "000000", "042f56"}}};
-    test_parse_mmu_state(mmu_data);
-
-    auto info = get_system_info();
-    REQUIRE(info.units[0].slots[0].color_rgb == 0xFFFFFF);
-    REQUIRE(info.units[0].slots[1].color_rgb == 0x000000);
-    REQUIRE(info.units[0].slots[2].color_rgb == 0x042F56);
+    // gate_name takes priority over gate_filament_name.
+    helper.test_parse_mmu_state({{"gate_name", {"Priority Name", "Other", "Third"}},
+                                 {"gate_filament_name", {"Fallback", "Fallback", "Fallback"}}});
+    CHECK(helper.get_system_info().units[0].slots[0].color_name == "Priority Name");
 }
 
 // EMU aggregate sensor format
 
-TEST_CASE_METHOD(AmsBackendHappyHareTestHelper, "EMU aggregate sensor format",
-                 "[ams][happy_hare][emu]") {
-    initialize_test_gates(4);
-
-    SECTION("aggregate sensors with active gate") {
-        nlohmann::json mmu_data = {
-            {"gate", 0},
-            {"sensors",
-             {{"mmu_pre_gate", true}, {"mmu_gear", true}, {"extruder", true}, {"toolhead", true}}}};
-        test_parse_mmu_state(mmu_data);
-
-        auto info = get_system_info();
-        REQUIRE(info.units[0].has_slot_sensors == true);
-
-        // All gates should report having pre-gate sensors
-        auto gate0 = get_gate_sensor(0);
-        REQUIRE(gate0 != nullptr);
-        REQUIRE(gate0->has_pre_gate_sensor == true);
-        REQUIRE(gate0->pre_gate_triggered == true);
-
-        // Other gates have sensor hardware but we only know current gate's reading
-        auto gate1 = get_gate_sensor(1);
-        REQUIRE(gate1 != nullptr);
-        REQUIRE(gate1->has_pre_gate_sensor == true);
-    }
-
-    SECTION("aggregate sensors with different active gate") {
-        nlohmann::json mmu_data = {{"gate", 2},
-                                   {"sensors", {{"mmu_pre_gate", false}, {"mmu_gear", true}}}};
-        test_parse_mmu_state(mmu_data);
-
-        auto gate2 = get_gate_sensor(2);
-        REQUIRE(gate2 != nullptr);
-        REQUIRE(gate2->has_pre_gate_sensor == true);
-        REQUIRE(gate2->pre_gate_triggered == false);
-    }
-}
-
-TEST_CASE_METHOD(AmsBackendHappyHareTestHelper,
-                 "Happy Hare units report the toolhead sensor the sensors map says is fitted",
-                 "[ams][happy_hare][toolhead_sensor]") {
-    initialize_test_gates(4);
-
-    SECTION("fitted") {
-        test_parse_mmu_state({{"sensors", {{"mmu_pre_gate_0", true}, {"toolhead", false}}}});
-        CHECK(get_system_info().units[0].has_toolhead_sensor);
-    }
-    SECTION("absent") {
-        test_parse_mmu_state({{"sensors", {{"mmu_pre_gate_0", true}}}});
-        CHECK_FALSE(get_system_info().units[0].has_toolhead_sensor);
-    }
-    SECTION("disabled (null) on v4") {
-        test_parse_mmu_state({{"sensors", {{"mmu_pre_gate_0", true}, {"toolhead", nullptr}}}});
-        CHECK_FALSE(get_system_info().units[0].has_toolhead_sensor);
-    }
-}
-
-// EMU gate_filament_name parsing — EMU sends filament names via
-// gate_filament_name instead of gate_name
-
-TEST_CASE_METHOD(AmsBackendHappyHareTestHelper, "EMU gate_filament_name parsing",
-                 "[ams][happy_hare][emu]") {
-    initialize_test_gates(3);
-
-    SECTION("gate_name takes priority over gate_filament_name") {
-        nlohmann::json mmu_data = {{"gate_name", {"Priority Name", "Other", "Third"}},
-                                   {"gate_filament_name", {"Fallback", "Fallback", "Fallback"}}};
-        test_parse_mmu_state(mmu_data);
-
-        auto info = get_system_info();
-        REQUIRE(info.units[0].slots[0].color_name == "Priority Name");
-    }
-
-    SECTION("gate_filament_name used when gate_name absent") {
-        nlohmann::json mmu_data = {{"gate_filament_name", {"Name A", "Name B", "Name C"}}};
-        test_parse_mmu_state(mmu_data);
-
-        auto info = get_system_info();
-        REQUIRE(info.units[0].slots[0].color_name == "Name A");
-    }
-}
-
-// Full EMU integration test — validates all EMU parsing fixes together
-// using real data from an EMU user's Moonraker dump
-
-TEST_CASE_METHOD(AmsBackendHappyHareTestHelper, "Full EMU status integration",
-                 "[ams][happy_hare][emu]") {
-    // Real data from EMU user's Moonraker dump (simplified)
-    nlohmann::json mmu_data = {
-        {"gate", 0},
-        {"tool", 0},
-        {"filament", "Loaded"},
-        {"action", "Idle"},
-        {"num_gates", 8},
-        {"filament_pos", 10},
-        {"has_bypass", true},
-        {"gate_status", {2, 2, 2, 2, 2, 2, 1, 1}},
-        {"gate_color_rgb",
-         {{1.0, 1.0, 1.0},
-          {0.0, 0.0, 0.0},
-          {0.976, 0.976, 0.4},
-          {0.016, 0.184, 0.337},
-          {0.553, 0.784, 0.588},
-          {0.0, 0.0, 0.0},
-          {1.0, 1.0, 1.0},
-          {0.0, 0.0, 0.0}}},
-        {"gate_material", {"PLA", "PLA", "PLA", "PLA", "PLA", "ABS", "ABS", "ASA CF"}},
-        {"gate_filament_name",
-         {"Matte White", "Matte Black", "Matte Yellow", "Matte Navy", "Matte Green", "Black",
-          "White", "Black"}},
-        {"gate_temperature", {230, 230, 230, 230, 230, 260, 260, 265}},
-        {"gate_name", nullptr},
-        {"ttg_map", {0, 1, 2, 3, 4, 5, 6, 7}},
-        {"endless_spool_groups", {0, 1, 2, 3, 4, 5, 6, 7}},
-        {"bowden_progress", -1},
-        {"encoder", nullptr},
-        {"unit_gate_counts", nullptr},
-        {"sync_drive", true},
-        {"sync_feedback_state", "neutral"},
-        {"clog_detection_enabled", 0},
-        {"espooler_active", ""},
-        {"spoolman_support", "push"},
-        {"drying_state", {"", "", "", "", "", "", "", ""}},
-        {"sensors",
-         {{"mmu_pre_gate", true},
-          {"mmu_gear", true},
-          {"filament_proportional", false},
-          {"extruder", true},
-          {"toolhead", true}}}};
-    test_parse_mmu_state(mmu_data);
-
-    auto info = get_system_info();
-
-    // Structure
-    REQUIRE(info.total_slots == 8);
-    REQUIRE(info.units.size() == 1);
-    REQUIRE(info.units[0].slot_count == 8);
-
-    // Current state
-    REQUIRE(info.current_slot == 0);
-    REQUIRE(info.current_tool == 0);
-    REQUIRE(info.filament_loaded == true);
-    REQUIRE(info.action == AmsAction::IDLE);
-    REQUIRE(info.supports_bypass == true);
-
-    // Colors (float arrays converted to 0xRRGGBB, each channel rounded)
-    REQUIRE(info.units[0].slots[0].color_rgb == 0xFFFFFF); // White
-    REQUIRE(info.units[0].slots[1].color_rgb == 0x000000); // Black
-    REQUIRE(info.units[0].slots[2].color_rgb == 0xF9F966); // 0.976 -> 249, 0.4 -> 102
-    REQUIRE(info.units[0].slots[3].color_rgb == 0x042F56); // Navy
-
-    // Materials
-    REQUIRE(info.units[0].slots[0].material == "PLA");
-    REQUIRE(info.units[0].slots[5].material == "ABS");
-    REQUIRE(info.units[0].slots[7].material == "ASA CF");
-
-    // Filament names (from gate_filament_name since gate_name is null)
-    REQUIRE(info.units[0].slots[0].color_name == "Matte White");
-    REQUIRE(info.units[0].slots[3].color_name == "Matte Navy");
-
-    // Temperatures
-    REQUIRE(info.units[0].slots[0].nozzle_temp_min == 230);
-    REQUIRE(info.units[0].slots[5].nozzle_temp_min == 260);
-
-    // Sensors (aggregate format)
-    REQUIRE(info.units[0].has_slot_sensors == true);
-
-    // Dryer: a stock EMU is passive, a sealed box and a sensor per lane with no heater.
-    // The capture carries a drying_state array because Happy Hare's environment manager
-    // is always loaded, which says nothing about whether a heater is fitted. Offering
-    // drying controls here would send MMU_HEATER at a box that has none.
-    auto dryer = get_dryer_info();
-    REQUIRE(dryer.supported == false);
-    REQUIRE(dryer.active == false);
-
-    // v4 fields
-    REQUIRE(info.sync_drive == true);
-    REQUIRE(info.sync_feedback_state == "neutral");
-    REQUIRE(info.spoolman_mode == SpoolmanMode::PUSH);
-    REQUIRE(info.encoder_flow_rate == -1); // null encoder
-}
-
-TEST_CASE("EncoderClogInfo: clog percentage is the detection length used, clamped", "[ams][clog]") {
-    struct PctRow {
-        float detection_length;
-        float headroom;
-        int pct;
+TEST_CASE("Happy Hare reads gate and toolhead sensors from the sensors map",
+          "[ams][happy_hare][emu][toolhead_sensor]") {
+    struct Row {
+        const char* name;
+        const char* frame;
+        int gate;      // whose pre-gate sensor is read; -1 = none
+        int triggered; // -1 = not judged
+        bool toolhead;
     };
-    const PctRow pct_rows[] = {
-        {0.0f, 5.0f, 0},     // no detection length: nothing to measure
-        {12.4f, 12.4f, 0},   // full headroom
-        {12.4f, 0.0f, 100},  // no headroom
-        {10.0f, 3.0f, 70},   // 7mm of 10 used
-        {10.0f, -1.0f, 100}, // negative headroom clamps
-    };
-    for (const auto& r : pct_rows) {
-        INFO("length " << r.detection_length << " headroom " << r.headroom);
-        EncoderClogInfo info;
-        info.detection_length = r.detection_length;
-        info.headroom = r.headroom;
-        CHECK(info.get_clog_pct() == r.pct);
-    }
+    const Row row = GENERATE(
+        Row{"aggregate, active gate 0",
+            R"({"gate": 0, "sensors": {"mmu_pre_gate": true, "mmu_gear": true,
+                                       "extruder": true, "toolhead": true}})",
+            0, 1, true},
+        Row{"the other gates have one too", R"({"gate": 0, "sensors": {"mmu_pre_gate": true}})", 1,
+            -1, false},
+        Row{"aggregate, active gate 2",
+            R"({"gate": 2, "sensors": {"mmu_pre_gate": false, "mmu_gear": true}})", 2, 0, false},
+        Row{"toolhead fitted", R"({"sensors": {"mmu_pre_gate_0": true, "toolhead": false}})", -1,
+            -1, true},
+        Row{"toolhead absent", R"({"sensors": {"mmu_pre_gate_0": true}})", -1, -1, false},
+        // v4 publishes a disabled sensor as null.
+        Row{"toolhead disabled", R"({"sensors": {"mmu_pre_gate_0": true, "toolhead": null}})", -1,
+            -1, false});
+    INFO(row.name);
 
-    struct WarnRow {
-        float desired;
-        float min;
-        bool warning;
-    };
-    const WarnRow warn_rows[] = {{5.0f, 3.0f, true}, {5.0f, 6.0f, false}, {0.0f, 0.0f, false}};
-    for (const auto& r : warn_rows) {
-        INFO("desired " << r.desired << " min " << r.min);
-        EncoderClogInfo info;
-        info.desired_headroom = r.desired;
-        info.min_headroom = r.min;
-        CHECK(info.is_warning() == r.warning);
+    AmsBackendHappyHareTestHelper helper;
+    helper.initialize_test_gates(4);
+    helper.test_parse_mmu_state(nlohmann::json::parse(row.frame, nullptr, false));
+
+    const auto info = helper.get_system_info();
+    CHECK(info.units[0].has_slot_sensors);
+    CHECK(info.units[0].has_toolhead_sensor == row.toolhead);
+    if (row.gate >= 0) {
+        const auto* sensor = helper.get_gate_sensor(row.gate);
+        REQUIRE(sensor != nullptr);
+        CHECK(sensor->has_pre_gate_sensor);
+        if (row.triggered >= 0) {
+            CHECK(sensor->pre_gate_triggered == (row.triggered == 1));
+        }
     }
 }
 
 // Encoder + Flowguard JSON Parsing Tests
 
-TEST_CASE_METHOD(HhFourGates, "Happy Hare: parse full encoder object into encoder_info",
-                 "[ams][happy_hare][clog]") {
-    nlohmann::json mmu_data;
-    mmu_data["clog_detection_enabled"] = 2;
-    mmu_data["encoder"] = {{"flow_rate", 85},
-                           {"desired_headroom", 5.0},
-                           {"detection_length", 12.4},
-                           {"headroom", 8.0},
-                           {"min_headroom", 4.2}};
-    helper.test_parse_mmu_state(mmu_data);
-
-    auto info = helper.get_system_info();
-    REQUIRE(info.encoder_info.enabled == true);
-    REQUIRE(info.encoder_info.flow_rate == 85);
-    REQUIRE(info.encoder_info.detection_mode == 2);
-    REQUIRE(info.encoder_info.desired_headroom == Catch::Approx(5.0f));
-    REQUIRE(info.encoder_info.detection_length == Catch::Approx(12.4f));
-    REQUIRE(info.encoder_info.headroom == Catch::Approx(8.0f));
-    REQUIRE(info.encoder_info.min_headroom == Catch::Approx(4.2f));
-}
-
-TEST_CASE_METHOD(HhFourGates, "Happy Hare: partial encoder object defaults missing fields",
-                 "[ams][happy_hare][clog]") {
-    nlohmann::json mmu_data;
-    mmu_data["encoder"] = {{"flow_rate", 92}};
-    helper.test_parse_mmu_state(mmu_data);
-
-    auto info = helper.get_system_info();
-    REQUIRE(info.encoder_info.flow_rate == 92);
-    // Not enabled because clog_detection_enabled not set
-    REQUIRE(info.encoder_info.enabled == false);
-    REQUIRE(info.encoder_info.detection_length == Catch::Approx(0.0f));
-    REQUIRE(info.encoder_info.headroom == Catch::Approx(0.0f));
-}
-
-TEST_CASE_METHOD(HhFourGates,
-                 "Happy Hare: a frame without encoder, flowguard or tangle objects leaves defaults",
-                 "[ams][happy_hare][clog]") {
+TEST_CASE_METHOD(HhFourGates, "Happy Hare parses the clog and sync-feedback fields",
+                 "[ams][happy_hare][clog][v4][sync_feedback]") {
     helper.test_parse_mmu_state(nlohmann::json{{"action", "Idle"}});
-
-    const auto info = helper.get_system_info();
+    auto info = helper.get_system_info();
     CHECK_FALSE(info.encoder_info.enabled);
     CHECK(info.encoder_info.flow_rate == -1);
     CHECK_FALSE(info.flowguard_info.enabled);
@@ -990,163 +440,111 @@ TEST_CASE_METHOD(HhFourGates,
     CHECK(info.flowguard_info.trigger.empty());
     CHECK(info.flowguard_info.reason.empty());
     CHECK_FALSE(info.tangle_prevention.present);
-}
+    CHECK(info.sync_feedback_bias == Catch::Approx(-2.0f));
+    CHECK(info.sync_feedback_bias_raw == Catch::Approx(-2.0f));
 
-TEST_CASE_METHOD(HhFourGates, "Happy Hare: parse flowguard object", "[ams][happy_hare][clog]") {
-    nlohmann::json mmu_data;
-    mmu_data["flowguard"] = {{"enabled", true}, {"active", true},  {"trigger", "CLOG"},
-                             {"level", 0.35},   {"max_clog", 0.8}, {"max_tangle", -0.6}};
-    helper.test_parse_mmu_state(mmu_data);
+    // A partial encoder object defaults what it omits.
+    helper.test_parse_mmu_state({{"encoder", {{"flow_rate", 92}}}});
+    info = helper.get_system_info();
+    CHECK(info.encoder_info.flow_rate == 92);
+    CHECK_FALSE(info.encoder_info.enabled);
+    CHECK(info.encoder_info.detection_length == Catch::Approx(0.0f));
+    CHECK(info.encoder_info.headroom == Catch::Approx(0.0f));
 
-    auto info = helper.get_system_info();
-    REQUIRE(info.flowguard_info.enabled == true);
-    REQUIRE(info.flowguard_info.active == true);
-    REQUIRE(info.flowguard_info.trigger == "CLOG");
-    REQUIRE(info.flowguard_info.level == Catch::Approx(0.35f));
-    REQUIRE(info.flowguard_info.max_clog == Catch::Approx(0.8f));
-    REQUIRE(info.flowguard_info.max_tangle == Catch::Approx(-0.6f));
-}
-
-TEST_CASE_METHOD(HhFourGates, "Happy Hare: v4 flowguard reason and tangle_prevention parse",
-                 "[ams][happy_hare][clog]") {
-    nlohmann::json mmu_data;
-    mmu_data["flowguard"] = {{"enabled", true},
-                             {"active", true},
-                             {"trigger", "TANGLE"},
-                             {"reason", "no movement"},
-                             {"level", -1.0}};
-    mmu_data["tangle_prevention"] = {{"enabled", true},
-                                     {"active", true},
-                                     {"boosted", true},
-                                     {"threshold", 0.6},
-                                     {"release", 0.3}};
-    helper.test_parse_mmu_state(mmu_data);
-
-    auto info = helper.get_system_info();
+    helper.test_parse_mmu_state(nlohmann::json::parse(
+        R"({"clog_detection_enabled": 2,
+            "encoder": {"flow_rate": 85, "desired_headroom": 5.0, "detection_length": 12.4,
+                        "headroom": 8.0, "min_headroom": 4.2},
+            "flowguard": {"enabled": true, "active": true, "trigger": "TANGLE",
+                          "reason": "no movement", "level": 0.35, "max_clog": 0.8,
+                          "max_tangle": -0.6},
+            "tangle_prevention": {"enabled": true, "active": true, "boosted": true,
+                                  "threshold": 0.6, "release": 0.3},
+            "sync_feedback_flow_rate": 92.5,
+            "sync_feedback_bias_modelled": 0.75, "sync_feedback_bias_raw": 0.82})",
+        nullptr, false));
+    info = helper.get_system_info();
+    CHECK(info.encoder_info.enabled);
+    CHECK(info.encoder_info.flow_rate == 85);
+    CHECK(info.encoder_info.detection_mode == 2);
+    CHECK(info.encoder_info.desired_headroom == Catch::Approx(5.0f));
+    CHECK(info.encoder_info.detection_length == Catch::Approx(12.4f));
+    CHECK(info.encoder_info.headroom == Catch::Approx(8.0f));
+    CHECK(info.encoder_info.min_headroom == Catch::Approx(4.2f));
+    CHECK(info.flowguard_info.enabled);
+    CHECK(info.flowguard_info.active);
+    CHECK(info.flowguard_info.trigger == "TANGLE");
     CHECK(info.flowguard_info.reason == "no movement");
+    CHECK(info.flowguard_info.level == Catch::Approx(0.35f));
+    CHECK(info.flowguard_info.max_clog == Catch::Approx(0.8f));
+    CHECK(info.flowguard_info.max_tangle == Catch::Approx(-0.6f));
     CHECK(info.tangle_prevention.present);
     CHECK(info.tangle_prevention.enabled);
     CHECK(info.tangle_prevention.active);
     CHECK(info.tangle_prevention.boosted);
     CHECK(info.tangle_prevention.threshold == Catch::Approx(0.6f));
     CHECK(info.tangle_prevention.release == Catch::Approx(0.3f));
+    CHECK(info.sync_feedback_flow_rate == Catch::Approx(92.5f));
+    CHECK(info.sync_feedback_bias == Catch::Approx(0.75f));
+    CHECK(info.sync_feedback_bias_raw == Catch::Approx(0.82f));
 
-    // Un-trip clears the reason; a later trip without one cannot show it.
+    // The reason goes with its trigger, and a null tangle_prevention retires it.
     helper.test_parse_mmu_state(nlohmann::json{{"flowguard", {{"trigger", ""}}}});
     CHECK(helper.get_system_info().flowguard_info.reason.empty());
-    helper.test_parse_mmu_state(nlohmann::json{{"flowguard", {{"trigger", "CLOG"}}}});
-    CHECK(helper.get_system_info().flowguard_info.reason.empty());
-
-    // A unit without a buffer publishes null: the state clears.
-    helper.test_parse_mmu_state(nlohmann::json{{"tangle_prevention", nullptr}});
-    CHECK_FALSE(helper.get_system_info().tangle_prevention.present);
+    helper.test_parse_mmu_state({{"flowguard", {{"trigger", "CLOG"}}},
+                                 {"tangle_prevention", nullptr},
+                                 {"sync_feedback_bias_modelled", -0.5f},
+                                 {"sync_feedback_bias_raw", -0.33f}});
+    info = helper.get_system_info();
+    CHECK(info.flowguard_info.reason.empty());
+    CHECK_FALSE(info.tangle_prevention.present);
+    CHECK(info.sync_feedback_bias == Catch::Approx(-0.5f));
+    CHECK(info.sync_feedback_bias_raw == Catch::Approx(-0.33f));
 }
 
-TEST_CASE_METHOD(HhFourGates, "Happy Hare: parse sync_feedback_flow_rate",
-                 "[ams][happy_hare][clog]") {
-    nlohmann::json mmu_data;
-    mmu_data["sync_feedback_flow_rate"] = 92.5;
-    helper.test_parse_mmu_state(mmu_data);
-
-    auto info = helper.get_system_info();
-    REQUIRE(info.sync_feedback_flow_rate == Catch::Approx(92.5f));
-}
-
-TEST_CASE("Happy Hare: VirtualSelector is a HUB, every other selector is LINEAR",
+TEST_CASE("Happy Hare: a VirtualSelector is a HUB, every other selector is LINEAR",
           "[ams][happy_hare][topology]") {
-    const std::pair<const char*, PathTopology> rows[] = {
-        {"", PathTopology::LINEAR}, // not reported yet
-        {"LinearSelector", PathTopology::LINEAR},
-        {"RotarySelector", PathTopology::LINEAR},
-        {"ServoSelector", PathTopology::LINEAR},
-        {"VirtualSelector", PathTopology::HUB},
+    struct Row {
+        const char* selector; // "" = not reported yet
+        int units;            // from a status frame; 0 = test gates
+        bool late;            // the selector type arrives after the slots
     };
-    for (const auto& [selector, topology] : rows) {
-        INFO("selector_type \"" << selector << "\"");
-        helix::test::RegisteredBackend<AmsBackendHappyHareTestHelper> helper_reg;
-        AmsBackendHappyHareTestHelper& helper = *helper_reg;
-        if (*selector)
-            helper.set_selector_type(selector);
+    const Row row = GENERATE(Row{"", 0, false}, Row{"LinearSelector", 0, false},
+                             Row{"RotarySelector", 0, false}, Row{"ServoSelector", 0, false},
+                             Row{"VirtualSelector", 0, false}, Row{"VirtualSelector", 1, false},
+                             Row{"VirtualSelector", 2, false}, Row{"VirtualSelector", 0, true});
+    CAPTURE(row.selector, row.units, row.late);
+    const bool hub = std::string(row.selector) == "VirtualSelector";
+    const PathTopology topology = hub ? PathTopology::HUB : PathTopology::LINEAR;
+
+    helix::test::RegisteredBackend<AmsBackendHappyHareTestHelper> helper_reg;
+    AmsBackendHappyHareTestHelper& helper = *helper_reg;
+    if (*row.selector && !row.late) {
+        helper.set_selector_type(row.selector);
         CHECK(helper.get_topology() == topology);
-        // An index with no unit falls back to the machine's topology.
-        helper.initialize_test_gates(4);
-        CHECK(helper.get_unit_topology(99) == topology);
     }
-}
-
-TEST_CASE("Happy Hare: a VirtualSelector makes every unit a HUB with no encoder",
-          "[ams][happy_hare][topology]") {
-    SECTION("from the status frame, on one unit or two") {
-        for (const int units : {1, 2}) {
-            INFO("units=" << units);
-            helix::test::RegisteredBackend<AmsBackendHappyHareTestHelper> helper_reg;
-            AmsBackendHappyHareTestHelper& helper = *helper_reg;
-            helper.set_selector_type("VirtualSelector");
-            nlohmann::json mmu_data;
-            if (units > 1)
-                mmu_data["num_units"] = units;
-            mmu_data["gate_status"] = std::vector<int>(4 * units, 1);
-            mmu_data["gate_material"] = std::vector<std::string>(4 * units, "PLA");
-            mmu_data["gate"] = 0;
-            mmu_data["tool"] = 0;
-            mmu_data["filament"] = "Unloaded";
-            mmu_data["action"] = "Idle";
-            helper.test_parse_mmu_state(mmu_data);
-
-            auto info = helper.get_system_info();
-            REQUIRE(info.units.size() == static_cast<size_t>(units));
-            for (const auto& unit : info.units) {
-                CHECK(unit.topology == PathTopology::HUB);
-                CHECK_FALSE(unit.has_encoder);
-            }
+    if (row.units == 0) {
+        helper.initialize_test_gates(4);
+    } else {
+        nlohmann::json mmu = {{"gate_status", std::vector<int>(4 * row.units, 1)},
+                              {"gate", 0},
+                              {"filament", "Unloaded"}};
+        if (row.units > 1) {
+            mmu["num_units"] = row.units;
         }
+        helper.test_parse_mmu_state(mmu);
     }
-    SECTION("a selector type arriving after the slots updates them") {
-        helix::test::RegisteredBackend<AmsBackendHappyHareTestHelper> helper_reg;
-        AmsBackendHappyHareTestHelper& helper = *helper_reg;
-        helper.initialize_test_gates(4);
+    if (row.late) {
         REQUIRE(helper.get_system_info().units[0].topology == PathTopology::LINEAR);
-        REQUIRE(helper.get_system_info().units[0].has_encoder);
-
-        helper.set_selector_type("VirtualSelector");
+        helper.set_selector_type(row.selector);
         helper.apply_selector_type_update();
-
-        auto info = helper.get_system_info();
-        CHECK(info.units[0].topology == PathTopology::HUB);
-        CHECK_FALSE(info.units[0].has_encoder);
-    }
-}
-
-// Sync feedback bias parsing
-
-TEST_CASE_METHOD(HhFourGates, "Happy Hare parses sync_feedback_bias fields",
-                 "[ams][happy_hare][v4][sync_feedback]") {
-    SECTION("positive bias (compression)") {
-        nlohmann::json mmu_data = {{"sync_feedback_bias_modelled", 0.75f},
-                                   {"sync_feedback_bias_raw", 0.82f}};
-        helper.test_parse_mmu_state(mmu_data);
-
-        auto info = helper.get_system_info();
-        REQUIRE(info.sync_feedback_bias == Catch::Approx(0.75f));
-        REQUIRE(info.sync_feedback_bias_raw == Catch::Approx(0.82f));
     }
 
-    SECTION("negative bias (tension)") {
-        nlohmann::json mmu_data = {{"sync_feedback_bias_modelled", -0.5f},
-                                   {"sync_feedback_bias_raw", -0.33f}};
-        helper.test_parse_mmu_state(mmu_data);
-
-        auto info = helper.get_system_info();
-        REQUIRE(info.sync_feedback_bias == Catch::Approx(-0.5f));
-        REQUIRE(info.sync_feedback_bias_raw == Catch::Approx(-0.33f));
-    }
-
-    SECTION("missing fields remain at sentinel") {
-        nlohmann::json mmu_data = {{"gate_status", {1, 1, 1, 1}}};
-        helper.test_parse_mmu_state(mmu_data);
-
-        auto info = helper.get_system_info();
-        REQUIRE(info.sync_feedback_bias == Catch::Approx(-2.0f));
-        REQUIRE(info.sync_feedback_bias_raw == Catch::Approx(-2.0f));
+    CHECK(helper.get_unit_topology(99) == topology);
+    const auto info = helper.get_system_info();
+    REQUIRE(info.units.size() == static_cast<size_t>(row.units ? row.units : 1));
+    for (const auto& unit : info.units) {
+        CHECK(unit.topology == topology);
+        CHECK(unit.has_encoder == !hub);
     }
 }

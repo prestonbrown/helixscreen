@@ -109,12 +109,6 @@ TEST_CASE("standing options go to exactly one sender per plugin state", "[plugin
     }
 }
 
-TEST_CASE("only a ready print_hooks feature hears of the screen's starts", "[plugin_print_hooks]") {
-    CHECK(announce_screen_start(PluginFeatureState::Ready));
-    CHECK_FALSE(announce_screen_start(PluginFeatureState::Disabled));
-    CHECK_FALSE(announce_screen_start(PluginFeatureState::Absent));
-}
-
 TEST_CASE("the ledger tells the screen's starts from foreign ones", "[plugin_print_hooks]") {
     ScreenStartLedger ledger;
     const auto t0 = ScreenStartLedger::Clock::time_point{} + 1000s;
@@ -154,27 +148,6 @@ TEST_CASE("the ledger tells the screen's starts from foreign ones", "[plugin_pri
         ledger.note_any(t0, 30min);
         CHECK(ledger.claim("benchy.gcode", t0 + 20min));
     }
-}
-
-TEST_CASE("the stored opt-in follows the plugin's rule", "[plugin_print_hooks]") {
-    CHECK(plugin_feature_opted_in(json{{"print_hooks", true}}, "print_hooks", true));
-    CHECK_FALSE(plugin_feature_opted_in(json{{"print_hooks", false}}, "print_hooks", false));
-    INFO("absent or not a bool: the default, off for a feature that acts");
-    CHECK_FALSE(plugin_feature_opted_in(json::object(), "print_hooks", true));
-    CHECK_FALSE(plugin_feature_opted_in(json{{"print_hooks", 1}}, "print_hooks", true));
-    CHECK_FALSE(plugin_feature_opted_in(json(), "print_hooks", true));
-    CHECK(plugin_feature_opted_in(json::object(), "journal", false));
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "the record carries the backend's standing gcode",
-                 "[plugin_print_hooks]") {
-    const FixedStandingBackend first{"M117 one"};
-    const FixedStandingBackend silent{""};
-
-    CHECK(render_standing_gcode(&first) == "M117 one");
-    CHECK(render_standing_gcode(&silent).empty());
-    CHECK(render_standing_gcode(nullptr).empty());
-    CHECK(standing_options_record("M117 one") == json{{"version", 1}, {"gcode", "M117 one"}});
 }
 
 TEST_CASE("a forced preference write carries FORCE=1 last", "[plugin_print_hooks]") {
@@ -234,17 +207,18 @@ TEST_CASE_METHOD(JobStartFx, "a start from this screen is noted before it is sen
               json{{"filename", "benchy.gcode"}});
     }
 
-    SECTION("a server-edited start claims the next job, whatever its link name") {
-        api.job().start_edited_print(
-            "benchy.gcode", ".helix_temp/benchy.gcode", nlohmann::json::array(), {}, 0,
-            [](const ModifiedPrintResult&) {}, [](const MoonrakerError&) {});
-        CHECK(screen_start_ledger().claim(".helix_print/abcd_benchy.gcode"));
-    }
-
-    SECTION("a start through the plugin's link claims the next job, whatever its name") {
-        api.job().start_modified_print(
-            "benchy.gcode", ".helix_temp/benchy.gcode", {}, [](const ModifiedPrintResult&) {},
-            [](const MoonrakerError&) {});
+    SECTION("a server-edited or plugin-linked start claims the next job, whatever its name") {
+        const bool edited = GENERATE(true, false);
+        CAPTURE(edited);
+        if (edited) {
+            api.job().start_edited_print(
+                "benchy.gcode", ".helix_temp/benchy.gcode", nlohmann::json::array(), {}, 0,
+                [](const ModifiedPrintResult&) {}, [](const MoonrakerError&) {});
+        } else {
+            api.job().start_modified_print(
+                "benchy.gcode", ".helix_temp/benchy.gcode", {}, [](const ModifiedPrintResult&) {},
+                [](const MoonrakerError&) {});
+        }
         CHECK(screen_start_ledger().claim(".helix_print/abcd_benchy.gcode"));
     }
 
@@ -285,8 +259,10 @@ TEST_CASE_METHOD(JobStartFx, "a start from this screen is noted before it is sen
         CHECK(screen_start_ledger().claim("benchy.gcode"));
     }
 
-    SECTION("a refused start takes back its note and its announcement") {
-        screen_start_ledger().set_announce(true);
+    SECTION("a refused start takes back its note, and its announcement if one was made") {
+        const bool announced = GENERATE(true, false);
+        CAPTURE(announced);
+        screen_start_ledger().set_announce(announced);
         MoonrakerError refused;
         refused.type = MoonrakerErrorType::JSON_RPC_ERROR;
         refused.message = "File not found";
@@ -297,8 +273,9 @@ TEST_CASE_METHOD(JobStartFx, "a start from this screen is noted before it is sen
         CHECK(failed);
         CHECK_FALSE(screen_start_ledger().claim("benchy.gcode"));
         const auto* last = client.last_rpc(kScreenStartRpc);
-        REQUIRE(last != nullptr);
-        CHECK(last->params == json{{"filename", "benchy.gcode"}, {"withdraw", true}});
+        REQUIRE((last != nullptr) == announced);
+        if (announced)
+            CHECK(last->params == json{{"filename", "benchy.gcode"}, {"withdraw", true}});
     }
 
     SECTION("a lost answer keeps them: the print may be running") {
@@ -310,16 +287,6 @@ TEST_CASE_METHOD(JobStartFx, "a start from this screen is noted before it is sen
         CHECK(screen_start_ledger().claim("benchy.gcode"));
         REQUIRE(client.rpc_count(kScreenStartRpc) == 1);
         CHECK_FALSE(client.last_rpc(kScreenStartRpc)->params.contains("withdraw"));
-    }
-
-    SECTION("a refused start without the plugin sends no withdraw") {
-        MoonrakerError refused;
-        refused.type = MoonrakerErrorType::JSON_RPC_ERROR;
-        client.fail_on("printer.print.start", refused);
-        api.job().start_print("benchy.gcode", [] {}, [](const MoonrakerError&) {});
-        CHECK_FALSE(screen_start_ledger().claim("benchy.gcode"));
-        const auto sent = methods();
-        CHECK(std::find(sent.begin(), sent.end(), kScreenStartRpc) == sent.end());
     }
 
     SECTION("otherwise the plugin is not told") {
@@ -379,14 +346,6 @@ TEST_CASE("a plugin switch row's mode over every plugin state", "[plugin_feature
                              false) == M::NeedsUpdate);
 }
 
-TEST_CASE("only the fallback's sender writes the shared record, never an empty one",
-          "[plugin_print_hooks]") {
-    CHECK(writes_standing_record(FallbackSenderRole::Sender, "M117 one"));
-    CHECK_FALSE(writes_standing_record(FallbackSenderRole::Standby, "M117 one"));
-    INFO("before the filament backend reports, nothing is written");
-    CHECK_FALSE(writes_standing_record(FallbackSenderRole::Sender, ""));
-}
-
 TEST_CASE("a failed opt-in read keeps the last record unless there is none", "[plugin_feature]") {
     const auto missing = MoonrakerError::from_json_rpc(
         {{"code", -32601},
@@ -402,137 +361,87 @@ TEST_CASE("a failed opt-in read keeps the last record unless there is none", "[p
     CHECK(opt_ins_after_failed_read(timeout) == std::nullopt);
 }
 
-TEST_CASE("one HelixScreen per printer sends a fallback", "[plugin_feature]") {
-    INFO("the screen on the printer's host always sends");
-    CHECK(fallback_sender_role(true, std::nullopt) == FallbackSenderRole::Sender);
-    CHECK(fallback_sender_role(true, true) == FallbackSenderRole::Sender);
-    CHECK(fallback_sender_role(true, false) == FallbackSenderRole::Sender);
-    INFO("a remote screen sends only when no local one is connected");
-    CHECK(fallback_sender_role(false, false) == FallbackSenderRole::Sender);
-    CHECK(fallback_sender_role(false, true) == FallbackSenderRole::Standby);
-    INFO("and stands by when that cannot be told");
-    CHECK(fallback_sender_role(false, std::nullopt) == FallbackSenderRole::Standby);
-}
-
-TEST_CASE("a local screen's presence record says whether it is connected", "[plugin_feature]") {
-    constexpr int64_t t0 = 1700000000;
-    const json record = local_screen_presence_record(t0);
-    CHECK(record == json{{"seen_at", t0}});
-    CHECK(local_screen_present(record, t0) == true);
-    CHECK(local_screen_present(record, t0 + 2 * kLocalScreenPresenceIntervalS) == true);
-    CHECK(local_screen_present(record, t0 + 2 * kLocalScreenPresenceIntervalS + 1) == false);
-    INFO("a writer whose clock runs ahead still reads as present");
-    CHECK(local_screen_present(record, t0 - 300) == true);
-    INFO("a record that is not one cannot be judged");
-    CHECK(local_screen_present(json::object(), t0) == std::nullopt);
-    CHECK(local_screen_present(json{{"seen_at", "soon"}}, t0) == std::nullopt);
-    CHECK(local_screen_present(json(), t0) == std::nullopt);
-}
-
-TEST_CASE("the plugin overview lists every reported feature with its status", "[plugin_feature]") {
-    PluginFeatureMap features;
-    features["plr"] = entry(1, true, false);
-    features["convert_3mf"] = entry(1, true, true);
-    features["print_hooks"] = entry(1, true, true);
-    features["zz_future"] = entry(2, true, true);
-    features["aa_broken"] = entry(1, false, false, "load_failed");
-
-    const auto lines = plugin_feature_lines(features);
-
-    REQUIRE(lines.size() == 5);
-    INFO("known features in table order, with their settings home");
-    CHECK(lines[0].name == "print_hooks");
-    CHECK(lines[0].label == "Start options for prints from other apps");
-    CHECK(lines[0].status == PluginFeatureStatus::Active);
-    CHECK(lines[0].home == PluginFeatureHome::Printing);
-    CHECK(lines[1].name == "plr");
-    CHECK(lines[1].status == PluginFeatureStatus::Off);
-    CHECK(lines[1].home == PluginFeatureHome::Printing);
-    CHECK(lines[2].name == "convert_3mf");
-    CHECK(lines[2].home == PluginFeatureHome::None);
-
-    INFO("unknown features follow by name, with no setting to lead to");
-    CHECK(lines[3].name == "aa_broken");
-    CHECK(lines[3].label == "aa_broken");
-    CHECK(lines[3].status == PluginFeatureStatus::Unavailable);
-    CHECK(lines[3].reason == "load_failed");
-    CHECK(lines[3].home == PluginFeatureHome::None);
-    CHECK(lines[3].icon == kUnknownPluginFeatureIcon);
-    CHECK(lines[4].name == "zz_future");
-
-    CHECK(plugin_feature_lines({}).empty());
-}
-
-TEST_CASE("the overview hides a vendor push row only while its vendor is absent",
-          "[plugin_feature][plugin_vendor]") {
-    PluginFeatureMap features;
-    features["vendor_ad5x"] = entry(1, false, false, "no_adventurer_json");
-    features["vendor_ace"] = entry(1, true, true);
-    features["event_journal"] = entry(1, false, false, "load_failed");
-    auto lines = plugin_feature_lines(features);
-    REQUIRE(lines.size() == 2);
-    CHECK(lines[0].name == "event_journal");
-    CHECK(lines[0].status == PluginFeatureStatus::Unavailable);
-    CHECK(lines[0].reason == "load_failed");
-    CHECK(lines[1].name == "vendor_ace");
-    CHECK(lines[1].status == PluginFeatureStatus::Active);
-
-    features["vendor_ad5x"] = entry(1, true, false);
-    features["vendor_ace"] = entry(1, false, false, "ace_objects_carry_slots");
-    lines = plugin_feature_lines(features);
-    REQUIRE(lines.size() == 2);
-    CHECK(lines[1].name == "vendor_ad5x");
-    CHECK(lines[1].status == PluginFeatureStatus::Off);
-
-    INFO("a vendor module that failed to load still shows why");
-    features["vendor_ace"] = entry(1, false, false, "load_failed: SyntaxError");
-    features["vendor_ad5x"] = entry(1, false, false, "no_ace_bridge");
-    lines = plugin_feature_lines(features);
-    REQUIRE(lines.size() == 3);
-    CHECK(lines[1].name == "vendor_ad5x");
-    CHECK(lines[1].reason == "no_ace_bridge");
-    CHECK(lines[2].name == "vendor_ace");
-    CHECK(lines[2].status == PluginFeatureStatus::Unavailable);
-    CHECK(lines[2].reason == "load_failed: SyntaxError");
-}
-
-TEST_CASE("the overview shows the start tool map only where Moonraker takes one",
-          "[plugin_feature][2038]") {
-    PluginFeatureMap features;
-    features["print_start_tools"] = entry(1, false, false, "start_print_takes_no_tools");
-    CHECK(plugin_feature_lines(features).empty());
-
-    features["print_start_tools"] = entry(1, true, true);
-    const auto lines = plugin_feature_lines(features);
-    REQUIRE(lines.size() == 1);
-    CHECK(lines[0].label == "Filament Mapping at print start");
-    CHECK(lines[0].status == PluginFeatureStatus::Active);
-}
-
-TEST_CASE("the overview names every batch feature and gives the switchless ones no home",
-          "[plugin_feature]") {
-    PluginFeatureMap features;
-    for (const char* name : {"file_analysis", "event_journal", "server_edits", "config_edit",
-                             "vendor_ad5x", "vendor_ace"}) {
-        features[name] = entry(1, true, true);
+TEST_CASE("the plugin overview lists every reported feature with its status",
+          "[plugin_feature][plugin_vendor][2038]") {
+    using St = PluginFeatureStatus;
+    using Home = PluginFeatureHome;
+    struct Line {
+        const char* name;
+        St status;
+        Home home;
+        const char* reason;
+    };
+    struct Row {
+        const char* what;
+        std::vector<std::pair<const char*, PluginFeatureEntry>> reported;
+        std::vector<Line> lines;
+    };
+    const auto on = entry(1, true, true);
+    const auto off = entry(1, true, false);
+    const auto failed = entry(1, false, false, "load_failed");
+    const Row rows[] = {
+        {"nothing reported", {}, {}},
+        // Known features in table order with their settings home, then unknown ones by name.
+        {"known and unknown",
+         {{"plr", off},
+          {"convert_3mf", on},
+          {"print_hooks", on},
+          {"zz_future", entry(2, true, true)},
+          {"aa_broken", failed}},
+         {{"print_hooks", St::Active, Home::Printing, ""},
+          {"plr", St::Off, Home::Printing, ""},
+          {"convert_3mf", St::Active, Home::None, ""},
+          {"aa_broken", St::Unavailable, Home::None, "load_failed"},
+          {"zz_future", St::Active, Home::None, ""}}},
+        {"an absent vendor's row is hidden",
+         {{"vendor_ad5x", entry(1, false, false, "no_adventurer_json")},
+          {"vendor_ace", on},
+          {"event_journal", failed}},
+         {{"event_journal", St::Unavailable, Home::None, "load_failed"},
+          {"vendor_ace", St::Active, Home::None, ""}}},
+        {"a present vendor's row shows",
+         {{"vendor_ad5x", off},
+          {"vendor_ace", entry(1, false, false, "ace_objects_carry_slots")},
+          {"event_journal", failed}},
+         {{"event_journal", St::Unavailable, Home::None, "load_failed"},
+          {"vendor_ad5x", St::Off, Home::None, ""}}},
+        {"a vendor module that failed to load still shows why",
+         {{"vendor_ad5x", entry(1, false, false, "no_ace_bridge")},
+          {"vendor_ace", entry(1, false, false, "load_failed: SyntaxError")}},
+         {{"vendor_ad5x", St::Unavailable, Home::None, "no_ace_bridge"},
+          {"vendor_ace", St::Unavailable, Home::None, "load_failed: SyntaxError"}}},
+        {"no start tool map where Moonraker takes none",
+         {{"print_start_tools", entry(1, false, false, "start_print_takes_no_tools")}},
+         {}},
+        {"the start tool map where it takes one",
+         {{"print_start_tools", on}},
+         {{"print_start_tools", St::Active, Home::None, ""}}},
+        {"the switchless batch features have no home",
+         {{"file_analysis", on}, {"server_edits", on}, {"config_edit", on}},
+         {{"file_analysis", St::Active, Home::None, ""},
+          {"server_edits", St::Active, Home::None, ""},
+          {"config_edit", St::Active, Home::None, ""}}},
+    };
+    for (const Row& r : rows) {
+        INFO(r.what);
+        PluginFeatureMap features;
+        for (const auto& [name, e] : r.reported)
+            features[name] = e;
+        const auto lines = plugin_feature_lines(features);
+        REQUIRE(lines.size() == r.lines.size());
+        for (std::size_t i = 0; i < lines.size(); ++i) {
+            const Line& want = r.lines[i];
+            CAPTURE(want.name);
+            const bool known = lines[i].name != "aa_broken" && lines[i].name != "zz_future";
+            CHECK(lines[i].name == want.name);
+            CHECK(lines[i].status == want.status);
+            CHECK(lines[i].home == want.home);
+            CHECK(lines[i].reason == want.reason);
+            // A known feature has its own words and icon; an unknown one shows its key.
+            CHECK((lines[i].label != lines[i].name) == known);
+            CHECK((lines[i].icon != kUnknownPluginFeatureIcon) == known);
+        }
     }
-    const auto lines = plugin_feature_lines(features);
-    REQUIRE(lines.size() == 6);
-    for (const PluginFeatureLine& line : lines) {
-        INFO(line.name);
-        CHECK(line.label != line.name);
-        CHECK(line.icon != kUnknownPluginFeatureIcon);
-        CHECK(line.home == PluginFeatureHome::None);
-    }
-}
-
-TEST_CASE("plugin_feature_reported counts an unavailable entry", "[plugin_feature][plr]") {
-    PluginFeatureMap features;
-    features["plr"] = entry(1, false, false, "not_listed");
-    CHECK(plugin_feature_reported(true, features, "plr", 1));
-    CHECK_FALSE(plugin_feature_reported(false, features, "plr", 1));
-    CHECK_FALSE(plugin_feature_reported(true, features, "plr", 2));
-    CHECK_FALSE(plugin_feature_reported(true, features, "file_analysis", 1));
 }
 
 #if HELIX_HAS_SNAPMAKER

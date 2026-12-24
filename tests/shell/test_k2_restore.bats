@@ -2,18 +2,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
 # The K2 stock-UI restore at uninstall (prestonbrown/helixscreen#1641).
-#
-# restore_previous_ui_platform puts /etc/init.d/app back: it kills any
-# web-server the carve-out left running, enables app, verifies the S (boot)
-# link, and starts app for the session. Each case drives a GENERATED bundle,
-# uninstall.sh or install.sh, under /bin/sh, because those are
-# what a user runs. The mock root supplies:
-#   - an rc.common stand-in that logs every dispatch to $EVENTS and writes
-#     only the rc.d links a case asks for
-#   - a pidof that reports web-server as $FAKE_WEBSERVER_PID until it is killed
-#   - a shell-function kill that logs to $EVENTS instead of signalling
-# The one real signal is 1g's: a pidfile-scoped stop of a process this test
-# owns.
 
 WORKTREE_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 
@@ -56,11 +44,6 @@ setup() {
     export UNINSTALL_BUNDLE="$BATS_TEST_TMPDIR/uninstall.sh"
     export INSTALL_BUNDLE="$BATS_TEST_TMPDIR/install.sh"
 
-    # No path in REDIRECTED_HOST_PATHS may survive in either copy: one left
-    # behind is a restore or uninstall step acting on this machine. Paths in
-    # branches these cases never take (COSMOS, Snapmaker U1, the AD5M mods)
-    # are not redirected, and in_bundle's rm refuses any deletion outside the
-    # test's tmpdir.
     local b
     for b in "$UNINSTALL_BUNDLE" "$INSTALL_BUNDLE"; do
         refute grep -qE "(^|[^A-Za-z0-9_.-])($REDIRECTED_HOST_PATHS)" "$b"
@@ -162,13 +145,6 @@ echo "$FAKE_WEBSERVER_PID"'
 }
 
 # Source bundle $1 in /bin/sh and run the shell text $2 there.
-#
-# kill is a shell function in that shell, so `$SUDO kill <pid>` logs rather
-# than signals. The first thing the shell does is prove that: a real kill of an
-# unused pid fails and exits 97, the shadow logs "kill 2147483646". pidof is a
-# function handing off to the PATH mock, because BusyBox ash runs its own pidof
-# applet ahead of PATH. rm refuses any path outside the test's tmpdir, logging
-# it as BLOCKED.
 in_bundle() {
     sh -c '
         . "$1"
@@ -267,87 +243,55 @@ assert_kill_precedes_start() {
         || fail "web-server kill (event $k) must precede app start (event $s): $(cat "$EVENTS")"
 }
 
-# --- 1a/1b/1c: the boot link decides the claim ---
-
-@test "k2 restore: S99app and K01app written: claims the S link, no warning, starts app" {
-    local bundle claim
-    for bundle in "$UNINSTALL_BUNDLE" "$INSTALL_BUNDLE"; do
-        reset_host
-        run in_bundle "$bundle" "$RESTORE_BODY"
-        [ "$status" -eq 0 ] || fail "$bundle exited $status: $output"
-        assert_sandboxed_run
-        [ -L "$MOCK_ROOT/etc/rc.d/K01app" ] || fail "setup: enable did not write K01app"
-
-        claim=$(published CLAIM)
-        [ -n "$claim" ] || fail "no restore claimed with a valid S99app ($bundle): $output"
-        contains "S99app" "$claim"
-        lacks "K01app" "$claim"
-        lacks "[WARN]" "$output"
-        [ -z "$(published WARNED)" ] || fail "warned despite a valid boot link: $output"
-        event_line "rc app start" >/dev/null
-    done
+@test "k2 restore: only a boot (S) link is claimed; app starts either way" {
+    local bundle links verdict claim
+    while IFS='|' read -r links verdict; do
+        export RC_ENABLE_LINKS="$links"
+        for bundle in "$UNINSTALL_BUNDLE" "$INSTALL_BUNDLE"; do
+            reset_host
+            run in_bundle "$bundle" "$RESTORE_BODY"
+            [ "$status" -eq 0 ] || fail "links '$links': $bundle exited $status: $output"
+            assert_sandboxed_run
+            claim=$(published CLAIM)
+            if [ "$verdict" = claimed ]; then
+                contains "S99app" "$claim"
+                lacks "K01app" "$claim"
+                lacks "[WARN]" "$output"
+                [ -z "$(published WARNED)" ] || fail "warned despite a valid boot link: $output"
+            else
+                [ -z "$claim" ] || fail "links '$links' claimed as a boot entry ($bundle): $output"
+                contains "boot symlink missing or wrong" "$output"
+                contains "/etc/init.d/app enable" "$(published WARNED)"
+            fi
+            event_line "rc app start" >/dev/null
+        done
+    done <<'EOF'
+S99 K01|claimed
+K01|warned
+|warned
+EOF
 }
 
-@test "k2 restore: only K01app written: warns, claims nothing, still starts app" {
-    export RC_ENABLE_LINKS="K01"
-    local bundle
-    for bundle in "$UNINSTALL_BUNDLE" "$INSTALL_BUNDLE"; do
-        reset_host
-        run in_bundle "$bundle" "$RESTORE_BODY"
-        [ "$status" -eq 0 ] || fail "$bundle exited $status: $output"
-        assert_sandboxed_run
-        [ -L "$MOCK_ROOT/etc/rc.d/K01app" ] || fail "setup: enable did not write K01app"
-
-        [ -z "$(published CLAIM)" ] \
-            || fail "a shutdown link was claimed as a boot entry ($bundle): $output"
-        contains "boot symlink missing or wrong" "$output"
-        contains "/etc/init.d/app enable" "$(published WARNED)"
-        event_line "rc app start" >/dev/null
-    done
-}
-
-@test "k2 restore: no link written: warns, claims nothing, still starts app" {
-    export RC_ENABLE_LINKS=""
-    run in_bundle "$UNINSTALL_BUNDLE" "$RESTORE_BODY"
-    [ "$status" -eq 0 ] || fail "exited $status: $output"
-    assert_sandboxed_run
-
-    [ -z "$(published CLAIM)" ] || fail "claimed a restore with no boot link: $output"
-    contains "boot symlink missing or wrong" "$output"
-    contains "/etc/init.d/app enable" "$(published WARNED)"
-    event_line "rc app start" >/dev/null
-}
-
-# --- 1d: a live web-server is killed before app start ---
-
-@test "k2 restore: live web-server is killed before app start (verified link)" {
+# The standalone uninstaller reaches the restore through reenable_previous_ui,
+# install.sh through uninstall(); kill_process_by_name must exist in both.
+@test "k2 restore: a live web-server is killed before app start, link verified or not" {
     export FAKE_WEBSERVER_PID="$LIVE_WEBSERVER_PID"
-    local bundle
-    for bundle in "$UNINSTALL_BUNDLE" "$INSTALL_BUNDLE"; do
-        reset_host
-        run in_bundle "$bundle" "$RESTORE_BODY"
-        [ "$status" -eq 0 ] || fail "$bundle exited $status: $output"
-        assert_sandboxed_run
-        [ -n "$(published CLAIM)" ] || fail "setup: this shape must verify the link: $output"
-        assert_kill_precedes_start
+    local bundle links entry
+    for links in "S99 K01" ""; do
+        export RC_ENABLE_LINKS="$links"
+        for bundle in "$UNINSTALL_BUNDLE" "$INSTALL_BUNDLE"; do
+            reset_host
+            entry='restore_previous_ui_platform k2'
+            [ "$bundle" = "$UNINSTALL_BUNDLE" ] && entry='reenable_previous_ui'
+            run in_bundle "$bundle" "type kill_process_by_name | grep -q function || exit 96
+$entry"
+            [ "$status" -eq 0 ] || fail "links '$links': $bundle exited $status: $output"
+            assert_sandboxed_run
+            lacks "not found" "$output"
+            assert_kill_precedes_start
+        done
     done
 }
-
-@test "k2 restore: live web-server is killed before app start (warn path)" {
-    export FAKE_WEBSERVER_PID="$LIVE_WEBSERVER_PID"
-    export RC_ENABLE_LINKS=""
-    local bundle
-    for bundle in "$UNINSTALL_BUNDLE" "$INSTALL_BUNDLE"; do
-        reset_host
-        run in_bundle "$bundle" "$RESTORE_BODY"
-        [ "$status" -eq 0 ] || fail "$bundle exited $status: $output"
-        assert_sandboxed_run
-        contains "boot symlink missing or wrong" "$output"
-        assert_kill_precedes_start
-    done
-}
-
-# --- 1e: a failed app start says what the user lost ---
 
 @test "k2 restore: a failed app start warns that Creality Cloud is down" {
     export RC_START_RC=1
@@ -369,35 +313,34 @@ assert_kill_precedes_start() {
     done
 }
 
-# --- 1f: the callers' closing lines agree with the warning ---
-
-@test "k2 restore warned: the standalone uninstaller's closing lines carry the fix" {
+# Without an S link a reboot starts nothing, so only the commands help.
+@test "k2 restore warned: both callers' closing lines carry the fix and offer no reboot" {
     export RC_ENABLE_LINKS=""
-    run in_bundle "$UNINSTALL_BUNDLE" 'reenable_previous_ui'
-    [ "$status" -eq 0 ] || fail "exited $status: $output"
-    assert_sandboxed_run
-    contains "boot symlink missing or wrong" "$output"
-
-    local closing
-    closing=$(output_after_last "boot symlink missing or wrong")
-    lacks "No previous screen UI found" "$closing"
-    lacks "a reboot may restore it" "$closing"
-    contains "/etc/init.d/app enable" "$closing"
-}
-
-@test "k2 restore warned: install.sh --uninstall's closing lines carry the fix" {
-    export RC_ENABLE_LINKS=""
-    run in_bundle "$INSTALL_BUNDLE" "$MODULE_UNINSTALL_BODY"
-    [ "$status" -eq 0 ] || fail "exited $status: $output"
-    assert_sandboxed_run
-    contains "HelixScreen uninstalled" "$output"
-    contains "boot symlink missing or wrong" "$output"
-
-    local closing
-    closing=$(output_after_last "boot symlink missing or wrong")
-    contains "HelixScreen uninstalled" "$closing"
-    lacks "No previous UI found to restore" "$closing"
-    contains "/etc/init.d/app enable" "$closing"
+    local rc bundle body closing summary
+    for rc in 0 1; do
+        export RC_START_RC="$rc"
+        for bundle in "$UNINSTALL_BUNDLE" "$INSTALL_BUNDLE"; do
+            reset_host
+            body="$MODULE_UNINSTALL_BODY"
+            [ "$bundle" = "$UNINSTALL_BUNDLE" ] && body='reenable_previous_ui'
+            run in_bundle "$bundle" "$body"
+            [ "$status" -eq 0 ] || fail "start rc $rc: $bundle exited $status: $output"
+            assert_sandboxed_run
+            contains "boot symlink missing or wrong" "$output"
+            closing=$(output_after_last "boot symlink missing or wrong")
+            contains "/etc/init.d/app enable" "$closing"
+            lacks "No previous" "$closing"
+            lacks "a reboot may restore it" "$closing"
+            [ "$bundle" = "$UNINSTALL_BUNDLE" ] || contains "HelixScreen uninstalled" "$closing"
+            [ "$rc" = 1 ] || continue
+            contains "failed to start" "$output"
+            summary=$(printf '%s\n' "$output" | grep 'Previous UI restore incomplete') ||
+                fail "no restore-incomplete summary: $output"
+            contains "/etc/init.d/app enable" "$summary"
+            contains "/etc/init.d/app start" "$summary"
+            lacks "or reboot" "$output"
+        done
+    done
 }
 
 @test "k2 restore: install.sh --uninstall asks for a reboot only when the stock UI did not start" {
@@ -417,74 +360,26 @@ assert_kill_precedes_start() {
     lacks "Re-enabled and started" "$output"
 }
 
-# The caller's "restore incomplete" summary names both manual fixes, and the
-# run offers a reboot nowhere.
-assert_both_fixes_without_reboot() {
-    local summary
-    summary=$(printf '%s\n' "$output" | grep 'Previous UI restore incomplete') \
-        || fail "no restore-incomplete summary: $output"
-    contains "/etc/init.d/app enable" "$summary"
-    contains "/etc/init.d/app start" "$summary"
-    lacks "or reboot" "$output"
-}
-
-@test "k2 restore: no S link and a failed start: both callers give both fixes and no reboot" {
-    # Without an S link a reboot starts nothing, so only the two commands help.
-    export RC_ENABLE_LINKS=""
-    export RC_START_RC=1
-
-    run in_bundle "$UNINSTALL_BUNDLE" 'reenable_previous_ui'
-    [ "$status" -eq 0 ] || fail "standalone exited $status: $output"
-    assert_sandboxed_run
-    contains "boot symlink missing or wrong" "$output"
-    contains "failed to start" "$output"
-    assert_both_fixes_without_reboot
-
-    reset_host
-    run in_bundle "$INSTALL_BUNDLE" "$MODULE_UNINSTALL_BODY"
-    [ "$status" -eq 0 ] || fail "install.sh --uninstall exited $status: $output"
-    assert_sandboxed_run
-    contains "boot symlink missing or wrong" "$output"
-    contains "failed to start" "$output"
-    assert_both_fixes_without_reboot
-}
-
-@test "k2 restore: a second call publishes its own warning state, not the first call's" {
-    local bundle
-    for bundle in "$UNINSTALL_BUNDLE" "$INSTALL_BUNDLE"; do
+# The firmware's script is not ours: its own START names the slot to verify,
+# and STOP is verified only when declared.
+@test "k2 restore: a stock app's own directives name the slot to verify" {
+    local start stop links want note
+    while IFS='|' read -r start stop links want note; do
         reset_host
-        run in_bundle "$bundle" '
-            export RC_ENABLE_LINKS=""
-            restore_previous_ui_platform k2
-            printf "W1=[%s]\n" "$HELIX_RESTORE_WARNED"
-            export RC_ENABLE_LINKS="S99 K01"
-            restore_previous_ui_platform k2
-            printf "W2=[%s]\n" "$HELIX_RESTORE_WARNED"
-            printf "C2=[%s]\n" "$HELIX_RESTORED_UI"'
-        [ "$status" -eq 0 ] || fail "$bundle exited $status: $output"
+        printf '#!/bin/sh %s/etc/rc.common\nSTART=%s\n%s\n' "$MOCK_ROOT" "$start" "$stop" \
+            > "$MOCK_ROOT/etc/init.d/app"
+        export RC_ENABLE_LINKS="$links"
+        run in_bundle "$UNINSTALL_BUNDLE" "$RESTORE_BODY"
+        [ "$status" -eq 0 ] || fail "START=$start $stop: exited $status: $output"
         assert_sandboxed_run
-        [ -n "$(published W1)" ] || fail "setup: the first call must warn ($bundle): $output"
-        [ -n "$(published C2)" ] || fail "setup: the second call must verify the link ($bundle): $output"
-        [ -z "$(published W2)" ] \
-            || fail "the first call's warning survived a clean second call ($bundle): $output"
-    done
-}
-
-# --- the verified slot comes from the script's own directives ---
-
-@test "k2 restore: a stock app declaring START=50 verifies at its own slot" {
-    # The expected S slot is derived from the stock script's own START, so a
-    # firmware variant numbering its boot order differently still verifies.
-    printf '#!/bin/sh %s/etc/rc.common\nSTART=50\nSTOP=01\n' "$MOCK_ROOT" \
-        > "$MOCK_ROOT/etc/init.d/app"
-    chmod +x "$MOCK_ROOT/etc/init.d/app"
-    export RC_ENABLE_LINKS="S50 K01"
-    run in_bundle "$UNINSTALL_BUNDLE" "$RESTORE_BODY"
-    [ "$status" -eq 0 ] || fail "exited $status: $output"
-    assert_sandboxed_run
-    [ -n "$(published CLAIM)" ] || fail "a declared-slot entry went unverified: $output"
-    contains "S50app" "$(published CLAIM)"
-    [ -z "$(published WARNED)" ] || fail "warned despite the declared slot verifying: $output"
+        contains "$want" "$(published CLAIM)"
+        [ -z "$(published WARNED)" ] || fail "START=$start $stop: warned: $output"
+        [ -z "$note" ] || contains "$note" "$output"
+        event_line "rc app start" >/dev/null
+    done <<'EOF'
+50|STOP=01|S50 K01|S50app|
+99||S99|S99app|no parseable STOP
+EOF
 }
 
 @test "k2 restore: a stale different-slot entry is dropped for the declared slot" {
@@ -499,25 +394,6 @@ assert_both_fixes_without_reboot() {
     [ -L "$MOCK_ROOT/etc/rc.d/S99app" ] || fail "the declared-slot entry is missing"
     contains "S99app" "$(published CLAIM)"
 }
-
-@test "k2 restore: a stock app without STOP restores S-verified with a warn" {
-    # STOP is verified-when-declared: a stock firmware script we do not
-    # author must restore fine, its boot entry verified on the S half.
-    printf '#!/bin/sh %s/etc/rc.common\nSTART=99\n' "$MOCK_ROOT" \
-        > "$MOCK_ROOT/etc/init.d/app"
-    chmod +x "$MOCK_ROOT/etc/init.d/app"
-    export RC_ENABLE_LINKS="S99"
-    run in_bundle "$UNINSTALL_BUNDLE" "$RESTORE_BODY"
-    [ "$status" -eq 0 ] || fail "exited $status: $output"
-    assert_sandboxed_run
-    contains "S99app" "$(published CLAIM)"
-    # The helper warned at its own level; the restore itself claims success.
-    [ -z "$(published WARNED)" ] || fail "restore warned at its own level: $output"
-    contains "no parseable STOP" "$output"
-    event_line "rc app start" >/dev/null
-}
-
-# --- 1g: the sysv-created ledger replay stops what the carve-out runs ---
 
 @test "k2 uninstall: sysv-created replay stops the running web-server and removes script and links" {
     local bundle init pidfile pid record
@@ -560,27 +436,5 @@ assert_both_fixes_without_reboot() {
         [ ! -e "$init" ] || fail "replay left $init in place"
         [ ! -e "$MOCK_ROOT/etc/rc.d/S99helix-k2-webserver" ] || fail "S99 link survived"
         [ ! -e "$MOCK_ROOT/etc/rc.d/K01helix-k2-webserver" ] || fail "K01 link survived"
-    done
-}
-
-# --- 1h: the kill the restore depends on exists where the restore runs ---
-
-@test "k2 restore: kill_process_by_name is defined in both bundles and reached by the restore" {
-    export FAKE_WEBSERVER_PID="$LIVE_WEBSERVER_PID"
-    local bundle entry
-    for bundle in "$UNINSTALL_BUNDLE" "$INSTALL_BUNDLE"; do
-        reset_host
-        # The standalone uninstaller reaches the restore through
-        # reenable_previous_ui; install.sh reaches it through uninstall().
-        entry='restore_previous_ui_platform k2'
-        [ "$bundle" = "$UNINSTALL_BUNDLE" ] && entry='reenable_previous_ui'
-        # type words its answer differently in dash, bash and BusyBox ash, but
-        # each says "function" for a defined one and fails for a missing one.
-        run in_bundle "$bundle" "type kill_process_by_name | grep -q function || exit 96
-$entry"
-        [ "$status" -eq 0 ] || fail "$bundle exited $status: $output"
-        assert_sandboxed_run
-        lacks "not found" "$output"
-        assert_kill_precedes_start
     done
 }

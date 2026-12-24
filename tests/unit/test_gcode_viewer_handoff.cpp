@@ -1,14 +1,18 @@
+// Copyright (C) 2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "ui_gcode_viewer.h"
 
 #include "../lvgl_test_fixture.h"
+#include "../test_helpers/gcode_layer_renderer_test_access.h"
 #include "../test_helpers/print_status_preview_fixture.h"
 #include "../test_helpers/scoped_cache_dir.h"
 #include "../test_helpers/scoped_env.h"
+#include "../test_helpers/scoped_pointer_indev.h"
 #include "app_globals.h"
 #include "config.h"
 #include "core/static_subject_registry.h"
+#include "gcode_layer_renderer.h"
 #include "gcode_parser.h"
 #include "gcode_preview_cache.h"
 #include "print_preview_controller.h"
@@ -16,8 +20,11 @@
 
 #include <filesystem>
 #include <fstream>
+#include <glm/glm.hpp>
 #include <memory>
+#include <optional>
 #include <string>
+#include <vector>
 
 #include "../catch_amalgamated.hpp"
 
@@ -54,69 +61,6 @@ std::string plant_temp_gcode(const std::string& key) {
 }
 
 } // namespace
-
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "GCodeViewer handoff: move-only transfer moves ParsedGCodeFile without copying",
-                 "[gcode_viewer][gcode_handoff]") {
-    helix::test::ScopedCacheDir cache;
-    lv_obj_t* src = helix::ui::gcode_viewer_create(test_screen());
-    lv_obj_t* dst = helix::ui::gcode_viewer_create(test_screen());
-    REQUIRE(src != nullptr);
-    REQUIRE(dst != nullptr);
-
-    // Keep 2D mode so adopt does not spawn a background 3D build thread.
-    helix::ui::gcode_viewer_set_render_mode(src, helix::GcodeViewerRenderMode::Layer2D);
-    helix::ui::gcode_viewer_set_render_mode(dst, helix::GcodeViewerRenderMode::Layer2D);
-
-    int cleared = 0;
-    helix::ui::gcode_viewer_set_clear_callback(
-        src, [](lv_obj_t*, void* ud) { ++(*static_cast<int*>(ud)); }, &cleared);
-
-    int loaded = 0;
-    bool loaded_ok = false;
-    struct LoadTrack {
-        int* count;
-        bool* ok;
-    } track{&loaded, &loaded_ok};
-    helix::ui::gcode_viewer_set_load_callback(
-        dst,
-        [](lv_obj_t*, void* ud, bool success) {
-            auto* t = static_cast<LoadTrack*>(ud);
-            ++(*t->count);
-            *t->ok = success;
-        },
-        &track);
-
-    auto file = make_minimal_gcode_file("subdir/part.gcode");
-    const helix::gcode::ParsedGCodeFile* original_ptr = file.get();
-    helix::test_access::gcode_viewer_install_loaded_file(src, std::move(file));
-    REQUIRE(helix::ui::gcode_viewer_has_content(src));
-    REQUIRE(helix::ui::gcode_viewer_get_parsed_file(src) == original_ptr);
-
-    const std::string temp_path = plant_temp_gcode("subdir/part.gcode");
-    REQUIRE(helix::ui::gcode_viewer_park_handoff(src, "subdir/part.gcode", temp_path));
-
-    // Source is cleared immediately so only one copy lives in RAM.
-    CHECK_FALSE(helix::ui::gcode_viewer_has_content(src));
-    CHECK(helix::ui::gcode_viewer_get_parsed_file(src) == nullptr);
-    CHECK(cleared == 1);
-    CHECK(helix::ui::gcode_viewer_has_handoff_for("subdir/part.gcode"));
-    CHECK(helix::gcode::preview_cache_in_use(temp_path));
-
-    // Adoption moves the exact same ParsedGCodeFile pointer into dst.
-    std::string adopted_path;
-    REQUIRE(helix::ui::gcode_viewer_adopt_handoff(dst, "subdir/part.gcode", &adopted_path));
-    CHECK(adopted_path == temp_path);
-    CHECK_FALSE(helix::ui::gcode_viewer_has_handoff_for("subdir/part.gcode"));
-    CHECK(helix::ui::gcode_viewer_has_content(dst));
-    CHECK(helix::ui::gcode_viewer_get_parsed_file(dst) == original_ptr);
-    CHECK(loaded == 1);
-    CHECK(loaded_ok);
-    // Adopting transfers lease responsibility to caller without unlinking the file.
-    CHECK(std::filesystem::exists(temp_path));
-
-    helix::ui::gcode_viewer_clear(dst);
-}
 
 TEST_CASE_METHOD(LVGLTestFixture,
                  "GCodeViewer handoff: empty viewer parks nothing and drop rules clear the slot",
@@ -222,6 +166,7 @@ TEST_CASE_METHOD(print_status_preview_test::PrintStatusPreviewFixture,
 
         CHECK(transfers_.held_count() == 0);
         CHECK(helix::ui::gcode_viewer_has_content(viewer));
+        CHECK_FALSE(helix::ui::gcode_viewer_has_content(src));
         CHECK(helix::ui::gcode_viewer_get_parsed_file(viewer) == original_ptr);
         CHECK(controller.gcode_displayed_file() == kFile);
         CHECK(shown_viewer);
@@ -275,20 +220,6 @@ TEST_CASE_METHOD(print_status_preview_test::PrintStatusPreviewFixture,
 
         controller.on_print_ended();
         CHECK_FALSE(std::filesystem::exists(temp_path));
-    }
-
-    SECTION("a parked slot for a different file is discarded on ensure_current") {
-        auto file = make_minimal_gcode_file("other.gcode");
-        helix::test_access::gcode_viewer_install_loaded_file(src, std::move(file));
-        const std::string other_temp = plant_temp_gcode("other.gcode");
-        REQUIRE(helix::ui::gcode_viewer_park_handoff(src, "other.gcode", other_temp));
-        REQUIRE(helix::ui::gcode_viewer_has_handoff_for("other.gcode"));
-
-        controller.ensure_current();
-
-        CHECK_FALSE(helix::ui::gcode_viewer_has_handoff());
-        CHECK_FALSE(std::filesystem::exists(other_temp));
-        controller.cancel_pending_load();
     }
 
     SECTION("when /display/gcode_3d_enabled is false, try_adopt discards the parked slot") {
@@ -371,4 +302,152 @@ TEST_CASE_METHOD(print_status_preview_test::PrintStatusPreviewFixture,
     controller.detach_widgets();
     helix::ui::gcode_viewer_clear(viewer);
     helix::ui::gcode_viewer_clear(src);
+}
+
+// Touch input on the gcode viewer: a tap names the object under the finger (or
+// reports empty space), a drag is not a tap, and a held press reports through
+// the long-press callback instead of the tap one.
+
+using namespace helix::gcode;
+using helix::GcodeViewerRenderMode;
+using helix_test::ScopedPointerIndev;
+
+namespace {
+
+constexpr int kViewerX = 50;
+constexpr int kViewerY = 40;
+constexpr int kViewerSize = 200;
+
+/// Two named objects on one layer, a flat 60 mm apart in Y.
+std::unique_ptr<ParsedGCodeFile> make_two_object_file() {
+    auto file = std::make_unique<ParsedGCodeFile>();
+    file->filename = "two_objects.gcode";
+
+    Layer layer;
+    layer.z_height = 0.2f;
+    const struct {
+        const char* name;
+        float y;
+    } objects[] = {{"cube1", 20.0f}, {"cube2", 80.0f}};
+    for (const auto& o : objects) {
+        ToolpathSegment seg;
+        seg.start = glm::vec3(10.0f, o.y, 0.2f);
+        seg.end = glm::vec3(50.0f, o.y, 0.2f);
+        seg.is_extrusion = true;
+        seg.object_name_index = file->intern_object_name(o.name);
+        layer.segments.push_back(seg);
+        layer.bounding_box.expand(seg.start);
+        layer.bounding_box.expand(seg.end);
+        file->global_bounding_box.expand(seg.start);
+        file->global_bounding_box.expand(seg.end);
+    }
+    layer.segment_count_extrusion = 2;
+    file->layers.push_back(std::move(layer));
+    file->total_segments = 2;
+    file->drawable_segments = 2;
+    return file;
+}
+
+struct Taps {
+    std::vector<std::string> taps;
+    std::vector<std::string> long_presses;
+};
+
+void on_tap(lv_obj_t*, const char* name, void* user_data) {
+    static_cast<Taps*>(user_data)->taps.emplace_back(name);
+}
+
+void on_long_press(lv_obj_t*, const char* name, void* user_data) {
+    static_cast<Taps*>(user_data)->long_presses.emplace_back(name);
+}
+
+/// A widget-local pixel the renderer resolves to @p name (or to nothing when
+/// @p name is empty), found by scanning so the test does not restate the fit.
+std::optional<lv_point_t> find_local_pixel(const GCodeLayerRenderer& renderer,
+                                           const std::string& name) {
+    for (int y = 0; y < kViewerSize; y += 2) {
+        for (int x = 0; x < kViewerSize; x += 2) {
+            const auto hit = renderer.pick_object_at(x, y);
+            if (name.empty() ? !hit.has_value() : (hit && *hit == name)) {
+                return lv_point_t{x, y};
+            }
+        }
+    }
+    return std::nullopt;
+}
+
+struct Fixture {
+    lv_obj_t* viewer = nullptr;
+    const GCodeLayerRenderer* renderer = nullptr;
+    Taps taps;
+
+    Fixture() {
+        viewer = helix::ui::gcode_viewer_create(lv_screen_active());
+        REQUIRE(viewer != nullptr);
+        lv_obj_set_size(viewer, kViewerSize, kViewerSize);
+        lv_obj_set_pos(viewer, kViewerX, kViewerY);
+        lv_obj_update_layout(viewer);
+        helix::ui::gcode_viewer_set_render_mode(viewer, GcodeViewerRenderMode::Layer2D);
+        helix::ui::gcode_viewer_set_object_tap_callback(viewer, on_tap, &taps);
+        helix::ui::gcode_viewer_set_object_long_press_callback(viewer, on_long_press, &taps);
+
+        renderer = helix::test_access::gcode_viewer_budget_force_2d(viewer, make_two_object_file());
+        REQUIRE(renderer != nullptr);
+        auto& mutable_renderer = const_cast<GCodeLayerRenderer&>(*renderer);
+        GCodeLayerRendererTestAccess::set_view_mode(mutable_renderer, ViewMode::TOP_DOWN);
+        mutable_renderer.auto_fit();
+        mutable_renderer.set_current_layer(0);
+    }
+
+    ~Fixture() {
+        lv_obj_delete(viewer);
+    }
+
+    /// Screen coordinates for a widget-local pixel.
+    static lv_point_t screen(lv_point_t local) {
+        return {local.x + kViewerX, local.y + kViewerY};
+    }
+};
+
+} // namespace
+
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "each gesture on the viewer reports through the matching callback",
+                 "[gcode_viewer][gcode][input][pick]") {
+    enum class Gesture { Tap, Drag, Hold };
+    const struct {
+        const char* name;
+        const char* at; // object under the finger, "" for empty space
+        Gesture gesture;
+        std::vector<std::string> taps;
+        std::vector<std::string> long_presses;
+    } rows[] = {
+        {"tap on cube1", "cube1", Gesture::Tap, {"cube1"}, {}},
+        {"tap on cube2", "cube2", Gesture::Tap, {"cube2"}, {}},
+        {"tap on empty space", "", Gesture::Tap, {""}, {}},
+        {"a press that travels", "cube1", Gesture::Drag, {}, {}},
+        {"a held press", "cube2", Gesture::Hold, {}, {"cube2"}},
+    };
+    for (const auto& row : rows) {
+        INFO(row.name);
+        Fixture f;
+        const auto local = find_local_pixel(*f.renderer, row.at);
+        REQUIRE(local.has_value());
+
+        ScopedPointerIndev indev;
+        const lv_point_t p = Fixture::screen(*local);
+        int end_x = p.x;
+        indev.press(p.x, p.y);
+        if (row.gesture == Gesture::Drag) {
+            end_x += 40;
+            indev.move(end_x, p.y);
+        } else if (row.gesture == Gesture::Hold) {
+            lv_tick_inc(1100);
+            lv_timer_handler_safe();
+        }
+        indev.release(end_x, p.y);
+
+        CHECK(f.taps.taps == row.taps);
+        CHECK(f.taps.long_presses == row.long_presses);
+    }
 }

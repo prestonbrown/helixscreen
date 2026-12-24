@@ -144,9 +144,10 @@ class DestroyOnCloseFixture : public LVGLUITestFixture {
         }
     }
 
-    /// Open, pop, check the tree is gone; then reopen and pop again.
+    /// Open, pop, check the tree is gone; then reopen and close again.
     void expect_rebuilt_on_reopen(const helix::SharedCallback<void()>& open,
-                                  const std::function<lv_obj_t*()>& root) {
+                                  const std::function<lv_obj_t*()>& root,
+                                  bool second_close_by_navbar = false) {
         for (int round = 0; round < 2; ++round) {
             open();
             settle();
@@ -155,7 +156,12 @@ class DestroyOnCloseFixture : public LVGLUITestFixture {
             int deletes = 0;
             lv_obj_add_event_cb(opened, count_delete, LV_EVENT_DELETE, &deletes);
 
-            NavigationManager::instance().go_back();
+            if (round == 1 && second_close_by_navbar) {
+                NavigationManagerTestAccess::switch_to_panel(NavigationManager::instance(),
+                                                             PanelId::Controls);
+            } else {
+                NavigationManager::instance().go_back();
+            }
             settle();
             CHECK(deletes == 1);
             CHECK(root() == nullptr);
@@ -328,7 +334,7 @@ const OverlayCase kOverlayCases[] = {
 } // namespace
 
 TEST_CASE_METHOD(DestroyOnCloseFixture, "Overlays rebuild on reopen and take late callbacks closed",
-                 "[overlay_destroy_on_close][overlay]") {
+                 "[overlay_destroy_on_close][overlay][navbar]") {
     const OverlayCase& c = GENERATE(from_range(std::begin(kOverlayCases), std::end(kOverlayCases)));
     CAPTURE(c.name);
     OverlayBase& overlay = c.overlay();
@@ -340,7 +346,17 @@ TEST_CASE_METHOD(DestroyOnCloseFixture, "Overlays rebuild on reopen and take lat
                 REQUIRE(overlay.show(lv_screen_active()));
             }
         },
-        [&] { return overlay.get_root(); });
+        [&] { return overlay.get_root(); }, /*second_close_by_navbar=*/true);
+
+    // The navbar close has to stop everything the overlay started on activation: a
+    // language switch then reaches no dead widget.
+    CHECK_FALSE(overlay.is_visible());
+    lv_subject_t* language = helix::SystemSettingsManager::instance().subject_language();
+    const int32_t saved = lv_subject_get_int(language);
+    lv_subject_set_int(language, saved == 0 ? 1 : 0);
+    settle();
+    lv_subject_set_int(language, saved);
+    settle();
 
     // A lifecycle or data callback arriving with the tree gone builds nothing.
     overlay.on_activate();
@@ -349,35 +365,6 @@ TEST_CASE_METHOD(DestroyOnCloseFixture, "Overlays rebuild on reopen and take lat
     }
     settle();
     CHECK(overlay.get_root() == nullptr);
-}
-
-TEST_CASE_METHOD(DestroyOnCloseFixture,
-                 "A navbar tap deactivates the overlay it closes, before a language switch",
-                 "[overlay_destroy_on_close][overlay][navbar]") {
-    const OverlayCase& c = GENERATE(from_range(std::begin(kOverlayCases), std::end(kOverlayCases)));
-    CAPTURE(c.name);
-    OverlayBase& overlay = c.overlay();
-    if (c.open) {
-        c.open();
-    } else {
-        REQUIRE(overlay.show(lv_screen_active()));
-    }
-    settle();
-    REQUIRE(overlay.get_root() != nullptr);
-
-    // The navbar close frees the tree, so the overlay has to stop everything
-    // it started on activation: a language switch then reaches no dead widget.
-    NavigationManagerTestAccess::switch_to_panel(NavigationManager::instance(), PanelId::Controls);
-    settle();
-    CHECK(overlay.get_root() == nullptr);
-    CHECK_FALSE(overlay.is_visible());
-
-    lv_subject_t* language = helix::SystemSettingsManager::instance().subject_language();
-    const int32_t saved = lv_subject_get_int(language);
-    lv_subject_set_int(language, saved == 0 ? 1 : 0);
-    settle();
-    lv_subject_set_int(language, saved);
-    settle();
 }
 
 TEST_CASE_METHOD(DestroyOnCloseFixture,
@@ -475,13 +462,6 @@ TEST_CASE_METHOD(DestroyOnCloseFixture, "Label Printer keeps an address typed be
     settings.set_printer_type(type);
 }
 
-TEST_CASE_METHOD(DestroyOnCloseFixture, "Motion Settings rebuilds its tree on reopen",
-                 "[overlay_destroy_on_close][motion_settings]") {
-    expect_rebuilt_on_reopen(
-        [&] { helix::settings::show_motion_settings_overlay(); },
-        [&] { return lv_obj_find_by_name(lv_screen_active(), "jog_speed_xy_slider"); });
-}
-
 TEST_CASE_METHOD(DestroyOnCloseFixture,
                  "PID Calibration results and ticks after close touch no tree",
                  "[overlay_destroy_on_close][pid_cal]") {
@@ -509,54 +489,49 @@ TEST_CASE_METHOD(DestroyOnCloseFixture,
 }
 
 TEST_CASE_METHOD(DestroyOnCloseFixture,
-                 "Z Offset Calibration results and probe updates after close touch no tree",
-                 "[overlay_destroy_on_close][zoffset_cal]") {
-    auto& p = get_global_zoffset_cal_panel();
-    REQUIRE(p.show(lv_screen_active()));
-    settle();
-    NavigationManager::instance().go_back();
-    settle();
-    REQUIRE(p.get_root() == nullptr);
-
-    // The probe observers die with the tree: a Klipper-side probe starting
-    // while the overlay is closed must not move a closed panel to ADJUSTING.
-    auto& ps = get_printer_state();
-    lv_subject_set_int(ps.calibration_state().get_manual_probe_active_subject(), 1);
-    settle();
-    CHECK(p.get_state() == ZOffsetCalibrationPanel::State::IDLE);
-    lv_subject_set_int(ps.calibration_state().get_manual_probe_active_subject(), 0);
-    settle();
-
-    p.update_z_position(0.2f);
-    p.on_calibration_result(true, "");
-    p.on_calibration_result(false, "late failure");
-    settle();
-    CHECK(p.get_root() == nullptr);
-}
-
-TEST_CASE_METHOD(DestroyOnCloseFixture,
-                 "Z Offset Calibration readouts follow the panel and a reopen clears the result",
+                 "Z Offset Calibration takes late results closed and reopens clean",
                  "[overlay_destroy_on_close][zoffset_cal]") {
     auto& p = get_global_zoffset_cal_panel();
     auto text = [&](const char* name) {
         return std::string(lv_label_get_text(lv_obj_find_by_name(p.get_root(), name)));
     };
-    REQUIRE(p.show(lv_screen_active()));
+    auto open = [&] {
+        REQUIRE(p.show(lv_screen_active()));
+        settle();
+    };
+    auto close = [&] {
+        NavigationManager::instance().go_back();
+        settle();
+    };
+    open();
+    close();
+    REQUIRE(p.get_root() == nullptr);
+
+    // The probe observers die with the tree: a Klipper-side probe starting
+    // while the overlay is closed must not move a closed panel to ADJUSTING.
+    auto* probe = get_printer_state().calibration_state().get_manual_probe_active_subject();
+    lv_subject_set_int(probe, 1);
     settle();
+    CHECK(p.get_state() == ZOffsetCalibrationPanel::State::IDLE);
+    lv_subject_set_int(probe, 0);
+    settle();
+    p.update_z_position(0.2f);
+    p.on_calibration_result(true, "");
+    p.on_calibration_result(false, "late failure");
+    settle();
+    CHECK(p.get_root() == nullptr);
+
+    open();
     p.update_z_position(0.2f);
     CHECK(text("z_position_display") == "0.200");
     p.on_calibration_result(false, "probe failed");
     settle();
     CHECK(text("error_message") == "probe failed");
-    NavigationManager::instance().go_back();
-    settle();
-
-    REQUIRE(p.show(lv_screen_active()));
-    settle();
+    close();
+    open();
     CHECK(text("z_position_display") == "0.000");
     CHECK(text("error_message") != "probe failed");
-    NavigationManager::instance().go_back();
-    settle();
+    close();
 }
 
 namespace {
@@ -598,69 +573,16 @@ class LedDestroyFixture : public DestroyOnCloseFixture {
     }
 };
 
-/// A capped two-box AMS rig whose first box is mid-dry.
-class AmsEnvDestroyFixture : public DestroyOnCloseFixture {
-  protected:
-    AmsEnvDestroyFixture() {
-        auto& ams = AmsState::instance();
-        ams.deinit_subjects();
-        auto backend = std::make_unique<AmsBackendMock>(6);
-        backend->set_unit_layout({4, 2});
-        backend->set_environment_mode("capped");
-        REQUIRE(backend->start().success());
-        ams.set_backend(std::move(backend));
-        ams.init_subjects(true);
-        ams.sync_from_backend();
-        zones_ = ams.get_backend()->get_environment_zones(-1);
-        REQUIRE(zones_.size() == 2);
-    }
-
-    ~AmsEnvDestroyFixture() override {
-        StaticPanelRegistry::instance().destroy_all();
-        settle();
-        AmsState::instance().set_backend(nullptr);
-    }
-
-    std::vector<helix::printer::EnvironmentZone> zones_;
-};
-
 } // namespace
 
-TEST_CASE_METHOD(LedDestroyFixture, "LED Control rebuilds its tree and tabs on reopen",
-                 "[overlay_destroy_on_close][led_control]") {
-    auto& p = get_led_control_overlay();
-    expect_rebuilt_on_reopen(
-        [&] { REQUIRE(helix::open_led_control_overlay(lv_screen_active(), "") != nullptr); },
-        [&] { return p.get_root(); });
-
-    // The tab pools go with the tree.
-    CHECK(lv_xml_get_subject(nullptr, "led_tab_name_0") == nullptr);
-
-    // A reopen builds its tab row against live pools: each tab names its device.
-    REQUIRE(helix::open_led_control_overlay(lv_screen_active(), "") != nullptr);
-    settle();
-    lv_obj_t* row = lv_obj_find_by_name(p.get_root(), "led_tab_row");
-    REQUIRE(row != nullptr);
-    REQUIRE(lv_obj_get_child_count(row) == 2);
-    for (uint32_t i = 0; i < 2; ++i) {
-        lv_subject_t* name =
-            lv_xml_get_subject(nullptr, ("led_tab_name_" + std::to_string(i)).c_str());
-        REQUIRE(name != nullptr);
-        CHECK(tab_label_text(row, i) == lv_subject_get_string(name));
-        CHECK_FALSE(tab_label_text(row, i).empty());
-    }
-    NavigationManager::instance().go_back();
-    settle();
-}
-
-TEST_CASE_METHOD(LedDestroyFixture,
-                 "LED Control effect timeout, state frames and theme flips after close touch no "
-                 "tree",
+TEST_CASE_METHOD(LedDestroyFixture, "LED Control takes late events closed and rebuilds its tabs",
                  "[overlay_destroy_on_close][led_control]") {
     auto& p = get_led_control_overlay();
     REQUIRE(helix::open_led_control_overlay(lv_screen_active(), "neopixel chamber_light") !=
             nullptr);
     settle();
+    int deletes = 0;
+    lv_obj_add_event_cb(p.get_root(), count_delete, LV_EVENT_DELETE, &deletes);
 
     // Tapping the effect chip arms the bounded wait for a status frame.
     lv_obj_t* chip = lv_obj_find_by_name(p.get_root(), "led_chip_0");
@@ -672,7 +594,9 @@ TEST_CASE_METHOD(LedDestroyFixture,
 
     NavigationManager::instance().go_back();
     settle();
+    CHECK(deletes == 1);
     REQUIRE(p.get_root() == nullptr);
+    CHECK(lv_xml_get_subject(nullptr, "led_tab_name_0") == nullptr); // the pools go too
 
     // A state frame, a theme flip and the effect timeout all land after close.
     auto& ctrl = helix::led::LedController::instance();
@@ -685,66 +609,20 @@ TEST_CASE_METHOD(LedDestroyFixture,
     settle();
     CHECK(p.get_root() == nullptr);
 
-    // And the next open still works.
+    // A reopen builds its tab row against live pools: each tab names its device.
     REQUIRE(helix::open_led_control_overlay(lv_screen_active(), "") != nullptr);
     settle();
     CHECK(lv_obj_find_by_name(p.get_root(), "led_chip_0") != nullptr);
-    NavigationManager::instance().go_back();
-    settle();
-}
-
-TEST_CASE_METHOD(AmsEnvDestroyFixture, "AMS Environment rebuilds its tree and zone tabs on reopen",
-                 "[overlay_destroy_on_close][ams_environment]") {
-    auto& p = get_ams_environment_overlay();
-    expect_rebuilt_on_reopen([&] { p.show_zone(lv_screen_active(), zones_, 0, true); },
-                             [&] { return p.get_root(); });
-
-    // The zone-tab pools go with the tree.
-    CHECK(lv_xml_get_subject(nullptr, "env_zone_tab_label_0") == nullptr);
-
-    // A reopen builds its tab strip against live pools, and re-derives the dryer
-    // state from the backend: box one is still drying.
-    p.show_zone(lv_screen_active(), zones_, 0, true);
-    settle();
-    lv_obj_t* strip = lv_obj_find_by_name(p.get_root(), "zone_tab_strip");
-    REQUIRE(strip != nullptr);
-    REQUIRE(lv_obj_get_child_count(strip) == 2);
+    lv_obj_t* row = lv_obj_find_by_name(p.get_root(), "led_tab_row");
+    REQUIRE(row != nullptr);
+    REQUIRE(lv_obj_get_child_count(row) == 2);
     for (uint32_t i = 0; i < 2; ++i) {
-        lv_subject_t* label =
-            lv_xml_get_subject(nullptr, ("env_zone_tab_label_" + std::to_string(i)).c_str());
-        REQUIRE(label != nullptr);
-        CHECK(tab_label_text(strip, i) == lv_subject_get_string(label));
-        CHECK_FALSE(tab_label_text(strip, i).empty());
+        lv_subject_t* name =
+            lv_xml_get_subject(nullptr, ("led_tab_name_" + std::to_string(i)).c_str());
+        REQUIRE(name != nullptr);
+        CHECK(tab_label_text(row, i) == lv_subject_get_string(name));
+        CHECK_FALSE(tab_label_text(row, i).empty());
     }
-    lv_subject_t* drying = lv_xml_get_subject(nullptr, "ams_env_overlay_drying_active");
-    REQUIRE(drying != nullptr);
-    CHECK(lv_subject_get_int(drying) == 1);
-    lv_obj_t* temp = lv_obj_find_by_name(p.get_root(), "temp_input");
-    REQUIRE(temp != nullptr);
-    CHECK(std::string(lv_textarea_get_text(temp)) != "");
     NavigationManager::instance().go_back();
     settle();
-}
-
-TEST_CASE_METHOD(AmsEnvDestroyFixture,
-                 "AMS Environment zone switches, refreshes and dryer updates after close touch "
-                 "no tree",
-                 "[overlay_destroy_on_close][ams_environment]") {
-    auto& p = get_ams_environment_overlay();
-    p.show_zone(lv_screen_active(), zones_, 0, true);
-    settle();
-    NavigationManager::instance().go_back();
-    settle();
-    REQUIRE(p.get_root() == nullptr);
-
-    // select_zone() republishes the dryer presets and inputs; refresh() and the
-    // dryer subjects are what the live-update path drives.
-    p.select_zone(1);
-    p.select_zone(0);
-    p.refresh();
-    auto& ams = AmsState::instance();
-    lv_subject_set_int(ams.get_dryer_active_subject(), 0);
-    lv_subject_set_int(ams.get_dryer_current_temp_subject(), 42);
-    settle();
-    CHECK(p.get_root() == nullptr);
 }

@@ -25,7 +25,7 @@ using BoardBacklightFn = void (*)(uint8_t percent);
  * setting) can light the panel past what the supply carries.
  *
  * Header-only and IDF-free, so the desktop suite runs it against the real
- * controller (tests/unit/test_esp32_ledc_backlight.cpp).
+ * controller (tests/unit/test_esp32_backlight.cpp).
  */
 class LedcBacklight : public BacklightBackend {
   public:

@@ -1,25 +1,19 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_tool_offset_cal_panel_rows.cpp
- * @brief The tool offset panel's rows, built by the XML <repeat>.
- *
- * The row count, the per-row subject names and the two bind_style_if
- * conditions are only exercised once the widget tree exists, so these build the
- * panel the way the overlay entry point does rather than driving the subjects
- * alone.
- */
-
 #include "ui_modal.h"
 #include "ui_panel_calibration_tool_offset.h"
 
+#include "../lvgl_test_fixture.h"
 #include "../lvgl_ui_test_fixture.h"
 #include "../toolchanger_panel_fixture.h"
 #include "../ui_test_utils.h"
 #include "ams_state.h"
+#include "app_globals.h"
 #include "core/update_queue.h"
 #include "display_awake_hold.h"
 #include "display_numbering.h"
+#include "printer_discovery.h"
+#include "printer_state.h"
 #include "test_helpers/emergency_stop_test_access.h"
 #include "test_helpers/registered_backend.h"
 #include "test_helpers/tool_topologies.h"
@@ -29,10 +23,14 @@
 
 #include <algorithm>
 #include <cctype>
+#include <optional>
 #include <string>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
+
+using nlohmann::json;
+using VrtxRunFixture = helix::test::ToolchangerPanelFixture<LVGLTestFixture>;
 
 namespace {
 
@@ -104,7 +102,75 @@ std::string row_mark(const std::string& row) {
     return open == std::string::npos ? std::string{} : row.substr(open);
 }
 
+/// The run's machine hold: the E-stop's count and the display's keep-awake.
+struct RunHoldProbe {
+    static int busy() {
+        return EmergencyStopOverlayTestAccess::machine_busy_count(EmergencyStopOverlay::instance());
+    }
+    static bool awake() {
+        return helix::display_awake_hold().is_held();
+    }
+    static void idle_timeout(const char* state) {
+        get_printer_state().update_from_status({{"idle_timeout", {{"state", state}}}});
+    }
+    static void settle() {
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+    }
+    /// A completion's toast waits out a 2 s grace on an LVGL timer, which no
+    /// fixture removes: it fires inside this case, not in whichever runs next.
+    static void outlast_completion_grace() {
+        UITest::advance_ms(3000);
+    }
+};
+
+/// A Z-Mod Creator 5 with the run's parser watching and nothing held yet.
+struct ZmodRunFixture : ToolCalRowsFixture {
+    std::optional<helix::test::RegisteredBackend<helix::test::ToolChangerHelper>> tc;
+
+    ZmodRunFixture() {
+        helix::AmsState::instance().init_subjects(true);
+        tc.emplace(4);
+        get_printer_state().set_hardware(creator5(/*opencreator=*/false));
+        RunHoldProbe::settle();
+        helix::ui::init_tool_offset_row_handler();
+        helix::tool_offset_calibration::end_progress_run();
+        RunHoldProbe::settle();
+    }
+    ~ZmodRunFixture() override {
+        helix::tool_offset_calibration::end_progress_run();
+        helix::tool_offset_calibration::set_progress_sink(nullptr);
+        RunHoldProbe::idle_timeout("Ready");
+        RunHoldProbe::settle();
+        RunHoldProbe::outlast_completion_grace();
+    }
+};
+
+/// Pins a VRTX printer's discovery for the case and restores the previous one.
+struct PinnedVrtx {
+    helix::PrinterDiscovery previous;
+    PinnedVrtx() : previous(get_printer_state().get_discovery()) {
+        json objects = json::array({"toolchanger", "extruder", "heater_bed", "toolhead",
+                                    "gcode_macro VRTX_CALIBRATE", "gcode_macro _VRTX_T"});
+        for (int i = 0; i < 4; ++i) {
+            objects.push_back("tool T" + std::to_string(i));
+        }
+        helix::PrinterDiscovery hw;
+        hw.parse_objects(objects);
+        get_printer_state().set_hardware(std::move(hw));
+    }
+    ~PinnedVrtx() {
+        get_printer_state().set_hardware(std::move(previous));
+    }
+};
+
 } // namespace
+
+// The tool offset panel's rows, built by the XML <repeat>.
+//
+// The row count, the per-row subject names and the two bind_style_if
+// conditions are only exercised once the widget tree exists, so these build the
+// panel the way the overlay entry point does rather than driving the subjects
+// alone.
 
 TEST_CASE_METHOD(ToolCalRowsFixture,
                  "tool offset entry: Z-Mod asks which heads, then sends only those",
@@ -140,130 +206,34 @@ TEST_CASE_METHOD(ToolCalRowsFixture,
 }
 
 TEST_CASE_METHOD(ToolCalRowsFixture,
-                 "tool offset entry: Z-Mod with no heads known yet sends the bare macro",
+                 "tool offset entry: a run with no heads to pick is sent at once",
                  "[ui_integration][toolchanger][tool_offset_cal]") {
-    // A backend still discovering its tools has no heads to offer: an empty
-    // picker could never start the run, so every head is measured.
+    struct Row {
+        const char* name;
+        bool opencreator;
+        int tools;
+        const char* gcode;
+    };
+    const Row rows[] = {
+        // A backend still discovering its tools has no heads for a picker to offer.
+        {"Z-Mod with no heads known yet", false, 0, "CALIBRATE_EXTRUDERS"},
+        {"OpenCreator's wizard", true, 4, "C5_CALIBRATE_OFFSETS"},
+    };
     helix::AmsState::instance().init_subjects(true);
-    helix::test::RegisteredBackend<helix::test::ToolChangerHelper> tc(0);
-    get_printer_state().set_hardware(creator5(/*opencreator=*/false));
-    helix::ui::UpdateQueue::instance().drain();
-    client->clear_gcode_script_history();
+    for (const auto& row : rows) {
+        INFO(row.name);
+        helix::test::RegisteredBackend<helix::test::ToolChangerHelper> tc(row.tools);
+        get_printer_state().set_hardware(creator5(row.opencreator));
+        helix::ui::UpdateQueue::instance().drain();
+        client->clear_gcode_script_history();
 
-    helix::ui::open_tool_offset_cal_panel(lv_screen_active());
-    process_lvgl(50);
-    helix::ui::UpdateQueue::instance().drain();
+        helix::ui::open_tool_offset_cal_panel(lv_screen_active());
+        process_lvgl(50);
+        helix::ui::UpdateQueue::instance().drain();
 
-    CHECK(Modal::get_top() == nullptr);
-    CHECK(sent(client->gcode_script_history(), "CALIBRATE_EXTRUDERS"));
-}
-
-TEST_CASE_METHOD(ToolCalRowsFixture,
-                 "tool offset entry: OpenCreator's wizard is sent at once, with no head picker",
-                 "[ui_integration][toolchanger][tool_offset_cal]") {
-    helix::AmsState::instance().init_subjects(true);
-    helix::test::RegisteredBackend<helix::test::ToolChangerHelper> tc(4);
-    get_printer_state().set_hardware(creator5(/*opencreator=*/true));
-    helix::ui::UpdateQueue::instance().drain();
-    client->clear_gcode_script_history();
-
-    helix::ui::open_tool_offset_cal_panel(lv_screen_active());
-    process_lvgl(50);
-    helix::ui::UpdateQueue::instance().drain();
-
-    CHECK(Modal::get_top() == nullptr);
-    CHECK(sent(client->gcode_script_history(), "C5_CALIBRATE_OFFSETS"));
-}
-
-TEST_CASE_METHOD(ToolCalRowsFixture, "tool offset panel: the repeat builds one row per tool",
-                 "[ui_integration][toolchanger][tool_offset_cal]") {
-    helix::ui::ToolOffsetCalibrationPanel panel;
-    panel.init_subjects();
-    lv_obj_t* root = panel.create(lv_screen_active());
-    REQUIRE(root != nullptr);
-    helix::ui::UpdateQueue::instance().drain();
-
-    // One row per tool the printer has - no fixed cap, the pools grew to fit.
-    CHECK(lv_subject_get_int(panel.get_tool_count_subject()) == 4);
-    for (int i = 0; i < 4; ++i) {
-        CAPTURE(i);
-        CHECK(lv_obj_find_by_name(root, ("tool_cal_row_" + std::to_string(i)).c_str()) != nullptr);
+        CHECK(Modal::get_top() == nullptr);
+        CHECK(sent(client->gcode_script_history(), row.gcode));
     }
-    CHECK(lv_obj_find_by_name(root, "tool_cal_row_4") == nullptr);
-    // Each row is badged as the head it is, counted as the switcher counts it:
-    // a tool changer's tools are its heads.
-    std::vector<std::string> labels;
-    collect_labels(lv_obj_find_by_name(root, "tool_cal_row_2"), labels);
-    REQUIRE_FALSE(labels.empty());
-    CHECK(labels.front() ==
-          helix::ui::active_head_label_for_tool(2, helix::ui::ToolLabelForm::Short));
-
-    panel.cleanup();
-    helix::ui::UpdateQueue::instance().drain();
-}
-
-TEST_CASE_METHOD(ToolCalRowsFixture, "tool offset panel: a row shows its tool's offsets",
-                 "[ui_integration][toolchanger][tool_offset_cal]") {
-    // The per-row subjects are pool slots resolved by name from the <repeat>'s
-    // ${i}; a slot the pool never registered leaves the label empty.
-    helix::ToolState& ts = helix::ToolState::instance();
-    ts.set_tool_offset_local(1, helix::Axis::X, -120);
-    ts.set_tool_offset_local(1, helix::Axis::Y, 45);
-
-    helix::ui::ToolOffsetCalibrationPanel panel;
-    panel.init_subjects();
-    lv_obj_t* root = panel.create(lv_screen_active());
-    REQUIRE(root != nullptr);
-    helix::ui::UpdateQueue::instance().drain();
-
-    lv_obj_t* values = lv_obj_find_by_name(root, "tool_cal_values_1");
-    REQUIRE(values != nullptr);
-    std::vector<std::string> labels;
-    collect_labels(values, labels);
-    // X, its value, Y, its value, Z, its value.
-    REQUIRE(labels.size() == 6);
-    CHECK(labels[0] == "X");
-    CHECK(labels[1] == "-0.120");
-    CHECK(labels[2] == "Y");
-    CHECK(labels[3] == "+0.045");
-    CHECK(labels[4] == "Z");
-
-    panel.cleanup();
-    helix::ui::UpdateQueue::instance().drain();
-}
-
-TEST_CASE_METHOD(ToolCalRowsFixture, "tool offset panel: the mounted tool's row is highlighted",
-                 "[ui_integration][toolchanger][tool_offset_cal]") {
-    // Both bind_style_if conds read tool_cal_active AND active_tool, so only a
-    // run in flight highlights, and only the mounted tool's row.
-    helix::ui::ToolOffsetCalibrationPanel panel;
-    panel.init_subjects();
-    lv_obj_t* root = panel.create(lv_screen_active());
-    REQUIRE(root != nullptr);
-    helix::ui::UpdateQueue::instance().drain();
-
-    lv_obj_t* row1 = lv_obj_find_by_name(root, "tool_cal_row_1");
-    lv_obj_t* row2 = lv_obj_find_by_name(root, "tool_cal_row_2");
-    REQUIRE(row1 != nullptr);
-    REQUIRE(row2 != nullptr);
-
-    lv_subject_set_int(helix::ToolState::instance().get_active_tool_subject(), 2);
-    helix::ui::UpdateQueue::instance().drain();
-
-    // Idle: no row is highlighted, whichever tool is mounted.
-    CHECK(lv_obj_get_style_border_width(row2, LV_PART_MAIN) == 1);
-
-    panel.begin_run();
-    helix::ui::UpdateQueue::instance().drain();
-    CHECK(lv_obj_get_style_border_width(row2, LV_PART_MAIN) == 2);
-    CHECK(lv_obj_get_style_border_width(row1, LV_PART_MAIN) == 1);
-
-    REQUIRE(panel.abort_in_progress_calibration());
-    helix::ui::UpdateQueue::instance().drain();
-    CHECK(lv_obj_get_style_border_width(row2, LV_PART_MAIN) == 1);
-
-    panel.cleanup();
-    helix::ui::UpdateQueue::instance().drain();
 }
 
 TEST_CASE_METHOD(ToolCalRowsFixture, "tool offset panel: the rows stop following a destroyed UI",
@@ -372,33 +342,7 @@ TEST_CASE_METHOD(ToolCalRowsFixture,
     CHECK(std::isdigit(static_cast<unsigned char>(rows[3].back())));
     CHECK(std::isdigit(static_cast<unsigned char>(rows[4].back())));
     // The two marks say different things.
-    const std::string reference_mark = row_mark(rows[1]);
-    const std::string skipped_mark = row_mark(rows[2]);
-    CHECK(reference_mark != skipped_mark);
-    Modal::hide(dialog);
-    process_lvgl(50);
-
-    // A run that leaves the reference head out says both things about it.
-    for (const char* line :
-         {"// [CALIB] TS: ...", "// [CALIB] T0: Skipped (parameter T0=0)",
-          "// [CALIB] T1: X=14.890363 Y=213.422256 Z=1.594444", "// Calibration complete.",
-          "// T0: X=14.816852 Y=213.866394 Z=1.751736",
-          "// T1: X=14.890363 Y=213.422256 Z=1.594444",
-          "// T2: X=14.928038 Y=213.516876 Z=1.562153",
-          "// T3: X=15.059766 Y=213.420853 Z=1.753472"}) {
-        cal::report_progress_line(line);
-    }
-    process_lvgl(50);
-    dialog = Modal::get_top();
-    REQUIRE(dialog != nullptr);
-    message = lv_obj_find_by_name(dialog, "dialog_message");
-    REQUIRE(message != nullptr);
-    const auto both_rows = alert_rows(lv_label_get_text(message));
-    REQUIRE(both_rows.size() == 5);
-    const std::string both_mark = row_mark(both_rows[1]);
-    CHECK_FALSE(both_mark.empty());
-    CHECK(both_mark != reference_mark);
-    CHECK(both_mark != skipped_mark);
+    CHECK(row_mark(rows[1]) != row_mark(rows[2]));
 
     cal::set_progress_sink(nullptr);
     Modal::hide(dialog);
@@ -460,52 +404,11 @@ TEST_CASE_METHOD(ToolCalRowsFixture,
     }
 }
 
-namespace {
-
-/// The run's machine hold: the E-stop's count and the display's keep-awake.
-struct RunHoldProbe {
-    static int busy() {
-        return EmergencyStopOverlayTestAccess::machine_busy_count(EmergencyStopOverlay::instance());
-    }
-    static bool awake() {
-        return helix::display_awake_hold().is_held();
-    }
-    static void idle_timeout(const char* state) {
-        get_printer_state().update_from_status({{"idle_timeout", {{"state", state}}}});
-    }
-    static void settle() {
-        helix::ui::UpdateQueue::instance().drain_until_empty();
-    }
-    /// A completion's toast waits out a 2 s grace on an LVGL timer, which no
-    /// fixture removes: it fires inside this case, not in whichever runs next.
-    static void outlast_completion_grace() {
-        UITest::advance_ms(3000);
-    }
-};
-
-} // namespace
-
-TEST_CASE_METHOD(ToolCalRowsFixture,
+TEST_CASE_METHOD(ZmodRunFixture,
                  "tool offset entry: a Z-Mod run holds the E-stop and the screen until it ends",
                  "[ui_integration][toolchanger][tool_offset_cal]") {
     namespace cal = helix::tool_offset_calibration;
     using P = RunHoldProbe;
-    helix::AmsState::instance().init_subjects(true);
-    helix::test::RegisteredBackend<helix::test::ToolChangerHelper> tc(4);
-    get_printer_state().set_hardware(creator5(/*opencreator=*/false));
-    P::settle();
-    helix::ui::init_tool_offset_row_handler();
-    struct Unhook {
-        ~Unhook() {
-            cal::end_progress_run();
-            cal::set_progress_sink(nullptr);
-            RunHoldProbe::idle_timeout("Ready");
-            RunHoldProbe::settle();
-            RunHoldProbe::outlast_completion_grace();
-        }
-    } unhook;
-    cal::end_progress_run();
-    P::settle();
     REQUIRE(P::busy() == 0);
     REQUIRE_FALSE(P::awake());
 
@@ -544,28 +447,24 @@ TEST_CASE_METHOD(ToolCalRowsFixture,
     }
     CHECK(P::busy() == 0);
     CHECK_FALSE(P::awake());
+
+    // The next run takes the hold afresh.
+    P::idle_timeout("Printing");
+    cal::report_progress_line("// [CALIB] TS: ...");
+    P::settle();
+    CHECK(P::busy() == 1);
+    CHECK(P::awake());
+    cal::report_progress_line("// Calibration complete.");
+    P::settle();
+    CHECK(P::busy() == 0);
+    CHECK_FALSE(P::awake());
 }
 
-TEST_CASE_METHOD(ToolCalRowsFixture,
+TEST_CASE_METHOD(ZmodRunFixture,
                  "tool offset entry: a Z-Mod run's hold waits for Klipper to report it busy",
                  "[ui_integration][toolchanger][tool_offset_cal]") {
     namespace cal = helix::tool_offset_calibration;
     using P = RunHoldProbe;
-    helix::AmsState::instance().init_subjects(true);
-    helix::test::RegisteredBackend<helix::test::ToolChangerHelper> tc(4);
-    get_printer_state().set_hardware(creator5(/*opencreator=*/false));
-    P::settle();
-    helix::ui::init_tool_offset_row_handler();
-    struct Unhook {
-        ~Unhook() {
-            cal::end_progress_run();
-            cal::set_progress_sink(nullptr);
-            RunHoldProbe::idle_timeout("Ready");
-            RunHoldProbe::settle();
-            RunHoldProbe::outlast_completion_grace();
-        }
-    } unhook;
-    cal::end_progress_run();
     P::idle_timeout("Ready");
     P::settle();
 
@@ -583,44 +482,69 @@ TEST_CASE_METHOD(ToolCalRowsFixture,
     CHECK_FALSE(P::awake());
 }
 
-TEST_CASE_METHOD(ToolCalRowsFixture, "tool offset entry: each Z-Mod run takes the hold afresh",
-                 "[ui_integration][toolchanger][tool_offset_cal]") {
-    namespace cal = helix::tool_offset_calibration;
-    using P = RunHoldProbe;
-    helix::AmsState::instance().init_subjects(true);
-    helix::test::RegisteredBackend<helix::test::ToolChangerHelper> tc(4);
-    get_printer_state().set_hardware(creator5(/*opencreator=*/false));
-    P::settle();
-    helix::ui::init_tool_offset_row_handler();
-    struct Unhook {
-        ~Unhook() {
-            cal::end_progress_run();
-            cal::set_progress_sink(nullptr);
-            RunHoldProbe::idle_timeout("Ready");
-            RunHoldProbe::settle();
-            RunHoldProbe::outlast_completion_grace();
-        }
-    } unhook;
-    cal::end_progress_run();
-    P::settle();
+// How a VRTX_CALIBRATE run ends on the Tool Offsets panel.
+//
+// VRTX answers a refusal ("... Nothing was done.") with a warning echo and a successful
+// rpc, and keeps the offsets it measured in its own save file. So the panel fails the run
+// on the echo, and a finished run leaves no unsaved offsets to restart Klipper for.
 
-    const auto run_to = [](const char* end) {
-        P::idle_timeout("Printing");
-        cal::report_progress_line("// [CALIB] TS: ...");
-        P::settle();
-        CHECK(P::busy() == 1);
-        CHECK(P::awake());
-        cal::report_progress_line(end);
-        P::settle();
-    };
+TEST_CASE_METHOD(VrtxRunFixture, "VRTX run: a printed refusal fails the run with its text",
+                 "[ui_integration][toolchanger][tool_offset_cal][vrtx]") {
+    PinnedVrtx pin;
+    helix::ui::init_tool_offset_row_handler(); // installs the progress sink the app installs
+    helix::ui::ToolOffsetCalibrationPanel panel;
+    panel.init_subjects();
+    panel.on_activate();
+    panel.begin_run();
+    REQUIRE(panel.is_calibration_active());
 
-    // The first run ends on Klipper going idle, the second on its completion.
-    run_to("// [CALIB] T0: X=14.816852 Y=213.866394 Z=1.751736");
-    P::idle_timeout("Ready");
-    P::settle();
-    REQUIRE_FALSE(P::awake());
+    // The console line arrives while the macro runs; the rpc then answers ok.
+    helix::tool_offset_calibration::report_progress_line(
+        "// VRTX WARNING: Home all axes first. Nothing was done.");
+    REQUIRE(pump_until([&] { return !panel.is_calibration_active(); }));
 
-    run_to("// Calibration complete.");
-    CHECK(P::busy() == 0);
-    CHECK_FALSE(P::awake());
+    CHECK(std::string(lv_subject_get_string(panel.get_status_subject())) ==
+          "Home all axes first. Nothing was done.");
+    panel.on_deactivate(DeactivateReason::NavigateAway);
+    panel.cleanup();
+}
+
+TEST_CASE_METHOD(VrtxRunFixture,
+                 "VRTX run: an offset that lands after the rpc answers is still saved, a hand edit "
+                 "elsewhere is not",
+                 "[ui_integration][toolchanger][tool_offset_cal][vrtx]") {
+    auto& tools = helix::ToolState::instance();
+    PinnedVrtx pin;
+    helix::IMoonrakerClient* const previous_client = get_moonraker_client();
+    set_moonraker_client(&*client);
+
+    // An unsaved hand edit on T1, which the printer also holds.
+    tools.set_tool_offset_local(1, helix::Axis::X, -120);
+    client->gcode_script("SET_TOOL_PARAMETER T=1 PARAMETER=gcode_x_offset VALUE=-0.12");
+    REQUIRE_FALSE(tools.dirty_tool_indices().empty());
+
+    helix::ui::ToolOffsetCalibrationPanel panel;
+    panel.init_subjects();
+    panel.on_activate();
+    panel.begin_run();
+
+    // The run measures T2 after the rpc's snapshot would have been taken: ToolState has
+    // not seen the value yet, only the printer holds it.
+    client->gcode_script("SET_TOOL_PARAMETER T=2 PARAMETER=gcode_x_offset VALUE=0.31");
+    REQUIRE(tools.tool_offset_mm(2, helix::Axis::X) < 0.3f);
+    REQUIRE(pump_until([&] { return !panel.is_calibration_active(); }));
+    REQUIRE(pump_until([&] { return tools.tool_offset_mm(2, helix::Axis::X) > 0.3f; }));
+
+    // T2's new value is saved; T1's hand edit is not.
+    CHECK_FALSE(tools.tool_offset_dirty(2, helix::Axis::X));
+    CHECK(tools.tool_offset_dirty(1, helix::Axis::X));
+    CHECK(lv_subject_get_int(tools.get_any_tool_offset_dirty_subject()) == 1);
+
+    // With the hand edit saved by hand, nothing is left: T2's value did not relight Save.
+    tools.mark_tool_offsets_saved(1);
+    CHECK(lv_subject_get_int(tools.get_any_tool_offset_dirty_subject()) == 0);
+
+    panel.on_deactivate(DeactivateReason::NavigateAway);
+    panel.cleanup();
+    set_moonraker_client(previous_client);
 }

@@ -93,6 +93,7 @@ src/application/detect_printer_cmd.cpp  # not in the v1 Core+AMS cut
 src/application/discovery_steps.cpp  # desktop tail: update checker, telemetry, wizard prompts, timelapse; the firmware runs discovery_steps_core.cpp
 src/application/display_manager.cpp  # display backends and init(); the firmware compiles display_manager_sleep.cpp and adopts its board display in display_esp.cpp
 src/application/sleep_input_wait.cpp  # parks fd-backed Linux input timers while asleep; the K-Touch reads touch from a queue, not an fd
+src/application/frame_pacing.cpp  # redraws faster while touched on DRM boards; the firmware keeps its own fixed refresh
 src/application/refresh_period_hold.cpp  # not in the v1 Core+AMS cut
 src/application/rotation_probe.cpp  # not in the v1 Core+AMS cut
 src/application/process_guards.cpp  # not in the v1 Core+AMS cut
@@ -138,7 +139,6 @@ src/calibration/belt_gating.cpp  # not in the v1 Core+AMS cut
 src/calibration/belt_listen_session.cpp  # not in the v1 Core+AMS cut
 src/calibration/belt_pluck_run.cpp  # not in the v1 Core+AMS cut
 src/calibration/belt_settle.cpp  # not in the v1 Core+AMS cut
-src/calibration/belt_live_data.cpp  # not in the v1 Core+AMS cut
 src/calibration/belt_stream_client.cpp  # not in the v1 Core+AMS cut
 src/calibration/belt_tension_calibrator.cpp  # not in the v1 Core+AMS cut
 src/calibration/belt_tension_types.cpp  # not in the v1 Core+AMS cut
@@ -395,6 +395,7 @@ src/ui/wizard/ui_wizard_calibration.cpp  # opens the guided run, whose steps dri
 src/ui/wizard/ui_wizard_language_chooser.cpp  # not in the v1 Core+AMS cut
 src/ui/wizard/ui_wizard_led_select.cpp  # not in the v1 Core+AMS cut
 src/ui/wizard/ui_wizard_printer_identify.cpp  # not in the v1 Core+AMS cut
+src/ui/wizard/ui_wizard_region_units.cpp  # not in the v1 Core+AMS cut
 src/ui/wizard/ui_wizard_screen_power.cpp  # not in the v1 Core+AMS cut
 src/ui/wizard/ui_wizard_preferences.cpp  # not in the v1 Core+AMS cut
 src/ui/wizard/ui_wizard_summary.cpp  # not in the v1 Core+AMS cut
@@ -453,6 +454,9 @@ src/update/firmware_update.cpp  # firmware updates run on the printer's host; th
 src/update/firmware_update_runner.cpp  # firmware updates run on the printer's host; the K-Touch has no flasher to drive
 src/update/update_manager_status.cpp  # read only by update_checker and the Firmware Update page, both off the firmware
 src/ui/settings/ui_settings_firmware_update.cpp  # firmware updates run on the printer's host; the K-Touch has no flasher to drive
+src/settings/maker_settings.cpp  # settings of the printer the app runs on; the K-Touch runs on none
+src/platform/u1_stock_screen.cpp  # settings of the printer the app runs on; the K-Touch runs on none
+src/ui/settings/ui_maker_settings_section.cpp  # settings of the printer the app runs on; the K-Touch runs on none
 src/update/firmware_update_check.cpp  # firmware updates run on the printer's host; the K-Touch has no flasher to drive
 src/ui/panel_widgets/clock_face_view.cpp  # hosts the screensaver painters, which the firmware builds none of
 src/ui/panel_widgets/clock_face_picker.cpp  # picks among the screensaver painters, which the firmware builds none of

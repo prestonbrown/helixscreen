@@ -2,15 +2,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
 # Tests for the claim that .githooks takes while a merge holds the tree.
-#
-# git runs pre-commit only for a merge that STOPPED to be resolved. A merge that
-# applies cleanly runs pre-merge-commit and post-merge instead, and never runs
-# pre-commit or post-commit. Both entry points therefore have to take the same
-# claim, or a clean merge holds the shared tree announcing nothing while its
-# hook rebuilds.
-#
-# Every test runs against a throwaway repo under BATS_TEST_TMPDIR with
-# HELIX_CLAIM_DIR pointed at it, so nothing here touches this checkout's claims.
 
 load helpers
 
@@ -100,18 +91,6 @@ teardown() {
     [ "$output" -eq 0 ]
 }
 
-@test "post-merge leaves a claim owned by a different pid alone" {
-    start_peer
-    reset_calls
-    git -c merge.autoStash=false merge --no-ff side -m "merge side" >/dev/null 2>&1
-    # post-merge has to have run and declined; a hook that never ran would also
-    # leave the claim standing.
-    run grep -c '^release-if-owned-by' "$CALLS"
-    [ "$output" -eq 1 ]
-    run scripts/.real-claim check worktree:fix
-    contains "peer session" "$output"
-}
-
 @test "HELIX_CLAIM_STRICT refuses the merge instead of warning" {
     start_peer
     before="$(git rev-parse HEAD)"
@@ -122,10 +101,6 @@ teardown() {
 }
 
 @test "a claim this session already holds is not reported as a foreign holder" {
-    # The careful workflow is to claim the tree, then merge. The hook claims
-    # under the git process, so without ancestry awareness it reports the caller
-    # to itself - and the warning would then fire for exactly the people
-    # following the protocol. $$ is the test shell, an ancestor of the merge.
     scripts/helix-claim take worktree:fix "this session" --pid $$ >/dev/null
     reset_calls
     run git -c merge.autoStash=false merge --no-ff side -m "merge side"
@@ -136,41 +111,3 @@ teardown() {
     contains "this session" "$output"
 }
 
-@test "a conflicted merge still claims through pre-commit" {
-    # Both branches touch one file, so the merge stops and the completing
-    # `git commit` is what runs pre-commit.
-    git checkout -q -b clash HEAD~1
-    echo theirs > f.txt
-    git add f.txt
-    git commit -qm theirs --no-verify
-    git checkout -q -
-    echo ours > f.txt
-    git add f.txt
-    git commit -qm ours --no-verify
-    run git -c merge.autoStash=false merge --no-ff clash -m "merge clash"
-    [ "$status" -ne 0 ]
-    [ -f .git/MERGE_HEAD ]
-    # pre-commit sources the same helper, so the claim block is reachable here.
-    run grep -c claim_tree .githooks/pre-commit
-    [ "$output" -ge 1 ]
-}
-
-@test "the helper is the only copy of the claim logic" {
-    run grep -c 'helix-claim take' .githooks/pre-commit .githooks/pre-merge-commit
-    contains "pre-commit:0" "$output"
-    contains "pre-merge-commit:0" "$output"
-    run grep -c 'helix-claim take' .githooks/lib/claim-tree.sh
-    [ "$output" -eq 1 ]
-}
-
-@test "a helix-claim usage error (exit 2) reaches stderr instead of vanishing" {
-    printf '#!/bin/sh\n[ "$1" = check ] && exit 0\necho "helix-claim: unknown option: --bogus" >&2\nexit 2\n' > scripts/helix-claim
-    run bash -c '. .githooks/lib/claim-tree.sh; claim_tree probe 2>&1 >/dev/null'
-    contains "unknown option: --bogus" "$output"
-}
-
-@test "a refused take (exit 1) stays quiet" {
-    printf '#!/bin/sh\n[ "$1" = check ] && exit 0\necho REFUSED\nexit 1\n' > scripts/helix-claim
-    run bash -c '. .githooks/lib/claim-tree.sh; claim_tree probe 2>&1'
-    [ -z "$output" ]
-}

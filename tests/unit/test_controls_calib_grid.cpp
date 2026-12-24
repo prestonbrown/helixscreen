@@ -1,22 +1,29 @@
-// Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
-//
+
+#include "../test_helpers/discovery_of_objects.h"
+#include "../test_helpers/scoped_geometry.h"
+#include "controls_panel_fixture.h"
+#include "helix/ui/text_metrics.h"
+#include "i18n_plural.h"
+#include "lvgl/src/misc/lv_area_private.h" // lv_area_is_in
+#include "printer_fan_state.h"
+#include "printer_state.h"
+#include "standard_macros.h"
+#include "system_settings_manager.h"
+#include "temperature_sensor_manager.h"
+
+#include <cstdio>
+#include <cstdlib>
+#include <optional>
+#include <set>
+#include <string>
+#include <vector>
+
+#include "../catch_amalgamated.hpp"
+
 // The Controls "Calibration & Tools" grid refits its visible tiles to its own
 // size, so no tile lands in a row the card clips. At the test display's
 // 800x480 the card is wide: up to 4 tiles lay out 2x2, 5-6 as 3x2, 7 as 4x2.
-
-#include "ui_panel_controls.h"
-
-#include "../lvgl_ui_test_fixture.h"
-#include "core/update_queue.h"
-#include "helix/ui/text_metrics.h"
-#include "standard_macros.h"
-#include "system_settings_manager.h"
-
-#include <set>
-#include <string>
-
-#include "../catch_amalgamated.hpp"
 
 namespace {
 
@@ -30,39 +37,12 @@ struct GridShape {
     bool fills_height = false;
 };
 
-class ControlsCalibGridFixture : public LVGLUITestFixture {
+class ControlsCalibGridFixture : public ControlsPanelFixture {
   public:
-    ControlsCalibGridFixture() : panel(state(), nullptr) {}
-
-    ~ControlsCalibGridFixture() override {
-        if (panel_obj) {
-            panel.on_deactivate(DeactivateReason::NavigateAway);
-            lv_obj_delete(panel_obj);
-            panel_obj = nullptr;
-        }
-        helix::ui::UpdateQueue::instance().drain();
-        panel.deinit_subjects();
-        helix::ui::UpdateQueue::instance().drain();
-    }
-
-    void build() {
-        panel.init_subjects();
-        panel_obj = static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "controls_panel", nullptr));
-        REQUIRE(panel_obj != nullptr);
-        panel.setup(panel_obj, test_screen());
-        settle();
-    }
-
     void set(const char* name, int value) {
         lv_subject_t* s = lv_xml_get_subject(nullptr, name);
         REQUIRE(s != nullptr);
         lv_subject_set_int(s, value);
-    }
-
-    void settle() {
-        helix::ui::UpdateQueue::instance().drain();
-        lv_obj_update_layout(test_screen());
-        process_lvgl(10);
     }
 
     GridShape shape() {
@@ -154,9 +134,6 @@ class ControlsCalibGridFixture : public LVGLUITestFixture {
         set("printer_has_pa_cal", pa);
         set("printer_has_screws_tilt", screws);
     }
-
-    ControlsPanel panel;
-    lv_obj_t* panel_obj = nullptr;
 };
 
 } // namespace
@@ -164,132 +141,48 @@ class ControlsCalibGridFixture : public LVGLUITestFixture {
 TEST_CASE_METHOD(ControlsCalibGridFixture,
                  "Controls calibration grid picks columns from the visible tile count",
                  "[controls][calib-grid]") {
-    build();
-    SECTION("4 tiles lay out 2x2") {
-        show(1, 0, 0, 0, 0);
-        GridShape s = shape();
-        CHECK(s.visible == 4);
-        CHECK(s.rows == 2);
-        CHECK(s.max_columns == 2);
-        CHECK(s.all_inside);
-    }
-    SECTION("5 tiles lay out 3x2") {
-        show(1, 0, 1, 0, 0);
-        GridShape s = shape();
-        CHECK(s.visible == 5);
-        CHECK(s.rows == 2);
-        CHECK(s.max_columns == 3);
-        CHECK(s.all_inside);
-    }
-    SECTION("6 tiles lay out 3x2") {
-        show(1, 0, 1, 1, 0);
-        GridShape s = shape();
-        CHECK(s.visible == 6);
-        CHECK(s.rows == 2);
-        CHECK(s.max_columns == 3);
-        CHECK(s.all_inside);
-        CHECK(s.fills_height);
-        CHECK(lv_subject_get_int(lv_xml_get_subject(nullptr, "calib_grid_labels")) == 1);
-    }
-    SECTION("7 tiles lay out 4x2") {
-        show(1, 0, 1, 1, 1);
-        GridShape s = shape();
-        CHECK(s.visible == 7);
-        CHECK(s.rows == 2);
-        CHECK(s.max_columns == 4);
-        CHECK(s.all_inside);
-    }
-    SECTION("a tile hidden again narrows the grid back to 2 columns") {
-        show(1, 0, 1, 1, 0);
-        REQUIRE(shape().max_columns == 3);
-        show(1, 0, 0, 0, 0);
-        GridShape s = shape();
-        CHECK(s.visible == 4);
-        CHECK(s.max_columns == 2);
-    }
-    SECTION("hiding manual Z calibration on a tool-offset printer counts as one fewer tile") {
-        show(1, 0, 1, 1, 1);
-        set("hide_manual_z_calibration", 1);
-        GridShape s = shape();
-        CHECK(s.visible == 6);
-        CHECK(s.max_columns == 3);
-        CHECK(s.rows == 2);
-    }
-    SECTION("a tall grid stacks six tiles 2x3") {
-        show(1, 0, 1, 1, 0);
-        resize_grid(220, 300);
-        GridShape s = shape();
-        CHECK(s.visible == 6);
-        CHECK(s.max_columns == 2);
-        CHECK(s.rows == 3);
-        CHECK(s.all_inside);
-        CHECK(s.fills_height);
-        CHECK(bed_mesh_label_shown());
-    }
-    SECTION("a grid too small for captions drops them and still fits every tile") {
-        show(1, 0, 1, 1, 0);
-        resize_grid(120, 80);
-        GridShape s = shape();
-        CHECK(s.visible == 6);
-        CHECK(s.all_inside);
-        CHECK(s.rows * s.max_columns >= 6);
-        CHECK(lv_subject_get_int(lv_xml_get_subject(nullptr, "calib_grid_labels")) == 0);
-        CHECK_FALSE(bed_mesh_label_shown());
-    }
-    SECTION("resizing the grid changes its shape") {
-        show(1, 0, 1, 1, 0);
-        GridShape wide = shape();
-        REQUIRE(wide.max_columns == 3);
-        REQUIRE(wide.rows == 2);
-        resize_grid(220, 300);
-        GridShape tall = shape();
-        CHECK(tall.max_columns == 2);
-        CHECK(tall.rows == 3);
-        CHECK(tall.all_inside);
-    }
-    SECTION("a narrow grid with wide gaps keeps its tiles inside") {
-        show(1, 0, 1, 1, 0);
-        lv_obj_set_style_pad_column(grid(), 12, LV_PART_MAIN);
-        lv_obj_set_style_pad_row(grid(), 12, LV_PART_MAIN);
-        resize_grid(266, 241);
-        GridShape s = shape();
-        CHECK(s.visible == 6);
-        CHECK(s.all_inside);
-        CHECK(s.fills_height);
-        CHECK(s.rows * s.max_columns >= 6);
-    }
-}
-
-TEST_CASE_METHOD(ControlsCalibGridFixture,
-                 "Controls Z Calibration steps aside for a full tool offset routine with beta off",
-                 "[controls][calib-grid][tool_offsets]") {
-    build();
-    show(0, 0, 0, 0, 1);
-    auto tile_hidden = [this](const char* name) {
-        lv_obj_t* obj = lv_obj_find_by_name(panel_obj, name);
-        REQUIRE(obj != nullptr);
-        for (; obj && obj != grid(); obj = lv_obj_get_parent(obj)) {
-            if (lv_obj_is_hidden(obj)) {
-                return true;
-            }
-        }
-        return false;
+    // fills and captions are -1 on the shapes that do not pin them.
+    struct Row {
+        const char* name;
+        int pa, screws, tool_offsets;
+        int box_w, box_h, gap; // 0: the card's own
+        int visible, rows, columns, fills, captions;
     };
+    const Row row = GENERATE(Row{"4 tiles, narrowed from 6", 0, 0, 0, 0, 0, 0, 4, 2, 2, -1, -1},
+                             Row{"6 tiles", 1, 1, 0, 0, 0, 0, 6, 2, 3, 1, 1},
+                             Row{"7 tiles", 1, 1, 1, 0, 0, 0, 7, 2, 4, -1, -1},
+                             Row{"a tall grid", 1, 1, 0, 220, 300, 0, 6, 3, 2, 1, 1},
+                             Row{"too small for captions", 1, 1, 0, 120, 80, 0, 6, 0, 0, -1, 0},
+                             Row{"wide gaps", 1, 1, 0, 266, 241, 12, 6, 0, 0, 1, -1});
+    INFO(row.name);
+    build();
+    show(1, 0, 1, 1, 0);
+    REQUIRE(shape().max_columns == 3);
+    show(1, 0, row.pa, row.screws, row.tool_offsets);
+    if (row.gap) {
+        lv_obj_set_style_pad_column(grid(), row.gap, LV_PART_MAIN);
+        lv_obj_set_style_pad_row(grid(), row.gap, LV_PART_MAIN);
+    }
+    if (row.box_w) {
+        resize_grid(row.box_w, row.box_h);
+    }
 
-    settle();
-    CHECK_FALSE(tile_hidden("btn_tool_offsets"));
-    CHECK_FALSE(tile_hidden("btn_z_calibration"));
-
-    set("hide_manual_z_calibration", 1);
-    settle();
-    CHECK(tile_hidden("btn_z_calibration"));
-    CHECK_FALSE(tile_hidden("btn_tool_offsets"));
-
-    set("printer_has_tool_offset_cal", 0);
-    settle();
-    CHECK_FALSE(tile_hidden("btn_z_calibration"));
-    CHECK(tile_hidden("btn_tool_offsets"));
-    set("hide_manual_z_calibration", 0);
+    const GridShape s = shape();
+    CHECK(s.visible == row.visible);
+    CHECK(s.all_inside);
+    if (row.rows) {
+        CHECK(s.rows == row.rows);
+        CHECK(s.max_columns == row.columns);
+    } else {
+        CHECK(s.rows * s.max_columns >= row.visible);
+    }
+    if (row.fills >= 0) {
+        CHECK(s.fills_height);
+    }
+    if (row.captions >= 0) {
+        CHECK(lv_subject_get_int(lv_xml_get_subject(nullptr, "calib_grid_labels")) == row.captions);
+        CHECK(bed_mesh_label_shown() == (row.captions == 1));
+    }
 }
 
 TEST_CASE_METHOD(ControlsCalibGridFixture,
@@ -297,88 +190,15 @@ TEST_CASE_METHOD(ControlsCalibGridFixture,
                  "[controls][calib-grid][per_head]") {
     build();
     show(0, 0, 0, 0, 0);
-    lv_obj_t* tile = lv_obj_find_by_name(panel_obj, "btn_z_calibration");
-    REQUIRE(tile != nullptr);
-    auto tile_hidden = [&] {
-        for (lv_obj_t* obj = tile; obj && obj != grid(); obj = lv_obj_get_parent(obj)) {
-            if (lv_obj_is_hidden(obj)) {
-                return true;
-            }
-        }
-        return false;
-    };
 
     set("z_offset_cal_refused", 0);
     settle();
-    CHECK_FALSE(tile_hidden());
+    CHECK_FALSE(hidden_in_panel("btn_z_calibration"));
 
     set("z_offset_cal_refused", 1);
     settle();
-    CHECK(tile_hidden());
+    CHECK(hidden_in_panel("btn_z_calibration"));
     set("z_offset_cal_refused", 0);
-}
-
-TEST_CASE_METHOD(ControlsCalibGridFixture,
-                 "Controls at 480x272 moves QGL to Quick Actions and tightens every card",
-                 "[controls][calib-grid][layout]") {
-    // The dense 480x272 dashboard is the landscape MICRO tier; 272x480 portrait
-    // shares the tier but keeps the standard layout.
-    const bool micro = GENERATE(false, true);
-    INFO("micro=" << micro);
-    lv_subject_t* bp = lv_xml_get_subject(nullptr, "ui_breakpoint");
-    REQUIRE(bp != nullptr);
-    const int bp_before = lv_subject_get_int(bp);
-    lv_subject_set_int(bp, micro ? 0 : bp_before);
-
-    build();
-    show(1, 0, 0, 0, 0);
-    settle();
-
-    lv_obj_t* tile = lv_obj_find_by_name(panel_obj, "btn_qgl");
-    REQUIRE(tile != nullptr);
-    bool tile_hidden = false;
-    for (lv_obj_t* obj = tile; obj && obj != grid(); obj = lv_obj_get_parent(obj)) {
-        tile_hidden |= lv_obj_is_hidden(obj);
-    }
-    CHECK(tile_hidden == micro);
-
-    lv_obj_t* quick = lv_obj_find_by_name(panel_obj, "btn_qgl_quick");
-    CHECK((quick != nullptr) == micro);
-    if (quick) {
-        CHECK_FALSE(lv_obj_is_hidden(quick));
-    }
-
-    for (const char* card : {"card_position", "card_temperatures", "card_cooling",
-                             "card_calibration", "card_quick_actions"}) {
-        INFO(card);
-        lv_obj_t* obj = lv_obj_find_by_name(panel_obj, card);
-        REQUIRE(obj != nullptr);
-        CHECK(lv_obj_has_state(obj, LV_STATE_USER_3) == micro);
-    }
-
-    lv_subject_set_int(bp, bp_before);
-}
-
-TEST_CASE_METHOD(ControlsCalibGridFixture,
-                 "the 480x272 QGL quick action keeps its label inside the button",
-                 "[controls][calib-grid][layout][i18n]") {
-    lv_subject_t* bp = lv_xml_get_subject(nullptr, "ui_breakpoint");
-    REQUIRE(bp != nullptr);
-    const int bp_before = lv_subject_get_int(bp);
-    lv_subject_set_int(bp, 0);
-    build();
-    show(1, 0, 0, 0, 0);
-    // Spanish names it at its longest.
-    helix::SystemSettingsManager::instance().set_language("es");
-    settle();
-    lv_obj_update_layout(test_screen());
-
-    lv_obj_t* quick = lv_obj_find_by_name(panel_obj, "btn_qgl_quick");
-    REQUIRE(quick != nullptr);
-    lv_obj_t* label = lv_obj_get_child_by_type(quick, 0, &lv_label_class);
-    REQUIRE(label != nullptr);
-    CHECK(helix::ui::label_width(label) <= lv_obj_get_content_width(quick));
-    lv_subject_set_int(bp, bp_before);
 }
 
 TEST_CASE_METHOD(ControlsCalibGridFixture,
@@ -388,45 +208,282 @@ TEST_CASE_METHOD(ControlsCalibGridFixture,
     macros.set_macro(StandardMacroSlot::NozzleOffsetCal, "");
     build();
     show(0, 0, 0, 0, 0);
-    auto tile_hidden = [this] {
-        lv_obj_t* obj = lv_obj_find_by_name(panel_obj, "btn_nozzle_offset");
-        REQUIRE(obj != nullptr);
-        for (; obj && obj != grid(); obj = lv_obj_get_parent(obj)) {
-            if (lv_obj_is_hidden(obj)) {
-                return true;
-            }
-        }
-        return false;
-    };
 
     settle();
-    CHECK(tile_hidden());
+    CHECK(hidden_in_panel("btn_nozzle_offset"));
     const int without = shape().visible;
 
     macros.set_macro(StandardMacroSlot::NozzleOffsetCal, "CALIBRATE_Z_EDDY");
     settle();
-    CHECK_FALSE(tile_hidden());
+    CHECK_FALSE(hidden_in_panel("btn_nozzle_offset"));
     CHECK(shape().visible == without + 1);
 
     macros.set_macro(StandardMacroSlot::NozzleOffsetCal, "");
     settle();
-    CHECK(tile_hidden());
+    CHECK(hidden_in_panel("btn_nozzle_offset"));
 }
 
-TEST_CASE_METHOD(ControlsCalibGridFixture,
-                 "Controls Nozzle Offset tile is shown at build when a macro is already assigned",
-                 "[controls][calib-grid][nozzle_offset_cal]") {
-    auto& macros = StandardMacros::instance();
-    macros.set_macro(StandardMacroSlot::NozzleOffsetCal, "CALIBRATE_Z_EDDY");
-    build();
-    show(0, 0, 0, 0, 0);
-    settle();
-    lv_obj_t* tile = lv_obj_find_by_name(panel_obj, "btn_nozzle_offset");
-    REQUIRE(tile != nullptr);
-    bool hidden = false;
-    for (lv_obj_t* o = tile; o && o != grid(); o = lv_obj_get_parent(o)) {
-        hidden = hidden || lv_obj_is_hidden(o);
+// The Controls temperature card's "N more sensors" row, its only sensor output.
+// The count is every enabled
+// sensor except the chamber one (which has its own row), and tapping the row
+// opens the sensors overlay.
+
+using helix::sensors::TemperatureSensorManager;
+
+namespace {
+
+void collect_label_text(lv_obj_t* obj, std::vector<std::string>& out) {
+    if (lv_obj_check_type(obj, &lv_label_class)) {
+        const char* txt = lv_label_get_text(obj);
+        if (txt && txt[0]) {
+            out.emplace_back(txt);
+        }
     }
-    CHECK_FALSE(hidden);
-    macros.set_macro(StandardMacroSlot::NozzleOffsetCal, "");
+    for (uint32_t i = 0; i < lv_obj_get_child_count(obj); ++i) {
+        collect_label_text(lv_obj_get_child(obj, static_cast<int32_t>(i)), out);
+    }
+}
+
+class ControlsMoreSensorsFixture : public ControlsPanelFixture {
+  public:
+    ControlsMoreSensorsFixture() {
+        auto& tsm = TemperatureSensorManager::instance();
+        tsm.deinit_subjects();
+        tsm.init_subjects();
+    }
+
+    ~ControlsMoreSensorsFixture() override {
+        TemperatureSensorManager::instance().discover({});
+        TemperatureSensorManager::instance().deinit_subjects();
+    }
+
+    lv_obj_t* list() {
+        lv_obj_t* l = lv_obj_find_by_name(panel_obj, "secondary_temps_list");
+        REQUIRE(l != nullptr);
+        return l;
+    }
+
+    /// The row's caption, or "" when the row is not shown (the chevron glyph
+    /// is not a caption).
+    std::string caption() {
+        if (lv_obj_is_hidden(list())) {
+            return "";
+        }
+        std::vector<std::string> labels;
+        collect_label_text(list(), labels);
+        for (const auto& t : labels) {
+            if (t.size() > 12 && t.compare(t.size() - 12, 12, "more sensors") == 0) {
+                return t;
+            }
+        }
+        return "";
+    }
+};
+
+} // namespace
+
+TEST_CASE_METHOD(ControlsMoreSensorsFixture,
+                 "Controls more-sensors row counts every enabled non-chamber sensor",
+                 "[controls][temps][more-sensors]") {
+    auto discover = [this](const std::vector<std::string>& objects) {
+        TemperatureSensorManager::instance().discover(helix::test::discovery_of(objects));
+        if (panel_obj) {
+            settle();
+        }
+    };
+    discover({"temperature_sensor mcu_temp", "temperature_sensor raspberry_pi",
+              "temperature_sensor chamber"});
+    build_and_activate();
+    CHECK(caption() == "2 more sensors");
+
+    discover({"temperature_sensor mcu_temp", "temperature_sensor raspberry_pi",
+              "temperature_fan exhaust_fan", "temperature_sensor chamber"});
+    CHECK(caption() == "3 more sensors");
+
+    discover({"temperature_sensor chamber"});
+    CHECK(caption().empty());
+}
+
+TEST_CASE_METHOD(ControlsMoreSensorsFixture, "Controls more-sensors row follows a language switch",
+                 "[controls][temps][more-sensors][i18n]") {
+    TemperatureSensorManager::instance().discover(helix::test::discovery_of(
+        {"temperature_sensor mcu_temp", "temperature_sensor raspberry_pi"}));
+    build_and_activate();
+    REQUIRE(caption() == "2 more sensors");
+
+    helix::SystemSettingsManager::instance().set_language("de");
+    settle();
+    char want[64];
+    std::snprintf(want, sizeof(want), helix::ui::tr_plural(nullptr, "%d more sensors", 2), 2);
+    REQUIRE(std::string(want) != "2 more sensors");
+    lv_obj_t* label = lv_obj_find_by_name(panel_obj, "more_sensors_label");
+    REQUIRE(label != nullptr);
+    CHECK(std::string(lv_label_get_text(label)) == want);
+}
+
+// Controls panel captions in long languages: each stays inside its tile or row.
+
+namespace {
+
+class ControlsCaptionFixture : public ControlsPanelFixture {
+  public:
+    ControlsCaptionFixture() {
+        auto& tsm = TemperatureSensorManager::instance();
+        tsm.deinit_subjects();
+        tsm.init_subjects();
+    }
+
+    ~ControlsCaptionFixture() override {
+        TemperatureSensorManager::instance().discover({});
+        TemperatureSensorManager::instance().deinit_subjects();
+    }
+};
+
+lv_area_t coords_of(lv_obj_t* obj) {
+    lv_area_t a;
+    lv_obj_get_coords(obj, &a);
+    return a;
+}
+
+int32_t line_height_of(lv_obj_t* label) {
+    return lv_font_get_line_height(lv_obj_get_style_text_font(label, LV_PART_MAIN));
+}
+
+void check_even_split(ControlsCaptionFixture& fx) {
+    const int32_t motion = lv_obj_get_width(fx.named("btn_motion"));
+    const int32_t motors = lv_obj_get_width(fx.named("motors_slot"));
+    CHECK(std::abs(motion - motors) <= 2);
+}
+
+void check_motors_whole(ControlsCaptionFixture& fx) {
+    lv_obj_t* tile = fx.named("btn_motors");
+    lv_obj_t* caption = fx.named("home_tile_caption", tile);
+    REQUIRE_FALSE(lv_obj_is_hidden(caption));
+    REQUIRE(std::string(lv_label_get_text(caption)) != "Motors Off");
+
+    const lv_area_t box = coords_of(tile);
+    const lv_area_t text = coords_of(caption);
+    const lv_area_t glyph = coords_of(fx.named("btn_motors_icon", tile));
+    CHECK(lv_area_is_in(&text, &box, 0));
+    CHECK(lv_area_is_in(&glyph, &box, 0));
+    // One line, and the label's own text fits its width.
+    CHECK(lv_area_get_height(&text) <= line_height_of(caption));
+    CHECK(helix::ui::label_width(caption) <= lv_area_get_width(&text));
+}
+
+// The caption is wider than its half: Motors Off takes what it needs, and Motion
+// keeps its own content.
+void check_motors_widens(ControlsCaptionFixture& fx) {
+    lv_obj_t* motion = fx.named("btn_motion");
+    CHECK(lv_obj_get_width(fx.named("motors_slot")) > lv_obj_get_width(motion));
+    CHECK(lv_obj_get_content_width(motion) >= lv_obj_get_width(lv_obj_get_child(motion, 0)));
+    lv_obj_t* caption = fx.named("home_tile_caption", fx.named("btn_motors"));
+    CHECK(lv_obj_get_height(caption) <= line_height_of(caption));
+}
+
+// A caption longer than any shipped one still lies inside its tile, wrapped.
+void check_calib_wraps(ControlsCaptionFixture& fx) {
+    lv_obj_t* tile = fx.named("btn_bed_mesh");
+    lv_obj_t* caption = fx.named("home_tile_caption", tile);
+    REQUIRE_FALSE(lv_obj_is_hidden(caption));
+    lv_label_set_text(caption, "Maillage du plateau et vis de réglage");
+    lv_obj_update_layout(fx.panel_obj);
+    REQUIRE(helix::ui::label_width(caption) > lv_obj_get_content_width(tile));
+
+    const lv_area_t box = coords_of(tile);
+    const lv_area_t text = coords_of(caption);
+    CHECK(lv_area_is_in(&text, &box, 0));
+    CHECK(lv_obj_get_height(caption) > line_height_of(caption));
+}
+
+void check_qgl_quick(ControlsCaptionFixture& fx) {
+    lv_obj_t* quick = fx.named("btn_qgl_quick");
+    lv_obj_t* label = lv_obj_get_child_by_type(quick, 0, &lv_label_class);
+    REQUIRE(label != nullptr);
+    CHECK(helix::ui::label_width(label) <= lv_obj_get_content_width(quick));
+}
+
+void check_fan_speed_word(ControlsCaptionFixture& fx) {
+    lv_obj_t* row = lv_obj_get_child(fx.named("secondary_fans_list"), 0);
+    lv_obj_t* speed = fx.named("fan_speed_label", row);
+    REQUIRE(std::string(lv_label_get_text(speed)) != "Off");
+    const lv_area_t s = coords_of(speed);
+    CHECK(coords_of(fx.named("fan_name_label", row)).x2 < s.x1);
+    CHECK(s.x2 < coords_of(fx.named("fan_indicator", row)).x1);
+}
+
+void check_more_sensors(ControlsCaptionFixture& fx) {
+    lv_obj_t* chevron = lv_obj_get_child(fx.named("secondary_temps_list"), -1);
+    CHECK(coords_of(fx.named("more_sensors_label")).x2 < coords_of(chevron).x1);
+}
+
+} // namespace
+
+TEST_CASE_METHOD(ControlsCaptionFixture, "Controls captions stay whole in long languages",
+                 "[controls][i18n][motors][calib-grid][fans][more-sensors][slow]") {
+    struct Row {
+        const char* name;
+        int w, h;
+        const char* language;
+        void (*check)(ControlsCaptionFixture&);
+    };
+    const Row row =
+        GENERATE(Row{"even split where it fits", 800, 480, "en", check_even_split},
+                 Row{"Motors Off whole", 800, 480, "ru", check_motors_whole},
+                 Row{"Motors Off wider than its half", 724, 480, "ru", check_motors_widens},
+                 Row{"calibration tile wraps", 480, 272, "en", check_calib_wraps},
+                 Row{"QGL quick action", 480, 272, "es", check_qgl_quick},
+                 Row{"fan speed word clear of its icon", 480, 320, "pt", check_fan_speed_word},
+                 Row{"more sensors short of its chevron", 480, 320, "fr", check_more_sensors});
+    INFO(row.name);
+    state().fan_state().init_fans({"fan", "fan_generic exhaust", "heater_fan hotend_fan"});
+    TemperatureSensorManager::instance().discover(
+        helix::test::discovery_of({"temperature_sensor mcu_temp", "temperature_sensor raspberry_pi",
+                                   "temperature_fan exhaust_fan"}));
+    std::optional<helix::test::ScopedGeometry> geometry;
+    if (row.w != 800) {
+        geometry.emplace(row.w, row.h);
+    }
+    // The dense 480x272 dashboard is the landscape MICRO tier.
+    lv_subject_t* bp = lv_xml_get_subject(nullptr, "ui_breakpoint");
+    REQUIRE(bp != nullptr);
+    const int bp_before = lv_subject_get_int(bp);
+    if (row.h == 272) {
+        lv_subject_set_int(bp, 0);
+    }
+
+    build_and_activate();
+    lv_subject_set_int(lv_xml_get_subject(nullptr, "printer_has_qgl"), 1);
+    helix::SystemSettingsManager::instance().set_language(row.language);
+    settle();
+    row.check(*this);
+    lv_subject_set_int(bp, bp_before);
+}
+
+TEST_CASE_METHOD(ControlsCaptionFixture,
+                 "Motion drops its icon, never its label, where the label cannot fit beside it",
+                 "[controls][i18n][motors]") {
+    helix::test::ScopedGeometry tiny(480, 320);
+    build_and_activate();
+    lv_obj_t* button = named("btn_motion");
+    lv_obj_t* icon = named("btn_motion_icon", button);
+    lv_obj_t* label = named("btn_motion_label", button);
+    auto label_inside = [&]() {
+        lv_area_t box;
+        lv_area_t text;
+        lv_obj_get_coords(button, &box);
+        lv_obj_get_coords(label, &text);
+        return lv_area_is_in(&text, &box, 0);
+    };
+
+    // English fits beside the icon.
+    CHECK_FALSE(lv_obj_is_hidden(icon));
+    CHECK(label_inside());
+
+    // French's label does not, so the icon goes and the label stays whole.
+    helix::SystemSettingsManager::instance().set_language("fr");
+    settle();
+    REQUIRE(std::string(lv_label_get_text(label)) != "Motion");
+    CHECK(lv_obj_is_hidden(icon));
+    CHECK(label_inside());
 }

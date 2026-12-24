@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # helix-verify build rules
 #
-# helix-verify checks a channel manifest's minisign signature for install.sh on printers that
+# helix-verify checks a channel manifest's signatures for install.sh on printers that
 # have no minisign (docs/devel/RELEASE_SIGNING.md § "install.sh"). It is the app's own verifier
-# (src/update/release_signature.cpp + Monocypher, and helix::version's semver precedence for
+# (src/update/release_signature.cpp + Monocypher, mldsa-native and slhdsa-c, and helix::version's semver precedence for
 # install.sh's downgrade guard) behind a stdio command line: no LVGL, no
 # spdlog, no libhv, so it builds in seconds for every target and links with the target's
 # static flags.
@@ -21,10 +21,11 @@ VERIFY_OBJS := $(VERIFY_OBJ_DIR)/helix_verify_main.o \
                $(VERIFY_OBJ_DIR)/release_signature.o \
                $(VERIFY_OBJ_DIR)/version.o \
                $(VERIFY_OBJ_DIR)/monocypher.o \
-               $(VERIFY_OBJ_DIR)/monocypher-ed25519.o
+               $(VERIFY_OBJ_DIR)/monocypher-ed25519.o \
+               $(addprefix $(VERIFY_OBJ_DIR)/,$(notdir $(PQ_SRCS:.c=.o)))
 
 VERIFY_CFLAGS := $(TARGET_CFLAGS) -Os -ffunction-sections -fdata-sections
-VERIFY_CXXFLAGS := $(VERIFY_CFLAGS) -std=c++17 -fno-exceptions -fno-rtti -I$(INC_DIR) $(MONOCYPHER_INC)
+VERIFY_CXXFLAGS := $(VERIFY_CFLAGS) -std=c++17 -fno-exceptions -fno-rtti -I$(INC_DIR) $(MONOCYPHER_INC) -isystem lib
 # Fully static on every target, the Pi and x86 glibc builds included, so the binary needs no
 # loader or libstdc++ on the printer.
 VERIFY_LDFLAGS := $(TARGET_LDFLAGS) -static -Wl,--gc-sections
@@ -54,6 +55,14 @@ $(VERIFY_OBJ_DIR)/%.o: src/update/%.cpp | $(VERIFY_OBJ_DIR)
 $(VERIFY_OBJ_DIR)/%.o: $(MONOCYPHER_DIR)/%.c | $(VERIFY_OBJ_DIR)
 	@echo "[CC] $< (verify)"
 	$(Q)$(CC) $(VERIFY_CFLAGS) $(MONOCYPHER_INC) $(DEPFLAGS) -c $< -o $@
+
+$(VERIFY_OBJ_DIR)/%.o: $(MLDSA_DIR)/%.c | $(VERIFY_OBJ_DIR)
+	@echo "[CC] $< (verify)"
+	$(Q)$(CC) $(VERIFY_CFLAGS) $(PQ_CFLAGS) $(DEPFLAGS) -c $< -o $@
+
+$(VERIFY_OBJ_DIR)/%.o: $(SLHDSA_DIR)/%.c | $(VERIFY_OBJ_DIR)
+	@echo "[CC] $< (verify)"
+	$(Q)$(CC) $(VERIFY_CFLAGS) $(PQ_CFLAGS) $(DEPFLAGS) -c $< -o $@
 
 $(VERIFY_BIN): $(VERIFY_OBJS)
 	$(Q)mkdir -p $(@D)

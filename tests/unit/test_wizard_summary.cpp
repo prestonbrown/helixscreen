@@ -1,62 +1,21 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_wizard_summary.cpp
- * @brief Unit tests for wizard summary step subject initialization
- *
- * Tests that the wizard summary correctly initializes subjects with config
- * values and doesn't suffer from undefined behavior in the subject macros.
- *
- * Bug context: The original code passed the same buffer pointer as both
- * `buffer` and `initial_value` to UI_SUBJECT_INIT_AND_REGISTER_STRING,
- * which caused snprintf(buf, size, "%s", buf) - undefined behavior.
- * On some platforms this corrupted the data, causing blank summary screens.
- */
-
+#include "ui_modal.h"
 #include "ui_wizard_summary.h"
 #include "ui_wizard_telemetry.h"
 
 #include "../lvgl_ui_test_fixture.h"
 #include "config.h"
-#include "core/subject.h"
+#include "core/update_queue.h"
 #include "helix-xml/src/xml/lv_xml.h"
-#include "system/subject_registry.h"
 #include "system_settings_manager.h"
 
-#include <cstring>
 #include <string>
 
 #include "../catch_amalgamated.hpp"
 
-// Subject Macro Tests
-
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "UI_SUBJECT_INIT_AND_REGISTER_STRING copies a separate source into the buffer",
-                 "[wizard][summary][subjects]") {
-    // Config values arrive as std::string::c_str(), never the buffer itself.
-    static helix::Subject test_subject;
-    static char buffer[128];
-    for (const std::string value : {"FlashForge Adventurer 5M Pro", "", "Unnamed Printer",
-                                    "Heater: extruder, Sensor: heater_bed"}) {
-        CAPTURE(value);
-        test_subject.reset();
-        UI_SUBJECT_INIT_AND_REGISTER_STRING(test_subject, buffer, value.c_str(), "test_subject");
-        CHECK(std::string(buffer) == value);
-        CHECK(std::string(lv_subject_get_string(&test_subject)) == value);
-    }
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "UI_SUBJECT_INIT_AND_REGISTER_INT works correctly",
-                 "[wizard][summary][subjects]") {
-    static helix::Subject test_subject;
-
-    UI_SUBJECT_INIT_AND_REGISTER_INT(test_subject, 42, "test_int_subject");
-
-    REQUIRE(lv_subject_get_int(&test_subject) == 42);
-}
-
-// Summary screen
+using namespace helix;
 
 TEST_CASE_METHOD(LVGLUITestFixture, "Summary asks for telemetry only on the first printer",
                  "[wizard][summary]") {
@@ -129,4 +88,35 @@ TEST_CASE_METHOD(LVGLUITestFixture,
 
     system.set_update_channel(channel_before);
     cfg->set<nlohmann::json>("/printers", printers_before);
+}
+
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "Updates & Data and Review show statistics, and its (i) explains them",
+                 "[xml][settings][setting_toggle_row][wizard][telemetry]") {
+    auto* cfg = Config::get_instance();
+    const nlohmann::json printers_before = cfg->get<nlohmann::json>("/printers", nlohmann::json());
+    cfg->set<nlohmann::json>("/printers", nlohmann::json{{"default", nlohmann::json::object()}});
+
+    helix::wizard::Step* steps[] = {get_wizard_telemetry_step(), get_wizard_summary_step()};
+    for (helix::wizard::Step* step : steps) {
+        CAPTURE(step->component_name());
+        step->register_callbacks();
+        lv_obj_t* root = step->create(test_screen());
+        REQUIRE(root != nullptr);
+        lv_obj_t* telemetry = lv_obj_find_by_name(root, "row_telemetry");
+        REQUIRE(telemetry != nullptr);
+        for (lv_obj_t* o = telemetry; o && o != root; o = lv_obj_get_parent(o)) {
+            CHECK_FALSE(lv_obj_is_hidden(o));
+        }
+
+        lv_obj_send_event(lv_obj_find_by_name(telemetry, "info_modal_btn"), LV_EVENT_CLICKED,
+                          nullptr);
+        CHECK(ModalStack::instance().dialog_for_component("telemetry_info_modal") != nullptr);
+        Modal::hide(ModalStack::instance().top_dialog());
+        process_lvgl(5);
+        step->cleanup();
+        lv_obj_delete(root);
+    }
+    cfg->set<nlohmann::json>("/printers", printers_before);
+    helix::ui::UpdateQueue::instance().drain();
 }

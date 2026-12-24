@@ -78,6 +78,11 @@
 # than compiling their glyph data — see that file's header for the full symbol set.
 lib/monocypher/monocypher.c
 lib/monocypher/monocypher-ed25519.c
+lib/mldsa-native/mldsa/mldsa_native.c
+lib/slhdsa-c/slh_dsa.c
+lib/slhdsa-c/slh_shake.c
+lib/slhdsa-c/sha3_api.c
+lib/slhdsa-c/sha3_f1600.c
 src/abort/abort_manager.cpp
 src/application/asset_manager.cpp
 src/core/data_root_resolver.cpp
@@ -201,6 +206,7 @@ src/printer/qidi_fault_codes.cpp
 src/printer/qidi_status_parse.cpp
 src/printer/ams_backend_snapmaker.cpp
 src/printer/ams_backend_snapmaker_auto_load.cpp
+src/printer/ams_backend_snapmaker_spool_link.cpp
 src/printer/ams_backend_toolchanger.cpp
 src/printer/toolchanger_fw_load.cpp
 src/printer/ams_endless_spool.cpp
@@ -311,6 +317,7 @@ src/printer/printer_motion_state.cpp
 src/printer/printer_network_state.cpp
 src/printer/printer_plugin_status_state.cpp
 src/printer/file_analysis.cpp
+src/printer/build_plate.cpp
 src/printer/fit_check.cpp
 src/printer/helix_plugin_features.cpp
 src/printer/vendor_state_push.cpp
@@ -660,6 +667,7 @@ src/ui/filament/ui_ams_context_menu.cpp
 src/ui/filament/ui_ams_current_tool.cpp
 src/ui/filament/ui_ams_device_operations_overlay.cpp
 src/ui/filament/ui_ams_device_section_detail_overlay.cpp
+src/ui/filament/ui_device_action_row.cpp
 src/ui/filament/ui_cfs_chute_calibration_overlay.cpp
 src/ui/filament/ui_cfs_device_flows.cpp
 src/ui/filament/ui_indx_device_flows.cpp
@@ -674,6 +682,7 @@ src/ui/filament/ui_ams_environment_overlay.cpp
 src/ui/filament/ui_ams_dryer_entry.cpp
 src/ui/filament/ui_ams_zone_overview_overlay.cpp
 src/ui/printers/ui_printer_events_overlay.cpp
+src/ui/filament/ui_ams_lane_feed_modal.cpp
 src/ui/filament/ui_ams_lane_pull_out_modal.cpp
 src/ui/filament/ui_ams_lane_bar.cpp
 src/ui/filament/ui_ams_lane_spool.cpp
@@ -1169,7 +1178,6 @@ src/calibration/calibration_config_results.cpp
 # MOCK: src/printer/ams_backend_mock_identity.cpp
 src/core/host_identity.cpp
 src/application/env_refusal_notice.cpp
-src/platform/u1_stock_screen.cpp
 src/layout/home_layout_share.cpp
 src/ui/controls/opa_pulse.cpp
 src/rendering/toolhead_art_gen.cpp

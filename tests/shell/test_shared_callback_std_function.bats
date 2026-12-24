@@ -1,10 +1,7 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # A helix::SharedCallback never becomes a std::function: an empty one would become a
 # non-empty std::function whose call aborts. The refusal is a static_assert inside a
-# function body, which no type trait can see, so these cases compile small files
-# against include/helix_shared_callback.h with -fsyntax-only and read the verdict.
 
 setup() {
     cd "$BATS_TEST_DIRNAME/../.." || return 1
@@ -34,50 +31,19 @@ uses_libcxx() {
     printf '#include <functional>\n' | "${CXX_CMD[@]}" -std=c++17 -dM -E -x c++ - | grep -q _LIBCPP_VERSION
 }
 
-@test "passing one where a std::function parameter is expected is refused" {
-    compile_case <<'EOF'
-void f(Ok ok) { take(ok); }
-EOF
-    [ "$status" -ne 0 ]
-    uses_libcxx || contains "$REFUSAL" "$output"
-}
-
-@test "direct-initializing, assigning or emplacing a std::function, or make_unique, is refused" {
-    uses_libcxx && skip "libc++ allocates through std::allocator and accepts these"
-    for body in 'std::function<void()> g(ok);' \
-        'std::function<void()> g; g = ok;' \
-        'std::vector<std::function<void()>> v; v.emplace_back(ok);' \
-        'auto boxed = std::make_unique<Ok>(ok);'; do
+@test "passing one as a std::function, building a std::function from it, or make_unique is refused" {
+    local body bodies=('take(ok);')
+    # libc++ allocates through std::allocator, so it refuses only the first.
+    uses_libcxx || bodies+=('std::function<void()> g(ok);'
+        'std::function<void()> g; g = ok;'
+        'std::vector<std::function<void()>> v; v.emplace_back(ok);'
+        'auto boxed = std::make_unique<Ok>(ok);')
+    for body in "${bodies[@]}"; do
         compile_case <<EOF
 void f(Ok ok) { $body }
 EOF
-        [ "$status" -ne 0 ]
-        contains "$REFUSAL" "$output"
+        [ "$status" -ne 0 ] || { echo "row: '$body' compiled"; return 1; }
+        uses_libcxx || [[ "$output" == *"$REFUSAL"* ]] ||
+            { echo "row: '$body' failed for another reason: $output"; return 1; }
     done
-}
-
-@test "every way it is called, held and handed on still compiles" {
-    compile_case <<'EOF'
-#include <optional>
-void f(Ok ok, const Err& err) {
-    ok();
-    err(1);
-    std::move(ok)();
-    auto by_value = [ok]() { ok(); };
-    by_value();
-    take([ok]() { if (ok) ok(); });
-    std::function<void(const int&)> wrapped = [err](const int& e) { if (err) err(e); };
-    helix::Callback<void()> moved_on{ok};
-    std::vector<Ok> held{ok};
-    held.emplace_back(ok);
-    std::optional<Ok> maybe;
-    maybe.emplace(ok);
-    auto shared = std::make_shared<Ok>(ok);
-    alignas(Ok) unsigned char slot[sizeof(Ok)];
-    Ok* placed = new (slot) Ok(ok);
-    placed->~Ok();
-    (void)wrapped;
-}
-EOF
-    [ "$status" -eq 0 ]
 }

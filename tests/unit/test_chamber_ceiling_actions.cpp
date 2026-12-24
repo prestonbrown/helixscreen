@@ -1,24 +1,6 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_chamber_ceiling_actions.cpp
- * @brief Chamber-heater backend ceiling fallback + fault-reset/filter-fan
- *        actions on TemperatureController (issue #1290).
- *
- * Ceiling: the configfile max_temp always wins; when the query is silent,
- * the matched backend's conservative cap applies (60 C for appliances), and
- * a generic backend (cap 0) keeps the heater default.
- *
- * Actions: reset_chamber_fault() / set_chamber_filter_fan() send
- * backend-provided gcode through the standard api; empty wiring is a no-op.
- * PrinterState::set_hardware wires both from the discovery-matched backend,
- * and a manual chamber-heater override detaches them again.
- *
- * ConfigfileMockClient (test_helpers/configfile_mock_client.h) answers the
- * configfile query from test-controlled sections.
- */
-
 #include "../lvgl_test_fixture.h"
 #include "app_globals.h"
 #include "chamber_heater_backend.h"
@@ -79,77 +61,30 @@ struct ChamberFixture : public LVGLTestFixture {
 
 } // namespace
 
-TEST_CASE("conservative ceiling applies when configfile silent", "[chamber][ceiling]") {
-    ChamberFixture f;
-    f.discover_dragonbreath();
-
-    SECTION("backend conservative cap becomes the configured max") {
-        // DragonBreath wiring: 60 = the backend's conservative chamber cap.
-        f.controller.set_chamber_actions("", "", 60.0);
-
+// The configfile max_temp wins; silent, the backend's conservative cap applies; a generic
+// backend (cap 0) leaves the maximum unknown and the keypad at its chamber default.
+TEST_CASE("chamber ceiling: configfile max_temp, else the backend cap", "[chamber][ceiling]") {
+    struct Row {
+        double backend_cap;
+        int config_max; // 0: the configfile is silent
+        int configured;
+        float keypad_max;
+    };
+    const Row rows[] = {{60.0, 0, 60, 60.0f}, {0.0, 0, 0, 80.0f}, {60.0, 75, 75, 75.0f}};
+    for (const auto& row : rows) {
+        CAPTURE(row.backend_cap, row.config_max);
+        ChamberFixture f;
+        f.discover_dragonbreath();
+        if (row.config_max) {
+            f.client.config_sections = {
+                {"heater_generic dragonbreath", {{"max_temp", row.config_max}}}};
+        }
+        f.controller.set_chamber_actions("", "", row.backend_cap);
         f.controller.ensure_limits(helix::HeaterType::Chamber);
         helix::ui::UpdateQueue::instance().drain_until_empty();
 
-        REQUIRE(f.controller.configured_max(helix::HeaterType::Chamber) == 60);
-    }
-
-    SECTION("generic backend (cap 0) keeps the heater default") {
-        f.controller.set_chamber_actions("", "", 0.0);
-
-        f.controller.ensure_limits(helix::HeaterType::Chamber);
-        helix::ui::UpdateQueue::instance().drain_until_empty();
-
-        // No fallback: the configured max stays unknown and the keypad keeps
-        // its 80 C chamber default — current behavior for silent configfile.
-        REQUIRE(f.controller.configured_max(helix::HeaterType::Chamber) == 0);
-        REQUIRE(f.controller.keypad_range(helix::HeaterType::Chamber).max == 80.0f);
-    }
-}
-
-TEST_CASE("configfile max_temp beats conservative ceiling", "[chamber][ceiling]") {
-    ChamberFixture f;
-    f.discover_dragonbreath();
-
-    f.client.config_sections = {{"heater_generic dragonbreath", {{"max_temp", 75}}}};
-    f.controller.set_chamber_actions("", "", 60.0);
-
-    f.controller.ensure_limits(helix::HeaterType::Chamber);
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-
-    REQUIRE(f.controller.configured_max(helix::HeaterType::Chamber) == 75);
-}
-
-TEST_CASE("fault reset + filter fan send backend gcode", "[chamber][actions]") {
-    ChamberFixture f;
-
-    SECTION("backend actions round-trip as gcode") {
-        f.controller.set_chamber_actions("DRAGONBREATH_RESET", "output_pin dragonbreath_filter",
-                                         60.0);
-
-        f.client.clear_gcode_script_history();
-        f.controller.reset_chamber_fault();
-        REQUIRE(f.client.gcode_script_history().size() == 1);
-        REQUIRE(f.client.gcode_script_history()[0] == "DRAGONBREATH_RESET");
-
-        // SET_PIN takes the BARE pin name — the "output_pin " prefix is stripped.
-        f.client.clear_gcode_script_history();
-        f.controller.set_chamber_filter_fan(true);
-        REQUIRE(f.client.gcode_script_history().size() == 1);
-        REQUIRE(f.client.gcode_script_history()[0] == "SET_PIN PIN=dragonbreath_filter VALUE=1");
-
-        f.client.clear_gcode_script_history();
-        f.controller.set_chamber_filter_fan(false);
-        REQUIRE(f.client.gcode_script_history().size() == 1);
-        REQUIRE(f.client.gcode_script_history()[0] == "SET_PIN PIN=dragonbreath_filter VALUE=0");
-    }
-
-    SECTION("empty wiring is a clean no-op") {
-        f.controller.set_chamber_actions("", "", 0.0);
-
-        f.client.clear_gcode_script_history();
-        f.controller.reset_chamber_fault();
-        f.controller.set_chamber_filter_fan(true);
-        REQUIRE(f.client.gcode_script_history().empty());
+        CHECK(f.controller.configured_max(helix::HeaterType::Chamber) == row.configured);
+        CHECK(f.controller.keypad_range(helix::HeaterType::Chamber).max == row.keypad_max);
     }
 }
 
@@ -207,89 +142,6 @@ int times_sent(const std::vector<std::string>& history, const std::string& line)
 
 } // namespace
 
-// The bed assist heats the bed for the length of a drying cycle and turns it
-// off however the cycle ends: our Stop, the appliance ending it (its timer or
-// its own button), or the start being refused. It never touches a bed that a
-// print or a hand-set target owns.
-TEST_CASE("chamber dryer bed assist turns the bed off however the cycle ends",
-          "[chamber][actions][dryer][1299]") {
-    ChamberFixture f;
-    f.controller.set_chamber_dryer(helix::chamber::backend_by_id("panda_breath"),
-                                   /*has_heated_bed=*/true);
-    REQUIRE(f.controller.chamber_dryer_bed_assist_c() == 70);
-    report_drying(f, false);
-    f.client.clear_gcode_script_history();
-
-    SECTION("our Stop") {
-        f.controller.start_chamber_drying(55.0f, 240, /*heat_bed=*/true);
-        CHECK(times_sent(f.client.gcode_script_history(), kBedOn) == 1);
-        f.controller.stop_chamber_drying();
-        CHECK(times_sent(f.client.gcode_script_history(), kBedOff) == 1);
-    }
-
-    SECTION("the appliance ends the cycle") {
-        f.controller.start_chamber_drying(55.0f, 240, true);
-        // Idle frames before the appliance picks the start up end nothing.
-        report_drying(f, false);
-        CHECK(times_sent(f.client.gcode_script_history(), kBedOff) == 0);
-        report_drying(f, true);
-        CHECK(times_sent(f.client.gcode_script_history(), kBedOff) == 0);
-        report_drying(f, false);
-        CHECK(times_sent(f.client.gcode_script_history(), kBedOff) == 1);
-        // Ended once: a later Stop does not send a second off.
-        f.controller.stop_chamber_drying();
-        CHECK(times_sent(f.client.gcode_script_history(), kBedOff) == 1);
-    }
-
-    SECTION("a print owns the bed by the time the cycle ends") {
-        f.controller.start_chamber_drying(55.0f, 240, true);
-        report_drying(f, true);
-        lv_subject_set_int(f.state.print_state().get_job_holds_machine_subject(), 1);
-        report_drying(f, false);
-        CHECK(times_sent(f.client.gcode_script_history(), kBedOff) == 0);
-        lv_subject_set_int(f.state.print_state().get_job_holds_machine_subject(), 0);
-    }
-
-    SECTION("a target set by hand since") {
-        f.controller.start_chamber_drying(55.0f, 240, true);
-        report_drying(f, true);
-        lv_subject_set_int(f.state.temperature_state().get_bed_target_subject(), 500);
-        f.controller.stop_chamber_drying();
-        CHECK(times_sent(f.client.gcode_script_history(), kBedOff) == 0);
-    }
-
-    SECTION("the start is refused") {
-        f.client.force_next_gcode_error(MoonrakerErrorType::JSON_RPC_ERROR, "Unknown command",
-                                        "PANDA_BREATH_DRY_START");
-        f.controller.start_chamber_drying(55.0f, 240, true);
-        helix::ui::UpdateQueue::instance().drain_until_empty();
-        CHECK(times_sent(f.client.gcode_script_history(), kBedOff) == 1);
-    }
-
-    SECTION("no assist asked for, no bed commands") {
-        f.controller.start_chamber_drying(55.0f, 240, false);
-        report_drying(f, true);
-        report_drying(f, false);
-        f.controller.stop_chamber_drying();
-        CHECK(times_sent(f.client.gcode_script_history(), kBedOn) == 0);
-        CHECK(times_sent(f.client.gcode_script_history(), kBedOff) == 0);
-    }
-
-    SECTION("refused while a job holds the machine") {
-        lv_subject_set_int(f.state.print_state().get_job_holds_machine_subject(), 1);
-        f.controller.start_chamber_drying(55.0f, 240, true);
-        CHECK(f.client.gcode_script_history().empty());
-        lv_subject_set_int(f.state.print_state().get_job_holds_machine_subject(), 0);
-    }
-
-    SECTION("no heated bed, no assist") {
-        f.controller.set_chamber_dryer(helix::chamber::backend_by_id("panda_breath"), false);
-        CHECK(f.controller.chamber_dryer_bed_assist_c() == 0);
-        f.controller.start_chamber_drying(55.0f, 240, true);
-        CHECK(times_sent(f.client.gcode_script_history(), kBedOn) == 0);
-    }
-}
-
 TEST_CASE("set_hardware wires backend actions into the controller", "[chamber][actions]") {
     ChamberFixture f;
 
@@ -306,7 +158,11 @@ TEST_CASE("set_hardware wires backend actions into the controller", "[chamber][a
         f.controller.set_chamber_filter_fan(true);
         REQUIRE(f.client.gcode_script_history().size() == 2);
         REQUIRE(f.client.gcode_script_history()[0] == "DRAGONBREATH_RESET");
+        // SET_PIN takes the BARE pin name: the "output_pin " prefix is stripped.
         REQUIRE(f.client.gcode_script_history()[1] == "SET_PIN PIN=dragonbreath_filter VALUE=1");
+        f.controller.set_chamber_filter_fan(false);
+        REQUIRE(f.client.gcode_script_history().back() ==
+                "SET_PIN PIN=dragonbreath_filter VALUE=0");
     }
 
     SECTION("the dryer follows the matched backend") {
@@ -391,15 +247,20 @@ std::vector<std::string> idle_lines(ChamberFixture& f) {
 
 } // namespace
 
-// A dry run moves nothing, so Klipper's idle_timeout would fire mid-run and run
-// its gcode (TURN_OFF_HEATERS on most printers), zeroing the bed assist and the
-// appliance's own heater. The run holds the timeout off for its length plus a
-// margin and puts the configured value back however it ends.
-TEST_CASE("chamber dryer holds Klipper's idle timeout for the run",
+// The bed assist heats the bed for the length of a drying cycle and turns it off however the
+// cycle ends. A dry run moves nothing, so Klipper's idle_timeout would fire mid-run and run its
+// gcode (TURN_OFF_HEATERS on most printers): the run holds the timeout off for its length plus a
+// margin and puts the configured value back. A print or a hand-set target owns what it owns.
+TEST_CASE("chamber dryer turns the bed off and restores the idle timeout however the cycle ends",
           "[chamber][actions][dryer][1299]") {
+    enum class End { Stop, Appliance, PrintOwns, HandTarget, Refused };
+    const End end =
+        GENERATE(End::Stop, End::Appliance, End::PrintOwns, End::HandTarget, End::Refused);
+    CAPTURE(int(end));
     ChamberFixture f;
     f.controller.set_chamber_dryer(helix::chamber::backend_by_id("panda_breath"),
                                    /*has_heated_bed=*/true);
+    REQUIRE(f.controller.chamber_dryer_bed_assist_c() == 70);
     f.client.config_sections = {{"idle_timeout", {{"timeout", "300"}}}};
     report_drying(f, false);
     f.client.clear_gcode_script_history();
@@ -407,49 +268,88 @@ TEST_CASE("chamber dryer holds Klipper's idle timeout for the run",
     // 240 min = 4 h run, plus the 30 min margin.
     const std::string hold = "SET_IDLE_TIMEOUT TIMEOUT=16200";
     const std::string restore = "SET_IDLE_TIMEOUT TIMEOUT=300";
-
-    SECTION("our Stop restores it") {
-        f.controller.start_chamber_drying(55.0f, 240);
-        drain();
-        CHECK(idle_lines(f) == std::vector<std::string>{hold});
-        f.controller.stop_chamber_drying();
-        CHECK(idle_lines(f) == std::vector<std::string>{hold, restore});
-    }
-
-    SECTION("the appliance ending the cycle restores it, once") {
-        f.controller.start_chamber_drying(55.0f, 240);
-        drain();
-        report_drying(f, true);
-        report_drying(f, false);
-        CHECK(idle_lines(f) == std::vector<std::string>{hold, restore});
-        f.controller.stop_chamber_drying();
-        CHECK(idle_lines(f) == std::vector<std::string>{hold, restore});
-    }
-
-    SECTION("a refused start restores it") {
+    const auto& history = f.client.gcode_script_history();
+    if (end == End::Refused) {
         f.client.force_next_gcode_error(MoonrakerErrorType::JSON_RPC_ERROR, "Unknown command",
                                         "PANDA_BREATH_DRY_START");
-        f.controller.start_chamber_drying(55.0f, 240);
-        drain();
-        const auto lines = idle_lines(f);
-        CHECK(std::count(lines.begin(), lines.end(), restore) ==
-              std::count(lines.begin(), lines.end(), hold));
     }
+    f.controller.start_chamber_drying(55.0f, 240, /*heat_bed=*/true);
+    drain();
 
-    SECTION("a print running at the end owns the timeout") {
-        f.controller.start_chamber_drying(55.0f, 240);
-        drain();
+    switch (end) {
+    case End::Stop:
+        CHECK(times_sent(history, kBedOn) == 1);
+        CHECK(idle_lines(f) == std::vector<std::string>{hold});
+        f.controller.stop_chamber_drying();
+        CHECK(times_sent(history, kBedOff) == 1);
+        CHECK(idle_lines(f) == std::vector<std::string>{hold, restore});
+        break;
+    case End::Appliance:
+        // Idle frames before the appliance picks the start up end nothing.
+        report_drying(f, false);
+        report_drying(f, true);
+        CHECK(times_sent(history, kBedOff) == 0);
+        report_drying(f, false);
+        CHECK(times_sent(history, kBedOff) == 1);
+        f.controller.stop_chamber_drying(); // ended once: no second off or restore
+        CHECK(times_sent(history, kBedOff) == 1);
+        CHECK(idle_lines(f) == std::vector<std::string>{hold, restore});
+        break;
+    case End::PrintOwns:
         report_drying(f, true);
         lv_subject_set_int(f.state.print_state().get_job_holds_machine_subject(), 1);
         report_drying(f, false);
+        CHECK(times_sent(history, kBedOff) == 0);
         CHECK(idle_lines(f) == std::vector<std::string>{hold});
+        lv_subject_set_int(f.state.print_state().get_job_holds_machine_subject(), 0);
+        break;
+    case End::HandTarget:
+        report_drying(f, true);
+        lv_subject_set_int(f.state.temperature_state().get_bed_target_subject(), 500);
+        f.controller.stop_chamber_drying();
+        CHECK(times_sent(history, kBedOff) == 0);
+        break;
+    case End::Refused: {
+        CHECK(times_sent(history, kBedOff) == 1);
+        const auto lines = idle_lines(f);
+        CHECK(std::count(lines.begin(), lines.end(), restore) ==
+              std::count(lines.begin(), lines.end(), hold));
+        break;
+    }
+    }
+}
+
+TEST_CASE("chamber dryer sends only what a run can restore", "[chamber][actions][dryer][1299]") {
+    ChamberFixture f;
+    f.controller.set_chamber_dryer(helix::chamber::backend_by_id("panda_breath"),
+                                   /*has_heated_bed=*/true);
+    f.client.config_sections = {{"idle_timeout", {{"timeout", "300"}}}};
+    report_drying(f, false);
+    f.client.clear_gcode_script_history();
+    const std::string hold = "SET_IDLE_TIMEOUT TIMEOUT=16200";
+
+    SECTION("no assist asked for, no bed commands") {
+        f.controller.start_chamber_drying(55.0f, 240, false);
+        report_drying(f, true);
+        report_drying(f, false);
+        f.controller.stop_chamber_drying();
+        CHECK(times_sent(f.client.gcode_script_history(), kBedOn) == 0);
+        CHECK(times_sent(f.client.gcode_script_history(), kBedOff) == 0);
+    }
+
+    SECTION("refused while a job holds the machine") {
+        lv_subject_set_int(f.state.print_state().get_job_holds_machine_subject(), 1);
+        f.controller.start_chamber_drying(55.0f, 240, true);
+        CHECK(f.client.gcode_script_history().empty());
         lv_subject_set_int(f.state.print_state().get_job_holds_machine_subject(), 0);
     }
 
-    SECTION("without a bed assist the hold still applies") {
+    SECTION("no heated bed, no assist, and the hold still applies") {
         f.controller.set_chamber_dryer(helix::chamber::backend_by_id("panda_breath"), false);
+        CHECK(f.controller.chamber_dryer_bed_assist_c() == 0);
         f.controller.start_chamber_drying(55.0f, 240, true);
         drain();
+        CHECK(times_sent(f.client.gcode_script_history(), kBedOn) == 0);
         CHECK(idle_lines(f) == std::vector<std::string>{hold});
     }
 

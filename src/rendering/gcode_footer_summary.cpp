@@ -133,6 +133,8 @@ GcodeFooterSummary parse_gcode_footer_summary(std::string_view tail) {
         } else if (key == "perimeter_speed") {
             perimeter_speed =
                 helix::text_io::parse_leading<float>(helix::text_io::trim(body.substr(eq + 1)));
+        } else if (build_plate::read_plate_setting(summary.plate, key, body.substr(eq + 1))) {
+            continue;
         } else if (is_colour_key(key)) {
             std::vector<std::string> palette;
             if (parse_filament_color_palette(body, palette)) {

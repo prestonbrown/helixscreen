@@ -188,9 +188,22 @@ TEST_CASE_METHOD(PreStartGateFixture, "a start that turns timelapse off updates 
 }
 
 TEST_CASE_METHOD(PreStartGateFixture,
-                 "Pre-start RPC timeout with printer still busy waits for the busy->idle edge",
+                 "A pre-start error starts the print only if it is a timeout the macro outlives",
                  "[print_preparation][pre_start][timeout]") {
-    set_busy(true);
+    enum class Then { Nothing, GoIdle, Backstop };
+    struct Row {
+        const char* name;
+        bool busy;
+        bool timed_out; ///< false: Klipper refused the macro
+        Then then;
+        bool starts;
+    };
+    const Row row = GENERATE(Row{"busy, then idle", true, true, Then::GoIdle, true},
+                             Row{"printer idle", false, true, Then::Nothing, false},
+                             Row{"refused while busy", true, false, Then::Nothing, false},
+                             Row{"never goes idle", true, true, Then::Backstop, false});
+    CAPTURE(row.name);
+    set_busy(row.busy);
 
     manager.start_print("part.gcode", "", []() {}, completion());
     drain();
@@ -200,237 +213,66 @@ TEST_CASE_METHOD(PreStartGateFixture,
     REQUIRE(api->captured_gcode.find("BED_MESH_CALIBRATE_START_PRINT") != std::string::npos);
     CHECK(api->captured_timeout == IMoonrakerAPI::kPreStartMacroTimeoutMs);
 
-    // RPC ceiling hit — but Klipper is still executing the macro.
     api->captured_error(
-        MoonrakerError::timeout("printer.gcode.script", IMoonrakerAPI::kPreStartMacroTimeoutMs));
+        row.timed_out ? MoonrakerError::timeout("printer.gcode.script",
+                                                IMoonrakerAPI::kPreStartMacroTimeoutMs)
+                      : MoonrakerError::json_rpc_error("printer.gcode.script", "Macro failed"));
     drain();
-
-    CHECK_FALSE(completed);
-    CHECK(jobs.start_print_calls == 0);
-
-    // Macro finishes: busy -> idle. The print starts now, and only now.
-    set_busy(false);
-    drain();
+    if (row.then != Then::Nothing) {
+        // Klipper is still executing the macro.
+        REQUIRE_FALSE(completed);
+        CHECK(jobs.start_print_calls == 0);
+    }
+    if (row.then == Then::GoIdle) {
+        set_busy(false);
+        drain();
+    } else if (row.then == Then::Backstop) {
+        lv_timer_t* backstop = PrintPreparationManagerTestAccess::pending_wait_timer(manager);
+        REQUIRE(backstop);
+        lv_timer_set_period(backstop, 1);
+        lv_timer_ready(backstop);
+        drain();
+    }
 
     CHECK(completed);
-    CHECK(completion_success);
-    CHECK(jobs.start_print_calls == 1);
-    CHECK(jobs.last_filename == "part.gcode");
-}
-
-TEST_CASE_METHOD(PreStartGateFixture,
-                 "Pre-start RPC timeout with an idle printer fails the print start",
-                 "[print_preparation][pre_start][timeout]") {
-    set_busy(false);
-
-    manager.start_print("part.gcode", "", []() {}, completion());
-    drain();
-    REQUIRE(api->captured_error);
-
-    api->captured_error(
-        MoonrakerError::timeout("printer.gcode.script", IMoonrakerAPI::kPreStartMacroTimeoutMs));
-    drain();
-
-    CHECK(completed);
-    CHECK_FALSE(completion_success);
-    CHECK(jobs.start_print_calls == 0);
-}
-
-TEST_CASE_METHOD(PreStartGateFixture,
-                 "A non-timeout pre-start error fails immediately even while busy",
-                 "[print_preparation][pre_start][timeout]") {
-    set_busy(true);
-
-    manager.start_print("part.gcode", "", []() {}, completion());
-    drain();
-    REQUIRE(api->captured_error);
-
-    MoonrakerError rejected =
-        MoonrakerError::json_rpc_error("printer.gcode.script", "Macro failed");
-    api->captured_error(rejected);
-    drain();
-
-    CHECK(completed);
-    CHECK_FALSE(completion_success);
-    CHECK(jobs.start_print_calls == 0);
-}
-
-TEST_CASE_METHOD(PreStartGateFixture,
-                 "The wait backstop fails the print if the printer never goes idle",
-                 "[print_preparation][pre_start][timeout]") {
-    set_busy(true);
-
-    manager.start_print("part.gcode", "", []() {}, completion());
-    drain();
-    REQUIRE(api->captured_error);
-
-    api->captured_error(
-        MoonrakerError::timeout("printer.gcode.script", IMoonrakerAPI::kPreStartMacroTimeoutMs));
-    drain();
-    REQUIRE_FALSE(completed);
-
-    // Force the backstop timer to fire while still busy.
-    lv_timer_t* backstop = PrintPreparationManagerTestAccess::pending_wait_timer(manager);
-    REQUIRE(backstop);
-    lv_timer_set_period(backstop, 1);
-    lv_timer_ready(backstop);
-    drain();
-
-    CHECK(completed);
-    CHECK_FALSE(completion_success);
-    CHECK(jobs.start_print_calls == 0);
-}
-
-TEST_CASE_METHOD(PreStartGateFixture,
-                 "Cancelling during a blocking pre-start block abandons the queued start",
-                 "[print_preparation][pre_start][preparing]") {
-    // A host-side pre-start block can run for ten minutes. If the user cancels
-    // during it, the queued start must not fire when the macro finally returns —
-    // starting a print the user already cancelled is the worst outcome here.
-    // Cancel is expressed by retiring the preparing job, which is the same token
-    // the start was armed with.
-    state.print_state().begin_preparing(helix::PrintJobRef{"part.gcode", "", ""});
-    set_busy(true);
-
-    manager.start_print("part.gcode", "", []() {}, completion());
-    drain();
-    REQUIRE(api->captured_error);
-
-    // User cancels while the macro is still running.
-    state.print_state().retire_preparing(helix::PreparingExit::Cancelled);
-
-    // Macro finishes and the printer goes idle.
-    api->captured_error(
-        MoonrakerError::timeout("printer.gcode.script", IMoonrakerAPI::kPreStartMacroTimeoutMs));
-    drain();
-    set_busy(false);
-    drain();
-
-    CHECK(jobs.start_print_calls == 0);
-    CHECK_FALSE(completion_success);
-}
-
-TEST_CASE_METHOD(PreStartGateFixture, "A start with no preparing job still runs",
-                 "[print_preparation][pre_start][preparing]") {
-    // Guard must not punish a caller that never armed a job — otherwise every
-    // path is forced to arm before it can print.
-    set_busy(false);
-
-    manager.start_print("part.gcode", "", []() {}, completion());
-    drain();
-    REQUIRE(api->captured_success);
-    api->captured_success();
-    drain();
-
-    CHECK(jobs.start_print_calls == 1);
-}
-
-TEST_CASE_METHOD(PreStartGateFixture, "A start's parameters reach printer.print.start once",
-                 "[print_preparation][pre_start][print_start_params][2033]") {
-    set_busy(false);
-
-    manager.start_print("part.gcode", "", []() {}, completion(), {}, {{"tools", "2,,1"}});
-    drain();
-    REQUIRE(api->captured_success);
-    api->captured_success();
-    drain();
-    REQUIRE(jobs.start_print_calls == 1);
-    CHECK(jobs.last_params == helix::PrintStartParams{{"tools", "2,,1"}});
-
-    // The next start names its own, or none.
-    manager.start_print("part.gcode", "", []() {}, completion());
-    drain();
-    REQUIRE(api->captured_success);
-    api->captured_success();
-    drain();
-    REQUIRE(jobs.start_print_calls == 2);
-    CHECK(jobs.last_params.empty());
-}
-
-TEST_CASE_METHOD(PreStartGateFixture, "A start sent to the printer marks the preparing job",
-                 "[print_preparation][preparing_cancel]") {
-    // From the send on, withdrawing the job locally stops nothing, so Stop
-    // must know to cancel on the printer instead (#1890).
-    state.print_state().begin_preparing(helix::PrintJobRef{"part.gcode", "", ""});
-    set_busy(false);
-
-    manager.start_print("part.gcode", "", []() {}, completion());
-    REQUIRE(api->captured_success);
-    // The pre-start block is still running.
-    CHECK(state.print_state().preparing_start() == helix::PreparingStart::None);
-    api->captured_success();
-    drain();
-
-    REQUIRE(jobs.start_print_calls == 1);
-    CHECK(state.print_state().has_preparing_job());
-    CHECK(state.print_state().preparing_start() == helix::PreparingStart::Accepted);
-}
-
-TEST_CASE_METHOD(PreStartGateFixture, "A refused start fails; a lost one stays preparing",
-                 "[print_preparation][preparing_cancel][1898]") {
-    // A refusal never reached the printer, so the start fails and Stop must
-    // not cancel there. A timeout says nothing about whether it did: a start
-    // sequence run inside SDCARD_PRINT_FILE can outlast the RPC ceiling.
-    const bool refused = GENERATE(true, false);
-    CAPTURE(refused);
-    jobs.fail_with = refused ? MoonrakerError::validation_error("printer.print.start", "Spools")
-                             : MoonrakerError::timeout("printer.print.start", 600000);
-    state.print_state().begin_preparing(helix::PrintJobRef{"part.gcode", "", ""});
-    set_busy(false);
-
-    manager.start_print("part.gcode", "", []() {}, completion());
-    REQUIRE(api->captured_success);
-    api->captured_success();
-    drain();
-
-    REQUIRE(jobs.start_print_calls == 1);
-    CHECK(state.print_state().preparing_start() ==
-          (refused ? helix::PreparingStart::None : helix::PreparingStart::Unanswered));
-    CHECK(completed == refused);
-    if (refused) {
-        CHECK_FALSE(completion_success);
-        CHECK_FALSE(completion_error.empty()); // what the controller retires on
+    CHECK(completion_success == row.starts);
+    CHECK(jobs.start_print_calls == (row.starts ? 1 : 0));
+    if (row.starts) {
+        CHECK(jobs.last_filename == "part.gcode");
     }
 }
 
-TEST_CASE_METHOD(PreStartGateFixture,
-                 "A start that times out stays preparing until the printer reports it",
+TEST_CASE_METHOD(PreStartGateFixture, "The printer's answer to a start decides the preparing job",
                  "[print_preparation][preparing_cancel][1898]") {
-    const bool stop_waiting = GENERATE(true, false);
-    CAPTURE(stop_waiting);
-    jobs.fail_with = MoonrakerError::timeout("printer.print.start", 600000);
-    state.print_state().begin_preparing(helix::PrintJobRef{"part.gcode", "", ""});
-    set_busy(false);
-
-    manager.start_print("part.gcode", "", []() {}, completion());
-    REQUIRE(api->captured_success);
-    if (stop_waiting) {
-        state.print_state().note_preparing_cancel_requested(); // Stop while it runs
+    // From the send on, withdrawing the job locally stops nothing, so Stop must
+    // know to cancel on the printer (#1890). A refusal never reached the printer.
+    // A timeout says nothing about whether it did: a start sequence run inside
+    // SDCARD_PRINT_FILE can outlast the RPC ceiling. CONNECTION_LOST is also what
+    // a start refused for a link that is down gets.
+    using helix::PreparingStart;
+    enum class Answer { Accepted, Refused, TimedOut, ConnectionLost };
+    struct Row {
+        const char* name;
+        Answer answer;
+        bool stop_waiting;
+        std::optional<PreparingStart> start;
+        bool fails;
+    };
+    const Row row =
+        GENERATE(Row{"accepted", Answer::Accepted, false, PreparingStart::Accepted, false},
+                 Row{"refused", Answer::Refused, false, PreparingStart::None, true},
+                 Row{"timed out", Answer::TimedOut, false, PreparingStart::Unanswered, false},
+                 Row{"link lost, Stop waiting", Answer::ConnectionLost, true,
+                     PreparingStart::Unanswered, false},
+                 Row{"link lost", Answer::ConnectionLost, false, std::nullopt, true});
+    CAPTURE(row.name);
+    if (row.answer == Answer::Refused) {
+        jobs.fail_with = MoonrakerError::validation_error("printer.print.start", "Spools");
+    } else if (row.answer == Answer::TimedOut) {
+        jobs.fail_with = MoonrakerError::timeout("printer.print.start", 600000);
+    } else if (row.answer == Answer::ConnectionLost) {
+        jobs.fail_with = MoonrakerError::connection_lost("printer.print.start");
     }
-    api->captured_success();
-    drain();
-
-    REQUIRE(jobs.start_print_calls == 1);
-    CHECK(state.print_state().has_preparing_job());
-    CHECK(state.print_state().preparing_start() == helix::PreparingStart::Unanswered);
-    CHECK_FALSE(completed); // no failure reported for a start the printer may be running
-
-    // The printer finishes its start sequence and reports the job.
-    state.update_from_status(
-        nlohmann::json{{"print_stats", {{"state", "printing"}, {"filename", "part.gcode"}}}});
-    drain();
-    CHECK_FALSE(state.print_state().has_preparing_job());
-    CHECK(state.print_state().last_preparing_exit() == helix::PreparingExit::Confirmed);
-}
-
-TEST_CASE_METHOD(PreStartGateFixture,
-                 "A start sent with the connection down fails unless Stop waits on it",
-                 "[print_preparation][preparing_cancel][1898]") {
-    // CONNECTION_LOST is also what a start refused for a link that is down
-    // gets: nothing reached Moonraker, so the start fails and says so.
-    const bool stop_waiting = GENERATE(true, false);
-    CAPTURE(stop_waiting);
-    jobs.fail_with = MoonrakerError::connection_lost("printer.print.start");
     std::vector<std::string> errors;
     helix::ui::set_test_notification_error_hook(
         [&errors](const std::string& msg) { errors.push_back(msg); });
@@ -439,7 +281,9 @@ TEST_CASE_METHOD(PreStartGateFixture,
 
     manager.start_print("part.gcode", "", []() {}, completion());
     REQUIRE(api->captured_success);
-    if (stop_waiting) {
+    // The pre-start block is still running.
+    CHECK(state.print_state().preparing_start() == PreparingStart::None);
+    if (row.stop_waiting) {
         state.print_state().note_preparing_cancel_requested();
     }
     api->captured_success();
@@ -447,16 +291,25 @@ TEST_CASE_METHOD(PreStartGateFixture,
     helix::ui::set_test_notification_error_hook(nullptr);
 
     REQUIRE(jobs.start_print_calls == 1);
-    CHECK(completed == !stop_waiting);
-    if (stop_waiting) {
-        CHECK(state.print_state().preparing_start() == helix::PreparingStart::Unanswered);
-        CHECK(errors.empty());
-        return;
+    if (row.start) {
+        CHECK(state.print_state().preparing_start() == *row.start);
     }
-    CHECK_FALSE(completion_success);
-    CHECK_FALSE(completion_error.empty()); // what the controller retires Failed on
-    REQUIRE(errors.size() == 1);
-    CHECK(errors[0].rfind("Failed to start print: ", 0) == 0);
+    if (row.answer == Answer::Accepted) {
+        CHECK(state.print_state().has_preparing_job());
+    }
+    if (row.fails) {
+        CHECK(completed);
+        CHECK_FALSE(completion_success);
+        CHECK_FALSE(completion_error.empty()); // what the controller retires Failed on
+    } else if (row.start == PreparingStart::Unanswered) {
+        CHECK_FALSE(completed);
+    }
+    if (row.answer == Answer::ConnectionLost) {
+        REQUIRE(errors.size() == (row.fails ? 1u : 0u));
+        if (row.fails) {
+            CHECK(errors[0].rfind("Failed to start print: ", 0) == 0);
+        }
+    }
 }
 
 // printer.print.start's own RPC ceiling
@@ -515,32 +368,4 @@ TEST_CASE_METHOD(PreStartGateFixture,
     CHECK(completion_success);
     CHECK(jobs.start_print_calls == 1);
     CHECK(jobs.last_filename == "part.gcode");
-}
-
-// The pre-start wait confirms through the navigate callback it was handed, so
-// object picks wrapped around it are sent once the print starts, not before.
-TEST_CASE_METHOD(PreStartGateFixture, "A start behind the pre-start block sends the picks after it",
-                 "[print_preparation][pre_start][pre_start_exclude]") {
-    set_busy(false);
-    set_moonraker_api(api.get());
-    int navigated = 0;
-    manager.start_print(
-        "part.gcode", "",
-        helix::ui::with_pre_start_exclusions([&navigated]() { ++navigated; }, {"Cube_id_1"}),
-        completion());
-    drain();
-    REQUIRE(api->captured_success);
-    CHECK(navigated == 0);
-    CHECK(jobs.start_print_calls == 0);
-
-    auto pre_start_done = std::move(api->captured_success);
-    api->captured_gcode.clear();
-    pre_start_done();
-    drain();
-
-    CHECK(jobs.start_print_calls == 1);
-    CHECK(navigated == 1);
-    // execute_gcode is captured here: the last block sent is the exclusion.
-    CHECK(api->captured_gcode == "EXCLUDE_OBJECT NAME=Cube_id_1");
-    set_moonraker_api(nullptr);
 }

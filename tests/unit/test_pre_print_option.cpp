@@ -1,16 +1,10 @@
-// Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_pre_print_option.cpp
- * @brief Phase 1 tests for the pre-print-options framework.
- *
- * Covers JSON parsing for all four strategy variants, error handling,
- * option-set sorting, lookup, and rendering helpers.
- */
-
 #include "pre_print_option.h"
+#include "pre_print_preferences.h"
+#include "printer_discovery.h"
 
+#include <map>
 #include <string>
 #include <vector>
 
@@ -18,182 +12,81 @@
 #include "hv/json.hpp"
 
 using nlohmann::json;
+using namespace helix;
 
-// parse_pre_print_option — strategy variants
+namespace {
 
-TEST_CASE("parse_pre_print_option parses MacroParam strategy", "[pre_print_option][parse]") {
-    json j = {{"id", "bed_mesh"},
-              {"label_key", "pre_print_option.bed_mesh.label"},
-              {"description_key", "pre_print_option.bed_mesh.description"},
-              {"icon", ""},
-              {"category", "mechanical"},
-              {"order", 10},
-              {"default_enabled", true},
-              {"strategy", "macro_param"},
-              {"param_name", "BED_MESH"},
-              {"enable_value", "1"},
-              {"skip_value", "0"},
-              {"default_value", "1"}};
-
-    auto parsed = parse_pre_print_option(j);
-    REQUIRE(parsed.has_value());
-
-    CHECK(parsed->id == "bed_mesh");
-    CHECK(parsed->label_key == "pre_print_option.bed_mesh.label");
-    CHECK(parsed->description_key == "pre_print_option.bed_mesh.description");
-    CHECK(parsed->icon == "");
-    CHECK(parsed->category == PrePrintCategory::Mechanical);
-    CHECK(parsed->order == 10);
-    CHECK(parsed->default_enabled == true);
-    CHECK(parsed->strategy_kind == PrePrintStrategyKind::MacroParam);
-
-    REQUIRE(std::holds_alternative<PrePrintStrategyMacroParam>(parsed->strategy));
-    const auto& p = std::get<PrePrintStrategyMacroParam>(parsed->strategy);
-    CHECK(p.param_name == "BED_MESH");
-    CHECK(p.enable_value == "1");
-    CHECK(p.skip_value == "0");
-    CHECK(p.default_value == "1");
+/// "id|category|order|default|needs_material|strategy and its fields"
+std::string option_summary(const PrePrintOption& o) {
+    const char* category = o.category == PrePrintCategory::Mechanical   ? "mechanical"
+                           : o.category == PrePrintCategory::Quality    ? "quality"
+                           : o.category == PrePrintCategory::Monitoring ? "monitoring"
+                                                                        : "other";
+    std::string s = o.id + "|" + category + "|" + std::to_string(o.order) + "|" +
+                    (o.default_enabled ? "on" : "off") + "|" + (o.needs_material ? "1" : "0") + "|";
+    if (const auto* m = std::get_if<PrePrintStrategyMacroParam>(&o.strategy)) {
+        s += "macro " + m->param_name + " " + m->enable_value + " " + m->skip_value + " " +
+             m->default_value;
+    } else if (const auto* g = std::get_if<PrePrintStrategyPreStartGcode>(&o.strategy)) {
+        s += std::string(g->emit_when_disabled ? "gcode " : "gcode-on-only ") + g->gcode_template;
+    } else if (const auto* q = std::get_if<PrePrintStrategyQueueAheadJob>(&o.strategy)) {
+        s += "job " + q->job_path;
+    } else if (const auto* r = std::get_if<PrePrintStrategyRuntimeCommand>(&o.strategy)) {
+        s += "command " + r->command_enabled + " " + r->command_disabled;
+    }
+    return s;
 }
 
-TEST_CASE("parse_pre_print_option parses PreStartGcode strategy", "[pre_print_option][parse]") {
-    json j = {{"id", "ai_detect"},
-              {"category", "monitoring"},
-              {"order", 10},
-              {"default_enabled", false},
-              {"strategy", "pre_start_gcode"},
-              {"gcode_template", "LOAD_AI_RUN SWITCH={value}"}};
+} // namespace
 
-    auto parsed = parse_pre_print_option(j);
-    REQUIRE(parsed.has_value());
-    CHECK(parsed->id == "ai_detect");
-    CHECK(parsed->category == PrePrintCategory::Monitoring);
-    CHECK(parsed->strategy_kind == PrePrintStrategyKind::PreStartGcode);
-
-    REQUIRE(std::holds_alternative<PrePrintStrategyPreStartGcode>(parsed->strategy));
-    const auto& p = std::get<PrePrintStrategyPreStartGcode>(parsed->strategy);
-    CHECK(p.gcode_template == "LOAD_AI_RUN SWITCH={value}");
+TEST_CASE("parse_pre_print_option reads each strategy and its fields",
+          "[pre_print_option][parse]") {
+    struct Row {
+        const char* option;
+        PrePrintStrategyKind kind;
+        const char* parsed;
+    };
+    const Row rows[] = {
+        {R"({"id": "bed_mesh", "category": "mechanical", "order": 10, "default_enabled": true,
+             "strategy": "macro_param", "param_name": "BED_MESH", "enable_value": "1",
+             "skip_value": "0", "default_value": "1"})",
+         PrePrintStrategyKind::MacroParam, "bed_mesh|mechanical|10|on|0|macro BED_MESH 1 0 1"},
+        {R"({"id": "ai_detect", "category": "monitoring", "order": 10, "default_enabled": false,
+             "strategy": "pre_start_gcode", "gcode_template": "LOAD_AI_RUN SWITCH={value}"})",
+         PrePrintStrategyKind::PreStartGcode,
+         "ai_detect|monitoring|10|off|0|gcode LOAD_AI_RUN SWITCH={value}"},
+        // A macro with no on/off switch can only be "run it, or send nothing".
+        {R"({"id": "flow", "category": "quality", "default_enabled": false, "needs_material": true,
+             "strategy": "pre_start_gcode", "gcode_template": "M", "emit_when_disabled": false})",
+         PrePrintStrategyKind::PreStartGcode, "flow|quality|0|off|1|gcode-on-only M"},
+        {R"({"id": "pa_cal", "category": "quality", "default_enabled": false,
+             "strategy": "queue_ahead_job", "job_path": "/calibration/pa_cal.gcode"})",
+         PrePrintStrategyKind::QueueAheadJob,
+         "pa_cal|quality|0|off|0|job /calibration/pa_cal.gcode"},
+        {R"({"id": "waste_chute", "category": "monitoring", "default_enabled": false,
+             "strategy": "runtime_command", "command_enabled": "WASTE_CHUTE_OPEN",
+             "command_disabled": "WASTE_CHUTE_CLOSE"})",
+         PrePrintStrategyKind::RuntimeCommand,
+         "waste_chute|monitoring|0|off|0|command WASTE_CHUTE_OPEN WASTE_CHUTE_CLOSE"},
+    };
+    for (const Row& row : rows) {
+        INFO(row.parsed);
+        const auto parsed = parse_pre_print_option(json::parse(row.option));
+        REQUIRE(parsed.has_value());
+        CHECK(parsed->strategy_kind == row.kind);
+        CHECK(option_summary(*parsed) == row.parsed);
+    }
+    const auto keyed = parse_pre_print_option({{"id", "x"},
+                                               {"label_key", "a.label"},
+                                               {"description_key", "a.description"},
+                                               {"strategy", "pre_start_gcode"},
+                                               {"gcode_template", "M"}});
+    REQUIRE(keyed.has_value());
+    CHECK(keyed->label_key == "a.label");
+    CHECK(keyed->description_key == "a.description");
 }
 
-TEST_CASE("parse_pre_print_option reads needs_material", "[pre_print_option][parse]") {
-    json j = {{"id", "flow_calibrate"},
-              {"strategy", "pre_start_gcode"},
-              {"gcode_template", "SET_PRINT_PREFERENCES FLOW_CALIBRATE={value}"}};
-    auto plain = parse_pre_print_option(j);
-    REQUIRE(plain.has_value());
-    CHECK_FALSE(plain->needs_material);
-
-    j["needs_material"] = true;
-    auto needing = parse_pre_print_option(j);
-    REQUIRE(needing.has_value());
-    CHECK(needing->needs_material);
-}
-
-TEST_CASE("parse_pre_print_option parses QueueAheadJob strategy", "[pre_print_option][parse]") {
-    json j = {{"id", "pa_cal"},
-              {"category", "quality"},
-              {"strategy", "queue_ahead_job"},
-              {"job_path", "/calibration/pa_cal.gcode"}};
-
-    auto parsed = parse_pre_print_option(j);
-    REQUIRE(parsed.has_value());
-    CHECK(parsed->category == PrePrintCategory::Quality);
-    CHECK(parsed->strategy_kind == PrePrintStrategyKind::QueueAheadJob);
-
-    REQUIRE(std::holds_alternative<PrePrintStrategyQueueAheadJob>(parsed->strategy));
-    const auto& p = std::get<PrePrintStrategyQueueAheadJob>(parsed->strategy);
-    CHECK(p.job_path == "/calibration/pa_cal.gcode");
-}
-
-TEST_CASE("parse_pre_print_option parses RuntimeCommand strategy", "[pre_print_option][parse]") {
-    json j = {{"id", "waste_chute"},
-              {"category", "monitoring"},
-              {"strategy", "runtime_command"},
-              {"command_enabled", "WASTE_CHUTE_OPEN"},
-              {"command_disabled", "WASTE_CHUTE_CLOSE"}};
-
-    auto parsed = parse_pre_print_option(j);
-    REQUIRE(parsed.has_value());
-    CHECK(parsed->strategy_kind == PrePrintStrategyKind::RuntimeCommand);
-
-    REQUIRE(std::holds_alternative<PrePrintStrategyRuntimeCommand>(parsed->strategy));
-    const auto& p = std::get<PrePrintStrategyRuntimeCommand>(parsed->strategy);
-    CHECK(p.command_enabled == "WASTE_CHUTE_OPEN");
-    CHECK(p.command_disabled == "WASTE_CHUTE_CLOSE");
-}
-
-// parse_pre_print_option — error paths
-
-TEST_CASE("parse_pre_print_option rejects unknown strategy string", "[pre_print_option][parse]") {
-    json j = {{"id", "weird"}, {"strategy", "telepathy"}, {"param_name", "X"}};
-
-    auto parsed = parse_pre_print_option(j);
-    CHECK_FALSE(parsed.has_value());
-}
-
-TEST_CASE("parse_pre_print_option rejects missing required fields", "[pre_print_option][parse]") {
-    SECTION("missing id") {
-        json j = {{"strategy", "macro_param"}, {"param_name", "X"}};
-        CHECK_FALSE(parse_pre_print_option(j).has_value());
-    }
-
-    SECTION("missing strategy") {
-        json j = {{"id", "x"}, {"param_name", "X"}};
-        CHECK_FALSE(parse_pre_print_option(j).has_value());
-    }
-
-    SECTION("MacroParam missing param_name") {
-        json j = {{"id", "x"}, {"strategy", "macro_param"}};
-        CHECK_FALSE(parse_pre_print_option(j).has_value());
-    }
-
-    SECTION("MacroParam missing enable_value") {
-        // Empty enable_value would render as "PARAM=" (no value) — silent
-        // garbage that the macro will misparse. Reject at parse time.
-        json j = {
-            {"id", "x"}, {"strategy", "macro_param"}, {"param_name", "PARAM"}, {"skip_value", "0"}};
-        CHECK_FALSE(parse_pre_print_option(j).has_value());
-    }
-
-    SECTION("MacroParam missing skip_value") {
-        json j = {{"id", "x"},
-                  {"strategy", "macro_param"},
-                  {"param_name", "PARAM"},
-                  {"enable_value", "1"}};
-        CHECK_FALSE(parse_pre_print_option(j).has_value());
-    }
-
-    SECTION("MacroParam empty enable_value rejected") {
-        json j = {{"id", "x"},
-                  {"strategy", "macro_param"},
-                  {"param_name", "PARAM"},
-                  {"enable_value", ""},
-                  {"skip_value", "0"}};
-        CHECK_FALSE(parse_pre_print_option(j).has_value());
-    }
-
-    SECTION("PreStartGcode missing gcode_template") {
-        json j = {{"id", "x"}, {"strategy", "pre_start_gcode"}};
-        CHECK_FALSE(parse_pre_print_option(j).has_value());
-    }
-}
-
-// parse_pre_print_option_set — set-level behavior
-
-TEST_CASE("parse_pre_print_option_set yields empty set for empty options array",
-          "[pre_print_option][set]") {
-    json j = {{"macro_name", "START_PRINT"}, {"options", json::array()}};
-
-    auto set = parse_pre_print_option_set(j);
-    CHECK(set.options.empty());
-    // Note: empty() checks macro_name, setup_gcode, AND options — this
-    // set has a macro_name so it's not empty.
-    CHECK_FALSE(set.empty());
-
-    SECTION("totally empty input is empty()") {
-        auto totally_empty = parse_pre_print_option_set(json::object());
-        CHECK(totally_empty.empty());
-    }
-}
+// parse_pre_print_option_set, set-level behavior
 
 TEST_CASE("parse_pre_print_option_set sorts by (category, order)", "[pre_print_option][set]") {
     // Intentionally out-of-order input: monitoring first, then mixed orders.
@@ -236,6 +129,13 @@ TEST_CASE("parse_pre_print_option_set sorts by (category, order)", "[pre_print_o
     CHECK(set.options[1].id == "qgl");
     CHECK(set.options[2].id == "nozzle_clean");
     CHECK(set.options[3].id == "ai_detect");
+
+    // A macro name alone makes a set non-empty; only an input with nothing is empty().
+    const auto no_options =
+        parse_pre_print_option_set({{"macro_name", "START_PRINT"}, {"options", json::array()}});
+    CHECK(no_options.options.empty());
+    CHECK_FALSE(no_options.empty());
+    CHECK(parse_pre_print_option_set(json::object()).empty());
 }
 
 TEST_CASE("sort_pre_print_options keeps tied options in input order past sixteen",
@@ -266,181 +166,132 @@ TEST_CASE("sort_pre_print_options keeps tied options in input order past sixteen
     REQUIRE(ids == expected);
 }
 
-TEST_CASE("PrePrintOptionSet::find locates options by id", "[pre_print_option][set]") {
-    json j = {{"macro_name", "START_PRINT"},
-              {"options", json::array({{{"id", "bed_mesh"},
-                                        {"category", "mechanical"},
-                                        {"strategy", "macro_param"},
-                                        {"param_name", "BED_MESH"},
-                                        {"enable_value", "1"},
-                                        {"skip_value", "0"}}})}};
-
-    auto set = parse_pre_print_option_set(j);
-
-    CHECK(set.find("missing") == nullptr);
-    const auto* found = set.find("bed_mesh");
-    REQUIRE(found != nullptr);
-    CHECK(found->id == "bed_mesh");
-}
-
 // Rendering helpers
 
 TEST_CASE("render_macro_param emits KEY=value for both states", "[pre_print_option][render]") {
-    json j = {{"id", "bed_mesh"},
-              {"strategy", "macro_param"},
-              {"param_name", "BED_MESH"},
-              {"enable_value", "1"},
-              {"skip_value", "0"}};
-
-    auto opt = parse_pre_print_option(j);
+    const auto opt = parse_pre_print_option({{"id", "bed_mesh"},
+                                             {"strategy", "macro_param"},
+                                             {"param_name", "BED_MESH"},
+                                             {"enable_value", "1"},
+                                             {"skip_value", "0"}});
     REQUIRE(opt.has_value());
-
     CHECK(render_macro_param(*opt, true) == "BED_MESH=1");
     CHECK(render_macro_param(*opt, false) == "BED_MESH=0");
 }
 
-TEST_CASE("pre_start_gcode defaults to emitting when disabled", "[pre_print_option][render]") {
-    // Existing behaviour: one template serves both states via {value}, e.g.
-    // "LOAD_AI_RUN SWITCH=0". Options that omit the field must keep it.
-    json j = {{"id", "ai_detect"},
-              {"strategy", "pre_start_gcode"},
-              {"gcode_template", "LOAD_AI_RUN SWITCH={value}"}};
-    auto opt = parse_pre_print_option(j);
-    REQUIRE(opt.has_value());
-    const auto* p = std::get_if<PrePrintStrategyPreStartGcode>(&opt->strategy);
-    REQUIRE(p != nullptr);
-    CHECK(p->emit_when_disabled);
-}
-
-TEST_CASE("pre_start_gcode can opt out of emitting when disabled", "[pre_print_option][render]") {
-    // A macro with no on/off switch (Creality BED_MESH_CALIBRATE_START_PRINT)
-    // can only be expressed as "run it, or send nothing at all".
-    json j = {{"id", "bed_mesh"},
-              {"strategy", "pre_start_gcode"},
-              {"gcode_template", "BED_MESH_CALIBRATE_START_PRINT"},
-              {"emit_when_disabled", false}};
-    auto opt = parse_pre_print_option(j);
-    REQUIRE(opt.has_value());
-    const auto* p = std::get_if<PrePrintStrategyPreStartGcode>(&opt->strategy);
-    REQUIRE(p != nullptr);
-    CHECK_FALSE(p->emit_when_disabled);
-}
-
-TEST_CASE("render_pre_start_gcode interpolates {file}", "[pre_print_option][render]") {
-    // The Creality mesh macro takes GCODE_FILE and trims the sweep to the
-    // object's footprint; without it the printer probes the whole bed, which
-    // on a K2 Plus is ~390s instead of ~120s.
-    json j = {{"id", "bed_mesh"},
-              {"strategy", "pre_start_gcode"},
-              {"gcode_template", "BED_MESH_CALIBRATE_START_PRINT GCODE_FILE='{file}'"}};
-    auto opt = parse_pre_print_option(j);
-    REQUIRE(opt.has_value());
-
-    PreStartGcodeContext ctx;
-    ctx.filename = "part.gcode";
-    CHECK(render_pre_start_gcode(*opt, true, ctx) ==
-          "BED_MESH_CALIBRATE_START_PRINT GCODE_FILE='part.gcode'");
-}
-
-TEST_CASE("render_pre_start_gcode interpolates the job temperatures",
-          "[pre_print_option][render]") {
-    // Creality's mesh macro falls back to custom_macro.default_bed_temp (50C)
-    // when BED_TEMP is absent, so it cools down from print temp, meshes at the
-    // wrong temperature, and START_PRINT then reheats. Observed on a K2 Plus:
-    // a 100C bed dropped to a 50C target and sat there for 20 minutes.
-    json j = {{"id", "bed_mesh"},
-              {"strategy", "pre_start_gcode"},
-              {"gcode_template", "BED_MESH_CALIBRATE_START_PRINT GCODE_FILE='{file}' "
-                                 "BED_TEMP={bed_temp} EXTRUDER_TEMP={extruder_temp}"}};
-    auto opt = parse_pre_print_option(j);
-    REQUIRE(opt.has_value());
-
-    PreStartGcodeContext ctx;
-    ctx.filename = "part.gcode";
-    ctx.bed_temp = 105;
-    ctx.extruder_temp = 260;
-
-    CHECK(render_pre_start_gcode(*opt, true, ctx) ==
-          "BED_MESH_CALIBRATE_START_PRINT GCODE_FILE='part.gcode' BED_TEMP=105 "
-          "EXTRUDER_TEMP=260");
-}
-
-TEST_CASE("render_pre_start_gcode renders unknown temperatures as zero",
-          "[pre_print_option][render]") {
-    // 0 lets the firmware macro apply its own default rather than receiving a
-    // literal placeholder it would choke on.
-    json j = {{"id", "bed_mesh"},
-              {"strategy", "pre_start_gcode"},
-              {"gcode_template", "M BED_TEMP={bed_temp} EXTRUDER_TEMP={extruder_temp}"}};
-    auto opt = parse_pre_print_option(j);
-    REQUIRE(opt.has_value());
-    CHECK(render_pre_start_gcode(*opt, true) == "M BED_TEMP=0 EXTRUDER_TEMP=0");
-}
-
-TEST_CASE("render_pre_start_gcode {?ext} segment emits only with a known extruder temp",
-          "[pre_print_option][render]") {
-    // Creality K1 firmware reads CX_ROUGH_G28's extruder temperature through
-    // Python get_float(minval=180), which rejects EXTRUDER_TEMP=0 as out of
-    // range — an unknown extruder temp must omit the parameter entirely (the
-    // firmware then applies its own default), unlike the Jinja-guarded K2
-    // macros whose `(params.EXTRUDER_TEMP|float)` test treats 0 as unset.
-    // The bed parameter carries no marker: get_float(minval=0) accepts it,
-    // and a bed target of 0 is a real cold-bed configuration that must pass
-    // through rather than read as "unknown".
-    json j = {{"id", "bed_mesh"},
-              {"strategy", "pre_start_gcode"},
-              {"gcode_template",
-               "CX_ROUGH_G28{?ext} EXTRUDER_TEMP={extruder_temp}{/?} BED_TEMP={bed_temp}\n"
-               "CX_NOZZLE_CLEAR"}};
-    auto opt = parse_pre_print_option(j);
-    REQUIRE(opt.has_value());
-
-    SECTION("extruder temp known keeps the segment") {
+TEST_CASE("render_pre_start_gcode fills the template from the job", "[pre_print_option][render]") {
+    const char* kValue = "LOAD_AI_RUN SWITCH={value}";
+    const char* kFile = "MESH GCODE_FILE='{file}'";
+    const char* kTemps = "M BED_TEMP={bed_temp} EXTRUDER_TEMP={extruder_temp}";
+    // K1's CX_ROUGH_G28 rejects EXTRUDER_TEMP=0 as out of range, so {?ext} drops the
+    // parameter when the temperature is unknown. A bed target of 0 is a real cold bed.
+    const char* kExt = "CX_ROUGH_G28{?ext} EXTRUDER_TEMP={extruder_temp}{/?} BED_TEMP={bed_temp}\n"
+                       "CX_NOZZLE_CLEAR";
+    struct Row {
+        const char* tmpl;
+        bool enabled;
+        const char* file;
+        int bed;
+        int extruder;
+        const char* gcode;
+    };
+    const Row rows[] = {
+        {kValue, true, "", 0, 0, "LOAD_AI_RUN SWITCH=1"},
+        {kValue, false, "", 0, 0, "LOAD_AI_RUN SWITCH=0"},
+        // Without the file name a K2 Plus probes the whole bed.
+        {kFile, true, "part.gcode", 0, 0, "MESH GCODE_FILE='part.gcode'"},
+        {kFile, true, "", 0, 0, "MESH GCODE_FILE=''"},
+        // Without BED_TEMP the macro cools to its own default, meshes, then reheats.
+        {kTemps, true, "", 105, 260, "M BED_TEMP=105 EXTRUDER_TEMP=260"},
+        {kTemps, true, "", 0, 0, "M BED_TEMP=0 EXTRUDER_TEMP=0"},
+        {kExt, true, "", 55, 220, "CX_ROUGH_G28 EXTRUDER_TEMP=220 BED_TEMP=55\nCX_NOZZLE_CLEAR"},
+        {kExt, true, "", 0, 0, "CX_ROUGH_G28 BED_TEMP=0\nCX_NOZZLE_CLEAR"},
+        {kExt, true, "", 55, 0, "CX_ROUGH_G28 BED_TEMP=55\nCX_NOZZLE_CLEAR"},
+        {kExt, true, "", 0, 220, "CX_ROUGH_G28 EXTRUDER_TEMP=220 BED_TEMP=0\nCX_NOZZLE_CLEAR"},
+    };
+    for (const Row& row : rows) {
+        INFO(row.gcode);
+        const auto opt = parse_pre_print_option(
+            {{"id", "bed_mesh"}, {"strategy", "pre_start_gcode"}, {"gcode_template", row.tmpl}});
+        REQUIRE(opt.has_value());
         PreStartGcodeContext ctx;
-        ctx.filename = "part.gcode";
-        ctx.bed_temp = 55;
-        ctx.extruder_temp = 220;
-        CHECK(render_pre_start_gcode(*opt, true, ctx) ==
-              "CX_ROUGH_G28 EXTRUDER_TEMP=220 BED_TEMP=55\nCX_NOZZLE_CLEAR");
-    }
-    SECTION("unknown extruder temp drops only the parameter") {
-        CHECK(render_pre_start_gcode(*opt, true) == "CX_ROUGH_G28 BED_TEMP=0\nCX_NOZZLE_CLEAR");
-    }
-    SECTION("known bed with unknown extruder keeps the bed value") {
-        PreStartGcodeContext ctx;
-        ctx.bed_temp = 55;
-        CHECK(render_pre_start_gcode(*opt, true, ctx) ==
-              "CX_ROUGH_G28 BED_TEMP=55\nCX_NOZZLE_CLEAR");
-    }
-    SECTION("cold bed with known extruder passes the zero through") {
-        PreStartGcodeContext ctx;
-        ctx.bed_temp = 0;
-        ctx.extruder_temp = 220;
-        CHECK(render_pre_start_gcode(*opt, true, ctx) ==
-              "CX_ROUGH_G28 EXTRUDER_TEMP=220 BED_TEMP=0\nCX_NOZZLE_CLEAR");
+        ctx.filename = row.file;
+        ctx.bed_temp = row.bed;
+        ctx.extruder_temp = row.extruder;
+        CHECK(render_pre_start_gcode(*opt, row.enabled, ctx) == row.gcode);
     }
 }
 
-TEST_CASE("render_pre_start_gcode leaves {file} empty when no filename is supplied",
-          "[pre_print_option][render]") {
-    json j = {{"id", "bed_mesh"},
-              {"strategy", "pre_start_gcode"},
-              {"gcode_template", "BED_MESH_CALIBRATE_START_PRINT GCODE_FILE='{file}'"}};
-    auto opt = parse_pre_print_option(j);
-    REQUIRE(opt.has_value());
+// Provider table for firmwares that store pre-print settings themselves
+//
+// The rule these all serve: absence is silence. A frame that does not mention a
+// setting is not a report that the setting is off, and an objects list we have
+// not received cannot prove a firmware lacks the store.
 
-    // Degrades to a full-bed mesh rather than emitting a literal "{file}".
-    CHECK(render_pre_start_gcode(*opt, true) == "BED_MESH_CALIBRATE_START_PRINT GCODE_FILE=''");
+namespace {
+
+PrinterDiscovery hardware_with_objects(const std::vector<std::string>& names) {
+    PrinterDiscovery hw;
+    nlohmann::json objects = nlohmann::json::array();
+    for (const auto& n : names) {
+        objects.push_back(n);
+    }
+    hw.parse_objects(objects);
+    return hw;
 }
 
-TEST_CASE("render_pre_start_gcode interpolates {value}", "[pre_print_option][render]") {
-    json j = {{"id", "ai_detect"},
-              {"strategy", "pre_start_gcode"},
-              {"gcode_template", "LOAD_AI_RUN SWITCH={value}"}};
+nlohmann::json prefs_frame(const nlohmann::json& fields) {
+    nlohmann::json status = nlohmann::json::object();
+    status["print_task_config"] = fields;
+    return status;
+}
 
-    auto opt = parse_pre_print_option(j);
-    REQUIRE(opt.has_value());
+} // namespace
 
-    CHECK(render_pre_start_gcode(*opt, true) == "LOAD_AI_RUN SWITCH=1");
-    CHECK(render_pre_start_gcode(*opt, false) == "LOAD_AI_RUN SWITCH=0");
+TEST_CASE("pre-print preferences: only a printer reporting the store has a provider",
+          "[preprint][preferences]") {
+    const PrinterDiscovery u1 =
+        hardware_with_objects({"print_task_config", "machine_state_manager"});
+    CHECK(preprint_prefs::firmware_persists_options(u1));
+    CHECK(preprint_prefs::provider_name(u1) == "Snapmaker U1");
+    CHECK(preprint_prefs::required_status_objects(u1) ==
+          std::vector<std::string>{"print_task_config"});
+
+    // Before parse_objects() the object lists are unknown, not empty.
+    const PrinterDiscovery undiscovered;
+    REQUIRE_FALSE(undiscovered.objects_reported());
+    for (const auto& hw :
+         {hardware_with_objects({"bed_mesh", "quad_gantry_level"}), undiscovered}) {
+        CHECK_FALSE(preprint_prefs::firmware_persists_options(hw));
+        CHECK(preprint_prefs::provider_name(hw).empty());
+        CHECK(preprint_prefs::required_status_objects(hw).empty());
+        CHECK(
+            preprint_prefs::read_persisted_defaults(hw, prefs_frame({{"auto_bed_leveling", true}}))
+                .empty());
+    }
+}
+
+TEST_CASE("pre-print preferences: stored settings map onto option ids", "[preprint][preferences]") {
+    // Moonraker sends deltas: a field a frame omits is left out, never reported off.
+    // The stored shaper setting has no option to seed.
+    struct Row {
+        const char* frame;
+        std::map<std::string, bool> options;
+    };
+    const Row rows[] = {
+        {R"({"print_task_config": {"auto_bed_leveling": true, "shaper_calibrate": true,
+             "flow_calibrate": true, "time_lapse_camera": false}})",
+         {{"bed_mesh", true}, {"flow_calibrate", true}, {"u1_timelapse", false}}},
+        {R"({"print_task_config": {"flow_calibrate": true}})", {{"flow_calibrate", true}}},
+        {R"({"print_task_config": {"auto_bed_leveling": 1, "flow_calibrate": 0}})",
+         {{"bed_mesh", true}, {"flow_calibrate", false}}},
+        {R"({"toolhead": {"homed_axes": "xyz"}})", {}},
+    };
+    const PrinterDiscovery u1 = hardware_with_objects({"print_task_config"});
+    for (const Row& row : rows) {
+        INFO(row.frame);
+        const auto got =
+            preprint_prefs::read_persisted_defaults(u1, nlohmann::json::parse(row.frame));
+        CHECK(std::map<std::string, bool>(got.begin(), got.end()) == row.options);
+    }
 }

@@ -37,7 +37,7 @@ The Standard Macros system provides a unified registry that maps semantic operat
 | `bed_mesh` | Bed mesh calibration | BED_MESH_CALIBRATE, G29 | HELIX_BED_MESH_IF_NEEDED |
 | `bed_level` | Physical bed leveling | QUAD_GANTRY_LEVEL, QGL, Z_TILT_ADJUST | - |
 | `screws_tilt` | Bed screw adjustment | SCREWS_TILT_CALCULATE, BED_LEVEL_SCREWS_TUNE | - |
-| `clean_nozzle` | Nozzle cleaning | CLEAN_NOZZLE, NOZZLE_WIPE, WIPE_NOZZLE, CLEAR_NOZZLE | HELIX_CLEAN_NOZZLE |
+| `clean_nozzle` | Nozzle cleaning | CLEAN_NOZZLE, NOZZLE_WIPE, WIPE_NOZZLE, CLEAR_NOZZLE, PURGE_NOZZLE, NOZZLE_CLEAN; then a NOZZLE_CLEAN or BOX_NOZZLE_CLEAN command a Klipper extra registers (`printer.gcode.help`) | HELIX_CLEAN_NOZZLE, only with `variable_brush_x` and `variable_brush_y` set |
 | `heat_soak` | Chamber/bed soak | HEAT_SOAK, CHAMBER_SOAK, SOAK | - |
 | `park_toolhead` | Park the toolhead | PARK, PARK_TOOLHEAD, TOOLHEAD_PARK | HELIX_PARK_TOOLHEAD (not shipped) |
 | `nozzle_offset_cal` | Nozzle offset calibration | none (user picks it in Settings > Printing > Filament, shown with 2+ tools) | none; the Controls Nozzle Offset tile stays hidden until it is set |
@@ -230,6 +230,9 @@ When executing a macro, the system checks in order:
 The Controls Panel has 2 quick-action macro buttons. These are configured as:
 - `quick_button_1`: References a slot name (e.g., `"clean_nozzle"`)
 - `quick_button_2`: References a slot name (e.g., `"bed_level"`)
+
+A button never set shows its default, unless a button the user set already runs
+that action: then it is empty.
 
 ---
 

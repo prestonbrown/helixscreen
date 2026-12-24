@@ -7,6 +7,7 @@
 #include "mock/moonraker_client_mock_impl.h"
 #include "moonraker_client_mock_internal.h"
 #include "printer_discovery.h"
+#include "timelapse_host_mock.h"
 
 #include <spdlog/spdlog.h>
 
@@ -198,7 +199,7 @@ static void append_led_effect_status(json& status_obj, const json& objects,
     }
 }
 
-json get_mock_gcode_macro_config() {
+json get_mock_gcode_macro_config(helix::mock::PrinterType type) {
     json cfg;
     const auto padded = helix::sim::mock_padded_macro_names();
     for (size_t i = 0; i < padded.size(); i++) {
@@ -229,6 +230,10 @@ json get_mock_gcode_macro_config() {
         {"description", "Full print start sequence: homes all axes, heats bed to target, "
                         "waits for chamber soak if specified, performs QGL and adaptive bed "
                         "mesh, then heats nozzle and primes"}};
+    // Wrappers every mock file runs: Klipper gives each listed macro a body.
+    cfg["gcode_macro g28"] = {{"rename_existing", "G28.1"}, {"gcode", "G28.1 {rawparams}"}};
+    cfg["gcode_macro set_print_stats_info"] = {{"rename_existing", "SET_PRINT_STATS_INFO_BASE"},
+                                               {"gcode", "SET_PRINT_STATS_INFO_BASE {rawparams}"}};
     cfg["gcode_macro pause"] = {{"gcode", "SAVE_GCODE_STATE\nBASE_PAUSE"}};
     cfg["gcode_macro resume"] = {{"gcode", "RESTORE_GCODE_STATE\nBASE_RESUME"}};
     cfg["gcode_macro cancel_print"] = {{"gcode", "TURN_OFF_HEATERS\nCANCEL_PRINT_BASE"},
@@ -241,6 +246,22 @@ json get_mock_gcode_macro_config() {
     cfg["gcode_macro unload_filament"] = {{"gcode",
                                            "{% set TEMP = params.TEMP|default(220)|int %}\n"
                                            "M109 S{TEMP}\nG1 E-50 F300"}};
+    if (helix::mock::timelapse_helix_macros_loaded()) {
+        // As the pack ships it: no brush position.
+        cfg["gcode_macro HELIX_CLEAN_NOZZLE"] = {
+            {"gcode", "{% if brush_x >= 0 %}G0 X{brush_x}{% else %}G1 E-2{% endif %}"},
+            {"variable_brush_x", "-1"},
+            {"variable_brush_y", "-1"}};
+    }
+    if (type == helix::mock::PrinterType::FLASHFORGE_CREATOR5_ZMOD) {
+        // Z-Mod's own (ghzserg/z_c5pro base.cfg): with no T it mounts and purges T0.
+        cfg["gcode_macro PURGE_FILAMENT"] = {{"gcode",
+                                              "{% set t = params.T|default(0)|int %}\n"
+                                              "{% set trash = params.TRASH|default(0)|int %}\n"
+                                              "_T_IN T={t}\n"
+                                              "{% set speed = params.SPEED|default(450)|int %}\n"
+                                              "G1 E25 F{speed}"}};
+    }
     return cfg;
 }
 
@@ -369,6 +390,9 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
         if (self->impl().get_printer_type() == MoonrakerClientMock::PrinterType::CREALITY_K2_PLUS) {
             commands["SET_NOZZLE_DIAMETER"] = "Set the nozzle diameter";
         }
+        if (self->impl().is_mock_cfs() && std::getenv("HELIX_MOCK_CFS_FORK") != nullptr) {
+            commands["NOZZLE_CLEAN"] = "Clean the nozzle; RETURN=1 comes back afterwards";
+        }
         if (self->impl().is_mock_afc_rig()) {
             // The AFC DEV lane commands the AFC mock answers.
             commands["AFC_SET_SPOOL_TEMP"] = "Set spool temperatures for a lane";
@@ -486,7 +510,8 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
                 config_section.merge_patch(led_effect_configfile_sections(self));
 
                 // Gcode macro templates for param detection testing
-                config_section.merge_patch(get_mock_gcode_macro_config());
+                config_section.merge_patch(
+                    get_mock_gcode_macro_config(self->impl().get_printer_type()));
 
                 // Probe section — where ProbeSensorManager::on_discovered()
                 // reads z_offset from on the real discovery path.
@@ -577,7 +602,8 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
                 status_obj["configfile"]["settings"].merge_patch(chamber_sections);
                 // Klipper lists every gcode_macro in settings too, with its gcode
                 // text; the macro call-graph analyzers read them from there.
-                status_obj["configfile"]["settings"].merge_patch(get_mock_gcode_macro_config());
+                status_obj["configfile"]["settings"].merge_patch(
+                    get_mock_gcode_macro_config(self->impl().get_printer_type()));
                 // A probe's saved calibration, which the Calibration hub reads from settings.
                 status_obj["configfile"]["settings"].merge_patch(
                     probe_saved_sections(self->impl().get_printer_type()));
@@ -714,7 +740,7 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
                 status_obj["lane_status"] = self->impl().lane_status_json();
             }
             if (objects.contains(MoonrakerClientMock::Impl::kMockLaneTagsObject) &&
-                self->impl().is_mock_lane_status()) {
+                self->impl().is_mock_lane_tags()) {
                 status_obj[MoonrakerClientMock::Impl::kMockLaneTagsObject] =
                     self->impl().lane_tags_json();
             }
@@ -1103,7 +1129,7 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
                 status_obj["lane_status"] = self->impl().lane_status_json();
             }
             if (objects.contains(MoonrakerClientMock::Impl::kMockLaneTagsObject) &&
-                self->impl().is_mock_lane_status()) {
+                self->impl().is_mock_lane_tags()) {
                 status_obj[MoonrakerClientMock::Impl::kMockLaneTagsObject] =
                     self->impl().lane_tags_json();
             }
@@ -1442,7 +1468,8 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
                          }
                          cfg.merge_patch(led_effect_configfile_sections(self));
                          // Gcode macro templates for param detection testing
-                         cfg.merge_patch(get_mock_gcode_macro_config());
+                         cfg.merge_patch(
+                             get_mock_gcode_macro_config(self->impl().get_printer_type()));
                          cfg.merge_patch(get_mock_probe_config(self->impl().get_printer_type()));
                          return cfg;
                      }()}};
@@ -1453,7 +1480,8 @@ void register_object_handlers(std::unordered_map<std::string, MethodHandler>& re
                 status_obj["configfile"]["settings"].merge_patch(chamber_sections);
                 // Klipper lists every gcode_macro in settings too, with its gcode
                 // text; the macro call-graph analyzers read them from there.
-                status_obj["configfile"]["settings"].merge_patch(get_mock_gcode_macro_config());
+                status_obj["configfile"]["settings"].merge_patch(
+                    get_mock_gcode_macro_config(self->impl().get_printer_type()));
                 // A probe's saved calibration, which the Calibration hub reads from settings.
                 status_obj["configfile"]["settings"].merge_patch(
                     probe_saved_sections(self->impl().get_printer_type()));

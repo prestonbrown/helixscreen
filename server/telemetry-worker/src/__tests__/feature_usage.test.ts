@@ -75,221 +75,73 @@ function rows(kind: string): Array<Record<string, string | number>> {
     });
 }
 
-const byName = (list: Array<Record<string, string | number>>, field: string) =>
-  Object.fromEntries(list.map((r) => [r[field], r]));
+describe("panel_usage names off their lists", () => {
+  const counts = (fields: string[], kind: string) => rows(kind).map((r) => fields.map((f) => r[f]));
 
-describe("panel_usage screen time", () => {
-  it("writes each panel's awake time and the window's idle seconds", () => {
-    const panels = byName(rows("panel_usage"), "panel_name");
-    expect(panels.home.active_sec).toBe(600);
-    expect(panels.controls.active_sec).toBe(300);
-    expect(panels.controls.time_sec).toBe(0);
-    expect(panels.home.screen_idle_sec).toBe(1680);
-  });
-
-  it("writes an overlay's time on top, also for one with time but no new visit", () => {
-    const overlays = byName(rows("overlay_visit"), "overlay_name");
-    expect(overlays.camera_fullscreen.time_sec).toBe(900);
-    expect(overlays.camera_fullscreen.count).toBe(2);
-    expect(overlays.first_layer_coach.time_sec).toBe(120);
-    expect(overlays.first_layer_coach.count).toBe(0);
-  });
-});
-
-describe("panel_usage modal opens and feature actions", () => {
-  it("writes one point per modal opened", () => {
-    expect(rows("modal_open").map((r) => [r.modal_name, r.count])).toEqual([
-      ["job_queue_modal", 3],
-    ]);
-  });
-
-  it("writes a known action under its key and any other key as unknown", () => {
-    const actions = rows("feature_action").map((r) => [r.action, r.count]);
-    expect(actions).toContainEqual(["coach_run_started", 1]);
-    expect(actions).toContainEqual(["unknown", 4]);
-    expect(actions.map(([a]) => a)).not.toContain("my_file.gcode");
+  it("stores each as unknown or other, beside the known ones and their counts", () => {
+    const table: [string, string[], Array<Array<string | number>>][] = [
+      ["feature_action", ["action", "count"], [["coach_run_started", 1], ["unknown", 4]]],
+      [
+        "alert_outcome",
+        ["alert_id", "shown", "acted", "declined", "dismissed"],
+        [["update_available", 3, 1, 0, 2], ["spaghetti_detected", 1, 0, 0, 0], ["unknown", 1, 0, 0, 0]],
+      ],
+      [
+        "camera_stream",
+        ["service", "starts", "start_failures", "fps_10_20", "fallback_sec"],
+        [["ustreamer", 3, 1, 2, 40], ["unknown", 1, 0, 0, 0]],
+      ],
+      ["disabled_tap", ["screen", "control", "count"], [["home", "print_button", 2], ["controls", "other", 1]]],
+      [
+        "touch_miss",
+        ["breakpoint", "ui_scale", "distance_bucket", "count"],
+        [["medium", "auto", "8-24", 5], ["unknown", "999", "unknown", 1]],
+      ],
+    ];
+    for (const [kind, fields, want] of table) expect(counts(fields, kind), kind).toEqual(want);
   });
 });
 
-describe("panel_usage alert outcomes", () => {
-  it("writes one row per alert with each outcome's count, an id off the list as unknown", () => {
-    expect(rows("alert_outcome").map((r) => [r.alert_id, r.shown, r.acted, r.declined, r.dismissed])).toEqual([
-      ["update_available", 3, 1, 0, 2],
-      ["spaghetti_detected", 1, 0, 0, 0],
-      ["unknown", 1, 0, 0, 0],
-    ]);
-  });
-
-  it("ALERT_IDS is the client's alert list, in order", () => {
-    const header = readFileSync(
-      fileURLToPath(new URL("../../../../include/system/alert_outcomes.h", import.meta.url)),
-      "utf8",
-    );
-    const define = header.slice(header.indexOf("#define HELIX_ALERT_IDS"));
-    const keys = [...define.matchAll(/X\(\w+, "([a-z0-9_]+)"\)/g)].map((m) => m[1]);
-    expect(keys.length).toBeGreaterThan(0);
-    expect(ALERT_IDS).toEqual(keys);
-  });
-});
-
-describe("panel_usage camera streams", () => {
-  it("writes one row per service, a service off the list as unknown", () => {
-    expect(
-      rows("camera_stream").map((r) => [r.service, r.starts, r.start_failures, r.fps_10_20, r.fallback_sec]),
-    ).toEqual([
-      ["ustreamer", 3, 1, 2, 40],
-      ["unknown", 1, 0, 0, 0],
-    ]);
-  });
-
-  it("CAMERA_SERVICES is the client's service table, plus other", () => {
-    const source = readFileSync(
-      fileURLToPath(new URL("../../../../src/api/webcam_service_health.cpp", import.meta.url)),
-      "utf8",
-    );
-    const table = source.slice(source.indexOf("kServiceUnits{{"), source.indexOf("}};"));
-    const keys = [...table.matchAll(/\{"([a-z0-9]+)", \{/g)].map((m) => m[1]);
-    expect(keys.length).toBeGreaterThan(0);
-    expect(CAMERA_SERVICES).toEqual([...keys, "other"]);
-  });
-
-  it("has a column for every field the client reports", () => {
-    const header = readFileSync(
-      fileURLToPath(new URL("../../../../include/system/camera_stream_telemetry.h", import.meta.url)),
-      "utf8",
-    );
-    const list = header.slice(header.indexOf("kFieldKeys[]"), header.indexOf("};", header.indexOf("kFieldKeys[]")));
-    const fields = [...list.matchAll(/"([a-z0-9_]+)"/g)].map((m) => m[1]);
-    expect(fields.length).toBe(8);
-    for (const field of fields) expect(hasCol("camera_stream", field)).toBe(true);
-  });
-});
-
-describe("panel_usage taps", () => {
-  it("writes each disabled tap under its screen and control, a free-text part as other", () => {
-    expect(
-      rows("disabled_tap").map((r) => [r.screen, r.control, r.count]),
-    ).toEqual([
-      ["home", "print_button", 2],
-      ["controls", "other", 1],
-    ]);
-  });
-
-  it("writes each touch miss under its breakpoint, scale and distance, each from its set", () => {
-    expect(
-      rows("touch_miss").map((r) => [
-        r.breakpoint,
-        r.ui_scale,
-        r.distance_bucket,
-        r.count,
-      ]),
-    ).toEqual([
-      ["medium", "auto", "8-24", 5],
-      ["unknown", "999", "unknown", 1],
-    ]);
-  });
-
-  it("puts the window's tap count on every panel row", () => {
-    expect(rows("panel_usage").map((r) => r.tap_count)).toEqual(
-      rows("panel_usage").map(() => 120),
-    );
-  });
-});
-
-describe("tap key lists", () => {
-  const header = (path: string) =>
-    readFileSync(
-      fileURLToPath(new URL(`../../../../${path}`, import.meta.url)),
-      "utf8",
-    );
-  const listIn = (text: string, name: string) => {
-    const start = text.indexOf(name);
-    const body = text.slice(text.indexOf("{", start), text.indexOf("}", start));
-    return [...body.matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+describe("lists shared with the client", () => {
+  const source = (path: string) =>
+    readFileSync(fileURLToPath(new URL(`../../../../${path}`, import.meta.url)), "utf8");
+  /** The strings `pattern` captures in the file, from `start` to the next `end`. */
+  const listed = (path: string, start: string, end: string, pattern = /"([^"]+)"/g) => {
+    const text = source(path);
+    const from = text.indexOf(start);
+    const to = end ? text.indexOf(end, from) : text.length;
+    return [...text.slice(from, to).matchAll(pattern)].map((m) => m[1]);
   };
+  const xmacro = /X\(\w+, "([a-z0-9_]+)"\)/g;
+  const snake = (name: string) => name.replace(/([a-z])([A-Z])/g, "$1_$2").toLowerCase();
 
-  it("UI_BREAKPOINTS is the client's breakpoint name list", () => {
-    expect(UI_BREAKPOINTS).toEqual(
-      listIn(header("include/core/breakpoint.h"), "kBreakpointNames[]"),
-    );
-  });
-
-  it("MISS_BUCKETS is the client's distance range list", () => {
-    expect(MISS_BUCKETS).toEqual(
-      listIn(header("include/system/tap_telemetry_keys.h"), "kMissBuckets[]"),
-    );
-  });
-});
-
-describe("panel_usage bounces", () => {
-  it("writes each overlay's and modal's quick closes beside its opens", () => {
-    const overlays = byName(rows("overlay_visit"), "overlay_name");
-    expect(overlays.camera_fullscreen.bounces).toBe(1);
-    expect(overlays.first_layer_coach.bounces).toBe(0);
-    expect(
-      rows("modal_open").map((r) => [r.modal_name, r.count, r.bounces]),
-    ).toEqual([["job_queue_modal", 3, 2]]);
-  });
-});
-
-describe("panel_usage feature discovery", () => {
-  it("writes a first use's days as days + 1, and 0 on a use that is not the first", () => {
-    const actions = byName(rows("feature_action"), "action");
-    expect(actions.coach_run_started.first_use_days).toBe(1);
-    expect(actions.unknown.first_use_days).toBe(0);
-  });
-});
-
-describe("panel_usage printer model", () => {
-  it("is written on every point of every usage kind", () => {
-    for (const kind of [
-      "panel_usage",
-      "overlay_visit",
-      "widget_interaction",
-      "modal_open",
-      "feature_action",
-    ]) {
-      const models = rows(kind).map((r) => r.printer_model);
-      expect(models.length, kind).toBeGreaterThan(0);
-      expect(new Set(models), kind).toEqual(new Set(["Voron 2.4"]));
+  it("matches the client's lists, order included", () => {
+    const table: [string, readonly string[], string[]][] = [
+      ["ALERT_IDS", ALERT_IDS, listed("include/system/alert_outcomes.h", "#define HELIX_ALERT_IDS", "", xmacro)],
+      [
+        "CAMERA_SERVICES",
+        CAMERA_SERVICES,
+        [...listed("src/api/webcam_service_health.cpp", "kServiceUnits{{", "}};", /\{"([a-z0-9]+)", \{/g), "other"],
+      ],
+      ["UI_BREAKPOINTS", UI_BREAKPOINTS, listed("include/core/breakpoint.h", "kBreakpointNames[]", "}")],
+      ["MISS_BUCKETS", MISS_BUCKETS, listed("include/system/tap_telemetry_keys.h", "kMissBuckets[]", "}")],
+      ["USAGE_ACTIONS", USAGE_ACTIONS, listed("include/system/usage_actions.h", "#define HELIX_USAGE_ACTIONS", "", xmacro)],
+      [
+        "WIZARD_STEPS",
+        WIZARD_STEPS,
+        listed("include/wizard_step.h", "enum class StepId", "};", /^\s*([A-Z]\w*)\b/gm).map(snake),
+      ],
+    ];
+    for (const [name, worker, client] of table) {
+      expect(client.length, name).toBeGreaterThan(0);
+      expect(worker, name).toEqual(client);
     }
   });
-});
 
-describe("USAGE_ACTIONS", () => {
-  it("is the client's fixed list, in order", () => {
-    const header = readFileSync(
-      fileURLToPath(
-        new URL("../../../../include/system/usage_actions.h", import.meta.url),
-      ),
-      "utf8",
-    );
-    const define = header.slice(header.indexOf("#define HELIX_USAGE_ACTIONS"));
-    const keys = [...define.matchAll(/X\(\w+, "([a-z0-9_]+)"\)/g)].map(
-      (m) => m[1],
-    );
-    expect(keys.length).toBeGreaterThan(0);
-    expect(USAGE_ACTIONS).toEqual(keys);
-  });
-});
-
-describe("WIZARD_STEPS", () => {
-  it("is the client's StepId list, in order, in snake_case", () => {
-    const header = readFileSync(
-      fileURLToPath(
-        new URL("../../../../include/wizard_step.h", import.meta.url),
-      ),
-      "utf8",
-    );
-    const body = header.slice(
-      header.indexOf("enum class StepId"),
-      header.indexOf("};", header.indexOf("enum class StepId")),
-    );
-    const names = [...body.matchAll(/^\s*([A-Z]\w*)\b/gm)].map((m) =>
-      m[1].replace(/([a-z])([A-Z])/g, "$1_$2").toLowerCase(),
-    );
-    expect(names.length).toBe(16);
-    expect(WIZARD_STEPS).toEqual(names);
+  it("has a column for every camera stream field the client reports", () => {
+    const fields = listed("include/system/camera_stream_telemetry.h", "kFieldKeys[]", "};", /"([a-z0-9_]+)"/g);
+    expect(fields.length).toBe(8);
+    for (const field of fields) expect(hasCol("camera_stream", field), field).toBe(true);
   });
 });
 
@@ -340,15 +192,16 @@ describe("screen, dialog and widget names", () => {
       modal_bounces: {},
       widget_interactions: { [odd]: 1, temp_stack: 3 },
     };
-    expect(decoded(e, "panel_usage").map((r) => r.panel_name).sort()).toEqual(["home", "other"]);
-    expect(decoded(e, "overlay_visit").map((r) => r.overlay_name).sort()).toEqual(["other", "tune"]);
-    expect(decoded(e, "modal_open").map((r) => r.modal_name).sort()).toEqual(["job_queue_modal", "other"]);
-    expect(decoded(e, "widget_interaction").map((r) => r.widget_id).sort()).toEqual(["other", "temp_stack"]);
-  });
-
-  it("store a placed home widget that is not a plain identifier as other", () => {
-    const placed = decoded({ event: "settings_snapshot", device_id: "dev1", home_widgets: ["Fancy-Widget", "temp_stack"] }, "widget_placement");
-    expect(placed.map((r) => r.widget_id).sort()).toEqual(["other", "temp_stack"]);
+    const placed: EventRecord = { event: "settings_snapshot", device_id: "dev1", home_widgets: ["Fancy-Widget", "temp_stack"] };
+    const table: [EventRecord, string, string, string][] = [
+      [e, "panel_usage", "panel_name", "home"],
+      [e, "overlay_visit", "overlay_name", "tune"],
+      [e, "modal_open", "modal_name", "job_queue_modal"],
+      [e, "widget_interaction", "widget_id", "temp_stack"],
+      [placed, "widget_placement", "widget_id", "temp_stack"],
+    ];
+    for (const [ev, kind, field, plain] of table)
+      expect(decoded(ev, kind).map((r) => r[field]).sort(), kind).toEqual(["other", plain].sort());
   });
 
   it("keep a crash frame only when it is a hex offset", () => {

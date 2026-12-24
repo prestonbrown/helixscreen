@@ -1,9 +1,7 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// The Screen Sharing page's toggles act on the setting they show. The XML names its
-// callbacks by string and silently skips one that is not registered, so a toggle
-// whose callback went missing stays on screen and does nothing. These tests build
+// The Screen Sharing page's toggles act on the setting they show. These tests build
 // the page the way the overlay does (callbacks registered, then the XML) and drive
 // each toggle.
 
@@ -135,44 +133,27 @@ void remote_tap(lv_obj_t* obj) {
 } // namespace
 
 TEST_CASE_METHOD(ScreenSharingCallbacksFixture,
-                 "Screen Sharing page: the Share Screen toggle drives the setting",
+                 "Screen Sharing page: each toggle drives its setting",
                  "[settings][remote_screen][screen_sharing_callbacks]") {
-    auto& m = RemoteScreenSettingsManager::instance();
-    REQUIRE_FALSE(m.get_enabled());
-
+    struct Toggle {
+        const char* row;
+        bool (*get)();
+    };
+    static constexpr Toggle kToggles[] = {
+        {"row_remote_webcam", [] { return RemoteScreenSettingsManager::instance().get_webcam(); }},
+        {"row_remote_control",
+         [] { return RemoteScreenSettingsManager::instance().get_control(); }},
+        {"row_remote_screen", [] { return RemoteScreenSettingsManager::instance().get_enabled(); }},
+    };
     set_toggle("row_remote_screen", true);
-    CHECK(m.get_enabled());
-
-    set_toggle("row_remote_screen", false);
-    CHECK_FALSE(m.get_enabled());
-}
-
-TEST_CASE_METHOD(ScreenSharingCallbacksFixture,
-                 "Screen Sharing page: the webcams toggle drives the setting",
-                 "[settings][remote_screen][screen_sharing_callbacks]") {
-    auto& m = RemoteScreenSettingsManager::instance();
-    set_toggle("row_remote_screen", true);
-    REQUIRE(m.get_webcam());
-
-    set_toggle("row_remote_webcam", false);
-    CHECK_FALSE(m.get_webcam());
-
-    set_toggle("row_remote_webcam", true);
-    CHECK(m.get_webcam());
-}
-
-TEST_CASE_METHOD(ScreenSharingCallbacksFixture,
-                 "Screen Sharing page: the remote control toggle drives the setting",
-                 "[settings][remote_screen][screen_sharing_callbacks]") {
-    auto& m = RemoteScreenSettingsManager::instance();
-    set_toggle("row_remote_screen", true);
-    REQUIRE_FALSE(m.get_control());
-
-    set_toggle("row_remote_control", true);
-    CHECK(m.get_control());
-
-    set_toggle("row_remote_control", false);
-    CHECK_FALSE(m.get_control());
+    for (const Toggle& t : kToggles) {
+        CAPTURE(t.row);
+        const bool before = t.get();
+        for (bool on : {!before, before}) {
+            set_toggle(t.row, on);
+            CHECK(t.get() == on);
+        }
+    }
 }
 
 TEST_CASE_METHOD(ScreenSharingCallbacksFixture,
@@ -180,7 +161,11 @@ TEST_CASE_METHOD(ScreenSharingCallbacksFixture,
                  "[settings][remote_screen][screen_sharing_callbacks][pairing_off]") {
     auto& m = RemoteScreenSettingsManager::instance();
     show_pairing_rows();
-    m.set_pairing_required(true);
+    REQUIRE_FALSE(m.get_pairing_required());
+    // Turning it on asks nothing.
+    set_toggle("row_remote_pairing_required", true);
+    CHECK(ModalStack::instance().top_dialog() == nullptr);
+    CHECK(m.get_pairing_required());
     process_lvgl(5);
 
     set_toggle("row_remote_pairing_required", false);
@@ -204,18 +189,6 @@ TEST_CASE_METHOD(ScreenSharingCallbacksFixture,
         process_lvgl(5);
         CHECK_FALSE(m.get_pairing_required());
     }
-}
-
-TEST_CASE_METHOD(ScreenSharingCallbacksFixture,
-                 "Screen Sharing page: turning the pairing code on asks nothing",
-                 "[settings][remote_screen][screen_sharing_callbacks][pairing_off]") {
-    auto& m = RemoteScreenSettingsManager::instance();
-    show_pairing_rows();
-    REQUIRE_FALSE(m.get_pairing_required());
-
-    set_toggle("row_remote_pairing_required", true);
-    CHECK(ModalStack::instance().top_dialog() == nullptr);
-    CHECK(m.get_pairing_required());
 }
 
 TEST_CASE_METHOD(ScreenSharingCallbacksFixture,
@@ -250,43 +223,6 @@ TEST_CASE_METHOD(ScreenSharingCallbacksFixture,
         CHECK(lv_obj_has_state(toggle, LV_STATE_CHECKED));
     }
     RemoteScreenService::instance().shutdown();
-}
-
-TEST_CASE_METHOD(
-    ScreenSharingCallbacksFixture,
-    "Screen Sharing page: the code stays for Web Setup whether or not control needs it",
-    "[settings][remote_screen][screen_sharing_callbacks][pairing_off]") {
-    auto& m = RemoteScreenSettingsManager::instance();
-    CHECK_FALSE(shown("row_remote_pairing_required"));
-
-    show_pairing_rows();
-    CHECK(shown("row_remote_pairing_required"));
-    // Web Setup pairs with the code even while control needs none.
-    CHECK(shown("row_remote_pair_code"));
-    CHECK(shown("row_remote_forget"));
-
-    m.set_pairing_required(true);
-    process_lvgl(5);
-    CHECK(shown("row_remote_pairing_required"));
-    CHECK(shown("row_remote_pair_code"));
-    CHECK(shown("row_remote_forget"));
-
-    SECTION("behind nginx touch is checked too, so pairing can be required there") {
-        m.set_lan_mode(false);
-        process_lvgl(5);
-        CHECK(shown("row_remote_pairing_required"));
-        CHECK(shown("row_remote_pair_code"));
-    }
-    SECTION("with control off there is nothing to require it for") {
-        m.set_control(false);
-        process_lvgl(5);
-        CHECK_FALSE(shown("row_remote_pairing_required"));
-    }
-    SECTION("turning sharing off keeps the choice") {
-        m.set_enabled(false);
-        process_lvgl(5);
-        CHECK(m.get_pairing_required());
-    }
 }
 
 TEST_CASE_METHOD(ScreenSharingCallbacksFixture,

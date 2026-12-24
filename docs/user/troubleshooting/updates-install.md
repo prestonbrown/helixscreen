@@ -138,15 +138,17 @@ If the result points inside your HelixScreen folder and not into `~/helix_print`
 - HelixScreen, Fluidd, Mainsail and Moonraker all work normally
 
 **Cause:**
-HelixScreen keeps the stock Creality backend (`master-server`, `app-server`, `web-server`) running beside the screen UI, so Creality Print and Creality Cloud work normally. If they cannot reach the printer, the backend is not running: usually the backend init script (`/etc/init.d/S99creality-backend`) failed to start. On a Simple AF install the stock stack was already disabled before HelixScreen arrived, so a lost Creality Print connection there predates HelixScreen. Full setup path and background: [K1 / K1C / K1 Max setup guide](../guide/install-k1.md).
+HelixScreen keeps the stock Creality backend (`master-server`, `app-server`, `web-server`) running beside the screen UI, so Creality Print and Creality Cloud work normally. If they cannot reach the printer, the backend is not running: it was turned off during the install or in Settings, or the backend init script (`/etc/init.d/S99creality-backend`) failed to start. On a Simple AF install the stock stack was already disabled before HelixScreen arrived, so a lost Creality Print connection there predates HelixScreen. Full setup path and background: [K1 / K1C / K1 Max setup guide](../guide/install-k1.md).
 
-**Fix:** update HelixScreen; the update installs and starts the backend script:
+**Fix:** turn on **Settings > System > Creality Print and Cloud**. If it is already on, or your version has no such switch, update HelixScreen; the update installs and starts the backend script:
 
 ```bash
 cp /usr/data/helixscreen/install.sh /tmp/install.sh && sh /tmp/install.sh --update
 ```
 
 After the update (and after a reboot), `pidof web-server` should answer with a PID. If it does not, check `/etc/init.d/S99creality-backend` exists and start it with `/etc/init.d/S99creality-backend start`.
+
+**If you want the backend off:** turn off **Settings > System > Creality Print and Cloud**. On a version without the switch, add `K1_CREALITY_BACKEND_ENABLED=0` to `/usr/data/helixscreen/config/helixscreen.env`. Updates then leave the backend off, and it does not start at boot. Setting it to `1` turns it back on at the next update. Set the line before the first update that carries this setting: the installer running that update predates it, so only the line, not `chmod -x`, is honored. From then on `chmod -x /etc/init.d/S99creality-backend` or deleting the script also sticks.
 
 **If you would rather have the stock screen back:** uninstalling removes the backend script and re-enables the stock UI services it replaced:
 

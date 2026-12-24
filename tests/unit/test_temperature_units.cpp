@@ -1,14 +1,10 @@
+// Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
-//
-// Temperature in °F and the date format setting (prestonbrown/helixscreen#2099):
-// the one conversion and its rounding, every shared route shown in °F, entry back
-// to Celsius, each date order, region defaults and the settings that persist them.
 
 #include "ui_component_keypad.h"
-#include "ui_dryer_presentation.h"
 #include "ui_temp_display.h"
 #include "ui_temperature_utils.h"
-#include "ui_wizard_appearance.h"
+#include "ui_wizard_region_units.h"
 
 #include "../../src/ui/panel_widgets/callout_chip.h"
 #include "../../src/ui/panel_widgets/host_health_layout.h"
@@ -28,10 +24,13 @@
 #include "region_defaults.h"
 #include "settings_manager.h"
 #include "system_settings_manager.h"
+#include "unit_conversions_json.h"
 
 #include <ctime>
+#include <optional>
 #include <string>
 #include <thread>
+#include <utility>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
@@ -40,14 +39,16 @@ using helix::DateFormat;
 using helix::units::TempUnit;
 namespace units = helix::units;
 namespace temperature = helix::ui::temperature;
+using namespace helix::units;
 
 namespace {
 
 constexpr TempUnit kC = TempUnit::Celsius;
+
 constexpr TempUnit kF = TempUnit::Fahrenheit;
 
 /// Shows °F for one scope; the fixture resets it too, this keeps a failing
-/// CHECK from leaking it into the next SECTION.
+/// CHECK from leaking it into the next case.
 struct FahrenheitScope {
     FahrenheitScope() {
         units::set_display_temp_unit(kF);
@@ -85,46 +86,11 @@ void erase_display_key(const char* key) {
 
 } // namespace
 
+// Temperature in °F and the date format setting (prestonbrown/helixscreen#2099):
+// the one conversion and its rounding, every shared route shown in °F, entry back
+// to Celsius, each date order, region defaults and the settings that persist them.
+
 // The conversion and its one rounding rule
-
-TEST_CASE("temperature units: Celsius converts to the display unit", "[temp_units]") {
-    CHECK(units::celsius_to_unit(0, kF) == Catch::Approx(32.0));
-    CHECK(units::celsius_to_unit(100, kF) == Catch::Approx(212.0));
-    CHECK(units::celsius_to_unit(-40, kF) == Catch::Approx(-40.0));
-    CHECK(units::celsius_to_unit(-10, kF) == Catch::Approx(14.0));
-    CHECK(units::celsius_to_unit(37.5, kC) == Catch::Approx(37.5));
-
-    // The largest target any keypad offers (500°C) and its whole-degree reading.
-    CHECK(units::celsius_to_unit_whole(500, kF) == 932);
-    CHECK(units::celsius_to_unit_whole(221, kF) == 430); // 429.8
-    CHECK(units::celsius_to_unit_whole(-17.5, kF) == 1); // 0.5 rounds away from zero
-    CHECK(units::celsius_to_unit_whole(-18.5, kF) == -1);
-
-    // A difference scales without the offset.
-    CHECK(units::celsius_delta_to_unit(5, kF) == Catch::Approx(9.0));
-    CHECK(units::celsius_delta_to_unit(5, kC) == Catch::Approx(5.0));
-    CHECK(std::string(units::temp_unit_symbol(kF)) == "°F");
-    CHECK(std::string(units::temp_unit_symbol(kC)) == "°C");
-}
-
-TEST_CASE("temperature units: a typed value becomes one whole Celsius target", "[temp_units]") {
-    CHECK(units::unit_to_celsius_whole(932, kF) == 500);
-    CHECK(units::unit_to_celsius_whole(212, kF) == 100);
-    CHECK(units::unit_to_celsius_whole(32, kF) == 0);
-    CHECK(units::unit_to_celsius_whole(0, kF) == -18); // -17.8
-    CHECK(units::unit_to_celsius_whole(-40, kF) == -40);
-    CHECK(units::unit_to_celsius_whole(33, kF) == 1);  // 0.56
-    CHECK(units::unit_to_celsius_whole(31, kF) == -1); // -0.56
-    CHECK(units::unit_to_celsius_whole(2.5, kC) == 3); // half rounds away from zero
-    CHECK(units::unit_to_celsius_whole(-2.5, kC) == -3);
-    CHECK(units::unit_to_celsius_whole(209.6, kC) == 210);
-
-    // Every whole Celsius target survives the trip out to °F and back.
-    for (int c = -40; c <= 500; ++c) {
-        INFO(c);
-        REQUIRE(units::unit_to_celsius_whole(units::celsius_to_unit_whole(c, kF), kF) == c);
-    }
-}
 
 TEST_CASE("temperature units: a Celsius axis ticks on round values of the unit shown",
           "[temp_units]") {
@@ -144,45 +110,40 @@ TEST_CASE("temperature units: a Celsius axis ticks on round values of the unit s
 
 // Every shared route in °F
 
-TEST_CASE("temperature units: the shared readouts show °F", "[temp_units]") {
+TEST_CASE("temperature units: shared readouts, notices and status text show °F", "[temp_units]") {
     FahrenheitScope f;
     char buf[48];
-    CHECK(std::string(temperature::format_temperature(210, buf, sizeof(buf))) == "410°F");
-    CHECK(std::string(temperature::format_temperature_pair(25, 210, buf, sizeof(buf))) ==
-          "77 / 410°F");
-    CHECK(std::string(temperature::format_temperature_pair(25, 0, buf, sizeof(buf))) == "77 / —°F");
-    CHECK(std::string(temperature::format_target_or_off(0, buf, sizeof(buf))) == "—°F");
-    CHECK(std::string(temperature::format_temperature_range(200, 230, buf, sizeof(buf))) ==
-          "392-446°F");
-    // The compact rule applies to the shown number: 40°C is 104°F, three digits.
-    CHECK(std::string(helix::temperature_rules::format_temp_number(40.0f, buf, sizeof(buf))) ==
-          "104");
-    CHECK(std::string(helix::temperature_rules::format_temperature_f(37.5f, buf, sizeof(buf))) ==
-          "99.5°F");
-    CHECK(temperature::heater_display(2100, 2200).temp == "410 / 428°F");
-    CHECK(std::string(temperature::get_extrusion_safety_status(160, 170)) ==
-          "Heating (18°F below minimum)");
-
-    CHECK(units::format_display_temp(-10) == "14°F");
-    CHECK(helix::format_cpu_temp(614, 1) == "142.5°F");
-    CHECK(helix::ui::compact_callout_text("60 / 140°F") == "60 / 140°");
-}
-
-TEST_CASE("temperature units: notices and status text name °F", "[temp_units]") {
-    FahrenheitScope f;
-    const helix::AmsError cold = helix::AmsErrorHelper::extruder_cold(150, 170);
-    CHECK(cold.suggestion.find("338°F") != std::string::npos);
-
     helix::FitFinding over;
     over.kind = helix::FitKind::TempOverMax;
     over.heater = "heater_bed";
     over.value = 120;
     over.limit = 110;
-    CHECK(helix::fit_finding_text(over) ==
-          "Heats the bed to 248°F, above this printer's 230°F limit.");
-
-    CHECK(helix::drying_cycle_text(50.0f, 55.0f, 90) == "122/131°F \xC2\xB7 1:30 left");
-    CHECK(helix::drying_preset_label("PLA", 55.0f, 240) == "PLA \xC2\xB7 131°F \xC2\xB7 4h");
+    using S = std::string;
+    namespace rules = helix::temperature_rules;
+    const std::pair<S, const char*> rows[] = {
+        {S(temperature::format_temperature(210, buf, sizeof(buf))), "410°F"},
+        {S(temperature::format_temperature_pair(25, 210, buf, sizeof(buf))), "77 / 410°F"},
+        {S(temperature::format_temperature_pair(25, 0, buf, sizeof(buf))), "77 / —°F"},
+        {S(temperature::format_target_or_off(0, buf, sizeof(buf))), "—°F"},
+        {S(temperature::format_temperature_range(200, 230, buf, sizeof(buf))), "392-446°F"},
+        // The compact rule applies to the shown number: 40°C is 104°F, three digits.
+        {S(rules::format_temp_number(40.0f, buf, sizeof(buf))), "104"},
+        {S(rules::format_temperature_f(37.5f, buf, sizeof(buf))), "99.5°F"},
+        {temperature::heater_display(2100, 2200).temp, "410 / 428°F"},
+        {S(temperature::get_extrusion_safety_status(160, 170)), "Heating (18°F below minimum)"},
+        {units::format_display_temp(-10), "14°F"},
+        {helix::format_cpu_temp(614, 1), "142.5°F"},
+        {helix::ui::compact_callout_text("60 / 140°F"), "60 / 140°"},
+        {helix::fit_finding_text(over),
+         "Heats the bed to 248°F, above this printer's 230°F limit."},
+        {helix::drying_cycle_text(50.0f, 55.0f, 90), "122/131°F \xC2\xB7 1:30 left"},
+        {helix::drying_preset_label("PLA", 55.0f, 240), "PLA \xC2\xB7 131°F \xC2\xB7 4h"},
+    };
+    for (const auto& [shown, expected] : rows) {
+        CHECK(shown == expected);
+    }
+    const helix::AmsError cold = helix::AmsErrorHelper::extruder_cold(150, 170);
+    CHECK(cold.suggestion.find("338°F") != std::string::npos);
 }
 
 TEST_CASE("temperature units: the keypad takes °F and hands back whole Celsius", "[temp_units]") {
@@ -210,6 +171,13 @@ TEST_CASE("temperature units: the keypad takes °F and hands back whole Celsius"
     const ui_keypad_config_t plain = helix::ui::keypad_config_in_unit(config, kF);
     CHECK(plain.max_value == 287.0f);
     CHECK(std::string(plain.unit_label) == "°C");
+
+    // 0 still turns a heater off, except where the range (a dryer's) has no off.
+    CHECK(helix::ui::keypad_typed_off(0, 0));
+    CHECK_FALSE(helix::ui::keypad_typed_off(0, 35));
+    CHECK_FALSE(helix::ui::keypad_typed_off(32, 0));
+    CHECK(helix::ui::keypad_value_to_celsius(0, 0, 287, kF) == 0.0f);
+    CHECK(helix::ui::keypad_value_to_celsius(0, 35, 70, kF) == 35.0f);
 }
 
 // Region defaults
@@ -267,63 +235,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "temperature units: dates follow the chosen or
 
 // Settings persistence
 
-TEST_CASE_METHOD(LVGLTestFixture, "temperature units: both settings persist",
-                 "[temp_units][settings]") {
-    auto& display = helix::DisplaySettingsManager::instance();
-    auto* config = helix::Config::get_instance();
-    lv_subject_t* symbol = lv_xml_get_subject(nullptr, "settings_temp_unit_symbol");
-    REQUIRE(symbol != nullptr);
-
-    SECTION("the temperature unit is saved and shown everywhere") {
-        display.set_temp_unit(kF);
-        CHECK(config->get<int>("/display/temp_unit", -1) == 1);
-        CHECK(units::display_temp_unit() == kF);
-        CHECK(std::string(lv_subject_get_string(symbol)) == "°F");
-        display.set_temp_unit(kC);
-        CHECK(config->get<int>("/display/temp_unit", -1) == 0);
-        CHECK(std::string(lv_subject_get_string(symbol)) == "°C");
-    }
-
-    SECTION("a saved date order wins over the language's") {
-        display.set_date_format(DateFormat::YMD);
-        CHECK(config->get<int>("/display/date_format", -1) == 2);
-        helix::SystemSettingsManager::instance().set_language("de");
-        CHECK(display.get_date_format() == DateFormat::YMD);
-        erase_display_key("date_format");
-    }
-
-    SECTION("an unsaved date order follows the language") {
-        erase_display_key("date_format");
-        helix::SystemSettingsManager::instance().set_language("de");
-        CHECK(display.get_date_format() == DateFormat::DMY);
-        CHECK(lv_subject_get_int(display.subject_date_format()) ==
-              static_cast<int>(DateFormat::DMY));
-        helix::SystemSettingsManager::instance().set_language("ja");
-        CHECK(display.get_date_format() == DateFormat::YMD);
-        CHECK_FALSE(config->exists("/display/date_format"));
-    }
-
-    SECTION("an unsaved clock follows the language") {
-        erase_display_key("time_format");
-        helix::SystemSettingsManager::instance().set_language("en-GB");
-        CHECK(display.get_time_format() == helix::TimeFormat::HOUR_24);
-        CHECK(lv_subject_get_int(display.subject_time_format()) == 1);
-        helix::SystemSettingsManager::instance().set_language("en");
-        CHECK(display.get_time_format() == helix::TimeFormat::HOUR_12);
-        CHECK_FALSE(config->exists("/display/time_format"));
-    }
-
-    SECTION("a saved clock wins over the language's") {
-        display.set_time_format(helix::TimeFormat::HOUR_12);
-        helix::SystemSettingsManager::instance().set_language("en-GB");
-        CHECK(display.get_time_format() == helix::TimeFormat::HOUR_12);
-        display.set_time_format(helix::TimeFormat::HOUR_24);
-        helix::SystemSettingsManager::instance().set_language("en");
-        CHECK(display.get_time_format() == helix::TimeFormat::HOUR_24);
-        erase_display_key("time_format");
-    }
-}
-
 TEST_CASE_METHOD(LVGLUITestFixture,
                  "temperature units: the wizard's unit rows follow the region until picked",
                  "[temp_units][wizard]") {
@@ -333,7 +244,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     erase_display_key("date_format");
     display.set_timezone("America/Chicago");
 
-    auto* step = helix::wizard::get_wizard_appearance_step();
+    auto* step = helix::wizard::get_wizard_region_units_step();
     step->register_callbacks();
     REQUIRE(step->create(test_screen()) != nullptr);
     CHECK(display.get_temp_unit() == kF);
@@ -453,14 +364,6 @@ TEST_CASE_METHOD(LVGLTestFixture,
     erase_display_key("date_format");
 }
 
-TEST_CASE("temperature units: 0 still turns a heater off on a °F keypad", "[temp_units]") {
-    CHECK(helix::ui::keypad_typed_off(0, 0));
-    CHECK_FALSE(helix::ui::keypad_typed_off(0, 35)); // a dryer's range has no off
-    CHECK_FALSE(helix::ui::keypad_typed_off(32, 0));
-    CHECK(helix::ui::keypad_value_to_celsius(0, 0, 287, kF) == 0.0f);
-    CHECK(helix::ui::keypad_value_to_celsius(0, 35, 70, kF) == 35.0f);
-}
-
 TEST_CASE_METHOD(LVGLUITestFixture,
                  "temperature units: a reading with a unit of its own is never converted",
                  "[temp_units][temp_display]") {
@@ -483,4 +386,57 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     CHECK(std::string(helix::temperature_rules::format_number_compact(40.0, buf, sizeof(buf))) ==
           "40.0");
     lv_obj_delete(td);
+}
+
+TEST_CASE("unit conversions scale each way, truncating or rounding as each needs",
+          "[unit_conversions][temperature][percent][length][speed]") {
+    using Convert = double (*)(double);
+    const Convert to_deci = [](double v) { return static_cast<double>(to_decidegrees(v)); };
+    const Convert from_deci = [](double v) { return from_decidegrees(static_cast<int>(v)); };
+    const Convert to_pct = [](double v) { return static_cast<double>(to_percent(v)); };
+    const Convert from_pct = [](double v) { return from_percent(static_cast<int>(v)); };
+    const Convert to_cmm = [](double v) { return static_cast<double>(to_centimm(v)); };
+    const Convert from_cmm = [](double v) { return from_centimm(static_cast<int>(v)); };
+    const Convert speed = [](double v) { return static_cast<double>(speed_factor_to_percent(v)); };
+    const Convert per_min = [](double v) {
+        return static_cast<double>(mm_per_sec_to_mm_per_min(v));
+    };
+    struct Case {
+        const char* name;
+        Convert convert;
+        double input;
+        double expected;
+    };
+    const Case cases[] = {
+        {"to_decidegrees zero", to_deci, 0.0, 0},
+        {"to_decidegrees", to_deci, 210.7, 2107},
+        {"to_decidegrees truncates", to_deci, 25.15, 251},
+        {"to_decidegrees truncates, not rounds", to_deci, 25.99, 259},
+        {"to_decidegrees negative", to_deci, -10.0, -100},
+        {"to_decidegrees small negative", to_deci, -0.5, -5},
+        {"from_decidegrees", from_deci, 255, 25.5},
+        {"from_decidegrees negative", from_deci, -100, -10.0},
+        {"to_percent", to_pct, 0.75, 75},
+        {"to_percent over 100", to_pct, 1.5, 150},
+        {"to_percent small rounds to zero", to_pct, 0.001, 0},
+        {"to_percent 0.8999999999 rounds up", to_pct, 0.8999999999, 90},
+        {"to_percent 89.5 rounds up", to_pct, 0.895, 90},
+        {"to_percent 89.4 rounds down", to_pct, 0.894, 89},
+        {"to_percent 0.5 rounds up", to_pct, 0.005, 1},
+        {"to_percent 0.4 rounds down", to_pct, 0.004, 0},
+        {"from_percent", from_pct, 150, 1.5},
+        {"to_centimm", to_cmm, 10.5, 1050},
+        {"to_centimm truncates", to_cmm, 0.001, 0},
+        {"to_centimm negative", to_cmm, -1.0, -100},
+        {"from_centimm", from_cmm, 125, 1.25},
+        {"from_centimm negative", from_cmm, -100, -1.0},
+        {"speed factor", speed, 0.5, 50},
+        {"speed factor overdrive", speed, 1.5, 150},
+        {"mm/s to mm/min", per_min, 0.5, 30},
+        {"mm/s to mm/min large", per_min, 100.0, 6000},
+    };
+    for (const auto& c : cases) {
+        CAPTURE(c.name);
+        CHECK(c.convert(c.input) == c.expected);
+    }
 }

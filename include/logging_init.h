@@ -36,7 +36,7 @@ enum class SinkKind {
  * unit-testable without constructing real sinks. Called once per sink right
  * after construction in init()/init_early(), via sink->set_pattern().
  *
- * Invariants enforced by tests/unit/test_log_pattern.cpp:
+ * Invariants enforced by tests/unit/test_log_capture.cpp:
  *   - every pattern contains %t (thread id)
  *   - every pattern contains %* (the monotonic column — see make_formatter())
  *   - Console and File contain a time token; the system sinks do not

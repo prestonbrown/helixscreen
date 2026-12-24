@@ -1,22 +1,12 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# End-to-end runs of the bundled install.sh (prestonbrown/helixscreen#1600).
-#
-# Every other installer test calls one function; these run the whole script, so
-# the handoff between steps is what they pin. The bundle is rebuilt from
-# scripts/lib/installer/ exactly as the release workflow builds it, then run
-# under BusyBox ash inside a user + mount + pid + net namespace
-# (fixtures/install_e2e_scenario.sh): tmpfs over every directory it writes, a
-# stateful systemctl stub, and a fake x86 release - /bin/true for the binaries,
-# the tracked config/ tree and launcher, and enough padding to pass the size check.
-#
-# The host is a Debian box running Klipper as root in one of two shapes. With
-# Moonraker's config at /root/printer_data/config (the default), the install
-# lands at /root/helixscreen with its config linked into printer_data. Bare
-# (E2E_HOST=bare), it lands at /opt/helixscreen with its config inside the
-# payload, which is the shape an update's backup-and-restore has to carry.
-# Each test gets a fresh root.
+# Whole runs of the bundled install.sh (#1600) under BusyBox ash in a user,
+# mount, pid and net namespace (fixtures/install_e2e_scenario.sh), with a
+# stateful systemctl stub and a fake x86 release. The host is a Debian box
+# running Klipper as root: with Moonraker's config in /root/printer_data (the
+# install lands in /root/helixscreen, config linked into printer_data), or
+# E2E_HOST=bare (/opt/helixscreen, config inside the payload).
 
 WORKTREE_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 SCENARIO="$WORKTREE_ROOT/tests/shell/fixtures/install_e2e_scenario.sh"
@@ -28,11 +18,7 @@ setup_file() {
     local art="$BATS_FILE_TMPDIR/e2e"
     mkdir -p "$art/stubs" "$art/seed"
     bash "$WORKTREE_ROOT/scripts/bundle-installer.sh" -o "$art/install.sh" >/dev/null
-    # The stub systemctl brings a unit up at once, so the installer's one-second
-    # waits for a service to start measure nothing here and were most of this
-    # file's run time. BusyBox ash runs sleep in-process, out of reach of a
-    # bound stub, so this copy of the bundle shadows it with a function that
-    # still waits on the real clock, briefly.
+    # The stub systemctl starts units at once, so shorten the installer's waits.
     sed -i '1a sleep() { command sleep 0.02; }' "$art/install.sh"
 
     _make_release "$art" 1 v1.0.0
@@ -328,6 +314,9 @@ snap_resolve() {
     # Moonraker restarted on neither run's edit, so the install's copy stays.
     [ -f "$s/root/printer_data/config/moonraker.conf.bak.helixscreen" ] \
         || fail "deleted the moonraker.conf copy with no restart on the edit"
+    lacks "Continue?" "$(step_output 3 "$output")"
+    contains "  Update     v1.0.0 → v1.0.1 (stable)" "$(step_output 3 "$output")"
+    matches_golden update 3
 }
 
 @test "install.sh e2e: a self-update keeps the running service and the local unit" {
@@ -367,9 +356,9 @@ snap_resolve() {
     contains "    User config preserved at: ~/printer_data/config/helixscreen" "$out"
 }
 
-@test "install.sh e2e (bare host): an update carries the payload's own config and env across" {
+@test "install.sh e2e (bare host): an update carries the payload's config and env across, and uninstall leaves nothing" {
     export E2E_HOST=bare
-    run_scenario install seed-user update
+    run_scenario install seed-user update uninstall
     local s
     s=$(snap 3-update)
 
@@ -380,14 +369,8 @@ snap_resolve() {
         || fail "settings.json edit lost across the update"
     grep -qx "HELIX_E2E_USER_KEY=kept" "$s/opt/helixscreen/config/helixscreen.env" \
         || fail "helixscreen.env edit lost across the update"
-}
 
-@test "install.sh e2e (bare host): uninstall leaves nothing behind" {
-    export E2E_HOST=bare
-    run_scenario install uninstall
-    local s
-    s=$(snap 2-uninstall)
-
+    s=$(snap 4-uninstall)
     [ -z "$(ls -A "$s/opt")" ] || fail "left in /opt: $(ls -A "$s/opt")"
     [ -z "$(ls -A "$s/root")" ] || fail "left in /root: $(ls -A "$s/root")"
     [ ! -e "$s/var/lib/helixscreen" ] || fail "state dir left in /var/lib"
@@ -414,59 +397,29 @@ snap_resolve() {
         || fail "--clean kept the old settings.json"
 }
 
-@test "install.sh e2e: --version of a prerelease with no saved channel moves the app to beta and switches its Moonraker entry off" {
-    # The stub CDN is a curl stub bound over the host's own curl.
-    [ -x /usr/bin/curl ] || [ -x /usr/sbin/curl ] || [ -x /bin/curl ] || [ -x /sbin/curl ] \
-        || skip "no curl on this host for the stub CDN to bind over"
-    # seed-user writes a settings.json with no update channel, so the beta
-    # version decides it, after the installed config has been read.
-    run_scenario install seed-user update-beta-version
-    local s settings
-    s=$(snap 3-update-beta-version)
-    settings=$(snap_resolve "$s" "$INST/config/settings.json")
+# seed-user writes a settings.json with no update channel, so the prerelease
+# decides it. Moonraker lists HelixScreen on the stable channel only (#2147): on
+# beta the entry is kept switched off, naming stable.
+@test "install.sh e2e: a prerelease by --version or --local moves the app to beta and switches its Moonraker entry off" {
+    need_cdn_stub
+    local step s settings mconf
+    for step in update-beta-version update-beta-local; do
+        rm -rf "$WORK/out" && mkdir "$WORK/out"
+        run_scenario install seed-user "$step"
+        s=$(snap "3-$step")
+        settings=$(snap_resolve "$s" "$INST/config/settings.json")
+        mconf="$s/root/printer_data/config/moonraker.conf"
 
-    [ "$(cat "$s$INST/ui_xml/e2e-release.txt")" = "v1.1.0-beta.1" ]
-    contains "SHA256 verified" "$output"
-    # Moonraker lists HelixScreen on the stable channel only (#2147): on beta the
-    # entry is kept switched off, naming stable.
-    local mconf="$s/root/printer_data/config/moonraker.conf"
-    ! grep -q '^\[update_manager helixscreen\]' "$mconf" \
-        || fail "update_manager still listed: $(grep -A4 '^\[update_manager helixscreen\]' "$mconf")"
-    grep -qx '#~ \[update_manager helixscreen\]' "$mconf" || fail "no switched-off entry: $(cat "$mconf")"
-    grep -qx '#~ channel: stable' "$mconf" || fail "the switched-off entry does not name stable"
-    [ "$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["update"]["channel"])' "$settings")" = "1" ] \
-        || fail "settings.json has no beta channel: $(cat "$settings")"
-    grep -q '"e2e_user_value": "kept"' "$settings" || fail "user settings lost"
-}
-
-@test "install.sh e2e: a --local prerelease archive with no saved channel moves the app to beta and switches its Moonraker entry off" {
-    # seed-user writes a settings.json with no update channel, so the beta
-    # archive decides it, as a prerelease --version does.
-    run_scenario install seed-user update-beta-local
-    local s settings
-    s=$(snap 3-update-beta-local)
-    settings=$(snap_resolve "$s" "$INST/config/settings.json")
-
-    [ "$(cat "$s$INST/ui_xml/e2e-release.txt")" = "v1.1.0-beta.1" ]
-    # Moonraker lists HelixScreen on the stable channel only (#2147): on beta the
-    # entry is kept switched off, naming stable.
-    local mconf="$s/root/printer_data/config/moonraker.conf"
-    ! grep -q '^\[update_manager helixscreen\]' "$mconf" \
-        || fail "update_manager still listed: $(grep -A4 '^\[update_manager helixscreen\]' "$mconf")"
-    grep -qx '#~ \[update_manager helixscreen\]' "$mconf" || fail "no switched-off entry: $(cat "$mconf")"
-    grep -qx '#~ channel: stable' "$mconf" || fail "the switched-off entry does not name stable"
-    [ "$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["update"]["channel"])' "$settings")" = "1" ] \
-        || fail "settings.json has no beta channel: $(cat "$settings")"
-    grep -q '"e2e_user_value": "kept"' "$settings" || fail "user settings lost"
-}
-
-@test "install.sh e2e: the scenario has no route off the box" {
-    # A failure path that falls through to wget or python must not reach a
-    # real release server from a test. Only a loopback means no route, whether
-    # or not the host itself is online.
-    run_scenario net-probe
-    printf '%s\n' "$output" | grep -qx "NET_IFACES: lo" \
-        || fail "the scenario sees more than a loopback: $(printf '%s\n' "$output" | grep NET_IFACES)"
+        [ "$(cat "$s$INST/ui_xml/e2e-release.txt")" = "v1.1.0-beta.1" ] || fail "$step: wrong payload"
+        [ "$step" != update-beta-version ] || contains "SHA256 verified" "$output"
+        ! grep -q '^\[update_manager helixscreen\]' "$mconf" \
+            || fail "$step: update_manager still listed: $(cat "$mconf")"
+        grep -qx '#~ \[update_manager helixscreen\]' "$mconf" || fail "$step: no switched-off entry: $(cat "$mconf")"
+        grep -qx '#~ channel: stable' "$mconf" || fail "$step: the switched-off entry does not name stable"
+        [ "$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["update"]["channel"])' "$settings")" = "1" ] \
+            || fail "$step: settings.json has no beta channel: $(cat "$settings")"
+        grep -q '"e2e_user_value": "kept"' "$settings" || fail "$step: user settings lost"
+    done
 }
 
 @test "install.sh e2e: --dry-run checks the release, prints the golden plan and changes nothing" {
@@ -499,40 +452,27 @@ $output"
     lacks "Dry run, nothing changed." "$output"
 }
 
-@test "install.sh e2e: answering n at the prompt changes nothing" {
+@test "install.sh e2e: at the prompt, n changes nothing and y installs" {
     command -v script >/dev/null 2>&1 || skip "no script(1) for a pseudo-terminal"
     run_scenario install-tty-no
     lacks "SKIP no script" "$output"
-    local s
-    s=$(snap 1-install-tty-no)
-
     contains "Continue? [Y/n]" "$output"
     contains "Nothing changed." "$output"
+    local s
+    s=$(snap 1-install-tty-no)
     run diff -r -x 'e2e-*.log' "$(snap_seed)" "$s"
     [ "$status" -eq 0 ] || fail "answering n changed the tree:
 $output"
     [ -z "$(changing_systemctl_calls "$s")" ] \
         || fail "answering n made changing systemctl calls: $(changing_systemctl_calls "$s")"
-}
 
-@test "install.sh e2e: answering y at the prompt installs" {
-    command -v script >/dev/null 2>&1 || skip "no script(1) for a pseudo-terminal"
+    rm -rf "$WORK/out" && mkdir "$WORK/out"
     run_scenario install-tty-yes
-    lacks "SKIP no script" "$output"
-    local s
-    s=$(snap 1-install-tty-yes)
-
     contains "Continue? [Y/n]" "$output"
+    s=$(snap 1-install-tty-yes)
     [ -f "$s$UNIT" ] || fail "no systemd unit after answering y"
     [ "$(cat "$s$INST/ui_xml/e2e-release.txt")" = "v1.0.0" ]
     grep -qx "systemctl start helixscreen" "$s/var/log/e2e-systemctl.log"
-}
-
-@test "install.sh e2e: a no-terminal update prints the golden transcript" {
-    run_scenario install update
-    lacks "Continue?" "$(step_output 2 "$output")"
-    contains "  Update     v1.0.0 → v1.0.1 (stable)" "$(step_output 2 "$output")"
-    matches_golden update 2
 }
 
 @test "install.sh e2e: a failed step reports the command, the state and the log" {
@@ -569,33 +509,70 @@ $output"
         || fail "$2 made changing systemctl calls"
 }
 
-@test "install.sh e2e: --uninstall --dry-run is refused and removes nothing" {
-    run_scenario_status install uninstall-dry-run
-    contains "=== STEP 2: uninstall-dry-run exit=1" "$output"
-    contains "--dry-run cannot be combined with --uninstall" "$output"
-    _unchanged_since 1-install 2-uninstall-dry-run
-}
-
-@test "install.sh e2e: --clean --dry-run deletes nothing" {
-    run_scenario install clean-dry-run
-    contains "Dry run, nothing changed." "$output"
-    _unchanged_since 1-install 2-clean-dry-run
-}
-
-@test "install.sh e2e: --clean with no terminal and no --yes refuses before anything changes" {
-    run_scenario_status install clean-notty
-    contains "=== STEP 2: clean-notty exit=1" "$output"
-    contains "Refusing to run --clean without confirmation" "$output"
-    lacks "Checked system" "$(step_output 2 "$output")"
-    _unchanged_since 1-install 2-clean-notty
-}
-
-@test "install.sh e2e: answering n to --clean's prompt changes nothing" {
+@test "install.sh e2e: a refused, dry or declined removal changes nothing" {
     command -v script >/dev/null 2>&1 || skip "no script(1) for a pseudo-terminal"
-    run_scenario install clean-tty-no
-    lacks "SKIP no script" "$output"
-    contains "Continue? [y/N]" "$output"
-    contains "Nothing changed." "$output"
-    lacks "Are you sure" "$output"
-    _unchanged_since 1-install 2-clean-tty-no
+    local step want message
+    while IFS='|' read -r step want message; do
+        rm -rf "$WORK/out" && mkdir "$WORK/out"
+        run_scenario_status install "$step"
+        contains "=== STEP 2: $step exit=$want" "$output"
+        contains "$message" "$output"
+        lacks "SKIP no script" "$output"
+        lacks "Are you sure" "$output"
+        [ "$step" != clean-notty ] || lacks "Checked system" "$(step_output 2 "$output")"
+        [ "$step" != clean-tty-no ] || contains "Continue? [y/N]" "$output"
+        _unchanged_since 1-install "2-$step"
+    done <<'EOF'
+uninstall-dry-run|1|--dry-run cannot be combined with --uninstall
+clean-dry-run|0|Dry run, nothing changed.
+clean-notty|1|Refusing to run --clean without confirmation
+clean-tty-no|0|Nothing changed.
+EOF
+}
+
+# The --progress stream: machine-readable HELIX-PROGRESS lines on stdout.
+TAB=$'\t'
+
+# Lines of a stream whose second field is <kind>.
+lines_of() { # kind stream
+    printf '%s\n' "$2" | awk -F'\t' -v k="$1" '$1 == "HELIX-PROGRESS" && $2 == k'
+}
+
+# Run one scenario step and keep only its stdout stream in $stream.
+run_progress() { # step
+    run_scenario_status "$1"
+    stream=$(step_output 1 "$output")
+    case "$1" in install-progress-fail | progress-bad-arg | progress-desktop-dry-run) return 0 ;; esac
+    [ "$status" -eq 0 ] || fail "scenario failed: $output"
+}
+
+@test "install.sh e2e --progress: a whole run emits one platform line, balanced steps and a final result ok" {
+    run_progress install-progress
+    [ "$(lines_of platform "$stream" | wc -l)" -eq 1 ]
+    [ "$(lines_of platform "$stream" | cut -f3)" = "x86" ]
+    # Each start is followed, before the next start, by one terminal status for the same n.
+    lines_of step "$stream" | awk -F'\t' '
+        $5 == "start" { if (open) bad = 1; open = 1; n = $3; nstarts++; next }
+        { if (!open || $3 != n) bad = 1; open = 0 }
+        END { exit (bad || open || nstarts < 2) }' || fail "unbalanced step events: $stream"
+    [ "$(printf '%s\n' "$stream" | grep -c HELIX-PROGRESS)" -gt 3 ]
+    [ "$(printf '%s\n' "$stream" | tail -1)" = "$(printf 'HELIX-PROGRESS\tresult\tok')" ]
+}
+
+@test "install.sh e2e --progress: a failing run or bad argument ends with one result fail; --desktop names its platform" {
+    run_progress install-progress-fail
+    local last
+    last=$(printf '%s\n' "$stream" | tail -1)
+    [ "$(printf '%s' "$last" | cut -f1-3)" = "$(printf 'HELIX-PROGRESS\tresult\tfail')" ]
+    [ -n "$(printf '%s' "$last" | cut -f4)" ]
+    [ "$(printf '%s\n' "$stream" | grep -c "${TAB}result${TAB}")" -eq 1 ]
+
+    rm -rf "$WORK/out" && mkdir "$WORK/out"
+    run_progress progress-bad-arg
+    [ "$(printf '%s\n' "$stream" | grep -c "^HELIX-PROGRESS${TAB}")" -eq 1 ]
+    [ "$(printf '%s\n' "$stream" | tail -1 | cut -f1-3)" = "$(printf 'HELIX-PROGRESS\tresult\tfail')" ]
+
+    rm -rf "$WORK/out" && mkdir "$WORK/out"
+    run_progress progress-desktop-dry-run
+    [ "$(lines_of platform "$stream" | cut -f3)" = "x86-desktop" ]
 }

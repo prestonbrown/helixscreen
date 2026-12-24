@@ -9,6 +9,7 @@ translations:
   " · Tuned in {} rounds": " · {} turda ayarlandı"
   " · {} loosened about {}": " · {} yaklaşık {} gevşetildi"
   " · {} tightened about {}": " · {} yaklaşık {} sıkıldı"
+  'Link the tag on {} to Spoolman spool #{}? The printer then knows the spool when it reads the tag.': '{} üzerindeki etiket Spoolman makarası #{} ile eşleştirilsin mi? Yazıcı etiketi okuduğunda makarayı tanır.'
   'Link to a {}': '{} ile bağla'
   'Spool {}': 'Makara {}'
   'The dryer''s spools could not be saved': 'Kurutucunun makaraları kaydedilemedi'
@@ -532,6 +533,7 @@ translations:
   "Another extruder found. Is it a tool?": "Başka bir ekstrüder bulundu. Bu bir baskı kafası mı?"
   "Another filament is already in the toolhead, so the Box will not feed {}.": "Baskı kafasında başka bir filament bulunduğundan Box, {} filamentini beslemeyecek."
   "Another filament operation is heating the nozzle.": "Başka bir filament işlemi nozulu ısıtıyor."
+  Another lane is loaded. Feed in steps of 20 mm or less.: "Başka bir kanal yüklü. En fazla 20 mm'lik adımlarla besleyin."
   "Another print is in progress.": "Başka bir baskı devam ediyor."
   Another tool was selected.: 'Başka bir takım seçildi.'
   "Another toolhead is active": "Başka bir baskı kafası etkin"
@@ -543,7 +545,6 @@ translations:
   "App Background": "Uygulama Arka Planı"
   "App startup encountered an error. Some features may be unavailable.": "Uygulama açılırken hata oluştu. Bazı özellikler kullanılamayabilir."
   "Appearance": "Görünüm"
-  "Appearance & Region": "Görünüm ve Bölge"
   "Applied for this session only: {}": "Yalnızca bu oturum için uygulandı: {}"
   ? "Applied to {} as linear_advance, the nonlinear model's high-speed slope. Klipper forgets it on restart: enter {} as linear_advance in the extruder's config section."
   : "{} için doğrusal olmayan modelin yüksek hız eğimi linear_advance olarak uygulandı. Klipper yeniden başlatılınca bu ayarı unutur; ekstrüder yapılandırmasına linear_advance = {} ekleyin."
@@ -685,6 +686,7 @@ translations:
   "Bed Screws": "Tabla Vidaları"
   "Bed Temp": "Tabla Sıcaklığı"
   "Bed Temperature": "Tabla Sıcaklığı"
+  Bed check sensitivity: "Tabla kontrol hassasiyeti"
   "Bed check turned off": "Tabla kontrolü kapatıldı"
   "Bed clear · Start next": "Tabla boş · Sonrakini başlat"
   "Bed cooling, spools still on the bed:": "Tabla soğuyor, makaralar hâlâ tablada:"
@@ -1043,6 +1045,7 @@ translations:
   : "Yazıcının yapılandırma klasöründeki dosyaları yükleme, yeniden yazma ve silme dâhil ayarları Moonraker üzerinden değiştirin."
   "Change the name or the linked spool in Spoolman.": "Spoolman'da adı veya bağlı makarayı değiştirin."
   "Change tool": "Kafayı değiştir"
+  Changed for now, but the choice could not be saved and may not last: 'Şimdilik değiştirildi, ancak seçim kaydedilemedi ve kalıcı olmayabilir'
   "Changes apply immediately. Adjust during print for tuning.": "Değişiklikler hemen uygulanır. İnce ayar için baskı sırasında düzenleyebilirsiniz."
   "Changes are temporary and reset on printer reboot": "Değişiklikler geçicidir; yazıcı yeniden açılınca sıfırlanır"
   "Changes printer.cfg and restarts Klipper first": "printer.cfg dosyasını değiştirir ve önce Klipper'ı yeniden başlatır"
@@ -1165,7 +1168,7 @@ translations:
   "Choose display language": "Ekran dilini seçin"
   "Choose head": "Baskı kafası seçin"
   "Choose how frames are captured during printing": "Baskı sırasında görüntülerin nasıl yakalanacağını seçin"
-  "Choose rendering mode for G-code visualization": "G-code görselleştirme biçimini seçin"
+  How the G-code preview is drawn. K1 printers show the thumbnail during a print.: "G-code önizlemesinin nasıl çizileceği. K1 yazıcılar baskı sırasında küçük resmi gösterir."
   "Choose rendering mode for bed mesh visualization": "Tabla yüzey haritasının görüntüleme biçimini seçin"
   "Choose sound style": "Ses biçimini seçin"
   ? "Choose the model that matches your printer. This sets the print macros, fan roles and calibration behavior HelixScreen uses."
@@ -1464,6 +1467,8 @@ translations:
   "Load and unload": "Yükle ve Boşalt"
   ? "Load or unload in shorter steps, or raise max_extrude_only_distance in the extruder section. Check that the slicer and the start G-code agree on relative or absolute extrusion."
   : "Filamenti daha kısa adımlarla yükleyip boşaltın veya ekstrüder bölümündeki max_extrude_only_distance değerini yükseltin. Dilimleyiciyle başlangıç G-code komutlarının bağıl/mutlak ekstrüzyon ayarlarının uyumlu olduğunu kontrol edin."
+  'Load sensor: clear': "Yükleme sensörü: boş"
+  'Load sensor: filament': "Yükleme sensörü: filament"
   "Load stopped": "Yükleme durdu"
   "Load, unload, purge, and extrude filament": "Filament yükle, boşalt, temizle ve ekstrüde et"
   "Load {}": "{} yükle"
@@ -1568,6 +1573,9 @@ translations:
   "Creality CFS": "Creality CFS"
   "Creality K1": "Creality K1"
   "Creality K2 Plus": "Creality K2 Plus"
+  Creality Print and Cloud: 'Creality Print ve Cloud'
+  Creality's services did not start: 'Creality hizmetleri başlamadı'
+  Creality's services did not stop: 'Creality hizmetleri durmadı'
   "Create New Filament": "Yeni Filament Oluştur"
   "Create New Vendor": "Yeni Üretici Oluştur"
   "Create Spool": "Makara Oluştur"
@@ -1849,6 +1857,8 @@ translations:
   "Emergency stop pressed": "Acil durdurmaya basıldı"
   "Empty": "Boş"
   "Empty slots disable the associated functionality": "Boş yuvalar ilgili işlevi devre dışı bırakır"
+  'Empty: feed filament to load': "Boş: yüklemek için filamenti besleyin"
+  'Empty: insert filament to load': 'Boş: yüklemek için filament takın'
   "Enable": "Etkinleştir"
   "Enable Brush Wipe": "Fırçayla Silmeyi Etkinleştir"
   "Enable Bypass": "Harici Beslemeyi Etkinleştir"
@@ -2187,6 +2197,7 @@ translations:
   "Features: ": "Özellikler: "
   "Feed": "Besle"
   "Feed Assist": "Besleme Desteği"
+  Feed Filament: "Filamenti besle"
   "Feed assist and bypass macros": "Destekli besleme ve harici besleme makroları"
   "Feed assist and debug tools": "Besleme desteği ve hata ayıklama araçları"
   "Feed failed": "Besleme başarısız"
@@ -2210,6 +2221,7 @@ translations:
   "Filament Humidity": "Filament Nemi"
   "Filament In The Toolhead": "Baskı Kafasında Filament Var"
   "Filament Jam": "Filament Sıkışması"
+  Filament is still in {}. Pull it out by hand.: '{} içinde hâlâ filament var. Elle çekip çıkarın.'
   Filament Management: "Filament yönetimi"
   "Filament Mapping": "Filament Eşleştirmesi"
   "Filament Mapping is not available on this device.": "Bu cihazda filament eşleştirmesi kullanılamıyor."
@@ -2546,6 +2558,7 @@ translations:
   "Heat the nozzle to the filament's printing temperature, wait for it to get there, then try again.": "Nozulu filamentin baskı sıcaklığına ısıtın, hedef sıcaklığa ulaşmasını bekleyip yeniden deneyin."
   "Heat the nozzle to the print temperature, then resume.": "Nozulu baskı sıcaklığına ısıtın, ardından devam edin."
   "Heat the nozzle, pull the filament out by hand at the toolhead and check the cutter blade, then try again.": "Nozulu ısıtın, filamenti baskı kafasından elle çıkarın, kesici bıçağı kontrol edip yeniden deneyin."
+  Heat to %s to purge or extrude: 'Boşaltma veya ekstrüzyon için %s değerine ısıtın'
   "Heat to at least %s for filament operations": "Filament işlemleri için en az %s sıcaklığına ısıtın"
   "Heat {} above {} before resuming": "Devam etmeden önce {} öğesini {} sıcaklığının üzerine ısıtın"
   "Heatbed Temperature": "Tabla Sıcaklığı"
@@ -2615,6 +2628,7 @@ translations:
   "HelixScreen is detecting your display orientation": "HelixScreen ekran yönünü algılıyor"
   ? "HelixScreen removes its [include helix-plr/*.cfg] lines from printer.cfg. A backup is kept beside printer.cfg, and Klipper must restart for it to take effect. A resume then uses the printer's default mesh profile."
   : "HelixScreen, printer.cfg içindeki [include helix-plr/*.cfg] satırlarını kaldırır. Aynı klasörde yedek tutulur; etkinleşmesi için Klipper yeniden başlatılmalıdır. Baskıya devam edilirken artık yazıcının varsayılan tabla haritası kullanılır."
+  HelixScreen restarts when you press Next, to apply the new size.: "Yeni boyutu uygulamak için İleri'ye bastığınızda HelixScreen yeniden başlatılır."
   "HelixScreen will integrate with your filament changer for multi-spool/color print operations.": "HelixScreen, çok makaralı veya çok renkli baskılar için filament değiştirme sisteminizle bütünleşecek."
   "HelixScreen writes this to printer.cfg and restarts Klipper. The printer will briefly disconnect.": "HelixScreen bu ayarı printer.cfg dosyasına yazar ve Klipper’ı yeniden başlatır. Yazıcının bağlantısı kısa süreli kesilir."
   "HelixScreen {} is available — tap Update": "HelixScreen {} sürümü mevcut — Güncelle’ye dokunun"
@@ -2631,9 +2645,12 @@ translations:
   "Hide Firmware Noise": "Firmware Günlük Gürültüsünü Gizle"
   "Hide Temperature Reports": "Sıcaklık Bildirimlerini Gizle"
   "Hide the on-screen keyboard while a USB keyboard is attached": "USB klavye takılıyken ekran klavyesini gizle"
+  High: "Yüksek"
   "High Flow needs a 0.4 mm nozzle": "Yüksek akış için 0,4 mm nozul gerekir"
   "High Fly": "Yüksek Uçuş"
   "High Water Mark": "En Yüksek Değer"
+  High flags a problem sooner: "Yüksek, sorunu daha erken bildirir"
+  High flags objects on the bed sooner: "Yüksek, tabladaki nesneleri daha erken bildirir"
   "High-temp": "Yüksek sıcaklık"
   "Hold anywhere to cancel": "İptal etmek için ekranda herhangi bir yere basılı tutun"
   "Hold slicer prints that do not fit": "Yazıcı sınırlarını aşan baskıları beklet"
@@ -3151,10 +3168,12 @@ translations:
   "Listen to all theme sounds": "Tüm tema seslerini dinle"
   "Listening": "Dinleniyor"
   "Listening to the room": "Ortam sesi dinleniyor"
+  "Live": "Canlı"
   "Live Z-offset, with baby steps and Save": "Küçük adımlarla canlı Z ofset ayarı ve Kaydet"
   "Live now, until Klipper restarts": "Klipper yeniden başlayana kadar geçerli"
   "Live view from your webcam": "Kameranızdan canlı görüntü"
   "Load": "Yükle"
+  Load & Resume: 'Yükle ve Devam Et'
   "Load Cell": "Yük Hücresi"
   "Load Cells": "Yük Hücreleri"
   "Load Extruder": "Ekstrüdere Yükle"
@@ -3249,6 +3268,7 @@ translations:
   "Loud": "Gürültülü"
   "Loud and hot at times.": "Zaman zaman gürültülü ve sıcak olabilir."
   "Loud at times.": "Zaman zaman gürültülü olabilir."
+  Low: "Düşük"
   "Low Memory": "Yetersiz Bellek"
   "Lower": "Alt"
   "Lower bed": "Tablayı indir"
@@ -3500,6 +3520,7 @@ translations:
   "Move the printhead to the middle and the bed to the bottom by hand.": "Baskı kafasını elle ortaya, tablayı en alta getirin."
   "Move the toolhead end to end by hand to spread it.": "Eşit dağıtmak için baskı kafasını elle bir uçtan diğerine hareket ettirin."
   "Move the toolhead, home axes, level the bed, and fine-tune temperatures, fans, and other motion settings.": "Baskı kafasını hareket ettirin, eksenleri referanslayın, tablayı düzleyin; sıcaklıkları, fanları ve diğer hareket ayarlarını hassas biçimde düzenleyin."
+  Move this tag?: 'Bu etiket taşınsın mı?'
   "Move would go past the printer's limits": "Hareket, yazıcının sınırlarını aşacak"
   Moved: 'Hareket'
   ? "Moves the print head to measure vibration frequencies on each axis. Takes 2-3 minutes. The printer will make noise — this is normal."
@@ -3539,6 +3560,7 @@ translations:
   "Name, image and model": "Ad, görsel ve model"
   "Name:": "Ad:"
   "Named actions in the LED Controls widget. Not shown under LED selection.": "LED Kontrolleri bileşenindeki adlandırılmış işlemler. LED seçimi altında gösterilmez."
+  Needed for Creality Print and the Creality Cloud app. Uses about 25 MB of memory.: 'Creality Print ve Creality Cloud uygulaması için gereklidir. Yaklaşık 25 MB bellek kullanır.'
   "Needed for Web Setup, and for control when required": "Web Kurulumu ve gerektiğinde kontrol için gerekli"
   ? "Naming the part fan lets MPC account for its cooling. Klipper restarts, then this heater is calibrated. That takes several minutes at temperature."
   : "Parça fanının adlandırılması, MPC’nin soğutma etkisini hesaba katmasını sağlar. Klipper yeniden başlar ve ardından bu ısıtıcı kalibre edilir. İşlem çalışma sıcaklığında birkaç dakika sürer."
@@ -3793,6 +3815,7 @@ translations:
   "Not undone: the printer changed since that save.": "Geri alınamadı: yazıcı son kayıttan sonra değişti."
   "Not undone: {}": "Geri alınamadı: {}"
   "Not while printing": "Baskı sırasında kullanılamaz"
+  "Not while printing: starting or stopping Creality's services could disturb the print": 'Baskı sırasında olmaz: Creality hizmetlerini başlatmak veya durdurmak baskıyı bozabilir'
   "Not yet available on this display": "Bu ekranda henüz kullanılamıyor"
   "Not yet calibrated": "Henüz kalibre edilmedi"
   "Note where the left side looks best and where the front looks best. When they match, that height is the answer.": "Sol ve ön yüzün en iyi göründüğü yükseklikleri belirleyin. Eşleşiyorlarsa doğru yükseklik budur."
@@ -4095,6 +4118,7 @@ translations:
   Pick the Lane Here: "Kanalı burada seç"
   "Pick the best band": "En iyi şeridi seçin"
   "Pick the material below": "Aşağıdaki malzemeyi seçin"
+  Pick the size and look of the screen. You can change these later in Settings.: "Ekranın boyutunu ve görünümünü seçin. Bunları daha sonra Ayarlar'dan değiştirebilirsiniz."
   "Pick up": "Al"
   "Pick up and park each tool in turn": "Her baskı kafasını sırayla alıp yuvasına park et"
   "Pick up the tool, heat it, and pull the filament out": "Baskı kafasını alın, ısıtın ve filamenti çıkarın"
@@ -4354,6 +4378,7 @@ translations:
   "Printer not ready": "Yazıcı hazır değil"
   "Printer power": "Yazıcı gücü"
   "Printer ready": "Yazıcı hazır"
+  Printer recognized: "Yazıcı tanındı"
   "Printer reconnected before the save finished": "Kaydetme bitmeden yazıcı yeniden bağlandı"
   "Printer status unknown": "Yazıcı durumu bilinmiyor"
   "Printer type mismatch": "Yazıcı türü uyuşmuyor"
@@ -4453,9 +4478,11 @@ translations:
   "Purging...": "Filament temizleniyor..."
   Push it in by hand and extrude until it comes out: 'Elle itin ve çıkana kadar ekstrüde edin'
   Push it in by hand and load until plastic comes out: 'Elle itin ve plastik çıkana kadar yükleyin'
+  Push new filament into {}, then tap Resume.: '{} içine yeni filament itin, ardından Devam Et''e dokunun.'
   "Push the cleaning filament into the extruder until it stops, then tap Extrude.": "Temizleme filamentini durana kadar ekstrüdere itin, ardından Ekstrüde Et seçeneğine dokunun."
   "Push the filament into the extruder until it stops. It is gripped automatically, or tap Extrude.": "Filamenti durana kadar ekstrüdere itin. Otomatik olarak kavranır; gerekirse Ekstrüde Et seçeneğine dokunun."
   "Push the filament into the head until the extruder grabs it, then try again.": "Filamenti ekstrüder kavrayana kadar baskı kafasına itin, ardından yeniden deneyin."
+  Push the filament into the lane, then feed until the load sensor reads it.: "Filamenti kanala itin, ardından yükleme sensörü algılayana kadar besleyin."
   ? "Push the filament into {} until the feeder grabs it, cut its end clean and check that the slot's sensor is not stuck, then try again."
   : "Filamenti {} içine, besleyici kavrayana kadar itin; ucunu düzgün kesin, yuva sensörünün takılı kalmadığını kontrol edin ve yeniden deneyin."
   'Put it in:': 'Şuraya tak:'
@@ -4582,6 +4609,8 @@ translations:
   "Refresh Interval": "Yenileme Aralığı"
   "Refresh RFID": "RFID'yi Yenile"
   "Refresh Spoolman": "Spoolman'ı Yenile"
+  Region & Units: "Bölge ve Birimler"
+  RegionUnits: RegionUnits
   "Reheating...": "Yeniden ısıtılıyor..."
   "Reinstall it afterwards by following {}.": "Daha sonra {} yönergelerini izleyerek yeniden yükleyin."
   "Reinstall it afterwards.": "Daha sonra yeniden yükleyin."
@@ -4602,7 +4631,9 @@ translations:
   Remaining distance: 'Kalan mesafe'
   "Remaining weight": "Kalan ağırlık"
   Remap tools and Endless Spool backups: "Araçları ve Kesintisiz Makara yedeklerini yeniden eşle"
+  Remember: 'Hatırla'
   "Remember slot spool details across an eject": "Çıkarma işleminden sonra yuva ve makara bilgilerini hatırla"
+  Remember this tag?: 'Bu etiket hatırlansın mı?'
   "Reminder Intervals": "Hatırlatma Aralıkları"
   "Reminder intervals": "Hatırlatma aralıkları"
   "Remove": "Kaldır"
@@ -5140,11 +5171,10 @@ translations:
   "Set how bright the screen is and when it rests. You can change any of these later in Settings.": "Ekran parlaklığını ve ne zaman uykuya geçeceğini ayarlayın. Bunları daha sonra Ayarlar'dan değiştirebilirsiniz."
   "Set local timezone for time display": "Saat gösterimi için yerel saat dilimini ayarla"
   "Set logging verbosity for troubleshooting": "Sorun giderme için günlük ayrıntı düzeyini ayarla"
-  "Set material": "Malzemeyi ayarla"
   "Set max_accel to your highest.": "max_accel değerini en yüksek değere ayarlayın."
   "Set temperature between {} and {}": "Sıcaklığı {} ile {} arasında ayarlayın"
   "Set the X and Y belts with the motorized tensioners": "X ve Y kayışlarını motorlu gergilerle ayarlayın"
-  "Set the clock, theme and units. You can change any of these later in Settings.": "Saati, temayı ve birimleri ayarlayın. Bunları daha sonra Ayarlar'dan değiştirebilirsiniz."
+  Set the clock, date and units. You can change any of these later in Settings.: "Saati, tarihi ve birimleri ayarlayın. Bunları daha sonra Ayarlar'dan değiştirebilirsiniz."
   ? "Set the filament type and color by hand for this slot. If the tag should be readable, re-seat the spool with its label facing the reader once the box is idle"
   : "Bu yuvanın filament türünü ve rengini elle ayarlayın. Etiketin okunabilmesi gerekiyorsa besleyici boşta olduğunda makarayı, etiketi okuyucuya bakacak şekilde yeniden yerleştirin."
   "Set the filament type for this head in the filament panel, then resume.": "Filament panelinden bu kafanın filament türünü belirleyip baskıyı sürdürün."
@@ -5279,6 +5309,8 @@ translations:
   "Snapmaker SnapSwap": "Snapmaker SnapSwap"
   "Snapmaker U1": "Snapmaker U1"
   "Snapshot only": "Yalnızca anlık görüntü"
+  "Snapshots, 2 per second": "Anlık görüntüler, saniyede 2"
+  "Snapshots, every %d s": "Anlık görüntüler, her %d sn"
   "Soak": "Isıl bekletme"
   "Soaking hot enough to melt what is left in the nozzle.": "Nozulda kalan malzemeyi eritecek sıcaklıkta bekletiliyor."
   "Soft": "Yumuşak"
@@ -5302,6 +5334,7 @@ translations:
   "Spaghetti Detection": "Spagetti hatası algılama"
   "Spaghetti detected": "Spagetti hatası algılandı"
   "Spaghetti detected (%d%%)": "Spagetti hatası algılandı (%d%%)"
+  Spaghetti sensitivity: "Spagetti hassasiyeti"
   "Speaker": "Hoparlör"
   "Speed": "Hız"
   "Speed & Flow in mm/s": "Hız ve akış (mm/s)"
@@ -5408,6 +5441,7 @@ translations:
   "Start the calibration again from the screen.": "Kalibrasyonu ekrandan yeniden başlatın."
   "Started": "Başladı"
   Starting: 'Başlatılıyor'
+  Starting Creality's services...: 'Creality hizmetleri başlatılıyor...'
   "Starting Print...": "Baskı başlatılıyor..."
   "Starting download...": "İndirme başlatılıyor..."
   "Starting nozzle clean...": "Nozul temizliği başlatılıyor..."
@@ -5479,6 +5513,7 @@ translations:
   "Stopped between Lane and Hub": "Kanal ile merkez arasında durdu"
   "Stopped between Spool and Lane": "Makara ile kanal arasında durdu"
   "Stopped drying %s": "%s kurutması durduruldu"
+  Stopping Creality's services...: 'Creality hizmetleri durduruluyor...'
   "Stopping after the current test line.": "Geçerli test çizgisinden sonra durduruluyor."
   "Stopping once the printer finishes starting": "Yazıcı başlatma işlemini bitirince durdurulacak"
   "Stopping restarted the printer, so nothing can be saved": "Durdurma işlemi yazıcıyı yeniden başlattı; bu nedenle hiçbir şey kaydedilemiyor"
@@ -5665,6 +5700,7 @@ translations:
   "That turn didn't register yet. Tighten {0} one more full turn.": "Bu çevirme hareketi henüz algılanmadı. {0} gergisini bir tam tur daha sıkın."
   That was a big change. Measure again to check it.: 'Bu büyük bir değişiklikti. Kontrol için yeniden ölçün.'
   That was a big change. Run it again to check it.: 'Bu büyük bir değişiklikti. Kontrol için yeniden çalıştırın.'
+  That would pass the 600 mm feed limit. Retract, or use a shorter step.: "Bu, 600 mm besleme sınırını aşar. Geri çekin veya daha kısa bir adım seçin."
   "The ACE pushes the loaded filament along with the extruder. The driver turns Feed Assist on after a load": "ACE, yüklü filamenti ekstrüderle birlikte iter. Sürücü, yükleme sonrasında Besleme Desteğini açar."
   "The ACE state can't be read.": "ACE durumu okunamıyor."
   ? "The BLTouch pin did not report the state the firmware expected: a bent or stuck pin, a self-test fault (blinking red), loose wiring, or a clone that needs its touch-mode options."
@@ -5892,6 +5928,7 @@ translations:
   : "Yük hücresi tablaya uygulanan kuvveti {1} g olarak ölçtü: nozul baskıya çarpmış veya bir parça gevşemiş olabilir. Baskı sırasında güvenlik için yazılım yazıcıyı durdurur."
   "The load cell would not zero": "Yük hücresi sıfırlanamadı"
   "The load failed without a more specific reason.": "Yükleme, ayrıntılı neden bildirilmeden başarısız oldu."
+  The load sensor reads the filament. Load it, or retract to back it out.: "Yükleme sensörü filamenti algıladı. Yükleyin veya çıkarmak için geri çekin."
   "The loaded slot is not known yet": "Yüklü yuva henüz belirlenemedi"
   ? "The loaded spool is {}, but this file was sliced for {}. Filled filament runs at a lower flow rate and needs a hardened nozzle."
   : "Yüklü makara {}, ancak dosya {} için dilimlenmiş. Katkılı filament daha düşük akış hızı gerektirir ve sertleştirilmiş nozul kullanılmalıdır."
@@ -5978,6 +6015,8 @@ translations:
   "The printer could not work out where to resume.": "Yazıcı baskının nereden sürdürüleceğini belirleyemedi."
   "The printer did not change its bed check": "Yazıcı tabla kontrol ayarını değiştirmedi"
   "The printer did not change its bed check: {}": "Yazıcı tabla kontrol ayarını değiştirmedi: {}"
+  The printer did not change its detection level: "Yazıcı algılama düzeyini değiştirmedi"
+  'The printer did not change its detection level: {}': "Yazıcı algılama düzeyini değiştirmedi: {}"
   "The printer did not confirm the calibration.": "Yazıcı kalibrasyonu onaylamadı."
   The printer did not confirm the change, so it may or may not be saved. Check the setting before saving again.: "Yazıcı değişikliği onaylamadı, bu yüzden kaydedilmiş olabilir. Tekrar kaydetmeden önce ayarı kontrol edin."
   "The printer did not confirm the print started ({}). It may still start: check the printer before starting it again.": "Yazıcı baskının başladığını doğrulamadı ({}). Baskı yine de başlayabilir; yeniden başlatmadan önce yazıcıyı kontrol edin."
@@ -6099,7 +6138,12 @@ translations:
   "The spool's record was saved, but not the lane: {}.": 'Makaranın kaydı saklandı, ancak kanal kaydedilmedi: {}.'
   "The step didn't finish": "Adım tamamlanmadı"
   "The subnet mask is not valid. Use a form such as 255.255.255.0 or 24.": "Alt ağ maskesi geçersiz. 255.255.255.0 veya 24 gibi bir biçim kullanın."
+  ? 'The tag on {} belongs to Spoolman spool #{}. Move it to spool #{}? If not, the printer goes back to the old spool the next time it reads the tag.'
+  : '{} üzerindeki etiket Spoolman makarası #{} ile eşleşmiş. Makara #{} ile eşleştirilsin mi? Aksi halde yazıcı etiketi bir sonraki okuyuşunda eski makaraya döner.'
+  'The tag on {} belongs to spool #{}. Move it to spool #{}?': '{} üzerindeki etiket makara #{} ile eşleşmiş. Makara #{} ile eşleştirilsin mi?'
   The tag reader sets pressure advance on this printer, so a value saved to the spool would not be used.: 'Bu yazıcıda basınç ilerlemesini etiket okuyucu ayarlar, bu yüzden makaraya kaydedilen bir değer kullanılmaz.'
+  'The tag was not moved: the spool or the tag changed': 'Etiket taşınmadı: makara veya etiket değişti'
+  'The tag was not remembered: the spool changed': 'Etiket hatırlanmadı: makara değişti'
   "The temperature was changed elsewhere.": "Sıcaklık başka bir yerden değiştirildi."
   "The tensioners pull each belt to its target": "Gerdiriciler her kayışı hedef gerginliğine çeker"
   "The test tower is not in the printer's config yet.": "Test kulesi henüz yazıcının yapılandırmasında yok."
@@ -6155,6 +6199,7 @@ translations:
   "The unload finishes on its own, but the plate will not move.": "Boşaltma kendiliğinden tamamlanır ancak tabla hareket etmez."
   "The update ended, but the printer still offers it. Check the printer before using it.": "Güncelleme sona erdi ancak yazıcı hâlâ aynı güncellemeyi öneriyor. Kullanmadan önce yazıcıyı kontrol edin."
   "The update failed": "Güncelleme başarısız oldu"
+  The updater couldn't download or verify the release. Try again later.: 'Güncelleyici sürümü indiremedi veya doğrulayamadı. Daha sonra tekrar deneyin.'
   The updater couldn't join WiFi. Try again when it's back.: 'Güncelleyici Wi-Fi''ye bağlanamadı. Wi-Fi geri geldiğinde tekrar deneyin.'
   The updater stopped. Try the update again.: 'Güncelleyici durdu. Güncellemeyi tekrar deneyin.'
   The weight was saved on the lane, but not in the spool registry.: 'Ağırlık kanala kaydedildi, ancak makara kayıt defterine kaydedilmedi.'
@@ -6216,6 +6261,8 @@ translations:
   "This calibration cannot run on this printer.": "Bu kalibrasyon bu yazıcıda çalıştırılamaz."
   "This calibration is not available on this printer": "Bu kalibrasyon bu yazıcıda kullanılamıyor"
   "This calibration uses the paper friction method to set your Z-offset.": "Bu kalibrasyon, Z ofsetini belirlemek için kâğıdın sürtünmesini kullanır."
+  "This camera sends %s video, which HelixScreen can't play, so it shows snapshots.": "Bu kamera, HelixScreen'in oynatamadığı %s video gönderiyor, bu yüzden anlık görüntüler gösteriyor."
+  "This camera's video type isn't supported, so it shows snapshots.": "Bu kameranın video türü desteklenmiyor, bu yüzden anlık görüntüler gösteriyor."
   "This cannot be undone.": "Bu işlem geri alınamaz."
   "This channel offers v{}, older than the installed v{}. Anything added since then will be removed.": "Bu kanal, yüklü v{} sürümünden eski olan v{} sürümünü sunuyor. O zamandan beri eklenen özellikler kaldırılacak."
   "This check reads the accelerometer directly, so HelixScreen must run on the printer's own computer.": "Bu kontrol ivmeölçeri doğrudan okur; dolayısıyla HelixScreen yazıcının kendi bilgisayarında çalışmalıdır."
@@ -6265,6 +6312,7 @@ translations:
   ? "This lane still shows as loaded, but its filament is out of the nozzle. Before printing, push it back through the extruder and extrude until it flows."
   : "Bu kanal hâlâ yüklü görünüyor ancak filament nozuldan çıkmış. Yazdırmadan önce filamenti yeniden ekstrüderden geçirip akana kadar ekstrüzyon yapın."
   "This light chip controls": "Bu ışık çipi şunu kontrol eder:"
+  This looks like a {}: "Bu bir {} gibi görünüyor"
   "This looks like a {}, but it is set up as a {}": "Bu cihaz {} gibi görünüyor ancak {} olarak yapılandırılmış"
   "This may take up to 30 seconds": "Bu işlem 30 saniyeye kadar sürebilir"
   "Needs file analysis, which isn't running.": "Çalışmayan dosya analizi gerekiyor."
@@ -6299,6 +6347,7 @@ translations:
   "This printer has no {} command, so the Z-offset cannot be saved.": "Bu yazıcıda {} komutu bulunmadığından Z ofseti kaydedilemiyor."
   ? "This printer looks like a {} ({}% confidence), but it is set up as a {}. A wrong type applies incorrect pre-print options and presets."
   : "Bu yazıcı {} gibi görünüyor ({}% güven), ancak {} olarak yapılandırılmış. Yanlış yazıcı türü, hatalı baskı öncesi seçenekleri ve hazır ayarları uygular."
+  This printer looks like a {} ({}% confidence). Choosing the model turns on its pre-print options and presets.: "Bu yazıcı bir {} gibi görünüyor ({}% güven). Modeli seçmek baskı öncesi seçeneklerini ve hazır ayarlarını açar."
   ? "This printer runs a nonlinear pressure advance model, and a classic K tower would overwrite part of it. Use the Nonlinear tuner."
   : "Bu yazıcı doğrusal olmayan basınç ilerletme modeli kullanıyor; klasik K kulesi modelin bir kısmının üzerine yazar. Doğrusal Olmayan Ayarlayıcı'yı kullanın."
   "This printer's INDX macros are missing: {}": "Bu yazıcının INDX makroları eksik: {}"
@@ -6496,6 +6545,7 @@ translations:
   "Tools": "Araçlar"
   "Tools Used": "Kullanılan Kafalar"
   "Tools: ": "Baskı kafaları: "
+  'Tools: {}': 'Araçlar: {}'
   "Top Cover": "Üst kapak"
   Total: 'Toplam'
   "Total Prints": "Toplam Baskı"
@@ -7275,6 +7325,7 @@ translations:
   : "{0} açık. {1} sıcak ve kapalı bir haznede daha iyi yazdırılır; açık kapak hazneyi soğutup çarpılmaya veya katman ayrılmasına neden olabilir. Kapatın veya yine de başlatın."
   ? "{0} is open. {1} prints best in a warm, closed enclosure; an open door cools the chamber and can cause warping or layer splits. Close it, or start anyway."
   : "{0} açık. {1} sıcak ve kapalı bir haznede daha iyi yazdırılır; açık kapak hazneyi soğutup çarpılmaya veya katman ayrılmasına neden olabilir. Kapatın veya yine de başlatın."
+  '{0} is out of filament. Push new filament into {1}, then tap Load & Resume.': '{0}: filament bitti. {1} içine yeni filament itin, ardından Yükle ve Devam Et''e dokunun.'
   "{0} motor, compensation on: {1:.0f} mm/s ({2} of {3})": "{0} motoru, telafi açık: {1:.0f} mm/sn ({3} üzerinden {2})"
   "{0} motor: {1:.0f} mm/s ({2} of {3})": "{0} motoru: {1:.0f} mm/sn ({3} üzerinden {2})"
   ? "{0} resonates much more than {1} at {2:.0f} Hz. That points at a mechanical difference (pulley grub screws, idler bearings, belt tracking), not tension."
@@ -7371,6 +7422,7 @@ translations:
   "{} h of {} h": "{} sa / {} sa"
   "{} h {} min": "{} sa {} dk"
   "{} hand feed did not finish": "{} elle besleme tamamlanmadı"
+  '{} has filament again. Tap Load & Resume to load it and continue the print.': '{}: yeniden filament var. Yükleyip baskıya devam etmek için Yükle ve Devam Et''e dokunun.'
   "{} has no filament": "{} içinde filament yok"
   "{} has no filament type set": "{} için filament türü ayarlanmamış"
   "{} has no hotend": "{} için hotend yok"
@@ -7611,3 +7663,34 @@ translations:
   '• Amber: the reading disagrees with where the filament should be.': '• Kehribar: okuma, filamentin olması gereken yerle uyuşmuyor.'
   '• Disabled: ignored until switched back on, and the firmware remembers it.': '• Devre dışı: yeniden açılana kadar yok sayılır ve bellenim bunu hatırlar.'
   '• Homing: a homing move is seeking this sensor.': '• Homing: bir homing hareketi bu sensörü arıyor.'
+  'Bed plate': 'Baskı plakası'
+  'Warns if a file is for another plate': 'Dosya başka bir plaka için dilimlendiyse uyarır'
+  'Smooth PEI': 'Pürüzsüz PEI'
+  'Textured PEI': 'Dokulu PEI'
+  'Smooth Cool': 'Pürüzsüz Cool'
+  'Smooth Cool Plate': 'Pürüzsüz Cool plaka'
+  'Textured Cool': 'Dokulu Cool'
+  'Textured Cool Plate': 'Dokulu Cool plaka'
+  'SuperTack': 'SuperTack'
+  'Engineering': 'Engineering'
+  'Engineering Plate': 'Engineering plaka'
+  'Sliced for Another Plate': 'Başka bir plaka için dilimlenmiş'
+  'Sliced for {0}. {1} is on the printer.': '{0} için dilimlenmiş. Yazıcıda {1} var.'
+  'As sliced, the bed is {0}.': 'Dosyada tabla {0}.'
+  'As sliced, the bed is {0} for the first layer, then {1}.': 'Dosyada tabla ilk katmanda {0}, sonra {1}.'
+  'For {0}, it is {1}.': '{0} için {1}.'
+  'For {0}, it is {1} for the first layer, then {2}.': '{0} için ilk katmanda {1}, sonra {2}.'
+  'Use {0}': '{0} kullan'
+  'Use {0} / {1}': '{0} / {1} kullan'
+  '{0} Is On': '{0} takılı'
+  'The bed temperature could not be changed, so nothing was started.': 'Tabla sıcaklığı değiştirilemedi, bu yüzden hiçbir şey başlatılmadı.'
+  'Smooth PEI Plate (High Temp)': 'Pürüzsüz PEI plaka (High Temp)'
+  'Smooth PEI Plate': 'Pürüzsüz PEI plaka'
+  'Textured PEI Plate': 'Dokulu PEI plaka'
+  'SuperTack Plate': 'SuperTack plaka'
+  '{0} needs {1}.': '{0} için {1} gerekir.'
+  '{0} needs {1} for the first layer, then {2}.': '{0}: ilk katmanda {1}, sonra {2} gerekir.'
+  'HelixScreen can''t change this file.': 'HelixScreen bu dosyayı değiştiremez.'
+  'Install the HelixPrint plugin to change it here.': 'Burada değiştirmek için HelixPrint eklentisini kurun.'
+  'Still reading this file. Try again in a moment.': 'Dosya hâlâ okunuyor. Birazdan yeniden deneyin.'
+  'Can''t tell which tool {} is for, so it was not run': '{} makrosunun hangi baskı kafası için olduğu belirlenemedi, bu yüzden çalıştırılmadı'

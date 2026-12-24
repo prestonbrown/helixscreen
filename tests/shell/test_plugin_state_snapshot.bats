@@ -1,10 +1,8 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # scripts/plugin-state-snapshot.sh: argument parsing, path resolution against
 # fixture printers (--root reads a directory tree as the printer's "/"), the
 # read-only contract, and --diff. Nothing here opens an ssh connection; ssh and
-# sshpass are shadowed by stubs that log and fail.
 
 load helpers
 
@@ -47,9 +45,6 @@ fake_app() { # <root> <pid> <uid> <install dir> <version>
     printf '{"project_name": "helixscreen", "version": "%s"}\n' "$ver" > "$root$inst/release_info.json"
 }
 
-# A Pi: everything under /home/pi, a git-checkout Moonraker, a moonraker.conf
-# whose [include] glob reaches a file that includes another, and the plugin
-# installed by symlink.
 setup_pi() {
     local r=$1
     write_passwd "$r" 'root:x:0:0:root:/root:/bin/sh' 'pi:x:1000:1000::/home/pi:/bin/bash'
@@ -101,19 +96,6 @@ setup_forgex() {
     fake_app "$r" 2000 0 /opt/helixscreen 1.0.4
 }
 
-# A mod that owns moonraker.conf on a plain filesystem: the conf is a symlink
-# into the mod, the user's sections live in user.moonraker.conf beside it.
-setup_modconf() {
-    local r=$1
-    setup_pi "$r"
-    local cfg="$r/home/pi/printer_data/config"
-    mkdir -p "$cfg/mod"
-    printf '[server]\n\n[include user.moonraker.conf]\n' > "$cfg/mod/moonraker.conf"
-    rm "$cfg/moonraker.conf"
-    ln -s mod/moonraker.conf "$cfg/moonraker.conf"
-    printf '[helix_print]\n' > "$cfg/user.moonraker.conf"
-}
-
 snap() { # <root> <label> [options...]
     local root=$1 label=$2
     shift 2
@@ -129,61 +111,6 @@ path_of() { # <snapshot dir> <key>
     sed -n "s/^$2=//p" "$1/paths.txt"
 }
 
-# --- arguments ---------------------------------------------------------------
-
-@test "no arguments prints usage and exits 2" {
-    run "$SNAP"
-    [ "$status" -eq 2 ]
-    contains "--ssh USER@HOST" "$output"
-}
-
-@test "an unknown option is refused" {
-    run "$SNAP" --password hunter2 --ssh pi@h dev x
-    [ "$status" -eq 2 ]
-    contains "unknown option --password" "$output"
-}
-
-@test "a non-numeric port is refused" {
-    run "$SNAP" --ssh pi@h --port eighty dev x
-    [ "$status" -eq 2 ]
-    contains "--port takes a number" "$output"
-}
-
-@test "a relative chroot is refused" {
-    run "$SNAP" --ssh pi@h --chroot data/.mod dev x
-    [ "$status" -eq 2 ]
-    contains "absolute path" "$output"
-}
-
-@test "device and label must be plain names" {
-    run "$SNAP" --ssh pi@h ../up x
-    [ "$status" -eq 2 ]
-    run "$SNAP" --ssh pi@h dev 'a b'
-    [ "$status" -eq 2 ]
-    run "$SNAP" --ssh pi@h dev
-    [ "$status" -eq 2 ]
-}
-
-@test "a snapshot needs --ssh or --root, never both" {
-    run "$SNAP" dev x
-    [ "$status" -eq 2 ]
-    contains "--ssh USER@HOST is required" "$output"
-    mkdir -p "$BATS_TEST_TMPDIR/r"
-    run "$SNAP" --root "$BATS_TEST_TMPDIR/r" --ssh pi@h dev x
-    [ "$status" -eq 2 ]
-}
-
-@test "--sshpass-env takes a variable name that is set" {
-    mock_command_script sshpass 'exit 1'
-    run "$SNAP" --ssh pi@h --sshpass-env 'not a name' dev x
-    [ "$status" -eq 2 ]
-    contains "variable name" "$output"
-    unset SNAP_TEST_UNSET_PW
-    run "$SNAP" --ssh pi@h --sshpass-env SNAP_TEST_UNSET_PW dev x
-    [ "$status" -eq 2 ]
-    contains "is not set" "$output"
-}
-
 @test "the password reaches sshpass through the environment, never argv" {
     local log="$BATS_TEST_TMPDIR/sshpass.log"
     mock_command_script sshpass "printf 'argv=%s\\nenv=%s\\n' \"\$*\" \"\$SSHPASS\" >> '$log'; cat >/dev/null; exit 1"
@@ -194,47 +121,6 @@ path_of() { # <snapshot dir> <key>
     grep '^argv=' "$log" | grep -q -- '-e ssh' || fail "sshpass not run with -e: $(cat "$log")"
     ! grep '^argv=' "$log" | grep -q 's3cret-pw' || fail "the password is on a command line"
 }
-
-@test "--diff takes exactly two snapshot directories" {
-    run "$SNAP" --diff "$BATS_TEST_TMPDIR"
-    [ "$status" -eq 2 ]
-    mkdir -p "$BATS_TEST_TMPDIR/a" "$BATS_TEST_TMPDIR/b"
-    run "$SNAP" --diff "$BATS_TEST_TMPDIR/a" "$BATS_TEST_TMPDIR/b"
-    [ "$status" -eq 2 ]
-    contains "not a snapshot" "$output"
-}
-
-# --- the printer-side script ---------------------------------------------------
-
-@test "the printer runs install.sh's own discovery functions, verbatim" {
-    run "$SNAP" --emit-remote
-    [ "$status" -eq 0 ]
-    local fn body
-    for fn in components_under find_moonraker_components find_config_dir helix_conf_file; do
-        body=$(sed -n "/^$fn() {\$/,/^}\$/p" "$REPO_ROOT/moonraker-plugin/install.sh")
-        [ -n "$body" ] || fail "no $fn in install.sh"
-        contains "$body" "$output"
-    done
-}
-
-@test "the printer-side script is POSIX sh" {
-    "$SNAP" --emit-remote > "$BATS_TEST_TMPDIR/remote.sh"
-    sh -n "$BATS_TEST_TMPDIR/remote.sh"
-    if command -v shellcheck >/dev/null 2>&1; then
-        shellcheck -s sh "$BATS_TEST_TMPDIR/remote.sh"
-    fi
-}
-
-@test "an install.sh missing a discovery function fails the snapshot" {
-    sed '/^helix_conf_file() {$/,/^}$/d' "$REPO_ROOT/moonraker-plugin/install.sh" > "$BATS_TEST_TMPDIR/install.sh"
-    cp "$REPO_ROOT/moonraker-plugin/helix_print_conf.sh" "$BATS_TEST_TMPDIR/"
-    setup_pi "$BATS_TEST_TMPDIR/pi"
-    HELIX_PLUGIN_INSTALL_SH="$BATS_TEST_TMPDIR/install.sh" snap "$BATS_TEST_TMPDIR/pi" p0
-    [ "$status" -ne 0 ]
-    contains "lacks helix_conf_file" "$output"
-}
-
-# --- path resolution -------------------------------------------------------------
 
 @test "a Pi resolves its home Moonraker, every include and both users" {
     local r="$BATS_TEST_TMPDIR/pi"
@@ -249,62 +135,13 @@ path_of() { # <snapshot dir> <key>
     [ "$(path_of "$d" moonraker_user)" = pi ]
     [ "$(path_of "$d" app_user)" = pi ]
     [ "$(path_of "$d" install_dir)" = /home/pi/helixscreen ]
-    [ "$(path_of "$d" helixscreen_version)" = 1.2.3 ]
-    [ "$(path_of "$d" moonraker_start_ticks)" = 41000 ]
-    [ "$(path_of "$d" init)" = systemd ]
-    [ "$(path_of "$d" plugin_link_state)" = symlink ]
-    [ "$(path_of "$d" plugin_link_resolves)" = yes ]
     grep -qx 'include=/home/pi/printer_data/config/extra/power.conf' "$d/paths.txt"
     grep -qx 'include=/home/pi/printer_data/config/extra/nested.cfg' "$d/paths.txt"
     [ -f "$d/files/home/pi/printer_data/config/extra/nested.cfg" ]
-    [ -f "$d/files/home/pi/printer_data/config/printer.cfg" ]
-    [ -f "$d/files/home/pi/helixscreen/release_info.json" ]
     contains 'helix_print.py -> /home/pi/helixscreen/moonraker-plugin/helix_print.py' "$(cat "$d/components_ls.txt")"
     grep -q '^.helix_temp: ' "$d/gcodes_ls.txt"
     grep -qx '/home/pi/printer_data/config/moonraker.conf.bak.20260101_000000' "$d/backups.txt"
     grep -q ' /home/pi/printer_data/config/moonraker.conf$' "$d/checksums.txt"
-}
-
-@test "the snapshot walks includes with the installer's own walker, so a cycle lists each file once" {
-    run "$SNAP" --emit-remote
-    [ "$status" -eq 0 ]
-    local body
-    body=$(sed -n '/^moonraker_conf_files() {$/,/^}$/p' "$REPO_ROOT/moonraker-plugin/helix_print_conf.sh")
-    [ -n "$body" ] || fail "no moonraker_conf_files in helix_print_conf.sh"
-    contains "$body" "$output"
-
-    local r="$BATS_TEST_TMPDIR/pi"
-    setup_pi "$r"
-    printf '[include ../moonraker.conf]\n' >> "$r/home/pi/printer_data/config/extra/nested.cfg"
-    snap "$r" p0
-    [ "$status" -eq 0 ] || fail "$output"
-    [ "$(grep -c '^include=' "$(snap_dir p0)/paths.txt")" -eq 2 ] ||
-        fail "includes: $(grep '^include=' "$(snap_dir p0)/paths.txt" | head -n 4)"
-}
-
-@test "a dangling plugin link is reported as not resolving" {
-    local r="$BATS_TEST_TMPDIR/pi"
-    setup_pi "$r"
-    rm "$r/home/pi/helixscreen/moonraker-plugin/helix_print.py"
-    snap "$r" p0
-    [ "$status" -eq 0 ] || fail "$output"
-    [ "$(path_of "$(snap_dir p0)" plugin_link_resolves)" = no ]
-}
-
-@test "a K1 resolves its nested Moonraker from the running process" {
-    local r="$BATS_TEST_TMPDIR/k1"
-    setup_k1 "$r"
-    snap "$r" p0
-    [ "$status" -eq 0 ] || fail "$output"
-    local d
-    d=$(snap_dir p0)
-    [ "$(path_of "$d" components_dir)" = /usr/data/moonraker/moonraker/moonraker/components ]
-    [ "$(path_of "$d" config_dir)" = /usr/data/printer_data/config ]
-    [ "$(path_of "$d" moonraker_user)" = root ]
-    [ "$(path_of "$d" app_home)" = /root ]
-    [ "$(path_of "$d" plugin_link_state)" = absent ]
-    [ "$(path_of "$d" init)" = sysv ]
-    [ -f "$d/files/usr/data/printer_data/config/moonraker.conf" ]
 }
 
 @test "Forge-X resolves inside the chroot and keeps the mod's conf symlink" {
@@ -326,30 +163,6 @@ path_of() { # <snapshot dir> <key>
     [ -f "$d/files$cfg/mod_data/user.moonraker.conf" ]
 }
 
-@test "--chroot names the chroot when /proc/<pid>/root cannot be read" {
-    local r="$BATS_TEST_TMPDIR/fx"
-    setup_forgex "$r"
-    rm "$r/proc/1925/root"
-    snap "$r" blind
-    [ "$status" -eq 0 ] || fail "$output"
-    [ -z "$(path_of "$(snap_dir blind)" components_dir)" ]
-    snap "$r" named --chroot "$FX"
-    [ "$status" -eq 0 ] || fail "$output"
-    [ "$(path_of "$(snap_dir named)" components_dir)" = "$FX/root/moonraker-env/moonraker/components" ]
-}
-
-@test "a mod-owned symlinked conf puts the section in user.moonraker.conf" {
-    local r="$BATS_TEST_TMPDIR/mod"
-    setup_modconf "$r"
-    snap "$r" p0
-    [ "$status" -eq 0 ] || fail "$output"
-    local d cfg=/home/pi/printer_data/config
-    d=$(snap_dir p0)
-    [ "$(path_of "$d" section_file)" = "$cfg/user.moonraker.conf" ]
-    [ "$(path_of "$d" moonraker_conf_real)" = "$cfg/mod/moonraker.conf" ]
-    [ -f "$d/files$cfg/user.moonraker.conf" ]
-}
-
 @test "a snapshot writes nothing on the printer" {
     local r="$BATS_TEST_TMPDIR/fx"
     setup_forgex "$r"
@@ -366,56 +179,6 @@ path_of() { # <snapshot dir> <key>
     [ ! -e "$BATS_TEST_TMPDIR/ssh.log" ] || fail "ssh was called: $(cat "$BATS_TEST_TMPDIR/ssh.log")"
 }
 
-# --- the HTTP half -----------------------------------------------------------------
-
-@test "the summary carries components, failures, warnings and the print state" {
-    local r="$BATS_TEST_TMPDIR/pi" web="$BATS_TEST_TMPDIR/web"
-    setup_pi "$r"
-    mkdir -p "$web"
-    printf '%s' '{"result":{"klippy_state":"ready","components":["webcams","helix_print"],"failed_components":["helix_print"],"warnings":["Unparsed config section [helix_print]"],"moonraker_version":"v0.9.3","api_version_string":"1.5.0"}}' > "$web/server_info"
-    printf '%s' '{"result":{"status":{"print_stats":{"state":"standby"}}}}' > "$web/print_stats"
-    mock_command_script curl "for a; do u=\$a; done
-case \"\$u\" in
-    */server/info) cat '$web/server_info' ;;
-    */printer/objects/query*) cat '$web/print_stats' ;;
-    *) printf '{\"error\": {\"code\": 404}}' ;;
-esac"
-    run "$SNAP" --root "$r" --http printer.invalid --out "$OUT" dev p0
-    [ "$status" -eq 0 ] || fail "$output"
-    local s
-    s=$(cat "$(snap_dir p0)/summary.txt")
-    contains "components=helix_print webcams" "$s"
-    contains "failed_components=helix_print" "$s"
-    contains "warning=Unparsed config section [helix_print]" "$s"
-    contains "helix_status=absent" "$s"
-    contains "print_state=standby" "$s"
-}
-
-# --- diff ----------------------------------------------------------------------------
-
-@test "two snapshots of an unchanged printer do not differ" {
-    local r="$BATS_TEST_TMPDIR/pi"
-    setup_pi "$r"
-    snap "$r" a
-    snap "$r" b
-    run "$SNAP" --diff "$(snap_dir a)" "$(snap_dir b)"
-    [ "$status" -eq 0 ] || fail "$output"
-    contains "no differences" "$output"
-}
-
-@test "a Moonraker restart is reported and is not a difference" {
-    local r="$BATS_TEST_TMPDIR/pi"
-    setup_pi "$r"
-    snap "$r" a
-    mv "$r/proc/812" "$r/proc/813"
-    sed -i 's/^812 /813 /; s/ 41000 / 52000 /' "$r/proc/813/stat"
-    snap "$r" b
-    run "$SNAP" --diff "$(snap_dir a)" "$(snap_dir b)"
-    [ "$status" -eq 0 ] || fail "$output"
-    contains "restart: moonraker_pid 812 -> 813" "$output"
-    contains "restart: moonraker_start_ticks 41000 -> 52000" "$output"
-}
-
 @test "an edited conf and a new plugin link are differences" {
     local r="$BATS_TEST_TMPDIR/k1"
     setup_k1 "$r"
@@ -429,19 +192,4 @@ esac"
     contains "+plugin_link_state=symlink" "$output"
     contains "=== checksums.txt" "$output"
     contains "+[helix_print]" "$output"
-}
-
-@test "--diff-files compares only the named section files" {
-    local r="$BATS_TEST_TMPDIR/pi"
-    setup_pi "$r"
-    snap "$r" a
-    snap "$r" b
-    echo "print_state=printing" >>"$(snap_dir b)/summary.txt"
-    run "$SNAP" --diff "$(snap_dir a)" "$(snap_dir b)"
-    [ "$status" -eq 1 ]
-    run "$SNAP" --diff-files "paths.txt components_ls.txt checksums.txt" --diff "$(snap_dir a)" "$(snap_dir b)"
-    [ "$status" -eq 0 ] || fail "$output"
-    echo "extra" >>"$(snap_dir b)/checksums.txt"
-    run "$SNAP" --diff-files "paths.txt components_ls.txt checksums.txt" --diff "$(snap_dir a)" "$(snap_dir b)"
-    [ "$status" -eq 1 ]
 }

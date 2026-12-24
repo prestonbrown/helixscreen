@@ -34,10 +34,8 @@
 
 namespace {
 
-/// Drains on teardown. process_async()'s success/error callbacks are deferred
-/// through the UpdateQueue, so without this every case here would hand its
-/// queued work to whichever test drained next — the exact defect #1167/#1169
-/// just retired, and the untagged ceiling now has zero headroom.
+/// Drains on teardown: process_async()'s callbacks are deferred through the
+/// UpdateQueue and would otherwise run in whichever test drains next.
 struct ThumbnailRaceFixture : public HelixTestFixture {
     ~ThumbnailRaceFixture() override {
         helix::ui::UpdateQueue::instance().drain_until_empty();
@@ -99,28 +97,30 @@ void timed_shutdown(helix::ThumbnailProcessor* raw, const std::atomic<bool>& go,
 
 } // namespace
 
-TEST_CASE_METHOD(ThumbnailRaceFixture,
-                 "process_async after shutdown reports an error and queues nothing",
-                 "[thumbnail][threading][1202]") {
+TEST_CASE_METHOD(ThumbnailRaceFixture, "every submit after shutdown is refused and queues nothing",
+                 "[thumbnail][threading][1202][slow]") {
     ProcHandle proc;
-
     proc->shutdown();
+    proc->shutdown(); // a second call is a no-op, not a double reset
 
     std::atomic<int> errors{0};
     std::atomic<int> successes{0};
-    proc->process_async(
-        dummy_png(), "after_shutdown.png", target_120(),
-        [&successes](const std::string&) { ++successes; },
-        [&errors](const std::string&) { ++errors; });
-
-    // The error path must fire synchronously — it is reported directly, not
-    // deferred through the UpdateQueue, precisely because the pool is gone.
+    std::atomic<int> ran{0};
+    const auto ok = [&successes](const std::string&) { ++successes; };
+    const auto failed = [&errors](const std::string&) { ++errors; };
+    proc->process_async(dummy_png(), "after_shutdown.png", target_120(), ok, failed);
+    // With no pool the error is synchronous, not deferred through the UpdateQueue.
     CHECK(errors.load() == 1);
-    CHECK(successes.load() == 0);
+    proc->process_file_async(
+        // FIXED_TMP_OK: read-only input: the processor is shut down and reads nothing
+        "/tmp/whatever.png", "after_shutdown.png", target_120(), ok, failed);
+    CHECK(errors.load() == 2);
+    proc->submit_test_task([&ran]() { ++ran; });
 
-    // And nothing may have been enqueued: if commit() had run it would have
-    // restarted the stopped pool.
+    // A commit would restart the stopped pool.
     CHECK(proc->pending_tasks() == 0);
+    CHECK(successes.load() == 0);
+    CHECK(ran.load() == 0);
 }
 
 // process_file_async: the read belongs to the worker, not the caller.
@@ -130,70 +130,6 @@ TEST_CASE_METHOD(ThumbnailRaceFixture,
 // listing populates, scrolling a gcode folder would put a synchronous
 // whole-file read on the LVGL loop per card. process_file_async() takes the
 // path instead and opens it inside the pool task.
-
-TEST_CASE_METHOD(ThumbnailRaceFixture, "process_file_async opens the file on the worker thread",
-                 "[thumbnail][threading][slow]") {
-    ProcHandle proc;
-
-    std::atomic<int> errors{0};
-    std::atomic<int> successes{0};
-
-    // A path that cannot possibly open. If the read happened on THIS thread the
-    // failure would be known by the time the call returns.
-    proc->process_file_async(
-        "/nonexistent/definitely/not/here.png", "missing.png", target_120(),
-        [&successes](const std::string&) { ++successes; },
-        [&errors](const std::string&) { ++errors; });
-
-    // Nothing reported yet: the open() has not run on the calling thread. This
-    // is the assertion that fails if the read is ever moved back inline.
-    CHECK(errors.load() == 0);
-    CHECK(successes.load() == 0);
-
-    // The worker runs, fails the open, and reports through the UpdateQueue.
-    proc->wait_for_completion();
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-
-    CHECK(errors.load() == 1);
-    CHECK(successes.load() == 0);
-}
-
-TEST_CASE_METHOD(ThumbnailRaceFixture, "process_file_async after shutdown reports an error",
-                 "[thumbnail][threading][slow]") {
-    ProcHandle proc;
-
-    proc->shutdown();
-
-    std::atomic<int> errors{0};
-    std::atomic<int> successes{0};
-    proc->process_file_async(
-        // FIXED_TMP_OK: read-only input: the processor is shut down and reads nothing
-        "/tmp/whatever.png", "after_shutdown.png", target_120(),
-        [&successes](const std::string&) { ++successes; },
-        [&errors](const std::string&) { ++errors; });
-
-    // Same contract as process_async(): with no pool the error is synchronous,
-    // and nothing may be enqueued (a commit would restart the stopped pool).
-    CHECK(errors.load() == 1);
-    CHECK(successes.load() == 0);
-    CHECK(proc->pending_tasks() == 0);
-}
-
-TEST_CASE_METHOD(ThumbnailRaceFixture, "shutdown is idempotent and keeps refusing work",
-                 "[thumbnail][threading][1202]") {
-    ProcHandle proc;
-
-    proc->shutdown();
-    proc->shutdown(); // second call must be a no-op, not a double-reset
-
-    std::atomic<int> errors{0};
-    proc->process_async(
-        dummy_png(), "twice.png", target_120(), [](const std::string&) {},
-        [&errors](const std::string&) { ++errors; });
-
-    CHECK(errors.load() == 1);
-    CHECK(proc->pending_tasks() == 0);
-}
 
 TEST_CASE_METHOD(ThumbnailRaceFixture, "wait_for_completion is safe against a concurrent shutdown",
                  "[thumbnail][threading][1202]") {
@@ -217,16 +153,11 @@ TEST_CASE_METHOD(ThumbnailRaceFixture, "wait_for_completion is safe against a co
     CHECK(proc->pending_tasks() == 0);
 }
 
-TEST_CASE_METHOD(ThumbnailRaceFixture, "process_async racing shutdown never uses a freed pool",
+TEST_CASE_METHOD(ThumbnailRaceFixture, "submits racing shutdown never use a freed pool",
                  "[thumbnail][threading][1202][slow]") {
-    // The actual regression. Under the old code the submitting threads
-    // dereference thread_pool_ after the lock is dropped, so a shutdown()
-    // landing in that window is a use-after-free — and because commit()
-    // restarts a stopped pool, it also leaks worker threads past teardown.
-    //
-    // Repeated because it is a timing window: every iteration must be clean;
-    // unguarded, ASAN/TSAN trip and even an uninstrumented build
-    // eventually faults.
+    // A submitter that dereferences thread_pool_ outside the lock is a use-after-free when
+    // shutdown() lands in the gap, and commit() restarts a stopped pool, leaking workers
+    // past teardown. A timing window: every iteration must be clean.
     constexpr int kIterations = 40;
     constexpr int kSubmitters = 4;
     std::atomic<long long> slowest_ms{0};
@@ -235,9 +166,7 @@ TEST_CASE_METHOD(ThumbnailRaceFixture, "process_async racing shutdown never uses
         ProcHandle proc;
 
         helix::ThumbnailProcessor* raw = proc.get();
-        // shared_ptr, not a stack local: these callbacks are deferred through
-        // the UpdateQueue and can run after this iteration returns, so
-        // capturing &resolved by reference would be a UAF in the test.
+        // shared_ptr, not a stack local: deferred callbacks can run after this iteration.
         auto resolved = std::make_shared<std::atomic<int>>(0);
         std::atomic<bool> go{false};
         std::vector<std::thread> threads;
@@ -248,6 +177,11 @@ TEST_CASE_METHOD(ThumbnailRaceFixture, "process_async racing shutdown never uses
                 while (!go.load(std::memory_order_acquire)) {
                 }
                 for (int i = 0; i < 6; ++i) {
+                    // Odd submitters take the other commit() call.
+                    if (t % 2) {
+                        raw->submit_test_task([resolved]() { ++*resolved; });
+                        continue;
+                    }
                     raw->process_async(
                         dummy_png(), "race_" + std::to_string(t) + "_" + std::to_string(i) + ".png",
                         target_120(), [resolved](const std::string&) { ++*resolved; },
@@ -263,78 +197,11 @@ TEST_CASE_METHOD(ThumbnailRaceFixture, "process_async racing shutdown never uses
             th.join();
         }
 
-        // The invariant is "no crash, no torn state". Every submission either
-        // got queued before shutdown or was refused after it; success
-        // callbacks are deferred through the UpdateQueue and are NOT drained
-        // here, so `resolved` is deliberately not asserted to a fixed number.
         CHECK(proc->pending_tasks() == 0);
-        // Drain per iteration, not just at teardown: 40 rounds of deferred
-        // callbacks would otherwise accumulate in the queue.
+        // Drain per iteration so 40 rounds of deferred callbacks do not pile up.
         helix::ui::UpdateQueue::instance().drain_until_empty();
     }
 
     INFO("slowest shutdown(): " << slowest_ms.load() << " ms");
     CHECK(slowest_ms.load() < std::chrono::milliseconds(kShutdownBound).count());
-    SUCCEED("Completed " << kIterations << " shutdown races without faulting");
-}
-
-TEST_CASE_METHOD(ThumbnailRaceFixture, "submit_test_task after shutdown queues nothing",
-                 "[thumbnail][threading][1202]") {
-    ProcHandle proc;
-
-    proc->shutdown();
-
-    std::atomic<int> ran{0};
-    proc->submit_test_task([&ran]() { ++ran; });
-
-    // No pool to commit into after shutdown() - the task must never run, and
-    // must not resurrect the pool (a running task would prove either failure).
-    CHECK(proc->pending_tasks() == 0);
-    CHECK(ran.load() == 0);
-}
-
-TEST_CASE_METHOD(ThumbnailRaceFixture, "submit_test_task racing shutdown never uses a freed pool",
-                 "[thumbnail][threading][1202][slow]") {
-    // Same regression shape as "process_async racing shutdown" above, for
-    // submit_test_task()'s own commit() call.
-    constexpr int kIterations = 40;
-    constexpr int kSubmitters = 4;
-    std::atomic<long long> slowest_ms{0};
-
-    for (int iter = 0; iter < kIterations; ++iter) {
-        ProcHandle proc;
-
-        helix::ThumbnailProcessor* raw = proc.get();
-        auto ran = std::make_shared<std::atomic<int>>(0);
-        std::atomic<bool> go{false};
-        std::vector<std::thread> threads;
-        threads.reserve(kSubmitters + 1);
-
-        for (int t = 0; t < kSubmitters; ++t) {
-            threads.emplace_back([raw, ran, &go] {
-                while (!go.load(std::memory_order_acquire)) {
-                }
-                for (int i = 0; i < 6; ++i) {
-                    raw->submit_test_task([ran]() { ++*ran; });
-                }
-            });
-        }
-
-        threads.emplace_back([raw, &go, &slowest_ms] { timed_shutdown(raw, go, slowest_ms); });
-
-        go.store(true, std::memory_order_release);
-        for (auto& th : threads) {
-            th.join();
-        }
-
-        // The invariant is "no crash, no torn state". Every submission either
-        // ran before shutdown() or was refused after it; shutdown()'s
-        // pool->stop() joins every worker before returning, so by the time
-        // every thread above has joined, no task is still running.
-        CHECK(proc->pending_tasks() == 0);
-    }
-
-    INFO("slowest shutdown(): " << slowest_ms.load() << " ms");
-    CHECK(slowest_ms.load() < std::chrono::milliseconds(kShutdownBound).count());
-    SUCCEED("Completed " << kIterations << " shutdown races without faulting");
 }

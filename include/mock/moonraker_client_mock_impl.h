@@ -1046,6 +1046,9 @@ class MoonrakerClientMock::Impl {
     /// (SPEC.md §2.4) reporting a tag on lane1 and the UID last read on lane2.
     static constexpr const char* kMockLaneTagsObject = "lane_tags mock_reader";
     [[nodiscard]] nlohmann::json lane_tags_json() const;
+    /// Whether that reader is published: with the lane_status mock, and on an AFC rig under
+    /// HELIX_MOCK_AFC_TAGS=1.
+    [[nodiscard]] bool is_mock_lane_tags() const;
     /// Happy Hare mock hardware: "mmu" is published (moonraker_client_mock_happy_hare.cpp).
     bool is_mock_happy_hare() const;
     /// The Happy Hare `mmu` frame: a v4 ERCF unit whose state follows the MMU_* commands.
@@ -2512,6 +2515,10 @@ class MoonrakerClientMock::Impl {
     std::atomic<bool> u1_defect_main_enable_{true};
     std::atomic<bool> u1_clean_bed_enable_{true};
     std::atomic<bool> u1_noodle_enable_{true};
+    /// noodle.sensitivity and clean_bed.sensitivity: "low" while true, "high"
+    /// otherwise, switched by NOODLE_SENSITIVITY= and CLEAN_BED_SENSITIVITY=.
+    std::atomic<bool> u1_noodle_low_{false};
+    std::atomic<bool> u1_clean_bed_low_{true};
 
     /// One feeder command line: walk the named channel through its states.
     /// HELIX_MOCK_BATCH_FAIL_SLOT=<n> swaps that channel's terminal for its

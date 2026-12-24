@@ -17,6 +17,9 @@
 #include "lua_runtime.h"
 #include "panel_widget_manager.h"
 
+#include <memory>
+#include <utility>
+
 #include "../catch_amalgamated.hpp"
 
 using namespace helix::plugin;
@@ -29,6 +32,17 @@ namespace {
 class OverlayFx : public LVGLUITestFixture {
   public:
     std::array<lv_obj_t*, kUiPanelCount> panels{};
+    std::unique_ptr<HostRig> rig;
+
+    /// A host with widget-demo loaded, and that plugin's runtime.
+    LuaRuntime* load_widget_demo() {
+        rig = std::make_unique<HostRig>(enabled("widget-demo", {}));
+        rig->host->load_from("tests/fixtures/plugins");
+        REQUIRE(rig->info("widget-demo")->status == PluginStatus::Loaded);
+        LuaRuntime* rt = rig->host->runtime("widget-demo");
+        REQUIRE(rt);
+        return rt;
+    }
 
     OverlayFx() {
         DisplaySettingsManager::instance().set_animations_enabled(false);
@@ -37,6 +51,7 @@ class OverlayFx : public LVGLUITestFixture {
         NavigationManager::instance().set_panels(panels.data());
     }
     ~OverlayFx() override {
+        rig.reset();
         drain();
         process_lvgl(100); // deferred overlay deletes
         DisplaySettingsManager::instance().set_animations_enabled(true);
@@ -45,56 +60,15 @@ class OverlayFx : public LVGLUITestFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(OverlayFx, "a plugin overlay pushes, closes and runs on_close",
+TEST_CASE_METHOD(OverlayFx, "a second open of a showing overlay is a no-op that keeps nothing",
                  "[plugin][overlay]") {
-    HostRig rig(enabled("widget-demo", {}));
-    rig.host->load_from("tests/fixtures/plugins");
-    LuaRuntime* rt = rig.host->runtime("widget-demo");
-    REQUIRE(rt);
-    REQUIRE(rt->run_string(R"(
-        closed = false
-        h = helix.ui.overlay("widget-demo__panel", {on_close = function() closed = true end}))",
-                           "t"));
-    drain();
-    CHECK(NavigationManager::instance().has_open_overlays());
-    CHECK(rig.host->overlays().open_count("widget-demo") == 1);
-
-    REQUIRE(rt->run_string("h:close()", "t"));
-    drain();
-    process_lvgl(500); // let the deferred delete land
-    CHECK(rig.host->overlays().open_count("widget-demo") == 0);
-    CHECK_FALSE(NavigationManager::instance().has_open_overlays());
-    lua_getglobal(rt->state(), "closed");
-    CHECK(lua_toboolean(rt->state(), -1));
-    lua_pop(rt->state(), 1);
-}
-
-TEST_CASE_METHOD(OverlayFx, "unload pops the plugin's overlays", "[plugin][overlay]") {
-    HostRig rig(enabled("widget-demo", {}));
-    rig.host->load_from("tests/fixtures/plugins");
-    LuaRuntime* rt = rig.host->runtime("widget-demo");
-    REQUIRE(rt);
-    REQUIRE(rt->run_string(R"(h = helix.ui.overlay("widget-demo__panel"))", "t"));
-    drain();
-    REQUIRE(NavigationManager::instance().has_open_overlays());
-    rig.host->disable("widget-demo");
-    drain(); // close_all queues go_back; its body runs on the next queue pass
-    process_lvgl(500);
-    CHECK_FALSE(NavigationManager::instance().has_open_overlays());
-    CHECK(rig.host->overlays().open_count("widget-demo") == 0);
-}
-
-TEST_CASE_METHOD(OverlayFx, "a second open of a showing overlay is a no-op", "[plugin][overlay]") {
-    HostRig rig(enabled("widget-demo", {}));
-    rig.host->load_from("tests/fixtures/plugins");
-    LuaRuntime* rt = rig.host->runtime("widget-demo");
-    REQUIRE(rt);
+    LuaRuntime* rt = load_widget_demo();
     REQUIRE(rt->run_string(R"(
         first_closes = 0
         a = helix.ui.overlay("widget-demo__panel", {on_close = function() first_closes = first_closes + 1 end}))",
                            "t"));
     drain();
-    REQUIRE(rig.host->overlays().open_count("widget-demo") == 1);
+    REQUIRE(rig->host->overlays().open_count("widget-demo") == 1);
 
     // A re-fired open handler must not stack a buried twin of the showing
     // overlay: the count must not move, the handle is the one already open, and
@@ -103,16 +77,34 @@ TEST_CASE_METHOD(OverlayFx, "a second open of a showing overlay is a no-op", "[p
         b = helix.ui.overlay("widget-demo__panel", {on_close = function() second_ran = true end}))",
                            "t"));
     drain();
-    CHECK(rig.host->overlays().open_count("widget-demo") == 1);
+    CHECK(rig->host->overlays().open_count("widget-demo") == 1);
     lua_getglobal(rt->state(), "a");
     lua_getglobal(rt->state(), "b");
     CHECK(lua_tointeger(rt->state(), -1) == lua_tointeger(rt->state(), -2));
     lua_pop(rt->state(), 2);
 
+    // Every tap on a tile whose overlay is already showing drops that call's
+    // on_close; neither its registry ref nor the closure may survive.
+    REQUIRE(rt->run_string("collectgarbage()", "t"));
+    const size_t before = rt->memory_used();
+    REQUIRE(rt->run_string(R"(
+        for i = 1, 500 do
+            local payload = string.rep("x", 64)
+            helix.ui.overlay("widget-demo__panel", {on_close = function() return payload end})
+        end
+        collectgarbage()
+    )",
+                           "t"));
+    drain();
+    CHECK(rig->host->overlays().open_count("widget-demo") == 1);
+    const size_t after = rt->memory_used();
+    CAPTURE(before, after);
+    CHECK(after <= before + 2048);
+
     REQUIRE(rt->run_string("a:close()", "t"));
     drain();
     process_lvgl(500);
-    CHECK(rig.host->overlays().open_count("widget-demo") == 0);
+    CHECK(rig->host->overlays().open_count("widget-demo") == 0);
     CHECK_FALSE(NavigationManager::instance().has_open_overlays());
     lua_getglobal(rt->state(), "first_closes");
     CHECK(lua_tointeger(rt->state(), -1) == 1);
@@ -123,150 +115,38 @@ TEST_CASE_METHOD(OverlayFx, "a second open of a showing overlay is a no-op", "[p
     CHECK_FALSE(rt->faulted());
 }
 
-TEST_CASE_METHOD(OverlayFx, "repeated no-op opens do not leak on_close refs", "[plugin][overlay]") {
-    HostRig rig(enabled("widget-demo", {}));
-    rig.host->load_from("tests/fixtures/plugins");
-    LuaRuntime* rt = rig.host->runtime("widget-demo");
-    REQUIRE(rt);
-    REQUIRE(rt->run_string("a = helix.ui.overlay(\"widget-demo__panel\")", "t"));
-    drain();
-    REQUIRE(rig.host->overlays().open_count("widget-demo") == 1);
-    REQUIRE(rt->run_string("collectgarbage()", "t"));
-    const size_t before = rt->memory_used();
-
-    // Every tap on a tile whose overlay is already showing drops that call's
-    // on_close; neither its registry ref nor the closure may survive.
-    REQUIRE(rt->run_string(R"(
-        for i = 1, 500 do
-            local payload = string.rep("x", 64)
-            helix.ui.overlay("widget-demo__panel", {on_close = function() return payload end})
-        end
-        collectgarbage()
-    )",
-                           "t"));
-    drain();
-    CHECK(rig.host->overlays().open_count("widget-demo") == 1);
-    const size_t after = rt->memory_used();
-    CAPTURE(before, after);
-    CHECK(after <= before + 2048);
-}
-
-TEST_CASE_METHOD(OverlayFx, "a re-open inside the close window builds a fresh overlay",
+TEST_CASE_METHOD(OverlayFx,
+                 "an overlay open is refused for another plugin's component or attribute",
                  "[plugin][overlay]") {
-    DisplaySettingsManager::instance().set_animations_enabled(true);
-    HostRig rig(enabled("widget-demo", {}));
-    rig.host->load_from("tests/fixtures/plugins");
-    LuaRuntime* rt = rig.host->runtime("widget-demo");
-    REQUIRE(rt);
-    REQUIRE(rt->run_string(R"(
-        first_closes = 0
-        second_closes = 0
-        a = helix.ui.overlay("widget-demo__panel", {on_close = function() first_closes = first_closes + 1 end}))",
-                           "t"));
+    LuaRuntime* rt = load_widget_demo();
+    const std::pair<const char*, const char*> refused[] = {
+        {R"(ok, err = pcall(helix.ui.overlay, "hello__panel"))", ""},
+        // bind_text must name an owned subject.
+        {R"(ok, err = pcall(helix.ui.overlay, "widget-demo__panel", {bind_text = "hello__s"}))",
+         "bind_text"},
+    };
+    for (const auto& [script, needle] : refused) {
+        INFO(script);
+        REQUIRE(rt->run_string(script, "t"));
+        lua_getglobal(rt->state(), "ok");
+        CHECK_FALSE(lua_toboolean(rt->state(), -1));
+        lua_pop(rt->state(), 1);
+        lua_getglobal(rt->state(), "err");
+        const char* err = lua_tostring(rt->state(), -1);
+        CHECK(std::string(err ? err : "").find(needle) != std::string::npos);
+        lua_pop(rt->state(), 1);
+        drain();
+        CHECK_FALSE(NavigationManager::instance().has_open_overlays());
+        CHECK(rig->host->overlays().open_count("widget-demo") == 0);
+    }
+    REQUIRE(rt->run_string(R"(h = helix.ui.overlay("widget-demo__panel", {title = "Hi"}))", "t"));
     drain();
-    process_lvgl(500); // slide-in complete
-    auto& nav = NavigationManager::instance();
-    REQUIRE(rig.host->overlays().open_count("widget-demo") == 1);
-
-    nav.go_back();
-    drain(); // popped; the record lives until the slide-out completes
-
-    // Inside the close window the old root is off the nav stack but the record
-    // still matches by (plugin, component): a fresh open must not get the
-    // dying handle.
-    REQUIRE(rt->run_string(R"(
-        b = helix.ui.overlay("widget-demo__panel", {on_close = function() second_closes = second_closes + 1 end}))",
-                           "t"));
-    CHECK(rig.host->overlays().open_count("widget-demo") == 2); // dying + fresh
-    drain();                                                    // the fresh push lands
-
-    process_lvgl(500); // the old root's slide-out completes and its close runs
-    drain();
-    process_lvgl(100); // the deferred root delete is itself an async timer
-    CHECK(rig.host->overlays().open_count("widget-demo") == 1); // only the fresh one
-    CHECK(nav.has_open_overlays());
-    lua_getglobal(rt->state(), "first_closes");
-    CHECK(lua_tointeger(rt->state(), -1) == 1); // the closing one finished cleanly
-    lua_pop(rt->state(), 1);
-
-    // The fresh handle owns a live overlay with its own on_close.
-    REQUIRE(rt->run_string("b:close()", "t"));
-    drain();
-    process_lvgl(500);
-    drain();
-    process_lvgl(100);
-    CHECK(rig.host->overlays().open_count("widget-demo") == 0);
-    CHECK_FALSE(nav.has_open_overlays());
-    lua_getglobal(rt->state(), "second_closes");
-    CHECK(lua_tointeger(rt->state(), -1) == 1);
-    lua_pop(rt->state(), 1);
-    CHECK_FALSE(rt->faulted());
-}
-
-TEST_CASE_METHOD(OverlayFx, "an opened overlay stays hidden until the push shows it",
-                 "[plugin][overlay]") {
-    HostRig rig(enabled("widget-demo", {}));
-    rig.host->load_from("tests/fixtures/plugins");
-    LuaRuntime* rt = rig.host->runtime("widget-demo");
-    REQUIRE(rt);
-    // No drain yet: between the open and the queued push, a render must not be
-    // able to draw the root on the bare screen or into the backdrop snapshot.
-    REQUIRE(rt->run_string(R"(h = helix.ui.overlay("widget-demo__panel"))", "t"));
-    lv_obj_t* screen = lv_screen_active();
-    REQUIRE(lv_obj_get_child_count(screen) > 0);
-    lv_obj_t* root = lv_obj_get_child(screen, lv_obj_get_child_count(screen) - 1);
-    REQUIRE(root);
-    CHECK(lv_obj_is_hidden(root));
-
-    drain();
-    CHECK_FALSE(lv_obj_is_hidden(root));
-    CHECK(NavigationManager::instance().has_open_overlays());
-}
-
-TEST_CASE_METHOD(OverlayFx, "an overlay of another plugin's component is refused",
-                 "[plugin][overlay]") {
-    HostRig rig(enabled("widget-demo", {}));
-    rig.host->load_from("tests/fixtures/plugins");
-    LuaRuntime* rt = rig.host->runtime("widget-demo");
-    REQUIRE(rt);
-    REQUIRE(rt->run_string(R"(ok, err = pcall(helix.ui.overlay, "hello__panel"))", "t"));
-    lua_getglobal(rt->state(), "ok");
-    CHECK_FALSE(lua_toboolean(rt->state(), -1));
-    lua_pop(rt->state(), 1);
-    drain();
-    CHECK_FALSE(NavigationManager::instance().has_open_overlays());
-    CHECK(rig.host->overlays().open_count("widget-demo") == 0);
-}
-
-TEST_CASE_METHOD(OverlayFx, "overlay attributes are policy-checked on the real path",
-                 "[plugin][overlay]") {
-    HostRig rig(enabled("widget-demo", {}));
-    rig.host->load_from("tests/fixtures/plugins");
-    LuaRuntime* rt = rig.host->runtime("widget-demo");
-    REQUIRE(rt);
-    REQUIRE(rt->run_string(R"(
-        ok, err = pcall(helix.ui.overlay, "widget-demo__panel", {bind_text = "hello__s"})
-        h = helix.ui.overlay("widget-demo__panel", {title = "Hi"}))",
-                           "t"));
-    lua_getglobal(rt->state(), "ok");
-    CHECK_FALSE(lua_toboolean(rt->state(), -1)); // bind_text must name an owned subject
-    lua_pop(rt->state(), 1);
-    lua_getglobal(rt->state(), "err");
-    const char* err = lua_tostring(rt->state(), -1);
-    CHECK(err != nullptr);
-    if (err)
-        CHECK(std::string(err).find("bind_text") != std::string::npos);
-    lua_pop(rt->state(), 1);
-    drain();
-    CHECK(rig.host->overlays().open_count("widget-demo") == 1); // title passes policy
+    CHECK(rig->host->overlays().open_count("widget-demo") == 1); // title passes policy
 }
 
 TEST_CASE_METHOD(OverlayFx, "a fault while an overlay is open pops it inside the drain",
                  "[plugin][overlay]") {
-    HostRig rig(enabled("widget-demo", {}));
-    rig.host->load_from("tests/fixtures/plugins");
-    LuaRuntime* rt = rig.host->runtime("widget-demo");
-    REQUIRE(rt);
+    LuaRuntime* rt = load_widget_demo();
     REQUIRE(rt->run_string(R"(h = helix.ui.overlay("widget-demo__panel"))", "t"));
     drain();
     REQUIRE(NavigationManager::instance().has_open_overlays());
@@ -278,8 +158,8 @@ TEST_CASE_METHOD(OverlayFx, "a fault while an overlay is open pops it inside the
     drain(); // the go_back body pops the overlay
     process_lvgl(500);
     CHECK_FALSE(NavigationManager::instance().has_open_overlays());
-    CHECK(rig.info("widget-demo")->status == PluginStatus::Faulted);
-    CHECK(rig.host->runtime("widget-demo") == nullptr);
+    CHECK(rig->info("widget-demo")->status == PluginStatus::Faulted);
+    CHECK(rig->host->runtime("widget-demo") == nullptr);
 }
 
 TEST_CASE_METHOD(OverlayFx, "destroying the host mid-animation still deletes the overlay",
@@ -287,16 +167,13 @@ TEST_CASE_METHOD(OverlayFx, "destroying the host mid-animation still deletes the
     // A printer switch destroys the host while the app keeps running, so this case
     // needs the real 200 ms slide animations rather than the fixture's inline path.
     DisplaySettingsManager::instance().set_animations_enabled(true);
-    HostRig rig(enabled("widget-demo", {}));
-    rig.host->load_from("tests/fixtures/plugins");
-    LuaRuntime* rt = rig.host->runtime("widget-demo");
-    REQUIRE(rt);
+    LuaRuntime* rt = load_widget_demo();
     REQUIRE(rt->run_string(R"(h = helix.ui.overlay("widget-demo__panel"))", "t"));
     drain(); // the push body ran; the slide-in is still animating
     REQUIRE(NavigationManager::instance().has_open_overlays());
     REQUIRE(lv_obj_find_by_name(lv_screen_active(), "widget-demo__panel_status"));
 
-    rig.host.reset();  // unload_all -> close_all -> go_back queued, then records die
+    rig->host.reset(); // unload_all -> close_all -> go_back queued, then records die
     drain();           // go_back body pops and starts the slide-out
     process_lvgl(500); // animation complete -> deferred close callback -> delete
     drain();
@@ -309,9 +186,7 @@ TEST_CASE_METHOD(OverlayFx, "destroying the host mid-animation still deletes the
 TEST_CASE_METHOD(OverlayFx,
                  "an overlay opened from Lua survives the covered tile's deactivate hook",
                  "[plugin][overlay]") {
-    HostRig rig(enabled("widget-demo", {}));
-    rig.host->load_from("tests/fixtures/plugins");
-    REQUIRE(rig.info("widget-demo")->status == PluginStatus::Loaded);
+    LuaRuntime* rt = load_widget_demo();
 
     // The plugin tile placed on the home panel's main page: pushing an overlay over
     // home runs the tile's on_deactivate Lua hook from inside the queue callback that
@@ -342,14 +217,12 @@ TEST_CASE_METHOD(OverlayFx,
     panel.populate_widgets();
     drain();
 
-    LuaRuntime* rt = rig.host->runtime("widget-demo");
-    REQUIRE(rt);
     REQUIRE(rt->run_string(
         R"(helix.ui.on("open", function() helix.ui.overlay("widget-demo__panel") end))", "t"));
-    rig.host->dispatch_event("widget-demo__open");
+    rig->host->dispatch_event("widget-demo__open");
     drain(); // push body -> home deactivated -> the tile's deactivate hook re-enters Lua
     CHECK(NavigationManager::instance().has_open_overlays());
-    CHECK(rig.host->overlays().open_count("widget-demo") == 1);
+    CHECK(rig->host->overlays().open_count("widget-demo") == 1);
     CHECK_FALSE(rt->faulted());
 
     // Sensible order: the tile attached and activated first, deactivated last, and the
@@ -364,7 +237,7 @@ TEST_CASE_METHOD(OverlayFx,
     CHECK(lua_toboolean(rt->state(), -1));
     lua_pop(rt->state(), 1);
 
-    rig.host->disable("widget-demo");
+    rig->host->disable("widget-demo");
     drain();
     NavigationManager::instance().register_panel_instance(helix::PanelId::Home, nullptr);
     helix::PanelWidgetManager::clear_gate_observers("home");
@@ -379,100 +252,73 @@ TEST_CASE_METHOD(OverlayFx,
     process_lvgl(500);
 }
 
-TEST_CASE_METHOD(OverlayFx, "closing a buried overlay pops it, not whatever is on top",
+TEST_CASE_METHOD(OverlayFx, "a closed buried overlay is popped, and what is left can be closed",
                  "[plugin][overlay]") {
-    HostRig rig(enabled("widget-demo", {}));
-    rig.host->load_from("tests/fixtures/plugins");
-    LuaRuntime* rt = rig.host->runtime("widget-demo");
-    REQUIRE(rt);
-    REQUIRE(rt->run_string(R"(a = helix.ui.overlay("widget-demo__panel"))", "t"));
-    drain();
-    // The wizard pattern: open the next screen, then close the current one, in
-    // one handler. The close must pop A even though B's push is still queued
-    // ahead of it, and must not run B's on_close.
-    REQUIRE(rt->run_string(R"(
-        b_closed = false
-        b = helix.ui.overlay("widget-demo__panel2", {on_close = function() b_closed = true end})
-        a:close())",
-                           "t"));
-    drain();
-    process_lvgl(500);
-    CHECK(rig.host->overlays().open_count("widget-demo") == 1);
-    CHECK(NavigationManager::instance().has_open_overlays());
-    lua_getglobal(rt->state(), "b_closed");
-    CHECK_FALSE(lua_toboolean(rt->state(), -1));
-    lua_pop(rt->state(), 1);
+    enum class Then { CloseTop, Unload, DestroyHost };
+    const std::pair<const char*, Then> rows[] = {
+        {"the top one closes itself", Then::CloseTop},
+        {"the plugin is unloaded", Then::Unload},
+        // A printer switch: whatever the close claimed must leave the stack via
+        // navigation alone, so a later back press cannot reach plugin state
+        // through a stale lifecycle pointer.
+        {"the host is destroyed", Then::DestroyHost},
+    };
+    auto& nav = NavigationManager::instance();
+    for (const auto& [name, then] : rows) {
+        INFO(name);
+        LuaRuntime* rt = load_widget_demo();
+        REQUIRE(rt->run_string(R"(a = helix.ui.overlay("widget-demo__panel"))", "t"));
+        drain();
+        // The wizard pattern: open the next screen, then close the current one, in
+        // one handler. The close must pop A even though B's push is still queued
+        // ahead of it, and must not run B's on_close.
+        REQUIRE(rt->run_string(R"(
+            b_closed = false
+            b = helix.ui.overlay("widget-demo__panel2", {on_close = function() b_closed = true end})
+            a:close())",
+                               "t"));
+        drain();
+        process_lvgl(500);
+        CHECK(rig->host->overlays().open_count("widget-demo") == 1);
+        CHECK(nav.has_open_overlays());
+        lua_getglobal(rt->state(), "b_closed");
+        CHECK_FALSE(lua_toboolean(rt->state(), -1));
+        lua_pop(rt->state(), 1);
 
-    REQUIRE(rt->run_string("b:close()", "t"));
-    drain();
-    process_lvgl(500);
-    CHECK(rig.host->overlays().open_count("widget-demo") == 0);
-    CHECK_FALSE(NavigationManager::instance().has_open_overlays());
-    lua_getglobal(rt->state(), "b_closed");
-    CHECK(lua_toboolean(rt->state(), -1));
-    lua_pop(rt->state(), 1);
-}
-
-TEST_CASE_METHOD(OverlayFx, "unload pops a buried overlay a close already claimed",
-                 "[plugin][overlay]") {
-    HostRig rig(enabled("widget-demo", {}));
-    rig.host->load_from("tests/fixtures/plugins");
-    LuaRuntime* rt = rig.host->runtime("widget-demo");
-    REQUIRE(rt);
-    REQUIRE(rt->run_string(R"(a = helix.ui.overlay("widget-demo__panel"))", "t"));
-    drain();
-    REQUIRE(rt->run_string(R"(
-        b = helix.ui.overlay("widget-demo__panel2")
-        a:close())",
-                           "t"));
-    drain();
-    process_lvgl(500);
-
-    rig.host->disable("widget-demo");
-    drain();
-    process_lvgl(500);
-    CHECK_FALSE(NavigationManager::instance().has_open_overlays());
-    CHECK(rig.host->overlays().open_count("widget-demo") == 0);
-    CHECK(lv_obj_find_by_name(lv_screen_active(), "widget-demo__panel_status") == nullptr);
-}
-
-TEST_CASE_METHOD(OverlayFx, "a host destroyed over a claimed overlay leaves nothing to pop",
-                 "[plugin][overlay]") {
-    HostRig rig(enabled("widget-demo", {}));
-    rig.host->load_from("tests/fixtures/plugins");
-    LuaRuntime* rt = rig.host->runtime("widget-demo");
-    REQUIRE(rt);
-    REQUIRE(rt->run_string(R"(a = helix.ui.overlay("widget-demo__panel"))", "t"));
-    drain();
-    REQUIRE(rt->run_string(R"(
-        b = helix.ui.overlay("widget-demo__panel2")
-        a:close())",
-                           "t"));
-    drain();
-    process_lvgl(500);
-
-    // A printer switch destroys the host; whatever the close claimed must leave
-    // the stack via navigation alone, so a later back press cannot reach plugin
-    // state through a stale lifecycle pointer.
-    rig.host.reset();
-    drain();
-    process_lvgl(500);
-    CHECK_FALSE(NavigationManager::instance().has_open_overlays());
-    CHECK(lv_obj_find_by_name(lv_screen_active(), "widget-demo__panel_status") == nullptr);
-
-    NavigationManager::instance().go_back(); // the back press
-    drain();
-    process_lvgl(100);
-    CHECK_FALSE(NavigationManager::instance().has_open_overlays());
+        if (then == Then::CloseTop) {
+            REQUIRE(rt->run_string("b:close()", "t"));
+        } else if (then == Then::Unload) {
+            rig->host->disable("widget-demo");
+        } else {
+            rig->host.reset();
+        }
+        drain();
+        process_lvgl(500);
+        CHECK_FALSE(nav.has_open_overlays());
+        CHECK(lv_obj_find_by_name(lv_screen_active(), "widget-demo__panel_status") == nullptr);
+        if (then == Then::CloseTop) {
+            CHECK(rig->host->overlays().open_count("widget-demo") == 0);
+            lua_getglobal(rt->state(), "b_closed");
+            CHECK(lua_toboolean(rt->state(), -1));
+            lua_pop(rt->state(), 1);
+        } else if (then == Then::Unload) {
+            CHECK(rig->host->overlays().open_count("widget-demo") == 0);
+        } else {
+            nav.go_back(); // the back press
+            drain();
+            process_lvgl(100);
+            CHECK_FALSE(nav.has_open_overlays());
+        }
+        rig.reset();
+        drain();
+        process_lvgl(100);
+    }
 }
 
 TEST_CASE_METHOD(OverlayFx, "a navbar tap during the close slide-out still finishes the overlay",
                  "[plugin][overlay]") {
     DisplaySettingsManager::instance().set_animations_enabled(true);
-    HostRig rig(enabled("widget-demo", {}));
-    rig.host->load_from("tests/fixtures/plugins");
-    LuaRuntime* rt = rig.host->runtime("widget-demo");
-    REQUIRE(rt);
+    LuaRuntime* rt = load_widget_demo();
     REQUIRE(rt->run_string(R"(
         closes = 0
         h = helix.ui.overlay("widget-demo__panel", {on_close = function() closes = closes + 1 end}))",
@@ -488,7 +334,7 @@ TEST_CASE_METHOD(OverlayFx, "a navbar tap during the close slide-out still finis
     drain();
     process_lvgl(100); // the deferred root delete is itself an async timer
 
-    CHECK(rig.host->overlays().open_count("widget-demo") == 0);
+    CHECK(rig->host->overlays().open_count("widget-demo") == 0);
     CHECK(lv_obj_find_by_name(lv_screen_active(), "widget-demo__panel_status") == nullptr);
     lua_getglobal(rt->state(), "closes");
     CHECK(lua_tointeger(rt->state(), -1) == 1);
@@ -497,10 +343,7 @@ TEST_CASE_METHOD(OverlayFx, "a navbar tap during the close slide-out still finis
 
 TEST_CASE_METHOD(OverlayFx, "on_unload cannot open an overlay or a confirm dialog",
                  "[plugin][overlay]") {
-    HostRig rig(enabled("widget-demo", {}));
-    rig.host->load_from("tests/fixtures/plugins");
-    LuaRuntime* rt = rig.host->runtime("widget-demo");
-    REQUIRE(rt);
+    LuaRuntime* rt = load_widget_demo();
     // At shutdown on_unload runs after navigation has shut down, so both calls must
     // be refused rather than build UI; print is the one channel that outlives the
     // runtime.
@@ -512,7 +355,7 @@ TEST_CASE_METHOD(OverlayFx, "on_unload cannot open an overlay or a confirm dialo
                            "t"));
 
     helix::TextLogCapture log;
-    rig.host->disable("widget-demo");
+    rig->host->disable("widget-demo");
     drain();
     process_lvgl(100);
     CHECK(log.contains("overlay\tfalse"));

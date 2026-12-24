@@ -333,17 +333,16 @@ The mock Moonraker can pretend a `gcodes/usb` symlink exists: `mock_set_usb_syml
 | `tests/unit/test_usb_backend.cpp` | `[usb_backend]`, `[usb_manager]` | Mock lifecycle, simulated insert/remove, callbacks, factory |
 | `tests/unit/test_usb_backend_linux.cpp` | `[usb_backend][linux]` | `is_usb_mount` filesystem filter, idempotent start/stop |
 | `tests/unit/test_usb_automount.cpp` | `[usb_automount]` | Ladder order, grace, probe, ownership, lazy unmount, cooldown, cache |
-| `tests/unit/test_print_select_usb_visibility.cpp` | (XML fixture) | `source_selector` bindings |
+| `tests/unit/test_print_select_list_view.cpp` | (XML fixture) | `source_selector` bindings |
 | `tests/unit/test_print_select_usb_multi_drive.cpp` | `[usb][multi_drive]`, `[usb][thumbnail]`, `[usb][usb_async]` | Scanning every drive, surviving the loss of one, per-path thumbnail keys, the off-thread scan and its stale-result rules |
 | `tests/unit/test_print_select_usb_print.cpp` | `[usb][usb_print]`, `[usb][usb_delete]` | Print and Add to Queue copy the stick file to `usb_prints/` and use the copy; reuse, suffixing and listing errors; a failed copy starts nothing; no delete for a USB file |
 | `tests/unit/test_detail_gcode_download_integrity.cpp` | `[detail_view][usb]` | The detail view reads a USB file from the stick and asks Moonraker for nothing |
-| `tests/unit/test_single_flight_walk.cpp` | `[usb][usb_async]` | `SingleFlightWalk`: delivery through the UI queue, newest wins, cancel |
-| `tests/unit/test_printer_image_usb_import.cpp` | `[usb][usb_async]` | The printer image overlay walks the stick off the UI thread |
-| `tests/unit/test_usb_copy_name.cpp` | `[usb][usb_copy_name]` | `choose_usb_copy_target` naming rule |
+| `tests/unit/test_small_utils.cpp` | `[usb][usb_async]` | `SingleFlightWalk`: delivery through the UI queue, newest wins, cancel |
+| `tests/unit/test_printer_image_manager.cpp` | `[usb][usb_async]` | The printer image overlay walks the stick off the UI thread |
+| `tests/unit/test_ui_filename_utils.cpp` | `[usb][usb_copy_name]` | `choose_usb_copy_target` naming rule |
 | `tests/unit/test_metadata_and_usb_symlink.cpp` | `[usb][symlink]` | Moonraker symlink access and source switching |
 | `tests/unit/test_usb_printer_detector.cpp` | `[label-printer][usb-detect]` | Known-printer table lookups, polling and the spool-label scan off the UI thread |
 | `tests/unit/test_usb_scanner_monitor.cpp` | `[usb_scanner]` | Keymaps, Spoolman pattern parsing |
-| `tests/unit/test_interface_drift_usb.cpp` | `[compile][drift]` | `UsbBackendMock` still satisfies `UsbBackend` |
 
 ```bash
 make t F='[usb_automount]'

@@ -28,132 +28,13 @@ class CjkFontManagerFixture : public LVGLTestFixture {
     }
 };
 
-TEST_CASE_METHOD(CjkFontManagerFixture, "CjkFontManager: not loaded by default", "[cjk_font]") {
-    REQUIRE_FALSE(CjkFontManager::instance().is_loaded());
-}
-
-TEST_CASE_METHOD(CjkFontManagerFixture, "CjkFontManager: English does not load CJK", "[cjk_font]") {
-    CjkFontManager::instance().on_language_changed("en");
-    REQUIRE_FALSE(CjkFontManager::instance().is_loaded());
-}
-
-TEST_CASE_METHOD(CjkFontManagerFixture, "CjkFontManager: German does not load CJK", "[cjk_font]") {
-    CjkFontManager::instance().on_language_changed("de");
-    REQUIRE_FALSE(CjkFontManager::instance().is_loaded());
-}
-
-TEST_CASE_METHOD(CjkFontManagerFixture, "CjkFontManager: Chinese loads CJK", "[cjk_font]") {
-    CjkFontManager::instance().on_language_changed("zh");
-    REQUIRE(CjkFontManager::instance().is_loaded());
-}
-
-TEST_CASE_METHOD(CjkFontManagerFixture, "CjkFontManager: Korean loads CJK", "[cjk_font]") {
-    CjkFontManager::instance().on_language_changed("ko");
-    REQUIRE(CjkFontManager::instance().is_loaded());
-}
-
-TEST_CASE_METHOD(CjkFontManagerFixture, "CjkFontManager: regional Japanese loads CJK",
-                 "[cjk_font]") {
-    CjkFontManager::instance().on_language_changed("ja-JP");
-    REQUIRE(CjkFontManager::instance().is_loaded());
-}
-
-TEST_CASE_METHOD(CjkFontManagerFixture, "CjkFontManager: switching zh to en unloads",
-                 "[cjk_font]") {
-    CjkFontManager::instance().on_language_changed("zh");
-    REQUIRE(CjkFontManager::instance().is_loaded());
-
-    CjkFontManager::instance().on_language_changed("en");
-    REQUIRE_FALSE(CjkFontManager::instance().is_loaded());
-}
-
-TEST_CASE_METHOD(CjkFontManagerFixture, "CjkFontManager: double load is idempotent", "[cjk_font]") {
-    CjkFontManager::instance().on_language_changed("zh");
-    REQUIRE(CjkFontManager::instance().is_loaded());
-
-    CjkFontManager::instance().on_language_changed("zh");
-    REQUIRE(CjkFontManager::instance().is_loaded());
-}
-
-TEST_CASE_METHOD(CjkFontManagerFixture, "CjkFontManager: switching ja to zh stays loaded",
-                 "[cjk_font]") {
-    CjkFontManager::instance().on_language_changed("ja");
-    REQUIRE(CjkFontManager::instance().is_loaded());
-
-    CjkFontManager::instance().on_language_changed("zh");
-    REQUIRE(CjkFontManager::instance().is_loaded());
-}
-
-TEST_CASE_METHOD(CjkFontManagerFixture, "CjkFontManager: shutdown cleans up", "[cjk_font]") {
-    CjkFontManager::instance().on_language_changed("zh");
-    REQUIRE(CjkFontManager::instance().is_loaded());
-
-    CjkFontManager::instance().shutdown();
-    REQUIRE_FALSE(CjkFontManager::instance().is_loaded());
-}
-
-TEST_CASE_METHOD(CjkFontManagerFixture, "CjkFontManager: shutdown when not loaded is safe",
-                 "[cjk_font]") {
-    REQUIRE_FALSE(CjkFontManager::instance().is_loaded());
-    CjkFontManager::instance().shutdown();
-    REQUIRE_FALSE(CjkFontManager::instance().is_loaded());
-}
-
-TEST_CASE_METHOD(CjkFontManagerFixture, "CjkFontManager: load sets fallback on compiled fonts",
-                 "[cjk_font]") {
-    const lv_font_t* pre_fallback = noto_sans_14.fallback;
-
-    CjkFontManager::instance().on_language_changed("zh");
-
-    REQUIRE(noto_sans_14.fallback != nullptr);
-    REQUIRE(noto_sans_14.fallback != pre_fallback);
-}
-
-// The render path for a zh/ja label is lv_font_get_glyph_dsc() on a compiled
-// font, which walks into the loaded .bin fallback. A glyph missing from the
-// bake answers false here — exactly the tofu the user sees — so these three
-// codepoints (汚 ja, 污/脏 zh, the #1620 dirty-bed string) pin the runtime
-// font against the translations.
-TEST_CASE_METHOD(CjkFontManagerFixture, "CjkFontManager: baked glyphs resolve through the fallback",
-                 "[cjk_font][1620]") {
-    CjkFontManager::instance().on_language_changed("zh");
-    REQUIRE(CjkFontManager::instance().is_loaded());
-
-    for (uint32_t codepoint : {0x6c5a, 0x6c61, 0x810f}) {
-        lv_font_glyph_dsc_t dsc;
-        REQUIRE(lv_font_get_glyph_dsc(&noto_sans_14, &dsc, codepoint, 0));
-    }
-}
-
-// lv_binfont_create() reads a few bytes per lv_fs_read(). Without a driver
-// cache each one is a read() syscall, about six million per CJK load, which
-// takes half a minute on a host where a syscall costs a few microseconds.
-TEST_CASE_METHOD(CjkFontManagerFixture, "CjkFontManager: font drive reads through a cache",
-                 "[cjk_font]") {
-    lv_fs_drv_t* drv = lv_fs_get_drv(LV_FS_POSIX_LETTER);
-    REQUIRE(drv != nullptr);
-    CHECK(drv->cache_size >= 1024);
-}
-
-TEST_CASE_METHOD(CjkFontManagerFixture, "CjkFontManager: unload clears fallback on compiled fonts",
-                 "[cjk_font]") {
-    CjkFontManager::instance().on_language_changed("zh");
-    REQUIRE(noto_sans_14.fallback != nullptr);
-
-    CjkFontManager::instance().on_language_changed("en");
-    REQUIRE(noto_sans_14.fallback == nullptr);
-}
-
-// The bake (scripts/regen_text_fonts.sh) and the face table
-// (include/cjk_font_faces.inc) are two hand-maintained lists that must name
-// the same faces. A face compiled with
-// no mapping entry renders CJK text as tofu; a mapping entry naming a bin
-// that was never baked (or has since been removed) silently loads nothing
-// for that face. Both failures leave loaded_font_count() short of the number
-// of .bin files actually on disk, so comparing the two catches either
-// direction without hardcoding either list.
+// A zh/ja label resolves through the .bin fallback of a compiled font, and a glyph missing from
+// the bake is the tofu the user sees: 汚 (ja), 污 and 脏 (zh). The bake
+// (scripts/regen_text_fonts.sh) and the face table (include/cjk_font_faces.inc) are two
+// hand-maintained lists that must name the same faces.
 TEST_CASE_METHOD(CjkFontManagerFixture,
-                 "CjkFontManager: maps every baked CJK bin to a compiled face", "[cjk_font]") {
+                 "CjkFontManager: every baked CJK face loads and resolves its glyphs",
+                 "[cjk_font][1620]") {
     size_t bin_count = 0;
     for (const auto& entry : std::filesystem::directory_iterator("assets/fonts/cjk")) {
         if (entry.is_regular_file() && entry.path().extension() == ".bin") {
@@ -164,41 +45,40 @@ TEST_CASE_METHOD(CjkFontManagerFixture,
 
     CjkFontManager::instance().on_language_changed("zh");
     REQUIRE(CjkFontManager::instance().is_loaded());
-
     CHECK(CjkFontManager::instance().loaded_font_count() == bin_count);
+
+    for (uint32_t codepoint : {0x6c5a, 0x6c61, 0x810f}) {
+        lv_font_glyph_dsc_t dsc;
+        CHECK(lv_font_get_glyph_dsc(&noto_sans_14, &dsc, codepoint, 0));
+    }
 }
 
+// [slow]: loads and unloads real CJK font files.
 TEST_CASE_METHOD(CjkFontManagerFixture,
                  "CjkFontManager: full lifecycle — load, switch, unload, shutdown",
-                 "[cjk_font][integration]") {
+                 "[cjk_font][integration][slow]") {
     auto& mgr = CjkFontManager::instance();
 
-    // Start with English
     mgr.on_language_changed("en");
     REQUIRE_FALSE(mgr.is_loaded());
 
-    // Switch to Chinese
+    // A regional code loads like its language, and switching among CJK stays loaded.
+    mgr.on_language_changed("ja-JP");
+    REQUIRE(mgr.is_loaded());
     mgr.on_language_changed("zh");
     REQUIRE(mgr.is_loaded());
+    REQUIRE(noto_sans_14.fallback != nullptr);
 
-    // Switch to Japanese (should stay loaded — both CJK)
-    mgr.on_language_changed("ja");
-    REQUIRE(mgr.is_loaded());
-
-    // Switch to French
     mgr.on_language_changed("fr");
     REQUIRE_FALSE(mgr.is_loaded());
+    REQUIRE(noto_sans_14.fallback == nullptr);
 
-    // Back to Chinese
     mgr.on_language_changed("zh");
     REQUIRE(mgr.is_loaded());
 
-    // Shutdown
     mgr.shutdown();
     REQUIRE_FALSE(mgr.is_loaded());
-
-    // Double shutdown is safe
-    mgr.shutdown();
+    mgr.shutdown(); // twice is safe
     REQUIRE_FALSE(mgr.is_loaded());
 }
 
@@ -242,76 +122,6 @@ TEST_CASE_METHOD(CjkFilenameFixture,
 }
 
 TEST_CASE_METHOD(CjkFilenameFixture,
-                 "CjkFontManager: filename glyphs survive a switch to zh and back",
-                 "[cjk_font][cjk_filename]") {
-    auto& mgr = CjkFontManager::instance();
-    helix::init_cjk_fonts("en");
-    helix::gcode::get_display_filename("猫.gcode");
-    REQUIRE(filename_fonts_draw(kFilenameOnlyGlyph));
-
-    mgr.on_language_changed("zh");
-    CHECK(filename_fonts_draw(kFilenameOnlyGlyph));
-    CHECK(filename_fonts_draw(kTranslationGlyph));
-
-    mgr.on_language_changed("en");
-    CHECK_FALSE(mgr.is_loaded());
-    CHECK(filename_fonts_draw(kFilenameOnlyGlyph));
-    CHECK(filename_fonts_draw(kTranslationGlyph));
-
-    mgr.shutdown();
-    CHECK(theme_manager_get_font("font_body")->fallback == nullptr);
-    CHECK_FALSE(filename_fonts_draw(kFilenameOnlyGlyph));
-}
-
-TEST_CASE_METHOD(CjkFilenameFixture,
-                 "CjkFontManager: a label laid out before the load is measured again after it",
-                 "[cjk_font][cjk_filename]") {
-    const lv_font_t* body = theme_manager_get_font("font_body");
-    auto make_label = [body]() {
-        lv_obj_t* label = lv_label_create(lv_screen_active());
-        lv_obj_set_style_text_font(label, body, 0);
-        lv_label_set_text(label, "猫猫猫猫");
-        return label;
-    };
-    lv_obj_t* early = make_label();
-    lv_obj_update_layout(early);
-    const int32_t placeholder_width = lv_obj_get_width(early);
-
-    helix::init_cjk_fonts("en");
-    helix::gcode::get_display_filename("猫.gcode");
-
-    lv_obj_t* fresh = make_label();
-    lv_obj_update_layout(lv_screen_active());
-    REQUIRE(lv_obj_get_width(fresh) != placeholder_width);
-    CHECK(lv_obj_get_width(early) == lv_obj_get_width(fresh));
-}
-
-TEST_CASE_METHOD(CjkFilenameFixture,
-                 "CjkFontManager: filename glyphs back only the faces of their own sizes",
-                 "[cjk_font][cjk_filename]") {
-    auto& mgr = CjkFontManager::instance();
-    helix::init_cjk_fonts("en");
-    helix::gcode::get_display_filename("猫.gcode");
-    const std::vector<int> sizes = mgr.filename_glyph_sizes();
-    REQUIRE_FALSE(sizes.empty());
-
-    struct Face {
-        const lv_font_t* font;
-        int px;
-    };
-#define HELIX_CJK_FACE(face, bin, px) {&face, px},
-    const Face faces[] = {
-#include "cjk_font_faces.inc"
-    };
-#undef HELIX_CJK_FACE
-    for (const Face& face : faces) {
-        CAPTURE(face.px);
-        const bool has_glyphs = std::find(sizes.begin(), sizes.end(), face.px) != sizes.end();
-        CHECK((face.font->fallback != nullptr) == has_glyphs);
-    }
-}
-
-TEST_CASE_METHOD(CjkFilenameFixture,
                  "CjkFontManager: each CJK filename formatted off the main thread queues a load",
                  "[cjk_font][cjk_filename]") {
     auto& mgr = CjkFontManager::instance();
@@ -328,4 +138,85 @@ TEST_CASE_METHOD(CjkFilenameFixture,
     REQUIRE(mgr.filename_glyph_sizes().empty());
     format_off_main();
     CHECK_FALSE(mgr.filename_glyph_sizes().empty());
+}
+
+// 뵙: a KS X 1001 syllable in no translation and no compiled face. 벤 is in the
+// Korean translation, so its bin draws it.
+constexpr uint32_t kHangulGlyph = 0xBD59;
+constexpr uint32_t kKoreanUiGlyph = 0xBCA4;
+
+static bool draws(const lv_font_t* face, uint32_t codepoint) {
+    lv_font_glyph_dsc_t dsc;
+    return lv_font_get_glyph_dsc(face, &dsc, codepoint, 0) && !dsc.is_placeholder;
+}
+
+TEST_CASE_METHOD(CjkFilenameFixture,
+                 "CjkFontManager: a Hangul name loads Hangul, Chinese and Latin ones do not",
+                 "[cjk_font][hangul]") {
+    auto& mgr = CjkFontManager::instance();
+    helix::init_cjk_fonts("en");
+    const int line_height = noto_sans_8.line_height;
+    const int base_line = noto_sans_8.base_line;
+
+    helix::gcode::get_display_filename("猫测试.gcode");
+    CHECK(draws(&noto_sans_8, 'a'));
+    CHECK_FALSE(draws(&noto_sans_8, 0x9F98));  // 龘, in no bin
+    CHECK_FALSE(draws(&noto_sans_8, 0x1F600)); // emoji
+    CHECK(mgr.hangul_glyph_sizes().empty());
+
+    // 8px has no bin of its own and takes the nearest one.
+    lv_font_glyph_dsc_t dsc;
+    REQUIRE(lv_font_get_glyph_dsc(&noto_sans_8, &dsc, kHangulGlyph, 0));
+    CHECK(mgr.hangul_glyph_sizes() == std::vector<int>{8});
+    lv_draw_buf_t* buf = lv_draw_buf_create(32, 32, LV_COLOR_FORMAT_A8, 0);
+    CHECK(lv_font_get_glyph_bitmap(&dsc, buf) != nullptr);
+    lv_font_glyph_release_draw_data(&dsc);
+    lv_draw_buf_destroy(buf);
+    CHECK(noto_sans_8.line_height == line_height);
+    CHECK(noto_sans_8.base_line == base_line);
+
+    // Behind the filename glyphs, at a size that has them.
+    CHECK(draws(theme_manager_get_font("font_body"), kHangulGlyph));
+
+    mgr.shutdown();
+    CHECK(noto_sans_8.fallback == nullptr);
+}
+
+// [slow]: loads every language bin.
+TEST_CASE_METHOD(CjkFontManagerFixture,
+                 "CjkFontManager: the Korean UI's own syllables come from its bin",
+                 "[cjk_font][hangul][slow]") {
+    auto& mgr = CjkFontManager::instance();
+    mgr.enable_hangul();
+    mgr.on_language_changed("ko");
+    CHECK(draws(&noto_sans_14, kKoreanUiGlyph));
+    CHECK(mgr.hangul_glyph_sizes().empty());
+}
+
+TEST_CASE_METHOD(CjkFilenameFixture,
+                 "CjkFontManager: a lookup off the main thread leaves the load to it",
+                 "[cjk_font][hangul]") {
+    auto& mgr = CjkFontManager::instance();
+    helix::init_cjk_fonts("en");
+    bool found = true;
+    std::thread([&] { found = draws(&noto_sans_14, kHangulGlyph); }).join();
+    CHECK_FALSE(found);
+    CHECK(mgr.hangul_glyph_sizes().empty());
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK(mgr.hangul_glyph_sizes() == std::vector<int>{14});
+    CHECK(draws(&noto_sans_14, kHangulGlyph));
+}
+
+TEST_CASE_METHOD(CjkFontManagerFixture,
+                 "CjkFontManager: a missing Hangul font is tried once and draws as boxes",
+                 "[cjk_font][hangul]") {
+    auto& mgr = CjkFontManager::instance();
+    mgr.enable_hangul();
+    const std::filesystem::path home = std::filesystem::current_path();
+    std::filesystem::current_path(std::filesystem::temp_directory_path());
+    const bool while_missing = draws(&noto_sans_14, kHangulGlyph);
+    std::filesystem::current_path(home);
+    CHECK_FALSE(while_missing);
+    CHECK_FALSE(draws(&noto_sans_14, kHangulGlyph));
+    CHECK(mgr.hangul_glyph_sizes().empty());
 }

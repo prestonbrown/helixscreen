@@ -152,38 +152,45 @@ TEST_CASE_METHOD(HelixTestFixture,
     loop_thread->join();
 }
 
-TEST_CASE("a new snapshot forgets the fields written before it", "[moonraker][snapshot_replay]") {
-    StatusSnapshotFreshness freshness;
-    freshness.start();
-    freshness.note_live(new_job_delta());
-    const uint64_t second = freshness.start();
-
-    json delivered;
-    freshness.deliver_replay(second, finished_job_snapshot(),
-                             [&](const json& fresh) { delivered = fresh; });
-
-    CHECK(delivered == finished_job_snapshot());
-}
-
-TEST_CASE("a superseded snapshot's replay is dropped and leaves the current one's record",
+TEST_CASE("a snapshot's replay is delivered once, without what arrived after it",
           "[moonraker][snapshot_replay]") {
     StatusSnapshotFreshness freshness;
-    const uint64_t first = freshness.start();
-    const uint64_t second = freshness.start();
-    freshness.note_live(new_job_delta());
-
     int deliveries = 0;
-    freshness.deliver_replay(first, finished_job_snapshot(), [&](const json&) { ++deliveries; });
-    CHECK(deliveries == 0);
-
     json delivered;
-    freshness.deliver_replay(second, finished_job_snapshot(), [&](const json& fresh) {
-        ++deliveries;
-        delivered = fresh;
-    });
+    const auto replay = [&](uint64_t generation) {
+        freshness.deliver_replay(generation, finished_job_snapshot(), [&](const json& fresh) {
+            ++deliveries;
+            delivered = fresh;
+        });
+    };
+
+    const uint64_t first = freshness.start();
+    freshness.note_live(new_job_delta());
+    // A new snapshot forgets the fields written before it.
+    const uint64_t second = freshness.start();
+    // A superseded snapshot's replay is dropped.
+    replay(first);
+    CHECK(deliveries == 0);
+    replay(second);
     REQUIRE(deliveries == 1);
+    CHECK(delivered == finished_job_snapshot());
+    replay(second);
+    CHECK(deliveries == 1);
+
+    // Fields a live frame wrote since the snapshot are left out of its replay.
+    const uint64_t third = freshness.start();
+    freshness.note_live(new_job_delta());
+    replay(second);
+    replay(third);
+    REQUIRE(deliveries == 2);
     CHECK_FALSE(delivered["print_stats"].contains("state"));
     CHECK(delivered["print_stats"]["filament_used"] == 6478.1);
+
+    // A snapshot no client generation tracks is replayed whole.
+    freshness.start();
+    freshness.note_live(new_job_delta());
+    replay(0);
+    CHECK(delivered == finished_job_snapshot());
 }
 
 TEST_CASE("the discovery sequence marks its subscribe response as the snapshot",
@@ -213,31 +220,6 @@ TEST_CASE("the discovery sequence marks its subscribe response as the snapshot",
     client.replay_status_snapshot(*captured, generation);
 
     CHECK(applied->state["print_stats"]["state"] == "printing");
-}
-
-TEST_CASE("a snapshot is replayed once", "[moonraker][snapshot_replay]") {
-    StatusSnapshotFreshness freshness;
-    const uint64_t generation = freshness.start();
-
-    int deliveries = 0;
-    freshness.deliver_replay(generation, finished_job_snapshot(),
-                             [&](const json&) { ++deliveries; });
-    REQUIRE(deliveries == 1);
-    freshness.deliver_replay(generation, finished_job_snapshot(),
-                             [&](const json&) { ++deliveries; });
-    CHECK(deliveries == 1);
-}
-
-TEST_CASE("a snapshot no client generation tracks is replayed whole",
-          "[moonraker][snapshot_replay]") {
-    StatusSnapshotFreshness freshness;
-    freshness.start();
-    freshness.note_live(new_job_delta());
-
-    json delivered;
-    freshness.deliver_replay(0, finished_job_snapshot(),
-                             [&](const json& fresh) { delivered = fresh; });
-    CHECK(delivered == finished_job_snapshot());
 }
 
 TEST_CASE_METHOD(HelixTestFixture, "a closed connection stops recording for its replay",

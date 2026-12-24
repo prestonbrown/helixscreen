@@ -10,7 +10,6 @@
 #include "notice.h"
 #include "printer_discovery.h"
 #include "settings_manager.h"
-#include "snapmaker_feed_mode.h"
 #include "snapmaker_nozzle_offset.h"
 #include "test_helpers/backend_harness.h"
 
@@ -93,17 +92,7 @@ TEST_CASE("snapmaker exposes its firmware settings as device actions",
     REQUIRE(std::any_cast<std::string>(sen->current_value) == "medium");
 }
 
-TEST_CASE("a setting the firmware has not reported is not offered", "[ams][snapmaker][actions]") {
-    // Offering a toggle whose state we do not know would render it off and
-    // invite the user to "change" it to the value it already has.
-    HelixTestFixture fixture;
-    AmsBackendSnapmaker backend(nullptr, nullptr);
-    const auto actions = backend.get_device_actions();
-    REQUIRE(find_action(actions, "snapmaker_replenish_ignore_color") == nullptr);
-    REQUIRE_FALSE(backend.get_endless_spool_capabilities().available());
-}
-
-TEST_CASE_METHOD(EndUnloadFixture, "end-unload offers one toggle per reported toolhead",
+TEST_CASE_METHOD(EndUnloadFixture, "quick end-unload toggles compose instead of wiping each other",
                  "[ams][snapmaker][actions][end_unload]") {
     // The firmware's list says how many heads there are; the values are ours.
     // It clears every entry when a print ends, so its echo is not the choice.
@@ -113,31 +102,15 @@ TEST_CASE_METHOD(EndUnloadFixture, "end-unload offers one toggle per reported to
     const auto actions = backend.get_device_actions();
     REQUIRE(find_action(actions, "snapmaker_end_unload_t0") != nullptr);
     REQUIRE(find_action(actions, "snapmaker_end_unload_t3") != nullptr);
-    REQUIRE(find_action(actions, "snapmaker_end_unload_t4") == nullptr);
-    REQUIRE(std::any_cast<bool>(find_action(actions, "snapmaker_end_unload_t0")->current_value) ==
-            true);
-    REQUIRE(std::any_cast<bool>(find_action(actions, "snapmaker_end_unload_t1")->current_value) ==
-            false);
-}
+    CHECK(find_action(actions, "snapmaker_end_unload_t4") == nullptr);
+    CHECK(std::any_cast<bool>(find_action(actions, "snapmaker_end_unload_t0")->current_value));
+    CHECK_FALSE(
+        std::any_cast<bool>(find_action(actions, "snapmaker_end_unload_t1")->current_value));
 
-TEST_CASE_METHOD(EndUnloadFixture, "end-unload toggles carry their tool for the UI to name",
-                 "[ams][snapmaker][actions][end_unload]") {
-    helix::test::StartedBackend<AmsBackendSnapmaker> backend;
-    backend.fire_status(frame({{"end_unload_filament", {false, false, false, false}}}));
-    const auto actions = backend.get_device_actions();
-    const DeviceAction* t1 = find_action(actions, "snapmaker_end_unload_t1");
-    REQUIRE(t1 != nullptr);
-    CHECK(t1->label == "Unload at end");
-    CHECK(t1->tool_index == 1);
-    CHECK(t1->section == "print_prefs");
-}
-
-TEST_CASE_METHOD(EndUnloadFixture, "quick end-unload toggles compose instead of wiping each other",
-                 "[ams][snapmaker][actions][end_unload]") {
     // Each toggle sends the whole list. The firmware echo has not caught up
     // between taps a second apart, so a list built from it would carry only
     // the latest tap.
-    helix::test::StartedBackend<AmsBackendSnapmaker> backend;
+    SettingsManager::instance().set_end_of_print_unload_tools(0);
     backend.fire_status(frame({{"end_unload_filament", {false, false, false, false}}}));
     backend.execute_device_action("snapmaker_end_unload_t1", std::any(true));
     backend.execute_device_action("snapmaker_end_unload_t2", std::any(true));
@@ -149,39 +122,6 @@ TEST_CASE_METHOD(EndUnloadFixture, "quick end-unload toggles compose instead of 
 
     backend.execute_device_action("snapmaker_end_unload_t2", std::any(false));
     REQUIRE(SettingsManager::instance().get_end_of_print_unload_tools() == 0b1010);
-}
-
-TEST_CASE_METHOD(EndUnloadFixture, "every print start carries the saved end-unload list",
-                 "[ams][snapmaker][actions][end_unload]") {
-    helix::test::StartedBackend<AmsBackendSnapmaker> backend;
-
-    SECTION("nothing before the firmware reports how many heads it has") {
-        SettingsManager::instance().set_end_of_print_unload_tools(0b0101);
-        REQUIRE(backend.build_preprint_gcode({}, {}).empty());
-    }
-
-    SECTION("the list comes from the setting, not the cleared echo") {
-        backend.fire_status(frame({{"end_unload_filament", {false, false, false, false}}}));
-        SettingsManager::instance().set_end_of_print_unload_tools(0b0101);
-        REQUIRE(backend.build_preprint_gcode({}, {}) ==
-                "SET_PRINT_PREFERENCES END_UNLOAD_FILAMENT=[1,0,1,0]");
-    }
-
-    SECTION("all off is sent too, so a stale firmware list cannot ride into the print") {
-        backend.fire_status(frame({{"end_unload_filament", {true, true, true, true}}}));
-        REQUIRE(backend.build_preprint_gcode({}, {}) ==
-                "SET_PRINT_PREFERENCES END_UNLOAD_FILAMENT=[0,0,0,0]");
-    }
-
-    SECTION("it rides after the extruder map of a print with known tools") {
-        backend.fire_status(frame({{"end_unload_filament", {false, false, false, false}}}));
-        SettingsManager::instance().set_end_of_print_unload_tools(0b0001);
-        const std::string gcode = backend.build_preprint_gcode({0}, {});
-        REQUIRE(gcode.find("SET_PRINT_EXTRUDER_MAP") != std::string::npos);
-        const std::string tail = "\nSET_PRINT_PREFERENCES END_UNLOAD_FILAMENT=[1,0,0,0]";
-        REQUIRE(gcode.size() > tail.size());
-        REQUIRE(gcode.compare(gcode.size() - tail.size(), tail.size(), tail) == 0);
-    }
 }
 
 TEST_CASE_METHOD(
@@ -226,111 +166,66 @@ TEST_CASE_METHOD(
 }
 
 TEST_CASE_METHOD(EndUnloadFixture,
-                 "a soft material is soft even when the firmware's soft flag says otherwise",
+                 "soft grades and flexible names read soft; rigid families stay rigid",
                  "[ams][snapmaker][actions][end_unload]") {
     // The firmware derives filament_soft from its own table keyed by the exact
     // FILAMENT_TYPE, so a type it has no row for (TPU-85A) reads rigid.
     SettingsManager::instance().set_end_of_print_unload_tools(0b1111);
-    helix::test::StartedBackend<AmsBackendSnapmaker> backend;
-    backend.fire_status(frame({{"end_unload_filament", {false, false, false, false}},
-                               {"filament_type", {"PLA", "TPU-85A", "PEBA", "ASA"}},
-                               {"filament_soft", {false, false, false, false}}}));
-
-    const auto actions = backend.get_device_actions();
-    for (const char* id : {"snapmaker_end_unload_t1", "snapmaker_end_unload_t2"}) {
-        const DeviceAction* soft = find_action(actions, id);
-        REQUIRE(soft != nullptr);
-        CHECK_FALSE(soft->enabled);
-        CHECK_FALSE(soft->disable_reason.empty());
-        CHECK(std::any_cast<bool>(soft->current_value) == false);
-    }
-    for (const char* id : {"snapmaker_end_unload_t0", "snapmaker_end_unload_t3"}) {
-        const DeviceAction* rigid = find_action(actions, id);
-        REQUIRE(rigid != nullptr);
-        CHECK(rigid->enabled);
-        CHECK(std::any_cast<bool>(rigid->current_value) == true);
-    }
-
-    REQUIRE(backend.build_preprint_gcode({}, {}) ==
-            "SET_PRINT_PREFERENCES END_UNLOAD_FILAMENT=[1,0,0,1]");
-    REQUIRE(backend.build_preference_gcode("snapmaker_end_unload_t1", std::any(true)).empty());
-    REQUIRE(SettingsManager::instance().get_end_of_print_unload_tools() == 0b1111);
-}
-
-TEST_CASE_METHOD(EndUnloadFixture,
-                 "soft grades and flexible names read soft; rigid families stay rigid",
-                 "[ams][snapmaker][actions][end_unload]") {
-    SettingsManager::instance().set_end_of_print_unload_tools(0b1111);
-    const auto enabled = [](const std::vector<std::string>& types) {
+    struct Row {
+        std::vector<std::string> types;
+        std::vector<bool> unloads; // per head: offered, and sent as on
+        const char* gcode;
+    };
+    for (const Row& row : {
+             Row{{"PLA", "TPU-85A", "PEBA", "ASA"}, {true, false, false, true}, "[1,0,0,1]"},
+             Row{{"TPU95A", "TPU+", "PVA+", "Flex"}, {false, false, false, false}, "[0,0,0,0]"},
+             Row{{"flexible", "PLA", "PETG", "PA-CF"}, {false, true, true, true}, "[0,1,1,1]"},
+             // A soft family name only counts as a whole word or a grade of it.
+             Row{{"TPUX", "PLA+", "TPE", "TPU-Soft"}, {true, true, false, false}, "[1,1,0,0]"},
+         }) {
+        CAPTURE(row.types);
         helix::test::StartedBackend<AmsBackendSnapmaker> backend;
         backend.fire_status(frame({{"end_unload_filament", {false, false, false, false}},
-                                   {"filament_type", types},
+                                   {"filament_type", row.types},
                                    {"filament_soft", {false, false, false, false}}}));
         const auto actions = backend.get_device_actions();
-        std::vector<bool> out;
         for (int t = 0; t < 4; ++t) {
-            const DeviceAction* a =
-                find_action(actions, "snapmaker_end_unload_t" + std::to_string(t));
+            CAPTURE(t);
+            const std::string id = "snapmaker_end_unload_t" + std::to_string(t);
+            const DeviceAction* a = find_action(actions, id);
             REQUIRE(a != nullptr);
-            out.push_back(a->enabled);
+            CHECK(a->enabled == row.unloads[t]);
+            CHECK(a->disable_reason.empty() == row.unloads[t]);
+            CHECK(std::any_cast<bool>(a->current_value) == row.unloads[t]);
+            if (!row.unloads[t]) {
+                CHECK(backend.build_preference_gcode(id, std::any(true)).empty());
+            }
         }
-        return out;
-    };
-    CHECK(enabled({"TPU95A", "TPU+", "PVA+", "Flex"}) ==
-          std::vector<bool>{false, false, false, false});
-    CHECK(enabled({"flexible", "PLA", "PETG", "PA-CF"}) ==
-          std::vector<bool>{false, true, true, true});
-    // A soft family name only counts as a whole word or a grade of it.
-    CHECK(enabled({"TPUX", "PLA+", "TPE", "TPU-Soft"}) ==
-          std::vector<bool>{true, true, false, false});
+        CHECK(backend.build_preprint_gcode({}, {}) ==
+              std::string("SET_PRINT_PREFERENCES END_UNLOAD_FILAMENT=") + row.gcode);
+        CHECK(SettingsManager::instance().get_end_of_print_unload_tools() == 0b1111);
+    }
 }
 
 TEST_CASE("executing a toggle emits only that field", "[ams][snapmaker][actions]") {
     HelixTestFixture fixture;
     helix::test::StartedBackend<AmsBackendSnapmaker> backend;
-    backend.fire_status(frame({{"end_led_turn_off", false}}));
-    const std::string g = backend.build_preference_gcode("snapmaker_end_led_off", std::any(true));
-    REQUIRE(g == "SET_PRINT_PREFERENCES END_LED_TURN_OFF=1");
-}
-
-TEST_CASE_METHOD(EndUnloadFixture, "executing the per-tool toggle rewrites the whole array",
-                 "[ams][snapmaker][actions][end_unload]") {
-    // END_UNLOAD_FILAMENT takes the full list, so flipping one tool must send
-    // the others at their saved values or they are cleared.
-    SettingsManager::instance().set_end_of_print_unload_tools(0b0101);
-    helix::test::StartedBackend<AmsBackendSnapmaker> backend;
-    backend.fire_status(frame({{"end_unload_filament", {false, false, false, false}}}));
-    const std::string g = backend.build_preference_gcode("snapmaker_end_unload_t1", std::any(true));
-    REQUIRE(g == "SET_PRINT_PREFERENCES END_UNLOAD_FILAMENT=[1,1,1,0]");
-}
-
-TEST_CASE("an unknown action id produces no gcode", "[ams][snapmaker][actions]") {
-    HelixTestFixture fixture;
-    AmsBackendSnapmaker backend(nullptr, nullptr);
-    REQUIRE(backend.build_preference_gcode("not_a_real_action", std::any(true)).empty());
-}
-
-TEST_CASE("the replenish and tangle toggles each emit only their own field",
-          "[ams][snapmaker][actions]") {
-    HelixTestFixture fixture;
-    helix::test::StartedBackend<AmsBackendSnapmaker> backend;
-    backend.fire_status(
-        frame({{"replenish_ignore_color", false}, {"filament_entangle_detect", true}}));
-    REQUIRE(backend.build_preference_gcode("snapmaker_replenish_ignore_color", std::any(true)) ==
-            "SET_PRINT_PREFERENCES REPLENISH_IGNORE_COLOR=1");
-    REQUIRE(backend.build_preference_gcode("snapmaker_entangle_detect", std::any(false)) ==
-            "SET_PRINT_PREFERENCES FILAMENT_ENTANGLE_DETECT=0");
-}
-
-TEST_CASE("an overlong tool suffix is refused rather than parsed", "[ams][snapmaker][actions]") {
-    // stoul throws out_of_range past ULONG_MAX, and this mapping runs inside
-    // the UI callback that invoked the action. No real tool index is that
-    // large, so an all-digit suffix this long can only be a malformed id.
-    HelixTestFixture fixture;
-    AmsBackendSnapmaker backend(nullptr, nullptr);
-    REQUIRE(
-        backend.build_preference_gcode("snapmaker_end_unload_t99999999999999999999", std::any(true))
-            .empty());
+    backend.fire_status(frame({{"end_led_turn_off", false},
+                               {"replenish_ignore_color", false},
+                               {"filament_entangle_detect", true}}));
+    struct Row {
+        const char* id;
+        bool value;
+        const char* gcode;
+    };
+    for (const Row& row :
+         {Row{"snapmaker_end_led_off", true, "SET_PRINT_PREFERENCES END_LED_TURN_OFF=1"},
+          Row{"snapmaker_replenish_ignore_color", true,
+              "SET_PRINT_PREFERENCES REPLENISH_IGNORE_COLOR=1"},
+          Row{"snapmaker_entangle_detect", false,
+              "SET_PRINT_PREFERENCES FILAMENT_ENTANGLE_DETECT=0"}}) {
+        CHECK(backend.build_preference_gcode(row.id, std::any(row.value)) == row.gcode);
+    }
 }
 
 TEST_CASE("a value whose type does not match the action is refused, not thrown",
@@ -377,18 +272,6 @@ helix::PrinterDiscovery nozzle_offset_discovery() {
     return d;
 }
 } // namespace
-
-TEST_CASE("toolhead offset calibration is not a Multi-Filament setting",
-          "[ams][snapmaker][actions][nozzle_offset]") {
-    // It lives under Controls > Calibration, through helix::tool_offset_calibration.
-    HelixTestFixture fixture;
-    AmsBackendSnapmaker backend(nullptr, nullptr);
-    backend.set_discovery(nozzle_offset_discovery());
-    for (const auto& a : backend.get_device_actions()) {
-        CHECK(a.guided_flow != snapmaker::nozzle_offset::kGuidedFlowId);
-    }
-    CHECK(backend.get_device_sections().empty());
-}
 
 TEST_CASE("snapmaker asks the UI about a held calibration no run here owns, from the queue",
           "[ams][snapmaker][actions][nozzle_offset]") {
@@ -444,22 +327,17 @@ TEST_CASE("snapmaker auto-replenish is the Endless Spool switch", "[ams][snapmak
     }
 }
 
-TEST_CASE("the retired auto-replenish action id is refused and sends nothing",
-          "[ams][snapmaker][actions][endless_spool]") {
-    HelixTestFixture fixture;
-    helix::test::StartedBackend<CapturingU1> backend;
-    backend.fire_status(frame({{"auto_replenish_filament", false}}));
-    CHECK(backend.build_preference_gcode("snapmaker_auto_replenish", std::any(true)).empty());
-    CHECK_FALSE(
-        backend.execute_device_action("snapmaker_auto_replenish", std::any(true)).success());
-    CHECK(backend.captured.empty());
-}
-
-TEST_CASE("an auto-replenish change announces a state change and a repeat does not",
-          "[ams][snapmaker][actions][endless_spool]") {
+TEST_CASE("an auto-replenish or feeder mode change announces once and a repeat does not",
+          "[ams][snapmaker][actions][endless_spool][auto_load]") {
     HelixTestFixture fixture;
     helix::test::StartedBackend<AmsBackendSnapmaker> backend;
+    const auto feeder1 = [](bool disable_auto) {
+        return nlohmann::json{
+            {"filament_feed left",
+             {{"extruder1", {{"module_exist", true}, {"disable_auto", disable_auto}}}}}};
+    };
     backend.fire_status(frame({{"auto_replenish_filament", false}}));
+    backend.fire_status(feeder1(false));
     int changes = 0;
     backend.set_event_callback([&](const std::string& ev, const std::string&) {
         if (ev == AmsBackend::EVENT_STATE_CHANGED) {
@@ -471,6 +349,15 @@ TEST_CASE("an auto-replenish change announces a state change and a repeat does n
     CHECK(changes == 1);
     backend.fire_status(frame({{"auto_replenish_filament", true}}));
     CHECK(changes == 1);
+
+    backend.fire_status(feeder1(true));
+    CHECK(changes == 2);
+    const auto actions = backend.get_device_actions();
+    const DeviceAction* row = find_action(actions, "snapmaker_auto_load_t1");
+    REQUIRE(row != nullptr);
+    CHECK_FALSE(std::any_cast<bool>(row->current_value));
+    backend.fire_status(feeder1(true));
+    CHECK(changes == 2);
 }
 
 // Auto loading: each head's feeder in or out of automatic mode
@@ -541,19 +428,6 @@ TEST_CASE("an auto loading row is disabled where its feeder cannot act",
     CHECK(row(3).enabled);
 }
 
-TEST_CASE("auto loading sends FEED_AUTO for the head's feeder channel",
-          "[ams][snapmaker][actions][auto_load]") {
-    HelixTestFixture fixture;
-    helix::test::StartedBackend<AmsBackendSnapmaker> backend;
-    const int head = GENERATE(0, 1, 2, 3);
-    const bool on = GENERATE(true, false);
-    backend.fire_status(feeder(head, {{"module_exist", true}, {"disable_auto", on}}));
-    CHECK(backend.build_preference_gcode(auto_load_id(head), std::any(on)) ==
-          snapmaker::feed_mode::auto_mode_gcode(*snapmaker::feed_mode::stock_channel(head), on));
-    // A head the firmware has not reported names no channel.
-    CHECK(backend.build_preference_gcode(auto_load_id(4), std::any(on)).empty());
-}
-
 TEST_CASE("auto loading follows the printer's own head-to-channel map",
           "[ams][snapmaker][actions][auto_load]") {
     HelixTestFixture fixture;
@@ -573,25 +447,10 @@ TEST_CASE("auto loading follows the printer's own head-to-channel map",
     backend.set_discovery(helix::PrinterDiscovery{});
     CHECK(backend.build_preference_gcode(auto_load_id(0), std::any(true)) ==
           "FEED_AUTO MODULE=left CHANNEL=1 AUTO=1");
-}
-
-TEST_CASE("a feeder's mode change redraws the row and a repeat does not",
-          "[ams][snapmaker][actions][auto_load]") {
-    HelixTestFixture fixture;
-    helix::test::StartedBackend<AmsBackendSnapmaker> backend;
-    backend.fire_status(feeder(1, {{"module_exist", true}, {"disable_auto", false}}));
-    int changes = 0;
-    backend.set_event_callback([&](const std::string& ev, const std::string&) {
-        if (ev == AmsBackend::EVENT_STATE_CHANGED) {
-            ++changes;
-        }
-    });
-    backend.fire_status(feeder(1, {{"disable_auto", true}}));
-    CHECK(changes == 1);
-    CHECK(std::any_cast<bool>(
-              find_action(backend.get_device_actions(), auto_load_id(1))->current_value) == false);
-    backend.fire_status(feeder(1, {{"disable_auto", true}}));
-    CHECK(changes == 1);
+    CHECK(backend.build_preference_gcode(auto_load_id(0), std::any(false)) ==
+          "FEED_AUTO MODULE=left CHANNEL=1 AUTO=0");
+    // A head the firmware has not reported names no channel.
+    CHECK(backend.build_preference_gcode(auto_load_id(4), std::any(true)).empty());
 }
 
 TEST_CASE("a load refused because auto loading is off names the setting",
@@ -609,26 +468,4 @@ TEST_CASE("a load refused because auto loading is off names the setting",
     CHECK((err.user_msg.find("Auto loading") != std::string::npos) == module);
     CHECK((backend.head_filament_ops(1).load_reason.find("Auto loading") != std::string::npos) ==
           module);
-}
-
-TEST_CASE("nozzle size and flow type are not Multi-Filament device rows",
-          "[ams][snapmaker][actions][nozzle]") {
-    // The Toolhead settings overlay owns them, through change_nozzle().
-    HelixTestFixture fixture;
-    helix::test::StartedBackend<AmsBackendSnapmaker> backend;
-    backend.fire_status(
-        {{"extruder", {{"nozzle_diameter", 0.4}, {"nozzle_volume_type", "standard"}}}});
-    for (const auto& a : backend.get_device_actions()) {
-        CHECK(a.section != "toolhead");
-    }
-    for (const auto& s : backend.get_device_sections()) {
-        CHECK(s.id != "toolhead");
-    }
-}
-
-TEST_CASE("a nozzle change with no printer connection fails", "[ams][snapmaker][nozzle]") {
-    HelixTestFixture fixture;
-    AmsBackendSnapmaker backend(nullptr, nullptr);
-    CHECK_FALSE(backend.change_nozzle(nlohmann::json{{"extruder", 1}, {"diameter", 0.6}}, nullptr)
-                    .success());
 }

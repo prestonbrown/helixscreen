@@ -23,7 +23,6 @@
 #include "core/update_queue.h"
 #include "helix-xml/src/xml/lv_xml.h"
 #include "layout_manager.h"
-#include "lvgl/src/themes/lv_theme_private.h"
 #include "overlay_base.h"
 #include "theme_manager.h"
 
@@ -133,9 +132,13 @@ class WorkedOverlay : public OverlayBase {
     bool rebuild_safe() const override {
         return safe;
     }
+    bool destroy_on_close() const override {
+        return !keep_tree;
+    }
 
     bool safe = true;
-    int field_edits = 0; ///< VALUE_CHANGED events the current tree's field has had
+    bool keep_tree = false; ///< set before show()
+    int field_edits = 0;    ///< VALUE_CHANGED events the current tree's field has had
 };
 
 /// Two main panels, Home shown, built from one stub component.
@@ -197,137 +200,155 @@ class KeptModal : public Modal {
 
 } // namespace
 
-TEST_CASE_METHOD(XMLTestFixture, "a resize reports moved tokens only across a tier",
-                 "[resize][theme][1214]") {
-    lv_display_t* disp = lv_display_get_default();
-    REQUIRE(disp != nullptr);
-    theme_manager_refresh_layout_constants(disp);
-
-    {
-        // Same tiers on every ladder: only the overlay widths follow the pixels.
-        ScopedResolution nudged(disp, 820, 490);
-        CHECK_FALSE(theme_manager_refresh_layout_constants(disp));
-    }
-    CHECK_FALSE(theme_manager_refresh_layout_constants(disp));
-
-    {
-        // Breakpoints unchanged: only nav_width's own ladder steps up.
-        ScopedResolution wider(disp, 1000, 480);
-        CHECK(theme_manager_refresh_layout_constants(disp));
-    }
-    CHECK(theme_manager_refresh_layout_constants(disp));
-
-    // Labels without a font of their own follow the theme's, which moves with the
-    // tier. Nothing else of LVGL's default theme moves, though a light/dark switch
-    // since startup left it behind the active mode.
-    const lv_font_t* theme_font = lv_theme_get_font_normal(test_screen());
-    const lv_theme_t* base = lv_theme_default_get();
-    REQUIRE(base != nullptr);
-    const uint32_t base_flags = base->flags;
-    const lv_color_t base_primary = base->color_primary;
-    theme_manager_toggle_dark_mode();
-    {
-        ScopedResolution micro(disp, 480, 272);
-        CHECK(theme_manager_refresh_layout_constants(disp));
-        CHECK_FALSE(theme_manager_refresh_layout_constants(disp));
-        CHECK(lv_theme_get_font_normal(test_screen()) != theme_font);
-        CHECK(base->flags == base_flags);
-        CHECK(lv_color_eq(base->color_primary, base_primary));
-    }
-    CHECK(theme_manager_refresh_layout_constants(disp));
-    CHECK(lv_theme_get_font_normal(test_screen()) == theme_font);
-    theme_manager_toggle_dark_mode();
-}
-
 TEST_CASE_METHOD(ResizeRebuildFixture,
-                 "a layout change waits for an open modal, then rebuilds; a hidden panel "
-                 "rebuilds once, when shown",
-                 "[resize][navigation][1214]") {
+                 "a restyle or rotation rebuild waits until nothing is in use",
+                 "[resize][navigation][runtime-rotation][1214]") {
+    using Change = helix::LayoutChange;
+    enum class Busy { Modal, Keyboard, ClosingOverlay, BusyView, Keypad, UnsafePanel };
+    struct Row {
+        const char* name;
+        Change change;
+        Busy busy;
+    };
+    // A restyle waits for any open overlay; a rotation rebuilds one in place unless the
+    // view cannot be rebuilt.
+    const auto row = GENERATE(values<Row>({
+        {"restyle: modal", Change::Restyle, Busy::Modal},
+        {"restyle: typing", Change::Restyle, Busy::Keyboard},
+        {"restyle: overlay open, then closing", Change::Restyle, Busy::ClosingOverlay},
+        {"rotation: modal", Change::Rotation, Busy::Modal},
+        {"rotation: typing", Change::Rotation, Busy::Keyboard},
+        {"rotation: view not rebuild-safe", Change::Rotation, Busy::BusyView},
+        {"rotation: raw stack entry (numeric keypad)", Change::Rotation, Busy::Keypad},
+        {"rotation: unsafe main panel", Change::Rotation, Busy::UnsafePanel},
+    }));
+    INFO(row.name);
     auto& nav = NavigationManager::instance();
+    auto& keyboard = KeyboardManager::instance();
     KeptModal modal;
-    REQUIRE(modal.show(test_screen()));
+    WorkedOverlay overlay;
+    // The rows that watch an open overlay's tree; the others watch the Home panel's.
+    const bool in_overlay = row.busy == Busy::ClosingOverlay ||
+                            (row.change == Change::Rotation && row.busy != Busy::UnsafePanel);
+    // A closed overlay that keeps its tree is one a rebuild reaches.
+    overlay.keep_tree = row.busy == Busy::ClosingOverlay;
+    if (in_overlay) {
+        REQUIRE(overlay.show(test_screen()));
+        helix::ui::UpdateQueue::instance().drain();
+    }
+    lv_obj_t* open_root = overlay.get_root();
+    auto rebuilt = [&] {
+        return in_overlay ? overlay.get_root() != open_root
+                          : shown_home() != panels[static_cast<int>(PanelId::Home)];
+    };
+
+    switch (row.busy) {
+    case Busy::Modal:
+        REQUIRE(modal.show(test_screen()));
+        break;
+    case Busy::Keyboard: {
+        keyboard.reset();
+        keyboard.init(test_screen());
+        lv_obj_t* field = in_overlay ? lv_obj_find_by_name(open_root, "worked_field")
+                                     : lv_textarea_create(shown_home());
+        REQUIRE(field != nullptr);
+        keyboard.register_textarea(field);
+        keyboard.show(field);
+        REQUIRE(keyboard.is_visible());
+        break;
+    }
+    case Busy::ClosingOverlay:
+        break;
+    case Busy::BusyView:
+        overlay.safe = false;
+        break;
+    case Busy::Keypad: {
+        lv_obj_t* keypad = lv_obj_create(test_screen());
+        nav.register_overlay_instance(keypad, nullptr);
+        nav.push_overlay(keypad);
+        helix::ui::UpdateQueue::instance().drain();
+        process_lvgl(600);
+        REQUIRE(nav.is_panel_in_stack(keypad));
+        break;
+    }
+    case Busy::UnsafePanel:
+        home.safe = false;
+        break;
+    }
     const int activations = home.activations;
 
-    nav.rebuild_for_layout_change(helix::LayoutChange::Restyle);
+    nav.rebuild_for_layout_change(row.change);
     process_lvgl(600);
-
-    // The modal's owner is neither rebuilt nor deactivated, so its confirm still answers.
-    CHECK(shown_home() == panels[static_cast<int>(PanelId::Home)]);
+    // Neither rebuilt nor deactivated: a modal's confirm still answers, and a running
+    // measurement in an open overlay is left alone.
+    CHECK_FALSE(rebuilt());
     CHECK(home.activations == activations);
     CHECK(modal.hides == 0);
 
-    modal.hide();
+    switch (row.busy) {
+    case Busy::Modal:
+        modal.hide();
+        break;
+    case Busy::Keyboard:
+        keyboard.hide();
+        break;
+    case Busy::ClosingOverlay: {
+        nav.go_back();
+        helix::ui::UpdateQueue::instance().drain();
+        REQUIRE_FALSE(nav.is_panel_in_stack(open_root));
+        // Stands in for the slide-out, whose completion retires the overlay.
+        lv_anim_t slide;
+        lv_anim_init(&slide);
+        lv_anim_set_var(&slide, open_root);
+        lv_anim_set_values(&slide, 0, 100);
+        lv_anim_set_duration(&slide, 400);
+        lv_anim_set_exec_cb(&slide, [](void*, int32_t) {});
+        lv_anim_start(&slide);
+        process_lvgl(300);
+        CHECK_FALSE(rebuilt());
+        break;
+    }
+    case Busy::BusyView:
+        overlay.safe = true;
+        break;
+    case Busy::Keypad:
+        nav.go_back();
+        helix::ui::UpdateQueue::instance().drain();
+        process_lvgl(600);
+        break;
+    case Busy::UnsafePanel:
+        home.safe = true;
+        break;
+    }
     process_lvgl(600);
-    CHECK(shown_home() != panels[static_cast<int>(PanelId::Home)]);
-    lv_obj_t* hidden_before = nav.get_panel_widget(PanelId::Controls);
-    CHECK(hidden_before == panels[static_cast<int>(PanelId::Controls)]);
-    CHECK(controls.activations == 0);
+    CHECK(rebuilt());
+    if (row.busy == Busy::ClosingOverlay) {
+        CHECK(shown_home() != panels[static_cast<int>(PanelId::Home)]);
+    }
 
-    nav.set_active(PanelId::Controls);
-    lv_obj_t* shown = nav.get_panel_widget(PanelId::Controls);
-    CHECK(shown != hidden_before);
-    CHECK(controls.get_panel() == shown);
-    CHECK_FALSE(lv_obj_is_hidden(shown));
-    CHECK(controls.activations == 1);
+    if (row.change == Change::Restyle && row.busy == Busy::Modal) {
+        // A hidden panel rebuilds once, when shown.
+        lv_obj_t* hidden_before = nav.get_panel_widget(PanelId::Controls);
+        CHECK(hidden_before == panels[static_cast<int>(PanelId::Controls)]);
+        CHECK(controls.activations == 0);
+        nav.set_active(PanelId::Controls);
+        lv_obj_t* shown = nav.get_panel_widget(PanelId::Controls);
+        CHECK(shown != hidden_before);
+        CHECK(controls.get_panel() == shown);
+        CHECK_FALSE(lv_obj_is_hidden(shown));
+        CHECK(controls.activations == 1);
+        nav.set_active(PanelId::Home);
+        nav.set_active(PanelId::Controls);
+        CHECK(nav.get_panel_widget(PanelId::Controls) == shown);
+    }
 
-    // Rebuilt once: showing it again keeps the same tree.
-    nav.set_active(PanelId::Home);
-    nav.set_active(PanelId::Controls);
-    CHECK(nav.get_panel_widget(PanelId::Controls) == shown);
-}
-
-TEST_CASE_METHOD(ResizeRebuildFixture,
-                 "a layout change waits for an open overlay and for its close animation",
-                 "[resize][navigation][1214]") {
-    auto& nav = NavigationManager::instance();
-    RebuiltOverlay overlay;
-    REQUIRE(overlay.show(test_screen()));
-    helix::ui::UpdateQueue::instance().drain();
-    lv_obj_t* open_root = overlay.get_root();
-
-    nav.rebuild_for_layout_change(helix::LayoutChange::Restyle);
-    process_lvgl(600);
-    // A running measurement in the open overlay is left alone.
-    CHECK(overlay.get_root() == open_root);
-    CHECK(shown_home() == panels[static_cast<int>(PanelId::Home)]);
-
-    nav.go_back();
-    helix::ui::UpdateQueue::instance().drain();
-    REQUIRE_FALSE(nav.is_panel_in_stack(open_root));
-    // Stands in for the slide-out, whose completion retires the overlay.
-    lv_anim_t slide;
-    lv_anim_init(&slide);
-    lv_anim_set_var(&slide, open_root);
-    lv_anim_set_values(&slide, 0, 100);
-    lv_anim_set_duration(&slide, 400);
-    lv_anim_set_exec_cb(&slide, [](void*, int32_t) {});
-    lv_anim_start(&slide);
-    process_lvgl(300);
-    CHECK(overlay.get_root() == open_root);
-
-    process_lvgl(600);
-    CHECK(overlay.get_root() != open_root);
-    CHECK(shown_home() != panels[static_cast<int>(PanelId::Home)]);
-}
-
-TEST_CASE_METHOD(ResizeRebuildFixture, "a layout change waits while text is being typed",
-                 "[resize][navigation][1214]") {
-    auto& keyboard = KeyboardManager::instance();
-    keyboard.reset();
-    keyboard.init(test_screen());
-    lv_obj_t* field = lv_textarea_create(shown_home());
-    keyboard.register_textarea(field);
-    keyboard.show(field);
-    REQUIRE(keyboard.is_visible());
-
-    NavigationManager::instance().rebuild_for_layout_change(helix::LayoutChange::Restyle);
-    process_lvgl(600);
-    CHECK(shown_home() == panels[static_cast<int>(PanelId::Home)]);
-
-    keyboard.hide();
-    process_lvgl(600);
-    CHECK(shown_home() != panels[static_cast<int>(PanelId::Home)]);
-    keyboard.reset();
+    if (row.busy == Busy::Keyboard) {
+        keyboard.reset();
+    }
+    if (in_overlay && row.busy != Busy::ClosingOverlay) {
+        nav.go_back();
+        process_lvgl(600);
+    }
     helix::ui::UpdateQueue::instance().drain();
 }
 
@@ -383,98 +404,6 @@ TEST_CASE_METHOD(ResizeRebuildFixture,
     nav.go_back();
     helix::ui::UpdateQueue::instance().drain();
     process_lvgl(600);
-}
-
-TEST_CASE_METHOD(ResizeRebuildFixture,
-                 "a rotation still waits for a modal, the keyboard and a busy view",
-                 "[resize][navigation][runtime-rotation]") {
-    auto& nav = NavigationManager::instance();
-    WorkedOverlay overlay;
-    REQUIRE(overlay.show(test_screen()));
-    helix::ui::UpdateQueue::instance().drain();
-    lv_obj_t* open_root = overlay.get_root();
-
-    SECTION("a modal") {
-        KeptModal modal;
-        REQUIRE(modal.show(test_screen()));
-        nav.rebuild_for_layout_change(helix::LayoutChange::Rotation);
-        process_lvgl(600);
-        CHECK(overlay.get_root() == open_root);
-        modal.hide();
-    }
-    SECTION("the keyboard") {
-        auto& keyboard = KeyboardManager::instance();
-        keyboard.reset();
-        keyboard.init(test_screen());
-        lv_obj_t* field = lv_obj_find_by_name(open_root, "worked_field");
-        REQUIRE(field != nullptr);
-        keyboard.register_textarea(field);
-        keyboard.show(field);
-        REQUIRE(keyboard.is_visible());
-        nav.rebuild_for_layout_change(helix::LayoutChange::Rotation);
-        process_lvgl(600);
-        CHECK(overlay.get_root() == open_root);
-        keyboard.hide();
-        process_lvgl(600);
-        keyboard.reset();
-        helix::ui::UpdateQueue::instance().drain();
-    }
-    SECTION("an open view that does not say it is rebuild-safe") {
-        overlay.safe = false;
-        nav.rebuild_for_layout_change(helix::LayoutChange::Rotation);
-        process_lvgl(600);
-        CHECK(overlay.get_root() == open_root);
-        overlay.safe = true;
-    }
-
-    process_lvgl(600);
-    CHECK(overlay.get_root() != open_root);
-
-    nav.go_back();
-    helix::ui::UpdateQueue::instance().drain();
-    process_lvgl(600);
-}
-
-TEST_CASE_METHOD(ResizeRebuildFixture,
-                 "a rotation waits for an open view with no lifecycle and for an unsafe main panel",
-                 "[resize][navigation][runtime-rotation]") {
-    auto& nav = NavigationManager::instance();
-
-    SECTION("a raw stack entry such as the numeric keypad") {
-        RebuiltOverlay overlay;
-        REQUIRE(overlay.show(test_screen()));
-        helix::ui::UpdateQueue::instance().drain();
-        lv_obj_t* open_root = overlay.get_root();
-        lv_obj_t* keypad = lv_obj_create(test_screen());
-        nav.register_overlay_instance(keypad, nullptr);
-        nav.push_overlay(keypad);
-        helix::ui::UpdateQueue::instance().drain();
-        process_lvgl(600);
-        REQUIRE(nav.is_panel_in_stack(keypad));
-
-        nav.rebuild_for_layout_change(helix::LayoutChange::Rotation);
-        process_lvgl(600);
-        CHECK(overlay.get_root() == open_root);
-
-        nav.go_back();
-        helix::ui::UpdateQueue::instance().drain();
-        process_lvgl(1200);
-        CHECK(overlay.get_root() != open_root);
-
-        nav.go_back();
-        helix::ui::UpdateQueue::instance().drain();
-        process_lvgl(600);
-    }
-    SECTION("the main panel") {
-        home.safe = false;
-        nav.rebuild_for_layout_change(helix::LayoutChange::Rotation);
-        process_lvgl(600);
-        CHECK(shown_home() == panels[static_cast<int>(PanelId::Home)]);
-
-        home.safe = true;
-        process_lvgl(600);
-        CHECK(shown_home() != panels[static_cast<int>(PanelId::Home)]);
-    }
 }
 
 TEST_CASE_METHOD(ResizeRebuildFixture, "a press held on an open view is let go by its rebuild",

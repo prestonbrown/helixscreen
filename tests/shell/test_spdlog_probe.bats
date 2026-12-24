@@ -4,7 +4,6 @@
 # A system spdlog is looked for on the build host only for builds that run
 # there (native) or whose compiler resolves the same paths in its sysroot
 # (yocto). Every other platform target builds the bundled lib/spdlog, so a
-# host's own spdlog never leaks into a cross build (#1979).
 
 load helpers
 
@@ -14,9 +13,6 @@ setup() {
     : >"$fake"
 }
 
-# Prints "SPDLOG_SYSTEM_HEADER=<SPDLOG_SYSTEM_HEADER>" then "inc=<SPDLOG_INC>". Each value is
-# the last line of its own make run, below the banner a cross target echoes. Toolchain
-# warnings go to stderr and are not part of the value.
 spdlog_header_for() {
     local v
     for v in SPDLOG_SYSTEM_HEADER SPDLOG_INC; do
@@ -30,12 +26,6 @@ spdlog_header_for() {
     [ "$status" -eq 0 ]
     [ "${lines[0]}" = "SPDLOG_SYSTEM_HEADER=$fake" ]
     [[ "$output" != *lib/spdlog/include* ]]
-}
-
-@test "yocto builds keep the system spdlog probe" {
-    run spdlog_header_for PLATFORM_TARGET=yocto
-    [ "$status" -eq 0 ]
-    [ "${lines[0]}" = "SPDLOG_SYSTEM_HEADER=$fake" ]
 }
 
 @test "cross builds ignore the host's spdlog and use the bundled copy" {

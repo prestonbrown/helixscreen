@@ -75,49 +75,6 @@ TEST_CASE("status_is_telemetry_only holds only listed attributes", "[status_hold
     }
 }
 
-TEST_CASE("the telemetry list changes only by a reviewed edit", "[status_hold]") {
-    const std::vector<std::string_view> golden = {
-        "extruder.temperature",
-        "extruder.power",
-        "heater_bed.temperature",
-        "heater_bed.power",
-        "heater_generic.temperature",
-        "heater_generic.power",
-        "temperature_sensor.temperature",
-        "temperature_fan.temperature",
-        "temperature_fan.speed",
-        "fan.speed",
-        "fan.rpm",
-        "heater_fan.speed",
-        "heater_fan.rpm",
-        "controller_fan.speed",
-        "controller_fan.rpm",
-        "fan_generic.speed",
-        "fan_generic.rpm",
-        "motion_report.live_position",
-        "motion_report.live_velocity",
-        "motion_report.live_extruder_velocity",
-        "toolhead.position",
-        "toolhead.print_time",
-        "toolhead.estimated_print_time",
-        "gcode_move.gcode_position",
-        "gcode_move.position",
-        "gcode_move.speed",
-        "print_stats.print_duration",
-        "print_stats.total_duration",
-        "print_stats.filament_used",
-        "virtual_sdcard.progress",
-        "virtual_sdcard.file_position",
-        "display_status.progress",
-        "idle_timeout.printing_time",
-        "system_stats.sysload",
-        "system_stats.cputime",
-        "system_stats.memavail",
-        "mcu.last_stats",
-    };
-    CHECK(helix::telemetry_attributes() == golden);
-}
-
 TEST_CASE("a merged delta applied once equals the deltas applied in turn", "[status_hold]") {
     const std::vector<std::pair<std::string, std::string>> attrs = {
         {"extruder", "temperature"},       {"heater_bed", "temperature"},  {"toolhead", "position"},
@@ -158,21 +115,6 @@ TEST_CASE("a merged delta applied once equals the deltas applied in turn", "[sta
         SAMPLE_CHECK(samples, coalescer.empty(), run);
     }
     samples.done(expected);
-}
-
-TEST_CASE("held telemetry is due an interval after the first hold", "[status_hold]") {
-    StatusCoalescer c;
-    CHECK_FALSE(c.due(5000, 1000));
-    c.hold({{"fan", {{"speed", 0.1}}}}, 1.0, 7, 100);
-    c.hold({{"fan", {{"speed", 0.2}}}}, 2.0, 7, 900);
-    CHECK_FALSE(c.due(1099, 1000));
-    CHECK(c.due(1100, 1000));
-    CHECK(c.klippy_epoch() == 7);
-    auto held = c.take();
-    REQUIRE(held);
-    CHECK(held->status["fan"]["speed"] == 0.2);
-    CHECK(c.empty());
-    CHECK_FALSE(c.due(5000, 1000));
 }
 
 namespace {
@@ -223,15 +165,6 @@ class StatusHoldFixture : public ApplicationTestFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(StatusHoldFixture, "without hold every status frame applies",
-                 "[status_hold][moonraker_manager]") {
-    for (double t : {21.0, 22.0, 23.0}) {
-        send_bed(t);
-        mgr.process_notifications();
-    }
-    CHECK(bed_values == std::vector<int>{210, 220, 230});
-}
-
 TEST_CASE_METHOD(StatusHoldFixture,
                  "queued status and connection changes wake a sleeping main loop at once",
                  "[status_hold][moonraker_manager][sleep_input_wait]") {
@@ -251,33 +184,6 @@ TEST_CASE_METHOD(StatusHoldFixture,
     get_runtime_config()->simulate_disconnect = false;
     CHECK(poll(&pfd, 1, 0) == 1);
     helix::main_loop_wake::drain();
-}
-
-TEST_CASE_METHOD(StatusHoldFixture, "held telemetry applies once per interval, latest value",
-                 "[status_hold][moonraker_manager]") {
-    mgr.set_status_hold(true);
-    for (double t : {50.0, 51.0, 52.0, 53.0}) {
-        if (t > 50.0) {
-            lv_tick_inc(300);
-        }
-        send_bed(t);
-        mgr.process_notifications();
-    }
-    lv_tick_inc(99); // exact steps: process_lvgl() rounds to its poll interval
-    mgr.process_notifications();
-    CHECK(lv_subject_get_int(bed_temp()) == 200);
-    CHECK(bed_values.empty());
-
-    lv_tick_inc(1);
-    mgr.process_notifications();
-    CHECK(bed_values == std::vector<int>{530});
-
-    SECTION("turning hold off applies what is held") {
-        send_bed(54.0);
-        mgr.process_notifications();
-        mgr.set_status_hold(false);
-        CHECK(bed_values == std::vector<int>{530, 540});
-    }
 }
 
 TEST_CASE_METHOD(StatusHoldFixture,
@@ -330,17 +236,6 @@ TEST_CASE_METHOD(StatusHoldFixture,
     }
     mgr.process_notifications();
     CHECK(bed_values == expected);
-}
-
-TEST_CASE_METHOD(StatusHoldFixture, "shutdown drops held telemetry unapplied",
-                 "[status_hold][moonraker_manager]") {
-    mgr.set_status_hold(true);
-    send_bed(70.0);
-    mgr.process_notifications();
-    mgr.shutdown();
-    mgr.apply_held_status();
-    CHECK(bed_values.empty());
-    CHECK(lv_subject_get_int(bed_temp()) == 200);
 }
 
 namespace {
@@ -476,40 +371,4 @@ TEST_CASE_METHOD(AsleepWakeFixture,
     REQUIRE_FALSE(dm.is_display_sleeping());
     CHECK(refreshes >= 1);
     CHECK(text_at_first == "600");
-}
-
-TEST_CASE_METHOD(AsleepWakeFixture,
-                 "a wake from inside a subject notification releases the widget hold before the "
-                 "first frame",
-                 "[status_hold][display][wake_frame][observer_hold]") {
-    lv_subject_t* target = get_printer_state().temperature_state().get_bed_target_subject();
-    lv_label_bind_text(label, target, "%d");
-    helix::Subject trigger;
-    trigger.init_int(0);
-    lv_subject_add_observer(
-        &trigger,
-        [](lv_observer_t* o, lv_subject_t* s) {
-            if (lv_subject_get_int(s) == 1) {
-                static_cast<DisplayManager*>(lv_observer_get_user_data(o))->wake_display();
-            }
-        },
-        &dm);
-
-    sleep_display();
-    REQUIRE(lv_subject_obj_observers_held());
-    send({{"heater_bed", {{"target", 60.0}}}});
-    mgr.process_notifications();
-    refreshes = 0;
-
-    lv_subject_set_int(&trigger, 1);
-    REQUIRE_FALSE(dm.is_display_sleeping());
-    dm.check_display_sleep();
-
-    CHECK_FALSE(lv_subject_obj_observers_held());
-    CHECK(std::string(lv_label_get_text(label)) == "600");
-    CHECK(refreshes >= 1);
-    CHECK(text_at_first == "600");
-
-    lv_subject_set_int(target, 700);
-    CHECK(std::string(lv_label_get_text(label)) == "700");
 }

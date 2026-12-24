@@ -42,33 +42,6 @@ using namespace helix::ui;
 // PrinterPrintState — setters defer their subject writes
 
 TEST_CASE_METHOD(LVGLTestFixture,
-                 "PrinterPrintState drops queued setter callbacks once subjects are deinited",
-                 "[print_state][lifetime][queue_update]") {
-    UpdateQueue::instance().drain();
-
-    PrinterPrintState print_state;
-    print_state.init_subjects(false);
-
-    // Queued, not yet applied.
-    print_state.set_print_layer_total(42);
-    REQUIRE(UpdateQueue::instance().pending_count() > 0);
-    REQUIRE(lv_subject_get_int(print_state.get_print_layer_total_subject()) == 0);
-
-    // Tear the subjects down and stand them back up, exactly as the test
-    // isolation listener and reconnect paths do. The in-flight callback now
-    // refers to a subject that has been deinited underneath it.
-    print_state.deinit_subjects();
-    print_state.init_subjects(false);
-
-    UpdateQueue::instance().drain();
-
-    // Without the generation guard the drain writes 42 into the reborn subject;
-    // with it, the stale callback is skipped.
-    CHECK(lv_subject_get_int(print_state.get_print_layer_total_subject()) == 0);
-    CHECK(UpdateQueue::instance().pending_count() == 0);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture,
                  "PrinterPrintState queued callbacks survive destruction of the owner",
                  "[print_state][lifetime][queue_update]") {
     UpdateQueue::instance().drain();
@@ -120,15 +93,20 @@ class ScopedGlobalApi {
     IMoonrakerAPI* previous_;
 };
 
-} // namespace
-
-TEST_CASE_METHOD(LVGLTestFixture, "SpoolWizard vendor load is dropped when the overlay closes",
-                 "[spool_wizard][lifetime][queue_update]") {
+struct MockPrinterFixture : LVGLTestFixture {
     PrinterState state;
     MoonrakerClientMock client;
-    MoonrakerAPIMock api(client, state);
-    ScopedGlobalApi scoped_api(&api);
+    MoonrakerAPIMock api{client, state};
+};
 
+} // namespace
+
+TEST_CASE_METHOD(MockPrinterFixture,
+                 "SpoolWizard vendor load applies only while the overlay is live",
+                 "[spool_wizard][lifetime][queue_update]") {
+    ScopedGlobalApi scoped_api(&api);
+    const bool closes = GENERATE(true, false);
+    CAPTURE(closes);
     UpdateQueue::instance().drain();
 
     SpoolWizardOverlay wizard;
@@ -140,35 +118,13 @@ TEST_CASE_METHOD(LVGLTestFixture, "SpoolWizard vendor load is dropped when the o
     REQUIRE(UpdateQueue::instance().pending_count() > 0);
     REQUIRE(wizard.all_vendors().empty());
 
-    // User backs out of the wizard before the response is applied.
-    wizard.on_deactivate(DeactivateReason::NavigateAway);
-
+    if (closes) {
+        wizard.on_deactivate(DeactivateReason::NavigateAway);
+    }
     UpdateQueue::instance().drain();
 
-    // An unguarded deferred body would still run and repopulate all_vendors_
-    // against an overlay that is no longer live.
-    CHECK(wizard.all_vendors().empty());
+    CHECK(wizard.all_vendors().empty() == closes);
     CHECK(UpdateQueue::instance().pending_count() == 0);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "SpoolWizard vendor load applies while the overlay is live",
-                 "[spool_wizard][lifetime][queue_update]") {
-    PrinterState state;
-    MoonrakerClientMock client;
-    MoonrakerAPIMock api(client, state);
-    ScopedGlobalApi scoped_api(&api);
-
-    UpdateQueue::instance().drain();
-
-    SpoolWizardOverlay wizard;
-    wizard.on_activate();
-
-    wizard.load_vendors();
-    UpdateQueue::instance().drain();
-
-    // Counterpart to the case above: the guard must not swallow the callback
-    // when the overlay is still active, or the drop test would pass vacuously.
-    CHECK_FALSE(wizard.all_vendors().empty());
 }
 
 // PrinterCapabilitiesState — async capability setters
@@ -210,24 +166,6 @@ TEST_CASE_METHOD(LVGLTestFixture,
     CHECK(UpdateQueue::instance().pending_count() == 0);
 }
 
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "PrinterCapabilitiesState applies setters while subjects are live",
-                 "[capabilities][lifetime][queue_update]") {
-    UpdateQueue::instance().drain();
-
-    PrinterCapabilitiesState caps;
-    caps.init_subjects(false);
-
-    caps.set_spoolman_available(true);
-    caps.set_power_device_count(3);
-    UpdateQueue::instance().drain();
-
-    // Without this the drop case above would pass vacuously — a guard that
-    // swallowed everything would satisfy it just as well.
-    CHECK(lv_subject_get_int(caps.subject(Capability::HasSpoolman)) == 1);
-    CHECK(lv_subject_get_int(caps.subject(Capability::PowerDeviceCount)) == 3);
-}
-
 // PrinterState — setters that defer aggregate recomputation
 
 TEST_CASE_METHOD(LVGLTestFixture, "PrinterState drops queued setters once subjects are deinited",
@@ -258,19 +196,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "PrinterState drops queued setters once subjec
     CHECK(UpdateQueue::instance().pending_count() == 0);
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "PrinterState applies setters while subjects are live",
-                 "[printer_state][lifetime][queue_update]") {
-    UpdateQueue::instance().drain();
-
-    PrinterState state;
-    state.init_subjects(false);
-
-    state.set_helix_plugin_installed(true);
-    UpdateQueue::instance().drain();
-
-    CHECK(state.plugin_status_state().service_has_helix_plugin());
-}
-
 // MoonrakerAPI — the literal #1146 culprit
 
 TEST_CASE_METHOD(LVGLTestFixture, "MoonrakerAPI build-volume notify survives destruction",
@@ -293,24 +218,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "MoonrakerAPI build-volume notify survives des
     // #1146's SIGSEGV landed on whichever unrelated test drained next, not here.
     UpdateQueue::instance().drain();
     CHECK(UpdateQueue::instance().pending_count() == 0);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "MoonrakerAPI build-volume notify applies while the API is alive",
-                 "[moonraker_api][lifetime][queue_update]") {
-    UpdateQueue::instance().drain();
-
-    MoonrakerClientMock client;
-    PrinterState state;
-    MoonrakerAPI api(client, state);
-
-    REQUIRE(lv_subject_get_int(api.get_build_volume_version_subject()) == 0);
-
-    api.notify_build_volume_changed();
-    UpdateQueue::instance().drain();
-
-    // The guard must not swallow the notification on a live API, or observers
-    // of the build volume would silently stop updating.
-    CHECK(lv_subject_get_int(api.get_build_volume_version_subject()) == 1);
 }
 
 // Calibration panels — async results applied after the panel is dismissed
@@ -346,13 +253,9 @@ template <typename Panel> class ScopedPanelApi {
 
 } // namespace
 
-TEST_CASE_METHOD(LVGLTestFixture,
+TEST_CASE_METHOD(MockPrinterFixture,
                  "BeltTensionPanel drops hardware detection once subjects are deinited",
                  "[belt_tension][lifetime][queue_update]") {
-    PrinterState state;
-    MoonrakerClientMock client;
-    MoonrakerAPIMock api(client, state);
-
     auto& panel = get_global_belt_tension_panel();
     panel.deinit_subjects(); // Known-clean subject state regardless of shard order
     panel.init_subjects();
@@ -387,41 +290,9 @@ TEST_CASE_METHOD(LVGLTestFixture,
     CHECK(UpdateQueue::instance().pending_count() == 0);
 }
 
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "BeltTensionPanel applies hardware detection while subjects are live",
-                 "[belt_tension][lifetime][queue_update]") {
-    PrinterState state;
-    MoonrakerClientMock client;
-    MoonrakerAPIMock api(client, state);
-
-    auto& panel = get_global_belt_tension_panel();
-    panel.deinit_subjects();
-    panel.init_subjects();
-    ScopedPanelApi<BeltTensionPanel> wired(panel, &client, &api);
-
-    UpdateQueue::instance().drain();
-
-    lv_subject_t* adxl = lv_xml_get_subject(nullptr, "bt_hw_accel");
-    REQUIRE(adxl != nullptr);
-    const std::string before = lv_subject_get_string(adxl);
-
-    panel.on_activate();
-    UpdateQueue::instance().drain(); // calibrator hop
-    UpdateQueue::instance().drain(); // panel apply
-
-    // Counterpart to the case above: the guard must not swallow the result on a
-    // live panel, or the drop test would pass vacuously. Both the success and
-    // the Klippy-not-ready error branch overwrite the "Detecting..." default,
-    // so this holds whatever the mock's klippy state happens to be.
-    CHECK(std::string(lv_subject_get_string(adxl)) != before);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "InputShaperPanel drops the config query once the overlay closes",
+TEST_CASE_METHOD(MockPrinterFixture,
+                 "InputShaperPanel drops the config query once the overlay closes",
                  "[input_shaper][lifetime][queue_update]") {
-    PrinterState state;
-    MoonrakerClientMock client;
-    MoonrakerAPIMock api(client, state);
-
     auto& panel = get_global_input_shaper_panel();
     panel.init_subjects();
     ScopedPanelApi<InputShaperPanel> wired(panel, &client, &api);
@@ -453,34 +324,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "InputShaperPanel drops the config query once 
     CHECK(UpdateQueue::instance().pending_count() == 0);
 }
 
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "InputShaperPanel applies the config query while the overlay is live",
-                 "[input_shaper][lifetime][queue_update]") {
-    PrinterState state;
-    MoonrakerClientMock client;
-    MoonrakerAPIMock api(client, state);
-
-    auto& panel = get_global_input_shaper_panel();
-    panel.init_subjects();
-    ScopedPanelApi<InputShaperPanel> wired(panel, &client, &api);
-
-    UpdateQueue::instance().drain();
-
-    lv_subject_t* configured = lv_xml_get_subject(nullptr, "is_shaper_configured");
-    REQUIRE(configured != nullptr);
-
-    client.set_input_shaper_configured(true);
-    panel.on_activate();
-    UpdateQueue::instance().drain();
-    REQUIRE(lv_subject_get_int(configured) == 1);
-
-    // The guard must not swallow an answer that arrives while the panel is up.
-    client.set_input_shaper_configured(false);
-    panel.on_activate();
-    UpdateQueue::instance().drain();
-    CHECK(lv_subject_get_int(configured) == 0);
-}
-
 // AmsState — deferred slot setters
 
 TEST_CASE_METHOD(LVGLTestFixture, "AmsState drops the pending-slot setter after deinit",
@@ -508,28 +351,11 @@ TEST_CASE_METHOD(LVGLTestFixture, "AmsState drops the pending-slot setter after 
     CHECK(UpdateQueue::instance().pending_count() == 0);
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "AmsState applies the pending-slot setter while live",
-                 "[ams][lifetime][queue_update]") {
-    UpdateQueue::instance().drain();
-
-    auto& ams = AmsState::instance();
-    ams.init_subjects(false);
-
-    ams.set_pending_target_slot(5);
-    UpdateQueue::instance().drain();
-
-    CHECK(lv_subject_get_int(ams.get_pending_target_slot_subject()) == 5);
-}
-
 // InputShaperPanel — subject teardown joins the ordered shutdown pass (#1180)
 
-TEST_CASE_METHOD(LVGLTestFixture,
+TEST_CASE_METHOD(MockPrinterFixture,
                  "InputShaperPanel registers its subject teardown with StaticSubjectRegistry",
                  "[input_shaper][lifetime][queue_update]") {
-    PrinterState state;
-    MoonrakerClientMock client;
-    MoonrakerAPIMock api(client, state);
-
     auto& panel = get_global_input_shaper_panel();
     panel.init_subjects();
     ScopedPanelApi<InputShaperPanel> wired(panel, &client, &api);

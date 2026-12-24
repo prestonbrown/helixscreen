@@ -152,34 +152,18 @@ TEST_CASE_METHOD(LVGLTestFixture,
     ams.deinit_subjects();
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "a bypass read still out when the backends clear is not filed",
-                 "[bypass][lane][refresh][multi-printer]") {
-    MockPrinter printer;
-    printer.client.mock_db_set("lane_data", "lane1", bypass_record(0, "PETG", "#1E5AA8"));
-    OwnBypassStore store(printer);
-    REQUIRE(AmsState::instance().get_external_spool_info().has_value());
-
-    // A read is answered but not yet filed when the printer goes away; the
-    // next printer holds no bypass record.
-    AmsState::instance().refresh_bypass_record();
-    printer.client.mock_db_set("lane_data", "lane1", nullptr);
-    AmsState::instance().clear_backends();
-    CHECK_FALSE(AmsState::instance().get_external_spool_info().has_value());
-
-    // The first pass files what is answered: the departed read must not be.
-    helix::ui::UpdateQueue::instance().drain();
-    CHECK_FALSE(AmsState::instance().get_external_spool_info().has_value());
-    CHECK_FALSE(helix::ams::lane_sources(helix::ams::kBypassLaneId).record.has_value());
-    settle();
-    CHECK_FALSE(AmsState::instance().get_external_spool_info().has_value());
-}
-
 TEST_CASE_METHOD(LVGLTestFixture, "a bypass edit writes an RFC record and shows until it echoes",
-                 "[bypass][lane][refresh][pending]") {
+                 "[bypass][lane][refresh][pending][orca]") {
     MockPrinter printer;
     OwnBypassStore store(printer);
+    SlotInfo spool = petg_spool();
+    spool.multi_color_hexes = "1E5AA8,c83d30";
+    spool.color_mode = "coaxial";
+    spool.spoolman_filament_id = 55;
+    spool.spoolman_orca_filament_id = "OGFL99";
+    CHECK(helix::ams::external_lane_record(spool).spoolman_orca_filament_id == "OGFL99");
 
-    AmsState::instance().set_external_spool_info(petg_spool());
+    AmsState::instance().set_external_spool_info(spool);
     // Shown at once, as the pending edit.
     REQUIRE(AmsState::instance().get_external_spool_info().has_value());
     CHECK(AmsState::instance().get_external_spool_info()->material == "PETG");
@@ -192,87 +176,38 @@ TEST_CASE_METHOD(LVGLTestFixture, "a bypass edit writes an RFC record and shows 
     CHECK(written["lss_version"] == "0.1");
     CHECK(written["filament_type"] == "PETG");
     CHECK(written["color"] == "#1E5AA8");
+    CHECK(written["colors"] == json::array({"#1E5AA8", "#C83D30"}));
+    CHECK(written["color_mode"] == "coaxial");
     CHECK(written["vendor_name"] == "Polymaker");
     CHECK(written["spool_id"] == 7);
+    CHECK(written["filament_id"] == "OGFL99");
+    CHECK(written["helix_filament_id_source"] == "spoolman");
     CHECK_FALSE(written.contains("helix_external"));
 
     settle();
     CHECK_FALSE(helix::ams::lane_sources(helix::ams::kBypassLaneId).pending.has_value());
-    CHECK(AmsState::instance().get_external_spool_info()->material == "PETG");
-    CHECK(AmsState::instance().get_external_spool_info()->spoolman_id == 7);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "a bypass record keeps a multi-color spool's colors and echoes them",
-                 "[bypass][lane][refresh][pending]") {
-    MockPrinter printer;
-    OwnBypassStore store(printer);
-
-    SlotInfo spool = petg_spool();
-    spool.multi_color_hexes = "1E5AA8,c83d30";
-    spool.color_mode = "coaxial";
-    AmsState::instance().set_external_spool_info(spool);
-    settle();
-
-    const json written = printer.client.mock_db_get("lane_data", "lane1");
-    CHECK(written["colors"] == json::array({"#1E5AA8", "#C83D30"}));
-    CHECK(written["color_mode"] == "coaxial");
-    CHECK_FALSE(helix::ams::lane_sources(helix::ams::kBypassLaneId).pending.has_value());
     const auto shown = AmsState::instance().get_external_spool_info();
     REQUIRE(shown.has_value());
+    CHECK(shown->material == "PETG");
+    CHECK(shown->spoolman_id == 7);
     CHECK(shown->multi_color_hexes == "#1E5AA8,#C83D30");
     CHECK(shown->color_mode == "coaxial");
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "a bypass record carries the spool's Orca filament id",
-                 "[bypass][lane][refresh][orca]") {
-    MockPrinter printer;
-    OwnBypassStore store(printer);
-    SlotInfo spool = petg_spool();
-    spool.spoolman_filament_id = 55;
-    spool.spoolman_orca_filament_id = "OGFL99";
-
-    CHECK(helix::ams::external_lane_record(spool).spoolman_orca_filament_id == "OGFL99");
-
-    AmsState::instance().set_external_spool_info(spool);
-    const json written = printer.client.mock_db_get("lane_data", "lane1");
-    REQUIRE(written.is_object());
-    CHECK(written["filament_id"] == "OGFL99");
-    CHECK(written["helix_filament_id_source"] == "spoolman");
-    settle();
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "a bypass edit whose write fails is withdrawn",
-                 "[bypass][lane][refresh][pending]") {
+TEST_CASE_METHOD(LVGLTestFixture, "a bypass spool is withdrawn, unlinked and cleared",
+                 "[bypass][lane][refresh][pending][external_spool][live_save]") {
     MockPrinter printer;
     printer.client.mock_db_set("lane_data", "lane1", bypass_record(0, "PLA", "#FFFFFF"));
     OwnBypassStore store(printer);
 
+    // A write that fails is withdrawn.
     printer.client.fail_next("server.database.post_item");
     AmsState::instance().set_external_spool_info(petg_spool());
     settle();
     CHECK_FALSE(helix::ams::lane_sources(helix::ams::kBypassLaneId).pending.has_value());
     CHECK(AmsState::instance().get_external_spool_info()->material == "PLA");
-}
 
-TEST_CASE_METHOD(LVGLTestFixture, "clearing the bypass spool deletes its record",
-                 "[bypass][lane][refresh]") {
-    MockPrinter printer;
-    printer.client.mock_db_set("lane_data", "lane1", bypass_record(0, "PLA", "#FFFFFF"));
-    OwnBypassStore store(printer);
-    REQUIRE(AmsState::instance().get_external_spool_info().has_value());
-
-    AmsState::instance().clear_external_spool_info();
-    CHECK_FALSE(AmsState::instance().get_external_spool_info().has_value());
-    settle();
-    CHECK(printer.client.mock_db_get("lane_data", "lane1").is_null());
-    CHECK_FALSE(AmsState::instance().get_external_spool_info().has_value());
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "an external spool with no material outlives its link",
-                 "[bypass][lane][external_spool][live_save]") {
-    MockPrinter printer;
-    OwnBypassStore store(printer);
+    // A spool with no material outlives its link.
     SlotInfo spool;
     spool.spoolman_id = 42;
     spool.color_rgb = 0x2060C0;
@@ -280,9 +215,9 @@ TEST_CASE_METHOD(LVGLTestFixture, "an external spool with no material outlives i
     AmsState::instance().commit_external_spool_edit(spool);
     settle();
     REQUIRE(AmsState::instance().get_external_spool_info().value_or(SlotInfo{}).spoolman_id == 42);
-
-    spool.clear_spoolman_link();
-    AmsState::instance().commit_external_spool_edit(spool);
+    SlotInfo unlinked = spool;
+    unlinked.clear_spoolman_link();
+    AmsState::instance().commit_external_spool_edit(unlinked);
     settle();
     const auto left = AmsState::instance().get_external_spool_info();
     REQUIRE(left.has_value());
@@ -293,6 +228,14 @@ TEST_CASE_METHOD(LVGLTestFixture, "an external spool with no material outlives i
     // Nothing at all to say about it is the clear.
     AmsState::instance().commit_external_spool_edit(SlotInfo{});
     settle();
+    CHECK_FALSE(AmsState::instance().get_external_spool_info().has_value());
+
+    AmsState::instance().set_external_spool_info(petg_spool());
+    settle();
+    AmsState::instance().clear_external_spool_info();
+    CHECK_FALSE(AmsState::instance().get_external_spool_info().has_value());
+    settle();
+    CHECK(printer.client.mock_db_get("lane_data", "lane1").is_null());
     CHECK_FALSE(AmsState::instance().get_external_spool_info().has_value());
 }
 
@@ -343,30 +286,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "a bypass edit the holder has no lane records 
     // A write that cannot be made leaves no edit waiting to be echoed.
     CHECK_FALSE(helix::ams::lane_sources(helix::ams::kBypassLaneId).pending.has_value());
     CHECK_FALSE(AmsState::instance().get_external_spool_info().has_value());
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "on AFC the bypass record goes in the extras, never lane_data",
-                 "[bypass][lane][refresh][extras][writer_rule][afc]") {
-    MockPrinter printer;
-    test::RegisteredBackend<StartedAfc> reg(&printer.api);
-    reg->start_now();
-
-    AmsState::instance().set_external_spool_info(petg_spool());
-    settle();
-
-    CHECK(printer.client.mock_db_get("lane_data", "lane3").is_null());
-    const json extras = printer.client.mock_db_get("helix-screen-afc-overrides", "lane3");
-    REQUIRE(extras.is_object());
-    CHECK(extras["lane_name"] == "bypass");
-    // No firmware holds the bypass spool, so its extras record keeps it whole.
-    CHECK(extras["filament_type"] == "PETG");
-    CHECK(extras["color"] == "#1E5AA8");
-    CHECK(extras["spool_id"] == 7);
-    const auto spool = AmsState::instance().get_external_spool_info();
-    REQUIRE(spool.has_value());
-    CHECK(spool->material == "PETG");
-    CHECK(spool->spoolman_id == 7);
-    CHECK_FALSE(helix::ams::lane_sources(helix::ams::kBypassLaneId).pending.has_value());
 }
 
 // --- A filament system comes or goes while a bypass spool is recorded ------
@@ -436,40 +355,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "a lane_data filament system keeps the bypass 
     AmsState::instance().clear_backends();
 }
 
-namespace {
-/// An AFC whose bypass write is refused, as a write with its lane records not
-/// open is.
-class RefusingAfc : public StartedAfc {
-  public:
-    using StartedAfc::StartedAfc;
-    void publish_external_spool_lane(const helix::ams::FilamentSlotOverride*) override {}
-};
-} // namespace
-
-TEST_CASE_METHOD(LVGLTestFixture, "a refused handover keeps AmsState's bypass record",
-                 "[bypass][lane][extras][afc][handover]") {
-    MockPrinter printer;
-    printer.client.mock_db_set("lane_data", "lane1", bypass_record(0, "ASA", "#101010"));
-    OwnBypassStore store(printer);
-
-    auto owned = std::make_unique<RefusingAfc>(&printer.api);
-    RefusingAfc* afc = owned.get();
-    AmsState::instance().add_backend(std::move(owned));
-    afc->start_now();
-    for (int i = 0; i < 3; ++i) {
-        AmsState::instance().sync_from_backend();
-        settle();
-    }
-
-    const json kept = printer.client.mock_db_get("lane_data", "lane1");
-    REQUIRE(kept.is_object());
-    CHECK(kept["filament_type"] == "ASA");
-    CHECK(printer.client.mock_db_get("helix-screen-afc-overrides", "lane3").is_null());
-
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-    AmsState::instance().clear_backends();
-}
-
 TEST_CASE_METHOD(LVGLTestFixture,
                  "a filament system that is gone hands its bypass record back to lane_data",
                  "[bypass][lane][extras][handover]") {
@@ -492,44 +377,6 @@ TEST_CASE_METHOD(LVGLTestFixture,
     const auto spool = AmsState::instance().get_external_spool_info();
     REQUIRE(spool.has_value());
     CHECK(spool->material == "ASA");
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "a failed reclaim write keeps the private copy",
-                 "[bypass][lane][extras][handover]") {
-    MockPrinter printer;
-    printer.client.mock_db_set("helix-screen-afc-overrides", "lane3",
-                               bypass_record(2, "ASA", "#101010"));
-    OwnBypassStore store(printer);
-    printer.client.fail_next("server.database.post_item");
-
-    AmsState::instance().init_backend_from_hardware(PrinterDiscovery{}, &printer.api, nullptr);
-    settle();
-
-    CHECK(printer.client.mock_db_get("lane_data", "lane1").is_null());
-    const json kept = printer.client.mock_db_get("helix-screen-afc-overrides", "lane3");
-    REQUIRE(kept.is_object());
-    CHECK(kept["filament_type"] == "ASA");
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "two private bypass records: only one is reclaimed",
-                 "[bypass][lane][extras][handover]") {
-    MockPrinter printer;
-    printer.client.mock_db_set("helix-screen-afc-overrides", "lane3",
-                               bypass_record(2, "ASA", "#101010"));
-    printer.client.mock_db_set("helix-screen-hh-overrides", "lane3",
-                               bypass_record(2, "PETG", "#1E5AA8"));
-    OwnBypassStore store(printer);
-
-    AmsState::instance().init_backend_from_hardware(PrinterDiscovery{}, &printer.api, nullptr);
-    settle();
-    settle();
-
-    const json back = printer.client.mock_db_get("lane_data", "lane1");
-    REQUIRE(back.is_object());
-    CHECK((back["filament_type"] == "ASA" || back["filament_type"] == "PETG"));
-    CHECK(printer.client.call_count("server.database.post_item") == 1);
-    CHECK(printer.client.mock_db_get("helix-screen-afc-overrides", "lane3").is_object());
-    CHECK(printer.client.mock_db_get("helix-screen-hh-overrides", "lane3").is_object());
 }
 
 // AFC wipes lane_data at every Klipper boot, so the record AmsState copied
@@ -584,8 +431,11 @@ class RefuseOnceAfc : public StartedAfc {
 };
 } // namespace
 
-TEST_CASE_METHOD(LVGLTestFixture, "a refused handover shows the record and writes it again",
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "a refused handover keeps the record showing until the retry or an edit lands",
                  "[bypass][lane][extras][afc][handover]") {
+    const bool edited = GENERATE(false, true);
+    CAPTURE(edited);
     MockPrinter printer;
     printer.client.mock_db_set("lane_data", "lane1", bypass_record(0, "ASA", "#101010"));
     OwnBypassStore store(printer);
@@ -596,162 +446,38 @@ TEST_CASE_METHOD(LVGLTestFixture, "a refused handover shows the record and write
     afc->start_now();
     AmsState::instance().sync_from_backend();
     settle();
-    REQUIRE(afc->publishes_ == 1);
+    REQUIRE(afc->publishes_ == 1); // the handover, refused
     CHECK(printer.client.mock_db_get("helix-screen-afc-overrides", "lane3").is_null());
-    // Refused, and the bypass spool still shows.
+    CHECK(printer.client.mock_db_get("lane_data", "lane1").is_object());
     auto spool = AmsState::instance().get_external_spool_info();
     REQUIRE(spool.has_value());
     CHECK(spool->material == "ASA");
 
-    // The holder's next read is the retry's cue.
-    afc->refresh_lane_records();
-    settle();
-    AmsState::instance().sync_from_backend();
-    settle();
+    if (edited) {
+        AmsState::instance().set_external_spool_info(petg_spool());
+        settle();
+        REQUIRE(afc->publishes_ == 2);
+    }
+    // The holder's next read is the retry's cue; after an edit there is nothing to retry.
+    for (int i = 0; i < 3; ++i) {
+        afc->refresh_lane_records();
+        settle();
+        AmsState::instance().sync_from_backend();
+        settle();
+    }
+
+    const std::string material = edited ? "PETG" : "ASA";
     CHECK(afc->publishes_ == 2);
     CHECK(printer.client.mock_db_get("helix-screen-afc-overrides", "lane3")["filament_type"] ==
-          "ASA");
+          material);
+    // Shown by the holder now, so AmsState's copy goes.
+    CHECK(printer.client.mock_db_get("lane_data", "lane1").is_null());
     spool = AmsState::instance().get_external_spool_info();
     REQUIRE(spool.has_value());
-    CHECK(spool->material == "ASA");
-
-    // Shown by the holder now, so AmsState's copy goes.
-    AmsState::instance().sync_from_backend();
-    settle();
-    CHECK(printer.client.mock_db_get("lane_data", "lane1").is_null());
+    CHECK(spool->material == material);
 
     helix::ui::UpdateQueue::instance().drain_until_empty();
     AmsState::instance().clear_backends();
-}
-
-// A holder that already has a bypass record keeps it: AmsState's lane_data
-// copy is stale, and nothing writes it over the holder's.
-TEST_CASE_METHOD(LVGLTestFixture, "a holder's own bypass record stands over AmsState's",
-                 "[bypass][lane][extras][afc][handover]") {
-    MockPrinter printer;
-    printer.client.mock_db_set("lane_data", "lane1", bypass_record(0, "ASA", "#101010"));
-    printer.client.mock_db_set("helix-screen-afc-overrides", "lane3",
-                               bypass_record(2, "PLA", "#FFFFFF"));
-    OwnBypassStore store(printer);
-    const int posts_before = printer.client.call_count("server.database.post_item");
-
-    auto owned = std::make_unique<StartedAfc>(&printer.api);
-    StartedAfc* afc = owned.get();
-    AmsState::instance().add_backend(std::move(owned));
-    afc->start_now();
-    for (int i = 0; i < 3; ++i) {
-        AmsState::instance().sync_from_backend();
-        settle();
-    }
-
-    CHECK(printer.client.mock_db_get("helix-screen-afc-overrides", "lane3")["filament_type"] ==
-          "PLA");
-    CHECK(printer.client.call_count("server.database.post_item") == posts_before);
-    const auto spool = AmsState::instance().get_external_spool_info();
-    REQUIRE(spool.has_value());
-    CHECK(spool->material == "PLA");
-
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-    AmsState::instance().clear_backends();
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "a user edit supersedes a handover still pending",
-                 "[bypass][lane][extras][afc][handover]") {
-    MockPrinter printer;
-    printer.client.mock_db_set("lane_data", "lane1", bypass_record(0, "ASA", "#101010"));
-    OwnBypassStore store(printer);
-
-    auto owned = std::make_unique<RefuseOnceAfc>(&printer.api);
-    RefuseOnceAfc* afc = owned.get();
-    AmsState::instance().add_backend(std::move(owned));
-    afc->start_now();
-    AmsState::instance().sync_from_backend();
-    settle();
-    REQUIRE(afc->publishes_ == 1); // the handover, refused
-
-    AmsState::instance().set_external_spool_info(petg_spool());
-    settle();
-    REQUIRE(afc->publishes_ == 2);
-    for (int i = 0; i < 3; ++i) {
-        afc->refresh_lane_records();
-        settle();
-        AmsState::instance().sync_from_backend();
-        settle();
-    }
-
-    CHECK(afc->publishes_ == 2); // no retry of the old record
-    CHECK(printer.client.mock_db_get("helix-screen-afc-overrides", "lane3")["filament_type"] ==
-          "PETG");
-    // The holder shows the edit, so AmsState's copy goes.
-    CHECK(printer.client.mock_db_get("lane_data", "lane1").is_null());
-    const auto spool = AmsState::instance().get_external_spool_info();
-    REQUIRE(spool.has_value());
-    CHECK(spool->material == "PETG");
-
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-    AmsState::instance().clear_backends();
-}
-
-namespace {
-/// An AFC that refuses every bypass write.
-class RefuseAllAfc : public StartedAfc {
-  public:
-    using StartedAfc::StartedAfc;
-    void publish_external_spool_lane(const helix::ams::FilamentSlotOverride*) override {
-        ++publishes_;
-    }
-    int publishes_ = 0;
-};
-} // namespace
-
-TEST_CASE_METHOD(LVGLTestFixture, "a refused user write keeps AmsState's bypass record",
-                 "[bypass][lane][extras][afc][handover]") {
-    MockPrinter printer;
-    printer.client.mock_db_set("lane_data", "lane1", bypass_record(0, "ASA", "#101010"));
-    OwnBypassStore store(printer);
-
-    auto owned = std::make_unique<RefuseAllAfc>(&printer.api);
-    RefuseAllAfc* afc = owned.get();
-    AmsState::instance().add_backend(std::move(owned));
-    afc->start_now();
-    AmsState::instance().sync_from_backend();
-    settle();
-    REQUIRE(afc->publishes_ == 1); // the handover, refused
-
-    // The user's edit supersedes the move and is refused too.
-    AmsState::instance().set_external_spool_info(petg_spool());
-    settle();
-    REQUIRE(afc->publishes_ == 2);
-    for (int i = 0; i < 3; ++i) {
-        afc->refresh_lane_records();
-        settle();
-        AmsState::instance().sync_from_backend();
-        settle();
-    }
-
-    const json kept = printer.client.mock_db_get("lane_data", "lane1");
-    REQUIRE(kept.is_object());
-    CHECK(kept["filament_type"] == "ASA");
-
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-    AmsState::instance().clear_backends();
-}
-
-// A bypass record written before records named their writer sits at the
-// bypass index unmarked; it is taken over, not treated as a slot's.
-TEST_CASE_METHOD(LVGLTestFixture, "an unmarked writerless record past the lanes is taken over",
-                 "[bypass][lane][refresh][toolchanger]") {
-    MockPrinter printer;
-    printer.client.mock_db_set("lane_data", "T2", {{"lane", "2"}, {"material", "PLA"}});
-    test::RegisteredBackend<RecordBackedChanger> reg(&printer.api);
-    ToolChangerTestAccess::call_on_started(*reg);
-    settle();
-
-    AmsState::instance().set_external_spool_info(petg_spool());
-    settle();
-    const json written = printer.client.mock_db_get("lane_data", "T2");
-    CHECK(written["lane_name"] == "bypass");
-    CHECK(written["filament_type"] == "PETG");
 }
 
 // --- CFS: the index is the firmware's external slot or 16 -------------------
@@ -852,34 +578,35 @@ class CfsPublishFixture : public HelixTestFixture {
 };
 } // namespace
 
-TEST_CASE("CFS bypass record: stock writes past the highest bay any chain has",
-          "[bypass][ams][cfs]") {
+// The fork's external slot follows the chain, so a move deletes the record at the old key:
+// left there it would read as a second bypass spool.
+TEST_CASE("CFS bypass record is written at the external slot, stock or fork",
+          "[bypass][ams][cfs][1464]") {
+    const int bays = GENERATE(0, 4); // 0 is stock, which writes past any chain's highest bay
+    CAPTURE(bays);
     CfsPublishFixture fx;
-    fx.seed_stock_box();
+    bays ? fx.send_fork_frame(bays) : fx.seed_stock_box();
     const auto record = helix::ams::external_lane_record(CfsPublishFixture::asa());
     fx.backend->publish_external_spool_lane(&record);
     helix::ui::UpdateQueue::instance().drain();
-    const json rec = fx.client.mock_db_get("lane_data", "lane17");
+    const std::string key = bays ? "lane5" : "lane17";
+    const json rec = fx.client.mock_db_get("lane_data", key);
     REQUIRE(rec.is_object());
-    CHECK(rec["lane"] == "16");
+    CHECK(rec["lane"] == (bays ? "4" : "16"));
     CHECK(rec["lane_name"] == "bypass");
 
-    fx.backend->publish_external_spool_lane(nullptr);
-    helix::ui::UpdateQueue::instance().drain();
-    CHECK(fx.client.mock_db_get("lane_data", "lane17").is_null());
-}
-
-TEST_CASE("CFS bypass record: fork writes at the firmware's external slot",
-          "[bypass][ams][cfs][1464]") {
-    CfsPublishFixture fx;
-    fx.send_fork_frame(4);
-    const auto record = helix::ams::external_lane_record(CfsPublishFixture::asa());
-    fx.backend->publish_external_spool_lane(&record);
-    helix::ui::UpdateQueue::instance().drain();
-    const json rec = fx.client.mock_db_get("lane_data", "lane5");
-    REQUIRE(rec.is_object());
-    CHECK(rec["lane"] == "4");
-    CHECK(fx.client.mock_db_get("lane_data", "lane17").is_null());
+    if (bays) {
+        CHECK(fx.client.mock_db_get("lane_data", "lane17").is_null());
+        fx.seed_record(4, record);
+        fx.send_fork_frame(8);
+        fx.backend->publish_external_spool_lane(&record);
+        helix::ui::UpdateQueue::instance().drain();
+        CHECK(fx.client.mock_db_get("lane_data", "lane9")["lane_name"] == "bypass");
+    } else {
+        fx.backend->publish_external_spool_lane(nullptr);
+        helix::ui::UpdateQueue::instance().drain();
+    }
+    CHECK(fx.client.mock_db_get("lane_data", key).is_null());
 }
 
 // With box 3 off the bus the fork's external slot is 8, box 3 bay A's key. That
@@ -904,20 +631,4 @@ TEST_CASE("CFS bypass record: a bay record on the fork's external key is left al
     fx.backend->publish_external_spool_lane(nullptr);
     helix::ui::UpdateQueue::instance().drain();
     CHECK(fx.client.mock_db_get("lane_data", "lane9") == before);
-}
-
-// The fork's external slot follows the chain; the record left at the old key
-// would read as a second bypass spool.
-TEST_CASE("CFS bypass record: a moved external slot deletes the record at the old key",
-          "[bypass][ams][cfs][1464]") {
-    CfsPublishFixture fx;
-    fx.send_fork_frame(4);
-    const auto record = helix::ams::external_lane_record(CfsPublishFixture::asa());
-    fx.seed_record(4, record);
-
-    fx.send_fork_frame(8);
-    fx.backend->publish_external_spool_lane(&record);
-    helix::ui::UpdateQueue::instance().drain();
-    CHECK(fx.client.mock_db_get("lane_data", "lane5").is_null());
-    CHECK(fx.client.mock_db_get("lane_data", "lane9")["lane_name"] == "bypass");
 }

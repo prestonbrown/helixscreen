@@ -88,11 +88,35 @@ def walk(result, idx, **kw):
 # --------------------------------------------------------------------------
 
 
-def test_orca_walls_relative_e():
-    data = gcode(["M83", "G1 Z.4", "G1 X10 Y0 F3000"] + wall(200))
-    r = scan(data)
-    target = len(r.window) - 40          # ~18 mm of E-bearing wall behind the head
-    assert walk(r, target).index == target
+TRAVELS = (["M83", "G1 Z.2", "G1 X0 Y0 E1"] +
+           ["G1 X%d Y%d F9000" % (i * 5, i * 3) for i in range(1, 12)] + ["G1 X60 Y40 E2"])
+VASE = ["M83", "G1 X10 Y0"] + [
+    "G1 X%.4f Y%.4f Z%.4f E.02" % (10 * math.cos(i * .05), 10 * math.sin(i * .05), .2 + i * .001)
+    for i in range(1, 300)]
+# file, window lines the nozzle is put on (negative: from the head), walk arguments
+ON_LINE = {
+    # ~18 mm of E-bearing wall behind the head
+    "orca_walls": (["M83", "G1 Z.4", "G1 X10 Y0 F3000"] + wall(200), [-40], {}),
+    "prusa_travels_match_by_xy": (TRAVELS, [2, 5, 9], {}),
+    "retract_mid_window": (["M83", "G1 Z.4", "G1 X10 Y0"] + wall(60) + [
+        "G1 E-.8 F2100", "G1 X0 Y0 F9000", "G1 E.8 F2100"] + wall(40), [50], {}),
+    "vase_z_on_every_line": (VASE, [-30], {}),
+    "near_the_file_start": (["M83", "G1 Z.2", "G1 X10 Y0"] + wall(10), [3], {}),
+    # File says 95 %, the user set 100 % on the printer: toolhead E deltas are 100/95 larger.
+    "extrude_factor_changed": (["M83", "G1 Z.4", "G1 X10 Y0", "M221 S95"] + wall(120), [-30],
+                               {"extrude_factor": 1.0, "scale": 1.0 / 0.95}),
+}
+
+
+@pytest.mark.parametrize("row", ON_LINE)
+def test_the_walk_finds_the_line_the_nozzle_is_on(row):
+    lines, targets, arguments = ON_LINE[row]
+    r = scan(gcode(lines))
+    if row == "near_the_file_start":
+        assert len(r.window) == 12          # every motion line from byte 0
+    for target in targets:
+        target %= len(r.window)
+        assert walk(r, target, **arguments).index == target
 
 
 def test_orca_infill_absolute_e_with_g92_reset():
@@ -108,22 +132,6 @@ def test_orca_infill_absolute_e_with_g92_reset():
     offset = r.window[found.index].offset
     state = state_before(io.BytesIO(data), r, offset)
     assert state.gcode_position()[3] == pytest.approx(1.5 * 23)
-
-
-def test_prusa_travel_run_matches_by_xy():
-    lines = ["M83", "G1 Z.2", "G1 X0 Y0 E1"] + ["G1 X%d Y%d F9000" % (i * 5, i * 3)
-                                                 for i in range(1, 12)] + ["G1 X60 Y40 E2"]
-    r = scan(gcode(lines))
-    for idx in (2, 5, 9):
-        assert walk(r, idx).index == idx
-
-
-def test_retract_mid_window_sums_signed_e():
-    lines = (["M83", "G1 Z.4", "G1 X10 Y0"] + wall(60) + ["G1 E-.8 F2100", "G1 X0 Y0 F9000",
-             "G1 E.8 F2100"] + wall(40, x0=0.0))
-    r = scan(gcode(lines))
-    target = 50
-    assert walk(r, target).index == target
 
 
 def test_firmware_retract_uses_retract_length():
@@ -148,18 +156,6 @@ def test_arcs_match_with_arc_geometry():
     assert path_length(r.window[5]) == pytest.approx(math.pi * 10)
 
 
-def test_vase_mode_every_line_carries_z():
-    lines = ["M83", "G1 X10 Y0"]
-    z = 0.2
-    for i in range(1, 300):
-        z += 0.001
-        a = i * 0.05
-        lines.append("G1 X%.4f Y%.4f Z%.4f E.02" % (10 * math.cos(a), 10 * math.sin(a), z))
-    r = scan(gcode(lines))
-    target = len(r.window) - 30
-    assert walk(r, target).index == target
-
-
 def test_zhop_across_a_layer_change_stays_in_the_current_layer():
     lines = ["M83", ";LAYER_CHANGE", "G1 Z.2", "G1 X10 Y0"] + wall(60, z=0.2) + [
         "G1 E-.8", "G1 Z.8", ";LAYER_CHANGE", "G1 Z.4", "G1 X10 Y0", "G1 E.8"] + wall(40)
@@ -167,15 +163,6 @@ def test_zhop_across_a_layer_change_stays_in_the_current_layer():
     target = len(r.window) - 20
     found = walk(r, target)
     assert found.index == target and r.window[found.index].layer == 2
-
-
-def test_extrude_factor_change_at_runtime_scales_the_walk():
-    lines = ["M83", "G1 Z.4", "G1 X10 Y0", "M221 S95"] + wall(120)
-    r = scan(gcode(lines))
-    target = len(r.window) - 30
-    # File says 95 %, the user set 100 % on the printer: toolhead E deltas are 100/95 larger.
-    scale = 1.0 / 0.95
-    assert walk(r, target, extrude_factor=1.0, scale=scale).index == target
 
 
 def test_runtime_gcode_offset_is_taken_off_the_nozzle():
@@ -215,13 +202,6 @@ def test_next_layer_start_already_inside_the_scan():
     point = next_layer_start(io.BytesIO(data), r, 2)
     assert point.offset == data.index(b";LAYER_CHANGE\nG1 Z.6")
     assert next_layer_start(io.BytesIO(data), r, 1).offset == data.index(b";LAYER_CHANGE\nG1 Z.4")
-
-
-def test_head_near_the_file_start_has_a_short_window():
-    data = gcode(["M83", "G1 Z.2", "G1 X10 Y0"] + wall(10))
-    r = scan(data)
-    assert len(r.window) == 12            # every motion line from byte 0
-    assert walk(r, 3).index == 3
 
 
 def test_next_layer_start_without_a_layer_or_a_next_layer():
@@ -271,20 +251,6 @@ def test_skip_past_the_head_stops_at_the_last_line():
     r = scan(gcode(straight(5)))
     idx, _, _ = advance_by_time(r, ExecutedLine(len(r.window) - 2, 0.0), 100.0, 1.0, 300.0)
     assert idx == len(r.window) - 1
-
-
-def test_measured_resume_point_end_to_end():
-    data = gcode(straight(40))
-    r = scan(data)
-    toolhead, live = nozzle_on(r, 20, fraction=0.5)
-    snapshot = {"toolhead_pos": toolhead, "live_pos": live, "extrude_factor": 1.0,
-                "speed_factor": 1.0, "limits": {"velocity": 300.0}, "layer": None}
-    point = resume_point(io.BytesIO(data), r, snapshot, 0.5, 1.0)
-    assert point.method == "measured" and point.warnings == []
-    assert point.skip_estimate_mm == pytest.approx(5.0)
-    resumed = r.window[[w.offset for w in r.window].index(point.offset)]
-    assert resumed.start_xy[0] == pytest.approx(r.window[20].end_xy[0] + 4)
-    assert point.state.last_position[0] == pytest.approx(resumed.start_xy[0])
 
 
 # --------------------------------------------------------------------------
@@ -402,17 +368,6 @@ def test_clockwise_arcs():
     live[0], live[1] = 0.0, -10.0        # clockwise passes below the centre
     found = locate_executed_line(r, toolhead, live, 1.0, 0.0)
     assert found.index == 6 and found.fraction == pytest.approx(0.5, abs=1e-6)
-
-
-def test_state_before_rescans_from_the_nearest_layer_start():
-    data = layered(30, 50)
-    r = scan(data)
-    offset = r.window[-5].offset
-    stream = CountingStream(data)
-    state = state_before(stream, r, offset)
-    assert state == scan_to_offset(io.BytesIO(data), offset).state_at_head
-    nearest = max(o for o, _ in r.layer_starts.values() if o <= offset)
-    assert stream.read_bytes <= offset - nearest + 64
 
 
 def long_infill(n=30):

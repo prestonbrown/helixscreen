@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -129,6 +130,16 @@ bool contains_cjk(std::string_view text);
 /// once at startup by the layer that owns the fonts; it may run on any thread.
 using DisplayedFilenameHook = void (*)(std::string_view name);
 void set_displayed_filename_hook(DisplayedFilenameHook hook);
+
+/// Whether @p codepoint is a Hangul syllable or a compatibility jamo, the
+/// Korean characters the Hangul fonts draw. Conjoining jamo are not: nothing
+/// draws them, compose_hangul() turns them into syllables first.
+bool is_hangul(uint32_t codepoint);
+
+/// @p text (UTF-8) with each run of conjoining jamo (the decomposed form macOS
+/// writes file names in) composed into its Hangul syllable. Display only: the
+/// printer knows the file by its own bytes.
+std::string compose_hangul(std::string_view text);
 
 /// Report a filename about to be shown. strip_gcode_extension() and so
 /// get_display_filename() call it; a site that shows a raw name (a folder, a
@@ -342,6 +353,15 @@ namespace helix {
 [[nodiscard]] inline std::string gcode_dir_of(const std::string& gcode_path) {
     const auto slash = gcode::last_path_separator(gcode_path);
     return slash == std::string::npos ? std::string() : gcode_path.substr(0, slash);
+}
+
+/// An absolute path as one from the gcodes root: what follows its first "/gcodes/".
+/// First, not last, so a file in a folder that is itself named "gcodes" keeps that
+/// folder. Empty when nothing in the path names the root.
+[[nodiscard]] inline std::string path_from_gcodes_root(const std::string& absolute) {
+    constexpr std::string_view kMarker = "/gcodes/";
+    const auto pos = absolute.find(kMarker);
+    return pos == std::string::npos ? std::string() : absolute.substr(pos + kMarker.size());
 }
 
 } // namespace helix

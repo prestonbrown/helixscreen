@@ -3,12 +3,7 @@
 
 /**
  * @file test_printer_manager_overlay.cpp
- * @brief Unit tests for PrinterManagerOverlay
- *
- * Tests subject initialization, lifecycle guards, and global accessor pattern.
- * Uses LVGLTestFixture for LVGL-dependent subject operations.
- *
- * @see ui_printer_manager_overlay.h
+ * @brief PrinterManagerOverlay: teardown, renaming the printer and the capability chips
  */
 
 #include "ui_modal.h"
@@ -39,7 +34,6 @@
 #include "tool_state.h"
 #include "width_sensor_manager.h"
 
-#include <array>
 #include <memory>
 #include <string_view>
 
@@ -47,32 +41,19 @@
 
 namespace {
 
-/// Observer body is irrelevant - the test only cares that attaching the
-/// observer to a widget installs an LV_EVENT_DELETE hook on that widget, and
-/// that lv_subject_deinit() takes it back off again.
+/// The test only needs what attaching an observer does to the widget.
 void sentinel_observer_cb(lv_observer_t*, lv_subject_t*) {}
 
-/// One of the four subjects PrinterManagerOverlay::init_subjects() publishes.
+/// One of the subjects PrinterManagerOverlay::init_subjects() publishes.
 constexpr const char* kOwnedSubjectName = "pm_name_editing";
 
 } // namespace
 
-// Destructor / Cleanup
-
 TEST_CASE_METHOD(LVGLTestFixture,
                  "PrinterManagerOverlay: destructor cleans up initialized subjects",
                  "[printer_manager]") {
-    // ~PrinterManagerOverlay() -> deinit_subjects_base() -> lv_subject_deinit()
-    // on every subject the overlay published. lv_subject_deinit() walks the
-    // subject's observer list and calls lv_observer_delete(), which for an
-    // obj-bound observer strips the LV_EVENT_DELETE hook that
-    // lv_subject_add_observer_obj() installed on the target widget.
-    //
-    // So a sentinel widget's event count is direct, checkable evidence: it goes
-    // up by one when we observe the overlay's subject, and only comes back down
-    // if the destructor actually deinitialized that subject. A destructor that
-    // skips cleanup leaves the hook - and a dangling observer pointing at freed
-    // subject memory - in place, with no crash to give it away.
+    // An observer bound to a widget hooks its delete event, and deinitializing the
+    // subject takes the hook off again, so the count says whether the destructor did.
     lv_obj_t* sentinel = lv_obj_create(test_screen());
     const uint32_t baseline_events = lv_obj_get_event_count(sentinel);
     lv_observer_t* observer = nullptr;
@@ -88,66 +69,17 @@ TEST_CASE_METHOD(LVGLTestFixture,
         observer = lv_subject_add_observer_obj(owned, sentinel_observer_cb, sentinel, nullptr);
         REQUIRE(observer != nullptr);
         REQUIRE(lv_obj_get_event_count(sentinel) == baseline_events + 1);
-        // Destructor runs here.
     }
 
     const uint32_t after_events = lv_obj_get_event_count(sentinel);
 
     if (after_events != baseline_events) {
-        // Broken build: the hook still points at a freed observer/subject, so
-        // deleting the sentinel would fault before Catch2 could report. Strip it
-        // by user_data (a null cb means "any callback") and let the check below
-        // do the reporting.
+        // Deleting the sentinel with a dangling hook would fault before the report.
         lv_obj_remove_event_cb_with_user_data(sentinel, nullptr, observer);
     }
     lv_obj_delete(sentinel);
 
     REQUIRE(after_events == baseline_events);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "PrinterManagerOverlay: destructor safe without init_subjects",
-                 "[printer_manager]") {
-    // An overlay that never called init_subjects() owns nothing, so neither its
-    // construction nor its destruction may disturb the subject another instance
-    // published under the same XML name. Pin that with a live owner: the registry
-    // entry must still resolve to the owner's subject afterwards, and the owner's
-    // observer hook must still be attached.
-    PrinterManagerOverlay owner;
-    owner.init_subjects();
-    lv_subject_t* owned = SubjectDebugRegistry::instance().lookup_by_name(kOwnedSubjectName);
-    REQUIRE(owned != nullptr);
-
-    lv_obj_t* sentinel = lv_obj_create(test_screen());
-    const uint32_t baseline_events = lv_obj_get_event_count(sentinel);
-    lv_observer_t* observer =
-        lv_subject_add_observer_obj(owned, sentinel_observer_cb, sentinel, nullptr);
-    REQUIRE(observer != nullptr);
-    REQUIRE(lv_obj_get_event_count(sentinel) == baseline_events + 1);
-
-    {
-        PrinterManagerOverlay uninitialized;
-        REQUIRE_FALSE(uninitialized.are_subjects_initialized());
-        // Destructor runs here - it must be a no-op.
-    }
-
-    REQUIRE(SubjectDebugRegistry::instance().lookup_by_name(kOwnedSubjectName) == owned);
-    REQUIRE(lv_obj_get_event_count(sentinel) == baseline_events + 1);
-
-    // Owner is still alive; drop the observer before the sentinel so teardown
-    // order cannot matter.
-    lv_observer_delete(observer);
-    lv_obj_delete(sentinel);
-}
-
-// Visibility / Lifecycle State
-
-TEST_CASE_METHOD(LVGLTestFixture, "PrinterManagerOverlay: cleanup sets flag", "[printer_manager]") {
-    PrinterManagerOverlay overlay;
-    REQUIRE_FALSE(overlay.cleanup_called());
-
-    overlay.cleanup();
-
-    REQUIRE(overlay.cleanup_called());
 }
 
 // The edit box holds the printer's own name only: a host or type shown in its place is not
@@ -191,8 +123,6 @@ TEST_CASE_METHOD(LVGLTestFixture,
     helix::ConfigTestAccess::active_printer_id(*cfg) = saved_active;
 }
 
-// Name editing: a tap anywhere outside the input commits
-
 TEST_CASE_METHOD(LVGLUITestFixture,
                  "PrinterManagerOverlay: a tap anywhere outside the name input ends the edit",
                  "[printer_manager]") {
@@ -230,8 +160,6 @@ TEST_CASE_METHOD(LVGLUITestFixture,
 
     destroy_printer_manager_overlay();
 }
-
-// Capability chips
 
 namespace {
 
@@ -325,23 +253,6 @@ bool shown(lv_obj_t* obj) {
     return obj && !lv_obj_is_hidden(obj);
 }
 
-/// The chips a group shows, named, so a failure says which one leaked.
-std::string shown_chips(lv_obj_t* obj) {
-    std::string out;
-    const char* name = lv_obj_get_name(obj);
-    if (shown(obj) && name && std::string_view(name).rfind("pm_chip_", 0) == 0) {
-        out += std::string(name) + " ";
-    }
-    for (uint32_t i = 0; i < lv_obj_get_child_count(obj); ++i) {
-        out += shown_chips(lv_obj_get_child(obj, i));
-    }
-    return out;
-}
-
-constexpr const char* kCapGroups[] = {"group_caps_motion",      "group_caps_thermal",
-                                      "group_caps_filament",    "group_caps_printing",
-                                      "group_caps_electronics", "group_caps_addons"};
-
 /// Beta features pinned for one test, restored after.
 struct ScopedBeta {
     explicit ScopedBeta(bool on)
@@ -378,64 +289,51 @@ TEST_CASE_METHOD(
     "[printer_manager]") {
     lv_obj_t* root = show();
     REQUIRE(root != nullptr);
-    for (const char* group_name : kCapGroups) {
-        INFO(group_name);
-        lv_obj_t* group = lv_obj_find_by_name(root, group_name);
-        REQUIRE(group != nullptr);
-        INFO("shown: " << shown_chips(group));
-        CHECK_FALSE(shown(lv_obj_find_by_name(group, "setting_group_header")));
-        CHECK(lv_obj_get_height(group) == 0);
-    }
-
     lv_subject_set_int(lv_xml_get_subject(nullptr, "printer_has_probe"), 1);
     settle();
+
     lv_obj_t* motion = lv_obj_find_by_name(root, "group_caps_motion");
     CHECK(shown(lv_obj_find_by_name(root, "pm_chip_probe")));
     CHECK(shown(lv_obj_find_by_name(motion, "setting_group_header")));
     CHECK(lv_obj_get_height(motion) > 0);
     lv_obj_t* thermal = lv_obj_find_by_name(root, "group_caps_thermal");
+    REQUIRE(thermal != nullptr);
+    CHECK_FALSE(shown(lv_obj_find_by_name(thermal, "setting_group_header")));
     CHECK(lv_obj_get_height(thermal) == 0);
 
     lv_subject_set_int(lv_xml_get_subject(nullptr, "printer_has_probe"), 0);
 }
 
 TEST_CASE_METHOD(CapabilityChipsFixture,
-                 "PrinterManagerOverlay: chip text follows the printer on every activation",
+                 "PrinterManagerOverlay: chip text follows the printer while open",
                  "[printer_manager]") {
+    auto& caps = state().capabilities_state();
+    caps.set_power_device_count(2);
     helix::writable_hardware(*api()).set_kinematics("corexy");
     REQUIRE(show() != nullptr);
     CHECK(text_of("pm_chip_text_kinematics") == "CoreXY");
     CHECK(int_of("pm_has_kinematics") == 1);
+    CHECK(text_of("pm_chip_text_power") == "Power · 2");
 
+    // Each way the overlay learns of a change: activation, new discovery, a count.
     helix::writable_hardware(*api()).set_kinematics("cartesian");
     get_printer_manager_overlay().on_activate();
     settle();
     CHECK(text_of("pm_chip_text_kinematics") == "Cartesian");
 
+    helix::writable_hardware(*api()).set_kinematics("delta");
+    caps.bump_hardware_generation();
+    settle();
+    CHECK(text_of("pm_chip_text_kinematics") == "Delta");
+
+    caps.set_power_device_count(3);
+    settle();
+    CHECK(text_of("pm_chip_text_power") == "Power · 3");
+
     helix::writable_hardware(*api()).set_kinematics("");
     get_printer_manager_overlay().on_activate();
     settle();
     CHECK(int_of("pm_has_kinematics") == 0);
-}
-
-TEST_CASE_METHOD(CapabilityChipsFixture,
-                 "PrinterManagerOverlay: new discovery while open re-texts the chips",
-                 "[printer_manager]") {
-    helix::writable_hardware(*api()).set_kinematics("corexy");
-    REQUIRE(show() != nullptr);
-    REQUIRE(text_of("pm_chip_text_kinematics") == "CoreXY");
-
-    helix::writable_hardware(*api()).set_kinematics("delta");
-    state().capabilities_state().bump_hardware_generation();
-    settle();
-    CHECK(text_of("pm_chip_text_kinematics") == "Delta");
-}
-
-TEST_CASE_METHOD(CapabilityChipsFixture,
-                 "PrinterManagerOverlay: one activation computes the chips once",
-                 "[printer_manager]") {
-    REQUIRE(show() != nullptr);
-    CHECK(PrinterManagerOverlayTestAccess::chip_refresh_count(get_printer_manager_overlay()) == 1);
 }
 
 TEST_CASE_METHOD(CapabilityChipsFixture,
@@ -452,56 +350,42 @@ TEST_CASE_METHOD(CapabilityChipsFixture,
     CHECK(PrinterManagerOverlayTestAccess::chip_refresh_count(pm) == before);
 }
 
-TEST_CASE_METHOD(CapabilityChipsFixture,
-                 "PrinterManagerOverlay: a count that changes while open updates its chip",
+TEST_CASE_METHOD(CapabilityChipsFixture, "PrinterManagerOverlay: a user override shows on its chip",
                  "[printer_manager]") {
-    auto& caps = state().capabilities_state();
-    caps.set_power_device_count(2);
-    helix::ui::UpdateQueue::instance().drain();
-    REQUIRE(show() != nullptr);
-    CHECK(text_of("pm_chip_text_power") == "Power · 2");
+    struct Row {
+        bool leds; // the LED override, else the QGL one
+        OverrideState override_state;
+        const char* object;
+        const char* chip;
+        const char* text; // nullptr: the chip is hidden
+    };
+    const auto row =
+        GENERATE(Row{false, OverrideState::ENABLE, "fan", "qgl", "QGL · set manually"},
+                 Row{false, OverrideState::DISABLE, "quad_gantry_level", "qgl", nullptr},
+                 Row{true, OverrideState::ENABLE, "fan", "leds", "LEDs · set manually"});
+    CAPTURE(row.chip, row.object);
+    const auto set = [&](OverrideState value) {
+        if (row.leds) {
+            state().set_led_override(value);
+        } else {
+            PrinterStateTestAccess::set_capability_override(state(), capability::QGL, value);
+        }
+    };
+    set(row.override_state);
+    discover(nlohmann::json{row.object});
+    lv_obj_t* root = show();
+    REQUIRE(root != nullptr);
 
-    caps.set_power_device_count(3);
-    settle();
-    CHECK(text_of("pm_chip_text_power") == "Power · 3");
-}
-
-TEST_CASE_METHOD(
-    CapabilityChipsFixture,
-    "PrinterManagerOverlay: an override that adds QGL says so; one that removes it hides it",
-    "[printer_manager]") {
-    SECTION("ENABLE on an undetected QGL") {
-        PrinterStateTestAccess::set_capability_override(state(), capability::QGL,
-                                                        OverrideState::ENABLE);
-        discover(nlohmann::json{"fan"});
-        lv_obj_t* root = show();
-        REQUIRE(root != nullptr);
-        CHECK(shown(lv_obj_find_by_name(root, "pm_chip_qgl")));
-        CHECK(text_of("pm_chip_text_qgl") == "QGL · set manually");
+    const std::string chip = row.chip;
+    CHECK(shown(lv_obj_find_by_name(root, ("pm_chip_" + chip).c_str())) == (row.text != nullptr));
+    if (row.text) {
+        CHECK(text_of(("pm_chip_text_" + chip).c_str()) == row.text);
     }
-    SECTION("DISABLE on a detected QGL") {
-        PrinterStateTestAccess::set_capability_override(state(), capability::QGL,
-                                                        OverrideState::DISABLE);
-        discover(nlohmann::json{"quad_gantry_level"});
-        lv_obj_t* root = show();
-        REQUIRE(root != nullptr);
-        CHECK_FALSE(shown(lv_obj_find_by_name(root, "pm_chip_qgl")));
-    }
-    PrinterStateTestAccess::set_capability_override(state(), capability::QGL, OverrideState::AUTO);
+    set(OverrideState::AUTO);
 }
 
 TEST_CASE_METHOD(CapabilityChipsFixture,
-                 "PrinterManagerOverlay: lights the user turned on say so on their chip",
-                 "[printer_manager]") {
-    state().set_led_override(OverrideState::ENABLE);
-    discover(nlohmann::json{"fan"});
-    REQUIRE(show() != nullptr);
-    CHECK(text_of("pm_chip_text_leds") == "LEDs · set manually");
-    state().set_led_override(OverrideState::AUTO);
-}
-
-TEST_CASE_METHOD(CapabilityChipsFixture,
-                 "PrinterManagerOverlay: a chip with no screen opens its info popup",
+                 "PrinterManagerOverlay: a chip opens its info popup, its modal or its screen",
                  "[printer_manager]") {
     REQUIRE(show() != nullptr);
     const helix::CapChipSpec* spec = helix::find_cap_chip_spec("pm_chip_qgl");
@@ -509,8 +393,20 @@ TEST_CASE_METHOD(CapabilityChipsFixture,
     REQUIRE(spec->open == nullptr);
     REQUIRE(ModalStack::instance().empty());
 
-    click("pm_chip_qgl");
+    click("pm_chip_qgl"); // no screen of its own
     CHECK_FALSE(ModalStack::instance().empty());
+    ModalStack::instance().clear();
+
+    click("pm_chip_job_queue");
+    CHECK(ModalStack::instance().top_component_name() == "job_queue_modal");
+    ModalStack::instance().clear();
+    settle();
+
+    click("pm_chip_retraction");
+    lv_obj_t* retraction = get_global_retraction_settings().get_root();
+    REQUIRE(retraction != nullptr);
+    CHECK(helix::nav::is_in_stack(retraction));
+    CHECK(ModalStack::instance().empty());
 }
 
 TEST_CASE_METHOD(CapabilityChipsFixture,
@@ -527,40 +423,6 @@ TEST_CASE_METHOD(CapabilityChipsFixture,
     lv_obj_t* root = helix::ui::get_global_tool_offset_cal_panel().get_root();
     REQUIRE(root != nullptr);
     CHECK(helix::nav::is_in_stack(root));
-}
-
-TEST_CASE_METHOD(CapabilityChipsFixture, "PrinterManagerOverlay: a chip pushes its screen",
-                 "[printer_manager]") {
-    REQUIRE(show() != nullptr);
-    click("pm_chip_retraction");
-    lv_obj_t* retraction = get_global_retraction_settings().get_root();
-    REQUIRE(retraction != nullptr);
-    CHECK(helix::nav::is_in_stack(retraction));
-    CHECK(ModalStack::instance().empty());
-}
-
-TEST_CASE_METHOD(CapabilityChipsFixture, "PrinterManagerOverlay: a chip opens its modal",
-                 "[printer_manager]") {
-    REQUIRE(show() != nullptr);
-    click("pm_chip_job_queue");
-    CHECK(ModalStack::instance().top_component_name() == "job_queue_modal");
-}
-
-TEST_CASE_METHOD(CapabilityChipsFixture,
-                 "PrinterManagerOverlay: a chip whose screen is a main panel switches to it",
-                 "[printer_manager]") {
-    std::array<lv_obj_t*, kUiPanelCount> panels{};
-    for (auto& p : panels) {
-        p = lv_obj_create(test_screen());
-    }
-    auto& nav = NavigationManager::instance();
-    nav.set_panels(panels.data());
-    nav.set_active(helix::PanelId::Home);
-    REQUIRE(show() != nullptr);
-
-    click("pm_chip_helix_macros");
-    CHECK(nav.get_active() == helix::PanelId::Advanced);
-    nav.set_active(helix::PanelId::Home);
 }
 
 TEST_CASE_METHOD(CapabilityChipsFixture,

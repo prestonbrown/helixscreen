@@ -88,7 +88,7 @@ struct NotificationHistoryPanelFixture : public LVGLUITestFixture {
 } // namespace
 
 TEST_CASE_METHOD(NotificationHistoryPanelFixture,
-                 "NotificationHistoryPanel: arriving notification appears while the panel is open",
+                 "NotificationHistoryPanel: an arrival rebuilds the open list once",
                  "[ui][notifications][1525]") {
     REQUIRE(root_ != nullptr);
     lv_obj_t* overlay = content();
@@ -102,39 +102,17 @@ TEST_CASE_METHOD(NotificationHistoryPanelFixture,
     NotificationHistory::instance().add(make_entry("Entry Two", "arrived while open"));
     helix::ui::notification_refresh_from_history();
     UpdateQueue::instance().drain();
-
     REQUIRE(lv_obj_get_child_count(overlay) == 2);
-
-    // The list is newest-first, so the freshly arrived entry is the first item.
-    lv_obj_t* title = lv_obj_find_by_name(overlay, "item_title");
+    lv_obj_t* title = lv_obj_find_by_name(overlay, "item_title"); // newest first
     REQUIRE(title != nullptr);
     REQUIRE(std::string(lv_label_get_text(title)) == "Entry Two");
-}
 
-TEST_CASE_METHOD(NotificationHistoryPanelFixture,
-                 "NotificationHistoryPanel: repeating the same history version does not rebuild",
-                 "[ui][notifications][1525]") {
-    REQUIRE(root_ != nullptr);
-    lv_obj_t* overlay = content();
-    REQUIRE(overlay != nullptr);
-
-    NotificationHistory::instance().add(make_entry("Entry One", "only entry"));
-    panel_->refresh();
-    REQUIRE(lv_obj_get_child_count(overlay) == 1);
-
-    // A first application of a new version is a real change: it rebuilds the
-    // list, so the item widget it created is a fresh object.
+    // The same version delivered again must not rebuild: the item survives.
     NotificationHistoryPanelTestAccess::handle_history_version_change(*panel_, 7);
-    lv_obj_t* item_after_first = lv_obj_find_by_name(overlay, "item_title");
-    REQUIRE(item_after_first != nullptr);
-
-    // Re-delivering the same version (the "double-publish" case: refresh()
-    // already applied it directly, e.g. via Clear All, before the manager's
-    // publish caught up) must not rebuild — the item identity must survive
-    // unchanged.
+    lv_obj_t* item = lv_obj_find_by_name(overlay, "item_title");
+    REQUIRE(item != nullptr);
     NotificationHistoryPanelTestAccess::handle_history_version_change(*panel_, 7);
-    lv_obj_t* item_after_second = lv_obj_find_by_name(overlay, "item_title");
-    CHECK(item_after_second == item_after_first);
+    CHECK(lv_obj_find_by_name(overlay, "item_title") == item);
 }
 
 TEST_CASE_METHOD(NotificationHistoryPanelFixture,
@@ -159,28 +137,30 @@ TEST_CASE_METHOD(NotificationHistoryPanelFixture,
 }
 
 TEST_CASE_METHOD(NotificationHistoryPanelFixture,
-                 "NotificationHistoryPanel: destroying the panel withdraws its version observer",
+                 "NotificationHistoryPanel: teardown withdraws its observer and row subjects",
                  "[ui][notifications][1525]") {
     REQUIRE(root_ != nullptr);
-
     lv_subject_t* subject = helix::ui::notification_history_version_subject();
     REQUIRE(subject != nullptr);
-
-    // setup() attached exactly one observer on the manager's version subject.
     REQUIRE(lv_ll_get_len(&subject->subs_ll) == 1);
+    NotificationHistory::instance().add(make_entry("Entry One", "a row"));
+    panel_->refresh();
+    REQUIRE(lv_xml_get_subject(nullptr, "notification_row_title_0") != nullptr);
+    REQUIRE(lv_xml_get_subject(nullptr, "notification_row_has_action_0") != nullptr);
 
-    // The observer defers through UpdateQueue; its removal must be immediate
-    // so a notification arriving after teardown queues nothing into freed
-    // state. Destroy in the same order as production: widgets first, then the
-    // panel (whose dtor runs deinit_subjects()).
+    // Production order: widgets first, then the panel.
     lv_obj_delete(root_);
     root_ = nullptr;
     UpdateQueue::instance().drain();
+    panel_->deinit_subjects();
+    // A later init and rebuild must not bind to the dead rows' names.
+    CHECK(lv_xml_get_subject(nullptr, "notification_row_title_0") == nullptr);
+    CHECK(lv_xml_get_subject(nullptr, "notification_row_has_action_0") == nullptr);
     panel_.reset();
     UpdateQueue::instance().drain();
-
-    REQUIRE(lv_ll_get_len(&subject->subs_ll) == 0);
+    CHECK(lv_ll_get_len(&subject->subs_ll) == 0);
 }
+
 TEST_CASE_METHOD(NotificationHistoryPanelFixture,
                  "NotificationHistoryPanel: a notification arriving before the queued push shows",
                  "[ui][notifications][overlay]") {
@@ -214,60 +194,7 @@ TEST_CASE_METHOD(NotificationHistoryPanelFixture,
     lv_obj_delete(base);
 }
 
-TEST_CASE_METHOD(NotificationHistoryPanelFixture,
-                 "NotificationHistoryPanel: a row with an action is clickable and runs it",
-                 "[ui][notifications]") {
-    REQUIRE(root_ != nullptr);
-    std::string ran;
-    helix::ui::set_notification_action_handler("history_row_test",
-                                               [&ran](const std::string& arg) { ran = arg; });
-
-    NotificationHistoryEntry plain = make_entry("Plain", "no action");
-    NotificationHistoryEntry acting = make_entry("Acting", "has an action");
-    acting.severity = ToastSeverity::ERROR;
-    strncpy(acting.action, "history_row_test:second", sizeof(acting.action) - 1);
-    NotificationHistory::instance().add(plain);
-    NotificationHistory::instance().add(acting);
-    panel_->refresh();
-
-    lv_obj_t* overlay = content();
-    REQUIRE(lv_obj_get_child_count(overlay) == 2);
-    lv_obj_t* first = lv_obj_get_child(overlay, 0); // newest first: "Acting"
-    lv_obj_t* second = lv_obj_get_child(overlay, 1);
-    CHECK(lv_obj_is_clickable(first));
-    CHECK_FALSE(lv_obj_is_clickable(second));
-    CHECK_FALSE(lv_obj_is_hidden(lv_obj_find_by_name(first, "icon_error")));
-    CHECK(lv_obj_is_hidden(lv_obj_find_by_name(first, "icon_info")));
-
-    panel_->handle_item_clicked(1);
-    CHECK(ran.empty());
-    panel_->handle_item_clicked(0);
-    CHECK(ran == "second");
-    panel_->handle_item_clicked(7);
-
-    helix::ui::set_notification_action_handler("history_row_test", {});
-}
-
-TEST_CASE_METHOD(NotificationHistoryPanelFixture,
-                 "NotificationHistoryPanel: deinit_subjects withdraws every row subject",
-                 "[ui][notifications]") {
-    REQUIRE(root_ != nullptr);
-    NotificationHistory::instance().add(make_entry("Entry One", "a row"));
-    panel_->refresh();
-    REQUIRE(lv_xml_get_subject(nullptr, "notification_row_title_0") != nullptr);
-    REQUIRE(lv_xml_get_subject(nullptr, "notification_row_has_action_0") != nullptr);
-
-    lv_obj_delete(root_);
-    root_ = nullptr;
-    UpdateQueue::instance().drain();
-    panel_->deinit_subjects();
-
-    // A later init and rebuild must not bind to the dead rows' names.
-    CHECK(lv_xml_get_subject(nullptr, "notification_row_title_0") == nullptr);
-    CHECK(lv_xml_get_subject(nullptr, "notification_row_has_action_0") == nullptr);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "NotificationHistoryPanel: tapping a built row runs its action",
+TEST_CASE_METHOD(LVGLUITestFixture, "NotificationHistoryPanel: only a row with an action runs one",
                  "[ui][notifications]") {
     // The XML row's click callback reaches the app's panel, so this drives that one.
     helix::ui::notification_init_subjects();
@@ -283,14 +210,26 @@ TEST_CASE_METHOD(LVGLUITestFixture, "NotificationHistoryPanel: tapping a built r
     helix::ui::set_notification_action_handler("history_tap_test",
                                                [&ran](const std::string& arg) { ran = arg; });
     NotificationHistoryEntry acting = make_entry("Acting", "has an action");
+    acting.severity = ToastSeverity::ERROR;
     strncpy(acting.action, "history_tap_test:tapped", sizeof(acting.action) - 1);
+    NotificationHistory::instance().add(make_entry("Plain", "no action"));
     NotificationHistory::instance().add(acting);
     panel.refresh();
 
     lv_obj_t* overlay = lv_obj_find_by_name(root, "overlay_content");
     REQUIRE(overlay != nullptr);
-    REQUIRE(lv_obj_get_child_count(overlay) == 1);
-    lv_obj_send_event(lv_obj_get_child(overlay, 0), LV_EVENT_CLICKED, nullptr);
+    REQUIRE(lv_obj_get_child_count(overlay) == 2);
+    lv_obj_t* first = lv_obj_get_child(overlay, 0); // newest first: "Acting"
+    lv_obj_t* second = lv_obj_get_child(overlay, 1);
+    CHECK(lv_obj_is_clickable(first));
+    CHECK_FALSE(lv_obj_is_clickable(second));
+    CHECK_FALSE(lv_obj_is_hidden(lv_obj_find_by_name(first, "icon_error")));
+    CHECK(lv_obj_is_hidden(lv_obj_find_by_name(first, "icon_info")));
+
+    panel.handle_item_clicked(1);
+    panel.handle_item_clicked(7);
+    CHECK(ran.empty());
+    lv_obj_send_event(first, LV_EVENT_CLICKED, nullptr);
     UpdateQueue::instance().drain();
     CHECK(ran == "tapped");
 

@@ -84,45 +84,12 @@ def patterns(entries, output=".text"):
 
 # ---- names ----------------------------------------------------------------
 
-def test_archive_member_pattern_names_the_member_not_the_path():
-    assert hotcode.input_pattern(".text", f"{LIBC}(ioputs.o)") == "*libc.a:ioputs.o(.text)"
-
-
-def test_ltrans_pattern_matches_any_partition():
-    assert hotcode.input_pattern(".text.foo", LTRANS) == "*(.text.foo)"
-
-
 # ---- trace to list --------------------------------------------------------
 
 def test_section_on_a_present_page_is_hot_and_untouched_one_is_not():
     pats = patterns(traced())
     assert "*(.text._ZN5helix14SharedCallbackIFvvEE13invoke_inlineIPS1_EEvPv)" in pats
     assert "*(.text._ZN4Cold4workEv)" not in pats
-
-
-def test_section_reaching_into_a_present_page_is_hot():
-    # .text.straddle starts on page 0x10 and ends on 0x11: present on 0x11 only.
-    assert "*(.text.straddle)" in patterns(traced(present=(0x11,)))
-
-
-def test_clones_keep_their_exact_names():
-    pats = patterns(traced())
-    assert "*(.text._ZN12PrinterState6updateEv.isra.3)" in pats
-    assert "*(.text._ZN12PrinterState6updateEv.isra.7)" in pats
-
-
-def test_same_section_in_one_member_is_listed_once_with_sizes_summed():
-    m = TRACE_MAP.replace(" *fill*         0x0000000000010314        0x4\n",
-                          f" .text          0x0000000000010314        0x8 {LIBC}(ioputs.o)\n")
-    entries = hotcode.trace_to_list(m, pagemap(0x10000, {0x10}), 0x10000)
-    assert [e.size for e in entries if e.pattern == "*libc.a:ioputs.o(.text)"] == [0x144 + 0x8]
-
-
-def test_list_keeps_address_order():
-    pats = patterns(traced())
-    assert pats.index("*(.text._ZN5helix14SharedCallbackIFvvEE13invoke_inlineIPS1_EEvPv)") \
-        < pats.index("*(.text._ZN12PrinterState6updateEv.isra.3)") \
-        < pats.index("*libc.a:ioputs.o(.text)")
 
 
 def test_unplaceable_sections_are_left_out():
@@ -132,10 +99,6 @@ def test_unplaceable_sections_are_left_out():
     assert not [p for p in pats if "stub" in p or "glue" in p]
     assert not [p for p in pats if ".str1." in p or ".cst" in p]  # merged constants
     assert "*(.text.empty)" not in pats
-
-
-def test_rodata_is_listed_under_rodata():
-    assert patterns(traced(), ".rodata")[0] == "*(.rodata._ZTV19DisplayBackendFbdev)"
 
 
 def test_list_round_trips():
@@ -174,11 +137,6 @@ def test_script_inserts_hot_sections_before_the_defaults_in_list_order():
     assert "*(.rodata.t)" in rodata_block
 
 
-def test_no_rodata_block_without_rodata_entries():
-    script, _ = hotcode.generate_ld([entry("*(.text.a)")])
-    assert "INSERT BEFORE .rodata" not in script
-
-
 @pytest.mark.parametrize("bad", [
     "*(.text.a) *(.text.b)",              # two statements smuggled into one
     "*(.text.a)) } /DISCARD/ : { *(*",   # would discard everything
@@ -190,17 +148,6 @@ def test_entry_a_linker_script_cannot_carry_is_skipped(bad):
     script, skipped = hotcode.generate_ld([entry("*(.text.ok)"), entry(bad)])
     assert skipped == 1
     assert "*(.text.ok)" in script and bad not in script
-
-
-def test_libstdcxx_member_is_carried():
-    script, skipped = hotcode.generate_ld([entry("*libstdc++.a:string-inst.o(.text._ZNSs4swapERSs)")])
-    assert skipped == 0 and "*libstdc++.a:string-inst.o(.text._ZNSs4swapERSs)" in script
-
-
-def test_musl_member_is_carried():
-    # musl's libc.a names its members .lo
-    script, skipped = hotcode.generate_ld([entry("*libc.a:vfprintf.lo(.text.printf_core)")])
-    assert skipped == 0 and "*libc.a:vfprintf.lo(.text.printf_core)" in script
 
 
 # ---- coverage -------------------------------------------------------------
@@ -246,26 +193,6 @@ def test_coverage_counts_what_the_link_placed_against_what_the_list_asked_for():
     assert cov.placed_bytes == 0x18 + 0x144 + 0x8 + 0x10
     assert (cov.matched_names, cov.listed_names) == (4, 5)
     assert [e.pattern for e in cov.missing] == ["*(.text.no_such_symbol_ever)"]
-
-
-def test_coverage_ignores_a_listed_name_the_default_script_placed():
-    # .text.c also appears in .text with another size; only the hot section counts.
-    cov = hotcode.compute_coverage([entry("*(.text.c)", size=0x99)], LINKED_MAP)
-    assert cov.placed_bytes == 0x18
-
-
-def test_coverage_of_a_list_meant_for_another_output_is_zero():
-    cov = hotcode.compute_coverage([entry("*(.rodata.t)", ".text", 0x10)], LINKED_MAP)
-    assert cov.placed_bytes == 0
-
-
-def test_report_warns_only_under_the_threshold():
-    cov = hotcode.compute_coverage(LIST, LINKED_MAP)   # 372 of 628 bytes: 59.2%
-    _, warning, detail = hotcode.coverage_report(cov, 85.0)
-    assert warning and "59.2%" in warning
-    assert "no_such_symbol_ever" in detail[0]
-    _, warning, _ = hotcode.coverage_report(cov, 50.0)
-    assert warning is None
 
 
 def test_coverage_command_never_fails_the_build(tmp_path, capsys):

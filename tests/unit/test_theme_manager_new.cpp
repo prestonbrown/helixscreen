@@ -1,260 +1,159 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_theme_manager_new.cpp
- * @brief Unit tests for the new ThemeManager table-driven style system
- *
- * Tests the foundational data structures for the ThemeManager refactor:
- * - StyleRole enum: semantic roles for all styles
- * - ThemePalette struct: holds all semantic colors
- * - StyleEntry struct: binds a role to a configure function
- */
-
+#include "../lvgl_test_fixture.h"
 #include "../lvgl_ui_test_fixture.h"
 #include "../ui_test_utils.h"
-#include "active_theme.h"
+#include "core/update_queue.h"
 #include "theme_loader.h"
 #include "theme_manager.h"
 
-#include <algorithm>
-#include <cmath>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <map>
 #include <sstream>
+#include <string>
+#include <sys/stat.h>
+#include <unistd.h>
 
 #include "../catch_amalgamated.hpp"
+#include "hv/json.hpp"
 
-// Task 1.1: StyleRole Enum Tests
+using namespace helix;
 
-TEST_CASE("StyleRole enum has expected values", "[theme-manager][style-role]") {
-    REQUIRE(static_cast<int>(StyleRole::Card) >= 0);
-    REQUIRE(static_cast<int>(StyleRole::Dialog) >= 0);
-    REQUIRE(static_cast<int>(StyleRole::TextPrimary) >= 0);
-    REQUIRE(static_cast<int>(StyleRole::ButtonPrimary) >= 0);
-    REQUIRE(static_cast<int>(StyleRole::IconPrimary) >= 0);
-    REQUIRE(static_cast<int>(StyleRole::COUNT) > 30);
-}
+namespace {
 
-TEST_CASE("StyleRole::COUNT equals total style count", "[theme-manager][style-role]") {
-    constexpr size_t count = static_cast<size_t>(StyleRole::COUNT);
-    REQUIRE(count >= 35);
-    REQUIRE(count <= 60);
-}
-
-// Task 1.2: ThemePalette Struct Tests
-
-TEST_CASE("Palette holds semantic colors", "[theme-manager][palette]") {
-    ThemePalette p{};
-    REQUIRE(sizeof(p.screen_bg) == sizeof(lv_color_t));
-    REQUIRE(sizeof(p.primary) == sizeof(lv_color_t));
-    REQUIRE(p.border_radius >= 0);
-}
-
-// Task 1.3: StyleEntry and Configure Function Type Tests
-
-TEST_CASE("StyleEntry holds role and configure function", "[theme-manager][style-entry]") {
-    auto configure_red = [](lv_style_t* s, const ThemePalette& p) {
-        lv_style_set_bg_color(s, lv_color_hex(0xFF0000));
-    };
-    StyleEntry entry{StyleRole::Card, {}, configure_red};
-    REQUIRE(entry.role == StyleRole::Card);
-    REQUIRE(entry.configure != nullptr);
-}
-
-// Task 2.1: ThemeManager Singleton Tests
-
-#include "../lvgl_test_fixture.h"
-
-TEST_CASE_METHOD(LVGLTestFixture, "ThemeManager::get_style returns valid style for each role",
-                 "[theme-manager][get-style]") {
-    auto& tm = ThemeManager::instance();
-
-    // Card style should exist (may be null before init, but pointer should be valid after)
-    lv_style_t* card = tm.get_style(StyleRole::Card);
-    lv_style_t* btn = tm.get_style(StyleRole::ButtonPrimary);
-
-    // Different roles return different pointers
-    REQUIRE(card != btn);
-}
-
-// Phase 3: Style Configure Function Tests
-
-TEST_CASE_METHOD(LVGLTestFixture, "Card style has correct properties after init",
-                 "[theme-manager][card-style]") {
-    auto& tm = ThemeManager::instance();
-    tm.init();
-
-    lv_style_t* card = tm.get_style(StyleRole::Card);
-    REQUIRE(card != nullptr);
-
-    // Card should have background color set
-    lv_style_value_t bg;
-    auto res = lv_style_get_prop(card, LV_STYLE_BG_COLOR, &bg);
-    REQUIRE(res == LV_STYLE_RES_FOUND);
-
-    // Card should have border
-    lv_style_value_t border_width;
-    res = lv_style_get_prop(card, LV_STYLE_BORDER_WIDTH, &border_width);
-    REQUIRE(res == LV_STYLE_RES_FOUND);
-    REQUIRE(border_width.num > 0);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "Text styles have text color set",
-                 "[theme-manager][text-style]") {
-    auto& tm = ThemeManager::instance();
-    tm.init();
-
-    lv_style_t* primary = tm.get_style(StyleRole::TextPrimary);
-    lv_style_t* muted = tm.get_style(StyleRole::TextMuted);
-
-    lv_style_value_t c1, c2;
-    REQUIRE(lv_style_get_prop(primary, LV_STYLE_TEXT_COLOR, &c1) == LV_STYLE_RES_FOUND);
-    REQUIRE(lv_style_get_prop(muted, LV_STYLE_TEXT_COLOR, &c2) == LV_STYLE_RES_FOUND);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "Icon styles have text color set",
-                 "[theme-manager][icon-style]") {
-    auto& tm = ThemeManager::instance();
-    tm.init();
-
-    lv_style_t* icon_primary = tm.get_style(StyleRole::IconPrimary);
-    lv_style_t* icon_danger = tm.get_style(StyleRole::IconDanger);
-
-    lv_style_value_t c1, c2;
-    REQUIRE(lv_style_get_prop(icon_primary, LV_STYLE_TEXT_COLOR, &c1) == LV_STYLE_RES_FOUND);
-    REQUIRE(lv_style_get_prop(icon_danger, LV_STYLE_TEXT_COLOR, &c2) == LV_STYLE_RES_FOUND);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "Button styles have background set",
-                 "[theme-manager][button-style]") {
-    auto& tm = ThemeManager::instance();
-    tm.init();
-
-    lv_style_t* btn = tm.get_style(StyleRole::Button);
-    lv_style_t* btn_primary = tm.get_style(StyleRole::ButtonPrimary);
-
-    lv_style_value_t c1, c2;
-    REQUIRE(lv_style_get_prop(btn, LV_STYLE_BG_COLOR, &c1) == LV_STYLE_RES_FOUND);
-    REQUIRE(lv_style_get_prop(btn_primary, LV_STYLE_BG_COLOR, &c2) == LV_STYLE_RES_FOUND);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "Severity styles have border color set",
-                 "[theme-manager][severity-style]") {
-    auto& tm = ThemeManager::instance();
-    tm.init();
-
-    lv_style_t* info = tm.get_style(StyleRole::SeverityInfo);
-    lv_style_t* danger = tm.get_style(StyleRole::SeverityDanger);
-
-    lv_style_value_t c1, c2;
-    REQUIRE(lv_style_get_prop(info, LV_STYLE_BORDER_COLOR, &c1) == LV_STYLE_RES_FOUND);
-    REQUIRE(lv_style_get_prop(danger, LV_STYLE_BORDER_COLOR, &c2) == LV_STYLE_RES_FOUND);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "Spinner style has arc color set",
-                 "[theme-manager][spinner-style]") {
-    auto& tm = ThemeManager::instance();
-    tm.init();
-
-    lv_style_t* spinner = tm.get_style(StyleRole::Spinner);
-    REQUIRE(spinner != nullptr);
-
-    lv_style_value_t arc_color;
-    REQUIRE(lv_style_get_prop(spinner, LV_STYLE_ARC_COLOR, &arc_color) == LV_STYLE_RES_FOUND);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "ObjBase style has transparent background",
-                 "[theme-manager][obj-base-style]") {
-    auto& tm = ThemeManager::instance();
-    tm.init();
-
-    lv_style_t* obj_base = tm.get_style(StyleRole::ObjBase);
-    REQUIRE(obj_base != nullptr);
-
-    lv_style_value_t bg_opa;
-    REQUIRE(lv_style_get_prop(obj_base, LV_STYLE_BG_OPA, &bg_opa) == LV_STYLE_RES_FOUND);
-    REQUIRE(bg_opa.num == LV_OPA_0);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "InputBg style is an unfilled field with a text_subtle outline",
-                 "[theme-manager][input-style]") {
-    auto& tm = ThemeManager::instance();
-    tm.init();
-
-    lv_style_t* input = tm.get_style(StyleRole::InputBg);
-    REQUIRE(input != nullptr);
-
-    lv_style_value_t v;
-    REQUIRE(lv_style_get_prop(input, LV_STYLE_BG_OPA, &v) == LV_STYLE_RES_FOUND);
-    CHECK(v.num == LV_OPA_0);
-
-    const auto& pal = tm.current_palette();
-    REQUIRE(lv_style_get_prop(input, LV_STYLE_BORDER_COLOR, &v) == LV_STYLE_RES_FOUND);
-    CHECK(lv_color_eq(v.color,
-                      helix::field_outline_color(pal.text_subtle, pal.screen_bg, pal.overlay_bg,
-                                                 pal.card_bg, pal.elevated_bg)));
-
-    REQUIRE(lv_style_get_prop(input, LV_STYLE_BORDER_WIDTH, &v) == LV_STYLE_RES_FOUND);
-    CHECK(v.num > 0);
-}
-
-TEST_CASE("field_outline_color keeps text_subtle when it already clears every surface",
-          "[theme-manager][input-style]") {
-    lv_color_t subtle = lv_color_hex(0x9A9AA4);
-    lv_color_t bg = lv_color_hex(0x101012);
-    REQUIRE(helix::contrast_ratio(subtle, bg) >= helix::kFieldOutlineContrastThreshold);
-    CHECK(lv_color_eq(helix::field_outline_color(subtle, bg, bg, bg, bg), subtle));
-}
-
-TEST_CASE("field_outline_color clears 3:1 on every surface of every shipped theme",
-          "[theme-manager][input-style]") {
-    // __FILE__ is relative to the repo root in some builds and absolute in others.
-    const std::string src = __FILE__;
-    const size_t pos = src.rfind("tests/unit/");
-    const std::string root = (pos == 0 || pos == std::string::npos) ? "." : src.substr(0, pos - 1);
-    int palettes_checked = 0;
-    for (const auto& entry :
-         std::filesystem::directory_iterator(root + "/assets/config/themes/defaults")) {
-        if (entry.path().extension() != ".json")
-            continue;
-        helix::ThemeData theme = helix::load_theme_from_file(entry.path().string());
-        for (bool dark : {true, false}) {
-            if (dark ? !theme.supports_dark() : !theme.supports_light())
-                continue;
-            const helix::ModePalette& mp = dark ? theme.dark : theme.light;
-            auto c = [](const std::string& hex) {
-                return theme_manager_parse_hex_color(hex.c_str());
-            };
-            lv_color_t outline =
-                helix::field_outline_color(c(mp.text_subtle), c(mp.screen_bg), c(mp.overlay_bg),
-                                           c(mp.card_bg), c(mp.elevated_bg));
-            for (const std::string* surface :
-                 {&mp.screen_bg, &mp.overlay_bg, &mp.card_bg, &mp.elevated_bg}) {
-                INFO(entry.path().filename().string()
-                     << (dark ? " dark" : " light") << " on " << *surface);
-                CHECK(helix::contrast_ratio(outline, c(*surface)) >=
-                      helix::kFieldOutlineContrastThreshold - 0.01);
-            }
-            ++palettes_checked;
+/// A bufferless display of the given size, deleted with the scope.
+class ScopedDisplay {
+  public:
+    ScopedDisplay(int32_t w, int32_t h) : display_(lv_display_create(w, h)) {}
+    ~ScopedDisplay() {
+        if (display_) {
+            lv_display_delete(display_);
         }
     }
-    REQUIRE(palettes_checked > 10);
+    ScopedDisplay(const ScopedDisplay&) = delete;
+    ScopedDisplay& operator=(const ScopedDisplay&) = delete;
+
+    lv_display_t* get() const {
+        return display_;
+    }
+
+  private:
+    lv_display_t* display_;
+};
+
+const lv_font_t* font_of(lv_obj_t* obj) {
+    return lv_obj_get_style_text_font(obj, LV_PART_MAIN);
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "Themed dropdown is an unfilled field with an opaque popup list",
-                 "[theme-manager][input-style]") {
-    // Attaches the theme to the display, so widgets created below get its apply callback.
-    theme_manager_init(lv_display_get_default(), theme_manager_is_dark_mode());
-    lv_obj_t* dd = lv_dropdown_create(lv_screen_active());
-    lv_obj_t* list = lv_dropdown_get_list(dd);
-    REQUIRE(list != nullptr);
+/// A label measured on the active screen, then moved to the top layer: the
+/// font it draws with and the height it measured must agree.
+void check_label_moved_to_top_layer() {
+    lv_obj_t* label = lv_label_create(lv_screen_active());
+    lv_label_set_text(label, "Send Report");
+    lv_obj_update_layout(label);
+    const lv_font_t* screen_font = font_of(label);
+    const int32_t measured_h = lv_obj_get_height(label);
 
-    REQUIRE(lv_obj_get_style_bg_opa(dd, LV_PART_MAIN) == LV_OPA_TRANSP);
-    CHECK(lv_obj_get_style_bg_opa(list, LV_PART_MAIN) == LV_OPA_COVER);
+    lv_obj_set_parent(label, lv_layer_top());
 
-    lv_obj_delete(dd);
+    CHECK(font_of(lv_layer_top()) == font_of(lv_screen_active()));
+    CHECK(font_of(label) == screen_font);
+    CHECK(lv_font_get_line_height(font_of(label)) == measured_h);
+    lv_obj_delete(label);
 }
+
+// Redirects the writable config dir (get_themes_directory() resolves through
+// HELIX_CONFIG_DIR) to an isolated temp directory, so theme tests that create,
+// overwrite, or delete user theme files never touch a developer's own
+// config/themes/.
+struct ThemeDirFixture {
+    ThemeDirFixture() {
+        if (const char* prev = std::getenv("HELIX_CONFIG_DIR")) {
+            had_prev_ = true;
+            prev_config_dir_ = prev;
+        }
+        temp_dir_ =
+            std::filesystem::temp_directory_path() /
+            ("helix_theme_test_" + std::to_string(::getpid()) + "_" + std::to_string(counter_++));
+        std::error_code ec;
+        std::filesystem::create_directories(temp_dir_ / "themes", ec);
+        ::setenv("HELIX_CONFIG_DIR", temp_dir_.c_str(), /*overwrite=*/1);
+    }
+    ~ThemeDirFixture() {
+        if (had_prev_) {
+            ::setenv("HELIX_CONFIG_DIR", prev_config_dir_.c_str(), /*overwrite=*/1);
+        } else {
+            ::unsetenv("HELIX_CONFIG_DIR");
+        }
+        std::error_code ec;
+        std::filesystem::remove_all(temp_dir_, ec);
+    }
+    std::filesystem::path temp_dir_;
+    std::string prev_config_dir_;
+    bool had_prev_ = false;
+    static int counter_;
+};
+
+int ThemeDirFixture::counter_ = 0;
+
+// The config/themes/nord.json the release tarball and APK last shipped, byte for byte.
+constexpr const char* kShippedNordJson = R"JSON({
+  "border_opacity": 40,
+  "border_radius_size": 3,
+  "border_width": 1,
+  "dark": {
+    "border": "#616e88",
+    "card_bg": "#434c5e",
+    "danger": "#bf616a",
+    "elevated_bg": "#4c566a",
+    "focus": "#8fbcbb",
+    "info": "#b48ead",
+    "overlay_bg": "#3b4252",
+    "primary": "#88c0d0",
+    "screen_bg": "#2e3440",
+    "secondary": "#81a1c1",
+    "success": "#a3be8c",
+    "tertiary": "#5e81ac",
+    "text": "#eceff4",
+    "text_muted": "#d8dee9",
+    "text_subtle": "#b8c2d1",
+    "warning": "#ebcb8b"
+  },
+  "handle_color": "primary",
+  "handle_style": "round",
+  "light": {
+    "border": "#cbd5e1",
+    "card_bg": "#ffffff",
+    "danger": "#b23a48",
+    "elevated_bg": "#edeff6",
+    "focus": "#8fbcbb",
+    "info": "#b48ead",
+    "overlay_bg": "#e5e9f0",
+    "primary": "#5e81ac",
+    "screen_bg": "#eceff4",
+    "secondary": "#81a1c1",
+    "success": "#3fa47d",
+    "tertiary": "#4c566a",
+    "text": "#2e3440",
+    "text_muted": "#3b4252",
+    "text_subtle": "#64748b",
+    "warning": "#b08900"
+  },
+  "name": "Nord",
+  "shadow_intensity": 0,
+  "shadow_offset_y": 2,
+  "shadow_opa": 0
+})JSON";
+
+void write_file(const std::string& path, const std::string& content) {
+    std::ofstream out(path, std::ios::binary | std::ios::trunc);
+    out << content;
+}
+
+} // namespace
 
 TEST_CASE_METHOD(LVGLTestFixture, "Switch knob is neutral when off and accented when on",
                  "[theme-manager][switch-style]") {
@@ -271,7 +170,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "Switch knob is neutral when off and accented 
         lv_obj_add_state(sw, LV_STATE_CHECKED);
         lv_color_t on = lv_obj_get_style_bg_color(sw, LV_PART_KNOB);
 
-        // Dark: muted grey knob. Light: a card-coloured knob, outlined so it reads on the track.
+        // Dark: muted gray knob. Light: a card-colored knob, outlined so it reads on the track.
         CHECK(lv_color_eq(off, dark ? pal.text_muted : pal.card_bg));
         CHECK(off_border == (dark ? 0 : 1));
         CHECK_FALSE(lv_color_eq(off, on));
@@ -279,108 +178,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "Switch knob is neutral when off and accented 
         lv_obj_delete(sw);
     }
     theme_manager_init(lv_display_get_default(), original_dark);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "All registered configure functions are called",
-                 "[theme-manager][configure-all]") {
-    auto& tm = ThemeManager::instance();
-    tm.init();
-
-    // Check that all major style roles have properties set
-    struct TestCase {
-        StyleRole role;
-        lv_style_prop_t prop;
-    };
-
-    TestCase cases[] = {
-        {StyleRole::Card, LV_STYLE_BG_COLOR},
-        {StyleRole::Dialog, LV_STYLE_BG_COLOR},
-        {StyleRole::TextPrimary, LV_STYLE_TEXT_COLOR},
-        {StyleRole::IconPrimary, LV_STYLE_TEXT_COLOR},
-        {StyleRole::Button, LV_STYLE_BG_COLOR},
-        {StyleRole::ButtonPrimary, LV_STYLE_BG_COLOR},
-        {StyleRole::SeverityInfo, LV_STYLE_BORDER_COLOR},
-        {StyleRole::Dropdown, LV_STYLE_BG_COLOR},
-        {StyleRole::Checkbox, LV_STYLE_BG_COLOR},
-        {StyleRole::Switch, LV_STYLE_BG_COLOR},
-        {StyleRole::Slider, LV_STYLE_BG_COLOR},
-        {StyleRole::Spinner, LV_STYLE_ARC_COLOR},
-        {StyleRole::Arc, LV_STYLE_ARC_COLOR},
-    };
-
-    for (const auto& tc : cases) {
-        lv_style_t* style = tm.get_style(tc.role);
-        REQUIRE(style != nullptr);
-
-        lv_style_value_t val;
-        INFO("Testing StyleRole index " << static_cast<int>(tc.role));
-        REQUIRE(lv_style_get_prop(style, tc.prop, &val) == LV_STYLE_RES_FOUND);
-    }
-}
-
-// Phase 4: Dark/Light Mode Switching Tests
-
-TEST_CASE_METHOD(LVGLTestFixture, "ThemeManager toggles dark mode", "[theme-manager][dark-mode]") {
-    auto& tm = ThemeManager::instance();
-    tm.init();
-
-    // Explicitly set to dark mode first (may not be default if other tests ran)
-    tm.set_dark_mode(true);
-    REQUIRE(tm.is_dark_mode() == true);
-
-    // Toggle to light
-    tm.set_dark_mode(false);
-    REQUIRE(tm.is_dark_mode() == false);
-
-    // Toggle back
-    tm.toggle_dark_mode();
-    REQUIRE(tm.is_dark_mode() == true);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "Styles update when mode changes",
-                 "[theme-manager][mode-change]") {
-    auto& tm = ThemeManager::instance();
-    // The palettes are process-wide. Whatever this case leaves them as, the
-    // theme's go back when it ends, however it ends. They are read with the
-    // theme up: in a process that has not brought it up they are empty, and
-    // putting an empty pair back hands the next case's init() no colors.
-    tm.init();
-    {
-        struct SavedPalettes {
-            ThemePalette light;
-            ThemePalette dark;
-            ~SavedPalettes() {
-                ThemeManager::instance().set_palettes(light, dark);
-            }
-        } saved{tm.light_palette(), tm.dark_palette()};
-        // Empty palettes differ between the modes only by their mode, so the
-        // card style's background has to change with the mode.
-        tm.shutdown();
-        tm.set_palettes(ThemePalette{}, ThemePalette{});
-        tm.init();
-
-        // Ensure we start in dark mode
-        tm.set_dark_mode(true);
-
-        lv_style_t* card = tm.get_style(StyleRole::Card);
-        lv_style_value_t dark_bg;
-        lv_style_get_prop(card, LV_STYLE_BG_COLOR, &dark_bg);
-
-        tm.set_dark_mode(false);
-
-        lv_style_value_t light_bg;
-        lv_style_get_prop(card, LV_STYLE_BG_COLOR, &light_bg);
-
-        // Colors should be different in light vs dark mode
-        bool different = (dark_bg.color.red != light_bg.color.red) ||
-                         (dark_bg.color.green != light_bg.color.green) ||
-                         (dark_bg.color.blue != light_bg.color.blue);
-        REQUIRE(different);
-    }
-    // With the guard gone the palettes are back, and a later case can read a
-    // color from them.
-    REQUIRE((tm.light_palette().text.red + tm.light_palette().text.green +
-             tm.light_palette().text.blue) > 0);
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "A light palette with pure black text keeps its own colors",
@@ -410,38 +207,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "A light palette with pure black text keeps it
     CHECK(lv_color_to_u32(tm.get_color("text")) == lv_color_to_u32(lv_color_hex(0x000000)));
 }
 
-// Where no theme init ran in a process there is no noted baseline, and the
-// restore has nothing of its own to put back: a theme a case applied since
-// is the one to leave standing. This fixture noted one, so the case lends
-// itself the other state for a stretch.
-TEST_CASE_METHOD(LVGLUITestFixture, "restore_theme leaves a theme standing where none was noted",
-                 "[theme-manager][fixture]") {
-    const helix::ThemeData noted = helix::active_theme();
-    REQUIRE(noted.is_valid());
-    helix::ThemeData other = noted;
-    other.name = "restore-theme-other";
-    other.light.at(0) = "#13579b";
-    {
-        helix::test::ScopedNoThemeBaseline no_baseline;
-        theme_manager_apply_theme(other, false);
-        REQUIRE(helix::active_theme().name == "restore-theme-other");
-
-        helix::test::restore_theme();
-        CHECK(helix::active_theme().is_valid());
-        CHECK(helix::active_theme().name == "restore-theme-other");
-        // The mode flag still goes back to what a process starts in.
-        CHECK(ThemeManager::instance().is_dark_mode());
-    }
-    // The stretch's end put the noted theme back, and with the baseline noted
-    // again the restore puts it back itself.
-    CHECK(helix::active_theme().name == noted.name);
-    theme_manager_apply_theme(other, false);
-    helix::test::restore_theme();
-    CHECK(helix::active_theme().name == noted.name);
-}
-
-// Phase 4: Color Lookup API Tests
-
 TEST_CASE_METHOD(LVGLTestFixture, "get_color returns palette colors",
                  "[theme-manager][get-color]") {
     auto& tm = ThemeManager::instance();
@@ -461,192 +226,19 @@ TEST_CASE_METHOD(LVGLTestFixture, "get_color returns palette colors",
     REQUIRE(unknown.blue == 0xFF);
 }
 
-// Phase 4: Preview System Tests
-
-TEST_CASE_METHOD(LVGLTestFixture, "preview_palette applies temporarily",
-                 "[theme-manager][preview]") {
-    auto& tm = ThemeManager::instance();
-    tm.init();
-
-    lv_style_t* card = tm.get_style(StyleRole::Card);
-    lv_style_value_t original_bg;
-    lv_style_get_prop(card, LV_STYLE_BG_COLOR, &original_bg);
-
-    // Preview a different palette
-    ThemePalette preview_palette = tm.current_palette();
-    preview_palette.card_bg = lv_color_hex(0xFF0000); // Red
-
-    tm.preview_palette(preview_palette);
-    REQUIRE(tm.is_previewing() == true);
-
-    lv_style_value_t preview_bg;
-    lv_style_get_prop(card, LV_STYLE_BG_COLOR, &preview_bg);
-    REQUIRE(preview_bg.color.red == 0xFF);
-
-    // Cancel reverts
-    tm.cancel_preview();
-    REQUIRE(tm.is_previewing() == false);
-
-    lv_style_value_t reverted_bg;
-    lv_style_get_prop(card, LV_STYLE_BG_COLOR, &reverted_bg);
-    REQUIRE(reverted_bg.color.red == original_bg.color.red);
-}
-
-// Contrast Text API Tests
-
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "theme_manager_get_contrast_color returns light text on dark, dark on light",
-                 "[theme-manager][contrast]") {
-    ThemeManager::instance().init();
-    // Dark background: light text (high brightness)
-    CHECK(theme_compute_brightness(theme_manager_get_contrast_color(lv_color_hex(0x2E3440))) > 128);
-    // Light background: dark text
-    CHECK(theme_compute_brightness(theme_manager_get_contrast_color(lv_color_hex(0xECEFF4))) < 128);
-}
-
-// theme_manager_get_readable_on: contrast on an accent fill
-
-TEST_CASE("theme_manager_get_readable_on returns white on a dark fill", "[theme]") {
-    lv_color_t fg = theme_manager_get_readable_on(lv_color_hex(0x1B3A5C));
-    CHECK(fg.red == 0xFF);
-    CHECK(fg.green == 0xFF);
-    CHECK(fg.blue == 0xFF);
-}
-
-TEST_CASE("theme_manager_get_readable_on returns black on a light fill", "[theme]") {
-    lv_color_t fg = theme_manager_get_readable_on(lv_color_hex(0xFFCC66));
-    CHECK(fg.red == 0x00);
-    CHECK(fg.green == 0x00);
-    CHECK(fg.blue == 0x00);
-}
-
-// The point of the helper: whatever it returns must actually be readable. A
-// fixed choice cannot satisfy this — pure black fails on a dark navy accent and
-// the palette's own text color fails on a saturated mid-tone.
-TEST_CASE("theme_manager_get_readable_on clears WCAG AA on every accent it is given", "[theme]") {
-    // Accents drawn from the shipped theme presets, spanning dark navy through
-    // saturated mid-tone to bright yellow.
-    const uint32_t accents[] = {
-        0x1B3A5C, 0x1e2f5c, 0x000000, 0x2E2E2E, // dark: black-on-these is unreadable
-        0x8DA101, 0x6693BF, 0x907AA9, 0x2E7DE9, // mid-tone: palette text is unreadable
-        0x8AB4F8, 0xFFCC66, 0xFFD100, 0xA7C080, // light
-    };
-    for (uint32_t hex : accents) {
-        lv_color_t fill = lv_color_hex(hex);
-        double ratio = wcag::contrast(theme_manager_get_readable_on(fill), fill);
-        CAPTURE(hex, ratio);
-        CHECK(ratio >= 4.5);
-    }
-}
-
-// Every shipped theme, every mode it supports, every accent a badge or button
-// can be filled with: the foreground must clear WCAG AA. The palette's own text
-// colour fails this on 143 of the 160 combinations, which is why the fills do
-// not use it.
-TEST_CASE("theme_manager_get_readable_on clears WCAG AA on every shipped theme accent",
-          "[theme][contrast]") {
-    static const char* const kAccents[] = {"primary", "secondary", "success", "warning", "danger"};
-
-    int combinations = 0;
-    for (const auto& entry :
-         std::filesystem::directory_iterator(helix::get_default_themes_directory())) {
-        if (entry.path().extension() != ".json")
-            continue;
-        const std::string filename = entry.path().filename().string();
-        std::ifstream in(entry.path());
-        std::stringstream buf;
-        buf << in.rdbuf();
-        helix::ThemeData theme = helix::parse_theme_json(buf.str(), filename);
-        CAPTURE(filename);
-        REQUIRE(theme.is_valid());
-
-        auto check_palette = [&](const helix::ModePalette& palette, const char* mode) {
-            for (const char* accent : kAccents) {
-                const std::string& hex = accent == std::string("primary")     ? palette.primary
-                                         : accent == std::string("secondary") ? palette.secondary
-                                         : accent == std::string("success")   ? palette.success
-                                         : accent == std::string("warning")   ? palette.warning
-                                                                              : palette.danger;
-                lv_color_t fill = theme_manager_parse_hex_color(hex.c_str());
-                double ratio = wcag::contrast(theme_manager_get_readable_on(fill), fill);
-                CAPTURE(mode, accent, hex, ratio);
-                CHECK(ratio >= 4.5);
-                ++combinations;
-            }
-        };
-        if (theme.supports_dark())
-            check_palette(theme.dark, "dark");
-        if (theme.supports_light())
-            check_palette(theme.light, "light");
-    }
-    // A wrong directory would pass vacuously; the shipped set is 18 themes.
-    REQUIRE(combinations >= 18 * 5);
-}
-
-// theme_manager_get_contrast_adjusted_text: the palette's own text colour,
+// theme_manager_get_contrast_adjusted_text: the palette's own text color,
 // shifted toward its pole only as far as 4:1 requires
 
-// Passing palette text comes back byte-for-byte: no shift, no rounding.
-TEST_CASE("contrast_adjusted_text returns passing palette text unchanged",
-          "[theme][contrast][1648]") {
-    lv_color_t text = lv_color_hex(0xE8E8EC);
-    lv_color_t fill = lv_color_hex(0x1B1B1F);
-    REQUIRE(wcag::contrast(text, fill) >= 4.0);
-    lv_color_t result = theme_manager_get_contrast_adjusted_text(text, fill);
-    CHECK(result.red == text.red);
-    CHECK(result.green == text.green);
-    CHECK(result.blue == text.blue);
-}
-
-// helixscreen dark: the Controls Motion button's #E8E8EC label on the #3A7CC8
-// primary measures ~3.5:1. The shift must stay light and keep the theme's
-// tint instead of flipping to black.
-TEST_CASE("contrast_adjusted_text keeps the dark-theme label light on primary #3A7CC8",
-          "[theme][contrast][1648]") {
-    lv_color_t text = lv_color_hex(0xE8E8EC);
-    lv_color_t fill = lv_color_hex(0x3A7CC8);
-    REQUIRE(wcag::contrast(text, fill) < 4.0);
-    lv_color_t result = theme_manager_get_contrast_adjusted_text(text, fill);
-    CAPTURE(lv_color_to_u32(result) & 0xFFFFFF, wcag::contrast(result, fill));
-    CHECK(wcag::contrast(result, fill) >= 4.0);
-    CHECK(wcag::luminance(result) > wcag::luminance(fill));
-    // Pure white is not required to reach 4:1 here, so the tint must survive.
-    CHECK((lv_color_to_u32(result) & 0xFFFFFF) != 0xFFFFFF);
-    CHECK((lv_color_to_u32(result) & 0xFFFFFF) != 0x000000);
-}
-
-// Mirror on the dark side: mid-grey text on a light grey fill darkens toward
-// black just enough, without snapping to pure black.
-TEST_CASE("contrast_adjusted_text darkens failing dark text without snapping to black",
-          "[theme][contrast][1648]") {
-    lv_color_t text = lv_color_hex(0x666666);
-    lv_color_t fill = lv_color_hex(0xB0B0B0);
-    REQUIRE(wcag::contrast(text, fill) < 4.0);
-    lv_color_t result = theme_manager_get_contrast_adjusted_text(text, fill);
-    CAPTURE(lv_color_to_u32(result) & 0xFFFFFF, wcag::contrast(result, fill));
-    CHECK(wcag::contrast(result, fill) >= 4.0);
-    CHECK(wcag::luminance(result) < wcag::luminance(fill));
-    CHECK((lv_color_to_u32(result) & 0xFFFFFF) != 0x000000);
-}
-
-// When no tint on the text's own side can reach 4:1 (light text on a light
-// fill), the function falls back to the pure-pole picker, which can.
-TEST_CASE(
-    "contrast_adjusted_text falls back to the readable pole when its own side cannot reach 4:1",
-    "[theme][contrast][1648]") {
-    lv_color_t text = lv_color_hex(0xFFFFFF);
-    lv_color_t fill = lv_color_hex(0xB0B0B0);
-    REQUIRE(wcag::contrast(text, fill) < 4.0); // white is the best light-side try
-    lv_color_t result = theme_manager_get_contrast_adjusted_text(text, fill);
-    CHECK(lv_color_eq(result, theme_manager_get_readable_on(fill)));
-}
-
-// Every shipped theme, every mode it supports: the palette's own text on every
-// accent either already clears 4:1 byte-for-byte or shifts until it does.
-TEST_CASE("contrast_adjusted_text clears 4:1 for palette text on every shipped accent",
-          "[theme][contrast][1648]") {
-    static const char* const kAccents[] = {"primary", "secondary", "success", "warning", "danger"};
-
+// Every shipped theme, in every mode it supports:
+// - the field outline clears 3:1 on every surface
+// - the foreground picked for an accent fill clears WCAG AA, which the palette's
+//   own text color often does not
+// - that text color, adjusted for the fill, clears 4:1 and is left byte for byte
+//   alone where it already does
+// theme_manager_get_contrast_color() gives light text on dark, dark on light.
+TEST_CASE_METHOD(LVGLTestFixture, "every shipped theme keeps outlines and accent labels readable",
+                 "[theme][contrast][1648][input-style]") {
+    auto c = [](const std::string& hex) { return theme_manager_parse_hex_color(hex.c_str()); };
     int combinations = 0;
     for (const auto& entry :
          std::filesystem::directory_iterator(helix::get_default_themes_directory())) {
@@ -660,150 +252,157 @@ TEST_CASE("contrast_adjusted_text clears 4:1 for palette text on every shipped a
         CAPTURE(filename);
         REQUIRE(theme.is_valid());
 
-        auto check_palette = [&](const helix::ModePalette& palette, const char* mode) {
-            lv_color_t text = theme_manager_parse_hex_color(palette.text.c_str());
-            for (const char* accent : kAccents) {
-                const std::string& hex = accent == std::string("primary")     ? palette.primary
-                                         : accent == std::string("secondary") ? palette.secondary
-                                         : accent == std::string("success")   ? palette.success
-                                         : accent == std::string("warning")   ? palette.warning
-                                                                              : palette.danger;
-                lv_color_t fill = theme_manager_parse_hex_color(hex.c_str());
-                lv_color_t result = theme_manager_get_contrast_adjusted_text(text, fill);
-                CAPTURE(mode, accent, palette.text, hex, lv_color_to_u32(result) & 0xFFFFFF);
-                CHECK(wcag::contrast(result, fill) >= 4.0);
+        for (const bool dark : {true, false}) {
+            if (dark ? !theme.supports_dark() : !theme.supports_light())
+                continue;
+            CAPTURE(dark);
+            const helix::ModePalette& mp = dark ? theme.dark : theme.light;
+            const lv_color_t outline =
+                helix::field_outline_color(c(mp.text_subtle), c(mp.screen_bg), c(mp.overlay_bg),
+                                           c(mp.card_bg), c(mp.elevated_bg));
+            for (const std::string* surface :
+                 {&mp.screen_bg, &mp.overlay_bg, &mp.card_bg, &mp.elevated_bg}) {
+                CAPTURE(*surface);
+                CHECK(helix::contrast_ratio(outline, c(*surface)) >=
+                      helix::kFieldOutlineContrastThreshold - 0.01);
+            }
+            const lv_color_t text = c(mp.text);
+            for (const std::string* accent :
+                 {&mp.primary, &mp.secondary, &mp.success, &mp.warning, &mp.danger}) {
+                const lv_color_t fill = c(*accent);
+                const lv_color_t adjusted = theme_manager_get_contrast_adjusted_text(text, fill);
+                CAPTURE(*accent, mp.text, lv_color_to_u32(adjusted) & 0xFFFFFF);
+                CHECK(wcag::contrast(theme_manager_get_readable_on(fill), fill) >= 4.5);
+                CHECK(wcag::contrast(adjusted, fill) >= 4.0);
                 if (wcag::contrast(text, fill) >= 4.0)
-                    CHECK(lv_color_eq(result, text));
+                    CHECK(lv_color_eq(adjusted, text));
                 ++combinations;
             }
-        };
-        if (theme.supports_dark())
-            check_palette(theme.dark, "dark");
-        if (theme.supports_light())
-            check_palette(theme.light, "light");
+        }
     }
     // A wrong directory would pass vacuously; the shipped set is 18 themes.
     REQUIRE(combinations >= 18 * 5);
-}
 
-// theme_manager_get_contrast_adjusted_text (translucent overload): contrast is
-// judged against the fill as it renders, composited over its backing
-
-// The edit-mode chrome pills: the palette's text colour drawn at LV_OPA_50
-// over the card. The icon must clear WCAG AA (4.5:1) against the pill as it
-// actually lands on screen - judged against the raw fill it measures as low
-// as ~1.3:1 (dark) and ~3.0:1 (light).
-TEST_CASE("contrast_adjusted_text translucent overload clears WCAG AA on the chrome pill",
-          "[theme][contrast][edit-chrome]") {
-    struct PillCase {
-        const char* name;
-        uint32_t text, backing;
-    };
-    // helixscreen default theme, both modes; the pill overhangs the widget
-    // edge, so both the card and the screen background count as backing.
-    const PillCase cases[] = {
-        {"dark/card", 0xE8E8EC, 0x202023},
-        {"dark/screen", 0xE8E8EC, 0x19191C},
-        {"light/card", 0x2A2A2E, 0xFFFFFF},
-        {"light/screen", 0x2A2A2E, 0xF0F0F4},
-    };
-    for (const auto& c : cases) {
-        const lv_color_t text = lv_color_hex(c.text);
-        const lv_color_t fill = text; // the pill fill is the text colour itself
-        const lv_color_t backing = lv_color_hex(c.backing);
-        const lv_color_t composited = lv_color_mix(fill, backing, LV_OPA_50);
-        const lv_color_t icon =
-            theme_manager_get_contrast_adjusted_text(text, fill, backing, LV_OPA_50, 4.5);
-        CAPTURE(c.name, lv_color_to_u32(icon) & 0xFFFFFF, lv_color_to_u32(composited) & 0xFFFFFF,
-                wcag::contrast(icon, composited));
-        CHECK(wcag::contrast(icon, composited) >= 4.5);
-    }
-}
-
-// The delete-page pill: danger fill at LV_OPA_80 over the screen background.
-// The helper's own contract is 4:1, so that is the bar here.
-TEST_CASE("contrast_adjusted_text translucent overload holds 4:1 on the delete-page pill",
-          "[theme][contrast][edit-chrome]") {
-    const lv_color_t white = lv_color_hex(0xFFFFFF);
-    const struct {
-        const char* name;
-        uint32_t danger, screen;
-    } cases[] = {
-        {"dark", 0xD94848, 0x19191C},
-        {"light", 0xC43030, 0xF0F0F4},
-    };
-    for (const auto& c : cases) {
-        const lv_color_t fill = lv_color_hex(c.danger);
-        const lv_color_t backing = lv_color_hex(c.screen);
-        const lv_color_t composited = lv_color_mix(fill, backing, LV_OPA_80);
-        const lv_color_t icon =
-            theme_manager_get_contrast_adjusted_text(white, fill, backing, LV_OPA_80);
-        CAPTURE(c.name, lv_color_to_u32(icon) & 0xFFFFFF, lv_color_to_u32(composited) & 0xFFFFFF,
-                wcag::contrast(icon, composited));
-        CHECK(wcag::contrast(icon, composited) >= 4.0);
-    }
+    ThemeManager::instance().init();
+    CHECK(theme_compute_brightness(theme_manager_get_contrast_color(lv_color_hex(0x2E3440))) > 128);
+    CHECK(theme_compute_brightness(theme_manager_get_contrast_color(lv_color_hex(0xECEFF4))) < 128);
 }
 
 // responsive_dimension: the cramped axis keys the breakpoint ladder
 
-namespace {
+/**
+ * The top layer carries the theme's body font.
+ *
+ * LVGL strips every style off lv_layer_top() when it creates the display, so
+ * text there that sets no font of its own falls back to LV_FONT_DEFAULT
+ * instead of the breakpoint's body font the screens inherit. A dialog shown
+ * on the top layer then renders its button captions in a different size from
+ * every other dialog, and one moved there after layout (the crash report
+ * dialog) keeps the label size it measured on the screen while drawing the
+ * larger font, which clips the caption at 480x272.
+ */
 
-/// A bufferless display of the given size, deleted with the scope.
-class ScopedDisplay {
-  public:
-    ScopedDisplay(int32_t w, int32_t h) : display_(lv_display_create(w, h)) {}
-    ~ScopedDisplay() {
-        if (display_) {
-            lv_display_delete(display_);
+TEST_CASE_METHOD(LVGLUITestFixture, "text on the top layer uses the screen's body font",
+                 "[theme][modal]") {
+    lv_display_t* disp = lv_display_get_default();
+    REQUIRE(disp != nullptr);
+
+    SECTION("at the fixture's resolution") {
+        check_label_moved_to_top_layer();
+    }
+
+    SECTION("after the base font follows a breakpoint change") {
+        const lv_font_t* before = font_of(lv_screen_active());
+        {
+            ScopedResolution res(disp, 480, 272);
+            theme_manager_refresh_base_font(disp);
+            // Precondition: the breakpoint really picked a different body font.
+            REQUIRE(font_of(lv_screen_active()) != before);
+            check_label_moved_to_top_layer();
         }
-    }
-    ScopedDisplay(const ScopedDisplay&) = delete;
-    ScopedDisplay& operator=(const ScopedDisplay&) = delete;
-
-    lv_display_t* get() const {
-        return display_;
+        theme_manager_refresh_base_font(disp);
+        CHECK(font_of(lv_layer_top()) == before);
     }
 
-  private:
-    lv_display_t* display_;
-};
-
-} // namespace
-
-TEST_CASE_METHOD(LVGLTestFixture, "responsive_dimension picks the smaller screen axis",
-                 "[theme][breakpoints]") {
-    const struct {
-        int32_t w, h, want;
-    } cases[] = {
-        {800, 480, 480}, {1024, 600, 600}, {480, 800, 480},
-        {320, 480, 320}, {272, 480, 272},  {480, 480, 480},
-    };
-    for (const auto& c : cases) {
-        CAPTURE(c.w, c.h);
-        ScopedDisplay display(c.w, c.h);
-        REQUIRE(display.get() != nullptr);
-        CHECK(responsive_dimension(display.get()) == c.want);
-    }
-
-    // No display named: the default one, which is the fixture's own.
-    CHECK(responsive_dimension(nullptr) == std::min(kTestDisplayWidth, kTestDisplayHeight));
+    helix::ui::UpdateQueue::instance().drain();
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "responsive_dimension feeds breakpoint selection",
-                 "[theme][breakpoints]") {
-    const struct {
-        int32_t w, h;
-        const char* want;
-    } cases[] = {
-        {480, 800, "_medium"},
-        {320, 480, "_tiny"},
-        {800, 480, "_medium"},
-    };
-    for (const auto& c : cases) {
-        CAPTURE(c.w, c.h);
-        ScopedDisplay display(c.w, c.h);
-        REQUIRE(display.get() != nullptr);
-        CHECK(std::string(theme_manager_get_breakpoint_suffix(
-                  responsive_dimension(display.get()))) == c.want);
+TEST_CASE_METHOD(ThemeDirFixture, "a user theme overrides a shipped one and both are listed",
+                 "[theme]") {
+    const std::string themes_dir = helix::get_themes_directory();
+
+    helix::ThemeData user_theme = helix::get_builtin_fallback_theme();
+    user_theme.name = "User Nord Override";
+    user_theme.dark.screen_bg = "#111111";
+    REQUIRE(helix::save_theme_to_file(user_theme, themes_dir + "/nord.json"));
+    user_theme.name = "User Only Theme";
+    user_theme.filename = "user_only_test";
+    REQUIRE(helix::save_theme_to_file(user_theme, themes_dir + "/user_only_test.json"));
+
+    const auto loaded = helix::load_theme_from_file("nord");
+    CHECK(loaded.name == "User Nord Override");
+    CHECK(loaded.dark.screen_bg == "#111111");
+
+    std::map<std::string, std::string> listed;
+    for (const auto& info : helix::discover_themes(themes_dir)) {
+        listed[info.filename] = info.display_name;
+    }
+    CHECK(listed["user_only_test"] == "User Only Theme");
+    CHECK(listed.count("nord") == 1);
+    CHECK(listed.count("gruvbox") == 1); // only in the shipped defaults
+}
+
+TEST_CASE_METHOD(ThemeDirFixture, "reset_theme_to_default deletes user file and returns default",
+                 "[theme]") {
+    std::string themes_dir = helix::get_themes_directory();
+
+    // Uses "gruvbox" rather than the default theme so the file under test is
+    // never the one theme_manager_init() loads, which would leave a user
+    // override behind and break the stat() check below.
+    helix::ThemeData user_override = helix::get_builtin_fallback_theme();
+    user_override.name = "Modified Gruvbox";
+    user_override.dark.screen_bg = "#222222";
+
+    std::string user_path = themes_dir + "/gruvbox.json";
+    REQUIRE(helix::save_theme_to_file(user_override, user_path));
+
+    // Verify user file exists
+    struct stat st;
+    REQUIRE(stat(user_path.c_str(), &st) == 0);
+
+    // Reset to default
+    auto result = helix::reset_theme_to_default("gruvbox");
+
+    REQUIRE(result.has_value());
+    REQUIRE(result->name == "Gruvbox");           // Should be original default
+    REQUIRE(result->dark.screen_bg != "#222222"); // Should not be user override
+
+    // User file should be deleted
+    REQUIRE(stat(user_path.c_str(), &st) != 0);
+}
+
+TEST_CASE_METHOD(ThemeDirFixture,
+                 "a shipped nord.json in the user layer is removed, an edit is kept", "[theme]") {
+    const std::string themes_dir = helix::get_themes_directory();
+    const std::string user_path = themes_dir + "/nord.json";
+    struct stat st;
+
+    SECTION("the shipped bytes are removed at theme load") {
+        write_file(user_path, kShippedNordJson);
+        REQUIRE(helix::ensure_themes_directory(themes_dir));
+        CHECK(stat(user_path.c_str(), &st) != 0);
+    }
+
+    SECTION("a user's edit of it survives") {
+        write_file(user_path, std::string(kShippedNordJson) + " ");
+        REQUIRE(helix::ensure_themes_directory(themes_dir));
+        CHECK(stat(user_path.c_str(), &st) == 0);
+    }
+
+    SECTION("another theme with the same bytes is not touched") {
+        const std::string other = themes_dir + "/gruvbox.json";
+        write_file(other, kShippedNordJson);
+        REQUIRE(helix::ensure_themes_directory(themes_dir));
+        CHECK(stat(other.c_str(), &st) == 0);
     }
 }

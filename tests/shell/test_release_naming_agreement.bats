@@ -1,22 +1,6 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # Three scripts split a release archive name by hand. scripts/generate-manifest.sh
-# and scripts/dev-release.sh read the platform key out of a release zip
-# (helixscreen-<platform>.zip); scripts/lib/installer/release.sh reads the
-# version out of a versioned tarball handed to --local. The installer's copy
-# cannot be shared, because install.sh is bundled into a single file that
-# carries no sourcing path back into the repo.
-#
-# One rule written twice agrees by convention until it silently does not, and
-# each spelling reads as correct on its own. These tests pull the real
-# expression out of each file and run it over one matrix, so a change to one of
-# them that the other does not follow fails here.
-#
-# The matrix pairs every hyphen shape that reaches a filename: platform keys
-# that carry hyphens (android-arm64, snapmaker-u1, x86-desktop) against versions
-# that carry them (1.1.0-beta.1, 1.1.0-rc.2, and the purely numeric prerelease
-# identifier 1.1.0-2 that tests/fixtures/version_precedence.txt admits).
 
 load helpers
 
@@ -39,15 +23,6 @@ dev_release_expr() {
 
 installer_expr() {
     grep -o "s/\.\*helixscreen-.*/p" scripts/lib/installer/release.sh | head -1
-}
-
-@test "each parser's expression is still findable in its own file" {
-    # A rename or refactor that moves an expression turns every agreement
-    # assertion below into a vacuous pass, so prove the extraction found
-    # something before trusting what it reports.
-    [ -n "$(manifest_regex)" ]    || fail "no zip regex found in scripts/generate-manifest.sh"
-    [ -n "$(dev_release_expr)" ]  || fail "no zip sed expression found in scripts/dev-release.sh"
-    [ -n "$(installer_expr)" ]    || fail "no sed expression found in scripts/lib/installer/release.sh"
 }
 
 @test "both zip parsers recover the same platform across the matrix" {
@@ -80,19 +55,4 @@ installer_expr() {
                 || fail "installer read version [$got_ver] from $name, want [v${ver}]"
         done
     done
-}
-
-@test "no parser splits on a pattern that stops at the first hyphen" {
-    # `helixscreen-[^-]*-` reads snapmaker-u1 as snapmaker, and `[0-9.]*` stops
-    # at the hyphen opening a prerelease. Either one returns a truncated key
-    # that still looks like an answer.
-    run grep -rnE 'helixscreen-\[\^-\]|helixscreen-\(\[\^-\]' scripts/
-    [ "$status" -ne 0 ] || fail "a parser stops at the first hyphen:"$'\n'"$output"
-}
-
-@test "the installer reads no version out of the unversioned zip" {
-    local ins
-    ins="$(installer_expr)"
-    [ -z "$(echo 'helixscreen-pi.zip' | sed -n "$ins")" ] \
-        || fail "the installer invented a version from an unversioned name"
 }

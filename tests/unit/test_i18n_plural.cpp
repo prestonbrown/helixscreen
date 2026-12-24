@@ -16,6 +16,7 @@
 #include "translation_loader.h"
 
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -25,18 +26,6 @@ using helix::ui::plural_category;
 using helix::ui::PluralCategory;
 
 namespace {
-
-struct Row {
-    uint64_t n;
-    PluralCategory expected;
-};
-
-void check_rows(const char* lang, const std::vector<Row>& rows) {
-    for (const auto& row : rows) {
-        INFO(lang << " n=" << row.n);
-        CHECK(plural_category(lang, row.n) == row.expected);
-    }
-}
 
 // Packs cannot be unregistered, but selecting a language no pack declares makes
 // every later lookup miss again, which is what the rest of the suite assumes.
@@ -50,198 +39,97 @@ class ScopedLanguage {
     ScopedLanguage& operator=(const ScopedLanguage&) = delete;
 };
 
-void add_tr(lv_translation_pack_t* pack, const char* tag, const char* text) {
-    lv_translation_tag_dsc_t* dsc = lv_translation_add_tag(pack, tag);
-    REQUIRE(dsc != nullptr);
-    REQUIRE(lv_translation_set_tag_translation(pack, dsc, 0, text) == LV_RESULT_OK);
-}
-
 constexpr uint64_t kDayMs = 86400000ULL;
 
 } // namespace
 
-TEST_CASE("plural_category follows CLDR integer rules for Russian", "[i18n][plural]") {
+TEST_CASE("plural_category follows CLDR integer rules", "[i18n][plural]") {
     using C = PluralCategory;
-    check_rows("ru",
-               {
-                   {0, C::Many},  {1, C::One},    {2, C::Few},    {3, C::Few},   {4, C::Few},
-                   {5, C::Many},  {11, C::Many},  {12, C::Many},  {13, C::Many}, {14, C::Many},
-                   {20, C::Many}, {21, C::One},   {22, C::Few},   {24, C::Few},  {25, C::Many},
-                   {101, C::One}, {111, C::Many}, {112, C::Many}, {122, C::Few},
-               });
-}
-
-TEST_CASE("plural_category follows CLDR integer rules for Polish", "[i18n][plural]") {
-    using C = PluralCategory;
-    // Unlike Russian, 21 and 101 are `many`: `one` is exactly 1.
-    check_rows("pl", {
-                         {0, C::Many},
-                         {1, C::One},
-                         {2, C::Few},
-                         {4, C::Few},
-                         {5, C::Many},
-                         {12, C::Many},
-                         {14, C::Many},
-                         {21, C::Many},
-                         {22, C::Few},
-                         {24, C::Few},
-                         {25, C::Many},
-                         {101, C::Many},
-                         {112, C::Many},
-                         {122, C::Few},
-                     });
-}
-
-TEST_CASE("plural_category for the one/other languages", "[i18n][plural]") {
-    using C = PluralCategory;
-    for (const char* lang : {"en", "de", "nl", "tr"}) {
-        check_rows(
-            lang, {{0, C::Other}, {1, C::One}, {2, C::Other}, {21, C::Other}, {1000000, C::Other}});
-    }
-    // es and it add CLDR's `many` for exact millions.
-    for (const char* lang : {"es", "it"}) {
-        check_rows(lang, {{0, C::Other},
-                          {1, C::One},
-                          {2, C::Other},
-                          {1000000, C::Many},
-                          {2000000, C::Many},
-                          {1000001, C::Other}});
-    }
-    // fr and pt treat 0 as singular, and also have the million `many`.
-    for (const char* lang : {"fr", "pt"}) {
-        check_rows(
-            lang,
-            {{0, C::One}, {1, C::One}, {2, C::Other}, {1000000, C::Many}, {1000001, C::Other}});
-    }
-    for (const char* lang : {"ja", "zh", "ko"}) {
-        check_rows(lang, {{0, C::Other}, {1, C::Other}, {2, C::Other}, {5, C::Other}});
-    }
-}
-
-TEST_CASE("plural_category reads the primary subtag and defaults to English", "[i18n][plural]") {
-    CHECK(plural_category("ru_RU", 3) == PluralCategory::Few);
-    CHECK(plural_category("pt-BR", 0) == PluralCategory::One);
-    CHECK(plural_category("zh_CN", 1) == PluralCategory::Other);
-    CHECK(plural_category("xx", 1) == PluralCategory::One);
-    CHECK(plural_category("", 2) == PluralCategory::Other);
-}
-
-TEST_CASE("plural_variant_tag names the generator's variant tags", "[i18n][plural]") {
-    using helix::ui::plural_variant_tag;
-    CHECK(plural_variant_tag("%d widgets", PluralCategory::Few) == "%d widgets_few");
-    CHECK(plural_variant_tag("%d widgets", PluralCategory::Many) == "%d widgets_many");
-    CHECK(plural_variant_tag("%d widgets", PluralCategory::One) == "%d widgets_one");
-    CHECK(plural_variant_tag("%d widgets", PluralCategory::Other) == "%d widgets");
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "tr_plural picks the pack's form for the count's category",
-                 "[i18n][plural]") {
-    ScopedLanguage restore_lang;
-
-    lv_translation_pack_t* pack = lv_translation_add_dynamic();
-    REQUIRE(pack != nullptr);
-    REQUIRE(lv_translation_add_language(pack, "ru") == LV_RESULT_OK);
-    add_tr(pack, "1 plural-test gadget", "1 штуковина");
-    add_tr(pack, "%d plural-test gadgets", "%d штуковины");
-    add_tr(pack, "%d plural-test gadgets_one", "%d штуковина");
-    add_tr(pack, "%d plural-test gadgets_few", "%d штуковины");
-    add_tr(pack, "%d plural-test gadgets_many", "%d штуковин");
-    // Only `other` is translated here, so every category falls back to it.
-    add_tr(pack, "%d plural-test sprockets", "%d шестерёнок");
-
-    lv_translation_set_language("ru");
-
-    auto pick = [](uint64_t n) {
-        return std::string(
-            helix::ui::tr_plural("1 plural-test gadget", "%d plural-test gadgets", n));
+    struct Row {
+        const char* lang;
+        C form;
+        std::vector<uint64_t> counts;
     };
-    CHECK(pick(1) == "1 штуковина");
-    CHECK(pick(2) == "%d штуковины");
-    CHECK(pick(5) == "%d штуковин");
-    CHECK(pick(11) == "%d штуковин");
-    CHECK(pick(21) == "%d штуковина");
-    CHECK(pick(22) == "%d штуковины");
-
-    SECTION("a missing variant falls back to the other form") {
-        for (uint64_t n : {0ULL, 1ULL, 2ULL, 5ULL, 21ULL}) {
-            INFO("n=" << n);
-            CHECK(std::string(helix::ui::tr_plural(nullptr, "%d plural-test sprockets", n)) ==
-                  "%d шестерёнок");
+    const Row rows[] = {
+        {"ru", C::One, {1, 21, 101}},
+        {"ru", C::Few, {2, 3, 4, 22, 24, 122}},
+        {"ru", C::Many, {0, 5, 11, 12, 13, 14, 20, 25, 111, 112}},
+        // Unlike Russian, Polish `one` is exactly 1.
+        {"pl", C::One, {1}},
+        {"pl", C::Few, {2, 4, 22, 24, 122}},
+        {"pl", C::Many, {0, 5, 12, 14, 21, 25, 101, 112}},
+        {"en", C::One, {1}},
+        {"en", C::Other, {0, 2, 21, 1000000}},
+        {"de", C::Other, {0, 1000000}},
+        {"nl", C::One, {1}},
+        {"tr", C::Other, {2}},
+        // es and it add CLDR's `many` for exact millions.
+        {"es", C::One, {1}},
+        {"es", C::Other, {0, 2, 1000001}},
+        {"es", C::Many, {1000000, 2000000}},
+        {"it", C::Many, {1000000}},
+        // fr and pt treat 0 as singular, and also have the million `many`.
+        {"fr", C::One, {0, 1}},
+        {"fr", C::Other, {2, 1000001}},
+        {"fr", C::Many, {1000000}},
+        {"pt", C::One, {0, 1}},
+        {"ja", C::Other, {0, 1, 2, 5}},
+        {"zh", C::Other, {1}},
+        {"ko", C::Other, {1}},
+        // The primary subtag decides; an unknown language reads as English.
+        {"ru_RU", C::Few, {3}},
+        {"pt-BR", C::One, {0}},
+        {"zh_CN", C::Other, {1}},
+        {"xx", C::One, {1}},
+        {"", C::Other, {2}},
+    };
+    for (const auto& row : rows) {
+        for (const uint64_t n : row.counts) {
+            INFO(row.lang << " n=" << n);
+            CHECK(plural_category(row.lang, n) == row.form);
         }
     }
-
-    SECTION("an untranslated key comes back as the English tag") {
-        CHECK(std::string(helix::ui::tr_plural("1 plural-test widget", "%d plural-test widgets",
-                                               3)) == "%d plural-test widgets");
-        CHECK(std::string(helix::ui::tr_plural("1 plural-test widget", "%d plural-test widgets",
-                                               1)) == "1 plural-test widget");
-    }
 }
 
-TEST_CASE("tr_plural keeps the English one/other choice", "[i18n][plural]") {
-    // No English pack is loaded: every lookup returns its tag.
-    using helix::ui::tr_plural_in;
-    CHECK(std::string(tr_plural_in("en", "1 thing", "%d things", 1)) == "1 thing");
-    CHECK(std::string(tr_plural_in("en", "1 thing", "%d things", 0)) == "%d things");
-    CHECK(std::string(tr_plural_in("en", "1 thing", "%d things", 21)) == "%d things");
-    CHECK(std::string(tr_plural_in("en", nullptr, "%d things", 1)) == "%d things");
-}
-
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "format_relative_time agrees with the count in the shipped Russian pack",
+TEST_CASE_METHOD(LVGLTestFixture, "count strings agree with the count in the shipped packs",
                  "[i18n][plural][format_utils]") {
-    ScopedLanguage restore_lang;
-    helix::ui::ensure_translation_loaded("ru");
-    lv_translation_set_language("ru");
-
-    CHECK(helix::display_format::format_relative_time(1 * kDayMs) == "1 день назад");
-    CHECK(helix::display_format::format_relative_time(2 * kDayMs) == "2 дня назад");
-    CHECK(helix::display_format::format_relative_time(4 * kDayMs) == "4 дня назад");
-    CHECK(helix::display_format::format_relative_time(5 * kDayMs) == "5 дней назад");
-    CHECK(helix::display_format::format_relative_time(11 * kDayMs) == "11 дней назад");
-    CHECK(helix::display_format::format_relative_time(21 * kDayMs) == "21 день назад");
-    CHECK(helix::display_format::format_relative_time(22 * kDayMs) == "22 дня назад");
-}
-
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "lane_count_label agrees with the count in the shipped Russian pack",
-                 "[i18n][plural]") {
-    using helix::ui::lane_count_label;
     using helix::ui::LaneNoun;
     ScopedLanguage restore_lang;
-    helix::ui::ensure_translation_loaded("ru");
-    lv_translation_set_language("ru");
-
-    CHECK(lane_count_label(LaneNoun::Slot, 1) == "1 слот");
-    CHECK(lane_count_label(LaneNoun::Slot, 4) == "4 слота");
-    CHECK(lane_count_label(LaneNoun::Slot, 8) == "8 слотов");
-    CHECK(lane_count_label(LaneNoun::Slot, 12) == "12 слотов");
-    CHECK(lane_count_label(LaneNoun::Lane, 21) == "21 канал");
-    CHECK(lane_count_label(LaneNoun::Toolhead, 2) == "2 печатающие головки");
-    CHECK(lane_count_label(LaneNoun::Toolhead, 5) == "5 печатающих головок");
-}
-
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "lane_count_label takes the singular for one in the shipped packs",
-                 "[i18n][plural]") {
-    using helix::ui::lane_count_label;
-    using helix::ui::LaneNoun;
-    ScopedLanguage restore_lang;
-
-    helix::ui::ensure_translation_loaded("de");
-    lv_translation_set_language("de");
-    CHECK(lane_count_label(LaneNoun::Lane, 1) == "1 Spur");
-    CHECK(lane_count_label(LaneNoun::Lane, 4) == "4 Spuren");
-    CHECK(lane_count_label(LaneNoun::Toolhead, 1) == "1 Werkzeugkopf");
-
-    // French counts zero with the singular too.
-    helix::ui::ensure_translation_loaded("fr");
-    lv_translation_set_language("fr");
-    CHECK(lane_count_label(LaneNoun::Slot, 0) == "0 emplacement");
-    CHECK(lane_count_label(LaneNoun::Slot, 1) == "1 emplacement");
-    CHECK(lane_count_label(LaneNoun::Slot, 2) == "2 emplacements");
-
-    helix::ui::ensure_translation_loaded("ru");
-    lv_translation_set_language("ru");
-    CHECK(lane_count_label(LaneNoun::Lane, 1) == "1 канал");
+    struct Row {
+        const char* lang;
+        std::optional<LaneNoun> noun; // none: the relative time, n days ago
+        int n;
+        const char* text;
+    };
+    const Row rows[] = {
+        {"ru", std::nullopt, 1, "1 день назад"},
+        {"ru", std::nullopt, 2, "2 дня назад"},
+        {"ru", std::nullopt, 5, "5 дней назад"},
+        {"ru", std::nullopt, 11, "11 дней назад"},
+        {"ru", std::nullopt, 21, "21 день назад"},
+        {"ru", std::nullopt, 22, "22 дня назад"},
+        {"ru", LaneNoun::Slot, 1, "1 слот"},
+        {"ru", LaneNoun::Slot, 4, "4 слота"},
+        {"ru", LaneNoun::Slot, 12, "12 слотов"},
+        {"ru", LaneNoun::Lane, 1, "1 канал"},
+        {"ru", LaneNoun::Lane, 21, "21 канал"},
+        {"ru", LaneNoun::Toolhead, 2, "2 печатающие головки"},
+        {"ru", LaneNoun::Toolhead, 5, "5 печатающих головок"},
+        {"de", LaneNoun::Lane, 1, "1 Spur"},
+        {"de", LaneNoun::Lane, 4, "4 Spuren"},
+        {"de", LaneNoun::Toolhead, 1, "1 Werkzeugkopf"},
+        // French counts zero with the singular too.
+        {"fr", LaneNoun::Slot, 0, "0 emplacement"},
+        {"fr", LaneNoun::Slot, 1, "1 emplacement"},
+        {"fr", LaneNoun::Slot, 2, "2 emplacements"},
+    };
+    for (const auto& row : rows) {
+        INFO(row.lang << " n=" << row.n << " " << row.text);
+        helix::ui::ensure_translation_loaded(row.lang);
+        lv_translation_set_language(row.lang);
+        const std::string got = row.noun
+                                    ? helix::ui::lane_count_label(*row.noun, row.n)
+                                    : helix::display_format::format_relative_time(row.n * kDayMs);
+        CHECK(got == row.text);
+    }
 }

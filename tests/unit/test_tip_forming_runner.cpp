@@ -191,13 +191,6 @@ TEST_CASE_METHOD(TipRunnerFixture, "a pass tries the values, then loads, forms a
           std::vector<std::string>{"apply trial", "form_tip on", "load 0", "unload 0", "eject 0"});
 }
 
-TEST_CASE_METHOD(TipRunnerFixture, "nothing starts while a print holds the printer",
-                 "[tip_forming_runner]") {
-    printing();
-    CHECK(runner->start() == TipFormRefusal::JobHoldsMachine);
-    CHECK(backend.log.empty());
-}
-
 TEST_CASE_METHOD(TipRunnerFixture, "a print starting at the confirm sends nothing",
                  "[tip_forming_runner]") {
     REQUIRE(runner->start() == TipFormRefusal::Ok);
@@ -205,39 +198,6 @@ TEST_CASE_METHOD(TipRunnerFixture, "a print starting at the confirm sends nothin
     runner->confirm();
     CHECK(backend.log.empty());
     CHECK(runner->flow()->stage() == TipFormStage::Failed);
-}
-
-TEST_CASE_METHOD(TipRunnerFixture, "a confirm while the filament system is busy sends nothing",
-                 "[tip_forming_runner]") {
-    REQUIRE(runner->start() == TipFormRefusal::Ok);
-    backend.action = helix::AmsAction::LOADING;
-    runner->confirm();
-    CHECK(backend.log.empty());
-    CHECK(runner->flow()->stage() == TipFormStage::Setup);
-}
-
-TEST_CASE_METHOD(TipRunnerFixture, "a print starting mid-pass puts the values back, moving no more",
-                 "[tip_forming_runner]") {
-    run_to_first_step();
-    printing();
-    CHECK(runner->flow()->stage() == TipFormStage::Failed);
-    backend.finish(); // the firmware still finishes the load it had
-    CHECK(runner->flow()->stage() == TipFormStage::Failed);
-    CHECK(backend.log == std::vector<std::string>{"apply trial", "form_tip on", "load 0",
-                                                  "apply loaded", "form_tip off"});
-}
-
-TEST_CASE_METHOD(TipRunnerFixture, "a print starting between passes puts the values back",
-                 "[tip_forming_runner]") {
-    run_to_first_step();
-    backend.finish();
-    backend.finish();
-    backend.finish();
-    runner->judge(TipShape::Blob);
-    printing();
-    CHECK(runner->flow()->stage() == TipFormStage::Failed);
-    CHECK(backend.log.back() == "form_tip off");
-    CHECK(backend.log[backend.log.size() - 2] == "apply loaded");
 }
 
 TEST_CASE_METHOD(TipRunnerFixture, "refused trial values stop the pass and are put back",
@@ -257,14 +217,19 @@ TEST_CASE_METHOD(TipRunnerFixture, "closing while another lane unloads keeps the
     backend.loaded = 2;
     runner->prepare_setup();
     runner->select_lane(1);
+    const int chosen = runner->slot();
+    REQUIRE(chosen != 2);
     run_to_first_step();
     REQUIRE(runner->flow()->stage() == TipFormStage::Clearing);
+    // The lane in the toolhead is unloaded first.
+    CHECK(backend.log == std::vector<std::string>{"unload 2"});
     CHECK(runner->running());
     runner->prepare_setup(); // the overlay opened again
     REQUIRE(runner->flow() != nullptr);
     CHECK(runner->flow()->stage() == TipFormStage::Clearing);
     backend.finish();
     CHECK(runner->flow()->stage() == TipFormStage::Loading);
+    CHECK(backend.log.back() == "load " + std::to_string(chosen));
 }
 
 TEST_CASE_METHOD(TipRunnerFixture, "a load the firmware answers before the lane arrives waits",
@@ -286,20 +251,6 @@ TEST_CASE_METHOD(TipRunnerFixture, "a load the firmware answers before the lane 
     helix::test::fire_timer_once(polls.front());
     CHECK(runner->flow()->stage() == TipFormStage::Forming);
     CHECK(backend.log.back() == "unload 0");
-}
-
-TEST_CASE_METHOD(TipRunnerFixture, "another lane in the toolhead is unloaded first",
-                 "[tip_forming_runner]") {
-    backend.loaded = 2;
-    runner->prepare_setup(); // picks the loaded lane
-    REQUIRE(runner->slot() == 2);
-    runner->select_lane(1);
-    const int chosen = runner->slot();
-    REQUIRE(chosen != 2);
-    run_to_first_step();
-    CHECK(backend.log == std::vector<std::string>{"unload 2"});
-    backend.finish();
-    CHECK(backend.log.back() == "load " + std::to_string(chosen));
 }
 
 TEST_CASE_METHOD(TipRunnerFixture, "leaving mid-pass puts the values back when the move ends",

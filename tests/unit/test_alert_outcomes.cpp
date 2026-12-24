@@ -106,19 +106,16 @@ class AlertFixture : public LVGLUITestFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(AlertFixture, "Alert outcomes: a confirmation counts by the button pressed",
+TEST_CASE_METHOD(AlertFixture, "Alert outcomes: each way a dialog closes counts once",
                  "[telemetry][alert_outcomes]") {
+    // A confirmation counts by the button pressed.
     click(confirm(Alert::DoorOpenBeforePrint), "btn_primary");
     settle();
     click(confirm(Alert::DoorOpenBeforePrint), "btn_secondary");
     settle();
     CHECK(counts(Alert::DoorOpenBeforePrint) == Counts{2, 1, 1, 0});
-}
 
-TEST_CASE_METHOD(
-    AlertFixture,
-    "Alert outcomes: a backdrop tap dismisses; the app's own close or a sweep adds nothing",
-    "[telemetry][alert_outcomes]") {
+    // A backdrop tap dismisses; the app's own close or a sweep adds nothing.
     lv_obj_t* dialog = confirm(Alert::ChamberStall);
     lv_obj_t* backdrop = ModalStack::instance().backdrop_for(dialog);
     REQUIRE(backdrop != nullptr);
@@ -138,10 +135,8 @@ TEST_CASE_METHOD(
     click(confirm(std::nullopt), "btn_primary");
     settle();
     CHECK(counts(Alert::ChamberStall) == Counts{3, 0, 0, 1});
-}
 
-TEST_CASE_METHOD(AlertFixture, "Alert outcomes: a dialog maps its own buttons",
-                 "[telemetry][alert_outcomes]") {
+    // A dialog maps its own buttons.
     auto open = [&] {
         auto modal = std::make_unique<SpaghettiDetectionModal>();
         modal->set_on_resume([] {});
@@ -157,6 +152,28 @@ TEST_CASE_METHOD(AlertFixture, "Alert outcomes: a dialog maps its own buttons",
     click(open(), "btn_secondary"); // Abort: acts on the detection
     settle();
     CHECK(counts(Alert::SpaghettiDetected) == Counts{2, 1, 1, 0});
+
+    // ESC dismisses only a dialog it closes.
+    auto press_esc = [&](Modal& modal) {
+        uint32_t key = LV_KEY_ESC;
+        lv_obj_send_event(modal.backdrop(), LV_EVENT_KEY, &key);
+        settle();
+    };
+    EscModal stays(true);
+    REQUIRE(stays.show(test_screen()));
+    stays.set_alert(Alert::KlippyShutdown);
+    press_esc(stays);
+    REQUIRE(stays.is_visible());
+    CHECK(counts(Alert::KlippyShutdown) == Counts{1, 0, 0, 0});
+    stays.hide();
+    settle();
+
+    EscModal closes(false);
+    REQUIRE(closes.show(test_screen()));
+    closes.set_alert(Alert::KlippyShutdown);
+    press_esc(closes);
+    REQUIRE_FALSE(closes.is_visible());
+    CHECK(counts(Alert::KlippyShutdown) == Counts{2, 0, 0, 1});
 }
 
 TEST_CASE_METHOD(TelemetryTestFixture,
@@ -252,28 +269,4 @@ TEST_CASE_METHOD(TelemetryTestFixture,
     CHECK(reported("modal_bounces").empty());
     CHECK(reported("overlay_bounces").empty());
     zero_alert_counts();
-}
-
-TEST_CASE_METHOD(AlertFixture, "Alert outcomes: ESC dismisses only a dialog it closes",
-                 "[telemetry][alert_outcomes]") {
-    auto press_esc = [&](Modal& modal) {
-        uint32_t key = LV_KEY_ESC;
-        lv_obj_send_event(modal.backdrop(), LV_EVENT_KEY, &key);
-        settle();
-    };
-    EscModal stays(true);
-    REQUIRE(stays.show(test_screen()));
-    stays.set_alert(Alert::KlippyShutdown);
-    press_esc(stays);
-    REQUIRE(stays.is_visible());
-    CHECK(counts(Alert::KlippyShutdown) == Counts{1, 0, 0, 0});
-    stays.hide();
-    settle();
-
-    EscModal closes(false);
-    REQUIRE(closes.show(test_screen()));
-    closes.set_alert(Alert::KlippyShutdown);
-    press_esc(closes);
-    REQUIRE_FALSE(closes.is_visible());
-    CHECK(counts(Alert::KlippyShutdown) == Counts{2, 0, 0, 1});
 }

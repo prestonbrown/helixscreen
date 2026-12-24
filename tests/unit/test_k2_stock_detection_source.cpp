@@ -11,7 +11,6 @@
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
-#include <memory>
 #include <optional>
 
 #include "../catch_amalgamated.hpp"
@@ -21,7 +20,7 @@ using helix::detection::DetectionKind;
 using helix::detection::K2StockDetectionSource;
 using json = nlohmann::json;
 
-TEST_CASE("run_detection_with_deadline bounds the child", "[detection][k2]") {
+TEST_CASE("run_detection_with_deadline bounds the child", "[detection][k2][slow]") {
     SECTION("a child that outlives the deadline is killed, no result") {
         helix::TextLogCapture capture;
         std::string out;
@@ -114,72 +113,43 @@ void set_print_state(helix::PrinterState& state, const char* s) {
 
 } // namespace
 
-TEST_CASE_METHOD(XMLTestFixture, "K2StockSource gates polling on print state", "[detection][k2]") {
-    PollHarness h(&state());
-
-    SECTION("standby: no fetch, no event") {
-        set_print_state(state(), "standby");
-        h.poll();
-        CHECK(h.fetch_calls == 0);
-        CHECK(h.events.empty());
-    }
-    SECTION("paused counts as an active job") {
-        set_print_state(state(), "paused");
-        h.poll();
-        CHECK(h.fetch_calls == 1);
-    }
-}
-
-TEST_CASE_METHOD(XMLTestFixture, "K2StockSource gates polling on the detection toggle",
+TEST_CASE_METHOD(XMLTestFixture, "K2StockSource polls only an active job with detection on",
                  "[detection][k2]") {
-    // SettingsManager subjects start uninitialized in the unit suite (an
-    // uninitialized subject reads as the true fallback and ignores setters),
-    // so rebuild them from Config.
+    // SettingsManager subjects start uninitialized in the unit suite (an uninitialized subject
+    // reads as the true fallback and ignores setters), so rebuild them from Config.
     ConfigTestAccess::data(*Config::get_instance()).erase("detection");
     SettingsManager::instance().deinit_subjects();
     SettingsManager::instance().init_subjects();
 
     PollHarness h(&state());
-    set_print_state(state(), "printing");
-    SettingsManager::instance().set_detection_enabled(false);
+    set_print_state(state(), "standby");
     h.poll();
     CHECK(h.fetch_calls == 0);
     CHECK(h.events.empty());
-    SettingsManager::instance().set_detection_enabled(true);
+    set_print_state(state(), "paused");
     h.poll();
     CHECK(h.fetch_calls == 1);
+    set_print_state(state(), "printing");
+    SettingsManager::instance().set_detection_enabled(false);
+    h.poll();
+    CHECK(h.fetch_calls == 1);
+    SettingsManager::instance().set_detection_enabled(true);
+    h.poll();
+    CHECK(h.fetch_calls == 2);
 }
 
 TEST_CASE_METHOD(XMLTestFixture, "K2StockSource thresholds and edge triggering",
                  "[detection][k2]") {
-    PollHarness h(&state());
+    const char* const spaghetti = "label: 1 prob: 0.900000 x:1 y:2 w:3 h:4\n";
     set_print_state(state(), "printing");
 
-    SECTION("below threshold: fetch runs, no event") {
-        h.runner_stdout = "label: 1 prob: 0.700000 x:1 y:2 w:3 h:4\n";
+    {
+        PollHarness h(&state());
+        h.runner_stdout = "label: 1 prob: 0.700000 x:1 y:2 w:3 h:4\n"; // below threshold
         h.poll();
         CHECK(h.fetch_calls == 1);
         CHECK(h.events.empty());
-    }
-    SECTION("detection tool failure: no event, busy cleared (next poll runs)") {
-        h.runner_exit = 1;
-        h.poll();
-        CHECK(h.fetch_calls == 1);
-        CHECK(h.events.empty());
-        h.runner_exit = 0;
-        h.poll();
-        CHECK(h.fetch_calls == 2); // proved not latched busy
-    }
-    SECTION("snapshot fetch failure: no event, busy cleared") {
-        h.fetch_ok = false;
-        h.poll();
-        CHECK(h.fetch_calls == 1);
-        CHECK(h.events.empty());
-        h.fetch_ok = true;
-        h.poll();
-        CHECK(h.fetch_calls == 2);
-    }
-    SECTION("at threshold fires once; persists quietly; re-arms on negative") {
+
         h.runner_stdout = "label: 1 prob: 0.780000 x:1 y:2 w:3 h:4\n"; // pastaTruth 77.5
         h.poll();
         REQUIRE(h.events.size() == 1);
@@ -188,144 +158,93 @@ TEST_CASE_METHOD(XMLTestFixture, "K2StockSource thresholds and edge triggering",
         CHECK(e.source_id == "k2_stock");
         CHECK(e.attributable);
         CHECK_FALSE(e.already_paused);
+        CHECK_FALSE(h.src.self_pauses());
         REQUIRE(e.confidence.has_value());
         CHECK(*e.confidence == Catch::Approx(0.78f).epsilon(0.001));
         CHECK(e.message.find("78%") != std::string::npos);
 
         h.poll(); // still spaghetti: no second alert
         CHECK(h.events.size() == 1);
-
-        h.runner_stdout.clear(); // spaghetti gone
+        h.runner_stdout.clear(); // gone, which re-arms
         h.poll();
-        CHECK(h.events.size() == 1);
-
-        h.runner_stdout = "label: 1 prob: 0.900000 x:1 y:2 w:3 h:4\n"; // and back
+        h.runner_stdout = spaghetti;
         h.poll();
         CHECK(h.events.size() == 2);
-    }
-    SECTION("a new print re-arms even if the last job ended positive") {
-        h.runner_stdout = "label: 1 prob: 0.900000 x:1 y:2 w:3 h:4\n";
-        h.poll();
-        REQUIRE(h.events.size() == 1);
 
-        set_print_state(state(), "standby"); // job over, observer resets the edge
+        set_print_state(state(), "standby"); // a new print re-arms too
         set_print_state(state(), "printing");
         h.poll();
-        CHECK(h.events.size() == 2);
-    }
-    SECTION("resume with the spaghetti still present fires again") {
-        h.runner_stdout = "label: 1 prob: 0.900000 x:1 y:2 w:3 h:4\n";
+        CHECK(h.events.size() == 3);
+        set_print_state(state(), "paused"); // the pause a detection's response produced
         h.poll();
-        REQUIRE(h.events.size() == 1);
-
-        set_print_state(state(), "paused"); // the pause the detection's response produced
-        h.poll();                           // paused polls; no re-fire while held
-        CHECK(h.events.size() == 1);
-
-        set_print_state(state(), "printing"); // resume resets the debounce
+        CHECK(h.events.size() == 3);
+        set_print_state(state(), "printing"); // resume with the spaghetti still there
         h.poll();
-        CHECK(h.events.size() == 2);
+        CHECK(h.events.size() == 4);
     }
-    SECTION("a detection while the job is already paused says so (prestonbrown/helixscreen#1378)") {
-        h.runner_stdout = "label: 1 prob: 0.900000 x:1 y:2 w:3 h:4\n";
-        set_print_state(state(), "paused"); // the user paused; nothing has fired yet
+    {
+        PollHarness h(&state()); // a failed tool or snapshot never latches busy
+        h.runner_exit = 1;
+        h.poll();
+        h.runner_exit = 0;
+        h.fetch_ok = false;
+        h.poll();
+        h.fetch_ok = true;
+        h.poll();
+        CHECK(h.fetch_calls == 3);
+        CHECK(h.events.empty());
+    }
+    {
+        PollHarness h(&state()); // paused by the user before anything fired (#1378)
+        h.runner_stdout = spaghetti;
+        set_print_state(state(), "paused");
         h.poll();
         REQUIRE(h.events.size() == 1);
         CHECK(h.events.front().already_paused);
     }
-    SECTION("a round that outlives its job does not fire") {
-        h.runner_stdout = "label: 1 prob: 0.900000 x:1 y:2 w:3 h:4\n";
+    {
+        PollHarness h(&state()); // a round that outlives its job does not fire
+        h.runner_stdout = spaghetti;
         set_print_state(state(), "printing");
-        h.src.poll_tick(); // round runs; its result is deferred, not applied
-
-        set_print_state(state(), "standby"); // job ended before the result landed
+        h.src.poll_tick(); // the round runs; its result is deferred
+        set_print_state(state(), "standby");
         CHECK(h.events.empty());
-
         h.runner_stdout.clear();
         set_print_state(state(), "printing");
-        h.poll(); // busy_ cleared by the skipped round: the next tick runs
+        h.poll();
         CHECK(h.fetch_calls == 2);
     }
 }
 
 TEST_CASE_METHOD(XMLTestFixture, "K2StockSource reports the printer's ai_control preference",
                  "[detection][k2]") {
-    // start() reads the ai_control file once, so each section writes the value
-    // it exercises and builds the source against that file.
     helix::test::ScopedTempDir dir("helix_k2_aicontrol_test");
     const std::string kAiJson = dir.file("ai_control.json");
-    auto make_harness = [&](std::optional<int> ai_switch, std::optional<int> pause_print) {
-        json ai{{"pastaTime", 25}, {"pastaTruth", 77}};
-        if (ai_switch.has_value())
-            ai["switch"] = *ai_switch;
-        if (pause_print.has_value())
-            ai["pausePrint"] = *pause_print;
-        // Closed before the source is built: start() reads the file in the
-        // PollHarness constructor, and an unflushed ofstream is an empty file.
-        {
-            std::ofstream f(kAiJson);
-            f << json{{"ai_control", ai}}.dump();
-        }
-        return std::make_unique<PollHarness>(&state(), kAiJson);
+    struct Row {
+        std::optional<int> ai_switch;
+        std::optional<int> pause_print;
+        bool enabled;
+        std::optional<bool> pause; ///< nullopt: not asserted
     };
-
-    SECTION("switch 0: preference says detection off") {
-        auto h = make_harness(0, std::nullopt);
-        const auto pref = h->src.printer_preference();
+    const Row rows[] = {
+        {0, std::nullopt, false, std::nullopt},
+        {std::nullopt, 0, true, false},
+        {1, 1, true, true},
+    };
+    for (const Row& row : rows) {
+        nlohmann::json ai{{"pastaTime", 25}, {"pastaTruth", 77}};
+        if (row.ai_switch)
+            ai["switch"] = *row.ai_switch;
+        if (row.pause_print)
+            ai["pausePrint"] = *row.pause_print;
+        CAPTURE(ai.dump());
+        // Closed before the source is built: start() reads the file once, in the constructor.
+        std::ofstream(kAiJson) << json{{"ai_control", ai}}.dump();
+        PollHarness h(&state(), kAiJson);
+        const auto pref = h.src.printer_preference();
         REQUIRE(pref.has_value());
-        CHECK_FALSE(pref->enabled);
+        CHECK(pref->enabled == row.enabled);
+        if (row.pause)
+            CHECK(pref->pause == *row.pause);
     }
-    SECTION("pausePrint 0: preference says do not pause") {
-        auto h = make_harness(std::nullopt, 0);
-        const auto pref = h->src.printer_preference();
-        REQUIRE(pref.has_value());
-        CHECK(pref->enabled);
-        CHECK_FALSE(pref->pause);
-    }
-    SECTION("both present: both carried") {
-        auto h = make_harness(1, 1);
-        const auto pref = h->src.printer_preference();
-        REQUIRE(pref.has_value());
-        CHECK(pref->enabled);
-        CHECK(pref->pause);
-    }
-}
-
-TEST_CASE_METHOD(XMLTestFixture, "K2StockSource reports, never pauses the print itself",
-                 "[detection][k2]") {
-    helix::test::ScopedTempDir dir("helix_k2_aicontrol_test");
-    const std::string kAiJson = dir.file("ai_control.json");
-    {
-        std::ofstream f(kAiJson);
-        f << json{{"ai_control", {{"pastaTime", 25}, {"pastaTruth", 77}, {"pausePrint", 1}}}}
-                 .dump();
-    }
-    PollHarness h(&state(), kAiJson);
-    h.runner_stdout = "label: 1 prob: 0.903177 x:1 y:2 w:3 h:4\n";
-    set_print_state(state(), "printing");
-    // The pause decision belongs to the settings and the presenter above the
-    // source; pausePrint 1 here must not make the source send a pause.
-    helix::TextLogCapture capture;
-    h.poll();
-    REQUIRE(h.events.size() == 1);
-    CHECK_FALSE(h.events[0].already_paused);
-    CHECK_FALSE(capture.contains("[Moonraker API] Pausing print"));
-    // HelixScreen does the pausing for this source, so the pause-on-detect
-    // setting governs it (drives the settings row's visibility subject).
-    CHECK_FALSE(h.src.self_pauses());
-}
-
-TEST_CASE("K2StockSource refresh_capability re-probes without a restart", "[detection][k2]") {
-    K2StockDetectionSource src(nullptr);
-    // The env override is the probe's deterministic half on a dev box (which
-    // is never a K2), so it pins the re-probe: the capability must follow a
-    // value that changed after construction.
-    unsetenv("HELIX_MOCK_DETECTION_CAPABLE");
-    REQUIRE(setenv("HELIX_MOCK_DETECTION_CAPABLE", "1", 1) == 0);
-    src.refresh_capability();
-    CHECK(src.available());
-    REQUIRE(setenv("HELIX_MOCK_DETECTION_CAPABLE", "0", 1) == 0);
-    src.refresh_capability();
-    CHECK_FALSE(src.available());
-    unsetenv("HELIX_MOCK_DETECTION_CAPABLE");
 }

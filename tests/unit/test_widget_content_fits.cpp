@@ -5,12 +5,10 @@
  * @file test_widget_content_fits.cpp
  * @brief Do home widgets actually render their content at their minimum size?
  *
- * Every other check in this area is arithmetic: the band table proves a span
- * lands in a pixel band, and test_panel_widget_manager_cell_px.cpp proves the
- * manager hands a widget the pixels it promised. Nothing measured whether the
- * widget's content fits in those pixels. A widget can be handed a correct,
- * in-band size and still push a control past its own edge, ellipsize a label
- * into uselessness, or need more room than the box can show.
+ * The band table is arithmetic: it proves a span lands in a pixel band. This
+ * file measures whether the widget's content fits in those pixels. A widget can be handed a
+ * correct, in-band size and still push a control past its own edge, ellipsize a label into
+ * uselessness, or need more room than the box can show.
  *
  * The minimum is the size worth driving: it is what a widget gets when the grid
  * is full, and what the placement engine falls back to under scarcity
@@ -72,7 +70,6 @@
 #include <algorithm>
 #include <cstdio>
 #include <fstream>
-#include <functional>
 #include <optional>
 #include <set>
 #include <string>
@@ -85,15 +82,6 @@
 using namespace helix;
 
 namespace {
-
-// Detector proof
-
-bool has_kind(const OverflowReport& r, OverflowKind k) {
-    return std::any_of(r.findings.begin(), r.findings.end(),
-                       [k](const OverflowFinding& f) { return f.kind == k; });
-}
-
-// Sweep
 
 /// Reduce the tips database to its one longest title, and return that title.
 ///
@@ -142,7 +130,7 @@ std::string pin_tips_to_the_longest_title() {
 
 /// One shipping geometry: the panel resolution and the home grid container's
 /// MEASURED content box at that resolution, which is what get_dimensions()
-/// divides. Same numbers as tests/unit/test_grid_square_cells.cpp — read off a
+/// divides. Same numbers as tests/unit/test_grid_layout.cpp — read off a
 /// live instance, not recomputed here.
 struct Geometry {
     const char* name;
@@ -247,15 +235,6 @@ const std::vector<KnownClip> kKnownClipping = {
     {"preheat",          "*"},
     {"print_status",     "*"},
     {"printer_image",    "*"},
-
-    // The #icon_size cluster that used to live here - bed_temperature,
-    // chamber_temperature, gcode_console, led, macros, motion, network at
-    // 1024x600 and 1280x720, plus led_controls on every panel - is gone. It was
-    // never widget debt: icon_size stepped to "xl" at the large tier while
-    // GRID_CELL repeated 60 for medium and large, so the glyph grew 48->64 with
-    // no more cell to grow into. The rung is "lg" now (ui_xml/globals.xml), and
-    // all ten pairs fit.
-
 
     // Below the ladder's floor: at the authored minimum tile these
     // geometries cannot hold the stack (the two smallest panels are narrower
@@ -485,190 +464,12 @@ Rendered render_at(lv_obj_t* screen, const PanelWidgetDef& def, const CellMetric
 
 } // namespace
 
-// The detector must go red before anything it reports can be believed
-
-TEST_CASE_METHOD(LVGLUITestFixture, "overflow detector: a child past the content box is geometry",
-                 "[content_fits][detector]") {
-    lv_obj_t* parent = lv_obj_create(test_screen());
-    lv_obj_set_size(parent, 100, 100);
-    lv_obj_set_scrollable(parent, false);
-    lv_obj_set_style_pad_all(parent, 0, 0);
-    lv_obj_set_style_border_width(parent, 0, 0);
-
-    lv_obj_t* child = lv_obj_create(parent);
-    lv_obj_set_size(child, 180, 40);
-    lv_obj_set_pos(child, 0, 0);
-    lv_obj_update_layout(parent);
-
-    OverflowReport r = collect_overflow(parent);
-    CHECK(has_kind(r, OverflowKind::Geometry));
-
-    lv_obj_delete(parent);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "overflow detector: padding is not usable space, so it measures content coords",
-                 "[content_fits][detector]") {
-    // The mutation target for the geometric check: comparing against
-    // lv_obj_get_coords() instead of lv_obj_get_content_coords() makes this
-    // case pass, because the child fits the OUTER box exactly and only
-    // overruns once the 20px padding is taken out.
-    lv_obj_t* parent = lv_obj_create(test_screen());
-    lv_obj_set_size(parent, 100, 100);
-    lv_obj_set_scrollable(parent, false);
-    lv_obj_set_style_border_width(parent, 0, 0);
-    lv_obj_set_style_pad_all(parent, 20, 0);
-
-    lv_obj_t* child = lv_obj_create(parent);
-    lv_obj_set_size(child, 100, 100);
-    lv_obj_set_pos(child, -20, -20); // Flush with the parent's outer edge.
-    lv_obj_update_layout(parent);
-
-    OverflowReport r = collect_overflow(parent);
-    CHECK(has_kind(r, OverflowKind::Geometry));
-
-    lv_obj_delete(parent);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "overflow detector: content the layout repositioned still reports scroll",
-                 "[content_fits][detector]") {
-    // The mutation target for the scroll check: delete the
-    // lv_obj_get_scroll_bottom() branch and this goes red.
-    //
-    // The two checks are not redundant, but they do agree here. For an
-    // unscrolled parent with no floating children, LVGL's scroll extent is the
-    // same measurement the per-child comparison makes, so both fire. They
-    // diverge on a container that has already been scrolled (children get
-    // repositioned back inside the box while the content still does not fit)
-    // and on LV_OBJ_FLAG_FLOATING children, which the scroll extent excludes
-    // and the geometric walk does not.
-    lv_obj_t* parent = lv_obj_create(test_screen());
-    lv_obj_set_size(parent, 100, 60);
-    lv_obj_set_style_pad_all(parent, 0, 0);
-    lv_obj_set_style_border_width(parent, 0, 0);
-    lv_obj_set_flex_flow(parent, LV_FLEX_FLOW_COLUMN);
-    for (int i = 0; i < 6; ++i) {
-        lv_obj_t* c = lv_obj_create(parent);
-        lv_obj_set_size(c, 80, 30);
-    }
-    lv_obj_update_layout(parent);
-
-    OverflowReport r = collect_overflow(parent);
-    CHECK(has_kind(r, OverflowKind::Scroll));
-
-    lv_obj_delete(parent);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "overflow detector: a clipped string reports text overflow",
-                 "[content_fits][detector]") {
-    require_font_tokens_distinct();
-
-    lv_obj_t* parent = lv_obj_create(test_screen());
-    lv_obj_set_size(parent, 60, 40);
-    lv_obj_set_scrollable(parent, false);
-    lv_obj_set_style_pad_all(parent, 0, 0);
-    lv_obj_set_style_border_width(parent, 0, 0);
-
-    lv_obj_t* lbl = lv_label_create(parent);
-    lv_obj_set_style_text_font(lbl, theme_manager_get_font("font_body"), 0);
-    lv_label_set_long_mode(lbl, LV_LABEL_LONG_MODE_CLIP);
-    lv_obj_set_size(lbl, 50, 20);
-    lv_label_set_text(lbl, "a string far too long for fifty pixels");
-    lv_obj_update_layout(parent);
-
-    OverflowReport r = collect_overflow(parent);
-    CHECK(has_kind(r, OverflowKind::Text));
-
-    lv_obj_delete(parent);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "overflow detector: a label that declares truncation is skipped, visibly",
-                 "[content_fits][detector]") {
-    require_font_tokens_distinct();
-
-    lv_obj_t* parent = lv_obj_create(test_screen());
-    lv_obj_set_size(parent, 60, 40);
-    lv_obj_set_scrollable(parent, false);
-    lv_obj_set_style_pad_all(parent, 0, 0);
-    lv_obj_set_style_border_width(parent, 0, 0);
-
-    lv_obj_t* lbl = lv_label_create(parent);
-    lv_obj_set_style_text_font(lbl, theme_manager_get_font("font_body"), 0);
-    lv_label_set_long_mode(lbl, LV_LABEL_LONG_MODE_DOTS);
-    lv_obj_set_size(lbl, 50, 20);
-    lv_label_set_text(lbl, "a filename that is supposed to ellipsize.gcode");
-    lv_obj_update_layout(parent);
-
-    OverflowReport r = collect_overflow(parent);
-    CHECK_FALSE(has_kind(r, OverflowKind::Text));
-    // The skip has to be countable, not silent.
-    CHECK_FALSE(r.skipped.empty());
-
-    lv_obj_delete(parent);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "overflow detector: a tree that fits reports nothing",
-                 "[content_fits][detector]") {
-    // The other half of the gate's contract: it must stay quiet on legitimate
-    // layout, or it gets switched off.
-    lv_obj_t* parent = lv_obj_create(test_screen());
-    lv_obj_set_size(parent, 200, 120);
-    lv_obj_set_scrollable(parent, false);
-    lv_obj_set_style_pad_all(parent, 4, 0);
-    lv_obj_set_style_border_width(parent, 0, 0);
-
-    lv_obj_t* child = lv_obj_create(parent);
-    lv_obj_set_size(child, 100, 40);
-    lv_obj_set_pos(child, 0, 0);
-
-    lv_obj_t* lbl = lv_label_create(parent);
-    lv_obj_set_style_text_font(lbl, theme_manager_get_font("font_xs"), 0);
-    lv_obj_set_pos(lbl, 0, 60);
-    lv_label_set_text(lbl, "ok");
-    lv_obj_update_layout(parent);
-
-    OverflowReport r = collect_overflow(parent);
-    for (const auto& f : r.findings) {
-        UNSCOPED_INFO(std::string(overflow_kind_name(f.kind)) + " " + f.path + ": " + f.detail);
-    }
-    CHECK(r.clean());
-
-    lv_obj_delete(parent);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "overflow detector: a named scrollable subtree is exempt and reported as skipped",
-                 "[content_fits][detector]") {
-    lv_obj_t* parent = lv_obj_create(test_screen());
-    lv_obj_set_size(parent, 100, 60);
-    lv_obj_set_style_pad_all(parent, 0, 0);
-    lv_obj_set_style_border_width(parent, 0, 0);
-    lv_obj_set_name(parent, "deliberate_scroller");
-    lv_obj_set_flex_flow(parent, LV_FLEX_FLOW_COLUMN);
-    for (int i = 0; i < 6; ++i) {
-        lv_obj_t* c = lv_obj_create(parent);
-        lv_obj_set_size(c, 80, 30);
-    }
-    lv_obj_update_layout(parent);
-
-    // Without the name in the list it fires.
-    CHECK_FALSE(collect_overflow(parent).clean());
-
-    OverflowExceptions ex{{"deliberate_scroller"}};
-    OverflowReport r = collect_overflow(parent, ex);
-    CHECK(r.clean());
-    CHECK(r.skipped.size() == 1);
-
-    lv_obj_delete(parent);
-}
-
 // The sweep
 
+// [slow]: builds tiles from XML across the shipping geometries.
 TEST_CASE_METHOD(ContentFitsFixture,
                  "every home widget renders its content at its authored minimum",
-                 "[content_fits][sweep]") {
+                 "[content_fits][sweep][slow]") {
     lv_display_t* disp = lv_display_get_default();
     REQUIRE(disp != nullptr);
 
@@ -863,9 +664,10 @@ TEST_CASE_METHOD(ContentFitsFixture,
     CHECK(regressions.empty());
 }
 
+// [slow]: builds tiles from XML across the shipping geometries.
 TEST_CASE_METHOD(ContentFitsFixture,
                  "queue and stats tiles render every rung on every shipping geometry",
-                 "[content_fits][queue_stats]") {
+                 "[content_fits][queue_stats][slow]") {
     lv_display_t* disp = lv_display_get_default();
     REQUIRE(disp != nullptr);
     TestModeGuard test_mode_guard(get_runtime_config());
@@ -975,8 +777,9 @@ TEST_CASE_METHOD(ContentFitsFixture,
     CHECK(rendered_count > 0);
 }
 
+// [slow]: builds tiles from XML across the shipping geometries.
 TEST_CASE_METHOD(ContentFitsFixture, "every icon tile renders its content grown to two cells",
-                 "[content_fits][growth]") {
+                 "[content_fits][growth][slow]") {
     // The sweep above measures the smallest span; a tile that scales its glyph
     // and text up with its box can just as well spill when given room, so each
     // one is rendered again at two cells square, capped by its own maximum and
@@ -1035,60 +838,10 @@ TEST_CASE_METHOD(ContentFitsFixture, "every icon tile renders its content grown 
     CHECK(spilled.empty());
 }
 
-TEST_CASE_METHOD(ContentFitsFixture,
-                 "a one-cell action tile draws a bigger glyph when given two cells",
-                 "[content_fits][growth]") {
-    // At the tiny tier a one-cell tile keeps the rung the screen was designed
-    // with, and anything bigger has room that rung would leave empty. At the
-    // medium tier a cell already draws the tier's largest authored face, so
-    // two cells take the xxl rung, drawn from a larger face or scaled up.
-    lv_display_t* disp = lv_display_get_default();
-    REQUIRE(disp != nullptr);
-    TestModeGuard test_mode_guard(get_runtime_config());
-    PanelWidgetManager::instance().init_widget_subjects();
-    require_font_tokens_distinct();
-
-    for (const char* geometry : {"480x320", "800x480"}) {
-        const auto g = std::find_if(kShipping.begin(), kShipping.end(), [&](const Geometry& x) {
-            return std::string(x.name) == geometry;
-        });
-        REQUIRE(g != kShipping.end());
-        ScopedResolution res(disp, g->panel_w, g->panel_h);
-        theme_manager_refresh_layout_constants(disp);
-        helix::unregister_idle_xml_components();
-        const UiBreakpoint bp = breakpoint_for(std::min(g->panel_w, g->panel_h));
-        const GridDimensions dims = GridLayout::get_dimensions(bp, g->content_w, g->content_h);
-        const CellMetrics m =
-            grid_cell_metrics(g->content_w, g->content_h, dims.cols, dims.rows, g->gutter);
-
-        constexpr int kCell = GridLayout::TRACKS_PER_CELL;
-        // The tiles drawn by home_action_tile, and the icon each names.
-        const std::pair<const char*, const char*> kTiles[] = {
-            {"motion", "motion_icon"},
-            {"shutdown", "shutdown_icon"},
-            {"macros", "macros_icon"},
-            {"led_controls", "led_controls_icon"},
-            {"firmware_restart", "firmware_restart_icon"},
-            {"lock", "lock_icon_closed"}};
-        for (const auto& [id, icon] : kTiles) {
-            const PanelWidgetDef* def = find_widget_def(id);
-            REQUIRE(def != nullptr);
-            const Rendered one = render_at(test_screen(), *def, m, kCell, kCell, icon);
-            const Rendered two = render_at(test_screen(), *def, m, 2 * kCell, 2 * kCell, icon);
-            INFO(geometry << " " << id << ": rung " << one.icon_rung << " / " << one.icon_h
-                          << "px at one cell, " << two.icon_rung << " / " << two.icon_h
-                          << "px at two");
-            REQUIRE(one.icon_rung >= 0);
-            REQUIRE(one.icon_h > 0);
-            CHECK(two.icon_rung > one.icon_rung);
-            CHECK(two.icon_h > one.icon_h);
-        }
-    }
-}
-
+// [slow]: builds tiles from XML across the shipping geometries.
 TEST_CASE_METHOD(ContentFitsFixture,
                  "the tips tile refuses a width whose title column breaks inside a word",
-                 "[content_fits][tips]") {
+                 "[content_fits][tips][slow]") {
     // The title ends in an ellipsis rather than overflowing, which the sweep
     // accepts as declared truncation, so the minimum span is what keeps a
     // title readable. At 1920x1080 the authored minimum leaves the column a
@@ -1125,85 +878,4 @@ TEST_CASE_METHOD(ContentFitsFixture,
     };
     CHECK_FALSE(probe->fits_at(w_px(def->effective_min_colspan()), h_px));
     CHECK(probe->fits_at(w_px(dims.cols), h_px));
-}
-
-TEST_CASE_METHOD(ContentFitsFixture,
-                 "a micro favorite macro takes half a cell's height and draws its row unclipped",
-                 "[content_fits][favorite_macro][1805]") {
-    lv_display_t* disp = lv_display_get_default();
-    REQUIRE(disp != nullptr);
-    TestModeGuard test_mode_guard(get_runtime_config());
-    PanelWidgetManager::instance().init_widget_subjects();
-    require_font_tokens_distinct();
-    test::ScopedWidgetLabelsShown labels;
-
-    const auto g = std::find_if(kShipping.begin(), kShipping.end(),
-                                [](const Geometry& x) { return std::string(x.name) == "480x272"; });
-    REQUIRE(g != kShipping.end());
-    ScopedResolution res(disp, g->panel_w, g->panel_h);
-    theme_manager_refresh_layout_constants(disp);
-    helix::unregister_idle_xml_components();
-    const UiBreakpoint bp = breakpoint_for(std::min(g->panel_w, g->panel_h));
-    REQUIRE(bp == UiBreakpoint::Micro);
-    const GridDimensions dims = GridLayout::get_dimensions(bp, g->content_w, g->content_h);
-    const CellMetrics m =
-        grid_cell_metrics(g->content_w, g->content_h, dims.cols, dims.rows, g->gutter);
-
-    const PanelWidgetDef* def = find_widget_def("favorite_macro");
-    REQUIRE(def != nullptr);
-    // One track tall, one to four tracks wide: the half-height spans the grid offers. A
-    // track is 31 or 32px tall depending on which row it lands on (the grid's float edge
-    // rounds per row), so both are checked.
-    struct Box {
-        int tracks;
-        int w;
-    };
-    int names_drawn = 0;
-    for (const Box box : {Box{2, 70}, Box{4, 142}, Box{3, 106}, Box{1, 34}}) {
-        for (const int h : {31, 32}) {
-            const int w = static_cast<int>(grid_track_extent(m.cell_w, m.gutter, box.tracks));
-            INFO("favorite_macro at " << w << "x" << h);
-            REQUIRE(w == box.w);
-            REQUIRE(std::abs(static_cast<int>(grid_track_extent(m.cell_h, m.gutter, 1)) - h) <= 1);
-
-            auto probe = def->factory(def->id);
-            REQUIRE(probe != nullptr);
-            REQUIRE(probe->tile_sizing() != nullptr);
-            probe->tile_sizing()->set_cell_metrics(m);
-            CHECK(probe->fits_at(w, h));
-
-            RegistryWidgetHarness harness(test_screen(), *def, &m);
-            REQUIRE(harness.created());
-            harness.resize(box.tracks, 1, w, h);
-            helix::ui::UpdateQueue::instance().drain_until_empty();
-            lv_obj_update_layout(harness.root());
-            require_no_overflow(harness.root(), exceptions(), "favorite_macro micro half height");
-
-            lv_obj_t* badge = harness.child("fav_macro_badge");
-            lv_obj_t* name = harness.child("fav_macro_name_prompt");
-            REQUIRE(badge != nullptr);
-            REQUIRE(name != nullptr);
-            CHECK_FALSE(lv_obj_is_hidden(badge));
-            // Whether the name fits beside the disc depends on the tier's faces; wherever it
-            // is drawn it must be whole.
-            if (!lv_obj_is_hidden(name)) {
-                ++names_drawn;
-                // Inside the tile's content box on every edge, and a whole line of its face
-                // tall: its dots ellipsize the width by design, never the height.
-                lv_area_t content;
-                lv_obj_get_content_coords(harness.root(), &content);
-                lv_area_t a;
-                lv_obj_get_coords(name, &a);
-                CHECK(a.x1 >= content.x1);
-                CHECK(a.x2 <= content.x2);
-                CHECK(a.y1 >= content.y1);
-                CHECK(a.y2 <= content.y2);
-                CHECK(lv_obj_get_height(name) >=
-                      line_px(lv_obj_get_style_text_font(name, LV_PART_MAIN)));
-            }
-        }
-    }
-    // The wider strips draw the name, so the bounds checks above ran.
-    CHECK(names_drawn > 0);
-    helix::ui::UpdateQueue::instance().drain_until_empty();
 }

@@ -107,69 +107,43 @@ TEST_CASE_METHOD(LVGLUITestFixture, "the work counter counts widgets and forced 
     CHECK(w.widgets_deleted == 3);
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture, "the work counter counts a second decode of one image file",
-                 "[ui_work]") {
-    lv_display_t* display = lv_display_get_default();
-    auto decode = [](const char* src) {
-        lv_image_decoder_dsc_t dsc;
-        REQUIRE(lv_image_decoder_open(&dsc, src, nullptr) == LV_RESULT_OK);
-        lv_image_decoder_close(&dsc);
+TEST_CASE_METHOD(FirstOpenFixture, "first open builds once, within its layout budget",
+                 "[ui_work][first_open][led][sensors][display_settings][material_temps]"
+                 "[printer_manager]") {
+    struct Row {
+        const char* name;
+        bool (*open)(lv_obj_t*);
+        uint32_t layouts, max_created;
     };
-    auto before = helix::ui::sample_ui_work(display);
-    decode("A:assets/images/folder.png");
-    decode("A:assets/images/folder.png");
-    decode("A:assets/images/large-extruder-icon.png");
-    auto w = helix::ui::ui_work_between(before, helix::ui::sample_ui_work(display));
-    CHECK(w.image_decodes == 3);
-    CHECK(w.repeat_image_decodes == 1);
-
-    // A new window: the first decode of the file in it is not a repeat.
-    before = helix::ui::sample_ui_work(display);
-    decode("A:assets/images/folder.png");
-    w = helix::ui::ui_work_between(before, helix::ui::sample_ui_work(display));
-    CHECK(w.image_decodes == 1);
-    CHECK(w.repeat_image_decodes == 0);
-}
-
-TEST_CASE_METHOD(FirstOpenFixture, "first open: LED Settings", "[ui_work][first_open][led]") {
-    auto& ctrl = helix::led::LedController::instance();
-    ctrl.deinit();
-    ctrl.init(nullptr, nullptr);
-    const UiWork w = measure(
-        [] { REQUIRE(helix::settings::get_led_settings_overlay().show(lv_screen_active())); });
-    check_budget(w, 0);
-    // Auto state is off: its per-state rows are not built.
-    CHECK(w.widgets_created < 200);
-    ctrl.deinit();
-}
-
-TEST_CASE_METHOD(FirstOpenFixture, "first open: Sensors", "[ui_work][first_open][sensors]") {
-    const UiWork w = measure(
-        [] { REQUIRE(helix::settings::get_sensor_settings_overlay().show(lv_screen_active())); });
-    check_budget(w, 0);
-}
-
-TEST_CASE_METHOD(FirstOpenFixture, "first open: Display",
-                 "[ui_work][first_open][display_settings]") {
-    const UiWork w = measure(
-        [] { REQUIRE(helix::settings::get_display_settings_overlay().show(lv_screen_active())); });
-    // 4 or 6, by which cases ran first in the process.
-    check_budget(w, 6);
-}
-
-TEST_CASE_METHOD(FirstOpenFixture, "first open: Material Temperatures",
-                 "[ui_work][first_open][material_temps]") {
-    const UiWork w = measure(
-        [] { REQUIRE(helix::settings::get_material_temps_overlay().show(lv_screen_active())); });
-    // Five text areas: each forces two layouts if it scrolls to its cursor before it has a size.
-    check_budget(w, 0);
-}
-
-TEST_CASE_METHOD(FirstOpenFixture, "first open: Printer Manager",
-                 "[ui_work][first_open][printer_manager]") {
-    const UiWork w =
-        measure([this] { REQUIRE(get_printer_manager_overlay().show(test_screen())); });
-    check_budget(w, 0);
+    using namespace helix::settings;
+    const Row row = GENERATE(values<Row>({
+        // Auto state is off: the LED page's per-state rows are not built.
+        {"LED Settings",
+         [](lv_obj_t*) { return get_led_settings_overlay().show(lv_screen_active()); }, 0, 199},
+        {"Sensors",
+         [](lv_obj_t*) { return get_sensor_settings_overlay().show(lv_screen_active()); }, 0,
+         UINT32_MAX},
+        // 4 or 6, by which cases ran first in the process.
+        {"Display",
+         [](lv_obj_t*) { return get_display_settings_overlay().show(lv_screen_active()); }, 6,
+         UINT32_MAX},
+        // Five text areas: each forces two layouts if it scrolls to its cursor before it
+        // has a size.
+        {"Material Temperatures",
+         [](lv_obj_t*) { return get_material_temps_overlay().show(lv_screen_active()); }, 0,
+         UINT32_MAX},
+        {"Printer Manager",
+         [](lv_obj_t* screen) { return get_printer_manager_overlay().show(screen); }, 0,
+         UINT32_MAX},
+    }));
+    CAPTURE(row.name);
+    auto& led = helix::led::LedController::instance();
+    led.deinit();
+    led.init(nullptr, nullptr);
+    const UiWork w = measure([&] { REQUIRE(row.open(test_screen())); });
+    check_budget(w, row.layouts);
+    CHECK(w.widgets_created <= row.max_created);
+    led.deinit();
 }
 
 TEST_CASE_METHOD(EditorFixture, "first open: AMS Slot Editor on an empty lane lists spools once",

@@ -35,9 +35,6 @@ struct PIDCalibrationPanelTestAccess {
     static void start_clicked(PIDCalibrationPanel& p) {
         p.handle_start_clicked();
     }
-    static void measure_fan_row_clicked(PIDCalibrationPanel& p) {
-        p.handle_measure_fan_row_clicked();
-    }
     static void switch_mpc_clicked(PIDCalibrationPanel& p) {
         p.handle_switch_mpc_clicked();
     }
@@ -82,10 +79,6 @@ struct PIDCalibrationPanelTestAccess {
     }
     static std::string error_message(PIDCalibrationPanel& p) {
         return lv_subject_get_string(p.subj_error_message_.get());
-    }
-    /// The control-type query on_activate() runs, with the method preselected.
-    static void detect_control_type(PIDCalibrationPanel& p) {
-        p.detect_heater_control_type(true);
     }
     static std::vector<helix::system::ConfigEdit> mpc_migration_edits(PIDCalibrationPanel& p) {
         return p.control_migration_edits(PIDCalibrationPanel::CalibMethod::MPC);

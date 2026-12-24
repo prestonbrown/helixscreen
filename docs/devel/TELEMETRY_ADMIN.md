@@ -606,7 +606,7 @@ The R2 object loop/state.json in the same bucket holds three maps: fingerprint t
 
 ### Printer candidates
 
-`scripts/telemetry-printer-issues.py` reads the output of `scripts/telemetry-printer-profiles.py --json --candidates` and files one issue per unrecognized hardware cluster with a draft `printer_database.json` entry (built by `scripts/telemetry-update-printer-db.py`). It uses the same fingerprint form as the Worker, with kind `printer`. It looks issues up by listing `label:telemetry` issues and matching the marker locally. The device threshold and the new-issue cap are constants at the top of the script and mirror `PRINTER_ISSUE_DEVICES` and `NEW_ISSUES_PER_RUN`.
+`scripts/telemetry-printer-issues.py` reads the output of `scripts/telemetry-printer-profiles.py --json --candidates` and files one issue per unrecognized hardware cluster (printers with no saved model, or saved as `Unknown` or `Custom/Other`) with a draft `printer_database.json` entry (built by `scripts/telemetry-update-printer-db.py`). It uses the same fingerprint form as the Worker, with kind `printer`. It looks issues up by listing `label:telemetry` issues and matching the marker locally. The device threshold and the new-issue cap are constants at the top of the script and mirror `PRINTER_ISSUE_DEVICES` and `NEW_ISSUES_PER_RUN`.
 
 The workflow pulls the last 28 days of telemetry with `HELIX_TELEMETRY_ADMIN_KEY` and skips itself when that secret is unset. A scheduled run files for real only when the repository variable `TELEMETRY_PRINTER_ISSUES_LIVE` is `true`; otherwise it prints what it would file. A manual `workflow_dispatch` is dry unless `dry_run` is set to false. A printer issue is closed when its database entry lands, and unlike the Worker's issues it is not reopened.
 

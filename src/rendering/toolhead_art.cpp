@@ -20,6 +20,10 @@ constexpr int32_t kHeightPerScale = 8;
 constexpr int32_t kPathTierHeight = 72;
 constexpr uint32_t kNoFilament = 0xff000000u;
 constexpr uint32_t kUnloadedTip = 0x3a3a3a;
+// A tip painted near-black (every channel at or under this) is held at kDarkestTip after shading.
+constexpr uint8_t kNearBlack = 72;
+// The luma that stands a tip off both dark backgrounds while it still reads as black.
+constexpr int kDarkestTip = 80;
 
 unsigned g_builds = 0;
 
@@ -62,6 +66,17 @@ inline void blend_over(uint8_t* dst, uint8_t b, uint8_t g, uint8_t r, uint8_t a)
     dst[3] = static_cast<uint8_t>(out_a / 255u);
 }
 
+// A near-black @p tint darkened by @p shade, then raised to kDarkestTip with its hue kept. It is
+// blended as one color, so an antialiased edge of the tip is as visible as its middle.
+lv_color_t dark_tip_color(lv_color_t tint, uint8_t shade) {
+    const auto shaded = [&](uint8_t c) { return c * (255 - shade) / 255; };
+    const int r = shaded(tint.red), g = shaded(tint.green), b = shaded(tint.blue);
+    const int lift = std::max(0, kDarkestTip - (r * 54 + g * 183 + b * 19) / 256);
+    return lv_color_make(static_cast<uint8_t>(std::min(255, r + lift)),
+                         static_cast<uint8_t>(std::min(255, g + lift)),
+                         static_cast<uint8_t>(std::min(255, b + lift)));
+}
+
 } // namespace
 
 const ToolheadArt* toolhead_art_for(ToolheadStyle style) {
@@ -95,9 +110,16 @@ ToolheadArtPoint toolhead_art_entry(const ToolheadArt& art, int32_t cx, int32_t 
 void toolhead_art_compose(uint8_t* body, const uint8_t* mask, const uint8_t* shade, int32_t w,
                           int32_t h, lv_color_t tint) {
     const size_t count = static_cast<size_t>(w) * static_cast<size_t>(h);
+    const bool near_black = std::max({tint.red, tint.green, tint.blue}) <= kNearBlack;
     for (size_t i = 0; i < count; ++i) {
         uint8_t* p = body + i * 4;
-        blend_over(p, tint.blue, tint.green, tint.red, mask[i * 4 + 3]);
+        const uint8_t tip = mask[i * 4 + 3];
+        if (near_black && tip > 0) {
+            const lv_color_t c = dark_tip_color(tint, shade[i * 4 + 3]);
+            blend_over(p, c.blue, c.green, c.red, tip);
+            continue;
+        }
+        blend_over(p, tint.blue, tint.green, tint.red, tip);
         blend_over(p, 0, 0, 0, shade[i * 4 + 3]);
     }
 }

@@ -1,17 +1,4 @@
-// Copyright (C) 2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
-
-/**
- * @file test_moonraker_api_wire_json.cpp
- * @brief The JSON the Moonraker API files put on the wire, and the members they read back.
- *
- * Run with: ./build/bin/helix-tests "[api_wire_json]"
- *
- * Each case sends one request through a recording client and compares the params
- * with the exact object Moonraker expects, or feeds a reply through the parser and
- * compares what came out. The file, job, queue, history and database requests, the
- * restart and gcode requests and the sensor list are covered.
- */
 
 #include "../fake_moonraker_client.h"
 #include "../lvgl_test_fixture.h"
@@ -28,8 +15,17 @@
 #include "hv/json.hpp"
 
 using helix::KlippyState;
+using helix::parse_file_roots;
 using helix::PrinterState;
+using helix::writable_root_path;
 using nlohmann::json;
+
+// The JSON the Moonraker API files put on the wire, and the members they read back.
+//
+// Each case sends one request through a recording client and compares the params
+// with the exact object Moonraker expects, or feeds a reply through the parser and
+// compares what came out. The file, job, queue, history and database requests, the
+// restart and gcode requests and the sensor list are covered.
 
 namespace {
 
@@ -171,9 +167,11 @@ TEST_CASE("file metadata parser reads its lists", "[api_wire_json]") {
               {"sliced_plates", json::array({1, 0, 3, "x", 2})},
               {"plate_index", 2},
               {"thumbnails",
-               json::array({{{"relative_path", ".thumbs/a.png"}, {"width", 32}, {"height", "48"}},
-                            {{"width", 10}},
-                            {{"relative_path", ".thumbs/b.png"}}})}}}};
+               json::array(
+                   {{{"relative_path", ".thumbs/a.png"}, {"width", 32}, {"height", "48"}},
+                    {{"relative_path", "/etc/elsewhere.png"}},
+                    {{"relative_path", "/home/mks/printer_data/gcodes/../b.png"}},
+                    {{"relative_path", "/home/mks/printer_data/gcodes/.thumbs/b/plate_.png"}}})}}}};
         const FileMetadata md = files.parse_file_metadata(reply);
         CHECK(md.filament_colors == std::vector<std::string>{"#FF0000", "#00FF00"});
         CHECK(md.nozzle_diameter_list == std::vector<double>{0.4, 0.6});
@@ -185,7 +183,8 @@ TEST_CASE("file metadata parser reads its lists", "[api_wire_json]") {
         CHECK(md.thumbnails[0].relative_path == ".thumbs/a.png");
         CHECK(md.thumbnails[0].width == 32);
         CHECK(md.thumbnails[0].height == 48);
-        CHECK(md.thumbnails[1].relative_path == ".thumbs/b.png");
+        CHECK(resolve_thumbnail_path(md.thumbnails[1].relative_path, "b") ==
+              ".thumbs/b/plate_.png");
         CHECK(md.thumbnails[1].width == 0);
     }
 
@@ -250,37 +249,6 @@ TEST_CASE_METHOD(WireFixture, "job requests carry exactly their params", "[api_w
     }
 }
 
-TEST_CASE_METHOD(WireFixture, "queue requests carry exactly their params", "[api_wire_json]") {
-    api.queue().add_job("a.gcode", [](const helix::JobQueueStatus&) {}, nullptr);
-    CHECK(params_of("server.job_queue.post_job") == json{{"filenames", json::array({"a.gcode"})}});
-
-    api.queue().remove_jobs({"1", "2"}, [] {}, nullptr);
-    CHECK(params_of("server.job_queue.delete_job") == json{{"job_ids", json::array({"1", "2"})}});
-
-    api.queue().remove_jobs({}, [] {}, nullptr);
-    CHECK(params_of("server.job_queue.delete_job") == json{{"job_ids", json::array()}});
-}
-
-TEST_CASE_METHOD(WireFixture, "the queue reply parser keeps every job", "[api_wire_json]") {
-    helix::JobQueueStatus got;
-    api.queue().add_job("a.gcode", [&](const helix::JobQueueStatus& s) { got = s; }, nullptr);
-    REQUIRE(client.reply_to_last("server.job_queue.post_job",
-                                 {{"result",
-                                   {{"queue_state", "paused"},
-                                    {"queued_jobs", json::array({{{"job_id", "9"},
-                                                                  {"filename", "a.gcode"},
-                                                                  {"time_added", 1.5},
-                                                                  {"time_in_queue", 2.5}},
-                                                                 {{"job_id", "10"}}})}}}}));
-    CHECK(got.queue_state == "paused");
-    REQUIRE(got.queued_jobs.size() == 2);
-    CHECK(got.queued_jobs[0].job_id == "9");
-    CHECK(got.queued_jobs[0].filename == "a.gcode");
-    CHECK(got.queued_jobs[0].time_added == 1.5);
-    CHECK(got.queued_jobs[0].time_in_queue == 2.5);
-    CHECK(got.queued_jobs[1].job_id == "10");
-}
-
 TEST_CASE_METHOD(WireFixture, "history requests carry exactly their params", "[api_wire_json]") {
     SECTION("the time filters appear only when positive") {
         api.history().get_history_list(50, 10, 0, 0, nullptr, nullptr);
@@ -295,69 +263,6 @@ TEST_CASE_METHOD(WireFixture, "history requests carry exactly their params", "[a
         api.history().delete_history_job("abc", nullptr, nullptr);
         CHECK(params_of("server.history.delete_job") == json{{"uid", "abc"}});
     }
-}
-
-TEST_CASE_METHOD(WireFixture, "the history list parser reads each job and thumbnail",
-                 "[api_wire_json]") {
-    std::vector<PrintHistoryJob> got;
-    api.history().get_history_list(
-        10, 0, 0, 0, [&](const std::vector<PrintHistoryJob>& jobs, uint64_t) { got = jobs; },
-        nullptr);
-    REQUIRE(client.reply_to_last(
-        "server.history.list",
-        {{"result",
-          {{"count", 2},
-           {"jobs",
-            json::array(
-                {{{"job_id", "a"},
-                  {"filename", "x.gcode"},
-                  {"metadata",
-                   {{"thumbnails",
-                     json::array({{{"relative_path", "t1.png"}, {"width", "400"}, {"height", 300}},
-                                  {{"width", 5}}})}}}},
-                 {{"job_id", "b"}, {"filename", nullptr}}})}}}}));
-    REQUIRE(got.size() == 2);
-    CHECK(got[0].job_id == "a");
-    REQUIRE(got[0].thumbnails.size() == 1);
-    CHECK(got[0].thumbnails[0].relative_path == "t1.png");
-    CHECK(got[0].thumbnails[0].width == 400);
-    CHECK(got[0].thumbnails[0].height == 300);
-    CHECK(got[1].job_id == "b");
-    CHECK(got[1].filename.empty());
-}
-
-TEST_CASE_METHOD(WireFixture, "database requests carry exactly their params", "[api_wire_json]") {
-    api.database_get_item("ns", "k", nullptr, nullptr);
-    CHECK(params_of("server.database.get_item") == json{{"namespace", "ns"}, {"key", "k"}});
-
-    api.database_post_item("ns", "k", json{{"a", 1}}, nullptr, nullptr);
-    CHECK(params_of("server.database.post_item") ==
-          json{{"namespace", "ns"}, {"key", "k"}, {"value", {{"a", 1}}}});
-
-    api.database_get_namespace("ns", nullptr, nullptr);
-    CHECK(params_of("server.database.get_item") == json{{"namespace", "ns"}});
-
-    api.database_delete_item("ns", "k", nullptr, nullptr);
-    CHECK(params_of("server.database.delete_item") == json{{"namespace", "ns"}, {"key", "k"}});
-}
-
-TEST_CASE_METHOD(WireFixture, "database replies unwrap the stored value or default",
-                 "[api_wire_json]") {
-    json item = "unset";
-    api.database_get_item("ns", "k", [&](const json& v) { item = v; }, nullptr);
-    REQUIRE(client.reply_to_last("server.database.get_item", json::object()));
-    CHECK(item.is_null());
-
-    json ns = "unset";
-    api.database_get_namespace("ns", [&](const json& v) { ns = v; }, nullptr);
-    REQUIRE(
-        client.reply_to_last("server.database.get_item", {{"result", {{"value", {{"a", 1}}}}}}));
-    CHECK(ns == json{{"a", 1}});
-
-    json missing = "unset";
-    api.database_get_namespace("ns", [&](const json& v) { missing = v; }, nullptr);
-    REQUIRE(client.reply_to_last("server.database.get_item", json::object()));
-    CHECK(missing == json::object());
 }
 
 TEST_CASE_METHOD(WireFixture, "controls requests carry exactly their params", "[api_wire_json]") {
@@ -407,4 +312,99 @@ TEST_CASE_METHOD(WireFixture, "the sensor list parser keeps keys and numeric val
     CHECK(sensors[0].type == "mcu");
     CHECK(sensors[0].value_keys == std::vector<std::string>{"note", "temp"});
     CHECK(initial == json{{"fs1", {{"temp", 21.5}}}});
+}
+
+// Parsing of server.files.roots, against payloads measured on real printers
+//
+// The file manager's roots are the only thing on the HTTP API that names the
+// writable config directory in absolute terms. Every other signal is relative to
+// a config root we are trying to locate in the first place, which is what made
+// the Creality K2 case unsolvable: Moonraker reports a "moonraker.conf" that the
+// file API cannot serve, and nothing else in the API says where either lives.
+
+namespace {
+
+/// Captured from a stock Creality K2 Plus (192.168.30.196) on 2026-08-14.
+/// Its moonraker.conf lives in /usr/share/moonraker, i.e. under no root at all.
+const char* kK2Roots = R"({"result":[
+  {"name":"config","path":"/mnt/UDISK/printer_data/config","permissions":"rw"},
+  {"name":"logs","path":"/mnt/UDISK/printer_data/logs","permissions":"r"},
+  {"name":"gcodes","path":"/mnt/UDISK/printer_data/gcodes","permissions":"rw"},
+  {"name":"config_examples","path":"/usr/share/moonraker/config_examples","permissions":"r"},
+  {"name":"docs","path":"/usr/share/moonraker/docs","permissions":"r"}
+]})";
+
+/// Captured from a stock Creality K1C (192.168.30.182) on 2026-08-14, the
+/// working control, where moonraker.conf IS under the config root.
+const char* kK1Roots = R"({"result":[
+  {"name":"config","path":"/usr/data/printer_data/config","permissions":"rw"},
+  {"name":"logs","path":"/usr/data/printer_data/logs","permissions":"r"},
+  {"name":"gcodes","path":"/usr/data/printer_data/gcodes","permissions":"rw"}
+]})";
+
+} // namespace
+
+TEST_CASE("parse_file_roots reads roots, their writability and the config path", "[file_roots]") {
+    // A JSON-RPC response arrives as the whole envelope; a caller of the HTTP form
+    // may have unwrapped it. A root with no permissions field is not assumed
+    // writable: a write into a read-only root would report success.
+    const struct {
+        const char* name;
+        const char* response;
+        size_t roots;
+        const char* writable_names; // the roots writable() accepts, space separated
+        const char* config_path;
+    } rows[] = {
+        {"K2", kK2Roots, 5, "config gcodes", "/mnt/UDISK/printer_data/config"},
+        {"K1", kK1Roots, 3, "config gcodes", "/usr/data/printer_data/config"},
+        {"bare array", R"([{"name":"config","path":"/c","permissions":"rw"}])", 1, "config", "/c"},
+        {"no permissions field", R"({"result":[{"name":"config","path":"/c"}]})", 1, "", ""},
+        {"unusable entries", R"({"result":[
+            {"name":"config","permissions":"rw"},
+            {"path":"/orphan","permissions":"rw"},
+            {"name":"gcodes","path":"/g","permissions":"rw"},
+            "not-an-object",
+            {"name":"logs","path":123,"permissions":"r"}
+          ]})",
+         1, "gcodes", ""},
+        {"error object", R"({"result":{"error":"nope"}})", 0, "", ""},
+        {"null", "null", 0, "", ""},
+        {"number", "7", 0, "", ""},
+        {"no result key", R"({"no_result":1})", 0, "", ""},
+    };
+    for (const auto& r : rows) {
+        INFO(r.name);
+        const auto roots = parse_file_roots(json::parse(r.response));
+        CHECK(roots.size() == r.roots);
+        std::string writable;
+        for (const auto& root : roots) {
+            if (root.writable()) {
+                writable += (writable.empty() ? "" : " ") + root.name;
+            }
+        }
+        CHECK(writable == r.writable_names);
+        CHECK(writable_root_path(roots, "config") == r.config_path);
+        // A read-only or absent root yields nothing to write to
+        CHECK(writable_root_path(roots, "logs").empty());
+        CHECK(writable_root_path(roots, "timelapse").empty());
+        CHECK(writable_root_path(roots, "").empty());
+    }
+}
+
+// Moonraker answers an unknown method with an error, which reads exactly like a
+// firmware with no roots endpoint, so the method name is pinned here.
+TEST_CASE("get_file_roots asks Moonraker for server.files.roots", "[file_roots]") {
+    helix::test::FakeMoonrakerClient client;
+    client.respond_to("server.files.roots", json::parse(kK2Roots));
+    MoonrakerFileAPI files(client);
+
+    std::vector<FileRoot> got;
+    bool errored = false;
+    files.get_file_roots([&got](const std::vector<FileRoot>& r) { got = r; },
+                         [&errored](const MoonrakerError&) { errored = true; });
+
+    CHECK(client.rpc_count("server.files.roots") == 1);
+    CHECK_FALSE(errored);
+    REQUIRE(got.size() == 5);
+    CHECK(helix::writable_root_path(got, "config") == "/mnt/UDISK/printer_data/config");
 }

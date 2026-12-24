@@ -40,6 +40,9 @@
 // time. Each tile's own subjects are per instance (see CameraWidget()).
 // 1 until the open fullscreen view draws its first frame.
 static helix::Subject s_camera_fullscreen_connecting_subject;
+// What the fullscreen view is showing: "Live" or the snapshot pace.
+static helix::Subject s_camera_fullscreen_feed_label_subject;
+static char s_feed_label_buf[64];
 static helix::WidgetSubjects s_subjects{"CameraWidgetSubjects"};
 static const char* const kDefaultCameraStatusKey = TR_NOOP("No Camera");
 static constexpr size_t kStatusCapacity = 64;
@@ -48,9 +51,23 @@ static void camera_widget_init_subjects() {
     s_subjects.ensure_init([] {
         s_camera_fullscreen_connecting_subject.init_int(1);
         s_subjects.publish("camera_fullscreen_connecting", &s_camera_fullscreen_connecting_subject);
+        s_camera_fullscreen_feed_label_subject.init_string(s_feed_label_buf, nullptr,
+                                                           sizeof(s_feed_label_buf), "");
+        s_subjects.publish("camera_fullscreen_feed_label", &s_camera_fullscreen_feed_label_subject);
 
         spdlog::debug("[CameraWidget] Subjects initialized");
     });
+}
+
+// Shows what @p view's stream is doing, once per change.
+static void show_feed_label(const helix::CameraView& view) {
+    if (!s_subjects.initialized()) {
+        return;
+    }
+    const std::string label = view.feed_label();
+    if (label != s_feed_label_buf) {
+        lv_subject_set_string(s_camera_fullscreen_feed_label_subject.get(), label.c_str());
+    }
 }
 
 static void set_camera_subject(lv_subject_t* subject, int value) {
@@ -278,16 +295,21 @@ void CameraWidget::on_activate() {
     // Suspend the camera stream while the screen is off (saves ~20% CPU on Pi).
     // The handler lives in view_, so it dies with this widget.
     view_.on_display_sleep([this](bool sleeping) {
+        asleep_ = sleeping;
         if (sleeping) {
             // Don't stop the stream if fullscreen overlay is open — the
             // user is actively viewing the camera feed.
             if (!fullscreen_overlay_) {
                 spdlog::debug("[CameraWidget] Display sleeping — stopping camera stream");
                 stop_stream();
+            } else {
+                // Nobody sees the picture, so stop fetching it.
+                view_.set_max_fps(0);
             }
         } else if (fullscreen_overlay_ || (active_ && !compact_)) {
             spdlog::debug("[CameraWidget] Display waking — restarting camera stream");
             start_stream();
+            update_stream_fps();
         }
     });
 
@@ -377,6 +399,9 @@ void CameraWidget::start_stream() {
             if (fullscreen_image_ && camera_image_) {
                 lv_image_set_src(camera_image_, frame);
             }
+            if (fullscreen_image_) {
+                show_feed_label(view_);
+            }
             lv_obj_t* target = fullscreen_image_ ? fullscreen_image_ : camera_image_;
             if (target) {
                 lv_image_set_src(target, frame);
@@ -388,7 +413,13 @@ void CameraWidget::start_stream() {
                                    0);
             }
         },
-        [this](const std::string& status) { set_status_text(status.c_str()); });
+        [this](const std::string& status) {
+            set_status_text(status.c_str());
+            // A stream that gave up on MJPEG changes the kind of feed.
+            if (fullscreen_image_) {
+                show_feed_label(view_);
+            }
+        });
     if (!started) {
         spdlog::debug("[CameraWidget] start_stream: no URLs available yet, waiting for observer");
         return;
@@ -467,6 +498,11 @@ void CameraWidget::update_stream_fps() {
     if (!view_.has_stream())
         return;
 
+    if (asleep_) {
+        view_.set_max_fps(0);
+        return;
+    }
+
     if (!fullscreen_overlay_ && NavigationManager::instance().has_open_overlays()) {
         view_.set_max_fps(0); // Paused — overlay covering us
         // Schedule periodic re-check so we resume when overlay closes.
@@ -541,6 +577,7 @@ void CameraWidget::show_fullscreen_overlay() {
         return;
     }
 
+    show_feed_label(view_);
     fullscreen_overlay_ = overlay;
     fullscreen_image_ =
         helix::ui::find_required(overlay, "fullscreen_camera_image", "CameraWidget");
@@ -706,12 +743,17 @@ bool StandaloneCameraViewer::open(lv_obj_t* parent_screen) {
                 return;
             }
             lv_image_set_src(viewer->image_, frame);
+            show_feed_label(viewer->view_);
             // First frame: hide the "Connecting..." spinner
             set_camera_subject(s_camera_fullscreen_connecting_subject.get(), 0);
         },
-        [](const std::string& status) {
+        [viewer](const std::string& status) {
             spdlog::debug("[CameraWidget] Standalone stream status: {}", status);
+            show_feed_label(viewer->view_);
         });
+    viewer->view_.on_display_sleep([viewer](bool sleeping) {
+        viewer->view_.set_max_fps(sleeping ? 0 : viewer->view_.target_fps());
+    });
     if (!started) {
         spdlog::warn("[CameraWidget] Standalone fullscreen: no webcam URLs available");
         delete viewer;
@@ -719,6 +761,7 @@ bool StandaloneCameraViewer::open(lv_obj_t* parent_screen) {
         return false;
     }
     s_open_ = viewer;
+    show_feed_label(viewer->view_);
 
     helix::nav::register_overlay(overlay, nullptr);
     lv_obj_add_event_cb(overlay, on_overlay_deleted, LV_EVENT_DELETE, nullptr);

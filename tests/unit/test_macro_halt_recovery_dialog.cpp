@@ -1,25 +1,10 @@
 // Copyright (C) 2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// What execute_macro_gcode() DOES with the classifier's answer, as opposed to
-// what the classifier returns. test_macro_restart_analysis.cpp pins the
-// verdict; this pins the consequence, and the consequence is the part a user
-// feels.
-//
-// Both ExpectedRestart and ExpectedHalt absorb the dropped rpc - the macro did
-// what it said, so "<name> failed" is a lie either way. They part company on
-// begin_expected_klippy_restart(): it arms a 15s recovery-dialog suppression
-// window plus a disconnect-modal suppression, which is right for a host that
-// is coming back and wrong for one that is not. A halted printer needs the
-// recovery dialog promptly, and it needs no toast of its own - the dialog is a
-// full-screen modal that says more than a 3s INFO line could.
-//
-// Mock stack follows test_begin_expected_restart.cpp: MoonrakerClientMock +
-// MoonrakerAPIMock over a stack PrinterState, with the global api left unset:
-// the restart window is armed on the api the macro went through. The dropped
-// rpc is injected with force_next_gcode_error() rather than
-// relying on a mock branch, so the macro name stays arbitrary and the error
-// shape is exactly Moonraker's.
+// What execute_macro_gcode() and execute_machine_gcode() do when the rpc drops. A macro that halts
+// or restarts Klipper's host did what it said, so "<name> failed" would be a lie; only the restart
+// arms the recovery-dialog suppression window. The dropped rpc is forced on the mock, so the macro
+// name is arbitrary.
 
 #include "ui_emergency_stop.h"
 #include "ui_toast_manager.h"
@@ -39,6 +24,7 @@
 #include "printer_print_state.h"
 #include "printer_state.h"
 
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -106,91 +92,79 @@ class MacroFailureFixture : public LVGLTestFixture {
 
 } // namespace
 
+TEST_CASE_METHOD(MacroFailureFixture, "A macro's dropped rpc is absorbed by what the macro does",
+                 "[macro][restart][halt]") {
+    using helix::MacroHostEffect;
+    struct Row {
+        const char* macro;
+        MacroHostEffect effect;
+        bool suppresses; // the 15 s recovery-dialog window and the disconnect modal
+        std::optional<ToastSeverity> toast;
+    };
+    const Row rows[] = {
+        // The host is not coming back: the recovery dialog shows at once and says it all.
+        {kHaltingMacro, MacroHostEffect::Halts, false, std::nullopt},
+        {kRestartingMacro, MacroHostEffect::Restarts, true, ToastSeverity::INFO},
+        // Reaches neither: it really did fail.
+        {"PLAIN_WRAPPER", MacroHostEffect::None, false, ToastSeverity::ERROR},
+    };
+    for (const auto& row : rows) {
+        INFO(row.macro);
+        EmergencyStopOverlayTestAccess::reset_suppression(EmergencyStopOverlay::instance());
+        toasts.clear();
+        const int modal_calls = api.suppress_disconnect_modal_calls();
+        REQUIRE(helix::macro_host_effect(row.macro, hw) == row.effect);
+
+        drop_next_rpc_for(row.macro);
+        run(row.macro);
+
+        CHECK(EmergencyStopOverlay::instance().is_recovery_suppressed() == row.suppresses);
+        CHECK(api.suppress_disconnect_modal_calls() - modal_calls == (row.suppresses ? 1 : 0));
+        REQUIRE(toasts.size() == (row.toast ? 1u : 0u));
+        if (row.toast) {
+            CHECK(toasts[0].severity == *row.toast);
+            CHECK_FALSE(toasts[0].message.empty());
+        }
+    }
+}
+
+// MachineGcode::on_finished runs once, on the main thread, however the send ends.
 TEST_CASE_METHOD(MacroFailureFixture,
-                 "A halting macro's dropped rpc must not arm the restart suppression",
-                 "[macro][restart][halt]") {
-    REQUIRE(helix::macro_host_effect(kHaltingMacro, hw) == helix::MacroHostEffect::Halts);
-
-    drop_next_rpc_for(kHaltingMacro);
-    run(kHaltingMacro);
-
-    // The whole point of the branch: no suppression window, so the klippy
-    // SHUTDOWN that follows raises the recovery dialog at once instead of
-    // being held back for 15 seconds.
-    CHECK_FALSE(EmergencyStopOverlay::instance().is_recovery_suppressed());
-    CHECK(api.suppress_disconnect_modal_calls() == 0);
-
-    // And nothing is said: not the false "<name> failed" (that is the absorb),
-    // and not "Firmware restarting..." either, which would promise a recovery
-    // that is not coming.
-    CHECK(toasts.empty());
-}
-
-TEST_CASE_METHOD(MacroFailureFixture,
-                 "A restarting macro's dropped rpc still arms the restart suppression",
-                 "[macro][restart][halt]") {
-    // The control. Without it the halt assertions above could pass because the
-    // rpc never failed, or because execute_macro_gcode() never reached its
-    // error callback at all.
-    REQUIRE(helix::macro_host_effect(kRestartingMacro, hw) == helix::MacroHostEffect::Restarts);
-
-    drop_next_rpc_for(kRestartingMacro);
-    run(kRestartingMacro);
-
-    CHECK(EmergencyStopOverlay::instance().is_recovery_suppressed());
-    CHECK(api.suppress_disconnect_modal_calls() == 1);
-
-    REQUIRE(toasts.size() == 1);
-    CHECK(toasts[0].severity == ToastSeverity::INFO);
-    CHECK_FALSE(toasts[0].message.empty());
-}
-
-TEST_CASE_METHOD(MacroFailureFixture, "An ordinary macro's failed rpc is still reported",
-                 "[macro][restart][halt]") {
-    // The third branch, so "no toast" cannot be mistaken for "this path says
-    // nothing about anything". A macro that reaches neither family really did
-    // fail and the user has to hear about it.
-    const char* plain = "PLAIN_WRAPPER";
-    REQUIRE(helix::macro_host_effect(plain, hw) == helix::MacroHostEffect::None);
-
-    drop_next_rpc_for(plain);
-    run(plain);
-
-    CHECK_FALSE(EmergencyStopOverlay::instance().is_recovery_suppressed());
-    CHECK(api.suppress_disconnect_modal_calls() == 0);
-
-    REQUIRE(toasts.size() == 1);
-    CHECK(toasts[0].severity == ToastSeverity::ERROR);
-}
-
-TEST_CASE_METHOD(MacroFailureFixture, "A machine gcode's outcome toasts its name from the queue",
-                 "[macro][toast]") {
+                 "A machine gcode toasts its outcome from the queue and reports it finished",
+                 "[macro][toast][machine_gcode][2044]") {
     helix::test::ToastLog log;
     helix::MachineGcode cmd;
     cmd.gcode = cmd.log_name = "PLAIN_WRAPPER";
     cmd.display_name = "Plain";
+    int finished = 0;
+    cmd.on_finished = [&finished] { ++finished; };
+    const bool fails = GENERATE(false, true);
+    CAPTURE(fails);
+    if (fails) {
+        drop_next_rpc_for(cmd.gcode.c_str());
+    }
 
-    SECTION("sent") {
-        helix::execute_machine_gcode(&api, cmd, "[MacroToastTest]");
-        CHECK(log.shown.empty());
-        settle();
+    helix::execute_machine_gcode(&api, cmd, "[MacroToastTest]");
+    CHECK(log.shown.empty());
+    settle();
+
+    if (fails) {
+        log.expect_one(ToastSeverity::ERROR, "Plain failed", 4000);
+    } else {
         log.expect_one(ToastSeverity::SUCCESS, "Plain sent", 2000);
     }
-    SECTION("failed") {
-        drop_next_rpc_for(cmd.gcode.c_str());
-        helix::execute_machine_gcode(&api, cmd, "[MacroToastTest]");
-        CHECK(log.shown.empty());
-        settle();
-        log.expect_one(ToastSeverity::ERROR, "Plain failed", 4000);
-    }
+    CHECK(finished == 1);
 }
 
-TEST_CASE_METHOD(MacroFailureFixture, "A refused or unhomeable calibration says so",
-                 "[macro][toast]") {
+TEST_CASE_METHOD(MacroFailureFixture,
+                 "A refused or unhomeable calibration says so and reports it finished",
+                 "[macro][toast][machine_gcode][2044]") {
     helix::test::ToastLog log;
     helix::MachineGcode cmd;
     cmd.gcode = cmd.log_name = "PLAIN_WRAPPER";
     cmd.display_name = "Plain";
+    int finished = 0;
+    cmd.on_finished = [&finished] { ++finished; };
     helix::PrinterState& printer = get_printer_state();
     printer.init_subjects(false);
 
@@ -210,79 +184,23 @@ TEST_CASE_METHOD(MacroFailureFixture, "A refused or unhomeable calibration says 
         helix::start_calibration_gcode(&api, cmd, /*needs_home=*/true, "[MacroToastTest]");
         settle();
         log.expect_one(ToastSeverity::ERROR, "Plain failed", 4000);
+        CHECK(finished == 1);
     }
+}
+
+TEST_CASE_METHOD(MacroFailureFixture, "With no API to send through, both sends still finish",
+                 "[macro][machine_gcode][2044]") {
+    get_printer_state().init_subjects(false);
+    helix::MachineGcode cmd;
+    cmd.gcode = cmd.log_name = "PLAIN_WRAPPER";
+    cmd.display_name = "Plain";
+    int finished = 0;
+    cmd.on_finished = [&finished] { ++finished; };
+
+    helix::execute_machine_gcode(nullptr, cmd, "[MacroToastTest]");
+    CHECK(finished == 1);
+    helix::start_calibration_gcode(nullptr, cmd, /*needs_home=*/true, "[MacroToastTest]");
+    CHECK(finished == 2);
 }
 
 // MachineGcode::on_finished: runs once, on the main thread, however the send ends.
-
-TEST_CASE_METHOD(MacroFailureFixture,
-                 "A machine gcode with no API to send through still reports that it finished",
-                 "[macro][machine_gcode][2044]") {
-    helix::MachineGcode cmd;
-    cmd.gcode = cmd.log_name = "PLAIN_WRAPPER";
-    cmd.display_name = "Plain";
-    bool finished = false;
-    cmd.on_finished = [&finished] { finished = true; };
-
-    helix::execute_machine_gcode(nullptr, cmd, "[MacroToastTest]");
-
-    CHECK(finished);
-}
-
-TEST_CASE_METHOD(MacroFailureFixture,
-                 "A machine gcode reports that it finished once the printer has answered",
-                 "[macro][machine_gcode][2044]") {
-    helix::test::ToastLog log;
-    helix::MachineGcode cmd;
-    cmd.gcode = cmd.log_name = "PLAIN_WRAPPER";
-    cmd.display_name = "Plain";
-    int finished = 0;
-    cmd.on_finished = [&finished] { ++finished; };
-
-    SECTION("answered") {
-        helix::execute_machine_gcode(&api, cmd, "[MacroToastTest]");
-        settle();
-        CHECK(finished == 1);
-    }
-    SECTION("failed") {
-        drop_next_rpc_for(cmd.gcode.c_str());
-        helix::execute_machine_gcode(&api, cmd, "[MacroToastTest]");
-        settle();
-        CHECK(finished == 1);
-    }
-}
-
-TEST_CASE_METHOD(MacroFailureFixture,
-                 "A calibration with no API to send through still reports that it finished",
-                 "[macro][machine_gcode][2044]") {
-    get_printer_state().init_subjects(false);
-    helix::MachineGcode cmd;
-    cmd.gcode = cmd.log_name = "PLAIN_WRAPPER";
-    cmd.display_name = "Plain";
-    bool finished = false;
-    cmd.on_finished = [&finished] { finished = true; };
-
-    helix::start_calibration_gcode(nullptr, cmd, /*needs_home=*/true, "[MacroToastTest]");
-
-    CHECK(finished);
-}
-
-TEST_CASE_METHOD(MacroFailureFixture, "A calibration that cannot home reports that it finished",
-                 "[macro][machine_gcode][2044]") {
-    helix::test::ToastLog log;
-    get_printer_state().init_subjects(false);
-    helix::MachineGcode cmd;
-    cmd.gcode = cmd.log_name = "PLAIN_WRAPPER";
-    cmd.display_name = "Plain";
-    int finished = 0;
-    cmd.on_finished = [&finished] { ++finished; };
-
-    client.force_next_gcode_error(MoonrakerErrorType::CONNECTION_LOST, "Klippy Disconnected",
-                                  "G28");
-    helix::start_calibration_gcode(&api, cmd, /*needs_home=*/true, "[MacroToastTest]");
-    settle();
-
-    // The homing failure toasts, so the refusal path ran to its callback.
-    REQUIRE(log.shown.size() == 1);
-    CHECK(finished == 1);
-}

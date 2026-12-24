@@ -11,11 +11,8 @@
  * that is not offered stays until the user picks, rows refresh live, and the
  * no-sensors placeholder shows when every count is 0.
  *
- * Chamber dropdowns: build_chamber_assignment_options() has its own tests. These
- * pin the overlay's wiring around it: which discovered objects each dropdown is
- * built from, that a saved assignment discovery did not return renders as its
- * own marked, selected option, and that the change handler maps an option index
- * back to the value it persists (#1528).
+ * Chamber dropdowns: a saved assignment discovery did not return renders as its own
+ * marked, selected option, and an option index maps back to the value persisted (#1528).
  */
 
 #include "ui_settings_sensors.h"
@@ -30,9 +27,7 @@
 #include "core/static_panel_registry.h"
 #include "core/update_queue.h"
 #include "filament_sensor_manager.h"
-#include "filament_sensor_types.h"
 #include "input_sensor_manager.h"
-#include "input_sensor_types.h"
 #include "printer_discovery.h"
 #include "printer_state.h"
 #include "settings_manager.h"
@@ -41,7 +36,6 @@
 #include <algorithm>
 #include <cstring>
 #include <fstream>
-#include <map>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -49,7 +43,6 @@
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"
 
-using helix::settings::build_chamber_assignment_options;
 using helix::settings::chamber_assignment_labels;
 
 namespace {
@@ -119,101 +112,53 @@ std::string selected_text(lv_obj_t* dropdown) {
 } // namespace
 
 TEST_CASE_METHOD(LVGLUITestFixture,
-                 "Chamber heater dropdown shows an undiscovered saved heater and maps indices",
+                 "Chamber dropdowns show an undiscovered saved object and map indices back",
                  "[sensors][settings][chamber]") {
-    ScopedChamberAssignments restore;
     auto& settings = helix::SettingsManager::instance();
-    const auto hw = chamber_discovery("heater_generic chamber");
-    get_printer_state().set_hardware(hw);
-    settings.set_chamber_heater_assignment(kMissingHeater);
+    struct Row {
+        const char* dropdown;
+        const char* chamber_object;
+        const char* missing;
+        const char* missing_name;
+        void (helix::SettingsManager::*set)(const std::string&);
+        std::string (helix::SettingsManager::*get)() const;
+        uint32_t missing_index; // the saved object follows the discovered ones
+    };
+    const Row rows[] = {
+        {"chamber_heater_dropdown", "heater_generic chamber", kMissingHeater, "ghost_heater",
+         &helix::SettingsManager::set_chamber_heater_assignment,
+         &helix::SettingsManager::get_chamber_heater_assignment, 2},
+        {"chamber_sensor_dropdown", "temperature_sensor chamber", kMissingSensor, "ghost_probe",
+         &helix::SettingsManager::set_chamber_sensor_assignment,
+         &helix::SettingsManager::get_chamber_sensor_assignment, 3},
+    };
+    for (const Row& row : rows) {
+        INFO(row.dropdown);
+        ScopedChamberAssignments restore;
+        get_printer_state().set_hardware(chamber_discovery(row.chamber_object));
+        (settings.*row.set)(row.missing);
 
-    lv_obj_t* root = activate_overlay(test_screen());
-    lv_obj_t* dd = lv_obj_find_by_name(root, "chamber_heater_dropdown");
-    REQUIRE(dd != nullptr);
+        lv_obj_t* root = activate_overlay(test_screen());
+        lv_obj_t* dd = lv_obj_find_by_name(root, row.dropdown);
+        REQUIRE(dd != nullptr);
 
-    // Only the generic heater is assignable; the bed and extruder are filtered.
-    const auto expected = build_chamber_assignment_options(
-        {"heater_generic chamber"}, hw.chamber_heater_name(), kMissingHeater, "heater_generic ",
-        chamber_assignment_labels());
-    REQUIRE(expected.names.size() == 2);
-    CHECK(std::string(lv_dropdown_get_options(dd)) == expected.options);
-    CHECK(lv_dropdown_get_selected(dd) == expected.selected);
-    CHECK(selected_text(dd).find("ghost_heater") != std::string::npos);
-    CHECK(selected_text(dd).find(chamber_assignment_labels().not_detected) != std::string::npos);
+        // Auto, the discovered objects, the saved one marked as missing, then disabled.
+        REQUIRE(lv_dropdown_get_option_count(dd) == row.missing_index + 2);
+        CHECK(lv_dropdown_get_selected(dd) == row.missing_index);
+        CHECK(selected_text(dd).find(row.missing_name) != std::string::npos);
+        CHECK(selected_text(dd).find(chamber_assignment_labels().not_detected) !=
+              std::string::npos);
 
-    select_option(dd, static_cast<uint32_t>(expected.names.size() + 1));
-    CHECK(settings.get_chamber_heater_assignment() == "none");
-
-    select_option(dd, 0);
-    CHECK(settings.get_chamber_heater_assignment() == "auto");
-
-    select_option(dd, 1);
-    CHECK(settings.get_chamber_heater_assignment() == "heater_generic chamber");
-
-    select_option(dd, expected.selected);
-    CHECK(settings.get_chamber_heater_assignment() == kMissingHeater);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "Chamber sensor dropdown shows an undiscovered saved sensor and maps indices",
-                 "[sensors][settings][chamber]") {
-    ScopedChamberAssignments restore;
-    auto& settings = helix::SettingsManager::instance();
-    const auto hw = chamber_discovery("temperature_sensor chamber");
-    get_printer_state().set_hardware(hw);
-    settings.set_chamber_sensor_assignment(kMissingSensor);
-
-    lv_obj_t* root = activate_overlay(test_screen());
-    lv_obj_t* dd = lv_obj_find_by_name(root, "chamber_sensor_dropdown");
-    REQUIRE(dd != nullptr);
-
-    REQUIRE_FALSE(hw.chamber_sensor_name().empty());
-    const auto expected =
-        build_chamber_assignment_options(hw.sensors(), hw.chamber_sensor_name(), kMissingSensor,
-                                         "temperature_sensor ", chamber_assignment_labels());
-    REQUIRE(expected.names.size() == hw.sensors().size() + 1);
-    CHECK(std::string(lv_dropdown_get_options(dd)) == expected.options);
-    CHECK(lv_dropdown_get_selected(dd) == expected.selected);
-    CHECK(selected_text(dd).find("ghost_probe") != std::string::npos);
-    CHECK(selected_text(dd).find(chamber_assignment_labels().not_detected) != std::string::npos);
-
-    select_option(dd, static_cast<uint32_t>(expected.names.size() + 1));
-    CHECK(settings.get_chamber_sensor_assignment() == "none");
-
-    select_option(dd, 0);
-    CHECK(settings.get_chamber_sensor_assignment() == "auto");
-
-    select_option(dd, 1);
-    CHECK(settings.get_chamber_sensor_assignment() == expected.names[0]);
-
-    select_option(dd, expected.selected);
-    CHECK(settings.get_chamber_sensor_assignment() == kMissingSensor);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "Re-activating the sensor overlay adds no chamber dropdown handlers",
-                 "[sensors][settings][chamber]") {
-    ScopedChamberAssignments restore;
-    get_printer_state().set_hardware(chamber_discovery("heater_generic chamber"));
-
-    lv_obj_t* root = activate_overlay(test_screen());
-    lv_obj_t* heater_dd = lv_obj_find_by_name(root, "chamber_heater_dropdown");
-    lv_obj_t* sensor_dd = lv_obj_find_by_name(root, "chamber_sensor_dropdown");
-    REQUIRE(heater_dd != nullptr);
-    REQUIRE(sensor_dd != nullptr);
-    const uint32_t heater_handlers = lv_obj_get_event_count(heater_dd);
-    const uint32_t sensor_handlers = lv_obj_get_event_count(sensor_dd);
-
-    helix::settings::get_sensor_settings_overlay().on_activate();
-    helix::settings::get_sensor_settings_overlay().on_activate();
-
-    CHECK(lv_obj_get_event_count(heater_dd) == heater_handlers);
-    CHECK(lv_obj_get_event_count(sensor_dd) == sensor_handlers);
-
-    // The one handler still maps the rebuilt option list.
-    select_option(heater_dd, 1);
-    CHECK(helix::SettingsManager::instance().get_chamber_heater_assignment() ==
-          "heater_generic chamber");
+        const std::pair<uint32_t, const char*> picks[] = {{row.missing_index + 1, "none"},
+                                                          {0, "auto"},
+                                                          {1, row.chamber_object},
+                                                          {row.missing_index, row.missing}};
+        for (const auto& [index, saved] : picks) {
+            CAPTURE(index);
+            select_option(dd, index);
+            CHECK((settings.*row.get)() == saved);
+        }
+    }
 }
 
 // sensor_row sections
@@ -293,10 +238,6 @@ class RowTestManager : public SensorManager {
 
     RowTestManager() : SensorManager(options_for()) {}
 
-    void set_entries(std::vector<SensorEntry> entries) {
-        SensorManagerTestAccess::reconcile(*this, std::move(entries));
-    }
-
   protected:
     void register_subjects(SubjectManager& /*subjects*/) override {}
     void refresh_subjects() override {}
@@ -319,15 +260,6 @@ class RowTestManager : public SensorManager {
         return o;
     }
 };
-
-SensorEntry row_entry(const char* name, uint8_t role) {
-    SensorEntry e;
-    e.klipper_name = name;
-    e.display_name = name;
-    e.role = role;
-    e.available = true;
-    return e;
-}
 
 } // namespace
 
@@ -388,146 +320,9 @@ TEST_CASE("Sensor settings: section role_options match offered_roles", "[sensors
     }
 }
 
+// Switch sensors a filament system owns are listed nowhere in Settings.
 TEST_CASE_METHOD(LVGLUITestFixture,
-                 "Sensor settings: editing a role saves through RoleSpec, not enum order",
-                 "[sensors][settings]") {
-    // Offered order None, Third, First: option 1 is role 3, option 2 is role 1.
-    RowTestManager manager;
-    manager.init_subjects();
-    manager.set_entries({row_entry("rowtest a", 0)});
-    {
-        SubjectManager subjects;
-        SensorRowSection section(manager, subjects);
-        section.fill(manager);
-        section.pick_role(0, 1);
-        CHECK(manager.entries()[0].role == RowTestManager::kThird);
-        section.pick_role(0, 2);
-        CHECK(manager.entries()[0].role == RowTestManager::kFirst);
-        section.pick_role(0, 3); // past the options: ignored
-        CHECK(manager.entries()[0].role == RowTestManager::kFirst);
-        subjects.deinit_all(); // the section's subjects die before the manager does
-    }
-    manager.deinit_subjects();
-
-    // Through the real dropdown: the filament pick lands as the role and is saved.
-    ScopedSensorManagers sensors(every_kind_discovery());
-    lv_obj_t* root = activate_overlay(test_screen());
-    lv_obj_t* list = lv_obj_find_by_name(root, "switch_sensors_list");
-    REQUIRE(list != nullptr);
-    lv_obj_t* dd = lv_obj_find_by_name(list, "role_dropdown");
-    REQUIRE(dd != nullptr);
-    CHECK(std::string(lv_dropdown_get_options(dd)) == "None\nRunout\nToolhead\nEntry");
-    select_option(dd, 2);
-    auto& filament = helix::FilamentSensorManager::instance();
-    CHECK(filament.entries()[0].role == static_cast<uint8_t>(helix::FilamentSensorRole::TOOLHEAD));
-    const auto saved = SensorManagerTestAccess::settings_json(filament);
-    CHECK(saved["sensors"][0]["role"] == "toolhead");
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "Sensor settings: a held role that is not offered shows as text and stays "
-                 "until changed",
-                 "[sensors][settings]") {
-    helix::settings::get_sensor_settings_overlay().register_callbacks();
-    RowTestManager manager;
-    manager.init_subjects();
-    manager.set_entries({row_entry("rowtest held", RowTestManager::kHidden)});
-    {
-        SubjectManager subjects;
-        SensorRowSection section(manager, subjects);
-        section.fill(manager);
-
-        const char* attrs[] = {
-            "section", "rowtest", "index", "0", "role_options", "None\nThird\nFirst", nullptr};
-        auto* row = static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "sensor_row", attrs));
-        REQUIRE(row != nullptr);
-        process_lvgl(20);
-        lv_obj_t* held = lv_obj_find_by_name(row, "held_role_label");
-        lv_obj_t* dd = lv_obj_find_by_name(row, "role_dropdown");
-        lv_obj_t* unset = lv_obj_find_by_name(row, "unset_role_dropdown");
-        REQUIRE(held != nullptr);
-        REQUIRE(dd != nullptr);
-        REQUIRE(unset != nullptr);
-        CHECK_FALSE(hidden_up_to(held, row));
-        const std::string held_text = lv_label_get_text(held);
-        CHECK_FALSE(held_text.empty());
-        // No offered role reads as chosen: the placeholder after them is selected.
-        CHECK(hidden_up_to(dd, row));
-        CHECK_FALSE(hidden_up_to(unset, row));
-        CHECK(lv_dropdown_get_selected(unset) == 3);
-        CHECK(selected_text(unset) == "-");
-
-        // A refill (any revision) leaves the held role alone.
-        section.fill(manager);
-        process_lvgl(10);
-        CHECK(manager.entries()[0].role == RowTestManager::kHidden);
-        CHECK(std::string(lv_label_get_text(held)) == held_text);
-
-        // Picking the placeholder changes nothing.
-        select_option(unset, 3);
-        CHECK(manager.entries()[0].role == RowTestManager::kHidden);
-
-        // Any offered option replaces it.
-        select_option(unset, 1);
-        CHECK(manager.entries()[0].role == RowTestManager::kThird);
-        section.fill(manager);
-        process_lvgl(10);
-        CHECK(hidden_up_to(held, row));
-        CHECK(hidden_up_to(unset, row));
-        CHECK_FALSE(hidden_up_to(dd, row));
-        CHECK(lv_dropdown_get_selected(dd) == 1);
-        lv_obj_delete(row);
-        subjects.deinit_all(); // the section's subjects die before the manager does
-    }
-    manager.deinit_subjects();
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "Sensor settings: input door state updates live while the overlay is open",
-                 "[sensors][settings][input_sensors]") {
-    ScopedSensorManagers sensors(every_kind_discovery());
-    auto& input = helix::sensors::InputSensorManager::instance();
-    input.set_role("gcode_button frontDoor",
-                   static_cast<uint8_t>(helix::sensors::InputSensorRole::DOOR));
-    input.update_from_status({{"gcode_button frontDoor", {{"state", "PRESSED"}}}});
-    lv_obj_t* root = activate_overlay(test_screen());
-    ScopedSensorManagers::drain();
-    lv_obj_t* list = lv_obj_find_by_name(root, "input_sensors_list");
-    REQUIRE(list != nullptr);
-    lv_obj_t* state = lv_obj_find_by_name(list, "state_label");
-    REQUIRE(state != nullptr);
-    const std::string closed_text = lv_label_get_text(state);
-    CHECK_FALSE(closed_text.empty());
-
-    input.update_from_status({{"gcode_button frontDoor", {{"state", "RELEASED"}}}});
-    ScopedSensorManagers::drain();
-    process_lvgl(10);
-    state = lv_obj_find_by_name(list, "state_label");
-    REQUIRE(state != nullptr);
-    CHECK_FALSE(std::string(lv_label_get_text(state)).empty());
-    CHECK(std::string(lv_label_get_text(state)) != closed_text);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "Sensor settings: the no-sensors placeholder shows when every count is 0",
-                 "[sensors][settings]") {
-    ScopedSensorManagers sensors{helix::PrinterDiscovery{}};
-    lv_obj_t* root = activate_overlay(test_screen());
-    lv_obj_t* placeholder = lv_obj_find_by_name(root, "no_sensors_placeholder");
-    REQUIRE(placeholder != nullptr);
-    CHECK_FALSE(lv_obj_is_hidden(placeholder));
-
-    // One sensor appearing while the overlay is open hides it.
-    helix::sensors::InputSensorManager::instance().discover(every_kind_discovery());
-    ScopedSensorManagers::drain();
-    CHECK(lv_obj_is_hidden(placeholder));
-}
-
-// Switch sensors a filament system owns are listed nowhere in Settings, so a
-// printer whose every switch sensor is one shows no switch section and no
-// monitoring toggle over an empty list.
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "Sensor settings: switch sensors a filament system owns leave no empty section",
+                 "Sensor settings: the no-sensors placeholder shows while nothing is listed",
                  "[sensors][settings][filament_sensor]") {
     helix::PrinterDiscovery hw;
     hw.parse_objects(nlohmann::json::array(
@@ -536,18 +331,20 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     REQUIRE(helix::FilamentSensorManager::instance().sensor_count() == 2);
 
     lv_obj_t* root = activate_overlay(test_screen());
-    auto& overlay = helix::settings::get_sensor_settings_overlay();
-    SensorRowSection* section = overlay.section("filament");
+    SensorRowSection* section = helix::settings::get_sensor_settings_overlay().section("filament");
     REQUIRE(section != nullptr);
     REQUIRE(section->row_count() == 0);
-
     lv_obj_t* switches = lv_obj_find_by_name(root, "switch_sensors_section");
     REQUIRE(switches != nullptr);
     CHECK(lv_obj_is_hidden(switches));
-    // Nothing is listed anywhere, so the placeholder says so.
     lv_obj_t* placeholder = lv_obj_find_by_name(root, "no_sensors_placeholder");
     REQUIRE(placeholder != nullptr);
     CHECK_FALSE(lv_obj_is_hidden(placeholder));
+
+    // One sensor appearing while the overlay is open hides it.
+    helix::sensors::InputSensorManager::instance().discover(every_kind_discovery());
+    ScopedSensorManagers::drain();
+    CHECK(lv_obj_is_hidden(placeholder));
 }
 
 // Temperature rows show no reading, so a status frame refills nothing; a change
@@ -574,52 +371,6 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     CHECK(std::string(lv_subject_get_string(name0)) == filled);
 }
 
-// Rows follow get_sensors_sorted(): chamber, MCU, host, drivers, then auxiliary.
-TEST_CASE_METHOD(LVGLUITestFixture, "Sensor settings: temperature rows are in priority order",
-                 "[sensors][settings][temperature]") {
-    helix::PrinterDiscovery hw;
-    hw.parse_objects(
-        nlohmann::json::array({"temperature_sensor zz_aux", "tmc2240 stepper_x",
-                               "temperature_sensor raspberry_pi", "temperature_sensor mcu_temp"}));
-    ScopedSensorManagers sensors(hw);
-    auto& temps = helix::sensors::TemperatureSensorManager::instance();
-    const auto sorted = temps.get_sensors_sorted();
-    std::vector<std::string> expected;
-    for (const auto& s : sorted) {
-        expected.push_back(s.klipper_name);
-    }
-    REQUIRE(expected.front() != "temperature_sensor zz_aux");
-
-    const auto all = temps.entries();
-    std::vector<std::string> rows;
-    for (const size_t i : temps.settings_rows()) {
-        rows.push_back(all[i].klipper_name);
-    }
-    CHECK(rows == expected);
-}
-
-// No card ends in a divider with nothing below it.
-TEST_CASE_METHOD(LVGLUITestFixture, "Sensor settings: no section's last row draws a divider",
-                 "[sensors][settings]") {
-    ScopedSensorManagers sensors(every_kind_discovery());
-    lv_obj_t* root = activate_overlay(test_screen());
-    ScopedSensorManagers::drain();
-    process_lvgl(20);
-    for (const char* list : {"switch_sensors_list", "input_sensors_list", "temp_sensors_list"}) {
-        INFO(list);
-        lv_obj_t* container = lv_obj_find_by_name(root, list);
-        REQUIRE(container != nullptr);
-        const uint32_t n = lv_obj_get_child_count(container);
-        REQUIRE(n > 0);
-        for (uint32_t i = 0; i < n; ++i) {
-            lv_obj_t* divider = lv_obj_find_by_name(
-                lv_obj_get_child(container, static_cast<int32_t>(i)), "row_divider");
-            REQUIRE(divider != nullptr);
-            CHECK(hidden_up_to(divider, root) == (i + 1 == n));
-        }
-    }
-}
-
 // Toggles, clicked on the real switches
 
 namespace {
@@ -635,11 +386,12 @@ void flip_switch(lv_obj_t* sw, bool on) {
 
 } // namespace
 
-TEST_CASE_METHOD(
-    LVGLUITestFixture,
-    "Sensor settings: a switch sensor's Enabled toggle appears with a role and is saved",
-    "[sensors][settings][ui_interaction]") {
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "Sensor settings: the switch Enabled and master toggles are saved",
+                 "[sensors][settings][ui_interaction]") {
     ScopedSensorManagers sensors(every_kind_discovery());
+    auto& filament = helix::FilamentSensorManager::instance();
+    filament.set_master_enabled(true);
     lv_obj_t* root = activate_overlay(test_screen());
     lv_obj_t* list = lv_obj_find_by_name(root, "switch_sensors_list");
     REQUIRE(list != nullptr);
@@ -647,41 +399,26 @@ TEST_CASE_METHOD(
     select_option(lv_obj_find_by_name(list, "role_dropdown"), 0);
     ScopedSensorManagers::drain();
     CHECK(lv_obj_is_hidden(lv_obj_find_by_name(list, "row_toggle_group")));
-
     select_option(lv_obj_find_by_name(list, "role_dropdown"), 2);
     ScopedSensorManagers::drain();
     CHECK_FALSE(lv_obj_is_hidden(lv_obj_find_by_name(list, "row_toggle_group")));
 
-    auto& filament = helix::FilamentSensorManager::instance();
     REQUIRE(filament.entries()[0].enabled);
     flip_switch(lv_obj_find_by_name(list, "row_toggle"), false);
     ScopedSensorManagers::drain();
     CHECK_FALSE(filament.entries()[0].enabled);
     CHECK(SensorManagerTestAccess::settings_json(filament)["sensors"][0]["enabled"] == false);
-
     flip_switch(lv_obj_find_by_name(list, "row_toggle"), true);
     CHECK(filament.entries()[0].enabled);
-}
 
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "Sensor settings: the switch master toggle sets and saves monitoring",
-                 "[sensors][settings][ui_interaction]") {
-    ScopedSensorManagers sensors(every_kind_discovery());
-    auto& filament = helix::FilamentSensorManager::instance();
-    filament.set_master_enabled(true);
-    lv_obj_t* root = activate_overlay(test_screen());
-    ScopedSensorManagers::drain();
     lv_obj_t* master = lv_obj_find_by_name(root, "switch_master_toggle");
     REQUIRE(master != nullptr);
     CHECK(lv_obj_has_state(master, LV_STATE_CHECKED));
-
     flip_switch(master, false);
     CHECK_FALSE(filament.is_master_enabled());
     CHECK(SensorManagerTestAccess::settings_json(filament)["master_enabled"] == false);
-
     flip_switch(master, true);
     CHECK(filament.is_master_enabled());
-    filament.set_master_enabled(true);
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture,

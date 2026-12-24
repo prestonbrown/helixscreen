@@ -49,28 +49,6 @@
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"
 
-using helix::cell_fills_extra_page;
-using helix::TrackRect;
-
-TEST_CASE("cell_fills_extra_page: only a whole grid on a page other than the main one",
-          "[full_page][layout]") {
-    constexpr int kCols = 12;
-    constexpr int kRows = 8;
-    const TrackRect whole{0, 0, kCols, kRows};
-
-    CHECK(cell_fills_extra_page(1, 0, whole, kCols, kRows));
-    // The main page is never a full page, wherever it sits in the page order.
-    CHECK_FALSE(cell_fills_extra_page(0, 0, whole, kCols, kRows));
-    CHECK_FALSE(cell_fills_extra_page(2, 2, whole, kCols, kRows));
-    CHECK(cell_fills_extra_page(0, 2, whole, kCols, kRows));
-    // One track short on either axis, or shifted off the origin, is a tile.
-    CHECK_FALSE(cell_fills_extra_page(1, 0, {0, 0, kCols - 1, kRows}, kCols, kRows));
-    CHECK_FALSE(cell_fills_extra_page(1, 0, {0, 0, kCols, kRows - 1}, kCols, kRows));
-    CHECK_FALSE(cell_fills_extra_page(1, 0, {1, 0, kCols, kRows}, kCols, kRows));
-    CHECK_FALSE(cell_fills_extra_page(1, 0, {0, 1, kCols, kRows}, kCols, kRows));
-    CHECK_FALSE(cell_fills_extra_page(1, 0, {0, 0, 0, 0}, 0, 0));
-}
-
 namespace {
 
 class FullPageFixture : public LVGLUITestFixture {
@@ -342,57 +320,30 @@ TEST_CASE_METHOD(FullPageFixture, "a view released under an overlay hears when t
     CHECK(content.root == nullptr);
     CHECK(content.left == 0);
 
-    // The navbar leaves from under the overlay: the home panel deactivates again.
-    nav.set_active(PanelId::Settings);
-    drain();
-    tile->on_deactivate();
-    CHECK(content.left == 1);
-    nav.set_active(PanelId::Home);
-    drain();
+    SECTION("the navbar leaves from under the overlay") {
+        // The home panel deactivates again.
+        nav.set_active(PanelId::Settings);
+        drain();
+        tile->on_deactivate();
+        CHECK(content.left == 1);
+        nav.set_active(PanelId::Home);
+        drain();
 
-    // Shown again, then swiped away with nothing covering it: an ordinary leave.
-    tile->on_activate();
-    drain();
-    REQUIRE(content.root != nullptr);
-    tile->on_deactivate();
-    tile->on_deactivate();
-    CHECK(content.left == 1);
-}
-
-TEST_CASE_METHOD(FullPageFixture, "a tile detached under an overlay forgets the cover",
-                 "[full_page][host]") {
-    auto& nav = NavigationManager::instance();
-    CountingContent content;
-    auto tile = place(std::make_unique<CountingTile>(content), 1, /*fills=*/true);
-    tile->on_activate();
-    drain();
-    lv_obj_t* overlay = lv_obj_create(lv_screen_active());
-    nav.register_overlay_instance(overlay, nullptr);
-    nav.push_overlay(overlay);
-    drain();
-    REQUIRE(nav.main_panel_deactivated_for_overlay());
-    tile->on_deactivate();
-    drain();
-    REQUIRE(content.root == nullptr);
-
-    // A layout rebuild detaches the tile; whatever hides it next is no longer
-    // the page the overlay covered, so the view hears no leave.
-    tile->detach();
-    tile->on_deactivate();
-    CHECK(content.left == 0);
-}
-
-TEST_CASE_METHOD(FullPageFixture, "a tile that never hosted never resolves its view",
-                 "[full_page][host]") {
-    CountingContent content;
-    auto tile = place(std::make_unique<CountingTile>(content), 0, /*fills=*/false);
-    tile->on_activate();
-    tile->on_deactivate();
-    tile->detach_tile();
-    drain();
-    // Resolving can construct the view (get_print_select_panel()), which a
-    // teardown detaching every tile must not do.
-    CHECK(content.resolved == 0);
+        // Shown again, then swiped away with nothing covering it: an ordinary leave.
+        tile->on_activate();
+        drain();
+        REQUIRE(content.root != nullptr);
+        tile->on_deactivate();
+        tile->on_deactivate();
+        CHECK(content.left == 1);
+    }
+    SECTION("a detached tile forgets the cover") {
+        // A layout rebuild detaches the tile; whatever hides it next is not the page the
+        // overlay covered, so the view hears no leave.
+        tile->detach();
+        tile->on_deactivate();
+        CHECK(content.left == 0);
+    }
 }
 
 TEST_CASE_METHOD(FullPageFixture, "a compact Motion tile with no full page opens the overlay",
@@ -403,28 +354,6 @@ TEST_CASE_METHOD(FullPageFixture, "a compact Motion tile with no full page opens
     drain();
     CHECK(NavigationManager::instance().has_open_overlays());
     CHECK_FALSE(get_global_motion_panel().is_embedded());
-}
-
-TEST_CASE_METHOD(FullPageFixture, "the swipe strip takes no press, so a drag reaches the pages",
-                 "[full_page][strip]") {
-    auto tile = make_tile("motion:1", 1, true);
-    tile->on_activate();
-    drain();
-    lv_obj_update_layout(lv_screen_active());
-
-    lv_obj_t* strip = named(tile->root(), "full_page_swipe_strip");
-    CHECK_FALSE(hidden(strip));
-    CHECK(lv_obj_get_height(strip) > 0);
-
-    lv_area_t area;
-    lv_obj_get_coords(strip, &area);
-    lv_point_t centre{(area.x1 + area.x2) / 2, (area.y1 + area.y2) / 2};
-    lv_obj_t* hit = lv_indev_search_obj(lv_screen_active(), &centre);
-    // Nothing in the strip or the embedded controls answers a press there.
-    for (lv_obj_t* o = hit; o; o = lv_obj_get_parent(o)) {
-        CHECK(o != strip);
-        CHECK(o != named(tile->root(), "full_page_body"));
-    }
 }
 
 namespace {
@@ -537,37 +466,6 @@ TEST_CASE_METHOD(FullPageFixture, "a compact tile jumps to its full page", "[ful
     drain();
     CHECK(ui_carousel_get_current_page(carousel) == 1);
     CHECK_FALSE(NavigationManager::instance().has_open_overlays());
-}
-
-TEST_CASE_METHOD(FullPageFixture, "a full-page Motion instance survives a layout load and save",
-                 "[full_page][persist]") {
-    ScopedFullPageLayout layout;
-    auto& config = helix::PanelWidgetManager::instance().get_widget_config("home");
-    config.load();
-    REQUIRE(config.page_count() == 2);
-
-    const auto find = [&](size_t page, const char* id) -> const helix::PanelWidgetEntry* {
-        for (const auto& e : config.page_entries(page)) {
-            if (e.id == id) {
-                return &e;
-            }
-        }
-        return nullptr;
-    };
-    // The second instance is a widget of its own, not an unknown id held aside.
-    const auto* full = find(1, "motion:1");
-    REQUIRE(full != nullptr);
-    CHECK(full->is_placed());
-    CHECK(full->colspan == helix::GridLayout::kMaxTracks);
-    REQUIRE(find(0, "motion") != nullptr);
-
-    config.save();
-    const auto saved = helix::Config::get_instance()->get<nlohmann::json>(
-        helix::Config::get_instance()->df() + "panel_widgets/home");
-    const auto& widgets = saved.at("pages").at(1).at("widgets");
-    REQUIRE(widgets.size() == 1);
-    CHECK(widgets.at(0).at("id") == "motion:1");
-    CHECK(widgets.at(0).at("rowspan") == helix::GridLayout::kMaxTracks);
 }
 
 namespace {

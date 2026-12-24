@@ -1,20 +1,14 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_theme_editor_swatches.cpp
- * @brief The theme editor's role bars are painted chips bound to its palette,
- *        and a tap edits that role in the inline picker.
- *
- * Run with: ./build/bin/helix-tests "[theme_editor][swatch]"
- */
-
 #include "ui_color_picker_view.h"
 #include "ui_modal.h"
 #include "ui_nav_manager.h"
+#include "ui_settings_appearance.h"
 #include "ui_swatch.h"
 #include "ui_theme_editor_overlay.h"
 
+#include "../../src/ui/theme/theme_manager_internal.h"
 #include "../lvgl_ui_test_fixture.h"
 #include "border_radius_sizes.h"
 #include "color_picker_model.h"
@@ -23,6 +17,7 @@
 #include "core/static_subject_registry.h"
 #include "core/update_queue.h"
 #include "display_settings_manager.h"
+#include "helix-xml/src/xml/lv_xml.h"
 #include "theme_loader.h"
 #include "theme_manager.h"
 
@@ -64,12 +59,109 @@ uint32_t rgb(lv_color_t c) {
     return lv_color_to_u32(c) & 0xFFFFFF;
 }
 
+lv_obj_t* row_control(lv_obj_t* root, const char* row, const char* control) {
+    lv_obj_t* row_obj = lv_obj_find_by_name(root, row);
+    REQUIRE(row_obj != nullptr);
+    lv_obj_t* obj = lv_obj_find_by_name(row_obj, control);
+    REQUIRE(obj != nullptr);
+    return obj;
+}
+
+std::string subject_string(const char* name) {
+    lv_subject_t* subject = lv_xml_get_subject(nullptr, name);
+    REQUIRE(subject != nullptr);
+    return lv_subject_get_string(subject);
+}
+
+int theme_apply_count() {
+    return helix::theme::detail::runtime().apply_count;
+}
+
+int theme_index(const std::string& filename) {
+    auto themes = helix::discover_themes(helix::get_themes_directory());
+    for (size_t i = 0; i < themes.size(); ++i) {
+        if (themes[i].filename == filename) {
+            return static_cast<int>(i);
+        }
+    }
+    FAIL("theme '" << filename << "' not found");
+    return -1;
+}
+
+/// Opens Appearance, then the explorer from its Theme row, and closes both after.
+class ThemeExplorerFixture : public LVGLUITestFixture {
+  protected:
+    ThemeExplorerFixture() {
+        for (auto& p : panels_)
+            p = lv_obj_create(lv_screen_active());
+        NavigationManager::instance().set_panels(panels_.data());
+
+        REQUIRE(overlay().show(lv_screen_active()));
+        settle();
+        reopen();
+    }
+
+    void reopen() {
+        overlay().handle_theme_settings_clicked();
+        settle();
+        dropdown_ = lv_obj_find_by_name(lv_screen_active(), "theme_preset_dropdown");
+        REQUIRE(dropdown_ != nullptr);
+    }
+
+    ~ThemeExplorerFixture() override {
+        for (int i = 0; i < 4 && NavigationManager::instance().has_open_overlays(); ++i) {
+            NavigationManager::instance().go_back();
+            settle();
+        }
+    }
+
+    static helix::settings::AppearanceSettingsOverlay& overlay() {
+        return helix::settings::get_appearance_settings_overlay();
+    }
+
+    void settle() {
+        for (int i = 0; i < 5; ++i) {
+            helix::ui::UpdateQueue::instance().drain();
+            process_lvgl(50);
+        }
+    }
+
+    /// The dropdown's value_changed event, as a tap on a row delivers it.
+    void pick(const std::string& filename) {
+        int index = theme_index(filename);
+        lv_dropdown_set_selected(dropdown_, static_cast<uint32_t>(index));
+        lv_obj_send_event(dropdown_, LV_EVENT_VALUE_CHANGED, nullptr);
+    }
+
+    /// The explorer's root: the overlay the preset dropdown lives in.
+    lv_obj_t* explorer() const {
+        lv_obj_t* obj = dropdown_;
+        while (obj && !NavigationManager::instance().is_panel_in_stack(obj)) {
+            obj = lv_obj_get_parent(obj);
+        }
+        return obj;
+    }
+
+    /// Back out of the explorer the way its header's back button does.
+    void close_explorer() {
+        REQUIRE(explorer() != nullptr);
+        NavigationManager::instance().go_back();
+        settle();
+    }
+
+    std::array<lv_obj_t*, kUiPanelCount> panels_{};
+    lv_obj_t* dropdown_ = nullptr;
+};
+
 } // namespace
 
 TEST_CASE_METHOD(ThemeEditorSwatchFixture,
                  "Theme editor role bars are painted chips of the palette; a tap edits that role "
                  "inline",
                  "[theme_editor][swatch][color_picker]") {
+    // The editor may be the first picker host in the process: no picker
+    // subjects exist until it makes them.
+    StaticSubjectRegistry::instance().deinit_one("ColorPickerView");
     auto& editor = get_theme_editor_overlay();
     REQUIRE(editor.show(lv_screen_active()));
     settle();
@@ -128,6 +220,26 @@ TEST_CASE_METHOD(ThemeEditorSwatchFixture,
     // The strip holds the theme's own colors, the new one among them.
     const auto& strip = picker->strip_colors();
     CHECK(std::find(strip.begin(), strip.end(), picked) != strip.end());
+
+    // The header's Grid | Sliders switch shows the active tab and switches it.
+    lv_obj_t* header = lv_obj_find_by_name(root, "overlay_header");
+    REQUIRE(header != nullptr);
+    lv_obj_t* grid = lv_obj_find_by_name(header, "cp_tab_grid");
+    lv_obj_t* sliders = lv_obj_find_by_name(header, "cp_tab_sliders");
+    REQUIRE(grid != nullptr);
+    REQUIRE(sliders != nullptr);
+    auto look = [](lv_obj_t* o) {
+        return std::to_string(rgb(lv_obj_get_style_bg_color(o, LV_PART_MAIN))) + "/" +
+               std::to_string(lv_obj_get_style_bg_opa(o, LV_PART_MAIN));
+    };
+    INFO("grid " << look(grid) << " sliders " << look(sliders));
+    CHECK(look(grid) != look(sliders));
+    const std::string active = look(grid);
+
+    lv_obj_send_event(sliders, LV_EVENT_CLICKED, nullptr);
+    settle();
+    CHECK(look(sliders) == active);
+    CHECK(look(grid) != active);
 }
 
 TEST_CASE_METHOD(ThemeEditorSwatchFixture, "The back button asks before dropping unsaved edits",
@@ -181,100 +293,8 @@ TEST_CASE_METHOD(ThemeEditorSwatchFixture, "The back button asks before dropping
     theme_manager_preview(theme);
 }
 
-namespace {
-/// Save As New is behind the header's more button.
-void open_save_as(ThemeEditorOverlay& editor) {
-    lv_obj_send_event(lv_obj_find_by_name(editor.get_root(), "btn_theme_more"), LV_EVENT_CLICKED,
-                      nullptr);
-    lv_obj_t* item = lv_obj_find_by_name(lv_screen_active(), "btn_theme_save_as");
-    REQUIRE(item != nullptr);
-    lv_obj_send_event(item, LV_EVENT_CLICKED, nullptr);
-}
-} // namespace
-
-TEST_CASE_METHOD(ThemeEditorSwatchFixture, "Save As with an empty name says why it did nothing",
-                 "[theme_editor]") {
-    auto& editor = get_theme_editor_overlay();
-    REQUIRE(editor.show(lv_screen_active()));
-    settle();
-    open_save_as(editor);
-    settle();
-    lv_obj_t* dialog = ModalStack::instance().top_dialog();
-    REQUIRE(dialog != nullptr);
-    lv_obj_t* status = lv_obj_find_by_name(dialog, "save_as_status");
-    lv_obj_t* input = lv_obj_find_by_name(dialog, "theme_name_input");
-    REQUIRE(status != nullptr);
-    REQUIRE(input != nullptr);
-    CHECK(lv_obj_is_hidden(status));
-
-    lv_textarea_set_text(input, "");
-    lv_obj_t* confirm = lv_obj_find_by_name(dialog, "btn_primary");
-    REQUIRE(confirm != nullptr);
-    lv_obj_send_event(confirm, LV_EVENT_CLICKED, nullptr);
-    settle();
-
-    CHECK_FALSE(lv_obj_is_hidden(status));
-    CHECK(std::string(lv_label_get_text(status)) == lv_tr("Please enter a theme name"));
-
-    // Save As again opens a fresh dialog with no error from the last attempt.
-    open_save_as(editor);
-    settle();
-    REQUIRE(ModalStack::instance().top_dialog() != dialog);
-    status = lv_obj_find_by_name(ModalStack::instance().top_dialog(), "save_as_status");
-    REQUIRE(status != nullptr);
-    CHECK(lv_obj_is_hidden(status));
-    ModalStack::instance().clear();
-}
-
-TEST_CASE_METHOD(ThemeEditorSwatchFixture,
-                 "The header's Grid | Sliders switch shows which tab is active and switches it",
-                 "[theme_editor][color_picker]") {
-    // The editor may be the first picker host in the process: no picker
-    // subjects exist until it makes them.
-    StaticSubjectRegistry::instance().deinit_one("ColorPickerView");
-    auto& editor = get_theme_editor_overlay();
-    REQUIRE(editor.show(lv_screen_active()));
-    settle();
-    lv_obj_t* header = lv_obj_find_by_name(editor.get_root(), "overlay_header");
-    REQUIRE(header != nullptr);
-    lv_obj_t* grid = lv_obj_find_by_name(header, "cp_tab_grid");
-    lv_obj_t* sliders = lv_obj_find_by_name(header, "cp_tab_sliders");
-    REQUIRE(grid != nullptr);
-    REQUIRE(sliders != nullptr);
-    auto look = [](lv_obj_t* o) {
-        return std::to_string(rgb(lv_obj_get_style_bg_color(o, LV_PART_MAIN))) + "/" +
-               std::to_string(lv_obj_get_style_bg_opa(o, LV_PART_MAIN));
-    };
-    INFO("grid " << look(grid) << " sliders " << look(sliders));
-    CHECK(look(grid) != look(sliders));
-    const std::string active = look(grid);
-
-    lv_obj_send_event(sliders, LV_EVENT_CLICKED, nullptr);
-    settle();
-    CHECK(look(sliders) == active);
-    CHECK(look(grid) != active);
-}
-
-namespace {
-
-lv_obj_t* row_control(lv_obj_t* root, const char* row, const char* control) {
-    lv_obj_t* row_obj = lv_obj_find_by_name(root, row);
-    REQUIRE(row_obj != nullptr);
-    lv_obj_t* obj = lv_obj_find_by_name(row_obj, control);
-    REQUIRE(obj != nullptr);
-    return obj;
-}
-
-std::string subject_string(const char* name) {
-    lv_subject_t* subject = lv_xml_get_subject(nullptr, name);
-    REQUIRE(subject != nullptr);
-    return lv_subject_get_string(subject);
-}
-
-} // namespace
-
 TEST_CASE_METHOD(ThemeEditorSwatchFixture, "Theme editor look controls edit the theme they show",
-                 "[theme_editor][look_controls]") {
+                 "[theme_editor][look_controls][slow]") {
     auto& editor = get_theme_editor_overlay();
     REQUIRE(editor.show(lv_screen_active()));
     settle();
@@ -282,6 +302,11 @@ TEST_CASE_METHOD(ThemeEditorSwatchFixture, "Theme editor look controls edit the 
     REQUIRE(root != nullptr);
     const helix::ThemeProperties loaded = editor.get_editing_theme().properties;
     REQUIRE_FALSE(editor.is_dirty());
+    REQUIRE(loaded.card_style == helix::CardStyle::Fused);
+    REQUIRE(loaded.widget_spacing == 0);
+    REQUIRE_FALSE(loaded.button_radius_size.has_value());
+    REQUIRE(loaded.border_radius_size != 7);
+    REQUIRE(loaded.effective_button_radius_size() != 7);
 
     const auto pick = [](lv_obj_t* dropdown, uint32_t index) {
         lv_dropdown_set_selected(dropdown, index);
@@ -291,72 +316,127 @@ TEST_CASE_METHOD(ThemeEditorSwatchFixture, "Theme editor look controls edit the 
         lv_slider_set_value(slider, value, LV_ANIM_OFF);
         lv_obj_send_event(slider, LV_EVENT_VALUE_CHANGED, nullptr);
     };
+    // Each control starts from the theme as saved, so each has to mark it edited.
+    const auto reload = [&] {
+        editor.load_theme(DisplaySettingsManager::instance().get_theme_name());
+        REQUIRE_FALSE(editor.is_dirty());
+    };
+    const auto edited = [&] { return editor.get_editing_theme().properties; };
 
-    SECTION("button style dropdown") {
-        lv_obj_t* dropdown = row_control(root, "row_button_style", "dropdown");
-        CHECK(lv_dropdown_get_selected(dropdown) == static_cast<uint32_t>(loaded.button_style));
-        REQUIRE(loaded.button_style != helix::ButtonStyle::Outline);
-        pick(dropdown, 3);
-        CHECK(editor.get_editing_theme().properties.button_style == helix::ButtonStyle::Outline);
-        CHECK(editor.is_dirty());
-    }
-    SECTION("progress style dropdown") {
-        lv_obj_t* dropdown = row_control(root, "row_progress_style", "dropdown");
-        CHECK(lv_dropdown_get_selected(dropdown) == static_cast<uint32_t>(loaded.progress_style));
-        REQUIRE(loaded.progress_style != helix::ProgressStyle::Glass);
-        pick(dropdown, 3);
-        CHECK(editor.get_editing_theme().properties.progress_style == helix::ProgressStyle::Glass);
-        CHECK(editor.is_dirty());
-    }
-    SECTION("separate cards switch") {
-        REQUIRE(loaded.card_style == helix::CardStyle::Fused);
-        lv_obj_t* toggle = row_control(root, "row_separate_cards", "toggle");
-        CHECK_FALSE(lv_obj_has_state(toggle, LV_STATE_CHECKED));
-        lv_obj_add_state(toggle, LV_STATE_CHECKED);
-        lv_obj_send_event(toggle, LV_EVENT_VALUE_CHANGED, nullptr);
-        CHECK(editor.get_editing_theme().properties.card_style == helix::CardStyle::Separate);
-        CHECK(editor.is_dirty());
-    }
-    SECTION("widget spacing slider and its readout") {
-        REQUIRE(loaded.widget_spacing == 0);
-        CHECK(subject_string("theme_editor_spacing_name") == "Standard");
-        slide(row_control(root, "row_widget_spacing", "slider"), 2);
-        CHECK(editor.get_editing_theme().properties.widget_spacing == 2);
-        CHECK(subject_string("theme_editor_spacing_name") == "Spacious");
-        CHECK(editor.is_dirty());
-    }
-    SECTION("button radius slider and its readout") {
-        REQUIRE_FALSE(loaded.button_radius_size.has_value());
-        REQUIRE(loaded.border_radius_size != 7);
-        slide(row_control(root, "row_button_radius", "slider"), 7);
-        CHECK(editor.get_editing_theme().properties.button_radius_size == 7);
-        CHECK(subject_string("theme_editor_button_radius_name") == "Full");
-        CHECK(editor.is_dirty());
-    }
-}
+    lv_obj_t* button_style = row_control(root, "row_button_style", "dropdown");
+    CHECK(lv_dropdown_get_selected(button_style) == static_cast<uint32_t>(loaded.button_style));
+    REQUIRE(loaded.button_style != helix::ButtonStyle::Outline);
+    pick(button_style, 3);
+    CHECK(edited().button_style == helix::ButtonStyle::Outline);
+    CHECK(editor.is_dirty());
 
-TEST_CASE_METHOD(ThemeEditorSwatchFixture,
-                 "Theme editor sliders move back to a reloaded theme's spacing and button radius",
-                 "[theme_editor][look_controls]") {
-    auto& editor = get_theme_editor_overlay();
-    REQUIRE(editor.show(lv_screen_active()));
-    settle();
-    lv_obj_t* root = editor.get_root();
-    REQUIRE(root != nullptr);
-    const helix::ThemeProperties loaded = editor.get_editing_theme().properties;
-    REQUIRE(loaded.widget_spacing == 0);
-    REQUIRE(loaded.effective_button_radius_size() != 7);
+    reload();
+    lv_obj_t* progress = row_control(root, "row_progress_style", "dropdown");
+    CHECK(lv_dropdown_get_selected(progress) == static_cast<uint32_t>(loaded.progress_style));
+    REQUIRE(loaded.progress_style != helix::ProgressStyle::Glass);
+    pick(progress, 3);
+    CHECK(edited().progress_style == helix::ProgressStyle::Glass);
+    CHECK(editor.is_dirty());
 
+    reload();
+    lv_obj_t* toggle = row_control(root, "row_separate_cards", "toggle");
+    CHECK_FALSE(lv_obj_has_state(toggle, LV_STATE_CHECKED));
+    lv_obj_add_state(toggle, LV_STATE_CHECKED);
+    lv_obj_send_event(toggle, LV_EVENT_VALUE_CHANGED, nullptr);
+    CHECK(edited().card_style == helix::CardStyle::Separate);
+    CHECK(editor.is_dirty());
+
+    reload();
     lv_obj_t* spacing = row_control(root, "row_widget_spacing", "slider");
+    CHECK(subject_string("theme_editor_spacing_name") == "Standard");
+    slide(spacing, 2);
+    CHECK(edited().widget_spacing == 2);
+    CHECK(subject_string("theme_editor_spacing_name") == "Spacious");
+    CHECK(editor.is_dirty());
+
+    reload();
     lv_obj_t* button_radius = row_control(root, "row_button_radius", "slider");
-    lv_slider_set_value(spacing, 2, LV_ANIM_OFF);
-    lv_obj_send_event(spacing, LV_EVENT_VALUE_CHANGED, nullptr);
-    lv_slider_set_value(button_radius, 7, LV_ANIM_OFF);
-    lv_obj_send_event(button_radius, LV_EVENT_VALUE_CHANGED, nullptr);
-    REQUIRE(editor.is_dirty());
+    slide(button_radius, 7);
+    CHECK(edited().button_radius_size == 7);
+    CHECK(subject_string("theme_editor_button_radius_name") == "Full");
+    CHECK(editor.is_dirty());
 
-    editor.load_theme(DisplaySettingsManager::instance().get_theme_name());
-
+    // A reload puts the sliders back where the theme has them.
+    slide(spacing, 2);
+    reload();
     CHECK(lv_slider_get_value(spacing) == 0);
     CHECK(lv_slider_get_value(button_radius) == loaded.effective_button_radius_size());
+}
+
+// The theme explorer's preset dropdown keeps its own event callback
+//
+// XML event callbacks are one global name -> function table, and a dropdown
+// binds whatever the name resolves to when it is created. The explorer is
+// rebuilt every time it opens, so any later registration of its callback name
+// silently rewires the next explorer.
+
+TEST_CASE_METHOD(ThemeExplorerFixture, "ThemeExplorer: a tree deleted with its screen is recreated",
+                 "[theme][ui][widget_handles]") {
+    lv_obj_delete(explorer());
+    settle();
+    reopen();
+    CHECK(explorer() != nullptr);
+}
+
+TEST_CASE_METHOD(ThemeExplorerFixture, "ThemeExplorer: one pick applies the theme once",
+                 "[theme][ui]") {
+    // A theme with both modes.
+    int before = theme_apply_count();
+    pick("nord");
+    REQUIRE(theme_apply_count() - before == 1);
+    REQUIRE(theme_manager_get_active_theme().filename == "nord");
+
+    // A dark-only theme picked while previewing light lands in dark mode.
+    overlay().handle_preview_dark_mode_toggled(false);
+    REQUIRE_FALSE(theme_manager_is_dark_mode());
+    before = theme_apply_count();
+    pick("dracula");
+    REQUIRE(theme_apply_count() - before == 1);
+    REQUIRE(theme_manager_get_active_theme().filename == "dracula");
+    REQUIRE(theme_manager_is_dark_mode());
+
+    // Apply commits the previewed theme with no further apply, counting the close.
+    pick("nord");
+    lv_obj_t* root = explorer();
+    REQUIRE(root != nullptr);
+    REQUIRE(helix::theme_preview_active());
+    before = theme_apply_count();
+    overlay().handle_apply_theme_clicked();
+    settle();
+    // Pointer comparison only: the explorer is deleted once it closes.
+    REQUIRE_FALSE(NavigationManager::instance().is_panel_in_stack(root));
+    REQUIRE_FALSE(helix::theme_preview_active());
+    REQUIRE(theme_apply_count() - before == 0);
+    REQUIRE(theme_manager_get_active_theme().filename == "nord");
+
+    // Closing without a change applies nothing.
+    reopen();
+    before = theme_apply_count();
+    close_explorer();
+    REQUIRE(theme_apply_count() - before == 0);
+}
+
+TEST_CASE_METHOD(ThemeExplorerFixture,
+                 "ThemeExplorer: cancelling restores the original theme in its original mode",
+                 "[theme][ui]") {
+    const std::string original = theme_manager_get_active_theme().filename;
+    const bool original_dark = theme_manager_is_dark_mode();
+    REQUIRE(theme_manager_supports_dark_mode());
+    REQUIRE(theme_manager_supports_light_mode());
+
+    pick("nord");
+    overlay().handle_preview_dark_mode_toggled(!original_dark);
+    REQUIRE(theme_manager_is_dark_mode() != original_dark);
+
+    int before = theme_apply_count();
+    close_explorer();
+
+    CHECK(theme_apply_count() - before == 1);
+    CHECK(theme_manager_get_active_theme().filename == original);
+    CHECK(theme_manager_is_dark_mode() == original_dark);
 }

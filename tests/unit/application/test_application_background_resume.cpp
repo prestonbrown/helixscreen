@@ -1,31 +1,8 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_application_background_resume.cpp
- * @brief Android pause/resume must run panel lifecycle (prestonbrown/helixscreen#1245)
- *
- * Issue #1245 item 4: "some UI elements like the camera feed or print status don't
- * refresh unless you change the active tab then back again - this occurs more when
- * switching apps and/or waking the screen from standby".
- *
- * Changing tabs fixes it because set_active() runs on_deactivate()/on_activate();
- * a resume that only repaints pixels is not enough. on_activate() is what re-seeds
- * subjects, rebinds observers, reloads content and restarts per-panel timers
- * (PrintStatusPanel::on_activate does ensure_preview_current + update_button_states
- * + bind_fan_observers + temp graph resume), so without it the panel keeps whatever
- * it had when Android froze the process.
- *
- * These tests pin the wiring: Application::on_enter_background/on_enter_foreground
- * must drive NavigationManager::suspend_active()/resume_active(), for both branches
- * that pair covers (bare active panel, and topmost overlay), and must reset LVGL's
- * inactivity clock so the first check_display_sleep() after resume does not see the
- * whole backgrounded interval as idle time and drop straight back into sleep.
- *
- * The Application here is never run(); the pause/resume hooks are reached through
- * ApplicationTestAccess because they are private and production only calls them from
- * inside run()'s main loop.
- */
+// Android pause/resume must run the panel lifecycle and reset LVGL's idle clock
+// (prestonbrown/helixscreen#1245). The Application is never run(): the hooks are private.
 
 #include "ui_nav_manager.h"
 #include "ui_panel_base.h"
@@ -186,70 +163,27 @@ class BackgroundResumeFixture : public ApplicationTestFixture {
 // Panel branch
 
 TEST_CASE_METHOD(BackgroundResumeFixture,
-                 "Application background/foreground runs the active panel's lifecycle",
+                 "Application background/foreground runs the active panel's lifecycle once each",
                  "[1245][application][lifecycle][navigation]") {
-    // Negative case first: constructing and doing nothing must not move anything,
-    // and a foreground with no preceding background is a no-op (the m_backgrounded
-    // guard). Without this the counters below could be satisfied by any stray call.
-    CHECK(panel_.deactivates == 0);
-    CHECK(panel_.activates == 0);
+    // A foreground with no preceding background is a no-op.
     foreground();
     CHECK(panel_.activates == 0);
     CHECK_FALSE(ApplicationTestAccess::backgrounded(app_));
 
-    background();
-    CHECK(ApplicationTestAccess::backgrounded(app_));
-    CHECK(panel_.deactivates == 1);
-    // Suspending must not smuggle in an activate.
-    CHECK(panel_.activates == 0);
-
-    foreground();
-    CHECK_FALSE(ApplicationTestAccess::backgrounded(app_));
-    CHECK(panel_.activates == 1);
-    CHECK(panel_.deactivates == 1);
-}
-
-TEST_CASE_METHOD(BackgroundResumeFixture, "Application pause/resume lifecycle is idempotent",
-                 "[1245][application][lifecycle]") {
-    background();
-    background();
-    CHECK(panel_.deactivates == 1);
-
-    foreground();
-    foreground();
-    CHECK(panel_.activates == 1);
-
-    // A second full cycle still works — suspend_active()'s internal latch must have
-    // been cleared by the resume, not left stuck.
-    background();
-    foreground();
-    CHECK(panel_.deactivates == 2);
-    CHECK(panel_.activates == 2);
-}
-
-// Overlay branch — whatever is on top is what has to come back
-
-TEST_CASE_METHOD(BackgroundResumeFixture,
-                 "Application background/foreground runs the topmost overlay's lifecycle",
-                 "[1245][application][lifecycle][navigation]") {
-    CountingOverlay overlay;
-    lv_obj_t* w = push_overlay(overlay);
-    REQUIRE(w != nullptr);
-    overlay.activates = 0;
-    overlay.deactivates = 0;
-    panel_.activates = 0;
-    panel_.deactivates = 0;
-
-    background();
-    foreground();
-
-    CHECK(overlay.deactivates == 1);
-    CHECK(overlay.activates == 1);
-    // The panel underneath stays suspended — it is not the visible view.
-    CHECK(panel_.deactivates == 0);
-    CHECK(panel_.activates == 0);
-
-    NavigationManager::instance().unregister_overlay_instance(w);
+    // Twice over: the suspend latch must clear on resume, and repeats change nothing.
+    for (int cycle = 1; cycle <= 2; ++cycle) {
+        CAPTURE(cycle);
+        background();
+        background();
+        CHECK(ApplicationTestAccess::backgrounded(app_));
+        CHECK(panel_.deactivates == cycle);
+        CHECK(panel_.activates == cycle - 1);
+        foreground();
+        foreground();
+        CHECK_FALSE(ApplicationTestAccess::backgrounded(app_));
+        CHECK(panel_.activates == cycle);
+        CHECK(panel_.deactivates == cycle);
+    }
 }
 
 // Inactivity clock

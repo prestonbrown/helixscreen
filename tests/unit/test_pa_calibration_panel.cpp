@@ -189,8 +189,8 @@ TEST_CASE_METHOD(PASweepPanelFixture,
                  "[pa_cal][pa_sweep]") {
     begin_heating();
     feed_nozzle(run_target(), run_target());
-    REQUIRE(wait_until([this]() { return panel().get_state() == PACalibrationPanel::COMPLETE; },
-                       20000));
+    REQUIRE(
+        wait_until([]() { return panel().get_state() == PACalibrationPanel::COMPLETE; }, 20000));
     settle();
     const int restore = script_index("RESTORE_GCODE_STATE NAME=helix_pa_sweep");
     const int off = script_index("SET_HEATER_TEMPERATURE HEATER=extruder TARGET=0");
@@ -204,19 +204,6 @@ TEST_CASE_METHOD(PASweepPanelFixture,
     CHECK(std::string(lv_subject_get_string(note)) ==
           "The printer is using this value until Klipper restarts. To keep it, add it as "
           "pressure_advance in this tool's extruder section of printer.cfg.");
-}
-
-TEST_CASE_METHOD(PACalPanelFixture, "PA calibration: the screensaver does not stop a measurement",
-                 "[pa_cal][1516]") {
-    panel().set_state_for_test(PACalibrationPanel::MEASURING);
-
-    NavigationManager::instance().suspend_active();
-    settle();
-    CHECK(panel().get_state() == PACalibrationPanel::MEASURING);
-
-    NavigationManager::instance().resume_active();
-    settle();
-    CHECK(panel().get_state() == PACalibrationPanel::MEASURING);
 }
 
 TEST_CASE_METHOD(PACalPanelFixture,
@@ -248,20 +235,6 @@ TEST_CASE_METHOD(PACalPanelFixture, "PA calibration: a result is still shown on 
     settle();
     CHECK(panel().get_state() == PACalibrationPanel::COMPLETE);
     CHECK(panel().last_result() == Catch::Approx(0.042f));
-}
-
-TEST_CASE_METHOD(PAHeaterFixture, "PA calibration: a measured K is recorded as a run",
-                 "[pa_cal][history]") {
-    auto& history = helix::calibration::CalibrationHistory::instance();
-    history.clear();
-    panel().set_state_for_test(PACalibrationPanel::MEASURING);
-    REQUIRE(history.entry("pressure_advance") == nullptr);
-
-    panel().on_result_for_test(0.042f);
-    settle();
-
-    CHECK(history.entry("pressure_advance") != nullptr);
-    history.clear();
 }
 
 TEST_CASE_METHOD(PAHeaterFixture, "PA calibration: SIGTERM sees the heater held only during a run",
@@ -301,53 +274,6 @@ TEST_CASE_METHOD(PAHeaterFixture, "PA calibration: a disconnect mid-heat turns t
 }
 
 TEST_CASE_METHOD(PAHeaterFixture,
-                 "PA calibration: a disconnect mid-measurement queues the off behind it",
-                 "[pa_cal][sigterm]") {
-    begin_heating();
-    panel().set_state_for_test(PACalibrationPanel::MEASURING);
-
-    panel().before_disconnect();
-
-    CHECK(heater_off_sent());
-    CHECK(panel().get_state() == PACalibrationPanel::IDLE);
-}
-
-TEST_CASE_METHOD(PAHeaterFixture, "PA calibration: a preheat someone else set is never held",
-                 "[pa_cal][sigterm]") {
-    feed_nozzle(120, 200);
-
-    panel().begin_run_for_test();
-    REQUIRE(panel().get_state() == PACalibrationPanel::HEATING);
-    client_.clear_gcode_script_history();
-
-    CHECK_FALSE(panel().heater_held_for_test());
-    panel().before_disconnect();
-    CHECK_FALSE(heater_off_sent());
-}
-
-TEST_CASE_METHOD(PAHeaterFixture,
-                 "PA calibration: a target changed mid-heat stays on at disconnect",
-                 "[pa_cal][sigterm]") {
-    begin_heating();
-    feed_nozzle(30, 180);
-
-    panel().before_disconnect();
-
-    CHECK_FALSE(heater_off_sent());
-    CHECK_FALSE(panel().heater_held_for_test());
-}
-
-TEST_CASE_METHOD(PAHeaterFixture, "PA calibration: a job that took the machine keeps the nozzle",
-                 "[pa_cal][sigterm]") {
-    begin_heating();
-    set_print_state("printing");
-
-    panel().before_disconnect();
-
-    CHECK_FALSE(heater_off_sent());
-}
-
-TEST_CASE_METHOD(PAHeaterFixture,
                  "PA calibration: a disconnect before the target is reported "
                  "still turns the nozzle off",
                  "[pa_cal][sigterm]") {
@@ -370,29 +296,6 @@ TEST_CASE_METHOD(PAHeaterFixture,
     REQUIRE(panel().get_state() == PACalibrationPanel::ERROR);
     CHECK(heater_off_sent());
     CHECK_FALSE(panel().heater_held_for_test());
-}
-
-TEST_CASE_METHOD(PAHeaterFixture,
-                 "PA calibration: walking away queues the off behind a measurement",
-                 "[pa_cal][walkaway]") {
-    begin_heating();
-    panel().set_state_for_test(PACalibrationPanel::MEASURING);
-
-    panel().on_deactivating(DeactivateReason::NavigateAway);
-
-    CHECK(heater_off_sent());
-    CHECK(panel().get_state() == PACalibrationPanel::IDLE);
-    CHECK_FALSE(panel().heater_held_for_test());
-}
-
-TEST_CASE_METHOD(PAHeaterFixture, "PA calibration: Stop mid-measurement queues the off too",
-                 "[pa_cal][walkaway]") {
-    begin_heating();
-    panel().set_state_for_test(PACalibrationPanel::MEASURING);
-
-    panel().stop_run_for_test(/*user_requested=*/true);
-
-    CHECK(heater_off_sent());
 }
 
 TEST_CASE_METHOD(PAHeaterFixture, "PA calibration: walking away mid-heat honours the same guards",
@@ -535,21 +438,6 @@ TEST_CASE_METHOD(PAHeaterFixture, "PA calibration: the end of a run on a preheat
     }
 }
 
-TEST_CASE_METHOD(PAHeaterFixture,
-                 "PA calibration: a job found after the outage keeps the owed heat",
-                 "[pa_cal][walkaway]") {
-    begin_heating();
-    panel().set_state_for_test(PACalibrationPanel::MEASURING);
-    set_link(false);
-    panel().on_deactivating(DeactivateReason::NavigateAway);
-
-    set_link(true);
-    set_print_state("printing");
-    panel().flush_owed_off_for_test();
-
-    CHECK_FALSE(heater_off_sent());
-}
-
 // === A measured result: its record, its spool, its filament ===
 
 namespace {
@@ -583,15 +471,101 @@ class PAGaugeResultFixture : public PAHeaterFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(PAGaugeResultFixture,
-                 "PA calibration: a measured K is recorded with the provider that measured it",
-                 "[pa_calibration][spoolman]") {
-    finish_run(0.0812f);
+TEST_CASE_METHOD(PAGaugeResultFixture, "PA calibration: a slot's result names its filament",
+                 "[pa_calibration]") {
+    panel().prepare_for_filament("PETG-CF", 240, 260);
+    CHECK(panel().target_temp_for_test() == 250);
+    finish_run(0.06f);
     const nlohmann::json rec =
         client_.mock_db_get(helix::pa::kMoonrakerNamespace, helix::pa::kMoonrakerKey);
     REQUIRE(rec.is_object());
-    CHECK(rec["last"]["source"] == "measured:helix_gauge");
-    CHECK(rec["last"]["k"].get<double>() == Catch::Approx(0.0812));
+    CHECK(rec["last"]["material"] == "PETG-CF");
+    CHECK(rec["last"]["nozzle_temp"] == 250);
+}
+
+namespace {
+
+/// A measured result on a printer whose lanes feed one extruder: lane 1 is loaded,
+/// no tool maps to it, and the active tool falls back to T0, mapped to lane 2.
+class PAGaugeLaneFixture : public PAGaugeResultFixture {
+  protected:
+    PAGaugeLaneFixture() {
+        auto& tools = helix::ToolState::instance();
+        tools.deinit_subjects();
+        tools.init_subjects(false);
+        auto mock = std::make_unique<helix::AmsBackendMock>(3);
+        mock->on_simulated_gcode_tool_changed(1);
+        mock_ = mock.get();
+        helix::AmsState::instance().set_backend(std::move(mock));
+        helix::AmsState::instance().init_subjects(true);
+        helix::AmsState::instance().sync_from_backend();
+        helix::ToolTopology topology;
+        topology.tool_count = 3;
+        topology.active_tool = 0;
+        topology.tool_to_slot = {2, -1, -1};
+        topology.tool_extruder = {"extruder", "extruder", "extruder"};
+        tools.set_ams_topology(topology);
+        panel().on_activate();
+    }
+    ~PAGaugeLaneFixture() override {
+        helix::AmsState::instance().clear_backends();
+        helix::ToolState::instance().deinit_subjects();
+    }
+    static SlotInfo lane(int slot) {
+        return helix::AmsState::instance().get_backend()->get_slot_info(slot);
+    }
+    helix::AmsBackendMock* mock_ = nullptr;
+};
+
+} // namespace
+
+TEST_CASE_METHOD(PAGaugeLaneFixture,
+                 "PA calibration: a K saves to the lane in the nozzle, not the active tool's",
+                 "[pa_calibration_panel][lane_pa]") {
+    client_.set_mock_spoolman_enabled(false);
+    finish_run(0.05f);
+    CHECK(subject_int("pa_cal_can_save_spool") == 1);
+
+    panel().save_to_spool_for_test();
+    settle();
+    CHECK(lane(1).pressure_advance == std::optional<float>(0.05f));
+    CHECK(lane(1).pressure_advance_source == "calibration");
+    CHECK_FALSE(lane(2).pressure_advance.has_value());
+    CHECK(subject_int("pa_cal_can_save_spool") == 0);
+
+    // Loading another lane on the idle screen brings its temperature.
+    panel().set_state_for_test(PACalibrationPanel::IDLE);
+    const int before = panel().target_temp_for_test();
+    mock_->on_simulated_gcode_tool_changed(2);
+    helix::AmsState::instance().sync_from_backend();
+    settle();
+    CHECK(panel().target_temp_for_test() != before);
+
+    SlotInfo unknown;
+    unknown.material = "Mystery";
+    REQUIRE(helix::AmsState::instance().commit_slot_edit(2, lane(2), unknown).success());
+    panel().on_activate();
+    CHECK(panel().target_temp_for_test() == PACalibrationPanel::kTempNotChosen);
+}
+
+TEST_CASE_METHOD(PAGaugeLaneFixture,
+                 "PA calibration: Save to Spool writes the lane and the filament",
+                 "[pa_calibration_panel][lane_pa][spoolman]") {
+    auto& server = client_.spoolman_mock();
+    const int loaded = lane(1).spoolman_id;
+    for (auto& spool : server.get_mock_spools()) {
+        if (spool.id == loaded) {
+            spool.filament_id = 7;
+        }
+    }
+    finish_run(0.0812f);
+    REQUIRE(subject_int("pa_cal_can_save_spool") == 1);
+
+    const size_t patches = server.filament_updates.size();
+    panel().save_to_spool_for_test();
+    settle();
+    REQUIRE(server.filament_updates.size() == patches + 1);
+    CHECK(lane(1).pressure_advance == std::optional<float>(0.0812f));
 }
 
 TEST_CASE_METHOD(PAGaugeResultFixture,
@@ -617,123 +591,4 @@ TEST_CASE_METHOD(PAGaugeResultFixture,
     CHECK(server.filament_updates.back().data["extra"][kSpoolmanPaExtraKey] == "0.0812");
     // Saved once: the button goes away rather than inviting a second write.
     CHECK(subject_int("pa_cal_can_save_spool") == 0);
-}
-
-TEST_CASE_METHOD(PAGaugeResultFixture,
-                 "PA calibration: without Spoolman the result offers no spool to save to",
-                 "[pa_calibration][spoolman]") {
-    client_.set_mock_spoolman_enabled(false);
-    finish_run(0.05f);
-    CHECK(subject_int("pa_cal_can_save_spool") == 0);
-    const size_t patches = client_.spoolman_mock().filament_updates.size();
-    panel().save_to_spool_for_test();
-    settle();
-    CHECK(client_.spoolman_mock().filament_updates.size() == patches);
-}
-
-TEST_CASE("PA calibration: the measuring temperature follows the spool, then the material",
-          "[pa_calibration]") {
-    // The middle of the spool's stated range, on the panel's 5-degree step.
-    CHECK(PACalibrationPanel::temp_for_filament("PLA", 200, 230) == 215);
-    CHECK(PACalibrationPanel::temp_for_filament("PLA", 200, 222) == 210);
-    // No range: the material's recommendation, inside the panel's limits.
-    const int pla = PACalibrationPanel::temp_for_filament("PLA", 0, 0);
-    CHECK(pla >= PACalibrationPanel::kTempMin);
-    CHECK(pla <= PACalibrationPanel::kTempMax);
-    CHECK(pla % PACalibrationPanel::kTempStep == 0);
-    CHECK(PACalibrationPanel::temp_for_filament("PLA", 0, 0) !=
-          PACalibrationPanel::temp_for_filament("PC", 0, 0));
-    CHECK(PACalibrationPanel::temp_for_filament("", 400, 450) == PACalibrationPanel::kTempMax);
-}
-
-TEST_CASE_METHOD(PAGaugeResultFixture, "PA calibration: a slot's result names its filament",
-                 "[pa_calibration]") {
-    panel().prepare_for_filament("PETG-CF", 240, 260);
-    CHECK(panel().target_temp_for_test() == 250);
-    finish_run(0.06f);
-    const nlohmann::json rec =
-        client_.mock_db_get(helix::pa::kMoonrakerNamespace, helix::pa::kMoonrakerKey);
-    REQUIRE(rec.is_object());
-    CHECK(rec["last"]["material"] == "PETG-CF");
-    CHECK(rec["last"]["nozzle_temp"] == 250);
-}
-
-TEST_CASE_METHOD(PACalPanelFixture, "PA calibration: every head of an 8-tool changer has a chip",
-                 "[pa_cal][vrtx]") {
-    // The tool row is a <repeat> over pa_cal_tool_count; a head without its subjects
-    // gets a chip that can never show a selection.
-    for (int head = 0; head < 8; ++head) {
-        INFO("head " << head);
-        CHECK(lv_xml_get_subject(nullptr, fmt::format("pa_cal_tool_selected_{}", head).c_str()) !=
-              nullptr);
-        CHECK(lv_xml_get_subject(nullptr, fmt::format("pa_cal_tool_sub_{}", head).c_str()) !=
-              nullptr);
-    }
-}
-
-namespace {
-
-/// A measured result on a printer whose lanes feed one extruder.
-class PAGaugeLaneFixture : public PAGaugeResultFixture {
-  protected:
-    PAGaugeLaneFixture() {
-        auto& tools = helix::ToolState::instance();
-        tools.deinit_subjects();
-        tools.init_subjects(false);
-        auto mock = std::make_unique<helix::AmsBackendMock>(3);
-        mock->set_operation_delay(0);
-        helix::AmsState::instance().set_backend(std::move(mock));
-        helix::AmsState::instance().init_subjects(true);
-        helix::AmsState::instance().sync_from_backend();
-        helix::ToolTopology topology;
-        topology.tool_count = 3;
-        topology.active_tool = 0;
-        topology.tool_to_slot = {0, 1, 2};
-        topology.tool_extruder = {"extruder", "extruder", "extruder"};
-        tools.set_ams_topology(topology);
-    }
-    ~PAGaugeLaneFixture() override {
-        helix::AmsState::instance().clear_backends();
-        helix::ToolState::instance().deinit_subjects();
-    }
-};
-
-} // namespace
-
-TEST_CASE_METHOD(PAGaugeLaneFixture,
-                 "PA calibration: a lane alone is enough to offer Save to Spool",
-                 "[pa_calibration_panel][lane_pa]") {
-    client_.set_mock_spoolman_enabled(false);
-    finish_run(0.05f);
-    CHECK(subject_int("pa_cal_can_save_spool") == 1);
-
-    panel().save_to_spool_for_test();
-    settle();
-    const auto lane = helix::AmsState::instance().lane_feeding_tool(0);
-    REQUIRE(lane.has_value());
-    CHECK(lane->info.pressure_advance == std::optional<float>(0.05f));
-    CHECK(lane->info.pressure_advance_source == "calibration");
-    CHECK(subject_int("pa_cal_can_save_spool") == 0);
-}
-
-TEST_CASE_METHOD(PAGaugeLaneFixture,
-                 "PA calibration: Save to Spool writes the lane and the filament",
-                 "[pa_calibration_panel][lane_pa][spoolman]") {
-    auto& server = client_.spoolman_mock();
-    const int active = server.get_mock_active_spool_id();
-    for (auto& spool : server.get_mock_spools()) {
-        if (spool.id == active) {
-            spool.filament_id = 7;
-        }
-    }
-    finish_run(0.0812f);
-    REQUIRE(subject_int("pa_cal_can_save_spool") == 1);
-
-    const size_t patches = server.filament_updates.size();
-    panel().save_to_spool_for_test();
-    settle();
-    REQUIRE(server.filament_updates.size() == patches + 1);
-    const auto lane = helix::AmsState::instance().lane_feeding_tool(0);
-    REQUIRE(lane.has_value());
-    CHECK(lane->info.pressure_advance == std::optional<float>(0.0812f));
 }

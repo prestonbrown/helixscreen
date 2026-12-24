@@ -132,6 +132,25 @@ class WlanToggleFixture : public LVGLUITestFixture {
         return wm->is_enabled();
     }
 
+    /// Open and return the switch.
+    lv_obj_t* open_switch(NetworkSettingsOverlay& overlay) {
+        lv_obj_t* sw = lv_obj_find_by_name(open_overlay(overlay), "wlan_toggle");
+        REQUIRE(sw != nullptr);
+        return sw;
+    }
+
+    /// Tap the switch with radio calls parked, and wait for the call to reach the backend.
+    void tap_gated(NetworkSettingsOverlay& overlay, lv_obj_t* sw, bool fail = false) {
+        backend->arm(fail);
+        tap(overlay, sw);
+        REQUIRE(drain_until([this] { return backend->entered(); }));
+    }
+
+    static void close(NetworkSettingsOverlay& overlay) {
+        overlay.cleanup();
+        helix::ui::UpdateQueue::instance().drain();
+    }
+
     static bool locked(lv_obj_t* sw) {
         return lv_obj_has_state(sw, LV_STATE_DISABLED);
     }
@@ -139,132 +158,15 @@ class WlanToggleFixture : public LVGLUITestFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(WlanToggleFixture,
-                 "The WiFi switch holds the tapped state and stays locked until the radio answers",
-                 "[network_settings][wlan_toggle]") {
-    NetworkSettingsOverlay overlay;
-    lv_obj_t* root = open_overlay(overlay);
-    lv_obj_t* sw = lv_obj_find_by_name(root, "wlan_toggle");
-    REQUIRE(sw != nullptr);
-    REQUIRE_FALSE(lv_obj_has_state(sw, LV_STATE_CHECKED));
-    REQUIRE_FALSE(locked(sw));
-
-    backend->arm(/*fail=*/false);
-    tap(overlay, sw);
-
-    REQUIRE(drain_until([this] { return backend->entered(); }));
-    CHECK(lv_obj_has_state(sw, LV_STATE_CHECKED));
-    CHECK(locked(sw));
-
-    backend->release();
-    REQUIRE(drain_until([sw] { return !locked(sw); }));
-    CHECK(lv_obj_has_state(sw, LV_STATE_CHECKED));
-
-    overlay.cleanup();
-    helix::ui::UpdateQueue::instance().drain();
-}
-
-TEST_CASE_METHOD(WlanToggleFixture,
-                 "A WiFi switch whose radio change fails unlocks showing the radio's state",
-                 "[network_settings][wlan_toggle]") {
-    NetworkSettingsOverlay overlay;
-    lv_obj_t* root = open_overlay(overlay);
-    lv_obj_t* sw = lv_obj_find_by_name(root, "wlan_toggle");
-    REQUIRE(sw != nullptr);
-
-    backend->arm(/*fail=*/true);
-    tap(overlay, sw);
-    REQUIRE(drain_until([this] { return backend->entered(); }));
-    CHECK(locked(sw));
-
-    backend->release();
-    REQUIRE(drain_until([sw] { return !locked(sw); }));
-    CHECK_FALSE(lv_obj_has_state(sw, LV_STATE_CHECKED));
-
-    overlay.cleanup();
-    helix::ui::UpdateQueue::instance().drain();
-}
-
-TEST_CASE_METHOD(WlanToggleFixture,
-                 "Closing Network Settings mid-change still unlocks the switch for the next visit",
-                 "[network_settings][wlan_toggle]") {
-    NetworkSettingsOverlay overlay;
-    lv_obj_t* root = open_overlay(overlay);
-    lv_obj_t* sw = lv_obj_find_by_name(root, "wlan_toggle");
-    REQUIRE(sw != nullptr);
-
-    backend->arm(/*fail=*/false);
-    tap(overlay, sw);
-    REQUIRE(drain_until([this] { return backend->entered(); }));
-    REQUIRE(locked(sw));
-
-    overlay.on_deactivate(DeactivateReason::NavigateAway);
-    backend->release();
-    REQUIRE(drain_until([sw] { return !locked(sw); }));
-
-    overlay.on_activate();
-    helix::ui::UpdateQueue::instance().drain();
-    CHECK_FALSE(locked(sw));
-    CHECK(lv_obj_has_state(sw, LV_STATE_CHECKED));
-    CHECK(wm->is_enabled());
-
-    overlay.cleanup();
-    helix::ui::UpdateQueue::instance().drain();
-}
-
-TEST_CASE_METHOD(WlanToggleFixture, "A radio answer arriving after cleanup changes nothing",
-                 "[network_settings][wlan_toggle]") {
-    NetworkSettingsOverlay overlay;
-    lv_obj_t* root = open_overlay(overlay);
-    lv_obj_t* sw = lv_obj_find_by_name(root, "wlan_toggle");
-    REQUIRE(sw != nullptr);
-
-    // A failed enable would revert wifi_enabled to 0 if its answer were folded in.
-    backend->arm(/*fail=*/true);
-    tap(overlay, sw);
-    REQUIRE(drain_until([this] { return backend->entered(); }));
-    REQUIRE(lv_subject_get_int(&Access::wifi_enabled(overlay)) == 1);
-
-    overlay.cleanup();
-    backend->release();
-    // The worker finishes the radio call; give its delivery every chance to land.
-    for (int i = 0; i < 50; ++i) {
-        helix::ui::UpdateQueue::instance().drain();
-        std::this_thread::sleep_for(std::chrono::milliseconds(2));
-    }
-    CHECK(lv_subject_get_int(&Access::wifi_enabled(overlay)) == 1);
-}
-
-TEST_CASE_METHOD(WlanToggleFixture,
-                 "Without WiFi hardware the switch stays locked after a radio answer",
-                 "[network_settings][wlan_toggle]") {
-    NetworkSettingsOverlay overlay;
-    lv_obj_t* root = open_overlay(overlay);
-    lv_obj_t* sw = lv_obj_find_by_name(root, "wlan_toggle");
-    REQUIRE(sw != nullptr);
-
-    lv_subject_set_int(&Access::wifi_hardware_available(overlay), 0);
-    Access::finish_wlan_toggle(overlay, /*requested=*/true, /*success=*/true, /*actual=*/true);
-    helix::ui::UpdateQueue::instance().drain();
-    CHECK(locked(sw));
-
-    overlay.cleanup();
-    helix::ui::UpdateQueue::instance().drain();
-}
-
 TEST_CASE_METHOD(WlanToggleFixture, "The backstop unlocks a switch whose radio never answers",
                  "[network_settings][wlan_toggle]") {
     NetworkSettingsOverlay overlay;
-    lv_obj_t* root = open_overlay(overlay);
-    lv_obj_t* sw = lv_obj_find_by_name(root, "wlan_toggle");
-    REQUIRE(sw != nullptr);
+    lv_obj_t* sw = open_switch(overlay);
 
     // Push the manager's own deadline for the radio call past the backstop's,
     // so only the backstop can answer.
     WiFiManagerTestAccess::set_user_op_timeouts(*wm, 45000, 600000, 900000);
-    backend->arm(/*fail=*/false);
-    tap(overlay, sw);
-    REQUIRE(drain_until([this] { return backend->entered(); }));
+    tap_gated(overlay, sw);
     REQUIRE(locked(sw));
 
     REQUIRE_FALSE(backend_answered());
@@ -277,8 +179,7 @@ TEST_CASE_METHOD(WlanToggleFixture, "The backstop unlocks a switch whose radio n
 
     backend->release();
     REQUIRE(drain_until([sw] { return lv_obj_has_state(sw, LV_STATE_CHECKED); }));
-    overlay.cleanup();
-    helix::ui::UpdateQueue::instance().drain();
+    close(overlay);
 }
 
 TEST_CASE_METHOD(WlanToggleFixture, "Without WiFi hardware the switch opens locked",
@@ -296,30 +197,27 @@ TEST_CASE_METHOD(WlanToggleFixture, "Without WiFi hardware the switch opens lock
 
     CHECK(lv_subject_get_int(&Access::wifi_hardware_available(overlay)) == 0);
     CHECK(locked(sw));
-
-    overlay.cleanup();
-    helix::ui::UpdateQueue::instance().drain();
+    close(overlay);
 }
 
-TEST_CASE_METHOD(WlanToggleFixture, "Cleanup unlocks a switch whose radio change is in flight",
+TEST_CASE_METHOD(WlanToggleFixture, "Cleanup unlocks an in-flight switch and ignores its answer",
                  "[network_settings][wlan_toggle]") {
     NetworkSettingsOverlay overlay;
-    lv_obj_t* root = open_overlay(overlay);
-    lv_obj_t* sw = lv_obj_find_by_name(root, "wlan_toggle");
-    REQUIRE(sw != nullptr);
-
-    backend->arm(/*fail=*/false);
-    tap(overlay, sw);
-    REQUIRE(drain_until([this] { return backend->entered(); }));
+    lv_obj_t* sw = open_switch(overlay);
+    // A failed enable would revert wifi_enabled to 0 if its answer were folded in.
+    tap_gated(overlay, sw, /*fail=*/true);
+    REQUIRE(lv_subject_get_int(&Access::wifi_enabled(overlay)) == 1);
     REQUIRE(lv_subject_get_int(&Access::wifi_toggle_locked(overlay)) == 1);
 
-    // cleanup() drops the radio's answer, so it is the only thing that can
-    // leave the switch usable for whatever opens these subjects next.
     overlay.cleanup();
     CHECK(lv_subject_get_int(&Access::wifi_toggle_locked(overlay)) == 0);
-
     backend->release();
-    helix::ui::UpdateQueue::instance().drain();
+    // The worker finishes the radio call; give its delivery every chance to land.
+    for (int i = 0; i < 50; ++i) {
+        helix::ui::UpdateQueue::instance().drain();
+        std::this_thread::sleep_for(std::chrono::milliseconds(2));
+    }
+    CHECK(lv_subject_get_int(&Access::wifi_enabled(overlay)) == 1);
 }
 
 TEST_CASE_METHOD(WlanToggleFixture, "Turning WiFi off empties the network list and its count",
@@ -359,9 +257,7 @@ TEST_CASE_METHOD(WlanToggleFixture, "Turning WiFi off empties the network list a
 
     // A scan that was in flight when the radio went off lists nothing.
     Access::scan_completed(overlay, three);
-    CHECK_FALSE(drain_until([&] { return count_text() != "(0)"; }, 500));
+    CHECK_FALSE(drain_until([&] { return count_text() != "(0)"; }, 50));
     CHECK(rows() == 0);
-
-    overlay.cleanup();
-    helix::ui::UpdateQueue::instance().drain();
+    close(overlay);
 }

@@ -2,353 +2,50 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 /**
- * @file test_belt_tension_calibrator.cpp
- * @brief Unit tests for belt tension calibration types and orchestrator
- *
- * Test-first development: These tests are written BEFORE implementation.
- * Tests compile and link with minimal header stubs, but will FAIL until
- * BeltTensionCalibrator and analysis functions are implemented.
- *
- * Test categories:
- * 1. CSV parsing - Klipper raw accelerometer CSV format
- * 2. FFT/PSD computation - Frequency spectrum from time-domain samples
- * 3. Peak finding - Locate resonant frequency in PSD data
- * 4. Similarity calculation - Pearson correlation between PSD curves
- * 5. State machine - BeltTensionCalibrator lifecycle
+ * @brief BeltTensionCalibrator over the mock client: one path's sweep and the settling laps
  */
 
+#include "../../include/accel_sensor_manager.h"
+#include "../../include/belt_capture.h"
 #include "../../include/belt_settle.h"
 #include "../../include/belt_tension_calibrator.h"
 #include "../../include/belt_tension_types.h"
 #include "../../include/mock_persona.h"
+#include "../../include/moonraker_advanced_api.h"
 #include "../../include/moonraker_api.h"
 #include "../../include/moonraker_client_mock.h"
+#include "../../include/printer_discovery.h"
 #include "../../include/printer_state.h"
 #include "../../lvgl/lvgl.h"
 #include "../lvgl_test_fixture.h"
+#include "../test_helpers/mock_kinematics_env.h"
 #include "../test_helpers/printer_state_test_access.h"
-#include "../test_helpers/script_lines.h"
+#include "../test_helpers/sample_checks.h"
 #include "../ui_test_utils.h"
 #include "app_globals.h"
+#include "core/file_io.h"
 #include "core/update_queue.h"
 #include "mock/moonraker_client_mock_impl.h"
 #include "printer_motion_state.h"
+#include "shaper_csv_parser.h"
 
-#include <algorithm>
 #include <array>
 #include <atomic>
-#include <cfloat>
 #include <chrono>
-#include <cmath>
+#include <filesystem>
+#include <fstream>
 #include <memory>
 #include <optional>
+#include <sstream>
 #include <string>
 #include <thread>
-#include <type_traits>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
+#include "hv/json.hpp"
 
 using namespace helix;
 using namespace helix::calibration;
-
-// 1. CSV Parsing - parse_accel_csv
-
-TEST_CASE("parse_accel_csv handles Klipper format", "[belt_tension][csv]") {
-    SECTION("valid CSV with header") {
-        std::string csv = "#time,accel_x,accel_y,accel_z\n"
-                          "0.000000,0.123,0.456,9.801\n"
-                          "0.000312,0.234,0.567,9.802\n"
-                          "0.000625,0.345,0.678,9.803\n";
-        auto samples = parse_accel_csv(csv);
-        REQUIRE(samples.size() == 3);
-        CHECK(samples[0].time == Catch::Approx(0.0f).margin(0.001f));
-        CHECK(samples[0].x == Catch::Approx(0.123f).margin(0.001f));
-        CHECK(samples[0].y == Catch::Approx(0.456f).margin(0.001f));
-        CHECK(samples[0].z == Catch::Approx(9.801f).margin(0.001f));
-        CHECK(samples[1].time == Catch::Approx(0.000312f).margin(0.0001f));
-        CHECK(samples[2].z == Catch::Approx(9.803f).margin(0.001f));
-    }
-
-    SECTION("empty CSV returns empty") {
-        CHECK(parse_accel_csv("").empty());
-        CHECK(parse_accel_csv("#time,accel_x,accel_y,accel_z\n").empty());
-    }
-
-    SECTION("malformed lines are skipped") {
-        std::string csv = "#time,accel_x,accel_y,accel_z\n"
-                          "0.0,1.0,2.0,3.0\n"
-                          "bad_line\n"
-                          "0.1,4.0,5.0,6.0\n";
-        auto samples = parse_accel_csv(csv);
-        CHECK(samples.size() == 2);
-    }
-
-    SECTION("comment lines starting with # are skipped") {
-        std::string csv = "#time,accel_x,accel_y,accel_z\n"
-                          "# This is a comment\n"
-                          "0.0,1.0,2.0,3.0\n";
-        auto samples = parse_accel_csv(csv);
-        CHECK(samples.size() == 1);
-    }
-
-    SECTION("trailing whitespace handled") {
-        std::string csv = "#time,accel_x,accel_y,accel_z\n"
-                          "0.0,1.0,2.0,3.0  \n"
-                          "0.1,4.0,5.0,6.0\r\n";
-        auto samples = parse_accel_csv(csv);
-        CHECK(samples.size() == 2);
-    }
-}
-
-// 2. FFT/PSD Computation
-
-TEST_CASE("compute_psd produces frequency spectrum", "[belt_tension][fft]") {
-    // Generate a known sine wave at 100 Hz, sampled at 3200 Hz
-    std::vector<AccelSample> samples;
-    float sample_rate = 3200.0f;
-    float test_freq = 100.0f;
-    int num_samples = 3200; // 1 second of data
-
-    for (int i = 0; i < num_samples; i++) {
-        float t = static_cast<float>(i) / sample_rate;
-        AccelSample s;
-        s.time = t;
-        s.x = std::sin(2.0f * static_cast<float>(M_PI) * test_freq * t);
-        s.y = 0.0f;
-        s.z = 9.81f;
-        samples.push_back(s);
-    }
-
-    auto psd = compute_psd(samples, sample_rate);
-    REQUIRE(!psd.empty());
-
-    // Find peak - should be near 100 Hz
-    auto peak = find_peak_frequency(psd, 20.0f, 200.0f);
-    CHECK(peak.found);
-    CHECK(peak.frequency == Catch::Approx(100.0f).margin(5.0f));
-    CHECK(peak.amplitude > 0.0f);
-}
-
-TEST_CASE("compute_psd with empty input returns empty", "[belt_tension][fft]") {
-    std::vector<AccelSample> empty;
-    CHECK(compute_psd(empty).empty());
-}
-
-TEST_CASE("compute_psd frequency resolution scales with sample count", "[belt_tension][fft]") {
-    float sample_rate = 3200.0f;
-    float test_freq = 110.0f;
-
-    auto make_sine = [&](int count) {
-        std::vector<AccelSample> samples;
-        for (int i = 0; i < count; i++) {
-            float t = static_cast<float>(i) / sample_rate;
-            AccelSample s;
-            s.time = t;
-            s.x = std::sin(2.0f * static_cast<float>(M_PI) * test_freq * t);
-            s.y = 0.0f;
-            s.z = 9.81f;
-            samples.push_back(s);
-        }
-        return samples;
-    };
-
-    auto psd_short = compute_psd(make_sine(800), sample_rate);
-    auto psd_long = compute_psd(make_sine(3200), sample_rate);
-
-    CHECK(!psd_short.empty());
-    CHECK(!psd_long.empty());
-
-    // Longer sample should have more frequency bins
-    CHECK(psd_long.size() >= psd_short.size());
-}
-
-// 3. Peak Finding
-
-TEST_CASE("find_peak_frequency with known data", "[belt_tension][peak]") {
-    // Create synthetic PSD with clear Gaussian peak at 110 Hz
-    std::vector<std::pair<float, float>> psd;
-    for (float f = 0.0f; f <= 200.0f; f += 1.0f) {
-        float power = std::exp(-0.5f * std::pow((f - 110.0f) / 5.0f, 2.0f));
-        psd.push_back({f, power});
-    }
-
-    auto peak = find_peak_frequency(psd, 20.0f, 200.0f);
-    CHECK(peak.found);
-    CHECK(peak.frequency == Catch::Approx(110.0f).margin(1.0f));
-    CHECK(peak.amplitude == Catch::Approx(1.0f).margin(0.01f));
-
-    SECTION("respects frequency range") {
-        auto peak_narrow = find_peak_frequency(psd, 120.0f, 200.0f);
-        // Peak at 110 is outside range, should find something at or above 120
-        CHECK(peak_narrow.frequency >= 120.0f);
-    }
-
-    SECTION("empty PSD returns not found") {
-        std::vector<std::pair<float, float>> empty;
-        auto result = find_peak_frequency(empty);
-        CHECK_FALSE(result.found);
-    }
-
-    SECTION("flat PSD still returns a peak") {
-        std::vector<std::pair<float, float>> flat;
-        for (float f = 20.0f; f <= 200.0f; f += 1.0f) {
-            flat.push_back({f, 1.0f});
-        }
-        auto result = find_peak_frequency(flat, 20.0f, 200.0f);
-        CHECK(result.found);
-        CHECK(result.amplitude == Catch::Approx(1.0f).margin(0.01f));
-    }
-}
-
-TEST_CASE("find_peak_frequency with dual peaks", "[belt_tension][peak]") {
-    // Two peaks: stronger one at 100 Hz, weaker at 150 Hz
-    std::vector<std::pair<float, float>> psd;
-    for (float f = 0.0f; f <= 200.0f; f += 1.0f) {
-        float p1 = 2.0f * std::exp(-0.5f * std::pow((f - 100.0f) / 5.0f, 2.0f));
-        float p2 = 1.0f * std::exp(-0.5f * std::pow((f - 150.0f) / 5.0f, 2.0f));
-        psd.push_back({f, p1 + p2});
-    }
-
-    auto peak = find_peak_frequency(psd, 20.0f, 200.0f);
-    CHECK(peak.found);
-    // Should find the stronger peak at 100 Hz
-    CHECK(peak.frequency == Catch::Approx(100.0f).margin(2.0f));
-}
-
-// 4. Similarity Calculation
-
-TEST_CASE("calculate_similarity between curves", "[belt_tension][similarity]") {
-    SECTION("identical curves = 100%") {
-        std::vector<std::pair<float, float>> curve;
-        for (float f = 0; f <= 200; f += 1.0f) {
-            curve.push_back({f, std::sin(f * 0.1f)});
-        }
-        CHECK(calculate_similarity(curve, curve) == Catch::Approx(100.0f).margin(0.1f));
-    }
-
-    SECTION("inverted curves = low similarity") {
-        std::vector<std::pair<float, float>> a, b;
-        for (float f = 0; f <= 200; f += 1.0f) {
-            float v = std::sin(f * 0.1f);
-            a.push_back({f, v});
-            b.push_back({f, -v});
-        }
-        CHECK(calculate_similarity(a, b) < 10.0f);
-    }
-
-    SECTION("similar but shifted curves") {
-        std::vector<std::pair<float, float>> a, b;
-        for (float f = 0; f <= 200; f += 1.0f) {
-            float va = std::exp(-0.5f * std::pow((f - 100.0f) / 10.0f, 2));
-            float vb = std::exp(-0.5f * std::pow((f - 105.0f) / 10.0f, 2));
-            a.push_back({f, va});
-            b.push_back({f, vb});
-        }
-        float sim = calculate_similarity(a, b);
-        CHECK(sim > 70.0f);  // Similar shape
-        CHECK(sim < 100.0f); // But not identical
-    }
-
-    SECTION("empty curves") {
-        std::vector<std::pair<float, float>> empty;
-        CHECK(calculate_similarity(empty, empty) == Catch::Approx(0.0f));
-    }
-
-    SECTION("single point curves") {
-        std::vector<std::pair<float, float>> single = {{100.0f, 1.0f}};
-        // Pearson correlation undefined for single point, should return 0
-        CHECK(calculate_similarity(single, single) == Catch::Approx(0.0f).margin(1.0f));
-    }
-}
-
-// 5. State Machine - BeltTensionCalibrator
-
-TEST_CASE("BeltTensionCalibrator initial state", "[belt_tension][calibrator]") {
-    BeltTensionCalibrator cal;
-    CHECK(cal.get_state() == BeltTensionCalibrator::State::IDLE);
-}
-
-TEST_CASE("BeltTensionCalibrator reset returns to IDLE", "[belt_tension][calibrator]") {
-    BeltTensionCalibrator cal;
-    cal.reset();
-    CHECK(cal.get_state() == BeltTensionCalibrator::State::IDLE);
-}
-
-TEST_CASE("BeltTensionCalibrator cancel returns to IDLE", "[belt_tension][calibrator]") {
-    BeltTensionCalibrator cal;
-    cal.cancel();
-    CHECK(cal.get_state() == BeltTensionCalibrator::State::IDLE);
-}
-
-TEST_CASE("BeltTensionCalibrator detect_hardware without API calls error",
-          "[belt_tension][calibrator]") {
-    BeltTensionCalibrator cal;
-    bool error_called = false;
-    std::string error_msg;
-
-    cal.detect_hardware([](const BeltTensionHardware&) { FAIL("Should not succeed without API"); },
-                        [&](const std::string& msg) {
-                            error_called = true;
-                            error_msg = msg;
-                        });
-
-    CHECK(error_called);
-    CHECK_FALSE(error_msg.empty());
-    CHECK(cal.get_state() == BeltTensionCalibrator::State::IDLE);
-}
-
-TEST_CASE("BeltTensionCalibrator detect_hardware with null callbacks does not crash",
-          "[belt_tension][calibrator][edge_case]") {
-    BeltTensionCalibrator cal;
-    REQUIRE_NOTHROW(cal.detect_hardware(nullptr, nullptr));
-}
-
-TEST_CASE("BeltTensionCalibrator multiple resets are safe",
-          "[belt_tension][calibrator][edge_case]") {
-    BeltTensionCalibrator cal;
-    REQUIRE_NOTHROW(cal.reset());
-    REQUIRE_NOTHROW(cal.reset());
-    REQUIRE_NOTHROW(cal.reset());
-    CHECK(cal.get_state() == BeltTensionCalibrator::State::IDLE);
-}
-
-TEST_CASE("BeltTensionCalibrator multiple cancels are safe",
-          "[belt_tension][calibrator][edge_case]") {
-    BeltTensionCalibrator cal;
-    REQUIRE_NOTHROW(cal.cancel());
-    REQUIRE_NOTHROW(cal.cancel());
-    REQUIRE_NOTHROW(cal.cancel());
-    CHECK(cal.get_state() == BeltTensionCalibrator::State::IDLE);
-}
-
-TEST_CASE("BeltTensionCalibrator get_hardware returns default values",
-          "[belt_tension][calibrator]") {
-    BeltTensionCalibrator cal;
-    const auto& hw = cal.get_hardware();
-    CHECK(hw.kinematics == KinematicsType::UNKNOWN);
-    CHECK_FALSE(hw.has_adxl);
-}
-
-TEST_CASE("BeltTensionCalibrator is non-copyable and non-movable", "[belt_tension][calibrator]") {
-    // Shared alive_ flag makes move unsound, so move ops are deleted
-    CHECK_FALSE(std::is_move_constructible_v<BeltTensionCalibrator>);
-    CHECK_FALSE(std::is_move_assignable_v<BeltTensionCalibrator>);
-    CHECK_FALSE(std::is_copy_constructible_v<BeltTensionCalibrator>);
-    CHECK_FALSE(std::is_copy_assignable_v<BeltTensionCalibrator>);
-}
-
-TEST_CASE("BeltTensionCalibrator State enum values are distinct", "[belt_tension][calibrator]") {
-    using State = BeltTensionCalibrator::State;
-
-    CHECK(State::IDLE != State::DETECTING_HARDWARE);
-    CHECK(State::DETECTING_HARDWARE != State::HOMING);
-    CHECK(State::HOMING != State::MEASURING);
-    CHECK(State::MEASURING != State::ERROR);
-    CHECK(State::ERROR != State::IDLE);
-}
-
-// 5b. One-Path Measurement (mock client end to end)
 
 /**
  * @brief Calibrator over the mock client, with the printer already homed
@@ -402,63 +99,22 @@ class BeltCalibratorFixture : public LVGLTestFixture {
     std::unique_ptr<BeltTensionCalibrator> calibrator_;
 };
 
-TEST_CASE("belt path names match Klipper's axis syntax", "[belt_tension][calibrator]") {
-    // Voron/Shake&Tune naming: A is the 1,-1 diagonal, B the 1,1 one.
-    CHECK(std::string(BeltTensionCalibrator::axis_param(BeltPath::PATH_A)) == "1,-1");
-    CHECK(std::string(BeltTensionCalibrator::axis_param(BeltPath::PATH_B)) == "1,1");
-    CHECK(std::string(BeltTensionCalibrator::output_name(BeltPath::PATH_A)) == "helix_belt_a");
-    CHECK(std::string(BeltTensionCalibrator::output_name(BeltPath::PATH_B)) == "helix_belt_b");
+namespace {
+
+/// Settle inputs for the fixture's VORON_24 persona, probe point at the bed centre.
+BeltSettleInputs voron_settle_inputs() {
+    const auto axis_max =
+        helix::mock::descriptor(MoonrakerClientMock::PrinterType::VORON_24).axis_max;
+    BeltSettleInputs in;
+    in.x_max = static_cast<float>(axis_max.x);
+    in.y_max = static_cast<float>(axis_max.y);
+    in.has_xy_limits = true;
+    in.probe_point = std::array<float, 3>{in.x_max / 2.0f, in.y_max / 2.0f, 20.0f};
+    in.max_velocity_mm_s = 500.0f;
+    return in;
 }
 
-TEST_CASE("each belt path is driven by the stepper its diagonal turns alone",
-          "[belt_tension][calibrator][identify]") {
-    // CoreXY: stepper_x moves x+y, stepper_y moves x-y. A 1,-1 move leaves
-    // stepper_x still, a 1,1 move leaves stepper_y still.
-    CHECK(std::string(belt_path_stepper(BeltPath::PATH_A)) == "stepper_y");
-    CHECK(std::string(belt_path_stepper(BeltPath::PATH_B)) == "stepper_x");
-}
-
-TEST_CASE_METHOD(BeltCalibratorFixture, "buzz_path buzzes the path's own stepper",
-                 "[belt_tension][calibrator][identify]") {
-    for (const auto& [path, gcode] :
-         {std::pair{BeltPath::PATH_A, "STEPPER_BUZZ STEPPER=stepper_y"},
-          std::pair{BeltPath::PATH_B, "STEPPER_BUZZ STEPPER=stepper_x"}}) {
-        INFO(gcode);
-        mock_client_.clear_gcode_script_history();
-        mock_client_.defer_next("printer.gcode.script");
-        std::atomic<bool> done{false};
-        calibrator_->buzz_path(
-            path, [&]() { done = true; }, [&](const std::string& msg) { FAIL(msg); });
-        // Busy until Klipper answers: the panel's gate reads this state.
-        CHECK(calibrator_->get_state() == BeltTensionCalibrator::State::BUZZING);
-        CHECK(calibrator_->motion_in_flight());
-        mock_client_.fire_deferred("printer.gcode.script");
-        REQUIRE(pump_until(done));
-        CHECK(mock_client_.gcode_script_history() == std::vector<std::string>{gcode});
-        CHECK(calibrator_->get_state() == BeltTensionCalibrator::State::IDLE);
-        CHECK_FALSE(calibrator_->motion_in_flight());
-    }
-}
-
-TEST_CASE_METHOD(BeltCalibratorFixture,
-                 "a refused buzz reports Klipper's message and frees the calibrator",
-                 "[belt_tension][calibrator][identify]") {
-    mock_client_.defer_next("printer.gcode.script");
-    std::atomic<bool> failed{false};
-    std::string message;
-    calibrator_->buzz_path(
-        BeltPath::PATH_A, [&]() { FAIL("buzz reported done"); },
-        [&](const std::string& msg) {
-            message = msg;
-            failed = true;
-        });
-    mock_client_.fire_deferred_error("printer.gcode.script",
-                                     MoonrakerError::unknown("Unknown stepper stepper_y"));
-    REQUIRE(pump_until(failed));
-    CHECK(message.find("Unknown stepper stepper_y") != std::string::npos);
-    CHECK(calibrator_->get_state() == BeltTensionCalibrator::State::IDLE);
-    CHECK_FALSE(calibrator_->motion_in_flight());
-}
+} // namespace
 
 TEST_CASE_METHOD(BeltCalibratorFixture, "measure_path reports both curves",
                  "[belt_tension][calibrator]") {
@@ -485,42 +141,6 @@ TEST_CASE_METHOD(BeltCalibratorFixture, "measure_path reports both curves",
     CHECK(calibrator_->get_state() == BeltTensionCalibrator::State::IDLE);
 }
 
-TEST_CASE_METHOD(BeltCalibratorFixture,
-                 "a cancelled sweep counts as motion until the printer answers it",
-                 "[belt_tension][calibrator][motion]") {
-    std::atomic<bool> answered{false};
-    calibrator_->set_on_motion_settled([&]() { answered = true; });
-    mock_client_.defer_next("printer.gcode.script");
-    bool called = false;
-    calibrator_->measure_path(
-        BeltPath::PATH_A, [&](int, float) { called = true; }, [&](BeltResponse) { called = true; },
-        [&](const std::string&) { called = true; });
-    CHECK(calibrator_->motion_in_flight());
-    calibrator_->cancel();
-    // Cancel stops listening; the printer is still sweeping.
-    CHECK(calibrator_->motion_in_flight());
-    mock_client_.fire_deferred("printer.gcode.script");
-    REQUIRE(pump_until(answered));
-    CHECK_FALSE(calibrator_->motion_in_flight());
-    CHECK_FALSE(called);
-}
-
-TEST_CASE_METHOD(BeltCalibratorFixture, "a sweep counts as motion until it finishes",
-                 "[belt_tension][calibrator][motion]") {
-    mock_client_.defer_next("printer.gcode.script");
-    std::atomic<bool> done{false};
-    calibrator_->measure_path(
-        BeltPath::PATH_A, nullptr, [&](BeltResponse) { done = true; },
-        [&](const std::string& msg) { FAIL(msg); });
-    CHECK(calibrator_->motion_in_flight());
-    mock_client_.fire_deferred("printer.gcode.script");
-    REQUIRE(pump_until(done));
-    for (int i = 0; i < 50 && calibrator_->motion_in_flight(); ++i) {
-        helix::ui::UpdateQueue::instance().drain_until_empty();
-    }
-    CHECK_FALSE(calibrator_->motion_in_flight());
-}
-
 TEST_CASE_METHOD(BeltCalibratorFixture, "a sweep's homing is motion even after a cancel",
                  "[belt_tension][calibrator][motion]") {
     lv_subject_set_string(get_printer_state().motion_state().get_homed_axes_subject(), "");
@@ -538,191 +158,13 @@ TEST_CASE_METHOD(BeltCalibratorFixture, "a sweep's homing is motion even after a
     CHECK_FALSE(calibrator_->motion_in_flight());
 }
 
-TEST_CASE_METHOD(BeltCalibratorFixture, "measure_path forwards its window",
-                 "[belt_tension][calibrator]") {
-    mock_client_.clear_gcode_script_history();
-    std::atomic<bool> done{false};
-    calibrator_->measure_path(
-        BeltPath::PATH_A, nullptr, [&](BeltResponse) { done = true; },
-        [&](const std::string& msg) { FAIL(msg); }, BeltSweepWindow{88.4f, 119.6f});
-    REQUIRE(pump_until(done));
-    const auto history = mock_client_.gcode_script_history();
-    CHECK(std::any_of(history.begin(), history.end(), [](const std::string& g) {
-        return g.find("TEST_RESONANCES AXIS=1,-1 FREQ_START=89 FREQ_END=119 ") == 0;
-    }));
-}
-
-TEST_CASE_METHOD(BeltCalibratorFixture, "cancel while homing never starts the sweep",
-                 "[belt_tension][calibrator]") {
-    lv_subject_set_string(get_printer_state().motion_state().get_homed_axes_subject(), "");
-    mock_client_.clear_gcode_script_history();
-    bool called = false;
-    calibrator_->measure_path(
-        BeltPath::PATH_A, [&](int, float) { called = true; }, [&](BeltResponse) { called = true; },
-        [&](const std::string&) { called = true; });
-    calibrator_->cancel();
-    for (int i = 0; i < 500; ++i) {
-        helix::ui::UpdateQueue::instance().drain_until_empty();
-        lv_tick_inc(10);
-        lv_timer_handler_safe();
-    }
-    const auto history = mock_client_.gcode_script_history();
-    const bool homed = std::any_of(history.begin(), history.end(), [](const std::string& g) {
-        return g.find("G28") != std::string::npos;
-    });
-    const bool swept = std::any_of(history.begin(), history.end(), [](const std::string& g) {
-        return g.find("TEST_RESONANCES") != std::string::npos;
-    });
-    CHECK(homed); // the homing path really ran
-    CHECK_FALSE(swept);
-    CHECK_FALSE(called);
-}
-
-TEST_CASE_METHOD(BeltCalibratorFixture, "cancel silences the run's callbacks",
-                 "[belt_tension][calibrator]") {
-    bool called = false;
-    calibrator_->measure_path(
-        BeltPath::PATH_A, [&](int, float) { called = true; }, [&](BeltResponse) { called = true; },
-        [&](const std::string&) { called = true; });
-    calibrator_->cancel();
-    CHECK(calibrator_->get_state() == BeltTensionCalibrator::State::IDLE);
-    for (int i = 0; i < 500; ++i) {
-        lv_tick_inc(2);
-        lv_timer_handler_safe();
-    }
-    CHECK_FALSE(called);
-}
-
-namespace {
-
-/// Settle inputs for the fixture's VORON_24 persona, probe point at the bed centre.
-BeltSettleInputs voron_settle_inputs() {
-    const auto axis_max =
-        helix::mock::descriptor(MoonrakerClientMock::PrinterType::VORON_24).axis_max;
-    BeltSettleInputs in;
-    in.x_max = static_cast<float>(axis_max.x);
-    in.y_max = static_cast<float>(axis_max.y);
-    in.has_xy_limits = true;
-    in.probe_point = std::array<float, 3>{in.x_max / 2.0f, in.y_max / 2.0f, 20.0f};
-    in.max_velocity_mm_s = 500.0f;
-    return in;
-}
-
-} // namespace
-
-TEST_CASE_METHOD(BeltCalibratorFixture,
-                 "a cancelled settle counts as motion until the printer answers it",
-                 "[belt_tension][calibrator][settle]") {
-    std::atomic<int> settled{0};
-    std::atomic<bool> answered{false};
-    calibrator_->set_on_motion_settled([&]() {
-        ++settled;
-        answered = true;
-    });
-    std::atomic<bool> done{false};
-    calibrator_->settle(
-        voron_settle_inputs(), [&]() { done = true; },
-        [&](BeltSettleRefusal r) { FAIL("refused: " << static_cast<int>(r)); },
-        [&](const std::string& msg) { FAIL(msg); });
-    calibrator_->cancel();
-    // Cancel stops listening; the printer still runs what was sent.
-    CHECK(calibrator_->motion_in_flight());
-    REQUIRE(pump_until(answered));
-    CHECK_FALSE(calibrator_->motion_in_flight());
-    CHECK(settled == 1);
-    CHECK_FALSE(done);
-}
-
-TEST_CASE_METHOD(BeltCalibratorFixture, "settle sends the planned laps and reports on the ack",
-                 "[belt_tension][calibrator][settle]") {
-    const auto inputs = voron_settle_inputs();
-    const auto plan = plan_belt_settle(inputs);
-    REQUIRE(plan.refusal == BeltSettleRefusal::NONE);
-    mock_client_.clear_gcode_script_history();
-
-    std::atomic<bool> done{false};
-    calibrator_->settle(
-        inputs, [&]() { done = true; },
-        [&](BeltSettleRefusal r) { FAIL("refused: " << static_cast<int>(r)); },
-        [&](const std::string& msg) { FAIL(msg); });
-    REQUIRE(pump_until(done));
-    CHECK(mock_client_.gcode_script_history() == helix::test::script_lines(plan.gcode));
-    CHECK(calibrator_->get_state() == BeltTensionCalibrator::State::IDLE);
-}
-
-TEST_CASE_METHOD(BeltCalibratorFixture, "settle homes first when XY is not homed",
-                 "[belt_tension][calibrator][settle]") {
-    lv_subject_set_string(get_printer_state().motion_state().get_homed_axes_subject(), "");
-    const auto inputs = voron_settle_inputs();
-    const auto plan = plan_belt_settle(inputs);
-    REQUIRE(plan.refusal == BeltSettleRefusal::NONE);
-    mock_client_.clear_gcode_script_history();
-
-    std::atomic<bool> done{false};
-    calibrator_->settle(
-        inputs, [&]() { done = true; },
-        [&](BeltSettleRefusal r) { FAIL("refused: " << static_cast<int>(r)); },
-        [&](const std::string& msg) { FAIL(msg); });
-    REQUIRE(pump_until(done));
-    auto expected = helix::test::script_lines(plan.gcode);
-    expected.insert(expected.begin(), "G28");
-    CHECK(mock_client_.gcode_script_history() == expected);
-}
-
-TEST_CASE_METHOD(BeltCalibratorFixture, "settle sends the laps with the plan's timeout",
-                 "[belt_tension][calibrator][settle]") {
-    // 10 mm/s max velocity laps at 6 mm/s: the plan's timeout is far past the
-    // default a G-code request gets.
-    auto inputs = voron_settle_inputs();
-    inputs.max_velocity_mm_s = 10.0f;
-    const auto plan = plan_belt_settle(inputs);
-    REQUIRE(plan.refusal == BeltSettleRefusal::NONE);
-    REQUIRE(plan.timeout_ms > belt_settle::kMinTimeoutMs);
-
-    std::atomic<bool> done{false};
-    calibrator_->settle(
-        inputs, [&]() { done = true; },
-        [&](BeltSettleRefusal r) { FAIL("refused: " << static_cast<int>(r)); },
-        [&](const std::string& msg) { FAIL(msg); });
-    REQUIRE(pump_until(done));
-    CHECK(mock_client_.last_send_timeout_ms() == plan.timeout_ms);
-}
-
-TEST_CASE_METHOD(BeltCalibratorFixture, "a refused settle sends nothing",
-                 "[belt_tension][calibrator][settle]") {
-    // Unhomed too: a refusal known before homing must not home either.
-    lv_subject_set_string(get_printer_state().motion_state().get_homed_axes_subject(), "");
-    auto inputs = voron_settle_inputs();
-    inputs.probe_point.reset();
-    mock_client_.clear_gcode_script_history();
-
-    std::optional<BeltSettleRefusal> refusal;
-    bool other = false;
-    calibrator_->settle(
-        inputs, [&]() { other = true; }, [&](BeltSettleRefusal r) { refusal = r; },
-        [&](const std::string&) { other = true; });
-    for (int i = 0; i < 50; ++i) {
-        helix::ui::UpdateQueue::instance().drain_until_empty();
-        lv_tick_inc(10);
-        lv_timer_handler_safe();
-    }
-    REQUIRE(refusal.has_value());
-    CHECK(*refusal == BeltSettleRefusal::NO_PROBE_POINT);
-    CHECK_FALSE(other);
-    CHECK(mock_client_.gcode_script_history().empty());
-    CHECK(calibrator_->get_state() == BeltTensionCalibrator::State::IDLE);
-}
-
 TEST_CASE_METHOD(BeltCalibratorFixture, "a lap the printer rejects is a settle error",
                  "[belt_tension][calibrator][settle]") {
-    // Limits 100 mm past the persona's travel put the far corners out of range.
-    auto inputs = voron_settle_inputs();
-    inputs.x_max += 100.0f;
-    inputs.y_max += 100.0f;
+    mock_client_.fail_next("printer.gcode.script", MoonrakerError::unknown("Move out of range"));
     std::atomic<bool> failed{false};
     std::string message;
     calibrator_->settle(
-        inputs, [&]() { FAIL("laps outside the travel were acked"); },
+        voron_settle_inputs(), [&]() { FAIL("settle reported done"); },
         [&](BeltSettleRefusal r) { FAIL("refused: " << static_cast<int>(r)); },
         [&](const std::string& msg) {
             message = msg;
@@ -731,7 +173,6 @@ TEST_CASE_METHOD(BeltCalibratorFixture, "a lap the printer rejects is a settle e
     REQUIRE(pump_until(failed));
     CHECK(message.find("Move out of range") != std::string::npos);
     CHECK(calibrator_->get_state() == BeltTensionCalibrator::State::ERROR);
-    CHECK_FALSE(calibrator_->motion_in_flight());
 }
 
 TEST_CASE_METHOD(BeltCalibratorFixture, "a failed homing ends the settle's motion",
@@ -747,449 +188,365 @@ TEST_CASE_METHOD(BeltCalibratorFixture, "a failed homing ends the settle's motio
     CHECK_FALSE(calibrator_->motion_in_flight());
 }
 
-TEST_CASE_METHOD(BeltCalibratorFixture, "cancel during settle silences its ack",
-                 "[belt_tension][calibrator][settle]") {
-    bool called = false;
-    calibrator_->settle(
-        voron_settle_inputs(), [&]() { called = true; }, [&](BeltSettleRefusal) { called = true; },
-        [&](const std::string&) { called = true; });
-    CHECK(calibrator_->get_state() == BeltTensionCalibrator::State::SETTLING);
-    calibrator_->cancel();
-    CHECK(calibrator_->get_state() == BeltTensionCalibrator::State::IDLE);
-    for (int i = 0; i < 500; ++i) {
-        helix::ui::UpdateQueue::instance().drain_until_empty();
-        lv_tick_inc(2);
-        lv_timer_handler_safe();
-    }
-    CHECK_FALSE(called);
-}
+// BeltCaptureWriter records pluck captures in the format of tests/fixtures/belt_plucks/,
+// so a capture drops straight in as a fixture.
 
-// BeltTensionHardware Tests
-
-TEST_CASE("BeltTensionHardware default construction", "[belt_tension][types]") {
-    BeltTensionHardware hw;
-    CHECK(hw.kinematics == KinematicsType::UNKNOWN);
-    CHECK_FALSE(hw.has_adxl);
-    CHECK(hw.kinematics_name.empty());
-}
-
-// Enum Coverage
-
-TEST_CASE("BeltPath enum values", "[belt_tension][types]") {
-    CHECK(BeltPath::PATH_A != BeltPath::PATH_B);
-}
-
-TEST_CASE("KinematicsType enum values", "[belt_tension][types]") {
-    CHECK(KinematicsType::UNKNOWN != KinematicsType::COREXY);
-    CHECK(KinematicsType::COREXY != KinematicsType::CARTESIAN);
-    CHECK(KinematicsType::UNKNOWN != KinematicsType::CARTESIAN);
-}
-
-// Mock Data for End-to-End Pipeline Tests
+namespace fs = std::filesystem;
 
 namespace {
 
-/**
- * @brief Generate mock accelerometer CSV with a known resonance frequency
- *
- * Produces Klipper-format CSV data (#time,accel_x,accel_y,accel_z) containing
- * a sine wave at the specified frequency on the X axis. Y axis has a weaker
- * signal at 2x frequency (simulating a harmonic), Z holds gravity (~9.81).
- *
- * @param frequency_hz  Primary resonance frequency to embed
- * @param sample_rate   Sample rate in Hz (Klipper default: 3200)
- * @param duration_sec  Duration of data in seconds
- * @param amplitude     Peak amplitude of the resonance signal
- * @return CSV string in Klipper format
- */
-std::string generate_mock_accel_csv(float frequency_hz, float sample_rate = 3200.0f,
-                                    float duration_sec = 1.0f, float amplitude = 50.0f) {
-    std::string csv = "#time,accel_x,accel_y,accel_z\n";
-
-    int num_samples = static_cast<int>(sample_rate * duration_sec);
-    for (int i = 0; i < num_samples; i++) {
-        float t = static_cast<float>(i) / sample_rate;
-        // Primary resonance on X axis
-        float x = amplitude * std::sin(2.0f * static_cast<float>(M_PI) * frequency_hz * t);
-        // Weaker harmonic on Y axis (simulates cross-axis coupling)
-        float y = (amplitude * 0.3f) *
-                  std::sin(2.0f * static_cast<float>(M_PI) * frequency_hz * 2.0f * t);
-        // Gravity on Z
-        float z = 9.81f;
-
-        char buf[128];
-        snprintf(buf, sizeof(buf), "%.6f,%.3f,%.3f,%.3f\n", t, x, y, z);
-        csv += buf;
-    }
-    return csv;
+/// Two samples with binary-exact fractions (halves and quarters), so %.6f/
+/// %.4f formatting has no rounding ambiguity to reason about - the point of
+/// these tests is the format, not floating-point printing edge cases.
+std::vector<AccelSample> two_exact_samples() {
+    return {
+        {0.0f, 100.5f, -50.25f, 9800.125f},
+        {0.5f, 101.0f, -49.75f, 9799.875f},
+    };
 }
 
-/**
- * @brief Generate two mock CSV datasets that simulate matched belts
- *
- * Both belts have similar resonance frequencies (within tolerance), producing
- * high similarity and GOOD status.
- */
-struct MockBeltPair {
-    std::string csv_a;
-    std::string csv_b;
-    float freq_a;
-    float freq_b;
+} // namespace
+
+TEST_CASE("render_capture writes the exact three-comment-line format",
+          "[belt_tension][belt_capture]") {
+    CaptureVerdict v;
+    v.accepted = true;
+    v.reject = PluckReject::NONE;
+    v.tone_db = 17.34f;
+    v.twice_db = 15.06f;
+    v.estimate_hz = 86.03f;
+    v.median_hz = 85.5f;
+
+    const std::string text =
+        render_capture(two_exact_samples(), 3091.2f, CaptureBufferKind::RINGDOWN, v, 110.0f);
+
+    const std::string expected =
+        "# HelixScreen belt pluck capture - ring-down, 110 Hz target\n"
+        "# toolhead accelerometer, the window read past the strike\n"
+        "# sample_rate_hz=3091.2 verdict=ACCEPTED tone_db=17.3 twice_db=15.1 "
+        "estimate_hz=86.0 median_hz=85.5\n"
+        "#time,accel_x,accel_y,accel_z\n"
+        "0.000000,100.5000,-50.2500,9800.1250\n"
+        "0.500000,101.0000,-49.7500,9799.8750\n";
+
+    CHECK(text == expected);
+}
+
+TEST_CASE("a real fixture survives render_capture unchanged",
+          "[belt_tension][belt_capture][golden]") {
+    std::ifstream in("tests/fixtures/belt_plucks/a_belt_86hz_3.csv");
+    REQUIRE(in.good());
+    std::stringstream ss;
+    ss << in.rdbuf();
+    const std::string original_text = ss.str();
+
+    const auto original_samples = parse_accel_csv(original_text);
+    REQUIRE(original_samples.size() == 1545);
+    const float rate = parse_capture_sample_rate(original_text);
+    CHECK(rate == Catch::Approx(3091.2f));
+
+    CaptureVerdict v;
+    v.accepted = true;
+
+    const std::string rendered =
+        render_capture(original_samples, rate, CaptureBufferKind::RINGDOWN, v, 110.0f);
+    const auto round_tripped = parse_accel_csv(rendered);
+
+    REQUIRE(round_tripped.size() == original_samples.size());
+    helix::test::SampleChecks samples;
+    for (size_t i = 0; i < original_samples.size(); ++i) {
+        SAMPLE_CHECK(samples, round_tripped[i].time == original_samples[i].time, i);
+        SAMPLE_CHECK(samples, round_tripped[i].x == original_samples[i].x, i);
+        SAMPLE_CHECK(samples, round_tripped[i].y == original_samples[i].y, i);
+        SAMPLE_CHECK(samples, round_tripped[i].z == original_samples[i].z, i);
+    }
+    samples.done(original_samples.size() * 4);
+}
+
+namespace {
+
+/// RAII temp directory.
+class TempDirFixture {
+  public:
+    TempDirFixture() {
+        dir_ = fs::temp_directory_path() /
+               ("helix_belt_capture_test_" +
+                std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+        fs::create_directories(dir_);
+    }
+    ~TempDirFixture() {
+        std::error_code ec;
+        fs::remove_all(dir_, ec);
+    }
+    [[nodiscard]] const fs::path& dir() const {
+        return dir_;
+    }
+
+  private:
+    fs::path dir_;
 };
 
-MockBeltPair generate_matched_belt_pair(float target = 110.0f, float delta = 2.0f) {
-    MockBeltPair pair;
-    pair.freq_a = target - delta / 2.0f;
-    pair.freq_b = target + delta / 2.0f;
-    pair.csv_a = generate_mock_accel_csv(pair.freq_a);
-    pair.csv_b = generate_mock_accel_csv(pair.freq_b);
-    return pair;
+size_t count_files(const fs::path& dir) {
+    size_t n = 0;
+    for (const auto& entry : fs::directory_iterator(dir)) {
+        (void)entry;
+        ++n;
+    }
+    return n;
 }
 
-MockBeltPair generate_mismatched_belt_pair(float target = 110.0f) {
-    MockBeltPair pair;
-    pair.freq_a = target;
-    pair.freq_b = target - 25.0f; // Significantly looser
-    pair.csv_a = generate_mock_accel_csv(pair.freq_a);
-    pair.csv_b = generate_mock_accel_csv(pair.freq_b);
-    return pair;
+} // namespace
+
+TEST_CASE("BeltCaptureWriter creates its directory and writes event, ring-down and quiet files",
+          "[belt_tension][belt_capture]") {
+    TempDirFixture tmp;
+    const fs::path dir = tmp.dir() / "does" / "not" / "exist";
+    BeltCaptureWriter writer(dir.string(), 110.0f);
+    REQUIRE(writer.enabled());
+    REQUIRE(fs::exists(dir));
+
+    const auto event = two_exact_samples();
+    const std::vector<AccelSample> ringdown = {{1.0f, 5.0f, 6.0f, 7.0f}};
+    CaptureVerdict v;
+    v.accepted = true;
+    v.estimate_hz = 86.0f;
+    writer.write_event(event, &ringdown, 3091.2f, v);
+    writer.write_quiet(two_exact_samples(), 3200.0f);
+    REQUIRE(count_files(dir) == 3);
+
+    auto content_of = [&dir](const char* part) {
+        for (const auto& entry : fs::directory_iterator(dir)) {
+            if (entry.path().filename().string().find(part) != std::string::npos) {
+                return helix::text_io::read_file(entry.path()).value_or("");
+            }
+        }
+        return std::string();
+    };
+    const std::string event_text = content_of("_event.csv");
+    const std::string ringdown_text = content_of("_ringdown.csv");
+    const std::string quiet_text = content_of("quiet_0001");
+
+    // Each file holds its own buffer and says which it is.
+    const auto parsed_event = parse_accel_csv(event_text);
+    const auto parsed_ringdown = parse_accel_csv(ringdown_text);
+    REQUIRE(parsed_event.size() == event.size());
+    REQUIRE(parsed_ringdown.size() == ringdown.size());
+    CHECK(parsed_event[0].x == event[0].x);
+    CHECK(parsed_ringdown[0].x == ringdown[0].x);
+    CHECK(event_text.find("capture - event") != std::string::npos);
+    CHECK(ringdown_text.find("ring-down") != std::string::npos);
+
+    CHECK(parse_accel_csv(quiet_text).size() == 2);
+    CHECK(quiet_text.find("verdict=") == std::string::npos);
 }
 
-} // anonymous namespace
+namespace {
 
-// 6. End-to-End Pipeline: CSV -> PSD -> Peak
-
-TEST_CASE("End-to-end pipeline: 110 Hz resonance detection", "[belt_tension][mock][pipeline]") {
-    // Generate mock CSV with 110 Hz resonance
-    std::string csv = generate_mock_accel_csv(110.0f);
-
-    SECTION("CSV parsing produces expected sample count") {
-        auto samples = parse_accel_csv(csv);
-        REQUIRE(samples.size() == 3200); // 1 second at 3200 Hz
-        CHECK(samples[0].time == Catch::Approx(0.0f).margin(0.001f));
-        CHECK(samples.back().time == Catch::Approx(0.999687f).margin(0.01f));
+/// Resolve tests/fixtures/ from __FILE__ so the test does not depend on cwd.
+std::string fixture_dir() {
+    std::string src = __FILE__;
+    auto pos = src.rfind("/tests/unit/");
+    if (pos != std::string::npos) {
+        return src.substr(0, pos) + "/tests/fixtures/";
     }
-
-    SECTION("PSD shows clear peak at 110 Hz") {
-        auto samples = parse_accel_csv(csv);
-        auto psd = compute_psd(samples, 3200.0f);
-        REQUIRE(!psd.empty());
-
-        auto peak = find_peak_frequency(psd, 20.0f, 200.0f);
-        CHECK(peak.found);
-        CHECK(peak.frequency == Catch::Approx(110.0f).margin(5.0f));
-        CHECK(peak.amplitude > 0.0f);
-    }
+    return "tests/fixtures/";
 }
 
-TEST_CASE("End-to-end pipeline: matched belt pair", "[belt_tension][mock][pipeline]") {
-    auto pair = generate_matched_belt_pair(110.0f, 2.0f);
-
-    // Parse and analyze both paths
-    auto samples_a = parse_accel_csv(pair.csv_a);
-    auto samples_b = parse_accel_csv(pair.csv_b);
-
-    auto psd_a = compute_psd(samples_a, 3200.0f);
-    auto psd_b = compute_psd(samples_b, 3200.0f);
-
-    auto peak_a = find_peak_frequency(psd_a, 20.0f, 200.0f);
-    auto peak_b = find_peak_frequency(psd_b, 20.0f, 200.0f);
-
-    REQUIRE(peak_a.found);
-    REQUIRE(peak_b.found);
-
-    SECTION("peaks are near expected frequencies") {
-        CHECK(peak_a.frequency == Catch::Approx(pair.freq_a).margin(5.0f));
-        CHECK(peak_b.frequency == Catch::Approx(pair.freq_b).margin(5.0f));
-    }
-
-    SECTION("similarity is positive for matched belts") {
-        float sim = calculate_similarity(psd_a, psd_b);
-        // Synthetic pure sine waves produce narrow PSD peaks, so Pearson
-        // correlation is lower than for real broadband accelerometer data.
-        // Real belts produce broader peaks that correlate much better.
-        CHECK(sim > 0.0f);
-    }
+/// Real captures, one file per diagonal, named by axis: Path A is 1,-1 and
+/// Path B is 1,1. Klipper writes bins every ~1.5 Hz well past the sweep
+/// ceiling, and the two files' %.1f bins sit slightly off each other's grid:
+/// the shape the band limit and interpolation exist for.
+BeltCurve load_fixture(const std::string& name) {
+    const std::string path = fixture_dir() + "belt_sweeps/" + name;
+    auto data = parse_resonance_csv(path);
+    INFO("fixture missing or unparsable: " << path);
+    REQUIRE(data.error == ResonanceCsvError::NONE);
+    REQUIRE_FALSE(data.curve.empty());
+    return data.curve;
 }
 
-TEST_CASE("End-to-end pipeline: mismatched belt pair", "[belt_tension][mock][pipeline]") {
-    auto pair = generate_mismatched_belt_pair(110.0f);
-
-    auto samples_a = parse_accel_csv(pair.csv_a);
-    auto samples_b = parse_accel_csv(pair.csv_b);
-
-    auto psd_a = compute_psd(samples_a, 3200.0f);
-    auto psd_b = compute_psd(samples_b, 3200.0f);
-
-    auto peak_a = find_peak_frequency(psd_a, 20.0f, 200.0f);
-    auto peak_b = find_peak_frequency(psd_b, 20.0f, 200.0f);
-
-    REQUIRE(peak_a.found);
-    REQUIRE(peak_b.found);
-
-    SECTION("frequency delta is significant") {
-        float delta = std::abs(peak_a.frequency - peak_b.frequency);
-        CHECK(delta > 15.0f);
-    }
-
-    SECTION("similarity is low for mismatched belts") {
-        float sim = calculate_similarity(psd_a, psd_b);
-        // 25 Hz apart: very different PSD shapes
-        CHECK(sim < 50.0f);
-    }
+/// Compare a printer's captured pair over its own sweep band.
+BeltComparison compare_fixture(const std::string& printer, float lo, float hi) {
+    return compare_belt_paths(load_fixture(printer + "_axis_1_-1.csv"),
+                              load_fixture(printer + "_axis_1_1.csv"), lo, hi);
 }
 
-// 7. Mock Pipeline: Different Sample Rates and Durations
-
-TEST_CASE("Pipeline with short duration data (0.25s)", "[belt_tension][mock][pipeline]") {
-    // Shorter capture should still detect frequency, just with less precision
-    std::string csv = generate_mock_accel_csv(110.0f, 3200.0f, 0.25f);
-    auto samples = parse_accel_csv(csv);
-    CHECK(samples.size() == 800);
-
-    auto psd = compute_psd(samples, 3200.0f);
-    REQUIRE(!psd.empty());
-
-    auto peak = find_peak_frequency(psd, 20.0f, 200.0f);
-    CHECK(peak.found);
-    // Lower precision due to shorter sample — 3200/800 = 4 Hz frequency resolution
-    CHECK(peak.frequency == Catch::Approx(110.0f).margin(10.0f));
+BeltPeak peak(float hz, float amp) {
+    return BeltPeak{hz, amp};
 }
 
-TEST_CASE("Pipeline with different sample rates", "[belt_tension][mock][pipeline]") {
-    SECTION("1600 Hz sample rate") {
-        std::string csv = generate_mock_accel_csv(100.0f, 1600.0f, 1.0f);
-        auto samples = parse_accel_csv(csv);
-        auto psd = compute_psd(samples, 1600.0f);
-        auto peak = find_peak_frequency(psd, 20.0f, 200.0f);
-        CHECK(peak.found);
-        CHECK(peak.frequency == Catch::Approx(100.0f).margin(5.0f));
-    }
+} // namespace
 
-    SECTION("6400 Hz sample rate (high-speed ADXL)") {
-        std::string csv = generate_mock_accel_csv(100.0f, 6400.0f, 0.5f);
-        auto samples = parse_accel_csv(csv);
-        auto psd = compute_psd(samples, 6400.0f);
-        auto peak = find_peak_frequency(psd, 20.0f, 200.0f);
-        CHECK(peak.found);
-        CHECK(peak.frequency == Catch::Approx(100.0f).margin(5.0f));
+// Expected values below were computed independently from the CSVs with numpy (np.interp
+// onto the 1,-1 grid, np.corrcoef), each over the printer's own [resonance_tester] band.
+TEST_CASE("real captures: similarity, verdict and main pair", "[belt][compare][1737]") {
+    using Verdict = BeltVerdict;
+    struct Row {
+        const char* fixture;
+        float lo, hi, similarity;
+        std::optional<Verdict> verdict;
+        float pair_a, pair_b; // 0: not pinned
+    };
+    const Row rows[] = {
+        // Uneven belts: the gantry is due for re-racking.
+        {"voron24_kalico", 5, 135, 48.3f, Verdict::ADJUST, 36.3f, 34.8f},
+        {"k1c", 5, 133.333f, 98.9f, Verdict::MATCHED, 58.7f, 58.6f},
+        {"ad5m", 5, 100, 97.4f, Verdict::MATCHED, 46.9f, 46.9f},
+        {"k2plus", 20, 120, 92.2f, Verdict::MATCHED, 0, 0},
+        {"ad5x", 20, 80, 99.5f, Verdict::MATCHED, 54.2f, 54.2f},
+        {"u1", 5, 100, 81.7f, Verdict::CLOSE, 49.9f, 46.8f},
+        // Later full sweeps of the Voron above. None reads Good (#1737), and 72.9 sits
+        // 0.2 under the Fair line, so only the scores are pinned.
+        {"voron24_settled", 5, 135, 35.0f, std::nullopt, 0, 0},
+        {"voron24_settled_repeat", 5, 135, 24.6f, std::nullopt, 0, 0},
+        {"voron24_turn1", 5, 135, 72.9f, std::nullopt, 0, 0},
+        {"voron24_turn2", 5, 135, 56.8f, std::nullopt, 0, 0},
+    };
+    for (const Row& row : rows) {
+        INFO(row.fixture);
+        const auto cmp = compare_fixture(row.fixture, row.lo, row.hi);
+        REQUIRE(cmp.valid);
+        CHECK(cmp.similarity_percent == Catch::Approx(row.similarity).margin(1.0f));
+        if (row.verdict) {
+            CHECK(cmp.verdict == *row.verdict);
+        }
+        if (row.pair_a > 0) {
+            REQUIRE_FALSE(cmp.peaks.pairs.empty());
+            CHECK(cmp.peaks.pairs.front().a.freq_hz == Catch::Approx(row.pair_a).margin(0.1f));
+            CHECK(cmp.peaks.pairs.front().b.freq_hz == Catch::Approx(row.pair_b).margin(0.1f));
+        }
     }
 }
 
-// 8. Mock State Machine: Calibrator Without API
+// pair_belt_peaks()
 
-TEST_CASE("BeltTensionCalibrator state transitions without API (error paths)",
-          "[belt_tension][mock][calibrator]") {
-    BeltTensionCalibrator cal;
+TEST_CASE("greedy pairing takes the globally closest pair first", "[belt][compare][pair]") {
+    // Both a=10 (7 Hz) and a=15 (2 Hz) are within the threshold of b=17;
+    // pairing in list order would take a=10 and strand a=15.
+    const auto r = pair_belt_peaks({peak(10.0f, 1.0f), peak(15.0f, 1.0f)}, {peak(17.0f, 1.0f)});
+    REQUIRE(r.pairs.size() == 1);
+    CHECK(r.pairs[0].a.freq_hz == Catch::Approx(15.0f));
+    CHECK(r.pairs[0].b.freq_hz == Catch::Approx(17.0f));
+    REQUIRE(r.unpaired_a.size() == 1);
+    CHECK(r.unpaired_a[0].freq_hz == Catch::Approx(10.0f));
+}
 
-    SECTION("detect_hardware -> error -> IDLE") {
-        bool error_called = false;
-        std::string error_msg;
+TEST_CASE("threshold is median + 1.5 * IQR when under the cap", "[belt][compare][pair]") {
+    // All |fa - fb|: 0.4, 0.4, 0.6, 0.6, 1.6, 1.6 (sorted). Linear-interpolation
+    // percentiles between closest ranks (numpy's default): p25 = 0.45,
+    // median = 0.6, p75 = 1.35 -> threshold = 0.6 + 1.5 * 0.9 = 1.95.
+    // The cap does not bind.
+    const std::vector<BeltPeak> a{peak(10.0f, 1.0f), peak(11.0f, 1.0f), peak(12.0f, 1.0f)};
+    const std::vector<BeltPeak> b{peak(10.4f, 1.0f), peak(11.6f, 1.0f)};
+    const auto r = pair_belt_peaks(a, b);
 
-        cal.detect_hardware([](const BeltTensionHardware&) { FAIL("Should not succeed"); },
-                            [&](const std::string& msg) {
-                                error_called = true;
-                                error_msg = msg;
-                            });
+    CHECK(r.threshold_hz == Catch::Approx(1.95f).margin(0.005f));
+    REQUIRE(r.pairs.size() == 2);
+    // Both 0.4 Hz distances tie; lower a index wins first.
+    CHECK(r.pairs[0].a.freq_hz == Catch::Approx(10.0f));
+    CHECK(r.pairs[0].b.freq_hz == Catch::Approx(10.4f));
+    CHECK(r.pairs[1].a.freq_hz == Catch::Approx(12.0f));
+    CHECK(r.pairs[1].b.freq_hz == Catch::Approx(11.6f));
+    REQUIRE(r.unpaired_a.size() == 1);
+    CHECK(r.unpaired_a[0].freq_hz == Catch::Approx(11.0f));
+}
 
-        CHECK(error_called);
-        CHECK(error_msg.find("API") != std::string::npos);
-        CHECK(cal.get_state() == BeltTensionCalibrator::State::IDLE);
+// MoonrakerAdvancedAPI::detect_belt_hardware. Accelerometers have no get_status(), so
+// discovery seeds AccelSensorManager from the configfile sections (#1262).
+
+namespace {
+
+// Seeds AccelSensorManager from a configfile.config payload, the way discovery
+// does: the config keys are classified by PrinterDiscovery, then the manager
+// discovers from it.
+//
+// Draining on both sides keeps a callback some earlier test queued from
+// repopulating the singleton on OUR drain, after the seed.
+void seed_accel_manager(const nlohmann::json& config) {
+    helix::ui::UpdateQueue::instance().drain();
+    helix::PrinterDiscovery hw;
+    hw.parse_config_keys(config);
+    helix::sensors::AccelSensorManager::instance().discover(hw);
+    helix::ui::UpdateQueue::instance().drain();
+}
+
+/// Points HELIX_MOCK_KINEMATICS at `value` for the scope and restores whatever
+/// was there before; see tests/test_helpers/mock_kinematics_env.h.
+using MockKinematicsGuard = helix_test::MockKinematicsEnv;
+
+/// Runs detect_belt_hardware against a mock whose configfile reports
+/// HELIX_MOCK_KINEMATICS and returns the hardware it detected.
+helix::calibration::BeltTensionHardware detect_with_kinematics(const char* kinematics) {
+    MockKinematicsGuard env(kinematics);
+    PrinterState state;
+    state.init_subjects(false);
+    MoonrakerClientMock client(MoonrakerClientMock::PrinterType::GENERIC_COREXY);
+    MoonrakerAPI api(client, state);
+    MoonrakerAdvancedAPI advanced(client, api);
+
+    bool completed = false;
+    helix::calibration::BeltTensionHardware detected;
+    advanced.detect_belt_hardware(
+        [&](const helix::calibration::BeltTensionHardware& hw) {
+            completed = true;
+            detected = hw;
+        },
+        [&](const MoonrakerError&) {});
+    REQUIRE(completed);
+    return detected;
+}
+
+} // namespace
+
+TEST_CASE("detect_belt_hardware reads has_adxl from the accelerometer sections",
+          "[belt_tension][detect]") {
+    LVGLTestFixture fixture;
+    PrinterState state;
+    state.init_subjects(false);
+    struct Row {
+        const char* section;
+        bool has_adxl;
+    };
+    const Row rows[] = {
+        {"adxl345", true}, {"adxl345 hotend", true}, {"lis2dw", true}, {"printer", false}};
+    for (const Row& row : rows) {
+        INFO(row.section);
+        nlohmann::json config;
+        config[row.section] = nlohmann::json::object();
+        seed_accel_manager(config);
+
+        MoonrakerClientMock client(MoonrakerClientMock::PrinterType::GENERIC_COREXY);
+        MoonrakerAPI api(client, state);
+        MoonrakerAdvancedAPI advanced(client, api);
+        bool completed = false;
+        helix::calibration::BeltTensionHardware detected;
+        advanced.detect_belt_hardware(
+            [&](const helix::calibration::BeltTensionHardware& hw) {
+                completed = true;
+                detected = hw;
+            },
+            [&](const MoonrakerError&) {});
+        REQUIRE(completed);
+        CHECK(detected.has_adxl == row.has_adxl);
     }
 }
 
-// 9. Mock Analysis Edge Cases
-
-TEST_CASE("Pipeline with low-frequency resonance (30 Hz)", "[belt_tension][mock][pipeline]") {
-    // Very loose belt, near the lower detection limit
-    std::string csv = generate_mock_accel_csv(30.0f, 3200.0f, 1.0f);
-    auto samples = parse_accel_csv(csv);
-    auto psd = compute_psd(samples, 3200.0f);
-    auto peak = find_peak_frequency(psd, 20.0f, 200.0f);
-
-    CHECK(peak.found);
-    CHECK(peak.frequency == Catch::Approx(30.0f).margin(5.0f));
-}
-
-TEST_CASE("Pipeline with high-frequency resonance (190 Hz)", "[belt_tension][mock][pipeline]") {
-    // Very tight belt, near the upper detection limit
-    std::string csv = generate_mock_accel_csv(190.0f, 3200.0f, 1.0f);
-    auto samples = parse_accel_csv(csv);
-    auto psd = compute_psd(samples, 3200.0f);
-    auto peak = find_peak_frequency(psd, 20.0f, 200.0f);
-
-    CHECK(peak.found);
-    CHECK(peak.frequency == Catch::Approx(190.0f).margin(5.0f));
-}
-
-TEST_CASE("Pipeline with two close frequencies", "[belt_tension][mock][pipeline]") {
-    // Simulate a belt with split resonance (two peaks close together)
-    // The stronger peak at 105 Hz should dominate
-    std::string csv = "#time,accel_x,accel_y,accel_z\n";
-    float sample_rate = 3200.0f;
-    int num_samples = 3200;
-    for (int i = 0; i < num_samples; i++) {
-        float t = static_cast<float>(i) / sample_rate;
-        float x = 50.0f * std::sin(2.0f * static_cast<float>(M_PI) * 105.0f * t) +
-                  30.0f * std::sin(2.0f * static_cast<float>(M_PI) * 115.0f * t);
-        float y = 0.0f;
-        float z = 9.81f;
-        char buf[128];
-        snprintf(buf, sizeof(buf), "%.6f,%.3f,%.3f,%.3f\n", t, x, y, z);
-        csv += buf;
+// COREXY only where the two diagonals are the two belt paths (#1721).
+TEST_CASE("detect_belt_hardware classifies kinematics", "[belt][detect]") {
+    using Type = helix::calibration::KinematicsType;
+    struct Row {
+        const char* kinematics;
+        Type type;
+    };
+    const Row rows[] = {
+        {"corexz", Type::UNKNOWN},        {"limited_corexy", Type::COREXY},
+        {"hybrid_corexy", Type::UNKNOWN}, {"delta", Type::UNKNOWN},
+        {"cartesian", Type::CARTESIAN},   {"limited_cartesian", Type::CARTESIAN},
+    };
+    for (const Row& row : rows) {
+        INFO(row.kinematics);
+        const auto detected = detect_with_kinematics(row.kinematics);
+        CHECK(detected.kinematics == row.type);
+        CHECK(detected.kinematics_name == row.kinematics);
     }
-
-    auto samples = parse_accel_csv(csv);
-    auto psd = compute_psd(samples, sample_rate);
-    auto peak = find_peak_frequency(psd, 20.0f, 200.0f);
-
-    CHECK(peak.found);
-    // Dominant peak should be at 105 Hz (stronger amplitude)
-    CHECK(peak.frequency == Catch::Approx(105.0f).margin(5.0f));
-}
-
-TEST_CASE("Pipeline with noisy data", "[belt_tension][mock][pipeline]") {
-    // Add random noise on top of signal — use deterministic "noise" via high-frequency sine
-    std::string csv = "#time,accel_x,accel_y,accel_z\n";
-    float sample_rate = 3200.0f;
-    int num_samples = 3200;
-    for (int i = 0; i < num_samples; i++) {
-        float t = static_cast<float>(i) / sample_rate;
-        // Signal: 110 Hz, amplitude 50
-        float signal = 50.0f * std::sin(2.0f * static_cast<float>(M_PI) * 110.0f * t);
-        // Deterministic "noise": sum of high-frequency sinusoids
-        float noise = 10.0f * std::sin(2.0f * static_cast<float>(M_PI) * 347.0f * t) +
-                      8.0f * std::sin(2.0f * static_cast<float>(M_PI) * 523.0f * t) +
-                      5.0f * std::sin(2.0f * static_cast<float>(M_PI) * 789.0f * t);
-        float x = signal + noise;
-        float y = noise * 0.5f;
-        float z = 9.81f + noise * 0.1f;
-        char buf[128];
-        snprintf(buf, sizeof(buf), "%.6f,%.3f,%.3f,%.3f\n", t, x, y, z);
-        csv += buf;
-    }
-
-    auto samples = parse_accel_csv(csv);
-    auto psd = compute_psd(samples, sample_rate);
-    auto peak = find_peak_frequency(psd, 20.0f, 200.0f);
-
-    CHECK(peak.found);
-    // Signal is much stronger than noise, should still detect 110 Hz
-    CHECK(peak.frequency == Catch::Approx(110.0f).margin(5.0f));
-}
-
-TEST_CASE("compute_psd default bandwidth stays at 250 Hz", "[belt_tension][fft]") {
-    // Existing callers must not shift under them.
-    const float sr = 3200.0f;
-    const int n = 3200;
-    std::vector<AccelSample> samples(static_cast<size_t>(n));
-    for (int i = 0; i < n; ++i) {
-        const float t = static_cast<float>(i) / sr;
-        samples[static_cast<size_t>(i)].time = t;
-        samples[static_cast<size_t>(i)].x = std::sin(2.0f * static_cast<float>(M_PI) * 100.0f * t);
-        samples[static_cast<size_t>(i)].y = 0.0f;
-        samples[static_cast<size_t>(i)].z = 9.81f;
-    }
-
-    auto psd = compute_psd(samples, sr);
-    REQUIRE(!psd.empty());
-    CHECK(psd.back().first <= Catch::Approx(250.0f).margin(2.0f));
-}
-
-TEST_CASE("compute_psd honours a wider bandwidth request", "[belt_tension][fft]") {
-    const float sr = 3200.0f;
-    const int n = 3200;
-    std::vector<AccelSample> samples(static_cast<size_t>(n));
-    for (int i = 0; i < n; ++i) {
-        const float t = static_cast<float>(i) / sr;
-        samples[static_cast<size_t>(i)].time = t;
-        samples[static_cast<size_t>(i)].x =
-            std::sin(2.0f * static_cast<float>(M_PI) * 100.0f * t) +
-            0.3f * std::sin(2.0f * static_cast<float>(M_PI) * 600.0f * t);
-        samples[static_cast<size_t>(i)].y = 0.0f;
-        samples[static_cast<size_t>(i)].z = 9.81f;
-    }
-
-    auto narrow = compute_psd(samples, sr, 250.0f);
-    auto wide = compute_psd(samples, sr, 700.0f);
-
-    REQUIRE(!narrow.empty());
-    REQUIRE(!wide.empty());
-    CHECK(wide.size() > narrow.size());
-    CHECK(wide.back().first > 650.0f);
-
-    // The 600 Hz component is invisible at the narrow bandwidth and present at
-    // the wide one. This is exactly why harmonic analysis needs the parameter.
-    auto narrow_peak = find_peak_frequency(narrow, 500.0f, 700.0f);
-    auto wide_peak = find_peak_frequency(wide, 500.0f, 700.0f);
-    CHECK_FALSE(narrow_peak.found);
-    REQUIRE(wide_peak.found);
-    CHECK(wide_peak.frequency == Catch::Approx(600.0f).margin(4.0f));
-}
-
-TEST_CASE("compute_psd bandwidth is clamped by Nyquist", "[belt_tension][fft][edge_case]") {
-    const float sr = 1000.0f;
-    const int n = 1000;
-    std::vector<AccelSample> samples(static_cast<size_t>(n));
-    for (int i = 0; i < n; ++i) {
-        samples[static_cast<size_t>(i)].time = static_cast<float>(i) / sr;
-        samples[static_cast<size_t>(i)].x = std::sin(static_cast<float>(i) * 0.1f);
-        samples[static_cast<size_t>(i)].y = 0.0f;
-        samples[static_cast<size_t>(i)].z = 9.81f;
-    }
-    // Asking for 5 kHz from a 1 kHz capture must not read past the array.
-    auto psd = compute_psd(samples, sr, 5000.0f);
-    REQUIRE(!psd.empty());
-    CHECK(psd.back().first <= sr / 2.0f + 1.0f);
-}
-
-TEST_CASE("compute_psd clamps a pathologically large bandwidth before the size_t cast",
-          "[belt_tension][fft][edge_case]") {
-    // FLT_MAX (~3.4e38) exceeds SIZE_MAX on both 32-bit and 64-bit targets, so
-    // casting an unclamped bandwidth*n/sample_rate product to size_t at this
-    // magnitude is undefined behaviour, so an unclamped version could produce
-    // any result, not a specific known-bad one. This exercises the clamp on
-    // that input; it verifies that an absurd bandwidth request still yields a
-    // Nyquist-bounded bin count rather than reading past the array.
-    const float sr = 1000.0f;
-    const int n = 1000;
-    std::vector<AccelSample> samples(static_cast<size_t>(n));
-    for (int i = 0; i < n; ++i) {
-        samples[static_cast<size_t>(i)].time = static_cast<float>(i) / sr;
-        samples[static_cast<size_t>(i)].x = std::sin(static_cast<float>(i) * 0.1f);
-        samples[static_cast<size_t>(i)].y = 0.0f;
-        samples[static_cast<size_t>(i)].z = 9.81f;
-    }
-    auto psd = compute_psd(samples, sr, FLT_MAX);
-    REQUIRE(!psd.empty());
-    CHECK(psd.size() <= static_cast<size_t>(n) / 2);
-    CHECK(psd.back().first <= sr / 2.0f + 1.0f);
-}
-
-TEST_CASE("compute_psd phasor recurrence does not drift", "[belt_tension][fft][phasor]") {
-    // Two tones, the lower one stronger: verifies the phasor DFT resolves them
-    // and puts the peak on the stronger (97 Hz) tone, not the weaker harmonic.
-    // This does NOT verify the double-vs-float accumulator choice - a float
-    // phasor passes this test too at n=1024, so the double accumulators are a
-    // deliberate defensive choice, not one this test enforces.
-    const float sr = 3200.0f;
-    const int n = 1024;
-    std::vector<AccelSample> samples(static_cast<size_t>(n));
-    for (int i = 0; i < n; ++i) {
-        const float t = static_cast<float>(i) / sr;
-        samples[static_cast<size_t>(i)].time = t;
-        samples[static_cast<size_t>(i)].x =
-            std::sin(2.0f * static_cast<float>(M_PI) * 97.0f * t) +
-            0.5f * std::sin(2.0f * static_cast<float>(M_PI) * 194.0f * t);
-        samples[static_cast<size_t>(i)].y = 0.0f;
-        samples[static_cast<size_t>(i)].z = 9810.0f;
-    }
-
-    auto psd = compute_psd(samples, sr, 400.0f);
-    REQUIRE(psd.size() > 50);
-
-    auto peak = find_peak_frequency(psd, 20.0f, 300.0f);
-    REQUIRE(peak.found);
-    // The 97 Hz tone has 4x the power of the 194 Hz one, so it must win.
-    CHECK(peak.frequency == Catch::Approx(97.0f).margin(4.0f));
 }

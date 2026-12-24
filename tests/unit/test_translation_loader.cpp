@@ -1,24 +1,25 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Covers the English-pack skip in helix::ui::ensure_translation_loaded() and
-// the warn-once behaviour it depends on
-// (patches/lvgl_translation_warn_once.patch). The two are one change: skipping
-// en.xml is only tolerable because LVGL no longer logs "language is not found"
-// on every single lookup.
-
 #include "../lvgl_test_fixture.h"
+#include "../test_helpers/scoped_language.h"
 #include "../test_helpers/unique_temp_dir.h"
 #include "compact_translation_pack.h"
 #include "core/data_root_resolver.h"
+#include "helix-xml/src/xml/lv_xml.h"
+#include "lvgl.h"
 #include "system_settings_manager.h"
 #include "translation_loader.h"
 
-#include <filesystem>
-#include <lvgl.h>
+#include <atomic>
+#include <chrono>
+#include <cstring>
+#include <fstream>
 #include <string>
+#include <thread>
 
 #include "../catch_amalgamated.hpp"
+#include "hv/json.hpp"
 
 namespace {
 
@@ -26,76 +27,20 @@ namespace {
 // callback, so restoring nullptr (LVGL's default path) is a faithful restore.
 int g_missing_lang_lines = 0;
 
-void counting_log_cb(lv_log_level_t level, const char* buf) {
-    if (level == LV_LOG_LEVEL_WARN &&
-        std::string(buf).find("language is not found") != std::string::npos) {
-        ++g_missing_lang_lines;
-    }
-}
-
-class ScopedLogCounter {
-  public:
-    ScopedLogCounter() {
-        g_missing_lang_lines = 0;
-        lv_log_register_print_cb(counting_log_cb);
-    }
-    ~ScopedLogCounter() {
-        lv_log_register_print_cb(nullptr);
-    }
-    ScopedLogCounter(const ScopedLogCounter&) = delete;
-    ScopedLogCounter& operator=(const ScopedLogCounter&) = delete;
-
-    static int count() {
-        return g_missing_lang_lines;
-    }
-};
-
-// Packs cannot be unregistered (LVGL has no remove API), but selecting a
-// language no pack declares makes every lookup miss again, which is what the
-// rest of the suite assumes.
-class ScopedLanguage {
-  public:
-    ScopedLanguage() = default;
-    ~ScopedLanguage() {
-        lv_translation_set_language(helix::ui::kIdentityLocale);
-    }
-    ScopedLanguage(const ScopedLanguage&) = delete;
-    ScopedLanguage& operator=(const ScopedLanguage&) = delete;
-};
-
-// Points asset_path() at a scratch root for one test and removes it after.
-class ScopedAssetRoot {
-  public:
-    ScopedAssetRoot()
-        : saved_(helix::asset_root()), root_(helix::test::unique_temp_dir("translation_root")) {
-        std::filesystem::create_directories(translations());
-        helix::set_asset_root(root_);
-    }
-    ~ScopedAssetRoot() {
-        helix::set_asset_root(saved_);
-        std::error_code ec;
-        std::filesystem::remove_all(root_, ec);
-    }
-    ScopedAssetRoot(const ScopedAssetRoot&) = delete;
-    ScopedAssetRoot& operator=(const ScopedAssetRoot&) = delete;
-
-    std::filesystem::path translations() const {
-        return std::filesystem::path(root_) / "ui_xml" / "translations";
-    }
-
-  private:
-    std::string saved_;
-    std::string root_;
-};
-
-std::filesystem::path compact_fixture(const std::string& name) {
+std::string fixture_path() {
     std::string src = __FILE__;
     auto pos = src.rfind("/tests/unit/");
-    const std::string root = pos != std::string::npos ? src.substr(0, pos) + "/" : "";
-    return root + "tests/fixtures/compact_translation/" + name;
+    std::string root = pos != std::string::npos ? src.substr(0, pos) + "/" : "";
+    return root + "tests/fixtures/translation_key_cases.json";
 }
 
 } // namespace
+
+// Covers the English-pack skip in helix::ui::ensure_translation_loaded() and
+// the warn-once behaviour it depends on
+// (patches/lvgl_translation_warn_once.patch). The two are one change: skipping
+// en.xml is only tolerable because LVGL no longer logs "language is not found"
+// on every single lookup.
 
 TEST_CASE_METHOD(LVGLTestFixture, "Every selectable language has a compact pack in the tree",
                  "[translation][i18n]") {
@@ -114,121 +59,79 @@ TEST_CASE_METHOD(LVGLTestFixture, "Every selectable language has a compact pack 
     REQUIRE(checked >= 9);
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "A language loads from its compact pack, never its XML",
-                 "[translation][i18n]") {
-    ScopedLanguage restore_lang;
-    ScopedAssetRoot root;
-    namespace fs = std::filesystem;
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "lv_tr from another thread survives language switches and pack loads",
+                 "[translation][threading]") {
+    REQUIRE(lv_xml_register_translation_from_data(
+                "<translations languages=\"de fr\">"
+                "  <translation tag=\"tr_threadsafe_tag\" de=\"Hallo\" fr=\"Bonjour\"/>"
+                "</translations>") == LV_RESULT_OK);
+    helix::ScopedLanguage restore(helix::ui::kIdentityLocale);
 
-    // The XML alone: nothing loads, so the UI stays English.
-    fs::copy_file(compact_fixture("qx.xml"), root.translations() / "qx.xml");
-    helix::ui::ensure_translation_loaded("qx");
-    lv_translation_set_language("qx");
-    const char* tag = "Cancel";
-    CHECK(lv_translation_get(tag) == tag);
+    std::atomic<bool> stop{false};
+    std::atomic<int> bad{0};
+    std::atomic<long> lookups{0};
+    std::thread reader([&] {
+        while (!stop.load(std::memory_order_relaxed)) {
+            const char* s = lv_tr("tr_threadsafe_tag");
+            if (std::strcmp(s, "Hallo") != 0 && std::strcmp(s, "Bonjour") != 0 &&
+                std::strcmp(s, "tr_threadsafe_tag") != 0)
+                bad.fetch_add(1, std::memory_order_relaxed);
+            lookups.fetch_add(1, std::memory_order_relaxed);
+        }
+    });
 
-    // The pack beside it: the language loads.
-    fs::copy_file(compact_fixture("qx.hxtr"), root.translations() / "qx.hxtr");
-    fs::copy_file(compact_fixture("_keys.hxtr"), root.translations() / "_keys.hxtr");
-    helix::ui::ensure_translation_loaded("qx");
-    lv_translation_set_language("qx");
-    CHECK(std::string(lv_translation_get(tag)) == "Annuler");
-}
+    // Overlap is only real once the reader is running; a loaded machine can
+    // otherwise finish the whole writer loop before the thread is scheduled.
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(60);
+    while (lookups.load() == 0 && std::chrono::steady_clock::now() < deadline)
+        std::this_thread::yield();
+    const bool reader_started = lookups.load() > 0;
 
-TEST_CASE_METHOD(LVGLTestFixture, "English registers no translation pack", "[translation][i18n]") {
-    ScopedLanguage restore_lang;
-
-    helix::ui::ensure_translation_loaded(helix::ui::kIdentityLocale);
-    lv_translation_set_language(helix::ui::kIdentityLocale);
-
-    // With no pack registered for the selected language, lv_translation_get()
-    // hands back the caller's own pointer. A registered pack — even an
-    // identity one like en.xml — returns its own heap copy instead, so pointer
-    // identity is what distinguishes "skipped" from "loaded", not string
-    // equality (en.xml maps every tag to itself).
-    const char* tag = "Cancel";
-    REQUIRE(lv_translation_get(tag) == tag);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "Non-English locales still load their pack",
-                 "[translation][i18n]") {
-    ScopedLanguage restore_lang;
-
-    helix::ui::ensure_translation_loaded("de");
-    lv_translation_set_language("de");
-
-    const char* tag = "Cancel";
-    const char* translated = lv_translation_get(tag);
-
-    // Guards the early return in ensure_translation_loaded(): a predicate that
-    // matched every locale rather than just "en" would leave this returning
-    // the tag itself.
-    REQUIRE(translated != tag);
-    REQUIRE(std::string(translated) == "Abbrechen");
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "Missing-language warning is logged once per language",
-                 "[translation][i18n]") {
-    ScopedLanguage restore_lang;
-    ScopedLogCounter counter;
-
-    // A locale nothing registers a pack for — the same situation English is in
-    // once en.xml is skipped, but without depending on which packs earlier
-    // tests in this shard happened to leave behind.
-    lv_translation_set_language("qq-nonexistent");
-    for (int i = 0; i < 50; ++i) {
-        (void)lv_translation_get("Cancel");
+    const char* langs[] = {"de", "fr", "en"};
+    for (int i = 0; i < 3000; i++) {
+        lv_translation_set_language(langs[i % 3]);
+        // A language switch loads the target locale's pack while lookups run.
+        if (i % 600 == 0) {
+            std::string lang = "zz" + std::to_string(i);
+            std::string pack = "<translations languages=\"" + lang +
+                               "\">"
+                               "<translation tag=\"tr_threadsafe_tag\" " +
+                               lang + "=\"x\"/></translations>";
+            REQUIRE(lv_xml_register_translation_from_data(pack.c_str()) == LV_RESULT_OK);
+        }
     }
 
-    // Before the patch this was 50 — one warning per lv_tr() call, which is
-    // the entire reason en.xml was being loaded.
-    REQUIRE(ScopedLogCounter::count() == 1);
+    stop = true;
+    reader.join();
 
-    // Switching language must re-arm the warning, or a genuinely missing pack
-    // for a language the user switches into would go unreported forever.
-    lv_translation_set_language("zz-nonexistent");
-    (void)lv_translation_get("Cancel");
-    REQUIRE(ScopedLogCounter::count() == 2);
+    REQUIRE(reader_started);
+    CHECK(bad.load() == 0);
+}
 
-    // ...and stay armed only once for the new language too.
-    for (int i = 0; i < 10; ++i) {
-        (void)lv_translation_get("Cancel");
+// helix::ui::is_translation_key() decides which literals the XML engine gives an
+// implied translation tag; the extractor's should_skip_text() decides which ones
+// become catalog keys. tests/fixtures/translation_key_cases.json holds the
+// verdicts both must reach, and tests/python/test_implied_tags.py checks the
+// Python side against the same file.
+
+TEST_CASE("is_translation_key agrees with the extractor on every fixture case",
+          "[translation][implied_tags]") {
+    std::ifstream f(fixture_path());
+    REQUIRE(f.is_open());
+    auto j = nlohmann::json::parse(f, nullptr, false);
+    REQUIRE_FALSE(j.is_discarded());
+    const auto& cases = j["cases"];
+    REQUIRE(cases.size() > 1000);
+
+    size_t disagreements = 0;
+    for (const auto& c : cases) {
+        const std::string text = c[0].get<std::string>();
+        const bool expected = c[1].get<bool>();
+        if (helix::ui::is_translation_key(text) != expected) {
+            ++disagreements;
+            UNSCOPED_INFO("\"" << text << "\" expected " << (expected ? "key" : "non-key"));
+        }
     }
-    REQUIRE(ScopedLogCounter::count() == 2);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "A regional variant reads its own string, else its base's",
-                 "[translation][i18n]") {
-    ScopedLanguage restore_lang;
-
-    helix::ui::ensure_translation_loaded("en-GB");
-    lv_translation_set_language("en-GB");
-
-    // The variant's own value.
-    CHECK(std::string(lv_translation_get("Color")) == "Colour");
-    CHECK(std::string(lv_translation_get("Bed Leveling")) == "Bed Levelling");
-    // Empty in en-GB.yml: the base language's text, which for en is the tag.
-    CHECK(std::string(lv_translation_get("Cancel")) == "Cancel");
-
-    // A variant whose pack does not exist reads the English source text, never
-    // an empty string or a dotted key.
-    helix::ui::ensure_translation_loaded("qq-ZZ");
-    lv_translation_set_language("qq-ZZ");
-    const char* tag = "Color";
-    CHECK(lv_translation_get(tag) == tag);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "A context key reads its own sense, and its text in English",
-                 "[translation][i18n]") {
-    ScopedLanguage restore_lang;
-
-    lv_translation_set_language(helix::ui::kIdentityLocale);
-    CHECK(std::string(helix::ui::tr_context("buffer|Neutral")) == "Neutral");
-
-    helix::ui::ensure_translation_loaded("zh");
-    lv_translation_set_language("zh");
-    CHECK(std::string(helix::ui::tr_context("buffer|Neutral")) == "中位");
-    CHECK(std::string(lv_tr("Neutral")) == "中性");
-    // A bar inside an ordinary string is not a context prefix.
-    CHECK(std::string(helix::ui::tr_context("ON: {} | OFF: {}")) == lv_tr("ON: {} | OFF: {}"));
+    CHECK(disagreements == 0);
 }

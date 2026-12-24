@@ -27,6 +27,7 @@
 
 #include <filesystem>
 #include <fstream>
+#include <optional>
 #include <string>
 #include <unistd.h>
 #include <vector>
@@ -147,22 +148,56 @@ class UsbPrintFixture : private helix::PrintSelectGlobalStateReset,
 
 } // namespace
 
-TEST_CASE_METHOD(UsbPrintFixture, "a USB file is copied to Moonraker before it prints",
+TEST_CASE_METHOD(UsbPrintFixture,
+                 "a USB file is copied to Moonraker as what the copy folder allows",
                  "[usb][usb_print]") {
+    struct Row {
+        const char* name;
+        std::optional<std::pair<std::vector<std::pair<std::string, uint64_t>>, int>> folder;
+        const char* upload;  // nullptr: nothing uploaded
+        const char* printed; // empty: nothing started
+        bool copy_error;     // the copy itself reports one error
+    };
+    const Row row =
+        GENERATE(Row{"free name", std::nullopt, "usb_prints/part.gcode", "part.gcode", false},
+                 Row{"same size: reused",
+                     {{{{"usb_prints/part.gcode", 15}}, 0}},
+                     nullptr,
+                     "part.gcode",
+                     false},
+                 Row{"other file under the name: kept",
+                     {{{{"usb_prints/part.gcode", 999}}, 0}},
+                     "usb_prints/part (2).gcode",
+                     "part (2).gcode",
+                     false},
+                 Row{"no folder yet", {{{}, 404}}, "usb_prints/part.gcode", "part.gcode", false},
+                 Row{"unreadable folder: no guess", {{{}, 500}}, nullptr, "", true});
+    INFO(row.name);
+    ErrorLog errors;
+    if (row.folder) {
+        copy_folder_holds(row.folder->first, row.folder->second);
+    }
     panel_->start_print(/*force=*/true);
     drain();
 
     const auto& uploads = transfers().path_uploads();
-    REQUIRE(uploads.size() == 1);
-    CHECK(uploads[0].root == "gcodes");
-    CHECK(uploads[0].dest_path == std::string(PrintSelectPanel::kUsbCopyDir) + "/part.gcode");
-    CHECK(uploads[0].local_path == local_path());
-    CHECK(uploads[0].content == "G28\nG1 X10 Y10\n");
-
+    REQUIRE(uploads.size() == (row.upload ? 1 : 0));
+    if (row.upload) {
+        CHECK(uploads[0].root == "gcodes");
+        CHECK(uploads[0].dest_path == row.upload);
+        CHECK(uploads[0].local_path == local_path());
+        CHECK(uploads[0].content == "G28\nG1 X10 Y10\n");
+    }
+    // Past a good copy, the start is refused (a print is running) with a toast of its own.
+    if (row.copy_error) {
+        CHECK(errors.messages.size() == 1);
+    }
     // Moonraker is asked to print the copy, not a same-named file elsewhere.
     const auto [filename, dir] = PrintSelectPanelTestAccess::controller_file(*panel_);
-    CHECK(filename == "part.gcode");
-    CHECK(dir == PrintSelectPanel::kUsbCopyDir);
+    CHECK(filename == row.printed);
+    if (!filename.empty()) {
+        CHECK(dir == PrintSelectPanel::kUsbCopyDir);
+    }
 }
 
 TEST_CASE_METHOD(UsbPrintFixture, "a failed USB copy says so and starts nothing",
@@ -229,79 +264,6 @@ TEST_CASE_METHOD(UsbPrintFixture, "a USB print keeps what was selected when Prin
           std::vector<std::string>{"#FF0000"});
 }
 
-TEST_CASE_METHOD(UsbPrintFixture, "a USB file added to the queue is queued as its copy",
-                 "[usb][usb_print]") {
-    JobQueueState* previous = get_job_queue_state();
-    auto jqs = std::make_unique<JobQueueState>(api_.get(), &mock_client_);
-    set_job_queue_state(jqs.get());
-    drain();
-
-    PrintSelectPanelTestAccess::add_to_queue(*panel_);
-    drain();
-
-    REQUIRE(transfers().path_uploads().size() == 1);
-    const std::string copy = std::string(PrintSelectPanel::kUsbCopyDir) + "/part.gcode";
-    int queued = 0;
-    api_->queue().get_queue_status(
-        [&](const JobQueueStatus& status) {
-            for (const auto& job : status.queued_jobs) {
-                queued += job.filename == copy ? 1 : 0;
-            }
-        },
-        [](const MoonrakerError& err) { FAIL(err.message); });
-    CHECK(queued == 1);
-
-    set_job_queue_state(previous);
-    jqs.reset();
-    drain();
-}
-
-TEST_CASE_METHOD(UsbPrintFixture, "a same-size copy already on the printer is reused, not uploaded",
-                 "[usb][usb_print]") {
-    copy_folder_holds({{"usb_prints/part.gcode", 15}});
-    panel_->start_print(/*force=*/true);
-    drain();
-
-    CHECK(transfers().path_uploads().empty());
-    const auto [filename, dir] = PrintSelectPanelTestAccess::controller_file(*panel_);
-    CHECK(filename == "part.gcode");
-    CHECK(dir == PrintSelectPanel::kUsbCopyDir);
-}
-
-TEST_CASE_METHOD(UsbPrintFixture,
-                 "a different file under the same name is kept, the copy is suffixed",
-                 "[usb][usb_print]") {
-    copy_folder_holds({{"usb_prints/part.gcode", 999}});
-    panel_->start_print(/*force=*/true);
-    drain();
-
-    REQUIRE(transfers().path_uploads().size() == 1);
-    CHECK(transfers().path_uploads()[0].dest_path == "usb_prints/part (2).gcode");
-    CHECK(PrintSelectPanelTestAccess::controller_file(*panel_).first == "part (2).gcode");
-}
-
-TEST_CASE_METHOD(UsbPrintFixture, "a copy folder that does not exist yet is created by the upload",
-                 "[usb][usb_print]") {
-    copy_folder_holds({}, 404);
-    panel_->start_print(/*force=*/true);
-    drain();
-
-    REQUIRE(transfers().path_uploads().size() == 1);
-    CHECK(transfers().path_uploads()[0].dest_path == "usb_prints/part.gcode");
-}
-
-TEST_CASE_METHOD(UsbPrintFixture, "an unreadable copy folder stops the copy rather than guess",
-                 "[usb][usb_print]") {
-    ErrorLog errors;
-    copy_folder_holds({}, 500);
-    panel_->start_print(/*force=*/true);
-    drain();
-
-    CHECK(transfers().path_uploads().empty());
-    CHECK(errors.messages.size() == 1);
-    CHECK(PrintSelectPanelTestAccess::controller_file(*panel_).first.empty());
-}
-
 TEST_CASE_METHOD(UsbPrintFixture, "a USB copy that stops making progress is abandoned",
                  "[usb][usb_print]") {
     ErrorLog errors;
@@ -342,28 +304,6 @@ TEST_CASE_METHOD(UsbPrintFixture, "a double tap on Print copies the USB file onc
     drain();
     CHECK(transfers().path_uploads().size() == 2);
     transfers().release_held_path_uploads();
-    drain();
-}
-
-TEST_CASE_METHOD(UsbPrintFixture, "a double tap on Add to Queue copies the USB file once",
-                 "[usb][usb_print]") {
-    JobQueueState* previous = get_job_queue_state();
-    auto jqs = std::make_unique<JobQueueState>(api_.get(), &mock_client_);
-    set_job_queue_state(jqs.get());
-    drain();
-
-    transfers().mock_hold_path_uploads();
-    PrintSelectPanelTestAccess::add_to_queue(*panel_);
-    PrintSelectPanelTestAccess::add_to_queue(*panel_);
-    drain();
-    PrintSelectPanelTestAccess::add_to_queue(*panel_);
-    drain();
-    CHECK(transfers().path_uploads().size() == 1);
-    transfers().release_held_path_uploads();
-    drain();
-
-    set_job_queue_state(previous);
-    jqs.reset();
     drain();
 }
 

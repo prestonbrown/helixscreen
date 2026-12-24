@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cstdint>
+#include <optional>
 
 namespace helix {
 
@@ -26,6 +27,8 @@ struct RefreshTiming {
 
     /// HELIX_REFR_PERIOD_MS. 0 leaves LVGL's refresh and animation periods alone.
     uint32_t refr_period_ms = 0;
+    /// HELIX_TOUCH_REFR_PERIOD_MS. Unset leaves decide_frame_pacing() to pick; 0 is off.
+    std::optional<uint32_t> touch_refr_period_ms;
     /// HELIX_REFR_PERIOD_SCOPE=all. Also paces input reads and the update queue.
     bool scope_all = false;
     /// HELIX_SCREENSAVER_REFR_PERIOD_MS. 0 runs screensavers at the global period.

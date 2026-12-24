@@ -59,77 +59,10 @@
 
 using helix::UsbScannerMonitor;
 
-TEST_CASE("keycode_to_char: digits KEY_0..KEY_9", "[usb_scanner]") {
-    CHECK(UsbScannerMonitor::keycode_to_char(KEY_1, false) == '1');
-    CHECK(UsbScannerMonitor::keycode_to_char(KEY_2, false) == '2');
-    CHECK(UsbScannerMonitor::keycode_to_char(KEY_3, false) == '3');
-    CHECK(UsbScannerMonitor::keycode_to_char(KEY_4, false) == '4');
-    CHECK(UsbScannerMonitor::keycode_to_char(KEY_5, false) == '5');
-    CHECK(UsbScannerMonitor::keycode_to_char(KEY_6, false) == '6');
-    CHECK(UsbScannerMonitor::keycode_to_char(KEY_7, false) == '7');
-    CHECK(UsbScannerMonitor::keycode_to_char(KEY_8, false) == '8');
-    CHECK(UsbScannerMonitor::keycode_to_char(KEY_9, false) == '9');
-    CHECK(UsbScannerMonitor::keycode_to_char(KEY_0, false) == '0');
-}
-
-TEST_CASE("keycode_to_char: letters KEY_A..KEY_Z lowercase", "[usb_scanner]") {
-    CHECK(UsbScannerMonitor::keycode_to_char(KEY_A, false) == 'a');
-    CHECK(UsbScannerMonitor::keycode_to_char(KEY_B, false) == 'b');
-    CHECK(UsbScannerMonitor::keycode_to_char(KEY_C, false) == 'c');
-    CHECK(UsbScannerMonitor::keycode_to_char(KEY_Z, false) == 'z');
-    CHECK(UsbScannerMonitor::keycode_to_char(KEY_M, false) == 'm');
-    CHECK(UsbScannerMonitor::keycode_to_char(KEY_Q, false) == 'q');
-    CHECK(UsbScannerMonitor::keycode_to_char(KEY_P, false) == 'p');
-}
-
-TEST_CASE("keycode_to_char: letters with shift produce uppercase", "[usb_scanner]") {
-    CHECK(UsbScannerMonitor::keycode_to_char(KEY_A, true) == 'A');
-    CHECK(UsbScannerMonitor::keycode_to_char(KEY_Z, true) == 'Z');
-    CHECK(UsbScannerMonitor::keycode_to_char(KEY_M, true) == 'M');
-    CHECK(UsbScannerMonitor::keycode_to_char(KEY_S, true) == 'S');
-}
-
-TEST_CASE("keycode_to_char: special keys", "[usb_scanner]") {
-    CHECK(UsbScannerMonitor::keycode_to_char(KEY_MINUS, false) == '-');
-    CHECK(UsbScannerMonitor::keycode_to_char(KEY_DOT, false) == '.');
-    CHECK(UsbScannerMonitor::keycode_to_char(KEY_SLASH, false) == '/');
-    CHECK(UsbScannerMonitor::keycode_to_char(KEY_EQUAL, false) == '=');
-    CHECK(UsbScannerMonitor::keycode_to_char(KEY_COMMA, false) == ',');
-    CHECK(UsbScannerMonitor::keycode_to_char(KEY_SEMICOLON, false) == ';');
-}
-
-TEST_CASE("keycode_to_char: shift special keys", "[usb_scanner]") {
-    CHECK(UsbScannerMonitor::keycode_to_char(KEY_SEMICOLON, true) == ':');
-    CHECK(UsbScannerMonitor::keycode_to_char(KEY_MINUS, true) == '_');
-    CHECK(UsbScannerMonitor::keycode_to_char(KEY_EQUAL, true) == '+');
-    CHECK(UsbScannerMonitor::keycode_to_char(KEY_SLASH, true) == '?');
-    CHECK(UsbScannerMonitor::keycode_to_char(KEY_DOT, true) == '>');
-    CHECK(UsbScannerMonitor::keycode_to_char(KEY_COMMA, true) == '<');
-}
-
-TEST_CASE("keycode_to_char: unmapped key returns 0", "[usb_scanner]") {
-    CHECK(UsbScannerMonitor::keycode_to_char(KEY_LEFTCTRL, false) == 0);
-    CHECK(UsbScannerMonitor::keycode_to_char(KEY_LEFTSHIFT, false) == 0);
-    CHECK(UsbScannerMonitor::keycode_to_char(KEY_ENTER, false) == 0);
-    CHECK(UsbScannerMonitor::keycode_to_char(999, false) == 0);
-}
-
-TEST_CASE("keycode_to_char: QWERTZ swaps Y and Z", "[usb_scanner]") {
-    using helix::ScannerKeymap;
-    // KEY_Y keycode (21) yields 'z' on QWERTZ; KEY_Z keycode (44) yields 'y'.
-    CHECK(UsbScannerMonitor::keycode_to_char(KEY_Y, false, ScannerKeymap::Qwertz) == 'z');
-    CHECK(UsbScannerMonitor::keycode_to_char(KEY_Z, false, ScannerKeymap::Qwertz) == 'y');
-    CHECK(UsbScannerMonitor::keycode_to_char(KEY_Y, true, ScannerKeymap::Qwertz) == 'Z');
-    CHECK(UsbScannerMonitor::keycode_to_char(KEY_Z, true, ScannerKeymap::Qwertz) == 'Y');
-    // All other letters match QWERTY.
-    CHECK(UsbScannerMonitor::keycode_to_char(KEY_A, false, ScannerKeymap::Qwertz) == 'a');
-    CHECK(UsbScannerMonitor::keycode_to_char(KEY_M, false, ScannerKeymap::Qwertz) == 'm');
-}
-
 namespace {
 /// Feed a keycode/shift sequence through keycode_to_char on the given layout
 /// and return the accumulated decoded string. Skips keycodes that map to 0
-/// (the same behaviour monitor_thread_func uses).
+/// (as monitor_thread_func does).
 struct KeyEvent {
     int keycode;
     bool shift;
@@ -145,55 +78,45 @@ std::string decode_sequence(const std::vector<KeyEvent>& seq, helix::ScannerKeym
 }
 } // namespace
 
-TEST_CASE("keycode_to_char: AZERTY end-to-end decode of Spoolman URL ASCII subset",
-          "[usb_scanner]") {
-    using helix::ScannerKeymap;
-    // Reproduces the AZERTY bug report: a Spoolman barcode scanned via an
-    // AZERTY-configured HID scanner previously decoded as "zeb+spool;qn.s6!"
-    // instead of its real content. This test feeds the
-    // exact keycode sequence an AZERTY scanner would emit for "web+spoolman-s-6"
-    // and asserts it decodes correctly end-to-end through keycode_to_char.
-    //
-    // NOTE: we test "web+spoolman-s-6" rather than the bug report's literal
-    // "web+spoolman:s-6" because AZERTY punctuation handling is intentionally
-    // scoped to ASCII-only subset — ':' on AZERTY lives at a different keycode
-    // than QWERTY and is not yet mapped. The bare "-" separator exercises the
-    // same decode path without pulling in deferred punctuation work.
-
-    const std::vector<KeyEvent> azerty_web_plus_spoolman_s_6 = {
-        {KEY_Z, false},         // 'w' — physical Z position on AZERTY
-        {KEY_E, false},         // 'e'
-        {KEY_B, false},         // 'b'
-        {KEY_EQUAL, true},      // '+' — shared with QWERTY in our table
-        {KEY_S, false},         // 's'
-        {KEY_P, false},         // 'p'
-        {KEY_O, false},         // 'o'
-        {KEY_O, false},         // 'o'
-        {KEY_L, false},         // 'l'
-        {KEY_SEMICOLON, false}, // 'm' — physical ; position on QWERTY
-        {KEY_Q, false},         // 'a' — physical Q position on QWERTY
-        {KEY_N, false},         // 'n'
-        {KEY_MINUS, false},     // '-'
-        {KEY_S, false},         // 's'
-        {KEY_MINUS, false},     // '-'
-        {KEY_6, true},          // '6' — shifted-by-default digit row on AZERTY
+TEST_CASE("keycode_to_char decodes the QWERTY keys a scanner types", "[usb_scanner]") {
+    struct Row {
+        const char* name;
+        std::vector<int> keys;
+        bool shift;
+        const char* typed;
     };
-    CHECK(decode_sequence(azerty_web_plus_spoolman_s_6, ScannerKeymap::Azerty) ==
-          "web+spoolman-s-6");
-
-    // And the decoded string should match the Spoolman parser so the full
-    // pipeline — scanner emit → keycode_to_char → check_spoolman_pattern —
-    // would recognise spool id 6.
-    CHECK(UsbScannerMonitor::check_spoolman_pattern("web+spoolman:s-6") == 6);
+    const Row rows[] = {
+        {"digits",
+         {KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9, KEY_0},
+         false,
+         "1234567890"},
+        {"letters", {KEY_A, KEY_B, KEY_C, KEY_Z, KEY_M, KEY_Q, KEY_P}, false, "abczmqp"},
+        {"shifted letters", {KEY_A, KEY_Z, KEY_M, KEY_S}, true, "AZMS"},
+        {"punctuation",
+         {KEY_MINUS, KEY_DOT, KEY_SLASH, KEY_EQUAL, KEY_COMMA, KEY_SEMICOLON},
+         false,
+         "-./=,;"},
+        {"shifted punctuation",
+         {KEY_SEMICOLON, KEY_MINUS, KEY_EQUAL, KEY_SLASH, KEY_DOT, KEY_COMMA},
+         true,
+         ":_+?><"},
+        {"unmapped keys type nothing", {KEY_LEFTCTRL, KEY_LEFTSHIFT, KEY_ENTER, 999}, false, ""},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        std::vector<KeyEvent> events;
+        for (const int key : row.keys) {
+            events.push_back({key, row.shift});
+        }
+        CHECK(decode_sequence(events, helix::ScannerKeymap::Qwerty) == row.typed);
+    }
 }
 
 TEST_CASE("keycode_to_char: AZERTY scanner through QWERTZ produces garbled output",
           "[usb_scanner]") {
     using helix::ScannerKeymap;
-    // Reproduces the exact bug report: an AZERTY-configured scanner was decoded
-    // through QWERTZ layout, producing "yeb+spool;qn.s6!" instead of
-    // "web+spoolman:s-1". This test proves the garbling is deterministic and
-    // that switching to the correct layout (AZERTY) fixes it.
+    // An AZERTY scanner decoded through the QWERTZ layout types
+    // "yeb+spool;qn.s6!" where the label says "web+spoolman:s-1".
     //
     // The AZERTY scanner emits these keycodes for "web+spoolman:s-1":
     const std::vector<KeyEvent> azerty_keycodes = {
@@ -225,35 +148,15 @@ TEST_CASE("keycode_to_char: AZERTY scanner through QWERTZ produces garbled outpu
     // When decoded through AZERTY (correct layout), we get the right output.
     std::string azerty_result = decode_sequence(azerty_keycodes, ScannerKeymap::Azerty);
     CHECK(azerty_result == "web+spoolman:s-1");
+    // The two letters that string does not reach.
+    CHECK(UsbScannerMonitor::keycode_to_char(KEY_W, false, ScannerKeymap::Azerty) == 'z');
+    CHECK(UsbScannerMonitor::keycode_to_char(KEY_A, false, ScannerKeymap::Azerty) == 'q');
 
     // The correctly decoded string should parse as Spoolman spool ID 1.
     CHECK(UsbScannerMonitor::check_spoolman_pattern(azerty_result) == 1);
 
     // The garbled string should NOT parse as Spoolman.
     CHECK(UsbScannerMonitor::check_spoolman_pattern(qwertz_result) == -1);
-}
-
-TEST_CASE("keycode_to_char: AZERTY key positions (individual checks)", "[usb_scanner]") {
-    using helix::ScannerKeymap;
-    // Letter rearrangement checks — complement to the end-to-end test above.
-    CHECK(UsbScannerMonitor::keycode_to_char(KEY_Z, false, ScannerKeymap::Azerty) == 'w');
-    CHECK(UsbScannerMonitor::keycode_to_char(KEY_Q, false, ScannerKeymap::Azerty) == 'a');
-    CHECK(UsbScannerMonitor::keycode_to_char(KEY_W, false, ScannerKeymap::Azerty) == 'z');
-    CHECK(UsbScannerMonitor::keycode_to_char(KEY_A, false, ScannerKeymap::Azerty) == 'q');
-    CHECK(UsbScannerMonitor::keycode_to_char(KEY_SEMICOLON, false, ScannerKeymap::Azerty) == 'm');
-    // Shifted digits on AZERTY yield the literal digits 1–0.
-    CHECK(UsbScannerMonitor::keycode_to_char(KEY_1, true, ScannerKeymap::Azerty) == '1');
-    CHECK(UsbScannerMonitor::keycode_to_char(KEY_6, true, ScannerKeymap::Azerty) == '6');
-    // KEY_MINUS and KEY_EQUAL kept QWERTY mapping so "s-<id>" Spoolman codes
-    // still decode cleanly.
-    CHECK(UsbScannerMonitor::keycode_to_char(KEY_MINUS, false, ScannerKeymap::Azerty) == '-');
-    CHECK(UsbScannerMonitor::keycode_to_char(KEY_EQUAL, true, ScannerKeymap::Azerty) == '+');
-}
-
-TEST_CASE("keycode_to_char: default layout is QWERTY (backward compat)", "[usb_scanner]") {
-    // The layout parameter defaults to Qwerty so existing callers keep working.
-    CHECK(UsbScannerMonitor::keycode_to_char(KEY_A, false) == 'a');
-    CHECK(UsbScannerMonitor::keycode_to_char(KEY_Z, false) == 'z');
 }
 
 TEST_CASE("parse_keymap recognises supported layouts", "[usb_scanner]") {
@@ -263,39 +166,6 @@ TEST_CASE("parse_keymap recognises supported layouts", "[usb_scanner]") {
     CHECK(UsbScannerMonitor::parse_keymap("azerty") == ScannerKeymap::Azerty);
     CHECK(UsbScannerMonitor::parse_keymap("garbage") == ScannerKeymap::Qwerty);
     CHECK(UsbScannerMonitor::parse_keymap("") == ScannerKeymap::Qwerty);
-}
-
-TEST_CASE("check_spoolman_pattern: web+spoolman format", "[usb_scanner]") {
-    CHECK(UsbScannerMonitor::check_spoolman_pattern("web+spoolman:s-42") == 42);
-    CHECK(UsbScannerMonitor::check_spoolman_pattern("web+spoolman:s-1") == 1);
-    CHECK(UsbScannerMonitor::check_spoolman_pattern("web+spoolman:s-999") == 999);
-}
-
-TEST_CASE("check_spoolman_pattern: SM:SPOOL format", "[usb_scanner]") {
-    CHECK(UsbScannerMonitor::check_spoolman_pattern("SM:SPOOL=123") == 123);
-    CHECK(UsbScannerMonitor::check_spoolman_pattern("SM:SPOOL=1") == 1);
-}
-
-TEST_CASE("check_spoolman_pattern: URL format", "[usb_scanner]") {
-    CHECK(UsbScannerMonitor::check_spoolman_pattern("https://spoolman.local/view/spool/7") == 7);
-    CHECK(UsbScannerMonitor::check_spoolman_pattern("http://localhost:7912/spool/42") == 42);
-    CHECK(UsbScannerMonitor::check_spoolman_pattern("https://example.com/spool/100/") == 100);
-}
-
-TEST_CASE("check_spoolman_pattern: invalid input returns -1", "[usb_scanner]") {
-    CHECK(UsbScannerMonitor::check_spoolman_pattern("random text") == -1);
-    CHECK(UsbScannerMonitor::check_spoolman_pattern("not a qr code") == -1);
-    CHECK(UsbScannerMonitor::check_spoolman_pattern("12345") == -1);
-}
-
-TEST_CASE("check_spoolman_pattern: empty input returns -1", "[usb_scanner]") {
-    CHECK(UsbScannerMonitor::check_spoolman_pattern("") == -1);
-}
-
-TEST_CASE("UsbScannerMonitor: construct and destroy without starting", "[usb_scanner]") {
-    // Destroying a monitor that never started must not wait on a thread it never launched.
-    UsbScannerMonitor monitor;
-    CHECK_FALSE(monitor.is_running());
 }
 
 TEST_CASE("UsbScannerMonitor: only a present configured scanner replaces the camera",

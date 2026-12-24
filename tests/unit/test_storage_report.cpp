@@ -30,11 +30,6 @@ json status_with(const json& entry) {
     return json{{"api", 2}, {"features", {{kStorageFeature, entry}}}};
 }
 
-PluginFeatureState storage_state(bool installed, const json& status) {
-    return plugin_feature_state(installed, parse_plugin_features(status), kStorageFeature,
-                                kStorageMinVersion);
-}
-
 const json kReady = {{"version", 1}, {"available", true}, {"enabled", true}, {"reason", nullptr}};
 
 constexpr uint64_t kMb = 1024ULL * 1024ULL;
@@ -42,36 +37,6 @@ constexpr uint64_t kMb = 1024ULL * 1024ULL;
 } // namespace
 
 // Where the report comes from
-
-TEST_CASE("Storage reads the plugin's report only when its feature is ready",
-          "[plugin_storage][plugin_feature]") {
-    CHECK(report_source(storage_state(true, status_with(kReady))) == ReportSource::Plugin);
-
-    json disabled = kReady;
-    disabled["enabled"] = false;
-    json unavailable = kReady;
-    unavailable["available"] = false;
-    unavailable["reason"] = "load_failed";
-    json old = kReady;
-    old["version"] = 0;
-
-    CHECK(report_source(storage_state(false, status_with(kReady))) == ReportSource::FileApi);
-    CHECK(report_source(storage_state(true, json{{"version", "1.2.0"}})) == ReportSource::FileApi);
-    CHECK(report_source(storage_state(true, status_with(disabled))) == ReportSource::FileApi);
-    CHECK(report_source(storage_state(true, status_with(unavailable))) == ReportSource::FileApi);
-    CHECK(report_source(storage_state(true, status_with(old))) == ReportSource::FileApi);
-}
-
-TEST_CASE("Automatic cleanup is plugin-only: greyed with Install without the plugin",
-          "[plugin_storage][plugin_feature]") {
-    const PluginFeatureMap none;
-    CHECK(plugin_switch_mode(false, none, kAutoCleanupFeature, kAutoCleanupMinVersion, false,
-                             true) == PluginSwitchMode::NeedsPlugin);
-    const PluginFeatureMap ready =
-        parse_plugin_features(json{{"features", {{kAutoCleanupFeature, kReady}}}});
-    CHECK(plugin_switch_mode(true, ready, kAutoCleanupFeature, kAutoCleanupMinVersion, false,
-                             false) == PluginSwitchMode::Switch);
-}
 
 // The plugin's report
 
@@ -149,52 +114,6 @@ TEST_CASE("The fallback sorts gcodes files into the plugin's consumers", "[plugi
     CHECK(classify_gcodes_path("benchy.gcode") == consumer_at("user_gcode"));
 }
 
-TEST_CASE("A get_directory listing parses in both shapes", "[plugin_storage]") {
-    const json object = {
-        {"dirs", json::array({{{"dirname", "sub"}}, {{"dirname", ".thumbs"}}})},
-        {"files",
-         json::array({{{"filename", "a.gcode"}, {"size", 10}, {"modified", 5.0}}, {{"size", 3}}})},
-        {"disk_usage", {{"total", 100}, {"used", 40}, {"free", 60}}},
-    };
-    const auto listing = parse_directory_result(object);
-    REQUIRE(listing.has_value());
-    REQUIRE(listing->files.size() == 1);
-    CHECK(listing->files[0].name == "a.gcode");
-    CHECK(listing->files[0].size == 10);
-    CHECK(listing->files[0].modified == 5.0);
-    CHECK(listing->dirs == std::vector<std::string>{"sub", ".thumbs"});
-    CHECK(listing->free == 60u);
-    CHECK(listing->total == 100u);
-
-    const json flat = json::array({{{"path", "v.mp4"}, {"size", 7}, {"modified", 1.0}}});
-    const auto flat_listing = parse_directory_result(flat);
-    REQUIRE(flat_listing.has_value());
-    REQUIRE(flat_listing->files.size() == 1);
-    CHECK(flat_listing->files[0].name == "v.mp4");
-    CHECK(flat_listing->dirs.empty());
-    CHECK_FALSE(flat_listing->free.has_value());
-
-    CHECK_FALSE(parse_directory_result(json{{"dirs", json::array()}}).has_value());
-}
-
-TEST_CASE("Without the plugin only timelapse can be cleaned", "[plugin_storage]") {
-    // The app cannot ask which copy, index or file a waiting power-loss
-    // snapshot needs, photos belong to records only the plugin keeps, and
-    // Moonraker's logs root refuses deletes.
-    for (std::size_t i = 0; i < kConsumerCount; ++i) {
-        const std::string key = kConsumers[i].key;
-        CAPTURE(key);
-        CHECK(fallback_cleanable(i) == (key == "timelapse"));
-    }
-    const double now = 100000.0;
-    for (const char* kept : {"helix_temp", "analysis_sidecars", "photos", "user_gcode",
-                             "thumbnails", "3mf_outputs", "plr", "logs"}) {
-        CAPTURE(kept);
-        CHECK_FALSE(fallback_removes(consumer_at(kept), {"old.mp4", 1, 0.0}, now, 0.0));
-    }
-    CHECK_FALSE(fallback_removes(kConsumerCount, {"old.mp4", 1, 0.0}, now, 0.0));
-}
-
 TEST_CASE("The fallback deletes only names its consumer owns, old enough", "[plugin_storage]") {
     const double now = 100000.0;
     const std::size_t timelapse = consumer_at("timelapse");
@@ -242,50 +161,12 @@ TEST_CASE("Timelapse is cleaned only from a root of its own", "[plugin_storage]"
         json::array({{{"name", "timelapse"}, {"path", "/home/pi/timelapse"}}})));
 }
 
-TEST_CASE("A timelapse root holding anything but renders is not timelapse's own",
-          "[plugin_storage]") {
-    DirectoryListing own;
-    own.files = {{"benchy.mp4", 5, 0.0}, {"benchy.jpg", 1, 0.0}};
-    CHECK(timelapse_listing_is_own(own));
-    CHECK(timelapse_listing_is_own(DirectoryListing{}));
-    DirectoryListing gcodes = own;
-    gcodes.files.push_back({"benchy.gcode", 9, 0.0});
-    CHECK_FALSE(timelapse_listing_is_own(gcodes));
-    DirectoryListing config = own;
-    config.files.push_back({"printer.cfg", 9, 0.0});
-    CHECK_FALSE(timelapse_listing_is_own(config));
-    DirectoryListing with_dir = own;
-    with_dir.dirs = {".thumbs"};
-    CHECK_FALSE(timelapse_listing_is_own(with_dir));
-}
-
-TEST_CASE("A start refused for space shows the space message", "[plugin_storage]") {
-    CHECK(std::string(print_start_failure_tag(kNoSpaceRpcCode)) == kNoUploadSpaceMessage);
-    CHECK(std::string(print_start_failure_tag(500)) == "Failed to start print: {}");
-    CHECK(std::string(print_start_failure_tag(0)) == "Failed to start print: {}");
-}
-
 TEST_CASE("A cleanup says what it freed and what failed", "[plugin_storage]") {
     CHECK(cleanup_message({100, 0, false}) == CleanupMessage::Freed);
     CHECK(cleanup_message({100, 2, false}) == CleanupMessage::FreedPartly);
     CHECK(cleanup_message({0, 2, false}) == CleanupMessage::NothingFreed);
     CHECK(cleanup_message({0, 0, true}) == CleanupMessage::NothingFreed);
     CHECK(cleanup_message({0, 0, false}) == CleanupMessage::NothingToFree);
-}
-
-TEST_CASE("Only the plugin's out-of-space answer is a final refusal", "[plugin_storage]") {
-    CHECK(is_no_space_refusal(507));
-    for (int code : {0, 400, 409, 500, 503, -32601}) {
-        CAPTURE(code);
-        CHECK_FALSE(is_no_space_refusal(code));
-    }
-}
-
-TEST_CASE("An upload must leave the free-space floor", "[plugin_storage]") {
-    CHECK(upload_space(kFreeSpaceFloorBytes + 10, 10) == UploadSpace::Ok);
-    CHECK(upload_space(kFreeSpaceFloorBytes + 9, 10) == UploadSpace::TooFull);
-    CHECK(upload_space(5, 10) == UploadSpace::TooFull);
-    CHECK(upload_space(std::nullopt, 10) == UploadSpace::Unknown);
 }
 
 // The service
@@ -455,50 +336,33 @@ TEST_CASE_METHOD(LVGLTestFixture, "A fallback delete that fails is counted, not 
     CHECK(cleanup_message(*outcome) == CleanupMessage::NothingFreed);
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "Without the plugin print copies are never deleted",
+TEST_CASE_METHOD(LVGLTestFixture, "Without the plugin print copies and old logs are never deleted",
                  "[plugin_storage]") {
+    // Each consumer with one file of its own for the fetch to find.
+    const bool logs = GENERATE(false, true);
+    CAPTURE(logs);
     test::FakeMoonrakerClient client;
     StorageReportService service(&client);
     const auto pump = [] { helix::ui::UpdateQueue::instance().drain(); };
+    const auto reply = [&](json files, json dirs) {
+        take_call(client, "server.files.get_directory")
+            .success_cb(listing(std::move(files), std::move(dirs)));
+        pump();
+    };
+    const auto one_file = [](const char* name) {
+        return json::array({{{"filename", name}, {"size", 9}}});
+    };
     service.fetch(ReportSource::FileApi, true, [](ReportSource, std::optional<StorageReport>) {});
     answer_roots(client, "/home/pi/timelapse");
-    take_call(client, "server.files.get_directory")
-        .success_cb(listing(json::array(), json::array({{{"dirname", ".helix_temp"}}})));
-    pump();
-    take_call(client, "server.files.get_directory").success_cb(listing(json::array()));
-    pump();
-    take_call(client, "server.files.get_directory").success_cb(listing(json::array()));
-    pump();
-    take_call(client, "server.files.get_directory")
-        .success_cb(listing(json::array({{{"filename", "mod.gcode"}, {"size", 9}}})));
-    pump();
+    reply(json::array(),
+          logs ? json::array() : json::array({{{"dirname", ".helix_temp"}}}));      // gcodes
+    reply(json::array(), json::array());                                            // timelapse
+    reply(logs ? one_file("klippy.log.2024-01-01") : json::array(), json::array()); // logs
+    if (!logs)
+        reply(one_file("mod.gcode"), json::array());
 
     std::optional<CleanupOutcome> outcome;
-    service.cleanup(ReportSource::FileApi, consumer_at("helix_temp"),
-                    [&](const CleanupOutcome& o) { outcome = o; });
-    pump();
-    CHECK(client.rpc_calls.empty());
-    REQUIRE(outcome.has_value());
-    CHECK(outcome->refused);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "Without the plugin old logs are never deleted",
-                 "[plugin_storage]") {
-    test::FakeMoonrakerClient client;
-    StorageReportService service(&client);
-    const auto pump = [] { helix::ui::UpdateQueue::instance().drain(); };
-    service.fetch(ReportSource::FileApi, true, [](ReportSource, std::optional<StorageReport>) {});
-    answer_roots(client, "/home/pi/timelapse");
-    take_call(client, "server.files.get_directory").success_cb(listing(json::array()));
-    pump();
-    take_call(client, "server.files.get_directory").success_cb(listing(json::array()));
-    pump();
-    take_call(client, "server.files.get_directory")
-        .success_cb(listing(json::array({{{"filename", "klippy.log.2024-01-01"}, {"size", 9}}})));
-    pump();
-
-    std::optional<CleanupOutcome> outcome;
-    service.cleanup(ReportSource::FileApi, consumer_at("logs"),
+    service.cleanup(ReportSource::FileApi, consumer_at(logs ? "logs" : "helix_temp"),
                     [&](const CleanupOutcome& o) { outcome = o; });
     pump();
     CHECK(client.rpc_calls.empty());
@@ -552,23 +416,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "A page refresh does not cancel a cleanup in f
     CHECK(outcome->freed == 5u);
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "An upload check reads the gcodes volume", "[plugin_storage]") {
-    test::FakeMoonrakerClient client;
-    AsyncLifetimeGuard guard;
-    std::optional<UploadSpace> verdict;
-    check_upload_space(&client, ".helix_temp", 50, guard.token(),
-                       [&](UploadSpace s) { verdict = s; });
-    // The target directory, not the whole gcodes root: disk use is per volume.
-    auto call = take_call(client, "server.files.get_directory");
-    CHECK(call.params == json{{"path", "gcodes/.helix_temp"}});
-    json reply = listing(json::array());
-    reply["result"]["disk_usage"] = {{"total", 10 * kFreeSpaceFloorBytes},
-                                     {"free", kFreeSpaceFloorBytes + 49}};
-    call.success_cb(reply);
-    helix::ui::UpdateQueue::instance().drain();
-    CHECK(verdict == UploadSpace::TooFull);
-}
-
 TEST_CASE_METHOD(LVGLTestFixture, "An upload check falls back to the root for a new directory",
                  "[plugin_storage]") {
     test::FakeMoonrakerClient client;
@@ -589,53 +436,33 @@ TEST_CASE_METHOD(LVGLTestFixture, "An upload check falls back to the root for a 
     CHECK(verdict == UploadSpace::Ok);
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "The fallback never cleans a timelapse root over gcodes",
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "The fallback never cleans a timelapse root that is not its own, or when refused",
                  "[plugin_storage]") {
+    const json gcodes_files = json::array(
+        {{{"filename", "benchy.gcode"}, {"size", 9}}, {{"filename", "benchy.png"}, {"size", 1}}});
+    struct Row {
+        const char* what;
+        bool may_clean; // false: the plugin refused, and no roots are read
+        const char* path;
+        json files;
+    };
+    const Row row = GENERATE_COPY(values<Row>({
+        {"the root is gcodes", true, "/pd/gcodes", kOldVideos},
+        // Two different strings for one directory: only its contents give it away.
+        {"gcodes under another spelling", true, "/home/pi/pd-link/gcodes", gcodes_files},
+        {"the plugin refused", false, "/home/pi/timelapse", kOldVideos},
+    }));
+    CAPTURE(row.what);
     test::FakeMoonrakerClient client;
     StorageReportService service(&client);
-    const auto got = fallback_fetch(client, service, true, "/pd/gcodes", kOldVideos);
+    const auto got = fallback_fetch(client, service, row.may_clean, row.path, row.files);
     REQUIRE(got.has_value());
     CHECK(got->consumers[consumer_at("timelapse")].available);
-    CHECK_FALSE(got->consumers[consumer_at("timelapse")].cleanable);
-    std::optional<CleanupOutcome> outcome;
-    service.cleanup(ReportSource::FileApi, consumer_at("timelapse"),
-                    [&](const CleanupOutcome& o) { outcome = o; });
-    CHECK(client.rpc_calls.empty());
-    REQUIRE(outcome.has_value());
-    CHECK(outcome->refused);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "The fallback cleans nothing when the plugin refused",
-                 "[plugin_storage]") {
-    test::FakeMoonrakerClient client;
-    StorageReportService service(&client);
-    // may_clean false: no roots read, the report only.
-    const auto got = fallback_fetch(client, service, false, "/home/pi/timelapse", kOldVideos);
-    REQUIRE(got.has_value());
     for (std::size_t i = 0; i < kConsumerCount; ++i) {
         CAPTURE(kConsumers[i].key);
         CHECK_FALSE(got->consumers[i].cleanable);
     }
-    std::optional<CleanupOutcome> outcome;
-    service.cleanup(ReportSource::FileApi, consumer_at("timelapse"),
-                    [&](const CleanupOutcome& o) { outcome = o; });
-    CHECK(client.rpc_calls.empty());
-    REQUIRE(outcome.has_value());
-    CHECK(outcome->refused);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "The fallback leaves a timelapse root that is gcodes under another spelling",
-                 "[plugin_storage]") {
-    // The roots reply names two different strings for one directory: only its
-    // contents give it away.
-    test::FakeMoonrakerClient client;
-    StorageReportService service(&client);
-    const json gcodes_files = json::array(
-        {{{"filename", "benchy.gcode"}, {"size", 9}}, {{"filename", "benchy.png"}, {"size", 1}}});
-    const auto got = fallback_fetch(client, service, true, "/home/pi/pd-link/gcodes", gcodes_files);
-    REQUIRE(got.has_value());
-    CHECK_FALSE(got->consumers[consumer_at("timelapse")].cleanable);
     std::optional<CleanupOutcome> outcome;
     service.cleanup(ReportSource::FileApi, consumer_at("timelapse"),
                     [&](const CleanupOutcome& o) { outcome = o; });

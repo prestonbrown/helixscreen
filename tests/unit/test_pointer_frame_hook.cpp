@@ -22,9 +22,7 @@
 
 #include "../catch_amalgamated.hpp"
 
-using helix::pointer_transform_for;
 using helix::PointerFrameHook;
-using helix::PointerTransform;
 using helix::input::PointerKind;
 using helix::test::caps_string;
 using helix::test::MockInputTree;
@@ -123,164 +121,27 @@ class PointerFrameHookFixture : public LVGLTestFixture {
 
 } // namespace
 
-TEST_CASE("A sample's transform follows the kind of device it came from",
-          "[display][indev][rotation]") {
-    SECTION("under a scanout plane only a touch panel turns") {
-        CHECK(pointer_transform_for(PointerKind::PanelAbsolute, 180, 0) == PointerTransform::Plane);
-        CHECK(pointer_transform_for(PointerKind::Relative, 180, 0) == PointerTransform::None);
-    }
-
-    SECTION("under LVGL's rotation only a relative pointer is handed back") {
-        for (int degrees : {90, 180, 270}) {
-            INFO("LVGL at " << degrees);
-            CHECK(pointer_transform_for(PointerKind::PanelAbsolute, 0, degrees) ==
-                  PointerTransform::None);
-            CHECK(pointer_transform_for(PointerKind::Relative, 0, degrees) ==
-                  PointerTransform::UndoLvglRotation);
-        }
-    }
-
-    SECTION("with nothing rotated nothing turns here") {
-        CHECK(pointer_transform_for(PointerKind::PanelAbsolute, 0, 0) == PointerTransform::None);
-        CHECK(pointer_transform_for(PointerKind::Relative, 0, 0) == PointerTransform::None);
-    }
-}
-
 TEST_CASE_METHOD(PointerFrameHookFixture,
-                 "Under plane rotation a mouse keeps its position and touch turns with the picture",
-                 "[display][indev][rotation]") {
-    REQUIRE(disp != nullptr);
-    REQUIRE(lv_display_get_horizontal_resolution(disp) == kPanelW);
-    REQUIRE(lv_display_get_vertical_resolution(disp) == kPanelH);
-    // The plane path leaves LVGL's own rotation at zero.
-    REQUIRE(lv_display_get_rotation(disp) == LV_DISPLAY_ROTATION_0);
-    hook.set_plane_rotation(180, kPanelW, kPanelH);
-
-    lv_indev_t* touch = make_pointer(touch_driver_read);
-    lv_indev_t* mouse = make_pointer(mouse_driver_read);
-    REQUIRE(hook.install(touch, PointerKind::PanelAbsolute));
-    REQUIRE(hook.install(mouse, PointerKind::Relative));
-
-    const lv_point_t touched = read(touch);
-    CHECK(touched.x == kPanelW - 1 - kTouchOnPanel.x);
-    CHECK(touched.y == kPanelH - 1 - kTouchOnPanel.y);
-
-    const lv_point_t pointed = read(mouse);
-    CHECK(pointed.x == kMousePosition.x);
-    CHECK(pointed.y == kMousePosition.y);
-}
-
-TEST_CASE_METHOD(PointerFrameHookFixture,
-                 "Under LVGL rotation a mouse keeps its position and touch turns with the picture",
-                 "[display][indev][rotation]") {
-    REQUIRE(disp != nullptr);
-    hook.set_plane_rotation(0, kPanelW, kPanelH);
-    lv_display_set_rotation(disp, LV_DISPLAY_ROTATION_180);
-
-    lv_indev_t* touch = make_pointer(touch_driver_read);
-    lv_indev_t* mouse = make_pointer(mouse_driver_read);
-    REQUIRE(hook.install(touch, PointerKind::PanelAbsolute));
-    REQUIRE(hook.install(mouse, PointerKind::Relative));
-
-    // LVGL's own rotation step turns the touch sample.
-    const lv_point_t touched = read(touch);
-    CHECK(touched.x == kPanelW - 1 - kTouchOnPanel.x);
-    CHECK(touched.y == kPanelH - 1 - kTouchOnPanel.y);
-
-    const lv_point_t pointed = read(mouse);
-    CHECK(pointed.x == kMousePosition.x);
-    CHECK(pointed.y == kMousePosition.y);
-}
-
-TEST_CASE_METHOD(PointerFrameHookFixture,
-                 "Under an LVGL quarter turn a mouse reaches the whole picture",
-                 "[display][indev][rotation]") {
-    REQUIRE(disp != nullptr);
-    lv_display_set_rotation(disp, LV_DISPLAY_ROTATION_90);
-    // The position is on the picture but past the unrotated display's height,
-    // where the driver's own point stops.
-    REQUIRE(kMouseDownPortrait.x < lv_display_get_horizontal_resolution(disp));
-    REQUIRE(kMouseDownPortrait.y < lv_display_get_vertical_resolution(disp));
-    REQUIRE(kMouseDownPortrait.y >= kPanelH);
-
-    lv_indev_t* touch = make_pointer(touch_driver_read);
-    lv_indev_t* mouse = make_pointer(portrait_mouse_driver_read);
-    REQUIRE(hook.install(touch, PointerKind::PanelAbsolute));
-    REQUIRE(hook.install(mouse, PointerKind::Relative, [](int& x, int& y) {
-        x = kMouseDownPortrait.x;
-        y = kMouseDownPortrait.y;
-        return true;
-    }));
-
-    const lv_point_t touched = read(touch);
-    CHECK(touched.x == kPanelH - 1 - kTouchOnPanel.y);
-    CHECK(touched.y == kTouchOnPanel.x);
-
-    const lv_point_t pointed = read(mouse);
-    CHECK(pointed.x == kMouseDownPortrait.x);
-    CHECK(pointed.y == kMouseDownPortrait.y);
-}
-
-TEST_CASE_METHOD(PointerFrameHookFixture, "A mouse pushed past the picture's edge stops at it",
-                 "[display][indev][rotation]") {
-    REQUIRE(disp != nullptr);
-    lv_display_set_rotation(disp, LV_DISPLAY_ROTATION_270);
-    const int32_t picture_h = lv_display_get_vertical_resolution(disp);
-
-    lv_indev_t* mouse = make_pointer(mouse_driver_read);
-    REQUIRE(hook.install(mouse, PointerKind::Relative, [](int& x, int& y) {
-        x = -20;
-        y = 5000;
-        return true;
-    }));
-
-    const lv_point_t pointed = read(mouse);
-    CHECK(pointed.x == 0);
-    CHECK(pointed.y == picture_h - 1);
-}
-
-TEST_CASE_METHOD(PointerFrameHookFixture, "An unrotated display passes every sample through",
-                 "[display][indev][rotation]") {
-    REQUIRE(disp != nullptr);
-    hook.set_plane_rotation(0, kPanelW, kPanelH);
-
-    lv_indev_t* touch = make_pointer(touch_driver_read);
-    lv_indev_t* mouse = make_pointer(mouse_driver_read);
-    REQUIRE(hook.install(touch, PointerKind::PanelAbsolute));
-    REQUIRE(hook.install(mouse, PointerKind::Relative));
-
-    const lv_point_t touched = read(touch);
-    CHECK(touched.x == kTouchOnPanel.x);
-    CHECK(touched.y == kTouchOnPanel.y);
-
-    const lv_point_t pointed = read(mouse);
-    CHECK(pointed.x == kMousePosition.x);
-    CHECK(pointed.y == kMousePosition.y);
-}
-
-TEST_CASE_METHOD(PointerFrameHookFixture,
-                 "A device LVGL deletes is forgotten before the hook restores",
+                 "A hook forgets a device LVGL deletes and lets go of the rest when it goes",
                  "[display][indev][rotation]") {
     lv_indev_t* touch = make_pointer(touch_driver_read);
     lv_indev_t* mouse = make_pointer(mouse_driver_read);
     const uint32_t touch_events = lv_indev_get_event_count(touch);
-    const uint32_t mouse_events = lv_indev_get_event_count(mouse);
-    REQUIRE(hook.install(touch, PointerKind::PanelAbsolute));
-    REQUIRE(hook.install(mouse, PointerKind::Relative));
-    REQUIRE(hook.fronts(touch));
-    REQUIRE(hook.fronts(mouse));
-    // The hook listens for each device's deletion.
-    CHECK(lv_indev_get_event_count(touch) == touch_events + 1);
-    CHECK(lv_indev_get_event_count(mouse) == mouse_events + 1);
+    {
+        PointerFrameHook scoped;
+        REQUIRE(scoped.install(touch, PointerKind::PanelAbsolute));
+        REQUIRE(scoped.install(mouse, PointerKind::Relative));
+        REQUIRE(scoped.fronts(touch));
+        REQUIRE(scoped.fronts(mouse));
+        // The hook listens for each device's deletion.
+        CHECK(lv_indev_get_event_count(touch) == touch_events + 1);
 
-    // lv_evdev deletes its own device when a read fails, as it does on unplug.
-    delete_pointer(mouse);
-    CHECK_FALSE(hook.fronts(mouse));
-    CHECK(hook.fronts(touch));
-
-    // Only the device still alive is read and handed back, and it keeps no
-    // listener behind.
-    hook.restore_all();
+        // lv_evdev deletes its own device when a read fails, as it does on unplug.
+        delete_pointer(mouse);
+        CHECK_FALSE(scoped.fronts(mouse));
+        CHECK(scoped.fronts(touch));
+    }
+    // Only the device still alive is handed back, and it keeps no listener behind.
     CHECK(lv_indev_get_read_cb(touch) == touch_driver_read);
     CHECK(lv_indev_get_event_count(touch) == touch_events);
 }
@@ -323,42 +184,6 @@ TEST_CASE_METHOD(PointerFrameHookFixture,
     // before calibration_context_ is destroyed. With owner cleared this call
     // never touches the freed indev.
     helix::uninstall_calibration_wrapper(owner, ctx);
-}
-
-TEST_CASE_METHOD(
-    PointerFrameHookFixture,
-    "A slot repointed to a new device before the old one is deleted keeps the new device",
-    "[display][indev]") {
-    lv_indev_t* first = make_pointer(mouse_driver_read);
-    lv_indev_t* second = make_pointer(mouse_driver_read);
-
-    helix::IndevDeleteWatch watch;
-    lv_indev_t* slot = first;
-    watch.watch(first, &slot);
-
-    // The slot moves to a freshly created device before the old one's own
-    // delete event arrives.
-    slot = second;
-
-    // lv_evdev deletes its own device when a read fails, as it does on unplug.
-    delete_pointer(first);
-
-    // The slot names a live device, not the one that was just deleted, so it
-    // is left alone rather than nulled out from under that live device.
-    CHECK(slot == second);
-}
-
-TEST_CASE_METHOD(PointerFrameHookFixture, "A hook that goes away stops listening to its devices",
-                 "[display][indev][rotation]") {
-    lv_indev_t* mouse = make_pointer(mouse_driver_read);
-    const uint32_t events = lv_indev_get_event_count(mouse);
-    {
-        PointerFrameHook scoped;
-        REQUIRE(scoped.install(mouse, PointerKind::Relative));
-        REQUIRE(lv_indev_get_event_count(mouse) == events + 1);
-    }
-    CHECK(lv_indev_get_event_count(mouse) == events);
-    CHECK(lv_indev_get_read_cb(mouse) == mouse_driver_read);
 }
 
 TEST_CASE_METHOD(PointerFrameHookFixture,

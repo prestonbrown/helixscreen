@@ -1,18 +1,6 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # Uninstall has to find a K2 wherever the migration left it.
-#
-# The K2 payload moved to /mnt/UDISK/helixscreen and its state to the -state
-# sibling, and devices exist at both the old and the new layout. A root missing
-# from the shipped sweep lists is a tree left on the device forever, and an
-# uninstall reports success either way.
-#
-# These build the sandbox from HELIX_INSTALL_DIRS and HELIX_STATE_DIRS as the
-# bundled script actually defines them, rather than from a copy, so a root
-# dropped from either list fails here instead of quietly narrowing the sweep.
-
-WORKTREE_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 
 setup() {
     load helpers
@@ -59,39 +47,31 @@ sweep_state() {
     return 0
 }
 
-# The lists themselves
-
-@test "the shipped sweep names the K2 payload root, at both layouts" {
-    [[ " $SHIPPED_INSTALL_DIRS " == *" /mnt/UDISK/helixscreen "* ]] || \
-        fail "the migrated K2 root is not swept: $SHIPPED_INSTALL_DIRS"
-    [[ " $SHIPPED_INSTALL_DIRS " == *" /opt/helixscreen "* ]] || \
-        fail "a K2 that has not migrated yet is not swept: $SHIPPED_INSTALL_DIRS"
+@test "the shipped sweeps name the K2 payload and state roots, before and after migration" {
+    local list root
+    while read -r list root; do
+        [[ " ${!list} " == *" $root "* ]] || { echo "row: $list $root: not swept"; return 1; }
+    done <<'ROWS'
+SHIPPED_INSTALL_DIRS /mnt/UDISK/helixscreen
+SHIPPED_INSTALL_DIRS /opt/helixscreen
+SHIPPED_STATE_DIRS /mnt/UDISK/helixscreen-state
+SHIPPED_STATE_DIRS /mnt/UDISK/helixscreen
+ROWS
 }
 
-@test "the shipped sweep names the K2 state root, at both layouts" {
-    [[ " $SHIPPED_STATE_DIRS " == *" /mnt/UDISK/helixscreen-state "* ]] || \
-        fail "the migrated K2 state root is not swept: $SHIPPED_STATE_DIRS"
-    [[ " $SHIPPED_STATE_DIRS " == *" /mnt/UDISK/helixscreen "* ]] || \
-        fail "pre-migration K2 state is not swept: $SHIPPED_STATE_DIRS"
-}
-
-# What is actually left on disk
-
-@test "uninstalling a migrated K2 removes the payload and its state" {
+@test "uninstalling a migrated K2 removes its payload and state root, and nothing else on the mount" {
     sandbox_lists
     seed_payload /mnt/UDISK/helixscreen
     seed_state /mnt/UDISK/helixscreen-state
-    INSTALL_DIR="$BATS_TEST_TMPDIR/mnt/UDISK/helixscreen"
-
+    local udisk="$BATS_TEST_TMPDIR/mnt/UDISK"
+    mkdir -p "$udisk/printer_data/gcodes"
+    printf 'G28\n' > "$udisk/printer_data/gcodes/benchy.gcode"
+    INSTALL_DIR="$udisk/helixscreen"
     remove_installation
     sweep_state
-
-    [ ! -d "$BATS_TEST_TMPDIR/mnt/UDISK/helixscreen" ] || \
-        fail "the payload survived the uninstall"
-    [ ! -d "$BATS_TEST_TMPDIR/mnt/UDISK/helixscreen-state/cache" ] || \
-        fail "the thumbnail cache survived the uninstall"
-    [ ! -d "$BATS_TEST_TMPDIR/mnt/UDISK/helixscreen-state/logs" ] || \
-        fail "the logs survived the uninstall"
+    [ ! -d "$udisk/helixscreen" ] || fail "the payload survived the uninstall"
+    [ ! -d "$udisk/helixscreen-state" ] || fail "our state survived the uninstall"
+    [ -f "$udisk/printer_data/gcodes/benchy.gcode" ] || fail "the uninstall removed the user's gcode"
 }
 
 @test "uninstalling a K2 that never migrated removes the old layout too" {
@@ -126,39 +106,6 @@ sweep_state() {
         fail "the migrated tree survived the uninstall"
 }
 
-@test "the sweep is scoped to helixscreen, not the mount it sits on" {
-    # /mnt/UDISK carries printer_data and the user's gcode. An uninstall that
-    # walked up one level would take the lot.
-    sandbox_lists
-    seed_payload /mnt/UDISK/helixscreen
-    seed_state /mnt/UDISK/helixscreen-state
-    mkdir -p "$BATS_TEST_TMPDIR/mnt/UDISK/printer_data/gcodes"
-    printf 'G28\n' > "$BATS_TEST_TMPDIR/mnt/UDISK/printer_data/gcodes/benchy.gcode"
-    INSTALL_DIR="$BATS_TEST_TMPDIR/mnt/UDISK/helixscreen"
-
-    remove_installation
-    sweep_state
-
-    [ -f "$BATS_TEST_TMPDIR/mnt/UDISK/printer_data/gcodes/benchy.gcode" ] || \
-        fail "the uninstall removed the user's gcode"
-    [ -d "$BATS_TEST_TMPDIR/mnt/UDISK" ] || fail "the uninstall removed the mount root"
-}
-
-# The directory that held the state
-
-@test "the emptied state root goes too, not just its contents" {
-    sandbox_lists
-    seed_payload /mnt/UDISK/helixscreen
-    seed_state /mnt/UDISK/helixscreen-state
-    INSTALL_DIR="$BATS_TEST_TMPDIR/mnt/UDISK/helixscreen"
-
-    remove_installation
-    sweep_state
-
-    [ ! -d "$BATS_TEST_TMPDIR/mnt/UDISK/helixscreen-state" ] || \
-        fail "an empty directory of ours was left on the device"
-}
-
 @test "a state root the operator put something in survives" {
     # rmdir is what makes this safe: anything still in the directory means it is
     # not ours alone to remove.
@@ -173,25 +120,12 @@ sweep_state() {
         fail "removed a directory that still had the operator's files in it"
 }
 
-@test "the prune is scoped by name, not applied to whatever is listed" {
-    HELIX_STATE_DIRS="$BATS_TEST_TMPDIR/mnt/UDISK"
-    mkdir -p "$BATS_TEST_TMPDIR/mnt/UDISK"
-
+@test "only a listed -state directory is pruned, never a mount or a bare helixscreen one" {
+    local d="$BATS_TEST_TMPDIR"
+    HELIX_STATE_DIRS="$d/mnt/UDISK $d/data/helixscreen $d/x/helixscreen-state"
+    mkdir -p $HELIX_STATE_DIRS
     helix_state_prune_empty_roots
-
-    [ -d "$BATS_TEST_TMPDIR/mnt/UDISK" ] || fail "pruned a path that is not ours"
-}
-
-@test "only a -state directory is pruned, never a bare helixscreen one" {
-    # "-state" is a name this installer coins. A bare ".../helixscreen" is not,
-    # and an operator may have meant that directory themselves.
-    HELIX_STATE_DIRS="$BATS_TEST_TMPDIR/data/helixscreen $BATS_TEST_TMPDIR/x/helixscreen-state"
-    mkdir -p "$BATS_TEST_TMPDIR/data/helixscreen" "$BATS_TEST_TMPDIR/x/helixscreen-state"
-
-    helix_state_prune_empty_roots
-
-    [ -d "$BATS_TEST_TMPDIR/data/helixscreen" ] || \
-        fail "pruned a bare helixscreen directory that may not be ours"
-    [ ! -d "$BATS_TEST_TMPDIR/x/helixscreen-state" ] || \
-        fail "left our own -state directory behind"
+    [ -d "$d/mnt/UDISK" ] || fail "pruned a path that is not ours"
+    [ -d "$d/data/helixscreen" ] || fail "pruned a bare helixscreen directory that may not be ours"
+    [ ! -d "$d/x/helixscreen-state" ] || fail "left our own -state directory behind"
 }

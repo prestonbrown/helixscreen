@@ -1,18 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//
-// TEST_MIRROR_OK: exercises the shipped ESP32 header unmodified --
-//                 firmware/helixscreen-esp32/components/helixapp/boot_splash_compose.h.
-//                 That is production firmware code; this gate only scans include/ and src/,
-//                 so a firmware/ include reads to it as no include at all.
 
-/**
- * @file test_esp32_boot_splash.cpp
- * @brief The K-Touch boot splash: the committed PNG decodes through the firmware's PNG
- *        decoder to the pixels a reference decoder reads, and lands centered on the
- *        background.
- */
-
+#include "firmware/helixscreen-esp32/components/helixapp/boot_present_gate.h"
 #include "firmware/helixscreen-esp32/components/helixapp/boot_splash_compose.h"
+#include "firmware/helixscreen-esp32/components/helixapp/boot_splash_rle.h"
 #include "stb_image.h"
 #include "thumbnail_png_stream.h"
 #include "tinfl_inflate.h"
@@ -23,6 +13,10 @@
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
+
+// TEST_MIRROR_OK: exercises the shipped ESP32 headers under firmware/helixscreen-esp32/
+//                 unmodified. That is production firmware code; this gate only scans
+//                 include/ and src/, so a firmware/ include reads to it as none.
 
 namespace {
 
@@ -97,24 +91,78 @@ TEST_CASE("the logo sits centered on the background", "[esp32][boot_splash]") {
     }
 }
 
-TEST_CASE("a logo larger than the frame shows its middle", "[esp32][boot_splash]") {
-    const uint32_t fw = 4, fh = 3, iw = 8, ih = 7;
-    std::vector<uint16_t> frame(fw * fh, 0xFFFF);
-    const std::vector<uint16_t> img = coordinate_image(iw, ih);
-    boot_splash_compose(frame.data(), fw, fh, kBg, img.data(), iw, ih);
+// The K-Touch's first UI frame waits for WiFi's start to return, and never longer than its cap.
 
-    for (uint32_t y = 0; y < fh; y++) {
-        for (uint32_t x = 0; x < fw; x++) {
-            INFO("x=" << x << " y=" << y);
-            REQUIRE(frame[y * fw + x] == expected_pixel(x + 2, y + 2));
-        }
+namespace {
+constexpr int64_t kReady = 7'700'000; // the first frame finished rendering 7.7 s after app start
+constexpr int64_t kCap = BOOT_FIRST_PRESENT_MAX_HOLD_US;
+} // namespace
+
+TEST_CASE("the first frame waits for WiFi's start to return, up to the cap",
+          "[esp32][boot_present_gate]") {
+    struct Row {
+        bool wifi_returned;
+        int64_t after_ready_us;
+        bool shows;
+    };
+    const Row rows[] = {
+        {false, 0, false},        {false, kCap - 1, false}, {false, kCap, true},
+        {false, 10 * kCap, true}, {true, 0, true},          {true, 150'000, true},
+    };
+    for (const Row& row : rows) {
+        CAPTURE(row.wifi_returned, row.after_ready_us);
+        CHECK(boot_first_present_may_start(row.wifi_returned, kReady, kReady + row.after_ready_us,
+                                           kCap) == row.shows);
     }
 }
 
-TEST_CASE("a splash that did not decode leaves the plain background", "[esp32][boot_splash]") {
-    std::vector<uint16_t> frame(30, 0xFFFF);
-    boot_splash_compose(frame.data(), 6, 5, kBg, nullptr, 0, 0);
-    for (uint16_t px : frame) {
-        REQUIRE(px == kBg);
+namespace {
+
+// Encodes the frame and draws every row back; returns the frame as drawn.
+std::vector<uint16_t> round_trip(const std::vector<uint16_t>& frame, uint32_t w, uint32_t h,
+                                 size_t* encoded_bytes = nullptr) {
+    const size_t bytes = boot_splash_rle_size(frame.data(), w, h);
+    REQUIRE(bytes > 0);
+    std::vector<uint64_t> block((bytes + 7) / 8);
+    const boot_splash_rle_t* rle = boot_splash_rle_encode(frame.data(), w, h, block.data(), bytes);
+    REQUIRE(rle != nullptr);
+    std::vector<uint16_t> drawn(frame.size(), 0xDEAD);
+    for (uint32_t y = 0; y < h; y++) {
+        boot_splash_rle_row(rle, y, drawn.data() + static_cast<size_t>(y) * w);
     }
+    if (encoded_bytes)
+        *encoded_bytes = bytes;
+    return drawn;
+}
+
+size_t mismatches(const std::vector<uint16_t>& a, const std::vector<uint16_t>& b) {
+    size_t n = 0;
+    for (size_t i = 0; i < a.size(); i++)
+        n += a[i] != b[i];
+    return n;
+}
+
+} // namespace
+
+TEST_CASE("the committed splash draws back exactly and fits its internal-RAM budget",
+          "[esp32][boot_splash_rle]") {
+    std::ifstream f(kSplashPath, std::ios::binary);
+    REQUIRE(f.good());
+    const std::vector<uint8_t> png((std::istreambuf_iterator<char>(f)),
+                                   std::istreambuf_iterator<char>());
+    const helix::DecodedThumbnail got =
+        helix::decode_png_thumbnail<helix::TinflInflate<true>>(png.data(), png.size(), 800, 480);
+    REQUIRE(got.failure == helix::ThumbnailDecodeFailure::None);
+    const auto* color = reinterpret_cast<const uint16_t*>(got.pixels);
+
+    // The panel's frame, as boot_splash_draw lays it.
+    std::vector<uint16_t> frame(800 * 480);
+    boot_splash_compose(frame.data(), 800, 480, color[0], color, static_cast<uint32_t>(got.dims.w),
+                        static_cast<uint32_t>(got.dims.h));
+    helix::TinflInflate<true>::free(got.pixels);
+
+    size_t bytes = 0;
+    const std::vector<uint16_t> drawn = round_trip(frame, 800, 480, &bytes);
+    CHECK(mismatches(frame, drawn) == 0);
+    CHECK(bytes <= BOOT_SPLASH_RLE_MAX_BYTES);
 }

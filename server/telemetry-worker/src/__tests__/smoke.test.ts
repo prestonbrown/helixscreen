@@ -16,33 +16,27 @@ import {
 } from "../../scripts/smoke";
 
 describe("formatSmokeTable", () => {
-  const rows = [
-    { label: "health 7d", path: "/v1/dashboard/health?range=7d", expected: 200, status: 200 },
-    { label: "device/xyz is 400", path: "/v1/dashboard/device/xyz", expected: 400, status: 200 },
-  ];
-
-  it("marks each row PASS or FAIL against its expected status", () => {
-    expect(passed(rows[0])).toBe(true);
-    expect(passed(rows[1])).toBe(false);
-    const lines = formatSmokeTable(rows).split("\n");
-    expect(lines[0]).toMatch(/^PASS +200 +health 7d/);
-    expect(lines[1]).toMatch(/^FAIL +200 +device\/xyz is 400/);
-  });
-
-  it("counts failures in the summary and omits the FAILED note when all pass", () => {
-    expect(formatSmokeTable(rows)).toContain("1/2 passed, 1 FAILED");
+  it("marks each row against its expected status, retried ones included", () => {
+    // [status, expected, retried, the row's line, passes]
+    const table: [number | string, number, boolean, RegExp, boolean][] = [
+      [200, 200, false, /^PASS +200 +health 7d/, true],
+      [200, 400, false, /^FAIL +200 +health 7d/, false],
+      ["fetch failed", 200, false, /^FAIL +fetch failed/, false],
+      [200, 200, true, /^PASS \(retry\) +200 +health 7d/, true],
+      [502, 200, true, /^FAIL +502/, false],
+    ];
+    const rows = table.map(([status, expected, retried]) => ({ label: "health 7d", path: "/p", expected, status, retried }));
+    table.forEach(([status, , , line, ok], i) => {
+      expect(passed(rows[i]), `row ${i}: ${status}`).toBe(ok);
+      expect(formatSmokeTable([rows[i]]).split("\n")[0], `row ${i}: ${status}`).toMatch(line);
+    });
+    expect(formatSmokeTable(rows.slice(0, 2))).toContain("1/2 passed, 1 FAILED");
     expect(formatSmokeTable([rows[0]])).toMatch(/1\/1 passed$/);
-  });
-
-  it("shows a transport error string as a failure", () => {
-    const r = { label: "x", path: "/p", expected: 200, status: "fetch failed" };
-    expect(passed(r)).toBe(false);
-    expect(formatSmokeTable([r])).toContain("fetch failed");
   });
 });
 
 describe("pickMatrix / filterSets", () => {
-  it("takes the newest version by semver and the model with the most devices", () => {
+  it("picks the newest two versions and the busiest model, and leaves out what it has no value for", () => {
     const m = pickMatrix({
       versions: [{ name: "1.0.4" }, { name: "1.0.10" }, { name: "0.99.118" }],
       printer_models: [
@@ -51,21 +45,12 @@ describe("pickMatrix / filterSets", () => {
       ],
     });
     expect(m).toEqual({ newestVersion: "1.0.10", newestTwo: ["1.0.10", "1.0.4"], topModel: "Voron 2.4" });
-  });
-
-  it("names the two newest versions in the releases request, or skips it with none", () => {
-    expect(releasesVersionsPath(pickMatrix({ versions: [{ name: "1.0.4" }, { name: "1.0.10" }, { name: "0.99.118" }] }))).toBe(
-      "/v1/dashboard/releases?range=30d&versions=1.0.10,1.0.4",
-    );
+    expect(releasesVersionsPath(m)).toBe("/v1/dashboard/releases?range=30d&versions=1.0.10,1.0.4");
     expect(releasesVersionsPath(pickMatrix({ versions: [{ name: "1.1.0-beta.8" }] }))).toBe(
       "/v1/dashboard/releases?range=30d&versions=1.1.0-beta.8",
     );
     expect(releasesVersionsPath(pickMatrix({}))).toBeNull();
-  });
-
-  it("encodes the values and drops filters it has no value for", () => {
-    const sets = filterSets({ newestVersion: "1.1.0-beta.8", topModel: "Voron 2.4" });
-    expect(sets.map((s) => s.qs)).toEqual([
+    expect(filterSets({ newestVersion: "1.1.0-beta.8", topModel: "Voron 2.4" }).map((s) => s.qs)).toEqual([
       "",
       "platform=pi",
       "version=1.1.0-beta.8",
@@ -90,47 +75,29 @@ describe("smoke endpoint coverage", () => {
 });
 
 describe("parseSmokeArgs", () => {
-  it("defaults to the production worker and the default delay", () => {
-    expect(parseSmokeArgs([])).toEqual({ base: "https://telemetry.helixscreen.org", delayMs: DEFAULT_DELAY_MS });
-    expect(DEFAULT_DELAY_MS).toBe(300);
+  it("takes a base URL and --delay-ms in either order, and rejects anything else", () => {
+    const table: [string[], string, number][] = [
+      [[], "https://telemetry.helixscreen.org", DEFAULT_DELAY_MS],
+      [["http://localhost:8787/", "--delay-ms", "50"], "http://localhost:8787", 50],
+      [["--delay-ms", "0", "http://x"], "http://x", 0],
+    ];
+    for (const [argv, base, delayMs] of table) expect(parseSmokeArgs(argv), argv.join(" ")).toEqual({ base, delayMs });
+    for (const argv of [["--delay-ms"], ["--delay-ms", "-1"], ["--delay-ms", "fast"], ["--delay-ms", "1.5"], ["--bogus"]])
+      expect(() => parseSmokeArgs(argv), argv.join(" ")).toThrow();
   });
-
-  it("takes a base URL, trailing slash dropped, and --delay-ms in either order", () => {
-    expect(parseSmokeArgs(["http://localhost:8787/", "--delay-ms", "50"])).toEqual({ base: "http://localhost:8787", delayMs: 50 });
-    expect(parseSmokeArgs(["--delay-ms", "0", "http://x"])).toEqual({ base: "http://x", delayMs: 0 });
-  });
-
-  it.each([[["--delay-ms"]], [["--delay-ms", "-1"]], [["--delay-ms", "fast"]], [["--delay-ms", "1.5"]], [["--bogus"]]])(
-    "rejects %j",
-    (argv) => {
-      expect(() => parseSmokeArgs(argv)).toThrow();
-    },
-  );
 });
 
 describe("shouldRetry", () => {
-  it("retries a 5xx the request did not expect", () => {
-    expect(shouldRetry(502, 200)).toBe(true);
-    expect(shouldRetry(500, 200)).toBe(true);
-    expect(shouldRetry(599, 404)).toBe(true);
-  });
-
-  it("does not retry a pass, a 4xx or a transport error", () => {
-    expect(shouldRetry(200, 200)).toBe(false);
-    expect(shouldRetry(404, 200)).toBe(false);
-    expect(shouldRetry(600, 200)).toBe(false);
-    expect(shouldRetry("fetch failed", 200)).toBe(false);
-  });
-});
-
-describe("formatSmokeTable retries", () => {
-  it("reports a pass on the retry as PASS (retry)", () => {
-    const r = { label: "health 7d", path: "/p", expected: 200, status: 200, retried: true };
-    expect(formatSmokeTable([r]).split("\n")[0]).toMatch(/^PASS \(retry\) +200 +health 7d/);
-  });
-
-  it("reports a failed retry as FAIL", () => {
-    const r = { label: "health 7d", path: "/p", expected: 200, status: 502, retried: true };
-    expect(formatSmokeTable([r]).split("\n")[0]).toMatch(/^FAIL +502/);
+  it("retries only a 5xx the request did not expect", () => {
+    const table: [number | string, number, boolean][] = [
+      [502, 200, true],
+      [500, 200, true],
+      [599, 404, true],
+      [200, 200, false],
+      [404, 200, false],
+      [600, 200, false],
+      ["fetch failed", 200, false],
+    ];
+    for (const [status, expected, retry] of table) expect(shouldRetry(status, expected), `${status}`).toBe(retry);
   });
 });

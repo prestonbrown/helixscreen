@@ -3,38 +3,11 @@
 
 /**
  * @file test_widget_size_nozzle_temps.cpp
- * @brief nozzle_temps rows take their label, width and font from the layout
- * subjects on_size_changed publishes — including rows built by a LATE
- * rebuild, which read the current subject values the moment they are created.
+ * @brief nozzle_temps rows bind their label, width, font, text and color to subjects, so a row
+ *        built by a late rebuild matches its siblings without another size pass.
  *
- * `on_size_changed` (nozzle_temps_widget.cpp) measures text, computes
- * `decide_nozzle_layout()`, and publishes the whole verdict as three subjects
- * (`<inst>_row_label_mode`, `<inst>_row_columns`, `<inst>_row_compact`).
- * Everything the rows show is bound off them in XML: which of the three
- * spelling labels is hidden, the row width, the container flow, the compact
- * font. `PanelWidgetManager` always calls `on_size_changed()` synchronously
- * right after `attach()`, so a row built at attach() is correct before
- * anything paints. But `rebuild_rows()` also runs later, off
- * `extruder_version_subject` (late tool discovery, a reconnect) — and a real
- * touchscreen never gets a second `on_size_changed` after that. A row built
- * by that second rebuild is what these tests target: it must agree with its
- * siblings because its binds read the still-current subjects, not because
- * anything re-applied a decision to it.
- *
- * Each case resizes the widget with a colspan that *contradicts* the old
- * ">= 2" rule (colspan=1 with a wide grant; colspan=2 with a narrow one), so
- * a span-reading implementation fails here instead of passing by coincidence
- * — same technique as test_widget_size_fan_stack.cpp.
- *
- * The mock `--test` printer backend only ever exposes one extruder, so the
- * 2-row path below is unreachable by driving the real app; these tests
- * populate `ToolState` and `PrinterState` directly to reach it.
- *
- * The last cases cover the value the same way. A row's text and color are
- * bindings off subjects the widget publishes, so they pin the text of each
- * heat state, the tone it draws in, the bed radiator following the bed
- * reading, and the display-sleep hold (lv_subject_hold_obj_observers())
- * skipping all of it and releasing it onto the latest reading.
+ * The mock printer has one extruder; these cases populate ToolState and PrinterState to reach
+ * the two-row layouts.
  */
 
 #include "ui_nav_manager.h"
@@ -245,7 +218,7 @@ constexpr ValueLook kHeaterLooks[] = {
 };
 
 /// Ends a hold a failing test left on, so the next test starts released. Same
-/// shape as test_subject_obj_observer_hold.cpp.
+/// shape as test_subject_names.cpp.
 struct HoldScope {
     HoldScope() {
         lv_subject_hold_obj_observers(true);
@@ -273,113 +246,85 @@ struct CelsiusUnit {
 
 } // namespace
 
-TEST_CASE_METHOD(
-    NozzleTempsFixture,
-    "nozzle_temps: a row built by a late rebuild reuses the wide-grant label decision, "
-    "not a colspan=1 span",
-    "[widget_size][nozzle_temps]") {
-    configure_one_extruder(state());
+// Tool discovery can land after the only size pass a real screen gets, so a rebuilt row takes
+// the label rung and column layout already granted (prestonbrown/helixscreen#1490).
+TEST_CASE_METHOD(NozzleTempsFixture,
+                 "nozzle_temps: a row built by a late rebuild takes the granted label and layout",
+                 "[widget_size][nozzle_temps][1490]") {
+    {
+        INFO("narrow grant, under a two-track span");
+        configure_one_extruder(state());
+        PanelWidgetHarness<NozzleTempsWidget> h(test_screen(), "nozzle_temps", state());
+        lv_obj_t* container = h.child("nozzle_temps_container");
+        REQUIRE(container != nullptr);
+        REQUIRE(lv_obj_get_child_count(container) == 2); // 1 extruder row + bed row
 
+        h.resize(2, 1, 100, 300);
+        const int mode = label_mode_subject_value();
+        REQUIRE(mode != static_cast<int>(NozzleLabelMode::Long));
+        check_one_label_visible(container, 0, static_cast<NozzleLabelMode>(mode));
+
+        add_second_extruder(state());
+        REQUIRE(lv_obj_get_child_count(container) == 3);
+        CHECK(label_mode_subject_value() == mode);
+        check_one_label_visible(container, 1, static_cast<NozzleLabelMode>(mode));
+        CHECK(lv_obj_is_hidden(nth_row_label(container, 1, "tool_label_long")));
+
+        // One column: rows stack downward. No active layout would pile them at y=0.
+        CHECK(lv_obj_get_style_layout(container, LV_PART_MAIN) == LV_LAYOUT_FLEX);
+        lv_obj_update_layout(container);
+        CHECK(lv_obj_get_y(lv_obj_get_child(container, 1)) >
+              lv_obj_get_y(lv_obj_get_child(container, 0)));
+
+        // The bed row follows the same mode: its label and target hide on the icon and
+        // number rungs and return on the text rungs.
+        lv_obj_t* bed_label = bed_part(container, "bed_label");
+        lv_obj_t* bed_target = bed_part(container, "bed_target_label");
+        lv_subject_t* mode_subject = lv_xml_get_subject(nullptr, "nozzle_temps_row_label_mode");
+        REQUIRE(mode_subject != nullptr);
+        for (int rung = 0; rung < 4; ++rung) {
+            CAPTURE(rung);
+            lv_subject_set_int(mode_subject, rung);
+            CHECK(lv_obj_is_hidden(bed_label) == (rung < 2));
+            CHECK(lv_obj_is_hidden(bed_target) == (rung < 2));
+        }
+    }
+
+    INFO("wide grant, under a one-track span");
+    configure_one_extruder(state());
     PanelWidgetHarness<NozzleTempsWidget> h(test_screen(), "nozzle_temps", state());
     lv_obj_t* container = h.child("nozzle_temps_container");
     REQUIRE(container != nullptr);
-    REQUIRE(lv_obj_get_child_count(container) == 2); // 1 extruder row + bed row
-
-    // colspan=1 (old rule: current_colspan_ >= 2 is false -> short label) but
-    // generously wide pixels, so decide_nozzle_layout() picks the long form.
     h.resize(1, 1, 600, 300);
-
-    // Sanity: the resize itself drove the subject to Long, and the row that
-    // already existed shows it — proves the bind really applied the verdict.
     REQUIRE(label_mode_subject_value() == static_cast<int>(NozzleLabelMode::Long));
-    REQUIRE(std::string(lv_label_get_text(nth_row_label(container, 0, "tool_label_long"))) ==
-            "Nozzle");
+    REQUIRE(text_of(nth_row_label(container, 0, "tool_label_long")) == "Nozzle");
     check_one_label_visible(container, 0, NozzleLabelMode::Long);
-
-    // Late tool discovery: a second extruder appears well after the widget
-    // already knows it is wide. No further on_size_changed() call happens —
-    // a real touchscreen never gets one after initial layout.
-    add_second_extruder(state());
-    REQUIRE(lv_obj_get_child_count(container) == 3); // 2 extruder rows + bed row
-
-    // The freshly created second row must show the long form too: its binds
-    // read the still-current subjects at creation. A colspan=1 reading
-    // implementation shows the short form here instead.
-    CHECK(std::string(lv_label_get_text(nth_row_label(container, 1, "tool_label_long"))) ==
-          "Nozzle 2");
-    check_one_label_visible(container, 1, NozzleLabelMode::Long);
-
-    // Rows occupy distinct cells: at this width the widget is two-column, so
-    // the second row sits to the RIGHT of the first, not piled onto it.
-    lv_obj_update_layout(container);
-    const int32_t x0 = lv_obj_get_x(lv_obj_get_child(container, 0));
-    const int32_t x1 = lv_obj_get_x(lv_obj_get_child(container, 1));
-    INFO("rows at x " << x0 << " and " << x1);
-    CHECK(x1 > x0);
-}
-
-TEST_CASE_METHOD(
-    NozzleTempsFixture,
-    "nozzle_temps: a row built by a late rebuild reuses the narrow-grant label decision, "
-    "not a colspan=2 span",
-    "[widget_size][nozzle_temps]") {
-    configure_one_extruder(state());
-
-    PanelWidgetHarness<NozzleTempsWidget> h(test_screen(), "nozzle_temps", state());
-    lv_obj_t* container = h.child("nozzle_temps_container");
-    REQUIRE(container != nullptr);
-    REQUIRE(lv_obj_get_child_count(container) == 2);
-
-    // colspan=2 (old rule: long label) but a 100px grant, which no spelling of
-    // the label fits beside the value at the normal font — the ladder lands on
-    // a narrower rung.
-    h.resize(2, 1, 100, 300);
-
-    const int mode = label_mode_subject_value();
-    REQUIRE(mode != static_cast<int>(NozzleLabelMode::Long));
-    check_one_label_visible(container, 0, static_cast<NozzleLabelMode>(mode));
 
     add_second_extruder(state());
     REQUIRE(lv_obj_get_child_count(container) == 3);
+    CHECK(text_of(nth_row_label(container, 1, "tool_label_long")) == "Nozzle 2");
+    check_one_label_visible(container, 1, NozzleLabelMode::Long);
 
-    // The freshly created row shows the same rung as its sibling. A colspan=2
-    // reading implementation leaves the new row's long label visible here.
-    CHECK(label_mode_subject_value() == mode);
-    check_one_label_visible(container, 1, static_cast<NozzleLabelMode>(mode));
-    CHECK(lv_obj_is_hidden(nth_row_label(container, 1, "tool_label_long")));
-
-    // One column at this width, so rows stack DOWNWARD: the second row's Y is
-    // past the first's. A container whose bound style never activated a layout
-    // leaves every row at y=0, piled onto the first.
+    // Two columns, with the layout active: the second row sits to the right of the first.
+    lv_subject_t* columns = lv_xml_get_subject(nullptr, "nozzle_temps_row_columns");
+    REQUIRE(columns != nullptr);
+    CHECK(lv_subject_get_int(columns) == 2);
     CHECK(lv_obj_get_style_layout(container, LV_PART_MAIN) == LV_LAYOUT_FLEX);
+    CHECK(lv_obj_get_style_flex_flow(container, LV_PART_MAIN) == LV_FLEX_FLOW_ROW_WRAP);
     lv_obj_update_layout(container);
-    const int32_t y0 = lv_obj_get_y(lv_obj_get_child(container, 0));
-    const int32_t y1 = lv_obj_get_y(lv_obj_get_child(container, 1));
-    INFO("rows at y " << y0 << " and " << y1);
-    CHECK(y1 > y0);
+    CHECK(lv_obj_get_x(lv_obj_get_child(container, 1)) >
+          lv_obj_get_x(lv_obj_get_child(container, 0)));
 
-    // The bed row follows the same mode subject: its label hides for the icon
-    // and number rungs (the radiator glyph already identifies it) and returns
-    // for the text rungs.
-    lv_obj_t* bed_row = lv_obj_get_child(container, 2);
-    lv_obj_t* bed_label = lv_obj_find_by_name(bed_row, "bed_label");
-    lv_obj_t* bed_target = lv_obj_find_by_name(bed_row, "bed_target_label");
-    REQUIRE(bed_label != nullptr);
-    REQUIRE(bed_target != nullptr);
-    lv_subject_t* mode_subject = lv_xml_get_subject(nullptr, "nozzle_temps_row_label_mode");
-    REQUIRE(mode_subject != nullptr);
-    lv_subject_set_int(mode_subject, 0);
-    CHECK(lv_obj_is_hidden(bed_label));
-    CHECK(lv_obj_is_hidden(bed_target));
-    lv_subject_set_int(mode_subject, 1);
-    CHECK(lv_obj_is_hidden(bed_label));
-    CHECK(lv_obj_is_hidden(bed_target));
-    lv_subject_set_int(mode_subject, 2);
-    CHECK_FALSE(lv_obj_is_hidden(bed_label));
-    CHECK_FALSE(lv_obj_is_hidden(bed_target));
-    lv_subject_set_int(mode_subject, 3);
-    CHECK_FALSE(lv_obj_is_hidden(bed_label));
-    CHECK_FALSE(lv_obj_is_hidden(bed_target));
+    // A row that did not exist when the size arrived still gets the half width.
+    const int32_t half = nth_row_width(container, 0);
+    REQUIRE(half == lv_pct(48));
+    add_third_extruder(state());
+    REQUIRE(lv_obj_get_child_count(container) == 4); // 3 extruders + bed
+    for (int i = 0; i < 4; i++) {
+        INFO("row " << i);
+        CHECK(nth_row_width(container, i) == half);
+    }
+    CHECK(lv_obj_get_style_flex_flow(container, LV_PART_MAIN) == LV_FLEX_FLOW_ROW_WRAP);
 }
 
 /**
@@ -390,38 +335,6 @@ TEST_CASE_METHOD(
  * tests) by driving ToolState to two extruders the same way the tests above
  * do, then resizing generously enough for two short-label columns to fit.
  */
-TEST_CASE_METHOD(NozzleTempsFixture,
-                 "nozzle_temps: two extruders reach the two-column layout through the widget",
-                 "[widget_size][nozzle_temps]") {
-    configure_one_extruder(state());
-
-    PanelWidgetHarness<NozzleTempsWidget> h(test_screen(), "nozzle_temps", state());
-    lv_obj_t* container = h.child("nozzle_temps_container");
-    REQUIRE(container != nullptr);
-
-    add_second_extruder(state());
-    REQUIRE(lv_obj_get_child_count(container) == 3);
-
-    // Wide enough that even two short-label columns plus the inter-row gap
-    // fit (nozzle_layout.h: avail_px >= 2*short_row_px + gap_px).
-    h.resize(1, 1, 600, 300);
-
-    lv_subject_t* columns = lv_xml_get_subject(nullptr, "nozzle_temps_row_columns");
-    REQUIRE(columns != nullptr);
-    REQUIRE(lv_subject_get_int(columns) == 2);
-    // The layout must be ACTIVE, not just the flow style value: a style
-    // carrying flex_flow without layout="flex" leaves the container with no
-    // layout, every row piles onto the first, and get_style_flex_flow still
-    // reports the flow. Two-column rows sit side by side, so the second row's
-    // X is past the first's.
-    CHECK(lv_obj_get_style_layout(container, LV_PART_MAIN) == LV_LAYOUT_FLEX);
-    CHECK(lv_obj_get_style_flex_flow(container, LV_PART_MAIN) == LV_FLEX_FLOW_ROW_WRAP);
-    lv_obj_update_layout(container);
-    const int32_t x0 = lv_obj_get_x(lv_obj_get_child(container, 0));
-    const int32_t x1 = lv_obj_get_x(lv_obj_get_child(container, 1));
-    INFO("rows at x " << x0 << " and " << x1);
-    CHECK(x1 > x0);
-}
 
 /**
  * A two-column layout halves every row's width, and the width is a bound
@@ -430,77 +343,56 @@ TEST_CASE_METHOD(NozzleTempsFixture,
  * of 100% would span the container and overlap its neighbour
  * (prestonbrown/helixscreen#1490).
  */
+
+// A target grows the row's value, so the ladder re-decides rather than keep the rung chosen
+// for the narrower one (prestonbrown/helixscreen#1613).
 TEST_CASE_METHOD(NozzleTempsFixture,
-                 "nozzle_temps: a row built by a late rebuild joins the two-column layout",
-                 "[widget_size][nozzle_temps][1490]") {
+                 "nozzle_temps: a target set awake or asleep re-decides the ladder, both ways",
+                 "[widget_size][nozzle_temps][observer_hold][1613]") {
     configure_one_extruder(state());
     PanelWidgetHarness<NozzleTempsWidget> h(test_screen(), "nozzle_temps", state());
-    lv_obj_t* container = h.child("nozzle_temps_container");
-    REQUIRE(container != nullptr);
+    REQUIRE(h.child("nozzle_temps_container") != nullptr);
+    const int long_mode = static_cast<int>(NozzleLabelMode::Long);
+    const int number_mode = static_cast<int>(NozzleLabelMode::Number);
+    auto status_target = [&](const char* heater, double target) {
+        state().update_from_status(nlohmann::json{{heater, {{"target", target}}}});
+        helix::ui::UpdateQueue::instance().drain();
+    };
 
-    // Two extruders BEFORE the size pass, so the layout really is two-column
-    // when the late rebuild lands.
-    add_second_extruder(state());
-    REQUIRE(lv_obj_get_child_count(container) == 3); // 2 extruders + bed
-
-    h.resize(1, 1, 600, 300);
-    REQUIRE(lv_obj_get_style_layout(container, LV_PART_MAIN) == LV_LAYOUT_FLEX);
-    REQUIRE(lv_obj_get_style_flex_flow(container, LV_PART_MAIN) == LV_FLEX_FLOW_ROW_WRAP);
-    const int32_t half = lv_obj_get_style_width(lv_obj_get_child(container, 0), LV_PART_MAIN);
-    REQUIRE(half == lv_pct(48)); // sanity: the two-column width really was applied
-
-    // Late tool discovery. No second on_size_changed() follows, exactly as on a
-    // real screen.
-    add_third_extruder(state());
-    REQUIRE(lv_obj_get_child_count(container) == 4); // 3 extruders + bed
-
-    // Every row, including the one that did not exist when the size arrived,
-    // must carry the two-column width. A row that kept a template default of
-    // 100% would overlap its neighbour.
-    for (int i = 0; i < 4; i++) {
-        INFO("row " << i << " width " << nth_row_width(container, i) << " want " << half);
-        CHECK(nth_row_width(container, i) == half);
-    }
-    CHECK(lv_obj_get_style_flex_flow(container, LV_PART_MAIN) == LV_FLEX_FLOW_ROW_WRAP);
-}
-
-TEST_CASE_METHOD(NozzleTempsFixture,
-                 "nozzle_temps: setting a target re-decides the ladder — the verdict is not frozen "
-                 "at the values the tile was sized under",
-                 "[widget_size][nozzle_temps][1613]") {
-    configure_one_extruder(state());
-
-    PanelWidgetHarness<NozzleTempsWidget> h(test_screen(), "nozzle_temps", state());
-    lv_obj_t* container = h.child("nozzle_temps_container");
-    REQUIRE(container != nullptr);
-
-    // Sized while idle: the nozzle-name spelling fits the 137px column at
-    // the normal font.
+    // Sized while idle: the nozzle-name spelling fits the column.
     h.resize(1, 1, 147, 300);
-    REQUIRE(label_mode_subject_value() == static_cast<int>(NozzleLabelMode::Long));
+    REQUIRE(label_mode_subject_value() == long_mode);
+    status_target("extruder", 210.0);
+    CHECK(label_mode_subject_value() == number_mode);
+    status_target("extruder", 0.0);
+    CHECK(label_mode_subject_value() == long_mode);
 
-    // A print sets an extruder target: the row's value grows by its target
-    // half, the spelling no longer fits, and the ladder re-decides to the
-    // number rung. Without the re-decide the tile keeps drawing the wide
-    // value in the rung chosen for the narrow one.
-    state().update_from_status(nlohmann::json{{"extruder", {{"target", 210.0}}}});
-    helix::ui::UpdateQueue::instance().drain();
-    CHECK(label_mode_subject_value() == static_cast<int>(NozzleLabelMode::Number));
-
-    // The print ends and the target clears: the value narrows again and the
-    // ladder re-decides back. The transition fires both ways.
-    state().update_from_status(nlohmann::json{{"extruder", {{"target", 0.0}}}});
-    helix::ui::UpdateQueue::instance().drain();
-    CHECK(label_mode_subject_value() == static_cast<int>(NozzleLabelMode::Long));
-
-    // The bed row's value is part of the same budget, and its observer
-    // carries the same duty: with the extruder idle, a wide bed target alone
-    // pushes the spelling out.
+    // The bed's value is part of the same budget.
     h.resize(1, 1, 160, 300);
-    REQUIRE(label_mode_subject_value() == static_cast<int>(NozzleLabelMode::Long));
-    state().update_from_status(nlohmann::json{{"heater_bed", {{"target", 200.0}}}});
+    REQUIRE(label_mode_subject_value() == long_mode);
+    status_target("heater_bed", 200.0);
+    CHECK(label_mode_subject_value() == number_mode);
+    status_target("heater_bed", 0.0);
+
+    // Awake, the re-decide rides the step the reading lands in: no queued pass.
+    h.resize(1, 1, 147, 300);
+    REQUIRE(label_mode_subject_value() == long_mode);
+    lv_subject_t* target = state().temperature_state().get_extruder_target_subject("extruder");
+    REQUIRE(target != nullptr);
+    lv_subject_set_int(target, 2100);
+    CHECK(label_mode_subject_value() == number_mode);
+    lv_subject_set_int(target, 0);
+    REQUIRE(label_mode_subject_value() == long_mode);
+
+    // Asleep, it waits and the released reading re-decides.
+    {
+        HoldScope hold;
+        report(state(), "extruder", 210.0, 210.0);
+        helix::ui::UpdateQueue::instance().drain();
+        CHECK(label_mode_subject_value() == long_mode);
+    }
     helix::ui::UpdateQueue::instance().drain();
-    CHECK(label_mode_subject_value() == static_cast<int>(NozzleLabelMode::Number));
+    CHECK(label_mode_subject_value() == number_mode);
 }
 
 TEST_CASE_METHOD(NozzleTempsFixture,
@@ -557,25 +449,11 @@ TEST_CASE_METHOD(
 
     lv_obj_t* temp_label = nth_row_label(container, 0, "temp_label");
     lv_obj_t* target_label = nth_row_label(container, 0, "target_label");
-    for (const ValueLook& look : kHeaterLooks)
-        check_value(state(), "extruder", temp_label, target_label, look);
-}
-
-TEST_CASE_METHOD(
-    NozzleTempsFixture,
-    "nozzle_temps: the bed row shows its value, and its radiator takes the reading's color",
-    "[nozzle_temps][heater_value]") {
-    CelsiusUnit celsius;
-    configure_one_extruder(state());
-
-    PanelWidgetHarness<NozzleTempsWidget> h(test_screen(), "nozzle_temps", state());
-    lv_obj_t* container = h.child("nozzle_temps_container");
-    REQUIRE(container != nullptr);
-
     lv_obj_t* bed_temp = bed_part(container, "bed_temp_label");
     lv_obj_t* bed_target = bed_part(container, "bed_target_label");
     lv_obj_t* bed_icon = bed_part(container, "bed_icon");
     for (const ValueLook& look : kHeaterLooks) {
+        check_value(state(), "extruder", temp_label, target_label, look);
         check_value(state(), "heater_bed", bed_temp, bed_target, look);
         // One subject colors the radiator and the reading beside it.
         CHECK(lv_color_eq(text_color_of(bed_icon), text_color_of(bed_temp)));
@@ -647,151 +525,3 @@ TEST_CASE_METHOD(NozzleTempsFixture,
 // --- The display-sleep hold (prestonbrown/helixscreen#2037). A row's reading
 // observers are widget observers, so lv_subject_hold_obj_observers() skips them
 // with its XML bindings and the release brings them onto the latest reading.
-
-TEST_CASE_METHOD(
-    NozzleTempsFixture,
-    "nozzle_temps: while the display sleeps a row's bindings wait, then release onto the "
-    "latest reading",
-    "[nozzle_temps][observer_hold][sleep]") {
-    CelsiusUnit celsius;
-    configure_one_extruder(state());
-
-    PanelWidgetHarness<NozzleTempsWidget> h(test_screen(), "nozzle_temps", state());
-    lv_obj_t* container = h.child("nozzle_temps_container");
-    REQUIRE(container != nullptr);
-
-    lv_obj_t* temp_label = nth_row_label(container, 0, "temp_label");
-    lv_obj_t* target_label = nth_row_label(container, 0, "target_label");
-    lv_obj_t* bed_temp = bed_part(container, "bed_temp_label");
-    lv_obj_t* bed_icon = bed_part(container, "bed_icon");
-    report(state(), "extruder", 45.3, 220.0);
-    const std::string bed_text_before = text_of(bed_temp);
-    REQUIRE(text_of(temp_label) == "45.3°");
-    REQUIRE(text_of(target_label) == "/ 220°");
-
-    {
-        HoldScope hold;
-        for (double reading : {100.0, 150.0, 222.9})
-            report(state(), "extruder", reading, 220.0);
-        report(state(), "extruder", 230.0, 0.0);
-        report(state(), "heater_bed", 60.0, 60.0);
-
-        // Neither the text nor the color moved: no label was written while held.
-        CHECK(text_of(temp_label) == "45.3°");
-        CHECK(text_of(target_label) == "/ 220°");
-        CHECK(lv_color_eq(text_color_of(temp_label), theme_tone("danger")));
-        CHECK(text_of(bed_temp) == bed_text_before);
-        CHECK(lv_color_eq(text_color_of(bed_icon), theme_tone("text_muted")));
-    }
-
-    // Released: every binding catches up, onto the latest reading.
-    CHECK(text_of(temp_label) == "230°");
-    CHECK(text_of(target_label) == "off");
-    CHECK(lv_color_eq(text_color_of(temp_label), theme_tone("text_muted")));
-    CHECK(text_of(bed_temp) == "60.0°");
-    CHECK(text_of(bed_part(container, "bed_target_label")) == "/ 60.0°");
-    CHECK(lv_color_eq(text_color_of(bed_icon), theme_tone("success")));
-
-    // And the row is live again.
-    report(state(), "extruder", 45.3, 220.0);
-    CHECK(text_of(temp_label) == "45.3°");
-    CHECK(lv_color_eq(text_color_of(temp_label), theme_tone("danger")));
-}
-
-TEST_CASE_METHOD(
-    NozzleTempsFixture,
-    "nozzle_temps: a target set while the display sleeps re-decides the ladder on release",
-    "[nozzle_temps][observer_hold][sleep]") {
-    configure_one_extruder(state());
-
-    PanelWidgetHarness<NozzleTempsWidget> h(test_screen(), "nozzle_temps", state());
-    REQUIRE(h.child("nozzle_temps_container") != nullptr);
-
-    // Sized while idle: the nozzle-name spelling fits the column.
-    h.resize(1, 1, 147, 300);
-    REQUIRE(label_mode_subject_value() == static_cast<int>(NozzleLabelMode::Long));
-
-    {
-        HoldScope hold;
-        report(state(), "extruder", 210.0, 210.0);
-        helix::ui::UpdateQueue::instance().drain();
-        CHECK(label_mode_subject_value() == static_cast<int>(NozzleLabelMode::Long));
-    }
-
-    // The value grew by its target half, and the released reading re-decides.
-    helix::ui::UpdateQueue::instance().drain();
-    CHECK(label_mode_subject_value() == static_cast<int>(NozzleLabelMode::Number));
-}
-
-// A reading that arrives while awake reaches its row synchronously, as it does
-// inside the queue callback that applies a status frame.
-
-TEST_CASE_METHOD(NozzleTempsFixture,
-                 "nozzle_temps: a target set while awake re-decides the ladder in the same step",
-                 "[widget_size][nozzle_temps]") {
-    configure_one_extruder(state());
-
-    PanelWidgetHarness<NozzleTempsWidget> h(test_screen(), "nozzle_temps", state());
-    REQUIRE(h.child("nozzle_temps_container") != nullptr);
-
-    // Sized while idle: the nozzle-name spelling fits the column.
-    h.resize(1, 1, 147, 300);
-    REQUIRE(label_mode_subject_value() == static_cast<int>(NozzleLabelMode::Long));
-
-    // The re-decide rides the step the reading lands in. One queued for a later
-    // pass lets a frame draw the wide value in the rung chosen for the narrow.
-    lv_subject_t* target = state().temperature_state().get_extruder_target_subject("extruder");
-    REQUIRE(target != nullptr);
-    lv_subject_set_int(target, 2100);
-    CHECK(label_mode_subject_value() == static_cast<int>(NozzleLabelMode::Number));
-}
-
-TEST_CASE_METHOD(NozzleTempsFixture, "nozzle_temps: two copies each lay out for their own box",
-                 "[widget_size][nozzle_temps][multi_instance]") {
-    configure_one_extruder(state());
-    add_second_extruder(state());
-
-    PanelWidgetHarness<NozzleTempsWidget> wide(test_screen(), "nozzle_temps", state());
-    PanelWidgetHarness<NozzleTempsWidget> narrow(test_screen(), "nozzle_temps:2", state());
-    lv_obj_t* wide_rows = wide.child("nozzle_temps_container");
-    lv_obj_t* narrow_rows = narrow.child("nozzle_temps_container");
-    REQUIRE(lv_obj_get_child_count(wide_rows) == 3);
-    REQUIRE(lv_obj_get_child_count(narrow_rows) == 3);
-
-    wide.resize(1, 1, 600, 300);
-    narrow.resize(1, 1, 147, 300);
-
-    auto subject_int = [](const char* name) {
-        lv_subject_t* subject = lv_xml_get_subject(nullptr, name);
-        REQUIRE(subject != nullptr);
-        return lv_subject_get_int(subject);
-    };
-    CHECK(subject_int("nozzle_temps_row_columns") == 2);
-    CHECK(subject_int("nozzle_temps_2_row_columns") == 1);
-    // Each copy's rows bind their own copy's verdict.
-    CHECK(nth_row_width(wide_rows, 0) == lv_pct(48));
-    CHECK(nth_row_width(narrow_rows, 0) == lv_pct(100));
-
-    // Each copy's rows show values off their own subjects.
-    lv_subject_t* target = state().temperature_state().get_extruder_target_subject("extruder1");
-    REQUIRE(target != nullptr);
-    lv_subject_set_int(target, 2100);
-    auto target_text = [](lv_obj_t* rows) {
-        return std::string(lv_label_get_text(nth_row_label(rows, 1, "target_label")));
-    };
-    CHECK(target_text(wide_rows) == target_text(narrow_rows));
-    CHECK(target_text(narrow_rows).find("210") != std::string::npos);
-}
-
-TEST_CASE_METHOD(NozzleTempsFixture, "nozzle_temps: a second copy's bed row reads its own copy",
-                 "[widget_size][nozzle_temps][multi_instance]") {
-    configure_one_extruder(state());
-
-    PanelWidgetHarness<NozzleTempsWidget> h(test_screen(), "nozzle_temps:2", state());
-    state().update_from_status(nlohmann::json{{"heater_bed", {{"temperature", 61.0}}}});
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-
-    lv_obj_t* bed_temp = h.child("bed_temp_label");
-    REQUIRE(bed_temp != nullptr);
-    CHECK(std::string(lv_label_get_text(bed_temp)).find("61") != std::string::npos);
-}

@@ -160,7 +160,7 @@ void PrinterTypeOverlay::handle_type_selected(const std::string& type_name) {
         return;
     }
 
-    PrinterDetector::apply_type_choice(config, type_name, api->hardware());
+    PrinterDetector::apply_type_choice(config, type_name, api->hardware(), "printer_manager");
 
     update_selection_indicator(type_name);
     helix::nav::go_back();

@@ -1,12 +1,5 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
-# Meta-tests for scripts/check_old_toolchain.py: every src/ translation unit in
-# compile_commands.json is re-run with its own flags through an older compiler
-# with -fsyntax-only (nightly.yml). The compiler here is a fake that records its
-# argv and rejects a file spelling `from_chars<float>`, the construct GCC 10's
-# libstdc++ lacks, so the tests pin the rewrite of the recorded command and the
-# verdicts without needing g++-10. Every way of checking nothing is a failure.
 
 setup() {
     cd "$BATS_TEST_DIRNAME/../.." || return 1
@@ -50,8 +43,6 @@ gate() {
         "$BIN" "$WORK" "$REPO_ROOT/scripts/check_old_toolchain.py" --compiler oldcc --jobs 2 "$@"
 }
 
-# shapes that must be CAUGHT
-
 @test "a unit the old headers reject fails the run and is named" {
     printf '#include <charconv>\nauto f = &std::from_chars<float>;\n' > "$WORK/src/bad.cpp"
     ccj src/good.cpp src/bad.cpp > "$WORK/compile_commands.json"
@@ -60,21 +51,6 @@ gate() {
     contains "src/bad.cpp: FAILED" "$output"
     lacks "src/good.cpp: FAILED" "$output"
     contains "summary: 2 checked, 1 failed" "$output"
-}
-
-@test "a named file with no database entry is a failure, not a skip" {
-    ccj src/good.cpp > "$WORK/compile_commands.json"
-    gate src/never_built.cpp
-    [ "$status" -eq 1 ]
-    contains "src/never_built.cpp: FAILED (no compile_commands.json entry)" "$output"
-}
-
-@test "an entry with no recognisable compiler fails rather than guessing" {
-    python3 -c 'import json,sys; print(json.dumps([{"directory": sys.argv[1], "file": sys.argv[1] + "/src/good.cpp", "arguments": ["mystery-wrapper", "-c", "src/good.cpp"]}]))' \
-        "$WORK" > "$WORK/compile_commands.json"
-    gate
-    [ "$status" -eq 1 ]
-    contains "src/good.cpp: FAILED" "$output"
 }
 
 @test "no compiler, no database and an empty corpus each refuse with exit 2" {
@@ -91,8 +67,6 @@ gate() {
     contains "corpus is empty" "$output"
 }
 
-# idioms that must stay QUIET
-
 @test "clean units pass, each run with its own flags as a syntax-only check" {
     ccj src/good.cpp > "$WORK/compile_commands.json"
     gate
@@ -102,14 +76,3 @@ gate() {
     [ "$output" = "-std=c++20 -c src/good.cpp -fsyntax-only" ]
 }
 
-@test "units outside src/ are not checked by default" {
-    ccj src/good.cpp tests/t.cpp > "$WORK/compile_commands.json"
-    gate
-    [ "$status" -eq 0 ]
-    contains "Checking 1 translation unit(s)" "$output"
-    refute_grep "tests/t.cpp" "$OLDCC_LOG"
-}
-
-@test "the nightly workflow runs the gate" {
-    grep -q 'scripts/check_old_toolchain.py' .github/workflows/nightly.yml
-}

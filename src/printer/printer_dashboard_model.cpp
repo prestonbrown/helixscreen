@@ -154,6 +154,11 @@ TileState classify(const PeerStatus& status) {
     return TileState::Idle;
 }
 
+bool idle_proven(const PeerStatus& status) {
+    const TileState state = classify(status);
+    return state == TileState::Idle || state == TileState::Complete || state == TileState::Canceled;
+}
+
 double job_progress(const PeerStatus& status) {
     if (status.display_progress > 0.0) {
         return std::min(status.display_progress, 1.0);

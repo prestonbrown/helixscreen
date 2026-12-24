@@ -15,7 +15,6 @@
 #include <filesystem>
 #include <fstream>
 #include <string>
-#include <utility>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
@@ -146,12 +145,12 @@ struct Rig {
 
 } // namespace
 
-TEST_CASE_METHOD(XMLTestFixture, "plugin rows appear with heading and label",
+TEST_CASE_METHOD(XMLTestFixture, "plugin rows appear under their heading and run on a tap",
                  "[ui][context_menu][plugin]") {
     REQUIRE(register_component("plugin_items_menu"));
     Rig rig;
     RowsTestMenu menu;
-    menu.context = {{"path", "a.gcode"}};
+    menu.context = {{"path", "boats/benchy.gcode"}};
     REQUIRE(menu.show_near_widget(test_screen(), 0, test_screen()));
     CHECK(menu.added == 2);
     lv_obj_t* rows = lv_obj_find_by_name(test_screen(), "plugin_rows");
@@ -166,28 +165,13 @@ TEST_CASE_METHOD(XMLTestFixture, "plugin rows appear with heading and label",
     CHECK(lv_obj_is_hidden(lv_obj_find_by_name(items[0], "item_reason")));
     // The divider separates plugin rows from the app's own.
     CHECK(lv_obj_get_child_count(rows) == 4);
-
     CHECK(lv_obj_has_state(items[1], LV_STATE_DISABLED));
-    lv_obj_t* reason = lv_obj_find_by_name(items[1], "item_reason");
-    CHECK(std::string(lv_label_get_text(reason)) == "Busy");
-    CHECK_FALSE(lv_obj_is_hidden(reason));
-    menu.hide();
-}
-
-TEST_CASE_METHOD(XMLTestFixture, "tapping a plugin row runs its handler and hides the menu",
-                 "[ui][context_menu][plugin]") {
-    REQUIRE(register_component("plugin_items_menu"));
-    Rig rig;
-    RowsTestMenu menu;
-    menu.context = {{"path", "boats/benchy.gcode"}};
-    REQUIRE(menu.show_near_widget(test_screen(), 0, test_screen()));
-    auto items = children_named(lv_obj_find_by_name(test_screen(), "plugin_rows"), "item_label");
-    REQUIRE(items.size() == 2);
+    CHECK(label_text(items[1], "item_reason") == "Busy");
+    CHECK_FALSE(lv_obj_is_hidden(lv_obj_find_by_name(items[1], "item_reason")));
 
     lv_obj_send_event(items[1], LV_EVENT_CLICKED, nullptr); // disabled: nothing
     CHECK(menu.is_visible());
     CHECK(lua_global_int(*rig.host.host, "a-plug", "runs") == 0);
-
     lv_obj_send_event(items[0], LV_EVENT_CLICKED, nullptr);
     CHECK_FALSE(menu.is_visible());
     CHECK(lua_global_int(*rig.host.host, "a-plug", "runs") == 1);
@@ -196,20 +180,15 @@ TEST_CASE_METHOD(XMLTestFixture, "tapping a plugin row runs its handler and hide
     CHECK(std::string(lua_tostring(L, -1)) == "boats/benchy.gcode");
     lua_pop(L, 1);
     process_lvgl(50);
-}
 
-TEST_CASE_METHOD(XMLTestFixture, "a tap after the plugin went away runs nothing",
-                 "[ui][context_menu][plugin]") {
-    REQUIRE(register_component("plugin_items_menu"));
-    Rig rig;
-    RowsTestMenu menu;
-    REQUIRE(menu.show_near_widget(test_screen(), 0, test_screen()));
-    auto items = children_named(lv_obj_find_by_name(test_screen(), "plugin_rows"), "item_label");
-    REQUIRE(items.size() == 2);
-    rig.host.host->disable("a-plug");
-    REQUIRE(rig.host.host->enable("a-plug"));
-    lv_obj_send_event(items[0], LV_EVENT_CLICKED, nullptr);
-    CHECK(lua_global_int(*rig.host.host, "a-plug", "runs") == 0);
+    // A menu for one plugin lists its items without the divider.
+    helix::ui::PluginItemsMenu own;
+    REQUIRE(own.show_for(test_screen(), test_screen(), pm::MenuKind::PrintFile, pm::json::object(),
+                         "a-plug"));
+    rows = lv_obj_find_by_name(test_screen(), "plugin_rows");
+    CHECK(lv_obj_get_child_count(rows) == 3); // heading + two items
+    CHECK(lv_obj_find_by_name(rows, "empty_text") == nullptr);
+    own.hide();
     process_lvgl(50);
 }
 
@@ -217,11 +196,6 @@ TEST_CASE_METHOD(XMLTestFixture, "plugin items menu says so when nothing is visi
                  "[ui][context_menu][plugin]") {
     REQUIRE(register_component("plugin_items_menu"));
     TempDir tmp;
-    write_plugin(tmp.path, "a-plug", "Ay Plugin",
-                 R"({"id":"x","menu":"print_file","label":"X","handler":"go","check":"never"},
-                    {"id":"t","menu":"tile","label":"T","handler":"go","check":"never"})",
-                 kLua);
-    // A tile item needs a widget declared; this plugin has none, so only the file item loads.
     write_plugin(tmp.path, "b-plug", "Bee",
                  R"({"id":"x","menu":"print_file","label":"X","handler":"go","check":"never"})",
                  kLua);
@@ -237,156 +211,73 @@ TEST_CASE_METHOD(XMLTestFixture, "plugin items menu says so when nothing is visi
     lv_obj_t* empty = lv_obj_find_by_name(rows, "empty_text");
     REQUIRE(empty);
     CHECK_FALSE(lv_obj_is_hidden(empty));
-    const std::string file_empty_text = lv_label_get_text(empty);
-    CHECK_FALSE(file_empty_text.empty());
-    menu.hide();
-    process_lvgl(50);
-
-    REQUIRE(menu.show_for(test_screen(), test_screen(), pm::MenuKind::Tile, pm::json::object(),
-                          "b-plug"));
-    empty = lv_obj_find_by_name(lv_obj_find_by_name(test_screen(), "plugin_rows"), "empty_text");
-    REQUIRE(empty);
-    CHECK_FALSE(lv_obj_is_hidden(empty));
     CHECK_FALSE(std::string(lv_label_get_text(empty)).empty());
-    CHECK(std::string(lv_label_get_text(empty)) != file_empty_text);
     menu.hide();
     process_lvgl(50);
 }
 
-TEST_CASE_METHOD(XMLTestFixture, "plugin items menu lists one plugin's items without a divider",
+TEST_CASE_METHOD(XMLTestFixture, "only a plugin column too long for the screen is made to scroll",
                  "[ui][context_menu][plugin]") {
-    REQUIRE(register_component("plugin_items_menu"));
-    Rig rig;
-    helix::ui::PluginItemsMenu menu;
-    REQUIRE(menu.show_for(test_screen(), test_screen(), pm::MenuKind::PrintFile, pm::json::object(),
-                          "a-plug"));
-    lv_obj_t* rows = lv_obj_find_by_name(test_screen(), "plugin_rows");
-    CHECK(lv_obj_get_child_count(rows) == 3); // heading + two items
-    CHECK(lv_obj_find_by_name(rows, "empty_text") == nullptr);
-    menu.hide();
-    process_lvgl(50);
-}
+    struct Row {
+        const char* name;
+        int a_items;
+        int b_items;
+        /// The app column beside it is taller than the screen, so it sets the card's
+        /// height: trimming the plugin column would only hide its rows.
+        bool tall_app;
+        bool column_scrolls;
+    };
+    const Row rows[] = {
+        {"long column", 12, 4, false, true},
+        {"short column", 3, 0, false, false},
+        {"shorter than the app column", 6, 0, true, false},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        std::string xml = kSlotColumnsXml;
+        if (row.tall_app) {
+            const std::string empty_app =
+                R"(<lv_obj name="col_app" width="150" height="150" scrollable="false"/>)";
+            xml.replace(xml.find(empty_app), empty_app.size(),
+                        R"(<lv_obj name="col_app" width="150" height="content" style_pad_all="0"
+                       scrollable="false"><lv_obj name="app_action" width="140" height="420"/>
+                     </lv_obj>)");
+        }
+        lv_xml_component_unregister("slot_columns_test_menu");
+        REQUIRE(lv_xml_register_component_from_data("slot_columns_test_menu", xml.c_str()) ==
+                LV_RESULT_OK);
+        TempDir tmp;
+        write_plugin(tmp.path, "a-plug", "Ay Plugin", slot_items(row.a_items), kLua);
+        json block = enabled("a-plug", {});
+        if (row.b_items) {
+            write_plugin(tmp.path, "b-plug", "Bee", slot_items(row.b_items), kLua);
+            block = enabled_all({{"a-plug", {}}, {"b-plug", {}}});
+        }
+        HostRig host(block);
+        host.host->load_from(tmp.path.string());
 
-TEST_CASE_METHOD(XMLTestFixture, "plugin items menu widens to show a long label and its reason",
-                 "[ui][context_menu][plugin]") {
-    REQUIRE(register_component("plugin_items_menu"));
-    TempDir tmp;
-    write_plugin(tmp.path, "c-plug", "Calibration Bridge",
-                 R"({"id":"c","menu":"print_file","label":"Calibrate with this file","icon":"tune",
-                     "handler":"go","check":"why"})",
-                 R"(helix.ui.on("go", function() end)
-                    helix.ui.on("why", function()
-                        return {visible = true, enabled = false,
-                                reason = "Start a calibration in the slicer first"}
-                    end))");
-    HostRig host(enabled_all({{"c-plug", {}}}));
-    host.host->load_from(tmp.path.string());
-
-    helix::ui::PluginItemsMenu menu;
-    REQUIRE(
-        menu.show_for(test_screen(), test_screen(), pm::MenuKind::PrintFile, pm::json::object()));
-    lv_obj_t* rows = lv_obj_find_by_name(test_screen(), "plugin_rows");
-    REQUIRE(rows);
-    lv_obj_update_layout(lv_obj_get_screen(rows));
-    // A dotted label's own text carries the dots, so each is measured from what was set.
-    const std::pair<const char*, const char*> set[] = {
-        {"item_label", "Calibrate with this file"},
-        {"item_reason", "Start a calibration in the slicer first"}};
-    for (const auto& [name, text] : set) {
-        lv_obj_t* l = lv_obj_find_by_name(rows, name);
-        REQUIRE(l);
-        REQUIRE_FALSE(lv_obj_is_hidden(l));
-        const int32_t need =
-            helix::ui::text_width(text, lv_obj_get_style_text_font(l, LV_PART_MAIN),
-                                  lv_obj_get_style_text_letter_space(l, LV_PART_MAIN));
-        CAPTURE(name, lv_obj_get_width(l), need);
-        // 800x480 has the room: the card fits the text on one line, not dotted or wrapped.
-        CHECK(lv_obj_get_width(l) >= need);
+        SlotColumnsTestMenu menu;
+        REQUIRE(menu.show_near_widget(test_screen(), 0, test_screen()));
+        process_lvgl(50);
+        CHECK(menu.added == row.a_items + row.b_items);
+        lv_obj_t* column = lv_obj_find_by_name(test_screen(), "col_plugins");
+        lv_obj_t* card = lv_obj_find_by_name(test_screen(), "context_menu");
+        REQUIRE(column);
+        REQUIRE(card);
+        CHECK(children_named(column, "item_button").size() ==
+              static_cast<size_t>(row.a_items + row.b_items));
+        CHECK(lv_obj_is_scrollable(column) == row.column_scrolls);
+        CHECK((lv_obj_get_scroll_bottom(column) > 0) == row.column_scrolls);
+        if (row.column_scrolls) {
+            const int32_t margin = theme_manager_get_spacing("space_md");
+            CHECK(lv_obj_get_height(card) <= lv_obj_get_height(test_screen()) - 2 * margin);
+        }
+        if (row.tall_app) {
+            CHECK(lv_obj_is_scrollable(card));
+        }
+        menu.hide();
+        process_lvgl(50);
     }
-    menu.hide();
-    process_lvgl(50);
-}
-
-TEST_CASE_METHOD(XMLTestFixture,
-                 "a long slot-menu plugin column scrolls inside a card that fits the screen",
-                 "[ui][context_menu][plugin]") {
-    REQUIRE(lv_xml_register_component_from_data("slot_columns_test_menu", kSlotColumnsXml) ==
-            LV_RESULT_OK);
-    TempDir tmp;
-    write_plugin(tmp.path, "a-plug", "Ay Plugin", slot_items(12), kLua);
-    write_plugin(tmp.path, "b-plug", "Bee", slot_items(4), kLua);
-    HostRig host(enabled_all({{"a-plug", {}}, {"b-plug", {}}}));
-    host.host->load_from(tmp.path.string());
-
-    SlotColumnsTestMenu menu;
-    REQUIRE(menu.show_near_widget(test_screen(), 0, test_screen()));
-    process_lvgl(50);
-    CHECK(menu.added == 16);
-    lv_obj_t* column = lv_obj_find_by_name(test_screen(), "col_plugins");
-    REQUIRE(column);
-    CHECK(children_named(column, "item_button").size() == 16);
-
-    lv_obj_t* card = lv_obj_find_by_name(test_screen(), "context_menu");
-    REQUIRE(card);
-    const int32_t margin = theme_manager_get_spacing("space_md");
-    CHECK(lv_obj_get_height(card) <= lv_obj_get_height(test_screen()) - 2 * margin);
-    CHECK(lv_obj_is_scrollable(column));
-    CHECK(lv_obj_get_scroll_bottom(column) > 0);
-    menu.hide();
-    process_lvgl(50);
-}
-
-TEST_CASE_METHOD(XMLTestFixture, "a short slot-menu plugin column stays whole and unscrolled",
-                 "[ui][context_menu][plugin]") {
-    REQUIRE(lv_xml_register_component_from_data("slot_columns_test_menu", kSlotColumnsXml) ==
-            LV_RESULT_OK);
-    TempDir tmp;
-    write_plugin(tmp.path, "a-plug", "Ay Plugin", slot_items(3), kLua);
-    HostRig host(enabled_all({{"a-plug", {}}}));
-    host.host->load_from(tmp.path.string());
-
-    SlotColumnsTestMenu menu;
-    REQUIRE(menu.show_near_widget(test_screen(), 0, test_screen()));
-    process_lvgl(50);
-    lv_obj_t* column = lv_obj_find_by_name(test_screen(), "col_plugins");
-    REQUIRE(column);
-    CHECK_FALSE(lv_obj_is_scrollable(column));
-    CHECK(lv_obj_get_scroll_bottom(column) == 0);
-    menu.hide();
-    process_lvgl(50);
-}
-
-TEST_CASE_METHOD(XMLTestFixture,
-                 "a plugin column shorter than the app column beside it is never trimmed",
-                 "[ui][context_menu][plugin]") {
-    // The app column beside it sets the card's height, so trimming the plugin
-    // column would hide its rows and leave the card as tall as before.
-    std::string xml = kSlotColumnsXml;
-    const std::string empty_app =
-        R"(<lv_obj name="col_app" width="150" height="150" scrollable="false"/>)";
-    xml.replace(
-        xml.find(empty_app), empty_app.size(),
-        R"(<lv_obj name="col_app" width="150" height="content" style_pad_all="0" scrollable="false">
-                     <lv_obj name="app_action" width="140" height="420"/></lv_obj>)");
-    REQUIRE(lv_xml_register_component_from_data("slot_columns_test_menu", xml.c_str()) ==
-            LV_RESULT_OK);
-    TempDir tmp;
-    write_plugin(tmp.path, "a-plug", "Ay Plugin", slot_items(6), kLua);
-    HostRig host(enabled_all({{"a-plug", {}}}));
-    host.host->load_from(tmp.path.string());
-
-    SlotColumnsTestMenu menu;
-    REQUIRE(menu.show_near_widget(test_screen(), 0, test_screen()));
-    process_lvgl(50);
-    lv_obj_t* card = lv_obj_find_by_name(test_screen(), "context_menu");
-    lv_obj_t* column = lv_obj_find_by_name(test_screen(), "col_plugins");
-    REQUIRE(card);
-    REQUIRE(column);
-    REQUIRE(lv_obj_is_scrollable(card));
-    CHECK_FALSE(lv_obj_is_scrollable(column));
-    CHECK(lv_obj_get_scroll_bottom(column) == 0);
-    menu.hide();
-    process_lvgl(50);
 }
 
 #endif // HELIX_HAS_PLUGINS

@@ -47,14 +47,8 @@ struct MacrosPanelTestAccess {
     static const std::vector<std::string>& displayed(MacrosPanel& p) {
         return p.displayed_;
     }
-    static const std::set<std::string>& pending_hidden(MacrosPanel& p) {
-        return p.pending_hidden_;
-    }
     static bool edit_mode(MacrosPanel& p) {
         return p.edit_mode_;
-    }
-    static int visible_int(MacrosPanel& p, size_t i) {
-        return p.row_values(i).visible;
     }
     static int defaults_hidden_int(MacrosPanel& p, size_t i) {
         return p.row_values(i).defaults_hidden;

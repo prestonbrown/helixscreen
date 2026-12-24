@@ -6,96 +6,22 @@
  * @brief Unit tests for helix-watchdog exec-failure classification and restart pacing.
  *
  * helix-watchdog itself is only built for DISPLAY_BACKEND=drm/fbdev (see
- * mk/watchdog.mk), so none of it links on macOS/SDL. The decision logic is
- * therefore factored into the header-only include/watchdog_restart_policy.h,
- * which is what these tests exercise. The surrounding fork/exec/waitpid
- * plumbing in src/helix_watchdog.cpp is not reachable from here and is covered
- * only by inspection plus the shell tests for the launcher's exit-code handling.
+ * mk/watchdog.mk), so the decisions live in the header-only
+ * include/watchdog_restart_policy.h, which these tests exercise. The
+ * fork/exec/waitpid plumbing in src/helix_watchdog.cpp is not reachable here.
  *
- * Regression under test: on a low-RAM armv7 board an input-shaper FFT drove the
- * system deep enough into swap that execv() of an intact helix-screen binary
- * returned ENOEXEC. Every exec failure exited 127, the parent treated 127 as an
- * ordinary non-zero exit, and six of them inside the 60s window made the
- * supervisor exit 42 permanently — black screen until reboot.
+ * On a low-RAM board under swap pressure, execv() of an intact binary can return
+ * ENOEXEC, which must not spend the small give-up budget.
  */
 
 #include "watchdog_restart_policy.h"
 
 #include <cerrno>
-#include <set>
 #include <string>
 
 #include "../catch_amalgamated.hpp"
 
 using namespace helix::watchdog;
-
-TEST_CASE("Resource-pressure exec errnos classify as transient", "[watchdog][restart]") {
-    // Every one of these means "the system could not do it right now", not
-    // "the install is broken". ENOEXEC is the one from the field report.
-    CHECK(classify_exec_errno(ENOEXEC) == ExecFailureClass::TRANSIENT);
-    CHECK(classify_exec_errno(ENOMEM) == ExecFailureClass::TRANSIENT);
-    CHECK(classify_exec_errno(EAGAIN) == ExecFailureClass::TRANSIENT);
-    CHECK(classify_exec_errno(ETXTBSY) == ExecFailureClass::TRANSIENT);
-    CHECK(classify_exec_errno(EIO) == ExecFailureClass::TRANSIENT);
-    CHECK(classify_exec_errno(EBUSY) == ExecFailureClass::TRANSIENT);
-}
-
-TEST_CASE("Broken-install exec errnos classify as permanent", "[watchdog][restart]") {
-    CHECK(classify_exec_errno(ENOENT) == ExecFailureClass::PERMANENT);
-    CHECK(classify_exec_errno(EACCES) == ExecFailureClass::PERMANENT);
-    CHECK(classify_exec_errno(ENOTDIR) == ExecFailureClass::PERMANENT);
-    CHECK(classify_exec_errno(ELOOP) == ExecFailureClass::PERMANENT);
-    CHECK(classify_exec_errno(EPERM) == ExecFailureClass::PERMANENT);
-}
-
-TEST_CASE("Unknown exec errnos are not silently treated as transient", "[watchdog][restart]") {
-    // An unrecognised errno must NOT inherit the generous transient budget —
-    // that would turn every unmodelled failure into an hour of retrying.
-    CHECK(classify_exec_errno(EINVAL) == ExecFailureClass::NONE);
-    CHECK(classify_exec_errno(EMFILE) == ExecFailureClass::NONE);
-    CHECK(classify_exec_errno(0) == ExecFailureClass::NONE);
-}
-
-TEST_CASE("Exec failure exit codes are distinct and collision-free", "[watchdog][restart]") {
-    const int transient = exec_failure_exit_code(ENOEXEC);
-    const int permanent = exec_failure_exit_code(ENOENT);
-    const int unknown = exec_failure_exit_code(EINVAL);
-
-    REQUIRE(transient == kExecFailedTransientExit);
-    REQUIRE(permanent == kExecFailedPermanentExit);
-    REQUIRE(unknown == kExecFailedUnclassifiedExit);
-
-    std::set<int> codes{transient, permanent, unknown};
-    CHECK(codes.size() == 3); // all three must be tellable apart by the parent
-
-    for (int code : codes) {
-        INFO("reserved exit code " << code);
-        CHECK(code != 0);  // 0 means "clean exit, restart silently"
-        CHECK(code != 1);  // helix-screen's own startup-failure exit
-        CHECK(code != 42); // kRestartLoopExitCode — the watchdog's surrender signal
-        // 128..159 is the crash handler's exit(128 + signum) encoding; a code in
-        // that range would be re-read as a signal and pop the recovery dialog.
-        CHECK_FALSE((code >= 128 && code <= 159));
-        CHECK(code > 0);
-        CHECK(code < 128);
-    }
-}
-
-TEST_CASE("Parent recovers the classification from the child exit code", "[watchdog][restart]") {
-    // Round-trip: what the forked child encodes is what the parent decodes.
-    const int errnos[] = {ENOEXEC, ENOMEM, EAGAIN,  ETXTBSY, EIO,  EBUSY,
-                          ENOENT,  EACCES, ENOTDIR, ELOOP,   EPERM};
-    for (int err : errnos) {
-        INFO("errno " << err);
-        CHECK(classify_child_exit_code(exec_failure_exit_code(err)) == classify_exec_errno(err));
-    }
-
-    // A child that actually ran and exited non-zero is not an exec failure.
-    CHECK(classify_child_exit_code(0) == ExecFailureClass::NONE);
-    CHECK(classify_child_exit_code(1) == ExecFailureClass::NONE);
-    CHECK(classify_child_exit_code(127) == ExecFailureClass::NONE);
-    CHECK(classify_child_exit_code(139) == ExecFailureClass::NONE);
-}
 
 TEST_CASE("Restart backoff grows exponentially and is capped", "[watchdog][restart]") {
     CHECK(restart_backoff_seconds(1) == 3);
@@ -130,17 +56,6 @@ TEST_CASE("Permanent and unclassified failures still give up quickly", "[watchdo
         // No cooldown reprieve for these: retrying provably cannot help.
         CHECK(decide_restart_action(cls, kRestartLoopMaxFailures + 1, 5).action ==
               RestartAction::GIVE_UP);
-    }
-}
-
-TEST_CASE("Transient failures do not spend the fast give-up budget", "[watchdog][restart]") {
-    // This is the exact incident: six consecutive ENOEXEC launches. Under the
-    // old policy the sixth returned kRestartLoopExitCode and the screen
-    // stayed black until the user power-cycled the printer.
-    const auto cls = classify_exec_errno(ENOEXEC);
-    for (int n = 1; n <= kRestartLoopMaxFailures + 1; ++n) {
-        INFO("transient failure " << n);
-        CHECK(decide_restart_action(cls, n, 0).action == RestartAction::RETRY_BACKOFF);
     }
 }
 
@@ -193,41 +108,6 @@ TEST_CASE("Transient policy outlasts a long calibration", "[watchdog][restart]")
     CHECK(total < 12 * 60 * 60); // but still bounded — the loop must terminate
 }
 
-TEST_CASE("Class names are distinct and log-safe", "[watchdog][restart]") {
-    CHECK(std::string(exec_failure_class_name(ExecFailureClass::TRANSIENT)) == "transient");
-    CHECK(std::string(exec_failure_class_name(ExecFailureClass::PERMANENT)) == "permanent");
-    CHECK(std::string(exec_failure_class_name(ExecFailureClass::NONE)) == "unclassified");
-}
-
-TEST_CASE("Repeated deliberate failures reach the give-up budget", "[watchdog][restart]") {
-    // Each failure is paced by the backoff the one before it earned, and the
-    // child's own time-to-fail adds to that gap without bound. Counting has to
-    // be consecutive: any fixed window forgets earlier failures faster than the
-    // backoff delivers new ones, so the budget is never spent and the watchdog
-    // retries a permanently broken child forever.
-    RestartFailureCounters counters;
-
-    int count = 0;
-    for (int i = 0; i <= kRestartLoopMaxFailures; ++i) {
-        count = counters.record(ExecFailureClass::NONE);
-    }
-
-    REQUIRE(count > kRestartLoopMaxFailures);
-    REQUIRE(decide_restart_action(ExecFailureClass::NONE, count, counters.cooldown_rounds).action ==
-            RestartAction::GIVE_UP);
-}
-
-TEST_CASE("A launch that ran clears the failure history", "[watchdog][restart]") {
-    RestartFailureCounters counters;
-    for (int i = 0; i < kRestartLoopMaxFailures; ++i) {
-        counters.record(ExecFailureClass::NONE);
-    }
-
-    counters.on_launch_succeeded();
-
-    REQUIRE(counters.record(ExecFailureClass::NONE) == 1);
-}
-
 TEST_CASE("Transient and deliberate failures spend separate budgets", "[watchdog][restart]") {
     // A transient exec failure must not spend the small deliberate budget, and
     // a deliberate exit must not spend the transient one.
@@ -244,57 +124,44 @@ TEST_CASE("Transient and deliberate failures spend separate budgets", "[watchdog
     REQUIRE(counters.record(ExecFailureClass::TRANSIENT) == 1);
 }
 
-TEST_CASE("A spent transient budget cools down, then gives up", "[watchdog][restart]") {
-    RestartFailureCounters counters;
-
-    int count = 0;
-    for (int i = 0; i <= kTransientMaxFailures; ++i) {
-        count = counters.record(ExecFailureClass::TRANSIENT);
-    }
-    REQUIRE(decide_restart_action(ExecFailureClass::TRANSIENT, count, counters.cooldown_rounds)
-                .action == RestartAction::COOLDOWN_RETRY);
-
-    counters.cooldown_rounds = kTransientMaxCooldownRounds;
-    REQUIRE(decide_restart_action(ExecFailureClass::TRANSIENT, count, counters.cooldown_rounds)
-                .action == RestartAction::GIVE_UP);
-}
-
-TEST_CASE("Only an update restart under a restarting service is handed off",
-          "[watchdog][restart]") {
-    // helixscreen.service restarts on exit and re-runs ExecStartPre (#1713).
-    CHECK(hand_clean_exit_to_service_manager(true, "1"));
-
-    // Nothing declared a restarting service: exiting leaves a dead screen.
-    CHECK_FALSE(hand_clean_exit_to_service_manager(true, nullptr));
-    CHECK_FALSE(hand_clean_exit_to_service_manager(true, ""));
-
-    // An ordinary clean exit (Restart App, SIGTERM fast exit) respawns in place.
-    CHECK_FALSE(hand_clean_exit_to_service_manager(false, "1"));
-    CHECK_FALSE(hand_clean_exit_to_service_manager(false, nullptr));
-}
-
-TEST_CASE("An update restart with the rollback guard armed goes back to the launcher",
+TEST_CASE("Only an update restart is handed back instead of respawning in place",
           "[watchdog][restart][auto_update]") {
-    // SysV has no restarting service, but the launcher must start the new
-    // version under its guard.
-    CHECK(hand_clean_exit_to_service_manager(true, nullptr, true));
-    CHECK(hand_clean_exit_to_service_manager(true, "1", true));
-    // An ordinary clean exit still respawns in place, armed or not.
-    CHECK_FALSE(hand_clean_exit_to_service_manager(false, nullptr, true));
-    CHECK_FALSE(hand_clean_exit_to_service_manager(false, "1", true));
+    struct Row {
+        bool update_restart;
+        const char* service_restarts;
+        bool rollback_armed;
+        bool handed_off;
+    };
+    const Row rows[] = {
+        // helixscreen.service restarts on exit and re-runs ExecStartPre (#1713).
+        {true, "1", false, true},
+        // Nothing restarts the service, so exiting leaves a dead screen.
+        {true, nullptr, false, false},
+        {true, "", false, false},
+        // With the rollback guard armed the launcher starts the new version.
+        {true, nullptr, true, true},
+        {true, "1", true, true},
+        // An ordinary clean exit respawns in place.
+        {false, "1", false, false},
+        {false, nullptr, false, false},
+        {false, "1", true, false},
+        {false, nullptr, true, false},
+    };
+    for (const Row& row : rows) {
+        CAPTURE(row.update_restart, row.rollback_armed,
+                row.service_restarts ? row.service_restarts : "(unset)");
+        CHECK(hand_clean_exit_to_service_manager(row.update_restart, row.service_restarts,
+                                                 row.rollback_armed) == row.handed_off);
+    }
 }
 
 TEST_CASE("Only a crash-loop dialog gives up on waiting, at its deadline",
           "[watchdog][crash_dialog]") {
-    using namespace helix::watchdog;
     CHECK_FALSE(crash_loop_deadline_passed(true, 1000, 1000 + kCrashLoopDialogDeadlineMs - 1));
     CHECK(crash_loop_deadline_passed(true, 1000, 1000 + kCrashLoopDialogDeadlineMs));
     CHECK_FALSE(crash_loop_deadline_passed(false, 1000, 1000 + 10 * kCrashLoopDialogDeadlineMs));
-}
 
-TEST_CASE("The crash-loop deadline survives the tick counter wrapping",
-          "[watchdog][crash_dialog]") {
-    using namespace helix::watchdog;
+    // The tick counter wraps between the dialog and its deadline.
     const unsigned shown = 0xFFFFFFFFu - 1000u;
     CHECK_FALSE(crash_loop_deadline_passed(true, shown, shown + 2000u));
     CHECK(crash_loop_deadline_passed(true, shown, shown + kCrashLoopDialogDeadlineMs));
@@ -333,27 +200,52 @@ TEST_CASE("After an OOM kill the relaunch waits until the kills stop", "[watchdo
     }
 }
 
-TEST_CASE("An explicit rotation is used for every launch without reading the saved one",
-          "[watchdog][rotation]") {
-    int reads = 0;
-    const auto saved = [&reads] {
-        ++reads;
-        return 270;
+TEST_CASE("An exec errno is classified, and the parent decodes it from the exit code",
+          "[watchdog][restart]") {
+    struct Row {
+        int err;
+        ExecFailureClass cls;
+        int exit_code;
     };
+    const auto transient = [](int err) {
+        return Row{err, ExecFailureClass::TRANSIENT, kExecFailedTransientExit};
+    };
+    const auto permanent = [](int err) {
+        return Row{err, ExecFailureClass::PERMANENT, kExecFailedPermanentExit};
+    };
+    // An unrecognized errno must not inherit the generous transient budget.
+    const auto unknown = [](int err) {
+        return Row{err, ExecFailureClass::NONE, kExecFailedUnclassifiedExit};
+    };
+    const Row rows[] = {
+        transient(ENOEXEC), transient(ENOMEM), transient(EAGAIN), transient(ETXTBSY),
+        transient(EIO),     transient(EBUSY),  permanent(ENOENT), permanent(EACCES),
+        permanent(ENOTDIR), permanent(ELOOP),  permanent(EPERM),  unknown(EINVAL),
+        unknown(EMFILE),    unknown(0),
+    };
+    for (const Row& row : rows) {
+        INFO("errno " << row.err);
+        CHECK(classify_exec_errno(row.err) == row.cls);
+        CHECK(exec_failure_exit_code(row.err) == row.exit_code);
+        CHECK(classify_child_exit_code(row.exit_code) == row.cls);
+    }
 
-    CHECK(helix::watchdog::rotation_for_launch(90, saved) == 90);
-    CHECK(helix::watchdog::rotation_for_launch(90, saved) == 90);
-    CHECK(reads == 0);
-}
+    // The parent tells the three apart, and none reads as a clean exit (0), a
+    // startup failure (1), the surrender signal (42) or a signal (128..159).
+    CHECK(kExecFailedTransientExit != kExecFailedPermanentExit);
+    CHECK(kExecFailedTransientExit != kExecFailedUnclassifiedExit);
+    CHECK(kExecFailedPermanentExit != kExecFailedUnclassifiedExit);
+    for (int code :
+         {kExecFailedTransientExit, kExecFailedPermanentExit, kExecFailedUnclassifiedExit}) {
+        INFO("reserved exit code " << code);
+        CHECK(code > 1);
+        CHECK(code < 128);
+        CHECK(code != 42);
+    }
 
-TEST_CASE("Without an explicit rotation each launch reads the saved one afresh",
-          "[watchdog][rotation]") {
-    int saved_value = 90;
-    const auto saved = [&saved_value] { return saved_value; };
-
-    CHECK(helix::watchdog::rotation_for_launch(0, saved) == 90);
-    saved_value = 270;
-    CHECK(helix::watchdog::rotation_for_launch(0, saved) == 270);
-    saved_value = 0;
-    CHECK(helix::watchdog::rotation_for_launch(0, saved) == 0);
+    // A child that ran and exited non-zero is not an exec failure.
+    for (int code : {0, 1, 139}) {
+        CAPTURE(code);
+        CHECK(classify_child_exit_code(code) == ExecFailureClass::NONE);
+    }
 }

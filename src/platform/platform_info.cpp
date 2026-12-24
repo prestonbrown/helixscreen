@@ -2,6 +2,7 @@
 #include "platform_info.h"
 
 #include "board_identity.h"
+#include "core/file_io.h"
 #include "env_knobs.h"
 #include "helix_features.h"
 
@@ -277,6 +278,12 @@ bool elegoo_cosmos_host(const std::string& probe_root) {
 bool centauri_carbon_partition_present(const std::string& probe_root) {
     struct ::stat st {};
     return ::stat(rooted(probe_root, "/user-resource").c_str(), &st) == 0 && S_ISDIR(st.st_mode);
+}
+
+bool device_tree_soc_is(const std::string& soc, const std::string& probe_root) {
+    const auto compatible =
+        text_io::read_file(rooted(probe_root, "/proc/device-tree/compatible"), 4096);
+    return compatible && !soc.empty() && compatible->find(soc) != std::string::npos;
 }
 
 const char* flashforge_machine_display_name(FlashForgeMachine machine) {

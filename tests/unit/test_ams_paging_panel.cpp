@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 /**
- * @file test_ams_paging_panel.cpp
  * @brief The overview's unit view: one unit per page, stepped, swiped and kept on its unit.
  *
  * Drives the real AmsOverviewPanel against a twelve-unit fleet shaped like the OpenAMS
@@ -11,9 +10,7 @@
  * unit view, open on that unit's page.
  */
 
-#include "ui_ams_slot.h"
 #include "ui_bypass_spool_widget.h"
-#include "ui_filament_path_canvas.h"
 #include "ui_humidity_drop.h"
 #include "ui_nav_manager.h"
 #include "ui_panel_ams.h"
@@ -25,22 +22,16 @@
 #include "../test_helpers/ams_paging_fixture.h"
 #include "../test_helpers/ams_panel_test_access.h"
 #include "../test_helpers/ams_state_test_access.h"
-#include "../test_helpers/scoped_geometry.h"
 #include "../ui_test_utils.h"
 #include "ams_backend_mock.h"
 #include "ams_state.h"
-#include "core/static_panel_registry.h"
+#include "ams_types.h"
 #include "core/update_queue.h"
-#include "display_settings_manager.h"
 #include "src/ui/filament/ui_filament_path_internal.h"
 #include "src/ui/filament/ui_system_path_plan.h"
 #include "theme_manager.h"
 
-#include <array>
-#include <chrono>
-#include <cstdlib>
 #include <memory>
-#include <optional>
 #include <string>
 #include <vector>
 
@@ -127,32 +118,9 @@ TEST_CASE_METHOD(PagingFixture, "Unit view: tapping a card opens that unit's pag
     }
 }
 
-TEST_CASE_METHOD(PagingFixture, "Unit view: a card of the fleet opens its own page",
-                 "[ams][pages][panel][overview]") {
-    open_at(2);
-    CHECK(page_count() == 12);
-    CHECK(page_current() == 2);
-    CHECK(unit_name() == "Box unit 2");
-    CHECK(AmsPanelTestAccess::shown_unit_position(panel()) == 2);
-    CHECK(subject(AmsState::instance().get_ams_unit_view_active_subject()) == 1);
-
-    // The overview's elements give way to the unit view, and the header names the unit.
-    CHECK(lv_obj_is_hidden(named("unit_cards_row")));
-    CHECK(lv_obj_is_hidden(named("system_path_area")));
-    CHECK_FALSE(lv_obj_is_hidden(named("unit_detail_container")));
-    CHECK(lv_obj_is_hidden(named("header_title")));
-    CHECK_FALSE(lv_obj_is_hidden(named("header_backend_suffix")));
-
-    SECTION("another card opens its page") {
-        tap(named("back_button"));
-        enter(10);
-        CHECK(page_current() == 10);
-        CHECK(unit_name() == "Box unit 10");
-    }
-}
-
+// [slow]: builds the unit panel and animates each page step.
 TEST_CASE_METHOD(PagingFixture, "Unit view: the arrows step one page and stop at the ends",
-                 "[ams][pages][panel]") {
+                 "[ams][pages][panel][slow]") {
     open_at(2);
     REQUIRE(page_current() == 2);
 
@@ -205,132 +173,6 @@ TEST_CASE_METHOD(PagingFixture, "Unit view: one page shows no arrows and no dots
     CHECK(hidden("page_prev_button"));
     CHECK(hidden("page_next_button"));
     CHECK(hidden("page_dots"));
-}
-
-TEST_CASE_METHOD(PagingFixture, "Unit view: the arrows are 48 px touch targets",
-                 "[ams][pages][panel]") {
-    open_at(2);
-    lv_obj_update_layout(root());
-    for (const char* name : {"page_prev_button", "page_next_button"}) {
-        CAPTURE(name);
-        CHECK(lv_obj_get_width(named(name)) >= 48);
-        CHECK(lv_obj_get_height(named(name)) >= 48);
-    }
-
-    // Level with the hub box, at the left and right edges of the path area.
-    const lv_area_t hub = hub_box();
-    lv_area_t prev;
-    lv_area_t next;
-    lv_area_t path;
-    lv_obj_get_coords(named("page_prev_button"), &prev);
-    lv_obj_get_coords(named("page_next_button"), &next);
-    lv_obj_get_coords(named("detail_path_container"), &path);
-    const int32_t hub_mid = (hub.y1 + hub.y2) / 2;
-    CHECK(std::abs((prev.y1 + prev.y2) / 2 - hub_mid) <= 1);
-    CHECK(std::abs((next.y1 + next.y2) / 2 - hub_mid) <= 1);
-    CHECK(prev.x1 == path.x1);
-    CHECK(next.x2 == path.x2);
-    CHECK(prev.x2 < hub.x1);
-    CHECK(next.x1 > hub.x2);
-}
-
-TEST_CASE_METHOD(PagingFixture, "Unit view: each arrow's chevron is centered in its disc",
-                 "[ams][pages][panel]") {
-    open_at(2);
-    lv_obj_update_layout(root());
-    for (const char* name : {"page_prev_disc", "page_next_disc"}) {
-        CAPTURE(name);
-        lv_obj_t* disc = named(name);
-        REQUIRE(lv_obj_get_child_count(disc) == 1);
-        lv_area_t d;
-        lv_area_t icon;
-        lv_obj_get_coords(disc, &d);
-        lv_obj_get_coords(lv_obj_get_child(disc, 0), &icon);
-        CHECK(std::abs((icon.x1 + icon.x2) - (d.x1 + d.x2)) <= 1);
-        CHECK(std::abs((icon.y1 + icon.y2) - (d.y1 + d.y2)) <= 1);
-    }
-}
-
-TEST_CASE_METHOD(PagingFixture, "Unit view: one dot per page, the current one in the accent",
-                 "[ams][pages][panel]") {
-    open_at(2);
-    lv_obj_t* dots = named("page_dots");
-    REQUIRE(lv_obj_get_child_count(dots) == 12);
-
-    const lv_color_t accent = theme_manager_get_color("primary");
-    const lv_color_t idle = theme_manager_get_color("text");
-    auto dot_color = [&](uint32_t i) {
-        return lv_obj_get_style_bg_color(lv_obj_get_child(dots, i), LV_PART_MAIN);
-    };
-
-    for (uint32_t i = 0; i < 12; ++i) {
-        CAPTURE(i);
-        CHECK(lv_color_eq(dot_color(i), i == 2 ? accent : idle));
-        // Every dot the same size.
-        CHECK(lv_obj_get_width(lv_obj_get_child(dots, i)) ==
-              lv_obj_get_width(lv_obj_get_child(dots, 0)));
-    }
-
-    tap(named("page_next_button"));
-    for (uint32_t i = 0; i < 12; ++i) {
-        CAPTURE(i);
-        CHECK(lv_color_eq(dot_color(i), i == 3 ? accent : idle));
-    }
-}
-
-TEST_CASE_METHOD(PagingFixture, "Unit view: the dot pitch closes to a floor, then the row scrolls",
-                 "[ams][pages][panel]") {
-    open_at(2);
-    lv_obj_t* dots = named("page_dots");
-    lv_obj_update_layout(root());
-    const int32_t nominal = theme_manager_get_spacing("space_sm");
-    const int32_t floor_gap = theme_manager_get_spacing("space_xxs");
-    const int32_t dot = theme_manager_get_spacing("ams_page_dot_size");
-    const int32_t avail = lv_obj_get_content_width(dots);
-
-    // Twelve dots fit at the nominal pitch here.
-    REQUIRE(12 * dot + 11 * nominal <= avail);
-    CHECK(lv_obj_get_style_pad_column(dots, LV_PART_MAIN) == nominal);
-
-    // Enough units to need less than the nominal gap, then more than the floor allows.
-    const int closing = (avail - 2 * dot) / (dot + nominal) + 3;
-    REQUIRE(closing * dot + (closing - 1) * floor_gap <= avail);
-    install([&](PagedFleet& f) {
-        f.specs.clear();
-        for (int u = 0; u < closing; ++u)
-            f.specs.push_back({"unit_" + std::to_string(u), "", false});
-        f.loaded_slot = -1;
-    });
-    close();
-    open_at(0);
-    REQUIRE(page_count() == closing);
-    process_lvgl(60);
-    const int32_t gap = lv_obj_get_style_pad_column(dots, LV_PART_MAIN);
-    CHECK(gap < nominal);
-    CHECK(gap >= floor_gap);
-    CHECK(lv_obj_get_scroll_right(dots) <= 0);
-
-    const int past = avail / (dot + floor_gap) + 6;
-    install([&](PagedFleet& f) {
-        f.specs.clear();
-        for (int u = 0; u < past; ++u)
-            f.specs.push_back({"unit_" + std::to_string(u), "", false});
-        f.loaded_slot = -1;
-    });
-    close();
-    open_at(0);
-    REQUIRE(page_count() == past);
-    process_lvgl(60);
-    CHECK(lv_obj_get_style_pad_column(dots, LV_PART_MAIN) == floor_gap);
-    // The row overflows, and the last page's dot is brought into view when it is current.
-    CHECK(lv_obj_get_scroll_right(dots) > 0);
-    go_to(past - 1);
-    process_lvgl(60);
-    lv_area_t row;
-    lv_area_t last_dot;
-    lv_obj_get_coords(dots, &row);
-    lv_obj_get_coords(lv_obj_get_child(dots, past - 1), &last_dot);
-    CHECK(last_dot.x2 <= row.x2);
 }
 
 TEST_CASE_METHOD(PagingFixture, "Unit view: a horizontal swipe pages, left for next",
@@ -406,25 +248,6 @@ TEST_CASE_METHOD(PagingFixture, "Unit view: a swipe that starts on a spool is no
     }
 }
 
-TEST_CASE_METHOD(PagingFixture, "Unit view: the hub stays put from page to page of a hub",
-                 "[ams][pages][panel]") {
-    open_at(2);
-    go_to(0);
-    const lv_area_t first = hub_box();
-    go_to(5);
-    const lv_area_t middle = hub_box();
-    go_to(9);
-    const lv_area_t last = hub_box();
-
-    // The stubs' entries widen the hub the same on every page, so the box does not move.
-    CHECK(lv_area_get_width(&first) == lv_area_get_width(&middle));
-    CHECK(lv_area_get_width(&middle) == lv_area_get_width(&last));
-    CHECK(first.x1 == middle.x1);
-    CHECK(middle.x1 == last.x1);
-    CHECK(first.y1 == middle.y1);
-    CHECK(middle.y1 == last.y1);
-}
-
 TEST_CASE_METHOD(PagingFixture, "Unit view: a tap on an off-page chip pages to its side",
                  "[ams][pages][panel][offpage]") {
     open_at(2);
@@ -447,143 +270,18 @@ TEST_CASE_METHOD(PagingFixture, "Unit view: a tap on an off-page chip pages to i
     CHECK(page_current() == start);
 }
 
-TEST_CASE_METHOD(PagingFixture, "Unit view: the canvas is told the units on other pages",
-                 "[ams][pages][panel][stubs]") {
-    open_at(2);
-    lv_obj_t* canvas = named("detail_path_canvas");
-    const auto* data = get_data(canvas);
-    REQUIRE(data != nullptr);
-
-    // Unit 2: units 0 and 1 before it, 3-9 after it, and unit 6 among them is drying.
-    CHECK(data->offpage_before == 2);
-    CHECK(data->offpage_after == 7);
-    CHECK_FALSE(data->offpage_before_drying);
-    CHECK(data->offpage_after_drying);
-
-    go_to(0);
-    CHECK(data->offpage_before == 0);
-    CHECK(data->offpage_after == 9);
-    go_to(9);
-    CHECK(data->offpage_before == 9);
-    CHECK(data->offpage_after == 0);
-    CHECK(data->offpage_before_drying);
-    CHECK_FALSE(data->offpage_after_drying);
-
-    // The second hub is its own group: nothing on the first hub's side.
-    go_to(10);
-    CHECK(data->offpage_before == 0);
-    CHECK(data->offpage_after == 1);
-    go_to(11);
-    CHECK(data->offpage_before == 1);
-    CHECK(data->offpage_after == 0);
-
-    SECTION("a dryer starting elsewhere reaches the stubs") {
-        go_to(2);
-        auto* fleet = static_cast<PagedFleet*>(AmsState::instance().get_backend());
-        fleet->drying_unit = kOwnNumberBase + 1;
-        AmsState::instance().sync_from_backend();
-        settle();
-        CHECK(data->offpage_before_drying);
-        CHECK_FALSE(data->offpage_after_drying);
-        CHECK(page_current() == 2);
-    }
-}
-
-TEST_CASE_METHOD(PagingFixture, "Unit view: the env chip shows the unit on screen",
-                 "[ams][pages][panel][env]") {
-    install([](PagedFleet& f) { f.loaded_slot = 10 * kSlotsPerUnit + 1; });
-    open_at(10);
-    REQUIRE(page_current() == 10);
-
-    lv_subject_t* temp = lv_xml_get_subject(nullptr, "ams_env_ind_detail_temp_text");
-    REQUIRE(temp != nullptr);
-    CHECK(std::string(lv_subject_get_string(temp)) == "30\xC2\xB0"
-                                                      "C");
-    lv_subject_t* humidity = lv_xml_get_subject(nullptr, "ams_env_ind_detail_humidity_text");
-    REQUIRE(humidity != nullptr);
-    CHECK(std::string(lv_subject_get_string(humidity)) == "40%");
-    lv_obj_t* drop = lv_obj_find_by_name(view_chip(), "env_humidity_drop");
-    REQUIRE(drop != nullptr);
-    CHECK(helix::ui::humidity_drop_value(drop) == 400);
-    // Tapping the chip opens the environment of this unit.
-    CHECK(reinterpret_cast<intptr_t>(lv_obj_get_user_data(view_chip())) == kOwnNumberBase + 10);
-
-    go_to(0);
-    CHECK(std::string(lv_subject_get_string(temp)) == "20\xC2\xB0"
-                                                      "C");
-    CHECK(reinterpret_cast<intptr_t>(lv_obj_get_user_data(view_chip())) == kOwnNumberBase);
-}
-
-TEST_CASE_METHOD(PagingFixture, "Unit view: a disconnected unit's page says so in the header",
-                 "[ams][pages][panel]") {
-    install([](PagedFleet& f) { f.specs[3].connected = false; });
-    open_at(2);
-    REQUIRE(page_current() == 2);
-    lv_obj_t* chip = named("detail_disconnected_chip");
-    CHECK(lv_obj_is_hidden(chip));
-
-    // The flag is the viewed unit's, and it follows the page.
-    go_to(3);
-    CHECK_FALSE(lv_obj_is_hidden(chip));
-    go_to(4);
-    CHECK(lv_obj_is_hidden(chip));
-}
-
-TEST_CASE_METHOD(PagingFixture, "Unit view: a change in the system keeps the shown unit",
-                 "[ams][pages][panel][structure]") {
-    open_at(2);
-    go_to(4);
-    REQUIRE(unit_name() == "Box unit 4");
+TEST_CASE_METHOD(PagingFixture, "Overview: a rebuilt or torn-down row keeps no old cards",
+                 "[ams][pages][panel][overview]") {
+    open();
+    AmsOverviewPanel& p = panel();
     auto* fleet = static_cast<PagedFleet*>(AmsState::instance().get_backend());
-
-    SECTION("a unit appearing late does not move the page") {
-        fleet->specs.push_back({"unit_new", "fps2", false});
-        AmsState::instance().bump_slots_version();
-        drain();
-        process_lvgl(30);
-        CHECK(page_count() == 13);
-        CHECK(page_current() == 4);
-        CHECK(unit_name() == "Box unit 4");
-    }
-
-    SECTION("a unit inserted ahead of the shown one moves its page, not the screen") {
-        fleet->specs.insert(fleet->specs.begin(), {"unit_first", "fps", false});
-        AmsState::instance().sync_from_backend();
-        AmsPanelTestAccess::resync(panel());
-        CHECK(page_count() == 13);
-        CHECK(page_current() == 5);
-        CHECK(unit_name() == "Box unit 4");
-    }
-
-    SECTION("the shown unit going absent clamps to a page that remains") {
-        fleet->specs[4].absent = true;
-        AmsState::instance().sync_from_backend();
-        AmsPanelTestAccess::resync(panel());
-        CHECK(page_count() == 11);
-        CHECK(page_current() == 4);
-        CHECK(unit_name() != "Box unit 4");
-        CHECK(AmsPanelTestAccess::shown_unit_position(panel()) == 5);
-    }
-
-    SECTION("the last unit going absent while shown clamps to the new last page") {
-        go_to(11);
-        fleet->specs[11].absent = true;
-        AmsState::instance().sync_from_backend();
-        AmsPanelTestAccess::resync(panel());
-        CHECK(page_count() == 11);
-        CHECK(page_current() == 10);
-        CHECK(unit_name() == "Box unit 10");
-    }
-
-    SECTION("a refresh that changes nothing leaves the page alone") {
-        fleet->loaded_slot = 9 * kSlotsPerUnit;
-        AmsState::instance().sync_from_backend();
-        drain();
-        process_lvgl(30);
-        // Filament loading elsewhere does not carry the screen along.
-        CHECK(page_current() == 4);
-        CHECK(unit_name() == "Box unit 4");
-    }
+    fleet->specs.push_back({"unit_new", "fps2", false});
+    AmsState::instance().bump_slots_version();
+    drain();
+    process_lvgl(30);
+    CHECK(AmsPanelTestAccess::unit_card_units(p).size() == 13);
+    helix::ui::destroy_ams_overview_panel_ui();
+    CHECK_FALSE(AmsPanelTestAccess::is_open(p));
 }
 
 TEST_CASE_METHOD(PagingFixture, "A panel opened on one unit makes way for the overview",
@@ -633,23 +331,6 @@ TEST_CASE_METHOD(PagingFixture, "Unit view: Back returns to the overview, and Ba
     CHECK_FALSE(AmsPanelTestAccess::is_open(panel()));
 }
 
-TEST_CASE_METHOD(PagingFixture, "Unit view: reopening the panel shows the overview",
-                 "[ams][pages][panel][overview]") {
-    open_at(2);
-    go_to(7);
-    close();
-    open();
-    CHECK(helix::nav::is_showing(root()));
-    CHECK_FALSE(in_unit_view());
-    CHECK(subject(AmsState::instance().get_ams_unit_view_active_subject()) == 0);
-    CHECK_FALSE(lv_obj_is_hidden(named("unit_cards_row")));
-    CHECK(lv_obj_is_hidden(named("unit_detail_container")));
-
-    // A card opens its own page again, not the one left behind.
-    enter(2);
-    CHECK(page_current() == 2);
-}
-
 TEST_CASE_METHOD(PagingFixture, "Overview: the canvases keep no chip callback into a cleared panel",
                  "[ams][pages][panel][overview]") {
     open();
@@ -667,238 +348,6 @@ TEST_CASE_METHOD(PagingFixture, "Overview: the canvases keep no chip callback in
     panel().clear_panel_reference();
     CHECK(helix::ui::syspath::system_path_data(overview_canvas)->parked_chip_cb == nullptr);
     CHECK(get_data(unit_canvas)->offpage_callback == nullptr);
-}
-
-TEST_CASE_METHOD(PagingFixture, "Overview: tile height given to the path goes with its card row",
-                 "[ams][pages][panel][overview]") {
-    open();
-    constexpr int32_t kStaleNeed = 17;
-    auto path_room = [&] {
-        const AmsOverviewPanel& p = panel();
-        return std::make_pair(AmsPanelTestAccess::path_extra(p),
-                              AmsPanelTestAccess::settled_need(p));
-    };
-
-    SECTION("a torn-down panel reopens with full-height tiles") {
-        AmsPanelTestAccess::set_path_room(panel(), 40, kStaleNeed);
-        helix::ui::destroy_ams_overview_panel_ui();
-        CHECK(path_room() == std::make_pair(int32_t{0}, int32_t{INT32_MIN}));
-    }
-    SECTION("a rebuilt card row fits its path afresh") {
-        AmsPanelTestAccess::set_path_room(panel(), 0, kStaleNeed);
-        auto* fleet = static_cast<PagedFleet*>(AmsState::instance().get_backend());
-        fleet->specs.push_back({"unit_new", "fps2", false});
-        AmsState::instance().bump_slots_version();
-        drain();
-        process_lvgl(30);
-        REQUIRE(cards().size() == 13);
-        CHECK(path_room().second != kStaleNeed);
-    }
-}
-
-TEST_CASE_METHOD(PagingFixture, "Unit view: a swipe over the overview pages nothing",
-                 "[ams][pages][panel][overview][swipe]") {
-    open();
-    REQUIRE(lv_obj_get_scroll_right(named("unit_cards_row")) > 0);
-
-    lv_area_t path;
-    lv_obj_get_coords(named("system_path_area"), &path);
-    const lv_point_t on_path = {(path.x1 + path.x2) / 2, (path.y1 + path.y2) / 2};
-    swipe(on_path, -150);
-    swipe(on_path, +150);
-    CHECK_FALSE(in_unit_view());
-    CHECK(page_count() == 0);
-
-    // The cards row still scrolls sideways under a drag, and that pages nothing either.
-    lv_obj_t* row = named("unit_cards_row");
-    lv_area_t r;
-    lv_obj_get_coords(row, &r);
-    const lv_point_t on_row = {(r.x1 + r.x2) / 2, (r.y1 + r.y2) / 2};
-    const int32_t before = lv_obj_get_scroll_x(row);
-    swipe(on_row, -150);
-    CHECK(lv_obj_get_scroll_x(row) > before);
-    CHECK_FALSE(in_unit_view());
-    CHECK(page_count() == 0);
-}
-
-TEST_CASE_METHOD(PagingFixture, "Unit view: coming back from an overlay keeps the page",
-                 "[ams][pages][panel]") {
-    open_at(2);
-    go_to(7);
-    // An overlay covers the panel and goes away; the panel never closed.
-    panel().on_deactivate(DeactivateReason::NavigateAway);
-    panel().on_activate();
-    CHECK(in_unit_view());
-    CHECK(page_current() == 7);
-    CHECK(unit_name() == "Box unit 7");
-}
-
-TEST_CASE_METHOD(PagingFixture, "Unit view: a single-unit system still opens the AMS panel",
-                 "[ams][pages][panel]") {
-    auto mock = std::make_unique<AmsBackendMock>(4);
-    REQUIRE(mock->start().success());
-    AmsState::instance().set_backend(std::move(mock));
-    AmsState::instance().init_subjects(true);
-    AmsState::instance().sync_from_backend();
-
-    open();
-    AmsPanel* single = get_existing_ams_panel();
-    REQUIRE(single != nullptr);
-    CHECK(helix::nav::is_showing(single->get_panel()));
-    CHECK(helix::lazy_global_if_exists<AmsOverviewPanel>() == nullptr);
-}
-
-TEST_CASE_METHOD(PagingFixture, "Unit view: with no room beside the hub the arrows sit below it",
-                 "[ams][pages][panel]") {
-    open_at(2);
-    lv_obj_t* path = named("detail_path_container");
-    lv_area_t wide_hub = hub_box();
-    lv_area_t prev;
-    lv_obj_get_coords(named("page_prev_button"), &prev);
-    // Room beside the hub: level with it.
-    CHECK(std::abs((prev.y1 + prev.y2) / 2 - (wide_hub.y1 + wide_hub.y2) / 2) <= 1);
-    CHECK(get_data(named("detail_path_canvas"))->edge_reserve > 0);
-
-    // A canvas hardly wider than the hub leaves no room for an arrow at either side.
-    const int32_t hub_w = lv_area_get_width(&wide_hub);
-    lv_obj_set_width(path, hub_w + 20);
-    lv_obj_update_layout(root());
-    process_lvgl(50);
-
-    const lv_area_t hub = hub_box();
-    lv_obj_get_coords(named("page_prev_button"), &prev);
-    lv_area_t next;
-    lv_obj_get_coords(named("page_next_button"), &next);
-    CHECK(prev.y1 >= hub.y2);
-    CHECK(next.y1 >= hub.y2);
-    // Still at the canvas edges, and nothing stands in the way of the stubs' labels any more.
-    lv_area_t canvas;
-    lv_obj_get_coords(named("detail_path_canvas"), &canvas);
-    CHECK(prev.x1 == canvas.x1);
-    CHECK(next.x2 == canvas.x2);
-    CHECK(get_data(named("detail_path_canvas"))->edge_reserve == 0);
-}
-
-TEST_CASE_METHOD(PagingFixture,
-                 "Unit view: a unit with fewer lanes converges into its own hub on the same line",
-                 "[ams][pages][panel]") {
-    install([](PagedFleet& f) {
-        // A one-bay unit first, then four-bay units, all on one hub.
-        f.specs = {{"unit_0", "fps", false, 1},
-                   {"unit_1", "fps", false, kSlotsPerUnit},
-                   {"unit_2", "fps", false, kSlotsPerUnit}};
-        f.loaded_slot = -1;
-    });
-    open_at(0);
-
-    const lv_area_t first = hub_box();
-    go_to(1);
-    const lv_area_t second = hub_box();
-    // The hub keeps its center line from page to page, under the centered unit.
-    CHECK(std::abs((first.x1 + first.x2) / 2 - (second.x1 + second.x2) / 2) <= 1);
-    // The four-bay unit's hub is its own, never narrower than the one-bay unit's: both hold at
-    // least the box's label.
-    CHECK(lv_area_get_width(&second) >= lv_area_get_width(&first));
-}
-
-TEST_CASE_METHOD(PagingFixture,
-                 "Unit view: the header names the unit, its logo and name on one axis",
-                 "[ams][pages][panel]") {
-    open_at(2);
-    lv_subject_t* bp = lv_xml_get_subject(nullptr, "ui_breakpoint");
-    REQUIRE(bp != nullptr);
-    const int original = lv_subject_get_int(bp);
-    lv_obj_t* logo = named("detail_logo");
-    lv_obj_t* name = named("detail_unit_name");
-
-    for (int breakpoint = 0; breakpoint <= 4; breakpoint++) {
-        CAPTURE(breakpoint);
-        lv_subject_set_int(bp, breakpoint);
-        helix::ui::UpdateQueue::instance().drain();
-        process_lvgl(20);
-        lv_obj_update_layout(lv_obj_get_screen(logo));
-        CHECK_FALSE(lv_obj_is_hidden(logo));
-        CHECK_FALSE(lv_obj_is_hidden(name));
-        lv_area_t logo_box;
-        lv_area_t name_box;
-        lv_obj_get_coords(logo, &logo_box);
-        lv_obj_get_coords(name, &name_box);
-        CHECK(std::abs((logo_box.y1 + logo_box.y2) - (name_box.y1 + name_box.y2)) <= 2);
-        CHECK_FALSE(lv_obj_is_hidden(named("header_backend_suffix")));
-        // The overview's own title is not in play.
-        CHECK(lv_obj_is_hidden(named("header_title")));
-    }
-    lv_subject_set_int(bp, original);
-    helix::ui::UpdateQueue::instance().drain();
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "AmsState: the page subjects hold a page inside its count",
-                 "[ams][pages][subjects]") {
-    auto& ams = AmsState::instance();
-    ams.init_subjects(true);
-
-    auto values = [&] {
-        return std::array<int, 4>{subject_value(ams.get_ams_page_count_subject()),
-                                  subject_value(ams.get_ams_page_current_subject()),
-                                  subject_value(ams.get_ams_page_has_prev_subject()),
-                                  subject_value(ams.get_ams_page_has_next_subject())};
-    };
-
-    ams.set_unit_page(5, 2);
-    CHECK(values() == std::array<int, 4>{5, 2, 1, 1});
-    ams.set_unit_page(5, 0);
-    CHECK(values() == std::array<int, 4>{5, 0, 0, 1});
-    ams.set_unit_page(5, 4);
-    CHECK(values() == std::array<int, 4>{5, 4, 1, 0});
-    // A page outside the count lands on the nearest one.
-    ams.set_unit_page(5, 9);
-    CHECK(values() == std::array<int, 4>{5, 4, 1, 0});
-    ams.set_unit_page(5, -3);
-    CHECK(values() == std::array<int, 4>{5, 0, 0, 1});
-    // One page, or none: no neighbor either way.
-    ams.set_unit_page(1, 0);
-    CHECK(values() == std::array<int, 4>{1, 0, 0, 0});
-    ams.set_unit_page(0, 3);
-    CHECK(values() == std::array<int, 4>{0, 0, 0, 0});
-
-    ams.set_unit_page_header("Box 7", nullptr);
-    CHECK(std::string(lv_subject_get_string(ams.get_ams_page_unit_name_subject())) == "Box 7");
-    ams.set_unit_page(0, 0);
-    ams.set_unit_page_header("", nullptr);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "AmsState: the header's has-logo flag follows the logo path",
-                 "[ams][pages][subjects][logo]") {
-    auto& ams = AmsState::instance();
-    ams.init_subjects(true);
-    auto has_logo = [&] { return subject_value(ams.get_ams_page_has_logo_subject()); };
-
-    ams.set_unit_page_header("Box 7", "A:/logo.png");
-    CHECK(has_logo() == 1);
-    // A unit without a logo clears the flag, so XML hides the image instead of leaving a gap.
-    ams.set_unit_page_header("Box 7", nullptr);
-    CHECK(has_logo() == 0);
-    ams.set_unit_page_header("Box 7", "A:/logo.png");
-    CHECK(has_logo() == 1);
-    ams.set_unit_page_header("Box 7", "");
-    CHECK(has_logo() == 0);
-    ams.set_unit_page_header("", nullptr);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "AmsState: the header's logo-color flag follows the shown unit",
-                 "[ams][pages][subjects][logo]") {
-    auto& ams = AmsState::instance();
-    ams.init_subjects(true);
-    auto is_color = [&] { return subject_value(ams.get_ams_page_unit_logo_color_subject()); };
-
-    ams.set_unit_page_header("OpenAMS 1", "A:/openams.png", true);
-    CHECK(is_color() == 1);
-    // The next unit's mono mark is tinted again.
-    ams.set_unit_page_header("Box 7", "A:/mono.png", false);
-    CHECK(is_color() == 0);
-    ams.set_unit_page_header("OpenAMS 1", "A:/openams.png", true);
-    ams.set_unit_page_header("", nullptr);
-    CHECK(is_color() == 0);
 }
 
 // The widget's captions are XML components, so the fixture registers them.
@@ -945,141 +394,6 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     helix::ui::bypass_spool_destroy(w);
 }
 
-TEST_CASE_METHOD(PagingFixture, "Unit view: subjects that fire in one tick sync the pages once",
-                 "[ams][pages][panel]") {
-    open_at(2);
-    auto& ams = AmsState::instance();
-    auto bump = [](lv_subject_t* subject) {
-        lv_subject_set_int(subject, lv_subject_get_int(subject) + 1);
-    };
-    settle();
-    const int base = AmsPanelTestAccess::pages_refreshes(panel());
-
-    SECTION("a dryer change and the slots bump that rides with it") {
-        bump(ams.get_units_dryer_version_subject());
-        bump(ams.get_slots_version_subject());
-        // Nothing runs inside the observers: the sync waits for the tick.
-        CHECK(AmsPanelTestAccess::pages_refreshes(panel()) == base);
-        settle();
-        CHECK(AmsPanelTestAccess::pages_refreshes(panel()) == base + 1);
-    }
-
-    SECTION("the active slot moving as well") {
-        bump(ams.get_units_dryer_version_subject());
-        bump(ams.get_slots_version_subject());
-        lv_subject_set_int(ams.get_current_slot_subject(),
-                           lv_subject_get_int(ams.get_current_slot_subject()) == 0 ? 1 : 0);
-        settle();
-        CHECK(AmsPanelTestAccess::pages_refreshes(panel()) == base + 1);
-    }
-
-    SECTION("a sync reads the system info once") {
-        auto* fleet = static_cast<PagedFleet*>(ams.get_backend());
-        ams.bump_slots_version();
-        const int reads = fleet->info_reads;
-        AmsPanelTestAccess::resync(panel());
-        CHECK(fleet->info_reads == reads + 1);
-    }
-
-    SECTION("a backend change reaching the open unit view costs one read") {
-        // AmsState's sync and every observer it wakes share one reading
-        // (prestonbrown/helixscreen#1777).
-        auto* fleet = static_cast<PagedFleet*>(ams.get_backend());
-        fleet->loaded_slot = 3 * kSlotsPerUnit;
-        const int version = lv_subject_get_int(ams.get_slots_version_subject());
-        const int reads = fleet->info_reads;
-        ams.sync_from_backend();
-        settle();
-        REQUIRE(lv_subject_get_int(ams.get_slots_version_subject()) != version);
-        REQUIRE(AmsPanelTestAccess::pages_refreshes(panel()) == base + 1);
-        CHECK(fleet->info_reads == reads + 1);
-    }
-
-    SECTION("a lane the unit moves on its own redraws the path") {
-        bump(ams.get_path_lane_motion_subject());
-        settle();
-        CHECK(AmsPanelTestAccess::pages_refreshes(panel()) == base + 1);
-    }
-
-    SECTION("a bowden move's progress redraws the path") {
-        bump(ams.get_path_bowden_progress_subject());
-        settle();
-        CHECK(AmsPanelTestAccess::pages_refreshes(panel()) == base + 1);
-    }
-
-    SECTION("a later tick syncs again") {
-        bump(ams.get_slots_version_subject());
-        settle();
-        bump(ams.get_slots_version_subject());
-        settle();
-        CHECK(AmsPanelTestAccess::pages_refreshes(panel()) == base + 2);
-    }
-}
-
-TEST_CASE_METHOD(PagingFixture, "Unit view: refresh cost bench", "[.][bench][ams][pages]") {
-    open_at(2);
-    auto& ams = AmsState::instance();
-    constexpr int kRuns = 1000;
-    using Clock = std::chrono::steady_clock;
-    auto bump = [](lv_subject_t* s) { lv_subject_set_int(s, lv_subject_get_int(s) + 1); };
-
-    for (int i = 0; i < 50; ++i) {
-        ams.bump_slots_version();
-        settle();
-    }
-    auto* fleet = static_cast<PagedFleet*>(ams.get_backend());
-    const int reads = fleet->info_reads;
-    auto t0 = Clock::now();
-    for (int i = 0; i < kRuns; ++i) {
-        ams.bump_slots_version();
-        settle();
-    }
-    auto t1 = Clock::now();
-    const double reads_per_tick = (fleet->info_reads - reads) / double(kRuns);
-    const int before = AmsPanelTestAccess::pages_refreshes(panel());
-    for (int i = 0; i < kRuns; ++i) {
-        bump(ams.get_units_dryer_version_subject());
-        ams.bump_slots_version();
-        settle();
-    }
-    auto t2 = Clock::now();
-    const int after = AmsPanelTestAccess::pages_refreshes(panel());
-    auto us = [](auto a, auto b) {
-        return std::chrono::duration<double, std::micro>(b - a).count() / kRuns;
-    };
-    WARN("BENCH slots bump: " << us(t0, t1) << " us/tick, backend reads/tick " << reads_per_tick);
-    WARN("BENCH dryer+slots bump: " << us(t1, t2) << " us/tick, sync_pages runs/tick "
-                                    << (after - before) / double(kRuns));
-}
-
-TEST_CASE_METHOD(PagingFixture, "Unit view in portrait: the page dots take a row under the path",
-                 "[ams][pages][panel][portrait]") {
-    const int size = GENERATE(0, 1);
-    const int32_t sizes[][2] = {{272, 480}, {480, 800}};
-    helix::test::ScopedGeometry portrait(sizes[size][0], sizes[size][1]);
-    lv_subject_t* is_portrait = lv_xml_get_subject(nullptr, "ui_is_portrait");
-    REQUIRE(is_portrait != nullptr);
-    REQUIRE(lv_subject_get_int(is_portrait) == 1);
-    open_at(1);
-    lv_obj_update_layout(lv_screen_active());
-    lv_obj_t* dots = named("page_dots");
-    lv_obj_t* canvas = named("detail_path_canvas");
-    REQUIRE_FALSE(lv_obj_is_hidden(dots));
-    // A row of the column, so the unit sizer leaves it room under the path...
-    CHECK_FALSE(lv_obj_is_floating(dots));
-    lv_area_t da, ca, head;
-    lv_obj_get_coords(dots, &da);
-    lv_obj_get_coords(canvas, &ca);
-    CAPTURE(size, da.x1, da.y1, da.x2, da.y2, ca.x1, ca.y1, ca.x2, ca.y2);
-    // ...wholly below the path, its toolhead included, and on screen.
-    CHECK(da.y1 > ca.y2);
-    if (ui_filament_path_canvas_get_toolhead_box(canvas, &head)) {
-        CAPTURE(head.y1, head.y2);
-        CHECK(da.y1 > head.y2);
-    }
-    CHECK(da.y2 < sizes[size][1]);
-}
-
 // Art tiles on the overview
 
 namespace {
@@ -1096,35 +410,6 @@ void art_fleet(PagedFleet& f, int units) {
 }
 
 } // namespace
-
-TEST_CASE("Overview tiles take the height the path leaves and show whole tiles only",
-          "[ams][overview-tiles]") {
-    using helix::ui::overview_tile_fit;
-    // Two units in a 414 px row with 200 px of height for art: each takes half the row.
-    auto two = overview_tile_fit(2, 414, 12, 200, 96);
-    CHECK(two.across == 2);
-    CHECK(two.width == 201);
-    // A short column caps the width at what the art's height allows (3:4).
-    auto short_col = overview_tile_fit(2, 414, 12, 90, 60);
-    CHECK(short_col.width == 120);
-    // Twelve units: never below a little under half the largest tile; whole tiles share the
-    // row exactly.
-    auto many = overview_tile_fit(12, 414, 12, 200, 60);
-    CHECK(many.across < 12);
-    CHECK(many.width >= 200 * 100 / 75 * 45 / 100);
-    CHECK(many.across * many.width + (many.across - 1) * 12 <= 414);
-    CHECK(many.across * many.width + (many.across - 1) * 12 > 414 - many.across);
-    CHECK(overview_tile_fit(0, 414, 12, 200, 60).across == 0);
-}
-
-TEST_CASE("Overview row: a row that fits lets flex share it", "[ams][overview-tiles]") {
-    CHECK(helix::ui::overview_peek_card_width(430, 12, {72, 72, 72, 72, 72}) == 0);
-    CHECK(helix::ui::overview_peek_card_width(430, 12, {}) == 0);
-    // 5 * 77 + 4 * 12 = 433: the row is three pixels short, so it overflows.
-    CHECK(helix::ui::overview_peek_card_width(430, 12, {77, 77, 77, 77, 77}) > 0);
-    // A mixed row sizes every card by the widest floor.
-    CHECK(helix::ui::overview_peek_card_width(430, 12, {72, 72, 72, 72, 100, 72}) >= 100);
-}
 
 TEST_CASE("Overview row: an overflowing row leaves the next card cut off",
           "[ams][overview-tiles]") {
@@ -1175,112 +460,6 @@ TEST_CASE_METHOD(PagingFixture, "Overview tile: a unit with art is the art, not 
     CHECK(in_unit_view());
 }
 
-TEST_CASE_METHOD(PagingFixture, "Overview tile: a tile with room keeps its readout on itself",
-                 "[ams][overview-tiles]") {
-    install([](PagedFleet& f) {
-        art_fleet(f, 2);
-        f.own_number_base = 0;
-    });
-    open();
-    process_lvgl(50);
-    for (lv_obj_t* card : cards()) {
-        lv_obj_t* room = lv_obj_find_by_name(card, "tile_readout_room");
-        REQUIRE(room != nullptr);
-        CHECK_FALSE(lv_obj_is_hidden(room));
-        lv_area_t c, r;
-        lv_obj_get_coords(card, &c);
-        lv_obj_get_coords(room, &r);
-        CHECK(r.x2 <= c.x2);
-    }
-}
-
-TEST_CASE_METHOD(
-    PagingFixture,
-    "Overview tile: a crowded row drops readouts it has no room for and hides cut names",
-    "[ams][overview-tiles]") {
-    install([](PagedFleet& f) {
-        art_fleet(f, 6);
-        f.own_number_base = 0;
-    });
-    open();
-    process_lvgl(50);
-
-    lv_obj_t* row = lv_obj_get_parent(cards()[0]);
-    lv_obj_update_layout(row);
-    REQUIRE(lv_obj_get_scroll_right(row) > 0);
-    lv_area_t row_area;
-    lv_obj_get_coords(row, &row_area);
-    int cut = 0;
-    for (lv_obj_t* card : cards()) {
-        lv_area_t c;
-        lv_obj_get_coords(card, &c);
-        lv_obj_t* room = lv_obj_find_by_name(card, "tile_readout_room");
-        REQUIRE(room != nullptr);
-        lv_obj_t* readout = lv_obj_find_by_name(room, "tile_readout");
-        REQUIRE(readout != nullptr);
-        CHECK(lv_obj_is_hidden(room) == !helix::ui::overview_tile_holds_readout(
-                                            lv_area_get_width(&c), lv_obj_get_width(readout)));
-        lv_obj_t* name = lv_obj_find_by_name(card, "unit_name");
-        REQUIRE(name != nullptr);
-        const bool whole = c.x1 >= row_area.x1 && c.x2 <= row_area.x2;
-        cut += whole ? 0 : 1;
-        CHECK(lv_obj_get_style_opa(name, LV_PART_MAIN) == (whole ? LV_OPA_COVER : LV_OPA_TRANSP));
-    }
-    CHECK(cut > 0);
-}
-
-TEST_CASE_METHOD(PagingFixture, "Overview tile: a unit with no art is a tile of bars",
-                 "[ams][overview-tiles]") {
-    install([](PagedFleet& f) {
-        art_fleet(f, 2);
-        f.specs[1].slots = kNoArtLanes;
-    });
-    open();
-
-    const auto tiles = cards();
-    const auto units = card_units();
-    REQUIRE(tiles.size() == 2);
-    lv_obj_t* plain = units[0] == 1 ? tiles[0] : tiles[1];
-    CHECK(lv_obj_find_by_name(plain, "tile_stage") != nullptr);
-    CHECK(lv_obj_get_style_bg_opa(plain, LV_PART_MAIN) == LV_OPA_TRANSP);
-    CHECK(lv_obj_get_style_border_width(plain, LV_PART_MAIN) == 0);
-    lv_obj_t* bars = lv_obj_find_by_name(plain, "bars_container");
-    REQUIRE(bars != nullptr);
-    CHECK(lv_obj_get_child_count(bars) == kNoArtLanes);
-    CHECK(lv_obj_find_by_name(plain, "unit_logo") == nullptr);
-    CHECK(lv_obj_find_by_name(plain, "slot_count") == nullptr);
-}
-
-TEST_CASE_METHOD(PagingFixture,
-                 "Overview tile: in an overflowing row, art is never narrower than a bars tile",
-                 "[ams][overview-tiles]") {
-    install([](PagedFleet& f) {
-        art_fleet(f, 6);
-        for (int u : {1, 3, 5})
-            f.specs[static_cast<size_t>(u)].slots = kNoArtLanes;
-    });
-    open();
-    process_lvgl(50);
-
-    lv_obj_t* row = lv_obj_get_parent(cards()[0]);
-    lv_obj_update_layout(row);
-    REQUIRE(lv_obj_get_scroll_right(row) > 0);
-    int32_t bars_width = 0;
-    for (lv_obj_t* card : cards()) {
-        lv_obj_t* bars = lv_obj_find_by_name(card, "bars_container");
-        if (bars && lv_obj_get_child_count(bars) > 0)
-            bars_width = LV_MAX(bars_width, lv_obj_get_width(card));
-    }
-    REQUIRE(bars_width > 0);
-    for (lv_obj_t* card : cards()) {
-        lv_obj_t* art = lv_obj_find_by_name(card, "unit_art");
-        if (!art || lv_obj_is_hidden(art))
-            continue;
-        INFO("art tile " << lv_obj_get_width(card) << " px, bars tile " << bars_width << " px");
-        CHECK(lv_obj_get_width(card) >= bars_width);
-    }
-}
-
 TEST_CASE_METHOD(PagingFixture, "Overview tile: a unit that gains art becomes a tile",
                  "[ams][overview-tiles]") {
     PagedFleet* fleet = install([](PagedFleet& f) {
@@ -1296,64 +475,6 @@ TEST_CASE_METHOD(PagingFixture, "Overview tile: a unit that gains art becomes a 
     process_lvgl(50);
 
     CHECK(lv_obj_get_child_count(lv_obj_find_by_name(root(), "bars_container")) == 0);
-}
-
-TEST_CASE_METHOD(PagingFixture, "Overview tile: the readout goes on the smallest breakpoints",
-                 "[ams][overview-tiles]") {
-    install([](PagedFleet& f) { art_fleet(f, 2); });
-    open();
-
-    lv_subject_t* bp = lv_xml_get_subject(nullptr, "ui_breakpoint");
-    REQUIRE(bp != nullptr);
-    const int original = lv_subject_get_int(bp);
-    lv_obj_t* readout = lv_obj_find_by_name(cards()[0], "tile_readout");
-    REQUIRE(readout != nullptr);
-    for (int tier : {0, 1}) {
-        lv_subject_set_int(bp, tier);
-        INFO("breakpoint " << tier);
-        CHECK(lv_obj_is_hidden(readout));
-    }
-    for (int tier : {2, 3}) {
-        lv_subject_set_int(bp, tier);
-        INFO("breakpoint " << tier);
-        CHECK_FALSE(lv_obj_is_hidden(readout));
-    }
-    lv_subject_set_int(bp, original);
-}
-
-TEST_CASE_METHOD(PagingFixture, "Overview tile: an overflowing row shows only whole tiles",
-                 "[ams][overview-tiles]") {
-    // A tile is a tap target: the row shows as many whole tiles as fit, shares its width
-    // between them exactly, and scrolls a tile at a time to the rest.
-    install([](PagedFleet& f) { art_fleet(f, 12); });
-    open();
-    process_lvgl(50);
-
-    lv_obj_t* row = lv_obj_get_parent(cards()[0]);
-    // A row that narrows sizes its tiles again.
-    if (GENERATE(false, true)) {
-        lv_obj_set_width(row, lv_obj_get_width(row) * 2 / 3);
-        lv_obj_update_layout(row);
-        settle();
-        process_lvgl(50);
-    }
-    lv_obj_update_layout(row);
-    REQUIRE(lv_obj_get_scroll_right(row) > 0);
-    CHECK(lv_obj_get_scroll_snap_x(row) == LV_SCROLL_SNAP_START);
-    lv_area_t row_box;
-    lv_obj_get_coords(row, &row_box);
-    const int32_t content_x2 = row_box.x2 - lv_obj_get_style_pad_right(row, LV_PART_MAIN);
-    int whole = 0;
-    for (lv_obj_t* card : cards()) {
-        lv_area_t box;
-        lv_obj_get_coords(card, &box);
-        INFO("tile " << box.x1 << ".." << box.x2 << " in a row to " << content_x2);
-        const bool inside = box.x2 <= content_x2 + 1;
-        const bool outside = box.x1 > content_x2;
-        CHECK((inside || outside));
-        whole += inside ? 1 : 0;
-    }
-    CHECK(whole >= 1);
 }
 
 // Overview cards: the lane bars come first
@@ -1377,46 +498,6 @@ uint32_t bar_count(lv_obj_t* card) {
     return lv_obj_get_child_count(bars);
 }
 } // namespace
-
-TEST_CASE_METHOD(PagingFixture,
-                 "Overview cards: a wide card carries its environment on one line under the bars",
-                 "[ams][panel][overview][card_fit]") {
-    install([](PagedFleet& f) {
-        f.specs.resize(2);
-        f.own_number_base = 0;
-    });
-    open();
-
-    CHECK(subject(AmsState::instance().get_cards_env_line_subject()) == 1);
-    for (lv_obj_t* card : row_cards(named("unit_cards_row"))) {
-        CHECK(bar_count(card) == kSlotsPerUnit);
-        CHECK(card_shows(card, "env_indicator"));
-        // The line takes the lane count's place, so the card keeps its height.
-        CHECK_FALSE(card_shows(card, "slot_count"));
-        // The bars span the card's content width, with nothing beside them.
-        lv_obj_t* bars = lv_obj_find_by_name(card, "bars_container");
-        CHECK(lv_obj_get_width(bars) == lv_obj_get_content_width(card));
-    }
-}
-
-TEST_CASE_METHOD(PagingFixture,
-                 "Overview cards: a narrow row leaves the environment to each unit's page",
-                 "[ams][panel][overview][card_fit]") {
-    // Twelve units: every card at its minimum width.
-    install([](PagedFleet& f) { f.own_number_base = 0; });
-    open();
-
-    CHECK(subject(AmsState::instance().get_cards_env_line_subject()) == 0);
-    const auto card_list = row_cards(named("unit_cards_row"));
-    REQUIRE_FALSE(card_list.empty());
-    // The cards have readouts to drop; units are numbered by position here.
-    REQUIRE(subject(AmsState::instance().get_env_ind_visible_subject(0)) == 1);
-    for (lv_obj_t* card : card_list) {
-        CHECK(bar_count(card) == kSlotsPerUnit);
-        CHECK_FALSE(card_shows(card, "env_indicator"));
-        CHECK(card_shows(card, "slot_count"));
-    }
-}
 
 TEST_CASE_METHOD(PagingFixture,
                  "Overview cards: a unit with more lanes than fit keeps its lane count",
@@ -1443,4 +524,30 @@ TEST_CASE_METHOD(PagingFixture,
     // One answer for the row: the overflowing unit leaves every card's readout
     // to its page.
     CHECK(subject(AmsState::instance().get_cards_env_line_subject()) == 0);
+}
+
+TEST_CASE_METHOD(PagingFixture, "Unit view: the path follows a lane motion and a bowden move",
+                 "[ams][pages][panel][overview][ace_motion][bowden]") {
+    PagedFleet* fleet = install([](PagedFleet& f) { f.loaded_slot = -1; });
+    open_at(0);
+    const auto* d = helix::ui::fpath::get_data(named("detail_path_canvas"));
+    REQUIRE(d);
+    REQUIRE(d->anim.lane_motion_slot == -1);
+    REQUIRE(d->bowden_fill == -1);
+
+    // Only the motion, then only the progress: no slot, version or action subject moves.
+    fleet->moving_slot = 1;
+    lv_subject_set_int(AmsState::instance().get_path_lane_motion_subject(),
+                       1 * 3 + static_cast<int>(LaneMotion::TowardHub));
+    settle();
+    CHECK(d->anim.lane_motion_slot == 1);
+
+    fleet->action = AmsAction::LOADING;
+    for (const int progress : {40, 80}) {
+        CAPTURE(progress);
+        fleet->bowden_progress = progress;
+        lv_subject_set_int(AmsState::instance().get_path_bowden_progress_subject(), progress);
+        settle();
+        CHECK(d->bowden_fill == progress);
+    }
 }

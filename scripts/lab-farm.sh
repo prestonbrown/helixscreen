@@ -239,10 +239,19 @@ exe_in() {
     return 1
 }
 
+# Could file $1, a /proc cmdline, hold word $2? Builtins only, so a scan of every process
+# forks for none but the matches. read drops the NULs, so the answer can only be generous.
+may_name() {
+    while read -r _ml || [ -n "$_ml" ]; do
+        case "$_ml" in *"$2"*) return 0 ;; esac
+    done 2>/dev/null < "$1"
+    return 1
+}
+
 # Pids of live helix-screen processes (never a ctl client) running from dir $1.
 pids_in() {
     for d in "$HELIX_PROC_ROOT"/[0-9]*; do
-        [ -r "$d/cmdline" ] || continue
+        may_name "$d/cmdline" helix-screen || continue
         a0=$(tr '\000' '\n' < "$d/cmdline" 2>/dev/null | awk 'NR == 1 { print; exit }')
         case "$a0" in */helix-screen|helix-screen) ;; *) continue ;; esac
         a1=$(tr '\000' '\n' < "$d/cmdline" 2>/dev/null | awk 'NR == 2 { print; exit }')
@@ -257,6 +266,7 @@ stage_pids() { # <stage>
     pids_in "$1"
     _n="$(ap "$1")/"
     for d in /proc/[0-9]*; do
+        may_name "$d/cmdline" helix-lab/ || continue
         _c=$(tr '\000' ' ' < "$d/cmdline" 2>/dev/null) || continue
         case "$_c" in *"sh -s --"*) continue ;; *"$_n"*) echo "${d##*/}" ;; esac
     done

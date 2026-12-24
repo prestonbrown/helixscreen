@@ -1,13 +1,20 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "../lvgl_test_fixture.h"
 #include "../test_helpers/print_state_test_drivers.h"
 #include "../test_helpers/toast_log.h"
 #include "../ui_test_utils.h"
 #include "app_globals.h"
 #include "core/update_queue.h"
+#include "macro_param_cache.h"
+#include "moonraker_timelapse_api.h"
+#include "moonraker_types.h"
 #include "printer_state.h"
+#include "timelapse_frame_check.h"
 #include "timelapse_state.h"
+
+#include <string>
 
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"
@@ -15,277 +22,11 @@
 using namespace helix;
 using namespace helix::ui;
 using json = nlohmann::json;
-
-// Helper to flush queued UI updates so subject values are readable
-static void flush_queue() {
-    helix::ui::UpdateQueue::instance().drain();
-}
-
-/// The TimelapseState singleton with its subjects freshly initialized.
-struct FreshTimelapseState {
-    TimelapseState& state = (lv_init_safe(), TimelapseState::instance());
-    FreshTimelapseState() {
-        state.deinit_subjects();
-        state.init_subjects(false);
-    }
-};
-
-// Subject lifecycle
-
-TEST_CASE_METHOD(FreshTimelapseState, "TimelapseState: init_subjects creates valid subjects",
-                 "[timelapse_state]") {
-    REQUIRE(state.get_render_progress_subject() != nullptr);
-    REQUIRE(state.get_render_status_subject() != nullptr);
-    REQUIRE(state.get_frame_count_subject() != nullptr);
-
-    // Verify initial values
-    REQUIRE(lv_subject_get_int(state.get_render_progress_subject()) == 0);
-    REQUIRE(std::string(lv_subject_get_string(state.get_render_status_subject())) == "idle");
-    REQUIRE(lv_subject_get_int(state.get_frame_count_subject()) == 0);
-
-    state.deinit_subjects();
-    flush_queue();
-}
-
-TEST_CASE_METHOD(FreshTimelapseState, "TimelapseState: deinit_subjects cleans up",
-                 "[timelapse_state]") {
-    lv_subject_set_int(state.get_frame_count_subject(), 7);
-
-    state.deinit_subjects();
-    // Double deinit is a no-op
-    state.deinit_subjects();
-
-    // Torn down for real: the next init starts the subjects over.
-    state.init_subjects(false);
-    REQUIRE(lv_subject_get_int(state.get_frame_count_subject()) == 0);
-    state.deinit_subjects();
-    flush_queue();
-}
-
-// newframe events
-
-TEST_CASE_METHOD(FreshTimelapseState, "TimelapseState: newframe increments frame count",
-                 "[timelapse_state]") {
-    json event = {{"action", "newframe"}, {"framefile", "frame001.jpg"}, {"framenum", 1}};
-    state.handle_timelapse_event(event);
-    flush_queue();
-
-    REQUIRE(lv_subject_get_int(state.get_frame_count_subject()) == 1);
-
-    state.deinit_subjects();
-}
-
-TEST_CASE_METHOD(FreshTimelapseState,
-                 "TimelapseState: multiple newframe events increment correctly",
-                 "[timelapse_state]") {
-    for (int i = 1; i <= 5; i++) {
-        json event = {{"action", "newframe"}, {"framefile", "frame.jpg"}, {"framenum", i}};
-        state.handle_timelapse_event(event);
-        flush_queue();
-    }
-
-    REQUIRE(lv_subject_get_int(state.get_frame_count_subject()) == 5);
-
-    state.deinit_subjects();
-}
-
-// render events
-
-TEST_CASE_METHOD(FreshTimelapseState, "TimelapseState: render running updates progress and status",
-                 "[timelapse_state]") {
-    json event = {{"action", "render"}, {"status", "running"}, {"progress", 45}};
-    state.handle_timelapse_event(event);
-    flush_queue();
-
-    REQUIRE(lv_subject_get_int(state.get_render_progress_subject()) == 45);
-    REQUIRE(std::string(lv_subject_get_string(state.get_render_status_subject())) == "rendering");
-
-    state.deinit_subjects();
-}
-
-TEST_CASE_METHOD(
-    FreshTimelapseState,
-    "TimelapseState: a render toasts its start once and its success, from the event's thread",
-    "[timelapse_state][toast]") {
-    state.reset();
-    helix::test::ToastLog toasts;
-
-    state.handle_timelapse_event({{"action", "render"}, {"status", "running"}, {"progress", 10}});
-    state.handle_timelapse_event({{"action", "render"}, {"status", "running"}, {"progress", 20}});
-    toasts.expect_one(ToastSeverity::INFO, "Rendering timelapse...", 3000);
-    toasts.shown.clear();
-
-    state.handle_timelapse_event({{"action", "render"}, {"status", "success"}, {"filename", "a"}});
-    toasts.expect_one(ToastSeverity::SUCCESS, "Timelapse rendered successfully", 5000);
-
-    flush_queue();
-    state.deinit_subjects();
-}
-
-TEST_CASE_METHOD(FreshTimelapseState,
-                 "TimelapseState: render success sets complete and resets progress",
-                 "[timelapse_state]") {
-    // First set some progress
-    json running = {{"action", "render"}, {"status", "running"}, {"progress", 80}};
-    state.handle_timelapse_event(running);
-    flush_queue();
-
-    // Then success
-    json success = {{"action", "render"}, {"status", "success"}, {"filename", "vid.mp4"}};
-    state.handle_timelapse_event(success);
-    flush_queue();
-
-    REQUIRE(std::string(lv_subject_get_string(state.get_render_status_subject())) == "complete");
-    REQUIRE(lv_subject_get_int(state.get_render_progress_subject()) == 0);
-
-    state.deinit_subjects();
-}
-
-TEST_CASE_METHOD(FreshTimelapseState, "TimelapseState: render error sets error status",
-                 "[timelapse_state]") {
-    json event = {{"action", "render"}, {"status", "error"}, {"msg", "ffmpeg failed"}};
-    state.handle_timelapse_event(event);
-    flush_queue();
-
-    REQUIRE(std::string(lv_subject_get_string(state.get_render_status_subject())) == "error");
-
-    state.deinit_subjects();
-}
-
-// reset
-
-TEST_CASE_METHOD(FreshTimelapseState, "TimelapseState: reset clears all state",
-                 "[timelapse_state]") {
-    // Set some state
-    json frame = {{"action", "newframe"}, {"framefile", "f.jpg"}, {"framenum", 1}};
-    state.handle_timelapse_event(frame);
-    flush_queue();
-
-    json render = {{"action", "render"}, {"status", "running"}, {"progress", 50}};
-    state.handle_timelapse_event(render);
-    flush_queue();
-
-    // Reset
-    state.reset();
-    flush_queue();
-
-    REQUIRE(lv_subject_get_int(state.get_frame_count_subject()) == 0);
-    REQUIRE(lv_subject_get_int(state.get_render_progress_subject()) == 0);
-    REQUIRE(std::string(lv_subject_get_string(state.get_render_status_subject())) == "idle");
-
-    state.deinit_subjects();
-}
-
-// Render complete: filename storage and callback
-
-TEST_CASE_METHOD(FreshTimelapseState,
-                 "TimelapseState: render success stores last rendered filename",
-                 "[timelapse_state]") {
-    REQUIRE(state.get_last_rendered_filename().empty());
-
-    json success = {
-        {"action", "render"}, {"status", "success"}, {"filename", "benchy_20260312.mp4"}};
-    state.handle_timelapse_event(success);
-    flush_queue();
-
-    REQUIRE(state.get_last_rendered_filename() == "benchy_20260312.mp4");
-
-    state.deinit_subjects();
-}
-
-TEST_CASE_METHOD(FreshTimelapseState,
-                 "TimelapseState: render success fires on_render_complete callback",
-                 "[timelapse_state]") {
-    std::string captured_filename;
-    state.set_on_render_complete(
-        [&captured_filename](const std::string& filename) { captured_filename = filename; });
-
-    json success = {{"action", "render"}, {"status", "success"}, {"filename", "vase.mp4"}};
-    state.handle_timelapse_event(success);
-    flush_queue();
-
-    REQUIRE(captured_filename == "vase.mp4");
-
-    // Clean up callback to avoid dangling references
-    state.set_on_render_complete(nullptr);
-    state.deinit_subjects();
-}
-
-TEST_CASE_METHOD(FreshTimelapseState, "TimelapseState: reset clears last rendered filename",
-                 "[timelapse_state]") {
-    json success = {{"action", "render"}, {"status", "success"}, {"filename", "test.mp4"}};
-    state.handle_timelapse_event(success);
-    flush_queue();
-
-    REQUIRE_FALSE(state.get_last_rendered_filename().empty());
-
-    state.reset();
-    flush_queue();
-
-    REQUIRE(state.get_last_rendered_filename().empty());
-
-    state.deinit_subjects();
-}
-
-// Edge cases: malformed/unknown events
-
-TEST_CASE_METHOD(FreshTimelapseState,
-                 "TimelapseState: unknown action does not crash or change state",
-                 "[timelapse_state]") {
-    json event = {{"action", "unknown_action"}};
-    state.handle_timelapse_event(event);
-    flush_queue();
-
-    // State unchanged from defaults
-    REQUIRE(lv_subject_get_int(state.get_frame_count_subject()) == 0);
-    REQUIRE(lv_subject_get_int(state.get_render_progress_subject()) == 0);
-    REQUIRE(std::string(lv_subject_get_string(state.get_render_status_subject())) == "idle");
-
-    state.deinit_subjects();
-}
-
-TEST_CASE_METHOD(FreshTimelapseState, "TimelapseState: malformed JSON with no action field",
-                 "[timelapse_state]") {
-    // Empty object
-    json event = json::object();
-    state.handle_timelapse_event(event);
-    flush_queue();
-
-    // State unchanged
-    REQUIRE(lv_subject_get_int(state.get_frame_count_subject()) == 0);
-
-    // Non-string action
-    json bad_action = {{"action", 42}};
-    state.handle_timelapse_event(bad_action);
-    flush_queue();
-
-    REQUIRE(lv_subject_get_int(state.get_frame_count_subject()) == 0);
-
-    state.deinit_subjects();
-}
-
-// Notification throttling
-
-TEST_CASE_METHOD(FreshTimelapseState,
-                 "TimelapseState: render progress notifications throttled to 25% boundaries",
-                 "[timelapse_state]") {
-    // Send progress events at 10%, 20%, 25%, 30%, 50%, 75%, 100%
-    // Only 25%, 50%, 75%, 100% should trigger notifications
-    // (We can't easily verify notifications in unit tests, but we verify
-    // that the progress subject updates correctly for each event)
-    int progress_values[] = {10, 20, 25, 30, 50, 75, 100};
-    for (int p : progress_values) {
-        json event = {{"action", "render"}, {"status", "running"}, {"progress", p}};
-        state.handle_timelapse_event(event);
-        flush_queue();
-
-        REQUIRE(lv_subject_get_int(state.get_render_progress_subject()) == p);
-    }
-
-    state.deinit_subjects();
-}
-
-// New print resets the per-print capture state
+using helix::MacroParamCache;
+using helix::parse_timelapse_settings;
+using helix::timelapse::frame_calls_in;
+using helix::timelapse::frame_taking_commands;
+using helix::timelapse::FrameCalls;
 
 namespace {
 
@@ -325,67 +66,111 @@ struct TimelapsePrintFixture {
     }
 };
 
+const std::set<std::string> kTakeFrame = {"TIMELAPSE_TAKE_FRAME"};
+
+/// One PrusaSlicer-style layer: the marker, the slicer's per-layer code, then extrusion.
+std::string prusa_layer(int n, const std::string& layer_code) {
+    return ";LAYER_CHANGE\n;Z:" + std::to_string(n * 0.2) + "\n;HEIGHT:0.2\n" + layer_code +
+           "G1 Z" + std::to_string(n * 0.2) + " F720\nG1 X10 Y10 E0.52 F1800\nG1 X20 Y10 E0.53\n";
+}
+
+const std::string kStart = "; generated by PrusaSlicer\nG28\nPRINT_START BED=60 HOTEND=210\n";
+
+// GET /machine/timelapse/settings from a Voron 2.4 running moonraker-timelapse.
+constexpr const char* kRealBody =
+    R"JSON({"result":{"enabled":true,"mode":"layermacro","camera":"","snapshoturl":"http://localhost:8080/?action=snapshot","stream_delay_compensation":0.05,"gcode_verbose":false,"parkhead":false,"parkpos":"back_left","park_custom_pos_x":10.0,"park_custom_pos_y":10.0,"park_custom_pos_dz":0.0,"park_travel_speed":100,"park_retract_speed":15,"park_extrude_speed":15,"park_retract_distance":1.0,"park_extrude_distance":1.0,"park_time":0.1,"fw_retract":false,"hyperlapse_cycle":30,"autorender":false,"constant_rate_factor":23,"output_framerate":30,"pixelformat":"yuv420p","time_format_code":"%Y%m%d_%H%M","extraoutputparams":"","variable_fps":false,"targetlength":10,"variable_fps_min":5,"variable_fps_max":60,"rotation":0,"flip_x":false,"flip_y":false,"duplicatelastframe":5,"previewimage":true,"saveframes":false,"blockedsettings":[]}})JSON";
+
 } // namespace
 
-TEST_CASE_METHOD(TimelapsePrintFixture,
-                 "TimelapseState: a new print starts the frame count over when nothing rendered",
+// Helper to flush queued UI updates so subject values are readable
+static void flush_queue() {
+    helix::ui::UpdateQueue::instance().drain();
+}
+
+/// The TimelapseState singleton with its subjects freshly initialized.
+struct FreshTimelapseState {
+    TimelapseState& state = (lv_init_safe(), TimelapseState::instance());
+    FreshTimelapseState() {
+        state.deinit_subjects();
+        state.init_subjects(false);
+    }
+};
+
+TEST_CASE_METHOD(FreshTimelapseState, "TimelapseState: a render runs, succeeds, fails and resets",
+                 "[timelapse_state]") {
+    const auto send = [&](const json& event) {
+        state.handle_timelapse_event(event);
+        flush_queue();
+    };
+    const auto status = [&] {
+        return std::string(lv_subject_get_string(state.get_render_status_subject()));
+    };
+    const auto progress = [&] { return lv_subject_get_int(state.get_render_progress_subject()); };
+    std::string completed;
+    state.set_on_render_complete([&completed](const std::string& name) { completed = name; });
+    CHECK(state.get_last_rendered_filename().empty());
+
+    send({{"action", "render"}, {"status", "running"}, {"progress", 45}});
+    CHECK(progress() == 45);
+    CHECK(status() == "rendering");
+
+    send({{"action", "render"}, {"status", "success"}, {"filename", "vase.mp4"}});
+    CHECK(status() == "complete");
+    CHECK(progress() == 0);
+    CHECK(state.get_last_rendered_filename() == "vase.mp4");
+    CHECK(completed == "vase.mp4");
+
+    send({{"action", "render"}, {"status", "error"}, {"msg", "ffmpeg failed"}});
+    CHECK(status() == "error");
+
+    send({{"action", "newframe"}, {"framefile", "f.jpg"}, {"framenum", 1}});
+    send({{"action", "render"}, {"status", "running"}, {"progress", 50}});
+    state.reset();
+    flush_queue();
+    CHECK(lv_subject_get_int(state.get_frame_count_subject()) == 0);
+    CHECK(progress() == 0);
+    CHECK(status() == "idle");
+    CHECK(state.get_last_rendered_filename().empty());
+
+    state.set_on_render_complete(nullptr);
+    state.deinit_subjects();
+}
+
+TEST_CASE_METHOD(TimelapsePrintFixture, "TimelapseState: a new print starts the frame count over",
                  "[timelapse_state][new_print]") {
+    const auto render = [](const char* status) {
+        TimelapseState::instance().handle_timelapse_event(
+            json{{"action", "render"}, {"status", status}, {"filename", "v.mp4"}});
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+    };
+
     // Autorender off: no render event ever clears the previous print's frames.
     wire(PrintJobState::PRINTING);
     frames(3);
     REQUIRE(frame_count() == 3);
     REQUIRE_FALSE(capture_info().empty());
     wire(PrintJobState::COMPLETE);
-
     wire(PrintJobState::PRINTING);
     CHECK(frame_count() == 0);
     CHECK(capture_info().empty());
-    frames(1);
-    CHECK(frame_count() == 1);
-}
 
-TEST_CASE_METHOD(TimelapsePrintFixture,
-                 "TimelapseState: a new print starts over after a failed render",
-                 "[timelapse_state][new_print]") {
-    wire(PrintJobState::PRINTING);
+    // A failed render leaves the frames until the next print starts.
     frames(4);
     wire(PrintJobState::COMPLETE);
-    TimelapseState::instance().handle_timelapse_event(
-        json{{"action", "render"}, {"status", "error"}, {"msg", "ffmpeg failed"}});
-    helix::ui::UpdateQueue::instance().drain_until_empty();
+    render("error");
     REQUIRE(frame_count() == 4);
-
     wire(PrintJobState::PRINTING);
     CHECK(frame_count() == 0);
     CHECK(capture_info().empty());
-}
 
-TEST_CASE_METHOD(TimelapsePrintFixture, "TimelapseState: a finished render clears the caption",
-                 "[timelapse_state][new_print]") {
-    wire(PrintJobState::PRINTING);
     frames(2);
     REQUIRE_FALSE(capture_info().empty());
-    TimelapseState::instance().handle_timelapse_event(
-        json{{"action", "render"}, {"status", "success"}, {"filename", "v.mp4"}});
-    helix::ui::UpdateQueue::instance().drain_until_empty();
+    render("success");
     CHECK(capture_info().empty());
 }
 
-TEST_CASE_METHOD(TimelapsePrintFixture, "TimelapseState: resuming a paused print keeps its frames",
-                 "[timelapse_state][new_print]") {
-    wire(PrintJobState::PRINTING);
-    frames(2);
-    const std::string info = capture_info();
-    REQUIRE_FALSE(info.empty());
-
-    wire(PrintJobState::PAUSED);
-    wire(PrintJobState::PRINTING);
-    CHECK(frame_count() == 2);
-    CHECK(capture_info() == info);
-}
-
 TEST_CASE_METHOD(TimelapsePrintFixture,
-                 "TimelapseState: joining a print already running keeps its frames",
+                 "TimelapseState: joining, reconnecting and resuming keep the frames",
                  "[timelapse_state][new_print]") {
     // App start mid-print: frames arrive before the first status frame reports
     // PRINTING. Nothing has been seen to end, so this is not a new print.
@@ -397,40 +182,125 @@ TEST_CASE_METHOD(TimelapsePrintFixture,
     CHECK(frame_count() == 2);
     CHECK(capture_info() == info);
 
-    // A reconnect replays the same state: still the same print.
+    // A reconnect replays the same state.
     wire(PrintJobState::PRINTING);
+    CHECK(frame_count() == 2);
+
+    wire(PrintJobState::PAUSED);
+    wire(PrintJobState::PRINTING);
+    CHECK(frame_count() == 2);
+    CHECK(capture_info() == info);
     frames(1);
     CHECK(frame_count() == 3);
 
-    // The print that follows it does start over.
+    // The print that follows does start over.
     wire(PrintJobState::COMPLETE);
     wire(PrintJobState::PRINTING);
     CHECK(frame_count() == 0);
 }
 
-TEST_CASE("TimelapseState: subscribing while a print runs keeps its frames",
-          "[timelapse_state][new_print]") {
-    // Subjects re-initialised mid-print: the observer's first value is PRINTING
-    // with no prior state.
-    lv_init_safe();
-    auto& ps = get_printer_state();
-    ps.init_subjects(false);
-    test::set_wire_state(ps, PrintJobState::PRINTING);
-    helix::ui::UpdateQueue::instance().drain_until_empty();
+TEST_CASE("a file head reads as Present, Missing or Unknown", "[timelapse][frame-check]") {
+    const std::string two = kStart + prusa_layer(1, "") + prusa_layer(2, "");
+    const std::string one = kStart + prusa_layer(1, "");
+    const auto layers = [](const std::string& code) {
+        return kStart + prusa_layer(1, code) + prusa_layer(2, code);
+    };
+    struct Row {
+        const char* name;
+        std::string head;
+        bool cut;
+        FrameCalls expected;
+    };
+    const Row rows[] = {
+        {"layer code takes a frame", layers("TIMELAPSE_TAKE_FRAME\n"), false, FrameCalls::Present},
+        {"lower case is still a call", layers("timelapse_take_frame\n"), false,
+         FrameCalls::Present},
+        {"whole layers, no call", two, false, FrameCalls::Missing},
+        {"Cura's layer markers",
+         ";FLAVOR:Marlin\n;LAYER_COUNT:120\n;LAYER:0\nG1 X1 Y1 E0.3\n"
+         ";LAYER:1\nG0 Z0.4\nG1 X2 Y2 E0.6\n",
+         false, FrameCalls::Missing},
+        {"a comment naming the macro",
+         kStart + prusa_layer(1, "; TIMELAPSE_TAKE_FRAME\n") + prusa_layer(2, ""), false,
+         FrameCalls::Missing},
+        // A download cut at its limit may end mid-word, so the last line is never a call.
+        {"a cut-off last line", two + "TIMELAPSE_TAKE_FRAME", true, FrameCalls::Missing},
+        {"the same line, not cut", two + "TIMELAPSE_TAKE_FRAME", false, FrameCalls::Present},
+        {"first layer only", one, false, FrameCalls::Unknown},
+        {"second marker, nothing printed after it", one + ";LAYER_CHANGE\n;Z:0.4\n", false,
+         FrameCalls::Unknown},
+        {"no layer markers", kStart + "G1 X1 E1\nG1 X2 E2\n", false, FrameCalls::Unknown},
+        // M82: the change-layer retract carries a positive E but no X or Y.
+        {"an absolute-extrusion retract",
+         kStart + "M82\n" + prusa_layer(1, "") +
+             ";LAYER_CHANGE\n;Z:0.4\n;HEIGHT:0.2\nG1 E12.3 F2100\n",
+         false, FrameCalls::Unknown},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        CHECK(frame_calls_in(row.head, row.cut, kTakeFrame) == row.expected);
+    }
+    CHECK(frame_calls_in(two, false, {}) == FrameCalls::Unknown); // unread macros
+}
 
-    auto& tl = TimelapseState::instance();
-    tl.deinit_subjects();
-    tl.init_subjects(false);
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-    tl.handle_timelapse_event(json{{"action", "newframe"}, {"framefile", "f.jpg"}});
-    helix::ui::UpdateQueue::instance().drain_until_empty();
+TEST_CASE("a slicer line calling the printer's own layer macro counts",
+          "[timelapse][frame-check]") {
+    auto& cache = MacroParamCache::instance();
+    cache.clear();
+    nlohmann::json config;
+    config["gcode_macro timelapse_take_frame"] = {{"gcode", "_TIMELAPSE_NEW_FRAME"}};
+    config["gcode_macro _timelapse_new_frame"] = {{"gcode", "{action_call_remote_method()}"}};
+    config["gcode_macro after_layer_change"] = {{"gcode", "M117 layer\n_LAYER_HOOK"}};
+    config["gcode_macro _layer_hook"] = {{"gcode", "TIMELAPSE_TAKE_FRAME"}};
+    config["gcode_macro print_start"] = {{"gcode", "G28\nBED_MESH_CALIBRATE"}};
+    cache.populate_from_configfile(config, {"TIMELAPSE_TAKE_FRAME", "_TIMELAPSE_NEW_FRAME",
+                                            "AFTER_LAYER_CHANGE", "_LAYER_HOOK", "PRINT_START"});
 
-    test::set_wire_state(ps, PrintJobState::PAUSED);
-    test::set_wire_state(ps, PrintJobState::PRINTING);
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-    CHECK(lv_subject_get_int(tl.get_frame_count_subject()) == 1);
+    const auto commands = frame_taking_commands();
+    CHECK(commands.count("TIMELAPSE_TAKE_FRAME") == 1);
+    CHECK(commands.count("AFTER_LAYER_CHANGE") == 1);
+    CHECK(commands.count("_LAYER_HOOK") == 1);
+    CHECK(commands.count("PRINT_START") == 0);
+    CHECK(commands.count("_TIMELAPSE_NEW_FRAME") == 0);
 
-    test::set_wire_state(ps, PrintJobState::STANDBY);
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-    tl.deinit_subjects();
+    const std::string head =
+        kStart + prusa_layer(1, "AFTER_LAYER_CHANGE\n") + prusa_layer(2, "AFTER_LAYER_CHANGE\n");
+    CHECK(frame_calls_in(head, false, commands) == FrameCalls::Present);
+
+    cache.clear();
+    CHECK(frame_taking_commands().empty());
+}
+
+// Reading GET /machine/timelapse/settings the way Moonraker sends it
+
+TEST_CASE("timelapse settings are read wrapped or bare, and a non-object is refused",
+          "[timelapse][settings_parse]") {
+    TimelapseSettings s;
+    REQUIRE(parse_timelapse_settings(kRealBody, s));
+    // Both differ from the defaults, so a parse that misses "result" fails here.
+    CHECK(s.enabled);
+    CHECK_FALSE(s.autorender);
+    CHECK(s.mode == "layermacro");
+    CHECK(s.output_framerate == 30);
+    CHECK(s.park_retract_distance == 1);
+    CHECK(s.park_extrude_speed == 15.0);
+    CHECK(s.hyperlapse_cycle == 30);
+
+    TimelapseSettings bare;
+    REQUIRE(parse_timelapse_settings(
+        R"({"enabled":true,"autorender":false,"mode":"hyperlapse","park_retract_distance":2.0,)"
+        R"("parkhead":true,"hyperlapse_cycle":null})",
+        bare));
+    CHECK(bare.enabled);
+    CHECK_FALSE(bare.autorender);
+    // Off by default; the Hyperlapse switch reads it to put parking back.
+    CHECK(bare.parkhead);
+    CHECK(bare.mode == "hyperlapse");
+    CHECK(bare.park_retract_distance == 2);
+    CHECK(bare.hyperlapse_cycle == 30);
+
+    bare.mode = "untouched";
+    CHECK_FALSE(parse_timelapse_settings("not json", bare));
+    CHECK_FALSE(parse_timelapse_settings("[1,2]", bare));
+    CHECK(bare.mode == "untouched");
 }

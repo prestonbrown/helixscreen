@@ -10,72 +10,32 @@ function dayOffset(offset: number): string {
 }
 
 describe("buildRetention", () => {
-  it("returns oldest-first cohorts, the oldest labelled before window", () => {
+  it("returns 13 oldest-first weekly cohorts, all empty with no devices", () => {
     const cohorts = buildRetention([], TODAY);
     expect(cohorts).toHaveLength(13);
     expect(cohorts[0].label).toBe("before window");
-    expect(cohorts[12].start).toBe(dayOffset(-7));
-    expect(cohorts[11].start).toBe(dayOffset(-14));
-  });
-
-  it("gives empty cohorts size 0 and all-zero survival", () => {
-    for (const c of buildRetention([], TODAY)) {
-      expect(c.size).toBe(0);
-      expect(c.survival).toHaveLength(13);
-      expect(c.survival.filter((s) => s === 0)).toHaveLength(c.survival.filter((s) => s !== null).length);
-    }
-  });
-
-  it("leaves weeks that have not begun null", () => {
-    const cohorts = buildRetention([{ first_day: dayOffset(-3), last_day: TODAY }], TODAY);
-    const newest = cohorts[12];
-    expect(newest.survival[0]).toBe(1);
-    expect(newest.survival.slice(1).every((s) => s === null)).toBe(true);
+    expect([cohorts[11].start, cohorts[12].start]).toEqual([dayOffset(-14), dayOffset(-7)]);
     cohorts.forEach((c, i) => {
-      expect(c.survival.filter((s) => s !== null)).toHaveLength(13 - i);
+      expect(c.size, `cohort ${i}`).toBe(0);
+      // Weeks that have not begun are null.
+      expect(c.survival, `cohort ${i}`).toEqual([...Array(13 - i).fill(0), ...Array(i).fill(null)]);
     });
   });
 
-  it("counts a device seen days 0 to 30 in weeks 0..4 but not week 5", () => {
-    const first = dayOffset(-70);
-    const last = dayOffset(-40);
-    const cohorts = buildRetention([{ first_day: first, last_day: last }], TODAY);
-    const cohort = cohorts.find((c) => c.size === 1)!;
-    expect(cohort.start).toBe(first);
-    expect(cohort.survival.slice(0, 5)).toEqual([1, 1, 1, 1, 1]);
-    expect(cohort.survival[5]).toBe(0);
-  });
-
-  it("splits cohorts at exactly 7 days", () => {
-    const cohorts = buildRetention(
-      [
-        { first_day: dayOffset(-7), last_day: TODAY },
-        { first_day: dayOffset(-8), last_day: TODAY },
-        { first_day: dayOffset(-1), last_day: TODAY },
-      ],
-      TODAY,
-    );
-    expect(cohorts[12].size).toBe(2);
-    expect(cohorts[11].size).toBe(1);
-  });
-
-  it("puts devices that predate the window in the oldest cohort", () => {
-    const cohorts = buildRetention([{ first_day: dayOffset(-89), last_day: TODAY }], TODAY);
-    expect(cohorts[0].size).toBe(1);
-    expect(cohorts[0].survival[0]).toBe(1);
-  });
-
-  it("reports survival as a share of the cohort", () => {
-    const first = dayOffset(-20);
-    const cohorts = buildRetention(
-      [
-        { first_day: first, last_day: dayOffset(-20) },
-        { first_day: first, last_day: TODAY },
-      ],
-      TODAY,
-    );
-    const cohort = cohorts.find((c) => c.size === 2)!;
-    expect(cohort.survival[0]).toBe(1);
-    expect(cohort.survival[1]).toBe(0.5);
+  it("puts each device in its cohort and counts the share still seen each week", () => {
+    // [case, [first, last] day offsets of each device, cohort index, size, its first weeks' survival]
+    const table: [string, [number, number][], number, number, (number | null)[]][] = [
+      ["seen 30 days: weeks 0..4, not 5", [[-70, -40]], 3, 1, [1, 1, 1, 1, 1, 0]],
+      ["7 days ago and newer", [[-7, 0], [-1, 0], [-8, 0]], 12, 2, [1, null]],
+      ["8 days ago", [[-7, 0], [-8, 0]], 11, 1, [1, 1, null]],
+      ["predates the window", [[-89, 0]], 0, 1, [1]],
+      ["one of two came back", [[-20, -20], [-20, 0]], 10, 2, [1, 0.5]],
+    ];
+    for (const [name, devices, index, size, survival] of table) {
+      const rows = devices.map(([first, last]) => ({ first_day: dayOffset(first), last_day: dayOffset(last) }));
+      const cohort = buildRetention(rows, TODAY)[index];
+      expect(cohort.size, name).toBe(size);
+      expect(cohort.survival.slice(0, survival.length), name).toEqual(survival);
+    }
   });
 });

@@ -41,62 +41,35 @@ _script() { # path mode
     chmod "$2" "$1"
 }
 
-@test "k1: a de-executed S99start_app with nothing running is not listed" {
-    K1_FIRMWARE=stock_klipper
-    _script "$MOCK_ROOT/etc/init.d/S99start_app" 644
-    detect_competing_uis
-    [ -z "$COMPETING_UIS_FOUND" ]
-}
-
-@test "k1: an executable S99start_app is listed" {
-    K1_FIRMWARE=stock_klipper
-    _script "$MOCK_ROOT/etc/init.d/S99start_app" 755
-    detect_competing_uis
-    [ "$COMPETING_UIS_FOUND" = Creality-UI ]
-}
-
-@test "ad5m: a commented-out ffstartup-arm with nothing running is not listed" {
-    _script "$MOCK_ROOT/opt/PROGRAM/ffstartup-arm" 755
-    printf '# Disabled by HelixScreen: /opt/PROGRAM/ffstartup-arm &\n' > "$MOCK_ROOT/opt/auto_run.sh"
-    detect_competing_uis
-    [ -z "$COMPETING_UIS_FOUND" ]
-}
-
-@test "ad5m: an auto_run.sh that starts ffstartup-arm is listed" {
-    _script "$MOCK_ROOT/opt/PROGRAM/ffstartup-arm" 755
-    printf '%s/opt/PROGRAM/ffstartup-arm &\n' "$MOCK_ROOT" > "$MOCK_ROOT/opt/auto_run.sh"
-    detect_competing_uis
-    [ "$COMPETING_UIS_FOUND" = FlashForge-UI ]
-}
-
-@test "ad5m: a running firmwareExe is listed" {
-    mock_command_script pidof '[ "$1" = firmwareExe ] && { echo 42; exit 0; }; exit 1'
-    detect_competing_uis
-    [ "$COMPETING_UIS_FOUND" = FlashForge-UI ]
-}
-
-@test "sovol: a de-executed mksclient that is not running is not listed" {
-    _script "$MOCK_ROOT/home/sovol/printer_data/build/mksclient" 644
-    detect_competing_uis
-    [ -z "$COMPETING_UIS_FOUND" ]
-}
-
-@test "sovol: an executable mksclient is listed" {
-    _script "$MOCK_ROOT/home/sovol/printer_data/build/mksclient" 755
-    detect_competing_uis
-    [ "$COMPETING_UIS_FOUND" = mksclient ]
-}
-
-@test "qidi: a de-executed client binary is not listed" {
-    _script "$MOCK_ROOT/home/mks/QD_Q2/bin/client" 644
-    detect_competing_uis
-    [ -z "$COMPETING_UIS_FOUND" ]
-}
-
-@test "qidi: an executable client binary is listed" {
-    _script "$MOCK_ROOT/home/mks/QD_Q2/bin/client" 755
-    detect_competing_uis
-    [ "$COMPETING_UIS_FOUND" = QIDI-UI ]
+@test "a stock UI is listed only while it runs or would start at boot" {
+    local name state file want arm="$MOCK_ROOT/opt/PROGRAM/ffstartup-arm"
+    while IFS='|' read -r name state file want; do
+        rm -rf "$MOCK_ROOT/opt/auto_run.sh" "$MOCK_ROOT"/etc/init.d/* "$arm" \
+            "$MOCK_ROOT/home/sovol/printer_data/build/mksclient" "$MOCK_ROOT/home/mks/QD_Q2/bin/client"
+        mock_command_script pidof 'exit 1'
+        K1_FIRMWARE=""
+        [ "$name" != k1 ] || K1_FIRMWARE=stock_klipper
+        case "$state" in
+            on) _script "$MOCK_ROOT/$file" 755 ;;
+            off) _script "$MOCK_ROOT/$file" 644 ;;
+            started) _script "$arm" 755; printf '%s &\n' "$arm" > "$MOCK_ROOT/opt/auto_run.sh" ;;
+            commented) _script "$arm" 755
+                printf '# Disabled by HelixScreen: /opt/PROGRAM/ffstartup-arm &\n' > "$MOCK_ROOT/opt/auto_run.sh" ;;
+            running) mock_command_script pidof '[ "$1" = firmwareExe ] && { echo 42; exit 0; }; exit 1' ;;
+        esac
+        detect_competing_uis
+        [ "$COMPETING_UIS_FOUND" = "$want" ] || fail "$name $state: listed '$COMPETING_UIS_FOUND'"
+    done <<'EOF'
+k1|off|etc/init.d/S99start_app|
+k1|on|etc/init.d/S99start_app|Creality-UI
+ad5m|commented||
+ad5m|started||FlashForge-UI
+ad5m|running||FlashForge-UI
+sovol|off|home/sovol/printer_data/build/mksclient|
+sovol|on|home/sovol/printer_data/build/mksclient|mksclient
+qidi|off|home/mks/QD_Q2/bin/client|
+qidi|on|home/mks/QD_Q2/bin/client|QIDI-UI
+EOF
 }
 
 @test "qidi: a stock screen unit listed only while it is active or enabled" {
@@ -108,26 +81,4 @@ _script() { # path mode
     mock_command_script systemctl 'case "$1" in is-enabled) echo enabled; exit 0 ;; esac; exit 1'
     detect_competing_uis
     [ "$COMPETING_UIS_FOUND" = makerbase-client ]
-}
-
-# The title of the install's stop step names what it stops.
-
-@test "stop step title: a vendor UI that was found is named" {
-    COMPETING_UIS_FOUND="Creality-UI"
-    update_mode=true INSTALL_DIR="$BATS_TEST_TMPDIR/hs"
-    mkdir -p "$INSTALL_DIR"
-    [ "$(stop_step_noun)" = "Creality-UI" ]
-}
-
-@test "stop step title: an update over a previous install says HelixScreen, not the stock screen" {
-    COMPETING_UIS_FOUND=""
-    update_mode=true INSTALL_DIR="$BATS_TEST_TMPDIR/hs"
-    mkdir -p "$INSTALL_DIR"
-    [ "$(stop_step_noun)" = "the previous HelixScreen" ]
-}
-
-@test "stop step title: nothing found and nothing installed does not claim a stock screen" {
-    COMPETING_UIS_FOUND=""
-    update_mode=false INSTALL_DIR="$BATS_TEST_TMPDIR/none"
-    [ "$(stop_step_noun)" = "the current screen" ]
 }

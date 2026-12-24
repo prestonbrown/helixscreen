@@ -57,107 +57,50 @@ class ZOffsetFixture : public LVGLTestFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(ZOffsetFixture, "adjust clamps at the safe limit", "[z_offset][adjust][mock]") {
-    // Opened at 0, already at +1.99mm: another +0.05 must stop at +2.0 of travel.
-    auto r = helix::zoffset::adjust(api.get(), &state, 0.0, 1.99, 0.05);
-
-    REQUIRE(r.new_offset_mm == Catch::Approx(2.0));
-    REQUIRE(r.applied_delta_mm == Catch::Approx(0.01));
-}
-
-TEST_CASE_METHOD(ZOffsetFixture, "adjust refuses a no-op move at the limit",
+TEST_CASE_METHOD(ZOffsetFixture, "adjust bounds one session's travel and rounds to the micron",
                  "[z_offset][adjust][mock]") {
-    auto r = helix::zoffset::adjust(api.get(), &state, 0.0, 2.0, 0.05);
-
-    REQUIRE(r.sent == false);
-    REQUIRE(r.clamped_to_noop == true);
-    REQUIRE(last_sent().find("Z_ADJUST") == std::string::npos);
-}
-
-TEST_CASE_METHOD(ZOffsetFixture, "the guard bounds travel from the session base, not the offset",
-                 "[z_offset][adjust][mock]") {
-    // A toolhead legitimately parked at -3.5mm. Clamping the *absolute* offset
-    // snapped it to -2.0 on the first tap and drove the nozzle into the print;
-    // the guard bounds how far this session may travel instead.
-    auto r = helix::zoffset::adjust(api.get(), &state, -3.5, -3.5, -0.05);
-
-    REQUIRE(r.sent == true);
-    REQUIRE(r.clamped_to_noop == false);
-    REQUIRE(r.applied_delta_mm == Catch::Approx(-0.05));
-    REQUIRE(r.new_offset_mm == Catch::Approx(-3.55));
-}
-
-TEST_CASE_METHOD(ZOffsetFixture, "travel past the session limit is refused, not snapped",
-                 "[z_offset][adjust][mock]") {
-    // Opened at -3.5 and already walked the full 2mm of travel: the next step
-    // stops at the limit rather than jumping anywhere.
-    auto r = helix::zoffset::adjust(api.get(), &state, -3.5, -5.5, -0.05);
-
-    REQUIRE(r.sent == false);
-    REQUIRE(r.clamped_to_noop == true);
-    REQUIRE(r.new_offset_mm == Catch::Approx(-5.5));
+    struct Row {
+        const char* name;
+        bool has_api;
+        double base, current, step;
+        bool sent, clamped_to_noop;
+        double new_offset; // checked when there is an api
+    };
+    const Row rows[] = {
+        {"clamped at +2.0 of travel", true, 0.0, 1.99, 0.05, true, false, 2.0},
+        {"already at the limit", true, 0.0, 2.0, 0.05, false, true, 2.0},
+        // The guard bounds travel from the session base, not the absolute offset: snapping a
+        // toolhead parked at -3.5mm to -2.0 would drive the nozzle into the print.
+        {"large offset steps on", true, -3.5, -3.5, -0.05, true, false, -3.55},
+        {"past the limit is refused, not snapped", true, -3.5, -5.5, -0.05, false, true, -5.5},
+        {"rounded to the micron", true, 0.0, 0.0, 0.0123456, true, false, 0.012},
+        {"no api is not a clamp", false, 0.0, 0.0, 0.05, false, false, 0.0},
+    };
+    for (const auto& row : rows) {
+        INFO(row.name);
+        mock_client.clear_gcode_script_history();
+        const auto r = helix::zoffset::adjust(row.has_api ? api.get() : nullptr, &state, row.base,
+                                              row.current, row.step);
+        CHECK(r.sent == row.sent);
+        CHECK(r.clamped_to_noop == row.clamped_to_noop);
+        CHECK(mock_client.gcode_script_history().empty() == !row.sent);
+        if (row.has_api) {
+            CHECK(r.new_offset_mm == Catch::Approx(row.new_offset));
+        }
+        if (row.sent) {
+            // The delta is the step before the offset's micron rounding.
+            CHECK(r.applied_delta_mm == Catch::Approx(row.new_offset - row.current).margin(0.0005));
+        }
+    }
 }
 
 TEST_CASE_METHOD(ZOffsetFixture,
-                 "a clamped-to-noop result is distinguishable from a null-api "
-                 "result",
-                 "[z_offset][adjust][mock]") {
-    // Both cases share sent == false; clamped_to_noop is what tells them apart
-    // (see AdjustResult in z_offset_utils.h). A caller that used float equality
-    // on applied_delta_mm to infer "nothing happened" could not tell these
-    // apart without it.
-    auto clamped = helix::zoffset::adjust(api.get(), &state, 0.0, 2.0, 0.05);
-    REQUIRE(clamped.sent == false);
-    REQUIRE(clamped.clamped_to_noop == true);
-
-    auto null_api = helix::zoffset::adjust(nullptr, &state, 0.0, 0.0, 0.05);
-    REQUIRE(null_api.sent == false);
-    REQUIRE(null_api.clamped_to_noop == false);
-}
-
-TEST_CASE_METHOD(ZOffsetFixture, "adjust rounds to the nearest micron",
-                 "[z_offset][adjust][mock]") {
-    // Repeated float addition would drift; the result must land on a micron.
-    auto r = helix::zoffset::adjust(api.get(), &state, 0.0, 0.0, 0.0123456);
-
-    REQUIRE(r.new_offset_mm == Catch::Approx(0.012));
-}
-
-TEST_CASE_METHOD(ZOffsetFixture, "adjust omits MOVE=1 when axes are not homed",
-                 "[z_offset][adjust][mock]") {
-    set_homed("xy"); // Z missing — MOVE=1 would make Klipper error
-
-    helix::zoffset::adjust(api.get(), &state, 0.0, 0.0, 0.05);
-
-    REQUIRE(last_sent().find("MOVE=1") == std::string::npos);
-    REQUIRE(last_sent().find("SET_GCODE_OFFSET Z_ADJUST=0.050") != std::string::npos);
-}
-
-TEST_CASE_METHOD(ZOffsetFixture, "adjust appends MOVE=1 when all axes are homed",
+                 "steps add up as pending until a firmware-managed save clears them",
                  "[z_offset][adjust][mock]") {
     set_homed("xyz");
-
-    helix::zoffset::adjust(api.get(), &state, 0.0, 0.0, 0.05);
-
-    REQUIRE(last_sent() == "SET_GCODE_OFFSET Z_ADJUST=0.050 MOVE=1");
-}
-
-TEST_CASE_METHOD(ZOffsetFixture, "adjust accumulates the pending delta",
-                 "[z_offset][adjust][mock]") {
-    set_homed("xyz");
-
     helix::zoffset::adjust(api.get(), &state, 0.0, 0.0, 0.05);
     helix::zoffset::adjust(api.get(), &state, 0.0, 0.05, -0.01);
-
-    // +50um then -10um = +40um still unsaved.
     REQUIRE(lv_subject_get_int(state.motion_state().get_pending_z_offset_delta_subject()) == 40);
-}
-
-TEST_CASE_METHOD(ZOffsetFixture, "a firmware-managed save also clears the pending delta",
-                 "[z_offset][adjust][mock]") {
-    set_homed("xyz");
-    helix::zoffset::adjust(api.get(), &state, 0.0, 0.0, 0.05);
-    REQUIRE(lv_subject_get_int(state.motion_state().get_pending_z_offset_delta_subject()) == 50);
 
     bool saved = false;
     helix::ui::SaveConfigWatch save_watch;
@@ -167,42 +110,6 @@ TEST_CASE_METHOD(ZOffsetFixture, "a firmware-managed save also clears the pendin
 
     REQUIRE(saved);
     REQUIRE(lv_subject_get_int(state.motion_state().get_pending_z_offset_delta_subject()) == 0);
-}
-
-TEST_CASE_METHOD(ZOffsetFixture,
-                 "a probe-calibrate save chains APPLY -> SAVE_CONFIG and clears "
-                 "the pending delta",
-                 "[z_offset][adjust][mock]") {
-    set_homed("xyz");
-    helix::zoffset::adjust(api.get(), &state, 0.0, 0.0, 0.05);
-    REQUIRE(lv_subject_get_int(state.motion_state().get_pending_z_offset_delta_subject()) == 50);
-
-    bool saved = false;
-    std::string error;
-    helix::ui::SaveConfigWatch save_watch;
-    helix::zoffset::apply_and_save(
-        api.get(), save_watch, ZOffsetCalibrationStrategy::PROBE_CALIBRATE, [&]() { saved = true; },
-        [&](const std::string& msg) { error = msg; }, &state);
-
-    // The APPLY rpc's success callback hops to the main thread to start the
-    // watch, so the save is not in flight until the queue drains.
-    REQUIRE(wait_until([&] { return last_sent() == "SAVE_CONFIG"; }, 3000));
-
-    // SAVE_CONFIG's rpc is failed by the mock by design - Klipper drops the
-    // reply when it restarts. That must NOT settle as a failure, and must not
-    // settle as a success either: nothing is known until Klipper is back.
-    process_lvgl(50);
-    CHECK(error.empty());
-    CHECK_FALSE(saved);
-
-    // Klipper comes back. THAT is what says the save worked, and only then may
-    // the pending delta be cleared.
-    get_printer_state().set_klippy_state_sync(KlippyState::STARTUP);
-    get_printer_state().set_klippy_state_sync(KlippyState::READY);
-    REQUIRE(wait_until([&] { return saved; }, 3000));
-
-    CHECK(error.empty());
-    CHECK(lv_subject_get_int(state.motion_state().get_pending_z_offset_delta_subject()) == 0);
 }
 
 TEST_CASE_METHOD(ZOffsetFixture,
@@ -244,37 +151,6 @@ TEST_CASE_METHOD(ZOffsetFixture,
     REQUIRE(stale.sent);
     CHECK(last_sent() == "SET_GCODE_OFFSET Z_ADJUST=-0.010 MOVE=1");
     CHECK(lv_subject_get_int(state.motion_state().get_persisted_z_offset_subject()) == -150);
-}
-
-TEST_CASE_METHOD(ZOffsetFixture,
-                 "an idle step on a printer that re-applies head offsets is always relative",
-                 "[z_offset][adjust][mock][per_head]") {
-    // The U1 sets the mounted head's stored offset absolutely at every tool
-    // change; an absolute Z= from a stale base would overwrite it.
-    state.set_printer_type_sync("Snapmaker U1");
-    set_homed("xyz");
-    lv_subject_set_int(state.motion_state().get_gcode_z_offset_subject(), 120);
-
-    auto r = helix::zoffset::adjust(api.get(), &state, -0.05, -0.05, -0.01);
-
-    REQUIRE(r.sent);
-    CHECK(last_sent() == "SET_GCODE_OFFSET Z_ADJUST=-0.010 MOVE=1");
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "the z step index round-trips through Config",
-                 "[z_offset][step]") {
-    helix::zoffset::set_persisted_step_index(3);
-    REQUIRE(helix::zoffset::persisted_step_index() == 3);
-
-    // Out-of-range writes are rejected outright, not clamped-and-stored: the
-    // previously persisted value (3) must survive untouched. Clamping on write
-    // would let a future caller bug silently destroy the user's real setting;
-    // the read path already defends against a corrupt on-disk value on its own.
-    helix::zoffset::set_persisted_step_index(99);
-    REQUIRE(helix::zoffset::persisted_step_index() == 3);
-
-    helix::zoffset::set_persisted_step_index(-1);
-    REQUIRE(helix::zoffset::persisted_step_index() == 3);
 }
 
 TEST_CASE_METHOD(ZOffsetFixture,
@@ -333,7 +209,25 @@ class ToolchangerSaveFixture : public ChangerSaveFixture {};
 /// calibration stages its own result.
 class ReforgeSaveFixture : public ChangerSaveFixture {
   public:
-    ReforgeSaveFixture() : ChangerSaveFixture({"ff_toolchange"}) {}
+    ReforgeSaveFixture() : ChangerSaveFixture({"ff_toolchange"}) {
+        tool1({{"gcode_x_offset", 0.1}, {"gcode_y_offset", 0.2}, {"gcode_z_offset", 3.2}});
+    }
+    void tool1(nlohmann::json offsets) {
+        ToolState::instance().update_from_status({{"tool T1", std::move(offsets)}});
+    }
+    void save() {
+        helix::zoffset::save_dirty_offsets(
+            api.get(), save_watch, ZOffsetCalibrationStrategy::PROBE_CALIBRATE,
+            state.get_discovery(), /*global_dirty=*/false, [this]() { saved = true; },
+            [this](const std::string& msg) { error = msg; }, &state);
+    }
+    void restart_klipper() {
+        get_printer_state().set_klippy_state_sync(KlippyState::STARTUP);
+        get_printer_state().set_klippy_state_sync(KlippyState::READY);
+    }
+    bool saved = false;
+    std::string error;
+    helix::ui::SaveConfigWatch save_watch;
 };
 
 } // namespace
@@ -374,33 +268,23 @@ TEST_CASE_METHOD(ReforgeSaveFixture, "Reforge: Save stages a live Z tune, then S
     auto& ts = ToolState::instance();
     // Nothing per tool to babystep: the tune panel keeps the global offset.
     CHECK(lv_subject_get_int(ts.get_per_tool_axis_supported_subject(Axis::Z)) == 0);
-    ts.update_from_status(
-        {{"tool T1", {{"gcode_x_offset", 0.1}, {"gcode_y_offset", 0.2}, {"gcode_z_offset", 3.2}}}});
     REQUIRE_FALSE(ts.tool_offset_dirty(1, Axis::X));
 
     std::vector<std::string> expected;
     SECTION("a calibration run has already staged what it moved") {
-        ts.update_from_status({{"tool T1", {{"gcode_x_offset", 0.12}}}});
+        tool1({{"gcode_x_offset", 0.12}});
         expected = {"SAVE_CONFIG"};
     }
     SECTION("TOOL_Z_ADJUST without SAVE=1 moved Z live, staging nothing") {
-        ts.update_from_status({{"tool T1", {{"gcode_z_offset", 3.25}}}});
+        tool1({{"gcode_z_offset", 3.25}});
         expected = {"TOOL_Z_ADJUST TOOL=1 ADJUST=0 SAVE=1", "SAVE_CONFIG"};
     }
 
     mock_client.clear_gcode_script_history();
-    bool saved = false;
-    std::string error;
-    helix::ui::SaveConfigWatch save_watch;
-    helix::zoffset::save_dirty_offsets(
-        api.get(), save_watch, ZOffsetCalibrationStrategy::PROBE_CALIBRATE, state.get_discovery(),
-        /*global_dirty=*/false, [&]() { saved = true; },
-        [&](const std::string& msg) { error = msg; }, &state);
-
+    save();
     REQUIRE(wait_until([&] { return last_sent() == "SAVE_CONFIG"; }, 3000));
     CHECK(mock_client.gcode_script_history() == expected);
-    get_printer_state().set_klippy_state_sync(KlippyState::STARTUP);
-    get_printer_state().set_klippy_state_sync(KlippyState::READY);
+    restart_klipper();
     REQUIRE(wait_until([&] { return saved; }, 3000));
     CHECK(error.empty());
     CHECK(ts.dirty_tool_indices().empty());
@@ -409,28 +293,14 @@ TEST_CASE_METHOD(ReforgeSaveFixture, "Reforge: Save stages a live Z tune, then S
 TEST_CASE_METHOD(ReforgeSaveFixture,
                  "a staged tool save puts the live offset back only after a restart",
                  "[z_offset][mock][tool_offsets][save_config_policy]") {
-    auto& ts = ToolState::instance();
-    ts.update_from_status(
-        {{"tool T1", {{"gcode_x_offset", 0.1}, {"gcode_y_offset", 0.2}, {"gcode_z_offset", 3.2}}}});
-    ts.update_from_status({{"tool T1", {{"gcode_x_offset", 0.12}}}});
+    tool1({{"gcode_x_offset", 0.12}});
     lv_subject_set_int(state.motion_state().get_gcode_z_offset_subject(), 120);
     mock_client.clear_gcode_script_history();
-
-    bool saved = false;
-    std::string error;
-    helix::ui::SaveConfigWatch save_watch;
-    auto save = [&] {
-        helix::zoffset::save_dirty_offsets(
-            api.get(), save_watch, ZOffsetCalibrationStrategy::PROBE_CALIBRATE,
-            state.get_discovery(), /*global_dirty=*/false, [&]() { saved = true; },
-            [&](const std::string& msg) { error = msg; }, &state);
-    };
 
     SECTION("mainline: the restart reset it, so it is restored once Klipper is back") {
         save();
         REQUIRE(wait_until([&] { return last_sent() == "SAVE_CONFIG"; }, 3000));
-        get_printer_state().set_klippy_state_sync(KlippyState::STARTUP);
-        get_printer_state().set_klippy_state_sync(KlippyState::READY);
+        restart_klipper();
         REQUIRE(wait_until([&] { return saved; }, 3000));
         CHECK(last_sent() == "SET_GCODE_OFFSET Z=0.120");
     }

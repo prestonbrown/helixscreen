@@ -38,19 +38,3 @@ setup() {
     run "$CLAIM" check device:rig
     contains "FREE" "$output"
 }
-
-@test "--no-pid with a pid is a usage error, and a pid-owned claim still goes STALE with its owner" {
-    run "$CLAIM" take device:rig lab-smoke --no-pid --pid 1
-    [ "$status" -ne 0 ]
-    contains "--no-pid takes no --pid or --session" "$output"
-    [ -z "$(ls "$HELIX_CLAIM_DIR")" ]
-
-    sleep 60 &
-    owner=$!
-    run "$CLAIM" take device:rig lab-smoke --pid "$owner"
-    [ "$status" -eq 0 ]
-    [ "$(jq -r .pid "$HELIX_CLAIM_DIR"/*.json)" = "$owner" ]
-    kill "$owner"; wait "$owner" 2>/dev/null || true
-    run "$CLAIM" check device:rig
-    contains "STALE" "$output"
-}

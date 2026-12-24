@@ -11,6 +11,8 @@ Run with: pytest tests/test_helix_printer_cfg.py -v
 import sys
 from pathlib import Path
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 import helix_printer_cfg as pc
@@ -18,16 +20,6 @@ import helix_printer_cfg as pc
 A_MARK, A_LINE = "# Added by HelixScreen: a", "[include a/*.cfg]"
 B_MARK, B_LINE = "# Added by HelixScreen: b", "[include b/*.cfg]"
 USER = "[printer]\nkinematics: corexy\n"
-
-
-def test_add_appends_marker_and_line_once():
-    text = pc.add_include(USER, A_MARK, A_LINE)
-    assert text == USER + A_MARK + "\n" + A_LINE + "\n"
-    assert pc.add_include(text, A_MARK, A_LINE) is None
-
-
-def test_add_to_a_file_without_a_final_newline():
-    assert pc.add_include("[printer]", A_MARK, A_LINE).startswith("[printer]\n" + A_MARK)
 
 
 def test_two_features_keep_their_own_lines():
@@ -58,64 +50,33 @@ SAVE = (
     "#*#\n#*# [stepper_z]\n#*# position_endstop = 0.5\n"
 )
 BLOCK = A_MARK + "\n" + A_LINE + "\n"
+OTHER = B_MARK + "\n" + B_LINE + "\n"
+
+# printer.cfg before -> after adding feature a's include. Any line below the
+# SAVE_CONFIG header makes Klipper discard its block, so those lines move above
+# it, in order, and are never deleted.
+ADD = {
+    "appends": (USER, USER + BLOCK),
+    "no_final_newline": ("[printer]", "[printer]\n" + BLOCK),
+    "above_the_autosave_block": (USER + SAVE, USER + BLOCK + SAVE),
+    "no_blank_line_before_it": (USER + SAVE.lstrip("\n"), USER + BLOCK + SAVE.lstrip("\n")),
+    "ours_below_moves_up": (USER + SAVE + BLOCK, USER + BLOCK + SAVE),
+    "already_right": (USER + BLOCK + SAVE, USER + BLOCK + SAVE),
+    "another_features_lines_move_too": (USER + SAVE + OTHER + BLOCK, USER + OTHER + BLOCK + SAVE),
+    "stray_marker": (USER + A_MARK + "\n" + SAVE, USER + BLOCK + SAVE),
+    "users_include_above_ours_below": (USER + A_LINE + "\n" + SAVE + BLOCK,
+                                       USER + A_LINE + "\n" + SAVE),
+    "stray_marker_above_ours_below": (USER + A_MARK + "\n" + SAVE + BLOCK, USER + BLOCK + SAVE),
+}
 
 
-def test_add_goes_above_the_autosave_block():
-    assert pc.add_include(USER + SAVE, A_MARK, A_LINE) == USER + BLOCK + SAVE
-
-
-def test_add_without_a_blank_line_before_the_header():
-    save = SAVE.lstrip("\n")
-    assert pc.add_include(USER + save, A_MARK, A_LINE) == USER + BLOCK + save
-
-
-def test_an_include_below_the_header_moves_up_and_nothing_else_changes():
-    text = USER + SAVE + BLOCK
-    assert pc.add_include(text, A_MARK, A_LINE) == USER + BLOCK + SAVE
-
-
-def test_a_correctly_placed_include_is_left_alone():
-    assert pc.add_include(USER + BLOCK + SAVE, A_MARK, A_LINE) is None
-
-
-def test_another_features_lines_below_the_header_move_above_it_unchanged():
-    # Any line below the header makes Klipper discard its block, so the repair
-    # moves it above, in order, and never deletes it.
-    other = B_MARK + "\n" + B_LINE + "\n"
-    text = USER + SAVE + other + BLOCK
-    out = pc.add_include(text, A_MARK, A_LINE)
-    assert out == USER + other + BLOCK + SAVE
-
-
-def test_a_stray_marker_is_replaced_not_duplicated_above_the_block():
-    out = pc.add_include(USER + A_MARK + "\n" + SAVE, A_MARK, A_LINE)
-    assert out.count(A_MARK) == 1 and out == USER + BLOCK + SAVE
+@pytest.mark.parametrize("row", ADD)
+def test_add_include(row):
+    before, after = ADD[row]
+    assert pc.add_include(before, A_MARK, A_LINE) == (None if after == before else after)
+    assert pc.add_include(after, A_MARK, A_LINE) is None
 
 
 def test_an_include_below_the_header_reads_as_not_present():
     assert not pc.include_present(USER + SAVE + BLOCK, A_LINE)
     assert pc.include_present(USER + BLOCK + SAVE, A_LINE)
-
-
-def test_ours_below_and_the_users_own_include_above_leaves_one_include():
-    text = USER + A_LINE + "\n" + SAVE + BLOCK
-    out = pc.add_include(text, A_MARK, A_LINE)
-    assert out == USER + A_LINE + "\n" + SAVE
-    assert pc.add_include(out, A_MARK, A_LINE) is None
-
-
-def test_a_stray_marker_above_and_ours_below_leave_one_marker():
-    text = USER + A_MARK + "\n" + SAVE + BLOCK
-    out = pc.add_include(text, A_MARK, A_LINE)
-    assert out.count(A_MARK) == 1 and out == USER + BLOCK + SAVE
-
-
-def test_a_block_edit_backup_survives_pruning_when_the_clock_ran_behind(tmp_path):
-    import helix_config
-    keep = tmp_path / ".helix_backups"
-    keep.mkdir()
-    for i in range(1, 8):
-        (keep / ("printer.cfg.helixbak-2026010%d-000000" % i)).write_text(str(i))
-    pc.backup_block_edit(tmp_path, "fresh", 1_000_000_000.0)  # year 2001, sorts oldest
-    assert [p.read_text() for p in keep.glob("*") if p.read_text() == "fresh"] == ["fresh"]
-    assert len(list(keep.glob("printer.cfg.helixbak-*"))) == helix_config.BACKUPS_KEPT

@@ -1,12 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Tests for the crash dedup fingerprint.
 //
-// The fingerprint used to be signal/version/PC, which splits one defect across
-// several issues: the PC moves with the architecture (different load base,
-// different faulting instruction) and so does the signal (a poisoned read is
-// SEGV on ARM and BUS on MIPS). #1347, #1356, #1357 and #1361 were all the same
-// use-after-free in gcode_viewer_occluder_delete_cb, filed four times.
-// Keying on the resolved symbol collapses them.
+// One defect must file one issue across architectures, where the PC and the
+// signal differ, so the fingerprint keys on the resolved symbol.
 
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { crashFingerprint, findExistingIssue, normalizeSymbol } from "../github-app";
@@ -23,54 +19,27 @@ function topFrame(symbol: string): ResolvedBacktrace {
 }
 
 describe("normalizeSymbol", () => {
-  it("strips the +offset, which differs per architecture", () => {
-    expect(normalizeSymbol("gcode_viewer_occluder_delete_cb+0xc")).toBe(
-      "gcode_viewer_occluder_delete_cb"
-    );
-    expect(normalizeSymbol("gcode_viewer_occluder_delete_cb+0x18")).toBe(
-      "gcode_viewer_occluder_delete_cb"
-    );
-  });
-
-  it("strips the C++ parameter list", () => {
-    expect(normalizeSymbol("gcode_viewer_occluder_delete_cb(_lv_event_t*)+0x18")).toBe(
-      "gcode_viewer_occluder_delete_cb"
-    );
-    expect(normalizeSymbol("helix::timing::get_ticks()+0x44")).toBe(
-      "helix::timing::get_ticks"
-    );
-  });
-
-  it("keeps a leading (anonymous namespace) while dropping the arguments", () => {
-    expect(
-      normalizeSymbol("(anonymous namespace)::crash_signal_handler(int, siginfo_t*, void*)+0xfe0")
-    ).toBe("(anonymous namespace)::crash_signal_handler");
-  });
-
-  it("keeps operator() distinguishable", () => {
-    expect(normalizeSymbol("Foo::operator()(int)+0x4")).toBe("Foo::operator()");
-  });
-
-  it("strips GCC clone and specialisation suffixes", () => {
-    // Both spellings occur in real nm output: bracketed after the signature,
-    // and appended straight onto the bare name.
-    expect(
-      normalizeSymbol("gcode_viewer_occluder_delete_cb(_lv_event_t*) [clone .lto_priv.0]+0x18")
-    ).toBe("gcode_viewer_occluder_delete_cb");
-    expect(normalizeSymbol("lv_label_event.lto_priv.0+0x60")).toBe("lv_label_event");
-    expect(normalizeSymbol("obj_valid_child.isra.0+0xa4")).toBe("obj_valid_child");
-    expect(normalizeSymbol("do_thing.constprop.0.isra.1+0x10")).toBe("do_thing");
-  });
-
-  it("returns empty for frames that carry no real symbol", () => {
-    expect(normalizeSymbol("<shared library>")).toBe("");
-    expect(normalizeSymbol(undefined)).toBe("");
-    expect(normalizeSymbol("")).toBe("");
-    expect(normalizeSymbol("   ")).toBe("");
-  });
-
-  it("leaves a name that is only a parenthesised group alone", () => {
-    expect(normalizeSymbol("(anonymous namespace)")).toBe("(anonymous namespace)");
+  it("reduces a frame to the bare function name", () => {
+    const rows: [string | undefined, string][] = [
+      // The +offset differs per architecture.
+      ["delete_cb+0xc", "delete_cb"],
+      ["delete_cb(_lv_event_t*)+0x18", "delete_cb"],
+      ["helix::timing::get_ticks()+0x44", "helix::timing::get_ticks"],
+      ["(anonymous namespace)::handler(int, siginfo_t*, void*)+0xfe0", "(anonymous namespace)::handler"],
+      ["(anonymous namespace)", "(anonymous namespace)"],
+      ["Foo::operator()(int)+0x4", "Foo::operator()"],
+      // GCC clone suffixes, after the signature or on the bare name.
+      ["delete_cb(_lv_event_t*) [clone .lto_priv.0]+0x18", "delete_cb"],
+      ["lv_label_event.lto_priv.0+0x60", "lv_label_event"],
+      ["obj_valid_child.isra.0+0xa4", "obj_valid_child"],
+      ["do_thing.constprop.0.isra.1+0x10", "do_thing"],
+      // No real symbol.
+      ["<shared library>", ""],
+      [undefined, ""],
+      ["", ""],
+      ["   ", ""],
+    ];
+    for (const [raw, name] of rows) expect(normalizeSymbol(raw), String(raw)).toBe(name);
   });
 });
 
@@ -91,52 +60,25 @@ describe("crashFingerprint", () => {
     backtrace: ["0x55c279f0"],
   };
 
-  it("collapses the same defect across architectures", () => {
-    const a = crashFingerprint(ad5m, topFrame("gcode_viewer_occluder_delete_cb(_lv_event_t*)+0xc"));
-    const b = crashFingerprint(
-      ad5x,
-      topFrame("gcode_viewer_occluder_delete_cb(_lv_event_t*) [clone .lto_priv.0]+0x18")
-    );
-    expect(a).toBe(b);
-    expect(a).toBe("gcode_viewer_occluder_delete_cb/0.99.116");
-  });
-
-  it("keeps distinct crash sites apart", () => {
-    expect(crashFingerprint(ad5m, topFrame("lv_label_event+0x60"))).not.toBe(
-      crashFingerprint(ad5m, topFrame("obj_delete_core+0x74"))
-    );
-  });
-
-  it("still separates versions, so a fixed defect that returns files fresh", () => {
+  it("gives another symbol or another version its own fingerprint", () => {
+    const fp = crashFingerprint(ad5m, topFrame("lv_label_event+0x60"));
+    expect(crashFingerprint(ad5m, topFrame("obj_delete_core+0x74"))).not.toBe(fp);
     const next: CrashReport = { ...ad5m, app_version: "0.99.117" };
-    expect(crashFingerprint(ad5m, topFrame("lv_label_event+0x60"))).not.toBe(
-      crashFingerprint(next, topFrame("lv_label_event+0x60"))
-    );
+    expect(crashFingerprint(next, topFrame("lv_label_event+0x60"))).not.toBe(fp);
   });
 
-  it("falls back to signal/version/PC when there is no symbol map", () => {
-    expect(crashFingerprint(ad5x, null)).toBe("SIGBUS/0.99.116/0x55c279f0");
-    expect(crashFingerprint(ad5x, undefined)).toBe("SIGBUS/0.99.116/0x55c279f0");
-  });
-
-  it("falls back when the top frame lands in a shared library", () => {
-    expect(crashFingerprint(ad5x, topFrame("<shared library>"))).toBe(
-      "SIGBUS/0.99.116/0x55c279f0"
-    );
-  });
-
-  it("falls back when the map is present but the top frame did not resolve", () => {
-    const unresolved: ResolvedBacktrace = {
-      frames: [{ raw: "0x55c279f0" }],
-      autoDetectedBase: false,
-      symbolFileFound: true,
-    };
-    expect(crashFingerprint(ad5x, unresolved)).toBe("SIGBUS/0.99.116/0x55c279f0");
-  });
-
-  it("keeps the legacy shape usable when a report has no backtrace at all", () => {
+  it("keys on signal, version and PC when there is no usable top symbol", () => {
+    const pc = "SIGBUS/0.99.116/0x55c279f0";
+    const unresolved = { frames: [{ raw: "0x55c279f0" }], autoDetectedBase: false, symbolFileFound: true };
     const bare: CrashReport = { signal: 6, signal_name: "SIGABRT", app_version: "0.99.62" };
-    expect(crashFingerprint(bare, null)).toBe("SIGABRT/0.99.62/no-bt");
+    const rows: [string, CrashReport, ResolvedBacktrace | null | undefined, string][] = [
+      ["no symbol map", ad5x, null, pc],
+      ["map not asked for", ad5x, undefined, pc],
+      ["shared library", ad5x, topFrame("<shared library>"), pc],
+      ["unresolved top frame", ad5x, unresolved, pc],
+      ["no backtrace", bare, null, "SIGABRT/0.99.62/no-bt"],
+    ];
+    for (const [row, report, bt, want] of rows) expect(crashFingerprint(report, bt), row).toBe(want);
   });
 
   it("caps a pathologically long template name", () => {
@@ -198,20 +140,6 @@ describe("resolveBacktrace + crashFingerprint", () => {
 
     expect(a).toBe("gcode_viewer_occluder_delete_cb/0.99.116");
     expect(b).toBe(a);
-  });
-
-  it("falls back to signal/version/PC for a build with no published map", async () => {
-    const unpublished: CrashReport = {
-      signal: 11,
-      signal_name: "SIGSEGV",
-      app_version: "0.99.116",
-      platform: "pi64",
-      load_base: "0x0",
-      backtrace: ["0x2a00c8"],
-    };
-    expect(crashFingerprint(unpublished, await resolveBacktrace(bucket, unpublished))).toBe(
-      "SIGSEGV/0.99.116/0x2a00c8"
-    );
   });
 });
 

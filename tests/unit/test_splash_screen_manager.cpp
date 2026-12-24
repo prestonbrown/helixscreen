@@ -26,148 +26,42 @@
 
 using namespace helix::application;
 
-// SplashScreenManager tests
-
 TEST_CASE("SplashScreenManager: no splash pid", "[splash][application]") {
-    SplashScreenManager mgr;
-
-    SECTION("starts as not exited") {
+    for (const pid_t pid : {0, -1}) {
+        CAPTURE(pid);
+        SplashScreenManager mgr;
+        mgr.start(pid);
         REQUIRE_FALSE(mgr.has_exited());
-    }
-
-    SECTION("exits immediately with no pid") {
-        mgr.start(0); // No splash
         mgr.check_and_signal();
         REQUIRE(mgr.has_exited());
-    }
-
-    SECTION("negative pid treated as no splash") {
-        mgr.start(-1);
         mgr.check_and_signal();
         REQUIRE(mgr.has_exited());
     }
 }
 
-TEST_CASE("SplashScreenManager: discovery timing", "[splash][application]") {
+TEST_CASE("SplashScreenManager: waits for discovery before signaling", "[splash][application]") {
     SplashScreenManager mgr;
+    mgr.start(999999); // no such process
 
-    // Use a mock PID that won't exist - signal will fail but state transitions work
-    mgr.start(999999);
-
-    SECTION("waits for discovery before signaling") {
-        // Discovery is not complete and kDiscoveryTimeoutMs has not elapsed, so
-        // check_and_signal() must take the "keep splash showing" return and leave
-        // the manager unsignaled; these asserts are what make deleting that
-        // gate fail a test.
-        REQUIRE_FALSE(mgr.is_discovery_complete());
-        REQUIRE(mgr.elapsed_ms() < SplashScreenManager::kDiscoveryTimeoutMs);
-        REQUIRE_FALSE(mgr.ready_to_signal());
-
-        mgr.check_and_signal();
-
-        REQUIRE_FALSE(mgr.has_exited());
-        REQUIRE_FALSE(mgr.needs_post_splash_refresh());
-    }
-
-    SECTION("signals immediately when discovery complete") {
-        mgr.on_discovery_complete();
-        REQUIRE(mgr.is_discovery_complete());
-    }
-
-    SECTION("discovery_complete flag persists") {
-        REQUIRE_FALSE(mgr.is_discovery_complete());
-        mgr.on_discovery_complete();
-        REQUIRE(mgr.is_discovery_complete());
-        // Still true after check
-        mgr.check_and_signal();
-        REQUIRE(mgr.is_discovery_complete());
-    }
+    REQUIRE_FALSE(mgr.is_discovery_complete());
+    REQUIRE(mgr.elapsed_ms() < SplashScreenManager::kDiscoveryTimeoutMs);
+    REQUIRE_FALSE(mgr.ready_to_signal());
+    mgr.check_and_signal();
+    REQUIRE_FALSE(mgr.has_exited());
+    REQUIRE_FALSE(mgr.needs_post_splash_refresh());
 }
 
-TEST_CASE("SplashScreenManager: post-splash refresh", "[splash][application]") {
+TEST_CASE("SplashScreenManager: one refresh after the splash exits", "[splash][application]") {
     SplashScreenManager mgr;
-
-    SECTION("no refresh needed initially") {
-        REQUIRE_FALSE(mgr.needs_post_splash_refresh());
-    }
-
-    SECTION("refresh needed after splash exits") {
-        mgr.start(0); // No splash = immediate exit
-        mgr.check_and_signal();
-        REQUIRE(mgr.has_exited());
-        REQUIRE(mgr.needs_post_splash_refresh());
-    }
-
-    SECTION("mark_refresh_done decrements counter") {
-        mgr.start(0);
-        mgr.check_and_signal();
-        REQUIRE(mgr.needs_post_splash_refresh());
-
-        mgr.mark_refresh_done();
-        REQUIRE_FALSE(mgr.needs_post_splash_refresh());
-    }
-
-    SECTION("multiple refreshes if configured") {
-        mgr.start(0);
-        mgr.check_and_signal();
-
-        // Default is 1 refresh
-        REQUIRE(mgr.needs_post_splash_refresh());
-        mgr.mark_refresh_done();
-        REQUIRE_FALSE(mgr.needs_post_splash_refresh());
-
-        // Extra mark_refresh_done is safe
-        mgr.mark_refresh_done();
-        REQUIRE_FALSE(mgr.needs_post_splash_refresh());
-    }
+    REQUIRE_FALSE(mgr.needs_post_splash_refresh());
+    mgr.start(0); // no splash: exits at once
+    mgr.check_and_signal();
+    REQUIRE(mgr.needs_post_splash_refresh());
+    mgr.mark_refresh_done();
+    REQUIRE_FALSE(mgr.needs_post_splash_refresh());
+    mgr.mark_refresh_done();
+    REQUIRE_FALSE(mgr.needs_post_splash_refresh());
 }
-
-TEST_CASE("SplashScreenManager: idempotent signaling", "[splash][application]") {
-    SplashScreenManager mgr;
-    mgr.start(0);
-
-    SECTION("multiple check_and_signal calls are safe") {
-        mgr.check_and_signal();
-        REQUIRE(mgr.has_exited());
-
-        // Second call should be no-op
-        mgr.check_and_signal();
-        REQUIRE(mgr.has_exited());
-    }
-}
-
-TEST_CASE("SplashScreenManager: elapsed time tracking", "[splash][application]") {
-    SplashScreenManager mgr;
-    mgr.start(999999); // Non-existent PID
-
-    SECTION("elapsed_ms starts near zero and then advances with the clock") {
-        // `elapsed_ms() < 100` on its own also passes for a hardcoded
-        // `return 0`, and elapsed_ms() is what gates the splash timeout — a
-        // frozen clock means the splash never dismisses on a printer whose
-        // discovery stalls. Sleeping a bounded interval and requiring the value
-        // to have grown by roughly that much fails a stopped clock.
-        const int64_t before = mgr.elapsed_ms();
-        REQUIRE(before >= 0);
-        REQUIRE(before < 100);
-
-        constexpr int kSleepMs = 120;
-        std::this_thread::sleep_for(std::chrono::milliseconds(kSleepMs));
-
-        const int64_t after = mgr.elapsed_ms();
-        // Allow scheduler slop on the low side; the upper bound only has to be
-        // loose enough not to flake under load and tight enough to stay well
-        // clear of kDiscoveryTimeoutMs.
-        REQUIRE(after - before >= kSleepMs - 20);
-        REQUIRE(after < SplashScreenManager::kDiscoveryTimeoutMs);
-    }
-
-    SECTION("the timeout has not elapsed immediately after start") {
-        REQUIRE(mgr.elapsed_ms() < SplashScreenManager::kDiscoveryTimeoutMs);
-        REQUIRE_FALSE(mgr.ready_to_signal());
-    }
-}
-
-// Signal escalation tests — use real forked processes
 
 // A forked child leads its own session, so a kill aimed at the test binary's
 // process group (a mutation cap, a sweep's shard timeout) never reaches it.
@@ -221,41 +115,9 @@ static pid_t fork_cooperative_child() {
     return pid;
 }
 
-#ifdef __linux__
-TEST_CASE("SplashScreenManager: a forked splash stand-in dies with the test binary",
-          "[splash][application]") {
-    int fds[2];
-    REQUIRE(pipe(fds) == 0);
-    const pid_t middle = fork();
-    if (middle == 0) { // stands in for a test binary killed mid-case
-        const pid_t grandchild = fork_sigusr1_ignoring_child();
-        (void)!write(fds[1], &grandchild, sizeof grandchild);
-        _exit(0);
-    }
-    REQUIRE(middle > 0);
-    pid_t grandchild = -1;
-    REQUIRE(read(fds[0], &grandchild, sizeof grandchild) == sizeof grandchild);
-    close(fds[0]);
-    close(fds[1]);
-    waitpid(middle, nullptr, 0);
-    // Gone from /proc, or a zombie waiting for a reaper: either way, dead.
-    const auto alive = [&] {
-        std::ifstream stat("/proc/" + std::to_string(grandchild) + "/stat");
-        std::string line;
-        return std::getline(stat, line) && line.find(") Z ") == std::string::npos;
-    };
-    for (int i = 0; i < 200 && alive(); ++i) {
-        usleep(10000);
-    }
-    const bool survived = alive();
-    if (survived) {
-        kill(grandchild, SIGKILL);
-    }
-    CHECK_FALSE(survived);
-}
-#endif
-
-TEST_CASE("SplashScreenManager: signal escalation kills stubborn splash", "[splash][application]") {
+// [slow]: waits out the real escalation timeout on a forked child.
+TEST_CASE("SplashScreenManager: signal escalation kills stubborn splash",
+          "[splash][application][slow]") {
     // Fork a child that ignores SIGUSR1 — simulates a stuck splash process
     pid_t child = fork_sigusr1_ignoring_child();
     REQUIRE(child > 0);

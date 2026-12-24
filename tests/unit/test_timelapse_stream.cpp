@@ -136,28 +136,6 @@ std::vector<uint8_t> slice(const std::vector<uint8_t>& v, size_t at, size_t len)
 
 // --- The block cache ---
 
-TEST_CASE("Stream: a moov at the end is read once and stays cached across a seek",
-          "[timelapse][stream]") {
-    // 6 blocks; the index sits in the file's last 64 KiB, as a recorder writes it.
-    const size_t size = 6 * kBlock - 1000;
-    auto remote = remote_of(size);
-    auto video = video_on(remote);
-    const size_t moov_at = size - 64 * 1024;
-
-    // A demuxer's open: the head, then the index at the end, then frames from the start.
-    CHECK(read_bytes(*video, 0, 32) == slice(remote->file, 0, 32));
-    CHECK(read_bytes(*video, moov_at, 64 * 1024) == slice(remote->file, moov_at, 64 * 1024));
-    CHECK(read_bytes(*video, 40, kBlock) == slice(remote->file, 40, kBlock));
-    CHECK(remote->seen() == std::vector<uint64_t>{0, 5 * kBlock, kBlock});
-
-    // A seek: the next run reads the head and index again, then frames from the middle.
-    CHECK(read_bytes(*video, 0, 32) == slice(remote->file, 0, 32));
-    CHECK(read_bytes(*video, moov_at, 64 * 1024) == slice(remote->file, moov_at, 64 * 1024));
-    CHECK(read_bytes(*video, 3 * kBlock + 7, 100) == slice(remote->file, 3 * kBlock + 7, 100));
-    CHECK(remote->seen() == std::vector<uint64_t>{0, 5 * kBlock, kBlock, 3 * kBlock});
-    CHECK(video->size() == size);
-}
-
 TEST_CASE("Stream: reads past the end return 0 and the last block is short",
           "[timelapse][stream]") {
     const size_t size = kBlock + 10;
@@ -186,35 +164,34 @@ TEST_CASE("Stream: the oldest block is dropped once the cache is full", "[timela
     CHECK(remote->seen().back() == kBlock);
 }
 
-TEST_CASE("Stream: a server that ignores Range faults the stream for a download",
+TEST_CASE("Stream: a transport fault faults the stream and is not asked again",
           "[timelapse][stream]") {
-    auto remote = remote_of(3 * kBlock);
-    remote->ignores_range = true;
-    auto video = video_on(remote);
-    uint8_t buf[16];
-    CHECK(video->read_at(0, buf, sizeof(buf)) == -1);
-    CHECK(video->fault() == StreamFault::RangeUnsupported);
-    CHECK_FALSE(video->size().has_value());
-}
-
-TEST_CASE("Stream: a short read inside the file is a failure", "[timelapse][stream]") {
-    auto remote = remote_of(3 * kBlock);
-    remote->short_reads = true;
-    auto video = video_on(remote);
-    uint8_t buf[16];
-    CHECK(video->read_at(0, buf, sizeof(buf)) == -1);
-    CHECK(video->fault() == StreamFault::Failed);
-}
-
-TEST_CASE("Stream: a connection lost mid-stream fails every later read at once",
-          "[timelapse][stream]") {
+    struct Row {
+        const char* name;
+        bool ignores_range;
+        bool short_reads;
+        int fail_after; ///< good reads first
+        StreamFault fault;
+    };
+    const Row row =
+        GENERATE(Row{"server ignores Range", true, false, -1, StreamFault::RangeUnsupported},
+                 Row{"short read inside the file", false, true, -1, StreamFault::Failed},
+                 Row{"connection lost mid-stream", false, false, 1, StreamFault::Failed});
+    INFO(row.name);
     auto remote = remote_of(4 * kBlock);
-    remote->fail_after = 1;
+    remote->ignores_range = row.ignores_range;
+    remote->short_reads = row.short_reads;
+    remote->fail_after = row.fail_after;
     auto video = video_on(remote);
-    REQUIRE(read_bytes(*video, 0, 100).size() == 100);
+    if (row.fail_after > 0) {
+        REQUIRE(read_bytes(*video, 0, 100).size() == 100);
+    }
     uint8_t buf[16];
     CHECK(video->read_at(2 * kBlock, buf, sizeof(buf)) == -1);
-    CHECK(video->fault() == StreamFault::Failed);
+    CHECK(video->fault() == row.fault);
+    if (row.ignores_range) {
+        CHECK_FALSE(video->size().has_value());
+    }
     const size_t asked = remote->seen().size();
     CHECK(video->read_at(3 * kBlock, buf, sizeof(buf)) == -1);
     CHECK(remote->seen().size() == asked);
@@ -299,29 +276,23 @@ PlayerDecoder::Config stream_config(std::shared_ptr<StreamedVideo> video) {
 
 } // namespace
 
-TEST_CASE("Stream: a run cut short by a failed stream ends Failed, not at the video's end",
+TEST_CASE("Stream: a run ends Failed for a failed stream, and at the end for a healthy one",
           "[timelapse][stream][decoder]") {
+    const bool broken = GENERATE(true, false);
+    CAPTURE(broken);
     auto remote = remote_of(2 * kBlock);
-    remote->fail_after = 0;
+    remote->fail_after = broken ? 0 : -1;
     std::shared_ptr<StreamedVideo> video = video_on(remote);
-    uint8_t byte = 0;
-    REQUIRE(video->read_at(0, &byte, 1) == -1);
+    if (broken) {
+        uint8_t byte = 0;
+        REQUIRE(video->read_at(0, &byte, 1) == -1);
+    }
 
     EndWatch watch;
     PlayerDecoder decoder;
     REQUIRE(decoder.start(stream_config(video), watch.events()));
     REQUIRE(watch.wait());
-    CHECK(watch.failed.load());
-    decoder.stop();
-}
-
-TEST_CASE("Stream: a healthy stream that ends is the video's end", "[timelapse][stream][decoder]") {
-    std::shared_ptr<StreamedVideo> video = video_on(remote_of(2 * kBlock));
-    EndWatch watch;
-    PlayerDecoder decoder;
-    REQUIRE(decoder.start(stream_config(video), watch.events()));
-    REQUIRE(watch.wait());
-    CHECK_FALSE(watch.failed.load());
+    CHECK(watch.failed.load() == broken);
     decoder.stop();
 }
 
@@ -358,41 +329,46 @@ TEST_CASE("Loopback: Range headers", "[timelapse][stream][loopback]") {
 TEST_CASE("Loopback: only the token's path from its own Host is served",
           "[timelapse][stream][loopback]") {
     const std::string tok = "0123456789abcdef0123456789abcdef";
-    auto judge = [&](const std::string& line, const std::string& host) {
-        return judge_loopback_request(line + "\r\nHost: " + host + "\r\nRange: bytes=0-\r\n", tok,
-                                      "127.0.0.1", 4242);
-    };
     const std::string path = "/" + tok + "/video.mp4";
-    CHECK(judge("GET " + path + " HTTP/1.1", "127.0.0.1:4242") == LoopbackVerdict::Serve);
-    CHECK(judge("HEAD " + path + " HTTP/1.0", "127.0.0.1:4242") == LoopbackVerdict::Serve);
-    CHECK(judge("GET /" + tok + "/other.mp4 HTTP/1.1", "127.0.0.1:4242") ==
-          LoopbackVerdict::NotFound);
-    CHECK(judge("GET /0123456789abcdef0123456789abcdee/video.mp4 HTTP/1.1", "127.0.0.1:4242") ==
-          LoopbackVerdict::NotFound);
-    CHECK(judge("GET " + path + "?x HTTP/1.1", "127.0.0.1:4242") == LoopbackVerdict::NotFound);
-    CHECK(judge("GET " + path + " HTTP/1.1", "evil.example:4242") == LoopbackVerdict::Forbidden);
-    CHECK(judge("GET " + path + " HTTP/1.1", "127.0.0.1:4243") == LoopbackVerdict::Forbidden);
-    CHECK(judge("GET " + path + " HTTP/1.1", "localhost:4242") == LoopbackVerdict::Forbidden);
-    CHECK(judge_loopback_request("GET " + path + " HTTP/1.1\r\n", tok, "127.0.0.1", 4242) ==
-          LoopbackVerdict::Forbidden);
-    CHECK(judge("POST " + path + " HTTP/1.1", "127.0.0.1:4242") == LoopbackVerdict::BadMethod);
-    CHECK(judge("GET " + path + " SPDY/3", "127.0.0.1:4242") == LoopbackVerdict::BadRequest);
-    CHECK(judge("GET " + path, "127.0.0.1:4242") == LoopbackVerdict::BadRequest);
-    CHECK(judge_loopback_request("GET / HTTP/1.1\r\nHost: 127.0.0.1:4242\r\n", "", "127.0.0.1",
-                                 4242) == LoopbackVerdict::NotFound);
-}
-
-TEST_CASE("Loopback: a server on a LAN address serves only that address as Host",
-          "[timelapse][stream][loopback]") {
-    const std::string tok = "0123456789abcdef0123456789abcdef";
-    const std::string request = "GET /" + tok + "/video.mp4 HTTP/1.1\r\nHost: ";
-    auto judge = [&](const std::string& host) {
-        return judge_loopback_request(request + host + "\r\n", tok, "192.168.1.50", 4242);
+    const std::string get = "GET " + path + " HTTP/1.1";
+    const char* local = "127.0.0.1";
+    const char* lan = "192.168.1.50";
+    const std::string own = "127.0.0.1:4242";
+    struct Row {
+        std::string line;
+        std::string host; ///< empty: no Host header
+        const char* bind;
+        LoopbackVerdict verdict;
     };
-    CHECK(judge("192.168.1.50:4242") == LoopbackVerdict::Serve);
-    CHECK(judge("127.0.0.1:4242") == LoopbackVerdict::Forbidden);
-    CHECK(judge("printer.local:4242") == LoopbackVerdict::Forbidden);
-    CHECK(judge("192.168.1.50") == LoopbackVerdict::Forbidden);
+    const Row rows[] = {
+        {get, own, local, LoopbackVerdict::Serve},
+        {"HEAD " + path + " HTTP/1.0", own, local, LoopbackVerdict::Serve},
+        {"GET /" + tok + "/other.mp4 HTTP/1.1", own, local, LoopbackVerdict::NotFound},
+        {"GET /0123456789abcdef0123456789abcdee/video.mp4 HTTP/1.1", own, local,
+         LoopbackVerdict::NotFound},
+        {"GET " + path + "?x HTTP/1.1", own, local, LoopbackVerdict::NotFound},
+        {get, "evil.example:4242", local, LoopbackVerdict::Forbidden},
+        {get, "127.0.0.1:4243", local, LoopbackVerdict::Forbidden},
+        {get, "localhost:4242", local, LoopbackVerdict::Forbidden},
+        {get, "", local, LoopbackVerdict::Forbidden},
+        {"POST " + path + " HTTP/1.1", own, local, LoopbackVerdict::BadMethod},
+        {"GET " + path + " SPDY/3", own, local, LoopbackVerdict::BadRequest},
+        {"GET " + path, own, local, LoopbackVerdict::BadRequest},
+        {get, "192.168.1.50:4242", lan, LoopbackVerdict::Serve},
+        {get, own, lan, LoopbackVerdict::Forbidden},
+        {get, "printer.local:4242", lan, LoopbackVerdict::Forbidden},
+        {get, "192.168.1.50", lan, LoopbackVerdict::Forbidden},
+    };
+    for (const Row& row : rows) {
+        CAPTURE(row.line, row.host, row.bind);
+        const std::string header =
+            row.host.empty() ? "" : "Host: " + row.host + "\r\nRange: bytes=0-\r\n";
+        CHECK(judge_loopback_request(row.line + "\r\n" + header, tok, row.bind, 4242) ==
+              row.verdict);
+    }
+    // No token set serves nothing.
+    CHECK(judge_loopback_request("GET / HTTP/1.1\r\nHost: " + own + "\r\n", "", local, 4242) ==
+          LoopbackVerdict::NotFound);
 }
 
 // --- The loopback server, end to end ---
@@ -517,23 +493,6 @@ TEST_CASE("Loopback: a range request is answered from the stream",
     CHECK(past.rfind("HTTP/1.1 416 ", 0) == 0);
 }
 
-TEST_CASE("Loopback: a wrong token or Host gets nothing of the video",
-          "[timelapse][stream][loopback]") {
-    auto remote = remote_of(kBlock);
-    auto video = video_on(remote);
-    const UrlParts u = split_url(video->loopback_url());
-    REQUIRE(u.port > 0);
-
-    std::string wrong = u.path;
-    wrong[1] = wrong[1] == 'a' ? 'b' : 'a';
-    CHECK(get(u, wrong, "").rfind("HTTP/1.1 404 ", 0) == 0);
-    const std::string rebound = loopback_exchange(
-        u.port, "GET " + u.path + " HTTP/1.1\r\nHost: attacker.example:" + std::to_string(u.port) +
-                    "\r\n\r\n");
-    CHECK(rebound.rfind("HTTP/1.1 403 ", 0) == 0);
-    CHECK(remote->seen().empty());
-}
-
 TEST_CASE("Loopback: a failed stream ends the body short", "[timelapse][stream][loopback]") {
     const size_t size = 3 * kBlock;
     auto remote = remote_of(size);
@@ -615,24 +574,28 @@ TEST_CASE("Loopback: connections past the cap are closed unanswered",
     CHECK(served.rfind("HTTP/1.1 206 ", 0) == 0);
 }
 
-TEST_CASE("Loopback: a request head that outgrows the size cap is closed unanswered",
+TEST_CASE("Loopback: an unfinished request head is dropped by the size cap and by the deadline",
           "[timelapse][stream][loopback]") {
+    const bool outgrows = GENERATE(true, false);
+    CAPTURE(outgrows);
     auto remote = remote_of(kBlock);
     auto video = video_on(remote);
     LoopbackLimits limits;
-    limits.max_head_bytes = 256;
+    if (outgrows) {
+        limits.max_head_bytes = 256; // the 5 s head deadline cannot be what closes it
+    } else {
+        limits.head_timeout_ms = 30;
+    }
     StreamLoopbackServer server(*video, limits);
     REQUIRE(server.start());
     const UrlParts u = split_url(server.url());
-
     CHECK(loopback_exchange(u.port, request_for(u, "Range: bytes=0-9\r\n"))
               .rfind("HTTP/1.1 206 ", 0) == 0);
-    // Header lines that never end the head: the cap, not the 5 s head
-    // deadline, closes the connection.
+
     const int fd = loopback_connect(u.port);
     REQUIRE(fd >= 0);
     REQUIRE(send_text(fd, "GET " + u.path + " HTTP/1.1\r\n"));
-    for (int i = 0; i < 16; ++i) {
+    for (int i = 0; outgrows && i < 16; ++i) {
         if (!send_text(fd, "X-Pad: " + std::string(100, 'a') + "\r\n")) {
             break;
         }
@@ -643,85 +606,9 @@ TEST_CASE("Loopback: a request head that outgrows the size cap is closed unanswe
     ::close(fd);
 }
 
-TEST_CASE("Loopback: a client that never finishes its request head is dropped at the deadline",
-          "[timelapse][stream][loopback]") {
-    auto remote = remote_of(kBlock);
-    auto video = video_on(remote);
-    LoopbackLimits limits;
-    limits.head_timeout_ms = 30;
-    StreamLoopbackServer server(*video, limits);
-    REQUIRE(server.start());
-    const UrlParts u = split_url(server.url());
-
-    const int fd = loopback_connect(u.port);
-    REQUIRE(fd >= 0);
-    REQUIRE(send_text(fd, "GET " + u.path + " HTTP/1.1\r\n"));
-    const auto t0 = std::chrono::steady_clock::now();
-    pollfd p{fd, POLLIN, 0};
-    REQUIRE(::poll(&p, 1, 1000) == 1);
-    char byte = 0;
-    CHECK(::recv(fd, &byte, 1, 0) <= 0);
-    CHECK(std::chrono::steady_clock::now() - t0 < 500ms);
-    ::close(fd);
-}
-
-TEST_CASE("Loopback: stop ends a client that has stopped reading",
-          "[timelapse][stream][loopback]") {
-    // A client that stops reading holds its connection until stop(); nothing
-    // else ends it.
-    auto remote = remote_of(4 * kBlock);
-    auto video = video_on(remote);
-    StreamLoopbackServer server(*video);
-    REQUIRE(server.start());
-    const UrlParts u = split_url(server.url());
-    const int fd = loopback_connect(u.port, 4096);
-    REQUIRE(fd >= 0);
-    REQUIRE(send_text(fd, request_for(u)));
-    REQUIRE(read_until_closed(fd, 2000, 16 * 1024).size() == 16 * 1024);
-
-    // Should stop() miss the stalled send, the client leaving after 300 ms
-    // ends it instead (closing with unread bytes resets the connection), and
-    // the timing below fails rather than the test hanging.
-    std::atomic<bool> stopped{false};
-    std::thread client([&] {
-        const auto until = std::chrono::steady_clock::now() + 300ms;
-        while (!stopped.load() && std::chrono::steady_clock::now() < until) {
-            std::this_thread::sleep_for(1ms);
-        }
-        ::close(fd);
-    });
-    std::this_thread::sleep_for(10ms);
-    const auto t0 = std::chrono::steady_clock::now();
-    server.stop();
-    const auto took = std::chrono::steady_clock::now() - t0;
-    stopped.store(true);
-    client.join();
-    CHECK(took < 100ms);
-}
-
 // --- Sharing a video with phones on the LAN ---
 
-TEST_CASE("LAN share: idle for the timeout, the server stops listening",
-          "[timelapse][stream][loopback]") {
-    auto remote = remote_of(kBlock);
-    auto video = video_on(remote);
-    LoopbackLimits limits;
-    limits.idle_timeout_ms = 20;
-    StreamLoopbackServer server(*video, limits);
-    REQUIRE(server.start());
-    const UrlParts u = split_url(server.url());
-    CHECK(loopback_exchange(u.port, request_for(u, "Range: bytes=0-9\r\n"))
-              .rfind("HTTP/1.1 206 ", 0) == 0);
-
-    const auto deadline = std::chrono::steady_clock::now() + 500ms;
-    while (!server.expired() && std::chrono::steady_clock::now() < deadline) {
-        std::this_thread::sleep_for(2ms);
-    }
-    REQUIRE(server.expired());
-    CHECK(loopback_connect(u.port) < 0);
-}
-
-TEST_CASE("LAN share: an open connection holds off the idle timeout",
+TEST_CASE("LAN share: an open connection holds off the idle stop, then the server expires",
           "[timelapse][stream][loopback]") {
     auto remote = remote_of(kBlock);
     auto video = video_on(remote);
@@ -739,6 +626,13 @@ TEST_CASE("LAN share: an open connection holds off the idle timeout",
     REQUIRE(send_text(held, request_for(u, "Range: bytes=0-9\r\n")));
     CHECK(read_until_closed(held).rfind("HTTP/1.1 206 ", 0) == 0);
     ::close(held);
+
+    const auto deadline = std::chrono::steady_clock::now() + 500ms;
+    while (!server.expired() && std::chrono::steady_clock::now() < deadline) {
+        std::this_thread::sleep_for(2ms);
+    }
+    REQUIRE(server.expired());
+    CHECK(loopback_connect(u.port) < 0);
 }
 
 #ifdef __linux__

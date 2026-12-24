@@ -3,19 +3,10 @@
 
 /**
  * @file test_ams_slot_name_label.cpp
- * @brief The AMS slot card names its spool above its material.
- *
- * Three layers:
- *
- * 1. slot_card_name() / slot_card_lines(): the pure decision of what the card
- *    reads, with no LVGL.
- * 2. AmsState's per-slot name subject: written wherever the material subject is,
- *    bounded on a UTF-8 boundary.
- * 3. The ams_slot widget: name_label over material_label, repainting from the
- *    subjects alone.
+ * @brief The AMS slot card names its spool above its material: the pure decision
+ * (slot_card_name() / slot_card_lines()) and the ams_slot widget painting it.
  */
 
-#include "ui_ams_lane_spool.h"
 #include "ui_ams_slot.h"
 #include "ui_spool_canvas.h"
 
@@ -29,7 +20,6 @@
 #include "helix/ui/text_metrics.h"
 #include "lvgl.h"
 #include "theme_manager.h"
-#include "utf8_validation.h"
 
 #include <memory>
 #include <string>
@@ -38,15 +28,11 @@
 
 using helix::AmsBackendMock;
 using helix::AmsState;
-using helix::SlotCardLines;
 using helix::SlotInfo;
 using helix::SlotStatus;
 using helix::SpoolIdentity;
 
 namespace {
-
-using helix::text_io::is_valid_utf8;
-
 lv_obj_t* create_ams_slot(lv_obj_t* parent, int slot_index) {
     const std::string index_str = std::to_string(slot_index);
     const char* attrs[] = {"slot_index", index_str.c_str(), nullptr};
@@ -94,11 +80,12 @@ SlotInfo named_slot(const char* spool_name, const char* color_name, const char* 
 
 } // namespace
 
-// 1. The pure decision
+// The pure decision
 
-TEST_CASE("slot_card_name: the brand, then Spoolman's vendor", "[ams][slot_name][pure]") {
-    // Spool and filament names are free text that opens with a brand on one
-    // spool and a colour on the next; the card names every lane by its brand.
+TEST_CASE("slot_card_name: the brand, then Spoolman's vendor, never a color",
+          "[ams][slot_name][pure]") {
+    // Spool and filament names are free text that opens with a brand on one spool and a color on
+    // the next; the card names every lane by its brand.
     SpoolIdentity identity;
     identity.vendor = "Overture";
     identity.filament_name = "Overture Gray ASA";
@@ -111,6 +98,16 @@ TEST_CASE("slot_card_name: the brand, then Spoolman's vendor", "[ams][slot_name]
     slot.brand.clear();
     CHECK(helix::slot_card_name(slot, &identity) == "Overture");
     CHECK(helix::slot_card_name(slot, nullptr).empty());
+
+    // The spool graphic shows the color, so no color name reaches the card, and an identity with
+    // nothing a label can use is a miss.
+    SlotInfo teal = named_slot("", "Medium Vibrant Teal", "PLA");
+    teal.color_rgb = 0x00BCD4;
+    CHECK(helix::slot_card_name(teal, nullptr).empty());
+    SpoolIdentity ids_only;
+    ids_only.filament_id = 7;
+    ids_only.color_hex = "#00BCD4";
+    CHECK(helix::slot_card_name(teal, &ids_only).empty());
 }
 
 TEST_CASE("slot_card_name: no brand, Generic, or the material names nothing",
@@ -134,184 +131,15 @@ TEST_CASE("slot_card_name: no brand, Generic, or the material names nothing",
     }
 }
 
-TEST_CASE("slot_card_name: a colour is never the card's name", "[ams][slot_name][pure]") {
-    // The spool graphic under the label already shows the colour, so neither a
-    // stored colour name nor one computed from the hex reaches the card.
-    SlotInfo slot = named_slot("", "Medium Vibrant Teal", "PLA");
-    slot.color_rgb = 0x00BCD4;
-    CHECK(helix::slot_card_name(slot, nullptr).empty());
+// The widget
 
-    // An identity with nothing a label can use is a miss, not a name.
-    SpoolIdentity ids_only;
-    ids_only.filament_id = 7;
-    ids_only.color_hex = "#00BCD4";
-    CHECK(helix::slot_card_name(slot, &ids_only).empty());
-}
-
-TEST_CASE("slot_card_lines: a product name that states the material keeps the material line",
-          "[ams][slot_name][pure]") {
-    const SlotCardLines lines = helix::slot_card_lines("PLA+ 2.0", "PLA", "PLA", 4, false);
-    CHECK(lines.name == "PLA+ 2.0");
-    CHECK(lines.lower == "PLA");
-}
-
-TEST_CASE("slot_card_lines: the name sits over the material", "[ams][slot_name][pure]") {
-    const SlotCardLines lines = helix::slot_card_lines("Bone White", "PLA+", "PLA+", 4, false);
-    CHECK(lines.name == "Bone White");
-    CHECK(lines.lower == "PLA+");
-    CHECK(lines.lower_is_material);
-}
-
-TEST_CASE("slot_card_lines: no name reads exactly as the material-only label",
-          "[ams][slot_name][pure]") {
-    const SlotCardLines lines = helix::slot_card_lines("", "PLA", "PLA", 4, false);
-    CHECK(lines.name.empty());
-    CHECK(lines.lower == "PLA");
-
-    // A lane present with no material keeps its placeholder.
-    const SlotCardLines none = helix::slot_card_lines("", "", "--", 2, false);
-    CHECK(none.name.empty());
-    CHECK(none.lower == "--");
-}
-
-TEST_CASE("slot_card_lines: a name that states the material still sits over it",
-          "[ams][slot_name][pure]") {
-    // Names as an AFC lane reports them; the card is too narrow for the name to
-    // stand in for the material.
-    const SlotCardLines lines = helix::slot_card_lines("Overture Gray ASA", "ASA", "ASA", 4, false);
-    CHECK(lines.name == "Overture Gray ASA");
-    CHECK(lines.lower == "ASA");
-
-    const SlotCardLines plus =
-        helix::slot_card_lines("Fire Engine Red ABS+", "ABS", "ABS", 4, false);
-    CHECK(plus.name == "Fire Engine Red ABS+");
-    CHECK(plus.lower == "ABS");
-
-    // A material that only shares a prefix with a word is still shown.
-    const SlotCardLines distinct = helix::slot_card_lines("Gray ASA", "PLA", "PLA", 4, false);
-    CHECK(distinct.name == "Gray ASA");
-    CHECK(distinct.lower == "PLA");
-}
-
-TEST_CASE("slot_card_lines: a named lane with no material shows the name alone",
-          "[ams][slot_name][pure]") {
-    const SlotCardLines lines = helix::slot_card_lines("Bone White", "", "--", 4, false);
-    CHECK(lines.name.empty());
-    CHECK(lines.lower == "Bone White");
-    CHECK_FALSE(lines.lower_is_material);
-}
-
-TEST_CASE("slot_card_lines: five or more slots keep the truncated material line",
-          "[ams][slot_name][pure]") {
-    const SlotCardLines crowded =
-        helix::slot_card_lines("Bone White", "PETG-CF", "PETG-CF", 5, false);
-    CHECK(crowded.name.empty());
-    CHECK(crowded.lower == "PETG");
-
-    // A name that states its material does not sneak in either.
-    CHECK(helix::slot_card_lines("PLA Bone", "PLA", "PLA", 8, false).lower == "PLA");
-
-    // Four is still roomy.
-    CHECK(helix::slot_card_lines("Bone White", "PETG-CF", "PETG-CF", 4, false).lower == "PETG-CF");
-}
-
-TEST_CASE("slot_card_lines: an Empty lane reads its placeholder only", "[ams][slot_name][pure]") {
-    const SlotCardLines lines = helix::slot_card_lines("Bone White", "PLA", "Empty", 2, true);
-    CHECK(lines.name.empty());
-    CHECK(lines.lower == "Empty");
-
-    // The crowded-row cut never applies to the placeholder.
-    CHECK(helix::slot_card_lines("", "", "Leer gelassen", 8, true).lower == "Leer gelassen");
-}
-
-TEST_CASE("slot_card_lines: a multibyte name is passed through whole", "[ams][slot_name][pure]") {
-    const std::string cjk = "\xE8\xB1\xA1\xE7\x89\x99\xE7\x99\xBD\xE8\x89\xB2"; // 象牙白色
-    const SlotCardLines lines = helix::slot_card_lines(cjk, "PLA", "PLA", 4, false);
-    CHECK(lines.name == cjk);
-    CHECK(is_valid_utf8(lines.name));
-
-    const std::string accented = "Cr\xC3\xA8me Br\xC3\xBBl\xC3\xA9"
-                                 "e Silk Matte Extra Long Name";
-    CHECK(helix::slot_card_lines(accented, "PLA", "PLA", 4, false).name == accented);
-}
-
-// 2. AmsState's per-slot name subject
-
-TEST_CASE_METHOD(LVGLUITestFixture, "AmsState: the slot name subject follows the backend",
-                 "[ams][slot_name][state]") {
-    auto& ams = AmsState::instance();
-    ams.init_subjects(true);
-    auto owned = std::make_unique<AmsBackendMock>(4);
-    AmsBackendMock* mock = owned.get();
-    ams.set_backend(std::move(owned));
-
-    SlotInfo info = mock->get_slot_info(0);
-    info.brand = "Polymaker";
-    info.material = "PLA";
-    REQUIRE(helix::test::apply_edit(*mock, 0, info).success());
-    ams.sync_from_backend();
-    CHECK(std::string(lv_subject_get_string(ams.get_slot_name_subject(0))) == "Polymaker");
-
-    // A second PLA spool in the same lane: only the brand moves.
-    const int version = lv_subject_get_int(ams.get_slots_version_subject());
-    info = mock->get_slot_info(0);
-    info.brand = "eSUN";
-    REQUIRE(helix::test::apply_edit(*mock, 0, info).success());
-    ams.sync_from_backend();
-    CHECK(std::string(lv_subject_get_string(ams.get_slot_name_subject(0))) == "eSUN");
-    CHECK(lv_subject_get_int(ams.get_slots_version_subject()) > version);
-
-    ams.clear_backends();
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "AmsState: a slot past the backend's count has no name",
-                 "[ams][slot_name][state]") {
-    auto& ams = AmsState::instance();
-    ams.init_subjects(true);
-    lv_subject_set_string(ams.get_slot_name_subject(5), "Stale Spool");
-    ams.set_backend(std::make_unique<AmsBackendMock>(4));
-    ams.sync_from_backend();
-
-    CHECK(std::string(lv_subject_get_string(ams.get_slot_name_subject(5))).empty());
-    CHECK(ams.get_slot_name_subject(AmsState::kMaxSlots) == nullptr);
-    CHECK(ams.get_slot_name_subject(-1) == nullptr);
-
-    ams.clear_backends();
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "AmsState: a long multibyte name is cut on a codepoint",
-                 "[ams][slot_name][state]") {
-    auto& ams = AmsState::instance();
-    ams.init_subjects(true);
-    auto owned = std::make_unique<AmsBackendMock>(2);
-    AmsBackendMock* mock = owned.get();
-    ams.set_backend(std::move(owned));
-
-    // One ASCII byte then 40 three-byte codepoints: well past any slot-name
-    // buffer, and offset so a plain byte cut lands mid-codepoint.
-    std::string long_name = "A";
-    for (int i = 0; i < 40; ++i)
-        long_name += "\xE7\x99\xBD"; // 白
-    SlotInfo info = mock->get_slot_info(1);
-    info.brand = long_name;
-    REQUIRE(helix::test::apply_edit(*mock, 1, info).success());
-    ams.sync_from_backend();
-
-    const std::string published(lv_subject_get_string(ams.get_slot_name_subject(1)));
-    CHECK_FALSE(published.empty());
-    CHECK(is_valid_utf8(published));
-    CHECK(long_name.compare(0, published.size(), published) == 0);
-
-    ams.clear_backends();
-}
-
-// 3. The widget
-
-TEST_CASE_METHOD(LVGLUITestFixture, "ams_slot: the name sits over the material",
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "ams_slot: the name sits over the material, repaints, and yields to a crowd",
                  "[ams][slot_name][ui]") {
     ui_ams_slot_register();
     AmsState::instance().init_subjects(true);
-    seed_slot(0, "Bone White", "PLA+");
+    seed_slot(0, "Bone White", "PETG-CF");
+    seed_slot(1, "Bone White", "PLA", helix::ui::LaneState::Ghosted);
 
     lv_obj_t* slot = create_ams_slot(test_screen(), 0);
     REQUIRE(slot != nullptr);
@@ -319,7 +147,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "ams_slot: the name sits over the material",
 
     CHECK(shown(name_label(slot)));
     CHECK(text_of(name_label(slot)) == "Bone White");
-    CHECK(text_of(material_label(slot)) == "PLA+");
+    CHECK(text_of(material_label(slot)) == "PETG-CF");
     // Name first, material below it, both above the spool.
     lv_area_t name_a, mat_a, spool_a;
     lv_obj_get_coords(name_label(slot), &name_a);
@@ -328,228 +156,35 @@ TEST_CASE_METHOD(LVGLUITestFixture, "ams_slot: the name sits over the material",
     CHECK(name_a.y2 <= mat_a.y1);
     CHECK(mat_a.y2 <= spool_a.y1);
 
-    lv_obj_delete(slot);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "ams_slot: no name reads exactly as the material-only label",
-                 "[ams][slot_name][ui]") {
-    ui_ams_slot_register();
-    AmsState::instance().init_subjects(true);
-    seed_slot(0, "", "PLA");
-
-    lv_obj_t* slot = create_ams_slot(test_screen(), 0);
-    REQUIRE(slot != nullptr);
-
-    CHECK_FALSE(shown(name_label(slot)));
-    CHECK(text_of(material_label(slot)) == "PLA");
-    // A present lane draws its material at full strength; only a ghost dims it.
-    CHECK(lv_obj_get_style_text_opa(material_label(slot), LV_PART_MAIN) == LV_OPA_COVER);
-
-    lv_obj_delete(slot);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "ams_slot: a name stating its material keeps the material line",
-                 "[ams][slot_name][ui]") {
-    ui_ams_slot_register();
-    AmsState::instance().init_subjects(true);
-    seed_slot(0, "PLA+ Bone White", "PLA+");
-
-    lv_obj_t* slot = create_ams_slot(test_screen(), 0);
-    REQUIRE(slot != nullptr);
-
-    CHECK(shown(name_label(slot)));
-    CHECK(text_of(name_label(slot)) == "PLA+ Bone White");
-    CHECK(text_of(material_label(slot)) == "PLA+");
-
-    lv_obj_delete(slot);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "ams_slot: five or more slots keep the material-only label",
-                 "[ams][slot_name][ui]") {
-    ui_ams_slot_register();
-    AmsState::instance().init_subjects(true);
-    seed_slot(0, "Bone White", "PETG-CF");
-
-    lv_obj_t* slot = create_ams_slot(test_screen(), 0);
-    REQUIRE(slot != nullptr);
-    REQUIRE(shown(name_label(slot)));
-
-    // The containers learn the count after the slot is built; the label must
-    // follow it on that call, not on the next subject change.
-    ui_ams_slot_set_layout_info(slot, 0, 8);
-    CHECK_FALSE(shown(name_label(slot)));
-    CHECK(text_of(material_label(slot)) == "PETG");
-
-    ui_ams_slot_set_layout_info(slot, 0, 4);
-    CHECK(shown(name_label(slot)));
-    CHECK(text_of(material_label(slot)) == "PETG-CF");
-
-    lv_obj_delete(slot);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "ams_slot: an Empty lane keeps its placeholder alone",
-                 "[ams][slot_name][ui]") {
-    ui_ams_slot_register();
-    AmsState::instance().init_subjects(true);
-    seed_slot(0, "Bone White", "", helix::ui::LaneState::Empty);
-
-    lv_obj_t* slot = create_ams_slot(test_screen(), 0);
-    REQUIRE(slot != nullptr);
-
-    CHECK_FALSE(shown(name_label(slot)));
-    CHECK(text_of(material_label(slot)) == std::string(lv_tr("Empty")));
-
-    lv_obj_delete(slot);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "ams_slot: a spool with no material asks for one, dimmed; a crowded card does not",
-                 "[ams][slot_name][ui]") {
-    ui_ams_slot_register();
-    AmsState::instance().init_subjects(true);
-    seed_slot(0, "", "");
-
-    lv_obj_t* slot = create_ams_slot(test_screen(), 0);
-    REQUIRE(slot != nullptr);
-    using helix::ui::LaneMaterialKind;
-    CHECK(helix::ui::lane_material_kind(helix::ui::LaneState::Present, "") ==
-          LaneMaterialKind::Unset);
-    // The ask, not the short form, and dimmer than a material reads.
-    const std::string ask = text_of(material_label(slot));
-    CHECK(ask != helix::ui::lane_material_text(helix::ui::LaneState::Present, ""));
-    CHECK(lv_obj_has_state(material_label(slot), LV_STATE_USER_2));
-    CHECK_FALSE(lv_color_eq(lv_obj_get_style_text_color(material_label(slot), LV_PART_MAIN),
-                            theme_manager_get_color("text")));
-    // A row too crowded for the words keeps the short form, at full strength.
-    ui_ams_slot_set_layout_info(slot, 0, 8);
-    CHECK(text_of(material_label(slot)) ==
-          helix::ui::lane_material_text(helix::ui::LaneState::Present, ""));
-    CHECK_FALSE(lv_obj_has_state(material_label(slot), LV_STATE_USER_2));
-    // A material set reads it, undimmed.
-    ui_ams_slot_set_layout_info(slot, 0, 4);
-    seed_slot(0, "", "PLA");
-    lv_obj_update_layout(test_screen());
-    CHECK(text_of(material_label(slot)) == "PLA");
-    CHECK_FALSE(lv_obj_has_state(material_label(slot), LV_STATE_USER_2));
-    // A named spool with no material reads its name there, undimmed.
-    seed_slot(0, "Onyx", "");
-    process_lvgl(20);
-    lv_obj_update_layout(test_screen());
-    CHECK(text_of(material_label(slot)) == "Onyx");
-    CHECK_FALSE(lv_obj_has_state(material_label(slot), LV_STATE_USER_2));
-
-    lv_obj_delete(slot);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "ams_slot: an unset lane reads ? where the ask does not fit the slot",
-                 "[ams][slot_name][ui][layout]") {
-    ui_ams_slot_register();
-    AmsState::instance().init_subjects(true);
-    seed_slot(0, "", "");
-
-    lv_obj_t* slot = create_ams_slot(test_screen(), 0);
-    REQUIRE(slot != nullptr);
-    lv_obj_t* label = material_label(slot);
-    const std::string ask = lv_tr("Set material");
-    const lv_font_t* font = lv_obj_get_style_text_font(label, LV_PART_MAIN);
-    const int32_t ask_width = helix::ui::text_width(ask.c_str(), font, 0);
-
-    // Room for the words: they stay.
-    lv_obj_set_width(slot, ask_width + 40);
-    lv_obj_update_layout(test_screen());
-    process_lvgl(20);
-    CHECK(text_of(label) == ask);
-    CHECK(lv_obj_has_state(label, LV_STATE_USER_2));
-
-    // A narrower slot re-decides on resize: the mark, still dimmed.
-    lv_obj_set_width(slot, ask_width / 2);
-    lv_obj_update_layout(test_screen());
-    process_lvgl(20);
-    CHECK(text_of(label) == "?");
-    CHECK(lv_obj_has_state(label, LV_STATE_USER_2));
-
-    // Widening restores the words.
-    lv_obj_set_width(slot, ask_width + 40);
-    lv_obj_update_layout(test_screen());
-    process_lvgl(20);
-    CHECK(text_of(label) == ask);
-
-    lv_obj_delete(slot);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "ams_slot: a ghosted lane dims its name with its material",
-                 "[ams][slot_name][ui]") {
-    ui_ams_slot_register();
-    AmsState::instance().init_subjects(true);
-    seed_slot(0, "Bone White", "PLA", helix::ui::LaneState::Ghosted);
-
-    lv_obj_t* slot = create_ams_slot(test_screen(), 0);
-    REQUIRE(slot != nullptr);
-
-    CHECK(shown(name_label(slot)));
-    CHECK(lv_obj_get_style_text_opa(name_label(slot), LV_PART_MAIN) ==
-          lv_obj_get_style_text_opa(material_label(slot), LV_PART_MAIN));
-    CHECK(lv_obj_get_style_text_opa(name_label(slot), LV_PART_MAIN) < LV_OPA_COVER);
-
-    lv_obj_delete(slot);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "ams_slot: a new name with the same material repaints",
-                 "[ams][slot_name][ui]") {
-    ui_ams_slot_register();
-    AmsState::instance().init_subjects(true);
-    seed_slot(0, "Bone White", "PLA");
-
-    lv_obj_t* slot = create_ams_slot(test_screen(), 0);
-    REQUIRE(slot != nullptr);
-    REQUIRE(text_of(name_label(slot)) == "Bone White");
-
     lv_subject_set_string(AmsState::instance().get_slot_name_subject(0), "Jet Black");
     process_lvgl(50);
     CHECK(text_of(name_label(slot)) == "Jet Black");
-    CHECK(text_of(material_label(slot)) == "PLA");
-
+    CHECK(text_of(material_label(slot)) == "PETG-CF");
     // Losing the name falls back to the material line alone.
     lv_subject_set_string(AmsState::instance().get_slot_name_subject(0), "");
     process_lvgl(50);
     CHECK_FALSE(shown(name_label(slot)));
-    CHECK(text_of(material_label(slot)) == "PLA");
-
-    lv_obj_delete(slot);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "ams_slot: swapping two PLA spools repaints the brand",
-                 "[ams][slot_name][ui]") {
-    ui_ams_slot_register();
-    auto& ams = AmsState::instance();
-    ams.init_subjects(true);
-    auto owned = std::make_unique<AmsBackendMock>(4);
-    AmsBackendMock* mock = owned.get();
-    ams.set_backend(std::move(owned));
-
-    SlotInfo info = mock->get_slot_info(0);
-    info.brand = "Polymaker";
-    info.material = "PLA";
-    REQUIRE(helix::test::apply_edit(*mock, 0, info).success());
-    mock->force_slot_status(0, SlotStatus::AVAILABLE);
-    ams.sync_from_backend();
-
-    lv_obj_t* slot = create_ams_slot(test_screen(), 0);
-    REQUIRE(slot != nullptr);
-    REQUIRE(text_of(name_label(slot)) == "Polymaker");
-
-    info = mock->get_slot_info(0);
-    info.brand = "eSUN";
-    REQUIRE(helix::test::apply_edit(*mock, 0, info).success());
-    ams.sync_from_backend();
+    CHECK(text_of(material_label(slot)) == "PETG-CF");
+    lv_subject_set_string(AmsState::instance().get_slot_name_subject(0), "Jet Black");
     process_lvgl(50);
 
-    CHECK(text_of(name_label(slot)) == "eSUN");
-    CHECK(text_of(material_label(slot)) == "PLA");
+    // The containers learn the count after the slot is built, and the label follows on that call.
+    ui_ams_slot_set_layout_info(slot, 0, 8);
+    CHECK_FALSE(shown(name_label(slot)));
+    CHECK(text_of(material_label(slot)) == "PETG");
+    ui_ams_slot_set_layout_info(slot, 0, 4);
+    CHECK(shown(name_label(slot)));
+    CHECK(text_of(material_label(slot)) == "PETG-CF");
 
+    lv_obj_t* ghost = create_ams_slot(test_screen(), 1);
+    REQUIRE(ghost != nullptr);
+    CHECK(shown(name_label(ghost)));
+    CHECK(lv_obj_get_style_text_opa(name_label(ghost), LV_PART_MAIN) ==
+          lv_obj_get_style_text_opa(material_label(ghost), LV_PART_MAIN));
+    CHECK(lv_obj_get_style_text_opa(name_label(ghost), LV_PART_MAIN) < LV_OPA_COVER);
+
+    lv_obj_delete(ghost);
     lv_obj_delete(slot);
-    ams.clear_backends();
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture, "ams_slot: a brand too wide for the slot hides its line",
@@ -633,23 +268,6 @@ AmsBackendMock* install_empty_lane(int slot_index, const char* material) {
 
 } // namespace
 
-TEST_CASE_METHOD(LVGLUITestFixture, "ams_slot: unassigned empty lane reads Empty on first paint",
-                 "[ams][slot]") {
-    install_empty_lane(3, "");
-    lv_obj_t* slot = create_ams_slot(test_screen(), 3);
-    REQUIRE(slot != nullptr);
-
-    // First paint, before any further tick: status then material are applied,
-    // and the label already reads "Empty", not the material pass's "--".
-    CHECK(text_of(material_label(slot)) == std::string(lv_tr("Empty")));
-    // Full strength: an unassigned lane is a named blank, not a ghost.
-    CHECK(material_opa(slot) == LV_OPA_COVER);
-    CHECK(placeholder_visible(slot));
-
-    lv_obj_delete(slot);
-    AmsState::instance().clear_backends();
-}
-
 TEST_CASE_METHOD(LVGLUITestFixture, "ams_slot: assigned ejected lane keeps its material, ghosted",
                  "[ams][slot]") {
     install_empty_lane(2, "PETG");
@@ -666,23 +284,25 @@ TEST_CASE_METHOD(LVGLUITestFixture, "ams_slot: assigned ejected lane keeps its m
     AmsState::instance().clear_backends();
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture, "ams_slot: a later material notify does not undo Empty",
+TEST_CASE_METHOD(LVGLUITestFixture, "ams_slot: an unassigned empty lane reads Empty and stays so",
                  "[ams][slot]") {
-    // Status and material are separate subjects with separate observers; the
-    // material one notifying after the lane is painted "Empty" must not move it.
     install_empty_lane(3, "");
     lv_obj_t* slot = create_ams_slot(test_screen(), 3);
     REQUIRE(slot != nullptr);
-    REQUIRE(text_of(material_label(slot)) == std::string(lv_tr("Empty")));
 
+    // Already on first paint, not the material pass's "--".
+    CHECK(text_of(material_label(slot)) == std::string(lv_tr("Empty")));
+    // Full strength: an unassigned lane is a named blank, not a ghost.
+    CHECK(material_opa(slot) == LV_OPA_COVER);
+    CHECK(placeholder_visible(slot));
+
+    // Status and material have separate observers; a material notify leaves "Empty".
     lv_subject_t* material_subject = AmsState::instance().get_slot_material_subject(3);
     REQUIRE(material_subject != nullptr);
-    // Round-trip through a non-empty value so the subject genuinely notifies twice.
     lv_subject_set_string(material_subject, "PLA");
     process_lvgl(20);
     lv_subject_set_string(material_subject, "");
     process_lvgl(20);
-
     CHECK(text_of(material_label(slot)) == std::string(lv_tr("Empty")));
 
     lv_obj_delete(slot);

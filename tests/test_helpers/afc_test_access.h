@@ -64,12 +64,6 @@ class AfcTestAccess {
     template <class B> static auto& afc_config(B& b) {
         return b.afc_config_;
     }
-    /// AFC.cfg's form_tip on, whatever else the loaded configs carry.
-    template <class B> static void set_forms_tip(B& b) {
-        auto tip = b.tip_config_.value_or(typename B::TipConfig{});
-        tip.form_tip = true;
-        b.tip_config_ = tip;
-    }
     template <class B> static void watch_print_lifecycle(B& b) {
         b.watch_print_lifecycle();
     }
@@ -92,12 +86,7 @@ class AfcTestAccess {
     template <class B> static auto& afc_version(B& b) {
         return b.afc_version_;
     }
-    template <class B> static auto& afc_led_state(B& b) {
-        return b.afc_led_state_;
-    }
-    template <class B> static auto& afc_quiet_mode(B& b) {
-        return b.afc_quiet_mode_;
-    }
+
     template <class B> static auto& afc_tool_cmds(B& b) {
         return b.afc_tool_cmds_;
     }
@@ -221,9 +210,7 @@ class AfcTestAccess {
     template <class B> static auto& lane_remember_spool(B& b) {
         return b.lane_remember_spool_;
     }
-    template <class B> static auto& buffer_names(B& b) {
-        return b.buffer_names_;
-    }
+
     template <class B> static auto& unit_infos(B& b) {
         return b.unit_infos_;
     }

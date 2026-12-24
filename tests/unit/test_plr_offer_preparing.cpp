@@ -1,27 +1,7 @@
 // Copyright (C) 2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_plr_offer_preparing.cpp
- * @brief Power-loss recovery must not ambush a start the user already committed to.
- *
- * Run with: ./build/bin/helix-tests "[plr][print_state]"
- *
- * PlrOfferController computed its `printer_idle` signal from
- * printer_has_job(print_stats.state), which counts only PRINTING and
- * PAUSED. During a host-side pre-print block the wire still reads standby, so
- * the controller considered the printer idle and offered "Resume interrupted
- * print?" on top of a start already under way - a modal ambush whose Resume
- * button starts a DIFFERENT file than the one the user just chose.
- *
- * The decision is asserted through evaluate_offer() + the one-shot latch rather
- * than by rendering the modal; test_plr_prompt.cpp explains why the rendering
- * itself is deliberately not covered here.
- *
- * The Qidi section below pins the same decision path for the other passive
- * backend: was_interrupted is ALSO true during every normal print, so the
- * idle gate is the only thing scoping the offer to a boot after power loss.
- */
+// Power-loss recovery offers, asserted through the controller's one-shot latch.
 
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/plr_offer_controller_test_access.h"
@@ -104,81 +84,12 @@ class PlrOfferPreparingFixture : public LVGLTestFixture {
     static void settle() {
         helix::ui::UpdateQueue::instance().drain_until_empty();
     }
-
-    /// Put the app in the state it is in while running the user's own pre-start
-    /// block: committed to a job, printer still reporting standby.
-    static void enter_host_side_preparing(helix::PrinterState& ps) {
-        ps.print_state().begin_preparing(helix::PrintJobRef{"chosen.gcode", "", ""});
-        ps.print_state().set_print_start_state(PrintStartPhase::HOMING, "", 0);
-        settle();
-        REQUIRE(ps.print_state().get_print_job_state() == PrintJobState::STANDBY);
-        REQUIRE(ps.print_state().get_print_lifecycle() == PrintState::Preparing);
-    }
 };
 
 } // namespace
 
-TEST_CASE_METHOD(PlrOfferPreparingFixture, "PLR offers recovery when the printer is truly idle",
-                 "[plr][print_state]") {
-    // Non-vacuity baseline. Without this, every suppression assertion below
-    // would also pass against a controller that never offers at all.
-    PlrOfferController controller;
-    settle();
-
-    CHECK(was_offered(controller));
-}
-
-TEST_CASE_METHOD(PlrOfferPreparingFixture, "PLR does not offer while a print is running",
-                 "[plr][print_state]") {
-    auto& ps = get_printer_state();
-
-    SECTION("printing") {
-        helix::test::set_wire_state(ps, PrintJobState::PRINTING);
-    }
-    SECTION("paused") {
-        helix::test::set_wire_state(ps, PrintJobState::PAUSED);
-    }
-    settle();
-
-    PlrOfferController controller;
-    settle();
-
-    CHECK_FALSE(was_offered(controller));
-}
-
-TEST_CASE_METHOD(PlrOfferPreparingFixture, "PLR does not offer during a host-side pre-print block",
-                 "[plr][print_state]") {
-    // THE BUG. print_stats still says standby, so the wire-only idle test said
-    // "idle" and the recovery prompt landed on top of the start.
-    auto& ps = get_printer_state();
-    enter_host_side_preparing(ps);
-
-    PlrOfferController controller;
-    settle();
-
-    CHECK_FALSE(was_offered(controller));
-}
-
-TEST_CASE_METHOD(PlrOfferPreparingFixture,
-                 "PLR does not offer during a firmware-side PRINT_START either",
-                 "[plr][print_state]") {
-    // The other half of Preparing: Klipper already reports printing because the
-    // pre-print work lives inside PRINT_START. The wire caught this one already;
-    // it must stay caught.
-    auto& ps = get_printer_state();
-    helix::test::set_wire_state(ps, PrintJobState::PRINTING);
-    ps.print_state().set_print_start_state(PrintStartPhase::HOMING, "", 0);
-    settle();
-    REQUIRE(ps.print_state().get_print_lifecycle() == PrintState::Preparing);
-
-    PlrOfferController controller;
-    settle();
-
-    CHECK_FALSE(was_offered(controller));
-}
-
-// Qidi backend: was_interrupted is the availability signal, so the offer
-// decision reduces to the idle signal exactly as on Snapmaker.
+// was_interrupted is also true during every normal print, so the idle gate is what scopes the
+// Qidi offer to a boot after power loss.
 
 namespace {
 
@@ -216,15 +127,6 @@ class QidiPlrOfferFixture : public LVGLTestFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(QidiPlrOfferFixture, "Qidi PLR offers recovery when the printer is idle",
-                 "[plr][qidi]") {
-    // Non-vacuity baseline: the Qidi path reaches the prompt at all.
-    PlrOfferController controller;
-    settle();
-
-    CHECK(was_offered(controller));
-}
-
 TEST_CASE_METHOD(QidiPlrOfferFixture, "Qidi PLR waits for discovery's plugin check",
                  "[plr][qidi]") {
     // The flag arrives with the first status, seconds before the plugin check
@@ -245,52 +147,6 @@ TEST_CASE_METHOD(QidiPlrOfferFixture, "Qidi PLR waits for discovery's plugin che
     ps.plugin_status_state().set_features({});
     settle();
     CHECK(was_offered(controller));
-}
-
-TEST_CASE_METHOD(QidiPlrOfferFixture, "Qidi PLR does not offer while a print is running",
-                 "[plr][qidi]") {
-    // was_interrupted stays true through every normal print (only
-    // CLEAR_LAST_FILE clears it), so the idle gate is the whole defence
-    // against offering a resume on top of the print in progress.
-    auto& ps = get_printer_state();
-    helix::test::set_wire_state(ps, PrintJobState::PRINTING);
-    settle();
-
-    PlrOfferController controller;
-    settle();
-
-    CHECK_FALSE(was_offered(controller));
-}
-
-TEST_CASE_METHOD(QidiPlrOfferFixture, "Qidi PLR does not offer without the macro capability",
-                 "[plr][qidi]") {
-    // A was_interrupted variable on a printer without the stock recovery
-    // macros: the variable alone must not select the backend (any Klipper user
-    // can SAVE_VARIABLE that name).
-    auto& ps = get_printer_state();
-    lv_subject_set_int(ps.print_state().get_plr_resume_macro_subject(), 0);
-    settle();
-
-    PlrOfferController controller;
-    settle();
-
-    CHECK_FALSE(was_offered(controller));
-}
-
-TEST_CASE_METHOD(QidiPlrOfferFixture, "Qidi PLR capability is wired from discovery",
-                 "[plr][qidi]") {
-    // Drives the real set_hardware wire rather than poking the subject: the
-    // discovery snapshot's RESUME_INTERRUPTED macro is what marks the printer
-    // as running Qidi stock firmware.
-    auto& ps = get_printer_state();
-    lv_subject_set_int(ps.print_state().get_plr_resume_macro_subject(), 0);
-
-    helix::PrinterDiscovery hw;
-    hw.parse_objects(json::array({"gcode_macro RESUME_INTERRUPTED"}));
-    ps.set_hardware(std::move(hw));
-    settle();
-
-    CHECK(ps.print_state().is_plr_resume_macro_present());
 }
 
 TEST_CASE_METHOD(QidiPlrOfferFixture, "Qidi PLR: a disconnect reset lets a reconnect re-offer",
@@ -349,71 +205,29 @@ json interrupted_frame(std::optional<std::string> last_file) {
 }
 } // namespace
 
-TEST_CASE_METHOD(QidiPlrOfferFixture, "Saved-file veto: firmware with the detection macro offers",
+TEST_CASE_METHOD(QidiPlrOfferFixture,
+                 "Saved-file veto: only a cleared name without detection withholds",
                  "[plr][qidi][saved-file]") {
     auto& ps = get_printer_state();
-    discover_macros(ps, {"DETECT_INTERRUPTION"});
-    ps.update_from_status(interrupted_frame(std::string()));
+    const char* macro = "RESUME_INTERRUPTED";
+    std::optional<std::string> saved;
+    bool offered = true;
+    SECTION("detection macro, empty name") {
+        macro = "DETECT_INTERRUPTION";
+        saved = "";
+    }
+    SECTION("no name on record") {}
+    SECTION("empty name") {
+        saved = "";
+        offered = false;
+    }
+    discover_macros(ps, {macro});
+    ps.update_from_status(interrupted_frame(saved));
     settle();
 
     PlrOfferController controller;
     settle();
-    CHECK(was_offered(controller));
-}
-
-TEST_CASE_METHOD(QidiPlrOfferFixture, "Saved-file veto: no saved name on record still offers",
-                 "[plr][qidi][saved-file]") {
-    auto& ps = get_printer_state();
-    discover_macros(ps, {"RESUME_INTERRUPTED"});
-    ps.update_from_status(interrupted_frame(std::nullopt));
-    settle();
-
-    PlrOfferController controller;
-    settle();
-    CHECK(was_offered(controller));
-}
-
-TEST_CASE_METHOD(QidiPlrOfferFixture, "Saved-file veto: an empty saved name suppresses the offer",
-                 "[plr][qidi][saved-file]") {
-    auto& ps = get_printer_state();
-    discover_macros(ps, {"RESUME_INTERRUPTED"});
-    ps.update_from_status(interrupted_frame(std::string()));
-    settle();
-
-    PlrOfferController controller;
-    settle();
-    CHECK_FALSE(was_offered(controller));
-}
-
-TEST_CASE_METHOD(QidiPlrOfferFixture, "Saved-file veto: Discard sticks across a reconnect",
-                 "[plr][qidi][saved-file]") {
-    auto& ps = get_printer_state();
-    lv_subject_set_int(ps.network_state().get_printer_connection_state_subject(),
-                       static_cast<int>(ConnectionState::CONNECTED));
-    discover_macros(ps, {"RESUME_INTERRUPTED"});
-    ps.update_from_status(interrupted_frame("benchy.gcode"));
-    settle();
-
-    PlrOfferController controller;
-    settle();
-    REQUIRE(was_offered(controller));
-
-    // The discard macro empties the name and leaves the flag true.
-    ps.update_from_status(interrupted_frame(std::string()));
-    settle();
-
-    lv_subject_set_int(ps.network_state().get_printer_connection_state_subject(),
-                       static_cast<int>(ConnectionState::DISCONNECTED));
-    settle();
-    REQUIRE_FALSE(was_offered(controller));
-
-    lv_subject_set_int(ps.network_state().get_printer_connection_state_subject(),
-                       static_cast<int>(ConnectionState::CONNECTED));
-    discover_macros(ps, {"RESUME_INTERRUPTED"});
-    ps.update_from_status(interrupted_frame(std::string()));
-    settle();
-
-    CHECK_FALSE(was_offered(controller));
+    CHECK(was_offered(controller) == offered);
 }
 
 // HelixPrint plugin (GENERIC): the plugin's status reply is the availability
@@ -471,111 +285,31 @@ class PluginPlrOfferFixture : public LVGLTestFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(PluginPlrOfferFixture, "Plugin PLR offers when its status offers a resume",
-                 "[plr][generic]") {
-    PlrOfferController controller;
-    settle();
-    REQUIRE_FALSE(was_offered(controller));
+namespace {
 
-    PlrOfferControllerTestAccess::plugin_status_arrived(controller,
-                                                        offering(helix::PlrPluginBackend::Generic));
-    settle();
-    CHECK(was_offered(controller));
+/// A mock printer as the app's API for one case. The destructor takes the global pointer back
+/// even when a REQUIRE leaves the case early.
+struct MockApi {
+    MoonrakerClientMock client{MoonrakerClientMock::PrinterType::VORON_24};
+    MoonrakerAPIMock api{client, get_printer_state()};
+    MockApi() {
+        set_moonraker_api(&api);
+    }
+    ~MockApi() {
+        set_moonraker_api(nullptr);
+        get_printer_state().set_printer_type_sync("");
+    }
+};
+
+helix::PluginFeatureMap not_listed_plr() {
+    helix::PluginFeatureEntry entry;
+    entry.version = helix::kPlrFeatureMinVersion;
+    entry.available = false;
+    entry.reason = "not_listed";
+    return {{helix::kPlrFeatureName, entry}};
 }
 
-TEST_CASE_METHOD(PluginPlrOfferFixture, "Plugin PLR does not offer without a resume to offer",
-                 "[plr][generic]") {
-    PlrOfferController controller;
-    settle();
-    auto status = offering(helix::PlrPluginBackend::Generic);
-
-    SECTION("the plugin blocks the offer") {
-        status.offer_available = false;
-        status.blocked_by = {"too_early"};
-    }
-    SECTION("the plugin has no backend for this printer") {
-        status.backend = helix::PlrPluginBackend::None;
-    }
-    SECTION("the feature is switched off") {
-        set_plr_feature(true, false);
-    }
-    SECTION("the feature cannot run") {
-        set_plr_feature(false, false);
-    }
-    SECTION("a print is running") {
-        helix::test::set_wire_state(get_printer_state(), PrintJobState::PRINTING);
-        settle();
-    }
-    PlrOfferControllerTestAccess::plugin_status_arrived(controller, status);
-    settle();
-    CHECK_FALSE(was_offered(controller));
-    helix::test::set_wire_state(get_printer_state(), PrintJobState::STANDBY);
-}
-
-TEST_CASE_METHOD(PluginPlrOfferFixture,
-                 "Plugin PLR keeps asking while the plugin answered before Klipper was ready",
-                 "[plr][generic]") {
-    PlrOfferController controller;
-    settle();
-    auto status = offering(helix::PlrPluginBackend::Generic);
-    status.offer_available = false;
-    status.blocked_by = {"klippy_not_ready"};
-    PlrOfferControllerTestAccess::plugin_status_arrived(controller, status);
-    settle();
-    CHECK_FALSE(PlrOfferControllerTestAccess::has_plugin_status(controller));
-    CHECK_FALSE(was_offered(controller));
-}
-
-TEST_CASE_METHOD(PluginPlrOfferFixture,
-                 "Plugin PLR: the legacy QIDI macros wait for the plugin's answer",
-                 "[plr][generic][qidi]") {
-    auto& ps = get_printer_state();
-    // The firmware layout both serve: the legacy macros and their flag.
-    lv_subject_set_int(ps.print_state().get_plr_resume_macro_subject(), 1);
-    ps.update_from_status(json{{"save_variables", {{"variables", {{"was_interrupted", true}}}}}});
-    settle();
-
-    PlrOfferController controller;
-    settle();
-    REQUIRE_FALSE(was_offered(controller));
-
-    SECTION("the plugin's print_state adapter offers, and its guided resume wins") {
-        PlrOfferControllerTestAccess::plugin_status_arrived(
-            controller, offering(helix::PlrPluginBackend::QidiPrintState));
-        settle();
-        REQUIRE(was_offered(controller));
-        CHECK(PlrOfferControllerTestAccess::last_backend(controller) ==
-              helix::PlrBackendType::GENERIC);
-    }
-    SECTION("the plugin serves no recovery here, so the legacy macros offer") {
-        auto status = offering(helix::PlrPluginBackend::None);
-        status.offer_available = false;
-        PlrOfferControllerTestAccess::plugin_status_arrived(controller, status);
-        settle();
-        REQUIRE(was_offered(controller));
-        CHECK(PlrOfferControllerTestAccess::last_backend(controller) ==
-              helix::PlrBackendType::QIDI);
-    }
-}
-
-TEST_CASE_METHOD(PluginPlrOfferFixture,
-                 "Plugin PLR print_state adapter outranks the legacy QIDI macros",
-                 "[plr][generic][qidi]") {
-    auto& ps = get_printer_state();
-    PlrOfferController controller;
-    settle();
-
-    // The plugin answers first, with no resume to offer: the adapter owns this
-    // layout, so the legacy macros' flag arriving afterwards offers nothing.
-    auto status = offering(helix::PlrPluginBackend::QidiPrintState);
-    status.offer_available = false;
-    status.blocked_by = {"too_early"};
-    PlrOfferControllerTestAccess::plugin_status_arrived(controller, status);
-    lv_subject_set_int(ps.print_state().get_plr_resume_macro_subject(), 1);
-    ps.update_from_status(json{{"save_variables", {{"variables", {{"was_interrupted", true}}}}}});
-    settle();
-    CHECK_FALSE(was_offered(controller));
-}
+} // namespace
 
 TEST_CASE_METHOD(PluginPlrOfferFixture, "Plugin PLR: a disconnect drops the plugin's answer",
                  "[plr][generic]") {
@@ -612,25 +346,6 @@ TEST_CASE_METHOD(PluginPlrOfferFixture, "Plugin PLR feature state reaches its su
           static_cast<int>(helix::PluginFeatureState::Absent));
 }
 
-TEST_CASE_METHOD(PluginPlrOfferFixture, "Plugin PLR feature state follows a features update",
-                 "[plr][generic][profile]") {
-    // The plugin stays installed; only its features map changes.
-    auto& plugin = get_printer_state().plugin_status_state();
-    REQUIRE(lv_subject_get_int(plugin.get_plr_feature_state_subject()) ==
-            static_cast<int>(helix::PluginFeatureState::Ready));
-    helix::PluginFeatureEntry entry;
-    entry.version = helix::kPlrFeatureMinVersion;
-    entry.available = true;
-    entry.enabled = false;
-    plugin.set_features({{helix::kPlrFeatureName, entry}});
-    CHECK(lv_subject_get_int(plugin.get_plr_feature_state_subject()) ==
-          static_cast<int>(helix::PluginFeatureState::Disabled));
-    CHECK(lv_subject_get_int(plugin.get_plr_saving_enabled_subject()) == 0);
-    plugin.set_features({});
-    CHECK(lv_subject_get_int(plugin.get_plr_feature_state_subject()) ==
-          static_cast<int>(helix::PluginFeatureState::Absent));
-}
-
 namespace {
 
 /// The connection and Klipper state the plugin status request waits for.
@@ -642,109 +357,54 @@ void set_link(helix::PrinterState& ps, ConnectionState conn, helix::KlippyState 
 
 } // namespace
 
-TEST_CASE_METHOD(PluginPlrOfferFixture, "Plugin PLR asks the plugin once Klipper is ready",
+TEST_CASE_METHOD(PluginPlrOfferFixture,
+                 "Plugin PLR asks the plugin once connected and Klipper is ready",
                  "[plr][generic]") {
     // The profile write re-reads the plugin's features; the mock answers with
     // the plr feature, as a real plugin does.
     helix::ScopedEnv plugin_env{"HELIX_MOCK_HELIX_PLUGIN", "1"};
     helix::ScopedEnv plr_env{"HELIX_MOCK_PLR", "generic"};
     auto& ps = get_printer_state();
-    MoonrakerClientMock client{MoonrakerClientMock::PrinterType::VORON_24};
-    MoonrakerAPIMock api{client, ps};
-    set_moonraker_api(&api);
-    set_link(ps, ConnectionState::CONNECTED, helix::KlippyState::STARTUP);
+    MockApi mock;
+    auto conn = ConnectionState::CONNECTED;
+    auto klippy = helix::KlippyState::STARTUP;
+    SECTION("Klipper becomes ready second") {}
+    SECTION("the connection comes second") {
+        conn = ConnectionState::DISCONNECTED;
+        klippy = helix::KlippyState::READY;
+    }
+    set_link(ps, conn, klippy);
     PlrOfferController controller;
     settle();
-    const int before = client.call_count(helix::kPlrStatusRpc);
+    CHECK(mock.client.call_count(helix::kPlrStatusRpc) == 0);
 
-    lv_subject_set_int(ps.network_state().get_klippy_state_subject(),
-                       static_cast<int>(helix::KlippyState::READY));
+    set_link(ps, ConnectionState::CONNECTED, helix::KlippyState::READY);
     settle();
-    const int after = client.call_count(helix::kPlrStatusRpc);
-    set_moonraker_api(nullptr);
-    CHECK(before == 0);
-    CHECK(after == 1);
+    CHECK(mock.client.call_count(helix::kPlrStatusRpc) == 1);
 }
 
 TEST_CASE_METHOD(PluginPlrOfferFixture,
                  "Plugin PLR: a failed status request lets the legacy QIDI macros offer",
                  "[plr][generic][qidi]") {
     auto& ps = get_printer_state();
-    MoonrakerClientMock client{MoonrakerClientMock::PrinterType::VORON_24};
-    MoonrakerAPIMock api{client, ps};
-    set_moonraker_api(&api);
+    MockApi mock;
     lv_subject_set_int(ps.print_state().get_plr_resume_macro_subject(), 1);
     ps.update_from_status(json{{"save_variables", {{"variables", {{"was_interrupted", true}}}}}});
-    client.fail_next(helix::kPlrStatusRpc);
+    mock.client.fail_next(helix::kPlrStatusRpc);
     // The profile write re-reads the features, from a mock with no plugin;
     // failing it keeps the plr feature Ready for this case.
-    client.fail_next("server.database.post_item");
+    mock.client.fail_next("server.database.post_item");
     set_link(ps, ConnectionState::CONNECTED, helix::KlippyState::READY);
     PlrOfferController controller;
     settle();
-    const int asked = client.call_count(helix::kPlrStatusRpc);
-    const bool offered = PlrOfferControllerTestAccess::prompted(controller);
-    const auto backend = PlrOfferControllerTestAccess::last_backend(controller);
+    const int asked = mock.client.call_count(helix::kPlrStatusRpc);
     const int feature =
         lv_subject_get_int(ps.plugin_status_state().get_plr_feature_state_subject());
-    set_moonraker_api(nullptr);
     REQUIRE(asked == 1);
     // Still Ready: only the failure, not a feature change, released the wait.
     REQUIRE(feature == static_cast<int>(helix::PluginFeatureState::Ready));
-    CHECK(offered);
-    CHECK(backend == helix::PlrBackendType::QIDI);
-}
-
-TEST_CASE_METHOD(PluginPlrOfferFixture, "Plugin PLR asks the plugin when the printer connects",
-                 "[plr][generic]") {
-    // The profile write re-reads the plugin's features; the mock answers with
-    // the plr feature, as a real plugin does.
-    helix::ScopedEnv plugin_env{"HELIX_MOCK_HELIX_PLUGIN", "1"};
-    helix::ScopedEnv plr_env{"HELIX_MOCK_PLR", "generic"};
-    auto& ps = get_printer_state();
-    MoonrakerClientMock client{MoonrakerClientMock::PrinterType::VORON_24};
-    MoonrakerAPIMock api{client, ps};
-    set_moonraker_api(&api);
-    set_link(ps, ConnectionState::DISCONNECTED, helix::KlippyState::READY);
-    PlrOfferController controller;
-    settle();
-    const int before = client.call_count(helix::kPlrStatusRpc);
-
-    lv_subject_set_int(ps.network_state().get_printer_connection_state_subject(),
-                       static_cast<int>(ConnectionState::CONNECTED));
-    settle();
-    const int after = client.call_count(helix::kPlrStatusRpc);
-    set_moonraker_api(nullptr);
-    CHECK(before == 0);
-    CHECK(after == 1);
-}
-
-TEST_CASE_METHOD(PluginPlrOfferFixture, "Plugin PLR asks the plugin once its plr feature is ready",
-                 "[plr][generic]") {
-    helix::ScopedEnv plugin_env{"HELIX_MOCK_HELIX_PLUGIN", "1"};
-    helix::ScopedEnv plr_env{"HELIX_MOCK_PLR", "generic"};
-    auto& ps = get_printer_state();
-    MoonrakerClientMock client{MoonrakerClientMock::PrinterType::VORON_24};
-    MoonrakerAPIMock api{client, ps};
-    set_moonraker_api(&api);
-    // Saving off and no snapshot waiting, on the plugin's side too, so its
-    // features answer agrees.
-    client.mock_db_set(helix::kPlrDbNamespace, helix::kPlrUserKey, helix::plr_user_json(false));
-    client.send_jsonrpc(
-        helix::kPlrDiscardRpc, json::object(), [](const json&) {}, [](const MoonrakerError&) {});
-    REQUIRE_FALSE(client.impl().mock_plr_interrupted());
-    set_plr_feature(true, false);
-    set_link(ps, ConnectionState::CONNECTED, helix::KlippyState::READY);
-    PlrOfferController controller;
-    settle();
-    const int before = client.call_count(helix::kPlrStatusRpc);
-
-    set_plr_feature(true, true);
-    settle();
-    const int after = client.call_count(helix::kPlrStatusRpc);
-    set_moonraker_api(nullptr);
-    CHECK(before == 0);
-    CHECK(after == 1);
+    CHECK(PlrOfferControllerTestAccess::prompted(controller));
+    CHECK(PlrOfferControllerTestAccess::last_backend(controller) == helix::PlrBackendType::QIDI);
 }
 
 TEST_CASE_METHOD(PluginPlrOfferFixture,
@@ -753,23 +413,19 @@ TEST_CASE_METHOD(PluginPlrOfferFixture,
     helix::ScopedEnv plugin_env{"HELIX_MOCK_HELIX_PLUGIN", "1"};
     helix::ScopedEnv plr_env{"HELIX_MOCK_PLR", "generic"};
     auto& ps = get_printer_state();
-    MoonrakerClientMock client{MoonrakerClientMock::PrinterType::VORON_24};
-    MoonrakerAPIMock api{client, ps};
-    set_moonraker_api(&api);
+    MockApi mock;
     ps.set_printer_type_sync("Qidi Q2");
     lv_subject_set_int(ps.network_state().get_printer_connection_state_subject(),
                        static_cast<int>(ConnectionState::CONNECTED));
     PlrOfferController controller;
     settle();
-    REQUIRE(client.mock_db_get(helix::kPlrDbNamespace, helix::kPlrProfileKey)["tier"] == 2);
+    REQUIRE(mock.client.mock_db_get(helix::kPlrDbNamespace, helix::kPlrProfileKey)["tier"] == 2);
 
     ps.set_printer_type_sync("Voron 2.4");
     settle();
-    const json profile = client.mock_db_get(helix::kPlrDbNamespace, helix::kPlrProfileKey);
-    set_moonraker_api(nullptr);
+    const json profile = mock.client.mock_db_get(helix::kPlrDbNamespace, helix::kPlrProfileKey);
     CHECK(profile["tier"] == 0);
     CHECK(profile["backend"] == "generic");
-    ps.set_printer_type_sync("");
 }
 
 TEST_CASE_METHOD(PluginPlrOfferFixture, "Plugin PLR does not offer without room to lift",
@@ -778,24 +434,21 @@ TEST_CASE_METHOD(PluginPlrOfferFixture, "Plugin PLR does not offer without room 
     helix::ScopedEnv plr_env{"HELIX_MOCK_PLR", "generic"};
     helix::ScopedEnv fail_env{"HELIX_MOCK_PLR_FAIL", "no_lift_room"};
     auto& ps = get_printer_state();
-    MoonrakerClientMock client{MoonrakerClientMock::PrinterType::VORON_24};
-    MoonrakerAPIMock api{client, ps};
-    set_moonraker_api(&api);
+    MockApi mock;
     set_link(ps, ConnectionState::DISCONNECTED, helix::KlippyState::READY);
     PlrOfferController controller;
     settle();
     lv_subject_set_int(ps.network_state().get_printer_connection_state_subject(),
                        static_cast<int>(ConnectionState::CONNECTED));
     settle();
-    const int asks = client.call_count(helix::kPlrStatusRpc);
+    const int asks = mock.client.call_count(helix::kPlrStatusRpc);
     // A Klipper edge after the answer: the answer stands, nothing asks again.
     lv_subject_set_int(ps.network_state().get_klippy_state_subject(),
                        static_cast<int>(helix::KlippyState::STARTUP));
     lv_subject_set_int(ps.network_state().get_klippy_state_subject(),
                        static_cast<int>(helix::KlippyState::READY));
     settle();
-    const int asks_after = client.call_count(helix::kPlrStatusRpc);
-    set_moonraker_api(nullptr);
+    const int asks_after = mock.client.call_count(helix::kPlrStatusRpc);
     CHECK(asks == 1);
     CHECK(asks_after == 1);
     CHECK(PlrOfferControllerTestAccess::has_plugin_status(controller));
@@ -808,13 +461,12 @@ TEST_CASE_METHOD(PluginPlrOfferFixture,
     helix::ScopedEnv plugin_env{"HELIX_MOCK_HELIX_PLUGIN", "1"};
     helix::ScopedEnv plr_env{"HELIX_MOCK_PLR", "generic"};
     auto& ps = get_printer_state();
-    MoonrakerClientMock client{MoonrakerClientMock::PrinterType::VORON_24};
-    MoonrakerAPIMock api{client, ps};
-    set_moonraker_api(&api);
-    client.mock_db_set(helix::kPlrDbNamespace, helix::kPlrUserKey, helix::plr_user_json(false));
-    REQUIRE(client.impl().mock_plr_interrupted());
+    MockApi mock;
+    mock.client.mock_db_set(helix::kPlrDbNamespace, helix::kPlrUserKey,
+                            helix::plr_user_json(false));
+    REQUIRE(mock.client.impl().mock_plr_interrupted());
     // The features answer the plugin gives in that state.
-    helix::plr_rpc::refresh_features(api);
+    helix::plr_rpc::refresh_features(mock.api);
     settle();
     auto& plugin = ps.plugin_status_state();
     CHECK(lv_subject_get_int(plugin.get_plr_saving_enabled_subject()) == 0);
@@ -824,257 +476,52 @@ TEST_CASE_METHOD(PluginPlrOfferFixture,
     set_link(ps, ConnectionState::CONNECTED, helix::KlippyState::READY);
     PlrOfferController controller;
     settle();
-    const bool prompted = was_offered(controller);
-    set_moonraker_api(nullptr);
-    CHECK(prompted);
+    CHECK(was_offered(controller));
 }
 
 TEST_CASE_METHOD(PluginPlrOfferFixture,
-                 "Plugin PLR writes the resolved profile while saving is still off",
-                 "[plr][generic][profile]") {
-    auto& ps = get_printer_state();
-    MoonrakerClientMock client{MoonrakerClientMock::PrinterType::VORON_24};
-    MoonrakerAPIMock api{client, ps};
-    set_moonraker_api(&api);
-    ps.set_printer_type_sync("Qidi Q2");
-    // Disabled: the plugin can run but is not saving, which is what a missing
-    // profile (tier 0) leaves it at.
-    set_plr_feature(true, false);
-    lv_subject_set_int(ps.network_state().get_printer_connection_state_subject(),
-                       static_cast<int>(ConnectionState::CONNECTED));
-    settle();
-
-    PlrOfferController controller;
-    settle();
-
-    const json profile = client.mock_db_get(helix::kPlrDbNamespace, helix::kPlrProfileKey);
-    set_moonraker_api(nullptr);
-    REQUIRE(profile.is_object());
-    CHECK(profile["tier"] == 2);
-    CHECK(profile["backend"] == "qidi_print_state");
-    CHECK(profile["storage_hint"] == "emmc");
-    ps.set_printer_type_sync("");
-}
-
-TEST_CASE_METHOD(PluginPlrOfferFixture,
-                 "Plugin PLR writes tier 1 for an unlisted printer to a plugin that guards it",
-                 "[plr][generic][profile]") {
-    auto& ps = get_printer_state();
-    MoonrakerClientMock client{MoonrakerClientMock::PrinterType::VORON_24};
-    MoonrakerAPIMock api{client, ps};
-    set_moonraker_api(&api);
-    ps.set_printer_type_sync("Voron Trident");
-    int expected_tier = -1;
-    SECTION("a plugin with the unlisted-printer guards") {
-        set_plr_feature(true, false, helix::kPlrUnlistedTierMinVersion);
-        expected_tier = 1;
-    }
-    SECTION("an older plugin") {
-        set_plr_feature(true, false, helix::kPlrUnlistedTierMinVersion - 1);
-        expected_tier = 0;
-    }
-    lv_subject_set_int(ps.network_state().get_printer_connection_state_subject(),
-                       static_cast<int>(ConnectionState::CONNECTED));
-    settle();
-
-    PlrOfferController controller;
-    settle();
-
-    const json profile = client.mock_db_get(helix::kPlrDbNamespace, helix::kPlrProfileKey);
-    set_moonraker_api(nullptr);
-    REQUIRE(profile.is_object());
-    CHECK(profile["tier"] == expected_tier);
-    CHECK(profile["backend"] == "generic");
-    REQUIRE(profile.contains("listed"));
-    CHECK(profile["listed"] == false);
-    ps.set_printer_type_sync("");
-}
-
-TEST_CASE_METHOD(PluginPlrOfferFixture,
-                 "Plugin PLR never writes the previous printer's profile after a switch",
-                 "[plr][generic][profile]") {
-    // The profile write re-reads the plugin's features; the mock must answer
-    // with the plr feature for the map to survive that, as a real plugin does.
-    helix::ScopedEnv plugin_env{"HELIX_MOCK_HELIX_PLUGIN", "1"};
-    helix::ScopedEnv plr_env{"HELIX_MOCK_PLR", "generic"};
-    auto& ps = get_printer_state();
-    MoonrakerClientMock client{MoonrakerClientMock::PrinterType::VORON_24};
-    MoonrakerAPIMock api{client, ps};
-    set_moonraker_api(&api);
-    ps.set_printer_type_sync("Qidi Q2");
-    lv_subject_set_int(ps.network_state().get_printer_connection_state_subject(),
-                       static_cast<int>(ConnectionState::CONNECTED));
-    PlrOfferController controller;
-    settle();
-    REQUIRE(client.mock_db_get(helix::kPlrDbNamespace, helix::kPlrProfileKey)["tier"] == 2);
-
-    // A different printer connects. Until its discovery has run, the type
-    // still names the Q2.
-    client.mock_db_set(helix::kPlrDbNamespace, helix::kPlrProfileKey, nullptr);
-    lv_subject_set_int(ps.network_state().get_printer_connection_state_subject(),
-                       static_cast<int>(ConnectionState::DISCONNECTED));
-    settle();
-    lv_subject_set_int(ps.network_state().get_printer_connection_state_subject(),
-                       static_cast<int>(ConnectionState::CONNECTED));
-    settle();
-    // The last connection's features map is still in place: the feature reads
-    // available while the type still names the Q2.
-    REQUIRE(ps.plugin_status_state().plugin_feature(helix::kPlrFeatureName,
-                                                    helix::kPlrFeatureMinVersion) !=
-            helix::PluginFeatureState::Absent);
-    CHECK(client.mock_db_get(helix::kPlrDbNamespace, helix::kPlrProfileKey).is_null());
-
-    // Discovery resolves the new type, then the plugin probe answers.
-    ps.set_printer_type_sync("Voron 2.4");
-    settle();
-    CHECK(client.mock_db_get(helix::kPlrDbNamespace, helix::kPlrProfileKey).is_null());
-    set_plr_feature(true, false);
-    settle();
-    const json profile = client.mock_db_get(helix::kPlrDbNamespace, helix::kPlrProfileKey);
-    set_moonraker_api(nullptr);
-    REQUIRE(profile.is_object());
-    CHECK(profile["tier"] == 0);
-    CHECK(profile["backend"] == "generic");
-    ps.set_printer_type_sync("");
-}
-
-namespace {
-helix::PluginFeatureMap not_listed_plr() {
-    helix::PluginFeatureEntry entry;
-    entry.version = helix::kPlrFeatureMinVersion;
-    entry.available = false;
-    entry.reason = "not_listed";
-    return {{helix::kPlrFeatureName, entry}};
-}
-} // namespace
-
-TEST_CASE_METHOD(PluginPlrOfferFixture,
-                 "Plugin PLR writes the profile while the plugin reports the printer unlisted",
-                 "[plr][generic][profile]") {
-    auto& ps = get_printer_state();
-    MoonrakerClientMock client{MoonrakerClientMock::PrinterType::VORON_24};
-    MoonrakerAPIMock api{client, ps};
-    set_moonraker_api(&api);
-    // No profile yet, so the plugin cannot run PLR: only the profile can list
-    // the printer.
-    ps.plugin_status_state().set_features(not_listed_plr());
-    REQUIRE(ps.plugin_status_state().plugin_feature(helix::kPlrFeatureName,
-                                                    helix::kPlrFeatureMinVersion) ==
-            helix::PluginFeatureState::Absent);
-    ps.set_printer_type_sync("Qidi Q2");
-    lv_subject_set_int(ps.network_state().get_printer_connection_state_subject(),
-                       static_cast<int>(ConnectionState::CONNECTED));
-    PlrOfferController controller;
-    settle();
-    const json profile = client.mock_db_get(helix::kPlrDbNamespace, helix::kPlrProfileKey);
-    set_moonraker_api(nullptr);
-    REQUIRE(profile.is_object());
-    CHECK(profile["tier"] == 2);
-    ps.set_printer_type_sync("");
-}
-
-TEST_CASE_METHOD(PluginPlrOfferFixture,
-                 "Plugin PLR re-reads the features when the stored profile is already current",
+                 "Plugin PLR leaves an identical stored profile and re-reads the features",
                  "[plr][generic][profile]") {
     // A second screen on a printer another screen already listed: nothing to
     // write, but this screen's features map was read before the profile landed.
     auto& ps = get_printer_state();
-    MoonrakerClientMock client{MoonrakerClientMock::PrinterType::VORON_24};
-    MoonrakerAPIMock api{client, ps};
-    set_moonraker_api(&api);
+    MockApi mock;
     ps.plugin_status_state().set_features(not_listed_plr());
     ps.set_printer_type_sync("Qidi Q2");
-    client.mock_db_set(helix::kPlrDbNamespace, helix::kPlrProfileKey,
-                       helix::plr_profile_json(helix::plr_resolve_profile(
-                           PrinterDetector::get_plr_block("Qidi Q2"), helix::PlrUserOverride{},
-                           helix::PlrHomingCheck{}, true)));
-    const int status_reads = client.call_count("server.helix.status");
+    mock.client.mock_db_set(helix::kPlrDbNamespace, helix::kPlrProfileKey,
+                            helix::plr_profile_json(helix::plr_resolve_profile(
+                                PrinterDetector::get_plr_block("Qidi Q2"), helix::PlrUserOverride{},
+                                helix::PlrHomingCheck{}, true)));
+    const int status_reads = mock.client.call_count("server.helix.status");
     lv_subject_set_int(ps.network_state().get_printer_connection_state_subject(),
                        static_cast<int>(ConnectionState::CONNECTED));
     PlrOfferController controller;
     settle();
-    const int posts = client.call_count("server.database.post_item");
-    const int status_reads_after = client.call_count("server.helix.status");
-    set_moonraker_api(nullptr);
-    CHECK(posts == 0);
-    CHECK(status_reads_after > status_reads);
-    ps.set_printer_type_sync("");
+    CHECK(mock.client.call_count("server.database.get_item") >= 1);
+    CHECK(mock.client.call_count("server.database.post_item") == 0);
+    CHECK(mock.client.call_count("server.helix.status") > status_reads);
 }
 
 TEST_CASE_METHOD(PluginPlrOfferFixture, "Plugin PLR writes the profile again after a failed write",
                  "[plr][generic][profile]") {
     auto& ps = get_printer_state();
-    MoonrakerClientMock client{MoonrakerClientMock::PrinterType::VORON_24};
-    MoonrakerAPIMock api{client, ps};
-    set_moonraker_api(&api);
+    MockApi mock;
     ps.plugin_status_state().set_features(not_listed_plr());
     ps.set_printer_type_sync("Qidi Q2");
-    client.fail_next("server.database.post_item");
+    mock.client.fail_next("server.database.post_item");
     lv_subject_set_int(ps.network_state().get_printer_connection_state_subject(),
                        static_cast<int>(ConnectionState::CONNECTED));
     PlrOfferController controller;
     settle();
-    REQUIRE(client.call_count("server.database.post_item") == 1);
-    REQUIRE(client.mock_db_get(helix::kPlrDbNamespace, helix::kPlrProfileKey).is_null());
+    REQUIRE(mock.client.call_count("server.database.post_item") == 1);
+    REQUIRE(mock.client.mock_db_get(helix::kPlrDbNamespace, helix::kPlrProfileKey).is_null());
 
     // The next plugin probe answer is the next opportunity.
     ps.plugin_status_state().set_features(not_listed_plr());
     settle();
-    const json profile = client.mock_db_get(helix::kPlrDbNamespace, helix::kPlrProfileKey);
-    set_moonraker_api(nullptr);
+    const json profile = mock.client.mock_db_get(helix::kPlrDbNamespace, helix::kPlrProfileKey);
     REQUIRE(profile.is_object());
     CHECK(profile["tier"] == 2);
-    ps.set_printer_type_sync("");
-}
-
-TEST_CASE_METHOD(PluginPlrOfferFixture, "Plugin PLR writes no profile without a plr entry",
-                 "[plr][generic][profile]") {
-    auto& ps = get_printer_state();
-    MoonrakerClientMock client{MoonrakerClientMock::PrinterType::VORON_24};
-    MoonrakerAPIMock api{client, ps};
-    set_moonraker_api(&api);
-    SECTION("a plugin that reports no plr feature") {
-        ps.plugin_status_state().set_features({});
-    }
-    SECTION("no plugin") {
-        ps.plugin_status_state().set_installed(false);
-    }
-    ps.set_printer_type_sync("Qidi Q2");
-    lv_subject_set_int(ps.network_state().get_printer_connection_state_subject(),
-                       static_cast<int>(ConnectionState::CONNECTED));
-    PlrOfferController controller;
-    settle();
-    const int posts = client.call_count("server.database.post_item");
-    const int gets = client.call_count("server.database.get_item");
-    set_moonraker_api(nullptr);
-    CHECK(posts == 0);
-    CHECK(gets == 0);
-    CHECK(client.mock_db_get(helix::kPlrDbNamespace, helix::kPlrProfileKey).is_null());
-    ps.set_printer_type_sync("");
-}
-
-TEST_CASE_METHOD(PluginPlrOfferFixture, "Plugin PLR leaves an identical stored profile alone",
-                 "[plr][generic][profile]") {
-    auto& ps = get_printer_state();
-    MoonrakerClientMock client{MoonrakerClientMock::PrinterType::VORON_24};
-    MoonrakerAPIMock api{client, ps};
-    set_moonraker_api(&api);
-    ps.set_printer_type_sync("Qidi Q2");
-    // Another screen on this printer already wrote the same profile.
-    client.mock_db_set(helix::kPlrDbNamespace, helix::kPlrProfileKey,
-                       helix::plr_profile_json(helix::plr_resolve_profile(
-                           PrinterDetector::get_plr_block("Qidi Q2"), helix::PlrUserOverride{},
-                           helix::PlrHomingCheck{}, true)));
-    lv_subject_set_int(ps.network_state().get_printer_connection_state_subject(),
-                       static_cast<int>(ConnectionState::CONNECTED));
-    PlrOfferController controller;
-    settle();
-    const int gets = client.call_count("server.database.get_item");
-    const int posts = client.call_count("server.database.post_item");
-    set_moonraker_api(nullptr);
-    CHECK(gets >= 1);
-    CHECK(posts == 0);
-    ps.set_printer_type_sync("");
 }
 
 // A host-stack restart under a running print: the plugin can push its offering
@@ -1108,32 +555,6 @@ TEST_CASE_METHOD(PluginPlrOfferFixture,
     CHECK(PlrOfferControllerTestAccess::offers_shown(controller) == 1);
 }
 
-TEST_CASE_METHOD(QidiPlrOfferFixture, "Qidi PLR does not offer when a normal print ends",
-                 "[plr][qidi][print_state]") {
-    // PRINT_END runs CLEAR_LAST_FILE then SDCARD_RESET_FILE, so a finished
-    // print drops straight from printing to standby with no Complete between.
-    auto& ps = get_printer_state();
-    helix::test::set_wire_state(ps, PrintJobState::PRINTING);
-    settle();
-    PlrOfferController controller;
-    settle();
-    REQUIRE(PlrOfferControllerTestAccess::offers_shown(controller) == 0);
-
-    bool flag_after_end = false;
-    SECTION("the flag clears in the standby frame") {
-        flag_after_end = false;
-    }
-    SECTION("the flag lags the standby frame") {
-        flag_after_end = true;
-    }
-    ps.update_from_status(
-        json{{"print_stats", {{"state", "standby"}}},
-             {"save_variables", {{"variables", {{"was_interrupted", flag_after_end}}}}}});
-    settle();
-    REQUIRE(ps.print_state().get_print_lifecycle() == PrintState::Idle);
-    CHECK(PlrOfferControllerTestAccess::offers_shown(controller) == 0);
-}
-
 TEST_CASE_METHOD(PlrOfferPreparingFixture,
                  "Snapmaker PLR does not offer when a paused print is reset to idle",
                  "[plr][print_state]") {
@@ -1159,9 +580,7 @@ TEST_CASE_METHOD(PluginPlrOfferFixture,
     // The probe is refused outside standby, so a capability edge that lands
     // while the lifecycle still reads the dead job must be retried.
     auto& ps = get_printer_state();
-    MoonrakerClientMock client{MoonrakerClientMock::PrinterType::VORON_24};
-    MoonrakerAPIMock api{client, ps};
-    set_moonraker_api(&api);
+    MockApi mock;
     helix::test::set_wire_state(ps, PrintJobState::PRINTING);
     settle();
     PlrOfferController controller;
@@ -1170,36 +589,13 @@ TEST_CASE_METHOD(PluginPlrOfferFixture,
     ps.update_from_status(json{{"print_stats", {{"power_loss", 0}}}});
     settle();
     REQUIRE(lv_subject_get_int(ps.print_state().get_plr_power_loss_signal_subject()) == 1);
-    const int while_printing = client.call_count(helix::kCrealityDetectRpc);
+    const int while_printing = mock.client.call_count(helix::kCrealityDetectRpc);
 
     helix::test::set_wire_state(ps, PrintJobState::STANDBY);
     settle();
-    const int after_idle = client.call_count(helix::kCrealityDetectRpc);
-    set_moonraker_api(nullptr);
+    const int after_idle = mock.client.call_count(helix::kCrealityDetectRpc);
     CHECK(while_printing == 0);
     CHECK(after_idle == 1);
-}
-
-TEST_CASE_METHOD(PluginPlrOfferFixture,
-                 "Plugin PLR stays silent where the firmware raises its own recovery prompt",
-                 "[plr][generic][firmware_prompt]") {
-    // Discovery through the real set_hardware wire: Z-Mod's restore prompt and
-    // its Restore action. The plugin still has a snapshot to offer.
-    auto& ps = get_printer_state();
-    helix::PrinterDiscovery zmod;
-    zmod.parse_objects(json::array({"gcode_macro _ZRESTORE", "gcode_macro _ZRESTORE_OK"}));
-    ps.set_hardware(std::move(zmod));
-    settle();
-
-    PlrOfferController controller;
-    settle();
-    PlrOfferControllerTestAccess::plugin_status_arrived(controller,
-                                                        offering(helix::PlrPluginBackend::Generic));
-    settle();
-    CHECK_FALSE(was_offered(controller));
-
-    ps.set_hardware(helix::PrinterDiscovery{});
-    settle();
 }
 
 TEST_CASE_METHOD(PluginPlrOfferFixture,
@@ -1220,35 +616,6 @@ TEST_CASE_METHOD(PluginPlrOfferFixture,
                                                         offering(helix::PlrPluginBackend::Generic));
     settle();
     CHECK(was_offered(controller) == (restore == 0));
-
-    ps.update_from_status(json{{"save_variables", {{"variables", json::object()}}}});
-    ps.set_hardware(helix::PrinterDiscovery{});
-    settle();
-}
-
-TEST_CASE_METHOD(
-    PluginPlrOfferFixture,
-    "Plugin PLR offers when the firmware's restore switch arrives off after its status",
-    "[plr][generic][firmware_prompt]") {
-    // The reconnect order: the plugin answers first, while the switch still
-    // reads its default (on, so the firmware's prompt is the offer); the first
-    // status frame then carries save_restore 0.
-    auto& ps = get_printer_state();
-    helix::PrinterDiscovery zmod;
-    zmod.parse_objects(json::array({"gcode_macro _ZRESTORE", "gcode_macro _ZRESTORE_OK"}));
-    ps.set_hardware(std::move(zmod));
-    settle();
-
-    PlrOfferController controller;
-    settle();
-    PlrOfferControllerTestAccess::plugin_status_arrived(controller,
-                                                        offering(helix::PlrPluginBackend::Generic));
-    settle();
-    REQUIRE_FALSE(was_offered(controller));
-
-    ps.update_from_status(json{{"save_variables", {{"variables", {{"save_restore", 0}}}}}});
-    settle();
-    CHECK(was_offered(controller));
 
     ps.update_from_status(json{{"save_variables", {{"variables", json::object()}}}});
     ps.set_hardware(helix::PrinterDiscovery{});

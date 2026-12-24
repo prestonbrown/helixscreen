@@ -699,7 +699,7 @@ later drops to `NONE` is written back from it while the spool stays in the lane.
 | Per-slot loaded authority | Override | `slot_is_actively_loaded()` returns `status == LOADED` verbatim (hub table, `src/printer/ams_backend_snapmaker.cpp#slot_is_actively_loaded`) |
 | Path visualization | Yes | NOZZLE when the latch is set or the toolhead switch reads filament, PREP when only the feeder's port sensor does (it is each lane's entry sensor, `slot_has_prep_sensor()`), OUTPUT when only an unreported toolhead switch's default says so, NONE otherwise (`src/printer/ams_backend_snapmaker.cpp#slot_segment_locked`). The system segment is the mounted tool's own lane, NONE with no tool on the carriage |
 | RFID | Yes | Per-channel tag read; UID change clears the slot override |
-| Spoolman | Fields only | `spoolman_id`/`spoolman_vendor_id` persist in slot overrides; no Snapmaker-specific Spoolman wiring exists in the backend |
+| Spoolman | With SpoolLink, both ways | Links live in the lane record. With SpoolLink installed they also go to it and follow what it names (below) |
 | Active spool switching | Firmware with SpoolLink, else HelixPrint | See below |
 | Mock mode | Yes | `HELIX_MOCK_AMS=snapmaker` (aliases `snapswap`, `u1`): 4 slots, PARALLEL, non-editable mapping ([MOCK_ENVIRONMENT_VARIABLES.md](MOCK_ENVIRONMENT_VARIABLES.md)) |
 
@@ -720,6 +720,43 @@ HelixScreen reads a `spoollink` object in `printer.objects.list`, or a `[spoolli
 firmware the owner is `helix`: the plugin switches the active spool from `toolhead.extruder`
 with the spools linked to each head, when the user opted in (`HELIXPRINT_PLUGIN.md`, filament
 accounting). Either way the plugin's per-job spool record still counts what Moonraker charged.
+
+#### Spool links and SpoolLink
+
+> **hw-verify:** written from the Extended Firmware's source (develop at 2.1.2-paxx12-25 plus
+> later commits) and Snapmaker's print_task_config.py; not run on a U1.
+
+SpoolLink keeps one Spoolman id per head in `print_task_config.filament_spool_id`. The backend
+shares it when the `SET_SPOOL_ID` macro is in the objects list (the backend is created before the
+configfile is read, so the `[spoollink]` section is not known yet). Without the macro nothing here
+runs (`src/printer/ams_backend_snapmaker_spool_link.cpp`).
+
+| Event | What happens |
+|---|---|
+| A new link on a head with no card, or whose card is already tied to that spool | `SET_SPOOL_ID CHANNEL=<head> SPOOL_ID=<id>`, and no record write of ours: SpoolLink fetches the spool and writes vendor, type, sub-type and color. Allowed during a print, since it runs no `FLOW_RESET_K` |
+| A new link on a head with any other card | A record write carrying `FILAMENT_SPOOL_ID=<id> FORCE=1` (that parameter alone when type and color already agree), refused while a print holds the heads. Then the edit follow-up asks "Remember this tag?"; yes sends the `SET_SPOOL_ID` above, which ties the card. "Not now" leaves the card alone, and a card tied to another spool brings that spool back at its next read |
+| An unlink or Clear Spool on a head the firmware holds a spool for | `SET_PRINT_FILAMENT_CONFIG CONFIG_EXTRUDER=<head> FILAMENT_SPOOL_ID=0 FORCE=1`, refused while a print holds the heads. The card stays tied to its spool, so its next read links the head again |
+| A color edit on a linked head | The color line alone, with `FILAMENT_SPOOL_ID=<id> FORCE=1`. Any record write that names no id sets the head's id to 0, so an edit made before the lane follows the firmware's spool sends that spool's id |
+| The record resets to `NONE` (every load of a head with no card) | The write-back below carries `FILAMENT_SPOOL_ID=<id>`, before `RESUME` too. A head whose card is tied to another spool gets no id, since SpoolLink resolves the card, and neither does one that took filament since the lane was described |
+| The firmware names a spool the lane is not linked to | `firmware_spool_to_link()` offers it, and AmsState looks it up in Spoolman and commits it as the lane's link (`IFirmwareSpoolLink`), so the lane record gets that spool's own details. No gcode goes back. A lane whose record another tool writes is left alone |
+| The firmware names a lane's spool on another head | The lane lets go of it. Of two heads naming one spool, the one whose id changed last holds it; at connect, the one whose record already has it |
+| The firmware's id is 0 | Nothing: it is forgotten, not unlinked. A spool cleared in the Filament Manager therefore stays linked here |
+
+An id the firmware states while our own link is on its way is ignored until it matches, or for 30
+seconds; after that the lane follows the firmware.
+
+`SET_SPOOL_ID` also ties a seated card to the spool in Spoolman, and with 0 unties it (from
+2.0.0-paxx12-24), so HelixScreen ties a card only on a yes and never unties one. A card counts as
+tied to the spool of a head the firmware flags official, since only SpoolLink fills a head that
+way (`card_spool_`). The macro takes `CHANNEL` from 1.6.0-paxx12-22 on.
+
+SpoolLink's Moonraker component acts on `filament_spool_id` whoever wrote it: a changed list runs
+its active spool sync, which sets the mounted head's spool active. It resolves a card only when
+`filament_detect` reports a new `CARD_EVENT_TIME` (a card read, or its first status after a
+Moonraker or Klipper restart), so a head cleared here stays cleared until then.
+
+Moonraker's active spool links no lane by itself here (`try_assign_active_spool_to_tool()` stands
+aside when the printer switches it), since the change can arrive before the tool change does.
 
 ### Toolhead Offset Calibration
 
@@ -812,7 +849,7 @@ Mock: `MoonrakerClientMock::set_nozzle_properties` keeps the firmware's checks a
 | [Firmware API: `print_task_config`](#firmware-api-print_task_config) | The firmware-native remap/feed-gate API this backend's pre-print path emits, in this file |
 | `tests/unit/test_ams_backend_snapmaker.cpp` and its numbered parts, from `tests/unit/test_ams_backend_snapmaker_2.cpp` to `tests/unit/test_ams_backend_snapmaker_4.cpp` (one file split in its own order; their fixtures in `tests/test_helpers/snapmaker_test_fixtures.h`) | Parsers, status handling, latch, overrides |
 | `tests/unit/test_snapmaker_preprint_gcode.cpp` | The pure `build_preprint_gcode` builder |
-| `tests/unit/test_snapmaker_resume.cpp` | Pause classification / resume prep |
+| `tests/unit/test_snapmaker_status.cpp` | Pause classification / resume prep |
 
 ### Follow-up Work
 

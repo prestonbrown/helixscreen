@@ -4,6 +4,7 @@
 #include "subject_initializer.h"
 
 #include "ui_ams_dryer_entry.h"
+#include "ui_ams_edit_follow_up.h"
 #include "ui_ams_pause_countdown.h"
 #include "ui_ams_statistics_watch.h"
 #include "ui_bed_drying_modal.h"
@@ -50,6 +51,7 @@
 #include "ui_spool_tag_prompt.h"
 
 #include "active_print_render.h"
+#include "gcode_preview_setup.h"
 #include "printer_network_state.h"
 #include "spool_tag_service.h"
 #include "standalone_dryer.h"
@@ -226,6 +228,10 @@ void SubjectInitializer::init_core_and_state() {
     helix::spool_tags::init_subjects();
     helix::ui::start_spool_tag_prompt(helix::spool_tags::version_subject(),
                                       helix::spool_tags::subjects_lifetime());
+    helix::AmsState::instance().set_tag_move_listener(
+        [](int slot_index, const helix::SlotInfo& lane) {
+            helix::ui::offer_edit_follow_up(slot_index, lane, lane);
+        });
 
     // Z-offset save availability. Derived from PrinterState's strategy and
     // machine-wide offset plus ToolState's per-tool dirty flag, so it registers
@@ -587,6 +593,9 @@ void SubjectInitializer::init_observers(helix::IMoonrakerAPI* api) {
 
     // Print start navigation observer (auto-navigate to print status)
     m_observers.push_back(helix::init_print_start_navigation_observer());
+
+    // Boards whose previews wait for a print drop them as one starts
+    m_observers.push_back(helix::ui::init_preview_print_start_observer());
 
     // Power-loss-recovery offer controller. Registered unconditionally — the
     // pure plr_should_offer() self-guards printers without a recovery backend.

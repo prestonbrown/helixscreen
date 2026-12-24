@@ -45,6 +45,30 @@ std::vector<lv_obj_t*> children_of(lv_obj_t* obj) {
     return out;
 }
 
+/// The screen children not in @p before that hold the keypad's header (or those that do not).
+std::vector<lv_obj_t*> added_since(const std::vector<lv_obj_t*>& before, bool keypad) {
+    std::vector<lv_obj_t*> out;
+    for (lv_obj_t* c : children_of(lv_screen_active())) {
+        if (std::find(before.begin(), before.end(), c) == before.end() &&
+            (lv_obj_find_by_name(c, "header_title") != nullptr) == keypad) {
+            out.push_back(c);
+        }
+    }
+    return out;
+}
+
+ui_keypad_config_t test_config() {
+    ui_keypad_config_t cfg{};
+    cfg.max_value = 300;
+    cfg.title_label = "Test";
+    return cfg;
+}
+
+void show_keypad(const ui_keypad_config_t& cfg) {
+    ui_keypad_show(&cfg);
+    helix::ui::UpdateQueue::instance().drain();
+}
+
 // Allocates widgets of `cls` under `parent` until one lands on `freed`'s address, and
 // returns it (nullptr when the allocator never hands the block back). glibc returns a
 // just-freed block of the same size straight away, so this lands within a few tries; an
@@ -76,24 +100,13 @@ TEST_CASE_METHOD(KeypadBackdropFixture,
     lv_obj_t* screen = lv_screen_active();
     const std::vector<lv_obj_t*> before = children_of(screen);
 
-    ui_keypad_config_t cfg{};
-    cfg.min_value = 0;
-    cfg.max_value = 300;
-    cfg.title_label = "Test";
-    ui_keypad_show(&cfg);
-    helix::ui::UpdateQueue::instance().drain();
+    show_keypad(test_config());
     REQUIRE(ui_keypad_is_visible());
 
     // The show adds two backdrops to the screen besides the keypad itself: the keypad's
     // own, raised before the push, and the one navigation gives a first overlay during
     // it. The keypad's is therefore the lower of the two.
-    std::vector<lv_obj_t*> added;
-    for (lv_obj_t* c : children_of(screen)) {
-        if (std::find(before.begin(), before.end(), c) == before.end() &&
-            lv_obj_find_by_name(c, "header_title") == nullptr) {
-            added.push_back(c);
-        }
-    }
+    const std::vector<lv_obj_t*> added = added_since(before, false);
     REQUIRE(added.size() == 2);
     lv_obj_t* backdrop = added.front();
     const lv_obj_class_t* backdrop_class = lv_obj_get_class(backdrop);
@@ -122,25 +135,16 @@ TEST_CASE_METHOD(KeypadBackdropFixture,
     lv_obj_t* screen = lv_screen_active();
     const std::vector<lv_obj_t*> before = children_of(screen);
 
-    ui_keypad_config_t cfg{};
-    cfg.max_value = 300;
-    cfg.title_label = "Test";
-    ui_keypad_show(&cfg);
-    helix::ui::UpdateQueue::instance().drain();
+    const ui_keypad_config_t cfg = test_config();
+    show_keypad(cfg);
     REQUIRE(ui_keypad_is_visible());
     ui_keypad_hide();
     helix::ui::UpdateQueue::instance().drain();
     process_lvgl(100);
     REQUIRE_FALSE(ui_keypad_is_visible());
 
-    lv_obj_t* widget = nullptr;
-    for (lv_obj_t* c : children_of(screen)) {
-        if (std::find(before.begin(), before.end(), c) == before.end() &&
-            lv_obj_find_by_name(c, "header_title") != nullptr) {
-            widget = c;
-        }
-    }
-    REQUIRE(widget != nullptr);
+    REQUIRE(added_since(before, true).size() == 1);
+    lv_obj_t* widget = added_since(before, true).front();
     const lv_obj_class_t* widget_class = lv_obj_get_class(widget);
 
     lv_obj_delete(widget);
@@ -155,17 +159,9 @@ TEST_CASE_METHOD(KeypadBackdropFixture,
 
     // Independent of recycling: with the pointer forgotten, the next show builds a new tree
     // instead of reusing freed memory.
-    ui_keypad_show(&cfg);
-    helix::ui::UpdateQueue::instance().drain();
+    show_keypad(cfg);
     CHECK(ui_keypad_is_visible());
-    int rebuilt = 0;
-    for (lv_obj_t* c : children_of(screen)) {
-        if (std::find(before.begin(), before.end(), c) == before.end() &&
-            lv_obj_find_by_name(c, "header_title") != nullptr) {
-            rebuilt++;
-        }
-    }
-    CHECK(rebuilt == 1);
+    CHECK(added_since(before, true).size() == 1);
 }
 
 // The parent is captured at init and the tree is built under it on first show. If it died
@@ -182,20 +178,12 @@ TEST_CASE_METHOD(KeypadBackdropFixture,
 
     lv_obj_t* victim = recycle_address(holder, holder_class, screen);
 
-    ui_keypad_config_t cfg{};
-    cfg.max_value = 300;
-    cfg.title_label = "Test";
-    ui_keypad_show(&cfg);
-    helix::ui::UpdateQueue::instance().drain();
+    show_keypad(test_config());
 
     // With the parent forgotten there is nowhere to build, whether or not the address
     // was recycled; a stale parent would build inside freed memory.
     CHECK_FALSE(ui_keypad_is_visible());
-    for (lv_obj_t* c : children_of(screen)) {
-        if (std::find(before.begin(), before.end(), c) == before.end()) {
-            CHECK(lv_obj_find_by_name(c, "header_title") == nullptr);
-        }
-    }
+    CHECK(added_since(before, true).empty());
     if (victim != nullptr) {
         CHECK(lv_obj_get_child_count(victim) == 0);
         lv_obj_delete(victim);

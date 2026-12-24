@@ -102,72 +102,40 @@ bool contains(const std::vector<std::string>& v, const std::string& s) {
 } // namespace
 
 TEST_CASE_METHOD(ConsoleTailFixture, "console tile shows the tail only at two cells tall",
-                 "[gcode_console_tail][panel_widget]") {
-    PanelWidgetHarness<GCodeConsoleWidget> h(test_screen(), "gcode_console");
-
-    SECTION("one cell tall is the icon tile") {
-        h.resize(4, 2, kW, 120);
-        drain();
-        CHECK(view() == 0);
-        CHECK(hidden(h, "gcode_console_tail"));
-        CHECK_FALSE(hidden(h, "gcode_console_icon_face"));
-    }
-
-    SECTION("three tracks tall is still the icon tile") {
-        h.resize(4, 3, kW, 180);
-        drain();
-        CHECK(view() == 0);
-        CHECK(hidden(h, "gcode_console_tail"));
-    }
-
-    SECTION("two cells tall is the tail, with the icon hidden") {
-        h.resize(4, 4, kW, 240);
-        drain();
-        CHECK(view() == 2);
-        CHECK_FALSE(hidden(h, "gcode_console_tail"));
-        CHECK(hidden(h, "gcode_console_icon_face"));
-        CHECK_FALSE(rows(h).empty());
-    }
-
-    SECTION("one cell wide by two tall is the tail too") {
-        h.resize(2, 4, 120, 240);
-        drain();
-        CHECK(view() == 2);
-    }
-
-    SECTION("half a cell wide stays the icon tile") {
-        h.resize(1, 4, 60, 240);
-        drain();
-        CHECK(view() == 0);
-    }
-
-    SECTION("shrinking back drops the tail and its rows") {
-        h.resize(4, 4, kW, 240);
-        drain();
-        REQUIRE(view() == 2);
-        h.resize(4, 2, kW, 120);
-        drain();
-        CHECK(view() == 0);
-        CHECK(rows(h).empty());
-        CHECK_FALSE(GCodeConsoleWidgetTestAccess::listening(h.widget()));
-        CHECK(gcode_console_model::handler_name().empty());
-    }
-}
-
-TEST_CASE_METHOD(ConsoleTailFixture, "two console tiles each show the view for their own box",
                  "[gcode_console_tail][panel_widget][multi_instance]") {
-    PanelWidgetHarness<GCodeConsoleWidget> short_tile(test_screen(), "gcode_console");
-    PanelWidgetHarness<GCodeConsoleWidget> tall_tile(test_screen(), "gcode_console:2");
+    PanelWidgetHarness<GCodeConsoleWidget> h(test_screen(), "gcode_console");
+    struct Row {
+        int cols, rows, width, height, view;
+    };
+    const Row sizes[] = {
+        {4, 2, kW, 120, 0}, {4, 3, kW, 180, 0},  {4, 4, kW, 240, 2},
+        {1, 4, 60, 240, 0}, {2, 4, 120, 240, 2}, {4, 4, kW, 240, 2},
+    };
+    for (const auto& s : sizes) {
+        CAPTURE(s.cols, s.rows);
+        h.resize(s.cols, s.rows, s.width, s.height);
+        drain();
+        REQUIRE(view() == s.view);
+        CHECK(hidden(h, "gcode_console_tail") == (s.view == 0));
+        CHECK(hidden(h, "gcode_console_icon_face") == (s.view != 0));
+    }
+    CHECK_FALSE(rows(h).empty());
 
+    // A second copy takes the view for its own box.
+    PanelWidgetHarness<GCodeConsoleWidget> short_tile(test_screen(), "gcode_console:2");
     short_tile.resize(4, 2, kW, 120);
-    tall_tile.resize(4, 4, kW, 240);
     drain();
+    CHECK(view("gcode_console_2") == 0);
+    CHECK(view() == 2);
+    short_tile.widget().on_deactivate();
 
-    CHECK(view("gcode_console") == 0);
-    CHECK(view("gcode_console_2") == 2);
-    CHECK(hidden(short_tile, "gcode_console_tail"));
-    CHECK_FALSE(hidden(tall_tile, "gcode_console_tail"));
-    CHECK(hidden(tall_tile, "gcode_console_icon_face"));
+    // Shrinking back drops the tail, its rows and the subscription.
+    h.resize(4, 2, kW, 120);
+    drain();
+    CHECK(view() == 0);
+    CHECK(rows(h).empty());
+    CHECK_FALSE(GCodeConsoleWidgetTestAccess::listening(h.widget()));
+    CHECK(gcode_console_model::handler_name().empty());
 }
 
 TEST_CASE_METHOD(ConsoleTailFixture,
@@ -227,6 +195,29 @@ TEST_CASE_METHOD(ConsoleTailFixture, "console tail history is filtered and newes
     CHECK(pos("> G28") < pos("!! Error: MCU protocol error"));
     CHECK(pos("!! Error: MCU protocol error") < pos("> RESTART"));
     CHECK(shown.back() == "ok");
+}
+
+TEST_CASE_METHOD(ConsoleTailFixture, "console tail keeps only the newest lines of a long history",
+                 "[gcode_console_tail][panel_widget]") {
+    struct LongStoreAPI : MoonrakerAPIMock {
+        using MoonrakerAPIMock::MoonrakerAPIMock;
+        void get_gcode_store(int, std::function<void(const std::vector<GcodeStoreEntry>&)> done,
+                             helix::SharedCallback<void(const MoonrakerError&)>) override {
+            std::vector<GcodeStoreEntry> entries;
+            for (int i = 0; i < 80; ++i)
+                entries.push_back({"// history " + std::to_string(i), 1000.0 + i, "response"});
+            done(entries);
+        }
+    } long_api{client_, get_printer_state()};
+    set_moonraker_api(&long_api);
+    {
+        PanelWidgetHarness<GCodeConsoleWidget> h(test_screen(), "gcode_console");
+        h.resize(4, 8, kW, kTallH);
+        drain();
+        REQUIRE(gcode_console_model::lines().size() == 50);
+        CHECK(gcode_console_model::lines().front().message == "// history 30");
+    }
+    set_moonraker_api(&api_);
 }
 
 TEST_CASE_METHOD(ConsoleTailFixture, "console tail appends live responses at the bottom",
@@ -337,44 +328,4 @@ TEST_CASE("console line spans: prompt, line colour and span markup",
     CHECK(afc[1].text == "JAM");
     CHECK(std::string(afc[1].color_token) == "danger");
     CHECK(std::string(afc[3].color_token) == "info");
-}
-
-namespace {
-
-/// A printer whose gcode store holds more lines than the tail keeps.
-class LongStoreAPI : public MoonrakerAPIMock {
-  public:
-    using MoonrakerAPIMock::MoonrakerAPIMock;
-    static constexpr int kStored = 80;
-    void get_gcode_store(int /*count*/,
-                         std::function<void(const std::vector<GcodeStoreEntry>&)> on_success,
-                         helix::SharedCallback<void(const MoonrakerError&)> /*on_error*/) override {
-        std::vector<GcodeStoreEntry> entries;
-        for (int i = 0; i < kStored; ++i) {
-            entries.push_back({"// history " + std::to_string(i), 1000.0 + i, "response"});
-        }
-        on_success(entries);
-    }
-};
-
-} // namespace
-
-TEST_CASE_METHOD(ConsoleTailFixture, "console tail keeps only the newest lines of a long history",
-                 "[gcode_console_tail][panel_widget]") {
-    LongStoreAPI long_api{client_, get_printer_state()};
-    set_moonraker_api(&long_api);
-    {
-        PanelWidgetHarness<GCodeConsoleWidget> h(test_screen(), "gcode_console");
-        h.resize(4, 8, kW, kTallH);
-        drain();
-
-        const auto& lines = gcode_console_model::lines();
-        REQUIRE(LongStoreAPI::kStored > static_cast<int>(GCodeConsoleWidget::MAX_LINES));
-        REQUIRE(lines.size() == GCodeConsoleWidget::MAX_LINES);
-        CHECK(lines.back().message == "// history 79");
-        CHECK(lines.front().message ==
-              "// history " + std::to_string(LongStoreAPI::kStored -
-                                             static_cast<int>(GCodeConsoleWidget::MAX_LINES)));
-    }
-    set_moonraker_api(&api_);
 }

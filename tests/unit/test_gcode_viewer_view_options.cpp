@@ -112,8 +112,7 @@ void check_2d(lv_obj_t* viewer, bool expect_lane_colors) {
 
 } // namespace
 
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "a 2D renderer created after the options were set starts with them",
+TEST_CASE_METHOD(LVGLTestFixture, "every renderer created after the options were set has them",
                  "[gcode_viewer][gcode][view_options]") {
     lv_obj_t* parent = lv_obj_create(lv_screen_active());
     lv_obj_t* viewer = make_viewer(parent);
@@ -123,14 +122,39 @@ TEST_CASE_METHOD(LVGLTestFixture,
     helix::ui::gcode_viewer_set_render_mode(viewer, GcodeViewerRenderMode::Layer2D);
     check_2d(viewer, /*expect_lane_colors=*/true);
 
-    SECTION("a cleared and reloaded viewer keeps the selection sets") {
-        helix::ui::gcode_viewer_clear(viewer);
-        test_access::gcode_viewer_install_loaded_file(viewer, make_two_object_file());
-        helix::ui::gcode_viewer_set_render_mode(viewer, GcodeViewerRenderMode::Layer2D);
-        // Tool colors are per load and go with clear(); the sets belong to the
-        // print, which outlives a reload of the same viewer.
-        check_2d(viewer, /*expect_lane_colors=*/false);
-    }
+#ifdef ENABLE_GLES_3D
+    helix::ui::gcode_viewer_set_render_mode(viewer, GcodeViewerRenderMode::Render3D);
+    test_access::gcode_viewer_wait_for_build(viewer);
+    helix::ui::UpdateQueue::instance().drain();
+
+    GCodeGLESRenderer* r3d = test_access::gcode_viewer_3d_renderer(viewer);
+    REQUIRE(r3d != nullptr);
+    REQUIRE(r3d->has_geometry());
+    const SelectionState& sel3d = GCodeGLESRendererTestAccess::selection(*r3d);
+    CHECK(sel3d.highlighted() == kHighlight);
+    CHECK(sel3d.excluded() == kExcluded);
+    const auto palette = test_access::gcode_viewer_3d_palette(viewer);
+    auto has = [&palette](uint32_t rgb) {
+        for (uint32_t c : palette) {
+            if ((c & 0xFFFFFFu) == rgb) {
+                return true;
+            }
+        }
+        return false;
+    };
+    CHECK(has(kLaneT0));
+    CHECK(has(kLaneT1));
+
+    helix::ui::gcode_viewer_set_render_mode(viewer, GcodeViewerRenderMode::Layer2D);
+    check_2d(viewer, true);
+#endif
+
+    // Tool colors are per load and go with clear(); the sets belong to the print, which outlives
+    // a reload of the same viewer.
+    helix::ui::gcode_viewer_clear(viewer);
+    test_access::gcode_viewer_install_loaded_file(viewer, make_two_object_file());
+    helix::ui::gcode_viewer_set_render_mode(viewer, GcodeViewerRenderMode::Layer2D);
+    check_2d(viewer, /*expect_lane_colors=*/false);
 
     lv_obj_delete(parent);
 }
@@ -170,44 +194,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "the render-path callback reports a drawn path
 }
 
 #ifdef ENABLE_GLES_3D
-
-TEST_CASE_METHOD(LVGLTestFixture, "switching 2D, 3D, 2D leaves every renderer with the options",
-                 "[gcode_viewer][gcode][view_options]") {
-    lv_obj_t* parent = lv_obj_create(lv_screen_active());
-    lv_obj_t* viewer = make_viewer(parent);
-    set_options(viewer);
-
-    test_access::gcode_viewer_install_loaded_file(viewer, make_two_object_file());
-    helix::ui::gcode_viewer_set_render_mode(viewer, GcodeViewerRenderMode::Layer2D);
-    check_2d(viewer, true);
-
-    helix::ui::gcode_viewer_set_render_mode(viewer, GcodeViewerRenderMode::Render3D);
-    test_access::gcode_viewer_wait_for_build(viewer);
-    helix::ui::UpdateQueue::instance().drain();
-
-    GCodeGLESRenderer* r3d = test_access::gcode_viewer_3d_renderer(viewer);
-    REQUIRE(r3d != nullptr);
-    REQUIRE(r3d->has_geometry());
-    const SelectionState& sel3d = GCodeGLESRendererTestAccess::selection(*r3d);
-    CHECK(sel3d.highlighted() == kHighlight);
-    CHECK(sel3d.excluded() == kExcluded);
-    const auto palette = test_access::gcode_viewer_3d_palette(viewer);
-    auto has = [&palette](uint32_t rgb) {
-        for (uint32_t c : palette) {
-            if ((c & 0xFFFFFFu) == rgb) {
-                return true;
-            }
-        }
-        return false;
-    };
-    CHECK(has(kLaneT0));
-    CHECK(has(kLaneT1));
-
-    helix::ui::gcode_viewer_set_render_mode(viewer, GcodeViewerRenderMode::Layer2D);
-    check_2d(viewer, true);
-
-    lv_obj_delete(parent);
-}
 
 namespace {
 

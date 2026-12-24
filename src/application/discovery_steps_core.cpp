@@ -30,11 +30,13 @@
 #include "printer_state.h"
 #include "spool_tag_service.h"
 #include "standalone_dryer.h"
+#include "standard_macros.h"
 #include "system/crash_handler.h"
 #include "system/telemetry_manager.h"
 #include "temp_graph_controller.h"
 #include "thermal_rate_model.h"
 #include "timelapse_state.h"
+#include "wizard_config_paths.h"
 #include "z_offset_persistence.h"
 
 #include <spdlog/spdlog.h>
@@ -204,6 +206,13 @@ void auto_detect_printer_step(DiscoveryContext& ctx) {
     PrinterDetector::auto_detect_and_save(ctx.hw, Config::get_instance());
 }
 
+// The objects-only stage resolved the macro slots without the config or the command
+// list, which say whether the printer cleans its nozzle with a command of its own.
+// After auto_detect_printer: the shipped sequences are keyed on the type.
+void standard_macros_step(DiscoveryContext& ctx) {
+    StandardMacros::instance().init(ctx.hw, get_saved_printer_type());
+}
+
 // Auto-heal + persist heater roles (batched single save, symmetry with fan roles above).
 // Ensures the validator sees resolved heater names so it does not emit a toast every boot
 // for a stale saved role that has a confident replacement.
@@ -308,6 +317,7 @@ constexpr DiscoveryStep kCoreSteps[] = {
     {"status_dispatch", false, status_dispatch_step, "post_status_dispatch"},
     {"software_versions", false, software_versions_step, nullptr},
     {"auto_detect_printer", true, auto_detect_printer_step, nullptr},
+    {"standard_macros", false, standard_macros_step, nullptr},
     {"heal_heater_roles", true, heal_heater_roles_step, nullptr},
     {"safety_limits", false, safety_limits_step, nullptr},
     {"helix_plugin_check", false, helix_plugin_check_step, nullptr},

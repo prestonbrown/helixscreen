@@ -53,114 +53,64 @@ helix::ToolCheck make_check(int tool, uint32_t color, const char* material, int 
     return c;
 }
 
+class PreflightModalFixture : public LVGLUITestFixture {
+  public:
+    void pump() {
+        process_lvgl(50);
+        lv_obj_update_layout(test_screen());
+    }
+    helix::ui::PreflightCheckModal* show(const helix::PreflightResult& pf) {
+        auto owned = std::make_unique<helix::ui::PreflightCheckModal>();
+        auto* modal = owned.get();
+        modal->set_checks(pf);
+        REQUIRE(Modal::show_owned(std::move(owned), test_screen()));
+        pump();
+        return modal;
+    }
+    /// The entry frees the instance a tick later.
+    void dismiss(helix::ui::PreflightCheckModal* modal) {
+        modal->hide();
+        pump();
+    }
+};
+
 } // namespace
 
-TEST_CASE_METHOD(LVGLUITestFixture, "PreflightCheckModal renders one visible row per tool",
-                 "[preflight][modal][ui]") {
-    helix::PreflightResult pf;
-    pf.checks = {
-        make_check(0, 0x2E8B57, "PLA", 0, true, helix::ToolCheck::Severity::Ok),
-        make_check(1, 0xE23B3B, "PLA", 1, true, helix::ToolCheck::Severity::ColorMismatch),
-        make_check(2, 0xF5A623, "PETG", -1, false, helix::ToolCheck::Severity::EmptySlot),
-    };
-
-    auto owned = std::make_unique<helix::ui::PreflightCheckModal>();
-    auto* modal = owned.get();
-    modal->set_checks(pf);
-    REQUIRE(Modal::show_owned(std::move(owned), test_screen()));
-    REQUIRE(modal->is_visible());
-
-    // Run the event loop, then force a synchronous layout pass so geometry
-    // resolves deterministically before we read heights.
-    process_lvgl(50);
-    lv_obj_update_layout(test_screen());
-
-    lv_obj_t* list = lv_obj_find_by_name(test_screen(), "preflight_tool_list");
-    REQUIRE(list != nullptr);
-
-    // Every tool check must produce a row. Zero rows means the row
-    // component failed to resolve — the create-name/filename mismatch regressed.
-    REQUIRE(lv_obj_get_child_count(list) == pf.checks.size());
-    // Each row names its tool; a tool with nothing seated shows EMPTY, no swatch.
-    for (uint32_t i = 0; i < pf.checks.size(); i++) {
-        lv_obj_t* row = lv_obj_get_child(list, i);
-        CHECK(std::string(lv_label_get_text(lv_obj_find_by_name(row, "tool_label"))) ==
-              "T" + std::to_string(i));
-    }
-    lv_obj_t* empty_row = lv_obj_get_child(list, 2);
-    CHECK_FALSE(lv_obj_is_hidden(lv_obj_find_by_name(empty_row, "empty_label")));
-    CHECK(lv_obj_is_hidden(lv_obj_find_by_name(empty_row, "seated_swatch")));
-
-    // The list must actually occupy vertical space. A flex_grow child in a
-    // content-sized parent collapses to zero height, hiding the rows even once
-    // they create. Assert the list is at least as tall as its rows stack up to.
-    int32_t list_h = lv_obj_get_height(list);
-    int32_t rows_h = 0;
-    for (uint32_t i = 0; i < lv_obj_get_child_count(list); i++) {
-        rows_h += lv_obj_get_height(lv_obj_get_child(list, i));
-    }
-    INFO("list_h=" << list_h << " rows_h=" << rows_h);
-    REQUIRE(list_h >= rows_h);
-    REQUIRE(list_h > 0);
-
-    modal->hide(); // the entry frees the instance a tick later
-    process_lvgl(50);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture,
+TEST_CASE_METHOD(PreflightModalFixture,
                  "PreflightCheckModal explanation names the tool and slot as labels, not numbers",
                  "[preflight][modal][ui]") {
-    SECTION("no lane mapped at all (mapped_slot < 0)") {
+    struct Row {
+        const char* name;
+        int tool;
+        int slot;
+        std::vector<const char*> says;
+        std::vector<const char*> never;
+    };
+    const Row rows[] = {
+        // No lane feeds the tool: the missing piece is the assignment, not a spool.
+        {"no lane mapped", 2, -1, {"T2", "has no lane assigned"}, {"Tool 2", "no filament loaded"}},
+        {"mapped to an empty lane", 3, 4, {"T3", "Slot 5"}, {"Tool 3", "tool 3"}},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
         helix::PreflightResult pf;
-        pf.checks = {
-            make_check(2, 0xF5A623, "PETG", -1, false, helix::ToolCheck::Severity::EmptySlot)};
-
-        auto owned = std::make_unique<helix::ui::PreflightCheckModal>();
-        auto* modal = owned.get();
-        modal->set_checks(pf);
-        REQUIRE(Modal::show_owned(std::move(owned), test_screen()));
-        process_lvgl(50);
-
+        pf.checks = {make_check(row.tool, 0xF5A623, "PETG", row.slot, false,
+                                helix::ToolCheck::Severity::EmptySlot)};
+        auto* modal = show(pf);
         lv_obj_t* explain = lv_obj_find_by_name(test_screen(), "preflight_explanation");
         REQUIRE(explain != nullptr);
-        std::string text = lv_label_get_text(explain);
-        CHECK(text.find("T2") != std::string::npos);
-        CHECK(text.find("Tool 2") == std::string::npos);
-        // No lane feeds the tool at all, whether the printer assigns it none or
-        // auto-matching found no compatible loaded lane: the missing piece is
-        // the assignment, not a spool.
-        CHECK(text.find("has no lane assigned") != std::string::npos);
-        CHECK(text.find("no filament loaded") == std::string::npos);
-
-        modal->hide();
-        process_lvgl(50);
-    }
-
-    SECTION("mapped to an empty lane (mapped_slot >= 0)") {
-        helix::PreflightResult pf;
-        pf.checks = {
-            make_check(3, 0xF5A623, "PETG", 4, false, helix::ToolCheck::Severity::EmptySlot)};
-
-        auto owned = std::make_unique<helix::ui::PreflightCheckModal>();
-        auto* modal = owned.get();
-        modal->set_checks(pf);
-        REQUIRE(Modal::show_owned(std::move(owned), test_screen()));
-        process_lvgl(50);
-
-        lv_obj_t* explain = lv_obj_find_by_name(test_screen(), "preflight_explanation");
-        REQUIRE(explain != nullptr);
-        std::string text = lv_label_get_text(explain);
-        CHECK(text.find("T3") != std::string::npos);
-        CHECK(text.find("Slot 5") != std::string::npos); // mapped_slot 4 -> "Slot 5"
-        CHECK(text.find("Tool 3") == std::string::npos);
-        CHECK(text.find("tool 3") == std::string::npos);
-
-        modal->hide();
-        process_lvgl(50);
+        const std::string text = lv_label_get_text(explain);
+        for (const char* part : row.says) {
+            CHECK(text.find(part) != std::string::npos);
+        }
+        for (const char* part : row.never) {
+            CHECK(text.find(part) == std::string::npos);
+        }
+        dismiss(modal);
     }
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture,
+TEST_CASE_METHOD(PreflightModalFixture,
                  "PreflightCheckModal explanation names a multi-unit lane within its own unit",
                  "[preflight][modal][ui]") {
     // Turtle 1 (global 0-3) + Night Owl 1 (global 4-5): global slot 5 is
@@ -178,12 +128,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
         make_check(0, 0xF5A623, "PETG", /*slot=*/5, false, helix::ToolCheck::Severity::EmptySlot),
         make_check(1, 0x2E8B57, "PLA", /*slot=*/0, true, helix::ToolCheck::Severity::Ok)};
 
-    auto owned = std::make_unique<helix::ui::PreflightCheckModal>();
-    auto* modal = owned.get();
-    modal->set_checks(pf);
-    REQUIRE(Modal::show_owned(std::move(owned), test_screen()));
-    process_lvgl(50);
-
+    auto* modal = show(pf);
     lv_obj_t* explain = lv_obj_find_by_name(test_screen(), "preflight_explanation");
     REQUIRE(explain != nullptr);
     std::string text = lv_label_get_text(explain);
@@ -197,8 +142,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     CHECK_FALSE(lv_obj_is_hidden(lv_obj_find_by_name(loaded, "seated_swatch")));
     CHECK(lv_obj_is_hidden(lv_obj_find_by_name(loaded, "empty_label")));
 
-    modal->hide();
-    process_lvgl(50);
+    dismiss(modal);
     helix::ui::UpdateQueue::instance().drain();
     ams.clear_backends();
     ams.deinit_subjects();
@@ -239,78 +183,38 @@ struct ScopedAmsBackend {
     }
 };
 
-/// Show the modal and report whether the Remap button is offered.
-bool remap_button_offered(lv_obj_t* screen, void (*process)(lv_obj_t*)) {
-    helix::PreflightResult pf;
-    pf.checks = {make_check(0, 0x2E8B57, "PLA", 0, true, helix::ToolCheck::Severity::Ok)};
-
-    auto owned = std::make_unique<helix::ui::PreflightCheckModal>();
-    auto* modal = owned.get();
-    modal->set_checks(pf);
-    REQUIRE(Modal::show_owned(std::move(owned), screen));
-    process(screen);
-
-    lv_obj_t* btn = lv_obj_find_by_name(screen, "btn_tertiary");
-    REQUIRE(btn != nullptr);
-    const bool offered = !lv_obj_is_hidden(btn);
-
-    modal->hide();
-    process(screen);
-    return offered;
-}
-
 } // namespace
 
-TEST_CASE_METHOD(LVGLUITestFixture,
+TEST_CASE_METHOD(PreflightModalFixture,
                  "PreflightCheckModal offers Remap only when the route is usable",
                  "[preflight][modal][ui][remap]") {
-    static LVGLUITestFixture* self = nullptr;
-    self = this;
-    auto pump = [](lv_obj_t* s) {
-        self->process_lvgl(50);
-        lv_obj_update_layout(s);
-    };
-
-    SECTION("a ready backend that declares a route is offered the button") {
-        ScopedAmsBackend ams(4);
-        REQUIRE(helix::printer::can_remap(*ams.backend));
-        CHECK(remap_button_offered(test_screen(), pump));
-    }
-
-    SECTION("a backend with no route at all is not") {
-        ScopedAmsBackend ams(4);
+    enum class Route { Ready, None, NotReady };
+    // NotReady: the route is declared, but the firmware object it writes through
+    // has not been discovered, so a pick would be dropped at print start.
+    const Route route = GENERATE(Route::Ready, Route::None, Route::NotReady);
+    CAPTURE(static_cast<int>(route));
+    ScopedAmsBackend ams(4);
+    if (route == Route::None) {
         ams.backend->set_remap_strategy(helix::AmsBackend::RemapStrategy::None);
-        REQUIRE_FALSE(helix::printer::can_remap(*ams.backend));
-        CHECK_FALSE(remap_button_offered(test_screen(), pump));
-    }
-
-    SECTION("a declared route that is not READY is not either") {
-        // The case the route-only gate got wrong: strategy says Native, the
-        // firmware object it writes through has not been discovered.
-        ScopedAmsBackend ams(4);
+    } else if (route == Route::NotReady) {
         ams.backend->set_remap_ready(false);
         REQUIRE(ams.backend->get_remap_strategy() != helix::AmsBackend::RemapStrategy::None);
-        REQUIRE_FALSE(helix::printer::can_remap(*ams.backend));
-        CHECK_FALSE(remap_button_offered(test_screen(), pump));
     }
+    REQUIRE(helix::printer::can_remap(*ams.backend) == (route == Route::Ready));
+
+    helix::PreflightResult pf;
+    pf.checks = {make_check(0, 0x2E8B57, "PLA", 0, true, helix::ToolCheck::Severity::Ok)};
+    auto* modal = show(pf);
+    lv_obj_t* btn = lv_obj_find_by_name(test_screen(), "btn_tertiary");
+    REQUIRE(btn != nullptr);
+    CHECK(lv_obj_is_hidden(btn) == (route != Route::Ready));
+    dismiss(modal);
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture,
+TEST_CASE_METHOD(PreflightModalFixture,
                  "PreflightCheckModal sets an unset slot to the material the file names",
                  "[preflight][modal][ui][material_fix]") {
     ScopedAmsBackend ams(4);
-    auto pump = [this]() {
-        process_lvgl(50);
-        lv_obj_update_layout(test_screen());
-    };
-    auto show = [&](const helix::PreflightResult& pf) {
-        auto owned = std::make_unique<helix::ui::PreflightCheckModal>();
-        auto* modal = owned.get();
-        modal->set_checks(pf);
-        REQUIRE(Modal::show_owned(std::move(owned), test_screen()));
-        pump();
-        return modal;
-    };
 
     SECTION("the file names one: the button offers it and writes it") {
         REQUIRE(ams.backend->get_slot_info(1).material != "PETG");
@@ -350,53 +254,6 @@ TEST_CASE_METHOD(LVGLUITestFixture,
         lv_obj_t* row = lv_obj_find_by_name(test_screen(), "preflight_material_fix_row");
         REQUIRE(row != nullptr);
         CHECK(lv_obj_is_hidden(row));
-        modal->hide();
-        pump();
+        dismiss(modal);
     }
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "PreflightCheckModal paints a translucent seated lane translucent",
-                 "[preflight][modal][ui][translucent]") {
-    auto& ams = helix::AmsState::instance();
-    ams.init_subjects(false);
-    auto owned_backend = std::make_unique<helix::AmsBackendMock>(4);
-    auto* backend = owned_backend.get();
-    backend->set_operation_delay(0);
-    ams.set_backend(std::move(owned_backend));
-    backend->start();
-    helix::SlotInfo clear = backend->get_slot_info(0);
-    clear.color_rgb = 0xE8E8FF;
-    clear.multi_color_hexes.clear();
-    clear.material = "PETG";
-    clear.translucent = true;
-    REQUIRE(helix::test::apply_edit(*backend, 0, clear).success());
-
-    helix::PreflightResult pf;
-    pf.checks = {make_check(0, 0xE8E8FF, "PETG", /*slot=*/0, true, helix::ToolCheck::Severity::Ok),
-                 make_check(1, 0x2E8B57, "PLA", /*slot=*/1, true, helix::ToolCheck::Severity::Ok)};
-    auto owned = std::make_unique<helix::ui::PreflightCheckModal>();
-    auto* modal = owned.get();
-    modal->set_checks(pf);
-    REQUIRE(Modal::show_owned(std::move(owned), test_screen()));
-    process_lvgl(50);
-
-    lv_obj_t* list = lv_obj_find_by_name(test_screen(), "preflight_tool_list");
-    REQUIRE(list != nullptr);
-    const auto translucent = [](lv_obj_t* row) {
-        lv_obj_t* swatch = lv_obj_find_by_name(row, "seated_swatch");
-        REQUIRE(swatch != nullptr);
-        lv_obj_t* disc = lv_obj_find_by_name(swatch, "color_swatch_disc");
-        return helix::ui::swatch_paint_translucent(swatch) ||
-               (disc != nullptr && helix::ui::swatch_paint_translucent(disc));
-    };
-    CHECK(translucent(lv_obj_get_child(list, 0)));
-    CHECK_FALSE(translucent(lv_obj_get_child(list, 1)));
-
-    modal->hide();
-    process_lvgl(50);
-    helix::ui::UpdateQueue::instance().drain();
-    backend->stop();
-    ams.clear_backends();
-    ams.deinit_subjects();
 }

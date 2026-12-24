@@ -1,10 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_panel_widget_config_deferred_save.cpp
- * @brief PanelWidgetConfig::save_soon() holds a save until edits settle, and
- *        every path that would lose the held edits writes them first.
- */
+// PanelWidgetConfig::save_soon() holds a save until edits settle, and every path that would
+// lose the held edits writes them first.
 
 #include "../test_fixtures.h"
 #include "../test_helpers/config_test_access.h"
@@ -77,7 +74,7 @@ struct DeferredSaveScene {
 
 } // namespace
 
-TEST_CASE_METHOD(LVGLTestFixture, "PanelWidgetConfig: save_soon writes once edits settle",
+TEST_CASE_METHOD(LVGLTestFixture, "PanelWidgetConfig: a held save waits, unless told to write",
                  "[panel_widget][deferred_save]") {
     DeferredSaveScene scene("test_deferred_save_settle");
     scene.edit_and_save_soon();
@@ -93,48 +90,20 @@ TEST_CASE_METHOD(LVGLTestFixture, "PanelWidgetConfig: save_soon writes once edit
     process_lvgl(PanelWidgetConfig::kSaveSettleMs);
     CHECK_FALSE(scene.config.save_pending());
     CHECK(stored_col(scene.path) == 2);
-}
 
-TEST_CASE_METHOD(LVGLTestFixture, "PanelWidgetConfig: flush_pending_save writes now",
-                 "[panel_widget][deferred_save]") {
-    DeferredSaveScene scene("test_deferred_save_flush");
-    scene.edit_and_save_soon();
-    scene.config.flush_pending_save();
-    CHECK_FALSE(scene.config.save_pending());
-    CHECK(stored_col(scene.path) == 2);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "PanelWidgetConfig: a printer switch writes a held save to the old printer",
-                 "[panel_widget][deferred_save]") {
-    auto* cfg = Config::get_instance();
-    const std::string original = cfg->get_active_printer_id();
-    const nlohmann::json printers_before = cfg->get<nlohmann::json>("/printers", nlohmann::json());
-    const std::string panel_id = "test_deferred_save_switch";
-    const std::string old_path = cfg->df() + "panel_widgets/" + panel_id;
-    seed_layout(panel_id);
-    auto& mgr = PanelWidgetManager::instance();
-    mgr.get_widget_config(panel_id).mark_dirty();
-    PanelWidgetConfig& config = mgr.get_widget_config(panel_id);
-    REQUIRE(config.place_entry("temperature", 0, 2, 0, 2, 2) >= 0);
-    config.save_soon();
-
-    // PrinterSession::switch_printer() moves df() first, then invalidates every
-    // cached config through the cache registry.
-    cfg->add_printer("deferred-save-other", nlohmann::json::object());
-    REQUIRE(cfg->set_active_printer("deferred-save-other"));
-    const std::string new_path = cfg->df() + "panel_widgets/" + panel_id;
-    REQUIRE(new_path != old_path);
-    mgr.clear_all_panel_configs();
-
-    CHECK_FALSE(config.save_pending());
-    CHECK(stored_col(old_path) == 2);
-    CHECK(stored_col(new_path) == -1); // the new printer's layout is untouched
-
-    ConfigTestAccess::data(*cfg)["printers"] = printers_before;
-    ConfigTestAccess::active_printer_id(*cfg) = original;
-    mgr.get_widget_config(panel_id).mark_dirty();
-    mgr.clear_panel_config(panel_id);
+    // flush_pending_save() and an immediate save() each write at once and drop the hold.
+    for (const bool flush : {true, false}) {
+        CAPTURE(flush);
+        const int col = flush ? 0 : 2;
+        REQUIRE(scene.config.place_entry("temperature", 0, col, 0, 2, 2) >= 0);
+        scene.config.save_soon();
+        if (flush)
+            scene.config.flush_pending_save();
+        else
+            scene.config.save();
+        CHECK_FALSE(scene.config.save_pending());
+        CHECK(stored_col(scene.path) == col);
+    }
 }
 
 TEST_CASE_METHOD(XMLTestFixture,
@@ -159,15 +128,6 @@ TEST_CASE_METHOD(XMLTestFixture,
           GridEditScene::kColspan + GridLayout::TRACKS_PER_CELL);
     process_lvgl(50);
     lv_obj_delete(scene.container);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "PanelWidgetConfig: an immediate save replaces a held one",
-                 "[panel_widget][deferred_save]") {
-    DeferredSaveScene scene("test_deferred_save_replace");
-    scene.edit_and_save_soon();
-    scene.config.save();
-    CHECK_FALSE(scene.config.save_pending());
-    CHECK(stored_col(scene.path) == 2);
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "PanelWidgetConfig: a destroyed config never fires its save",

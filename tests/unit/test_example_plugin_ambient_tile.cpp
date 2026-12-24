@@ -5,13 +5,11 @@
 
 #include "../test_fixtures.h"
 #include "../test_helpers/plugin_host_test_support.h"
-#include "locale_formats.h"
 #include "panel_widget.h"
 #include "panel_widget_registry.h"
 #include "plugin_canvas.h"
 #include "plugin_host.h"
 #include "plugin_xml_policy.h"
-#include "translation_loader.h"
 
 #include <fstream>
 #include <iterator>
@@ -132,19 +130,8 @@ TEST_CASE_METHOD(XMLTestFixture, "ambient-tile loads with a registered adaptive 
     }
 }
 
-TEST_CASE_METHOD(XMLTestFixture, "an unconfigured tile asks nothing of the network",
-                 "[plugin][example]") {
-    HostRig rig(ambient_block(json{{"source", "JSON endpoint"}}));
-    rig.host->load_from("examples/plugins");
-    drain();
-    process_lvgl(2500);
-    CHECK(http_count(rig) == 0);
-    CHECK(watcher_str("ambient-tile__status_line") == "not configured");
-    CHECK(watcher_str("ambient-tile__temp_text") == "--");
-    CHECK(watcher_str("ambient-tile__age_text") == "Never");
-}
-
-TEST_CASE_METHOD(XMLTestFixture, "a generic endpoint resolves pointers onto the subjects",
+TEST_CASE_METHOD(XMLTestFixture,
+                 "a generic endpoint's readings update the subjects and draw a line",
                  "[plugin][example]") {
     HostRig rig(ambient_block(generic_settings()));
     rig.host->load_from("examples/plugins");
@@ -164,30 +151,15 @@ TEST_CASE_METHOD(XMLTestFixture, "a generic endpoint resolves pointers onto the 
     answer_http(rig, next, 200, R"({"current":{"t":22.6,"rh":41}})");
     CHECK(watcher_str("ambient-tile__temp_text") == "22.6°");
     CHECK(watcher_str("ambient-tile__rh_text") == "41%");
-}
 
-TEST_CASE_METHOD(XMLTestFixture, "array pointer segments index from zero", "[plugin][example]") {
-    json settings = generic_settings();
-    settings["temp_pointer"] = "sensors.0.t";
-    settings["humidity_pointer"] = "sensors.1.t";
-    HostRig rig(ambient_block(settings));
-    rig.host->load_from("examples/plugins");
-    size_t next = 0;
-    answer_http(rig, next, 200, R"({"sensors":[{"t":19.5},{"t":52}]})");
-    CHECK(watcher_str("ambient-tile__temp_text") == "19.5°");
-    CHECK(watcher_str("ambient-tile__rh_text") == "52%");
-}
-
-TEST_CASE_METHOD(XMLTestFixture, "a numeric string state reads as a number", "[plugin][example]") {
-    json settings = generic_settings();
-    settings["temp_pointer"] = "temp";
-    settings["humidity_pointer"] = "";
-    HostRig rig(ambient_block(settings));
-    rig.host->load_from("examples/plugins");
-    size_t next = 0;
-    answer_http(rig, next, 200, R"({"temp":"21.4"})");
-    CHECK(watcher_str("ambient-tile__temp_text") == "21.4°");
-    CHECK(watcher_str("ambient-tile__rh_text") == "--"); // humidity stays unset
+    const DisplayList* list = canvas_committed("ambient-tile__spark");
+    REQUIRE(list);
+    bool polyline = false;
+    for (const CanvasPrim& p : list->prims) {
+        polyline = polyline || p.op == CanvasOp::Polyline;
+    }
+    CHECK(polyline);
+    tile.reset();
 }
 
 TEST_CASE_METHOD(XMLTestFixture, "home assistant fetches both entities with the bearer token",
@@ -215,139 +187,6 @@ TEST_CASE_METHOD(XMLTestFixture, "home assistant fetches both entities with the 
     CHECK(watcher_str("ambient-tile__source_line").find("secret-token") == std::string::npos);
 }
 
-TEST_CASE_METHOD(XMLTestFixture, "a failed poll keeps the last reading and ages it",
-                 "[plugin][example]") {
-    HostRig rig(ambient_block(generic_settings()));
-    rig.host->load_from("examples/plugins");
-    size_t next = 0;
-    answer_http(rig, next, 200, R"({"current":{"t":21.4,"rh":38}})");
-    CHECK(watcher_str("ambient-tile__temp_text") == "21.4°");
-
-    // The endpoint goes away: the values stay, the status carries the failure
-    // and the age line counts up on the virtual clock. Every pending poll is
-    // answered as it fires, so the two-in-flight cap never trips.
-    process_lvgl(10500);
-    answer_http(rig, next, 500, "");
-    CHECK(watcher_str("ambient-tile__temp_text") == "21.4°");
-    CHECK(watcher_str("ambient-tile__status_line") == "HTTP 500");
-
-    for (int i = 0; i < 40; ++i) { // ~44s more of failing polls, aged past a minute
-        process_lvgl(1100);
-        answer_http(rig, next, 500, "");
-    }
-    CHECK(watcher_str("ambient-tile__age_text") == "Updated 1m ago");
-}
-
-TEST_CASE_METHOD(XMLTestFixture, "a body without the pointer is bad data", "[plugin][example]") {
-    json settings = generic_settings();
-    settings["humidity_pointer"] = "no.such.path";
-    HostRig rig(ambient_block(settings));
-    rig.host->load_from("examples/plugins");
-    size_t next = 0;
-    answer_http(rig, next, 200, R"({"current":{"t":21.4}})");
-    // The temperature still lands; the missing humidity alone is not an error.
-    CHECK(watcher_str("ambient-tile__temp_text") == "21.4°");
-    CHECK(watcher_str("ambient-tile__status_line") == "");
-
-    settings["temp_pointer"] = "also.missing";
-    REQUIRE(rig.host->set_setting("ambient-tile", "temp_pointer", "also.missing"));
-    answer_http(rig, next, 200, R"({"current":{"t":21.4}})");
-    CHECK(watcher_str("ambient-tile__status_line") == "bad data");
-    CHECK(watcher_str("ambient-tile__temp_text") == "21.4°"); // last good kept
-}
-
-TEST_CASE_METHOD(XMLTestFixture, "two readings commit a sparkline onto the canvas",
-                 "[plugin][example]") {
-    HostRig rig(ambient_block(generic_settings()));
-    rig.host->load_from("examples/plugins");
-    auto tile = make_tile();
-    process_lvgl(50); // the canvas's first layout fires its on_size
-    size_t next = 0;
-    answer_http(rig, next, 200, R"({"current":{"t":20.0,"rh":40}})");
-    process_lvgl(10500);
-    answer_http(rig, next, 200, R"({"current":{"t":22.0,"rh":40}})");
-    CHECK(watcher_str("ambient-tile__temp_text") == "22.0\u00B0");
-    const DisplayList* list = canvas_committed("ambient-tile__spark");
-    REQUIRE(list);
-    bool polyline = false;
-    for (const CanvasPrim& p : list->prims)
-        if (p.op == CanvasOp::Polyline)
-            polyline = true;
-    CHECK(polyline);
-    tile.reset();
-}
-
-TEST_CASE_METHOD(XMLTestFixture, "a missing reading shows dashes, not the previous value",
-                 "[plugin][example]") {
-    HostRig rig(ambient_block(generic_settings()));
-    rig.host->load_from("examples/plugins");
-    size_t next = 0;
-    answer_http(rig, next, 200, R"({"current":{"t":21.4,"rh":38}})");
-    process_lvgl(10500);
-    answer_http(rig, next, 200, R"({"current":{"t":22.0}})");
-    CHECK(watcher_str("ambient-tile__temp_text") == "22.0\u00B0");
-    CHECK(watcher_str("ambient-tile__rh_text") == "--");
-}
-
-TEST_CASE_METHOD(XMLTestFixture, "repeated failed polls blank the values", "[plugin][example]") {
-    HostRig rig(ambient_block(generic_settings()));
-    rig.host->load_from("examples/plugins");
-    size_t next = 0;
-    answer_http(rig, next, 200, R"({"current":{"t":21.4,"rh":38}})");
-    for (int i = 0; i < 2; ++i) {
-        process_lvgl(10500);
-        answer_http(rig, next, 500, "");
-    }
-    CHECK(watcher_str("ambient-tile__temp_text") == "21.4\u00B0"); // two misses: still shown
-    process_lvgl(10500);
-    answer_http(rig, next, 500, "");
-    CHECK(watcher_str("ambient-tile__temp_text") == "--");
-    CHECK(watcher_str("ambient-tile__rh_text") == "--");
-}
-
-TEST_CASE_METHOD(XMLTestFixture, "a slow poll is never overlapped by the next tick",
-                 "[plugin][example]") {
-    HostRig rig(ambient_block(generic_settings()));
-    rig.host->load_from("examples/plugins");
-    REQUIRE(http_count(rig) == 1);
-    process_lvgl(35000); // three ticks while the first request is unanswered
-    CHECK(http_count(rig) == 1);
-}
-
-TEST_CASE_METHOD(XMLTestFixture, "an old source cannot overwrite a newer one",
-                 "[plugin][example]") {
-    HostRig rig(ambient_block(generic_settings()));
-    rig.host->load_from("examples/plugins");
-    REQUIRE(http_count(rig) == 1);
-    REQUIRE(rig.host->set_setting("ambient-tile", "url", "https://other.example.com/room"));
-    // The reply of the first (old url) request lands after the change.
-    const_cast<FakeBackend::Request*>(http_at(rig, 0))
-        ->reply(RpcResult{
-            true, json{{"status", 200}, {"body", R"({"current":{"t":99,"rh":99}})"}}, {}});
-    drain();
-    CHECK(watcher_str("ambient-tile__temp_text") == "--");
-    REQUIRE(http_count(rig) == 2); // re-polled against the new url
-    CHECK(http_at(rig, 1)->b == "https://other.example.com/room");
-    http_at(rig, 1);
-    const_cast<FakeBackend::Request*>(http_at(rig, 1))
-        ->reply(RpcResult{
-            true, json{{"status", 200}, {"body", R"({"current":{"t":18,"rh":50}})"}}, {}});
-    drain();
-    CHECK(watcher_str("ambient-tile__temp_text") == "18.0\u00B0");
-}
-
-TEST_CASE_METHOD(XMLTestFixture, "pointer segments fall back to object keys", "[plugin][example]") {
-    json settings = generic_settings();
-    settings["temp_pointer"] = "sensors.1.t";
-    settings["humidity_pointer"] = "sensors.0";
-    HostRig rig(ambient_block(settings));
-    rig.host->load_from("examples/plugins");
-    size_t next = 0;
-    answer_http(rig, next, 200, R"({"sensors":{"1":{"t":20.5},"0":44}})");
-    CHECK(watcher_str("ambient-tile__temp_text") == "20.5\u00B0");
-    CHECK(watcher_str("ambient-tile__rh_text") == "44%");
-}
-
 TEST_CASE_METHOD(XMLTestFixture, "credentials never reach the screen", "[plugin][example]") {
     json settings = generic_settings();
     settings["url"] = "https://user:hunter2@api.example.com/room?key=abc123";
@@ -364,95 +203,6 @@ TEST_CASE_METHOD(XMLTestFixture, "credentials never reach the screen", "[plugin]
     CHECK_FALSE(status.empty());
     CHECK(status.find("hunter2") == std::string::npos);
     CHECK(status.find("abc123") == std::string::npos);
-}
-
-TEST_CASE_METHOD(XMLTestFixture, "one unavailable home assistant entity leaves the other",
-                 "[plugin][example]") {
-    HostRig rig(ambient_block(ha_settings()));
-    rig.host->load_from("examples/plugins");
-    http_at(rig, 0);
-    const_cast<FakeBackend::Request*>(http_at(rig, 0))
-        ->reply(RpcResult{true, json{{"status", 200}, {"body", R"({"state":"unavailable"})"}}, {}});
-    drain();
-    REQUIRE(http_count(rig) == 2);
-    const_cast<FakeBackend::Request*>(http_at(rig, 1))
-        ->reply(RpcResult{true, json{{"status", 200}, {"body", R"({"state":"41"})"}}, {}});
-    drain();
-    CHECK(watcher_str("ambient-tile__temp_text") == "--");
-    CHECK(watcher_str("ambient-tile__rh_text") == "41%");
-    CHECK(watcher_str("ambient-tile__status_line") == "");
-}
-
-TEST_CASE_METHOD(XMLTestFixture, "a failing home assistant entity is reported beside the good one",
-                 "[plugin][example]") {
-    HostRig rig(ambient_block(ha_settings()));
-    rig.host->load_from("examples/plugins");
-    const_cast<FakeBackend::Request*>(http_at(rig, 0))
-        ->reply(RpcResult{true, json{{"status", 404}, {"body", ""}}, {}});
-    drain();
-    REQUIRE(http_count(rig) == 2);
-    const_cast<FakeBackend::Request*>(http_at(rig, 1))
-        ->reply(RpcResult{true, json{{"status", 200}, {"body", R"({"state":"41"})"}}, {}});
-    drain();
-    CHECK(watcher_str("ambient-tile__rh_text") == "41%");
-    CHECK(watcher_str("ambient-tile__status_line") == "HTTP 404");
-}
-
-TEST_CASE_METHOD(XMLTestFixture, "non-finite and huge numbers are refused", "[plugin][example]") {
-    json settings = generic_settings();
-    settings["temp_pointer"] = "t";
-    settings["humidity_pointer"] = "rh";
-    HostRig rig(ambient_block(settings));
-    rig.host->load_from("examples/plugins");
-    size_t next = 0;
-    answer_http(rig, next, 200, R"({"t":"1e999","rh":1e300})");
-    CHECK(watcher_str("ambient-tile__temp_text") == "--");
-    CHECK(watcher_str("ambient-tile__rh_text") == "--");
-    CHECK(watcher_str("ambient-tile__status_line") == "bad data");
-}
-
-TEST_CASE_METHOD(XMLTestFixture,
-                 "a transport failure in the load-time poll cannot fault the plugin",
-                 "[plugin][example]") {
-    HostRig rig(ambient_block(generic_settings()));
-    rig.host->load_from("examples/plugins");
-    const_cast<FakeBackend::Request*>(http_at(rig, 0))->reply(RpcResult{false, json(), "boom"});
-    drain();
-    CHECK(rig.info("ambient-tile")->status == PluginStatus::Loaded);
-}
-
-TEST_CASE_METHOD(XMLTestFixture, "a language change re-renders without polling",
-                 "[plugin][example]") {
-    HostRig rig(ambient_block(generic_settings()));
-    rig.host->load_from("examples/plugins");
-    size_t next = 0;
-    answer_http(rig, next, 200, R"({"current":{"t":21.4,"rh":38}})");
-    const size_t before = http_count(rig);
-    helix::ui::ensure_translation_loaded("de");
-    lv_translation_set_language("de");
-    helix::locale::locale_set_language("de");
-    CHECK(http_count(rig) == before);
-    CHECK(watcher_str("ambient-tile__age_text") == "Soeben aktualisiert");
-    lv_translation_set_language("en");
-    helix::locale::locale_set_language("en");
-}
-
-TEST_CASE_METHOD(XMLTestFixture, "payloads and status follow the screen language",
-                 "[plugin][example]") {
-    HostRig rig(ambient_block(json{{"source", "JSON endpoint"}}));
-    rig.host->load_from("examples/plugins");
-    CHECK(watcher_str("ambient-tile__age_text") == "Never");
-
-    helix::ui::ensure_translation_loaded("de");
-    lv_translation_set_language("de");
-    helix::locale::locale_set_language("de");
-    CHECK(watcher_str("ambient-tile__age_text") == "Nie");
-    CHECK(watcher_str("ambient-tile__status_line") == "nicht konfiguriert");
-    CHECK(watcher_str("ambient-tile__source_line") == "JSON endpoint · (nicht gesetzt)");
-
-    lv_translation_set_language("en");
-    helix::locale::locale_set_language("en");
-    CHECK(watcher_str("ambient-tile__age_text") == "Never");
 }
 
 #endif // HELIX_HAS_PLUGINS

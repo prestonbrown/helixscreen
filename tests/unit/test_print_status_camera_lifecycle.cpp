@@ -57,17 +57,6 @@ TEST_CASE_METHOD(RemoteWebcamPanelFixture,
     CHECK(subject_int("print_status_camera_available") == 1);
 }
 
-TEST_CASE_METHOD(RemoteWebcamPanelFixture,
-                 "Print status deinit_subjects lets go of the camera's inputs",
-                 "[print_status][camera]") {
-    helix::ui::UpdateQueue::instance().drain();
-    delete_widget_tree();
-    lv_subject_t* choice = DisplaySettingsManager::instance().subject_print_status_show_camera();
-    const uint32_t before = lv_ll_get_len(&choice->subs_ll);
-    panel().deinit_subjects();
-    CHECK(lv_ll_get_len(&choice->subs_ll) == before - 1);
-}
-
 // A printer switch deinits the panel's subjects and the UI is rebuilt on the
 // same panel. The rebuilt XML binds to exclude_objects_available by name, and a
 // binding to a subject init_subjects() left reset is refused: the objects

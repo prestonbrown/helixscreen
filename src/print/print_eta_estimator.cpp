@@ -18,7 +18,6 @@ void PrintEtaEstimator::reset() {
     prior_excluded_share_ = 0.0;
     anchor_progress_pct_ = 0.0;
     anchor_duration_s_ = 0;
-    anchor_file_fraction_ = -1.0;
     seen_progress_ = false;
 }
 
@@ -35,11 +34,9 @@ void PrintEtaEstimator::note_excluded_share(const PrintEtaInputs& in, double pct
         // is taken to cover the whole observed rate rather than rescale it.
         anchor_progress_pct_ = 0.0;
         anchor_duration_s_ = 0;
-        anchor_file_fraction_ = -1.0;
     } else {
         anchor_progress_pct_ = pct;
         anchor_duration_s_ = in.print_duration_s;
-        anchor_file_fraction_ = in.file_fraction;
     }
     // The work left just changed size. Smoothing toward the new answer would
     // leave the old one on screen for minutes after the user excluded a part,
@@ -53,25 +50,21 @@ double PrintEtaEstimator::progress_fraction(const PrintEtaInputs& in) {
 }
 
 double PrintEtaEstimator::seconds_left_at_rate(const PrintEtaInputs& in, double pct_now,
-                                               int mark_duration_s, double mark_pct,
-                                               double mark_file_fraction) {
-    // Taking the preparation out needs progress on one scale at both ends, and
-    // only the byte position is: display_status reads bytes while M73 has
-    // lapsed and the slicer's time percent once it is fresh. Klipper never
-    // winds print_duration back within one job, so a clock below the end of
-    // preparation is a sample from another job and gets no offset.
-    const double printed_pct = (mark_file_fraction - in.prep_file_fraction) * 100.0;
-    if (in.prep_clock_s > 0 && mark_duration_s >= in.prep_clock_s && in.prep_file_fraction >= 0.0 &&
-        mark_file_fraction >= 0.0 && in.file_fraction >= 0.0 && printed_pct >= kMinPrintedSpanPct) {
-        const double file_pct_now = std::min(in.file_fraction, 1.0) * 100.0;
-        return (mark_duration_s - in.prep_clock_s) / printed_pct * (100.0 - file_pct_now);
+                                               int mark_duration_s, double mark_pct) {
+    // Klipper never winds print_duration back within one job, so a clock below
+    // the end of preparation is a sample from another job and gets no offset.
+    // The tolerance keeps whole M73 percents one point apart from missing the
+    // minimum span by a binary fraction.
+    const double printed_pct = mark_pct - in.prep_fraction * 100.0;
+    if (in.prep_clock_s > 0 && mark_duration_s >= in.prep_clock_s && in.prep_fraction >= 0.0 &&
+        printed_pct >= kMinPrintedSpanPct - 1e-6) {
+        return (mark_duration_s - in.prep_clock_s) / printed_pct * (100.0 - pct_now);
     }
     return mark_duration_s / mark_pct * (100.0 - pct_now);
 }
 
 double PrintEtaEstimator::rate_remaining(const PrintEtaInputs& in, double pct) const {
-    const double whole_rate_remaining =
-        seconds_left_at_rate(in, pct, in.print_duration_s, pct, in.file_fraction);
+    const double whole_rate_remaining = seconds_left_at_rate(in, pct, in.print_duration_s, pct);
 
     // Nothing excluded, or excluded before any progress was made: every second
     // observed was spent on the work that is still left, so the rate stands.
@@ -83,9 +76,8 @@ double PrintEtaEstimator::rate_remaining(const PrintEtaInputs& in, double pct) c
     // Excluding two of four equal parts halves the work per percent of file.
     const double prior_kept = 1.0 - prior_excluded_share_;
     const double kept_ratio = prior_kept > 0.0 ? (1.0 - excluded_share_) / prior_kept : 0.0;
-    const double before = seconds_left_at_rate(in, pct, anchor_duration_s_, anchor_progress_pct_,
-                                               anchor_file_fraction_) *
-                          kept_ratio;
+    const double before =
+        seconds_left_at_rate(in, pct, anchor_duration_s_, anchor_progress_pct_) * kept_ratio;
 
     const double since_pct = pct - anchor_progress_pct_;
     const int since_s = in.print_duration_s - anchor_duration_s_;
@@ -126,8 +118,13 @@ int PrintEtaEstimator::remaining_seconds(const PrintEtaInputs& in) {
         return kNoEstimate;
     }
 
+    // The clock before the first M73 percent holds the preparation, so until
+    // the percent has moved past it there is no rate to read.
+    const bool first_m73 =
+        in.prep_on_slicer_scale && pct - in.prep_fraction * 100.0 < kMinPrintedSpanPct - 1e-6;
+
     double raw_remaining = 0.0;
-    if (pct < 5.0 && in.slicer_estimate_s > 0) {
+    if ((pct < 5.0 || first_m73) && in.slicer_estimate_s > 0) {
         // Too early to extrapolate: a handful of seconds against a whole job
         // turns any rate estimate into noise, so the slicer's number stands alone.
         raw_remaining = slicer_job_s * (1.0 - fraction);

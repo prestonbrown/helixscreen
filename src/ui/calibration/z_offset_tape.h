@@ -65,6 +65,10 @@ inline constexpr int kNozzleHeight = 114;
 /// a box too short for both still shows a nozzle.
 [[nodiscard]] int nozzle_pct_below(int pct, int tip_y, int clear_row);
 
+/// The nozzle's scale, at most @p pct, at which its block's right edge stays left of column
+/// @p limit_x with its center on column @p cx; never under a fifth of @p pct.
+[[nodiscard]] int nozzle_pct_left_of(int pct, int cx, int limit_x);
+
 /// The ruler's rows: its top and bottom ticks and the nozzle tip between them.
 struct RulerRows {
     int top = 0;

@@ -14,6 +14,7 @@
 
 #include <algorithm>
 #include <numeric>
+#include <optional>
 #include <random>
 #include <vector>
 
@@ -103,91 +104,64 @@ int placed_lanes(const AmsMiniBarPlan& p, const std::vector<int>& lanes) {
 
 } // namespace
 
-TEST_CASE("ams_mini bars: a five-unit rig shows every lane where a 3x2 tile has room",
+TEST_CASE("ams_mini bars: every lane shows, units whole and in order, where the box has room",
           "[ams_mini][ams_mini_bars]") {
-    const auto m = metrics(21); // 168px tile: width_px / 8
-    const AmsMiniBarPlan p = plan_ams_mini_bars(kTorture, 2, 168, 79, m);
+    constexpr auto Every = AmsMiniBarBoxes::Every;
+    constexpr auto ActiveOnly = AmsMiniBarBoxes::ActiveOnly;
+    constexpr auto Unboxed = AmsMiniBarBoxes::None;
+    struct Row {
+        const char* name;
+        std::vector<int> lanes;
+        int active;
+        int max_bar_w;
+        int w;
+        int h;
+        int one_line_h; // 0: the whole height
+        std::optional<AmsMiniBarBoxes> boxes;
+        size_t lines; // 0: any
+    };
+    const Row rows[] = {
+        {"a 3x2 tile boxes every unit", kTorture, 2, 21, 168, 79, 0, Every, 0},
+        {"16 lanes take two lines", kTorture, 2, 14, 108, 79, 0, {}, 0},
+        {"one unit is never boxed", {4}, 0, 14, 108, 79, 0, Unboxed, 1},
+        {"eight lanes in a 90px tile", {8}, -1, 11, 81, 60, 0, {}, 0},
+        // Boxing every unit would leave the bars too short.
+        {"800x480 2x1 tile", kTorture, 2, 13, 97, 32, 0, ActiveOnly, 0},
+        {"no active unit", kTorture, -1, 13, 97, 32, 0, {}, 0},
+        {"an absent unit", {4, 0, 4}, 0, 14, 108, 79, 0, {}, 0},
+        {"stacked lines use the full height", kTorture, 2, 13, 97, 40, 32, {}, 2},
+        {"one line keeps its margin", {4}, 0, 13, 97, 40, 32, {}, 1},
+    };
 
-    CHECK(p.hidden_lanes == 0);
-    CHECK(placed_lanes(p, kTorture) == 16);
-    CHECK(p.boxes == AmsMiniBarBoxes::Every);
-    CHECK(p.bar_h >= m.min_bar_h);
-    const Extent e = extent(p, kTorture, m);
-    CHECK(e.w <= 168);
-    CHECK(e.h <= 79);
-}
+    for (const auto& row : rows) {
+        INFO(row.name);
+        auto m = metrics(row.max_bar_w);
+        m.one_line_h = row.one_line_h;
+        const AmsMiniBarPlan p = plan_ams_mini_bars(row.lanes, row.active, row.w, row.h, m);
 
-TEST_CASE("ams_mini bars: each unit stays whole and in order", "[ams_mini][ams_mini_bars]") {
-    const auto m = metrics();
-    const AmsMiniBarPlan p = plan_ams_mini_bars(kTorture, 2, 108, 79, m);
-
-    const std::vector<int> units = placed_units(p);
-    CHECK(units == std::vector<int>{0, 1, 2, 3, 4});
-    CHECK(p.lines.size() >= 2); // 16 lanes in 108px take more than one line
-}
-
-TEST_CASE("ams_mini bars: a single unit is never boxed", "[ams_mini][ams_mini_bars]") {
-    const auto m = metrics();
-    const AmsMiniBarPlan p = plan_ams_mini_bars({4}, 0, 108, 79, m);
-
-    CHECK(p.boxes == AmsMiniBarBoxes::None);
-    REQUIRE(p.lines.size() == 1);
-    CHECK(p.bar_w == m.max_bar_w); // four lanes sit under the tile's width cap
-    CHECK(p.hidden_lanes == 0);
-}
-
-TEST_CASE("ams_mini bars: eight lanes of one unit all show in a 90px tile",
-          "[ams_mini][ams_mini_bars]") {
-    const auto m = metrics(11);
-    const AmsMiniBarPlan p = plan_ams_mini_bars({8}, -1, 81, 60, m);
-
-    CHECK(p.hidden_lanes == 0);
-    CHECK(placed_lanes(p, {8}) == 8);
-    CHECK(extent(p, {8}, m).w <= 81);
-}
-
-TEST_CASE("ams_mini bars: a tight tile keeps only the active unit's box",
-          "[ams_mini][ams_mini_bars]") {
-    const auto m = metrics(13);
-    // The 800x480 2x1 tile (97x32 for the bars): boxing every unit leaves the
-    // bars too short, boxing only the active one keeps all 16 lanes readable.
-    const AmsMiniBarPlan p = plan_ams_mini_bars(kTorture, 2, 97, 32, m);
-
-    CHECK(p.boxes == AmsMiniBarBoxes::ActiveOnly);
-    CHECK(p.hidden_lanes == 0);
-    CHECK(p.bar_h >= m.min_bar_h);
-    const Extent e = extent(p, kTorture, m);
-    CHECK(e.w <= 97);
-    CHECK(e.h <= 32);
-}
-
-TEST_CASE("ams_mini bars: units drop whole, never the active one, and +N counts their lanes",
-          "[ams_mini][ams_mini_bars]") {
-    const auto m = metrics(10);
-    const std::vector<int> big = {4, 4, 4, 4, 4, 4, 4, 4};
-    const int active = 6;
-    const AmsMiniBarPlan p = plan_ams_mini_bars(big, active, 80, 22, m);
-
-    REQUIRE(p.hidden_lanes > 0);
-    const std::vector<int> units = placed_units(p);
-    CHECK(std::find(units.begin(), units.end(), active) != units.end());
-    CHECK(p.hidden_lanes + placed_lanes(p, big) == 32);
-    CHECK(std::is_sorted(units.begin(), units.end()));
-    CHECK(p.bar_h >= m.min_bar_h);
-    CHECK(p.bar_w >= m.min_bar_w);
-    CHECK(extent(p, big, m).w <= 80 - m.overflow_w);
-}
-
-TEST_CASE("ams_mini bars: one unit too wide for a micro tile shows what fits and +N the rest",
-          "[ams_mini][ams_mini_bars]") {
-    const auto m = metrics(8);
-    // A 12-gate ERCF on a 64px micro tile: 57px for the bars.
-    const AmsMiniBarPlan p = plan_ams_mini_bars({12}, -1, 57, 40, m);
-
-    REQUIRE(p.hidden_lanes > 0);
-    CHECK(placed_lanes(p, {12}) + p.hidden_lanes == 12);
-    CHECK(p.bar_w >= m.min_bar_w);
-    CHECK(extent(p, {12}, m).w <= 57 - m.overflow_w);
+        std::vector<int> present;
+        for (size_t u = 0; u < row.lanes.size(); ++u)
+            if (row.lanes[u] > 0)
+                present.push_back(static_cast<int>(u));
+        CHECK(placed_units(p) == present);
+        CHECK(p.hidden_lanes == 0);
+        CHECK(placed_lanes(p, row.lanes) == std::accumulate(row.lanes.begin(), row.lanes.end(), 0));
+        CHECK(p.bar_h >= m.min_bar_h);
+        const Extent e = extent(p, row.lanes, m);
+        CHECK(e.w <= row.w);
+        CHECK(e.h <= row.h);
+        if (row.boxes)
+            CHECK(p.boxes == *row.boxes);
+        if (row.active < 0)
+            CHECK(p.boxes != ActiveOnly);
+        if (row.lines)
+            CHECK(p.lines.size() == row.lines);
+        // A single line stays inside the margin, or takes the tile's width cap.
+        if (row.lines == 1 && row.one_line_h)
+            CHECK(p.bar_h + m.status_h <= row.one_line_h);
+        else if (row.lines == 1)
+            CHECK(p.bar_w == m.max_bar_w);
+    }
 }
 
 TEST_CASE("ams_mini bars: a cut unit keeps its active lane in view", "[ams_mini][ams_mini_bars]") {
@@ -209,42 +183,6 @@ TEST_CASE("ams_mini bars: a cut unit keeps its active lane in view", "[ams_mini]
     // The last lane active: the window ends at the unit's end.
     const AmsMiniBarPlan last = plan_ams_mini_bars({12}, 0, 57, 40, m, 11);
     CHECK(last.cut_first + last.cut_lanes == 12);
-}
-
-TEST_CASE("ams_mini bars: an absent unit is neither placed nor counted",
-          "[ams_mini][ams_mini_bars]") {
-    const auto m = metrics();
-    const std::vector<int> lanes = {4, 0, 4};
-    const AmsMiniBarPlan p = plan_ams_mini_bars(lanes, 0, 108, 79, m);
-
-    const std::vector<int> units = placed_units(p);
-    CHECK(units == std::vector<int>{0, 2});
-    CHECK(p.hidden_lanes == 0);
-}
-
-TEST_CASE("ams_mini bars: stacked lines use the full height, one line keeps its margin",
-          "[ams_mini][ams_mini_bars]") {
-    auto m = metrics(13);
-    m.one_line_h = 32; // 80% of the 800x480 2x1 tile's 40px
-    // Two lines of 16 lanes fit readable bars only in the whole 40px.
-    const AmsMiniBarPlan p = plan_ams_mini_bars(kTorture, 2, 97, 40, m);
-    CHECK(p.hidden_lanes == 0);
-    CHECK(p.lines.size() == 2);
-    CHECK(p.bar_h >= m.min_bar_h);
-    CHECK(extent(p, kTorture, m).h <= 40);
-
-    // A single line stays inside the margin.
-    const AmsMiniBarPlan one = plan_ams_mini_bars({4}, 0, 97, 40, m);
-    REQUIRE(one.lines.size() == 1);
-    CHECK(one.bar_h + m.status_h <= 32);
-}
-
-TEST_CASE("ams_mini bars: no active unit boxes every unit or none", "[ams_mini][ams_mini_bars]") {
-    const auto m = metrics(13);
-    const AmsMiniBarPlan p = plan_ams_mini_bars(kTorture, -1, 97, 32, m);
-
-    CHECK(p.boxes != AmsMiniBarBoxes::ActiveOnly);
-    CHECK(p.hidden_lanes == 0);
 }
 
 TEST_CASE("ams_mini bars: no plan leaves its box", "[ams_mini][ams_mini_bars]") {

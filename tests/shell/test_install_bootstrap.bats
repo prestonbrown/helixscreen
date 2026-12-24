@@ -33,86 +33,38 @@ echo \"\$url\" >> \"$URL_LOG\"
 cp \"$body\" \"\$out\""
 }
 
-@test "downloads the release installer and runs it with the caller's arguments" {
+@test "one run: the release installer is downloaded, gets the arguments and the exit status, and is removed" {
+    printf '#!/bin/sh\necho "installer ran with: $*"\nexit 7\n' > "$FAKE_INSTALLER"
     mock_curl_serving "$FAKE_INSTALLER"
     run sh "$BOOTSTRAP" --update --yes
-    [ "$status" -eq 0 ]
-    [ "$output" = "installer ran with: --update --yes" ]
-    run cat "$URL_LOG"
-    [ "$output" = "https://releases.helixscreen.org/install.sh" ]
-}
-
-@test "the downloaded installer is removed after it runs" {
-    mock_curl_serving "$FAKE_INSTALLER"
-    run sh "$BOOTSTRAP"
-    [ "$status" -eq 0 ]
-    run find "$TMPDIR" -name 'helixscreen-install.*'
-    [ -z "$output" ]
-}
-
-@test "the installer's exit status is the bootstrap's" {
-    printf '#!/bin/sh\nexit 7\n' > "$FAKE_INSTALLER"
-    mock_curl_serving "$FAKE_INSTALLER"
-    run sh "$BOOTSTRAP"
     [ "$status" -eq 7 ]
+    [ "$output" = "installer ran with: --update --yes" ]
+    [ "$(cat "$URL_LOG")" = "https://releases.helixscreen.org/install.sh" ]
+    [ -z "$(find "$TMPDIR" -name 'helixscreen-install.*')" ]
 }
 
-@test "an empty download is refused instead of run" {
+@test "a failed or empty download runs nothing" {
     : > "$BATS_TEST_TMPDIR/empty.sh"
     mock_curl_serving "$BATS_TEST_TMPDIR/empty.sh"
     run sh "$BOOTSTRAP"
     [ "$status" -ne 0 ]
-    [[ "$output" == *"empty installer"* ]]
-}
+    contains "empty installer" "$output"
 
-@test "a failed download stops before running anything" {
     mock_command_script "curl" "exit 22"
     run sh "$BOOTSTRAP"
     [ "$status" -ne 0 ]
-    [[ "$output" != *"installer ran"* ]]
+    lacks "installer ran" "$output"
 }
 
-@test "falls back to wget when curl is absent" {
+# GNU wget answers --version and takes --tries; BusyBox wget fails on both.
+@test "without curl, wget downloads, asked for one try only where it can be" {
     # sandbox-gap-reviewed: the replaced PATH holds only a mock wget and links
     # to sh, cp, rm and cat, so nothing here can reach the host.
-    local bin="$BATS_TEST_TMPDIR/wget-only"
-    mkdir -p "$bin"
-    cat > "$bin/wget" <<EOF
-#!/bin/sh
-out=''; url=''
-while [ \$# -gt 0 ]; do
-    case "\$1" in
-        -O) out="\$2"; shift 2 ;;
-        -*) shift ;;
-        *) url="\$1"; shift ;;
-    esac
-done
-echo "\$url" >> "$URL_LOG"
-cp "$FAKE_INSTALLER" "\$out"
-EOF
-    chmod +x "$bin/wget"
-    for tool in sh cp rm cat; do ln -s "$(command -v "$tool")" "$bin/$tool"; done
-    run env PATH="$bin" sh "$BOOTSTRAP" --local x.zip
-    [ "$status" -eq 0 ]
-    [ "$output" = "installer ran with: --local x.zip" ]
-}
-
-@test "HELIX_INSTALLER_URL names a different installer source" {
-    mock_curl_serving "$FAKE_INSTALLER"
-    HELIX_INSTALLER_URL="https://example.invalid/i.sh" run sh "$BOOTSTRAP"
-    [ "$status" -eq 0 ]
-    run cat "$URL_LOG"
-    [ "$output" = "https://example.invalid/i.sh" ]
-}
-
-# A wget on PATH that records its arguments and, for --version, answers as
-# GNU wget ("gnu") or fails as BusyBox wget does.
-_bootstrap_wget_args() {
-    # sandbox-gap-reviewed: the replaced PATH holds only a mock wget and links
-    # to sh, cp, rm and cat, so nothing here can reach the host.
-    local flavor="$1" bin="$BATS_TEST_TMPDIR/wget-$1"
-    mkdir -p "$bin"
-    cat > "$bin/wget" <<EOF
+    local flavor tries bin tool
+    while read -r flavor tries; do
+        bin="$BATS_TEST_TMPDIR/wget-$flavor"
+        mkdir -p "$bin"
+        cat > "$bin/wget" <<EOF
 #!/bin/sh
 if [ "\$1" = "--version" ]; then
     [ "$flavor" = gnu ] && { echo "GNU Wget 1.21.4 built on linux-gnu."; exit 0; }
@@ -128,20 +80,16 @@ while [ \$# -gt 0 ]; do
 done
 cp "$FAKE_INSTALLER" "\$out"
 EOF
-    chmod +x "$bin/wget"
-    for tool in sh cp rm cat; do ln -s "$(command -v "$tool")" "$bin/$tool"; done
-    run env PATH="$bin" sh "$BOOTSTRAP"
-    [ "$status" -eq 0 ] || return 1
-    cat "$bin/args"
-}
-
-@test "bootstrap asks GNU wget for one try" {
-    run _bootstrap_wget_args gnu
-    contains "--tries=1" "$output"
-}
-
-@test "bootstrap gives BusyBox wget no --tries" {
-    run _bootstrap_wget_args busybox
-    contains "-O" "$output"
-    lacks "--tries" "$output"
+        chmod +x "$bin/wget"
+        for tool in sh cp rm cat; do ln -s "$(command -v "$tool")" "$bin/$tool"; done
+        run env PATH="$bin" sh "$BOOTSTRAP" --local x.zip
+        [ "$status" -eq 0 ] && [ "$output" = "installer ran with: --local x.zip" ] || fail "$flavor: $output"
+        case "$tries" in
+            one) contains "--tries=1" "$(cat "$bin/args")" || fail "$flavor" ;;
+            none) lacks "--tries" "$(cat "$bin/args")" || fail "$flavor" ;;
+        esac
+    done <<'EOF'
+gnu one
+busybox none
+EOF
 }

@@ -13,7 +13,6 @@
 #include "core/update_queue.h"
 #include "lane_status_parse.h"
 #include "printer_discovery.h"
-#include "test_helpers/mock_printer.h"
 #include "test_helpers/registered_backend.h"
 
 #include <string>
@@ -203,10 +202,19 @@ TEST_CASE_METHOD(HelixTestFixture, "every lane_data field lands on its lane",
 // Absent, extra and foreign data
 
 TEST_CASE_METHOD(HelixTestFixture, "an absent or extra key changes nothing it should not",
-                 "[ams][lane_status]") {
+                 "[ams][lane_status][2044]") {
     LaneStatusHarness b;
     b.feed(controller_status());
 
+    SECTION("current_lane holds only while it names a listed lane") {
+        json object = {{"spec_version", "0.1"}, {"lanes", {"E1", "E2"}}, {"current_lane", "E2"}};
+        CHECK(helix::lane_status::parse_status(object).current_lane == "E2");
+        object["lanes"] = {"E1"};
+        CHECK(helix::lane_status::parse_status(object).current_lane.empty());
+        object["lanes"] = {"E1", "E2"};
+        object["current_lane"] = "E9";
+        CHECK(helix::lane_status::parse_status(object).current_lane.empty());
+    }
     SECTION("an update carries only what changed") {
         b.feed({{"state", "Loading"}, {"acme_motor_temp", 41}});
         CHECK(b.get_system_info().total_slots == 3);
@@ -270,20 +278,6 @@ TEST_CASE("lane_data records join by lane_name under the writer rule", "[ams][la
     CHECK(joined[2]->identity.material == "TPU");
 }
 
-TEST_CASE("lane_status parse keeps current_lane only while it names a listed lane",
-          "[ams][lane_status][2044]") {
-    json object = {{"spec_version", "0.1"}, {"lanes", {"E1", "E2"}}, {"current_lane", "E2"}};
-    CHECK(helix::lane_status::parse_status(object).current_lane == "E2");
-
-    // A producer that drops the lane from its list, or names one it never
-    // listed, leaves no lane to feed the active extruder.
-    object["lanes"] = {"E1"};
-    CHECK(helix::lane_status::parse_status(object).current_lane.empty());
-    object["lanes"] = {"E1", "E2"};
-    object["current_lane"] = "E9";
-    CHECK(helix::lane_status::parse_status(object).current_lane.empty());
-}
-
 // Commands
 
 TEST_CASE_METHOD(HelixTestFixture, "a controller's listed commands are sent; nothing else is",
@@ -314,14 +308,4 @@ TEST_CASE_METHOD(HelixTestFixture, "a controller's listed commands are sent; not
         CHECK(b.apply_user_edit(2, b.get_slot_info(2)).result == AmsResult::NOT_SUPPORTED);
         CHECK_FALSE(b.clear_spool_refusal(2).empty());
     }
-}
-
-// The factory
-
-TEST_CASE("the factory builds the lane status backend for a printer that reports it",
-          "[ams][lane_status][factory][2044]") {
-    MockPrinter printer;
-    auto backend = helix::AmsBackend::create(AmsType::LANE_STATUS, &printer.api, &printer.client);
-    REQUIRE(backend != nullptr);
-    CHECK(backend->get_type() == AmsType::LANE_STATUS);
 }

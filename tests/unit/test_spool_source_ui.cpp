@@ -6,7 +6,6 @@
 
 #include "ui_panel_spoolman.h"
 #include "ui_spool_canvas.h"
-#include "ui_spoolman_context_menu.h"
 #include "ui_spoolman_edit_modal.h"
 #include "ui_spoolman_list_view.h"
 
@@ -92,153 +91,66 @@ std::string text_of(lv_obj_t* label) {
 
 } // namespace
 
-TEST_CASE_METHOD(LVGLUITestFixture, "Spool menu: items the source cannot do are left out",
-                 "[spool_source][context_menu]") {
-    helix::ui::SpoolmanContextMenu menu;
-    SpoolInfo spool = spool_of(3, 900);
-    spool.price = 24.5;
-    REQUIRE(
-        menu.show_for_spool(test_screen(), spool, test_screen(), true, "EUR", SpoolSourceCaps{}));
-    for (const char* gone : {"btn_set_active", "btn_next_load", "btn_print_label", "btn_duplicate",
-                             "spool_price_label"}) {
-        CAPTURE(gone);
-        lv_obj_t* w = widget(gone);
-        REQUIRE(w != nullptr);
-        CHECK(lv_obj_is_hidden(w));
-    }
-    for (const char* kept : {"btn_edit", "btn_archive", "btn_delete"}) {
-        CAPTURE(kept);
-        lv_obj_t* w = widget(kept);
-        REQUIRE(w != nullptr);
-        CHECK_FALSE(lv_obj_is_hidden(w));
-    }
-    menu.hide();
-    process_lvgl(20);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "Spool menu: a source that does everything shows everything",
-                 "[spool_source][context_menu]") {
-    helix::ui::SpoolmanContextMenu menu;
-    SpoolInfo spool = spool_of(3, 900);
-    spool.price = 24.5;
-    REQUIRE(menu.show_for_spool(test_screen(), spool, test_screen(), true, "EUR"));
-    for (const char* shown : {"btn_set_active", "btn_print_label", "btn_duplicate", "btn_edit",
-                              "btn_archive", "btn_delete", "spool_price_label"}) {
-        CAPTURE(shown);
-        lv_obj_t* w = widget(shown);
-        REQUIRE(w != nullptr);
-        CHECK_FALSE(lv_obj_is_hidden(w));
-    }
-    menu.hide();
-    process_lvgl(20);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "Spool edit: a source with no prices has no price field",
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "Spool edit: the price field and Print Label follow what the source can do",
                  "[spool_source][edit_modal]") {
-    auto source = std::make_shared<FakeSource>(SpoolSourceCaps{});
+    const bool full = GENERATE(false, true);
+    CAPTURE(full);
+    // A configured label printer shows the button only where the source can print.
+    lv_subject_set_int(helix::label_printer_configured_subject(), 1);
+    auto source =
+        std::make_shared<FakeSource>(full ? helix::full_spool_source_caps() : SpoolSourceCaps{});
     helix::ui::SpoolEditModal modal;
     REQUIRE(modal.show_for_source(test_screen(), spool_of(3, 900), source));
     settle(*this);
-    lv_obj_t* column = lv_obj_find_by_name(modal.dialog(), "field_price_column");
-    REQUIRE(column != nullptr);
-    CHECK(lv_obj_is_hidden(column));
+    for (const char* name : {"field_price_column", "row_print_label"}) {
+        CAPTURE(name);
+        lv_obj_t* w = lv_obj_find_by_name(modal.dialog(), name);
+        REQUIRE(w != nullptr);
+        CHECK(lv_obj_is_hidden(w) == !full);
+    }
     modal.hide();
     settle(*this);
-
-    auto spoolman = std::make_shared<FakeSource>(helix::full_spool_source_caps());
-    REQUIRE(modal.show_for_source(test_screen(), spool_of(3, 900), spoolman));
-    settle(*this);
-    column = lv_obj_find_by_name(modal.dialog(), "field_price_column");
-    REQUIRE(column != nullptr);
-    CHECK_FALSE(lv_obj_is_hidden(column));
-    modal.hide();
-    settle(*this);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "Spool edit: Print Label shows only for a source that prints labels",
-                 "[spool_source][edit_modal]") {
-    // A configured label printer shows the button only where the spool source can print.
-    lv_subject_set_int(helix::label_printer_configured_subject(), 1);
-    REQUIRE(lv_subject_get_int(helix::label_printer_configured_subject()) == 1);
-
-    const auto label_row_hidden = [&](const SpoolSourceCaps& caps) {
-        auto source = std::make_shared<FakeSource>(caps);
-        helix::ui::SpoolEditModal modal;
-        REQUIRE(modal.show_for_source(test_screen(), spool_of(3, 900), source));
-        settle(*this);
-        lv_obj_t* row = lv_obj_find_by_name(modal.dialog(), "row_print_label");
-        REQUIRE(row != nullptr);
-        const bool hidden = lv_obj_is_hidden(row);
-        modal.hide();
-        settle(*this);
-        return hidden;
-    };
-    CHECK(label_row_hidden(SpoolSourceCaps{}));
-    CHECK_FALSE(label_row_hidden(helix::full_spool_source_caps()));
     lv_subject_set_int(helix::label_printer_configured_subject(), 0);
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture,
                  "Spool edit: an unknown weight is an empty field, and saving leaves it unknown",
                  "[spool_source][edit_modal]") {
-    auto source = std::make_shared<FakeSource>(SpoolSourceCaps{});
-    helix::ui::SpoolEditModal modal;
-    REQUIRE(
-        modal.show_for_source(test_screen(), spool_of(5, SpoolInfo::kRemainingUnknown), source));
-    settle(*this);
-
-    lv_obj_t* remaining = lv_obj_find_by_name(modal.dialog(), "field_remaining");
-    REQUIRE(remaining != nullptr);
-    CHECK(std::string(lv_textarea_get_text(remaining)).empty());
-    CHECK(std::string(lv_textarea_get_placeholder_text(remaining)) != "-1");
-
-    lv_obj_t* notes = lv_obj_find_by_name(modal.dialog(), "field_comment");
-    REQUIRE(notes != nullptr);
-    lv_textarea_set_text(notes, "From a drawer");
-    lv_obj_send_event(notes, LV_EVENT_VALUE_CHANGED, nullptr);
-    lv_obj_send_event(lv_obj_find_by_name(modal.dialog(), "btn_primary"), LV_EVENT_CLICKED,
-                      nullptr);
-    settle(*this);
-
-    REQUIRE(source->edits.size() == 1);
-    CHECK_FALSE(source->edits[0].second.remaining_known());
-    CHECK(source->edits[0].second.comment == "From a drawer");
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "Spool edit: a spool with an unknown remaining weight shows full",
-                 "[spool_source][edit_modal]") {
+    // Nothing typed keeps it unknown; a typed weight is what is saved.
+    const bool typed = GENERATE(false, true);
+    CAPTURE(typed);
     auto source = std::make_shared<FakeSource>(SpoolSourceCaps{});
     helix::ui::SpoolEditModal modal;
     SpoolInfo spool = spool_of(5, SpoolInfo::kRemainingUnknown);
     spool.initial_weight_g = 1000;
     REQUIRE(modal.show_for_source(test_screen(), spool, source));
     settle(*this);
+    const auto field = [&](const char* name) {
+        lv_obj_t* w = lv_obj_find_by_name(modal.dialog(), name);
+        REQUIRE(w != nullptr);
+        return w;
+    };
 
-    lv_obj_t* canvas = lv_obj_find_by_name(modal.dialog(), "spool_preview");
-    REQUIRE(canvas != nullptr);
-    CHECK(ui_spool_canvas_get_fill_level(canvas) == Catch::Approx(1.0f));
-}
+    lv_obj_t* remaining = field("field_remaining");
+    CHECK(std::string(lv_textarea_get_text(remaining)).empty());
+    CHECK(std::string(lv_textarea_get_placeholder_text(remaining)) != "-1");
+    CHECK(ui_spool_canvas_get_fill_level(field("spool_preview")) == Catch::Approx(1.0f));
 
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "Spool edit: a weight typed for an unknown one is what is saved",
-                 "[spool_source][edit_modal]") {
-    auto source = std::make_shared<FakeSource>(SpoolSourceCaps{});
-    helix::ui::SpoolEditModal modal;
-    REQUIRE(
-        modal.show_for_source(test_screen(), spool_of(5, SpoolInfo::kRemainingUnknown), source));
-    settle(*this);
-
-    lv_obj_t* remaining = lv_obj_find_by_name(modal.dialog(), "field_remaining");
-    lv_textarea_set_text(remaining, "640");
-    lv_obj_send_event(remaining, LV_EVENT_VALUE_CHANGED, nullptr);
-    lv_obj_send_event(lv_obj_find_by_name(modal.dialog(), "btn_primary"), LV_EVENT_CLICKED,
-                      nullptr);
+    lv_obj_t* edited = field(typed ? "field_remaining" : "field_comment");
+    lv_textarea_set_text(edited, typed ? "640" : "From a drawer");
+    lv_obj_send_event(edited, LV_EVENT_VALUE_CHANGED, nullptr);
+    lv_obj_send_event(field("btn_primary"), LV_EVENT_CLICKED, nullptr);
     settle(*this);
 
     REQUIRE(source->edits.size() == 1);
-    CHECK(source->edits[0].second.remaining_weight_g == 640.0);
+    const SpoolInfo& saved = source->edits[0].second;
+    if (typed) {
+        CHECK(saved.remaining_weight_g == 640.0);
+    } else {
+        CHECK_FALSE(saved.remaining_known());
+        CHECK(saved.comment == "From a drawer");
+    }
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture,
@@ -383,13 +295,23 @@ TEST_CASE_METHOD(LVGLUITestFixture,
         return nullptr;
     };
     REQUIRE(row_of(3) != nullptr);
+    REQUIRE(row_of(4) != nullptr);
     REQUIRE(row_of(5) != nullptr);
+    // The registry adds spools by hand, so Add shows; the server settings belong to Spoolman.
+    CHECK_FALSE(lv_obj_is_hidden(lv_obj_find_by_name(panel.get_panel(), "btn_add_spool")));
+    CHECK(lv_obj_is_hidden(lv_obj_find_by_name(panel.get_panel(), "btn_spoolman_settings")));
 
     SECTION("a row's menu was opened and closed") {
         lv_obj_send_event(row_of(3), LV_EVENT_CLICKED, nullptr);
         settle(*this);
-        lv_obj_t* backdrop = widget("context_menu");
-        REQUIRE(backdrop != nullptr);
+        REQUIRE(widget("context_menu") != nullptr);
+        // The registry sets no active spool, prints no labels and copies no spools.
+        for (const char* gone : {"btn_set_active", "btn_print_label", "btn_duplicate"}) {
+            CAPTURE(gone);
+            REQUIRE(widget(gone) != nullptr);
+            CHECK(lv_obj_is_hidden(widget(gone)));
+        }
+        CHECK_FALSE(lv_obj_is_hidden(widget("btn_edit")));
     }
     SECTION("the printer reconnected") {
         printer.connect();
@@ -431,82 +353,4 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     printer.connect();
     settle(*this);
     CHECK(printer.reads == reads_when_destroyed);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "Spool panel: a registry row's menu offers only what the registry does",
-                 "[spool_source][panel][context_menu]") {
-    RegistryPrinter printer;
-    // A row's click is routed to the global panel.
-    SpoolmanPanel& panel = get_global_spoolman_panel();
-    panel.init_subjects();
-    panel.register_callbacks();
-    REQUIRE(panel.create(test_screen()) != nullptr);
-    panel.on_activate();
-    settle(*this);
-
-    lv_obj_t* list = lv_obj_find_by_name(panel.get_panel(), "spool_list");
-    REQUIRE(list != nullptr);
-    lv_obj_t* row = nullptr;
-    for (uint32_t i = 0; i < lv_obj_get_child_count(list) && row == nullptr; ++i) {
-        lv_obj_t* child = lv_obj_get_child(list, i);
-        if (!lv_obj_is_hidden(child) && lv_obj_get_user_data(child) != nullptr) {
-            row = child;
-        }
-    }
-    REQUIRE(row != nullptr);
-
-    lv_obj_send_event(row, LV_EVENT_CLICKED, nullptr);
-    settle(*this);
-    REQUIRE(widget("context_menu") != nullptr);
-    // The registry sets no active spool on a server, prints no labels and copies no spools.
-    for (const char* gone : {"btn_set_active", "btn_print_label", "btn_duplicate"}) {
-        CAPTURE(gone);
-        lv_obj_t* w = widget(gone);
-        REQUIRE(w != nullptr);
-        CHECK(lv_obj_is_hidden(w));
-    }
-    CHECK_FALSE(lv_obj_is_hidden(widget("btn_edit")));
-    panel.on_deactivating(DeactivateReason::NavigateAway);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "Spool panel: lists the registry's spools and updates in place",
-                 "[spool_source][panel]") {
-    RegistryPrinter printer;
-    SpoolmanPanel panel;
-    panel.init_subjects();
-    panel.register_callbacks();
-    REQUIRE(panel.create(test_screen()) != nullptr);
-    panel.on_activate();
-    settle(*this);
-
-    lv_obj_t* list = lv_obj_find_by_name(panel.get_panel(), "spool_list");
-    REQUIRE(list != nullptr);
-    const auto visible_rows = [&] {
-        int n = 0;
-        for (uint32_t i = 0; i < lv_obj_get_child_count(list); ++i) {
-            // A row carries its spool's id; the list's spacers carry none.
-            lv_obj_t* child = lv_obj_get_child(list, i);
-            n += !lv_obj_is_hidden(child) && lv_obj_get_user_data(child) != nullptr ? 1 : 0;
-        }
-        return n;
-    };
-    CHECK(visible_rows() == 3);
-    // The registry adds spools by hand, so Add shows; the server settings belong to Spoolman.
-    CHECK_FALSE(lv_obj_is_hidden(lv_obj_find_by_name(panel.get_panel(), "btn_add_spool")));
-    CHECK(lv_obj_is_hidden(lv_obj_find_by_name(panel.get_panel(), "btn_spoolman_settings")));
-
-    // Another client deletes a spool; the open panel follows without being asked.
-    printer.producer.call("spool_delete", {{"id", "5"}});
-    printer.push();
-    settle(*this);
-    CHECK(visible_rows() == 2);
-
-    panel.on_deactivating(DeactivateReason::NavigateAway);
-    const int reads_when_closed = printer.reads;
-    printer.producer.call("spool_delete", {{"id", "4"}});
-    printer.push();
-    settle(*this);
-    // Closed: the registry is not read for a panel nobody sees.
-    CHECK(printer.reads == reads_when_closed);
 }

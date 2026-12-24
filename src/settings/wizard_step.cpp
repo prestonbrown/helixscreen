@@ -13,6 +13,8 @@ const char* to_string(StepId id) {
         return "Language";
     case StepId::Appearance:
         return "Appearance";
+    case StepId::RegionUnits:
+        return "RegionUnits";
     case StepId::ScreenPower:
         return "ScreenPower";
     case StepId::Wifi:

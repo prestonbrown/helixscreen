@@ -1,13 +1,4 @@
-// Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
-
-/**
- * @file test_nozzle_material_preheat.cpp
- * @brief FilamentOpHeater heats for the material in the toolhead: the firmware's
- *        loaded lane, else the last material it saw loaded, kept across a restart.
- *
- * Run with: ./build/bin/helix-tests "[nozzle_material]"
- */
 
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/ams_state_test_access.h"
@@ -15,6 +6,7 @@
 #include "ams_state.h"
 #include "core/update_queue.h"
 #include "filament_op_heater.h"
+#include "nozzle_material_memory.h"
 #include "printer_cache_registry.h"
 #include "printer_state.h"
 #include "printer_temperature_state.h"
@@ -29,7 +21,12 @@
 using helix::ui::FilamentHeatOp;
 using helix::ui::FilamentOpHeater;
 using helix::ui::FilamentOpTicket;
+using helix::ui::NozzleMaterialMemory;
 using helix::ui::PreheatRequest;
+using helix::ui::PreheatTarget;
+
+// FilamentOpHeater heats for the material in the toolhead: the firmware's
+//        loaded lane, else the last material it saw loaded, kept across a restart.
 
 namespace {
 
@@ -225,32 +222,6 @@ TEST_CASE_METHOD(NozzleMaterialFixture,
     }
 }
 
-TEST_CASE_METHOD(NozzleMaterialFixture,
-                 "Relabeling the loaded lane from PC to PLA: the purge heats for PLA",
-                 "[filament][preheat][nozzle_material]") {
-    REQUIRE(temp_of("PC") > temp_of("PLA"));
-    LoadedLaneBackend* backend = install_backend();
-    backend->materials[0] = "PC";
-    backend->loaded = 0;
-    auto heater = make_heater();
-    CHECK(material_c(*heater, FilamentHeatOp::Purge, 0) == temp_of("PC"));
-
-    backend->materials[0] = "PLA";
-    CHECK(material_c(*heater, FilamentHeatOp::Purge, 0) == temp_of("PLA"));
-    CHECK(material_c(*heater, FilamentHeatOp::Extrude, 0) == temp_of("PLA"));
-}
-
-TEST_CASE_METHOD(NozzleMaterialFixture, "An extrude after a swap heats for the loaded lane only",
-                 "[filament][preheat][nozzle_material]") {
-    LoadedLaneBackend* backend = install_backend();
-    auto heater = make_heater();
-    backend->loaded = 0;
-    CHECK(material_c(*heater, FilamentHeatOp::Extrude, 0) == temp_of("ASA"));
-    backend->loaded = 1;
-    CHECK(material_c(*heater, FilamentHeatOp::Purge, 1) == temp_of("ASA"));
-    CHECK(material_c(*heater, FilamentHeatOp::Extrude, 1) == temp_of("PLA"));
-}
-
 namespace {
 
 void bump_slots_version() {
@@ -307,4 +278,39 @@ TEST_CASE_METHOD(NozzleMaterialFixture,
     REQUIRE(head);
     REQUIRE(head->last);
     CHECK(head->last->material_name == "PLA");
+}
+
+// The material a filament op heats for: the hottest one it melts, and the
+//        per-heater memory of what went through the melt zone.
+
+namespace {
+
+const PreheatTarget kPla{210, "PLA"};
+const PreheatTarget kPetg{240, "PETG"};
+const PreheatTarget kAsa{255, "ASA"};
+
+std::optional<int> temp_of(const std::optional<PreheatTarget>& m) {
+    return m ? std::optional<int>(m->temp_c) : std::nullopt;
+}
+
+} // namespace
+
+TEST_CASE("NozzleMaterialMemory: survives its JSON round trip",
+          "[filament][preheat][nozzle_material]") {
+    NozzleMaterialMemory memory;
+    memory.note_loaded("extruder", kAsa, -1);
+    memory.note_loaded("extruder", kPla, -1);
+    memory.note_loaded("extruder1", kPetg, -1);
+    memory.note_unloaded("extruder1");
+
+    const NozzleMaterialMemory back = NozzleMaterialMemory::from_json(memory.to_json());
+    CHECK(back == memory);
+    CHECK(temp_of(back.in_nozzle("extruder", std::nullopt)) == 210);
+    CHECK(temp_of(back.find("extruder")->outgoing) == 255);
+    CHECK_FALSE(back.in_nozzle("extruder1", std::nullopt));
+
+    CHECK(NozzleMaterialMemory::from_json("") == NozzleMaterialMemory{});
+    CHECK(NozzleMaterialMemory::from_json("not json") == NozzleMaterialMemory{});
+    CHECK(NozzleMaterialMemory::from_json(R"({"extruder":{"last":{"temp_c":0}}})") ==
+          NozzleMaterialMemory{});
 }

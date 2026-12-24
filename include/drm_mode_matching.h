@@ -29,6 +29,7 @@ struct DrmModeInfo {
     uint32_t vdisplay;
     uint32_t vrefresh;
     bool is_preferred;
+    uint32_t refresh_mhz = 0; ///< from the pixel clock, which vrefresh rounds; 0 when unknown
 };
 
 /** @brief Sentinel returned when no match / no modes available. */

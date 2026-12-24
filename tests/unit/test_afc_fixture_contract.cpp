@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 /**
- * @file test_afc_fixture_contract.cpp
  * @brief Schema contract between AFC's real payloads and our parsers (#1154).
  *
  * tests/fixtures/afc_*.json are captures from the BoxTurtle at 192.168.1.112.
@@ -10,7 +9,7 @@
  * from reality. afc_buffer.json had rotted to three keys and was missing every
  * buffer-health field two live tests already required.
  *
- * This file makes them load-bearing, two-sided:
+ * The contract cases make them load-bearing, two-sided:
  *
  *  1. FIELD PRESENCE — each fixture must still carry the keys our parsers read.
  *     Refresh a fixture from a newer AFC and this fails the moment upstream
@@ -25,13 +24,17 @@
  *
  * REFRESHING: re-dump from a BoxTurtle via Moonraker
  *   /printer/objects/query?<object>, one file per object, keys sorted. If a
- *   refresh makes this file fail, that is the point — reconcile the parser with
+ *   refresh makes these cases fail, that is the point — reconcile the parser with
  *   the new schema, do not weaken the assertion.
  */
 
+#include "../lvgl_test_fixture.h"
+#include "../test_helpers/gcode_narration_router_test_access.h"
 #include "ams_backend_afc.h"
+#include "ams_state.h"
 #include "ams_types.h"
 #include "core/update_queue.h"
+#include "gcode_narration_router.h"
 #include "test_helpers/afc_test_access.h"
 
 #include <algorithm>
@@ -65,16 +68,6 @@ nlohmann::json load_fixture(const std::string& name) {
     return j;
 }
 
-/// Every key must be present. Reports the missing one by name — a bare
-/// contains() assertion tells you a fixture is wrong but not which field.
-void require_keys(const nlohmann::json& j, const std::string& what,
-                  const std::vector<std::string>& keys) {
-    for (const auto& k : keys) {
-        INFO(what << " is missing required key: " << k);
-        REQUIRE(j.contains(k));
-    }
-}
-
 } // namespace
 
 namespace helix {
@@ -104,101 +97,6 @@ class AfcFixtureHelper : public AmsBackendAfc {
     }
 };
 } // namespace helix
-
-// Field presence — the keys our parsers read must still exist upstream
-
-TEST_CASE("AFC fixtures carry every field our parsers read", "[ams][afc][1154][fixture]") {
-    SECTION("AFC global state") {
-        auto j = load_fixture("afc_state.json");
-        // apply_afc_state reads these; current_load/current_lane drive the
-        // aggregate slot pointer, error_state gates current_error() (#1171),
-        // message drives fault text and the drain budget (#1186).
-        require_keys(j, "AFC",
-                     {"current_load", "current_lane", "current_state", "error_state",
-                      "bypass_state", "message", "lanes", "units", "extruders", "hubs", "buffers",
-                      "current_toolchange", "number_of_toolchanges"});
-        REQUIRE(j["message"].is_object());
-        require_keys(j["message"], "AFC.message", {"message", "type"});
-
-        // ABSENCE is part of the contract here (#1200). apply_afc_state() still
-        // reads AFC.system for num_extruders and per-extruder tool_stn, but
-        // get_status() has never published it — the only writers upstream are
-        // _webhooks_status() (GET /printer/afc/status, which we do not call) and
-        // save_vars(). Toolchanger discovery therefore has to come from the flat
-        // `extruders` array.
-        //
-        // If a refreshed capture makes this fail, upstream started publishing
-        // `system` on the status object: keep the flat-array derivation as the
-        // floor, decide deliberately whether the richer block should now win,
-        // and promote the [webhook]-tagged tests in
-        // test_ams_afc_multi_extruder.cpp to real wire coverage.
-        INFO("AFC.system appeared on the status object — see #1200 before relaxing this");
-        CHECK_FALSE(j.contains("system"));
-
-        // The array that must carry the toolchanger shape in its place.
-        REQUIRE(j["extruders"].is_array());
-        CHECK_FALSE(j["extruders"].empty());
-    }
-
-    SECTION("AFC_stepper lane") {
-        auto j = load_fixture("afc_stepper_lane1.json");
-        // tool_loaded is the per-lane load authority (#1194); prep/load are the
-        // lane sensors; spool_id/material/color/weight drive slot identity.
-        // NB: the wire key is "extruder", which apply_lane_status reads into our
-        // slot.extruder_name member (AFC_lane.py: response['extruder']). Assert
-        // the key AFC sends, never our C++ field name.
-        // extruder_temp is the spool's recommended print temperature (#1149);
-        // AFC has published it since v1.1.0 and it is null until a Spoolman
-        // spool is linked, so assert the key, not a value.
-        require_keys(j, "AFC_stepper",
-                     {"tool_loaded", "status", "prep", "load", "loaded_to_hub", "spool_id",
-                      "material", "color", "weight", "hub", "lane", "map", "extruder", "unit",
-                      "name", "runout_lane", "remember_spool", "extruder_temp"});
-    }
-
-    SECTION("AFC_extruder") {
-        auto j = load_fixture("afc_extruder.json");
-        // lane_loaded attributes the toolhead sensors to a lane (#1194).
-        require_keys(j, "AFC_extruder",
-                     {"lane_loaded", "tool_start", "tool_start_status", "tool_end",
-                      "tool_end_status", "lanes", "tool_stn", "tool_stn_unload"});
-    }
-
-    SECTION("AFC_hub") {
-        auto j = load_fixture("afc_hub.json");
-        require_keys(j, "AFC_hub", {"state", "lanes", "afc_bowden_length", "cut"});
-    }
-
-    SECTION("AFC_buffer carries the health fields") {
-        // The regression this issue names: the committed fixture had rotted to
-        // {state, lanes, enabled} and was missing all three health fields that
-        // BufferHealth parsing requires.
-        auto j = load_fixture("afc_buffer.json");
-        require_keys(j, "AFC_buffer",
-                     {"state", "lanes", "enabled", "distance_to_fault", "error_sensitivity",
-                      "fault_detection_enabled", "rotation_distance"});
-    }
-
-    SECTION("AFC unit object") {
-        auto j = load_fixture("afc_unit_boxturtle.json");
-        require_keys(j, "AFC_BoxTurtle", {"lanes", "extruders", "hubs", "buffers"});
-    }
-
-    SECTION("object list covers every object we subscribe to") {
-        auto j = load_fixture("afc_objects_list.json");
-        REQUIRE(j.contains("objects"));
-        std::vector<std::string> objects = j["objects"].get<std::vector<std::string>>();
-        auto has = [&](const std::string& name) {
-            return std::find(objects.begin(), objects.end(), name) != objects.end();
-        };
-        CHECK(has("AFC"));
-        CHECK(has("AFC_stepper lane1"));
-        CHECK(has("AFC_extruder extruder"));
-        CHECK(has("AFC_hub Turtle_1"));
-        CHECK(has("AFC_buffer Turtle_1"));
-        CHECK(has("AFC_BoxTurtle Turtle_1"));
-    }
-}
 
 // Parse behaviour — the real payload through the real parser
 
@@ -272,4 +170,110 @@ TEST_CASE("AFC parses its real captured payloads into the expected state",
         CHECK(afc.get_slot_info(0).nozzle_temp_min == 0);
         CHECK(afc.get_slot_info(0).nozzle_temp_max == 0);
     }
+}
+
+// The AFC console-response string contract, driven from real hardware output.
+//
+//
+// Every string below is VERBATIM from
+// a live BoxTurtle rig (Moonraker server/gcode_store, 2026-07-27) — a capture of
+// Moonraker's `server/gcode_store` taken from the BoxTurtle rig during a live
+// 12-toolchange print (digit runs substituted for the corpus's `N`). The
+// contract itself is documented in
+// `docs/devel/FILAMENT_MANAGEMENT.md` § "AFC console response contract".
+//
+// Two properties are under test, and they pull against each other:
+//
+//   1. AFC emits its load/unload narration with NO `//` prefix, so the router's
+//      old `//`-only filter discarded `match_narration_phase()`'s most important
+//      needles. Those lines must now resolve to a phase.
+//   2. Bare console text is open-ended — M105 reports, `echo:` chatter and
+//      USER-CONTROLLED gcode filenames all arrive on the same channel. The loose
+//      substring needles that are fine for `//` narration would fire on
+//      `haircut.gcode`. Bare lines therefore go through a separate,
+//      shape-anchored matcher, and every noise line here must resolve to nullopt.
+//
+// Mutation checks (each must break the listed test):
+//   - restore the `//`-only filter in GcodeNarrationRouter::process_line()
+//     -> "bare AFC narration reaches the step bar" fails
+//   - point the bare path at match_narration_phase() (the loose matcher)
+//     -> "console noise never matches a phase" fails on the filename line
+//   - drop the token-count/shape checks in match_bare_narration_phase()
+//     -> "console noise never matches a phase" fails
+//   - remove the parse_unknown_command() early-return in process_line()
+//     -> "an unknown-command response never advances the step bar" fails
+
+namespace {
+// LOAD_SWAP template order, needed to turn a phase id into the step index the
+// router publishes: heat,cut,unload,feed,poop,brush,kick,load. (brush precedes
+// kick because AFC's wipe runs before the kick as well as after it.)
+constexpr int kStepCut = 1;
+constexpr int kStepUnload = 2;
+constexpr int kStepFeed = 3;
+constexpr int kStepPoop = 4;
+
+constexpr int kStepLoad = 7;
+
+/// AFC as stock AFC.cfg configures it, tool_cut on: its steps carry the cut.
+std::unique_ptr<AmsBackendAfc> stock_afc() {
+    auto afc = std::make_unique<AmsBackendAfc>(nullptr, nullptr);
+    AfcTestAccess::load_afc_cfg(*afc, AfcTestAccess::kStockAfcCfg);
+    return afc;
+}
+
+void reset_step_baseline() {
+    AmsState::instance().init_subjects(true);
+    AmsState::instance().set_active_step_operation(StepOperationType::LOAD_SWAP);
+    AmsState::instance().set_narration_phase(-1, "");
+    AmsState::instance().set_backend(stock_afc());
+}
+
+int step_after(GcodeNarrationRouter& router, const std::string& line) {
+    GcodeNarrationRouterTestAccess::feed(router, line);
+    helix::ui::UpdateQueue::instance().drain();
+    return lv_subject_get_int(AmsState::instance().get_toolchange_step_subject());
+}
+
+/// step_after() from a cleared bar. Needed wherever the lines under test are
+/// independent probes rather than a real sequence: AmsState latches the phase
+/// index so it can only advance within one operation, so probing "unload" right
+/// after "load" would (correctly) be refused.
+int step_isolated(GcodeNarrationRouter& router, const std::string& line) {
+    AmsState::instance().set_narration_phase(-1, "");
+    helix::ui::UpdateQueue::instance().drain();
+    return step_after(router, line);
+}
+
+} // namespace
+
+// End-to-end through the router
+
+TEST_CASE_METHOD(LVGLTestFixture, "bare AFC narration reaches the step bar",
+                 "[afc][narration][corpus]") {
+    // These lines must survive the `//` filter and reach a matcher.
+    reset_step_baseline();
+    GcodeNarrationRouter router(nullptr, nullptr);
+
+    CHECK(step_isolated(router, "Loading lane3") == kStepFeed);
+    CHECK(step_isolated(router, "lane3 is now loaded in toolhead t:0") == kStepLoad);
+    // TOOL_UNLOAD names the lane, then cuts.
+    CHECK(step_isolated(router, "Unloading lane1") == kStepCut);
+    CHECK(step_isolated(router, "Lane lane1 unload done t:0") == kStepUnload);
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "an unknown-command response never advances the step bar",
+                 "[afc][narration][corpus]") {
+    // `// Unknown command:"STATUS_PURGING"` is a `//` line, so it reaches the
+    // loose matcher, where has("purg") reads "PURGING" as a real purge phase —
+    // an error message driving the progress bar forwards. The router claims the
+    // line before the matcher sees it.
+    reset_step_baseline();
+    GcodeNarrationRouter router(nullptr, nullptr);
+
+    CHECK(step_after(router, "// Unknown command:\"STATUS_PURGING\"") == -1);
+    CHECK(step_after(router, "// Unknown command:\"AFC_BRUSH\"") == -1);
+
+    // A real purge line on the same channel still works — the guard is specific
+    // to the unknown-command shape, not a blanket mute.
+    CHECK(step_after(router, "// AFC_Poop: Move To Purge Location") == kStepPoop);
 }

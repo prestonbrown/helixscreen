@@ -203,8 +203,8 @@ void MaterialTempsOverlay::init_subjects() {
 
     UI_MANAGED_SUBJECT_INT(has_macro_subject_, 0, "material_has_macro", subjects_);
 
-    UI_MANAGED_SUBJECT_STRING(macro_options_subject_, macro_options_buf_, "",
-                              "material_macro_options", subjects_);
+    UI_MANAGED_SUBJECT_STRING_N(macro_options_subject_, macro_options_.initial(),
+                                macro_options_.capacity(), "", "material_macro_options", subjects_);
     UI_MANAGED_SUBJECT_INT(macro_selected_subject_, 0, "material_macro_selected", subjects_);
 
     // A material's macro starts as its whole heat-up.
@@ -604,17 +604,10 @@ void MaterialTempsOverlay::populate_macro_dropdown() {
     macro_names_.push_back(""); // Index 0 = "None" (empty string = no macro)
     std::string options = lv_tr("None");
     for (auto& name : preheat_macro_choices()) {
-        if (options.size() + 1 + name.size() >= sizeof(macro_options_buf_)) {
-            spdlog::warn("[{}] Macro picker lists {} macros: the rest do not fit", get_name(),
-                         macro_names_.size() - 1);
-            break;
-        }
         options += "\n" + name;
         macro_names_.push_back(std::move(name));
     }
-    if (options != lv_subject_get_string(&macro_options_subject_)) {
-        lv_subject_set_string(&macro_options_subject_, options.c_str());
-    }
+    macro_options_.publish(macro_options_subject_, options);
 }
 
 void MaterialTempsOverlay::handle_macro_dropdown_changed(int index) {

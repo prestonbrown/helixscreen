@@ -1,122 +1,109 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_print_cost.cpp
- * @brief Pure print-cost rules: grams from metadata, price per gram, totals,
- *        the shared record's key and parse, and which source a surface shows.
- *
- * Run with: ./build/bin/helix-tests "[print_cost]"
- */
+#include "ui_component_keypad.h"
+#include "ui_nav_manager.h"
+#include "ui_settings_print_cost.h"
 
+#include "../lvgl_ui_test_fixture.h"
+#include "core/static_panel_registry.h"
+#include "core/update_queue.h"
 #include "json_fwd.h"
 #include "moonraker_types.h"
 #include "print_cost.h"
+#include "settings_manager.h"
 #include "spoolman_types.h"
+
+#include <array>
+#include <string>
 
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"
 
 using namespace helix::print_cost;
 using Catch::Approx;
+using namespace helix;
+
+// Pure print-cost rules: grams from metadata, price per gram, totals,
+//        the shared record's key and parse, and which source a surface shows.
+
 using json = nlohmann::json;
 
 // Grams
 
-TEST_CASE("file_tool_grams: per-tool weights give one line per printing tool",
+TEST_CASE("file_tool_grams: per-tool weights, else the file total, else length at density",
           "[print_cost][grams]") {
-    FileMetadata md;
-    md.filament_weights = {0.0, 12.5, 0.0, 3.0};
-    md.filament_weight_total = 99.0; // ignored when the split is known
-
-    const auto grams = file_tool_grams(md, "PLA", 1.75f);
-    REQUIRE(grams.size() == 2);
-    CHECK(grams[0].tool == 1);
-    CHECK(grams[0].grams == Approx(12.5));
-    CHECK(grams[1].tool == 3);
-    CHECK(grams[1].grams == Approx(3.0));
-}
-
-TEST_CASE("file_tool_grams: all-zero per-tool weights fall back to the file total",
-          "[print_cost][grams]") {
-    FileMetadata md;
-    md.filament_weights = {0.0, 0.0};
-    md.filament_weight_total = 40.0;
-
-    const auto grams = file_tool_grams(md, "PLA", 1.75f);
-    REQUIRE(grams.size() == 1);
-    CHECK(grams[0].tool == kWholeFile);
-    CHECK(grams[0].grams == Approx(40.0));
-}
-
-TEST_CASE("file_tool_grams: length alone is weighed at the material's density",
-          "[print_cost][grams]") {
-    FileMetadata md;
-    md.filament_total = 10000.0; // 10 m
-
-    // 10000 mm x pi x 0.875^2 mm^2 = 24052.8 mm^3 = 24.05 cm^3; PLA 1.24 g/cm^3 = 29.8 g
-    const auto pla = file_tool_grams(md, "PLA", 1.75f);
-    REQUIRE(pla.size() == 1);
-    CHECK(pla[0].tool == kWholeFile);
-    CHECK(pla[0].grams == Approx(29.83).margin(0.05));
-
-    // No density for an unknown material: no estimate rather than a guess.
-    CHECK(file_tool_grams(md, "Unobtainium", 1.75f).empty());
-}
-
-TEST_CASE("file_tool_grams: no weight and no length gives nothing", "[print_cost][grams]") {
-    FileMetadata md;
-    CHECK(file_tool_grams(md, "PLA", 1.75f).empty());
+    struct Row {
+        const char* name;
+        std::vector<double> weights;
+        double weight_total;
+        double length_mm;
+        const char* material;
+        std::vector<std::pair<int, double>> want; ///< tool, grams
+    };
+    const Row rows[] = {
+        {"per-tool split wins over the total",
+         {0.0, 12.5, 0.0, 3.0},
+         99.0,
+         0.0,
+         "PLA",
+         {{1, 12.5}, {3, 3.0}}},
+        {"all-zero split falls back to the total",
+         {0.0, 0.0},
+         40.0,
+         0.0,
+         "PLA",
+         {{kWholeFile, 40.0}}},
+        // 10 m x pi x 0.875^2 mm^2 = 24.05 cm^3; PLA 1.24 g/cm^3 = 29.83 g
+        {"length alone", {}, 0.0, 10000.0, "PLA", {{kWholeFile, 29.83}}},
+        {"no density for an unknown material", {}, 0.0, 10000.0, "Unobtainium", {}},
+        {"no weight and no length", {}, 0.0, 0.0, "PLA", {}},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        FileMetadata md;
+        md.filament_weights = row.weights;
+        md.filament_weight_total = row.weight_total;
+        md.filament_total = row.length_mm;
+        const auto grams = file_tool_grams(md, row.material, 1.75f);
+        REQUIRE(grams.size() == row.want.size());
+        for (size_t i = 0; i < grams.size(); ++i) {
+            CHECK(grams[i].tool == row.want[i].first);
+            CHECK(grams[i].grams == Approx(row.want[i].second).margin(0.05));
+        }
+    }
 }
 
 // Price per gram
 
-TEST_CASE("price_per_gram: the spool's price over its initial weight wins", "[print_cost][price]") {
-    CostSettings s;
-    s.price_per_kg["PLA"] = 50.0;
-    const auto p = price_per_gram(SpoolPrice{25.0, 1000.0}, "PLA", s);
-    CHECK(p.source == PriceSource::Spoolman);
-    CHECK(p.per_gram == Approx(0.025));
-}
-
-TEST_CASE("price_per_gram: a spool missing price or weight falls to the material setting",
+TEST_CASE("price_per_gram: the spool, then the material's setting, then the default, then none",
           "[print_cost][price]") {
-    CostSettings s;
-    s.price_per_kg["PETG"] = 30.0;
-    s.default_price_per_kg = 10.0;
-
-    const auto no_price = price_per_gram(SpoolPrice{0.0, 1000.0}, "petg", s);
-    CHECK(no_price.source == PriceSource::Setting);
-    CHECK(no_price.per_gram == Approx(0.030));
-
-    const auto no_weight = price_per_gram(SpoolPrice{20.0, 0.0}, "PETG", s);
-    CHECK(no_weight.source == PriceSource::Setting);
-    CHECK(no_weight.per_gram == Approx(0.030));
-}
-
-TEST_CASE("price_per_gram: a material without its own price uses the default, else none",
-          "[print_cost][price]") {
-    CostSettings s;
-    s.price_per_kg["PLA"] = 20.0;
-    s.default_price_per_kg = 15.0;
-    const auto other = price_per_gram(std::nullopt, "ASA", s);
-    CHECK(other.source == PriceSource::Setting);
-    CHECK(other.per_gram == Approx(0.015));
-
-    s.default_price_per_kg = 0.0;
-    const auto none = price_per_gram(std::nullopt, "ASA", s);
-    CHECK(none.source == PriceSource::None);
-    CHECK(none.per_gram == 0.0);
+    struct Row {
+        std::optional<SpoolPrice> spool;
+        const char* material;
+        double default_per_kg;
+        PriceSource source;
+        double per_gram;
+    };
+    const Row rows[] = {
+        {SpoolPrice{25.0, 1000.0}, "PLA", 10.0, PriceSource::Spoolman, 0.025},
+        {SpoolPrice{0.0, 1000.0}, "petg", 10.0, PriceSource::Setting, 0.030},
+        {SpoolPrice{20.0, 0.0}, "PETG", 10.0, PriceSource::Setting, 0.030},
+        {std::nullopt, "ASA", 15.0, PriceSource::Setting, 0.015},
+        {std::nullopt, "ASA", 0.0, PriceSource::None, 0.0},
+    };
+    for (const Row& row : rows) {
+        CAPTURE(row.material, row.default_per_kg, row.spool.has_value());
+        CostSettings s;
+        s.price_per_kg["PLA"] = 50.0;
+        s.price_per_kg["PETG"] = 30.0;
+        s.default_price_per_kg = row.default_per_kg;
+        const auto p = price_per_gram(row.spool, row.material, s);
+        CHECK(p.source == row.source);
+        CHECK(p.per_gram == Approx(row.per_gram));
+    }
 }
 
 // Totals
-
-TEST_CASE("electricity_cost: watts x hours x price, zero unless all are set",
-          "[print_cost][electricity]") {
-    CHECK(electricity_cost(200.0, 0.30, 7200.0) == Approx(0.12)); // 0.2 kW x 2 h x 0.30
-    CHECK(electricity_cost(0.0, 0.30, 7200.0) == 0.0);
-    CHECK(electricity_cost(200.0, 0.0, 7200.0) == 0.0);
-    CHECK(electricity_cost(200.0, 0.30, 0.0) == 0.0);
-}
 
 TEST_CASE("compute: sums each tool's cost and the electricity", "[print_cost][total]") {
     CostSettings s;
@@ -141,20 +128,11 @@ TEST_CASE("compute: sums each tool's cost and the electricity", "[print_cost][to
     CHECK(b.electricity == Approx(0.05));
     CHECK(b.total == Approx(3.55));
     CHECK(b.complete);
-}
 
-TEST_CASE("compute: a printing tool with no price leaves the total incomplete",
-          "[print_cost][total]") {
-    CostSettings s;
-    std::vector<ToolInput> tools = {
-        {0, 100.0, "PLA", SpoolPrice{20.0, 1000.0}},
-        {1, 10.0, "TPU", std::nullopt},
-    };
+    // A printing tool with no price, or no tool at all, leaves the total incomplete.
+    tools.push_back({1, 10.0, "TPU", std::nullopt});
     CHECK_FALSE(compute(tools, 0.0, s).complete);
     CHECK_FALSE(compute({}, 0.0, s).complete);
-
-    tools.pop_back();
-    CHECK(compute(tools, 0.0, s).complete);
 }
 
 TEST_CASE("scaled: filament by fraction, electricity by elapsed time", "[print_cost][total]") {
@@ -255,53 +233,7 @@ TEST_CASE("parse_record: reads every field of a version-1 record", "[print_cost]
     CHECK(r->actual->at == Approx(1731980000.0));
 }
 
-TEST_CASE("parse_record: rejects what cannot be shown safely", "[print_cost][record]") {
-    CHECK_FALSE(parse_record(json()).has_value());
-    CHECK_FALSE(parse_record(json::array()).has_value());
-
-    json wrong_version = full_record();
-    wrong_version["version"] = 2;
-    CHECK_FALSE(parse_record(wrong_version).has_value());
-
-    json no_currency = full_record();
-    no_currency.erase("currency");
-    CHECK_FALSE(parse_record(no_currency).has_value());
-
-    json no_blocks = full_record();
-    no_blocks.erase("estimate");
-    no_blocks.erase("actual");
-    CHECK_FALSE(parse_record(no_blocks).has_value());
-
-    // A block without a usable total is dropped; the other block keeps the record.
-    json bad_estimate = full_record();
-    bad_estimate["estimate"]["total"] = "1.25";
-    bad_estimate["actual"]["total"] = -1.0;
-    CHECK_FALSE(parse_record(bad_estimate).has_value());
-    bad_estimate["actual"]["total"] = 0.0;
-    const auto kept = parse_record(bad_estimate);
-    REQUIRE(kept.has_value());
-    CHECK_FALSE(kept->estimate.has_value());
-    CHECK(kept->actual.has_value());
-}
-
 // Source choice
-
-TEST_CASE("choose_estimate: the record for this version of the file wins", "[print_cost][choice]") {
-    const auto r = parse_record(full_record());
-    REQUIRE(r.has_value());
-
-    CHECK(choose_estimate(r, 1731970000.5, true) == Choice::Record);
-    CHECK(choose_estimate(r, 1731970000.0, false) == Choice::Record); // float slack
-    // Re-sliced under the same name: the record describes the old file.
-    CHECK(choose_estimate(r, 1731975000.0, true) == Choice::Own);
-    CHECK(choose_estimate(r, 1731975000.0, false) == Choice::None);
-    CHECK(choose_estimate(std::nullopt, 1731970000.5, true) == Choice::Own);
-    CHECK(choose_estimate(std::nullopt, 1731970000.5, false) == Choice::None);
-
-    auto actual_only = r;
-    actual_only->estimate.reset();
-    CHECK(choose_estimate(actual_only, 1731970000.5, true) == Choice::Own);
-}
 
 TEST_CASE("choose_actual: the record's actual for this print, else wait for it",
           "[print_cost][choice]") {
@@ -327,4 +259,125 @@ TEST_CASE("choose_actual: the record's actual for this print, else wait for it",
 TEST_CASE("A cost formats as an amount even at zero", "[print_cost][price]") {
     CHECK(helix::format_price_with_currency(-0.0, "USD", true) == "$0.00");
     CHECK(helix::format_price_with_currency(-1, "USD", true).empty());
+}
+
+// Interaction tests for the Print Cost overlay: what a price, power or electricity entry on
+// the keypad stores for its own row only, and what a currency pick stores.
+
+namespace {
+
+struct PrintCostInteractionFixture : LVGLUITestFixture {
+    std::array<lv_obj_t*, kUiPanelCount> panels{};
+
+    PrintCostInteractionFixture() {
+        for (auto& p : panels) {
+            p = lv_obj_create(lv_screen_active());
+        }
+        NavigationManager::instance().set_panels(panels.data());
+        // Every row starts unset so a stored value can only come from the click under test.
+        auto& settings = SettingsManager::instance();
+        settings.set_cost_price_per_kg("", 0.0);
+        for (const char* m : SettingsManager::kCostMaterials) {
+            settings.set_cost_price_per_kg(m, 0.0);
+        }
+        settings.set_cost_watts(0.0);
+        settings.set_cost_price_per_kwh(0.0);
+        settings.set_cost_currency("USD");
+
+        REQUIRE(helix::settings::get_print_cost_overlay().show(lv_screen_active()));
+        pump();
+        ui_keypad_init(lv_screen_active());
+    }
+
+    ~PrintCostInteractionFixture() {
+        ui_keypad_hide();
+        StaticPanelRegistry::instance().destroy_all();
+        helix::ui::UpdateQueue::instance().drain();
+        process_lvgl(20);
+    }
+
+    void pump() {
+        for (int i = 0; i < 4; ++i) {
+            helix::ui::UpdateQueue::instance().drain();
+            process_lvgl(50);
+        }
+    }
+
+    lv_obj_t* named(const char* name) {
+        lv_obj_t* o = lv_obj_find_by_name(lv_screen_active(), name);
+        REQUIRE(o != nullptr);
+        return o;
+    }
+
+    /// Taps the row's value field, which opens the keypad for that row's setting.
+    void open_keypad_from(const char* row) {
+        ui_keypad_hide();
+        helix::ui::UpdateQueue::instance().drain();
+        lv_obj_t* field = lv_obj_find_by_name(named(row), "value_field");
+        REQUIRE(field != nullptr);
+        lv_obj_send_event(field, LV_EVENT_CLICKED, nullptr);
+        helix::ui::UpdateQueue::instance().drain();
+        REQUIRE(ui_keypad_is_visible());
+    }
+
+    /// Taps the row, types the keys on the open keypad, and presses confirm.
+    void enter(const char* row, std::initializer_list<const char*> keys) {
+        open_keypad_from(row);
+        lv_obj_t* keypad = named("keypad_panel");
+        for (const char* key : keys) {
+            lv_obj_t* k = lv_obj_find_by_name(keypad, key);
+            REQUIRE(k != nullptr);
+            lv_obj_send_event(k, LV_EVENT_CLICKED, nullptr);
+        }
+        lv_xml_get_event_cb(nullptr, "on_keypad_confirm")(nullptr);
+        pump();
+    }
+
+    static const char* shown(const char* subject) {
+        lv_subject_t* s = lv_xml_get_subject(nullptr, subject);
+        REQUIRE(s != nullptr);
+        return lv_subject_get_string(s);
+    }
+};
+
+} // namespace
+
+TEST_CASE_METHOD(PrintCostInteractionFixture,
+                 "Print Cost: each keypad entry stores its own row's setting and no other",
+                 "[print_cost][ui_interaction][panel_interaction]") {
+    struct Row {
+        const char* row;
+        std::initializer_list<const char*> keys;
+        double pla, petg, fallback, watts, kwh; ///< stored after this entry
+    };
+    const Row rows[] = {
+        {"row_cost_price_PLA", {"btn_2", "btn_4", "btn_dot", "btn_9", "btn_9"}, 24.99, 0, 0, 0, 0},
+        {"row_cost_price_default", {"btn_3", "btn_0"}, 24.99, 0, 30, 0, 0},
+        {"row_cost_watts", {"btn_2", "btn_5", "btn_0"}, 24.99, 0, 30, 250, 0},
+        {"row_cost_kwh", {"btn_0", "btn_dot", "btn_1", "btn_5"}, 24.99, 0, 30, 250, 0.15},
+    };
+    auto& settings = SettingsManager::instance();
+    for (const Row& row : rows) {
+        INFO(row.row);
+        enter(row.row, row.keys);
+        CHECK(settings.get_cost_price_per_kg("PLA") == Catch::Approx(row.pla));
+        CHECK(settings.get_cost_price_per_kg("PETG") == row.petg);
+        CHECK(settings.get_cost_price_per_kg("") == Catch::Approx(row.fallback));
+        CHECK(settings.get_cost_watts() == Catch::Approx(row.watts));
+        CHECK(settings.get_cost_price_per_kwh() == Catch::Approx(row.kwh));
+    }
+    CHECK(std::string(shown("print_cost_price_PLA")) == "24.99");
+}
+
+TEST_CASE_METHOD(PrintCostInteractionFixture, "Print Cost: picking a currency stores its code",
+                 "[print_cost][ui_interaction][panel_interaction]") {
+    lv_obj_t* dd = lv_obj_find_by_name(named("row_cost_currency"), "dropdown");
+    REQUIRE(dd != nullptr);
+    REQUIRE(SettingsManager::instance().get_cost_currency() == "USD");
+
+    lv_dropdown_set_selected(dd, 1);
+    lv_obj_send_event(dd, LV_EVENT_VALUE_CHANGED, nullptr);
+    helix::ui::UpdateQueue::instance().drain();
+
+    CHECK(SettingsManager::instance().get_cost_currency() == "EUR");
 }

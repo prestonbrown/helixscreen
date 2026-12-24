@@ -98,27 +98,19 @@ class PrintStatusPreviewFixture : public LVGLTestFixture {
 
     /// Complete @p filename's held download for a load the panel is expected
     /// to drop as no longer the effective print. A dropped load never reaches
-    /// the viewer and never starts a background build, so there is no publish
-    /// to wait on: releasing the download and draining the queue that carries
-    /// it to load_gcode_file() is the whole round trip in the passing case.
-    /// The extra settle wait matters only when a gate under test has been
-    /// removed by hand: it gives a load that slipped past it time to finish
-    /// its background build and deliver, so the assertions that follow see
-    /// its result rather than a work-in-progress false negative.
+    /// the viewer, so releasing the download and draining the queue that carries
+    /// it to load_gcode_file() is the whole round trip.
     void land_dropped(const std::string& filename) {
+        const auto generation = helix::test_access::gcode_viewer_load_generation(viewer_);
         REQUIRE(transfers_.release(filename));
         drain();
-        // A load that slipped past the entry gate (a temporary revert, when
-        // proving that gate is load-bearing) starts a real background build,
-        // and the very first one run against a fresh viewer can take well
-        // over a second before it is queued for delivery. Waiting on the
-        // queue rather than a fixed sleep is what makes this reliable either
-        // way; the drain that follows is what actually delivers it, which is
-        // also where the load callback's own identity check - still present
-        // even with the entry gate reverted - routes a stale delivery through
-        // ensure_preview_current() and clears whatever it just installed.
-        wait_for_queued_result(std::chrono::seconds(5));
-        drain();
+        // A load that slips past the drop starts a background build in the
+        // viewer. Waiting for its result lets the caller's assertions see what
+        // it installs rather than a build still in progress.
+        if (helix::test_access::gcode_viewer_load_generation(viewer_) != generation) {
+            wait_for_queued_result(std::chrono::seconds(5));
+            drain();
+        }
     }
 
     /// Wait on the real clock, without draining the UpdateQueue, until a

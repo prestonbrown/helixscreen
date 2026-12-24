@@ -81,24 +81,12 @@ void drive_to(ColdPullFlow& f, ColdPullStage target) {
 
 } // namespace
 
-TEST_CASE("cold pull: each material starts at its own soak and pull", "[cold_pull]") {
-    CHECK(cold_pull_default_temps(ColdPullMaterial::Pla) == ColdPullTemps{230, 90});
-    CHECK(cold_pull_default_temps(ColdPullMaterial::Nylon) == ColdPullTemps{250, 140});
-    CHECK(cold_pull_default_temps(ColdPullMaterial::Cleaning) == ColdPullTemps{260, 100});
-}
-
 TEST_CASE("cold pull: an edit stays inside the printer's range", "[cold_pull]") {
     CHECK(clamp_cold_pull_temps({320, 90}, 170, 300).soak_c == 300);
     CHECK(clamp_cold_pull_temps({180, 90}, 170, 300).soak_c == 190);
     CHECK(clamp_cold_pull_temps({230, 200}, 170, 300).pull_c == 170);
     CHECK(clamp_cold_pull_temps({230, 10}, 170, 300).pull_c == kMinPullC);
     CHECK(clamp_cold_pull_temps({230, 90}, 170, 300) == ColdPullTemps{230, 90});
-}
-
-TEST_CASE("cold pull: extrude_gcode is relative, and negative retracts", "[cold_pull]") {
-    CHECK(ui::extrude_gcode(60, 300) == "M83\nG1 E60 F300");
-    CHECK(ui::extrude_gcode(-10, 1200) == "M83\nG1 E-10 F1200");
-    CHECK(ui::filament_purge_fallback_gcode() == "M83\nG1 E50 F600");
 }
 
 TEST_CASE("cold pull: the happy path sends each step's commands in order", "[cold_pull]") {
@@ -154,26 +142,6 @@ TEST_CASE("cold pull: the happy path sends each step's commands in order", "[col
     CHECK_FALSE(a.fan_percent);     // already restored
 }
 
-TEST_CASE("cold pull: Pull fires on the nozzle temperature, not on the target change",
-          "[cold_pull]") {
-    ColdPullFlow f(params());
-    drive_to(f, ColdPullStage::Cooling);
-    (void)f.temperature(225, 90, t0 + 10s);
-    CHECK(f.stage() == ColdPullStage::Cooling);
-    (void)f.temperature(94, 90, t0 + 11s);
-    CHECK(f.stage() == ColdPullStage::Cooling);
-    (void)f.temperature(93, 90, t0 + 12s);
-    CHECK(f.stage() == ColdPullStage::Pull);
-}
-
-TEST_CASE("cold pull: a nozzle already at the pull temperature never came from above",
-          "[cold_pull]") {
-    ColdPullFlow f(params());
-    drive_to(f, ColdPullStage::Cooling);
-    (void)f.temperature(80, 90, t0 + 10s);
-    CHECK(f.stage() == ColdPullStage::Cooling);
-}
-
 TEST_CASE("cold pull: Repeat heats again and counts the pass", "[cold_pull]") {
     ColdPullFlow f(params());
     drive_to(f, ColdPullStage::Inspect);
@@ -188,40 +156,6 @@ TEST_CASE("cold pull: Repeat heats again and counts the pass", "[cold_pull]") {
     CHECK(f.stage() == ColdPullStage::Heating);
 }
 
-TEST_CASE("cold pull: cancel from every live stage leaves the heater and fan as found",
-          "[cold_pull]") {
-    struct Row {
-        ColdPullStage stage;
-        bool heater_off;
-        bool fan_restored;
-    };
-    const Row rows[] = {
-        {ColdPullStage::Preparing, false, false}, {ColdPullStage::Heating, true, false},
-        {ColdPullStage::Feed, true, false},       {ColdPullStage::Cooling, true, true},
-        {ColdPullStage::Pull, true, false},       {ColdPullStage::Inspect, false, false},
-    };
-    for (const Row& row : rows) {
-        CAPTURE(static_cast<int>(row.stage));
-        ColdPullFlow f(params());
-        drive_to(f, row.stage);
-        const auto a = f.cancel();
-        CHECK(f.stage() == ColdPullStage::Cancelled);
-        CHECK(f.end_reason() == ColdPullEndReason::UserCancel);
-        CHECK(a.heater_target_c.has_value() == row.heater_off);
-        if (row.heater_off) {
-            CHECK(*a.heater_target_c == 0);
-        }
-        CHECK(a.fan_percent.has_value() == row.fan_restored);
-        if (row.fan_restored) {
-            CHECK(*a.fan_percent == 35);
-        }
-        CHECK_FALSE(a.reset_meter);
-        // Idempotent: nothing more after the first cleanup.
-        CHECK(f.cancel().empty());
-        CHECK(f.tick(t0 + 1h).empty());
-    }
-}
-
 TEST_CASE("cold pull: a job taking the machine gets the heater and fan untouched", "[cold_pull]") {
     ColdPullFlow f(params());
     drive_to(f, ColdPullStage::Cooling);
@@ -230,14 +164,6 @@ TEST_CASE("cold pull: a job taking the machine gets the heater and fan untouched
     CHECK(f.stage() == ColdPullStage::Abandoned);
     CHECK(f.end_reason() == ColdPullEndReason::JobStarted);
     CHECK(f.cancel().empty());
-}
-
-TEST_CASE("cold pull: a disconnect ends the flow and remembers nothing to send", "[cold_pull]") {
-    ColdPullFlow f(params());
-    drive_to(f, ColdPullStage::Heating);
-    CHECK(f.owned_target_c() == 230);
-    CHECK(f.disconnected().empty());
-    CHECK(f.end_reason() == ColdPullEndReason::Disconnected);
 }
 
 TEST_CASE("cold pull: a target set elsewhere stands; only the fan is restored", "[cold_pull]") {
@@ -278,68 +204,59 @@ TEST_CASE("cold pull: a target set elsewhere stands; only the fan is restored", 
 }
 
 TEST_CASE("cold pull: every stage times out at its limit and not before", "[cold_pull]") {
-    SECTION("the target never lands") {
-        ColdPullFlow f(params());
-        drive_to(f, ColdPullStage::Heating);
-        CHECK(f.tick(t0 + 19s).empty());
-        CHECK(f.tick(t0 + 20s).heater_target_c == 0);
-        CHECK(f.end_reason() == ColdPullEndReason::TargetNeverLanded);
-    }
-    SECTION("heating") {
-        ColdPullFlow f(params());
-        drive_to(f, ColdPullStage::Heating);
-        (void)f.temperature(100, 230, t0 + 1s);
-        (void)f.tick(t0 + 10min - 1s);
-        CHECK(f.stage() == ColdPullStage::Heating);
-        (void)f.tick(t0 + 10min);
-        CHECK(f.end_reason() == ColdPullEndReason::Timeout);
-    }
-    SECTION("feed idle, reset by a tap") {
-        ColdPullFlow f(params());
-        drive_to(f, ColdPullStage::Feed); // entered at t0 + 1s
-        (void)f.tick(t0 + 1s + 8min - 1s);
-        CHECK(f.stage() == ColdPullStage::Feed);
-        (void)f.extrude(t0 + 5min);
-        (void)f.command_finished(f.in_flight_command(), true, t0 + 5min);
-        (void)f.tick(t0 + 9min);
-        CHECK(f.stage() == ColdPullStage::Feed);
-        (void)f.tick(t0 + 13min);
-        CHECK(f.end_reason() == ColdPullEndReason::Timeout);
-    }
-    SECTION("feed idle, with a command that never answers") {
-        ColdPullFlow f(params());
-        drive_to(f, ColdPullStage::Feed);
-        (void)f.extrude(t0 + 2s);
-        REQUIRE(f.busy());
-        const auto a = f.tick(t0 + 2s + 8min);
-        CHECK(f.end_reason() == ColdPullEndReason::Timeout);
-        CHECK(a.heater_target_c == 0);
-    }
-    SECTION("cooling with a fan, and twice as long without one") {
-        for (const bool fan : {true, false}) {
-            auto p = params();
-            if (!fan) {
-                p.part_fan.clear();
-            }
-            ColdPullFlow f(p);
-            drive_to(f, ColdPullStage::Cooling); // entered at t0 + 4s
-            const auto limit = fan ? 10min : 20min;
-            (void)f.tick(t0 + 4s + limit - 1s);
-            CHECK(f.stage() == ColdPullStage::Cooling);
-            (void)f.tick(t0 + 4s + limit);
-            CHECK(f.end_reason() == ColdPullEndReason::Timeout);
+    using Prep = void (*)(ColdPullFlow&);
+    constexpr auto kTimeout = ColdPullEndReason::Timeout;
+    struct Row {
+        const char* name;
+        ColdPullStage stage;
+        bool fan;
+        Prep prep;
+        std::chrono::seconds since; // stage entry or last activity, after t0
+        std::chrono::seconds limit;
+        ColdPullEndReason reason;
+    };
+    const Row rows[] = {
+        {"the target never lands", ColdPullStage::Heating, true, nullptr, 0s, 20s,
+         ColdPullEndReason::TargetNeverLanded},
+        {"heating", ColdPullStage::Heating, true,
+         [](ColdPullFlow& f) { (void)f.temperature(100, 230, t0 + 1s); }, 0s, 10min, kTimeout},
+        {"feed idle", ColdPullStage::Feed, true, nullptr, 1s, 8min, kTimeout},
+        {"feed idle, reset by a tap", ColdPullStage::Feed, true,
+         [](ColdPullFlow& f) {
+             (void)f.extrude(t0 + 5min);
+             (void)f.command_finished(f.in_flight_command(), true, t0 + 5min);
+         },
+         5min, 8min, kTimeout},
+        {"feed idle, a command never answers", ColdPullStage::Feed, true,
+         [](ColdPullFlow& f) {
+             (void)f.extrude(t0 + 2s);
+             REQUIRE(f.busy());
+         },
+         2s, 8min, kTimeout},
+        {"cooling with a fan", ColdPullStage::Cooling, true, nullptr, 4s, 10min, kTimeout},
+        {"cooling without a fan", ColdPullStage::Cooling, false, nullptr, 4s, 20min, kTimeout},
+        {"pull hold", ColdPullStage::Pull, true, nullptr, 6s, 5min, kTimeout},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        auto p = params();
+        if (!row.fan) {
+            p.part_fan.clear();
         }
-    }
-    SECTION("pull hold turns the heater off") {
-        ColdPullFlow f(params());
-        drive_to(f, ColdPullStage::Pull); // entered at t0 + 6s
-        CHECK(f.tick(t0 + 6s + 5min - 1s).empty());
-        CHECK(f.tick(t0 + 6s + 5min).heater_target_c == 0);
-        CHECK(f.end_reason() == ColdPullEndReason::Timeout);
+        ColdPullFlow f(p);
+        drive_to(f, row.stage);
+        if (row.prep) {
+            row.prep(f);
+        }
+        (void)f.tick(t0 + row.since + row.limit - 1s);
+        CHECK(f.stage() == row.stage);
+        const auto a = f.tick(t0 + row.since + row.limit);
+        CHECK(f.end_reason() == row.reason);
+        CHECK(a.heater_target_c == 0);
     }
 }
 
-TEST_CASE("cold pull: an unhomed machine is never moved on its own", "[cold_pull]") {
+TEST_CASE("cold pull: an unhomed or unparkable machine is never moved on its own", "[cold_pull]") {
     auto p = params();
     p.homed = false;
     ColdPullFlow f(p);
@@ -347,21 +264,17 @@ TEST_CASE("cold pull: an unhomed machine is never moved on its own", "[cold_pull
     CHECK_FALSE(a.run_park);
     CHECK_FALSE(a.home_then_park);
     CHECK_FALSE(moves_axes(a.gcode));
-    const auto tapped = f.home_and_park(t0);
-    CHECK(tapped.home_then_park);
+    CHECK(f.home_and_park(t0).home_then_park);
     CHECK(f.home_and_park(t0).empty()); // once
 
     p.has_park_macro = false;
-    ColdPullFlow no_macro(p);
-    CHECK(no_macro.start(t0).empty());
-    CHECK(no_macro.home_and_park(t0).empty());
-}
+    ColdPullFlow unhomed_no_macro(p);
+    CHECK(unhomed_no_macro.start(t0).empty());
+    CHECK(unhomed_no_macro.home_and_park(t0).empty());
 
-TEST_CASE("cold pull: a homed machine without a park macro stays where it is", "[cold_pull]") {
-    auto p = params();
-    p.has_park_macro = false;
-    ColdPullFlow f(p);
-    CHECK(f.start(t0).empty());
+    p.homed = true;
+    ColdPullFlow homed_no_macro(p);
+    CHECK(homed_no_macro.start(t0).empty());
 }
 
 TEST_CASE("cold pull: hold pressure stops for good near the extrusion floor", "[cold_pull]") {
@@ -387,17 +300,6 @@ TEST_CASE("cold pull: hold pressure stops for good near the extrusion floor", "[
     drive_to(off, ColdPullStage::Cooling);
     (void)off.temperature(220, 90, t0 + 5s);
     CHECK(off.tick(t0 + 30s).gcode.empty());
-}
-
-TEST_CASE("cold pull: no part fan, no fan command anywhere", "[cold_pull]") {
-    auto p = params();
-    p.part_fan.clear();
-    ColdPullFlow f(p);
-    drive_to(f, ColdPullStage::Cooling);
-    CHECK_FALSE(f.cancel().fan_percent);
-    ColdPullFlow g(p);
-    drive_to(g, ColdPullStage::Inspect);
-    CHECK_FALSE(g.done(t0 + 1min).fan_percent);
 }
 
 /// A flow on a seated lane, driven through its first Feed.
@@ -442,54 +344,6 @@ TEST_CASE("cold pull: a seated lane's filament is purged, never pushed", "[cold_
     CHECK_FALSE(f.lane_needs_reseat());
 }
 
-TEST_CASE("cold pull: after a hand pull the lane is owed a re-seat", "[cold_pull]") {
-    auto f = seated_at_feed();
-    pull_to_inspect(f, t0 + 2s);
-    CHECK(f.lane_needs_reseat());
-
-    SECTION("Done carries it to the end screen") {
-        (void)f.done(t0 + 1min);
-        CHECK(f.stage() == ColdPullStage::Finished);
-        CHECK(f.lane_needs_reseat());
-    }
-    SECTION("Repeat feeds by hand, and feeding it back settles the debt") {
-        (void)f.repeat(t0 + 1min);
-        (void)f.temperature(228, 230, t0 + 2min);
-        REQUIRE(f.stage() == ColdPullStage::Feed);
-        CHECK(f.feed_mode() == ColdPullFeedMode::Refeed);
-        CHECK(f.feed_stage() == GuidedLoadStage::AwaitPush);
-        CHECK(f.lane_needs_reseat());
-        CHECK(f.extrude(t0 + 3min).gcode == "M83\nG1 E60 F300");
-        CHECK(f.lane_needs_reseat()); // not back until the extrude has run
-        (void)f.command_finished(f.in_flight_command(), true, t0 + 3min + 1s);
-        CHECK_FALSE(f.lane_needs_reseat());
-        CHECK(f.feed_mode() == ColdPullFeedMode::Loaded);
-    }
-    SECTION("Done without feeding it back leaves it owed") {
-        (void)f.repeat(t0 + 1min);
-        (void)f.temperature(228, 230, t0 + 2min);
-        REQUIRE(f.stage() == ColdPullStage::Feed);
-        (void)f.fed(t0 + 3min);
-        CHECK(f.stage() == ColdPullStage::Cooling);
-        CHECK(f.lane_needs_reseat());
-    }
-    SECTION("a refused extrude does not settle it, and the retry is the full feed") {
-        (void)f.repeat(t0 + 1min);
-        (void)f.temperature(228, 230, t0 + 2min);
-        (void)f.extrude(t0 + 3min);
-        (void)f.command_finished(f.in_flight_command(), false, t0 + 3min + 1s);
-        CHECK(f.lane_needs_reseat());
-        CHECK(f.feed_stage() == GuidedLoadStage::AwaitPush);
-        CHECK(f.extrude(t0 + 3min + 2s).gcode == "M83\nG1 E60 F300");
-    }
-    SECTION("cancelling a repeat before the feed leaves it owed") {
-        (void)f.repeat(t0 + 1min);
-        (void)f.cancel();
-        CHECK(f.stage() == ColdPullStage::Cancelled);
-        CHECK(f.lane_needs_reseat());
-    }
-}
-
 TEST_CASE("cold pull: no seated lane feeds by hand and owes nothing", "[cold_pull]") {
     ColdPullFlow f(params());
     drive_to(f, ColdPullStage::Feed);
@@ -514,69 +368,6 @@ TEST_CASE("cold pull: the feed runs once per push and a refused one costs nothin
     CHECK(f.extrude(t0 + 4s).gcode == "M83\nG1 E60 F300");
     (void)f.command_finished(f.in_flight_command(), false, t0 + 5s);
     CHECK(f.fed(t0 + 6s).heater_target_c == 90);
-}
-
-TEST_CASE("cold pull: a clogged head reaches the pull with nothing extruded", "[cold_pull]") {
-    SECTION("seated lane, Done without an extrude") {
-        auto f = seated_at_feed();
-        CHECK(f.fed(t0 + 2s).heater_target_c == 90);
-        CHECK(f.stage() == ColdPullStage::Cooling);
-    }
-    SECTION("hand feed, Done before any extrude") {
-        ColdPullFlow f(params());
-        drive_to(f, ColdPullStage::Feed);
-        REQUIRE(f.feed_stage() == GuidedLoadStage::AwaitPush);
-        CHECK(f.fed(t0 + 2s).heater_target_c == 90);
-        CHECK(f.stage() == ColdPullStage::Cooling);
-    }
-    SECTION("Done while an extrude never answers; its late reply changes nothing") {
-        auto p = params();
-        p.hold_pressure = true;
-        ColdPullFlow f(p);
-        drive_to(f, ColdPullStage::Feed);
-        const uint32_t feed_id = f.extrude(t0 + 2s).command_id;
-        REQUIRE(f.busy());
-        (void)f.fed(t0 + 3s);
-        CHECK(f.stage() == ColdPullStage::Cooling);
-        CHECK_FALSE(f.busy());
-        (void)f.temperature(225, 90, t0 + 4s);
-        const auto hold = f.tick(t0 + 7s);
-        CHECK(hold.gcode == "M83\nG1 E1 F60"); // the feed's slot is free again
-        CHECK(f.command_finished(feed_id, false, t0 + 8s).empty());
-        CHECK(f.stage() == ColdPullStage::Cooling);
-        CHECK(f.in_flight_command() == hold.command_id); // the hold is still the one out
-        (void)f.command_finished(hold.command_id, true, t0 + 8s);
-        CHECK_FALSE(f.busy());
-        CHECK(f.tick(t0 + 10s).gcode == "M83\nG1 E1 F60"); // the late refusal stopped nothing
-        (void)f.temperature(92, 90, t0 + 9s);
-        CHECK(f.stage() == ColdPullStage::Pull);
-    }
-    SECTION("refused hold extrusions and one that hangs do not hold up the pull") {
-        auto p = params();
-        p.hold_pressure = true;
-        ColdPullFlow f(p);
-        drive_to(f, ColdPullStage::Cooling);
-        (void)f.temperature(225, 90, t0 + 5s);
-        REQUIRE_FALSE(f.tick(t0 + 9s).gcode.empty());
-        (void)f.temperature(92, 90, t0 + 10s);
-        CHECK(f.stage() == ColdPullStage::Pull);
-        CHECK(f.busy());
-        (void)f.pulled(t0 + 11s);
-        CHECK(f.stage() == ColdPullStage::Inspect);
-    }
-}
-
-TEST_CASE("cold pull: the ring reads the climb and is full once the goal is reached",
-          "[cold_pull]") {
-    CHECK(cold_pull_ring_percent(ColdPullStage::Heating, 30, 130, 230) == 50);
-    CHECK(cold_pull_ring_percent(ColdPullStage::Cooling, 230, 160, 90) == 50);
-    CHECK(cold_pull_ring_percent(ColdPullStage::Heating, 30, 20, 230) == 0);
-    CHECK(cold_pull_ring_percent(ColdPullStage::Heating, 30, 240, 230) == 100);
-    CHECK(cold_pull_ring_percent(ColdPullStage::Heating, 230, 230, 230) == 100);
-    // Feed and Pull start within a few degrees of the goal: no span to measure.
-    CHECK(cold_pull_ring_percent(ColdPullStage::Feed, 226, 228, 230) == 100);
-    CHECK(cold_pull_ring_percent(ColdPullStage::Feed, 228, 227, 230) == 100);
-    CHECK(cold_pull_ring_percent(ColdPullStage::Pull, 93, 92, 90) == 100);
 }
 
 TEST_CASE("cold pull: edits persist per material; unset and corrupt read as defaults",

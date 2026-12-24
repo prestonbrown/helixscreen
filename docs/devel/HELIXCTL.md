@@ -343,6 +343,7 @@ live breadcrumb of the navigation stack, e.g. `controls / motion_panel_0 > `.
 | `resolve <target>` | Print the absolute locator a target resolves to |
 | `list_panels` | List the registered base panels (the fixed `PanelId` set) |
 | `perf` | What the UI has cost since start: `frames` (drawn, `render_ms_mean`, `slow` over `slow_over_ms`, `flushed_screens`), `rss_kb`, `peak_rss_kb`, `images` (app-wide image `decodes` and `decode_ms`, the decoded-image cache's `cache_max_kb` and `cache_used_kb`, and the `top` most-decoded sources by file name), and `overlays`, slowest last open first, each with `opens`, `builds` (opens that built the widget tree), `last_ms`, `max_ms`, `mean_ms`. An open is timed from `OverlayBase::show()` to the end of the first frame drawn after its queued push. The debug bundle carries the same object as `ui_perf` |
+| `motion start`, `motion stop`, `motion flick <x> <y> <dx> <dy> [ms] [hz] [hold_ms] [press_ms]` | Measures how things move. `start` records until `stop`, which reports CPU and main-thread wakeups, the gaps between drawn frames (`frame_gap_ms`), the gaps between frames that moved scrolled content (`drag_step_gap_ms` under the finger, `glide_step_gap_ms` after it lifts), how long each touch waited to be read (`touch_read_delay_ms`), how old the newest touch was when its frame was drawn (`touch_age_at_frame_ms`), and what each flick glided (`throws`). `flick` plays a finger through a pointer device fed by a pipe, so events arrive at `hz` a second whatever the app is doing. PERFORMANCE.md § "Measuring motion" |
 | `wake`, `screensaver off` | Reset the idle timer / dismiss the screensaver |
 | `screensaver <name>` | Preview a saver by its stable registry name (`maze`, `flipclock`, `aqua`, `highfly`, ...) the way Test Screensaver does. The reply names what `runs` (a saver too heavy for the board runs its fallback), or says `started: false` when a saver is already up. `screensaver off`, in any case, is `wake` |
 
@@ -417,7 +418,7 @@ curl -s -X POST http://127.0.0.1:7130/rpc -d '{"jsonrpc":"2.0","id":1,
 | `click <target> [--force]` | Tap a widget: `short_clicked` then `clicked` (also toggles switches/checkboxes). A hold is `long_press` |
 | `set_value <target> <v> [--force]` | Set a value (slider, switch, dropdown, textarea) |
 | `scroll <target> [dx dy]` | Scroll a widget into view, or by a delta. Into view scrolls every scrollable ancestor, then fails naming the ancestor that still clips the widget if it is not visible |
-| `focus <target>` | Focus a widget through its input group. Fires the real `LV_EVENT_FOCUSED`, so a registered textarea raises the on-screen keyboard — `click` does not, and leaves it hidden. Fails if the widget is not in an input group |
+| `focus <target>` | Focus a widget through its input group. Fires the real `LV_EVENT_FOCUSED`, so a registered textarea raises the on-screen keyboard. A field that already has focus gets no second event; `click` raises the keyboard either way, without moving focus. Fails if the widget is not in an input group |
 | `text <target>` | Read a widget's text: `lv_label`, `lv_textarea`, or `lv_dropdown` (its selected option). Descends into a composite (e.g. a button wrapping a label) the same way `click` descends to a value-control. Raises rather than returning `""` if the widget has no text concept at all — an empty label and "not a text widget" are different facts |
 | `state <target>` | Read a widget's LVGL states and flags: `checked`/`disabled`/`focused`/`pressed` as booleans plus an active-`states` array, and `hidden`/`clickable`/`scrollable` under `flags`. Descends a composite row to its control, matching what `click`/`set_value` act on; when it descends, a `target` subobject carries the named widget's own `path` + `flags` (a hidden row's inner switch carries no flag of its own). A HIDDEN widget still resolves by name (only `ls` filters hidden subtrees), so `bind_flag_if` and `disabled=`-prop contracts are assertable here |
 | `set_text <target> <text>` | Overwrite a **label's** text. Resolves the target the same way `text` reads it, so a composite works. For labels the app sets imperatively — a value that comes from a backend field rather than a subject, so `set` cannot reach it (e.g. the AMS loading-error message). A label driven by `bind_text` is restored the next time its subject changes; set the subject instead when one exists |
@@ -886,7 +887,7 @@ then `freeze`, holds it at a fixed point for a stable capture; the next `demo` c
 the mock's previous speed), `print-tune`, `ams`, `camera`,
 `ams-error-toast`, `volume-up` and `volume-down` (one press of a hardware volume key:
 the volume steps and the volume HUD shows, then fades and saves the level 1.5 s later),
-`type-mismatch-toast`, `type-mismatch-toast-model`, `type-mismatch-review`,
+`type-mismatch-toast`, `type-mismatch-toast-model`, `type-mismatch-review`, `type-mismatch-review-custom`,
 `action-prompt-worst`, `action-prompt-many`, `action-prompt-hex`, `action-prompt-zmod`,
 `action-prompt-afc-cal`, `recovery-fault-afc`, `recovery-fault-hh` (the filament fault
 dialog, with AFC's position diagram or all four of Happy Hare's recovery buttons),
@@ -923,7 +924,7 @@ through the session's `HardwareSetupPrompter`, for an AD5M Pro saved as stock an
 detected as its ForgeX variant (the longest base name a variant entry has).
 `type-mismatch-toast-model` shows the two-printers wording (K1 Max detected on an
 AD5M Pro), and `type-mismatch-review` raises the variant toast and opens its review
-modal. Detection never runs this check against a mock printer, so these are the only
+modal; `type-mismatch-review-custom` opens it for a printer saved as Custom/Other. Detection never runs this check against a mock printer, so these are the only
 way to see either.
 
 ### Diagnostics & lifecycle

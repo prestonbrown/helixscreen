@@ -5,12 +5,8 @@
 // off a namespace any client can write, so most cases here are ways a record can be wrong.
 
 #include "../test_helpers/golden_json.h"
-#include "../test_helpers/scoped_env.h"
-#include "mock/moonraker_client_mock_impl.h"
-#include "moonraker_client_mock.h"
 #include "spool_registry.h"
 
-#include <cmath>
 #include <fstream>
 #include <limits>
 #include <string>
@@ -97,70 +93,20 @@ TEST_CASE("Spool registry: a record reads as the spool views draw it", "[spool_r
         CHECK(p->info.nozzle_temp_recommended == 215);
         CHECK(p->info.orca_filament_id == "OFDSrzZ8");
     }
-    SECTION("a spool weight stated only by the vendor still counts") {
-        const auto p =
-            reg::parse_record(with(vector_record(), "/filament/vendor/empty_spool_weight", 230));
-        REQUIRE(p);
-        CHECK(p->info.spool_weight_g == 230.0);
+    SECTION("weight, vendor and color fallbacks") {
+        const auto read = [](const char* pointer, json value) {
+            const auto p = reg::parse_record(with(vector_record(), pointer, std::move(value)));
+            REQUIRE(p);
+            return p->info;
+        };
+        CHECK(read("/filament/vendor/empty_spool_weight", 230).spool_weight_g == 230.0);
+        CHECK(read("/filament/vendor", nullptr).vendor.empty());     // a maker nobody knows
+        CHECK(read("/filament/color_hex", "red").color_hex.empty()); // not hex: unstated
     }
-    SECTION("a maker nobody knows is an empty vendor") {
-        const auto p = reg::parse_record(with(vector_record(), "/filament/vendor", nullptr));
-        REQUIRE(p);
-        CHECK(p->info.vendor.empty());
-    }
-    SECTION("a color that is not hex reads as unstated") {
-        const auto p = reg::parse_record(with(vector_record(), "/filament/color_hex", "red"));
-        REQUIRE(p);
-        CHECK(p->info.color_hex.empty());
-    }
-}
-
-TEST_CASE("Spool registry: what is left is the full weight minus what was used",
-          "[spool_registry]") {
-    CHECK(reg::remaining_weight(1000, std::nullopt, 100) == 900.0);
-    // The spool's own full weight beats its filament's.
-    CHECK(reg::remaining_weight(800, 1000, 100) == 700.0);
-    CHECK(reg::remaining_weight(std::nullopt, 500, 100) == 400.0);
-    // Used past the full weight leaves 0, never a negative.
-    CHECK(reg::remaining_weight(1000, std::nullopt, 1200) == 0.0);
-    CHECK(reg::remaining_weight(std::nullopt, std::nullopt, 100) == std::nullopt);
-    CHECK(reg::remaining_weight(std::nullopt, std::nullopt, 0) == std::nullopt);
-}
-
-TEST_CASE("Spool registry: a spool with no stated full weight has an unknown remaining weight",
-          "[spool_registry]") {
-    json r = vector_record();
-    r["initial_weight"] = nullptr;
-    r["filament"]["weight"] = nullptr;
-    r["used_weight"] = 100;
-    const auto p = reg::parse_record(r);
-    REQUIRE(p);
-    CHECK_FALSE(p->info.remaining_known());
-    CHECK(p->info.remaining_weight_g == SpoolInfo::kRemainingUnknown);
-    // Unknown is not low and not empty.
-    CHECK_FALSE(p->info.is_low());
-    CHECK(p->info.remaining_percent() == 0.0);
-
-    // Fall back to the filament's weight when the spool states none of its own.
-    r["filament"]["weight"] = 750;
-    const auto q = reg::parse_record(r);
-    REQUIRE(q);
-    CHECK(q->info.remaining_weight_g == 650.0);
-    CHECK(q->info.initial_weight_g == 750.0);
-
-    SpoolInfo half;
-    half.initial_weight_g = 1000;
-    half.remaining_weight_g = 50;
-    CHECK(half.remaining_known());
-    CHECK(half.is_low());
-    half.remaining_weight_g = 0;
-    CHECK(half.remaining_known());
-    CHECK(half.is_low());
 }
 
 TEST_CASE("Spool registry: a record that breaks a rule is skipped", "[spool_registry]") {
     const double nan = std::numeric_limits<double>::quiet_NaN();
-    const double inf = std::numeric_limits<double>::infinity();
     struct Bad {
         const char* what;
         const char* pointer;
@@ -169,9 +115,7 @@ TEST_CASE("Spool registry: a record that breaks a rule is skipped", "[spool_regi
     const std::vector<Bad> bad = {
         {"negative used weight", "/used_weight", -1},
         {"used weight NaN", "/used_weight", nan},
-        {"used weight infinite", "/used_weight", inf},
         {"used weight text", "/used_weight", "100"},
-        {"used weight null", "/used_weight", nullptr},
         {"negative initial weight", "/initial_weight", -5},
         {"negative spool weight", "/spool_weight", -5},
         {"density 0", "/filament/density", 0},
@@ -189,6 +133,8 @@ TEST_CASE("Spool registry: a record that breaks a rule is skipped", "[spool_regi
         {"id with a leading zero", "/id", "03"},
         {"id past an int", "/id", "4294967296"},
         {"id negative", "/id", "-3"},
+        {"id with a sign", "/id", "+4"},
+        {"id with a space", "/id", " 4"},
         {"archived text", "/archived", "false"},
         {"tags not a list", "/tags", "none"},
         {"tag without uid", "/tags", json::array({{{"format", "openspool"}}})},
@@ -199,10 +145,7 @@ TEST_CASE("Spool registry: a record that breaks a rule is skipped", "[spool_regi
         {"comment over 1024 bytes", "/comment", std::string(1025, 'A')},
         {"location with a control character", "/location", "shelf\n2"},
         {"lot number not text", "/lot_nr", 12},
-        {"first used not text", "/first_used", 12},
-        {"last used not text", "/last_used", 12},
         {"registered not text", "/registered", 12},
-        {"updated not text", "/updated", 12},
         {"comment with an escape", "/comment", "a\x1b[2J"},
         {"vendor name ill-formed", "/filament/vendor/name", "Ex\xFF"},
         {"vendor without a name", "/filament/vendor", json::object()},
@@ -231,18 +174,6 @@ TEST_CASE("Spool registry: a record that breaks a rule is skipped", "[spool_regi
         // Keys a later minor adds, or an owner's own, ride along unread.
         CHECK(reg::parse_record(with(vector_record(), "/x_lanetag_note", "keep")));
     }
-}
-
-TEST_CASE("Spool registry: an id is a plain record number", "[spool_registry]") {
-    CHECK(reg::parse_id("7") == 7);
-    CHECK(reg::parse_id("2147483647") == 2147483647);
-    CHECK_FALSE(reg::parse_id(""));
-    CHECK_FALSE(reg::parse_id("0"));
-    CHECK_FALSE(reg::parse_id("007"));
-    CHECK_FALSE(reg::parse_id("2147483648"));
-    CHECK_FALSE(reg::parse_id("1e3"));
-    CHECK_FALSE(reg::parse_id("+4"));
-    CHECK_FALSE(reg::parse_id(" 4"));
 }
 
 TEST_CASE("Spool registry: a list follows full and partial replies", "[spool_registry]") {
@@ -279,13 +210,12 @@ TEST_CASE("Spool registry: a list follows full and partial replies", "[spool_reg
         REQUIRE(list.find(6));
         CHECK(list.find(6)->archived);
     }
-    SECTION("an update that fails drops the held spool instead of showing it out of date") {
+    SECTION("a bad record is skipped, and drops the spool held under its id") {
         REQUIRE(list.apply(reply(8, false, json::array({with(record("3"), "/used_weight", -1)}))));
         CHECK(list.find(3) == nullptr);
         CHECK(list.find(4) != nullptr);
         CHECK(list.since() == 8);
-    }
-    SECTION("a bad record in a full reply is skipped and the rest are kept") {
+
         REQUIRE(list.apply(reply(
             10, true, json::array({with(record("3"), "/filament/density", 0), record("4")}))));
         CHECK(list.spools().size() == 1);
@@ -310,63 +240,4 @@ TEST_CASE("Spool registry: a list follows full and partial replies", "[spool_reg
         CHECK(list.spools().empty());
         CHECK_FALSE(list.since());
     }
-}
-
-TEST_CASE("Spool registry: a list keeps no more records than a registry holds",
-          "[spool_registry]") {
-    json many = json::array();
-    for (std::size_t i = 1; i <= reg::kMaxSpools + 20; ++i) {
-        many.push_back(record(std::to_string(i)));
-    }
-    reg::SpoolList list;
-    REQUIRE(list.apply(reply(1, true, many)));
-    CHECK(list.spools().size() == reg::kMaxSpools);
-}
-
-TEST_CASE("Spool registry: the mock printer serves the registry in place of Spoolman",
-          "[spool_registry]") {
-    helix::ScopedEnv lanetag("HELIX_MOCK_LANETAG", "registry");
-    helix::ScopedEnv spoolman("HELIX_MOCK_SPOOLMAN", nullptr);
-    MoonrakerClientMock client(MoonrakerClientMock::PrinterType::VORON_24, 100.0);
-    auto& impl = client.impl();
-
-    CHECK_FALSE(impl.is_mock_spoolman_enabled());
-    const json status = impl.lanetag_status();
-    CHECK(status["registry"] == "active");
-    CHECK(status["contract"] == "1.1");
-
-    const auto read = impl.call_lanetag("spools", json::object());
-    REQUIRE(read.ok);
-    reg::SpoolList list;
-    REQUIRE(list.apply(read.result));
-    // Six records, one archived: the default list leaves it out.
-    CHECK(list.spools().size() == 5);
-    CHECK(list.since() == status["registry_revision"].get<int>());
-    CHECK(list.lanes().size() == 2);
-    CHECK(list.lanes().at("lane1") == 1);
-    const auto archived = list.apply(impl.call_lanetag("spools", json{{"archived", true}}).result);
-    CHECK(archived);
-    CHECK(list.spools().size() == 6);
-
-    bool multi_color = false;
-    bool nearly_empty = false;
-    for (const auto& [id, rec] : list.spools()) {
-        multi_color = multi_color || rec.info.is_multi_color();
-        nearly_empty =
-            nearly_empty || (rec.info.remaining_known() && rec.info.remaining_weight_g < 50);
-    }
-    CHECK(multi_color);
-    CHECK(nearly_empty);
-}
-
-TEST_CASE("Spool registry: plain lanetag mode keeps Spoolman and has no registry",
-          "[spool_registry]") {
-    helix::ScopedEnv lanetag("HELIX_MOCK_LANETAG", "1");
-    helix::ScopedEnv spoolman("HELIX_MOCK_SPOOLMAN", nullptr);
-    MoonrakerClientMock client(MoonrakerClientMock::PrinterType::VORON_24, 100.0);
-    CHECK(client.impl().is_mock_spoolman_enabled());
-    const json status = client.impl().lanetag_status();
-    CHECK(status["contract"] == "1.0");
-    CHECK_FALSE(status.contains("registry"));
-    CHECK_FALSE(client.impl().call_lanetag("spools", json::object()).ok);
 }

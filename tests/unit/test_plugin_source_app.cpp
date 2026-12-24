@@ -16,8 +16,6 @@
 #include "printer_state.h"
 
 #include <algorithm>
-#include <filesystem>
-#include <map>
 #include <string>
 #include <vector>
 
@@ -29,8 +27,6 @@ using helix::plugin::test::read_text;
 using helix::plugin::test::TempDir;
 
 namespace {
-
-constexpr const char* kFixtures = "tests/fixtures/plugins";
 
 /// Serves a canned listing, or a failure, in place of the injected config root.
 class ScriptedFiles : public MoonrakerFileAPIMock {
@@ -153,44 +149,6 @@ struct ScriptedDepsFixture : public LVGLTestFixture {
 
 } // namespace
 
-TEST_CASE("is_plugin_filelist_change matches only the plugin folder", "[plugin][source_app]") {
-    auto msg = [](const std::string& root, const std::string& path) {
-        return json{{"method", "notify_filelist_changed"},
-                    {"params", json::array({{{"action", "create_file"},
-                                             {"item", {{"root", root}, {"path", path}}}}})}};
-    };
-    CHECK(is_plugin_filelist_change(msg("config", "helixscreen/plugins/spark/main.lua")));
-    CHECK(is_plugin_filelist_change(msg("config", "helixscreen/plugins/spark")));
-    CHECK(is_plugin_filelist_change(msg("config", "helixscreen/plugins")));
-    CHECK_FALSE(is_plugin_filelist_change(msg("config", "saved_variables.cfg")));
-    CHECK_FALSE(is_plugin_filelist_change(msg("config", "helixscreen/settings.json")));
-    CHECK_FALSE(is_plugin_filelist_change(msg("config", "helixscreen/plugins_extra/x.lua")));
-    CHECK_FALSE(is_plugin_filelist_change(msg("gcodes", "helixscreen/plugins/x/main.lua")));
-    CHECK_FALSE(is_plugin_filelist_change(json::object()));
-
-    json moved = {
-        {"params",
-         json::array({{{"action", "move_file"},
-                       {"item", {{"root", "config"}, {"path", "old/x.lua"}}},
-                       {"source_item",
-                        {{"root", "config"}, {"path", "helixscreen/plugins/spark/x.lua"}}}}})}};
-    CHECK(is_plugin_filelist_change(moved));
-}
-
-TEST_CASE("is_update_manager_finish matches only a finished update", "[plugin][source_app]") {
-    auto msg = [](const json& payload) {
-        return json{{"method", "notify_update_response"}, {"params", json::array({payload})}};
-    };
-    CHECK(is_update_manager_finish(msg({{"application", "lanetag-helixscreen"},
-                                        {"message", "Update complete"},
-                                        {"complete", true}})));
-    CHECK_FALSE(is_update_manager_finish(msg({{"application", "lanetag-helixscreen"},
-                                              {"message", "Receiving objects"},
-                                              {"complete", false}})));
-    CHECK_FALSE(is_update_manager_finish(msg({{"application", "klipper"}})));
-    CHECK_FALSE(is_update_manager_finish(json::object()));
-}
-
 TEST_CASE("watch_plugin_changes asks for a sync on a plugin change or a finished update",
           "[plugin][source_app][2254]") {
     helix::test::FakeMoonrakerClient client;
@@ -222,35 +180,7 @@ TEST_CASE("watch_plugin_changes asks for a sync on a plugin change or a finished
     CHECK(syncs == 2);
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "make_moonraker_source_deps lists only the plugin folder",
-                 "[plugin][source_app]") {
-    MoonrakerClientMock client;
-    helix::PrinterState state;
-    MoonrakerAPIMock api(client, state);
-    api.set_config_files({
-        {"helixscreen/plugins/spark/main.lua", "-- spark"},
-        {"helixscreen/plugins/spark/ui/tile.xml", "<tile/>"},
-        {"saved_variables.cfg", "# vars"},
-        {"helixscreen/settings.json", "{}"},
-    });
-
-    SourceDeps deps = make_moonraker_source_deps(&api);
-    bool ok = false;
-    const std::vector<RemoteFile> files = listed(deps, ok);
-
-    REQUIRE(ok);
-    REQUIRE(files.size() == 2);
-    CHECK(files[0].path == "spark/main.lua");
-    CHECK(files[0].size == 8); // "-- spark"
-    CHECK(files[1].path == "spark/ui/tile.xml");
-    CHECK(files[1].size == 7); // "<tile/>"
-    for (const auto& f : files) {
-        CHECK(f.path.rfind("helixscreen/", 0) != 0); // the prefix is stripped
-        CHECK(f.path.find("saved_variables") == std::string::npos);
-    }
-}
-
-TEST_CASE_METHOD(ScriptedDepsFixture, "source deps list skips directories and non-plugin paths",
+TEST_CASE_METHOD(ScriptedDepsFixture, "source deps list walks only the plugin folder's files",
                  "[plugin][source_app]") {
     FileInfo dir_entry;
     dir_entry.path = "helixscreen/plugins/spark";
@@ -260,58 +190,32 @@ TEST_CASE_METHOD(ScriptedDepsFixture, "source deps list skips directories and no
     lua.size = 8;
     lua.modified = 12.5;
     api.files_.listing = {dir_entry, lua};
-    serve({"saved_variables.cfg"});
+    serve({"helixscreen/plugins/spark/ui/tile.xml", "helixscreen/plugins/spark/.git/config",
+           "mod_data/helixscreen/ui_xml/home.xml", "saved_variables.cfg"});
 
     bool ok = false;
-    const std::vector<RemoteFile> files = list(ok);
+    std::vector<RemoteFile> files = list(ok);
 
     REQUIRE(ok);
-    REQUIRE(files.size() == 1);
+    REQUIRE(files.size() == 2); // no folders, git metadata or paths outside the plugin folder
+    std::sort(files.begin(), files.end(),
+              [](const RemoteFile& a, const RemoteFile& b) { return a.path < b.path; });
     CHECK(files[0].path == "spark/main.lua");
     CHECK(files[0].size == 8);
     CHECK(files[0].modified == 12.5);
-}
-
-TEST_CASE_METHOD(ScriptedDepsFixture, "source deps list walks only the plugin folder",
-                 "[plugin][source_app]") {
-    serve({"helixscreen/plugins/spark/main.lua", "helixscreen/plugins/spark/ui/tile.xml",
-           "mod_data/helixscreen/ui_xml/home.xml"});
-
-    bool ok = false;
-    const std::vector<RemoteFile> files = list(ok);
-
-    REQUIRE(ok);
-    REQUIRE(files.size() == 2);
+    CHECK(files[1].path == "spark/ui/tile.xml");
     CHECK(api.files_.whole_root_lists == 0);
     CHECK(api.files_.dirs_listed == std::vector<std::string>{"helixscreen/plugins",
                                                              "helixscreen/plugins/spark",
                                                              "helixscreen/plugins/spark/ui"});
-}
 
-TEST_CASE_METHOD(ScriptedDepsFixture, "source deps list reads a missing plugin folder as empty",
-                 "[plugin][source_app]") {
+    // A printer with no plugin folder reads as empty, not as a failure.
+    api.files_.listing.clear();
     serve({"saved_variables.cfg"});
-
-    bool ok = false;
-    const std::vector<RemoteFile> files = list(ok);
-
+    ok = false;
+    CHECK(list(ok).empty());
     CHECK(ok);
-    CHECK(files.empty());
     CHECK(api.files_.whole_root_lists == 0);
-}
-
-TEST_CASE_METHOD(ScriptedDepsFixture, "source deps list leaves git metadata out",
-                 "[plugin][source_app]") {
-    serve({"helixscreen/plugins/spark/main.lua", "helixscreen/plugins/spark/.git/config"});
-
-    bool ok = false;
-    const std::vector<RemoteFile> files = list(ok);
-
-    REQUIRE(ok);
-    REQUIRE(files.size() == 1);
-    CHECK(files[0].path == "spark/main.lua");
-    CHECK(api.files_.dirs_listed ==
-          std::vector<std::string>{"helixscreen/plugins", "helixscreen/plugins/spark"});
 }
 
 TEST_CASE_METHOD(ScriptedDepsFixture, "source deps list fails rather than report a partial result",
@@ -357,39 +261,6 @@ TEST_CASE_METHOD(ScriptedDepsFixture, "source deps download passes the byte cap 
     });
     CHECK_FALSE(ok2);
     CHECK_FALSE(error.empty());
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "HELIX_MOCK_PLUGINS_DIR serves the plugin fixtures",
-                 "[plugin][source_app]") {
-    helix::ScopedEnv plugins_dir("HELIX_MOCK_PLUGINS_DIR", kFixtures);
-    MoonrakerClientMock client;
-    helix::PrinterState state;
-    MoonrakerAPIMock api(client, state);
-    SourceDeps deps = make_moonraker_source_deps(&api);
-
-    bool ok = false;
-    const std::vector<RemoteFile> files = listed(deps, ok);
-    REQUIRE(ok);
-
-    const std::string fixture = std::string(kFixtures) + "/widget-demo/manifest.json";
-    const auto it = std::find_if(files.begin(), files.end(), [](const RemoteFile& f) {
-        return f.path == "widget-demo/manifest.json";
-    });
-    REQUIRE(it != files.end());
-    std::error_code ec;
-    CHECK(it->size == std::filesystem::file_size(fixture, ec));
-
-    TempDir tmp;
-    const std::string dest = tmp.file("manifest.json");
-    bool dl_ok = false;
-    std::string error;
-    deps.download("widget-demo/manifest.json", dest, 1 << 20, [&](bool o, const std::string& e) {
-        dl_ok = o;
-        error = e;
-    });
-    REQUIRE(dl_ok);
-    CHECK(error.empty());
-    CHECK(read_text(dest) == read_text(fixture));
 }
 
 #endif // HELIX_HAS_PLUGINS

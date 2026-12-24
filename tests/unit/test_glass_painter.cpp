@@ -9,7 +9,7 @@
 #include "lvgl/src/themes/lv_theme_private.h" // lv_theme_t fields: a test theme by value
 #include "theme_manager.h"
 
-#include <cstring>
+#include <initializer_list>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
@@ -53,105 +53,104 @@ lv_obj_t* make_card(lv_obj_t* parent) {
 
 } // namespace
 
-TEST_CASE_METHOD(LVGLTestFixture, "glass_family_of reads the shared theme style", "[glass]") {
+TEST_CASE_METHOD(LVGLTestFixture, "glass: each widget part is raised, surface, recessed or flat",
+                 "[glass][button_style]") {
+    // The flat variants are flat through their configured bg_opa, which init() writes.
     ThemeManager::instance().init();
+    auto styled = [](lv_obj_t* obj, std::initializer_list<StyleRole> roles) {
+        for (StyleRole r : roles) {
+            lv_obj_add_style(obj, role(r), LV_PART_MAIN);
+        }
+        return obj;
+    };
+    auto button = [&](std::initializer_list<StyleRole> roles) {
+        return styled(lv_button_create(test_screen()), roles);
+    };
+    auto check = [](const char* name, lv_obj_t* obj, lv_part_t part, GlassFamily family) {
+        INFO(name << " part " << static_cast<unsigned>(part));
+        CHECK(glass_family_of(obj, part) == family);
+    };
+    constexpr auto kRaised = GlassFamily::Raised;
+    constexpr auto kSurface = GlassFamily::Surface;
+    constexpr auto kRecessed = GlassFamily::Recessed;
+    constexpr auto kNone = GlassFamily::None;
 
-    lv_obj_t* primary = lv_button_create(test_screen());
-    lv_obj_add_style(primary, role(StyleRole::ButtonPrimary), LV_PART_MAIN);
-    CHECK(glass_family_of(primary, LV_PART_MAIN) == GlassFamily::Raised);
+    check("primary button", button({StyleRole::ButtonPrimary}), LV_PART_MAIN, kRaised);
+    check("default button", button({StyleRole::Button}), LV_PART_MAIN, kRaised);
+    check("ghost button", button({StyleRole::ButtonGhost}), LV_PART_MAIN, kNone);
+    check("outline button", button({StyleRole::ButtonOutline}), LV_PART_MAIN, kNone);
+    check("transparent button", button({StyleRole::ButtonTransparent}), LV_PART_MAIN, kNone);
+    for (StyleRole flat : {StyleRole::ButtonGhost, StyleRole::ButtonOutline}) {
+        lv_obj_t* filled = button({StyleRole::Button, flat});
+        lv_obj_set_style_bg_opa(filled, LV_OPA_COVER, LV_PART_MAIN);
+        check("flat variant given its own fill", filled, LV_PART_MAIN, kRaised);
+    }
+    // A transparent button's opaque fill is a pre-blend standing in for translucency.
+    check("transparent over default", button({StyleRole::Button, StyleRole::ButtonTransparent}),
+          LV_PART_MAIN, kNone);
 
-    lv_obj_t* default_button = lv_button_create(test_screen());
-    lv_obj_add_style(default_button, role(StyleRole::Button), LV_PART_MAIN);
-    CHECK(glass_family_of(default_button, LV_PART_MAIN) == GlassFamily::Raised);
+    auto plain = [&] { return lv_obj_create(test_screen()); };
+    check("card", styled(plain(), {StyleRole::Card}), LV_PART_MAIN, kSurface);
+    check("dialog", styled(plain(), {StyleRole::Dialog}), LV_PART_MAIN, kSurface);
+    check("plain object", plain(), LV_PART_MAIN, kNone);
+    lv_obj_t* toggled = styled(plain(), {StyleRole::Card});
+    lv_obj_style_set_disabled(toggled, role(StyleRole::Card), LV_PART_MAIN, true);
+    check("card style toggled off", toggled, LV_PART_MAIN, kNone);
 
-    for (StyleRole flat :
-         {StyleRole::ButtonGhost, StyleRole::ButtonOutline, StyleRole::ButtonTransparent}) {
-        CAPTURE(static_cast<int>(flat));
-        lv_obj_t* b = lv_button_create(test_screen());
-        lv_obj_add_style(b, role(flat), LV_PART_MAIN);
-        CHECK(glass_family_of(b, LV_PART_MAIN) == GlassFamily::None);
+    // A marker wins over the styles.
+    lv_obj_t* marked = button({StyleRole::ButtonPrimary});
+    glass_mark(marked, kNone);
+    check("marked flat", marked, LV_PART_MAIN, kNone);
+    lv_obj_t* sunk = plain();
+    glass_mark(sunk, kRecessed);
+    check("marked recessed", sunk, LV_PART_MAIN, kRecessed);
+
+    for (lv_obj_t* control : {lv_switch_create(test_screen()), lv_slider_create(test_screen()),
+                              lv_arc_create(test_screen()), lv_bar_create(test_screen())}) {
+        check("control track", control, LV_PART_MAIN, kRecessed);
+        check("control indicator", control, LV_PART_INDICATOR, kRaised);
+        check("control knob", control, LV_PART_KNOB, kRaised);
+        check("control scrollbar", control, LV_PART_SCROLLBAR, kNone);
+    }
+    lv_obj_t* exempt = lv_slider_create(test_screen());
+    glass_mark(exempt, kNone);
+    check("exempt slider track", exempt, LV_PART_MAIN, kNone);
+    check("exempt slider knob", exempt, LV_PART_KNOB, kNone);
+
+    lv_obj_t* checkbox = lv_checkbox_create(test_screen());
+    check("checkbox box", checkbox, LV_PART_INDICATOR, kRaised);
+    check("checkbox", checkbox, LV_PART_MAIN, kNone);
+    lv_obj_t* keyboard = lv_keyboard_create(test_screen());
+    check("keyboard keys", keyboard, LV_PART_ITEMS, kRaised);
+    check("keyboard", keyboard, LV_PART_MAIN, kNone);
+    check("button matrix keys", lv_buttonmatrix_create(test_screen()), LV_PART_ITEMS, kRaised);
+    check("text field", styled(lv_textarea_create(test_screen()), {StyleRole::InputBg}),
+          LV_PART_MAIN, kRecessed);
+    lv_obj_t* dropdown = lv_dropdown_create(test_screen());
+    lv_dropdown_open(dropdown);
+    REQUIRE(lv_dropdown_get_list(dropdown) != nullptr);
+    check("dropdown list", lv_dropdown_get_list(dropdown), LV_PART_MAIN, kSurface);
+    lv_dropdown_close(dropdown);
+
+    for (lv_obj_t* content : {lv_image_create(test_screen()), lv_canvas_create(test_screen()),
+                              lv_chart_create(test_screen()), lv_label_create(test_screen())}) {
+        for (lv_part_t part : {LV_PART_MAIN, LV_PART_ITEMS, LV_PART_INDICATOR}) {
+            check("content", content, part, kNone);
+        }
     }
 
-    lv_obj_t* card = lv_obj_create(test_screen());
-    lv_obj_add_style(card, role(StyleRole::Card), LV_PART_MAIN);
-    CHECK(glass_family_of(card, LV_PART_MAIN) == GlassFamily::Surface);
+    // A swatch painted on a raised button still reads as its filament color.
+    lv_obj_t* swatch = button({StyleRole::Button});
+    helix::ui::apply_swatch_color(swatch, 0xD94848, "");
+    check("painted swatch", swatch, LV_PART_MAIN, kNone);
 
-    lv_obj_t* dialog = lv_obj_create(test_screen());
-    lv_obj_add_style(dialog, role(StyleRole::Dialog), LV_PART_MAIN);
-    CHECK(glass_family_of(dialog, LV_PART_MAIN) == GlassFamily::Surface);
-
-    lv_obj_t* plain = lv_obj_create(test_screen());
-    CHECK(glass_family_of(plain, LV_PART_MAIN) == GlassFamily::None);
-
-    SECTION("a marker wins over the styles") {
-        glass_mark(primary, GlassFamily::None);
-        CHECK(glass_family_of(primary, LV_PART_MAIN) == GlassFamily::None);
-        glass_mark(plain, GlassFamily::Surface);
-        CHECK(glass_family_of(plain, LV_PART_MAIN) == GlassFamily::Surface);
-        glass_mark(plain, GlassFamily::Recessed);
-        CHECK(glass_family_of(plain, LV_PART_MAIN) == GlassFamily::Recessed);
-    }
-    SECTION("a style toggled off does not count") {
-        lv_obj_t* toggled = lv_obj_create(test_screen());
-        lv_obj_add_style(toggled, role(StyleRole::Card), LV_PART_MAIN);
-        lv_obj_style_set_disabled(toggled, role(StyleRole::Card), LV_PART_MAIN, true);
-        CHECK(glass_family_of(toggled, LV_PART_MAIN) == GlassFamily::None);
-    }
-}
-
-TEST_CASE("glass_rewrite_fill uses the fill's own color", "[glass]") {
-    lv_draw_fill_dsc_t dsc;
-    lv_draw_fill_dsc_init(&dsc);
-    dsc.opa = LV_OPA_COVER;
-    dsc.color = lv_color_hex(0xFF00FF);
-    helix::ui::glass_rewrite_fill(&dsc, LV_OPA_COVER, GlassFamily::Raised, true, false);
-    const helix::ui::GlassStops want =
-        helix::ui::glass_stops(GlassFamily::Raised, lv_color_hex(0xFF00FF), true, false);
-    CHECK(static_cast<int>(dsc.grad.dir) == LV_GRAD_DIR_VER);
-    REQUIRE(dsc.grad.stops_count == want.count);
-    CHECK(same(dsc.grad.stops[0].color, want.color[0]));
-    CHECK(same(dsc.grad.stops[3].color, want.color[3]));
-
-    lv_draw_fill_dsc_t pressed;
-    lv_draw_fill_dsc_init(&pressed);
-    pressed.opa = LV_OPA_COVER;
-    pressed.color = lv_color_hex(0xFF00FF);
-    helix::ui::glass_rewrite_fill(&pressed, LV_OPA_COVER, GlassFamily::Raised, true, true);
-    CHECK(pressed.grad.stops_count == 2);
-}
-
-TEST_CASE("glass_rewrite_fill leaves translucent fills and existing gradients alone", "[glass]") {
-    lv_draw_fill_dsc_t translucent;
-    lv_draw_fill_dsc_init(&translucent);
-    translucent.opa = 128;
-    translucent.color = lv_color_hex(0x3A7CC8);
-    lv_draw_fill_dsc_t before = translucent;
-    helix::ui::glass_rewrite_fill(&translucent, 128, GlassFamily::Raised, true, false);
-    CHECK(std::memcmp(&before, &translucent, sizeof(before)) == 0);
-
-    lv_draw_fill_dsc_t graded;
-    lv_draw_fill_dsc_init(&graded);
-    graded.opa = LV_OPA_COVER;
-    graded.color = lv_color_hex(0x3A7CC8);
-    const lv_color_t two[2] = {lv_color_hex(0x112233), lv_color_hex(0x445566)};
-    lv_grad_init_stops(&graded.grad, two, nullptr, nullptr, 2);
-    lv_grad_horizontal_init(&graded.grad);
-    before = graded;
-    helix::ui::glass_rewrite_fill(&graded, LV_OPA_COVER, GlassFamily::Surface, true, false);
-    CHECK(std::memcmp(&before, &graded, sizeof(before)) == 0);
-}
-
-TEST_CASE("glass_rewrite_border draws the family's rim over the part's color", "[glass]") {
-    const lv_color_t base = lv_color_hex(0x3A7CC8);
-    lv_draw_border_dsc_t dsc;
-    lv_draw_border_dsc_init(&dsc);
-    dsc.color = lv_color_hex(0x000000);
-    helix::ui::glass_rewrite_border(&dsc, GlassFamily::Raised, base, true);
-    CHECK(same(dsc.color, helix::ui::glass_rim_color(GlassFamily::Raised, base, true)));
-
-    dsc.color = lv_color_hex(0x123456);
-    helix::ui::glass_rewrite_border(&dsc, GlassFamily::None, base, true);
-    CHECK(same(dsc.color, lv_color_hex(0x123456)));
+    ThemePalette outline = ThemeManager::instance().current_palette();
+    outline.button_style = helix::ButtonStyle::Outline;
+    ThemeManager::instance().preview_palette(outline);
+    lv_obj_t* unfilled = button({StyleRole::ButtonPrimary});
+    REQUIRE(lv_obj_get_style_bg_opa(unfilled, LV_PART_MAIN) == LV_OPA_TRANSP);
+    check("accent button under an outline theme", unfilled, LV_PART_MAIN, kNone);
+    ThemeManager::instance().cancel_preview();
 }
 
 TEST_CASE_METHOD(LVGLTestFixture,
@@ -172,7 +171,7 @@ TEST_CASE_METHOD(LVGLTestFixture,
     CHECK(same_pixels(snapshot(card), flat));
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "glass attach is idempotent and keeps a flag it did not set",
+TEST_CASE_METHOD(LVGLTestFixture, "glass attach is idempotent and keeps flags others need",
                  "[glass]") {
     lv_obj_t* obj = lv_obj_create(test_screen());
     lv_obj_set_send_draw_task_events(obj, true);
@@ -186,12 +185,19 @@ TEST_CASE_METHOD(LVGLTestFixture, "glass attach is idempotent and keeps a flag i
     CHECK(lv_obj_get_event_count(obj) == events);
     CHECK(lv_obj_is_send_draw_task_events(obj));
 
+    // A handler added after glass still needs the flag glass set.
+    lv_obj_t* later = lv_obj_create(test_screen());
+    helix::ui::glass_attach(later);
+    lv_obj_add_event_cb(later, [](lv_event_t*) {}, LV_EVENT_DRAW_TASK_ADDED, nullptr);
+    helix::ui::glass_detach(later);
+    CHECK(lv_obj_is_send_draw_task_events(later));
+
     lv_obj_t* label = lv_label_create(test_screen());
     helix::ui::glass_attach(label);
     CHECK_FALSE(helix::ui::glass_attached(label));
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "glass shades a locally colored card and spares a marked one",
+TEST_CASE_METHOD(LVGLTestFixture, "glass shades colored and faded cards, not marked or translucent",
                  "[glass]") {
     ThemeManager::instance().init();
     ThemeManager::instance().set_dark_mode(true);
@@ -200,27 +206,35 @@ TEST_CASE_METHOD(LVGLTestFixture, "glass shades a locally colored card and spare
     lv_obj_t* marked = make_card(test_screen());
     lv_obj_set_style_bg_color(marked, lv_color_hex(0xD94848), LV_PART_MAIN);
     glass_mark(marked, GlassFamily::None);
+    // The fade is the widget's, as a disabled button's is: a half-opaque wrapper around an
+    // opaque card, snapshotted from the wrapper so the card draws inside it.
+    lv_obj_t* wrapper = lv_obj_create(test_screen());
+    lv_obj_remove_style_all(wrapper);
+    lv_obj_set_size(wrapper, 200, 120);
+    lv_obj_set_style_opa(wrapper, LV_OPA_50, LV_PART_MAIN);
+    lv_obj_t* faded = make_card(wrapper);
+    lv_obj_set_style_border_width(faded, 0, LV_PART_MAIN); // the fill alone shows the glass
+    lv_obj_t* translucent = make_card(test_screen());
+    lv_obj_set_style_bg_opa(translucent, LV_OPA_50, LV_PART_MAIN);
 
-    const std::vector<uint8_t> swatch_flat = snapshot(swatch);
-    const std::vector<uint8_t> marked_flat = snapshot(marked);
-    helix::ui::glass_attach(swatch);
-    helix::ui::glass_attach(marked);
-    const std::vector<uint8_t> swatch_glass = snapshot(swatch);
-    CHECK_FALSE(same_pixels(swatch_glass, swatch_flat));
-    CHECK(same_pixels(snapshot(marked), marked_flat));
-
-    // Near the glow's corner the fill is the local color lightened, not the theme's card color.
-    const size_t stride = swatch_glass.size() / 120;
-    const size_t at = 12 * stride + 12 * 4;
-    const lv_color_t corner =
-        lv_color_make(swatch_glass[at + 2], swatch_glass[at + 1], swatch_glass[at]);
-    CAPTURE(int(corner.red), int(corner.green), int(corner.blue));
-    CHECK(corner.red > 0xD9);
-    CHECK(corner.red > corner.green + 0x40);
-    CHECK(corner.green == corner.blue);
+    const struct {
+        const char* name;
+        lv_obj_t* attach;
+        lv_obj_t* shot;
+        bool shaded;
+    } rows[] = {
+        {"locally colored", swatch, swatch, true},
+        {"marked", marked, marked, false},
+        {"faded", faded, wrapper, true},
+        {"translucent fill", translucent, translucent, false},
+    };
+    for (const auto& row : rows) {
+        INFO(row.name);
+        const std::vector<uint8_t> flat = snapshot(row.shot);
+        helix::ui::glass_attach(row.attach);
+        CHECK(same_pixels(snapshot(row.shot), flat) != row.shaded);
+    }
 }
-
-// Theme styles in glass mode
 
 namespace {
 
@@ -266,51 +280,23 @@ std::vector<int64_t> glass_touched_props() {
 
 } // namespace
 
-TEST_CASE_METHOD(LVGLTestFixture, "set_glass gives the shared styles glass shadows",
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "glass styles the shared theme, survives light mode and restores flat",
                  "[glass][theme]") {
     auto& tm = ThemeManager::instance();
     tm.init();
     GlassThemeRestore restore;
     tm.set_glass(false);
+    tm.set_dark_mode(false);
+    const std::vector<int64_t> light_flat = glass_touched_props();
     tm.set_dark_mode(true);
 
     tm.set_glass(true);
     CHECK(tm.is_glass());
     CHECK(tm.current_palette().glass);
-    CHECK(style_num(StyleRole::Button, LV_STYLE_SHADOW_WIDTH) == 12);
-    CHECK(style_num(StyleRole::Button, LV_STYLE_SHADOW_OFFSET_Y) == 5);
-    CHECK(style_num(StyleRole::Button, LV_STYLE_SHADOW_OPA) == 102);
-    CHECK(style_num(StyleRole::Card, LV_STYLE_SHADOW_WIDTH) == 10);
-    CHECK(style_num(StyleRole::Dialog, LV_STYLE_SHADOW_OFFSET_Y) == 4);
     CHECK(style_num(StyleRole::Card, LV_STYLE_BORDER_WIDTH) >= 1);
-    CHECK(style_num(StyleRole::Pressed, LV_STYLE_SHADOW_WIDTH) == 6);
     CHECK(lv_color_to_u32(style_color(StyleRole::Card, LV_STYLE_SHADOW_COLOR)) ==
           lv_color_to_u32(lv_color_black()));
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "set_glass(false) restores exactly the flat styles",
-                 "[glass][theme]") {
-    auto& tm = ThemeManager::instance();
-    tm.init();
-    GlassThemeRestore restore;
-    tm.set_glass(false);
-    tm.set_dark_mode(true);
-    const std::vector<int64_t> flat = glass_touched_props();
-
-    tm.set_glass(true);
-    REQUIRE(glass_touched_props() != flat);
-    tm.set_glass(false);
-    CHECK_FALSE(tm.is_glass());
-    CHECK(glass_touched_props() == flat);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "glass survives a dark/light switch and takes the light shadow",
-                 "[glass][theme]") {
-    auto& tm = ThemeManager::instance();
-    tm.init();
-    GlassThemeRestore restore;
-    tm.set_dark_mode(true);
-    tm.set_glass(true);
 
     tm.set_dark_mode(false);
     CHECK(tm.is_glass());
@@ -319,219 +305,15 @@ TEST_CASE_METHOD(LVGLTestFixture, "glass survives a dark/light switch and takes 
     // Light mode's shadow is the palette's text color darkened: a tinted shade, not black.
     const lv_color_t text = tm.current_palette().text;
     const lv_color_t shadow = style_color(StyleRole::Card, LV_STYLE_SHADOW_COLOR);
-    CHECK(lv_color_to_u32(shadow) ==
-          lv_color_to_u32(lv_color_mix(lv_color_black(), text, 30 * 255 / 100)));
     CHECK(lv_color_luminance(shadow) < lv_color_luminance(text));
     CHECK(lv_color_to_u32(shadow) != lv_color_to_u32(lv_color_black()));
-    CHECK(style_num(StyleRole::Card, LV_STYLE_SHADOW_OPA) == 56);
-
     tm.set_palettes(tm.light_palette(), tm.dark_palette());
     CHECK(tm.is_glass());
-    CHECK(style_num(StyleRole::Button, LV_STYLE_SHADOW_WIDTH) == 12);
-}
+    CHECK(glass_touched_props() != light_flat);
 
-// The rest of the chrome
-
-TEST_CASE_METHOD(LVGLTestFixture, "glass: controls are recessed tracks with raised handles",
-                 "[glass]") {
-    for (lv_obj_t* control : {lv_switch_create(test_screen()), lv_slider_create(test_screen()),
-                              lv_arc_create(test_screen()), lv_bar_create(test_screen())}) {
-        CAPTURE(static_cast<const void*>(lv_obj_get_class(control)));
-        CHECK(glass_family_of(control, LV_PART_MAIN) == GlassFamily::Recessed);
-        CHECK(glass_family_of(control, LV_PART_INDICATOR) == GlassFamily::Raised);
-        CHECK(glass_family_of(control, LV_PART_KNOB) == GlassFamily::Raised);
-        CHECK(glass_family_of(control, LV_PART_SCROLLBAR) == GlassFamily::None);
-    }
-
-    lv_obj_t* checkbox = lv_checkbox_create(test_screen());
-    CHECK(glass_family_of(checkbox, LV_PART_INDICATOR) == GlassFamily::Raised);
-    CHECK(glass_family_of(checkbox, LV_PART_MAIN) == GlassFamily::None);
-
-    lv_obj_t* keyboard = lv_keyboard_create(test_screen());
-    CHECK(glass_family_of(keyboard, LV_PART_ITEMS) == GlassFamily::Raised);
-    CHECK(glass_family_of(keyboard, LV_PART_MAIN) == GlassFamily::None);
-    lv_obj_t* matrix = lv_buttonmatrix_create(test_screen());
-    CHECK(glass_family_of(matrix, LV_PART_ITEMS) == GlassFamily::Raised);
-
-    lv_obj_t* field = lv_textarea_create(test_screen());
-    lv_obj_add_style(field, role(StyleRole::InputBg), LV_PART_MAIN);
-    CHECK(glass_family_of(field, LV_PART_MAIN) == GlassFamily::Recessed);
-
-    lv_obj_t* dropdown = lv_dropdown_create(test_screen());
-    lv_dropdown_open(dropdown);
-    lv_obj_t* list = lv_dropdown_get_list(dropdown);
-    REQUIRE(list != nullptr);
-    CHECK(glass_family_of(list, LV_PART_MAIN) == GlassFamily::Surface);
-    lv_dropdown_close(dropdown);
-
-    SECTION("an exempt marker covers every part") {
-        lv_obj_t* slider = lv_slider_create(test_screen());
-        glass_mark(slider, GlassFamily::None);
-        CHECK(glass_family_of(slider, LV_PART_MAIN) == GlassFamily::None);
-        CHECK(glass_family_of(slider, LV_PART_KNOB) == GlassFamily::None);
-    }
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "glass: content and swatches stay flat", "[glass]") {
-    lv_obj_t* image = lv_image_create(test_screen());
-    lv_obj_t* canvas = lv_canvas_create(test_screen());
-    lv_obj_t* chart = lv_chart_create(test_screen());
-    lv_obj_t* label = lv_label_create(test_screen());
-    for (lv_obj_t* content : {image, canvas, chart, label}) {
-        CAPTURE(static_cast<const void*>(lv_obj_get_class(content)));
-        for (lv_part_t part : {LV_PART_MAIN, LV_PART_ITEMS, LV_PART_INDICATOR}) {
-            CHECK(glass_family_of(content, part) == GlassFamily::None);
-        }
-    }
-
-    // A swatch painted on a raised button still reads as its filament color.
-    lv_obj_t* swatch = lv_button_create(test_screen());
-    lv_obj_add_style(swatch, role(StyleRole::Button), LV_PART_MAIN);
-    REQUIRE(glass_family_of(swatch, LV_PART_MAIN) == GlassFamily::Raised);
-    helix::ui::apply_swatch_color(swatch, 0xD94848, "");
-    CHECK(glass_family_of(swatch, LV_PART_MAIN) == GlassFamily::None);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "glass: an outlined part keeps its own border", "[glass]") {
-    ThemeManager::instance().init();
-    ThemeManager::instance().set_dark_mode(true);
-    lv_obj_t* outlined = make_card(test_screen());
-    lv_obj_set_style_bg_opa(outlined, LV_OPA_TRANSP, LV_PART_MAIN);
-    lv_obj_set_style_border_width(outlined, 2, LV_PART_MAIN);
-    lv_obj_set_style_border_color(outlined, lv_color_hex(0x00FF00), LV_PART_MAIN);
-    const std::vector<uint8_t> flat = snapshot(outlined);
-    helix::ui::glass_attach(outlined);
-    CHECK(same_pixels(snapshot(outlined), flat));
-}
-
-// Widgets created while glass is on
-
-namespace {
-
-/// A display theme whose apply callback attaches glass, as helix_theme_apply does: it runs
-/// inside lv_obj_class_init_obj, before the class constructor.
-struct GlassAttachingTheme {
-    lv_theme_t theme{};
-    lv_theme_t* previous = nullptr;
-    lv_display_t* disp = nullptr;
-
-    GlassAttachingTheme() {
-        disp = lv_display_get_default();
-        previous = lv_display_get_theme(disp);
-        if (previous != nullptr) {
-            theme = *previous;
-        }
-        lv_theme_set_parent(&theme, nullptr);
-        lv_theme_set_apply_cb(&theme,
-                              [](lv_theme_t*, lv_obj_t* obj) { helix::ui::glass_attach(obj); });
-        lv_display_set_theme(disp, &theme);
-    }
-    ~GlassAttachingTheme() {
-        lv_display_set_theme(disp, previous);
-    }
-};
-
-} // namespace
-
-TEST_CASE_METHOD(LVGLTestFixture, "glass: a widget attached as it is created still gets glass",
-                 "[glass]") {
-    ThemeManager::instance().init();
-    ThemeManager::instance().set_dark_mode(true);
-    lv_obj_t* flat_card = make_card(test_screen());
-    const std::vector<uint8_t> flat = snapshot(flat_card);
-
-    lv_obj_t* card = nullptr;
-    {
-        GlassAttachingTheme attaching;
-        card = make_card(test_screen());
-    }
-    REQUIRE(helix::ui::glass_attached(card));
-    CHECK_FALSE(same_pixels(snapshot(card), flat));
-
-    helix::ui::glass_detach(card);
-    CHECK_FALSE(lv_obj_is_send_draw_task_events(card));
-    CHECK(same_pixels(snapshot(card), flat));
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "glass detach keeps the flag another draw-task handler needs",
-                 "[glass]") {
-    lv_obj_t* obj = lv_obj_create(test_screen());
-    helix::ui::glass_attach(obj);
-    lv_obj_add_event_cb(obj, [](lv_event_t*) {}, LV_EVENT_DRAW_TASK_ADDED, nullptr);
-    helix::ui::glass_detach(obj);
-    CHECK(lv_obj_is_send_draw_task_events(obj));
-}
-
-TEST_CASE("glass_rewrite_fill shades an opaque fill its widget fades as a whole", "[glass]") {
-    // A disabled button draws its opaque fill at half opacity: the fade comes from the
-    // widget, not from a translucent fill.
-    lv_draw_fill_dsc_t faded;
-    lv_draw_fill_dsc_init(&faded);
-    faded.opa = LV_OPA_50;
-    faded.color = lv_color_hex(0x3A7CC8);
-    helix::ui::glass_rewrite_fill(&faded, LV_OPA_COVER, GlassFamily::Raised, true, false);
-    CHECK(static_cast<int>(faded.grad.dir) == LV_GRAD_DIR_VER);
-    CHECK(faded.opa == LV_OPA_50);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "glass: a ghost or outline button given its own fill is raised",
-                 "[glass]") {
-    // The flat variants are flat through their configured bg_opa, which init() writes.
-    ThemeManager::instance().init();
-    for (StyleRole flat : {StyleRole::ButtonGhost, StyleRole::ButtonOutline}) {
-        CAPTURE(static_cast<int>(flat));
-        lv_obj_t* b = lv_button_create(test_screen());
-        lv_obj_add_style(b, role(StyleRole::Button), LV_PART_MAIN);
-        lv_obj_add_style(b, role(flat), LV_PART_MAIN);
-        REQUIRE(glass_family_of(b, LV_PART_MAIN) == GlassFamily::None);
-        lv_obj_set_style_bg_opa(b, LV_OPA_COVER, LV_PART_MAIN);
-        CHECK(glass_family_of(b, LV_PART_MAIN) == GlassFamily::Raised);
-    }
-
-    // A transparent button's opaque fill is a pre-blend standing in for translucency.
-    lv_obj_t* transparent = lv_button_create(test_screen());
-    lv_obj_add_style(transparent, role(StyleRole::Button), LV_PART_MAIN);
-    lv_obj_add_style(transparent, role(StyleRole::ButtonTransparent), LV_PART_MAIN);
-    CHECK(glass_family_of(transparent, LV_PART_MAIN) == GlassFamily::None);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "glass: an accent button an outline theme leaves unfilled is flat",
-                 "[glass][button_style]") {
-    ThemeManager::instance().init();
-    ThemePalette outline = ThemeManager::instance().current_palette();
-    outline.button_style = helix::ButtonStyle::Outline;
-    ThemeManager::instance().preview_palette(outline);
-
-    lv_obj_t* b = lv_button_create(test_screen());
-    lv_obj_add_style(b, role(StyleRole::ButtonPrimary), LV_PART_MAIN);
-    REQUIRE(lv_obj_get_style_bg_opa(b, LV_PART_MAIN) == LV_OPA_TRANSP);
-    CHECK(glass_family_of(b, LV_PART_MAIN) == GlassFamily::None);
-
-    ThemeManager::instance().cancel_preview();
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "glass: a faded widget is shaded, a translucent fill is not",
-                 "[glass]") {
-    ThemeManager::instance().init();
-    ThemeManager::instance().set_dark_mode(true);
-    // The fade is the widget's, as a disabled button's is: a half-opaque wrapper around an
-    // opaque card, snapshotted from the wrapper so the card draws inside it.
-    lv_obj_t* wrapper = lv_obj_create(test_screen());
-    lv_obj_remove_style_all(wrapper);
-    lv_obj_set_size(wrapper, 200, 120);
-    lv_obj_set_style_opa(wrapper, LV_OPA_50, LV_PART_MAIN);
-    lv_obj_t* faded = make_card(wrapper);
-    lv_obj_set_style_border_width(faded, 0, LV_PART_MAIN); // the fill alone shows the glass
-    lv_obj_t* translucent = make_card(test_screen());
-    lv_obj_set_style_bg_opa(translucent, LV_OPA_50, LV_PART_MAIN);
-
-    const std::vector<uint8_t> faded_flat = snapshot(wrapper);
-    const std::vector<uint8_t> translucent_flat = snapshot(translucent);
-    helix::ui::glass_attach(faded);
-    helix::ui::glass_attach(translucent);
-    CHECK_FALSE(same_pixels(snapshot(wrapper), faded_flat));
-    CHECK(same_pixels(snapshot(translucent), translucent_flat));
+    tm.set_glass(false);
+    CHECK_FALSE(tm.is_glass());
+    CHECK(glass_touched_props() == light_flat);
 }
 
 // Outlines

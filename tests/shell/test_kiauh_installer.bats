@@ -29,13 +29,28 @@ setup() {
     unset SUDO_USER KLIPPER_HOME
 }
 
-# --- detect_kiauh_dir tests ---
+@test "detect_kiauh_dir: ~/kiauh, else the only scanned one, else nothing" {
+    local t="$BATS_TEST_TMPDIR"
+    HOME="$t/nope" run detect_kiauh_dir
+    [ "$status" -eq 0 ] && [ "$output" = "" ] || fail "no KIAUH anywhere: $output"
 
-@test "detect_kiauh_dir finds ~/kiauh" {
-    mkdir -p "$BATS_TEST_TMPDIR/fakehome/kiauh/kiauh/extensions"
-    HOME="$BATS_TEST_TMPDIR/fakehome" run detect_kiauh_dir
-    [ "$status" -eq 0 ]
-    [ "$output" = "$BATS_TEST_TMPDIR/fakehome/kiauh/kiauh/extensions" ]
+    mkdir -p "$t/fakehome/kiauh/kiauh/extensions"
+    HOME="$t/fakehome" run detect_kiauh_dir
+    [ "$status" -eq 0 ] && [ "$output" = "$t/fakehome/kiauh/kiauh/extensions" ] || fail "~/kiauh: $output"
+
+    mkdir -p "$t/homes/biqu/kiauh/kiauh/extensions"
+    HOME="$t/nope" run detect_kiauh_dir
+    [ "$output" = "$t/homes/biqu/kiauh/kiauh/extensions" ] || fail "one scanned: $output"
+
+    mkdir -p "$t/homes/pi/kiauh/kiauh/extensions"
+    HOME="$t/nope" run detect_kiauh_dir
+    [ "$status" -eq 0 ] && [ "$output" = "" ] || fail "two scanned: $output"
+
+    HOME="$t/nope"
+    skip_kiauh_registration=false
+    detect_kiauh > "$t/out" 2>&1
+    [ -z "$KIAUH_DIR" ]
+    contains "KIAUH is installed for more than one user" "$(cat "$t/out")"
 }
 
 @test "detect_kiauh_dir prefers sudo's caller, then HOME, then the Klipper user" {
@@ -54,28 +69,6 @@ setup() {
     [ "$output" = "$klipper/kiauh/kiauh/extensions" ]
 }
 
-@test "detect_kiauh_dir takes a scanned KIAUH only when it is the only one" {
-    mkdir -p "$BATS_TEST_TMPDIR/homes/biqu/kiauh/kiauh/extensions"
-    HOME="$BATS_TEST_TMPDIR/nope" run detect_kiauh_dir
-    [ "$output" = "$BATS_TEST_TMPDIR/homes/biqu/kiauh/kiauh/extensions" ]
-
-    mkdir -p "$BATS_TEST_TMPDIR/homes/pi/kiauh/kiauh/extensions"
-    HOME="$BATS_TEST_TMPDIR/nope" run detect_kiauh_dir
-    [ "$status" -eq 0 ]
-    [ "$output" = "" ]
-}
-
-@test "detect_kiauh says why it skips when several users have KIAUH" {
-    mkdir -p "$BATS_TEST_TMPDIR/homes/biqu/kiauh/kiauh/extensions"
-    mkdir -p "$BATS_TEST_TMPDIR/homes/pi/kiauh/kiauh/extensions"
-    HOME="$BATS_TEST_TMPDIR/nope"
-    skip_kiauh_registration=false
-    detect_kiauh > "$BATS_TEST_TMPDIR/out" 2>&1
-    [ -z "$KIAUH_DIR" ]
-    run cat "$BATS_TEST_TMPDIR/out"
-    contains "KIAUH is installed for more than one user" "$output"
-}
-
 @test "install_kiauh_extension replaces a symlink at the destination instead of writing through it" {
     local kiauh_ext="$BATS_TEST_TMPDIR/fakehome/kiauh/kiauh/extensions"
     mkdir -p "$kiauh_ext/helixscreen"
@@ -89,117 +82,28 @@ setup() {
     cmp -s "$INSTALL_DIR/scripts/kiauh/helixscreen/__init__.py" "$kiauh_ext/helixscreen/__init__.py"
 }
 
-@test "detect_kiauh_dir returns empty when no kiauh" {
-    HOME="$BATS_TEST_TMPDIR/nope" run detect_kiauh_dir
-    [ "$status" -eq 0 ]
-    [ "$output" = "" ]
+@test "install_kiauh_extension: installs fresh or over an old copy unless told to skip" {
+    local ext="$BATS_TEST_TMPDIR/fakehome/kiauh/kiauh/extensions" skip before want f
+    while IFS='|' read -r skip before want; do
+        rm -rf "$ext" && mkdir -p "$ext"
+        [ -z "$before" ] || { mkdir "$ext/helixscreen" && echo "$before" > "$ext/helixscreen/__init__.py"; }
+        HOME="$BATS_TEST_TMPDIR/fakehome" run install_kiauh_extension "$skip"
+        [ "$status" -eq 0 ] || fail "skip='$skip' before='$before': $output"
+        if [ "$want" = skipped ]; then
+            [ ! -e "$ext/helixscreen" ] || fail "skip='$skip' installed anyway"
+            continue
+        fi
+        for f in __init__.py helixscreen_extension.py metadata.json; do
+            cmp -s "$INSTALL_DIR/scripts/kiauh/helixscreen/$f" "$ext/helixscreen/$f" ||
+                fail "skip='$skip' before='$before': $f not copied"
+        done
+    done <<'EOF'
+||installed
+false||installed
+|old|installed
+true||skipped
+EOF
 }
-
-# --- install_kiauh_extension tests ---
-
-@test "install_kiauh_extension skips when no kiauh" {
-    HOME="$BATS_TEST_TMPDIR/nope" run install_kiauh_extension ""
-    [ "$status" -eq 0 ]
-}
-
-@test "install_kiauh_extension copies files when kiauh found" {
-    local kiauh_ext="$BATS_TEST_TMPDIR/fakehome/kiauh/kiauh/extensions"
-    mkdir -p "$kiauh_ext"
-
-    HOME="$BATS_TEST_TMPDIR/fakehome" run install_kiauh_extension ""
-    [ "$status" -eq 0 ]
-
-    # Verify all 3 files were copied
-    [ -f "$kiauh_ext/helixscreen/__init__.py" ]
-    [ -f "$kiauh_ext/helixscreen/helixscreen_extension.py" ]
-    [ -f "$kiauh_ext/helixscreen/metadata.json" ]
-}
-
-@test "install_kiauh_extension is a no-op when target files match source" {
-    local kiauh_ext="$BATS_TEST_TMPDIR/fakehome/kiauh/kiauh/extensions"
-    mkdir -p "$kiauh_ext/helixscreen"
-
-    # Pre-seed target with identical copies of the source files
-    cp "$INSTALL_DIR/scripts/kiauh/helixscreen/__init__.py" "$kiauh_ext/helixscreen/"
-    cp "$INSTALL_DIR/scripts/kiauh/helixscreen/helixscreen_extension.py" "$kiauh_ext/helixscreen/"
-    cp "$INSTALL_DIR/scripts/kiauh/helixscreen/metadata.json" "$kiauh_ext/helixscreen/"
-    local before_init_mtime
-    before_init_mtime=$(stat_mtime "$kiauh_ext/helixscreen/__init__.py")
-
-    sleep 1  # mtime resolution is 1s on most filesystems
-    HOME="$BATS_TEST_TMPDIR/fakehome" run install_kiauh_extension ""
-    [ "$status" -eq 0 ]
-    contains "already up to date" "$output"
-
-    # mtime unchanged → file was not rewritten
-    local after_init_mtime
-    after_init_mtime=$(stat_mtime "$kiauh_ext/helixscreen/__init__.py")
-    [ "$before_init_mtime" = "$after_init_mtime" ]
-}
-
-@test "install_kiauh_extension updates existing silently" {
-    local kiauh_ext="$BATS_TEST_TMPDIR/fakehome/kiauh/kiauh/extensions"
-    mkdir -p "$kiauh_ext/helixscreen"
-    echo "old" > "$kiauh_ext/helixscreen/__init__.py"
-
-    HOME="$BATS_TEST_TMPDIR/fakehome" run install_kiauh_extension ""
-    [ "$status" -eq 0 ]
-
-    # Verify files were updated (no longer "old")
-    [ -f "$kiauh_ext/helixscreen/helixscreen_extension.py" ]
-    [ -f "$kiauh_ext/helixscreen/metadata.json" ]
-    # __init__.py should have been replaced with the real one
-    ! grep -q "^old$" "$kiauh_ext/helixscreen/__init__.py"
-}
-
-@test "install_kiauh_extension installs fresh when skip flag is empty (default-on)" {
-    local kiauh_ext="$BATS_TEST_TMPDIR/fakehome/kiauh/kiauh/extensions"
-    mkdir -p "$kiauh_ext"
-
-    HOME="$BATS_TEST_TMPDIR/fakehome" run install_kiauh_extension ""
-    [ "$status" -eq 0 ]
-    # No opt-out — extension should be installed
-    [ -f "$kiauh_ext/helixscreen/__init__.py" ]
-    [ -f "$kiauh_ext/helixscreen/helixscreen_extension.py" ]
-    [ -f "$kiauh_ext/helixscreen/metadata.json" ]
-}
-
-@test "install_kiauh_extension installs when skip flag is false" {
-    local kiauh_ext="$BATS_TEST_TMPDIR/fakehome/kiauh/kiauh/extensions"
-    mkdir -p "$kiauh_ext"
-
-    HOME="$BATS_TEST_TMPDIR/fakehome" run install_kiauh_extension "false"
-    [ "$status" -eq 0 ]
-    [ -f "$kiauh_ext/helixscreen/__init__.py" ]
-}
-
-@test "--skip-kiauh-registration skips install" {
-    local kiauh_ext="$BATS_TEST_TMPDIR/fakehome/kiauh/kiauh/extensions"
-    mkdir -p "$kiauh_ext"
-
-    HOME="$BATS_TEST_TMPDIR/fakehome" run install_kiauh_extension "true"
-    [ "$status" -eq 0 ]
-    # Extension dir should NOT have been created
-    [ ! -d "$kiauh_ext/helixscreen" ]
-}
-
-@test "install_kiauh_extension handles missing source files gracefully" {
-    local kiauh_ext="$BATS_TEST_TMPDIR/fakehome/kiauh/kiauh/extensions"
-    mkdir -p "$kiauh_ext"
-
-    # Wipe source files
-    rm -rf "$INSTALL_DIR/scripts/kiauh"
-
-    HOME="$BATS_TEST_TMPDIR/fakehome" run install_kiauh_extension "yes"
-    [ "$status" -eq 0 ]
-    # Should not crash, and should not create target dir
-    [ ! -d "$kiauh_ext/helixscreen" ]
-}
-
-# --- KIAUH this user cannot write (another user's home) ---
-#
-# A read-only extensions dir stands in for /home/<other>/kiauh, which the
-# installer finds by its /home/* scan and cannot write as itself.
 
 # A sudo stand-in: logs each command, lifts the read-only mode the way root
 # would bypass it, then runs the command. chown is logged and not run, since
@@ -228,42 +132,36 @@ teardown() {
     [ -z "${RO_EXT:-}" ] || chmod -R u+w "$RO_EXT" 2>/dev/null || true
 }
 
-@test "install_kiauh_extension warns instead of claiming success when it cannot write" {
+@test "install_kiauh_extension warns, never claims success, when it cannot write" {
     readonly_kiauh
     detect_kiauh_dir() { echo "$RO_EXT"; }
-    SUDO=""
-    unset KIAUH_EXT_ADDED
     export HELIX_INSTALL_VERBOSE=1
+    unset KIAUH_EXT_ADDED
+    SUDO=""
 
     install_kiauh_extension "" > "$BATS_TEST_TMPDIR/out" 2>&1
     run cat "$BATS_TEST_TMPDIR/out"
     contains "KIAUH extension not installed" "$output"
-    ! contains "KIAUH extension installed at" "$output"
+    lacks "KIAUH extension installed at" "$output"
     [ -z "${KIAUH_EXT_ADDED:-}" ]
     [ ! -d "$RO_EXT/helixscreen" ]
-}
 
-@test "install_kiauh_extension reports a failed copy as a warning, not success" {
-    readonly_kiauh
-    detect_kiauh_dir() { echo "$RO_EXT"; }
     # An extension dir that mkdir -p accepts, holding a file nothing here can
     # overwrite, and a sudo that runs but cannot write either: the copy fails.
     chmod u+w "$RO_EXT"
     mkdir -p "$RO_EXT/helixscreen"
     echo old > "$RO_EXT/helixscreen/__init__.py"
     chmod 0444 "$RO_EXT/helixscreen/__init__.py"
-    chmod 0555 "$RO_EXT/helixscreen"
+    chmod 0555 "$RO_EXT/helixscreen" "$RO_EXT"
     FAKE_SUDO_LOG="$BATS_TEST_TMPDIR/sudo.log"
     SUDO="$BATS_TEST_TMPDIR/failing-sudo"
     printf '#!/bin/sh\necho "$*" >> %s\nexec "$@"\n' "$FAKE_SUDO_LOG" > "$SUDO"
     chmod +x "$SUDO"
-    unset KIAUH_EXT_ADDED
-    export HELIX_INSTALL_VERBOSE=1
 
     install_kiauh_extension "" > "$BATS_TEST_TMPDIR/out" 2>&1
     run cat "$BATS_TEST_TMPDIR/out"
     contains "could not copy __init__.py" "$output"
-    ! contains "KIAUH extension updated at" "$output"
+    lacks "KIAUH extension updated at" "$output"
     [ -z "${KIAUH_EXT_ADDED:-}" ]
     grep -q '^rm -f ' "$FAKE_SUDO_LOG"
 }

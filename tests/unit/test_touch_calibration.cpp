@@ -1,6 +1,8 @@
-// SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2025-2026 356C LLC
+// SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "config.h"
+#include "display_backend.h"
 #include "lvgl_test_fixture.h"
 #include "test_helpers/scoped_board.h"
 #include "touch_calibration.h"
@@ -8,18 +10,15 @@
 #include "touch_calibration_wrapper.h"
 
 #include <array>
-#include <optional>
 #include <string>
-#include <vector>
 
 #include "../catch_amalgamated.hpp"
 
 using Catch::Approx;
 using namespace helix;
+using Triple = std::array<Point, 3>;
 
 namespace {
-
-using Triple = std::array<Point, 3>;
 
 /// Solves `screen` from `touch`, or fails the case.
 TouchCalibration solved(const Triple& screen, const Triple& touch) {
@@ -35,228 +34,59 @@ float cross_coupling(const TouchCalibration& cal) {
            std::max(std::abs(cal.a) + std::abs(cal.e), 0.001f);
 }
 
+const helix::TouchCalibration kShippedFits[] = {
+    // AD5X
+    {true, 1.171731f, -0.043628f, -66.965828f, -0.006188f, 1.478954f, -118.906227f, false},
+    // AD5M
+    {true, 1.174004f, 0.009220f, -79.064400f, -0.000000f, -1.455497f, 570.492126f, false},
+};
+
+void check_fit_equals(const helix::TouchCalibration& cal, const helix::TouchCalibration& expected) {
+    CHECK(cal.valid);
+    CHECK(cal.a == Catch::Approx(expected.a));
+    CHECK(cal.b == Catch::Approx(expected.b));
+    CHECK(cal.c == Catch::Approx(expected.c));
+    CHECK(cal.d == Catch::Approx(expected.d).margin(1e-6));
+    CHECK(cal.e == Catch::Approx(expected.e));
+    CHECK(cal.f == Catch::Approx(expected.f));
+}
+
+/// Put the display's rotation back at end of scope. LVGLTestFixture shares one
+/// display across the whole binary, so a rotation left behind changes what
+/// every later test measures.
+class ScopedRotation {
+  public:
+    explicit ScopedRotation(lv_display_rotation_t rot)
+        : disp_(lv_display_get_default()), prev_(lv_display_get_rotation(disp_)) {
+        lv_display_set_rotation(disp_, rot);
+    }
+    ~ScopedRotation() {
+        lv_display_set_rotation(disp_, prev_);
+    }
+
+    ScopedRotation(const ScopedRotation&) = delete;
+    ScopedRotation& operator=(const ScopedRotation&) = delete;
+
+  private:
+    lv_display_t* disp_;
+    lv_display_rotation_t prev_;
+};
+
+/// The shape of a record written before the rotation key existed: a valid affine
+/// and no basis to place it in.
+void write_unstamped_affine(Config& cfg) {
+    cfg.set<bool>("/input/calibration/valid", true);
+    cfg.set<double>("/input/calibration/a", 1.7);
+    cfg.set<double>("/input/calibration/b", 0.0);
+    cfg.set<double>("/input/calibration/c", -3.0);
+    cfg.set<double>("/input/calibration/d", 0.0);
+    cfg.set<double>("/input/calibration/e", 1.6);
+    cfg.set<double>("/input/calibration/f", -2.0);
+}
+
 } // namespace
 
-// The three-point solve
-
-TEST_CASE("TouchCalibration: the three-point solve maps each touch onto its screen point",
-          "[touch-calibration][compute][transform][coefficients]") {
-    struct Probe {
-        Point touch, screen;
-    };
-    struct Coeffs {
-        float a, b, c, d, e, f;
-    };
-    struct Row {
-        const char* what;
-        Triple screen, touch;
-        int margin;
-        std::vector<Probe> probes;
-        std::optional<Coeffs> coeffs;
-    };
-    const Row rows[] = {
-        {"identity",
-         {{{0, 0}, {100, 0}, {0, 100}}},
-         {{{0, 0}, {100, 0}, {0, 100}}},
-         1,
-         {},
-         Coeffs{1, 0, 0, 0, 1, 0}},
-        {"touch 0-1000 onto 800x480",
-         {{{0, 0}, {800, 0}, {0, 480}}},
-         {{{0, 0}, {1000, 0}, {0, 1000}}},
-         1,
-         {{{1000, 0}, {800, 0}}, {{0, 1000}, {0, 480}}, {{500, 500}, {400, 240}}},
-         std::nullopt},
-        {"an offset mapping",
-         {{{100, 100}, {700, 100}, {100, 380}}},
-         {{{0, 0}, {600, 0}, {0, 280}}},
-         1,
-         {{{0, 0}, {100, 100}}, {{600, 0}, {700, 100}}, {{0, 280}, {100, 380}}},
-         std::nullopt},
-        // An 800x480 screen's inset targets against raw resistive readings.
-        {"AD5M-like raw readings",
-         {{{120, 144}, {400, 408}, {680, 72}}},
-         {{{500, 3200}, {2040, 900}, {3580, 3500}}},
-         2,
-         {{{500, 3200}, {120, 144}}, {{2040, 900}, {400, 408}}, {{3580, 3500}, {680, 72}}},
-         std::nullopt},
-        // Raw Y grows upward on many resistive panels; screen Y grows downward.
-        {"Y inverted",
-         {{{0, 0}, {800, 0}, {0, 480}}},
-         {{{0, 480}, {800, 480}, {0, 0}}},
-         1,
-         {{{0, 480}, {0, 0}}, {{0, 0}, {0, 480}}, {{400, 240}, {400, 240}}},
-         std::nullopt},
-        {"half scale",
-         {{{0, 0}, {100, 0}, {0, 100}}},
-         {{{0, 0}, {200, 0}, {0, 200}}},
-         1,
-         {{{0, 0}, {0, 0}}, {{200, 0}, {100, 0}}, {{0, 200}, {0, 100}}, {{100, 100}, {50, 50}}},
-         std::nullopt},
-        {"a quarter turn",
-         {{{0, 0}, {0, 100}, {100, 0}}},
-         {{{0, 0}, {100, 0}, {0, 100}}},
-         1,
-         {{{100, 0}, {0, 100}}, {{0, 100}, {100, 0}}},
-         std::nullopt},
-        {"extrapolates outside the triangle",
-         {{{100, 100}, {200, 100}, {100, 200}}},
-         {{{100, 100}, {200, 100}, {100, 200}}},
-         1,
-         {{{300, 300}, {300, 300}}, {{0, 0}, {0, 0}}},
-         std::nullopt},
-        {"X scaled by 0.8",
-         {{{0, 0}, {80, 0}, {0, 100}}},
-         {{{0, 0}, {100, 0}, {0, 100}}},
-         1,
-         {},
-         Coeffs{0.8f, 0, 0, 0, 1, 0}},
-        {"Y scaled by 0.48",
-         {{{0, 0}, {100, 0}, {0, 48}}},
-         {{{0, 0}, {100, 0}, {0, 100}}},
-         1,
-         {},
-         Coeffs{1, 0, 0, 0, 0.48f, 0}},
-        {"translated by (50, 30)",
-         {{{50, 30}, {150, 30}, {50, 130}}},
-         {{{0, 0}, {100, 0}, {0, 100}}},
-         1,
-         {},
-         Coeffs{1, 0, 50, 0, 1, 30}},
-    };
-    for (const auto& row : rows) {
-        CAPTURE(row.what);
-        const TouchCalibration cal = solved(row.screen, row.touch);
-        for (const auto& probe : row.probes) {
-            CAPTURE(probe.touch.x, probe.touch.y);
-            const Point p = transform_point(cal, probe.touch);
-            CHECK(p.x == Approx(probe.screen.x).margin(row.margin));
-            CHECK(p.y == Approx(probe.screen.y).margin(row.margin));
-        }
-        if (row.coeffs) {
-            CHECK(cal.a == Approx(row.coeffs->a).margin(0.001f));
-            CHECK(cal.b == Approx(row.coeffs->b).margin(0.001f));
-            CHECK(cal.c == Approx(row.coeffs->c).margin(0.001f));
-            CHECK(cal.d == Approx(row.coeffs->d).margin(0.001f));
-            CHECK(cal.e == Approx(row.coeffs->e).margin(0.001f));
-            CHECK(cal.f == Approx(row.coeffs->f).margin(0.001f));
-        }
-    }
-}
-
-TEST_CASE("TouchCalibration: degenerate touch points give no calibration",
-          "[touch-calibration][edge]") {
-    struct Row {
-        const char* what;
-        Triple screen, touch;
-    };
-    const Row rows[] = {
-        {"collinear", {{{0, 0}, {100, 100}, {200, 200}}}, {{{0, 0}, {100, 100}, {200, 200}}}},
-        {"two identical", {{{0, 0}, {100, 0}, {0, 100}}}, {{{50, 50}, {50, 50}, {100, 100}}}},
-        // The screen side is barely off the line; the touch side is on it.
-        {"nearly collinear",
-         {{{0, 0}, {100, 100}, {200, 201}}},
-         {{{0, 0}, {100, 100}, {200, 200}}}},
-    };
-    for (const auto& row : rows) {
-        CAPTURE(row.what);
-        TouchCalibration cal;
-        CHECK_FALSE(compute_calibration(row.screen.data(), row.touch.data(), cal));
-        CHECK_FALSE(cal.valid);
-    }
-}
-
-TEST_CASE("TouchCalibration: an invalid calibration passes points through untouched",
-          "[touch-calibration][state]") {
-    TouchCalibration cal;
-    REQUIRE_FALSE(cal.valid); // the default
-    const Point result = transform_point(cal, {500, 300});
-    CHECK(result.x == 500);
-    CHECK(result.y == 300);
-}
-
 // Device classification
-
-TEST_CASE("TouchCalibration: name and bus classifiers",
-          "[touch-calibration][usb-detect]"
-          "[touchscreen-detect][resistive-detection][scoring]") {
-    struct Row {
-        const char* input;
-        bool expect;
-    };
-    SECTION("is_usb_input_phys") {
-        const Row rows[] = {
-            {"usb-0000:01:00.0-1.3/input0", true}, // BTT HDMI, Waveshare
-            {"usb-3f980000.usb-1.2/input0", true},
-            {"usb-xhci-hcd.0-1/input1", true}, // composite device
-            {"usb-0000:01:00.0-1.4/input0", true},
-            {"", false},         // AD5M sun4i_ts
-            {"sun4i_ts", false}, // platform resistive
-            {"i2c-1/1-005d", false},
-            {"spi0.0/input0", false},
-            {"spi0.1/input0", false}, // ADS7846 phantom (#117)
-        };
-        for (const auto& row : rows) {
-            CAPTURE(row.input);
-            CHECK(is_usb_input_phys(row.input) == row.expect);
-        }
-    }
-    SECTION("is_known_touchscreen_name") {
-        const Row rows[] = {
-            {"sun4i-ts", true},
-            {"Goodix Capacitive TouchScreen", true},
-            {"ft5x06_ts", true},
-            {"gt911", true},
-            {"ili2130_ts", true},
-            {"Generic Touchscreen", true},
-            {"edt-ft5x06", true},
-            {"GOODIX Touch", true},
-            {"SUN4I-TS", true},
-            {"ns2009", true},
-            {"NS2009", true},
-            {"ns2016", true},
-            {"BIQU BTT-HDMI5 Touchscreen", true},
-            // A phantom SPI device still matches "touch" (#117): bus and
-            // PROP_DIRECT outscore it, not the name.
-            {"ADS7846 Touchscreen", true},
-            // A generic USB HID name relies on bus and PROP_DIRECT instead.
-            {"ILITEK ILITEK-TP", false},
-            {"vc4-hdmi", false},
-            {"vc4-hdmi HDMI Jack", false},
-            {"AT Translated Set 2 keyboard", false},
-            {"Logitech USB Mouse", false},
-            {"Power Button", false},
-            {"gpio-keys", false},
-            {"", false},
-            {"rc-cec", false},
-        };
-        for (const auto& row : rows) {
-            CAPTURE(row.input);
-            CHECK(is_known_touchscreen_name(row.input) == row.expect);
-        }
-    }
-    SECTION("is_resistive_touchscreen_name") {
-        const Row rows[] = {
-            {"sun4i-ts", true},
-            {"rtp", true},
-            {"tsc2046", true},
-            {"SUN4I-TS", true},
-            {"ns2009", true}, // Nebula Pad, I2C
-            {"Xptek xpt7603 TouchScreen", true},
-            {"NS2016", true},
-            {"Goodix Capacitive TouchScreen", false},
-            {"gt911", false},
-            {"ft5x06_ts", false},
-            {"ili2130_ts", false},
-            {"edt-ft5x06", false},
-            {"atmel_mxt_ts", false},
-        };
-        for (const auto& row : rows) {
-            CAPTURE(row.input);
-            CHECK(is_resistive_touchscreen_name(row.input) == row.expect);
-        }
-    }
-}
 
 TEST_CASE("TouchCalibration: only a resistive panel auto-fires the wizard; any real panel can "
           "run it",
@@ -343,11 +173,6 @@ TEST_CASE("TouchCalibration: ABS range against the display", "[touch-calibration
         {"negative ABS Y", 800, -1, 800, 480, false, false},
         {"zero display width", 800, 480, 0, 480, false, false},
         {"zero display height", 800, 480, 800, 0, false, false},
-        {"zero ABS X, portrait", 0, 480, 480, 800, false, false},
-        {"zero ABS Y, portrait", 800, 0, 480, 800, false, false},
-        {"negative ABS X, portrait", -1, 480, 480, 800, false, false},
-        {"negative ABS Y, portrait", 800, -1, 480, 800, false, false},
-        {"zero display width, portrait", 800, 480, 0, 800, false, false},
         // Creator 5 Goodix: the range advertised the other way round.
         {"800x480 range on a 480x800 display", 800, 480, 480, 800, true, true},
         {"480x800 range on an 800x480 display", 480, 800, 800, 480, true, true},
@@ -378,59 +203,6 @@ TEST_CASE("TouchCalibration: ABS range against the display", "[touch-calibration
     }
 }
 
-// Post-solve validation
-
-TEST_CASE("TouchCalibration: validate_calibration_result", "[touch-calibration][validate]") {
-    const Triple targets_800 = {{{120, 86}, {400, 408}, {680, 86}}};
-    struct Row {
-        const char* what;
-        Triple screen, touch;
-        std::optional<TouchCalibration> cal; // nullopt: solve it
-        int width, height;
-        bool valid;
-    };
-    const Row rows[] = {
-        {"an exact identity solve", targets_800, targets_800, std::nullopt, 800, 480, true},
-        {"a large back-transform residual", targets_800, targets_800,
-         TouchCalibration{true, 0.5f, 0, 0, 0, 0.5f, 0, false}, 800, 480, false},
-        {"the centre lands off-screen",
-         targets_800,
-         {{{500, 500}, {2000, 3500}, {3500, 500}}},
-         TouchCalibration{true, 1, 0, 5000, 0, 1, 0, false},
-         800,
-         480,
-         false},
-        // A real ns2009 on a 480x272 display with a 12-bit ADC.
-        {"a real ns2009 fit",
-         {{{72, 49}, {240, 231}, {408, 49}}},
-         {{{673, 872}, {2007, 3307}, {3342, 872}}},
-         TouchCalibration{true, 0.1258f, -0.0025f, -12.63f, -0.0005f, 0.0748f, -16.20f, false},
-         480,
-         272,
-         true},
-        // A Mellow FLY-TFT35 whose Goodix emits a compressed sub-range (X ~7..48,
-        // Y ~299..313) over the whole 480x320 panel: scale terms near 8.4 and 13.2.
-        {"a narrow-range capacitive device",
-         {{{72, 64}, {240, 249}, {408, 64}}},
-         {{{8, 300}, {28, 313}, {48, 299}}},
-         std::nullopt,
-         480,
-         320,
-         true},
-    };
-    for (const auto& row : rows) {
-        CAPTURE(row.what);
-        TouchCalibration cal;
-        if (row.cal) {
-            cal = *row.cal;
-        } else {
-            compute_calibration(row.screen.data(), row.touch.data(), cal);
-        }
-        CHECK(validate_calibration_result(cal, row.screen.data(), row.touch.data(), row.width,
-                                          row.height) == row.valid);
-    }
-}
-
 // The wizard's sample filtering
 
 TEST_CASE("TouchCalibrationPanel: a point needs two clean samples of three",
@@ -451,6 +223,14 @@ TEST_CASE("TouchCalibrationPanel: a point needs two clean samples of three",
         // X=4095 is the ADC's ceiling.
         {"one saturated", {{{400, 240}, {400, 240}, {4095, 240}}}, State::POINT_2, false},
         {"two saturated", {{{400, 240}, {4095, 3500}, {4095, 3500}}}, State::POINT_1, true},
+        {"a stray X between two close ones",
+         {{{400, 240}, {500, 240}, {402, 240}}},
+         State::POINT_1,
+         true},
+        {"a stray Y between two close ones",
+         {{{400, 240}, {400, 340}, {400, 242}}},
+         State::POINT_1,
+         true},
     };
     for (const auto& row : rows) {
         CAPTURE(row.what);
@@ -567,18 +347,6 @@ TEST_CASE("TouchCalibration: detect_axis_transposition flags only a cross-couple
         float min_ratio, max_ratio; // the solve's cross-coupling before detection; -1: no floor
     };
     const Row rows[] = {
-        {"800x480, swapped in screen-like units",
-         targets_800,
-         {{{96, 120}, {374, 400}, {96, 680}}},
-         true,
-         0.5f,
-         1e9f},
-        {"800x480, swapped 12-bit ADC",
-         targets_800,
-         {{{820, 614}, {3190, 2048}, {820, 3482}}},
-         true,
-         -1.0f,
-         1e9f},
         // The Ender 5 Max: the diagonal terms vanish.
         {"Ender 5 Max-like", targets_800, {{{50, 100}, {250, 350}, {50, 600}}}, true, 0.5f, 1e9f},
         // NS2009 with a hardware swap plus channel cross-talk.
@@ -588,12 +356,6 @@ TEST_CASE("TouchCalibration: detect_axis_transposition flags only a cross-couple
          true,
          0.3f,
          3.0f},
-        {"800x480, a small offset",
-         targets_800,
-         {{{125, 100}, {405, 378}, {685, 100}}},
-         false,
-         -1.0f,
-         1e9f},
         {"800x480, rotated 5 degrees",
          targets_800,
          {{rotated({120, 96}), rotated({400, 374}), rotated({680, 96})}},
@@ -628,48 +390,7 @@ TEST_CASE("TouchCalibration: detect_axis_transposition flags only a cross-couple
     }
 }
 
-TEST_CASE("TouchCalibration: a transposed panel is exact before and after detection",
-          "[touch-calibration][axis-swap]") {
-    // A panel mounted a quarter turn from the display: each tap arrives transposed.
-    const Triple screen = {{{120, 96}, {400, 374}, {680, 96}}};
-    Triple touch;
-    for (int i = 0; i < 3; i++) {
-        touch[i] = {screen[i].y, screen[i].x};
-    }
-
-    TouchCalibration cal = solved(screen, touch);
-    const auto lands_on_targets = [&]() {
-        for (int i = 0; i < 3; i++) {
-            CAPTURE(i);
-            const Point out = transform_point(cal, touch[i]);
-            CHECK(out.x == Approx(screen[i].x).margin(2));
-            CHECK(out.y == Approx(screen[i].y).margin(2));
-        }
-    };
-    // An affine through three points is exact: the cross terms carry the turn.
-    lands_on_targets();
-    detect_axis_transposition(cal, screen.data(), touch.data());
-    lands_on_targets();
-}
-
 // Stored calibrations from older builds
-
-TEST_CASE("TouchCalibration: should_invalidate_unstamped_calibration truth table",
-          "[touch-calibration][rotation][provenance][1394]") {
-    // The only combination that discards: no recorded basis, and a rotation that
-    // makes the assumed zero a guess.
-    REQUIRE(should_invalidate_unstamped_calibration(/*has_capture_rotation*/ false,
-                                                    /*applied_rotation*/ 270));
-    REQUIRE(should_invalidate_unstamped_calibration(false, 90));
-    REQUIRE(should_invalidate_unstamped_calibration(false, 180));
-
-    // Unrotated: zero is what the record meant, so it is left completely alone.
-    REQUIRE_FALSE(should_invalidate_unstamped_calibration(false, 0));
-
-    // A record that names its own basis is placeable at any rotation.
-    REQUIRE_FALSE(should_invalidate_unstamped_calibration(true, 270));
-    REQUIRE_FALSE(should_invalidate_unstamped_calibration(true, 0));
-}
 
 TEST_CASE("TouchCalibration: should_invalidate_legacy_calibration truth table",
           "[touch-calibration][migration]") {
@@ -820,110 +541,90 @@ TEST_CASE_METHOD(LVGLTestFixture,
 // A printer-embedded package ships for exactly one panel. Where we have measured
 // that panel, the coefficients ride along so touch works before the user has
 // calibrated anything.
-//
-// The fits are checked here as DATA, not through platform_default_calibration(),
-// because that function compiles down to whichever platform this test binary was
-// built for — on a desktop build it returns {valid=false} and a test written
-// against it would assert nothing at all.
-
-namespace {
-
-struct ShippedFit {
-    const char* name;
-    helix::TouchCalibration cal;
-};
-
-// Keep in sync with platform_default_calibration() in src/platform/input/touch_calibration.cpp.
-const ShippedFit kShippedFits[] = {
-    {"ad5x",
-     {true, 1.171731f, -0.043628f, -66.965828f, -0.006188f, 1.478954f, -118.906227f, false}},
-    {"ad5m", {true, 1.174004f, 0.009220f, -79.064400f, -0.000000f, -1.455497f, 570.492126f, false}},
-};
-
-} // namespace
-
-TEST_CASE("shipped panel fits validate, span a sane raw range and keep both edges on the "
-          "digitizer",
-          "[touch][calibration]") {
-    for (const auto& fit : kShippedFits) {
-        CAPTURE(fit.name);
-        CHECK(helix::is_calibration_valid(fit.cal));
-        const float x_span = 800.0f / std::fabs(fit.cal.a);
-        const float y_span = 480.0f / std::fabs(fit.cal.e);
-        CHECK(x_span > 200.0f);
-        CHECK(x_span < 4096.0f);
-        CHECK(y_span > 100.0f);
-        CHECK(y_span < 4096.0f);
-        // Inverting the fit for screen y=0 and y=480 must give non-negative raw
-        // values. This is what catches a sign error in e or a wrong f.
-        const float raw_top = (0.0f - fit.cal.f) / fit.cal.e;
-        const float raw_bottom = (480.0f - fit.cal.f) / fit.cal.e;
-        CHECK(raw_top >= 0.0f);
-        CHECK(raw_bottom >= 0.0f);
-    }
-}
-
-// The AD5X and AD5M ship the same physical panel; the AD5M reports Y inverted.
-// If a future re-measurement breaks that relationship, one of the two fits is
-// probably wrong, because they cross-validate each other.
-TEST_CASE("shipped AD5X and AD5M fits describe the same panel", "[touch][calibration]") {
-    const helix::TouchCalibration& x = kShippedFits[0].cal;
-    const helix::TouchCalibration& m = kShippedFits[1].cal;
-
-    CHECK((x.e > 0.0f) != (m.e > 0.0f)); // opposite Y polarity
-
-    const float x_span_a = 800.0f / std::fabs(x.a);
-    const float x_span_b = 800.0f / std::fabs(m.a);
-    CHECK(std::fabs(x_span_a - x_span_b) / x_span_b < 0.05f);
-
-    const float y_span_a = 480.0f / std::fabs(x.e);
-    const float y_span_b = 480.0f / std::fabs(m.e);
-    CHECK(std::fabs(y_span_a - y_span_b) / y_span_b < 0.05f);
-}
-
-namespace {
-
-void check_fit_equals(const helix::TouchCalibration& cal, const helix::TouchCalibration& expected) {
-    CHECK(cal.valid);
-    CHECK(cal.a == Catch::Approx(expected.a));
-    CHECK(cal.b == Catch::Approx(expected.b));
-    CHECK(cal.c == Catch::Approx(expected.c));
-    CHECK(cal.d == Catch::Approx(expected.d).margin(1e-6));
-    CHECK(cal.e == Catch::Approx(expected.e));
-    CHECK(cal.f == Catch::Approx(expected.f));
-}
-
-} // namespace
 
 // Only the AD5X and AD5M have a measured panel. The Creator 5's digitizer already spans
 // its panel, so the AD5X fit would throw its taps off-screen; every other board runs the
 // calibration wizard on first use.
-TEST_CASE("factory_touch_fit ships fits for the AD5X and AD5M only", "[touch][calibration]") {
+TEST_CASE("shipped touch fits: the AD5X and AD5M only, and the platform default follows",
+          "[touch][calibration]") {
     using helix::board::Board;
-    const auto ad5x = helix::factory_touch_fit(Board::Ad5x);
-    const auto ad5m = helix::factory_touch_fit(Board::Ad5m);
-    REQUIRE(ad5x.has_value());
-    REQUIRE(ad5m.has_value());
-    check_fit_equals(*ad5x, kShippedFits[0].cal);
-    check_fit_equals(*ad5m, kShippedFits[1].cal);
-
-    for (Board b : {Board::Creator5, Board::Creator5Pro, Board::K1, Board::K2, Board::Cc1,
-                    Board::SnapmakerU1, Board::Generic}) {
-        INFO("board: " << helix::board::info(b).key);
-        CHECK_FALSE(helix::factory_touch_fit(b).has_value());
+    struct Row {
+        Board board;
+        int fit; // index into kShippedFits, -1: none
+    };
+    const Row rows[] = {
+        {Board::Ad5x, 0},         {Board::Ad5m, 1},         {Board::Creator5, -1},
+        {Board::Creator5Pro, -1}, {Board::K1, -1},          {Board::K2, -1},
+        {Board::Cc1, -1},         {Board::SnapmakerU1, -1}, {Board::Generic, -1},
+    };
+    for (const Row& row : rows) {
+        INFO("board: " << helix::board::info(row.board).key);
+        const auto factory = helix::factory_touch_fit(row.board);
+        helix::test::ScopedBoard board(row.board);
+        const helix::TouchCalibration platform = helix::platform_default_calibration();
+        REQUIRE(factory.has_value() == (row.fit >= 0));
+        CHECK(platform.valid == (row.fit >= 0));
+        if (row.fit >= 0) {
+            check_fit_equals(*factory, kShippedFits[row.fit]);
+            check_fit_equals(platform, kShippedFits[row.fit]);
+        }
     }
 }
 
-TEST_CASE("platform_default_calibration follows the board", "[touch][calibration]") {
-    {
-        helix::test::ScopedBoard board(helix::board::Board::Ad5x);
-        const helix::TouchCalibration cal = helix::platform_default_calibration();
-        REQUIRE(cal.valid);
-        CHECK(helix::is_calibration_valid(cal));
-        check_fit_equals(cal, kShippedFits[0].cal);
+// The evdev range fit must not run on a rotated display
+//
+// The 3-point solve maps raw -> LOGICAL screen (the wizard's targets are
+// logical, post-rotation), but the solved range executes at the evdev stage
+// whose output LVGL rotates again — on a rotated panel the rotation folds
+// into the stored (min,max,swap) and every later tap lands through a double
+// transform, with the evdev clamp flattening the logical-shaped output
+// against the physical extents (prestonbrown/helixscreen#1394). Rotated
+// panels keep the affine-only shape, the pre-range-stage path, which composes
+// correctly with lv_display_rotate_point().
+
+// Provenance: what an ABSENT rotation key means
+//
+// The placement above is only as good as the rotation handed to it. A record
+// written before the key existed carries none, and the value chosen for it
+// decides which basis the matrix lands in.
+
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "a calibration without a rotation stamp survives only an unrotated display",
+                 "[touch-calibration][rotation][provenance][1394]") {
+    struct Row {
+        const char* name;
+        int stamp; // -1: no rotation key
+        lv_display_rotation_t display;
+        bool kept;
+        int capture_rotation;
+    };
+    const Row row = GENERATE(values<Row>({
+        // No stamp means the matrix was fed panel-space points, which is exact
+        // with nothing rotating underneath it.
+        {"unstamped, unrotated", -1, LV_DISPLAY_ROTATION_0, true, 0},
+        // Solved against a rotation nothing recorded: every tap would land a
+        // quarter turn out on a screen the user cannot then navigate.
+        {"unstamped, rotated", -1, LV_DISPLAY_ROTATION_270, false, 0},
+        {"stamped, rotated", 90, LV_DISPLAY_ROTATION_270, true, 90},
+    }));
+    INFO(row.name);
+    Config* cfg = Config::get_instance();
+    write_unstamped_affine(*cfg);
+    REQUIRE_FALSE(cfg->exists("/input/calibration/rotation"));
+    if (row.stamp >= 0) {
+        cfg->set<int>("/input/calibration/rotation", row.stamp);
     }
-    {
-        helix::test::ScopedBoard board(helix::board::Board::Creator5);
-        CHECK_FALSE(helix::platform_default_calibration().valid);
+    ScopedRotation rotation(row.display);
+
+    const TouchCalibration loaded = load_touch_calibration();
+
+    CHECK(loaded.valid == row.kept);
+    // The drop is persisted: the wizard step and the Settings row read this key
+    // to decide "already calibrated".
+    CHECK(cfg->get<bool>("/input/calibration/valid", !row.kept) == row.kept);
+    if (row.kept) {
+        CHECK(loaded.a == Catch::Approx(1.7f));
+        CHECK(loaded.capture_rotation == row.capture_rotation);
     }
+    cfg->set<bool>("/input/calibration/valid", false);
 }

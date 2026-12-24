@@ -1,10 +1,8 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # Tests for scripts/lib/installer/recovery.sh and the table it installs from,
 # assets/config/platform/klipper-recovery.sh: per-platform helix-recover.sh
 # generation, installation, and the legacy [shell_command helix_recover]
-# migration sweep.
 
 WORKTREE_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 
@@ -24,146 +22,63 @@ setup() {
     mkdir -p "$INSTALL_DIR/bin"
 }
 
-# helix_recover_script_for_platform: per-platform body content
-
-@test "k2 snippet bounces klipper_mcu then klipper" {
-    run helix_recover_script_for_platform k2
-    [ "$status" -eq 0 ]
-    echo "$output" | grep -q "^#!/bin/sh"
-    echo "$output" | grep -q "/etc/init.d/klipper_mcu restart"
-    echo "$output" | grep -q "/etc/init.d/klipper restart"
-}
-
-@test "snapmaker-u1 snippet uses S60klipper" {
-    run helix_recover_script_for_platform snapmaker-u1
-    [ "$status" -eq 0 ]
-    echo "$output" | grep -q "^#!/bin/sh"
-    echo "$output" | grep -q "/etc/init.d/S60klipper restart"
-}
-
-@test "k1 snippet uses S57klipper_mcu + S55klipper_service" {
-    run helix_recover_script_for_platform k1
-    [ "$status" -eq 0 ]
-    echo "$output" | grep -q "S57klipper_mcu restart"
-    echo "$output" | grep -q "S55klipper_service restart"
-}
-
-@test "cc1 snippet uses /etc/init.d/klipper" {
-    run helix_recover_script_for_platform cc1
-    [ "$status" -eq 0 ]
-    # plain /etc/init.d/klipper restart (no S## prefix on COSMOS)
-    echo "$output" | grep -qE "exec /etc/init\\.d/klipper restart"
-}
-
-@test "ad5m snippet probes for firmware-specific paths" {
-    run helix_recover_script_for_platform ad5m
-    [ "$status" -eq 0 ]
-    # Three known klipper-start paths on AD5M:
-    echo "$output" | grep -q "/opt/config/mod/.shell/restart_klipper.sh"
-    echo "$output" | grep -q "/etc/init.d/S55klipper_service"
-    echo "$output" | grep -q "/root/printer_software/klipper/scripts/klipper-restart.sh"
-    # Exits non-zero if none matched, so helix-screen surfaces an error toast
-    echo "$output" | grep -qE "exit 1"
-}
-
-@test "the FlashForge platform hook keys route to the ad5m snippet" {
-    local key
-    for key in ad5m-forgex ad5m-kmod ad5m-zmod ad5x-forgex; do
+@test "helix_recover_script_for_platform restarts the services that platform runs, or emits nothing" {
+    local key want w
+    while IFS='|' read -r key want; do
         run helix_recover_script_for_platform "$key"
-        echo "$output" | grep -q "restart_klipper.sh" || fail "$key: no ad5m snippet"
-    done
+        [ "$status" -eq 0 ] || { echo "row: $key: status $status"; return 1; }
+        if [ -z "$want" ]; then
+            [ -z "$output" ] || { echo "row: $key: emitted a snippet"; return 1; }
+            continue
+        fi
+        [ "${output%%$'\n'*}" = "#!/bin/sh" ] && echo "$output" | grep -q "^set -u" ||
+            { echo "row: $key: no safety header"; return 1; }
+        for w in ${want//;/ }; do
+            echo "$output" | grep -q -- "${w//_+/ }" || { echo "row: $key: no '$w'"; return 1; }
+        done
+    done <<'ROWS'
+k2|/etc/init.d/klipper_mcu_+restart;/etc/init.d/klipper_+restart
+snapmaker-u1|/etc/init.d/S60klipper_+restart
+k1|S57klipper_mcu_+restart;S55klipper_service_+restart
+cc1|exec_+/etc/init.d/klipper_+restart
+ad5m|/opt/config/mod/.shell/restart_klipper.sh;/etc/init.d/S55klipper_service;/root/printer_software/klipper/scripts/klipper-restart.sh;exit_+1
+ad5x|restart_klipper.sh
+ad5m-forgex|restart_klipper.sh
+ad5m-kmod|restart_klipper.sh
+ad5m-zmod|restart_klipper.sh
+ad5x-forgex|restart_klipper.sh
+pi|
+pi32|
+x86|
+unknown|
+|
+ROWS
+    [ "$(helix_recover_script_for_platform ad5m)" = "$(helix_recover_script_for_platform ad5x)" ]
 }
 
-@test "ad5x routes to ad5m snippet (same firmware family)" {
-    local ad5m ad5x
-    ad5m=$(helix_recover_script_for_platform ad5m)
-    ad5x=$(helix_recover_script_for_platform ad5x)
-    [ "$ad5m" = "$ad5x" ]
-}
-
-@test "stock systemd platforms emit no snippet (pi/pi32/x86)" {
-    for p in pi pi32 x86 unknown ""; do
-        run helix_recover_script_for_platform "$p"
-        [ "$status" -eq 0 ]
-        [ -z "$output" ]
-    done
-}
-
-@test "every snippet has the safety header (#!/bin/sh + set -u)" {
-    for p in k2 k1 cc1 ad5m ad5x snapmaker-u1; do
-        run helix_recover_script_for_platform "$p"
-        [ "$status" -eq 0 ]
-        [ -n "$output" ]
-        # First line must be the shebang
-        first_line=$(printf '%s\n' "$output" | head -1)
-        [ "$first_line" = "#!/bin/sh" ]
-        echo "$output" | grep -q "^set -u"
-    done
-}
-
-# install_recovery_script: file write semantics
-
-@test "install_recovery_script writes executable file at INSTALL_DIR/bin/helix-recover.sh" {
-    install_recovery_script "$INSTALL_DIR" snapmaker-u1
-    [ -x "$INSTALL_DIR/bin/helix-recover.sh" ]
-    head -1 "$INSTALL_DIR/bin/helix-recover.sh" | grep -q "^#!/bin/sh"
-    grep -q "S60klipper" "$INSTALL_DIR/bin/helix-recover.sh"
-}
-
-@test "install_recovery_script is idempotent (re-run produces same content)" {
-    install_recovery_script "$INSTALL_DIR" k2
-    local first
-    first=$(sha256sum "$INSTALL_DIR/bin/helix-recover.sh" | awk '{print $1}')
-
-    install_recovery_script "$INSTALL_DIR" k2
-    local second
-    second=$(sha256sum "$INSTALL_DIR/bin/helix-recover.sh" | awk '{print $1}')
-
-    [ "$first" = "$second" ]
-}
-
-@test "install_recovery_script switching platforms overwrites the script" {
-    install_recovery_script "$INSTALL_DIR" k2
-    grep -q "klipper_mcu" "$INSTALL_DIR/bin/helix-recover.sh"
-
-    install_recovery_script "$INSTALL_DIR" snapmaker-u1
-    grep -q "S60klipper" "$INSTALL_DIR/bin/helix-recover.sh"
-    # K2-specific content must be gone after the switch:
-    ! grep -q "klipper_mcu" "$INSTALL_DIR/bin/helix-recover.sh"
-}
-
-@test "install_recovery_script no-op on platforms without a snippet (pi)" {
+@test "install_recovery_script writes, rewrites and switches the script, and remove_recovery_script deletes it" {
+    local script="$INSTALL_DIR/bin/helix-recover.sh" first
     install_recovery_script "$INSTALL_DIR" pi
-    [ ! -f "$INSTALL_DIR/bin/helix-recover.sh" ]
-}
-
-@test "install_recovery_script rejects empty platform" {
+    [ ! -f "$script" ]
+    install_recovery_script "$INSTALL_DIR" k2
+    [ -x "$script" ]
+    grep -q "klipper_mcu" "$script"
+    first=$(sha256sum "$script")
+    install_recovery_script "$INSTALL_DIR" k2
+    [ "$(sha256sum "$script")" = "$first" ]
+    install_recovery_script "$INSTALL_DIR" snapmaker-u1
+    grep -q "S60klipper" "$script"
+    refute_grep "klipper_mcu" "$script"
+    remove_recovery_script "$INSTALL_DIR"
+    [ ! -f "$script" ]
+    run remove_recovery_script "$INSTALL_DIR"
+    [ "$status" -eq 0 ]
     run install_recovery_script "$INSTALL_DIR" ""
     [ "$status" -ne 0 ]
-    [ ! -f "$INSTALL_DIR/bin/helix-recover.sh" ]
-}
-
-@test "install_recovery_script rejects empty install_dir" {
+    [ ! -f "$script" ]
     run install_recovery_script "" snapmaker-u1
     [ "$status" -ne 0 ]
 }
-
-# remove_recovery_script
-
-@test "remove_recovery_script deletes installed script" {
-    install_recovery_script "$INSTALL_DIR" cc1
-    [ -f "$INSTALL_DIR/bin/helix-recover.sh" ]
-
-    remove_recovery_script "$INSTALL_DIR"
-    [ ! -f "$INSTALL_DIR/bin/helix-recover.sh" ]
-}
-
-@test "remove_recovery_script is a no-op when script absent" {
-    run remove_recovery_script "$INSTALL_DIR"
-    [ "$status" -eq 0 ]
-}
-
-# remove_legacy_moonraker_block: migration sweep
 
 @test "remove_legacy_moonraker_block strips dead [shell_command helix_recover] block" {
     local conf="$BATS_TEST_TMPDIR/moonraker.conf"
@@ -190,23 +105,12 @@ EOF
     grep -q "\[update_manager helixscreen\]" "$conf"
 }
 
-@test "remove_legacy_moonraker_block is a no-op when block absent" {
-    local conf="$BATS_TEST_TMPDIR/moonraker.conf"
-    cat > "$conf" <<'EOF'
-[server]
-host: 0.0.0.0
-EOF
-    local before
-    before=$(sha256sum "$conf" | awk '{print $1}')
-
+@test "remove_legacy_moonraker_block leaves a conf without the block, or no conf, alone" {
+    local conf="$BATS_TEST_TMPDIR/moonraker.conf" before
+    printf '[server]\nhost: 0.0.0.0\n' > "$conf"
+    before=$(sha256sum "$conf")
     remove_legacy_moonraker_block "$conf"
-
-    local after
-    after=$(sha256sum "$conf" | awk '{print $1}')
-    [ "$before" = "$after" ]
-}
-
-@test "remove_legacy_moonraker_block tolerates missing conf file" {
+    [ "$(sha256sum "$conf")" = "$before" ]
     run remove_legacy_moonraker_block "$BATS_TEST_TMPDIR/nonexistent.conf"
     [ "$status" -eq 0 ]
 }

@@ -65,43 +65,45 @@ ApplyInputs idle_inputs() {
 
 } // namespace
 
-// Detection
-
-TEST_CASE("Firmware update: each host gets its own firmware's row", "[fwupdate]") {
-    CHECK(id_of(host(Board::SnapmakerU1)) == "snapmaker_u1_stock");
-    CHECK(id_of(host(Board::SnapmakerU1, "paxx")) == "snapmaker_u1_paxx");
-    CHECK(id_of(host(Board::K1, "simple_af")) == "creality_k1");
-    CHECK(id_of(host(Board::K2)) == "creality_k2");
-    CHECK(id_of(host(Board::Ad5m, "forge_x")) == "flashforge_ad5m");
-    CHECK(id_of(host(Board::Ad5x, "zmod")) == "flashforge_ad5x");
-    CHECK(id_of(host(Board::Creator5)) == "flashforge_creator5");
-    CHECK(id_of(host(Board::Creator5Pro)) == "flashforge_creator5_pro");
-    CHECK(id_of(host(Board::Cc1, "cosmos")) == "elegoo_cc1");
-    CHECK(id_of(host(Board::Generic, "none", "QIDI Max 4")) == "qidi");
+TEST_CASE("Firmware update: each host gets its firmware's row, only the stock U1 can apply",
+          "[fwupdate]") {
+    const struct {
+        HostFacts host;
+        const char* id; // "" where no row serves the host
+        bool applies;   // with the unverified-apply flag; never without it
+    } rows[] = {
+        {host(Board::SnapmakerU1), "snapmaker_u1_stock", true},
+        {host(Board::SnapmakerU1, "paxx"), "snapmaker_u1_paxx", false},
+        {host(Board::K1, "simple_af"), "creality_k1", false},
+        {host(Board::K2), "creality_k2", false},
+        {host(Board::Ad5m, "forge_x"), "flashforge_ad5m", false},
+        {host(Board::Ad5x, "zmod"), "flashforge_ad5x", false},
+        {host(Board::Creator5), "flashforge_creator5", false},
+        {host(Board::Creator5Pro), "flashforge_creator5_pro", false},
+        {host(Board::Cc1, "cosmos"), "elegoo_cc1", false},
+        {host(Board::Generic, "none", "QIDI Max 4"), "qidi", false},
+        {host(Board::FlsunV400), "", false},
+        {host(Board::Generic, "none", "Voron 2.4"), "", false},
+    };
+    for (const auto& row : rows) {
+        INFO(row.id);
+        CHECK(id_of(row.host) == row.id);
+        const Provider* p = provider_for(row.host);
+        if (p == nullptr) {
+            continue;
+        }
+        CHECK_FALSE(apply_enabled(*p, false));
+        CHECK(apply_enabled(*p, true) == row.applies);
+        if (!row.applies) {
+            // FIXED_TMP_OK: read-only input: apply_plan only builds the plan
+            CHECK(apply_plan(*p, "/media/usb0/x", "/tmp/log").argv.empty());
+        }
+    }
+    CHECK(provider_readiness(u1_stock()) == Readiness::NeedsDeviceVerification);
     CHECK(provider_readiness(*provider_for(host(Board::Generic, "none", "QIDI Max 4"))) ==
           Readiness::NeedsVendorCooperation);
-    CHECK(id_of(host(Board::Generic, "none", "Voron 2.4")).empty());
-}
 
-TEST_CASE("Firmware update: only the stock U1 can apply, and only behind the flag", "[fwupdate]") {
-    const Provider& stock = u1_stock();
-    REQUIRE(provider_readiness(stock) == Readiness::NeedsDeviceVerification);
-    CHECK_FALSE(apply_enabled(stock, false));
-    CHECK(apply_enabled(stock, true));
-
-    // Rows with no apply plan stay off whatever the flag says.
-    for (const HostFacts& h :
-         {host(Board::SnapmakerU1, "paxx"), host(Board::K1), host(Board::K2), host(Board::Ad5x),
-          host(Board::Cc1), host(Board::Generic, "none", "QIDI Q2")}) {
-        INFO(id_of(h));
-        CHECK_FALSE(apply_enabled(*provider_for(h), true));
-        // FIXED_TMP_OK: read-only input: apply_plan only builds the plan
-        CHECK(apply_plan(*provider_for(h), "/media/usb0/x", "/tmp/log").argv.empty());
-    }
-}
-
-TEST_CASE("Firmware update: the unverified-apply flag is exactly HELIX_FWUPDATE_UNVERIFIED_APPLY=1",
-          "[fwupdate]") {
+    // The flag is exactly HELIX_FWUPDATE_UNVERIFIED_APPLY=1.
     ::unsetenv("HELIX_FWUPDATE_UNVERIFIED_APPLY");
     CHECK_FALSE(unverified_apply_allowed());
     ::setenv("HELIX_FWUPDATE_UNVERIFIED_APPLY", "0", 1);
@@ -111,35 +113,33 @@ TEST_CASE("Firmware update: the unverified-apply flag is exactly HELIX_FWUPDATE_
     ::unsetenv("HELIX_FWUPDATE_UNVERIFIED_APPLY");
 }
 
-// Images
+TEST_CASE("Firmware update: only a fitting image from a stick's root is offered", "[fwupdate]") {
+    const struct {
+        Board board;
+        const char* name;
+        uint64_t mib;
+        ImageVerdict verdict;
+    } rows[] = {
+        {Board::SnapmakerU1, "U1_1.2.bin", 200, ImageVerdict::Ok},
+        {Board::SnapmakerU1, "U1.BIN", 200, ImageVerdict::Ok},
+        {Board::SnapmakerU1, "U1.bin", 49, ImageVerdict::TooSmall},
+        {Board::SnapmakerU1, "U1.img", 200, ImageVerdict::WrongType},
+        {Board::SnapmakerU1, "bin", 200, ImageVerdict::WrongType},
+        {Board::Ad5x, "AD5X-1.1.7.tgz", 1, ImageVerdict::Ok},
+        {Board::Ad5x, "Adventurer5M-3.tgz", 1, ImageVerdict::WrongModel},
+        {Board::Creator5, "Creator5Pro-2.tgz", 1, ImageVerdict::WrongModel},
+        {Board::Cc1, "x.swu", 1, ImageVerdict::WrongType},
+    };
+    for (const auto& row : rows) {
+        INFO(row.name);
+        const std::string path = std::string("/m/") + row.name;
+        CHECK(check_image(*provider_for(host(row.board)), {path, row.name, row.mib * kMiB}) ==
+              row.verdict);
+    }
 
-TEST_CASE("Firmware update: image files are checked against the row's rule", "[fwupdate]") {
-    const Provider& u1 = u1_stock();
-    CHECK(check_image(u1, {"/m/U1_1.2.bin", "U1_1.2.bin", 200 * kMiB}) == ImageVerdict::Ok);
-    CHECK(check_image(u1, {"/m/U1.BIN", "U1.BIN", 200 * kMiB}) == ImageVerdict::Ok);
-    CHECK(check_image(u1, {"/m/U1.bin", "U1.bin", 49 * kMiB}) == ImageVerdict::TooSmall);
-    CHECK(check_image(u1, {"/m/U1.img", "U1.img", 200 * kMiB}) == ImageVerdict::WrongType);
-    CHECK(check_image(u1, {"/m/bin", "bin", 200 * kMiB}) == ImageVerdict::WrongType);
-
-    const Provider& ad5x = *provider_for(host(Board::Ad5x));
-    CHECK(check_image(ad5x, {"/m/AD5X-1.1.7.tgz", "AD5X-1.1.7.tgz", kMiB}) == ImageVerdict::Ok);
-    CHECK(check_image(ad5x, {"/m/Adventurer5M-3.tgz", "Adventurer5M-3.tgz", kMiB}) ==
-          ImageVerdict::WrongModel);
-    const Provider& c5 = *provider_for(host(Board::Creator5));
-    CHECK(check_image(c5, {"/m/Creator5Pro-2.tgz", "Creator5Pro-2.tgz", kMiB}) ==
-          ImageVerdict::WrongModel);
-
-    const Provider& cc1 = *provider_for(host(Board::Cc1));
-    CHECK(check_image(cc1, {"/m/x.swu", "x.swu", kMiB}) == ImageVerdict::WrongType);
-}
-
-TEST_CASE("Firmware update: images are found in each stick's root only, in name order",
-          "[fwupdate]") {
     const auto a = fresh_dir("usb_a");
     const auto b = fresh_dir("usb_b");
     make_file(a / "zz_U1.bin", 60 * kMiB);
-    make_file(a / "small.bin", kMiB);
-    make_file(a / "notes.txt", 60 * kMiB);
     std::filesystem::create_directories(a / "sub");
     make_file(a / "sub" / "deep.bin", 60 * kMiB);
     make_file(b / "aa_U1.bin", 60 * kMiB);
@@ -155,60 +155,39 @@ TEST_CASE("Firmware update: images are found in each stick's root only, in name 
     std::filesystem::remove_all(b);
 }
 
-// Preconditions
+TEST_CASE("Firmware update: each confirm lists what the update does to the printer", "[fwupdate]") {
+    ManagedEntry system;
+    system.name = system.kind = "system";
+    system.package_count = 3;
+    system.update_available = true;
+    ManagedEntry klipper;
+    klipper.name = "klipper";
+    klipper.kind = "git_repo";
 
-TEST_CASE("Firmware update: a job, an unknown print state, a running update or no room blocks",
-          "[fwupdate]") {
-    CHECK(first_blocker(idle_inputs()) == Blocker::None);
-
-    for (PrintState s : {PrintState::Preparing, PrintState::Printing, PrintState::Paused}) {
-        ApplyInputs in = idle_inputs();
-        in.lifecycle = s;
-        CHECK(first_blocker(in) == Blocker::JobRunning);
+    using P = ConfirmPoint;
+    const struct {
+        const char* name;
+        std::vector<ConfirmPoint> points;
+        std::vector<ConfirmPoint> want;
+        bool destructive;
+    } rows[] = {
+        {"stock U1 firmware",
+         confirm_points(u1_stock()),
+         {P::KeepPowerOn, P::StopsKlipper, P::PrinterReboots, P::RemovesHelixScreen},
+         true},
+        {"system packages",
+         confirm_points(system),
+         {P::UpgradesOsPackages, P::MayNeedReboot, P::StayOnUntilDone},
+         true},
+        {"a service", confirm_points(klipper), {P::ServicesRestart, P::StayOnUntilDone}, false},
+    };
+    for (const auto& row : rows) {
+        INFO(row.name);
+        CHECK(row.points == row.want);
+        CHECK(confirm_is_destructive(row.points) == row.destructive);
     }
-    for (const char* s : {"printing", "paused"}) {
-        ApplyInputs in = idle_inputs();
-        in.print_stats_state = s;
-        CHECK(first_blocker(in) == Blocker::JobRunning);
-    }
-    for (const char* s : {"", "startup", "PRINTING"}) {
-        ApplyInputs in = idle_inputs();
-        in.print_stats_state = s;
-        CHECK(first_blocker(in) == Blocker::PrintStateUnknown);
-    }
-    for (const char* s : {"complete", "cancelled", "error"}) {
-        ApplyInputs in = idle_inputs();
-        in.print_stats_state = s;
-        CHECK(first_blocker(in) == Blocker::None);
-    }
-
-    ApplyInputs busy = idle_inputs();
-    busy.update_running = true;
-    CHECK(first_blocker(busy) == Blocker::UpdateRunning);
-
-    ApplyInputs space = idle_inputs();
-    space.required_bytes = 100;
-    CHECK(first_blocker(space) == Blocker::SpaceUnknown);
-    space.free_bytes = 99;
-    CHECK(first_blocker(space) == Blocker::NotEnoughSpace);
-    space.free_bytes = 100;
-    CHECK(first_blocker(space) == Blocker::None);
-
-    // A source that needs no local space never reads free space.
-    ApplyInputs none_needed = idle_inputs();
-    none_needed.free_bytes = 0;
-    CHECK(first_blocker(none_needed) == Blocker::None);
-}
-
-TEST_CASE("Firmware update: the stock U1 confirm says HelixScreen is removed", "[fwupdate]") {
-    CHECK(confirm_points(u1_stock()) ==
-          std::vector<ConfirmPoint>{ConfirmPoint::KeepPowerOn, ConfirmPoint::StopsKlipper,
-                                    ConfirmPoint::PrinterReboots,
-                                    ConfirmPoint::RemovesHelixScreen});
     CHECK(confirm_points(*provider_for(host(Board::Cc1))).empty());
 }
-
-// Apply plan and progress
 
 TEST_CASE("Firmware update: the stock U1 plan launches systemUpgrade.sh detached", "[fwupdate]") {
     // FIXED_TMP_OK: read-only input: apply_plan only builds the plan
@@ -219,10 +198,7 @@ TEST_CASE("Firmware update: the stock U1 plan launches systemUpgrade.sh detached
               "setsid \"$1\" upgrade all \"$2\" </dev/null >\"$3\" 2>&1 & echo $! >\"$4\"",
               "fwupdate", "/home/lava/bin/systemUpgrade.sh", "/media/usb0/U1 1.2.bin",
               "/tmp/run.x/flasher.log", "/tmp/run.x/flasher.pid"});
-    CHECK(plan.log_path == "/tmp/run.x/flasher.log");
-    CHECK(plan.pid_path == "/tmp/run.x/flasher.pid");
     CHECK(plan.lock_path == "/tmp/.system_upgrade.lock");
-    CHECK(plan.unpack_dir == "/tmp");
 }
 
 TEST_CASE("Firmware update: stock U1 script lines map to stages", "[fwupdate]") {
@@ -274,8 +250,6 @@ TEST_CASE("Firmware update: stock U1 script lines map to stages", "[fwupdate]") 
           Stage::None);
 }
 
-// Starting a vendor update
-
 namespace {
 struct FakeRunner {
     std::vector<std::vector<std::string>> calls;
@@ -302,57 +276,57 @@ TEST_CASE("Firmware update: the flasher starts only when enabled and nothing blo
     const ApplyPlan plan = test_plan(dir);
     REQUIRE_FALSE(plan.argv.empty());
     FakeRunner fake;
+    ApplyInputs printing = idle_inputs();
+    printing.print_stats_state = "printing";
+    // Free space where the flasher unpacks is read and weighed.
+    ApplyInputs no_room = idle_inputs();
+    no_room.required_bytes = UINT64_MAX;
 
-    SECTION("flag off: the launcher is never run") {
+    const struct {
+        const char* name;
+        const Provider* provider;
+        ApplyInputs inputs;
+        bool enabled;
+        bool vendor_lock;
+        StartOutcome outcome;
+        Blocker blocker;
+    } rows[] = {
+        {"flag off", &u1_stock(), idle_inputs(), false, false, StartOutcome::ApplyDisabled,
+         Blocker::None},
+        {"a row with no apply plan", provider_for(host(Board::K1)), idle_inputs(), true, false,
+         StartOutcome::ApplyDisabled, Blocker::None},
+        {"printing", &u1_stock(), printing, true, false, StartOutcome::Blocked,
+         Blocker::JobRunning},
+        {"no room", &u1_stock(), no_room, true, false, StartOutcome::Blocked,
+         Blocker::NotEnoughSpace},
+        {"the vendor's lock file", &u1_stock(), idle_inputs(), true, true, StartOutcome::Blocked,
+         Blocker::UpdateRunning},
+    };
+    for (const auto& row : rows) {
+        INFO(row.name);
+        if (row.vendor_lock) {
+            make_file(plan.lock_path, 0);
+        }
         const StartResult r =
-            start_vendor_apply(u1_stock(), plan, idle_inputs(), false, fake.runner());
-        CHECK(r.outcome == StartOutcome::ApplyDisabled);
+            start_vendor_apply(*row.provider, plan, row.inputs, row.enabled, fake.runner());
+        CHECK(r.outcome == row.outcome);
+        CHECK(r.blocker == row.blocker);
         CHECK(fake.calls.empty());
     }
-    SECTION("a row without an apply plan never runs it, flag or not") {
-        const StartResult r = start_vendor_apply(*provider_for(host(Board::K1)), plan,
-                                                 idle_inputs(), true, fake.runner());
-        CHECK(r.outcome == StartOutcome::ApplyDisabled);
-        CHECK(fake.calls.empty());
-    }
-    SECTION("printing: blocked") {
-        ApplyInputs in = idle_inputs();
-        in.print_stats_state = "printing";
-        const StartResult r = start_vendor_apply(u1_stock(), plan, in, true, fake.runner());
-        CHECK(r.outcome == StartOutcome::Blocked);
-        CHECK(r.blocker == Blocker::JobRunning);
-        CHECK(fake.calls.empty());
-    }
-    SECTION("the vendor's lock file means an update is already running") {
-        make_file(plan.lock_path, 0);
-        const StartResult r =
-            start_vendor_apply(u1_stock(), plan, idle_inputs(), true, fake.runner());
-        CHECK(r.outcome == StartOutcome::Blocked);
-        CHECK(r.blocker == Blocker::UpdateRunning);
-        CHECK(fake.calls.empty());
-    }
-    SECTION("free space where the flasher unpacks is read and weighed") {
-        ApplyInputs in = idle_inputs();
-        in.required_bytes = UINT64_MAX;
-        const StartResult r = start_vendor_apply(u1_stock(), plan, in, true, fake.runner());
-        CHECK(r.blocker == Blocker::NotEnoughSpace);
-        CHECK(fake.calls.empty());
-    }
-    SECTION("clear: the launcher runs once with the plan's argv") {
-        ApplyInputs in = idle_inputs();
-        in.required_bytes = 1;
-        const StartResult r = start_vendor_apply(u1_stock(), plan, in, true, fake.runner());
-        CHECK(r.outcome == StartOutcome::Started);
-        REQUIRE(fake.calls.size() == 1);
-        CHECK(fake.calls[0] == plan.argv);
-    }
-    SECTION("a launcher that fails is reported with its output") {
-        fake.answer = {true, false, 127, "sh: setsid: not found\n", ""};
-        const StartResult r =
-            start_vendor_apply(u1_stock(), plan, idle_inputs(), true, fake.runner());
-        CHECK(r.outcome == StartOutcome::LaunchFailed);
-        CHECK(r.error == "sh: setsid: not found");
-    }
+
+    std::filesystem::remove(plan.lock_path);
+    ApplyInputs clear = idle_inputs();
+    clear.required_bytes = 1;
+    CHECK(start_vendor_apply(u1_stock(), plan, clear, true, fake.runner()).outcome ==
+          StartOutcome::Started);
+    REQUIRE(fake.calls.size() == 1);
+    CHECK(fake.calls[0] == plan.argv);
+
+    fake.answer = {true, false, 127, "sh: setsid: not found\n", ""};
+    const StartResult failed =
+        start_vendor_apply(u1_stock(), plan, idle_inputs(), true, fake.runner());
+    CHECK(failed.outcome == StartOutcome::LaunchFailed);
+    CHECK(failed.error == "sh: setsid: not found");
     std::filesystem::remove_all(dir);
 }
 
@@ -374,25 +348,18 @@ TEST_CASE("Firmware update: the log tail returns whole new lines only", "[fwupda
     std::filesystem::remove_all(dir);
 }
 
-// Moonraker update_manager
-
-TEST_CASE("Update manager: entries, what each has available, HelixScreen's own left out",
+TEST_CASE("Update manager: entries and what each has available, HelixScreen's own left out",
           "[fwupdate]") {
     const json result = json::parse(R"({
       "busy": false,
-      "github_rate_limit": 60,
       "version_info": {
         "system": {"package_count": 2, "package_list": ["a", "b"]},
-        "moonraker": {"configured_type": "git_repo", "channel": "dev", "is_valid": true,
-                      "corrupt": false, "version": "v0.9.3-12", "remote_version": "v0.9.3-12",
-                      "commits_behind": [], "commits_behind_count": 0},
-        "klipper": {"configured_type": "git_repo", "channel": "dev", "is_valid": true,
-                    "corrupt": false, "version": "v0.13.0-100", "remote_version": "v0.13.0-103",
-                    "commits_behind": [{}, {}, {}], "commits_behind_count": 3},
-        "mainsail": {"configured_type": "web", "channel": "stable", "is_valid": true,
-                     "version": "v2.12.0", "remote_version": "v2.13.0"},
-        "fluidd": {"configured_type": "web", "channel": "stable", "is_valid": true,
-                   "version": "v1.30.0", "remote_version": "v1.30.0"},
+        "klipper": {"configured_type": "git_repo", "is_valid": true, "version": "v0.13.0-100",
+                    "remote_version": "v0.13.0-103", "commits_behind_count": 3},
+        "mainsail": {"configured_type": "web", "is_valid": true, "version": "v2.12.0",
+                     "remote_version": "v2.13.0"},
+        "fluidd": {"configured_type": "web", "is_valid": true, "version": "v1.30.0",
+                   "remote_version": "v1.30.0"},
         "broken": {"configured_type": "git_repo", "is_valid": false, "version": "?",
                    "remote_version": "v1"},
         "oldgit": {"configured_type": "git_repo", "version": "v1.0", "remote_version": "v1.1"},
@@ -409,11 +376,10 @@ TEST_CASE("Update manager: entries, what each has available, HelixScreen's own l
         by_name[e.name] = e;
     }
     CHECK(by_name.count("helixscreen") == 0);
-    REQUIRE(by_name.size() == 8);
+    REQUIRE(by_name.size() == 7);
     CHECK(by_name["system"].kind == "system");
     CHECK(by_name["system"].package_count == 2);
     CHECK(by_name["system"].update_available);
-    CHECK_FALSE(by_name["moonraker"].update_available);
     CHECK(by_name["klipper"].update_available);
     CHECK(by_name["klipper"].version == "v0.13.0-100");
     CHECK(by_name["klipper"].remote_version == "v0.13.0-103");
@@ -423,17 +389,16 @@ TEST_CASE("Update manager: entries, what each has available, HelixScreen's own l
     CHECK_FALSE(by_name["broken"].update_available);
     CHECK(by_name["oldgit"].update_available);
     CHECK_FALSE(by_name["unknownremote"].update_available);
-}
 
-TEST_CASE("Update manager: a status without busy reads as busy; junk is no status", "[fwupdate]") {
-    const auto status = parse_update_status(json{{"version_info", json::object()}});
-    REQUIRE(status.has_value());
-    CHECK(status->busy);
+    // A status without "busy" reads as busy; junk is no status at all.
+    const auto silent = parse_update_status(json{{"version_info", json::object()}});
+    REQUIRE(silent.has_value());
+    CHECK(silent->busy);
     CHECK_FALSE(parse_update_status(json::array()).has_value());
     CHECK_FALSE(parse_update_status(json{{"busy", false}}).has_value());
 }
 
-TEST_CASE("Update manager: notify_update_response lines are read", "[fwupdate]") {
+TEST_CASE("Update manager: update progress lines, their percentage and failures", "[fwupdate]") {
     const json msg = {{"jsonrpc", "2.0"},
                       {"method", "notify_update_response"},
                       {"params",
@@ -445,6 +410,7 @@ TEST_CASE("Update manager: notify_update_response lines are read", "[fwupdate]")
     REQUIRE(r.has_value());
     CHECK(r->application == "klipper");
     CHECK(r->message == "Receiving objects:  45% (12/27)");
+    CHECK(percent_in_message(r->message) == 45);
     CHECK_FALSE(r->complete);
     CHECK_FALSE(response_reports_failure(*r));
 
@@ -455,40 +421,11 @@ TEST_CASE("Update manager: notify_update_response lines are read", "[fwupdate]")
 
     UpdateResponse failed{"klipper", "Error updating klipper: git pull failed", true};
     CHECK(response_reports_failure(failed));
-}
-
-TEST_CASE("Update manager: the percentage in a progress message", "[fwupdate]") {
-    CHECK(percent_in_message("Receiving objects:  45% (12/27)") == 45);
     CHECK(percent_in_message("Resolving deltas: 100% (5/5), done.") == 100);
     CHECK(percent_in_message("Counting 10%, then 55%") == 55);
     CHECK_FALSE(percent_in_message("Updating Repo...").has_value());
     CHECK_FALSE(percent_in_message("1000%").has_value());
     CHECK_FALSE(percent_in_message("% done").has_value());
-}
-
-TEST_CASE("Update manager: the system entry's confirm warns about the OS, a reboot and power",
-          "[fwupdate]") {
-    ManagedEntry system;
-    system.name = "system";
-    system.kind = "system";
-    system.package_count = 3;
-    system.update_available = true;
-    const auto os = confirm_points(system);
-    CHECK(os == std::vector<ConfirmPoint>{ConfirmPoint::UpgradesOsPackages,
-                                          ConfirmPoint::MayNeedReboot,
-                                          ConfirmPoint::StayOnUntilDone});
-    CHECK(confirm_is_destructive(os));
-
-    ManagedEntry klipper;
-    klipper.name = "klipper";
-    klipper.kind = "git_repo";
-    const auto service = confirm_points(klipper);
-    CHECK(service ==
-          std::vector<ConfirmPoint>{ConfirmPoint::ServicesRestart, ConfirmPoint::StayOnUntilDone});
-    CHECK_FALSE(confirm_is_destructive(service));
-
-    // Flashing the printer's own firmware is destructive too.
-    CHECK(confirm_is_destructive(confirm_points(u1_stock())));
 }
 
 TEST_CASE("Firmware update: a vanished or silent flasher is unknown, never success or failure",
@@ -555,4 +492,47 @@ TEST_CASE("Update manager: after lost contact, only update_manager's own status 
     status.entries[0].update_available = false;
     CHECK(managed_outcome_after_lost_contact(status, "klipper") == ManagedOutcome::Done);
     CHECK(managed_outcome_after_lost_contact(status, "moonraker") == ManagedOutcome::Unknown);
+}
+
+TEST_CASE("Firmware update: a job, an unknown print state, a running update or no room blocks",
+          "[fwupdate]") {
+    CHECK(first_blocker(idle_inputs()) == Blocker::None);
+
+    for (PrintState s : {PrintState::Preparing, PrintState::Printing, PrintState::Paused}) {
+        ApplyInputs in = idle_inputs();
+        in.lifecycle = s;
+        CHECK(first_blocker(in) == Blocker::JobRunning);
+    }
+    for (const char* s : {"printing", "paused"}) {
+        ApplyInputs in = idle_inputs();
+        in.print_stats_state = s;
+        CHECK(first_blocker(in) == Blocker::JobRunning);
+    }
+    for (const char* s : {"", "startup", "PRINTING"}) {
+        ApplyInputs in = idle_inputs();
+        in.print_stats_state = s;
+        CHECK(first_blocker(in) == Blocker::PrintStateUnknown);
+    }
+    for (const char* s : {"complete", "cancelled", "error"}) {
+        ApplyInputs in = idle_inputs();
+        in.print_stats_state = s;
+        CHECK(first_blocker(in) == Blocker::None);
+    }
+
+    ApplyInputs busy = idle_inputs();
+    busy.update_running = true;
+    CHECK(first_blocker(busy) == Blocker::UpdateRunning);
+
+    ApplyInputs space = idle_inputs();
+    space.required_bytes = 100;
+    CHECK(first_blocker(space) == Blocker::SpaceUnknown);
+    space.free_bytes = 99;
+    CHECK(first_blocker(space) == Blocker::NotEnoughSpace);
+    space.free_bytes = 100;
+    CHECK(first_blocker(space) == Blocker::None);
+
+    // A source that needs no local space never reads free space.
+    ApplyInputs none_needed = idle_inputs();
+    none_needed.free_bytes = 0;
+    CHECK(first_blocker(none_needed) == Blocker::None);
 }

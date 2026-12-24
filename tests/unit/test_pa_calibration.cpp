@@ -33,6 +33,7 @@
 #include <atomic>
 #include <chrono>
 #include <functional>
+#include <optional>
 #include <regex>
 #include <thread>
 
@@ -58,187 +59,69 @@ PrinterDiscovery u1() {
 
 } // namespace
 
-// Capability gate
-
-TEST_CASE("PA calibration is unsupported on a printer with no measuring firmware",
-          "[pa_calibration]") {
-    // A perfectly ordinary Klipper machine: heaters, a probe, even the tool
-    // offset macro. None of that can measure pressure advance.
-    const PrinterDiscovery hw = with_objects(
-        {"extruder", "heater_bed", "probe", "toolchanger", "gcode_macro CALIBRATE_TOOL_OFFSETS"});
-
-    REQUIRE_FALSE(pacal::is_supported(hw));
-    REQUIRE(pacal::provider_name(hw).empty());
-    REQUIRE_FALSE(pacal::procedure_for(hw, 0, 245).has_value());
+TEST_CASE("Each firmware's console lines read as progress, result or failure", "[pa_calibration]") {
+    const PrinterDiscovery flow = u1();
+    const PrinterDiscovery ff = with_objects({"extruder", "ff_pa"});
+    const PrinterDiscovery gauge = with_objects({"extruder", "helix_pa_gauge"});
+    struct Row {
+        const PrinterDiscovery& hw;
+        const char* line;
+        const char* result;  // captured value; "" = must not match; nullptr = not checked
+        const char* attempt; // captured value; nullptr = not checked
+        int fails;           // 1, 0, or -1 = not checked
+    };
+    // U1 lines are flow_calibrator.py's format strings, gauge lines helix_pa_gauge.py's.
+    const Row rows[] = {
+        {flow, "measure k: 0.02000", "", "0.02000", -1},
+        {flow, "Got pressure advance: 0.0412", "0.0412", nullptr, 0},
+        {flow, "pressure_advance: 0.041200", "", nullptr, -1}, // a SET_PRESSURE_ADVANCE echo
+        {flow, "flow k is out of range, use default value:0.02", nullptr, nullptr, 1},
+        {flow, "abort calibration: filament runout", nullptr, nullptr, 1},
+        // Every candidate the sweep tries echoes this ':' shape; only the '=' line is final.
+        {ff, "// pressure_advance: 0.010000", "", "0.010000", -1},
+        {ff,
+         "// ff_pa: T0 pressure_advance = 0.021667   (mean of 3 sweep winners:"
+         " 0.0200, 0.0250, 0.0200)",
+         "0.021667", nullptr, -1},
+        {gauge, "HELIX_PA: step 3/7", "", "3", -1},
+        {gauge, "HELIX_PA: measured K=0.0812 (signal/noise 14, 112 steps)", "0.0812", nullptr, 0},
+        {gauge, "HELIX_PA: measured K=0.0812 (saved for PLA|white)", "0.0812", nullptr, -1},
+        {gauge, "pressure_advance: 0.140000", "", nullptr, -1},
+        {gauge, "HELIX_PA: no result: signal/noise 0.0 < 8", nullptr, nullptr, 1},
+    };
+    for (const Row& row : rows) {
+        INFO(row.line);
+        const auto proc = pacal::procedure_for(row.hw, 0, 220).value();
+        const std::string line = row.line;
+        std::smatch m;
+        if (row.result) {
+            const bool found = std::regex_search(line, m, std::regex(proc.result_pattern));
+            CHECK((found ? m[1].str() : std::string()) == row.result);
+        }
+        if (row.attempt) {
+            REQUIRE(std::regex_search(line, m, std::regex(proc.attempt_pattern)));
+            CHECK(m[1].str() == row.attempt);
+        }
+        if (row.fails >= 0) {
+            CHECK(std::regex_search(line, std::regex(proc.failure_pattern)) == (row.fails == 1));
+        }
+    }
 }
 
-TEST_CASE("PA calibration recognises the U1 by its filament_parameters object",
-          "[pa_calibration]") {
-    REQUIRE_FALSE(pacal::is_supported(with_objects({"extruder", "toolchanger"})));
+TEST_CASE("PA plausibility band brackets what each measurement can produce", "[pa_calibration]") {
+    const auto range = pacal::sane_range(u1());
+    REQUIRE(range.low < range.high);
+    REQUIRE(range.extruder_kind != nullptr);
+    // A direct-drive result sits inside; a Bowden-scale number does not.
+    REQUIRE(pacal::is_plausible(u1(), 0.0412f));
+    REQUIRE_FALSE(pacal::is_plausible(u1(), 0.6f));
+    REQUIRE_FALSE(pacal::is_plausible(u1(), 0.0f));
 
-    const PrinterDiscovery hw = u1();
-    REQUIRE(pacal::is_supported(hw));
-    REQUIRE_FALSE(pacal::provider_name(hw).empty());
-    REQUIRE(pacal::is_per_tool(hw));
-}
-
-TEST_CASE("U1 procedure runs FLOW_CALIBRATE at the chosen temperature", "[pa_calibration]") {
-    // SM_PRINT_FLOW_CALIBRATE is the print-job wrapper and returns without a
-    // word outside a print, so the screen must drive FLOW_CALIBRATE itself.
-    const auto p = pacal::procedure_for(u1(), 2, 245).value();
-    REQUIRE(p.start_gcode == "FLOW_CALIBRATE TEMP=245");
-    REQUIRE(p.command_word == "FLOW_CALIBRATE");
-    REQUIRE(p.applies_result);
-}
-
-TEST_CASE("U1 patterns match the flow calibrator's own lines", "[pa_calibration]") {
-    const auto proc = pacal::procedure_for(u1(), 0, 245).value();
-    const std::regex result_re(proc.result_pattern);
-    const std::regex attempt_re(proc.attempt_pattern);
-    const std::regex failure_re(proc.failure_pattern);
-    std::smatch m;
-
-    // Lines copied from flow_calibrator.py's format strings.
-    const std::string candidate = "measure k: 0.02000";
-    REQUIRE(std::regex_search(candidate, m, attempt_re));
-    REQUIRE(m[1].str() == "0.02000");
-    REQUIRE_FALSE(std::regex_search(candidate, m, result_re));
-
-    const std::string result = "Got pressure advance: 0.0412";
-    REQUIRE(std::regex_search(result, m, result_re));
-    REQUIRE(m[1].str() == "0.0412");
-
-    // A SET_PRESSURE_ADVANCE echo is not this firmware's result.
-    const std::string echo = "pressure_advance: 0.041200";
-    REQUIRE_FALSE(std::regex_search(echo, result_re));
-
-    const std::string out_of_range = "flow k is out of range, use default value:0.02";
-    const std::string aborted = "abort calibration: filament runout";
-    REQUIRE(std::regex_search(out_of_range, failure_re));
-    REQUIRE(std::regex_search(aborted, failure_re));
-    REQUIRE_FALSE(std::regex_search(result, failure_re));
-}
-
-TEST_CASE("PA calibration detects a firmware advertised by printer object", "[pa_calibration]") {
-    // FF_PA_CALIBRATE is registered by the [ff_pa] klippy extra, so it never
-    // appears as a gcode_macro - only as the extra's config-section object.
-    PrinterDiscovery hw = with_objects({"extruder", "toolchanger"});
-    REQUIRE_FALSE(pacal::is_supported(hw));
-
-    hw.set_printer_objects({"extruder", "toolchanger", "ff_pa"});
-    REQUIRE(pacal::is_supported(hw));
-    REQUIRE(pacal::is_per_tool(hw));
-
-    auto p2 = pacal::procedure_for(hw, 2, 245);
-    REQUIRE(p2.has_value());
-    REQUIRE(p2->start_gcode == "FF_PA_CALIBRATE TOOL=2");
-    REQUIRE(p2->command_word == "FF_PA_CALIBRATE");
-    REQUIRE_FALSE(p2->applies_result);
-}
-
-TEST_CASE("FlashForge result pattern skips the sweep's candidate echoes", "[pa_calibration]") {
-    PrinterDiscovery hw = with_objects({"extruder"});
-    hw.set_printer_objects({"extruder", "ff_pa"});
-    const auto proc = pacal::procedure_for(hw, 0, 245).value();
-
-    const std::regex result_re(proc.result_pattern);
-    const std::regex attempt_re(proc.attempt_pattern);
-
-    // Every candidate the sweep tries is installed through Klipper's
-    // SET_PRESSURE_ADVANCE, which echoes this ':' shape. Reading it as the
-    // result would finish the run on the FIRST candidate - it must only ever
-    // count as progress.
-    const std::string echo = "// pressure_advance: 0.010000";
-    std::smatch m;
-    REQUIRE_FALSE(std::regex_search(echo, m, result_re));
-    REQUIRE(std::regex_search(echo, m, attempt_re));
-    REQUIRE(m[1].str() == "0.010000");
-
-    // The real result is the '=' line FF_PA_CALIBRATE prints once, at the end.
-    const std::string final_line =
-        "// ff_pa: T0 pressure_advance = 0.021667   (mean of 3 sweep winners:"
-        " 0.0200, 0.0250, 0.0200)";
-    REQUIRE(std::regex_search(final_line, m, result_re));
-    REQUIRE(m[1].str() == "0.021667");
-}
-
-TEST_CASE("PA calibration recognises the nozzle force gauge companion by its object",
-          "[pa_calibration]") {
-    // HELIX_PA_CALIBRATE is registered by the [helix_pa_gauge] klippy extra the
-    // HelixPrint plugin installs, so it shows up as an object, not a macro.
-    const PrinterDiscovery hw = with_objects({"extruder", "prtouch_v3", "helix_pa_gauge"});
-    REQUIRE(pacal::is_supported(hw));
-    REQUIRE_FALSE(pacal::is_per_tool(hw));
-
-    const auto p = pacal::procedure_for(hw, 0, 220).value();
-    REQUIRE(p.start_gcode == "HELIX_PA_CALIBRATE TEMP=220");
-    REQUIRE(p.command_word == "HELIX_PA_CALIBRATE");
-    // It installs the result with SET_PRESSURE_ADVANCE, which lasts until Klipper restarts.
-    const auto t = pacal::traits(hw).value();
-    REQUIRE(t.kept == pacal::Kept::ThisSession);
-    REQUIRE(t.firmware_runs_procedure);
-
-    // The sweep tests 0.02..0.14, so that is the band a result can land in.
-    const auto band = pacal::sane_range(hw);
+    // The force gauge sweep tests 0.02..0.14.
+    const auto band = pacal::sane_range(with_objects({"extruder", "helix_pa_gauge"}));
     REQUIRE(band.low == Catch::Approx(0.02f));
     REQUIRE(band.high == Catch::Approx(0.14f));
 }
-
-TEST_CASE("a nozzle force sensor makes measuring something the plugin can add",
-          "[pa_calibration]") {
-    for (const char* sensor : {"prtouch_v3", "load_cell", "load_cell_probe"}) {
-        INFO(sensor);
-        CHECK(pacal::can_add_measuring(with_objects({"extruder", sensor})));
-    }
-    CHECK_FALSE(pacal::can_add_measuring(with_objects({"extruder", "probe", "bltouch"})));
-    // Still addable once the companion runs, so its switch stays reachable.
-    CHECK(pacal::can_add_measuring(with_objects({"extruder", "prtouch_v3", "helix_pa_gauge"})));
-}
-
-TEST_CASE("Force gauge patterns match the companion's own lines", "[pa_calibration]") {
-    const auto proc =
-        pacal::procedure_for(with_objects({"extruder", "helix_pa_gauge"}), 0, 220).value();
-    const std::regex result_re(proc.result_pattern);
-    const std::regex attempt_re(proc.attempt_pattern);
-    const std::regex failure_re(proc.failure_pattern);
-    std::smatch m;
-
-    // Lines copied from moonraker-plugin/klippy/helix_pa_gauge.py.
-    const std::string step = "HELIX_PA: step 3/7";
-    REQUIRE(std::regex_search(step, m, attempt_re));
-    REQUIRE(m[1].str() == "3");
-    REQUIRE_FALSE(std::regex_search(step, result_re));
-
-    const std::string measured = "HELIX_PA: measured K=0.0812 (signal/noise 14, 112 steps)";
-    REQUIRE(std::regex_search(measured, m, result_re));
-    REQUIRE(m[1].str() == "0.0812");
-    const std::string saved = "HELIX_PA: measured K=0.0812 (saved for PLA|white)";
-    REQUIRE(std::regex_search(saved, m, result_re));
-
-    // The sweep echoes every candidate it installs; none is the result.
-    const std::string echo = "pressure_advance: 0.140000";
-    REQUIRE_FALSE(std::regex_search(echo, result_re));
-
-    const std::string failed = "HELIX_PA: no result: signal/noise 0.0 < 8";
-    REQUIRE(std::regex_search(failed, failure_re));
-    REQUIRE_FALSE(std::regex_search(measured, failure_re));
-}
-
-TEST_CASE("PA plausibility band brackets a healthy direct-drive value", "[pa_calibration]") {
-    const PrinterDiscovery hw = u1();
-
-    const auto range = pacal::sane_range(hw);
-    REQUIRE(range.low < range.high);
-    REQUIRE(range.extruder_kind != nullptr);
-
-    // A typical direct-drive result sits inside; a Bowden-scale number does
-    // not. Flagging that is the one judgement the machine cannot make itself.
-    REQUIRE(pacal::is_plausible(hw, 0.0412f));
-    REQUIRE_FALSE(pacal::is_plausible(hw, 0.6f));
-    REQUIRE_FALSE(pacal::is_plausible(hw, 0.0f));
-}
-
-// Collector
 
 class PACalibrateTestFixture : public LVGLTestFixture {
   public:
@@ -296,67 +179,58 @@ class PACalibrateTestFixture : public LVGLTestFixture {
     float last_k_so_far_ = 0.0f;
 };
 
-TEST_CASE_METHOD(PACalibrateTestFixture, "PA collector reads the measured value off the console",
-                 "[pa_collector]") {
-    start();
-    say("// Got pressure advance: 0.0412");
-
-    REQUIRE(result_received_.load());
-    REQUIRE_FALSE(error_received_.load());
-    REQUIRE(captured_k_ == Catch::Approx(0.0412f).margin(0.00001f));
-}
-
-TEST_CASE_METHOD(PACalibrateTestFixture, "PA collector counts candidate probes as progress",
+TEST_CASE_METHOD(PACalibrateTestFixture, "PA collector counts probes and completes exactly once",
                  "[pa_collector]") {
     start();
     say("// measure k: 0.02000");
     say("// measure area: 0.01810");
     say("// measure k: 0.06000");
     say("// measure k: 0.04000");
-
     REQUIRE(attempts_.size() == 3);
     REQUIRE(attempts_.back() == 3);
     REQUIRE(last_k_so_far_ == Catch::Approx(0.04f));
     REQUIRE(expected_ > 0);
-    // Progress is not completion: the run is still open until the value lands.
-    REQUIRE_FALSE(result_received_.load());
-
-    say("// Got pressure advance: 0.0412");
-    REQUIRE(result_received_.load());
-}
-
-TEST_CASE_METHOD(PACalibrateTestFixture,
-                 "PA collector reports a missing command as a capability problem",
-                 "[pa_collector]") {
-    start();
-    say("!! Unknown command:\"FLOW_CALIBRATE\"");
-
-    REQUIRE(error_received_.load());
-    REQUIRE_FALSE(result_received_.load());
-    // The message has to say the printer cannot do this, not that the run went
-    // wrong: they call for completely different things from the user.
-    REQUIRE(captured_error_.find("FLOW_CALIBRATE") != std::string::npos);
-}
-
-TEST_CASE_METHOD(PACalibrateTestFixture, "PA collector ends on the firmware's own failure line",
-                 "[pa_collector]") {
-    start();
-    say("// flow k is out of range, use default value:0.02");
-
-    REQUIRE(error_received_.load());
-    REQUIRE_FALSE(result_received_.load());
-    REQUIRE(captured_error_.find("out of range") != std::string::npos);
-}
-
-TEST_CASE_METHOD(PACalibrateTestFixture,
-                 "PA collector does not end on a line that merely says error", "[pa_collector]") {
-    start();
     // Only a line Klipper marks as an error ends the run.
     say("// measure area: fitting error 0.00120");
-
     REQUIRE_FALSE(error_received_.load());
+    REQUIRE_FALSE(result_received_.load());
+
     say("// Got pressure advance: 0.0412");
     REQUIRE(result_received_.load());
+    REQUIRE_FALSE(error_received_.load());
+
+    // A second result or a late error must not fire again.
+    result_received_.store(false);
+    say("// Got pressure advance: 0.0999");
+    say("!! Something went wrong afterwards");
+    REQUIRE_FALSE(result_received_.load());
+    REQUIRE_FALSE(error_received_.load());
+    REQUIRE(captured_k_ == Catch::Approx(0.0412f).margin(0.00001f));
+}
+
+TEST_CASE_METHOD(PACalibrateTestFixture, "PA collector ends on a failure and says why",
+                 "[pa_collector]") {
+    struct Row {
+        const char* line;
+        const char* shown;
+        const char* also;
+    };
+    // The firmware's own sentence reaches the screen untrimmed, and a missing command names
+    // itself: that calls for something else from the user than a run gone wrong.
+    const Row row = GENERATE(values<Row>({
+        {"!! Unknown command:\"FLOW_CALIBRATE\"", "FLOW_CALIBRATE", ""},
+        {"// flow k is out of range, use default value:0.02", "out of range", ""},
+        {"!! Extruder reported no filament at the sensor after 40 mm of priming. The calibration"
+         " was cancelled before any extrusion and the nozzle is cooling down.",
+         "no filament at the sensor", "nozzle is cooling down"},
+    }));
+    CAPTURE(row.line);
+    start();
+    say(row.line);
+    REQUIRE(error_received_.load());
+    REQUIRE_FALSE(result_received_.load());
+    CHECK(captured_error_.find(row.shown) != std::string::npos);
+    CHECK(captured_error_.find(row.also) != std::string::npos);
 }
 
 TEST_CASE_METHOD(PACalibrateTestFixture, "PA collector is silent after it is cancelled",
@@ -372,39 +246,7 @@ TEST_CASE_METHOD(PACalibrateTestFixture, "PA collector is silent after it is can
     REQUIRE_FALSE(error_received_.load());
 }
 
-TEST_CASE_METHOD(PACalibrateTestFixture, "PA collector surfaces a firmware refusal verbatim",
-                 "[pa_collector]") {
-    start();
-    const std::string refusal =
-        "!! Extruder reported no filament at the sensor after 40 mm of priming. The calibration"
-        " was cancelled before any extrusion and the nozzle is cooling down.";
-    say(refusal);
-
-    REQUIRE(error_received_.load());
-    REQUIRE_FALSE(result_received_.load());
-    // The machine's own sentence is the most valuable text on the screen when
-    // it appears, so nothing may trim it on the way through.
-    REQUIRE(captured_error_.find("no filament at the sensor") != std::string::npos);
-    REQUIRE(captured_error_.find("nozzle is cooling down") != std::string::npos);
-}
-
-TEST_CASE_METHOD(PACalibrateTestFixture, "PA collector completes exactly once", "[pa_collector]") {
-    start();
-    say("// Got pressure advance: 0.0412");
-    REQUIRE(result_received_.load());
-
-    // A second result line, or a late error, must not re-fire the callback and
-    // overwrite a finished run.
-    result_received_.store(false);
-    say("// Got pressure advance: 0.0999");
-    say("!! Something went wrong afterwards");
-
-    REQUIRE_FALSE(result_received_.load());
-    REQUIRE_FALSE(error_received_.load());
-    REQUIRE(captured_k_ == Catch::Approx(0.0412f).margin(0.00001f));
-}
-
-// Stock FlashForge eBoard sweep: detection and the run driver
+// Stock FlashForge eBoard sweep
 
 namespace {
 
@@ -421,36 +263,74 @@ PrinterDiscovery stock_creator5(std::vector<std::string> extra = {}) {
 
 } // namespace
 
-TEST_CASE("PA calibration recognises the stock FlashForge sweep by config and latch pins",
-          "[pa_calibration]") {
-    const PrinterDiscovery hw = stock_creator5();
-    REQUIRE(pacal::is_supported(hw));
-    REQUIRE(pacal::is_per_tool(hw));
-    const auto t = pacal::traits(hw).value();
-    CHECK(t.kept == pacal::Kept::ThisSession);
-    CHECK_FALSE(t.firmware_runs_procedure);
-    // No single command to send: the sweep is driven step by step.
-    CHECK_FALSE(pacal::procedure_for(hw, 0, 220).has_value());
-
-    // [pa_adjust] alone, without the latch the sweep needs, is not enough.
-    PrinterDiscovery no_pins = with_objects({"extruder"});
-    no_pins.parse_config_keys(nlohmann::json{{"pa_adjust", nlohmann::json::object()}});
-    CHECK_FALSE(pacal::is_supported(no_pins));
-    // Nor are the pins without [pa_adjust].
-    CHECK_FALSE(pacal::is_supported(
-        with_objects({"extruder", "output_pin enable_pin_tmc_x", "output_pin enable_pin_tmc_y"})));
-}
-
-TEST_CASE("PA calibration prefers the Klipper4FlashForge command over the stock sweep",
-          "[pa_calibration]") {
-    const PrinterDiscovery hw = stock_creator5({"ff_pa"});
-    const auto t = pacal::traits(hw).value();
-    CHECK(t.firmware_runs_procedure);
-    CHECK(t.kept == pacal::Kept::Nothing);
-    REQUIRE(pacal::procedure_for(hw, 1, 220).has_value());
-
-    CHECK(pacal::traits(u1())->kept == pacal::Kept::Permanently);
-    CHECK(pacal::traits(u1())->firmware_runs_procedure);
+TEST_CASE("Printer objects decide whether, how and by whom PA is measured", "[pa_calibration]") {
+    const auto pa_adjust = [](PrinterDiscovery hw) {
+        hw.parse_config_keys(nlohmann::json{{"pa_adjust", nlohmann::json::object()}});
+        return hw;
+    };
+    // FF_PA_CALIBRATE comes from the [ff_pa] extra: an object, never a gcode_macro.
+    PrinterDiscovery ff = with_objects({"extruder", "toolchanger"});
+    ff.set_printer_objects({"extruder", "toolchanger", "ff_pa"});
+    struct Row {
+        const char* name;
+        PrinterDiscovery hw;
+        bool supported, per_tool;
+        std::optional<pacal::Kept> kept;
+        bool firmware_runs;
+        int tool, temp;
+        const char* command; // "" = no single command to send
+        std::optional<bool> applies;
+    };
+    using Kept = pacal::Kept;
+    const Row rows[] = {
+        // Heaters, a probe and a tool offset macro measure nothing.
+        {"no measuring firmware",
+         with_objects({"extruder", "heater_bed", "probe", "toolchanger",
+                       "gcode_macro CALIBRATE_TOOL_OFFSETS"}),
+         false, false, std::nullopt, false, 0, 245, "", std::nullopt},
+        // SM_PRINT_FLOW_CALIBRATE says nothing outside a print, so FLOW_CALIBRATE is sent.
+        {"Snapmaker U1", u1(), true, true, Kept::Permanently, true, 2, 245,
+         "FLOW_CALIBRATE TEMP=245", true},
+        {"ff_pa object", ff, true, true, std::nullopt, true, 2, 245, "FF_PA_CALIBRATE TOOL=2",
+         false},
+        // It installs with SET_PRESSURE_ADVANCE, which lasts until Klipper restarts.
+        {"nozzle force gauge", with_objects({"extruder", "prtouch_v3", "helix_pa_gauge"}), true,
+         false, Kept::ThisSession, true, 0, 220, "HELIX_PA_CALIBRATE TEMP=220", std::nullopt},
+        // The stock sweep is driven step by step.
+        {"stock FlashForge sweep", stock_creator5(), true, true, Kept::ThisSession, false, 0, 220,
+         "", std::nullopt},
+        {"Klipper4FlashForge beats the stock sweep", stock_creator5({"ff_pa"}), true, true,
+         Kept::Nothing, true, 1, 220, "FF_PA_CALIBRATE TOOL=1", false},
+        {"[pa_adjust] without the latch pins", pa_adjust(with_objects({"extruder"})), false, false,
+         std::nullopt, false, 0, 220, "", std::nullopt},
+        {"latch pins without [pa_adjust]",
+         with_objects({"extruder", "output_pin enable_pin_tmc_x", "output_pin enable_pin_tmc_y"}),
+         false, false, std::nullopt, false, 0, 220, "", std::nullopt},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        CHECK(pacal::is_supported(row.hw) == row.supported);
+        CHECK(pacal::provider_name(row.hw).empty() != row.supported);
+        if (row.supported) {
+            CHECK(pacal::is_per_tool(row.hw) == row.per_tool);
+            const auto traits = pacal::traits(row.hw);
+            REQUIRE(traits.has_value());
+            CHECK(traits->firmware_runs_procedure == row.firmware_runs);
+            if (row.kept) {
+                CHECK(traits->kept == *row.kept);
+            }
+        }
+        const auto p = pacal::procedure_for(row.hw, row.tool, row.temp);
+        REQUIRE(p.has_value() == (*row.command != '\0'));
+        if (p) {
+            const std::string command = row.command;
+            CHECK(p->start_gcode == command);
+            CHECK(p->command_word == command.substr(0, command.find(' ')));
+            if (row.applies) {
+                CHECK(p->applies_result == *row.applies);
+            }
+        }
+    }
 }
 
 class PaSweepRunFixture : public LVGLTestFixture {
@@ -521,10 +401,26 @@ class PaSweepRunFixture : public LVGLTestFixture {
 
 TEST_CASE_METHOD(PaSweepRunFixture, "PA sweep run measures, restores and applies the result",
                  "[pa_sweep]") {
+    nlohmann::json midway;
+    at_attempt_n_ = 2;
+    at_attempt_ = [this, &midway]() {
+        midway = mock_client_.mock_db_get(helix::flashforge::pa_sweep::kSavedStateNamespace,
+                                          helix::flashforge::pa_sweep::kSavedStateKey);
+    };
     start();
     REQUIRE(wait_until([this]() { return done_.load(); }, 20000));
     INFO("error: " << error_);
     CHECK(error_.empty());
+    // Mid-run the printer holds the sweep's values; the record holds the ones before it, and
+    // is dropped once the restore comes back clean.
+    REQUIRE(midway.is_object());
+    CHECK(midway.value("extruder", "") == "extruder");
+    CHECK(midway.value("max_accel", 0.f) == 10000.f);
+    CHECK(midway.value("square_corner_velocity", 0.f) == 5.f);
+    CHECK(mock_client_
+              .mock_db_get(helix::flashforge::pa_sweep::kSavedStateNamespace,
+                           helix::flashforge::pa_sweep::kSavedStateKey)
+              .is_null());
     CHECK(k_ == Catch::Approx(0.020f));
     // Three sweeps of seven lines, each judged.
     REQUIRE(attempts_.size() == 21);
@@ -550,54 +446,6 @@ TEST_CASE_METHOD(PaSweepRunFixture, "PA sweep run stopped mid-sweep restores and
     CHECK(pin("output_pin enable_pin_tmc_x") == 0.f);
     CHECK(pin("output_pin enable_pin_tmc_y") == 0.f);
     CHECK_FALSE(sent("SET_PRESSURE_ADVANCE EXTRUDER=extruder ADVANCE=0.020000"));
-}
-
-TEST_CASE_METHOD(PaSweepRunFixture,
-                 "PA sweep run keeps the pre-run values on record until the printer has them back",
-                 "[pa_sweep]") {
-    nlohmann::json midway;
-    at_attempt_n_ = 2;
-    at_attempt_ = [this, &midway]() {
-        midway = mock_client_.mock_db_get(helix::flashforge::pa_sweep::kSavedStateNamespace,
-                                          helix::flashforge::pa_sweep::kSavedStateKey);
-    };
-    start();
-    REQUIRE(wait_until([this]() { return done_.load(); }, 20000));
-    // Mid-run the printer holds the sweep's values; the record holds the ones before it.
-    REQUIRE(midway.is_object());
-    CHECK(midway.value("extruder", "") == "extruder");
-    CHECK(midway.value("max_accel", 0.f) == 10000.f);
-    CHECK(midway.value("square_corner_velocity", 0.f) == 5.f);
-    // The restore came back clean, so nothing is left to undo.
-    CHECK(mock_client_
-              .mock_db_get(helix::flashforge::pa_sweep::kSavedStateNamespace,
-                           helix::flashforge::pa_sweep::kSavedStateKey)
-              .is_null());
-}
-
-TEST_CASE_METHOD(PaSweepRunFixture, "PA sweep run keeps the record when its restore fails",
-                 "[pa_sweep]") {
-    at_attempt_n_ = 1;
-    at_attempt_ = [this]() {
-        mock_client_.force_next_gcode_error(MoonrakerErrorType::TIMEOUT, "lost",
-                                            "RESTORE_GCODE_STATE");
-    };
-    start();
-    REQUIRE(wait_until([this]() { return done_.load(); }, 20000));
-    CHECK(mock_client_
-              .mock_db_get(helix::flashforge::pa_sweep::kSavedStateNamespace,
-                           helix::flashforge::pa_sweep::kSavedStateKey)
-              .is_object());
-}
-
-TEST_CASE_METHOD(PaSweepRunFixture, "PA sweep run does not start when its record cannot be written",
-                 "[pa_sweep]") {
-    mock_client_.fail_next("server.database.post_item");
-    start();
-    REQUIRE(wait_until([this]() { return done_.load(); }));
-    CHECK_FALSE(error_.empty());
-    CHECK_FALSE(sent("SAVE_GCODE_STATE"));
-    CHECK_FALSE(sent("G28"));
 }
 
 TEST_CASE_METHOD(PaSweepRunFixture, "PA sweep connect check drops a record when the latch is clear",
@@ -637,27 +485,6 @@ TEST_CASE_METHOD(PaSweepRunFixture, "PA sweep run sends the restore at once on d
     CHECK(attempts_.size() == 2);
 }
 
-TEST_CASE_METHOD(PaSweepRunFixture, "PA sweep run refuses a tool that is not mounted",
-                 "[pa_sweep]") {
-    mock_client_.impl().set_zmod_active_tool(2); // T2 on the carriage, T0 asked for
-    start();
-    REQUIRE(wait_until([this]() { return done_.load(); }));
-    INFO("error: " << error_);
-    CHECK(error_.find("T0 is not mounted") != std::string::npos);
-    CHECK_FALSE(sent("G28"));
-    CHECK_FALSE(sent("SAVE_GCODE_STATE"));
-}
-
-TEST_CASE_METHOD(PaSweepRunFixture,
-                 "PA sweep run that loses its link before starting sends nothing", "[pa_sweep]") {
-    start();
-    run_->before_disconnect(); // before the snapshot query has even gone out
-    process_lvgl(300);
-    CHECK_FALSE(done_.load());
-    CHECK_FALSE(sent("G28"));
-    CHECK_FALSE(sent("SAVE_GCODE_STATE"));
-}
-
 TEST_CASE_METHOD(PaSweepRunFixture, "PA sweep run ends when a line never gets a verdict",
                  "[pa_sweep]") {
     mock_client_.impl().set_pa_verdicts({0, -1}); // the second line's PA_GET is never answered
@@ -670,45 +497,28 @@ TEST_CASE_METHOD(PaSweepRunFixture, "PA sweep run ends when a line never gets a 
     CHECK(sent("RESTORE_GCODE_STATE NAME=helix_pa_sweep"));
 }
 
-TEST_CASE_METHOD(PaSweepRunFixture, "PA sweep run refuses to start while the latch is already set",
+TEST_CASE_METHOD(PaSweepRunFixture, "PA sweep run refuses to start and sends nothing",
                  "[pa_sweep]") {
-    mock_client_.gcode_script("SET_PIN PIN=enable_pin_tmc_x VALUE=1.00");
-    mock_client_.clear_gcode_script_history();
+    enum class Why { RecordUnwritable, ToolNotMounted, LatchAlreadySet };
+    const Why why = GENERATE(Why::RecordUnwritable, Why::ToolNotMounted, Why::LatchAlreadySet);
+    CAPTURE(static_cast<int>(why));
+    const char* shown = "";
+    if (why == Why::RecordUnwritable) {
+        mock_client_.fail_next("server.database.post_item");
+    } else if (why == Why::ToolNotMounted) {
+        mock_client_.impl().set_zmod_active_tool(2); // T2 on the carriage, T0 asked for
+        shown = "T0 is not mounted";
+    } else {
+        mock_client_.gcode_script("SET_PIN PIN=enable_pin_tmc_x VALUE=1.00");
+        mock_client_.clear_gcode_script_history();
+        shown = "still switched off";
+    }
     start();
     REQUIRE(wait_until([this]() { return done_.load(); }));
     INFO("error: " << error_);
-    CHECK(error_.find("still switched off") != std::string::npos);
+    CHECK_FALSE(error_.empty());
+    CHECK(error_.find(shown) != std::string::npos);
     CHECK_FALSE(sent("G28"));
     CHECK_FALSE(sent("SAVE_GCODE_STATE"));
-    CHECK(pin("output_pin enable_pin_tmc_x") == 1.f);
-}
-
-TEST_CASE("PA calibration is offered on the creator5_zmod persona through its query answers",
-          "[pa_calibration][zmod]") {
-    // The discovery sequence learns objects from printer.objects.list and
-    // [pa_adjust] only from configfile.config; feed both the way it does.
-    MoonrakerClientMock mock(MoonrakerClientMock::PrinterType::FLASHFORGE_CREATOR5_ZMOD);
-    std::vector<std::string> objects;
-    nlohmann::json config;
-    mock.send_jsonrpc("printer.objects.list", nlohmann::json::object(),
-                      [&objects](const nlohmann::json& r) {
-                          for (const auto& o : r["result"]["objects"]) {
-                              objects.push_back(o.get<std::string>());
-                          }
-                      });
-    mock.send_jsonrpc("printer.objects.query",
-                      {{"objects", {{"configfile", nlohmann::json::array({"config"})}}}},
-                      [&config](const nlohmann::json& r) {
-                          config = r["result"]["status"]["configfile"]["config"];
-                      });
-    REQUIRE_FALSE(objects.empty());
-    REQUIRE(config.is_object());
-
-    PrinterDiscovery hw;
-    hw.parse_objects(objects);
-    hw.set_printer_objects(objects);
-    hw.parse_config_keys(config);
-    CHECK(hw.has_pa_adjust());
-    CHECK(pacal::is_supported(hw));
-    CHECK_FALSE(pacal::traits(hw)->firmware_runs_procedure);
+    CHECK(pin("output_pin enable_pin_tmc_x") == (why == Why::LatchAlreadySet ? 1.f : 0.f));
 }

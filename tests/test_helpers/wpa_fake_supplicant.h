@@ -122,18 +122,6 @@ class WpaFakeSupplicant {
         replies_[cmd] = reply;
     }
 
-    /// After answering @p cmd, send @p extra as a second datagram to the same
-    /// client: the shape of a late reply to an earlier, timed-out request.
-    void set_trailing_datagram(const std::string& cmd, const std::string& extra) {
-        std::lock_guard<std::mutex> lock(mutex_);
-        trailing_[cmd] = extra;
-    }
-
-    /// Datagrams sent through set_trailing_datagram() so far.
-    int trailing_sent() const {
-        return trailing_sent_.load();
-    }
-
     /// Answer the next @p cmd only after @p delay_ms, past the client's
     /// timeout, to the address that asked. Later @p cmd requests answer at once.
     void delay_next_reply(const std::string& cmd, int delay_ms) {
@@ -151,15 +139,6 @@ class WpaFakeSupplicant {
         std::lock_guard<std::mutex> lock(mutex_);
         released_ = true;
         held_cv_.notify_all();
-    }
-
-    /// After answering the next @p cmd, die at once (as kill() does) and run
-    /// @p next, which starts the daemon that replaces this one. Whatever the
-    /// client sends after that reply reaches the new daemon only.
-    void hand_over_after(const std::string& cmd, std::function<void()> next) {
-        std::lock_guard<std::mutex> lock(mutex_);
-        hand_over_cmd_ = cmd;
-        hand_over_next_ = std::move(next);
     }
 
     /// Delayed replies sent so far, and how many reached a live client address.

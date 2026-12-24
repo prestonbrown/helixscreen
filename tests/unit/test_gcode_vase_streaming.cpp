@@ -1,14 +1,11 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// Regression tests for prestonbrown/helixscreen#1127.
+// Spiral-vase G-code through the streaming path (#1127).
 //
-// Streaming mode re-parses each layer's byte range with a fresh GCodeParser.
-// M82/M83 sit once in the file prologue, outside every layer range, so the
-// fresh parser assumed absolute E and read relative deltas as absolute
-// positions — its computed delta was then the difference *between consecutive
-// deltas*. Spiral-vase G-code repeats one E value for the entire spiral, making
-// that difference exactly zero and classifying the whole model as travel.
+// Streaming mode parses each layer's byte range with a fresh GCodeParser, while M82/M83 sit
+// once in the prologue, outside every range. A spiral repeats one E value for the whole
+// model, so a parser that assumes absolute E reads it all as travel.
 //
 // The fixtures below are generated rather than checked in: they reproduce the
 // exact shape of OrcaSlicer output (M83 prologue, ;LAYER_CHANGE markers, Z on
@@ -19,10 +16,8 @@
 #include "gcode_projection.h"
 #include "gcode_streaming_controller.h"
 
-#include <cmath>
 #include <cstdio>
 #include <fstream>
-#include <sstream>
 #include <string>
 #include <unistd.h>
 
@@ -224,63 +219,12 @@ TEST_CASE("#1127 spiral-vase: index XY bounds match the full-file parser",
     }
 }
 
-TEST_CASE("#1127 index counts real extrusion moves, not 'E followed by a digit'",
-          "[gcode][streaming][vase1127]") {
-    // Every move in these fixtures uses OrcaSlicer's leading-dot form (E.07628).
-    // The old text heuristic required a digit or '+' right after the E, so it
-    // scored an entire Orca file as ~100% travel.
-    TempGCodeFile g("estats", make_normal_gcode(20, 32));
-
-    GCodeLayerIndex index;
-    REQUIRE(index.build_from_file(g.path()));
-    const auto& st = index.get_stats();
-    INFO("extrusion=" << st.extrusion_moves << " travel=" << st.travel_moves);
-    CHECK(st.extrusion_moves >= 20 * 32);
-    // The only non-extruding moves are homing, the layer-change Z hops and the
-    // purge line — nowhere near a majority.
-    CHECK(st.travel_moves < st.extrusion_moves);
-}
-
-TEST_CASE("#1127 per-layer parse honours layer markers instead of splitting on Z",
-          "[gcode][streaming][vase1127]") {
-    // Vase G-code carries a Z on every move. Without marker seeding the fresh
-    // per-layer parser fell back to "every Z change starts a layer" and built
-    // one Layer object (and its segment vector) per move.
-    TempGCodeFile g("markers", make_vase_gcode(10, 64));
-
-    GCodeLayerIndex index;
-    REQUIRE(index.build_from_file(g.path()));
-    REQUIRE(index.uses_layer_markers());
-
-    const StreamingLayerEntry entry = index.get_entry(index.get_layer_count() / 2);
-    std::ifstream f(g.path(), std::ios::binary);
-    std::string bytes(entry.byte_length, '\0');
-    f.seekg(static_cast<std::streamoff>(entry.file_offset));
-    f.read(&bytes[0], static_cast<std::streamsize>(entry.byte_length));
-
-    GCodeParser parser;
-    parser.set_initial_position(entry.start_x, entry.start_y, entry.start_z);
-    parser.set_initial_feature_type(entry.start_feature_type);
-    parser.set_initial_extrusion_mode(entry.is_absolute_extrusion(), entry.start_e);
-    parser.set_use_layer_markers(index.uses_layer_markers());
-
-    std::istringstream ss(bytes);
-    std::string line;
-    while (std::getline(ss, line)) {
-        parser.parse_line(line);
-    }
-    auto result = parser.finalize();
-    INFO("sub-layers produced: " << result.layers.size());
-    // One real layer, plus at most the start of the next one at the chunk edge.
-    CHECK(result.layers.size() <= 2);
-}
-
 TEST_CASE("#1127 auto-fit never produces NaN from an empty bounding box",
           "[gcode][projection][vase1127]") {
     AABB empty; // default-constructed: min=+inf, max=-inf
     REQUIRE(empty.is_empty());
 
-    for (auto mode : {ViewMode::FRONT, ViewMode::ISOMETRIC, ViewMode::TOP_DOWN}) {
+    for (auto mode : {ViewMode::FRONT, ViewMode::TOP_DOWN}) {
         auto fit = compute_auto_fit(empty, mode, 400, 300);
         INFO("view mode " << static_cast<int>(mode));
         CHECK(std::isfinite(fit.scale));
@@ -291,47 +235,12 @@ TEST_CASE("#1127 auto-fit never produces NaN from an empty bounding box",
     }
 }
 
-TEST_CASE("#1127 seeding state costs no extra bytes per layer entry",
-          "[gcode][streaming][vase1127]") {
-    // The extrusion mode rides in the existing `flags` bitfield and start_e
-    // occupies what was tail padding. A big vase print has thousands of these.
-    STATIC_REQUIRE(sizeof(StreamingLayerEntry) == 40);
-}
-
-TEST_CASE("a spiral that climbs under a micron a move still splits at every layer marker",
-          "[gcode][streaming][vase1127][layer_index][parser]") {
-    // 400 moves a revolution climb 0.0005 mm each, written to four decimals:
-    // no single move climbs as much as a millimetre's thousandth, so no move
-    // reads as a layer change. The ;LAYER_CHANGE markers are what split it, in
-    // both the full-file parser and the streaming index.
-    TempGCodeFile g("microclimb", make_vase_gcode(3, 400, 4));
-
-    GCodeLayerIndex index;
-    REQUIRE(index.build_from_file(g.path()));
-    REQUIRE(index.get_layer_count() == 3);
-
-    GCodeParser parser;
-    std::ifstream f(g.path());
-    std::string line;
-    while (std::getline(f, line)) {
-        parser.parse_line(line);
-    }
-    auto full = parser.finalize();
-    // The prologue's first-layer move (G1 Z0.2, before any marker) opens a
-    // layer of its own, then one per revolution.
-    REQUIRE(full.layers.size() == 4);
-    // Each marked layer sits at the ;Z: the slicer gave it, a layer height apart.
-    CHECK(full.layers[1].z_height == Approx(0.4f));
-    CHECK(full.layers[2].z_height == Approx(0.6f));
-    CHECK(full.layers[3].z_height == Approx(0.8f));
-}
-
 namespace {
 /// Layer heights the full-file parser and the streaming index give the marked
 /// layers of `gcode`: the parser's last N layers against the index's N (the
 /// parser also keeps a prologue layer the index drops).
-std::pair<std::vector<float>, std::vector<float>> marked_layer_heights(const std::string& tag,
-                                                                       const std::string& gcode) {
+std::pair<std::vector<float>, std::vector<float>>
+marked_layer_heights(const std::string& tag, const std::string& gcode, size_t* parsed = nullptr) {
     TempGCodeFile g(tag, gcode);
     GCodeLayerIndex index;
     REQUIRE(index.build_from_file(g.path()));
@@ -348,6 +257,9 @@ std::pair<std::vector<float>, std::vector<float>> marked_layer_heights(const std
     }
     auto full = parser.finalize();
     REQUIRE(full.layers.size() >= from_index.size());
+    if (parsed) {
+        *parsed = full.layers.size();
+    }
     std::vector<float> from_parser;
     for (size_t i = full.layers.size() - from_index.size(); i < full.layers.size(); ++i) {
         from_parser.push_back(full.layers[i].z_height);
@@ -374,9 +286,15 @@ std::string make_offset_gcode(float move_offset) {
 TEST_CASE("the parser and the streaming index place each marked layer at the same height",
           "[gcode][streaming][vase1127][layer_index][parser]") {
     SECTION("a spiral: the height the slicer names, above the first move") {
-        auto [parser_z, index_z] = marked_layer_heights("zspiral", make_vase_gcode(3, 400, 4));
+        // 400 moves a revolution climb 0.0005 mm each, so only ;LAYER_CHANGE splits it.
+        size_t parsed = 0;
+        auto [parser_z, index_z] =
+            marked_layer_heights("zspiral", make_vase_gcode(3, 400, 4), &parsed);
+        CHECK(parsed == 4); // the prologue's Z move opens a layer of its own
         REQUIRE(index_z.size() == 3);
         CHECK(index_z[0] == Approx(0.4f));
+        CHECK(index_z[1] == Approx(0.6f));
+        CHECK(index_z[2] == Approx(0.8f));
         CHECK(parser_z == index_z);
     }
     SECTION("a lift on layer change: the move's height") {

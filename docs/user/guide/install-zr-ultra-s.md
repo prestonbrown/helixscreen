@@ -84,10 +84,14 @@ Firmware updates are installed from the stock screen. Switch to it over SSH:
 ```bash
 sudo systemctl disable klipper
 sudo systemctl disable --now helixscreen
+sudo rm -f /etc/systemd/system/makerbase-client.service.d/helixscreen-competing.conf
+sudo systemctl daemon-reload
 sudo systemctl enable --now makerbase-client
 ```
 
 Keep the first line. The stock screen checks the toolheads when it starts. If Klipper starts at the same time, the check can miss some of them and replace your printer configuration.
+
+The `rm` line removes a file that HelixScreen's installer added. That file keeps the stock screen from starting while HelixScreen is installed. If it is still there, the last command starts nothing and shows no error.
 
 After the update, switch back:
 

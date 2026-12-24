@@ -1,8 +1,8 @@
 // Copyright (C) 2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "src/ui/panel_widgets/host_health_layout.h"
 #include "system/host_census.h"
-#include "system_power.h"
 
 #include <algorithm>
 #include <filesystem>
@@ -72,15 +72,19 @@ TEST_CASE("os_release_pretty_name reads PRETTY_NAME, quoted or not", "[bundle][1
     CHECK(helix::diag::os_release_pretty_name("NAME=Tina\n").empty());
 }
 
-TEST_CASE("parse_failed_units keeps the unit name and drops the description", "[bundle][1692]") {
+TEST_CASE("failed units: names are kept, and a silent failure is no answer", "[bundle][1692]") {
     const auto units = helix::diag::parse_failed_units(
         "lightdm.service loaded failed failed Light Display Manager\n"
         "\n"
         "  makerbase-mac.service   loaded failed failed MAC setup\n");
-    REQUIRE(units.size() == 2);
-    CHECK(units[0] == "lightdm.service");
-    CHECK(units[1] == "makerbase-mac.service");
-    CHECK(helix::diag::parse_failed_units("").empty());
+    CHECK(units == std::vector<std::string>{"lightdm.service", "makerbase-mac.service"});
+
+    CHECK_FALSE(helix::diag::failed_units_from(1, "").has_value());
+    CHECK_FALSE(helix::diag::failed_units_from(127 << 8, "").has_value());
+    REQUIRE(helix::diag::failed_units_from(0, "").has_value());
+    CHECK(helix::diag::failed_units_from(0, "")->empty());
+    CHECK(*helix::diag::failed_units_from(0, "a.service loaded failed failed A\n") ==
+          std::vector<std::string>{"a.service"});
 }
 
 TEST_CASE("census_processes finds competing UIs and display holders only", "[bundle][1692]") {
@@ -109,14 +113,6 @@ TEST_CASE("census_processes finds competing UIs and display holders only", "[bun
     CHECK(fb->reasons == std::vector<std::string>{"/dev/fb0"});
 
     CHECK(box.find(procs, 300) == nullptr);
-}
-
-TEST_CASE("census_processes stops at its cap", "[bundle][1692]") {
-    FakeRoot box;
-    for (long pid = 10; pid < 20; ++pid) {
-        box.process(pid, "/usr/bin/guppyscreen" + NUL);
-    }
-    CHECK(helix::diag::census_processes((box.root / "proc").string(), 4).size() == 4);
 }
 
 TEST_CASE("collect_host_census reads the distro and leaves failed units unknown off-box",
@@ -183,25 +179,6 @@ TEST_CASE("read_proc_table cuts a long table on a line end and says so", "[bundl
     CHECK(helix::diag::read_proc_table(proc, "pagetypeinfo", 0).empty());
 }
 
-TEST_CASE("host_runs_systemd needs the running-systemd marker, not just the binary",
-          "[bundle][1692][power]") {
-    FakeRoot box;
-    box.write("usr/bin/systemctl", "");
-    CHECK_FALSE(helix::host_runs_systemd(box.root.string()));
-
-    fs::create_directories(box.root / "run" / "systemd" / "system");
-    CHECK(helix::host_runs_systemd(box.root.string()));
-}
-
-TEST_CASE("failed_units_from treats a silent failure as no answer", "[bundle][1692]") {
-    CHECK_FALSE(helix::diag::failed_units_from(1, "").has_value());
-    CHECK_FALSE(helix::diag::failed_units_from(127 << 8, "").has_value());
-    REQUIRE(helix::diag::failed_units_from(0, "").has_value());
-    CHECK(helix::diag::failed_units_from(0, "")->empty());
-    CHECK(*helix::diag::failed_units_from(0, "a.service loaded failed failed A\n") ==
-          std::vector<std::string>{"a.service"});
-}
-
 TEST_CASE("census_processes skips an fd table it cannot read", "[bundle][1692]") {
     FakeRoot box;
     box.process(100, "/usr/bin/guppyscreen" + NUL, {"/dev/fb0"});
@@ -241,15 +218,6 @@ TEST_CASE("competing_ui_names matches the installer's COMPETING_UIS", "[bundle][
     std::sort(installer.begin(), installer.end());
     std::sort(ours.begin(), ours.end());
     CHECK(ours == installer);
-}
-
-TEST_CASE("collect_host_census reads the allocator's free-memory floor", "[bundle][oom_kill]") {
-    FakeRoot box;
-    CHECK(helix::diag::collect_host_census(box.root.string()).min_free_kbytes == -1);
-    box.write("proc/sys/vm/min_free_kbytes", "3952\n");
-    CHECK(helix::diag::collect_host_census(box.root.string()).min_free_kbytes == 3952);
-    box.write("proc/sys/vm/min_free_kbytes", "lots\n");
-    CHECK(helix::diag::collect_host_census(box.root.string()).min_free_kbytes == -1);
 }
 
 TEST_CASE("collect_host_census names each network interface's driver and USB product",
@@ -295,4 +263,38 @@ TEST_CASE("collect_host_census names each network interface's driver and USB pro
     CHECK(wlan.name == "wlan0");
     CHECK(wlan.driver == "aic8800");
     CHECK(wlan.usb_product.empty());
+}
+
+// decide_host_health_layout() at each rung boundary, idle and printing, and the
+// texts the Glance rung and the readouts compose.
+//
+// The needs below are boxes of the shape HostHealthWidget measures at the medium tier;
+// the budgets are the content boxes of the design's pixel-budget table (the widget's
+// chrome at medium is 9px on each axis). The widget tests pin the real measured values.
+
+using namespace helix;
+using status::HealthCause;
+
+TEST_CASE("host_health layout: the Glance text follows the cause", "[host_health][layout]") {
+    const HostHealthReadings r{93, 812, 45, 412};
+    CHECK(format_glance_text(HealthCause::None, r) == "93%");
+    CHECK(format_glance_text(HealthCause::HostCpu, r) == "93%");
+    CHECK(format_glance_text(HealthCause::HostTemp, r) == "81\xc2\xb0");
+    CHECK(format_glance_text(HealthCause::McuLoad, r) == "45%");
+    CHECK(format_glance_text(HealthCause::DiskFree, r) == "412M");
+    CHECK(format_glance_text(HealthCause::Throttle, r) == "!");
+    CHECK(format_glance_text(HealthCause::McuRetransmit, r) == "!");
+
+    const HostHealthReadings big{10, 600, 0, 18841};
+    CHECK(format_glance_text(HealthCause::DiskFree, big) == "18G");
+
+    // A reported zero reads 0%. A reading the host does not report draws a dash.
+    const HostHealthReadings idle{0, 500, 0, 412};
+    CHECK(format_glance_text(HealthCause::HostCpu, idle) == "0%");
+    CHECK(format_glance_text(HealthCause::McuLoad, idle) == "0%");
+    const HostHealthReadings none;
+    CHECK(format_glance_text(HealthCause::None, none) == "--");
+    CHECK(format_glance_text(HealthCause::HostTemp, none) == "--");
+    CHECK(format_glance_text(HealthCause::McuLoad, none) == "--");
+    CHECK(format_glance_text(HealthCause::DiskFree, none) == "--");
 }

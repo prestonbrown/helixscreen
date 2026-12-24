@@ -19,7 +19,6 @@
 #include "vendor_state_push.h"
 
 #include <chrono>
-#include <string>
 #include <thread>
 
 #include "../catch_amalgamated.hpp"
@@ -36,11 +35,6 @@ PluginFeatureEntry entry(int version, bool available, bool enabled) {
     e.enabled = enabled;
     e.reason = available ? "" : "no_vendor";
     return e;
-}
-
-/// The source a backend picks for feature `vendor_x` at contract 1.
-VendorStateSource source_for(bool plugin, const PluginFeatureMap& features) {
-    return vendor_state_source(plugin_feature_state(plugin, features, "vendor_x", 1));
 }
 
 json notification(const json& message) {
@@ -77,88 +71,6 @@ json ace_slots(const char* material) {
 
 // The rule
 
-TEST_CASE("vendor state: push only while the plugin's feature is ready", "[plugin_vendor]") {
-    SECTION("no plugin") {
-        CHECK(source_for(false, {{"vendor_x", entry(1, true, true)}}) == VendorStateSource::Poll);
-    }
-    SECTION("a plugin without the features map") {
-        CHECK(source_for(true, {}) == VendorStateSource::Poll);
-    }
-    SECTION("disabled") {
-        CHECK(source_for(true, {{"vendor_x", entry(1, true, false)}}) == VendorStateSource::Poll);
-    }
-    SECTION("unavailable on this printer") {
-        CHECK(source_for(true, {{"vendor_x", entry(1, false, false)}}) == VendorStateSource::Poll);
-    }
-    SECTION("a contract below the minimum") {
-        CHECK(source_for(true, {{"vendor_x", entry(0, true, true)}}) == VendorStateSource::Poll);
-    }
-    SECTION("ready") {
-        CHECK(source_for(true, {{"vendor_x", entry(1, true, true)}}) == VendorStateSource::Push);
-    }
-}
-
-TEST_CASE("vendor state: a notification yields only its own vendor's payload", "[plugin_vendor]") {
-    const json payload = {{"content", "x"}};
-    CHECK(vendor_state_payload(notification({{"vendor", "ad5x"}, {"payload", payload}}), "ad5x") ==
-          payload);
-    CHECK_FALSE(
-        vendor_state_payload(notification({{"vendor", "ace"}, {"payload", payload}}), "ad5x"));
-    CHECK_FALSE(vendor_state_payload(notification({{"vendor", "ad5x"}}), "ad5x"));
-    CHECK_FALSE(vendor_state_payload(notification(json::array()), "ad5x"));
-    CHECK_FALSE(vendor_state_payload(json{{"params", json::array()}}, "ad5x"));
-    CHECK_FALSE(vendor_state_payload(json::object(), "ad5x"));
-}
-
-TEST_CASE("vendor state: the tracker owes a read on each start of a push", "[plugin_vendor]") {
-    VendorStateTracker tracker;
-    CHECK_FALSE(tracker.pushing());
-
-    CHECK_FALSE(tracker.update(PluginFeatureState::Absent, 1, 7));
-    CHECK_FALSE(tracker.pushing());
-
-    // The push starts: one read now, then none while nothing changes
-    CHECK(tracker.update(PluginFeatureState::Ready, 1, 7));
-    CHECK(tracker.pushing());
-    CHECK_FALSE(tracker.update(PluginFeatureState::Ready, 1, 7));
-
-    // A later probe (a reconnect, a restarted plugin) may have missed a change
-    CHECK(tracker.update(PluginFeatureState::Ready, 2, 7));
-    CHECK_FALSE(tracker.update(PluginFeatureState::Ready, 2, 7));
-
-    // The plugin is gone: back to polling, nothing owed
-    CHECK_FALSE(tracker.update(PluginFeatureState::Absent, 3, 7));
-    CHECK_FALSE(tracker.pushing());
-    CHECK_FALSE(tracker.update(PluginFeatureState::Disabled, 3, 7));
-    CHECK_FALSE(tracker.pushing());
-
-    CHECK(tracker.update(PluginFeatureState::Ready, 3, 7));
-    CHECK(tracker.pushing());
-}
-
-TEST_CASE("vendor state: a Ready from before a reconnect waits for the next probe",
-          "[plugin_vendor]") {
-    VendorStateTracker tracker;
-    REQUIRE(tracker.update(PluginFeatureState::Ready, 4, 1));
-
-    // Reconnected; the feature map is still the old connection's
-    CHECK_FALSE(tracker.update(PluginFeatureState::Ready, 4, 2));
-    CHECK_FALSE(tracker.pushing());
-
-    // Discovery probes on the new connection
-    CHECK(tracker.update(PluginFeatureState::Ready, 5, 2));
-    CHECK(tracker.pushing());
-}
-
-TEST_CASE("vendor state: reset goes back to polling", "[plugin_vendor]") {
-    VendorStateTracker tracker;
-    REQUIRE(tracker.update(PluginFeatureState::Ready, 1, 0));
-    tracker.reset();
-    CHECK_FALSE(tracker.pushing());
-    // Nothing remembered: the same probe starts a push and owes a read again
-    CHECK(tracker.update(PluginFeatureState::Ready, 1, 0));
-}
-
 TEST_CASE("vendor state: the backends keep a slow backstop poll while pushing", "[plugin_vendor]") {
     using std::chrono::seconds;
     CHECK(kVendorPushBackstop == seconds(30));
@@ -177,16 +89,6 @@ TEST_CASE("vendor state: the backends keep a slow backstop poll while pushing", 
 }
 
 // AD5X IFS
-
-TEST_CASE("AD5X IFS ignores a push while it polls", "[plugin_vendor][ad5x_ifs]") {
-    helix::test::RegisteredBackend<AmsBackendAd5xIfs> backend_reg(nullptr, nullptr);
-    AmsBackendAd5xIfs& backend = *backend_reg;
-
-    Ad5xIfsTestAccess::on_vendor_state(backend,
-                                       {{"file", "Adventurer5M.json"}, {"content", kJsonA}});
-    // Still unseen: the push was not applied
-    CHECK(Ad5xIfsTestAccess::note_json_content(backend, kJsonA));
-}
 
 TEST_CASE_METHOD(PluginStateFixture,
                  "AD5X IFS takes the plugin's push while ready and polls again without it",

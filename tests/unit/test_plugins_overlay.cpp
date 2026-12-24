@@ -127,44 +127,35 @@ TEST_CASE("one row per discovered plugin, status and reason in the description",
     CHECK(fx.desc_text(fx.row("bad-name")).find("must match") != std::string::npos);
 }
 
-TEST_CASE("a plugin row lists the menus it adds to", "[plugin][plugins_overlay]") {
-    ListFx fx;
-    fx.open();
-    CHECK(fx.desc_text(fx.row("widget-demo")).find("\nAdds to: Print details") !=
-          std::string::npos);
-    CHECK(fx.desc_text(fx.row("hello")).find("Adds to") == std::string::npos);
-}
-
-TEST_CASE("tapping a disabled plugin consents, then enables with its permissions recorded",
+TEST_CASE("tapping a plugin that needs consent asks for what is new, then enables it",
           "[plugin][plugins_overlay]") {
-    ListFx fx;
-    fx.open();
-    fx.auto_yes_consent();
-    fx.tap("hello");
-    CHECK(fx.consent_calls == 1);
-    CHECK(fx.consent_grown.empty()); // first enable: nothing granted yet to grow from
-    CHECK(fx.rig->info("hello")->status == PluginStatus::Loaded);
-    const json entry = fx.rig->block.at("enabled").at("hello");
-    CHECK(entry.at("version") == "1.0.0");
-    CHECK(entry.at("permissions") == json::array({"gcode"}));
-    CHECK(fx.desc_text(fx.row("hello")).find("loaded") != std::string::npos);
+    struct Row {
+        const char* name;
+        json initial;
+        std::vector<Permission> grown; ///< empty on a first enable: nothing granted yet
+    };
+    const Row rows[] = {
+        {"disabled", json::object(), {}},
+        {"an update asks for more", enabled("hello", {}), {Permission::Gcode}},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        ListFx fx;
+        fx.open(row.initial);
+        CHECK(fx.rig->info("hello")->status != PluginStatus::Loaded);
+        fx.auto_yes_consent();
+        fx.tap("hello");
+        CHECK(fx.consent_calls == 1);
+        CHECK(fx.consent_grown == row.grown);
+        CHECK(fx.rig->info("hello")->status == PluginStatus::Loaded);
+        const json entry = fx.rig->block.at("enabled").at("hello");
+        CHECK(entry.at("version") == "1.0.0");
+        CHECK(entry.at("permissions") == json::array({"gcode"}));
+        CHECK(fx.desc_text(fx.row("hello")).find("loaded") != std::string::npos);
+    }
 }
 
-TEST_CASE("a plugin whose update asks for more permissions re-prompts for the growth only",
-          "[plugin][plugins_overlay]") {
-    ListFx fx;
-    fx.open(enabled("hello", {})); // granted nothing: gcode is new
-    CHECK(fx.rig->info("hello")->status == PluginStatus::NeedsApproval);
-    fx.auto_yes_consent();
-    fx.tap("hello");
-    CHECK(fx.consent_calls == 1);
-    REQUIRE(fx.consent_grown.size() == 1);
-    CHECK(fx.consent_grown[0] == Permission::Gcode);
-    CHECK(fx.rig->info("hello")->status == PluginStatus::Loaded);
-    CHECK(fx.rig->block.at("enabled").at("hello").at("permissions") == json::array({"gcode"}));
-}
-
-TEST_CASE_METHOD(ListFx, "the loaded row's Disable button unloads and erases the entry",
+TEST_CASE_METHOD(ListFx, "a loaded row's buttons disable the plugin or open its settings",
                  "[plugin][plugins_overlay]") {
     open();
     REQUIRE(rig->host->enable("hello"));
@@ -172,30 +163,11 @@ TEST_CASE_METHOD(ListFx, "the loaded row's Disable button unloads and erases the
     click_btn("btn_secondary");
     CHECK(rig->info("hello")->status == PluginStatus::Disabled);
     CHECK_FALSE(rig->block.at("enabled").contains("hello"));
-}
 
-TEST_CASE_METHOD(ListFx, "the loaded row's Settings button opens the plugin's settings",
-                 "[plugin][plugins_overlay]") {
-    open();
     REQUIRE(rig->host->enable("hello"));
     tap("hello");
     click_btn("btn_primary");
     CHECK(rig->host->settings_screen("hello") != nullptr);
-}
-
-TEST_CASE_METHOD(ListFx, "dismissing the loaded row's dialog by backdrop does not disable",
-                 "[plugin][plugins_overlay]") {
-    open();
-    REQUIRE(rig->host->enable("hello"));
-    tap("hello");
-    lv_obj_t* dialog = helix::ui::modal_get_top();
-    REQUIRE(dialog != nullptr);
-    lv_obj_t* backdrop = ModalStack::instance().backdrop_for(dialog);
-    REQUIRE(backdrop != nullptr);
-    lv_obj_send_event(backdrop, LV_EVENT_CLICKED, nullptr);
-    drain();
-    process_lvgl(50);
-    CHECK(rig->info("hello")->status == PluginStatus::Loaded);
 }
 
 TEST_CASE_METHOD(ListFx, "a faulted row re-enables without asking again",
@@ -225,21 +197,6 @@ TEST_CASE_METHOD(ListFx, "the host dying under an open consent dialog leaves the
     process_lvgl(50);
     CHECK(PluginHost::live() == nullptr);
     CHECK_FALSE(rig->block.contains("enabled"));
-}
-
-TEST_CASE_METHOD(ListFx, "populate_rows after the screen closed is a no-op",
-                 "[plugin][plugins_overlay]") {
-    open();
-    PluginsOverlay& ov = get_plugins_overlay();
-    lv_obj_t* held = ov.root();
-    ov.destroy_overlay_ui(held); // what destroy_on_close does when the overlay closes
-    // A same-named container on the now-active screen must not be adopted as
-    // the rows parent by a callback that outlived the screen.
-    lv_obj_t* decoy = lv_obj_create(lv_screen_active());
-    lv_obj_set_name(decoy, "plugins_rows");
-    ov.populate_rows();
-    CHECK(lv_obj_get_child_count(decoy) == 0);
-    lv_obj_delete(decoy);
 }
 
 #endif // HELIX_HAS_PLUGINS

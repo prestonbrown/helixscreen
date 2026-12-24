@@ -70,6 +70,9 @@ PreviewGate decide_preview_gate(uint64_t bytes, const PreviewGateInputs& in) {
     if (!in.memory_safe) {
         return PreviewGate::TooLarge;
     }
+    if (in.waits_for_print) {
+        return PreviewGate::TooExpensive;
+    }
     if (in.auto_mode && helix::gcode::judge_preview(bytes, in.learned_rate, in.printing) ==
                             helix::gcode::PreviewVerdict::TooExpensive) {
         return PreviewGate::TooExpensive;
@@ -123,6 +126,7 @@ PreviewGateInputs current_preview_gate_inputs(uint64_t bytes) {
     in.memory_safe = helix::is_gcode_2d_streaming_safe(static_cast<size_t>(bytes));
     in.auto_mode = preview_mode_is_auto();
     in.printing = print_holds_machine();
+    in.waits_for_print = preview_waits_for_print();
 #if HELIX_HAS_GCODE_VIEWER
     const helix::Config* config = helix::Config::get_instance();
     if (config && !preview_rate_board().empty()) {
@@ -148,6 +152,11 @@ PreviewGate preview_gate(uint64_t bytes, const char* log_tag) {
         break;
     }
     case PreviewGate::TooExpensive:
+        if (in.waits_for_print) {
+            spdlog::info("[{}] This board previews no G-code during a print - using thumbnail only",
+                         log_tag);
+            break;
+        }
         spdlog::info(
             "[{}] G-code preview would cost ~{:.1f} CPU-s on this board (budget {:.0f}s{}) "
             "- using thumbnail only",

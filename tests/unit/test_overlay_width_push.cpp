@@ -1,35 +1,34 @@
-// Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
-
-/**
- * @file test_overlay_width_push.cpp
- * @brief Overlay width applied at push time (prestonbrown/helixscreen#1178)
- *
- * The pure classification rule is covered by test_overlay_width_class.cpp.
- * These tests cover the wiring: NavigationManager::push_overlay() resolving a
- * class against the live stack and writing the width onto the widget.
- *
- * The behaviour that matters and that a static XML attribute cannot provide:
- * the same overlay widget pushed from two different places gets two different
- * widths.
- */
 
 #include "ui_nav.h"
 #include "ui_nav_manager.h"
 
 #include "../lvgl_test_fixture.h"
+#include "../test_helpers/navigation_manager_test_access.h"
 #include "../ui_test_utils.h"
 #include "core/update_queue.h"
+#include "display_settings_manager.h"
+#include "layout_manager.h"
 #include "lvgl/lvgl.h"
 #include "overlay_class.h"
 #include "panel_lifecycle.h"
 #include "theme_manager.h"
 
 #include <array>
+#include <cstdlib>
 
 #include "../catch_amalgamated.hpp"
 
 using namespace helix;
+
+// Overlay width applied at push time (prestonbrown/helixscreen#1178)
+//
+// These tests cover the wiring: NavigationManager::push_overlay() resolving a
+// class against the live stack and writing the width onto the widget.
+//
+// The behavior that matters and that a static XML attribute cannot provide:
+// the same overlay widget pushed from two different places gets two different
+// widths.
 
 namespace {
 
@@ -56,7 +55,7 @@ class FakeOverlay : public IPanelLifecycle {
 
 class OverlayWidthFixture : public LVGLTestFixture {
   public:
-    // LVGLTestFixture owns LVGL init, the display, and — critically — the
+    // LVGLTestFixture owns LVGL init, the display, and, critically, the
     // UpdateQueue lifecycle. push_overlay() defers its work through that queue,
     // so a fixture that does not initialise it silently never pushes anything.
     OverlayWidthFixture() {
@@ -78,7 +77,7 @@ class OverlayWidthFixture : public LVGLTestFixture {
         NavigationManager::instance().deinit_subjects();
     }
 
-    /// Create an overlay widget, register it, push it, and drain the queue —
+    /// Create an overlay widget, register it, push it, and drain the queue,
     /// push_overlay() defers its work through UpdateQueue.
     lv_obj_t* push(FakeOverlay& lifecycle) {
         lv_obj_t* w = lv_obj_create(lv_screen_active());
@@ -109,9 +108,6 @@ class OverlayWidthFixture : public LVGLTestFixture {
         return lv_display_get_horizontal_resolution(lv_display_get_default());
     }
 
-    static int32_t expected_transient() {
-        return read_const("overlay_width_transient");
-    }
     static int32_t expected_destination() {
         return read_const("overlay_width_destination");
     }
@@ -125,75 +121,6 @@ class OverlayWidthFixture : public LVGLTestFixture {
 
 } // namespace
 
-// The two widths are distinct and derived as documented
-
-TEST_CASE_METHOD(OverlayWidthFixture, "Destination width is wider than transient by the gap",
-                 "[overlay][width][1178]") {
-    const int32_t transient = expected_transient();
-    const int32_t destination = expected_destination();
-
-    const int32_t nav_width = read_const("nav_width");
-    const int32_t gap = read_const("space_lg");
-
-    CHECK(destination == screen_width() - nav_width);
-    CHECK(transient == screen_width() - nav_width - gap);
-    CHECK(destination > transient);
-}
-
-// Inheritance through the live stack
-
-TEST_CASE_METHOD(OverlayWidthFixture, "Overlay from a non-Settings root is transient",
-                 "[overlay][width][1178]") {
-    // Advanced > Console
-    NavigationManager::instance().set_active(PanelId::Advanced);
-
-    FakeOverlay console("console_panel");
-    lv_obj_t* w = push(console);
-
-    CHECK(lv_obj_get_width(w) == expected_transient());
-}
-
-TEST_CASE_METHOD(OverlayWidthFixture, "Overlay from the Settings root is a destination",
-                 "[overlay][width][1178]") {
-    // Settings > Network
-    NavigationManager::instance().set_active(PanelId::Settings);
-
-    FakeOverlay network("network_settings_overlay");
-    lv_obj_t* w = push(network);
-
-    CHECK(lv_obj_get_width(w) == expected_destination());
-}
-
-TEST_CASE_METHOD(OverlayWidthFixture, "A drill-down never renders wider than its parent",
-                 "[overlay][width][1178]") {
-    // The reported defect: Console Settings (930) was pushed from Console (914)
-    // and stuck out 16px toward the nav dock.
-    NavigationManager::instance().set_active(PanelId::Advanced);
-
-    FakeOverlay console("console_panel");
-    lv_obj_t* parent = push(console);
-
-    FakeOverlay console_settings("console_settings_overlay");
-    lv_obj_t* child = push(console_settings);
-
-    CHECK(lv_obj_get_width(child) == expected_transient());
-    CHECK(lv_obj_get_width(child) <= lv_obj_get_width(parent));
-}
-
-TEST_CASE_METHOD(OverlayWidthFixture, "Drill-downs inside Settings stay destinations",
-                 "[overlay][width][1178]") {
-    // Settings > Appearance > Theme Editor
-    NavigationManager::instance().set_active(PanelId::Settings);
-
-    FakeOverlay appearance("settings_appearance_overlay");
-    push(appearance);
-
-    FakeOverlay theme_editor("theme_editor_overlay");
-    lv_obj_t* child = push(theme_editor);
-
-    CHECK(lv_obj_get_width(child) == expected_destination());
-}
-
 // Promotion travels with the panel, not the push site
 
 TEST_CASE_METHOD(OverlayWidthFixture, "A promoted panel is a destination from any root",
@@ -206,54 +133,17 @@ TEST_CASE_METHOD(OverlayWidthFixture, "A promoted panel is a destination from an
 
         FakeOverlay ams("ams_panel", /*destination=*/true);
         lv_obj_t* w = push(ams);
+        // A drill-down (AMS > Edit Spool) carries no promotion of its own and inherits.
+        FakeOverlay edit("ams_edit_overlay");
+        lv_obj_t* child = push(edit);
 
         INFO("root=" << static_cast<int>(root));
         CHECK(lv_obj_get_width(w) == expected_destination());
+        CHECK(lv_obj_get_width(child) == expected_destination());
 
         pop();
+        pop();
     }
-}
-
-TEST_CASE_METHOD(OverlayWidthFixture, "Drill-downs of a promoted panel inherit destination",
-                 "[overlay][width][1178]") {
-    // AMS > Edit Spool. ams_edit_overlay carries no promotion of its own.
-    NavigationManager::instance().set_active(PanelId::Filament);
-
-    FakeOverlay ams("ams_panel", /*destination=*/true);
-    push(ams);
-
-    FakeOverlay edit("ams_edit_overlay");
-    lv_obj_t* child = push(edit);
-
-    CHECK(lv_obj_get_width(child) == expected_destination());
-}
-
-// The multi-entry case — the reason width is not an XML attribute
-
-TEST_CASE_METHOD(OverlayWidthFixture, "The same cached widget gets both widths",
-                 "[overlay][width][1178]") {
-    // fan_control_overlay is opened from Controls (transient) and from
-    // Settings > Fans (destination). OverlayBase caches its root widget across
-    // show/hide, so the SAME widget must be re-measured on every push — not
-    // just when it is first created.
-    FakeOverlay fan_control("fan_control_overlay");
-    lv_obj_t* w = lv_obj_create(lv_screen_active());
-
-    NavigationManager::instance().set_active(PanelId::Controls);
-    push_existing(w, fan_control);
-    const int32_t from_controls = lv_obj_get_width(w);
-
-    pop();
-
-    NavigationManager::instance().set_active(PanelId::Settings);
-    FakeOverlay fan_settings("fan_settings_overlay");
-    push(fan_settings);
-    push_existing(w, fan_control);
-    const int32_t from_settings = lv_obj_get_width(w);
-
-    CHECK(from_controls == expected_transient());
-    CHECK(from_settings == expected_destination());
-    CHECK(from_controls != from_settings);
 }
 
 // Opting out of push-time width
@@ -277,4 +167,85 @@ TEST_CASE_METHOD(OverlayWidthFixture,
 
     CHECK(lv_obj_get_style_width(unmanaged, LV_PART_MAIN) == kCustomWidth);
     CHECK(lv_obj_get_style_width(managed, LV_PART_MAIN) != kCustomWidth);
+}
+
+// Portrait overlays are top-anchored, stop above the nav bar, and slide on X
+//
+// This file covers the wiring: ui_set_overlay_geometry() writing height and alignment
+// onto the widget in portrait, and leaving both alone in landscape.
+//
+// The landscape assertions are the zero-regression pin and matter most, 17
+// overlay XML roots still author height="100%" align="right_mid" and that must
+// continue to stand untouched.
+
+namespace {
+
+/// LVGLTestFixture owns the UpdateQueue lifecycle that push_overlay() defers through.
+class OverlayGeometryFixture : public LVGLTestFixture {
+  public:
+    OverlayGeometryFixture() {
+        theme_manager_register_responsive_spacing(lv_display_get_default());
+        NavigationManager::instance().init();
+        for (int i = 0; i < kUiPanelCount; i++) {
+            root_panels_[i] = lv_obj_create(lv_screen_active());
+        }
+        NavigationManager::instance().set_panels(root_panels_.data());
+    }
+
+    ~OverlayGeometryFixture() override {
+        helix::ui::UpdateQueue::instance().drain();
+        NavigationManager::instance().deinit_subjects();
+    }
+
+  private:
+    std::array<lv_obj_t*, kUiPanelCount> root_panels_{};
+};
+
+} // namespace
+
+TEST_CASE_METHOD(OverlayGeometryFixture, "Portrait overlays are top-anchored above the nav bar",
+                 "[navigation][overlay-geometry][portrait]") {
+    lv_display_set_resolution(lv_display_get_default(), 480, 800);
+    lv_obj_t* w = lv_obj_create(lv_screen_active());
+    ui_set_overlay_geometry(w, /*is_destination=*/true);
+    lv_obj_update_layout(w);
+
+    const char* nav = lv_xml_get_const(nullptr, "button_height_lg");
+    CHECK(lv_obj_get_height(w) == 800 - (nav ? std::atoi(nav) : 70));
+    CHECK(lv_obj_get_style_align(w, LV_PART_MAIN) == LV_ALIGN_TOP_MID);
+}
+
+TEST_CASE_METHOD(OverlayGeometryFixture, "Portrait overlays slide in and out on the X axis",
+                 "[navigation][overlay-geometry][portrait]") {
+    lv_display_set_resolution(lv_display_get_default(), 480, 800);
+    REQUIRE(is_portrait_layout(detect_layout_type(lv_obj_get_width(lv_screen_active()),
+                                                  lv_obj_get_height(lv_screen_active()))));
+
+    auto& settings = DisplaySettingsManager::instance();
+    const bool animations_were_enabled = settings.get_animations_enabled();
+    settings.set_animations_enabled(true);
+
+    lv_obj_t* w = lv_obj_create(lv_screen_active());
+    lv_obj_set_size(w, 480, 688);
+    lv_obj_set_align(w, LV_ALIGN_TOP_MID);
+    lv_obj_update_layout(w);
+
+    auto& nav = NavigationManager::instance();
+    NavigationManagerTestAccess::animate_slide_in(nav, w);
+    CHECK(lv_obj_get_style_translate_x(w, LV_PART_MAIN) == 480);
+    CHECK(lv_obj_get_style_translate_y(w, LV_PART_MAIN) == 0);
+
+    process_lvgl(500);
+    CHECK(lv_obj_get_style_translate_x(w, LV_PART_MAIN) == 0);
+
+    NavigationManagerTestAccess::animate_slide_out(nav, w);
+    process_lvgl(100);
+    CHECK(lv_obj_get_style_translate_x(w, LV_PART_MAIN) > 0);
+    CHECK(lv_obj_get_style_translate_y(w, LV_PART_MAIN) == 0);
+
+    // Deleting the widget mid-slide cancels its animations: no callback outlives it.
+    lv_obj_delete(w);
+    REQUIRE(lv_anim_get(w, nullptr) == nullptr);
+    process_lvgl(500);
+    settings.set_animations_enabled(animations_were_enabled);
 }

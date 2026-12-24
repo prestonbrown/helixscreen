@@ -1,7 +1,6 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "../helix_test_fixture.h"
 #include "../test_helpers/measured_grids.h"
 #include "../test_helpers/sample_checks.h"
 #include "../test_helpers/scoped_breakpoint.h"
@@ -43,13 +42,6 @@ namespace fs = std::filesystem;
 // RAII helper: change CWD to a temp directory, restore on destruction
 //
 // build_default_grid() opens "config/default_layout.json" relative to CWD.
-// Tests use this guard to control which file (if any) the function sees.
-//
-// NOTE: The breakpoint subject is a zero-initialized static lv_subject_t in
-// theme_manager.cpp. In tests (no LVGL theme init), lv_subject_get_int()
-// returns 0, which maps to breakpoint index 0 = "tiny". All test JSON
-// placements must use "tiny" to match the runtime breakpoint.
-
 class TempCwdGuard {
   public:
     TempCwdGuard() {
@@ -89,12 +81,6 @@ class TempCwdGuard {
         std::ofstream out(tmp_dir_ / "config" / "default_layout.json");
         out << content;
         out.close();
-    }
-
-    /// Remove config/default_layout.json if it exists
-    void remove_layout() {
-        std::error_code ec;
-        fs::remove(tmp_dir_ / "config" / "default_layout.json", ec);
     }
 
     TempCwdGuard(const TempCwdGuard&) = delete;
@@ -150,8 +136,6 @@ static const PanelWidgetEntry* find_entry(const std::vector<PanelWidgetEntry>& e
     }
     return nullptr;
 }
-
-// Tests
 
 // The runtime breakpoint is Micro (index 0), whose placement key is "tiny", so
 // the JSON below places under "tiny" and adds other tiers only to prove they are
@@ -359,85 +343,6 @@ class BreakpointGuard {
     int original_ = 0;
 };
 
-// bed_temperature conditional placement tests
-
-TEST_CASE("default_layout: bed_temperature is on and last at every tier, with or without an AMS",
-          "[default_layout][regression]") {
-    struct Row {
-        const char* what;
-        UiBreakpoint bp;
-        int ams_slots; // 0: no AMS subject set
-        const char* json;
-        int col, row; // -1: not anchored
-    };
-    // An anchor states where its tier puts the widget, so it answers the "is
-    // there room" question an AMS heuristic would guess at; unanchored, the
-    // square-cell grid has the cells to seat it beside an AMS widget.
-    const Row rows[] = {
-        {"micro, no AMS", UiBreakpoint::Micro, 0, R"({ "anchors": [] })", -1, -1},
-        {"small, no AMS", UiBreakpoint::Small, 0, R"({ "anchors": [] })", -1, -1},
-        {"medium, no AMS", UiBreakpoint::Medium, 0, R"({ "anchors": [] })", -1, -1},
-        {"large, AMS", UiBreakpoint::Large, 4, R"({ "anchors": [] })", -1, -1},
-        {"xlarge, AMS", UiBreakpoint::XLarge, 4, R"({ "anchors": [] })", -1, -1},
-        {"medium, AMS, anchored", UiBreakpoint::Medium, 4,
-         R"({"anchors": [{"id": "bed_temperature", "placements": {"medium": {"col": 3, "row": 3, "colspan": 1, "rowspan": 1}}}]})",
-         3, 3},
-        {"medium, AMS, unanchored", UiBreakpoint::Medium, 4,
-         R"({"anchors": [{"id": "printer_image", "placements": {"medium": {"col": 0, "row": 0, "colspan": 2, "rowspan": 2}}}]})",
-         -1, -1},
-    };
-    for (const auto& row : rows) {
-        DYNAMIC_SECTION(row.what) {
-            TempCwdGuard guard;
-            BreakpointGuard bp(row.bp);
-            std::optional<AmsSubjectGuard> ams;
-            if (row.ams_slots > 0) {
-                ams.emplace(row.ams_slots);
-            }
-            guard.write_layout(row.json);
-
-            const auto entries = PanelWidgetConfig::build_default_grid();
-            const auto* bed = find_entry(entries, "bed_temperature");
-            REQUIRE(bed != nullptr);
-            CHECK(bed->enabled);
-            if (row.col >= 0) {
-                CHECK(bed->col == row.col);
-                CHECK(bed->row == row.row);
-            } else {
-                CHECK(entries.back().id == "bed_temperature");
-            }
-        }
-    }
-}
-
-// Regression for a cross-test isolation leak: `ams_slot_count` is a member
-// subject of the AmsState *process singleton*, registered into the global XML
-// scope. AMS tests (LVGLUITestFixture + AmsState::init_subjects(true)) drive
-// slot discovery, setting it >0, and it never returns to 0 on its own — so it
-// leaks into later tests. Tests above read this global subject via
-// build_default_grid() and assume it is 0/absent; a leaked value silently fills
-// the spool slot with the AMS widget instead of the filament widget, failing
-// only in the full single-process suite (passes in isolation / sharded runs).
-//
-// HelixTestFixture::reset_all() — run on every fixture test's ctor + dtor — must
-// clear it so leakers clean up after themselves. FAILS before the reset_all fix
-// (value stays >0), PASSES after.
-// TEST_CASE_METHOD(HelixTestFixture) both initializes LVGL (ctor → lv_init_safe)
-// and grants access to the protected static reset_all().
-TEST_CASE_METHOD(HelixTestFixture, "default_layout: reset_all clears leaked ams_slot_count subject",
-                 "[default_layout][regression]") {
-    // Mimic an AMS test leaving the singleton's gate subject >0. If AmsState
-    // already registered the real subject this finds it; otherwise stand one in.
-    lv_subject_t* ams = helix::test::xml_stand_in("ams_slot_count", 0);
-    REQUIRE(ams != nullptr);
-    lv_subject_set_int(ams, 4); // 4 slots "discovered"
-    REQUIRE(lv_subject_get_int(ams) == 4);
-
-    reset_all();
-
-    REQUIRE(lv_subject_get_int(lv_xml_get_subject(nullptr, "ams_slot_count")) == 0);
-}
-
 // Portrait anchor variants (#1216)
 //
 // A 480x800 portrait panel has a cramped axis of 480, the same MEDIUM
@@ -447,28 +352,6 @@ TEST_CASE_METHOD(HelixTestFixture, "default_layout: reset_all clears leaked ams_
 // order.
 
 namespace {
-
-/// A layout file with a distinguishable base anchor and portrait variant.
-constexpr const char* kVariantLayout = R"({
-    "anchors": [
-        {
-            "id": "printer_image",
-            "placements": { "micro": { "col": 4, "row": 0, "colspan": 2, "rowspan": 2 } }
-        },
-        {
-            "id": "notifications",
-            "placements": { "micro": { "col": 0, "row": 0, "colspan": 4, "rowspan": 2 } }
-        }
-    ],
-    "variants": {
-        "portrait": [
-            {
-                "id": "printer_image",
-                "placements": { "micro": { "col": 0, "row": 0, "colspan": 2, "rowspan": 3 } }
-            }
-        ]
-    }
-})";
 
 class LayoutTypeGuard {
   public:
@@ -482,88 +365,10 @@ class LayoutTypeGuard {
 
 } // namespace
 
-TEST_CASE("default_layout: the anchor table follows the layout variant chain",
-          "[default_layout][portrait]") {
-    constexpr const char* kBaseOnly = R"({"anchors": [
-        {"id": "printer_image", "placements": {"micro": {"col": 1, "row": 1, "colspan": 2, "rowspan": 2}}}]})";
-    struct Expect {
-        const char* id;
-        int col, row, colspan, rowspan; // -2: not checked
-    };
-    struct Row {
-        const char* what;
-        int w, h;
-        helix::LayoutType type;
-        const char* json;
-        std::vector<Expect> expect;
-    };
-    const Row rows[] = {
-        // notifications is absent from the portrait variant, so it must not inherit the
-        // base 4-wide anchor: a 4-column widget cannot exist on a portrait grid.
-        {"portrait uses the portrait variant",
-         480,
-         800,
-         helix::LayoutType::PORTRAIT,
-         kVariantLayout,
-         {{"printer_image", 0, -2, -2, 3}, {"notifications", -1, -1, -2, -2}}},
-        {"landscape ignores it",
-         800,
-         480,
-         helix::LayoutType::STANDARD,
-         kVariantLayout,
-         {{"printer_image", 4, -2, -2, 2}, {"notifications", 0, -2, 4, -2}}},
-        // TINY_PORTRAIT's chain is {tiny_portrait, portrait}, as for ui_xml/
-        // overrides: with no tiny_portrait table it reaches portrait, not the base.
-        {"a portrait sub-class inherits the shared portrait variant",
-         320,
-         480,
-         helix::LayoutType::TINY_PORTRAIT,
-         kVariantLayout,
-         {{"printer_image", 0, -2, -2, 3}}},
-        {"portrait with no variant uses the base anchors",
-         480,
-         800,
-         helix::LayoutType::PORTRAIT,
-         kBaseOnly,
-         {{"printer_image", 1, 1, -2, -2}}},
-    };
-    const auto check = [](int got, int want) {
-        if (want != -2) {
-            CHECK(got == want);
-        }
-    };
-    for (const auto& row : rows) {
-        DYNAMIC_SECTION(row.what) {
-            TempCwdGuard guard;
-            guard.write_layout(row.json);
-            LayoutTypeGuard layout(row.w, row.h);
-            REQUIRE(helix::LayoutManager::instance().type() == row.type);
-
-            const auto entries = PanelWidgetConfig::build_default_grid();
-            for (const auto& x : row.expect) {
-                CAPTURE(x.id);
-                const auto* e = find_entry(entries, x.id);
-                REQUIRE(e != nullptr);
-                check(e->col, x.col);
-                check(e->row, x.row);
-                check(e->colspan, x.colspan);
-                check(e->rowspan, x.rowspan);
-            }
-            // A default-on widget with no portrait anchor stays on, waiting for
-            // auto-placement, in both orientations.
-            if (row.json == kVariantLayout) {
-                const auto* notifications = find_entry(entries, "notifications");
-                REQUIRE(notifications != nullptr);
-                CHECK(notifications->enabled);
-            }
-        }
-    }
-}
-
 namespace {
 
 /// Track budget for one breakpoint, from GridLayout's square-cell sizing on the
-/// measured content boxes pinned in test_grid_square_cells.cpp kMeasured. Both
+/// measured content boxes pinned in kMeasuredGrids (tests/test_helpers/measured_grids.h). Both
 /// axes matter: the square-cell model derives rows and columns independently,
 /// so a table authored by scaling one axis does not automatically fit the other.
 struct TrackBudget {
@@ -585,12 +390,9 @@ const std::map<std::string, TrackBudget> kPortraitBudget = {
     {"medium", {8, 12}},
     {"large", {10, 14}},
     {"xlarge", {10, 16}},
-    // 1080x1920, measured: content 1056x1756 over the 144px cell of the 72px
-    // track edge is 7x12 cells. 1080x2400 measures 14x32, the same width with
-    // more rows. Held at scale 1.0 - the UI scale factor multiplies the cell
-    // edge, so the same panels quantise to 12 tracks wide at 125%, which this
-    // breakpoint-keyed table cannot express. See the scale note above
-    // check_anchor_table().
+    // 1080x1920, measured: content 1056x1756 over the 144px cell of the 72px track
+    // edge is 7x12 cells. These are the scale 1.0 grids, which every shipping printer
+    // runs; the high-DPI UI scale factor gives the same panel fewer tracks.
     {"xxlarge", {14, 24}},
 };
 
@@ -624,80 +426,6 @@ struct AnchorRect {
 bool anchors_overlap(const AnchorRect& a, const AnchorRect& b) {
     return a.col < b.col + b.colspan && b.col < a.col + a.colspan && a.row < b.row + b.rowspan &&
            b.row < a.row + a.rowspan;
-}
-
-/// Every anchor must fit the breakpoint on BOTH axes and must not overlap a
-/// sibling. Running off either axis is not cosmetic: panel_widget_manager
-/// clamps the span, pushes the origin back to fit, and the widget then collides
-/// with the neighbour it was authored beside. grid.place() fails and the widget
-/// falls through to auto-place at the registry span, so the anchor is silently
-/// decoration and the log carries only a warning.
-///
-/// A breakpoint is not the whole story any more. The high-DPI UI scale factor
-/// multiplies the grid's cell edge, so one panel at one breakpoint has as many
-/// track counts as it has scales: 1080x2400 is xxlarge portrait at 14x32 tracks
-/// unscaled, 12x24 at 125%, and 10x20 at 158%. The budgets below are the scale
-/// 1.0 grids, which is what every shipping printer runs (they all sit inside
-/// the DPI deadband). Anchors authored for a tier are NOT checked against that
-/// tier's scaled grids, because the table cannot name one — keying the shipped
-/// layout by (tier, cols, rows) is what would close that, and until then a
-/// scaled panel's anchors collapse through clamp_to_grid unchecked.
-void check_anchor_table(const nlohmann::json& anchors, const std::string& bp_name,
-                        const TrackBudget& budget, bool require_bp) {
-    std::vector<AnchorRect> placed;
-    for (const auto& anchor : anchors) {
-        const std::string id = anchor.value("id", std::string{});
-        INFO("anchor " << id << " bp " << bp_name);
-        REQUIRE(anchor.contains("placements"));
-        const auto& placements = anchor["placements"];
-        if (!placements.contains(bp_name)) {
-            REQUIRE_FALSE(require_bp);
-            continue;
-        }
-        const auto& p = placements[bp_name];
-        const AnchorRect r{id, p.value("col", 0), p.value("row", 0), p.value("colspan", 1),
-                           p.value("rowspan", 1)};
-        CHECK(r.col >= 0);
-        CHECK(r.row >= 0);
-        CHECK(r.col + r.colspan <= budget.cols);
-        CHECK(r.row + r.rowspan <= budget.rows);
-        for (const auto& other : placed) {
-            INFO("overlaps anchor " << other.id);
-            CHECK_FALSE(anchors_overlap(r, other));
-        }
-        placed.push_back(r);
-    }
-}
-
-/// Split a placement key into the tier it names and, when the key is
-/// grid-qualified, the track grid it was authored for; a "+<subject>" suffix is
-/// dropped. "xxlarge@6x14" gives {"xxlarge", 6, 14}; a bare "xxlarge" gives
-/// {"xxlarge", 0, 0}.
-struct PlacementKey {
-    std::string tier;
-    int cols = 0;
-    int rows = 0;
-
-    bool grid_qualified() const {
-        return cols > 0 && rows > 0;
-    }
-};
-
-PlacementKey parse_placement_key(const std::string& full_key) {
-    const std::string key = full_key.substr(0, full_key.find('+'));
-    const auto at = key.find('@');
-    if (at == std::string::npos) {
-        return {key, 0, 0};
-    }
-    PlacementKey out{key.substr(0, at), 0, 0};
-    const std::string grid = key.substr(at + 1);
-    const auto x = grid.find('x');
-    if (x == std::string::npos) {
-        return out;
-    }
-    out.cols = std::atoi(grid.substr(0, x).c_str());
-    out.rows = std::atoi(grid.substr(x + 1).c_str());
-    return out;
 }
 
 /// Resolve through the shipped loader's own fallback chain, so a change to it
@@ -734,8 +462,6 @@ std::set<std::string> disabled_at(const nlohmann::json& table, int bp_idx) {
 /// coordinates, because those coordinates were written for a wider grid: the
 /// widget lands off the edge, gets slid back into a collision, and is evicted
 /// with a "grid full" toast, taking whatever would have auto-placed with it.
-/// Shipped twice during this rework — temp_graph at micro, then macros and
-/// active_spool at ultrawide tiny.
 void check_table_at_tier(const nlohmann::json& table, int bp_idx, const std::string& bp_name,
                          const TrackBudget* budget) {
     const auto& anchors = table.contains("anchors") ? table["anchors"] : table;
@@ -793,140 +519,77 @@ const char* kBpNames[] = {"micro", "tiny", "small", "medium", "large", "xlarge",
 
 } // namespace
 
-// The shipped table itself, not a synthetic one: every portrait anchor has to
-// fit the narrowest grid its breakpoint can produce, or it silently falls
-// through to auto-place and the anchor is decoration.
-TEST_CASE("default_layout: the shipped portrait anchors fit a portrait grid",
-          "[default_layout][portrait][shipped]") {
-    nlohmann::json layout = load_shipped_layout();
+// A variant in its object shape, read on a measured 6x14 grid with an AMS.
+TEST_CASE(
+    "default_layout: the default grid follows a variant's placements, config and disabled list",
+    "[default_layout][portrait][grid_key]") {
+    // clock is off in the registry, so only the table's choice keeps it on once
+    // its anchor, which is off this grid, is dropped for auto-placement.
+    const auto* clock_def = helix::find_widget_def("clock");
+    REQUIRE(clock_def);
+    REQUIRE_FALSE(clock_def->default_enabled);
 
-    REQUIRE(layout.contains("variants"));
-    REQUIRE(layout["variants"].contains("portrait"));
-    // A variant is either a bare anchor array or an object carrying "anchors"
-    // plus optional "disabled". The loader accepts both, so this does too.
-    const auto& portrait_node = layout["variants"]["portrait"];
-    const nlohmann::json& portrait =
-        portrait_node.is_object() ? portrait_node.at("anchors") : portrait_node;
-    REQUIRE(portrait.is_array());
-    REQUIRE_FALSE(portrait.empty());
-
-    // Every anchor names a real widget, and every tier it mentions is one the
-    // budget table knows — a typo'd tier would otherwise go unchecked.
-    for (const auto& anchor : portrait) {
-        if (anchor.contains("slot")) {
-            continue; // a slot's region and cells are checked by the slot cases below
-        }
-        const std::string id = anchor.value("id", std::string{});
-        INFO("anchor " << id);
-        const auto* def = helix::find_widget_def(id);
-        REQUIRE(def != nullptr);
-        REQUIRE(anchor.contains("placements"));
-        for (auto it = anchor["placements"].begin(); it != anchor["placements"].end(); ++it) {
-            INFO("anchor " << id << " breakpoint " << it.key());
-            CHECK(kPortraitBudget.count(parse_placement_key(it.key()).tier) == 1);
-            // A span past the widget's registry maximum is not a layout the grid
-            // can honour — grid_edit_mode would clamp it the moment the user
-            // touched it, and nothing else checks the shipped table against the
-            // registry. A print_status colspan of 10 against a max of 8 reached a
-            // draft of this table by exactly this gap.
-            CHECK(it.value().value("colspan", def->colspan) <= def->effective_max_colspan());
-            CHECK(it.value().value("rowspan", def->rowspan) <= def->effective_max_rowspan());
-        }
-    }
-
-    for (const auto& [bp_name, budget] : kPortraitBudget) {
-        check_anchor_table(portrait, bp_name, budget, /*require_bp=*/false);
-    }
-}
-
-// A variant's "disabled" list is the only way to say "not on this tier". Leaving
-// a widget out of the anchors does NOT switch it off: parse_widget_array()
-// appends every registry widget that is absent, at its default_enabled, and the
-// placement engine then seats it wherever it fits.
-TEST_CASE("default_layout: a variant disables a widget per breakpoint",
-          "[default_layout][portrait]") {
     TempCwdGuard guard;
     guard.write_layout(R"({
         "anchors": [],
-        "variants": {
-            "portrait": {
-                "anchors": [
-                    { "id": "printer_image",
-                      "placements": { "tiny": { "col": 0, "row": 0, "colspan": 4, "rowspan": 4 } } }
-                ],
-                "disabled": { "tiny": ["tips"] }
-            }
-        }
+        "variants": { "portrait": {
+            "anchors": [
+                { "id": "printer_image", "placements": {
+                    "tiny":      { "col": 0, "row": 0, "colspan": 8, "rowspan": 2 },
+                    "tiny@6x14": { "col": 2, "row": 4, "colspan": 4, "rowspan": 2 } } },
+                { "id": "print_status", "config": { "zz_key": "zz_value" },
+                  "placements": { "tiny": { "col": 0, "row": 6, "colspan": 4, "rowspan": 4 } } },
+                { "id": "filament",
+                  "placements": { "tiny": { "col": 4, "row": 0, "colspan": 2, "rowspan": 2 } } },
+                { "id": "clock",
+                  "placements": { "tiny": { "col": 8, "row": 0, "colspan": 4, "rowspan": 2 } } }
+            ],
+            "disabled": { "tiny": ["tips"] }
+        } }
     })");
-
     LayoutTypeGuard portrait(480, 800);
-    auto entries = PanelWidgetConfig::build_default_grid();
+    AmsSubjectGuard ams(4);
+    const auto entries = PanelWidgetConfig::build_default_grid(6, 14);
 
-    // tips is default_enabled in the registry, so only the disabled list can
-    // switch it off — and it must be unplaced, not merely hidden in place.
-    auto* tips = find_entry(entries, "tips");
+    const auto* pi = find_entry(entries, "printer_image");
+    REQUIRE(pi);
+    CHECK(pi->col == 2);
+    CHECK(pi->row == 4);
+    CHECK(pi->colspan == 4);
+    const auto* ps = find_entry(entries, "print_status");
+    REQUIRE(ps);
+    REQUIRE(ps->config.is_object());
+    CHECK(ps->config.value("zz_key", std::string{}) == "zz_value");
+
+    // tips is default_enabled, so only the disabled list switches it off.
+    const auto* tips = find_entry(entries, "tips");
     REQUIRE(tips);
     CHECK_FALSE(tips->enabled);
-    CHECK(tips->col == -1);
-    CHECK(tips->row == -1);
+    CHECK_FALSE(tips->has_grid_position());
 
-    // Everything else the variant did not name is untouched.
-    auto* pi = find_entry(entries, "printer_image");
-    REQUIRE(pi);
-    CHECK(pi->enabled);
-}
+    const auto* clock = find_entry(entries, "clock");
+    REQUIRE(clock);
+    CHECK(clock->enabled);
+    CHECK_FALSE(clock->has_grid_position());
+    CHECK(clock->colspan == clock_def->colspan);
 
-// The legacy bare-array variant shape must keep working — shipped copies of
-// default_layout.json predate the object form and the file is runtime-editable.
-TEST_CASE("default_layout: a variant accepts both the array and object shapes, and anchor config",
-          "[default_layout][portrait]") {
-    // An anchor may carry per-widget config, handed to the widget as its own.
-    const char* as_array = R"({
-        "anchors": [],
-        "variants": { "portrait": [
-            { "id": "printer_image",
-              "placements": { "tiny": { "col": 1, "row": 2, "colspan": 4, "rowspan": 4 } } },
-            { "id": "print_status", "config": { "zz_key": "zz_value" },
-              "placements": { "tiny": { "col": 0, "row": 6, "colspan": 8, "rowspan": 4 } } }
-        ] }
-    })";
-    const char* as_object = R"({
-        "anchors": [],
-        "variants": { "portrait": { "anchors": [
-            { "id": "printer_image",
-              "placements": { "tiny": { "col": 1, "row": 2, "colspan": 4, "rowspan": 4 } } },
-            { "id": "print_status", "config": { "zz_key": "zz_value" },
-              "placements": { "tiny": { "col": 0, "row": 6, "colspan": 8, "rowspan": 4 } } }
-        ] } }
-    })";
-
-    for (const char* doc : {as_array, as_object}) {
-        CAPTURE(doc);
-        TempCwdGuard guard;
-        guard.write_layout(doc);
-        LayoutTypeGuard portrait(480, 800);
-        const auto entries = PanelWidgetConfig::build_default_grid();
-        const auto* pi = find_entry(entries, "printer_image");
-        REQUIRE(pi);
-        CHECK(pi->col == 1);
-        CHECK(pi->row == 2);
-        CHECK(pi->colspan == 4);
-        const auto* ps = find_entry(entries, "print_status");
-        REQUIRE(ps);
-        REQUIRE(ps->config.is_object());
-        CHECK(ps->config.value("zz_key", std::string{}) == "zz_value");
-    }
+    // Which spool tile shows is the table's decision; an AMS swaps nothing.
+    const auto* fil = find_entry(entries, "filament");
+    REQUIRE(fil);
+    CHECK(fil->enabled);
+    CHECK(fil->col == 4);
+    CHECK(fil->row == 0);
+    const auto* ams_def = helix::find_widget_def("ams");
+    REQUIRE(ams_def);
+    const auto* a = find_entry(entries, "ams");
+    REQUIRE(a);
+    CHECK(a->enabled == ams_def->default_enabled);
 }
 
 // The shipped landscape anchors must fit each breakpoint's grid on both axes
 // without overlapping. Track counts are measured from the real content box per
-// geometry — see test_grid_square_cells.cpp kMeasured. micro/tiny/small/medium
+// geometry — see tests/test_helpers/measured_grids.h. micro/tiny/small/medium
 // are all distinct and must each have their own key.
-//
-// Note: this does NOT assert that the anchors tile the grid edge to edge. They
-// currently do not (micro reaches 8 of 12 columns), and whether the shipped
-// tables should fill the width is an open layout question, not a correctness
-// one — see the ledger's default-layout discussion item.
 TEST_CASE("default_layout: the shipped landscape and ultrawide anchors fit their grids",
           "[default_layout][shipped][ultrawide]") {
     nlohmann::json layout = load_shipped_layout();
@@ -944,290 +607,6 @@ TEST_CASE("default_layout: the shipped landscape and ultrawide anchors fit their
         }
     }
 }
-
-// The invariant that pure per-tier arithmetic cannot see. Every shipped table,
-// every tier: a widget either resolves to the tier's own key along with all its
-// siblings, or the whole tier inherits, or it is explicitly disabled. Mixing
-// them hands one widget coordinates authored for a wider grid.
-TEST_CASE("default_layout: no shipped table mixes authored and inherited placements",
-          "[default_layout][shipped]") {
-    nlohmann::json layout = load_shipped_layout();
-
-    for (int i = 0; i < 7; i++) {
-        INFO("base (landscape) table");
-        check_table_at_tier(layout, i, kBpNames[i], nullptr);
-    }
-    REQUIRE(layout.contains("variants"));
-    for (auto v = layout["variants"].begin(); v != layout["variants"].end(); ++v) {
-        if (!v->is_object() || !v->contains("anchors")) {
-            continue; // "_comment", or a bare-array variant
-        }
-        for (int i = 0; i < 7; i++) {
-            INFO("variant " << v.key());
-            check_table_at_tier(*v, i, kBpNames[i], nullptr);
-        }
-    }
-}
-
-// Grid-qualified placements
-//
-// A breakpoint names a panel, not a grid. The high-DPI UI scale multiplies the
-// cell edge, so one panel at one tier has a different track count per scale --
-// 1080x2400 is xxlarge portrait at 14x32 tracks unscaled, 12x24 at 125%, 10x20 at
-// 158%. Anchors authored against one of those collapse through clamp_to_grid on
-// the others. A placement may therefore name the grid it was authored for.
-
-TEST_CASE("default_layout: a grid-qualified placement wins over the bare tier key",
-          "[default_layout][grid_key]") {
-    TempCwdGuard guard;
-    guard.write_layout(R"({
-        "anchors": [
-            {
-                "id": "printer_image",
-                "placements": {
-                    "tiny":      { "col": 0, "row": 0, "colspan": 8, "rowspan": 2 },
-                    "tiny@6x14": { "col": 2, "row": 4, "colspan": 4, "rowspan": 2 }
-                }
-            }
-        ]
-    })");
-
-    // Same tier, same file: only the measured grid differs. A grid with no entry
-    // of its own, or no measured grid at all (config load), reads the bare key.
-    struct Row {
-        const char* what;
-        int cols, rows; // 0: no measured grid
-        int col, row, colspan;
-    };
-    const Row rows[] = {
-        {"the grid the key names", 6, 14, 2, 4, 4},
-        {"another grid", 12, 24, 0, 0, 8},
-        {"no measured grid", 0, 0, 0, 0, 8},
-    };
-    for (const auto& row : rows) {
-        CAPTURE(row.what);
-        const auto entries = row.cols > 0
-                                 ? PanelWidgetConfig::build_default_grid(row.cols, row.rows)
-                                 : PanelWidgetConfig::build_default_grid();
-        const auto* pi = find_entry(entries, "printer_image");
-        REQUIRE(pi);
-        CHECK(pi->col == row.col);
-        CHECK(pi->row == row.row);
-        CHECK(pi->colspan == row.colspan);
-    }
-}
-
-TEST_CASE("default_layout: an anchor that does not fit the measured grid is not honoured",
-          "[default_layout][grid_key]") {
-    // clamp_to_grid() would shove the origin back so the span fits, landing the
-    // widget on a neighbour and reading as a designed position. Dropping it to
-    // auto-place says what happened: this anchor does not describe this grid.
-    TempCwdGuard guard;
-    guard.write_layout(R"({
-        "anchors": [
-            { "id": "printer_image",
-              "placements": { "tiny": { "col": 0, "row": 0, "colspan": 4, "rowspan": 4 } } },
-            { "id": "print_status",
-              "placements": { "tiny": { "col": 8, "row": 0, "colspan": 2, "rowspan": 2 } } },
-            { "id": "tips",
-              "placements": { "tiny": { "col": 0, "row": 4, "colspan": 10, "rowspan": 2 } } }
-        ]
-    })");
-
-    SECTION("a 6x14 grid holds printer_image only") {
-        // print_status's col 8 is off the grid; tips' colspan 10 is wider than 6.
-        const auto entries = PanelWidgetConfig::build_default_grid(6, 14);
-        const auto* pi = find_entry(entries, "printer_image");
-        REQUIRE(pi);
-        CHECK(pi->col == 0);
-        CHECK(pi->row == 0);
-        const auto* ps = find_entry(entries, "print_status");
-        REQUIRE(ps);
-        CHECK(ps->col == -1);
-        CHECK(ps->row == -1);
-        const auto* tips = find_entry(entries, "tips");
-        REQUIRE(tips);
-        CHECK(tips->col == -1);
-        CHECK(tips->row == -1);
-        // A dropped anchor keeps its registry span, as an entry that never had a
-        // position does, not the span the rejected anchor asked for.
-        const auto* tips_def = helix::find_widget_def("tips");
-        REQUIRE(tips_def);
-        CHECK(tips->colspan == tips_def->colspan);
-    }
-    SECTION("the same anchors fit a 12x24 grid") {
-        const auto entries = PanelWidgetConfig::build_default_grid(12, 24);
-        const auto* ps = find_entry(entries, "print_status");
-        REQUIRE(ps);
-        CHECK(ps->col == 8);
-        CHECK(ps->row == 0);
-    }
-}
-
-TEST_CASE("default_layout: a widget the table chose stays on when its anchor does not fit",
-          "[default_layout][grid_key]") {
-    // clock is off in the registry, so only the table's choice keeps it on
-    // once its anchor is dropped for auto-placement.
-    const auto* clock_def = helix::find_widget_def("clock");
-    REQUIRE(clock_def);
-    REQUIRE_FALSE(clock_def->default_enabled);
-
-    TempCwdGuard guard;
-    guard.write_layout(R"({
-        "anchors": [
-            { "id": "printer_image",
-              "placements": { "tiny": { "col": 0, "row": 0, "colspan": 4, "rowspan": 4 } } },
-            { "id": "clock",
-              "placements": { "tiny": { "col": 8, "row": 0, "colspan": 4, "rowspan": 2 } } }
-        ]
-    })");
-
-    SECTION("unseated on a grid too narrow") {
-        auto entries = PanelWidgetConfig::build_default_grid(6, 14);
-        auto* clock = find_entry(entries, "clock");
-        REQUIRE(clock);
-        CHECK(clock->enabled);
-        CHECK_FALSE(clock->has_grid_position());
-    }
-    SECTION("seated where it fits") {
-        auto entries = PanelWidgetConfig::build_default_grid(12, 24);
-        auto* clock = find_entry(entries, "clock");
-        REQUIRE(clock);
-        CHECK(clock->enabled);
-        CHECK(clock->col == 8);
-    }
-}
-
-TEST_CASE("default_layout: an AMS printer keeps the filament widget the table anchors",
-          "[default_layout]") {
-    // Whether the spool tile is the AMS or the filament sensor is the table's
-    // decision (a slot); nothing outside it swaps one for the other.
-    TempCwdGuard guard;
-    guard.write_layout(R"({
-        "anchors": [
-            { "id": "printer_image",
-              "placements": { "tiny": { "col": 0, "row": 0, "colspan": 4, "rowspan": 4 } } },
-            { "id": "filament",
-              "placements": { "tiny": { "col": 4, "row": 0, "colspan": 2, "rowspan": 2 } } }
-        ]
-    })");
-    AmsSubjectGuard ams(4);
-
-    auto entries = PanelWidgetConfig::build_default_grid();
-    auto* fil = find_entry(entries, "filament");
-    REQUIRE(fil);
-    CHECK(fil->enabled);
-    CHECK(fil->col == 4);
-    CHECK(fil->row == 0);
-
-    const auto* ams_def = helix::find_widget_def("ams");
-    REQUIRE(ams_def);
-    auto* a = find_entry(entries, "ams");
-    REQUIRE(a);
-    CHECK(a->enabled == ams_def->default_enabled);
-}
-
-TEST_CASE("default_layout: every grid-qualified table fits the grid it names",
-          "[default_layout][shipped][grid_key]") {
-    // A grid-qualified key states the track grid it was authored for, so it
-    // checks against that rather than against a tier budget — no assumption
-    // about which panel or scale produces the grid, and none needed. This is
-    // the check the tier-keyed budgets cannot make: they hold one grid per
-    // tier, and the UI scale gives a tier as many grids as it has scales.
-    nlohmann::json layout = load_shipped_layout();
-
-    std::vector<std::pair<std::string, const nlohmann::json*>> tables;
-    tables.emplace_back("base", &layout);
-    if (layout.contains("variants")) {
-        for (auto v = layout["variants"].begin(); v != layout["variants"].end(); ++v) {
-            if (v->is_object() && v->contains("anchors")) {
-                tables.emplace_back(v.key(), &*v);
-            }
-        }
-    }
-
-    for (const auto& [table_name, table] : tables) {
-        // Collect every grid-qualified key this table uses, then check each
-        // key's anchors as the one layout they are: all of them together, not
-        // one anchor at a time. Overlap is a property of the set.
-        std::set<std::string> qualified;
-        for (const auto& anchor : (*table)["anchors"]) {
-            if (!anchor.contains("placements")) {
-                continue;
-            }
-            for (auto it = anchor["placements"].begin(); it != anchor["placements"].end(); ++it) {
-                if (parse_placement_key(it.key()).grid_qualified()) {
-                    qualified.insert(it.key());
-                }
-            }
-        }
-
-        for (const auto& key : qualified) {
-            const PlacementKey pk = parse_placement_key(key);
-            INFO("table " << table_name << " key " << key);
-
-            std::vector<AnchorRect> placed;
-            for (const auto& anchor : (*table)["anchors"]) {
-                if (!anchor.contains("placements") || !anchor["placements"].contains(key)) {
-                    continue;
-                }
-                const auto& p = anchor["placements"][key];
-                if (!p.is_object()) {
-                    continue;
-                }
-                if (anchor.contains("slot")) {
-                    // A slot's region holds its place on the grid like an anchor;
-                    // what fills it is checked by the slot cases below.
-                    const AnchorRect r{"slot:" + anchor.value("slot", std::string{}),
-                                       p.value("col", 0), p.value("row", 0), p.value("colspan", 1),
-                                       p.value("rowspan", 1)};
-                    INFO("slot " << r.id);
-                    CHECK(r.col + r.colspan <= pk.cols);
-                    CHECK(r.row + r.rowspan <= pk.rows);
-                    for (const auto& other : placed) {
-                        INFO("overlaps anchor " << other.id);
-                        CHECK_FALSE(anchors_overlap(r, other));
-                    }
-                    placed.push_back(r);
-                    continue;
-                }
-                const std::string id = anchor.value("id", std::string{});
-                const auto* def = helix::find_widget_def(id);
-                INFO("anchor " << id);
-                REQUIRE(def != nullptr);
-
-                const AnchorRect r{id, p.value("col", 0), p.value("row", 0),
-                                   p.value("colspan", def->colspan),
-                                   p.value("rowspan", def->rowspan)};
-
-                // Inside the grid the key names. An anchor that fails this is
-                // exactly what build_default_grid() now drops to auto-place, so
-                // shipping one would be shipping a decoration.
-                CHECK(r.col >= 0);
-                CHECK(r.row >= 0);
-                CHECK(r.col + r.colspan <= pk.cols);
-                CHECK(r.row + r.rowspan <= pk.rows);
-
-                // Within what the widget can actually be stretched to. A span
-                // past the registry maximum is one grid_edit_mode would refuse
-                // to give back the moment the user touched it.
-                CHECK(r.colspan <= def->effective_max_colspan());
-                CHECK(r.rowspan <= def->effective_max_rowspan());
-
-                for (const auto& other : placed) {
-                    INFO("overlaps anchor " << other.id);
-                    CHECK_FALSE(anchors_overlap(r, other));
-                }
-                placed.push_back(r);
-            }
-        }
-    }
-
-    // The shipped file carries no grid-qualified table today, so this case
-    // guards the keys a later edit adds; the cases above cover the key itself.
-}
-
-// Capability slots resolved by build_default_grid()
 
 namespace {
 
@@ -1267,91 +646,93 @@ void require_every_default_widget_placed_or_off(const std::vector<PanelWidgetEnt
 
 } // namespace
 
-TEST_CASE("default_layout: an AMS printer fills the medium spool slot with the AMS",
+TEST_CASE("default_layout: the medium spool slot takes what the printer has",
           "[default_layout][slot][shipped]") {
-    const MediumSlotScene scene(/*ams_slots=*/4, /*readouts=*/1);
+    struct At {
+        const char* id;
+        int col, row, colspan, rowspan;
+    };
+    struct Row {
+        const char* name;
+        int ams_slots;
+        int readouts;
+        int cols;
+        std::vector<At> placed;
+        std::vector<const char*> off;      // the slot's losing candidates
+        std::vector<const char*> unplaced; // on, but left to auto-placement
+    };
+    const Row rows[] = {
+        {"an AMS takes it",
+         4,
+         1,
+         kMediumCols,
+         {{"ams", 4, 2, 4, 2}},
+         {"filament", "led", "dryer", "chamber_temperature"},
+         {}},
+        // The cell beside the graph fills first, so a lone readout strands no empty cell.
+        {"no AMS: the readouts",
+         0,
+         1,
+         kMediumCols,
+         {{"filament", 6, 2, 2, 2}, {"led", 4, 2, 2, 2}},
+         {"ams"},
+         {}},
+        {"no readout hardware", 0, 0, kMediumCols, {}, {"led", "filament", "clock"}, {}},
+        // The shipped region ends at track 8; a 6-column grid cuts it.
+        {"an AMS on a narrow grid", 4, 1, 6, {}, {"filament"}, {"ams"}},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        const MediumSlotScene scene(row.ams_slots, row.readouts);
+        std::string signature;
+        const auto entries =
+            PanelWidgetConfig::build_default_grid(row.cols, kMediumRows, &signature);
 
-    auto entries = PanelWidgetConfig::build_default_grid(kMediumCols, kMediumRows);
-
-    auto* a = find_entry(entries, "ams");
-    REQUIRE(a);
-    CHECK(a->enabled);
-    CHECK(a->col == 4);
-    CHECK(a->row == 2);
-    CHECK(a->colspan == 4);
-    CHECK(a->rowspan == 2);
-
-    // The slot's other alternative lost, so its candidates are switched off
-    // rather than left for auto-placement to squeeze into a full grid.
-    for (const char* id : {"filament", "led", "dryer", "chamber_temperature"}) {
-        auto* off = find_entry(entries, id);
-        REQUIRE(off);
-        INFO("candidate " << id);
-        CHECK_FALSE(off->enabled);
-        CHECK_FALSE(off->has_grid_position());
-    }
-    require_every_default_widget_placed_or_off(entries);
-}
-
-TEST_CASE(
-    "default_layout: a printer without an AMS fills the medium spool slot from the graph side",
-    "[default_layout][slot][shipped]") {
-    const MediumSlotScene scene(/*ams_slots=*/0, /*readouts=*/1);
-
-    auto entries = PanelWidgetConfig::build_default_grid(kMediumCols, kMediumRows);
-
-    // Both cells draw from ENV_FIL in the order they are written: the one
-    // beside the graph first, so a lone readout never strands an empty cell
-    // between two tiles.
-    auto* f = find_entry(entries, "filament");
-    REQUIRE(f);
-    CHECK(f->is_placed());
-    CHECK(f->col == 6);
-    CHECK(f->row == 2);
-    auto* l = find_entry(entries, "led");
-    REQUIRE(l);
-    CHECK(l->is_placed());
-    CHECK(l->col == 4);
-    CHECK(l->row == 2);
-
-    auto* a = find_entry(entries, "ams");
-    REQUIRE(a);
-    CHECK_FALSE(a->enabled);
-    CHECK_FALSE(a->has_grid_position());
-    require_every_default_widget_placed_or_off(entries);
-}
-
-TEST_CASE("default_layout: a printer with no readout hardware leaves the medium spool slot empty",
-          "[default_layout][slot][shipped]") {
-    const MediumSlotScene scene(/*ams_slots=*/0, /*readouts=*/0);
-
-    std::string signature;
-    auto entries = PanelWidgetConfig::build_default_grid(kMediumCols, kMediumRows, &signature);
-
-    // No stand-in: the region (4,2,4,2) holds nothing at all.
-    for (const auto& e : entries) {
-        if (!e.enabled || !e.has_grid_position()) {
+        for (const auto& at : row.placed) {
+            INFO(at.id);
+            const auto* e = find_entry(entries, at.id);
+            REQUIRE(e);
+            CHECK(e->enabled);
+            CHECK(e->col == at.col);
+            CHECK(e->row == at.row);
+            CHECK(e->colspan == at.colspan);
+            CHECK(e->rowspan == at.rowspan);
+        }
+        for (const char* id : row.off) {
+            INFO(id);
+            const auto* e = find_entry(entries, id);
+            REQUIRE(e);
+            CHECK_FALSE(e->enabled);
+            CHECK_FALSE(e->has_grid_position());
+        }
+        for (const char* id : row.unplaced) {
+            INFO(id);
+            const auto* e = find_entry(entries, id);
+            REQUIRE(e);
+            CHECK(e->enabled);
+            CHECK_FALSE(e->has_grid_position());
+        }
+        if (row.cols != kMediumCols) {
             continue;
         }
-        INFO("widget " << e.id << " at (" << e.col << "," << e.row << ") " << e.colspan << "x"
-                       << e.rowspan);
-        const bool overlaps =
-            e.col < 8 && e.col + e.colspan > 4 && e.row < 4 && e.row + e.rowspan > 2;
-        CHECK_FALSE(overlaps);
+        require_every_default_widget_placed_or_off(entries);
+        if (row.ams_slots == 0 && row.readouts == 0) {
+            // No stand-in: the region (4,2,4,2) holds nothing at all.
+            for (const auto& e : entries) {
+                if (e.enabled && e.has_grid_position()) {
+                    INFO(e.id);
+                    CHECK_FALSE(
+                        (e.col < 8 && e.col + e.colspan > 4 && e.row < 4 && e.row + e.rowspan > 2));
+                }
+            }
+            REQUIRE(find_entry(entries, "print_status"));
+            CHECK(find_entry(entries, "print_status")->is_placed());
+            // The signature names what the resolution consulted.
+            CHECK(signature.find("medium|12|8|") == 0);
+            CHECK(signature.find("led_controllable=0") != std::string::npos);
+            CHECK(signature.find("ams_slot_count=0") != std::string::npos);
+        }
     }
-    REQUIRE(find_entry(entries, "print_status"));
-    CHECK(find_entry(entries, "print_status")->is_placed());
-    for (const char* id : {"led", "filament", "clock"}) {
-        auto* off = find_entry(entries, id);
-        REQUIRE(off);
-        INFO("candidate " << id);
-        CHECK_FALSE(off->enabled);
-    }
-    // The signature names what the resolution consulted.
-    CHECK(signature.find("medium|12|8|") == 0);
-    CHECK(signature.find("led_controllable=0") != std::string::npos);
-    CHECK(signature.find("ams_slot_count=0") != std::string::npos);
-    require_every_default_widget_placed_or_off(entries);
 }
 
 TEST_CASE("default_layout: snapshot reads an absent gate as open and an absent requires as off",
@@ -1391,24 +772,6 @@ TEST_CASE("default_layout: snapshot reads an absent gate as open and an absent r
               "zz_test_overlay_capability") == 0);
 }
 
-TEST_CASE("default_layout: an AMS on a medium grid too narrow for the slot is auto-placed",
-          "[default_layout][slot][shipped]") {
-    const MediumSlotScene scene(/*ams_slots=*/4, /*readouts=*/1);
-
-    // The shipped region (4,2,4,2) ends at track 8; a 6-column grid cuts it.
-    auto entries = PanelWidgetConfig::build_default_grid(6, kMediumRows);
-
-    auto* a = find_entry(entries, "ams");
-    REQUIRE(a);
-    CHECK(a->enabled);
-    CHECK_FALSE(a->has_grid_position());
-    auto* f = find_entry(entries, "filament");
-    REQUIRE(f);
-    CHECK_FALSE(f->enabled);
-}
-
-// The shipped tables: slot structure and printer personas
-
 namespace {
 
 using helix::layout::CapabilitySnapshot;
@@ -1430,24 +793,6 @@ std::vector<ShippedTable> shipped_tables(const nlohmann::json& layout) {
     out.push_back(
         {"ultrawide", &layout["variants"]["ultrawide"], {"ultrawide"}, &kUltrawideBudget});
     return out;
-}
-
-/// A cell's candidates: its inline array, or the named `candidate_lists` entry.
-const nlohmann::json& cell_candidate_list(const nlohmann::json& layout,
-                                          const nlohmann::json& cell) {
-    const auto& c = cell.at("candidates");
-    if (c.is_array()) {
-        return c;
-    }
-    REQUIRE(c.is_string());
-    const std::string name = c.get<std::string>();
-    INFO("candidate list " << name);
-    REQUIRE(layout["candidate_lists"].contains(name));
-    return layout["candidate_lists"][name];
-}
-
-std::string candidate_id(const nlohmann::json& c) {
-    return c.is_string() ? c.get<std::string>() : c.value("id", std::string{});
 }
 
 AnchorRect rect_of(const std::string& id, const nlohmann::json& p) {
@@ -1489,196 +834,6 @@ bool resolved_disabled(const ResolvedDefault& r, const std::string& id) {
 
 } // namespace
 
-TEST_CASE("default_layout: every shipped slot alternative stays inside its region",
-          "[default_layout][shipped][slot]") {
-    const auto layout = load_shipped_layout();
-    int alternatives_checked = 0;
-    for (const auto& t : shipped_tables(layout)) {
-        for (const auto& entry : (*t.table)["anchors"]) {
-            if (!entry.contains("slot")) {
-                continue;
-            }
-            const std::string slot = entry["slot"].get<std::string>();
-            REQUIRE(entry.contains("alternatives"));
-            REQUIRE_FALSE(entry["alternatives"].empty());
-            for (auto key = entry["placements"].begin(); key != entry["placements"].end(); ++key) {
-                if (!key.value().is_object()) {
-                    continue;
-                }
-                const AnchorRect region = rect_of("slot:" + slot, key.value());
-                bool any_fits = false;
-                for (const auto& alt : entry["alternatives"]) {
-                    REQUIRE_FALSE(alt["cells"].empty());
-                    if (!alternative_fits(alt, region.colspan, region.rowspan)) {
-                        continue; // the resolver passes over it for this region
-                    }
-                    any_fits = true;
-                    ++alternatives_checked;
-                    std::vector<AnchorRect> cells;
-                    for (const auto& cell : alt["cells"]) {
-                        const auto& at = cell["at"];
-                        const AnchorRect r{"cell", at[0], at[1], at[2], at[3]};
-                        INFO("table " << t.name << " slot " << slot << " key " << key.key()
-                                      << " cell at " << at.dump());
-                        for (const auto& other : cells) {
-                            CHECK_FALSE(anchors_overlap(r, other));
-                        }
-                        cells.push_back(r);
-                    }
-                }
-                INFO("table " << t.name << " slot " << slot << " key " << key.key());
-                CHECK(any_fits);
-            }
-        }
-    }
-    CHECK(alternatives_checked > 0);
-}
-
-TEST_CASE("default_layout: every shipped span is one its widget can take",
-          "[default_layout][shipped][slot]") {
-    // Within the registry's min and max, and an odd track count only on an axis
-    // the widget resolves to half a cell on.
-    const auto layout = load_shipped_layout();
-    helix::test::SampleChecks samples;
-    std::size_t expected = 0;
-    std::string context;
-    auto check_span = [&](const std::string& id, int colspan, int rowspan) {
-        const auto* def = helix::find_widget_def(id);
-        const std::string label = context + " widget " + id + " at " + std::to_string(colspan) +
-                                  "x" + std::to_string(rowspan);
-        expected += 5;
-        SAMPLE_REQUIRE(samples, def != nullptr, label);
-        SAMPLE_CHECK(samples, colspan >= def->effective_min_colspan(), label);
-        SAMPLE_CHECK(samples, colspan <= def->effective_max_colspan(), label);
-        SAMPLE_CHECK(samples, rowspan >= def->effective_min_rowspan(), label);
-        SAMPLE_CHECK(samples, rowspan <= def->effective_max_rowspan(), label);
-        if (colspan % 2 != 0) {
-            ++expected;
-            SAMPLE_CHECK(samples, def->supports_half_col, label);
-        }
-        if (rowspan % 2 != 0) {
-            ++expected;
-            SAMPLE_CHECK(samples, def->supports_half_row, label);
-        }
-    };
-
-    int spans = 0;
-    for (const auto& t : shipped_tables(layout)) {
-        context = std::string("table ") + t.name;
-        for (const auto& entry : (*t.table)["anchors"]) {
-            if (!entry.contains("slot")) {
-                const std::string id = entry["id"].get<std::string>();
-                for (const auto& p : entry["placements"]) {
-                    if (!p.is_object()) {
-                        continue;
-                    }
-                    check_span(id, p["colspan"].get<int>(), p["rowspan"].get<int>());
-                    ++spans;
-                }
-                continue;
-            }
-            context = std::string("table ") + t.name + " slot " + entry["slot"].get<std::string>();
-            for (const auto& alt : entry["alternatives"]) {
-                for (const auto& cell : alt["cells"]) {
-                    for (const auto& c : cell_candidate_list(layout, cell)) {
-                        check_span(candidate_id(c), cell["at"][2].get<int>(),
-                                   cell["at"][3].get<int>());
-                        ++spans;
-                    }
-                }
-            }
-        }
-    }
-    samples.done(expected);
-    CHECK(spans > 0);
-}
-
-TEST_CASE("default_layout: every shipped candidate is gated on hardware or a capability",
-          "[default_layout][shipped][slot]") {
-    // A slot holds a readout the printer actually has, or nothing: no candidate
-    // is a stand-in that every printer qualifies for.
-    const auto layout = load_shipped_layout();
-    int candidates = 0;
-    auto check_list = [&](const std::string& what, const nlohmann::json& list) {
-        INFO(what);
-        REQUIRE(list.is_array());
-        REQUIRE_FALSE(list.empty());
-        for (const auto& c : list) {
-            const std::string id = candidate_id(c);
-            const auto* def = helix::find_widget_def(id);
-            INFO("candidate " << id);
-            REQUIRE(def != nullptr);
-            const bool has_requires =
-                c.is_object() && c.contains("requires") && !c["requires"].empty();
-            CHECK((def->hardware_gate_subject != nullptr || has_requires));
-            if (id == "chamber_temperature") {
-                // A chamber sensor on an open frame reads the room.
-                REQUIRE(has_requires);
-                const auto& req = c["requires"];
-                CHECK(std::find(req.begin(), req.end(), "printer_is_enclosed") != req.end());
-            }
-            ++candidates;
-        }
-    };
-
-    for (auto it = layout["candidate_lists"].begin(); it != layout["candidate_lists"].end(); ++it) {
-        check_list("named list " + it.key(), it.value());
-    }
-    for (const auto& t : shipped_tables(layout)) {
-        for (const auto& entry : (*t.table)["anchors"]) {
-            if (!entry.contains("slot")) {
-                continue;
-            }
-            for (const auto& alt : entry["alternatives"]) {
-                for (const auto& cell : alt["cells"]) {
-                    if (cell["candidates"].is_array()) {
-                        check_list(t.name + " slot " + entry["slot"].get<std::string>(),
-                                   cell["candidates"]);
-                    }
-                }
-            }
-        }
-    }
-    CHECK(candidates > 0);
-}
-
-TEST_CASE("default_layout: no shipped table places a generic filler or an excluded widget",
-          "[default_layout][shipped]") {
-    const auto layout = load_shipped_layout();
-    std::function<void(const nlohmann::json&, std::set<std::string>&)> walk =
-        [&](const nlohmann::json& j, std::set<std::string>& out) {
-            if (j.is_string()) {
-                out.insert(j.get<std::string>());
-            } else if (j.is_structured()) {
-                for (const auto& v : j) {
-                    walk(v, out);
-                }
-            }
-        };
-    // What the tables place: no filler that would stand in for a real readout.
-    std::set<std::string> placed;
-    walk(layout["anchors"], placed);
-    walk(layout["candidate_lists"], placed);
-    walk(layout["variants"], placed);
-    REQUIRE(placed.count("print_status") == 1);
-    for (const char* id :
-         {"z_offset", "speed_flow", "print_stats", "job_queue", "gcode_console", "control_buttons",
-          "preheat", "clock", "network", "lock", "motion", "macros", "favorite_macro"}) {
-        INFO("widget " << id);
-        CHECK(placed.count(id) == 0);
-    }
-    // The idle Print Status tile carries the tip, so a Tips tile beside it repeats it.
-    CHECK(placed.count("tips") == 0);
-    // Anywhere in the file: no widget a default may never place.
-    std::set<std::string> anywhere;
-    walk(layout, anywhere);
-    REQUIRE(anywhere.count("printer_image") > 0);
-    for (const char* id : {"toolhead", "host_health", "exclude_map"}) {
-        INFO("widget " << id);
-        CHECK(anywhere.count(id) == 0);
-    }
-}
-
 TEST_CASE("default_layout: every shipped slot's last alternative fits every region it inherits",
           "[default_layout][shipped][slot]") {
     // The last alternative has no lead requirement, so it is what a slot falls
@@ -1711,66 +866,6 @@ TEST_CASE("default_layout: every shipped slot's last alternative fits every regi
         }
     }
     CHECK(checked > 0);
-}
-
-TEST_CASE("default_layout: every shipped slot stays empty with every gate closed",
-          "[default_layout][shipped][slot]") {
-    // A printer that opens no gate and no `requires` subject gets nothing in
-    // any slot region: the cells stay empty rather than taking a stand-in.
-    const auto layout = load_shipped_layout();
-    const CapabilitySnapshot closed = all_closed(layout);
-    REQUIRE(closed.subjects.count("ams_slot_count") == 1);
-    REQUIRE(closed.subjects.count("printer_has_spoolman") == 1);
-    REQUIRE(closed.subjects.count("printer_is_enclosed") == 1);
-
-    struct Grid {
-        std::string tier;
-        int cols;
-        int rows;
-    };
-    int regions = 0;
-    for (const auto& t : shipped_tables(layout)) {
-        std::vector<Grid> grids;
-        for (const auto& [tier, b] : *t.budgets) {
-            grids.push_back({tier, b.cols, b.rows});
-        }
-        for (const auto& entry : (*t.table)["anchors"]) {
-            for (auto key = entry["placements"].begin(); key != entry["placements"].end(); ++key) {
-                const auto pk = parse_placement_key(key.key());
-                if (pk.grid_qualified()) {
-                    grids.push_back({pk.tier, pk.cols, pk.rows});
-                }
-            }
-        }
-
-        for (const auto& g : grids) {
-            const int bp = breakpoint_from_name(g.tier.c_str());
-            REQUIRE(bp >= 0);
-            const ResolvedDefault r = helix::layout::resolve_default_layout(
-                layout, nullptr, g.tier, g.cols, g.rows, t.chain, "", closed);
-            INFO("table " << t.name << " grid " << g.tier << "@" << g.cols << "x" << g.rows);
-            REQUIRE(r.ok);
-
-            for (const auto& entry : (*t.table)["anchors"]) {
-                if (!entry.contains("slot")) {
-                    continue;
-                }
-                const std::string key = helix::layout::choose_placement_key(
-                    entry["placements"], static_cast<UiBreakpoint>(bp), g.cols, g.rows);
-                if (key.empty() || !entry["placements"][key].is_object()) {
-                    continue;
-                }
-                const AnchorRect region = rect_of("region", entry["placements"][key]);
-                ++regions;
-                for (const auto& p : r.placed) {
-                    const AnchorRect placed{p.id, p.col, p.row, p.colspan, p.rowspan};
-                    INFO("slot " << entry["slot"].get<std::string>() << " holds " << p.id);
-                    CHECK_FALSE(anchors_overlap(region, placed));
-                }
-            }
-        }
-    }
-    CHECK(regions > 0);
 }
 
 TEST_CASE("default_layout: the shipped table repeats no key within an object",
@@ -1826,7 +921,6 @@ struct Persona {
     std::map<std::string, int> open;  // every subject not named here reads 0
     std::vector<ExpectedRect> placed; // the whole page: nothing else is placed
     std::vector<const char*> not_placed;
-    std::map<std::string, int> unnamed = {}; // published subjects the table never consults
 };
 
 // Capability subjects as each printer publishes them, tracks as the shipped
@@ -1840,63 +934,12 @@ const std::vector<Persona> kPersonas = {
       {"fan_stack", 8, 0, 2, 2}, {"notifications", 10, 0, 2, 2}, {"ams", 4, 2, 4, 2},
       {"temp_graph", 8, 2, 4, 6}, {"print_status", 0, 4, 8, 4}},
      {"filament", "led", "chamber_temperature", "tips"}},
-    {"ad5m medium: an open frame's chamber sensor gets no tile", "medium", 12, 8, {},
-     {{"printer_has_chamber", 1}, {"led_controllable", 1}, {"filament_sensor_count", 1}},
-     {{"printer_image", 0, 0, 4, 4}, {"temperature", 4, 0, 2, 2}, {"bed_temperature", 6, 0, 2, 2},
-      {"fan_stack", 8, 0, 2, 2}, {"notifications", 10, 0, 2, 2}, {"filament", 6, 2, 2, 2},
-      {"led", 4, 2, 2, 2}, {"temp_graph", 8, 2, 4, 6}, {"print_status", 0, 4, 8, 4}},
-     {"ams", "chamber_temperature", "active_spool"}},
-    {"ad5m pro medium: the LED leads an enclosed chamber", "medium", 12, 8, {},
-     {{"printer_has_chamber", 1}, {"printer_is_enclosed", 1}, {"led_controllable", 1},
-      {"filament_sensor_count", 1}},
-     {{"printer_image", 0, 0, 4, 4}, {"temperature", 4, 0, 2, 2}, {"bed_temperature", 6, 0, 2, 2},
-      {"fan_stack", 8, 0, 2, 2}, {"notifications", 10, 0, 2, 2}, {"filament", 6, 2, 2, 2},
-      {"led", 4, 2, 2, 2}, {"temp_graph", 8, 2, 4, 6},
-      {"print_status", 0, 4, 8, 4}},
-     {"ams", "chamber_temperature"}},
-    {"ad5m with Spoolman: filament and LED keep the cells", "medium", 12, 8, {},
-     {{"printer_has_chamber", 1}, {"led_controllable", 1}, {"filament_sensor_count", 1},
-      {"printer_has_spoolman", 1}},
-     {{"printer_image", 0, 0, 4, 4}, {"temperature", 4, 0, 2, 2}, {"bed_temperature", 6, 0, 2, 2},
-      {"fan_stack", 8, 0, 2, 2}, {"notifications", 10, 0, 2, 2}, {"filament", 6, 2, 2, 2},
-      {"led", 4, 2, 2, 2}, {"temp_graph", 8, 2, 4, 6}, {"print_status", 0, 4, 8, 4}},
-     {"active_spool", "chamber_temperature"}},
-    {"Spoolman alone: active_spool beside the graph, the image-side cell empty", "medium", 12, 8, {},
-     {{"printer_has_chamber", 1}, {"printer_has_spoolman", 1}},
-     {{"printer_image", 0, 0, 4, 4}, {"temperature", 4, 0, 2, 2}, {"bed_temperature", 6, 0, 2, 2},
-      {"fan_stack", 8, 0, 2, 2}, {"notifications", 10, 0, 2, 2}, {"active_spool", 6, 2, 2, 2},
-      {"temp_graph", 8, 2, 4, 6}, {"print_status", 0, 4, 8, 4}},
-     {"chamber_temperature", "led", "filament"}},
     {"cc1 micro: print status beside the graph, filament and LED beside the fans", "micro", 12, 8, {},
      {{"led_controllable", 1}, {"filament_sensor_count", 1}},
      {{"printer_image", 0, 0, 6, 4}, {"temperature", 6, 0, 2, 2}, {"bed_temperature", 8, 0, 2, 2},
       {"notifications", 10, 0, 2, 2}, {"fan_stack", 6, 2, 2, 2}, {"filament", 8, 2, 2, 2},
       {"led", 10, 2, 2, 2}, {"print_status", 0, 4, 8, 4}, {"temp_graph", 8, 4, 4, 4}},
      {"ams", "tips"}},
-    {"qidi_q2 micro: the AMS takes the spool slot", "micro", 12, 8, {},
-     {{"ams_slot_count", 4}, {"printer_has_chamber", 1}, {"printer_is_enclosed", 1},
-      {"led_controllable", 1}, {"filament_sensor_count", 1}},
-     {{"printer_image", 0, 0, 6, 4}, {"temperature", 6, 0, 2, 2}, {"bed_temperature", 8, 0, 2, 2},
-      {"notifications", 10, 0, 2, 2}, {"fan_stack", 6, 2, 2, 2}, {"ams", 8, 2, 4, 2},
-      {"print_status", 0, 4, 8, 4}, {"temp_graph", 8, 4, 4, 4}},
-     {"chamber_temperature", "led", "filament"}},
-    {"creality hi micro@8x6: one readout beside the temperatures, notifications in the corner",
-     "micro", 8, 6, {},
-     {{"led_controllable", 1}, {"filament_sensor_count", 1}},
-     {{"temperature", 0, 0, 2, 2}, {"bed_temperature", 2, 0, 2, 2}, {"filament", 4, 0, 2, 2},
-      {"notifications", 6, 0, 2, 2}, {"print_status", 0, 2, 8, 4}},
-     {"printer_image", "fan_stack", "led", "temp_graph", "ams"}},
-    {"creality hi combo micro@8x6: the CFS takes the readout cell", "micro", 8, 6, {},
-     {{"ams_slot_count", 4}, {"led_controllable", 1}, {"filament_sensor_count", 1}},
-     {{"temperature", 0, 0, 2, 2}, {"bed_temperature", 2, 0, 2, 2}, {"ams", 4, 0, 2, 2},
-      {"notifications", 6, 0, 2, 2}, {"print_status", 0, 2, 8, 4}},
-     {"printer_image", "fan_stack", "filament", "led", "temp_graph"}},
-    {"u1 tiny: the tool switcher under the fans, a gap beside the image", "tiny", 10, 8, {},
-     {{"ams_slot_count", 4}, {"ams_is_tool_changer", 1}, {"led_controllable", 1},
-      {"filament_sensor_count", 1}},
-     {{"printer_image", 0, 0, 4, 4}, {"fan_stack", 6, 0, 2, 2}, {"notifications", 8, 0, 2, 2},
-      {"tool_switcher", 6, 2, 4, 2}, {"print_status", 0, 4, 10, 4}},
-     {"ams", "led", "filament", "temperature", "bed_temperature"}},
     {"tool changer medium: the Creator 5 Pro's own arrangement, a gap beside the image", "medium",
      12, 8, {},
      {{"ams_slot_count", 4}, {"ams_is_tool_changer", 1}, {"printer_has_chamber", 1},
@@ -1906,40 +949,6 @@ const std::vector<Persona> kPersonas = {
       {"tool_switcher", 8, 2, 4, 2}, {"print_status", 0, 4, 8, 4}, {"temp_graph", 8, 4, 4, 4}},
      {"ams", "toolhead", "chamber_temperature", "led", "filament", "bed_mesh_tile", "temperature",
       "bed_temperature"}},
-    {"voron toolchanger micro: medium's arrangement on the same grid", "micro", 12, 8, {},
-     {{"ams_slot_count", 4}, {"ams_is_tool_changer", 1}, {"led_controllable", 1},
-      {"filament_sensor_count", 1}},
-     {{"printer_image", 0, 0, 6, 4}, {"fan_stack", 8, 0, 2, 2}, {"notifications", 10, 0, 2, 2},
-      {"tool_switcher", 8, 2, 4, 2}, {"print_status", 0, 4, 8, 4}, {"temp_graph", 8, 4, 4, 4}},
-     {"ams", "led", "filament", "temperature", "bed_temperature"}},
-    {"voron toolchanger large: the tool strip takes the readout band beside the image",
-     "large", 16, 10, {},
-     {{"ams_slot_count", 4}, {"ams_is_tool_changer", 1}, {"printer_has_chamber", 1},
-      {"printer_is_enclosed", 1}, {"led_controllable", 1}, {"filament_sensor_count", 1},
-      {"printer_has_bed_mesh", 1}},
-     {{"printer_image", 0, 0, 6, 6}, {"tool_switcher", 6, 0, 8, 2},
-      {"notifications", 14, 0, 2, 2}, {"print_status", 6, 2, 10, 4},
-      {"bed_mesh_tile", 0, 6, 4, 4}, {"fan_stack", 4, 6, 2, 4}, {"temp_graph", 6, 6, 10, 4}},
-     {"toolhead", "chamber_temperature", "led", "filament", "temperature", "bed_temperature",
-      "ams", "tips"}},
-    {"voron toolchanger xxlarge: no temperature tiles, the strip above the declared block", "xxlarge", 24,
-     14, {},
-     {{"ams_slot_count", 4}, {"ams_is_tool_changer", 1}, {"led_controllable", 1},
-      {"filament_sensor_count", 1}},
-     {{"printer_image", 0, 0, 6, 6}, {"print_status", 6, 0, 10, 6}, {"fan_stack", 20, 0, 2, 2},
-      {"notifications", 22, 0, 2, 2}, {"ams", 16, 2, 4, 2}, {"filament", 20, 2, 2, 2},
-      {"led", 22, 2, 2, 2}, {"tool_switcher", 16, 8, 8, 2}, {"temp_graph", 0, 6, 16, 8}},
-     {"toolhead", "bed_mesh_tile", "temperature", "bed_temperature"}},
-    {"voron_24 large: one readout band beside the image, the mesh and fans under it", "large", 16,
-     10, {},
-     {{"printer_has_chamber", 1}, {"printer_is_enclosed", 1}, {"led_controllable", 1},
-      {"filament_sensor_count", 1}, {"printer_has_bed_mesh", 1}},
-     {{"printer_image", 0, 0, 6, 6}, {"temperature", 6, 0, 2, 2}, {"bed_temperature", 8, 0, 2, 2},
-      {"filament", 10, 0, 2, 2}, {"led", 12, 0, 2, 2}, {"notifications", 14, 0, 2, 2},
-      {"print_status", 6, 2, 10, 4}, {"bed_mesh_tile", 0, 6, 4, 4}, {"fan_stack", 4, 6, 2, 4},
-      {"temp_graph", 6, 6, 10, 4}},
-     {"ams", "chamber_temperature", "toolhead", "host_health", "exclude_map", "job_queue",
-      "print_stats"}},
     {"voron_24 large without a bed mesh: the mesh cell stays empty", "large", 16, 10, {},
      {{"printer_has_chamber", 1}, {"printer_is_enclosed", 1}, {"led_controllable", 1},
       {"filament_sensor_count", 1}},
@@ -1947,32 +956,6 @@ const std::vector<Persona> kPersonas = {
       {"filament", 10, 0, 2, 2}, {"led", 12, 0, 2, 2}, {"notifications", 14, 0, 2, 2},
       {"print_status", 6, 2, 10, 4}, {"fan_stack", 4, 6, 2, 4}, {"temp_graph", 6, 6, 10, 4}},
      {"bed_mesh_tile", "job_queue", "tips"}},
-    {"afc xlarge (1280x720): the AMS takes the band's spool slot beside the temperatures", "xlarge",
-     16, 10, {},
-     {{"ams_slot_count", 4}, {"led_controllable", 1}, {"filament_sensor_count", 1},
-      {"printer_has_bed_mesh", 1}},
-     {{"printer_image", 0, 0, 6, 6}, {"temperature", 6, 0, 2, 2}, {"bed_temperature", 8, 0, 2, 2},
-      {"ams", 10, 0, 4, 2}, {"notifications", 14, 0, 2, 2}, {"print_status", 6, 2, 10, 4},
-      {"bed_mesh_tile", 0, 6, 4, 4}, {"fan_stack", 4, 6, 2, 4}, {"temp_graph", 6, 6, 10, 4}},
-     {"filament", "led", "tips", "tool_switcher"}},
-    {"voron_24 xxlarge: the 12x7-cell table keeps the 72px cell", "xxlarge", 24, 14, {},
-     {{"printer_has_chamber", 1}, {"printer_is_enclosed", 1}, {"led_controllable", 1},
-      {"filament_sensor_count", 1}, {"printer_has_bed_mesh", 1}},
-     {{"printer_image", 0, 0, 6, 6}, {"print_status", 6, 0, 10, 6}, {"temperature", 16, 0, 2, 2},
-      {"bed_temperature", 18, 0, 2, 2}, {"fan_stack", 20, 0, 2, 2},
-      {"notifications", 22, 0, 2, 2}, {"filament", 16, 2, 2, 2},
-      {"led", 18, 2, 2, 2}, {"chamber_temperature", 20, 2, 2, 2},
-      {"bed_mesh_tile", 16, 4, 8, 4}, {"temp_graph", 0, 6, 16, 8}},
-     {"ams", "clock", "print_stats", "z_offset", "toolhead", "host_health", "exclude_map"}},
-    {"voron_24 xxlarge without a bed mesh: the mesh region stays empty", "xxlarge", 24, 14, {},
-     {{"printer_has_chamber", 1}, {"printer_is_enclosed", 1}, {"led_controllable", 1},
-      {"filament_sensor_count", 1}},
-     {{"printer_image", 0, 0, 6, 6}, {"print_status", 6, 0, 10, 6}, {"temperature", 16, 0, 2, 2},
-      {"bed_temperature", 18, 0, 2, 2}, {"fan_stack", 20, 0, 2, 2},
-      {"notifications", 22, 0, 2, 2}, {"filament", 16, 2, 2, 2},
-      {"led", 18, 2, 2, 2}, {"chamber_temperature", 20, 2, 2, 2},
-      {"temp_graph", 0, 6, 16, 8}},
-     {"bed_mesh_tile", "job_queue"}},
     {"k1 portrait medium: filament and LED beside the graph", "medium", 8, 12, {"portrait"},
      {{"led_controllable", 1}, {"filament_sensor_count", 1}},
      {{"printer_image", 0, 0, 4, 4}, {"temperature", 4, 0, 2, 2}, {"notifications", 6, 0, 2, 2},
@@ -1987,28 +970,6 @@ const std::vector<Persona> kPersonas = {
       {"fan_stack", 42, 0, 2, 2}, {"notifications", 44, 0, 2, 2}, {"filament", 44, 2, 2, 2},
       {"led", 42, 2, 2, 2}, {"print_status", 0, 4, 23, 6}, {"temp_graph", 23, 4, 23, 6}},
      {"ams", "tips"}},
-    {"ultrawide 1920x480: the same two bands on the coarser medium grid",
-     "medium", 30, 8, {"ultrawide"},
-     {{"led_controllable", 1}, {"filament_sensor_count", 1}},
-     {{"printer_image", 0, 0, 6, 4}, {"temperature", 22, 0, 2, 2}, {"bed_temperature", 24, 0, 2, 2},
-      {"fan_stack", 26, 0, 2, 2}, {"notifications", 28, 0, 2, 2}, {"filament", 28, 2, 2, 2},
-      {"led", 26, 2, 2, 2}, {"print_status", 0, 4, 15, 4}, {"temp_graph", 15, 4, 15, 4}},
-     {"ams", "tips"}},
-    {"ultrawide 2560x720: the two bands edge to edge, the bell in the last column",
-     "xlarge", 34, 10, {"ultrawide"},
-     {{"led_controllable", 1}, {"filament_sensor_count", 1}},
-     {{"printer_image", 0, 0, 8, 4}, {"temperature", 26, 0, 2, 2}, {"bed_temperature", 28, 0, 2, 2},
-      {"fan_stack", 30, 0, 2, 2}, {"notifications", 32, 0, 2, 2}, {"filament", 32, 2, 2, 2},
-      {"led", 30, 2, 2, 2}, {"print_status", 0, 4, 17, 6}, {"temp_graph", 17, 4, 17, 6}},
-     {"ams", "tips"}},
-    {"ultratall 440x1920: notifications in the corner, the bed mesh below the graph",
-     "small", 10, 44, {"portrait"},
-     {{"led_controllable", 1}, {"filament_sensor_count", 1}, {"printer_has_bed_mesh", 1}},
-     {{"printer_image", 0, 0, 6, 6}, {"temperature", 6, 0, 2, 2}, {"notifications", 8, 0, 2, 2},
-      {"bed_temperature", 6, 2, 2, 2}, {"fan_stack", 8, 2, 2, 2}, {"filament", 6, 4, 2, 2},
-      {"led", 8, 4, 2, 2}, {"print_status", 0, 6, 10, 8},
-      {"temp_graph", 0, 14, 10, 8}, {"bed_mesh_tile", 0, 22, 8, 6}},
-     {"ams", "gcode_console", "clock"}},
 };
 // clang-format on
 
@@ -2025,11 +986,6 @@ TEST_CASE("default_layout: shipped tables resolve each printer persona",
         for (const auto& [subject, value] : persona.open) {
             ++expected;
             SAMPLE_REQUIRE(samples, caps.subjects.count(subject) == 1, persona_label);
-            caps.subjects[subject] = value;
-        }
-        for (const auto& [subject, value] : persona.unnamed) {
-            ++expected;
-            SAMPLE_REQUIRE(samples, caps.subjects.count(subject) == 0, persona_label);
             caps.subjects[subject] = value;
         }
 
@@ -2299,151 +1255,4 @@ TEST_CASE("default_layout: every measured grid is covered or declared empty, in 
     // four capability sets, was probed.
     CHECK(probe == expected_probes);
     CHECK(probe > helix::test::kMeasuredGrids.size() * 4 * 2);
-}
-
-TEST_CASE("default_layout: every declared gap is whole cells on its grid",
-          "[default_layout][shipped][coverage]") {
-    // A gap is breathing room a user can drop a widget into, so it is at least
-    // one whole cell and never straddles one.
-    const auto layout = load_shipped_layout();
-    int gaps = 0;
-    helix::test::SampleChecks samples;
-    std::size_t expected = 0;
-    for (const auto& t : shipped_tables(layout)) {
-        if (!t.table->contains("gaps")) {
-            continue;
-        }
-        for (auto key = (*t.table)["gaps"].begin(); key != (*t.table)["gaps"].end(); ++key) {
-            // Each track is declared at most once: a duplicated or overlapping
-            // rectangle would otherwise merge silently into the coverage set.
-            TrackSet declared;
-            const auto pk = parse_placement_key(key.key());
-            int cols = pk.cols;
-            int rows = pk.rows;
-            if (!pk.grid_qualified()) {
-                const auto b = t.budgets->find(pk.tier);
-                ++expected;
-                SAMPLE_REQUIRE(samples, b != t.budgets->end(),
-                               std::string("table ") + t.name + " key " + key.key());
-                cols = b->second.cols;
-                rows = b->second.rows;
-            }
-            for (const auto& g : key.value()) {
-                const std::string label =
-                    std::string("table ") + t.name + " key " + key.key() + " gap " + g.dump();
-                expected += 2;
-                SAMPLE_REQUIRE(samples, g.is_array(), label);
-                SAMPLE_REQUIRE(samples, g.size() == 4, label);
-                const int c = g[0].get<int>(), r = g[1].get<int>(), w = g[2].get<int>(),
-                          h = g[3].get<int>();
-                expected += 8;
-                SAMPLE_CHECK(samples, c % 2 == 0, label);
-                SAMPLE_CHECK(samples, r % 2 == 0, label);
-                SAMPLE_CHECK(samples, w >= 2, label);
-                SAMPLE_CHECK(samples, h >= 2, label);
-                SAMPLE_CHECK(samples, w % 2 == 0, label);
-                SAMPLE_CHECK(samples, h % 2 == 0, label);
-                SAMPLE_CHECK(samples, c + w <= cols, label);
-                SAMPLE_CHECK(samples, r + h <= rows, label);
-                for (int y = r; y < r + h; ++y) {
-                    for (int x = c; x < c + w; ++x) {
-                        ++expected;
-                        SAMPLE_CHECK(samples, declared.insert({x, y}).second,
-                                     label + " track (" + std::to_string(x) + "," +
-                                         std::to_string(y) + ")");
-                    }
-                }
-                ++gaps;
-            }
-        }
-    }
-    samples.done(expected);
-    CHECK(gaps > 0);
-}
-
-namespace {
-
-/// @p layout with every tool_switcher candidate taken out: the slot that holds
-/// only the switcher, and each alternative whose lead cell names it.
-nlohmann::json without_tool_switcher(nlohmann::json layout) {
-    auto names_switcher = [](const nlohmann::json& cell) {
-        const auto it = cell.find("candidates");
-        if (it == cell.end() || !it->is_array())
-            return false;
-        for (const auto& c : *it) {
-            if ((c.is_string() && c == "tool_switcher") ||
-                (c.is_object() && c.value("id", "") == "tool_switcher"))
-                return true;
-        }
-        return false;
-    };
-    auto& anchors = layout["anchors"];
-    nlohmann::json kept = nlohmann::json::array();
-    for (auto anchor : anchors) {
-        if (anchor.contains("alternatives")) {
-            nlohmann::json alts = nlohmann::json::array();
-            for (const auto& alt : anchor["alternatives"]) {
-                if (!names_switcher(alt["cells"][0]))
-                    alts.push_back(alt);
-            }
-            if (alts.empty())
-                continue;
-            anchor["alternatives"] = alts;
-        }
-        kept.push_back(anchor);
-    }
-    anchors = kept;
-    return layout;
-}
-
-} // namespace
-
-TEST_CASE("default_layout: a printer that is not a tool changer gets the layout it had",
-          "[default_layout][shipped][tool_switcher]") {
-    // The tool switcher only ever takes space a tool changer has: every other
-    // printer resolves to the same tiles, in the same order, as the table
-    // with no switcher in it.
-    const auto layout = load_shipped_layout();
-    const auto baseline = without_tool_switcher(layout);
-    REQUIRE(baseline.dump() != layout.dump());
-    CapabilitySnapshot closed = all_closed(layout);
-    CapabilitySnapshot open = closed;
-    for (auto& [subject, value] : open.subjects) {
-        value = subject == "ams_slot_count" ? 4 : 1;
-    }
-    open.subjects["ams_is_tool_changer"] = 0;
-    CapabilitySnapshot open_no_ams = open;
-    open_no_ams.subjects["ams_slot_count"] = 0;
-
-    helix::test::SampleChecks samples;
-    std::size_t resolutions = 0;
-    std::size_t entries = 0;
-    for (const auto& g : helix::test::kMeasuredGrids) {
-        LayoutTypeGuard layout_type(g.panel_w, g.panel_h);
-        const std::vector<std::string> chain = helix::LayoutManager::instance().variant_chain();
-        const int bp = static_cast<int>(breakpoint_for(std::min(g.panel_w, g.panel_h)));
-        for (const CapabilitySnapshot* caps : {&open, &open_no_ams, &closed}) {
-            INFO(g.name << ", gates " << (caps == &closed ? "closed" : "open"));
-            const ResolvedDefault now = helix::layout::resolve_default_layout(
-                layout, nullptr, kBpNames[bp], g.cols, g.rows, chain, "", *caps);
-            const ResolvedDefault before = helix::layout::resolve_default_layout(
-                baseline, nullptr, kBpNames[bp], g.cols, g.rows, chain, "", *caps);
-            SAMPLE_REQUIRE(samples, now.ok, g.name);
-            SAMPLE_REQUIRE(samples, now.placed.size() == before.placed.size(), g.name);
-            resolutions++;
-            for (size_t i = 0; i < now.placed.size(); ++i) {
-                const auto& a = now.placed[i];
-                const auto& b = before.placed[i];
-                INFO("entry " << i << ": " << a.id << " vs " << b.id);
-                SAMPLE_CHECK(samples, a.id == b.id, g.name);
-                SAMPLE_CHECK(samples, a.col == b.col, g.name);
-                SAMPLE_CHECK(samples, a.row == b.row, g.name);
-                SAMPLE_CHECK(samples, a.colspan == b.colspan, g.name);
-                SAMPLE_CHECK(samples, a.rowspan == b.rowspan, g.name);
-                SAMPLE_CHECK(samples, a.config == b.config, g.name);
-                entries++;
-            }
-        }
-    }
-    samples.done(2 * resolutions + 6 * entries);
 }

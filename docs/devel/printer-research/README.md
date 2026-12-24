@@ -24,6 +24,7 @@ config, not hardware-verified. Build targets are `PLATFORM_TARGET` values in `mk
 | Elegoo Centauri Carbon 1 | Allwinner R528, Cortex-A7 armv7 | 480x272 fbdev | OpenCentauri COSMOS 26.07.0+ | none | `cc1`, `yocto` | Tested |
 | QIDI Q2 / Max 4 / Plus 5 | Cortex-A35, aarch64 | 480x272 / 800x480 / 480x800 fbdev | stock, FreeDi, FreeQIDI | QIDI Box | `pi` | Supported; Q2 community-validated, Max 4 and Plus 5 community-run, box eject unverified |
 | QIDI Plus 4 and 3-series | RK3328, aarch64 | TJC serial HMI | stock | QIDI Box (Plus 4) | remote only | Supported as a remote target |
+| FLSUN V400 (Speeder Pad) | Allwinner A133/R818, armv7 userspace | 1024x600 fbdev, 24 bpp | stock | none | `cc1` | Community |
 | Creality Sonic Pad | Allwinner R818, armv7 userspace | 1024x600 | SonicPad-Debian | n/a | `pi32` | Supported |
 | Anycubic Kobra 2 Pro / 3 / S1, Sovol SV06 ACE | various | n/a | Rinkhals or community Klipper | ACE Pro | remote | Community |
 | BigTreeTech K-Touch | ESP32-S3 | standalone panel | none (talks to any Moonraker) | n/a | `firmware/helixscreen-esp32` | Beta in 1.1 |

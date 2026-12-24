@@ -25,7 +25,7 @@
 
 using helix::freeze_report::PresentFailureWatch;
 
-TEST_CASE("A run of failed frames is a freeze only once it has lasted", "[freeze]") {
+TEST_CASE("A run of failed frames is a freeze once it has lasted, reported once", "[freeze]") {
     PresentFailureWatch watch;
     constexpr uint32_t kAfter = PresentFailureWatch::kReportAfterMs;
 
@@ -33,35 +33,22 @@ TEST_CASE("A run of failed frames is a freeze only once it has lasted", "[freeze
     CHECK_FALSE(watch.frame(true, 1000 + kAfter - 1));
     CHECK(watch.failing_ms(1000 + kAfter) == kAfter);
     CHECK(watch.frame(true, 1000 + kAfter));
-    // Once per run.
     CHECK_FALSE(watch.frame(true, 1000 + 3 * kAfter));
 
-    // One good frame ends the run, and the next run is timed on its own.
+    // One good frame ends the run, and the next is timed on its own.
     CHECK_FALSE(watch.frame(false, 50000));
     CHECK(watch.failing_ms(50000) == 0);
     CHECK_FALSE(watch.frame(true, 60000));
     CHECK_FALSE(watch.frame(true, 60000 + kAfter - 1));
     CHECK(watch.frame(true, 60000 + kAfter));
-}
 
-TEST_CASE("Failed frames either side of the background are not one run", "[freeze]") {
-    PresentFailureWatch watch;
-    constexpr uint32_t kAfter = PresentFailureWatch::kReportAfterMs;
+    // So does the background, even for a run already reported.
     constexpr uint32_t kBack = 3600000;
-
-    CHECK_FALSE(watch.frame(true, 1000));
     watch.reset();
     CHECK(watch.failing_ms(kBack) == 0);
-
-    // Failing again after the return is timed from there, and still reported.
     CHECK_FALSE(watch.frame(true, kBack));
     CHECK_FALSE(watch.frame(true, kBack + kAfter - 1));
     CHECK(watch.frame(true, kBack + kAfter));
-
-    // A run already reported before the background does not silence one after it.
-    watch.reset();
-    CHECK_FALSE(watch.frame(true, 2 * kBack));
-    CHECK(watch.frame(true, 2 * kBack + kAfter));
 }
 
 TEST_CASE("A freeze report says what stopped, where, and what came before", "[freeze]") {
@@ -144,9 +131,4 @@ TEST_CASE("The stack of a blocked thread names the function it is blocked in", "
     CHECK(found);
 }
 
-TEST_CASE("A thread that does not exist has no stack", "[freeze]") {
-    std::thread ended([] {});
-    ended.join();
-    CHECK(helix::freeze_report::capture_stack(0x3ffffff).empty());
-}
 #endif

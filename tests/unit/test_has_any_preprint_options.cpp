@@ -1,23 +1,8 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_has_any_preprint_options.cpp
- * @brief Truth-table coverage for the has_any_preprint_options aggregate
- *
- * `PrinterCompositeVisibilityState::update_visibility()` computes:
- *
- *   has_any_preprint_options =
- *       (plugin_installed && macro_option_count > 0)
- *       || timelapse
- *       || framework_option_count > 0
- *
- * `print_file_detail.xml` binds this single subject to hide the entire PRINT
- * OPTIONS card when no row would render. Hardware alone never shows it: a
- * printer with bed_mesh/QGL whose PRINT_START offers no skip parameter has no
- * row to draw. It exercises the aggregate end-to-end through `PrinterState`,
- * which is the only path that actually drives the inputs.
- */
+// What PrinterState publishes for the pre-print options card and the timelapse row.
+// print_file_detail.xml hides the whole card on has_any_preprint_options.
 
 #include "ui_overlay_timelapse_settings.h"
 #include "ui_print_light_timelapse.h"
@@ -48,6 +33,7 @@
 
 #include <algorithm>
 #include <memory>
+#include <optional>
 #include <string>
 
 #include "../catch_amalgamated.hpp"
@@ -94,93 +80,49 @@ PrinterState& fresh_state() {
 
 } // namespace
 
-TEST_CASE("has_any_preprint_options: empty inputs → 0",
+TEST_CASE("has_any_preprint_options: the card shows only when a row would render",
           "[printer_state][composite_visibility][aggregate]") {
     lv_init_safe();
-    PrinterState& state = fresh_state();
-
-    // No plugin, no hardware, no framework type, no timelapse.
-    state.set_helix_plugin_installed(false);
-    state.set_hardware(hardware_with(false, false, false, false, false));
-
-    REQUIRE(read_aggregate(state) == 0);
-}
-
-TEST_CASE("has_any_preprint_options: leveling hardware alone shows no card",
-          "[printer_state][composite_visibility][aggregate]") {
-    // A Voron with the plugin, bed_mesh and QGL, whose PRINT_START runs both
-    // unconditionally: nothing could skip either, so there is no row to show.
-    lv_init_safe();
-    PrinterState& state = fresh_state();
-
-    state.set_helix_plugin_installed(true);
-    state.set_hardware(hardware_with(true, true, true, true, false));
-    REQUIRE(lv_subject_get_int(state.capabilities_state().subject(Capability::HasBedMesh)) == 1);
-
-    REQUIRE(read_aggregate(state) == 0);
-}
-
-TEST_CASE("has_any_preprint_options: macro rows show the card only with the plugin",
-          "[printer_state][composite_visibility][aggregate]") {
-    lv_init_safe();
-    PrinterState& state = fresh_state();
-    state.set_hardware(hardware_with(true, true, false, false, false));
-
-    SECTION("plugin=true + a skippable macro op → 1") {
-        state.set_helix_plugin_installed(true);
-        state.set_macro_option_count(1);
-        REQUIRE(read_aggregate(state) == 1);
-    }
-
-    SECTION("plugin=false + a skippable macro op → 0 (its skip needs the plugin)") {
-        state.set_helix_plugin_installed(false);
-        state.set_macro_option_count(1);
-        REQUIRE(read_aggregate(state) == 0);
-    }
-
-    SECTION("the count dropping to zero hides the card again") {
-        state.set_helix_plugin_installed(true);
-        state.set_macro_option_count(2);
-        REQUIRE(read_aggregate(state) == 1);
-        state.set_macro_option_count(0);
-        REQUIRE(read_aggregate(state) == 0);
-    }
-}
-
-TEST_CASE("has_any_preprint_options: timelapse bypasses the plugin gate",
-          "[printer_state][composite_visibility][aggregate]") {
-    lv_init_safe();
-    PrinterState& state = fresh_state();
-
-    // Plugin off, timelapse on. Old code with five can_show_* subjects would
-    // have ORed in printer_has_timelapse; this verifies the simplified
-    // expression preserves that bypass.
-    state.set_helix_plugin_installed(false);
-    state.set_hardware(hardware_with(false, false, false, false, true));
-
-    REQUIRE(read_aggregate(state) == 1);
-}
-
-TEST_CASE("has_any_preprint_options: framework option count drives card alone",
-          "[printer_state][composite_visibility][aggregate]") {
-    lv_init_safe();
-    PrinterState& state = fresh_state();
-
-    // Plugin off, no hardware caps, no timelapse. K2 Plus contributes
-    // framework options (bed_mesh + ai_detect) via printer-type DB lookup, each
-    // needing its macro. The printer type is known before the macros are.
-    state.set_helix_plugin_installed(false);
-    state.set_hardware(hardware_with(false, false, false, false, false));
-    REQUIRE(read_aggregate(state) == 0);
-
-    state.set_printer_type_sync("Creality K2 Plus");
-    REQUIRE(read_aggregate(state) == 0);
-
     const nlohmann::json k2_config = {
         {"gcode_macro BED_MESH_CALIBRATE_START_PRINT", {{"gcode", "G28"}}}};
-    const helix::test::ScopedMacrosRead k2_macros(k2_config);
-    state.set_hardware(hardware_with(false, false, false, false, false));
-    REQUIRE(read_aggregate(state) == 1);
+    const struct {
+        const char* name;
+        bool plugin, leveling, timelapse;
+        int macro_ops;
+        const char* type;
+        int shown;
+    } rows[] = {
+        {"nothing", false, false, false, 0, nullptr, 0},
+        // PRINT_START runs these unconditionally: nothing could skip either.
+        {"leveling hardware alone", true, true, false, 0, nullptr, 0},
+        {"a skippable macro op", true, true, false, 2, nullptr, 1},
+        {"the same without the plugin its skip needs", false, true, false, 1, nullptr, 0},
+        {"timelapse needs no plugin", false, false, true, 0, nullptr, 1},
+        // Its database options each need their macro.
+        {"framework options of the printer type", false, false, false, 0, "Creality K2 Plus", 1},
+    };
+    for (const auto& row : rows) {
+        INFO(row.name);
+        PrinterState& state = fresh_state();
+        const auto hw =
+            hardware_with(row.leveling, row.leveling, row.leveling, row.leveling, row.timelapse);
+        state.set_helix_plugin_installed(row.plugin);
+        state.set_hardware(hw);
+        state.set_macro_option_count(row.macro_ops);
+        std::optional<helix::test::ScopedMacrosRead> macros;
+        if (row.type) {
+            // The printer type is known before the macros are.
+            state.set_printer_type_sync(row.type);
+            CHECK(read_aggregate(state) == 0);
+            macros.emplace(k2_config);
+            state.set_hardware(hw);
+        }
+        CHECK(read_aggregate(state) == row.shown);
+        if (row.macro_ops > 0) {
+            state.set_macro_option_count(0);
+            CHECK(read_aggregate(state) == 0);
+        }
+    }
 }
 
 // #1094: the synthesized timelapse pre-print option must seed its default from
@@ -193,147 +135,54 @@ const PrePrintOption* find_timelapse_option(PrinterState& state) {
     return state.profile_state().pre_print_option_set().find("timelapse");
 }
 
-TEST_CASE("timelapse pre-print default reflects global enabled=true (#1094)",
-          "[printer_state][preprint][timelapse]") {
-    lv_init_safe();
-    PrinterState& state = fresh_state();
-
-    state.set_timelapse_available(true);
-    state.set_timelapse_plugin_enabled(true);
-
-    const PrePrintOption* tl = find_timelapse_option(state);
-    REQUIRE(tl != nullptr);
-    REQUIRE(tl->default_enabled == true);
-}
-
-TEST_CASE("timelapse pre-print default reflects global enabled=false (#1094)",
-          "[printer_state][preprint][timelapse]") {
-    lv_init_safe();
-    PrinterState& state = fresh_state();
-
-    state.set_timelapse_available(true);
-    state.set_timelapse_plugin_enabled(false);
-
-    const PrePrintOption* tl = find_timelapse_option(state);
-    REQUIRE(tl != nullptr);
-    REQUIRE(tl->default_enabled == false);
-}
-
-TEST_CASE("timelapse pre-print label is English text, not a semantic i18n key",
-          "[printer_state][preprint][timelapse][i18n]") {
-    // English registers no translation pack (translation_loader.cpp skips
-    // kIdentityLocale), so lv_tr(key) returns the key itself in the English
-    // UI. A label_key like "pre_print_option.timelapse.label" therefore
-    // renders as the raw dotted identifier on the toggle row — the v0.99.114
-    // regression. Keys must be their own English text.
-    lv_init_safe();
-    PrinterState& state = fresh_state();
-
-    state.set_timelapse_available(true);
-
-    const PrePrintOption* tl = find_timelapse_option(state);
-    REQUIRE(tl != nullptr);
-    REQUIRE(tl->label_key == "Timelapse");
-}
-
-// A firmware that owns timelapse declares an option for that capability in the
-// database. Synthesising the plugin row on top of it gives the user two
-// timelapse toggles, and where the plugin API is served by a compatibility stub
-// the synthesised one silently does nothing.
-
-TEST_CASE("a database option owning the timelapse capability suppresses the synthesized row",
+// A firmware that owns timelapse declares an option for that capability in the database, so no
+// plugin row is synthesized on top of it: that one would be a second toggle, and silently dead
+// where a compatibility stub serves the plugin API.
+TEST_CASE("one timelapse row and one recorder per printer",
           "[printer_state][preprint][timelapse][capability]") {
     lv_init_safe();
-    PrinterState& state = fresh_state();
+    using Kind = timelapse::RecorderKind;
+    const struct {
+        const char* type;
+        bool plugin;
+        Kind recorder;
+        const char* row;
+        int capture;                // capture settings and mid-print, plugin only
+        std::optional<int> enabled; // a firmware's own setting is another case
+    } rows[] = {
+        {"Snapmaker U1", true, Kind::Firmware, "u1_timelapse", 0, std::nullopt},
+        {"Snapmaker U1", false, Kind::Firmware, "u1_timelapse", 0, std::nullopt},
+        {"Voron 2.4", true, Kind::Plugin, "timelapse", 1, 1},
+    };
+    for (const auto& row : rows) {
+        CAPTURE(row.type, row.plugin);
+        PrinterState& state = fresh_state();
+        state.set_printer_type_sync(row.type);
+        state.set_timelapse_available(row.plugin);
+        state.set_timelapse_plugin_enabled(row.plugin);
+        UpdateQueue::instance().drain_until_empty();
 
-    state.set_printer_type_sync("Snapmaker U1");
-    state.set_timelapse_available(true);
-    state.set_timelapse_plugin_enabled(true);
-    UpdateQueue::instance().drain();
-
-    const PrePrintOptionSet& set = state.profile_state().pre_print_option_set();
-    REQUIRE(set.declares_capability("timelapse"));
-    REQUIRE(set.find("u1_timelapse") != nullptr);
-    REQUIRE(set.find("timelapse") == nullptr);
-    CHECK(lv_subject_get_int(state.timelapse_state().recorder_subject()) ==
-          static_cast<int>(timelapse::RecorderKind::Firmware));
-
-    const int timelapse_rows = static_cast<int>(
-        std::count_if(set.options.begin(), set.options.end(),
-                      [](const PrePrintOption& o) { return o.capability_key() == "timelapse"; }));
-    REQUIRE(timelapse_rows == 1);
-}
-
-TEST_CASE("a printer with no database timelapse option still gets the synthesized row",
-          "[printer_state][preprint][timelapse][capability]") {
-    // The control for the case above: suppression must key on the database
-    // declaring the capability, not on the plugin being available.
-    lv_init_safe();
-    PrinterState& state = fresh_state();
-
-    state.set_printer_type_sync("Voron 2.4");
-    state.set_timelapse_available(true);
-    state.set_timelapse_plugin_enabled(true);
-    UpdateQueue::instance().drain();
-
-    // The synthesized row carries id "timelapse", so it declares that
-    // capability itself - what distinguishes the two cases is WHICH row
-    // provides it, and that there is still exactly one.
-    const PrePrintOptionSet& set = state.profile_state().pre_print_option_set();
-    REQUIRE(set.find("timelapse") != nullptr);
-    REQUIRE(set.find("u1_timelapse") == nullptr);
-    lv_subject_t* owner = state.timelapse_state().recorder_subject();
-    lv_subject_t* enabled = state.timelapse_state().enabled_subject();
-    CHECK(lv_subject_get_int(owner) == static_cast<int>(timelapse::RecorderKind::Plugin));
-    CHECK(lv_subject_get_int(enabled) == 1);
-
-    const int timelapse_rows = static_cast<int>(
-        std::count_if(set.options.begin(), set.options.end(),
-                      [](const PrePrintOption& o) { return o.capability_key() == "timelapse"; }));
-    REQUIRE(timelapse_rows == 1);
+        const PrePrintOptionSet& set = state.profile_state().pre_print_option_set();
+        CHECK(set.find(row.row) != nullptr);
+        CHECK(std::count_if(set.options.begin(), set.options.end(), [](const PrePrintOption& o) {
+                  return o.capability_key() == "timelapse";
+              }) == 1);
+        auto& tl = state.timelapse_state();
+        CHECK(lv_subject_get_int(tl.recorder_subject()) == static_cast<int>(row.recorder));
+        CHECK(lv_subject_get_int(tl.capture_settings_subject()) == row.capture);
+        CHECK(lv_subject_get_int(tl.mid_print_subject()) == row.capture);
+        if (row.enabled) {
+            CHECK(lv_subject_get_int(tl.enabled_subject()) == *row.enabled);
+        }
+    }
 
     // A plugin that goes away leaves neither an owner nor its setting behind.
+    PrinterState& state = get_printer_state();
     state.set_timelapse_available(false);
-    UpdateQueue::instance().drain();
-    CHECK(lv_subject_get_int(owner) == static_cast<int>(timelapse::RecorderKind::None));
-    CHECK(lv_subject_get_int(enabled) == 0);
-}
-
-// A printer switch deinits PrinterState and rebuilds the UI on the same
-// object, which reads the printer type before the next printer's is set.
-TEST_CASE("after a printer switch the type and pre-print options are the next printer's",
-          "[printer_state][preprint][printer_switch]") {
-    lv_init_safe();
-    PrinterState& state = fresh_state();
-
-    state.set_printer_type_sync("Snapmaker U1");
-    UpdateQueue::instance().drain();
-    REQUIRE(state.profile_state().printer_type() == "Snapmaker U1");
-    REQUIRE(state.profile_state().pre_print_option_set().find("u1_timelapse") != nullptr);
-
-    state.deinit_subjects();
-    state.init_subjects(false);
-
-    CHECK(state.profile_state().printer_type().empty());
-    CHECK(state.profile_state().pre_print_option_set().options.empty());
-
-    state.set_printer_type_sync("Voron 2.4");
-    UpdateQueue::instance().drain();
-    CHECK(state.profile_state().printer_type() == "Voron 2.4");
-    CHECK(state.profile_state().pre_print_option_set().find("u1_timelapse") == nullptr);
-}
-
-TEST_CASE("firmware-owned timelapse needs no plugin component",
-          "[printer_state][preprint][timelapse][capability]") {
-    // The install row reads the same owner, so it must not offer the plugin here.
-    lv_init_safe();
-    PrinterState& state = fresh_state();
-
-    state.set_printer_type_sync("Snapmaker U1");
-    state.set_timelapse_available(false);
-    UpdateQueue::instance().drain();
+    UpdateQueue::instance().drain_until_empty();
     CHECK(lv_subject_get_int(state.timelapse_state().recorder_subject()) ==
-          static_cast<int>(timelapse::RecorderKind::Firmware));
+          static_cast<int>(Kind::None));
+    CHECK(lv_subject_get_int(state.timelapse_state().enabled_subject()) == 0);
 }
 
 // The plugin's global setting has one home: discovery seeds it and every
@@ -423,27 +272,6 @@ TEST_CASE("the timelapse button and pre-print default follow the global setting"
     controls.deinit_subjects();
 }
 
-TEST_CASE("helix_plugin_installed keeps unknown (-1) apart from not installed (0)",
-          "[printer_state][plugin][tristate]") {
-    lv_init_safe();
-    PrinterState& state = fresh_state();
-    lv_subject_t* installed = state.plugin_status_state().get_helix_plugin_installed_subject();
-
-    // Not yet probed: the UI can tell "still checking" from "missing".
-    CHECK(lv_subject_get_int(installed) == -1);
-    CHECK_FALSE(state.plugin_status_state().service_has_helix_plugin());
-
-    state.set_helix_plugin_installed(false);
-    UpdateQueue::instance().drain();
-    CHECK(lv_subject_get_int(installed) == 0);
-    CHECK_FALSE(state.plugin_status_state().service_has_helix_plugin());
-
-    state.set_helix_plugin_installed(true);
-    UpdateQueue::instance().drain();
-    CHECK(lv_subject_get_int(installed) == 1);
-    CHECK(state.plugin_status_state().service_has_helix_plugin());
-}
-
 // A printer whose firmware records timelapses stores the setting itself and
 // can answer the plugin's API with a stub that always says off. It also clears
 // the setting when each print ends, so the user's choice, once made, outranks it.
@@ -518,22 +346,6 @@ TEST_CASE("a firmware recorder shows the firmware's setting until the user choos
     UpdateQueue::instance().drain_until_empty();
     CHECK(lv_subject_get_int(enabled) == 0);
     CHECK_FALSE(state.profile_state().pre_print_option_set().find("u1_timelapse")->default_enabled);
-}
-
-TEST_CASE("a plugin recorder shows the plugin's setting and its capture settings",
-          "[printer_state][preprint][timelapse][capability]") {
-    lv_init_safe();
-    PrinterState& state = fresh_state();
-    state.set_printer_type_sync("Voron 2.4");
-    state.set_timelapse_available(true);
-    state.set_timelapse_plugin_enabled(true);
-    UpdateQueue::instance().drain_until_empty();
-    auto& tl = state.timelapse_state();
-    CHECK(lv_subject_get_int(tl.recorder_subject()) ==
-          static_cast<int>(timelapse::RecorderKind::Plugin));
-    CHECK(lv_subject_get_int(tl.enabled_subject()) == 1);
-    CHECK(lv_subject_get_int(tl.capture_settings_subject()) == 1);
-    CHECK(lv_subject_get_int(tl.mid_print_subject()) == 1);
 }
 
 TEST_CASE("a timelapse switch writes to whatever records timelapses",

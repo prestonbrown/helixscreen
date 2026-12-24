@@ -257,6 +257,8 @@ class AmsPanel : public PanelBase {
     /// The picks that took effect (helix::ui::unit_art_effective_picks) when the slots were laid
     /// out: a change lays them out again, since the drawing decides where the spools stand.
     std::map<std::string, std::string> laid_out_drawings_;
+    /// helix::ui::lane_tools_layout_key() when the slots were laid out.
+    std::string laid_out_lane_tools_;
     bool open_ = false; ///< Pushed and not yet closed; a closed panel's observers wait
     /// Opened while the backend reported one unit. A backend that reports its units one at a
     /// time (multiACE's ACEs arrive after the SnapSwap) can turn that into several while the

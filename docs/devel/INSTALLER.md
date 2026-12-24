@@ -226,7 +226,7 @@ From a repo checkout, the modular installer sources modules directly:
 
 ## Installation Flow
 
-`main()` (`scripts/lib/installer/main.sh#main`) is split at the confirm point (`scripts/lib/installer/plan.sh#confirm_point`). Everything before it only reads; everything after it, `apply_install()`, changes the machine. `tests/shell/test_installer_confirm_point.bats` holds every call before the confirm point to a read-only allowlist, so a new detection step has to be allowlisted there (its header says what is covered).
+`main()` (`scripts/lib/installer/main.sh#main`) is split at the confirm point (`scripts/lib/installer/plan.sh#confirm_point`). Everything before it only reads; everything after it, `apply_install()`, changes the machine.
 
 ### Before the confirm point (read-only)
 
@@ -238,7 +238,7 @@ From a repo checkout, the modular installer sources modules directly:
 6. **Permission check** -- Root required on AD5M/K1; sudo on Pi; refused on `x86-desktop`, which installs as the user and also refuses a directory at its root that is not a desktop install. `--uninstall` branches off here and exits, so it never reaches the confirm point; `parse_installer_args` refuses `--uninstall --dry-run`
 7. **Pre-flight checks** -- `detect_missing_unzip`, `check_requirements`, `detect_missing_runtime_deps`, `check_disk_space`, `detect_init_system`, `check_klipper_ecosystem`
 8. **Version and release** -- `resolve_update_channel` (update or existing install), then the `--local` filename, the package beside the installer, `--version` or `get_latest_version`, then `match_channel_to_version` on whichever version that settled; `probe_release` HEADs the archive so the plan only offers a release that exists. When every candidate answers 404, `print_release_with_platform_hint` reads the stable, beta and dev manifests in that order and prints the `--version` command for the first release that lists this platform (with `--desktop` for the desktop flavour), or a generic `--version` hint when none can be read. It never installs that release on its own
-9. **Detection for the plan** -- `detect_competing_uis` (only stock UIs that are running or would start at boot; one an earlier install already disabled is not listed), `detect_moonraker_integration`, `detect_kiauh` (no Add when the extension is already installed)
+9. **Detection for the plan** -- `detect_competing_uis` (only stock UIs that are running or would start at boot; one an earlier install already disabled is not listed), `detect_moonraker_integration`, `detect_kiauh` (no Add when the extension is already installed). On a K1 with Creality's services (`stock_klipper`, `guilouz`), `ask_k1_creality_backend` then asks its one question; see "Creality backend choice" below
 
 ### The confirm point
 
@@ -792,6 +792,7 @@ except `config/` and `platform/`, so a cache there would be wiped on every refre
 |---------|-------|
 | **Detection** | Buildroot OS + `/usr/data` + 2+ K1 indicators (pellcorp, printer_data, get_sn_mac.sh, etc.) |
 | **Firmware** | `detect_k1_firmware`: `/usr/data/pellcorp` is `simple_af`, else `/usr/data/helper-script` is `guilouz`, else `stock_klipper`. GuppyScreen is not a marker. Only `simple_af` skips stopping the stock stack (`S99start_app`) and installing `S99creality-backend` |
+| **Creality backend choice** | `scripts/lib/installer/competing_uis.sh#resolve_k1_creality_backend` decides, in order: `K1_CREALITY_BACKEND_ENABLED` in the installer's environment, the same key in `config/helixscreen.env`, then an init script we recorded in `.disabled_services` that is now missing or not executable (the user turned it off; read as a choice only while the HelixScreen init script exists, since an uninstall or a firmware restore removes it and can leave the ledger behind). The launcher accepts the key but never exports it, so the in-app updater's environment cannot outrank the file; the first resolve of a run decides. A resolved 0 is saved to `helixscreen.env`, so updates, config migration, a kept-config reinstall and `config/creality-backend.init` at boot all honor it; an off backend is never started by an update. `apply_k1_creality_backend <1|0> save|resolved` is the one step that applies a choice on a running printer (1: install and start the script; 0: stop the three servers and de-execute it); `save` also writes the choice and is what a person's answer needs, `resolved` is for a choice `resolve_k1_creality_backend` settled; it refuses (non-zero, nothing changed) any other or missing argument and any printer but a stock or Helper Script K1 (the caller sets `K1_FIRMWARE`), and returns non-zero when a step fails; an absent key means not chosen yet. **The question:** a new install with nothing chosen and a terminal asks "Keep Creality Print and Creality Cloud working?" once (`#ask_k1_creality_backend`), before the confirm point; the default is how the services were found (running, or started at boot by our script or `S99start_app`), and an answer is saved either way. With no terminal, `--yes`, `--dry-run` or end of input they stay as found, and only a found-off 0 is saved. `--update` and in-app updates never ask, and with no choice made they resolve to on. **From the app:** Settings > System runs `scripts/k1-creality-services.sh on\|off` from the install tree (shipped in the `mips` package beside `common.sh`, `competing_uis.sh` and `platform.sh`), which sets `K1_FIRMWARE` only where `detect_platform` says `k1`, calls `apply_k1_creality_backend` with `save`, and exits 3 when the servers followed but the choice could not be saved, otherwise non-zero when they did not follow. Uninstall drops the script's ledger entry. In-app updates run the INSTALLED `install.sh`, so the first update to a version with this logic still runs the old installer: only the saved `helixscreen.env` line is honored there (the new init script reads it) |
 | **Install dir** | `/usr/data/helixscreen` |
 | **Init script** | `/etc/init.d/S99helixscreen` |
 | **Previous UI** | `/etc/init.d/S99guppyscreen` for `simple_af`; on `guilouz` and `stock_klipper` the generic loop stops and records `S*guppyscreen*` |
@@ -1101,8 +1102,6 @@ bats --verbose-run tests/shell/test_platform_detection.bats
 | `test_generate_manifest.bats` | Release manifest generation |
 | `test_no_echo_ansi.bats` | No raw ANSI in echo (BusyBox compat) |
 | `test_code_lint.bats` | Fixture tests of the tree-wide code lints (`scripts/code_lint.sh`) |
-| `test_symbol_ci.bats` / `test_symbol_makefile.bats` | Debug symbol extraction for crash reporting |
-| `test_telemetry_pull_args.bats` / `test_telemetry_pull_download.bats` | Telemetry data pull scripts |
 | `test_resolve_backtrace.bats` | Backtrace symbol resolution |
 
 _The table above is a representative subset; the suite has well over 100 bats files in `tests/shell/`._

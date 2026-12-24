@@ -41,7 +41,6 @@
 #include "system/child_process.h"
 #include "system/helix_paths.h"
 #include "temperature_controller.h"
-#include "u1_stock_screen.h"
 
 #include <spdlog/spdlog.h>
 
@@ -92,7 +91,6 @@ static helix::Subject g_console_supported_subject;
 static helix::Subject g_host_terminal_supported_subject;
 static helix::Subject g_timelapse_viewer_supported_subject;
 static helix::Subject g_update_channels_supported_subject;
-static helix::Subject g_u1_restore_stock_offered_subject;
 static helix::Subject g_platform_tier_subject;
 static helix::Subject g_wizard_active_subject;
 
@@ -300,13 +298,6 @@ void app_globals_init_subjects() {
     g_host_terminal_supported_subject.init_int(helix::platform_host_terminal_supported() ? 1 : 0);
     g_subjects.publish("platform_host_terminal_supported", &g_host_terminal_supported_subject);
 
-    // Whether Settings > System offers Restore Stock Screen
-    // (helix::u1::restore_stock_screen_offered(): a stock-firmware Snapmaker U1).
-    g_u1_restore_stock_offered_subject.init_int(
-        helix::u1::restore_stock_screen_offered(std::getenv(helix::u1::kRestoreTriggerEnv)) ? 1
-                                                                                            : 0);
-    g_subjects.publish("u1_restore_stock_offered", &g_u1_restore_stock_offered_subject);
-
     // Hardware tier (helix::PlatformTier as an int: 0 EMBEDDED, 1 BASIC,
     // 2 STANDARD), the same classification that turns animations off. XML
     // trades appearance for render cost on the limited tiers via:
@@ -331,6 +322,11 @@ void app_globals_init_subjects() {
     StaticSubjectRegistry::instance().register_deinit("AppGlobals", app_globals_deinit_subjects);
 
     spdlog::trace("[App Globals] Global subjects initialized");
+}
+
+void helix::reset_quit_request_for_test() {
+    g_quit_requested.store(false, std::memory_order_release);
+    g_restart_after_quit.store(false, std::memory_order_release);
 }
 
 void helix::reset_app_globals_subject_values_for_test() {

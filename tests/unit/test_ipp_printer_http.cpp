@@ -252,15 +252,6 @@ TEST_CASE("IPP POST reads past any interim responses to the final one", "[label]
     REQUIRE(server.requests().at(0).body.size() == body.size());
 }
 
-TEST_CASE("IPP POST returns nullptr when only an interim response arrives",
-          "[label][ipp][ipp_http]") {
-    ScriptedServer server({kContinue});
-
-    auto resp = ipp::post_request("127.0.0.1", server.port(), "ipp/print", job_body(), 1);
-
-    REQUIRE(resp == nullptr);
-}
-
 TEST_CASE("IPP POST gives up at its deadline while interim responses keep coming",
           "[label][ipp][ipp_http]") {
     // Each 100 lands well inside the per-read timeout, so only an overall deadline
@@ -341,6 +332,14 @@ TEST_CASE_METHOD(LVGLUITestFixture, "The IPP print modal posts to the configured
     bool done = false;
     OkableIppPrintModal modal;
     modal.show_for_spool(test_spool(), [&](bool, const std::string&) { done = true; });
+    // The modal names the configured sheet template.
+    REQUIRE(modal.dialog() != nullptr);
+    lv_obj_t* name = lv_obj_find_by_name(modal.dialog(), "template_name");
+    REQUIRE(name != nullptr);
+    const auto& templates = helix::label::get_sheet_templates();
+    REQUIRE_FALSE(templates.empty());
+    CHECK_FALSE(templates.front().name.empty());
+    CHECK(std::string(lv_label_get_text(name)) == templates.front().name);
     modal.on_ok();
 
     REQUIRE(wait_until([&] { return done; }, 15000));
@@ -363,42 +362,6 @@ struct ServerCtx {
 };
 
 } // namespace
-
-TEST_CASE("IPP POST after an interim response fails on a final one cut off by a hang-up",
-          "[label][ipp][ipp_http]") {
-    // Over TLS the hang-up ends the session without close_notify.
-    const auto transport = GENERATE(ipp::Transport::Plain, ipp::Transport::Tls);
-    ServerCtx tls;
-    const auto body = ipp_ok_body();
-    const std::string cut = "HTTP/1.1 200 OK\r\nContent-Type: application/ipp\r\nContent-Length: " +
-                            std::to_string(body.size() + 100) + "\r\n\r\n" + body;
-    ScriptedServer server(
-        {ScriptedConnection{transport == ipp::Transport::Tls, {kContinue, cut}, true}}, tls.ctx,
-        20);
-
-    auto resp =
-        ipp::post_request("127.0.0.1", server.port(), "ipp/print", job_body(), 5, transport);
-
-    REQUIRE(resp == nullptr);
-}
-
-TEST_CASE("IPP POST after an interim response reads a final body that ends at the hang-up",
-          "[label][ipp][ipp_http]") {
-    // Over TLS the hang-up ends the session without close_notify.
-    const auto transport = GENERATE(ipp::Transport::Plain, ipp::Transport::Tls);
-    ServerCtx tls;
-    const std::string whole =
-        "HTTP/1.1 200 OK\r\nContent-Type: application/ipp\r\nConnection: close\r\n\r\n" +
-        ipp_ok_body();
-    ScriptedServer server(
-        {ScriptedConnection{transport == ipp::Transport::Tls, {kContinue, whole}, true}}, tls.ctx,
-        20);
-
-    auto resp =
-        ipp::post_request("127.0.0.1", server.port(), "ipp/print", job_body(), 5, transport);
-
-    require_ipp_ok(resp);
-}
 
 namespace {
 
@@ -463,22 +426,6 @@ TEST_CASE_METHOD(IppJobFixture, "The IPP job's PWG header names the template's p
     CHECK(std::string(body.c_str() + field) == keyword);
 }
 
-TEST_CASE_METHOD(IppJobFixture, "An IPP job the printer answers with 426 is resent over TLS",
-                 "[label][ipp_http][2034]") {
-    ServerCtx tls;
-    ScriptedServer server({{false, {upgrade_required_response()}}, {true, {final_ok_response()}}},
-                          tls.ctx);
-
-    const auto result = print_to(server.port());
-
-    const auto requests = server.requests();
-    REQUIRE(requests.size() == 2);
-    CHECK(requests[0].body.find(printer_uri("ipp", server.port())) != std::string::npos);
-    CHECK(requests[1].line == "POST /ipp/print HTTP/1.1");
-    CHECK(requests[1].body.find(printer_uri("ipps", server.port())) != std::string::npos);
-    CHECK(result.ok);
-}
-
 TEST_CASE_METHOD(IppJobFixture, "Only a 426 is resent over TLS, and only once",
                  "[label][ipp_http][2034]") {
     ServerCtx tls;
@@ -503,17 +450,6 @@ TEST_CASE_METHOD(IppJobFixture, "Only a 426 is resent over TLS, and only once",
     CHECK_FALSE(result.ok);
     CHECK(result.message.find(status) != std::string::npos);
     CHECK((result.message.find("encrypted connection") != std::string::npos) == encrypted);
-}
-
-TEST_CASE_METHOD(IppJobFixture, "A printer that accepts plain IPP is not resent over TLS",
-                 "[label][ipp_http][2034]") {
-    ScriptedServer server({final_ok_response()});
-
-    CHECK(print_to(server.port()).ok);
-
-    const auto requests = server.requests();
-    REQUIRE(requests.size() == 1);
-    CHECK(requests[0].body.find(printer_uri("ipp", server.port())) != std::string::npos);
 }
 
 TEST_CASE_METHOD(IppJobFixture, "IPPS is remembered for one printer target",

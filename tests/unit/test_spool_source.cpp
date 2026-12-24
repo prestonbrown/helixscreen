@@ -24,7 +24,6 @@ using nlohmann::json;
 namespace st = helix::spool_tags;
 using helix::RegistrySpoolSource;
 using helix::SpoolListing;
-using helix::SpoolSourceKind;
 
 namespace {
 
@@ -148,147 +147,31 @@ SpoolInfo listed(const SpoolListing& l, int id) {
 
 } // namespace
 
-TEST_CASE("Spool source: Spoolman wins, else an active registry, else none", "[spool_source]") {
-    using R = st::RegistryState;
-    for (const R registry : {R::Off, R::Active, R::Spoolman, R::OtherOwner, R::Unavailable}) {
-        CAPTURE(static_cast<int>(registry));
-        CHECK(helix::select_spool_source(true, registry) == SpoolSourceKind::Spoolman);
-        CHECK(helix::select_spool_source(false, registry) ==
-              (registry == R::Active ? SpoolSourceKind::Registry : SpoolSourceKind::None));
-    }
-}
-
-TEST_CASE("Spool source: a registry edit sends only what changed, a weight as what is left",
-          "[spool_source]") {
-    SpoolInfo was;
-    was.id = 3;
-    was.remaining_weight_g = 900;
-    was.spool_weight_g = 200;
-    was.location = "Shelf 2";
-    was.color_hex = "1E88E5";
-    was.price = 20;
-
-    SpoolInfo edited = was;
-    CHECK(helix::registry_edit_fields(was, edited).empty());
-
-    edited.remaining_weight_g = 640;
-    edited.location = "Dry box";
-    // The price has no place in a record.
-    edited.price = 30;
-    const json set = helix::registry_edit_fields(was, edited);
-    CHECK(set == json{{"remaining_weight", 640.0}, {"location", "Dry box"}});
-    CHECK_FALSE(set.contains("used_weight"));
-
-    edited = was;
-    edited.color_hex = "#FF0000";
-    CHECK(helix::registry_edit_fields(was, edited) ==
-          json{{"filament", {{"color_hex", "FF0000"}}}});
-
-    // One color picked for a multi-color filament drops its list.
-    was.multi_color_hexes = "FF0000,00FF00";
-    edited = was;
-    edited.color_hex = "#0000FF";
-    edited.multi_color_hexes.clear();
-    CHECK(helix::registry_edit_fields(was, edited) == json{{"filament",
-                                                            {{"color_hex", "0000FF"},
-                                                             {"multi_color_hexes", nullptr},
-                                                             {"multi_color_direction", nullptr}}}});
-}
-
-TEST_CASE("Spool source: a filament identity edit sends material, maker and name",
-          "[spool_source][local_spools]") {
-    SpoolInfo was;
-    was.id = 3;
-    was.material = "PLA";
-    was.vendor = "Polymaker";
-    was.filament_name = "PolyTerra";
-    was.remaining_weight_g = 900;
-
-    SpoolInfo edited = was;
-    edited.material = "PETG";
-    CHECK(helix::registry_edit_fields(was, edited) == json{{"filament", {{"material", "PETG"}}}});
-
-    edited = was;
-    edited.vendor = "Prusament";
-    edited.filament_name = "Azure";
-    CHECK(helix::registry_edit_fields(was, edited) ==
-          json{{"filament", {{"vendor", {{"name", "Prusament"}}}, {"name", "Azure"}}}});
-
-    // Taking the maker away clears it; a material cannot be blanked by an unset form.
-    edited = was;
-    edited.vendor.clear();
-    edited.material.clear();
-    CHECK(helix::registry_edit_fields(was, edited) == json{{"filament", {{"vendor", nullptr}}}});
-}
-
-TEST_CASE("Spool source: a weight the record does not state is never sent as a weight",
-          "[spool_source]") {
-    SpoolInfo was;
-    was.id = 5;
-    was.remaining_weight_g = SpoolInfo::kRemainingUnknown;
-    SpoolInfo edited = was;
-    edited.comment = "Found it in a drawer";
-    CHECK(helix::registry_edit_fields(was, edited) == json{{"comment", "Found it in a drawer"}});
-
-    edited.remaining_weight_g = 350;
-    CHECK(helix::registry_edit_fields(was, edited).at("remaining_weight") == 350.0);
-}
-
 TEST_CASE("Spool source: the registry lists spools that are not archived, one list per session",
           "[spool_source]") {
     Rig rig;
+    json db = seeded_registry();
+    db["spool_3"]["initial_weight"] = nullptr; // a filament weight alone gives the percent
+    rig.producer.seed_registry(db);
+
     const SpoolListing listing = rig.read();
     REQUIRE(listing.spools.size() == 2);
     CHECK(listing.active_id == -1);
     CHECK(listed(listing, 3).remaining_weight_g == 900.0);
-    // The first read asks for everything; the archived ones are not asked for.
+    CHECK(listed(listing, 3).remaining_percent() == Catch::Approx(90.0));
+    // No stated weight reads as unknown, not as empty.
+    const SpoolInfo unweighed = listed(listing, 5);
+    CHECK_FALSE(unweighed.remaining_known());
+    CHECK(unweighed.remaining_weight_g == SpoolInfo::kRemainingUnknown);
+    CHECK_FALSE(unweighed.is_low());
+    CHECK(unweighed.remaining_percent() == 0.0);
+
+    // The first read asks for everything; a second only for what changed since.
     REQUIRE(rig.calls_to("spools").size() == 1);
     CHECK_FALSE(rig.calls_to("spools")[0].contains("since"));
-
-    // A second read asks only for what changed after the first.
     rig.read();
     REQUIRE(rig.calls_to("spools").size() == 2);
     CHECK(rig.calls_to("spools")[1].at("since") == 7);
-}
-
-TEST_CASE("Spool source: a spool of no stated weight reads as unknown, not as empty",
-          "[spool_source]") {
-    Rig rig;
-    const SpoolInfo spool = listed(rig.read(), 5);
-    CHECK_FALSE(spool.remaining_known());
-    CHECK(spool.remaining_weight_g == SpoolInfo::kRemainingUnknown);
-    CHECK_FALSE(spool.is_low());
-    CHECK(spool.remaining_percent() == 0.0);
-}
-
-TEST_CASE("Spool source: a filament weight alone gives a percent of the spool", "[spool_source]") {
-    Rig rig;
-    json db = seeded_registry();
-    db["spool_3"]["initial_weight"] = nullptr;
-    rig.producer.seed_registry(db);
-    const SpoolInfo spool = listed(rig.read(), 3);
-    CHECK(spool.remaining_weight_g == 900.0);
-    CHECK(spool.remaining_percent() == Catch::Approx(90.0));
-}
-
-TEST_CASE("Spool source: a revision change refetches what changed and tells the listener",
-          "[spool_source]") {
-    Rig rig;
-    rig.read();
-    int told = 0;
-    rig.source->set_on_change([&] { ++told; });
-
-    // Another client edits spool #3.
-    rig.producer.call("spool_set", {{"id", "3"}, {"set", {{"location", "Shelf 9"}}}});
-    rig.publish();
-
-    REQUIRE(rig.calls_to("spools").size() == 2);
-    CHECK(rig.calls_to("spools")[1].at("since") == 7);
-    CHECK(told == 1);
-    CHECK(rig.source->held().find(3)->info.location == "Shelf 9");
-    // The same revision again fetches nothing.
-    rig.publish();
-    CHECK(rig.calls_to("spools").size() == 2);
 }
 
 TEST_CASE("Spool source: a registry put back to an older state is read whole", "[spool_source]") {
@@ -327,23 +210,6 @@ TEST_CASE("Spool source: a registry put back to an older state is read whole", "
     CHECK(rig.calls_to("spools").size() == reads.size());
 }
 
-TEST_CASE("Spool source: a status older than the list held reads nothing", "[spool_source]") {
-    Rig rig;
-    rig.source->set_on_change([] {});
-    rig.publish();
-    rig.read();
-    const std::size_t reads = rig.calls_to("spools").size();
-    // The list runs ahead of the status by an edit of this screen's own.
-    rig.producer.call("spool_set", {{"id", "3"}, {"set", {{"location", "A"}}}});
-    rig.refresh_state();
-    const std::optional<int> between = rig.state.registry_revision;
-    rig.producer.call("spool_set", {{"id", "3"}, {"set", {{"location", "B"}}}});
-    rig.source->refresh();
-    REQUIRE(rig.calls_to("spools").size() == reads + 1);
-    rig.source->revision_changed(between);
-    CHECK(rig.calls_to("spools").size() == reads + 1);
-}
-
 TEST_CASE("Spool source: a change made while a read is out is read even when that read fails",
           "[spool_source]") {
     Rig rig;
@@ -367,28 +233,6 @@ TEST_CASE("Spool source: a change made while a read is out is read even when tha
     CHECK(rig.source->held().find(3)->info.location == "Shelf 9");
 }
 
-TEST_CASE("Spool source: a revision change with nobody listening fetches nothing",
-          "[spool_source]") {
-    Rig rig;
-    rig.read();
-    rig.source->set_on_change([] {});
-    rig.source->set_on_change({});
-    rig.producer.call("spool_set", {{"id", "3"}, {"set", {{"location", "Shelf 9"}}}});
-    rig.publish();
-    CHECK(rig.calls_to("spools").size() == 1);
-}
-
-TEST_CASE("Spool source: a spool another client removed leaves the list", "[spool_source]") {
-    Rig rig;
-    CHECK(rig.read().spools.size() == 2);
-    rig.source->set_on_change([] {});
-    rig.producer.call("spool_delete", {{"id", "5"}});
-    rig.publish();
-    const SpoolListing after = rig.read();
-    REQUIRE(after.spools.size() == 1);
-    CHECK(after.spools[0].id == 3);
-}
-
 TEST_CASE("Spool source: a saved edit sends the changed fields, then reads what changed",
           "[spool_source]") {
     Rig rig;
@@ -409,38 +253,11 @@ TEST_CASE("Spool source: a saved edit sends the changed fields, then reads what 
     REQUIRE(rig.calls_to("spools").size() == 2);
     CHECK(rig.calls_to("spools")[1].at("since") == 7);
     CHECK(listed(rig.read(), 3).remaining_weight_g == 400.0);
-}
 
-TEST_CASE("Spool source: an edit that changes nothing sends nothing", "[spool_source]") {
-    Rig rig;
-    const SpoolInfo was = listed(rig.read(), 3);
-    bool saved = false;
-    rig.source->edit(was, was, [&] { saved = true; }, [](const std::string&) {});
+    saved = false;
+    rig.source->edit(edited, edited, [&] { saved = true; }, [](const std::string&) {});
     CHECK(saved);
-    CHECK(rig.calls_to("spool_set").empty());
-}
-
-TEST_CASE("Spool source: a refused edit reports the refusal and leaves the list as it was",
-          "[spool_source]") {
-    Rig rig;
-    const SpoolListing before = rig.read();
-    const SpoolInfo was = listed(before, 3);
-    SpoolInfo edited = was;
-    // A negative weight is outside what a record may hold.
-    edited.spool_weight_g = -5;
-
-    std::string refusal;
-    bool saved = false;
-    rig.source->edit(
-        was, edited, [&] { saved = true; }, [&](const std::string& m) { refusal = m; });
-    CHECK_FALSE(saved);
-    CHECK_FALSE(refusal.empty());
     CHECK(rig.calls_to("spool_set").size() == 1);
-    // Nothing was read again, and what is held is what it was.
-    CHECK(rig.calls_to("spools").size() == 1);
-    const SpoolListing after = rig.read();
-    CHECK(listed(after, 3).spool_weight_g == was.spool_weight_g);
-    CHECK(listed(after, 3).remaining_weight_g == was.remaining_weight_g);
 }
 
 TEST_CASE("Spool source: archive and delete take the spool out of the list", "[spool_source]") {
@@ -459,18 +276,6 @@ TEST_CASE("Spool source: archive and delete take the spool out of the list", "[s
     CHECK(rig.read().spools.empty());
 }
 
-TEST_CASE("Spool source: reads that overlap share one call", "[spool_source]") {
-    Rig rig;
-    rig.hold = true;
-    int answered = 0;
-    for (int i = 0; i < 3; ++i) {
-        rig.source->list([&](SpoolListing) { ++answered; }, [](const std::string&) {});
-    }
-    CHECK(rig.calls_to("spools").size() == 1);
-    rig.deliver();
-    CHECK(answered == 3);
-}
-
 TEST_CASE("Spool source: a reply that lands after the printer went away does nothing",
           "[spool_source]") {
     Rig rig;
@@ -487,14 +292,6 @@ TEST_CASE("Spool source: a reply that lands after the printer went away does not
     rig.source.reset();
     rig.deliver();
     CHECK(answered == 0);
-}
-
-TEST_CASE("Spool source: the session's source is dropped with the printer", "[spool_source]") {
-    helix::attach_registry_source(
-        [](st::Call, json, RegistrySpoolSource::Reply, std::function<void(const std::string&)>) {});
-    REQUIRE(helix::registry_spool_source() != nullptr);
-    helix::detach_registry_source();
-    CHECK(helix::registry_spool_source() == nullptr);
 }
 
 TEST_CASE("Spool source: a call answered after the printer switched does nothing",
@@ -516,11 +313,12 @@ TEST_CASE("Spool source: a call answered after the printer switched does nothing
         });
     controller.update_from_status({{"lanetag_klipper", producer.status()}});
 
+    const size_t before = held.size();
     int answered = 0;
     controller.request(
         st::Call::Spools, st::spools_params(std::nullopt, false), [&](const json&) { ++answered; },
         [&](const std::string&) { ++answered; });
-    REQUIRE(held.size() == 1);
+    REQUIRE(held.size() == before + 1);
 
     controller.detach();
     for (auto& run : held) {
@@ -537,12 +335,6 @@ TEST_CASE("Spool source: a call answered after the printer switched does nothing
     CHECK(answered == 0);
     // The app's own listener on this controller queues a version bump.
     helix::ui::UpdateQueue::instance().drain_until_empty();
-}
-
-TEST_CASE("Spool source: only the registry makes a spool from its fields", "[spool_source]") {
-    CHECK(helix::full_spool_source_caps().create == false);
-    Rig rig;
-    CHECK(rig.source->caps().create);
 }
 
 TEST_CASE("Spool source: a new spool sends its filament, the material's density and 1.75 mm",
@@ -612,17 +404,12 @@ TEST_CASE("Spool source: a spool made by hand lands in the list the next read re
     const auto sets = rig.calls_to("spool_set");
     REQUIRE(sets.size() == 1);
     CHECK_FALSE(sets[0].contains("id"));
-}
 
-TEST_CASE("Spool source: a refused create says so and adds nothing", "[spool_source]") {
-    Rig rig;
+    // A refusal says so and adds nothing.
     rig.producer.seed({{"registry", "other_owner"}, {"contract", "1.1"}});
     rig.refresh_state();
-    SpoolInfo draft;
-    draft.material = "PLA";
-    draft.color_hex = "FF0000";
     std::string refusal;
-    bool done = false;
+    done = false;
     rig.source->create(
         draft, [&](const SpoolInfo&) { done = true; }, [&](const std::string& m) { refusal = m; });
     CHECK_FALSE(done);

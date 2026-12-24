@@ -80,7 +80,8 @@ inline int quick_slot_picker_index(QuickSlotKind kind, const std::string& stored
 }
 
 /// The four slots as stored in settings: whether each key exists, and its value
-/// (the default when it does not).
+/// (the default when it does not, or empty where a set button already runs that
+/// default).
 struct StoredQuickSlots {
     std::array<bool, 4> user_set{};
     std::array<std::string, 4> value{};

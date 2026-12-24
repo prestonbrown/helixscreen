@@ -41,10 +41,6 @@ nlohmann::json bell(bool enabled, int col, int row) {
             {"colspan", kTpc},       {"rowspan", kTpc}};
 }
 
-bool bell_placed() {
-    return PanelWidgetManager::instance().get_widget_config("home").is_placed("notifications");
-}
-
 /// A two-page home layout with @p second_page_widgets on the second page.
 nlohmann::json home_layout(nlohmann::json second_page_widgets) {
     return {{"main_page_index", 0},
@@ -105,39 +101,26 @@ struct NotificationRowFixture : LVGLUITestFixture {
 TEST_CASE_METHOD(NotificationRowFixture,
                  "Advanced Notification History row shows only without a placed bell",
                  "[advanced][notifications]") {
-    SECTION("a bell on a secondary page hides the row") {
-        home.set(home_layout(nlohmann::json::array({bell(true, 0, 0)})));
-        REQUIRE(bell_placed());
-        CHECK(row_hidden_after_activate());
-    }
-
-    SECTION("a second bell copy alone hides the row") {
-        nlohmann::json copy = bell(true, 0, 0);
-        copy["id"] = "notifications:2";
-        home.set(home_layout(nlohmann::json::array({bell(false, -1, -1), copy})));
-        REQUIRE_FALSE(bell_placed());
-        CHECK(row_hidden_after_activate());
-    }
-
-    SECTION("a removed bell shows the row") {
-        home.set(home_layout(nlohmann::json::array({bell(false, 0, 0)})));
-        REQUIRE_FALSE(bell_placed());
-        CHECK_FALSE(row_hidden_after_activate());
-    }
-
-    SECTION("an enabled but unplaced bell shows the row") {
-        home.set(home_layout(nlohmann::json::array({bell(true, -1, -1)})));
-        CHECK_FALSE(row_hidden_after_activate());
-    }
-
-    SECTION("re-adding the bell hides the row on the next activation") {
-        home.set(home_layout(nlohmann::json::array({bell(false, 0, 0)})));
-        REQUIRE_FALSE(row_hidden_after_activate());
-        home.set(home_layout(nlohmann::json::array({bell(true, 0, 0)})));
-        CHECK(row_hidden_after_activate());
+    nlohmann::json copy = bell(true, 0, 0);
+    copy["id"] = "notifications:2";
+    struct Row {
+        const char* name;
+        nlohmann::json bells;
+        bool hidden;
+    };
+    // In order on one panel: each activation reads the layout as it now stands.
+    const Row rows[] = {
+        {"a removed bell", nlohmann::json::array({bell(false, 0, 0)}), false},
+        {"a bell on a secondary page", nlohmann::json::array({bell(true, 0, 0)}), true},
+        {"enabled but unplaced", nlohmann::json::array({bell(true, -1, -1)}), false},
+        {"a second bell copy alone", nlohmann::json::array({bell(false, -1, -1), copy}), true},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        home.set(home_layout(row.bells));
+        CHECK(row_hidden_after_activate() == row.hidden);
     }
 }
-
 TEST_CASE_METHOD(NotificationRowFixture,
                  "Host Terminal row shows where it runs once its HOST ACCESS switch is on",
                  "[advanced][host_terminal]") {
@@ -205,14 +188,6 @@ TEST_CASE_METHOD(NotificationRowFixture,
         REQUIRE(row != nullptr);
         CHECK(clicks_run(row, cb));
     }
-}
-
-TEST_CASE_METHOD(NotificationRowFixture,
-                 "The calibration screen's First-layer coach tile has its callback registered",
-                 "[advanced][first_layer_coach]") {
-    // The tile lives on the calibration hub, whose XML names this callback;
-    // the Advanced panel registers it.
-    CHECK(lv_xml_get_event_cb(nullptr, "on_first_layer_coach_clicked") != nullptr);
 }
 
 TEST_CASE_METHOD(NotificationRowFixture,

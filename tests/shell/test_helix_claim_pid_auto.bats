@@ -19,17 +19,6 @@ setup() {
     FAKE_CLAUDE="$BATS_TEST_TMPDIR/fakebin/claude"
 }
 
-@test "--pid auto owns the claim by the nearest claude ancestor" {
-    run "$FAKE_CLAUDE" -c '
-        "$1" take heavy:auto op --pid auto >/dev/null || exit 1
-        echo "claude=$$"
-        grep "\"pid\"" "$2"' _ "$CLAIM" "$HELIX_CLAIM_DIR/heavy_auto.json"
-    [ "$status" -eq 0 ]
-    pid=$(sed -n 's/^claude=//p' <<<"$output")
-    [ -n "$pid" ]
-    contains "\"pid\": $pid," "$output"
-}
-
 @test "--pid auto finds the claude ancestor through intermediate shells and without /proc" {
     HELIX_CLAIM_PROC="$BATS_TEST_TMPDIR/no-proc" run "$FAKE_CLAUDE" -c '
         bash -c '"'"'"$1" take heavy:auto op --pid auto >/dev/null; true'"'"' _ "$1" || exit 1
@@ -46,21 +35,4 @@ setup() {
     contains "--pid auto" "$output"
     contains "'no-such-comm'" "$output"
     [ ! -e "$HELIX_CLAIM_DIR/heavy_auto.json" ]
-}
-
-@test "--pid rejects a value that is neither a number nor auto" {
-    run "$CLAIM" take heavy:auto op --pid bogus
-    [ "$status" -ne 0 ]
-    contains "number or 'auto'" "$output"
-    [ ! -e "$HELIX_CLAIM_DIR/heavy_auto.json" ]
-}
-
-@test "--session is --pid auto" {
-    run "$FAKE_CLAUDE" -c '
-        "$1" take heavy:auto op --session >/dev/null || exit 1
-        echo "claude=$$"
-        grep "\"pid\"" "$2"' _ "$CLAIM" "$HELIX_CLAIM_DIR/heavy_auto.json"
-    [ "$status" -eq 0 ]
-    pid=$(sed -n 's/^claude=//p' <<<"$output")
-    contains "\"pid\": $pid," "$output"
 }

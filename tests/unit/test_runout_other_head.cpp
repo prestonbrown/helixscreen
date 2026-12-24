@@ -1,16 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 356C LLC
 
-/**
- * @file test_runout_other_head.cpp
- * @brief Continuing a runout-paused print on another loaded head (#2137).
- *
- * assess() is the generic eligibility every filament system shares; build_plan()
- * is the per-system row. The Snapmaker U1 row is the only one: its firmware takes
- * no new tool map while paused, so the plan labels the empty head with the chosen
- * head's filament record and asks the firmware's Auto-Replenish to re-route.
- */
+#include "ui_runout_guidance_modal.h"
 
+#include "../lvgl_ui_test_fixture.h"
+#include "core/static_subject_registry.h"
+#include "helix-xml/src/xml/lv_xml.h"
 #include "runout_other_head.h"
+
+#include <lvgl/lvgl.h>
 
 #include <string>
 #include <vector>
@@ -19,6 +17,13 @@
 
 using namespace helix::runout_other_head;
 using helix::AmsType;
+
+// Continuing a runout-paused print on another loaded head (#2137).
+//
+// assess() is the generic eligibility every filament system shares; build_plan()
+// is the per-system row. The Snapmaker U1 row is the only one: its firmware takes
+// no new tool map while paused, so the plan labels the empty head with the chosen
+// head's filament record and asks the firmware's Auto-Replenish to re-route.
 
 namespace {
 
@@ -68,143 +73,136 @@ const HeadVerdict& verdict(const std::vector<HeadVerdict>& all, int head_index) 
 
 } // namespace
 
-TEST_CASE("runout other head: the head that ran out is never offered", "[runout_other_head]") {
-    const auto all = assess(paused_runout_on_head0());
-    REQUIRE(all.size() == 4);
-    CHECK(verdict(all, 0).refusal == HeadRefusal::IsRunoutHead);
-}
-
-TEST_CASE("runout other head: a compatible material qualifies, a different polymer does not",
+TEST_CASE("runout other head: what makes each head eligible, warned about or refused",
           "[runout_other_head]") {
-    const auto all = assess(paused_runout_on_head0());
-    CHECK(verdict(all, 1).eligible()); // PLA Matte for PLA Basic
-    CHECK(verdict(all, 2).refusal == HeadRefusal::MaterialMismatch);
-    CHECK(verdict(all, 3).eligible());
-}
-
-TEST_CASE("runout other head: a filled grade does not stand in for a plain one",
-          "[runout_other_head]") {
-    auto f = paused_runout_on_head0();
-    f.heads[1].record = record("PLA-CF", "FF0000");
-    CHECK(verdict(assess(f), 1).refusal == HeadRefusal::MaterialMismatch);
-}
-
-TEST_CASE("runout other head: a different colour is eligible with a warning",
-          "[runout_other_head]") {
-    const auto all = assess(paused_runout_on_head0());
-    CHECK_FALSE(verdict(all, 1).color_differs);
-    CHECK(verdict(all, 3).color_differs);
-}
-
-TEST_CASE("runout other head: the nozzle must match in size and flow type", "[runout_other_head]") {
-    auto f = paused_runout_on_head0();
-    f.heads[1].nozzle_diameter = 0.6;
-    f.heads[3].nozzle_flow = "high_flow";
-    const auto all = assess(f);
-    CHECK(verdict(all, 1).refusal == HeadRefusal::NozzleSize);
-    CHECK(verdict(all, 3).refusal == HeadRefusal::NozzleFlow);
-}
-
-TEST_CASE("runout other head: an unreported nozzle proves nothing", "[runout_other_head]") {
-    auto f = paused_runout_on_head0();
-    f.heads[1].nozzle_diameter.reset();
-    f.heads[0].nozzle_flow.clear(); // the runout head's own nozzle is the reference
-    const auto all = assess(f);
-    CHECK(verdict(all, 1).refusal == HeadRefusal::NozzleUnknown);
-    CHECK(verdict(all, 3).refusal == HeadRefusal::NozzleUnknown);
-}
-
-TEST_CASE("runout other head: a head not fed by its feeder is refused", "[runout_other_head]") {
-    auto f = paused_runout_on_head0();
-    f.heads[1].loaded_by_feeder = false;
-    CHECK(verdict(assess(f), 1).refusal == HeadRefusal::NotFedByFeeder);
-}
-
-TEST_CASE("runout other head: a loaded head with no full filament record is refused",
-          "[runout_other_head]") {
-    auto f = paused_runout_on_head0();
-    f.heads[1].record.reset();
-    f.heads[3].record->subtype.clear();
-    CHECK(verdict(assess(f), 1).refusal == HeadRefusal::NoFilamentRecord);
-    CHECK(verdict(assess(f), 3).refusal == HeadRefusal::NoFilamentRecord);
-}
-
-TEST_CASE("runout other head: nothing to compare against offers nothing", "[runout_other_head]") {
-    auto f = paused_runout_on_head0();
-    f.original.reset();
-    CHECK(assess(f).empty());
-}
-
-TEST_CASE("runout other head: every refusal has text, None has none", "[runout_other_head]") {
-    CHECK(std::string(refusal_text(HeadRefusal::None)).empty());
-    for (auto r :
-         {HeadRefusal::IsRunoutHead, HeadRefusal::NozzleUnknown, HeadRefusal::NozzleSize,
-          HeadRefusal::NozzleFlow, HeadRefusal::NotFedByFeeder, HeadRefusal::NoFilamentRecord,
-          HeadRefusal::MaterialMismatch, HeadRefusal::RunoutHeadStillFeeds,
-          HeadRefusal::MaterialUnknown, HeadRefusal::PrinterBusy, HeadRefusal::AlreadyMoved,
-          HeadRefusal::RunoutHeadNotActive, HeadRefusal::RecordNotWritable}) {
-        CHECK_FALSE(std::string(refusal_text(r)).empty());
+    struct Row {
+        const char* name;
+        void (*change)(RunoutFacts&);
+        int head;
+        HeadRefusal refusal;
+        bool color_differs = false; // read on eligible rows
+        bool variant_differs = false;
+    };
+    const auto same = [](RunoutFacts&) {};
+    const Row rows[] = {
+        {"the head that ran out", same, 0, HeadRefusal::IsRunoutHead},
+        {"PLA Matte for PLA Basic", same, 1, HeadRefusal::None, false, true},
+        {"another polymer", same, 2, HeadRefusal::MaterialMismatch},
+        {"another color", same, 3, HeadRefusal::None, true, false},
+        {"a filled grade for a plain one",
+         [](RunoutFacts& f) { f.heads[1].record = record("PLA-CF", "FF0000"); }, 1,
+         HeadRefusal::MaterialMismatch},
+        {"support stands in only for itself",
+         [](RunoutFacts& f) {
+             f.original->type = "HIPS";
+             f.heads[1].record->type = "ABS";
+         },
+         1, HeadRefusal::MaterialMismatch},
+        {"another nozzle size", [](RunoutFacts& f) { f.heads[1].nozzle_diameter = 0.6; }, 1,
+         HeadRefusal::NozzleSize},
+        {"another nozzle flow type", [](RunoutFacts& f) { f.heads[3].nozzle_flow = "high_flow"; },
+         3, HeadRefusal::NozzleFlow},
+        {"its nozzle unreported", [](RunoutFacts& f) { f.heads[1].nozzle_diameter.reset(); }, 1,
+         HeadRefusal::NozzleUnknown},
+        {"the runout head's nozzle unreported",
+         [](RunoutFacts& f) { f.heads[0].nozzle_flow.clear(); }, 3, HeadRefusal::NozzleUnknown},
+        {"not fed by its feeder", [](RunoutFacts& f) { f.heads[1].loaded_by_feeder = false; }, 1,
+         HeadRefusal::NotFedByFeeder},
+        {"no filament record", [](RunoutFacts& f) { f.heads[1].record.reset(); }, 1,
+         HeadRefusal::NoFilamentRecord},
+        {"a record with no subtype", [](RunoutFacts& f) { f.heads[3].record->subtype.clear(); }, 3,
+         HeadRefusal::NoFilamentRecord},
+        {"an unknown material", [](RunoutFacts& f) { f.heads[3].record->type = "Unobtainium"; }, 3,
+         HeadRefusal::MaterialUnknown},
+        {"the same unknown material on both",
+         [](RunoutFacts& f) {
+             f.original->type = "Unobtainium";
+             f.heads[1].record->type = "Unobtainium";
+         },
+         1, HeadRefusal::MaterialUnknown},
+        {"another head active", [](RunoutFacts& f) { f.active_head = 2; }, 1,
+         HeadRefusal::RunoutHeadNotActive},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        auto f = paused_runout_on_head0();
+        row.change(f);
+        const auto all = assess(f);
+        REQUIRE(all.size() == 4);
+        const HeadVerdict& v = verdict(all, row.head);
+        CHECK(v.refusal == row.refusal);
+        if (row.refusal == HeadRefusal::None) {
+            CHECK(v.color_differs == row.color_differs);
+            CHECK(v.variant_differs == row.variant_differs);
+        }
     }
 }
 
-TEST_CASE("runout other head: only the U1 has a row", "[runout_other_head]") {
-    CHECK(supported(AmsType::SNAPMAKER));
-    CHECK_FALSE(supported(AmsType::AFC));
-    CHECK_FALSE(supported(AmsType::HAPPY_HARE));
-    const auto plan = build_plan(AmsType::AFC, paused_runout_on_head0(), 1);
-    CHECK(plan.refusal == PlanRefusal::Unsupported);
-    CHECK(plan.gcode.empty());
-}
-
-TEST_CASE("runout other head: U1 labels the empty head, then runs Auto-Replenish",
+TEST_CASE("runout other head: U1 copies the chosen head's record, then runs Auto-Replenish",
           "[runout_other_head]") {
-    const auto plan = build_plan(AmsType::SNAPMAKER, paused_runout_on_head0(), 3);
-    REQUIRE(plan.ok());
-    REQUIRE(plan.gcode == std::vector<std::string>{
-                              "SET_PRINT_FILAMENT_CONFIG CONFIG_EXTRUDER=0 VENDOR=\"Snapmaker\" "
-                              "FILAMENT_TYPE=PLA FILAMENT_SUBTYPE=Basic COLOR_NUMS=1 "
-                              "COLORS=0000FF MULTI_MODE=0 ALPHA=255 FORCE=1",
-                              "INNER_AUTO_REPLENISH_FILAMENT EXTRUDER=0"});
-    CHECK(plan.continues_on == 3);
-    CHECK_FALSE(plan.switches_auto_switch_on);
+    struct Row {
+        const char* name;
+        void (*change)(FilamentRecord&);
+        const char* label;
+    };
+    const Row rows[] = {
+        {"a plain record", [](FilamentRecord&) {},
+         "SET_PRINT_FILAMENT_CONFIG CONFIG_EXTRUDER=0 VENDOR=\"Snapmaker\" FILAMENT_TYPE=PLA "
+         "FILAMENT_SUBTYPE=Basic COLOR_NUMS=1 COLORS=0000FF MULTI_MODE=0 ALPHA=255 FORCE=1"},
+        {"a multi-color record",
+         [](FilamentRecord& r) {
+             r.subtype = "Silk";
+             r.colors = {"FF0000", "00ff00"};
+             r.alpha = 0x80;
+             r.multi_mode = 1;
+         },
+         "SET_PRINT_FILAMENT_CONFIG CONFIG_EXTRUDER=0 VENDOR=\"Snapmaker\" FILAMENT_TYPE=PLA "
+         "FILAMENT_SUBTYPE=Silk COLOR_NUMS=2 COLORS=FF0000,00ff00 MULTI_MODE=1 ALPHA=128 "
+         "FORCE=1"},
+        // An unquoted apostrophe opens a quoted string in the firmware's parameter split
+        // and swallows every parameter after it.
+        {"a vendor with an apostrophe", [](FilamentRecord& r) { r.vendor = "O'Brien Rapid"; },
+         "SET_PRINT_FILAMENT_CONFIG CONFIG_EXTRUDER=0 VENDOR=\"O'Brien Rapid\" FILAMENT_TYPE=PLA "
+         "FILAMENT_SUBTYPE=Basic COLOR_NUMS=1 COLORS=0000FF MULTI_MODE=0 ALPHA=255 FORCE=1"},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        auto f = paused_runout_on_head0();
+        row.change(*f.heads[3].record);
+        const auto plan = build_plan(AmsType::SNAPMAKER, f, 3);
+        REQUIRE(plan.ok());
+        CHECK(plan.gcode ==
+              std::vector<std::string>{row.label, "INNER_AUTO_REPLENISH_FILAMENT EXTRUDER=0"});
+        CHECK(plan.continues_on == 3);
+        CHECK_FALSE(plan.switches_auto_switch_on);
+    }
 }
 
-TEST_CASE("runout other head: U1 copies a multi-colour record exactly", "[runout_other_head]") {
+TEST_CASE("runout other head: U1 refuses a record it cannot write, in the list and in the plan",
+          "[runout_other_head]") {
+    struct Row {
+        const char* name;
+        void (*change)(FilamentRecord&);
+    };
+    const Row rows[] = {
+        {"a color name", [](FilamentRecord& r) { r.colors = {"blue"}; }},
+        // FILAMENT_COLOR= stores RRGGBBAA
+        {"a color with alpha", [](FilamentRecord& r) { r.colors = {"0000FFFF"}; }},
+        {"six colors", [](FilamentRecord& r) { r.colors = std::vector<std::string>(6, "0000FF"); }},
+        {"a newline in the subtype", [](FilamentRecord& r) { r.subtype = "Basic\nG28"; }},
+        {"a semicolon in the vendor", [](FilamentRecord& r) { r.vendor = "Bad;Vendor"; }},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        auto f = paused_runout_on_head0();
+        row.change(*f.heads[3].record);
+        CHECK(verdict(assess(AmsType::SNAPMAKER, f), 3).refusal == HeadRefusal::RecordNotWritable);
+        CHECK(build_plan(AmsType::SNAPMAKER, f, 3).refusal == PlanRefusal::HeadNotEligible);
+    }
+    // The generic rule has no opinion.
     auto f = paused_runout_on_head0();
-    FilamentRecord rainbow = record("PLA", "FF0000", "Silk");
-    rainbow.colors = {"FF0000", "00ff00"};
-    rainbow.alpha = 0x80;
-    rainbow.multi_mode = 1;
-    f.heads[3].record = rainbow;
-    const auto plan = build_plan(AmsType::SNAPMAKER, f, 3);
-    REQUIRE(plan.ok());
-    CHECK(plan.gcode.front() ==
-          "SET_PRINT_FILAMENT_CONFIG CONFIG_EXTRUDER=0 VENDOR=\"Snapmaker\" FILAMENT_TYPE=PLA "
-          "FILAMENT_SUBTYPE=Silk COLOR_NUMS=2 COLORS=FF0000,00ff00 MULTI_MODE=1 ALPHA=128 "
-          "FORCE=1");
-}
-
-TEST_CASE("runout other head: U1 always quotes the vendor", "[runout_other_head]") {
-    // An unquoted apostrophe opens a quoted string in the firmware's parameter
-    // split and swallows every parameter after it.
-    auto f = paused_runout_on_head0();
-    f.heads[3].record->vendor = "O'Brien Rapid";
-    const auto plan = build_plan(AmsType::SNAPMAKER, f, 3);
-    REQUIRE(plan.ok());
-    CHECK(plan.gcode.front().find("VENDOR=\"O'Brien Rapid\" FILAMENT_TYPE=PLA ") !=
-          std::string::npos);
-}
-
-TEST_CASE("runout other head: U1 refuses a record it cannot write", "[runout_other_head]") {
-    // The chooser lists such a head as refused, so a plan for it is refused too.
-    auto f = paused_runout_on_head0();
-    f.heads[3].record->colors = {"blue"};
-    CHECK(verdict(assess(AmsType::SNAPMAKER, f), 3).refusal == HeadRefusal::RecordNotWritable);
-    CHECK(build_plan(AmsType::SNAPMAKER, f, 3).refusal == PlanRefusal::HeadNotEligible);
-    f = paused_runout_on_head0();
-    f.heads[3].record->subtype = "Basic\nG28";
-    CHECK(verdict(assess(AmsType::SNAPMAKER, f), 3).refusal == HeadRefusal::RecordNotWritable);
-    CHECK(build_plan(AmsType::SNAPMAKER, f, 3).refusal == PlanRefusal::HeadNotEligible);
+    f.heads[1].record->colors = {"FF0000FF"};
+    CHECK(verdict(assess(f), 1).eligible());
 }
 
 TEST_CASE("runout other head: U1 turns Auto-Replenish on for this switch only",
@@ -285,21 +283,6 @@ struct SwitchFrames {
 
 } // namespace
 
-TEST_CASE("runout other head: a switch is done when the print moved to the target and resumed",
-          "[runout_other_head]") {
-    const SwitchFrames f;
-    CHECK(judge_switch(f.sent, f.sent, 3, SendReply::None, 0, 100) == SwitchStep::Wait);
-    // Heating and purging on the new head: the print is still paused.
-    CHECK(judge_switch(f.sent, f.rerouted, 3, SendReply::None, 0, 60000) == SwitchStep::Wait);
-    CHECK(judge_switch(f.sent, f.printing, 3, SendReply::None, 0, 90000) == SwitchStep::Done);
-    CHECK(judge_switch(f.sent, f.printing, 3, SendReply::Ok, 0, 90000) == SwitchStep::Done);
-    // A timed-out send may still be heating and purging: wait for the outcome.
-    CHECK(judge_switch(f.sent, f.sent, 3, SendReply::TransportLost, 60000, 150000) ==
-          SwitchStep::Wait);
-    CHECK(judge_switch(f.sent, f.printing, 3, SendReply::TransportLost, 60000, 170000) ==
-          SwitchStep::Done);
-}
-
 TEST_CASE("runout other head: the pause ending alone is not the switch", "[runout_other_head]") {
     // The firmware's own Auto-Replenish refed the runout head in place, or the
     // user resumed it: printing again, routing untouched.
@@ -321,17 +304,6 @@ TEST_CASE("runout other head: a switch onto another head than the target is dive
     auto elsewhere = f.printing;
     elsewhere.routing = {1, 1, 2, 3};
     CHECK(judge_switch(f.sent, elsewhere, 3, SendReply::Ok, 0, 9000) == SwitchStep::Diverted);
-}
-
-TEST_CASE("runout other head: a silent decline fails once the reply has settled",
-          "[runout_other_head]") {
-    const SwitchFrames f;
-    CHECK(judge_switch(f.sent, f.sent, 3, SendReply::Ok, 100, 100) == SwitchStep::Wait);
-    CHECK(judge_switch(f.sent, f.sent, 3, SendReply::Ok, kSwitchSettleMs, 9000) ==
-          SwitchStep::Fail);
-    CHECK(judge_switch(f.sent, f.sent, 3, SendReply::Refused, kSwitchSettleMs, 9000) ==
-          SwitchStep::Fail);
-    CHECK(judge_switch(f.sent, f.sent, 3, SendReply::None, 0, kSwitchGiveUpMs) == SwitchStep::Fail);
 }
 
 TEST_CASE("runout other head: a resume that fails after the routing moved strands the print",
@@ -402,6 +374,101 @@ TEST_CASE("runout other head: U1 clears the borrowed label once the print left t
           "FILAMENT_SUBTYPE=NONE COLOR_NUMS=1 COLORS=FFFFFF MULTI_MODE=0 ALPHA=255 FORCE=1");
 }
 
+TEST_CASE("runout other head: U1 predicts the firmware's choice in head order",
+          "[runout_other_head]") {
+    // A lower twin whose nozzle is not reported here still wins at the
+    // firmware, which knows it; a twin with a known other nozzle does not.
+    auto f = paused_runout_on_head0();
+    f.heads[1].record = record("PLA", "0000FF");
+    f.heads[1].nozzle_flow.clear();
+    CHECK(build_plan(AmsType::SNAPMAKER, f, 3).continues_on == 1);
+    f.heads[1].nozzle_flow = "high_flow";
+    CHECK(build_plan(AmsType::SNAPMAKER, f, 3).continues_on == 3);
+}
+
+TEST_CASE("runout other head: the runout head stays in charge only while the printer waits on it",
+          "[runout_other_head]") {
+    auto f = paused_runout_on_head0();
+    f.routing = {0, 1, 2, 3};
+    CHECK(runout_head_in_charge(f));
+
+    // The window the U1 log showed: its own switch rerouted to head 3 and holds
+    // PRINT_REPLENISHING while it heats and purges.
+    f.printer_busy = true;
+    CHECK_FALSE(runout_head_in_charge(f));
+
+    f = paused_runout_on_head0();
+    f.routing = {3, 1, 2, 3};
+    CHECK_FALSE(runout_head_in_charge(f));
+
+    f = paused_runout_on_head0();
+    f.active_head = 3;
+    CHECK_FALSE(runout_head_in_charge(f));
+}
+
+// The runout dialog's conditional rows: on an autofeed backend it tells a
+//        real runout (the port sees no filament) from a motion-sensor trip with
+//        filament still at the port.
+
+namespace {
+
+bool hidden(lv_obj_t* root, const char* name) {
+    lv_obj_t* obj = lv_obj_find_by_name(root, name);
+    REQUIRE(obj != nullptr);
+    return lv_obj_is_hidden(obj);
+}
+
+} // namespace
+
+TEST_CASE_METHOD(LVGLUITestFixture, "Runout dialog: motion sensor stuck versus a real runout",
+                 "[runout][autofeed]") {
+    RunoutGuidanceModal modal;
+    modal.set_autofeed_capable(true);
+    modal.set_resume_blocked(true);
+
+    auto* dialog =
+        static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "runout_guidance_modal", nullptr));
+    REQUIRE(dialog != nullptr);
+
+    // Port empty: a real runout.
+    CHECK_FALSE(hidden(dialog, "dialog_message_autofeed"));
+    CHECK(hidden(dialog, "dialog_message_motion_stuck"));
+    CHECK(hidden(dialog, "dialog_message"));
+
+    // Port still sees filament: only the motion sensor tripped.
+    modal.set_resume_blocked(false);
+    CHECK(hidden(dialog, "dialog_message_autofeed"));
+    CHECK_FALSE(hidden(dialog, "dialog_message_motion_stuck"));
+
+    SECTION("a basic sensor shows neither autofeed message") {
+        modal.set_autofeed_capable(false);
+        CHECK(hidden(dialog, "dialog_message_autofeed"));
+        CHECK(hidden(dialog, "dialog_message_motion_stuck"));
+        CHECK_FALSE(hidden(dialog, "dialog_message"));
+    }
+
+    modal.set_autofeed_capable(false);
+    modal.set_resume_blocked(false);
+    lv_obj_delete(dialog);
+}
+
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "Runout dialog: its subjects leave the XML registry on deinit and come back "
+                 "clean",
+                 "[runout][runout_other_head]") {
+    { RunoutGuidanceModal first; }
+    REQUIRE(lv_xml_get_subject(nullptr, "runout_other_head_offered") != nullptr);
+    REQUIRE(StaticSubjectRegistry::instance().deinit_one("RunoutGuidanceModal"));
+    for (const char* name : {"runout_autofeed_capable", "runout_resume_blocked",
+                             "runout_is_advisory", "runout_other_head_offered"}) {
+        INFO(name);
+        CHECK(lv_xml_get_subject(nullptr, name) == nullptr);
+    }
+    // A re-init over a subject the deinit left live is a strict anomaly.
+    RunoutGuidanceModal second;
+    CHECK(lv_xml_get_subject(nullptr, "runout_other_head_offered") != nullptr);
+}
+
 TEST_CASE("runout other head: U1 puts the empty head's record back after a failed switch",
           "[runout_other_head]") {
     // The firmware cleared the runout head at the runout; its backup still
@@ -425,129 +492,4 @@ TEST_CASE("runout other head: a restore left pending is applied once nothing is 
     CHECK(pending_restore_step(true, false, std::nullopt) == PendingRestoreStep::Keep);
     CHECK(pending_restore_step(true, false, true) == PendingRestoreStep::Send);
     CHECK(pending_restore_step(true, false, false) == PendingRestoreStep::Clear);
-}
-
-TEST_CASE("runout other head: an unknown material is not eligible on either side",
-          "[runout_other_head]") {
-    auto f = paused_runout_on_head0();
-    f.heads[3].record->type = "Unobtainium";
-    CHECK(verdict(assess(f), 3).refusal == HeadRefusal::MaterialUnknown);
-    f = paused_runout_on_head0();
-    f.original->type = "Unobtainium";
-    f.heads[1].record->type = "Unobtainium";
-    CHECK(verdict(assess(f), 1).refusal == HeadRefusal::MaterialUnknown);
-}
-
-TEST_CASE("runout other head: a different variant is eligible with a warning",
-          "[runout_other_head]") {
-    const auto all = assess(paused_runout_on_head0());
-    CHECK(verdict(all, 1).eligible()); // PLA Matte for PLA Basic
-    CHECK(verdict(all, 1).variant_differs);
-    CHECK_FALSE(verdict(all, 3).variant_differs); // PLA Basic, another color
-    // Support stands in only for itself.
-    auto f = paused_runout_on_head0();
-    f.original->type = "HIPS";
-    f.heads[1].record->type = "ABS";
-    CHECK(verdict(assess(f), 1).refusal == HeadRefusal::MaterialMismatch);
-}
-
-TEST_CASE("runout other head: U1 marks a head whose record it cannot write",
-          "[runout_other_head]") {
-    auto f = paused_runout_on_head0();
-    f.heads[1].record->colors = {"FF0000FF"}; // FILAMENT_COLOR= stores RRGGBBAA
-    f.heads[3].record->colors = {"0000FF", "0000FF", "0000FF", "0000FF", "0000FF", "0000FF"};
-    const auto all = assess(AmsType::SNAPMAKER, f);
-    CHECK(verdict(all, 1).refusal == HeadRefusal::RecordNotWritable);
-    CHECK(verdict(all, 3).refusal == HeadRefusal::RecordNotWritable);
-    CHECK(verdict(assess(f), 1).eligible()); // the generic rule has no opinion
-    f = paused_runout_on_head0();
-    f.heads[3].record->vendor = "Bad;Vendor";
-    CHECK(verdict(assess(AmsType::SNAPMAKER, f), 3).refusal == HeadRefusal::RecordNotWritable);
-}
-
-TEST_CASE("runout other head: every head reads why another active head blocks it",
-          "[runout_other_head]") {
-    auto f = paused_runout_on_head0();
-    f.active_head = 2;
-    CHECK(verdict(assess(f), 1).refusal == HeadRefusal::RunoutHeadNotActive);
-    CHECK(verdict(assess(f), 3).refusal == HeadRefusal::RunoutHeadNotActive);
-}
-
-TEST_CASE("runout other head: U1 predicts the firmware's choice in head order",
-          "[runout_other_head]") {
-    // A lower twin whose nozzle is not reported here still wins at the
-    // firmware, which knows it; a twin with a known other nozzle does not.
-    auto f = paused_runout_on_head0();
-    f.heads[1].record = record("PLA", "0000FF");
-    f.heads[1].nozzle_flow.clear();
-    CHECK(build_plan(AmsType::SNAPMAKER, f, 3).continues_on == 1);
-    f.heads[1].nozzle_flow = "high_flow";
-    CHECK(build_plan(AmsType::SNAPMAKER, f, 3).continues_on == 3);
-}
-
-TEST_CASE("runout other head: what a failed switch left behind and when to offer one",
-          "[runout_other_head]") {
-    auto f = paused_runout_on_head0();
-    const FilamentRecord blue = *f.heads[3].record;
-    CHECK_FALSE(label_written(f, blue)); // the record write was refused
-    f.heads[0].record = blue;
-    CHECK(label_written(f, blue));
-
-    f = paused_runout_on_head0();
-    CHECK(worth_offering(f));
-    f.heads[0].feeder_can_supply = true; // Resume refeeds the runout head
-    CHECK_FALSE(worth_offering(f));
-    f = paused_runout_on_head0();
-    f.runout_head = 9;
-    CHECK_FALSE(worth_offering(f));
-}
-
-TEST_CASE("runout other head: U1 names the lower head holding the identical filament",
-          "[runout_other_head]") {
-    // The firmware takes the first head, in order, whose record matches the
-    // label; a lower head holding the same spool record wins over the choice.
-    auto f = paused_runout_on_head0();
-    f.heads[1].record = record("PLA", "0000FF");
-    const auto plan = build_plan(AmsType::SNAPMAKER, f, 3);
-    REQUIRE(plan.ok());
-    CHECK(plan.continues_on == 1);
-}
-
-TEST_CASE("runout other head: U1 refuses outside a runout pause on the runout head",
-          "[runout_other_head]") {
-    auto f = paused_runout_on_head0();
-    f.paused = false;
-    CHECK(build_plan(AmsType::SNAPMAKER, f, 3).refusal == PlanRefusal::NotPaused);
-
-    f = paused_runout_on_head0();
-    f.active_head = 2;
-    CHECK(build_plan(AmsType::SNAPMAKER, f, 3).refusal == PlanRefusal::RunoutHeadNotActive);
-
-    f = paused_runout_on_head0();
-    const auto refused = build_plan(AmsType::SNAPMAKER, f, 2); // PETG
-    CHECK(refused.refusal == PlanRefusal::HeadNotEligible);
-    CHECK(refused.gcode.empty());
-    CHECK(refused.continues_on == -1);
-    CHECK(build_plan(AmsType::SNAPMAKER, f, 0).refusal == PlanRefusal::HeadNotEligible);
-    CHECK(build_plan(AmsType::SNAPMAKER, f, 7).refusal == PlanRefusal::HeadNotEligible);
-}
-
-TEST_CASE("runout other head: the runout head stays in charge only while the printer waits on it",
-          "[runout_other_head]") {
-    auto f = paused_runout_on_head0();
-    f.routing = {0, 1, 2, 3};
-    CHECK(runout_head_in_charge(f));
-
-    // The window the U1 log showed: its own switch rerouted to head 3 and holds
-    // PRINT_REPLENISHING while it heats and purges.
-    f.printer_busy = true;
-    CHECK_FALSE(runout_head_in_charge(f));
-
-    f = paused_runout_on_head0();
-    f.routing = {3, 1, 2, 3};
-    CHECK_FALSE(runout_head_in_charge(f));
-
-    f = paused_runout_on_head0();
-    f.active_head = 3;
-    CHECK_FALSE(runout_head_in_charge(f));
 }

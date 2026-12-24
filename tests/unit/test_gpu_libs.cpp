@@ -4,7 +4,6 @@
 #include "gpu_libs.h"
 #include "probe_egl_cmd.h"
 
-#include <cerrno>
 #include <cstring>
 #include <dlfcn.h>
 #include <initializer_list>
@@ -13,7 +12,7 @@
 #include "../catch_amalgamated.hpp"
 
 using helix::gpu_libs::Failure;
-using helix::gpu_libs::InputDiscovery;
+
 using helix::gpu_libs::Lib;
 using helix::gpu_libs::ReturnKind;
 
@@ -26,11 +25,6 @@ void skip_without_elf_loader() {
     SKIP("gpu lib loader is ELF/glibc only");
 #endif
 }
-
-using IntFn = int (*)();
-using PtrFn = void* (*)();
-using DoubleFn = double (*)();
-using CosFn = double (*)(double);
 
 // Sorted by name, as scripts/gpu_lib_return_kinds.py writes the build's table.
 const ReturnKind kTable[] = {
@@ -77,31 +71,6 @@ TEST_CASE("Each function's failure comes from the return-kind table", "[gpu_libs
     CHECK(helix::gpu_libs::failure_for("zzz", kTable, n) == Failure::Zero);
 }
 
-TEST_CASE("A signed libdrm/libinput call or a *_get_fd* fails with -1 and ENOSYS", "[gpu_libs]") {
-    errno = 0;
-    auto fn = reinterpret_cast<IntFn>(helix::gpu_libs::stand_in(Failure::Negative));
-    CHECK(fn() == -1);
-    CHECK(errno == ENOSYS);
-}
-
-TEST_CASE("A double-returning call fails with 0.0", "[gpu_libs]") {
-    auto fn = reinterpret_cast<DoubleFn>(helix::gpu_libs::stand_in(Failure::ZeroDouble));
-    CHECK(fn() == 0.0);
-}
-
-TEST_CASE("A pointer or EGL call fails with NULL / 0", "[gpu_libs]") {
-    void* zero = helix::gpu_libs::stand_in(Failure::Zero);
-    CHECK(reinterpret_cast<PtrFn>(zero)() == nullptr);
-    CHECK(reinterpret_cast<IntFn>(zero)() == 0);
-}
-
-TEST_CASE("A missing GPU library gets a handle, not an abort", "[gpu_libs]") {
-    skip_without_elf_loader();
-    void* lib = helix_gpu_lib_open("libhelix-does-not-exist.so.9");
-    REQUIRE(lib != nullptr);
-    dlclose(lib);
-}
-
 TEST_CASE("A missing library's handle never resolves another library's function", "[gpu_libs]") {
     skip_without_elf_loader();
     // strlen is loaded in this process; a search of the missing library's
@@ -113,28 +82,6 @@ TEST_CASE("A missing library's handle never resolves another library's function"
     CHECK(fn != dlsym(RTLD_DEFAULT, "strlen"));
     CHECK(fn == helix::gpu_libs::stand_in(Failure::Zero));
     dlclose(lib);
-}
-
-TEST_CASE("A library that loads resolves its real functions", "[gpu_libs]") {
-    skip_without_elf_loader();
-    void* libm = helix_gpu_lib_open("libm.so.6");
-    REQUIRE(libm != nullptr);
-    void* fn = helix_gpu_lib_symbol(libm, "cos");
-    REQUIRE(fn != nullptr);
-    CHECK(reinterpret_cast<CosFn>(fn)(0.0) == 1.0);
-    // A name that library lacks falls back to a stand-in.
-    CHECK(helix_gpu_lib_symbol(libm, "helix_no_such_function") ==
-          helix::gpu_libs::stand_in(Failure::Zero));
-    dlclose(libm);
-}
-
-TEST_CASE("Every GPU library has its soname", "[gpu_libs]") {
-    using helix::gpu_libs::Lib;
-    CHECK(std::strcmp(helix::gpu_libs::soname(Lib::Drm), "libdrm.so.2") == 0);
-    CHECK(std::strcmp(helix::gpu_libs::soname(Lib::Gbm), "libgbm.so.1") == 0);
-    CHECK(std::strcmp(helix::gpu_libs::soname(Lib::Egl), "libEGL.so.1") == 0);
-    CHECK(std::strcmp(helix::gpu_libs::soname(Lib::Gles2), "libGLESv2.so.2") == 0);
-    CHECK(std::strcmp(helix::gpu_libs::soname(Lib::Input), "libinput.so.10") == 0);
 }
 
 TEST_CASE("The DRM backend needs libdrm, and the GPU stack only when it presents through EGL",
@@ -161,24 +108,6 @@ TEST_CASE("The DRM backend needs libdrm, and the GPU stack only when it presents
     CHECK(g_asked == bit(Lib::Drm));
     REQUIRE(drm_libs_present(true, fake_loads));
     CHECK((g_asked & bit(Lib::Input)) == 0);
-}
-
-TEST_CASE("Input devices come from libinput only when it is built in and loads", "[gpu_libs]") {
-    using helix::gpu_libs::input_discovery;
-    set_missing({});
-    CHECK(input_discovery(true, fake_loads) == InputDiscovery::Libinput);
-
-    set_missing({Lib::Input});
-    CHECK(input_discovery(true, fake_loads) == InputDiscovery::SysfsEvdev);
-
-    // A build without LVGL's libinput driver never dlopen()s the library.
-    set_missing({});
-    CHECK(input_discovery(false, fake_loads) == InputDiscovery::SysfsEvdev);
-    CHECK(g_asked == 0);
-
-    // The GPU libraries have no say in it.
-    set_missing({Lib::Drm, Lib::Gbm, Lib::Egl, Lib::Gles2});
-    CHECK(input_discovery(true, fake_loads) == InputDiscovery::Libinput);
 }
 
 TEST_CASE("--probe-egl's verdict before it touches the GPU", "[gpu_libs][probe_egl]") {

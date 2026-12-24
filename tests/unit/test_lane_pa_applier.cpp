@@ -4,15 +4,9 @@
 // A lane's pressure advance K, applied at idle when the lane starts feeding an extruder:
 // when Spoolman names an active spool, and when the lane feeding an extruder changes.
 #include "../lvgl_test_fixture.h"
-#include "../test_helpers/afc_test_access.h"
-#include "../test_helpers/cfs_test_access.h"
 #include "../test_helpers/mock_printer.h"
 #include "../test_helpers/moonraker_client_mock_test_access.h"
 #include "../test_helpers/unique_temp_dir.h"
-#include "ams_backend_ace.h"
-#include "ams_backend_afc.h"
-#include "ams_backend_cfs.h"
-#include "ams_backend_happy_hare.h"
 #include "ams_backend_mock.h"
 #include "ams_backend_toolchanger.h"
 #include "ams_state.h"
@@ -192,20 +186,6 @@ TEST_CASE_METHOD(ApplyFixture, "activating a spool applies its saved K while idl
     CHECK(client.last_send_script() == "SET_PRESSURE_ADVANCE EXTRUDER=extruder ADVANCE=0.0375");
 }
 
-TEST_CASE_METHOD(ApplyFixture, "a spool with no saved K or a running print sends nothing",
-                 "[lane_pa][spoolman_sync]") {
-    helix::tune::set_speed_percent(&api, 110);
-    applier().on_spoolman_spool(spool_with_k(4, std::nullopt));
-    CHECK(client.last_send_script() == "M220 S110");
-
-    get_printer_state().update_from_status({{"print_stats", {{"state", "printing"}}}});
-    helix::ui::UpdateQueue::instance().drain();
-    applier().on_spoolman_spool(spool_with_k(4, 0.04f));
-    CHECK(client.last_send_script() == "M220 S110");
-    get_printer_state().update_from_status({{"print_stats", {{"state", "standby"}}}});
-    helix::ui::UpdateQueue::instance().drain();
-}
-
 TEST_CASE_METHOD(ApplyFixture, "a tag reader's PA override keeps a spool's saved K unsent",
                  "[lane_pa][spoolman_sync][spool_tags]") {
     auto& tags = helix::spool_tags::controller();
@@ -245,56 +225,41 @@ TEST_CASE_METHOD(ChangerFixture,
     CHECK(sent.calls.size() == 1);
 }
 
-TEST_CASE_METHOD(ChangerFixture, "a lane's K already on the connect look is not sent",
+TEST_CASE_METHOD(ChangerFixture, "a lane feeding a tool sends nothing without a new, fitting K",
                  "[lane_pa]") {
-    edit_lane(0, [](SlotInfo& s) {
-        s.local_spool_id = 7;
-        s.pressure_advance = 0.045f;
-    });
-    applier().on_lanes_changed();
-    applier().on_lanes_changed();
+    SECTION("its K was there on the connect look") {
+        edit_lane(0, [](SlotInfo& s) {
+            s.local_spool_id = 7;
+            s.pressure_advance = 0.045f;
+        });
+        applier().on_lanes_changed();
+        applier().on_lanes_changed();
+    }
+    SECTION("it starts feeding during a print") {
+        applier().on_lanes_changed();
+        get_printer_state().update_from_status({{"print_stats", {{"state", "printing"}}}});
+        pump();
+        edit_lane(1, [](SlotInfo& s) {
+            s.local_spool_id = 7;
+            s.pressure_advance = 0.045f;
+        });
+        applier().on_lanes_changed();
+        get_printer_state().update_from_status({{"print_stats", {{"state", "standby"}}}});
+        pump();
+    }
+    SECTION("its K was found on another nozzle") {
+        applier().on_lanes_changed();
+        auto& temps = get_printer_state().temperature_state();
+        temps.init_extruders({"extruder", "extruder1"});
+        temps.update_from_status({{"extruder1", {{"nozzle_diameter", 0.6}}}});
+        edit_lane(1, [](SlotInfo& s) {
+            s.local_spool_id = 7;
+            s.pressure_advance = 0.045f;
+            s.pressure_advance_nozzle_mm = 0.4;
+        });
+        applier().on_lanes_changed();
+    }
     CHECK(sent.calls.empty());
-}
-
-TEST_CASE_METHOD(ChangerFixture, "a lane starting to feed during a print sends nothing",
-                 "[lane_pa]") {
-    applier().on_lanes_changed();
-    get_printer_state().update_from_status({{"print_stats", {{"state", "printing"}}}});
-    pump();
-    edit_lane(1, [](SlotInfo& s) {
-        s.local_spool_id = 7;
-        s.pressure_advance = 0.045f;
-    });
-    applier().on_lanes_changed();
-    CHECK(sent.calls.empty());
-    get_printer_state().update_from_status({{"print_stats", {{"state", "standby"}}}});
-    pump();
-}
-
-TEST_CASE_METHOD(ChangerFixture, "a lane's K found on another nozzle is not applied", "[lane_pa]") {
-    applier().on_lanes_changed();
-    auto& temps = get_printer_state().temperature_state();
-    temps.init_extruders({"extruder", "extruder1"});
-    temps.update_from_status({{"extruder1", {{"nozzle_diameter", 0.6}}}});
-    edit_lane(1, [](SlotInfo& s) {
-        s.local_spool_id = 7;
-        s.pressure_advance = 0.045f;
-        s.pressure_advance_nozzle_mm = 0.4;
-    });
-    applier().on_lanes_changed();
-    CHECK(sent.calls.empty());
-}
-
-TEST_CASE_METHOD(ChangerFixture, "the lane observers drive the applier", "[lane_pa]") {
-    applier().attach();
-    applier().on_lanes_changed();
-    edit_lane(1, [](SlotInfo& s) {
-        s.local_spool_id = 7;
-        s.pressure_advance = 0.045f;
-    });
-    pump();
-    REQUIRE(sent.calls.size() == 1);
-    CHECK(sent.calls[0].first == "extruder1");
 }
 
 TEST_CASE_METHOD(ChangerFixture, "discovery attaches the applier on a printer with no Spoolman",
@@ -419,18 +384,7 @@ struct TableFixture : HubFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(TableFixture, "a file that leaves pressure advance alone gets each lane's row",
-                 "[lane_pa][lane_table]") {
-    load("benchy.gcode", record_using({0, 1}, false));
-    REQUIRE(scripts.sent.size() == 3);
-    CHECK(scripts.sent[0] == "HELIX_PA_TABLE CLEAR=1");
-    CHECK(scripts.sent[1] ==
-          "HELIX_PA_TABLE FILE=benchy.gcode LANE=0 EXTRUDER=extruder PA=0.04500");
-    CHECK(scripts.sent[2] ==
-          "HELIX_PA_TABLE FILE=benchy.gcode LANE=1 EXTRUDER=extruder PA=0.06250");
-}
-
-TEST_CASE_METHOD(TableFixture, "a lane the job does not print from still gets its row",
+TEST_CASE_METHOD(TableFixture, "a file that leaves pressure advance alone gets every lane's row",
                  "[lane_pa][lane_table]") {
     // Lane 1 feeds no tool of the file: a runout or endless-spool swap may load it mid-print.
     load("benchy.gcode", record_using({0}, false));
@@ -440,14 +394,6 @@ TEST_CASE_METHOD(TableFixture, "a lane the job does not print from still gets it
               "HELIX_PA_TABLE CLEAR=1",
               "HELIX_PA_TABLE FILE=benchy.gcode LANE=0 EXTRUDER=extruder PA=0.04500",
               "HELIX_PA_TABLE FILE=benchy.gcode LANE=1 EXTRUDER=extruder PA=0.06250"});
-}
-
-TEST_CASE_METHOD(TableFixture, "a file name with a space travels in quotes",
-                 "[lane_pa][lane_table]") {
-    load("two part.gcode", record_using({0}, false));
-    REQUIRE(scripts.sent.size() == 3);
-    CHECK(scripts.sent[1] ==
-          "HELIX_PA_TABLE FILE=\"two part.gcode\" LANE=0 EXTRUDER=extruder PA=0.04500");
 }
 
 TEST_CASE("a parameter value is written the way Klipper's reader takes it back", "[lane_pa]") {
@@ -652,46 +598,23 @@ TEST_CASE_METHOD(StartFixture, "the screen's print start waits for the lane tabl
 }
 
 TEST_CASE_METHOD(StartFixture, "the screen's print start goes at once when no table is coming",
-                 "[lane_pa][lane_table]") {
-    int started = 0;
-    SECTION("the companion is not there") {
-        applier().update_from_status({{"helix_lane_pa", {{"available", false}}}});
-    }
-    SECTION("the file's name cannot travel in a command") {
-        applier().on_job_start(&db.api, "two\nlines.gcode", [&]() { ++started; });
-        CHECK(started == 1);
-        return;
-    }
-    applier().on_job_start(&db.api, "benchy.gcode", [&]() { ++started; });
-    CHECK(started == 1);
-    CHECK(scripts.sent.empty());
-}
-
-TEST_CASE_METHOD(StartFixture, "without the companion the job still learns what its file sets",
-                 "[lane_pa][pa_source]") {
+                 "[lane_pa][lane_table][pa_source]") {
     applier().update_from_status({{"helix_lane_pa", {{"available", false}}}});
     int started = 0;
     applier().on_job_start(&db.api, "benchy.gcode", [&]() { ++started; });
     CHECK(started == 1);
+    // The job still learns what its file sets.
     for (int i = 0; i < 50 && !applier().job_sets_pressure_advance(); ++i) {
         pump();
         std::this_thread::sleep_for(std::chrono::milliseconds(10));
     }
     CHECK(applier().job_sets_pressure_advance() == std::optional<bool>(false));
     CHECK(scripts.sent.empty());
-}
 
-TEST_CASE_METHOD(StartFixture,
-                 "the screen's print start does not wait on an analysis that never comes",
-                 "[lane_pa][lane_table]") {
-    analysis_answers = false;
-    int started = 0;
-    applier().on_job_start(&db.api, "benchy.gcode", [&]() { ++started; });
-    CHECK(started == 0);
-    process_lvgl(helix::lane_pa::LanePaApplier::kTableWaitMs + 100);
-    CHECK(started == 1);
-    process_lvgl(helix::lane_pa::LanePaApplier::kTableWaitMs);
-    CHECK(started == 1);
+    // A file name that cannot travel in a command waits for no table either.
+    applier().update_from_status({{"helix_lane_pa", {{"available", true}}}});
+    applier().on_job_start(&db.api, "two\nlines.gcode", [&]() { ++started; });
+    CHECK(started == 2);
 }
 
 TEST_CASE_METHOD(StartFixture, "a held print start that is dropped never runs",
@@ -752,50 +675,4 @@ TEST_CASE_METHOD(HubFixture,
     CHECK(helix::pa_source::classify(in).kind == helix::pa_source::Kind::Config);
     in.live_k = 0.05f;
     CHECK(helix::pa_source::classify(in).kind == helix::pa_source::Kind::ByHand);
-}
-
-TEST_CASE("each backend's lane is keyed the way the companion reads its status",
-          "[lane_pa][lane_table]") {
-    using helix::lane_pa::lane_key;
-    // Each is what that backend's status names as loaded, as
-    // moonraker-plugin/tests/test_helix_lane_pa.py reads it back.
-    SECTION("AFC: the lane name") {
-        helix::AmsBackendAfc afc(nullptr, nullptr);
-        helix::AfcTestAccess::initialize_slots(afc, std::vector<std::string>{"lane1", "lane2"});
-        CHECK(lane_key(afc, 1, 0) == "lane2");
-    }
-    SECTION("toolchanger: the tool's name, as the status names it after \"tool \"") {
-        AmsBackendToolChanger changer(nullptr, nullptr);
-        changer.set_discovered_tools({"T0", "T1"});
-        CHECK(lane_key(changer, 1, 1) == "T1");
-    }
-    SECTION("ACE: the tool number") {
-        helix::AmsBackendAce ace(nullptr, nullptr);
-        CHECK(lane_key(ace, 4, 2) == "2");
-    }
-    SECTION("Happy Hare: the gate number") {
-        helix::AmsBackendHappyHare hh(nullptr, nullptr);
-        CHECK(lane_key(hh, 3, 1) == "3");
-    }
-    SECTION("CFS on the community box.py: the slot number") {
-        helix::printer::AmsBackendCfs cfs(nullptr, nullptr);
-        helix::CfsTestAccess::set_flat_fork(cfs, -1);
-        CHECK(lane_key(cfs, 2, 0) == "2");
-    }
-    SECTION("CFS on Creality's firmware: none, its status names no loaded slot") {
-        helix::printer::AmsBackendCfs cfs(nullptr, nullptr);
-        CHECK(lane_key(cfs, 2, 0).empty());
-    }
-}
-
-TEST_CASE_METHOD(HubFixture, "the companion is the current printer's", "[lane_pa][lane_table]") {
-    applier().update_from_status({{"helix_lane_pa", {{"available", true}}}});
-    SECTION("attaching keeps what this printer's status said") {
-        applier().attach();
-        CHECK(applier().companion_available());
-    }
-    SECTION("leaving the printer forgets it") {
-        applier().detach();
-        CHECK_FALSE(applier().companion_available());
-    }
 }

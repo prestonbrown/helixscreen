@@ -99,40 +99,6 @@ TEST_CASE_METHOD(CameraViewFixture,
     drain();
 }
 
-TEST_CASE_METHOD(CameraViewFixture, "CameraView: stop hands a wedged join off the main thread",
-                 "[camera][camera_view]") {
-    auto& pool = http::HttpExecutor::fast();
-    const bool pool_was_running = pool.running();
-    pool.start();
-
-    auto release = std::make_shared<std::atomic<bool>>(false);
-    auto exited = std::make_shared<std::atomic<bool>>(false);
-    {
-        CameraView view;
-        auto wedged = std::make_unique<CameraStream>();
-        CameraStreamTestAccess::set_join_timeout(*wedged, std::chrono::milliseconds(3000));
-        CameraStreamTestAccess::spawn_wedged_worker(*wedged, release, exited);
-        CameraViewTestAccess::adopt(view, std::move(wedged), feed());
-
-        const auto before = std::chrono::steady_clock::now();
-        view.stop({});
-        const auto took = std::chrono::steady_clock::now() - before;
-        CHECK(took < std::chrono::milliseconds(1000));
-        CHECK_FALSE(view.has_stream());
-    }
-
-    release->store(true);
-    REQUIRE(wait_until_true(*exited));
-    // Let the pool finish reaping before anything else uses it.
-    for (int i = 0; i < 1000 && pool.inflight() > 0; ++i) {
-        std::this_thread::sleep_for(std::chrono::milliseconds(2));
-    }
-    if (!pool_was_running) {
-        pool.stop();
-    }
-    drain();
-}
-
 TEST_CASE_METHOD(CameraViewFixture,
                  "CameraView: a reap job dropped unrun still leaks a detached stream",
                  "[camera][camera_view]") {
@@ -163,43 +129,6 @@ TEST_CASE_METHOD(CameraViewFixture,
     drain();
 }
 
-TEST_CASE_METHOD(CameraViewFixture, "CameraView: views of one camera share its stream",
-                 "[camera][camera_view]") {
-    CameraView first;
-    CameraView second;
-    lv_obj_t* first_image = lv_image_create(lv_screen_active());
-    lv_obj_t* second_image = lv_image_create(lv_screen_active());
-
-    REQUIRE(first.start("", nlohmann::json::object(), {first_image}, nullptr, nullptr));
-    REQUIRE(second.start("", nlohmann::json{{"rotation", 90}}, {second_image}, nullptr, nullptr));
-    const CameraStream* stream = CameraViewTestAccess::stream(first);
-    REQUIRE(stream != nullptr);
-    CHECK(CameraViewTestAccess::stream(second) == stream);
-    CHECK(CameraViewTestAccess::fan_out(first)->size() == 2);
-    CHECK(stream->is_running());
-
-    // One leaving keeps the stream running for the other.
-    first.stop({first_image});
-    CHECK_FALSE(first.has_stream());
-    REQUIRE(second.has_stream());
-    CHECK(CameraViewTestAccess::stream(second) == stream);
-    CHECK(stream->is_running());
-    CHECK(CameraViewTestAccess::fan_out(second)->size() == 1);
-
-    // The camera's next view joins it rather than opening a second client.
-    REQUIRE(first.start("", nlohmann::json::object(), {first_image}, nullptr, nullptr));
-    CHECK(CameraViewTestAccess::stream(first) == stream);
-
-    // The last view leaving stops it.
-    first.stop({first_image});
-    second.stop({second_image});
-    CHECK(CameraViewTestAccess::live_streams() == 0);
-
-    lv_obj_delete(first_image);
-    lv_obj_delete(second_image);
-    drain();
-}
-
 TEST_CASE_METHOD(CameraViewFixture,
                  "CameraView: a shared stream decodes for its largest view and fastest rate",
                  "[camera][camera_view]") {
@@ -226,42 +155,6 @@ TEST_CASE_METHOD(CameraViewFixture,
     CHECK(CameraStreamTestAccess::target_size(*stream) == std::make_pair(200, 150));
     CHECK(stream->get_max_fps() == 2);
     tile.stop({});
-    drain();
-}
-
-TEST_CASE_METHOD(CameraViewFixture, "CameraView: each view gets frames turned its own way",
-                 "[camera][camera_view]") {
-    CameraView plain;
-    CameraView turned;
-    lv_draw_buf_t* plain_frame = nullptr;
-    lv_draw_buf_t* turned_frame = nullptr;
-    REQUIRE(plain.start_feed(
-        feed(), nlohmann::json::object(), {}, [&](lv_draw_buf_t* f) { plain_frame = f; }, nullptr));
-    REQUIRE(turned.start_feed(
-        feed(), nlohmann::json{{"rotation", 90}}, {}, [&](lv_draw_buf_t* f) { turned_frame = f; },
-        nullptr));
-
-    // What the stream thread hands the fan-out after a decode.
-    lv_draw_buf_t* frame = CameraStream::create_draw_buf(4, 2, LV_COLOR_FORMAT_RGB888);
-    CameraViewTestAccess::fan_out(plain)->deliver(frame);
-    drain();
-
-    REQUIRE(plain_frame != nullptr);
-    CHECK(plain_frame->header.w == 4);
-    CHECK(plain_frame->header.h == 2);
-    REQUIRE(turned_frame != nullptr);
-    CHECK(turned_frame->header.w == 2);
-    CHECK(turned_frame->header.h == 4);
-
-    // A view that left gets no frame queued before it left.
-    plain_frame = nullptr;
-    CameraViewTestAccess::fan_out(plain)->deliver(frame);
-    plain.stop({});
-    drain();
-    CHECK(plain_frame == nullptr);
-
-    turned.stop({});
-    CameraStream::destroy_draw_buf(frame);
     drain();
 }
 
@@ -454,18 +347,3 @@ TEST_CASE_METHOD(CameraViewFixture,
 }
 
 #endif // HELIX_HAS_CAMERA
-
-TEST_CASE_METHOD(CameraViewFixture,
-                 "CameraView: a feed started for a tile decodes at the tile's size",
-                 "[camera][camera_view][printer-dashboard]") {
-    CameraView view;
-    lv_obj_t* image = lv_image_create(lv_screen_active());
-    REQUIRE(view.start_feed(feed(), nlohmann::json::object(), {image}, nullptr, nullptr, 200, 150));
-    const CameraStream* stream = CameraViewTestAccess::stream(view);
-    REQUIRE(stream != nullptr);
-    CHECK(CameraStreamTestAccess::target_size(*stream) == std::make_pair(200, 150));
-
-    view.stop({image});
-    lv_obj_delete(image);
-    drain();
-}

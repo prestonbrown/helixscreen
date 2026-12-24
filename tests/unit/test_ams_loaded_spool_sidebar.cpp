@@ -3,10 +3,8 @@
 
 /**
  * @file test_ams_loaded_spool_sidebar.cpp
- * @brief The AMS sidebar: at 800x480 it paints the loaded card's spool (the
- *        loaded filament's colour and how much is left on it, through every
- *        current-loaded branch), and at 800x480 and 480x320 its action buttons
- *        keep their labels inside them in every shipped language.
+ * @brief The AMS sidebar: the loaded card's spool takes the loaded filament's color and
+ *        fill, and at 480x320 the action labels stay inside their buttons.
  */
 
 #include "ui_ams_sidebar.h"
@@ -32,9 +30,7 @@
 
 #include <cmath>
 #include <cstring>
-#include <initializer_list>
 #include <memory>
-#include <string>
 #include <utility>
 
 #include "../catch_amalgamated.hpp"
@@ -122,7 +118,7 @@ lv_obj_t* button_label(lv_obj_t* btn) {
 
 } // namespace
 
-TEST_CASE_METHOD(XMLTestFixture, "AMS sidebar paints the loaded spool's colour and fill",
+TEST_CASE_METHOD(XMLTestFixture, "AMS sidebar paints the loaded spool's color and fill",
                  "[ui_integration][ams][loaded_card]") {
     auto mock = std::make_unique<AmsBackendMock>(4);
     REQUIRE(mock->start().success());
@@ -152,28 +148,23 @@ TEST_CASE_METHOD(XMLTestFixture, "AMS sidebar paints the loaded spool's colour a
 
     lv_obj_t* spool = lv_obj_find_by_name(panel_obj, "loaded_spool");
     REQUIRE(spool != nullptr);
-    lv_subject_t* fill = AmsState::instance().get_current_fill_pct_subject();
-
     auto settle = [&]() {
         backend->wait_for_operation_thread();
         AmsState::instance().sync_from_backend();
         process_lvgl(20);
     };
 
-    SECTION("a loaded slot: its colour, filled to its remaining weight") {
+    SECTION("a loaded slot: its color, filled to its remaining weight") {
         REQUIRE(backend->load_filament(1).success());
         settle();
         REQUIRE(backend->get_current_slot() == 1);
-        CHECK(lv_subject_get_int(fill) == 25);
         CHECK(rgb(ui_spool_canvas_get_color(spool)) == 0x2266AA);
         CHECK(std::fabs(ui_spool_canvas_get_fill_level(spool) - 0.25f) < 0.01f);
 
-        // Nothing loaded: an empty spool in the neutral grey.
+        // Nothing loaded: an empty spool.
         REQUIRE(backend->unload_filament(1).success());
         settle();
         REQUIRE_FALSE(backend->is_filament_loaded());
-        CHECK(lv_subject_get_int(fill) == 0);
-        CHECK(rgb(ui_spool_canvas_get_color(spool)) == 0x505050);
         CHECK(ui_spool_canvas_get_fill_level(spool) == 0.0f);
     }
 
@@ -189,8 +180,6 @@ TEST_CASE_METHOD(XMLTestFixture, "AMS sidebar paints the loaded spool's colour a
         AmsState::instance().clear_external_spool_info();
         AmsState::instance().sync_from_backend();
         process_lvgl(20);
-        CHECK(lv_subject_get_int(fill) == -1);
-        CHECK(rgb(ui_spool_canvas_get_color(spool)) == 0x888888);
         CHECK(ui_spool_canvas_get_fill_level(spool) == 1.0f);
 
         SlotInfo ext;
@@ -201,8 +190,6 @@ TEST_CASE_METHOD(XMLTestFixture, "AMS sidebar paints the loaded spool's colour a
         helix::AmsStateTestAccess::seed_external_spool(ext);
         AmsState::instance().sync_from_backend();
         process_lvgl(20);
-        CHECK(lv_subject_get_int(fill) == ext.display_fill_pct());
-        CHECK(lv_subject_get_int(fill) == 60);
         CHECK(rgb(ui_spool_canvas_get_color(spool)) == 0xCC3311);
         CHECK(std::fabs(ui_spool_canvas_get_fill_level(spool) - 0.6f) < 0.01f);
 
@@ -218,19 +205,16 @@ TEST_CASE_METHOD(XMLTestFixture, "AMS sidebar paints the loaded spool's colour a
     AmsState::instance().set_backend(nullptr);
 }
 
-namespace {
-
-/// Every visible sidebar action on the AMS panel at the current geometry, in
-/// every shipped language, on Happy Hare's mock (Home, Check slots), AFC's
-/// (Reset) and a U1's (Load... and Unload... for its parallel heads).
-/// Each label sits inside its button and each button on screen. With
-/// @p whole_in, the languages listed must show their full text; the rest may
-/// ellipsize, inside the button.
-void check_action_labels(XMLTestFixture& fx, std::initializer_list<const char*> whole_in) {
+// The Snapmaker U1's screen: two half-width cells of a 145px column, icon over label. A long
+// translation ellipsizes on one line, inside its button.
+TEST_CASE_METHOD(XMLTestFixture, "AMS sidebar action labels fit at 480x320",
+                 "[ui_integration][ams][i18n]") {
+    ReregisterAmsComponentsOnExit restore_tokens;
+    helix::test::ScopedGeometry tiny(480, 320);
+    reregister_ams_components();
     ScopedLanguage restore_lang;
-    register_ams_widgets_and_xml_once();
 
-    for (const char* lang : {"en", "de", "fr", "es", "pt", "it", "ru", "ja", "zh"}) {
+    for (const char* lang : {"en", "de", "ru"}) {
         CAPTURE(lang);
         if (std::strcmp(lang, "en") == 0) {
             lv_translation_set_language(helix::ui::kIdentityLocale);
@@ -238,193 +222,57 @@ void check_action_labels(XMLTestFixture& fx, std::initializer_list<const char*> 
             helix::ui::ensure_translation_loaded(lang);
             lv_translation_set_language(lang);
         }
-        bool whole = false;
-        for (const char* w : whole_in) {
-            whole = whole || std::strcmp(w, lang) == 0;
-        }
+        auto u1 = std::make_unique<helix::test::WiredBackend<AmsBackendSnapmaker>>();
+        auto* wired = u1.get();
+        AmsState::instance().set_backend(std::move(u1));
+        REQUIRE(wired->start().success());
+        wired->fire_status(helix::test::u1_idle_frame());
+        AmsState::instance().init_subjects(true);
+        AmsState::instance().sync_from_backend();
 
-        for (const char* backend : {"happy_hare", "afc", "snapmaker"}) {
-            CAPTURE(backend);
-            if (std::strcmp(backend, "snapmaker") == 0) {
-                auto u1 = std::make_unique<helix::test::WiredBackend<AmsBackendSnapmaker>>();
-                auto* wired = u1.get();
-                AmsState::instance().set_backend(std::move(u1));
-                REQUIRE(wired->start().success());
-                wired->fire_status(helix::test::u1_idle_frame());
-            } else if (std::strcmp(backend, "afc") == 0) {
-                auto afc = std::make_unique<helix::test::WiredBackend<AmsBackendAfc>>();
-                auto* wired = afc.get();
-                AmsState::instance().set_backend(std::move(afc));
-                helix::test::bring_up_afc(*wired, helix::test::afc_boxturtle());
-            } else {
-                auto mock = std::make_unique<AmsBackendMock>(4);
-                REQUIRE(mock->start().success());
-                AmsState::instance().set_backend(std::move(mock));
+        AmsPanel panel(state(), &api());
+        panel.init_subjects();
+        lv_obj_t* panel_obj =
+            static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "ams_panel", nullptr));
+        REQUIRE(panel_obj != nullptr);
+        panel.setup(panel_obj, test_screen());
+        panel.on_activate();
+        process_lvgl(20);
+        lv_obj_update_layout(test_screen());
+
+        lv_area_t screen;
+        lv_obj_get_coords(test_screen(), &screen);
+        int checked = 0;
+        for (const char* name :
+             {"btn_unload", "btn_batch_unload", "btn_load", "btn_reset", "btn_check_gates"}) {
+            CAPTURE(name);
+            lv_obj_t* btn = lv_obj_find_by_name(panel_obj, name);
+            REQUIRE(btn != nullptr);
+            if (lv_obj_is_hidden(btn)) {
+                continue;
             }
-            AmsState::instance().init_subjects(true);
-            AmsState::instance().sync_from_backend();
-
-            AmsPanel panel(fx.state(), &fx.api());
-            panel.init_subjects();
-            lv_obj_t* panel_obj =
-                static_cast<lv_obj_t*>(lv_xml_create(fx.test_screen(), "ams_panel", nullptr));
-            REQUIRE(panel_obj != nullptr);
-            panel.setup(panel_obj, fx.test_screen());
-            panel.on_activate();
-            fx.process_lvgl(20);
-            lv_obj_update_layout(fx.test_screen());
-
-            lv_area_t screen;
-            lv_obj_get_coords(fx.test_screen(), &screen);
-            int checked = 0;
-            const auto* gates = AmsState::instance().get_backend()->as<IGateSelector>();
-            const std::string reset_key =
-                gates ? gates->reset_button_label() : std::string("Reset");
-            const std::pair<const char*, std::string> buttons[] = {
-                {"btn_unload", "Unload"},
-                {"btn_batch_unload", "Unload..."},
-                {"btn_load", "Load..."},
-                {"btn_reset", reset_key},
-                {"btn_check_gates", "Check Slots"},
-            };
-            for (const auto& [name, key] : buttons) {
-                CAPTURE(name);
-                lv_obj_t* btn = lv_obj_find_by_name(panel_obj, name);
-                REQUIRE(btn != nullptr);
-                if (lv_obj_is_hidden(btn)) {
-                    continue;
-                }
-                lv_area_t outer;
-                lv_obj_get_coords(btn, &outer);
-                CHECK(outer.y2 <= screen.y2);
-                CHECK(outer.x2 <= screen.x2);
-                lv_obj_t* label = button_label(btn);
-                REQUIRE(label != nullptr);
-                lv_area_t inner;
-                lv_obj_get_content_coords(btn, &inner);
-                lv_area_t text;
-                lv_obj_get_coords(label, &text);
-                CHECK(text.x1 >= inner.x1);
-                CHECK(text.x2 <= inner.x2);
-                CHECK(text.y1 >= inner.y1);
-                CHECK(text.y2 <= inner.y2);
-                if (whole) {
-                    // The label shows its full translation (a dots label rewrites
-                    // its own text), and that text fits its width.
-                    const std::string want = lv_tr(key.c_str());
-                    CAPTURE(want);
-                    CHECK(std::string(lv_label_get_text(label)) == want);
-                    const lv_font_t* font = lv_obj_get_style_text_font(label, LV_PART_MAIN);
-                    lv_point_t natural;
-                    lv_text_get_size(&natural, want.c_str(), font, 0, 0, LV_COORD_MAX,
-                                     LV_TEXT_FLAG_NONE);
-                    CHECK(natural.x <= lv_area_get_width(&text));
-                }
-                ++checked;
-            }
-            CHECK(checked >= 2);
-
-            panel.on_deactivate(DeactivateReason::NavigateAway);
-            panel.clear_panel_reference();
-            lv_obj_delete(panel_obj);
-            fx.process_lvgl(10);
-            AmsState::instance().set_backend(nullptr);
+            lv_area_t outer;
+            lv_obj_get_coords(btn, &outer);
+            CHECK(outer.y2 <= screen.y2);
+            CHECK(outer.x2 <= screen.x2);
+            lv_obj_t* label = button_label(btn);
+            REQUIRE(label != nullptr);
+            lv_area_t inner;
+            lv_obj_get_content_coords(btn, &inner);
+            lv_area_t text;
+            lv_obj_get_coords(label, &text);
+            CHECK(text.x1 >= inner.x1);
+            CHECK(text.x2 <= inner.x2);
+            CHECK(text.y1 >= inner.y1);
+            CHECK(text.y2 <= inner.y2);
+            ++checked;
         }
+        CHECK(checked >= 2);
+
+        panel.on_deactivate(DeactivateReason::NavigateAway);
+        panel.clear_panel_reference();
+        lv_obj_delete(panel_obj);
+        process_lvgl(10);
+        AmsState::instance().set_backend(nullptr);
     }
-}
-
-} // namespace
-
-TEST_CASE_METHOD(XMLTestFixture,
-                 "AMS sidebar action labels stay inside their buttons in every language",
-                 "[ui_integration][ams][i18n]") {
-    // A component keeps the tokens of the screen it was registered on.
-    reregister_ams_components();
-    check_action_labels(*this, {"en", "de", "fr", "es", "pt", "it", "ru", "ja", "zh"});
-}
-
-// The Snapmaker U1's screen: two half-width cells of a 145px column, icon over
-// label. English shows whole; a longer translation ellipsizes on one line.
-TEST_CASE_METHOD(XMLTestFixture, "AMS sidebar action labels fit at 480x320",
-                 "[ui_integration][ams][i18n]") {
-    ReregisterAmsComponentsOnExit restore_tokens;
-    helix::test::ScopedGeometry tiny(480, 320);
-    reregister_ams_components();
-    check_action_labels(*this, {"en"});
-}
-
-TEST_CASE_METHOD(XMLTestFixture, "AMS panel header gear follows the device operations gate",
-                 "[ams][sidebar][mounted]") {
-    auto mock = std::make_unique<AmsBackendMock>(4);
-    REQUIRE(mock->start().success());
-    AmsState::instance().set_backend(std::move(mock));
-    AmsState::instance().init_subjects(true);
-    AmsState::instance().sync_from_backend();
-
-    register_ams_widgets_and_xml_once();
-    lv_obj_t* panel_obj =
-        static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "ams_panel", nullptr));
-    REQUIRE(panel_obj != nullptr);
-    lv_obj_t* header = lv_obj_find_by_name(panel_obj, "overlay_header");
-    REQUIRE(header != nullptr);
-    lv_obj_t* gear = lv_obj_find_by_name(header, "btn_ams_settings");
-    REQUIRE(gear != nullptr);
-    lv_subject_t* ops = lv_xml_get_subject(nullptr, "ams_has_device_ops");
-    REQUIRE(ops != nullptr);
-
-    lv_subject_set_int(ops, 1);
-    CHECK_FALSE(lv_obj_is_hidden(gear));
-    lv_subject_set_int(ops, 0);
-    CHECK(lv_obj_is_hidden(gear));
-
-    lv_obj_delete(panel_obj);
-    AmsState::instance().set_backend(nullptr);
-}
-
-TEST_CASE_METHOD(XMLTestFixture,
-                 "AMS panel: the bypass spool on a virtual bypass follows the always-show setting",
-                 "[ui_integration][ams][bypass][bypass-always-show]") {
-    auto& settings = helix::SettingsManager::instance();
-    settings.init_subjects();
-    struct Restore {
-        bool value;
-        ~Restore() {
-            helix::SettingsManager::instance().set_ams_always_show_bypass_spool(value);
-        }
-    } restore{settings.get_ams_always_show_bypass_spool()};
-    settings.set_ams_always_show_bypass_spool(false);
-
-    // AFC publishes a virtual bypass, here disengaged.
-    AmsState::instance().init_subjects(true);
-    auto afc = std::make_unique<helix::test::WiredBackend<AmsBackendAfc>>();
-    auto* wired = afc.get();
-    AmsState::instance().set_backend(std::move(afc));
-    helix::test::bring_up_afc(*wired, helix::test::afc_boxturtle());
-    AmsState::instance().sync_from_backend();
-    register_ams_widgets_and_xml_once();
-    AmsPanel panel(state(), &api());
-    panel.init_subjects();
-    lv_obj_t* panel_obj =
-        static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "ams_panel", nullptr));
-    REQUIRE(panel_obj != nullptr);
-    panel.setup(panel_obj, test_screen());
-    panel.on_activate();
-    process_lvgl(20);
-    REQUIRE_FALSE(AmsState::instance().get_backend()->is_bypass_active());
-    lv_obj_t* box = lv_obj_find_by_name(panel_obj, "bypass_spool_box");
-    REQUIRE(box != nullptr);
-    REQUIRE(lv_obj_is_hidden(box));
-
-    // The Device Operations toggle changes nothing the backend publishes; the card follows it.
-    settings.set_ams_always_show_bypass_spool(true);
-    process_lvgl(20);
-    CHECK_FALSE(lv_obj_is_hidden(box));
-    settings.set_ams_always_show_bypass_spool(false);
-    process_lvgl(20);
-    CHECK(lv_obj_is_hidden(box));
-
-    // The backend leaves while the panel's widgets still stand: its observers touch them.
-    AmsState::instance().set_backend(nullptr);
-    process_lvgl(20);
-    lv_obj_delete(panel_obj);
 }

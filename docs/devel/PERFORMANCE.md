@@ -38,6 +38,32 @@ invalidated areas after LVGL joins overlapping ones, so two invalidations of the
 region count once. In full render mode (the DRM backend when it rotates in software)
 LVGL redraws the whole screen for any change, so the figure equals frames per second.
 
+## Measuring motion
+
+`ctl motion start`, `ctl motion flick ...`, `ctl motion stop` report how evenly the screen moves
+and how late touch arrives (`src/remote/motion_probe.cpp`). Read the gaps between frames that
+*moved the content* (`drag_step_gap_ms`, `glide_step_gap_ms`), not the frame rate: a frame can be
+drawn with the list where it was. Gaps after steps of a pixel or less are left out of the glide
+figures, since content slower than that cannot move on every frame.
+
+On DRM boards with four or more cores the display redraws at the panel's rate while someone
+touches it, and touch is read as it arrives (`include/frame_pacing.h`). Settings list, 800x480,
+idle printer, mock mode, 2026-12-23. "Off" is `HELIX_TOUCH_REFR_PERIOD_MS=0`:
+
+| | Pi 4 off | Pi 4 on (16 ms) | CB1 off | CB1 on (14 ms) |
+|---|---:|---:|---:|---:|
+| Drag, list moves every, median / p95 ms | 33.3 / 36.5 | 16.7 / 17.0 | 33.3 / 36.8 | 14.6 / 15.1 |
+| Slow flick glide, median / p95 ms | 33.4 / 37.7 | 16.7 / 17.6 | 33.4 / 37.9 | 14.6 / 23.4 |
+| Fast flick glide, median / p95 ms | 33.5 / 67.5 | 16.7 / 17.9 | 33.4 / 67.2 | 14.6 / 16.7 |
+| Touch waits to be read, median ms | 16.6 | 4.7 | 17.0 | 4.0 |
+| Touch age when its frame is drawn, median ms | 16.6 | 9.1 | 13.2 | 9.5 |
+| CPU while dragging, % of a core | 13.4 | 17.2 | 10.7 | 24.6 |
+| Idle CPU, % of a core | 1.8-2.1 | 1.4-1.8 | 2.1-2.7 | 1.9-2.3 |
+| Idle main-loop wakes per second | 102-104 | 48 | 90-99 | 48 |
+
+A Centauri Carbon forced on (`HELIX_TOUCH_REFR_PERIOD_MS=16`) draws a scrolled frame in 9.7 ms of
+CPU at 480x272 and goes back to 33 ms after 64 scrolled frames (`include/frame_pacing.h#RenderBudget`).
+
 ## Keeping perf farm results
 
 `scripts/perf-farm-scheduled.sh` runs `perf-farm-check.sh` from the host that reaches the

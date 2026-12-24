@@ -1,0 +1,4 @@
+# The most the test suite may hold, checked by scripts/check_test_growth.sh. Only Preston raises a row.
+# lines: test code. fast_seconds: the measured C++ case times in tests/shard_weights.tsv.
+lines	630000
+fast_seconds	210

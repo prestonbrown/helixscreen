@@ -33,7 +33,6 @@
   <translation tag="Change LED color based on printer state" en-GB="Change LED colour based on printer state"/>
   <translation tag="Checked {} · finds the speeds that leave fine vertical lines" en-GB="Checked {} · finds the speeds that leave fine vertical lines"/>
   <translation tag="Checked {} · shows how far to turn each screw" en-GB="Checked {} · shows how far to turn each screw"/>
-  <translation tag="Choose rendering mode for G-code visualization" en-GB="Choose rendering mode for G-code visualisation"/>
   <translation tag="Choose rendering mode for bed mesh visualization" en-GB="Choose rendering mode for bed mesh visualisation"/>
   <translation tag="Choose the model that matches your printer. This sets the print macros, fan roles and calibration behavior HelixScreen uses." en-GB="Choose the model that matches your printer. This sets the print macros, fan roles and calibration behaviour HelixScreen uses."/>
   <translation tag="Color" en-GB="Colour"/>
@@ -77,6 +76,7 @@
   <translation tag="Groups follow each slot&apos;s material and color" en-GB="Groups follow each slot&apos;s material and colour"/>
   <translation tag="HelixScreen will integrate with your filament changer for multi-spool/color print operations." en-GB="HelixScreen will integrate with your filament changer for multi-spool/colour print operations."/>
   <translation tag="Homes, then probes beside each bed screw" en-GB="Homes, then probes beside each bed screw"/>
+  <translation tag="How the G-code preview is drawn. K1 printers show the thumbnail during a print." en-GB="How the G-code preview is drawn. K1 printers show the thumbnail during a print."/>
   <translation tag="INDX macros not recognized" en-GB="INDX macros not recognised"/>
   <translation tag="Initialized" en-GB="Initialised"/>
   <translation tag="Initializing print..." en-GB="Initialising print..."/>
@@ -175,6 +175,7 @@
   <translation tag="This unit has no calibration" en-GB="This unit has no calibration"/>
   <translation tag="This wait ends only at its temperature: canceling takes an emergency stop and a firmware restart." en-GB="This wait ends only at its temperature: cancelling takes an emergency stop and a firmware restart."/>
   <translation tag="Thread" en-GB="Thread"/>
+  <translation tag="Tools: {}" en-GB="Tools: {}"/>
   <translation tag="Translucent" en-GB="Translucent"/>
   <translation tag="Try again in a moment." en-GB="Try again in a moment."/>
   <translation tag="Turn the screws, then probe again until the bed is level" en-GB="Turn the screws, then probe again until the bed is level"/>

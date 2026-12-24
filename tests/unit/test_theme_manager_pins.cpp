@@ -3,9 +3,8 @@
 
 /**
  * @file test_theme_manager_pins.cpp
- * @brief Pins the observable behaviour of the theme manager: the XML constant
- *        set it registers, the change-generation subject, live recolouring of
- *        inline colours, and the lifetime of the subjects it publishes.
+ * @brief Pins the theme manager's registered constant set, change-generation subject,
+ *        live recoloring of inline colors, suffix ladder and subject lifetime.
  *
  * The constant snapshot lives in tests/fixtures/theme_const_golden.txt. After an
  * intentional token change, regenerate it with
@@ -108,10 +107,6 @@ std::string snapshot(int32_t w, int32_t h, bool dark) {
     return out.str();
 }
 
-int generation() {
-    return lv_subject_get_int(theme_manager_get_changed_subject());
-}
-
 /// Puts the fixture's theme and mode back so later cases see what they expect.
 struct RestoreTheme {
     helix::ThemeData theme = theme_manager_get_active_theme();
@@ -164,40 +159,6 @@ TEST_CASE_METHOD(LVGLUITestFixture, "theme constants match the golden snapshot",
     samples.done(static_cast<size_t>(line));
 }
 
-// theme_manager_init scans every top-level ui_xml file, component-local <consts> included,
-// and the global scope is first-registration-wins. A case that inits the theme without
-// globals.xml loaded would otherwise let timelapse_video_card's px card_height (220)
-// shadow globals.xml's 80% for the rest of the process.
-TEST_CASE_METHOD(LVGLTestFixture, "theme init on a bare fixture leaves globals.xml consts winning",
-                 "[theme_pins][theme]") {
-    const bool original_dark = theme_manager_is_dark_mode();
-    theme_manager_init(lv_display_get_default(), original_dark);
-
-    const char* card_height = lv_xml_get_const_silent(nullptr, "card_height");
-    REQUIRE(card_height != nullptr);
-    CHECK(std::string(card_height) == "80%");
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "theme_changed generation bumps on apply and toggle",
-                 "[theme_pins][theme]") {
-    RestoreTheme restore;
-    const auto theme = helix::get_builtin_fallback_theme();
-
-    const int g0 = generation();
-    theme_manager_apply_theme(theme, true);
-    CHECK(generation() == g0 + 1);
-
-    theme_manager_apply_theme(theme, false);
-    CHECK(generation() == g0 + 2);
-
-    theme_manager_toggle_dark_mode();
-    CHECK(generation() == g0 + 3);
-    CHECK(theme_manager_is_dark_mode());
-
-    theme_manager_notify_change();
-    CHECK(generation() == g0 + 4);
-}
-
 TEST_CASE_METHOD(LVGLUITestFixture, "inline card_bg and border recolor on a theme switch",
                  "[theme_pins][theme]") {
     RestoreTheme restore;
@@ -229,28 +190,6 @@ TEST_CASE_METHOD(LVGLUITestFixture, "inline card_bg and border recolor on a them
 namespace {
 void noop_cb(lv_observer_t*, lv_subject_t*) {}
 } // namespace
-
-TEST_CASE_METHOD(LVGLUITestFixture, "theme subjects exist once the theme is initialized",
-                 "[theme_pins][theme]") {
-    std::vector<lv_subject_t*> subjects;
-    for (const char* name :
-         {"ui_breakpoint", "ui_breakpoint_v", "ui_is_portrait", "ui_is_ultrawide"}) {
-        lv_subject_t* s = lv_xml_get_subject(nullptr, name);
-        REQUIRE(s != nullptr);
-        subjects.push_back(s);
-    }
-    CHECK(subjects[0] == theme_manager_get_breakpoint_subject());
-    for (int i = 0; i < 16; ++i) {
-        lv_subject_t* s =
-            lv_xml_get_subject(nullptr, ("swatch_" + std::to_string(i) + "_desc").c_str());
-        REQUIRE(s != nullptr);
-    }
-    CHECK(std::string(lv_subject_get_string(lv_xml_get_subject(nullptr, "swatch_0_desc"))) ==
-          "App background");
-    CHECK(std::string(lv_subject_get_string(lv_xml_get_subject(nullptr, "swatch_15_desc"))) ==
-          "Focus ring");
-    CHECK(theme_manager_get_changed_subject() != nullptr);
-}
 
 // theme_manager_deinit() delegates to this. It runs on a local instance because
 // tearing down the process-wide subjects mid-test would strip observers that
@@ -316,47 +255,4 @@ TEST_CASE("size suffix ladder agrees across its users", "[theme_pins][theme]") {
     CHECK_FALSE(helix::theme::detail::has_dynamic_suffix("space_md_larger"));
     CHECK(helix::theme::detail::tier_for_suffix("_light") == -1);
     CHECK(helix::theme::detail::tier_for_suffix("") == -1);
-}
-
-namespace {
-int g_changed_fires = 0;
-void count_cb(lv_observer_t*, lv_subject_t*) {
-    ++g_changed_fires;
-}
-} // namespace
-
-TEST_CASE_METHOD(LVGLUITestFixture, "a repeat init keeps the theme_changed generation",
-                 "[theme_pins][theme]") {
-    RestoreTheme restore;
-    const auto theme = helix::get_builtin_fallback_theme();
-    theme_manager_apply_theme(theme, true);
-    theme_manager_toggle_dark_mode();
-    const int g = generation();
-    REQUIRE(g > 0);
-
-    lv_observer_t* obs =
-        lv_subject_add_observer(theme_manager_get_changed_subject(), count_cb, nullptr);
-    g_changed_fires = 0; // add_observer notifies once with the current value
-
-    // A different mode forces a full rebuild without a deinit in between.
-    const int rebuilds = theme_manager_full_init_count();
-    theme_manager_init(lv_display_get_default(), !theme_manager_is_dark_mode());
-    REQUIRE(theme_manager_full_init_count() == rebuilds + 1);
-
-    CHECK(generation() == g);
-    CHECK(g_changed_fires == 0);
-    lv_observer_delete(obs);
-}
-
-// Every theme_changed observer reruns only when the value moves, so a change
-// notified after another writer moved the subject must still move it.
-TEST_CASE_METHOD(LVGLUITestFixture, "a theme change always moves the theme_changed generation",
-                 "[theme_pins][theme]") {
-    lv_subject_t* changed = theme_manager_get_changed_subject();
-    lv_subject_set_int(changed, generation() + 1);
-    const int moved = generation();
-
-    theme_manager_notify_change();
-
-    CHECK(generation() != moved);
 }

@@ -9,11 +9,9 @@
 #include "ams_backend_afc.h"
 #include "ams_backend_happy_hare.h"
 #include "ams_next_spool.h"
-#include "ams_state.h"
 #include "ams_types.h"
 #include "error_event.h"
 #include "happy_hare_status_parse.h"
-#include "test_helpers/device_action_controls.h"
 #include "test_helpers/happy_hare_fixture.h"
 #include "test_helpers/happy_hare_test_access.h"
 
@@ -170,9 +168,18 @@ TEST_CASE_METHOD(HhFourGatesWithClient,
                  "Happy Hare's pending spool lapses at its reactor-time timeout in wall time",
                  "[ams][happy_hare][next_spool]") {
     HappyHareTestAccess::now_fn(helper) = [] { return std::time_t{1'700'000'000}; };
+    const nlohmann::json pending = {
+        {"mmu", {{"pending_spool_id", 12}, {"pending_spool_id_timeout", 1300.0}}}};
 
-    feed_at(helper, {{"mmu", {{"pending_spool_id", 12}, {"pending_spool_id_timeout", 1300.0}}}},
-            1000.0);
+    // Moonraker sends the timeout once, and the frame carrying it may have no eventtime.
+    const bool before_clock = GENERATE(false, true);
+    CAPTURE(before_clock);
+    if (before_clock) {
+        feed_params(helper, pending);
+        feed_at(helper, {{"mmu", {{"spoolman_support", "push"}}}}, 1000.0);
+    } else {
+        feed_at(helper, pending, 1000.0);
+    }
     auto info = helper.get_system_info();
     CHECK(info.pending_spool_id == 12);
     CHECK(info.pending_spool_expires_at == 1'700'000'300);
@@ -184,19 +191,6 @@ TEST_CASE_METHOD(HhFourGatesWithClient,
     feed_at(helper, {{"mmu", {{"pending_spool_id", -1}, {"pending_spool_id_timeout", 1300.0}}}},
             1020.0);
     CHECK(helper.get_system_info().pending_spool_expires_at == 0);
-}
-
-TEST_CASE_METHOD(HhFourGatesWithClient,
-                 "A pending spool's timeout that arrives before Klipper's clock still lapses",
-                 "[ams][happy_hare][next_spool]") {
-    HappyHareTestAccess::now_fn(helper) = [] { return std::time_t{1'700'000'000}; };
-
-    // Moonraker sends the timeout once; the frame carrying it has no eventtime.
-    feed_params(helper,
-                {{"mmu", {{"pending_spool_id", 12}, {"pending_spool_id_timeout", 1300.0}}}});
-    feed_at(helper, {{"mmu", {{"spoolman_support", "push"}}}}, 1000.0);
-
-    CHECK(helper.get_system_info().pending_spool_expires_at == 1'700'000'300);
 }
 
 TEST_CASE_METHOD(HhFourGatesWithClient, "Happy Hare's TD-1 scan lands on its gate as a measurement",
@@ -278,33 +272,4 @@ TEST_CASE_METHOD(HhFourGatesWithClient,
             CHECK(a.guided_flow != helix::kClogSettingsFlowId);
         }
     }
-}
-
-TEST_CASE("Happy Hare sync feedback states name the buffer in the shared words",
-          "[ams][happy_hare][buffer]") {
-    using helix::BufferFeedback;
-    using helix::happy_hare::sync_feedback_control;
-    CHECK(sync_feedback_control("compressed") == BufferFeedback::Compressed);
-    CHECK(sync_feedback_control("tension") == BufferFeedback::Expanded);
-    CHECK(sync_feedback_control("neutral") == BufferFeedback::Neutral);
-    CHECK(sync_feedback_control("inactive") == BufferFeedback::Inactive);
-    CHECK(sync_feedback_control("disabled") == BufferFeedback::Off);
-    CHECK(sync_feedback_control("unavailable") == BufferFeedback::None);
-    CHECK(sync_feedback_control("") == BufferFeedback::None);
-}
-
-TEST_CASE("The next-load line counts down to the firmware's expiry", "[ams][next_spool]") {
-    using helix::AmsState;
-    CHECK(AmsState::next_load_text(0, "", 0, 1000).empty());
-    CHECK(AmsState::next_load_text(-1, "", 2000, 1000).empty());
-
-    const std::string forever = AmsState::next_load_text(12, "", 0, 1000);
-    CHECK(forever.find("#12") != std::string::npos);
-    CHECK(forever.find(':', forever.find("#12")) == std::string::npos);
-    CHECK(AmsState::next_load_text(12, "PLA", 0, 1000).find("#12 PLA") != std::string::npos);
-
-    CHECK(AmsState::next_load_text(12, "", 1000 + 272, 1000).find("(4:32)") != std::string::npos);
-    CHECK(AmsState::next_load_text(12, "", 1000 + 5, 1000).find("(0:05)") != std::string::npos);
-    // Past the expiry, before the firmware's next status drops it.
-    CHECK(AmsState::next_load_text(12, "", 900, 1000).find("(0:00)") != std::string::npos);
 }

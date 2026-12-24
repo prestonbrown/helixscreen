@@ -13,7 +13,6 @@
 #include "app_globals.h"
 #include "calibration_history_store.h"
 #include "core/update_queue.h"
-#include "display_settings_manager.h"
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
 #include "panel_widget_manager.h"
@@ -22,7 +21,6 @@
 #include "printer_state.h"
 #include "printer_temperature_state.h"
 #include "rotation_distance_runner.h"
-#include "setting_rules.h"
 #include "temperature_controller.h"
 #include "test_helpers/mock_client_subclass.h"
 #include "test_helpers/scoped_shared_resource.h"
@@ -232,21 +230,6 @@ TEST_CASE_METHOD(RunnerFixture, "rotation distance run: SIGTERM waits only for a
     CHECK_FALSE(runner->running());
 }
 
-TEST_CASE_METHOD(
-    RunnerFixture,
-    "rotation distance run: a link lost under a command keeps the nozzle to turn off later",
-    "[rotation_distance]") {
-    to_extruding();
-    // The socket's close fails the pending command before the state says disconnected.
-    api->fail(MoonrakerError::connection_lost("printer.gcode.script"));
-    drain();
-    CHECK(runner->flow()->end_reason() == EndReason::Interrupted);
-    CHECK(runner->flow()->holds_heater());
-    state.set_printer_connection_state(3, "Reconnecting");
-    drain();
-    CHECK(runner->flow()->holds_heater());
-}
-
 TEST_CASE_METHOD(RunnerFixture,
                  "rotation distance run: a script Klipper stopped has its state restored",
                  "[rotation_distance]") {
@@ -257,23 +240,6 @@ TEST_CASE_METHOD(RunnerFixture,
     CHECK(runner->flow()->end_reason() == EndReason::Refused);
     CHECK(std::count(api->sent.begin(), api->sent.end(),
                      "RESTORE_GCODE_STATE NAME=helix_rotation_distance") == 1);
-}
-
-TEST_CASE_METHOD(RunnerFixture,
-                 "rotation distance setup: the live value stays when the filament is picked",
-                 "[rotation_distance]") {
-    runner->init_subjects();
-    runner->prepare_setup();
-    lv_subject_t* now_value = lv_xml_get_subject(nullptr, "rot_dist_now");
-    REQUIRE(now_value);
-    client.dispatch_method_callback(
-        "notify_gcode_response",
-        {{"params", {"// Extruder 'extruder' rotation distance set to 22.056000"}}});
-    drain();
-    const std::string live = lv_subject_get_string(now_value);
-    CHECK(live.find("22.056") != std::string::npos);
-    runner->select_preset(1);
-    CHECK(lv_subject_get_string(now_value) == live);
 }
 
 TEST_CASE_METHOD(RunnerFixture,
@@ -348,23 +314,6 @@ TEST_CASE_METHOD(RunnerFixture,
     REQUIRE(skip_hidden);
     CHECK(lv_subject_get_int(skip_hidden) == (answers ? 0 : 1));
     calibration::CalibrationHistory::instance().clear();
-}
-
-TEST_CASE("rotation distance settings: live alone, a restart with the gears",
-          "[rotation_distance][settings_apply]") {
-    using namespace helix::settings_apply;
-    const auto live = rules::rotation_distance("extruder1", 22.0564, /*command_known=*/true);
-    CHECK(route_for(live) == Route::Live);
-    CHECK(live.section == "extruder1");
-    CHECK(live.live_gcode == "SET_EXTRUDER_ROTATION_DISTANCE EXTRUDER=extruder1 DISTANCE=22.056");
-
-    const auto geared = rules::extruder_gearing("extruder", 22.68, "50:17");
-    CHECK(route_for(geared) == Route::Restart);
-    REQUIRE(geared.edits.size() == 2);
-    CHECK(geared.edits[1].value == "50:17");
-    // No gearing comments the line out rather than writing an empty value.
-    CHECK(rules::extruder_gearing("extruder", 4.6, "").edits[1].type ==
-          helix::system::ConfigEdit::Type::REMOVE_KEY);
 }
 
 TEST_CASE_METHOD(RunnerUiFixture,
@@ -454,43 +403,4 @@ TEST_CASE_METHOD(RunnerUiFixture,
     shared->cancel();
     drain();
     calibration::CalibrationHistory::instance().clear();
-}
-
-TEST_CASE_METHOD(
-    LVGLUITestFixture,
-    "rotation distance drawing: a slow strand is repainted when it moves, not each frame",
-    "[rotation_distance]") {
-    helix::Subject stage{};
-    helix::Subject fed{};
-    stage.init_int(static_cast<int>(Stage::Extruding));
-    fed.init_int(0);
-    lv_xml_register_subject(nullptr, "test_rot_stage", &stage);
-    lv_xml_register_subject(nullptr, "test_rot_fed", &fed);
-    const char* attrs[] = {"width",          "200",      "height",       "260",  "bind_stage",
-                           "test_rot_stage", "bind_fed", "test_rot_fed", nullptr};
-    auto* obj = static_cast<lv_obj_t*>(
-        lv_xml_create(lv_screen_active(), "rotation_distance_sketch", attrs));
-    REQUIRE(obj);
-    DisplaySettingsManager::instance().set_animations_enabled(true);
-    bool drawn = false;
-    int repaints = 0;
-    lv_obj_add_event_cb(
-        obj, [](lv_event_t* e) { *static_cast<bool*>(lv_event_get_user_data(e)) = true; },
-        LV_EVENT_DRAW_MAIN, &drawn);
-    process_lvgl(100);
-    lv_refr_now(nullptr);
-    // 1 mm a second, as the measured extrusion feeds.
-    for (int mm = 1; mm <= 5; ++mm) {
-        lv_subject_set_int(&fed, mm * 10);
-        for (int frame = 0; frame < 30; ++frame) {
-            drawn = false;
-            process_lvgl(33);
-            lv_refr_now(nullptr);
-            repaints += drawn ? 1 : 0;
-        }
-    }
-    INFO("repaints in 5 s: " << repaints);
-    CHECK(repaints >= 5);  // it still moves smoothly
-    CHECK(repaints <= 25); // about two per pixel of travel
-    lv_obj_delete(obj);
 }

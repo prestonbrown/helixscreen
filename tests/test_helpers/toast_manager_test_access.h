@@ -55,9 +55,6 @@ class ToastManagerTestAccess {
     static bool refresh_duplicate(ToastManager& tm, ToastSeverity sev, const char* msg) {
         return tm.refresh_duplicate(sev, msg);
     }
-    static void user_close(ToastManager& tm, lv_obj_t* widget) {
-        tm.user_close_toast(tm.find_by_widget(widget));
-    }
     static void clear(ToastManager& tm) {
         tm.active_.clear();
     }

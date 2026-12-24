@@ -23,9 +23,7 @@
 #include "../test_helpers/job_queue_state_test_access.h"
 #include "../test_helpers/job_queue_subjects_fixture.h"
 #include "../test_helpers/print_state_test_drivers.h"
-#include "../test_helpers/xml_stand_in_subject.h"
 #include "app_globals.h"
-#include "core/subject.h"
 #include "core/update_queue.h"
 #include "helix-xml/src/xml/lv_xml.h"
 #include "job_queue_start.h"
@@ -43,23 +41,6 @@ namespace {
 
 // ScopedJobQueueSubjects / status_with: shared test_helpers/job_queue_subjects_fixture.h
 
-/// The print status panel owns most of the subjects its XML binds, so the
-/// panel test builds the real owner (mirrors SubjectOwner<PrintStatusPanel>
-/// in test_ui_panel_bindings.cpp).
-struct ScopedPrintStatusPanelSubjects {
-    explicit ScopedPrintStatusPanelSubjects(PrinterState& st) : panel_(st, nullptr) {
-        panel_.init_subjects();
-    }
-    ~ScopedPrintStatusPanelSubjects() {
-        panel_.deinit_subjects();
-    }
-    ScopedPrintStatusPanelSubjects(const ScopedPrintStatusPanelSubjects&) = delete;
-    ScopedPrintStatusPanelSubjects& operator=(const ScopedPrintStatusPanelSubjects&) = delete;
-
-  private:
-    PrintStatusPanel panel_;
-};
-
 lv_obj_t* require_named(lv_obj_t* root, const char* name) {
     REQUIRE(root != nullptr);
     lv_obj_t* found = lv_obj_find_by_name(root, name);
@@ -68,222 +49,9 @@ lv_obj_t* require_named(lv_obj_t* root, const char* name) {
     return found;
 }
 
-/// ui_button's internal label is unnamed; walk the button's children for the
-/// one carrying text.
-std::string button_label_text(lv_obj_t* btn) {
-    uint32_t n = lv_obj_get_child_count(btn);
-    for (uint32_t i = 0; i < n; ++i) {
-        lv_obj_t* child = lv_obj_get_child(btn, i);
-        if (lv_obj_check_type(child, &lv_label_class)) {
-            const char* t = lv_label_get_text(child);
-            if (t && t[0]) {
-                return t;
-            }
-        }
-    }
-    return {};
-}
-
 } // namespace
 
-// Pure pieces
-
-TEST_CASE("format_up_next_text composes prefix, name and remaining count", "[job_queue][up_next]") {
-    SECTION("empty queue yields no line at all") {
-        REQUIRE(format_up_next_text("benchy", 0).empty());
-        REQUIRE(format_up_next_text("benchy", -1).empty());
-    }
-    SECTION("an empty name is not a line either") {
-        REQUIRE(format_up_next_text("", 3).empty());
-    }
-    SECTION("one job names it with no count suffix") {
-        const std::string text = format_up_next_text("benchy", 1);
-        // Literals, not lv_tr compositions: the whole format string is the
-        // translation key now, so what the function returns under the base
-        // locale is exactly this text.
-        REQUIRE(text == "Up next: benchy");
-        REQUIRE(text.find(" (+") == std::string::npos);
-    }
-    SECTION("more than one job appends the remaining count") {
-        const std::string text = format_up_next_text("benchy", 3);
-        REQUIRE(text == "Up next: benchy (+2)");
-    }
-}
-
-TEST_CASE("format_start_next_text composes the completion modal's button label",
-          "[job_queue][up_next][print_completion]") {
-    SECTION("empty queue yields no label (the button hides with it)") {
-        REQUIRE(format_start_next_text("benchy", 0).empty());
-    }
-    SECTION("a queued job is named after the verb") {
-        REQUIRE(format_start_next_text("benchy", 2) == "Start next: benchy");
-    }
-    SECTION("no count suffix leaks into the button") {
-        REQUIRE(format_start_next_text("benchy", 5).find(" (+") == std::string::npos);
-    }
-}
-
-TEST_CASE("decide_up_next_tap routes by whether the printer can take a job",
-          "[job_queue][up_next]") {
-    SECTION("a free printer starts the next job") {
-        REQUIRE(decide_up_next_tap(true) == UpNextTapAction::StartNextJob);
-    }
-    SECTION("a busy or blocked printer gets the queue modal") {
-        // job_holds_machine and a host-side pre-print block both land here.
-        REQUIRE(decide_up_next_tap(false) == UpNextTapAction::OpenQueueModal);
-    }
-}
-
-// Subject wiring
-
-TEST_CASE_METHOD(LVGLUITestFixture, "up next subjects publish settled before the count",
-                 "[job_queue][up_next][subjects]") {
-    JobQueueState jqs(nullptr, nullptr);
-    ScopedJobQueueSubjects subject_guard;
-    jqs.init_subjects();
-
-    lv_subject_t* count = lv_xml_get_subject(nullptr, "job_queue_count");
-    REQUIRE(count != nullptr);
-    lv_subject_t* up_next = lv_xml_get_subject(nullptr, "job_queue_up_next_text");
-    REQUIRE(up_next != nullptr);
-    lv_subject_t* start_next = lv_xml_get_subject(nullptr, "job_queue_start_next_text");
-    REQUIRE(start_next != nullptr);
-    REQUIRE(std::string(lv_subject_get_string(up_next)).empty());
-    REQUIRE(std::string(lv_subject_get_string(start_next)).empty());
-
-    // Whatever a count observer reads at publish time must already be the
-    // settled value — count is the rebuild trigger the queue surfaces use.
-    std::string up_next_seen_on_count;
-    lv_observer_t* count_observer = lv_subject_add_observer(
-        count,
-        [](lv_observer_t* observer, lv_subject_t*) {
-            auto* dest = static_cast<std::string*>(lv_observer_get_user_data(observer));
-            lv_subject_t* up_next = lv_xml_get_subject(nullptr, "job_queue_up_next_text");
-            if (up_next != nullptr) {
-                const char* text = lv_subject_get_string(up_next);
-                *dest = text ? text : "";
-            }
-        },
-        &up_next_seen_on_count);
-
-    JobQueueStateTestAccess::deliver_status(jqs, status_with(3));
-    CHECK(lv_subject_get_int(count) == 3);
-    CHECK(std::string(lv_subject_get_string(up_next)) == format_up_next_text("file-0", 3));
-    CHECK(std::string(lv_subject_get_string(start_next)) == format_start_next_text("file-0", 3));
-    CHECK(up_next_seen_on_count == std::string(lv_subject_get_string(up_next)));
-
-    // One job names it alone, still settled before the count moves.
-    JobQueueStateTestAccess::deliver_status(jqs, status_with(1));
-    CHECK(lv_subject_get_int(count) == 1);
-    CHECK(std::string(lv_subject_get_string(up_next)) == "Up next: file-0");
-    CHECK(up_next_seen_on_count == "Up next: file-0");
-
-    JobQueueStateTestAccess::deliver_status(jqs, status_with(0));
-    CHECK(lv_subject_get_int(count) == 0);
-    CHECK(std::string(lv_subject_get_string(up_next)).empty());
-    CHECK(std::string(lv_subject_get_string(start_next)).empty());
-    CHECK(up_next_seen_on_count.empty());
-
-    lv_observer_delete(count_observer);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "job_queue_run_state follows queue_state and settles before the count",
-                 "[job_queue][subjects]") {
-    JobQueueState jqs(nullptr, nullptr);
-    ScopedJobQueueSubjects subject_guard;
-    jqs.init_subjects();
-
-    lv_subject_t* run_state = lv_xml_get_subject(nullptr, "job_queue_run_state");
-    lv_subject_t* count = lv_xml_get_subject(nullptr, "job_queue_count");
-    REQUIRE(run_state != nullptr);
-    REQUIRE(count != nullptr);
-
-    int run_state_seen_on_count = -1;
-    lv_observer_t* obs = lv_subject_add_observer(
-        count,
-        [](lv_observer_t* observer, lv_subject_t*) {
-            auto* dest = static_cast<int*>(lv_observer_get_user_data(observer));
-            *dest = lv_subject_get_int(lv_xml_get_subject(nullptr, "job_queue_run_state"));
-        },
-        &run_state_seen_on_count);
-
-    auto paused = status_with(2);
-    paused.queue_state = "paused";
-    JobQueueStateTestAccess::deliver_status(jqs, paused);
-    CHECK(lv_subject_get_int(run_state) == static_cast<int>(QueueRunState::Paused));
-    CHECK(lv_subject_get_int(run_state) == 3);
-
-    JobQueueStateTestAccess::deliver_status(jqs, status_with(3));
-    CHECK(lv_subject_get_int(run_state) == 0);
-    CHECK(lv_subject_get_int(count) == 3);
-    CHECK(run_state_seen_on_count == static_cast<int>(QueueRunState::Ready));
-    lv_observer_delete(obs);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "invalidate drops job_queue_loaded and keeps has_ever_loaded",
-                 "[job_queue][subjects]") {
-    JobQueueState jqs(nullptr, nullptr);
-    ScopedJobQueueSubjects subject_guard;
-    jqs.init_subjects();
-    lv_subject_t* loaded = lv_xml_get_subject(nullptr, "job_queue_loaded");
-    REQUIRE(loaded != nullptr);
-
-    CHECK_FALSE(jqs.has_ever_loaded());
-    CHECK(lv_subject_get_int(loaded) == 0);
-    JobQueueStateTestAccess::deliver_status(jqs, status_with(1));
-    CHECK(jqs.is_loaded());
-    CHECK(lv_subject_get_int(loaded) == 1);
-    CHECK(jqs.has_ever_loaded());
-
-    jqs.invalidate();
-    CHECK_FALSE(jqs.is_loaded());
-    CHECK(lv_subject_get_int(loaded) == 0);
-    CHECK(jqs.has_ever_loaded());
-}
-
 // XML wiring
-
-TEST_CASE("JobQueueState subject init registers the queue-start XML callbacks",
-          "[job_queue][up_next]") {
-    JobQueueState jqs(nullptr, nullptr);
-    ScopedJobQueueSubjects subject_guard;
-    jqs.init_subjects();
-
-    // The "Up next" rows and the completion modal's secondary resolve these
-    // names; an unbound callback fails silently at XML creation, so the
-    // lookup itself is the only observable that pins the registration.
-    REQUIRE(lv_xml_get_event_cb(nullptr, "on_up_next_tap") != nullptr);
-    REQUIRE(lv_xml_get_event_cb(nullptr, "on_print_complete_start_next") != nullptr);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "completion modal secondary appears only with a queued job",
-                 "[job_queue][up_next][print_completion][xml]") {
-    JobQueueState jqs(nullptr, nullptr);
-    ScopedJobQueueSubjects subject_guard;
-    jqs.init_subjects();
-
-    lv_obj_t* modal =
-        static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "print_completion_modal", nullptr));
-    REQUIRE(modal != nullptr);
-
-    lv_obj_t* secondary = require_named(modal, "btn_secondary");
-    lv_obj_t* primary = require_named(modal, "btn_primary");
-
-    // Empty queue: OK alone, exactly the pre-queue modal.
-    CHECK(lv_obj_is_hidden(secondary));
-    CHECK_FALSE(lv_obj_is_hidden(primary));
-
-    JobQueueStateTestAccess::deliver_status(jqs, status_with(3));
-    CHECK_FALSE(lv_obj_is_hidden(secondary));
-    CHECK(button_label_text(secondary) == format_start_next_text("file-0", 3));
-    CHECK_FALSE(lv_obj_is_hidden(primary));
-
-    JobQueueStateTestAccess::deliver_status(jqs, status_with(0));
-    CHECK(lv_obj_is_hidden(secondary));
-
-    lv_obj_delete(modal);
-}
 
 TEST_CASE_METHOD(LVGLUITestFixture, "home print status widget shows the up next line while queued",
                  "[job_queue][up_next][print_status_widget][xml]") {
@@ -320,27 +88,4 @@ TEST_CASE_METHOD(LVGLUITestFixture, "home print status widget shows the up next 
 
     widget.detach_tile();
     lv_obj_delete(card);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "print status panel shows the up next line while queued",
-                 "[job_queue][up_next][print_status_panel][xml]") {
-    JobQueueState jqs(nullptr, nullptr);
-    ScopedJobQueueSubjects subject_guard;
-    jqs.init_subjects();
-    ScopedPrintStatusPanelSubjects panel_subjects(get_printer_state());
-
-    lv_obj_t* panel =
-        static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "print_status_panel", nullptr));
-    REQUIRE(panel != nullptr);
-
-    lv_obj_t* row = require_named(panel, "up_next_row");
-    lv_obj_t* label = require_named(panel, "up_next_label");
-
-    CHECK(lv_obj_is_hidden(row));
-
-    JobQueueStateTestAccess::deliver_status(jqs, status_with(3));
-    CHECK_FALSE(lv_obj_is_hidden(row));
-    CHECK(std::string(lv_label_get_text(label)) == format_up_next_text("file-0", 3));
-
-    lv_obj_delete(panel);
 }

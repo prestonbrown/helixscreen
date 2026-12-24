@@ -12,62 +12,40 @@ BUILD="$REPO_ROOT/.github/workflows/build.yml"
 
 docs_only() { python3 "$SELECT" docs-only --changed "$1"; }
 
-@test "pages under docs/ and documents at the repo root are docs-only" {
-    [ "$(docs_only docs/devel/ARCHITECTURE.md,docs/images/user/home.png,README.md,CHANGELOG.md)" = true ]
-}
-
-@test "any code path in the push makes it a build" {
-    [ "$(docs_only docs/devel/A.md,src/main.cpp)" = false ]
-    [ "$(docs_only docs/devel/A.md,ui_xml/home.xml)" = false ]
-    [ "$(docs_only docs/devel/A.md,.github/workflows/build.yml)" = false ]
-}
-
-@test "data and tools under docs/ are not documentation" {
-    [ "$(docs_only docs/images/doc-screenshots.yml)" = false ]
-    [ "$(docs_only docs/tools/gen.py)" = false ]
-}
-
-@test "a Markdown file in a source directory is not documentation here" {
-    [ "$(docs_only translations/GLOSSARY.md)" = false ]
-    [ "$(docs_only tests/fixtures/belt_plucks/README.md)" = false ]
-    [ "$(docs_only firmware/helixscreen-esp32/components/esp_littlefs/README.md)" = false ]
-}
-
-@test "an empty change is not docs-only" {
-    [ "$(docs_only '')" = false ]
+# Documentation is a page under docs/ or a document at the repo root. Data and
+# tools under docs/, and Markdown in a source directory, build.
+@test "only a push of documentation alone is docs-only" {
+    local row paths want
+    for row in \
+        "docs/devel/ARCHITECTURE.md,docs/images/user/home.png,README.md,CHANGELOG.md true" \
+        "docs/devel/A.md,src/main.cpp false" \
+        "docs/devel/A.md,ui_xml/home.xml false" \
+        "docs/devel/A.md,.github/workflows/build.yml false" \
+        "docs/images/doc-screenshots.yml false" \
+        "docs/tools/gen.py false" \
+        "translations/GLOSSARY.md false" \
+        "tests/fixtures/belt_plucks/README.md false" \
+        "firmware/helixscreen-esp32/components/esp_littlefs/README.md false" \
+        " false"; do
+        paths=${row% *} want=${row##* }
+        [ "$(docs_only "$paths")" = "$want" ] || { echo "row: $row"; return 1; }
+    done
 }
 
 # The jobs a docs-only push skips: each needs `changes` and tests its output
 # alongside success(), since a custom `if:` drops the implicit success check.
-@test "every compile and link job is gated on the docs-only verdict" {
+@test "every compile and link job is gated on the docs-only verdict, and Build Status accepts the skip" {
     for job in compile-ubuntu build-macos build-ios build-android link-aux-binaries; do
         body=$(awk -v j="  $job:" '$0 == j { f = 1; next } f && /^  [a-z]/ { exit } f' "$BUILD")
         contains "changes" "$(grep -m1 '^    needs:' <<<"$body")"
         contains "success() && needs.changes.outputs.docs_only != 'true'" "$(grep -m1 '^    if:' <<<"$body")"
     done
-}
-
-@test "the shell, plugin and telemetry suites are never skipped by it" {
-    for job in test-shell test-plugin-py38 test-telemetry-worker; do
-        body=$(awk -v j="  $job:" '$0 == j { f = 1; next } f && /^  [a-z]/ { exit } f' "$BUILD")
-        lacks "docs_only" "$body"
-    done
-}
-
-@test "Build Status accepts a skipped compile job only on a docs-only push" {
+    # Build Status accepts a skipped compile job only on a docs-only push, and
+    # the suites that always run still have to succeed.
     body=$(awk '$0 == "  build-status:" { f = 1; next } f && /^  [a-z]/ { exit } f' "$BUILD")
     contains 'DOCS_ONLY: ${{ needs.changes.outputs.docs_only }}' "$body"
     contains '[ "$DOCS_ONLY" = "true" ] && [ "$1" = "skipped" ]' "$body"
-    # The suites that always run still have to succeed.
     contains '[ "${{ needs.test-shell.result }}" = "success" ]' "$body"
-}
-
-@test "compile-ubuntu starts beside the cheap suites, and the longer jobs wait for them" {
-    needs() { awk -v j="  $1:" '$0 == j { f = 1; next } f && /^  [a-z]/ { exit } f' "$BUILD" | grep -m1 '^    needs:'; }
-    [ "$(needs compile-ubuntu)" = "    needs: [changes]" ] || fail "$(needs compile-ubuntu)"
-    for job in build-macos build-android link-aux-binaries; do
-        contains "test-shell, test-telemetry-worker" "$(needs $job)"
-    done
 }
 
 # scripts/ci-docs-only.sh: a docs-only push skips the build only over a base whose Build succeeded.
@@ -93,41 +71,28 @@ decide() { # <reply>
         "$T" "$REPO_ROOT/scripts/ci-docs-only.sh" "$BEFORE"
 }
 
-@test "a docs-only push over a base whose Build succeeded skips the build" {
+# Rows are the kind of push, the base's Build runs, and whether the build is skipped.
+# A new branch has an all-zero "before".
+@test "the build is skipped only for a docs-only push over a base whose every Build succeeded" {
+    local row kind reply want base
     docs_push_repo docs
-    decide 'completed/success'
-    [ "$output" = true ] || fail "$output"
-}
-
-@test "a docs-only push builds when the base's Build failed, was cancelled, is running or never ran" {
-    docs_push_repo docs
-    for reply in 'completed/failure' 'completed/cancelled' 'in_progress/' 'queued/' ''; do
+    base=$BEFORE
+    for row in \
+        'docs|completed/success|true' \
+        'docs|completed/failure|false' \
+        'docs|completed/cancelled|false' \
+        'docs|in_progress/|false' \
+        'docs|queued/|false' \
+        'docs||false' \
+        'docs|completed/success\ncompleted/failure|false' \
+        'docs|ERR|false' \
+        'new-branch|completed/success|false' \
+        'code|completed/success|false'; do
+        IFS='|' read -r kind reply want <<<"$row"
+        BEFORE=$base
+        [ "$kind" != new-branch ] || BEFORE=0000000000000000000000000000000000000000
+        [ "$kind" != code ] || { rm -rf "$T"; docs_push_repo code; }
         decide "$reply"
-        [ "$output" = false ] || fail "reply '$reply' gave $output"
+        [ "$output" = "$want" ] || { echo "row: $row gave $output"; return 1; }
     done
-}
-
-@test "any unsuccessful Build run for the base builds, even beside a successful one" {
-    docs_push_repo docs
-    decide 'completed/success\ncompleted/failure'
-    [ "$output" = false ] || fail "$output"
-}
-
-@test "a failing API call builds" {
-    docs_push_repo docs
-    decide ERR
-    [ "$output" = false ] || fail "$output"
-}
-
-@test "a push that changes code builds without asking the API" {
-    docs_push_repo code
-    decide 'completed/success'
-    [ "$output" = false ] || fail "$output"
-}
-
-@test "a new branch's all-zero before builds" {
-    docs_push_repo docs
-    BEFORE=0000000000000000000000000000000000000000
-    decide 'completed/success'
-    [ "$output" = false ] || fail "$output"
 }

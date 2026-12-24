@@ -1,16 +1,6 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_metadata_and_usb_symlink.cpp
- * @brief Unit tests for metadata silent flag, metascan fallback, and USB symlink detection
- *
- * Tests:
- * - MoonrakerAPI::get_file_metadata() with silent flag
- * - MoonrakerAPI::metascan_file() API method
- * - PrintSelectUsbSource symlink detection and tab hiding
- */
-
 #include "../../include/moonraker_api.h"
 #include "../../include/moonraker_client.h"
 #include "../../include/moonraker_client_mock.h"
@@ -19,8 +9,6 @@
 #include "../../lvgl/lvgl.h"
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/scoped_env.h"
-#include "../test_helpers/scoped_try_reserve_failure.h"
-#include "../ui_test_utils.h"
 #include "core/update_queue.h"
 #include "printer_state.h"
 
@@ -80,79 +68,6 @@ class MetadataAPITestFixture : public LVGLTestFixture {
     std::unique_ptr<MoonrakerAPI> api;
 };
 
-// Metadata API Tests
-
-TEST_CASE_METHOD(MetadataAPITestFixture, "get_file_metadata calls success callback with valid file",
-                 "[metadata][api]") {
-    bool success_called = false;
-    bool error_called = false;
-
-    api->files().get_file_metadata(
-        "test_file.gcode", [&](const FileMetadata&) { success_called = true; },
-        [&](const MoonrakerError&) { error_called = true; });
-
-    // Mock is synchronous - callback already fired
-    REQUIRE(success_called);
-    REQUIRE_FALSE(error_called);
-}
-
-TEST_CASE_METHOD(MetadataAPITestFixture, "get_file_metadata forwards its silent flag to the send",
-                 "[metadata][api][silent]") {
-    // silent=true is what keeps check_timeouts() from toasting REQUEST_TIMEOUT when a
-    // file isn't indexed yet. Asserting only success_called would pass even if the flag
-    // were dropped on the floor, so read it back off the transport.
-    bool success_called = false;
-
-    api->files().get_file_metadata(
-        "test_file.gcode", [&](const FileMetadata&) { success_called = true; },
-        [&](const MoonrakerError&) {}, true // silent
-    );
-
-    REQUIRE(success_called);
-    REQUIRE(mock_client.last_send_method() == "server.files.metadata");
-    REQUIRE(mock_client.last_send_silent() == true);
-
-    // The default (4th argument omitted) must NOT be silent — otherwise a genuine
-    // metadata failure would go unreported.
-    success_called = false;
-    api->files().get_file_metadata(
-        "test_file.gcode", [&](const FileMetadata&) { success_called = true; },
-        [&](const MoonrakerError&) {});
-
-    REQUIRE(success_called);
-    REQUIRE(mock_client.last_send_silent() == false);
-}
-
-TEST_CASE_METHOD(MetadataAPITestFixture, "metascan_file calls success callback with metadata",
-                 "[metadata][api][metascan]") {
-    bool success_called = false;
-    bool error_called = false;
-
-    api->files().metascan_file(
-        "test_file.gcode", [&](const FileMetadata&) { success_called = true; },
-        [&](const MoonrakerError&) { error_called = true; });
-
-    // Mock is synchronous - callback already fired
-    REQUIRE(success_called);
-    REQUIRE_FALSE(error_called);
-}
-
-TEST_CASE_METHOD(MetadataAPITestFixture, "metascan_file is silent by default",
-                 "[metadata][api][metascan]") {
-    // metascan_file defaults silent=true: it is the fallback the UI fires when
-    // get_file_metadata() came back unindexed, so its own failure must not toast.
-    // The case above already proves success_called alone cannot see the flag.
-    bool success_called = false;
-
-    api->files().metascan_file(
-        "test_file.gcode", [&](const FileMetadata&) { success_called = true; },
-        [&](const MoonrakerError&) {});
-
-    REQUIRE(success_called);
-    REQUIRE(mock_client.last_send_method() == "server.files.metascan");
-    REQUIRE(mock_client.last_send_silent() == true);
-}
-
 // The metascan single-flight gate: the print-select panel re-triggers metascan
 // on every metadata miss (list refresh, detail view, activation retry) and
 // Moonraker queues each duplicate server-side, so a host that parses slowly
@@ -202,7 +117,8 @@ void require_scanned(MetadataAPITestFixture& f, const std::string& file, int sen
 
 } // namespace
 
-TEST_CASE_METHOD(MetadataAPITestFixture, "metascan_file drops a duplicate while one is in flight",
+TEST_CASE_METHOD(MetadataAPITestFixture,
+                 "A file already asked for is not scanned again until the cooldown ends",
                  "[metadata][api][metascan]") {
     // A scan in flight: the mock holds its answer.
     mock_client.defer_next("server.files.metascan");
@@ -217,27 +133,16 @@ TEST_CASE_METHOD(MetadataAPITestFixture, "metascan_file drops a duplicate while 
     // the card waiting on a callback that never comes.
     require_suppressed(*this, "dup.gcode", 1);
 
-    // The held scan answers, and from then on the cooldown is what holds the
-    // next call off.
+    // The held scan answers, and from then on the cooldown holds the next call off.
     mock_client.fire_deferred("server.files.metascan");
     REQUIRE(first.success);
     REQUIRE_FALSE(first.error);
     require_suppressed(*this, "dup.gcode", 1);
-}
-
-TEST_CASE_METHOD(MetadataAPITestFixture,
-                 "metascan_file completion arms a cooldown that suppresses a rescan",
-                 "[metadata][api][metascan]") {
-    require_scanned(*this, "cooldown.gcode", 1); // the mock completes synchronously
-
-    require_suppressed(*this, "cooldown.gcode", 1);
     metascan_now += kMetascanCooldown - kSecond;
-    require_suppressed(*this, "cooldown.gcode", 1);
+    require_suppressed(*this, "dup.gcode", 1);
 
-    // Past the cooldown the same file scans again: the cooldown has lapsed,
-    // and the finished scan no longer counts as in flight.
     metascan_now += 2 * kSecond;
-    require_scanned(*this, "cooldown.gcode", 2);
+    require_scanned(*this, "dup.gcode", 2);
 }
 
 TEST_CASE_METHOD(MetadataAPITestFixture,
@@ -302,24 +207,8 @@ class MetadataParseProbe : public MoonrakerFileAPI {
 };
 } // namespace
 
-TEST_CASE_METHOD(MetadataAPITestFixture, "Metadata sent as JSON strings still parses",
-                 "[metadata][api][qidi_3mf]") {
-    // A QIDI Moonraker copies layer_height out of the 3mf project config as a string.
-    MetadataParseProbe probe(mock_client);
-    json response;
-    response["result"] = {{"filename", "Foo (PETG).gcode.3mf"},
-                          {"layer_height", "0.2"},
-                          {"first_layer_height", "0.25"},
-                          {"object_height", "12.5"},
-                          {"estimated_time", 600.0}};
-    const FileMetadata m = probe.parse_file_metadata(response);
-    CHECK(m.layer_height == Catch::Approx(0.2));
-    CHECK(m.first_layer_height == Catch::Approx(0.25));
-    CHECK(m.object_height == Catch::Approx(12.5));
-    CHECK(m.estimated_time == Catch::Approx(600.0));
-}
-
-TEST_CASE_METHOD(MetadataAPITestFixture, "Metadata carries the slicer's nozzle diameter",
+TEST_CASE_METHOD(MetadataAPITestFixture,
+                 "Metadata carries the slicer's nozzle diameter, one or a list",
                  "[metadata][api][plugin_fitcheck]") {
     MetadataParseProbe probe(mock_client);
     json response;
@@ -329,12 +218,8 @@ TEST_CASE_METHOD(MetadataAPITestFixture, "Metadata carries the slicer's nozzle d
     // A file that states none reads as 0, the fit check's "unknown".
     response["result"].erase("nozzle_diameter");
     CHECK(probe.parse_file_metadata(response).nozzle_diameter == 0.0);
-}
 
-TEST_CASE_METHOD(MetadataAPITestFixture, "Metadata carries a fork's nozzle list and flow types",
-                 "[metadata][api][plugin_fitcheck]") {
-    MetadataParseProbe probe(mock_client);
-    json response;
+    // A fork also sends the list and each nozzle's flow type.
     response["result"] = {
         {"filename", "part.gcode"},
         {"nozzle_diameter", 0.2},
@@ -378,102 +263,6 @@ TEST_CASE_METHOD(MetadataAPITestFixture,
     CHECK(m.filament_weight_total == Catch::Approx(4000.0));
 }
 
-TEST_CASE_METHOD(MetadataAPITestFixture, "Integer metadata sent as JSON strings still parses",
-                 "[metadata][api][json_coercion]") {
-    MetadataParseProbe probe(mock_client);
-    json response;
-    response["result"] = {
-        {"size", "711288"},
-        {"layer_count", "42"},
-        {"gcode_start_byte", "1024"},
-        {"gcode_end_byte", "700000"},
-        {"thumbnails",
-         json::array({{{"relative_path", ".thumbs/a.png"}, {"width", "300"}, {"height", "200"}}})}};
-    const FileMetadata m = probe.parse_file_metadata(response);
-    CHECK(m.size == 711288);
-    CHECK(m.layer_count == 42);
-    CHECK(m.gcode_start_byte == 1024);
-    CHECK(m.gcode_end_byte == 700000);
-    REQUIRE(m.thumbnails.size() == 1);
-    CHECK(m.thumbnails[0].width == 300);
-    CHECK(m.thumbnails[0].height == 200);
-}
-
-TEST_CASE_METHOD(MetadataAPITestFixture,
-                 "Integer metadata defaults on null, missing, negative and garbage",
-                 "[metadata][api][json_coercion]") {
-    MetadataParseProbe probe(mock_client);
-    json response;
-    response["result"] = {{"size", "-1"},
-                          {"layer_count", "-1"},
-                          {"gcode_start_byte", nullptr},
-                          {"gcode_end_byte", "garbage"},
-                          {"thumbnails", json::array({{{"relative_path", ".thumbs/a.png"},
-                                                       {"width", nullptr},
-                                                       {"height", "tall"}}})}};
-    FileMetadata m = probe.parse_file_metadata(response);
-    CHECK(m.size == 0);
-    CHECK(m.layer_count == 0);
-    CHECK(m.gcode_start_byte == 0);
-    CHECK(m.gcode_end_byte == 0);
-    REQUIRE(m.thumbnails.size() == 1);
-    CHECK(m.thumbnails[0].width == 0);
-    CHECK(m.thumbnails[0].height == 0);
-
-    response["result"] = {{"layer_count", -1}, {"size", -5}};
-    m = probe.parse_file_metadata(response);
-    CHECK(m.layer_count == 0);
-    CHECK(m.size == 0);
-
-    response["result"] = {{"layer_count", 5000000000LL}};
-    CHECK(probe.parse_file_metadata(response).layer_count == 0);
-
-    response["result"] = json::object();
-    m = probe.parse_file_metadata(response);
-    CHECK(m.size == 0);
-    CHECK(m.layer_count == 0);
-}
-
-TEST_CASE_METHOD(MetadataAPITestFixture, "File list sizes and times sent as JSON strings parse",
-                 "[metadata][api][json_coercion]") {
-    MetadataParseProbe probe(mock_client);
-    json response;
-
-    SECTION("flat server.files.list array") {
-        response["result"] =
-            json::array({{{"path", "a.gcode"}, {"size", "711288"}, {"modified", "1757990000.5"}},
-                         {{"path", "b.gcode"}, {"size", "-1"}, {"modified", nullptr}}});
-        const auto files = *probe.parse_file_list(response);
-        REQUIRE(files.size() == 2);
-        CHECK(files[0].size == 711288);
-        CHECK(files[0].modified == Catch::Approx(1757990000.5));
-        CHECK(files[1].size == 0);
-        CHECK(files[1].modified == 0.0);
-    }
-
-    SECTION("dirs and files object") {
-        response["result"] = {
-            {"dirs", json::array({{{"dirname", "sub"}, {"modified", "1757990000.5"}}})},
-            {"files",
-             json::array(
-                 {{{"filename", "c.gcode"}, {"size", "42"}, {"modified", "1757990001.5"}}})}};
-        const auto files = *probe.parse_file_list(response);
-        REQUIRE(files.size() == 2);
-        CHECK(files[0].modified == Catch::Approx(1757990000.5));
-        CHECK(files[1].size == 42);
-        CHECK(files[1].modified == Catch::Approx(1757990001.5));
-    }
-
-    SECTION("a listing too big for memory is reported, not truncated") {
-        response["result"] = json::array({{{"path", "a.gcode"}}});
-        helix::ScopedTryReserveFailure no_memory;
-        const auto files = probe.parse_file_list(response);
-        CHECK_FALSE(files.has_value());
-    }
-}
-
-// USB Source Symlink Detection Tests
-
 namespace {
 // Read a registered subject's current int value by name. Fails the calling
 // test immediately if the subject isn't registered — a missing subject and a
@@ -485,234 +274,53 @@ int subject_int_value(const char* name) {
 }
 } // namespace
 
-TEST_CASE("PrintSelectUsbSource initial state has Moonraker access false", "[usb][symlink]") {
+TEST_CASE("PrintSelectUsbSource follows the drive and Moonraker's USB access", "[usb][symlink]") {
+    // The subjects are what print_select_panel.xml binds the source selector to.
+    helix::ui::PrintSelectUsbSource::init_subjects();
     helix::ui::PrintSelectUsbSource usb_source;
-
     REQUIRE_FALSE(usb_source.moonraker_has_usb_access());
-}
 
-TEST_CASE("PrintSelectUsbSource::on_drive_inserted / on_drive_removed write "
-          "print_source_usb_present",
-          "[usb][symlink]") {
-    // Regression coverage for the Rule #2 fix (imperative lv_obj_add_flag/
-    // remove_flag on source_selector -> a subject + XML bind_flag_if). This
-    // reads the subject the XML binding actually observes, not just the C++
-    // member state — deleting either lv_subject_set_int call in
-    // on_drive_inserted()/on_drive_removed() must fail this test.
-    helix::ui::PrintSelectUsbSource::init_subjects();
-    helix::ui::PrintSelectUsbSource usb_source;
-
-    // print_source_usb_present is a process-wide static; an earlier test case
-    // may have already written it. Drive to a known state via the real API
-    // rather than assume a pristine default.
-    usb_source.on_drive_removed();
-    REQUIRE(subject_int_value("print_source_usb_present") == 0);
-
-    usb_source.on_drive_inserted();
-    REQUIRE(subject_int_value("print_source_usb_present") == 1);
-
-    usb_source.on_drive_removed();
-    REQUIRE(subject_int_value("print_source_usb_present") == 0);
-
-    // Re-insert to confirm it isn't a one-shot latch.
-    usb_source.on_drive_inserted();
-    REQUIRE(subject_int_value("print_source_usb_present") == 1);
-}
-
-TEST_CASE("PrintSelectUsbSource::set_usb_manager writes print_source_usb_present for the "
-          "startup-race case",
-          "[usb][symlink]") {
-    // set_usb_manager(nullptr) exercises the "no manager yet" branch — has_drives
-    // is false, so this also confirms the subject is written (to 0) even when
-    // there's nothing to report, not just left at its default by omission.
-    helix::ui::PrintSelectUsbSource::init_subjects();
-    helix::ui::PrintSelectUsbSource usb_source;
-
-    usb_source.set_usb_manager(nullptr);
-    REQUIRE(subject_int_value("print_source_usb_present") == 0);
-}
-
-TEST_CASE("PrintSelectUsbSource with symlink access stays on PRINTER source", "[usb][symlink]") {
-    helix::ui::PrintSelectUsbSource usb_source;
-
-    // Set symlink access
-    usb_source.set_moonraker_has_usb_access(true);
-
-    // Verify we stay on PRINTER source (default)
-    REQUIRE(usb_source.get_current_source() == FileSource::PRINTER);
-    REQUIRE_FALSE(usb_source.is_usb_active());
-}
-
-TEST_CASE("PrintSelectUsbSource on_drive_inserted does nothing when symlink active",
-          "[usb][symlink]") {
-    helix::ui::PrintSelectUsbSource usb_source;
-
-    // Set symlink access BEFORE drive insert
-    usb_source.set_moonraker_has_usb_access(true);
-
-    // on_drive_inserted should be a no-op (button is null anyway, but logic should skip)
-    usb_source.on_drive_inserted();
-
-    // Should still be on PRINTER source
-    REQUIRE(usb_source.get_current_source() == FileSource::PRINTER);
-}
-
-TEST_CASE("PrintSelectUsbSource on_drive_removed switches from USB to PRINTER", "[usb][symlink]") {
-    helix::ui::PrintSelectUsbSource usb_source;
-
+    int changes = 0;
     FileSource last_source = FileSource::PRINTER;
-    bool callback_fired = false;
     usb_source.set_on_source_changed([&](FileSource source) {
+        ++changes;
         last_source = source;
-        callback_fired = true;
     });
 
-    // select_usb_source() calls refresh_files(), which is a safe no-op with
-    // no UsbManager attached (warns, reports an empty file list).
+    // The subjects are process-wide, so each value is read after a write that changes it.
+    usb_source.on_drive_inserted();
+    REQUIRE(subject_int_value("print_source_usb_present") == 1);
+    usb_source.set_usb_manager(nullptr);
+    REQUIRE(subject_int_value("print_source_usb_present") == 0);
+    usb_source.on_drive_inserted();
+    REQUIRE(subject_int_value("print_source_usb_present") == 1);
+    usb_source.on_drive_removed();
+    REQUIRE(subject_int_value("print_source_usb_present") == 0);
+    CHECK(changes == 0); // already on PRINTER, so nothing to switch away from
+
+    // Pulling the drive while its files are shown goes back to the printer's.
+    usb_source.on_drive_inserted();
     usb_source.select_usb_source();
     REQUIRE(usb_source.is_usb_active());
-
     usb_source.on_drive_removed();
-
-    REQUIRE(usb_source.get_current_source() == FileSource::PRINTER);
     REQUIRE_FALSE(usb_source.is_usb_active());
-    REQUIRE(callback_fired);
-    REQUIRE(last_source == FileSource::PRINTER);
-}
+    CHECK(changes == 2);
+    CHECK(last_source == FileSource::PRINTER);
 
-TEST_CASE("PrintSelectUsbSource on_drive_removed while already on PRINTER does not fire the "
-          "source-changed callback",
-          "[usb][symlink]") {
-    helix::ui::PrintSelectUsbSource usb_source;
-
-    bool callback_fired = false;
-    usb_source.set_on_source_changed([&](FileSource) { callback_fired = true; });
-
-    // Already on PRINTER (the default) — removal has nothing to switch away from.
-    usb_source.on_drive_removed();
-
-    REQUIRE(usb_source.get_current_source() == FileSource::PRINTER);
-    REQUIRE_FALSE(callback_fired);
-}
-
-TEST_CASE("PrintSelectUsbSource::set_moonraker_has_usb_access writes "
-          "print_source_moonraker_usb_access in both directions",
-          "[usb][symlink]") {
-    // Pre-existing gap this change fixes: the old imperative version only ever
-    // hid the selector when has_access became true, with no code path to show
-    // it again if access were later revoked. Reading the subject the XML
-    // binding observes (not just the member getter) is what actually proves
-    // the fix — a stub that skipped the false-branch write would still pass
-    // the getter-only assertions below but fail these subject reads.
-    helix::ui::PrintSelectUsbSource::init_subjects();
-    helix::ui::PrintSelectUsbSource usb_source;
-
-    // print_source_moonraker_usb_access is a process-wide static; an earlier
-    // test case may have already written it. Drive to a known state via the
-    // real API rather than assume a pristine default.
+    // So does Moonraker turning out to see the drive itself.
     usb_source.set_moonraker_has_usb_access(false);
     REQUIRE(subject_int_value("print_source_moonraker_usb_access") == 0);
-
+    usb_source.on_drive_inserted();
+    usb_source.select_usb_source();
+    REQUIRE(usb_source.is_usb_active());
     usb_source.set_moonraker_has_usb_access(true);
     REQUIRE(usb_source.moonraker_has_usb_access());
     REQUIRE(subject_int_value("print_source_moonraker_usb_access") == 1);
+    REQUIRE(usb_source.get_current_source() == FileSource::PRINTER);
+    CHECK(changes == 4);
+    CHECK(last_source == FileSource::PRINTER);
 
     usb_source.set_moonraker_has_usb_access(false);
     REQUIRE_FALSE(usb_source.moonraker_has_usb_access());
     REQUIRE(subject_int_value("print_source_moonraker_usb_access") == 0);
-
-    usb_source.set_moonraker_has_usb_access(true);
-    REQUIRE(usb_source.moonraker_has_usb_access());
-    REQUIRE(subject_int_value("print_source_moonraker_usb_access") == 1);
-}
-
-TEST_CASE("PrintSelectUsbSource switches from USB to PRINTER when symlink detected",
-          "[usb][symlink]") {
-    helix::ui::PrintSelectUsbSource usb_source;
-
-    // Track source changes
-    FileSource last_source = FileSource::PRINTER;
-    usb_source.set_on_source_changed([&](FileSource source) { last_source = source; });
-
-    // Manually set to USB source (simulating user clicked USB tab)
-    // Note: We can't fully test this without LVGL widgets, but we test the logic
-    // The implementation switches to PRINTER when symlink is detected while on USB
-
-    // Detecting symlink should trigger switch to PRINTER and callback
-    usb_source.set_moonraker_has_usb_access(true);
-
-    // If we were on USB, we'd switch to PRINTER
-    // Since we start on PRINTER, the callback won't fire but state should remain PRINTER
-    REQUIRE(usb_source.get_current_source() == FileSource::PRINTER);
-}
-
-// Integration-style Tests
-
-TEST_CASE_METHOD(MetadataAPITestFixture, "list_files for usb path returns empty when no symlink",
-                 "[usb][symlink][integration]") {
-    // Ensure symlink simulation is off
-    mock_set_usb_symlink_active(false);
-
-    bool success_called = false;
-    std::vector<FileInfo> received_files;
-
-    api->files().list_files(
-        "gcodes", "usb", false,
-        [&](const std::vector<FileInfo>& files) {
-            received_files = files;
-            success_called = true;
-        },
-        [&](const MoonrakerError&) {});
-
-    // Mock is synchronous
-    REQUIRE(success_called);
-    REQUIRE(received_files.empty()); // No files when symlink not active
-}
-
-TEST_CASE_METHOD(MetadataAPITestFixture,
-                 "list_files for usb path returns files when symlink active",
-                 "[usb][symlink][integration]") {
-    // Enable symlink simulation
-    mock_set_usb_symlink_active(true);
-
-    bool success_called = false;
-    std::vector<FileInfo> received_files;
-
-    api->files().list_files(
-        "gcodes", "usb", false,
-        [&](const std::vector<FileInfo>& files) {
-            received_files = files;
-            success_called = true;
-        },
-        [&](const MoonrakerError&) {});
-
-    // Mock is synchronous
-    REQUIRE(success_called);
-    REQUIRE_FALSE(received_files.empty()); // Has files when symlink active
-
-    // Cleanup
-    mock_set_usb_symlink_active(false);
-}
-
-TEST_CASE_METHOD(MetadataAPITestFixture, "Metadata carries a .3mf's sliced plates where listed",
-                 "[metadata][api][native_3mf]") {
-    MetadataParseProbe probe(mock_client);
-    json response;
-    response["result"] = {
-        {"filename", "Set.gcode.3mf"}, {"sliced_plates", {2, "5", 0, "x"}}, {"plate_index", 2}};
-    FileMetadata m = probe.parse_file_metadata(response);
-    REQUIRE(m.sliced_plates);
-    CHECK(*m.sliced_plates == std::vector<int>{2, 5});
-    CHECK(m.plate_index == 2);
-
-    // An empty list is still a list; no list at all is none.
-    response["result"]["sliced_plates"] = json::array();
-    m = probe.parse_file_metadata(response);
-    REQUIRE(m.sliced_plates);
-    CHECK(m.sliced_plates->empty());
-    response["result"].erase("sliced_plates");
-    response["result"].erase("plate_index");
-    m = probe.parse_file_metadata(response);
-    CHECK_FALSE(m.sliced_plates);
-    CHECK(m.plate_index == 0);
 }

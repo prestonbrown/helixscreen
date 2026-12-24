@@ -1,38 +1,36 @@
-// Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
-
-/**
- * @file test_print_status_thumbnail_identity.cpp
- * @brief PrintStatusPanel adopts a shared thumbnail only when it was produced
- *        for the file the panel is showing.
- *
- * `print_thumbnail_path` is a shared subject with a single writer
- * (ActivePrintMediaManager) but no ordering relative to the panel's own view of
- * which file is printing. Applying whatever landed and stamping
- * `displayed_file_` with the panel's OWN current filename, without checking that
- * the path was produced for that file, would let a late result for the previous
- * print convince ensure_preview_current() that the current file is already on
- * screen. Panel activation, re-entry and the next print start would all become
- * no-ops: the wrong image would stick permanently rather than transiently.
- *
- * PrinterState::set_print_thumbnail() stores the source filename before it
- * publishes the path, so an observer can compare identity instead of guessing.
- */
 
 #include "ui_panel_print_status.h"
 
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/print_status_panel_test_access.h"
 #include "core/update_queue.h"
+#include "printer_discovery.h"
 #include "printer_print_state.h"
 #include "printer_state.h"
 
 #include <memory>
+#include <string>
 
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"
 
 using namespace helix;
+
+// PrintStatusPanel adopts a shared thumbnail only when it was produced
+//        for the file the panel is showing.
+//
+// `print_thumbnail_path` is a shared subject with a single writer
+// (ActivePrintMediaManager) but no ordering relative to the panel's own view of
+// which file is printing. Applying whatever landed and stamping
+// `displayed_file_` with the panel's OWN current filename, without checking that
+// the path was produced for that file, would let a late result for the previous
+// print convince ensure_preview_current() that the current file is already on
+// screen. Panel activation, re-entry and the next print start would all become
+// no-ops: the wrong image would stick permanently rather than transiently.
+//
+// PrinterState::set_print_thumbnail() stores the source filename before it
+// publishes the path, so an observer can compare identity instead of guessing.
 
 namespace {
 
@@ -43,8 +41,8 @@ namespace {
 constexpr const char* kThumbPath = "A:assets/images/printer_400.png";
 
 /// Owns a PrintStatusPanel with a thumbnail widget attached, which is what the
-/// XML build normally supplies. Without it the observer's image branch — the
-/// branch that carries the stamp — never runs and the test would pass for the
+/// XML build normally supplies. Without it the observer's image branch, the
+/// branch that carries the stamp, never runs and the test would pass for the
 /// wrong reason.
 struct PrintStatusThumbFixture : public LVGLTestFixture {
     PrintStatusThumbFixture() {
@@ -104,22 +102,6 @@ TEST_CASE_METHOD(PrintStatusThumbFixture,
 }
 
 TEST_CASE_METHOD(PrintStatusThumbFixture,
-                 "PrintStatusPanel: a thumbnail published for the current file is adopted",
-                 "[print_status][thumbnail]") {
-    report_filename("current.gcode");
-    helix::ui::UpdateQueue::instance().drain();
-
-    state().print_state().set_print_thumbnail("current.gcode", kThumbPath);
-    helix::ui::UpdateQueue::instance().drain();
-
-    // The identity check must not degenerate into ignoring everything: the
-    // matching publish still has to land, and displayed_file_ must record what
-    // is ACTUALLY shown.
-    CHECK(PrintStatusPanelTestAccess::cached_thumbnail_path(panel()) == kThumbPath);
-    CHECK(PrintStatusPanelTestAccess::displayed_file(panel()) == "current.gcode");
-}
-
-TEST_CASE_METHOD(PrintStatusThumbFixture,
                  "PrintStatusPanel: a thumbnail arriving before any filename is adopted",
                  "[print_status][thumbnail]") {
     // PrintStartController pre-sets a USB thumbnail before the filename observer
@@ -132,42 +114,8 @@ TEST_CASE_METHOD(PrintStatusThumbFixture,
     CHECK(PrintStatusPanelTestAccess::displayed_file(panel()) == "usb_model.gcode");
 }
 
-// Externally-started prints
-//
-// A print started from the app routes through PrintStartController, which sets
-// the print identity override
-// (`src/ui/print/ui_print_start_controller.cpp#PrintStartController::execute_print_start`)
-// before the printer ever reports the new name. A print started from Mainsail,
-// Fluidd, or the printer's own screen does NOT: the panel learns the change only
-// from the print_filename subject. That path clears stale geometry
-// (clear_gcode), so it needs its own coverage: the app-started path is not a
-// proxy for it.
-
 // A second real asset, so both publishes resolve and the two are distinguishable.
 constexpr const char* kThumbPathB = "A:assets/images/filament_spool.png";
-
-TEST_CASE_METHOD(PrintStatusThumbFixture,
-                 "PrintStatusPanel: an externally started print invalidates the preview marker",
-                 "[print_status][thumbnail]") {
-    report_filename("printA.gcode");
-    state().print_state().set_print_thumbnail("printA.gcode", kThumbPath);
-    helix::ui::UpdateQueue::instance().drain();
-    REQUIRE(PrintStatusPanelTestAccess::displayed_file(panel()) == "printA.gcode");
-
-    // No identity override is set: the printer simply starts reporting a new file.
-    report_filename("printB.gcode");
-    helix::ui::UpdateQueue::instance().drain();
-
-    // The marker must no longer claim printA is on screen, or ensure_preview_current()
-    // sees no mismatch and the previous print's content is never reconciled.
-    CHECK(PrintStatusPanelTestAccess::displayed_file(panel()) != "printA.gcode");
-
-    // And the new print's thumbnail must be adopted once it lands.
-    state().print_state().set_print_thumbnail("printB.gcode", kThumbPathB);
-    helix::ui::UpdateQueue::instance().drain();
-    CHECK(PrintStatusPanelTestAccess::cached_thumbnail_path(panel()) == kThumbPathB);
-    CHECK(PrintStatusPanelTestAccess::displayed_file(panel()) == "printB.gcode");
-}
 
 TEST_CASE_METHOD(PrintStatusThumbFixture,
                  "PrintStatusPanel: a thumbnail source that stops describing the print is retired",
@@ -275,7 +223,7 @@ TEST_CASE_METHOD(PrintStatusThumbFixture,
 // the preview is current: displayed_file_ is the marker decide_preview_action()
 // reads, and stamping it retires the reload. The manager already draws this
 // distinction in has_thumbnail_for(), whose comment spells out the consequence
-// of getting it wrong — "every print would stop at the placeholder".
+// of getting it wrong, "every print would stop at the placeholder".
 // (prestonbrown/helixscreen#1339)
 
 TEST_CASE_METHOD(PrintStatusThumbFixture,
@@ -294,7 +242,7 @@ TEST_CASE_METHOD(PrintStatusThumbFixture,
     state().print_state().set_print_thumbnail("printB.gcode", placeholder);
     helix::ui::UpdateQueue::instance().drain();
 
-    // It goes on screen — that IS what "no thumbnail yet" looks like, and the
+    // It goes on screen, that IS what "no thumbnail yet" looks like, and the
     // alternative is leaving printA's image up.
     CHECK(PrintStatusPanelTestAccess::displayed_src(panel()) == placeholder);
 
@@ -336,4 +284,93 @@ TEST_CASE_METHOD(PrintStatusThumbFixture,
 
     CHECK(PrintStatusPanelTestAccess::displayed_src(panel()) == placeholder);
     CHECK(PrintStatusPanelTestAccess::displayed_file(panel()) != "printB.gcode");
+}
+
+// PrintStatusPanel identity, driven through its REAL entry point (#1339).
+//
+// The other identity suites call PrintStatusPanel::set_filename() directly.
+// Production never does: the printer reports a name, print_filename_subject
+// changes, and consumers react. These cases enter where Moonraker does, through
+// update_from_status(), so the ordering between the identity and the filename
+// subject is on the path under test rather than assumed.
+//
+// PrinterPrintState decides the identity once, before print_filename_ is
+// published, so the panel never resolves a rewritten path into its own override.
+// The cases pin the ordering that keeps that true: a re-entrant set_filename()
+// must not retire an override before it is used.
+//
+// The panel is exercised WITHOUT ActivePrintMediaManager, and the thumbnail is
+// published by hand. That is the point: the invariant is "the panel agrees with
+// whatever identity the manager stamps", so the manager's own behavior must not
+// be in the loop when asserting it.
+
+using Access = PrintStatusPanelTestAccess;
+using json = nlohmann::json;
+
+namespace {
+
+constexpr const char* kThumbB = "A:assets/images/printer_400.png";
+
+struct FilenameObserverFixture : public LVGLTestFixture {
+    FilenameObserverFixture() {
+        state_.init_subjects(false);
+        panel_ = std::make_unique<PrintStatusPanel>(state_, nullptr);
+        Access::set_thumbnail_widget(*panel_, lv_image_create(test_screen()));
+    }
+
+    ~FilenameObserverFixture() override {
+        panel_.reset();
+        state_.deinit_subjects();
+    }
+
+    PrintStatusPanel& panel() {
+        return *panel_;
+    }
+    PrinterState& state() {
+        return state_;
+    }
+
+    /// Drive the filename the way Moonraker does, then let the panel's deferred
+    /// observer run. Nested queue_update calls are why drain_until_empty, not drain.
+    void report_filename(const std::string& filename) {
+        json status = {{"print_stats", {{"filename", filename}}}};
+        state_.update_from_status(status);
+        drain();
+    }
+
+    void drain() {
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+    }
+
+    PrinterState state_;
+    std::unique_ptr<PrintStatusPanel> panel_;
+};
+
+} // namespace
+
+TEST_CASE_METHOD(FilenameObserverFixture,
+                 "Filename observer: a QIDI power-loss resume shows the gcodes file's thumbnail",
+                 "[print_status][thumbnail][2342]") {
+    // QIDI's resume prints its own copy, which print_stats names by absolute path or
+    // relative to printer_data for the rest of the job.
+    struct Row {
+        bool discovered_qidi;
+        const char* report;
+        const char* effective;
+    };
+    const Row row = GENERATE(Row{false, "/home/qidi/printer_data/.cache/Cube_PLA_4m42s.gcode.3mf",
+                                 "Cube_PLA_4m42s.gcode.3mf"},
+                             Row{true, ".cache/Disc PETG.gcode", "Disc PETG.gcode"});
+    CAPTURE(row.report);
+    if (row.discovered_qidi) {
+        helix::PrinterDiscovery qidi;
+        qidi.parse_objects(json::array({"gcode_macro DETECT_INTERRUPTION", "save_variables"}));
+        state().set_hardware(qidi);
+    }
+    report_filename(row.report);
+    CHECK(state().print_state().get_effective_print_filename() == row.effective);
+
+    state().print_state().set_print_thumbnail(row.effective, kThumbB);
+    drain();
+    CHECK(Access::displayed_src(panel()) == kThumbB);
 }

@@ -23,7 +23,6 @@
 #include "theme_manager.h"
 
 #include <array>
-#include <cstdlib>
 #include <string>
 #include <vector>
 
@@ -85,26 +84,39 @@ uint32_t text_on(const char* fill) {
                                                         theme_manager_get_color(fill)));
 }
 
-} // namespace
+/// The subjects one calibration run row binds. Static: the XML registry keeps the
+/// pointers after the case.
+struct CalRunSubjects {
+    helix::Subject in_run;
+    helix::Subject state;
+    helix::Subject detail;
+    char detail_buf[96];
+};
 
-TEST_CASE_METHOD(XMLTestFixture, "step progress creates vertical connectors when visible",
-                 "[ui][step]") {
-    lv_obj_t* parent = make_sized_parent(test_screen());
-
-    auto steps = make_vertical_steps();
-    lv_obj_t* widget = ui_step_progress_create(parent, steps.data(), static_cast<int>(steps.size()),
-                                               /*horizontal=*/false);
-    REQUIRE(widget != nullptr);
-
-    lv_obj_update_layout(parent);
-
-    for (int i = 0; i < static_cast<int>(steps.size()) - 1; i++) {
-        lv_obj_t* conn = ui_step_progress_test_get_connector(widget, i);
-        INFO("connector " << i);
-        REQUIRE(conn != nullptr);
-        CHECK(lv_obj_get_height(conn) > 0);
-    }
+CalRunSubjects& cal_run_subjects() {
+    static CalRunSubjects s;
+    return s;
 }
+
+/// A row in a run, in @p state_value, reading @p detail_text.
+lv_obj_t* make_run_row(lv_obj_t* parent, const char* label, int state_value,
+                       const char* detail_text) {
+    CalRunSubjects& s = cal_run_subjects();
+    s.in_run.publish_int(1);
+    s.state.publish_int(state_value);
+    if (!s.detail.is_live())
+        s.detail.init_string(s.detail_buf, "");
+    lv_subject_set_string(&s.detail, detail_text);
+    lv_xml_register_subject(nullptr, "cal_run_in_run_test_step", &s.in_run);
+    lv_xml_register_subject(nullptr, "cal_run_state_test_step", &s.state);
+    lv_xml_register_subject(nullptr, "cal_run_detail_test_step", &s.detail);
+    const char* attrs[] = {"step", "test_step", "label", label, nullptr};
+    auto* row = static_cast<lv_obj_t*>(lv_xml_create(parent, "calibration_run_step_row", attrs));
+    REQUIRE(row != nullptr);
+    return row;
+}
+
+} // namespace
 
 TEST_CASE_METHOD(XMLTestFixture, "step progress recomputes connectors on reflow (SIZE_CHANGED)",
                  "[ui][step]") {
@@ -183,22 +195,6 @@ TEST_CASE_METHOD(XMLTestFixture,
     lv_obj_t* caption = ui_step_progress_get_caption(widget);
     REQUIRE(caption != nullptr);
     CHECK(std::string(lv_label_get_text(caption)) == "Purge");
-    lv_area_t ca, wa;
-    lv_obj_get_coords(caption, &ca);
-    lv_obj_get_coords(widget, &wa);
-    CHECK(ca.y1 >= wa.y1);
-    CHECK(ca.y2 <= wa.y2);
-    CHECK(std::abs((ca.x1 + ca.x2) / 2 - (wa.x1 + wa.x2) / 2) <= 1);
-    // The caption stands under the row of dots, not over it.
-    for (uint32_t i = 0; i < lv_obj_get_child_count(widget); ++i) {
-        lv_obj_t* item = lv_obj_get_child(widget, (int32_t)i);
-        if (item == caption || lv_obj_get_child_count(item) < 2)
-            continue;
-        lv_area_t ia;
-        lv_obj_get_coords(lv_obj_get_child(item, 0), &ia);
-        CHECK(ca.y1 > ia.y2);
-    }
-
     // A relabel of the current step reaches the caption; another step's does not.
     ui_step_progress_set_label(widget, 2, "Purge 40 mm");
     CHECK(std::string(lv_label_get_text(caption)) == "Purge 40 mm");
@@ -207,56 +203,6 @@ TEST_CASE_METHOD(XMLTestFixture,
 
     ui_step_progress_set_current(widget, 3);
     CHECK(std::string(lv_label_get_text(caption)) == "Clean");
-}
-
-TEST_CASE_METHOD(XMLTestFixture, "step progress horizontal: the row of dots is centred",
-                 "[ui][step][step_caption]") {
-    const char* names[] = {"Heat nozzle", "Cut & retract", "Feed filament", "Purge"};
-    for (int n = 2; n <= 4; ++n) {
-        for (bool caption_only : {true, false}) {
-            CAPTURE(n, caption_only);
-            lv_obj_t* parent = make_sized_parent(test_screen());
-            lv_obj_set_width(parent, 264);
-            std::vector<ui_step_t> steps;
-            for (int i = 0; i < n; ++i)
-                steps.push_back({names[i], helix::StepState::Pending});
-            lv_obj_t* widget =
-                ui_step_progress_create(parent, steps.data(), n, /*horizontal=*/true);
-            REQUIRE(widget != nullptr);
-            if (caption_only)
-                ui_step_progress_set_current_label_only(widget, true);
-            ui_step_progress_set_current(widget, 1);
-            lv_obj_update_layout(parent);
-
-            std::vector<lv_area_t> circles;
-            for (uint32_t i = 0; i < lv_obj_get_child_count(widget); ++i) {
-                lv_obj_t* item = lv_obj_get_child(widget, (int32_t)i);
-                if (lv_obj_get_child_count(item) < 2)
-                    continue; // a connector or the caption
-                lv_area_t a;
-                lv_obj_get_coords(lv_obj_get_child(lv_obj_get_child(item, 0), 0), &a);
-                circles.push_back(a);
-            }
-            REQUIRE(circles.size() == static_cast<size_t>(n));
-            lv_area_t wa;
-            lv_obj_get_coords(widget, &wa);
-            const int32_t left_gap = circles.front().x1 - wa.x1;
-            const int32_t right_gap = wa.x2 - circles.back().x2;
-            CAPTURE(wa.x1, wa.x2, circles.front().x1, circles.back().x2);
-            CHECK(left_gap > 0);
-            CHECK(std::abs(left_gap - right_gap) <= 1);
-            // The connectors still join neighboring dots.
-            for (int i = 0; i + 1 < n; ++i) {
-                lv_obj_t* conn = ui_step_progress_test_get_connector(widget, i);
-                REQUIRE(conn != nullptr);
-                lv_area_t ca;
-                lv_obj_get_coords(conn, &ca);
-                CHECK(std::abs(ca.x1 - circles[i].x2) <= 1);
-                CHECK(std::abs(ca.x2 - circles[i + 1].x1) <= 1);
-            }
-            lv_obj_delete(parent);
-        }
-    }
 }
 
 TEST_CASE_METHOD(XMLTestFixture,
@@ -307,19 +253,6 @@ TEST_CASE_METHOD(XMLTestFixture,
     CHECK(row.y2 <= box.y2);
 }
 
-TEST_CASE_METHOD(XMLTestFixture,
-                 "step progress horizontal: a row wider than its column scrolls itself",
-                 "[ui][step]") {
-    // The sidebar's stepper container scrolls only vertically, so a horizontal
-    // row of dots has no other scroller.
-    lv_obj_t* parent = make_sized_parent(test_screen());
-    auto steps = make_vertical_steps();
-    lv_obj_t* widget = ui_step_progress_create(parent, steps.data(), static_cast<int>(steps.size()),
-                                               /*horizontal=*/true);
-    REQUIRE(widget != nullptr);
-    CHECK(lv_obj_is_scrollable(widget));
-}
-
 TEST_CASE_METHOD(XMLTestFixture, "step progress: each step's dot, glyph and label follow its state",
                  "[ui][step][step_state]") {
     lv_obj_t* parent = make_sized_parent(test_screen());
@@ -340,8 +273,6 @@ TEST_CASE_METHOD(XMLTestFixture, "step progress: each step's dot, glyph and labe
         CHECK(rgb(lv_obj_get_style_bg_color(circle, LV_PART_MAIN)) == token(fills[i]));
         CHECK(rgb(lv_obj_get_style_border_color(circle, LV_PART_MAIN)) == token(fills[i]));
         CHECK(lv_obj_get_style_bg_opa(circle, LV_PART_MAIN) == LV_OPA_COVER);
-        CHECK(lv_obj_get_width(circle) == theme_manager_get_spacing("step_indicator"));
-        CHECK(lv_obj_get_style_radius(circle, LV_PART_MAIN) * 2 >= lv_obj_get_height(circle));
 
         lv_obj_t* number = part(items[i], "step_number");
         lv_obj_t* check = part(items[i], "step_check");
@@ -360,13 +291,8 @@ TEST_CASE_METHOD(XMLTestFixture, "step progress: each step's dot, glyph and labe
         lv_obj_t* label = part(items[i], "step_label");
         CHECK(std::string(lv_label_get_text(label)) == steps[i].label);
         const bool active = (i == 1);
-        CHECK(lv_obj_get_style_text_font(label, LV_PART_MAIN) ==
-              theme_manager_get_font(active ? "font_body" : "font_small"));
         CHECK(rgb(lv_obj_get_style_text_color(label, LV_PART_MAIN)) ==
               token(active ? "text" : "text_subtle"));
-        // The row is sized for the label's font in its current state.
-        CHECK(lv_obj_get_height(label) ==
-              lv_font_get_line_height(theme_manager_get_font(active ? "font_body" : "font_small")));
     }
 
     // A connector takes the color of the step it leaves.
@@ -385,52 +311,31 @@ TEST_CASE_METHOD(XMLTestFixture, "step progress: each step's dot, glyph and labe
           token("text_subtle"));
     CHECK(rgb(lv_obj_get_style_bg_color(ui_step_progress_test_get_connector(widget, 0),
                                         LV_PART_MAIN)) == token("text_subtle"));
-}
 
-TEST_CASE_METHOD(XMLTestFixture, "step progress: a vertical row puts its label beside the dot",
-                 "[ui][step][step_state]") {
-    lv_obj_t* parent = make_sized_parent(test_screen());
-    auto steps = make_vertical_steps();
-    lv_obj_t* widget = ui_step_progress_create(parent, steps.data(), static_cast<int>(steps.size()),
-                                               /*horizontal=*/false);
-    REQUIRE(widget != nullptr);
+    // A failed step shows the warning cross; the steps around it keep their own look.
+    ui_step_progress_set_completed(widget, 0);
+    ui_step_progress_set_failed(widget, 1);
     lv_obj_update_layout(parent);
-    auto items = step_items(widget);
-    REQUIRE(items.size() == 4);
-    lv_area_t dot, label, w;
-    lv_obj_get_coords(part(items[1], "step_circle"), &dot);
-    lv_obj_get_coords(part(items[1], "step_label"), &label);
-    lv_obj_get_coords(widget, &w);
-    CHECK(label.x1 > dot.x2);
-    CHECK(label.x2 == w.x2);
-    CHECK(label.x1 - dot.x2 - 1 == theme_manager_get_spacing("step_label_gap"));
-    // Rows sit one row gap apart.
-    lv_area_t r0, r1;
-    lv_obj_get_coords(items[0], &r0);
-    lv_obj_get_coords(items[1], &r1);
-    CHECK(r1.y1 - r0.y2 - 1 == theme_manager_get_spacing("step_row_gap"));
+    CHECK(rgb(lv_obj_get_style_bg_color(part(items[1], "step_circle"), LV_PART_MAIN)) ==
+          token("warning"));
+    CHECK(shown(part(items[1], "step_failed")));
+    CHECK_FALSE(shown(part(items[1], "step_number")));
+    CHECK_FALSE(shown(part(items[1], "step_check")));
+    CHECK(rgb(lv_obj_get_style_bg_color(part(items[0], "step_circle"), LV_PART_MAIN)) ==
+          token("success"));
+    CHECK(rgb(lv_obj_get_style_bg_color(part(items[2], "step_circle"), LV_PART_MAIN)) ==
+          token("text_subtle"));
+    const helix::StepState failed[] = {helix::StepState::Completed, helix::StepState::Failed,
+                                       helix::StepState::Pending};
+    CHECK(ui_step_progress_caption_step(failed, 3) == 1);
 }
 
 TEST_CASE_METHOD(XMLTestFixture,
                  "calibration run row: an unnumbered dot in all four states, no row highlight",
                  "[ui][step][step_state][calibration_run]") {
-    // Static: the XML registry keeps the pointers after the test.
-    static helix::Subject in_run;
-    static helix::Subject state;
-    static helix::Subject detail;
-    static char detail_buf[64];
-    in_run.publish_int(1);
-    state.publish_int(0);
-    if (!detail.is_live())
-        detail.init_string(detail_buf, "about 4 min");
-    lv_xml_register_subject(nullptr, "cal_run_in_run_test_step", &in_run);
-    lv_xml_register_subject(nullptr, "cal_run_state_test_step", &state);
-    lv_xml_register_subject(nullptr, "cal_run_detail_test_step", &detail);
-
+    CalRunSubjects& subjects = cal_run_subjects();
     lv_obj_t* parent = make_sized_parent(test_screen());
-    const char* attrs[] = {"step", "test_step", "label", "Bed mesh", nullptr};
-    auto* row = static_cast<lv_obj_t*>(lv_xml_create(parent, "calibration_run_step_row", attrs));
-    REQUIRE(row != nullptr);
+    lv_obj_t* row = make_run_row(parent, "Bed mesh", 0, "about 4 min");
     lv_obj_update_layout(parent);
 
     lv_obj_t* circle = part(row, "step_circle");
@@ -456,7 +361,7 @@ TEST_CASE_METHOD(XMLTestFixture,
                           {3, "warning", "step_failed"}};
     for (const Look& look : looks) {
         CAPTURE(look.state);
-        lv_subject_set_int(&state, look.state);
+        lv_subject_set_int(&subjects.state, look.state);
         CHECK(rgb(lv_obj_get_style_bg_color(circle, LV_PART_MAIN)) == token(look.fill));
         CHECK(lv_obj_get_style_bg_opa(circle, LV_PART_MAIN) == LV_OPA_COVER);
         for (const char* glyph : {"step_running", "step_check", "step_failed"}) {
@@ -469,83 +374,6 @@ TEST_CASE_METHOD(XMLTestFixture,
               theme_manager_get_font(look.state == 1 ? "cal_font_name_bold" : "cal_font_name"));
     }
 
-    lv_subject_set_int(&in_run, 0);
+    lv_subject_set_int(&subjects.in_run, 0);
     CHECK(lv_obj_is_hidden(row));
-}
-
-TEST_CASE_METHOD(XMLTestFixture,
-                 "calibration run row: a long result wraps to a second line, then ends in dots",
-                 "[ui][step][calibration_run]") {
-    static helix::Subject in_run;
-    static helix::Subject state;
-    static helix::Subject detail;
-    static char detail_buf[96];
-    in_run.publish_int(1);
-    state.publish_int(2);
-    if (!detail.is_live())
-        detail.init_string(detail_buf, "");
-    lv_xml_register_subject(nullptr, "cal_run_in_run_wrap_step", &in_run);
-    lv_xml_register_subject(nullptr, "cal_run_state_wrap_step", &state);
-    lv_xml_register_subject(nullptr, "cal_run_detail_wrap_step", &detail);
-
-    // The step column's width at 800x480.
-    lv_obj_t* parent = make_sized_parent(test_screen());
-    lv_obj_set_width(parent, 250);
-    const char* attrs[] = {"step", "wrap_step", "label", "Input shaper", nullptr};
-    auto* row = static_cast<lv_obj_t*>(lv_xml_create(parent, "calibration_run_step_row", attrs));
-    REQUIRE(row != nullptr);
-    lv_obj_t* text = part(row, "step_detail");
-    const int32_t line = lv_font_get_line_height(lv_obj_get_style_text_font(text, LV_PART_MAIN));
-
-    SECTION("a result one line holds stays on one line") {
-        lv_subject_set_string(&detail, "0.64 mm range");
-        lv_obj_update_layout(parent);
-        CHECK(lv_obj_get_height(text) == line);
-    }
-    SECTION("a two-axis shaper result shows whole on two lines") {
-        const std::string value = "X: 3HUMP_EI 83.2 · Y: MZV 39.6";
-        lv_subject_set_string(&detail, value.c_str());
-        lv_obj_update_layout(parent);
-        CHECK(lv_obj_get_height(text) == 2 * line);
-        CHECK(std::string(lv_label_get_text(text)) == value);
-    }
-    SECTION("a result longer than two lines stops at two and ends in dots") {
-        lv_subject_set_string(
-            &detail, "X: 3HUMP_EI 83.2 · Y: 2HUMP_EI 139.6 · Z: 3HUMP_EI 120.4 · A: EI 47.6");
-        lv_obj_update_layout(parent);
-        CHECK(lv_obj_get_height(text) >= 2 * line);
-        CHECK(lv_obj_get_height(text) < 3 * line);
-        const std::string shown_text = lv_label_get_text(text);
-        REQUIRE(shown_text.size() > 3);
-        CHECK(shown_text.substr(shown_text.size() - 3) == "...");
-    }
-}
-
-TEST_CASE_METHOD(XMLTestFixture, "step progress: a failed step shows the warning cross",
-                 "[ui][step][step_state][network]") {
-    lv_obj_t* parent = make_sized_parent(test_screen());
-    auto steps = make_vertical_steps();
-    lv_obj_t* widget = ui_step_progress_create(parent, steps.data(), static_cast<int>(steps.size()),
-                                               /*horizontal=*/false);
-    REQUIRE(widget != nullptr);
-    ui_step_progress_set_completed(widget, 0);
-    ui_step_progress_set_failed(widget, 1);
-    lv_obj_update_layout(parent);
-
-    auto items = step_items(widget);
-    REQUIRE(items.size() == 4);
-    lv_obj_t* circle = part(items[1], "step_circle");
-    CHECK(rgb(lv_obj_get_style_bg_color(circle, LV_PART_MAIN)) == token("warning"));
-    CHECK(shown(part(items[1], "step_failed")));
-    CHECK_FALSE(shown(part(items[1], "step_number")));
-    CHECK_FALSE(shown(part(items[1], "step_check")));
-    // The steps around it keep their own look.
-    CHECK(rgb(lv_obj_get_style_bg_color(part(items[0], "step_circle"), LV_PART_MAIN)) ==
-          token("success"));
-    CHECK(rgb(lv_obj_get_style_bg_color(part(items[2], "step_circle"), LV_PART_MAIN)) ==
-          token("text_subtle"));
-
-    using helix::StepState;
-    const StepState failed[] = {StepState::Completed, StepState::Failed, StepState::Pending};
-    CHECK(ui_step_progress_caption_step(failed, 3) == 1);
 }

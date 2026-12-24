@@ -22,6 +22,30 @@
     "has_speaker": false,
     "has_timelapse": false
   },
+  "detection": {
+    "confidence": 0,
+    "contenders": [
+      "<model>"
+    ],
+    "declared_bed": {
+      "x": 350,
+      "y": 350
+    },
+    "detected_now": "<model>",
+    "hostname_rule": "<rule>",
+    "margin": 0,
+    "mismatch_answer": "keep",
+    "mismatch_decision": "<decision>",
+    "runner_up": "<model>",
+    "travel": {
+      "x_max": 350,
+      "x_min": 0,
+      "y_max": 350,
+      "y_min": 0,
+      "z_max": 340
+    },
+    "type_source": "wizard"
+  },
   "device_id": "<device_id>",
   "display_backend": "DRM/KMS",
   "event": "hardware_profile",

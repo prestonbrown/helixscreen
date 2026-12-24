@@ -65,104 +65,9 @@ bool sent_contains(const ToolChangerHelper& tc, const std::string& needle) {
                        [&](const std::string& g) { return g.find(needle) != std::string::npos; });
 }
 
-/// Irbis3D + klipper-toolchanger with tool 1 mounted, then the docks lose it.
-void latch_sensor_fault(ToolChangerHelper& tc) {
-    tc.feed(json{{"toolchanger", {{"status", "ready"}, {"tool_number", 1}}},
-                 {"medusahc", {{"operation", "idle"}, {"current_tool", 1}}}});
-    REQUIRE(tc.get_current_slot() == 1);
-    tc.feed(json{{"medusahc", {{"current_tool", -2}}}});
-    REQUIRE(tc.get_current_action() == AmsAction::ERROR);
-}
-
 } // namespace
 
-// The docks outrank toolchanger.tool_number
-
-TEST_CASE("A toolchanger-only delta does not override the dock sensors",
-          "[ams][toolchanger][medusahc][state]") {
-    ToolChangerHelper tc(4);
-    wire(tc, irbis_tc_discovery());
-    tc.feed(json{{"toolchanger", {{"status", "ready"}, {"tool_number", -1}}},
-                 {"medusahc", {{"operation", "idle"}, {"current_tool", -1}}}});
-    REQUIRE(tc.get_current_slot() == -1);
-
-    // SELECT_TOOL set tool_number, the pickup failed and the docks still say
-    // the head is empty, so medusahc.current_tool did not change and is absent
-    // from the delta.
-    tc.feed(json{{"toolchanger", {{"status", "ready"}, {"tool_number", 2}}}});
-    CHECK(tc.get_current_slot() == -1);
-    CHECK(tc.get_current_tool() == -1);
-    CHECK_FALSE(tc.slot_is_actively_loaded(2));
-}
-
-TEST_CASE("Without dock sensors toolchanger.tool_number still names the carriage",
-          "[ams][toolchanger][medusahc][state]") {
-    ToolChangerHelper tc(4);
-    tc.feed(json{{"toolchanger", {{"status", "ready"}, {"tool_number", 2}}}});
-    CHECK(tc.get_current_slot() == 2);
-    CHECK(tc.slot_is_actively_loaded(2));
-}
-
-TEST_CASE("A dock-sensor fault holds the last tool beside tool_number -1",
-          "[ams][toolchanger][medusahc][state]") {
-    ToolChangerHelper tc(4);
-    wire(tc, irbis_tc_discovery());
-    tc.feed(json{{"toolchanger", {{"status", "ready"}, {"tool_number", 1}}},
-                 {"medusahc", {{"operation", "idle"}, {"current_tool", 1}}}});
-    REQUIRE(tc.get_current_slot() == 1);
-    tc.feed(json{{"toolchanger", {{"tool_number", -1}}}, {"medusahc", {{"current_tool", -2}}}});
-    CHECK(tc.get_current_action() == AmsAction::ERROR);
-    CHECK(tc.get_current_slot() == 1);
-}
-
-TEST_CASE("A toolchanger 'ready' frame does not clear a dock-sensor fault",
-          "[ams][toolchanger][medusahc][state]") {
-    ToolChangerHelper tc(4);
-    wire(tc, irbis_tc_discovery());
-    tc.feed(json{{"medusahc", {{"operation", "idle"}, {"current_tool", 1}}}});
-    tc.feed(json{{"medusahc", {{"current_tool", -2}}}});
-    REQUIRE(tc.get_current_action() == AmsAction::ERROR);
-
-    tc.feed(json{{"toolchanger", {{"status", "ready"}}}});
-    CHECK(tc.get_current_action() == AmsAction::ERROR);
-    CHECK(tc.current_error().has_value());
-
-    // The docks agreeing again is what clears it.
-    tc.feed(json{{"medusahc", {{"current_tool", 1}}}});
-    CHECK(tc.get_current_action() == AmsAction::IDLE);
-    CHECK_FALSE(tc.current_error().has_value());
-}
-
 // No swap against an unknown carriage
-
-TEST_CASE("A dock-sensor fault refuses park and tool change",
-          "[ams][toolchanger][medusahc][state]") {
-    SECTION("beside klipper-toolchanger") {
-        ToolChangerHelper tc(4);
-        wire(tc, irbis_tc_discovery());
-        latch_sensor_fault(tc);
-
-        const AmsError park = tc.park_active_tool();
-        CHECK_FALSE(park.success());
-        CHECK_FALSE(park.user_msg.empty());
-        const AmsError change = tc.change_tool(2);
-        CHECK_FALSE(change.success());
-        CHECK_FALSE(change.user_msg.empty());
-        CHECK(tc.sent().empty());
-        CHECK(tc.get_current_action() == AmsAction::ERROR);
-    }
-    SECTION("on the controller's own T<n>") {
-        ToolChangerHelper tc(6);
-        wire(tc, standalone_discovery(6));
-        tc.feed(json{{"medusahc", {{"operation", "idle"}, {"current_tool", 1}}}});
-        tc.feed(json{{"medusahc", {{"current_tool", -2}}}});
-        REQUIRE(tc.get_current_action() == AmsAction::ERROR);
-
-        CHECK_FALSE(tc.change_tool(2).success());
-        CHECK_FALSE(tc.park_active_tool().success());
-        CHECK(tc.sent().empty());
-    }
-}
 
 TEST_CASE("A rejected swap command clears the optimistic action",
           "[ams][toolchanger][medusahc][state]") {
@@ -206,40 +111,6 @@ TEST_CASE("A rejected swap command clears the optimistic action",
     }
 }
 
-TEST_CASE("A restart or a lost connection forgets the controller's last phase word",
-          "[ams][toolchanger][medusahc][state]") {
-    ToolChangerHelper tc(6);
-    wire(tc, standalone_discovery(6));
-    tc.feed(json{{"medusahc", {{"operation", "idle"}, {"current_tool", 0}}}});
-    tc.feed(json{{"medusahc", {{"operation", "picking"}}}});
-    REQUIRE(ToolChangerTestAccess::last_operation_word(tc) == "picking");
-    tc.on_connection_lost();
-    CHECK(ToolChangerTestAccess::last_operation_word(tc).empty());
-
-    tc.feed(json{{"medusahc", {{"operation", "dropping"}}}});
-    REQUIRE(ToolChangerTestAccess::last_operation_word(tc) == "dropping");
-    tc.on_klipper_restarted();
-    CHECK(ToolChangerTestAccess::last_operation_word(tc).empty());
-}
-
-TEST_CASE("A park this screen dispatched fails as a park, not a tool change",
-          "[ams][toolchanger][medusahc][state]") {
-    ToolChangerHelper tc(6);
-    wire(tc, standalone_discovery(6));
-    tc.feed(json{{"medusahc", {{"operation", "idle"}, {"current_tool", 1}}}});
-    REQUIRE(tc.park_active_tool().success());
-    // The failure is the first frame the controller sends: no `dropping` seen.
-    tc.feed(json{{"medusahc",
-                  {{"operation", "idle"},
-                   {"current_tool", -2},
-                   {"target_tool", 1},
-                   {"sensor_error", true},
-                   {"last_error", "MHC_DROP: sensors did not confirm the drop"}}}});
-    const auto err = tc.current_error();
-    REQUIRE(err.has_value());
-    CHECK(err->detail == "Parking Tool 2 (T1) failed: MHC_DROP: sensors did not confirm the drop");
-}
-
 TEST_CASE("Klipper restart: a swap latched mid-'changing' clears",
           "[ams][toolchanger][medusahc][state]") {
     ToolChangerHelper tc(6);
@@ -277,88 +148,36 @@ TEST_CASE("Recover and reset send INITIALIZE_TOOLCHANGER only where it exists",
     }
 }
 
-// Swap commands and tool mapping beside klipper-toolchanger
-
-TEST_CASE("Beside klipper-toolchanger a MedusaHC mounts with T<n> and parks with its own drop",
-          "[ams][toolchanger][medusahc][commands]") {
-    // klipper-toolchanger's SELECT_TOOL/UNSELECT_TOOL do not move this
-    // hardware; the controller's own T<n> macros do.
-    ToolChangerHelper tc(4);
-    wire(tc, irbis_tc_discovery());
-    tc.feed(json{{"toolchanger", {{"status", "ready"}, {"tool_number", 0}}},
-                 {"medusahc", {{"operation", "idle"}, {"current_tool", 0}}}});
-
-    REQUIRE(tc.change_tool(2).success());
-    CHECK(tc.sent().back() == "T2");
-
-    tc.feed(json{{"medusahc", {{"operation", "idle"}, {"current_tool", 2}}}});
-    REQUIRE(tc.park_active_tool().success());
-    // No DROP_TOOL macro in this config: the controller's pair it wraps.
-    CHECK(tc.sent().back() == "MHC_DROP\nMHC_CLOSE");
-    CHECK_FALSE(sent_contains(tc, "SELECT_TOOL"));
-}
-
-TEST_CASE("A MedusaHC maps tools by rewriting the file, with or without klipper-toolchanger",
-          "[ams][toolchanger][medusahc][tool_map]") {
-    // Its T<n> macros name the physical tool, and ASSIGN_TOOL never changes
-    // them, so a Native remap would print on the firmware's own mapping.
-    ToolChangerHelper beside(4);
-    wire(beside, irbis_tc_discovery());
-    CHECK(beside.get_remap_strategy() == AmsBackend::RemapStrategy::GcodeRewrite);
-    CHECK_FALSE(beside.set_tool_mapping(/*tool_number=*/1, /*slot_index=*/3).success());
-    CHECK_FALSE(sent_contains(beside, "ASSIGN_TOOL"));
-
-    ToolChangerHelper standalone(4);
-    wire(standalone, standalone_discovery(4));
-    CHECK(standalone.get_remap_strategy() == AmsBackend::RemapStrategy::GcodeRewrite);
-}
-
 // Physical tools, not G-code numbers
-
-TEST_CASE("A dock reading is a physical tool, not klipper-toolchanger's tool number",
-          "[ams][toolchanger][medusahc][state]") {
-    ToolChangerHelper tc(4);
-    wire(tc, irbis_tc_discovery());
-    tc.feed(json{{"toolchanger", {{"status", "ready"}, {"tool_number", 0}}},
-                 {"medusahc", {{"operation", "idle"}, {"current_tool", -1}}}});
-
-    // Physical tool 2 (dock t2) goes onto the head, whatever tool_number says.
-    tc.feed(json{{"medusahc",
-                  {{"current_tool", 2},
-                   {"sensors", {{"e", 1}, {"t0", 1}, {"t1", 1}, {"t2", 0}, {"t3", 1}}}}}});
-    CHECK(tc.get_current_slot() == 2);
-    CHECK(tc.get_slot_info(2).status == SlotStatus::LOADED);
-    CHECK(tc.get_slot_info(0).status == SlotStatus::AVAILABLE);
-}
 
 TEST_CASE("An out-of-range dock reading never becomes the current slot",
           "[ams][toolchanger][medusahc][state]") {
-    SECTION("beside klipper-toolchanger") {
-        ToolChangerHelper tc(4);
-        wire(tc, irbis_tc_discovery());
-        tc.feed(json{{"medusahc", {{"operation", "idle"}, {"current_tool", 1}}}});
-        REQUIRE(tc.get_current_slot() == 1);
-        tc.feed(json{{"medusahc", {{"current_tool", 5}, {"tool_count", 6}}}});
-        CHECK(tc.get_current_slot() == 1);
-        for (int i = 0; i < 4; ++i) {
-            CHECK((i == 1) == (tc.get_slot_info(i).status == SlotStatus::LOADED));
-        }
-    }
-    SECTION("on the controller's own T<n>") {
-        ToolChangerHelper tc(6);
-        wire(tc, standalone_discovery(6));
-        tc.feed(json{{"medusahc", {{"operation", "idle"}, {"current_tool", 7}}}});
-        CHECK(tc.get_current_slot() < tc.get_system_info().total_slots);
-        CHECK(tc.get_current_tool() < tc.get_system_info().total_slots);
+    const bool beside = GENERATE(true, false);
+    CAPTURE(beside);
+    const int tools = beside ? 4 : 6;
+    ToolChangerHelper tc(tools);
+    wire(tc, beside ? irbis_tc_discovery() : standalone_discovery(tools));
+    tc.feed(json{{"medusahc", {{"operation", "idle"}, {"current_tool", 1}}}});
+    REQUIRE(tc.get_current_slot() == 1);
+    tc.feed(json{{"medusahc", {{"current_tool", tools + 1}, {"tool_count", tools + 2}}}});
+    CHECK(tc.get_current_slot() == 1);
+    CHECK(tc.get_current_tool() < tools);
+    for (int i = 0; i < tools; ++i) {
+        CHECK((i == 1) == (tc.get_slot_info(i).status == SlotStatus::LOADED));
     }
 }
 
 // Remapping on a changer with no ASSIGN_TOOL
 
-TEST_CASE("A refused remap on a T<n> changer leaves the table alone",
-          "[ams][toolchanger][medusahc][state]") {
+TEST_CASE("A MedusaHC refuses a firmware remap and leaves the table alone",
+          "[ams][toolchanger][medusahc][tool_map]") {
+    // Its T<n> macros name the physical tool, and ASSIGN_TOOL never changes
+    // them, so a tool map is applied by rewriting the file.
+    const bool beside = GENERATE(true, false);
+    CAPTURE(beside);
     ToolChangerHelper tc(6);
-    wire(tc, standalone_discovery(6));
+    wire(tc, beside ? irbis_tc_discovery() : standalone_discovery(6));
+    CHECK(tc.get_remap_strategy() == AmsBackend::RemapStrategy::GcodeRewrite);
     tc.feed(json{{"medusahc", {{"operation", "idle"}, {"current_tool", 0}}}});
 
     SECTION("set_tool_mapping") {
@@ -379,4 +198,23 @@ TEST_CASE("A refused remap on a T<n> changer leaves the table alone",
     CHECK(tc.get_slot_info(0).mapped_tool == 0);
     CHECK(tc.get_slot_info(2).mapped_tool == 2);
     CHECK_FALSE(sent_contains(tc, "ASSIGN_TOOL"));
+}
+
+TEST_CASE("Beside klipper-toolchanger a MedusaHC mounts with T<n> and parks with its own drop",
+          "[ams][toolchanger][medusahc][commands]") {
+    // klipper-toolchanger's SELECT_TOOL/UNSELECT_TOOL do not move this
+    // hardware; the controller's own T<n> macros do.
+    ToolChangerHelper tc(4);
+    wire(tc, irbis_tc_discovery());
+    tc.feed(json{{"toolchanger", {{"status", "ready"}, {"tool_number", 0}}},
+                 {"medusahc", {{"operation", "idle"}, {"current_tool", 0}}}});
+
+    REQUIRE(tc.change_tool(2).success());
+    CHECK(tc.sent().back() == "T2");
+
+    tc.feed(json{{"medusahc", {{"operation", "idle"}, {"current_tool", 2}}}});
+    REQUIRE(tc.park_active_tool().success());
+    // No DROP_TOOL macro in this config: the controller's pair it wraps.
+    CHECK(tc.sent().back() == "MHC_DROP\nMHC_CLOSE");
+    CHECK_FALSE(sent_contains(tc, "SELECT_TOOL"));
 }

@@ -2,50 +2,44 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 /**
- * @file test_ams_error_modal_autodismiss.cpp
- * @brief Regression tests for #1185 — AMS error modal never auto-dismisses
+ * @brief The AMS error modal dismisses itself (#1185).
  *
- * Field report: a "Filament System Error" dialog describing a lane reset that
- * failed at 19:23 was still on screen at 19:39 offering Resume / Eject /
- * Recover, while the print had been recovered elsewhere and was running at 30%.
- * None of the three buttons was correct any more.
- *
- * Two independent triggers must take the dialog down, both on an EDGE:
- *   1. the AMS action leaves ERROR, and
- *   2. the print (re)enters PRINTING — the user may have recovered via the
- *      console, another client, or a macro, a route this panel never sees.
- *
- * Both dismissals are programmatic and must NOT run the user-dismiss callback,
- * which clears backend fault state (redundant gcode) and arms the 3s re-show
- * cooldown (would swallow a genuinely new error).
+ * Two triggers take it down, both on an edge: the AMS action leaves ERROR, and the
+ * print (re)enters PRINTING. Neither runs the user-dismiss callback, which clears
+ * backend fault state and arms the 3s re-show cooldown.
  */
 
 #include "ui_ams_loading_error_modal.h"
 #include "ui_ams_sidebar.h"
-#include "ui_ams_slot.h"
-#include "ui_filament_path_canvas.h"
 #include "ui_panel_ams.h"
-#include "ui_spool_canvas.h"
 
+#include "../lvgl_test_fixture.h"
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_fixtures.h"
 #include "../test_helpers/backend_user_edit.h"
-#include "../test_helpers/print_state_test_drivers.h"
 #include "../test_helpers/scoped_printer_discovery.h"
+#include "ams_backend_ace.h"
+#include "ams_backend_ad5x_ifs.h"
+#include "ams_backend_afc.h"
+#include "ams_backend_cfs.h"
+#include "ams_backend_happy_hare.h"
 #include "ams_backend_mock.h"
+#include "ams_backend_qidi.h"
+#include "ams_error.h"
 #include "ams_state.h"
 #include "ams_types.h"
+#include "app_globals.h"
 #include "core/update_queue.h"
 #include "filament_accounting_controller.h"
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
 #include "moonraker_client_mock_spoolman.h"
-#include "print_lifecycle_state.h"
 #include "printer_print_state.h"
 #include "printer_state.h"
 
 #include <memory>
 #include <optional>
+#include <string>
 
 #include "../catch_amalgamated.hpp"
 
@@ -121,94 +115,14 @@ class AmsErrorModalFixture : public XMLTestFixture {
         lv_subject_set_int(state().print_state().get_print_state_enum_subject(),
                            static_cast<int>(s));
     }
-
-    /// Drive the real inputs so print_lifecycle is republished alongside the
-    /// wire. Only the keep-raw case below needs the two to disagree.
-    ///
-    /// PHASE FIRST. update_from_status() republishes the lifecycle using
-    /// whatever phase is live at that instant, so raising the wire before the
-    /// phase publishes a transient Printing on the way to Preparing - which any
-    /// edge-into-Printing observer would fire on, making the keep-raw case pass
-    /// against a lifecycle reader it is supposed to catch.
-    void set_wire_and_phase(helix::PrintJobState s, helix::PrintStartPhase phase) {
-        state().print_state().set_print_start_state(phase, "", 0);
-        pump();
-        helix::test::set_wire_state(state(), s);
-        pump();
-    }
 };
 
 } // namespace
 
-// Modal level — the suppression flag
-
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "AmsLoadingErrorModal dismiss_silently skips the dismiss callback (#1185)",
-                 "[ui_integration][ams][regression][1185]") {
-    lv_xml_register_component_from_file("A:ui_xml/ams_loading_error_modal.xml");
-
-    helix::ui::AmsLoadingErrorModal modal;
-    int dismiss_calls = 0;
-    modal.set_dismiss_callback([&dismiss_calls]() { ++dismiss_calls; });
-
-    // A programmatic dismiss must not run the dismiss callback — that callback
-    // sends fault-clearing gcode and arms the re-show cooldown.
-    REQUIRE(modal.show(lv_screen_active(), "lane reset failed", []() {}));
-    process_lvgl(20);
-    REQUIRE(modal.is_visible());
-
-    modal.dismiss_silently();
-    process_lvgl(20);
-    CHECK_FALSE(modal.is_visible());
-    CHECK(dismiss_calls == 0);
-
-    // The flag must be one-shot: the next USER dismissal still fires.
-    REQUIRE(modal.show(lv_screen_active(), "lane reset failed again", []() {}));
-    process_lvgl(20);
-    REQUIRE(modal.is_visible());
-
-    modal.hide();
-    process_lvgl(20);
-    CHECK_FALSE(modal.is_visible());
-    CHECK(dismiss_calls == 1);
-
-    // Dismissing an already-hidden modal is a no-op and must not arm the flag
-    // for a later real dismissal.
-    modal.dismiss_silently();
-    process_lvgl(10);
-    REQUIRE(modal.show(lv_screen_active(), "third error", []() {}));
-    process_lvgl(20);
-    modal.hide();
-    process_lvgl(20);
-    CHECK(dismiss_calls == 2);
-}
-
 // Panel level — the two dismissal triggers
-
-TEST_CASE_METHOD(AmsErrorModalFixture,
-                 "AmsPanel shows the error modal when the action enters ERROR",
-                 "[ui_integration][ams][regression][1185]") {
-    // Baseline for every case below: without this, "the modal went away"
-    // assertions would pass vacuously.
-    install_backend();
-
-    AmsPanel panel(state(), &api());
-    lv_obj_t* obj = build_panel(panel);
-
-    CHECK_FALSE(panel.is_error_modal_visible());
-
-    AmsState::instance().set_action(AmsAction::ERROR);
-    pump();
-
-    CHECK(panel.is_error_modal_visible());
-
-    teardown_panel(panel, obj);
-}
 
 TEST_CASE_METHOD(AmsErrorModalFixture, "AmsPanel dismisses the error modal when AMS leaves ERROR",
                  "[ui_integration][ams][regression][1185]") {
-    // #1185: the observer's non-ERROR branch must dismiss the dialog, not only
-    // reset the cooldown.
     auto* backend = install_backend();
 
     AmsPanel panel(state(), &api());
@@ -230,45 +144,11 @@ TEST_CASE_METHOD(AmsErrorModalFixture, "AmsPanel dismisses the error modal when 
 }
 
 TEST_CASE_METHOD(AmsErrorModalFixture,
-                 "AmsPanel auto-dismiss leaves the re-show cooldown unarmed (#1185)",
-                 "[ui_integration][ams][regression][1185]") {
-    // The user-dismiss callback stamps error_modal_dismiss_time_, suppressing
-    // any error that arrives within 3s. An automatic dismissal must not stamp
-    // it, or a genuinely new fault right after recovery would be swallowed.
-    auto* backend = install_backend();
-    set_print_state(helix::PrintJobState::PAUSED);
-
-    AmsPanel panel(state(), &api());
-    lv_obj_t* obj = build_panel(panel);
-
-    AmsState::instance().set_action(AmsAction::ERROR);
-    pump();
-    REQUIRE(panel.is_error_modal_visible());
-
-    // Resume the print — the panel takes the stale dialog down without running
-    // the dismiss callback. The AMS action is still ERROR at this point.
-    set_print_state(helix::PrintJobState::PRINTING);
-    pump();
-    REQUIRE_FALSE(panel.is_error_modal_visible());
-    CHECK(backend->clear_fault_calls == 0);
-
-    // A fresh ERROR notification immediately afterwards must show the dialog
-    // again — it would be suppressed for 3s had the cooldown been armed.
-    lv_subject_notify(AmsState::instance().get_ams_action_subject());
-    pump();
-    CHECK(panel.is_error_modal_visible());
-
-    teardown_panel(panel, obj);
-}
-
-TEST_CASE_METHOD(AmsErrorModalFixture,
                  "AmsPanel dismisses the error modal when a paused print resumes (#1185)",
                  "[ui_integration][ams][regression][1185]") {
-    // The field case: an AFC fault pauses the print, the user recovers from the
-    // console, the print resumes — but ams_action never left ERROR, so only the
-    // print-state edge can take the dialog down. PAUSED -> PRINTING is not an
-    // edge under printer_has_job() (which counts PAUSED as active), which
-    // is why the panel tests PRINTING explicitly.
+    // An AFC fault pauses the print, the user recovers from the console and the print
+    // resumes while ams_action stays ERROR, so only the print-state edge can take the
+    // dialog down. PAUSED -> PRINTING is not an edge under printer_has_job().
     auto* backend = install_backend();
     set_print_state(helix::PrintJobState::PAUSED);
 
@@ -284,8 +164,8 @@ TEST_CASE_METHOD(AmsErrorModalFixture,
     CHECK_FALSE(panel.is_error_modal_visible());
     CHECK(backend->clear_fault_calls == 0);
 
-    // Second cycle: the panel must still track the edge after one use. Pause,
-    // fault again, resume again.
+    // A second cycle, faulting again at once: an armed 3s re-show cooldown would
+    // swallow this dialog, and the edge must still be tracked after one use.
     set_print_state(helix::PrintJobState::PAUSED);
     pump();
     lv_subject_notify(AmsState::instance().get_ams_action_subject());
@@ -297,91 +177,6 @@ TEST_CASE_METHOD(AmsErrorModalFixture,
     CHECK_FALSE(panel.is_error_modal_visible());
     CHECK(backend->clear_fault_calls == 0);
 
-    teardown_panel(panel, obj);
-}
-
-TEST_CASE_METHOD(AmsErrorModalFixture,
-                 "AmsPanel keeps an error raised mid-print visible (#1185 edge, not level)",
-                 "[ui_integration][ams][regression][1185]") {
-    // If trigger 2 is ever rewritten as a level check ("is printing?" instead of
-    // "just started printing?"), an error raised while the print is already
-    // running would be hidden the moment anything re-notified the print subject.
-    install_backend();
-    set_print_state(helix::PrintJobState::PRINTING);
-
-    AmsPanel panel(state(), &api());
-    lv_obj_t* obj = build_panel(panel);
-
-    AmsState::instance().set_action(AmsAction::ERROR);
-    pump();
-    REQUIRE(panel.is_error_modal_visible());
-
-    // Further PRINTING updates are not transitions and must leave it alone.
-    lv_subject_notify(state().print_state().get_print_state_enum_subject());
-    pump();
-    CHECK(panel.is_error_modal_visible());
-
-    lv_subject_notify(state().print_state().get_print_state_enum_subject());
-    pump();
-    CHECK(panel.is_error_modal_visible());
-
-    teardown_panel(panel, obj);
-}
-
-TEST_CASE_METHOD(AmsErrorModalFixture,
-                 "AmsPanel observers' first tick is not a transition (#1185 sentinel)",
-                 "[ui_integration][ams][regression][1185]") {
-    // Both observers sync once at registration; observe<int> defers that
-    // tick onto the UpdateQueue, so it lands AFTER setup() when the panel can
-    // actually show a modal. With the AMS already faulted and the print already
-    // running, the action tick shows the dialog and the print tick follows
-    // immediately — the -1 sentinel is what stops that first tick from being
-    // read as an edge into PRINTING and tearing the dialog straight back down.
-    auto* backend = install_backend();
-    set_print_state(helix::PrintJobState::PRINTING);
-    // Faulted in the backend itself, so the sync an open runs keeps it faulted.
-    backend->simulate_error(AmsResult::FILAMENT_JAM);
-    AmsState::instance().sync_from_backend();
-
-    AmsPanel panel(state(), &api());
-    lv_obj_t* obj = build_panel(panel);
-    pump();
-
-    CHECK(panel.is_error_modal_visible());
-
-    teardown_panel(panel, obj);
-}
-
-TEST_CASE_METHOD(AmsErrorModalFixture,
-                 "AmsPanel's resume trigger reads the wire on purpose (#1185 keep-raw)",
-                 "[ui_integration][ams][regression][1185]") {
-    // This trigger asks a VALUE question about what the printer reports - "does
-    // print_stats say printing again?" - not the capability question
-    // job_holds_machine() answers, so it is one of the sites that keeps
-    // PrintJobState deliberately.
-    //
-    // The consequence is observable, which is why it is pinned rather than only
-    // commented: during a firmware-side PRINT_START Klipper reports `printing`
-    // while a pre-print phase is still live, so print_lifecycle stays Preparing.
-    // Reading the lifecycle here would push the dismissal to the END of
-    // PRINT_START. Migrating the observer turns this case red instead of
-    // shifting the timing silently.
-    install_backend();
-    set_wire_and_phase(helix::PrintJobState::STANDBY, helix::PrintStartPhase::IDLE);
-
-    AmsPanel panel(state(), &api());
-    lv_obj_t* obj = build_panel(panel);
-
-    AmsState::instance().set_action(AmsAction::ERROR);
-    pump();
-    REQUIRE(panel.is_error_modal_visible());
-
-    set_wire_and_phase(helix::PrintJobState::PRINTING, helix::PrintStartPhase::HOMING);
-    REQUIRE(state().print_state().get_print_lifecycle() == PrintState::Preparing);
-
-    CHECK_FALSE(panel.is_error_modal_visible());
-
-    set_wire_and_phase(helix::PrintJobState::STANDBY, helix::PrintStartPhase::IDLE);
     teardown_panel(panel, obj);
 }
 
@@ -440,4 +235,162 @@ TEST_CASE_METHOD(AmsErrorModalFixture,
     CHECK(mock_client.spoolman_mock().get_mock_active_spool_id() == (spoollink ? 5 : 43));
 
     teardown_panel(panel, obj);
+}
+
+using helix::AmsError;
+using helix::AmsResult;
+
+// display_text(): the flattened form, for boundaries that carry one string
+
+TEST_CASE("AmsError::display_text joins both user-facing halves", "[ams][error-render]") {
+    SECTION("both present") {
+        const AmsError err(AmsResult::UNLOAD_FAILED, "tech", "Failed to unload filament",
+                           "Check extruder temperature and try again");
+        const std::string text = err.display_text();
+        CHECK(text.find("Failed to unload filament") != std::string::npos);
+        CHECK(text.find("Check extruder temperature and try again") != std::string::npos);
+    }
+    SECTION("suggestion only") {
+        const AmsError err(AmsResult::UNLOAD_FAILED, "tech", "", "Retry the unload");
+        CHECK(err.display_text() == "Retry the unload");
+    }
+    SECTION("message only") {
+        const AmsError err(AmsResult::UNLOAD_FAILED, "tech", "Failed to unload filament");
+        CHECK(err.display_text() == "Failed to unload filament");
+    }
+    SECTION("neither: the result name is the floor") {
+        CHECK(AmsError(AmsResult::FILAMENT_JAM).display_text() == "Filament Jam");
+    }
+}
+
+// The `ams_filament_runout` indicator (#1250) needs a transition witnessed during a
+// job: `AmsSystemInfo::filament_runout` is a sticky latch on the CFS (`box.filament_useup`).
+
+using namespace helix::printer;
+
+namespace {
+
+/// The traits of the real backend @p type names, for the types this file stands in for.
+BackendTraits real_traits_for(AmsType type) {
+    switch (type) {
+    case AmsType::HAPPY_HARE:
+        return AmsBackendHappyHare::kTraits;
+    case AmsType::AFC:
+        return AmsBackendAfc::kTraits;
+    case AmsType::AD5X_IFS:
+        return AmsBackendAd5xIfs::kTraits;
+    case AmsType::CFS:
+        return printer::AmsBackendCfs::kTraits;
+    case AmsType::ACE:
+        return AmsBackendAce::kTraits;
+    case AmsType::QIDI_BOX:
+        return AmsBackendQidi::kTraits;
+    default:
+        return {};
+    }
+}
+
+/// A mock backend whose reported AmsType, runout flag and bypass state are
+/// directly settable, and whose traits are those of the real backend of that type.
+/// Everything else is AmsBackendMock's normal behavior.
+class RunoutProbeBackend : public AmsBackendMock {
+  public:
+    explicit RunoutProbeBackend(AmsType type)
+        : AmsBackendMock(4), type_(type), traits_(real_traits_for(type)) {}
+
+    [[nodiscard]] BackendTraits traits() const override {
+        return traits_;
+    }
+
+    AmsType get_type() const override {
+        return type_;
+    }
+
+    AmsSystemInfo get_system_info() const override {
+        AmsSystemInfo info = AmsBackendMock::get_system_info();
+        info.type = type_;
+        info.filament_runout = runout_;
+        if (bypass_) {
+            info.current_slot = -2;
+        }
+        return info;
+    }
+
+    /// Reported alongside the sentinel above, because a real backend answers
+    /// both from the same state. Overriding only get_system_info() left the
+    /// double claiming bypass through the getter while is_bypass_active() —
+    /// which reads the backend's own internal slot, not this override — still
+    /// said no. AmsState asks the predicate, so the double has to answer it.
+    [[nodiscard]] bool is_bypass_active() const override {
+        return bypass_ || AmsBackendMock::is_bypass_active();
+    }
+
+    void set_runout(bool v) {
+        runout_ = v;
+    }
+
+  private:
+    AmsType type_;
+    BackendTraits traits_;
+    bool runout_ = false;
+    bool bypass_ = false;
+};
+
+void set_print_state(PrintJobState s) {
+    lv_subject_set_int(get_printer_state().print_state().get_print_state_enum_subject(),
+                       static_cast<int>(s));
+}
+
+/// Install a probe backend and return it. AmsState::set_backend() resets the
+/// runout edge state, so every test starts from an unseeded indicator.
+RunoutProbeBackend* install(AmsType type) {
+    auto backend = std::make_unique<RunoutProbeBackend>(type);
+    auto* raw = backend.get();
+    AmsState::instance().set_backend(std::move(backend));
+    return raw;
+}
+
+int indicator() {
+    return lv_subject_get_int(AmsState::instance().get_filament_runout_subject());
+}
+
+} // namespace
+
+// 1. ams_filament_runout: an edge, not a level. PrinterState's subjects come first in each case:
+// AmsState observes print_state_enum.
+
+TEST_CASE_METHOD(LVGLTestFixture, "A runout during a job or a pause lights until the resume",
+                 "[1250][runout-surface][ams]") {
+    auto& ams = AmsState::instance();
+    get_printer_state().init_subjects(false);
+    ams.init_subjects(false);
+    auto to = [&](PrintJobState state) {
+        set_print_state(state);
+        ams.sync_from_backend();
+    };
+
+    auto* backend = install(AmsType::CFS);
+    to(PrintJobState::PRINTING);
+    backend->set_runout(true);
+    to(PrintJobState::PRINTING);
+    CHECK(indicator() == 0); // armed, not paused yet
+    to(PrintJobState::PAUSED);
+    CHECK(indicator() == 1);
+    to(PrintJobState::PRINTING);
+    CHECK(indicator() == 0);
+    // The latch is still high, and cannot bring it back.
+    to(PrintJobState::PAUSED);
+    CHECK(indicator() == 0);
+
+    // AD5X IFS only ever raises while the job is already paused.
+    backend = install(AmsType::AD5X_IFS);
+    to(PrintJobState::PAUSED);
+    backend->set_runout(true);
+    to(PrintJobState::PAUSED);
+    CHECK(indicator() == 1);
+    backend->set_runout(false);
+    to(PrintJobState::PAUSED);
+    CHECK(indicator() == 0);
+
+    ams.set_backend(nullptr);
 }

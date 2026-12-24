@@ -1,39 +1,35 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_thermistor_picker_commit.cpp
- * @brief The thermistor configure picker commits its checkboxes however it closes.
- *
- * The card's checkboxes ARE the edit - there is no draft state to throw away - so
- * the Done button and a tap on the backdrop have to mean the same thing. They did
- * not: Done applied the selection and the backdrop only dismissed, so a user who
- * ticked a second sensor and then tapped outside the card lost the change with no
- * indication anything had happened. Its sibling picker (print status) already
- * committed on backdrop tap.
- *
- * Selecting a second sensor flips the widget from single to carousel mode, which
- * is visible through get_component_name(), so the two paths can be compared
- * without reaching into the widget's private state.
- */
-
 #include "ui_carousel.h"
+#include "ui_component_keypad.h"
 #include "ui_context_menu.h"
 #include "ui_modal.h"
+#include "ui_nav_manager.h"
+#include "ui_utils.h"
 
+#include "../lvgl_ui_test_fixture.h"
 #include "../test_fixtures.h"
 #include "../test_helpers/discovery_of_objects.h"
+#include "../test_helpers/keypad_reset_key.h"
 #include "../test_helpers/one_line_label.h"
 #include "../test_helpers/panel_widget_size_harness.h"
 #include "../test_helpers/scoped_home_layout.h"
 #include "../test_helpers/thermistor_test_access.h"
 #include "core/update_queue.h"
 #include "helix-xml/src/xml/lv_xml.h"
+#include "moonraker_api.h"
+#include "moonraker_client_mock.h"
 #include "panel_widget_config.h"
 #include "panel_widget_manager.h"
+#include "printer_state.h"
 #include "src/ui/panel_widgets/thermistor_widget.h"
+#include "temperature_controller.h"
 #include "temperature_sensor_manager.h"
 
+#include <algorithm>
+#include <array>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -44,6 +40,7 @@ using namespace helix;
 namespace {
 
 constexpr const char* kSensorA = "temperature_sensor helix_test_probe_a";
+
 constexpr const char* kSensorB = "temperature_sensor helix_test_probe_b";
 
 /// Index of a klipper_name in the order the picker builds its rows.
@@ -124,110 +121,123 @@ OpenPicker open_and_tick_second_sensor(ThermistorWidget& widget, lv_obj_t* scree
     return picker;
 }
 
-} // namespace
-
-// The bug itself: a tap on the backdrop used to drop the tick silently.
-TEST_CASE_METHOD(ThermistorPickerFixture, "thermistor configure picker: backdrop tap commits",
-                 "[thermistor][context_menu]") {
-    ThermistorWidget widget("thermistor");
-    widget.set_config({{"sensors", std::vector<std::string>{kSensorA}}});
-
-    lv_obj_t* tile = lv_obj_create(test_screen());
-    widget.attach(tile, test_screen());
-
-    OpenPicker picker = open_and_tick_second_sensor(widget, test_screen());
-    lv_obj_send_event(picker.backdrop, LV_EVENT_CLICKED, nullptr);
-    process_lvgl(50);
-
-    CHECK(widget.get_component_name() == "panel_widget_thermistor_carousel");
-}
-
-// The behaviour the backdrop is being held to.
-TEST_CASE_METHOD(ThermistorPickerFixture, "thermistor configure picker: Done commits",
-                 "[thermistor][context_menu]") {
-    ThermistorWidget widget("thermistor");
-    widget.set_config({{"sensors", std::vector<std::string>{kSensorA}}});
-
-    lv_obj_t* tile = lv_obj_create(test_screen());
-    widget.attach(tile, test_screen());
-
-    OpenPicker picker = open_and_tick_second_sensor(widget, test_screen());
-    lv_obj_t* done = lv_obj_find_by_name(picker.card, "btn_close");
-    REQUIRE(done != nullptr);
-    lv_obj_send_event(done, LV_EVENT_CLICKED, nullptr);
-    process_lvgl(50);
-
-    CHECK(widget.get_component_name() == "panel_widget_thermistor_carousel");
-}
-
-// Both paths close the card. A commit that left the menu up would read as a
-// no-op to the user even though the selection landed.
-TEST_CASE_METHOD(ThermistorPickerFixture, "thermistor configure picker: both paths close the card",
-                 "[thermistor][context_menu]") {
-    ThermistorWidget widget("thermistor");
-    widget.set_config({{"sensors", std::vector<std::string>{kSensorA}}});
-
-    lv_obj_t* tile = lv_obj_create(test_screen());
-    widget.attach(tile, test_screen());
-
-    OpenPicker picker = open_and_tick_second_sensor(widget, test_screen());
-    lv_obj_send_event(picker.backdrop, LV_EVENT_CLICKED, nullptr);
-    process_lvgl(50);
-
-    CHECK(find_open_picker(test_screen()).card == nullptr);
-}
-
-TEST_CASE_METHOD(ThermistorPickerFixture, "thermistor picker rows hold the sensor name to one line",
-                 "[thermistor][one_line]") {
-    ThermistorWidget widget("thermistor");
-    widget.set_config({{"sensors", std::vector<std::string>{kSensorA}}});
-    lv_obj_t* tile = lv_obj_create(test_screen());
-    widget.attach(tile, test_screen());
-    widget.on_edit_configure();
-
-    OpenPicker picker = find_open_picker(test_screen());
-    REQUIRE(picker.sensor_list != nullptr);
-    lv_obj_t* row = lv_obj_get_child(picker.sensor_list, row_index_of(kSensorA));
-    lv_obj_t* name = helix::test::find_dotted_label(row);
-    REQUIRE(name != nullptr);
-    CHECK(helix::test::held_to_one_line(name));
-
-    lv_obj_send_event(picker.backdrop, LV_EVENT_CLICKED, nullptr);
-    process_lvgl(50);
-}
-
-TEST_CASE_METHOD(ThermistorPickerFixture,
-                 "thermistor carousel pages hold the sensor name to one line",
-                 "[thermistor][one_line]") {
-    ui_carousel_init();
-    REQUIRE(register_component("components/thermistor_carousel_page"));
-    REQUIRE(register_component("components/panel_widget_thermistor_carousel"));
-    lv_xml_register_event_cb(nullptr, "thermistor_carousel_page_cb",
-                             ThermistorWidget::carousel_page_cb);
-    ThermistorWidget widget("thermistor");
-    widget.set_config(
-        {{"sensors", std::vector<std::string>{kSensorA, kSensorB}}, {"display_mode", "carousel"}});
-    REQUIRE(widget.get_component_name() == "panel_widget_thermistor_carousel");
-    auto* tile = static_cast<lv_obj_t*>(
-        lv_xml_create(test_screen(), "panel_widget_thermistor_carousel", nullptr));
-    REQUIRE(tile != nullptr);
-    widget.attach(tile, test_screen());
-
-    lv_obj_t* name = helix::test::find_dotted_label(tile);
-    REQUIRE(name != nullptr);
-    CHECK(helix::test::held_to_one_line(name));
-    widget.detach();
-}
-
-namespace {
-
 /// The text of the named label inside one picker row.
 std::string row_text(lv_obj_t* row, const char* name) {
     lv_obj_t* label = lv_obj_find_by_name(row, name);
     return label ? lv_label_get_text(label) : std::string("<missing>");
 }
 
+/// The unit label of a tile's temp_display: its last child.
+std::string unit_label_text(PanelWidgetHarnessBase& tile) {
+    lv_obj_t* display = tile.child("thermistor_temp");
+    REQUIRE(display != nullptr);
+    const auto count = static_cast<int32_t>(lv_obj_get_child_count(display));
+    REQUIRE(count > 0);
+    return lv_label_get_text(lv_obj_get_child(display, count - 1));
+}
+
+std::string text_of(PanelWidgetHarnessBase& tile, const char* name) {
+    lv_obj_t* label = tile.child(name);
+    REQUIRE(label != nullptr);
+    return lv_label_get_text(label);
+}
+
+/// A thermistor tile bound to one sensor, with a real controller behind it so
+/// the gcode history shows which heater a target reached.
+class ThermistorTargetFixture : public LVGLUITestFixture {
+  public:
+    MoonrakerClientMock client{MoonrakerClientMock::PrinterType::VORON_24};
+    PrinterState printer;
+    MoonrakerAPI api{client, printer};
+    std::shared_ptr<TemperatureController> controller{
+        std::make_shared<TemperatureController>(printer, &api)};
+
+    ThermistorTargetFixture() {
+        printer.init_subjects(false);
+        printer.set_klippy_state_sync(KlippyState::READY);
+        PanelWidgetManager::instance().register_shared_resource<TemperatureController>(controller);
+        auto& tsm = sensors::TemperatureSensorManager::instance();
+        tsm.init_subjects();
+        tsm.discover(helix::test::discovery_of(
+            {"heater_generic filament_dryer", "temperature_sensor mcu_temp"}));
+        std::array<lv_obj_t*, kUiPanelCount> panels{};
+        for (auto& p : panels)
+            p = lv_obj_create(lv_screen_active());
+        NavigationManager::instance().set_panels(panels.data());
+        ui_keypad_init(lv_screen_active());
+        client.clear_gcode_script_history();
+    }
+
+    ~ThermistorTargetFixture() override {
+        // The keypad tree hangs off the screen; free it so the next case starts
+        // with none.
+        NavigationManager::instance().shutdown();
+        helix::ui::destroy_static_panels();
+        helix::ui::UpdateQueue::instance().drain();
+        process_lvgl(100);
+        sensors::TemperatureSensorManager::instance().discover({});
+        PanelWidgetManager::instance().unregister_shared_resource<TemperatureController>();
+    }
+
+    bool sent(const char* needle) const {
+        const auto& hist = client.gcode_script_history();
+        return std::any_of(hist.begin(), hist.end(), [needle](const std::string& g) {
+            return g.find(needle) != std::string::npos;
+        });
+    }
+};
+
+/// Build the tile the way the home grid does and attach @p widget to it.
+lv_obj_t* build_tile(ThermistorWidget& widget, lv_obj_t* screen) {
+    auto* tile = static_cast<lv_obj_t*>(
+        lv_xml_create(screen, widget.get_component_name().c_str(), widget.xml_attrs()));
+    REQUIRE(tile != nullptr);
+    widget.attach(tile, screen);
+    helix::ui::UpdateQueue::instance().drain();
+    return tile;
+}
+
+bool shown(lv_obj_t* tile, const char* name) {
+    lv_obj_t* obj = lv_obj_find_by_name(tile, name);
+    REQUIRE(obj != nullptr);
+    return !lv_obj_is_hidden(obj);
+}
+
 } // namespace
+
+// The thermistor configure picker commits its checkboxes however it closes.
+//
+// The card's checkboxes ARE the edit - there is no draft state to throw away - so
+// the Done button and a tap on the backdrop have to mean the same thing. They did
+// not: Done applied the selection and the backdrop only dismissed, so a user who
+// ticked a second sensor and then tapped outside the card lost the change with no
+// indication anything had happened. Its sibling picker (print status) already
+// committed on backdrop tap.
+//
+// Selecting a second sensor flips the widget from single to carousel mode, which
+// is visible through get_component_name(), so the two paths can be compared
+// without reaching into the widget's private state.
+
+TEST_CASE_METHOD(ThermistorPickerFixture,
+                 "thermistor configure picker: Done and a backdrop tap both commit and close",
+                 "[thermistor][context_menu]") {
+    ThermistorWidget widget("thermistor");
+    widget.set_config({{"sensors", std::vector<std::string>{kSensorA}}});
+
+    lv_obj_t* tile = lv_obj_create(test_screen());
+    widget.attach(tile, test_screen());
+
+    const bool done = GENERATE(true, false);
+    CAPTURE(done);
+    OpenPicker picker = open_and_tick_second_sensor(widget, test_screen());
+    lv_obj_t* target = done ? lv_obj_find_by_name(picker.card, "btn_close") : picker.backdrop;
+    REQUIRE(target != nullptr);
+    lv_obj_send_event(target, LV_EVENT_CLICKED, nullptr);
+    process_lvgl(50);
+
+    CHECK(widget.get_component_name() == "panel_widget_thermistor_carousel");
+    CHECK(find_open_picker(test_screen()).card == nullptr);
+}
 
 // The rows are the thermistor_picker_row component, bound to subjects the
 // widget fills: one row per sensor, its name and reading as text, no checkbox
@@ -354,25 +364,6 @@ TEST_CASE_METHOD(ThermistorPickerFixture,
     CHECK(ThermistorTestAccess::carousel_page_count(widget) == 2);
     widget.detach();
 }
-
-namespace {
-
-/// The unit label of a tile's temp_display: its last child.
-std::string unit_label_text(PanelWidgetHarnessBase& tile) {
-    lv_obj_t* display = tile.child("thermistor_temp");
-    REQUIRE(display != nullptr);
-    const auto count = static_cast<int32_t>(lv_obj_get_child_count(display));
-    REQUIRE(count > 0);
-    return lv_label_get_text(lv_obj_get_child(display, count - 1));
-}
-
-std::string text_of(PanelWidgetHarnessBase& tile, const char* name) {
-    lv_obj_t* label = tile.child(name);
-    REQUIRE(label != nullptr);
-    return lv_label_get_text(label);
-}
-
-} // namespace
 
 // #939: a tile's unit_override replaces the unit text after its reading, an
 // empty one draws none, and a tile without one keeps the default. The reading
@@ -504,4 +495,41 @@ TEST_CASE_METHOD(ThermistorPickerFixture, "thermistor configure card edits the u
     process_lvgl(50);
     widget.detach();
     ModalStack::instance().clear();
+}
+
+TEST_CASE_METHOD(ThermistorTargetFixture,
+                 "Thermistor tile: a tap on a heater sets that heater's target",
+                 "[thermistor][heater_generic]") {
+    ThermistorWidget widget("thermistor_target_test");
+    widget.set_config({{"sensors", {"heater_generic filament_dryer"}}});
+
+    ThermistorTestAccess::click(widget);
+    helix::ui::UpdateQueue::instance().drain();
+    REQUIRE(ui_keypad_is_visible());
+    CHECK_FALSE(helix::test::keypad_reset_key_shown()); // a free target has no default
+
+    ThermistorTestAccess::keypad_confirm(55.0f);
+    CHECK(sent("SET_HEATER_TEMPERATURE HEATER=filament_dryer TARGET=55"));
+}
+
+TEST_CASE_METHOD(ThermistorTargetFixture,
+                 "Thermistor tile: a reading for a reported sensor, -- for a missing one",
+                 "[thermistor][heater_generic]") {
+    struct Row {
+        const char* id;
+        const char* sensor;
+        bool reported;
+    };
+    const Row row = GENERATE(Row{"thermistor_missing_test", "temperature_sensor gone", false},
+                             Row{"thermistor_present_test", "temperature_sensor mcu_temp", true});
+    CAPTURE(row.sensor);
+    ThermistorWidget widget(row.id);
+    widget.set_config({{"sensors", {row.sensor}}});
+    lv_obj_t* tile = build_tile(widget, test_screen());
+
+    CHECK(shown(tile, "thermistor_unavailable") != row.reported);
+    CHECK(shown(tile, "thermistor_temp") == row.reported);
+
+    widget.detach();
+    lv_obj_delete(tile);
 }

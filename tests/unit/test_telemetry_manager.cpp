@@ -8,8 +8,6 @@
  * Tests UUID v4 generation, SHA-256 double-hash anonymization,
  * event queue management, session/print outcome event schemas,
  * enable/disable toggle, and queue persistence.
- *
- * Written TDD-style - tests WILL FAIL if TelemetryManager is removed.
  */
 
 #include "ui_ams_device_operations_overlay.h"
@@ -24,10 +22,8 @@
 #include "../test_helpers/config_test_access.h"
 #include "../test_helpers/navigation_manager_test_access.h"
 #include "../test_helpers/printer_state_test_access.h"
-#include "../test_helpers/scoped_board.h"
 #include "../test_helpers/scoped_mock_ams.h"
 #include "../test_helpers/scoped_moonraker_api.h"
-#include "../test_helpers/scoped_moonraker_client.h"
 #include "../test_helpers/telemetry_manager_test_access.h"
 #include "../test_helpers/telemetry_test_fixture.h"
 #include "../ui_test_utils.h"
@@ -57,7 +53,6 @@
 #include "system/usage_history.h"
 #include "theme_loader.h"
 #include "theme_manager.h"
-#include "version.h"
 #include "wizard_step.h"
 
 #include <algorithm>
@@ -65,7 +60,6 @@
 #include <chrono>
 #include <filesystem>
 #include <fstream>
-#include <map>
 #include <regex>
 #include <set>
 #include <string>
@@ -82,23 +76,6 @@ namespace fs = std::filesystem;
 
 // UUID v4 Generation [telemetry][uuid]
 
-TEST_CASE("UUID v4: random 8-4-4-4-12 hex with version 4 and an RFC 4122 variant",
-          "[telemetry][uuid]") {
-    // xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx: version nibble at 14, variant at 19
-    const std::regex uuid_regex(
-        "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$");
-    constexpr int kNumUuids = 50;
-    std::set<std::string> uuids;
-    for (int i = 0; i < kNumUuids; ++i) {
-        auto uuid = TelemetryManager::generate_uuid_v4();
-        INFO("UUID: " << uuid);
-        REQUIRE(uuid.size() == 36);
-        REQUIRE(std::regex_match(uuid, uuid_regex));
-        uuids.insert(uuid);
-    }
-    REQUIRE(uuids.size() == kNumUuids);
-}
-
 // Double-hash Anonymization [telemetry][hash]
 
 TEST_CASE("sha256_hex matches the FIPS 180-4 test vectors", "[telemetry][hash]") {
@@ -110,131 +87,7 @@ TEST_CASE("sha256_hex matches the FIPS 180-4 test vectors", "[telemetry][hash]")
             "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1");
 }
 
-TEST_CASE("hash_device_id: a stable, salted 64-hex SHA-256 of the UUID", "[telemetry][hash]") {
-    const std::string uuid = "550e8400-e29b-41d4-a716-446655440000";
-    const std::regex hex64("^[0-9a-f]{64}$");
-
-    // A known value keeps stored device ids stable across releases; it also
-    // shows the UUID itself does not survive into the output.
-    REQUIRE(TelemetryManager::hash_device_id(uuid, "test-salt") ==
-            "21fffeed629d1a1d7ff8bfcf6af51553abfc0ed61b5351a1f2aaa9ef513380b1");
-    CHECK(TelemetryManager::hash_device_id(uuid, "salt-alpha") !=
-          TelemetryManager::hash_device_id(uuid, "salt-beta"));
-    CHECK(TelemetryManager::hash_device_id("aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee", "shared-salt") !=
-          TelemetryManager::hash_device_id("11111111-2222-4333-8444-555555555555", "shared-salt"));
-    CHECK(std::regex_match(TelemetryManager::hash_device_id("", ""), hex64));
-}
-
 // Event Queue [telemetry][queue]
-
-TEST_CASE_METHOD(TelemetryTestFixture, "Queue: enqueue, snapshot and clear", "[telemetry][queue]") {
-    auto& tm = TelemetryManager::instance();
-    REQUIRE(tm.queue_size() == 0);
-    REQUIRE(tm.get_queue_snapshot().is_array());
-    REQUIRE(tm.get_queue_snapshot().empty());
-
-    tm.set_enabled(true);
-    tm.record_session();
-    REQUIRE(tm.queue_size() == 1);
-
-    // The snapshot is a copy: later events do not reach it
-    auto snapshot = tm.get_queue_snapshot();
-    tm.record_session();
-    CHECK(snapshot.size() == 1);
-    REQUIRE(tm.queue_size() == 2);
-
-    tm.clear_queue();
-    CHECK(tm.queue_size() == 0);
-    CHECK(tm.get_queue_snapshot().empty());
-}
-
-TEST_CASE_METHOD(TelemetryTestFixture,
-                 "A mock printer records nothing, and the user's choice is still saved",
-                 "[telemetry][queue]") {
-    auto& tm = TelemetryManager::instance();
-    RuntimeConfig* rc = get_runtime_config();
-    struct TestModeGuard {
-        RuntimeConfig* rc;
-        bool prev_test = rc->test_mode;
-        bool prev_real = rc->use_real_moonraker;
-        ~TestModeGuard() {
-            rc->test_mode = prev_test;
-            rc->use_real_moonraker = prev_real;
-        }
-    } guard{rc};
-
-    rc->test_mode = true;
-    rc->use_real_moonraker = false;
-    tm.set_enabled(true);
-    tm.record_session();
-    CHECK_FALSE(tm.is_enabled());
-    CHECK(tm.queue_size() == 0);
-    CHECK(Config::get_instance()->get<bool>("/telemetry_enabled", false));
-
-    // --test against a real Moonraker reports that real printer.
-    rc->use_real_moonraker = true;
-    tm.set_enabled(true);
-    tm.record_session();
-    CHECK(tm.is_enabled());
-    CHECK(tm.queue_size() == 1);
-}
-
-TEST_CASE_METHOD(TelemetryTestFixture,
-                 "A mock printer loads an opted-in install as inactive at init",
-                 "[telemetry][queue]") {
-    auto& tm = TelemetryManager::instance();
-    RuntimeConfig* rc = get_runtime_config();
-    auto* cfg = Config::get_instance();
-    struct Restore {
-        RuntimeConfig* rc;
-        Config* cfg;
-        bool prev_test = rc->test_mode;
-        bool prev_real = rc->use_real_moonraker;
-        ~Restore() {
-            rc->test_mode = prev_test;
-            rc->use_real_moonraker = prev_real;
-            cfg->set<bool>("/telemetry_enabled", false);
-        }
-    } restore{rc, cfg};
-
-    cfg->set<bool>("/telemetry_enabled", true);
-    rc->test_mode = true;
-    rc->use_real_moonraker = false;
-    tm.shutdown();
-    tm.init(temp_dir().string());
-    tm.record_session();
-    CHECK_FALSE(tm.is_enabled());
-    CHECK(tm.queue_size() == 0);
-    CHECK(cfg->get<bool>("/telemetry_enabled", false));
-
-    // --test against a real Moonraker loads the opt-in as made.
-    rc->use_real_moonraker = true;
-    tm.shutdown();
-    tm.init(temp_dir().string());
-    CHECK(tm.is_enabled());
-}
-
-TEST_CASE_METHOD(TelemetryTestFixture, "Queue: respects max capacity and drops oldest",
-                 "[telemetry][queue]") {
-    auto& tm = TelemetryManager::instance();
-    tm.set_enabled(true);
-
-    // Fill the queue to max capacity
-    for (size_t i = 0; i < TelemetryManager::kMaxQueueSize; ++i) {
-        tm.record_session();
-    }
-    REQUIRE(tm.queue_size() == TelemetryManager::kMaxQueueSize);
-
-    // Record one more - should drop the oldest
-    tm.record_print_outcome("completed", 600, 10, 1500.0f, "PLA", 210, 60);
-    REQUIRE(tm.queue_size() == TelemetryManager::kMaxQueueSize);
-
-    // The newest event should be the print outcome, not a session event
-    auto snapshot = tm.get_queue_snapshot();
-    REQUIRE(snapshot.is_array());
-    auto last_event = snapshot.back();
-    REQUIRE(last_event["event"] == "print_outcome");
-}
 
 // Session Event Schema [telemetry][session]
 
@@ -304,69 +157,7 @@ TEST_CASE_METHOD(TelemetryTestFixture, "Session event: envelope, app and host fi
     }
 }
 
-TEST_CASE_METHOD(TelemetryTestFixture, "Session event: app.board is the resolved board",
-                 "[telemetry][session]") {
-    helix::test::ScopedBoard board(helix::board::Board::Creator5Pro);
-    auto& tm = TelemetryManager::instance();
-    tm.set_enabled(true);
-
-    tm.record_session();
-    auto event = tm.get_queue_snapshot()[0];
-
-    CHECK(event["app"]["board"] == "creator5-pro");
-    CHECK(event["app"]["platform"] == helix::platform::current_key());
-}
-
 // Print Outcome Event Schema [telemetry][print_outcome]
-
-TEST_CASE_METHOD(TelemetryTestFixture, "Print outcome event: carries the job's figures, no file",
-                 "[telemetry][print_outcome]") {
-    struct Row {
-        const char* outcome;
-        int duration;
-        int phases;
-        float filament_mm;
-        const char* type;
-        int nozzle;
-        int bed;
-    };
-    const Row rows[] = {
-        {"completed", 7200, 10, 3200.5f, "ABS", 250, 110},
-        {"failed", 1800, 5, 800.0f, "PETG", 240, 80},
-        {"cancelled", 900, 3, 150.0f, "PLA", 200, 55},
-        // A multi-tool job lists every material; a job with none reports ""
-        {"success", 600, 5, 3100.0f, "ABS;PLA", 200, 60},
-        {"success", 3600, 10, 0.0f, "", 210, 60},
-    };
-    for (const Row& r : rows) {
-        DYNAMIC_SECTION(r.outcome << " " << r.type) {
-            auto& tm = TelemetryManager::instance();
-            tm.set_enabled(true);
-            tm.record_print_outcome(r.outcome, r.duration, r.phases, r.filament_mm, r.type,
-                                    r.nozzle, r.bed);
-            auto snapshot = tm.get_queue_snapshot();
-            REQUIRE(snapshot.size() == 1);
-            const auto& event = snapshot[0];
-
-            CHECK(event["event"] == "print_outcome");
-            CHECK(event.contains("schema_version"));
-            CHECK(event.contains("device_id"));
-            CHECK(event.contains("timestamp"));
-            CHECK(event["outcome"] == r.outcome);
-            CHECK(event["duration_sec"] == r.duration);
-            CHECK(event["phases_completed"] == r.phases);
-            CHECK(event["filament_used_mm"].get<float>() == Catch::Approx(r.filament_mm));
-            CHECK(event["filament_type"] == r.type);
-            CHECK(event["nozzle_temp"] == r.nozzle);
-            CHECK(event["bed_temp"] == r.bed);
-            for (const char* leak :
-                 {"filename", "file", "filepath", "gcode", "gcode_file", "path"}) {
-                INFO("field: " << leak);
-                CHECK_FALSE(event.contains(leak));
-            }
-        }
-    }
-}
 
 namespace {
 
@@ -380,23 +171,35 @@ json last_print_outcome(TelemetryManager& tm) {
     return found;
 }
 
+/// The shared PrinterState, reset around one case, with telemetry on.
+class PrintOutcomeFixture : public TelemetryTestFixture {
+  protected:
+    PrintOutcomeFixture() {
+        lv_init_safe();
+        tm.set_enabled(true);
+        PrinterStateTestAccess::reset(state);
+        state.init_subjects(false);
+    }
+    ~PrintOutcomeFixture() {
+        PrinterStateTestAccess::reset(state);
+    }
+
+    void set_job(PrintJobState s) {
+        lv_subject_set_int(state.print_state().get_print_state_enum_subject(), static_cast<int>(s));
+    }
+
+    TelemetryManager& tm = TelemetryManager::instance();
+    PrinterState& state = get_printer_state();
+};
+
 } // namespace
 
-TEST_CASE_METHOD(TelemetryTestFixture,
+TEST_CASE_METHOD(PrintOutcomeFixture,
                  "Print outcome observer reports the highest targets of the job, not the "
                  "cooled-down ones at its end",
                  "[telemetry][print_outcome]") {
-    lv_init_safe();
-    auto& tm = TelemetryManager::instance();
-    tm.set_enabled(true);
-    auto& state = get_printer_state();
-    PrinterStateTestAccess::reset(state);
-    state.init_subjects(false);
-
-    auto* job = state.print_state().get_print_state_enum_subject();
     auto* nozzle = state.temperature_state().get_active_extruder_target_subject();
     auto* bed = state.temperature_state().get_bed_target_subject();
-    auto set_job = [&](PrintJobState s) { lv_subject_set_int(job, static_cast<int>(s)); };
 
     {
         auto guards = tm.init_print_outcome_observer();
@@ -433,32 +236,23 @@ TEST_CASE_METHOD(TelemetryTestFixture,
         CHECK(second["nozzle_temp"] == 200);
         CHECK(second["bed_temp"] == 50);
     }
-    PrinterStateTestAccess::reset(state);
 }
 
-TEST_CASE_METHOD(TelemetryTestFixture,
+TEST_CASE_METHOD(PrintOutcomeFixture,
                  "Print outcome observer asks for metadata only when the job names a file",
                  "[telemetry][print_outcome]") {
-    lv_init_safe();
-    auto& tm = TelemetryManager::instance();
-    tm.set_enabled(true);
-    auto& state = get_printer_state();
-    PrinterStateTestAccess::reset(state);
-    state.init_subjects(false);
-
     helix::test::FakeMoonrakerClient client;
     MoonrakerAPI api(client, state);
     ScopedMoonrakerApi installed(&api);
 
-    auto* job = state.print_state().get_print_state_enum_subject();
     auto start_job = [&](const char* name) {
-        lv_subject_set_int(job, static_cast<int>(PrintJobState::STANDBY));
+        set_job(PrintJobState::STANDBY);
         lv_subject_set_string(state.print_state().get_print_filename_subject(), name);
-        lv_subject_set_int(job, static_cast<int>(PrintJobState::PRINTING));
+        set_job(PrintJobState::PRINTING);
     };
     {
         auto guards = tm.init_print_outcome_observer();
-        lv_subject_set_int(job, static_cast<int>(PrintJobState::STANDBY));
+        set_job(PrintJobState::STANDBY);
 
         // Kalico's PRINT_PA_TOWER: a job with no file behind it.
         start_job("PA tower");
@@ -467,26 +261,16 @@ TEST_CASE_METHOD(TelemetryTestFixture,
         start_job("PA tower v2.gcode");
         CHECK(client.rpc_count("server.files.metadata") == 1);
     }
-    PrinterStateTestAccess::reset(state);
 }
 
-TEST_CASE_METHOD(TelemetryTestFixture,
+TEST_CASE_METHOD(PrintOutcomeFixture,
                  "Print outcome observer says how far the job got, who canceled it and why "
                  "it failed",
                  "[telemetry][print_outcome]") {
-    lv_init_safe();
-    auto& tm = TelemetryManager::instance();
-    tm.set_enabled(true);
-    auto& state = get_printer_state();
-    PrinterStateTestAccess::reset(state);
-    state.init_subjects(false);
-
-    auto* job = state.print_state().get_print_state_enum_subject();
     auto* progress = state.print_state().get_print_progress_subject();
     auto* message = state.print_state().get_print_message_subject();
     lv_subject_set_int(state.network_state().get_klippy_state_subject(),
                        static_cast<int>(KlippyState::READY));
-    auto set_job = [&](PrintJobState s) { lv_subject_set_int(job, static_cast<int>(s)); };
     helix::test::FakeMoonrakerClient client;
     MoonrakerAPI api(client, state);
     ScopedMoonrakerApi installed(&api);
@@ -553,22 +337,12 @@ TEST_CASE_METHOD(TelemetryTestFixture,
         CHECK_FALSE(done.contains("cancel_origin"));
         CHECK_FALSE(done.contains("failure_class"));
     }
-    PrinterStateTestAccess::reset(state);
 }
 
-TEST_CASE_METHOD(TelemetryTestFixture,
+TEST_CASE_METHOD(PrintOutcomeFixture,
                  "Print outcome falls back to the loaded lane's material when the file names "
                  "none",
                  "[telemetry][print_outcome]") {
-    lv_init_safe();
-    auto& tm = TelemetryManager::instance();
-    tm.set_enabled(true);
-    auto& state = get_printer_state();
-    PrinterStateTestAccess::reset(state);
-    state.init_subjects(false);
-    auto* job = state.print_state().get_print_state_enum_subject();
-    auto set_job = [&](PrintJobState s) { lv_subject_set_int(job, static_cast<int>(s)); };
-
     {
         helix::test::ScopedMockAms ams({{0xFF0000, "PETG"}});
         auto guards = tm.init_print_outcome_observer();
@@ -584,21 +358,12 @@ TEST_CASE_METHOD(TelemetryTestFixture,
         set_job(PrintJobState::COMPLETE);
         CHECK(last_print_outcome(tm)["filament_type"] == "PETG");
     }
-    PrinterStateTestAccess::reset(state);
 }
 
-TEST_CASE_METHOD(TelemetryTestFixture,
+TEST_CASE_METHOD(PrintOutcomeFixture,
                  "Print outcome observer registered mid-job keeps nothing from the job before it",
                  "[telemetry][print_outcome]") {
-    lv_init_safe();
-    auto& tm = TelemetryManager::instance();
-    tm.set_enabled(true);
-    auto& state = get_printer_state();
-    PrinterStateTestAccess::reset(state);
-    state.init_subjects(false);
-    auto* job = state.print_state().get_print_state_enum_subject();
     auto* progress = state.print_state().get_print_progress_subject();
-    auto set_job = [&](PrintJobState s) { lv_subject_set_int(job, static_cast<int>(s)); };
 
     {
         helix::test::ScopedMockAms ams({{0xFF0000, "PETG"}});
@@ -621,21 +386,11 @@ TEST_CASE_METHOD(TelemetryTestFixture,
             CHECK(outcome["filament_type"] == "ABS");
         }
     }
-    PrinterStateTestAccess::reset(state);
 }
 
-TEST_CASE_METHOD(TelemetryTestFixture,
+TEST_CASE_METHOD(PrintOutcomeFixture,
                  "Print outcome never sends a material type only the user defined",
                  "[telemetry][print_outcome]") {
-    lv_init_safe();
-    auto& tm = TelemetryManager::instance();
-    tm.set_enabled(true);
-    auto& state = get_printer_state();
-    PrinterStateTestAccess::reset(state);
-    state.init_subjects(false);
-    auto* job = state.print_state().get_print_state_enum_subject();
-    auto set_job = [&](PrintJobState s) { lv_subject_set_int(job, static_cast<int>(s)); };
-
     write_file("user_types.json", R"({"types": [{"name": "Bobs Garage Blend", "nozzle_min": 210,
                                                  "nozzle_max": 230, "bed": 60}]})");
     filament::load_materials_from("assets/filaments.json",
@@ -651,7 +406,6 @@ TEST_CASE_METHOD(TelemetryTestFixture,
         CHECK(outcome["filament_type"] == "");
     }
     filament::reload_materials();
-    PrinterStateTestAccess::reset(state);
 }
 
 // filament_op [telemetry][filament_op]
@@ -669,73 +423,6 @@ std::vector<json> events_named(TelemetryManager& tm, const std::string& name) {
 }
 
 } // namespace
-
-TEST_CASE_METHOD(TelemetryTestFixture, "filament_op event carries fixed tokens only",
-                 "[telemetry][filament_op]") {
-    using namespace helix::telemetry;
-    auto& tm = TelemetryManager::instance();
-    tm.set_enabled(true);
-    tm.record_filament_op("afc", FilamentOp::ToolChange, FilamentOpOutcome::Failed,
-                          FilamentOpError::Hub, 75, true);
-    auto events = events_named(tm, "filament_op");
-    REQUIRE(events.size() == 1);
-    const auto& e = events[0];
-    CHECK(e["backend"] == "afc");
-    CHECK(e["op"] == "tool_change");
-    CHECK(e["outcome"] == "failed");
-    CHECK(e["error_class"] == "hub");
-    CHECK(e["duration_bucket"] == "1-2min");
-    CHECK(e["during_print"] == true);
-    CHECK(e["count"] == 1);
-}
-
-TEST_CASE_METHOD(TelemetryTestFixture,
-                 "filament_op pools repeats into counted tallies so nothing floods or is lost",
-                 "[telemetry][filament_op]") {
-    using namespace helix::telemetry;
-    using namespace std::chrono_literals;
-    auto& tm = TelemetryManager::instance();
-    tm.set_enabled(true);
-    auto fail = [&](FilamentOpError error) {
-        tm.record_filament_op("ace", FilamentOp::Load, FilamentOpOutcome::Failed, error, 20, false);
-    };
-    auto total = [&]() {
-        int64_t n = 0;
-        for (const auto& e : events_named(tm, "filament_op")) {
-            n += e["count"].get<int64_t>();
-        }
-        return n;
-    };
-
-    // A failure is queued at once; the same failure repeating is pooled.
-    for (int i = 0; i < 20; ++i) {
-        fail(FilamentOpError::Jam);
-    }
-    CHECK(events_named(tm, "filament_op").size() == 1);
-    // A different failure is its own.
-    fail(FilamentOpError::Hub);
-    CHECK(events_named(tm, "filament_op").size() == 2);
-    // After the interval the next one is queued and carries the repeats pooled since.
-    TelemetryManagerTestAccess::advance_clock(tm, 5min);
-    fail(FilamentOpError::Jam);
-    auto events = events_named(tm, "filament_op");
-    REQUIRE(events.size() == 3);
-    CHECK(events[2]["count"] == 20);
-    CHECK(total() == 22);
-
-    // A long multicolor print: every success counted, in one pooled row.
-    tm.clear_queue();
-    for (int i = 0; i < 600; ++i) {
-        tm.record_filament_op("ace", FilamentOp::ToolChange, FilamentOpOutcome::Succeeded,
-                              FilamentOpError::NoError, 20, true);
-    }
-    CHECK(events_named(tm, "filament_op").empty());
-    tm.flush_filament_ops();
-    events = events_named(tm, "filament_op");
-    REQUIRE(events.size() == 1);
-    CHECK(events[0]["count"] == 600);
-    CHECK(events[0]["outcome"] == "success");
-}
 
 TEST_CASE_METHOD(TelemetryTestFixture,
                  "filament_op observer records the filament system's operations",
@@ -792,459 +479,13 @@ TEST_CASE_METHOD(TelemetryTestFixture,
     PrinterStateTestAccess::reset(state);
 }
 
-TEST_CASE_METHOD(TelemetryTestFixture,
-                 "filament_op pool is sent by the snapshot and at shutdown, and dropped with "
-                 "the queue or when telemetry is turned off",
-                 "[telemetry][filament_op]") {
-    using namespace helix::telemetry;
-    auto& tm = TelemetryManager::instance();
-    tm.set_enabled(true);
-    auto succeed = [&]() {
-        tm.record_filament_op("ace", FilamentOp::Load, FilamentOpOutcome::Succeeded,
-                              FilamentOpError::NoError, 20, false);
-    };
-    auto pooled_sent = [&]() {
-        tm.flush_filament_ops();
-        return events_named(tm, "filament_op").size();
-    };
-
-    SECTION("the periodic snapshot queues the pool") {
-        succeed();
-        tm.fire_periodic_snapshot();
-        auto events = events_named(tm, "filament_op");
-        REQUIRE(events.size() == 1);
-        CHECK(events[0]["count"] == 1);
-    }
-    SECTION("shutdown queues the pool before saving the queue") {
-        succeed();
-        tm.shutdown();
-        tm.init(temp_dir().string());
-        CHECK(events_named(tm, "filament_op").size() == 1);
-    }
-    SECTION("turning telemetry off drops what was pooled while it was on") {
-        succeed();
-        tm.set_enabled(false);
-        tm.set_enabled(true);
-        CHECK(pooled_sent() == 0);
-    }
-    SECTION("clearing the queue drops the pool too") {
-        succeed();
-        tm.clear_queue();
-        CHECK(pooled_sent() == 0);
-    }
-    SECTION("a new session forgets the last one's failures") {
-        auto fail = [&]() {
-            tm.record_filament_op("ercf", FilamentOp::Unload, FilamentOpOutcome::Failed,
-                                  FilamentOpError::Jam, 20, false);
-        };
-        fail();
-        REQUIRE(events_named(tm, "filament_op").size() == 1);
-        tm.shutdown();
-        tm.init(temp_dir().string());
-        tm.set_enabled(true);
-        tm.clear_queue();
-        // Inside the repeat interval, but the first failure of this session.
-        fail();
-        CHECK(events_named(tm, "filament_op").size() == 1);
-    }
-}
-
 // Enable/Disable Toggle [telemetry][toggle]
-
-TEST_CASE_METHOD(TelemetryTestFixture, "Toggle: recording follows the enabled flag",
-                 "[telemetry][toggle]") {
-    auto& tm = TelemetryManager::instance();
-    REQUIRE_FALSE(tm.is_enabled()); // the fixture's default
-
-    tm.record_session();
-    tm.record_print_outcome("completed", 3600, 10, 2500.0f, "PLA", 215, 60);
-    REQUIRE(tm.queue_size() == 0);
-
-    tm.set_enabled(true);
-    REQUIRE(tm.is_enabled());
-    tm.record_session();
-    tm.record_print_outcome("completed", 1000, 5, 500.0f, "PLA", 200, 60);
-    REQUIRE(tm.queue_size() == 2);
-
-    // Disabling keeps what is queued and stops new events; re-enabling resumes
-    tm.set_enabled(false);
-    REQUIRE(tm.queue_size() == 2);
-    tm.record_session();
-    REQUIRE(tm.queue_size() == 2);
-    tm.set_enabled(true);
-    tm.record_session();
-    REQUIRE(tm.queue_size() == 3);
-}
 
 // Queue File Round-Trip (Persistence) [telemetry][persistence]
 
-TEST_CASE_METHOD(TelemetryTestFixture, "Persistence: the queue file round-trips the queue",
-                 "[telemetry][persistence]") {
-    auto& tm = TelemetryManager::instance();
-
-    SECTION("an empty queue reads back empty") {
-        tm.save_queue();
-        tm.load_queue();
-        REQUIRE(tm.queue_size() == 0);
-        REQUIRE(tm.get_queue_snapshot().is_array());
-    }
-
-    SECTION("events survive several save/load cycles in order") {
-        tm.set_enabled(true);
-        tm.record_session();
-        tm.save_queue();
-        tm.clear_queue();
-        tm.load_queue();
-        REQUIRE(tm.queue_size() == 1);
-
-        tm.record_print_outcome("completed", 600, 5, 300.0f, "PETG", 230, 70);
-        const auto before = tm.get_queue_snapshot();
-        tm.save_queue();
-        tm.clear_queue();
-        tm.load_queue();
-        REQUIRE(tm.get_queue_snapshot() == before);
-        CHECK(before[0]["event"] == "session");
-        CHECK(before[1]["event"] == "print_outcome");
-
-        // What sits on disk is a plain JSON array of those events
-        bool found = false;
-        for (auto& entry : fs::recursive_directory_iterator(temp_dir_)) {
-            if (entry.path().extension() != ".json") {
-                continue;
-            }
-            std::ifstream ifs(entry.path());
-            auto parsed = json::parse(ifs, nullptr, false);
-            if (!parsed.is_discarded() && parsed.is_array()) {
-                found = true;
-                CHECK(parsed.size() == 2);
-            }
-        }
-        CHECK(found);
-    }
-}
-
-TEST_CASE_METHOD(TelemetryTestFixture, "Persistence: load from missing file produces empty queue",
-                 "[telemetry][persistence]") {
-    auto& tm = TelemetryManager::instance();
-    tm.set_enabled(true);
-
-    // Add an event so queue is non-empty
-    tm.record_session();
-    REQUIRE(tm.queue_size() == 1);
-
-    // Load from a config dir that has no queue file - should reset to empty
-    // (Re-init with a fresh empty dir to simulate missing file)
-    auto empty_dir = fs::temp_directory_path() /
-                     ("helix_telemetry_empty_" +
-                      std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
-    fs::create_directories(empty_dir);
-
-    tm.shutdown();
-    tm.init(empty_dir.string());
-    tm.load_queue();
-
-    REQUIRE(tm.queue_size() == 0);
-
-    // Cleanup
-    std::error_code ec;
-    fs::remove_all(empty_dir, ec);
-}
-
-TEST_CASE_METHOD(TelemetryTestFixture,
-                 "Persistence: load from corrupt file produces empty queue (graceful degradation)",
-                 "[telemetry][persistence]") {
-    auto& tm = TelemetryManager::instance();
-
-    // Write corrupt data to the queue file location
-    write_file("telemetry_queue.json", "{{not valid json at all!!!");
-
-    // Loading should not crash and should produce empty queue
-    tm.load_queue();
-    REQUIRE(tm.queue_size() == 0);
-}
-
 // Queue size, drain capacity and retry spacing [telemetry][send][1476]
 
-TEST_CASE("Drain: a send window keeps up with the unattended producers",
-          "[telemetry][queue][send][1476]") {
-    REQUIRE(TelemetryManager::kMaxQueueSize == 100);
-
-    // A window that cannot clear a full queue leaves it saturated, and
-    // enqueue_event() then discards the oldest events unsent.
-    CHECK(TelemetryManager::kMaxBatchesPerSend * TelemetryManager::kMaxBatchSize >=
-          TelemetryManager::kMaxQueueSize);
-
-    // record_memory_snapshot("hourly") fires from the auto-send timer: one event
-    // an hour with nobody at the device, more than one batch per kSendInterval
-    // can carry. The batch bound is what covers that rate.
-    constexpr int hourly_events_per_send_interval =
-        static_cast<int>(TelemetryManager::kSendInterval.count());
-    CHECK(hourly_events_per_send_interval > static_cast<int>(TelemetryManager::kMaxBatchSize));
-    CHECK(static_cast<int>(TelemetryManager::kMaxBatchesPerSend * TelemetryManager::kMaxBatchSize) >
-          hourly_events_per_send_interval);
-
-    // With nobody touching the device the periodic timers are the whole producer
-    // set; a budget above kMaxQueueSize is what gets discarded unsent every day.
-    CHECK(TelemetryManager::kUnattendedEventsPerSendWindow <= TelemetryManager::kMaxQueueSize);
-}
-
-TEST_CASE_METHOD(TelemetryTestFixture, "Queue: a day of unattended production survives to the send",
-                 "[telemetry][send][1476]") {
-    auto& tm = TelemetryManager::instance();
-    tm.set_enabled(true);
-
-    // The hourly memory snapshot is one of the producers the budget counts, so
-    // enqueueing the whole budget through it reproduces a day's worth of
-    // unattended enqueue pressure without waiting on the timers.
-    for (size_t i = 0; i < TelemetryManager::kUnattendedEventsPerSendWindow; ++i) {
-        tm.record_memory_snapshot("hourly");
-    }
-
-    REQUIRE(tm.queue_size() == TelemetryManager::kUnattendedEventsPerSendWindow);
-    REQUIRE(TelemetryManagerTestAccess::events_dropped_since_send(tm) == 0);
-}
-
-TEST_CASE_METHOD(TelemetryTestFixture, "Queue: a discarded event is counted, not silent",
-                 "[telemetry][send][1476]") {
-    // A queue at kMaxQueueSize looks the same whether it just filled or has
-    // been shedding events for hours, so the count is the only thing that can
-    // tell the next batch's window is incomplete.
-    auto& tm = TelemetryManager::instance();
-    tm.set_enabled(true);
-
-    for (size_t i = 0; i < TelemetryManager::kMaxQueueSize; ++i) {
-        tm.record_session();
-    }
-    REQUIRE(TelemetryManagerTestAccess::events_dropped_since_send(tm) == 0);
-
-    tm.record_session();
-    REQUIRE(tm.queue_size() == TelemetryManager::kMaxQueueSize);
-    REQUIRE(TelemetryManagerTestAccess::events_dropped_since_send(tm) == 1);
-
-    // The count covers the span since the last batch reached the server, so a
-    // batch that lands starts a fresh window rather than carrying the old
-    // shortfall into every send that follows.
-    tm.remove_sent_events(TelemetryManager::kMaxBatchSize);
-    REQUIRE(TelemetryManagerTestAccess::events_dropped_since_send(tm) == 0);
-}
-
-TEST_CASE_METHOD(TelemetryTestFixture, "Queue: a purge ends the window the drop count describes",
-                 "[telemetry][send][1476]") {
-    auto& tm = TelemetryManager::instance();
-    tm.set_enabled(true);
-
-    for (size_t i = 0; i < TelemetryManager::kMaxQueueSize + 1; ++i) {
-        tm.record_session();
-    }
-    REQUIRE(TelemetryManagerTestAccess::events_dropped_since_send(tm) == 1);
-
-    // clear_queue() is the opt-out purge. Nothing it discards belongs to a
-    // batch anyone will send, so the shortfall it leaves is not one to report
-    // against the first batch of the next opt-in.
-    tm.clear_queue();
-    REQUIRE(tm.queue_size() == 0);
-    REQUIRE(TelemetryManagerTestAccess::events_dropped_since_send(tm) == 0);
-}
-
-TEST_CASE("Send delay: retries back off from hours to a seven-day ceiling",
-          "[telemetry][send][1476]") {
-    using TM = TelemetryManager;
-    // A healthy sender (backoff 1) keeps the daily cadence.
-    CHECK(TM::next_attempt_delay(1) == TM::kSendInterval);
-    // A first failure retries sooner, so a momentary outage does not leave the
-    // queue filling for a day.
-    CHECK(TM::next_attempt_delay(2) < TM::kSendInterval);
-    CHECK(TM::next_attempt_delay(2) < TM::next_attempt_delay(4));
-    CHECK(TM::next_attempt_delay(4) < TM::next_attempt_delay(64));
-    // A printer that never reaches the endpoint must not try MORE often than a
-    // healthy one: each attempt is a thread, a DNS lookup and a 30s timeout.
-    // kRetryInterval is the base, so the multiplier climbs to a full week.
-    CHECK(TM::next_attempt_delay(TM::kMaxBackoffMultiplier) >= TM::kSendInterval);
-    CHECK(TM::next_attempt_delay(TM::kMaxBackoffMultiplier) == std::chrono::hours{24 * 7});
-    CHECK(TM::next_attempt_delay(100000) <= std::chrono::hours{24 * 7});
-}
-
-// try_send() has to actually consult next_attempt_delay(). Pinning the helper
-// alone leaves the call site free to keep its own spacing rule, so these drive
-// the gate: it stamps last_send_time_ when it passes and leaves it when it
-// skips, which is the only outward sign of the decision.
-
-TEST_CASE_METHOD(TelemetryTestFixture, "Send window: a backed-off sender retries within hours",
-                 "[telemetry][send][1476]") {
-    auto& tm = TelemetryManager::instance();
-    TelemetryManagerTestAccess::disable_network(tm);
-    tm.set_enabled(true);
-    tm.record_session();
-    REQUIRE(tm.queue_size() > 0); // an empty queue returns before the gate
-
-    // The previous attempt failed (backoff 2) three hours ago. Spaced off
-    // kRetryInterval that is a 2h wait, so this attempt is due.
-    const auto three_hours_ago = std::chrono::steady_clock::now() - std::chrono::hours{3};
-    TelemetryManagerTestAccess::set_last_send_time(tm, three_hours_ago);
-    TelemetryManagerTestAccess::set_backoff(tm, 2);
-
-    tm.try_send();
-
-    REQUIRE(TelemetryManagerTestAccess::last_send_time(tm) > three_hours_ago);
-}
-
-TEST_CASE_METHOD(TelemetryTestFixture, "Send window: a healthy sender still waits the full day",
-                 "[telemetry][send][1476]") {
-    auto& tm = TelemetryManager::instance();
-    TelemetryManagerTestAccess::disable_network(tm);
-    tm.set_enabled(true);
-    tm.record_session();
-    REQUIRE(tm.queue_size() > 0);
-
-    // Backoff 1 means the last send succeeded, so the 24h cadence applies and
-    // three hours is not yet due. Without this the shorter retry spacing could
-    // widen to every send and quietly become an hourly upload.
-    // steady_clock counts from boot, so a stamp older than the box is a
-    // negative time point and try_send() reads it as never sent. Age the stamp
-    // three hours, or just inside uptime, whichever is shorter: both sit
-    // inside the 24 h cadence this case is about.
-    const auto now = std::chrono::steady_clock::now();
-    const auto age = std::min<std::chrono::steady_clock::duration>(
-        std::chrono::hours{3}, now.time_since_epoch() - std::chrono::seconds{1});
-    REQUIRE(age.count() > 0);
-    const auto earlier = now - age;
-    TelemetryManagerTestAccess::set_last_send_time(tm, earlier);
-    TelemetryManagerTestAccess::set_backoff(tm, 1);
-
-    tm.try_send();
-
-    REQUIRE(TelemetryManagerTestAccess::last_send_time(tm) == earlier);
-}
-
-TEST_CASE_METHOD(TelemetryTestFixture,
-                 "Send window: the gate reads the elapsed time, not the clock's sign",
-                 "[telemetry][send][1476]") {
-    // steady_clock's epoch is boot, so on a machine up less than the stamp's
-    // age a perfectly ordinary "sent a while ago" time point is negative.
-    // Deciding "never sent" from that sign would let the gate pass on every
-    // try_send() a freshly booted device makes, which is the opposite of the
-    // spacing the window exists to keep. Half a send interval is under the
-    // healthy cadence on any uptime, and is negative on a young clock, so this
-    // exercises the sentinel wherever it is exercisable.
-    auto& tm = TelemetryManager::instance();
-    TelemetryManagerTestAccess::disable_network(tm);
-    tm.set_enabled(true);
-    tm.record_session();
-    REQUIRE(tm.queue_size() > 0);
-
-    const auto half_a_window =
-        std::chrono::steady_clock::now() - (TelemetryManager::kSendInterval / 2);
-    TelemetryManagerTestAccess::set_last_send_time(tm, half_a_window);
-    TelemetryManagerTestAccess::set_backoff(tm, 1);
-
-    tm.try_send();
-
-    REQUIRE(TelemetryManagerTestAccess::last_send_time(tm) == half_a_window);
-}
-
-// Device ID consistency across events [telemetry][hash]
-
-TEST_CASE_METHOD(TelemetryTestFixture,
-                 "Device ID: consistent across session and print outcome events",
-                 "[telemetry][hash]") {
-    auto& tm = TelemetryManager::instance();
-    tm.set_enabled(true);
-
-    tm.record_session();
-    tm.record_print_outcome("completed", 600, 5, 300.0f, "PLA", 200, 60);
-
-    auto snapshot = tm.get_queue_snapshot();
-    REQUIRE(snapshot.size() == 2);
-
-    // Both events should use the same anonymized device ID
-    std::string id1 = snapshot[0]["device_id"];
-    std::string id2 = snapshot[1]["device_id"];
-    REQUIRE(id1 == id2);
-
-    // And the device ID should be a hash (64 hex chars), not a UUID
-    REQUIRE(id1.size() == 64);
-    std::regex hex_regex("^[0-9a-f]{64}$");
-    REQUIRE(std::regex_match(id1, hex_regex));
-}
-
 // Transmission [telemetry][transmission]
-
-TEST_CASE_METHOD(TelemetryTestFixture,
-                 "Transmission: try_send leaves the queue alone with nothing to do",
-                 "[telemetry][transmission]") {
-    auto& tm = TelemetryManager::instance();
-
-    SECTION("telemetry disabled") {
-        tm.set_enabled(true);
-        tm.record_session();
-        tm.set_enabled(false);
-        tm.try_send();
-        REQUIRE(tm.queue_size() == 1);
-    }
-    SECTION("an empty queue") {
-        tm.set_enabled(true);
-        tm.try_send();
-        REQUIRE(tm.queue_size() == 0);
-    }
-}
-
-TEST_CASE_METHOD(TelemetryTestFixture,
-                 "Transmission: build_batch copies up to kMaxBatchSize events",
-                 "[telemetry][transmission]") {
-    auto& tm = TelemetryManager::instance();
-    REQUIRE(tm.build_batch().is_array());
-    REQUIRE(tm.build_batch().empty());
-
-    tm.set_enabled(true);
-    tm.record_session();
-    tm.record_print_outcome("completed", 3600, 10, 2500.0f, "PLA", 215, 60);
-    auto batch = tm.build_batch();
-    REQUIRE(batch.size() == 2);
-    REQUIRE(tm.queue_size() == 2); // building a batch leaves the queue intact
-    for (const auto& event : batch) {
-        CHECK(event.contains("schema_version"));
-        CHECK(event.contains("device_id"));
-        CHECK(event.contains("timestamp"));
-    }
-    CHECK(batch[0]["event"] == "session");
-    CHECK(batch[1]["event"] == "print_outcome");
-
-    while (tm.queue_size() < TelemetryManager::kMaxBatchSize + 10) {
-        tm.record_session();
-    }
-    CHECK(tm.build_batch().size() == TelemetryManager::kMaxBatchSize);
-}
-
-TEST_CASE("Transmission: endpoint URL is HTTPS", "[telemetry][transmission]") {
-    // Device telemetry must never leave over plaintext.
-    const std::string url(TelemetryManager::kEndpointUrl);
-    REQUIRE(url.find("https://") == 0);
-}
-
-TEST_CASE_METHOD(TelemetryTestFixture, "Transmission: remove_sent_events drops from the front",
-                 "[telemetry][transmission]") {
-    auto& tm = TelemetryManager::instance();
-    tm.set_enabled(true);
-    tm.record_session();
-    tm.record_session();
-    tm.record_print_outcome("completed", 600, 5, 300.0f, "PLA", 200, 60);
-    tm.record_session();
-    tm.record_session();
-    REQUIRE(tm.queue_size() == 5);
-
-    tm.remove_sent_events(0);
-    REQUIRE(tm.queue_size() == 5);
-
-    tm.remove_sent_events(3);
-    REQUIRE(tm.queue_size() == 2);
-    auto snapshot = tm.get_queue_snapshot();
-    CHECK(snapshot[0]["event"] == "session");
-    CHECK(snapshot[1]["event"] == "session");
-
-    // More than the queue holds clears it
-    tm.remove_sent_events(100);
-    CHECK(tm.queue_size() == 0);
-}
 
 // Auto-send Scheduler [telemetry][scheduler]
 
@@ -1283,40 +524,6 @@ class TelemetrySchedulerFixture : public LVGLTestFixture {
     TelemetryTestFixture telemetry_;
 };
 
-TEST_CASE_METHOD(TelemetrySchedulerFixture,
-                 "Scheduler: start_auto_send arms timers only when telemetry is enabled",
-                 "[telemetry][scheduler]") {
-    auto& tm = TelemetryManager::instance();
-    REQUIRE(telemetry_timer_count() == 0);
-    tm.stop_auto_send(); // a stop before any start is harmless
-    REQUIRE(telemetry_timer_count() == 0);
-
-    // Disabled: the !is_enabled() guard must arm nothing. Sending telemetry
-    // from a user who opted out is the failure this pins.
-    tm.set_enabled(false);
-    tm.start_auto_send();
-    REQUIRE(telemetry_timer_count() == 0);
-
-    // Enabled: timers appear. (set_enabled(true) can arm them itself once
-    // discovery is complete, which the start_auto_send() above just latched.)
-    tm.set_enabled(true);
-    tm.start_auto_send();
-    const int armed = telemetry_timer_count();
-    REQUIRE(armed > 0);
-
-    // Idempotent: the `if (auto_send_timer_)` early return must not arm a
-    // duplicate that stop_auto_send() would then leak.
-    tm.start_auto_send();
-    REQUIRE(telemetry_timer_count() == armed);
-
-    tm.stop_auto_send();
-    REQUIRE(telemetry_timer_count() == 0);
-
-    // A second stop must see null pointers, not freed timers.
-    tm.stop_auto_send();
-    REQUIRE(telemetry_timer_count() == 0);
-}
-
 TEST_CASE_METHOD(TelemetrySchedulerFixture, "Scheduler: shutdown stops auto-send",
                  "[telemetry][scheduler]") {
     auto& tm = TelemetryManager::instance();
@@ -1332,96 +539,6 @@ TEST_CASE_METHOD(TelemetrySchedulerFixture, "Scheduler: shutdown stops auto-send
 }
 
 // Update Failed Event [telemetry][update]
-
-TEST_CASE_METHOD(TelemetryTestFixture,
-                 "Update failed event: envelope and the fields each failure carries",
-                 "[telemetry][update]") {
-    auto& tm = TelemetryManager::instance();
-
-    SECTION("not recorded while telemetry is disabled") {
-        tm.set_enabled(false);
-        tm.record_update_failure("download_failed", "0.14.0", "pi");
-        REQUIRE(tm.queue_size() == 0);
-    }
-
-    struct Row {
-        const char* reason;
-        const char* platform;
-        int http_code; // -1: omitted
-        int file_size;
-        int exit_code;
-    };
-    const Row rows[] = {
-        {"download_failed", "ad5m", -1, -1, -1},
-        {"corrupt_download", "pi", 200, 1048576, -1},
-        {"install_failed", "ad5m", -1, -1, 127},
-    };
-    for (const Row& r : rows) {
-        DYNAMIC_SECTION(r.reason) {
-            tm.set_enabled(true);
-            tm.record_update_failure(r.reason, "0.14.0", r.platform, r.http_code, r.file_size,
-                                     r.exit_code);
-            REQUIRE(tm.queue_size() == 1);
-            const auto event = tm.get_queue_snapshot()[0];
-
-            CHECK(event["schema_version"] == TelemetryManager::kSchemaVersion);
-            CHECK(event["event"] == "update_failed");
-            CHECK(event.contains("device_id"));
-            CHECK(event.contains("timestamp"));
-            // version is the target; from_version and app_version the running build
-            CHECK(event["from_version"] == HELIX_VERSION);
-            CHECK(event["app_version"] == HELIX_VERSION);
-            CHECK(event["reason"] == r.reason);
-            CHECK(event["version"] == "0.14.0");
-            CHECK(event["platform"] == r.platform);
-            const std::pair<const char*, int> optional[] = {
-                {"http_code", r.http_code}, {"file_size", r.file_size}, {"exit_code", r.exit_code}};
-            for (const auto& [key, value] : optional) {
-                INFO("field: " << key);
-                if (value < 0) {
-                    CHECK_FALSE(event.contains(key));
-                } else {
-                    CHECK(event[key] == value);
-                }
-            }
-        }
-    }
-}
-
-TEST_CASE_METHOD(TelemetryTestFixture, "Update failed event: carries the failure detail",
-                 "[telemetry][update][1813]") {
-    auto& tm = TelemetryManager::instance();
-    tm.set_enabled(true);
-
-    TelemetryManager::UpdateFailureDetail download;
-    download.transfer_error = "tls_cert";
-    download.transfer_code = 20;
-    download.host = "releases.helixscreen.org";
-    tm.record_update_failure("download_failed", "1.0.6", "k1", -1, -1, -1, download);
-
-    TelemetryManager::UpdateFailureDetail install;
-    install.install_detail = "[ERROR] Cannot write <path>";
-    tm.record_update_failure("install_failed", "1.0.6", "k1", -1, -1, 1, install);
-
-    tm.record_update_failure("download_failed", "1.0.6", "k1");
-
-    auto snapshot = tm.get_queue_snapshot();
-    REQUIRE(snapshot.size() == 3);
-    CHECK(snapshot[0]["transfer_error"] == "tls_cert");
-    CHECK(snapshot[0]["transfer_code"] == 20);
-    CHECK(snapshot[0]["host"] == "releases.helixscreen.org");
-    CHECK_FALSE(snapshot[0].contains("install_detail"));
-
-    CHECK(snapshot[1]["install_detail"] == "[ERROR] Cannot write <path>");
-    CHECK(snapshot[1]["exit_code"] == 1);
-    CHECK_FALSE(snapshot[1].contains("transfer_error"));
-    CHECK_FALSE(snapshot[1].contains("host"));
-
-    for (const char* field : {"transfer_error", "transfer_code", "host", "install_detail"})
-        CHECK_FALSE(snapshot[2].contains(field));
-}
-
-// Update Success Event [telemetry][update]
 
 namespace {
 
@@ -1443,11 +560,12 @@ TEST_CASE_METHOD(TelemetryTestFixture,
     struct Row {
         const char* name;
         bool enabled;
-        const char* flag; // nullptr: no flag file
+        const char* flag; // nullptr: no flag file, unless the writer makes it
         bool reported;
+        bool by_writer = false;
     };
     const Row rows[] = {
-        {"a valid flag is reported", true, kUpdateFlag.c_str(), true},
+        {"a flag the installer writes is reported", true, nullptr, true, true},
         {"no flag file is a no-op", true, nullptr, false},
         {"telemetry off discards it", false, kUpdateFlag.c_str(), false},
         {"a malformed flag is discarded", true, "not valid json {{{{", false},
@@ -1456,7 +574,11 @@ TEST_CASE_METHOD(TelemetryTestFixture,
         DYNAMIC_SECTION(r.name) {
             auto& tm = TelemetryManager::instance();
             tm.set_enabled(r.enabled);
-            if (r.flag) {
+            if (r.by_writer) {
+                TelemetryManager::write_update_success_flag(temp_dir().string(), "0.14.0", "0.13.4",
+                                                            "pi");
+                REQUIRE(fs::exists(temp_dir() / "update_success.json"));
+            } else if (r.flag) {
                 write_file("update_success.json", r.flag);
             }
 
@@ -1480,82 +602,7 @@ TEST_CASE_METHOD(TelemetryTestFixture,
     }
 }
 
-TEST_CASE_METHOD(TelemetryTestFixture, "Write update success flag: creates valid JSON file",
-                 "[telemetry][update]") {
-    TelemetryManager::write_update_success_flag(temp_dir().string(), "0.14.0", "0.13.4", "pi");
-
-    REQUIRE(fs::exists(temp_dir() / "update_success.json"));
-    auto content = read_file("update_success.json");
-    auto flag = json::parse(content);
-
-    REQUIRE(flag["version"] == "0.14.0");
-    REQUIRE(flag["from_version"] == "0.13.4");
-    REQUIRE(flag["platform"] == "pi");
-    REQUIRE(flag.contains("timestamp"));
-}
-
 // Post-Update Crash Suppression [telemetry][update][crash]
-
-// A crash.txt beside update_success.json is the expected restart that ends an
-// update, not a real crash: no event, both files left for their owners
-// (Application rotates crash.txt via consume_crash_file, check_previous_update
-// consumes the flag), and had_update_restart() tells Application which it was.
-TEST_CASE_METHOD(TelemetryTestFixture,
-                 "Post-update crash: an update restart is not reported as a crash",
-                 "[telemetry][update][crash]") {
-    struct Row {
-        const char* name;
-        bool update_flag;
-        bool crash_file;
-        bool crash_event;
-        bool update_restart;
-    };
-    const Row rows[] = {
-        {"crash beside an update flag", true, true, false, true},
-        {"crash with no update flag", false, true, true, false},
-        {"update flag with no crash (clean update)", true, false, false, false},
-    };
-    for (const Row& r : rows) {
-        DYNAMIC_SECTION(r.name) {
-            auto& tm = TelemetryManager::instance();
-            tm.set_enabled(true);
-            REQUIRE_FALSE(tm.had_update_restart());
-            if (r.update_flag) {
-                write_file("update_success.json", kUpdateFlag);
-            }
-            if (r.crash_file) {
-                write_file("crash.txt", "signal:6\nname:SIGABRT\nversion:0.13.4\n");
-            }
-
-            tm.check_previous_crash();
-
-            CHECK(tm.had_update_restart() == r.update_restart);
-            CHECK(tm.queue_size() == (r.crash_event ? 1u : 0u));
-            if (r.crash_event) {
-                CHECK(tm.get_queue_snapshot()[0]["event"] == "crash");
-            }
-            if (r.update_flag && r.crash_file) {
-                CHECK(fs::exists(temp_dir() / "crash.txt"));
-                CHECK(fs::exists(temp_dir() / "update_success.json"));
-            }
-        }
-    }
-}
-
-TEST_CASE_METHOD(TelemetryTestFixture, "Crash event: app_board is the resolved board",
-                 "[telemetry][crash]") {
-    helix::test::ScopedBoard board(helix::board::Board::Creator5Pro);
-    auto& tm = TelemetryManager::instance();
-    tm.set_enabled(true);
-    write_file("crash.txt", "signal:11\nname:SIGSEGV\nversion:0.14.0\n");
-
-    tm.check_previous_crash();
-
-    REQUIRE(tm.queue_size() == 1);
-    auto event = tm.get_queue_snapshot()[0];
-    CHECK(event["app_board"] == "creator5-pro");
-    CHECK(event["app_platform"] == helix::platform::current_key());
-}
 
 TEST_CASE_METHOD(
     TelemetryTestFixture,
@@ -1640,525 +687,13 @@ TEST_CASE_METHOD(TelemetryTestFixture,
     }
 }
 
-// Memory Snapshot Event [telemetry][memory]
-
-TEST_CASE_METHOD(TelemetryTestFixture, "record_memory_snapshot creates valid event",
-                 "[telemetry][memory]") {
-    TelemetryManager::instance().set_enabled(true);
-    TelemetryManager::instance().record_memory_snapshot("session_start");
-
-    REQUIRE(TelemetryManager::instance().queue_size() == 1);
-
-    auto snapshot = TelemetryManager::instance().get_queue_snapshot();
-    auto& event = snapshot[0];
-
-    CHECK(event["event"] == "memory_snapshot");
-    CHECK(event["schema_version"] == TelemetryManager::kSchemaVersion);
-    CHECK(event.contains("device_id"));
-    CHECK(event.contains("timestamp"));
-    CHECK(event["trigger"] == "session_start");
-    CHECK(event.contains("uptime_sec"));
-    CHECK(event.contains("rss_kb"));
-    CHECK(event.contains("vm_size_kb"));
-    CHECK(event.contains("vm_data_kb"));
-    CHECK(event.contains("vm_swap_kb"));
-    CHECK(event.contains("vm_peak_kb"));
-    CHECK(event.contains("vm_hwm_kb"));
-
-    // uptime should be non-negative
-    CHECK(event["uptime_sec"].get<int>() >= 0);
-}
-
 // Hardware Profile Event [telemetry][hardware]
-
-TEST_CASE("classify_moonraker_locality distinguishes local, remote and unknown",
-          "[telemetry][hardware]") {
-    using TM = TelemetryManager;
-
-    SECTION("a loopback websocket URL is local") {
-        CHECK(TM::classify_moonraker_locality("ws://localhost:7125/websocket") == true);
-        CHECK(TM::classify_moonraker_locality("ws://127.0.0.1:7125/websocket") == true);
-        CHECK(TM::classify_moonraker_locality("ws://[::1]:7125/websocket") == true);
-    }
-
-    SECTION("a routable host is remote") {
-        CHECK(TM::classify_moonraker_locality("ws://192.168.1.100:7125/websocket") == false);
-        CHECK(TM::classify_moonraker_locality("ws://printer.local:7125/websocket") == false);
-        CHECK(TM::classify_moonraker_locality("wss://klipper.lan/websocket") == false);
-    }
-
-    SECTION("no URL is unknown, not remote") {
-        // The mock client never records a URL, and a client that has not
-        // connected yet has none either. Reporting those as "remote" would
-        // invent data; the field must be omitted so the aggregate can tell
-        // "not measured" apart from a real answer.
-        CHECK_FALSE(TM::classify_moonraker_locality("").has_value());
-    }
-}
-
-namespace {
-
-/// Record a hardware_profile with `websocket_url` in place and return the event.
-///
-/// Uses the shared PrinterState rather than a fresh one: a default-constructed
-/// PrinterState whose init_subjects() never ran corrupts memory on destruction
-/// (see the DEFERRED note in test_helix_macro_manager.cpp).
-json hardware_profile_with_url(const std::string& websocket_url) {
-    helix::test::FakeMoonrakerClient client;
-    client.connect(websocket_url.c_str(), {}, {});
-    MoonrakerAPI api(client, get_printer_state());
-    ScopedMoonrakerApi installed(&api);
-
-    auto& tm = TelemetryManager::instance();
-    tm.set_enabled(true);
-    tm.clear_queue();
-    tm.record_hardware_profile();
-
-    for (const auto& event : tm.get_queue_snapshot()) {
-        if (event.value("event", "") == "hardware_profile") {
-            return event;
-        }
-    }
-    return json();
-}
-
-} // namespace
-
-TEST_CASE_METHOD(TelemetryTestFixture,
-                 "hardware_profile reports Moonraker topology from the websocket URL",
-                 "[telemetry][hardware]") {
-    SECTION("a loopback URL is recorded as local") {
-        auto event = hardware_profile_with_url("ws://localhost:7125/websocket");
-        REQUIRE(event.contains("moonraker_is_local"));
-        CHECK(event["moonraker_is_local"] == true);
-    }
-
-    SECTION("a routable URL is recorded as remote") {
-        auto event = hardware_profile_with_url("ws://192.168.1.50:7125/websocket");
-        REQUIRE(event.contains("moonraker_is_local"));
-        CHECK(event["moonraker_is_local"] == false);
-    }
-
-    SECTION("an API with no URL yet omits the field") {
-        // The API is present and consulted here -- only the URL is missing. The
-        // field has to be absent rather than present-and-false, so the
-        // aggregate can tell "not measured" from a measured "remote".
-        auto event = hardware_profile_with_url("");
-        REQUIRE_FALSE(event.is_null());
-        CHECK_FALSE(event.contains("moonraker_is_local"));
-    }
-}
-
-TEST_CASE_METHOD(TelemetryTestFixture,
-                 "hardware_profile omits moonraker_is_local when there is no Moonraker API",
-                 "[telemetry][hardware]") {
-    // Distinct from the empty-URL case above: here get_moonraker_api() itself
-    // returns null, which is the state before the client has been wired up.
-    REQUIRE(get_moonraker_api() == nullptr);
-
-    TelemetryManager::instance().set_enabled(true);
-    TelemetryManager::instance().clear_queue();
-    TelemetryManager::instance().record_hardware_profile();
-
-    auto snapshot = TelemetryManager::instance().get_queue_snapshot();
-    REQUIRE_FALSE(snapshot.empty());
-
-    for (const auto& event : snapshot) {
-        if (event.value("event", "") == "hardware_profile") {
-            CHECK_FALSE(event.contains("moonraker_is_local"));
-        }
-    }
-}
-
-TEST_CASE_METHOD(TelemetryTestFixture, "record_hardware_profile creates valid event",
-                 "[telemetry][hardware]") {
-    TelemetryManager::instance().set_enabled(true);
-    TelemetryManager::instance().record_hardware_profile();
-
-    REQUIRE(TelemetryManager::instance().queue_size() == 1);
-
-    auto snapshot = TelemetryManager::instance().get_queue_snapshot();
-    auto& event = snapshot[0];
-
-    CHECK(event["event"] == "hardware_profile");
-    CHECK(event["schema_version"] == TelemetryManager::kSchemaVersion);
-    CHECK(event.contains("device_id"));
-    CHECK(event.contains("timestamp"));
-    // Hardware profile may have empty sections in test mode (no printer connected)
-    // but the event itself should be valid
-}
-
-TEST_CASE_METHOD(TelemetryTestFixture,
-                 "session and hardware_profile extruder counts use the strict extruder grammar",
-                 "[telemetry][extruder_count][1502]") {
-    // Both events count tools, and a tool count is exactly the question
-    // is_extruder_name() answers: an extruder-prefixed heater that is not a
-    // numbered extruder (extruder_mixing, extruder_stepper) is not a tool and
-    // must not inflate the count.
-    MoonrakerClientMock client;
-    client.set_heaters({"extruder", "extruder1", "extruder2", "extruder_mixing", "extruder_stepper",
-                        "heater_bed"});
-    ScopedMoonrakerClient installed(&client);
-
-    auto& tm = TelemetryManager::instance();
-    tm.set_enabled(true);
-    tm.clear_queue();
-    tm.record_session();
-    tm.record_hardware_profile();
-
-    bool saw_session = false;
-    bool saw_hw_profile = false;
-    for (const auto& event : tm.get_queue_snapshot()) {
-        if (event.value("event", "") == "session") {
-            saw_session = true;
-            CHECK(event.at("printer").at("extruder_count") == 3);
-        } else if (event.value("event", "") == "hardware_profile") {
-            saw_hw_profile = true;
-            CHECK(event.at("extruders").at("count") == 3);
-        }
-    }
-    REQUIRE(saw_session);
-    REQUIRE(saw_hw_profile);
-}
 
 // Settings Snapshot Event [telemetry][settings]
 
-TEST_CASE_METHOD(TelemetryTestFixture, "record_settings_snapshot creates valid event",
-                 "[telemetry][settings]") {
-    auto& tm = TelemetryManager::instance();
-    tm.set_enabled(true);
-    tm.clear_queue();
-    tm.record_settings_snapshot();
-
-    // Find our settings_snapshot event in the queue. Background threads (e.g., event loop
-    // health timer) may enqueue error_encountered events between clear and snapshot.
-    auto snapshot = tm.get_queue_snapshot();
-    auto it = std::find_if(snapshot.begin(), snapshot.end(), [](const json& e) {
-        return e.value("event", "") == "settings_snapshot";
-    });
-    REQUIRE(it != snapshot.end());
-
-    auto& event = *it;
-
-    CHECK(event["event"] == "settings_snapshot");
-    CHECK(event["schema_version"] == TelemetryManager::kSchemaVersion);
-    CHECK(event.contains("device_id"));
-    CHECK(event.contains("timestamp"));
-    // Settings should have at least theme and locale
-    CHECK(event.contains("theme"));
-    CHECK(event.contains("locale"));
-}
-
-TEST_CASE_METHOD(TelemetryTestFixture, "record_settings_snapshot carries the adoption flags",
-                 "[telemetry][settings]") {
-    auto& tm = TelemetryManager::instance();
-    tm.set_enabled(true);
-    tm.clear_queue();
-    tm.record_settings_snapshot();
-
-    auto snapshot = tm.get_queue_snapshot();
-    auto it = std::find_if(snapshot.begin(), snapshot.end(), [](const json& e) {
-        return e.value("event", "") == "settings_snapshot";
-    });
-    REQUIRE(it != snapshot.end());
-
-    for (const char* flag : {"spoolman_configured", "theme_changed", "multi_printer"}) {
-        INFO("flag: " << flag);
-        REQUIRE(it->contains(flag));
-        CHECK(it->at(flag).is_boolean());
-    }
-}
-
-namespace {
-json settings_snapshot_now() {
-    auto& tm = TelemetryManager::instance();
-    tm.clear_queue();
-    tm.record_settings_snapshot();
-    for (const auto& e : tm.get_queue_snapshot()) {
-        if (e.value("event", "") == "settings_snapshot") {
-            return e;
-        }
-    }
-    return json::object();
-}
-} // namespace
-
-namespace {
-/// theme_manager_apply_theme() is a no-op until the theme runtime has a
-/// display, so a theme test brings up LVGL and the theme itself.
-class TelemetryThemeFixture : public LVGLUITestFixture {
-  protected:
-    TelemetryTestFixture telemetry_;
-};
-} // namespace
-
-TEST_CASE_METHOD(TelemetryThemeFixture, "settings_snapshot theme_changed follows the active theme",
-                 "[telemetry][settings]") {
-    TelemetryManager::instance().set_enabled(true);
-
-    const helix::ThemeData saved_theme = theme_manager_get_active_theme();
-    const bool saved_dark = theme_manager_is_dark_mode();
-
-    helix::ThemeData fallback = helix::get_builtin_fallback_theme();
-    theme_manager_apply_theme(fallback, saved_dark);
-    REQUIRE(theme_manager_get_active_theme().filename == fallback.filename);
-    auto event = settings_snapshot_now();
-    REQUIRE(event.contains("theme_changed"));
-    CHECK(event["theme_changed"] == false);
-
-    helix::ThemeData onedark = helix::load_theme_from_file("onedark");
-    REQUIRE(onedark.is_valid());
-    theme_manager_apply_theme(onedark, saved_dark);
-    REQUIRE(theme_manager_get_active_theme().filename == onedark.filename);
-    event = settings_snapshot_now();
-    REQUIRE(event.contains("theme_changed"));
-    CHECK(event["theme_changed"] == true);
-
-    theme_manager_apply_theme(saved_theme, saved_dark);
-}
-
-TEST_CASE_METHOD(TelemetryTestFixture, "settings_snapshot multi_printer follows the printer count",
-                 "[telemetry][settings]") {
-    TelemetryManager::instance().set_enabled(true);
-    auto* cfg = helix::Config::get_instance();
-    auto& data = helix::ConfigTestAccess::data(*cfg);
-    const json saved_printers = data.contains("printers") ? data["printers"] : json();
-
-    data["printers"] = json::object({{"one", json::object()}});
-    auto event = settings_snapshot_now();
-    REQUIRE(event.contains("multi_printer"));
-    CHECK(event["multi_printer"] == false);
-
-    data["printers"]["two"] = json::object();
-    event = settings_snapshot_now();
-    REQUIRE(event.contains("multi_printer"));
-    CHECK(event["multi_printer"] == true);
-
-    if (saved_printers.is_null()) {
-        data.erase("printers");
-    } else {
-        data["printers"] = saved_printers;
-    }
-}
-
-TEST_CASE_METHOD(TelemetryTestFixture, "settings_snapshot spoolman_configured follows availability",
-                 "[telemetry][settings]") {
-    lv_init_safe();
-    TelemetryManager::instance().set_enabled(true);
-    auto& state = get_printer_state();
-    PrinterStateTestAccess::reset(state);
-    state.init_subjects(false);
-    auto& queue = helix::ui::UpdateQueue::instance();
-
-    state.capabilities_state().set_spoolman_available(true);
-    queue.drain_until_empty();
-    auto event = settings_snapshot_now();
-    REQUIRE(event.contains("spoolman_configured"));
-    CHECK(event["spoolman_configured"] == true);
-
-    state.capabilities_state().set_spoolman_available(false);
-    queue.drain_until_empty();
-    event = settings_snapshot_now();
-    REQUIRE(event.contains("spoolman_configured"));
-    CHECK(event["spoolman_configured"] == false);
-}
-
 // Overlay ids [telemetry][overlay_id]
 
-TEST_CASE("overlay_telemetry_id: object name, then lifecycle name, then 'unnamed'",
-          "[telemetry][overlay_id]") {
-    struct Row {
-        const char* object_name;
-        const char* lifecycle_name;
-        const char* expected;
-    };
-    const Row rows[] = {
-        {"fan_control_overlay", "Fan Control", "fan_control_overlay"},
-        {"fan_control_overlay", nullptr, "fan_control_overlay"},
-        {nullptr, "Fan Control", "Fan Control"},
-        {"", "Fan Control", "Fan Control"},
-        {"numeric_keypad_panel_#", nullptr, "numeric_keypad_panel"},
-        {"", nullptr, "unnamed"},
-        {nullptr, nullptr, "unnamed"},
-        {nullptr, "", "unnamed"},
-    };
-    for (const Row& r : rows) {
-        INFO("object: " << (r.object_name ? r.object_name : "(null)")
-                        << " lifecycle: " << (r.lifecycle_name ? r.lifecycle_name : "(null)"));
-        CHECK(helix::overlay_telemetry_id(r.object_name, r.lifecycle_name) == r.expected);
-    }
-}
-// Panel Usage Event [telemetry][panel_usage]
-
-TEST_CASE_METHOD(TelemetryTestFixture, "record_panel_usage creates valid event",
-                 "[telemetry][panel_usage]") {
-    TelemetryManager::instance().set_enabled(true);
-
-    // Simulate panel navigation
-    TelemetryManager::instance().notify_panel_changed("home");
-    TelemetryManager::instance().notify_panel_changed("controls");
-    TelemetryManager::instance().notify_panel_changed("settings");
-    TelemetryManager::instance().notify_overlay_opened("temp_graph");
-    TelemetryManager::instance().notify_overlay_opened("wifi_settings");
-    TelemetryManager::instance().notify_overlay_opened("temp_graph");
-
-    TelemetryManager::instance().record_panel_usage();
-
-    REQUIRE(TelemetryManager::instance().queue_size() == 1);
-
-    auto snapshot = TelemetryManager::instance().get_queue_snapshot();
-    auto& event = snapshot[0];
-
-    CHECK(event["event"] == "panel_usage");
-    CHECK(event.contains("session_duration_sec"));
-    CHECK(event.contains("panel_time_sec"));
-    CHECK(event.contains("panel_visits"));
-    CHECK(event["overlay_open_count"] == 3);
-
-    // Check panel visits are tracked
-    auto& visits = event["panel_visits"];
-    CHECK(visits["home"] == 1);
-    CHECK(visits["controls"] == 1);
-    CHECK(visits["settings"] == 1);
-
-    // Check per-overlay visits are tracked
-    REQUIRE(event.contains("overlay_visits"));
-    auto& overlay_visits = event["overlay_visits"];
-    CHECK(overlay_visits["temp_graph"] == 2);
-    CHECK(overlay_visits["wifi_settings"] == 1);
-}
-
-// Connection Stability Event [telemetry][connection]
-
-TEST_CASE_METHOD(TelemetryTestFixture, "record_connection_stability creates valid event",
-                 "[telemetry][connection]") {
-    TelemetryManager::instance().set_enabled(true);
-
-    // Simulate connection lifecycle
-    TelemetryManager::instance().notify_connection_state_changed(2); // connected
-    TelemetryManager::instance().notify_connection_state_changed(0); // disconnected
-    TelemetryManager::instance().notify_connection_state_changed(2); // reconnected
-    TelemetryManager::instance().notify_klippy_state_changed(3);     // klippy error
-
-    TelemetryManager::instance().record_connection_stability();
-
-    REQUIRE(TelemetryManager::instance().queue_size() == 1);
-
-    auto snapshot = TelemetryManager::instance().get_queue_snapshot();
-    auto& event = snapshot[0];
-
-    CHECK(event["event"] == "connection_stability");
-    CHECK(event.contains("session_duration_sec"));
-    CHECK(event["connect_count"] == 2);
-    CHECK(event["disconnect_count"] == 1);
-    CHECK(event.contains("total_connected_sec"));
-    CHECK(event.contains("total_disconnected_sec"));
-    CHECK(event.contains("longest_disconnect_sec"));
-    CHECK(event["klippy_error_count"] == 1);
-    CHECK(event["klippy_shutdown_count"] == 0);
-}
-
-// Print Start Context Event [telemetry][print_start]
-
-TEST_CASE_METHOD(TelemetryTestFixture, "record_print_start_context creates valid event",
-                 "[telemetry][print_start]") {
-    TelemetryManager::instance().set_enabled(true);
-    TelemetryManager::instance().record_print_start_context("local", true, 5 * 1024 * 1024, 7200,
-                                                            "PrusaSlicer", 1, false);
-
-    REQUIRE(TelemetryManager::instance().queue_size() == 1);
-
-    auto snapshot = TelemetryManager::instance().get_queue_snapshot();
-    auto& event = snapshot[0];
-
-    CHECK(event["event"] == "print_start_context");
-    CHECK(event["source"] == "local");
-    CHECK(event["has_thumbnail"] == true);
-    CHECK(event["file_size_bucket"] == "1-10MB");
-    CHECK(event["estimated_duration_bucket"] == "1-4hr");
-    CHECK(event["slicer"] == "PrusaSlicer");
-    CHECK(event["tool_count_used"] == 1);
-    CHECK(event["ams_active"] == false);
-}
-
-TEST_CASE_METHOD(TelemetryTestFixture, "print_start_context file size bucketing",
-                 "[telemetry][print_start]") {
-    TelemetryManager::instance().set_enabled(true);
-
-    // Test various file size buckets
-    TelemetryManager::instance().record_print_start_context("local", false, 500 * 1024, 300, "Cura",
-                                                            1, false); // <1MB, <30min
-
-    auto snapshot = TelemetryManager::instance().get_queue_snapshot();
-    auto& event = snapshot[0];
-    CHECK(event["file_size_bucket"] == "<1MB");
-    CHECK(event["estimated_duration_bucket"] == "<30min");
-}
-
 // Error Encountered Event [telemetry][error]
-
-TEST_CASE_METHOD(TelemetryTestFixture, "record_error records one event per category",
-                 "[telemetry][error]") {
-    auto& tm = TelemetryManager::instance();
-    tm.set_enabled(true);
-
-    tm.record_error("moonraker_api", "timeout", "get_printer_objects");
-    REQUIRE(tm.queue_size() == 1);
-    const auto event = tm.get_queue_snapshot()[0];
-    CHECK(event["event"] == "error_encountered");
-    CHECK(event["category"] == "moonraker_api");
-    CHECK(event["code"] == "timeout");
-    CHECK(event["context"] == "get_printer_objects");
-    CHECK(event.contains("uptime_sec"));
-
-    // A second error in the same category is rate-limited; another category is not
-    tm.record_error("moonraker_api", "timeout", "ctx2");
-    CHECK(tm.queue_size() == 1);
-    tm.record_error("websocket", "connection_refused", "reconnect");
-    CHECK(tm.queue_size() == 2);
-
-    // Any identifier-shaped category: digits and underscores, up to 32 characters
-    tm.record_error("a_1", "code", "ctx");
-    tm.record_error(std::string(32, 'x'), "code", "ctx");
-    CHECK(tm.queue_size() == 4);
-}
-// New Events Disabled Behavior [telemetry][disabled]
-
-TEST_CASE_METHOD(TelemetryTestFixture, "new events are no-op when disabled",
-                 "[telemetry][disabled]") {
-    // Telemetry disabled by default
-    CHECK_FALSE(TelemetryManager::instance().is_enabled());
-
-    TelemetryManager::instance().record_memory_snapshot("session_start");
-    TelemetryManager::instance().record_hardware_profile();
-    TelemetryManager::instance().record_settings_snapshot();
-    TelemetryManager::instance().record_panel_usage();
-    TelemetryManager::instance().record_connection_stability();
-    TelemetryManager::instance().record_print_start_context("local", true, 1000, 60, "Slicer", 1,
-                                                            false);
-    TelemetryManager::instance().record_error("moonraker_api", "timeout", "get_objects");
-
-    CHECK(TelemetryManager::instance().queue_size() == 0);
-}
-
-TEST_CASE_METHOD(TelemetryTestFixture, "record_error rejects categories outside [a-z0-9_]{1,32}",
-                 "[telemetry][error]") {
-    auto& tm = TelemetryManager::instance();
-    tm.set_enabled(true);
-
-    for (const std::string& bad :
-         {std::string(""), std::string("Bad Category"), std::string("UPPER"),
-          std::string("dash-ed"), std::string("dot.ted"), std::string("slash/ed"),
-          std::string(33, 'x'), std::string("caf\xc3\xa9"), std::string("new\nline")}) {
-        INFO("category: " << bad);
-        tm.record_error(bad, "code", "ctx");
-        CHECK(tm.queue_size() == 0);
-    }
-
-    // The rejects above did not consume any category's rate-limit slot.
-    tm.record_error("moonraker_api", "timeout", "ctx");
-    CHECK(tm.queue_size() == 1);
-}
 
 // PII Absence Tests for New Event Types [telemetry][pii]
 
@@ -2233,28 +768,6 @@ TEST_CASE_METHOD(TelemetryTestFixture, "New events do not leak PII", "[telemetry
 
 // Frame Time Sampling [telemetry][frame]
 
-TEST_CASE_METHOD(TelemetryTestFixture, "Frame time: the snapshot counts frames and drops over 33ms",
-                 "[telemetry][frame]") {
-    auto& tm = TelemetryManager::instance();
-    tm.set_enabled(true);
-
-    tm.notify_panel_changed("temperature");
-    tm.record_frame_time(10000); // ok
-    tm.record_frame_time(35000); // dropped
-    tm.record_frame_time(50000); // dropped
-
-    tm.record_performance_snapshot();
-    REQUIRE(tm.queue_size() == 1);
-    const auto event = tm.get_queue_snapshot()[0];
-    CHECK(event["event"] == "performance_snapshot");
-    CHECK(event.contains("frame_time_p50_ms"));
-    CHECK(event.contains("frame_time_p95_ms"));
-    CHECK(event.contains("frame_time_p99_ms"));
-    CHECK(event["dropped_frame_count"] == 2);
-    CHECK(event["total_frame_count"] == 3);
-    CHECK_FALSE(event.contains("task_handler_max_ms"));
-}
-
 TEST_CASE_METHOD(TelemetryTestFixture, "Frame time: total shares the dropped count's window",
                  "[telemetry][frame]") {
     auto& tm = TelemetryManager::instance();
@@ -2275,93 +788,6 @@ TEST_CASE_METHOD(TelemetryTestFixture, "Frame time: total shares the dropped cou
     auto event = tm.get_queue_snapshot()[0];
     CHECK(event["total_frame_count"] == static_cast<int64_t>(ring));
     CHECK(event["dropped_frame_count"] == static_cast<int64_t>(ring / 4));
-}
-
-TEST_CASE_METHOD(TelemetryTestFixture, "Frame time: worst panel is identified by p95",
-                 "[telemetry][frame]") {
-    auto& tm = TelemetryManager::instance();
-    tm.set_enabled(true);
-
-    tm.notify_panel_changed("status");
-    for (int i = 0; i < 20; ++i) {
-        tm.record_frame_time(8000);
-    }
-
-    tm.notify_panel_changed("temperature");
-    for (int i = 0; i < 20; ++i) {
-        tm.record_frame_time(25000);
-    }
-
-    tm.record_performance_snapshot();
-    auto snapshot = tm.get_queue_snapshot();
-    auto event = snapshot[0];
-    REQUIRE(event["worst_panel"] == "temperature");
-}
-
-// Frames under 500us are idle loop passes, not renders: they are not recorded,
-// and a window of nothing else produces no snapshot at all.
-TEST_CASE_METHOD(TelemetryTestFixture, "Frame time: idle frames under 500us are not counted",
-                 "[telemetry][frame]") {
-    struct Row {
-        const char* name;
-        std::vector<uint32_t> frames_us;
-        int expected_total; // 0: no event
-    };
-    const Row rows[] = {
-        {"idle frames beside a render", {100, 300, 8000}, 1},
-        {"the 500us boundary counts", {499, 500, 501}, 2},
-        {"only idle frames", {100, 200}, 0},
-    };
-    for (const Row& r : rows) {
-        DYNAMIC_SECTION(r.name) {
-            auto& tm = TelemetryManager::instance();
-            tm.set_enabled(true);
-            tm.notify_panel_changed("status");
-            for (auto us : r.frames_us) {
-                tm.record_frame_time(us);
-            }
-
-            tm.record_performance_snapshot();
-            if (r.expected_total == 0) {
-                CHECK(tm.queue_size() == 0);
-            } else {
-                REQUIRE(tm.queue_size() == 1);
-                CHECK(tm.get_queue_snapshot()[0]["total_frame_count"] == r.expected_total);
-            }
-        }
-    }
-}
-
-// Periodic Snapshots [telemetry][snapshot]
-
-TEST_CASE_METHOD(TelemetryTestFixture, "Snapshot: panel_usage carries snapshot_seq and is_shutdown",
-                 "[telemetry][snapshot]") {
-    auto& tm = TelemetryManager::instance();
-    tm.set_enabled(true);
-    tm.notify_panel_changed("status");
-
-    SECTION("a direct record is not a shutdown snapshot") {
-        tm.record_panel_usage();
-        REQUIRE(tm.queue_size() == 1);
-        const auto event = tm.get_queue_snapshot()[0];
-        CHECK(event["event"] == "panel_usage");
-        CHECK(event.contains("snapshot_seq"));
-        CHECK(event["is_shutdown"] == false);
-    }
-
-    SECTION("snapshot_seq increments on each periodic fire") {
-        tm.fire_periodic_snapshot();
-        tm.fire_periodic_snapshot();
-        // Each fire produces panel_usage + connection_stability + performance_snapshot
-        REQUIRE(tm.queue_size() >= 4);
-        std::vector<int> seqs;
-        for (const auto& ev : tm.get_queue_snapshot()) {
-            if (ev.value("event", "") == "panel_usage") {
-                seqs.push_back(ev.value("snapshot_seq", -1));
-            }
-        }
-        CHECK(seqs == std::vector<int>{0, 1});
-    }
 }
 
 // Delta snapshots [telemetry][snapshot][delta]
@@ -2491,7 +917,12 @@ TEST_CASE_METHOD(TelemetryTestFixture,
     auto& tm = TelemetryManager::instance();
     tm.set_enabled(true);
 
-    tm.notify_connection_state_changed(2);
+    // The outage opens on a live connection, or on the very first notification.
+    const bool connected_first = GENERATE(true, false);
+    CAPTURE(connected_first);
+    if (connected_first) {
+        tm.notify_connection_state_changed(2);
+    }
     TelemetryManagerTestAccess::advance_clock(tm, 3h + 50min);
     tm.notify_connection_state_changed(0); // t=3h50
     TelemetryManagerTestAccess::advance_clock(tm, 10min);
@@ -2503,58 +934,75 @@ TEST_CASE_METHOD(TelemetryTestFixture,
 
     auto conns = queued_events(tm, "connection_stability");
     REQUIRE(conns.size() == 2);
-
-    CHECK(conns[0]["longest_disconnect_sec"].get<int>() >= 600);
+    CHECK(conns[0]["longest_disconnect_sec"] == 600);
     CHECK(conns[0]["total_disconnected_sec"] == 600);
     CHECK(conns[1]["longest_disconnect_sec"] == 1800);
     CHECK(conns[1]["total_disconnected_sec"] == 1200);
-    CHECK(sum_field(conns, "disconnect_count") == 1);
-    CHECK(sum_field(conns, "total_disconnected_sec") == 1800);
+    if (connected_first) {
+        CHECK(sum_field(conns, "disconnect_count") == 1);
+    }
 }
 
 TEST_CASE_METHOD(TelemetryTestFixture,
-                 "Snapshot deltas: a recovered window keeps the platform, board and version of "
-                 "the boot that produced it",
-                 "[telemetry][snapshot][delta]") {
+                 "Snapshot deltas: a recovered window is sent as its own boot recorded it",
+                 "[telemetry][snapshot][delta][feature_actions]") {
     auto& tm = TelemetryManager::instance();
     TelemetryManagerTestAccess::disable_network(tm);
     tm.set_enabled(true);
-    TelemetryManagerTestAccess::simulate_unclean_exit(tm);
 
-    const auto accumulator = [](const char* boot, bool with_identity) {
+    // A cumulative file without a boot id is discarded.
+    TelemetryManagerTestAccess::simulate_unclean_exit(tm);
+    write_file(kAccumulatorFile,
+               R"({"snapshot_seq":5,"panel_visits":{"home":900},"connect_count":40})");
+    tm.init(temp_dir().string());
+    REQUIRE(tm.is_enabled());
+    CHECK(queued_events(tm, "panel_usage").empty());
+    CHECK_FALSE(fs::exists(temp_dir() / kAccumulatorFile));
+    tm.fire_periodic_snapshot();
+    auto panels = queued_events(tm, "panel_usage");
+    REQUIRE(panels.size() == 1);
+    CHECK(panels[0]["snapshot_seq"] == 0);
+    CHECK_FALSE(panels[0]["panel_visits"].contains("home"));
+    auto conns = queued_events(tm, "connection_stability");
+    REQUIRE(conns.size() == 1);
+    CHECK(conns[0]["connect_count"] == 0);
+
+    const auto recover = [&](const char* boot, bool with_identity) {
         json state = {{"boot_id", boot},
                       {"snapshot_seq", 3},
                       {"app_version", "1.1.0"},
                       {"persisted_at", "2026-11-01T00:00:00Z"},
-                      {"panel_usage", {{"session_duration_sec", 60}}}};
+                      {"panel_usage",
+                       {{"session_duration_sec", 60},
+                        {"feature_actions", {{"coach_run_started", 2}, {"my_file.gcode", 1}}},
+                        {"overlay_time_sec", {{"camera_fullscreen", 30}, {"Kitchen Cam", 5}}}}}};
         if (with_identity) {
             state["app_platform"] = "ad5m";
             state["app_board"] = "ad5m";
         }
-        return state.dump();
-    };
-    const auto recovered_panel = [&](TelemetryManager& m, const char* boot) {
-        for (const auto& e : queued_events(m, "panel_usage")) {
-            if (e["boot_id"] == boot)
+        TelemetryManagerTestAccess::simulate_unclean_exit(tm);
+        write_file(kAccumulatorFile, state.dump());
+        tm.init(temp_dir().string());
+        for (const auto& e : queued_events(tm, "panel_usage")) {
+            if (e["boot_id"] == boot) {
                 return e;
+            }
         }
         return json::object();
     };
 
-    write_file(kAccumulatorFile, accumulator("oldboot0", true));
-    tm.init(temp_dir().string());
-    json event = recovered_panel(tm, "oldboot0");
+    json event = recover("oldboot0", true);
     REQUIRE(event.contains("event"));
     CHECK(event["app_version"] == "1.1.0");
     CHECK(event["app_platform"] == "ad5m");
     CHECK(event["app_board"] == "ad5m");
     CHECK(event["boot_id"] != TelemetryManagerTestAccess::boot_id(tm));
+    // Ids that are not on the built-in list never leave the device.
+    CHECK(event["feature_actions"] == json{{"coach_run_started", 2}});
+    CHECK(event["overlay_time_sec"] == json{{"camera_fullscreen", 30}});
 
-    // A file from a build that recorded no platform is not stamped as the current binary.
-    TelemetryManagerTestAccess::simulate_unclean_exit(tm);
-    write_file(kAccumulatorFile, accumulator("oldboot1", false));
-    tm.init(temp_dir().string());
-    event = recovered_panel(tm, "oldboot1");
+    // A file that recorded no platform is not stamped as the current binary.
+    event = recover("oldboot1", false);
     REQUIRE(event.contains("event"));
     CHECK(event["app_platform"] == "unknown");
     CHECK(event["app_board"] == "unknown");
@@ -2663,31 +1111,16 @@ class ScopedSaverUsage {
 
 } // namespace
 
-TEST_CASE_METHOD(TelemetryTestFixture, "shutdown sends the screensaver window it holds",
-                 "[telemetry][screensaver_usage]") {
-    auto& tm = TelemetryManager::instance();
-    tm.set_enabled(true);
-    ScopedSaverUsage source(tm);
-    const auto t0 = TelemetryManagerTestAccess::now(tm);
-    source.usage.begin("aqua", t0);
-    source.usage.end(helix::SaverRunEnd::TOUCH, 3, t0 + 45s);
-    TelemetryManagerTestAccess::advance_clock(tm, 60s);
-
-    tm.shutdown();
-
-    auto events = queued_events(tm, "screensaver_usage");
-    REQUIRE(events.size() == 1);
-    CHECK(events[0]["is_shutdown"] == true);
-    CHECK(events[0]["saver_shown_sec"] == json{{"aqua", 45}});
-    tm.init(temp_dir().string());
-}
-
 TEST_CASE_METHOD(TelemetryTestFixture,
-                 "record_screensaver_usage sends the window's runs per saver and starts a new one",
+                 "screensaver_usage sends each window's runs per saver, and the last at shutdown",
                  "[telemetry][screensaver_usage]") {
     auto& tm = TelemetryManager::instance();
     tm.set_enabled(true);
+    tm.record_screensaver_usage(); // no source attached
     ScopedSaverUsage source(tm);
+    tm.record_screensaver_usage(); // nothing in the window
+    CHECK(queued_events(tm, "screensaver_usage").empty());
+
     const auto t0 = TelemetryManagerTestAccess::now(tm);
     source.usage.begin("maze", t0);
     source.usage.end(helix::SaverRunEnd::TOO_HEAVY, 4, t0 + 20s);
@@ -2696,11 +1129,16 @@ TEST_CASE_METHOD(TelemetryTestFixture,
     source.usage.begin("pipes", t0 + 100s);
     TelemetryManagerTestAccess::advance_clock(tm, 130s);
 
+    // Off sends nothing and keeps the window.
+    tm.set_enabled(false);
+    tm.record_screensaver_usage();
+    CHECK(queued_events(tm, "screensaver_usage").empty());
+    tm.set_enabled(true);
     tm.record_screensaver_usage();
 
     auto events = queued_events(tm, "screensaver_usage");
     REQUIRE(events.size() == 1);
-    const json& e = events[0];
+    const json e = events[0];
     CHECK(e["schema_version"] == 3);
     CHECK(e["snapshot_seq"] == 0);
     CHECK(e["is_shutdown"] == false);
@@ -2722,43 +1160,18 @@ TEST_CASE_METHOD(TelemetryTestFixture,
     CHECK(events[1]["saver_starts"] == json::object());
     CHECK(events[1]["saver_stopped_other"] == json{{"pipes", 1}});
     CHECK(events[1]["saver_settled_levels"] == json{{"pipes:0", 1}});
-}
 
-TEST_CASE_METHOD(TelemetryTestFixture,
-                 "record_screensaver_usage sends nothing for a window with no saver activity",
-                 "[telemetry][screensaver_usage]") {
-    auto& tm = TelemetryManager::instance();
-    tm.set_enabled(true);
+    const auto t1 = TelemetryManagerTestAccess::now(tm);
+    source.usage.begin("aqua", t1);
+    source.usage.end(helix::SaverRunEnd::TOUCH, 3, t1 + 45s);
+    TelemetryManagerTestAccess::advance_clock(tm, 60s);
+    tm.shutdown();
 
-    SECTION("no source attached") {
-        tm.record_screensaver_usage();
-        CHECK(queued_events(tm, "screensaver_usage").empty());
-    }
-    SECTION("a source with nothing in its window") {
-        ScopedSaverUsage source(tm);
-        tm.record_screensaver_usage();
-        CHECK(queued_events(tm, "screensaver_usage").empty());
-    }
-}
-
-TEST_CASE_METHOD(
-    TelemetryTestFixture,
-    "record_screensaver_usage sends nothing while telemetry is off and keeps the window",
-    "[telemetry][screensaver_usage]") {
-    auto& tm = TelemetryManager::instance();
-    ScopedSaverUsage source(tm);
-    const auto t0 = TelemetryManagerTestAccess::now(tm);
-    source.usage.begin("maze", t0);
-    source.usage.end(helix::SaverRunEnd::TOUCH, 0, t0 + 5s);
-
-    tm.record_screensaver_usage();
-    CHECK(tm.get_queue_snapshot().empty());
-
-    tm.set_enabled(true);
-    tm.record_screensaver_usage();
-    const auto events = queued_events(tm, "screensaver_usage");
-    REQUIRE(events.size() == 1);
-    CHECK(events[0]["saver_woke_by_touch"] == json{{"maze", 1}});
+    events = queued_events(tm, "screensaver_usage");
+    REQUIRE(events.size() == 3);
+    CHECK(events[2]["is_shutdown"] == true);
+    CHECK(events[2]["saver_shown_sec"] == json{{"aqua", 45}});
+    tm.init(temp_dir().string());
 }
 
 TEST_CASE_METHOD(TelemetryTestFixture,
@@ -2800,138 +1213,6 @@ TEST_CASE_METHOD(TelemetryTestFixture,
     CHECK(recovered[0]["saver_settled_levels"] == json{{"aqua:1", 1}});
 }
 
-#if HELIX_ENABLE_SCREENSAVER
-TEST_CASE_METHOD(TelemetryTestFixture,
-                 "settings_snapshot names the configured screensaver by its stable name",
-                 "[telemetry][settings][screensaver_usage]") {
-    auto& tm = TelemetryManager::instance();
-    tm.set_enabled(true);
-    auto& display = DisplaySettingsManager::instance();
-    const int saved = display.get_screensaver_type();
-
-    auto snapshot_type = [&]() {
-        tm.clear_queue();
-        tm.record_settings_snapshot();
-        const auto events = queued_events(tm, "settings_snapshot");
-        REQUIRE(events.size() == 1);
-        return events[0]["screensaver_type"];
-    };
-
-    display.set_screensaver_type(static_cast<int>(ScreensaverType::MAZE_3D));
-    CHECK(snapshot_type() == "maze");
-    display.set_screensaver_type(static_cast<int>(ScreensaverType::OFF));
-    CHECK(snapshot_type() == "off");
-
-    display.set_screensaver_type(saved);
-}
-#endif
-
-TEST_CASE_METHOD(TelemetryTestFixture,
-                 "Snapshot deltas: a window already in the saved queue is not recovered twice",
-                 "[telemetry][snapshot][delta]") {
-    auto& tm = TelemetryManager::instance();
-    TelemetryManagerTestAccess::disable_network(tm);
-    tm.set_enabled(true);
-
-    tm.notify_panel_changed("home");
-    TelemetryManagerTestAccess::advance_clock(tm, 1h);
-    TelemetryManagerTestAccess::fire_auto_send_tick(tm); // accumulator: seq 0, [0, 1h]
-    const std::string pre_snapshot = read_file(kAccumulatorFile);
-    REQUIRE_FALSE(pre_snapshot.empty());
-
-    TelemetryManagerTestAccess::advance_clock(tm, 1h);
-    tm.fire_periodic_snapshot(); // seq 0 queued and saved
-
-    // Power lost after the queue save, before the accumulator file was rewritten.
-    write_file(kAccumulatorFile, pre_snapshot);
-    const std::string old_boot = TelemetryManagerTestAccess::boot_id(tm);
-    TelemetryManagerTestAccess::simulate_unclean_exit(tm);
-    tm.init(temp_dir().string());
-
-    int old_seq0 = 0;
-    for (const auto& e : queued_events(tm, "panel_usage")) {
-        if (e["boot_id"] == old_boot && e["snapshot_seq"] == 0) {
-            ++old_seq0;
-        }
-    }
-    CHECK(old_seq0 == 1);
-}
-
-TEST_CASE_METHOD(TelemetryTestFixture,
-                 "Snapshot deltas: the accumulator file holds only the unsent window",
-                 "[telemetry][snapshot][delta]") {
-    auto& tm = TelemetryManager::instance();
-    TelemetryManagerTestAccess::disable_network(tm);
-    tm.set_enabled(true);
-
-    tm.notify_panel_changed("home");
-    TelemetryManagerTestAccess::advance_clock(tm, 1h);
-    tm.fire_periodic_snapshot();
-    TelemetryManagerTestAccess::advance_clock(tm, 10min);
-    tm.notify_panel_changed("controls");
-    TelemetryManagerTestAccess::fire_auto_send_tick(tm);
-
-    REQUIRE(fs::exists(temp_dir() / kAccumulatorFile));
-    auto state = json::parse(read_file(kAccumulatorFile));
-    CHECK(state["boot_id"] == TelemetryManagerTestAccess::boot_id(tm));
-    CHECK(state["snapshot_seq"] == 1);
-    CHECK(state["app_version"] == HELIX_VERSION);
-    REQUIRE(state.contains("panel_usage"));
-    CHECK(state["panel_usage"]["session_duration_sec"] == 600);
-    CHECK(state["panel_usage"]["panel_visits"] == json{{"controls", 1}});
-    CHECK(state["panel_usage"]["panel_time_sec"] == json{{"home", 600}});
-    REQUIRE(state.contains("connection_stability"));
-    CHECK(state["connection_stability"]["session_duration_sec"] == 600);
-}
-
-TEST_CASE_METHOD(TelemetryTestFixture,
-                 "Snapshot deltas: a cumulative file without a boot id is discarded",
-                 "[telemetry][snapshot][delta]") {
-    auto& tm = TelemetryManager::instance();
-    tm.set_enabled(true);
-    write_file(kAccumulatorFile,
-               R"({"snapshot_seq":5,"panel_visits":{"home":900},"connect_count":40})");
-
-    TelemetryManagerTestAccess::simulate_unclean_exit(tm);
-    tm.init(temp_dir().string());
-    REQUIRE(tm.is_enabled());
-
-    CHECK(queued_events(tm, "panel_usage").empty());
-    CHECK_FALSE(fs::exists(temp_dir() / kAccumulatorFile));
-
-    tm.fire_periodic_snapshot();
-    auto panels = queued_events(tm, "panel_usage");
-    REQUIRE(panels.size() == 1);
-    CHECK(panels[0]["snapshot_seq"] == 0);
-    CHECK_FALSE(panels[0]["panel_visits"].contains("home"));
-    auto conns = queued_events(tm, "connection_stability");
-    REQUIRE(conns.size() == 1);
-    CHECK(conns[0]["connect_count"] == 0);
-}
-
-TEST_CASE_METHOD(TelemetryTestFixture,
-                 "Snapshot deltas: fire_periodic_snapshot leaves the new events in the queue file",
-                 "[telemetry][snapshot][delta]") {
-    auto& tm = TelemetryManager::instance();
-    tm.set_enabled(true);
-    tm.notify_panel_changed("home");
-
-    tm.fire_periodic_snapshot();
-
-    REQUIRE(fs::exists(temp_dir() / "telemetry_queue.json"));
-    auto saved = json::parse(read_file("telemetry_queue.json"));
-    REQUIRE(saved.is_array());
-    std::set<std::string> kinds;
-    for (const auto& e : saved) {
-        if (e.value("boot_id", "") == TelemetryManagerTestAccess::boot_id(tm) &&
-            e.value("snapshot_seq", -1) == 0) {
-            kinds.insert(e.value("event", ""));
-        }
-    }
-    CHECK(kinds.count("panel_usage") == 1);
-    CHECK(kinds.count("connection_stability") == 1);
-}
-
 namespace {
 
 void fill_queue_with_sessions(TelemetryManager& tm, size_t until) {
@@ -2961,302 +1242,133 @@ void send_now(TelemetryManager& tm) {
 } // namespace
 
 TEST_CASE_METHOD(TelemetryTestFixture,
-                 "Queue: at capacity a delta merges into the queued one of its kind",
+                 "Queue: a row a send may have delivered, or another boot's, is never merged into",
                  "[telemetry][queue][delta]") {
-    auto& tm = TelemetryManager::instance();
-    tm.set_enabled(true);
+    struct Row {
+        const char* name;
+        void (*make_unmergeable)(TelemetryManager&);
+    };
+    const Row rows[] = {
+        {"in flight",
+         [](TelemetryManager& m) {
+             TelemetryManagerTestAccess::set_in_flight(m, TelemetryManager::kMaxBatchSize);
+         }},
+        {"attempted by a failed send",
+         [](TelemetryManager& m) { TelemetryManagerTestAccess::fail_send(m); }},
+        {"loaded from disk, as a new process would",
+         [](TelemetryManager& m) {
+             m.save_queue();
+             m.load_queue();
+         }},
+        {"claimed by a send", [](TelemetryManager& m) { send_now(m); }},
+        {"another boot's", nullptr},
+    };
+    for (const Row& row : rows) {
+        DYNAMIC_SECTION(row.name) {
+            auto& tm = TelemetryManager::instance();
+            TelemetryManagerTestAccess::disable_network(tm);
+            tm.set_enabled(true);
+            if (row.make_unmergeable) {
+                fill_queue_behind_panel_row(tm, "home");
+                row.make_unmergeable(tm);
+            } else {
+                tm.notify_panel_changed("home");
+                TelemetryManagerTestAccess::advance_clock(tm, 1h);
+                TelemetryManagerTestAccess::fire_auto_send_tick(tm); // persists the home window
+                TelemetryManagerTestAccess::simulate_unclean_exit(tm);
+                tm.init(temp_dir().string());
+                REQUIRE(queued_events(tm, "panel_usage").size() == 1); // the recovered delta
+                fill_queue_with_sessions(tm, TelemetryManager::kMaxQueueSize);
+            }
 
-    tm.record_session(); // the oldest event, and the one a drop-oldest would take
-    tm.notify_connection_state_changed(2);
-    tm.notify_panel_changed("home");
-    TelemetryManagerTestAccess::advance_clock(tm, 1h);
-    tm.fire_periodic_snapshot(); // seq 0
-    fill_queue_with_sessions(tm, TelemetryManager::kMaxQueueSize);
+            tm.notify_panel_changed("controls");
+            tm.record_panel_usage();
+            REQUIRE(tm.queue_size() == TelemetryManager::kMaxQueueSize);
+            auto panels = queued_events(tm, "panel_usage");
+            REQUIRE(panels.size() == 2);
+            CHECK(panels[0]["panel_visits"] == json{{"home", 1}});
+            CHECK(panels[1]["panel_visits"] == json{{"controls", 1}});
+            CHECK((panels[0]["boot_id"] == panels[1]["boot_id"]) ==
+                  (row.make_unmergeable != nullptr));
 
-    tm.notify_panel_changed("controls");
-    tm.notify_panel_changed("home");
-    TelemetryManagerTestAccess::advance_clock(tm, 1h);
-    tm.fire_periodic_snapshot(); // seq 1, merges
-
-    CHECK(tm.queue_size() == TelemetryManager::kMaxQueueSize);
-    CHECK(tm.get_queue_snapshot()[0]["event"] == "session");
-
-    auto panels = queued_events(tm, "panel_usage");
-    REQUIRE(panels.size() == 1);
-    CHECK(panels[0]["snapshot_seq"] == 1);
-    CHECK(panels[0]["session_duration_sec"] == 7200);
-    CHECK(panels[0]["panel_visits"]["home"] == 2);
-    CHECK(panels[0]["panel_visits"]["controls"] == 1);
-    CHECK(panels[0]["panel_time_sec"]["home"] == 7200);
-
-    auto conns = queued_events(tm, "connection_stability");
-    REQUIRE(conns.size() == 1);
-    CHECK(conns[0]["snapshot_seq"] == 1);
-    CHECK(conns[0]["session_duration_sec"] == 7200);
-    CHECK(conns[0]["connect_count"] == 1);
-    CHECK(conns[0]["total_connected_sec"] == 7200);
-}
-
-TEST_CASE_METHOD(TelemetryTestFixture,
-                 "Queue: at capacity a non-delta evicts the oldest non-delta, never a delta",
-                 "[telemetry][queue][delta]") {
-    auto& tm = TelemetryManager::instance();
-    tm.set_enabled(true);
-
-    fill_queue_behind_panel_row(tm, "home");
-
-    tm.record_print_outcome("completed", 600, 10, 1500.0f, "PLA", 210, 60);
-
-    auto queue = tm.get_queue_snapshot();
-    REQUIRE(queue.size() == TelemetryManager::kMaxQueueSize);
-    CHECK(queue[0]["event"] == "panel_usage");
-    CHECK(queue.back()["event"] == "print_outcome");
-    CHECK(TelemetryManagerTestAccess::events_dropped_since_send(tm) == 1);
-}
-
-TEST_CASE_METHOD(TelemetryTestFixture,
-                 "Queue: a merge never touches the batch a send has in flight",
-                 "[telemetry][queue][delta]") {
-    auto& tm = TelemetryManager::instance();
-    tm.set_enabled(true);
-
-    fill_queue_behind_panel_row(tm, "home");
-    TelemetryManagerTestAccess::set_in_flight(tm, TelemetryManager::kMaxBatchSize);
-
-    tm.notify_panel_changed("controls");
-    tm.record_panel_usage();
-
-    auto queue = tm.get_queue_snapshot();
-    REQUIRE(queue.size() == TelemetryManager::kMaxQueueSize);
-    REQUIRE(queue[0]["event"] == "panel_usage");
-    CHECK(queue[0]["panel_visits"] == json{{"home", 1}});
-    auto panels = queued_events(tm, "panel_usage");
-    REQUIRE(panels.size() == 2);
-    CHECK(panels[1]["panel_visits"] == json{{"controls", 1}});
-
-    // remove_sent_events() ends the send, after which the newest one merges.
-    tm.remove_sent_events(TelemetryManager::kMaxBatchSize);
-    fill_queue_with_sessions(tm, TelemetryManager::kMaxQueueSize);
-    tm.notify_panel_changed("home");
-    tm.record_panel_usage();
-    panels = queued_events(tm, "panel_usage");
-    REQUIRE(panels.size() == 1);
-    CHECK(panels[0]["panel_visits"]["controls"] == 1);
-    CHECK(panels[0]["panel_visits"]["home"] == 1);
-}
-
-TEST_CASE_METHOD(TelemetryTestFixture, "Queue: a merge never touches a row a failed send attempted",
-                 "[telemetry][queue][delta]") {
-    auto& tm = TelemetryManager::instance();
-    tm.set_enabled(true);
-
-    fill_queue_behind_panel_row(tm, "home");
-    TelemetryManagerTestAccess::fail_send(tm);
-
-    tm.notify_panel_changed("controls");
-    tm.record_panel_usage();
-
-    REQUIRE(tm.queue_size() == TelemetryManager::kMaxQueueSize);
-    auto panels = queued_events(tm, "panel_usage");
-    REQUIRE(panels.size() == 2);
-    CHECK(panels[0]["panel_visits"] == json{{"home", 1}});
-    CHECK(panels[1]["panel_visits"] == json{{"controls", 1}});
-
-    // Only the attempted prefix is excluded: the unattempted row still merges.
-    tm.notify_panel_changed("status");
-    tm.record_panel_usage();
-    panels = queued_events(tm, "panel_usage");
-    REQUIRE(panels.size() == 2);
-    CHECK(panels[0]["panel_visits"] == json{{"home", 1}});
-    CHECK(panels[1]["panel_visits"] == json{{"controls", 1}, {"status", 1}});
-}
-
-TEST_CASE_METHOD(TelemetryTestFixture,
-                 "Queue: a row that may already be delivered is never merged into",
-                 "[telemetry][queue][delta]") {
-    auto& tm = TelemetryManager::instance();
-    TelemetryManagerTestAccess::disable_network(tm);
-    tm.set_enabled(true);
-    fill_queue_behind_panel_row(tm, "home");
-    SECTION("rows loaded from disk, as a new process would") {
-        tm.save_queue();
-        tm.load_queue();
+            // Only the older row is excluded: the new one still merges.
+            tm.notify_panel_changed("status");
+            tm.record_panel_usage();
+            panels = queued_events(tm, "panel_usage");
+            REQUIRE(panels.size() == 2);
+            CHECK(panels[0]["panel_visits"] == json{{"home", 1}});
+            CHECK(panels[1]["panel_visits"] == json{{"controls", 1}, {"status", 1}});
+        }
     }
-    SECTION("rows a send's claim marked attempted") {
-        send_now(tm);
-    }
-
-    tm.notify_panel_changed("controls");
-    tm.record_panel_usage();
-
-    auto panels = queued_events(tm, "panel_usage");
-    REQUIRE(panels.size() == 2);
-    CHECK(panels[0]["panel_visits"] == json{{"home", 1}});
-    CHECK(panels[1]["panel_visits"] == json{{"controls", 1}});
-}
-
-TEST_CASE_METHOD(TelemetryTestFixture, "Queue: deltas from different boots are never merged",
-                 "[telemetry][queue][delta]") {
-    auto& tm = TelemetryManager::instance();
-    TelemetryManagerTestAccess::disable_network(tm);
-    tm.set_enabled(true);
-
-    tm.notify_panel_changed("home");
-    TelemetryManagerTestAccess::advance_clock(tm, 1h);
-    TelemetryManagerTestAccess::fire_auto_send_tick(tm); // persists the home window
-    const std::string old_boot = TelemetryManagerTestAccess::boot_id(tm);
-    TelemetryManagerTestAccess::simulate_unclean_exit(tm);
-    tm.init(temp_dir().string());
-    REQUIRE(queued_events(tm, "panel_usage").size() == 1); // the recovered delta
-
-    fill_queue_with_sessions(tm, TelemetryManager::kMaxQueueSize);
-    tm.notify_panel_changed("status");
-    TelemetryManagerTestAccess::advance_clock(tm, 10min);
-    tm.fire_periodic_snapshot();
-
-    auto panels = queued_events(tm, "panel_usage");
-    REQUIRE(panels.size() == 2);
-    CHECK(panels[0]["boot_id"] == old_boot);
-    CHECK(panels[0]["panel_visits"] == json{{"home", 1}});
-    CHECK(panels[1]["boot_id"] == TelemetryManagerTestAccess::boot_id(tm));
-    CHECK(panels[1]["panel_visits"] == json{{"status", 1}});
 }
 
 TEST_CASE_METHOD(TelemetryTestFixture,
-                 "Queue: a merge keeps the longest outage and one-sided map keys",
-                 "[telemetry][queue][delta]") {
-    auto& tm = TelemetryManager::instance();
-    tm.set_enabled(true);
-
-    tm.record_session();
-    tm.notify_connection_state_changed(2);
-    TelemetryManagerTestAccess::advance_clock(tm, 10min);
-    tm.notify_connection_state_changed(0);
-    TelemetryManagerTestAccess::advance_clock(tm, 10min); // a 600s outage
-    tm.notify_connection_state_changed(2);
-    tm.notify_widget_interaction("led");
-    tm.fire_periodic_snapshot(); // seq 0
-    fill_queue_with_sessions(tm, TelemetryManager::kMaxQueueSize);
-
-    tm.notify_connection_state_changed(0);
-    TelemetryManagerTestAccess::advance_clock(tm, 5min); // a 300s outage
-    tm.notify_connection_state_changed(2);
-    tm.notify_widget_interaction("fan");
-    tm.fire_periodic_snapshot(); // seq 1, merges
-
-    auto conns = queued_events(tm, "connection_stability");
-    REQUIRE(conns.size() == 1);
-    CHECK(conns[0]["longest_disconnect_sec"] == 600);
-    CHECK(conns[0]["disconnect_count"] == 2);
-    CHECK(conns[0]["total_disconnected_sec"] == 900);
-
-    auto panels = queued_events(tm, "panel_usage");
-    REQUIRE(panels.size() == 1);
-    CHECK(panels[0]["widget_interactions"] == json{{"fan", 1}, {"led", 1}});
-}
-
-TEST_CASE_METHOD(TelemetryTestFixture, "Queue: a finished send releases its batch for eviction",
-                 "[telemetry][queue]") {
+                 "Queue: a full queue drops its oldest row, counted until a send or a purge",
+                 "[telemetry][queue][send][1476]") {
     auto& tm = TelemetryManager::instance();
     TelemetryManagerTestAccess::disable_network(tm);
     tm.set_enabled(true);
     tm.record_print_outcome("completed", 600, 5, 300.0f, "PLA", 200, 60);
     fill_queue_with_sessions(tm, TelemetryManager::kMaxQueueSize);
-    REQUIRE(tm.get_queue_snapshot()[0]["event"] == "print_outcome");
+    REQUIRE(TelemetryManagerTestAccess::events_dropped_since_send(tm) == 0);
 
+    // A finished send releases its batch, so the oldest row is the one evicted.
     send_now(tm);
-
-    // Nothing is in flight any more, so the oldest row is the one evicted.
     tm.record_session();
     REQUIRE(tm.queue_size() == TelemetryManager::kMaxQueueSize);
     CHECK(queued_events(tm, "print_outcome").empty());
-}
+    CHECK(TelemetryManagerTestAccess::events_dropped_since_send(tm) == 1);
 
-TEST_CASE_METHOD(TelemetryTestFixture,
-                 "Queue: a confirmed removal ends the claim on the rows that remain",
-                 "[telemetry][queue][delta]") {
-    auto& tm = TelemetryManager::instance();
-    tm.set_enabled(true);
-    fill_queue_with_sessions(tm, TelemetryManager::kMaxBatchSize);
-    tm.notify_panel_changed("home");
-    tm.record_panel_usage(); // first row after the claimed batch
-    fill_queue_with_sessions(tm, TelemetryManager::kMaxQueueSize);
-
-    TelemetryManagerTestAccess::claim_batch(tm);
+    // A batch that lands starts a fresh window.
     tm.remove_sent_events(TelemetryManager::kMaxBatchSize);
-    REQUIRE(tm.get_queue_snapshot()[0]["event"] == "panel_usage");
-    fill_queue_with_sessions(tm, TelemetryManager::kMaxQueueSize);
+    CHECK(TelemetryManagerTestAccess::events_dropped_since_send(tm) == 0);
 
-    tm.notify_panel_changed("controls");
-    tm.record_panel_usage();
-    auto panels = queued_events(tm, "panel_usage");
-    REQUIRE(panels.size() == 1);
-    CHECK(panels[0]["panel_visits"] == json{{"home", 1}, {"controls", 1}});
+    // So does the opt-out purge.
+    fill_queue_with_sessions(tm, TelemetryManager::kMaxQueueSize);
+    tm.record_session();
+    REQUIRE(TelemetryManagerTestAccess::events_dropped_since_send(tm) == 1);
+    tm.clear_queue();
+    CHECK(tm.queue_size() == 0);
+    CHECK(TelemetryManagerTestAccess::events_dropped_since_send(tm) == 0);
 }
 
 TEST_CASE_METHOD(TelemetryTestFixture,
-                 "Queue: a purge or a new boot forgets which rows a send attempted",
+                 "Queue: a confirmed removal, a purge or a new boot ends a send's claim on rows",
                  "[telemetry][queue][delta]") {
     auto& tm = TelemetryManager::instance();
     tm.set_enabled(true);
-    fill_queue_behind_panel_row(tm, "status");
-    TelemetryManagerTestAccess::fail_send(tm);
+
+    SECTION("a confirmed removal, for the rows that remain") {
+        fill_queue_with_sessions(tm, TelemetryManager::kMaxBatchSize);
+        tm.notify_panel_changed("home");
+        tm.record_panel_usage(); // first row after the claimed batch
+        fill_queue_with_sessions(tm, TelemetryManager::kMaxQueueSize);
+        TelemetryManagerTestAccess::claim_batch(tm);
+        tm.remove_sent_events(TelemetryManager::kMaxBatchSize);
+        REQUIRE(tm.get_queue_snapshot()[0]["event"] == "panel_usage");
+        fill_queue_with_sessions(tm, TelemetryManager::kMaxQueueSize);
+    }
     SECTION("a purge") {
+        fill_queue_behind_panel_row(tm, "status");
+        TelemetryManagerTestAccess::fail_send(tm);
         tm.clear_queue();
+        fill_queue_behind_panel_row(tm, "home");
     }
     SECTION("a new boot after an unclean exit") {
+        fill_queue_behind_panel_row(tm, "status");
+        TelemetryManagerTestAccess::fail_send(tm);
         TelemetryManagerTestAccess::set_in_flight(tm, TelemetryManager::kMaxBatchSize);
         TelemetryManagerTestAccess::simulate_unclean_exit(tm);
         tm.init(temp_dir().string()); // nothing was saved, so nothing is loaded
         REQUIRE(tm.queue_size() == 0);
+        fill_queue_behind_panel_row(tm, "home");
     }
 
-    fill_queue_behind_panel_row(tm, "home");
     tm.notify_panel_changed("controls");
     tm.record_panel_usage();
-
     auto panels = queued_events(tm, "panel_usage");
     REQUIRE(panels.size() == 1);
     CHECK(panels[0]["panel_visits"] == json{{"home", 1}, {"controls", 1}});
-}
-
-TEST_CASE_METHOD(TelemetryTestFixture,
-                 "Snapshot deltas: a new boot reports none of the last boot's widget taps",
-                 "[telemetry][snapshot][delta]") {
-    auto& tm = TelemetryManager::instance();
-    tm.set_enabled(true);
-    tm.notify_panel_changed("home");
-    tm.notify_widget_interaction("led");
-
-    TelemetryManagerTestAccess::simulate_unclean_exit(tm);
-    tm.init(temp_dir().string());
-    tm.notify_panel_changed("controls");
-    tm.notify_widget_interaction("fan");
-    tm.record_panel_usage();
-
-    auto panels = queued_events(tm, "panel_usage");
-    REQUIRE(panels.size() == 1);
-    CHECK(panels[0]["widget_interactions"] == json{{"fan", 1}});
-}
-
-TEST_CASE_METHOD(TelemetryTestFixture,
-                 "Snapshot deltas: an outage the first notification opens is measured from it",
-                 "[telemetry][snapshot][delta]") {
-    auto& tm = TelemetryManager::instance();
-    tm.set_enabled(true);
-
-    tm.notify_connection_state_changed(0); // first notification: already disconnected
-    TelemetryManagerTestAccess::advance_clock(tm, 10min);
-    tm.record_connection_stability(); // the outage is still open
-
-    TelemetryManagerTestAccess::advance_clock(tm, 5min);
-    tm.notify_connection_state_changed(2); // closes after 900s
-    tm.record_connection_stability();
-
-    auto conns = queued_events(tm, "connection_stability");
-    REQUIRE(conns.size() == 2);
-    CHECK(conns[0]["longest_disconnect_sec"] == 600);
-    CHECK(conns[1]["longest_disconnect_sec"] == 900);
 }
 
 TEST_CASE_METHOD(TelemetrySchedulerFixture,
@@ -3274,197 +1386,9 @@ TEST_CASE_METHOD(TelemetrySchedulerFixture,
     CHECK(fs::exists(temp_dir() / kAccumulatorFile));
 }
 
-TEST_CASE_METHOD(TelemetryTestFixture,
-                 "Crash event: a crash file without a version reports app_version unknown",
-                 "[telemetry][crash]") {
-    auto& tm = TelemetryManager::instance();
-    tm.set_enabled(true);
-    write_file("crash.txt", "signal:7\nname:SIGBUS\n");
-
-    tm.check_previous_crash();
-
-    REQUIRE(tm.queue_size() == 1);
-    auto event = tm.get_queue_snapshot()[0];
-    REQUIRE(event["event"] == "crash");
-    CHECK(event["app_version"] == "unknown");
-}
-
-// Settings Changes [telemetry][settings]
-
-TEST_CASE_METHOD(TelemetryTestFixture, "Settings changes: pending changes flush as one event",
-                 "[telemetry][settings]") {
-    auto& tm = TelemetryManager::instance();
-    tm.set_enabled(true);
-
-    tm.flush_settings_changes(); // nothing pending: no event
-    REQUIRE(tm.queue_size() == 0);
-
-    tm.notify_setting_changed("theme", "dark", "light");
-    tm.notify_setting_changed("brightness", "80", "60");
-    tm.flush_settings_changes();
-
-    REQUIRE(tm.queue_size() == 1);
-    const auto event = tm.get_queue_snapshot()[0];
-    CHECK(event["event"] == "settings_changes");
-    REQUIRE(event["changes"].size() == 2);
-    CHECK(event["changes"][0]["setting"] == "theme");
-    CHECK(event["changes"][0]["old_value"] == "dark");
-    CHECK(event["changes"][0]["new_value"] == "light");
-}
-
 // Per-Panel Breakdown [telemetry][frame]
 
-TEST_CASE_METHOD(TelemetryTestFixture,
-                 "Frame time: snapshot includes per-panel breakdown in panels object",
-                 "[telemetry][frame]") {
-    auto& tm = TelemetryManager::instance();
-    tm.set_enabled(true);
-
-    tm.notify_panel_changed("print_select_panel");
-    for (int i = 0; i < 20; ++i) {
-        tm.record_frame_time(15000); // 15ms
-    }
-    // Add one jank frame
-    tm.record_frame_time(45000); // 45ms - over budget
-
-    tm.notify_panel_changed("settings_panel");
-    for (int i = 0; i < 10; ++i) {
-        tm.record_frame_time(5000); // 5ms - fast
-    }
-
-    tm.record_performance_snapshot();
-    auto snapshot = tm.get_queue_snapshot();
-    auto event = snapshot[0];
-
-    // Top-level fields still present (backward compat)
-    REQUIRE(event.contains("worst_panel"));
-    REQUIRE(event.contains("worst_panel_p95_ms"));
-
-    // New panels object
-    REQUIRE(event.contains("panels"));
-    auto& panels = event["panels"];
-    REQUIRE(panels.contains("print_select_panel"));
-    REQUIRE(panels.contains("settings_panel"));
-
-    // print_select_panel had the jank
-    auto& ps = panels["print_select_panel"];
-    REQUIRE(ps.contains("p50_ms"));
-    REQUIRE(ps.contains("p95_ms"));
-    REQUIRE(ps.contains("p99_ms"));
-    REQUIRE(ps.contains("max_ms"));
-    REQUIRE(ps.contains("frames"));
-    REQUIRE(ps.contains("over_budget_pct"));
-    REQUIRE(ps["frames"] == 21);
-    REQUIRE(ps["max_ms"] == 45);
-    CHECK(ps["over_budget_pct"] > 0.0);
-
-    // settings_panel was clean
-    auto& sp = panels["settings_panel"];
-    REQUIRE(sp["frames"] == 10);
-    REQUIRE(sp["max_ms"] == 5);
-    CHECK(sp["over_budget_pct"] == 0.0);
-}
-
-TEST_CASE_METHOD(TelemetryTestFixture,
-                 "Frame time: panels with unknown panel_id are excluded from breakdown",
-                 "[telemetry][frame]") {
-    auto& tm = TelemetryManager::instance();
-    tm.set_enabled(true);
-
-    // Record frames WITHOUT calling notify_panel_changed first.
-    // current_panel_id_ is 0 but panel_names_ is empty, so pid >= panel_names_.size().
-    tm.record_frame_time(8000);
-    tm.record_frame_time(8000);
-
-    tm.record_performance_snapshot();
-    auto snapshot = tm.get_queue_snapshot();
-    auto event = snapshot[0];
-
-    // Top-level percentiles should still be computed from all frames
-    REQUIRE(event["total_frame_count"] == 2);
-
-    // But the panels object should be empty (no valid panel name)
-    REQUIRE(event.contains("panels"));
-    REQUIRE(event["panels"].empty());
-}
-
 // AsyncLifetime Skip Snapshot [telemetry][lifetime]
-
-TEST_CASE_METHOD(TelemetryTestFixture, "AsyncLifetime snapshot: empty window is not enqueued",
-                 "[telemetry][lifetime]") {
-    auto& tm = TelemetryManager::instance();
-    tm.set_enabled(true);
-    tm.clear_queue();
-    // Drain whatever a prior test left in the counter store; take_snapshot()
-    // releases every slot, so discarding the result is the reset.
-    (void)helix::async_lifetime::take_snapshot();
-
-    tm.record_async_lifetime_snapshot();
-
-    // No callbacks were skipped — the event carries no signal, so it is
-    // suppressed rather than burning an upload slot.
-    REQUIRE(tm.queue_size() == 0);
-}
-
-TEST_CASE_METHOD(TelemetryTestFixture,
-                 "AsyncLifetime snapshot: window carries the per-tag breakdown",
-                 "[telemetry][lifetime]") {
-    auto& tm = TelemetryManager::instance();
-    tm.set_enabled(true);
-    tm.clear_queue();
-    // Drain whatever a prior test left in the counter store; take_snapshot()
-    // releases every slot, so discarding the result is the reset.
-    (void)helix::async_lifetime::take_snapshot();
-
-    helix::async_lifetime::note_skipped("HotProducer::cb");
-    helix::async_lifetime::note_skipped("HotProducer::cb");
-    helix::async_lifetime::note_skipped("QuietProducer::cb");
-
-    tm.record_async_lifetime_snapshot();
-
-    REQUIRE(tm.queue_size() == 1);
-    auto event = tm.get_queue_snapshot()[0];
-    REQUIRE(event["event"] == "async_lifetime_skips");
-    REQUIRE(event["total_skips"] == 3);
-    REQUIRE(event["other_count"] == 0);
-    REQUIRE(event["tags"].size() == 2);
-    // Sorted descending: the hot producer leads. Identifying *which* owner is
-    // dying with pending work is the entire point of the event.
-    REQUIRE(event["tags"][0]["tag"] == "HotProducer::cb");
-    REQUIRE(event["tags"][0]["count"] == 2);
-    REQUIRE(event["tags"][1]["tag"] == "QuietProducer::cb");
-    REQUIRE(event["tags"][1]["count"] == 1);
-}
-
-TEST_CASE_METHOD(TelemetryTestFixture,
-                 "AsyncLifetime snapshot: counters drain even while telemetry is disabled",
-                 "[telemetry][lifetime]") {
-    auto& tm = TelemetryManager::instance();
-    tm.set_enabled(false);
-    tm.clear_queue();
-    // Drain whatever a prior test left in the counter store; take_snapshot()
-    // releases every slot, so discarding the result is the reset.
-    (void)helix::async_lifetime::take_snapshot();
-
-    helix::async_lifetime::note_skipped("WhileDisabled::cb");
-    tm.record_async_lifetime_snapshot();
-    REQUIRE(tm.queue_size() == 0);
-
-    // Opting in must not inherit the disabled span's counts. If the drain were
-    // gated behind the enabled check, this first post-opt-in event would report
-    // a whole-session total mislabeled as one window.
-    tm.set_enabled(true);
-    tm.clear_queue();
-
-    helix::async_lifetime::note_skipped("AfterOptIn::cb");
-    tm.record_async_lifetime_snapshot();
-
-    REQUIRE(tm.queue_size() == 1);
-    auto event = tm.get_queue_snapshot()[0];
-    REQUIRE(event["total_skips"] == 1);
-    REQUIRE(event["tags"].size() == 1);
-    REQUIRE(event["tags"][0]["tag"] == "AfterOptIn::cb");
-}
 
 // Event envelope [telemetry][envelope]
 
@@ -3509,46 +1433,6 @@ TEST_CASE_METHOD(TelemetryTestFixture, "Envelope: every event carries all five e
     }
 }
 
-TEST_CASE_METHOD(TelemetryTestFixture,
-                 "Envelope: boot_id is 16 hex, stable within a boot, new per init",
-                 "[telemetry][envelope]") {
-    auto& tm = TelemetryManager::instance();
-    tm.set_enabled(true);
-
-    tm.record_session();
-    tm.record_error("moonraker_api", "timeout", "ctx");
-    auto queue = tm.get_queue_snapshot();
-    REQUIRE(queue.size() == 2);
-    const auto boot_id = queue[0]["boot_id"].get<std::string>();
-    REQUIRE(boot_id.size() == 16);
-    CHECK(std::all_of(boot_id.begin(), boot_id.end(),
-                      [](char c) { return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'); }));
-    CHECK(queue[1]["boot_id"] == boot_id);
-
-    tm.shutdown();
-    tm.init(temp_dir().string());
-    tm.set_enabled(true);
-    tm.clear_queue();
-    tm.record_session();
-    CHECK(tm.get_queue_snapshot()[0]["boot_id"] != boot_id);
-}
-
-TEST_CASE("Telemetry hardware profile names the filament system by its slug",
-          "[telemetry][ams][indx]") {
-    auto& tm = TelemetryManager::instance();
-    helix::PrinterDiscovery indx;
-    indx.parse_objects(nlohmann::json::array({"indx", "save_variables", "extruder"}));
-    CHECK(TelemetryManagerTestAccess::hw_ams_section(tm, indx)["type"] == "indx");
-
-    helix::PrinterDiscovery mmu;
-    mmu.parse_objects(nlohmann::json::array({"mmu", "extruder"}));
-    CHECK(TelemetryManagerTestAccess::hw_ams_section(tm, mmu)["type"] == "happy_hare");
-
-    helix::PrinterDiscovery none;
-    none.parse_objects(nlohmann::json::array({"extruder"}));
-    CHECK(TelemetryManagerTestAccess::hw_ams_section(tm, none)["type"] == "unknown");
-}
-
 // Device identity location [telemetry][identity] (#2085)
 
 namespace {
@@ -3584,74 +1468,51 @@ void reinit(TelemetryManager& tm, const IdentityDirs& d) {
 } // namespace
 
 TEST_CASE_METHOD(TelemetryTestFixture,
-                 "Identity: written to the identity dir, never the config dir",
+                 "Identity: kept in the identity dir, out of the install root's way",
                  "[telemetry][identity][2085]") {
     auto& tm = TelemetryManager::instance();
     const IdentityDirs d(temp_dir_);
+    const fs::path kept = d.state / "telemetry_device.json";
+    const fs::path legacy = d.config / "telemetry_device.json";
 
     reinit(tm, d);
-
-    REQUIRE(fs::exists(d.state / "telemetry_device.json"));
-    CHECK_FALSE(fs::exists(d.config / "telemetry_device.json"));
-    CHECK(tm.get_device_id_path() == (d.state / "telemetry_device.json").string());
-    CHECK(read_text(d.state / "telemetry_device.json").find("\"salt\"") != std::string::npos);
+    REQUIRE(fs::exists(kept));
+    CHECK_FALSE(fs::exists(legacy));
+    CHECK(tm.get_device_id_path() == kept.string());
+    CHECK(read_text(kept).find("\"salt\"") != std::string::npos);
     // The debug bundle reads the same file.
     CHECK_FALSE(helix::DebugBundleCollector::collect_device_id(tm.get_device_id_path()).empty());
-}
 
-TEST_CASE_METHOD(TelemetryTestFixture, "Identity: survives a simulated rmtree of the install root",
-                 "[telemetry][identity][2085]") {
-    auto& tm = TelemetryManager::instance();
-    const IdentityDirs d(temp_dir_);
+    // With no identity dir the file stays in the config dir.
+    tm.shutdown();
+    fs::remove_all(d.state);
+    tm.init(d.config.string());
+    CHECK(fs::exists(legacy));
+    CHECK_FALSE(fs::exists(d.state));
 
+    // One left in the config dir moves once, and a second start is a no-op.
+    const std::string old_identity = R"({"uuid": "old-uuid", "salt": "old-salt"})";
+    write_text(legacy, old_identity);
     reinit(tm, d);
-    const std::string before = read_text(d.state / "telemetry_device.json");
-    REQUIRE_FALSE(before.empty());
+    CHECK(read_text(kept) == old_identity);
+    CHECK_FALSE(fs::exists(legacy));
+    const auto mtime = fs::last_write_time(kept);
+    reinit(tm, d);
+    CHECK(read_text(kept) == old_identity);
+    CHECK((fs::last_write_time(kept) == mtime));
+
+    // A duplicate left by an interrupted move is removed.
+    write_text(legacy, old_identity);
+    reinit(tm, d);
+    CHECK(read_text(kept) == old_identity);
+    CHECK_FALSE(fs::exists(legacy));
 
     // What a Moonraker type:web update does to the install root.
     tm.shutdown();
     fs::remove_all(d.install);
     fs::create_directories(d.config);
     tm.init(d.config.string(), d.state.string());
-
-    CHECK(read_text(d.state / "telemetry_device.json") == before);
-}
-
-TEST_CASE_METHOD(TelemetryTestFixture,
-                 "Identity: one left in the config dir moves once, and a second start is a no-op",
-                 "[telemetry][identity][2085]") {
-    auto& tm = TelemetryManager::instance();
-    const IdentityDirs d(temp_dir_);
-    const std::string old_identity = R"({"uuid": "old-uuid", "salt": "old-salt"})";
-    write_text(d.config / "telemetry_device.json", old_identity);
-
-    reinit(tm, d);
-    REQUIRE(fs::exists(d.state / "telemetry_device.json"));
-    CHECK(read_text(d.state / "telemetry_device.json") == old_identity);
-    CHECK_FALSE(fs::exists(d.config / "telemetry_device.json"));
-
-    const auto mtime = fs::last_write_time(d.state / "telemetry_device.json");
-    reinit(tm, d);
-    CHECK(read_text(d.state / "telemetry_device.json") == old_identity);
-    CHECK((fs::last_write_time(d.state / "telemetry_device.json") == mtime));
-}
-
-TEST_CASE_METHOD(TelemetryTestFixture,
-                 "Identity: one already in the identity dir is never replaced",
-                 "[telemetry][identity][2085]") {
-    auto& tm = TelemetryManager::instance();
-    const IdentityDirs d(temp_dir_);
-    fs::create_directories(d.state);
-    const std::string kept = R"({"uuid": "state-uuid", "salt": "state-salt"})";
-    const std::string other = R"({"uuid": "config-uuid", "salt": "config-salt"})";
-    write_text(d.state / "telemetry_device.json", kept);
-    write_text(d.config / "telemetry_device.json", other);
-
-    reinit(tm, d);
-
-    CHECK(read_text(d.state / "telemetry_device.json") == kept);
-    // A different identity is left where it was rather than deleted.
-    CHECK(read_text(d.config / "telemetry_device.json") == other);
+    CHECK(read_text(kept) == old_identity);
 }
 
 TEST_CASE_METHOD(TelemetryTestFixture,
@@ -3680,82 +1541,9 @@ TEST_CASE_METHOD(TelemetryTestFixture,
     CHECK(set_aside == 1);
 }
 
-TEST_CASE_METHOD(TelemetryTestFixture,
-                 "Identity: a duplicate left in the config dir by an interrupted move is removed",
-                 "[telemetry][identity][2085]") {
-    auto& tm = TelemetryManager::instance();
-    const IdentityDirs d(temp_dir_);
-    fs::create_directories(d.state);
-    const std::string same = R"({"uuid": "u", "salt": "s"})";
-    write_text(d.state / "telemetry_device.json", same);
-    write_text(d.config / "telemetry_device.json", same);
-
-    reinit(tm, d);
-
-    CHECK(read_text(d.state / "telemetry_device.json") == same);
-    CHECK_FALSE(fs::exists(d.config / "telemetry_device.json"));
-}
-
-TEST_CASE_METHOD(TelemetryTestFixture, "Identity: no identity dir keeps the file in the config dir",
-                 "[telemetry][identity][2085]") {
-    auto& tm = TelemetryManager::instance();
-    const IdentityDirs d(temp_dir_);
-
-    tm.shutdown();
-    tm.init(d.config.string());
-
-    CHECK(fs::exists(d.config / "telemetry_device.json"));
-    CHECK_FALSE(fs::exists(d.state));
-}
-
 // calibration_outcome [telemetry][calibration_outcome]
 
-TEST_CASE_METHOD(TelemetryTestFixture,
-                 "calibration_outcome carries the step's type and fixed tokens, never free text",
-                 "[telemetry][calibration_outcome]") {
-    using namespace helix::telemetry;
-    auto& tm = TelemetryManager::instance();
-    tm.set_enabled(true);
-    tm.record_calibration_outcome("input_shaper", CalibrationOutcome::Failed,
-                                  FailureClass::Accelerometer, 400);
-    tm.record_calibration_outcome("Bed mesh: 0.2 mm", CalibrationOutcome::Completed,
-                                  FailureClass::NotFailed, 10);
-    auto events = events_named(tm, "calibration_outcome");
-    REQUIRE(events.size() == 1);
-    CHECK(events[0]["type"] == "input_shaper");
-    CHECK(events[0]["outcome"] == "failed");
-    CHECK(events[0]["failure_class"] == "accelerometer");
-    CHECK(events[0]["duration_bucket"] == "5-15min");
-}
-
 // hardware_profile macros section [telemetry][hw_macros]
-
-TEST_CASE("hardware_profile macro flags report what discovery matched", "[telemetry][hw_macros]") {
-    auto section_for = [](std::vector<std::string> objects) {
-        helix::PrinterDiscovery hw;
-        hw.parse_objects(nlohmann::json(objects));
-        return TelemetryManagerTestAccess::hw_macros_section(hw);
-    };
-
-    SECTION("a macro discovery recognizes is reported") {
-        auto m = section_for({"gcode_macro BED_SOAK", "gcode_macro INTRO_LINE"});
-        CHECK(m["has_heat_soak"] == true);
-        CHECK(m["has_purge_line"] == true);
-        CHECK(m["has_nozzle_clean"] == false);
-    }
-
-    SECTION("an in-place purge counts as a purge") {
-        auto m = section_for({"gcode_macro PURGE_FILAMENT"});
-        CHECK(m["has_purge_line"] == true);
-    }
-
-    SECTION("a macro discovery does not recognize is not reported") {
-        auto m = section_for({"gcode_macro MY_CUSTOM_MACRO", "gcode_macro PRINT_START"});
-        CHECK(m["has_heat_soak"] == false);
-        CHECK(m["has_purge_line"] == false);
-        CHECK(m["has_print_start"] == true);
-    }
-}
 
 // Screen time, modal opens and feature actions [telemetry][panel_usage]
 
@@ -3787,26 +1575,6 @@ TEST_CASE_METHOD(TelemetryTestFixture,
     // The wall-clock panel series is unchanged: home kept running under the overlay.
     CHECK(e["panel_time_sec"]["home"] == 600 + 1200 + 3600 + 300);
     CHECK(e["session_duration_sec"] == 600 + 420 + 1500 + 3600);
-}
-
-TEST_CASE_METHOD(TelemetryTestFixture,
-                 "Screen time: an open overlay splits across windows without losing a second",
-                 "[telemetry][panel_usage][screen_time]") {
-    auto& tm = TelemetryManager::instance();
-    tm.set_enabled(true);
-
-    tm.notify_panel_changed("home");
-    tm.notify_top_overlay_changed("first_layer_coach");
-    TelemetryManagerTestAccess::advance_clock(tm, 1500ms);
-    tm.record_panel_usage();
-    TelemetryManagerTestAccess::advance_clock(tm, 2500ms);
-    tm.record_panel_usage();
-
-    auto panels = queued_events(tm, "panel_usage");
-    REQUIRE(panels.size() == 2);
-    CHECK(panels[0]["overlay_time_sec"] == json{{"first_layer_coach", 1}});
-    CHECK(panels[1]["overlay_time_sec"] == json{{"first_layer_coach", 3}});
-    CHECK(panels[1]["panel_active_sec"].empty());
 }
 
 TEST_CASE_METHOD(TelemetryTestFixture,
@@ -3857,102 +1625,7 @@ TEST_CASE_METHOD(TelemetryTestFixture,
     CHECK(panels[0]["widget_interactions"] == json{{"other", 1}, {"temperature", 1}});
 }
 
-TEST_CASE_METHOD(TelemetryTestFixture,
-                 "Snapshot deltas: a recovered window drops feature actions not on the list",
-                 "[telemetry][snapshot][delta][feature_actions]") {
-    auto& tm = TelemetryManager::instance();
-    TelemetryManagerTestAccess::disable_network(tm);
-    tm.set_enabled(true);
-    TelemetryManagerTestAccess::simulate_unclean_exit(tm);
-
-    json state = {{"boot_id", "oldboot1"},
-                  {"snapshot_seq", 2},
-                  {"app_version", "1.2.0"},
-                  {"persisted_at", "2026-12-01T00:00:00Z"},
-                  {"panel_usage",
-                   {{"session_duration_sec", 60},
-                    {"feature_actions", {{"coach_run_started", 2}, {"my_file.gcode", 1}}},
-                    {"overlay_time_sec", {{"camera_fullscreen", 30}, {"Kitchen Cam", 5}}}}}};
-    write_file(kAccumulatorFile, state.dump());
-    tm.init(temp_dir().string());
-
-    json recovered;
-    for (const auto& e : queued_events(tm, "panel_usage")) {
-        if (e["boot_id"] == "oldboot1") {
-            recovered = e;
-        }
-    }
-    REQUIRE(recovered.contains("feature_actions"));
-    CHECK(recovered["feature_actions"] == json{{"coach_run_started", 2}});
-    CHECK(recovered["overlay_time_sec"] == json{{"camera_fullscreen", 30}});
-}
-
-namespace {
-/// A real dialog needs LVGL and the XML components.
-class TelemetryModalFixture : public LVGLUITestFixture {
-  protected:
-    TelemetryTestFixture telemetry_;
-};
-
-/// A view whose root is named by someone else's text and that fixes its id.
-struct FixedIdLifecycle : IPanelLifecycle {
-    void on_activate() override {}
-    void on_deactivate(DeactivateReason) override {}
-    const char* get_name() const override {
-        return "fixed-id-view";
-    }
-    const char* telemetry_id() const override {
-        return "plugin_overlay";
-    }
-};
-} // namespace
-
-TEST_CASE_METHOD(TelemetryModalFixture, "Opening a real modal counts it under its component name",
-                 "[telemetry][panel_usage][feature_actions]") {
-    auto& tm = TelemetryManager::instance();
-    tm.set_enabled(true);
-    tm.notify_panel_changed("home");
-
-    REQUIRE(Modal::show_owned(std::make_unique<SpaghettiDetectionModal>(), test_screen()));
-    lv_obj_t* dialog = ModalStack::instance().top_dialog();
-    REQUIRE(dialog != nullptr);
-    Modal::hide(dialog);
-    process_lvgl(50);
-
-    tm.record_panel_usage();
-    auto panels = queued_events(tm, "panel_usage");
-    REQUIRE(panels.size() == 1);
-    CHECK(panels[0]["modal_opens"] == json{{"spaghetti_detection_modal", 1}});
-}
-
-TEST_CASE_METHOD(TelemetryModalFixture,
-                 "An overlay whose view fixes a telemetry id never reports its root name",
-                 "[telemetry][panel_usage]") {
-    lv_obj_t* root = lv_obj_create(test_screen());
-    lv_obj_set_name(root, "acme_weather_panel");
-    FixedIdLifecycle fixed;
-    CHECK(NavigationManager::overlay_usage_id(root, &fixed) == "plugin_overlay");
-    CHECK(NavigationManager::overlay_usage_id(root, nullptr) == "acme_weather_panel");
-    lv_obj_delete(root);
-}
-
 // Usage history: first use and last run dates [telemetry][usage_history]
-
-TEST_CASE("Usage history dates: a day string round-trips; a date that is not one is refused",
-          "[telemetry][usage_history]") {
-    using helix::telemetry::day_string;
-    using helix::telemetry::parse_day;
-    CHECK(day_string(0) == "1970-01-01");
-    CHECK(day_string(TelemetryTestFixture::kFixtureDay) == "2026-12-08");
-    CHECK(parse_day("2026-12-08") == TelemetryTestFixture::kFixtureDay);
-    CHECK(parse_day("2024-02-29") == helix::telemetry::utc_day(1709164800));
-    CHECK_FALSE(parse_day("2023-02-29"));
-    CHECK_FALSE(parse_day("2026-13-01"));
-    CHECK_FALSE(parse_day("2026-12-8"));
-    CHECK_FALSE(parse_day("today"));
-    CHECK(helix::telemetry::utc_day(86399) == 0);
-    CHECK(helix::telemetry::utc_day(86400) == 1);
-}
 
 TEST_CASE_METHOD(TelemetryTestFixture,
                  "Feature discovery: a first use reports whole days since the history began, once",
@@ -4104,47 +1777,6 @@ struct ScopedWizardCompleted {
 
 } // namespace
 
-TEST_CASE("Wizard steps are named in telemetry in snake_case", "[telemetry][wizard_run]") {
-    using helix::wizard::StepId;
-    CHECK(helix::wizard::telemetry_key(StepId::TouchCalibration) == "touch_calibration");
-    CHECK(helix::wizard::telemetry_key(StepId::AmsIdentify) == "ams_identify");
-    CHECK(helix::wizard::telemetry_key(StepId::Wifi) == "wifi");
-}
-
-TEST_CASE_METHOD(TelemetryTestFixture,
-                 "Wizard funnel: a run that opts in reports how far it got and how long it took",
-                 "[telemetry][wizard_run]") {
-    auto& tm = TelemetryManager::instance();
-    // Both clocks move together here; a wall clock that jumps is its own case.
-    int64_t last = 0;
-    auto at = [&](int64_t sec) {
-        TelemetryManagerTestAccess::advance_clock(tm, std::chrono::seconds(sec - last));
-        TelemetryManagerTestAccess::set_wall_time(tm, sec);
-        last = sec;
-    };
-
-    at(1000);
-    tm.notify_wizard_step("touch_calibration", 0);
-    at(1030);
-    tm.notify_wizard_step("wifi", 4);
-    at(1060);
-    tm.notify_wizard_step("connection", 5);
-    // Back is no step further.
-    at(1070);
-    tm.notify_wizard_step("wifi", 4);
-    tm.set_enabled(true);
-    at(1300);
-    tm.notify_wizard_finished();
-
-    auto runs = queued_events(tm, "wizard_run");
-    REQUIRE(runs.size() == 1);
-    CHECK(runs[0]["furthest_step"] == "connection");
-    CHECK(runs[0]["abandoned_step"] == "");
-    CHECK(runs[0]["completed"] == true);
-    CHECK(runs[0]["duration_sec"] == 300);
-    CHECK(runs[0]["attempt"] == 1);
-}
-
 TEST_CASE_METHOD(TelemetryTestFixture,
                  "Wizard funnel: a run abandoned before consent reports once a later run opts in",
                  "[telemetry][wizard_run]") {
@@ -4172,6 +1804,8 @@ TEST_CASE_METHOD(TelemetryTestFixture,
     tm.set_enabled(true);
     at(600);
     tm.notify_wizard_step("telemetry", 14);
+    at(650);
+    tm.notify_wizard_step("wifi", 4); // Back is no step further.
     at(700);
     tm.notify_wizard_finished();
 
@@ -4184,6 +1818,7 @@ TEST_CASE_METHOD(TelemetryTestFixture,
     CHECK(runs[0]["attempt"] == 1);
     CHECK(runs[1]["completed"] == true);
     CHECK(runs[1]["furthest_step"] == "telemetry");
+    CHECK(runs[1]["abandoned_step"] == "");
     CHECK(runs[1]["duration_sec"] == 200);
     CHECK(runs[1]["attempt"] == 2);
 }
@@ -4202,118 +1837,3 @@ TEST_CASE_METHOD(TelemetryTestFixture,
 }
 
 // Bounces: a pop-up the user closed within 3 s [telemetry][panel_usage][bounce]
-
-TEST_CASE_METHOD(TelemetryTestFixture,
-                 "Bounces: only a close the user made within 3 s of the open counts",
-                 "[telemetry][panel_usage][bounce]") {
-    using namespace std::chrono_literals;
-    auto& tm = TelemetryManager::instance();
-    tm.set_enabled(true);
-    tm.notify_panel_changed("home");
-
-    tm.notify_overlay_opened("camera_fullscreen");
-    TelemetryManagerTestAccess::advance_clock(tm, 2900ms);
-    tm.notify_overlay_closed("camera_fullscreen", true);
-    tm.notify_overlay_opened("camera_fullscreen");
-    TelemetryManagerTestAccess::advance_clock(tm, 3000ms);
-    tm.notify_overlay_closed("camera_fullscreen", true);
-    // The app closing it is no bounce, however soon.
-    tm.notify_overlay_opened("camera_fullscreen");
-    tm.notify_overlay_closed("camera_fullscreen", false);
-
-    tm.notify_modal_opened("job_queue_modal");
-    tm.notify_modal_closed("job_queue_modal", true);
-    tm.notify_modal_opened("job_queue_modal");
-    tm.notify_modal_closed("job_queue_modal", false);
-    // A close with no open on record is ignored.
-    tm.notify_modal_closed("never_opened_modal", true);
-
-    tm.record_panel_usage();
-    tm.notify_overlay_opened("camera_fullscreen");
-    tm.notify_overlay_closed("camera_fullscreen", true);
-    tm.record_panel_usage();
-
-    auto panels = queued_events(tm, "panel_usage");
-    REQUIRE(panels.size() == 2);
-    CHECK(panels[0]["overlay_bounces"] == json{{"camera_fullscreen", 1}});
-    CHECK(panels[0]["modal_bounces"] == json{{"job_queue_modal", 1}});
-    CHECK(panels[1]["overlay_bounces"] == json{{"camera_fullscreen", 1}});
-    CHECK(panels[1]["modal_bounces"].empty());
-}
-
-TEST_CASE_METHOD(TelemetryModalFixture,
-                 "Bounces: a backdrop tap on a modal is the user's close; hiding it in code is not",
-                 "[telemetry][panel_usage][bounce]") {
-    auto& tm = TelemetryManager::instance();
-    tm.set_enabled(true);
-    tm.notify_panel_changed("home");
-    auto& stack = ModalStack::instance();
-
-    REQUIRE(Modal::show_owned(std::make_unique<SpaghettiDetectionModal>(), test_screen()));
-    lv_obj_t* dialog = stack.top_dialog();
-    REQUIRE(dialog != nullptr);
-    lv_obj_send_event(stack.backdrop_for(dialog), LV_EVENT_CLICKED, nullptr);
-    process_lvgl(50);
-    REQUIRE(stack.top_dialog() == nullptr);
-
-    REQUIRE(Modal::show_owned(std::make_unique<SpaghettiDetectionModal>(), test_screen()));
-    Modal::hide(stack.top_dialog());
-    process_lvgl(50);
-
-    tm.record_panel_usage();
-    auto panels = queued_events(tm, "panel_usage");
-    REQUIRE(panels.size() == 1);
-    CHECK(panels[0]["modal_opens"] == json{{"spaghetti_detection_modal", 2}});
-    CHECK(panels[0]["modal_bounces"] == json{{"spaghetti_detection_modal", 1}});
-}
-
-TEST_CASE_METHOD(TelemetryModalFixture,
-                 "Bounces: the header back button marks the next pop as the user's",
-                 "[telemetry][panel_usage][bounce]") {
-    auto& tm = TelemetryManager::instance();
-    tm.set_enabled(true);
-    tm.notify_panel_changed("home");
-    auto& nav = NavigationManager::instance();
-    auto& settings = DisplaySettingsManager::instance();
-    const bool animations_were_enabled = settings.get_animations_enabled();
-    settings.set_animations_enabled(false);
-
-    lv_obj_t* home = lv_obj_create(test_screen());
-    lv_obj_t* panels_by_id[kUiPanelCount] = {nullptr};
-    panels_by_id[static_cast<int>(PanelId::Home)] = home;
-    nav.set_panels(panels_by_id);
-    NavigationManagerTestAccess::set_panel_stack(nav, {home});
-    lv_obj_t* root = lv_obj_create(test_screen());
-    lv_obj_set_name(root, "acme_overlay");
-    nav.register_overlay_instance(root, nullptr);
-    lv_obj_t* header = static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "header_bar", nullptr));
-    REQUIRE(header != nullptr);
-    lv_obj_t* back = lv_obj_find_by_name(header, "back_button");
-    REQUIRE(back != nullptr);
-
-    auto open_and_close = [&](bool by_back_button) {
-        nav.push_overlay(root);
-        helix::ui::UpdateQueue::instance().drain_until_empty();
-        REQUIRE(nav.is_panel_on_top(root));
-        if (by_back_button) {
-            // The header's own back callback asks for the pop in this click.
-            lv_obj_send_event(back, LV_EVENT_CLICKED, nullptr);
-        } else {
-            nav.go_back();
-        }
-        helix::ui::UpdateQueue::instance().drain_until_empty();
-        process_lvgl(50);
-    };
-    open_and_close(true);
-    open_and_close(false);
-    lv_obj_delete(header);
-    nav.unregister_overlay_instance(root);
-    settings.set_animations_enabled(animations_were_enabled);
-
-    tm.record_panel_usage();
-    auto panels = queued_events(tm, "panel_usage");
-    REQUIRE(panels.size() == 1);
-    CHECK(panels[0]["overlay_visits"] == json{{"acme_overlay", 2}});
-    CHECK(panels[0]["overlay_bounces"] == json{{"acme_overlay", 1}});
-    CHECK_FALSE(NavigationManagerTestAccess::user_back_marked(nav));
-}

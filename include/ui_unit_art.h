@@ -85,6 +85,11 @@ UnitColors unit_art_colors(const AmsUnit& unit);
 /// going or reordering with no pick in play change nothing.
 std::map<std::string, std::string> unit_art_effective_picks(const AmsSystemInfo& info);
 
+/// The lanes that carry several tools, with the tools: a lane's badge widens with them, which
+/// takes room from the labels over the unit and so sizes the drawing. A change lays the unit view
+/// out again, as a new drawing pick does.
+std::string lane_tools_layout_key(const AmsSystemInfo& info);
+
 /// The shell unit @p unit_index is drawn with: the user's pick, else detection.
 const tray::UnitShell* unit_art_shell_for(const AmsSystemInfo& info, int unit_index,
                                           bool has_dryer = false);

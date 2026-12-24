@@ -19,6 +19,9 @@
 namespace helix {
 namespace mesh {
 
+// The per-point conversions are templates over the arithmetic type: the render loops run them in
+// float (see the note in bed_mesh_projection.cpp), everything else in double.
+
 /**
  * @brief Convert mesh column index to centered world X coordinate
  *
@@ -30,7 +33,9 @@ namespace mesh {
  * @param scale Spacing between mesh points in world units (BED_MESH_SCALE)
  * @return World X coordinate (centered around origin)
  */
-double mesh_col_to_world_x(int col, int cols, double scale);
+template <typename T> inline T mesh_col_to_world_x(int col, int cols, T scale) {
+    return (static_cast<T>(col) - static_cast<T>(cols - 1) / 2) * scale;
+}
 
 /**
  * @brief Convert mesh row index to centered world Y coordinate
@@ -43,7 +48,9 @@ double mesh_col_to_world_x(int col, int cols, double scale);
  * @param scale Spacing between mesh points in world units (BED_MESH_SCALE)
  * @return World Y coordinate (centered around origin, Y-axis inverted)
  */
-double mesh_row_to_world_y(int row, int rows, double scale);
+template <typename T> inline T mesh_row_to_world_y(int row, int rows, T scale) {
+    return (static_cast<T>(rows - 1 - row) - static_cast<T>(rows - 1) / 2) * scale;
+}
 
 /**
  * @brief Convert mesh Z height to centered/scaled world Z coordinate
@@ -55,7 +62,9 @@ double mesh_row_to_world_y(int row, int rows, double scale);
  * @param z_scale Vertical amplification factor for visualization
  * @return World Z coordinate (centered and scaled)
  */
-double mesh_z_to_world_z(double z_height, double z_center, double z_scale);
+template <typename T> inline T mesh_z_to_world_z(T z_height, T z_center, T z_scale) {
+    return (z_height - z_center) * z_scale;
+}
 
 /**
  * @brief Convert world Z coordinate back to mesh Z value (inverse of mesh_z_to_world_z)
@@ -94,7 +103,9 @@ double compute_mesh_z_center(double mesh_min_z, double mesh_max_z);
  * @param scale_factor World units per millimeter
  * @return World X coordinate (centered around bed center)
  */
-double printer_x_to_world_x(double x_mm, double bed_center_x, double scale_factor);
+template <typename T> inline T printer_x_to_world_x(T x_mm, T bed_center_x, T scale_factor) {
+    return (x_mm - bed_center_x) * scale_factor;
+}
 
 /**
  * @brief Convert printer Y coordinate (mm) to world Y coordinate
@@ -107,7 +118,9 @@ double printer_x_to_world_x(double x_mm, double bed_center_x, double scale_facto
  * @param scale_factor World units per millimeter
  * @return World Y coordinate (centered around bed center, Y inverted)
  */
-double printer_y_to_world_y(double y_mm, double bed_center_y, double scale_factor);
+template <typename T> inline T printer_y_to_world_y(T y_mm, T bed_center_y, T scale_factor) {
+    return -(y_mm - bed_center_y) * scale_factor;
+}
 
 /**
  * @brief Compute scale factor for printer coordinate transforms

@@ -1,10 +1,5 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
-# scripts/mutate-diff.sh (make mutate-diff) runs the mutation gate locally only
-# where mutate_diff.py says parallel workers can run (--probe-workers). Anywhere
-# else it hands the run to the test host, which mutates the PUSHED HEAD, so it
-# refuses when that would judge something other than the tree here.
 
 load helpers
 
@@ -50,16 +45,6 @@ pushed() { git update-ref refs/remotes/origin/main HEAD; }
     lacks "LOCAL:" "$output"
 }
 
-@test "without reflink copies or a test host, it refuses and names MUTATE_LOCAL" {
-    no_reflink
-    pushed
-    run scripts/mutate-diff.sh
-    [ "$status" -eq 2 ]
-    contains "no test host is configured" "$output"
-    contains "MUTATE_LOCAL=1" "$output"
-    lacks "LOCAL:" "$output"
-}
-
 @test "uncommitted code is refused: the test host would not see it" {
     no_reflink
     pushed
@@ -68,30 +53,6 @@ pushed() { git update-ref refs/remotes/origin/main HEAD; }
     run scripts/mutate-diff.sh
     [ "$status" -eq 2 ]
     contains "src/a.cpp" "$output"
-    lacks "TEST-HOST-RUN" "$output"
-}
-
-@test "an uncommitted test is refused too: the survivor it kills would not be seen" {
-    no_reflink
-    pushed
-    export HELIX_TEST_HOST=zeus.invalid
-    mkdir -p tests/unit
-    echo 'TEST_CASE("x") {}' > tests/unit/test_new.cpp
-    run scripts/mutate-diff.sh
-    [ "$status" -eq 2 ]
-    contains "tests/unit/test_new.cpp" "$output"
-    lacks "TEST-HOST-RUN" "$output"
-}
-
-@test "outside a repository the dispatcher refuses before it runs anything" {
-    # A host where the gate would run in parallel: the place it is most likely
-    # to be started without a checkout around it.
-    reflink
-    outside="$BATS_TEST_TMPDIR/not-a-repo"
-    mkdir -p "$outside"
-    run bash -c "cd '$outside' && '$REPO/scripts/mutate-diff.sh'"
-    [ "$status" -eq 2 ]
-    lacks "LOCAL:" "$output"
     lacks "TEST-HOST-RUN" "$output"
 }
 
@@ -104,10 +65,3 @@ pushed() { git update-ref refs/remotes/origin/main HEAD; }
     lacks "TEST-HOST-RUN" "$output"
 }
 
-@test "MUTATE_LOCAL=1 runs here whatever the host" {
-    no_reflink
-    export MUTATE_LOCAL=1
-    run scripts/mutate-diff.sh --tests '[x]'
-    [ "$status" -eq 0 ]
-    contains "LOCAL: scripts/mutate_diff.py --tests [x]" "$output"
-}

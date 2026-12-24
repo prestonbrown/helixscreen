@@ -1,13 +1,9 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# scripts/helix-moonraker-service.sh, which helix-screen runs to restart a
-# Moonraker that died on this host. The hook file, the systemd marker,
-# systemctl, pkcheck, the polkit rule and the user id are temp files and fakes;
-# an "init script" is a fake that logs its arguments. The cases: a hook naming
-# an init script (present, missing, run by a non-root user), a systemd host
-# with and without moonraker.service, as root and as a user polkit allows or
-# refuses, neither, a bad verb, and the init script each shipped hook names.
+# scripts/helix-moonraker-service.sh, which helix-screen runs to restart a dead
+# Moonraker, with systemctl, pkcheck, the polkit rule, the hook file and the
+# init script faked.
 
 setup() {
     load helpers
@@ -72,15 +68,32 @@ hook_naming() {
     run sh "$SCRIPT" restart
     [ "$status" -eq 0 ]
     [ "$(cat "$CALLS")" = "init restart" ]
+
+    : > "$CALLS"
+    run sh "$SCRIPT" stop
+    [ "$status" -eq 2 ]
+    [ ! -s "$CALLS" ]
 }
 
-@test "a hook's init script that is not there: no known way, nothing run" {
-    hook_naming "$BATS_TEST_TMPDIR/absent"
-    mkdir -p "$HELIX_SYSTEMD_RUN_DIR"
-    fake_systemctl unit
-    run sh "$SCRIPT" restart
-    [ "$status" -eq 3 ]
-    [ ! -s "$CALLS" ]
+# Columns: what the hook names, whether systemd runs, whether it has the unit.
+@test "no known way: nothing is run" {
+    local hook systemd unit says verb
+    while IFS='|' read -r hook systemd unit says; do
+        : > "$HELIX_HOOKS_FILE"
+        rm -rf "$HELIX_SYSTEMD_RUN_DIR"
+        [ -z "$hook" ] || hook_naming "$BATS_TEST_TMPDIR/absent"
+        [ -z "$systemd" ] || mkdir -p "$HELIX_SYSTEMD_RUN_DIR"
+        fake_systemctl "$unit"
+        for verb in check restart; do
+            run sh "$SCRIPT" "$verb"
+            [ "$status" -eq 3 ] && [ ! -s "$CALLS" ] && [[ "$output" == *"$says"* ]] ||
+                fail "hook=$hook systemd=$systemd unit=$unit $verb: $status $output"
+        done
+    done <<'EOF'
+absent|systemd|unit|no Moonraker init script at
+|systemd||
+||unit|no known way
+EOF
 }
 
 @test "systemd with moonraker.service: restart goes through systemctl, non-interactive" {
@@ -136,28 +149,6 @@ hook_naming() {
     rm -f "$HELIX_PKCHECK"
     run sh "$SCRIPT" check
     [ "$status" -eq 3 ]
-}
-
-@test "systemd without a moonraker.service unit: no known way" {
-    mkdir -p "$HELIX_SYSTEMD_RUN_DIR"
-    fake_systemctl
-    run sh "$SCRIPT" restart
-    [ "$status" -eq 3 ]
-    [ ! -s "$CALLS" ]
-}
-
-@test "no hook and no systemd: no known way" {
-    fake_systemctl unit
-    run sh "$SCRIPT" check
-    [ "$status" -eq 3 ]
-    contains "no known way" "$output"
-}
-
-@test "any other verb is refused" {
-    hook_naming "$INIT"
-    run sh "$SCRIPT" stop
-    [ "$status" -eq 2 ]
-    [ ! -s "$CALLS" ]
 }
 
 @test "each shipped platform hook names its Moonraker init script, or none" {

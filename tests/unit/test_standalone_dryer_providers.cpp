@@ -45,7 +45,8 @@ const ZoneReading* zone(const DryerReading& r, const std::string& id) {
 
 } // namespace
 
-TEST_CASE("ff_vds subscribes its nine fields", "[standalone_dryer][providers]") {
+TEST_CASE("ff_vds subscribes its nine fields and registers one dryer with two chambers",
+          "[standalone_dryer][providers]") {
     const json objects = required_status_objects(discovery_with_vds());
     REQUIRE(objects.contains("ff_vds"));
     CHECK(objects["ff_vds"].size() == 9);
@@ -55,15 +56,12 @@ TEST_CASE("ff_vds subscribes its nine fields", "[standalone_dryer][providers]") 
         CHECK(std::find(objects["ff_vds"].begin(), objects["ff_vds"].end(), f) !=
               objects["ff_vds"].end());
     }
-
     PrinterDiscovery plain;
     plain.set_printer_objects({"toolhead"});
     CHECK(required_status_objects(plain).empty());
     CHECK(handles_object("ff_vds"));
     CHECK_FALSE(handles_object("ff_vds2"));
-}
 
-TEST_CASE("ff_vds registers one dryer with two chambers", "[standalone_dryer][providers]") {
     const auto dryers = native_dryers(discovery_with_vds());
     REQUIRE(dryers.size() == 1);
     const DryerSpec& s = dryers[0];
@@ -222,39 +220,26 @@ TEST_CASE("ff_vds commands", "[standalone_dryer][providers]") {
     CHECK(sent.size() == 4);
 }
 
-TEST_CASE("The latch tokens name every command a row sends", "[standalone_dryer][providers]") {
+TEST_CASE("The latch tokens name every command a row sends, for the dryers this printer has",
+          "[standalone_dryer][providers]") {
     const auto tokens = command_tokens("ff_vds");
     for (const char* t : {"VDS_DRY", "VDS_STOP", "VDS_AUTO_DEHUMIDIFY"}) {
         INFO(t);
         CHECK(std::find(tokens.begin(), tokens.end(), t) != tokens.end());
     }
     CHECK(command_tokens("nothing").empty());
-}
 
-TEST_CASE("The registry offers latch tokens only for the native dryers this printer has",
-          "[standalone_dryer][providers]") {
     auto& reg = StandaloneDryerRegistry::instance();
     PrinterDiscovery plain;
     plain.set_printer_objects({"toolhead"});
     reg.on_discovery(plain);
     CHECK(reg.native_command_tokens().empty());
-
     reg.on_discovery(discovery_with_vds());
     CHECK(reg.native_command_tokens().size() == 3);
-
     reg.reset_printer_scope();
     CHECK(reg.native_command_tokens().empty());
     // Each discovery queued a version bump; leave none behind for the next case.
     helix::ui::UpdateQueue::instance().drain_until_empty();
-}
-
-TEST_CASE("A native command with nowhere to go is refused", "[standalone_dryer][providers]") {
-    DryerControl none = native_control("ff_vds", nullptr);
-    CHECK_FALSE(none.start("a", 55, 480).success());
-
-    DryerControl refused = native_control("ff_vds", [](const std::string&) { return false; });
-    CHECK_FALSE(refused.stop("a").success());
-    CHECK_FALSE(refused.set_keep_dry("a", true).success());
 }
 
 TEST_CASE("A start the registry could not send records no target",

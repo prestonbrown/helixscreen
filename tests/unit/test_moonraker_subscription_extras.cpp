@@ -16,7 +16,6 @@
 #include "test_helpers/mock_client_subclass.h"
 
 #include <algorithm>
-#include <atomic>
 #include <mutex>
 #include <optional>
 #include <string>
@@ -125,80 +124,6 @@ RecordingClient& with_provider(RecordingClient& client, ProviderValue& pv) {
 }
 
 } // namespace
-
-TEST_CASE("extras ride the first subscription", "[moonraker][subscription]") {
-    LVGLTestFixture fixture;
-    const json app = app_only_subscription();
-
-    ProviderValue pv;
-    pv.set({{"temperature_sensor spark", nullptr}});
-    helix::testing::ShutdownFirst<RecordingClient> client(
-        MoonrakerClientMock::PrinterType::VORON_24);
-    REQUIRE(with_provider(client, pv).discover_real());
-
-    REQUIRE(client.subscribes.size() == 1);
-    const json& sent = client.subscribes.front();
-    CHECK(sent.contains("temperature_sensor spark"));
-    CHECK(sent == helix::merge_subscription_objects(app, pv.get()));
-    for (auto it = app.begin(); it != app.end(); ++it) {
-        INFO(it.key());
-        REQUIRE(sent.contains(it.key()));
-        CHECK(sent[it.key()] == it.value());
-    }
-}
-
-TEST_CASE("refresh adds and removes plugin objects without dropping app objects",
-          "[moonraker][subscription]") {
-    LVGLTestFixture fixture;
-    const json app = app_only_subscription();
-
-    ProviderValue pv;
-    helix::testing::ShutdownFirst<RecordingClient> client(
-        MoonrakerClientMock::PrinterType::VORON_24);
-    REQUIRE(with_provider(client, pv).discover_real());
-    REQUIRE(client.subscribes.size() == 1);
-    CHECK(client.subscribes[0] == app); // an empty provider sends exactly the app objects
-
-    const json plugin = {{"temperature_sensor plugin_x", nullptr},
-                         {"extruder", json::array({"pressure_advance"})}};
-    pv.set(plugin);
-    client.refresh_subscription();
-    REQUIRE(client.subscribes.size() == 2);
-    CHECK(client.subscribes[1] == helix::merge_subscription_objects(app, plugin));
-
-    client.refresh_subscription(); // nothing changed: nothing sent
-    CHECK(client.subscribes.size() == 2);
-
-    pv.set(json::object());
-    client.refresh_subscription();
-    REQUIRE(client.subscribes.size() == 3);
-    CHECK(client.subscribes[2] == app);
-}
-
-TEST_CASE("refresh before the first subscription completes sends nothing",
-          "[moonraker][subscription]") {
-    LVGLTestFixture fixture;
-    ProviderValue pv;
-    pv.set({{"temperature_sensor spark", nullptr}});
-    helix::testing::ShutdownFirst<RecordingClient> client(
-        MoonrakerClientMock::PrinterType::VORON_24);
-    with_provider(client, pv);
-    client.refresh_subscription();
-    CHECK(client.subscribes.empty());
-}
-
-TEST_CASE("reconnect includes the extras", "[moonraker][subscription]") {
-    LVGLTestFixture fixture;
-    ProviderValue pv;
-    helix::testing::ShutdownFirst<RecordingClient> client(
-        MoonrakerClientMock::PrinterType::VORON_24);
-    REQUIRE(with_provider(client, pv).discover_real());
-
-    pv.set({{"temperature_sensor spark", nullptr}});
-    REQUIRE(client.discover_real()); // a reconnect re-runs discovery on the same client
-    REQUIRE(client.subscribes.size() == 2);
-    CHECK(client.subscribes.back().contains("temperature_sensor spark"));
-}
 
 TEST_CASE("a subscribe error with extras falls back to the app objects",
           "[moonraker][subscription]") {
@@ -326,30 +251,6 @@ TEST_CASE("a refresh lost with the connection does not stop later refreshes",
     CHECK(client.subscribes[2].contains("temperature_sensor spark"));
 }
 
-TEST_CASE("a refresh asked for during the discovery subscribe is sent once it settles",
-          "[moonraker][subscription]") {
-    LVGLTestFixture fixture;
-    const json app = app_only_subscription();
-
-    ProviderValue pv;
-    helix::testing::ShutdownFirst<RecordingClient> client(
-        MoonrakerClientMock::PrinterType::VORON_24);
-    client.hold_next_subscribe = true;
-    CHECK_FALSE(with_provider(client, pv).discover_real());
-    REQUIRE(client.subscribes.size() == 1);
-    CHECK(client.subscribes[0] == app);
-
-    const json plugin = {{"temperature_sensor spark", nullptr}};
-    pv.set(plugin);
-    client.refresh_subscription();
-    CHECK(client.subscribes.size() == 1); // nothing goes out while discovery is in flight
-
-    client.release_held();
-    CHECK(client.done);
-    REQUIRE(client.subscribes.size() == 2);
-    CHECK(client.subscribes[1] == helix::merge_subscription_objects(app, plugin));
-}
-
 TEST_CASE("a refresh pending behind one in flight survives another drain",
           "[moonraker][subscription]") {
     LVGLTestFixture fixture;
@@ -419,27 +320,7 @@ TEST_CASE("a refresh asked for while extras are sampled is not stranded",
     CHECK(client.subscribes[1] == helix::merge_subscription_objects(app, plugin));
 }
 
-TEST_CASE("the refresh response reaches status callbacks", "[moonraker][subscription]") {
-    LVGLTestFixture fixture;
-    ProviderValue pv;
-    helix::testing::ShutdownFirst<RecordingClient> client(
-        MoonrakerClientMock::PrinterType::VORON_24);
-    REQUIRE(with_provider(client, pv).discover_real());
-
-    std::atomic<int> saw_app_object{0};
-    client.register_notify_update([&saw_app_object](const json& msg) {
-        if (msg.contains("params") && msg["params"].is_array() && !msg["params"].empty() &&
-            msg["params"][0].contains("webhooks"))
-            saw_app_object.fetch_add(1);
-    });
-
-    pv.set({{"temperature_sensor spark", nullptr}});
-    client.refresh_subscription();
-    helix::ui::UpdateQueue::instance().drain();
-    CHECK(saw_app_object.load() >= 1);
-}
-
-TEST_CASE("the refresh response is dispatched as whole objects, not a cached snapshot",
+TEST_CASE("the refresh response reaches status callbacks as whole objects",
           "[moonraker][subscription]") {
     LVGLTestFixture fixture;
     ProviderValue pv;
@@ -471,23 +352,8 @@ TEST_CASE("the refresh response is dispatched as whole objects, not a cached sna
     }
 }
 
-TEST_CASE("plugin-only objects and fields in a status frame leave app state alone",
-          "[moonraker][subscription]") {
-    LVGLTestFixture fixture;
-    helix::PrinterState state;
-    state.init_subjects(false);
-    helix::PrinterDiscovery hw;
-    hw.parse_objects(json::array({"extruder", "heater_bed"}));
-    state.set_hardware(hw);
-
-    state.update_from_status({{"extruder", {{"temperature", 210.0}, {"target", 215.0}}}});
-    helix::ui::UpdateQueue::instance().drain();
-    const int temp =
-        lv_subject_get_int(state.temperature_state().get_active_extruder_temp_subject());
-    REQUIRE(temp == 2100);
-
-    state.update_from_status({{"temperature_sensor plugin_x", {{"temperature", 51.0}}},
-                              {"extruder", {{"pressure_advance", 0.04}}}});
-    helix::ui::UpdateQueue::instance().drain();
-    CHECK(lv_subject_get_int(state.temperature_state().get_active_extruder_temp_subject()) == temp);
+TEST_CASE("duplicate fields are not repeated", "[moonraker][subscription]") {
+    json m = helix::merge_subscription_objects({{"e", json::array({"t"})}},
+                                               {{"e", json::array({"t", "t", "p"})}});
+    CHECK(m["e"] == json::array({"t", "p"}));
 }

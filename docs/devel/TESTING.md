@@ -88,7 +88,7 @@ These validate fundamental functionality:
 
 **Print Start** (`test_print_start_collector.cpp`): PRINT_START marker, completion marker, homing/heating phase detection
 
-**UI** (`test_temp_graph.cpp`, `test_temp_graph_controller.cpp`, `test_temp_graph_overlay.cpp`, `test_temp_graph_scaling.cpp`, `test_panel_widget_temp_graph.cpp`): Graph create/destroy
+**UI** (`test_temp_graph.cpp`, `test_temp_graph_controller.cpp`, `test_temp_graph_overlay.cpp`, `test_temp_graph_mapping.cpp`, `test_panel_widget_temp_graph.cpp`): Graph create/destroy
 
 ---
 
@@ -482,13 +482,12 @@ library's `#if` guards hold.
 | Here, in Catch2 | There, in Unity |
 |-----------------|-----------------|
 | HelixScreen tooling built *around* XML: the hot reloader, the attribute validator, the card hit-test sweep | Parser, loader, component and widget registries, `<if>`/`<else>`, `<repeat>`, `subject_expr`, translation, styles, malformed input |
-| Widget contracts our XML depends on: semantic-widget text forwarding, borrowed-subject snapshot/restore | Anything that would still be true with HelixScreen deleted |
+| Widget contracts our XML depends on: borrowed-subject snapshot/restore | Anything that would still be true with HelixScreen deleted |
 
 Seventeen engine-level `tests/unit/test_xml_*.cpp` files migrated into the submodule and were
 deleted here. What stayed: `test_xml_hot_reloader.cpp`, `test_xml_attribute_validator.cpp` and
-`test_xml_card_hittest_sweep.cpp` (HelixScreen tooling, not the engine), plus two preserved
-cases extracted into `test_ui_text_inline_content.cpp` (semantic-widget text forwarding) and
-`test_xml_hot_reload_borrowed_subjects.cpp` (`snapshot_borrowed_subjects` /
+`test_xml_card_hittest_sweep.cpp` (HelixScreen tooling, not the engine), plus
+`test_xml_hot_reloader.cpp` (`snapshot_borrowed_subjects` /
 `restore_borrowed_subjects`).
 
 ### Adding a test to the submodule suite
@@ -595,7 +594,7 @@ client.send_jsonrpc("printer.info", params);        // answered by the mock
 
 ### Mock Drift Protection
 
-Mock boundaries are guarded at build time by `[compile][drift]` tests in `tests/unit/test_interface_drift_*.cpp` (ethernet, USB, WiFi, performance source, `IMoonrakerAPI`, `helix::IMoonrakerClient`). Each test `static_assert`s that the mock derives from the corresponding interface and is not abstract, so adding a pure virtual to an interface without updating the mock (directly or via the concrete class it inherits from) fails the build. The Moonraker mocks still inherit the concrete classes; the narrow interfaces (`include/i_moonraker_api.h`, `include/i_moonraker_client.h`) enforce drift protection without a mock rewrite.
+Mock boundaries are guarded by the compiler: the app and the tests construct the mocks, so adding a pure virtual to an interface without updating the mock (directly or via the concrete class it inherits from) fails the build. The Moonraker mocks inherit the concrete classes; the narrow interfaces are `include/i_moonraker_api.h` and `include/i_moonraker_client.h`.
 
 ---
 

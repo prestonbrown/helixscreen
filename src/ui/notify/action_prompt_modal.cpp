@@ -618,6 +618,9 @@ void ActionPromptModal::create_button(size_t index, lv_obj_t* container, ButtonR
         spdlog::warn("[ActionPromptModal] Failed to build button '{}' from XML", btn.label);
         return;
     }
+    // The way out of a prompt and a button the printer marks as dangerous act even on the
+    // touch that stops a gliding list. A lane or color in that list does not.
+    lv_obj_set_first_touch(button, btn.is_footer || btn.color == "error");
     created_buttons_.emplace_back(button);
 
     spdlog::debug("[ActionPromptModal] Created button: {} (gcode: {}, color: {})", btn.label,

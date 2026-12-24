@@ -18,6 +18,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
+#include <cstring>
 #include <random>
 #include <utility>
 #include <vector>
@@ -163,11 +164,15 @@ inline FrameDiff diff_against(const std::vector<uint8_t>& before, const TestFram
     const uint32_t bpp = helix::ui::pixel_bytes(t.format);
     FrameDiff diff;
     for (uint32_t y = 0; y < t.h; y++) {
+        const size_t row = static_cast<size_t>(y) * t.stride;
+        // Most rows of a step are untouched, and comparing one whole is far cheaper.
+        if (std::memcmp(before.data() + row, frame.bytes.data() + row,
+                        static_cast<size_t>(t.w) * bpp) == 0) {
+            continue;
+        }
         for (uint32_t x = 0; x < t.w; x++) {
-            const size_t at = static_cast<size_t>(y) * t.stride + static_cast<size_t>(x) * bpp;
-            if (std::equal(before.begin() + static_cast<std::ptrdiff_t>(at),
-                           before.begin() + static_cast<std::ptrdiff_t>(at + bpp),
-                           frame.bytes.begin() + static_cast<std::ptrdiff_t>(at))) {
+            const size_t at = row + static_cast<size_t>(x) * bpp;
+            if (std::memcmp(before.data() + at, frame.bytes.data() + at, bpp) == 0) {
                 continue;
             }
             const auto xi = static_cast<int32_t>(x);

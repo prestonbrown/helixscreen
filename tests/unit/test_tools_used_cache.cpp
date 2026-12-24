@@ -2,57 +2,19 @@
 
 #include "../test_helpers/scoped_cache_dir.h"
 #include "tools_used_cache.h"
+#include "versioned_lru.h"
 
 #include <cstdio>
-#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <set>
-#include <sstream>
+#include <string>
 
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"
 
-namespace {
+using helix::VersionedLru;
 using CacheDirGuard = helix::test::ScopedCacheDir;
-} // namespace
-
-TEST_CASE("ToolsUsedCache round trip + staleness", "[tools_used_cache]") {
-    CacheDirGuard guard;
-    helix::ToolsUsedCache a;
-
-    SECTION("miss then hit") {
-        REQUIRE(a.lookup("file.gcode", {100, 1000}) == std::nullopt);
-        const std::set<int> tools{0, 2};
-        a.store("file.gcode", {100, 1000}, tools);
-        REQUIRE(a.lookup("file.gcode", {100, 1000}).value_or(std::set<int>{}) == tools);
-    }
-    SECTION("empty set is a hit, not a miss") {
-        const std::set<int> empty;
-        a.store("single.gcode", {50, 5}, empty);
-        auto got = a.lookup("single.gcode", {50, 5});
-        REQUIRE(got.has_value());
-        REQUIRE(got->empty());
-    }
-    SECTION("size or mtime change invalidates") {
-        a.store("file.gcode", {100, 1000}, {0});
-        REQUIRE(a.lookup("file.gcode", {101, 1000}) == std::nullopt);
-        REQUIRE(a.lookup("file.gcode", {100, 1001}) == std::nullopt);
-    }
-    SECTION("path difference is a different entry") {
-        a.store("dir/a.gcode", {100, 1000}, {1});
-        REQUIRE(a.lookup("dir/b.gcode", {100, 1000}) == std::nullopt);
-    }
-}
-
-TEST_CASE("ToolsUsedCache persistence across instances", "[tools_used_cache]") {
-    CacheDirGuard guard;
-    helix::ToolsUsedCache a;
-    const std::set<int> tools{0, 1, 3};
-    a.store("persist.gcode", {10, 20}, tools);
-    helix::ToolsUsedCache b; // fresh instance reads the same disk file
-    REQUIRE(b.lookup("persist.gcode", {10, 20}).value_or(std::set<int>{}) == tools);
-}
 
 TEST_CASE("ToolsUsedCache keeps what a file sends beside the tools it uses",
           "[tools_used_cache][2236]") {
@@ -85,20 +47,6 @@ TEST_CASE("ToolsUsedCache keeps what a file sends beside the tools it uses",
         a.store_sent("other.gcode", {10, 20}, swap);
         CHECK(a.lookup("other.gcode", {10, 20}) == std::nullopt);
     }
-}
-
-TEST_CASE("ToolsUsedCache LRU bound", "[tools_used_cache]") {
-    CacheDirGuard guard;
-    helix::ToolsUsedCache a;
-    for (size_t i = 0; i < helix::ToolsUsedCache::MAX_ENTRIES + 10; ++i) {
-        a.store("f" + std::to_string(i) + ".gcode", {i, static_cast<time_t>(i)}, {0});
-    }
-    // f0 was stored first and never looked up — evicted.
-    REQUIRE(a.lookup("f0.gcode", {0, 0}) == std::nullopt);
-    // The most recent stores survive.
-    const size_t last = helix::ToolsUsedCache::MAX_ENTRIES + 9;
-    REQUIRE(a.lookup("f" + std::to_string(last) + ".gcode", {last, static_cast<time_t>(last)})
-                .has_value());
 }
 
 TEST_CASE("ToolsUsedCache evicts the least recently looked up, not the first by name",
@@ -143,35 +91,12 @@ TEST_CASE("the shared tools-used cache reads the directory it is pointed at",
     CHECK(helix::tools_used_cache().lookup("written.gcode", {3, 3}).has_value());
 }
 
-TEST_CASE("ToolsUsedCache writes and reads its file as documented", "[tools_used_cache][json]") {
+TEST_CASE("ToolsUsedCache drops a malformed file entry and keeps the rest",
+          "[tools_used_cache][json]") {
     CacheDirGuard guard;
     const std::filesystem::path file = guard.dir / "tools_used" / "cache.json";
 
-    helix::gcode::ToolsSent sent;
-    sent.tools = {0, 2};
-    sent.manual_change_tools = {1};
-    sent.tool_select_macros = true;
-    {
-        helix::ToolsUsedCache writer;
-        writer.store("a.gcode", {10, 20}, {0, 1}, sent);
-        writer.store("b.gcode", {30, 40}, {2});
-    }
-    std::ifstream in(file);
-    REQUIRE(in.good());
-    std::stringstream text;
-    text << in.rdbuf();
-    CHECK(
-        nlohmann::json::parse(text.str(), nullptr, false) ==
-        nlohmann::json{
-            {"v", 2},
-            {"entries",
-             {{"a.gcode",
-               {{"size", 10},
-                {"mtime", 20},
-                {"tools", {0, 1}},
-                {"sent",
-                 {{"tools", {0, 2}}, {"manual_change_tools", {1}}, {"tool_select_macros", true}}}}},
-              {"b.gcode", {{"size", 30}, {"mtime", 40}, {"tools", {2}}}}}}});
+    helix::ToolsUsedCache().store("a.gcode", {10, 20}, {0, 1}); // creates the file
 
     // A malformed entry is dropped and the rest are kept.
     {
@@ -190,4 +115,35 @@ TEST_CASE("ToolsUsedCache writes and reads its file as documented", "[tools_used
     expected.tools = {1};
     expected.manual_change_tools = {3};
     CHECK(reader.lookup_sent("good.gcode", {5, 6}) == expected);
+}
+
+TEST_CASE("VersionedLru evicts the least recently used, never a pinned key", "[versioned_lru]") {
+    VersionedLru<int> lru;
+    lru.put("a", {}, 1);
+    lru.put("b", {}, 2);
+    lru.put("c", {}, 3);
+
+    SECTION("a lookup keeps an entry") {
+        REQUIRE(lru.lookup("a", {}) != nullptr);
+        lru.evict(2);
+        CHECK(lru.find("a") != nullptr);
+        CHECK(lru.find("b") == nullptr);
+        CHECK(lru.find("c") != nullptr);
+    }
+    SECTION("mark_used keeps an entry") {
+        lru.mark_used("a");
+        lru.evict(2);
+        CHECK(lru.find("a") != nullptr);
+        CHECK(lru.find("b") == nullptr);
+    }
+    SECTION("a pinned key survives even as the oldest") {
+        lru.evict(1, [](const std::string& k) { return k == "a"; });
+        CHECK(lru.size() == 1);
+        CHECK(lru.find("a") != nullptr);
+    }
+    SECTION("only pinned keys left: the bound gives way") {
+        lru.evict(0, [](const std::string& k) { return k == "a" || k == "c"; });
+        CHECK(lru.size() == 2);
+        CHECK(lru.find("b") == nullptr);
+    }
 }

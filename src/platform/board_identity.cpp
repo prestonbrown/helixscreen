@@ -24,28 +24,31 @@ namespace {
 // keeps the table the size of the enum.
 //                        key             display_name                 legacy   cam    jz     fx dim
 //                        fw-pkg   installer-root   sysfs-pwm-buzzer   app-wifi-dhcp
+//                        preview-waits   fast-redraw
 constexpr std::array<Info, kBoardCount> kRows = {{
     {Board::Generic, "generic", "", nullptr, true, false, false, false, nullptr, nullptr, false,
-     false},
+     false, false, true},
     {Board::Ad5m, "ad5m", "FlashForge Adventurer 5M", "ad5m", false, false, false, true, nullptr,
-     nullptr, true, true},
+     nullptr, true, true, false, false},
     {Board::Ad5x, "ad5x", "FlashForge Adventurer 5X", "ad5x", false, true, false, true, nullptr,
-     nullptr, false, false},
+     nullptr, false, false, false, false},
     {Board::Creator5, "creator5", "FlashForge Creator 5", nullptr, false, true, false, true,
-     nullptr, nullptr, false, false},
+     nullptr, nullptr, false, false, false, false},
     {Board::Creator5Pro, "creator5-pro", "FlashForge Creator 5 Pro", nullptr, false, true, false,
-     true, nullptr, nullptr, false, false},
+     true, nullptr, nullptr, false, false, false, false},
     {Board::K1, "k1", "Creality K1", "k1", true, false, false, false, nullptr, nullptr, false,
-     false},
+     false, true, false},
     {Board::K2, "k2", "Creality K2", nullptr, true, false, true, false, nullptr, nullptr, false,
-     false},
+     false, false, false},
     {Board::Cc1, "cc1", "Elegoo Centauri Carbon", "cc1", true, false, false, false, nullptr,
-     nullptr, false, false},
+     nullptr, false, false, false, false},
+    {Board::FlsunV400, "flsun-v400", "FLSUN V400", "cc1", true, false, false, false, nullptr,
+     nullptr, false, false, false, false},
     // PAXX Extended Firmware's extended-pkg unpacks HelixScreen into a versioned dir under
     // /oem/apps/helixscreen and points `latest` at it; its lmd hook bind-mounts that
     // binary over /usr/bin/gui. On stock firmware our installer owns /userdata/helixscreen.
     {Board::SnapmakerU1, "snapmaker-u1", "Snapmaker U1", nullptr, true, false, false, false,
-     "/oem/apps/helixscreen", "/userdata/helixscreen", false, false},
+     "/oem/apps/helixscreen", "/userdata/helixscreen", false, false, false, true},
 }};
 
 constexpr bool rows_follow_enum_order() {
@@ -59,6 +62,10 @@ constexpr bool rows_follow_enum_order() {
 static_assert(rows_follow_enum_order(), "every Board needs a row, in enumerator order");
 
 std::optional<Board> s_override;
+
+/// The Allwinner A133/R818 in the V400's Speeder Pad. The Centauri Carbon's R528 is a
+/// sun8iw20.
+constexpr const char* kFlsunV400Soc = "sun50iw10";
 
 /// @p abs_path under @p probe_root ("/" or empty probes the real path).
 std::string rooted(const std::string& probe_root, const char* abs_path) {
@@ -138,9 +145,14 @@ Resolution resolve_with_evidence(const std::string& platform_key, const std::str
         else if (ad5m_firmware_present(probe_root))
             found = Resolution{Board::Ad5m, Evidence::Ad5mFirmware};
         else if (centauri_carbon_partition_present(probe_root))
-            found = Resolution{Board::Cc1, Evidence::UserResourcePartition};
+            found = device_tree_soc_is(kFlsunV400Soc, probe_root)
+                        ? Resolution{Board::FlsunV400, Evidence::UserResourceAndSoc}
+                        : Resolution{Board::Cc1, Evidence::UserResourcePartition};
         if (found) {
-            if (packaged && *packaged != found->board)
+            if (packaged &&
+                package_asset != "helixscreen-" +
+                                     platform::package_asset_key(platform_key, found->board) +
+                                     ".zip")
                 spdlog::warn("[board] {} package installed on a host that shows a {}; "
                              "running as the {}",
                              info(*packaged).key, info(found->board).key, info(found->board).key);
@@ -152,11 +164,12 @@ Resolution resolve_with_evidence(const std::string& platform_key, const std::str
                          probe_root, info(*packaged).key, package_asset);
             return {*packaged, Evidence::Package};
         }
-        spdlog::warn("[board] armv7 host under '{}' shows neither board: no executable "
-                     "/usr/bin/update-cosmos, cosmos.conf or /user-resource (Centauri Carbon), "
-                     "no FlashForge, ZMOD, Forge-X or Klipper Mod tree (AD5M), and no package "
-                     "names one ('{}'); running as a generic host",
-                     probe_root, package_asset);
+        spdlog::warn(
+            "[board] armv7 host under '{}' shows no board: no executable "
+            "/usr/bin/update-cosmos, cosmos.conf or /user-resource (Centauri Carbon, FLSUN V400), "
+            "no FlashForge, ZMOD, Forge-X or Klipper Mod tree (AD5M), and no package "
+            "names one ('{}'); running as a generic host",
+            probe_root, package_asset);
         return {Board::Generic, Evidence::None};
     }
     if (platform_key != "mips")
@@ -194,6 +207,8 @@ const char* evidence_name(Evidence evidence) {
         return "AD5M markers";
     case Evidence::UserResourcePartition:
         return "/user-resource";
+    case Evidence::UserResourceAndSoc:
+        return "/user-resource + SoC";
     case Evidence::Package:
         return "package";
     case Evidence::None:

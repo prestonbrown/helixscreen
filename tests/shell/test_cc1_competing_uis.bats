@@ -1,12 +1,9 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# Tests for stop_cc1_competing_uis() in competing_uis.sh
-# Specifically the sibling-wrapper substitution that works around
-# OpenCentauri config-manager's hardcoded screen_ui allowlist
-# (see OpenCentauri/cosmos#145). The installer wraps ALL THREE siblings
-# (grumpyscreen, guppyscreen, atomscreen) so whichever one COSMOS selects
-# as screen_ui after an upgrade delegates to HelixScreen.
+# stop_cc1_competing_uis(): all three COSMOS sibling UIs are wrapped, so
+# whichever one is screen_ui after an upgrade delegates to HelixScreen
+# (OpenCentauri/cosmos#145).
 
 WORKTREE_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 
@@ -100,111 +97,38 @@ EOF
     . "$patched"
 }
 
-@test "cc1: substitutes grumpyscreen with helixscreen wrapper" {
-    found_any=false
-    run stop_cc1_competing_uis
-    [ "$status" -eq 0 ]
-    # Wrapper must contain the marker that exec's into helixscreen
-    grep -q "HELIXSCREEN_WRAPPER" "$MOCK_ROOT/etc/init.d/grumpyscreen"
-    grep -q "exec .*/etc/init.d/helixscreen" "$MOCK_ROOT/etc/init.d/grumpyscreen"
-    [ -x "$MOCK_ROOT/etc/init.d/grumpyscreen" ]
-}
-
-@test "cc1: all three siblings are wrapped, executable, and carry the marker" {
-    found_any=false
-    run stop_cc1_competing_uis
-    [ "$status" -eq 0 ]
-    for s in grumpyscreen guppyscreen atomscreen; do
-        grep -q "HELIXSCREEN_WRAPPER" "$MOCK_ROOT/etc/init.d/$s"
-        grep -q "exec .*/etc/init.d/helixscreen" "$MOCK_ROOT/etc/init.d/$s"
-        [ -x "$MOCK_ROOT/etc/init.d/$s" ]
+@test "cc1: all three siblings are wrapped, the backups stay stock over a re-run, and gui-switcher reaches helixscreen" {
+    local run s
+    for run in first second; do
+        found_any=false
+        run stop_cc1_competing_uis
+        [ "$status" -eq 0 ]
+        for s in grumpyscreen guppyscreen atomscreen; do
+            grep -q "HELIXSCREEN_WRAPPER" "$MOCK_ROOT/etc/init.d/$s" && [ -x "$MOCK_ROOT/etc/init.d/$s" ] ||
+                fail "$run run: $s is not wrapped"
+            grep -q "Stock COSMOS $s" "$MOCK_ROOT/etc/init.d/$s.helix-bak" &&
+                ! grep -q "HELIXSCREEN_WRAPPER" "$MOCK_ROOT/etc/init.d/$s.helix-bak" ||
+                fail "$run run: $s backup is not the stock script"
+        done
     done
-}
-
-@test "cc1: backs up original grumpyscreen to .helix-bak" {
-    found_any=false
-    run stop_cc1_competing_uis
-    [ "$status" -eq 0 ]
-    [ -f "$MOCK_ROOT/etc/init.d/grumpyscreen.helix-bak" ]
-    grep -q "Stock COSMOS grumpyscreen" "$MOCK_ROOT/etc/init.d/grumpyscreen.helix-bak"
-}
-
-@test "cc1: each sibling .helix-bak holds the STOCK original, not the wrapper" {
-    found_any=false
-    run stop_cc1_competing_uis
-    [ "$status" -eq 0 ]
-    for s in grumpyscreen guppyscreen atomscreen; do
-        [ -f "$MOCK_ROOT/etc/init.d/$s.helix-bak" ]
-        grep -q "Stock COSMOS $s" "$MOCK_ROOT/etc/init.d/$s.helix-bak"
-        # The backup must be the real UI, never our own wrapper.
-        refute grep -q "HELIXSCREEN_WRAPPER" "$MOCK_ROOT/etc/init.d/$s.helix-bak"
-    done
-}
-
-@test "cc1: idempotent — does not re-wrap an already-wrapped grumpyscreen" {
-    found_any=false
-    run stop_cc1_competing_uis
-    [ "$status" -eq 0 ]
-    # Capture wrapper content + backup mtime after first run
-    cp -p "$MOCK_ROOT/etc/init.d/grumpyscreen.helix-bak" "$MOCK_ROOT/bak1"
-    sleep 1
-    run stop_cc1_competing_uis
-    [ "$status" -eq 0 ]
-    # Backup must NOT have been overwritten with the wrapper itself
-    diff "$MOCK_ROOT/bak1" "$MOCK_ROOT/etc/init.d/grumpyscreen.helix-bak"
-    # Backup still contains the original content, not the wrapper marker
-    ! grep -q "HELIXSCREEN_WRAPPER" "$MOCK_ROOT/etc/init.d/grumpyscreen.helix-bak"
-}
-
-@test "cc1: idempotent re-run does not overwrite any sibling .helix-bak" {
-    found_any=false
-    run stop_cc1_competing_uis
-    [ "$status" -eq 0 ]
-    for s in grumpyscreen guppyscreen atomscreen; do
-        cp -p "$MOCK_ROOT/etc/init.d/$s.helix-bak" "$MOCK_ROOT/$s.bak1"
-    done
-    sleep 1
-    run stop_cc1_competing_uis
-    [ "$status" -eq 0 ]
-    for s in grumpyscreen guppyscreen atomscreen; do
-        diff "$MOCK_ROOT/$s.bak1" "$MOCK_ROOT/etc/init.d/$s.helix-bak"
-        refute grep -q "HELIXSCREEN_WRAPPER" "$MOCK_ROOT/etc/init.d/$s.helix-bak"
-    done
-}
-
-@test "cc1: gui-switcher invoking grumpyscreen now reaches helixscreen" {
-    found_any=false
-    stop_cc1_competing_uis >/dev/null
-    # Simulate gui-switcher's call path: exec /etc/init.d/<config-manager value> start
     run "$MOCK_ROOT/etc/init.d/grumpyscreen" start
     [ "$status" -eq 0 ]
     [[ "$output" == *"helixscreen start"* ]]
 }
 
-@test "cc1: cosmos.conf is NOT set to helixscreen; sibling screen_ui stays put" {
-    # config-manager get returns grumpyscreen (already a wrapped sibling), so the
-    # function must leave screen_ui untouched — and must NEVER write 'helixscreen'.
-    found_any=false
-    stop_cc1_competing_uis >/dev/null
-    refute grep -q "screen_ui = helixscreen" "$MOCK_ROOT/etc/klipper/config/cosmos.conf"
-    grep -q "^screen_ui = grumpyscreen" "$MOCK_ROOT/etc/klipper/config/cosmos.conf"
-}
-
-@test "cc1: screen_ui set to grumpyscreen when current value is unknown/none" {
-    # Current screen_ui is "none" (not one of the wrapped siblings). The function
-    # tries `config-manager ui screen_ui grumpyscreen` (set form exits 1 in our
-    # mock), then falls back to sed-editing cosmos.conf to grumpyscreen.
-    _make_config_manager none
-    cat > "$MOCK_ROOT/etc/klipper/config/cosmos.conf" <<'EOF'
-[ui]
-screen_ui = none
-web_ui = mainsail
-EOF
-    found_any=false
-    run stop_cc1_competing_uis
-    [ "$status" -eq 0 ]
-    grep -q "^screen_ui = grumpyscreen" "$MOCK_ROOT/etc/klipper/config/cosmos.conf"
-    ! grep -q "screen_ui = helixscreen" "$MOCK_ROOT/etc/klipper/config/cosmos.conf"
+# config-manager's set form always fails, so an unknown screen_ui is edited in
+# cosmos.conf.
+@test "cc1: screen_ui stays a wrapped sibling, an unknown one becomes grumpyscreen, never helixscreen" {
+    local had
+    for had in grumpyscreen none; do
+        _make_config_manager "$had"
+        printf '[ui]\nscreen_ui = %s\n' "$had" > "$MOCK_ROOT/etc/klipper/config/cosmos.conf"
+        found_any=false
+        run stop_cc1_competing_uis
+        [ "$status" -eq 0 ] || fail "$had: $output"
+        grep -qx "screen_ui = grumpyscreen" "$MOCK_ROOT/etc/klipper/config/cosmos.conf" ||
+            fail "$had: $(cat "$MOCK_ROOT/etc/klipper/config/cosmos.conf")"
+    done
 }
 
 @test "cc1: a sibling with no stock init script is skipped (no wrapper, no backup)" {
@@ -218,13 +142,4 @@ EOF
     # The present siblings are still wrapped.
     grep -q "HELIXSCREEN_WRAPPER" "$MOCK_ROOT/etc/init.d/grumpyscreen"
     grep -q "HELIXSCREEN_WRAPPER" "$MOCK_ROOT/etc/init.d/guppyscreen"
-}
-
-@test "cc1: missing grumpyscreen init script is a no-op (no wrapper, no error)" {
-    rm -f "$MOCK_ROOT/etc/init.d/grumpyscreen"
-    found_any=false
-    run stop_cc1_competing_uis
-    [ "$status" -eq 0 ]
-    [ ! -f "$MOCK_ROOT/etc/init.d/grumpyscreen" ]
-    [ ! -f "$MOCK_ROOT/etc/init.d/grumpyscreen.helix-bak" ]
 }

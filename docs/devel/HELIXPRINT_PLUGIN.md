@@ -93,7 +93,7 @@ most, because it is the one that is not always connected and cannot afford to re
 | `src/ui/plugin/ui_plugin_overview_overlay.cpp` | Advanced > HelixPrint Plugin, the read-only overview |
 | `src/plugin/plugin_permissions.cpp#is_readonly_moonraker_method` | The read-only method list, including the HelixPrint reads a Lua plugin may call |
 | `src/api/moonraker_gcode_guards.cpp#reject_plugin_rpc` | Refuses every other `server.helix.*` method from a Lua plugin |
-| `tests/unit/test_helix_plugin_features.cpp`, `tests/unit/test_plugin_feature_row.cpp` | `[plugin_feature]`: the decision functions and the row |
+| `tests/unit/test_helix_print_api.cpp`, `tests/unit/test_plugin_feature_row.cpp` | `[plugin_feature]`: the decision functions and the row |
 
 ---
 
@@ -489,6 +489,13 @@ largest embedded PNG, else a generated shaded isometric view of the extrusion he
 transparent background, at most `ISO_MAX_COLUMNS` columns a side) because Moonraker's metadata had none;
 listing it in Moonraker's metadata is best effort across versions. `objects` keeps label-only
 objects (`; printing object`, `M486`) that Klipper cannot exclude.
+
+A record also has a `revision`. Raise `RECORD_REVISION` when a field is added, so every file is
+read again in the background; raise the schema only for a change an older screen must not read,
+since it drops a record of another schema whole. Revision 2 added `bed`: the plate settings as
+written, every line that names the bed with its number and layer, and the command words the file
+runs, for the build plate check ([PRINT_START_INTEGRATION.md](PRINT_START_INTEGRATION.md), Build
+plate).
 
 **Layer index sidecar.** `.helix_index/<path>.layers.jsonl`, shared with power-loss recovery:
 a header with the file's identity (size, mtime, sha1 of the first and last 64 KB), one line per

@@ -285,12 +285,12 @@ compute_machine_op_gating(bool print_blocks_op, bool reset_moves_filament, bool 
  *
  * No production surface calls it: AmsOperationSidebar gates through
  * decide_filament_actions() (filament_action_set.h). The unit tests in
- * tests/unit/test_filament_op_slot_resolver.cpp pin this mapping.
+ * tests/unit/test_filament_op_dispatch.cpp pin this mapping.
  *
  * @param filament_loaded    ams_filament_loaded — something is at the toolhead.
  * @param system_busy        AmsSystemInfo::is_busy(); false when there is no backend.
  * @param lifecycle          The derived PrintState (print_lifecycle subject).
- * @param backend_self_homes AmsBackend::filament_ops_self_home(); false when
+ * @param backend_self_homes AmsBackend::paused_refuses_filament_ops(); false when
  *                           there is no backend, per print_blocks_filament_op().
  */
 /// The two stops every sidebar filament op shares: an op already running, and
@@ -377,7 +377,7 @@ compute_machine_op_gating(bool print_blocks_op, bool reset_moves_filament, bool 
  * @param bypass_loaded      read_unload_target_loaded() for kExternalSpoolSlot.
  * @param system_busy        AmsSystemInfo::is_busy(); false with no backend.
  * @param lifecycle          The derived PrintState.
- * @param backend_self_homes AmsBackend::filament_ops_self_home(); false with none.
+ * @param backend_self_homes AmsBackend::paused_refuses_filament_ops(); false with none.
  */
 [[nodiscard]] inline OpButtonState build_external_spool_gating_state(bool bypass_loaded,
                                                                      bool system_busy,

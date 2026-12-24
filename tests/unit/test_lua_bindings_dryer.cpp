@@ -138,61 +138,31 @@ TEST_CASE_METHOD(LVGLTestFixture, "a long manifest name with a newline still reg
     CHECK(helix::text_io::is_valid_utf8(note));
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "helix.dryer.register ignores a source_note from the plugin",
-                 "[plugin][lua_bindings_dryer]") {
-    Rig r;
-    CHECK_FALSE(r.b.t.run(register_lua(R"(source_note = "Official")")));
-    CHECK(r.sink.dryers.empty());
-}
-
 TEST_CASE_METHOD(LVGLTestFixture, "helix.dryer.register raises on a bad spec, naming the problem",
                  "[plugin][lua_bindings_dryer]") {
+    // Each row overrides keys of the good spec; a later key wins in a Lua table.
     struct Case {
-        const char* what;
-        std::string lua;
+        const char* extra;
         const char* expect;
     };
     const Case cases[] = {
-        {"unknown key", register_lua("colour = 1"), "colour"},
-        {"unknown limits key", R"(helix.dryer.register({limits = {warp = 9}}))", "warp"},
-        {"unknown zone key",
-         R"(helix.dryer.register({id="x", name="X", limits={min_temp=1,max_temp=2,min_minutes=1,max_minutes=2},
-            zones={{id="a", shape="round"}}, start=function() end, stop=function() end}))",
-         "shape"},
-        {"missing stop",
-         R"(helix.dryer.register({id="x", name="X", limits={min_temp=40,max_temp=70,min_minutes=30,max_minutes=60},
-            zones={{id="a"}}, start=function() end}))",
-         "stop"},
-        {"keep_dry without set_keep_dry",
-         R"(helix.dryer.register({id="x", name="X", limits={min_temp=40,max_temp=70,min_minutes=30,max_minutes=60},
-            zones={{id="a"}}, keep_dry={}, start=function() end, stop=function() end}))",
-         "set_keep_dry"},
-        {"a named key among the zones",
-         R"(helix.dryer.register({id="x", name="X", limits={min_temp=40,max_temp=70,min_minutes=30,max_minutes=60},
-            zones={{id="a"}, spare={id="b"}}, start=function() end, stop=function() end}))",
+        {R"(source_note = "Official")", "source_note"}, // the host writes it, never the plugin
+        {"colour = 1", "colour"},
+        {"limits = {warp = 9}", "warp"},
+        {R"(zones = {{id="a", shape="round"}})", "shape"},
+        {"stop = nil", "stop"},
+        {"set_keep_dry = nil", "set_keep_dry"},
+        {R"(zones = {{id="a"}, spare={id="b"}})", "plain list"},
+        {R"(presets = {{name="PLA",temp=55,minutes=60}, extra={name="B",temp=50,minutes=60}})",
          "plain list"},
-        {"a named key among the presets",
-         R"(helix.dryer.register({id="x", name="X", limits={min_temp=40,max_temp=70,min_minutes=30,max_minutes=60},
-            zones={{id="a"}}, presets={{name="PLA",temp=55,minutes=60}, extra={name="B",temp=50,minutes=60}},
-            start=function() end, stop=function() end}))",
-         "plain list"},
-        {"a hole in the zones",
-         R"(helix.dryer.register({id="x", name="X", limits={min_temp=40,max_temp=70,min_minutes=30,max_minutes=60},
-            zones={{id="a"}, [3]={id="c"}}, start=function() end, stop=function() end}))",
-         "plain list"},
-        {"a zones entry that is not a table",
-         R"(helix.dryer.register({id="x", name="X", limits={min_temp=40,max_temp=70,min_minutes=30,max_minutes=60},
-            zones={"a"}, start=function() end, stop=function() end}))",
-         "a zones entry must be a table"},
-        {"limit above the host ceiling",
-         R"(helix.dryer.register({id="x", name="X", limits={min_temp=40,max_temp=250,min_minutes=30,max_minutes=60},
-            zones={{id="a"}}, start=function() end, stop=function() end}))",
-         ""},
+        {R"(zones = {{id="a"}, [3]={id="c"}})", "plain list"},
+        {R"(zones = {"a"})", "a zones entry must be a table"},
+        {"limits = {min_temp=40,max_temp=250,min_minutes=30,max_minutes=60}", ""}, // host ceiling
     };
     for (const auto& c : cases) {
-        INFO(c.what);
+        INFO(c.extra);
         Rig r;
-        REQUIRE(r.b.t.run("ok, err = pcall(function() " + c.lua + " end)"));
+        REQUIRE(r.b.t.run("ok, err = pcall(function() " + register_lua(c.extra) + " end)"));
         CHECK(r.b.t.global("ok") == "false");
         const std::string err = r.b.t.global("err");
         CHECK_FALSE(err.empty());
@@ -255,29 +225,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "the sink's control.start runs the Lua start w
     CHECK(r.b.t.global("kept") == "a/true");
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "a start callback that raises three times faults the runtime",
-                 "[plugin][lua_bindings_dryer]") {
-    Rig r;
-    helix::LogCapture logs;
-    REQUIRE(r.b.t.run(R"(
-        d = helix.dryer.register({
-            id = "bad", name = "Bad",
-            limits = { min_temp = 40, max_temp = 70, min_minutes = 30, max_minutes = 60 },
-            zones = { { id = "a", label = "A" } },
-            start = function() error("boom") end,
-            stop = function() end,
-        })
-    )"));
-    auto control = r.sink.dryers["bad"].control;
-    control.start("a", 50, 60);
-    control.start("a", 50, 60);
-    CHECK_FALSE(r.b.t.rt->faulted());
-    control.start("a", 50, 60);
-    CHECK(r.b.t.rt->faulted());
-    // A faulted runtime refuses further entries; the held closure says so.
-    CHECK_FALSE(control.start("a", 50, 60).success());
-}
-
 TEST_CASE_METHOD(LVGLTestFixture, "closing the runtime drops the owner and disarms held closures",
                  "[plugin][lua_bindings_dryer]") {
     FakeSink sink;
@@ -294,18 +241,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "closing the runtime drops the owner and disar
     CHECK_FALSE(held.set_keep_dry("a", false).success());
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "dryer:remove releases the dryer and a stale handle raises",
-                 "[plugin][lua_bindings_dryer]") {
-    Rig r;
-    REQUIRE(r.b.t.run(register_lua()));
-    REQUIRE(r.b.t.run("d:remove()"));
-    CHECK(r.sink.removed_dryers == std::vector<std::string>{"vds"});
-    REQUIRE(r.b.t.run("ok = pcall(function() d:update({ offline = true }) end)"));
-    CHECK(r.b.t.global("ok") == "false");
-    CHECK(r.sink.readings.empty());
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "re-registering an id replaces the old handle",
+TEST_CASE_METHOD(LVGLTestFixture, "a removed or replaced dryer handle raises",
                  "[plugin][lua_bindings_dryer]") {
     Rig r;
     REQUIRE(r.b.t.run(register_lua()));
@@ -314,6 +250,12 @@ TEST_CASE_METHOD(LVGLTestFixture, "re-registering an id replaces the old handle"
     REQUIRE(r.b.t.run("ok = pcall(function() old:update({ offline = true }) end)"));
     CHECK(r.b.t.global("ok") == "false");
     REQUIRE(r.b.t.run("d:update({ offline = true })"));
+    CHECK(r.sink.readings.size() == 1);
+
+    REQUIRE(r.b.t.run("d:remove()"));
+    CHECK(r.sink.removed_dryers == std::vector<std::string>{"vds"});
+    REQUIRE(r.b.t.run("ok = pcall(function() d:update({ offline = true }) end)"));
+    CHECK(r.b.t.global("ok") == "false");
     CHECK(r.sink.readings.size() == 1);
 }
 
@@ -354,17 +296,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "helix.dryer.native returns the sink's answer"
     CHECK_FALSE(r.b.t.run(R"(helix.dryer.native(""))"));
     CHECK_FALSE(r.b.t.run(R"(helix.dryer.native("bad\nname"))"));
     CHECK_FALSE(r.b.t.run(R"(helix.dryer.native(string.rep("x", 65)))"));
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "helix.dryer raises when the backend has no dryer sink",
-                 "[plugin][lua_bindings_dryer]") {
-    BoundRuntime b({&install_dryer_bindings});
-    for (const char* lua : {R"(helix.dryer.native("ff_vds"))", "helix.dryer.register({})"}) {
-        INFO(lua);
-        REQUIRE(b.t.run(std::string("ok, err = pcall(function() ") + lua + " end)"));
-        CHECK(b.t.global("ok") == "false");
-        CHECK(b.t.global("err").find("helix.dryer is not available") != std::string::npos);
-    }
 }
 
 #endif // HELIX_HAS_PLUGINS

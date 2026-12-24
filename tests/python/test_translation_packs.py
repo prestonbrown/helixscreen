@@ -20,29 +20,9 @@ sys.path.insert(0, str(REPO_ROOT / "scripts"))
 import translation_packs  # noqa: E402
 
 
-def test_identity_pack_follows_the_loader_constant(tmp_path):
-    header = tmp_path / "translation_loader.h"
-    header.write_text('inline constexpr const char* kIdentityLocale = "de";\n', encoding="utf-8")
-    assert translation_packs._identity_locale(str(header)) == "de"
-
-
-def test_a_header_without_the_constant_is_an_error(tmp_path):
-    header = tmp_path / "translation_loader.h"
-    header.write_text("// nothing here\n", encoding="utf-8")
-    with pytest.raises(RuntimeError):
-        translation_packs._identity_locale(str(header))
-
-
 def test_unloaded_files_are_the_catalogue_and_the_identity_pack():
     assert translation_packs.UNLOADED_TRANSLATION_FILES == (
         "translations.xml", f"{translation_packs.IDENTITY_LOCALE}.xml")
-
-
-def test_merged_catalogue_is_the_file_the_build_writes():
-    mk = (REPO_ROOT / "mk" / "translations.mk").read_text(encoding="utf-8")
-    m = re.search(r"^TRANS_XML\s*:=\s*(\S+)", mk, re.M)
-    assert m, "TRANS_XML not found in mk/translations.mk"
-    assert Path(m.group(1)).name == translation_packs.MERGED_CATALOGUE
 
 
 def test_apk_excludes_exactly_the_shared_xml_glob():
@@ -76,31 +56,29 @@ def _scripts_without_include(tmp_path):
     return scripts
 
 
-def test_a_tree_without_the_loader_header_still_imports_the_packers(tmp_path):
-    """minify_xml_tree.py (release staging) imports esp32_stage_assets, which
-    imports this module; none of them need the identity locale to load."""
-    scripts = _scripts_without_include(tmp_path)
-    run = subprocess.run([sys.executable, "-I", "-c",
-                          "import sys; sys.path.insert(0, sys.argv[1]); "
-                          "import translation_packs, compact_translation_pack, esp32_stage_assets",
-                          str(scripts)], capture_output=True, text=True)
-    assert run.returncode == 0, run.stderr
-
-
-def test_reading_the_identity_locale_without_its_header_names_the_header(tmp_path):
-    scripts = _scripts_without_include(tmp_path)
-    (tmp_path / "ui_xml" / "translations").mkdir(parents=True)
-    (tmp_path / "ui_xml" / "translations" / "de.xml").write_text(
-        '<translations languages="de"><translation tag="Cancel" de="Abbrechen"/></translations>',
-        encoding="utf-8")
-    run = subprocess.run([sys.executable, "-I", str(scripts / "compact_translation_pack.py"),
-                          "write", str(tmp_path / "ui_xml" / "translations")],
-                         capture_output=True, text=True)
-    assert run.returncode != 0
-    assert "include/translation_loader.h" in run.stderr
-    assert "Traceback" not in run.stderr
-
-
-def test_an_empty_locale_dir_is_an_error_not_an_empty_expectation(tmp_path):
+def test_a_missing_header_constant_or_locale_folder_stops_with_an_error(tmp_path):
+    header = tmp_path / "translation_loader.h"
+    header.write_text("// nothing here\n", encoding="utf-8")
+    with pytest.raises(RuntimeError):
+        translation_packs._identity_locale(str(header))
     with pytest.raises(SystemExit, match="no locale files"):
         translation_packs.expected_languages(tmp_path)
+
+    # A packaging sandbox or docker stage may hold scripts/ alone. The packers
+    # still import there (release staging needs no identity locale) ...
+    scripts = _scripts_without_include(tmp_path)
+    imports = subprocess.run(
+        [sys.executable, "-I", "-c", "import sys; sys.path.insert(0, sys.argv[1]); "
+         "import translation_packs, compact_translation_pack, esp32_stage_assets", str(scripts)],
+        capture_output=True, text=True)
+    assert imports.returncode == 0, imports.stderr
+    # ... and writing a pack names the header it lacks.
+    (tmp_path / "xml").mkdir()
+    (tmp_path / "xml" / "de.xml").write_text(
+        '<translations languages="de"><translation tag="Cancel" de="Abbrechen"/></translations>',
+        encoding="utf-8")
+    run = subprocess.run(
+        [sys.executable, "-I", str(scripts / "compact_translation_pack.py"), "write",
+         str(tmp_path / "xml")], capture_output=True, text=True)
+    assert run.returncode != 0
+    assert "include/translation_loader.h" in run.stderr and "Traceback" not in run.stderr

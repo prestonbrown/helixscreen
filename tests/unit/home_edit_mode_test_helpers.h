@@ -8,9 +8,8 @@
  * Both entry conditions for grid edit mode — the lock screen and the Touch &
  * Input kill switch — are checked inside should_suppress_edit_mode(), a static
  * function in ui_panel_home.cpp. The only seam that reaches it is the
- * LV_EVENT_LONG_PRESSED handler the XML wires onto the carousel host, so both
- * test files drive that handler and share the setup below rather than keeping
- * two copies of it.
+ * LV_EVENT_LONG_PRESSED handler the XML wires onto the carousel host, so the
+ * tests drive that handler and share the setup below.
  *
  * Header-only and used from more than one translation unit, so everything here
  * is either `inline` or a class definition.

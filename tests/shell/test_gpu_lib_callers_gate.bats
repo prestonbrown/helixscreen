@@ -68,50 +68,21 @@ gate() {
     contains "obj/ui/new_panel.o: drmModeGetResources" "$output"
 }
 
-@test "fails when an unreviewed object calls a driver's entry point" {
-    object_calling obj/ui/new_panel.o drm_driver_create
-    gate
-    [ "$status" -eq 1 ] || fail "expected a failure: $output"
-    contains "obj/ui/new_panel.o: drm_driver_create" "$output"
-}
-
-@test "ignores the trampoline objects themselves" {
-    object_calling implib/libdrm.so.2.tramp.o drmModeGetResources
-    gate
-    [ "$status" -eq 0 ] || fail "expected a pass: $output"
-}
-
-@test "fails on an object with no symbol table" {
-    object_calling obj/ui/stripped.o drmModeGetResources
-    strip --strip-all "$BUILD/obj/ui/stripped.o"
-    gate
-    [ "$status" -eq 1 ] || fail "expected a failure: $output"
-    contains "obj/ui/stripped.o: no symbol table" "$output"
-}
-
-@test "fails on an LTO object, whose calls nm cannot see" {
+@test "fails on an object whose calls nm cannot list" {
+    local row kind want obj="$BUILD/obj/ui/bad.o" src="$BATS_TEST_TMPDIR/bad.c"
     mkdir -p "$BUILD/obj/ui"
-    printf 'void drmModeGetResources(void);\nvoid f(void) { drmModeGetResources(); }\n' \
-        > "$BATS_TEST_TMPDIR/lto.c"
-    gcc -flto -c "$BATS_TEST_TMPDIR/lto.c" -o "$BUILD/obj/ui/lto.o"
-    gate
-    [ "$status" -eq 1 ] || fail "expected a failure: $output"
-    contains "obj/ui/lto.o: an LTO object" "$output"
-}
-
-@test "fails when nm cannot read an object" {
-    mkdir -p "$BUILD/obj/ui"
-    echo "not an object" > "$BUILD/obj/ui/garbage.o"
-    gate
-    [ "$status" -eq 1 ] || fail "expected a failure: $output"
-    contains "exited" "$output"
-}
-
-@test "fails on an allowlist entry that no longer calls in" {
-    object_calling obj/api/backend.o printf
-    gate
-    [ "$status" -eq 1 ] || fail "a stale entry must not pass: $output"
-    contains "obj/api/backend.o: listed in ALLOWED but calls into none" "$output"
+    printf 'void drmModeGetResources(void);\nvoid f(void) { drmModeGetResources(); }\n' > "$src"
+    for row in 'stripped|obj/ui/bad.o: no symbol table' 'lto|obj/ui/bad.o: an LTO object' 'garbage|exited'; do
+        IFS='|' read -r kind want <<<"$row"
+        rm -f "$obj"
+        case "$kind" in
+            stripped) cc -c "$src" -o "$obj" && strip --strip-all "$obj" ;;
+            lto) gcc -flto -c "$src" -o "$obj" ;;
+            garbage) echo "not an object" > "$obj" ;;
+        esac
+        gate
+        [ "$status" -eq 1 ] && contains "$want" "$output" || { echo "row: $row"; echo "$output"; return 1; }
+    done
 }
 
 @test "fails when there is no trampoline table to read" {

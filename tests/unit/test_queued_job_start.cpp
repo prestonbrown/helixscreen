@@ -36,26 +36,16 @@
 #include <memory>
 #include <optional>
 #include <string>
-#include <vector>
 
 #include "../catch_amalgamated.hpp"
 
 using helix::PlantedGcode;
 using helix::PrintJobState;
-using helix::queue::QueuedJobOptions;
 using helix::queue::QueuedJobStarter;
 using helix::test::NotificationLog;
 using helix::test::set_wire_state;
 using helix::test::WarningLog;
 using Outcome = QueuedJobStarter::Outcome;
-
-TEST_CASE("saved_option_state answers from the saved entry", "[queued_job_start]") {
-    const QueuedJobOptions saved{"part.gcode", {{"bed_mesh", false}, {"qgl", true}}};
-    CHECK(helix::queue::saved_option_state(saved, "bed_mesh") == 0);
-    CHECK(helix::queue::saved_option_state(saved, "qgl") == 1);
-    CHECK(helix::queue::saved_option_state(saved, "z_tilt") == -1);
-    CHECK(helix::queue::saved_option_state(QueuedJobOptions{}, "bed_mesh") == -1);
-}
 
 namespace {
 
@@ -101,27 +91,11 @@ class StarterFixture : public helix::test::QueuedStartMockedFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(StarterFixture, "a busy printer refuses before anything is sent",
-                 "[queued_job_start]") {
-    set_wire_state(get_printer_state(), PrintJobState::PRINTING);
-    settle();
-    const int reads = mock_client_.call_count("server.database.get_item");
-
-    WarningLog warnings;
-    start(entry("0001", "3DBenchy.gcode"));
-
-    REQUIRE(outcome.has_value());
-    CHECK(*outcome == Outcome::Refused);
-    CHECK(warnings.contains("3DBenchy.gcode"));
-    CHECK(mock_client_.call_count("server.database.get_item") == reads);
-    CHECK_FALSE(starter->in_flight());
-    CHECK(queue_has("0001"));
-}
-
-TEST_CASE_METHOD(StarterFixture, "a second start while one is in flight is refused",
+TEST_CASE_METHOD(StarterFixture,
+                 "an in-flight start refuses a second, then the controller refuses it",
                  "[queued_job_start]") {
     mock_client_.defer_next("server.database.get_item");
-    starter->start(entry("0001", "3DBenchy.gcode"));
+    start(entry("0001", "3DBenchy.gcode"));
     REQUIRE(starter->in_flight());
 
     std::optional<Outcome> second;
@@ -131,23 +105,12 @@ TEST_CASE_METHOD(StarterFixture, "a second start while one is in flight is refus
     CHECK(*second == Outcome::Refused);
     CHECK(starter->in_flight());
 
-    // End the first start without a print.
-    set_wire_state(get_printer_state(), PrintJobState::PRINTING);
-    mock_client_.fire_deferred("server.database.get_item");
-    settle();
-    CHECK_FALSE(starter->in_flight());
-}
-
-TEST_CASE_METHOD(StarterFixture, "a controller refusal ends the start", "[queued_job_start]") {
-    mock_client_.defer_next("server.database.get_item");
-    start(entry("0001", "3DBenchy.gcode"));
-    REQUIRE(starter->in_flight());
-
     // The printer took another job while the saved options were read.
     set_wire_state(get_printer_state(), PrintJobState::PRINTING);
     mock_client_.fire_deferred("server.database.get_item");
     settle();
 
+    CHECK_FALSE(starter->in_flight());
     REQUIRE(outcome.has_value());
     CHECK(*outcome == Outcome::NotStarted);
     CHECK(starts() == 0);
@@ -190,7 +153,7 @@ TEST_CASE_METHOD(StarterFixture,
 
 TEST_CASE_METHOD(StarterFixture,
                  "an empty-slot block offers Force and Remap; Remap opens the file view",
-                 "[queued_job_start]") {
+                 "[queued_job_start][teardown]") {
     // One lane, empty: tool 0 maps to it.
     helix::test::ScopedMockAms ams({{0xFF0000, "PETG"}});
     ams.load(0, 0xFF0000, "PETG", helix::SlotStatus::EMPTY);
@@ -238,27 +201,13 @@ TEST_CASE_METHOD(StarterFixture,
         CHECK(*outcome == Outcome::NotStarted);
         CHECK(starts() == 0);
     }
-
-    StaticPanelRegistry::instance().destroy_all();
-}
-
-TEST_CASE_METHOD(StarterFixture, "the pre-flight dialog of an abandoned start drives nothing",
-                 "[queued_job_start][teardown]") {
-    helix::test::ScopedMockAms ams({{0xFF0000, "PETG"}});
-    ams.load(0, 0xFF0000, "PETG", helix::SlotStatus::EMPTY);
-    PlantedGcode file("tile_abandon_dialog.gcode", "", kPetgFile);
-    StaticPanelRegistry::instance().destroy_all();
-    start(entry("0001", file.name()));
-    lv_obj_t* dialog = ModalStack::instance().top_dialog();
-    REQUIRE(dialog != nullptr);
-    REQUIRE(lv_obj_find_by_name(dialog, "btn_tertiary") != nullptr); // the pre-flight modal
-
-    starter->abandon();
-    press("btn_primary"); // Print Anyway, after the printer went away
-
-    CHECK(starts() == 0);
-    CHECK_FALSE(starter->in_flight());
-    CHECK_FALSE(outcome.has_value());
+    SECTION("the dialog of an abandoned start drives nothing") {
+        starter->abandon();
+        press("btn_primary"); // Print Anyway, after the printer went away
+        CHECK(starts() == 0);
+        CHECK_FALSE(starter->in_flight());
+        CHECK_FALSE(outcome.has_value());
+    }
 
     StaticPanelRegistry::instance().destroy_all();
 }
@@ -274,30 +223,16 @@ std::string file_view_job(MoonrakerAPI* api) {
 
 } // namespace
 
-TEST_CASE_METHOD(StarterFixture,
-                 "a printer-stop check that did not run opens the file view, never starts",
+TEST_CASE_METHOD(StarterFixture, "a job Home cannot check opens in the file view, never starts",
                  "[queued_job_start]") {
-    PlantedGcode file("tile_unchecked.gcode", "", kPetgFile);
+    // Unread macros leave the printer-stopping command check NotRun; a .3mf has no check at all.
+    const bool is_3mf = GENERATE(false, true);
+    PlantedGcode file(is_3mf ? "tile_project.gcode.3mf" : "tile_unchecked.gcode", "",
+                      is_3mf ? "PK\x03\x04" : kPetgFile);
     StaticPanelRegistry::instance().destroy_all();
-    // Unread macros leave the file's printer-stopping command check NotRun.
-    helix::MacroParamCache::instance().clear();
-
-    start(entry("0001", file.name()));
-
-    REQUIRE(outcome.has_value());
-    CHECK(*outcome == Outcome::OpenedFileView);
-    CHECK(file_view_job(api_.get()) == "0001");
-    CHECK(starts() == 0);
-    CHECK(queue_has("0001"));
-    CHECK_FALSE(starter->in_flight());
-
-    StaticPanelRegistry::instance().destroy_all();
-}
-
-TEST_CASE_METHOD(StarterFixture, "a queued .3mf opens in the file view and starts nothing",
-                 "[queued_job_start]") {
-    PlantedGcode file("tile_project.gcode.3mf", "", "PK\x03\x04");
-    StaticPanelRegistry::instance().destroy_all();
+    if (!is_3mf) {
+        helix::MacroParamCache::instance().clear();
+    }
     NotificationLog infos(NotificationLog::Kind::Info);
 
     start(entry("0001", file.name()));
@@ -308,6 +243,7 @@ TEST_CASE_METHOD(StarterFixture, "a queued .3mf opens in the file view and start
     CHECK(file_view_job(api_.get()) == "0001");
     CHECK(starts() == 0);
     CHECK(queue_has("0001"));
+    CHECK_FALSE(starter->in_flight());
 
     StaticPanelRegistry::instance().destroy_all();
 }

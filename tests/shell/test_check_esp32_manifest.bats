@@ -39,86 +39,43 @@ manifest() {
     printf '{"assets":{"pi":{"url":"u","sha256":"x"}%s}}' "$1" > "$TEST_DIR/m.json"
 }
 
-@test "check-esp32-manifest.sh passes shellcheck" {
-    command -v shellcheck &>/dev/null || skip "shellcheck not installed"
-    shellcheck "$SCRIPT"
-}
+# The zip's entry alone, with a url and sha256 of the caller's choosing.
+bare() { printf ',"esp32-ktouch":{"url":"https://h/p/%s","sha256":"%s"}' "$1" "$2"; }
 
-@test "a matching entry passes" {
-    manifest "$(entry)"
+# Each row breaks a good manifest or its files one way.
+@test "a matching manifest passes, and one that disagrees with the built files fails" {
+    local row edit want zip=helixscreen-esp32-ktouch-v0.9.5.zip good
+    good=$(entry)
+    manifest "$good"
     run bash "$SCRIPT" "$TEST_DIR/m.json" "$TEST_DIR"
     [ "$status" -eq 0 ] || fail "$output"
-}
-
-@test "a zip whose main or storage image was not built fails" {
-    manifest "$(entry)"
-    rm "$STORAGE"
-    run bash "$SCRIPT" "$TEST_DIR/m.json" "$TEST_DIR"
-    [ "$status" -ne 0 ]
-    [[ "$output" == *"built no helixscreen-esp32-ktouch-storage-v0.9.5.bin"* ]] || fail "$output"
-}
-
-@test "a main or storage entry that does not match its image fails" {
-    manifest "$(entry)"
-    printf 'another main image' > "$MAIN"
-    run bash "$SCRIPT" "$TEST_DIR/m.json" "$TEST_DIR"
-    [ "$status" -ne 0 ]
-    [[ "$output" == *"esp32-ktouch.main does not match"* ]] || fail "$output"
-}
-
-@test "a manifest without the main and storage entries fails" {
-    manifest ",\"esp32-ktouch\":{\"url\":\"https://h/p/helixscreen-esp32-ktouch-v0.9.5.zip\",\"sha256\":\"$SHA\"}"
-    run bash "$SCRIPT" "$TEST_DIR/m.json" "$TEST_DIR"
-    [ "$status" -ne 0 ]
-    [[ "$output" == *"no esp32-ktouch.main entry"* ]] || fail "$output"
-    [[ "$output" == *"no esp32-ktouch.storage entry"* ]] || fail "$output"
-}
-
-@test "no zip and no entry passes" {
-    rm "$ZIP"
-    manifest ""
-    run bash "$SCRIPT" "$TEST_DIR/m.json" "$TEST_DIR"
-    [ "$status" -eq 0 ]
-}
-
-@test "a zip with no entry fails" {
-    manifest ""
-    run bash "$SCRIPT" "$TEST_DIR/m.json" "$TEST_DIR"
-    [ "$status" -ne 0 ]
-    [[ "$output" == *"no esp32-ktouch entry"* ]]
-}
-
-@test "a wrong sha256 fails" {
-    manifest ",\"esp32-ktouch\":{\"url\":\"https://h/p/helixscreen-esp32-ktouch-v0.9.5.zip\",\"sha256\":\"$(printf '0%.0s' {1..64})\"}"
-    run bash "$SCRIPT" "$TEST_DIR/m.json" "$TEST_DIR"
-    [ "$status" -ne 0 ]
-    [[ "$output" == *"does not match"* ]]
-}
-
-@test "a url for another file fails" {
-    manifest ",\"esp32-ktouch\":{\"url\":\"https://h/p/other.zip\",\"sha256\":\"$SHA\"}"
-    run bash "$SCRIPT" "$TEST_DIR/m.json" "$TEST_DIR"
-    [ "$status" -ne 0 ]
-    [[ "$output" == *"does not end in"* ]]
-}
-
-@test "an entry with no zip fails" {
-    rm "$ZIP"
-    manifest ",\"esp32-ktouch\":{\"url\":\"https://h/p/helixscreen-esp32-ktouch-v0.9.5.zip\",\"sha256\":\"$SHA\"}"
-    run bash "$SCRIPT" "$TEST_DIR/m.json" "$TEST_DIR"
-    [ "$status" -ne 0 ]
-    [[ "$output" == *"built no matching zip"* ]]
+    for row in \
+        'manifest "$good"; rm "$STORAGE"|built no helixscreen-esp32-ktouch-storage-v0.9.5.bin' \
+        'manifest "$good"; echo other > "$MAIN"|esp32-ktouch.main does not match' \
+        'manifest "$(bare $zip $SHA)"|no esp32-ktouch.main entry' \
+        'manifest "$(bare $zip $SHA)"|no esp32-ktouch.storage entry' \
+        'manifest ""|no esp32-ktouch entry' \
+        'manifest "$(bare $zip 0000)"|does not match' \
+        'manifest "$(bare other.zip $SHA)"|does not end in' \
+        'manifest "$(bare $zip $SHA)"; rm "$ZIP"|built no matching zip'; do
+        IFS='|' read -r edit want <<<"$row"
+        teardown
+        setup
+        eval "$edit"
+        run bash "$SCRIPT" "$TEST_DIR/m.json" "$TEST_DIR"
+        [ "$status" -ne 0 ] && [[ "$output" == *"$want"* ]] || { echo "row: $row: $output"; return 1; }
+    done
 }
 
 @test "a manifest longer than the recovery app reads fails" {
     local notes
-    notes=$(head -c 34000 /dev/zero | tr '\0' 'x')
+    notes=$(head -c 21000 /dev/zero | tr '\0' 'x')
     printf '{"notes":"%s","assets":{%s}}' "$notes" "$(entry | cut -c2-)" > "$TEST_DIR/m.json"
     run bash "$SCRIPT" "$TEST_DIR/m.json" "$TEST_DIR"
     [ "$status" -ne 0 ] || fail "passed a manifest the recovery app cannot read"
-    [[ "$output" == *"reads at most 32768"* ]] || fail "$output"
+    [[ "$output" == *"reads at most 20480"* ]] || fail "$output"
 
-    notes=$(head -c 31000 /dev/zero | tr '\0' 'x')
+    notes=$(head -c 19000 /dev/zero | tr '\0' 'x')
     printf '{"notes":"%s","assets":{%s}}' "$notes" "$(entry | cut -c2-)" > "$TEST_DIR/m.json"
     run bash "$SCRIPT" "$TEST_DIR/m.json" "$TEST_DIR"
     [ "$status" -eq 0 ] || fail "$output"

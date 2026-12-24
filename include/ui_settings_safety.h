@@ -44,6 +44,7 @@ class SafetySettingsOverlay : public OverlayBase {
     }
 
     void register_callbacks() override;
+    void on_activate() override;
 };
 
 inline SafetySettingsOverlay& get_safety_settings_overlay() {

@@ -1,12 +1,7 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # The community K2 image (prestonbrown/helixscreen#2257) ships HelixScreen's
 # systemd units in its root file system and marks itself with /etc/.k2_custom.
-# Its root is an overlay, so a unit the installer writes to
-# /etc/systemd/system lands in the upper layer and shadows the image's own.
-# The stock-K2 hooks and the procd web-server carve-out assume stock firmware.
-# On that image the installer installs the payload and touches none of them.
 
 WORKTREE_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 
@@ -70,28 +65,21 @@ setup() {
 
 on_community_image() { : > "$HELIX_K2_IMAGE_SENTINEL"; }
 
-@test "hook key: a K2 on the community image gets no platform hooks" {
+@test "hook key: a stock K2 keeps the k2 hooks, the community image gets none" {
+    run resolve_platform_hook_key "k2"
+    [ "$status" -eq 0 ] && [ "$output" = "k2" ] || fail "stock: '$output'"
     on_community_image
     run resolve_platform_hook_key "k2"
-    [ "$status" -eq 0 ]
-    [ -z "$output" ] || fail "expected no hook key, got '$output'"
+    [ "$status" -eq 0 ] && [ -z "$output" ] || fail "image: expected no hook key, got '$output'"
 }
 
-@test "hook key: a stock K2 keeps the k2 hooks" {
-    run resolve_platform_hook_key "k2"
-    [ "$status" -eq 0 ]
-    [ "$output" = "k2" ]
-}
-
-@test "install_service: the community image's units are left alone" {
+@test "install_service: a stock-layout systemd K2 installs our unit, the community image's units are left alone" {
+    install_service "k2"
+    grep -q "helixscreen.service" "$SUDO_LOG" || fail "stock: no unit install recorded"
+    : > "$SUDO_LOG"
     on_community_image
     install_service "k2"
-    [ ! -s "$SUDO_LOG" ] || fail "service step wrote or reloaded: $(cat "$SUDO_LOG")"
-}
-
-@test "install_service: a stock-layout systemd K2 still installs our unit" {
-    install_service "k2"
-    grep -q "helixscreen.service" "$SUDO_LOG" || fail "no unit install recorded"
+    [ ! -s "$SUDO_LOG" ] || fail "image: service step wrote or reloaded: $(cat "$SUDO_LOG")"
 }
 
 @test "install_service: an in-app update on the community image leaves the watcher units alone" {
@@ -112,15 +100,18 @@ on_community_image() { : > "$HELIX_K2_IMAGE_SENTINEL"; }
         || fail "self-update replaced the image's watcher unit"
 }
 
-@test "install_platform_hooks: hooks from an earlier install are removed on the community image" {
+@test "install_platform_hooks: a stock K2 gets the k2 hooks, the community image has them removed" {
+    install_platform_hooks
+    cmp -s "$INSTALL_DIR/assets/config/platform/hooks-k2.sh" "$INSTALL_DIR/platform/hooks.sh" \
+        || fail "stock: k2 hooks not deployed"
+
     on_community_image
-    mkdir -p "$INSTALL_DIR/platform"
     echo "# stale" > "$INSTALL_DIR/platform/hooks.sh"
     # The key lives in printer_data, linked into the install dir.
     export KLIPPER_CONFIG_DIR="$BATS_TEST_TMPDIR/printer_data/config"
     mkdir -p "$KLIPPER_CONFIG_DIR/helixscreen"
     echo "k2" > "$KLIPPER_CONFIG_DIR/helixscreen/.platform_hook"
-    ln -s "$KLIPPER_CONFIG_DIR/helixscreen/.platform_hook" "$INSTALL_DIR/config/.platform_hook"
+    ln -sf "$KLIPPER_CONFIG_DIR/helixscreen/.platform_hook" "$INSTALL_DIR/config/.platform_hook"
 
     install_platform_hooks
 
@@ -129,12 +120,6 @@ on_community_image() { : > "$HELIX_K2_IMAGE_SENTINEL"; }
         || fail "recorded key link left in the install dir"
     [ ! -e "$KLIPPER_CONFIG_DIR/helixscreen/.platform_hook" ] \
         || fail "recorded key left in printer_data: a web update would redeploy the hooks"
-}
-
-@test "install_platform_hooks: a stock K2 still gets the k2 hooks" {
-    install_platform_hooks
-    cmp -s "$INSTALL_DIR/assets/config/platform/hooks-k2.sh" "$INSTALL_DIR/platform/hooks.sh" \
-        || fail "k2 hooks not deployed"
 }
 
 @test "install_camera_k2: the community image's cameras are left alone" {
@@ -154,40 +139,29 @@ on_community_image() { : > "$HELIX_K2_IMAGE_SENTINEL"; }
     [ ! -s "$CALLS" ] || fail "camera step ran on the image: $(cat "$CALLS")"
 }
 
-@test "configure_local_recovery: the community image gets no K2 helper" {
+@test "configure_local_recovery: a stock K2 gets its helper, the community image none" {
+    install_recovery_script() { echo "installed $*" >> "$BATS_TEST_TMPDIR/recovery"; }
+    find_moonraker_conf() { :; }
+
+    configure_local_recovery "k2"
+    grep -q "installed" "$BATS_TEST_TMPDIR/recovery" || fail "stock: no helper"
+
+    rm "$BATS_TEST_TMPDIR/recovery"
     on_community_image
-    install_recovery_script() { echo "installed $*" >> "$BATS_TEST_TMPDIR/recovery"; }
-    find_moonraker_conf() { :; }
-
     configure_local_recovery "k2"
-
-    [ ! -s "$BATS_TEST_TMPDIR/recovery" ] || fail "helper installed: $(cat "$BATS_TEST_TMPDIR/recovery")"
+    [ ! -s "$BATS_TEST_TMPDIR/recovery" ] || fail "image: helper installed: $(cat "$BATS_TEST_TMPDIR/recovery")"
 }
 
-@test "configure_local_recovery: a stock K2 still gets its helper" {
-    install_recovery_script() { echo "installed $*" >> "$BATS_TEST_TMPDIR/recovery"; }
-    find_moonraker_conf() { :; }
+@test "install notices: a stock K2 ships a stock UI and gets the AI notice, the community image neither" {
+    log_warn() { echo "WARN $*"; }
+    run _host_ships_a_stock_ui
+    [ "$status" -eq 0 ] || fail "stock: no stock UI"
+    run print_k2_stock_ai_notice "k2"
+    [ -n "$output" ] || fail "stock: no AI notice"
 
-    configure_local_recovery "k2"
-
-    grep -q "installed" "$BATS_TEST_TMPDIR/recovery"
-}
-
-@test "install notices: no stock UI or stock AI notice on the community image" {
     on_community_image
     run _host_ships_a_stock_ui
     [ "$status" -ne 0 ] || fail "the image is treated as shipping a stock UI"
-
-    log_warn() { echo "WARN $*"; }
     run print_k2_stock_ai_notice "k2"
     [ -z "$output" ] || fail "stock AI notice printed on the image: $output"
-}
-
-@test "install notices: a stock K2 still ships a stock UI and gets the AI notice" {
-    run _host_ships_a_stock_ui
-    [ "$status" -eq 0 ]
-
-    log_warn() { echo "WARN $*"; }
-    run print_k2_stock_ai_notice "k2"
-    [ -n "$output" ]
 }

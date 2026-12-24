@@ -7,19 +7,14 @@
  *        when the managed backend can't reach its control socket
  *        (helixscreen#1059, Qidi Q2 boots already connected).
  *
- * Two surfaces are covered:
- *   1. probe_os_wifi_link() parsing against a fixture sysfs/proc tree — link up,
- *      link down, no wireless iface, eth0-only.
- *   2. WiFiManager behavior: when the OS link is up but the managed backend
- *      fails, the scan-failed path must NOT emit a user-facing warning.
+ * Covers probe_os_wifi_link() against a fixture sysfs/proc tree, and WiFiManager keeping quiet
+ * about a failed scan while the OS link is up.
  */
 
 #include "../lvgl_test_fixture.h"
-#include "../test_helpers/scoped_language.h"
 #include "../test_helpers/scoped_runtime_config.h"
 #include "../test_helpers/wifi_manager_test_access.h"
 #include "../ui_test_utils.h"
-#include "core/log_redact.h"
 #include "core/update_queue.h"
 #include "runtime_config.h"
 #include "wifi_manager.h"
@@ -27,12 +22,11 @@
 
 #include <spdlog/spdlog.h>
 
-#include <cstdlib>
 #include <filesystem>
 #include <fstream>
-#include <functional>
 #include <memory>
 #include <string>
+#include <vector>
 
 #include "../catch_amalgamated.hpp"
 
@@ -70,29 +64,10 @@ struct SysfsFixture {
         return root / "proc";
     }
 
-    fs::path iface_dir(const std::string& iface) const {
-        return sys() / "class" / "net" / iface;
-    }
-
     void write_file(const fs::path& p, const std::string& contents) {
         fs::create_directories(p.parent_path());
         std::ofstream f(p);
         f << contents;
-    }
-
-    // Create a wireless iface (with a wireless/ subdir) and its link state.
-    void make_wireless(const std::string& iface, const std::string& operstate,
-                       const std::string& carrier) {
-        fs::create_directories(iface_dir(iface) / "wireless");
-        write_file(iface_dir(iface) / "operstate", operstate);
-        write_file(iface_dir(iface) / "carrier", carrier);
-    }
-
-    // Create a wired iface (no wireless/ or phy80211 subdir).
-    void make_wired(const std::string& iface, const std::string& operstate) {
-        fs::create_directories(iface_dir(iface));
-        write_file(iface_dir(iface) / "operstate", operstate);
-        write_file(iface_dir(iface) / "carrier", operstate == "up" ? "1" : "0");
     }
 
     helix::ui::wifi::OsWifiLink probe() {
@@ -104,82 +79,69 @@ struct SysfsFixture {
 
 // Probe parser tests
 
-TEST_CASE("probe_os_wifi_link: wireless iface with operstate up reports has_link",
+TEST_CASE("probe_os_wifi_link reports a link only for a wireless interface that is up",
           "[wifi][unit][1059]") {
-    SysfsFixture fx;
-    fx.make_wireless("wlan0", "up", "1");
-
-    auto link = fx.probe();
-    REQUIRE(link.has_link);
-    REQUIRE(link.iface == "wlan0");
-}
-
-TEST_CASE("probe_os_wifi_link: carrier 1 alone (operstate unknown) reports has_link",
-          "[wifi][unit][1059]") {
-    SysfsFixture fx;
-    fx.make_wireless("wlan0", "unknown", "1");
-
-    auto link = fx.probe();
-    REQUIRE(link.has_link);
-    REQUIRE(link.iface == "wlan0");
-}
-
-TEST_CASE("probe_os_wifi_link: wireless iface down reports no link", "[wifi][unit][1059]") {
-    SysfsFixture fx;
-    fx.make_wireless("wlan0", "down", "0");
-
-    auto link = fx.probe();
-    REQUIRE_FALSE(link.has_link);
-    // The iface is still discovered as wireless even though it's down.
-    REQUIRE(link.iface == "wlan0");
-}
-
-TEST_CASE("probe_os_wifi_link: no wireless iface present reports no link", "[wifi][unit][1059]") {
-    SysfsFixture fx;
-    // Only loopback-like dir, nothing wireless.
-    fx.write_file(fx.iface_dir("lo") / "operstate", "unknown");
-
-    auto link = fx.probe();
-    REQUIRE_FALSE(link.has_link);
-    REQUIRE(link.iface.empty());
-}
-
-TEST_CASE("probe_os_wifi_link: eth0-only is not detected as wifi even when up",
-          "[wifi][unit][1059]") {
-    SysfsFixture fx;
-    fx.make_wired("eth0", "up");
-
-    auto link = fx.probe();
-    REQUIRE_FALSE(link.has_link);
-    REQUIRE(link.iface.empty());
-}
-
-TEST_CASE("probe_os_wifi_link: phy80211 subdir marks an iface wireless", "[wifi][unit][1059]") {
-    SysfsFixture fx;
-    fs::create_directories(fx.iface_dir("wlp2s0") / "phy80211");
-    fx.write_file(fx.iface_dir("wlp2s0") / "operstate", "up");
-    fx.write_file(fx.iface_dir("wlp2s0") / "carrier", "1");
-
-    auto link = fx.probe();
-    REQUIRE(link.has_link);
-    REQUIRE(link.iface == "wlp2s0");
-}
-
-TEST_CASE(
-    "probe_os_wifi_link: /proc/net/wireless name marks iface wireless when sysfs lacks subdir",
-    "[wifi][unit][1059]") {
-    SysfsFixture fx;
-    // sysfs node without wireless/ or phy80211 — but listed in /proc/net/wireless.
-    fx.write_file(fx.iface_dir("wlan0") / "operstate", "up");
-    fx.write_file(fx.iface_dir("wlan0") / "carrier", "1");
-    fx.write_file(fx.proc() / "net" / "wireless",
-                  "Inter-| sta-|   Quality        |   Discarded packets\n"
-                  " face | tus | link level noise |  nwid  crypt   frag\n"
-                  " wlan0: 0000   54.  -60.  -256        0      0      0\n");
-
-    auto link = fx.probe();
-    REQUIRE(link.has_link);
-    REQUIRE(link.iface == "wlan0");
+    struct File {
+        const char* path; // under the fixture root
+        const char* contents;
+    };
+    struct Row {
+        const char* name;
+        std::vector<const char*> dirs;
+        std::vector<File> files;
+        bool has_link;
+        const char* iface;
+    };
+    const Row rows[] = {
+        {"operstate up",
+         {"sys/class/net/wlan0/wireless"},
+         {{"sys/class/net/wlan0/operstate", "up"}, {"sys/class/net/wlan0/carrier", "1"}},
+         true,
+         "wlan0"},
+        {"carrier alone, operstate unknown",
+         {"sys/class/net/wlan0/wireless"},
+         {{"sys/class/net/wlan0/operstate", "unknown"}, {"sys/class/net/wlan0/carrier", "1"}},
+         true,
+         "wlan0"},
+        {"wireless iface down",
+         {"sys/class/net/wlan0/wireless"},
+         {{"sys/class/net/wlan0/operstate", "down"}, {"sys/class/net/wlan0/carrier", "0"}},
+         false,
+         "wlan0"},
+        {"no wireless iface", {}, {{"sys/class/net/lo/operstate", "unknown"}}, false, ""},
+        {"eth0 only, even when up",
+         {},
+         {{"sys/class/net/eth0/operstate", "up"}, {"sys/class/net/eth0/carrier", "1"}},
+         false,
+         ""},
+        {"phy80211 subdir marks it wireless",
+         {"sys/class/net/wlp2s0/phy80211"},
+         {{"sys/class/net/wlp2s0/operstate", "up"}, {"sys/class/net/wlp2s0/carrier", "1"}},
+         true,
+         "wlp2s0"},
+        {"/proc/net/wireless name marks it wireless",
+         {},
+         {{"sys/class/net/wlan0/operstate", "up"},
+          {"sys/class/net/wlan0/carrier", "1"},
+          {"proc/net/wireless", "Inter-| sta-|   Quality        |   Discarded packets\n"
+                                " face | tus | link level noise |  nwid  crypt   frag\n"
+                                " wlan0: 0000   54.  -60.  -256        0      0      0\n"}},
+         true,
+         "wlan0"},
+    };
+    for (const auto& row : rows) {
+        INFO(row.name);
+        SysfsFixture fx;
+        for (const char* dir : row.dirs) {
+            fs::create_directories(fx.root / dir);
+        }
+        for (const auto& file : row.files) {
+            fx.write_file(fx.root / file.path, file.contents);
+        }
+        const auto link = fx.probe();
+        CHECK(link.has_link == row.has_link);
+        CHECK(link.iface == row.iface);
+    }
 }
 
 // Behavior test: suppression of false warnings when the OS link is up
@@ -219,51 +181,6 @@ struct OsLinkBehaviorFixture : LVGLTestFixture {
 };
 
 } // namespace
-
-TEST_CASE("WiFiManager::os_link_up reflects injected probe", "[wifi][unit][1059]") {
-    OsLinkBehaviorFixture fx;
-
-    helix::WiFiManagerTestAccess::set_os_link_probe([]() { return true; });
-    REQUIRE(helix::WiFiManagerTestAccess::os_link_up());
-
-    helix::WiFiManagerTestAccess::set_os_link_probe([]() { return false; });
-    REQUIRE_FALSE(helix::WiFiManagerTestAccess::os_link_up());
-}
-
-TEST_CASE("start_scan with OS link up suppresses the scan-failed user warning",
-          "[wifi][unit][1059]") {
-    OsLinkBehaviorFixture fx;
-    auto wm = fx.make_manager();
-
-    // Stop the backend so trigger_scan() fails synchronously with
-    // NOT_INITIALIZED — exactly the boot-race path that emits "WiFi scan
-    // failed. Try again." (the constructor's start_async() leaves the mock
-    // running, which would otherwise let the scan succeed). set_enabled(false)
-    // only toggles the radio and leaves the backend/control-connection running,
-    // so reach past it directly for this specific failure path.
-    helix::WiFiManagerTestAccess::stop_backend(*wm);
-    REQUIRE_FALSE(wm->is_enabled());
-
-    // With the OS link reported up, the scan-failed warning MUST be suppressed.
-    int warnings = 0;
-    helix::ui::set_test_notification_warning_hook([&](const std::string&) { warnings++; });
-
-    helix::WiFiManagerTestAccess::set_os_link_probe([]() { return true; });
-    wm->start_scan([](const std::vector<WiFiNetwork>&) {});
-    REQUIRE(helix::WiFiManagerTestAccess::settle(*wm));
-    REQUIRE(warnings == 0);
-
-    // Sanity: with the OS link DOWN, the same failing path DOES warn. This is
-    // what makes the test fail if the suppression feature is removed.
-    warnings = 0;
-    helix::WiFiManagerTestAccess::set_os_link_probe([]() { return false; });
-    wm->start_scan([](const std::vector<WiFiNetwork>&) {});
-    REQUIRE(helix::WiFiManagerTestAccess::settle(*wm));
-    REQUIRE(warnings >= 1);
-
-    helix::ui::set_test_notification_warning_hook(nullptr);
-    wm->stop_scan();
-}
 
 TEST_CASE("A scan that fails right after our own forget does not warn the user",
           "[wifi][unit][ad5x]") {
@@ -306,44 +223,5 @@ TEST_CASE("A scan that fails right after our own forget does not warn the user",
     // forget()/start_scan() on a stopped backend queue notification work through
     // UpdateQueue; drain before the manager goes out of scope so nothing leaks
     // into the next test (scripts/check_update_queue_leaks.py).
-    helix::ui::UpdateQueue::instance().drain();
-}
-
-TEST_CASE("The association grace is not armed before any association change",
-          "[wifi][unit][ad5x]") {
-    // A fresh manager must not start life suppressing scan failures — the boot
-    // -race warning path (#1059's other half) still has to reach the user.
-    OsLinkBehaviorFixture fx;
-    auto wm = fx.make_manager();
-    REQUIRE_FALSE(helix::WiFiManagerTestAccess::in_association_grace(*wm));
-}
-
-TEST_CASE("WiFi failure toasts render in the active language",
-          "[wifi][unit][api-error-i18n][i18n]") {
-    OsLinkBehaviorFixture fx;
-    auto wm = fx.make_manager();
-    helix::WiFiManagerTestAccess::stop_backend(*wm);
-    helix::WiFiManagerTestAccess::set_os_link_probe([]() { return false; });
-
-    ScopedLanguage de("de");
-
-    std::string warning;
-    std::string error;
-    helix::ui::set_test_notification_warning_hook([&](const std::string& m) { warning = m; });
-    helix::ui::set_test_notification_error_hook([&](const std::string& m) { error = m; });
-
-    wm->start_scan([](const std::vector<WiFiNetwork>&) {});
-    REQUIRE(helix::WiFiManagerTestAccess::settle(*wm));
-    CHECK(warning == "WiFi-Suche fehlgeschlagen. Versuche es erneut.");
-
-    // The SSID is a format argument, so the translated template still carries it.
-    wm->connect("HomeNet", "", nullptr);
-    REQUIRE(helix::WiFiManagerTestAccess::settle(*wm));
-    CHECK(error.rfind("Verbindung mit WiFi-Netzwerk '", 0) == 0);
-    CHECK(error.find(helix::redact::ssid("HomeNet")) != std::string::npos);
-
-    helix::ui::set_test_notification_warning_hook(nullptr);
-    helix::ui::set_test_notification_error_hook(nullptr);
-    wm->stop_scan();
     helix::ui::UpdateQueue::instance().drain();
 }

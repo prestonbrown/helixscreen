@@ -120,6 +120,7 @@ export const WIZARD_STEPS = [
   "touch_calibration",
   "language",
   "appearance",
+  "region_units",
   "screen_power",
   "wifi",
   "connection",
@@ -1207,6 +1208,9 @@ export const R2_ONLY: Record<string, string[]> = mergeLists(
       "steppers.names",
     ],
   },
+  // What detection says now beside who set the saved type, read from R2 to find
+  // printers the database names wrongly.
+  { hardware_profile: ["detection"] },
   // Hardware detail beyond the counts and capability bits the Hardware view charts.
   {
     hardware_profile: [

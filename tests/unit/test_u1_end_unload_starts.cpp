@@ -73,6 +73,13 @@ struct U1StartFx : LVGLTestFixture {
         return reached();
     }
 
+    /// Run whatever a start queued.
+    static void settle() {
+        for (int i = 0; i < 8; ++i) {
+            helix::ui::UpdateQueue::instance().drain();
+        }
+    }
+
     /// Every script sent, joined: the unload line may ride in any of them.
     std::string all_scripts() const {
         std::string out;
@@ -119,11 +126,6 @@ TEST_CASE_METHOD(U1StartFx, "a print started from this screen is announced to th
     backend->fire_status(nlohmann::json{
         {"print_task_config", {{"end_unload_filament", {false, false, false, false}}}}});
 
-    const auto settle = [] {
-        for (int i = 0; i < 8; ++i) {
-            helix::ui::UpdateQueue::instance().drain();
-        }
-    };
     SECTION("a reprint") {
         helix::ui::PrintStartController controller{ps, &api};
         controller.initiate_reprint("cal.gcode", "cal.gcode", {0}, []() {}, []() {});
@@ -279,20 +281,6 @@ TEST_CASE_METHOD(U1StartFx, "a U1 reprint whose start loses its answer stays pre
 
 TEST_CASE_METHOD(U1StartFx,
                  "a U1 restart from the beginning sends the unload list after the cancel",
-                 "[end_unload][preprint]") {
-    MoonrakerAPI api{client, ps};
-    test::RegisteredWired<AmsBackendSnapmaker> backend;
-    report_heads(*backend);
-
-    helix::ui::restart_print_from_beginning(&api, "cal.gcode", "[test]", nullptr);
-    // The restart reads the file's tools first; this one is not on the printer.
-    for (int i = 0; i < 8; ++i) {
-        helix::ui::UpdateQueue::instance().drain();
-    }
-    CHECK(all_scripts().find(std::string("CANCEL_PRINT_BASE\n") + kUnload) != std::string::npos);
-}
-
-TEST_CASE_METHOD(U1StartFx, "a U1 restart from the beginning names the file's heads",
                  "[end_unload][preprint][reprint]") {
     MoonrakerAPI api{client, ps};
     test::RegisteredWired<AmsBackendSnapmaker> backend;
@@ -303,14 +291,23 @@ TEST_CASE_METHOD(U1StartFx, "a U1 restart from the beginning names the file's he
                              "G28\nT0\nT2\n"
                              "; filament used [g] = 1.50, 0.00, 2.25\n");
 
-    helix::ui::restart_print_from_beginning(&api, file.name(), "[test]", nullptr);
-    for (int i = 0; i < 8; ++i) {
-        helix::ui::UpdateQueue::instance().drain();
+    const struct {
+        std::string file;
+        std::string after_cancel;
+    } rows[] = {
+        // A file that is not on the printer names no heads.
+        {"cal.gcode", kUnload},
+        {file.name(), "SET_PRINT_USED_EXTRUDERS EXTRUDERS=0,2"},
+    };
+    for (const auto& row : rows) {
+        CAPTURE(row.file);
+        client.clear_gcode_script_history();
+        helix::ui::restart_print_from_beginning(&api, row.file, "[test]", nullptr);
+        settle(); // the restart reads the file's tools first
+        const std::string sent = all_scripts();
+        CHECK(sent.find("CANCEL_PRINT_BASE\n" + row.after_cancel) != std::string::npos);
+        CHECK(sent.find("SET_PRINT_EXTRUDER_MAP") == std::string::npos);
     }
-    const std::string sent = all_scripts();
-    CHECK(sent.find("CANCEL_PRINT_BASE\nSET_PRINT_USED_EXTRUDERS EXTRUDERS=0,2") !=
-          std::string::npos);
-    CHECK(sent.find("SET_PRINT_EXTRUDER_MAP") == std::string::npos);
 }
 
 TEST_CASE_METHOD(U1StartFx, "a U1 restart of an Orca job names its heads from the footer",
@@ -330,9 +327,7 @@ TEST_CASE_METHOD(U1StartFx, "a U1 restart of an Orca job names its heads from th
     client.fail_next("server.files.metadata");
 
     helix::ui::restart_print_from_beginning(&api, file.name(), "[test]", nullptr);
-    for (int i = 0; i < 8; ++i) {
-        helix::ui::UpdateQueue::instance().drain();
-    }
+    settle();
     CHECK(all_scripts().find("CANCEL_PRINT_BASE\nSET_PRINT_USED_EXTRUDERS EXTRUDERS=0,1") !=
           std::string::npos);
 }
@@ -350,9 +345,7 @@ TEST_CASE_METHOD(U1StartFx, "a U1 restart drops when the printer connection chan
                                             [&failures]() { ++failures; });
     // A printer switch lands while the file's tools are read.
     set_moonraker_api(&next_printer);
-    for (int i = 0; i < 8; ++i) {
-        helix::ui::UpdateQueue::instance().drain();
-    }
+    settle();
     set_moonraker_api(previous);
 
     CHECK(all_scripts().find("CANCEL_PRINT_BASE") == std::string::npos);

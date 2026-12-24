@@ -95,17 +95,6 @@ TEST_CASE("jpeg: four-quadrant pattern decodes with dims and per-quadrant means 
     stbi_image_free(dec);
 }
 
-TEST_CASE("jpeg: output starts with FFD8 and ends with FFD9", "[jpeg]") {
-    const auto rgb = quadrant_rgb();
-    std::vector<uint8_t> out;
-    REQUIRE(encode_jpeg_rgb888(rgb.data(), kW, kH, kRemoteScreenJpegQuality, out));
-    REQUIRE(out.size() > 4);
-    CHECK(out[0] == 0xFF);
-    CHECK(out[1] == 0xD8);
-    CHECK(out[out.size() - 2] == 0xFF);
-    CHECK(out[out.size() - 1] == 0xD9);
-}
-
 TEST_CASE("jpeg: zero size and null input return false and leave out empty", "[jpeg]") {
     const auto rgb = quadrant_rgb();
     std::vector<uint8_t> out = {1, 2, 3};

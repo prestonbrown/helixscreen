@@ -281,9 +281,7 @@
 /* I1 (1-bit indexed) and RGB565_SWAPPED are both OFF on this panel. The
  * GT911/ST7701 board runs native little-endian RGB565 at 16 bpp with no
  * byte-swap (main/board_display.c `.bits_per_pixel = 16`, no swap flag), and
- * nothing in the tree renders an I1 source. Neither format is touched by the
- * S3 PIE SIMD path - simd/esp_lvgl_port_lv_blend.h only overrides the
- * RGB565/RGB888/ARGB8888 blend macros. */
+ * nothing in the tree renders an I1 source. */
 #define LV_DRAW_SW_SUPPORT_I1 0
 
 #if LV_DRAW_SW_SUPPORT_I1
@@ -337,17 +335,8 @@
  *  - LV_DRAW_SW_ASM_SVE2
  *  - LV_DRAW_SW_ASM_CUSTOM
  */
-/* ESP32-S3 PIE 128-bit SIMD assembly vendored from espressif/esp-bsp
- * esp_lvgl_port (see simd/esp_lvgl_port_lv_blend.h for provenance)
- * accelerates the RGB565 fill/blend loops that dominate full-screen repaint
- * time. This must stay the only definition site for both macros. */
-#define LV_USE_DRAW_SW_ASM LV_DRAW_SW_ASM_CUSTOM
-
-#if LV_USE_DRAW_SW_ASM == LV_DRAW_SW_ASM_CUSTOM
-/** Custom assembly include file */
-#define LV_DRAW_SW_ASM_CUSTOM_INCLUDE "esp_lvgl_port_lv_blend.h"
-
-#endif /*LV_USE_DRAW_SW_ASM == LV_DRAW_SW_ASM_CUSTOM*/
+/* LVGL's C blend loops match ESP32-S3 PIE assembly for frame time on this panel (#2114). */
+#define LV_USE_DRAW_SW_ASM LV_DRAW_SW_ASM_NONE
 #endif /*LV_USE_DRAW_SW*/
 
 /** Renders with a VG-Lite GPU. Requires a VG-Lite driver, or the VG-Lite simulator below.

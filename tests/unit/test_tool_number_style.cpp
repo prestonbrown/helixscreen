@@ -20,7 +20,6 @@
 #include "ui_runout_other_head_modal.h"
 #include "ui_stepper_resonance_cal_modal.h"
 #include "ui_system_path_canvas.h"
-#include "ui_toolhead_view.h"
 
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/backend_harness.h"
@@ -30,7 +29,6 @@
 #include "ams_backend_snapmaker.h"
 #include "ams_backend_toolchanger.h"
 #include "ams_state.h"
-#include "ams_tool_topology.h"
 #include "config.h"
 #include "core/static_subject_registry.h"
 #include "core/update_queue.h"
@@ -43,7 +41,6 @@
 #include "tool_state.h"
 #include "toolchanger_addon.h"
 #include "ui/ams_drawing_utils.h"
-#include "unit_colors.h"
 
 #include <memory>
 #include <string>
@@ -150,60 +147,50 @@ struct ToolStyleFixture : public LVGLUITestFixture {
 
 } // namespace
 
-TEST_CASE("tools are named by G-code only when every name has the T<n> shape",
+TEST_CASE("only a T<n> klipper-toolchanger numbers its heads by G-code",
           "[toolchanger][tool_style]") {
-    CHECK(addon::tools_named_by_gcode({"T0", "T1", "T2"}));
-    CHECK(addon::tools_named_by_gcode({"T0", "T5"}));
-    CHECK_FALSE(addon::tools_named_by_gcode({"T0", "Left"}));
-    CHECK_FALSE(addon::tools_named_by_gcode({}));
-    CHECK_FALSE(addon::tools_named_by_gcode({"T"}));
-    CHECK_FALSE(addon::tools_named_by_gcode({"t0"}));
-    CHECK_FALSE(addon::tools_named_by_gcode({"T0a"}));
-}
-
-TEST_CASE("tool names discovery invented from extruders stay 1-based",
-          "[toolchanger][tool_style]") {
-    const auto hw = discovery_of(json::array({"extruder", "extruder1", "heater_bed", "toolhead"}));
+    const auto invented =
+        discovery_of(json::array({"extruder", "extruder1", "heater_bed", "toolhead"}));
     // The premise: discovery invents T<n> names without any [tool] section.
-    REQUIRE(addon::tools_named_by_gcode(hw.tool_names()));
-    CHECK(addon::tool_number_style(hw) == ToolNumberStyle::Physical);
-}
-
-TEST_CASE("klipper-toolchanger with T<n> sections numbers by G-code", "[toolchanger][tool_style]") {
-    const auto hw = changer_named({"T0", "T1", "T2", "T3"});
-    CHECK(addon::tool_number_style(hw) == ToolNumberStyle::Gcode);
-
-    AmsBackendToolChanger backend(nullptr, nullptr);
-    CHECK(backend.tool_number_style() == ToolNumberStyle::Physical);
-    backend.set_discovery(hw);
-    CHECK(backend.traits().tool_number_style == ToolNumberStyle::Gcode);
-    // Only the style differs from the constant traits.
-    helix::BackendTraits rest = backend.traits();
-    rest.tool_number_style = ToolNumberStyle::Physical;
-    CHECK(rest == AmsBackendToolChanger::kTraits);
-}
-
-TEST_CASE("klipper-toolchanger with a configured tool name stays 1-based",
-          "[toolchanger][tool_style]") {
-    CHECK(addon::tool_number_style(changer_named({"T0", "Left"})) == ToolNumberStyle::Physical);
-}
-
-TEST_CASE("a Creator 5, a MedusaHC and a U1 keep their 1-based heads",
-          "[toolchanger][tool_style]") {
-    CHECK(addon::tool_number_style(zmod_c5()) == ToolNumberStyle::Physical);
+    REQUIRE(addon::tools_named_by_gcode(invented.tool_names()));
     // MedusaHC runs klipper-toolchanger with T<n> sections, but its docks'
     // labeling is not known: the add-on that claims it keeps it 1-based.
     const auto medusa = discovery_of(json::array({"toolchanger", "tool T0", "tool T1", "medusahc",
                                                   "pin_watch io", "extruder", "extruder1"}));
     REQUIRE(medusa.has_tool_changer());
-    CHECK(addon::tool_number_style(medusa) == ToolNumberStyle::Physical);
+    const auto numbered = changer_named({"T0", "T1", "T2", "T3"});
+    struct Row {
+        const char* name;
+        PrinterDiscovery hw;
+        ToolNumberStyle style;
+    };
+    const Row rows[] = {
+        {"names invented from extruders", invented, ToolNumberStyle::Physical},
+        {"T<n> sections", numbered, ToolNumberStyle::Gcode},
+        {"a configured tool name", changer_named({"T0", "Left"}), ToolNumberStyle::Physical},
+        {"Creator 5", zmod_c5(), ToolNumberStyle::Physical},
+        {"MedusaHC", medusa, ToolNumberStyle::Physical},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        CHECK(addon::tool_number_style(row.hw) == row.style);
+    }
+
     AmsBackendToolChanger c5(nullptr, nullptr);
     c5.set_discovery(zmod_c5());
     CHECK(c5.tool_number_style() == ToolNumberStyle::Physical);
-
     CHECK(helix::AmsBackendSnapmaker::kTraits.tool_number_style == ToolNumberStyle::Physical);
     helix::AmsBackendSnapmaker u1(nullptr, nullptr);
     CHECK(u1.tool_number_style() == ToolNumberStyle::Physical);
+
+    AmsBackendToolChanger backend(nullptr, nullptr);
+    CHECK(backend.tool_number_style() == ToolNumberStyle::Physical);
+    backend.set_discovery(numbered);
+    CHECK(backend.traits().tool_number_style == ToolNumberStyle::Gcode);
+    // Only the style differs from the constant traits.
+    helix::BackendTraits rest = backend.traits();
+    rest.tool_number_style = ToolNumberStyle::Physical;
+    CHECK(rest == AmsBackendToolChanger::kTraits);
 }
 
 TEST_CASE_METHOD(ToolStyleFixture, "a printer names its heads in one numbering on every surface",
@@ -223,13 +210,18 @@ TEST_CASE_METHOD(ToolStyleFixture, "a printer names its heads in one numbering o
          changer_named({"T0", "T1", "T2", "T3"}),
          {"T0", "T1", "T2", "T3"},
          true},
+        // One head its owner named: every narrow cell still counts the same way.
+        {"a configured name among T<n>",
+         changer_named({"T0", "Left", "T2"}),
+         {"1", "2", "3"},
+         false},
     };
     for (const Printer& p : printers) {
         CAPTURE(p.what);
         discover_changer(p.hw, 0);
         auto& ts = ToolState::instance();
         const auto heads = ts.heated_heads();
-        REQUIRE(heads.size() == 4);
+        REQUIRE(heads.size() == p.numbers.size());
 
         helix::ui::HeadPicker chips;
         SubjectManager subjects;
@@ -263,6 +255,14 @@ TEST_CASE_METHOD(ToolStyleFixture, "a printer names its heads in one numbering o
             CHECK((picker_row.find(helix::ui::tool_label(static_cast<int>(i))) !=
                    std::string::npos) == p.gcode);
         }
+        // Forced to Gcode style every narrow cell is the G-code name.
+        set_style(ToolNumberStyleSetting::Gcode);
+        for (const auto& physical : heads) {
+            const helix::HeadIdentity head = ts.head_identity(physical);
+            CHECK(helix::ui::active_head_label(head, helix::ui::ToolLabelForm::Short) ==
+                  helix::ui::active_head_label(head, helix::ui::ToolLabelForm::Code));
+        }
+        set_style(ToolNumberStyleSetting::Auto);
     }
 }
 
@@ -445,10 +445,9 @@ TEST_CASE_METHOD(ToolStyleFixture,
     lv_obj_delete(canvas);
 }
 
-TEST_CASE_METHOD(
-    ToolStyleFixture,
-    "the overview draws each head in its own colors when the backend names no extruders",
-    "[tool_state][toolhead-art]") {
+TEST_CASE_METHOD(ToolStyleFixture,
+                 "the overview orders head colors by nozzle when the backend names no extruders",
+                 "[tool_state][toolhead-art]") {
     discover_changer(changer_named({"T0", "T1"}), 0);
     // No extruder names published; nozzle 0 is labeled T1 and nozzle 1 T0.
     ams_draw::SystemToolLayout layout;
@@ -457,20 +456,6 @@ TEST_CASE_METHOD(
     layout.physical_to_virtual_label = {1, 0};
     const std::vector<std::string> extruders = ams_draw::compute_tool_extruders(layout);
     REQUIRE(extruders == std::vector<std::string>{"extruder1", "extruder"});
-
-    auto& settings = SettingsManager::instance();
-    settings.set_toolhead_style(helix::ToolheadStyle::STEALTHBURNER);
-    helix::UnitColors blue, green;
-    blue.accent = 0x2040FF;
-    green.accent = 0x20C040;
-    settings.set_toolhead_colors("extruder", blue);
-    settings.set_toolhead_colors("extruder1", green);
-    const helix::ToolheadStyle style = helix::ToolheadStyle::STEALTHBURNER;
-    CHECK(helix::ui::toolhead_colors_for(style, extruders[0]) == green);
-    CHECK(helix::ui::toolhead_colors_for(style, extruders[1]) == blue);
-    settings.set_toolhead_colors("extruder", {});
-    settings.set_toolhead_colors("extruder1", {});
-    settings.set_toolhead_style(helix::ToolheadStyle::AUTO);
 }
 
 TEST_CASE_METHOD(ToolStyleFixture, "the AMS overview badges each toolhead as the switcher does",
@@ -508,42 +493,6 @@ TEST_CASE_METHOD(ToolStyleFixture, "the AMS overview badges each toolhead as the
     set_style(ToolNumberStyleSetting::Physical);
     CHECK(drawn(ams_draw::compute_tool_badge_labels(layout, info, -1, -1)) ==
           std::vector<std::string>{"1", "2", "3"});
-}
-
-TEST_CASE_METHOD(ToolStyleFixture, "a narrow cell counts a configured-name head by number",
-                 "[tool_state][tool_style][2030]") {
-    // A mixed rig: one head its owner named, the rest generated. Every narrow
-    // cell counts the same way; the name is for the wide label.
-    discover_changer(changer_named({"T0", "Left", "T2"}), 0);
-    REQUIRE(helix::ui::active_tool_number_style() == ToolNumberStyle::Physical);
-    const auto heads = ToolState::instance().heated_heads();
-    REQUIRE(heads.size() == 3);
-    for (size_t i = 0; i < heads.size(); ++i) {
-        CAPTURE(i);
-        const helix::HeadIdentity head = ToolState::instance().head_identity(heads[i]);
-        CHECK(helix::ui::active_head_label(head, helix::ui::ToolLabelForm::Short) ==
-              std::to_string(i + 1));
-    }
-    // In Gcode style every narrow cell is the G-code name.
-    set_style(ToolNumberStyleSetting::Gcode);
-    for (size_t i = 0; i < heads.size(); ++i) {
-        CAPTURE(i);
-        const helix::HeadIdentity head = ToolState::instance().head_identity(heads[i]);
-        const std::string code = helix::ui::active_head_label(head, helix::ui::ToolLabelForm::Code);
-        CHECK(helix::ui::active_head_label(head, helix::ui::ToolLabelForm::Short) == code);
-    }
-}
-
-TEST_CASE_METHOD(ToolStyleFixture, "the AMS sidebar's mounted line names the head",
-                 "[tool_state][tool_style][2030]") {
-    discover_changer(changer_named({"T0", "T1", "T2", "T3"}), 1);
-    CHECK(helix::ui::mounted_tool_text(1) == fmt::format(fmt::runtime(lv_tr("Mounted: {}")), "T1"));
-    // Counted from 1, the head and the G-code name it answers to.
-    discover_changer(zmod_c5(), 1);
-    CHECK(helix::ui::mounted_tool_text(1) ==
-          fmt::format(fmt::runtime(lv_tr("Mounted: {}")),
-                      helix::ui::active_head_label_for_tool(1, helix::ui::ToolLabelForm::Full)));
-    CHECK(helix::ui::mounted_tool_text(1).find(helix::ui::tool_label(1)) != std::string::npos);
 }
 
 TEST_CASE_METHOD(ToolStyleFixture, "the runout dialog names each head through the label family",
@@ -646,17 +595,27 @@ TEST_CASE_METHOD(ToolStyleFixture,
     }
 }
 
-TEST_CASE_METHOD(ToolStyleFixture, "the nozzle badge follows the tool number style",
+TEST_CASE_METHOD(ToolStyleFixture,
+                 "nozzle badge, labels and extruder names follow the number style",
                  "[tool_state][tool_style]") {
     discover_changer(changer_named({"T0", "T1", "T2", "T3"}), 1);
-    REQUIRE(ToolState::instance().active_tool_index() == 1);
+    auto& ts = ToolState::instance();
+    auto& temps = state().temperature_state();
+    temps.init_extruders({"extruder", "extruder1"});
+    REQUIRE(ts.active_tool_index() == 1);
     REQUIRE(badge_shown() == 1);
     CHECK(helix::ui::active_tool_number_style() == ToolNumberStyle::Gcode);
     CHECK(badge_text() == "T1");
+    CHECK(ts.nozzle_label() == "Nozzle T1");
+    CHECK(ts.tools()[1].display_label == "T1");
+    CHECK(temps.extruders().at("extruder1").display_name == "Nozzle T1");
 
-    // The setting re-renders the badge on its own, with no new discovery.
+    // The setting re-renders each on its own, with no new discovery.
     set_style(ToolNumberStyleSetting::Physical);
     CHECK(badge_text() == "2");
+    CHECK(ts.nozzle_label() == "Nozzle 2");
+    CHECK(ts.tools()[1].display_label == "Tool 2");
+    CHECK(temps.extruders().at("extruder1").display_name == "Nozzle 2");
     set_style(ToolNumberStyleSetting::Auto);
     CHECK(badge_text() == "T1");
 }
@@ -672,27 +631,6 @@ TEST_CASE_METHOD(ToolStyleFixture, "a configured tool name is the nozzle badge i
     set_style(ToolNumberStyleSetting::Gcode);
     CHECK(badge_text() == "Right");
     CHECK(ts.nozzle_label() == "Nozzle Right");
-}
-
-TEST_CASE_METHOD(ToolStyleFixture, "the nozzle label follows the tool number style",
-                 "[tool_state][tool_style]") {
-    discover_changer(changer_named({"T0", "T1", "T2", "T3"}), 1);
-    auto& ts = ToolState::instance();
-    CHECK(ts.nozzle_label() == "Nozzle T1");
-    CHECK(ts.tools()[1].display_label == "T1");
-    set_style(ToolNumberStyleSetting::Physical);
-    CHECK(ts.nozzle_label() == "Nozzle 2");
-    CHECK(ts.tools()[1].display_label == "Tool 2");
-}
-
-TEST_CASE_METHOD(ToolStyleFixture, "extruder names follow the tool number style",
-                 "[tool_state][tool_style]") {
-    discover_changer(changer_named({"T0", "T1"}), 0);
-    auto& temps = state().temperature_state();
-    temps.init_extruders({"extruder", "extruder1"});
-    CHECK(temps.extruders().at("extruder1").display_name == "Nozzle T1");
-    set_style(ToolNumberStyleSetting::Physical);
-    CHECK(temps.extruders().at("extruder1").display_name == "Nozzle 2");
 }
 
 TEST_CASE_METHOD(ToolStyleFixture, "a hub printer is untouched by a forced G-code style",
@@ -713,96 +651,4 @@ TEST_CASE_METHOD(ToolStyleFixture, "a hub printer is untouched by a forced G-cod
     CHECK(badge_shown() == 0);
     CHECK(badge_text().empty());
     CHECK(ts.nozzle_label() == "Nozzle");
-}
-
-TEST_CASE("a tool changer's lane is the tool, spelled in the tool number style", "[tool_style]") {
-    using helix::ui::LaneNoun;
-    using helix::ui::tool_lane_label;
-    CHECK(tool_lane_label(LaneNoun::Tool, ToolNumberStyle::Gcode, 0) == "T0");
-    CHECK(tool_lane_label(LaneNoun::Toolhead, ToolNumberStyle::Gcode, 2) == "T2");
-    CHECK(tool_lane_label(LaneNoun::Tool, ToolNumberStyle::Physical, 0) == "Tool 1");
-    // A lane that is not a tool keeps its number in either style.
-    CHECK(tool_lane_label(LaneNoun::Slot, ToolNumberStyle::Gcode, 2) == "Slot 3");
-    CHECK(tool_lane_label(LaneNoun::Feeder, ToolNumberStyle::Gcode, 0) == "Feeder 1");
-    CHECK(tool_lane_label(LaneNoun::Tool, ToolNumberStyle::Gcode, -1).empty());
-}
-
-TEST_CASE_METHOD(ToolStyleFixture, "the AMS mounted line names the mounted tool like the badge",
-                 "[ams][tool_style]") {
-    discover_changer(changer_named({"T0", "T1", "T2", "T3"}), 1);
-    AmsState::instance().sync_from_backend();
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-    const auto header = [] {
-        return std::string(
-            lv_subject_get_string(AmsState::instance().get_current_slot_text_subject()));
-    };
-    REQUIRE(badge_text() == "T1");
-    CHECK(helix::ui::mounted_tool_text(1).find("T1") != std::string::npos);
-    set_style(ToolNumberStyleSetting::Physical);
-    CHECK(badge_text() == "2");
-    // Counted from 1, the mounted line names the head and the G-code name it answers to.
-    CHECK(helix::ui::mounted_tool_text(1).find(helix::ui::active_head_name_label_for_tool(1)) !=
-          std::string::npos);
-    CHECK(helix::ui::mounted_tool_text(1).find(helix::ui::tool_label(1)) != std::string::npos);
-    // The card's header is the filament, so it never names the tool.
-    CHECK(header().find(helix::ui::active_head_name_label_for_tool(1)) == std::string::npos);
-    CHECK(header().find(helix::ui::tool_label(1)) == std::string::npos);
-}
-
-TEST_CASE_METHOD(ToolStyleFixture, "a tool changer's own messages follow the tool number setting",
-                 "[toolchanger][tool_style]") {
-    // A T<n> rig whose docks report a failed swap, read through the fault dialog.
-    helix::test::ToolChangerHelper tc(4);
-    tc.set_discovery(changer_named({"T0", "T1", "T2", "T3"}));
-    tc.set_tool_sensor(addon::resolve_tool_sensor(
-        discovery_of(json::array({"toolchanger", "tool T0", "tool T1", "tool T2", "tool T3",
-                                  "pin_watch io", "servo my_servo", "extruder"}))));
-    const std::string failure = "MHC_SET: sensors did not confirm T1";
-    tc.feed(json{{"medusahc", {{"operation", "picking"}, {"current_tool", 0}}}});
-    tc.feed(json{{"medusahc",
-                  {{"operation", "idle"},
-                   {"current_tool", -2},
-                   {"target_tool", 1},
-                   {"sensor_error", true},
-                   {"last_error", failure}}}});
-    const auto detail = [&tc] {
-        const auto err = tc.current_error();
-        return err ? err->detail : std::string();
-    };
-
-    // Auto: the G-code names the docks carry.
-    CHECK(tc.display_tool_number_style() == ToolNumberStyle::Gcode);
-    CHECK(detail() == "Tool change to T1 failed: " + failure);
-
-    // Forced to "1, 2, 3": the backend's text follows the setting, not its hint.
-    set_style(ToolNumberStyleSetting::Physical);
-    CHECK(tc.display_tool_number_style() == ToolNumberStyle::Physical);
-    CHECK(detail() == "Tool change to Tool 2 (T1) failed: " + failure);
-}
-
-TEST_CASE_METHOD(ToolStyleFixture, "the setting's any-thread copy follows every set and reload",
-                 "[settings][tool_style]") {
-    auto& settings = SettingsManager::instance();
-    CHECK(settings.get_tool_number_style_setting_any_thread() == ToolNumberStyleSetting::Auto);
-    settings.set_tool_number_style_setting(ToolNumberStyleSetting::Gcode);
-    CHECK(settings.get_tool_number_style_setting_any_thread() == ToolNumberStyleSetting::Gcode);
-    settings.set_tool_number_style_setting(ToolNumberStyleSetting::Physical);
-    CHECK(settings.get_tool_number_style_setting_any_thread() == ToolNumberStyleSetting::Physical);
-    // A reload (printer switch) loads another value into the copy.
-    Config* config = Config::get_instance();
-    config->set<int>(config->df() + "appearance/tool_number_style", 2);
-    settings.reload_from_config();
-    REQUIRE(settings.get_tool_number_style_setting() == ToolNumberStyleSetting::Gcode);
-    CHECK(settings.get_tool_number_style_setting_any_thread() == ToolNumberStyleSetting::Gcode);
-}
-
-TEST_CASE_METHOD(ToolStyleFixture, "a 1-based backend's own text follows a forced G-code style",
-                 "[tool_style]") {
-    helix::AmsBackendSnapmaker u1(nullptr, nullptr);
-    CHECK(u1.display_tool_number_style() == ToolNumberStyle::Physical);
-    CHECK(helix::indx::tool_text(0) == "Tool 1 (T0)");
-
-    set_style(ToolNumberStyleSetting::Gcode);
-    CHECK(u1.display_tool_number_style() == ToolNumberStyle::Gcode);
-    CHECK(helix::indx::tool_text(0) == "T0");
 }

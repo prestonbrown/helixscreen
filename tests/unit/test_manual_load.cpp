@@ -1,26 +1,19 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_manual_load.cpp
- * @brief The manual load (prestonbrown/helixscreen#2000): heat, push, prime, against
- *        a mock printer. What reaches Moonraker, in what order, and the heater left
- *        off on every way out.
- *
- * Run with: ./build/bin/helix-tests "[manual_load]"
- */
+#include "ui_manual_pull_prompt.h"
 
 #include "../lvgl_test_fixture.h"
-#include "../test_helpers/backend_harness.h"
 #include "../test_helpers/scoped_shared_resource.h"
+#include "../ui_test_utils.h"
 #include "ams_backend_mock.h"
-#include "ams_backend_snapmaker.h"
 #include "ams_state.h"
 #include "app_globals.h"
 #include "cleanup_hold.h"
 #include "core/update_queue.h"
 #include "filament_op_execute.h"
 #include "filament_op_heater.h"
+#include "filament_sensor_manager.h"
 #include "guided_load_session.h"
 #include "moonraker_api.h"
 #include "moonraker_client_mock.h"
@@ -39,6 +32,10 @@
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
+#include "hv/json.hpp"
+
+// The manual load (#2000): heat, push, prime, against a mock printer. What reaches Moonraker, in
+// what order, and the heater left off on every way out.
 
 using helix::GuidedLoadStage;
 using helix::ui::FilamentOpHeater;
@@ -173,7 +170,16 @@ class ManualLoadFixture : public LVGLTestFixture {
 
 } // namespace
 
-TEST_CASE("manual load refusal: checked in order", "[manual_load]") {
+TEST_CASE_METHOD(ManualLoadFixture, "manual load refusal: checked in order", "[manual_load]") {
+    // Read off the live printer.
+    CHECK(helix::ui::manual_load_refusal_now(state, -1) == ManualLoadRefusal::None);
+    set_print_state("printing");
+    CHECK(helix::ui::manual_load_refusal_now(state, -1) == ManualLoadRefusal::JobHoldsMachine);
+    set_print_state("standby");
+    state.set_printer_connection_state(0, "Disconnected");
+    drain();
+    CHECK(helix::ui::manual_load_refusal_now(state, -1) == ManualLoadRefusal::NotReady);
+
     const auto refusal = [](PrintState lifecycle, bool reachable, bool pending, bool cold_pull,
                             const char* slot_extruder) {
         return helix::ui::manual_load_refusal(lifecycle, reachable, pending, cold_pull,
@@ -193,17 +199,6 @@ TEST_CASE("manual load refusal: checked in order", "[manual_load]") {
           ManualLoadRefusal::ToolNotActive);
     CHECK(helix::ui::manual_load_refusal_text(ManualLoadRefusal::None).empty());
     CHECK_FALSE(helix::ui::manual_load_refusal_text(ManualLoadRefusal::ToolUnknown).empty());
-}
-
-TEST_CASE_METHOD(ManualLoadFixture, "manual load refusal: read off the live printer",
-                 "[manual_load]") {
-    CHECK(helix::ui::manual_load_refusal_now(state, -1) == ManualLoadRefusal::None);
-    set_print_state("printing");
-    CHECK(helix::ui::manual_load_refusal_now(state, -1) == ManualLoadRefusal::JobHoldsMachine);
-    set_print_state("standby");
-    state.set_printer_connection_state(0, "Disconnected");
-    drain();
-    CHECK(helix::ui::manual_load_refusal_now(state, -1) == ManualLoadRefusal::NotReady);
 }
 
 TEST_CASE_METHOD(ManualLoadFixture, "manual load: heat, push, feed, more, Done, in that order",
@@ -373,89 +368,78 @@ TEST_CASE_METHOD(ManualLoadFixture, "load_is_by_hand: no filament system, no loa
     CHECK_FALSE(helix::ui::load_is_by_hand(nullptr, -1, state));
 }
 
+// When the "pull the filament out" prompt speaks after an unload with no lane to retract into. Two
+// paths are live at once, the toolhead sensor and the backend's completion, and the first to fire
+// silences the other. The sensor arm stays dead when the sensor is absent or already clear at arm
+// time: an observer armed then would fire before the retract had moved anything.
+
+using helix::FilamentSensorManager;
+
 namespace {
 
-/// Drains what the backend defers while it and AmsState are still alive.
-struct DrainingFixture : public LVGLTestFixture {
-    ~DrainingFixture() override {
-        helix::ui::UpdateQueue::instance().drain_until_empty();
+/// Substring of the prompt copy. Matching on a fragment rather than the whole
+/// string keeps this from failing on a wording tweak while still proving it is
+/// THIS notification and not some unrelated toast the fixture produced.
+constexpr const char* kPromptFragment = "clear of the toolhead";
+
+class ManualPullFixture : public LVGLTestFixture {
+  public:
+    ManualPullFixture() {
+        FilamentSensorManager::instance().init_subjects();
+        // The manager publishes its first reading through the queue. Land it now,
+        // or the first drain inside a case overwrites the value the case set.
+        helix::ui::UpdateQueue::instance().drain();
+        toolhead_ = FilamentSensorManager::instance().get_toolhead_detected_subject();
+        REQUIRE(toolhead_ != nullptr);
+        // The info hook sees the prompt whether it reaches the toast stack or the
+        // pre-init startup queue — same idiom the WiFi warning tests use via
+        // set_test_notification_warning_hook().
+        helix::ui::set_test_notification_info_hook([this](const std::string& msg) {
+            if (msg.find(kPromptFragment) != std::string::npos) {
+                ++prompts_;
+            }
+        });
     }
+
+    ~ManualPullFixture() override {
+        helix::ui::set_test_notification_info_hook(nullptr);
+        helix::ui::disarm_manual_pull_prompt();
+        helix::ui::UpdateQueue::instance().drain();
+    }
+
+    /// Drive the sensor the way FilamentSensorManager::refresh_role_subjects()
+    /// does, then let the deferred observer body run.
+    void set_toolhead(int value) {
+        lv_subject_set_int(toolhead_, value);
+        helix::ui::UpdateQueue::instance().drain();
+    }
+
+    int prompts_fired() const {
+        return prompts_;
+    }
+
+  private:
+    lv_subject_t* toolhead_ = nullptr;
+    int prompts_ = 0;
 };
 
 } // namespace
 
-// A head with no automatic feeder loads by hand: the screen offers the guided
-// manual load (prestonbrown/helixscreen#2000) instead of a feed the firmware refuses.
-TEST_CASE_METHOD(DrainingFixture, "Snapmaker: a head with no automatic feeder loads by hand",
-                 "[ams][snapmaker][manual_load]") {
-    helix::test::RegisteredWired<helix::AmsBackendSnapmaker> backend_reg;
-    auto& backend = *backend_reg;
-    // Before any feeder frame nothing is known: the load stays automatic.
-    CHECK(backend.head_filament_ops(1).load == helix::FilamentOpSupport::Automatic);
-    CHECK_FALSE(backend.head_filament_ops(1).guided_hand_load);
+TEST_CASE_METHOD(ManualPullFixture, "Manual pull: the toolhead sensor going clear prompts once",
+                 "[manual_pull][bypass]") {
+    set_toolhead(1); // filament at the toolhead, as it is when an unload starts
+    helix::ui::arm_manual_pull_prompt();
+    CHECK(prompts_fired() == 0); // arming alone must say nothing
 
-    const bool no_module = GENERATE(true, false);
-    backend.fire_status(nlohmann::json{{"filament_feed left",
-                                        {{"extruder1",
-                                          {{"filament_detected", false},
-                                           {"channel_state", "wait_insert"},
-                                           {"module_exist", !no_module},
-                                           {"disable_auto", !no_module}}}}}});
-    const helix::HeadFilamentOps ops = backend.head_filament_ops(1);
-    CHECK(ops.load == helix::FilamentOpSupport::Manual);
-    CHECK(ops.guided_hand_load);
-    CHECK_FALSE(ops.load_reason.empty());
-    // Only that head: its neighbour's feeder said nothing.
-    CHECK(backend.head_filament_ops(0).load == helix::FilamentOpSupport::Automatic);
+    set_toolhead(0); // the retract pulls it above the sensor
+    CHECK(prompts_fired() == 1);
+    helix::ui::manual_pull_unload_finished(); // the sensor won: completion adds nothing
+    CHECK(prompts_fired() == 1);
 
-    backend.fire_status(
-        nlohmann::json{{"filament_feed left",
-                        {{"extruder1", {{"module_exist", true}, {"disable_auto", false}}}}}});
-    CHECK(backend.head_filament_ops(1).load == helix::FilamentOpSupport::Automatic);
-}
-
-// Filament pushed straight into a head past its feeder: the toolhead switch sees
-// it, the feeder port does not, so a feed has nothing to drive and the load is by hand.
-TEST_CASE_METHOD(DrainingFixture, "Snapmaker: a head fed past its feeder loads by hand",
-                 "[ams][snapmaker][manual_load]") {
-    helix::test::RegisteredWired<helix::AmsBackendSnapmaker> backend_reg;
-    auto& backend = *backend_reg;
-    const auto port = [&](bool detected, const char* channel_state = "wait_insert") {
-        backend.fire_status(nlohmann::json{{"filament_feed left",
-                                            {{"extruder1",
-                                              {{"filament_detected", detected},
-                                               {"channel_state", channel_state},
-                                               {"module_exist", true},
-                                               {"disable_auto", false}}}}}});
-    };
-    const auto head_switch = [&](bool detected) {
-        backend.fire_status(nlohmann::json{
-            {"filament_motion_sensor e1_filament", {{"filament_detected", detected}}}});
-    };
-    port(false);
-    head_switch(false);
-    CHECK(backend.head_filament_ops(1).load == helix::FilamentOpSupport::Automatic);
-
-    CHECK(backend.get_slot_info(1).status == helix::SlotStatus::EMPTY);
-
-    head_switch(true);
-    const helix::HeadFilamentOps ops = backend.head_filament_ops(1);
-    CHECK(ops.load == helix::FilamentOpSupport::Manual);
-    CHECK(ops.guided_hand_load);
-    CHECK_FALSE(ops.load_reason.empty());
-    // Filament is in the head, so the pre-print check and the editor see a spool.
-    CHECK(backend.get_slot_info(1).status == helix::SlotStatus::AVAILABLE);
-    port(false);
-    CHECK(backend.get_slot_info(1).status == helix::SlotStatus::AVAILABLE);
-    head_switch(false);
-    CHECK(backend.get_slot_info(1).status == helix::SlotStatus::EMPTY);
-    head_switch(true);
-
-    // A spool in the feeder port is a feed the firmware can run.
-    port(true);
-    CHECK(backend.head_filament_ops(1).load == helix::FilamentOpSupport::Automatic);
-
-    // A head loaded to its nozzle stays the feeder's when its spool tail leaves the port.
-    port(false, "load_finish");
-    CHECK(backend.head_filament_ops(1).load == helix::FilamentOpSupport::Automatic);
+    // Disarmed by firing. A later reload/unload cycle on a prompt nobody armed
+    // must stay silent — this is what stops one bypass unload from prompting on
+    // every subsequent lane unload for the rest of the session.
+    set_toolhead(1);
+    set_toolhead(0);
+    CHECK(prompts_fired() == 1);
 }

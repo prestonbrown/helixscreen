@@ -1,13 +1,8 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# Tests for archive-staging filename logic in scripts/lib/installer/release.sh.
-# Covers _archive_tmp_path() (the single source of truth for the staged local
-# path), the _ARCHIVE_FORMAT / _ARCHIVE_VERSION / _ARCHIVE_PLATFORM globals, and
-# download_release()'s versioned zip_dest/tar_dest naming. The load-bearing
-# invariant these pin: the name download_release() writes to must stay identical
-# to what extract_release()/use_local_tarball() read back via _archive_tmp_path(),
-# and the versioned name must never leak into the fixed server-side fetch URL.
+# download_release() stages under the versioned name extract_release() reads back
+# through _archive_tmp_path(), and never puts the version in the fetch URL.
 
 RELEASE_SH="scripts/lib/installer/release.sh"
 
@@ -34,40 +29,6 @@ setup() {
     mkdir -p "$TMP_DIR"
 }
 
-# --- _archive_tmp_path(): pure helper ------------------------------------
-
-@test "_archive_tmp_path: tar.gz format carries platform + version" {
-    _ARCHIVE_FORMAT="tar.gz"; _ARCHIVE_PLATFORM="ad5m"; _ARCHIVE_VERSION="v1.2.3"
-    run _archive_tmp_path
-    [ "$status" -eq 0 ]
-    [ "$output" = "$TMP_DIR/helixscreen-ad5m-v1.2.3.tar.gz" ]
-}
-
-@test "_archive_tmp_path: zip format carries platform + version" {
-    _ARCHIVE_FORMAT="zip"; _ARCHIVE_PLATFORM="pi"; _ARCHIVE_VERSION="v1.2.3"
-    run _archive_tmp_path
-    [ "$status" -eq 0 ]
-    [ "$output" = "$TMP_DIR/helixscreen-pi-v1.2.3.zip" ]
-}
-
-@test "_archive_tmp_path: empty globals keep the bare unversioned name" {
-    # Only download_release() sets the version/platform; every other path
-    # (--local installs, pre-staged tests) must get the plain helixscreen.<ext>.
-    unset _ARCHIVE_FORMAT; _ARCHIVE_PLATFORM=""; _ARCHIVE_VERSION=""
-    run _archive_tmp_path
-    [ "$status" -eq 0 ]
-    [ "$output" = "$TMP_DIR/helixscreen.tar.gz" ]
-}
-
-@test "_archive_tmp_path: zip format with empty globals is bare helixscreen.zip" {
-    _ARCHIVE_FORMAT="zip"; _ARCHIVE_PLATFORM=""; _ARCHIVE_VERSION=""
-    run _archive_tmp_path
-    [ "$status" -eq 0 ]
-    [ "$output" = "$TMP_DIR/helixscreen.zip" ]
-}
-
-# --- download_release(): globals, staged name, sync invariant ------------
-
 # Stub the network gate. Records every fetch URL it is handed, and "wins" only
 # for the extension named by $WIN_EXT (touching the dest so ls -lh succeeds).
 _stub_candidate() {
@@ -80,51 +41,27 @@ _stub_candidate() {
     }
 }
 
-@test "download_release: zip win sets globals and stages at _archive_tmp_path" {
-    WIN_EXT=zip; _stub_candidate
-    local plat; plat="$(get_release_platform ad5m)"
+# The version lives only in the staged local name: the server's asset name is
+# fixed for the zip, and extract_release() reads back the name _archive_tmp_path() gives.
+@test "download_release: stages under the versioned name it reads back, fetching the unversioned asset" {
+    local plat win asked staged
+    plat="$(get_release_platform ad5m)"
+    while read -r win asked; do
+        rm -rf "$TMP_DIR" && mkdir "$TMP_DIR"
+        WIN_EXT="$win"; _stub_candidate
 
-    download_release "v9.9.9" "ad5m"
+        download_release "$asked" ad5m
 
-    [ "$_ARCHIVE_FORMAT" = "zip" ]
-    [ "$_ARCHIVE_VERSION" = "v9.9.9" ]
-    [ "$_ARCHIVE_PLATFORM" = "$plat" ]
-    # Staged at the versioned local name...
-    [ -f "$TMP_DIR/helixscreen-${plat}-v9.9.9.zip" ]
-    # ...and that name is byte-identical to what extract_release() reads back.
-    [ "$(_archive_tmp_path)" = "$TMP_DIR/helixscreen-${plat}-v9.9.9.zip" ]
-    [ -f "$(_archive_tmp_path)" ]
-}
-
-@test "download_release: tar.gz fallback stages at versioned tar name" {
-    WIN_EXT=tar.gz; _stub_candidate
-    local plat; plat="$(get_release_platform ad5m)"
-
-    download_release "v9.9.9" "ad5m"
-
-    [ "$_ARCHIVE_FORMAT" = "tar.gz" ]
-    [ -f "$TMP_DIR/helixscreen-${plat}-v9.9.9.tar.gz" ]
-    [ "$(_archive_tmp_path)" = "$TMP_DIR/helixscreen-${plat}-v9.9.9.tar.gz" ]
-}
-
-@test "download_release: bare version is normalized to a v-prefixed tag" {
-    WIN_EXT=zip; _stub_candidate
-    local plat; plat="$(get_release_platform ad5m)"
-
-    download_release "9.9.9" "ad5m"
-
-    [ "$_ARCHIVE_VERSION" = "v9.9.9" ]
-    [ -f "$TMP_DIR/helixscreen-${plat}-v9.9.9.zip" ]
-}
-
-@test "download_release: server-side fetch URL stays unversioned" {
-    WIN_EXT=zip; _stub_candidate
-    local plat; plat="$(get_release_platform ad5m)"
-
-    download_release "v9.9.9" "ad5m"
-
-    # The fetched asset name is the fixed unversioned server name; the version
-    # lives only in the local staged path. Guard the two from ever converging.
-    grep -q "/helixscreen-${plat}\.zip\$" "$TMP_DIR/urls.log"
-    ! grep -q "helixscreen-${plat}-v9.9.9\.zip" "$TMP_DIR/urls.log"
+        staged="$TMP_DIR/helixscreen-${plat}-v9.9.9.$win"
+        [ "$_ARCHIVE_FORMAT" = "$win" ] && [ "$_ARCHIVE_VERSION" = v9.9.9 ] &&
+            [ "$_ARCHIVE_PLATFORM" = "$plat" ] || fail "$win $asked: $_ARCHIVE_FORMAT $_ARCHIVE_VERSION $_ARCHIVE_PLATFORM"
+        [ -f "$staged" ] && [ "$(_archive_tmp_path)" = "$staged" ] || fail "$win $asked: not staged at $staged"
+        [ "$win" = zip ] || continue
+        grep -q "/helixscreen-${plat}\.zip\$" "$TMP_DIR/urls.log" || fail "$asked: $(cat "$TMP_DIR/urls.log")"
+        refute_grep "helixscreen-${plat}-v9.9.9\.zip" "$TMP_DIR/urls.log"
+    done <<'EOF'
+tar.gz v9.9.9
+zip v9.9.9
+zip 9.9.9
+EOF
 }

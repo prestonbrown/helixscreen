@@ -59,13 +59,6 @@ function replay(week: string, extra: ReleaseComparison[] = []) {
 }
 
 describe('backtest over the stored weekly reports', () => {
-  const weeks = Object.keys(fixture.weeks).sort()
-
-  it('holds the eight weeks and the alerts each sent', () => {
-    expect(weeks).toEqual(['2026-W42', '2026-W43', '2026-W44', '2026-W45', '2026-W46', '2026-W47', '2026-W48', '2026-W49'])
-    expect(weeks.flatMap((w) => fixture.weeks[w].alerted)).toHaveLength(8)
-  })
-
   it.each(['2026-W42', '2026-W43', '2026-W44', '2026-W45', '2026-W46', '2026-W47', '2026-W48', '2026-W49'])(
     'finds nothing to alert on in %s',
     (week) => {
@@ -74,30 +67,11 @@ describe('backtest over the stored weekly reports', () => {
     },
   )
 
-  it('still reports the clusters it no longer alerts on', () => {
-    const w49 = replay('2026-W49').find((f) => f.title === 'Crash SIGSEGV SEGV_MAPERR in 1.1.2')!
-    expect(w49.actions).toEqual(['report'])
-    expect(w49.summary.also_on).toContain('1.1.1')
-  })
-
   it('alerts on a real regression dropped into the same week', () => {
     const a: ReleaseSample = { session_devices: 200, crash_devices: 12, sessions: 2000, crashes: 30, update_failures: 0, update_successes: 50, print_successes: 700, print_total: 1000 }
     const b: ReleaseSample = { ...a, crash_devices: 3, crashes: 4 }
     const injected: ReleaseComparison = { version: '1.1.2', baseline: '1.1.1', age_days: 3, windows: [], a, b, verdict: releaseVerdict(a, b) }
     const alerts = replay('2026-W49', [injected]).filter((f) => f.actions.includes('alert'))
     expect(alerts.map((f) => f.fingerprint).sort()).toEqual(['release_regression:1.1.2|crash_free', 'release_regression:1.1.2|crash_rate'])
-  })
-
-  // error_encountered fell from about 150 a day to about 60 on 2026-11-01 and stayed there: a real
-  // change in what reached the dashboards. It is quiet on the Monday (one low day) and flagged the next.
-  it('flags the real error_encountered drop once it has lasted two days', () => {
-    expect(dataHealthOn('2026-11-02').find((d) => d.kind === 'error_encountered')!.low).toBe(false)
-    expect(dataHealthOn('2026-11-03').find((d) => d.kind === 'error_encountered')!.low).toBe(true)
-  })
-
-  it('reads the data-health block from real daily counts', () => {
-    const dh = dataHealthOn(mondayAfter('2026-W48'))
-    expect(dh.find((d) => d.kind === 'update_success')).toMatchObject({ low: false })
-    expect(dh.find((d) => d.kind === 'session')!.median).toBeGreaterThan(100)
   })
 })

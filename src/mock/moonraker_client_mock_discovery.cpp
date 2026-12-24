@@ -462,6 +462,7 @@ void MoonrakerClientMock::Impl::populate_capabilities() {
         // toolchanger_addon keys off exactly these names.
         mock_objects.push_back("zmod");
         mock_objects.push_back("zmod_color");
+        mock_objects.push_back("gcode_macro PURGE_FILAMENT");
         mock_objects.push_back("save_variables");
         // Stock firmware's second X/Y driver latch, which its pressure-advance
         // sweep sets ([pa_adjust] in printer.base.cfg).
@@ -966,6 +967,11 @@ void MoonrakerClientMock::Impl::populate_capabilities() {
     // with HELIX_MOCK_PRINTER=k1 to latch the K1 stock dialect.
     if (is_mock_cfs()) {
         mock_objects.push_back("box");
+        // A K2 Plus running the community box.py also carries the plugin's force gauge.
+        if (const char* fork = std::getenv("HELIX_MOCK_CFS_FORK");
+            fork != nullptr && std::string_view(fork) == "k2plus") {
+            mock_objects.push_back("helix_pa_gauge");
+        }
         spdlog::info("[MoonrakerClientMock] CFS mock: box status object");
     }
 
@@ -995,6 +1001,8 @@ void MoonrakerClientMock::Impl::populate_capabilities() {
     // neutral object, which real discovery hands the generic backend.
     if (is_mock_lane_status()) {
         mock_objects.push_back("lane_status");
+    }
+    if (is_mock_lane_tags()) {
         mock_objects.push_back(kMockLaneTagsObject);
     }
 
@@ -1040,7 +1048,7 @@ void MoonrakerClientMock::Impl::populate_capabilities() {
         mock_config["pa_adjust"] = json::object();
     }
     // Add gcode_macro entries for param detection (shared with configfile.config response)
-    mock_config.merge_patch(mock_internal::get_mock_gcode_macro_config());
+    mock_config.merge_patch(mock_internal::get_mock_gcode_macro_config(printer_type_));
     mock_config.merge_patch(skip_wrapper_sections());
     // Probe section — shared with the configfile.config query/subscribe responses
     // so all three payloads describe the same probe.

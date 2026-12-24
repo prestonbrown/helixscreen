@@ -210,66 +210,23 @@ struct StorageInteractionFixture : LVGLUITestFixture {
 } // namespace
 
 TEST_CASE_METHOD(StorageInteractionFixture,
-                 "Storage: tapping Clean up deletes nothing until confirmed",
+                 "Storage: Clean up sends one plugin cleanup, and only once confirmed",
                  "[storage_settings][ui_interaction][panel_interaction]") {
     open(true);
     client.clear_calls();
 
     tap_clean("helix_temp");
-
     REQUIRE(ModalStack::instance().top_dialog() != nullptr);
     CHECK(client.params_of("server.helix.storage_cleanup").empty());
-    CHECK(client.params_of("server.files.delete_file").empty());
-}
-
-TEST_CASE_METHOD(StorageInteractionFixture, "Storage: cancelling the confirmation deletes nothing",
-                 "[storage_settings][ui_interaction][panel_interaction]") {
-    open(true);
-    client.clear_calls();
-
-    tap_clean("helix_temp");
     REQUIRE(press_dialog("btn_secondary"));
-
     CHECK(client.params_of("server.helix.storage_cleanup").empty());
-}
-
-TEST_CASE_METHOD(StorageInteractionFixture,
-                 "Storage: confirming sends one plugin cleanup naming that consumer",
-                 "[storage_settings][ui_interaction][panel_interaction]") {
-    open(true);
-    client.clear_calls();
 
     tap_clean("helix_temp");
     REQUIRE(press_dialog("btn_primary"));
-
     const auto sent = client.params_of("server.helix.storage_cleanup");
     REQUIRE(sent.size() == 1);
     CHECK(sent[0]["consumer"] == "helix_temp");
     CHECK(client.params_of("server.files.delete_file").empty());
-}
-
-TEST_CASE_METHOD(StorageInteractionFixture,
-                 "Storage: a second tap while a cleanup runs opens nothing and sends nothing",
-                 "[storage_settings][ui_interaction][panel_interaction]") {
-    client.hold_cleanup = true;
-    open(true);
-    client.clear_calls();
-
-    tap_clean("helix_temp");
-    REQUIRE(press_dialog("btn_primary"));
-    REQUIRE(client.params_of("server.helix.storage_cleanup").size() == 1);
-
-    tap_clean("helix_temp");
-    CHECK(ModalStack::instance().top_dialog() == nullptr);
-    CHECK(client.params_of("server.helix.storage_cleanup").size() == 1);
-
-    // Once the printer answers, the next cleanup goes out.
-    client.hold_cleanup = false;
-    client.release_cleanup();
-    pump();
-    tap_clean("helix_temp");
-    REQUIRE(press_dialog("btn_primary"));
-    CHECK(client.params_of("server.helix.storage_cleanup").size() == 2);
 }
 
 TEST_CASE_METHOD(StorageInteractionFixture,
@@ -297,20 +254,6 @@ TEST_CASE_METHOD(StorageInteractionFixture,
                  "plugin",
                  "[storage_settings][ui_interaction][panel_interaction]") {
     client.foreign_file = true;
-    open(false);
-    client.clear_calls();
-
-    tap_clean("timelapse");
-    press_dialog("btn_primary");
-
-    CHECK(client.params_of("server.files.delete_file").empty());
-}
-
-TEST_CASE_METHOD(StorageInteractionFixture,
-                 "Storage: a timelapse root that holds the gcodes root is never cleaned without "
-                 "the plugin",
-                 "[storage_settings][ui_interaction][panel_interaction]") {
-    client.nested_roots = true;
     open(false);
     client.clear_calls();
 

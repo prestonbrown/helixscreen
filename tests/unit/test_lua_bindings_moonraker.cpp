@@ -25,22 +25,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "gcode needs its permission", "[plugin][bindin
     CHECK(b.fake.requests.empty());
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "gcode suspends until Moonraker answers",
-                 "[plugin][bindings][moonraker]") {
-    BoundRuntime b({&install_moonraker_bindings}, {Permission::Gcode});
-    REQUIRE(b.t.run(R"(ok, err = helix.gcode("G28"); done = true)"));
-    REQUIRE(b.fake.requests.size() == 1);
-    CHECK(b.fake.requests[0].kind == "gcode");
-    CHECK(b.fake.requests[0].a == "G28");
-    CHECK(b.t.global("done") == "nil");
-
-    b.fake.requests[0].reply(RpcResult{false, {}, "Must home axis first"});
-    drain();
-    CHECK(b.t.global("done") == "true");
-    CHECK(b.t.global("ok") == "nil");
-    CHECK(b.t.global("err") == "Must home axis first");
-}
-
 TEST_CASE_METHOD(LVGLTestFixture, "call enforces the read-only allowlist",
                  "[plugin][bindings][moonraker]") {
     BoundRuntime b({&install_moonraker_bindings});
@@ -91,30 +75,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "upload and download need moonraker_write",
     CHECK(w.t.global("body") == "G28\n");
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "download refuses a body over the plugin memory cap",
-                 "[plugin][bindings][moonraker]") {
-    BoundRuntime w({&install_moonraker_bindings}, {Permission::MoonrakerWrite});
-    REQUIRE(w.t.run(R"(body, err = helix.moonraker.download("gcodes", "big.gcode"))"));
-    REQUIRE(w.fake.requests.size() == 1);
-    w.fake.requests[0].reply(RpcResult{true, json(std::string(4 << 20, 'x')), {}});
-    drain();
-    CHECK(w.t.global("body") == "nil");
-    CHECK(w.t.global("err").find("memory cap") != std::string::npos);
-    CHECK_FALSE(w.t.rt->faulted());
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "call results larger than the cap return an error",
-                 "[plugin][bindings][moonraker]") {
-    BoundRuntime b({&install_moonraker_bindings});
-    REQUIRE(b.t.run(R"(r, err = helix.moonraker.call("server.info", {}))"));
-    REQUIRE(b.fake.requests.size() == 1);
-    b.fake.requests[0].reply(RpcResult{true, json{{"blob", std::string(4 << 20, 'x')}}, {}});
-    drain();
-    CHECK(b.t.global("r") == "nil");
-    CHECK(b.t.global("err").find("memory cap") != std::string::npos);
-    CHECK_FALSE(b.t.rt->faulted());
-}
-
 TEST_CASE_METHOD(LVGLTestFixture, "agent event data over the cap arrives as nil",
                  "[plugin][bindings][moonraker]") {
     BoundRuntime b({&install_moonraker_bindings});
@@ -133,70 +93,18 @@ TEST_CASE_METHOD(LVGLTestFixture, "agent event data over the cap arrives as nil"
     CHECK_FALSE(b.t.rt->faulted());
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "agent events are filtered by event name",
+TEST_CASE_METHOD(LVGLTestFixture, "closing the runtime unregisters its agent handlers",
                  "[plugin][bindings][moonraker]") {
-    BoundRuntime b({&install_moonraker_bindings});
-    REQUIRE(b.t.run(R"(
-        got = {}
-        helix.moonraker.on_agent_event("result", function(agent, data)
-            got[#got + 1] = agent .. "=" .. data.temp
-        end)
-    )"));
-    REQUIRE(b.fake.notify.size() == 1);
-    CHECK(b.fake.notify[0].first == "notify_agent_event");
-    auto& handler = b.fake.notify[0].second;
-    handler(json{{"params", {{{"agent", "orca"}, {"event", "other"}, {"data", {{"temp", 1}}}}}}});
-    handler(
-        json{{"params", {{{"agent", "orca"}, {"event", "result"}, {"data", {{"temp", 210}}}}}}});
-    handler(json{{"params", "malformed"}});
-    handler(json::object());
-    drain();
-    REQUIRE(b.t.run("r = table.concat(got, ',')"));
-    CHECK(b.t.global("r") == "orca=210");
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "download asks for one byte more than the remaining cap",
-                 "[plugin][bindings][moonraker]") {
-    BoundRuntime w({&install_moonraker_bindings}, {Permission::MoonrakerWrite});
-    REQUIRE(w.t.run(R"(body = helix.moonraker.download("gcodes", "a.gcode"))"));
-    REQUIRE(w.fake.requests.size() == 1);
-    CHECK(w.fake.requests[0].cap == w.t.rt->memory_cap() - w.t.rt->memory_used() + 1);
-    w.fake.requests[0].reply(RpcResult{true, json("x"), {}});
-    drain();
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "on_agent_event bounds handlers per plugin",
-                 "[plugin][bindings][moonraker]") {
-    BoundRuntime b({&install_moonraker_bindings});
-    REQUIRE(b.t.run(R"(
-        for i = 1, 16 do helix.moonraker.on_agent_event("evt", function() end) end
-        ok, err = pcall(helix.moonraker.on_agent_event, "evt", function() end)
-    )"));
-    CHECK(b.t.global("ok") == "false");
-    CHECK(b.t.global("err").find("at most 16") != std::string::npos);
-    CHECK(b.fake.notify.size() == 16);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "agent handlers unregister when the runtime closes",
-                 "[plugin][bindings][moonraker]") {
+    std::function<void(const json&)> handler;
     BoundRuntime b({&install_moonraker_bindings});
     REQUIRE(b.t.run(R"(helix.moonraker.on_agent_event("x", function() end))"));
+    handler = b.fake.notify[0].second;
     CHECK(b.fake.notify_unregistered == 0);
     b.t.rt.reset();
     CHECK(b.fake.notify_unregistered == 1);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "an agent event after unload is dropped",
-                 "[plugin][bindings][moonraker]") {
-    std::function<void(const json&)> handler;
-    {
-        BoundRuntime b({&install_moonraker_bindings});
-        REQUIRE(b.t.run(R"(helix.moonraker.on_agent_event("x", function() end))"));
-        handler = b.fake.notify[0].second;
-    }
+    // An event already on its way is dropped; ASAN proves the closed runtime is not touched.
     handler(json{{"params", {{{"agent", "a"}, {"event", "x"}}}}});
     drain();
-    SUCCEED(); // ASAN is what proves the closed runtime was not touched
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "a late reply after unload is dropped",

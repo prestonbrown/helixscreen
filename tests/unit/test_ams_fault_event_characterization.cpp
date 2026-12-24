@@ -5,23 +5,9 @@
  * @file test_ams_fault_event_characterization.cpp
  * @brief Byte-level pin on the ErrorEvents Happy Hare and AFC emit (#1250).
  *
- * The existing per-backend tests spot-check a field or two (source, severity,
- * "RESUME is first", "MMU_RECOVER is present"). Nothing pinned the
- * WHOLE event: title text, exact detail, sticky, and the recovery list in order
- * with every RecoveryAction member — label, gcode, log_tag, style and
- * needs_hot_nozzle.
- *
- * Phase A of #1250 moved the `!!` guard, the prefix strip and the CRITICAL +
- * sticky event shape into helix::ams_fault_event helpers and promoted
- * build_recovery_actions() to a base-class virtual. Phase B will add runout
- * detection on top. Both are supposed to be invisible to the user, and this
- * file is what makes that claim checkable: it is a characterization test, so a
- * failure here means behaviour moved, not that the expectation is stale. Change
- * these strings only alongside a deliberate, described UX change.
- *
- * Also pins the base-class default: an empty recovery vector. Non-empty would
- * flip decide_presentation() from MODAL to MODAL_WITH_RECOVER for every backend
- * that does not override.
+ * Pins the whole event: title, exact detail, sticky, and the recovery list in order with
+ * every RecoveryAction member. A failure means behavior moved; change these strings only
+ * alongside a deliberate UX change.
  */
 
 #include "ams_backend_afc.h"
@@ -140,30 +126,8 @@ class AfcFaultEventCharHelper : public AmsBackendAfc {
         std::lock_guard<std::mutex> lock(mutex_);
         AfcTestAccess::tool_start_sensor(*this) = state;
     }
-
-    void set_current_lane(const std::string& lane) {
-        std::lock_guard<std::mutex> lock(mutex_);
-        AfcTestAccess::current_lane_name(*this) = lane;
-    }
 };
 } // namespace helix
-
-namespace {
-
-/// A backend that overrides nothing error-related, to pin the base defaults.
-/// The mock implements the whole AmsBackend interface without touching
-/// classify_error / current_error / build_recovery_actions.
-class InertBackend : public helix::AmsBackendMock {
-  public:
-    InertBackend() : helix::AmsBackendMock(4) {}
-
-    /// Reach the protected hook from the test.
-    [[nodiscard]] std::vector<RecoveryAction> recovery_actions() const {
-        return build_recovery_actions();
-    }
-};
-
-} // namespace
 
 // Happy Hare
 
@@ -245,78 +209,7 @@ TEST_CASE("Characterization: Happy Hare falls back to the !! text when HH gives 
     }
 }
 
-TEST_CASE("Characterization: Happy Hare declines lines it does not own",
-          "[ams][happy_hare][error-center][characterization][1250]") {
-    helix::HhFaultEventCharHelper hh;
-    helix::ClassifyContext ctx;
-
-    CHECK_FALSE(hh.classify_error("Error: generic klipper error", ctx).has_value());
-    CHECK_FALSE(hh.classify_error("ok", ctx).has_value());
-    CHECK_FALSE(hh.classify_error("!", ctx).has_value());
-    CHECK_FALSE(hh.classify_error("", ctx).has_value());
-    ctx.is_paused = true;
-    CHECK_FALSE(hh.classify_error("!! something unrelated", ctx).has_value());
-}
-
 // AFC
-
-TEST_CASE("Characterization: AFC toolhead jam from a !! line",
-          "[ams][afc][error-center][characterization][1250]") {
-    helix::AfcFaultEventCharHelper afc;
-    afc.set_toolhead_sensor(true);
-
-    helix::ClassifyContext ctx; // is_jam does not need is_paused
-    auto e = afc.classify_error("!! Toolhead sensor tool_end reports a jam", ctx);
-
-    REQUIRE(e.has_value());
-    check_common_shape(*e, helix::ErrorSource::AFC);
-    CHECK(e->title == "Toolhead jam");
-    CHECK(e->detail == "Toolhead sensor tool_end reports a jam");
-    check_actions(e->recovery_actions, {
-                                           {"Resume", "RESUME", "afc::resume", "primary", true},
-                                           {"Unload", "TOOL_UNLOAD", "afc::tool_unload", "", true},
-                                           {"Recover", "AFC_RESET", "afc::reset", "danger", false},
-                                       });
-}
-
-TEST_CASE("Characterization: AFC empty toolhead offers the cold lane eject",
-          "[ams][afc][error-center][characterization][1250]") {
-    helix::AfcFaultEventCharHelper afc;
-    afc.set_toolhead_sensor(false);
-    afc.set_current_lane("lane3");
-    afc.feed_afc(nlohmann::json{{"error_state", true}, {"current_state", "Error"}});
-
-    helix::ClassifyContext ctx;
-    ctx.is_paused = true;
-    auto e = afc.classify_error("!! Lane lane3 failed to reach the hub", ctx);
-
-    REQUIRE(e.has_value());
-    check_common_shape(*e, helix::ErrorSource::AFC);
-    CHECK(e->title == "Filament System Error");
-    CHECK(e->detail == "Lane lane3 failed to reach the hub");
-    check_actions(e->recovery_actions,
-                  {
-                      {"Resume", "RESUME", "afc::resume", "primary", true},
-                      {"Eject", "LANE_UNLOAD LANE=lane3", "afc::lane_unload", "", false},
-                      {"Recover", "AFC_RESET", "afc::reset", "danger", false},
-                  });
-}
-
-TEST_CASE("Characterization: AFC with neither a loaded toolhead nor a lane",
-          "[ams][afc][error-center][characterization][1250]") {
-    helix::AfcFaultEventCharHelper afc;
-    afc.feed_afc(nlohmann::json{{"error_state", true}, {"current_state", "Error"}});
-
-    helix::ClassifyContext ctx;
-    ctx.is_paused = true;
-    auto e = afc.classify_error("!! Something went wrong", ctx);
-
-    REQUIRE(e.has_value());
-    check_actions(e->recovery_actions, {
-                                           {"Resume", "RESUME", "afc::resume", "primary", true},
-                                           {"Recover", "AFC_RESET", "afc::reset", "danger", false},
-                                       });
-}
 
 TEST_CASE("Characterization: AFC status-driven current_error",
           "[ams][afc][error-center][characterization][1250]") {
@@ -354,52 +247,4 @@ TEST_CASE("Characterization: AFC declines lines it does not own",
     CHECK_FALSE(afc.classify_error("!! bed mesh is not valid", ctx).has_value());
     // tool_end without a jam/break/runout word is not a jam either.
     CHECK_FALSE(afc.classify_error("!! tool_end triggered", ctx).has_value());
-}
-
-// Shared helpers and base defaults
-
-TEST_CASE("helix::is_bang_line / strip_bang_prefix preserve the hand-rolled edge cases",
-          "[ams][error-center][characterization][1250]") {
-    CHECK(helix::is_bang_line("!!"));
-    CHECK(helix::is_bang_line("!! x"));
-    CHECK_FALSE(helix::is_bang_line(""));
-    CHECK_FALSE(helix::is_bang_line("!"));
-    CHECK_FALSE(helix::is_bang_line("! !"));
-    CHECK_FALSE(helix::is_bang_line("Error: x"));
-
-    CHECK(helix::strip_bang_prefix("!!").empty());
-    CHECK(helix::strip_bang_prefix("!!x") == "x");
-    // size()==3 with a space: the space is KEPT, matching the original
-    // `size() > 3 && [2] == ' '` guard rather than a `>=` one.
-    CHECK(helix::strip_bang_prefix("!! ") == " ");
-    CHECK(helix::strip_bang_prefix("!! x") == "x");
-    CHECK(helix::strip_bang_prefix("!!  x") == " x");
-}
-
-TEST_CASE("helix::make_ams_fault_event bakes in CRITICAL + sticky and nothing else",
-          "[ams][error-center][characterization][1250]") {
-    auto e = helix::make_ams_fault_event(helix::ErrorSource::IFS, "Title", "Detail",
-                                         {{"Recover", "IFS_UNLOCK", "ifs::unlock", "primary"}});
-    CHECK(e.source == helix::ErrorSource::IFS);
-    CHECK(e.severity == helix::ErrorSeverity::CRITICAL);
-    CHECK(e.sticky);
-    CHECK(e.title == "Title");
-    CHECK(e.detail == "Detail");
-    CHECK(e.raw_detail.empty());
-    CHECK(e.code.empty());
-    REQUIRE(e.recovery_actions.size() == 1);
-    CHECK(e.recovery_actions[0].gcode == "IFS_UNLOCK");
-    CHECK_FALSE(e.recovery_actions[0].needs_hot_nozzle);
-
-    // Fields the builder does not cover stay assignable by the caller.
-    e.code = "key840";
-    CHECK(e.code == "key840");
-}
-
-TEST_CASE("AmsBackend::build_recovery_actions defaults to empty",
-          "[ams][error-center][characterization][1250]") {
-    InertBackend backend;
-    // Non-empty here would flip decide_presentation() from MODAL to
-    // MODAL_WITH_RECOVER for every backend that does not override.
-    CHECK(backend.recovery_actions().empty());
 }

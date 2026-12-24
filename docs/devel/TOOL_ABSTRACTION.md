@@ -265,7 +265,8 @@ a toast; the switcher's Park cell is also disabled while `job_holds_machine()`.
 
 A tool change is the opposite case: it is allowed while paused (behind a confirmation,
 see [Requesting a Tool Change from the UI](#requesting-a-tool-change-from-the-ui)) unless
-`filament_ops_self_home()` is true. While `T<n>` is in flight the
+`filament_ops_self_home()` is true. `filament_ops_mount_head()` (loads that mount a head) does
+not refuse it: only those loads and unloads are refused while paused. While `T<n>` is in flight the
 U1 never reads an empty carriage: the old head docks before the new one reports, so the
 backend holds the previous `current_tool` while a `T<n>` it sent has not landed (bounded
 by `kToolChangeWindow`), a head is in its `activating_move`, or the action is `SELECTING`.
@@ -449,7 +450,8 @@ all in the display numbering so a chip, a segment and a row never disagree, and 
 nozzle's `target_nozzle_temp`, `target_nozzle_target`, `target_nozzle_status_state` and
 `target_nozzle_status` (`classify_heater_status()`, the classifier every heater row uses).
 
-**Choosing it.** The Filament panel's Operations card and the temperature graph's nozzle card
+**Choosing it.** The Filament panel's head strip (`ui_xml/components/filament_head_strip.xml`,
+across the top of the panel in every layout) and the temperature graph's nozzle card
 show `ui_xml/components/tool_target_row.xml`: one `tool_switcher_segment` per head, the
 Home switcher's own cell, highlighting `_target_state` and calling `tool_target_segment_cb`.
 The Controls card's header chip opens the Home switcher's picker in Target mode
@@ -458,9 +460,15 @@ highlighted, Park and the feeder are hidden, no cell disables, and a pick only a
 The per-head data all of them draw (filament band, temperature, mounted and target looks,
 the row labels) comes from `helix::ui::ToolHeadsModel` (`include/tool_heads_model.h`),
 which exists whenever the printer has several heads, with or without a Home widget.
+The strip's cells are tabs (`tab` on `tool_switcher_segment`): the target's color runs round
+its band into the line under the strip, and a dot marks the mounted head. The model sizes them
+(`tool_strip_*`, `ToolHeadsModel::fit_strip()`): from the medium breakpoint tall enough for the
+material's name, below it one touch target with a plain color strip. A second line shows the
+target beside the reading while the heater is on where it fits (`head_temp_fit()`), in the
+heater's color. Heads past what fits scroll sideways inside the strip.
 
 - **Selecting never moves the machine.** Every chooser above only aims. The Filament
-  panel's Pick up / Park button in the Operations card's header (`decide_target_tool_action()`)
+  panel's Pick up / Park button at the end of the strip (`decide_target_tool_action()`)
   does the change; Park only where `supports_tool_park()`.
 - **Mounted means tool index**, never extruder name: after a park Klipper still names the
   last tool's extruder active. With one head the target is always mounted.

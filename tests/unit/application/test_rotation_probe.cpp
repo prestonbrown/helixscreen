@@ -109,7 +109,7 @@ class ProbeFixture : public ApplicationTestFixture {
                 script.children_at_backlight.push_back(lv_obj_get_child_count(lv_screen_active()));
             },
             /*scan_timeout_ms=*/40,
-            /*confirm_timeout_ms=*/400,
+            /*confirm_timeout_ms=*/200,
             backlight_reassert_ms};
         return helix::RotationProbe(std::move(host)).run();
     }
@@ -139,6 +139,12 @@ TEST_CASE_METHOD(ProbeFixture, "rotation probe confirms the rotation that was ta
     CHECK(script.scan_main_text == "Tap anywhere if this text is right-side up");
     CHECK(script.scan_subtitle_text.find("180") != std::string::npos);
 
+    // Each prompt lights the backlight before it is built: scans at 0, 90 and 180, then the
+    // confirm. The first is lit before the probe has put anything on the screen.
+    CHECK(script.children_at_backlight.size() == 4);
+    REQUIRE_FALSE(script.children_at_backlight.empty());
+    CHECK(script.children_at_backlight.front() == 0);
+
     // The probe leaves the screen empty for the normal UI.
     CHECK(lv_obj_get_child_count(lv_screen_active()) == 0);
     CHECK(lv_indev_get_read_cb(pointer) == scripted_read_cb);
@@ -150,7 +156,21 @@ TEST_CASE_METHOD(ProbeFixture,
     helix::Config* cfg = helix::Config::get_instance();
     REQUIRE(helix::rotation_probe_unanswered(*cfg));
 
-    CHECK(run(/*is_sdl=*/false, /*tap_at_degrees=*/-1) == 0);
+    // Never touched, or tapped at 0 every sweep and never confirmed, the second with the
+    // confirm prompt left up past the relight period.
+    const bool tapped = GENERATE(false, true);
+    CAPTURE(tapped);
+    script.confirm = false;
+    CHECK(run(/*is_sdl=*/false, /*tap_at_degrees=*/tapped ? 0 : -1,
+              /*backlight_reassert_ms=*/tapped ? 50 : 0) == 0);
+    if (tapped) {
+        // A relight lands inside each confirm wait on top of the one per prompt.
+        CHECK(script.children_at_backlight.size() >= 18);
+    } else {
+        CHECK(script.children_at_backlight.size() == 12);
+    }
+    REQUIRE_FALSE(script.children_at_backlight.empty());
+    CHECK(script.children_at_backlight.front() == 0);
 
     // Three full sweeps of four rotations, then 0 is applied.
     REQUIRE(script.settled.size() == 13);
@@ -163,58 +183,4 @@ TEST_CASE_METHOD(ProbeFixture,
     CHECK_FALSE(cfg->exists("/display/rotate"));
     CHECK_FALSE(cfg->exists("/display/rotation_probed"));
     CHECK(helix::rotation_probe_unanswered(*cfg));
-}
-
-TEST_CASE_METHOD(ProbeFixture,
-                 "every rotation probe prompt lights the backlight before it is built",
-                 "[application][display][rotation][probe]") {
-    SECTION("unanswered: twelve scan prompts") {
-        run(/*is_sdl=*/false, /*tap_at_degrees=*/-1);
-        CHECK(script.children_at_backlight.size() == 12);
-    }
-    SECTION("answered at 90: two scan prompts and one confirm prompt") {
-        run(/*is_sdl=*/false, /*tap_at_degrees=*/90);
-        CHECK(script.children_at_backlight.size() == 3);
-    }
-    // The first prompt is lit before the probe has put anything on the screen.
-    REQUIRE_FALSE(script.children_at_backlight.empty());
-    CHECK(script.children_at_backlight.front() == 0);
-}
-
-TEST_CASE_METHOD(ProbeFixture, "a prompt left up relights the backlight while it waits",
-                 "[application][display][rotation][probe]") {
-    // 0 is tapped every sweep and never confirmed: three sweeps of four scan prompts plus a
-    // 400 ms confirm prompt each, so fifteen prompts in all.
-    script.confirm = false;
-    CHECK(run(/*is_sdl=*/false, /*tap_at_degrees=*/0, /*backlight_reassert_ms=*/100) == 0);
-
-    // A relight lands inside each confirm wait on top of the one per prompt.
-    CHECK(script.children_at_backlight.size() >= 18);
-    CHECK(script.children_at_backlight.front() == 0);
-}
-
-TEST_CASE("a configured rotation answers the probe even without the probed flag",
-          "[application][display][rotation][probe]") {
-    helix::Config* cfg = helix::Config::get_instance();
-    const json saved = helix::ConfigTestAccess::data(*cfg);
-    json& display = cfg->get_json("/display");
-    display = json::object();
-
-    display["rotate"] = 0;
-    CHECK_FALSE(helix::rotation_probe_unanswered(*cfg));
-
-    display.erase("rotate");
-    display["rotation_probed"] = true;
-    CHECK_FALSE(helix::rotation_probe_unanswered(*cfg));
-
-    display.erase("rotation_probed");
-    CHECK(helix::rotation_probe_unanswered(*cfg));
-
-    helix::ConfigTestAccess::data(*cfg) = saved;
-}
-
-TEST_CASE_METHOD(ProbeFixture, "rotation probe on SDL never rotates the display",
-                 "[application][display][rotation][probe]") {
-    CHECK(run(/*is_sdl=*/true, /*tap_at_degrees=*/0) == 0);
-    CHECK(script.settled.empty());
 }

@@ -74,9 +74,11 @@ struct MoonrakerClientMock::Impl::AfcRig {
         std::string name;     ///< filament_name, "" when unlinked
         std::string material;
         std::string color;
-        int spool_id = 0;      ///< 0 = not linked
-        double weight = -1.0;  ///< < 0 = unknown
-        int map = -1;          ///< T number, -1 = none
+        int spool_id = 0;     ///< 0 = not linked
+        double weight = -1.0; ///< < 0 = unknown
+        int map = -1;         ///< T number, -1 = none
+        std::vector<int>
+            extra_tools;       ///< further T numbers the lane carries (multiple tool mapping)
         bool present = false;  ///< prep/load sensors see filament
         bool tooled = false;   ///< in its extruder's toolhead
         std::string vendor;    ///< spool_vendor, from SET_FILAMENT_INFO
@@ -84,7 +86,10 @@ struct MoonrakerClientMock::Impl::AfcRig {
         int bed_temp = 0;      ///< 0 = none
         int fault = 0; ///< 1 = ran out at its prep sensor, 2 = short of its load sensor, 3 = of
                        ///< the toolhead's post-gear
-        bool staged = true;      ///< present filament reaches the load sensor at the hub inlet
+        bool staged = true; ///< present filament reaches the load sensor at the hub inlet
+        /// How far LANE_MOVE has fed an empty lane of a unit with no prep switch. The load
+        /// sensor reads filament once it reaches kFeedToLoadSensorMm.
+        double fed_mm = 0.0;
         std::string status_word; ///< AFC's lane status while a scenario sets it; "" = derived
     };
     mutable std::mutex afc_mutex_;

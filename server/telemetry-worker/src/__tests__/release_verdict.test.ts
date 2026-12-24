@@ -18,83 +18,37 @@ const callOf = (a: ReleaseSample, b: ReleaseSample, metric: string) =>
   releaseVerdict(a, b).metrics.find((m) => m.metric === metric)?.call;
 
 describe("releaseVerdict", () => {
-  it("is ok when the two releases match", () => {
-    const v = releaseVerdict(sample(), sample());
-    expect(v.verdict).toBe("ok");
-    expect(v.metrics.every((m) => m.call === "same")).toBe(true);
-  });
-
-  it("regresses when four times the devices crash on 200 devices", () => {
-    const a = sample({ crash_devices: 12 });
-    expect(callOf(a, sample(), "crash_free")).toBe("worse");
-    expect(releaseVerdict(a, sample()).verdict).toBe("regressed");
-  });
-
-  it("calls it better the other way round", () => {
-    expect(callOf(sample(), sample({ crash_devices: 12 }), "crash_free")).toBe("better");
-  });
-
-  // The stored weekly reports' false alarms: one or two crashing devices.
-  it("stays quiet on two crashing devices of 98 against none", () => {
-    const a = sample({ session_devices: 98, crash_devices: 2 });
-    const b = sample({ session_devices: 100, crash_devices: 0 });
-    expect(callOf(a, b, "crash_free")).toBe("same");
-    expect(releaseVerdict(a, b).verdict).toBe("ok");
-  });
-
-  it("needs three crashing devices however small the population", () => {
-    const a = sample({ session_devices: 25, crash_devices: 2 });
-    const b = sample({ session_devices: 2000, crash_devices: 0 });
-    expect(callOf(a, b, "crash_free")).toBe("same");
-  });
-
-  it("needs a drop of at least a point however large the population", () => {
-    const a = sample({ session_devices: 100000, crash_devices: 1300 });
-    const b = sample({ session_devices: 100000, crash_devices: 1000 });
-    expect(callOf(a, b, "crash_free")).toBe("same");
-  });
-
-  it("is too early under 20 devices on the new release", () => {
-    const a = sample({ session_devices: 19, crash_devices: 10 });
-    const v = releaseVerdict(a, sample());
-    expect(v.verdict).toBe("too_early");
-    expect(v.metrics.find((m) => m.metric === "crash_free")?.call).toBe("too_few");
-  });
-
-  it("compares crash rate per session", () => {
-    expect(callOf(sample({ crashes: 20 }), sample(), "crash_rate")).toBe("worse");
-    expect(callOf(sample({ crashes: 2 }), sample({ crashes: 0 }), "crash_rate")).toBe("same");
-  });
-
-  it("compares app hangs per device-hour only when both report them", () => {
-    const a = sample({ hangs: 15, device_hours: 1000 });
-    const b = sample({ hangs: 3, device_hours: 1000 });
-    expect(callOf(a, b, "hang_rate")).toBe("worse");
-    expect(releaseVerdict(a, b).verdict).toBe("regressed");
-    expect(releaseVerdict(sample(), sample()).metrics.some((m) => m.metric === "hang_rate")).toBe(false);
-  });
-
-  it("watches, never regresses, on update failures and print success", () => {
-    const a = sample({ update_failures: 15, update_successes: 85, print_successes: 600, print_total: 1000 });
-    const v = releaseVerdict(a, sample());
-    expect(v.metrics.find((m) => m.metric === "update_failure")?.call).toBe("worse");
-    expect(v.metrics.find((m) => m.metric === "print_success")?.call).toBe("worse");
-    expect(v.verdict).toBe("watch");
-  });
-
-  it("is too few with under 20 update attempts or 50 prints", () => {
-    const a = sample({ update_failures: 5, update_successes: 10, print_successes: 10, print_total: 40 });
-    expect(callOf(a, sample(), "update_failure")).toBe("too_few");
-    expect(callOf(a, sample(), "print_success")).toBe("too_few");
-  });
-
-  it("watches a p95 frame or RSS rise past its threshold", () => {
-    const a = sample({ p95_frame_ms: 13, p95_rss_kb: 100000 });
-    const b = sample({ p95_frame_ms: 10, p95_rss_kb: 100000 });
-    expect(callOf(a, b, "p95_frame")).toBe("worse");
-    expect(callOf(a, b, "p95_rss")).toBe("same");
-    expect(callOf(sample({ p95_frame_ms: 11 }), b, "p95_frame")).toBe("same");
-    expect(callOf(b, a, "p95_frame")).toBe("better");
+  it("calls each metric only past its floors", () => {
+    const s = sample;
+    const hangs = (n: number) => s({ hangs: n, device_hours: 1000 });
+    const frames = (ms: number) => s({ p95_frame_ms: ms, p95_rss_kb: 100000 });
+    const worseSoft = s({ update_failures: 15, update_successes: 85, print_successes: 600, print_total: 1000 });
+    const few = s({ update_failures: 5, update_successes: 10, print_successes: 10, print_total: 40 });
+    // [case, new release, baseline, metric, its call, the verdict]
+    const table: [string, ReleaseSample, ReleaseSample, string, string | undefined, string][] = [
+      ["matching", s(), s(), "crash_free", "same", "ok"],
+      ["four times the devices crash", s({ crash_devices: 12 }), s(), "crash_free", "worse", "regressed"],
+      ["the other way round", s(), s({ crash_devices: 12 }), "crash_free", "better", "ok"],
+      // One or two crashing devices are noise.
+      ["2 of 98 against none", s({ session_devices: 98, crash_devices: 2 }), s({ session_devices: 100, crash_devices: 0 }), "crash_free", "same", "ok"],
+      ["fewer than 3 crashing", s({ session_devices: 25, crash_devices: 2 }), s({ session_devices: 2000, crash_devices: 0 }), "crash_free", "same", "ok"],
+      ["drop under a point", s({ session_devices: 100000, crash_devices: 1300 }), s({ session_devices: 100000, crash_devices: 1000 }), "crash_free", "same", "ok"],
+      ["under 20 devices", s({ session_devices: 19, crash_devices: 10 }), s(), "crash_free", "too_few", "too_early"],
+      ["crash rate per session", s({ crashes: 20 }), s(), "crash_rate", "worse", "regressed"],
+      ["2 crashes against none", s({ crashes: 2 }), s({ crashes: 0 }), "crash_rate", "same", "ok"],
+      ["hangs per device-hour", hangs(15), hangs(3), "hang_rate", "worse", "regressed"],
+      ["hangs not reported", s(), s(), "hang_rate", undefined, "ok"],
+      ["update failures", worseSoft, s(), "update_failure", "worse", "watch"],
+      ["print success", worseSoft, s(), "print_success", "worse", "watch"],
+      ["under 20 update attempts", few, s(), "update_failure", "too_few", "ok"],
+      ["under 50 prints", few, s(), "print_success", "too_few", "ok"],
+      ["p95 frame rise", frames(13), frames(10), "p95_frame", "worse", "watch"],
+      ["p95 rss flat", frames(13), frames(10), "p95_rss", "same", "watch"],
+      ["p95 frame under the threshold", frames(11), frames(10), "p95_frame", "same", "ok"],
+      ["p95 frame fall", frames(10), frames(13), "p95_frame", "better", "ok"],
+    ];
+    for (const [name, a, b, metric, call, verdict] of table)
+      expect([callOf(a, b, metric), releaseVerdict(a, b).verdict], name).toEqual([call, verdict]);
   });
 
   it("carries the values and the p it decided on", () => {

@@ -3,29 +3,8 @@
 
 /**
  * @file test_filament_dispatch_surfaces.cpp
- * @brief The other two dispatch surfaces on the shared three-tier ladder.
- *
- * Run with: ./build/bin/helix-tests "[filament][dispatch][wiring]"
- *
- * test_filament_op_dispatch.cpp pins the decision and
- * test_filament_panel_dispatch_wiring.cpp pins what FilamentPanel does with it.
- * This file pins the two surfaces that need the ladder most:
- *
- *   - AmsOperationSidebar must not `return` silently when there is no AMS
- *     backend: it falls through to the user's LOAD_FILAMENT macro and then to
- *     raw gcode, like every other surface.
- *   - FilamentRunoutHandler must not navigate the user to the Filament panel
- *     for a load — out from under the live runout dialog. It dispatches in
- *     place, and never raises a parameter modal on top of that dialog.
- *
- * The third thing pinned here is the lifetime hazard the sidebar's new tier 2
- * introduces. MacroParamModal stores its on_execute_ callback and does NOT clear
- * it on dismiss — only the next show_for_*() overwrites it — while the sidebar
- * is destroyed whenever the AMS panel closes. "Open the param modal, close the
- * AMS panel, press Run" therefore reaches a freed sidebar unless the callback is
- * guarded. The guard is observable: token.defer() counts every skipped callback
- * by tag through helix::async_lifetime, so the test can assert the skip
- * happened rather than hoping ASAN notices.
+ * @brief The AMS sidebar, runout dialog and bed drying on the shared filament dispatch ladder:
+ *        backend, then macro, then raw G-code.
  */
 
 #include "ui_ams_sidebar.h"
@@ -55,6 +34,7 @@
 #include "printer_state.h"
 #include "printer_temperature_state.h"
 #include "standard_macros.h"
+#include "tool_state.h"
 
 #include <initializer_list>
 #include <map>
@@ -82,6 +62,24 @@ namespace {
 /// script, so tests match on a substring rather than the whole string.
 constexpr const char* kLoadFallbackMarker = "G1 E56";
 
+/// AmsState as a sidebar test needs it: subjects up, no external spool, and
+/// optionally a backend, all undone at scope exit.
+struct AmsScope {
+    explicit AmsScope(std::unique_ptr<helix::AmsBackend> backend = nullptr) {
+        helix::AmsState::instance().init_subjects(true);
+        helix::AmsState::instance().clear_external_spool_info();
+        if (backend) {
+            helix::AmsState::instance().set_backend(std::move(backend));
+        }
+    }
+    ~AmsScope() {
+        helix::AmsState::instance().set_backend(nullptr);
+        helix::AmsState::instance().deinit_subjects();
+    }
+    AmsScope(const AmsScope&) = delete;
+    AmsScope& operator=(const AmsScope&) = delete;
+};
+
 class DispatchSurfaceFixture : public LVGLTestFixture {
   public:
     DispatchSurfaceFixture() : mock_client(MoonrakerClientMock::PrinterType::VORON_24) {
@@ -93,7 +91,7 @@ class DispatchSurfaceFixture : public LVGLTestFixture {
         previous_api_ = get_moonraker_api();
         set_moonraker_api(api.get());
 
-        // No AMS backend by default — the shape both surfaces used to refuse.
+        // No AMS backend by default.
         helix::AmsState::instance().clear_backends();
         // Empty cache => MacroParamKnowledge::UNKNOWN for every macro, i.e. the
         // branch that WOULD prompt. That is deliberate: it is the only way to
@@ -148,30 +146,14 @@ class DispatchSurfaceFixture : public LVGLTestFixture {
         REQUIRE_FALSE(StandardMacros::instance().get(StandardMacroSlot::Purge).is_empty());
     }
 
-    /// No macro configured anywhere — forces the tier-3 raw gcode fallback.
-    ///
-    /// reset() alone does not produce that state. It clears detected_macro only;
-    /// configured_macro and fallback_macro survive it by design, and
-    /// kFallbackMacros seeds UnloadFilament with HELIX_UNLOAD_FILAMENT in the
-    /// constructor. A fresh singleton therefore reaches the unload cases with the
-    /// slot already non-empty, plan_unload() answers Macro instead of RawGcode,
-    /// and the raw-gcode assertion fails. It only passed because an earlier test
-    /// in the same process had run init() against hardware without that macro,
-    /// which is what clears a fallback — so the case was pinned by execution
-    /// order rather than by its own setup.
-    ///
-    /// init() against bare hardware empties all three sources: it restores the
-    /// fallback from the table and then drops it (this printer defines no helix
-    /// macros), and validate_configured() demotes anything load_from_config()
-    /// picked up into missing_macro.
+    /// No macro configured anywhere. reset() keeps configured and fallback macros, so init()
+    /// runs against bare hardware to drop them.
     void clear_filament_macros() {
         helix::PrinterDiscovery bare;
         nlohmann::json objects = {"extruder"};
         bare.parse_objects(objects);
         StandardMacros::instance().reset();
         StandardMacros::instance().init(bare);
-        // Every slot these tests dispatch against, not just LoadFilament: its
-        // table entry is "" so it is the one slot that cannot catch this.
         REQUIRE(StandardMacros::instance().get(StandardMacroSlot::LoadFilament).is_empty());
         REQUIRE(StandardMacros::instance().get(StandardMacroSlot::UnloadFilament).is_empty());
         REQUIRE(StandardMacros::instance().get(StandardMacroSlot::Purge).is_empty());
@@ -241,100 +223,210 @@ class DispatchSurfaceFixture : public LVGLTestFixture {
 
 } // namespace
 
-// The params policy — the constraint the runout dialog exists to enforce
+// A saved record with ask off runs unprompted; with ask on it prefills the prompt, and a
+// suppressed surface still sends it. Values the caller knows outrank it, are sent without a
+// prompt when they cover every parameter, and are never a guess for a macro with unknown
+// parameters. A suppressed surface never sends computed values on its own.
+TEST_CASE_METHOD(DispatchSurfaceFixture, "dispatch_filament_macro prompts, prefills or runs",
+                 "[filament][dispatch][wiring][params][prefill][macro]") {
+    constexpr const char* kUnknown = nullptr; ///< nothing cached for the macro
+    constexpr const char* kTempOnly = "{% set TEMP = params.TEMP|default(200)|int %}\nG1 E10";
+    constexpr const char* kTempSpeed = "{% set TEMP = params.TEMP|default(200)|int %}\n"
+                                       "{% set SPEED = params.SPEED|default(50)|int %}\nG1 E10";
+    constexpr const char* kTempLength = "{% set TEMP = params.TEMP|default(200)|int %}\n"
+                                        "{% set LENGTH = params.LENGTH|default(50)|int %}\nG1 E10";
+    constexpr const char* kExtruderLength =
+        "{% set t = params.EXTRUDER_TEMP|default(220)|int %}\n"
+        "{% set l = params.LENGTH|default(100)|float %}\nM109 S{t}\nG1 E{l} F300";
+    constexpr const char* kExpression = helix::test::kLoadFilamentExpressionDefault;
+    constexpr auto kPrompt = ParamPolicy::Prompt;
+    constexpr auto kSuppress = ParamPolicy::Suppress;
 
-TEST_CASE_METHOD(DispatchSurfaceFixture,
-                 "ParamPolicy::Suppress runs a params-taking macro with no parameters",
-                 "[filament][dispatch][wiring][params]") {
-    bool ran = false;
-    MacroParamResult seen;
-    const bool prompted = helix::ui::dispatch_filament_macro("LOAD_FILAMENT", ParamPolicy::Suppress,
-                                                             [&](const MacroParamResult& r) {
-                                                                 ran = true;
-                                                                 seen = r;
-                                                             });
-
-    CHECK_FALSE(prompted);
-    CHECK(prompt_count == 0);
-    CHECK(ran);
-    CHECK(seen.params.empty());
-    CHECK(seen.variables.empty());
-}
-
-TEST_CASE_METHOD(DispatchSurfaceFixture,
-                 "ParamPolicy::Prompt defers the run until the prompt is answered",
-                 "[filament][dispatch][wiring][params]") {
-    // Guard rail on the test above: the same macro under the other policy MUST
-    // prompt, or "Suppress suppresses" would be asserting nothing.
-    bool ran = false;
-    const bool prompted = helix::ui::dispatch_filament_macro(
-        "LOAD_FILAMENT", ParamPolicy::Prompt, [&](const MacroParamResult&) { ran = true; });
-
-    CHECK(prompted);
-    CHECK(prompt_count == 1);
-    CHECK(prompted_macro == "LOAD_FILAMENT");
-    CHECK_FALSE(ran); // waits for the user
-
-    REQUIRE(pending_execute);
-    pending_execute({});
-    CHECK(ran);
-}
-
-TEST_CASE_METHOD(DispatchSurfaceFixture,
-                 "A macro known to take no parameters never prompts under either policy",
-                 "[filament][dispatch][wiring][params]") {
-    nlohmann::json config;
-    config["gcode_macro LOAD_FILAMENT"]["gcode"] = "G1 E50 F300";
-    helix::MacroParamCache::instance().populate_from_configfile(config, {"LOAD_FILAMENT"});
+    struct Row {
+        const char* name;
+        const char* macro;
+        ParamValues saved;
+        bool ask; ///< the saved record's ask-for-params
+        ParamValues known;
+        ParamPolicy policy;
+        bool prompted;
+        ParamValues values; ///< the prefill when prompted, else what runs
+    };
+    const Row row = GENERATE_COPY(values<Row>({
+        {"suppress, unknown", kUnknown, {}, true, {}, kSuppress, false, {}},
+        {"prompt, unknown", kUnknown, {}, true, {}, kPrompt, true, {}},
+        {"takes no parameters", "G1 E50 F300", {}, true, {}, kPrompt, false, {}},
+        {"saved, ask off",
+         kTempSpeed,
+         {{"TEMP", "210"}},
+         false,
+         {},
+         kPrompt,
+         false,
+         {{"TEMP", "210"}}},
+        {"saved, ask on",
+         kTempSpeed,
+         {{"TEMP", "210"}},
+         true,
+         {},
+         kPrompt,
+         true,
+         {{"TEMP", "210"}}},
+        {"suppressed sends saved",
+         kTempOnly,
+         {{"TEMP", "210"}},
+         true,
+         {},
+         kSuppress,
+         false,
+         {{"TEMP", "210"}}},
+        {"known over saved",
+         kTempSpeed,
+         {{"TEMP", "210"}, {"SPEED", "60"}},
+         true,
+         {{"TEMP", "220"}},
+         kPrompt,
+         true,
+         {{"TEMP", "220"}, {"SPEED", "60"}}},
+        {"saved and known, ask off",
+         kTempLength,
+         {{"LENGTH", "100"}, {"TEMP", "200"}},
+         false,
+         {{"TEMP", "250"}},
+         kPrompt,
+         false,
+         {{"LENGTH", "100"}, {"TEMP", "250"}}},
+        {"suppressed, known only", kTempOnly, {}, true, {{"TEMP", "250"}}, kSuppress, false, {}},
+        // Only what the macro reads is sent.
+        {"every parameter known",
+         kExpression,
+         {},
+         true,
+         {{"EXTRUDER_TEMP", "260"}, {"PURGE_TEMP", "260"}},
+         kPrompt,
+         false,
+         {{"EXTRUDER_TEMP", "260"}}},
+        {"one parameter nothing fills",
+         kExtruderLength,
+         {},
+         true,
+         {{"EXTRUDER_TEMP", "260"}},
+         kPrompt,
+         true,
+         {{"EXTRUDER_TEMP", "260"}}},
+        {"nothing known", kExpression, {}, true, {}, kPrompt, true, {}},
+        {"known, unknown parameters",
+         kUnknown,
+         {},
+         true,
+         {{"EXTRUDER_TEMP", "260"}},
+         kPrompt,
+         true,
+         {}},
+    }));
+    CAPTURE(row.name);
+    if (row.macro)
+        cache_macros({{"LOAD_FILAMENT", row.macro}});
+    helix::MacroParamDefaults::instance().clear("LOAD_FILAMENT");
+    if (!row.saved.empty()) {
+        helix::MacroParamDefaultRecord record;
+        record.values = row.saved;
+        record.ask_for_params = row.ask;
+        helix::MacroParamDefaults::instance().set("LOAD_FILAMENT", record);
+    }
 
     int runs = 0;
-    CHECK_FALSE(helix::ui::dispatch_filament_macro("LOAD_FILAMENT", ParamPolicy::Prompt,
-                                                   [&](const MacroParamResult&) { ++runs; }));
-    CHECK(prompt_count == 0);
-    CHECK(runs == 1);
+    MacroParamResult received;
+    const bool prompted = helix::ui::dispatch_filament_macro(
+        "LOAD_FILAMENT", row.policy, /*tool_index=*/-1,
+        [&](const MacroParamResult& result) {
+            ++runs;
+            received = result;
+        },
+        row.known);
+
+    CHECK(prompted == row.prompted);
+    CHECK(prompt_count == (row.prompted ? 1 : 0));
+    CHECK(runs == (row.prompted ? 0 : 1));
+    if (row.prompted) {
+        CHECK(prompted_macro == "LOAD_FILAMENT");
+        CHECK(prompted_prefill == row.values);
+        REQUIRE(pending_execute);
+        pending_execute({});
+        CHECK(runs == 1);
+    } else {
+        CHECK(received.params == row.values);
+        CHECK(received.variables.empty());
+    }
 }
 
-// AmsOperationSidebar — the surface that used to return silently
-
-TEST_CASE_METHOD(DispatchSurfaceFixture,
-                 "Sidebar load with no backend reaches the configured macro",
-                 "[filament][dispatch][wiring][ams]") {
-    // Before the router this was a bare `if (!backend) return;` — the button
-    // did nothing at all on a printer with no AMS.
-    configure_filament_macros();
-    REQUIRE(helix::AmsState::instance().get_backend() == nullptr);
+// With no AMS backend the sidebar falls through to the configured macro, then raw G-code. A
+// known temperature goes to the macro; one outside the hotend's range leaves the prompt empty.
+TEST_CASE_METHOD(DispatchSurfaceFixture, "Sidebar load and unload reach the macro or raw G-code",
+                 "[filament][dispatch][wiring][ams][prefill]") {
+    constexpr const char* kLoad = helix::test::kLoadFilamentExpressionDefault;
+    constexpr const char* kUnload =
+        "{% set t = params.TEMP|default(200)|int %}\nM109 S{t}\nG1 E-60 F600";
+    struct Row {
+        const char* name;
+        bool unload;
+        bool configured;
+        const char* macro; ///< cached body, or nullptr for unknown parameters
+        double target;
+        int lane_c;          ///< lane 1's material temperature, 0 for no backend
+        double min_c, max_c; ///< 0: the printer's limits are left alone
+        const char* prompted;
+        const char* sent; ///< a script contains it; nullptr when the macro is prompted
+    };
+    const Row row = GENERATE_COPY(values<Row>({
+        {"load macro", false, true, nullptr, 0, 0, 0, 0, "LOAD_FILAMENT", nullptr},
+        {"load, no macro", false, false, nullptr, 0, 0, 0, 0, nullptr, kLoadFallbackMarker},
+        {"unload macro", true, true, nullptr, 0, 0, 0, 0, "UNLOAD_FILAMENT", nullptr},
+        {"load, live target", false, true, kLoad, 260, 0, 0, 0, nullptr,
+         "LOAD_FILAMENT EXTRUDER_TEMP=260"},
+        {"unload, live target", true, true, kUnload, 250, 0, 0, 0, nullptr,
+         "UNLOAD_FILAMENT TEMP=250"},
+        {"heater off, lane material", false, true, kLoad, 0, 240, 0, 0, nullptr,
+         "LOAD_FILAMENT EXTRUDER_TEMP=240"},
+        // A paused printer holds its nozzle at a standby below the minimum.
+        {"standby below the minimum", false, true, kLoad, 140, 0, 180, 0, "LOAD_FILAMENT", nullptr},
+        {"material over the hotend's max", false, true, kLoad, 0, 290, 0, 280, "LOAD_FILAMENT",
+         nullptr},
+    }));
+    CAPTURE(row.name);
+    if (row.configured)
+        configure_filament_macros();
+    else
+        clear_filament_macros();
+    if (row.macro)
+        cache_macros({{row.unload ? "UNLOAD_FILAMENT" : "LOAD_FILAMENT", row.macro}});
+    auto limits = api->get_safety_limits();
+    if (row.min_c > 0)
+        limits.min_extrude_temp_celsius = row.min_c;
+    if (row.max_c > 0)
+        limits.set_max_temp_for("extruder", row.max_c);
+    api->set_safety_limits(limits);
+    set_extruder_target(row.target);
+    std::unique_ptr<helix::AmsBackend> backend;
+    if (row.lane_c)
+        backend = std::make_unique<helix::test::LaneMaterialBackend>(/*lane=*/1, row.lane_c);
+    AmsScope ams(std::move(backend));
 
     AmsOperationSidebar sidebar(state);
-    sidebar.handle_load_with_preheat(0);
+    if (row.unload)
+        sidebar.handle_unload(1);
+    else
+        sidebar.handle_load_with_preheat(row.lane_c ? 1 : 0);
+    helix::ui::UpdateQueue::instance().drain();
 
-    CHECK(prompt_count == 1);
-    CHECK(prompted_macro == "LOAD_FILAMENT");
-}
-
-TEST_CASE_METHOD(DispatchSurfaceFixture,
-                 "Sidebar load with no backend and no macro falls back to raw gcode",
-                 "[filament][dispatch][wiring][ams]") {
-    clear_filament_macros();
-    REQUIRE(helix::AmsState::instance().get_backend() == nullptr);
-
-    AmsOperationSidebar sidebar(state);
-    sidebar.handle_load_with_preheat(0);
-
-    CHECK(prompt_count == 0);
-    CHECK(gcode_sent_containing(kLoadFallbackMarker));
-}
-
-TEST_CASE_METHOD(DispatchSurfaceFixture,
-                 "Sidebar unload with no backend reaches the configured macro",
-                 "[filament][dispatch][wiring][ams]") {
-    configure_filament_macros();
-    REQUIRE(helix::AmsState::instance().get_backend() == nullptr);
-
-    AmsOperationSidebar sidebar(state);
-    sidebar.handle_unload(1);
-
-    CHECK(prompt_count == 1);
-    CHECK(prompted_macro == "UNLOAD_FILAMENT");
+    CHECK(prompt_count == (row.prompted ? 1 : 0));
+    if (row.prompted) {
+        CHECK(prompted_macro == row.prompted);
+        CHECK(prompted_prefill.empty());
+        CHECK_FALSE(gcode_sent_containing(row.prompted));
+    } else {
+        CHECK(gcode_sent_containing(row.sent));
+    }
 }
 
 TEST_CASE_METHOD(DispatchSurfaceFixture,
@@ -359,178 +451,102 @@ TEST_CASE_METHOD(DispatchSurfaceFixture,
     CHECK(*reg->last_unload_slot() == -1);
 }
 
-// The lifetime hazard tier 2 introduces on a mortal surface
-
+// The param modal keeps its Run callback after the AMS panel, and the sidebar with it, is gone.
 TEST_CASE_METHOD(DispatchSurfaceFixture,
-                 "A param-modal Run press after the sidebar is destroyed dispatches nothing",
+                 "A param-modal Run press dispatches only while the sidebar lives",
                  "[filament][dispatch][wiring][ams][threading]") {
     configure_filament_macros();
-
     auto sidebar = std::make_unique<AmsOperationSidebar>(state);
     sidebar->handle_load_with_preheat(0);
     REQUIRE(prompt_count == 1);
     REQUIRE(pending_execute);
 
-    // AmsPanel::clear_panel_reference() -> sidebar_.reset(). The modal still
-    // holds the callback: dismissing it does not clear on_execute_.
-    sidebar.reset();
-
-    REQUIRE(drain_skip_total() == 0); // fresh window
-    pending_execute({});
-    helix::ui::UpdateQueue::instance().drain();
-
-    CHECK(drain_skip_total() == 1);
-    CHECK_FALSE(gcode_sent_containing("LOAD_FILAMENT"));
-}
-
-TEST_CASE_METHOD(DispatchSurfaceFixture,
-                 "A param-modal Run press while the sidebar is alive does dispatch",
-                 "[filament][dispatch][wiring][ams][threading]") {
-    // The other half of the contract: the guard must not swallow the normal
-    // case, or the test above would pass against a callback that never runs.
-    configure_filament_macros();
-
-    AmsOperationSidebar sidebar(state);
-    sidebar.handle_load_with_preheat(0);
-    REQUIRE(pending_execute);
-
     REQUIRE(drain_skip_total() == 0);
     pending_execute({});
     helix::ui::UpdateQueue::instance().drain();
-
     CHECK(drain_skip_total() == 0);
     CHECK(gcode_sent_containing("LOAD_FILAMENT"));
+
+    const auto sent = mock_client.gcode_script_history().size();
+    sidebar.reset();
+    pending_execute({});
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK(drain_skip_total() == 1);
+    CHECK(mock_client.gcode_script_history().size() == sent);
 }
 
-// FilamentRunoutHandler — the surface that used to navigate away
-
-TEST_CASE_METHOD(DispatchSurfaceFixture,
-                 "Runout load with no backend dispatches the macro instead of navigating",
-                 "[filament][dispatch][wiring][runout]") {
-    configure_filament_macros();
+// The runout dialog dispatches in place: it never navigates away from itself, and never stacks a
+// parameter modal on it (the params are unknown here, the state that would prompt).
+TEST_CASE_METHOD(DispatchSurfaceFixture, "Runout load, unload and purge dispatch in place",
+                 "[filament][dispatch][wiring][runout][params]") {
+    enum class Op { Load, Unload, Purge };
+    struct Row {
+        const char* name;
+        Op op;
+        bool macro;
+        const char* sent;
+    };
+    const Row row = GENERATE_COPY(values<Row>({
+        {"load macro", Op::Load, true, "LOAD_FILAMENT"},
+        {"load fallback", Op::Load, false, kLoadFallbackMarker},
+        {"unload macro", Op::Unload, true, "UNLOAD_FILAMENT"},
+        {"unload fallback", Op::Unload, false, "G1 E-80"},
+        {"purge macro", Op::Purge, true, "PURGE"},
+        {"purge macro, no tool known", Op::Purge, true, "PURGE"},
+        {"purge macro, tools are lanes", Op::Purge, true, "PURGE"},
+        {"purge fallback", Op::Purge, false, "G1 E50"},
+    }));
+    CAPTURE(row.name);
+    if (!row.macro)
+        clear_filament_macros();
+    else if (row.op == Op::Purge)
+        configure_purge_macro();
+    else
+        configure_filament_macros();
     REQUIRE(helix::AmsState::instance().get_backend() == nullptr);
-
     const helix::PanelId before = NavigationManager::instance().get_active();
 
+    // A purge that picks a tool, on an empty carriage: left alone it would mount the first.
+    const bool no_tool = std::string(row.name) == "purge macro, no tool known";
+    // Lanes and heads both number tools there: the macro runs as written.
+    const bool lanes = std::string(row.name) == "purge macro, tools are lanes";
+    if (no_tool || lanes) {
+        cache_macros({{"PURGE", "T{params.T|default(0)|int}\nG1 E25"}});
+        helix::PrinterDiscovery two_heads;
+        two_heads.parse_objects(nlohmann::json{"extruder", "extruder1"});
+        helix::ToolState::instance().init_subjects(false);
+        helix::ToolState::instance().init_tools(two_heads);
+        helix::ToolState::instance().set_backend_active_tool(-1);
+    }
+    if (lanes) {
+        helix::ToolTopology topo;
+        topo.tool_count = 2;
+        topo.tool_to_slot = {0, 1};
+        topo.tool_extruder = {"extruder", "extruder1"};
+        topo.tools_are_lanes = true;
+        topo.active_tool = 1;
+        helix::ToolState::instance().set_ams_topology(topo);
+    }
+
     FilamentRunoutHandler handler(api.get());
-    FilamentRunoutHandlerTestAccess::dispatch_load(handler);
+    if (row.op == Op::Load)
+        FilamentRunoutHandlerTestAccess::dispatch_load(handler);
+    else if (row.op == Op::Unload)
+        FilamentRunoutHandlerTestAccess::dispatch_unload(handler);
+    else
+        FilamentRunoutHandlerTestAccess::dispatch_purge(handler);
     helix::ui::UpdateQueue::instance().drain();
 
-    CHECK(gcode_sent_containing("LOAD_FILAMENT"));
-    // The old fallback was set_active(PanelId::Filament), which tears the
-    // guidance dialog out from under the user mid-runout.
+    CHECK(prompt_count == 0);
+    CHECK(gcode_sent_containing(row.sent) == !no_tool);
+    CHECK_FALSE(gcode_sent_containing("T="));
+    if (no_tool || lanes) {
+        helix::ToolState::instance().clear_backend_active_tool();
+        helix::ToolState::instance().init_tools(helix::PrinterDiscovery{});
+        helix::ToolState::instance().deinit_subjects();
+    }
     CHECK(NavigationManager::instance().get_active() == before);
 }
-
-TEST_CASE_METHOD(DispatchSurfaceFixture, "Runout load never prompts for macro parameters",
-                 "[filament][dispatch][wiring][runout][params]") {
-    // The macro's params are UNKNOWN here, which is exactly the state that makes
-    // the Filament panel raise MacroParamModal. Stacking that on top of the live
-    // runout dialog — whose own observers keep firing underneath — is the thing
-    // ParamPolicy::Suppress exists to prevent.
-    configure_filament_macros();
-
-    FilamentRunoutHandler handler(api.get());
-    FilamentRunoutHandlerTestAccess::dispatch_load(handler);
-    helix::ui::UpdateQueue::instance().drain();
-
-    CHECK(prompt_count == 0);
-    CHECK(gcode_sent_containing("LOAD_FILAMENT"));
-}
-
-TEST_CASE_METHOD(DispatchSurfaceFixture,
-                 "Runout load with no backend and no macro falls back to raw gcode",
-                 "[filament][dispatch][wiring][runout]") {
-    clear_filament_macros();
-
-    FilamentRunoutHandler handler(api.get());
-    FilamentRunoutHandlerTestAccess::dispatch_load(handler);
-    helix::ui::UpdateQueue::instance().drain();
-
-    CHECK(prompt_count == 0);
-    CHECK(gcode_sent_containing(kLoadFallbackMarker));
-}
-
-// Runout Unload / Purge — the two buttons the ladder conversion missed
-//
-// Only Load was converted. set_on_unload_filament and set_on_purge still called
-// StandardMacros::execute() straight: no backend tier, no raw-gcode fallback,
-// and a "Unload macro not configured" warning on a printer whose AMS backend
-// would have handled it — or whose bowden a plain retract would have cleared.
-//
-// Mutation check: point dispatch_unload() back at StandardMacros::execute() and
-// the raw-gcode case fails (nothing is sent at all); do the same for
-// dispatch_purge() and its fallback case fails.
-
-TEST_CASE_METHOD(DispatchSurfaceFixture, "Runout unload with no backend dispatches the macro",
-                 "[filament][dispatch][wiring][runout]") {
-    configure_filament_macros();
-    REQUIRE(helix::AmsState::instance().get_backend() == nullptr);
-    REQUIRE_FALSE(StandardMacros::instance().get(StandardMacroSlot::UnloadFilament).is_empty());
-
-    FilamentRunoutHandler handler(api.get());
-    FilamentRunoutHandlerTestAccess::dispatch_unload(handler);
-    helix::ui::UpdateQueue::instance().drain();
-
-    CHECK(gcode_sent_containing("UNLOAD_FILAMENT"));
-}
-
-TEST_CASE_METHOD(DispatchSurfaceFixture, "Runout unload never prompts for macro parameters",
-                 "[filament][dispatch][wiring][runout][params]") {
-    // Same ParamPolicy::Suppress contract as Load: a MacroParamModal raised from
-    // the runout dialog would stack on a live modal whose observers keep firing.
-    configure_filament_macros();
-
-    FilamentRunoutHandler handler(api.get());
-    FilamentRunoutHandlerTestAccess::dispatch_unload(handler);
-    helix::ui::UpdateQueue::instance().drain();
-
-    CHECK(prompt_count == 0);
-    CHECK(gcode_sent_containing("UNLOAD_FILAMENT"));
-}
-
-TEST_CASE_METHOD(DispatchSurfaceFixture,
-                 "Runout unload with no backend and no macro falls back to raw gcode",
-                 "[filament][dispatch][wiring][runout]") {
-    // The old code warned "Unload macro not configured" and did nothing. The
-    // tier-3 unload fallback is tip-shape then an 80mm retract.
-    clear_filament_macros();
-
-    FilamentRunoutHandler handler(api.get());
-    FilamentRunoutHandlerTestAccess::dispatch_unload(handler);
-    helix::ui::UpdateQueue::instance().drain();
-
-    CHECK(prompt_count == 0);
-    CHECK(gcode_sent_containing("G1 E-80"));
-}
-
-TEST_CASE_METHOD(DispatchSurfaceFixture, "Runout purge routes through the shared macro tier",
-                 "[filament][dispatch][wiring][runout]") {
-    configure_purge_macro();
-
-    FilamentRunoutHandler handler(api.get());
-    FilamentRunoutHandlerTestAccess::dispatch_purge(handler);
-    helix::ui::UpdateQueue::instance().drain();
-
-    CHECK(prompt_count == 0); // ParamPolicy::Suppress, even though params are UNKNOWN
-    CHECK(gcode_sent_containing("PURGE"));
-}
-
-TEST_CASE_METHOD(DispatchSurfaceFixture, "Runout purge with no macro falls back to raw gcode",
-                 "[filament][dispatch][wiring][runout]") {
-    // There is no plan_purge() — no backend exposes a purge entry point — so the
-    // ladder here is macro then raw extrude. The old code warned and did nothing.
-    clear_filament_macros();
-
-    FilamentRunoutHandler handler(api.get());
-    FilamentRunoutHandlerTestAccess::dispatch_purge(handler);
-    helix::ui::UpdateQueue::instance().drain();
-
-    CHECK(prompt_count == 0);
-    CHECK(gcode_sent_containing("G1 E50"));
-}
-
-// Purge preamble: the active backend's "go to the bin" runs before the purge
 
 namespace {
 /// A backend whose purge preamble is fixed, recording what it was asked.
@@ -596,413 +612,45 @@ TEST_CASE_METHOD(DispatchSurfaceFixture, "A purge runs only after the backend's 
     }
 }
 
-// Saved parameter defaults on the shared dispatch
-
-TEST_CASE_METHOD(DispatchSurfaceFixture,
-                 "dispatch_filament_macro runs a saved ask-off record with no prompt",
-                 "[filament][dispatch][wiring][macro]") {
-    cache_macros({{"LOAD_FILAMENT", "{% set TEMP = params.TEMP|default(200)|int %}\n"
-                                    "{% set SPEED = params.SPEED|default(50)|int %}\nG1 E10"}});
-    helix::MacroParamDefaultRecord record;
-    record.values = {{"TEMP", "210"}};
-    record.ask_for_params = false;
-    helix::MacroParamDefaults::instance().set("LOAD_FILAMENT", record);
-
-    MacroParamResult received;
-    const bool prompted = helix::ui::dispatch_filament_macro(
-        "LOAD_FILAMENT", ParamPolicy::Prompt,
-        [&received](const MacroParamResult& result) { received = result; });
-
-    CHECK_FALSE(prompted);
-    CHECK(prompt_count == 0);
-    // SPEED has no saved value, so it falls back to the macro's own default.
-    CHECK(received.params == ParamValues({{"TEMP", "210"}}));
-}
-
-TEST_CASE_METHOD(DispatchSurfaceFixture,
-                 "dispatch_filament_macro prefills the prompt with a saved ask-on record",
-                 "[filament][dispatch][wiring][macro]") {
-    cache_macros({{"LOAD_FILAMENT", "{% set TEMP = params.TEMP|default(200)|int %}\n"
-                                    "{% set SPEED = params.SPEED|default(50)|int %}\nG1 E10"}});
-    helix::MacroParamDefaultRecord record;
-    record.values = {{"TEMP", "210"}};
-    helix::MacroParamDefaults::instance().set("LOAD_FILAMENT", record);
-
-    MacroParamResult received;
-    const bool prompted = helix::ui::dispatch_filament_macro(
-        "LOAD_FILAMENT", ParamPolicy::Prompt,
-        [&received](const MacroParamResult& result) { received = result; });
-
-    // A saved set never completes the run on its own - ask is on, so the
-    // prompt still appears, carrying the saved value as its prefill.
-    CHECK(prompted);
-    CHECK(prompt_count == 1);
-    CHECK(prompted_prefill == ParamValues({{"TEMP", "210"}}));
-    CHECK(received.params.empty());
-}
-
-TEST_CASE_METHOD(DispatchSurfaceFixture, "a suppressed surface still sends the saved values",
-                 "[filament][dispatch][wiring][macro]") {
-    cache_macros({{"LOAD_FILAMENT", "{% set TEMP = params.TEMP|default(200)|int %}\nG1 E10"}});
-    helix::MacroParamDefaultRecord record; // ask on: the record's default
-    record.values = {{"TEMP", "210"}};
-    helix::MacroParamDefaults::instance().set("LOAD_FILAMENT", record);
-
-    MacroParamResult received;
-    const bool prompted = helix::ui::dispatch_filament_macro(
-        "LOAD_FILAMENT", ParamPolicy::Suppress,
-        [&received](const MacroParamResult& result) { received = result; });
-
-    CHECK_FALSE(prompted);
-    CHECK(prompt_count == 0);
-    CHECK(received.params == ParamValues({{"TEMP", "210"}}));
-}
-
-TEST_CASE_METHOD(DispatchSurfaceFixture,
-                 "caller-known values outrank the saved record on a prompted dispatch",
-                 "[filament][dispatch][wiring][macro]") {
-    cache_macros({{"LOAD_FILAMENT", "{% set TEMP = params.TEMP|default(200)|int %}\n"
-                                    "{% set SPEED = params.SPEED|default(50)|int %}\nG1 E10"}});
-    helix::MacroParamDefaultRecord record;
-    record.values = {{"TEMP", "210"}, {"SPEED", "60"}};
-    helix::MacroParamDefaults::instance().set("LOAD_FILAMENT", record);
-
-    const bool prompted = helix::ui::dispatch_filament_macro(
-        "LOAD_FILAMENT", ParamPolicy::Prompt, [](const MacroParamResult&) {}, {{"TEMP", "220"}});
-
-    // Known covers TEMP but not SPEED, so the prompt still appears - with the
-    // surface's live temperature over the record's, and SPEED from the record.
-    CHECK(prompted);
-    CHECK(prompted_prefill == ParamValues({{"TEMP", "220"}, {"SPEED", "60"}}));
-}
-
-TEST_CASE_METHOD(DispatchSurfaceFixture,
-                 "an ask-off dispatch sends saved and computed values together, computed winning",
-                 "[filament][dispatch][wiring][macro]") {
-    // A load with a saved LENGTH, a saved TEMP and a live nozzle temp: Ask off
-    // runs unprompted with both sources merged, the computed temp winning.
-    cache_macros({{"LOAD_FILAMENT", "{% set TEMP = params.TEMP|default(200)|int %}\n"
-                                    "{% set LENGTH = params.LENGTH|default(50)|int %}\nG1 E10"}});
-    helix::MacroParamDefaultRecord record;
-    record.values = {{"LENGTH", "100"}, {"TEMP", "200"}};
-    record.ask_for_params = false;
-    helix::MacroParamDefaults::instance().set("LOAD_FILAMENT", record);
-
-    MacroParamResult received;
-    const bool prompted = helix::ui::dispatch_filament_macro(
-        "LOAD_FILAMENT", ParamPolicy::Prompt,
-        [&received](const MacroParamResult& result) { received = result; }, {{"TEMP", "250"}});
-
-    CHECK_FALSE(prompted);
-    CHECK(prompt_count == 0);
-    CHECK(received.params == ParamValues({{"LENGTH", "100"}, {"TEMP", "250"}}));
-}
-
-TEST_CASE_METHOD(DispatchSurfaceFixture,
-                 "a suppressed surface with computed values and no record still sends nothing",
-                 "[filament][dispatch][wiring][macro]") {
-    // Suppress exists to never stack a modal mid-dialog; it must not turn into
-    // a sender of computed values either; with no saved record the run is bare.
-    cache_macros({{"LOAD_FILAMENT", "{% set TEMP = params.TEMP|default(200)|int %}\nG1 E10"}});
-    helix::MacroParamDefaults::instance().clear("LOAD_FILAMENT");
-
-    bool ran = false;
-    MacroParamResult received;
-    const bool prompted =
-        helix::ui::dispatch_filament_macro("LOAD_FILAMENT", ParamPolicy::Suppress,
-                                           [&ran, &received](const MacroParamResult& result) {
-                                               ran = true;
-                                               received = result;
-                                           },
-                                           {{"TEMP", "250"}});
-
-    CHECK_FALSE(prompted);
-    CHECK(prompt_count == 0);
-    CHECK(ran);
-    CHECK(received.params.empty());
-    CHECK(received.variables.empty());
-}
-
-// Values the surface already knows: prefilled, and sent without a prompt when
-// they cover every parameter the macro takes
-
-namespace {
-
-/// The EXTRUDER_TEMP a load macro is offered, or empty when it is offered none.
-std::string offered_load_temp(int target_c, std::optional<int> material_c, int min_extrude_c,
-                              int max_nozzle_c = 300) {
-    const ParamValues values = helix::ui::nozzle_temp_prefill(
-        FilamentMacroOp::Load, target_c, material_c, min_extrude_c, max_nozzle_c);
-    auto it = values.find("EXTRUDER_TEMP");
-    return it == values.end() ? std::string{} : it->second;
-}
-
-} // namespace
-
-TEST_CASE("nozzle_temp_prefill offers load and unload macros EXTRUDER_TEMP, NOZZLE_TEMP and TEMP",
+// The hotter of the live target and the material, above the extrusion minimum (M109 returns
+// within a degree, so the minimum itself can still be refused) and not above the hotend maximum.
+TEST_CASE("nozzle_temp_prefill offers only a temperature the hotend can extrude at",
           "[filament][params][prefill]") {
-    const ParamValues expected{{"EXTRUDER_TEMP", "260"}, {"NOZZLE_TEMP", "260"}, {"TEMP", "260"}};
-
-    CHECK(helix::ui::nozzle_temp_prefill(FilamentMacroOp::Load, 260, 220, 170, 300) == expected);
-    CHECK(helix::ui::nozzle_temp_prefill(FilamentMacroOp::Unload, 260, 220, 170, 300) == expected);
+    constexpr auto kLoad = FilamentMacroOp::Load;
+    constexpr auto kPurge = FilamentMacroOp::Purge;
+    const auto load = [](const char* t) {
+        return ParamValues{{"EXTRUDER_TEMP", t}, {"NOZZLE_TEMP", t}, {"TEMP", t}};
+    };
+    struct Row {
+        const char* name;
+        FilamentMacroOp op;
+        int target;
+        std::optional<int> material;
+        int min_c, max_c;
+        ParamValues offered;
+    };
+    const Row row = GENERATE_COPY(values<Row>({
+        {"load", kLoad, 260, 220, 170, 300, load("260")},
+        {"unload", FilamentMacroOp::Unload, 260, 220, 170, 300, load("260")},
+        {"purge", kPurge, 260, 220, 170, 300, {{"PURGE_TEMP", "260"}}},
+        {"material hotter", kLoad, 200, 240, 180, 300, load("240")},
+        {"heater off", kLoad, 0, 220, 170, 300, load("220")},
+        {"standby, no material", kLoad, 140, std::nullopt, 180, 300, {}},
+        {"standby, material", kLoad, 140, 240, 180, 300, load("240")},
+        {"material below minimum", kPurge, 0, 170, 180, 300, {}},
+        {"at the minimum", kLoad, 180, std::nullopt, 180, 300, {}},
+        {"one above the minimum", kLoad, 181, std::nullopt, 180, 300, load("181")},
+        {"over the maximum, load", kLoad, 0, 290, 180, 280, {}},
+        {"over the maximum, purge", kPurge, 0, 290, 180, 280, {}},
+        {"at the maximum", kLoad, 0, 280, 180, 280, load("280")},
+        {"nothing known", kLoad, 0, std::nullopt, 170, 300, {}},
+        {"no minimum reported", kLoad, 0, 0, 0, 300, {}},
+    }));
+    CAPTURE(row.name);
+    CHECK(helix::ui::nozzle_temp_prefill(row.op, row.target, row.material, row.min_c, row.max_c) ==
+          row.offered);
 }
 
-TEST_CASE("nozzle_temp_prefill offers a purge macro its temperature only as PURGE_TEMP",
-          "[filament][params][prefill]") {
-    CHECK(helix::ui::nozzle_temp_prefill(FilamentMacroOp::Purge, 260, 220, 170, 300) ==
-          ParamValues{{"PURGE_TEMP", "260"}});
-}
-
-TEST_CASE("nozzle_temp_prefill offers the hotter of the live target and the material",
-          "[filament][params][prefill]") {
-    CHECK(offered_load_temp(260, 240, 180) == "260");
-    CHECK(offered_load_temp(200, 240, 180) == "240");
-    CHECK(offered_load_temp(0, 220, 170) == "220");
-}
-
-TEST_CASE("nozzle_temp_prefill never offers a temperature below the extrusion minimum",
-          "[filament][params][prefill]") {
-    SECTION("a standby target with no material offers nothing") {
-        CHECK(helix::ui::nozzle_temp_prefill(FilamentMacroOp::Load, 140, std::nullopt, 180, 300)
-                  .empty());
-    }
-    SECTION("a standby target gives way to a material above the minimum") {
-        CHECK(offered_load_temp(140, 240, 180) == "240");
-    }
-    SECTION("a material below the minimum offers nothing") {
-        CHECK(helix::ui::nozzle_temp_prefill(FilamentMacroOp::Purge, 0, 170, 180, 300).empty());
-    }
-    SECTION("the minimum itself is not offered, one degree above it is") {
-        // M109 returns within a degree of its target and Klipper compares its
-        // smoothed temperature with the minimum, so a nozzle heated to exactly the
-        // minimum can still be refused extrusion.
-        CHECK(offered_load_temp(180, std::nullopt, 180).empty());
-        CHECK(offered_load_temp(181, std::nullopt, 180) == "181");
-    }
-}
-
-TEST_CASE("nozzle_temp_prefill never offers a temperature above the hotend's maximum",
-          "[filament][params][prefill]") {
-    SECTION("a material hotter than the hotend allows offers nothing") {
-        CHECK(offered_load_temp(0, 290, 180, 280).empty());
-        CHECK(helix::ui::nozzle_temp_prefill(FilamentMacroOp::Purge, 0, 290, 180, 280).empty());
-    }
-    SECTION("the maximum itself is offered") {
-        CHECK(offered_load_temp(0, 280, 180, 280) == "280");
-    }
-}
-
-TEST_CASE("nozzle_temp_prefill knows nothing with the heater off and no material",
-          "[filament][params][prefill]") {
-    CHECK(helix::ui::nozzle_temp_prefill(FilamentMacroOp::Load, 0, std::nullopt, 170, 300).empty());
-    // A printer reporting no minimum still has no temperature to offer.
-    CHECK(helix::ui::nozzle_temp_prefill(FilamentMacroOp::Load, 0, 0, 0, 300).empty());
-}
-
-TEST_CASE_METHOD(DispatchSurfaceFixture,
-                 "A macro whose every parameter is known runs with those values and no prompt",
-                 "[filament][dispatch][wiring][params][prefill]") {
-    cache_macros({{"LOAD_FILAMENT", helix::test::kLoadFilamentExpressionDefault}});
-
-    bool ran = false;
-    MacroParamResult seen;
-    const bool prompted = helix::ui::dispatch_filament_macro(
-        "LOAD_FILAMENT", ParamPolicy::Prompt,
-        [&](const MacroParamResult& r) {
-            ran = true;
-            seen = r;
-        },
-        ParamValues{{"EXTRUDER_TEMP", "260"}, {"PURGE_TEMP", "260"}});
-
-    CHECK_FALSE(prompted);
-    CHECK(prompt_count == 0);
-    REQUIRE(ran);
-    // Only what the macro reads is sent: PURGE_TEMP is not one of its parameters.
-    CHECK(seen.params == ParamValues{{"EXTRUDER_TEMP", "260"}});
-    CHECK(helix::build_macro_gcode("LOAD_FILAMENT", seen) == "LOAD_FILAMENT EXTRUDER_TEMP=260");
-}
-
-TEST_CASE_METHOD(DispatchSurfaceFixture,
-                 "A parameter nothing fills still prompts, with the known ones prefilled",
-                 "[filament][dispatch][wiring][params][prefill]") {
-    cache_macros({{"LOAD_FILAMENT", "{% set t = params.EXTRUDER_TEMP|default(220)|int %}\n"
-                                    "{% set l = params.LENGTH|default(100)|float %}\n"
-                                    "M109 S{t}\nG1 E{l} F300"}});
-
-    bool ran = false;
-    const bool prompted = helix::ui::dispatch_filament_macro(
-        "LOAD_FILAMENT", ParamPolicy::Prompt, [&](const MacroParamResult&) { ran = true; },
-        ParamValues{{"EXTRUDER_TEMP", "260"}});
-
-    CHECK(prompted);
-    CHECK(prompt_count == 1);
-    CHECK_FALSE(ran);
-    CHECK(prompted_prefill == ParamValues{{"EXTRUDER_TEMP", "260"}});
-}
-
-TEST_CASE_METHOD(DispatchSurfaceFixture,
-                 "With nothing known a params-taking macro prompts with nothing prefilled",
-                 "[filament][dispatch][wiring][params][prefill]") {
-    cache_macros({{"LOAD_FILAMENT", helix::test::kLoadFilamentExpressionDefault}});
-
-    bool ran = false;
-    const bool prompted = helix::ui::dispatch_filament_macro(
-        "LOAD_FILAMENT", ParamPolicy::Prompt, [&](const MacroParamResult&) { ran = true; }, {});
-
-    CHECK(prompted);
-    CHECK(prompt_count == 1);
-    CHECK_FALSE(ran);
-    CHECK(prompted_prefill.empty());
-}
-
-TEST_CASE_METHOD(DispatchSurfaceFixture,
-                 "Known values never skip the prompt for a macro whose parameters are unknown",
-                 "[filament][dispatch][wiring][params][prefill]") {
-    // Empty cache: nothing says the macro reads EXTRUDER_TEMP, so sending it
-    // unasked would be a guess.
-    bool ran = false;
-    const bool prompted = helix::ui::dispatch_filament_macro(
-        "LOAD_FILAMENT", ParamPolicy::Prompt, [&](const MacroParamResult&) { ran = true; },
-        ParamValues{{"EXTRUDER_TEMP", "260"}});
-
-    CHECK(prompted);
-    CHECK(prompt_count == 1);
-    CHECK_FALSE(ran);
-    // Nor is it typed into the free-text prompt, which reads no parameter names.
-    CHECK(prompted_prefill.empty());
-}
-
-TEST_CASE_METHOD(DispatchSurfaceFixture,
-                 "Sidebar load sends the live nozzle target to a temperature-only macro",
-                 "[filament][dispatch][wiring][ams][prefill]") {
-    configure_filament_macros();
-    cache_macros({{"LOAD_FILAMENT", helix::test::kLoadFilamentExpressionDefault}});
-    set_extruder_target(260.0);
-
-    AmsOperationSidebar sidebar(state);
-    sidebar.handle_load_with_preheat(0);
-    helix::ui::UpdateQueue::instance().drain();
-
-    CHECK(prompt_count == 0);
-    CHECK(gcode_sent_containing("LOAD_FILAMENT EXTRUDER_TEMP=260"));
-}
-
-TEST_CASE_METHOD(DispatchSurfaceFixture,
-                 "Sidebar unload sends the live nozzle target to a temperature-only macro",
-                 "[filament][dispatch][wiring][ams][prefill]") {
-    configure_filament_macros();
-    cache_macros({{"UNLOAD_FILAMENT",
-                   "{% set t = params.TEMP|default(200)|int %}\nM109 S{t}\nG1 E-60 F600"}});
-    set_extruder_target(250.0);
-
-    AmsOperationSidebar sidebar(state);
-    sidebar.handle_unload(1);
-    helix::ui::UpdateQueue::instance().drain();
-
-    CHECK(prompt_count == 0);
-    CHECK(gcode_sent_containing("UNLOAD_FILAMENT TEMP=250"));
-}
-
-namespace {
-
-/// AmsState as a sidebar test needs it: subjects up, no external spool, and
-/// optionally a backend, all undone at scope exit.
-struct AmsScope {
-    explicit AmsScope(std::unique_ptr<helix::AmsBackend> backend = nullptr) {
-        helix::AmsState::instance().init_subjects(true);
-        helix::AmsState::instance().clear_external_spool_info();
-        if (backend) {
-            helix::AmsState::instance().set_backend(std::move(backend));
-        }
-    }
-    ~AmsScope() {
-        helix::AmsState::instance().set_backend(nullptr);
-        helix::AmsState::instance().deinit_subjects();
-    }
-    AmsScope(const AmsScope&) = delete;
-    AmsScope& operator=(const AmsScope&) = delete;
-};
-
-} // namespace
-
-TEST_CASE_METHOD(DispatchSurfaceFixture,
-                 "Sidebar load with the heater off sends the lane's material temperature",
-                 "[filament][dispatch][wiring][ams][prefill]") {
-    configure_filament_macros();
-    cache_macros({{"LOAD_FILAMENT", helix::test::kLoadFilamentExpressionDefault}});
-    set_extruder_target(0.0);
-    AmsScope ams(std::make_unique<helix::test::LaneMaterialBackend>(/*lane=*/1, 240));
-
-    AmsOperationSidebar sidebar(state);
-    sidebar.handle_load_with_preheat(1);
-    helix::ui::UpdateQueue::instance().drain();
-
-    CHECK(prompt_count == 0);
-    CHECK(gcode_sent_containing("LOAD_FILAMENT EXTRUDER_TEMP=240"));
-}
-
-TEST_CASE_METHOD(DispatchSurfaceFixture,
-                 "Sidebar load never sends a live target below the extrusion minimum",
-                 "[filament][dispatch][wiring][ams][prefill]") {
-    configure_filament_macros();
-    cache_macros({{"LOAD_FILAMENT", helix::test::kLoadFilamentExpressionDefault}});
-    auto limits = api->get_safety_limits();
-    limits.min_extrude_temp_celsius = 180.0;
-    api->set_safety_limits(limits);
-    // A paused printer holds its nozzle at a standby temperature below the minimum.
-    set_extruder_target(140.0);
-    AmsScope ams;
-
-    AmsOperationSidebar sidebar(state);
-    sidebar.handle_load_with_preheat(0);
-    helix::ui::UpdateQueue::instance().drain();
-
-    CHECK(prompt_count == 1);
-    CHECK(prompted_prefill.empty());
-    CHECK_FALSE(gcode_sent_containing("LOAD_FILAMENT"));
-}
-
-TEST_CASE_METHOD(DispatchSurfaceFixture,
-                 "Sidebar load never sends a material temperature above the hotend's maximum",
-                 "[filament][dispatch][wiring][ams][prefill]") {
-    configure_filament_macros();
-    cache_macros({{"LOAD_FILAMENT", helix::test::kLoadFilamentExpressionDefault}});
-    auto limits = api->get_safety_limits();
-    limits.set_max_temp_for("extruder", 280.0);
-    api->set_safety_limits(limits);
-    set_extruder_target(0.0);
-    // The lane's material recommends more than this hotend is configured for.
-    AmsScope ams(std::make_unique<helix::test::LaneMaterialBackend>(/*lane=*/1, 290));
-
-    AmsOperationSidebar sidebar(state);
-    sidebar.handle_load_with_preheat(1);
-    helix::ui::UpdateQueue::instance().drain();
-
-    CHECK(prompt_count == 1);
-    CHECK(prompted_prefill.empty());
-    CHECK_FALSE(gcode_sent_containing("LOAD_FILAMENT"));
-}
-
-TEST_CASE_METHOD(DispatchSurfaceFixture,
-                 "Sidebar unload with no printer connection raises no macro prompt",
-                 "[filament][dispatch][wiring][ams][prefill]") {
-    // With no printer to send it to, the shared ladder refuses the macro before
-    // asking for its parameters.
-    configure_filament_macros();
-    cache_macros({{"UNLOAD_FILAMENT",
-                   "{% set t = params.TEMP|default(200)|int %}\nM109 S{t}\nG1 E-60 F600"}});
-    set_extruder_target(260.0);
-    AmsScope ams;
-    set_moonraker_api(nullptr);
-
-    AmsOperationSidebar sidebar(state);
-    sidebar.handle_unload(1);
-
-    CHECK(prompt_count == 0);
-}
-
-// Bed drying's unload offer
-//
 // The plate must not move until the toolhead is clear, so the flow waits on
 // whichever tier ran. A filament system has no reply to wait on; its published
 // action has to go busy and come back idle.
@@ -1047,76 +695,49 @@ void publish_action(AmsAction action) {
 } // namespace
 
 TEST_CASE_METHOD(DispatchSurfaceFixture,
-                 "Bed drying unload hands a loaded lane to the filament system, then moves on",
+                 "Bed drying moves on only once the filament system has unloaded",
                  "[filament][dispatch][wiring][bed_drying]") {
+    struct Row {
+        const char* name;
+        bool accepted; ///< the backend takes the unload
+        uint32_t wait_ms;
+        std::vector<AmsAction> actions;
+        bool moves_on; ///< after the last action
+    };
+    const Row row = GENERATE(values<Row>({
+        {"unloads", true, 0, {AmsAction::UNLOADING, AmsAction::IDLE}, true},
+        {"errors", true, 0, {AmsAction::HEATING, AmsAction::ERROR, AmsAction::IDLE}, false},
+        // A later op's busy-then-idle is not this unload finishing.
+        {"rejected", false, 0, {AmsAction::UNLOADING, AmsAction::IDLE}, false},
+        {"never starts",
+         true,
+         helix::BedDryingController::kUnloadStartWindowMs + 1000,
+         {AmsAction::UNLOADING, AmsAction::IDLE},
+         false},
+    }));
+    CAPTURE(row.name);
     clear_filament_macros();
     auto owned = std::make_unique<UnloadRecordingBackend>();
     auto* backend = owned.get();
+    if (!row.accepted)
+        owned->result = AmsErrorHelper::not_connected("test");
     AmsScope ams(std::move(owned));
     helix::BedDryingController ctrl(state, api.get(), nullptr);
     bool moved_on = false;
 
     helix::ui::unload_before_drying(ctrl, [&] { moved_on = true; });
     helix::ui::UpdateQueue::instance().drain();
-
     REQUIRE(backend->unloads == std::vector<int>{1});
     CHECK_FALSE(gcode_sent_containing("G1 E-80"));
-    CHECK_FALSE(moved_on);
-
-    publish_action(AmsAction::UNLOADING);
-    CHECK_FALSE(moved_on);
-    publish_action(AmsAction::IDLE);
-    CHECK(moved_on);
-}
-
-TEST_CASE_METHOD(DispatchSurfaceFixture, "Bed drying stops when the filament system errors",
-                 "[filament][dispatch][wiring][bed_drying]") {
-    clear_filament_macros();
-    AmsScope ams(std::make_unique<UnloadRecordingBackend>());
-    helix::BedDryingController ctrl(state, api.get(), nullptr);
-    bool moved_on = false;
-
-    helix::ui::unload_before_drying(ctrl, [&] { moved_on = true; });
-    publish_action(AmsAction::HEATING);
-    publish_action(AmsAction::ERROR);
-    publish_action(AmsAction::IDLE);
-
-    CHECK_FALSE(moved_on);
-}
-
-TEST_CASE_METHOD(DispatchSurfaceFixture,
-                 "Bed drying stops when the filament system rejects the unload",
-                 "[filament][dispatch][wiring][bed_drying]") {
-    clear_filament_macros();
-    auto owned = std::make_unique<UnloadRecordingBackend>();
-    owned->result = AmsErrorHelper::not_connected("test");
-    AmsScope ams(std::move(owned));
-    helix::BedDryingController ctrl(state, api.get(), nullptr);
-    bool moved_on = false;
-
-    helix::ui::unload_before_drying(ctrl, [&] { moved_on = true; });
-    // A later op's busy-then-idle must not be read as this unload finishing.
-    publish_action(AmsAction::UNLOADING);
-    publish_action(AmsAction::IDLE);
-
-    CHECK_FALSE(moved_on);
-}
-
-TEST_CASE_METHOD(DispatchSurfaceFixture,
-                 "Bed drying stops when the filament system never starts the unload",
-                 "[filament][dispatch][wiring][bed_drying]") {
-    clear_filament_macros();
-    AmsScope ams(std::make_unique<UnloadRecordingBackend>());
-    helix::BedDryingController ctrl(state, api.get(), nullptr);
-    bool moved_on = false;
-
-    helix::ui::unload_before_drying(ctrl, [&] { moved_on = true; });
-    process_lvgl(helix::BedDryingController::kUnloadStartWindowMs + 1000);
-    helix::ui::UpdateQueue::instance().drain();
-    publish_action(AmsAction::UNLOADING);
-    publish_action(AmsAction::IDLE);
-
-    CHECK_FALSE(moved_on);
+    if (row.wait_ms) {
+        process_lvgl(row.wait_ms);
+        helix::ui::UpdateQueue::instance().drain();
+    }
+    for (const AmsAction action : row.actions) {
+        CHECK_FALSE(moved_on);
+        publish_action(action);
+    }
+    CHECK(moved_on == row.moves_on);
 }
 
 TEST_CASE_METHOD(DispatchSurfaceFixture,

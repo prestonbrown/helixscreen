@@ -163,7 +163,7 @@ Data every copy shows the same way has one writer: a printer or manager subject,
 (`src/ui/panel_widgets/clock_model.cpp`). Repeated work (a fetch, a poll, a command guard)
 has one owner the copies hold and release, never one per copy
 (`src/ui/panel_widgets/print_stats_model.cpp`). Callbacks find their copy with
-`panel_widget_from_event<W>(e)`. `tests/unit/test_panel_widget_copies.cpp` builds two copies
+`panel_widget_from_event<W>(e)`. `tests/unit/test_panel_widget_basics.cpp` builds two copies
 of every widget and fails when the widget's own code publishes a subject both bind.
 
 **`include/value_status.h`** is the one classification for a reading a widget colours.
@@ -329,15 +329,15 @@ These are the checks a new widget in this family has to pass. The ones with a ga
   text, such as `BedMeshState`, exposes `retranslate()` for the same purpose.
 - **Classify every control against the toolhead-safety census.** A control that commands
   the toolhead or starts a print carries `moves_machine="true"` (see
-  [LVGL9_XML_GUIDE.md](LVGL9_XML_GUIDE.md#moves_machine)). `tests/unit/test_job_holds_machine.cpp`
-  walks every XML file that declares a control and fails unless the file is a row of
-  `kGuardedFiles` (with the guard count) or `kNoMachineControlFiles`. The family's rows:
+  [LVGL9_XML_GUIDE.md](LVGL9_XML_GUIDE.md#moves_machine)). `scripts/check_toolhead_census.py`
+  walks every XML file that declares a control and fails unless the file has a row in
+  `scripts/toolhead_census.txt`, with its guard count or `-` for none. The family's rows:
   `panel_widget_z_offset.xml` has two guards (Save and the steppers),
   `panel_widget_toolhead.xml` six (the plate, Move here, Home All and the three preset
   slots), `panel_widget_bed_mesh_tile.xml` one
   (Calibrate); `panel_widget_speed_flow.xml`, `speed_flow_part.xml`,
-  `panel_widget_host_health.xml` and `panel_widget_dryer.xml` command no motion and are in
-  `kNoMachineControlFiles`. The send layer is the
+  `panel_widget_host_health.xml` and `panel_widget_dryer.xml` command no motion and have
+  `-` rows. The send layer is the
   guarantee; the disabled state is the courtesy.
 - **Give a gate subject an owner row.** A widget with a `hardware_gate_subject` needs that
   name in `gate_subject_lifetime()` (`src/ui/home/panel_widget_manager.cpp#gate_subject_lifetime`),
@@ -576,7 +576,9 @@ whether a change is blocked, the action cells offered, and the rail's and detail
 slot counts its `<repeat>`s expand over (each copy hides the detail rows it has no room for).
 Every cell carries its filament colour as one band (`ui_xml/components/tool_switcher_band.xml`),
 sized per surface by the pure `tool_switcher_band()`: the lower part of the cell with the
-material name on it where one small line fits, else a plain bar. Each head's look follows
+material name on it where one small line fits, else a plain bar. A head known to be empty
+(`_empty`) says "Empty" on the neutral band or outlines the plain bar; an unknown one keeps the
+neutral band alone. A second line that is a temperature takes its heater's color (`_heat`). Each head's look follows
 `tool_switcher_seg_<i>_state` (`tool_switcher_cell_state()`): idle, mounted, or faulted while
 the changer reports an error. The per-head data the cells bind (filament band, temperature,
 mounted and target looks, the picker's and the target rows' labels) is published by
@@ -694,13 +696,9 @@ other than the main page. Motion, Filament Operations, Files and the three heate
   resolved width/flow/layout, distinct cell positions - not cached decisions
   (`[widget_size][nozzle_temps]`). Drive value-shape transitions through the
   real subjects to pin the re-decide.
-- The shared helpers have their own boundary tests (`[size_rung]`,
-  `[value_status]`); the speed/flow instance pins its decision in
-  `[speed_flow][layout]` and its bound outcome in `[widget_size][speed_flow]`. The
-  other family members follow the same two-tag shape: `[z_offset][layout]`,
-  `[dryer][layout]`, `[host_health][layout]`, `[toolhead][layout]`,
-  `[bed_mesh_tile][layout]` for the decision, and `[widget_size][<id>]` for the bound
-  outcome. `[dryer][summary]` pins the aggregation in `include/dryer_summary.h`.
+- The speed/flow instance pins its bound outcome in `[widget_size][speed_flow]`, and the
+  other family members in `[widget_size][<id>]`. `[host_health][layout]` pins that
+  widget's decision; `[dryer][summary]` pins the aggregation in `include/dryer_summary.h`.
 - `test_widget_content_fits.cpp` sweeps every widget at every shipping
   geometry at its authored minimum; its baseline entries are the honest
   record of which tiles sit below a widget's floor.

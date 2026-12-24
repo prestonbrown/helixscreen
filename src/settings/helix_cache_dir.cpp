@@ -26,6 +26,8 @@
 
 #include <cstdlib>
 #include <filesystem>
+#include <mutex>
+#include <set>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -68,6 +70,9 @@ std::vector<std::string> board_state_roots(board::Board board, FlashForgeModTree
         // no /opt, so anything rooted there falls through to RAM-backed /tmp. The
         // -state sibling keeps state off the payload, which every update deletes.
         return {"/user-resource/helixscreen-state"};
+    case board::Board::FlsunV400:
+        // The same partition as the Centauri Carbon, whose package it runs.
+        return {"/user-resource/helixscreen-state"};
     case board::Board::K2:
         // /mnt/UDISK is the 27.5GB user partition and carries both the payload and
         // its state; state sits in the -state sibling because the payload is
@@ -102,6 +107,12 @@ std::vector<CacheCandidate> board_cache_candidates(board::Board board, FlashForg
     std::vector<CacheCandidate> out;
     for (const std::string& root : board_state_roots(board, tree))
         out.push_back(CacheCandidate{root + "/cache/" + subdir, tier, true});
+    // Reforge has no /srv; /usr/data is its user partition. The cache alone goes there: a
+    // new state root would give the printer a new telemetry identity.
+    if ((board == board::Board::Creator5 || board == board::Board::Creator5Pro) &&
+        tree != FlashForgeModTree::ForgeX) {
+        out.push_back(CacheCandidate{"/usr/data/helixscreen-state/cache/" + subdir, tier, true});
+    }
     return out;
 }
 
@@ -183,6 +194,15 @@ std::string peek_helix_cache_dir(const std::string& subdir, const char** tier_ou
     return "";
 }
 
+/// True the first time @p path is asked about. The cascade runs for every image and preview
+/// lookup, so a finding about a path is logged once, not once per lookup.
+static bool first_report(const std::string& path) {
+    static std::mutex mutex;
+    static std::set<std::string> reported;
+    std::lock_guard<std::mutex> lock(mutex);
+    return reported.insert(path).second;
+}
+
 std::string get_helix_cache_dir(const std::string& subdir) {
     for (const CacheCandidate& c : cache_path_candidates(subdir)) {
         // Viability is checked first so a candidate we cannot use is skipped
@@ -192,17 +212,18 @@ std::string get_helix_cache_dir(const std::string& subdir) {
             // one that cannot be used is a misconfiguration, not a fallback.
             // Skipping it silently is how a path the device does not have stays
             // unnoticed while the cascade lands somewhere worse.
-            if (is_deliberate(c))
+            if (is_deliberate(c) && first_report(c.path))
                 spdlog::warn("[CacheDir] {} path unusable, falling through: {}", c.tier, c.path);
             continue;
         }
         // Measured, not declared. A per-rung flag cannot see that /var/tmp is a
         // symlink into tmpfs on some devices, and bytes cached on tmpfs are
         // memory the app is otherwise trying to protect.
-        if (helix::paths::is_ram_backed(c.path))
-            spdlog::warn("[CacheDir] Cache dir is RAM-backed - cached bytes are memory: {}",
-                         c.path);
-        else if (c.tier)
+        if (helix::paths::is_ram_backed(c.path)) {
+            if (first_report(c.path))
+                spdlog::warn("[CacheDir] Cache dir is RAM-backed - cached bytes are memory: {}",
+                             c.path);
+        } else if (c.tier)
             spdlog::info("[CacheDir] Cache dir ({}): {}", c.tier, c.path);
         return c.path;
     }

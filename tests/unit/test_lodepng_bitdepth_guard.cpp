@@ -2,39 +2,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // TEST_MIRROR_OK: exercises LVGL's lodepng port (lodepng_inspect's bit-depth check) — shipped LVGL
 // code with no HelixScreen header
-/**
- * @file test_lodepng_bitdepth_guard.cpp
- * @brief Pin the bit-depth guard on LVGL's lodepng port.
- *
- * Run with: ./build/bin/helix-tests "[lodepng]"
- *
- * LVGL replaced upstream lodepng's output allocation with a fixed ARGB8888
- * draw buffer:
- *
- *     lv_draw_buf_create_ex(..., *w, *h, LV_COLOR_FORMAT_ARGB8888, 4 * *w)
- *     postProcessScanlines(decoded->data, scanlines, *w, *h, &state->info_png)
- *
- * The buffer holds 4*w*h bytes, but postProcessScanlines writes
- * h * w * bpp/8 where bpp is the *source PNG's* bits-per-pixel, taken from
- * info_png. Upstream sized the allocation from that same colour mode; the
- * port did not re-bound the write. Every colour type at 8 bits or below
- * fits (RGBA8 exactly, everything else under), so the mismatch only shows
- * with 16-bit channels: RGB16 is bpp=48 and RGBA16 is bpp=64, i.e. a 1.5x
- * and 2x heap overflow past the end of the draw buffer.
- *
- * The conversion to the caller's requested format happens *after*
- * decodeGeneric writes, so lodepng_decode32() does not protect against it.
- *
- * These tests assert on the returned error code rather than on pixels:
- * LVGL's port puts an lv_draw_buf_t in *out, not a raw pixel array, so the
- * decoded bytes are not directly comparable here (same reason
- * test_screenshot_png.cpp parses IHDR by hand).
- *
- * LVGL's port rejects any bit depth above 8 in lodepng_inspect() (error
- * 116) before decodeGeneric allocates. Mutation check: drop that
- * `bitdepth > 8` check and the two 16-bit cases below fail (they decode
- * "successfully" while writing past the buffer).
- */
+// LVGL's lodepng port decodes into a 4*w*h draw buffer but writes at the source PNG's
+// bits per pixel, so a 16-bit PNG (a print thumbnail can be one) would overflow the heap. The port
+// refuses depths above 8 before it allocates. Its output is an lv_draw_buf_t, so these check the
+// error code, not pixels.
 
 #include "../lvgl_test_fixture.h"
 
@@ -47,6 +18,8 @@
 // this translation unit's include graph.
 #define LODEPNG_NO_COMPILE_CPP
 #include "libs/lodepng/lodepng.h"
+
+#include <cstring>
 
 #include "../catch_amalgamated.hpp"
 
@@ -94,38 +67,96 @@ unsigned decode_error(const std::vector<uint8_t>& png) {
 
 } // namespace
 
-TEST_CASE_METHOD(LVGLTestFixture, "lodepng rejects 16-bit RGBA instead of overflowing",
+TEST_CASE_METHOD(LVGLTestFixture, "lodepng reads 8-bit PNGs and refuses 16-bit ones",
                  "[lodepng][security]") {
-    // bpp = 64. postProcessScanlines would write 8 bytes/pixel into a
-    // 4 bytes/pixel buffer -- a 2x overflow.
-    std::vector<uint8_t> png = encode_png(8, 8, LCT_RGBA, 16);
-    REQUIRE_FALSE(png.empty()); // encoder must actually produce a 16-bit file
-
-    REQUIRE(decode_error(png) != 0);
+    struct Row {
+        const char* name;
+        LodePNGColorType type;
+        unsigned bitdepth;
+        bool decodes;
+    };
+    const Row rows[] = {
+        {"16-bit RGBA, 8 bytes a pixel", LCT_RGBA, 16, false},
+        {"16-bit RGB, 6 bytes a pixel", LCT_RGB, 16, false},
+        {"8-bit RGBA, as slicers emit", LCT_RGBA, 8, true},
+        {"8-bit RGB, as slicers emit", LCT_RGB, 8, true},
+    };
+    for (const auto& row : rows) {
+        INFO(row.name);
+        const std::vector<uint8_t> png = encode_png(8, 8, row.type, row.bitdepth);
+        REQUIRE_FALSE(png.empty());
+        CHECK((decode_error(png) == 0) == row.decodes);
+    }
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "lodepng rejects 16-bit RGB instead of overflowing",
-                 "[lodepng][security]") {
-    // bpp = 48. 6 bytes/pixel into a 4 bytes/pixel buffer -- a 1.5x overflow.
-    std::vector<uint8_t> png = encode_png(8, 8, LCT_RGB, 16);
-    REQUIRE_FALSE(png.empty());
+// TEST_MIRROR_OK: exercises patches/lvgl_lodepng_variable_sniff_guard.patch, shipped LVGL code
+// with no HelixScreen header
+// LVGL asks lodepng about every variable image source, and lodepng reads a size from any buffer
+// that starts with the PNG signature. A canvas probes its buffer before clearing it, so a draw
+// buffer must be told apart by its color format (prestonbrown/helixscreen#1673).
 
-    REQUIRE(decode_error(png) != 0);
+namespace {
+
+constexpr uint8_t kPngSignature[8] = {0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A};
+
+/// A 200x200 I1 buffer, the size InfoQrModal asks for, carrying the stale
+/// bytes the K2 crash recorded instead of a cleared palette.
+lv_draw_buf_t* buffer_with_stale_png_bytes() {
+    lv_draw_buf_t* buf = lv_draw_buf_create(200, 200, LV_COLOR_FORMAT_I1, LV_STRIDE_AUTO);
+    REQUIRE(buf != nullptr);
+    std::memcpy(buf->data, kPngSignature, sizeof(kPngSignature));
+    std::memcpy(buf->data + 16, kPngSignature, sizeof(kPngSignature));
+    return buf;
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "lodepng still accepts the 8-bit depths slicers emit",
-                 "[lodepng]") {
-    // The guard must not cost us the formats that actually reach the cache.
-    // RGBA8 is bpp=32 (exact fit); RGB8 is bpp=24 (under).
-    SECTION("8-bit RGBA") {
-        std::vector<uint8_t> png = encode_png(8, 8, LCT_RGBA, 8);
-        REQUIRE_FALSE(png.empty());
-        REQUIRE(decode_error(png) == 0);
-    }
+} // namespace
 
-    SECTION("8-bit RGB") {
-        std::vector<uint8_t> png = encode_png(8, 8, LCT_RGB, 8);
-        REQUIRE_FALSE(png.empty());
-        REQUIRE(decode_error(png) == 0);
+TEST_CASE_METHOD(LVGLTestFixture, "A canvas given an uncleared buffer sizes to the buffer",
+                 "[lodepng][image]") {
+    lv_draw_buf_t* buf = buffer_with_stale_png_bytes();
+
+    lv_image_header_t header;
+    REQUIRE(lv_image_decoder_get_info(buf, &header) == LV_RESULT_OK);
+    CHECK(header.w == 200);
+    CHECK(header.h == 200);
+    CHECK(header.cf == LV_COLOR_FORMAT_I1);
+
+    lv_obj_t* canvas = lv_canvas_create(lv_screen_active());
+    lv_canvas_set_draw_buf(canvas, buf);
+    lv_obj_update_layout(canvas);
+    CHECK(lv_obj_get_width(canvas) == 200);
+    CHECK(lv_obj_get_height(canvas) == 200);
+
+    lv_obj_delete(canvas);
+    lv_draw_buf_destroy(buf);
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "An encoded PNG in memory still decodes by its IHDR",
+                 "[lodepng][image]") {
+    std::vector<uint8_t> raw(12 * 7 * 4, 0x80);
+    unsigned char* png = nullptr;
+    size_t png_size = 0;
+    REQUIRE(lodepng_encode_memory(&png, &png_size, raw.data(), 12, 7, LCT_RGBA, 8) == 0);
+
+    struct Row {
+        const char* name;
+        bool raw_alpha_header;
+    };
+    for (const Row& row : {Row{"declared RAW_ALPHA, as LVGL's image converter emits", true},
+                           Row{"header left zeroed", false}}) {
+        INFO(row.name);
+        lv_image_dsc_t dsc{};
+        if (row.raw_alpha_header) {
+            dsc.header.magic = LV_IMAGE_HEADER_MAGIC;
+            dsc.header.cf = LV_COLOR_FORMAT_RAW_ALPHA;
+        }
+        dsc.data_size = static_cast<uint32_t>(png_size);
+        dsc.data = png;
+
+        lv_image_header_t header;
+        REQUIRE(lv_image_decoder_get_info(&dsc, &header) == LV_RESULT_OK);
+        CHECK(header.w == 12);
+        CHECK(header.h == 7);
     }
+    free(png);
 }

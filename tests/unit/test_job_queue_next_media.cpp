@@ -99,15 +99,50 @@ struct NextMediaFixture : public LVGLUITestFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(NextMediaFixture, "first queued job's estimate comes from its file metadata",
-                 "[job_queue][next_media]") {
+TEST_CASE_METHOD(NextMediaFixture,
+                 "the first job's metadata is read once, and again after it may have changed",
+                 "[job_queue][next_media][staleness]") {
+    const std::string placeholder = PrinterPrintState::no_thumbnail_placeholder();
     const int expected = mock_estimate(kFileA);
     REQUIRE(expected > 0);
+    const int before = client.call_count(kMetadataMethod);
+    const auto reads = [&] { return client.call_count(kMetadataMethod) - before; };
 
+    client.fail_next(kMetadataMethod);
     deliver({kFileA});
+    CHECK(reads() == 1);
+    CHECK(estimate_subject() == 0);
+    CHECK(thumbnail_subject() == placeholder);
 
+    deliver({kFileA}); // a failed read is asked again
+    CHECK(reads() == 2);
     CHECK(estimate_subject() == expected);
     CHECK(jqs.next_estimated_seconds() == expected);
+    deliver({kFileA});
+    CHECK(reads() == 2);
+    deliver({kFileB, kFileA});
+    CHECK(reads() == 3);
+
+    deliver({});
+    CHECK(estimate_subject() == 0);
+    CHECK(thumbnail_subject() == placeholder);
+    deliver({kFileA});
+    CHECK(reads() == 4);
+    CHECK(estimate_subject() == expected);
+
+    // An edit made while the socket is down is never announced.
+    REQUIRE(jqs.is_loaded());
+    lv_subject_t* connection = state().network_state().get_printer_connection_state_subject();
+    lv_subject_set_int(connection, static_cast<int>(ConnectionState::DISCONNECTED));
+    drain();
+    CHECK_FALSE(jqs.is_loaded());
+    lv_subject_set_int(connection, static_cast<int>(ConnectionState::CONNECTED));
+    drain();
+    deliver({kFileA});
+    CHECK(reads() == 5);
+    CHECK(estimate_subject() == expected);
+    deliver({kFileA});
+    CHECK(reads() == 5);
 }
 
 TEST_CASE_METHOD(NextMediaFixture, "a metadata answer for a job no longer first is dropped",
@@ -141,94 +176,12 @@ TEST_CASE_METHOD(NextMediaFixture, "a metadata answer for a job no longer first 
     }
 }
 
-TEST_CASE_METHOD(NextMediaFixture, "an empty queue clears the next job's media",
-                 "[job_queue][next_media]") {
-    deliver({kFileA});
-    REQUIRE(estimate_subject() > 0);
-
-    deliver({});
-
-    CHECK(estimate_subject() == 0);
-    CHECK(thumbnail_subject() == PrinterPrintState::no_thumbnail_placeholder());
-}
-
-TEST_CASE_METHOD(NextMediaFixture, "the thumbnail subject is never empty",
-                 "[job_queue][next_media]") {
-    CHECK(thumbnail_subject() == PrinterPrintState::no_thumbnail_placeholder());
-
-    FileMetadata no_thumbs;
-    no_thumbs.estimated_time = 120.0;
-    deliver({kFileA});
-    JobQueueStateTestAccess::deliver_next_metadata(jqs, kFileA, no_thumbs);
-
-    CHECK(estimate_subject() == 120);
-    CHECK(thumbnail_subject() == PrinterPrintState::no_thumbnail_placeholder());
-}
-
-TEST_CASE_METHOD(NextMediaFixture, "one fetch per change of first job", "[job_queue][next_media]") {
-    const int before = client.call_count(kMetadataMethod);
-
-    deliver({kFileA});
-    CHECK(client.call_count(kMetadataMethod) == before + 1);
-
-    deliver({kFileA});
-    CHECK(client.call_count(kMetadataMethod) == before + 1);
-
-    deliver({kFileB, kFileA});
-    CHECK(client.call_count(kMetadataMethod) == before + 2);
-}
-
-TEST_CASE_METHOD(NextMediaFixture, "a failed metadata read leaves the job unknown",
-                 "[job_queue][next_media]") {
-    client.fail_next(kMetadataMethod);
-
-    deliver({kFileA});
-
-    CHECK(estimate_subject() == 0);
-    CHECK(thumbnail_subject() == PrinterPrintState::no_thumbnail_placeholder());
-}
-
-TEST_CASE_METHOD(NextMediaFixture, "a failed read is asked again on the next fetch",
-                 "[job_queue][next_media]") {
-    const int expected = mock_estimate(kFileA);
-    const int before = client.call_count(kMetadataMethod);
-    client.fail_next(kMetadataMethod);
-    deliver({kFileA});
-    REQUIRE(estimate_subject() == 0);
-
-    deliver({kFileA});
-    CHECK(client.call_count(kMetadataMethod) == before + 2);
-    CHECK(estimate_subject() == expected);
-}
-
-TEST_CASE_METHOD(NextMediaFixture, "a reconnect asks again for the same first job",
-                 "[job_queue][next_media]") {
-    const int expected = mock_estimate(kFileA);
-    const int before = client.call_count(kMetadataMethod);
-    deliver({kFileA});
-    REQUIRE(estimate_subject() == expected);
-
-    jqs.invalidate(); // the socket dropped
-    deliver({kFileA});
-    CHECK(client.call_count(kMetadataMethod) == before + 2);
-    // What it showed stays until the new answer, which is the same here.
-    CHECK(estimate_subject() == expected);
-
-    deliver({kFileA});
-    CHECK(client.call_count(kMetadataMethod) == before + 2);
-}
-
-TEST_CASE_METHOD(NextMediaFixture, "an emptied queue refetches when the same job returns",
-                 "[job_queue][next_media]") {
-    const int expected = mock_estimate(kFileA);
-    const int before = client.call_count(kMetadataMethod);
-
-    deliver({kFileA});
-    deliver({});
-    deliver({kFileA});
-
-    CHECK(client.call_count(kMetadataMethod) == before + 2);
-    CHECK(estimate_subject() == expected);
+TEST_CASE_METHOD(NextMediaFixture, "a queue change notification reads the queue again",
+                 "[job_queue]") {
+    const int before = client.call_count("server.job_queue.status");
+    client.dispatch_method_callback("notify_job_queue_changed", nlohmann::json::object());
+    drain();
+    CHECK(client.call_count("server.job_queue.status") == before + 1);
 }
 
 TEST_CASE_METHOD(NextMediaFixture, "the next job's thumbnail replaces the placeholder",

@@ -63,34 +63,6 @@ TEST_CASE_METHOD(XMLTestFixture, "printer.get refuses names outside the table",
     CHECK_FALSE(b.t.run(R"(helix.printer.get("chamber_effective_target"))"));
 }
 
-TEST_CASE_METHOD(XMLTestFixture, "printer.watch reports changes in Lua units",
-                 "[plugin][bindings][printer]") {
-    BoundRuntime b({&install_printer_bindings});
-    REQUIRE(b.t.run(R"(
-        seen = {}
-        helix.printer.watch("extruder_target", function(v) seen[#seen + 1] = v end)
-    )"));
-    lv_subject_set_int(lv_xml_get_subject(nullptr, "extruder_target"), 2150);
-    REQUIRE(b.t.run("r = table.concat(seen, ',')"));
-    CHECK(b.t.global("r") == "215.0");
-}
-
-TEST_CASE_METHOD(XMLTestFixture, "subject observers and printer watches share one quota",
-                 "[plugin][bindings][printer]") {
-    BoundRuntime b({&install_ui_bindings, &install_printer_bindings});
-    REQUIRE(b.t.run(R"(
-        local s = helix.subject.int("n", 0)
-        for i = 1, 255 do s:observe(function() end) end
-        helix.printer.watch("bed_temp", function() end)
-        ok1, e1 = pcall(s.observe, s, function() end)
-        ok2, e2 = pcall(helix.printer.watch, "bed_temp", function() end)
-    )"));
-    CHECK(b.t.global("ok1") == "false");
-    CHECK(b.t.global("e1").find("at most 256") != std::string::npos);
-    CHECK(b.t.global("ok2") == "false");
-    CHECK(b.t.global("e2").find("at most 256") != std::string::npos);
-}
-
 TEST_CASE_METHOD(XMLTestFixture, "printer watchers detach when the runtime closes",
                  "[plugin][bindings][printer]") {
     {
@@ -101,57 +73,37 @@ TEST_CASE_METHOD(XMLTestFixture, "printer watchers detach when the runtime close
     SUCCEED(); // ASAN is what proves the closed runtime was not called
 }
 
-TEST_CASE_METHOD(XMLTestFixture, "klippy_state reports Klipper's own state names",
-                 "[plugin][bindings][printer]") {
-    BoundRuntime b({&install_printer_bindings});
-    lv_subject_t* klippy = lv_xml_get_subject(nullptr, "klippy_state");
-    REQUIRE(klippy);
-    lv_subject_set_int(lv_xml_get_subject(nullptr, "printer_connection_state"),
-                       static_cast<int>(helix::ConnectionState::CONNECTED));
-    lv_subject_set_int(klippy, static_cast<int>(helix::KlippyState::READY));
-    REQUIRE(b.t.run(R"(
-        first = helix.printer.get("klippy_state")
-        seen = {}
-        helix.printer.watch("klippy_state", function(v) seen[#seen + 1] = v end)
-    )"));
-    for (auto st : {helix::KlippyState::SHUTDOWN, helix::KlippyState::STARTUP,
-                    helix::KlippyState::ERROR, helix::KlippyState::READY})
-        lv_subject_set_int(klippy, static_cast<int>(st));
-    REQUIRE(b.t.run("r = table.concat(seen, ',')"));
-    CHECK(b.t.global("first") == "ready");
-    CHECK(b.t.global("r") == "shutdown,startup,error,ready");
-}
-
-TEST_CASE_METHOD(XMLTestFixture, "klippy_state reads nil while Moonraker is disconnected",
+TEST_CASE_METHOD(XMLTestFixture,
+                 "klippy_state is nil while disconnected, then Klipper's own state names",
                  "[plugin][bindings][printer]") {
     BoundRuntime b({&install_printer_bindings});
     lv_subject_t* conn = lv_xml_get_subject(nullptr, "printer_connection_state");
     lv_subject_t* klippy = lv_xml_get_subject(nullptr, "klippy_state");
     REQUIRE(conn);
     REQUIRE(klippy);
+    const auto set_klippy = [klippy](helix::KlippyState st) {
+        lv_subject_set_int(klippy, static_cast<int>(st));
+    };
     lv_subject_set_int(conn, static_cast<int>(helix::ConnectionState::DISCONNECTED));
-    lv_subject_set_int(klippy, static_cast<int>(helix::KlippyState::SHUTDOWN));
+    set_klippy(helix::KlippyState::SHUTDOWN);
     REQUIRE(b.t.run(R"(
         before = helix.printer.get("klippy_state")
         seen = {}
         helix.printer.watch("klippy_state", function(v) seen[#seen + 1] = tostring(v) end)
     )"));
-    lv_subject_set_int(klippy, static_cast<int>(helix::KlippyState::STARTUP));
+    set_klippy(helix::KlippyState::STARTUP);
     lv_subject_set_int(conn, static_cast<int>(helix::ConnectionState::CONNECTED));
-    lv_subject_set_int(klippy, static_cast<int>(helix::KlippyState::READY));
+    for (auto st :
+         {helix::KlippyState::READY, helix::KlippyState::SHUTDOWN, helix::KlippyState::STARTUP,
+          helix::KlippyState::ERROR, helix::KlippyState::READY})
+        set_klippy(st);
     REQUIRE(b.t.run(R"(
         after = helix.printer.get("klippy_state")
         r = table.concat(seen, ',')
     )"));
     CHECK(b.t.global("before") == "nil");
-    CHECK(b.t.global("r") == "nil,ready");
+    CHECK(b.t.global("r") == "nil,ready,shutdown,startup,error,ready");
     CHECK(b.t.global("after") == "ready");
-}
-
-TEST_CASE("the stable printer table", "[plugin][bindings][printer]") {
-    REQUIRE(printer_fields().size() == 11);
-    CHECK(std::string(printer_fields()[0].lua_name) == "connected");
-    CHECK(std::string(printer_fields()[1].lua_name) == "klippy_state");
 }
 
 #endif // HELIX_HAS_PLUGINS

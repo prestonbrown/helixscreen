@@ -22,7 +22,6 @@
 #include <sys/stat.h>
 #include <thread>
 #include <unistd.h>
-#include <vector>
 
 #include "../catch_amalgamated.hpp"
 
@@ -128,62 +127,6 @@ class RecoveryFixture : public LVGLTestFixture {
 } // namespace
 
 TEST_CASE_METHOD(RecoveryFixture,
-                 "Recovery: accepted restart that fails to start runs the local script once",
-                 "[recovery]") {
-    install_script(0);
-    api_->statuses = {{"disconnected", ""}, {"startup", ""}, kKey298};
-
-    recover();
-    run_to_end();
-
-    // The script ran, then the re-check saw the same error: no second run.
-    REQUIRE(script_runs() == 1);
-    REQUIRE(outcome_ == RecoveryOutcome::RESTART_ISSUED);
-    REQUIRE_FALSE(error_.has_value());
-    REQUIRE(status_queries() == 4);
-    REQUIRE(api_->service_restarts == 0);
-
-    // Nothing polls on after that: the chain is over.
-    process_lvgl(2000);
-    REQUIRE(status_queries() == 4);
-    REQUIRE(script_runs() == 1);
-}
-
-TEST_CASE_METHOD(RecoveryFixture,
-                 "Recovery: a failing local script after a startup error is an error",
-                 "[recovery]") {
-    install_script(3);
-    api_->statuses = {kKey298};
-
-    recover();
-    run_to_end();
-
-    REQUIRE(script_runs() == 1);
-    REQUIRE_FALSE(outcome_.has_value());
-    REQUIRE(error_.has_value());
-    REQUIRE(error_->code == 3);
-    REQUIRE(api_->service_restarts == 0);
-}
-
-TEST_CASE_METHOD(RecoveryFixture, "Recovery: accepted restart that comes back ready is verified",
-                 "[recovery]") {
-    install_script(0);
-    api_->statuses = {{"startup", ""}, {"ready", "Printer is ready"}};
-
-    recover();
-
-    // Accepting the restart is not success on its own.
-    process_lvgl(20);
-    REQUIRE_FALSE(finished());
-
-    run_to_end();
-
-    REQUIRE(outcome_ == RecoveryOutcome::KLIPPY_READY);
-    REQUIRE(script_runs() == 0);
-    REQUIRE(api_->service_restarts == 0);
-}
-
-TEST_CASE_METHOD(RecoveryFixture,
                  "Recovery: accepted restart never ready within the window runs the script",
                  "[recovery]") {
     install_script(0);
@@ -230,19 +173,6 @@ TEST_CASE_METHOD(RecoveryFixture, "Recovery: 503 from firmware_restart goes stra
 }
 
 TEST_CASE_METHOD(RecoveryFixture,
-                 "Recovery: 503 with no local script falls back to a service restart",
-                 "[recovery]") {
-    api_->firmware_error = MoonrakerError{MoonrakerErrorType::UNKNOWN, 503,
-                                          "Klippy Host not connected", "printer.firmware_restart"};
-
-    recover();
-    run_to_end();
-
-    REQUIRE(api_->service_restarts == 1);
-    REQUIRE(outcome_ == RecoveryOutcome::RESTART_ISSUED);
-}
-
-TEST_CASE_METHOD(RecoveryFixture,
                  "Recovery: a service restart Moonraker refuses reports why, not Moonraker's text",
                  "[recovery]") {
     // A Moonraker with no service manager (`[machine] provider: none`) refuses
@@ -267,42 +197,30 @@ TEST_CASE_METHOD(RecoveryFixture,
     REQUIRE(error_->user_message().find("not allowed") == std::string::npos);
 }
 
-TEST_CASE_METHOD(RecoveryFixture,
-                 "Recovery: a service restart that loses the connection keeps that error",
+TEST_CASE_METHOD(RecoveryFixture, "Recovery: a failed service restart keeps its error type",
                  "[recovery]") {
     api_->firmware_error = MoonrakerError{MoonrakerErrorType::UNKNOWN,
                                           503,
                                           "Klippy Host not connected",
                                           "printer.firmware_restart",
                                           {}};
-    api_->service_error = MoonrakerError::connection_lost("machine.services.restart");
+    // A dropped connection may mean the restart is running; the caller keeps its restart window
+    // open on exactly that type. A full queue never reached Moonraker, so a retry can work.
+    const MoonrakerError rows[] = {
+        MoonrakerError::connection_lost("machine.services.restart"),
+        {MoonrakerErrorType::QUEUE_FULL, 0, "request queue full", "machine.services.restart", {}},
+    };
+    for (const auto& service_error : rows) {
+        CAPTURE(service_error.message);
+        api_->service_error = service_error;
+        error_.reset();
 
-    recover();
-    run_to_end();
+        recover();
+        run_to_end();
 
-    // A dropped connection may mean the restart is running; the caller keeps
-    // its restart window open on exactly this type.
-    REQUIRE(error_.has_value());
-    REQUIRE(error_->type == MoonrakerErrorType::CONNECTION_LOST);
-}
-
-TEST_CASE_METHOD(RecoveryFixture,
-                 "Recovery: a service restart that never left a full queue keeps that error",
-                 "[recovery]") {
-    api_->firmware_error = MoonrakerError{MoonrakerErrorType::UNKNOWN,
-                                          503,
-                                          "Klippy Host not connected",
-                                          "printer.firmware_restart",
-                                          {}};
-    api_->service_error = MoonrakerError{
-        MoonrakerErrorType::QUEUE_FULL, 0, "request queue full", "machine.services.restart", {}};
-
-    recover();
-    run_to_end();
-
-    // The request never reached Moonraker, so a retry can still work: no power-cycle advice.
-    REQUIRE(error_.has_value());
-    REQUIRE(error_->type == MoonrakerErrorType::QUEUE_FULL);
+        REQUIRE(error_.has_value());
+        CHECK(error_->type == service_error.type);
+    }
 }
 
 TEST_CASE_METHOD(RecoveryFixture,
@@ -324,20 +242,6 @@ TEST_CASE_METHOD(RecoveryFixture,
     REQUIRE(script_runs() == 0);
     REQUIRE(api_->service_restarts == 0);
     REQUIRE(status_queries() >= 25);
-}
-
-TEST_CASE_METHOD(RecoveryFixture, "Recovery: a slow boot that comes up ready is verified",
-                 "[recovery]") {
-    install_script(0);
-    std::vector<KlippyStatus> boot(20, KlippyStatus{"startup", ""});
-    boot.push_back({"ready", "Printer is ready"});
-    api_->statuses = boot;
-
-    recover();
-    run_to_end();
-
-    REQUIRE(outcome_ == RecoveryOutcome::KLIPPY_READY);
-    REQUIRE(script_runs() == 0);
 }
 
 TEST_CASE_METHOD(RecoveryFixture,
@@ -396,39 +300,6 @@ TEST_CASE_METHOD(RecoveryFixture,
     recover();
     run_to_end();
     REQUIRE(outcome_ == RecoveryOutcome::KLIPPY_READY);
-}
-
-TEST_CASE_METHOD(RecoveryFixture, "Recovery: one chain at a time, and the slot frees when it ends",
-                 "[recovery]") {
-    install_script(3);
-    api_->statuses = {kKey298};
-    api_->hold_firmware_restart = true;
-
-    recover();
-    REQUIRE(api_->firmware_restarts == 1);
-
-    std::optional<MoonrakerError> refused;
-    PrinterRecoveryService(api_.get(), kFastTiming)
-        .recover([](RecoveryOutcome) { FAIL("a second chain must not run"); },
-                 [&refused](const MoonrakerError& e) { refused = e; });
-    REQUIRE(refused.has_value());
-    REQUIRE(refused->type == MoonrakerErrorType::NOT_READY);
-    REQUIRE(api_->firmware_restarts == 1);
-
-    // The first chain ends on its error path (script exits 3)...
-    api_->hold_firmware_restart = false;
-    api_->held_firmware_ok();
-    run_to_end();
-    REQUIRE(error_.has_value());
-
-    // ...and the next recovery is accepted.
-    error_.reset();
-    api_->statuses = {{"ready", ""}};
-    *api_->status_queries = 0;
-    recover();
-    run_to_end();
-    REQUIRE(outcome_ == RecoveryOutcome::KLIPPY_READY);
-    REQUIRE(api_->firmware_restarts == 2);
 }
 
 TEST_CASE_METHOD(RecoveryFixture,

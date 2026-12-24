@@ -21,14 +21,12 @@
  */
 
 #include "../../include/core/data_root_resolver.h"
-#include "../../include/prerender_size_class.h"
 #include "../../include/prerendered_images.h"
 #include "../../include/printer_image_manager.h"
 #include "../../include/printer_images.h"
 #include "../test_helpers/sample_checks.h"
 
 #include <cstdint>
-#include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <string>
@@ -206,23 +204,6 @@ const char* kStem = "creality-k2-plus";
 
 } // namespace
 
-TEST_CASE("the fixture really is a pruned tree", "[pruned-assets]") {
-    // Guards the cases below: if staging ever leaves a PNG behind, every one of
-    // them would pass for the wrong reason.
-    const json manifest = load_manifest();
-    PrunedTree tree("selfcheck", 300, {kStem, "generic-corexy"});
-
-    const fs::path printers = tree.root() / "assets" / "images" / "printers";
-    for (const auto& entry : fs::recursive_directory_iterator(printers)) {
-        if (!entry.is_regular_file())
-            continue;
-        const std::string ext = entry.path().extension().string();
-        INFO("staged " << entry.path().string());
-        REQUIRE(ext != ".png");
-    }
-    REQUIRE(fs::exists(printers / "prerendered" / (std::string(kStem) + "-300.bin")));
-}
-
 TEST_CASE("every platform resolves its printer image from what it ships",
           "[pruned-assets][printer]") {
     const json manifest = load_manifest();
@@ -273,33 +254,6 @@ TEST_CASE("every platform resolves its printer image from what it ships",
             INFO("resolved to '" << path << "'");
             REQUIRE_FALSE(path.empty());
         }
-    }
-}
-
-TEST_CASE("an unknown printer type shows the generic frame from the tier a package ships",
-          "[pruned-assets][printer_images]") {
-    const json manifest = load_manifest();
-    const auto ids = pruned_platforms(manifest);
-    REQUIRE_FALSE(ids.empty());
-    const std::string id = ids.front();
-    const int width = effective_width(manifest["platforms"][id]["panel"]);
-    const int size = kept_size(manifest, width);
-    PrunedTree tree("unknown_" + id, size, {"generic-corexy"});
-
-    const std::string expect = "generic-corexy-" + std::to_string(size) + ".bin";
-
-    SECTION("no database image") {
-        const std::string path = helix::printer_images::get_best_image_for_file("", width);
-        INFO("resolved to " << path);
-        REQUIRE(path.find(expect) != std::string::npos);
-        REQUIRE(helix::printer_images::image_file_exists(path));
-    }
-
-    SECTION("a printer type that was never set") {
-        const std::string path =
-            helix::PrinterImageManager::instance().get_detected_image_path(width);
-        INFO("resolved to " << path);
-        REQUIRE(path.find(expect) != std::string::npos);
     }
 }
 

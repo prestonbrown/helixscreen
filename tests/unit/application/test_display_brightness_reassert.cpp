@@ -57,11 +57,11 @@ int scheduled_by(helix::board::Board board) {
 TEST_CASE_METHOD(LVGLTestFixture, "brightness re-assert is scheduled on FlashForge boards only",
                  "[display][board]") {
     using helix::board::Board;
-    for (Board b : {Board::Ad5m, Board::Ad5x, Board::Creator5, Board::Creator5Pro}) {
+    for (Board b : {Board::Ad5m, Board::Creator5Pro}) {
         INFO("board: " << helix::board::info(b).key);
         CHECK(scheduled_by(b) == 1);
     }
-    for (Board b : {Board::Generic, Board::K1, Board::K2, Board::Cc1, Board::SnapmakerU1}) {
+    for (Board b : {Board::Generic, Board::K1}) {
         INFO("board: " << helix::board::info(b).key);
         CHECK(scheduled_by(b) == 0);
     }

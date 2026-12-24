@@ -46,18 +46,6 @@ std::string prime_extrusion(float max_flow_mm3_s) {
 
 } // namespace
 
-TEST_CASE("A feed rate is held to the limit through the strand's cross-section",
-          "[purge_flow][max_flow]") {
-    // 6 mm³/s through 2.405 mm² is 2.49 mm/s: 149 mm/min.
-    CHECK(max_flow::feed_speed_for_flow(6.0f, kDiameter) == Catch::Approx(2.495f).margin(0.001));
-    CHECK(max_flow::hold_feed_rate_mm_min(600, 6.0f, kDiameter) == 149);
-    // A limit above the request leaves it, and so does no limit.
-    CHECK(max_flow::hold_feed_rate_mm_min(600, 30.0f, kDiameter) == 600);
-    CHECK(max_flow::hold_feed_rate_mm_min(600, 0.0f, kDiameter) == 600);
-    // No strand area: nothing to divide by.
-    CHECK(max_flow::hold_feed_rate_mm_min(600, 6.0f, 0.0f) == 600);
-}
-
 TEST_CASE("The Filament purge slows to a low limit and keeps its speed otherwise", "[purge_flow]") {
     // PLA at a 6 mm³/s limit.
     CHECK(ui::filament_purge_fallback_gcode(nullptr, 6.0f, kDiameter) == "M83\nG1 E50 F149");
@@ -191,4 +179,16 @@ TEST_CASE_METHOD(LVGLTestFixture, "The Filament purge takes its limit from the l
     // A lane naming no material: today's speed.
     loaded->lane = SlotInfo{};
     CHECK(ui::filament_purge_fallback_gcode() == "M83\nG1 E50 F600");
+}
+
+TEST_CASE("A feed rate is held to the limit through the strand's cross-section",
+          "[purge_flow][max_flow]") {
+    // 6 mm³/s through 2.405 mm² is 2.49 mm/s: 149 mm/min.
+    CHECK(max_flow::feed_speed_for_flow(6.0f, kDiameter) == Catch::Approx(2.495f).margin(0.001));
+    CHECK(max_flow::hold_feed_rate_mm_min(600, 6.0f, kDiameter) == 149);
+    // A limit above the request leaves it, and so does no limit.
+    CHECK(max_flow::hold_feed_rate_mm_min(600, 30.0f, kDiameter) == 600);
+    CHECK(max_flow::hold_feed_rate_mm_min(600, 0.0f, kDiameter) == 600);
+    // No strand area: nothing to divide by.
+    CHECK(max_flow::hold_feed_rate_mm_min(600, 6.0f, 0.0f) == 600);
 }

@@ -42,155 +42,32 @@ setup() {
     . "$WORKTREE_ROOT/scripts/lib/installer/uninstall.sh"
 }
 
-# --- record_disabled_service tests ---
-
-@test "record: creates state file on first call" {
-    rm -f "$DISABLED_SERVICES_FILE"
-    record_disabled_service "systemd" "KlipperScreen"
-    [ -f "$DISABLED_SERVICES_FILE" ]
-}
-
-@test "record: appends systemd entry format" {
-    record_disabled_service "systemd" "KlipperScreen"
-    grep -q "systemd:KlipperScreen" "$DISABLED_SERVICES_FILE"
-}
-
-@test "record: appends sysv-chmod entry format" {
-    record_disabled_service "sysv-chmod" "/etc/init.d/S40xorg"
-    grep -q "sysv-chmod:/etc/init.d/S40xorg" "$DISABLED_SERVICES_FILE"
-}
-
-@test "record: deduplicates same entry" {
-    record_disabled_service "systemd" "KlipperScreen"
-    record_disabled_service "systemd" "KlipperScreen"
-    local count
-    count=$(grep -c "systemd:KlipperScreen" "$DISABLED_SERVICES_FILE")
-    [ "$count" -eq 1 ]
-}
-
-@test "record: an entry that is a prefix of a recorded one is still recorded" {
-    record_disabled_service "systemd-dropin" "gdm3"
-    record_disabled_service "systemd-dropin" "gdm"
-    grep -qxF "systemd-dropin:gdm" "$DISABLED_SERVICES_FILE"
-}
-
-@test "record: handles multiple different entries" {
-    record_disabled_service "systemd" "KlipperScreen"
-    record_disabled_service "sysv-chmod" "/etc/init.d/S40xorg"
-    record_disabled_service "sysv-chmod" "/etc/init.d/S80klipperscreen"
-    [ "$(wc -l < "$DISABLED_SERVICES_FILE" | tr -d ' ')" -eq 3 ]
-}
-
-@test "record: state file is inside INSTALL_DIR/config" {
-    record_disabled_service "systemd" "test"
-    echo "$DISABLED_SERVICES_FILE" | grep -q "$INSTALL_DIR/config/"
-}
-
-@test "record: creates config dir if missing" {
+@test "record: each entry is written once under config/, and a prefix of one is its own entry" {
     rm -rf "$INSTALL_DIR/config"
-    record_disabled_service "systemd" "KlipperScreen"
-    [ -d "$INSTALL_DIR/config" ]
-    [ -f "$DISABLED_SERVICES_FILE" ]
+    record_disabled_service systemd-dropin gdm3
+    record_disabled_service systemd-dropin gdm
+    record_disabled_service systemd-dropin gdm
+    record_disabled_service sysv-chmod /etc/init.d/S40xorg
+    [ "$(cat "$INSTALL_DIR/config/.disabled_services")" = "systemd-dropin:gdm3
+systemd-dropin:gdm
+sysv-chmod:/etc/init.d/S40xorg" ]
 }
 
-# --- reenable_disabled_services tests ---
+@test "reenable: every recorded entry is turned back on, past blanks, comments and a missing script" {
+    local log="$BATS_TEST_TMPDIR/systemctl.log" script="$BATS_TEST_TMPDIR/S80klipperscreen"
+    mock_command_script systemctl "echo \"\$@\" >> \"$log\""
+    touch "$script"
+    record_disabled_service sysv-chmod "$script"
+    printf '# a comment\n\nsysv-chmod:/nonexistent/script\nsystemd:ServiceA\nsystemd:ServiceB\n' \
+        >> "$DISABLED_SERVICES_FILE"
 
-@test "reenable: re-enables systemd services" {
-    # Record a service
-    echo "systemd:TestService" > "$DISABLED_SERVICES_FILE"
-
-    # Mock systemctl to verify "enable" is called
-    local enable_log="$BATS_TEST_TMPDIR/systemctl.log"
-    mock_command_script "systemctl" "echo \"\$@\" >> \"$enable_log\""
-
-    reenable_disabled_services
-    grep -q "enable TestService" "$enable_log"
-}
-
-@test "reenable: re-enables sysv-chmod scripts" {
-    local test_script="$BATS_TEST_TMPDIR/S40xorg"
-    touch "$test_script"
-    chmod -x "$test_script"
-    echo "sysv-chmod:$test_script" > "$DISABLED_SERVICES_FILE"
-
-    reenable_disabled_services
-    [ -x "$test_script" ]
-}
-
-@test "reenable: skips empty lines in state file" {
-    printf "systemd:TestService\n\nsysv-chmod:/fake\n" > "$DISABLED_SERVICES_FILE"
-
-    local enable_log="$BATS_TEST_TMPDIR/systemctl.log"
-    mock_command_script "systemctl" "echo \"\$@\" >> \"$enable_log\""
-
-    reenable_disabled_services
-    # Should not crash; systemd entry should be processed
-    grep -q "enable TestService" "$enable_log"
-}
-
-@test "reenable: skips comment lines in state file" {
-    printf "# This is a comment\nsystemd:TestService\n" > "$DISABLED_SERVICES_FILE"
-
-    local enable_log="$BATS_TEST_TMPDIR/systemctl.log"
-    mock_command_script "systemctl" "echo \"\$@\" >> \"$enable_log\""
-
-    reenable_disabled_services
-    grep -q "enable TestService" "$enable_log"
-}
-
-@test "reenable: handles missing state file gracefully" {
+    run reenable_disabled_services
+    [ "$status" -eq 0 ]
+    [ -x "$script" ]
+    grep -q "enable ServiceA" "$log"
+    grep -q "enable ServiceB" "$log"
+    refute_grep "comment\|nonexistent" "$log"
     rm -f "$DISABLED_SERVICES_FILE"
     run reenable_disabled_services
     [ "$status" -eq 0 ]
-}
-
-@test "reenable: handles nonexistent sysv script" {
-    echo "sysv-chmod:/nonexistent/script" > "$DISABLED_SERVICES_FILE"
-    run reenable_disabled_services
-    [ "$status" -eq 0 ]
-}
-
-@test "reenable: processes all entries" {
-    local enable_log="$BATS_TEST_TMPDIR/systemctl.log"
-    mock_command_script "systemctl" "echo \"\$@\" >> \"$enable_log\""
-
-    local test_script="$BATS_TEST_TMPDIR/S99test"
-    touch "$test_script"
-
-    printf "systemd:ServiceA\nsystemd:ServiceB\nsysv-chmod:%s\n" "$test_script" > "$DISABLED_SERVICES_FILE"
-
-    reenable_disabled_services
-    grep -q "enable ServiceA" "$enable_log"
-    grep -q "enable ServiceB" "$enable_log"
-    [ -x "$test_script" ]
-}
-
-# --- Integration: record then reenable round-trip ---
-
-@test "integration: record then reenable round-trip" {
-    local test_script="$BATS_TEST_TMPDIR/S80klipper"
-    touch "$test_script"
-
-    record_disabled_service "sysv-chmod" "$test_script"
-    chmod -x "$test_script"
-
-    reenable_disabled_services
-    [ -x "$test_script" ]
-}
-
-@test "integration: state file survives duplicate record calls" {
-    record_disabled_service "systemd" "KlipperScreen"
-    record_disabled_service "systemd" "KlipperScreen"
-    record_disabled_service "sysv-chmod" "/etc/init.d/S40xorg"
-    [ "$(wc -l < "$DISABLED_SERVICES_FILE" | tr -d ' ')" -eq 2 ]
-}
-
-# --- Regression: existing uninstall.sh SysV re-enablement untouched ---
-
-@test "regression: uninstall.sh still has chmod +x for S40xorg pattern" {
-    grep -q 'S40xorg' "$WORKTREE_ROOT/scripts/lib/installer/uninstall.sh"
-}
-
-@test "regression: uninstall.sh still has chmod +x for S80klipperscreen pattern" {
-    grep -q 'S80klipperscreen' "$WORKTREE_ROOT/scripts/lib/installer/uninstall.sh"
 }

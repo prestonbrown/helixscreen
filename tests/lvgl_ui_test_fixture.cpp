@@ -94,7 +94,6 @@ LVGLUITestFixture::LVGLUITestFixture() {
         CHECK(take_unresolved_xml_bindings() == 0);
     }
 
-    m_fully_initialized = true;
     spdlog::info("[LVGLUITestFixture] Fully initialized");
 }
 
@@ -303,6 +302,5 @@ void LVGLUITestFixture::cleanup() {
     process_lvgl(5);
     process_lvgl(5);
 
-    m_fully_initialized = false;
     spdlog::debug("[LVGLUITestFixture] Cleanup complete");
 }

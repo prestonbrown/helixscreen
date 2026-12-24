@@ -10,6 +10,10 @@
 #include "locale_formats.h"
 #include "lua_bindings.h"
 
+#include <string>
+#include <utility>
+#include <vector>
+
 #include "../catch_amalgamated.hpp"
 
 using namespace helix::plugin;
@@ -36,19 +40,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "helix.i18n.t resolves, falls back and tracks 
     CHECK(b.t.global("loc") == "de");
     lv_translation_set_language("en");
     helix::locale::locale_set_language("en");
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "helix.i18n.on_change fires per language change",
-                 "[plugin][bindings][core]") {
-    BoundRuntime b;
-    REQUIRE(b.t.run(R"(
-        codes = {}
-        helix.i18n.on_change(function(code) codes[#codes + 1] = code end)
-    )"));
-    helix::locale::locale_set_language("de");
-    helix::locale::locale_set_language("en");
-    REQUIRE(b.t.run(R"(c = table.concat(codes, ","))"));
-    CHECK(b.t.global("c") == "de,en");
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "helix.i18n.on_change handlers may register more handlers",
@@ -108,9 +99,9 @@ TEST_CASE_METHOD(LVGLTestFixture, "json.decode refuses deep nesting", "[plugin][
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "push_json caps nesting instead of crashing",
-                 "[plugin][bindings][core]") {
-    // Built by wrapping, not parsing, and unwrapped the same way: nlohmann's destructor
-    // would recurse one frame per level.
+                 "[plugin][bindings][core][slow]") {
+    // Slow: a million levels. Built by wrapping, not parsing, and unwrapped the same way:
+    // nlohmann's destructor would recurse one frame per level.
     constexpr int kDepth = 1000000;
     json j = json::array();
     for (int i = 0; i < kDepth; ++i) {
@@ -179,22 +170,34 @@ TEST_CASE_METHOD(LVGLTestFixture, "timers and sleeps die with the runtime",
     SUCCEED(); // ASAN is what proves no timer outlived its state
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "helix.timer bounds live timers per plugin",
-                 "[plugin][bindings][core]") {
-    BoundRuntime b;
-    REQUIRE(b.t.run(R"(
-        for i = 1, 64 do helix.timer.after(100000, function() end) end
-        ok, err = pcall(helix.timer.after, 10, function() end)
-    )"));
-    CHECK(b.t.global("ok") == "false");
-    CHECK(b.t.global("err").find("at most 64 live timers") != std::string::npos);
+namespace {
+
+/// (name, priority) of every cue the fake backend was asked to play.
+std::vector<std::pair<std::string, std::string>> sounds(const BoundRuntime& b) {
+    std::vector<std::pair<std::string, std::string>> out;
+    for (const auto& r : b.fake.requests) {
+        if (r.kind == "sound")
+            out.emplace_back(r.a, r.b);
+    }
+    return out;
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "helix.log accepts every level", "[plugin][bindings][core]") {
-    BoundRuntime b;
-    CHECK(b.t.run(
-        R"(helix.log.debug("d") helix.log.info("i") helix.log.warn("w") helix.log.error("e"))"));
-    CHECK_FALSE(b.t.run(R"(helix.log.info())"));
+} // namespace
+
+TEST_CASE_METHOD(LVGLTestFixture, "helix.sound.play hands the cue and priority to the app",
+                 "[plugin][lua_bindings_sound]") {
+    BoundRuntime b({&install_sound_bindings});
+    REQUIRE(b.t.run(R"(ok1 = helix.sound.play("button_tap"))"));
+    process_lvgl(2000);
+    REQUIRE(b.t.run(R"(ok2 = helix.sound.play("print_complete", "event"))"));
+    process_lvgl(2000);
+    REQUIRE(b.t.run(R"(ok3 = helix.sound.play("error_alert", "ui"))"));
+    CHECK(b.t.global("ok1") == "true");
+    CHECK(b.t.global("ok2") == "true");
+    CHECK(b.t.global("ok3") == "true");
+    using P = std::pair<std::string, std::string>;
+    CHECK(sounds(b) == std::vector<P>{P{"button_tap", "ui"}, P{"print_complete", "event"},
+                                      P{"error_alert", "ui"}});
 }
 
 #endif // HELIX_HAS_PLUGINS

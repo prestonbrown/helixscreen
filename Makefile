@@ -362,6 +362,12 @@ endif
 ifeq ($(COVERAGE),1)
     OBJ_DIR ?= $(BUILD_DIR)/obj-cov
 endif
+ifeq ($(COVMAP),1)
+    OBJ_DIR ?= $(BUILD_DIR)/obj-covmap
+endif
+ifeq ($(MUTANTS),1)
+    OBJ_DIR ?= $(BUILD_DIR)/obj-mutants
+endif
 
 BIN_DIR ?= $(BUILD_DIR)/bin
 OBJ_DIR ?= $(BUILD_DIR)/obj
@@ -453,6 +459,15 @@ MONOCYPHER_DIR := lib/monocypher
 MONOCYPHER_INC := -isystem $(MONOCYPHER_DIR)
 MONOCYPHER_SRCS := $(wildcard $(MONOCYPHER_DIR)/*.c)
 MONOCYPHER_OBJS := $(patsubst $(MONOCYPHER_DIR)/%.c,$(OBJ_DIR)/monocypher/%.o,$(MONOCYPHER_SRCS))
+
+# ML-DSA-87 (mldsa-native) and SLH-DSA-SHAKE-128f (slhdsa-c): the post-quantum signatures on
+# release manifests. Verify only; lib/mldsa-native/helix_mldsa_config.h sets ML-DSA's options.
+MLDSA_DIR := lib/mldsa-native/mldsa
+SLHDSA_DIR := lib/slhdsa-c
+PQ_CFLAGS := -DMLD_CONFIG_FILE='"mldsa-native/helix_mldsa_config.h"' -isystem lib
+PQ_SRCS := $(MLDSA_DIR)/mldsa_native.c \
+           $(addprefix $(SLHDSA_DIR)/,slh_dsa.c slh_shake.c sha3_api.c sha3_f1600.c)
+PQ_OBJS := $(addprefix $(OBJ_DIR)/pq/,$(notdir $(PQ_SRCS:.c=.o)))
 
 # libyuv (YUV scale + convert): only the timelapse player's YUV converter uses it,
 # and only the Android app and the unit tests build that (mk/tests.mk). The C
@@ -1165,6 +1180,19 @@ ifeq ($(COVERAGE),1)
     LDFLAGS += --coverage
 endif
 
+# Per-case coverage, for scripts/test_covmap.py -- which app code each test case
+# reaches. Clang only. The allowlist limits the counters to src/, and
+# tests/unit/test_covmap_listener.cpp reads them between cases.
+ifeq ($(COVMAP),1)
+    CXXFLAGS += -DHELIX_COVMAP=1 -fsanitize-coverage=inline-8bit-counters,pc-table \
+        -fsanitize-coverage-allowlist=$(CURDIR)/scripts/covmap_allowlist.txt
+endif
+# The switchable breaks of scripts/mutant_switches.py, in a tree it rewrote. The
+# same listener records which of them each case reaches.
+ifeq ($(MUTANTS),1)
+    CXXFLAGS += -DHELIX_COVMAP=1 -DHELIX_MUTANTS=1 -include $(CURDIR)/tests/mutant_switch.h -w
+endif
+
 # Fast linker for host builds. helix-tests links 18 GB of objects into a 5 GB
 # binary -- 99% of both is DWARF from `-O2 -g` -- and every mutation-gate hunk,
 # every `make test`, pays that link again. Measured on this tree, same objects,
@@ -1645,6 +1673,8 @@ PRINT_COMPILE_RULES := \
 	$(LV_MARKDOWN_DIR)/%.c=LV_MARKDOWN_COMPILE \
 	$(QUIRC_DIR)/%.c=QUIRC_COMPILE \
 	$(MONOCYPHER_DIR)/%.c=MONOCYPHER_COMPILE \
+	$(MLDSA_DIR)/%.c=PQ_COMPILE \
+	$(SLHDSA_DIR)/%.c=PQ_COMPILE \
 	$(LIBYUV_DIR)/%.cc=LIBYUV_COMPILE \
 	$(VTERM_DIR)/%.c=VTERM_COMPILE \
 	$(LUA_DIR)/%.c=LUA_COMPILE \

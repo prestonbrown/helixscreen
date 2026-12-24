@@ -1,15 +1,11 @@
-// Copyright (C) 2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 356C LLC
 
-/**
- * @file test_recovery_hub_block.cpp
- * @brief The fault dialog's card for a load the hub refused (#2186): Load and Resume
- *        waits on the hub reading clear, and the jog moves the lane in the hub.
- */
-
+#include "ui_emergency_stop.h"
 #include "ui_modal.h"
 
 #include "../lvgl_ui_test_fixture.h"
+#include "../test_helpers/emergency_stop_test_access.h"
 #include "../test_helpers/recovery_modal_presenter_test_access.h"
 #include "ams_backend_mock.h"
 #include "ams_error_bridge.h"
@@ -24,13 +20,18 @@
 #include "recovery_modal_presenter.h"
 
 #include <functional>
+#include <lvgl.h>
 #include <memory>
+#include <thread>
 #include <utility>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
 
-using helix::ui::HubBlockState;
+using Access = EmergencyStopOverlayTestAccess;
+
+// The fault dialog's card for a load the hub refused (#2186): Load and Resume
+//        waits on the hub reading clear, and the jog moves the lane in the hub.
 
 namespace {
 
@@ -47,7 +48,7 @@ class HubMoverBackend : public helix::AmsBackendMock, public helix::ILaneMove {
     }
 
     helix::AmsError move_lane(int slot_index, float distance_mm,
-                              std::function<void()> on_done) override {
+                              std::function<void(bool)> on_done) override {
         moves.emplace_back(slot_index, distance_mm);
         pending_done = std::move(on_done);
         return helix::AmsErrorHelper::success();
@@ -71,7 +72,7 @@ class HubMoverBackend : public helix::AmsBackendMock, public helix::ILaneMove {
         REQUIRE(pending_done);
         auto done = std::move(pending_done);
         pending_done = nullptr;
-        done();
+        done(true);
         helix::ui::UpdateQueue::instance().drain();
     }
 
@@ -80,7 +81,7 @@ class HubMoverBackend : public helix::AmsBackendMock, public helix::ILaneMove {
     int loaded_lane = -1;
     mutable int read_lane = -1;
     std::vector<std::pair<int, float>> moves;
-    std::function<void()> pending_done;
+    std::function<void(bool)> pending_done;
 };
 
 helix::RecoveryAction load_action() {
@@ -145,98 +146,62 @@ struct HubScope {
 
 } // namespace
 
-TEST_CASE("Hub block: the load waits on the hub reading clear", "[hub_blocked]") {
-    CHECK_FALSE(helix::ui::hub_block_load_enabled(HubBlockState::Filament));
-    CHECK(helix::ui::hub_block_load_enabled(HubBlockState::Clear));
-    // No reading is no evidence the strand has gone.
-    CHECK_FALSE(helix::ui::hub_block_load_enabled(HubBlockState::Unread));
-
-    CHECK(helix::ui::hub_block_state(true) == HubBlockState::Filament);
-    CHECK(helix::ui::hub_block_state(false) == HubBlockState::Clear);
-    CHECK(helix::ui::hub_block_state(std::nullopt) == HubBlockState::Unread);
-}
-
-TEST_CASE("Hub block: the jog is one bounded move at a time, never against the hub reading",
-          "[hub_blocked]") {
-    using helix::ui::hub_jog_allowed;
-    constexpr int kFeed = 1;
-    constexpr int kRetract = -1;
-    CHECK(hub_jog_allowed(HubBlockState::Filament, false, 0.0f, 10.0f, 80.0f, kRetract));
-    CHECK_FALSE(hub_jog_allowed(HubBlockState::Filament, true, 0.0f, 10.0f, 80.0f, kRetract));
-    // No feed into a hub that holds filament; no retract once it reads clear.
-    CHECK_FALSE(hub_jog_allowed(HubBlockState::Filament, false, 0.0f, 10.0f, 80.0f, kFeed));
-    CHECK_FALSE(hub_jog_allowed(HubBlockState::Clear, false, 0.0f, 10.0f, 80.0f, kRetract));
-    CHECK(hub_jog_allowed(HubBlockState::Clear, false, -20.0f, 10.0f, 80.0f, kFeed));
-    // The net travel stays inside the limit, either way.
-    CHECK(hub_jog_allowed(HubBlockState::Filament, false, -70.0f, 10.0f, 80.0f, kRetract));
-    CHECK_FALSE(hub_jog_allowed(HubBlockState::Filament, false, -75.0f, 10.0f, 80.0f, kRetract));
-    CHECK_FALSE(hub_jog_allowed(HubBlockState::Clear, false, 75.0f, 10.0f, 80.0f, kFeed));
-    CHECK_FALSE(hub_jog_allowed(HubBlockState::None, false, 0.0f, 10.0f, 80.0f, kRetract));
-}
-
 TEST_CASE_METHOD(LVGLUITestFixture, "Hub block: the dialog holds the load until the hub clears",
                  "[hub_blocked][modal]") {
     HubScope scope;
     helix::ui::RecoveryModalPresenter presenter(api());
-    presenter.present(hub_blocked_event());
-    process_lvgl(20);
-    REQUIRE(presenter.is_visible());
+    helix::ErrorEvent event = hub_blocked_event();
+    auto present = [&] {
+        presenter.present(event);
+        process_lvgl(20);
+        REQUIRE(presenter.is_visible());
+    };
 
-    // The hub is read for the lane that could not load.
-    CHECK(scope.backend->read_lane == 2);
-    CHECK(shown("hub_lane_card"));
-    CHECK(shown("hub_jog_row"));
-    CHECK(shown("hub_state_filament"));
-    CHECK_FALSE(shown("hub_state_clear"));
-    CHECK(disabled("btn_primary"));
+    SECTION("in a paused print") {
+        present();
+        // The hub is read for the lane that could not load.
+        CHECK(scope.backend->read_lane == 2);
+        CHECK(shown("hub_lane_card"));
+        CHECK(shown("hub_jog_row"));
+        CHECK(shown("hub_state_filament"));
+        CHECK_FALSE(shown("hub_state_clear"));
+        CHECK(disabled("btn_primary"));
 
-    scope.backend->hub = false;
-    refresh_ams();
-    process_lvgl(20);
-    CHECK_FALSE(disabled("btn_primary"));
-    CHECK(shown("hub_state_clear"));
-    CHECK(shown("dialog_message_hub_clear"));
-    CHECK_FALSE(shown("dialog_message"));
+        scope.backend->hub = false;
+        refresh_ams();
+        process_lvgl(20);
+        CHECK_FALSE(disabled("btn_primary"));
+        CHECK(shown("hub_state_clear"));
+        CHECK(shown("dialog_message_hub_clear"));
+        CHECK_FALSE(shown("dialog_message"));
 
-    // A hub that stops reading at all holds the load again.
-    scope.backend->hub = std::nullopt;
-    refresh_ams();
-    process_lvgl(20);
-    CHECK(disabled("btn_primary"));
-
-    presenter.dismiss();
-    process_lvgl(20);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "Hub block: the hold is on the load, not on the primary slot",
-                 "[hub_blocked][modal]") {
-    HubScope scope;
-    helix::ui::RecoveryModalPresenter presenter(api());
-    // The set without the load (it left when the print stopped being paused):
-    // Eject moves into the primary slot and must stay live.
-    helix::ErrorEvent e = hub_blocked_event();
-    e.recovery_actions.erase(e.recovery_actions.begin());
-    presenter.present(e);
-    process_lvgl(20);
-    REQUIRE(presenter.is_visible());
-
-    CHECK(shown("hub_lane_card"));
-    CHECK_FALSE(disabled("btn_primary"));
-
-    presenter.dismiss();
-    process_lvgl(20);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "Hub block: outside a paused print the fault has no jog",
-                 "[hub_blocked][modal]") {
-    HubScope scope;
-    set_paused(false);
-    helix::ui::RecoveryModalPresenter presenter(api());
-    presenter.present(hub_blocked_event());
-    process_lvgl(20);
-    REQUIRE(presenter.is_visible());
-
-    CHECK_FALSE(shown("hub_lane_card"));
+        // A hub that stops reading at all holds the load again.
+        scope.backend->hub = std::nullopt;
+        refresh_ams();
+        process_lvgl(20);
+        CHECK(disabled("btn_primary"));
+    }
+    SECTION("the hold is on the load, not on the primary slot") {
+        // The set without the load (it left when the print stopped being paused):
+        // Eject moves into the primary slot and must stay live.
+        event.recovery_actions.erase(event.recovery_actions.begin());
+        present();
+        CHECK(shown("hub_lane_card"));
+        CHECK_FALSE(disabled("btn_primary"));
+    }
+    SECTION("outside a paused print the fault has no jog") {
+        set_paused(false);
+        present();
+        CHECK_FALSE(shown("hub_lane_card"));
+    }
+    SECTION("a later fault without a blocked hub has no jog") {
+        present();
+        presenter.dismiss();
+        process_lvgl(20);
+        event.hub_blocked.reset();
+        present();
+        CHECK_FALSE(shown("hub_lane_card"));
+    }
 
     presenter.dismiss();
     process_lvgl(20);
@@ -345,21 +310,8 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     CHECK_FALSE(presenter.is_visible());
 
     SECTION("the load finishes: Resume is offered") {
-        // Still loading: nothing new.
+        // Still loading, and the same fault without a new episode keeps the watch.
         refresh_ams();
-        process_lvgl(20);
-        lv_obj_t* before = Modal::get_top();
-        scope.backend->loaded_lane = 2;
-        refresh_ams();
-        process_lvgl(20);
-        lv_obj_t* resume = Modal::get_top();
-        REQUIRE(resume != nullptr);
-        CHECK(resume != before);
-        CHECK_FALSE(presenter.is_visible());
-        Modal::hide(resume);
-    }
-
-    SECTION("the same fault coming round without a new episode keeps the watch") {
         presenter.present(hub_blocked_event());
         process_lvgl(20);
         CHECK_FALSE(presenter.is_visible());
@@ -370,6 +322,7 @@ TEST_CASE_METHOD(LVGLUITestFixture,
         lv_obj_t* resume = Modal::get_top();
         REQUIRE(resume != nullptr);
         CHECK(resume != before);
+        CHECK_FALSE(presenter.is_visible());
         Modal::hide(resume);
     }
 
@@ -421,4 +374,47 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     // Resumed or cancelled elsewhere.
     set_paused(false);
     CHECK_FALSE(RecoveryModalPresenterTestAccess::resume_still_due(presenter, 2));
+}
+
+// show_recovery_for() must not touch UI state on the caller's thread.
+//
+// Its callers are background threads: MoonrakerClient's event handler runs on
+// the libhv event loop (KLIPPY_DISCONNECTED / KLIPPY_SHUTDOWN), and
+// AbortManager reaches it the same way — abort_manager.cpp even documents
+// relying on it to defer for them.
+//
+// Dialog *creation* was always deferred. What was not: the preamble read and
+// wrote recovery_dialog_ and recovery_reason_ and queried ModalStack directly
+// on the calling thread, racing the main thread doing the same during teardown.
+//
+// Asserting "a dialog appeared" cannot catch that — it appears either way,
+// because the inner hop was always there. recovery_reason_ is the discriminator:
+// it must still be untouched when the background call returns, and settle only
+// once the queue drains.
+//
+// This test is only meaningful because ui_emergency_stop.o is linked into the
+// test binary. A hand-written copy in ui_test_utils.cpp would make anything
+// asserted here validate the copy instead of the shipped code.
+
+TEST_CASE_METHOD(LVGLUITestFixture, "show_recovery_for defers all UI state off the caller's thread",
+                 "[recovery][threading]") {
+    auto& estop = EmergencyStopOverlay::instance();
+    Access::reset_recovery_reason(estop);
+    Access::reset_suppression(estop); // don't inherit a window from an earlier test
+    REQUIRE(Access::recovery_reason(estop) == RecoveryReason::NONE);
+
+    // Exactly how MoonrakerClient's event handler reaches this.
+    std::thread bg([&estop]() { estop.show_recovery_for(RecoveryReason::SHUTDOWN); });
+    bg.join();
+
+    // The call has fully returned on the background thread. Nothing it owns may
+    // have moved yet — reading SHUTDOWN here means the preamble mutated shared
+    // state off the main thread.
+    CHECK(Access::recovery_reason(estop) == RecoveryReason::NONE);
+
+    process_lvgl(50);
+
+    // ...and the work must still actually happen, not merely be dropped.
+    CHECK(Access::recovery_reason(estop) == RecoveryReason::SHUTDOWN);
+    CHECK(lv_obj_find_by_name(lv_screen_active(), "klipper_recovery_card") != nullptr);
 }

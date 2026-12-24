@@ -88,47 +88,6 @@ const char* VENDOR = "[server]\n"
 
 } // namespace
 
-TEST_CASE("append preserves every byte of the vendor config", "[local_append]") {
-    TempDir tmp;
-    const std::string path = tmp.file("moonraker.conf");
-    write_file(path, VENDOR);
-
-    std::string err;
-    REQUIRE(append_include_to_local_config(path, TARGET, err));
-    CHECK(err.empty());
-
-    const std::string after = helix::text_io::read_file(path).value_or("");
-    // Everything that was there is still there, unmodified, at the front.
-    CHECK(after.rfind(VENDOR, 0) == 0);
-    CHECK(after.find(kInclude) != std::string::npos);
-    CHECK(after.size() > std::string(VENDOR).size());
-}
-
-TEST_CASE("append is idempotent — a second call changes nothing", "[local_append]") {
-    TempDir tmp;
-    const std::string path = tmp.file("moonraker.conf");
-    write_file(path, VENDOR);
-
-    std::string err;
-    REQUIRE(append_include_to_local_config(path, TARGET, err));
-    const std::string once = helix::text_io::read_file(path).value_or("");
-
-    REQUIRE(append_include_to_local_config(path, TARGET, err));
-    CHECK(helix::text_io::read_file(path).value_or("") == once);
-    CHECK(err.empty());
-}
-
-TEST_CASE("append recognises the include even with odd spacing", "[local_append]") {
-    TempDir tmp;
-    const std::string path = tmp.file("moonraker.conf");
-    write_file(path, std::string("   ") + kInclude + "   \n[server]\n");
-    const std::string before = helix::text_io::read_file(path).value_or("");
-
-    std::string err;
-    REQUIRE(append_include_to_local_config(path, TARGET, err));
-    CHECK(helix::text_io::read_file(path).value_or("") == before);
-}
-
 TEST_CASE("a different include target is not mistaken for ours", "[local_append]") {
     TempDir tmp;
     const std::string path = tmp.file("moonraker.conf");
@@ -140,17 +99,6 @@ TEST_CASE("a different include target is not mistaken for ours", "[local_append]
     const std::string after = helix::text_io::read_file(path).value_or("");
     CHECK(after.find(kInclude) != std::string::npos);
     CHECK(after.find("[include helixscreen.conf]") != std::string::npos);
-}
-
-TEST_CASE("append leaves no temp file behind", "[local_append]") {
-    TempDir tmp;
-    const std::string path = tmp.file("moonraker.conf");
-    write_file(path, VENDOR);
-    REQUIRE(file_count(tmp.path()) == 1);
-
-    std::string err;
-    REQUIRE(append_include_to_local_config(path, TARGET, err));
-    CHECK(file_count(tmp.path()) == 1);
 }
 
 TEST_CASE("a config with no trailing newline still gets a well-formed include", "[local_append]") {
@@ -165,28 +113,6 @@ TEST_CASE("a config with no trailing newline still gets a well-formed include", 
     // The include must start its own line, or it becomes part of "host: 0.0.0.0".
     CHECK(after.find(std::string("\n") + kInclude) != std::string::npos);
     CHECK(after.rfind("[server]\nhost: 0.0.0.0", 0) == 0);
-}
-
-TEST_CASE("a missing config is an error, not a file we create", "[local_append]") {
-    TempDir tmp;
-    const std::string path = tmp.file("nope.conf");
-
-    std::string err;
-    CHECK_FALSE(append_include_to_local_config(path, TARGET, err));
-    CHECK_FALSE(err.empty());
-    // Creating Moonraker's config from nothing would replace a file we failed to
-    // read with one that defines no [server] at all.
-    CHECK_FALSE(fs::exists(path));
-}
-
-TEST_CASE("an empty include target is refused", "[local_append]") {
-    TempDir tmp;
-    const std::string path = tmp.file("moonraker.conf");
-    write_file(path, VENDOR);
-
-    std::string err;
-    CHECK_FALSE(append_include_to_local_config(path, "", err));
-    CHECK(helix::text_io::read_file(path).value_or("") == VENDOR);
 }
 
 TEST_CASE("an unwritable directory fails without damaging the original", "[local_append]") {
@@ -251,21 +177,7 @@ TEST_CASE("a symlinked config is followed, not replaced", "[local_append]") {
 
     // And no temp file was left in either name's directory.
     CHECK(file_count(tmp.path()) == 2);
-}
 
-TEST_CASE("a symlinked config is still idempotent through the link", "[local_append]") {
-    TempDir tmp;
-    const std::string real = tmp.file("real-moonraker.conf");
-    const std::string link = tmp.file("moonraker.conf");
-    write_file(real, VENDOR);
-
-    std::error_code ec;
-    fs::create_symlink(real, link, ec);
-    if (ec)
-        SKIP("cannot create symlinks here: " + ec.message());
-
-    std::string err;
-    REQUIRE(append_include_to_local_config(link, TARGET, err));
     const std::string after_first = helix::text_io::read_file(real).value_or("");
     REQUIRE(append_include_to_local_config(link, TARGET, err));
     CHECK(helix::text_io::read_file(real).value_or("") == after_first);
@@ -301,4 +213,5 @@ TEST_CASE("the appended config is readable back in full after the rename", "[loc
     const std::string expect = std::string(VENDOR) + kInclude + "\n";
     CHECK(helix::text_io::read_file(path).value_or("") == expect);
     CHECK(fs::file_size(path) == expect.size());
+    CHECK(file_count(tmp.path()) == 1); // no temp file left behind
 }

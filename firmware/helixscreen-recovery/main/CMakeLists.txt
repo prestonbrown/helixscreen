@@ -20,6 +20,11 @@ idf_component_register(
          "${REPO_ROOT}/src/core/version.cpp"
          "${REPO_ROOT}/lib/monocypher/monocypher.c"
          "${REPO_ROOT}/lib/monocypher/monocypher-ed25519.c"
+         "${REPO_ROOT}/lib/mldsa-native/mldsa/mldsa_native.c"
+         "${REPO_ROOT}/lib/slhdsa-c/slh_dsa.c"
+         "${REPO_ROOT}/lib/slhdsa-c/slh_shake.c"
+         "${REPO_ROOT}/lib/slhdsa-c/sha3_api.c"
+         "${REPO_ROOT}/lib/slhdsa-c/sha3_f1600.c"
     INCLUDE_DIRS "."
     PRIV_INCLUDE_DIRS "${HELIX_APP_DIR}/main" "${HELIX_APP_DIR}/boards"
     PRIV_REQUIRES recovery_handoff plain_tcp_transport app_update bootloader_support
@@ -35,6 +40,10 @@ target_include_directories(${COMPONENT_LIB} SYSTEM PRIVATE
     ${REPO_ROOT}/lib/monocypher)
 target_compile_options(${COMPONENT_LIB} PRIVATE
     $<$<COMPILE_LANGUAGE:CXX>:-std=gnu++17>)
+# mldsa-native reads its options (ML-DSA-87, verify only, working memory on the heap) from one
+# header, in the library and in release_signature.cpp alike.
+target_compile_definitions(${COMPONENT_LIB} PRIVATE
+    "MLD_CONFIG_FILE=\"mldsa-native/helix_mldsa_config.h\"")
 # The shared sources are compiled with the HelixScreen app's settings, which silence warnings
 # (components/helixapp/CMakeLists.txt); the recovery app's own files keep IDF's -Werror=all.
 set_source_files_properties(
@@ -47,6 +56,11 @@ set_source_files_properties(
     "${REPO_ROOT}/src/core/version.cpp"
     "${REPO_ROOT}/lib/monocypher/monocypher.c"
     "${REPO_ROOT}/lib/monocypher/monocypher-ed25519.c"
+    "${REPO_ROOT}/lib/mldsa-native/mldsa/mldsa_native.c"
+    "${REPO_ROOT}/lib/slhdsa-c/slh_dsa.c"
+    "${REPO_ROOT}/lib/slhdsa-c/slh_shake.c"
+    "${REPO_ROOT}/lib/slhdsa-c/sha3_api.c"
+    "${REPO_ROOT}/lib/slhdsa-c/sha3_f1600.c"
     PROPERTIES COMPILE_OPTIONS "-w")
 
 # The plain-TCP transport's object goes into the link directly. As an archive member it is only

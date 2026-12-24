@@ -1,13 +1,8 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # HELIX_BUILD_ROOT: setup-worktree.sh makes a worktree's build/ a symlink onto a
 # separate drive, and teardown-worktree.sh removes that target, only when it is
 # strictly inside the root.
-#
-# The fixture is a tiny repo carrying a copy of scripts/. Setup runs far enough
-# to settle build/ and then fails on pieces the fixture lacks (patches, a Makefile),
-# so these tests read the filesystem and ignore the exit status.
 
 REPO="$(cd "${BATS_TEST_DIRNAME}/../.." && pwd)"
 
@@ -32,12 +27,17 @@ run_setup() {
     run env "$@" bash scripts/setup-worktree.sh "feature/$WT"
 }
 
-@test "HELIX_BUILD_ROOT set: build/ is a symlink to <root>/<worktree name>" {
+@test "setup links build/ under HELIX_BUILD_ROOT when set, else makes a plain directory" {
     WT=linked
     run_setup HELIX_BUILD_ROOT="$ROOT"
-    [ -L "$MAIN/.worktrees/linked/build" ]
     [ "$(readlink "$MAIN/.worktrees/linked/build")" = "$ROOT/linked" ]
     [ -d "$ROOT/linked/obj" ]
+    rm -rf "$ROOT"/*
+    WT=plain
+    run_setup HELIX_BUILD_ROOT=
+    [ -d "$MAIN/.worktrees/plain/build" ]
+    [ ! -L "$MAIN/.worktrees/plain/build" ]
+    [ -z "$(ls -A "$ROOT")" ]
 }
 
 @test "HELIX_BUILD_ROOT set: a stale target marked for this worktree is emptied first" {
@@ -52,42 +52,28 @@ run_setup() {
     [ ! -e "$ROOT/stale/leftover" ]
 }
 
-@test "HELIX_BUILD_ROOT unset: build/ is a plain directory" {
-    WT=plain
-    run_setup HELIX_BUILD_ROOT=
-    [ -d "$MAIN/.worktrees/plain/build" ]
-    [ ! -L "$MAIN/.worktrees/plain/build" ]
-    [ -z "$(ls -A "$ROOT")" ]
-}
-
-@test "HELIX_BUILD_ROOT that is not a directory is refused" {
-    WT=bad
-    run_setup HELIX_BUILD_ROOT="$ROOT/missing"
-    [ "$status" -ne 0 ]
-    [ ! -e "$MAIN/.worktrees/bad/build" ]
-}
-
-@test "an existing target without a marker is refused and left untouched" {
-    WT=unmarked
-    mkdir -p "$ROOT/unmarked"
-    echo precious > "$ROOT/unmarked/data"
-    run_setup HELIX_BUILD_ROOT="$ROOT"
-    [ "$status" -ne 0 ]
-    contains "marker" "$output"
-    [ "$(cat "$ROOT/unmarked/data")" = precious ]
-    [ ! -e "$MAIN/.worktrees/unmarked/build" ]
-}
-
-@test "a target marked for another worktree is refused and left untouched" {
-    WT=sibling
-    mkdir -p "$ROOT/sibling"
-    echo live > "$ROOT/sibling/obj.o"
-    printf '%s' "/elsewhere/clone/.worktrees/sibling" > "$ROOT/sibling/.helix-build-owner"
-    run_setup HELIX_BUILD_ROOT="$ROOT"
-    [ "$status" -ne 0 ]
-    contains "another worktree" "$output"
-    [ "$(cat "$ROOT/sibling/obj.o")" = live ]
-    [ ! -e "$MAIN/.worktrees/sibling/build" ]
+@test "setup refuses a build root it cannot safely use, touching nothing" {
+    local name owner says
+    while IFS='|' read -r name owner says; do
+        echo "row: $name"
+        WT=$name
+        local root="$ROOT"
+        if [ "$name" = missing ]; then
+            root="$ROOT/missing"
+        else
+            mkdir -p "$ROOT/$name"
+            echo precious > "$ROOT/$name/data"
+            [ -z "$owner" ] || printf '%s' "$owner" > "$ROOT/$name/.helix-build-owner"
+        fi
+        run_setup HELIX_BUILD_ROOT="$root"
+        [ "$status" -ne 0 ] && [ ! -e "$MAIN/.worktrees/$name/build" ] || { echo "row: $name: accepted: $output"; return 1; }
+        [ -z "$says" ] || contains "$says" "$output"
+        [ "$name" = missing ] || [ "$(cat "$ROOT/$name/data")" = precious ] || { echo "row: $name: touched"; return 1; }
+    done <<'ROWS'
+missing||
+unmarked||marker
+sibling|/elsewhere/clone/.worktrees/sibling|another worktree
+ROWS
 }
 
 make_linked_worktree() {
@@ -109,51 +95,24 @@ mark_target() {
     [ -d "$ROOT" ]
 }
 
-@test "teardown never removes a build/ target outside the root" {
-    make_linked_worktree outside
-    OUT="$BATS_TEST_TMPDIR/elsewhere"
-    mkdir -p "$OUT"
-    echo keep > "$OUT/file"
-    ln -s "$OUT" "$MAIN/.worktrees/outside/build"
-    run env HELIX_BUILD_ROOT="$ROOT" "$MAIN/scripts/teardown-worktree.sh" outside --into main
-    [ -e "$OUT/file" ]
-}
-
-@test "teardown never removes the root itself" {
-    make_linked_worktree rootlink
-    echo keep > "$ROOT/file"
-    ln -s "$ROOT" "$MAIN/.worktrees/rootlink/build"
-    run env HELIX_BUILD_ROOT="$ROOT" "$MAIN/scripts/teardown-worktree.sh" rootlink --into main
-    [ -e "$ROOT/file" ]
-}
-
-@test "teardown with HELIX_BUILD_ROOT unset leaves a symlink target alone" {
-    make_linked_worktree unset
-    mkdir -p "$ROOT/unset"
-    ln -s "$ROOT/unset" "$MAIN/.worktrees/unset/build"
-    run env HELIX_BUILD_ROOT= "$MAIN/scripts/teardown-worktree.sh" unset --into main
-    [ -d "$ROOT/unset" ]
-}
-
-@test "teardown leaves a target whose marker names another worktree" {
-    make_linked_worktree mismatch
-    mkdir -p "$ROOT/mismatch"
-    echo live > "$ROOT/mismatch/obj.o"
-    mark_target "$ROOT/mismatch" "/elsewhere/clone/.worktrees/mismatch"
-    ln -s "$ROOT/mismatch" "$MAIN/.worktrees/mismatch/build"
-    run env HELIX_BUILD_ROOT="$ROOT" "$MAIN/scripts/teardown-worktree.sh" mismatch --into main
-    [ -e "$ROOT/mismatch/obj.o" ]
-}
-
-@test "teardown leaves an unmarked target, and one not named after the worktree" {
-    make_linked_worktree nomark
-    mkdir -p "$ROOT/nomark" "$ROOT/othername"
-    echo a > "$ROOT/nomark/f"
-    run env HELIX_BUILD_ROOT="$ROOT" bash -c "ln -s '$ROOT/nomark' '$MAIN/.worktrees/nomark/build' && '$MAIN/scripts/teardown-worktree.sh' nomark --into main"
-    [ -e "$ROOT/nomark/f" ]
-    make_linked_worktree renamed
-    mark_target "$ROOT/othername" "$(realpath "$MAIN")/.worktrees/renamed"
-    ln -s "$ROOT/othername" "$MAIN/.worktrees/renamed/build"
-    run env HELIX_BUILD_ROOT="$ROOT" "$MAIN/scripts/teardown-worktree.sh" renamed --into main
-    [ -d "$ROOT/othername" ]
+@test "teardown removes no build/ target that is not this worktree's own under the root" {
+    local name target owner env
+    mkdir -p "$BATS_TEST_TMPDIR/elsewhere" "$ROOT"
+    while IFS='|' read -r name target owner env; do
+        eval "target=$target owner=$owner env=$env"
+        make_linked_worktree "$name"
+        mkdir -p "$target"
+        echo keep > "$target/file-$name"
+        [ -z "$owner" ] || mark_target "$target" "$owner"
+        ln -s "$target" "$MAIN/.worktrees/$name/build"
+        run env HELIX_BUILD_ROOT="$env" "$MAIN/scripts/teardown-worktree.sh" "$name" --into main
+        [ -e "$target/file-$name" ] || { echo "row: $name: removed $target"; return 1; }
+    done <<'ROWS'
+outside|$BATS_TEST_TMPDIR/elsewhere||$ROOT
+rootlink|$ROOT||$ROOT
+unset|$ROOT/unset||
+mismatch|$ROOT/mismatch|/elsewhere/clone/.worktrees/mismatch|$ROOT
+nomark|$ROOT/nomark||$ROOT
+renamed|$ROOT/othername|$(realpath $MAIN)/.worktrees/renamed|$ROOT
+ROWS
 }

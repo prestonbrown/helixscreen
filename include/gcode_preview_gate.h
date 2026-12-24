@@ -69,10 +69,11 @@ void save_preview_rate(helix::Config& config, const PreviewRateEntry& entry);
 
 /// What the gate decides from, read once on the main thread.
 struct PreviewGateInputs {
-    bool memory_safe = true;   ///< is_gcode_2d_streaming_safe() for the file
-    bool auto_mode = true;     ///< render mode is Auto: the CPU limit applies
-    bool printing = false;     ///< a print holds the machine
-    double learned_rate = 0.0; ///< learned_preview_rate() for this board, 0 = none
+    bool memory_safe = true;      ///< is_gcode_2d_streaming_safe() for the file
+    bool auto_mode = true;        ///< render mode is Auto: the CPU limit applies
+    bool printing = false;        ///< a print holds the machine
+    double learned_rate = 0.0;    ///< learned_preview_rate() for this board, 0 = none
+    bool waits_for_print = false; ///< preview_waits_for_print(): nothing until the print ends
 };
 
 enum class PreviewGate {

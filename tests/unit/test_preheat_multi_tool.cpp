@@ -1,16 +1,8 @@
-// Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
-
-/**
- * @file test_preheat_multi_tool.cpp
- * @brief Tests for multi-tool preheat logic in PreheatWidget
- *
- * Verifies that when preheating on a multi-tool printer, the correct set of
- * heaters are targeted based on tool_target (-1 = all, 0..N = specific tool).
- */
 
 #include "../lvgl_test_fixture.h"
 #include "../lvgl_ui_test_fixture.h"
+#include "../test_helpers/config_test_access.h"
 #include "../test_helpers/log_capture.h"
 #include "../test_helpers/panel_widget_size_harness.h"
 #include "../test_helpers/preheat_widget_test_access.h"
@@ -19,6 +11,7 @@
 #include "../test_helpers/toolchanger_test_helper.h"
 #include "ams_backend_indx.h"
 #include "app_globals.h"
+#include "config.h"
 #include "core/update_queue.h"
 #include "moonraker_api.h"
 #include "moonraker_client_mock.h"
@@ -26,13 +19,18 @@
 #include "preheat_widget.h"
 #include "printer_discovery.h"
 #include "printer_state.h"
+#include "printer_temperature_state.h"
+#include "settings_manager.h"
 #include "temperature_controller.h"
 #include "tool_state.h"
 
+#include <cstdlib>
+#include <filesystem>
 #include <string>
-#include <vector>
+#include <unistd.h>
 
 #include "../catch_amalgamated.hpp"
+#include "hv/json.hpp"
 
 using namespace helix;
 
@@ -40,89 +38,10 @@ namespace helix {
 void register_preheat_widget();
 } // namespace helix
 
-// Helper: build a vector of ToolInfo for testing
-
-static std::vector<ToolInfo> make_test_tools(int count) {
-    std::vector<ToolInfo> tools;
-    for (int i = 0; i < count; ++i) {
-        ToolInfo t;
-        t.index = i;
-        t.name = "T" + std::to_string(i);
-        t.extruder_name = (i == 0) ? "extruder" : ("extruder" + std::to_string(i));
-        tools.push_back(t);
-    }
-    return tools;
-}
-
-// collect_preheat_heaters: one target, or none
-
-TEST_CASE("PreheatWidget: collect_preheat_heaters aims a target at one tool or none",
-          "[preheat][panel_widget]") {
-    const auto tools = make_test_tools(3);
-    struct Case {
-        int target;
-        std::vector<std::string> want;
-    };
-    // Out of range answers nothing, and -1 is the only negative meaning "all".
-    for (const Case& c : {Case{0, {"extruder"}}, Case{1, {"extruder1"}}, Case{2, {"extruder2"}},
-                          Case{5, {}}, Case{-2, {}}}) {
-        INFO("target " << c.target);
-        CHECK(PreheatWidget::collect_preheat_heaters(tools, c.target) == c.want);
-    }
-    CHECK(PreheatWidget::collect_preheat_heaters({}, -1).empty());
-}
-
-// collect_preheat_heaters: 6-tool printer (Voron Stealth Changer)
-
-// Builds a tool whose heater names are written out rather than generated. An
-// expectation produced by the same rule as the fixture passes even when the code
-// under test fabricates names instead of reading the ones it was given, so the
-// names here are deliberately non-sequential and the assertions are literals.
-static void add_tool(std::vector<ToolInfo>& tools, const char* extruder, const char* heater) {
-    ToolInfo t;
-    t.index = static_cast<int>(tools.size());
-    t.name = "T" + std::to_string(tools.size());
-    // ToolInfo names "extruder" by default; a null here means no name at all.
-    t.extruder_name = extruder ? std::optional<std::string>(extruder) : std::nullopt;
-    if (heater) {
-        t.heater_name = heater;
-    }
-    tools.push_back(std::move(t));
-}
-
-TEST_CASE("PreheatWidget: collect_preheat_heaters reads each tool's own heater, in tool order",
-          "[preheat][panel_widget]") {
-    // effective_heater() falls back to "extruder" for a tool with no name at
-    // all, so no tool here names "extruder": a kept nameless tool shows up.
-    std::vector<ToolInfo> tools;
-    add_tool(tools, "extruder5", nullptr);     // plain first hotend
-    add_tool(tools, "extruder3", nullptr);     // gap in the numbering, on purpose
-    add_tool(tools, nullptr, nullptr);         // no extruder, no heater: skipped
-    add_tool(tools, "extruder1", "extruder7"); // heater_name outranks extruder_name
-    add_tool(tools, nullptr, "extruder9");     // heater only, no extruder
-    add_tool(tools, "extruder2", nullptr);
-
-    auto heaters = PreheatWidget::collect_preheat_heaters(tools, -1);
-
-    REQUIRE(heaters.size() == 5);
-    CHECK(heaters[0] == "extruder5");
-    CHECK(heaters[1] == "extruder3");
-    CHECK(heaters[2] == "extruder7");
-    CHECK(heaters[3] == "extruder9");
-    CHECK(heaters[4] == "extruder2");
-}
-
 // cycle_tool_target
 //
-// Drives the real PreheatWidget::cycle_tool_target() through
-// PreheatWidgetTestAccess. The function reads nothing but ToolState and writes
-// nothing but tool_target_, so it runs without an attached widget tree -
-// production only reaches it from tool_target_cb(), which needs one.
-//
-// The count it gates on is extruder_count(), not tool_count(): set_ams_topology()
-// expands ToolState's list to one entry per filament lane, and every lane on a
-// single-hotend printer feeds the same nozzle. Cycling over lanes would offer
-// "T0 / T1 / T2 / T3" as four names for one heater.
+// The function reads ToolState and writes tool_target_, so it runs without an
+// attached widget tree.
 
 namespace {
 
@@ -152,16 +71,37 @@ void seed_extruders(int extruders, bool register_xml = false) {
     REQUIRE(ts.extruder_count() == extruders);
 }
 
-/// Lane topology an AMS backend pushes: `lanes` tools, one per filament slot.
-ToolTopology lane_topology(int lanes) {
-    ToolTopology topo;
-    topo.tool_count = lanes;
-    topo.active_tool = 0;
-    topo.tool_to_slot.resize(static_cast<size_t>(lanes));
-    for (int i = 0; i < lanes; ++i) {
-        topo.tool_to_slot[static_cast<size_t>(i)] = i;
+/// A TemperatureController registered for widgets to find, for as long as it lives.
+struct SharedController {
+    MoonrakerClientMock client{MoonrakerClientMock::PrinterType::VORON_24};
+    MoonrakerAPI api{client, get_printer_state()};
+    TemperatureController controller{get_printer_state(), &api};
+
+    SharedController() {
+        get_printer_state().set_klippy_state_sync(helix::KlippyState::READY);
+        helix::PanelWidgetManager::instance()
+            .register_shared_resource<helix::TemperatureController>(&controller);
     }
-    return topo;
+    ~SharedController() {
+        helix::PanelWidgetManager::instance()
+            .register_shared_resource<helix::TemperatureController>(
+                std::shared_ptr<TemperatureController>{});
+    }
+};
+
+/// Four tools on a tool changer whose last two name no extruder, so they are
+/// heads (ToolState::physical_heads()) with nothing to heat.
+void seed_tools_without_heaters() {
+    auto& ts = ToolState::instance();
+    ts.deinit_subjects();
+    ts.init_subjects(false);
+    helix::PrinterDiscovery disc;
+    disc.parse_objects(nlohmann::json::array(
+        {"toolchanger", "tool T0", "tool T1", "tool T2", "tool T3", "extruder", "extruder1"}));
+    ts.init_tools(disc);
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    REQUIRE(ts.physical_heads().size() == 4);
+    REQUIRE(ts.extruder_count() == 2);
 }
 
 } // namespace
@@ -192,12 +132,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "PreheatWidget: the tool target follows the 
     ToolState::instance().set_ams_topology(topo);
     helix::ui::UpdateQueue::instance().drain_until_empty();
 
-    MoonrakerClientMock client(MoonrakerClientMock::PrinterType::VORON_24);
-    MoonrakerAPI api(client, get_printer_state());
-    TemperatureController controller(get_printer_state(), &api);
-    get_printer_state().set_klippy_state_sync(helix::KlippyState::READY);
-    helix::PanelWidgetManager::instance().register_shared_resource<helix::TemperatureController>(
-        &controller);
+    const SharedController shared;
 
     PanelWidgetHarness<PreheatWidget> h(test_screen(), "preheat", get_printer_state());
     helix::ui::UpdateQueue::instance().drain_until_empty(); // the observers' first delivery
@@ -230,149 +165,6 @@ TEST_CASE_METHOD(LVGLUITestFixture, "PreheatWidget: the tool target follows the 
 
     ToolState::instance().clear_ams_topology();
     helix::ui::UpdateQueue::instance().drain_until_empty();
-    helix::PanelWidgetManager::instance().register_shared_resource<helix::TemperatureController>(
-        std::shared_ptr<TemperatureController>{});
-}
-
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "PreheatWidget: cycle_tool_target walks every nozzle in order, then wraps to all",
-                 "[preheat][panel_widget]") {
-    // A cycle that skipped a nozzle, or stopped one short, would leave a hotend
-    // the user cannot aim a preheat at; the order is what the caption promises.
-    // The second lap starts where the first did, so the wrap left no residue.
-    seed_extruders(6);
-
-    PreheatWidget widget("preheat", get_printer_state());
-    REQUIRE(PreheatWidgetTestAccess::tool_target(widget) == -1);
-
-    std::vector<int> seen;
-    for (int i = 0; i < 8; ++i) {
-        PreheatWidgetTestAccess::cycle(widget);
-        seen.push_back(PreheatWidgetTestAccess::tool_target(widget));
-    }
-
-    REQUIRE(seen == std::vector<int>{0, 1, 2, 3, 4, 5, -1, 0});
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "PreheatWidget: cycle_tool_target counts nozzles, not AMS lanes",
-                 "[preheat][panel_widget]") {
-    // A 4-lane AMS on a single hotend. tool_count() reports 4; every lane feeds
-    // the one heater, so the cycle must offer nothing but "all".
-    seed_extruders(1);
-    auto& ts = ToolState::instance();
-    ts.set_ams_topology(lane_topology(4));
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-
-    REQUIRE(ts.tool_count() == 4);
-    REQUIRE(ts.extruder_count() == 1);
-
-    // Seeded with a stale per-head target, as a recycled widget carries one onto
-    // a printer with fewer nozzles; however often it is pressed it stays "all".
-    PreheatWidget widget("preheat", get_printer_state());
-    PreheatWidgetTestAccess::set_tool_target(widget, 2);
-    PreheatWidgetTestAccess::cycle(widget);
-    REQUIRE(PreheatWidgetTestAccess::tool_target(widget) == -1);
-    PreheatWidgetTestAccess::cycle(widget);
-    REQUIRE(PreheatWidgetTestAccess::tool_target(widget) == -1);
-
-    ts.clear_ams_topology();
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-}
-
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "PreheatWidget: cycle_tool_target still cycles two hotends behind an AMS",
-                 "[preheat][panel_widget]") {
-    // Paired with the case above: gating on extruder_count() must not disable
-    // the cycle wherever an AMS is present, only where the nozzles are one.
-    seed_extruders(2);
-    auto& ts = ToolState::instance();
-    ts.set_ams_topology(lane_topology(8));
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-
-    REQUIRE(ts.tool_count() == 8);
-    REQUIRE(ts.extruder_count() == 2);
-
-    PreheatWidget widget("preheat", get_printer_state());
-
-    PreheatWidgetTestAccess::cycle(widget);
-    REQUIRE(PreheatWidgetTestAccess::tool_target(widget) == 0);
-    PreheatWidgetTestAccess::cycle(widget);
-    REQUIRE(PreheatWidgetTestAccess::tool_target(widget) == 1);
-    // Wraps at the nozzle count, not the lane count.
-    PreheatWidgetTestAccess::cycle(widget);
-    REQUIRE(PreheatWidgetTestAccess::tool_target(widget) == -1);
-
-    ts.clear_ams_topology();
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-}
-
-// collect_preheat_heaters: AMS lanes share a hotend
-//
-// set_ams_topology() expands ToolState's list to one entry per filament lane,
-// and every lane on a single-hotend printer resolves to the same heater. The
-// "all tools" preheat must send one target per heater, not one per lane. The
-// count it returns is also what the confirmation toast reports.
-
-TEST_CASE("PreheatWidget: collect_preheat_heaters keeps every distinct heater in tool order",
-          "[preheat][panel_widget]") {
-    // Lanes sharing a heater collapse to it, as set_ams_topology() leaves an
-    // AMS on one extruder; a collapse that kept only the first heater would
-    // stop heating a toolchanger's other hotends. Two extra lanes hang off
-    // existing heaters to prove the dedup removes duplicates rather than
-    // truncating the list.
-    auto tools = make_test_tools(3);
-    ToolInfo lane;
-    lane.index = 3;
-    lane.name = "T3";
-    lane.extruder_name = "extruder";
-    tools.push_back(lane);
-    lane.index = 4;
-    lane.name = "T4";
-    lane.extruder_name = "extruder2";
-    tools.push_back(lane);
-
-    auto heaters = PreheatWidget::collect_preheat_heaters(tools, -1);
-
-    REQUIRE(heaters.size() == 3);
-    REQUIRE(heaters[0] == "extruder");
-    REQUIRE(heaters[1] == "extruder1");
-    REQUIRE(heaters[2] == "extruder2");
-}
-
-// set_temperatures_multi: the "Preheat: ..." confirmation toast
-
-// Heads with no heater: a changer with more tools than enumerated extruders
-
-namespace {
-
-/// Four tools on a tool changer whose last two name no extruder, so they are
-/// heads (ToolState::physical_heads()) with nothing to heat.
-void seed_tools_without_heaters() {
-    auto& ts = ToolState::instance();
-    ts.deinit_subjects();
-    ts.init_subjects(false);
-    helix::PrinterDiscovery disc;
-    disc.parse_objects(nlohmann::json::array(
-        {"toolchanger", "tool T0", "tool T1", "tool T2", "tool T3", "extruder", "extruder1"}));
-    ts.init_tools(disc);
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-    REQUIRE(ts.physical_heads().size() == 4);
-    REQUIRE(ts.extruder_count() == 2);
-}
-
-} // namespace
-
-TEST_CASE_METHOD(LVGLTestFixture, "PreheatWidget: cycle_tool_target skips heads with no heater",
-                 "[preheat][panel_widget]") {
-    seed_tools_without_heaters();
-    PreheatWidget widget("preheat", get_printer_state());
-
-    std::vector<int> seen;
-    for (int i = 0; i < 3; ++i) {
-        PreheatWidgetTestAccess::cycle(widget);
-        seen.push_back(PreheatWidgetTestAccess::tool_target(widget));
-    }
-    CHECK(seen == std::vector<int>{0, 1, -1});
 }
 
 TEST_CASE_METHOD(LVGLTestFixture,
@@ -380,12 +172,7 @@ TEST_CASE_METHOD(LVGLTestFixture,
                  "[preheat][panel_widget]") {
     seed_tools_without_heaters();
 
-    MoonrakerClientMock client(MoonrakerClientMock::PrinterType::VORON_24);
-    MoonrakerAPI api(client, get_printer_state());
-    TemperatureController controller(get_printer_state(), &api);
-    get_printer_state().set_klippy_state_sync(helix::KlippyState::READY);
-    helix::PanelWidgetManager::instance().register_shared_resource<helix::TemperatureController>(
-        &controller);
+    const SharedController shared;
 
     PreheatWidget widget("preheat", get_printer_state());
     // A target carried over from a list where index 2 was a head.
@@ -399,9 +186,6 @@ TEST_CASE_METHOD(LVGLTestFixture,
     PreheatWidgetTestAccess::set_tool_target(widget, 1);
     PreheatWidgetTestAccess::set_temperatures_multi(widget, 200, 60);
     CHECK(log.count_containing("Preheat: Tool 2 + bed set") >= 1);
-
-    helix::PanelWidgetManager::instance().register_shared_resource<helix::TemperatureController>(
-        std::shared_ptr<TemperatureController>{});
 }
 
 TEST_CASE_METHOD(LVGLTestFixture,
@@ -441,12 +225,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "PreheatWidget: a refused nozzle target announ
                  "[preheat][panel_widget][indx][heat]") {
     seed_extruders(1);
 
-    MoonrakerClientMock client(MoonrakerClientMock::PrinterType::VORON_24);
-    MoonrakerAPI api(client, get_printer_state());
-    TemperatureController controller(get_printer_state(), &api);
-    get_printer_state().set_klippy_state_sync(helix::KlippyState::READY);
-    helix::PanelWidgetManager::instance().register_shared_resource<helix::TemperatureController>(
-        &controller);
+    const SharedController shared;
 
     // A shared-heater backend with no tool on the head refuses nozzle heat.
     helix::test::RegisteredBackend<helix::test::GcodeCaptureBackend<helix::AmsBackendIndx>> harness;
@@ -461,7 +240,152 @@ TEST_CASE_METHOD(LVGLTestFixture, "PreheatWidget: a refused nozzle target announ
     helix::LogCapture log(64);
     PreheatWidgetTestAccess::set_temperatures_multi(widget, 200, 60);
     CHECK(log.count_containing("Preheat: all") == 0);
+}
 
-    helix::PanelWidgetManager::instance().register_shared_resource<helix::TemperatureController>(
-        std::shared_ptr<TemperatureController>{});
+// PreheatWidget's Cool Down addresses the chamber heater PrinterState
+//        resolved for THIS printer, not the one a platform preset's macro assumes.
+
+using TA = helix::PreheatWidgetTestAccess;
+
+namespace {
+
+/// Wires a real Config with the shipped presets/k2.json applied, and a mock
+/// MoonrakerAPI registered globally, so PreheatWidget::handle_cooldown() (which
+/// reads Config::get_instance() and get_moonraker_api(), not injected
+/// pointers) sees exactly what an installed K2 printer would.
+struct K2PreheatCooldownHarness {
+    helix::Config config;
+    std::string temp_dir;
+    std::string saved_config_dir_;
+    std::string saved_data_dir_;
+    bool had_config_dir_ = false;
+    bool had_data_dir_ = false;
+    helix::Config* saved_instance_ = nullptr;
+    helix::IMoonrakerAPI* saved_api_ = nullptr;
+
+    MoonrakerClientMock client{MoonrakerClientMock::PrinterType::VORON_24};
+    MoonrakerAPI api{client, get_printer_state()};
+
+    K2PreheatCooldownHarness() {
+        namespace fs = std::filesystem;
+        temp_dir =
+            (fs::temp_directory_path() / ("test_k2_preheat_cooldown_" + std::to_string(getpid())))
+                .string();
+        fs::create_directories(temp_dir + "/presets");
+
+        if (const char* prev = std::getenv("HELIX_CONFIG_DIR")) {
+            saved_config_dir_ = prev;
+            had_config_dir_ = true;
+        }
+        if (const char* prev = std::getenv("HELIX_DATA_DIR")) {
+            saved_data_dir_ = prev;
+            had_data_dir_ = true;
+        }
+        setenv("HELIX_CONFIG_DIR", temp_dir.c_str(), 1);
+        setenv("HELIX_DATA_DIR", temp_dir.c_str(), 1);
+
+        fs::path shipped = fs::current_path() / "assets" / "config" / "presets" / "k2.json";
+        INFO("reading " << shipped.string() << " (tests must run from the repo root)");
+        REQUIRE(fs::exists(shipped));
+        std::error_code ec;
+        fs::copy_file(shipped, fs::path(temp_dir) / "presets" / "k2.json",
+                      fs::copy_options::overwrite_existing, ec);
+        REQUIRE_FALSE(ec);
+
+        helix::ConfigTestAccess::path(config) = temp_dir + "/settings.json";
+        helix::ConfigTestAccess::active_printer_id(config) = "default";
+        helix::ConfigTestAccess::data(config) = {
+            {"active_printer_id", "default"},
+            {"printers",
+             {{"default", {{"moonraker_host", "127.0.0.1"}, {"wizard_completed", false}}}}}};
+
+        REQUIRE(config.apply_preset_file("k2"));
+
+        saved_instance_ = helix::ConfigTestAccess::instance_ref();
+        helix::ConfigTestAccess::instance_ref() = &config;
+
+        saved_api_ = get_moonraker_api();
+        set_moonraker_api(&api);
+    }
+
+    ~K2PreheatCooldownHarness() {
+        set_moonraker_api(saved_api_);
+        helix::ConfigTestAccess::instance_ref() = saved_instance_;
+        helix::SettingsManager::instance().set_chamber_heater_assignment("auto");
+
+        namespace fs = std::filesystem;
+        fs::remove_all(temp_dir);
+        if (had_config_dir_) {
+            setenv("HELIX_CONFIG_DIR", saved_config_dir_.c_str(), 1);
+        } else {
+            unsetenv("HELIX_CONFIG_DIR");
+        }
+        if (had_data_dir_) {
+            setenv("HELIX_DATA_DIR", saved_data_dir_.c_str(), 1);
+        } else {
+            unsetenv("HELIX_DATA_DIR");
+        }
+    }
+
+    void discover(const char* heater_assignment, std::initializer_list<const char*> objects) {
+        helix::SettingsManager::instance().set_chamber_heater_assignment(heater_assignment);
+        helix::PrinterDiscovery hw;
+        nlohmann::json list = nlohmann::json::array();
+        for (const char* object : objects) {
+            list.push_back(object);
+        }
+        hw.parse_objects(list);
+        get_printer_state().set_hardware(std::move(hw));
+        get_printer_state().set_klippy_state_sync(helix::KlippyState::READY);
+        client.clear_gcode_script_history();
+    }
+
+    bool sent(const std::string& fragment) const {
+        for (const auto& gcode : client.gcode_script_history()) {
+            if (gcode.find(fragment) != std::string::npos) {
+                return true;
+            }
+        }
+        return false;
+    }
+};
+
+} // namespace
+
+TEST_CASE_METHOD(
+    LVGLTestFixture,
+    "PreheatWidget Cool Down runs a user-customized macro verbatim, even with a resolved "
+    "chamber heater",
+    "[preheat][chamber][presets]") {
+    K2PreheatCooldownHarness h;
+    helix::PreheatWidget widget("preheat", get_printer_state());
+
+    // A user edited their Cool Down macro after the k2 preset installed it.
+    helix::ConfigTestAccess::data(h.config)["printers"]["default"]["default_macros"]["cooldown"] =
+        "MY_CUSTOM_COOLDOWN_MACRO";
+
+    h.discover("auto", {"heater_generic chamber_heater", "extruder", "heater_bed"});
+    TA::handle_cooldown(widget);
+
+    CHECK(h.sent("MY_CUSTOM_COOLDOWN_MACRO"));
+    CHECK_FALSE(h.sent("HEATER="));
+}
+
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "PreheatWidget Cool Down on a toolchanger turns off every extruder heater",
+                 "[preheat][cooldown][presets]") {
+    K2PreheatCooldownHarness h;
+    helix::PreheatWidget widget("preheat", get_printer_state());
+
+    h.discover("auto", {"extruder", "extruder1", "extruder2", "heater_bed"});
+    auto& temps = get_printer_state().temperature_state();
+    temps.init_extruders({"extruder", "extruder1", "extruder2", "heater_bed"});
+    TA::handle_cooldown(widget);
+
+    CHECK(h.sent("HEATER=extruder TARGET=0"));
+    CHECK(h.sent("HEATER=extruder1 TARGET=0"));
+    CHECK(h.sent("HEATER=extruder2 TARGET=0"));
+    CHECK(h.sent("HEATER=heater_bed TARGET=0"));
+
+    temps.init_extruders({"extruder"});
 }

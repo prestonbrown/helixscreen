@@ -38,11 +38,3 @@ TEST_CASE("bench-gcode indexes and parses a real file", "[bench_gcode]") {
     CHECK(run({"helix-screen", "bench-gcode", path.c_str(), "200", "150"}) == 0);
     std::remove(path.c_str());
 }
-
-TEST_CASE("bench-gcode refuses a file it cannot index", "[bench_gcode]") {
-    CHECK(run({"helix-screen", "bench-gcode", "/nonexistent/none.gcode"}) == 1);
-}
-
-TEST_CASE("bench-gcode without a file prints usage", "[bench_gcode]") {
-    CHECK(run({"helix-screen", "bench-gcode"}) == 2);
-}

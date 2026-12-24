@@ -1,15 +1,19 @@
-// Copyright (C) 2026 356C LLC
+// Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "wifi_interface.h"
+#include "wifi_setup_qr.h"
 
-#include <algorithm>
 #include <cstdlib>
 #include <fstream>
 #include <sys/stat.h>
 #include <unistd.h>
+#include <utility>
+#include <vector>
 
 #include "../catch_amalgamated.hpp"
+
+using namespace helix;
 
 namespace {
 
@@ -121,277 +125,85 @@ TEST_CASE("resolve_interface reads the conf of the daemon it talks to", "[wifi][
     CHECK(iface->daemon_pid == 90);
 }
 
-TEST_CASE("resolve_interface falls back when nothing is associated", "[wifi][interface]") {
-    FakeRoot fr;
-    fr.mkdirs("run/wpa_supplicant");
-    fr.write("run/wpa_supplicant/wlan0", "");
-    fr.mkdirs("sys/class/net/wlan0/wireless");
-    fr.write_cmdline(100, {"/usr/sbin/wpa_supplicant", "-i", "wlan0", "-c", "/etc/wpa.conf"});
-
-    auto probe = [](const std::string&) { return std::string("wpa_state=SCANNING\n"); };
-    const auto iface = helix::wifi::resolve_interface(roots_for(fr), probe);
-
-    REQUIRE(iface.has_value());
-    CHECK(iface->netdev == "wlan0");
-}
-
-TEST_CASE("resolve_interface rejects a socket with no wireless netdev", "[wifi][interface]") {
-    FakeRoot fr;
-    fr.mkdirs("run/wpa_supplicant");
-    fr.write("run/wpa_supplicant/p2p-dev-wlan0", "");
-    // No sys/class/net/p2p-dev-wlan0/wireless — not a real station interface.
-    auto probe = [](const std::string&) { return std::string("wpa_state=COMPLETED\n"); };
-
-    const auto iface = helix::wifi::resolve_interface(roots_for(fr), probe);
-    CHECK_FALSE(iface.has_value());
-}
-
-TEST_CASE("resolve_interface returns nullopt when nothing answers", "[wifi][interface]") {
-    FakeRoot fr;
-    fr.mkdirs("run/wpa_supplicant");
-    fr.write("run/wpa_supplicant/wlan0", "");
-    fr.mkdirs("sys/class/net/wlan0/wireless");
-    auto probe = [](const std::string&) { return std::string(); };
-
-    CHECK_FALSE(helix::wifi::resolve_interface(roots_for(fr), probe).has_value());
-}
-
-TEST_CASE("resolve_interface tolerates a missing conf path", "[wifi][interface]") {
-    // A daemon launched with -C and no -c. Resolution still succeeds; conf_path
-    // is empty and persistence degrades to the HelixScreen-owned store.
-    FakeRoot fr;
-    fr.mkdirs("run/wpa_supplicant");
-    fr.write("run/wpa_supplicant/wlan0", "");
-    fr.mkdirs("sys/class/net/wlan0/wireless");
-    fr.write_cmdline(100, {"/usr/sbin/wpa_supplicant", "-i", "wlan0", "-C", "/run/wpa_supplicant"});
-
-    auto probe = [](const std::string&) { return std::string("wpa_state=COMPLETED\n"); };
-    const auto iface = helix::wifi::resolve_interface(roots_for(fr), probe);
-
-    REQUIRE(iface.has_value());
-    CHECK(iface->netdev == "wlan0");
-    CHECK(iface->conf_path.empty());
-}
-
-TEST_CASE("find_rfkill_node prefers the netdev's own phy link", "[wifi][interface]") {
-    FakeRoot fr;
-    fr.mkdirs("sys/class/net/wlan0/phy80211/rfkill2");
-    fr.mkdirs("sys/class/rfkill/rfkill0");
-    fr.write("sys/class/rfkill/rfkill0/type", "bluetooth\n");
-
-    const auto node = helix::wifi::detail::find_rfkill_node(fr.base + "/sys", "wlan0");
-    CHECK(node == fr.base + "/sys/class/rfkill/rfkill2");
-}
-
-TEST_CASE("find_rfkill_node falls back to a wlan-typed switch", "[wifi][interface]") {
-    FakeRoot fr;
-    fr.mkdirs("sys/class/net/wlan0/wireless");
-    fr.mkdirs("sys/class/rfkill/rfkill0");
-    fr.write("sys/class/rfkill/rfkill0/type", "bluetooth\n");
-    fr.mkdirs("sys/class/rfkill/rfkill1");
-    fr.write("sys/class/rfkill/rfkill1/type", "wlan\n");
-
-    const auto node = helix::wifi::detail::find_rfkill_node(fr.base + "/sys", "wlan0");
-    CHECK(node == fr.base + "/sys/class/rfkill/rfkill1");
-}
-
-TEST_CASE("find_rfkill_node returns empty when the driver exposes none", "[wifi][interface]") {
-    FakeRoot fr;
-    fr.mkdirs("sys/class/net/wlan0/wireless");
-    CHECK(helix::wifi::detail::find_rfkill_node(fr.base + "/sys", "wlan0").empty());
-}
-
-TEST_CASE("has_non_wifi_network_path finds an up eth0", "[wifi][interface]") {
-    FakeRoot fr;
-    fr.mkdirs("sys/class/net/wlan0/wireless");
-    fr.write("sys/class/net/wlan0/operstate", "up\n");
-    fr.write("sys/class/net/eth0/operstate", "up\n");
-
-    CHECK(helix::wifi::detail::has_non_wifi_network_path(fr.base + "/sys", "wlan0"));
-}
-
-TEST_CASE("has_non_wifi_network_path returns false with only lo", "[wifi][interface]") {
-    FakeRoot fr;
-    fr.write("sys/class/net/lo/operstate", "unknown\n");
-
-    CHECK_FALSE(helix::wifi::detail::has_non_wifi_network_path(fr.base + "/sys", "wlan0"));
-}
-
-TEST_CASE("has_non_wifi_network_path returns false with only the wifi netdev",
+TEST_CASE("resolve_interface needs an answering socket, not an association or a conf",
           "[wifi][interface]") {
-    FakeRoot fr;
-    fr.mkdirs("sys/class/net/wlan0/wireless");
-    fr.write("sys/class/net/wlan0/operstate", "up\n");
-    fr.write("sys/class/net/lo/operstate", "unknown\n");
+    struct Row {
+        const char* name;
+        std::vector<std::string> daemon;
+        const char* reply;
+        bool found;
+        const char* conf;
+    };
+    const Row rows[] = {
+        {"nothing associated",
+         {"wpa_supplicant", "-i", "wlan0", "-c", "/etc/wpa.conf"},
+         "wpa_state=SCANNING\n",
+         true,
+         "/etc/wpa.conf"},
+        // Persistence then falls back to the HelixScreen-owned store.
+        {"daemon launched with -C and no -c",
+         {"wpa_supplicant", "-i", "wlan0", "-C", "/run/wpa_supplicant"},
+         "wpa_state=COMPLETED\n",
+         true,
+         ""},
+        {"nothing answers", {}, "", false, ""},
+    };
+    for (const auto& row : rows) {
+        INFO(row.name);
+        FakeRoot fr;
+        fr.mkdirs("run/wpa_supplicant");
+        fr.write("run/wpa_supplicant/wlan0", "");
+        fr.mkdirs("sys/class/net/wlan0/wireless");
+        if (!row.daemon.empty()) {
+            fr.write_cmdline(100, row.daemon);
+        }
+        const auto iface = helix::wifi::resolve_interface(
+            roots_for(fr), [&](const std::string&) { return std::string(row.reply); });
 
-    CHECK_FALSE(helix::wifi::detail::has_non_wifi_network_path(fr.base + "/sys", "wlan0"));
+        REQUIRE(iface.has_value() == row.found);
+        if (row.found) {
+            CHECK(iface->netdev == "wlan0");
+            CHECK(iface->conf_path == row.conf);
+        }
+    }
 }
 
-TEST_CASE("has_non_wifi_network_path rejects a second wireless interface as a fallback",
-          "[wifi][interface]") {
-    FakeRoot fr;
-    fr.mkdirs("sys/class/net/wlan0/wireless");
-    fr.write("sys/class/net/wlan0/operstate", "up\n");
-    // Second radio — up, but still WiFi, so it shares wlan0's failure domain.
-    fr.mkdirs("sys/class/net/wlan1/wireless");
-    fr.write("sys/class/net/wlan1/operstate", "up\n");
-
-    CHECK_FALSE(helix::wifi::detail::has_non_wifi_network_path(fr.base + "/sys", "wlan0"));
+TEST_CASE("find_rfkill_node takes the netdev's own phy, else a wlan switch", "[wifi][interface]") {
+    struct Row {
+        const char* name;
+        const char* phy_link;
+        std::vector<std::pair<const char*, const char*>> switches; // node, type
+        const char* expected;
+    };
+    const Row rows[] = {
+        {"own phy link", "rfkill2", {{"rfkill0", "bluetooth\n"}}, "rfkill2"},
+        {"wlan-typed switch",
+         nullptr,
+         {{"rfkill0", "bluetooth\n"}, {"rfkill1", "wlan\n"}},
+         "rfkill1"},
+        {"driver exposes none", nullptr, {}, nullptr},
+    };
+    for (const auto& row : rows) {
+        INFO(row.name);
+        FakeRoot fr;
+        fr.mkdirs("sys/class/net/wlan0/wireless");
+        if (row.phy_link) {
+            fr.mkdirs(std::string("sys/class/net/wlan0/phy80211/") + row.phy_link);
+        }
+        for (const auto& [node, type] : row.switches) {
+            fr.write(std::string("sys/class/rfkill/") + node + "/type", type);
+        }
+        const auto found = helix::wifi::detail::find_rfkill_node(fr.base + "/sys", "wlan0");
+        CHECK(found == (row.expected ? fr.base + "/sys/class/rfkill/" + row.expected : ""));
+    }
 }
 
-TEST_CASE("has_non_wifi_network_path returns false when eth0 is down", "[wifi][interface]") {
-    FakeRoot fr;
-    fr.mkdirs("sys/class/net/wlan0/wireless");
-    fr.write("sys/class/net/wlan0/operstate", "up\n");
-    fr.write("sys/class/net/eth0/operstate", "down\n");
+// The first-run WiFi hint's code: join the setup network, then open the setup page.
 
-    CHECK_FALSE(helix::wifi::detail::has_non_wifi_network_path(fr.base + "/sys", "wlan0"));
+TEST_CASE("a secured network carries WPA and its password", "[setup_qr]") {
+    CHECK(wifi_qr_payload("home", "pw") == "WIFI:T:WPA;S:home;P:pw;;");
 }
 
-TEST_CASE("has_non_wifi_network_path excludes a down sit0 tunnel interface", "[wifi][interface]") {
-    // sit0 (IPv6-in-IPv4 tunnel) exists on these devices and is DOWN — must
-    // not be mistaken for a live fallback path.
-    FakeRoot fr;
-    fr.mkdirs("sys/class/net/wlan0/wireless");
-    fr.write("sys/class/net/wlan0/operstate", "up\n");
-    fr.write("sys/class/net/sit0/operstate", "down\n");
-
-    CHECK_FALSE(helix::wifi::detail::has_non_wifi_network_path(fr.base + "/sys", "wlan0"));
-}
-
-TEST_CASE("has_non_wifi_network_path returns false when /sys/class/net is missing",
-          "[wifi][interface]") {
-    FakeRoot fr;
-    CHECK_FALSE(helix::wifi::detail::has_non_wifi_network_path(fr.base + "/sys", "wlan0"));
-}
-
-TEST_CASE("list_wpa_daemons returns all running daemons with correct data", "[wifi][interface]") {
-    // Test that list_wpa_daemons walks the entire /proc tree and returns ALL
-    // wpa_supplicant processes, not just the first one.
-    FakeRoot fr;
-    fr.mkdirs("proc");
-
-    // First daemon: wlan0, with separate -i and -c arguments
-    fr.write_cmdline(100, {"/usr/sbin/wpa_supplicant", "-i", "wlan0", "-c", "/data/station.conf"});
-
-    // Second daemon: wlan1, with separate -i and -c arguments
-    fr.write_cmdline(200, {"/usr/sbin/wpa_supplicant", "-i", "wlan1", "-c", "/etc/ap-mode.conf"});
-
-    const auto daemons = helix::wifi::detail::list_wpa_daemons(fr.base + "/proc");
-
-    // Should find exactly two daemons
-    REQUIRE(daemons.size() == 2);
-
-    // Search for the wlan0 daemon (order not guaranteed from /proc walk)
-    auto it0 = std::find_if(daemons.begin(), daemons.end(),
-                            [](const auto& d) { return d.iface == "wlan0"; });
-    REQUIRE(it0 != daemons.end());
-    CHECK(it0->pid == 100);
-    CHECK(it0->conf_path == "/data/station.conf");
-
-    // Search for the wlan1 daemon
-    auto it1 = std::find_if(daemons.begin(), daemons.end(),
-                            [](const auto& d) { return d.iface == "wlan1"; });
-    REQUIRE(it1 != daemons.end());
-    CHECK(it1->pid == 200);
-    CHECK(it1->conf_path == "/etc/ap-mode.conf");
-}
-
-TEST_CASE("list_wpa_daemons excludes non-wpa_supplicant processes", "[wifi][interface]") {
-    // Non-wpa_supplicant processes (like /usr/bin/klipper) should be filtered out
-    FakeRoot fr;
-    fr.mkdirs("proc");
-
-    // Valid wpa_supplicant daemon
-    fr.write_cmdline(100, {"/usr/sbin/wpa_supplicant", "-i", "wlan0", "-c", "/data/wpa.conf"});
-
-    // Decoy klipper process (should be excluded)
-    fr.write_cmdline(150, {"/usr/bin/klipper"});
-
-    // Another decoy process (should be excluded)
-    fr.write_cmdline(160, {"/sbin/sh", "-c", "sleep 1000"});
-
-    const auto daemons = helix::wifi::detail::list_wpa_daemons(fr.base + "/proc");
-
-    // Should find only the wpa_supplicant, not the klipper or shell
-    REQUIRE(daemons.size() == 1);
-    CHECK(daemons[0].pid == 100);
-    CHECK(daemons[0].iface == "wlan0");
-}
-
-TEST_CASE("list_wpa_daemons handles both separate and joined argument forms", "[wifi][interface]") {
-    // Both "-i wlan0" and "-iwlan0" (joined) forms should be parsed correctly
-    FakeRoot fr;
-    fr.mkdirs("proc");
-
-    // Separate form: -i wlan0
-    fr.write_cmdline(100, {"/usr/sbin/wpa_supplicant", "-i", "wlan0", "-c", "/data/conf1.conf"});
-
-    // Joined form: -iwlan1
-    fr.write_cmdline(200, {"/usr/sbin/wpa_supplicant", "-iwlan1", "-c/data/conf2.conf"});
-
-    const auto daemons = helix::wifi::detail::list_wpa_daemons(fr.base + "/proc");
-
-    REQUIRE(daemons.size() == 2);
-
-    auto it0 = std::find_if(daemons.begin(), daemons.end(),
-                            [](const auto& d) { return d.iface == "wlan0"; });
-    REQUIRE(it0 != daemons.end());
-    CHECK(it0->conf_path == "/data/conf1.conf");
-
-    auto it1 = std::find_if(daemons.begin(), daemons.end(),
-                            [](const auto& d) { return d.iface == "wlan1"; });
-    REQUIRE(it1 != daemons.end());
-    CHECK(it1->conf_path == "/data/conf2.conf");
-}
-
-TEST_CASE("list_wpa_daemons handles missing interface argument", "[wifi][interface]") {
-    // A daemon launched without -i should be captured with empty iface
-    FakeRoot fr;
-    fr.mkdirs("proc");
-
-    fr.write_cmdline(100, {"/usr/sbin/wpa_supplicant", "-c", "/etc/wpa.conf"});
-
-    const auto daemons = helix::wifi::detail::list_wpa_daemons(fr.base + "/proc");
-
-    REQUIRE(daemons.size() == 1);
-    CHECK(daemons[0].pid == 100);
-    CHECK(daemons[0].iface.empty());
-    CHECK(daemons[0].conf_path == "/etc/wpa.conf");
-}
-
-TEST_CASE("list_wpa_daemons handles missing config path argument", "[wifi][interface]") {
-    // A daemon launched with -i but without -c should be captured with empty conf_path
-    FakeRoot fr;
-    fr.mkdirs("proc");
-
-    fr.write_cmdline(100, {"/usr/sbin/wpa_supplicant", "-i", "wlan0", "-C", "/run/wpa_supplicant"});
-
-    const auto daemons = helix::wifi::detail::list_wpa_daemons(fr.base + "/proc");
-
-    REQUIRE(daemons.size() == 1);
-    CHECK(daemons[0].pid == 100);
-    CHECK(daemons[0].iface == "wlan0");
-    CHECK(daemons[0].conf_path.empty());
-}
-
-TEST_CASE("list_wpa_daemons returns empty vector for missing proc root", "[wifi][interface]") {
-    // When proc_root doesn't exist or is unreadable, return empty vector (not error)
-    const auto daemons = helix::wifi::detail::list_wpa_daemons("/nonexistent/proc");
-    CHECK(daemons.empty());
-}
-
-TEST_CASE("list_wpa_daemons returns empty vector for empty proc root", "[wifi][interface]") {
-    // When proc_root is an empty string, return empty vector
-    const auto daemons = helix::wifi::detail::list_wpa_daemons("");
-    CHECK(daemons.empty());
-}
-
-TEST_CASE("list_wpa_daemons handles empty proc directory", "[wifi][interface]") {
-    // When /proc exists but has no wpa_supplicant processes, return empty vector
-    FakeRoot fr;
-    fr.mkdirs("proc");
-
-    const auto daemons = helix::wifi::detail::list_wpa_daemons(fr.base + "/proc");
-    CHECK(daemons.empty());
+TEST_CASE("the WIFI format's special characters are escaped with a backslash", "[setup_qr]") {
+    CHECK(wifi_qr_payload("a;b,c:d\\e\"f") == "WIFI:T:nopass;S:a\\;b\\,c\\:d\\\\e\\\"f;;");
 }

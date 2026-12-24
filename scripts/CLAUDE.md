@@ -18,6 +18,7 @@ are in `docs/devel/SCRIPTS_REFERENCE.md`, and the script's own header carries th
 | `helix-launcher.sh` | Systemd-launched watchdog wrapper. Sources `helixscreen.env` for runtime config |
 | `helix-udhcpc.sh` | udhcpc event script for the DHCP client the app starts on a Wi-Fi join; keeps a wired default route and resolver lines first. Shipped as `<install root>/bin/helix-udhcpc.sh`; tests `tests/shell/test_helix_udhcpc_script.bats` |
 | `helix-moonraker-service.sh` | `check`/`restart` this host's Moonraker service, through the platform hook's `platform_moonraker_init_script` or systemd; the app's Restart Moonraker button. Shipped as `<install root>/bin/helix-moonraker-service.sh`; tests `tests/shell/test_helix_moonraker_service.bats` |
+| `k1-creality-services.sh` | `on`/`off` for the servers Creality Print and Creality Cloud need on a K1, through the installer's `apply_k1_creality_backend`; run by Settings > System. Shipped as `<install root>/scripts/k1-creality-services.sh`; tests `tests/shell/test_k1_creality_backend.bats` |
 | `check-deps.sh` | Validates build dependencies. `--minimal` for cross-compile environments |
 | `device-env-set.sh` | Set one `KEY=VALUE` in a deployed device's `helixscreen.env` over ssh |
 | `device-env-set-remote.sh` | The on-device half of `device-env-set.sh`, piped to `sh -s` (BusyBox-safe) |
@@ -34,6 +35,7 @@ are in `docs/devel/SCRIPTS_REFERENCE.md`, and the script's own header carries th
 | `package-helix-plugin.sh` | Builds the HelixPrint plugin tarball the remote installer unpacks |
 | `ci/gpu_libs_hidden_smoke.sh` | CI smoke: a packaged binary with its GPU libraries missing must still reach the framebuffer |
 | `ci/homeserver_image.sh` | CI: build the home-server image (the released desktop package), start the container once with no network, and list its tags; `release.yml`'s `homeserver-image` job |
+| `ci/install_jq.sh` | CI: puts a checksum-pinned jq 1.7 first on PATH before the shell suite; ubuntu-22.04's jq 1.6 costs about 40 ms a call |
 | `ci/ci_watch.py` | `ci-watch.yml`: rerun main's infrastructure failures once, track real ones in the one `ci-red` issue |
 | `esp32_check_asset_hash.sh` | Fails when the K-Touch app image was not built with the asset image beside it |
 | `esp32_package_release.sh` | Bundles a built K-Touch firmware (the app and its recovery app) into the release zip, and its over-the-air main and storage images |
@@ -46,6 +48,9 @@ are in `docs/devel/SCRIPTS_REFERENCE.md`, and the script's own header carries th
 | `generate-whatsnew.sh` | Writes the Play Store "What's new" file from `android/whatsnew/<version>.txt` |
 | `changelog-section.sh` | Prints one version's `CHANGELOG.md` section; the one extractor every publisher uses |
 | `unwrap-markdown.py` | `[FILE]`: joins soft-wrapped markdown lines (stdin to stdout), leaving fences, tables, headings and blockquotes alone. Release.yml pipes the GitHub body, Discord post and manifest notes through it. Tests: `tests/python/test_unwrap_markdown.py` |
+| `sign-release-manifest.sh` | Signs each channel manifest and a release's own manifest (`.minisig` and `.pqsig`) in CI and checks every signature before upload |
+| `lib/pq_sign.sh` | The `.pqsig` post-quantum signer and key-line helpers (OpenSSL 3.5); sourced by the signing scripts |
+| `gen-pq-release-keys.sh` | Offline: a release or dev key's ML-DSA-87 and SLH-DSA-SHAKE-128f halves, their `.github/release-pq*.pub` and the header literal |
 | `generate-upload-keystore.sh` | One-time Android upload keystore generation; output in `~/.android-keystore/`, never the tree |
 
 ### Performance Measurement
@@ -62,6 +67,7 @@ are in `docs/devel/SCRIPTS_REFERENCE.md`, and the script's own header carries th
 |--------|---------|
 | `regen_mdi_fonts.sh` | Regenerate MDI icon fonts from the list `mdi_icon_codepoints.py` computes. Run after adding icons |
 | `regen_text_fonts.sh` | Regenerate Noto Sans text fonts for LVGL |
+| `regen_hangul_fonts.sh` | Bake only the Hangul `.bin` fonts; byte-identical on a rerun |
 | `regen_images.sh` | Pre-render splash screen images to LVGL binary format |
 | `regen_placeholder_images.sh` | Generate placeholder/fallback images |
 | `regen_printer_images.sh` | Process printer model images for the printer database |
@@ -128,6 +134,8 @@ elsewhere. Rows carry what a gate fails on and its opt-out marker.
 | `source_strip.py` | The one comment and literal blanker every pattern-matching gate imports |
 | `path_scope.py` | Whether a gate skips a file by directory name, judged on its repo-relative path so a worktree is scanned |
 | `ratchet.py` | The shared ratchet verdicts: under the baseline passes at every stage; `WARN_EXIT` for a warning |
+| `check_test_growth.sh` | Refuses a batch bound for main that adds net test lines without a `Test-growth: <reason>`, or that puts the suite over `tests/ceiling.tsv`; `land-gate` runs it first |
+| `new_test_value.sh` + `new_test_value.py` | `make new-test-value`, weekly by hand: each test case added since a week ago, and the code breaks only it catches (switchable breaks of `mutant_switches.py`, run by `mutant_run.py` on the test host); reports, never blocks. Tests: `tests/python/test_new_test_value.py` |
 | `ratchet_report.py` | Weekly trend of every count ratchet, and each new design-ratchet site with its commit and stated reason; `.github/workflows/ratchet-report.yml` |
 | `design_ratchets.py` | The architecture ratchets (namespace, layering, vendor, declarative UI, swatches, LVGL 9.6, markers, comment SHAs, AmsBackend virtual count): a warning naming each new site, never a failure |
 | `bats_select.py` | Which `tests/shell/*.bats` files a run needs; `--gate` narrows the product files to what a change reaches |
@@ -148,7 +156,7 @@ elsewhere. Rows carry what a gate fails on and its opt-out marker.
 | `check_asan_leaks.py` | Ratchet on LeakSanitizer at-exit leaks vs a baseline |
 | `tsan_resplit_shard.sh` | `make test-tsan` retry that re-splits a shard killed by TSan's reporter abort |
 | `triage_shard.sh` | Unit sweep post-mortem for a failed shard: alone, pinned, repeated |
-| `flake_hunt.py` + `flake-hunt.sh` | `make flake-hunt`: the fast tier in random order for several rounds (216 shards, a logged seed per round), on the test host when one is set. Names every case that fails in some rounds and not others, and every shard that died, each with the command that runs its shard again. The nightly runs it. Tests: `tests/python/test_flake_hunt.py`, `tests/shell/test_flake_hunt.bats` |
+| `flake_hunt.py` + `flake-hunt.sh` | `make flake-hunt`: the fast tier in random order for several rounds (216 shards, a logged seed per round), on the test host when one is set. Names every case that fails in some rounds and not others, and every shard that died, each with the command that runs its shard again. The nightly runs it. Tests: `tests/python/test_flake_hunt.py` |
 | `shard_plan.py` | The unit sweep's shards split by measured case time (`tests/shard_weights.tsv`, `make shard-weights`), one `--input-file` each; CI's unit legs run the plan land-gate's full sweep runs. Tests: `tests/python/test_shard_plan.py` |
 | `shard_budget.sh` | A sweep shard's time budget: the timeout stretched by the load other work puts on the host, at most to twice. Tests: `tests/shell/test_shard_batching.bats` |
 | `check_required_names.py` | Fail if a `find_required()` name is missing from the XML its unit creates |
@@ -199,9 +207,8 @@ elsewhere. Rows carry what a gate fails on and its opt-out marker.
 | `audit_codebase.sh` | Check for coding standard violations. `--strict` for CI |
 | `check_no_mocks.py` | The land-gate `no-mocks` row: mock code a packaged binary would carry |
 | `esp32_syntax_check.py` | `-fsyntax-only` of every firmware unit a commit range reaches, in the IDF image; by hand only, CI's `esp32-build` is the gate |
-| `check_toolhead_census.py` | Commit-time version of the machine-moving control census tests |
+| `check_toolhead_census.py` | Every ui_xml control that moves the machine carries its lock (rows: `toolhead_census.txt`) |
 | `check_theme_artifacts.py` | Fail if the generated theme token table or its golden is stale; `--write-table PATH` writes the table the index's tokens render, for the commit hook to stage |
-| `scan_double_binds.py` | Inventory of `ui_xml/` widgets with two or more bindings on one state or flag; `--emit-cpp` writes `tests/unit/double_bind_widgets.inc`, `--check` fails when it lags |
 | `check_old_toolchain.py` | Syntax-check `src/` against the older cross toolchains' compiler (g++-10) |
 | `perf-farm-check.sh` | Pre-release CPU budget check across the physical test farm |
 | `perf-farm-scheduled.sh` | `perf-farm-check.sh` unattended: locked, logs kept, trend report |

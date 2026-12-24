@@ -2329,6 +2329,16 @@ K1_SSH_TARGET := $(K1_USER)@$(K1_HOST)
 
 .PHONY: deploy-k1 deploy-k1-fg deploy-k1-bin k1-ssh k1-test
 
+# What Settings > System runs to turn Creality's servers on or off, with the installer
+# modules it sources (src/settings/maker_settings.cpp).
+K1_SERVICE_SCRIPTS := scripts/k1-creality-services.sh scripts/lib/installer/common.sh scripts/lib/installer/competing_uis.sh scripts/lib/installer/platform.sh
+define deploy-k1-service-scripts
+	ssh $(K1_SSH_TARGET) "mkdir -p $(K1_DEPLOY_DIR)/scripts"
+	@for f in $(K1_SERVICE_SCRIPTS); do \
+		cat $$f | ssh $(K1_SSH_TARGET) "cat > $(K1_DEPLOY_DIR)/scripts/$${f##*/}" || exit 1; \
+	done
+endef
+
 # Deploy full application to K1 using tar/ssh (K1 BusyBox has no rsync)
 deploy-k1:
 	$(call require-built,build/mips/bin,mips-docker,helix-screen helix-splash)
@@ -2351,6 +2361,7 @@ deploy-k1:
 	$(call deploy-ship-binaries,$(K1_SSH_TARGET),$(K1_DEPLOY_DIR),build/mips/bin,helix-launcher.sh)
 	$(call deploy-ship-assets,$(K1_SSH_TARGET),$(K1_DEPLOY_DIR),$(DEPLOY_TAR_NO_TRACKER))
 	$(call deploy-platform-hooks,$(K1_SSH_TARGET),$(K1_DEPLOY_DIR),k1)
+	$(deploy-k1-service-scripts)
 	@# Install/update init script for boot persistence
 	@echo "$(DIM)Installing init script...$(RESET)"
 	@cat config/helixscreen.init | ssh $(K1_SSH_TARGET) '\
@@ -2369,6 +2380,7 @@ deploy-k1:
 deploy-k1-fg:
 	$(call require-built,build/mips/bin,mips-docker,helix-screen helix-splash)
 	$(call deploy-common,$(K1_SSH_TARGET),$(K1_DEPLOY_DIR),build/mips/bin,k1)
+	$(deploy-k1-service-scripts)
 	@echo "$(CYAN)Starting helix-screen on $(K1_HOST) (foreground, verbose)...$(RESET)"
 	ssh -t $(K1_SSH_TARGET) "cd $(K1_DEPLOY_DIR) && ./bin/helix-launcher.sh --debug"
 
@@ -2735,7 +2747,8 @@ endef
 define assert-no-remote-control
 	@feat=$$(sed -n 's/^remote_control=//p' $(1)/.build-features 2>/dev/null); \
 	if [ -z "$$feat" ]; then \
-		echo "$(YELLOW)  WARNING: $(1)/.build-features missing or unstamped — cannot confirm this binary has no remote-control server$(RESET)"; \
+		echo "$(RED)$(BOLD)✗ $(1)/.build-features is missing or unstamped: nothing proves this binary has no remote-control server. Rebuild it.$(RESET)"; \
+		exit 1; \
 	elif [ "$$feat" = "yes" ]; then \
 		echo "$(RED)$(BOLD)✗ $(1)/helix-screen was built WITH the remote-control server.$(RESET)"; \
 		echo "$(YELLOW)  A release must not ship it. Rebuild with HELIX_PACKAGING=1 (what$(RESET)"; \
@@ -2754,7 +2767,8 @@ endef
 define assert-diag-uploads
 	@feat=$$(sed -n 's/^diag_uploads=//p' $(1)/.build-features 2>/dev/null); \
 	if [ -z "$$feat" ]; then \
-		echo "$(YELLOW)  WARNING: $(1)/.build-features missing or unstamped — cannot confirm this binary carries the upload marker$(RESET)"; \
+		echo "$(RED)$(BOLD)✗ $(1)/.build-features is missing or unstamped: nothing proves this binary carries the upload marker. Rebuild it.$(RESET)"; \
+		exit 1; \
 	elif [ "$$feat" != "yes" ]; then \
 		echo "$(RED)$(BOLD)✗ $(1)/helix-screen was built WITHOUT diagnostic uploads enabled.$(RESET)"; \
 		echo "$(YELLOW)  A release must upload crash telemetry. Rebuild with HELIX_PACKAGING=1$(RESET)"; \
@@ -2833,6 +2847,7 @@ REL_PRESET.k2 := k2
 REL_PRESET.snapmaker-u1 := snapmaker_u1
 
 # Scripts shipped in scripts/ beside the uninstaller.
+REL_SCRIPTS.mips := $(K1_SERVICE_SCRIPTS)
 REL_SCRIPTS.snapmaker-u1 := scripts/snapmaker-u1-setup-autostart.sh scripts/lib/installer/u1_stock_ui.sh
 
 # Closing-line suffix for packages that publish extra names.

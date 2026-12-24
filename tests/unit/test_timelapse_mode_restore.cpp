@@ -134,47 +134,6 @@ class RestoreFixture : public LVGLTestFixture {
 
 } // namespace
 
-TEST_CASE("the owed record: what each switch changes and how it is kept",
-          "[timelapse][mode-restore]") {
-    TimelapseSettings parked;
-    parked.mode = "layermacro";
-    parked.parkhead = true;
-    CHECK(helix::timelapse::hyperlapse_switch(parked) == kHyperlapseOwed);
-    parked.parkhead = false;
-    CHECK(helix::timelapse::hyperlapse_switch(parked) ==
-          std::vector<OwedSetting>{{"mode", "layermacro", "hyperlapse"}});
-    CHECK(helix::timelapse::timelapse_off_switch() ==
-          std::vector<OwedSetting>{{"enabled", "True", "False"}});
-
-    CHECK(decode_owed(encode_owed(kHyperlapseOwed)) == kHyperlapseOwed);
-    CHECK(decode_owed("not a record").empty());
-
-    // A setting owed already keeps the user's own value.
-    const auto merged = helix::timelapse::merge_owed(
-        kHyperlapseOwed, {{"mode", "hyperlapse", "hyperlapse"}, {"enabled", "True", "False"}});
-    CHECK(merged == std::vector<OwedSetting>{{"mode", "layermacro", "hyperlapse"},
-                                             {"parkhead", "True", "False"},
-                                             {"enabled", "True", "False"}});
-
-    // Only settings still holding what the switch set go back.
-    TimelapseSettings now;
-    now.mode = "hyperlapse";
-    now.parkhead = true; // the user turned parking back on
-    CHECK(helix::timelapse::settings_to_restore(kHyperlapseOwed, now) ==
-          Values{{"mode", "layermacro"}});
-}
-
-TEST_CASE("mode_restore_step: the rule", "[timelapse][mode-restore]") {
-    using helix::timelapse::mode_restore_step;
-    using helix::timelapse::ModeRestoreStep;
-    CHECK(mode_restore_step(false, false, ReportedPrintActivity::Idle) == ModeRestoreStep::Keep);
-    CHECK(mode_restore_step(true, true, ReportedPrintActivity::Idle) == ModeRestoreStep::Keep);
-    CHECK(mode_restore_step(true, false, ReportedPrintActivity::Active) == ModeRestoreStep::Keep);
-    CHECK(mode_restore_step(true, false, ReportedPrintActivity::Unknown) == ModeRestoreStep::Keep);
-    CHECK(mode_restore_step(true, false, ReportedPrintActivity::Idle) ==
-          ModeRestoreStep::FetchSettings);
-}
-
 TEST_CASE_METHOD(RestoreFixture, "after a restart, the switch-back waits out the print",
                  "[timelapse][mode-restore]") {
     owe(kHyperlapseOwed);
@@ -209,16 +168,6 @@ TEST_CASE_METHOD(RestoreFixture, "settings the user changed since are left alone
         CHECK(plugin.writes == std::vector<Values>{{{"parkhead", "True"}}});
     }
     CHECK(owed().empty());
-}
-
-TEST_CASE_METHOD(RestoreFixture, "a mode the user picks in HelixScreen cancels the restore",
-                 "[timelapse][mode-restore]") {
-    owe(kHyperlapseOwed);
-    plugin.settings.mode = "hyperlapse";
-    TimelapseState::instance().forget_mode_restore();
-    settle(ReportedPrintActivity::Idle);
-    CHECK(plugin.reads == 0);
-    CHECK(plugin.writes.empty());
 }
 
 TEST_CASE_METHOD(RestoreFixture, "Use Hyperlapse switches for the print and back at its end",

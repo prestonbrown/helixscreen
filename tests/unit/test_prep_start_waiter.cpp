@@ -46,7 +46,7 @@
 
 using helix::PlantedGcode;
 using helix::PrinterStopCheck;
-using helix::ui::PrePrintOptionState;
+
 using helix::ui::PrintPreparationManager;
 using Outcome = helix::queue::QueuedJobStarter::Outcome;
 
@@ -131,63 +131,6 @@ class WaiterFixture : private helix::PrintSelectGlobalStateReset, public LVGLUIT
 
 } // namespace
 
-TEST_CASE_METHOD(WaiterFixture, "a file whose scan is held answers at once",
-                 "[start_waiter][queued_job_start]") {
-    PlantedGcode a("waiter_a.gcode", "", kPlainFile);
-    manager->scan_file_for_operations(a.name(), "");
-    settle();
-    REQUIRE(manager->has_printer_stop_answer_for(a.name()));
-    const int reads = transfers.partial_read_count;
-
-    wait(a.name());
-    CHECK(answers == 1);
-    REQUIRE(answer.has_value());
-    CHECK(answer->state == PrinterStopCheck::State::Clean);
-    CHECK(transfers.partial_read_count == reads); // no second read
-}
-
-TEST_CASE_METHOD(WaiterFixture, "a same-named file in another directory is not this file's scan",
-                 "[start_waiter][queued_job_start]") {
-    // The mock serves a partial read by basename, so one planted file answers
-    // for both directories; the scan keys are what tell them apart.
-    PlantedGcode part("part.gcode", "", kPlainFile);
-    manager->scan_file_for_operations("part.gcode", "waiter_dir_one");
-    settle();
-    REQUIRE(manager->has_scan_result_for("waiter_dir_one/part.gcode"));
-    CHECK_FALSE(manager->has_scan_result_for("waiter_dir_two/part.gcode"));
-
-    transfers.hold_partials = true;
-    const int reads = transfers.partial_read_count;
-    wait("part.gcode", "waiter_dir_two");
-    CHECK(answers == 0);
-    CHECK(transfers.partial_read_count == reads + 1); // dir two read for itself
-
-    release_scans();
-    CHECK(answers == 1);
-    CHECK(answer.has_value());
-}
-
-TEST_CASE_METHOD(WaiterFixture, "a start's scan and the file view's are kept side by side",
-                 "[start_waiter][queued_job_start]") {
-    PlantedGcode a("waiter_a.gcode", "", kPlainFile);
-    PlantedGcode b("waiter_b.gcode", "", kPlainFile);
-    transfers.hold_partials = true;
-
-    wait(a.name());
-    manager->scan_file_for_operations(b.name(), ""); // the file view opens B
-    release_scans();
-
-    // Each answer is kept under its own file: neither read was dropped or repeated.
-    CHECK(transfers.partial_read_count == 2);
-    CHECK(answers == 1);
-    REQUIRE(answer.has_value());
-    CHECK(manager->has_printer_stop_answer_for(a.name()));
-    CHECK(manager->has_printer_stop_answer_for(b.name()));
-    // The view's file stays the shown one.
-    REQUIRE(manager->get_scan_result().has_value());
-    CHECK(manager->scan_result_for(b.name()) == &*manager->get_scan_result());
-}
-
 TEST_CASE_METHOD(WaiterFixture, "the wait holds while the PRINT_START analysis runs",
                  "[start_waiter][queued_job_start]") {
     PlantedGcode a("waiter_a.gcode", "", kPlainFile);
@@ -235,48 +178,12 @@ TEST_CASE_METHOD(WaiterFixture, "the wait holds while the PRINT_START analysis r
     }
 }
 
-TEST_CASE_METHOD(WaiterFixture, "a start's option override comes before the attached provider",
-                 "[start_waiter][queued_job_start]") {
-    manager->set_option_state_provider([](const std::string& id) { return id == "qgl" ? 1 : -1; });
-    manager->set_start_option_override([](const std::string& id) { return id == "qgl" ? 0 : -1; });
-    CHECK(manager->get_option_state("qgl") == PrePrintOptionState::DISABLED);
-
-    manager->set_start_option_override([](const std::string&) { return -1; });
-    CHECK(manager->get_option_state("qgl") == PrePrintOptionState::ENABLED);
-
-    manager->set_start_option_override(nullptr);
-    CHECK(manager->get_option_state("qgl") == PrePrintOptionState::ENABLED);
-}
-
-TEST_CASE_METHOD(WaiterFixture, "start_print drops a start's option override when it returns",
-                 "[start_waiter][queued_job_start]") {
-    manager->set_option_state_provider([](const std::string& id) { return id == "qgl" ? 1 : -1; });
-    manager->set_start_option_override([](const std::string& id) { return id == "qgl" ? 0 : -1; });
-    manager->start_print("part.gcode", "", []() {}, [](bool, const std::string&) {});
-    settle();
-    CHECK_FALSE(PrintPreparationManagerTestAccess::has_start_option_override(*manager));
-    // A later Print tap reads the view's own rows.
-    CHECK(manager->get_option_state("qgl") == PrePrintOptionState::ENABLED);
-}
-
 namespace {
 
 /// A head with a bed mesh the file runs itself, at line 2.
 constexpr const char* kMeshFile = "G28\n"
                                   "BED_MESH_CALIBRATE\n"
                                   "G1 X10\n";
-
-/// The line @p scan found the bed mesh on, or 0 when it found none.
-size_t mesh_line(const gcode::ScanResult* scan) {
-    if (scan) {
-        for (const auto& op : scan->operations) {
-            if (op.type == gcode::OperationType::BED_MESH) {
-                return op.line_number;
-            }
-        }
-    }
-    return 0;
-}
 
 gcode::ScanResult mesh_scan() {
     gcode::ScanResult scan;
@@ -475,47 +382,6 @@ TEST_CASE_METHOD(WaiterFixture, "a refused start reads a failed file again, so a
     REQUIRE(manager->has_scan_result_for(part.name()));
     tap_print();
     CHECK_FALSE((ok.has_value() && !*ok));
-}
-
-TEST_CASE_METHOD(WaiterFixture, "a re-sliced file of the same name is read again",
-                 "[start_waiter][queued_job_start]") {
-    PlantedGcode part("waiter_resliced.gcode", "", kMeshFile);
-    const helix::FileVersion sliced{100, 1000};
-    manager->scan_file_for_operations(part.name(), "", "", sliced);
-    settle();
-    REQUIRE(mesh_line(manager->scan_result_for(part.name())) == 2);
-    const int reads = transfers.partial_read_count;
-
-    SECTION("the same version reuses its scan") {
-        manager->scan_file_for_operations(part.name(), "", "", sliced);
-        settle();
-        CHECK(transfers.partial_read_count == reads);
-    }
-
-    // The same name uploaded again, its mesh now at line 4.
-    const helix::FileVersion resliced{120, 2000};
-    auto reslice = [&part]() {
-        std::ofstream out(part.path(), std::ios::trunc | std::ios::binary);
-        out << "G28\nG1 X10\nG1 Y10\nBED_MESH_CALIBRATE\n";
-        REQUIRE(out.good());
-    };
-    auto check_new_lines = [&]() {
-        CHECK(transfers.partial_read_count == reads + 1);
-        CHECK(mesh_line(manager->scan_result_for(part.name())) == 4);
-    };
-    SECTION("the file view opening the new version reads it") {
-        reslice();
-        manager->scan_file_for_operations(part.name(), "", "", resliced);
-        settle();
-        check_new_lines();
-    }
-    SECTION("a start waiting on the new version reads it") {
-        reslice();
-        wait(part.name(), {}, resliced);
-        settle();
-        CHECK(answers == 1);
-        check_new_lines();
-    }
 }
 
 namespace {

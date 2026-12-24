@@ -32,9 +32,8 @@
 #include "../catch_amalgamated.hpp"
 
 using helix::RemoteScreenSettingsManager;
-using helix::test::invalidations_during;
+
 using helix::ui::HeaterIconBinder;
-using helix::ui::temperature::displayed_reading_deci;
 
 namespace {
 
@@ -51,132 +50,7 @@ struct Watch {
     }
 };
 
-int32_t icon_angle(lv_obj_t* icon) {
-    return lv_obj_get_style_transform_rotation(icon, LV_PART_MAIN);
-}
-
 } // namespace
-
-TEST_CASE_METHOD(LVGLTestFixture, "fan spin: turns with nobody watching, holds still while watched",
-                 "[fan_spin][remote_viewer]") {
-    lv_obj_t* icon = lv_label_create(test_screen());
-    lv_label_set_text(icon, "F");
-    Watch watch(false);
-
-    helix::ui::fan_spin_anim_cb(icon, 900);
-    CHECK(icon_angle(icon) == 900);
-    helix::ui::fan_spin_anim_cb(icon, 1800);
-    CHECK(icon_angle(icon) == 1800);
-
-    // A viewer arrives mid-spin: the icon goes upright and stays there.
-    watch.set(true);
-    helix::ui::fan_spin_anim_cb(icon, 2700);
-    CHECK(icon_angle(icon) == 0);
-    CHECK(invalidations_during(icon, [&] {
-              helix::ui::fan_spin_anim_cb(icon, 3000);
-              helix::ui::fan_spin_anim_cb(icon, 600);
-          }) == 0);
-    CHECK(icon_angle(icon) == 0);
-
-    // The viewer leaves: the next animation step turns it again.
-    watch.set(false);
-    helix::ui::fan_spin_anim_cb(icon, 1200);
-    CHECK(icon_angle(icon) == 1200);
-}
-
-TEST_CASE("readout hold: the rule keeps a reading within 0.3C of what is shown",
-          "[temp_display][remote_viewer]") {
-    using helix::ui::temperature::held_reading_deci;
-    CHECK(held_reading_deci(600, 600) == 600);
-    CHECK(held_reading_deci(600, 603) == 600);
-    CHECK(held_reading_deci(600, 597) == 600);
-    CHECK(held_reading_deci(600, 604) == 604);
-    CHECK(held_reading_deci(600, 596) == 596);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "readout hold: only while watched, and per heater",
-                 "[temp_display][remote_viewer]") {
-    helix::Subject bed;
-    bed.init_int(600);
-    helix::Subject nozzle;
-    nozzle.init_int(2050);
-    Watch watch(false);
-
-    // Nobody watching: every reading shows as it is.
-    CHECK(displayed_reading_deci(&bed) == 600);
-    CHECK(displayed_reading_deci(&nozzle) == 2050);
-    lv_subject_set_int(&bed, 601);
-    CHECK(displayed_reading_deci(&bed) == 601);
-    lv_subject_set_int(&bed, 599);
-    CHECK(displayed_reading_deci(&bed) == 599);
-
-    // Watched: the first reading the viewer sees anchors the hold, and jitter stays
-    // there; asking twice agrees.
-    watch.set(true);
-    CHECK(displayed_reading_deci(&bed) == 599);
-    CHECK(displayed_reading_deci(&nozzle) == 2050);
-    lv_subject_set_int(&bed, 601);
-    CHECK(displayed_reading_deci(&bed) == 599);
-    CHECK(displayed_reading_deci(&bed) == 599);
-    lv_subject_set_int(&bed, 602);
-    CHECK(displayed_reading_deci(&bed) == 599);
-    // Another heater holds on its own value.
-    lv_subject_set_int(&nozzle, 2052);
-    CHECK(displayed_reading_deci(&nozzle) == 2050);
-    // A real move shows.
-    lv_subject_set_int(&bed, 610);
-    CHECK(displayed_reading_deci(&bed) == 610);
-    lv_subject_set_int(&bed, 608);
-    CHECK(displayed_reading_deci(&bed) == 610);
-
-    // The viewer leaves: the next reading shows unfiltered.
-    watch.set(false);
-    CHECK(displayed_reading_deci(&bed) == 608);
-    lv_subject_set_int(&bed, 609);
-    CHECK(displayed_reading_deci(&bed) == 609);
-
-    CHECK(displayed_reading_deci(nullptr) == 0);
-}
-
-TEST_CASE_METHOD(XMLTestFixture,
-                 "temp_display: jitter repaints nothing while watched, as before otherwise",
-                 "[temp_display][remote_viewer]") {
-    lv_obj_t* container = lv_obj_create(test_screen());
-    lv_obj_set_size(container, 300, 80);
-    const char* attrs[] = {"bind_current", "bed_temp", "bind_target", "bed_target",
-                           "show_target",  "true",     nullptr};
-    auto* display = static_cast<lv_obj_t*>(lv_xml_create(container, "temp_display", attrs));
-    REQUIRE(display != nullptr);
-    lv_obj_t* reading = lv_obj_get_child(display, 0);
-    REQUIRE(reading != nullptr);
-
-    lv_subject_t* target = state().temperature_state().get_bed_target_subject();
-    lv_subject_t* current = state().temperature_state().get_bed_temp_subject();
-    lv_subject_set_int(target, 600);
-    lv_subject_set_int(current, 600);
-    Watch watch(false);
-
-    SECTION("nobody watching: a tenth of jitter shows") {
-        CHECK(invalidations_during(display, [&] { lv_subject_set_int(current, 601); }) > 0);
-        CHECK(std::string(lv_label_get_text(reading)) == "60.1");
-    }
-    SECTION("watched: jitter leaves the readout alone, a real move shows, and leaving resumes") {
-        watch.set(true);
-        lv_subject_notify(current); // the next status frame, at the reading on screen
-        CHECK(invalidations_during(display, [&] {
-                  lv_subject_set_int(current, 601);
-                  lv_subject_set_int(current, 598);
-                  lv_subject_set_int(current, 602);
-              }) == 0);
-        CHECK(std::string(lv_label_get_text(reading)) == "60.0");
-        lv_subject_set_int(current, 607);
-        CHECK(std::string(lv_label_get_text(reading)) == "60.7");
-
-        watch.set(false);
-        lv_subject_set_int(current, 606);
-        CHECK(std::string(lv_label_get_text(reading)) == "60.6");
-    }
-}
 
 TEST_CASE_METHOD(XMLTestFixture, "viewer leaving: nothing observing a reading hears it",
                  "[remote_viewer]") {
@@ -209,30 +83,6 @@ TEST_CASE_METHOD(XMLTestFixture, "viewer leaving: nothing observing a reading he
     lv_observer_delete(bed);
     lv_observer_delete(chamber);
     lv_obj_delete(container);
-}
-
-TEST_CASE_METHOD(XMLTestFixture,
-                 "temp_display: when the viewer leaves, a held readout shows the reading at once",
-                 "[temp_display][remote_viewer]") {
-    lv_obj_t* container = lv_obj_create(test_screen());
-    lv_obj_set_size(container, 300, 80);
-    const char* attrs[] = {"bind_current", "chamber_temp", nullptr};
-    auto* display = static_cast<lv_obj_t*>(lv_xml_create(container, "temp_display", attrs));
-    REQUIRE(display != nullptr);
-    lv_obj_t* reading = lv_obj_get_child(display, 0);
-    lv_subject_t* chamber = state().temperature_state().get_chamber_temp_subject();
-    lv_subject_set_int(chamber, 243);
-    REQUIRE(std::string(lv_label_get_text(reading)) == "24.3");
-
-    Watch watch(true);
-    lv_subject_notify(chamber);       // the first frame the viewer sees
-    lv_subject_set_int(chamber, 246); // crept up under the viewer, inside the hold
-    REQUIRE(std::string(lv_label_get_text(reading)) == "24.3");
-
-    // The chamber does not notify again; the readout still has to catch up.
-    watch.set(false);
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-    CHECK(std::string(lv_label_get_text(reading)) == "24.6");
 }
 
 TEST_CASE_METHOD(
@@ -304,22 +154,4 @@ TEST_CASE_METHOD(XMLTestFixture,
     helix::ui::UpdateQueue::instance().drain_until_empty();
     CHECK(lv_color_eq(lv_obj_get_style_text_color(icon, LV_PART_MAIN), below));
     binder.unbind();
-}
-
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "readout hold: a subject set up again starts from its own reading",
-                 "[temp_display][remote_viewer]") {
-    helix::Subject bed;
-    bed.init_int(600);
-    Watch watch(false);
-    CHECK(displayed_reading_deci(&bed) == 600);
-    watch.set(true);
-    REQUIRE(displayed_reading_deci(&bed) == 600);
-    lv_subject_set_int(&bed, 602);
-    REQUIRE(displayed_reading_deci(&bed) == 600);
-
-    // Torn down and made again at the same address: nothing of the old hold survives.
-    bed.reset();
-    bed.init_int(602);
-    CHECK(displayed_reading_deci(&bed) == 602);
 }

@@ -49,10 +49,6 @@ struct PrintSelectPanelTestAccess {
         return false;
     }
 
-    static size_t list_size(const PrintSelectPanel& panel) {
-        return panel.file_list_.size();
-    }
-
     /// Replace the listed files outright, as a finished listing would.
     static void set_files(PrintSelectPanel& panel, std::vector<PrintFileData> files) {
         panel.file_list_ = std::move(files);
@@ -163,11 +159,6 @@ struct PrintSelectPanelTestAccess {
         panel.create_detail_view();
     }
 
-    /// Whether the detail view's widget tree has been built (a file was opened).
-    static bool detail_view_built(const PrintSelectPanel& panel) {
-        return panel.detail_view_built_;
-    }
-
     static const helix::ui::PrintSelectCardView* card_view(const PrintSelectPanel& panel) {
         return panel.card_view_.get();
     }
@@ -255,12 +246,6 @@ struct PrintSelectPanelTestAccess {
     /// is addressed by, and the identity a queued start must reproduce.
     static std::string composed_selected_filename(const PrintSelectPanel& panel) {
         return panel.composed_selected_filename();
-    }
-
-    /// Drop any pending queued start; cleanup for the process-global panel,
-    /// whose pending state would otherwise leak into later tests.
-    static void clear_pending_queued_start(PrintSelectPanel& panel) {
-        panel.pending_queued_start_.reset();
     }
 
     /// The detail view's print preparation manager, or null before one exists.

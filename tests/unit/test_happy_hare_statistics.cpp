@@ -10,7 +10,7 @@
 
 using helix::AmsStatistics;
 using helix::CounterState;
-using helix::LaneQualityGrade;
+
 using helix::MaintenanceCounter;
 using helix::SwapPhase;
 using helix::happy_hare::MachineUnit;
@@ -95,82 +95,55 @@ TEST_CASE("Happy Hare statistics read from save_variables", "[ams][happy_hare][s
         read_statistics(two_unit_variables(), {unit("ERCF", 0, 4, true), unit("bt", 4, 2, false)});
     REQUIRE(s.available);
 
-    SECTION("lifetime swaps, pauses and the run since the last incident") {
-        CHECK(s.total_swaps == 40);
-        CHECK(s.total_pauses == 3);
-        CHECK(s.paused_seconds == Catch::Approx(754.5));
-        CHECK(s.swaps_since_incident == 12);
-        CHECK(s.swaps_since_incident_record == 31);
-    }
-    SECTION("averages per swap; a phase it never timed stays unknown") {
-        const auto& avg = s.average_swap_seconds;
-        CHECK(*avg[static_cast<size_t>(SwapPhase::Unload)] == Catch::Approx(10.0));
-        CHECK(*avg[static_cast<size_t>(SwapPhase::Load)] == Catch::Approx(9.0));
-        CHECK(*avg[static_cast<size_t>(SwapPhase::Total)] == Catch::Approx(30.0));
-        CHECK_FALSE(avg[static_cast<size_t>(SwapPhase::Purge)].has_value());
-    }
-    SECTION("each unit's gates land at its own global lanes") {
-        REQUIRE(s.lanes.size() == 2);
-        const auto& ercf1 = s.lanes[0];
-        CHECK(ercf1.lane == 1);
-        CHECK(ercf1.loads == 20);
-        CHECK(ercf1.load_failures == 2);
-        CHECK(*ercf1.load_slip_pct == Catch::Approx(1.5));
-        CHECK(*ercf1.unload_slip_pct == Catch::Approx(1.0));
-        CHECK(*ercf1.quality == Catch::Approx(0.97));
+    // Lifetime swaps, pauses and the run since the last incident.
+    CHECK(s.total_swaps == 40);
+    CHECK(s.total_pauses == 3);
+    CHECK(s.paused_seconds == Catch::Approx(754.5));
+    CHECK(s.swaps_since_incident == 12);
+    CHECK(s.swaps_since_incident_record == 31);
 
-        const auto& bt0 = s.lanes[1];
-        CHECK(bt0.lane == 4);
-        CHECK(bt0.unload_failures == 1);
-        CHECK_FALSE(bt0.quality.has_value());
-        CHECK_FALSE(bt0.load_slip_pct.has_value()); // no encoder, no slippage
-    }
-    SECTION("counters, their limits and whether they pause") {
-        const auto* blade = find_counter(s, "cutter_blade");
-        REQUIRE(blade != nullptr);
-        CHECK(blade->count == 4001);
-        CHECK(blade->limit == 4000);
-        CHECK(blade->warning == "Inspect/replace filament cutting blade");
-        CHECK(helix::classify_counter(*blade) == CounterState::Over);
+    // Averages per swap; a phase it never timed stays unknown.
+    const auto& avg = s.average_swap_seconds;
+    CHECK(*avg[static_cast<size_t>(SwapPhase::Unload)] == Catch::Approx(10.0));
+    CHECK(*avg[static_cast<size_t>(SwapPhase::Load)] == Catch::Approx(9.0));
+    CHECK(*avg[static_cast<size_t>(SwapPhase::Total)] == Catch::Approx(30.0));
+    CHECK_FALSE(avg[static_cast<size_t>(SwapPhase::Purge)].has_value());
 
-        const auto* servo = find_counter(s, "servo_down");
-        REQUIRE(servo != nullptr);
-        CHECK(servo->pauses_print);
-        CHECK(helix::classify_counter(*servo) == CounterState::Ok);
+    // Each unit's gates land at its own global lanes.
+    REQUIRE(s.lanes.size() == 2);
+    const auto& ercf1 = s.lanes[0];
+    CHECK(ercf1.lane == 1);
+    CHECK(ercf1.loads == 20);
+    CHECK(ercf1.load_failures == 2);
+    CHECK(*ercf1.load_slip_pct == Catch::Approx(1.5));
+    CHECK(*ercf1.unload_slip_pct == Catch::Approx(1.0));
+    CHECK(*ercf1.quality == Catch::Approx(0.97));
 
-        const auto* restarts = find_counter(s, "mmu_restarts");
-        REQUIRE(restarts != nullptr);
-        CHECK_FALSE(restarts->limit.has_value());
-        CHECK(helix::classify_counter(*restarts) == CounterState::NoLimit);
+    const auto& bt0 = s.lanes[1];
+    CHECK(bt0.lane == 4);
+    CHECK(bt0.unload_failures == 1);
+    CHECK_FALSE(bt0.quality.has_value());
+    CHECK_FALSE(bt0.load_slip_pct.has_value()); // no encoder, no slippage
 
-        CHECK(helix::counters_over_limit(s) == 1);
-    }
-}
+    // Counters, their limits and whether they pause.
+    const auto* blade = find_counter(s, "cutter_blade");
+    REQUIRE(blade != nullptr);
+    CHECK(blade->count == 4001);
+    CHECK(blade->limit == 4000);
+    CHECK(blade->warning == "Inspect/replace filament cutting blade");
+    CHECK(helix::classify_counter(*blade) == CounterState::Over);
 
-TEST_CASE("Happy Hare statistics with nothing persisted are unavailable",
-          "[ams][happy_hare][statistics]") {
-    const AmsStatistics s = read_statistics({{"mmu__revision", 1}, {"mmu_ercf_gate_selected", 2}},
-                                            {unit("ercf", 0, 4, true)});
-    CHECK_FALSE(s.available);
-    CHECK(s.lanes.empty());
-    CHECK(s.counters.empty());
-}
+    const auto* servo = find_counter(s, "servo_down");
+    REQUIRE(servo != nullptr);
+    CHECK(servo->pauses_print);
+    CHECK(helix::classify_counter(*servo) == CounterState::Ok);
 
-TEST_CASE("Counter limits: Happy Hare's is strict, AFC's is reached at the limit",
-          "[ams][statistics]") {
-    MaintenanceCounter c;
-    c.count = 4000;
-    c.limit = 4000;
-    c.limit_exclusive = true;
-    CHECK(helix::classify_counter(c) == CounterState::Ok);
-    c.limit_exclusive = false;
-    CHECK(helix::classify_counter(c) == CounterState::Over);
+    const auto* restarts = find_counter(s, "mmu_restarts");
+    REQUIRE(restarts != nullptr);
+    CHECK_FALSE(restarts->limit.has_value());
+    CHECK(helix::classify_counter(*restarts) == CounterState::NoLimit);
 
-    c.count = 3100;
-    c.warn_from = 3000;
-    CHECK(helix::classify_counter(c) == CounterState::Approaching);
-    c.count = 2999;
-    CHECK(helix::classify_counter(c) == CounterState::Ok);
+    CHECK(helix::counters_over_limit(s) == 1);
 }
 
 TEST_CASE("A counter crossing its limit is news only once, and never on first sight",
@@ -190,19 +163,6 @@ TEST_CASE("A counter crossing its limit is news only once, and never on first si
     CHECK(helix::counters_newly_over(stats(4000), stats(4001)) ==
           std::vector<std::string>{"cutter_blade"});
     CHECK(helix::counters_newly_over(stats(4001), stats(4002)).empty());
-}
-
-TEST_CASE("Lane quality grades on Happy Hare's scale", "[ams][statistics]") {
-    CHECK(helix::grade_lane_quality(std::nullopt) == LaneQualityGrade::Unknown);
-    CHECK(helix::grade_lane_quality(-1.0) == LaneQualityGrade::Unknown);
-    CHECK(helix::grade_lane_quality(0.99) == LaneQualityGrade::Perfect);
-    CHECK(helix::grade_lane_quality(0.985) == LaneQualityGrade::Perfect);
-    CHECK(helix::grade_lane_quality(0.97) == LaneQualityGrade::Great);
-    CHECK(helix::grade_lane_quality(0.95) == LaneQualityGrade::Good);
-    CHECK(helix::grade_lane_quality(0.93) == LaneQualityGrade::Marginal);
-    CHECK(helix::grade_lane_quality(0.91) == LaneQualityGrade::Degraded);
-    CHECK(helix::grade_lane_quality(0.86) == LaneQualityGrade::Poor);
-    CHECK(helix::grade_lane_quality(0.80) == LaneQualityGrade::Terrible);
 }
 
 TEST_CASE_METHOD(HhFourGates, "Happy Hare backend keeps statistics from save_variables",

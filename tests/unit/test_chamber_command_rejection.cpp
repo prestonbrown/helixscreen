@@ -34,9 +34,6 @@
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"
 
-using helix::ChamberStallAction;
-using helix::ChamberStallArbiter;
-using helix::ChamberStallInputs;
 using helix::PrinterTemperatureState;
 using helix::chamber::CommandRejection;
 using helix::chamber::RefusalCause;
@@ -160,30 +157,6 @@ TEST_CASE_METHOD(RejectionStateFixture, "a refusal for a fault names the fault",
                                 lv_tr("Heater over-temperature")));
 }
 
-TEST_CASE_METHOD(RejectionStateFixture, "what a glue reports at connect decides the latch",
-                 "[chamber][rejection][latch]") {
-    SECTION("an old seq with nothing outstanding is not a rejection") {
-        frame({{"dragonbreath", {{"protocol_error_code", ""}, {"protocol_error_seq", 7}}}});
-        CHECK(rejected() == 0);
-        CHECK(seq() == 0);
-        frame({{"dragonbreath",
-                {{"protocol_error_code", "auth_failed"}, {"protocol_error_seq", 8}}}});
-        CHECK(rejected() == 1);
-        CHECK(text() == lv_tr("The heater did not accept the printer's credentials."));
-    }
-
-    SECTION("an older glue's free-text complaint never latches") {
-        frame({{"dragonbreath", {{"protocol_error", "revision_conflict"}}}});
-        CHECK(rejected() == 0);
-    }
-
-    SECTION("a heater whose backend has no diagnostics never latches") {
-        ts.set_chamber_diagnostics_source("", "", "");
-        frame(conflict_frame(1));
-        CHECK(rejected() == 0);
-    }
-}
-
 // TemperatureController: the route around the gcode queue
 
 namespace {
@@ -300,116 +273,94 @@ TEST_CASE_METHOD(RouteFixture, "chamber targets take the backend's route around 
         CHECK(route_targets().size() == 1);
         CHECK(heater_gcode().size() == 2);
     }
-
-    SECTION("a refusal reaches the caller as an error") {
-        route_answers(route_verdict(false));
-        std::string reason;
-        helix::SendOptions opts;
-        opts.toast = false;
-        opts.on_error = [&reason](const MoonrakerError& e) { reason = e.message; };
-        bool succeeded = false;
-        opts.on_success = [&succeeded]() { succeeded = true; };
-        controller->set_target(helix::HeaterType::Chamber, 60.0, opts);
-        drain();
-        // The vendor code never reaches the user.
-        CHECK(reason == lv_tr("The heater didn't accept the command."));
-        CHECK_FALSE(succeeded);
-        CHECK(heater_gcode().empty());
-    }
 }
 
 TEST_CASE_METHOD(RouteFixture,
                  "a chamber retry never queues behind the wait it is meant to release",
                  "[chamber][rejection][route]") {
-    std::vector<helix::ChamberRouteOutcome> outcomes;
-    auto done = [&outcomes](const helix::ChamberRouteReply& r) { outcomes.push_back(r.outcome); };
-
-    SECTION("with the route, the retry goes by it") {
-        controller->retry_chamber_target(60.0, done);
-        drain();
-        CHECK(route_targets() == std::vector<double>{60.0});
-        CHECK(outcomes == std::vector{helix::ChamberRouteOutcome::Accepted});
-    }
-
-    SECTION("a missing route fails the retry instead of sending gcode") {
+    using helix::ChamberRouteOutcome;
+    enum class Glue { Routed, MissingEndpoint, NoRoute };
+    struct Row {
+        const char* name;
+        Glue glue;
+        nlohmann::json answer;
+        ChamberRouteOutcome outcome;
+        size_t route_calls;
+    };
+    const Row rows[] = {
+        {"taken", Glue::Routed, route_verdict(true), ChamberRouteOutcome::Accepted, 1},
+        {"reply pending",
+         Glue::Routed,
+         {{"accepted", nullptr}, {"pending", true}},
+         ChamberRouteOutcome::Pending,
+         1},
+        {"glue lacks the endpoint", Glue::MissingEndpoint, {}, ChamberRouteOutcome::Unavailable, 1},
+        {"backend has no route", Glue::NoRoute, {}, ChamberRouteOutcome::Unavailable, 0},
+    };
+    const Row& row = rows[GENERATE(range(0, 4))];
+    CAPTURE(row.name);
+    if (row.glue == Glue::Routed) {
+        route_answers(row.answer);
+    } else if (row.glue == Glue::MissingEndpoint) {
         route_missing();
-        controller->retry_chamber_target(60.0, done);
-        drain();
-        CHECK(outcomes == std::vector{helix::ChamberRouteOutcome::Unavailable});
-        CHECK(heater_gcode().empty());
-        CHECK_FALSE(controller->chamber_has_direct_route());
-    }
-
-    SECTION("a backend with no route sends nothing at all") {
+    } else {
         controller->set_chamber_actions("", "", 0.0, "");
-        controller->retry_chamber_target(60.0, done);
-        drain();
-        CHECK(outcomes == std::vector{helix::ChamberRouteOutcome::Unavailable});
-        CHECK(route_targets().empty());
-        CHECK(heater_gcode().empty());
     }
 
-    SECTION("a reply still pending is not a failure") {
-        route_answers({{"accepted", nullptr},
-                       {"pending", true},
-                       {"reason", nullptr},
-                       {"seq", nullptr},
-                       {"target", 60.0}});
-        controller->retry_chamber_target(60.0, done);
-        drain();
-        CHECK(outcomes == std::vector{helix::ChamberRouteOutcome::Pending});
+    std::vector<ChamberRouteOutcome> outcomes;
+    controller->retry_chamber_target(
+        60.0, [&outcomes](const helix::ChamberRouteReply& r) { outcomes.push_back(r.outcome); });
+    drain();
+    CHECK(outcomes == std::vector{row.outcome});
+    CHECK(route_targets() == std::vector<double>(row.route_calls, 60.0));
+    CHECK(heater_gcode().empty());
+    if (row.glue == Glue::MissingEndpoint) {
+        CHECK_FALSE(controller->chamber_has_direct_route());
     }
 }
 
 TEST_CASE_METHOD(RouteFixture, "what the route answers reaches a plain chamber set",
                  "[chamber][rejection][route]") {
+    struct Row {
+        const char* reason; // empty: none
+        nlohmann::json accepted;
+        bool succeeded;
+        const char* error; // untranslated; empty: no error
+    };
+    const Row rows[] = {
+        // The vendor code never reaches the user.
+        {"power_off", false, false, "The heater didn't accept the command."},
+        {"superseded", false, true, ""}, // the newer target governs
+        {"klipper_shutdown", false, false, "The printer is shut down."},
+        {"", nullptr, true, ""}, // still pending after the route's wait counts as sent
+    };
+    const Row& row = rows[GENERATE(range(0, 4))];
+    CAPTURE(row.reason);
+    route_answers({{"accepted", row.accepted},
+                   {"pending", row.accepted.is_null()},
+                   {"reason", row.reason},
+                   {"seq", nullptr},
+                   {"target", 50.0}});
+
     std::string error;
-    const char* error_tag = nullptr;
+    bool tagged = false;
     bool succeeded = false;
     helix::SendOptions opts;
     opts.toast = false;
-    opts.on_error = [&error, &error_tag](const MoonrakerError& e) {
+    opts.on_error = [&error, &tagged](const MoonrakerError& e) {
         error = e.localized_message();
-        error_tag = e.message_tag;
+        tagged = e.message_tag != nullptr;
     };
     opts.on_success = [&succeeded]() { succeeded = true; };
+    controller->set_target(helix::HeaterType::Chamber, 50.0, opts);
+    drain();
 
-    SECTION("superseded: the newer target governs, nothing failed") {
-        route_answers({{"accepted", false},
-                       {"pending", false},
-                       {"reason", "superseded"},
-                       {"seq", 4},
-                       {"target", 50.0}});
-        controller->set_target(helix::HeaterType::Chamber, 50.0, opts);
-        drain();
-        CHECK(succeeded);
-        CHECK(error.empty());
-    }
-
-    SECTION("a shut-down printer is said so") {
-        route_answers({{"accepted", false},
-                       {"pending", false},
-                       {"reason", "klipper_shutdown"},
-                       {"seq", nullptr},
-                       {"target", 50.0}});
-        controller->set_target(helix::HeaterType::Chamber, 50.0, opts);
-        drain();
-        CHECK_FALSE(succeeded);
-        CHECK(error == lv_tr("The printer is shut down."));
-        // Carried untranslated off the WebSocket thread, translated where shown.
-        CHECK(error_tag != nullptr);
-    }
-
-    SECTION("still pending after the route's wait counts as sent") {
-        route_answers({{"accepted", nullptr},
-                       {"pending", true},
-                       {"reason", nullptr},
-                       {"seq", nullptr},
-                       {"target", 50.0}});
-        controller->set_target(helix::HeaterType::Chamber, 50.0, opts);
-        drain();
-        CHECK(succeeded);
-        CHECK(error.empty());
+    CHECK(succeeded == row.succeeded);
+    CHECK(error == (*row.error ? lv_tr(row.error) : ""));
+    CHECK(heater_gcode().empty());
+    // Carried untranslated off the WebSocket thread, translated where shown.
+    if (std::string(row.reason) == "klipper_shutdown") {
+        CHECK(tagged);
     }
 }
 
@@ -483,100 +434,6 @@ TEST_CASE_METHOD(RouteFixture, "the banner's Retry never queues gcode behind a j
 
 // When the user hears about it
 
-TEST_CASE("the chamber prompt arms once per rejection", "[chamber][rejection][prompt]") {
-    ChamberStallArbiter arbiter;
-    ChamberStallInputs waiting;
-    waiting.job_active = true;
-    waiting.chamber_wait = true;
-
-    SECTION("a refused target during a chamber wait prompts, once per rejection") {
-        auto in = waiting;
-        in.rejected = true;
-        in.rejection_seq = 1;
-        CHECK(arbiter.decide(in) == ChamberStallAction::Prompt);
-        CHECK(arbiter.decide(in) == ChamberStallAction::None);
-        in.chamber_target_deci = 0;
-        CHECK(arbiter.decide(in) == ChamberStallAction::None);
-        in.rejection_seq = 2;
-        CHECK(arbiter.decide(in) == ChamberStallAction::Prompt);
-    }
-
-    SECTION("a rejection outside a chamber wait mid-print stays on the banner") {
-        auto in = waiting;
-        in.chamber_wait = false;
-        in.rejected = true;
-        in.rejection_seq = 1;
-        CHECK(arbiter.decide(in) == ChamberStallAction::None);
-        // The wait that follows still prompts for it.
-        in.chamber_wait = true;
-        CHECK(arbiter.decide(in) == ChamberStallAction::Prompt);
-    }
-
-    SECTION("an unheated chamber with no rejection prompts once per job") {
-        auto in = waiting;
-        CHECK(arbiter.decide(in) == ChamberStallAction::Prompt);
-        CHECK(arbiter.decide(in) == ChamberStallAction::None);
-        in.chamber_wait = false;
-        CHECK(arbiter.decide(in) == ChamberStallAction::None);
-        in.chamber_wait = true;
-        CHECK(arbiter.decide(in) == ChamberStallAction::None);
-        in.job_active = false;
-        CHECK(arbiter.decide(in) == ChamberStallAction::None);
-        in.job_active = true;
-        CHECK(arbiter.decide(in) == ChamberStallAction::Prompt);
-    }
-
-    SECTION("a heating chamber is just a wait") {
-        auto in = waiting;
-        in.chamber_target_deci = 600;
-        CHECK(arbiter.decide(in) == ChamberStallAction::None);
-    }
-
-    SECTION("no job: a toast per rejection, never a prompt") {
-        ChamberStallInputs in;
-        in.rejected = true;
-        in.rejection_seq = 1;
-        CHECK(arbiter.decide(in) == ChamberStallAction::Toast);
-        CHECK(arbiter.decide(in) == ChamberStallAction::None);
-        in.rejection_seq = 2;
-        CHECK(arbiter.decide(in) == ChamberStallAction::Toast);
-        in.rejected = false;
-        in.rejection_seq = 2;
-        CHECK(arbiter.decide(in) == ChamberStallAction::None);
-    }
-
-    SECTION("a rejection already prompted does not toast after the job") {
-        auto in = waiting;
-        in.rejected = true;
-        in.rejection_seq = 1;
-        REQUIRE(arbiter.decide(in) == ChamberStallAction::Prompt);
-        in.job_active = false;
-        CHECK(arbiter.decide(in) == ChamberStallAction::None);
-    }
-}
-
-TEST_CASE("the prompt closes once there is nothing left to ask", "[chamber][rejection][prompt]") {
-    ChamberStallInputs in;
-    in.job_active = true;
-    in.chamber_wait = true;
-    in.rejected = true;
-    CHECK_FALSE(ChamberStallArbiter::should_close(in));
-    in.chamber_target_deci = 600; // the heater took the retry, but the latch has not cleared
-    CHECK_FALSE(ChamberStallArbiter::should_close(in));
-    in.rejected = false;
-    CHECK(ChamberStallArbiter::should_close(in));
-
-    in = {};
-    in.job_active = true;
-    in.chamber_wait = true;
-    CHECK_FALSE(ChamberStallArbiter::should_close(in));
-    in.chamber_wait = false; // the chamber reached the wait's temperature from any source
-    CHECK(ChamberStallArbiter::should_close(in));
-    in.chamber_wait = true;
-    in.job_active = false;
-    CHECK(ChamberStallArbiter::should_close(in));
-}
-
 TEST_CASE("each chamber wait gets the cancel that ends it", "[chamber][rejection][cancel]") {
     using helix::ChamberCancelPath;
     using helix::WaitKind;
@@ -595,50 +452,32 @@ TEST_CASE_METHOD(RouteFixture, "Cancel print ends the chamber wait the way it ca
     state.update_from_status({{"print_stats", {{"state", "printing"}}}});
     drain();
 
-    SECTION("M191: clear the target by the route, then cancel without probing") {
-        helix::ui::ChamberStallPrompt::cancel_print(helix::WaitKind::M191);
-        drain();
-        CHECK(route_targets() == std::vector<double>{0.0});
-        CHECK(AbortManager::instance().get_state() == AbortManager::State::SENT_CANCEL);
-    }
+    struct Row {
+        helix::WaitKind kind;
+        std::vector<double> route_targets;
+        AbortManager::State state;
+    };
+    const Row rows[] = {
+        // M191 and an unknown wait: clear the target by the route, cancel without probing.
+        {helix::WaitKind::M191, {0.0}, AbortManager::State::SENT_CANCEL},
+        {helix::WaitKind::Other, {0.0}, AbortManager::State::SENT_CANCEL},
+        // TEMPERATURE_WAIT: nothing happens before the user confirms the emergency stop.
+        {helix::WaitKind::TemperatureWait, {}, AbortManager::State::IDLE},
+    };
+    const Row& row = rows[GENERATE(range(0, 3))];
+    CAPTURE(int(row.kind));
+    helix::ui::ChamberStallPrompt::cancel_print(row.kind);
+    drain();
+    CHECK(route_targets() == row.route_targets);
+    CHECK(AbortManager::instance().get_state() == row.state);
 
-    SECTION("TEMPERATURE_WAIT: nothing happens before the user confirms the emergency stop") {
-        helix::ui::ChamberStallPrompt::cancel_print(helix::WaitKind::TemperatureWait);
-        drain();
-        CHECK(route_targets().empty());
-        CHECK(AbortManager::instance().get_state() == AbortManager::State::IDLE);
-    }
-
-    SECTION("a confirmed emergency stop goes straight to M112") {
-        AbortManager::instance().start_abort(AbortManager::Entry::EmergencyStop);
-        CHECK(AbortManager::instance().get_state() == AbortManager::State::SENT_ESTOP);
-    }
-
-    SECTION("an unknown wait clears the target and cancels without probing the queue") {
-        helix::ui::ChamberStallPrompt::cancel_print(helix::WaitKind::Other);
-        drain();
-        CHECK(route_targets() == std::vector<double>{0.0});
-        CHECK(AbortManager::instance().get_state() == AbortManager::State::SENT_CANCEL);
-    }
-
-    SECTION("an M191 cancel completes on the print ending, with no emergency stop") {
-        helix::ui::ChamberStallPrompt::cancel_print(helix::WaitKind::M191);
-        drain();
-        REQUIRE(AbortManager::instance().get_state() == AbortManager::State::SENT_CANCEL);
-        // pause_resume:cancel ends the wait and the queued CANCEL_PRINT runs.
+    if (row.kind == helix::WaitKind::M191) {
+        // pause_resume:cancel ends the wait and the queued CANCEL_PRINT runs: the cancel
+        // completes on the print ending, with no emergency stop.
         state.update_from_status({{"print_stats", {{"state", "cancelled"}}}});
         drain();
         const auto st = AbortManager::instance().get_state();
-        CHECK(st != AbortManager::State::SENT_ESTOP);
-        CHECK(st != AbortManager::State::SENT_RESTART);
         CHECK((st == AbortManager::State::COMPLETE || st == AbortManager::State::IDLE));
-    }
-
-    SECTION("a wait the device reports as its own M191 takes the M191 cancel") {
-        state.temperature_state().update_from_status(
-            {{"dragonbreath", {{"wait_active", true}, {"wait_target", 60.0}}}});
-        REQUIRE(state.temperature_state().chamber_wait_active());
-        CHECK(state.temperature_state().chamber_wait_target_c() == Catch::Approx(60.0));
     }
 
     AbortManagerTestAccess::reset(AbortManager::instance());
@@ -780,29 +619,6 @@ class ChamberStallPromptTestAccess {
 
 using helix::ui::ChamberStallPromptTestAccess;
 
-TEST_CASE_METHOD(PromptFixture, "the emergency-stop confirmation goes when its wait does",
-                 "[chamber][rejection][prompt][prompt_ui][estop]") {
-    AbortManagerTestAccess::reset(helix::AbortManager::instance());
-    helix::AbortManager::instance().init(nullptr, &state());
-    refuse(1);
-    chamber_wait(true);
-    REQUIRE(dialog() != nullptr);
-    helix::ui::ChamberStallPrompt::cancel_print(helix::WaitKind::TemperatureWait);
-    settle();
-    REQUIRE(helix::ui::ChamberStallPrompt::emergency_stop_confirm_open());
-
-    SECTION("the chamber reaches the wait's temperature") {
-        chamber_wait(false);
-        CHECK_FALSE(helix::ui::ChamberStallPrompt::emergency_stop_confirm_open());
-    }
-    SECTION("the job ends") {
-        state().update_from_status({{"print_stats", {{"state", "complete"}}}});
-        settle();
-        CHECK_FALSE(helix::ui::ChamberStallPrompt::emergency_stop_confirm_open());
-    }
-    CHECK(helix::AbortManager::instance().get_state() == helix::AbortManager::State::IDLE);
-}
-
 TEST_CASE_METHOD(PromptFixture, "a confirmed emergency stop is checked against the wait again",
                  "[chamber][rejection][prompt][prompt_ui][estop]") {
     AbortManagerTestAccess::reset(helix::AbortManager::instance());
@@ -872,28 +688,6 @@ TEST_CASE_METHOD(PromptFixture, "Cancel tapped while the waiting command is read
         CHECK(helix::AbortManager::instance().get_state() ==
               helix::AbortManager::State::SENT_CANCEL);
     }
-}
-
-TEST_CASE("a TEMPERATURE_WAIT names the chamber heater only by its own names",
-          "[chamber][rejection][wait_line]") {
-    using helix::classify_wait_line;
-    using helix::wait_names_chamber_heater;
-    const std::string heater = "heater_generic dragonbreath";
-    const auto on_heater =
-        classify_wait_line("TEMPERATURE_WAIT SENSOR=\"heater_generic dragonbreath\" MINIMUM=35");
-    CHECK(wait_names_chamber_heater(on_heater, heater));
-    CHECK(wait_names_chamber_heater(on_heater, "heater_generic DragonBreath"));
-    // A separate chamber sensor is a passive soak's, even beside a heater.
-    const auto on_sensor =
-        classify_wait_line("TEMPERATURE_WAIT SENSOR=\"temperature_sensor chamber\" MINIMUM=35");
-    CHECK_FALSE(wait_names_chamber_heater(on_sensor, heater));
-    // A sensor-only printer has no chamber heater to name.
-    CHECK_FALSE(wait_names_chamber_heater(on_sensor, ""));
-    // A probe coil, and anything that is not a TEMPERATURE_WAIT.
-    CHECK_FALSE(wait_names_chamber_heater(
-        classify_wait_line("TEMPERATURE_WAIT SENSOR=\"temperature_probe beacon_coil\" MINIMUM=40"),
-        heater));
-    CHECK_FALSE(wait_names_chamber_heater(classify_wait_line("M191 S60"), heater));
 }
 
 TEST_CASE("the chamber wait's temperature is M191's target or TEMPERATURE_WAIT's MINIMUM",

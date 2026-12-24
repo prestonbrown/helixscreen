@@ -1,22 +1,21 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_hardware_validator.cpp
- * @brief HardwareValidator over the hardware inventory: what is new, what is not
- *        found, and the notices each earns
- */
-
 #include "../test_helpers/config_test_access.h"
+#include "../test_helpers/fresh_printer_state.h"
 #include "../test_helpers/notice_capture.h"
 #include "../test_helpers/sensor_manager_test_access.h"
+#include "../test_helpers/subject_notifications.h"
 #include "config.h"
 #include "filament_sensor_manager.h"
 #include "filament_sensor_types.h"
 #include "hardware_inventory.h"
+#include "hardware_role_registry.h"
 #include "hardware_validator.h"
 #include "moonraker_client_mock.h"
 #include "printer_discovery.h"
+#include "printer_hardware_validation_state.h"
+#include "printer_state.h"
 
 #include <algorithm>
 #include <string>
@@ -124,13 +123,8 @@ TEST_CASE_METHOD(ValidatorFixture, "A new item gets one notice, ever", "[hardwar
     inventory::MissingNoticeGate::instance().reset();
     connect(&count);
     CHECK(count == 0);
-}
 
-TEST_CASE_METHOD(ValidatorFixture, "Answering a new item takes it off the new list",
-                 "[hardware][validator]") {
-    client.set_fans({"fan", "fan_generic bed_fans"});
-    REQUIRE(lists(connect().newly_discovered, "fan_generic bed_fans"));
-
+    // Answering an item takes it off the new list.
     HardwareValidator::set_inventory_state(&config, "fan_generic bed_fans", Stored::Acknowledged);
     CHECK_FALSE(lists(connect().newly_discovered, "fan_generic bed_fans"));
 }
@@ -171,20 +165,6 @@ TEST_CASE_METHOD(ValidatorFixture, "A missing acknowledged item warns once per b
     }
 }
 
-TEST_CASE_METHOD(ValidatorFixture, "Missing role hardware warns until its role is re-pointed",
-                 "[hardware][validator]") {
-    client.set_fans({"fan", "heater_fan hotend_fan", "heater_fan other"});
-    printer({{"fans", {{"part", "fan"}, {"hotend", "heater_fan hotend_fan"}}}});
-    connect();
-    REQUIRE(stored("heater_fan hotend_fan") == Stored::Seen);
-
-    client.set_fans({"fan", "heater_fan other"});
-    CHECK(lists(connect().expected_missing, "heater_fan hotend_fan"));
-
-    config.set<std::string>(config.df() + "fans/hotend", "heater_fan other");
-    CHECK_FALSE(lists(connect().expected_missing, "heater_fan hotend_fan"));
-}
-
 TEST_CASE_METHOD(ValidatorFixture, "A saved filament sensor that disappeared is flagged",
                  "[hardware][validator]") {
     seed_saved_filament_sensors("filament_switch_sensor runout");
@@ -194,34 +174,34 @@ TEST_CASE_METHOD(ValidatorFixture, "A saved filament sensor that disappeared is 
     CHECK(lists(connect().expected_missing, "filament_switch_sensor runout"));
 }
 
-TEST_CASE_METHOD(ValidatorFixture, "A missing extruder is critical unless ignored",
+TEST_CASE_METHOD(ValidatorFixture,
+                 "A missing extruder is critical and announced once per boot unless ignored",
                  "[hardware][validator]") {
     client.set_heaters({"heater_bed"});
+    auto errors = [&] {
+        helix::test::ScopedNoticeCapture notices;
+        HardwareValidator validator;
+        validator.notify_user(validator.validate(&config, client.hardware()));
+        return std::count_if(notices.all().begin(), notices.all().end(),
+                             [](const auto& n) { return n.severity == NoticeSeverity::ERROR; });
+    };
+    CHECK(errors() == 1);
+    CHECK(errors() == 0);                             // a reconnect
+    inventory::MissingNoticeGate::instance().reset(); // the next boot
+    CHECK(errors() == 1);
     REQUIRE(connect().has_critical());
     HardwareValidator::set_inventory_state(&config, "extruder", Stored::Ignored);
     CHECK_FALSE(connect().has_critical());
-}
 
-TEST_CASE("kinematics none skips the extruder check", "[hardware][validator]") {
+    // A printer with no kinematics has no extruder to miss.
     PrinterDiscovery hw;
     hw.parse_objects(json::array({"heater_bed"}));
     hw.parse_config_keys(json{{"printer", {{"kinematics", "none"}}}});
-    HardwareValidator validator;
-    CHECK_FALSE(validator.validate(nullptr, hw).has_critical());
+    CHECK_FALSE(HardwareValidator().validate(nullptr, hw).has_critical());
 }
 
-TEST_CASE_METHOD(ValidatorFixture, "A filament system's own sensors are never new",
-                 "[hardware][validator]") {
-    client.set_additional_objects({"AFC"});
-    client.set_filament_sensors(
-        {"filament_switch_sensor tool_start", "filament_switch_sensor tool_end"});
-    REQUIRE(client.hardware().mmu_type() == AmsType::AFC);
-    const auto result = connect();
-    CHECK_FALSE(lists(result.newly_discovered, "filament_switch_sensor tool_start"));
-    CHECK_FALSE(lists(result.newly_discovered, "filament_switch_sensor tool_end"));
-}
-
-TEST_CASE_METHOD(ValidatorFixture, "A filament system's own sensors are never reported missing",
+TEST_CASE_METHOD(ValidatorFixture,
+                 "A filament system's own sensors are never new or reported missing",
                  "[hardware][validator]") {
     const std::vector<std::string> owned = {
         "filament_switch_sensor Ace2_1_hub_Hub", "filament_switch_sensor virtual_bypass",
@@ -247,6 +227,12 @@ TEST_CASE_METHOD(ValidatorFixture, "A filament system's own sensors are never re
         CHECK_FALSE(lists(result.expected_missing, name));
     }
     CHECK(lists(result.expected_missing, gone));
+
+    client.set_filament_sensors(
+        {"filament_switch_sensor tool_start", "filament_switch_sensor tool_end"});
+    const auto later = connect();
+    CHECK_FALSE(lists(later.newly_discovered, "filament_switch_sensor tool_start"));
+    CHECK_FALSE(lists(later.newly_discovered, "filament_switch_sensor tool_end"));
 }
 
 TEST_CASE_METHOD(ValidatorFixture, "A detected filament system that goes away warns",
@@ -294,37 +280,6 @@ TEST_CASE_METHOD(ValidatorFixture, "Missing and new hardware each get their noti
     CHECK(told_new);
 }
 
-TEST_CASE_METHOD(ValidatorFixture, "A missing extruder is announced once per boot",
-                 "[hardware][validator]") {
-    client.set_heaters({"heater_bed"});
-    auto errors = [&] {
-        helix::test::ScopedNoticeCapture notices;
-        HardwareValidator validator;
-        validator.notify_user(validator.validate(&config, client.hardware()));
-        return std::count_if(notices.all().begin(), notices.all().end(),
-                             [](const auto& n) { return n.severity == NoticeSeverity::ERROR; });
-    };
-    CHECK(errors() == 1);
-    CHECK(errors() == 0);                             // a reconnect
-    inventory::MissingNoticeGate::instance().reset(); // the next boot
-    CHECK(errors() == 1);
-}
-
-TEST_CASE_METHOD(ValidatorFixture, "A pass that shows no notice spends no warning",
-                 "[hardware][validator]") {
-    client.set_leds({"neopixel lights"});
-    connect();
-    HardwareValidator::set_inventory_state(&config, "neopixel lights", Stored::Acknowledged);
-    client.set_leds({});
-
-    // Setup is running: the discovery validates but shows nothing.
-    REQUIRE(lists(HardwareValidator().validate(&config, client.hardware()).expected_missing,
-                  "neopixel lights"));
-    size_t count = 0;
-    connect(&count);
-    CHECK(count == 1);
-}
-
 // A sensor role held by a sensor discovery no longer lists
 
 namespace {
@@ -338,18 +293,6 @@ void discover_filament_sensors(MoonrakerClientMock& client, const std::vector<st
     auto& fsm = FilamentSensorManager::instance();
     fsm.discover(client.hardware());
     fsm.load_settings();
-}
-
-/// Saved settings: the runout role on @p runout, every other name with none.
-void seed_runout_role(const std::string& runout, const std::vector<std::string>& others) {
-    json sensors = json::array(
-        {{{"klipper_name", runout}, {"role", "runout"}, {"enabled", true}, {"type", "switch"}}});
-    for (const auto& name : others) {
-        sensors.push_back(
-            {{"klipper_name", name}, {"role", "none"}, {"enabled", true}, {"type", "switch"}});
-    }
-    Config* global = Config::get_instance();
-    global->get_json(global->df() + "filament_sensors") = {{"sensors", sensors}};
 }
 
 /// Runs every sensor manager in sync mode on a printer of its own, and forgets that
@@ -409,17 +352,28 @@ size_t role_warnings(const helix::test::ScopedNoticeCapture& notices) {
 } // namespace
 
 TEST_CASE_METHOD(ValidatorFixture,
-                 "A role on a sensor discovery does not list is told once, naming role and sensor",
+                 "A role on a sensor discovery does not list is told once each time it goes",
                  "[hardware][validator][missing_role]") {
     ScopedFilamentPrinter scoped;
-    seed_runout_role(kGoneSensor, {kLiveSensor});
+    seed_roles({{kGoneSensor, "runout"}, {kLiveSensor, "none"}});
+    helix::test::ScopedNoticeCapture notices;
+    HardwareValidator validator;
+    const auto pass = [&] {
+        auto result = validator.validate(&config, client.hardware());
+        validator.notify_user(result);
+        return result;
+    };
+
+    // Settings loaded, discovery not yet: nothing says what is present.
+    FilamentSensorManager::instance().load_settings();
+    CHECK(FilamentSensorManager::instance().missing_role_holders().empty());
+    pass();
+    CHECK(role_warnings(notices) == 0);
+
     discover_filament_sensors(client, {kLiveSensor});
     // Also a Hardware Health row: the role notice tells it, the count of others does not.
     HardwareValidator::set_inventory_state(&config, kGoneSensor, Stored::Acknowledged);
-
-    helix::test::ScopedNoticeCapture notices;
-    HardwareValidator validator;
-    validator.notify_user(validator.validate(&config, client.hardware()));
+    pass();
     REQUIRE(role_warnings(notices) == 1);
     CHECK(std::count_if(notices.all().begin(), notices.all().end(), [](const Notice& n) {
               return n.severity == NoticeSeverity::WARNING;
@@ -432,55 +386,25 @@ TEST_CASE_METHOD(ValidatorFixture,
 
     // A reconnect with the same sensors repeats nothing.
     discover_filament_sensors(client, {kLiveSensor});
-    validator.notify_user(validator.validate(&config, client.hardware()));
+    pass();
     CHECK(role_warnings(notices) == 1);
-}
-
-TEST_CASE_METHOD(ValidatorFixture, "A missing sensor role is not told before discovery has run",
-                 "[hardware][validator][missing_role]") {
-    ScopedFilamentPrinter scoped;
-    seed_runout_role(kGoneSensor, {kLiveSensor});
-    // Settings loaded, discovery not yet: nothing says what is present.
-    FilamentSensorManager::instance().load_settings();
-    CHECK(FilamentSensorManager::instance().missing_role_holders().empty());
-
-    helix::test::ScopedNoticeCapture notices;
-    HardwareValidator validator;
-    validator.notify_user(validator.validate(&config, client.hardware()));
-    CHECK(role_warnings(notices) == 0);
-}
-
-TEST_CASE_METHOD(ValidatorFixture, "A sensor role whose sensor comes back clears, and warns again",
-                 "[hardware][validator][missing_role]") {
-    ScopedFilamentPrinter scoped;
-    seed_runout_role(kGoneSensor, {kLiveSensor});
-    helix::test::ScopedNoticeCapture notices;
-    HardwareValidator validator;
-
-    discover_filament_sensors(client, {kLiveSensor});
-    validator.notify_user(validator.validate(&config, client.hardware()));
-    REQUIRE(role_warnings(notices) == 1);
 
     // Back after a Klipper restart: the role works again and nothing is missing.
     discover_filament_sensors(client, {kLiveSensor, kGoneSensor});
-    const auto back = validator.validate(&config, client.hardware());
-    CHECK(back.missing_sensor_roles.empty());
-    validator.notify_user(back);
+    CHECK(pass().missing_sensor_roles.empty());
     CHECK(role_warnings(notices) == 1);
-    sensors::SensorEntry entry;
-    REQUIRE(FilamentSensorManager::instance().find(kGoneSensor, entry));
-    CHECK(entry.role == static_cast<uint8_t>(FilamentSensorRole::RUNOUT));
+    CHECK(role_of(kGoneSensor) == static_cast<uint8_t>(FilamentSensorRole::RUNOUT));
 
     // Gone again in the same boot: news again.
     discover_filament_sensors(client, {kLiveSensor});
-    validator.notify_user(validator.validate(&config, client.hardware()));
+    pass();
     CHECK(role_warnings(notices) == 2);
 }
 
 TEST_CASE_METHOD(ValidatorFixture, "A saved role on a missing sensor survives a save until moved",
                  "[hardware][validator][missing_role]") {
     ScopedFilamentPrinter scoped;
-    seed_runout_role(kGoneSensor, {kLiveSensor});
+    seed_roles({{kGoneSensor, "runout"}, {kLiveSensor, "none"}});
     discover_filament_sensors(client, {kLiveSensor});
     auto& fsm = FilamentSensorManager::instance();
     const auto runout = static_cast<uint8_t>(FilamentSensorRole::RUNOUT);
@@ -516,18 +440,25 @@ TEST_CASE_METHOD(ValidatorFixture, "A saved role on a missing sensor survives a 
     CHECK(role_warnings(notices) == 0);
 }
 
-TEST_CASE_METHOD(ValidatorFixture,
-                 "A role picked on a missing per-lane holder takes RUNOUT from no live lane",
+TEST_CASE_METHOD(ValidatorFixture, "A role picked on a missing holder takes it from no live one",
                  "[hardware][validator][missing_role]") {
     ScopedFilamentPrinter scoped;
-    const std::vector<std::string> live = {"filament_switch_sensor e0_filament",
-                                           "filament_switch_sensor e1_filament",
-                                           "filament_switch_sensor e2_filament"};
-    const std::string gone = "filament_switch_sensor e3_filament";
-    // e3 held RUNOUT when it was last seen, as each live lane does.
-    seed_roles({{live[0], "runout"}, {live[1], "runout"}, {live[2], "runout"}, {gone, "runout"}});
+    const bool per_lane = GENERATE(true, false);
+    CAPTURE(per_lane);
+    // Per lane, e3 held RUNOUT when it was last seen, as each live lane does.
+    const std::vector<std::string> live =
+        per_lane ? std::vector<std::string>{"filament_switch_sensor e0_filament",
+                                            "filament_switch_sensor e1_filament",
+                                            "filament_switch_sensor e2_filament"}
+                 : std::vector<std::string>{kLiveSensor};
+    const std::string gone = per_lane ? "filament_switch_sensor e3_filament" : kGoneSensor;
+    std::vector<std::pair<std::string, std::string>> saved;
+    for (const auto& name : live) {
+        saved.emplace_back(name, "runout");
+    }
+    saved.emplace_back(gone, per_lane ? "runout" : "toolhead");
+    seed_roles(saved);
     discover_filament_sensors(client, live);
-    REQUIRE(missing_holds(gone, FilamentSensorRole::RUNOUT));
 
     auto& fsm = FilamentSensorManager::instance();
     const auto runout = static_cast<uint8_t>(FilamentSensorRole::RUNOUT);
@@ -539,30 +470,17 @@ TEST_CASE_METHOD(ValidatorFixture,
     }
     CHECK(missing_holds(gone, FilamentSensorRole::RUNOUT));
 
-    // Giving RUNOUT to a live lane keeps the other lane's missing holder.
-    fsm.set_role(live[0], runout);
-    CHECK(missing_holds(gone, FilamentSensorRole::RUNOUT));
-    CHECK(role_of(live[1]) == runout);
-}
-
-TEST_CASE_METHOD(ValidatorFixture,
-                 "A role picked on a missing holder leaves the live holder its role",
-                 "[hardware][validator][missing_role]") {
-    ScopedFilamentPrinter scoped;
-    seed_roles({{kLiveSensor, "runout"}, {kGoneSensor, "toolhead"}});
-    discover_filament_sensors(client, {kLiveSensor});
-    auto& fsm = FilamentSensorManager::instance();
-    const auto runout = static_cast<uint8_t>(FilamentSensorRole::RUNOUT);
-    REQUIRE(role_of(kLiveSensor) == runout);
-
-    fsm.set_role(kGoneSensor, runout);
-    CHECK(role_of(kLiveSensor) == runout);
-    CHECK(missing_holds(kGoneSensor, FilamentSensorRole::RUNOUT));
+    if (per_lane) {
+        // Giving RUNOUT to a live lane keeps the other lane's missing holder.
+        fsm.set_role(live[0], runout);
+        CHECK(missing_holds(gone, FilamentSensorRole::RUNOUT));
+        CHECK(role_of(live[1]) == runout);
+    }
 
     // None drops the missing holder and nothing else.
-    fsm.set_role(kGoneSensor, 0);
+    fsm.set_role(gone, 0);
     CHECK(fsm.missing_role_holders().empty());
-    CHECK(role_of(kLiveSensor) == runout);
+    CHECK(role_of(live[0]) == runout);
 }
 
 TEST_CASE_METHOD(ValidatorFixture, "A missing role on a filament system's own sensor is not told",
@@ -579,4 +497,139 @@ TEST_CASE_METHOD(ValidatorFixture, "A missing role on a filament system's own se
     const auto result = validator.validate(&config, client.hardware());
     REQUIRE(result.missing_sensor_roles.size() == 1);
     CHECK(result.missing_sensor_roles[0].klipper_name == kGoneSensor);
+}
+
+// The hardware validation subjects: what a verdict publishes to the Settings panel.
+
+namespace {
+
+int json_number(const char* subject) {
+    return lv_subject_get_int(lv_xml_get_subject(nullptr, subject));
+}
+
+std::string text(const char* subject) {
+    return lv_subject_get_string(lv_xml_get_subject(nullptr, subject));
+}
+
+HardwareValidationResult verdict(int critical, int missing, int fresh) {
+    HardwareValidationResult r;
+    for (int i = 0; i < critical; ++i) {
+        r.critical_missing.push_back(
+            HardwareIssue::critical("heater" + std::to_string(i), HardwareType::HEATER, "Missing"));
+    }
+    for (int i = 0; i < missing; ++i) {
+        r.expected_missing.push_back(
+            HardwareIssue::warning("sensor" + std::to_string(i), HardwareType::SENSOR, "Missing"));
+    }
+    for (int i = 0; i < fresh; ++i) {
+        r.newly_discovered.push_back(
+            HardwareIssue::info("fan" + std::to_string(i), HardwareType::FAN, "New"));
+    }
+    return r;
+}
+
+} // namespace
+
+TEST_CASE_METHOD(FreshRegisteredPrinterState,
+                 "a hardware verdict publishes its counts, badge and wording",
+                 "[characterization][hardware-validation]") {
+    constexpr int kInfo = static_cast<int>(HardwareStatusLevel::INFO);
+    const struct {
+        int critical, missing, fresh, level;
+        const char *title, *detail, *label;
+    } rows[] = {
+        {0, 0, 0, 0, "All Healthy", "All configured hardware detected", "No Hardware Issues"},
+        {2, 0, 0, 2, "2 Issues Detected", "2 critical", "2 Hardware Issues"},
+        {0, 1, 0, 1, "1 Issue Detected", "1 missing", "1 Hardware Issue"},
+        // New hardware is no issue: the headline counts it as new items.
+        {0, 0, 3, kInfo, "3 new items", "Nothing is missing", "3 new items"},
+        {1, 2, 1, 2, "4 Issues Detected", "1 critical, 2 missing, 1 new", "4 Hardware Issues"},
+        {1, 0, 1, 2, "2 Issues Detected", "1 critical, 1 new", "2 Hardware Issues"},
+    };
+    auto& validation = state.hardware_validation_state();
+    for (const auto& row : rows) {
+        INFO(row.critical << " critical, " << row.missing << " missing, " << row.fresh << " new");
+        validation.set_hardware_validation_result(verdict(row.critical, row.missing, row.fresh));
+        CHECK(json_number("hardware_critical_count") == row.critical);
+        CHECK(json_number("hardware_warning_count") == row.missing);
+        CHECK(json_number("hardware_info_count") == row.fresh);
+        CHECK(json_number("hardware_status_level") == row.level);
+        CHECK(text("hardware_status_title") == row.title);
+        CHECK(text("hardware_status_detail") == row.detail);
+        CHECK(text("hardware_issues_label") == row.label);
+        CHECK(validation.has_hardware_issues() == (row.critical + row.missing + row.fresh > 0));
+        CHECK(validation.get_hardware_validation_result().expected_missing.size() ==
+              static_cast<size_t>(row.missing));
+    }
+}
+
+TEST_CASE_METHOD(FreshRegisteredPrinterState, "a new hardware verdict repaints both status labels",
+                 "[characterization][hardware-validation]") {
+    SubjectNotifications title(lv_xml_get_subject(nullptr, "hardware_status_title"));
+    SubjectNotifications detail(lv_xml_get_subject(nullptr, "hardware_status_detail"));
+    state.hardware_validation_state().set_hardware_validation_result(verdict(1, 0, 0));
+    CHECK(title.count == 1);
+    CHECK(detail.count == 1);
+}
+
+// TDD tests for registry-driven role validation in HardwareValidator.
+//
+// Production flow: fan and heater roles are resolved+persisted to config (pre-heal)
+// by FanRoleConfig::from_config and the heater heal block in the discovery sequence,
+// BEFORE HardwareValidator::validate() runs. When a pre-heal fires, validate() sees
+// Tier 0 Resolved and stays silent. A role naming hardware the inventory has seen
+// and discovery no longer reports surfaces as expected_missing.
+//
+// Populate pattern: MoonrakerClientMock::set_fans/set_heaters + client.hardware()
+// Config pattern:   local Config with v3 format via setup_printer_data()
+
+// Local test fixture (separate name from helix::HardwareValidatorConfigFixture
+// in test_hardware_validator.cpp to avoid ODR collision)
+namespace helix {
+class RoleValidatorFixture {
+  protected:
+    Config config;
+    MoonrakerClientMock client;
+
+    void setup_printer_data(const json& printer_data) {
+        helix::setup_printer_data(config, printer_data);
+    }
+
+    void setup_minimal(const json& fans_node = json::object(),
+                       const json& heaters_node = json::object(),
+                       const json& ignored_list = json::array()) {
+        json inventory = json::object();
+        for (const auto& name : ignored_list) {
+            inventory[name.get<std::string>()] = "ignored";
+        }
+        json printer = {{"moonraker_host", "127.0.0.1"},
+                        {"moonraker_port", 7125},
+                        {"hardware", {{"inventory", inventory}}}};
+        if (!fans_node.empty())
+            printer["fans"] = fans_node;
+        if (!heaters_node.empty())
+            printer["heaters"] = heaters_node;
+        setup_printer_data(printer);
+    }
+};
+} // namespace helix
+
+// load_seen_hardware: every fan and heater the inventory has an entry for
+
+TEST_CASE_METHOD(helix::RoleValidatorFixture,
+                 "load_seen_hardware reads the fans and heaters of the inventory",
+                 "[hwvalidate][roles][2044]") {
+    setup_minimal();
+    config.set<json>(config.df() + "hardware/inventory", {{"extruder", "seen"},
+                                                          {"heater_bed", "acknowledged"},
+                                                          {"fan", "seen"},
+                                                          {"fan_generic chamber", "new"},
+                                                          {"neopixel lights", "acknowledged"}});
+
+    const helix::SeenHardware seen = HardwareValidator::load_seen_hardware(&config);
+
+    const std::vector<std::string> fans = {"fan", "fan_generic chamber"};
+    const std::vector<std::string> heaters = {"extruder", "heater_bed"};
+    CHECK(seen.fans == fans);
+    CHECK(seen.heaters == heaters);
 }

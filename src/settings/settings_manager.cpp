@@ -78,6 +78,9 @@ static constexpr settings::PersistedSetting kSettings[] = {
     // bed_drying::EnclosureStyle: 0=Auto, 1=Enclosed, 2=Open
     {"settings_enclosure_style", "enclosure_style", Scope::PerPrinter, false, 0, 0, 2,
      "enclosure_style"},
+    // build_plate::Plate: 0=Not set, then its plates in order
+    {"settings_build_plate", "build_plate", Scope::PerPrinter, false, 0, 0,
+     static_cast<int>(helix::build_plate::kPlateCount) - 1, "build_plate"},
     // mm/s
     {"settings_extrude_speed", "filament/extrude_speed", Scope::PerPrinter, false, 5, 1, 50,
      "extrude_speed"},
@@ -402,6 +405,10 @@ void SettingsManager::set_enclosure_style(helix::bed_drying::EnclosureStyle styl
     get_printer_state().refresh_bed_drying_capability();
 }
 
+void SettingsManager::set_build_plate(helix::build_plate::Plate plate) {
+    settings_.set(Key::BuildPlate, static_cast<int>(plate));
+}
+
 helix::bed_drying::RunRecord SettingsManager::get_bed_drying_record() const {
     helix::bed_drying::RunRecord r;
     Config* config = Config::get_instance();
@@ -529,7 +536,8 @@ std::string SettingsManager::get_toolhead_style_options() {
            "\nBambu Lab\nEnder 3\nXOL\nSnapmaker U1"
            "\nFlashForge AD5\nFlashForge Creator 5\nElegoo Centauri\nArtillery M1"
            "\nQidi\nSovol SV08\nMedusaHC\nSovol Zero"
-           "\nAnycubic Kobra S1\nEVA\nQidi X-3";
+           "\nAnycubic Kobra S1\nEVA\nQidi X-3\nCreality CR-10\nRatRig EVA 3\nRatRig V-Core "
+           "4\nPrusa MK4";
 }
 
 void SettingsManager::on_language_changed() {

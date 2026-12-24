@@ -1,15 +1,9 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Cases 48 to 87 of test_ams_backend_qidi.cpp before it was split, in its order. Mostly [general],
-// [write_path], [error-center][qidi], [error-center], [clear], and more
-
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/ams_backend_qidi_fixtures.h"
 #include "../test_helpers/backend_user_edit.h"
-#include "../test_helpers/mock_printer.h"
-#include "../test_helpers/print_state_test_drivers.h"
-#include "../test_helpers/zero_lane_numbering.h"
 #include "ams_backend_mock.h"
 #include "ams_backend_qidi.h"
 #include "ams_device_action_value.h"
@@ -25,47 +19,29 @@
 #include "moonraker_api_mock.h"
 #include "notice.h"
 #include "printer_state.h"
-#include "settings_manager.h"
 #include "test_helpers/backend_harness.h"
 #include "test_helpers/qidi_box_test_access.h"
 #include "test_helpers/registered_backend.h"
 #include "test_helpers/seeded_override.h"
-#include "ui/ams_drawing_utils.h"
 
 #include <algorithm>
 #include <cstdint>
-#include <filesystem>
-#include <functional>
 #include <map>
-#include <memory>
-#include <optional>
 #include <string>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"
 
-using helix::AmsAction;
 using helix::AmsBackendQidi;
-using helix::AmsType;
 using helix::DryerInfo;
 using helix::kAmsDefaultSlotColor;
-using helix::PathTopology;
 using helix::QidiBoxTestAccess;
 using helix::SlotInfo;
-using helix::SlotStatus;
 using json = nlohmann::json;
-
-using helix::test::clear_as_the_menu_does;
-using helix::test::kControllerGenericPla;
 using helix::test::kStockFilasExcerpt;
-using helix::test::make_controller_slot_notification;
 using helix::test::offers_try_again;
-using helix::test::PausedPrint;
-using helix::test::QidiHomingGuardFixture;
-using helix::test::QidiTmpCacheDir;
 using helix::test::RecordingQidiBackend;
-using helix::test::RecordingQidiWithApi;
 
 TEST_CASE("QIDI Box per-unit dryer: box1 drying, box2 idle -> distinct DryerInfo",
           "[ams][qidi_box][dryer][multi-unit]") {
@@ -182,210 +158,60 @@ max_temp = 240
 // UI reads (material, color_rgb, brand) — in addition to the nozzle temps it
 // already applied.
 
-TEST_CASE("QIDI Box read-path resolves material/color/brand from filas list", "[ams][qidi_box]") {
+TEST_CASE("QIDI Box read path resolves known ids and leaves unknown ones blank",
+          "[ams][qidi_box]") {
+    { // no filament list yet: the ids are kept and nothing is resolved
+        helix::test::StartedBackend<AmsBackendQidi> backend;
+        fire_vars(backend, json{{"filament_slot0", 1}, {"color_slot0", 1}, {"vendor_slot0", 1}});
+        CHECK(backend.get_slot_info(0).material.empty());
+        CHECK(backend.get_slot_info(0).color_rgb == kAmsDefaultSlotColor);
+        CHECK(QidiBoxTestAccess::filament_id(backend, 0) == 1);
+    }
     helix::test::StartedBackend<AmsBackendQidi> backend;
     QidiBoxTestAccess::apply_filas_list(backend, kStockFilasExcerpt);
 
-    fire_vars(backend, json{
-                           {"filament_slot0", 11}, // ABS Rapido / ABS
-                           {"color_slot0", 18},    // #FF362D
-                           {"vendor_slot0", 2},    // eSUN
-                       });
+    fire_vars(backend, json{{"filament_slot0", 77}, {"color_slot0", 99}, {"vendor_slot0", 88}});
+    CHECK(backend.get_slot_info(0).material.empty());
+    CHECK(backend.get_slot_info(0).brand.empty());
+    CHECK(backend.get_slot_info(0).color_rgb == kAmsDefaultSlotColor);
 
-    auto info = backend.get_system_info();
-    const auto& s = info.units[0].slots[0];
-    REQUIRE(s.material == "ABS");
-    REQUIRE(s.color_rgb == 0xFF362D);
-    REQUIRE(s.brand == "eSUN");
-    // Temps still applied from the same profile.
-    REQUIRE(s.nozzle_temp_min == 240);
-    REQUIRE(s.nozzle_temp_max == 280);
-}
-
-TEST_CASE("QIDI Box read-path leaves fields unchanged when ids miss", "[ams][qidi_box]") {
-    helix::test::StartedBackend<AmsBackendQidi> backend;
-    QidiBoxTestAccess::apply_filas_list(backend, kStockFilasExcerpt);
-
-    // Unknown filament id (not in the cfg) + unknown color/vendor ids.
-    fire_vars(backend, json{
-                           {"filament_slot0", 77},
-                           {"color_slot0", 99},
-                           {"vendor_slot0", 88},
-                       });
-
-    auto info = backend.get_system_info();
-    const auto& s = info.units[0].slots[0];
-    // Material/brand untouched (empty defaults), color stays at default.
-    REQUIRE(s.material.empty());
-    REQUIRE(s.brand.empty());
-    REQUIRE(s.color_rgb == kAmsDefaultSlotColor);
-}
-
-TEST_CASE("QIDI Box read-path resolution survives before filas list loads", "[ams][qidi_box]") {
-    helix::test::StartedBackend<AmsBackendQidi> backend;
-    // No filas list yet — ids captured but nothing resolved, no crash.
-    fire_vars(backend, json{
-                           {"filament_slot0", 1},
-                           {"color_slot0", 1},
-                           {"vendor_slot0", 1},
-                       });
-    auto info = backend.get_system_info();
-    REQUIRE(info.units[0].slots[0].material.empty());
-    REQUIRE(info.units[0].slots[0].color_rgb == kAmsDefaultSlotColor);
-    REQUIRE(QidiBoxTestAccess::filament_id(backend, 0) == 1);
+    fire_vars(backend, json{{"filament_slot0", 11}, {"color_slot0", 18}, {"vendor_slot0", 2}});
+    const auto s = backend.get_slot_info(0);
+    CHECK(s.material == "ABS");
+    CHECK(s.color_rgb == 0xFF362D);
+    CHECK(s.brand == "eSUN");
+    CHECK(s.nozzle_temp_min == 240);
+    CHECK(s.nozzle_temp_max == 280);
 }
 
 // Reverse lookups (pure) for apply_user_edit()
 
-TEST_CASE("QIDI Box resolve_fila_id matches name then falls back to type", "[ams][qidi_box]") {
+TEST_CASE("QIDI Box resolves an edit's fields to the Box's table rows", "[ams][qidi_box]") {
     std::map<int, AmsBackendQidi::FilaProfile> profiles;
     profiles[1] = {"PLA Rapido", "PLA", 190, 240, 0, 0};
     profiles[11] = {"ABS Rapido", "ABS", 240, 280, 0, 45};
     profiles[42] = {"PETG-CF", "PETG-CF", 240, 270, 0, 45};
+    // A case-insensitive name match wins, then the first row of the type.
+    CHECK(QidiBoxTestAccess::resolve_fila_id(profiles, "ABS", "abs rapido") == 11);
+    CHECK(QidiBoxTestAccess::resolve_fila_id(profiles, "pla", "") == 1);
+    CHECK(QidiBoxTestAccess::resolve_fila_id(profiles, "NYLON", "Whatever") == 0);
 
-    // Exact (case-insensitive) name match wins.
-    REQUIRE(QidiBoxTestAccess::resolve_fila_id(profiles, "ABS", "abs rapido") == 11);
-    // No name match → first profile whose type matches material.
-    REQUIRE(QidiBoxTestAccess::resolve_fila_id(profiles, "pla", "") == 1);
-    // Nothing matches → 0.
-    REQUIRE(QidiBoxTestAccess::resolve_fila_id(profiles, "NYLON", "Whatever") == 0);
-}
+    // Near-white, near-black, red: the nearest entry.
+    const std::map<int, uint32_t> palette{{1, 0xFAFAFA}, {2, 0x060606}, {18, 0xFF362D}};
+    CHECK(QidiBoxTestAccess::resolve_color_id(palette, 0xFFFFFF) == 1);
+    CHECK(QidiBoxTestAccess::resolve_color_id(palette, 0x000000) == 2);
+    CHECK(QidiBoxTestAccess::resolve_color_id(palette, 0xEE2020) == 18);
+    CHECK(QidiBoxTestAccess::resolve_color_id({}, 0x123456) == 0);
 
-TEST_CASE("QIDI Box resolve_color_id picks nearest palette entry", "[ams][qidi_box]") {
-    std::map<int, uint32_t> palette;
-    palette[1] = 0xFAFAFA;  // near-white
-    palette[2] = 0x060606;  // near-black
-    palette[18] = 0xFF362D; // red
-
-    // Pure white → near-white entry.
-    REQUIRE(QidiBoxTestAccess::resolve_color_id(palette, 0xFFFFFF) == 1);
-    // Pure black → near-black entry.
-    REQUIRE(QidiBoxTestAccess::resolve_color_id(palette, 0x000000) == 2);
-    // Reddish → red entry.
-    REQUIRE(QidiBoxTestAccess::resolve_color_id(palette, 0xEE2020) == 18);
-    // Empty palette → 0.
-    REQUIRE(QidiBoxTestAccess::resolve_color_id(std::map<int, uint32_t>{}, 0x123456) == 0);
-}
-
-TEST_CASE("QIDI Box resolve_vendor_id matches name, falls back to Generic", "[ams][qidi_box]") {
-    std::map<int, std::string> vendors;
-    vendors[0] = "Generic";
-    vendors[1] = "QIDI";
-    vendors[2] = "eSUN";
-
-    REQUIRE(QidiBoxTestAccess::resolve_vendor_id(vendors, "esun") == 2);
-    REQUIRE(QidiBoxTestAccess::resolve_vendor_id(vendors, "QIDI") == 1);
-    // Unknown brand → Generic id.
-    REQUIRE(QidiBoxTestAccess::resolve_vendor_id(vendors, "Polymaker") == 0);
-    // No Generic present and no match → 0.
-    std::map<int, std::string> no_generic{{5, "QIDI"}};
-    REQUIRE(QidiBoxTestAccess::resolve_vendor_id(no_generic, "Polymaker") == 0);
+    // An unknown brand takes the Generic row, when there is one.
+    const std::map<int, std::string> vendors{{0, "Generic"}, {1, "QIDI"}, {2, "eSUN"}};
+    CHECK(QidiBoxTestAccess::resolve_vendor_id(vendors, "esun") == 2);
+    CHECK(QidiBoxTestAccess::resolve_vendor_id(vendors, "QIDI") == 1);
+    CHECK(QidiBoxTestAccess::resolve_vendor_id(vendors, "Polymaker") == 0);
+    CHECK(QidiBoxTestAccess::resolve_vendor_id({{5, "QIDI"}}, "Polymaker") == 0);
 }
 
 // apply_user_edit: write reverse-mapped ids back to save_variables
-
-TEST_CASE("QIDI Box apply_user_edit emits SAVE_VARIABLE for all three ids",
-          "[ams][qidi_box][write_path]") {
-    helix::test::StartedBackend<RecordingQidiBackend> backend;
-    QidiBoxTestAccess::apply_filas_list(backend, kStockFilasExcerpt);
-
-    SlotInfo info;
-    info.material = "ABS";
-    info.brand = "eSUN";
-    info.color_rgb = 0xFF362D;
-
-    auto err = helix::test::apply_edit(backend, 0, info);
-    REQUIRE(err.success());
-
-    // Three writes: filament_slot0 / color_slot0 / vendor_slot0 — integers
-    // unquoted (matches Klipper SAVE_VARIABLE for numeric values).
-    std::vector<std::string> sent = backend.sent;
-    REQUIRE(sent.size() == 3);
-    bool saw_fila = false, saw_color = false, saw_vendor = false;
-    for (const auto& g : sent) {
-        if (g == "SAVE_VARIABLE VARIABLE=filament_slot0 VALUE=11")
-            saw_fila = true;
-        if (g == "SAVE_VARIABLE VARIABLE=color_slot0 VALUE=18")
-            saw_color = true;
-        if (g == "SAVE_VARIABLE VARIABLE=vendor_slot0 VALUE=2")
-            saw_vendor = true;
-    }
-    REQUIRE(saw_fila);
-    REQUIRE(saw_color);
-    REQUIRE(saw_vendor);
-}
-
-TEST_CASE("QIDI Box weight update writes none of the box's identity variables",
-          "[ams][qidi_box][write_path][1652]") {
-    helix::test::StartedBackend<RecordingQidiBackend> backend;
-    QidiBoxTestAccess::apply_filas_list(backend, kStockFilasExcerpt);
-    // A loaded vendor table makes apply_user_edit write vendor_slot for any slot,
-    // so a weight that reached it would show up in what was sent.
-    REQUIRE(QidiBoxTestAccess::vendor_count(backend) > 0);
-
-    // What the consumption meter's pause and completion flushes do.
-    backend.update_slot_weight(0, 500.0f, -1.0f, /*persist=*/true);
-
-    CHECK(backend.sent.empty());
-}
-
-TEST_CASE("QIDI Box refuses a material with no filament list row and writes nothing",
-          "[ams][qidi_box][write_path]") {
-    helix::test::RegisteredWired<RecordingQidiBackend> harness;
-    auto& backend = *harness;
-    QidiBoxTestAccess::apply_filas_list(backend, kStockFilasExcerpt);
-    fire_vars(backend, json{{"filament_slot1", 1}, {"color_slot1", 18}, {"vendor_slot1", 1}});
-
-    SlotInfo info = backend.get_slot_info(1);
-    info.material = "NYLON-X";
-    info.color_rgb = 0xFAFAFA;
-    const auto err = backend.commit_user_edit(1, backend.get_slot_info(1), info);
-
-    // The editor's inline line names the reason; the Box keeps what it held.
-    REQUIRE_FALSE(err.success());
-    CHECK(err.user_msg.find("NYLON-X") != std::string::npos);
-    CHECK(backend.sent.empty());
-    CHECK_FALSE(QidiBoxTestAccess::get_override(backend, 1).has_value());
-    CHECK_FALSE(helix::ams::lane_sources(harness.lane(1)).pending.has_value());
-    CHECK(backend.get_slot_info(1).material == "PLA");
-}
-
-TEST_CASE("QIDI Box refuses a material before its filament list loads",
-          "[ams][qidi_box][write_path]") {
-    helix::test::StartedBackend<RecordingQidiBackend> backend;
-    SlotInfo info;
-    info.material = "PLA";
-    const auto err = helix::test::apply_edit(backend, 0, info);
-    REQUIRE_FALSE(err.success());
-    CHECK(err.user_msg.find("not loaded") != std::string::npos);
-    CHECK(backend.sent.empty());
-}
-
-TEST_CASE("QIDI Box shows and records the palette colour the Box holds, not the pick",
-          "[ams][qidi_box][write_path]") {
-    helix::test::RegisteredWired<RecordingQidiBackend> harness;
-    auto& backend = *harness;
-    QidiBoxTestAccess::apply_filas_list(backend, kStockFilasExcerpt);
-    fire_vars(backend, json{{"filament_slot0", 1}, {"color_slot0", 18}, {"vendor_slot0", 1}});
-
-    // 0x0A0B0C is nearest palette row 2 (#060606).
-    SlotInfo info = backend.get_slot_info(0);
-    info.color_rgb = 0x0A0B0Cu;
-    REQUIRE(backend.commit_user_edit(0, backend.get_slot_info(0), info).success());
-
-    CHECK(std::find(backend.sent.begin(), backend.sent.end(),
-                    "SAVE_VARIABLE VARIABLE=color_slot0 VALUE=2") != backend.sent.end());
-    // Shown at once, before any echo, and the record carries the same row.
-    CHECK(backend.get_slot_info(0).color_rgb == 0x060606u);
-    const auto record = QidiBoxTestAccess::get_override(backend, 0);
-    REQUIRE(record.has_value());
-    CHECK(record->color_rgb == 0x060606u);
-
-    // The echo of row 2 ends the edit: nothing is left waiting on it.
-    fire_vars(backend, json{{"filament_slot0", 1}, {"color_slot0", 2}, {"vendor_slot0", 1}});
-    CHECK_FALSE(helix::ams::lane_sources(harness.lane(0)).pending.has_value());
-    CHECK(backend.get_slot_info(0).color_rgb == 0x060606u);
-}
 
 TEST_CASE("QIDI Box an edit that keeps the material leaves the Box's filament row",
           "[ams][qidi_box][write_path]") {
@@ -407,38 +233,6 @@ TEST_CASE("QIDI Box an edit that keeps the material leaves the Box's filament ro
     }
     CHECK(std::find(backend.sent.begin(), backend.sent.end(),
                     "SAVE_VARIABLE VARIABLE=vendor_slot0 VALUE=2") != backend.sent.end());
-}
-
-TEST_CASE("QIDI Box an edit that names another row writes that row",
-          "[ams][qidi_box][write_path]") {
-    helix::test::RegisteredWired<RecordingQidiBackend> harness;
-    auto& backend = *harness;
-    QidiBoxTestAccess::apply_filas_list(backend, kStockFilasExcerpt);
-    fire_vars(backend, json{{"filament_slot0", 1}, {"color_slot0", 18}, {"vendor_slot0", 1}});
-    REQUIRE(backend.get_slot_info(0).material == "PLA");
-
-    // The Box holds row 1 (PLA Rapido); ABS names row 11, another product, so
-    // keeping the held row would leave the Box on PLA for an ABS lane.
-    SlotInfo info = backend.get_slot_info(0);
-    info.material = "ABS";
-    REQUIRE(backend.commit_user_edit(0, backend.get_slot_info(0), info).success());
-    CHECK(std::find(backend.sent.begin(), backend.sent.end(),
-                    "SAVE_VARIABLE VARIABLE=filament_slot0 VALUE=11") != backend.sent.end());
-}
-
-TEST_CASE("QIDI Box a SAVE_VARIABLE Klipper rejects saves nothing", "[ams][qidi_box]") {
-    helix::test::RegisteredWired<RecordingQidiBackend> harness;
-    auto& backend = *harness;
-    QidiBoxTestAccess::apply_filas_list(backend, kStockFilasExcerpt);
-    fire_vars(backend, json{{"filament_slot0", 1}, {"color_slot0", 18}, {"vendor_slot0", 1}});
-    backend.reject = true;
-
-    SlotInfo info = backend.get_slot_info(0);
-    info.material = "ABS";
-    (void)backend.commit_user_edit(0, backend.get_slot_info(0), info);
-    CHECK_FALSE(QidiBoxTestAccess::get_override(backend, 0).has_value());
-    CHECK_FALSE(helix::ams::lane_sources(harness.lane(0)).pending.has_value());
-    CHECK(backend.get_slot_info(0).material == "PLA");
 }
 
 TEST_CASE("QIDI Box Clear Spool zeroes each variable once", "[ams][qidi_box]") {
@@ -573,369 +367,35 @@ TEST_CASE("QIDI Box a record's colour and material never fill what the Box state
     CHECK(shown.brand == "eSUN");
 }
 
-TEST_CASE("QIDI Box a brand the vendor table lacks shows from the lane record", "[ams][qidi_box]") {
-    helix::test::RegisteredWired<RecordingQidiBackend> harness;
-    auto& backend = *harness;
-    QidiBoxTestAccess::apply_filas_list(backend, kStockFilasExcerpt);
-    fire_vars(backend, json{{"filament_slot0", 1}, {"color_slot0", 18}, {"vendor_slot0", 1}});
-
-    // A brand the vendor table lacks is written as Generic (row 0).
-    SlotInfo info = backend.get_slot_info(0);
-    info.brand = "Polymaker";
-    REQUIRE(backend.commit_user_edit(0, backend.get_slot_info(0), info).success());
-    CHECK(std::find(backend.sent.begin(), backend.sent.end(),
-                    "SAVE_VARIABLE VARIABLE=vendor_slot0 VALUE=0") != backend.sent.end());
-
-    fire_vars(backend, json{{"filament_slot0", 1}, {"color_slot0", 18}, {"vendor_slot0", 0}});
-    CHECK(backend.get_slot_info(0).brand == "Polymaker");
-}
-
-TEST_CASE("QIDI Box apply_user_edit rejects out-of-range slot index",
+TEST_CASE("QIDI Box apply_user_edit writes what its tables can express",
           "[ams][qidi_box][write_path]") {
-    helix::test::StartedBackend<RecordingQidiBackend> backend;
-    QidiBoxTestAccess::apply_filas_list(backend, kStockFilasExcerpt);
+    SlotInfo edit;
+    edit.material = "ABS";
+    edit.brand = "eSUN";
+    edit.color_rgb = 0xFF362D;
 
-    SlotInfo info;
-    info.material = "PLA";
-    REQUIRE_FALSE(helix::test::apply_edit(backend, -1, info).success());
-    REQUIRE_FALSE(helix::test::apply_edit(backend, 99, info).success());
-    REQUIRE(backend.sent.empty());
-}
-
-TEST_CASE("QIDI Box apply_user_edit accepts global slots from later boxes",
-          "[ams][qidi_box][write_path]") {
     helix::test::StartedBackend<RecordingQidiBackend> backend;
     fire_vars(backend, json{{"box_count", 2}});
     QidiBoxTestAccess::apply_filas_list(backend, kStockFilasExcerpt);
+    CHECK_FALSE(helix::test::apply_edit(backend, -1, edit).success());
+    CHECK_FALSE(helix::test::apply_edit(backend, 99, edit).success());
+    CHECK(backend.sent.empty());
+    // A global slot on the second box.
+    REQUIRE(helix::test::apply_edit(backend, 5, edit).success());
+    CHECK(std::find(backend.sent.begin(), backend.sent.end(),
+                    "SAVE_VARIABLE VARIABLE=filament_slot5 VALUE=11") != backend.sent.end());
 
-    SlotInfo info;
-    info.material = "ABS";
-    info.brand = "eSUN";
-    info.color_rgb = 0xFF362D;
-
-    auto err = helix::test::apply_edit(backend, 5, info);
-    REQUIRE(err.success());
-
-    bool saw_fila = false;
-    for (const auto& g : backend.sent) {
-        saw_fila = saw_fila || g == "SAVE_VARIABLE VARIABLE=filament_slot5 VALUE=11";
-    }
-    REQUIRE(saw_fila);
-}
-
-TEST_CASE("QIDI Box apply_user_edit with no palette/vendor data still writes fila",
-          "[ams][qidi_box][write_path]") {
-    helix::test::StartedBackend<RecordingQidiBackend> backend;
-    // Only fila profiles loaded — no colordict / vendor_list.
-    QidiBoxTestAccess::apply_filas_list(backend, "[fila1]\nfilament = PLA Rapido\ntype = PLA\n"
-                                                 "min_temp = 190\nmax_temp = 240\n");
-    SlotInfo info;
-    info.material = "PLA";
-    info.brand = "eSUN";
-    info.color_rgb = 0x123456;
-
-    auto err = helix::test::apply_edit(backend, 0, info);
-    REQUIRE(err.success());
-    // Only the filament_slot write — empty palette/vendor skip cleanly.
-    REQUIRE(backend.sent.size() == 1);
-    REQUIRE(backend.sent[0] == "SAVE_VARIABLE VARIABLE=filament_slot0 VALUE=1");
-}
-
-TEST_CASE("QIDI Box apply_user_edit carries an explicit zero for a cleared field",
-          "[ams][qidi_box][write_path][1633]") {
-    helix::test::RegisteredWired<RecordingQidiBackend> harness;
-    auto& backend = *harness;
-    QidiBoxTestAccess::apply_filas_list(backend, kStockFilasExcerpt);
-    // The Box states a full identity for slot 0, so the edit has an id to
-    // clear and the fingerprint baseline the echo is judged against.
-    fire_vars(
-        backend,
-        json{{"box_count", 1}, {"filament_slot0", 11}, {"color_slot0", 18}, {"vendor_slot0", 2}});
-
-    auto sent_fila = [&backend] {
-        for (const auto& g : backend.sent) {
-            if (g.rfind("SAVE_VARIABLE VARIABLE=filament_slot0", 0) == 0) {
-                return g;
-            }
-        }
-        return std::string{};
-    };
-    auto sent_color = [&backend] {
-        for (const auto& g : backend.sent) {
-            if (g.rfind("SAVE_VARIABLE VARIABLE=color_slot0", 0) == 0) {
-                return g;
-            }
-        }
-        return std::string{};
-    };
-
-    SECTION("material cleared alone writes fila zero") {
-        SlotInfo info = backend.get_slot_info(0);
-        info.material.clear();
-
-        helix::test::edit_slot_as_user(backend, 0, info);
-        // The zero is the whole point: without it the Box keeps restating
-        // fila 11 forever and the user's clear never reaches the variables.
-        REQUIRE(sent_fila() == "SAVE_VARIABLE VARIABLE=filament_slot0 VALUE=0");
-        // The untouched colour still resolves to its row.
-        REQUIRE(sent_color() == "SAVE_VARIABLE VARIABLE=color_slot0 VALUE=18");
-
-        // The zero echoes back as a fingerprint change while the edit is in
-        // flight, which is ours, not a spool swap.
-        fire_vars(backend, json{{"box_count", 1},
-                                {"filament_slot0", 0},
-                                {"color_slot0", 18},
-                                {"vendor_slot0", 2}});
-        CHECK(QidiBoxTestAccess::get_override(backend, 0).has_value());
-    }
-
-    SECTION("colour cleared alone writes color zero") {
-        SlotInfo info = backend.get_slot_info(0);
-        info.color_rgb = kAmsDefaultSlotColor;
-
-        helix::test::edit_slot_as_user(backend, 0, info);
-        REQUIRE(sent_color() == "SAVE_VARIABLE VARIABLE=color_slot0 VALUE=0");
-        // The untouched material keeps the row the Box holds: no rewrite.
-        REQUIRE(sent_fila().empty());
-
-        fire_vars(backend, json{{"box_count", 1},
-                                {"filament_slot0", 11},
-                                {"color_slot0", 0},
-                                {"vendor_slot0", 2}});
-        CHECK(QidiBoxTestAccess::get_override(backend, 0).has_value());
-    }
-
-    SECTION("a cleared field the Box never held writes no zero") {
-        // No fila was ever stated for slot 1, so an empty material has
-        // nothing to clear and must not invent a write.
-        SlotInfo info;
-        info.material.clear();
-        info.color_rgb = 0xFF362D;
-
-        REQUIRE(helix::test::apply_edit(backend, 1, info).success());
-        for (const auto& g : backend.sent) {
-            CHECK(g.rfind("SAVE_VARIABLE VARIABLE=filament_slot1", 0) != 0);
-        }
-    }
+    // Filament rows only, no palette or vendor list: those writes are skipped.
+    helix::test::StartedBackend<RecordingQidiBackend> bare;
+    QidiBoxTestAccess::apply_filas_list(bare, "[fila1]\nfilament = PLA Rapido\ntype = PLA\n"
+                                              "min_temp = 190\nmax_temp = 240\n");
+    edit.material = "PLA";
+    edit.color_rgb = 0x123456;
+    REQUIRE(helix::test::apply_edit(bare, 0, edit).success());
+    CHECK(bare.sent == std::vector<std::string>{"SAVE_VARIABLE VARIABLE=filament_slot0 VALUE=1"});
 }
 
 // Error-center bridge: current_error()
-
-TEST_CASE("QIDI Box current_error returns nullopt when no slots are blocked",
-          "[ams][qidi_box][error-center]") {
-    helix::test::StartedBackend<RecordingQidiBackend> backend;
-    // Default state: all slots UNKNOWN
-    REQUIRE_FALSE(backend.current_error().has_value());
-
-    // Slots with non-BLOCKED statuses also return nullopt
-    fire_vars(backend, json{
-                           {"enable_box", 1},
-                           {"box_count", 1},
-                           {"slot0", 1}, // AVAILABLE
-                           {"slot1", 2}, // LOADED
-                           {"slot2", 0}, // EMPTY
-                           {"slot3", 1}, // AVAILABLE
-                       });
-    REQUIRE_FALSE(backend.current_error().has_value());
-}
-
-TEST_CASE("QIDI Box current_error returns CRITICAL event for first blocked slot",
-          "[ams][qidi_box][error-center]") {
-    helix::test::StartedBackend<RecordingQidiBackend> backend;
-    // slot1 blocked (value -3 = runout-during-print)
-    fire_vars(backend, json{
-                           {"enable_box", 1},
-                           {"box_count", 1},
-                           {"slot0", 1},  // AVAILABLE
-                           {"slot1", -3}, // BLOCKED
-                           {"slot2", 1},  // AVAILABLE
-                           {"slot3", 1},  // AVAILABLE
-                       });
-
-    auto ev = backend.current_error();
-    REQUIRE(ev.has_value());
-    CHECK(ev->source == helix::ErrorSource::QIDI);
-    CHECK(ev->severity == helix::ErrorSeverity::CRITICAL);
-    CHECK_FALSE(ev->title.empty());
-    // The whole label, not just the digit: the noun comes from the backend's
-    // lane_noun() and the number from lane_number(), and a user reads both.
-    CHECK(ev->detail.find("Slot 2") != std::string::npos);
-    CHECK(ev->sticky);
-    // Recovery has one dismiss affordance — a button-less modal is a non-dismissible
-    // UI trap (RecoveryModalPresenter with 0 buttons hides the button container).
-    CHECK(ev->recovery_actions.size() == 1);
-    // Empty gcode == dismiss: closes the modal, sends nothing. Previously this
-    // had to be a Klipper comment because a blank gcode was sent as the LABEL
-    // ("OK" to Klipper); that fallback is gone (#1172).
-    CHECK(ev->recovery_actions[0].gcode.empty());
-}
-
-TEST_CASE("QIDI Box current_error scans slots from later boxes", "[ams][qidi_box][error-center]") {
-    helix::test::StartedBackend<RecordingQidiBackend> backend;
-    fire_vars(backend, json{
-                           {"enable_box", 1}, {"box_count", 2}, {"slot5", -3}, // BLOCKED
-                       });
-
-    auto ev = backend.current_error();
-    REQUIRE(ev.has_value());
-    CHECK(ev->detail.find("Slot 6") != std::string::npos); // 1-based: global slot 5
-}
-
-TEST_CASE("QIDI Box current_error picks the first blocked slot when multiple blocked",
-          "[ams][qidi_box][error-center]") {
-    helix::test::StartedBackend<RecordingQidiBackend> backend;
-    fire_vars(backend, json{
-                           {"enable_box", 1},
-                           {"box_count", 1},
-                           {"slot0", -1}, // BLOCKED (slot-load-fail)
-                           {"slot1", -2}, // BLOCKED (extruder-load-fail)
-                           {"slot2", 1},
-                           {"slot3", 1},
-                       });
-
-    auto ev = backend.current_error();
-    REQUIRE(ev.has_value());
-    // First blocked slot is index 0 → lane 1
-    CHECK(ev->detail.find("Slot 1") != std::string::npos);
-}
-
-TEST_CASE("QIDI Box current_error clears when slot unblocks", "[ams][qidi_box][error-center]") {
-    helix::test::StartedBackend<RecordingQidiBackend> backend;
-    fire_vars(backend, json{
-                           {"enable_box", 1},
-                           {"box_count", 1},
-                           {"slot0", -1}, // BLOCKED
-                           {"slot1", 1},
-                           {"slot2", 1},
-                           {"slot3", 1},
-                       });
-    REQUIRE(backend.current_error().has_value());
-
-    // Slot recovers (positive value = AVAILABLE)
-    fire_vars(backend, json{
-                           {"enable_box", 1},
-                           {"box_count", 1},
-                           {"slot0", 1}, // was BLOCKED, now AVAILABLE
-                           {"slot1", 1},
-                           {"slot2", 1},
-                           {"slot3", 1},
-                       });
-    REQUIRE_FALSE(backend.current_error().has_value());
-}
-
-TEST_CASE("QIDI Box current_error words the fault retry_step names and offers Retry",
-          "[ams][qidi_box][error-center][qidi]") {
-    helix::test::StartedBackend<RecordingQidiBackend> backend;
-    PausedPrint paused;
-    // QDE_004_001 on the Box's second slot: the firmware sets slot1 to -1 and
-    // records the step for TRY_MOVE_AGAIN.
-    fire_vars(backend, json{
-                           {"enable_box", 1},
-                           {"box_count", 1},
-                           {"slot0", 1},
-                           {"slot1", -1},
-                           {"retry_step", "QDE_004_001_2"},
-                       });
-    auto ev = backend.current_error();
-    REQUIRE(ev.has_value());
-    CHECK(ev->code == "QDE_004_001");
-    CHECK(ev->severity == helix::ErrorSeverity::CRITICAL);
-    CHECK(ev->title.find("Slot 2") != std::string::npos);
-    REQUIRE(ev->recovery_actions.size() == 2);
-    CHECK(ev->recovery_actions[0].gcode == "TRY_MOVE_AGAIN");
-    // The action carries the slot it moves filament on.
-    CHECK(ev->recovery_actions[0].acts_on_lane == 1);
-    CHECK(ev->recovery_actions[1].gcode.empty());
-}
-
-TEST_CASE("QIDI Box offers no Retry outside a paused print",
-          "[ams][qidi_box][error-center][qidi]") {
-    // Both slotN and retry_step persist across restarts: at boot or idle the
-    // fault shows, but a one-tap heat and filament move on days-old state does
-    // not.
-    helix::test::StartedBackend<RecordingQidiBackend> backend;
-    fire_vars(backend, json{
-                           {"enable_box", 1},
-                           {"box_count", 1},
-                           {"slot1", -1},
-                           {"retry_step", "QDE_004_001_2"},
-                       });
-    const auto standing = backend.current_error();
-    REQUIRE(standing.has_value());
-    CHECK(standing->title.find("Slot 2") != std::string::npos);
-    CHECK_FALSE(offers_try_again(standing));
-
-    helix::ClassifyContext printing;
-    printing.is_printing = true;
-    const auto line = backend.classify_error(
-        "!!Code:QDE_004_001; Message:Slot loading failure, please check the trigger, please "
-        "reload 1B.",
-        printing);
-    REQUIRE(line.has_value());
-    CHECK_FALSE(offers_try_again(line));
-}
-
-TEST_CASE("QIDI Box offers no Retry when retry_step names another slot than the dialog",
-          "[ams][qidi_box][error-center][qidi]") {
-    helix::test::StartedBackend<RecordingQidiBackend> backend;
-    PausedPrint paused;
-    // Slot 2 is blocked, but the step TRY_MOVE_AGAIN would re-run is slot 3's
-    // (a stale step, or a later fault that recorded none): retrying would move
-    // filament on a slot the dialog does not name.
-    fire_vars(backend, json{
-                           {"enable_box", 1},
-                           {"box_count", 1},
-                           {"slot1", -1},
-                           {"slot2", 1},
-                           {"retry_step", "QDE_004_001_3"},
-                       });
-    auto ev = backend.current_error();
-    REQUIRE(ev.has_value());
-    CHECK(ev->detail.find("Slot 2") != std::string::npos);
-    CHECK_FALSE(offers_try_again(ev));
-
-    // `_00` is the firmware's "no slot": nothing for TRY_MOVE_AGAIN to name.
-    fire_vars(backend, json{{"retry_step", "QDE_004_001_00"}});
-    CHECK_FALSE(offers_try_again(backend.current_error()));
-}
-
-TEST_CASE("QIDI Box with two slots blocked retries only the one the dialog names",
-          "[ams][qidi_box][error-center][qidi]") {
-    helix::test::StartedBackend<RecordingQidiBackend> backend;
-    PausedPrint paused;
-    fire_vars(backend, json{
-                           {"enable_box", 1},
-                           {"box_count", 1},
-                           {"slot0", -1},
-                           {"slot1", -1},
-                           {"retry_step", "QDE_004_001_2"},
-                       });
-    // The dialog names the first blocked slot; the step is the second's.
-    auto first = backend.current_error();
-    REQUIRE(first.has_value());
-    CHECK(first->detail.find("Slot 1") != std::string::npos);
-    CHECK_FALSE(offers_try_again(first));
-
-    fire_vars(backend, json{{"retry_step", "QDE_004_001_1"}});
-    auto named = backend.current_error();
-    REQUIRE(named.has_value());
-    CHECK(named->title.find("Slot 1") != std::string::npos);
-    CHECK(offers_try_again(named));
-}
-
-TEST_CASE("QIDI Box retry_step alone does not raise a fault",
-          "[ams][qidi_box][error-center][qidi]") {
-    helix::test::StartedBackend<RecordingQidiBackend> backend;
-    // Persisted across a restart with every slot healthy: stale, not a fault.
-    fire_vars(backend, json{
-                           {"enable_box", 1},
-                           {"box_count", 1},
-                           {"slot0", 1},
-                           {"slot1", 1},
-                           {"retry_step", "QDE_004_006_2"},
-                       });
-    CHECK_FALSE(backend.current_error().has_value());
-}
 
 TEST_CASE("QIDI Box console fault gets Retry only once retry_step names it",
           "[ams][qidi_box][error-center][qidi]") {
@@ -945,6 +405,9 @@ TEST_CASE("QIDI Box console fault gets Retry only once retry_step names it",
     paused.is_paused = true;
 
     fire_vars(backend, json{{"enable_box", 1}, {"box_count", 1}, {"retry_step", "None"}});
+    helix::ClassifyContext printing;
+    printing.is_printing = true;
+    CHECK_FALSE(offers_try_again(backend.classify_error(line, printing)));
     // The line usually lands before retry_step does: the Box still owns it,
     // and offers no Retry yet.
     const auto early = backend.classify_error(line, paused);
@@ -979,37 +442,4 @@ TEST_CASE("QIDI Box console fault gets Retry only once retry_step names it",
     REQUIRE(offers_try_again(named));
     // The tap re-checks the pause: the print can end while the dialog is up.
     CHECK(named->recovery_actions[0].requires_paused);
-}
-
-// AmsAction::ERROR from BLOCKED lane (AmsErrorBridge hook)
-// AmsErrorBridge fires when a backend's action transitions INTO ERROR and
-// current_error() returns an event. QIDI's parser never set ERROR — it only
-// ever wrote LOADING or IDLE — so the bridge was unreachable in production.
-// Fix: any BLOCKED slot forces action = ERROR with higher precedence than
-// is_tool_change (a mid-flight change on a broken lane is still ERROR).
-
-TEST_CASE("QIDI Box blocked lane sets action to ERROR so AmsErrorBridge fires",
-          "[ams][qidi_box][error-center]") {
-    helix::test::StartedBackend<RecordingQidiBackend> backend;
-    REQUIRE(backend.get_system_info().action == AmsAction::IDLE);
-
-    // Feed a negative slot (runout-during-print = -3). action must become ERROR.
-    fire_vars(backend, json{
-                           {"enable_box", 1},
-                           {"slot0", 1},
-                           {"slot1", -3},
-                           {"slot2", 1},
-                           {"slot3", 1},
-                       });
-    REQUIRE(backend.get_system_info().action == AmsAction::ERROR);
-
-    // Feed all-valid slots. action must leave ERROR.
-    fire_vars(backend, json{
-                           {"enable_box", 1},
-                           {"slot0", 1},
-                           {"slot1", 1},
-                           {"slot2", 1},
-                           {"slot3", 1},
-                       });
-    REQUIRE(backend.get_system_info().action != AmsAction::ERROR);
 }

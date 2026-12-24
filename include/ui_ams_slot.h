@@ -215,17 +215,6 @@ void ui_ams_slot_move_badge_to_layer(lv_obj_t* obj, lv_obj_t* badge_layer, int32
  */
 void ui_ams_slot_set_pulsing(lv_obj_t* obj, bool pulsing);
 
-/**
- * @brief Forcibly clear the highlight ring on a slot
- *
- * Removes the border highlight and blocks automatic re-highlighting until
- * set_pulsing() is called. Use this during swap operations where the slot
- * being unloaded should lose its highlight but NOT pulse.
- *
- * @param obj The ams_slot widget
- */
-void ui_ams_slot_clear_highlight(lv_obj_t* obj);
-
 #ifdef __cplusplus
 }
 #endif
@@ -242,6 +231,16 @@ std::string ui_ams_slot_get_material_text(lv_obj_t* obj);
 /// (ui_ams_slot_set_label_short()), whichever it shows now.
 // NAMESPACE_OK: the widget's C API, beside its siblings
 std::string ui_ams_slot_get_material_text(lv_obj_t* obj, bool short_form);
+
+/// Whether the slot shows a badge for a lane that carries several tools.
+// NAMESPACE_OK: the widget's C API, beside its siblings
+bool ui_ams_slot_shows_multi_tool_badge(lv_obj_t* obj);
+
+/// A multi-tool lane's badge reads "T2 +" in @p compact, "T2 +2" otherwise: a layout that cannot
+/// give the full badge its room asks for the short one. False, and nothing changed, for a lane
+/// whose badge is not a multi-tool one.
+// NAMESPACE_OK: the widget's C API, beside its siblings
+bool ui_ams_slot_set_tool_compact(lv_obj_t* obj, bool compact);
 
 /// A label spread over a drawn unit reads its short form in @p short_form, for a row too tight
 /// for whole names; the lane card keeps the whole name.

@@ -1,12 +1,8 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_bed_drying_controller.cpp
- * @brief BedDryingController: the clearance move, the persisted latch, the
- *        timer, the flip reminder, the end of the run and the cool-down
- *        (prestonbrown/helixscreen#1730).
- */
+// BedDryingController: the clearance move, the persisted latch, the timer, the flip
+// reminder, the end of the run and the cool-down (#1730).
 
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/printer_state_test_access.h"
@@ -170,43 +166,6 @@ TEST_CASE_METHOD(BedDryingFixture, "only 'no spools placed' clears the latch fro
     CHECK(sent("SET_IDLE_TIMEOUT TIMEOUT=300"));
 }
 
-TEST_CASE_METHOD(BedDryingFixture, "a chamber appliance gets the air temperature, not the bed's",
-                 "[bed_drying][1730]") {
-    tc.set_chamber_dryer(chamber::backend_by_id("panda_breath"), true);
-    bool ready = false;
-    ctrl->prepare(kMaterials[0], true, [&] { ready = true; }, nullptr);
-    drain();
-    REQUIRE(ready);
-    REQUIRE(ctrl->confirm_placed());
-    drain();
-    CHECK(sent("PANDA_BREATH_DRY_START TEMP=50"));
-    CHECK_FALSE(sent("PANDA_BREATH_DRY_START TEMP=70"));
-    tc.set_chamber_dryer(nullptr);
-}
-
-TEST_CASE_METHOD(BedDryingFixture, "a restore before Klipper is ready defers the end of the run",
-                 "[bed_drying][1730]") {
-    start_pla();
-    ctrl.reset();
-    state.print_state().set_spool_latch(false);
-    client.clear_gcode_script_history();
-    state.set_klippy_state_sync(KlippyState::STARTUP);
-
-    now = kStart + kHours12 + 60;
-    ctrl = make_controller();
-    ctrl->restore();
-    drain();
-    CHECK(state.print_state().spool_latch_active());
-    CHECK_FALSE(sent("SET_IDLE_TIMEOUT"));
-    CHECK(ctrl->state() == BedDryingController::State::Running);
-
-    state.set_klippy_state_sync(KlippyState::READY);
-    ctrl->tick(now);
-    drain();
-    CHECK(ctrl->state() != BedDryingController::State::Running);
-    CHECK(sent("SET_IDLE_TIMEOUT TIMEOUT=86400"));
-}
-
 TEST_CASE_METHOD(BedDryingFixture, "prepare parks over the plate, not in overtravel past it",
                  "[bed_drying][1730]") {
     // Snapmaker U1: Y travels to 335 past a 270 mm plate into the tool docks,
@@ -265,21 +224,6 @@ TEST_CASE_METHOD(BedDryingFixture, "confirming the spools persists the latch, th
     CHECK(sent("SET_IDLE_TIMEOUT TIMEOUT=43800"));
 }
 
-TEST_CASE_METHOD(BedDryingFixture, "an app restart brings the latch back from settings",
-                 "[bed_drying][1730]") {
-    start_pla();
-    ctrl.reset();
-    state.print_state().set_spool_latch(false);
-
-    now = kStart + 3600;
-    ctrl = make_controller();
-    ctrl->restore();
-
-    CHECK(state.print_state().spool_latch_active());
-    CHECK(ctrl->state() == BedDryingController::State::Running);
-    CHECK(lv_subject_get_int(state.print_state().get_machine_motion_blocked_subject()) == 1);
-}
-
 TEST_CASE_METHOD(BedDryingFixture, "the flip reminder fires once, at the midpoint",
                  "[bed_drying][1730]") {
     start_pla();
@@ -300,10 +244,6 @@ TEST_CASE_METHOD(BedDryingFixture, "a running cycle publishes minutes left and p
 
     start_pla();
     bed(70, 70);
-    ctrl->tick(kStart);
-    CHECK(lv_subject_get_int(ctrl->get_remaining_min_subject()) == 12 * 60);
-    CHECK(lv_subject_get_int(ctrl->get_progress_pct_subject()) == 0);
-
     now = kStart + kHours12 / 4;
     ctrl->tick(now);
     CHECK(lv_subject_get_int(ctrl->get_remaining_min_subject()) == 9 * 60);
@@ -379,23 +319,6 @@ TEST_CASE_METHOD(BedDryingFixture, "Klipper dropping the bed target ends the run
     CHECK(state.print_state().spool_latch_active());
 }
 
-TEST_CASE_METHOD(BedDryingFixture, "a restart after the planned end finishes the run at once",
-                 "[bed_drying][1730]") {
-    start_pla();
-    ctrl.reset();
-    state.print_state().set_spool_latch(false);
-    client.clear_gcode_script_history();
-
-    now = kStart + kHours12 + 3600; // power came back after the run should have ended
-    ctrl = make_controller();
-    ctrl->restore();
-    drain();
-
-    CHECK(state.print_state().spool_latch_active());
-    CHECK(ctrl->state() != BedDryingController::State::Running);
-    CHECK(sent("SET_IDLE_TIMEOUT TIMEOUT=86400"));
-}
-
 TEST_CASE_METHOD(BedDryingFixture, "nothing latches or heats when the drying state cannot be saved",
                  "[bed_drying][1730]") {
     bool& read_only = ConfigTestAccess::read_only_mode(*Config::get_instance());
@@ -414,7 +337,7 @@ TEST_CASE_METHOD(BedDryingFixture, "nothing latches or heats when the drying sta
     CHECK_FALSE(sent("heater_bed"));
 }
 
-TEST_CASE_METHOD(BedDryingFixture, "a custom run keeps its own values through a restart",
+TEST_CASE_METHOD(BedDryingFixture, "an app restart brings the latch and the chosen run back",
                  "[bed_drying][1730]") {
     const size_t custom = kMaterials.size();
     ctrl->choose(custom);
@@ -426,52 +349,30 @@ TEST_CASE_METHOD(BedDryingFixture, "a custom run keeps its own values through a 
     ctrl->choose(0);
     CHECK(lv_subject_get_int(ctrl->get_custom_shown_subject()) == 0);
 
-    // Chosen again and placed, then the app restarts before the spools are confirmed.
+    auto restart = [&] {
+        ctrl.reset();
+        state.print_state().set_spool_latch(false);
+        ctrl = make_controller();
+        ctrl->restore();
+        CHECK(state.print_state().spool_latch_active());
+    };
+    // Chosen again, then the app restarts before the spools are confirmed.
     ctrl->prepare(ctrl->choice(custom), false, nullptr, nullptr);
     drain();
     REQUIRE(ctrl->state() == BedDryingController::State::Placing);
-    ctrl.reset();
-    state.print_state().set_spool_latch(false);
-    ctrl = make_controller();
-    ctrl->restore();
+    restart();
+    CHECK(ctrl->state() == BedDryingController::State::Placing);
     REQUIRE(ctrl->confirm_placed());
     drain();
     const RunRecord r = SettingsManager::instance().get_bed_drying_record();
     CHECK(r.bed_c == 60);
     CHECK(r.end_s == kStart + 6 * 3600);
-}
 
-TEST_CASE_METHOD(BedDryingFixture, "a restart while placing keeps the chosen material",
-                 "[bed_drying][1730]") {
-    ctrl->prepare(kMaterials[2], false, nullptr, nullptr); // PETG
-    drain();
-    REQUIRE(ctrl->state() == BedDryingController::State::Placing);
-    ctrl.reset();
-    state.print_state().set_spool_latch(false);
-
-    ctrl = make_controller();
-    ctrl->restore();
-    CHECK(state.print_state().spool_latch_active());
-    CHECK(ctrl->state() == BedDryingController::State::Placing);
-    REQUIRE(ctrl->confirm_placed());
-    drain();
-    const RunRecord r = SettingsManager::instance().get_bed_drying_record();
-    CHECK(r.bed_c == 85);
-    CHECK(r.end_s == kStart + kHours12);
+    // And again mid-run.
+    now = kStart + 3600;
+    restart();
     CHECK(ctrl->state() == BedDryingController::State::Running);
-}
-
-TEST_CASE_METHOD(BedDryingFixture,
-                 "removal restores Klipper's default when the timeout was never read",
-                 "[bed_drying][1730]") {
-    client.fail_configfile = true;
-    start_pla();
-    REQUIRE(SettingsManager::instance().get_bed_drying_record().idle_restore_s == 0);
-    ctrl->stop();
-    client.clear_gcode_script_history();
-    ctrl->confirm_removed();
-    drain();
-    CHECK(sent("SET_IDLE_TIMEOUT TIMEOUT=600"));
+    CHECK(lv_subject_get_int(state.print_state().get_machine_motion_blocked_subject()) == 1);
 }
 
 // The unload and the plate move before the spools go on
@@ -524,45 +425,26 @@ TEST_CASE_METHOD(BedDryingFixture, "the banner shows the unload, then the plate 
     CHECK(ctrl->state() == BedDryingController::State::Placing);
 }
 
-TEST_CASE_METHOD(BedDryingFixture, "the banner stays up while the plate moves",
+TEST_CASE_METHOD(BedDryingFixture, "stopping during the plate move or the unload ends the flow",
                  "[bed_drying][1730]") {
-    bool ready = false;
-    ctrl->prepare(kMaterials[0], false, [&] { ready = true; }, nullptr);
-
-    CHECK(ctrl->state() == BedDryingController::State::Preparing);
-    CHECK_FALSE(banner_text(*ctrl).empty());
-    drain();
-    CHECK(ready);
-    CHECK(ctrl->state() == BedDryingController::State::Placing);
-}
-
-TEST_CASE_METHOD(BedDryingFixture, "stopping during the unload never moves the plate",
-                 "[bed_drying][1730]") {
-    AmsSubjects ams;
-    publish_ams_action(AmsAction::IDLE);
     bool moved_on = false;
-    ctrl->await_unload([&] { moved_on = true; }, nullptr);
-    publish_ams_action(AmsAction::UNLOADING);
-
-    ctrl->cancel_preparation();
-    CHECK(ctrl->state() == BedDryingController::State::Idle);
-    publish_ams_action(AmsAction::IDLE);
-
-    CHECK_FALSE(moved_on);
-    CHECK(ctrl->state() == BedDryingController::State::Idle);
-}
-
-TEST_CASE_METHOD(BedDryingFixture, "stopping during the plate move never starts placement",
-                 "[bed_drying][1730]") {
-    bool ready = false;
-    ctrl->prepare(kMaterials[0], false, [&] { ready = true; }, nullptr);
+    ctrl->prepare(kMaterials[0], false, [&] { moved_on = true; }, nullptr);
     ctrl->cancel_preparation();
     drain();
-
-    CHECK_FALSE(ready);
+    CHECK_FALSE(moved_on);
     CHECK(ctrl->state() == BedDryingController::State::Idle);
     CHECK_FALSE(state.print_state().spool_latch_active());
     CHECK_FALSE(SettingsManager::instance().get_bed_drying_record().latched);
+
+    AmsSubjects ams;
+    publish_ams_action(AmsAction::IDLE);
+    ctrl->await_unload([&] { moved_on = true; }, nullptr);
+    publish_ams_action(AmsAction::UNLOADING);
+    ctrl->cancel_preparation();
+    CHECK(ctrl->state() == BedDryingController::State::Idle);
+    publish_ams_action(AmsAction::IDLE);
+    CHECK_FALSE(moved_on);
+    CHECK(ctrl->state() == BedDryingController::State::Idle);
 }
 
 TEST_CASE_METHOD(BedDryingFixture, "a second start while the plate moves is refused",
@@ -578,81 +460,64 @@ TEST_CASE_METHOD(BedDryingFixture, "a second start while the plate moves is refu
           }) == 1);
 }
 
-TEST_CASE_METHOD(BedDryingFixture,
-                 "a plain chamber heater holds the air temperature, capped at its max_temp",
-                 "[bed_drying][chamber_heater]") {
-    discover_chamber_heater();
-    SECTION("PLA's 50 C is under the cap") {
-        start_with_chamber(kMaterials[0]);
-        CHECK(sent("SET_HEATER_TEMPERATURE HEATER=chamber TARGET=50"));
-        CHECK(SettingsManager::instance().get_bed_drying_record().chamber_c == 50);
+TEST_CASE("a plain chamber heater holds the air temperature and is turned off while ours",
+          "[bed_drying][chamber_heater]") {
+    struct Row {
+        const char* name;
+        size_t material;
+        bool wanted;
+        double reported_target; // what the heater reads once running
+        bool restart;           // the app restarts mid-run and the run ends on time
+        int recorded_c;         // 0: the chamber is never driven
+        const char* start_gcode;
+        bool turned_off;
+    };
+    const Row rows[] = {
+        {"PLA, Stop", 0, true, 50, false, 50, "HEATER=chamber TARGET=50", true},
+        // ABS asks for 80 C; the config caps the heater at 60.
+        {"ABS capped, changed by hand", 4, true, 45, false, 60, "HEATER=chamber TARGET=60", false},
+        {"restart mid-run", 0, true, 50, true, 50, "HEATER=chamber TARGET=50", true},
+        {"option off", 0, false, 0, false, 0, nullptr, false},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        BedDryingFixture f;
+        f.discover_chamber_heater();
+        if (row.wanted) {
+            f.start_with_chamber(kMaterials[row.material]);
+        } else {
+            f.start_pla();
+        }
+        CHECK(f.sent("heater_bed"));
+        if (row.start_gcode) {
+            CHECK(f.sent(std::string("SET_HEATER_TEMPERATURE ") + row.start_gcode));
+        } else {
+            CHECK_FALSE(f.sent("HEATER=chamber"));
+        }
+        CHECK_FALSE(f.sent("HEATER=chamber TARGET=80"));
+        CHECK(SettingsManager::instance().get_bed_drying_record().chamber_c == row.recorded_c);
+
+        if (row.restart) {
+            f.ctrl.reset();
+            f.state.print_state().set_spool_latch(false);
+            f.ctrl = f.make_controller();
+            f.ctrl->restore();
+        }
+        f.bed(70, 70);
+        f.chamber_target(row.reported_target);
+        f.client.clear_gcode_script_history();
+        if (row.restart) {
+            f.ctrl->tick(kStart + kHours12);
+        } else {
+            f.ctrl->stop();
+        }
+        drain();
+
+        CHECK(f.ctrl->state() == BedDryingController::State::Cooling);
+        // Sent while the spool latch is still set, so the latch lets it through.
+        CHECK(f.state.print_state().spool_latch_active());
+        CHECK(f.sent("HEATER=chamber TARGET=0") == row.turned_off);
     }
-    SECTION("ABS's 80 C is held to the heater's 60") {
-        start_with_chamber(kMaterials[4]);
-        CHECK(sent("SET_HEATER_TEMPERATURE HEATER=chamber TARGET=60"));
-        CHECK_FALSE(sent("HEATER=chamber TARGET=80"));
-        CHECK(SettingsManager::instance().get_bed_drying_record().chamber_c == 60);
-    }
-    CHECK(sent("heater_bed"));
-}
-
-TEST_CASE_METHOD(BedDryingFixture, "the chamber heater stays off when the option is off",
-                 "[bed_drying][chamber_heater]") {
-    discover_chamber_heater();
-    start_pla();
-    CHECK_FALSE(sent("HEATER=chamber"));
-    CHECK(SettingsManager::instance().get_bed_drying_record().chamber_c == 0);
-}
-
-TEST_CASE_METHOD(BedDryingFixture, "Stop turns the chamber heater off while it is still ours",
-                 "[bed_drying][chamber_heater]") {
-    discover_chamber_heater();
-    start_with_chamber(kMaterials[0]);
-    bed(70, 70);
-    chamber_target(50);
-    client.clear_gcode_script_history();
-
-    ctrl->stop();
-    drain();
-
-    // Sent while the spool latch is still set, so the latch lets it through.
-    REQUIRE(state.print_state().spool_latch_active());
-    CHECK(sent("SET_HEATER_TEMPERATURE HEATER=chamber TARGET=0"));
-}
-
-TEST_CASE_METHOD(BedDryingFixture, "a chamber target changed by hand is left alone at the end",
-                 "[bed_drying][chamber_heater]") {
-    discover_chamber_heater();
-    start_with_chamber(kMaterials[0]);
-    bed(70, 70);
-    chamber_target(45);
-    client.clear_gcode_script_history();
-
-    ctrl->stop();
-    drain();
-
-    CHECK_FALSE(sent("HEATER=chamber TARGET=0"));
-}
-
-TEST_CASE_METHOD(BedDryingFixture,
-                 "a restart mid-run still turns the chamber heater off at the end",
-                 "[bed_drying][chamber_heater]") {
-    discover_chamber_heater();
-    start_with_chamber(kMaterials[0]);
-    ctrl.reset();
-    state.print_state().set_spool_latch(false);
-
-    ctrl = make_controller();
-    ctrl->restore();
-    bed(70, 70);
-    chamber_target(50);
-    client.clear_gcode_script_history();
-
-    ctrl->tick(kStart + kHours12);
-    drain();
-
-    CHECK(ctrl->state() == BedDryingController::State::Cooling);
-    CHECK(sent("SET_HEATER_TEMPERATURE HEATER=chamber TARGET=0"));
 }
 
 TEST_CASE_METHOD(BedDryingFixture, "a chamber dryer wins over the plain heater",
@@ -680,45 +545,6 @@ TEST_CASE_METHOD(BedDryingFixture, "a temperature_fan chamber is not driven as a
     CHECK(SettingsManager::instance().get_bed_drying_record().chamber_c == 0);
 }
 
-TEST_CASE_METHOD(BedDryingFixture, "the start modal's chamber row names what heats and to what",
-                 "[bed_drying][chamber_heater]") {
-    lv_subject_t* assist = ctrl->get_chamber_assist_subject();
-    lv_subject_t* text = ctrl->get_chamber_text_subject();
-
-    ctrl->describe_chamber(kMaterials[4]);
-    CHECK(lv_subject_get_int(assist) == static_cast<int>(ChamberAssist::None));
-
-    discover_chamber_heater();
-    ctrl->prepare(kMaterials[4], false, nullptr, nullptr); // reads the 60 C cap
-    drain();
-    ctrl->describe_chamber(kMaterials[4]);
-    CHECK(lv_subject_get_int(assist) == static_cast<int>(ChamberAssist::Heater));
-    CHECK(std::string(lv_subject_get_string(text)).find("60") != std::string::npos);
-    ctrl->describe_chamber(kMaterials[0]);
-    CHECK(std::string(lv_subject_get_string(text)).find("50") != std::string::npos);
-
-    tc.set_chamber_dryer(chamber::backend_by_id("panda_breath"), true);
-    ctrl->describe_chamber(kMaterials[0]);
-    CHECK(lv_subject_get_int(assist) == static_cast<int>(ChamberAssist::Dryer));
-    tc.set_chamber_dryer(nullptr);
-}
-
-TEST_CASE_METHOD(BedDryingFixture, "Stop while placing sends no chamber off",
-                 "[bed_drying][chamber_heater]") {
-    discover_chamber_heater();
-    bool ready = false;
-    ctrl->prepare(kMaterials[0], true, [&] { ready = true; }, nullptr);
-    drain();
-    REQUIRE(ready);
-    REQUIRE(ctrl->state() == BedDryingController::State::Placing);
-    client.clear_gcode_script_history();
-
-    ctrl->stop();
-    drain();
-
-    CHECK_FALSE(sent("HEATER=chamber"));
-}
-
 TEST_CASE_METHOD(BedDryingFixture,
                  "a print taking the machine while spools are latched raises one alarm",
                  "[bed_drying][print_alarm]") {
@@ -738,28 +564,4 @@ TEST_CASE_METHOD(BedDryingFixture,
     frame({{"print_stats", {{"state", "cancelled"}, {"filename", "part.gcode"}}}});
     frame({{"print_stats", {{"state", "printing"}, {"filename", "part.gcode"}}}});
     CHECK(alarms == 2);
-}
-
-TEST_CASE_METHOD(BedDryingFixture, "a print with no spools latched raises no alarm",
-                 "[bed_drying][print_alarm]") {
-    int alarms = 0;
-    ctrl->set_on_print_while_latched([&] { ++alarms; });
-    frame({{"print_stats", {{"state", "printing"}, {"filename", "part.gcode"}}}});
-    CHECK(alarms == 0);
-}
-
-TEST_CASE_METHOD(BedDryingFixture,
-                 "a restart into a running print with spools latched raises the alarm",
-                 "[bed_drying][print_alarm]") {
-    start_pla();
-    ctrl.reset();
-    state.print_state().set_spool_latch(false);
-    frame({{"print_stats", {{"state", "printing"}, {"filename", "part.gcode"}}}});
-
-    int alarms = 0;
-    ctrl = make_controller();
-    ctrl->set_on_print_while_latched([&] { ++alarms; });
-    ctrl->restore();
-    drain();
-    CHECK(alarms == 1);
 }

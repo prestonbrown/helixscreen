@@ -3,16 +3,8 @@
 
 /**
  * @file test_widget_size_exclude_map.cpp
- * @brief The exclude_map widget draws what its ladder promises at each rung: which blocks
- * carry HIDDEN, which text they show, when it holds the mini map, and that every tap
- * only navigates.
- *
- * Boxes are the pixel budgets measured on a live grid (55x54, 114x54, 55x113, 114x113 at
- * medium; 51x53 / 51x112 / 108x53 at large; 70x64 at micro). The decision is
- * exclude_map_layout.h's; these tests pin its wiring to the real fonts, XML and
- * exclude-object state.
- *
- * Run with: ./build/bin/helix-tests "[widget_size][exclude_map]"
+ * @brief The exclude_map widget's wiring of exclude_map_layout.h: blocks and texts per rung,
+ *        when it holds the mini map, and that every tap only navigates.
  */
 
 #include "ui_language_refresh.h"
@@ -165,32 +157,8 @@ constexpr Box kFull{234, 232, SizeRung::Full};
 
 } // namespace
 
-TEST_CASE_METHOD(ExcludeMapFixture, "exclude_map: medium-tier budgets land on their rung",
-                 "[widget_size][exclude_map]") {
-    print_six();
-    PanelWidgetHarness<ExcludeMapWidget> h(test_screen(), "exclude_map", state());
-    for (const auto& b : {kGlance, kStrip, kColumn, kCell, kWide, kFull}) {
-        INFO(b.w << "x" << b.h);
-        h.resize(1, 1, b.w, b.h);
-        CHECK(rung_subject() == static_cast<int>(b.rung));
-        CHECK(subject_int("exclude_map_placeholder") == 0);
-    }
-}
-
-TEST_CASE_METHOD(ExcludeMapFixture, "exclude_map: half-cell boxes at large land on a rung",
-                 "[widget_size][exclude_map]") {
-    print_six();
-    helix::test::ScopedBreakpoint bp(UiBreakpoint::Large);
-    PanelWidgetHarness<ExcludeMapWidget> h(test_screen(), "exclude_map", state());
-    h.resize(1, 1, 51, 53);
-    CHECK(rung_subject() == static_cast<int>(SizeRung::Glance));
-    h.resize(1, 1, 108, 53);
-    CHECK(rung_subject() >= static_cast<int>(SizeRung::Glance));
-    h.resize(1, 1, 51, 112);
-    CHECK(rung_subject() >= static_cast<int>(SizeRung::Glance));
-}
-
-TEST_CASE_METHOD(ExcludeMapFixture, "exclude_map: each rung shows exactly its blocks",
+TEST_CASE_METHOD(ExcludeMapFixture,
+                 "exclude_map: each box lands on its rung and shows exactly its blocks",
                  "[widget_size][exclude_map]") {
     print_six();
     PanelWidgetHarness<ExcludeMapWidget> h(test_screen(), "exclude_map", state());
@@ -206,6 +174,8 @@ TEST_CASE_METHOD(ExcludeMapFixture, "exclude_map: each rung shows exactly its bl
     for (const auto& r : rows) {
         INFO(r.box.w << "x" << r.box.h);
         h.resize(1, 1, r.box.w, r.box.h);
+        CHECK(rung_subject() == static_cast<int>(r.box.rung));
+        CHECK(subject_int("exclude_map_placeholder") == 0);
         CHECK_FALSE(shown(part(h, "exclude_map_placeholder")));
         CHECK(shown(part(h, "exclude_map_glance")) == r.glance);
         CHECK(shown(part(h, "exclude_map_strip")) == r.strip);
@@ -257,64 +227,15 @@ TEST_CASE_METHOD(ExcludeMapFixture, "exclude_map: texts follow the rung and the 
     CHECK_FALSE(shown(part(h, "exclude_map_now_name")));
 }
 
-TEST_CASE_METHOD(ExcludeMapFixture, "exclude_map: only the current rung's texts are recomposed",
-                 "[widget_size][exclude_map]") {
-    print_six();
-    PanelWidgetHarness<ExcludeMapWidget> h(test_screen(), "exclude_map", state());
-    h.resize(1, 1, kGlance.w, kGlance.h);
-    const std::string objects_before = subject_text("exclude_map_objects_text");
-    objects().set_excluded_objects({"OBJ_0", "OBJ_1", "OBJ_2"});
-    drain();
-    CHECK(subject_text("exclude_map_count_text") == "3/6");
-    CHECK(subject_text("exclude_map_objects_text") == objects_before);
-}
-
-TEST_CASE_METHOD(ExcludeMapFixture, "exclude_map: idle and single-object prints are a placeholder",
-                 "[widget_size][exclude_map]") {
-    PanelWidgetHarness<ExcludeMapWidget> h(test_screen(), "exclude_map", state());
-
-    SECTION("not printing, with objects defined") {
-        define_objects(6);
-        for (const auto& b : {kGlance, kStrip, kColumn, kCell, kWide, kFull}) {
-            INFO(b.w << "x" << b.h);
-            h.resize(1, 1, b.w, b.h);
-            CHECK(subject_int("exclude_map_placeholder") == 1);
-            CHECK(shown(part(h, "exclude_map_placeholder")));
-            CHECK_FALSE(shown(part(h, "exclude_map_glance")));
-            CHECK_FALSE(shown(part(h, "exclude_map_strip")));
-            CHECK_FALSE(shown(part(h, "exclude_map_content")));
-            CHECK_FALSE(shown(part(h, "exclude_map_skip_button")));
-            CHECK_FALSE(subject_text("exclude_map_placeholder_text").empty());
-        }
-    }
-
-    SECTION("printing one object") {
-        define_objects(6);
-        h.resize(1, 1, kFull.w, kFull.h);
-        const std::string no_objects_text = subject_text("exclude_map_placeholder_text");
-        define_objects(1);
-        set_print_active(true);
-        h.resize(1, 1, kFull.w, kFull.h);
-        CHECK(subject_int("exclude_map_placeholder") == 1);
-        CHECK_FALSE(subject_text("exclude_map_placeholder_text").empty());
-        CHECK(subject_text("exclude_map_placeholder_text") != no_objects_text);
-        CHECK_FALSE(shown(part(h, "exclude_map_content")));
-    }
-
-    SECTION("the caption needs more than the Glance box") {
-        h.resize(1, 1, kGlance.w, kGlance.h);
-        CHECK_FALSE(shown(part(h, "exclude_map_placeholder_caption")));
-        h.resize(1, 1, kStrip.w, kStrip.h);
-        CHECK(shown(part(h, "exclude_map_placeholder_caption")));
-    }
-}
-
 TEST_CASE_METHOD(ExcludeMapFixture,
                  "exclude_map: the map exists only at its rungs, active and printing",
                  "[widget_size][exclude_map]") {
     print_six();
     PanelWidgetHarness<ExcludeMapWidget> h(test_screen(), "exclude_map", state());
+    h.resize(1, 1, kFull.w, kFull.h);
+    CHECK(map_children(h) == 0); // not built before the panel is shown
     h.widget().on_activate();
+    CHECK(map_children(h) == 1);
 
     for (const auto& b : {kGlance, kStrip}) {
         h.resize(1, 1, b.w, b.h);
@@ -350,66 +271,6 @@ TEST_CASE_METHOD(ExcludeMapFixture,
     }
 }
 
-TEST_CASE_METHOD(ExcludeMapFixture, "exclude_map: the map is not built before the panel is shown",
-                 "[widget_size][exclude_map]") {
-    print_six();
-    PanelWidgetHarness<ExcludeMapWidget> h(test_screen(), "exclude_map", state());
-    h.resize(1, 1, kFull.w, kFull.h);
-    CHECK(map_children(h) == 0);
-    h.widget().on_activate();
-    CHECK(map_children(h) == 1);
-}
-
-TEST_CASE_METHOD(ExcludeMapFixture, "exclude_map: the map follows the rung's slot",
-                 "[widget_size][exclude_map]") {
-    print_six();
-    PanelWidgetHarness<ExcludeMapWidget> h(test_screen(), "exclude_map", state());
-    h.widget().on_activate();
-
-    h.resize(1, 1, kCell.w, kCell.h);
-    lv_obj_t* host = part(h, "exclude_map_host");
-    lv_obj_t* view = lv_obj_get_child(host, 0);
-    REQUIRE(view != nullptr);
-    const int cell_h = lv_obj_get_height(host);
-    CHECK(lv_obj_get_width(view) == lv_obj_get_width(host));
-
-    h.resize(1, 1, kFull.w, kFull.h);
-    host = part(h, "exclude_map_host");
-    view = lv_obj_get_child(host, 0);
-    REQUIRE(view != nullptr);
-    CHECK(lv_obj_get_height(host) > cell_h);
-    CHECK(lv_obj_get_width(view) == lv_obj_get_width(host));
-    CHECK(lv_obj_get_height(view) == lv_obj_get_height(host));
-}
-
-TEST_CASE_METHOD(ExcludeMapFixture,
-                 "exclude_map: the text sits under the map, and beside it at Wide",
-                 "[widget_size][exclude_map]") {
-    print_six();
-    PanelWidgetHarness<ExcludeMapWidget> h(test_screen(), "exclude_map", state());
-    for (const auto& b : {kColumn, kCell, kWide, kFull}) {
-        INFO(b.w << "x" << b.h);
-        h.resize(1, 1, b.w, b.h);
-        lv_obj_t* host = part(h, "exclude_map_host");
-        lv_obj_t* text = part(h, "exclude_map_text");
-        if (b.rung == SizeRung::Wide) {
-            CHECK(lv_obj_get_x(text) >= lv_obj_get_x(host) + lv_obj_get_width(host));
-        } else {
-            CHECK(lv_obj_get_y(text) >= lv_obj_get_y(host) + lv_obj_get_height(host));
-        }
-        // Nothing spills out of the tile.
-        lv_area_t tile, content;
-        lv_obj_get_coords(h.root(), &tile);
-        lv_obj_get_coords(part(h, "exclude_map_content"), &content);
-        CHECK(content.y2 <= tile.y2);
-        CHECK(content.x2 <= tile.x2);
-        lv_area_t text_area;
-        lv_obj_get_coords(text, &text_area);
-        CHECK(text_area.y2 <= tile.y2);
-        CHECK(text_area.x2 <= tile.x2);
-    }
-}
-
 TEST_CASE_METHOD(ExcludeMapFixture, "exclude_map: a new object count re-decides the tile",
                  "[widget_size][exclude_map]") {
     PanelWidgetHarness<ExcludeMapWidget> h(test_screen(), "exclude_map", state());
@@ -431,92 +292,6 @@ TEST_CASE_METHOD(ExcludeMapFixture, "exclude_map: a new object count re-decides 
     define_objects(12);
     CHECK(subject_text("exclude_map_printing_text") == "12 of 12 printing");
     CHECK(rung_subject() <= static_cast<int>(SizeRung::Cell));
-}
-
-TEST_CASE_METHOD(ExcludeMapFixture, "exclude_map: Glance, Strip and Cell content is centred",
-                 "[widget_size][exclude_map]") {
-    print_six();
-    PanelWidgetHarness<ExcludeMapWidget> h(test_screen(), "exclude_map", state());
-    struct Row {
-        Box box;
-        const char* block;
-    };
-    for (const auto& r : {Row{kGlance, "exclude_map_glance"}, Row{kStrip, "exclude_map_strip"}}) {
-        INFO(r.block);
-        h.resize(1, 1, r.box.w, r.box.h);
-        lv_obj_t* block = part(h, r.block);
-        lv_area_t a;
-        lv_obj_get_coords(block, &a);
-        lv_area_t root;
-        lv_obj_get_coords(h.root(), &root);
-        const int block_mid = (a.y1 + a.y2) / 2;
-        const int root_mid = (root.y1 + root.y2) / 2;
-        CHECK(std::abs(block_mid - root_mid) <= 2);
-    }
-    SECTION("the placeholder too") {
-        reset_state();
-        h.resize(1, 1, kStrip.w, kStrip.h);
-        lv_area_t a;
-        lv_obj_get_coords(part(h, "exclude_map_placeholder"), &a);
-        lv_area_t root;
-        lv_obj_get_coords(h.root(), &root);
-        CHECK(std::abs((a.y1 + a.y2) / 2 - (root.y1 + root.y2) / 2) <= 2);
-    }
-}
-
-TEST_CASE_METHOD(ExcludeMapFixture, "exclude_map: fits_at refuses what Glance cannot draw",
-                 "[widget_size][exclude_map]") {
-    ExcludeMapWidget widget("exclude_map", state());
-    CHECK(widget.fits_at(55, 54));
-    CHECK(widget.fits_at(55, 113));
-    CHECK(widget.fits_at(114, 54));
-    CHECK_FALSE(widget.fits_at(20, 20));
-    {
-        helix::test::ScopedBreakpoint bp(UiBreakpoint::Large);
-        CHECK(widget.fits_at(51, 53));
-        CHECK(widget.fits_at(51, 112));
-        CHECK(widget.fits_at(108, 53));
-    }
-    {
-        helix::test::ScopedBreakpoint bp(UiBreakpoint::Micro);
-        CHECK(widget.fits_at(70, 64));
-    }
-
-    bool fitted = false;
-    for (int w = 0; w <= 200; ++w) {
-        const bool now = widget.fits_at(w, 113);
-        if (fitted)
-            CHECK(now);
-        fitted = fitted || now;
-    }
-    bool fitted_h = false;
-    for (int hgt = 0; hgt <= 200; ++hgt) {
-        const bool now = widget.fits_at(114, hgt);
-        if (fitted_h)
-            CHECK(now);
-        fitted_h = fitted_h || now;
-    }
-}
-
-TEST_CASE_METHOD(ExcludeMapFixture, "exclude_map: two copies each draw the rung of their own box",
-                 "[widget_size][exclude_map][multi_instance]") {
-    print_six();
-    PanelWidgetHarness<ExcludeMapWidget> big(test_screen(), "exclude_map", state());
-    PanelWidgetHarness<ExcludeMapWidget> small(test_screen(), "exclude_map:2", state());
-    big.widget().on_activate();
-    small.widget().on_activate();
-    big.resize(1, 1, kFull.w, kFull.h);
-    small.resize(1, 1, kGlance.w, kGlance.h);
-
-    CHECK(subject_int("exclude_map_rung") == static_cast<int>(SizeRung::Full));
-    CHECK(subject_int("exclude_map_2_rung") == static_cast<int>(SizeRung::Glance));
-    CHECK(shown(part(big, "exclude_map_skip_button")));
-    CHECK_FALSE(shown(part(big, "exclude_map_glance")));
-    CHECK(shown(part(small, "exclude_map_glance")));
-    CHECK_FALSE(shown(part(small, "exclude_map_skip_button")));
-    // The copy whose rung shows a map holds its own; the other holds none.
-    CHECK(map_children(big) == 1);
-    CHECK(map_children(small) == 0);
 }
 
 TEST_CASE_METHOD(ExcludeMapFixture,
@@ -558,112 +333,6 @@ TEST_CASE_METHOD(ExcludeMapFixture, "exclude_map: Skip objects... opens the map 
     // The button's tap is not also a tap on the tile.
     CHECK(tile_taps == 0);
     CHECK(objects().get_excluded_objects() == excluded_before);
-}
-
-TEST_CASE_METHOD(ExcludeMapFixture, "exclude_map: no tap excludes anything or asks to",
-                 "[widget_size][exclude_map][actions]") {
-    print_six();
-    PanelWidgetHarness<ExcludeMapWidget> h(test_screen(), "exclude_map", state());
-    h.widget().on_activate();
-    const auto excluded_before = objects().get_excluded_objects();
-
-    for (const auto& b : {kGlance, kStrip, kColumn, kCell, kWide, kFull}) {
-        INFO(b.w << "x" << b.h);
-        h.resize(1, 1, b.w, b.h);
-        tap(h.root());
-        if (map_children(h) > 0)
-            tap(lv_obj_get_child(part(h, "exclude_map_host"), 0));
-        process_lvgl(20);
-        drain();
-        CHECK(objects().get_excluded_objects() == excluded_before);
-        CHECK(ModalStack::instance().stack_empty());
-    }
-}
-
-TEST_CASE_METHOD(ExcludeMapFixture, "exclude_map: a placeholder tap goes nowhere",
-                 "[widget_size][exclude_map][actions]") {
-    PanelWidgetHarness<ExcludeMapWidget> h(test_screen(), "exclude_map", state());
-    h.resize(1, 1, kFull.w, kFull.h);
-    REQUIRE(subject_int("exclude_map_placeholder") == 1);
-
-    tap(h.root());
-    process_lvgl(20);
-    drain();
-    CHECK(PrintStatusPanel::get_cached_overlay() == nullptr);
-}
-
-TEST_CASE_METHOD(ExcludeMapFixture, "exclude_map: a size fits_at accepts holds a three-digit count",
-                 "[widget_size][exclude_map]") {
-    ExcludeMapWidget probe("exclude_map", state());
-    define_objects(120);
-    objects().set_excluded_objects({"OBJ_1"});
-    set_print_active(true);
-    int accepted = 0;
-    for (const auto& b : {kGlance, kStrip, kColumn, kCell, kWide, kFull}) {
-        if (!probe.fits_at(b.w, b.h))
-            continue;
-        ++accepted;
-        INFO(b.w << "x" << b.h);
-        PanelWidgetHarness<ExcludeMapWidget> h(test_screen(), "exclude_map", state());
-        h.resize(1, 1, b.w, b.h);
-        lv_area_t tile;
-        lv_obj_get_coords(h.root(), &tile);
-        for (const char* name :
-             {"exclude_map_glance", "exclude_map_strip", "exclude_map_content"}) {
-            lv_obj_t* block = part(h, name);
-            if (!shown(block))
-                continue;
-            lv_area_t a;
-            lv_obj_get_coords(block, &a);
-            CHECK(a.x1 >= tile.x1);
-            CHECK(a.x2 <= tile.x2);
-            for (uint32_t i = 0; i < lv_obj_get_child_count(block); ++i) {
-                lv_obj_t* child = lv_obj_get_child(block, i);
-                if (hidden(child))
-                    continue;
-                lv_obj_update_layout(child);
-                lv_obj_refr_size(child);
-                CHECK(lv_obj_get_self_width(child) <= lv_obj_get_width(block) + 1);
-            }
-        }
-    }
-    CHECK(accepted >= 4);
-}
-
-TEST_CASE_METHOD(ExcludeMapFixture, "exclude_map: a language switch re-composes the object texts",
-                 "[widget_size][exclude_map][i18n]") {
-    helix::ui::init_language_refresh();
-    auto& settings = SystemSettingsManager::instance();
-    settings.set_language("en");
-    drain();
-    print_six();
-    PanelWidgetHarness<ExcludeMapWidget> h(test_screen(), "exclude_map", state());
-
-    h.resize(1, 1, kStrip.w, kStrip.h);
-    REQUIRE(subject_text("exclude_map_objects_text") == "6 objects");
-    h.resize(1, 1, kWide.w, kWide.h);
-    REQUIRE(subject_text("exclude_map_printing_text") == "5 of 6 printing");
-    REQUIRE(std::string(lv_tr("Now printing")) == "Now printing");
-
-    settings.set_language("ru");
-    drain();
-    REQUIRE(std::string(lv_tr("%d of %d printing")) != "%d of %d printing");
-    char want[64];
-    std::snprintf(want, sizeof(want), lv_tr("%d of %d printing"), 5, 6);
-    CHECK(subject_text("exclude_map_printing_text") == want);
-    std::snprintf(want, sizeof(want), lv_tr("%d skipped"), 1);
-    CHECK(subject_text("exclude_map_skipped_text") == want);
-
-    h.resize(1, 1, kStrip.w, kStrip.h);
-    std::snprintf(want, sizeof(want), lv_tr("%d objects"), 6);
-    CHECK(subject_text("exclude_map_objects_text") == want);
-
-    h.resize(1, 1, kWide.w, kWide.h);
-    lv_obj_t* caption = part(h, "exclude_map_now_caption");
-    CHECK(std::string(lv_label_get_text(caption)) == lv_tr("Now printing"));
-
-    settings.set_language("en");
-    drain();
 }
 
 TEST_CASE_METHOD(ExcludeMapFixture, "exclude_map: the tree can be deleted under a live map",

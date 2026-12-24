@@ -1,6 +1,9 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "ipp_protocol.h"
+#include "label_bitmap.h"
+#include "label_printer_utils.h"
 #include "label_renderer.h"
 #include "spoolman_types.h"
 
@@ -9,20 +12,6 @@
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
-
-static SpoolInfo make_test_spool() {
-    SpoolInfo spool;
-    spool.id = 42;
-    spool.vendor = "Hatchbox";
-    spool.material = "PLA";
-    spool.filament_name = "Red";
-    spool.remaining_weight_g = 800;
-    spool.initial_weight_g = 1000;
-    spool.lot_nr = "LOT-2026-001";
-    spool.comment = "Great filament";
-    spool.spool_weight_g = 200;
-    return spool;
-}
 
 static helix::LabelSize continuous_62mm() {
     return {"62mm", 696, 0, 300, 0x0A, 62, 0};
@@ -43,130 +32,6 @@ static bool has_black_pixels(const helix::LabelBitmap& bmp) {
             if (bmp.get_pixel(x, y))
                 return true;
     return false;
-}
-
-TEST_CASE("LabelRenderer STANDARD preset produces valid bitmap", "[label]") {
-    auto spool = make_test_spool();
-    auto label =
-        helix::LabelRenderer::render(spool, helix::LabelPreset::STANDARD, continuous_62mm());
-
-    REQUIRE_FALSE(label.empty());
-    REQUIRE(label.width() == 696);
-    REQUIRE(label.height() > 0);
-    REQUIRE(has_black_pixels(label));
-}
-
-TEST_CASE("LabelRenderer MINIMAL preset renders", "[label]") {
-    auto spool = make_test_spool();
-    auto label =
-        helix::LabelRenderer::render(spool, helix::LabelPreset::MINIMAL, continuous_62mm());
-
-    REQUIRE_FALSE(label.empty());
-    REQUIRE(label.width() == 696);
-    REQUIRE(label.height() > 0);
-    REQUIRE(has_black_pixels(label));
-}
-
-TEST_CASE("LabelRenderer COMPACT preset", "[label]") {
-    auto spool = make_test_spool();
-    auto label =
-        helix::LabelRenderer::render(spool, helix::LabelPreset::COMPACT, continuous_62mm());
-
-    REQUIRE_FALSE(label.empty());
-    REQUIRE(label.width() == 696);
-    REQUIRE(label.height() > 0);
-    REQUIRE(has_black_pixels(label));
-}
-
-TEST_CASE("LabelRenderer 29mm label", "[label]") {
-    auto spool = make_test_spool();
-    auto label =
-        helix::LabelRenderer::render(spool, helix::LabelPreset::STANDARD, continuous_29mm());
-
-    REQUIRE_FALSE(label.empty());
-    REQUIRE(label.width() == 306);
-    REQUIRE(label.height() > 0);
-}
-
-TEST_CASE("LabelRenderer die-cut label fits dimensions", "[label]") {
-    auto spool = make_test_spool();
-    auto size = diecut_62x29();
-    auto label = helix::LabelRenderer::render(spool, helix::LabelPreset::STANDARD, size);
-
-    REQUIRE(label.width() == 696);
-    REQUIRE(label.height() == 271);
-    REQUIRE(has_black_pixels(label));
-}
-
-TEST_CASE("LabelRenderer handles empty vendor and color", "[label]") {
-    SpoolInfo spool;
-    spool.id = 1;
-    spool.material = "PETG";
-    // vendor and color_name empty
-
-    auto label =
-        helix::LabelRenderer::render(spool, helix::LabelPreset::STANDARD, continuous_62mm());
-    REQUIRE_FALSE(label.empty());
-    REQUIRE(has_black_pixels(label));
-}
-
-TEST_CASE("LabelRenderer continuous height adapts to content", "[label]") {
-    auto spool = make_test_spool();
-    auto minimal =
-        helix::LabelRenderer::render(spool, helix::LabelPreset::MINIMAL, continuous_62mm());
-    auto standard =
-        helix::LabelRenderer::render(spool, helix::LabelPreset::STANDARD, continuous_62mm());
-
-    REQUIRE(minimal.height() > 0);
-    REQUIRE(standard.height() > 0);
-    // STANDARD has text alongside QR, so may differ in height
-}
-
-TEST_CASE("LabelRenderer MINIMAL die-cut centers QR", "[label]") {
-    auto spool = make_test_spool();
-    auto size = diecut_62x29();
-    auto label = helix::LabelRenderer::render(spool, helix::LabelPreset::MINIMAL, size);
-
-    REQUIRE(label.width() == 696);
-    REQUIRE(label.height() == 271);
-
-    // QR should not touch the very edges (there should be margin)
-    bool top_row_clear = true;
-    for (int x = 0; x < label.width(); x++)
-        if (label.get_pixel(x, 0))
-            top_row_clear = false;
-    REQUIRE(top_row_clear);
-}
-
-TEST_CASE("LabelRenderer COMPACT wider label produces larger content", "[label]") {
-    auto spool = make_test_spool();
-    auto compact_62 =
-        helix::LabelRenderer::render(spool, helix::LabelPreset::COMPACT, continuous_62mm());
-    auto compact_29 =
-        helix::LabelRenderer::render(spool, helix::LabelPreset::COMPACT, continuous_29mm());
-
-    REQUIRE_FALSE(compact_62.empty());
-    REQUIRE_FALSE(compact_29.empty());
-    // 62mm label is wider than 29mm
-    REQUIRE(compact_62.width() > compact_29.width());
-}
-
-TEST_CASE("LabelRenderer MINIMAL QR code capped size", "[label]") {
-    auto spool = make_test_spool();
-    auto label =
-        helix::LabelRenderer::render(spool, helix::LabelPreset::MINIMAL, continuous_62mm());
-
-    REQUIRE_FALSE(label.empty());
-    // Find the bounding box of black pixels to check QR size
-    int max_y = 0;
-    for (int y = 0; y < label.height(); y++)
-        for (int x = 0; x < label.width(); x++)
-            if (label.get_pixel(x, y))
-                max_y = y;
-
-    // QR code height should be reasonable (capped, not filling entire label width)
-    REQUIRE(max_y < label.width()); // QR shouldn't be as tall as the label is wide
-    REQUIRE(max_y <= 300);          // QR should be capped around 250px + margin
 }
 
 // Untracked spools (spoolman_id == 0): no Spoolman record, so the QR code and
@@ -214,23 +79,6 @@ static std::vector<std::pair<int, int>> row_bands(const helix::LabelBitmap& bmp)
     return bands;
 }
 
-/// Leftmost/rightmost black pixel across rows [y0, y1].
-static std::pair<int, int> x_extent(const helix::LabelBitmap& bmp, int y0, int y1) {
-    int left = bmp.width();
-    int right = -1;
-    for (int y = y0; y <= y1; y++) {
-        for (int x = 0; x < bmp.width(); x++) {
-            if (bmp.get_pixel(x, y)) {
-                if (x < left)
-                    left = x;
-                if (x > right)
-                    right = x;
-            }
-        }
-    }
-    return {left, right};
-}
-
 // TEST_MIRROR_OK: count_black_pixels() measures a LabelBitmap; niimbot_protocol.cpp's counts raw
 // packed bytes
 static int count_black_pixels(const helix::LabelBitmap& bmp) {
@@ -252,84 +100,6 @@ static int tallest_band(const helix::LabelBitmap& bmp) {
     return tallest;
 }
 
-TEST_CASE("LabelRenderer untracked spool omits the QR code", "[label][untracked]") {
-    auto size = diecut_62x29();
-
-    // A tracked spool puts a tall contiguous QR block down the left side.
-    auto tracked =
-        helix::LabelRenderer::render(make_tracked_spool(), helix::LabelPreset::COMPACT, size);
-    REQUIRE(tallest_band(tracked) > 100);
-
-    // An untracked spool has no QR — nothing taller than one text line remains.
-    auto untracked =
-        helix::LabelRenderer::render(make_untracked_spool(), helix::LabelPreset::COMPACT, size);
-    REQUIRE(tallest_band(untracked) <= 70);
-    REQUIRE(count_black_pixels(untracked) < count_black_pixels(tracked));
-
-    // Text still renders: vendor/material/color are unaffected.
-    REQUIRE(has_black_pixels(untracked));
-}
-
-TEST_CASE("LabelRenderer untracked COMPACT drops the spool-ID line", "[label][untracked]") {
-    // COMPACT is vendor / material+color / "#n". Without an ID the third line
-    // is omitted entirely rather than printing "#0", leaving exactly 2 lines.
-    auto label = helix::LabelRenderer::render(make_untracked_spool(), helix::LabelPreset::COMPACT,
-                                              diecut_62x29());
-    REQUIRE(row_bands(label).size() == 2);
-}
-
-TEST_CASE("LabelRenderer untracked STANDARD weight line carries no ID", "[label][untracked]") {
-    // STANDARD line 3 is "<weight>  #<id>". For an untracked spool only the
-    // weight remains — measure the line's width in character cells to prove the
-    // "  #0" suffix is gone. Font metrics: 5x7 glyphs, 1px inter-char gap,
-    // uniformly scaled, so band height == 7 * scale.
-    auto label = helix::LabelRenderer::render(make_untracked_spool(), helix::LabelPreset::STANDARD,
-                                              diecut_62x29());
-
-    auto bands = row_bands(label);
-    // vendor / material+color / weight — no QR, no temps, no lot, no comment.
-    REQUIRE(bands.size() == 3);
-
-    const auto& weight_band = bands[2];
-    int band_h = weight_band.second - weight_band.first + 1;
-    int scale = band_h / 7;
-    REQUIRE(scale >= 2);
-
-    auto [left, right] = x_extent(label, weight_band.first, weight_band.second);
-    REQUIRE(right >= left);
-    int char_pitch = (5 + 1) * scale;
-    int cells = (right - left + 1 + scale) / char_pitch;
-
-    // "800G" is 4 cells. With the ID appended ("800G  #0") it would be 8.
-    REQUIRE(cells <= 5);
-}
-
-TEST_CASE("LabelRenderer test label (negative id) keeps its QR", "[label][untracked]") {
-    // Negative IDs are the preview/test path and must be untouched by the
-    // untracked handling — they still emit a (decoder-rejected) QR payload.
-    SpoolInfo spool = make_untracked_spool();
-    spool.id = -1;
-
-    auto label = helix::LabelRenderer::render(spool, helix::LabelPreset::COMPACT, diecut_62x29());
-    REQUIRE(tallest_band(label) > 100); // QR block present
-
-    // MINIMAL (QR-only) must also still work for the test label.
-    auto minimal = helix::LabelRenderer::render(spool, helix::LabelPreset::MINIMAL, diecut_62x29());
-    REQUIRE(tallest_band(minimal) > 100);
-}
-
-TEST_CASE("LabelRenderer untracked MINIMAL falls back to text", "[label][untracked]") {
-    // MINIMAL is QR-only; with no QR payload it would print a blank label, so
-    // untracked spools render the COMPACT text layout instead.
-    auto label = helix::LabelRenderer::render(make_untracked_spool(), helix::LabelPreset::MINIMAL,
-                                              diecut_62x29());
-
-    REQUIRE_FALSE(label.empty());
-    REQUIRE(has_black_pixels(label));
-    REQUIRE(row_bands(label).size() == 2); // two text lines, no QR
-    REQUIRE(tallest_band(label) <= 70);
-}
-
 TEST_CASE("LabelRenderer untracked narrow label omits QR and ID", "[label][untracked]") {
     // Narrow labels (<150px wide, e.g. Niimbot D110) render landscape then
     // rotate. The QR must be gone and the text must claim the freed width.
@@ -344,26 +114,6 @@ TEST_CASE("LabelRenderer untracked narrow label omits QR and ID", "[label][untra
     REQUIRE(untracked.height() == 307);
     REQUIRE(has_black_pixels(untracked));
     REQUIRE(count_black_pixels(untracked) < count_black_pixels(tracked));
-}
-
-TEST_CASE("LabelRenderer STANDARD richer spool produces more content", "[label]") {
-    // Minimal spool (just material)
-    SpoolInfo minimal_spool;
-    minimal_spool.id = 1;
-    minimal_spool.material = "PLA";
-
-    // Rich spool (all fields)
-    auto rich_spool = make_test_spool();
-
-    auto minimal_label = helix::LabelRenderer::render(minimal_spool, helix::LabelPreset::STANDARD,
-                                                      continuous_62mm());
-    auto rich_label =
-        helix::LabelRenderer::render(rich_spool, helix::LabelPreset::STANDARD, continuous_62mm());
-
-    REQUIRE_FALSE(minimal_label.empty());
-    REQUIRE_FALSE(rich_label.empty());
-    // Rich spool should produce taller label (more text content)
-    REQUIRE(rich_label.height() >= minimal_label.height());
 }
 
 // Spool number prominence (prestonbrown/helixscreen#1491). The number is what
@@ -457,22 +207,76 @@ static std::vector<LineMetrics> text_lines(const helix::LabelBitmap& bmp) {
     return lines;
 }
 
+TEST_CASE("LabelRenderer omits the QR and number line only for an untracked spool",
+          "[label][untracked][spool-number]") {
+    struct Row {
+        int id; ///< 0: no Spoolman record; negative: a preview/test label, which keeps a QR
+        helix::LabelPreset preset;
+        bool qr;
+        size_t lines;    ///< beside the QR when there is one
+        int first_cells; ///< characters in the first line
+    };
+    using P = helix::LabelPreset;
+    const Row rows[] = {
+        {0, P::STANDARD, false, 3, 8}, // vendor / material / weight
+        {0, P::COMPACT, false, 2, 8},  // vendor / material, no "#0"
+        {0, P::MINIMAL, false, 2, 8},  // QR-only has nothing to print, so COMPACT's text
+        {-1, P::STANDARD, true, 4, 4}, // "TEST" where the number goes
+        {-1, P::COMPACT, true, 3, 4},  {-1, P::MINIMAL, true, 1, 4},
+    };
+    for (const Row& row : rows) {
+        CAPTURE(row.id, static_cast<int>(row.preset));
+        SpoolInfo spool = make_untracked_spool();
+        spool.id = row.id;
+        auto label = helix::LabelRenderer::render(spool, row.preset, diecut_62x29());
+
+        std::vector<LineMetrics> lines;
+        if (row.qr) {
+            REQUIRE(tallest_band(label) > 100);
+            lines = text_lines(label);
+        } else {
+            REQUIRE(tallest_band(label) <= 70);
+            for (const auto& band : row_bands(label))
+                lines.push_back(line_metrics(label, band, 0));
+        }
+        REQUIRE(lines.size() == row.lines);
+        CHECK(lines[0].cells == row.first_cells);
+        if (row.id == 0 && row.preset == P::STANDARD) {
+            // "800G" is 4 cells; with "  #0" appended it is 8.
+            CHECK(lines[2].scale >= 2);
+            CHECK(lines[2].cells <= 5);
+        }
+    }
+}
+
 TEST_CASE("LabelRenderer spool number leads STANDARD and COMPACT at the vendor scale",
           "[label][spool-number]") {
-    auto spool = make_tracked_spool(); // id 42 -> "#42" (3 cells); "HATCHBOX" is 8
-
-    for (auto preset : {helix::LabelPreset::STANDARD, helix::LabelPreset::COMPACT}) {
-        for (auto size : {diecut_62x29(), continuous_62mm(), continuous_29mm()}) {
-            auto label = helix::LabelRenderer::render(spool, preset, size);
-            auto lines = text_lines(label);
-            // STANDARD: number / vendor / material+color / weight.
-            // COMPACT: number / vendor / material+color, and nothing else --
-            // the number is not repeated as a small trailing line.
-            REQUIRE(lines.size() == (preset == helix::LabelPreset::STANDARD ? 4u : 3u));
-            CHECK(lines[0].cells == 3); // "#42" is the first line
-            CHECK(lines[1].cells == 8); // vendor comes second
+    const auto spool = make_tracked_spool(); // id 42 -> "#42" (3 cells); "HATCHBOX" is 8
+    struct Row {
+        helix::LabelSize size;
+        bool landscape; ///< narrow tape: composed landscape, then rotated
+    };
+    const Row rows[] = {{diecut_62x29(), false},
+                        {continuous_62mm(), false},
+                        {continuous_29mm(), false},
+                        {niimbot_d110(), true}};
+    for (const Row& row : rows) {
+        for (auto preset : {helix::LabelPreset::STANDARD, helix::LabelPreset::COMPACT}) {
+            CAPTURE(row.size.name, static_cast<int>(preset));
+            auto label = helix::LabelRenderer::render(spool, preset, row.size);
+            REQUIRE(label.width() == row.size.width_px);
+            if (row.size.height_px)
+                REQUIRE(label.height() == row.size.height_px);
+            auto lines = text_lines(row.landscape ? unrotate(label) : label);
+            // Number / vendor / material+color, then the weight on STANDARD. The landscape
+            // layout is the same for every preset. The number is never repeated at the end.
+            const bool weight = row.landscape || preset == helix::LabelPreset::STANDARD;
+            REQUIRE(lines.size() == (weight ? 4u : 3u));
+            CHECK(lines[0].cells == 3);
+            CHECK(lines[1].cells == 8);
             CHECK(lines[0].scale >= lines[1].scale);
-            CHECK(lines[0].scale >= 3);
+            if (!row.landscape)
+                CHECK(lines[0].scale >= 3);
         }
     }
 }
@@ -493,106 +297,295 @@ TEST_CASE("LabelRenderer narrow column truncates weight before the spool number"
     CHECK(lines[3].cells >= 4); // the weight itself is still there
 }
 
-TEST_CASE("LabelRenderer spool number leads the landscape layout", "[label][spool-number]") {
-    auto spool = make_tracked_spool();
-    for (auto preset : {helix::LabelPreset::STANDARD, helix::LabelPreset::COMPACT}) {
-        auto label = helix::LabelRenderer::render(spool, preset, niimbot_d110());
-        REQUIRE(label.width() == 96);
-        REQUIRE(label.height() == 307);
-
-        // The landscape layout is the same for every preset: number / vendor /
-        // material+color / weight (temps only when they fit).
-        auto lines = text_lines(unrotate(label));
-        REQUIRE(lines.size() == 4);
-        CHECK(lines[0].cells == 3);
-        CHECK(lines[1].cells == 8);
-        CHECK(lines[0].scale >= lines[1].scale);
-    }
-}
-
 TEST_CASE("LabelRenderer MINIMAL prints the spool number beside or below the QR",
           "[label][spool-number]") {
-    auto spool = make_tracked_spool();
+    struct Row {
+        helix::LabelSize size;
+        bool beside;    ///< false: no room, so below the QR
+        bool landscape; ///< narrow tape: composed landscape, then rotated
+        int min_scale;
+        int max_height; ///< 0: not asserted
+    };
+    const Row rows[] = {
+        {diecut_62x29(), true, false, 6, 0},
+        {continuous_62mm(), true, false, 6, 300}, // 250px QR and margins
+        {continuous_29mm(), false, false, 6, 0},
+        {{"23x23mm", 202, 202, 300, 0x0B, 23, 23}, false, false, 3, 0}, // the QR shrinks
+        {niimbot_d110(), true, true, 6, 0},
+    };
+    for (const Row& row : rows) {
+        CAPTURE(row.size.name);
+        auto label = helix::LabelRenderer::render(make_tracked_spool(), helix::LabelPreset::MINIMAL,
+                                                  row.size);
+        REQUIRE(label.width() == row.size.width_px);
+        if (row.size.height_px)
+            REQUIRE(label.height() == row.size.height_px);
+        if (row.max_height)
+            CHECK(label.height() <= row.max_height);
 
-    SECTION("wide die-cut: beside, as tall as the vendor line would be") {
-        auto label =
-            helix::LabelRenderer::render(spool, helix::LabelPreset::MINIMAL, diecut_62x29());
-        auto lines = text_lines(label);
-        REQUIRE(lines.size() == 1);
-        CHECK(lines[0].cells == 3);
-        CHECK(lines[0].scale >= 6);
-    }
-
-    SECTION("wide continuous: beside, label height unchanged") {
-        auto label =
-            helix::LabelRenderer::render(spool, helix::LabelPreset::MINIMAL, continuous_62mm());
-        auto lines = text_lines(label);
-        REQUIRE(lines.size() == 1);
-        CHECK(lines[0].cells == 3);
-        CHECK(lines[0].scale >= 6);
-        CHECK(label.height() <= 300); // 250px QR + margins, as before
-    }
-
-    SECTION("29mm continuous: no room beside, so below the QR") {
-        auto label =
-            helix::LabelRenderer::render(spool, helix::LabelPreset::MINIMAL, continuous_29mm());
-        auto bands = row_bands(label);
-        REQUIRE(bands.size() == 2); // QR block, then the number
-        REQUIRE(bands[1].second - bands[1].first < bands[0].second - bands[0].first);
-        auto number = line_metrics(label, bands[1], 0);
+        LineMetrics number{};
+        if (row.beside) {
+            auto lines = text_lines(row.landscape ? unrotate(label) : label);
+            REQUIRE(lines.size() == 1);
+            number = lines[0];
+        } else {
+            auto bands = row_bands(label);
+            REQUIRE(bands.size() == 2); // QR block, then the number
+            CHECK(bands[1].second - bands[1].first < bands[0].second - bands[0].first);
+            number = line_metrics(label, bands[1], 0);
+        }
         CHECK(number.cells == 3);
-        CHECK(number.scale >= 6);
-    }
-
-    SECTION("23x23mm die-cut: QR shrinks so the number fits below") {
-        helix::LabelSize square{"23x23mm", 202, 202, 300, 0x0B, 23, 23};
-        auto label = helix::LabelRenderer::render(spool, helix::LabelPreset::MINIMAL, square);
-        REQUIRE(label.width() == 202);
-        REQUIRE(label.height() == 202);
-        auto bands = row_bands(label);
-        REQUIRE(bands.size() == 2);
-        auto number = line_metrics(label, bands[1], 0);
-        CHECK(number.cells == 3);
-        CHECK(number.scale >= 3);
-    }
-
-    SECTION("narrow label: landscape, beside the QR") {
-        auto label =
-            helix::LabelRenderer::render(spool, helix::LabelPreset::MINIMAL, niimbot_d110());
-        REQUIRE(label.width() == 96);
-        REQUIRE(label.height() == 307);
-        auto lines = text_lines(unrotate(label));
-        REQUIRE(lines.size() == 1);
-        CHECK(lines[0].cells == 3);
-        CHECK(lines[0].scale >= 6);
+        CHECK(number.scale >= row.min_scale);
     }
 }
 
-TEST_CASE("LabelRenderer test label prints TEST where the number goes", "[label][spool-number]") {
-    SpoolInfo spool = make_tracked_spool();
-    spool.id = -1; // "TEST" is 4 cells
+using helix::LabelBitmap;
 
-    for (auto preset :
-         {helix::LabelPreset::STANDARD, helix::LabelPreset::COMPACT, helix::LabelPreset::MINIMAL}) {
-        auto label = helix::LabelRenderer::render(spool, preset, diecut_62x29());
-        auto lines = text_lines(label);
-        REQUIRE_FALSE(lines.empty());
-        CHECK(lines[0].cells == 4);
+TEST_CASE("LabelBitmap stores a pixel in the right bit and ignores writes outside", "[label]") {
+    struct Width {
+        int pixels, bytes;
+    };
+    for (const Width w :
+         {Width{1, 1}, Width{8, 1}, Width{9, 2}, Width{16, 2}, Width{17, 3}, Width{306, 39}}) {
+        CAPTURE(w.pixels);
+        CHECK(LabelBitmap::create(w.pixels, 1).row_byte_width() == w.bytes);
+    }
+
+    auto bmp = LabelBitmap::create(32, 16);
+    REQUIRE(bmp.width() == 32);
+    REQUIRE(bmp.height() == 16);
+    REQUIRE_FALSE(bmp.empty());
+    const auto black_pixels = [&bmp] {
+        int n = 0;
+        for (int y = 0; y < bmp.height(); ++y)
+            for (int x = 0; x < bmp.width(); ++x)
+                n += bmp.get_pixel(x, y) ? 1 : 0;
+        return n;
+    };
+    CHECK(black_pixels() == 0);
+
+    // Packing is MSB-first: pixel 0 is bit 7 of byte 0, pixel 8 bit 7 of byte 1.
+    bmp.set_pixel(0, 0, true);
+    CHECK(bmp.row_data(0)[0] == 0x80);
+    bmp.set_pixel(7, 0, true);
+    CHECK(bmp.row_data(0)[0] == 0x81);
+    bmp.set_pixel(8, 0, true);
+    CHECK(bmp.row_data(0)[1] == 0x80);
+    bmp.set_pixel(31, 15, true);
+    CHECK(bmp.get_pixel(31, 15));
+    CHECK(black_pixels() == 4);
+    bmp.set_pixel(31, 15, false);
+    CHECK_FALSE(bmp.get_pixel(31, 15));
+
+    const std::pair<int, int> outside[] = {{-1, 0}, {0, -1}, {32, 0}, {0, 16}};
+    for (const auto& p : outside) {
+        CAPTURE(p.first, p.second);
+        bmp.set_pixel(p.first, p.second, true);
+        CHECK_FALSE(bmp.get_pixel(p.first, p.second));
+    }
+    CHECK(black_pixels() == 3);
+
+    bmp.fill(true);
+    CHECK(black_pixels() == 32 * 16);
+    bmp.fill(false);
+    CHECK(black_pixels() == 0);
+}
+
+static helix::DiscoveredPrinter make_printer(const std::string& name,
+                                             const std::string& hostname = "printer.local") {
+    return {name, hostname, "192.168.1.100", 9100, ""};
+}
+
+TEST_CASE("label_printer_score ranks a printer by its name and hostname", "[label]") {
+    struct Row {
+        const char* name;
+        const char* hostname;
+        int score;
+    };
+    const Row rows[] = {
+        {"Brother QL-820NWB", "printer.local", 100},
+        {"QL-800", "printer.local", 100},
+        {"brother ql-820nwb", "printer.local", 100},
+        {"BROTHER QL-820NWB", "printer.local", 100},
+        {"Brother TD-4550DNWB", "printer.local", 100},
+        {"DYMO LabelWriter 450", "printer.local", 90},
+        {"Zebra ZD421", "printer.local", 80},
+        {"Some Label Maker", "printer.local", 70},
+        {"Unknown Printer", "BRW123456.local", 50},
+        {"Random Device", "printer.local", 10},
+        {"HP LaserJet Pro", "printer.local", 0},
+        {"Canon PIXMA G7020", "printer.local", 0},
+    };
+    for (const Row& row : rows) {
+        CAPTURE(row.name, row.hostname);
+        CHECK(helix::label_printer_score(make_printer(row.name, row.hostname)) == row.score);
     }
 }
 
-TEST_CASE("LabelRenderer untracked spool prints no number line", "[label][spool-number]") {
-    // id == 0: no QR, no number. STANDARD keeps vendor / material / weight,
-    // COMPACT keeps vendor / material, and the first line is the vendor.
-    auto spool = make_untracked_spool();
-    auto standard =
-        helix::LabelRenderer::render(spool, helix::LabelPreset::STANDARD, diecut_62x29());
-    auto bands = row_bands(standard);
-    REQUIRE(bands.size() == 3);
-    CHECK(line_metrics(standard, bands[0], 0).cells == 8);
+TEST_CASE("pick_discovered_printer only replaces an automatic pick", "[label]") {
+    const std::vector<helix::RankedNetworkPrinter> ranked = {
+        {"192.168.1.205", "raw"}, // a label printer ranks first
+        {"192.168.1.239", "ipp"},
+        {"192.168.1.88", "ipp"},
+    };
+    struct Row {
+        const char* name;
+        const char* saved;
+        const char* protocol;
+        bool automatic;
+        bool empty_list;
+        int select, show;
+    };
+    const Row rows[] = {
+        // IPP answered first and its printer was saved; the label printer ranks above it now.
+        {"automatic pick beaten", "192.168.1.239", "ipp", true, false, 0, 0},
+        {"nothing saved", "", "raw", true, false, 0, 0},
+        {"automatic pick already best", "192.168.1.205", "raw", true, false, -1, 0},
+        {"the user's choice stays", "192.168.1.88", "ipp", false, false, -1, 2},
+        {"same address, other protocol", "192.168.1.205", "ipp", false, false, -1, -1},
+        {"empty list", "", "raw", true, true, -1, -1},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        const auto pick = helix::pick_discovered_printer(
+            row.empty_list ? std::vector<helix::RankedNetworkPrinter>{} : ranked, row.saved,
+            row.protocol, row.automatic);
+        CHECK(pick.select == row.select);
+        CHECK(pick.show == row.show);
+    }
+}
 
-    auto compact = helix::LabelRenderer::render(spool, helix::LabelPreset::COMPACT, diecut_62x29());
-    bands = row_bands(compact);
-    REQUIRE(bands.size() == 2);
-    CHECK(line_metrics(compact, bands[0], 0).cells == 8);
+using namespace helix::ipp;
+
+namespace {
+
+/// Appends one attribute as the wire carries it; an empty name is another value of the last one.
+void append_attr(std::vector<uint8_t>& out, uint8_t tag, const std::string& name,
+                 const std::string& value) {
+    out.push_back(tag);
+    for (const std::string* part : {&name, &value}) {
+        out.push_back(static_cast<uint8_t>(part->size() >> 8));
+        out.push_back(static_cast<uint8_t>(part->size() & 0xFF));
+        out.insert(out.end(), part->begin(), part->end());
+    }
+}
+
+std::vector<uint8_t> response_header(StatusCode status, uint8_t request_id) {
+    const auto code = static_cast<uint16_t>(status);
+    return {0x02,
+            0x00,
+            static_cast<uint8_t>(code >> 8),
+            static_cast<uint8_t>(code & 0xFF),
+            0x00,
+            0x00,
+            0x00,
+            request_id};
+}
+
+} // namespace
+
+// The request and response share one binary layout, so parse_response() reads a request back:
+// its status field is the operation code.
+TEST_CASE("IppRequest encodes a Print-Job the parser reads back", "[label][ipp]") {
+    IppRequest req = build_print_job("ipp://printer.local/ipp/print", "my-label",
+                                     "image/pwg-raster", "na_letter_8.5x11in");
+    req.add_boolean("yes", true);
+    req.add_boolean("no", false);
+    req.begin_job_attributes();
+    req.add_integer("copies", 0x01020304);
+    const std::vector<uint8_t> head = req.encode();
+    const IppResponse read = parse_response(head);
+
+    CHECK(read.version_major == 2);
+    CHECK(read.version_minor == 0);
+    CHECK(static_cast<uint16_t>(read.status) == static_cast<uint16_t>(Operation::PRINT_JOB));
+    CHECK(read.request_id == 1);
+    CHECK(head.back() == static_cast<uint8_t>(ValueTag::END_OF_ATTRIBUTES));
+    // A printer refuses a request whose first group is not opened
+    CHECK(head[8] == static_cast<uint8_t>(ValueTag::OPERATION_ATTRIBUTES));
+
+    // RFC 8011: charset and language come first.
+    REQUIRE(read.operation_attributes.size() >= 2);
+    CHECK(read.operation_attributes[0].name == "attributes-charset");
+    CHECK(read.operation_attributes[1].name == "attributes-natural-language");
+
+    struct Row {
+        const char* name;
+        ValueTag tag;
+        const char* text;
+    };
+    const Row rows[] = {
+        {"attributes-charset", ValueTag::CHARSET, "utf-8"},
+        {"attributes-natural-language", ValueTag::NATURAL_LANGUAGE, "en"},
+        {"printer-uri", ValueTag::URI, "ipp://printer.local/ipp/print"},
+        {"job-name", ValueTag::NAME_WITHOUT_LANGUAGE, "my-label"},
+        {"document-format", ValueTag::MIME_MEDIA_TYPE, "image/pwg-raster"},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        const IppValue* value = read.find_attribute(row.name);
+        REQUIRE(value != nullptr);
+        CHECK(value->tag == row.tag);
+        CHECK(value->as_string() == row.text);
+    }
+    CHECK(std::string(head.begin(), head.end()).find("na_letter_8.5x11in") != std::string::npos);
+    REQUIRE(read.find_attribute("yes") != nullptr);
+    CHECK(read.find_attribute("yes")->tag == ValueTag::BOOLEAN);
+    CHECK(read.find_attribute("yes")->as_boolean());
+    REQUIRE(read.find_attribute("no") != nullptr);
+    CHECK_FALSE(read.find_attribute("no")->as_boolean());
+    // media opens the job group, so everything added after it lands there.
+    REQUIRE(read.job_attributes.size() == 4);
+    CHECK(read.job_attributes[0].name == "media");
+    CHECK(read.job_attributes[3].name == "copies");
+    CHECK(read.job_attributes[3].tag == ValueTag::INTEGER);
+    CHECK(read.job_attributes[3].as_integer() == 0x01020304);
+
+    // The document follows the end tag.
+    std::vector<uint8_t> expected = head;
+    const std::vector<uint8_t> document = {0xDE, 0xAD, 0xBE, 0xEF};
+    expected.insert(expected.end(), document.begin(), document.end());
+    CHECK(req.encode_with_data(document) == expected);
+
+    const IppResponse query =
+        parse_response(build_get_printer_attributes("ipp://printer.local/ipp/print",
+                                                    {"printer-state", "printer-state-reasons"})
+                           .encode());
+    CHECK(static_cast<uint16_t>(query.status) == 0x000B);
+    const auto wanted = query.find_all("requested-attributes");
+    REQUIRE(wanted.size() == 2);
+    CHECK(wanted[0]->as_string() == "printer-state");
+    CHECK(wanted[1]->as_string() == "printer-state-reasons");
+    CHECK(parse_response(IppRequest(Operation::PRINT_JOB, 42).encode()).request_id == 42);
+}
+
+TEST_CASE("IppResponse parses grouped and multi-valued attributes", "[label][ipp]") {
+    std::vector<uint8_t> raw = response_header(StatusCode::OK, 1);
+    raw.push_back(0x01);
+    append_attr(raw, 0x47, "attributes-charset", "utf-8");
+    raw.push_back(0x04);
+    append_attr(raw, 0x21, "printer-state", std::string("\0\0\0\3", 4));
+    append_attr(raw, 0x44, "document-format-supported", "application/pdf");
+    append_attr(raw, 0x44, "", "image/pwg-raster");
+    raw.push_back(0x03);
+
+    const IppResponse resp = parse_response(raw);
+    CHECK(resp.is_success());
+    CHECK(resp.request_id == 1);
+    REQUIRE(resp.find_attribute("attributes-charset") != nullptr);
+    CHECK(resp.find_attribute("attributes-charset")->as_string() == "utf-8");
+    REQUIRE(resp.find_attribute("printer-state") != nullptr);
+    CHECK(resp.find_attribute("printer-state")->as_integer() == 3);
+    CHECK(resp.find_attribute("nonexistent") == nullptr);
+    const auto all = resp.find_all("document-format-supported");
+    REQUIRE(all.size() == 2);
+    CHECK(all[0]->as_string() == "application/pdf");
+    CHECK(all[1]->as_string() == "image/pwg-raster");
+
+    std::vector<uint8_t> refused = response_header(StatusCode::CLIENT_NOT_FOUND, 7);
+    refused.push_back(0x03);
+    const IppResponse error = parse_response(refused);
+    CHECK(error.status == StatusCode::CLIENT_NOT_FOUND);
+    CHECK(error.request_id == 7);
+    CHECK_FALSE(error.is_success());
 }

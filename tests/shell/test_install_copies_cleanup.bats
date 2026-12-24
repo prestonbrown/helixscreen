@@ -29,41 +29,27 @@ setup() {
     printf '[server]\nhost: 0.0.0.0\n' > "$CFG/moonraker.conf"
 }
 
-@test "cleanup_install_copies: the moonraker.conf copy this run took is deleted once Moonraker restarted on it, the edit stays" {
-    add_update_manager_section "$CFG/moonraker.conf"
-    [ -f "$CFG/moonraker.conf.bak.helixscreen" ] || fail "no copy taken before the edit"
-    MOONRAKER_RESTART_RC=0
-
-    cleanup_install_copies
-
-    [ ! -e "$CFG/moonraker.conf.bak.helixscreen" ] || fail "copy left behind"
-    grep -qx '\[update_manager helixscreen\]' "$CFG/moonraker.conf"
-}
-
-@test "cleanup_install_copies: a copy of an included conf outside the config dir is deleted too" {
-    local inc="$BATS_TEST_TMPDIR/mod/user.moonraker.conf"
+@test "cleanup_install_copies: every copy from this and earlier runs goes once Moonraker restarted, the edits stay" {
+    # This run's: the moonraker.conf edit, an included conf outside the config
+    # dir, and the AD5M screw_thread fix.
+    local inc="$BATS_TEST_TMPDIR/mod/user.moonraker.conf" f copies
     mkdir -p "${inc%/*}"
     printf '[server]\n' > "$inc"
+    add_update_manager_section "$CFG/moonraker.conf"
     add_update_manager_section "$inc"
-    [ -f "$inc.bak.helixscreen" ] || fail "no copy taken before the edit"
-    MOONRAKER_RESTART_RC=0
-
-    cleanup_install_copies
-
-    [ ! -e "$inc.bak.helixscreen" ] || fail "copy left behind"
-}
-
-@test "cleanup_install_copies: copies an earlier run left in the config dir are deleted" {
-    echo old > "$CFG/moonraker.conf.bak.helixscreen"
+    printf '[screws_tilt_adjust]\nscrew_thread: CW-M4\n' > "$CFG/printer.base.cfg"
+    platform=ad5m AD5M_FIRMWARE=klipper_mod fix_ad5m_klipper_config
+    copies="$CFG/moonraker.conf.bak.helixscreen $inc.bak.helixscreen $CFG/printer.base.cfg.pre-helix"
+    for f in $copies; do [ -f "$f" ] || fail "no copy taken: $f"; done
+    # An earlier run's, which only the config-dir sweep finds.
     echo old > "$CFG/printer.cfg.pre-helix"
-    echo old > "$CFG/printer.base.cfg.pre-helix"
     MOONRAKER_RESTART_RC=0
 
     cleanup_install_copies
 
-    [ ! -e "$CFG/moonraker.conf.bak.helixscreen" ]
-    [ ! -e "$CFG/printer.cfg.pre-helix" ]
-    [ ! -e "$CFG/printer.base.cfg.pre-helix" ]
+    for f in $copies "$CFG/printer.cfg.pre-helix"; do [ ! -e "$f" ] || fail "copy left behind: $f"; done
+    grep -qx '\[update_manager helixscreen\]' "$CFG/moonraker.conf"
+    grep -qx 'screw_thread: CCW-M4' "$CFG/printer.base.cfg"
 }
 
 @test "cleanup_install_copies: names the installer does not make are left alone" {
@@ -84,53 +70,26 @@ setup() {
     [ -f "$CFG/moonraker.conf" ]
 }
 
-@test "cleanup_install_copies: the AD5M screw_thread fix's copy is deleted, the fix stays" {
-    printf '[screws_tilt_adjust]\nscrew_thread: CW-M4\n' > "$CFG/printer.base.cfg"
-    platform=ad5m AD5M_FIRMWARE=klipper_mod fix_ad5m_klipper_config
-    [ -f "$CFG/printer.base.cfg.pre-helix" ] || fail "no copy taken before the fix"
-    # Not where the earlier-run sweep looks, so only this run's record finds it.
-    KLIPPER_HOME="$BATS_TEST_TMPDIR/elsewhere"
+# edit: Moonraker did not restart on this run's edit. late: the edit came after
+# the restart. earlier: an earlier run's copy, and no restart this run.
+@test "cleanup_install_copies: the moonraker.conf copy stays until Moonraker restarted on the edit" {
+    local from
+    for from in edit late earlier; do
+        rm -f "$CFG"/*.bak.helixscreen
+        printf '[server]\nhost: 0.0.0.0\n' > "$CFG/moonraker.conf"
+        unset MOONRAKER_RESTART_RC
+        INSTALL_COPIES=""
+        case "$from" in
+            edit) add_update_manager_section "$CFG/moonraker.conf"; MOONRAKER_RESTART_RC=4 ;;
+            late) MOONRAKER_RESTART_RC=0; add_update_manager_section "$CFG/moonraker.conf" ;;
+            earlier) echo old > "$CFG/moonraker.conf.bak.helixscreen" ;;
+        esac
+        echo old > "$CFG/printer.cfg.pre-helix"
 
-    cleanup_install_copies
+        run cleanup_install_copies
 
-    [ ! -e "$CFG/printer.base.cfg.pre-helix" ] || fail "copy left behind"
-    grep -qx 'screw_thread: CCW-M4' "$CFG/printer.base.cfg"
-}
-
-@test "cleanup_install_copies: with no Klipper config dir known it still succeeds" {
-    KLIPPER_HOME=""
-    run cleanup_install_copies
-    [ "$status" -eq 0 ]
-}
-
-@test "cleanup_install_copies: the moonraker.conf copy stays while Moonraker has not restarted on the edit" {
-    add_update_manager_section "$CFG/moonraker.conf"
-    echo old > "$CFG/printer.cfg.pre-helix"
-    MOONRAKER_RESTART_RC=4
-
-    run cleanup_install_copies
-
-    [ "$status" -eq 0 ]
-    [ -f "$CFG/moonraker.conf.bak.helixscreen" ] || fail "deleted the copy Moonraker may still need"
-    [[ "$output" == *"$CFG/moonraker.conf.bak.helixscreen"* ]] || fail "kept it without saying where: $output"
-    [ ! -e "$CFG/printer.cfg.pre-helix" ] || fail "kept a copy Moonraker never reads"
-}
-
-@test "cleanup_install_copies: an edit after the run's last restart keeps its copy" {
-    MOONRAKER_RESTART_RC=0
-    add_update_manager_section "$CFG/moonraker.conf"
-
-    cleanup_install_copies
-
-    [ -f "$CFG/moonraker.conf.bak.helixscreen" ] || fail "deleted the copy of an edit Moonraker never loaded"
-}
-
-@test "cleanup_install_copies: an earlier run's moonraker.conf copy stays through a run that never restarted Moonraker" {
-    echo old > "$CFG/moonraker.conf.bak.helixscreen"
-    echo old > "$CFG/printer.cfg.pre-helix"
-
-    cleanup_install_copies
-
-    [ -f "$CFG/moonraker.conf.bak.helixscreen" ] || fail "deleted a copy no restart has vouched for"
-    [ ! -e "$CFG/printer.cfg.pre-helix" ] || fail "kept a copy Moonraker never reads"
+        [ "$status" -eq 0 ] && [ -f "$CFG/moonraker.conf.bak.helixscreen" ] || fail "$from: copy deleted"
+        [ ! -e "$CFG/printer.cfg.pre-helix" ] || fail "$from: kept a copy Moonraker never reads"
+        [ "$from" != edit ] || contains "$CFG/moonraker.conf.bak.helixscreen" "$output" || fail "kept it without saying where"
+    done
 }

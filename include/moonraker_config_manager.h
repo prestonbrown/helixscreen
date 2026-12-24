@@ -63,9 +63,6 @@ class MoonrakerConfigManager {
   public:
     static bool has_section(const std::string& content, const std::string& section_name);
 
-    /// Names of every section defined in `content`, in order of appearance.
-    static std::vector<std::string> list_sections(const std::string& content);
-
     /// Grade `content` against the section list Moonraker reported for it.
     ///
     /// A strict "defines every reported section" test cannot tell "this is a different

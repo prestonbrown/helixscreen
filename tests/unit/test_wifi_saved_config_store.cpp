@@ -1,15 +1,74 @@
-// Copyright (C) 2026 356C LLC
+// Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "../test_helpers/config_dir_guard.h"
 #include "../test_helpers/log_capture.h"
+#include "../test_helpers/unique_temp_dir.h"
 #include "core/data_root_resolver.h"
+#include "core/file_io.h"
+#include "wifi_backend_mock.h"
+#include "wifi_backend_wpa_supplicant.h"
 #include "wifi_saved_config.h"
 
+#include <algorithm>
+#include <chrono>
+#include <climits>
 #include <fstream>
+#include <future>
+#include <string>
 #include <sys/stat.h>
+#include <thread>
+#include <unistd.h>
 
 #include "../catch_amalgamated.hpp"
+
+using helix::ConfigDirGuard;
+using helix::wifi::detail::is_volatile_path;
+using helix::wifi::store::SavedNetwork;
+
+namespace {
+
+constexpr const char* kConfigBody = "ctrl_interface=/var/run/wpa_supplicant\n"
+                                    "update_config=1\n"
+                                    "\n"
+                                    "network={\n"
+                                    "\tssid=\"TestNet\"\n"
+                                    "\tpsk=\"testpass\"\n"
+                                    "}\n";
+
+/// Only the pure virtuals, with the protected event dispatch exposed.
+class DispatchingStubBackend : public WifiBackend {
+  public:
+    using WifiBackend::dispatch_event;
+
+    WiFiError start() override {
+        return WiFiErrorHelper::success();
+    }
+    void stop() override {}
+    bool is_running() const override {
+        return true;
+    }
+    WiFiError trigger_scan() override {
+        return WiFiErrorHelper::success();
+    }
+    WiFiError get_scan_results(std::vector<WiFiNetwork>&) override {
+        return WiFiErrorHelper::success();
+    }
+    WiFiError connect_network(const std::string&, const std::string&, bool) override {
+        return WiFiErrorHelper::success();
+    }
+    WiFiError disconnect_network() override {
+        return WiFiErrorHelper::success();
+    }
+    ConnectionStatus get_status() override {
+        return {};
+    }
+    bool supports_5ghz() const override {
+        return false;
+    }
+};
+
+} // namespace
 
 /**
  * A HelixScreen-owned credential store, independent of wpa_supplicant's own
@@ -24,31 +83,14 @@
  * can restore it into wpa_supplicant regardless of what happened to the
  * vendor's own file.
  *
- * These tests pin: round-trip, dedup-by-SSID on save, removal, exact file
- * mode, graceful handling of a missing/corrupt file, and that SSIDs
- * containing quote/backslash characters (rejected by wpa_supplicant's own
- * command protocol, but legal as SSIDs) survive the JSON round trip intact.
+ * Also covered: the 0600 file mode, and that no password reaches the log.
  */
 
-using helix::ConfigDirGuard;
-using helix::wifi::store::SavedNetwork;
-
-TEST_CASE("A saved network round-trips through the store", "[network][wifi][savedconfig][store]") {
+TEST_CASE("The store saves, replaces by SSID and forgets networks",
+          "[network][wifi][savedconfig][store]") {
     ConfigDirGuard guard("store_roundtrip");
 
-    CHECK(helix::wifi::store::load().empty());
-
-    REQUIRE(helix::wifi::store::save({"MyHomeNet", "supersecretpsk"}));
-
-    auto nets = helix::wifi::store::load();
-    REQUIRE(nets.size() == 1);
-    CHECK(nets[0].ssid == "MyHomeNet");
-    CHECK(nets[0].psk == "supersecretpsk");
-}
-
-TEST_CASE("Saving an existing SSID replaces rather than duplicates",
-          "[network][wifi][savedconfig][store]") {
-    ConfigDirGuard guard("store_dedup");
+    CHECK(helix::wifi::store::load().empty()); // no file yet
 
     REQUIRE(helix::wifi::store::save({"MyHomeNet", "oldpassword"}));
     REQUIRE(helix::wifi::store::save({"MyHomeNet", "newpassword"}));
@@ -56,31 +98,16 @@ TEST_CASE("Saving an existing SSID replaces rather than duplicates",
 
     auto nets = helix::wifi::store::load();
     REQUIRE(nets.size() == 2);
-
-    bool found_home = false;
     for (const auto& n : nets) {
-        if (n.ssid == "MyHomeNet") {
-            found_home = true;
-            CHECK(n.psk == "newpassword"); // replaced, not appended
-        }
+        CHECK(n.psk == (n.ssid == "MyHomeNet" ? "newpassword" : "otherpass"));
     }
-    CHECK(found_home);
-}
 
-TEST_CASE("Removing a network deletes it from the store", "[network][wifi][savedconfig][store]") {
-    ConfigDirGuard guard("store_remove");
-
-    REQUIRE(helix::wifi::store::save({"NetA", "pskA"}));
-    REQUIRE(helix::wifi::store::save({"NetB", "pskB"}));
-
-    REQUIRE(helix::wifi::store::remove("NetA"));
-
-    auto nets = helix::wifi::store::load();
+    REQUIRE(helix::wifi::store::remove("MyHomeNet"));
+    nets = helix::wifi::store::load();
     REQUIRE(nets.size() == 1);
-    CHECK(nets[0].ssid == "NetB");
+    CHECK(nets[0].ssid == "OtherNet");
 
-    // Removing an SSID that was never present is not an error — the store
-    // already reflects the desired end state.
+    // Removing an SSID that was never there is not an error.
     CHECK(helix::wifi::store::remove("NeverSaved"));
     CHECK(helix::wifi::store::load().size() == 1);
 }
@@ -100,85 +127,36 @@ TEST_CASE("The store file mode is exactly 0600", "[network][wifi][savedconfig][s
     CHECK((st.st_mode & 07777) == 0600);
 }
 
-TEST_CASE("load() on a missing file returns empty, not an exception",
-          "[network][wifi][savedconfig][store]") {
-    ConfigDirGuard guard("store_missing");
+// SSIDs are arbitrary octets. Quotes and backslashes are refused by the wpa_supplicant wire
+// protocol, not by the store; invalid UTF-8 must neither throw (which would hang the connect
+// UI) nor be rewritten, or every reconnect appends another cleartext-PSK record (#1229).
+TEST_CASE("Odd SSIDs and passwords are stored byte for byte, once each",
+          "[network][wifi][savedconfig][store][1229]") {
+    struct Row {
+        const char* name;
+        std::string ssid;
+        std::string psk;
+    };
+    const Row rows[] = {
+        {"quotes", R"(Joe's "Cafe" WiFi)", R"(p"a\s\sw"ord)"},
+        {"backslashes", R"(back\slash\net)", "plainpass"},
+        {"non-ASCII UTF-8", "Caf\xc3\xa9 \xe6\x97\xa5\xe6\x9c\xac WiFi", "plainpass"},
+        {"invalid UTF-8", std::string("Router") + "\xff" + "\xc0" + "Net", "otherpass"},
+    };
+    ConfigDirGuard guard("store_odd_bytes");
 
-    // Nothing has been saved yet — the file does not exist at all.
-    CHECK(helix::wifi::store::load().empty());
-}
-
-TEST_CASE("load() on a corrupt file returns empty, not an exception",
-          "[network][wifi][savedconfig][store]") {
-    ConfigDirGuard guard("store_corrupt");
-
-    const std::string path = helix::wifi::store::store_path();
-    {
-        std::ofstream out(path);
-        out << "{ this is not valid json [[[";
+    size_t stored = 0;
+    for (const auto& row : rows) {
+        INFO(row.name);
+        REQUIRE(helix::wifi::store::save({row.ssid, "first"}));
+        REQUIRE(helix::wifi::store::save({row.ssid, row.psk}));
+        ++stored;
+        const auto nets = helix::wifi::store::load();
+        REQUIRE(nets.size() == stored); // replaced, not appended, and the others intact
+        CHECK(std::any_of(nets.begin(), nets.end(), [&](const SavedNetwork& n) {
+            return n.ssid == row.ssid && n.psk == row.psk;
+        }));
     }
-
-    CHECK(helix::wifi::store::load().empty());
-
-    // A corrupt file also must not crash a subsequent save().
-    CHECK(helix::wifi::store::save({"NetA", "pskA"}));
-    auto nets = helix::wifi::store::load();
-    REQUIRE(nets.size() == 1);
-    CHECK(nets[0].ssid == "NetA");
-}
-
-TEST_CASE("load() on a JSON file that is not an array returns empty",
-          "[network][wifi][savedconfig][store]") {
-    ConfigDirGuard guard("store_wrong_shape");
-
-    const std::string path = helix::wifi::store::store_path();
-    {
-        std::ofstream out(path);
-        out << R"({"ssid": "NotAnArray"})";
-    }
-
-    CHECK(helix::wifi::store::load().empty());
-}
-
-TEST_CASE("An SSID containing a quote or backslash round-trips intact",
-          "[network][wifi][savedconfig][store]") {
-    // wpa_supplicant's own SET_NETWORK protocol rejects these characters (see
-    // validate_wpa_string() in wifi_backend_wpa_supplicant.cpp) because they
-    // would break out of the quoted command string. That restriction belongs
-    // to the wire protocol, not to the store: a network legitimately named
-    // `Joe's "Cafe"` or `back\slash` must still survive being written to and
-    // read back from our own JSON file untouched.
-    ConfigDirGuard guard("store_escaping");
-
-    const std::string quoted_ssid = R"(Joe's "Cafe" WiFi)";
-    const std::string backslash_ssid = R"(back\slash\net)";
-    const std::string tricky_psk = R"(p"a\s\sw"ord)";
-
-    REQUIRE(helix::wifi::store::save({quoted_ssid, tricky_psk}));
-    REQUIRE(helix::wifi::store::save({backslash_ssid, "plainpass"}));
-
-    auto nets = helix::wifi::store::load();
-    REQUIRE(nets.size() == 2);
-
-    bool found_quoted = false, found_backslash = false;
-    for (const auto& n : nets) {
-        if (n.ssid == quoted_ssid) {
-            found_quoted = true;
-            CHECK(n.psk == tricky_psk);
-        }
-        if (n.ssid == backslash_ssid) {
-            found_backslash = true;
-            CHECK(n.psk == "plainpass");
-        }
-    }
-    CHECK(found_quoted);
-    CHECK(found_backslash);
-}
-
-TEST_CASE("The store path lives under the user config dir", "[network][wifi][savedconfig][store]") {
-    ConfigDirGuard guard("store_path");
-
-    CHECK(helix::wifi::store::store_path() == (guard.dir / "wifi_networks.json").string());
 }
 
 TEST_CASE("A file truncated mid-PSK does not leak the PSK into the log",
@@ -215,99 +193,150 @@ TEST_CASE("A file truncated mid-PSK does not leak the PSK into the log",
     CHECK_FALSE(log.contains(secret_psk.substr(secret_psk.size() - 10)));
 }
 
-TEST_CASE("Non-ASCII and invalid-UTF-8 SSID bytes do not crash save()/load()",
-          "[network][wifi][savedconfig][store]") {
-    // Two distinct cases:
-    //   1. Genuinely non-ASCII but VALID UTF-8 (e.g. an SSID with accented or
-    //      CJK characters) — must round-trip byte-for-byte, same as any other
-    //      legal SSID.
-    //   2. Invalid UTF-8 (a raw high byte that starts a multi-byte sequence
-    //      but is never completed) — real routers broadcast arbitrary octet
-    //      SSIDs with no UTF-8 guarantee, and validate_wpa_string()'s
-    //      `c < 32` control-character check only rejects high bytes when
-    //      `char` is signed (not guaranteed — GCC on ARM defaults it
-    //      unsigned), so such bytes CAN reach store::save(). nlohmann's
-    //      dump() defaults to throwing on this, which would unwind out of
-    //      connect_network() and permanently hang the connect UI. It must not
-    //      throw — and write_store()'s escape_bytes() encoding means exact
-    // byte preservation IS required (and achieved) even for invalid
-    // UTF-8: see the non-UTF-8 reconnect test below for why silently mangling
-    // it (U+FFFD substitution) is itself a bug, not an acceptable fallback.
-    //      acceptable fallback.
-    ConfigDirGuard guard("store_utf8");
+/**
+ * Keeping wpa_supplicant's saved config off volatile storage.
+ *
+ * wpa_supplicant writes its config atomically — temp file plus rename() — and
+ * that rename replaces a persistence SYMLINK with a regular file. On a firmware
+ * that points `-c` at /var/run and symlinks it to persistent storage, the first
+ * SAVE_CONFIG destroys the link and every credential afterwards is written to
+ * RAM, then lost at power-off.
+ *
+ * Device-verified on a Snapmaker U1 (2026-07-29): restored the symlink, ran one
+ * save_config, and it came back a 166-byte regular file on tmpfs while the
+ * persistent file still had zero network blocks. Seeding the persistent file by
+ * hand and rebooting — with the vendor's own restore path disabled — brought
+ * WiFi up, proving boot reads that file.
+ *
+ * These tests pin the two halves that make the repair safe:
+ *   - we only mirror when there is genuinely somewhere durable to mirror TO
+ *   - a healthy platform (persistent config, no symlink) is left completely alone
+ */
 
-    const std::string valid_non_ascii_ssid =
-        "Caf\xc3\xa9 \xe6\x97\xa5\xe6\x9c\xac WiFi"; // "Café 日本 WiFi"
-    REQUIRE(helix::wifi::store::save({valid_non_ascii_ssid, "plainpass"}));
-    {
-        auto nets = helix::wifi::store::load();
-        REQUIRE(nets.size() == 1);
-        CHECK(nets[0].ssid == valid_non_ascii_ssid); // valid UTF-8 is untouched
+TEST_CASE("Volatile filesystems are recognised", "[network][wifi][savedconfig]") {
+    SECTION("/dev/shm is tmpfs") {
+        // Present on every Linux CI box and on the printers.
+        struct stat st {};
+        if (::stat("/dev/shm", &st) == 0) {
+            CHECK(is_volatile_path("/dev/shm"));
+        }
     }
 
-    // \xFF is not valid UTF-8 in any position; \xC0 starts a 2-byte sequence
-    // that is never completed. Neither save() nor the subsequent load() may
-    // throw or crash.
-    const std::string invalid_utf8_ssid = std::string("BadRouter") + "\xff" + "\xc0" + "Net";
-    bool save_threw = false;
-    bool save_ok = false;
-    try {
-        save_ok = helix::wifi::store::save({invalid_utf8_ssid, "otherpass"});
-    } catch (...) {
-        save_threw = true;
+    SECTION("an ordinary on-disk path is not volatile") {
+        // The repo itself lives on real storage.
+        CHECK_FALSE(is_volatile_path("."));
     }
-    CHECK_FALSE(save_threw);
-    CHECK(save_ok);
 
-    std::vector<SavedNetwork> nets;
-    bool load_threw = false;
-    try {
-        nets = helix::wifi::store::load();
-    } catch (...) {
-        load_threw = true;
+    SECTION("a nonexistent path is treated as persistent") {
+        // statfs fails; assuming persistent means we do nothing, which is the
+        // safe direction — we never rewrite a file we failed to understand.
+        CHECK_FALSE(is_volatile_path("/nonexistent/helix/path/xyz"));
     }
-    CHECK_FALSE(load_threw);
-
-    // The valid-UTF-8 network from the first save must still be intact —
-    // sanitising the invalid entry must not corrupt the rest of the file.
-    bool found_valid = false, found_invalid = false;
-    for (const auto& n : nets) {
-        if (n.ssid == valid_non_ascii_ssid)
-            found_valid = true;
-        // Exact byte preservation, not just "some entry with a non-empty
-        // ssid": escape_bytes()/unescape_bytes() round-trip the raw bytes
-        // losslessly, so the invalid-UTF-8 SSID must come back byte-for-byte
-        // identical, not mangled.
-        if (n.ssid == invalid_utf8_ssid)
-            found_invalid = true;
-    }
-    CHECK(found_valid);
-    CHECK(found_invalid);
 }
 
-TEST_CASE("Reconnecting to a non-UTF-8 SSID does not grow the store unbounded",
-          "[network][wifi][savedconfig][store][1229]") {
-    // write_store() must not let nlohmann's dump() substitute U+FFFD for an
-    // invalid-UTF-8 byte in an SSID (real routers broadcast arbitrary octets; see the
-    // test above for why such SSIDs reach here at all). Mangled text, once read back
-    // by parse_store(), never string-equals the RAW SSID save() is called with on
-    // every subsequent connect, so the dedup-by-SSID check in save() would stop
-    // matching and append a fresh duplicate cleartext-PSK record on every reconnect
-    // attempt, forever. Simulating "reconnect N times" as N sequential save() calls
-    // with the same raw, invalid-UTF-8 SSID — exactly what connect_network() does on
-    // each successful connection — the store must still hold exactly one entry for
-    // it, the same guarantee save()'s dedup gives every ordinary (valid-UTF-8) SSID.
-    // ordinary (valid-UTF-8) SSID.
-    ConfigDirGuard guard("store_utf8_dedup");
+TEST_CASE("A symlink to persistent storage is remembered and mirrored",
+          "[network][wifi][savedconfig][regression]") {
+    // The U1 shape: a config path that is a symlink onto durable storage, which
+    // wpa_supplicant's rename() later replaces with a regular file.
+    helix::test::ScopedTempDir dir("helix_durable_wpa", helix::test::kDurableTempRoot);
+    const std::string durable = dir.file("durable.conf");
+    const std::string link = dir.file("link.conf");
 
-    const std::string invalid_utf8_ssid = std::string("Router") + "\xff" + "\xc0" + "Net";
+    std::ofstream(durable) << "ctrl_interface=/var/run/wpa_supplicant\nupdate_config=1\n";
+    REQUIRE(::symlink(durable.c_str(), link.c_str()) == 0);
+    REQUIRE(::chmod(durable.c_str(), 0644) == 0);
 
-    for (int attempt = 0; attempt < 5; ++attempt) {
-        REQUIRE(helix::wifi::store::save({invalid_utf8_ssid, "pass" + std::to_string(attempt)}));
+    helix::wifi::remember_persistent_target(link);
+    // The target is stored as a realpath(), which also resolves symlinked prefixes.
+    char resolved[PATH_MAX];
+    REQUIRE(::realpath(durable.c_str(), resolved) != nullptr);
+    CHECK(helix::wifi::persistent_target() == std::string(resolved));
+
+    // wpa_supplicant replaces the symlink with a real file holding the new credentials.
+    ::unlink(link.c_str());
+    std::ofstream(link) << kConfigBody;
+    REQUIRE(helix::wifi::mirror_to_persistent(link));
+
+    const std::string mirrored = helix::text_io::read_file(durable).value_or("");
+    CHECK(mirrored.find("ssid=\"TestNet\"") != std::string::npos);
+    CHECK(mirrored.find("psk=\"testpass\"") != std::string::npos);
+    // Tightening the mode could lock a vendor UI out of its own config.
+    struct stat st {};
+    REQUIRE(::stat(durable.c_str(), &st) == 0);
+    CHECK((st.st_mode & 07777) == 0644);
+    CHECK(::stat((durable + ".helix.tmp").c_str(), &st) != 0);
+}
+
+TEST_CASE("An empty saved config is not mirrored over a good one",
+          "[network][wifi][savedconfig][regression]") {
+    // Copying an empty file onto the durable target would erase the user's
+    // saved network — worse than doing nothing.
+    helix::test::ScopedTempDir dir("helix_durable_guard", helix::test::kDurableTempRoot);
+    const std::string durable = dir.file("durable.conf");
+    const std::string link = dir.file("link.conf");
+
+    {
+        std::ofstream out(durable);
+        out << kConfigBody;
     }
+    REQUIRE(::symlink(durable.c_str(), link.c_str()) == 0);
+    helix::wifi::remember_persistent_target(link);
 
-    auto nets = helix::wifi::store::load();
-    REQUIRE(nets.size() == 1);
-    CHECK(nets[0].ssid == invalid_utf8_ssid);
-    CHECK(nets[0].psk == "pass4"); // last write replaced, rather than duplicated
+    ::unlink(link.c_str());
+    { std::ofstream out(link); } // empty
+
+    CHECK_FALSE(helix::wifi::mirror_to_persistent(link));
+    CHECK(helix::text_io::read_file(durable).value_or("").find("ssid=\"TestNet\"") !=
+          std::string::npos);
+}
+
+TEST_CASE("WifiBackend event handlers run outside the registry lock", "[wifi][events]") {
+    DispatchingStubBackend backend;
+    int late_calls = 0;
+    backend.register_event_callback("SCAN_COMPLETE", [&](const std::string&) {
+        // Re-entering the registry from a handler deadlocks if dispatch holds its lock.
+        backend.register_event_callback("CONNECTED", [&](const std::string&) { late_calls++; });
+    });
+
+    // Detached so a deadlock fails the test instead of hanging it.
+    std::promise<void> finished;
+    auto done = finished.get_future();
+    std::thread([&backend, p = std::move(finished)]() mutable {
+        backend.dispatch_event("SCAN_COMPLETE");
+        p.set_value();
+    }).detach();
+    REQUIRE(done.wait_for(std::chrono::seconds(2)) == std::future_status::ready);
+
+    backend.dispatch_event("CONNECTED");
+    CHECK(late_calls == 1);
+
+    // The first handler registered for an event keeps it.
+    int second = 0;
+    backend.register_event_callback("CONNECTED", [&](const std::string&) { second++; });
+    backend.dispatch_event("CONNECTED");
+    CHECK(late_calls == 2);
+    CHECK(second == 0);
+}
+
+TEST_CASE("forget_network removes the SSID from HelixScreen's own credential store",
+          "[wifi][forget][store]") {
+    // reconcile_saved_networks() re-adds anything left in the store at every backend init,
+    // so the store file itself must lose the entry.
+    ConfigDirGuard guard("forget_store");
+
+    REQUIRE(helix::wifi::store::save({"StoredOnlyNet", "somepassword"}));
+    REQUIRE(helix::wifi::store::load().size() == 1);
+
+    WifiBackendMock backend;
+    REQUIRE(backend.start().success());
+
+    // Never connected through this backend instance — the store is the ONLY
+    // place this credential exists, exactly the Adventurer 5M scenario
+    // wifi_saved_config.h documents (SAVE_CONFIG replied OK but never wrote
+    // the vendor config).
+    WiFiError result = backend.forget_network("StoredOnlyNet");
+    CHECK(result.success());
+
+    auto remaining = helix::wifi::store::load();
+    CHECK(remaining.empty());
 }

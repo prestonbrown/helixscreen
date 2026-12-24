@@ -202,7 +202,7 @@ While the print is paused the dialog offers:
 
 Outside a pause, for instance when you tap the Filament Sensor tile on the home screen, the dialog shows **Load**, **Unload**, **Purge** and **Close** instead. While a print is running, Load, Unload and Purge are hidden and only **Close** remains, because they would ruin the print.
 
-On the **Snapmaker U1**, which feeds the next filament by itself when you resume, the dialog has no Load, Unload or Purge buttons. It says **Refill the spool, then Resume.** and keeps **Resume Print** disabled until filament is back at that tool's feed port. If the port still sees filament, the dialog says **Motion sensor stuck: filament is still at the feeder. Resume to feed it.**
+On the **Snapmaker U1**, which feeds the next filament by itself when you resume, the dialog has one button for both steps: **Load & Resume**. It names the toolhead that ran out and the feeder to refill. Push the new filament into that feeder, and **Load & Resume** becomes available: tap it, and the printer heats, loads and carries on with the print. If the feeder never ran empty, the dialog says **Motion sensor stuck: filament is still at the feeder. Resume to feed it.** A toolhead you feed by hand, past its feeder, gets the full set of buttons and asks you to push the filament in.
 
 This dialog handles recovery on tool-changer and single-extruder printers, on any multi-filament system running from an external spool (bypass), and on the Anycubic ACE and QIDI Box, which report nothing of their own when filament runs out. Bypass prints get extra protection automatically: when you engage bypass, HelixScreen switches on the toolhead runout sensor at the printer if the filament system's own software had left it off, and switches it back when you disengage.
 
@@ -265,6 +265,14 @@ Before a print, the U1's camera looks over the bed. If it thinks something is on
 | **Turn off bed check** | Switches the check off for later prints. Only shown while the check is on. |
 
 Turn the check off or back on any time with **Settings > Safety & Alerts > Bed Clear Check**. The row is greyed out when the printer's detection module is off.
+
+### Detection sensitivity (Snapmaker U1)
+
+HelixScreen switches each check on or off, and the U1 keeps its own sensitivity level. The level lives on the printer, so switching a check off and on leaves it alone.
+
+- Pick **High** or **Low** under **Settings > Safety & Alerts**: **Spaghetti sensitivity** sits below Spaghetti Detection, and **Bed check sensitivity** below Bed Clear Check. High flags a problem sooner. The printer saves the level, so it survives a restart.
+- **Reduce Sensitivity** sets spaghetti detection to Low, and it stays there.
+- A row only shows when the printer reports a level. On older versions, type `DEFECT_DETECTION_CONFIG NOODLE_SENSITIVITY=high` (or `low`), or `CLEAN_BED_SENSITIVITY=high` (or `low`) for Bed Clear Check, in the Mainsail or Fluidd console.
 
 ---
 

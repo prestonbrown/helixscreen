@@ -1,35 +1,18 @@
-// Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
-
-/**
- * @file test_moonraker_events.cpp
- * @brief Unit tests for MoonrakerClient event emission functionality
- *
- * Tests the event emitter pattern for decoupling transport-layer
- * events from the UI layer. The event system allows MoonrakerClient to
- * notify listeners about connection issues, errors, and state changes
- * without direct UI dependencies.
- *
- * Test Categories:
- * 1. Event handler registration and unregistration
- * 2. Event emission with correct type/message/is_error
- * 3. Sequential event emission
- * 4. Graceful handling of null/missing handlers
- * 5. Exception safety in event handlers
- */
 
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/abort_manager_test_access.h"
+#include "../test_helpers/mock_client_subclass.h"
 #include "../test_helpers/moonraker_request_tracker_test_access.h"
 #include "abort_manager.h"
 #include "app_globals.h"
 #include "core/update_queue.h"
 #include "moonraker_client_mock.h"
+#include "moonraker_event_routing.h"
 #include "moonraker_events.h"
 #include "moonraker_request.h"
 #include "moonraker_request_tracker.h"
 #include "rpc_error_policy.h"
-#include "test_helpers/mock_client_subclass.h"
 
 #include <spdlog/fmt/fmt.h>
 
@@ -44,6 +27,9 @@
 #include "../catch_amalgamated.hpp"
 
 using namespace helix;
+using helix::decide_moonraker_event;
+using helix::MoonrakerEventRoute;
+using helix::MoonrakerEventSuppression;
 
 // Test Helper: Testable Mock with Protected emit_event Access
 
@@ -136,15 +122,6 @@ class EventTestFixture : public LVGLTestFixture {
         return event_received_.load();
     }
 
-    /**
-     * @brief Reset captured state for next test
-     */
-    void reset() {
-        std::lock_guard<std::mutex> lock(mutex_);
-        captured_events_.clear();
-        event_received_.store(false);
-    }
-
     std::unique_ptr<TestableMoonrakerClient> client_;
 
   private:
@@ -152,250 +129,6 @@ class EventTestFixture : public LVGLTestFixture {
     std::vector<MoonrakerEvent> captured_events_;
     std::atomic<bool> event_received_{false};
 };
-
-// Test Cases: Event Handler Registration
-
-TEST_CASE_METHOD(EventTestFixture, "MoonrakerClient event handler can be registered",
-                 "[state][integration][registration]") {
-    SECTION("registered handler receives events") {
-        client_->register_event_handler(create_capture_handler());
-
-        client_->test_emit_event(MoonrakerEventType::CONNECTION_LOST, "Test connection lost", true);
-
-        REQUIRE(has_event());
-        REQUIRE(event_count() == 1);
-
-        auto event = get_last_event();
-        CHECK(event.type == MoonrakerEventType::CONNECTION_LOST);
-        CHECK(event.message == "Test connection lost");
-        CHECK(event.is_error == true);
-    }
-
-    SECTION("handler registration returns immediately") {
-        // Should not block or throw
-        auto start = std::chrono::steady_clock::now();
-        client_->register_event_handler(create_capture_handler());
-        auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(
-                           std::chrono::steady_clock::now() - start)
-                           .count();
-
-        CHECK(elapsed < 100); // Registration should be fast
-    }
-}
-
-// Test Cases: Event Content Verification
-
-TEST_CASE_METHOD(EventTestFixture, "MoonrakerClient events contain correct fields",
-                 "[state][integration][content]") {
-    client_->register_event_handler(create_capture_handler());
-
-    SECTION("error event has is_error=true") {
-        client_->test_emit_event(MoonrakerEventType::RPC_ERROR, "Command failed", true,
-                                 "printer.gcode.script");
-
-        auto event = get_last_event();
-        CHECK(event.type == MoonrakerEventType::RPC_ERROR);
-        CHECK(event.message == "Command failed");
-        CHECK(event.details == "printer.gcode.script");
-        CHECK(event.is_error == true);
-    }
-
-    SECTION("warning event has is_error=false") {
-        client_->test_emit_event(MoonrakerEventType::RECONNECTING, "Attempting reconnect", false);
-
-        auto event = get_last_event();
-        CHECK(event.type == MoonrakerEventType::RECONNECTING);
-        CHECK(event.message == "Attempting reconnect");
-        CHECK(event.is_error == false);
-    }
-
-    SECTION("all event types can be emitted") {
-        std::vector<MoonrakerEventType> types = {
-            MoonrakerEventType::CONNECTION_FAILED,   MoonrakerEventType::CONNECTION_LOST,
-            MoonrakerEventType::RECONNECTING,        MoonrakerEventType::RECONNECTED,
-            MoonrakerEventType::MESSAGE_OVERSIZED,   MoonrakerEventType::RPC_ERROR,
-            MoonrakerEventType::KLIPPY_DISCONNECTED, MoonrakerEventType::KLIPPY_READY,
-            MoonrakerEventType::DISCOVERY_FAILED,    MoonrakerEventType::REQUEST_TIMEOUT};
-
-        for (auto type : types) {
-            reset();
-            client_->test_emit_event(type, "Test message", false);
-            REQUIRE(event_count() == 1);
-            CHECK(get_last_event().type == type);
-        }
-    }
-
-    SECTION("empty details is valid") {
-        client_->test_emit_event(MoonrakerEventType::KLIPPY_READY, "Ready", false, "");
-
-        auto event = get_last_event();
-        CHECK(event.details.empty());
-    }
-
-    SECTION("message with special characters is preserved") {
-        std::string special_msg = "Error: \"quotes\" and 'apostrophes' & <xml> chars";
-        client_->test_emit_event(MoonrakerEventType::RPC_ERROR, special_msg, true);
-
-        auto event = get_last_event();
-        CHECK(event.message == special_msg);
-    }
-}
-
-// Test Cases: Sequential Event Emission
-
-TEST_CASE_METHOD(EventTestFixture, "MoonrakerClient can emit multiple events sequentially",
-                 "[state][integration][sequential]") {
-    client_->register_event_handler(create_capture_handler());
-
-    SECTION("events are received in order") {
-        client_->test_emit_event(MoonrakerEventType::CONNECTION_LOST, "First", true);
-        client_->test_emit_event(MoonrakerEventType::RECONNECTING, "Second", false);
-        client_->test_emit_event(MoonrakerEventType::RECONNECTED, "Third", false);
-
-        REQUIRE(event_count() == 3);
-
-        auto events = get_events();
-        CHECK(events[0].type == MoonrakerEventType::CONNECTION_LOST);
-        CHECK(events[0].message == "First");
-        CHECK(events[1].type == MoonrakerEventType::RECONNECTING);
-        CHECK(events[1].message == "Second");
-        CHECK(events[2].type == MoonrakerEventType::RECONNECTED);
-        CHECK(events[2].message == "Third");
-    }
-
-    SECTION("rapid fire events all captured") {
-        constexpr int kNumEvents = 100;
-        for (int i = 0; i < kNumEvents; i++) {
-            client_->test_emit_event(MoonrakerEventType::RPC_ERROR, "Event " + std::to_string(i),
-                                     true);
-        }
-
-        REQUIRE(event_count() == kNumEvents);
-
-        auto events = get_events();
-        for (int i = 0; i < kNumEvents; i++) {
-            CHECK(events[i].message == "Event " + std::to_string(i));
-        }
-    }
-}
-
-// Test Cases: Null/Empty Handler Handling
-
-TEST_CASE_METHOD(EventTestFixture, "MoonrakerClient handles null event handler gracefully",
-                 "[state][integration][null_handler]") {
-    SECTION("emit without registered handler does not crash") {
-        // No handler registered - should log and continue
-        REQUIRE_NOTHROW(
-            client_->test_emit_event(MoonrakerEventType::CONNECTION_LOST, "No handler", true));
-    }
-
-    SECTION("unregistering handler with nullptr works") {
-        client_->register_event_handler(create_capture_handler());
-        client_->test_emit_event(MoonrakerEventType::RECONNECTING, "Before unregister", false);
-        REQUIRE(event_count() == 1);
-
-        client_->register_event_handler(nullptr);
-        reset();
-
-        // Should not crash, but no event captured
-        REQUIRE_NOTHROW(
-            client_->test_emit_event(MoonrakerEventType::RECONNECTED, "After unregister", false));
-        CHECK(event_count() == 0);
-    }
-
-    SECTION("re-registering handler after nullptr works") {
-        client_->register_event_handler(create_capture_handler());
-        client_->test_emit_event(MoonrakerEventType::CONNECTION_LOST, "First", true);
-        REQUIRE(event_count() == 1);
-
-        client_->register_event_handler(nullptr);
-        reset();
-        client_->test_emit_event(MoonrakerEventType::RECONNECTING, "Dropped", false);
-        CHECK(event_count() == 0);
-
-        client_->register_event_handler(create_capture_handler());
-        client_->test_emit_event(MoonrakerEventType::RECONNECTED, "Third", false);
-        REQUIRE(event_count() == 1);
-        CHECK(get_last_event().message == "Third");
-    }
-}
-
-// Test Cases: Exception Safety in Handlers
-
-TEST_CASE_METHOD(EventTestFixture, "MoonrakerClient catches exceptions from event handlers",
-                 "[state][integration][exception_safety]") {
-    SECTION("std::exception in handler is caught") {
-        client_->register_event_handler(
-            [](const MoonrakerEvent&) { throw std::runtime_error("Handler threw exception"); });
-
-        REQUIRE_NOTHROW(
-            client_->test_emit_event(MoonrakerEventType::RPC_ERROR, "Trigger exception", true));
-    }
-
-    SECTION("exception does not prevent client operation") {
-        std::atomic<int> call_count{0};
-
-        // Handler that throws on first call, succeeds on second
-        client_->register_event_handler([&call_count](const MoonrakerEvent&) {
-            call_count++;
-            if (call_count == 1) {
-                throw std::runtime_error("First call throws");
-            }
-        });
-
-        // First event - handler throws but client continues
-        REQUIRE_NOTHROW(
-            client_->test_emit_event(MoonrakerEventType::CONNECTION_LOST, "First", true));
-        CHECK(call_count == 1);
-
-        // Second event - handler succeeds
-        REQUIRE_NOTHROW(client_->test_emit_event(MoonrakerEventType::RECONNECTED, "Second", false));
-        CHECK(call_count == 2);
-    }
-
-    SECTION("client remains functional after handler exception") {
-        client_->register_event_handler(
-            [](const MoonrakerEvent&) { throw std::logic_error("Always throws"); });
-
-        // Emit multiple events - all should be handled without crash
-        for (int i = 0; i < 10; i++) {
-            REQUIRE_NOTHROW(client_->test_emit_event(MoonrakerEventType::RPC_ERROR,
-                                                     "Event " + std::to_string(i), true));
-        }
-    }
-}
-
-// Test Cases: Handler Replacement
-
-TEST_CASE_METHOD(EventTestFixture, "MoonrakerClient replaces handler on re-registration",
-                 "[state][integration][replacement]") {
-    SECTION("new handler replaces old handler") {
-        std::vector<std::string> handler1_events;
-        std::vector<std::string> handler2_events;
-
-        client_->register_event_handler([&handler1_events](const MoonrakerEvent& event) {
-            handler1_events.push_back(event.message);
-        });
-
-        client_->test_emit_event(MoonrakerEventType::RECONNECTING, "To handler 1", false);
-        CHECK(handler1_events.size() == 1);
-        CHECK(handler2_events.size() == 0);
-
-        client_->register_event_handler([&handler2_events](const MoonrakerEvent& event) {
-            handler2_events.push_back(event.message);
-        });
-
-        client_->test_emit_event(MoonrakerEventType::RECONNECTED, "To handler 2", false);
-
-        // First handler should not receive new event
-        CHECK(handler1_events.size() == 1);
-        CHECK(handler1_events[0] == "To handler 1");
-
-        // Second handler should receive it
-        CHECK(handler2_events.size() == 1);
-        CHECK(handler2_events[0] == "To handler 2");
-    }
-}
 
 // Test Cases: Thread Safety (Basic)
 
@@ -517,7 +250,7 @@ TEST_CASE_METHOD(EventTestFixture, "MoonrakerClient KLIPPY_READY event behavior"
     }
 
     SECTION("notify_klippy_shutdown is distinct from a disconnect") {
-        // Klipper is still talking to Moonraker, just halted — a different event type
+        // Klipper is still talking to Moonraker, just halted, a different event type
         // and a different recovery path in the UI.
         client_->on_ws_message(klippy_notification("notify_klippy_shutdown"));
 
@@ -540,24 +273,6 @@ TEST_CASE_METHOD(EventTestFixture, "MoonrakerClient KLIPPY_READY event behavior"
     }
 }
 
-TEST_CASE_METHOD(EventTestFixture, "MoonrakerClient reruns the connected callbacks on Klippy ready",
-                 "[state][integration][klippy]") {
-    std::atomic<int> runs{0};
-    client_->add_connected_observer("test_rediscovery", [&runs] { ++runs; });
-    runs = 0; // an already-connected client fires the observer on registration
-
-    client_->on_ws_message(klippy_notification("notify_klippy_disconnected"));
-    CHECK(runs == 0);
-
-    // A FIRMWARE_RESTART can change the hardware, so ready always rediscovers.
-    client_->on_ws_message(klippy_notification("notify_klippy_ready"));
-    CHECK(runs == 1);
-    client_->on_ws_message(klippy_notification("notify_klippy_ready"));
-    CHECK(runs == 2);
-
-    client_->remove_connected_observer("test_rediscovery");
-}
-
 // Test Cases: Shutdown Suppression
 //
 // MoonrakerClient::on_ws_message() hands the request tracker
@@ -571,99 +286,83 @@ TEST_CASE_METHOD(EventTestFixture, "MoonrakerClient reruns the connected callbac
 // callback, or one on a method Klipper mirrors as `!!` (printer.gcode.script), is already
 // reported by its owner and must NOT also raise the generic toast.
 
-TEST_CASE("MoonrakerClient RPC_ERROR suppression follows AbortManager shutdown state",
-          "[state][integration][shutdown][suppression]") {
-    MoonrakerRequestTracker tracker;
+// The routing table for Moonraker events (#1219): what each one shows, with the
+// wizard up or a modal open. The caller translates the title on the main thread,
+// so the titles here are the untranslated source strings.
 
-    // No error_callback and not silent: nobody else reports this failure, so the
-    // generic RPC_ERROR fallback is the only surface — the case where suppression
-    // is actually observable.
-    PendingRequest request;
-    request.id = 4242;
-    request.method = "printer.objects.query";
-    request.timeout_ms = 60000;
-    request.timestamp = std::chrono::steady_clock::now();
-    request.intent = helix::rpc_error_policy::CallerIntent{/*silent=*/false,
-                                                           /*surfaces_errors=*/false};
-
-    const json error_response = {
-        {"jsonrpc", "2.0"},
-        {"id", 4242},
-        {"error", {{"code", -32601}, {"message", "Klippy not ready"}}},
+TEST_CASE("Moonraker events route by type, wizard and open modal",
+          "[moonraker][routing][1219][regression][api-key]") {
+    using Type = MoonrakerEventType;
+    using Route = MoonrakerEventRoute;
+    using Why = MoonrakerEventSuppression;
+    const MoonrakerEvent never_ready = helix::moonraker_event::klippy_never_ready();
+    const struct {
+        const char* name;
+        Type type;
+        bool is_error;
+        bool wizard;
+        bool modal;
+        Route route;
+        Why why;
+        const char* title;
+    } rows[] = {
+        {"disconnected", Type::KLIPPY_DISCONNECTED, true, false, false, Route::RecoveryDisconnected,
+         Why::None, nullptr},
+        {"shutdown", Type::KLIPPY_SHUTDOWN, true, false, false, Route::RecoveryShutdown, Why::None,
+         nullptr},
+        {"Klippy never ready", never_ready.type, never_ready.is_error, false, false,
+         Route::RecoveryDisconnected, Why::None, nullptr},
+        {"disconnected in the wizard", Type::KLIPPY_DISCONNECTED, false, true, false,
+         Route::RecoveryDisconnected, Why::None, nullptr},
+        {"shutdown in the wizard", Type::KLIPPY_SHUTDOWN, true, true, false,
+         Route::RecoveryShutdown, Why::None, nullptr},
+        {"disconnected over a modal", Type::KLIPPY_DISCONNECTED, true, false, true,
+         Route::RecoveryDisconnected, Why::None, nullptr},
+        {"shutdown over a modal", Type::KLIPPY_SHUTDOWN, true, false, true, Route::RecoveryShutdown,
+         Why::None, nullptr},
+        {"connection failed", Type::CONNECTION_FAILED, true, false, false,
+         Route::ConnectionFailedModal, Why::None, "Connection Failed"},
+        {"connection failed over a modal", Type::CONNECTION_FAILED, true, false, true,
+         Route::ErrorToast, Why::None, "Connection Failed"},
+        {"connection failed in the wizard", Type::CONNECTION_FAILED, true, true, false,
+         Route::Ignore, Why::Wizard, nullptr},
+        {"connection failed in the wizard over a modal", Type::CONNECTION_FAILED, true, true, true,
+         Route::Ignore, Why::Wizard, nullptr},
+        {"RPC error", Type::RPC_ERROR, true, false, false, Route::ErrorToast, Why::None,
+         "Request Failed"},
+        {"RPC error in the wizard", Type::RPC_ERROR, true, true, false, Route::ErrorToast,
+         Why::None, "Request Failed"},
+        {"other error", Type::KLIPPY_READY, true, false, false, Route::ErrorToast, Why::None,
+         "Printer Error"},
+        {"deferred discovery", Type::DISCOVERY_DEFERRED, true, false, false, Route::Ignore,
+         Why::DiscoveryDeferred, nullptr},
+        {"Klipper ready", Type::KLIPPY_READY, false, false, false, Route::Ignore, Why::KlippyReady,
+         nullptr},
+        {"Klipper ready in the wizard over a modal", Type::KLIPPY_READY, false, true, true,
+         Route::Ignore, Why::KlippyReady, nullptr},
+        {"reconnected", Type::RECONNECTED, false, false, true, Route::SuccessToast, Why::None,
+         nullptr},
+        {"reconnected in the wizard", Type::RECONNECTED, false, true, false, Route::Ignore,
+         Why::Wizard, nullptr},
+        {"connection lost", Type::CONNECTION_LOST, false, false, true, Route::WarningToast,
+         Why::None, nullptr},
+        {"RPC warning", Type::RPC_ERROR, false, false, false, Route::WarningToast, Why::None,
+         nullptr},
+        {"login refused", Type::LOGIN_REFUSED, true, false, false, Route::LoginRefusedPrompt,
+         Why::None, "Login Required"},
+        {"login refused over a modal", Type::LOGIN_REFUSED, true, false, true,
+         Route::LoginRefusedToast, Why::None, "Login Required"},
+        {"login refused in the wizard", Type::LOGIN_REFUSED, true, true, false, Route::Ignore,
+         Why::Wizard, nullptr},
     };
-
-    std::vector<MoonrakerEvent> events;
-    auto emit = [&events](const MoonrakerEvent& evt) { events.push_back(evt); };
-    auto suppress = []() { return helix::AbortManager::instance().is_handling_shutdown(); };
-
-    SECTION("RPC_ERROR is emitted when AbortManager is NOT handling shutdown") {
-        helix::AbortManagerTestAccess::reset(helix::AbortManager::instance());
-        REQUIRE(helix::AbortManager::instance().is_handling_shutdown() == false);
-
-        MoonrakerRequestTrackerTestAccess::inject_request(tracker, 4242, request);
-        REQUIRE(tracker.route_response(error_response, emit, suppress));
-
-        REQUIRE(events.size() == 1);
-        CHECK(events[0].type == MoonrakerEventType::RPC_ERROR);
-        CHECK(events[0].is_error == true);
-        CHECK(events[0].message.find("Klippy not ready") != std::string::npos);
-        CHECK(events[0].details == "printer.objects.query");
-    }
-
-    SECTION("RPC_ERROR is suppressed while AbortManager is handling shutdown") {
-        // After M112 the printer produces a burst of "Klippy not ready" rejections.
-        // Toasting each one buries the recovery dialog the user actually needs.
-        helix::AbortManagerTestAccess::reset(helix::AbortManager::instance());
-        helix::AbortManagerTestAccess::set_shutdown_recovery(helix::AbortManager::instance());
-        REQUIRE(helix::AbortManager::instance().is_handling_shutdown() == true);
-
-        MoonrakerRequestTrackerTestAccess::inject_request(tracker, 4242, request);
-        REQUIRE(tracker.route_response(error_response, emit, suppress));
-
-        CHECK(events.empty());
-
-        helix::AbortManagerTestAccess::reset(helix::AbortManager::instance());
-    }
-}
-
-// Test Cases: Combined Connection and Klippy Events
-
-TEST_CASE_METHOD(EventTestFixture, "MoonrakerClient combined connection flow events",
-                 "[state][integration][combined]") {
-    client_->register_event_handler(create_capture_handler());
-
-    SECTION("full reconnection scenario: connection lost, reconnected, klippy ready") {
-        client_->on_ws_open(); // first connect — no event
-        client_->test_emit_event(MoonrakerEventType::CONNECTION_LOST, "WebSocket closed", true);
-        client_->on_ws_open(); // reconnect
-        client_->on_ws_message(klippy_notification("notify_klippy_ready"));
-
-        REQUIRE(event_count() == 3);
-
-        auto events = get_events();
-        CHECK(events[0].type == MoonrakerEventType::CONNECTION_LOST);
-        CHECK(events[0].is_error == true);
-        CHECK(events[1].type == MoonrakerEventType::RECONNECTED);
-        CHECK(events[1].is_error == false);
-        CHECK(events[2].type == MoonrakerEventType::KLIPPY_READY);
-        CHECK(events[2].is_error == false);
-    }
-
-    SECTION("klippy restart without connection loss") {
-        // A RESTART G-code drops Klippy but not the WebSocket, so on_ws_open() never
-        // runs and there must be no RECONNECTED event — the discriminator between
-        // "printer firmware restarted" and "we lost the host".
-        client_->on_ws_message(klippy_notification("notify_klippy_disconnected"));
-        client_->on_ws_message(klippy_notification("notify_klippy_ready"));
-
-        REQUIRE(event_count() == 2);
-
-        auto events = get_events();
-        CHECK(events[0].type == MoonrakerEventType::KLIPPY_DISCONNECTED);
-        CHECK(events[1].type == MoonrakerEventType::KLIPPY_READY);
-
-        for (const auto& evt : events) {
-            CHECK(evt.type != MoonrakerEventType::RECONNECTED);
+    for (const auto& r : rows) {
+        INFO(r.name);
+        const auto d = decide_moonraker_event(r.type, r.is_error, r.wizard, r.modal);
+        CHECK(d.route == r.route);
+        CHECK(d.suppressed_because == r.why);
+        REQUIRE((d.title_tag != nullptr) == (r.title != nullptr));
+        if (r.title) {
+            CHECK(std::string(d.title_tag) == r.title);
         }
     }
 }

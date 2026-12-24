@@ -197,8 +197,8 @@ void PrintSelectListView::configure_row(lv_obj_t* row, size_t pool_index, size_t
 
     if (file.is_dir)
         helix::gcode::note_displayed_filename(file.filename);
-    std::string display_name =
-        file.is_dir ? file.filename + "/" : strip_gcode_extension(file.filename);
+    std::string display_name = file.is_dir ? helix::gcode::compose_hangul(file.filename) + "/"
+                                           : strip_gcode_extension(file.filename);
 
     // Update labels via subjects. A metadata refresh re-applies every row, so
     // unchanged text and indicators must not redraw it.

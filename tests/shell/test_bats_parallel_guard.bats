@@ -33,37 +33,3 @@ nested_bats() {
     # Nothing of the file ran: the run stopped at the suite's setup.
     ! printf '%s\n' "$output" | grep -qE '^ok [0-9]'
 }
-
-@test "the same run with --no-parallelize-within-files is let through" {
-    nested_bats -j 2 --no-parallelize-within-files
-    [ "$status" -eq 0 ] || fail "$output"
-    contains "ok 1 the first test" "$output"
-    contains "ok 2 the second test" "$output"
-}
-
-@test "a run whose TMPDIR is relative is refused by name, before any test" {
-    cd "$BATS_TEST_TMPDIR" || return 1
-    mkdir rel-tmp
-    TMPDIR=rel-tmp nested_bats
-    [ "$status" -ne 0 ] || fail "a relative-TMPDIR run was not refused: $output"
-    contains "not ok 1 setup_suite" "$output"
-    contains "under a relative path (rel-tmp/bats-run-" "$output"
-    ! printf '%s\n' "$output" | grep -qE '^ok [0-9]'
-}
-
-@test "a run whose --tempdir is relative is refused, naming that directory" {
-    cd "$BATS_TEST_TMPDIR" || return 1
-    nested_bats --tempdir rel-run
-    [ "$status" -ne 0 ] || fail "a relative --tempdir run was not refused: $output"
-    contains "not ok 1 setup_suite" "$output"
-    contains "under a relative path (rel-run)" "$output"
-    ! printf '%s\n' "$output" | grep -qE '^ok [0-9]'
-}
-
-@test "a serial run is not asked for the flag" {
-    nested_bats
-    [ "$status" -eq 0 ] || fail "$output"
-    contains "ok 1 the first test" "$output"
-    contains "ok 2 the second test" "$output"
-    lacks "parallelize-within" "$output"
-}

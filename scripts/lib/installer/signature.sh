@@ -1,10 +1,10 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Module: signature
-# Checks a channel manifest's minisign signature with helix-verify
+# Checks a channel manifest's minisign and post-quantum signatures with helix-verify
 #
 # Reads: R2_BASE_URL, HTTP_BASE_URL, TMP_DIR, INSTALL_DIR, download_platform,
-#        platform, HELIX_RELEASE_PUBKEY, HELIX_ALLOW_UNSIGNED
+#        platform, HELIX_RELEASE_PUBKEY, HELIX_RELEASE_PQ_PUBKEYS, HELIX_ALLOW_UNSIGNED
 # Writes: _R2_MANIFEST_SIGNATURE, _R2_MANIFEST_SIGNATURE_REASON, _HELIX_VERIFY_BIN
 
 # Source guard
@@ -12,13 +12,14 @@
 _HELIX_SIGNATURE_SOURCED=1
 
 # The verdict on the manifest in _R2_MANIFEST (docs/devel/RELEASE_SIGNING.md § "install.sh"):
-#   verified      helix-verify accepted its signature, so its hashes are authentic on any
+#   verified      helix-verify accepted its signatures, so its hashes are authentic on any
 #                 transport, plain HTTP included
-#   refused       a signature is present and does not verify (bad, wrong key, wrong channel,
-#                 legacy, malformed, a signature over 1 KiB, a manifest over 4 MiB); the
-#                 install stops, no other channel tried
-#   missing       no manifest.json.minisig could be fetched (anything but HTTP 200, a failed
-#                 request), or the body is not minisign-shaped (a saved error page)
+#   refused       signatures are present and do not verify (bad, wrong key, wrong channel,
+#                 legacy, malformed, a .minisig over 1 KiB or .pqsig over 64 KiB, a manifest
+#                 over 4 MiB); the install stops, no other channel tried
+#   missing       manifest.json.minisig or manifest.json.pqsig could not be fetched (anything
+#                 but HTTP 200, a failed request), or the body is not signature-shaped (a
+#                 saved error page)
 #   no-verifier   no helix-verify matching the pin could be found or downloaded, or nothing
 #                 here can hash one to check it
 #   unverifiable  nothing could judge the signature: this platform has no pin (a bundle made
@@ -79,12 +80,14 @@ _signature_required() {
     [ -n "$(_helix_verify_pin "$(_helix_verify_platform)")" ]
 }
 
-# A minisign signature is four short lines; anything past this is not one.
+# A minisign signature is four short lines, and a .pqsig about 29 KB; anything past these is
+# not one.
 _HELIX_MINISIG_MAX_BYTES=1024
+_HELIX_PQSIG_MAX_BYTES=65536
 
-# Whether file @1 starts the way a minisign signature does. Reads the first line with the
+# Whether file @1 starts the way both signature files do. Reads the first line with the
 # shell itself: the BusyBox on Elegoo's COSMOS image has a head with no -c (#2312).
-_minisig_shaped() {
+_signature_shaped() {
     local first=""
     IFS= read -r first < "$1" 2>/dev/null || [ -n "$first" ] || return 1
     case "$first" in
@@ -93,36 +96,45 @@ _minisig_shaped() {
     return 1
 }
 
-# Fetch channel @1's manifest.json.minisig over transport @2 into @3, and set the verdict when
-# there is none to judge. Returns 0 with a minisign-shaped file of at most 1 KiB in @3.
+# Fetch channel @1's manifest.json<@4> (.minisig or .pqsig) over transport @2 into @3, and set
+# the verdict when there is none to judge. Returns 0 with a signature-shaped file of at most
+# @5 bytes in @3.
 #  - Over HTTPS and not fetched: the plain-HTTP mirror is tried. The signature authenticates
 #    itself against the manifest already in hand, so its transport adds nothing.
 #  - Not fetched (not HTTP 200, a failed request, a full disk): missing.
-#  - Not minisign-shaped: missing. That covers an error page a wget stand-in saves for a 404
+#  - Not signature-shaped: missing. That covers an error page a wget stand-in saves for a 404
 #    and still exits 0 with (the python shim on K2 firmware).
-#  - Minisign-shaped but over 1 KiB: refused, because the server chose that.
-# Args: channel, transport, dest
-_fetch_minisig() {
-    local ch=$1 transport=$2 sf=$3 base size
+#  - Signature-shaped but over @5 bytes: refused, because the server chose that.
+# Args: channel, transport, dest, extension, max bytes
+_fetch_signature() {
+    local ch=$1 transport=$2 sf=$3 ext=$4 max=$5 base size
     base="$HTTP_BASE_URL"
     [ "$transport" = "https" ] && base="$R2_BASE_URL"
-    if ! { download_file_any_tool "${base}/${ch}/manifest.json.minisig" "$sf" ||
+    if ! { download_file_any_tool "${base}/${ch}/manifest.json${ext}" "$sf" ||
         { [ "$transport" = "https" ] &&
-            download_file_any_tool "${HTTP_BASE_URL}/${ch}/manifest.json.minisig" "$sf"; }; } ||
-        [ ! -s "$sf" ] || ! _minisig_shaped "$sf"; then
+            download_file_any_tool "${HTTP_BASE_URL}/${ch}/manifest.json${ext}" "$sf"; }; } ||
+        [ ! -s "$sf" ] || ! _signature_shaped "$sf"; then
         rm -f "$sf"
         _R2_MANIFEST_SIGNATURE="missing"
-        _R2_MANIFEST_SIGNATURE_REASON="could not fetch the ${ch} channel's manifest.json.minisig (not served, or the request failed)"
+        _R2_MANIFEST_SIGNATURE_REASON="could not fetch the ${ch} channel's manifest.json${ext} (not served, or the request failed)"
         return 1
     fi
     size=$(wc -c < "$sf" | tr -d ' ')
-    if [ "${size:-0}" -gt "$_HELIX_MINISIG_MAX_BYTES" ]; then
+    if [ "${size:-0}" -gt "$max" ]; then
         rm -f "$sf"
         _R2_MANIFEST_SIGNATURE="refused"
-        _R2_MANIFEST_SIGNATURE_REASON="the ${ch} channel's manifest.json.minisig is ${size} bytes, larger than any signature"
+        _R2_MANIFEST_SIGNATURE_REASON="the ${ch} channel's manifest.json${ext} is ${size} bytes, larger than any signature"
         return 1
     fi
     return 0
+}
+
+# Both signature files of channel @1 over transport @2 into @3 (.minisig) and @4 (.pqsig), as
+# _fetch_signature judges each; returns 0 only with both.
+# Args: channel, transport, minisig dest, pqsig dest
+_fetch_signatures() {
+    _fetch_signature "$1" "$2" "$3" .minisig "$_HELIX_MINISIG_MAX_BYTES" &&
+        _fetch_signature "$1" "$2" "$4" .pqsig "$_HELIX_PQSIG_MAX_BYTES"
 }
 
 # Find a helix-verify whose SHA-256 matches @2 and stage it in TMP_DIR: the existing
@@ -176,7 +188,7 @@ _helix_verify_fetch() {
 
 # Judge the manifest in _R2_MANIFEST, fetched for channel @1 over transport @2 ("https" or
 # "http"), and set _R2_MANIFEST_SIGNATURE (and _REASON) to its verdict. The signature comes
-# over the manifest's transport, or the plain-HTTP mirror when HTTPS fails (_fetch_minisig);
+# over the manifest's transport, or the plain-HTTP mirror when HTTPS fails (_fetch_signature);
 # on plain HTTP the signature is what makes the manifest's hashes authentic.
 #
 # fetch_url ends its output with exactly one newline, which $() strips, and generate-manifest.sh
@@ -186,6 +198,7 @@ _helix_verify_fetch() {
 _check_manifest_signature() {
     local ch=$1 transport=$2 plat pin verifier rc out
     local mf="${TMP_DIR}/manifest-${ch}.json" sf="${TMP_DIR}/manifest-${ch}.json.minisig"
+    local pf="${TMP_DIR}/manifest-${ch}.json.pqsig"
     _R2_MANIFEST_SIGNATURE=""
     _R2_MANIFEST_SIGNATURE_REASON=""
     mkdir -p "$TMP_DIR" 2>/dev/null || true
@@ -194,11 +207,11 @@ _check_manifest_signature() {
     pin=$(_helix_verify_pin "$plat")
     if [ -z "$pin" ]; then
         # Nothing here can judge a signature; only say whether the channel serves one.
-        if _fetch_minisig "$ch" "$transport" "$sf"; then
+        if _fetch_signatures "$ch" "$transport" "$sf" "$pf"; then
             _R2_MANIFEST_SIGNATURE="unverifiable"
             _R2_MANIFEST_SIGNATURE_REASON="this installer pins no signature verifier for '${plat}'"
         fi
-        rm -f "$sf"
+        rm -f "$sf" "$pf"
         return 0
     fi
     if [ -z "$(_sha256_file /dev/null)" ]; then
@@ -222,33 +235,35 @@ _check_manifest_signature() {
     fi
     _HELIX_VERIFY_BIN="$verifier"
 
-    if ! _fetch_minisig "$ch" "$transport" "$sf"; then
-        rm -f "$sf"
+    if ! _fetch_signatures "$ch" "$transport" "$sf" "$pf"; then
+        rm -f "$sf" "$pf"
         return 0
     fi
 
     # From here every failure is the input's doing, so each one refuses.
     if [ "${#_R2_MANIFEST}" -gt "$_HELIX_VERIFY_MAX_BYTES" ]; then
-        rm -f "$sf"
+        rm -f "$sf" "$pf"
         _R2_MANIFEST_SIGNATURE="refused"
         _R2_MANIFEST_SIGNATURE_REASON="the release list is larger than ${_HELIX_VERIFY_MAX_BYTES} bytes, more than any real one"
         return 0
     fi
     if ! printf '%s\n' "$_R2_MANIFEST" > "$mf"; then
-        rm -f "$mf" "$sf"
+        rm -f "$mf" "$sf" "$pf"
         _R2_MANIFEST_SIGNATURE="refused"
         _R2_MANIFEST_SIGNATURE_REASON="the release list could not be written to ${TMP_DIR} to check it"
         return 0
     fi
 
     rc=0
-    if [ -n "${HELIX_RELEASE_PUBKEY:-}" ]; then
-        log_warn "HELIX_RELEASE_PUBKEY is set: trusting that key instead of the release keys built into helix-verify."
-        out=$("$verifier" manifest "$ch" "$mf" "$sf" --key "$HELIX_RELEASE_PUBKEY" 2>&1) || rc=$?
+    if [ -n "${HELIX_RELEASE_PUBKEY:-}${HELIX_RELEASE_PQ_PUBKEYS:-}" ]; then
+        # helix-verify refuses one without the other (exit 2, refused below).
+        log_warn "HELIX_RELEASE_PUBKEY / HELIX_RELEASE_PQ_PUBKEYS are set: trusting those keys instead of the release keys built into helix-verify."
+        out=$("$verifier" manifest "$ch" "$mf" "$sf" "$pf" --key "${HELIX_RELEASE_PUBKEY:-}" \
+            --pq-keys "${HELIX_RELEASE_PQ_PUBKEYS:-}" 2>&1) || rc=$?
     else
-        out=$("$verifier" manifest "$ch" "$mf" "$sf" 2>&1) || rc=$?
+        out=$("$verifier" manifest "$ch" "$mf" "$sf" "$pf" 2>&1) || rc=$?
     fi
-    rm -f "$mf" "$sf"
+    rm -f "$mf" "$sf" "$pf"
     case "$rc" in
         0)
             _R2_MANIFEST_SIGNATURE="verified"

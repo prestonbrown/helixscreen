@@ -182,10 +182,10 @@ class AmsSubscriptionBackend : public AmsBackend {
     /// Common gating before an AMS action runs.
     /// @param requires_toolhead_motion When true, additionally run
     ///        refuse_if_printing(): always refuse while PRINTING, and refuse
-    ///        while PAUSED only when filament_ops_self_home() (AD5X
+    ///        while PAUSED only when paused_refuses_filament_ops() (AD5X
     ///        `_IFS_REMOVE_CURRENT_PRUTOK` runs a buried G28 that Layer 1 cannot
-    ///        see). Pausing to swap filament is the runout recovery workflow, so
-    ///        every other backend is allowed through while paused. Pass false for
+    ///        see; a ZR load mounts a head). Pausing to swap filament is the runout recovery
+    ///        workflow, so every other backend is allowed through while paused. Pass false for
     ///        no-motion ops (eject_lane, select, unlock/recovery).
     AmsError check_preconditions(bool requires_toolhead_motion = false) const;
     virtual AmsError execute_gcode(const std::string& gcode);
@@ -510,8 +510,8 @@ class AmsSubscriptionBackend : public AmsBackend {
     ///
     /// Returns AmsErrorHelper::print_active() (with a spdlog::warn) when the
     /// print-job state is PRINTING, or when it is PAUSED **and**
-    /// filament_ops_self_home() is true. A PAUSED job on a backend that does not
-    /// self-home is allowed through — pause-then-swap is the runout /
+    /// paused_refuses_filament_ops() is true. A PAUSED job on a backend whose ops
+    /// neither home nor mount a head is allowed through — pause-then-swap is the runout /
     /// colour-change recovery workflow, and Layer 1
     /// (helix::api::reject_homing_during_active_print) still refuses any
     /// app-emitted G28 in that state. Success when api_ is null (unit tests /
@@ -530,6 +530,12 @@ class AmsSubscriptionBackend : public AmsBackend {
     /// (self_home_skipped_when_homed()) loads when toolhead_homed() reads "xyz"
     /// and the load unloads nothing first (load_unloads_toolhead_now()).
     AmsError refuse_load_if_printing() const;
+
+    /// refuse_if_printing() for a TOOL CHANGE: PAUSED refuses only where
+    /// filament_ops_self_home(). A backend whose loads mount a head
+    /// (filament_ops_mount_head()) runs no home in a plain swap, so the
+    /// paused-swap recovery stays open to it.
+    AmsError refuse_tool_change_if_printing() const;
 
     /// Refuse anything that moves the printer while a print holds it, paused or
     /// not: what a `moves_machine` control greys for. AmsErrorHelper::busy_with_print()

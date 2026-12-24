@@ -14,6 +14,9 @@ struct UpdateUrls {
     /// A minisign public key (base64 key line) release manifests must be signed with in place
     /// of the compiled-in release key; for a test server signing with its own key.
     std::string release_pubkey;
+    /// The post-quantum keys that go with it (the text of a post-quantum `.pub` file, one key
+    /// line per algorithm). Either key named replaces all of the compiled-in ones.
+    std::string release_pq_pubkeys;
 };
 
 /// Read update_urls.json. The file only counts when it and its directory are

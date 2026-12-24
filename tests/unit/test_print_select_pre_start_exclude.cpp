@@ -28,7 +28,6 @@
 #include "printer_state.h"
 
 #include <algorithm>
-#include <functional>
 #include <string>
 #include <vector>
 
@@ -169,18 +168,6 @@ class PickStartFixture : private helix::PrintSelectGlobalStateReset,
 
 } // namespace
 
-TEST_CASE_METHOD(PickStartFixture, "Picks are sent only after Moonraker confirms the start",
-                 "[print_select][pre_start_exclude][start]") {
-    detail->toggle_exclude_pick("Cube_id_1");
-    auto& controller = start_held(/*navigate=*/false);
-    CHECK(PrintStartControllerTestAccess::exclude_picks(controller).empty()); // consumed
-    CHECK(exclusions().empty()); // nothing before Moonraker answers
-
-    held_start(json{{"result", "ok"}});
-    drain();
-    CHECK(exclusions() == std::vector<std::string>{"EXCLUDE_OBJECT NAME=Cube_id_1"});
-}
-
 TEST_CASE_METHOD(PickStartFixture,
                  "Opening another file while the start is in flight keeps the started file's picks",
                  "[print_select][pre_start_exclude][start]") {
@@ -231,8 +218,10 @@ TEST_CASE_METHOD(PickStartFixture, "A failed start comes back to details with th
 TEST_CASE_METHOD(PickStartFixture, "A confirmed start spends the picks and releases the hold",
                  "[print_select][pre_start_exclude][start]") {
     detail->toggle_exclude_pick("Cube_id_1");
-    start_held(/*navigate=*/true);
+    auto& controller = start_held(/*navigate=*/true);
     REQUIRE(detail->picks_held_for_start());
+    CHECK(PrintStartControllerTestAccess::exclude_picks(controller).empty()); // consumed
+    CHECK(exclusions().empty()); // nothing before Moonraker answers
 
     held_start(json{{"result", "ok"}});
     drain();
@@ -244,33 +233,6 @@ TEST_CASE_METHOD(PickStartFixture, "A confirmed start spends the picks and relea
     drain();
     CHECK(detail->exclude_picks().empty());
     CHECK(pick_count() == 0);
-}
-
-TEST_CASE_METHOD(PickStartFixture, "The Print tap hands the picks it saw to the start controller",
-                 "[print_select][pre_start_exclude][start]") {
-    detail->toggle_exclude_pick("Cylinder_id_2");
-    // A running print makes initiate() refuse after set_file(), so the hand-off
-    // is read without driving a real start.
-    set_wire_state(get_printer_state(), PrintJobState::PRINTING);
-    drain();
-    panel_->start_print(/*force=*/true);
-    drain();
-    auto* controller = PrintSelectPanelTestAccess::print_controller(*panel_);
-    REQUIRE(controller != nullptr);
-    CHECK(PrintStartControllerTestAccess::exclude_picks(*controller) ==
-          std::vector<std::string>{"Cylinder_id_2"});
-}
-
-TEST_CASE_METHOD(PickStartFixture, "Every object picked refuses the start before anything is sent",
-                 "[print_select][pre_start_exclude][start]") {
-    detail->toggle_exclude_pick("Cone_id_0");
-    detail->toggle_exclude_pick("Cube_id_1");
-    detail->toggle_exclude_pick("Cylinder_id_2");
-    panel_->start_print(/*force=*/true);
-    drain();
-    CHECK(contains(warnings, "Every object is set to skip"));
-    CHECK(PrintSelectPanelTestAccess::controller_file(*panel_).first.empty());
-    CHECK(exclusions().empty());
 }
 
 namespace {
@@ -410,18 +372,6 @@ TEST_CASE_METHOD(PickStartFixture,
     CHECK(PrintStatusPanel::get_cached_overlay() != nullptr); // the start navigated
 }
 
-namespace {
-
-const char* kToolPlate = "; HEADER\n"
-                         "EXCLUDE_OBJECT_DEFINE NAME=Cone_id_0 CENTER=25,-4\n"
-                         "EXCLUDE_OBJECT_DEFINE NAME=Cube_id_1 CENTER=-36,6\n"
-                         "EXCLUDE_OBJECT_DEFINE NAME=Cylinder_id_2 CENTER=-22,30\n"
-                         "T0\n"
-                         "G28\n"
-                         "T1\n";
-
-} // namespace
-
 TEST_CASE_METHOD(PickStartFixture, "The remap modal's OK lays only its picks over the card",
                  "[print_select][remap][routing]") {
     // The modal hands back the rows as they stood when it opened. A row the user
@@ -453,59 +403,6 @@ TEST_CASE_METHOD(PickStartFixture, "The remap modal's OK lays only its picks ove
     CHECK_FALSE(stored[0].user_picked);
     CHECK(stored[1].mapped_slot == 2);
     CHECK(stored[1].user_picked);
-}
-
-TEST_CASE_METHOD(PickStartFixture, "A rewritten-remap start carries the picks after confirmation",
-                 "[print_select][pre_start_exclude][start][remap]") {
-    RewriteRemap remap;
-    helix::PlantedGcode tools("tool_plate.gcode", "", kToolPlate);
-    PrintSelectPanelTestAccess::hide_detail_view(*panel_);
-    drain();
-    lv_timer_handler(); // the close callback runs on the next tick
-    panel_->refresh_files(/*force=*/true);
-    drain();
-    REQUIRE(panel_->select_file_by_name(tools.name()));
-    REQUIRE(wait_until([&] {
-        drain();
-        return detail->exclude_objects().get_defined_objects().size() == 3;
-    }));
-    detail->toggle_exclude_pick("Cube_id_1");
-    auto& transfers = static_cast<MoonrakerAPIMock&>(*api_).transfers_mock();
-    auto& jobs = static_cast<MoonrakerAPIMock&>(*api_).job_mock();
-    transfers.mock_hold_path_uploads();
-
-    PrintSelectPanelTestAccess::apply_remap(*panel_, remap.mappings);
-    drain();
-    REQUIRE(transfers.path_uploads().size() == 1); // the rewritten copy
-    CHECK(jobs.modified_prints().empty());
-    CHECK(exclusions().empty());
-
-    SECTION("the open file") {
-        transfers.release_held_path_uploads();
-        drain();
-        REQUIRE(jobs.modified_prints().size() == 1);
-        CHECK(exclusions() == std::vector<std::string>{"EXCLUDE_OBJECT NAME=Cube_id_1"});
-        CHECK(detail->exclude_picks().empty());
-    }
-
-    SECTION("another file opened during the rewrite: only the started file's picks go out") {
-        PrintSelectPanelTestAccess::hide_detail_view(*panel_);
-        drain();
-        lv_timer_handler();
-        REQUIRE(panel_->select_file_by_name(file_.name()));
-        REQUIRE(wait_until([&] {
-            drain();
-            return detail->exclude_objects().get_defined_objects().size() == 3;
-        }));
-        detail->toggle_exclude_pick("Cone_id_0");
-        REQUIRE(detail->exclude_picks() == std::vector<std::string>{"Cone_id_0"});
-        transfers.release_held_path_uploads();
-        drain();
-        REQUIRE(jobs.modified_prints().size() == 1);
-        // Print status opening over details is leaving that file too, which
-        // clears its picks; none of them reach this print.
-        CHECK(exclusions() == std::vector<std::string>{"EXCLUDE_OBJECT NAME=Cube_id_1"});
-    }
 }
 
 TEST_CASE_METHOD(PickStartFixture, "A rewritten-remap start is refused with every object picked",

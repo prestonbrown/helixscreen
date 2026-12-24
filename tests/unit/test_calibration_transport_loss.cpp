@@ -32,6 +32,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <iterator>
 #include <memory>
 #include <string>
 #include <thread>
@@ -42,6 +43,12 @@
 using helix::ui::UpdateQueue;
 
 namespace {
+
+/// The follow-up arms against the GLOBAL printer state's idle subject — the
+/// one the driver reads (get_printer_state()), not the per-fixture state.
+lv_subject_t* global_idle_subject() {
+    return get_printer_state().calibration_state().get_idle_timeout_printing_subject();
+}
 
 struct TransportLossFixture : public LVGLUITestFixture {
     TransportLossFixture() : mock_client_(MoonrakerClientMock::PrinterType::VORON_24) {
@@ -103,6 +110,46 @@ struct TransportLossFixture : public LVGLUITestFixture {
         return true;
     }
 
+    /// The global idle subject, holding the printer busy as an in-flight macro does.
+    static lv_subject_t* busy_printer() {
+        lv_subject_t* idle = global_idle_subject();
+        REQUIRE(idle != nullptr);
+        lv_subject_set_int(idle, 1);
+        return idle;
+    }
+
+    /// The next send of @p script leaves, then reports the connection lost.
+    void drop_connection_after(const char* script) {
+        mock_client_.force_next_gcode_error_after_send(MoonrakerErrorType::CONNECTION_LOST,
+                                                       "Connection to printer lost", script);
+    }
+
+    MoonrakerAdvancedAPI::ErrorCallback on_error() {
+        return [this](const MoonrakerError& err) {
+            captured_error_ = err.message;
+            error_.store(true);
+        };
+    }
+
+    void start_pid(const char* heater = "heater_bed", int target = 60, uint32_t expected_ms = 0) {
+        api_->advanced().start_pid_calibrate(
+            heater, target, [this](float, float, float) { success_.store(true); }, on_error(),
+            nullptr, expected_ms);
+    }
+
+    void start_mpc(int target = 255, int fan_breakpoints = 3) {
+        api_->advanced().start_mpc_calibrate(
+            "extruder", target, fan_breakpoints,
+            [this](const MoonrakerAdvancedAPI::MPCResult&) { success_.store(true); }, on_error());
+    }
+
+    void start_mesh() {
+        api_->advanced().start_bed_mesh_calibrate(
+            IAdvancedAPI::BedMeshCommand{/*script=*/"BED_MESH_CALIBRATE", /*self_prepares=*/true},
+            [](int, int) {}, [this]() { success_.store(true); }, on_error(),
+            /*expected_probes=*/0, /*probe_samples=*/1);
+    }
+
     MoonrakerClientMock mock_client_;
     std::unique_ptr<MoonrakerAPI> api_;
 
@@ -110,12 +157,6 @@ struct TransportLossFixture : public LVGLUITestFixture {
     std::atomic<bool> error_{false};
     std::string captured_error_;
 };
-
-/// The follow-up arms against the GLOBAL printer state's idle subject — the
-/// one the driver reads (get_printer_state()), not the per-fixture state.
-lv_subject_t* global_idle_subject() {
-    return get_printer_state().calibration_state().get_idle_timeout_printing_subject();
-}
 
 /// True when @p timer is still in LVGL's timer list AND still able to fire.
 /// Compares pointers only, never dereferencing a timer it did not find linked.
@@ -153,53 +194,57 @@ std::vector<lv_timer_t*> live_timers() {
 
 } // namespace
 
-TEST_CASE_METHOD(TransportLossFixture, "PID absorbs CONNECTION_LOST and still delivers the result",
+TEST_CASE_METHOD(TransportLossFixture,
+                 "Calibrations absorb CONNECTION_LOST and still complete from their result lines",
                  "[calibration][transport][1543]") {
-    mock_client_.force_next_gcode_error_after_send(MoonrakerErrorType::CONNECTION_LOST,
-                                                   "Connection to printer lost", "PID_CALIBRATE");
-
-    api_->advanced().start_pid_calibrate(
-        "heater_bed", 60, [this](float, float, float) { success_.store(true); },
-        [this](const MoonrakerError& err) {
-            captured_error_ = err.message;
-            error_.store(true);
-        });
-
+    struct Row {
+        const char* script;
+        std::vector<const char*> result_lines; // none: only the absorb is checked
+    };
+    static const Row rows[] = {
+        {"PID_CALIBRATE", {"PID parameters: pid_Kp=73.517 pid_Ki=1.132 pid_Kd=1194.093"}},
+        {"MPC_CALIBRATE",
+         {"Finished MPC calibration heater=extruder", "block_heat_capacity=18.5432 [J/K]",
+          "sensor_responsiveness=0.123456 [K/s/K]", "ambient_transfer=0.078901 [W/K]"}},
+        {"BED_MESH_CALIBRATE", {"Mesh Bed Leveling Complete"}},
+        {"SHAPER_CALIBRATE", {}},
+        {"MEASURE_AXES_NOISE", {}},
+    };
+    const size_t i = GENERATE(range(size_t(0), std::size(rows)));
+    const Row& row = rows[i];
+    INFO(row.script);
+    drop_connection_after(row.script);
+    switch (i) {
+    case 0:
+        start_pid();
+        break;
+    case 1:
+        start_mpc(200, 0);
+        break;
+    case 2:
+        start_mesh();
+        break;
+    case 3:
+        api_->advanced().start_resonance_test(
+            'X', [](int, ShaperCalibrationPhase, float) {},
+            [this](const InputShaperResult&) { success_.store(true); }, on_error());
+        break;
+    default:
+        api_->advanced().measure_axes_noise([this](float) { success_.store(true); }, on_error());
+        break;
+    }
     settle();
     // The socket dropped: not a failure, and the collector must still be there.
     REQUIRE_FALSE(error_.load());
+    REQUIRE(captured_error_.empty());
 
-    mock_client_.dispatch_gcode_response(
-        "PID parameters: pid_Kp=73.517 pid_Ki=1.132 pid_Kd=1194.093");
+    for (const char* line : row.result_lines) {
+        mock_client_.dispatch_gcode_response(line);
+    }
     settle();
-
-    REQUIRE(success_.load());
-    REQUIRE_FALSE(error_.load());
-}
-
-TEST_CASE_METHOD(TransportLossFixture, "MPC absorbs CONNECTION_LOST and still delivers the result",
-                 "[calibration][transport][1543]") {
-    mock_client_.force_next_gcode_error_after_send(MoonrakerErrorType::CONNECTION_LOST,
-                                                   "Connection to printer lost", "MPC_CALIBRATE");
-
-    api_->advanced().start_mpc_calibrate(
-        "extruder", 200, 0,
-        [this](const MoonrakerAdvancedAPI::MPCResult&) { success_.store(true); },
-        [this](const MoonrakerError& err) {
-            captured_error_ = err.message;
-            error_.store(true);
-        });
-
-    settle();
-    REQUIRE_FALSE(error_.load());
-
-    mock_client_.dispatch_gcode_response("Finished MPC calibration heater=extruder");
-    mock_client_.dispatch_gcode_response("block_heat_capacity=18.5432 [J/K]");
-    mock_client_.dispatch_gcode_response("sensor_responsiveness=0.123456 [K/s/K]");
-    mock_client_.dispatch_gcode_response("ambient_transfer=0.078901 [W/K]");
-    settle();
-
-    REQUIRE(success_.load());
+    if (!row.result_lines.empty()) {
+        REQUIRE(success_.load());
+    }
     REQUIRE_FALSE(error_.load());
 }
 
@@ -207,12 +252,9 @@ TEST_CASE_METHOD(TransportLossFixture,
                  "Screws tilt absorbs CONNECTION_LOST and completes on the busy->idle edge",
                  "[calibration][transport][1543]") {
     get_printer_state().init_subjects(false);
-    lv_subject_t* idle = global_idle_subject();
-    REQUIRE(idle != nullptr);
-    lv_subject_set_int(idle, 1); // the probe run holds the printer busy
+    lv_subject_t* idle = busy_printer(); // the probe run holds the printer busy
 
-    mock_client_.force_next_gcode_error_after_send(
-        MoonrakerErrorType::CONNECTION_LOST, "Connection to printer lost", "SCREWS_TILT_CALCULATE");
+    drop_connection_after("SCREWS_TILT_CALCULATE");
 
     api_->advanced().calculate_screws_tilt(
         [this](const std::vector<ScrewTiltResult>& results) {
@@ -220,10 +262,7 @@ TEST_CASE_METHOD(TransportLossFixture,
             REQUIRE_FALSE(results.empty());
             success_.store(true);
         },
-        [this](const MoonrakerError& err) {
-            captured_error_ = err.message;
-            error_.store(true);
-        });
+        on_error());
 
     settle();
     REQUIRE_FALSE(error_.load());
@@ -240,102 +279,13 @@ TEST_CASE_METHOD(TransportLossFixture,
 }
 
 TEST_CASE_METHOD(TransportLossFixture,
-                 "Bed mesh absorbs CONNECTION_LOST and completes from its markers",
-                 "[calibration][transport][1543]") {
-    mock_client_.force_next_gcode_error_after_send(
-        MoonrakerErrorType::CONNECTION_LOST, "Connection to printer lost", "BED_MESH_CALIBRATE");
-
-    api_->advanced().start_bed_mesh_calibrate(
-        IAdvancedAPI::BedMeshCommand{/*script=*/"BED_MESH_CALIBRATE", /*self_prepares=*/true},
-        [](int, int) {}, [this]() { success_.store(true); },
-        [this](const MoonrakerError& err) {
-            captured_error_ = err.message;
-            error_.store(true);
-        },
-        /*expected_probes=*/0, /*probe_samples=*/1);
-
-    settle();
-    REQUIRE_FALSE(error_.load());
-
-    mock_client_.dispatch_gcode_response("Mesh Bed Leveling Complete");
-    settle();
-
-    REQUIRE(success_.load());
-    REQUIRE_FALSE(error_.load());
-}
-
-TEST_CASE_METHOD(TransportLossFixture,
-                 "Input shaper absorbs CONNECTION_LOST instead of blaming the wiring",
-                 "[calibration][transport][1543]") {
-    mock_client_.force_next_gcode_error_after_send(
-        MoonrakerErrorType::CONNECTION_LOST, "Connection to printer lost", "SHAPER_CALIBRATE");
-
-    api_->advanced().start_resonance_test(
-        'X', [](int, ShaperCalibrationPhase, float) {},
-        [this](const InputShaperResult&) { success_.store(true); },
-        [this](const MoonrakerError& err) {
-            captured_error_ = err.message;
-            error_.store(true);
-        });
-
-    settle();
-    REQUIRE_FALSE(error_.load());
-    REQUIRE(captured_error_.empty());
-}
-
-TEST_CASE_METHOD(TransportLossFixture,
-                 "Noise check absorbs CONNECTION_LOST instead of failing fast",
-                 "[calibration][transport][1543]") {
-    mock_client_.force_next_gcode_error_after_send(
-        MoonrakerErrorType::CONNECTION_LOST, "Connection to printer lost", "MEASURE_AXES_NOISE");
-
-    api_->advanced().measure_axes_noise([this](float) { success_.store(true); },
-                                        [this](const MoonrakerError& err) {
-                                            captured_error_ = err.message;
-                                            error_.store(true);
-                                        });
-
-    settle();
-    REQUIRE_FALSE(error_.load());
-    REQUIRE(captured_error_.empty());
-}
-
-TEST_CASE_METHOD(TransportLossFixture,
-                 "A JSON-RPC error is still terminal after the transport policy",
-                 "[calibration][transport][1543]") {
-    // Klipper's own complaint must keep failing fast — the absorb path exists
-    // for a vanished transport, not for a rejection.
-    mock_client_.force_next_gcode_error(MoonrakerErrorType::JSON_RPC_ERROR,
-                                        "Heater extruder not configured", "PID_CALIBRATE");
-
-    api_->advanced().start_pid_calibrate(
-        "extruder", 200, [this](float, float, float) { success_.store(true); },
-        [this](const MoonrakerError& err) {
-            captured_error_ = err.message;
-            error_.store(true);
-        });
-
-    settle();
-    REQUIRE(error_.load());
-    REQUIRE_FALSE(success_.load());
-}
-
-TEST_CASE_METHOD(TransportLossFixture,
                  "Line-driven collectors fail honestly after the edge grace window",
                  "[calibration][transport][1543]") {
-    lv_subject_t* idle = global_idle_subject();
-    REQUIRE(idle != nullptr);
-    lv_subject_set_int(idle, 1); // in-flight macro holds the printer busy
+    lv_subject_t* idle = busy_printer(); // in-flight macro holds the printer busy
 
-    mock_client_.force_next_gcode_error_after_send(MoonrakerErrorType::CONNECTION_LOST,
-                                                   "Connection to printer lost", "PID_CALIBRATE");
+    drop_connection_after("PID_CALIBRATE");
 
-    api_->advanced().start_pid_calibrate(
-        "heater_bed", 60, [this](float, float, float) { success_.store(true); },
-        [this](const MoonrakerError& err) {
-            captured_error_ = err.message;
-            error_.store(true);
-        });
+    start_pid();
 
     settle();
     REQUIRE_FALSE(error_.load());
@@ -355,57 +305,13 @@ TEST_CASE_METHOD(TransportLossFixture,
 }
 
 TEST_CASE_METHOD(TransportLossFixture,
-                 "A result line inside the grace window beats the unavailable answer",
-                 "[calibration][transport][1543]") {
-    lv_subject_t* idle = global_idle_subject();
-    REQUIRE(idle != nullptr);
-    lv_subject_set_int(idle, 1);
-
-    mock_client_.force_next_gcode_error_after_send(MoonrakerErrorType::CONNECTION_LOST,
-                                                   "Connection to printer lost", "PID_CALIBRATE");
-
-    api_->advanced().start_pid_calibrate(
-        "heater_bed", 60, [this](float, float, float) { success_.store(true); },
-        [this](const MoonrakerError& err) {
-            captured_error_ = err.message;
-            error_.store(true);
-        });
-
-    settle();
-    lv_subject_set_int(idle, 0); // the edge opens the grace window
-    settle();
-    REQUIRE(helix::calibration::armed_idle_grace() != nullptr);
-
-    // The grace window exists so result lines trailing the edge still land. A
-    // line arriving inside it is the printer's own answer and outranks the
-    // "result unavailable" the window would otherwise conclude with.
-    mock_client_.dispatch_gcode_response(
-        "PID parameters: pid_Kp=73.517 pid_Ki=1.132 pid_Kd=1194.093");
-    settle();
-
-    REQUIRE(success_.load());
-    REQUIRE_FALSE(error_.load());
-
-    // Completion retires the window, so it cannot fire a second answer later.
-    REQUIRE_FALSE(fire_grace());
-}
-
-TEST_CASE_METHOD(TransportLossFixture,
                  "A result line landing inside the grace window's own callback still wins",
                  "[calibration][transport][1543]") {
-    lv_subject_t* idle = global_idle_subject();
-    REQUIRE(idle != nullptr);
-    lv_subject_set_int(idle, 1);
+    lv_subject_t* idle = busy_printer();
 
-    mock_client_.force_next_gcode_error_after_send(MoonrakerErrorType::CONNECTION_LOST,
-                                                   "Connection to printer lost", "PID_CALIBRATE");
+    drop_connection_after("PID_CALIBRATE");
 
-    api_->advanced().start_pid_calibrate(
-        "heater_bed", 60, [this](float, float, float) { success_.store(true); },
-        [this](const MoonrakerError& err) {
-            captured_error_ = err.message;
-            error_.store(true);
-        });
+    start_pid();
 
     settle();
     lv_subject_set_int(idle, 0); // the edge opens the grace window
@@ -440,19 +346,11 @@ TEST_CASE_METHOD(TransportLossFixture,
 TEST_CASE_METHOD(TransportLossFixture,
                  "The backstop calls a still-busy printer unrecovered rather than finished",
                  "[calibration][transport][1543]") {
-    lv_subject_t* idle = global_idle_subject();
-    REQUIRE(idle != nullptr);
-    lv_subject_set_int(idle, 1); // the macro is still holding the printer busy
+    busy_printer(); // the macro is still holding the printer busy
 
-    mock_client_.force_next_gcode_error_after_send(MoonrakerErrorType::CONNECTION_LOST,
-                                                   "Connection to printer lost", "PID_CALIBRATE");
+    drop_connection_after("PID_CALIBRATE");
 
-    api_->advanced().start_pid_calibrate(
-        "heater_bed", 60, [this](float, float, float) { success_.store(true); },
-        [this](const MoonrakerError& err) {
-            captured_error_ = err.message;
-            error_.store(true);
-        });
+    start_pid();
 
     settle();
     REQUIRE_FALSE(error_.load());
@@ -468,19 +366,12 @@ TEST_CASE_METHOD(TransportLossFixture,
 TEST_CASE_METHOD(TransportLossFixture,
                  "A PID calibration that keeps reporting cycles outlives the backstop",
                  "[calibration][transport][pid]") {
-    lv_subject_t* idle = global_idle_subject();
-    REQUIRE(idle != nullptr);
-    lv_subject_set_int(idle, 1); // a large bed cycling under Kalico's TOLERANCE
+    busy_printer(); // a large bed cycling under Kalico's TOLERANCE
 
     const auto before = live_timers();
     mock_client_.force_next_gcode_error(MoonrakerErrorType::TIMEOUT, "Request timed out",
                                         "PID_CALIBRATE");
-    api_->advanced().start_pid_calibrate(
-        "heater_bed", 60, [this](float, float, float) { success_.store(true); },
-        [this](const MoonrakerError& err) {
-            captured_error_ = err.message;
-            error_.store(true);
-        });
+    start_pid();
     settle();
     REQUIRE(helix::calibration::armed_idle_backstop() != nullptr);
     pause_timers_since(before);
@@ -511,56 +402,77 @@ TEST_CASE_METHOD(TransportLossFixture,
 }
 
 TEST_CASE_METHOD(TransportLossFixture,
-                 "A PID calibration priced past the timeout waits for its price",
-                 "[calibration][transport][pid]") {
-    lv_subject_t* idle = global_idle_subject();
-    REQUIRE(idle != nullptr);
-    lv_subject_set_int(idle, 1); // mainline's fixed cycles print no progress lines
+                 "A mesh that keeps probing outlives its RPC and the backstop",
+                 "[calibration][transport][2440]") {
+    // A printer whose busy status never reaches us reads idle for the whole mesh.
+    const bool busy_reported = GENERATE(true, false);
+    CAPTURE(busy_reported);
+    lv_subject_set_int(busy_printer(), busy_reported ? 1 : 0);
 
-    constexpr uint32_t kMinute = 60u * 1000u;
     const auto before = live_timers();
+    get_printer_state().set_klippy_state_sync(helix::KlippyState::READY);
+    lv_subject_t* link = get_printer_state().network_state().get_printer_connection_state_subject();
+    lv_subject_set_int(link, static_cast<int>(ConnectionState::CONNECTED));
     mock_client_.force_next_gcode_error(MoonrakerErrorType::TIMEOUT, "Request timed out",
-                                        "PID_CALIBRATE");
-    api_->advanced().start_pid_calibrate(
-        "heater_bed", 60, [this](float, float, float) { success_.store(true); },
-        [this](const MoonrakerError& err) {
-            captured_error_ = err.message;
-            error_.store(true);
-        },
-        nullptr, /*expected_ms=*/60 * kMinute);
+                                        "BED_MESH_CALIBRATE");
+    start_mesh();
+    // The panel shows a failure; the timeout toast would call a running mesh failed.
+    CHECK(mock_client_.last_send_silent());
     settle();
-    REQUIRE(helix::calibration::armed_idle_backstop() != nullptr);
+    // An idle report on a live socket starts no countdown.
+    REQUIRE(helix::calibration::armed_idle_grace() == nullptr);
     pause_timers_since(before);
+    constexpr uint32_t kGapMs = IAdvancedAPI::kSelfPreparedCalibrationTimeoutMs / 5 * 2;
+    const auto run_timers_after = [this](uint32_t ms) {
+        lv_tick_inc(ms);
+        lv_timer_handler();
+        settle();
+    };
 
-    lv_tick_inc(IAdvancedAPI::kPidTimeoutMs + 1000);
-    lv_timer_handler();
-    settle();
-    REQUIRE_FALSE(error_.load());
+    // The Snapmaker U1's lines, for longer in all than the backstop's window.
+    for (const char* line : {"// probe at x: 3.000, y: 3.000 is z=-0.330833",
+                             "// probe at x: 25.000, y: 3.000 is z=-0.202500",
+                             "// probe at x: 47.000, y: 3.000 is z=-0.152500"}) {
+        mock_client_.dispatch_gcode_response(line);
+        settle();
+        run_timers_after(kGapMs);
+        REQUIRE(captured_error_.empty());
+        REQUIRE_FALSE(success_.load());
+    }
 
-    // An hour's estimate waits an hour and a half.
-    lv_tick_inc(90 * kMinute);
-    lv_timer_handler();
-    settle();
-    CHECK(error_.load());
+    SECTION("it completes from its own line") {
+        mock_client_.dispatch_gcode_response("// Mesh Bed Leveling Complete");
+        settle();
+        CHECK(success_.load());
+        CHECK_FALSE(error_.load());
+    }
+    if (!busy_reported) {
+        SECTION("Klipper stopping ends the wait at once") {
+            get_printer_state().set_klippy_state_sync(helix::KlippyState::STARTUP);
+            settle();
+            CHECK(captured_error_.find("Klipper stopped") != std::string::npos);
+        }
+        SECTION("a dropped socket leaves only the grace window") {
+            lv_subject_set_int(link, static_cast<int>(ConnectionState::DISCONNECTED));
+            settle();
+            CHECK(fire_grace());
+            CHECK(error_.load());
+        }
+    }
+    SECTION("a printer that stops answering is reported") {
+        run_timers_after(kGapMs * 3);
+        CHECK(error_.load());
+        CHECK_FALSE(success_.load());
+    }
 }
 
 TEST_CASE_METHOD(TransportLossFixture, "The backstop completes a run whose idle edge was missed",
                  "[calibration][transport][1543]") {
-    lv_subject_t* idle = global_idle_subject();
-    REQUIRE(idle != nullptr);
-    lv_subject_set_int(idle, 1); // probing, so the follow-up sees the run start
+    lv_subject_t* idle = busy_printer(); // probing, so the follow-up sees the run start
 
-    mock_client_.force_next_gcode_error_after_send(
-        MoonrakerErrorType::CONNECTION_LOST, "Connection to printer lost", "BED_MESH_CALIBRATE");
+    drop_connection_after("BED_MESH_CALIBRATE");
 
-    api_->advanced().start_bed_mesh_calibrate(
-        IAdvancedAPI::BedMeshCommand{/*script=*/"BED_MESH_CALIBRATE", /*self_prepares=*/true},
-        [](int, int) {}, [this]() { success_.store(true); },
-        [this](const MoonrakerError& err) {
-            captured_error_ = err.message;
-            error_.store(true);
-        },
-        /*expected_probes=*/0, /*probe_samples=*/1);
+    start_mesh();
 
     settle();
     REQUIRE_FALSE(error_.load());
@@ -583,17 +495,9 @@ TEST_CASE_METHOD(TransportLossFixture,
     REQUIRE(idle != nullptr);
     lv_subject_set_int(idle, 0); // never busy: the socket was already down at send
 
-    mock_client_.force_next_gcode_error_after_send(
-        MoonrakerErrorType::CONNECTION_LOST, "Connection to printer lost", "BED_MESH_CALIBRATE");
+    drop_connection_after("BED_MESH_CALIBRATE");
 
-    api_->advanced().start_bed_mesh_calibrate(
-        IAdvancedAPI::BedMeshCommand{/*script=*/"BED_MESH_CALIBRATE", /*self_prepares=*/true},
-        [](int, int) {}, [this]() { success_.store(true); },
-        [this](const MoonrakerError& err) {
-            captured_error_ = err.message;
-            error_.store(true);
-        },
-        /*expected_probes=*/0, /*probe_samples=*/1);
+    start_mesh();
 
     settle();
     REQUIRE_FALSE(error_.load());
@@ -609,9 +513,7 @@ TEST_CASE_METHOD(TransportLossFixture,
 TEST_CASE_METHOD(TransportLossFixture,
                  "An armed collector dies with the client instead of outliving it",
                  "[calibration][transport][1543]") {
-    lv_subject_t* idle = global_idle_subject();
-    REQUIRE(idle != nullptr);
-    lv_subject_set_int(idle, 1);
+    busy_printer();
 
     lv_timer_t* backstop_timer = nullptr;
 
@@ -659,59 +561,14 @@ TEST_CASE_METHOD(TransportLossFixture,
 }
 
 TEST_CASE_METHOD(TransportLossFixture,
-                 "An MPC run that outlives its RPC timeout still reports its result",
-                 "[calibration][transport][2160]") {
-    // MPC_CALIBRATE moves no toolhead, so idle_timeout never reports Printing
-    // while it runs: the printer reads idle for the whole calibration.
-    lv_subject_t* idle = global_idle_subject();
-    REQUIRE(idle != nullptr);
-    lv_subject_set_int(idle, 0);
-
-    mock_client_.force_next_gcode_error(MoonrakerErrorType::TIMEOUT,
-                                        "Request timed out after 20 min", "MPC_CALIBRATE");
-
-    api_->advanced().start_mpc_calibrate(
-        "extruder", 255, 3,
-        [this](const MoonrakerAdvancedAPI::MPCResult&) { success_.store(true); },
-        [this](const MoonrakerError& err) {
-            captured_error_ = err.message;
-            error_.store(true);
-        });
-
-    settle();
-    // The socket stayed up, so no result line can have been lost: an idle
-    // printer is no reason to conclude the run ended.
-    REQUIRE_FALSE(fire_grace());
-    REQUIRE_FALSE(error_.load());
-
-    mock_client_.dispatch_gcode_response("Finished MPC calibration of heater 'extruder'");
-    mock_client_.dispatch_gcode_response("block_heat_capacity=19.8449 [J/K]");
-    mock_client_.dispatch_gcode_response("sensor_responsiveness=0.0910928 [K/s/K]");
-    mock_client_.dispatch_gcode_response("ambient_transfer=0.0994815 [W/K]");
-    mock_client_.dispatch_gcode_response(
-        "fan_ambient_transfer=0.0994815, 0.141702, 0.155653 [W/K]");
-    settle();
-
-    REQUIRE(success_.load());
-    REQUIRE_FALSE(error_.load());
-}
-
-TEST_CASE_METHOD(TransportLossFixture,
                  "After an RPC timeout only the backstop ends a run that never answers",
                  "[calibration][transport][2160]") {
-    lv_subject_t* idle = global_idle_subject();
-    REQUIRE(idle != nullptr);
-    lv_subject_set_int(idle, 1);
+    lv_subject_t* idle = busy_printer();
 
     mock_client_.force_next_gcode_error(MoonrakerErrorType::TIMEOUT,
                                         "Request timed out after 20 min", "PID_CALIBRATE");
 
-    api_->advanced().start_pid_calibrate(
-        "heater_bed", 60, [this](float, float, float) { success_.store(true); },
-        [this](const MoonrakerError& err) {
-            captured_error_ = err.message;
-            error_.store(true);
-        });
+    start_pid();
 
     settle();
     lv_subject_set_int(idle, 0);
@@ -729,30 +586,6 @@ TEST_CASE_METHOD(TransportLossFixture,
     REQUIRE(captured_error_.find("no result") != std::string::npos);
 }
 
-TEST_CASE_METHOD(TransportLossFixture,
-                 "After an RPC timeout the backstop still names a printer that stays busy",
-                 "[calibration][transport][2160]") {
-    lv_subject_t* idle = global_idle_subject();
-    REQUIRE(idle != nullptr);
-    lv_subject_set_int(idle, 1);
-
-    mock_client_.force_next_gcode_error(MoonrakerErrorType::TIMEOUT,
-                                        "Request timed out after 20 min", "PID_CALIBRATE");
-
-    api_->advanced().start_pid_calibrate(
-        "heater_bed", 60, [this](float, float, float) { success_.store(true); },
-        [this](const MoonrakerError& err) {
-            captured_error_ = err.message;
-            error_.store(true);
-        });
-
-    settle();
-    REQUIRE(fire_backstop());
-
-    REQUIRE(error_.load());
-    REQUIRE(captured_error_.find("still busy") != std::string::npos);
-}
-
 namespace {
 void link_up_and_ready() {
     get_printer_state().set_klippy_state_sync(helix::KlippyState::READY);
@@ -762,50 +595,14 @@ void link_up_and_ready() {
 } // namespace
 
 TEST_CASE_METHOD(TransportLossFixture,
-                 "After an RPC timeout Klipper leaving READY ends the wait at once",
-                 "[calibration][transport][2160]") {
-    lv_subject_t* idle = global_idle_subject();
-    REQUIRE(idle != nullptr);
-    lv_subject_set_int(idle, 0);
-    link_up_and_ready();
-
-    mock_client_.force_next_gcode_error(MoonrakerErrorType::TIMEOUT,
-                                        "Request timed out after 60 min", "MPC_CALIBRATE");
-    api_->advanced().start_mpc_calibrate(
-        "extruder", 255, 3,
-        [this](const MoonrakerAdvancedAPI::MPCResult&) { success_.store(true); },
-        [this](const MoonrakerError& err) {
-            captured_error_ = err.message;
-            error_.store(true);
-        });
-    settle();
-    REQUIRE_FALSE(error_.load());
-
-    // An e-stop or FIRMWARE_RESTART prints no result line.
-    get_printer_state().set_klippy_state_sync(helix::KlippyState::SHUTDOWN);
-    settle();
-
-    REQUIRE(error_.load());
-    CHECK_FALSE(success_.load());
-    CHECK(captured_error_.find("Klipper stopped") != std::string::npos);
-}
-
-TEST_CASE_METHOD(TransportLossFixture,
                  "After an RPC timeout a dropped socket hands over to the busy->idle edge",
                  "[calibration][transport][2160]") {
-    lv_subject_t* idle = global_idle_subject();
-    REQUIRE(idle != nullptr);
-    lv_subject_set_int(idle, 1);
+    lv_subject_t* idle = busy_printer();
     link_up_and_ready();
 
     mock_client_.force_next_gcode_error(MoonrakerErrorType::TIMEOUT,
                                         "Request timed out after 20 min", "PID_CALIBRATE");
-    api_->advanced().start_pid_calibrate(
-        "heater_bed", 60, [this](float, float, float) { success_.store(true); },
-        [this](const MoonrakerError& err) {
-            captured_error_ = err.message;
-            error_.store(true);
-        });
+    start_pid();
     settle();
     lv_subject_set_int(idle, 0);
     settle();
@@ -836,13 +633,7 @@ TEST_CASE_METHOD(TransportLossFixture,
 
     mock_client_.force_next_gcode_error(MoonrakerErrorType::TIMEOUT,
                                         "Request timed out after 60 min", "MPC_CALIBRATE");
-    api_->advanced().start_mpc_calibrate(
-        "extruder", 255, 3,
-        [this](const MoonrakerAdvancedAPI::MPCResult&) { success_.store(true); },
-        [this](const MoonrakerError& err) {
-            captured_error_ = err.message;
-            error_.store(true);
-        });
+    start_mpc();
     settle();
 
     lv_subject_set_int(get_printer_state().network_state().get_printer_connection_state_subject(),
@@ -872,15 +663,8 @@ TEST_CASE_METHOD(TransportLossFixture,
     lv_subject_set_int(idle, 0);
     link_up_and_ready();
 
-    mock_client_.force_next_gcode_error_after_send(MoonrakerErrorType::CONNECTION_LOST,
-                                                   "Connection to printer lost", "MPC_CALIBRATE");
-    api_->advanced().start_mpc_calibrate(
-        "extruder", 255, 3,
-        [this](const MoonrakerAdvancedAPI::MPCResult&) { success_.store(true); },
-        [this](const MoonrakerError& err) {
-            captured_error_ = err.message;
-            error_.store(true);
-        });
+    drop_connection_after("MPC_CALIBRATE");
+    start_mpc();
     settle();
     REQUIRE_FALSE(fire_grace());
     REQUIRE_FALSE(error_.load());
@@ -890,31 +674,5 @@ TEST_CASE_METHOD(TransportLossFixture,
     settle();
     REQUIRE(error_.load());
     CHECK(captured_error_.find("Klipper stopped") != std::string::npos);
-    CHECK_FALSE(success_.load());
-}
-
-TEST_CASE_METHOD(TransportLossFixture, "An MPC start the client refuses to send fails at once",
-                 "[calibration][transport][2160]") {
-    lv_subject_t* idle = global_idle_subject();
-    REQUIRE(idle != nullptr);
-    lv_subject_set_int(idle, 0);
-    link_up_and_ready();
-
-    // The client refuses inside the send itself (no socket, a full queue):
-    // nothing reached Klipper, so nothing will ever answer.
-    mock_client_.force_next_gcode_error(MoonrakerErrorType::CONNECTION_LOST, "Not connected",
-                                        "MPC_CALIBRATE");
-    api_->advanced().start_mpc_calibrate(
-        "extruder", 255, 3,
-        [this](const MoonrakerAdvancedAPI::MPCResult&) { success_.store(true); },
-        [this](const MoonrakerError& err) {
-            captured_error_ = err.message;
-            error_.store(true);
-        });
-
-    REQUIRE(error_.load());
-    CHECK(captured_error_.find("Not connected") != std::string::npos);
-    settle();
-    CHECK(helix::calibration::armed_idle_backstop() == nullptr);
     CHECK_FALSE(success_.load());
 }

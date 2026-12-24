@@ -110,17 +110,6 @@ inline LiveSweepPreview::SourceFactory manual_factory(SourceLog& log, float rate
     };
 }
 
-/// Consecutive SweepSynth batches of `batch_samples` each.
-inline std::vector<AccelBatch> synth_batches(const SweepSynthSpec& spec, SweepAxisGain gain,
-                                             size_t batch_samples, size_t count) {
-    SweepSynth synth(spec, std::move(gain));
-    std::vector<AccelBatch> out(count);
-    for (auto& batch : out) {
-        batch.samples = synth.next(batch_samples);
-    }
-    return out;
-}
-
 /**
  * @brief Feeds a ManualBatchSource a sweep that trails the console
  *

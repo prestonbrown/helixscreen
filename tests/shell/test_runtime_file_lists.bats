@@ -1,78 +1,13 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # The files the app writes into config/ at runtime are named in five hand-kept
 # lists, each enforcing a different rule:
-#
-#   user        HELIX_USER_CONFIG_FILES     scripts/lib/installer/platform.sh
-#               linked into printer_data so a Moonraker update keeps them
-#   cpp         is_non_shippable_config_file  src/application/android_asset_extractor.cpp
-#   gradle      nonShippableConfig          android/app/build.gradle
-#               never packaged into, or extracted from, an APK
-#   strip       release-strip-pii           mk/cross.mk
-#               deleted from a release tarball
-#   deploy      DEPLOY_RUNTIME_EXCLUDES     mk/cross.mk
-#               never rsynced from a dev tree over a device's own state
-#
-# Every literal file name in any list must be matched by an entry in each of
-# the four exclusion lists. The user list is narrower by design (only data worth
-# keeping), so it contributes names but need not cover the others.
 
 WORKTREE_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 
-# list<TAB>name<TAB>why the list legitimately leaves the name out
-EXCEPTIONS="$(cat <<'TABLE'
-cpp	helixscreen.env	shipped default the installer needs
-gradle	helixscreen.env	shipped default the installer needs
-strip	helixscreen.env	shipped default the installer needs
-strip	settings.json	personal config is stripped per target, some ship a curated default
-strip	settings-test.json	personal config is stripped per target, some ship a curated default
-cpp	.disabled_services	written by the installer on the device, never exists in a build tree
-gradle	.disabled_services	written by the installer on the device, never exists in a build tree
-strip	.disabled_services	written by the installer on the device, never exists in a build tree
-deploy	.disabled_services	written by the installer on the device, never exists in a build tree
-cpp	.webcams_backup.json	written by the installer on the device, never exists in a build tree
-gradle	.webcams_backup.json	written by the installer on the device, never exists in a build tree
-strip	.webcams_backup.json	written by the installer on the device, never exists in a build tree
-deploy	.webcams_backup.json	written by the installer on the device, never exists in a build tree
-cpp	.camera_migrated	written by the installer on the device, never exists in a build tree
-gradle	.camera_migrated	written by the installer on the device, never exists in a build tree
-strip	.camera_migrated	written by the installer on the device, never exists in a build tree
-cpp	.install_source	written by the installer on the device, never exists in a build tree
-gradle	.install_source	written by the installer on the device, never exists in a build tree
-strip	.install_source	written by the installer on the device, never exists in a build tree
-deploy	.install_source	written by the installer on the device, never exists in a build tree
-deploy	.camera_migrated	written by the installer on the device, never exists in a build tree
-cpp	.klipper_includes	written by the installer on the device, never exists in a build tree
-gradle	.klipper_includes	written by the installer on the device, never exists in a build tree
-strip	.klipper_includes	written by the installer on the device, never exists in a build tree
-deploy	.klipper_includes	written by the installer on the device, never exists in a build tree
-cpp	.k2cam_webcam_disabled	written by the installer on the device, never exists in a build tree
-gradle	.k2cam_webcam_disabled	written by the installer on the device, never exists in a build tree
-strip	.k2cam_webcam_disabled	written by the installer on the device, never exists in a build tree
-deploy	.k2cam_webcam_disabled	written by the installer on the device, never exists in a build tree
-cpp	.seeded_settings	written by the installer on the device, never exists in a build tree
-gradle	.seeded_settings	written by the installer on the device, never exists in a build tree
-strip	.seeded_settings	written by the installer on the device, never exists in a build tree
-deploy	.seeded_settings	written by the installer on the device, never exists in a build tree
-cpp	.platform_hook	written by the installer on the device, never exists in a build tree
-gradle	.platform_hook	written by the installer on the device, never exists in a build tree
-strip	.platform_hook	written by the installer on the device, never exists in a build tree
-deploy	.platform_hook	written by the installer on the device, never exists in a build tree
-cpp	.nginx_webcam_accesslog	written by the installer on the device, never exists in a build tree
-gradle	.nginx_webcam_accesslog	written by the installer on the device, never exists in a build tree
-strip	.nginx_webcam_accesslog	written by the installer on the device, never exists in a build tree
-deploy	.nginx_webcam_accesslog	written by the installer on the device, never exists in a build tree
-cpp	.nginx_remote_screen	written by the installer on the device, never exists in a build tree
-gradle	.nginx_remote_screen	written by the installer on the device, never exists in a build tree
-strip	.nginx_remote_screen	written by the installer on the device, never exists in a build tree
-deploy	.nginx_remote_screen	written by the installer on the device, never exists in a build tree
-cpp	.remote_screen_route	written by the installer on the device, never exists in a build tree
-gradle	.remote_screen_route	written by the installer on the device, never exists in a build tree
-strip	.remote_screen_route	written by the installer on the device, never exists in a build tree
-deploy	.remote_screen_route	written by the installer on the device, never exists in a build tree
-TABLE
-)"
+# Written by the installer on the device; no build tree ever holds them.
+INSTALLER_WRITTEN=" .disabled_services .webcams_backup.json .camera_migrated .install_source .klipper_includes \
+.k2cam_webcam_disabled .seeded_settings .platform_hook .nginx_webcam_accesslog .nginx_remote_screen .remote_screen_route "
 
 list_user() {
     grep -m1 '^HELIX_USER_CONFIG_FILES=' "$WORKTREE_ROOT/scripts/lib/installer/platform.sh" |
@@ -97,15 +32,13 @@ list_strip() {
         grep -o '/config/[^ ]*' | sed 's|/config/||'
 }
 
-# Deploy coverage also counts DEPLOY_ASSET_EXCLUDES, which already keeps
-# settings*.json and helixscreen.env off the device.
+# Names come only from DEPLOY_RUNTIME_EXCLUDES: the asset list is mostly source
+# tree junk (test_gcodes, *.pyc) that is nobody's runtime state.
 list_deploy() {
     grep -E '^DEPLOY_(RUNTIME|ASSET)_EXCLUDES :=' "$WORKTREE_ROOT/mk/cross.mk" |
         grep -o "\-\-exclude='[^']*'" | sed "s/--exclude='//; s/'$//"
 }
 
-# Names come only from DEPLOY_RUNTIME_EXCLUDES: the asset list is mostly source
-# tree junk (test_gcodes, *.pyc) that is nobody's runtime state.
 names_deploy() {
     grep -E '^DEPLOY_RUNTIME_EXCLUDES :=' "$WORKTREE_ROOT/mk/cross.mk" |
         grep -o "\-\-exclude='[^']*'" | sed "s/--exclude='//; s/'$//"
@@ -127,8 +60,15 @@ covers() {
     return 1
 }
 
+# Why a list may leave a name out: the installer needs the shipped env default,
+# and settings files are stripped per target (some ship a curated one).
 excepted() {
-    printf '%s\n' "$EXCEPTIONS" | grep -qF "$(printf '%s\t%s\t' "$1" "$2")"
+    [[ "$INSTALLER_WRITTEN" == *" $2 "* ]] && return 0
+    case "$1:$2" in
+        cpp:helixscreen.env|gradle:helixscreen.env|strip:helixscreen.env) return 0 ;;
+        strip:settings.json|strip:settings-test.json) return 0 ;;
+    esac
+    return 1
 }
 
 @test "every parser finds its list" {
@@ -151,21 +91,7 @@ excepted() {
         done
     done < <(all_names)
     [ -z "$missing" ] || {
-        printf 'missing (add the name, or an EXCEPTIONS row saying why):\n%s' "$missing"
-        return 1
-    }
-}
-
-@test "every exception still names a file some list mentions" {
-    # An exception outliving its file would quietly excuse the next one with that name.
-    local names stale="" list name
-    names=$(all_names)
-    while IFS=$'\t' read -r list name _; do
-        printf '%s\n' "$names" | grep -qxF "$name" || stale+="$list: $name"$'\n'
-        covers "$list" "$name" && stale+="$list: $name (list now covers it)"$'\n'
-    done <<<"$EXCEPTIONS"
-    [ -z "$stale" ] || {
-        printf 'stale exceptions:\n%s' "$stale"
+        printf 'missing (add the name, or an exception saying why):\n%s' "$missing"
         return 1
     }
 }

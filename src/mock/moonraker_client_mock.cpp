@@ -996,14 +996,15 @@ nlohmann::json MoonrakerClientMock::Impl::defect_detection_status() const {
     if (printer_type_ != PrinterType::SNAPMAKER_U1) {
         return nlohmann::json::object();
     }
-    auto feature = [](bool enable) {
-        return nlohmann::json{{"enable", enable}, {"sensitivity", "low"}};
+    auto feature = [](bool enable, bool low = true) {
+        return nlohmann::json{{"enable", enable}, {"sensitivity", low ? "low" : "high"}};
     };
-    return nlohmann::json{{"main_enable", u1_defect_main_enable_.load()},
-                          {"clean_bed", feature(u1_clean_bed_enable_.load())},
-                          {"noodle", feature(u1_noodle_enable_.load())},
-                          {"residue", feature(false)},
-                          {"nozzle", feature(false)}};
+    return nlohmann::json{
+        {"main_enable", u1_defect_main_enable_.load()},
+        {"clean_bed", feature(u1_clean_bed_enable_.load(), u1_clean_bed_low_.load())},
+        {"noodle", feature(u1_noodle_enable_.load(), u1_noodle_low_.load())},
+        {"residue", feature(false)},
+        {"nozzle", feature(false)}};
 }
 
 json MoonrakerClientMock::Impl::zmod_color_status() const {
@@ -1205,6 +1206,10 @@ MoonrakerClientMock::Impl::gcode_zmod(const std::string& gcode) {
         zmod_active_tool_.store(tool);
         dispatch_status_update({{"zmod_color", {{"active_tool_id", tool}}}});
         return 0;
+    }
+    if (cmd == "PURGE_FILAMENT") {
+        const std::string tool = param("T");
+        return gcode_zmod("_T_IN T=" + (tool.empty() ? std::string("0") : tool));
     }
     if (cmd == "_T_OUT") {
         const int parked = zmod_active_tool_.load();
@@ -2734,6 +2739,8 @@ void MoonrakerClientMock::Impl::dispatch_initial_state() {
 
     if (is_mock_lane_status()) {
         initial_status["lane_status"] = lane_status_json();
+    }
+    if (is_mock_lane_tags()) {
         initial_status[kMockLaneTagsObject] = lane_tags_json();
     }
     merge_mock_ams_hardware_status(initial_status);

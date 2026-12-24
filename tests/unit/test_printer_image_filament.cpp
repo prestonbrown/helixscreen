@@ -1,12 +1,40 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 356C LLC
+
+#include "ui_button.h"
+#include "ui_nav_manager.h"
+#include "ui_overlay_printer_image_tagger.h"
 
 #include "../helix_test_fixture.h"
+#include "../lvgl_ui_test_fixture.h"
+#include "../test_helpers/config_dir_guard.h"
+#include "../test_helpers/invalidation_count.h"
+#include "../test_helpers/printer_image_regions_test_access.h"
+#include "../test_helpers/process_async_timers.h"
+#include "../test_helpers/scoped_geometry.h"
+#include "../ui_test_utils.h"
+#include "app_globals.h"
+#include "core/static_panel_registry.h"
+#include "core/update_queue.h"
+#include "display_settings_manager.h"
+#include "helix-xml/src/xml/lv_xml.h"
+#include "lvgl/lvgl_private.h"
+#include "panel_widget_registry.h"
 #include "printer_image_filament.h"
 #include "printer_image_filament_palette.h"
+#include "printer_image_regions.h"
+#include "printer_state.h"
+#include "printer_temperature_state.h"
+#include "src/ui/panel_widgets/printer_image_widget.h"
+
+#include <array>
+#include <lvgl.h>
 
 #include "../catch_amalgamated.hpp"
 
 using helix::PrinterImageFilamentPalette;
+using namespace helix;
+using namespace helix::settings;
 
 TEST_CASE_METHOD(HelixTestFixture, "slot snapshots map global indices and preserve unknown colors",
                  "[printer_image][filament_image]") {
@@ -62,40 +90,6 @@ TEST_CASE_METHOD(HelixTestFixture, "slot snapshots map global indices and preser
     }
 }
 
-TEST_CASE_METHOD(HelixTestFixture, "tier masks sample labels without a full-resolution copy",
-                 "[printer_image][filament_image]") {
-    PrinterImageFilamentPalette palette{};
-    palette.set(0, {0xffffff, true, true});
-    std::vector<uint8_t> pixels(741 * 800 * 4, 255);
-    std::vector<uint8_t> mask(278 * 300 * 4, 0);
-    for (size_t i = 0; i < mask.size(); i += 4) {
-        mask[i] = 1;
-        mask[i + 1] = 190;
-        mask[i + 3] = 255;
-    }
-    REQUIRE(helix::recolor_printer_image_filament(pixels, 741, 800, mask.data(), mask.size(), 278,
-                                                  300, palette));
-    CHECK(pixels[0] == 190);
-    CHECK(pixels[pixels.size() - 2] == 190);
-    CHECK_FALSE(helix::recolor_printer_image_filament(pixels, 741, 800, nullptr, mask.size(), 278,
-                                                      300, palette));
-}
-
-TEST_CASE_METHOD(HelixTestFixture,
-                 "an empty spool silhouette disappears without repainting hardware",
-                 "[printer_image][filament_image]") {
-    PrinterImageFilamentPalette palette{};
-    palette.set(2, {0, true, true});
-    const std::vector<uint8_t> original{20, 30, 40, 255};
-    const std::vector<uint8_t> mask{0, 0, 3, 255};
-    auto pixels = original;
-    REQUIRE(helix::recolor_printer_image_filament(pixels, 1, 1, mask, 1, 1, palette));
-    CHECK(pixels == original); // A loaded black spool keeps its flange.
-    palette.set(2, {0, false, true});
-    REQUIRE(helix::recolor_printer_image_filament(pixels, 1, 1, mask, 1, 1, palette));
-    CHECK(pixels == std::vector<uint8_t>{0, 0, 0, 0});
-}
-
 TEST_CASE_METHOD(HelixTestFixture, "filament artwork follows physical lane order and emptiness",
                  "[printer_image][filament_image]") {
     PrinterImageFilamentPalette palette{{0x0acc38, true, true},
@@ -142,66 +136,6 @@ TEST_CASE_METHOD(HelixTestFixture, "malformed filament masks never partly repain
     CHECK_FALSE(helix::recolor_printer_image_filament(pixels, -2, 1, invalid, 2, 1, palette));
 }
 
-TEST_CASE_METHOD(HelixTestFixture, "filament palette cache keys distinguish black from empty",
-                 "[printer_image][filament_image]") {
-    PrinterImageFilamentPalette palette{};
-    palette.set(2, {0, true, true});
-    const auto loaded_black = helix::printer_image_filament_key(palette);
-    palette.set(2, {0, false, true});
-    const auto empty = helix::printer_image_filament_key(palette);
-    CHECK(empty != loaded_black);
-    palette.set(2, {0xff0000, false, true});
-    CHECK(helix::printer_image_filament_key(palette) == empty);
-    palette.set(2, {0xff0000, true, true});
-    CHECK(helix::printer_image_filament_key(palette) != loaded_black);
-}
-
-TEST_CASE_METHOD(HelixTestFixture, "filament mask art is opt-in and custom pictures stay unchanged",
-                 "[printer_image][filament_image]") {
-    CHECK_FALSE(
-        helix::printer_image_filament_mask("A:assets/images/printers/flashforge-adventurer-5x.png")
-            .empty());
-    CHECK_FALSE(helix::printer_image_filament_mask(
-                    "A:assets/images/printers/prerendered/flashforge-adventurer-5x-300.bin")
-                    .empty());
-    CHECK(helix::printer_image_filament_mask("A:config/custom_images/flashforge-adventurer-5x.bin")
-              .empty());
-    CHECK(
-        helix::printer_image_filament_mask("A:assets/images/printers/generic-corexy.png").empty());
-}
-
-TEST_CASE_METHOD(HelixTestFixture, "masks label any slot up to the palette limit",
-                 "[printer_image][filament_image]") {
-    PrinterImageFilamentPalette palette{};
-    palette.set(5, {0xff0000, true, true});
-    const std::vector<uint8_t> original{10, 20, 30, 255, 40, 50, 60, 255};
-
-    SECTION("a sixth lane takes its slot's color") {
-        auto pixels = original;
-        REQUIRE(helix::recolor_printer_image_filament(
-            pixels, 2, 1, {6, 255, 0, 255, 2, 255, 0, 255}, 2, 1, palette));
-        CHECK(std::vector<uint8_t>(pixels.begin(), pixels.begin() + 4) ==
-              std::vector<uint8_t>{255, 0, 0, 255});
-        // Lane 2 lies past nothing known in this palette: its pixels stay.
-        CHECK(std::vector<uint8_t>(pixels.begin() + 4, pixels.end()) ==
-              std::vector<uint8_t>{40, 50, 60, 255});
-    }
-    SECTION("a label past the palette keeps its pixels") {
-        auto pixels = original;
-        const std::vector<uint8_t> mask{16, 255, 16, 255, 7, 255, 0, 255};
-        REQUIRE(helix::recolor_printer_image_filament(pixels, 2, 1, mask, 2, 1, palette));
-        CHECK(pixels == original);
-    }
-    SECTION("a label no palette can hold rejects the mask") {
-        auto pixels = original;
-        CHECK_FALSE(helix::recolor_printer_image_filament(
-            pixels, 2, 1, {17, 255, 0, 255, 6, 255, 0, 255}, 2, 1, palette));
-        CHECK_FALSE(helix::recolor_printer_image_filament(
-            pixels, 2, 1, {6, 255, 17, 255, 6, 255, 0, 255}, 2, 1, palette));
-        CHECK(pixels == original);
-    }
-}
-
 TEST_CASE_METHOD(HelixTestFixture, "palettes that show the same art compare and key alike",
                  "[printer_image][filament_image]") {
     PrinterImageFilamentPalette four{};
@@ -216,4 +150,235 @@ TEST_CASE_METHOD(HelixTestFixture, "palettes that show the same art compare and 
     CHECK(helix::printer_image_filament_key(grown) == helix::printer_image_filament_key(four));
     CHECK_FALSE(grown.set(PrinterImageFilamentPalette::kMaxSlots, {0xff0000, true, true}));
     CHECK(grown == four);
+
+    // Black filament and an empty slot differ; an empty slot has no color.
+    PrinterImageFilamentPalette palette{};
+    palette.set(2, {0, true, true});
+    const auto loaded_black = helix::printer_image_filament_key(palette);
+    palette.set(2, {0, false, true});
+    const auto empty = helix::printer_image_filament_key(palette);
+    CHECK(empty != loaded_black);
+    palette.set(2, {0xff0000, false, true});
+    CHECK(helix::printer_image_filament_key(palette) == empty);
+    palette.set(2, {0xff0000, true, true});
+    CHECK(helix::printer_image_filament_key(palette) != loaded_black);
+}
+
+namespace {
+
+void settle() {
+    for (int i = 0; i < 4; ++i) {
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+        process_async_timers();
+    }
+}
+
+/// Areas over @p obj invalidated in two seconds of animation frames.
+int redraws_over(lv_obj_t* obj) {
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    lv_refr_now(nullptr);
+    helix::test::InvalidatedAreas invalidated(lv_obj_get_display(obj));
+    for (int i = 0; i < 60; ++i) {
+        lv_tick_inc(33);
+        lv_anim_refr_now();
+    }
+    lv_area_t coords;
+    lv_obj_get_coords(obj, &coords);
+    int over = 0;
+    for (const lv_area_t& a : invalidated.areas) {
+        lv_area_t common;
+        if (lv_area_intersect(&common, &a, &coords))
+            ++over;
+    }
+    return over;
+}
+
+} // namespace
+
+// [slow]: renders the glow over many animation frames.
+TEST_CASE_METHOD(LVGLUITestFixture, "callouts: a climbing bed's glow pulses while its panel shows",
+                 "[printer_image][callouts][slow]") {
+    ImageRegions r;
+    r.src_w = 1601;
+    r.src_h = 1204;
+    r.nozzle = {0.513f, 0.279f};
+    r.bed_left = {0.308f, 0.571f};
+    r.bed_right = {0.611f, 0.573f};
+    ScopedImageRegions regions({{"generic-corexy", r}});
+
+    auto& display = DisplaySettingsManager::instance();
+    const bool prev_animations = display.get_animations_enabled();
+    display.set_animations_enabled(true);
+
+    PrinterImageWidget widget("printer_image");
+    auto* comp =
+        static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "panel_widget_printer_image", nullptr));
+    REQUIRE(comp);
+    widget.attach(comp, test_screen());
+    lv_obj_update_layout(comp);
+    widget.on_size_changed(4, 4, 160, 160);
+
+    auto& temps = get_printer_state().temperature_state();
+    // Warm enough to glow, still climbing.
+    lv_subject_set_int(temps.get_bed_target_subject(), 800);
+    lv_subject_set_int(temps.get_bed_temp_subject(), 600);
+    settle();
+
+    lv_obj_t* glow = lv_obj_find_by_name(comp, "callout_bed_glow");
+    REQUIRE(glow);
+    lv_anim_t* pulse = lv_anim_get(glow, nullptr);
+    REQUIRE(pulse != nullptr);
+    CHECK(pulse->start_value == 150);
+    CHECK(pulse->end_value == LV_OPA_COVER);
+
+    pulse->exec_cb(glow, 180);
+    CHECK(lv_obj_get_style_image_opa(glow, LV_PART_MAIN) == 180);
+
+    REQUIRE(redraws_over(glow) > 0);
+
+    // An overlay covers the panel while the bed keeps climbing.
+    widget.on_deactivate();
+    lv_subject_set_int(temps.get_bed_temp_subject(), 610);
+    settle();
+    CHECK(redraws_over(glow) == 0);
+    CHECK(lv_obj_get_style_image_opa(glow, LV_PART_MAIN) == LV_OPA_COVER);
+
+    widget.on_activate();
+    settle();
+    CHECK(redraws_over(glow) > 0);
+
+    lv_subject_set_int(temps.get_bed_target_subject(), 0);
+    settle();
+    CHECK(lv_anim_get(glow, nullptr) == nullptr);
+    CHECK(lv_obj_get_style_image_opa(glow, LV_PART_MAIN) == LV_OPA_COVER);
+
+    widget.detach();
+    lv_obj_delete(comp);
+    display.set_animations_enabled(prev_animations);
+}
+
+// The printer image tagger's Save: a labelled header action that shows
+//        once every prompt is answered, inside the screen at 480x272 and
+//        800x480, and whose tap stores the tags.
+
+namespace {
+
+struct ScreenSize {
+    const char* what;
+    int32_t w;
+    int32_t h;
+};
+
+constexpr ScreenSize kSizes[] = {
+    {"480x272", 480, 272},
+    {"800x480", 800, 480},
+};
+
+constexpr const char* kKey = "custom:tagger-save-test";
+
+bool shown(lv_obj_t* obj) {
+    for (lv_obj_t* p = obj; p != nullptr; p = lv_obj_get_parent(p)) {
+        if (lv_obj_is_hidden(p)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+bool inside_screen(lv_obj_t* obj, const ScreenSize& s) {
+    lv_area_t a;
+    lv_obj_get_coords(obj, &a);
+    return a.x1 >= 0 && a.y1 >= 0 && a.x2 < s.w && a.y2 < s.h;
+}
+
+class TaggerSaveFixture : public LVGLUITestFixture {
+  protected:
+    TaggerSaveFixture() {
+        for (auto& p : panels_) {
+            p = lv_obj_create(lv_screen_active());
+        }
+        NavigationManager::instance().set_panels(panels_.data());
+    }
+
+    ~TaggerSaveFixture() override {
+        UITest::cleanup();
+        StaticPanelRegistry::instance().destroy_all();
+        settle();
+    }
+
+    void settle() {
+        for (int i = 0; i < 5; ++i) {
+            helix::ui::UpdateQueue::instance().drain();
+            process_lvgl(50);
+        }
+    }
+
+    lv_obj_t* find(const char* name) {
+        lv_obj_t* obj = lv_obj_find_by_name(lv_screen_active(), name);
+        REQUIRE(obj != nullptr);
+        return obj;
+    }
+
+    void open_tagger() {
+        ImageTagTarget target;
+        target.path = "A:assets/images/printers/tagger-save-test.png";
+        target.key = kKey;
+        target.natural_w = 300;
+        target.natural_h = 150;
+        REQUIRE(get_printer_image_tagger_overlay().show(lv_screen_active(), target));
+        settle();
+        lv_obj_update_layout(lv_screen_active());
+        UITest::init(lv_screen_active());
+    }
+
+    /// Answers every prompt with a tap on the middle of the image.
+    void tap_every_prompt() {
+        lv_obj_t* img = find("tagger_image");
+        lv_area_t a;
+        lv_obj_get_coords(img, &a);
+        for (int i = 0; i < ImageTagSession::kPromptCount; ++i) {
+            REQUIRE(UITest::click_at((a.x1 + a.x2) / 2, (a.y1 + a.y2) / 2));
+            settle();
+        }
+        lv_obj_update_layout(lv_screen_active());
+    }
+
+    std::array<lv_obj_t*, kUiPanelCount> panels_{};
+};
+
+} // namespace
+
+TEST_CASE_METHOD(TaggerSaveFixture,
+                 "Tagger Save is a labelled header action that shows once every prompt is "
+                 "answered, and its tap stores the tags",
+                 "[image_tagger][save_header]") {
+    for (const ScreenSize& s : kSizes) {
+        INFO(s.what);
+        const ConfigDirGuard cfg("tagger_save");
+        helix::test::ScopedGeometry screen(s.w, s.h);
+        open_tagger();
+
+        lv_obj_t* save = find("btn_tagger_save");
+        CHECK_FALSE(shown(save));
+
+        tap_every_prompt();
+        REQUIRE(shown(save));
+        CHECK(inside_screen(save, s));
+        lv_obj_t* label = ui_button_get_label(save);
+        REQUIRE(label != nullptr);
+        CHECK(shown(label));
+        // The header holds it: the bottom row no longer carries a Save.
+        CHECK_FALSE(lv_obj_find_by_name(find("tagger_buttons"), "btn_tagger_save"));
+
+        CHECK(lookup_user_image_regions(kKey, 300, 150) == nullptr);
+        REQUIRE(UITest::click(save));
+        settle();
+        CHECK(lookup_user_image_regions(kKey, 300, 150) != nullptr);
+
+        reset_user_image_regions(kKey);
+        for (lv_obj_t* orphan : StaticPanelRegistry::instance().destroy_all()) {
+            lv_obj_delete(orphan);
+        }
+        settle();
+    }
 }

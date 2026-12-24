@@ -1,35 +1,8 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_ams_toolhead_unaccounted.cpp
- * @brief Per-backend toolhead_filament_unaccounted() capability overrides.
- *
- * Print-start gate input ("unaccounted_toolhead_filament"): filament at the
- * toolhead that no lane/gate claims. Each backend answers for itself —
- *
- *  - AFC: true only when a physical toolhead sensor is tripped AND nothing
- *    accounts for the filament (not AFC.current, not an extruder's
- *    lane_loaded, not any lane's persisted tool_loaded). nullopt is never
- *    returned: hardware without sensors reports both false, which reads as
- *    "known, accounted" rather than "unknown" — no false positives.
- *  - Happy Hare: false when mmu.filament is not Loaded; otherwise true iff
- *    mmu.gate names no gate (-1). Gate -2 is bypass, which the gate layer
- *    silences separately anyway.
- *  - CFS: nullopt until the toolhead filament switch has EVER published a
- *    reading (filament_sensor_seen_, the #1199 pair); after that, true iff
- *    the switch detects filament while no bay letter (current_slot) names
- *    the seated lane.
- *  - AD5X IFS: the SWITCH pair only (head_switch_seen_/head_switch_present_),
- *    never head_filament_ alone (motion-sensor false negatives). nullopt
- *    until the switch has ever been seen; after that, true iff the switch
- *    reads present while current_slot names no channel.
- *
- * Helpers feed the production status paths (pattern:
- * test_ams_afc_per_slot_loaded.cpp).
- *
- * Run with: ./build/bin/helix-tests "[ams][toolhead-unaccounted]"
- */
+// toolhead_filament_unaccounted() per backend: filament at the toolhead that no lane or
+// gate claims. It feeds the print-start gate and the unclaimed-toolhead prompt.
 
 #include "ui_unclaimed_toolhead_modal.h"
 
@@ -42,6 +15,8 @@
 #include "ams_backend_mock.h"
 #include "ams_state.h"
 #include "ams_types.h"
+#include "ams_unclaimed_toolhead.h"
+#include "core/update_queue.h"
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
 #include "notice.h"
@@ -64,38 +39,24 @@ using namespace helix;
 
 namespace helix {
 
-// File scope (NOT anonymous namespace): AfcHelper reaches private
-// initialize_slots() via a friend declaration in ams_backend_afc.h, which
-// names ::AfcHelper — an anonymous-namespace class would not match it.
+// Not in an anonymous namespace: ams_backend_afc.h names ::AfcHelper as a friend.
 class AfcHelper : public AmsBackendAfc {
   public:
     AfcHelper() : AmsBackendAfc(nullptr, nullptr) {
         AfcTestAccess::initialize_slots(
             *this, std::vector<std::string>{"lane1", "lane2", "lane3", "lane4"});
     }
+    void feed(const json& params) {
+        handle_status_update(json{{"params", json::array({params, 0.0})}});
+    }
     void feed_extruder(const std::string& lane_loaded, bool tool_start, bool tool_end) {
         json ext{{"tool_start_status", tool_start}, {"tool_end_status", tool_end}};
         if (!lane_loaded.empty())
             ext["lane_loaded"] = lane_loaded;
-        json params;
-        params["AFC_extruder extruder"] = ext;
-        json notification;
-        notification["params"] = json::array({params, 0.0});
-        handle_status_update(notification);
+        feed(json{{"AFC_extruder extruder", ext}});
     }
     void feed_afc(const json& afc) {
-        json params;
-        params["AFC"] = afc;
-        json notification;
-        notification["params"] = json::array({params, 0.0});
-        handle_status_update(notification);
-    }
-    void feed_stepper_tool_loaded(const std::string& lane, bool tool_loaded) {
-        json params;
-        params["AFC_stepper " + lane] = json{{"tool_loaded", tool_loaded}};
-        json notification;
-        notification["params"] = json::array({params, 0.0});
-        handle_status_update(notification);
+        feed(json{{"AFC", afc}});
     }
 };
 } // namespace helix
@@ -104,82 +65,12 @@ namespace {
 class HhHelper : public AmsBackendHappyHare {
   public:
     HhHelper() : AmsBackendHappyHare(nullptr, nullptr) {}
-    void feed_mmu(const json& mmu) {
-        json params;
-        params["mmu"] = mmu;
-        json notification;
-        notification["params"] = json::array({params, 0.0});
-        handle_status_update(notification);
+    void feed(const json& params) {
+        handle_status_update(json{{"params", json::array({params, 0.0})}});
     }
 };
-} // namespace
 
-TEST_CASE("AFC unaccounted: sensors tripped, no lane claims -> true",
-          "[ams][toolhead-unaccounted]") {
-    AfcHelper afc;
-    afc.feed_extruder(/*lane_loaded=*/"", /*tool_start=*/true, /*tool_end=*/true);
-    REQUIRE(afc.toolhead_filament_unaccounted().has_value());
-    CHECK(*afc.toolhead_filament_unaccounted() == true);
-}
-
-TEST_CASE("AFC unaccounted: bypass on accounts for it -> false", "[ams][toolhead-unaccounted]") {
-    AfcHelper afc;
-    afc.feed_afc(json{{"bypass_state", true}});
-    afc.feed_extruder("", true, false);
-    REQUIRE(afc.toolhead_filament_unaccounted().has_value());
-    CHECK(*afc.toolhead_filament_unaccounted() == false);
-}
-
-TEST_CASE("AFC unaccounted: lane_loaded accounts for it -> false", "[ams][toolhead-unaccounted]") {
-    AfcHelper afc;
-    afc.feed_extruder("lane1", true, true);
-    REQUIRE(afc.toolhead_filament_unaccounted().has_value());
-    CHECK(*afc.toolhead_filament_unaccounted() == false);
-}
-
-TEST_CASE("AFC unaccounted: persisted tool_loaded accounts even with sensors silent",
-          "[ams][toolhead-unaccounted]") {
-    AfcHelper afc;
-    afc.feed_stepper_tool_loaded("lane2", true);
-    REQUIRE(afc.toolhead_filament_unaccounted().has_value());
-    CHECK(*afc.toolhead_filament_unaccounted() == false);
-}
-
-TEST_CASE("AFC unaccounted: idle backend -> false (never nullopt: absent sensors read false)",
-          "[ams][toolhead-unaccounted]") {
-    AfcHelper afc;
-    REQUIRE(afc.toolhead_filament_unaccounted().has_value());
-    CHECK(*afc.toolhead_filament_unaccounted() == false);
-}
-
-TEST_CASE("Happy Hare unaccounted: Loaded + no gate named -> true", "[ams][toolhead-unaccounted]") {
-    HhHelper hh;
-    hh.feed_mmu(json{{"filament", "Loaded"}, {"gate", -1}});
-    REQUIRE(hh.toolhead_filament_unaccounted().has_value());
-    CHECK(*hh.toolhead_filament_unaccounted() == true);
-}
-
-TEST_CASE("Happy Hare unaccounted: Loaded + gate named -> false", "[ams][toolhead-unaccounted]") {
-    HhHelper hh;
-    hh.feed_mmu(json{{"filament", "Loaded"}, {"gate", 2}});
-    REQUIRE(hh.toolhead_filament_unaccounted().has_value());
-    CHECK(*hh.toolhead_filament_unaccounted() == false);
-}
-
-TEST_CASE("Happy Hare unaccounted: Unloaded -> false", "[ams][toolhead-unaccounted]") {
-    HhHelper hh;
-    hh.feed_mmu(json{{"filament", "Unloaded"}, {"gate", -1}});
-    REQUIRE(hh.toolhead_filament_unaccounted().has_value());
-    CHECK(*hh.toolhead_filament_unaccounted() == false);
-}
-
-TEST_CASE("Default backends answer nullopt (mock, no scenario)", "[ams][toolhead-unaccounted]") {
-    AmsBackendMock mock;
-    CHECK_FALSE(mock.toolhead_filament_unaccounted().has_value());
-}
-
-namespace {
-// CFS ctor needs an API handle (pattern: test_ams_backend_cfs.cpp).
+// CFS ctor needs an API handle.
 struct CfsHarness {
     MoonrakerClientMock client{MoonrakerClientMock::PrinterType::VORON_24};
     PrinterState state;
@@ -191,93 +82,82 @@ struct CfsHarness {
         cfs = std::make_unique<helix::printer::AmsBackendCfs>(api.get(), nullptr);
     }
 };
+
+json extruder(bool tool_start, bool tool_end) {
+    return {{"AFC_extruder extruder",
+             {{"tool_start_status", tool_start}, {"tool_end_status", tool_end}}}};
+}
 } // namespace
 
-TEST_CASE("CFS unaccounted: sensor never published -> nullopt", "[ams][toolhead-unaccounted]") {
-    CfsHarness h;
-    CfsTestAccess::set_filament_sensor(*h.cfs, /*seen=*/false, /*detected=*/false);
-    CHECK_FALSE(h.cfs->toolhead_filament_unaccounted().has_value());
-}
-
-TEST_CASE("CFS unaccounted: detected + no bay named -> true", "[ams][toolhead-unaccounted]") {
-    CfsHarness h;
-    CfsTestAccess::set_filament_sensor(*h.cfs, /*seen=*/true, /*detected=*/true);
-    auto r = h.cfs->toolhead_filament_unaccounted();
-    REQUIRE(r.has_value());
-    CHECK(*r == true);
-}
-
-TEST_CASE("CFS unaccounted: detected but bay seated -> false", "[ams][toolhead-unaccounted]") {
-    CfsHarness h;
-    CfsTestAccess::set_filament_sensor(*h.cfs, /*seen=*/true, /*detected=*/true);
-    CfsTestAccess::set_seated_bay(*h.cfs, 1);
-    auto r = h.cfs->toolhead_filament_unaccounted();
-    REQUIRE(r.has_value());
-    CHECK(*r == false);
-}
-
-TEST_CASE("CFS unaccounted: seen + not detected -> false", "[ams][toolhead-unaccounted]") {
-    CfsHarness h;
-    CfsTestAccess::set_filament_sensor(*h.cfs, /*seen=*/true, /*detected=*/false);
-    auto r = h.cfs->toolhead_filament_unaccounted();
-    REQUIRE(r.has_value());
-    CHECK(*r == false);
-}
-
-TEST_CASE("AD5X IFS unaccounted: switch never seen -> nullopt", "[ams][toolhead-unaccounted]") {
-    AmsBackendAd5xIfs ifs(nullptr, nullptr);
-    Ad5xIfsTestAccess::set_head_switch(ifs, /*seen=*/false, /*present=*/false);
-    CHECK_FALSE(ifs.toolhead_filament_unaccounted().has_value());
-}
-
-TEST_CASE("AD5X IFS unaccounted: switch present + no channel -> true",
+TEST_CASE("AFC and Happy Hare: filament is unaccounted only when no lane or gate claims it",
           "[ams][toolhead-unaccounted]") {
-    AmsBackendAd5xIfs ifs(nullptr, nullptr);
-    Ad5xIfsTestAccess::set_head_switch(ifs, /*seen=*/true, /*present=*/true);
-    auto r = ifs.toolhead_filament_unaccounted();
-    REQUIRE(r.has_value());
-    CHECK(*r == true);
+    const json lane_loaded = {
+        {"AFC_extruder extruder",
+         {{"tool_start_status", true}, {"tool_end_status", true}, {"lane_loaded", "lane1"}}}};
+    struct Row {
+        const char* name;
+        bool afc; // else Happy Hare
+        std::vector<json> frames;
+        bool unaccounted;
+    };
+    const Row rows[] = {
+        {"AFC sensors tripped, no claim", true, {extruder(true, true)}, true},
+        {"AFC bypass on",
+         true,
+         {{{"AFC", {{"bypass_state", true}}}}, extruder(true, false)},
+         false},
+        {"AFC lane_loaded", true, {lane_loaded}, false},
+        {"AFC persisted tool_loaded, sensors silent",
+         true,
+         {{{"AFC_stepper lane2", {{"tool_loaded", true}}}}},
+         false},
+        // Absent sensors read false: AFC never answers "unknown".
+        {"AFC idle", true, {}, false},
+        {"HH loaded, no gate", false, {{{"mmu", {{"filament", "Loaded"}, {"gate", -1}}}}}, true},
+        {"HH loaded from a gate", false, {{{"mmu", {{"filament", "Loaded"}, {"gate", 2}}}}}, false},
+        {"HH unloaded", false, {{{"mmu", {{"filament", "Unloaded"}, {"gate", -1}}}}}, false},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        AfcHelper afc;
+        HhHelper hh;
+        for (const json& frame : row.frames) {
+            row.afc ? afc.feed(frame) : hh.feed(frame);
+        }
+        const std::optional<bool> answer =
+            row.afc ? afc.toolhead_filament_unaccounted() : hh.toolhead_filament_unaccounted();
+        CHECK(answer == std::optional<bool>(row.unaccounted));
+    }
 }
 
-TEST_CASE("AD5X IFS unaccounted: switch present but channel seated -> false",
+TEST_CASE("CFS and AD5X IFS: unknown until the toolhead switch reads, unclaimed with no lane",
           "[ams][toolhead-unaccounted]") {
-    AmsBackendAd5xIfs ifs(nullptr, nullptr);
-    Ad5xIfsTestAccess::set_head_switch(ifs, /*seen=*/true, /*present=*/true);
-    Ad5xIfsTestAccess::set_current_slot(ifs, 2);
-    auto r = ifs.toolhead_filament_unaccounted();
-    REQUIRE(r.has_value());
-    CHECK(*r == false);
-}
-
-TEST_CASE("AD5X IFS unaccounted: switch seen + not present -> false",
-          "[ams][toolhead-unaccounted]") {
-    AmsBackendAd5xIfs ifs(nullptr, nullptr);
-    Ad5xIfsTestAccess::set_head_switch(ifs, /*seen=*/true, /*present=*/false);
-    auto r = ifs.toolhead_filament_unaccounted();
-    REQUIRE(r.has_value());
-    CHECK(*r == false);
-}
-
-TEST_CASE("Mock scenario 'unaccounted' drives the gate input", "[ams][toolhead-unaccounted]") {
-    AmsBackendMock mock;
-    mock.set_initial_state_scenario("unaccounted");
-    mock.start();
-    auto r = mock.toolhead_filament_unaccounted();
-    REQUIRE(r.has_value());
-    CHECK(*r == true);
-    CHECK(mock.is_filament_loaded());
-    mock.stop();
-}
-
-TEST_CASE("Mock scenario 'unaccounted' cleared on stop (no stale flag across restarts)",
-          "[ams][toolhead-unaccounted]") {
-    AmsBackendMock mock;
-    mock.set_initial_state_scenario("unaccounted");
-    mock.start();
-    REQUIRE(mock.toolhead_filament_unaccounted().has_value());
-    CHECK(*mock.toolhead_filament_unaccounted() == true);
-    mock.stop();
-    CHECK_FALSE(mock.toolhead_filament_unaccounted().has_value());
+    struct Row {
+        const char* name;
+        bool seen;
+        bool present;
+        bool lane_seated;
+        std::optional<bool> unaccounted;
+    };
+    const Row rows[] = {
+        {"switch never published", false, false, false, std::nullopt},
+        {"present, no lane", true, true, false, true},
+        {"present, lane seated", true, true, true, false},
+        {"not present", true, false, false, false},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        CfsHarness h;
+        CfsTestAccess::set_filament_sensor(*h.cfs, row.seen, row.present);
+        AmsBackendAd5xIfs ifs(nullptr, nullptr);
+        Ad5xIfsTestAccess::set_head_switch(ifs, row.seen, row.present);
+        if (row.lane_seated) {
+            CfsTestAccess::set_seated_bay(*h.cfs, 1);
+            Ad5xIfsTestAccess::set_current_slot(ifs, 2);
+        }
+        CHECK(h.cfs->toolhead_filament_unaccounted() == row.unaccounted);
+        CHECK(ifs.toolhead_filament_unaccounted() == row.unaccounted);
+    }
 }
 
 namespace {
@@ -332,4 +212,162 @@ TEST_CASE("unclaimed toolhead: Unload is offered only where the unload clears it
     CfsHarness h;
     CHECK(helix::ui::UnclaimedToolheadModal::offers_unload(h.cfs.get()));
     CHECK_FALSE(helix::ui::UnclaimedToolheadModal::offers_unload(nullptr));
+}
+
+// Filament at the toolhead that no lane claims, with bypass off: HelixScreen
+// asks once whether it is the bypass spool or should come out.
+
+using helix::ams::UnclaimedToolheadPromptGate;
+using helix::ams::UnclaimedToolheadReading;
+using Verdict = helix::ams::UnclaimedToolheadVerdict;
+
+namespace {
+
+UnclaimedToolheadReading unclaimed() {
+    UnclaimedToolheadReading r;
+    r.settled = true;
+    r.filament_unclaimed = true;
+    r.bypass_switchable = true;
+    return r;
+}
+
+} // namespace
+
+TEST_CASE("the unclaimed-toolhead prompt opens once per occurrence", "[ams][unclaimed_toolhead]") {
+    UnclaimedToolheadPromptGate gate;
+
+    SECTION("not before the backend settles, nor during a print") {
+        UnclaimedToolheadReading r = unclaimed();
+        r.settled = false;
+        CHECK(gate.observe(r) == Verdict::None);
+        r = unclaimed();
+        r.printing = true;
+        CHECK(gate.observe(r) == Verdict::None);
+        CHECK(gate.observe(unclaimed()) == Verdict::Open);
+    }
+
+    SECTION("repeat frames ask nothing more, even after the prompt closes") {
+        CHECK(gate.observe(unclaimed()) == Verdict::Open);
+        CHECK(gate.observe(unclaimed()) == Verdict::None);
+        gate.prompt_closed();
+        CHECK(gate.observe(unclaimed()) == Verdict::None);
+    }
+
+    SECTION("it re-arms once the state clears") {
+        CHECK(gate.observe(unclaimed()) == Verdict::Open);
+        gate.prompt_closed();
+        UnclaimedToolheadReading bypass_on = unclaimed();
+        bypass_on.bypass_active = true;
+        CHECK(gate.observe(bypass_on) == Verdict::None);
+        CHECK(gate.observe(unclaimed()) == Verdict::Open);
+    }
+
+    SECTION("a busy backend neither asks nor counts as cleared") {
+        UnclaimedToolheadReading loading = unclaimed();
+        loading.busy = true;
+        CHECK(gate.observe(loading) == Verdict::None);
+        CHECK(gate.observe(unclaimed()) == Verdict::Open);
+        gate.prompt_closed();
+        UnclaimedToolheadReading busy_clear = unclaimed();
+        busy_clear.busy = true;
+        busy_clear.filament_unclaimed = false;
+        CHECK(gate.observe(busy_clear) == Verdict::None);
+        CHECK(gate.observe(unclaimed()) == Verdict::None);
+    }
+
+    SECTION("a prompt still open closes when the state clears") {
+        CHECK(gate.observe(unclaimed()) == Verdict::Open);
+        UnclaimedToolheadReading lane_loaded = unclaimed();
+        lane_loaded.filament_unclaimed = false;
+        CHECK(gate.observe(lane_loaded) == Verdict::Dismiss);
+        CHECK(gate.observe(lane_loaded) == Verdict::None);
+    }
+
+    SECTION("a reset never stacks a second prompt over an open one") {
+        CHECK(gate.observe(unclaimed()) == Verdict::Open);
+        gate.reset();
+        CHECK(gate.observe(unclaimed()) == Verdict::None);
+        gate.prompt_closed();
+        CHECK(gate.observe(unclaimed()) == Verdict::Open);
+    }
+
+    SECTION("a bypass the hardware sets is never asked about") {
+        UnclaimedToolheadReading sensor = unclaimed();
+        sensor.bypass_switchable = false;
+        CHECK(gate.observe(sensor) == Verdict::None);
+    }
+}
+
+namespace {
+
+class UnclaimedHeadMock : public AmsBackendMock {
+  public:
+    std::optional<bool> toolhead_filament_unaccounted() const override {
+        return unclaimed_;
+    }
+    AmsAction get_current_action() const override {
+        return action_;
+    }
+    bool unclaimed_ = false;
+    AmsAction action_ = AmsAction::IDLE;
+};
+
+int g_prompts = 0;
+int g_dismissals = 0;
+void count_prompt(const UiRequest&) {
+    ++g_prompts;
+}
+void count_dismissal(const UiRequest&) {
+    ++g_dismissals;
+}
+
+} // namespace
+
+TEST_CASE_METHOD(LVGLTestFixture, "AmsState prompts once per occurrence and closes a stale one",
+                 "[ams][unclaimed_toolhead]") {
+    g_prompts = 0;
+    g_dismissals = 0;
+    const UiRequestHandler previous_offer =
+        set_ui_request_handler(UiRequestKind::OfferUnclaimedToolheadAsBypass, count_prompt);
+    const UiRequestHandler previous_dismiss =
+        set_ui_request_handler(UiRequestKind::DismissUnclaimedToolheadPrompt, count_dismissal);
+    {
+        test::RegisteredBackend<UnclaimedHeadMock> reg;
+        REQUIRE(reg->get_system_info().supports_bypass);
+        REQUIRE_FALSE(reg->is_bypass_active());
+        auto& ams = AmsState::instance();
+
+        reg->unclaimed_ = true;
+        ams.sync_from_backend();
+        CHECK(g_prompts == 0); // the startup grace is still running
+
+        AmsStateTestAccess::end_unclaimed_toolhead_grace(ams);
+        ams.sync_from_backend();
+        CHECK(g_prompts == 1);
+        CHECK(ams.unclaimed_toolhead_now());
+        ams.sync_from_backend();
+        ams.unclaimed_toolhead_prompt_closed();
+        ams.sync_from_backend();
+        CHECK(g_prompts == 1);
+
+        reg->unclaimed_ = false;
+        ams.sync_from_backend();
+        reg->unclaimed_ = true;
+        ams.sync_from_backend();
+        CHECK(g_prompts == 2);
+
+        // A lane loads while the prompt is up: it closes, and a late tap acts on nothing.
+        reg->unclaimed_ = false;
+        ams.sync_from_backend();
+        CHECK(g_dismissals == 1);
+        CHECK_FALSE(ams.unclaimed_toolhead_now());
+
+        // Mid-load the actions refuse too.
+        reg->unclaimed_ = true;
+        reg->action_ = AmsAction::LOADING;
+        CHECK_FALSE(ams.unclaimed_toolhead_now());
+        ams.unclaimed_toolhead_prompt_closed();
+    }
+    set_ui_request_handler(UiRequestKind::OfferUnclaimedToolheadAsBypass, previous_offer);
+    set_ui_request_handler(UiRequestKind::DismissUnclaimedToolheadPrompt, previous_dismiss);
 }

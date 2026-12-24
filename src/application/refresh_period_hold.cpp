@@ -117,6 +117,20 @@ RefreshPeriodHold& active_refresh_period_hold() {
     return hold;
 }
 
+void set_global_refresh_period(uint32_t period_ms) {
+    // A running screensaver keeps its own period; the global one becomes what it restores.
+    active_refresh_period_hold().rebase([period_ms] {
+        if (lv_display_t* disp = lv_display_get_default()) {
+            if (lv_timer_t* refr = lv_display_get_refr_timer(disp)) {
+                lv_timer_set_period(refr, period_ms);
+            }
+        }
+        if (lv_timer_t* anim = lv_anim_get_timer()) {
+            lv_timer_set_period(anim, period_ms);
+        }
+    });
+}
+
 void apply_refresh_timing(const RefreshTiming& timing) {
     RefreshPeriodHold& hold = active_refresh_period_hold();
     hold.set_period(timing.screensaver_refr_period_ms);
@@ -125,20 +139,11 @@ void apply_refresh_timing(const RefreshTiming& timing) {
         return;
     }
     const uint32_t period = timing.refr_period_ms;
-    // A running screensaver keeps its own period; the global one becomes what it restores.
-    hold.rebase([period] {
-        if (period == 0) {
-            return;
-        }
-        if (lv_display_t* disp = lv_display_get_default()) {
-            if (lv_timer_t* refr = lv_display_get_refr_timer(disp)) {
-                lv_timer_set_period(refr, period);
-            }
-        }
-        if (lv_timer_t* anim = lv_anim_get_timer()) {
-            lv_timer_set_period(anim, period);
-        }
-    });
+    if (period == 0) {
+        hold.rebase([] {}); // a running screensaver takes the hold's new period
+    } else {
+        set_global_refresh_period(period);
+    }
     if (period == 0 || !timing.scope_all) {
         return;
     }

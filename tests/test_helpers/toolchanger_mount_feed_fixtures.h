@@ -198,18 +198,6 @@ inline void start_load_to_mount(AckingChanger& tc) {
     REQUIRE(tc.sent_.back() == mf::prompt_end_gcode() + "\nSELECT_TOOL TOOL=\"tool T1\"");
 }
 
-struct ScopedGcodeToolStyle {
-    ScopedGcodeToolStyle() {
-        auto& settings = helix::SettingsManager::instance();
-        settings.init_subjects();
-        settings.set_tool_number_style_setting(helix::ui::ToolNumberStyleSetting::Gcode);
-    }
-    ~ScopedGcodeToolStyle() {
-        helix::SettingsManager::instance().set_tool_number_style_setting(
-            helix::ui::ToolNumberStyleSetting::Auto);
-    }
-};
-
 struct PrintableChanger : AckingChanger {
     explicit PrintableChanger(int tools) : AckingChanger(tools) {}
     bool printing = false;

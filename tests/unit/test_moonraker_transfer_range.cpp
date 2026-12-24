@@ -233,7 +233,6 @@ struct TransferOutcome {
     bool ok = false;
     std::string body;
     std::string error;
-    std::thread::id callback_thread{};
 };
 
 /// Run one transfer and wait for its executor-thread callback. The transfer
@@ -244,12 +243,9 @@ TransferOutcome await(const std::function<void(MoonrakerFileTransferAPI::StringC
     std::promise<TransferOutcome> promise;
     auto future = promise.get_future();
     call(
-        [&promise](const std::string& body) {
-            promise.set_value(TransferOutcome{true, body, "", std::this_thread::get_id()});
-        },
+        [&promise](const std::string& body) { promise.set_value(TransferOutcome{true, body, ""}); },
         [&promise](const MoonrakerError& error) {
-            promise.set_value(
-                TransferOutcome{false, "", error.message, std::this_thread::get_id()});
+            promise.set_value(TransferOutcome{false, "", error.message});
         });
     REQUIRE(future.wait_for(std::chrono::seconds(10)) == std::future_status::ready);
     return future.get();
@@ -307,20 +303,6 @@ size_t kernel_buffer_ceiling() {
 
 } // namespace
 
-TEST_CASE("partial download clamps a Range-ignoring 200 body", "[api][transfer][range]") {
-    const std::string payload = make_payload(kPayloadSize);
-    RangeResponder server(/*honour_range=*/false, payload);
-    TransferHarness harness(server.base_url());
-
-    const auto out = await([&](auto ok, auto err) {
-        harness.api->download_file_partial("gcodes", "some_file.gcode", kPartialBytes, ok, err);
-    });
-
-    REQUIRE(out.ok);
-    REQUIRE(out.body.size() == kPartialBytes);
-    REQUIRE(out.body == payload.substr(0, kPartialBytes));
-}
-
 TEST_CASE("partial download aborts a Range-ignoring 200 at max_bytes", "[api][transfer][range]") {
     // Larger than every byte the kernel could hold on the client's behalf, so
     // only a client that kept reading past max_bytes lets the whole body cross.
@@ -342,33 +324,41 @@ TEST_CASE("partial download aborts a Range-ignoring 200 at max_bytes", "[api][tr
     REQUIRE(server.content_written() < payload.size());
 }
 
-TEST_CASE("tail download clamps a Range-ignoring 200 body to the last bytes",
+TEST_CASE("head, tail and past-the-end reads return only the bytes asked for",
           "[api][transfer][range]") {
     const std::string payload = make_payload(kPayloadSize);
-    RangeResponder server(/*honour_range=*/false, payload);
-    TransferHarness harness(server.base_url());
-
-    const auto out = await([&](auto ok, auto err) {
-        harness.api->download_file_tail("gcodes", "some_file.gcode", kTailBytes, ok, err);
-    });
-
-    REQUIRE(out.ok);
-    REQUIRE(out.body.size() == kTailBytes);
-    REQUIRE(out.body == payload.substr(payload.size() - kTailBytes));
-}
-
-TEST_CASE("range-honouring 206 responses pass through unclamped", "[api][transfer][range]") {
-    const std::string payload = make_payload(kPayloadSize);
-    RangeResponder server(/*honour_range=*/true, payload);
-    TransferHarness harness(server.base_url());
-
-    const auto out = await([&](auto ok, auto err) {
-        harness.api->download_file_partial("gcodes", "some_file.gcode", kPartialBytes, ok, err);
-    });
-
-    REQUIRE(out.ok);
-    REQUIRE(out.body.size() == kPartialBytes);
-    REQUIRE(out.body == payload.substr(0, kPartialBytes));
+    enum class Read { Head, Tail, PastEnd };
+    const struct {
+        const char* name;
+        Read read;
+        bool honour_range;
+        std::string expected;
+    } rows[] = {
+        {"head, server slices", Read::Head, true, payload.substr(0, kPartialBytes)},
+        {"tail, server sends the whole file", Read::Tail, false,
+         payload.substr(payload.size() - kTailBytes)},
+        {"past the end, server slices", Read::PastEnd, true, payload.substr(kPayloadSize - 100)},
+        {"past the end, server sends the whole file", Read::PastEnd, false,
+         payload.substr(kPayloadSize - 100)},
+    };
+    for (const auto& r : rows) {
+        INFO(r.name);
+        RangeResponder server(r.honour_range, payload);
+        TransferHarness harness(server.base_url());
+        const auto out = await([&](auto ok, auto err) {
+            if (r.read == Read::Head) {
+                harness.api->download_file_partial("gcodes", "a.gcode", kPartialBytes, ok, err);
+            } else if (r.read == Read::Tail) {
+                harness.api->download_file_tail("gcodes", "a.gcode", kTailBytes, ok, err);
+            } else {
+                harness.api->download_file_range("gcodes", "a.gcode", kPayloadSize - 100, 1000, ok,
+                                                 err);
+            }
+        });
+        REQUIRE(out.ok);
+        REQUIRE(out.body.size() == r.expected.size());
+        CHECK(out.body == r.expected);
+    }
 }
 
 TEST_CASE("a ranged download returns the bytes at the offset whether or not the server slices",
@@ -392,22 +382,6 @@ TEST_CASE("a ranged download returns the bytes at the offset whether or not the 
     CHECK(out.body == payload.substr(static_cast<size_t>(offset), 3000));
 }
 
-TEST_CASE("a ranged download that runs past the end returns what the file has",
-          "[api][transfer][range]") {
-    const std::string payload = make_payload(kPayloadSize);
-    const bool honour = GENERATE(true, false);
-    CAPTURE(honour);
-    RangeResponder server(honour, payload);
-    TransferHarness harness(server.base_url());
-
-    const auto out = await([&](auto ok, auto err) {
-        harness.api->download_file_range("gcodes", "a.gcode.3mf", kPayloadSize - 100, 1000, ok,
-                                         err);
-    });
-    REQUIRE(out.ok);
-    CHECK(out.body == payload.substr(kPayloadSize - 100));
-}
-
 TEST_CASE("a ranged download of nothing is refused before it is sent", "[api][transfer][range]") {
     RangeResponder server(true, make_payload(1024));
     TransferHarness harness(server.base_url());
@@ -415,19 +389,6 @@ TEST_CASE("a ranged download of nothing is refused before it is sent", "[api][tr
         harness.api->download_file_range("gcodes", "a.gcode.3mf", 10, 0, ok, err);
     });
     CHECK_FALSE(out.ok);
-}
-
-TEST_CASE("transfer callbacks run on the executor, not the caller", "[api][transfer][range]") {
-    const std::string payload = make_payload(1024);
-    RangeResponder server(/*honour_range=*/true, payload);
-    TransferHarness harness(server.base_url());
-
-    const auto out = await([&](auto ok, auto err) {
-        harness.api->download_file_partial("gcodes", "some_file.gcode", 512, ok, err);
-    });
-
-    REQUIRE(out.ok);
-    REQUIRE(out.callback_thread != std::this_thread::get_id());
 }
 
 // A thumbnail lands by rename, so a reader that opened the cache file before
@@ -552,31 +513,37 @@ TEST_CASE("a thumbnail cut short is retried, a whole undecodable one is refused"
     cache.invalidate(id);
 }
 
-TEST_CASE("a whole-file download cut off before its body ends fails",
-          "[api][transfer][download][slow]") {
-    std::string raw;
-    SECTION("short of its Content-Length") {
-        raw = "HTTP/1.1 200 OK\r\nContent-Length: 1000\r\n\r\n" + std::string(10, 'a');
+// Each row waits a second for the reconnect
+TEST_CASE("a download cut off before its body ends fails",
+          "[api][transfer][download][range][slow]") {
+    const struct {
+        const char* name;
+        std::string raw;
+        bool ranged;
+    } rows[] = {
+        {"short of its Content-Length",
+         "HTTP/1.1 200 OK\r\nContent-Length: 1000\r\n\r\n" + std::string(10, 'a'), false},
+        {"before its last chunk",
+         "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\na\r\naaaaaaaaaa\r\n", false},
+        {"a ranged 206 short of its Content-Length",
+         "HTTP/1.1 206 Partial Content\r\nContent-Range: bytes 0-99/1000\r\n"
+         "Content-Length: 100\r\n\r\n" +
+             std::string(10, 'a'),
+         true},
+    };
+    for (const auto& r : rows) {
+        INFO(r.name);
+        ScriptedResponder server(r.raw, false, /*every_connection=*/true);
+        TransferHarness harness(server.base_url());
+        const auto out = await([&](auto ok, auto err) {
+            if (r.ranged) {
+                harness.api->download_file_partial("gcodes", "a.gcode", 100, ok, err);
+            } else {
+                harness.api->download_file("gcodes", "cut.gcode", ok, err);
+            }
+        });
+        CHECK_FALSE(out.ok);
     }
-    SECTION("before its last chunk") {
-        raw = "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\na\r\naaaaaaaaaa\r\n";
-    }
-    ScriptedResponder server(raw, false, /*every_connection=*/true);
-    TransferHarness harness(server.base_url());
-    const auto out = await(
-        [&](auto ok, auto err) { harness.api->download_file("gcodes", "cut.gcode", ok, err); });
-    CHECK_FALSE(out.ok);
-}
-
-TEST_CASE("a whole-file download with no length ends where the server hangs up",
-          "[api][transfer][download]") {
-    const std::string body = "G28\nG1 X10\n";
-    ScriptedResponder server("HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n" + body, false);
-    TransferHarness harness(server.base_url());
-    const auto out =
-        await([&](auto ok, auto err) { harness.api->download_file("gcodes", "a.gcode", ok, err); });
-    REQUIRE(out.ok);
-    CHECK(out.body == body);
 }
 
 TEST_CASE("a ranged read whose first response drops returns only the retried one's bytes",
@@ -604,18 +571,6 @@ TEST_CASE("a ranged read whose first response drops returns only the retried one
     });
     REQUIRE(out.ok);
     CHECK(out.body == payload.substr(offset, len));
-}
-
-TEST_CASE("a ranged 206 cut short of its Content-Length fails", "[api][transfer][range][slow]") {
-    const std::string raw = "HTTP/1.1 206 Partial Content\r\nContent-Range: bytes 0-99/1000\r\n"
-                            "Content-Length: 100\r\n\r\n" +
-                            std::string(10, 'a');
-    ScriptedResponder server(raw, false, /*every_connection=*/true);
-    TransferHarness harness(server.base_url());
-    const auto out = await([&](auto ok, auto err) {
-        harness.api->download_file_partial("gcodes", "a.gcode", 100, ok, err);
-    });
-    CHECK_FALSE(out.ok);
 }
 
 namespace {

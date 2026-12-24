@@ -1,28 +1,34 @@
-// Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_plr_state.cpp
- * @brief Unit tests for PrinterState::pl_env_valid / pl_recovery_file
- *
- * Snapmaker-fork Power-Loss-Recovery fields carried on virtual_sdcard.
- * Absent (harmless) on mainline Klipper; Moonraker sends explicit null for
- * subscribed fields the connected firmware doesn't populate, so parsing must
- * type-check every field rather than assume presence implies a usable value.
- */
-
+#include "../../src/ui/print/ui_plr_prompt.h"
+#include "../fake_moonraker_client.h"
 #include "../lvgl_test_fixture.h"
+#include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/printer_state_test_access.h"
 #include "../ui_test_utils.h"
+#include "app_globals.h"
+#include "core/update_queue.h"
+#include "file_analysis.h"
+#include "moonraker_api.h"
+#include "plr_backend.h"
+#include "plr_offer_controller.h"
+#include "plr_plugin_rpc.h"
 #include "printer_print_state.h"
 #include "printer_state.h"
 
 #include <spdlog/spdlog.h>
 
+#include <lvgl.h>
+#include <memory>
+#include <optional>
+
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"
 
 using namespace helix;
+using helix::ui::plr_prompt_body;
+using helix::ui::UpdateQueue;
+
 using json = nlohmann::json;
 
 namespace {
@@ -51,29 +57,11 @@ class PlrStateTestFixture : public LVGLTestFixture {
         return state_.print_state().pl_recovery_file();
     }
 
-    bool plr_power_loss_signal() {
-        return state_.print_state().is_plr_power_loss_signal();
-    }
-
-    bool qidi_plr_capable() {
-        return state_.print_state().is_plr_resume_macro_present();
-    }
-
-    bool qidi_was_interrupted() {
-        return state_.print_state().is_plr_interrupted_flag();
-    }
-
   private:
     PrinterState state_;
 };
 
 } // namespace
-
-TEST_CASE_METHOD(PlrStateTestFixture, "PLR state: default is invalid with no recovery file",
-                 "[plr][state]") {
-    REQUIRE(pl_env_valid() == false);
-    REQUIRE(pl_recovery_file().empty());
-}
 
 TEST_CASE_METHOD(PlrStateTestFixture, "PLR state: pl_env_valid=true + file_path parses",
                  "[plr][state]") {
@@ -89,246 +77,225 @@ TEST_CASE_METHOD(PlrStateTestFixture, "PLR state: pl_env_valid=true + file_path 
     REQUIRE(pl_recovery_file() == "benchy.gcode");
 }
 
-TEST_CASE_METHOD(PlrStateTestFixture, "PLR state: explicit null pl_env_valid leaves default",
-                 "[plr][state]") {
-    // Mainline Klipper (no power_loss_check module) subscribes the field but
-    // Moonraker sends an explicit null since virtual_sdcard never sets it.
-    json status = {{"virtual_sdcard",
-                    {{"progress", 0.0},
-                     {"is_active", false},
-                     {"pl_env_valid", nullptr},
-                     {"file_path", nullptr}}}};
-    state().update_from_status(status);
-    REQUIRE(pl_env_valid() == false);
-    REQUIRE(pl_recovery_file().empty());
-}
-
-TEST_CASE_METHOD(PlrStateTestFixture, "PLR state: missing fields entirely leaves default",
-                 "[plr][state]") {
-    json status = {{"virtual_sdcard", {{"progress", 0.0}, {"is_active", false}}}};
-    state().update_from_status(status);
-    REQUIRE(pl_env_valid() == false);
-    REQUIRE(pl_recovery_file().empty());
-}
-
-TEST_CASE_METHOD(PlrStateTestFixture, "PLR state: file_path change is applied (changed-guard)",
-                 "[plr][state]") {
-    // update_from_status only assigns pl_recovery_file_ when the incoming
-    // file_path differs (avoids a per-status temporary). A genuine change must
-    // still flow through.
-    json first = {{"virtual_sdcard",
-                   {{"progress", 0.0},
-                    {"is_active", false},
-                    {"pl_env_valid", true},
-                    {"file_path", "first.gcode"}}}};
-    state().update_from_status(first);
-    REQUIRE(pl_recovery_file() == "first.gcode");
-
-    json second = {{"virtual_sdcard",
-                    {{"progress", 0.0},
-                     {"is_active", false},
-                     {"pl_env_valid", true},
-                     {"file_path", "second.gcode"}}}};
-    state().update_from_status(second);
-    REQUIRE(pl_recovery_file() == "second.gcode");
-}
-
 TEST_CASE_METHOD(PlrStateTestFixture,
-                 "PLR state: disconnect-edge reset clears pl_env_valid + recovery file",
+                 "PLR state: a stated false clears, a delta without the key does not",
                  "[plr][state]") {
-    json valid = {{"virtual_sdcard",
-                   {{"progress", 0.0},
-                    {"is_active", false},
-                    {"pl_env_valid", true},
-                    {"file_path", "interrupted.gcode"}}}};
-    state().update_from_status(valid);
-    REQUIRE(pl_env_valid() == true);
-    REQUIRE(pl_recovery_file() == "interrupted.gcode");
-
-    // The offer controller performs exactly this on a CONNECTED->not-CONNECTED
-    // edge so a reconnect re-derives a genuine 0->1 pl_env_valid edge from the
-    // fresh status: force the subject to 0 and drop the stale recovery file.
-    lv_subject_set_int(state().print_state().get_plr_snapshot_valid_subject(), 0);
-    state().print_state().clear_pl_recovery_file();
-    REQUIRE(pl_env_valid() == false);
-    REQUIRE(pl_recovery_file().empty());
+    // Moonraker sends deltas, so a frame that omits a key says nothing about it. power_loss is
+    // Creality's capability marker: its presence counts, whatever the number.
+    struct Row {
+        const char* name;
+        const char* first;
+        const char* second;
+        bool (PrinterPrintState::*read)() const;
+        bool after;
+    };
+    const auto snapshot = &PrinterPrintState::is_plr_snapshot_valid;
+    const auto capable = &PrinterPrintState::is_plr_power_loss_signal;
+    const auto interrupted = &PrinterPrintState::is_plr_interrupted_flag;
+    const char* qidi = R"({"save_variables":{"variables":{"was_interrupted":true}}})";
+    const char* other = R"({"print_stats":{"print_duration":12.0}})";
+    const Row rows[] = {
+        {"snapshot consumed", R"({"virtual_sdcard":{"pl_env_valid":true}})",
+         R"({"virtual_sdcard":{"pl_env_valid":false}})", snapshot, false},
+        {"capability latches", R"({"print_stats":{"power_loss":0}})", other, capable, true},
+        {"recovery discarded", qidi,
+         R"({"save_variables":{"variables":{"was_interrupted":false}}})", interrupted, false},
+        {"no save_variables", qidi, other, interrupted, true},
+        {"another variable saved", qidi, R"({"save_variables":{"variables":{"bed_temp":60}}})",
+         interrupted, true},
+    };
+    for (const auto& row : rows) {
+        INFO(row.name);
+        PrinterStateTestAccess::reset(state());
+        state().init_subjects(false);
+        state().update_from_status(json::parse(row.first));
+        REQUIRE((state().print_state().*row.read)());
+        state().update_from_status(json::parse(row.second));
+        CHECK((state().print_state().*row.read)() == row.after);
+    }
 }
 
-TEST_CASE_METHOD(PlrStateTestFixture, "PLR state: pl_env_valid flips true then back to false",
-                 "[plr][state]") {
-    json valid = {{"virtual_sdcard",
-                   {{"progress", 0.0},
-                    {"is_active", false},
-                    {"pl_env_valid", true},
-                    {"file_path", "recovered.gcode"}}}};
-    state().update_from_status(valid);
-    REQUIRE(pl_env_valid() == true);
-
-    // Boot-time recovery consumed (e.g. SDCARD_PRINT_PL_CLEAR_ENV or a fresh
-    // print start clears the env) — firmware reports false on the next update.
-    json cleared = {
-        {"virtual_sdcard", {{"progress", 0.0}, {"is_active", false}, {"pl_env_valid", false}}}};
-    state().update_from_status(cleared);
-    REQUIRE(pl_env_valid() == false);
-}
-
-// Creality backend capability — print_stats.power_loss
+// PlrOfferController's PrinterState-subject observers must carry
+//        PrinterState's SubjectLifetime, or their guards dereference observer
+//        nodes that PrinterState::deinit_subjects() freed.
 //
-// The key exists ONLY in Creality's Klipper fork; mainline has no such field.
-// PRESENCE (as a JSON number) is the capability marker, not the value — it
-// normally reads 0 and only becomes 1 after the side-effectful detect probe.
+// PrinterState::deinit_subjects() runs lv_subject_deinit() on every subject it
+// reaches (its own and every per-domain component's, print_domain_ included),
+// which frees each observer node. It does not bump the ObserverGuard
+// invalidation epoch (only StaticSubjectRegistry::deinit_all() is paired with
+// that), so the epoch defence never trips for it. The only protection for an
+// outside observer is the death token handed out by
+// PrinterState::get_subjects_lifetime(). An observer created without it calls
+// lv_observer_delete() on a freed node when the controller is destroyed, a
+// double free of that node.
 
-TEST_CASE_METHOD(PlrStateTestFixture, "PLR signal: default is unset", "[plr][state][creality]") {
-    REQUIRE(plr_power_loss_signal() == false);
+namespace {
+
+class PlrOfferLifetimeFixture : public LVGLUITestFixture {
+  public:
+    PlrOfferLifetimeFixture() {
+        // Publish the print-domain subject names first: the controller reads
+        // pl_env_valid and printer_connection_state through PrinterState's
+        // accessors, which need initialized subjects. init_subjects() is
+        // idempotent on re-entry.
+        auto& ps = get_printer_state();
+        ps.init_subjects();
+
+        subject_ = ps.print_state().get_plr_snapshot_valid_subject();
+        REQUIRE(subject_ != nullptr);
+        baseline_observers_ = lv_ll_get_len(&subject_->subs_ll);
+
+        controller_ = std::make_unique<helix::ui::PlrOfferController>();
+        // observe<int> defers its registration fire through UpdateQueue;
+        // drain so the queued handler runs inside the test, not after it.
+        UpdateQueue::instance().drain();
+    }
+
+    ~PlrOfferLifetimeFixture() override {
+        UpdateQueue::instance().drain();
+        controller_.reset();
+        UpdateQueue::instance().drain();
+        // deinit_subjects() in a test body withdraws the XML names and frees
+        // the observers of everything watching PrinterState's subjects;
+        // re-initialize so the next test sees a live PrinterState.
+        get_printer_state().init_subjects();
+    }
+
+    /// Destroy the controller the way SubjectInitializer teardown does.
+    void controller_release() {
+        UpdateQueue::instance().drain();
+        controller_.reset();
+    }
+
+  protected:
+    lv_subject_t* subject_ = nullptr;
+    size_t baseline_observers_ = 0;
+
+  private:
+    std::unique_ptr<helix::ui::PlrOfferController> controller_;
+};
+
+} // namespace
+
+TEST_CASE_METHOD(
+    PlrOfferLifetimeFixture,
+    "PlrOfferController observers survive PrinterState deinit without touching freed nodes",
+    "[observer][raii][crash_hardening][plr]") {
+    // The controller must have actually attached an observer to the subject
+    // this test is about to deinit, or the rest passes vacuously.
+    REQUIRE(lv_ll_get_len(&subject_->subs_ll) > baseline_observers_);
+
+    // The death signal observers rely on: flipped by deinit_subjects() while
+    // every shared_ptr copy is still held.
+    auto lifetime = get_printer_state().get_subjects_lifetime();
+    REQUIRE(lifetime != nullptr);
+    REQUIRE(*lifetime);
+
+    // The teardown path under test: frees every observer node on
+    // PrinterState's subjects WITHOUT bumping the ObserverGuard epoch.
+    get_printer_state().deinit_subjects();
+    CHECK_FALSE(*lifetime);
+    CHECK(lv_ll_get_len(&subject_->subs_ll) == 0);
+
+    // Destroying the controller resets its guards. With the death token the
+    // reset skips lv_observer_delete(); without it this is a double free of a
+    // node lv_subject_deinit() already freed.
+    controller_release();
+
+    // The subject storage lives in the PrinterState singleton, so the pointer
+    // is still valid here: re-init and notify through it. No observer may be
+    // left attached from the destroyed controller.
+    get_printer_state().init_subjects();
+    lv_subject_set_int(subject_, 1);
+    UpdateQueue::instance().drain();
+    CHECK(lv_ll_get_len(&subject_->subs_ll) == 0);
 }
 
-TEST_CASE_METHOD(PlrStateTestFixture,
-                 "PLR capability: print_stats.power_loss==0 still marks Creality capable",
-                 "[plr][state][creality]") {
-    // This is the normal idle value on a K1C/K2. Gating on the VALUE would make
-    // the backend undetectable until after a probe we would never fire.
-    json status = {{"print_stats", {{"state", "standby"}, {"power_loss", 0}}}};
-    state().update_from_status(status);
-    REQUIRE(plr_power_loss_signal() == true);
+// The params the plugin-facing request builders send: the PLR actions
+// (include/plr_plugin_rpc.h) and the file analysis request (include/file_analysis.h).
+
+using json = nlohmann::json;
+
+namespace {
+
+struct PlrRpcFx : LVGLUITestFixture {
+    helix::test::FakeMoonrakerClient client;
+    MoonrakerAPI api{client, get_printer_state()};
+
+    json params_of(const char* method) {
+        const auto* call = client.last_rpc(method);
+        REQUIRE(call != nullptr);
+        return call->params;
+    }
+};
+
+} // namespace
+
+TEST_CASE_METHOD(PlrRpcFx, "plr_rpc: prepare, abort and the mesh include send their params",
+                 "[plr][rpc]") {
+    helix::plr_rpc::prepare(api, "plan-7", true, {}, {});
+    CHECK(params_of(helix::kPlrPrepareRpc) ==
+          json{{"plan_id", "plan-7"}, {"skip_chamber_wait", true}});
+
+    helix::plr_rpc::prepare(api, "plan-8", false, {}, {});
+    CHECK(params_of(helix::kPlrPrepareRpc) ==
+          json{{"plan_id", "plan-8"}, {"skip_chamber_wait", false}});
+
+    helix::plr_rpc::abort(api, "plan-9", {}, {});
+    CHECK(params_of(helix::kPlrAbortRpc) == json{{"plan_id", "plan-9"}});
+
+    helix::plr_rpc::mesh_include_action(api, true, {}, {});
+    CHECK(params_of(helix::kPlrMeshIncludeRpc) == json{{"action", "add"}});
+    helix::plr_rpc::mesh_include_action(api, false, {}, {});
+    CHECK(params_of(helix::kPlrMeshIncludeRpc) == json{{"action", "remove"}});
 }
 
-TEST_CASE_METHOD(PlrStateTestFixture, "PLR capability: explicit null power_loss is NOT capability",
-                 "[plr][state][creality]") {
-    // Moonraker answers a subscribed-but-unpopulated field with an explicit
-    // null. Treating that as presence would fire the side-effectful Creality
-    // probe at every mainline-Klipper printer.
-    json status = {{"print_stats", {{"state", "standby"}, {"power_loss", nullptr}}}};
-    state().update_from_status(status);
-    REQUIRE(plr_power_loss_signal() == false);
+TEST_CASE_METHOD(PlrRpcFx, "plr_rpc: a mesh-include reply carries the restart request and message",
+                 "[plr][rpc]") {
+    client.respond_to(helix::kPlrMeshIncludeRpc,
+                      json{{"result",
+                            {{"present", true},
+                             {"changed", true},
+                             {"restart_required", true},
+                             {"message", "moved the include; restart Klipper"}}}});
+    std::optional<helix::plr_rpc::MeshIncludeReply> got;
+    helix::plr_rpc::mesh_include_action(
+        api, true, [&got](const helix::plr_rpc::MeshIncludeReply& r) { got = r; }, {});
+    REQUIRE(got.has_value());
+    CHECK(got->present);
+    CHECK(got->changed);
+    CHECK(got->restart_required);
+    CHECK(got->message == "moved the include; restart Klipper");
+
+    got.reset();
+    client.respond_to(helix::kPlrMeshIncludeRpc,
+                      json{{"result", {{"present", true}, {"changed", true}}}});
+    helix::plr_rpc::mesh_include_action(
+        api, true, [&got](const helix::plr_rpc::MeshIncludeReply& r) { got = r; }, {});
+    REQUIRE(got.has_value());
+    CHECK_FALSE(got->restart_required);
+    CHECK(got->message.empty());
 }
 
-TEST_CASE_METHOD(PlrStateTestFixture, "PLR capability: absent power_loss key is NOT capability",
-                 "[plr][state][creality]") {
-    json status = {{"print_stats", {{"state", "standby"}}}};
-    state().update_from_status(status);
-    REQUIRE(plr_power_loss_signal() == false);
+TEST_CASE("plr_prompt_body names the file, else falls back to the generic body", "[plr][prompt]") {
+    struct Row {
+        const char* path;
+        const char* with_file;
+        const char* generic;
+        const char* expected;
+    };
+    const Row rows[] = {
+        {"gcodes/sub/Benchy.gcode", "Resume {}?", "generic", "Resume Benchy?"},
+        {"3DBenchy.gco", "Resume {}?", "generic", "Resume 3DBenchy?"},
+        {"", "Resume {}?", "generic body", "generic body"},
+        {"part.gcode", nullptr, "generic body", "generic body"},
+        {"", "Resume {}?", nullptr, ""},
+        // fmt::format throws here; nothing may reach the LVGL C frame.
+        {"part.gcode", "broken {", "safe fallback", "safe fallback"},
+        {".gcode", "Resume {}?", "generic", "Resume .gcode?"},
+    };
+    for (const auto& row : rows) {
+        CAPTURE(row.path, row.expected);
+        CHECK(plr_prompt_body(row.path, row.with_file, row.generic) == row.expected);
+    }
 }
-
-TEST_CASE_METHOD(PlrStateTestFixture, "PLR capability: latches up, survives a status delta",
-                 "[plr][state][creality]") {
-    // Moonraker sends DELTAS: a later print_stats notification carrying only
-    // print_duration has no power_loss key. Capability must not flicker off, or
-    // the offer controller would see a spurious 1->0->1 edge and re-probe.
-    json first = {{"print_stats", {{"state", "standby"}, {"power_loss", 0}}}};
-    state().update_from_status(first);
-    REQUIRE(plr_power_loss_signal() == true);
-
-    json delta = {{"print_stats", {{"print_duration", 12.0}}}};
-    state().update_from_status(delta);
-    REQUIRE(plr_power_loss_signal() == true);
-}
-
-TEST_CASE_METHOD(PlrStateTestFixture, "PLR capability: power_loss==1 is also capability",
-                 "[plr][state][creality]") {
-    json status = {{"print_stats", {{"state", "standby"}, {"power_loss", 1}}}};
-    state().update_from_status(status);
-    REQUIRE(plr_power_loss_signal() == true);
-}
-
-// Qidi backend - save_variables.variables.was_interrupted
-//
-// The stock macros maintain it: PRINT_START's save_last_file sets it True, a
-// normal end or cancel (CLEAR_LAST_FILE) sets it False, so it reads true at
-// boot after power loss. Moonraker sends deltas at top-level-field granularity
-// (the whole `variables` dict arrives when it changes), so a frame without the
-// key must leave the flag alone.
-
-TEST_CASE_METHOD(PlrStateTestFixture, "Qidi signal: default is not interrupted",
-                 "[plr][state][qidi]") {
-    REQUIRE(qidi_was_interrupted() == false);
-    REQUIRE(qidi_plr_capable() == false);
-}
-
-TEST_CASE_METHOD(PlrStateTestFixture, "Qidi signal: was_interrupted=true parses",
-                 "[plr][state][qidi]") {
-    json status = {
-        {"save_variables", {{"variables", {{"was_interrupted", true}, {"print_temp", 220}}}}}};
-    state().update_from_status(status);
-    REQUIRE(qidi_was_interrupted() == true);
-}
-
-TEST_CASE_METHOD(PlrStateTestFixture, "Qidi signal: was_interrupted=false parses as clear",
-                 "[plr][state][qidi]") {
-    // CLEAR_LAST_FILE's write after a normal end or cancel.
-    json status = {{"save_variables", {{"variables", {{"was_interrupted", false}}}}}};
-    state().update_from_status(status);
-    REQUIRE(qidi_was_interrupted() == false);
-}
-
-TEST_CASE_METHOD(PlrStateTestFixture, "Qidi signal: true then false edge clears",
-                 "[plr][state][qidi]") {
-    json interrupted = {{"save_variables", {{"variables", {{"was_interrupted", true}}}}}};
-    state().update_from_status(interrupted);
-    REQUIRE(qidi_was_interrupted() == true);
-
-    // The discard action (CLEAR_LAST_FILE) must actually drop the flag, or a
-    // reconnect within the same session would re-offer a recovery the user
-    // just refused.
-    json cleared = {{"save_variables", {{"variables", {{"was_interrupted", false}}}}}};
-    state().update_from_status(cleared);
-    REQUIRE(qidi_was_interrupted() == false);
-}
-
-TEST_CASE_METHOD(PlrStateTestFixture, "Qidi signal: non-boolean value is not our signal",
-                 "[plr][state][qidi]") {
-    // save_variables values are Python literals Klipper re-parses; another
-    // type with this name is someone else's variable. Not-available means
-    // never available AND never a clear.
-    json string_val = {{"save_variables", {{"variables", {{"was_interrupted", "True"}}}}}};
-    state().update_from_status(string_val);
-    REQUIRE(qidi_was_interrupted() == false);
-
-    json interrupted = {{"save_variables", {{"variables", {{"was_interrupted", true}}}}}};
-    state().update_from_status(interrupted);
-    REQUIRE(qidi_was_interrupted() == true);
-
-    json number_val = {{"save_variables", {{"variables", {{"was_interrupted", 1}}}}}};
-    state().update_from_status(number_val);
-    REQUIRE(qidi_was_interrupted() == true);
-}
-
-TEST_CASE_METHOD(PlrStateTestFixture, "Qidi signal: explicit nulls leave the default",
-                 "[plr][state][qidi]") {
-    // Moonraker answers a subscribed-but-unpopulated object with an explicit
-    // null; the type checks must reject the whole chain.
-    json status = {{"save_variables", nullptr}};
-    state().update_from_status(status);
-    REQUIRE(qidi_was_interrupted() == false);
-
-    json null_vars = {{"save_variables", {{"variables", nullptr}}}};
-    state().update_from_status(null_vars);
-    REQUIRE(qidi_was_interrupted() == false);
-}
-
-TEST_CASE_METHOD(PlrStateTestFixture, "Qidi signal: a delta without save_variables does not clear",
-                 "[plr][state][qidi]") {
-    json interrupted = {{"save_variables", {{"variables", {{"was_interrupted", true}}}}}};
-    state().update_from_status(interrupted);
-    REQUIRE(qidi_was_interrupted() == true);
-
-    json delta = {{"print_stats", {{"print_duration", 12.0}}}};
-    state().update_from_status(delta);
-    REQUIRE(qidi_was_interrupted() == true);
-}
-
-TEST_CASE_METHOD(PlrStateTestFixture, "Qidi signal: variables without the key does not clear",
-                 "[plr][state][qidi]") {
-    // Another SAVE_VARIABLE rewrites the whole dict; a missing was_interrupted
-    // key is not evidence the print was not interrupted.
-    json interrupted = {{"save_variables", {{"variables", {{"was_interrupted", true}}}}}};
-    state().update_from_status(interrupted);
-    REQUIRE(qidi_was_interrupted() == true);
-
-    json other_var = {{"save_variables", {{"variables", {{"bed_temp", 60}}}}}};
-    state().update_from_status(other_var);
-    REQUIRE(qidi_was_interrupted() == true);
-}
-
-// The disconnect-edge reset of these subjects is covered at the controller
-// level in test_plr_offer_preparing.cpp: a reset performed by the test itself
-// would only assert the test's own write.

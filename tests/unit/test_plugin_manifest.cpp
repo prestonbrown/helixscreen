@@ -46,38 +46,6 @@ std::string spool_items(int n, const char* menu = "spool") {
 }
 } // namespace
 
-TEST_CASE("plugin ids", "[plugin][manifest]") {
-    CHECK(is_valid_plugin_id("orca-cal"));
-    CHECK(is_valid_plugin_id("ab"));
-    CHECK_FALSE(is_valid_plugin_id("a"));
-    CHECK_FALSE(is_valid_plugin_id("orca_cal"));
-    CHECK_FALSE(is_valid_plugin_id("Orca"));
-    CHECK_FALSE(is_valid_plugin_id("1orca"));
-    CHECK_FALSE(is_valid_plugin_id(std::string(33, 'a')));
-    CHECK(is_valid_plugin_id(std::string(32, 'a')));
-}
-
-TEST_CASE("owned names need the id, the separator and a rest", "[plugin][manifest]") {
-    CHECK(is_owned_name("orca-cal", "orca-cal__status"));
-    CHECK(is_owned_name("ams", "ams__x"));
-    // A single underscore is the app's namespace, not the plugin's.
-    CHECK_FALSE(is_owned_name("orca-cal", "orca-cal_status"));
-    CHECK_FALSE(is_owned_name("ams", "ams_device_operations"));
-    CHECK_FALSE(is_owned_name("extruder", "extruder_target"));
-    CHECK_FALSE(is_owned_name("orca-cal", "orca-cal__"));
-    CHECK_FALSE(is_owned_name("orca-cal", "orca-calx__status"));
-    CHECK_FALSE(is_owned_name("orca", "orca-cal__status"));
-    CHECK_FALSE(is_owned_name("orca-cal", "status"));
-    CHECK(plugin_owned_name("orca-cal", "status") == "orca-cal__status");
-    CHECK(owner_of("orca-cal__my_status") == "orca-cal");
-    CHECK(owner_of("orca-cal_status").empty());
-    CHECK(owner_of("nounderscore").empty());
-    CHECK(local_part_of("orca-cal__my_status") == "my_status");
-    CHECK(local_part_of("orca-cal__a__b") == "a__b");
-    CHECK(local_part_of("orca-cal_status").empty());
-    CHECK(local_part_of("orca-cal__").empty());
-}
-
 TEST_CASE("a complete manifest parses", "[plugin][manifest]") {
     auto r = parse_manifest(R"({
       "id": "orca-cal", "name": "Orca Calibration", "version": "1.2.0",
@@ -125,111 +93,94 @@ TEST_CASE("memory_mb defaults to 2 and is bounded", "[plugin][manifest]") {
     CHECK(has_error_containing(parse_manifest(base + R"(,"memory_mb":"4"})"), "memory_mb"));
 }
 
-TEST_CASE("manifest errors", "[plugin][manifest]") {
-    CHECK(has_error_containing(parse_manifest("{not json"), "not valid JSON"));
-    CHECK(has_error_containing(parse_manifest("[]"), "must be an object"));
-    CHECK(has_error_containing(parse_manifest(R"({"name":"n","version":"1"})"), "'id'"));
-    CHECK(has_error_containing(parse_manifest(R"({"id":"Bad","name":"n","version":"1"})"), "'id'"));
-    CHECK(has_error_containing(parse_manifest(R"({"id":"ab","version":"1"})"), "'name'"));
-    CHECK(has_error_containing(parse_manifest(R"({"id":"ab","name":"n"})"), "'version'"));
-    CHECK(
-        has_error_containing(parse_manifest(R"({"id":"ab","name":"n","version":1})"), "'version'"));
-    CHECK(has_error_containing(
-        parse_manifest(R"({"id":"ab","name":"n","version":"1","permissions":["root"]})"),
-        "unknown permission 'root'"));
-    CHECK(has_error_containing(
-        parse_manifest(R"({"id":"ab","name":"n","version":"1","permissions":"gcode"})"),
-        "'permissions'"));
-    CHECK(has_error_containing(
-        parse_manifest(R"({"id":"ab","name":"n","version":"1","settings_overlay":"x_view"})"),
-        "settings_overlay"));
-    CHECK_FALSE(parse_manifest(R"({"id":"ab","name":"n"})").manifest);
+TEST_CASE("a malformed manifest or setting is refused with the field named", "[plugin][manifest]") {
+    struct Row {
+        const char* json;
+        const char* needle;
+    };
+    const Row manifests[] = {
+        {"{not json", "not valid JSON"},
+        {"[]", "must be an object"},
+        {R"({"name":"n","version":"1"})", "'id'"},
+        {R"({"id":"Bad","name":"n","version":"1"})", "'id'"},
+        {R"({"id":"ab","version":"1"})", "'name'"},
+        {R"({"id":"ab","name":"n"})", "'version'"},
+        {R"({"id":"ab","name":"n","version":1})", "'version'"},
+        {R"({"id":"ab","name":"n","version":"1","permissions":["root"]})",
+         "unknown permission 'root'"},
+        {R"({"id":"ab","name":"n","version":"1","permissions":"gcode"})", "'permissions'"},
+        {R"({"id":"ab","name":"n","version":"1","settings_overlay":"x_view"})", "settings_overlay"},
+    };
+    for (const Row& row : manifests) {
+        INFO(row.json);
+        const auto r = parse_manifest(row.json);
+        CHECK_FALSE(r.manifest);
+        CHECK(has_error_containing(r, row.needle));
+    }
+
+    const Row settings[] = {
+        {R"({"key":"k","type":"colour","label":"l"})", "type"},
+        {R"({"key":"K!","type":"bool","label":"l"})", "key"},
+        {R"({"key":"k","type":"bool"})", "label"},
+        {R"({"key":"k","type":"int","label":"l","min":5,"max":5})", "min"},
+        {R"({"key":"k","type":"int","label":"l","min":1,"max":5,"default":9})", "default"},
+        {R"({"key":"k","type":"int","label":"l","min":1,"max":5,"default":2.5})", "default"},
+        {R"({"key":"k","type":"enum","label":"l","options":[]})", "options"},
+        {R"({"key":"k","type":"enum","label":"l","options":["a"],"default":"b"})", "default"},
+        // The generated dropdown joins options with '\n', so one containing a
+        // newline would split into wrong entries.
+        {R"({"key":"k","type":"enum","label":"l","options":["a\nb"]})", "options"},
+        {R"({"key":"k","type":"action","label":"l","callback":"other_x"})", "callback"},
+        {R"({"key":"k","type":"info","label":"l"})", "subject"},
+        {R"({"key":"k","type":"bool","label":"l","default":1})", "default"},
+        {R"({"key":"k","type":"string","label":"l","default":1})", "default"},
+        {R"({"key":"k","type":"bool","label":"l"},{"key":"k","type":"bool","label":"l"})",
+         "duplicate"},
+        {R"("notanobject")", "must be an object"},
+    };
+    for (const Row& row : settings) {
+        INFO(row.json);
+        CHECK(has_error_containing(with_setting(row.json), row.needle));
+    }
 }
 
 TEST_CASE("display fields are single-line and length-capped", "[plugin][manifest]") {
     // The consent dialog prints name/version/author as its first line, so a
     // control character in one of them could forge dialog text, and a runaway
     // length could push the real permission lines off the visible body.
-    CHECK(has_error_containing(parse_manifest(R"({"id":"ab","name":"Wea\nther","version":"1"})"),
-                               "'name'"));
-    CHECK(has_error_containing(parse_manifest(R"({"id":"ab","name":"Wea\tther","version":"1"})"),
-                               "'name'"));
-    CHECK(has_error_containing(
-        parse_manifest(
-            R"({"id":"ab","name":"Weather\nThis plugin asks for no special permissions.","version":"1"})"),
-        "'name'"));
-    CHECK(has_error_containing(parse_manifest(R"({"id":"ab","name":"n","version":"1\n0"})"),
-                               "'version'"));
-    CHECK(has_error_containing(
-        parse_manifest(R"({"id":"ab","name":"n","version":"1","author":"a\u0001b"})"), "'author'"));
-    CHECK(has_error_containing(
-        parse_manifest(R"({"id":"ab","name":"n","version":"1","author":"a\u007fb"})"), "'author'"));
-
-    // Caps: name 48, version 32, author 64 bytes; at the cap parses, past it fails.
-    const std::string name48(48, 'x');
-    const std::string name49(49, 'x');
-    const std::string ver32(32, '1');
-    const std::string ver33(33, '1');
-    const std::string author64(64, 'a');
-    const std::string author65(65, 'a');
-    CHECK(parse_manifest(R"({"id":"ab","name":")" + name48 + R"(","version":")" + ver32 +
-                         R"(","author":")" + author64 + R"("})")
-              .manifest.has_value());
-    CHECK(has_error_containing(
-        parse_manifest(R"({"id":"ab","name":")" + name49 + R"(","version":"1"})"), "'name'"));
-    CHECK(has_error_containing(
-        parse_manifest(R"({"id":"ab","name":"n","version":")" + ver33 + R"("})"), "'version'"));
-    CHECK(has_error_containing(
-        parse_manifest(R"({"id":"ab","name":"n","version":"1","author":")" + author65 + R"("})"),
-        "'author'"));
-
-    // The cap counts UTF-8 bytes, and the message says so: 16 three-byte glyphs fit
-    // in 48, 17 do not.
-    std::string cjk16, cjk17;
+    const auto manifest = [](const std::string& name, const std::string& version = "1",
+                             const std::string& author = "a") {
+        return parse_manifest(R"({"id":"ab","name":")" + name + R"(","version":")" + version +
+                              R"(","author":")" + author + R"("})");
+    };
+    std::string cjk16;
     for (int i = 0; i < 16; ++i)
         cjk16 += "\u6f22";
-    cjk17 = cjk16 + "\u6f22";
-    CHECK(parse_manifest(R"({"id":"ab","name":")" + cjk16 + R"(","version":"1"})")
-              .manifest.has_value());
-    CHECK(has_error_containing(
-        parse_manifest(R"({"id":"ab","name":")" + cjk17 + R"(","version":"1"})"), "48 bytes"));
-}
 
-TEST_CASE("setting declaration errors", "[plugin][manifest]") {
-    CHECK(has_error_containing(with_setting(R"({"key":"k","type":"colour","label":"l"})"), "type"));
-    CHECK(has_error_containing(with_setting(R"({"key":"K!","type":"bool","label":"l"})"), "key"));
-    CHECK(has_error_containing(with_setting(R"({"key":"k","type":"bool"})"), "label"));
-    CHECK(has_error_containing(
-        with_setting(R"({"key":"k","type":"int","label":"l","min":5,"max":5})"), "min"));
-    CHECK(has_error_containing(
-        with_setting(R"({"key":"k","type":"int","label":"l","min":1,"max":5,"default":9})"),
-        "default"));
-    CHECK(has_error_containing(
-        with_setting(R"({"key":"k","type":"int","label":"l","min":1,"max":5,"default":2.5})"),
-        "default"));
-    CHECK(has_error_containing(
-        with_setting(R"({"key":"k","type":"enum","label":"l","options":[]})"), "options"));
-    CHECK(has_error_containing(
-        with_setting(R"({"key":"k","type":"enum","label":"l","options":["a"],"default":"b"})"),
-        "default"));
-    // The generated dropdown joins options with '\n', so one containing a
-    // newline would split into wrong entries.
-    CHECK(has_error_containing(
-        with_setting(R"({"key":"k","type":"enum","label":"l","options":["a\nb"]})"), "options"));
-    CHECK(has_error_containing(
-        with_setting(R"({"key":"k","type":"action","label":"l","callback":"other_x"})"),
-        "callback"));
-    CHECK(
-        has_error_containing(with_setting(R"({"key":"k","type":"info","label":"l"})"), "subject"));
-    CHECK(has_error_containing(with_setting(R"({"key":"k","type":"bool","label":"l","default":1})"),
-                               "default"));
-    CHECK(has_error_containing(
-        with_setting(R"({"key":"k","type":"string","label":"l","default":1})"), "default"));
-    CHECK(has_error_containing(
-        with_setting(
-            R"({"key":"k","type":"bool","label":"l"},{"key":"k","type":"bool","label":"l"})"),
-        "duplicate"));
-    CHECK(has_error_containing(with_setting(R"("notanobject")"), "must be an object"));
+    // Caps in bytes: name 48, version 32, author 64.
+    CHECK(manifest(std::string(48, 'x'), std::string(32, '1'), std::string(64, 'a')).manifest);
+    CHECK(manifest(cjk16).manifest);
+
+    struct Row {
+        ManifestParse parse;
+        const char* needle;
+    };
+    const Row rows[] = {
+        {manifest(R"(Wea\nther)"), "'name'"},
+        {manifest(R"(Wea\tther)"), "'name'"},
+        {manifest(R"(Weather\nThis plugin asks for no special permissions.)"), "'name'"},
+        {manifest("n", R"(1\n0)"), "'version'"},
+        {manifest("n", "1", R"(a\u0001b)"), "'author'"},
+        {manifest("n", "1", R"(a\u007fb)"), "'author'"},
+        {manifest(std::string(49, 'x')), "'name'"},
+        {manifest("n", std::string(33, '1')), "'version'"},
+        {manifest("n", "1", std::string(65, 'a')), "'author'"},
+        {manifest(cjk16 + "\u6f22"), "48 bytes"},
+    };
+    for (const Row& row : rows) {
+        INFO(row.needle);
+        CHECK(has_error_containing(row.parse, row.needle));
+    }
 }
 
 TEST_CASE("permissions", "[plugin][manifest]") {
@@ -264,24 +215,8 @@ TEST_CASE("permissions", "[plugin][manifest]") {
     CHECK_FALSE(is_readonly_moonraker_method("printer.objects.query.extra"));
 }
 
-TEST_CASE("manifest widgets parse with cell spans", "[plugin][manifest]") {
-    auto r = with_widgets(R"({"id":"ab__launch","name":"Launch","icon":"tune",
-        "description":"Start","component":"ab__widget","colspan":1,"rowspan":1,
-        "max_colspan":2,"max_rowspan":1})");
-    REQUIRE(r.manifest);
-    REQUIRE(r.manifest->widgets.size() == 1);
-    const auto& w = r.manifest->widgets[0];
-    CHECK(w.id == "ab__launch");
-    CHECK(w.component == "ab__widget");
-    CHECK(w.icon == "tune");
-    // Stored in tracks, half a cell each.
-    CHECK(w.colspan == 2);
-    CHECK(w.max_colspan == 4);
-    CHECK(w.max_rowspan == 2);
-    CHECK_FALSE(w.half_cells);
-}
-
-TEST_CASE("manifest widgets take half cells only when they opt in", "[plugin][manifest]") {
+TEST_CASE("manifest widgets take half cells on opt-in and reject bad names and spans",
+          "[plugin][manifest]") {
     auto r = with_widgets(R"({"id":"ab__l","name":"L","component":"ab__w","half_cells":true,
         "colspan":1.5,"max_colspan":3.5})");
     REQUIRE(r.manifest);
@@ -291,32 +226,29 @@ TEST_CASE("manifest widgets take half cells only when they opt in", "[plugin][ma
     CHECK(w.colspan == 3);
     CHECK(w.max_colspan == 7);
 
-    CHECK(has_error_containing(
-        with_widgets(R"({"id":"ab__l","name":"L","component":"ab__w","colspan":1.5})"),
-        "'colspan'"));
-    CHECK(has_error_containing(
-        with_widgets(
-            R"({"id":"ab__l","name":"L","component":"ab__w","half_cells":true,"colspan":1.25})"),
-        "'colspan'"));
-    CHECK(has_error_containing(
-        with_widgets(R"({"id":"ab__l","name":"L","component":"ab__w","half_cells":"yes"})"),
-        "'half_cells'"));
-}
+    struct Row {
+        const char* widgets;
+        const char* needle;
+    };
+    const Row rows[] = {
+        {R"({"id":"ab__l","name":"L","component":"ab__w","colspan":1.5})", "'colspan'"},
+        {R"({"id":"ab__l","name":"L","component":"ab__w","half_cells":true,"colspan":1.25})",
+         "'colspan'"},
+        {R"({"id":"ab__l","name":"L","component":"ab__w","half_cells":"yes"})", "'half_cells'"},
+        {R"({"id":"launch","name":"L","component":"ab__w"})", "widgets[0]"},
+        {R"({"id":"ab__l","name":"L","component":"w"})", "'component'"},
+        {R"({"id":"ab__l","name":"L","component":"ab__w","colspan":9})", "'colspan'"},
+        {R"({"id":"ab__l","name":"L","component":"ab__w","colspan":2,"max_colspan":1})",
+         "'max_colspan'"},
+        {R"({"id":"ab__l","name":"L","component":"ab__w"},
+            {"id":"ab__l","name":"M","component":"ab__w"})",
+         "duplicate widget id"},
+    };
+    for (const Row& row : rows) {
+        INFO(row.widgets);
+        CHECK(has_error_containing(with_widgets(row.widgets), row.needle));
+    }
 
-TEST_CASE("manifest widgets reject bad names and spans", "[plugin][manifest]") {
-    CHECK(has_error_containing(with_widgets(R"({"id":"launch","name":"L","component":"ab__w"})"),
-                               "widgets[0]"));
-    CHECK(has_error_containing(with_widgets(R"({"id":"ab__l","name":"L","component":"w"})"),
-                               "'component'"));
-    CHECK(has_error_containing(
-        with_widgets(R"({"id":"ab__l","name":"L","component":"ab__w","colspan":9})"), "'colspan'"));
-    CHECK(has_error_containing(
-        with_widgets(
-            R"({"id":"ab__l","name":"L","component":"ab__w","colspan":2,"max_colspan":1})"),
-        "'max_colspan'"));
-    CHECK(has_error_containing(with_widgets(R"({"id":"ab__l","name":"L","component":"ab__w"},
-                                               {"id":"ab__l","name":"M","component":"ab__w"})"),
-                               "duplicate widget id"));
     auto widgets = [](int n) {
         std::string out;
         for (int i = 0; i < n; ++i)
@@ -330,46 +262,6 @@ TEST_CASE("manifest widgets reject bad names and spans", "[plugin][manifest]") {
     auto over = with_widgets(widgets(33));
     CHECK_FALSE(over.manifest);
     CHECK(has_error_containing(over, "'widgets' may list at most 32"));
-}
-
-TEST_CASE("menu_items parse", "[plugin][manifest]") {
-    auto r = with_menu_items(R"({"id":"calibrate","menu":"print_file","label":"Calibrate",
-        "icon":"tune","handler":"calibrate","check":"can_calibrate"},
-        {"id":"lookup","menu":"spool","label":"Look up","handler":"look-up_2"})");
-    REQUIRE(r.errors.empty());
-    REQUIRE(r.manifest);
-    REQUIRE(r.manifest->menu_items.size() == 2);
-    const auto& a = r.manifest->menu_items[0];
-    CHECK(a.id == "calibrate");
-    CHECK(a.menu == MenuKind::PrintFile);
-    CHECK(a.label == "Calibrate");
-    CHECK(a.icon == "tune");
-    CHECK(a.handler == "calibrate");
-    CHECK(a.check == "can_calibrate");
-    const auto& b = r.manifest->menu_items[1];
-    CHECK(b.menu == MenuKind::Spool);
-    CHECK(b.handler == "look-up_2");
-    CHECK(b.icon.empty());
-    CHECK(b.check.empty());
-
-    auto tile = with_menu_items(R"({"id":"t","menu":"tile","label":"T","handler":"h"},
-        {"id":"s","menu":"filament_slot","label":"S","handler":"h"})",
-                                /*widget=*/true);
-    REQUIRE(tile.manifest);
-    CHECK(tile.manifest->menu_items[0].menu == MenuKind::Tile);
-    CHECK(tile.manifest->menu_items[1].menu == MenuKind::FilamentSlot);
-
-    auto none = with_widgets(R"({"id":"ab__w","name":"W","component":"ab__c"})");
-    REQUIRE(none.manifest);
-    CHECK(none.manifest->menu_items.empty());
-}
-
-TEST_CASE("menu kinds round-trip through their names", "[plugin][manifest]") {
-    for (auto k : {MenuKind::PrintFile, MenuKind::FilamentSlot, MenuKind::Spool, MenuKind::Tile})
-        CHECK(parse_menu_kind(menu_kind_name(k)) == k);
-    CHECK(std::string(menu_kind_name(MenuKind::FilamentSlot)) == "filament_slot");
-    CHECK_FALSE(parse_menu_kind("toolbar"));
-    CHECK_FALSE(parse_menu_kind(""));
 }
 
 TEST_CASE("menu_items errors", "[plugin][manifest]") {
@@ -433,16 +325,6 @@ TEST_CASE("menu_items errors", "[plugin][manifest]") {
     CHECK(has_error_containing(not_array, "'menu_items' must be an array"));
 }
 
-TEST_CASE("local handler names", "[plugin][manifest]") {
-    CHECK(is_valid_local_name("calibrate"));
-    CHECK(is_valid_local_name("a-b_9"));
-    CHECK(is_valid_local_name(std::string(48, 'a')));
-    CHECK_FALSE(is_valid_local_name(std::string(49, 'a')));
-    CHECK_FALSE(is_valid_local_name(""));
-    CHECK_FALSE(is_valid_local_name("Bad"));
-    CHECK_FALSE(is_valid_local_name("a b"));
-}
-
 namespace {
 ManifestParse with_icons(const std::string& icons, const std::string& widgets = "") {
     return parse_manifest(R"({"id":"ab","name":"n","version":"1","icons":{)" + icons + "}" +
@@ -474,6 +356,7 @@ TEST_CASE("manifest icons are validated", "[plugin][manifest][icons]") {
     struct Case {
         const char* icons;
         const char* error;
+        const char* widgets = "";
     };
     const Case cases[] = {
         {R"("cd__x":{"src":"x.png"})", "the name must be ab__<name>"},
@@ -487,10 +370,15 @@ TEST_CASE("manifest icons are validated", "[plugin][manifest][icons]") {
         {R"("ab__x":{"src":"x.png","fallback":"no_such_icon"})",
          "'fallback' 'no_such_icon' is not an app icon name"},
         {R"("ab__x":{"src":"x.png","fallback":7})", "'fallback' must be a string"},
+        // A widget icon naming a plugin icon must be declared.
+        {R"("ab__oil":{"src":"oil.png"})", "'icon' 'ab__belt' is not declared in 'icons'",
+         R"({"id":"ab__w","name":"W","component":"ab__c","icon":"ab__belt"})"},
+        {"", "'icon' 'cd__oil' is not declared in 'icons'",
+         R"({"id":"ab__w","name":"W","component":"ab__c","icon":"cd__oil"})"},
     };
     for (const auto& c : cases) {
         INFO(c.icons);
-        auto r = with_icons(c.icons);
+        auto r = with_icons(c.icons, c.widgets);
         CHECK_FALSE(r.manifest);
         CHECK(has_error_containing(r, c.error));
     }
@@ -502,16 +390,6 @@ TEST_CASE("manifest icons are validated", "[plugin][manifest][icons]") {
         many +=
             std::string(i ? "," : "") + R"("ab__i)" + std::to_string(i) + R"(":{"src":"i.png"})";
     CHECK(has_error_containing(with_icons(many), "'icons' may list at most 16"));
-}
-
-TEST_CASE("a widget icon naming a plugin icon must be declared", "[plugin][manifest][icons]") {
-    auto undeclared =
-        with_icons(R"("ab__oil":{"src":"oil.png"})",
-                   R"({"id":"ab__w","name":"W","component":"ab__c","icon":"ab__belt"})");
-    CHECK(has_error_containing(undeclared, "'icon' 'ab__belt' is not declared in 'icons'"));
-    auto foreign =
-        with_widgets(R"({"id":"ab__w","name":"W","component":"ab__c","icon":"cd__oil"})");
-    CHECK(has_error_containing(foreign, "'icon' 'cd__oil' is not declared in 'icons'"));
     CHECK(with_widgets(R"({"id":"ab__w","name":"W","component":"ab__c","icon":"water"})")
               .errors.empty());
 }

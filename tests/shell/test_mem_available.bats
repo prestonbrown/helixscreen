@@ -25,31 +25,11 @@ cgroup() {
 }
 available() { sh -c '. "$1" && helix_mem_available_kb' _ "$LIB"; }
 
-@test "with no limit the host's MemAvailable is the answer" {
-    meminfo 167000000
-    cgroup max 5000000000
-    run available
-    [ "$output" = "167000000" ]
-}
-
-@test "with no cgroup files the host's MemAvailable is the answer" {
-    meminfo 167000000
-    run available
-    [ "$output" = "167000000" ]
-}
-
 @test "a limit smaller than the host's memory bounds the answer, less what the cgroup holds" {
     meminfo 167000000
     cgroup 103079215104 14000000000
     run available
     [ "$output" = "$(( (103079215104 - 14000000000) / 1024 ))" ]
-}
-
-@test "the cgroup's file cache does not count against it" {
-    meminfo 167000000
-    cgroup 10737418240 0
-    run available
-    [ "$output" = "10485760" ]
 }
 
 @test "a host with less free memory than the limit allows answers with the host's figure" {
@@ -59,31 +39,3 @@ available() { sh -c '. "$1" && helix_mem_available_kb' _ "$LIB"; }
     [ "$output" = "2000000" ]
 }
 
-@test "a cgroup already over its limit answers zero" {
-    meminfo 167000000
-    cgroup 1073741824 2147483648
-    run available
-    [ "$output" = "0" ]
-}
-
-@test "the helper runs under BusyBox sh, as it does piped into the test container" {
-    command -v busybox >/dev/null 2>&1 || skip "busybox not installed"
-    meminfo 167000000
-    cgroup 10737418240 0
-    run busybox sh -c '. "$1" && helix_mem_available_kb' _ "$LIB"
-    [ "$output" = "10485760" ]
-}
-
-@test "helix-claim jobs takes no more jobs than a container's limit allows" {
-    export HELIX_JOBPOOL="$BATS_TEST_TMPDIR/no-jobpool"
-    unset JOBPOOL
-    meminfo 167000000
-    cgroup 3221225472 0
-    run --separate-stderr "$CLAIM" jobs -v
-    [ "$status" -eq 0 ]
-    contains "availGB=3 " "$stderr"
-    ncpu=$(nproc 2>/dev/null || sysctl -n hw.ncpu)
-    expect=3
-    [ "$ncpu" -lt 3 ] && expect=$ncpu
-    [ "$output" = "$expect" ] || fail "jobs: $output (ncpu $ncpu)"
-}

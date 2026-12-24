@@ -124,6 +124,8 @@ constexpr const char* kGithubDownloadPrefix =
 /// channel manifest and install.sh a signature to.
 constexpr size_t kMaxReleaseManifestBytes = 4u << 20;
 constexpr size_t kMaxReleaseSignatureBytes = 1024;
+// A .pqsig is two signatures in base64, about 28 KB.
+constexpr size_t kMaxPqSignatureBytes = 64 * 1024;
 /// GitHub's releases/latest answer: one release, about 70 KB.
 constexpr size_t kMaxGithubReleaseBytes = 1u << 20;
 /// GitHub's releases list: a page of 30 releases with their notes, about 2.6 MB.
@@ -925,19 +927,35 @@ bool parse_release_manifest(const std::string& json_str, UpdateChecker::ReleaseI
     }
 }
 
-bool parse_signed_release_manifest(const std::string& json_str, int sig_status,
-                                   const std::string& sig_body, std::string_view channel,
+namespace {
+
+// Whether both signature files of @p what ("manifest", "release manifest") were fetched; when
+// not, @p error says which is missing.
+bool signatures_fetched(const FetchedSignatures& sigs, const std::string& what,
+                        std::string& error) {
+    for (const auto& [status, name] : {std::pair{sigs.minisig_status, "signature"},
+                                       std::pair{sigs.pqsig_status, "post-quantum signature"}}) {
+        if (status == 200)
+            continue;
+        error = status == 0
+                    ? "could not fetch the " + what + " " + name
+                    : what + " is not signed (" + name + " HTTP " + std::to_string(status) + ")";
+        return false;
+    }
+    return true;
+}
+
+} // namespace
+
+bool parse_signed_release_manifest(const std::string& json_str, const FetchedSignatures& sigs,
+                                   std::string_view channel,
                                    const release_signature::ChannelKeys& keys,
                                    UpdateChecker::ReleaseInfo& info, std::string& error,
                                    const std::vector<std::string>& asset_keys) {
-    if (sig_status != 200) {
-        error = sig_status == 0
-                    ? "could not fetch the manifest signature"
-                    : "manifest is not signed (signature HTTP " + std::to_string(sig_status) + ")";
+    if (!signatures_fetched(sigs, "manifest", error))
         return false;
-    }
-    const auto verdict =
-        release_signature::verify_channel_manifest(json_str, sig_body, channel, keys);
+    const auto verdict = release_signature::verify_channel_manifest(
+        json_str, {sigs.minisig, sigs.pqsig}, channel, keys);
     if (verdict != release_signature::Verdict::Ok) {
         error = std::string("manifest signature refused: ") + release_signature::describe(verdict);
         return false;
@@ -1001,24 +1019,22 @@ size_t download_first_available(const std::vector<std::string>& urls,
     return 0;
 }
 
-bool parse_signed_github_release_manifest(const std::string& json_str, int sig_status,
-                                          const std::string& sig_body, const std::string& tag,
+bool parse_signed_github_release_manifest(const std::string& json_str,
+                                          const FetchedSignatures& sigs, const std::string& tag,
                                           std::string_view channel,
                                           const release_signature::ChannelKeys& keys,
                                           UpdateChecker::ReleaseInfo& info, std::string& error,
                                           const std::vector<std::string>& asset_keys) {
-    if (sig_status != 200) {
-        error = sig_status == 0 ? "could not fetch the release manifest signature"
-                                : "release manifest is not signed (signature HTTP " +
-                                      std::to_string(sig_status) + ")";
+    if (!signatures_fetched(sigs, "release manifest", error))
         return false;
-    }
-    if (json_str.size() > kMaxReleaseManifestBytes || sig_body.size() > kMaxReleaseSignatureBytes) {
+    if (json_str.size() > kMaxReleaseManifestBytes ||
+        sigs.minisig.size() > kMaxReleaseSignatureBytes ||
+        sigs.pqsig.size() > kMaxPqSignatureBytes) {
         error = "release manifest or signature is too large";
         return false;
     }
-    const auto verdict =
-        release_signature::verify_release_manifest(json_str, sig_body, tag, channel, keys);
+    const auto verdict = release_signature::verify_release_manifest(
+        json_str, {sigs.minisig, sigs.pqsig}, tag, channel, keys);
     if (verdict != release_signature::Verdict::Ok) {
         error = std::string("release manifest signature refused: ") +
                 release_signature::describe(verdict);
@@ -1039,19 +1055,26 @@ bool parse_signed_github_release_manifest(const std::string& json_str, int sig_s
 
 namespace {
 
-/// A signed manifest and its `.minisig`, as fetched.
+/// A signed manifest and its two signature files, as fetched.
 struct SignedManifestFetch {
     HttpGetResult manifest;
-    HttpGetResult sig; ///< status 0 also when the signature was never asked for
+    FetchedSignatures sigs; ///< statuses 0 also when the signatures were never asked for
 };
 
-/// Fetches @p manifest_url and, only when that answers 200, its `.minisig`, each within its
-/// size limit.
+/// Fetches @p manifest_url and, only when that answers 200, its `.minisig` and `.pqsig`, each
+/// within its size limit.
 SignedManifestFetch fetch_signed_manifest(const std::string& manifest_url, const HttpGet& get) {
     SignedManifestFetch out;
     out.manifest = get(manifest_url, kMaxReleaseManifestBytes);
-    if (out.manifest.status == 200)
-        out.sig = get(manifest_url + ".minisig", kMaxReleaseSignatureBytes);
+    if (out.manifest.status != 200)
+        return out;
+    auto minisig = get(manifest_url + ".minisig", kMaxReleaseSignatureBytes);
+    out.sigs.minisig_status = minisig.status;
+    out.sigs.minisig = std::move(minisig.body);
+    auto pqsig = get(manifest_url + std::string(release_signature::kPqSignatureSuffix),
+                     kMaxPqSignatureBytes);
+    out.sigs.pqsig_status = pqsig.status;
+    out.sigs.pqsig = std::move(pqsig.body);
     return out;
 }
 
@@ -1085,9 +1108,9 @@ verify_github_fallback_release(const UpdateChecker::ReleaseInfo& api_release,
     }
     UpdateChecker::ReleaseInfo verified;
     std::string error;
-    if (!parse_signed_github_release_manifest(fetched.manifest.body, fetched.sig.status,
-                                              fetched.sig.body, api_release.tag_name, channel, keys,
-                                              verified, error, asset_keys)) {
+    if (!parse_signed_github_release_manifest(fetched.manifest.body, fetched.sigs,
+                                              api_release.tag_name, channel, keys, verified, error,
+                                              asset_keys)) {
         spdlog::error("[UpdateChecker] {} refused: {}", manifest_url, error);
         return api_release;
     }
@@ -3625,15 +3648,21 @@ void UpdateChecker::check_for_updates(Callback callback) {
     warn_legacy_update_url_keys(config);
     const auto update_urls = helix::config_trust::read_update_urls();
     cached_dev_url_ = update_urls.dev_url;
-    // A key named in update_urls.json replaces both compiled-in keys on every channel.
-    if (update_urls.release_pubkey.empty()) {
-        cached_release_pubkey_ = std::string(helix::release_signature::kTrustedKeys.release);
-        cached_dev_pubkey_ = std::string(helix::release_signature::kTrustedKeys.dev);
+    // Keys named in update_urls.json replace every compiled-in key on every channel; naming
+    // only one of the two leaves the other empty, so nothing verifies.
+    if (update_urls.release_pubkey.empty() && update_urls.release_pq_pubkeys.empty()) {
+        const auto& trusted = helix::release_signature::kTrustedKeys;
+        cached_release_pubkey_ = std::string(trusted.release);
+        cached_dev_pubkey_ = std::string(trusted.dev);
+        cached_release_pq_pubkeys_ = std::string(trusted.release_pq);
+        cached_dev_pq_pubkeys_ = std::string(trusted.dev_pq);
     } else {
         cached_release_pubkey_ = update_urls.release_pubkey;
+        cached_release_pq_pubkeys_ = update_urls.release_pq_pubkeys;
         cached_dev_pubkey_.clear();
-        spdlog::warn("[UpdateChecker] release manifests are checked against the key in "
-                     "update_urls.json, not the release key");
+        cached_dev_pq_pubkeys_.clear();
+        spdlog::warn("[UpdateChecker] release manifests are checked against the keys in "
+                     "update_urls.json, not the release keys");
     }
     cached_r2_base_url_ = effective_r2_base_url();
 
@@ -4801,10 +4830,11 @@ UpdateChecker::ManifestFetch UpdateChecker::fetch_verified_manifest(const std::s
         return ManifestFetch::Unreachable;
     }
 
-    const helix::release_signature::ChannelKeys keys{cached_release_pubkey_, cached_dev_pubkey_};
-    if (!helix::parse_signed_release_manifest(fetched.manifest.body, fetched.sig.status,
-                                              fetched.sig.body, channel, keys, info, error,
-                                              this_build_release_asset_keys())) {
+    const helix::release_signature::ChannelKeys keys{cached_release_pubkey_, cached_dev_pubkey_,
+                                                     cached_release_pq_pubkeys_,
+                                                     cached_dev_pq_pubkeys_};
+    if (!helix::parse_signed_release_manifest(fetched.manifest.body, fetched.sigs, channel, keys,
+                                              info, error, this_build_release_asset_keys())) {
         spdlog::error("[UpdateChecker] {} refused: {}", manifest_url, error);
         return ManifestFetch::Refused;
     }
@@ -4921,7 +4951,9 @@ bool UpdateChecker::fetch_github_list_release(std::string_view channel,
 }
 
 void UpdateChecker::verify_github_release(ReleaseInfo& info, std::string_view channel) {
-    const helix::release_signature::ChannelKeys keys{cached_release_pubkey_, cached_dev_pubkey_};
+    const helix::release_signature::ChannelKeys keys{cached_release_pubkey_, cached_dev_pubkey_,
+                                                     cached_release_pq_pubkeys_,
+                                                     cached_dev_pq_pubkeys_};
     info = helix::verify_github_fallback_release(info, HELIX_VERSION, channel,
                                                  cancellable_http_get(cancelled_), keys,
                                                  this_build_release_asset_keys());

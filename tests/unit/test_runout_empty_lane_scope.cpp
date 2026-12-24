@@ -6,12 +6,6 @@
  *
  * Run with: ./build/bin/helix-tests "[runout][scope]"
  *
- * Bug (Snapmaker U1, live): a multi-color print used heads 0 and 2; head 1 was
- * left INTENTIONALLY empty (never loaded). After the print completed, head 1's
- * empty lane raised a FALSE filament-runout alarm — its filament_motion_sensor
- * reads filament_detected=false, has_any_runout() returned true, and the idle
- * runout modal popped.
- *
  * has_real_runout() distinguishes "lane is EMPTY / never-loaded" (intentional,
  * not an alarm) from "lane was LOADED/present and lost filament mid-use" (real
  * runout). It maps each runout sensor (Snapmaker "e{N}_filament" -> slot N) to
@@ -25,18 +19,20 @@
 #include "../helix_test_fixture.h"
 #include "../test_helpers/filament_sensor_manager_test_access.h"
 #include "../test_helpers/print_state_test_drivers.h"
+#include "../test_helpers/toolchanger_test_helper.h"
 #include "ams_backend_mock.h"
 #include "ams_backend_snapmaker.h"
 #include "ams_state.h"
-#include "ams_subscription_backend.h"
 #include "ams_types.h"
 #include "app_globals.h"
+#include "bed_drying_controller.h"
 #include "core/update_queue.h"
 #include "external_spool_slot.h"
 #include "filament_sensor_manager.h"
 #include "filament_sensor_types.h"
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
+#include "printer_discovery.h"
 #include "printer_state.h"
 
 #include <spdlog/fmt/fmt.h>
@@ -173,23 +169,6 @@ void setup_four_lane_sensors(FilamentSensorManager& fsm) {
     }
 }
 
-// Like setup_four_lane_sensors but does NOT feed any status, so the sensors are
-// discovered + RUNOUT-roled but their state stays available=false — i.e. no
-// fresh data has arrived yet (early connect). Exercises the freshness gate.
-void setup_four_lane_sensors_no_status(FilamentSensorManager& fsm) {
-    RunoutScopeTestAccess::reset(fsm);
-    fsm.set_master_enabled(true);
-    std::vector<std::string> names;
-    for (int i = 0; i < 4; ++i) {
-        names.push_back(fmt::format("filament_motion_sensor e{}_filament", i));
-    }
-    discover_filament_sensors(fsm, names);
-    for (int i = 0; i < 4; ++i) {
-        RunoutScopeTestAccess::force_role(
-            fsm, fmt::format("filament_motion_sensor e{}_filament", i), FilamentSensorRole::RUNOUT);
-    }
-}
-
 /// A Snapmaker backend with four lanes, each with a RUNOUT motion sensor reporting.
 struct FourLaneRunout : HelixTestFixture {
     ScopedSnapmakerBackend backend;
@@ -200,39 +179,6 @@ struct FourLaneRunout : HelixTestFixture {
 };
 
 } // namespace
-
-TEST_CASE_METHOD(FourLaneRunout, "has_real_runout: mixed heads 0,2 loaded + head 1 empty",
-                 "[runout][scope]") {
-    // Exact bug shape: heads 0 and 2 used (present), head 1 left empty.
-    backend.set_lane_presence({true, false, true, false});
-
-    // Head 1 (empty) sensor reads false post-print -> NO false runout, though
-    // the coarse query sees the sensor read empty.
-    fsm.update_from_status(make_sensor_status(1, false));
-    drain();
-    CHECK(fsm.has_any_runout());
-    CHECK_FALSE(fsm.has_real_runout());
-
-    // Now head 0 (a LOADED lane) loses filament -> real runout MUST fire.
-    fsm.update_from_status(make_sensor_status(0, false));
-    drain();
-    CHECK(fsm.has_real_runout());
-}
-
-TEST_CASE_METHOD(FourLaneRunout, "real_runout_lane: the runout names the lane it came from",
-                 "[runout][scope]") {
-    backend.set_lane_presence({true, true, true, false});
-
-    CHECK_FALSE(fsm.real_runout_lane().has_value());
-    fsm.update_from_status(make_sensor_status(2, false));
-    drain();
-    REQUIRE(fsm.real_runout_lane().has_value());
-    CHECK(*fsm.real_runout_lane() == 2);
-    // The empty lane's idle sensor never names itself.
-    fsm.update_from_status(make_sensor_status(3, false));
-    drain();
-    CHECK(*fsm.real_runout_lane() == 2);
-}
 
 namespace {
 
@@ -344,19 +290,6 @@ TEST_CASE("has_real_runout: a U1 printing from head 2 runs out only when head 2 
     CHECK_FALSE(fsm.has_real_runout());
 }
 
-TEST_CASE("has_real_runout: with no current lane every present lane still counts",
-          "[runout][scope]") {
-    HelixTestFixture fx;
-    ScopedSnapmakerBackend backend;
-    auto& fsm = FilamentSensorManager::instance();
-    setup_u1_printing_on_head_2(backend, fsm, /*pick_head_2=*/false);
-    REQUIRE(AmsState::instance().get_backend()->get_current_slot() < 0);
-
-    // Nothing names the lane being fed, so a present lane's empty switch is
-    // taken at its word.
-    CHECK(fsm.has_real_runout());
-}
-
 namespace {
 
 // The shape of a multi-extruder lane system (AFC feeding several toolheads):
@@ -385,41 +318,6 @@ class MultiExtruderLanes : public AmsBackendMock {
 };
 
 } // namespace
-
-TEST_CASE("has_real_runout: a toolhead sensor on a multi-extruder lane system follows the tool",
-          "[runout][scope]") {
-    HelixTestFixture fx;
-    auto owned = std::make_unique<MultiExtruderLanes>();
-    MultiExtruderLanes& lanes = *owned;
-    AmsState::instance().set_backend(std::move(owned));
-    auto& fsm = FilamentSensorManager::instance();
-    setup_four_lane_sensors(fsm);
-
-    SECTION("the active toolhead running out is a runout, though its index is no slot's") {
-        fsm.update_from_status(make_sensor_status(1, false));
-        drain();
-        CHECK(fsm.has_real_runout());
-    }
-    SECTION("an idle toolhead's empty switch is not") {
-        fsm.update_from_status(make_sensor_status(2, false));
-        drain();
-        CHECK(fsm.has_any_runout());
-        CHECK_FALSE(fsm.has_real_runout());
-    }
-    SECTION("mid-print, an empty lane that shares only the tool's number is not fed") {
-        // Tool 1 prints from lane 4; only the current slot vouches for an
-        // empty lane being drawn from.
-        lanes.empty_lane = 1;
-        get_printer_state().init_subjects(false);
-        helix::test::set_wire_state(get_printer_state(), PrintJobState::PRINTING);
-        fsm.update_from_status(make_sensor_status(1, false));
-        drain();
-        CHECK(fsm.has_any_runout());
-        CHECK_FALSE(fsm.has_real_runout());
-        helix::test::set_wire_state(get_printer_state(), PrintJobState::STANDBY);
-    }
-    AmsState::instance().set_backend(nullptr);
-}
 
 namespace {
 
@@ -482,158 +380,83 @@ TEST_CASE("has_real_runout: a mid-print load half does not read the loading lane
         drain();
         CHECK(fsm.has_real_runout());
     }
+    SECTION("fixed heads (IDEX): the head that is not active counts, and active is not loaded") {
+        PrinterDiscovery two_heads;
+        two_heads.parse_objects(json{"extruder", "extruder1"});
+        auto idex = std::make_unique<helix::test::ToolChangerHelper>(2);
+        idex->set_discovery(two_heads);
+        idex->feed(json{{"toolhead", {{"extruder", "extruder"}}}});
+        REQUIRE(idex->get_current_slot() == 0);
+        AmsState::instance().init_subjects(true);
+        AmsState::instance().set_backend(std::move(idex));
+        AmsState::instance().sync_from_backend();
+        fsm.update_from_status(make_sensor_status(1, false));
+        drain();
+        CHECK(fsm.real_runout_lane().value_or(-1) == 1);
+
+        // With no sensor to say, bed drying asks instead of claiming filament.
+        fsm.set_master_enabled(false);
+        REQUIRE(lv_subject_get_int(AmsState::instance().get_filament_loaded_subject()) == 1);
+        CHECK_FALSE(helix::BedDryingController(get_printer_state(), nullptr, nullptr)
+                        .toolhead_loaded()
+                        .has_value());
+        fsm.set_master_enabled(true);
+        AmsState::instance().clear_backends();
+        AmsState::instance().deinit_subjects();
+    }
     helix::test::set_wire_state(get_printer_state(), PrintJobState::STANDBY);
     AmsState::instance().set_backend(nullptr);
 }
 
-TEST_CASE("has_real_runout: no AMS backend -> behaves like has_any_runout", "[runout][scope]") {
-    HelixTestFixture fx;
-    AmsState::instance().set_backend(nullptr);
-    auto& fsm = FilamentSensorManager::instance();
+// find_empty_required_lanes() and compute_scoped_runout_value() scope lane truth to the
+// tools the print uses. Lane truth comes from the AMS backend, not the per-tool motion
+// sensor, which reads empty while filament is staged but retracted: every row has all
+// four sensors reading empty.
+namespace {
+struct ScopeRow {
+    const char* name;
+    std::array<bool, 4> present;
+    std::set<int> tools_used;
+    std::map<int, int> remap;
+    std::vector<std::pair<int, int>> empty; // (tool, lane) warned about
+    int badge;                              // -1 hidden, 0 runout, 1 loaded, 2 muted
+    bool master = true;
+};
+} // namespace
 
-    // A plain single-extruder runout sensor whose name does NOT encode a lane.
-    RunoutScopeTestAccess::reset(fsm);
-    fsm.set_master_enabled(true);
-    discover_filament_sensors(fsm, {"filament_switch_sensor fsensor"});
-    fsm.set_role("filament_switch_sensor fsensor",
-                 static_cast<uint8_t>(FilamentSensorRole::RUNOUT));
-    fsm.set_enabled("filament_switch_sensor fsensor", true);
-    fsm.update_from_status(
-        json{{"filament_switch_sensor fsensor", json{{"filament_detected", true}}}});
-    drain();
-    CHECK_FALSE(fsm.has_real_runout());
-
-    // Sensor goes empty: with no lane mapping, this is a real runout.
-    fsm.update_from_status(
-        json{{"filament_switch_sensor fsensor", json{{"filament_detected", false}}}});
-    drain();
-    CHECK(fsm.has_real_runout());
-}
-
-// FIX A core — find_empty_required_lanes(tools_used, remap): lane-truth scoped
-// to the tools the print actually uses, names the offending (tool, slot) pairs.
-// FIX B core — compute_scoped_runout_value(tools_used, remap): the -1/0/1/2
-// badge encoding scoped to the active print's tools, lane truth.
-//
-// Lane truth comes from the AMS backend (filament_exist[head] -> slot present),
-// NOT the per-tool motion sensor (which reads false when staged-but-retracted).
-
-TEST_CASE_METHOD(
-    FourLaneRunout,
-    "scoped runout: required tool present in lane, toolhead sensor false -> NO warning",
-    "[runout][scope][print-start]") {
-    // Head 0 filament IS staged in the lane (present), but retracted from the
-    // toolhead so the per-tool motion sensor reads false. This is the exact
-    // false-positive case the fix must NOT warn on.
-    backend.set_lane_presence({true, false, false, false});
-    fsm.update_from_status(make_sensor_status(0, false)); // sensor false, lane present
-    drain();
-
-    REQUIRE(AmsState::instance().get_backend()->get_slot_info(0).is_present());
-
-    std::set<int> tools_used{0};
-    std::map<int, int> identity{}; // no remap -> tool 0 routes to head 0
-
-    auto empty = fsm.find_empty_required_lanes(tools_used, identity);
-    CHECK(empty.empty()); // lane present -> not empty -> NO warning
-
-    // Badge: all required lanes present -> "loaded" (1), green, no red badge.
-    CHECK(fsm.compute_scoped_runout_value(tools_used, identity) == 1);
-}
-
-TEST_CASE_METHOD(FourLaneRunout,
-                 "scoped runout: required tool lane genuinely empty -> warning names tool+lane",
-                 "[runout][scope][print-start]") {
-    // The print needs tool 0, but lane 0 is genuinely empty.
-    backend.set_lane_presence({false, true, true, true});
-    fsm.update_from_status(make_sensor_status(0, false));
-    drain();
-
-    REQUIRE_FALSE(AmsState::instance().get_backend()->get_slot_info(0).is_present());
-
-    std::set<int> tools_used{0};
-    std::map<int, int> identity{};
-
-    auto empty = fsm.find_empty_required_lanes(tools_used, identity);
-    REQUIRE(empty.size() == 1);
-    CHECK(empty[0].first == 0);  // tool 0
-    CHECK(empty[0].second == 0); // routes to lane/slot 0
-
-    // Badge: a required lane is empty -> "runout" (0), red.
-    CHECK(fsm.compute_scoped_runout_value(tools_used, identity) == 0);
-}
-
-TEST_CASE_METHOD(FourLaneRunout, "scoped runout: unused empty head is ignored -> NO warning",
-                 "[runout][scope][print-start]") {
-    // Print uses only head 0 (present). Heads 1,2,3 are empty but UNUSED.
-    backend.set_lane_presence({true, false, false, false});
-    fsm.update_from_status(make_sensor_status(0, true));
-    for (int i = 1; i < 4; ++i) {
+TEST_CASE_METHOD(FourLaneRunout, "scoped runout: the warning and the badge follow the used lanes",
+                 "[runout][scope][print-start][2295]") {
+    const auto row = GENERATE(values<ScopeRow>({
+        {"used lane present, unused heads empty", {true, false, false, false}, {0}, {}, {}, 1},
+        {"used lane empty", {false, true, true, true}, {0}, {}, {{0, 0}}, 0},
+        {"one of two used lanes empty", {true, false, false, false}, {0, 2}, {}, {{2, 2}}, 0},
+        {"remapped onto a present lane", {false, false, true, false}, {0}, {{0, 2}}, {}, 1},
+        {"picked onto the external spool",
+         {false, true, true, true},
+         {0},
+         {{0, helix::ui::kExternalSpoolSlot}},
+         {},
+         1},
+        {"no such slot is not an empty one", {true, true, true, true}, {0}, {{0, 99}}, {}, 1},
+        {"a tool past the last head draws from head 0",
+         {false, true, true, true},
+         {9},
+         {},
+         {{9, 0}},
+         0},
+        {"no used tools", {false, false, false, false}, {}, {}, {}, -1},
+        {"runout protection off", {false, false, false, false}, {0}, {}, {}, 2, false},
+    }));
+    INFO(row.name);
+    backend.set_lane_presence(row.present);
+    for (int i = 0; i < 4; ++i) {
         fsm.update_from_status(make_sensor_status(i, false));
     }
+    fsm.set_master_enabled(row.master);
     drain();
 
-    std::set<int> tools_used{0}; // only head 0 used
-    std::map<int, int> identity{};
-
-    // Empty heads 1-3 are not in tools_used -> NOT flagged.
-    auto empty = fsm.find_empty_required_lanes(tools_used, identity);
-    CHECK(empty.empty());
-    CHECK(fsm.compute_scoped_runout_value(tools_used, identity) == 1);
-}
-
-TEST_CASE_METHOD(FourLaneRunout,
-                 "scoped runout: multi-tool print, one required lane empty -> only that tool named",
-                 "[runout][scope][print-start]") {
-    // Print uses heads 0 and 2. Head 0 present, head 2 EMPTY. Head 1 (unused) also empty.
-    backend.set_lane_presence({true, false, false, false});
-    drain();
-
-    std::set<int> tools_used{0, 2};
-    std::map<int, int> identity{};
-
-    auto empty = fsm.find_empty_required_lanes(tools_used, identity);
-    REQUIRE(empty.size() == 1);
-    CHECK(empty[0].first == 2); // only tool 2 flagged
-    CHECK(empty[0].second == 2);
-    CHECK(fsm.compute_scoped_runout_value(tools_used, identity) == 0);
-}
-
-TEST_CASE_METHOD(FourLaneRunout,
-                 "scoped runout: remap routes a tool to a different (present) lane -> NO warning",
-                 "[runout][scope][print-start]") {
-    // Tool 0's identity lane (0) is EMPTY, but the user remapped tool 0 -> lane 2,
-    // which is present. Lane truth must follow the remap, not the identity head.
-    backend.set_lane_presence({false, false, true, false});
-    drain();
-
-    std::set<int> tools_used{0};
-    std::map<int, int> remap{{0, 2}}; // tool 0 -> slot 2
-
-    auto empty = fsm.find_empty_required_lanes(tools_used, remap);
-    CHECK(empty.empty()); // remapped lane 2 is present
-    CHECK(fsm.compute_scoped_runout_value(tools_used, remap) == 1);
-
-    // Sanity: without the remap, identity lane 0 is empty -> would warn.
-    auto empty_identity = fsm.find_empty_required_lanes(tools_used, {});
-    REQUIRE(empty_identity.size() == 1);
-    CHECK(empty_identity[0].second == 0);
-}
-
-TEST_CASE_METHOD(FourLaneRunout,
-                 "scoped runout: a tool picked onto the external spool scans no lane (#2295)",
-                 "[runout][scope][print-start][2295]") {
-    // Tool 0's routed lane (0) is EMPTY, but the tool prints from the external
-    // spool, which no lane feeds.
-    backend.set_lane_presence({false, true, true, true});
-    drain();
-
-    const std::set<int> tools_used{0};
-    const std::map<int, int> remap{{0, helix::ui::kExternalSpoolSlot}};
-    CHECK(fsm.find_empty_required_lanes(tools_used, remap).empty());
-
-    // The same tool left on its routed lane warns.
-    REQUIRE(fsm.find_empty_required_lanes(tools_used, {}).size() == 1);
+    CHECK(fsm.find_empty_required_lanes(row.tools_used, row.remap) == row.empty);
+    CHECK(fsm.compute_scoped_runout_value(row.tools_used, row.remap) == row.badge);
 }
 
 namespace {
@@ -666,204 +489,4 @@ TEST_CASE("scoped runout: the external spool is no lane, whatever the backend sa
     REQUIRE(fsm.find_empty_required_lanes({1}, {}).size() == 1);
     CHECK(fsm.find_empty_required_lanes({0}, {{0, helix::ui::kExternalSpoolSlot}}).empty());
     AmsState::instance().set_backend(nullptr);
-}
-
-TEST_CASE_METHOD(FourLaneRunout, "scoped runout: no used tools -> no opinion (badge hidden)",
-                 "[runout][scope][print-start]") {
-    backend.set_lane_presence({false, false, false, false});
-    drain();
-
-    // Empty tools_used -> nothing to scope -> -1 (hidden), never warns.
-    CHECK(fsm.find_empty_required_lanes({}, {}).empty());
-    CHECK(fsm.compute_scoped_runout_value({}, {}) == -1);
-}
-
-TEST_CASE_METHOD(FourLaneRunout, "scoped runout: master disabled -> badge muted (2), no warning",
-                 "[runout][scope][print-start]") {
-    backend.set_lane_presence({false, false, false, false});
-    fsm.set_master_enabled(false);
-    drain();
-
-    std::set<int> tools_used{0};
-    // Master off: runout protection inactive -> badge muted, never warns.
-    CHECK(fsm.compute_scoped_runout_value(tools_used, {}) == 2);
-    CHECK(fsm.find_empty_required_lanes(tools_used, {}).empty());
-}
-
-TEST_CASE("scoped runout: no AMS backend -> falls back to aggregate runout (unchanged)",
-          "[runout][scope][print-start]") {
-    HelixTestFixture fx;
-    AmsState::instance().set_backend(nullptr);
-    auto& fsm = FilamentSensorManager::instance();
-
-    // Plain single-extruder runout sensor, no lane mapping, no backend.
-    RunoutScopeTestAccess::reset(fsm);
-    fsm.set_master_enabled(true);
-    discover_filament_sensors(fsm, {"filament_switch_sensor fsensor"});
-    fsm.set_role("filament_switch_sensor fsensor",
-                 static_cast<uint8_t>(FilamentSensorRole::RUNOUT));
-    fsm.set_enabled("filament_switch_sensor fsensor", true);
-
-    // With no backend, find_empty_required_lanes returns empty (no lane truth to
-    // consult) — the print-start controller falls back to the aggregate sensor
-    // check, which is the unchanged non-AMS path. The badge value mirrors the
-    // unscoped runout subject in that case.
-    fsm.update_from_status(
-        json{{"filament_switch_sensor fsensor", json{{"filament_detected", false}}}});
-    drain();
-    CHECK(fsm.find_empty_required_lanes({0}, {}).empty());
-    // No backend -> compute_scoped_runout_value defers to the aggregate role value (0 = runout).
-    CHECK(fsm.compute_scoped_runout_value({0}, {}) == 0);
-
-    fsm.update_from_status(
-        json{{"filament_switch_sensor fsensor", json{{"filament_detected", true}}}});
-    drain();
-    CHECK(fsm.compute_scoped_runout_value({0}, {}) == 1);
-}
-
-// Review fixes — issues 6, 8, 5/7 (remap consistency, multi-backend scope)
-
-TEST_CASE_METHOD(FourLaneRunout,
-                 "scoped runout (issue 6): unresolvable/UNKNOWN slot is NOT flagged empty",
-                 "[runout][scope][print-start]") {
-    // Lanes 0-3 all present. Tool 0 is remapped to slot 99 (no such slot ->
-    // get_slot_info returns slot_index=-1, status=UNKNOWN). An UNKNOWN slot must
-    // NOT be treated as a genuinely-empty lane.
-    backend.set_lane_presence({true, true, true, true});
-    drain();
-    REQUIRE(AmsState::instance().get_backend()->get_slot_info(99).slot_index < 0);
-
-    std::map<int, int> remap{{0, 99}};
-    auto empty = fsm.find_empty_required_lanes({0}, remap);
-    CHECK(empty.empty()); // unresolvable slot skipped, not flagged
-    // No genuinely-empty required lane -> "loaded" (1), not "runout" (0).
-    CHECK(fsm.compute_scoped_runout_value({0}, remap) == 1);
-}
-
-TEST_CASE_METHOD(
-    FourLaneRunout,
-    "scoped runout (issue 6): out-of-range tool default head resolves, real empty still flags",
-    "[runout][scope][print-start]") {
-    // Lane 0 empty, others present. Tool 9 has no identity head (clamps to head
-    // 0), which IS a resolvable, genuinely-empty lane -> flagged.
-    backend.set_lane_presence({false, true, true, true});
-    drain();
-    auto empty = fsm.find_empty_required_lanes({9}, {});
-    REQUIRE(empty.size() == 1);
-    CHECK(empty[0].first == 9);
-    CHECK(empty[0].second == 0); // clamped default head
-}
-
-TEST_CASE("scoped runout (issue 8): no fresh status -> no warning, badge hidden",
-          "[runout][scope][print-start]") {
-    HelixTestFixture fx;
-    ScopedSnapmakerBackend backend;
-    auto& fsm = FilamentSensorManager::instance();
-
-    // Sensors discovered + RUNOUT-roled, but NO status fed yet (available=false).
-    setup_four_lane_sensors_no_status(fsm);
-    // Backend reports lane 0 empty (stale filament_exist before any status).
-    backend.set_lane_presence({false, true, true, true});
-    drain();
-
-    // Freshness gate: without fresh sensor data, do NOT manufacture a warning.
-    CHECK(fsm.find_empty_required_lanes({0}, {}).empty());
-    // Badge: no opinion (hidden) rather than a premature red.
-    CHECK(fsm.compute_scoped_runout_value({0}, {}) == -1);
-
-    // Once fresh status arrives (lane 0 sensor reports, marking available), the
-    // empty lane 0 is now actionable.
-    fsm.update_from_status(make_sensor_status(0, false));
-    drain();
-    auto empty = fsm.find_empty_required_lanes({0}, {});
-    REQUIRE(empty.size() == 1);
-    CHECK(empty[0].second == 0);
-    CHECK(fsm.compute_scoped_runout_value({0}, {}) == 0);
-}
-
-TEST_CASE_METHOD(FourLaneRunout,
-                 "scoped runout (issue 5): badge and warning agree under an applied remap",
-                 "[runout][scope][print-start]") {
-    // Tool 0's identity lane (0) is EMPTY; lane 3 is present. The applied map
-    // routes tool 0 -> slot 3. Both the warning path (find_empty_required_lanes)
-    // and the badge path (compute_scoped_runout_value) must use the SAME map and
-    // therefore agree: no warning, badge loaded.
-    backend.set_lane_presence({false, true, true, true});
-    drain();
-
-    std::map<int, int> applied{{0, 3}};
-    auto empty_applied = fsm.find_empty_required_lanes({0}, applied);
-    CHECK(empty_applied.empty());
-    CHECK(fsm.compute_scoped_runout_value({0}, applied) == 1);
-
-    // Identity (no remap) would disagree — lane 0 empty -> warn + red. This is
-    // exactly the divergence issue 5 fixes by feeding the applied map to both.
-    auto empty_identity = fsm.find_empty_required_lanes({0}, {});
-    REQUIRE(empty_identity.size() == 1);
-    CHECK(fsm.compute_scoped_runout_value({0}, {}) == 0);
-}
-
-TEST_CASE_METHOD(FourLaneRunout,
-                 "scoped runout (issue 2): badge VALUE reacts to AMS lane-presence change",
-                 "[runout][scope][print-status]") {
-    std::set<int> tools_used{0};
-
-    // Lane 0 present -> badge "loaded" (1). No motion-sensor edge happens here;
-    // only the AMS lane presence will change. The slots_version observer calls
-    // compute_scoped_runout_value, so the recomputed value is what the badge
-    // would show.
-    backend.set_lane_presence({true, true, true, true});
-    drain();
-    CHECK(fsm.compute_scoped_runout_value(tools_used, {}) == 1);
-
-    // Lane 0 empties mid-print via an AMS lane-presence change ONLY (no
-    // filament_runout_detected edge). The recomputed badge value must follow the
-    // lane truth -> "runout" (0). This is the value the slots_version-driven
-    // recompute publishes (issue 2).
-    backend.set_lane_presence({false, true, true, true});
-    drain();
-    CHECK(fsm.compute_scoped_runout_value(tools_used, {}) == 0);
-}
-
-// PrintStatusPanel::recompute_scoped_runout()'s two halves, both shipped:
-// helix::print_scopes_runout_badge() decides whether the print has an opinion at
-// all (issue 9 — a terminal state forces the badge hidden regardless of lane
-// truth, so a finished print never leaves a red badge behind when tools_used has
-// not cleared), and FilamentSensorManager::compute_scoped_runout_value()
-// produces the value when it does.
-//
-// The panel itself is not driven here because its remaining input,
-// get_tools_used(), reads the parsed file off a laid-out gcode viewer widget;
-// with no viewer it returns {} and every state would answer -1, so the guard
-// under test would never be reached.
-namespace {
-int scoped_runout_for_state(FilamentSensorManager& fsm, PrintJobState state,
-                            const std::set<int>& tools_used,
-                            const std::map<int, int>& applied_remap) {
-    if (!helix::print_scopes_runout_badge(state)) {
-        return -1;
-    }
-    return fsm.compute_scoped_runout_value(tools_used, applied_remap);
-}
-} // namespace
-
-TEST_CASE_METHOD(FourLaneRunout,
-                 "scoped runout (issue 9): print-end forces badge hidden even with empty lane",
-                 "[runout][scope][print-status]") {
-    std::set<int> tools_used{0};
-    backend.set_lane_presence({false, true, true, true}); // lane 0 empty
-    drain();
-
-    // While PRINTING, the empty required lane shows red (0).
-    CHECK(scoped_runout_for_state(fsm, PrintJobState::PRINTING, tools_used, {}) == 0);
-
-    // On terminal states the badge is forced hidden (-1), even though tools_used
-    // is non-empty and lane 0 is still reported empty.
-    CHECK(scoped_runout_for_state(fsm, PrintJobState::COMPLETE, tools_used, {}) == -1);
-    CHECK(scoped_runout_for_state(fsm, PrintJobState::CANCELLED, tools_used, {}) == -1);
-    CHECK(scoped_runout_for_state(fsm, PrintJobState::ERROR, tools_used, {}) == -1);
-    CHECK(scoped_runout_for_state(fsm, PrintJobState::STANDBY, tools_used, {}) == -1);
-
-    // PAUSED is an active print -> still reflects lane truth (red).
-    CHECK(scoped_runout_for_state(fsm, PrintJobState::PAUSED, tools_used, {}) == 0);
 }

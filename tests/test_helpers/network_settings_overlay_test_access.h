@@ -63,10 +63,6 @@ class NetworkSettingsOverlayTestAccess {
                                   const WifiBackend::ConnectionStatus& status) {
         o.apply_wifi_status(status);
     }
-    /// The cached country dropdown, which async country reads write to.
-    static lv_obj_t* country_dropdown(NetworkSettingsOverlay& o) {
-        return o.country_dropdown_;
-    }
     /// The country dropdown's selection subject (0 = not set).
     static helix::Subject& wifi_country_index(NetworkSettingsOverlay& o) {
         return o.wifi_country_index_;
@@ -102,11 +98,6 @@ class NetworkSettingsOverlayTestAccess {
     static void password_connect_clicked(NetworkSettingsOverlay& o) {
         o.handle_password_connect_clicked();
     }
-    /// Open the hidden-network modal, exactly as the "Add other network"
-    /// button does.
-    static void add_other_clicked(NetworkSettingsOverlay& o) {
-        o.handle_add_other_clicked();
-    }
     /// Build the scan rows synchronously, with no network connected — the click
     /// handler reads per-row data only this path attaches.
     static void populate(NetworkSettingsOverlay& o, const std::vector<WiFiNetwork>& networks) {
@@ -135,9 +126,6 @@ class NetworkSettingsOverlayTestAccess {
     }
     static std::string ip(NetworkSettingsOverlay& o) {
         return o.ip_buffer_;
-    }
-    static std::string ip_display(NetworkSettingsOverlay& o) {
-        return o.ip_display_buffer_;
     }
     static std::string mac(NetworkSettingsOverlay& o) {
         return o.mac_buffer_;

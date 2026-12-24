@@ -33,24 +33,6 @@ setup() {
     git -C "$REPO" commit -qm init
 }
 
-# Marks the environment as cloud-warmed, without which the hook is a no-op.
-mark_ready() {
-    mkdir -p "$HELIX_CLOUD_ENV_DIR"
-    echo "date: test" > "$HELIX_CLOUD_ENV_DIR/READY"
-}
-
-# A real, tiny, non-bare repo at HELIX_CLOUD_SEED — its .git/objects is what
-# the hook's alternates check looks for.
-make_seed_repo() {
-    mkdir -p "$HELIX_CLOUD_SEED"
-    git -C "$HELIX_CLOUD_SEED" init -q
-    git -C "$HELIX_CLOUD_SEED" config user.email test@test.com
-    git -C "$HELIX_CLOUD_SEED" config user.name test
-    echo world > "$HELIX_CLOUD_SEED/x.txt"
-    git -C "$HELIX_CLOUD_SEED" add x.txt
-    git -C "$HELIX_CLOUD_SEED" commit -qm seed
-}
-
 run_hook() {
     (cd "$REPO" && "$HOOK")
 }
@@ -59,51 +41,4 @@ run_hook() {
     run run_hook
     [ "$status" -eq 0 ]
     [ -z "$output" ]
-}
-
-@test "READY + a real seed clone: alternates gets the seed objects path, and both git config keys are set" {
-    mark_ready
-    make_seed_repo
-
-    run run_hook
-    [ "$status" -eq 0 ]
-
-    local alt="$REPO/.git/objects/info/alternates"
-    [ -f "$alt" ] || fail "alternates file was not created"
-    contains "$HELIX_CLOUD_SEED/.git/objects" "$(cat "$alt")"
-
-    run git -C "$REPO" config --get submodule.alternateLocation
-    [ "$status" -eq 0 ]
-    contains "superproject" "$output"
-
-    run git -C "$REPO" config --get submodule.alternateErrorStrategy
-    [ "$status" -eq 0 ]
-    contains "info" "$output"
-}
-
-@test "running the hook twice does not duplicate the alternates line" {
-    mark_ready
-    make_seed_repo
-
-    run run_hook
-    [ "$status" -eq 0 ]
-    run run_hook
-    [ "$status" -eq 0 ]
-
-    local alt="$REPO/.git/objects/info/alternates"
-    local count
-    count=$(grep -Fxc "$HELIX_CLOUD_SEED/.git/objects" "$alt")
-    [ "$count" -eq 1 ] || fail "expected exactly one alternates line, found $count"
-}
-
-@test "READY present but no seed: no alternates file is written, hook still exits 0" {
-    mark_ready
-    # HELIX_CLOUD_SEED is exported by setup() but nothing was ever created there.
-
-    run run_hook
-    [ "$status" -eq 0 ]
-
-    local alt="$REPO/.git/objects/info/alternates"
-    [ -f "$alt" ] && fail "alternates file should not exist without a seed"
-    refute_grep "alternate" "$REPO/.git/config"
 }

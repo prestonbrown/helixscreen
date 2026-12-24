@@ -332,22 +332,6 @@ const char* GridLayout::failure_text(PlacementFailure reason) {
     return "placed";
 }
 
-std::pair<std::vector<GridPlacement>, std::vector<GridPlacement>>
-GridLayout::filter_for_grid(GridDimensions dims, const std::vector<GridPlacement>& placements) {
-    std::vector<GridPlacement> fits;
-    std::vector<GridPlacement> does_not_fit;
-
-    for (const auto& p : placements) {
-        if (p.col >= 0 && p.row >= 0 && p.colspan > 0 && p.rowspan > 0 &&
-            p.col + p.colspan <= dims.cols && p.row + p.rowspan <= dims.rows) {
-            fits.push_back(p);
-        } else {
-            does_not_fit.push_back(p);
-        }
-    }
-    return {std::move(fits), std::move(does_not_fit)};
-}
-
 void GridLayout::clear() {
     placements_.clear();
 }

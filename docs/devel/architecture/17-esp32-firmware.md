@@ -56,7 +56,7 @@ flowchart TB
 | [`components/helixapp/wifi_backend_esp.cpp`](../../../firmware/helixscreen-esp32/components/helixapp/wifi_backend_esp.cpp), [`provisioning_esp.cpp`](../../../firmware/helixscreen-esp32/components/helixapp/provisioning_esp.cpp), [`wall_clock_esp.cpp`](../../../firmware/helixscreen-esp32/components/helixapp/wall_clock_esp.cpp) | `WifiBackend` over `esp_wifi`, the first-boot SoftAP portal, SNTP or HTTP-Date clock |
 | [`components/helixnet/esp_moonraker_client.h`](../../../firmware/helixscreen-esp32/components/helixnet/esp_moonraker_client.h) | `EspMoonrakerClient`, the `IMoonrakerClient` over `esp_websocket_client` |
 | [`components/helixnet/esp_http_lane.h`](../../../firmware/helixscreen-esp32/components/helixnet/esp_http_lane.h), [`esp_rest_api.cpp`](../../../firmware/helixscreen-esp32/components/helixnet/esp_rest_api.cpp) | The one HTTP worker and the REST/file-transfer API on top of it |
-| [`components/helixcore/CMakeLists.txt`](../../../firmware/helixscreen-esp32/components/helixcore/CMakeLists.txt) | LVGL + helix-xml build, per-file `-O2`, S3 SIMD blend routines, font shims |
+| [`components/helixcore/CMakeLists.txt`](../../../firmware/helixscreen-esp32/components/helixcore/CMakeLists.txt) | LVGL + helix-xml build, per-file `-O2`, font shims |
 | [`firmware/helixscreen-esp32/sdkconfig.defaults`](../../../firmware/helixscreen-esp32/sdkconfig.defaults) | Every non-default IDF option, each with its measured reason |
 | [`firmware/helixscreen-esp32/partitions.csv`](../../../firmware/helixscreen-esp32/partitions.csv), [`size_budget.json`](../../../firmware/helixscreen-esp32/size_budget.json) | Flash layout; image and internal-DRAM ceilings |
 | [`include/helix_psram_attr.h`](../../../include/helix_psram_attr.h), [`include/psram_thread_stack.h`](../../../include/psram_thread_stack.h) | The two ways shared code moves memory off internal SRAM |
@@ -103,7 +103,7 @@ banned from the subset because each one links libstdc++'s locale machinery; `hel
 
 | Component | Owns |
 |-----------|------|
-| `helixcore` | LVGL from `lib/lvgl` (with `patches/` applied) and `lib/helix-xml`, against the firmware's own `lv_conf.h`. LVGL's draw, core, misc and layout sources and the XML engine compile at `-O2` while the image is `-Os`; the S3 PIE SIMD blend routines come from esp_lvgl_port. Fonts are zero-filled shims that the boot fills from `.bin` faces in the asset partition |
+| `helixcore` | LVGL from `lib/lvgl` (with `patches/` applied) and `lib/helix-xml`, against the firmware's own `lv_conf.h`. LVGL's draw, core, misc and layout sources and the XML engine compile at `-O2` while the image is `-Os`; blending is LVGL's own C code (`LV_DRAW_SW_ASM_NONE`). Fonts are zero-filled shims that the boot fills from `.bin` faces in the asset partition |
 | `helixapp` | The app core from `app_srcs.txt`, plus the firmware's own boot (`app_boot.cpp`), WiFi backend, provisioning portal, wall clock, font aliases and the stubs above |
 | `helixnet` | `EspMoonrakerClient`, `EspHttpLane`, `esp_rest_api.cpp`, and the spdlog / `hv/json.hpp` shims the app includes. The pure decision logic (`reconnect_backoff.h`, `http_lane_queue.h`, `transport_lifecycle.h`, `link_liveness.h`) has no IDF includes, so the desktop suite tests it (`tests/unit/test_esp32_*.cpp`) |
 | `esp_websocket_client` | Espressif's client, vendored at 1.8.0 so the firmware can carry fixes to it (`VENDORED.md`). Its `wss` branch compiles only with `HELIX_WS_TLS=1` |

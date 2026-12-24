@@ -46,32 +46,17 @@ class AmsEditOverlayViewTestAccess {
     void set_working_info(const SlotInfo& info) {
         overlay_.working_info_ = info;
     }
-    void call_update_ui() {
-        overlay_.update_ui();
-    }
     int view() {
         return lv_subject_get_int(&overlay_.view_mode_subject_);
-    }
-    void call_set_view(int v) {
-        overlay_.set_view(v);
     }
     int spool_disagrees() {
         return lv_subject_get_int(&overlay_.spool_disagrees_subject_);
     }
-    int firmware_lacks_material() {
-        return lv_subject_get_int(&overlay_.firmware_lacks_material_subject_);
-    }
     std::string spool_disagreement_text() {
         return lv_subject_get_string(&overlay_.spool_disagreement_text_subject_);
     }
-    std::string selected_family() {
-        return overlay_.sel_.family;
-    }
     bool dirty() {
         return overlay_.is_dirty();
-    }
-    int is_managed() {
-        return lv_subject_get_int(&overlay_.is_managed_subject_);
     }
     int clear_visible() {
         return lv_subject_get_int(&overlay_.clear_visible_subject_);
@@ -113,9 +98,6 @@ class AmsEditOverlayViewTestAccess {
     void scan_spool(const SpoolInfo& spool) {
         overlay_.apply_scanned_spool(spool);
     }
-    void tap_common_spool(size_t index) {
-        overlay_.handle_common_spool(index);
-    }
     static int subject_int(const char* name) {
         return lv_subject_get_int(lv_xml_get_subject(nullptr, name));
     }
@@ -144,9 +126,6 @@ class AmsEditOverlayViewTestAccess {
     int brand_selected() const {
         return lv_subject_get_int(const_cast<lv_subject_t*>(&overlay_.brand_selected_subject_));
     }
-    int product_selected() const {
-        return lv_subject_get_int(const_cast<lv_subject_t*>(&overlay_.product_selected_subject_));
-    }
     size_t panel_product_count() const {
         return overlay_.panel_products_.size();
     }
@@ -164,10 +143,6 @@ class AmsEditOverlayViewTestAccess {
     }
     void call_row_use(size_t row) {
         overlay_.handle_row_use(row);
-    }
-    /// Clear Lane, confirmed.
-    void clear_lane() {
-        overlay_.send_clear(overlay_.clear_from_form());
     }
     void call_add_new_spool() {
         overlay_.handle_add_new_spool();
@@ -235,9 +210,6 @@ class AmsEditOverlayViewTestAccess {
             ids.push_back(overlay_.cached_spools_[r.index].id);
         }
         return ids;
-    }
-    void call_switch_to_editor() {
-        overlay_.set_view(AmsEditOverlay::kViewEditor);
     }
     /// Pick @p option in the named dropdown the way a touch does: set the
     /// widget's selection and send it value_changed, so the XML-registered
@@ -316,9 +288,6 @@ class AmsEditOverlayViewTestAccess {
         }
         return true;
     }
-    std::string detail_comment() const {
-        return overlay_.detail_working_.comment;
-    }
     int detail_id() const {
         return overlay_.detail_working_.id;
     }
@@ -369,18 +338,8 @@ class AmsEditOverlayViewTestAccess {
         change.update_record = true;
         send(std::move(change));
     }
-    /// The form confirmed as a new Spoolman spool, whatever it is still missing.
-    void save_as_new_spool() {
-        send(overlay_.change_from_form(SpoolOp::CreateSpoolman));
-    }
-    void call_repopulate() {
-        overlay_.repopulate();
-    }
     void call_open_color_page() {
         overlay_.open_color_page();
-    }
-    void call_recent_color(int index) {
-        overlay_.handle_recent_color(index);
     }
     /// The color row's shown swatches after the spool's dots, in order.
     std::vector<lv_obj_t*> row_swatches() {

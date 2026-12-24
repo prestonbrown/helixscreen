@@ -1,13 +1,6 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_camera_config_modal.cpp
- * @brief CameraConfigModal's config round trip: the `source` key (which
- *        webcam the widget shows) survives a save, the picker rows mirror the
- *        printer's named webcams, and Automatic clears the key.
- */
-
 #include "lvgl.h"
 
 #if HELIX_HAS_CAMERA
@@ -41,74 +34,60 @@ WebcamInfo cam(const std::string& name, const std::string& service = "mjpegstrea
 
 } // namespace
 
-TEST_CASE_METHOD(LVGLTestFixture, "CameraConfigModal: save carries source through",
+TEST_CASE_METHOD(LVGLTestFixture, "CameraConfigModal: what Save stores for each pick",
                  "[camera][modal][webcam]") {
-    nlohmann::json saved;
-    CameraConfigModal modal("camera", kTestPanel,
-                            [&saved](const nlohmann::json& config) { saved = config; });
+    struct Row {
+        const char* name;
+        nlohmann::json stored;
+        int pick;           // -1: Save without picking
+        int active;         // the row shown as picked at Save
+        const char* source; // empty: the key is absent
+        int rotation;
+        bool flip_h;
+    };
+    const Row rows[] = {
+        // "Bed" is not in the list (rediscovered without it): the preference stays.
+        {"a stored source and transform carry through",
+         {{"source", "Bed"}, {"rotation", 90}, {"flip_h", true}},
+         -1,
+         0,
+         "Bed",
+         90,
+         true},
+        {"wrong-typed fields keep their defaults",
+         {{"source", 5}, {"rotation", 90.0}, {"flip_h", 1}},
+         -1,
+         0,
+         "",
+         0,
+         false},
+        {"a stored name shows as picked", {{"source", "Nozzle"}}, -1, 1, "Nozzle", 0, false},
+        {"picking a row writes its name", nlohmann::json::object(), 2, 2, "Chamber", 0, false},
+        {"Automatic removes the source key", {{"source", "Nozzle"}}, 0, 0, "", 0, false},
+    };
+    for (const auto& row : rows) {
+        INFO(row.name);
+        nlohmann::json saved;
+        CameraConfigModal modal("camera", kTestPanel,
+                                [&saved](const nlohmann::json& config) { saved = config; });
+        Access::load_config(modal, row.stored);
+        Access::publish_sources(modal, {cam("Nozzle"), cam("Chamber", "webrtc-go2rtc")});
+        if (row.pick >= 0) {
+            Access::select_source(modal, row.pick);
+        }
+        for (int i = 0; i < 3; ++i) {
+            CAPTURE(i);
+            CHECK(Access::row_active(modal, i) == (i == row.active ? 1 : 0));
+        }
+        Access::ok(modal);
 
-    Access::load_config(modal, {{"source", "Bed"}, {"rotation", 90}, {"flip_h", true}});
-    // The camera list may not carry "Bed" at all (printer rediscovered without
-    // it); the preference is the user's and must not be dropped for that.
-    Access::publish_sources(modal, {cam("Nozzle")});
-    Access::ok(modal);
-
-    REQUIRE(saved.is_object());
-    CHECK(saved.value("source", "") == "Bed");
-    CHECK(saved.value("rotation", 0) == 90);
-    CHECK(saved.value("flip_h", false) == true);
-    CHECK(saved.value("flip_v", true) == false);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "CameraConfigModal: wrong-typed fields keep their defaults",
-                 "[camera][modal][webcam]") {
-    nlohmann::json saved;
-    CameraConfigModal modal("camera", kTestPanel, [&saved](const nlohmann::json& c) { saved = c; });
-    Access::load_config(modal, {{"source", 5}, {"rotation", 90.0}, {"flip_h", 1}});
-    CHECK(Access::source(modal).empty());
-    Access::publish_sources(modal, {cam("Nozzle")});
-    Access::ok(modal);
-    CHECK((saved["rotation"] == 0 && saved["flip_h"] == false));
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "CameraConfigModal: picking a row writes its name",
-                 "[camera][modal][webcam]") {
-    nlohmann::json saved;
-    CameraConfigModal modal("camera", kTestPanel,
-                            [&saved](const nlohmann::json& config) { saved = config; });
-
-    Access::load_config(modal, nlohmann::json::object());
-    Access::publish_sources(modal, {cam("Nozzle"), cam("Chamber", "webrtc-go2rtc")});
-    CHECK(Access::row_active(modal, 0) == 1); // Automatic
-
-    Access::select_source(modal, 2);
-    CHECK(Access::source(modal) == "Chamber");
-    CHECK(Access::row_active(modal, 0) == 0);
-    CHECK(Access::row_active(modal, 1) == 0);
-    CHECK(Access::row_active(modal, 2) == 1);
-
-    Access::ok(modal);
-    CHECK(saved.value("source", "") == "Chamber");
-    CHECK(saved.value("rotation", -1) == 0);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "CameraConfigModal: Automatic removes the source key",
-                 "[camera][modal][webcam]") {
-    nlohmann::json saved;
-    CameraConfigModal modal("camera", kTestPanel,
-                            [&saved](const nlohmann::json& config) { saved = config; });
-
-    Access::load_config(modal, {{"source", "Nozzle"}});
-    Access::publish_sources(modal, {cam("Nozzle")});
-    CHECK(Access::row_active(modal, 1) == 1);
-
-    Access::select_source(modal, 0);
-    CHECK(Access::row_active(modal, 0) == 1);
-    CHECK(Access::row_active(modal, 1) == 0);
-    Access::ok(modal);
-
-    REQUIRE(saved.is_object());
-    CHECK_FALSE(saved.contains("source"));
+        REQUIRE(saved.is_object());
+        CHECK(saved.contains("source") == (*row.source != '\0'));
+        CHECK(saved.value("source", "") == row.source);
+        CHECK(saved.value("rotation", -1) == row.rotation);
+        CHECK(saved.value("flip_h", !row.flip_h) == row.flip_h);
+        CHECK(saved.value("flip_v", true) == false);
+    }
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "CameraConfigModal: rows mirror the named webcams",
@@ -132,6 +111,18 @@ TEST_CASE_METHOD(LVGLTestFixture, "CameraConfigModal: rows mirror the named webc
     CHECK(std::string(Access::row_name(modal, 3)) == "Toolhead");
     CHECK(std::string(Access::row_note(modal, 3)) == "Unavailable");
     CHECK(std::string(Access::row_name(modal, 4)).empty());
+
+    // The note under the picker follows the pick: Automatic is the Nozzle
+    // (streams), the WebRTC camera says which video it sends.
+    CHECK(Access::why_shown(modal) == 0);
+    Access::select_source(modal, 2);
+    CHECK(Access::why_shown(modal) == 1);
+    CHECK(std::string(Access::why(modal)).find("WebRTC") != std::string::npos);
+    Access::select_source(modal, 0);
+    CHECK(Access::why_shown(modal) == 0);
+    Access::publish_sources(modal, {cam("Camera", "somethingnew")});
+    CHECK(Access::why_shown(modal) == 1);
+    CHECK(std::string(Access::why(modal)).find("isn't supported") != std::string::npos);
 
     // A saved name no row carries reads as Automatic in the picker.
     Access::load_config(modal, {{"source", "Gone"}});

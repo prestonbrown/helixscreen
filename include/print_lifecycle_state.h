@@ -122,7 +122,8 @@ constexpr bool print_job_running(PrintState state) {
  * pre-start G-code is homing and probing.
  *
  * @param lifecycle           The derived PrintState (print_lifecycle subject).
- * @param backend_self_homes  AmsBackend::filament_ops_self_home(). Pass false
+ * @param backend_self_homes  AmsBackend::paused_refuses_filament_ops(), or
+ *                            filament_ops_self_home() for a tool change. Pass false
  *                            when there is no backend — a plain macro/gcode path
  *                            has no firmware macro that could hide a home, and
  *                            Layer 1 (reject_homing_during_active_print) still
@@ -181,7 +182,7 @@ namespace helix {
  * purge keep print_blocks_filament_op().
  *
  * @param lifecycle                     The derived PrintState.
- * @param backend_self_homes            AmsBackend::filament_ops_self_home(); false with none.
+ * @param backend_self_homes            AmsBackend::paused_refuses_filament_ops(); false with none.
  * @param self_home_skipped_when_homed  AmsBackend::self_home_skipped_when_homed(); false with none.
  * @param toolhead_homed                toolhead_is_homed(): homed_axes holds x, y and z.
  * @param load_unloads_toolhead         AmsBackend::load_unloads_toolhead_now(); false with none.

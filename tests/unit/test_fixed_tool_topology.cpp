@@ -12,7 +12,6 @@
 #include "tool_state.h"
 
 #include <string>
-#include <vector>
 
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"
@@ -43,56 +42,31 @@ struct ToolStateFixture : public LVGLTestFixture {
 
 } // namespace
 
-TEST_CASE("fixed_toolheads gives the U1 four heads and everyone else none", "[tool]") {
-    SECTION("the U1's four heads") {
-        const auto heads = topology::fixed_toolheads(discover(kU1Objects));
-        REQUIRE(heads.size() == 4);
-        const std::vector<std::string> fans = {"fan", "fan_generic e1_fan", "fan_generic e2_fan",
-                                               "fan_generic e3_fan"};
-        const std::vector<std::string> extruders = {"extruder", "extruder1", "extruder2",
-                                                    "extruder3"};
-        for (size_t i = 0; i < heads.size(); ++i) {
-            CAPTURE(i);
-            CHECK(heads[i].extruder == extruders[i]);
-            CHECK(heads[i].heater == extruders[i]);
-            CHECK(heads[i].fan == fans[i]);
-        }
-        CHECK(std::string(topology::provider_name(discover(kU1Objects))) != "none");
-    }
-
-    SECTION("a klipper-toolchanger printer has none") {
-        const PrinterDiscovery hw = discover(json::array(
-            {"toolchanger", "tool T0", "tool T1", "extruder", "extruder1", "heater_bed"}));
-        CHECK(topology::fixed_toolheads(hw).empty());
-        CHECK(std::string(topology::provider_name(hw)) == "none");
-    }
-
-    SECTION("a plain printer has none") {
-        const PrinterDiscovery hw = discover(json::array({"extruder", "heater_bed", "fan"}));
-        CHECK(topology::fixed_toolheads(hw).empty());
-        CHECK(std::string(topology::provider_name(hw)) == "none");
-    }
-}
-
-TEST_CASE_METHOD(ToolStateFixture, "ToolState builds the U1 heads from the fixed topology",
+TEST_CASE_METHOD(ToolStateFixture, "ToolState builds the U1's four fixed heads, others have none",
                  "[tool]") {
+    CHECK(std::string(topology::provider_name(discover(kU1Objects))) != "none");
+    for (const json& objects :
+         {json::array({"toolchanger", "tool T0", "tool T1", "extruder", "extruder1", "heater_bed"}),
+          json::array({"extruder", "heater_bed", "fan"})}) {
+        CAPTURE(objects.dump());
+        const PrinterDiscovery hw = discover(objects);
+        CHECK(topology::fixed_toolheads(hw).empty());
+        CHECK(std::string(topology::provider_name(hw)) == "none");
+    }
+
     auto& ts = helix::ToolState::instance();
     ts.init_tools(discover(kU1Objects));
     helix::ui::UpdateQueue::instance().drain();
 
     REQUIRE(ts.tool_count() == 4);
-    const std::vector<std::string> fans = {"fan", "fan_generic e1_fan", "fan_generic e2_fan",
-                                           "fan_generic e3_fan"};
-    const std::vector<std::string> extruders = {"extruder", "extruder1", "extruder2", "extruder3"};
+    const char* fans[] = {"fan", "fan_generic e1_fan", "fan_generic e2_fan", "fan_generic e3_fan"};
+    const char* extruders[] = {"extruder", "extruder1", "extruder2", "extruder3"};
     for (int i = 0; i < 4; ++i) {
         CAPTURE(i);
         const auto& tool = ts.tools()[static_cast<size_t>(i)];
         CHECK(tool.index == i);
-        REQUIRE(tool.extruder_name.has_value());
-        CHECK(*tool.extruder_name == extruders[static_cast<size_t>(i)]);
-        REQUIRE(tool.heater_name.has_value());
-        CHECK(*tool.heater_name == extruders[static_cast<size_t>(i)]);
-        REQUIRE(tool.fan_name.has_value());
-        CHECK(*tool.fan_name == fans[static_cast<size_t>(i)]);
+        CHECK(tool.extruder_name == extruders[i]);
+        CHECK(tool.heater_name == extruders[i]);
+        CHECK(tool.fan_name == fans[i]);
     }
 }

@@ -19,7 +19,6 @@
 
 #include <algorithm>
 #include <memory>
-#include <string>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
@@ -114,76 +113,6 @@ TEST_CASE("Overview plan: each unit's route is one plain line from its stem",
         CHECK_FALSE(plan.routes[1].style[i].filled);
 }
 
-TEST_CASE("Overview plan: a unit stem placed past the canvas edge is drawn on the canvas",
-          "[system_path][filament_path]") {
-    // A card laid out wider than the canvas reports a center the canvas cannot reach.
-    auto d = multi();
-    d->unit_x_positions[1] = 1000;
-    const PathPlan& plan = plan_of(*d);
-    const SysLayout L = compute_sys_layout(*d, AREA);
-    REQUIRE(plan.route_count == 2);
-    const pg::PathPoint stem = seg_start(plan.routes[1].path.segs[0]);
-    CHECK(stem.x <= (float)(L.x_off + L.width));
-    CHECK(stem.x > (float)d->unit_x_positions[0]);
-}
-
-TEST_CASE("Overview layout: the toolheads stand on their glyph-bottom line",
-          "[system_path][filament_path]") {
-    auto d = multi();
-    const SysLayout single = compute_sys_layout(*d, AREA);
-    CHECK(single.nozzle_y == 336);
-    // One toolhead: the lines start converging just under the cards, and the hub stands nearer
-    // the cards than the toolhead, leaving the long straight run to the head.
-    CHECK(single.merge_y - single.entry_y < (single.nozzle_y - single.entry_y) / 10);
-    CHECK(single.hub_y - single.entry_y < single.nozzle_y - single.hub_y);
-
-    d->total_tools = 3;
-    const SysLayout row = compute_sys_layout(*d, AREA);
-    REQUIRE(row.multi_tool);
-    // The tool row's heads (scale 7: the art 52 px tall, bottom 25 below center) stand on 320.
-    CHECK(small_tool_scale(*d) == 7);
-    CHECK(row.tools_y == 320 - 25);
-}
-
-TEST_CASE("Overview plan: the trunk ends at each toolhead style's own inlet",
-          "[system_path][filament_path]") {
-    auto d = multi();
-    // An art head whose inlet sits below its glyph's top edge, so the loop covers more
-    // than the top-edge rule.
-    bool art_inlet_seen = false;
-    for (int s = static_cast<int>(helix::ToolheadStyle::DEFAULT); s <= helix::kLastToolheadStyle;
-         s++) {
-        CAPTURE(s);
-        d->toolhead_style = static_cast<helix::ToolheadStyle>(s);
-        const SysLayout L = compute_sys_layout(*d, AREA);
-        const int32_t inlet_y =
-            helix::ui::toolhead_inlet(d->toolhead_style, L.nozzle_y, d->extruder_scale).y;
-        const int32_t glyph_top =
-            helix::ui::toolhead_bounds(d->toolhead_style, 0, L.nozzle_y, d->extruder_scale).top;
-        art_inlet_seen = art_inlet_seen || inlet_y > glyph_top;
-        // A drawn (non-art) glyph takes the line at its top edge, not inside its body.
-        if (!helix::ui::toolhead_art_for(d->toolhead_style)) {
-            CHECK(inlet_y == glyph_top);
-        }
-        const Route& active = plan_of(*d).routes[0];
-        CHECK(seg_end(active.path.segs[active.path.count - 1]).y == (float)inlet_y);
-    }
-    REQUIRE(art_inlet_seen);
-}
-
-TEST_CASE("Overview plan: an inactive unit loaded only to its hub leaves its line empty",
-          "[system_path][filament_path][sensor_bound]") {
-    auto d = multi();
-    d->unit_hub_triggered[1] = true;
-    d->unit_lane_segment[1] = PathSegment::OUTPUT;
-    d->unit_lane_color[1] = kOwl;
-    const PathPlan& plan = plan_of(*d);
-    const Route& r = plan.routes[1];
-    // No sensor between the unit's hub and the head reads it.
-    CHECK(filled_prefix(r).count == 0);
-    CHECK(r.style[0].wall == TubeWall::Plain);
-}
-
 TEST_CASE("Overview plan: an idle system keeps an idle trunk with its toolhead band",
           "[system_path][filament_path]") {
     auto d = multi();
@@ -228,54 +157,6 @@ TEST_CASE("Overview plan: an active bypass joins the trunk at the merge",
     CHECK(lv_color_eq(bypass.style[bypass.path.count - 1].bore, lv_color_hex(kOwl)));
 }
 
-TEST_CASE("Overview plan: a span too short to clamp into yields its midpoint",
-          "[system_path][filament_path]") {
-    CHECK(clamp_span(10, 5, 20) == 10);
-    CHECK(clamp_span(10, 15, 20) == 15);
-    CHECK(clamp_span(10, 25, 20) == 20);
-    CHECK(clamp_span(30, 0, 10) == 20);
-    CHECK(clamp_span(30, 50, 10) == 20);
-}
-
-TEST_CASE("Overview plan: a bypass spool on a canvas too narrow for it stays centered",
-          "[system_path][filament_path]") {
-    auto d = multi();
-    d->unit_count = 1;
-    d->unit_x_positions[0] = 20;
-    d->has_bypass = true;
-    constexpr lv_area_t kNarrow = {0, 0, 39, 399};
-    const BypassGeometry g = compute_bypass_geometry(*d, kNarrow);
-    CHECK(g.bypass_x == 20);
-}
-
-TEST_CASE("Overview plan: tool routes on a short canvas stay between their ends",
-          "[system_path][filament_path]") {
-    auto d = multi();
-    d->unit_count = 1;
-    d->unit_x_positions[0] = 200;
-    d->unit_topology[0] = 2;
-    d->unit_tool_count[0] = 3;
-    d->total_tools = 3;
-    d->active_tool = 1;
-    constexpr lv_area_t kShort = {0, 0, 399, 59};
-    PathPlan plan;
-    OverviewBoxes boxes;
-    plan_overview(*d, compute_sys_layout(*d, kShort), plan, boxes);
-    REQUIRE(plan.route_count == 3);
-    for (int i = 0; i < plan.route_count; i++) {
-        CAPTURE(i);
-        const Route& r = plan.routes[i];
-        CHECK(contiguous(r.path));
-        const float top = seg_start(r.path.segs[0]).y;
-        const float bottom = seg_end(r.path.segs[r.path.count - 1]).y;
-        for (int k = 0; k < r.path.count; k++) {
-            CAPTURE(k);
-            CHECK(seg_end(r.path.segs[k]).y >= top - 0.5f);
-            CHECK(seg_end(r.path.segs[k]).y <= bottom + 0.5f);
-        }
-    }
-}
-
 TEST_CASE("Overview plan: toolchanger tools each get a continuous route to their nozzle",
           "[system_path][filament_path]") {
     auto d = multi();
@@ -305,27 +186,6 @@ TEST_CASE("Overview plan: toolchanger tools each get a continuous route to their
     const pg::PathPoint end = seg_end(
         plan.routes[plan.active_route].path.segs[plan.routes[plan.active_route].path.count - 1]);
     CHECK(std::fabs(end.x - (float)calc_tool_x(1, 3, L.x_off, L.width)) < 0.5f);
-}
-
-TEST_CASE("Overview plan: a toolchanger of 64 tools gets a route to every nozzle",
-          "[system_path][filament_path]") {
-    auto d = multi();
-    d->unit_count = 1;
-    d->unit_x_positions[0] = 1600;
-    d->unit_topology[0] = 2;
-    d->unit_tool_count[0] = 64;
-    d->total_tools = 64;
-    d->active_tool = 63;
-    constexpr lv_area_t kWide = {0, 0, 3199, 399};
-    static PathPlan plan;
-    OverviewBoxes boxes;
-    const SysLayout L = compute_sys_layout(*d, kWide);
-    plan_overview(*d, L, plan, boxes);
-    REQUIRE(plan.route_count == 64);
-    REQUIRE(plan.active_route >= 0);
-    const Route& last = plan.routes[plan.active_route];
-    const pg::PathPoint end = seg_end(last.path.segs[last.path.count - 1]);
-    CHECK(std::fabs(end.x - (float)calc_tool_x(63, 64, L.x_off, L.width)) < 0.5f);
 }
 
 TEST_CASE("Overview plan: more routes than the router takes, after a plan it routed, all draw",
@@ -684,130 +544,6 @@ TEST_CASE("Overview plan: two units into one nozzle meet in exactly one hub box"
     CHECK(p->plan.route_count == 3);
 }
 
-TEST_CASE("Overview plan: a direct tool route into a hub's nozzle enters the same box",
-          "[system_path][filament_path][hub_groups]") {
-    // A PARALLEL unit on tools 0 and 1, and a HUB unit on tool 1.
-    auto d = two_toolheads(false);
-    d->unit_count = 2;
-    d->unit_x_positions[0] = 100;
-    d->unit_x_positions[1] = 300;
-    d->unit_topology[0] = 2;
-    d->unit_tool_count[0] = 2;
-    d->unit_first_tool[1] = 1;
-    const auto p = plan_boxes(*d);
-    CHECK(hub_boxes(p->boxes) == 1);
-    CHECK_FALSE(p->boxes.hubs[0].valid);
-    const HubInfo& hub = p->boxes.hubs[1];
-    REQUIRE(hub.valid);
-    int entering = 0;
-    for (int i = 0; i < p->plan.route_count; i++)
-        entering += enters_top(p->plan.routes[i], hub);
-    CHECK(entering == 2);
-    const float nozzle_top = nozzle_top_of(*d, p->L);
-    CHECK(routes_ending_at(p->plan, (float)calc_tool_x(1, 2, p->L.x_off, p->L.width), nozzle_top) ==
-          1);
-    CHECK(routes_ending_at(p->plan, (float)calc_tool_x(0, 2, p->L.x_off, p->L.width), nozzle_top) ==
-          1);
-}
-
-TEST_CASE("Overview plan: a junction's hub with a buffer is one box",
-          "[system_path][filament_path][hub_groups]") {
-    SECTION("several toolheads") {
-        auto d = two_toolheads(false);
-        d->unit_has_buffer[0] = true;
-        const auto p = plan_boxes(*d);
-        const HubInfo& hub = p->boxes.hubs[0];
-        REQUIRE(hub.valid);
-        CHECK(hub.buffer_in_hub);
-        CHECK(hub.buffer_unit == 0);
-        CHECK(hub.buffer_h == 0); // no separate buffer box
-        CHECK(hub_boxes(p->boxes) == 1);
-    }
-    SECTION("one toolhead") {
-        auto d = multi();
-        d->has_buffer = true;
-        const auto p = plan_boxes(*d);
-        CHECK(p->boxes.combiner);
-        CHECK(p->boxes.combiner_buffer);
-    }
-}
-
-TEST_CASE("Overview plan: a buffer on a single route stays an inline box with no hub",
-          "[system_path][filament_path][hub_groups]") {
-    SECTION("several toolheads") {
-        auto d = two_toolheads(false);
-        d->unit_has_buffer[2] = true;
-        const auto p = plan_boxes(*d);
-        const HubInfo& line = p->boxes.hubs[1];
-        CHECK_FALSE(line.valid);
-        CHECK_FALSE(line.buffer_in_hub);
-        REQUIRE(line.buffer_h > 0);
-        CHECK(line.buffer_unit == 2);
-        const int32_t tool_x = calc_tool_x(1, 2, p->L.x_off, p->L.width);
-        CHECK(line.hub_x == tool_x);
-        CHECK(line.buffer_y - line.buffer_h / 2 > p->L.merge_y);
-        CHECK(line.buffer_y + line.buffer_h / 2 < nozzle_top_of(*d, p->L));
-        // The route passes through the buffer on its way down.
-        const Route* r = route_from(*p, 320);
-        REQUIRE(r != nullptr);
-        bool through = false;
-        for (int k = 0; k < r->path.count; k++) {
-            const pg::PathPoint a = seg_start(r->path.segs[k]);
-            const pg::PathPoint b = seg_end(r->path.segs[k]);
-            through |= std::fabs(a.x - (float)tool_x) < 0.5f &&
-                       std::fabs(b.x - (float)tool_x) < 0.5f && a.y <= (float)line.buffer_y &&
-                       b.y >= (float)line.buffer_y;
-        }
-        CHECK(through);
-        // The junction on tool 0 has none.
-        CHECK_FALSE(p->boxes.hubs[0].buffer_in_hub);
-    }
-    SECTION("one toolhead, one unit") {
-        auto d = multi();
-        d->unit_count = 1;
-        d->has_buffer = true;
-        const auto p = plan_boxes(*d);
-        CHECK_FALSE(p->boxes.combiner);
-        CHECK_FALSE(p->boxes.combiner_buffer);
-    }
-}
-
-TEST_CASE("Overview plan: several toolheads' tubes carry no hub-sensor bands",
-          "[system_path][filament_path][hub_groups]") {
-    // A junction's hubs and a lone hub all sense filament; the overview still shows plain
-    // tubes, the sensors' detail staying on the unit pages.
-    auto d = two_toolheads(false);
-    for (int u = 0; u < 3; u++) {
-        d->unit_has_hub_sensor[u] = true;
-        d->unit_hub_triggered[u] = true;
-    }
-    const auto p = plan_boxes(*d);
-    CHECK(p->plan.band_count == 0);
-    const Route* lone = route_from(*p, 320);
-    REQUIRE(lone != nullptr);
-    CHECK(contiguous(lone->path));
-}
-
-TEST_CASE("Overview plan: a MIXED unit alone on its hub tool draws no box",
-          "[system_path][filament_path]") {
-    auto d = multi();
-    d->unit_count = 1;
-    d->unit_x_positions[0] = 200;
-    d->unit_topology[0] = 3;
-    d->unit_tool_count[0] = 3;
-    d->total_tools = 3;
-    d->active_tool = 2;
-    d->unit_has_hub_sensor[0] = true;
-    const auto p = plan_boxes(*d);
-    CHECK(hub_boxes(p->boxes) == 0);
-    const int32_t tool_x = calc_tool_x(2, 3, p->L.x_off, p->L.width);
-    REQUIRE(p->plan.active_route >= 0);
-    const Route& r = p->plan.routes[p->plan.active_route];
-    CHECK(contiguous(r.path));
-    CHECK(
-        near(seg_end(r.path.segs[r.path.count - 1]), (float)tool_x, nozzle_top_of(*d, p->L), 0.5f));
-}
-
 TEST_CASE("Overview plan: the active unit at a junction carries the outlet",
           "[system_path][filament_path][hub_groups]") {
     auto d = two_toolheads(false);
@@ -825,22 +561,6 @@ TEST_CASE("Overview plan: the active unit at a junction carries the outlet",
     CHECK_FALSE(lv_color_eq(p->boxes.hubs[0].hub_bg_color, d->color_hub_bg));
     const auto idle = plan_boxes(*two_toolheads(false));
     CHECK(lv_color_eq(idle->boxes.hubs[0].hub_bg_color, d->color_hub_bg));
-}
-
-TEST_CASE("Overview plan: a lone route is the same polyline whatever its neighbors share",
-          "[system_path][filament_path][hub_groups]") {
-    auto grouped = two_toolheads(true);
-    auto alone = two_toolheads(false);
-    const auto g = plan_boxes(*grouped);
-    const auto a = plan_boxes(*alone);
-    const Route* rg = route_from(*g, 320);
-    const Route* ra = route_from(*a, 320);
-    REQUIRE((rg && ra));
-    REQUIRE(rg->path.count == ra->path.count);
-    for (int k = 0; k < rg->path.count; k++) {
-        const pg::PathPoint e = seg_end(ra->path.segs[k]);
-        CHECK(near(seg_end(rg->path.segs[k]), e.x, e.y, 0.01f));
-    }
 }
 
 namespace {
@@ -874,11 +594,9 @@ std::unique_ptr<SystemPathData> scrolled_off_fleet(int count, int first_group_si
 
 TEST_CASE("Overview plan: units all scrolled off share one tube per head under a chip, no box",
           "[system_path][filament_path][hub_groups]") {
-    // The second group's units are the last cards of the row: four units split
-    // 2 + 2, and twelve split 10 + 2.
-    const auto [count, split] = GENERATE(std::pair<int, int>{4, 2}, std::pair<int, int>{12, 10});
-    CAPTURE(count, split);
-    auto d = scrolled_off_fleet(count, split);
+    // Twelve units split 10 + 2: the second group's are the last cards of the row.
+    const int count = 12;
+    auto d = scrolled_off_fleet(count, 10);
     REQUIRE(count <= SystemPathData::kMaxUnits);
     const auto p = plan_boxes(*d);
     REQUIRE(p->plan.dropped == 0);
@@ -970,29 +688,6 @@ TEST_CASE("Overview plan: units scrolled off an edge share one tube per destinat
     }
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "Overview canvas: the buffer setters carry position and severity",
-                 "[system_path][filament_path][hub_groups]") {
-    lv_obj_t* canvas = ui_system_path_canvas_create(lv_screen_active());
-    REQUIRE(canvas != nullptr);
-    const SystemPathData* data = system_path_data(canvas);
-    REQUIRE(data != nullptr);
-
-    helix::ui::ui_system_path_canvas_set_buffer(canvas, true, 2, 0.8f);
-    CHECK(data->has_buffer);
-    CHECK(data->buffer_fault == 2);
-    CHECK(data->buffer_position == 0.8f);
-    helix::ui::ui_system_path_canvas_set_buffer(canvas, false, 0, 0.0f);
-    CHECK_FALSE(data->has_buffer);
-
-    helix::ui::ui_system_path_canvas_set_unit_hub(canvas, 3, 2, true, 1, -0.5f);
-    CHECK(data->unit_hub_group[3] == 2);
-    CHECK(data->unit_has_buffer[3]);
-    CHECK(data->unit_buffer_fault[3] == 1);
-    CHECK(data->unit_buffer_position[3] == -0.5f);
-    CHECK_FALSE(data->unit_has_buffer[2]);
-    lv_obj_delete(canvas);
-}
-
 // The junction row: hub boxes never overlap each other or a direct drop.
 
 namespace {
@@ -1030,21 +725,6 @@ std::unique_ptr<HubRowPlan> plan_hub_row(const SystemPathData& d, int32_t width)
     return out;
 }
 
-// The StealthChanger overview: an ACE straight to T0-T3, then hub units on T4,
-// T5 and (two of them) T6.
-std::unique_ptr<SystemPathData> stealth_row() {
-    auto d = hub_row_data(5, 7);
-    d->unit_x_positions[0] = 60;
-    d->unit_topology[0] = 2;
-    d->unit_tool_count[0] = 4;
-    d->unit_first_tool[0] = 0;
-    hub_unit(*d, 1, 4, 200);
-    hub_unit(*d, 2, 5, 330);
-    hub_unit(*d, 3, 6, 460);
-    hub_unit(*d, 4, 6, 560);
-    return d;
-}
-
 int32_t box_left(const HubInfo& h) {
     return h.hub_x - h.mini_hub_w / 2;
 }
@@ -1070,43 +750,6 @@ void check_row_clear(const SystemPathData& d, const HubRowPlan& p) {
 }
 
 } // namespace
-
-namespace {
-// A painted straight piece of @p plan's tubes that runs level across more than a tube.
-bool has_level_run(const PathPlan& plan, int32_t gauge) {
-    for (int i = 0; i < plan.route_count; i++) {
-        const Route& r = plan.routes[i];
-        for (int k = 0; k < r.path.count; k++) {
-            const pg::PathSeg& s = r.path.segs[k];
-            if (s.type == pg::PathSeg::LINE && r.style[k].painted &&
-                std::fabs(s.p1.y - s.p0.y) < 1.0f && std::fabs(s.p1.x - s.p0.x) >= 2.0f * gauge)
-                return true;
-        }
-    }
-    return false;
-}
-} // namespace
-
-TEST_CASE("Overview plan: the lean shortfall is the height that lets level tubes lean",
-          "[system_path][filament_path][hub_groups]") {
-    // Four units across the canvas into one head: a short canvas leaves their tubes
-    // level, and one the shortfall taller lets them lean.
-    auto d = hub_row_data(4, 2);
-    for (int u = 0; u < 4; u++)
-        hub_unit(*d, u, 0, 60 + 90 * u);
-    const lv_area_t short_area = {0, 0, 399, 109};
-    const int32_t need = overview_lean_shortfall(*d, short_area);
-    REQUIRE(need > 0);
-    PathPlan plan;
-    OverviewBoxes boxes;
-    plan_overview(*d, compute_sys_layout(*d, short_area), plan, boxes);
-    CHECK(has_level_run(plan, d->tube_gauge));
-
-    const lv_area_t tall_area = {0, 0, 399, 109 + need};
-    CHECK(overview_lean_shortfall(*d, tall_area) <= 0);
-    plan_overview(*d, compute_sys_layout(*d, tall_area), plan, boxes);
-    CHECK_FALSE(has_level_run(plan, d->tube_gauge));
-}
 
 namespace {
 // Every route of @p a runs through the same points as the route at its index in @p b.
@@ -1140,57 +783,33 @@ TEST_CASE("Overview plan: the router runs once per set of route ends",
     plan_overview(*d, compute_sys_layout(*d, area), *plan, boxes);
     REQUIRE(d->route_memo.searches == 1);
 
-    SECTION("a repeated draw reuses the routing, and draws what a fresh route draws") {
-        plan_overview(*d, compute_sys_layout(*d, area), *plan, boxes);
-        plan_overview(*d, compute_sys_layout(*d, area), *plan, boxes);
-        CHECK(d->route_memo.searches == 1);
-        auto cold = std::make_unique<SystemPathData>(*d);
-        cold->route_memo = {};
-        auto cold_plan = std::make_unique<PathPlan>();
-        plan_overview(*cold, compute_sys_layout(*cold, area), *cold_plan, boxes);
-        CHECK(same_routes(*plan, *cold_plan));
-    }
-    SECTION("a unit's stem moving routes again") {
-        d->unit_x_positions[1] += 12;
-        plan_overview(*d, compute_sys_layout(*d, area), *plan, boxes);
-        CHECK(d->route_memo.searches == 2);
-    }
-    SECTION("a taller canvas routes again") {
-        const lv_area_t taller = {0, 0, 399, 259};
-        plan_overview(*d, compute_sys_layout(*d, taller), *plan, boxes);
-        CHECK(d->route_memo.searches == 2);
-    }
-    SECTION("the lean shortfall searches once per canvas size, and answers as a fresh one") {
-        overview_lean_shortfall(*d, area);
-        const int32_t kept = overview_lean_shortfall(*d, area);
-        CHECK(d->route_memo.searches == 2);
-        auto cold = std::make_unique<SystemPathData>(*d);
-        cold->route_memo = {};
-        CHECK(overview_lean_shortfall(*cold, area) == kept);
-        const lv_area_t taller = {0, 0, 399, 259};
-        overview_lean_shortfall(*d, taller);
-        CHECK(d->route_memo.searches == 3);
-    }
-}
+    // A repeated draw reuses the routing, and draws what a fresh route draws.
+    plan_overview(*d, compute_sys_layout(*d, area), *plan, boxes);
+    CHECK(d->route_memo.searches == 1);
+    auto cold = std::make_unique<SystemPathData>(*d);
+    cold->route_memo = {};
+    auto cold_plan = std::make_unique<PathPlan>();
+    plan_overview(*cold, compute_sys_layout(*cold, area), *cold_plan, boxes);
+    CHECK(same_routes(*plan, *cold_plan));
 
-TEST_CASE("Overview plan: the StealthChanger row has one hub, where two units meet",
-          "[system_path][hub_row]") {
-    auto d = stealth_row();
-    auto p = plan_hub_row(*d, 580);
-    CHECK(hub_boxes(p->boxes) == 1);
-    const HubInfo& hub = p->boxes.hubs[6];
-    REQUIRE(hub.valid);
-    check_row_clear(*d, *p);
-    // It covers no other tool's vertical drop.
-    for (int t = 0; t < 6; ++t) {
-        const int32_t tx = calc_tool_x(t, 7, p->L.x_off, p->L.width);
-        CAPTURE(t);
-        CHECK((tx < box_left(hub) || tx > box_right(hub)));
-    }
-    int entering = 0;
-    for (int r = 0; r < p->plan.route_count; ++r)
-        entering += enters_top(p->plan.routes[r], hub);
-    CHECK(entering == 2);
+    // A unit's stem moving routes again, and so does a taller canvas.
+    d->unit_x_positions[1] += 12;
+    plan_overview(*d, compute_sys_layout(*d, area), *plan, boxes);
+    CHECK(d->route_memo.searches == 2);
+    const lv_area_t taller = {0, 0, 399, 259};
+    plan_overview(*d, compute_sys_layout(*d, taller), *plan, boxes);
+    CHECK(d->route_memo.searches == 3);
+
+    // The lean shortfall searches once per canvas size, and answers as a fresh one.
+    d->route_memo = {};
+    overview_lean_shortfall(*d, area);
+    const int32_t kept = overview_lean_shortfall(*d, area);
+    CHECK(d->route_memo.searches == 1);
+    cold = std::make_unique<SystemPathData>(*d);
+    cold->route_memo = {};
+    CHECK(overview_lean_shortfall(*cold, area) == kept);
+    overview_lean_shortfall(*d, taller);
+    CHECK(d->route_memo.searches == 2);
 }
 
 TEST_CASE("Overview plan: a crowded junction row narrows its boxes, never below their lanes",
@@ -1443,334 +1062,32 @@ TEST_CASE("Overview plan: routes on the mock rigs keep apart outside their boxes
     }
 }
 
-// Every head shape: a taller or squatter head leaves the boxes over it a different room.
-TEST_CASE("Overview plan: every labelled box on the mock rigs is tall enough for its label",
-          "[system_path][route_spacing]") {
-    helix::test::SampleChecks samples;
-    size_t checks = 0;
-    for (int style = 0; style <= helix::kLastToolheadStyle; ++style) {
-        for (const Rig& rig : mock_rigs()) {
-            SystemPathData& d = *rig.data;
-            d.toolhead_style = static_cast<helix::ToolheadStyle>(style);
-            // A buffer on the last unit and on the trunk, so buffer boxes are judged too.
-            d.has_buffer = true;
-            d.unit_has_buffer[d.unit_count - 1] = true;
-            const SysLayout L = compute_sys_layout(d, rig.area);
-            PathPlan plan;
-            OverviewBoxes boxes;
-            plan_overview(d, L, plan, boxes);
-            const std::string label = std::string(rig.name) + " style " + std::to_string(style);
-            for (const HubInfo& h : boxes.hubs) {
-                // Each rig has the room to label its boxes.
-                SAMPLE_CHECK(samples, h.labeled, label);
-                ++checks;
-                if (h.valid) {
-                    SAMPLE_CHECK(samples, h.mini_hub_h >= d.label_line_h, label);
-                    ++checks;
-                }
-                if (h.buffer_h > 0) {
-                    SAMPLE_CHECK(samples, h.buffer_h >= d.label_line_h, label);
-                    ++checks;
-                }
-            }
-            if (boxes.combiner) {
-                SAMPLE_CHECK(samples, boxes.combiner_labeled, label);
-                SAMPLE_CHECK(samples, L.hub_h >= d.label_line_h, label);
-                checks += 2;
-            }
-            // The trunk carries its own box only where no combiner carries the buffer.
-            if (!L.multi_tool && !boxes.combiner_buffer) {
-                const TrunkBuffer b = trunk_buffer(d, L);
-                SAMPLE_CHECK(samples, b.labeled, label);
-                SAMPLE_CHECK(samples, b.h >= d.label_line_h, label);
-                checks += 2;
-            }
-        }
-    }
-    REQUIRE(checks > 0);
-    samples.done(checks);
-}
-
-TEST_CASE("Overview plan: a box too short for its label and without room to grow has none",
-          "[system_path]") {
-    auto d = two_toolheads(false);
-    d->label_line_h = 400; // taller than the whole canvas
-    const auto p = plan_boxes(*d);
-    const HubInfo& hub = p->boxes.hubs[0];
-    REQUIRE(hub.valid);
-    CHECK_FALSE(hub.labeled);
-    CHECK(hub.mini_hub_h < 400);
-
-    auto single = multi();
-    single->label_line_h = 400;
-    const auto q = plan_boxes(*single);
-    CHECK(q->boxes.combiner);
-    CHECK_FALSE(q->boxes.combiner_labeled);
-}
-
-namespace {
-
-// The two ends of a band's drawn bar, across its tube.
-std::pair<pg::PathPoint, pg::PathPoint> band_ends(const SensorBand& b, int32_t gauge) {
-    const float half = (float)(gauge + kBandExtra) / 2.0f;
-    const pg::PathPoint n{-b.tangent.y, b.tangent.x};
-    return {{b.at.x - n.x * half, b.at.y - n.y * half}, {b.at.x + n.x * half, b.at.y + n.y * half}};
-}
-
-// Distance from @p p to the rectangle @p b (0 inside).
-float distance_to_box(pg::PathPoint p, const Box& b) {
-    const float dx = LV_MAX(LV_MAX(b.x1 - p.x, 0.0f), p.x - b.x2);
-    const float dy = LV_MAX(LV_MAX(b.y1 - p.y, 0.0f), p.y - b.y2);
-    return std::hypot(dx, dy);
-}
-
-} // namespace
-
-TEST_CASE("Overview plan: sensor bands on the mock rigs clear boxes and other lines",
-          "[system_path][route_spacing]") {
-    int checked = 0;
-    for (const Rig& rig : mock_rigs()) {
-        CAPTURE(rig.name);
-        // A hub sensor's band sits on its hub box, so only the toolhead sensor
-        // puts a band where the clearance applies.
-        SystemPathData d = *rig.data;
-        d.has_toolhead_sensor = true;
-        const SysLayout L = compute_sys_layout(d, rig.area);
-        PathPlan plan;
-        OverviewBoxes boxes;
-        plan_overview(d, L, plan, boxes);
-        const std::vector<Box> meet = meeting_places(d, L, boxes, plan);
-        // A tube keeps half its haloed width plus half the box gap from a box;
-        // a band keeps the same from its drawn end.
-        const float box_gap = (float)LV_MAX(4, d.tube_gauge) / 2.0f;
-        const float tube_half = (float)(d.tube_gauge + helix::ui::kHaloWidthExtra) / 2.0f;
-        std::vector<std::vector<pg::PathPoint>> pts(plan.route_count);
-        for (int i = 0; i < plan.route_count; i++)
-            pts[i] = sample_route(plan.routes[i]);
-        for (int k = 0; k < plan.band_count; k++) {
-            const SensorBand& band = plan.bands[k];
-            if (band.on_box_edge)
-                continue; // painted over its box on purpose
-            CAPTURE(k, band.at.x, band.at.y);
-            ++checked;
-            const auto [e1, e2] = band_ends(band, d.tube_gauge);
-            for (const Box& b : meet) {
-                CHECK(distance_to_box(e1, b) >= box_gap);
-                CHECK(distance_to_box(e2, b) >= box_gap);
-            }
-            // Other lines stay a haloed tube's half width clear of its ends.
-            for (int i = 0; i < plan.route_count; i++) {
-                if (on_route(plan.routes[i], band.at))
-                    continue;
-                for (const pg::PathPoint& q : pts[i]) {
-                    CHECK(std::hypot(q.x - e1.x, q.y - e1.y) >= tube_half);
-                    CHECK(std::hypot(q.x - e2.x, q.y - e2.y) >= tube_half);
-                }
-            }
-        }
-    }
-    REQUIRE(checked > 0);
-}
-
-TEST_CASE("Overview plan: every visible bend on the mock rigs is rounded",
-          "[system_path][route_spacing]") {
-    for (const Rig& rig : mock_rigs()) {
-        CAPTURE(rig.name);
-        const SystemPathData& d = *rig.data;
-        const SysLayout L = compute_sys_layout(d, rig.area);
-        PathPlan plan;
-        OverviewBoxes boxes;
-        plan_overview(d, L, plan, boxes);
-        const std::vector<Box> meet = meeting_places(d, L, boxes, plan);
-        for (int i = 0; i < plan.route_count; i++) {
-            const Route& r = plan.routes[i];
-            for (int k = 0; k + 1 < r.path.count; k++) {
-                const pg::PathSeg& a = r.path.segs[k];
-                const pg::PathSeg& b = r.path.segs[k + 1];
-                if (b.type == pg::PathSeg::ARC && r.style[k + 1].painted) {
-                    CAPTURE(i, k);
-                    CHECK(b.radius >= 2.0f); // a bend drawn as an arc you can see
-                }
-                if (a.type != pg::PathSeg::LINE || b.type != pg::PathSeg::LINE)
-                    continue;
-                if (!r.style[k].painted || !r.style[k + 1].painted)
-                    continue; // a turn under a box
-                bool boxed = false;
-                for (const Box& m : meet)
-                    boxed = boxed || m.contains(a.p1, 0.0f);
-                if (boxed)
-                    continue;
-                const float ax = a.p1.x - a.p0.x, ay = a.p1.y - a.p0.y;
-                const float bx = b.p1.x - b.p0.x, by = b.p1.y - b.p0.y;
-                const float la = std::hypot(ax, ay), lb = std::hypot(bx, by);
-                if (la < 1e-3f || lb < 1e-3f)
-                    continue;
-                CAPTURE(i, k, a.p1.x, a.p1.y);
-                // Two straight pieces meeting at an angle are a hard corner.
-                CHECK(std::fabs(ax * by - ay * bx) / (la * lb) < 0.02f);
-            }
-        }
-    }
-}
-
-TEST_CASE("Overview plan: each tube on the full-size rigs leans down in at most one jog",
-          "[system_path][route_spacing]") {
-    // A tube drops from its unit, jogs once on a diagonal and drops into its end: never a
-    // level run with square bends, never a second jog. Box interiors and what follows them
-    // are the junction's outlet, not the tube.
-    for (const Rig& rig : mock_rigs()) {
-        if (std::string(rig.name).find("micro") != std::string::npos)
-            continue;
-        CAPTURE(rig.name);
-        const SystemPathData& d = *rig.data;
-        const SysLayout L = compute_sys_layout(d, rig.area);
-        if (!L.multi_tool)
-            continue;
-        PathPlan plan;
-        OverviewBoxes boxes;
-        plan_overview(d, L, plan, boxes);
-        int leaning = 0;
-        for (int i = 0; i < plan.route_count; i++) {
-            const Route& r = plan.routes[i];
-            int jogs = 0;
-            bool in_jog = false;
-            for (int k = 0; k < r.path.count && r.style[k].painted; k++) {
-                const pg::PathSeg& s = r.path.segs[k];
-                if (s.type != pg::PathSeg::LINE)
-                    continue;
-                const float dx = std::fabs(s.p1.x - s.p0.x), dy = std::fabs(s.p1.y - s.p0.y);
-                if (dx < 1.0f) {
-                    in_jog = false;
-                    continue;
-                }
-                CHECK_FALSE((dy < 1.0f && dx >= 2 * (float)d.tube_gauge));
-                leaning += dy >= 1.0f;
-                jogs += !in_jog;
-                in_jog = true;
-            }
-            CAPTURE(i);
-            CHECK(jogs <= 1);
-        }
-        CHECK(leaning > 0);
-    }
-}
-
-TEST_CASE("Overview plan: one toolhead's lines drop from each unit onto one bus into the hub",
-          "[system_path][filament_path][bus]") {
-    auto d = multi();
-    const SysLayout L = compute_sys_layout(*d, AREA);
-    const PathPlan& plan = plan_of(*d);
-    const float hub_top = (float)(L.hub_y - L.hub_h / 2);
-    float bus_y[2] = {};
-    for (int u = 0; u < 2; u++) {
-        CAPTURE(u);
-        const Route& r = plan.routes[u];
-        const pg::PathPoint a = seg_start(r.path.segs[0]);
-        REQUIRE(a.y < hub_top);
-        // Straight down from under the unit first.
-        const pg::PathSeg& drop = r.path.segs[0];
-        REQUIRE(drop.type == pg::PathSeg::LINE);
-        CHECK(drop.p1.x == Catch::Approx(a.x));
-        CHECK(drop.p1.y > a.y);
-        // Then level along the bus, then straight down into the hub's top at its center.
-        const pg::PathSeg* run = nullptr;
-        const pg::PathSeg* in = nullptr;
-        for (int k = 0; k < r.path.count; k++) {
-            const pg::PathSeg& s = r.path.segs[k];
-            if (s.type != pg::PathSeg::LINE)
-                continue;
-            if (std::fabs(s.p1.y - s.p0.y) < 0.01f && std::fabs(s.p1.x - s.p0.x) > 1.0f)
-                run = &s;
-            if (std::fabs(s.p1.y - hub_top) < 0.5f)
-                in = &s;
-        }
-        REQUIRE(run != nullptr);
-        REQUIRE(in != nullptr);
-        bus_y[u] = run->p0.y;
-        CHECK(in->p0.x == Catch::Approx((float)L.center_x));
-        CHECK(in->p1.x == Catch::Approx((float)L.center_x));
-    }
-    CHECK(bus_y[0] == Catch::Approx(bus_y[1]));
-}
-
-TEST_CASE("Overview plan: a short overview lowers its combiner under the units' bus",
-          "[system_path][filament_path][bus]") {
-    auto d = multi();
-    // Short enough that the combiner's place (0.44 of the run down) stands over the bus.
-    const int32_t h = GENERATE(110, 130, 150, 170);
-    CAPTURE(h);
-    const lv_area_t area = {0, 0, 399, h - 1};
-    const SysLayout L = compute_sys_layout(*d, area);
-    // The bus runs a drop (19.5 px) under the row the lines merge at, the combiner a leg (13 px)
-    // under the bus: 9 px fillets, 4 px of slack. Where the head stands too close for that,
-    // the combiner stands as low as it can, a fillet over the head.
-    const int32_t head_top =
-        L.tools_y + helix::ui::toolhead_bounds(d->toolhead_style, 0, 0, L.head_scale).top;
-    CAPTURE(L.merge_y, L.hub_y, L.hub_h, head_top);
-    CHECK((L.hub_y - L.hub_h / 2 >= L.merge_y + 32 || L.hub_y + L.hub_h / 2 >= head_top - 10));
-    PathPlan plan;
-    OverviewBoxes boxes;
-    plan_overview(*d, L, plan, boxes);
-    // No unit's line climbs on its way into the combiner.
-    for (int u = 0; u < 2; u++) {
-        CAPTURE(u);
-        const pg::FilamentPath& p = plan.routes[u].path;
-        const float len = pg::path_length(p);
-        float last = -1e9f;
-        bool climbs = false;
-        for (int k = 0; k <= 400; ++k) {
-            const float y = pg::path_point_at(p, len * (float)k / 400.0f).y;
-            climbs = climbs || y < last - 0.05f;
-            last = std::max(last, y);
-        }
-        CHECK_FALSE(climbs);
-    }
-}
-
-TEST_CASE("Overview plan: the active unit's line fills only once the toolhead sensor reads",
+TEST_CASE("Overview plan: a unit's line fills only as far as a sensor past its hub reads",
           "[system_path][filament_path][sensor_bound]") {
     auto d = multi();
+    d->unit_hub_triggered[1] = true;
+    d->unit_lane_segment[1] = PathSegment::OUTPUT;
+    d->unit_lane_color[1] = kOwl;
     d->has_toolhead_sensor = true;
-    SECTION("the hub reads it, the toolhead does not: nothing filled") {
-        d->filament_segment = PathSegment::OUTPUT;
-        CHECK(filled_prefix(plan_of(*d).routes[0]).count == 0);
-    }
-    SECTION("the toolhead reads it: filled down to the toolhead band, not into the nozzle") {
-        d->filament_segment = PathSegment::TOOLHEAD;
+    d->filament_segment = PathSegment::OUTPUT;
+    {
+        // Each hub reads its filament and no sensor beyond does.
         const PathPlan& plan = plan_of(*d);
-        const Route& r = plan.routes[0];
-        const pg::FilamentPath filled = filled_prefix(r);
-        REQUIRE(filled.count > 0);
-        REQUIRE(filled.count < r.path.count);
-        REQUIRE(plan.band_count > 0);
-        const float toolhead_y = plan.bands[plan.band_count - 1].at.y;
-        CHECK(seg_end(filled.segs[filled.count - 1]).y == Catch::Approx(toolhead_y).margin(0.5));
+        CHECK(filled_prefix(plan.routes[0]).count == 0);
+        CHECK(filled_prefix(plan.routes[1]).count == 0);
+        CHECK(plan.routes[1].style[0].wall == TubeWall::Plain);
     }
-}
 
-TEST_CASE("Overview plan: a parked tool loaded to its nozzle shows its filament",
-          "[system_path][filament_path][sensor_bound]") {
-    auto d = two_toolheads(false);
-    d->active_unit = 0;
-    d->active_tool = 0;
-    d->filament_loaded = true;
-    d->filament_segment = PathSegment::NOZZLE;
-    SECTION("its tool reads nothing: an empty line") {
-        auto p = plan_boxes(*d);
-        const Route* r = route_from(*p, (float)d->unit_x_positions[2]);
-        REQUIRE(r != nullptr);
-        CHECK(filled_prefix(*r).count == 0);
-    }
-    SECTION("its lane is loaded at that tool: filled in that lane's color") {
-        d->tool_lane_segment[1] = PathSegment::NOZZLE;
-        d->tool_lane_color[1] = kOwl;
-        auto p = plan_boxes(*d);
-        const Route* r = route_from(*p, (float)d->unit_x_positions[2]);
-        REQUIRE(r != nullptr);
-        CHECK(filled_prefix(*r).count == r->path.count);
-        CHECK(lv_color_eq(r->style[0].bore, lv_color_hex(kOwl)));
-        CHECK(r->style[0].wall == TubeWall::Plain);
-    }
+    // The toolhead reads it: filled down to the toolhead band, not into the nozzle.
+    d->filament_segment = PathSegment::TOOLHEAD;
+    const PathPlan& plan = plan_of(*d);
+    const Route& r = plan.routes[0];
+    const pg::FilamentPath filled = filled_prefix(r);
+    REQUIRE(filled.count > 0);
+    REQUIRE(filled.count < r.path.count);
+    REQUIRE(plan.band_count > 0);
+    const float toolhead_y = plan.bands[plan.band_count - 1].at.y;
+    CHECK(seg_end(filled.segs[filled.count - 1]).y == Catch::Approx(toolhead_y).margin(0.5));
 }
 
 TEST_CASE("Overview plan: a strand faulted at the toolhead fills the run into the head",

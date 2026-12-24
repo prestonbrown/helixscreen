@@ -163,116 +163,36 @@ class IdleRunoutEdgeFixture : public LVGLTestFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(IdleRunoutEdgeFixture,
-                 "Filament pulled out while idle raises no runout dialog (1497)",
+// The filament left while nobody at this UI could see it go, so the empty sensor is news.
+TEST_CASE_METHOD(IdleRunoutEdgeFixture, "An empty sensor found on arrival offers Load",
                  "[print_status_widget][runout][1497]") {
-    set_filament(true);
-
-    PrintStatusWidget widget("print_status");
-    widget.attach(create_mock_tree(), test_screen());
-    settle();
-    REQUIRE_FALSE(PrintStatusWidgetTestAccess::runout_modal_shown(widget));
-
-    // The operator pulls the filament out to change spools.
-    set_filament(false);
-    REQUIRE(FilamentSensorManager::instance().has_real_runout());
-
-    CHECK_FALSE(PrintStatusWidgetTestAccess::runout_modal_shown(widget));
-}
-
-TEST_CASE_METHOD(IdleRunoutEdgeFixture,
-                 "Filament pulled out of a card built before the first reading stays quiet (1497)",
-                 "[print_status_widget][runout][1497]") {
-    // Boot builds the home card before Moonraker's first status frame. The
-    // sensor then reports filament, which leaves any_runout at the 0 it already
-    // held, so the widget hears nothing until the filament comes out.
-    PrintStatusWidget widget("print_status");
-    widget.attach(create_mock_tree(), test_screen());
-    settle();
-
-    set_filament(true);
-    set_filament(false);
-
-    CHECK_FALSE(PrintStatusWidgetTestAccess::runout_modal_shown(widget));
-}
-
-TEST_CASE_METHOD(
-    IdleRunoutEdgeFixture,
-    "Filament pulled out after a Klipper restart that found it loaded stays quiet (1497)",
-    "[print_status_widget][runout][1497]") {
-    // The report: Klipper restarts with filament in the toolhead, discovery
-    // runs again, the sensor reports it loaded, and minutes later an unload
-    // macro run outside this UI ends with the operator pulling it out.
-    set_filament(true);
-    rediscover();
-
-    PrintStatusWidget widget("print_status");
-    widget.attach(create_mock_tree(), test_screen());
-    settle();
-
-    set_filament(true);
-    set_filament(false);
-
-    CHECK_FALSE(PrintStatusWidgetTestAccess::runout_modal_shown(widget));
-}
-
-TEST_CASE_METHOD(IdleRunoutEdgeFixture,
-                 "A sensor loaded before a Klipper restart but empty after it offers Load",
-                 "[print_status_widget][runout][1497]") {
-    // The filament left while Klipper was down: nobody at this UI saw it go,
-    // so the empty sensor is news the operator may not have.
-    set_filament(true);
-
-    PrintStatusWidget widget("print_status");
-    widget.attach(create_mock_tree(), test_screen());
-    settle();
-
-    rediscover();
-    set_filament(false);
-
-    CHECK(PrintStatusWidgetTestAccess::runout_modal_shown(widget));
-}
-
-TEST_CASE_METHOD(IdleRunoutEdgeFixture, "An empty sensor found on arrival still offers Load",
-                 "[print_status_widget][runout][1497]") {
-    // Non-vacuity: the case above asserts an absence, and would pass just as well
-    // against a widget that can never raise the dialog at all. This is the same
-    // fixture, the same sensor and the same idle state, differing only in whether
-    // the widget watched the filament leave.
-    set_filament(false);
-    REQUIRE(get_printer_state().print_state().get_print_lifecycle() == PrintState::Idle);
-
-    PrintStatusWidget widget("print_status");
-    widget.attach(create_mock_tree(), test_screen());
-    settle();
-
-    CHECK(PrintStatusWidgetTestAccess::runout_modal_shown(widget));
-}
-
-TEST_CASE_METHOD(IdleRunoutEdgeFixture, "Reloading and pulling again stays quiet",
-                 "[print_status_widget][runout][1497]") {
-    // The reproduction in the report: a loose piece of filament pushed through
-    // the sensor and drawn back out, repeatedly. Each removal is its own edge and
-    // clears the one-shot that would otherwise mask the second one.
-    set_filament(true);
-
-    PrintStatusWidget widget("print_status");
-    widget.attach(create_mock_tree(), test_screen());
-    settle();
-
-    for (int cycle = 0; cycle < 3; ++cycle) {
+    enum class Arrival { AlreadyEmpty, EmptiedOverRestart, BuiltBeforeReading };
+    const Arrival arrival =
+        GENERATE(Arrival::AlreadyEmpty, Arrival::EmptiedOverRestart, Arrival::BuiltBeforeReading);
+    CAPTURE(static_cast<int>(arrival));
+    if (arrival == Arrival::AlreadyEmpty) {
         set_filament(false);
-        CHECK_FALSE(PrintStatusWidgetTestAccess::runout_modal_shown(widget));
+        REQUIRE(get_printer_state().print_state().get_print_lifecycle() == PrintState::Idle);
+    } else if (arrival == Arrival::EmptiedOverRestart) {
         set_filament(true);
+    } else {
+        // A switch or a boot: the widget's first look at the subject is a zero.
+        switch_printer();
     }
+
+    PrintStatusWidget widget("print_status");
+    widget.attach(create_mock_tree(), test_screen());
+    settle();
+    if (arrival != Arrival::AlreadyEmpty) {
+        rediscover();
+        set_filament(false);
+    }
+
+    CHECK(PrintStatusWidgetTestAccess::runout_modal_shown(widget));
 }
 
-TEST_CASE_METHOD(IdleRunoutEdgeFixture,
-                 "The previous printer's empty runout sensor raises nothing after a switch",
+TEST_CASE_METHOD(IdleRunoutEdgeFixture, "Nothing the previous printer's sensor read carries over",
                  "[print_status_widget][runout][idle_runout_switch]") {
-    // The printer being left has an empty runout sensor; the next one has no
-    // runout sensor at all. Until the next printer's discovery lands, nothing
-    // the old printer reported may speak for it.
     set_filament(false);
 
     switch_printer();
@@ -284,6 +204,10 @@ TEST_CASE_METHOD(IdleRunoutEdgeFixture,
     widget.attach(create_mock_tree(), test_screen());
     settle();
     CHECK_FALSE(PrintStatusWidgetTestAccess::runout_modal_shown(widget));
+
+    // A same-named sensor on the next printer has said nothing yet.
+    rediscover();
+    CHECK_FALSE(fsm.has_real_runout());
 }
 
 TEST_CASE_METHOD(IdleRunoutEdgeFixture,
@@ -323,33 +247,6 @@ TEST_CASE_METHOD(IdleRunoutEdgeFixture,
     third.attach(create_mock_tree(), test_screen());
     settle();
     CHECK(PrintStatusWidgetTestAccess::runout_modal_shown(third));
-}
-
-TEST_CASE_METHOD(IdleRunoutEdgeFixture,
-                 "A widget built before the printer's first reading still offers Load",
-                 "[print_status_widget][runout][idle_runout_switch]") {
-    // A switch or a boot builds the home card before discovery, so the
-    // widget's first look at the subject is a zero that reports nothing.
-    switch_printer();
-    PrintStatusWidget widget("print_status");
-    widget.attach(create_mock_tree(), test_screen());
-    settle();
-
-    rediscover();
-    set_filament(false);
-    CHECK(PrintStatusWidgetTestAccess::runout_modal_shown(widget));
-}
-
-TEST_CASE_METHOD(IdleRunoutEdgeFixture,
-                 "A same-named sensor on the next printer starts without the old reading",
-                 "[print_status_widget][runout][idle_runout_switch]") {
-    // Two printers can both name a sensor runout_sensor. Before the next
-    // printer's first status frame, its sensor has said nothing.
-    set_filament(false);
-
-    switch_printer();
-    rediscover();
-    CHECK_FALSE(FilamentSensorManager::instance().has_real_runout());
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture,

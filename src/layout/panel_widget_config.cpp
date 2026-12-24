@@ -753,21 +753,6 @@ void PanelWidgetConfig::clear_legacy_units() {
     save();
 }
 
-void PanelWidgetConfig::reorder(size_t from_index, size_t to_index) {
-    auto& e = pages_[0].widgets;
-    if (from_index >= e.size() || to_index >= e.size()) {
-        return;
-    }
-    if (from_index == to_index) {
-        return;
-    }
-
-    // Extract element, then insert at new position
-    auto entry = std::move(e[from_index]);
-    e.erase(e.begin() + static_cast<ptrdiff_t>(from_index));
-    e.insert(e.begin() + static_cast<ptrdiff_t>(to_index), std::move(entry));
-}
-
 void PanelWidgetConfig::set_enabled(size_t index, bool enabled) {
     auto& e = pages_[0].widgets;
     if (index >= e.size()) {
@@ -1501,16 +1486,6 @@ bool PanelWidgetConfig::migrate_stuck_ams_filament_swap() {
         mutated = true;
     }
     return mutated;
-}
-
-bool PanelWidgetConfig::is_grid_format() const {
-    for (const auto& page : pages_) {
-        if (std::any_of(page.widgets.begin(), page.widgets.end(),
-                        [](const PanelWidgetEntry& e) { return e.has_grid_position(); })) {
-            return true;
-        }
-    }
-    return false;
 }
 
 std::vector<PanelWidgetEntry> PanelWidgetConfig::build_default_grid_with_seed(

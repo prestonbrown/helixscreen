@@ -289,9 +289,8 @@ escape hatch is an annotation in the call or within ~400 characters above it:
 // ERROR_OWNERSHIP_OK: cleanup failure is expected; router must stay quiet
 ```
 
-Behaviour is pinned by `tests/unit/test_rpc_error_policy.cpp` (the matrix),
-`tests/unit/test_gcode_error_ownership.cpp` and `tests/unit/test_gcode_error_ownership_more.cpp`
-(end-to-end surface selection), and `tests/unit/test_rpc_error_correlation_normalization.cpp`
+Behaviour is pinned by `tests/unit/test_gcode_error_routing.cpp`
+(end-to-end surface selection), and `tests/unit/test_connection_plumbing.cpp`
 (the raw-vs-cleaned lookup identity).
 
 ---

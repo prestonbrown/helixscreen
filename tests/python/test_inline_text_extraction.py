@@ -3,6 +3,8 @@
 import sys
 from pathlib import Path
 
+import pytest
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "scripts"))
 
@@ -36,63 +38,27 @@ def _extract(tmp_path, xml: str):
     return extract_strings_from_xml(f)
 
 
-def test_inline_text_extracted(tmp_path):
-    xml = """<component>
-  <view extends="lv_obj">
-    <text_muted name="msg">Print speed</text_muted>
-  </view>
-</component>"""
-    assert "Print speed" in _extract(tmp_path, xml)
-
-
-def test_inline_text_collapsed_before_keying(tmp_path):
-    xml = """<component>
-  <view extends="lv_obj">
-    <text_body name="msg">
-      Multi line
-      copy here
-    </text_body>
-  </view>
-</component>"""
-    result = _extract(tmp_path, xml)
-    assert "Multi line copy here" in result
-    assert not any("\n" in s for s in result)
-
-
-def test_inline_entities_decoded_then_collapsed(tmp_path):
-    # &#10; decodes to a newline, which then collapses to a space — this
-    # mirrors expat (decode) + the C collapse, in that order.
-    xml = '<view><text_muted name="m">Fish &amp; chips&#10;tonight</text_muted></view>'
-    assert "Fish & chips tonight" in _extract(tmp_path, xml)
-
-
-def test_inline_skips_bind_text_elements(tmp_path):
-    xml = '<view><text_muted name="m" bind_text="some_subject">fallback junk</text_muted></view>'
-    assert "fallback junk" not in _extract(tmp_path, xml)
-
-
-def test_inline_skips_conflicting_text_attr(tmp_path):
-    # Parser drops inline text when text= is present; extractor must too
-    # (the text= value itself is still extracted by the existing attr pass).
-    xml = '<view><text_muted name="m" text="Kept attr">dropped inline</text_muted></view>'
-    result = _extract(tmp_path, xml)
-    assert "dropped inline" not in result
-    assert "Kept attr" in result
-
-
-def test_inline_skips_prop_and_const_tokens(tmp_path):
-    xml = """<view>
-    <text_muted name="a">$title</text_muted>
-    <text_muted name="b">#space_md</text_muted>
-</view>"""
-    result = _extract(tmp_path, xml)
-    assert "$title" not in result
-    assert "#space_md" not in result
-
-
-def test_inline_whitespace_only_ignored(tmp_path):
-    xml = '<view><text_muted name="m">\n    </text_muted></view>'
-    assert "" not in _extract(tmp_path, xml)
+@pytest.mark.parametrize("xml, strings", [
+    ('<component>\n<view extends="lv_obj">\n  <text_muted name="msg">Print speed</text_muted>\n'
+     '</view></component>', {"Print speed"}),
+    ('<view><text_body name="m">\n  Multi line\n  copy here\n</text_body></view>',
+     {"Multi line copy here"}),
+    # Entities decode first (expat), then whitespace collapses (the C side).
+    ('<view><text_muted name="m">Fish &amp; chips&#10;tonight</text_muted></view>',
+     {"Fish & chips tonight"}),
+    ('<view><text_muted bind_text="subject">fallback junk</text_muted></view>', set()),
+    # The parser drops inline text when text= is present.
+    ('<view><text_muted text="Kept attr">dropped inline</text_muted></view>', {"Kept attr"}),
+    ('<view><text_muted>$title</text_muted><text_muted>#space_md</text_muted></view>', set()),
+    ('<view><text_muted name="m">\n    </text_muted></view>', set()),
+    # Text before a child element is still caught.
+    ('<view><text_muted>Leading text<lv_obj name="child"/></text_muted></view>', {"Leading text"}),
+    ('<setting_group_header title="CONTROLLABLE FANS" title_tag="Controllable Fans"/>',
+     {"CONTROLLABLE FANS", "Controllable Fans"}),
+    ('<setting_group_header title_tag="$title_tag"/>', set()),
+])
+def test_the_strings_extracted_from_xml(tmp_path, xml, strings):
+    assert _extract(tmp_path, xml) == strings
 
 
 def test_inline_text_locations_line_number(tmp_path):
@@ -115,27 +81,3 @@ def test_inline_text_locations_line_number(tmp_path):
     # 1 <component>  2 <!-- comment line one  3 comment line two -->
     # 4 <view ...>  5 <text_muted ...>Print speed</text_muted>
     assert result["Print speed"] == [("sample.xml", 5)]
-
-
-def test_inline_mixed_content_leading_text(tmp_path):
-    # Text before a child element ("mixed content") must still be caught —
-    # INLINE_TEXT_RE's [^<]+ stops at the next "<", whether that's the
-    # closing tag or a child element's opening tag.
-    xml = '<view><text_muted name="m">Leading text<lv_obj name="child"/></text_muted></view>'
-    assert "Leading text" in _extract(tmp_path, xml)
-
-
-def test_title_tag_extracted(tmp_path):
-    # title_tag names a section-header key (setting_group_header and friends)
-    # and pairs with title= exactly the way label_tag pairs with label=. A
-    # header carrying title= for the design-time fallback plus title_tag= for
-    # the runtime lookup is asking for the tag to be synced.
-    xml = '<setting_group_header title="CONTROLLABLE FANS" title_tag="Controllable Fans"/>'
-    assert "Controllable Fans" in _extract(tmp_path, xml)
-
-
-def test_title_tag_param_reference_skipped(tmp_path):
-    # A $param is a component parameter forwarded at instantiation time, not a
-    # literal key - harvesting it would sync a "$title_tag" key.
-    xml = '<setting_group_header title="X" title_tag="$title_tag"/>'
-    assert "$title_tag" not in _extract(tmp_path, xml)

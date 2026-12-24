@@ -10,7 +10,7 @@ namespace ui {
 
 // Test-only access to BedMeshPanel's private canvas pointer.
 //
-// Used by test_bed_mesh_canvas_wiring.cpp to reach wire_canvas_and_content()
+// Used by test_bed_mesh_panel_and_thread.cpp to reach wire_canvas_and_content()
 // and canvas_ directly: bed_mesh_panel.xml's reactive <if> teardown condemns
 // the old overlay_content/bed_mesh_canvas on every ui_is_portrait flip.
 //
@@ -46,16 +46,6 @@ struct BedMeshPanelTestAccess {
     /// use-after-free waiting for the next layout pass.
     static lv_event_cb_t content_size_changed_cb() {
         return &BedMeshPanel::on_content_size_changed;
-    }
-
-    /// The calibrate-state subject's type, or LV_SUBJECT_TYPE_INVALID until
-    /// init_subjects() has run. start_calibration() notifies panel subjects that
-    /// only init_subjects() initializes, so a test driving the state machine
-    /// proves first that the panel is initialized.
-    static int calibrate_state_type(const BedMeshPanel& p) {
-        const helix::Subject& s = p.bed_mesh_calibrate_state_;
-        return s.is_live() ? static_cast<int>(s.get()->type)
-                           : static_cast<int>(LV_SUBJECT_TYPE_INVALID);
     }
 
     static helix::CalibrationOwnedHeat& heat(BedMeshPanel& p) {

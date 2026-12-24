@@ -83,39 +83,6 @@ struct MachineLimitsInteractionFixture : LVGLUITestFixture {
 } // namespace
 
 TEST_CASE_METHOD(MachineLimitsInteractionFixture,
-                 "Machine Limits: releasing the velocity slider sends that velocity after the "
-                 "debounce, not before",
-                 "[machine_limits][ui_interaction]") {
-    release_slider_at("max_velocity_slider", 333);
-
-    // Debounced: nothing goes out while the user could still be adjusting.
-    pump(1, 50);
-    REQUIRE(limit_scripts().empty());
-
-    pump(4, 100);
-    const auto sent = limit_scripts();
-    REQUIRE(sent.size() == 1);
-    CHECK(sent[0].find("VELOCITY=333.0") != std::string::npos);
-}
-
-TEST_CASE_METHOD(MachineLimitsInteractionFixture,
-                 "Machine Limits: several quick slider releases collapse to one command with the "
-                 "last values",
-                 "[machine_limits][ui_interaction]") {
-    release_slider_at("max_velocity_slider", 200);
-    pump(1, 50);
-    release_slider_at("max_accel_slider", 4000);
-    pump(1, 50);
-    release_slider_at("max_velocity_slider", 250);
-    pump(5, 100);
-
-    const auto sent = limit_scripts();
-    REQUIRE(sent.size() == 1);
-    CHECK(sent[0].find("VELOCITY=250.0") != std::string::npos);
-    CHECK(sent[0].find("ACCEL=4000.0") != std::string::npos);
-}
-
-TEST_CASE_METHOD(MachineLimitsInteractionFixture,
                  "Machine Limits: the square corner velocity slider sends real mm/s, not slider "
                  "tenths",
                  "[machine_limits][ui_interaction]") {

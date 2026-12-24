@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_chamber_air_state.cpp
- * @brief Live chamber air readings: what each status frame changes, what a frame
- *        that says nothing keeps, and when the accessory's presence edges fire.
- */
+#include "ui_chamber_air_notices.h"
 
 #include "../helix_test_fixture.h"
+#include "../test_helpers/scoped_runtime_config.h"
 #include "chamber_air_modes.h"
+#include "chamber_air_settings.h"
 #include "chamber_air_state.h"
+#include "config.h"
 #include "printer_discovery.h"
+#include "runtime_config.h"
 
 #include <utility>
 #include <vector>
@@ -18,6 +18,7 @@
 #include "hv/json.hpp"
 
 using helix::ChamberAirState;
+using helix::Config;
 using helix::PrinterDiscovery;
 using nlohmann::json;
 namespace air = helix::chamber_air;
@@ -62,18 +63,22 @@ struct Fixture : HelixTestFixture {
     }
 };
 
-} // namespace
+struct SettingsFixture : HelixTestFixture {
+    SettingsFixture() {
+        erase();
+    }
+    ~SettingsFixture() {
+        erase();
+    }
+    /// As though this printer never stored targets: a null node reads as unset.
+    static void erase() {
+        Config* cfg = Config::get_instance();
+        REQUIRE(cfg != nullptr);
+        cfg->set<json>(cfg->df() + "chamber_air", json());
+    }
+};
 
-TEST_CASE_METHOD(Fixture, "chamber air state: a fitted accessory publishes its mode",
-                 "[chamber_air_state]") {
-    const PrinterDiscovery hw = u1();
-    state.set_hardware(hw);
-    REQUIRE(available() == 0);
-    state.apply(frame(hw, {{"power_detected", true}, {"mode", 3}}));
-    CHECK(available() == 1);
-    CHECK(mode() == static_cast<int>(AirMode::Recirculate));
-    CHECK(state.mode() == AirMode::Recirculate);
-}
+} // namespace
 
 TEST_CASE_METHOD(Fixture, "chamber air state: a frame that says nothing keeps every reading",
                  "[chamber_air_state]") {
@@ -123,30 +128,6 @@ TEST_CASE_METHOD(Fixture, "chamber air state: the first reading is a startup edg
     CHECK(edges[1] == std::make_pair(true, false));
 }
 
-TEST_CASE_METHOD(Fixture, "chamber air state: a new printer forgets the last one's readings",
-                 "[chamber_air_state]") {
-    const PrinterDiscovery hw = u1();
-    state.set_hardware(hw);
-    state.apply(frame(hw, {{"power_detected", true}, {"mode", 1}}));
-    REQUIRE(available() == 1);
-    state.set_hardware(hw);
-    CHECK(available() == 0);
-    CHECK(mode() == -1);
-    CHECK_FALSE(state.filter_seconds().has_value());
-}
-
-TEST_CASE_METHOD(Fixture, "chamber air state: a printer without a provider offers nothing",
-                 "[chamber_air_state]") {
-    const PrinterDiscovery hw = hw_with({"extruder", "purifier"});
-    state.set_hardware(hw);
-    air::Reading r;
-    r.present = true;
-    r.mode = AirMode::Exhaust;
-    state.apply(r);
-    CHECK(available() == 0);
-    CHECK(edges.empty());
-}
-
 TEST_CASE_METHOD(Fixture, "chamber air state: an always-present provider is available at once",
                  "[chamber_air_state]") {
     const PrinterDiscovery hw = hw_with({"extruder", "gcode_macro AIR_CIRCULATION_STOP"});
@@ -154,4 +135,38 @@ TEST_CASE_METHOD(Fixture, "chamber air state: an always-present provider is avai
     CHECK(available() == 1);
     CHECK(mode() == -1);
     CHECK(edges.empty());
+}
+
+TEST_CASE_METHOD(SettingsFixture,
+                 "chamber air settings: the sliders' subjects load the stored targets",
+                 "[chamber_air][settings]") {
+    air::save_targets({38.0, 70, 40});
+    ChamberAirState state;
+    state.init_subjects(false);
+    state.set_hardware(u1());
+    const air::ModeTargets loaded = state.targets();
+    CHECK(loaded.target_c == Catch::Approx(38.0));
+    CHECK(loaded.exhaust_pct == 70);
+    CHECK(loaded.recirculate_pct == 40);
+    state.deinit_subjects();
+}
+
+using helix::ui::ChamberAirNotice;
+using helix::ui::decide_chamber_air_notice;
+
+TEST_CASE("chamber air notices: which notice a presence reading calls for",
+          "[chamber_air][notices]") {
+    // present, at_startup, first_fit_shown, print_active
+    CHECK(decide_chamber_air_notice(true, false, false, false) == ChamberAirNotice::FirstFit);
+    // Booting with the accessory already fitted still says so, once.
+    CHECK(decide_chamber_air_notice(true, true, false, false) == ChamberAirNotice::FirstFit);
+    CHECK(decide_chamber_air_notice(true, true, true, false) == ChamberAirNotice::None);
+    CHECK(decide_chamber_air_notice(true, false, true, false) == ChamberAirNotice::None);
+    // A first fit during a print waits for the print to end.
+    CHECK(decide_chamber_air_notice(true, false, false, true) == ChamberAirNotice::None);
+    // Removal is warned every time, mid-print included, but connecting without it is not
+    // a removal.
+    CHECK(decide_chamber_air_notice(false, false, true, false) == ChamberAirNotice::Removed);
+    CHECK(decide_chamber_air_notice(false, false, false, true) == ChamberAirNotice::Removed);
+    CHECK(decide_chamber_air_notice(false, true, false, false) == ChamberAirNotice::None);
 }

@@ -76,20 +76,12 @@ each list lives.
 
 | File | Coverage |
 |------|----------|
-| `tests/unit/test_led_devices.cpp` | The pure decisions in `led_devices.h`: chamber-light resolution, light-target resolution and union, migration planning, color-preset migration, display naming |
-| `tests/unit/test_led_device_page.cpp` | `classify_device_page()` per device kind/macro type, `white_tone()`, `fit_look()`, `ring_for_look()`, `output_rgb()` |
-| `tests/unit/test_led_device_state.cpp` | `LedController::device_state()` per backend |
-| `tests/unit/test_light_button_config.cpp` | Per-instance light button config round trip, pending adoption, `home_light_button_targets()` |
+| `tests/unit/test_led_devices.cpp` | The pure decisions in `led_devices.h`: chamber-light resolution, light-target resolution and union, migration planning, color-preset migration, display naming; `classify_device_page()` per device kind/macro type, `white_tone()`, `fit_look()`, `ring_for_look()`, `output_rgb()`; `LedController::device_state()` per backend; Hardware discovery from PrinterDiscovery; Effect activation, target filtering; Macro execution: on/off, toggle, custom actions |
+| `tests/unit/test_led_triggers.cpp` | Per-instance light button config round trip, pending adoption, `home_light_button_targets()`; Every entry point opens the LEDs overlay on the device it names; State mapping, evaluate, config round-trip, its own device list |
 | `tests/unit/test_led_widget.cpp` | `LedWidget`: default resolution, the device picker, the 2x1 arrow zone, tile rendering |
-| `tests/unit/test_led_entry_points.cpp` | Every entry point opens the LEDs overlay on the device it names |
 | `tests/unit/test_led_controller.cpp` | Controller init/deinit, singleton lifecycle, output_pin backend |
 | `tests/unit/test_led_config.cpp` | Config persistence: legacy selection, color presets, macros |
-| `tests/unit/test_led_discovery.cpp` | Hardware discovery from PrinterDiscovery |
-| `tests/unit/test_led_auto_state.cpp` | State mapping, evaluate, config round-trip, its own device list |
-| `tests/unit/test_led_native_backend.cpp` | Native strip color control, color cache |
-| `tests/unit/test_led_effect_backend.cpp` | Effect activation, target filtering |
 | `tests/unit/test_led_wled_backend.cpp` | WLED brightness, toggle, state polling |
-| `tests/unit/test_led_macro_backend.cpp` | Macro execution: on/off, toggle, custom actions |
 | `tests/unit/test_led_control_overlay.cpp` | Tab rebuild, focus, page publishing, control handlers |
 | `tests/unit/test_led_settings_overlay.cpp` | Startup, Applies-to row, macro device editor |
 
@@ -114,7 +106,7 @@ Integrates with the [Klipper LED Effect](https://github.com/julianschill/klipper
 - **Target filtering**: `effects_for_strip(strip_id)` returns only effects targeting a specific strip
 - **Activation**: `activate_effect()` / `stop_all_effects()` via G-code
 - **Status tracking**: `update_from_status()` tracks which effects are currently enabled
-- **Display helpers**: `display_name_for_effect()` and `icon_hint_for_effect()` for UI
+- **Display helpers**: `display_name_for_effect()` for UI
 
 ### WledBackend
 
@@ -172,15 +164,6 @@ through `e3_heat_sw` - per-extruder **hotend heater power switches**. They fall 
 to "ignored" only because they match none of the patterns above. Widen the LED test to
 something like a bare `SW` substring and HelixScreen would list four heater switches as
 chamber lights and let a user toggle them from the LEDs overlay.
-
-`tests/unit/test_printer_discovery_real_hardware.cpp` guards this with object lists
-captured verbatim from real machines (K1C, Snapmaker U1, Voron V2.4). The U1 case exists
-specifically to fail if the heuristic ever stops excluding those heater switches. This
-was verified by mutation: adding `SW` to the LED patterns fails 5 assertions in that file.
-
-Synthetic fixtures cannot catch this class of regression, because whoever loosens the
-heuristic writes the synthetic fixture too. Re-capture with
-`curl -s http://<printer>:7125/printer/objects/list` if you add a machine.
 
 Note that the same `SET_PIN` command drives both categories - on the K1C, `output_pin LED`
 is a light while `output_pin fan0/1/2` are fans. Nothing but the name distinguishes them,

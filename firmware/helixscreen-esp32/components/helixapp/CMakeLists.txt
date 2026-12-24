@@ -204,3 +204,7 @@ target_include_directories(${COMPONENT_LIB} SYSTEM PRIVATE
     ${REPO_ROOT}/lib/lvgl/src
     ${REPO_ROOT}/lib/stb
     ${REPO_ROOT}/lib/monocypher)
+# mldsa-native reads its options (ML-DSA-87, verify only, working memory on the heap) from one
+# header, in the library and in release_signature.cpp alike.
+target_compile_definitions(${COMPONENT_LIB} PRIVATE
+    "MLD_CONFIG_FILE=\"mldsa-native/helix_mldsa_config.h\"")

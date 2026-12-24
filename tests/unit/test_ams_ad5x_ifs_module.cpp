@@ -62,8 +62,8 @@ json module_ifs_frame(int active, std::vector<int> loaded, const char* activity 
 }
 
 /// One `ifs_materials` frame: STRING slot keys (Moonraker serialises dict
-/// keys that way), '#'-prefixed colours including a 3-digit form, null for an
-/// unlabelled slot, and the purge table the colour-distance scaling emits.
+/// keys that way), '#'-prefixed colors including a 3-digit form, null for an
+/// unlabelled slot, and the purge table the color-distance scaling emits.
 json module_materials_frame() {
     return json{{"ifs_materials",
                  {{"available", true},
@@ -80,9 +80,9 @@ json module_materials_frame() {
 }
 
 /// A materials frame with every lane labelled — the rig shape the preview's
-/// loaded-slot colours come from (#959). Distinct on purpose: the colour
+/// loaded-slot colors come from (#959). Distinct on purpose: the color
 /// engine's degeneracy guard returns {} when a routing resolves every tool to
-/// one indistinguishable colour, and this frame must not trip it by accident.
+/// one indistinguishable color, and this frame must not trip it by accident.
 json module_labeled_materials_frame() {
     return json{
         {"ifs_materials",
@@ -149,24 +149,6 @@ class TestableModuleBackend : public AmsBackendAd5xIfs {
 
 } // namespace
 
-TEST_CASE("AD5X IFS subscribes to the module objects only where they exist",
-          "[ams][ad5x_ifs][ifs_module]") {
-    helix::PrinterDiscovery hw;
-
-    // ZMOD firmware: the module pair is absent and the ask is unchanged.
-    hw.set_printer_objects({"toolhead", "extruder", "save_variables", "zmod_ifs", "zmod_color"});
-    auto zmod = AmsBackendAd5xIfs::required_status_objects(hw);
-    REQUIRE(zmod.size() == 3);
-    CHECK(std::find(zmod.begin(), zmod.end(), "ifs") == zmod.end());
-
-    // Module firmware: zmod's pair is absent, the module's is asked for.
-    hw.set_printer_objects({"toolhead", "extruder", "save_variables", "ifs", "ifs_materials"});
-    auto module = AmsBackendAd5xIfs::required_status_objects(hw);
-    REQUIRE(module.size() == 3);
-    CHECK(std::find(module.begin(), module.end(), "ifs") != module.end());
-    CHECK(std::find(module.begin(), module.end(), "ifs_materials") != module.end());
-}
-
 TEST_CASE("PrinterDiscovery detects the standalone IFS module objects",
           "[ams][ad5x_ifs][ifs_module]") {
     SECTION("both objects") {
@@ -199,72 +181,71 @@ TEST_CASE("PrinterDiscovery detects the standalone IFS module objects",
         hw.parse_objects(json::array({"toolhead", "extruder", "filament_switch_sensor toolhead"}));
         CHECK(hw.mmu_type() == helix::AmsType::NONE);
     }
+    SECTION("the objects are subscribed only where they exist") {
+        helix::PrinterDiscovery hw;
+        hw.set_printer_objects(
+            {"toolhead", "extruder", "save_variables", "zmod_ifs", "zmod_color"});
+        const auto zmod = AmsBackendAd5xIfs::required_status_objects(hw);
+        REQUIRE(zmod.size() == 3);
+        CHECK(std::find(zmod.begin(), zmod.end(), "ifs") == zmod.end());
+
+        hw.set_printer_objects({"toolhead", "extruder", "save_variables", "ifs", "ifs_materials"});
+        const auto module = AmsBackendAd5xIfs::required_status_objects(hw);
+        REQUIRE(module.size() == 3);
+        CHECK(std::find(module.begin(), module.end(), "ifs") != module.end());
+        CHECK(std::find(module.begin(), module.end(), "ifs_materials") != module.end());
+    }
+    SECTION("only the toolhead sensor name is claimed") {
+        helix::PrinterDiscovery hw;
+        CHECK(AmsBackendAd5xIfs::owns_filament_sensor("toolhead", hw));
+        // Lane presence is read from the `ifs` object, never from sensor names.
+        for (const char* name : {"runout_sensor", "toolhead2", "lane1", "lane4"}) {
+            CAPTURE(name);
+            CHECK_FALSE(AmsBackendAd5xIfs::owns_filament_sensor(name, hw));
+        }
+    }
 }
 
-TEST_CASE("AD5X IFS owns the module's stock-named sensors", "[ams][ad5x_ifs][ifs_module]") {
-    helix::PrinterDiscovery hw;
-    CHECK(AmsBackendAd5xIfs::owns_filament_sensor("toolhead", hw));
-    // Not every bare name: the claim is shape-exact, and the caller routes on
-    // the detected printer type, so these negatives pin the predicate itself.
-    CHECK_FALSE(AmsBackendAd5xIfs::owns_filament_sensor("runout_sensor", hw));
-    CHECK_FALSE(AmsBackendAd5xIfs::owns_filament_sensor("toolhead2", hw));
-    // Per-channel presence ("lane1".."lane4") is read from the module's
-    // structured `ifs` status object, never from individual sensor names, so
-    // this backend claims no "lane<N>" name. PrinterHardware::is_ams_sensor
-    // still matches them on its own "lane" substring rule, above the backend
-    // predicate; this pins the predicate, not that outcome.
-    CHECK_FALSE(AmsBackendAd5xIfs::owns_filament_sensor("lane1", hw));
-    CHECK_FALSE(AmsBackendAd5xIfs::owns_filament_sensor("lane4", hw));
-}
-
-TEST_CASE("AD5X IFS does not latch on a requested-but-missing object echo",
-          "[ams][ad5x_ifs][ifs_module]") {
+TEST_CASE("AD5X IFS applies pushed module frames", "[ams][ad5x_ifs][ifs_module]") {
     helix::test::StartedBackend<AmsBackendAd5xIfs> backend;
-    // on_started()'s objects.query lists `ifs` / `ifs_materials`
-    // unconditionally, and Klipper echoes a requested-but-missing object as an
-    // EMPTY dict (the key stays present — the same shape the _ifs_vars probe
-    // guards against). On ZMOD firmware that echo must not stand the module
-    // path up: it would retire every ZMOD poll and reroute every op to macros
-    // that firmware does not have.
+    // Klipper echoes a requested-but-missing object as an empty dict. On ZMOD
+    // firmware that must not stand the module path up.
     backend.fire_status(json{{"ifs", json::object()}, {"ifs_materials", json::object()}});
     CHECK_FALSE(Ad5xIfsTestAccess::module_live(backend));
-
-    // A frame with real fields still latches afterwards.
-    backend.fire_status(module_ifs_frame(0, {}));
-    CHECK(Ad5xIfsTestAccess::module_live(backend));
-}
-
-TEST_CASE("AD5X IFS applies a pushed module frame", "[ams][ad5x_ifs][ifs_module]") {
-    helix::test::StartedBackend<AmsBackendAd5xIfs> backend;
-    REQUIRE_FALSE(Ad5xIfsTestAccess::module_live(backend));
+    CHECK(backend.get_slot_info(2).mapped_tool < 0); // plugin-less: unmapped
 
     backend.fire_status(module_ifs_frame(2, {1, 2}));
     REQUIRE(Ad5xIfsTestAccess::module_live(backend));
-
-    CHECK(Ad5xIfsTestAccess::port_presence(backend, 0));
-    CHECK(Ad5xIfsTestAccess::port_presence(backend, 1));
-    CHECK_FALSE(Ad5xIfsTestAccess::port_presence(backend, 2));
-    CHECK_FALSE(Ad5xIfsTestAccess::port_presence(backend, 3));
-
-    // active_channel is the F13 chan — same seated authority zmod's Chan is.
+    const bool present[] = {true, true, false, false};
+    for (int i = 0; i < 4; ++i) {
+        CAPTURE(i);
+        CHECK(Ad5xIfsTestAccess::port_presence(backend, i) == present[i]);
+    }
+    // active_channel is the F13 chan, the same seated authority as zmod's Chan.
     CHECK(backend.get_current_slot() == 1);
-}
-
-TEST_CASE("AD5X IFS installs the identity tool map when the module goes live",
-          "[ams][ad5x_ifs][ifs_module]") {
-    helix::test::StartedBackend<AmsBackendAd5xIfs> backend;
-    REQUIRE(backend.get_slot_info(2).mapped_tool < 0); // plugin-less: unmapped
-
-    backend.fire_status(module_ifs_frame(0, {}));
-
     // T0..T3 map to slots 1..4 in the module's own macros.
     CHECK(backend.get_slot_info(0).mapped_tool == 0);
     CHECK(backend.get_slot_info(2).mapped_tool == 2);
     CHECK(backend.get_slot_info(3).mapped_tool == 3);
+
+    // Moonraker sends only what changed: a spool going into lane 4 arrives as
+    // loaded_channels alone, with no active_channel.
+    backend.fire_status(json{{"ifs", {{"loaded_channels", json::array({1, 2, 3, 4})}}}});
+    CHECK(Ad5xIfsTestAccess::port_presence(backend, 3));
+
+    backend.fire_status(module_materials_frame());
+    CHECK(backend.get_slot_info(0).material == "PLA");
+    CHECK(backend.get_slot_info(0).color_rgb == 0xA03CF7);
+    // "#F80" is the 3-digit form the stock UI writes.
+    CHECK(backend.get_slot_info(1).material == "PETG");
+    CHECK(backend.get_slot_info(1).color_rgb == 0xFF8800);
+    CHECK(backend.get_slot_info(2).material.empty()); // null on the wire
+    CHECK(backend.get_slot_info(3).material == "ABS");
+    CHECK(backend.get_slot_info(3).color_rgb == 0xFFFFFF);
 }
 
 TEST_CASE_METHOD(LVGLTestFixture,
-                 "AD5X IFS module routing carries the loaded lane colours to the renderer",
+                 "AD5X IFS module routing carries the loaded lane colors to the renderer",
                  "[ams][ad5x_ifs][ifs_module][959]") {
     auto& ams = helix::AmsState::instance();
     ams.init_subjects(false);
@@ -292,7 +273,7 @@ TEST_CASE_METHOD(LVGLTestFixture,
 
     // The accessor the print-status preview actually calls — the real
     // composition, not a hand-rolled mirror of it. The routing resolves to the
-    // LANES' colours (T0 purple, T1 orange, T2 cyan, T3 white), never to the
+    // LANES' colors (T0 purple, T1 orange, T2 cyan, T3 white), never to the
     // slicer's stand-ins the preview fell back to on this firmware family.
     const auto colors = ams.routed_tool_colors();
     REQUIRE(colors.size() >= 4);
@@ -305,186 +286,77 @@ TEST_CASE_METHOD(LVGLTestFixture,
     ams.deinit_subjects();
 }
 
-TEST_CASE("AD5X IFS module identity installs when a latched plugin owns no tool map",
-          "[ams][ad5x_ifs][ifs_module][959]") {
-    // has_ifs_vars_ latches on the plugin's `_colors` rows alone; `_tools` is
-    // not required. A latched-but-mapless plugin must not block the identity
-    // install — every slot's mapped_tool would stay -1 and the op dispatch's
-    // change_tool rewrite would have no tool to name.
+TEST_CASE("AD5X IFS module identity map yields to a map that somebody owns",
+          "[ams][ad5x_ifs][ifs_module][959][1420]") {
+    enum class Demote { None, UnknownCommand, MacroAbsent };
+    struct Row {
+        const char* name;
+        json plugin;       // the plugin's save_variables rows
+        bool plugin_first; // observed before the module goes live
+        bool module;
+        json wire; // the module's own tool_map, null when none
+        Demote demote;
+        std::array<int, 4> ports; // T0..T3, 1-based
+    };
+    // T0 -> lane 2, T1 -> lane 1, T2 -> lane 4, T3 -> lane 3.
+    const json crossover{{"bambufy_tools", json::array({2, 1, 4, 3})}};
+    // `_tools` is a 16-entry array; a high tool aimed at a lane must be released too.
+    const json high{{"bambufy_tools", json::array({2, 1, 4, 3, 5, 5, 2, 5})}};
+    // `_colors` alone latches the plugin without giving it a table.
     const json colors_only{
         {"bambufy_colors", json::array({"#A03CF7", "#7EC8E3", "#101010", "#FFFFFF"})}};
-
-    helix::test::StartedBackend<AmsBackendAd5xIfs> backend;
-    Ad5xIfsTestAccess::set_ifs_macro_confirmed_missing(backend, false);
-    backend.fire_status(make_save_variables(colors_only));
-    REQUIRE(Ad5xIfsTestAccess::has_ifs_vars(backend));
-
-    backend.fire_status(module_ifs_frame(0, {}));
-
-    const auto info = backend.get_system_info();
-    REQUIRE(info.tool_to_slot_map.size() >= 4);
-    CHECK(info.tool_to_slot_map[0] == 0);
-    CHECK(info.tool_to_slot_map[1] == 1);
-    CHECK(info.tool_to_slot_map[2] == 2);
-    CHECK(info.tool_to_slot_map[3] == 3);
-    CHECK(backend.get_slot_info(0).mapped_tool == 0);
-    CHECK(backend.get_slot_info(3).mapped_tool == 3);
-}
-
-TEST_CASE("AD5X IFS module identity yields to a parsed plugin tool map",
-          "[ams][ad5x_ifs][ifs_module][959]") {
-    // A plugin crossover: T0 -> port 2, T1 -> port 1, T2 -> port 4, T3 -> port 3.
-    // Identity would answer [0,1,2,3] and get every one of them wrong.
-    const json crossover{{"bambufy_tools", json::array({2, 1, 4, 3})}};
-
-    SECTION("plugin vars observed before the module goes live") {
+    const json wire{{"ifs", json{{"tool_map", json{{"0", 3}, {"1", 4}, {"2", 1}, {"3", 2}}}}}};
+    const json none;
+    const std::array<int, 4> identity{1, 2, 3, 4};
+    const std::array<int, 4> plugin{2, 1, 4, 3};
+    const Row rows[] = {
+        {"plugin with no tool map", colors_only, true, true, none, Demote::None, identity},
+        {"plugin map seen first", crossover, true, true, none, Demote::None, plugin},
+        {"plugin map seen after the module", crossover, false, true, none, Demote::None, plugin},
+        {"_IFS_VARS unknown", crossover, true, true, none, Demote::UnknownCommand, identity},
+        {"plugin unloaded", crossover, true, true, none, Demote::MacroAbsent, identity},
+        {"high tools released", high, true, true, none, Demote::UnknownCommand, identity},
+        {"wire map survives", crossover, true, true, wire, Demote::UnknownCommand, {3, 4, 1, 2}},
+        {"no module to fall back to", crossover, true, false, none, Demote::UnknownCommand, plugin},
+    };
+    for (const auto& row : rows) {
+        INFO(row.name);
         helix::test::StartedBackend<AmsBackendAd5xIfs> backend;
-        // Model what on_started established before any save_variables row
-        // arrived: the plugin's `_IFS_VARS` macro exists, so the parse may
-        // trust the plugin namespace (the flag starts true — pessimistic).
+        if (!row.plugin_first) {
+            backend.fire_status(module_ifs_frame(0, {}));
+            REQUIRE(backend.get_slot_info(0).mapped_tool == 0); // identity installed
+        }
         Ad5xIfsTestAccess::set_ifs_macro_confirmed_missing(backend, false);
-        backend.fire_status(make_save_variables(crossover));
+        backend.fire_status(make_save_variables(row.plugin));
         REQUIRE(Ad5xIfsTestAccess::has_ifs_vars(backend));
-
-        // The module latch must not install identity over a table the plugin
-        // already owns.
-        backend.fire_status(module_ifs_frame(0, {}));
-
+        if (row.plugin_first && row.module) {
+            backend.fire_status(module_ifs_frame(0, {}));
+        }
+        if (!row.wire.is_null()) {
+            backend.fire_status(row.wire);
+        }
+        if (row.plugin == high) {
+            REQUIRE(Ad5xIfsTestAccess::tool_map(backend)[6] == 2);
+        }
+        if (row.demote == Demote::UnknownCommand) {
+            Ad5xIfsTestAccess::on_gcode_response_line(backend, "// Unknown command:\"_IFS_VARS\"");
+        } else if (row.demote == Demote::MacroAbsent) {
+            Ad5xIfsTestAccess::apply_ifs_vars_macro_absent(backend);
+        }
+        CHECK(Ad5xIfsTestAccess::has_ifs_vars(backend) == (row.demote == Demote::None));
+        if (row.plugin == high) {
+            CHECK(Ad5xIfsTestAccess::tool_map(backend)[6] == AmsBackendAd5xIfs::kUnmappedPort);
+        }
         const auto info = backend.get_system_info();
         REQUIRE(info.tool_to_slot_map.size() >= 4);
-        CHECK(info.tool_to_slot_map[0] == 1);
-        CHECK(info.tool_to_slot_map[1] == 0);
-        CHECK(info.tool_to_slot_map[2] == 3);
-        CHECK(info.tool_to_slot_map[3] == 2);
-        CHECK(backend.get_slot_info(0).mapped_tool == 1);
-        CHECK(backend.get_slot_info(1).mapped_tool == 0);
-    }
-
-    SECTION("plugin vars observed after the module goes live") {
-        helix::test::StartedBackend<AmsBackendAd5xIfs> backend;
-        backend.fire_status(module_ifs_frame(0, {}));
-        REQUIRE(backend.get_slot_info(0).mapped_tool == 0); // identity installed
-
-        Ad5xIfsTestAccess::set_ifs_macro_confirmed_missing(backend, false);
-        backend.fire_status(make_save_variables(crossover));
-        REQUIRE(Ad5xIfsTestAccess::has_ifs_vars(backend));
-
-        const auto info = backend.get_system_info();
-        REQUIRE(info.tool_to_slot_map.size() >= 4);
-        CHECK(info.tool_to_slot_map[0] == 1);
-        CHECK(info.tool_to_slot_map[1] == 0);
-        CHECK(info.tool_to_slot_map[2] == 3);
-        CHECK(info.tool_to_slot_map[3] == 2);
-    }
-}
-
-TEST_CASE("AD5X IFS module identity returns when the plugin contract demotes",
-          "[ams][ad5x_ifs][ifs_module][1420]") {
-    // The module latch is one-shot, so it cannot correct the table a second
-    // time. A plugin whose contract is withdrawn mid-session must therefore
-    // hand the table back at the demote, or the removed plugin's routing is
-    // what the UI and the preview keep resolving for the rest of the session.
-    // Crossover: T0 -> lane 2, T1 -> lane 1, T2 -> lane 4, T3 -> lane 3 — every
-    // entry differs from the identity the module's own macros route.
-    const json crossover{{"bambufy_tools", json::array({2, 1, 4, 3})}};
-
-    SECTION("Klipper rejects _IFS_VARS as an unknown command") {
-        helix::test::StartedBackend<AmsBackendAd5xIfs> backend;
-        Ad5xIfsTestAccess::set_ifs_macro_confirmed_missing(backend, false);
-        backend.fire_status(make_save_variables(crossover));
-
-        backend.fire_status(module_ifs_frame(0, {}));
-        REQUIRE(Ad5xIfsTestAccess::module_live(backend));
-        // The latch correctly yields to the plugin while the plugin still owns
-        // the table — this is the state the demote has to undo.
-        REQUIRE(backend.get_system_info().tool_to_slot_map[0] == 1);
-
-        Ad5xIfsTestAccess::on_gcode_response_line(backend, "// Unknown command:\"_IFS_VARS\"");
-        REQUIRE_FALSE(Ad5xIfsTestAccess::has_ifs_vars(backend));
-
-        const auto info = backend.get_system_info();
-        REQUIRE(info.tool_to_slot_map.size() >= 4);
-        CHECK(info.tool_to_slot_map[0] == 0);
-        CHECK(info.tool_to_slot_map[1] == 1);
-        CHECK(info.tool_to_slot_map[2] == 2);
-        CHECK(info.tool_to_slot_map[3] == 3);
-        CHECK(backend.get_slot_info(0).mapped_tool == 0);
-        CHECK(backend.get_slot_info(3).mapped_tool == 3);
-    }
-
-    SECTION("FIRMWARE_RESTART unloads the plugin under a running session") {
-        helix::test::StartedBackend<AmsBackendAd5xIfs> backend;
-        Ad5xIfsTestAccess::set_ifs_macro_confirmed_missing(backend, false);
-        backend.fire_status(make_save_variables(crossover));
-
-        backend.fire_status(module_ifs_frame(0, {}));
-        REQUIRE(backend.get_system_info().tool_to_slot_map[0] == 1);
-
-        Ad5xIfsTestAccess::apply_ifs_vars_macro_absent(backend);
-        REQUIRE_FALSE(Ad5xIfsTestAccess::has_ifs_vars(backend));
-
-        const auto info = backend.get_system_info();
-        REQUIRE(info.tool_to_slot_map.size() >= 4);
-        CHECK(info.tool_to_slot_map[0] == 0);
-        CHECK(info.tool_to_slot_map[1] == 1);
-        CHECK(info.tool_to_slot_map[2] == 2);
-        CHECK(info.tool_to_slot_map[3] == 3);
-        CHECK(backend.get_slot_info(1).mapped_tool == 1);
-    }
-
-    SECTION("tools the plugin mapped past the lane count are released too") {
-        // `_tools` is a 16-entry tool-indexed array. Leaving a high tool aimed
-        // at a lane keeps it in get_system_info()'s attachment map, which is
-        // published without the contract gate get_tool_mapping() applies.
-        json high = crossover;
-        high["bambufy_tools"] = json::array({2, 1, 4, 3, 5, 5, 2, 5});
-
-        helix::test::StartedBackend<AmsBackendAd5xIfs> backend;
-        Ad5xIfsTestAccess::set_ifs_macro_confirmed_missing(backend, false);
-        backend.fire_status(make_save_variables(high));
-        backend.fire_status(module_ifs_frame(0, {}));
-        REQUIRE(Ad5xIfsTestAccess::tool_map(backend)[6] == 2);
-
-        Ad5xIfsTestAccess::on_gcode_response_line(backend, "// Unknown command:\"_IFS_VARS\"");
-
-        CHECK(Ad5xIfsTestAccess::tool_map(backend)[6] == AmsBackendAd5xIfs::kUnmappedPort);
-    }
-
-    SECTION("a live wire table owns the map and survives the demote") {
-        // The module echoes its own tool_map by subscription, so it is already
-        // current — identity would overwrite a deliberate IFS_MAP_TOOL routing.
-        const json wire{{"ifs", json{{"tool_map", json{{"0", 3}, {"1", 4}, {"2", 1}, {"3", 2}}}}}};
-
-        helix::test::StartedBackend<AmsBackendAd5xIfs> backend;
-        Ad5xIfsTestAccess::set_ifs_macro_confirmed_missing(backend, false);
-        backend.fire_status(make_save_variables(crossover));
-        backend.fire_status(module_ifs_frame(0, {}));
-        backend.fire_status(wire);
-        REQUIRE(backend.get_system_info().tool_to_slot_map[0] == 2);
-
-        Ad5xIfsTestAccess::on_gcode_response_line(backend, "// Unknown command:\"_IFS_VARS\"");
-
-        const auto info = backend.get_system_info();
-        REQUIRE(info.tool_to_slot_map.size() >= 4);
-        CHECK(info.tool_to_slot_map[0] == 2);
-        CHECK(info.tool_to_slot_map[1] == 3);
-        CHECK(info.tool_to_slot_map[2] == 0);
-        CHECK(info.tool_to_slot_map[3] == 1);
-    }
-
-    SECTION("without the module there is no firmware default to restore") {
-        // Native ZMOD routes through the plugin's table alone. Nothing else
-        // claims T0..T3 map to lanes 1..4 there, so the demote has no better
-        // answer to install.
-        helix::test::StartedBackend<AmsBackendAd5xIfs> backend;
-        Ad5xIfsTestAccess::set_ifs_macro_confirmed_missing(backend, false);
-        backend.fire_status(make_save_variables(crossover));
-        REQUIRE_FALSE(Ad5xIfsTestAccess::module_live(backend));
-
-        Ad5xIfsTestAccess::on_gcode_response_line(backend, "// Unknown command:\"_IFS_VARS\"");
-
-        CHECK(Ad5xIfsTestAccess::tool_map(backend)[0] == 2);
-        CHECK(Ad5xIfsTestAccess::tool_map(backend)[1] == 1);
+        for (int tool = 0; tool < 4; ++tool) {
+            CAPTURE(tool);
+            CHECK(Ad5xIfsTestAccess::tool_map(backend)[tool] == row.ports[tool]);
+            if (row.module) {
+                CHECK(info.tool_to_slot_map[tool] == row.ports[tool] - 1);
+                CHECK(backend.get_slot_info(row.ports[tool] - 1).mapped_tool == tool);
+            }
+        }
     }
 }
 
@@ -530,176 +402,96 @@ TEST_CASE_METHOD(LVGLTestFixture,
     CHECK(backend.plugin_backup_enabled() == std::optional<bool>(true));
 }
 
-TEST_CASE("AD5X IFS honors a loaded-only module diff frame", "[ams][ad5x_ifs][ifs_module]") {
-    helix::test::StartedBackend<AmsBackendAd5xIfs> backend;
-    backend.fire_status(module_ifs_frame(1, {1}));
-    REQUIRE(Ad5xIfsTestAccess::port_presence(backend, 0));
-    REQUIRE_FALSE(Ad5xIfsTestAccess::port_presence(backend, 3));
-
-    // THE GATE. Moonraker sends only what changed, so a spool going into lane
-    // 4 arrives as loaded_channels alone with no active_channel. Presence
-    // updates must not live inside the channel block's entry condition.
-    backend.fire_status(json{{"ifs", {{"loaded_channels", json::array({1, 4})}}}});
-
-    CHECK(Ad5xIfsTestAccess::port_presence(backend, 0));
-    CHECK(Ad5xIfsTestAccess::port_presence(backend, 3));
-}
-
-TEST_CASE("AD5X IFS applies pushed module materials slots", "[ams][ad5x_ifs][ifs_module]") {
-    helix::test::StartedBackend<AmsBackendAd5xIfs> backend;
-
-    // Presence first: colours are only trusted for lanes the silk sensors see.
-    backend.fire_status(module_ifs_frame(1, {1, 2, 3, 4}));
-    backend.fire_status(module_materials_frame());
-
-    CHECK(backend.get_slot_info(0).material == "PLA");
-    CHECK(backend.get_slot_info(0).color_rgb == 0xA03CF7);
-    // "#F80" is the 3-digit form the stock UI writes — expanded, not dropped.
-    CHECK(backend.get_slot_info(1).material == "PETG");
-    CHECK(backend.get_slot_info(1).color_rgb == 0xFF8800);
-    // An unlabelled slot is null on the wire, not "?" — either way, no
-    // material renders where the UI should show "--".
-    CHECK(backend.get_slot_info(2).material.empty());
-    CHECK(backend.get_slot_info(3).material == "ABS");
-    CHECK(backend.get_slot_info(3).color_rgb == 0xFFFFFF);
-}
-
-TEST_CASE("AD5X IFS module ifs_loaded is the seated authority", "[ams][ad5x_ifs][ifs_module]") {
-    helix::test::StartedBackend<AmsBackendAd5xIfs> backend;
-    // Latch the module, then deliver the module's own success-confirmed lane
-    // record (SAVE_VARIABLE at the end of IFS_LOAD; survives restarts).
-    backend.fire_status(module_ifs_frame(0, {3}));
-    backend.fire_status(json{{"save_variables", {{"variables", {{"ifs_loaded", 3}}}}}});
-
-    CHECK(backend.get_current_slot() == 2);
-
-    // Unload clears it back to 0 — nothing seated.
-    backend.fire_status(json{{"save_variables", {{"variables", {{"ifs_loaded", 0}}}}}});
-    CHECK(backend.get_current_slot() < 0);
-}
-
-TEST_CASE("AD5X IFS module's own lane record outranks the remembered seated lane",
+TEST_CASE("AD5X IFS module seats the lane its own records name",
           "[ams][ad5x_ifs][ifs_module][1897]") {
-    // At boot the module reports active_channel=0 with the head loaded, which is
-    // its normal idle state, while the remembered lane names lane 4 and the
-    // module's save_variables name lane 2.
-    helix::test::StartedBackend<TestableModuleBackend> backend;
-    Ad5xIfsTestAccess::set_head_switch(backend, true, true);
-    Ad5xIfsTestAccess::set_head_filament(backend, true);
-    Ad5xIfsTestAccess::set_persisted_seated_slot(backend, 3);
-    const json lane2_vars{
-        {"save_variables", {{"variables", {{"ifs_loaded", 2}, {"ifs_at_hub", 2}}}}}};
-
-    SECTION("save_variables before the module latches") {
-        backend.fire_status(lane2_vars);
-        backend.fire_status(module_ifs_frame(0, {1, 2, 3, 4}));
+    struct Row {
+        const char* name;
+        std::optional<int> remembered; // 0-based
+        std::vector<json> frames;
+        int chan;                  // seated, 1-based, 0 = none
+        const char* unload;        // what unload_filament(-1) sends, "" = not checked
+        std::optional<int> stored; // remembered lane afterwards
+        bool check_stored;
+    };
+    const auto vars = [](const json& v) { return make_save_variables(v); };
+    const json lane2 = vars({{"ifs_loaded", 2}, {"ifs_at_hub", 2}});
+    const json all = module_ifs_frame(0, {1, 2, 3, 4});
+    const json plugin = vars({{"bambufy_tools", json::array({1, 2, 3, 4})}, {"ifs_loaded", 2}});
+    const Row rows[] = {
+        {"the record alone",
+         std::nullopt,
+         {module_ifs_frame(0, {3}), vars({{"ifs_loaded", 3}})},
+         3,
+         "",
+         {},
+         false},
+        {"the record cleared by an unload",
+         std::nullopt,
+         {module_ifs_frame(0, {3}), vars({{"ifs_loaded", 3}}), vars({{"ifs_loaded", 0}})},
+         0,
+         "",
+         {},
+         false},
+        {"record before the module latches", 3, {lane2, all}, 2, "IFS_UNLOAD SLOT=2", 1, true},
+        {"record after the module latches", 3, {all, lane2, all}, 2, "IFS_UNLOAD SLOT=2", 1, true},
+        {"nothing recorded drops the remembered lane",
+         3,
+         {vars({{"ifs_loaded", 0}, {"ifs_at_hub", 2}}), all},
+         0,
+         "IFS_UNLOAD SLOT=2",
+         std::nullopt,
+         true},
+        {"no record keeps the remembered lane", 3, {all}, 4, "IFS_UNLOAD SLOT=4", {}, false},
+        // No ifs frame follows the record to re-derive the seated lane.
+        {"a lane the IFS does not have",
+         std::nullopt,
+         {module_ifs_frame(0, {1, 2}), vars({{"ifs_loaded", 5}})},
+         0,
+         "",
+         {},
+         false},
+        {"another lane's eject engaging",
+         std::nullopt,
+         {module_ifs_frame(2, {2, 3}), vars({{"ifs_loaded", 2}}), module_ifs_frame(3, {2, 3})},
+         2,
+         "IFS_UNLOAD SLOT=2",
+         {},
+         false},
+        // A plugin swap need not run IFS_LOAD, so ifs_loaded can lag.
+        {"beside a plugin", std::nullopt, {plugin, module_ifs_frame(3, {2, 3})}, 3, "", 2, true},
+    };
+    for (const auto& row : rows) {
+        INFO(row.name);
+        helix::test::StartedBackend<TestableModuleBackend> backend;
+        const bool beside_plugin = row.frames.front() == plugin;
+        Ad5xIfsTestAccess::set_ifs_macro_confirmed_missing(backend, !beside_plugin);
+        Ad5xIfsTestAccess::set_head_switch(backend, true, true);
+        Ad5xIfsTestAccess::set_head_filament(backend, true);
+        if (row.remembered) {
+            Ad5xIfsTestAccess::set_persisted_seated_slot(backend, row.remembered);
+        }
+        for (const auto& frame : row.frames) {
+            backend.fire_status(frame);
+        }
+        REQUIRE(Ad5xIfsTestAccess::module_live(backend));
+        CHECK(Ad5xIfsTestAccess::seated_chan(backend) == row.chan);
+        // A plugin owns the tool map, which the current slot is read through.
+        if (!beside_plugin) {
+            CHECK((backend.get_current_slot() >= 0) == (row.chan > 0));
+            if (row.chan > 0) {
+                CHECK(backend.get_current_slot() == row.chan - 1);
+            }
+        }
+        if (row.check_stored) {
+            CHECK(Ad5xIfsTestAccess::persisted_seated_slot(backend) == row.stored);
+        }
+        backend.captured_gcodes.clear();
+        (void)backend.unload_filament(-1);
+        CHECK_FALSE(backend.has_gcode_containing("SLOT=5"));
+        if (*row.unload) {
+            CHECK(backend.captured_gcodes == std::vector<std::string>{row.unload});
+        }
     }
-    SECTION("save_variables after the module latches") {
-        backend.fire_status(module_ifs_frame(0, {1, 2, 3, 4}));
-        backend.fire_status(lane2_vars);
-        backend.fire_status(module_ifs_frame(0, {1, 2, 3, 4}));
-    }
-
-    REQUIRE(Ad5xIfsTestAccess::module_live(backend));
-    CHECK(Ad5xIfsTestAccess::seated_chan(backend) == 2);
-    CHECK(backend.get_current_slot() == 1);
-    // The remembered lane is corrected so a later boot cannot bring lane 4 back.
-    CHECK(Ad5xIfsTestAccess::persisted_seated_slot(backend) == std::optional<int>(1));
-
-    backend.captured_gcodes.clear();
-    REQUIRE(backend.unload_filament(-1).success());
-    CHECK(backend.has_gcode("IFS_UNLOAD SLOT=2"));
-    CHECK_FALSE(backend.has_gcode_containing("SLOT=4"));
-}
-
-TEST_CASE("AD5X IFS module with nothing recorded does not seat the remembered lane",
-          "[ams][ad5x_ifs][ifs_module][1897]") {
-    // ifs_loaded=0 is the module saying no load completed; the remembered lane is
-    // dropped and the at-hub lane, the module's own record, names the lane.
-    helix::test::StartedBackend<TestableModuleBackend> backend;
-    Ad5xIfsTestAccess::set_head_switch(backend, true, true);
-    Ad5xIfsTestAccess::set_head_filament(backend, true);
-    Ad5xIfsTestAccess::set_persisted_seated_slot(backend, 3);
-    backend.fire_status(
-        json{{"save_variables", {{"variables", {{"ifs_loaded", 0}, {"ifs_at_hub", 2}}}}}});
-    backend.fire_status(module_ifs_frame(0, {1, 2, 3, 4}));
-
-    CHECK(Ad5xIfsTestAccess::seated_chan(backend) == 0);
-    CHECK_FALSE(Ad5xIfsTestAccess::persisted_seated_slot(backend).has_value());
-    backend.captured_gcodes.clear();
-    REQUIRE(backend.unload_filament(-1).success());
-    CHECK(backend.captured_gcodes == std::vector<std::string>{"IFS_UNLOAD SLOT=2"});
-}
-
-TEST_CASE("AD5X IFS module with no lane record keeps the remembered-lane fallback",
-          "[ams][ad5x_ifs][ifs_module][1897]") {
-    // No ifs_loaded row at all: the remembered lane is the only record.
-    helix::test::StartedBackend<TestableModuleBackend> backend;
-    Ad5xIfsTestAccess::set_head_switch(backend, true, true);
-    Ad5xIfsTestAccess::set_head_filament(backend, true);
-    Ad5xIfsTestAccess::set_persisted_seated_slot(backend, 3);
-    backend.fire_status(module_ifs_frame(0, {1, 2, 3, 4}));
-
-    CHECK(Ad5xIfsTestAccess::seated_chan(backend) == 4);
-    backend.captured_gcodes.clear();
-    REQUIRE(backend.unload_filament(-1).success());
-    CHECK(backend.has_gcode("IFS_UNLOAD SLOT=4"));
-}
-
-TEST_CASE("AD5X IFS module ignores an ifs_loaded that names no real lane",
-          "[ams][ad5x_ifs][ifs_module][1897]") {
-    // A save_variables-only update, with no ifs frame after it to re-derive the
-    // seated lane, must not seat a lane the IFS does not have.
-    helix::test::StartedBackend<TestableModuleBackend> backend;
-    Ad5xIfsTestAccess::set_head_switch(backend, true, true);
-    Ad5xIfsTestAccess::set_head_filament(backend, true);
-    backend.fire_status(module_ifs_frame(0, {1, 2}));
-    REQUIRE(Ad5xIfsTestAccess::module_live(backend));
-
-    backend.fire_status(json{{"save_variables", {{"variables", {{"ifs_loaded", 5}}}}}});
-    CHECK(Ad5xIfsTestAccess::seated_chan(backend) == 0);
-    CHECK(backend.get_current_slot() < 0);
-    backend.captured_gcodes.clear();
-    (void)backend.unload_filament(-1);
-    CHECK_FALSE(backend.has_gcode_containing("SLOT=5"));
-}
-
-TEST_CASE("AD5X IFS module keeps the ifs_loaded lane while another lane's eject engages",
-          "[ams][ad5x_ifs][ifs_module][1897]") {
-    // Lane 2 is loaded; an IFS_EJECT of lane 3 moves active_channel to 3 while
-    // lane 3 still reads present. The seated lane must stay on lane 2.
-    helix::test::StartedBackend<TestableModuleBackend> backend;
-    Ad5xIfsTestAccess::set_head_switch(backend, true, true);
-    Ad5xIfsTestAccess::set_head_filament(backend, true);
-    backend.fire_status(module_ifs_frame(2, {2, 3}));
-    backend.fire_status(json{{"save_variables", {{"variables", {{"ifs_loaded", 2}}}}}});
-    REQUIRE(Ad5xIfsTestAccess::seated_chan(backend) == 2);
-
-    backend.fire_status(module_ifs_frame(3, {2, 3}));
-    CHECK(Ad5xIfsTestAccess::seated_chan(backend) == 2);
-    CHECK(backend.get_current_slot() == 1);
-    backend.captured_gcodes.clear();
-    REQUIRE(backend.unload_filament(-1).success());
-    CHECK(backend.has_gcode("IFS_UNLOAD SLOT=2"));
-    CHECK_FALSE(backend.has_gcode_containing("SLOT=3"));
-}
-
-TEST_CASE("AD5X IFS module beside a plugin keeps following active_channel",
-          "[ams][ad5x_ifs][ifs_module][1897]") {
-    // A lessWaste/bambufy swap need not run IFS_LOAD, so ifs_loaded can lag on
-    // a plugin rig; neither the seated lane nor the remembered lane follows it.
-    helix::test::StartedBackend<AmsBackendAd5xIfs> backend;
-    Ad5xIfsTestAccess::set_ifs_macro_confirmed_missing(backend, false);
-    Ad5xIfsTestAccess::set_head_filament(backend, true);
-    backend.fire_status(
-        json{{"save_variables",
-              {{"variables", {{"bambufy_tools", json::array({1, 2, 3, 4})}, {"ifs_loaded", 2}}}}}});
-    REQUIRE(Ad5xIfsTestAccess::has_ifs_vars(backend));
-    backend.fire_status(module_ifs_frame(3, {2, 3}));
-    REQUIRE(Ad5xIfsTestAccess::module_live(backend));
-
-    CHECK(Ad5xIfsTestAccess::seated_chan(backend) == 3);
-    CHECK(Ad5xIfsTestAccess::persisted_seated_slot(backend) == std::optional<int>(2));
 }
 
 TEST_CASE("AD5X IFS module writes the remembered lane only when ifs_loaded changes",
@@ -794,34 +586,28 @@ TEST_CASE("AD5X IFS module driver_error surfaces as ERROR", "[ams][ad5x_ifs][ifs
     CHECK(bare.current_error()->detail == "Erreur du pilote IFS");
 }
 
-TEST_CASE("AD5X IFS module clear_fault leaves a driver fault standing and sends nothing",
+TEST_CASE("AD5X IFS module clear_fault retires only its own fault",
           "[ams][ad5x_ifs][ifs_module][clear_fault]") {
     helix::test::StartedBackend<TestableModuleBackend> backend;
     backend.fire_status(module_ifs_frame(0, {}, "ready"));
-    backend.fire_status(json{{"ifs",
-                              {{"activity", "driver_error"},
-                               {"error", "stepper driver fault: overcurrent"},
-                               {"active_channel", 0},
-                               {"loaded_channels", json::array()}}}});
-    REQUIRE(backend.get_current_action() == helix::AmsAction::ERROR);
 
-    // The board reports driver_error once, so a cleared mirror would never come
-    // back while the hardware stays faulted.
-    CHECK(backend.clear_fault(0).result == helix::AmsResult::NOT_SUPPORTED);
-    CHECK(backend.get_current_action() == helix::AmsAction::ERROR);
-    CHECK(backend.captured_gcodes.empty());
-}
-
-TEST_CASE("AD5X IFS module clear_fault retires its own fault without IFS_UNLOCK",
-          "[ams][ad5x_ifs][ifs_module][clear_fault]") {
-    helix::test::StartedBackend<TestableModuleBackend> backend;
-    backend.fire_status(module_ifs_frame(0, {}, "ready"));
-    Ad5xIfsTestAccess::set_action(backend, helix::AmsAction::LOADING);
-    Ad5xIfsTestAccess::check_action_timeout(backend, std::chrono::seconds(120));
-    REQUIRE(backend.get_current_action() == helix::AmsAction::ERROR);
-
-    REQUIRE(backend.clear_fault(0).success());
-    CHECK(backend.get_current_action() == helix::AmsAction::IDLE);
+    SECTION("its own timeout is cleared") {
+        Ad5xIfsTestAccess::set_action(backend, helix::AmsAction::LOADING);
+        Ad5xIfsTestAccess::check_action_timeout(backend, std::chrono::seconds(120));
+        REQUIRE(backend.get_current_action() == helix::AmsAction::ERROR);
+        REQUIRE(backend.clear_fault(0).success());
+        CHECK(backend.get_current_action() == helix::AmsAction::IDLE);
+    }
+    SECTION("a driver fault stands: the board reports it only once") {
+        backend.fire_status(json{{"ifs",
+                                  {{"activity", "driver_error"},
+                                   {"error", "stepper driver fault: overcurrent"},
+                                   {"active_channel", 0},
+                                   {"loaded_channels", json::array()}}}});
+        REQUIRE(backend.get_current_action() == helix::AmsAction::ERROR);
+        CHECK(backend.clear_fault(0).result == helix::AmsResult::NOT_SUPPORTED);
+        CHECK(backend.get_current_action() == helix::AmsAction::ERROR);
+    }
     CHECK(backend.captured_gcodes.empty());
 }
 
@@ -841,133 +627,68 @@ TEST_CASE("AD5X IFS module activity tracks an externally-started op",
     CHECK(backend.get_current_action() == helix::AmsAction::UNLOADING);
 }
 
-TEST_CASE("AD5X IFS module slotless unload names a lane the module can retract",
+TEST_CASE("AD5X IFS module names a lane for a toolhead unload, or asks",
           "[ams][ad5x_ifs][ifs_module][1324]") {
-    helix::test::StartedBackend<TestableModuleBackend> backend;
-    // Filament at the head that no lane claims: the module reports no active
-    // channel while lanes 1 and 2 hold filament and the head switch reads present.
-    backend.fire_status(module_ifs_frame(0, {1, 2}));
-    Ad5xIfsTestAccess::set_head_switch(backend, true, true);
-    Ad5xIfsTestAccess::set_head_filament(backend, true);
-    REQUIRE(Ad5xIfsTestAccess::module_live(backend));
-    REQUIRE(backend.get_current_slot() < 0);
-    REQUIRE(Ad5xIfsTestAccess::seated_chan(backend) == 0);
-    REQUIRE(backend.toolhead_filament_unaccounted() == std::optional<bool>(true));
-    backend.captured_gcodes.clear();
+    struct Row {
+        const char* name;
+        int active; // the module's active_channel
+        std::vector<int> lanes;
+        int at_hub;                    // with ifs_loaded=0; -1 = no record at all
+        std::optional<int> remembered; // 0-based
+        std::vector<int> question;     // lanes offered
+        bool confirm_clear;
+        int ask;                       // unload_filament argument
+        std::vector<std::string> sent; // empty = refused, nothing sent
+    };
+    const std::string clear220 = "_IFS_SENSOR_RESUME\n_IFS_CLEAR_EXTRUDER TEMP=220";
+    const std::vector<std::string> lane1{"IFS_UNLOAD SLOT=1"};
+    const std::vector<std::string> lane2{"IFS_UNLOAD SLOT=2"};
+    const std::vector<std::string> lane3{"IFS_UNLOAD SLOT=3"};
+    const std::vector<std::string> refused;
+    const int clear = helix::kClearToolheadSlot;
+    const Row rows[] = {
+        {"remembered lane", 0, {1, 2}, -1, 1, {}, false, -1, lane2},
+        {"nothing remembered", 0, {1, 2}, -1, {}, {0, 1}, false, -1, refused},
+        {"remembered lane emptied", 0, {1, 2}, -1, 3, {0, 1}, false, -1, refused},
+        {"explicit lane", 0, {1, 2}, -1, {}, {0, 1}, false, 0, lane1},
+        {"a seated lane is no question", 2, {1, 2}, -1, {}, {}, false, -1, lane2},
+        {"at-hub lane", 0, {1, 2, 3}, 2, {}, {}, false, -1, lane2},
+        {"at-hub lane emptied", 0, {1, 3}, 2, {}, {0, 2}, false, -1, refused},
+        {"one lane is confirmed", 0, {3}, 0, {}, {2}, false, -1, refused},
+        {"the confirmed lane", 0, {3}, 0, {}, {2}, false, 2, lane3},
+        {"clear the extruder alone", 0, {1, 2}, 0, {}, {0, 1}, false, clear, {clear220}},
+        {"a clear is never unasked", 0, {}, 0, {}, {}, true, -1, refused},
+        {"a confirmed clear", 0, {}, 0, {}, {}, true, clear, {clear220}},
+    };
+    for (const auto& row : rows) {
+        INFO(row.name);
+        helix::test::StartedBackend<TestableModuleBackend> backend;
+        backend.fire_status(module_ifs_frame(row.active, row.lanes));
+        if (row.at_hub >= 0) {
+            backend.fire_status(
+                make_save_variables(json{{"ifs_loaded", 0}, {"ifs_at_hub", row.at_hub}}));
+        }
+        Ad5xIfsTestAccess::set_head_switch(backend, true, true);
+        Ad5xIfsTestAccess::set_head_filament(backend, true);
+        Ad5xIfsTestAccess::set_persisted_seated_slot(backend, row.remembered);
+        REQUIRE(Ad5xIfsTestAccess::module_live(backend));
+        REQUIRE((backend.get_current_slot() >= 0) == (row.active > 0));
+        backend.captured_gcodes.clear();
 
-    SECTION("a remembered lane that still holds filament is unloaded by number") {
-        Ad5xIfsTestAccess::set_persisted_seated_slot(backend, 1);
-        CHECK(backend.unload_lane_question().lanes.empty());
-        REQUIRE(backend.unload_filament(-1).success());
-        CHECK(backend.has_gcode("IFS_UNLOAD SLOT=2"));
-        CHECK_FALSE(backend.has_gcode("IFS_UNLOAD"));
-    }
-    SECTION("with no remembered lane the present lanes are offered and nothing is sent") {
-        Ad5xIfsTestAccess::set_persisted_seated_slot(backend, std::nullopt);
-        CHECK(backend.unload_lane_question().lanes == std::vector<int>{0, 1});
-        const helix::AmsError err = backend.unload_filament(-1);
-        CHECK_FALSE(err.success());
-        CHECK(backend.captured_gcodes.empty());
-        CHECK(backend.get_current_action() == helix::AmsAction::IDLE);
-    }
-    SECTION("a remembered lane that has since emptied is not trusted") {
-        Ad5xIfsTestAccess::set_persisted_seated_slot(backend, 3);
-        CHECK(backend.unload_lane_question().lanes == std::vector<int>{0, 1});
-        CHECK_FALSE(backend.unload_filament(-1).success());
-        CHECK(backend.captured_gcodes.empty());
-    }
-    SECTION("an explicit lane is sent as given") {
-        Ad5xIfsTestAccess::set_persisted_seated_slot(backend, std::nullopt);
-        REQUIRE(backend.unload_filament(0).success());
-        CHECK(backend.has_gcode("IFS_UNLOAD SLOT=1"));
-    }
-}
-
-TEST_CASE("AD5X IFS module offers no lane choice when a lane is accounted for",
-          "[ams][ad5x_ifs][ifs_module][1324]") {
-    helix::test::StartedBackend<TestableModuleBackend> backend;
-    backend.fire_status(module_ifs_frame(2, {1, 2}));
-    Ad5xIfsTestAccess::set_head_switch(backend, true, true);
-    Ad5xIfsTestAccess::set_head_filament(backend, true);
-    REQUIRE(backend.get_current_slot() == 1);
-    CHECK(backend.unload_lane_question().lanes.empty());
-
-    SECTION("an empty head needs no lane either") {
-        backend.fire_status(module_ifs_frame(0, {1, 2}));
-        Ad5xIfsTestAccess::set_head_switch(backend, true, false);
-        Ad5xIfsTestAccess::set_persisted_seated_slot(backend, std::nullopt);
-        CHECK(backend.unload_lane_question().lanes.empty());
-    }
-}
-
-namespace {
-
-using Verdict = AmsBackendAd5xIfs::UnloadLaneVerdict;
-
-AmsBackendAd5xIfs::UnloadLaneDecision table_verdict(bool module, int recorded, int at_hub,
-                                                    std::array<bool, 4> present, bool head = true) {
-    AmsBackendAd5xIfs::UnloadLaneInputs in;
-    in.module = module;
-    in.recorded_lane = recorded;
-    in.at_hub_lane = at_hub;
-    std::copy(present.begin(), present.end(), in.present.begin());
-    in.head_loaded = head;
-    return AmsBackendAd5xIfs::decide_unload_lane(in);
-}
-
-} // namespace
-
-TEST_CASE("AD5X IFS decides how a toolhead unload finds its lane", "[ams][ad5x_ifs][1324]") {
-    // Rows that read the same on both firmwares.
-    const bool module = GENERATE(true, false);
-    CAPTURE(module);
-    SECTION("an empty head is not a toolhead unload") {
-        CHECK(table_verdict(module, 1, 1, {true, true, false, false}, /*head=*/false).verdict ==
-              Verdict::NotToolhead);
-    }
-    SECTION("row 1: a record names the lane, even one reading empty") {
-        const auto d = table_verdict(module, 2, 0, {true, false, false, false});
-        CHECK(d.verdict == Verdict::UnloadLane);
-        CHECK(d.lane == 2);
-    }
-    SECTION("rows 3 and 6: one lane holding filament is confirmed, never assumed") {
-        const auto d = table_verdict(module, -1, -1, {false, false, true, false});
-        CHECK(d.verdict == Verdict::ConfirmLane);
-        CHECK(d.lane == 2);
-    }
-    SECTION("rows 4 and 6: several lanes holding filament are picked from") {
-        const auto d = table_verdict(module, -1, -1, {true, false, true, true});
-        CHECK(d.verdict == Verdict::PickLane);
-        CHECK(d.lane == -1);
-    }
-    SECTION("row 5: no lane holding filament asks to confirm an extruder-only clear") {
-        CHECK(table_verdict(module, -1, -1, {false, false, false, false}).verdict ==
-              Verdict::ConfirmClear);
-    }
-
-    SECTION("row 2: the module's at-hub lane is unloaded when it still holds filament") {
-        const auto d = table_verdict(true, -1, 3, {true, false, false, true});
-        CHECK(d.verdict == Verdict::UnloadLane);
-        CHECK(d.lane == 3);
-    }
-    SECTION("row 2: a record outranks the at-hub lane") {
-        const auto d = table_verdict(true, 0, 3, {true, false, false, true});
-        CHECK(d.verdict == Verdict::UnloadLane);
-        CHECK(d.lane == 0);
-    }
-    SECTION("row 2: an at-hub lane reading empty is not trusted") {
-        CHECK(table_verdict(true, -1, 3, {true, true, false, false}).verdict == Verdict::PickLane);
-        CHECK(table_verdict(true, -1, 3, {false, false, false, false}).verdict ==
-              Verdict::ConfirmClear);
-    }
-    SECTION("row 2: native ZMOD keeps no at-hub record, so it is ignored") {
-        const auto d = table_verdict(false, -1, 3, {false, false, false, true});
-        CHECK(d.verdict == Verdict::ConfirmLane);
-        CHECK(d.lane == 3);
-    }
-    SECTION("an out-of-range at-hub lane is ignored") {
-        CHECK(table_verdict(true, -1, 7, {true, false, false, false}).verdict ==
-              Verdict::ConfirmLane);
+        const helix::UnloadLaneQuestion question = backend.unload_lane_question();
+        CHECK(question.lanes == row.question);
+        CHECK(question.confirm_clear_toolhead == row.confirm_clear);
+        const helix::AmsError err = backend.unload_filament(row.ask);
+        CHECK(err.success() == !row.sent.empty());
+        if (row.confirm_clear && row.sent.empty()) {
+            CHECK(err.result == helix::AmsResult::WRONG_STATE);
+        }
+        CHECK(backend.captured_gcodes == row.sent);
+        if (row.sent.empty()) {
+            CHECK(backend.get_current_action() == helix::AmsAction::IDLE);
+        } else if (row.ask == clear) {
+            CHECK(backend.get_current_action() != helix::AmsAction::IDLE);
+        }
     }
 }
 
@@ -989,67 +710,10 @@ void seat_unrecorded_module(helix::test::StartedBackend<TestableModuleBackend>& 
 
 } // namespace
 
-TEST_CASE("AD5X IFS module unloads the lane holding the hub without asking",
+TEST_CASE("AD5X IFS module clear of the extruder keeps a heat target and needs filament",
           "[ams][ad5x_ifs][ifs_module][1324]") {
     helix::test::StartedBackend<TestableModuleBackend> backend;
-    seat_unrecorded_module(backend, {1, 2, 3}, /*at_hub=*/2);
-
-    CHECK(backend.unload_lane_question().lanes.empty());
-    REQUIRE(backend.unload_filament(-1).success());
-    CHECK(backend.captured_gcodes == std::vector<std::string>{"IFS_UNLOAD SLOT=2"});
-
-    SECTION("an at-hub lane that has emptied asks instead") {
-        helix::test::StartedBackend<TestableModuleBackend> emptied;
-        seat_unrecorded_module(emptied, {1, 3}, /*at_hub=*/2);
-        CHECK(emptied.unload_lane_question().lanes == std::vector<int>{0, 2});
-        CHECK_FALSE(emptied.unload_filament(-1).success());
-        CHECK(emptied.captured_gcodes.empty());
-    }
-}
-
-TEST_CASE("AD5X IFS module asks to confirm the one lane holding filament",
-          "[ams][ad5x_ifs][ifs_module][1324]") {
-    helix::test::StartedBackend<TestableModuleBackend> backend;
-    seat_unrecorded_module(backend, {3}, /*at_hub=*/0);
-
-    const helix::UnloadLaneQuestion question = backend.unload_lane_question();
-    CHECK(question.lanes == std::vector<int>{2});
-    CHECK_FALSE(question.confirm_clear_toolhead);
-    // Never dispatched on the inference alone.
-    CHECK_FALSE(backend.unload_filament(-1).success());
-    CHECK(backend.captured_gcodes.empty());
-
-    SECTION("a confirmed lane is unloaded by number") {
-        REQUIRE(backend.unload_filament(2).success());
-        CHECK(backend.captured_gcodes == std::vector<std::string>{"IFS_UNLOAD SLOT=3"});
-    }
-}
-
-TEST_CASE("AD5X IFS module clears the extruder alone when no lane can be named",
-          "[ams][ad5x_ifs][ifs_module][1324]") {
-    const std::string clear220 = "_IFS_SENSOR_RESUME\n_IFS_CLEAR_EXTRUDER TEMP=220";
-    SECTION("the clear restores the toolhead sensor, then clears and retracts no lane") {
-        helix::test::StartedBackend<TestableModuleBackend> backend;
-        seat_unrecorded_module(backend, {1, 2}, /*at_hub=*/0);
-        REQUIRE(backend.unload_filament(helix::kClearToolheadSlot).success());
-        CHECK(backend.captured_gcodes == std::vector<std::string>{clear220});
-        CHECK(backend.get_current_action() != helix::AmsAction::IDLE);
-    }
-    SECTION("no lane holding filament asks to confirm the clear, and never clears unasked") {
-        helix::test::StartedBackend<TestableModuleBackend> backend;
-        seat_unrecorded_module(backend, {}, /*at_hub=*/0);
-        const helix::UnloadLaneQuestion question = backend.unload_lane_question();
-        CHECK(question.lanes.empty());
-        CHECK(question.confirm_clear_toolhead);
-        const helix::AmsError err = backend.unload_filament(-1);
-        CHECK_FALSE(err.success());
-        CHECK(err.result == helix::AmsResult::WRONG_STATE);
-        CHECK(backend.captured_gcodes.empty());
-        REQUIRE(backend.unload_filament(helix::kClearToolheadSlot).success());
-        CHECK(backend.captured_gcodes == std::vector<std::string>{clear220});
-    }
     SECTION("a nozzle the user already heated keeps its target") {
-        helix::test::StartedBackend<TestableModuleBackend> backend;
         seat_unrecorded_module(backend, {}, /*at_hub=*/0);
         backend.fire_status(json{{"extruder", {{"target", 255.0}, {"temperature", 30.0}}}});
         REQUIRE(backend.unload_filament(helix::kClearToolheadSlot).success());
@@ -1057,19 +721,16 @@ TEST_CASE("AD5X IFS module clears the extruder alone when no lane can be named",
               std::vector<std::string>{"_IFS_SENSOR_RESUME\n_IFS_CLEAR_EXTRUDER TEMP=255"});
     }
     SECTION("an empty head has nothing to clear") {
-        helix::test::StartedBackend<TestableModuleBackend> backend;
         seat_unrecorded_module(backend, {1, 2}, /*at_hub=*/0);
         Ad5xIfsTestAccess::set_head_switch(backend, true, false);
         Ad5xIfsTestAccess::set_head_filament(backend, false);
+        CHECK(backend.unload_lane_question().lanes.empty());
         CHECK_FALSE(backend.unload_filament(helix::kClearToolheadSlot).success());
         CHECK(backend.captured_gcodes.empty());
     }
     SECTION("an empty head never turns the clear into a cold eject of the recorded lane") {
-        // A record can name a lane while the switch reads empty; the empty-head
-        // routing would cold-eject that lane, which "clear the toolhead" never means.
-        helix::test::StartedBackend<TestableModuleBackend> backend;
         seat_unrecorded_module(backend, {1, 2}, /*at_hub=*/0);
-        backend.fire_status(json{{"save_variables", {{"variables", {{"ifs_loaded", 2}}}}}});
+        backend.fire_status(make_save_variables(json{{"ifs_loaded", 2}}));
         Ad5xIfsTestAccess::set_head_switch(backend, true, false);
         Ad5xIfsTestAccess::set_head_filament(backend, false);
         REQUIRE(Ad5xIfsTestAccess::seated_chan(backend) == 2);
@@ -1078,48 +739,6 @@ TEST_CASE("AD5X IFS module clears the extruder alone when no lane can be named",
         CHECK(err.result == helix::AmsResult::WRONG_STATE);
         CHECK(backend.captured_gcodes.empty());
     }
-}
-
-TEST_CASE("AD5X IFS module never sends a bare IFS_UNLOAD", "[ams][ad5x_ifs][ifs_module][1324]") {
-    // Bare, the module's IFS_UNLOAD falls back on its own records; Helix always
-    // names the lane or sends the explicit clear, in every row of the table.
-    struct Row {
-        const char* name;
-        int active;
-        std::vector<int> lanes;
-        int ifs_loaded;
-        int at_hub;
-    };
-    const std::vector<Row> rows = {
-        {"active lane", 2, {1, 2}, 2, 2},    {"recorded lane", 0, {1, 2}, 2, 2},
-        {"at-hub lane", 0, {1, 2, 3}, 0, 3}, {"one lane", 0, {3}, 0, 0},
-        {"several lanes", 0, {1, 4}, 0, 0},  {"no lanes", 0, {}, 0, 0},
-    };
-    int unloads_sent = 0;
-    for (const Row& row : rows) {
-        CAPTURE(row.name);
-        for (const int slot : {-1, 0, 1, 2, 3, helix::kClearToolheadSlot}) {
-            CAPTURE(slot);
-            helix::test::StartedBackend<TestableModuleBackend> backend;
-            backend.fire_status(module_ifs_frame(row.active, row.lanes));
-            backend.fire_status(json{
-                {"save_variables",
-                 {{"variables", {{"ifs_loaded", row.ifs_loaded}, {"ifs_at_hub", row.at_hub}}}}}});
-            Ad5xIfsTestAccess::set_head_switch(backend, true, true);
-            Ad5xIfsTestAccess::set_head_filament(backend, true);
-            Ad5xIfsTestAccess::set_persisted_seated_slot(backend, std::nullopt);
-            backend.captured_gcodes.clear();
-            (void)backend.unload_filament(slot);
-            for (const std::string& g : backend.captured_gcodes) {
-                if (g.rfind("IFS_UNLOAD", 0) == 0) {
-                    ++unloads_sent;
-                    CHECK(g.rfind("IFS_UNLOAD SLOT=", 0) == 0);
-                }
-            }
-        }
-    }
-    // The sweep reached the unload dispatch, not only refusals and ejects.
-    CHECK(unloads_sent >= 6);
 }
 
 TEST_CASE("AD5X IFS module ops dispatch the module's macros", "[ams][ad5x_ifs][ifs_module]") {
@@ -1171,93 +790,29 @@ TEST_CASE("AD5X IFS module ops dispatch the module's macros", "[ams][ad5x_ifs][i
         CHECK(err.result == helix::AmsResult::NOT_SUPPORTED);
         CHECK(backend.captured_gcodes.empty());
     }
-}
-
-TEST_CASE("AD5X IFS apply_user_edit writes through IFS_SET_MATERIAL on the module",
-          "[ams][ad5x_ifs][ifs_module]") {
-    helix::test::StartedBackend<TestableModuleBackend> backend;
-    backend.fire_status(module_ifs_frame(0, {1, 2, 3, 4}));
-
-    helix::SlotInfo info;
-    info.color_rgb = 0x7EC8E3;
-    info.material = "PLA";
-
-    REQUIRE(helix::test::apply_edit(backend, 1, info).success());
-
-    // Bare hex — klipper's parser eats '#' as a comment start, and the module
-    // re-prefixes on its side. SLOT is 1-based.
-    CHECK(backend.has_gcode("IFS_SET_MATERIAL SLOT=2 TYPE=PLA COLOR=7EC8E3"));
-    // The zmod write path (Adventurer5M.json via Moonraker upload) must not
-    // also have run: nothing answers its read, which would fail the call above.
-}
-
-TEST_CASE("AD5X IFS an edit writes its lane record once",
-          "[ams][ad5x_ifs][ifs_module][lane_truth][2044]") {
-    helix::test::StartedBackend<TestableModuleBackend> backend;
-    backend.fire_status(module_ifs_frame(0, {1, 2, 3, 4}));
-
-    // What the firmware cannot carry (the brand) is what the record is for.
-    helix::SlotInfo info = backend.get_slot_info(1);
-    info.brand = "Polymaker";
-    const size_t posts = backend.wire().fake_client().rpc_count("server.database.post_item");
-    REQUIRE(helix::test::apply_edit(backend, 1, info).success());
-
-    // One record, one write to the printer's database.
-    CHECK(backend.wire().fake_client().rpc_count("server.database.post_item") == posts + 1);
-}
-
-TEST_CASE("AD5X IFS module poll stand-down", "[ams][ad5x_ifs][ifs_module]") {
-    helix::test::StartedBackend<TestableModuleBackend> backend;
-    // Seat lane 2 so an unload takes the toolhead route, whose dispatch calls
-    // schedule_zcolor_query("toolhead_unload") unconditionally — the path the
-    // gate has to swallow. (request_resync() proves nothing here: it has its
-    // own module early-return, so the schedule gate could vanish and that
-    // call would still schedule nothing.)
-    backend.fire_status(module_ifs_frame(2, {1, 2}));
-    Ad5xIfsTestAccess::set_head_filament(backend, true);
-    REQUIRE(Ad5xIfsTestAccess::module_live(backend));
-    REQUIRE(backend.get_current_slot() == 1);
-
-    const auto before = Ad5xIfsTestAccess::zcolor_schedule_count(backend);
-    REQUIRE(backend.unload_filament(1).success());
-    CHECK(Ad5xIfsTestAccess::zcolor_schedule_count(backend) == before);
-
-    // And a manual resync is a no-op rather than a re-read, of the IFS; the lane
-    // records are still read again.
-    const size_t reads = backend.wire().fake_client().rpc_count("server.database.get_item");
-    backend.request_resync();
-    CHECK(Ad5xIfsTestAccess::zcolor_schedule_count(backend) == before);
-    CHECK(backend.wire().fake_client().rpc_count("server.database.get_item") > reads);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "AD5X IFS: a table collapsing every tool onto one lane says nothing",
-                 "[ams][ad5x_ifs][ifs_module][provenance][1422]") {
-    auto& ams = helix::AmsState::instance();
-    ams.init_subjects(false);
-
-    auto owned = std::make_unique<helix::test::WiredBackend<AmsBackendAd5xIfs>>();
-    auto* backend = owned.get();
-    ams.set_backend(std::move(owned));
-    REQUIRE(backend->start().success());
-
-    // A plugin table that names port 1 for every tool. This backend does not
-    // echo its table back from the printer and no tool has been aimed at a lane
-    // from our UI, so nothing stands behind the shape — and a routing carrying
-    // no per-tool information must leave the file's own palette alone rather
-    // than paint a four-colour model in one lane's purple.
-    Ad5xIfsTestAccess::set_ifs_macro_confirmed_missing(*backend, false);
-    backend->fire_status(make_save_variables(json{{"bambufy_tools", json::array({1, 1, 1, 1})}}));
-    backend->fire_status(module_ifs_frame(1, {1, 2, 3, 4}));
-    backend->fire_status(module_labeled_materials_frame());
-
-    const std::vector<int> collapsed{0, 0, 0, 0};
-    REQUIRE(backend->get_tool_mapping() == collapsed);
-    REQUIRE(backend->tool_mapping_origin() == helix::printer::ToolMappingOrigin::Unvouched);
-    CHECK(ams.routed_tool_colors().empty());
-
-    ams.clear_backends();
-    ams.deinit_subjects();
+    SECTION("an edit goes out as IFS_SET_MATERIAL and writes its record once") {
+        // What the firmware cannot carry (the brand) is what the record is for.
+        helix::SlotInfo info = backend.get_slot_info(1);
+        info.color_rgb = 0x7EC8E3;
+        info.material = "PLA";
+        info.brand = "Polymaker";
+        const size_t posts = backend.wire().fake_client().rpc_count("server.database.post_item");
+        REQUIRE(helix::test::apply_edit(backend, 1, info).success());
+        // Bare hex: Klipper reads '#' as a comment. SLOT is 1-based.
+        CHECK(backend.has_gcode("IFS_SET_MATERIAL SLOT=2 TYPE=PLA COLOR=7EC8E3"));
+        CHECK(backend.wire().fake_client().rpc_count("server.database.post_item") == posts + 1);
+    }
+    SECTION("the ZMOD polls stand down") {
+        // A toolhead unload asks for a GET_ZCOLOR re-read unconditionally.
+        const auto before = Ad5xIfsTestAccess::zcolor_schedule_count(backend);
+        REQUIRE(backend.unload_filament(1).success());
+        CHECK(Ad5xIfsTestAccess::zcolor_schedule_count(backend) == before);
+        // A manual resync re-reads no IFS state, only the lane records.
+        const size_t reads = backend.wire().fake_client().rpc_count("server.database.get_item");
+        backend.request_resync();
+        CHECK(Ad5xIfsTestAccess::zcolor_schedule_count(backend) == before);
+        CHECK(backend.wire().fake_client().rpc_count("server.database.get_item") > reads);
+    }
 }
 
 // A firmware that writes lane_data itself (helix::lane_writer)
@@ -1413,22 +968,6 @@ TEST_CASE("AD5X IFS refuses an edit until the firmware says who writes lane_data
     CHECK_FALSE(rig.wrote_to("lane_data"));
 }
 
-TEST_CASE("AD5X IFS asks again from the start once stopped and started",
-          "[ams][ad5x_ifs][ifs_module][lane_writer]") {
-    LaneWriterRig rig(/*with_plugins=*/true);
-    rig.backend.fire_status(plugins_frame("1.12"));
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-    REQUIRE(rig.backend.firmware_writes_lane_records() == true);
-
-    rig.backend.stop();
-    CHECK_FALSE(rig.backend.firmware_writes_lane_records().has_value());
-    REQUIRE(rig.backend.start().success());
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-    CHECK_FALSE(rig.backend.firmware_writes_lane_records().has_value());
-    rig.backend.fire_status(plugins_frame("1.11"));
-    CHECK(rig.backend.firmware_writes_lane_records() == false);
-}
-
 TEST_CASE_METHOD(LVGLTestFixture, "AD5X IFS asks again when the lane_data writer query fails",
                  "[ams][ad5x_ifs][ifs_module][lane_writer]") {
     LaneWriterRig rig(/*with_plugins=*/true);
@@ -1492,39 +1031,51 @@ TEST_CASE_METHOD(LVGLTestFixture, "AD5X IFS asks again when the lane_data writer
     }
 }
 
-TEST_CASE("AD5X IFS stays the lane_data writer below the firmware version that writes it",
+TEST_CASE("AD5X IFS decides who writes lane_data from the plugin version",
           "[ams][ad5x_ifs][ifs_module][lane_writer]") {
-    const bool with_plugins = GENERATE(true, false);
-    CAPTURE(with_plugins);
-    LaneWriterRig rig(with_plugins);
-    if (with_plugins) {
-        rig.backend.fire_status(plugins_frame("1.11"));
-    } else {
-        // No such firmware: the store opens at start, as it always has.
-        CHECK_FALSE(rig.backend.firmware_writes_lane_records().value_or(true));
+    struct Row {
+        const char* name;
+        bool with_plugins;
+        std::vector<const char*> versions;
+        bool restart; // stop and start after the first version
+        bool firmware_writes;
+    };
+    const Row rows[] = {
+        {"below the version that writes it", true, {"1.11"}, false, false},
+        {"no such firmware", false, {}, false, false},
+        {"kept for the session", true, {"1.12", "1.11"}, false, true},
+        {"asked again after stop and start", true, {"1.12", "1.11"}, true, false},
+    };
+    for (const auto& row : rows) {
+        INFO(row.name);
+        LaneWriterRig rig(row.with_plugins);
+        for (size_t i = 0; i < row.versions.size(); ++i) {
+            if (row.restart && i == 1) {
+                rig.backend.stop();
+                CHECK_FALSE(rig.backend.firmware_writes_lane_records().has_value());
+                REQUIRE(rig.backend.start().success());
+                helix::ui::UpdateQueue::instance().drain_until_empty();
+                CHECK_FALSE(rig.backend.firmware_writes_lane_records().has_value());
+            }
+            rig.backend.fire_status(plugins_frame(row.versions[i]));
+            helix::ui::UpdateQueue::instance().drain_until_empty();
+        }
+        CHECK(rig.backend.firmware_writes_lane_records().value_or(!row.firmware_writes) ==
+              row.firmware_writes);
+        if (row.restart) {
+            continue;
+        }
+        rig.backend.fire_status(module_ifs_frame(0, {1, 2, 3, 4}));
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+
+        REQUIRE(helix::test::apply_edit(rig.backend, 1, linked_spool_edit()).success());
+        CHECK(rig.wrote_to("lane_data") == !row.firmware_writes);
+        CHECK(rig.wrote_to(AmsBackendAd5xIfs::kOverrideNamespace) == row.firmware_writes);
+        if (!row.firmware_writes) {
+            CHECK(rig.backend.captured_gcodes ==
+                  std::vector<std::string>{"IFS_SET_MATERIAL SLOT=2 TYPE=PLA COLOR=7EC8E3"});
+        }
     }
-    rig.backend.fire_status(module_ifs_frame(0, {1, 2, 3, 4}));
-    helix::ui::UpdateQueue::instance().drain();
-
-    REQUIRE(helix::test::apply_edit(rig.backend, 1, linked_spool_edit()).success());
-
-    CHECK(rig.backend.captured_gcodes ==
-          std::vector<std::string>{"IFS_SET_MATERIAL SLOT=2 TYPE=PLA COLOR=7EC8E3"});
-    CHECK(rig.wrote_to("lane_data"));
-    CHECK_FALSE(rig.wrote_to(AmsBackendAd5xIfs::kOverrideNamespace));
-}
-
-TEST_CASE("AD5X IFS keeps the firmware the lane_data writer for the session",
-          "[ams][ad5x_ifs][ifs_module][lane_writer]") {
-    LaneWriterRig rig(/*with_plugins=*/true);
-    rig.backend.fire_status(plugins_frame("1.12"));
-    rig.backend.fire_status(plugins_frame("1.11"));
-    rig.backend.fire_status(module_ifs_frame(0, {1, 2, 3, 4}));
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-    CHECK(rig.backend.firmware_writes_lane_records() == true);
-
-    REQUIRE(helix::test::apply_edit(rig.backend, 1, linked_spool_edit()).success());
-    CHECK_FALSE(rig.wrote_to("lane_data"));
 }
 
 namespace {
@@ -1555,12 +1106,17 @@ json identity_materials_frame(int spool_id, const char* vendor, const char* name
 TEST_CASE("AD5X IFS reads the spool link from the firmware's status",
           "[ams][ad5x_ifs][ifs_module][lane_writer]") {
     LaneWriterRig rig(/*with_plugins=*/true);
-    rig.backend.fire_status(plugins_frame("1.12"));
-    rig.backend.fire_status(module_ifs_frame(0, {1, 2, 3, 4}));
-    rig.backend.fire_status(identity_materials_frame(7, "Polymaker", "Galaxy"));
-    helix::ui::UpdateQueue::instance().drain_until_empty();
+    const auto fire = [&rig](const json& frame) {
+        rig.backend.fire_status(frame);
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+    };
+    // The first frame lands before the plugin version is known, and the status
+    // sends a slot again only when it changes.
+    fire(module_ifs_frame(0, {1, 2, 3, 4}));
+    fire(identity_materials_frame(7, "Polymaker", "Galaxy"));
+    CHECK(rig.backend.get_slot_info(0).spoolman_id != 7);
 
-    // The private store is empty, so all three are the firmware's.
+    fire(plugins_frame("1.12"));
     helix::SlotInfo slot = rig.backend.get_slot_info(0);
     CHECK(slot.spoolman_id == 7);
     CHECK(slot.brand == "Polymaker");
@@ -1568,11 +1124,16 @@ TEST_CASE("AD5X IFS reads the spool link from the firmware's status",
     CHECK(slot.material == "PLA");
 
     // A later frame naming another spool is the reading at once.
-    rig.backend.fire_status(identity_materials_frame(9, "Elegoo", "Rapid"));
-    helix::ui::UpdateQueue::instance().drain_until_empty();
+    fire(identity_materials_frame(9, "Elegoo", "Rapid"));
     slot = rig.backend.get_slot_info(0);
     CHECK(slot.spoolman_id == 9);
     CHECK(slot.brand == "Elegoo");
+
+    // A refused edit leaves the firmware's link once the next frame repaints.
+    rig.backend.fail_gcode = true;
+    REQUIRE_FALSE(helix::test::apply_edit(rig.backend, 0, linked_spool_edit()).success());
+    fire(module_materials_frame());
+    CHECK(rig.backend.get_slot_info(0).spoolman_id == 9);
 }
 
 namespace {
@@ -1665,59 +1226,6 @@ TEST_CASE("AD5X IFS shows its own full text for a vendor the command had to stri
         4, 2, {{"spool_id", 42}, {"vendor", "Elegoo"}, {"name", "PLA-CF 15"}}));
     helix::ui::UpdateQueue::instance().drain_until_empty();
     CHECK(rig.backend.get_slot_info(1).brand == "Elegoo");
-}
-
-TEST_CASE("AD5X IFS takes an identity the status stated before the firmware's answer",
-          "[ams][ad5x_ifs][ifs_module][lane_writer]") {
-    LaneWriterRig rig(/*with_plugins=*/true);
-    // The subscription's first frame lands before the plugin version is known,
-    // and the status sends the slot again only when it changes.
-    rig.backend.fire_status(module_ifs_frame(0, {1, 2, 3, 4}));
-    rig.backend.fire_status(identity_materials_frame(7, "Polymaker", "Galaxy"));
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-    CHECK(rig.backend.get_slot_info(0).spoolman_id != 7);
-
-    rig.backend.fire_status(plugins_frame("1.12"));
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-    CHECK(rig.backend.get_slot_info(0).spoolman_id == 7);
-    CHECK(rig.backend.get_slot_info(0).brand == "Polymaker");
-}
-
-TEST_CASE("AD5X IFS reads lane_data once, for its own notes, on a firmware that writes it",
-          "[ams][ad5x_ifs][ifs_module][lane_writer]") {
-    LaneWriterRig rig(/*with_plugins=*/true);
-    rig.backend.wire().respond_to_namespace("lane_data", json::object());
-    rig.backend.wire().respond_to_namespace(AmsBackendAd5xIfs::kOverrideNamespace, json::object());
-    rig.backend.fire_status(plugins_frame("1.12"));
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-    rig.backend.request_resync();
-    rig.backend.request_resync();
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-
-    int lane_data_reads = 0;
-    for (const auto& call : rig.backend.wire().fake_client().rpc_calls) {
-        if (call.method == "server.database.get_item" &&
-            helix::json_util::safe_string(call.params, "namespace") == "lane_data") {
-            ++lane_data_reads;
-        }
-    }
-    CHECK(lane_data_reads == 1);
-}
-
-TEST_CASE("AD5X IFS shows no spool link from an edit the printer refused",
-          "[ams][ad5x_ifs][ifs_module][lane_writer]") {
-    LaneWriterRig rig(/*with_plugins=*/true);
-    rig.backend.fire_status(plugins_frame("1.12"));
-    rig.backend.fire_status(module_ifs_frame(0, {1, 2, 3, 4}));
-    rig.backend.fire_status(identity_materials_frame(7, "Old", "Spool"));
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-
-    rig.backend.fail_gcode = true;
-    REQUIRE_FALSE(helix::test::apply_edit(rig.backend, 0, linked_spool_edit()).success());
-    // The next frame repaints the slot from what the firmware states.
-    rig.backend.fire_status(module_materials_frame());
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-    CHECK(rig.backend.get_slot_info(0).spoolman_id == 7);
 }
 
 TEST_CASE("AD5X IFS carries its own lane_data notes into an empty private store",

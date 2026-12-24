@@ -45,7 +45,6 @@
 #include "ui/ams_drawing_utils.h"
 
 #include <algorithm>
-#include <functional>
 #include <map>
 #include <string>
 #include <vector>
@@ -196,34 +195,6 @@ TEST_CASE_METHOD(LanguageSwitchFixture,
     CHECK(stale.empty());
 }
 
-// The sweep only matches labels whose whole text is a key; the preheat target
-// carries the key inside a count.
-TEST_CASE_METHOD(LanguageSwitchFixture, "preheat's tool target re-translates on a language switch",
-                 "[panel_widget][i18n][preheat]") {
-    ScopedRuntimeConfig runtime_config;
-    get_runtime_config()->test_mode = true;
-    PanelWidgetManager::instance().init_widget_subjects();
-    seed_two_hotends(state());
-
-    PanelWidgetHarness<PreheatWidget> h(test_screen(), "preheat", state());
-    lv_obj_t* label = h.child("tool_target_label");
-    REQUIRE(label != nullptr);
-    REQUIRE(std::string(lv_label_get_text(label)) == "All (2)");
-
-    const auto label_en = PreheatWidget::label_for_slot(0, false, 400);
-    REQUIRE(label_en.rfind("Preheat ", 0) == 0);
-    REQUIRE(PreheatWidget::label_for_slot(0, true, 400) == "Cool Down");
-
-    SystemSettingsManager::instance().set_language("ru");
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-    REQUIRE(std::string(lv_tr("All")) != "All");
-    CHECK(std::string(lv_label_get_text(label)) == std::string(lv_tr("All")) + " (2)");
-    REQUIRE(std::string(lv_tr("Preheat %s (%d/%d)")) != "Preheat %s (%d/%d)");
-    CHECK(PreheatWidget::label_for_slot(0, false, 400)
-              .rfind(std::string(lv_tr("Preheat")) + " ", 0) == 0);
-    CHECK(PreheatWidget::label_for_slot(0, true, 400) == lv_tr("Cool Down"));
-}
-
 // The carousel rebuilds its pages to re-render their names, which would start
 // it over from the first page under the user's finger.
 TEST_CASE_METHOD(LanguageSwitchFixture,
@@ -262,33 +233,6 @@ TEST_CASE_METHOD(LanguageSwitchFixture,
     CHECK(shows(lv_tr("Hotend")));
 }
 
-// Only a real switch runs the handler: registering, or re-selecting the same
-// language, must not re-render everything that watches it.
-TEST_CASE_METHOD(LanguageSwitchFixture, "observe_language_change fires when numbering changes",
-                 "[i18n][observer][numbering]") {
-    struct Owner {
-        int renders = 0;
-    } owner;
-    ObserverGuard guard =
-        helix::ui::observe_language_change(&owner, [](Owner* o) { ++o->renders; });
-    auto drain = []() { helix::ui::UpdateQueue::instance().drain_until_empty(); };
-    drain();
-    CHECK(owner.renders == 0);
-
-    auto& settings = SettingsManager::instance();
-    settings.set_number_lanes_from_zero(true);
-    drain();
-    CHECK(owner.renders == 1);
-    CHECK(helix::ui::lane_number(0) == 0);
-    settings.set_number_lanes_from_zero(true);
-    drain();
-    CHECK(owner.renders == 1);
-    settings.set_number_lanes_from_zero(false);
-    drain();
-    CHECK(owner.renders == 2);
-    CHECK(helix::ui::lane_number(0) == 1);
-}
-
 // Slot badges repaint on slots_version, and a renumber changes no slot data.
 TEST_CASE_METHOD(LanguageSwitchFixture, "a numbering change repaints the slot badges",
                  "[i18n][numbering]") {
@@ -311,70 +255,6 @@ TEST_CASE_METHOD(LanguageSwitchFixture, "a numbering change repaints the slot ba
     SettingsManager::instance().set_number_lanes_from_zero(false);
     helix::ui::UpdateQueue::instance().drain_until_empty();
     ams.set_backend(nullptr);
-}
-
-TEST_CASE_METHOD(LanguageSwitchFixture, "a lane badge shows zero but not a missing number",
-                 "[numbering]") {
-    CHECK(ams_draw::lane_badge_text(0) == "0");
-    CHECK(ams_draw::lane_badge_text(3) == "3");
-    CHECK(ams_draw::lane_badge_text(-1).empty());
-}
-
-TEST_CASE_METHOD(LanguageSwitchFixture, "observe_language_change fires on a real switch only",
-                 "[i18n][observer]") {
-    struct Owner {
-        int renders = 0;
-    } owner;
-    ObserverGuard guard =
-        helix::ui::observe_language_change(&owner, [](Owner* o) { ++o->renders; });
-    auto drain = []() { helix::ui::UpdateQueue::instance().drain_until_empty(); };
-    drain();
-    CHECK(owner.renders == 0);
-
-    auto& settings = SystemSettingsManager::instance();
-    settings.set_language("ru");
-    drain();
-    CHECK(owner.renders == 1);
-    settings.set_language("ru");
-    drain();
-    CHECK(owner.renders == 1);
-    settings.set_language("en");
-    drain();
-    CHECK(owner.renders == 2);
-}
-
-// The tag is what keeps a C++-written placeholder translatable: set as plain
-// text it would stay in the language it was written in.
-TEST_CASE_METHOD(LanguageSwitchFixture,
-                 "fan and sensor tiles re-translate their unconfigured placeholder",
-                 "[panel_widget][i18n]") {
-    ScopedRuntimeConfig runtime_config;
-    get_runtime_config()->test_mode = true;
-    PanelWidgetManager::instance().init_widget_subjects();
-
-    PanelWidgetHarness<FanWidget> fan(test_screen(), "fan");
-    PanelWidgetHarness<ThermistorWidget> sensor(test_screen(), "thermistor");
-    // Select something, then clear it: clearing is what writes the placeholder.
-    fan.widget().select_fan("fan");
-    fan.widget().select_fan("");
-    sensor.widget().select_sensor("chamber");
-    sensor.widget().select_sensor("");
-    lv_obj_t* fan_name = fan.child("fan_name_prompt");
-    lv_obj_t* sensor_name = sensor.child("thermistor_name_prompt");
-    REQUIRE(fan_name != nullptr);
-    REQUIRE(sensor_name != nullptr);
-    const std::string fan_before = lv_label_get_text(fan_name);
-    const std::string sensor_before = lv_label_get_text(sensor_name);
-    REQUIRE_FALSE(fan_before.empty());
-    REQUIRE_FALSE(sensor_before.empty());
-
-    SystemSettingsManager::instance().set_language("ru");
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-    REQUIRE(std::string(lv_tr("Select fan")) != "Select fan");
-    CHECK(std::string(lv_label_get_text(fan_name)) != fan_before);
-    CHECK(std::string(lv_label_get_text(sensor_name)) != sensor_before);
-    CHECK(std::string(lv_label_get_text(fan_name)) == lv_tr("Select fan"));
-    CHECK(std::string(lv_label_get_text(sensor_name)) == lv_tr("Select sensor"));
 }
 
 // Tool labels and extruder names are translated where

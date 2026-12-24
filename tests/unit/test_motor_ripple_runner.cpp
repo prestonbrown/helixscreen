@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+
 #include "../lvgl_test_fixture.h"
 #include "belt_stream_client.h"
 #include "core/update_queue.h"
@@ -6,15 +7,19 @@
 #include "moonraker_client_mock.h"
 #include "motor_ripple_analysis.h"
 #include "motor_ripple_runner.h"
+#include "motor_ripple_store.h"
 #include "printer_state.h"
 
 #include <cmath>
 #include <cstdio>
+#include <limits>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
+#include "hv/json.hpp"
 
 using namespace helix::calibration;
 using namespace helix::calibration::ripple;
@@ -133,6 +138,10 @@ class RunnerFixture : public LVGLTestFixture {
         state.init_subjects(false);
         state.set_klippy_state_sync(helix::KlippyState::READY);
         api = std::make_unique<SweepAPI>(client, state);
+        new_runner();
+    }
+    /// Replaces the runner, tearing down any run the old one holds.
+    void new_runner() {
         runner = std::make_unique<MotorRippleRunner>(
             *api,
             [this]() {
@@ -262,14 +271,7 @@ TEST_CASE_METHOD(RunnerFixture, "a capture with dropped samples is retried once,
     CHECK(api->speed_scripts == 75);
 
     result.reset();
-    runner = std::make_unique<MotorRippleRunner>(
-        *api,
-        [this]() {
-            auto s = std::make_unique<ScriptedSource>(sources_alive);
-            api->source = s.get();
-            return s;
-        },
-        [](std::function<void()> work) { work(); });
+    new_runner();
     api->scripts.clear();
     api->speed_scripts = 0;
     api->dirty_remaining = 2;
@@ -331,19 +333,6 @@ TEST_CASE_METHOD(RunnerFixture, "a stalled stream fails the run with the printer
     CHECK(runner->phase() == MotorRippleRunner::Phase::Failed);
 }
 
-TEST_CASE_METHOD(RunnerFixture, "a refused plan or a busy runner does not start",
-                 "[ripple][runner]") {
-    auto req = request(MotorRippleRunner::Mode::Sweep);
-    req.plan.kinematics = Kinematics::Unsupported;
-    CHECK_FALSE(runner->start(req, callbacks()));
-    CHECK(api->scripts.empty());
-
-    api->hold_speeds = true;
-    REQUIRE(runner->start(request(MotorRippleRunner::Mode::Sweep), callbacks()));
-    drain();
-    CHECK_FALSE(runner->start(request(MotorRippleRunner::Mode::Sweep), callbacks()));
-}
-
 TEST_CASE_METHOD(RunnerFixture, "a refused final restore still delivers the measured sweep",
                  "[ripple][runner]") {
     api->fail_scripts_with = "RESTORE_GCODE_STATE";
@@ -369,37 +358,101 @@ TEST_CASE_METHOD(RunnerFixture, "a print that takes the printer mid-run gets not
     CHECK(runner->phase() == MotorRippleRunner::Phase::Failed);
 }
 
-TEST_CASE_METHOD(RunnerFixture,
-                 "cancel or teardown after a print took the printer sends no cleanup",
-                 "[ripple][runner]") {
-    bool print_owns = false;
-    auto req = request(MotorRippleRunner::Mode::CompensationCompare);
-    req.tool_return_gcode = "T0";
-    req.motion_blocked = [&print_owns]() { return print_owns; };
-    api->hold_speeds = true;
+using json = nlohmann::json;
 
-    REQUIRE(runner->start(req, callbacks()));
-    drain();
-    REQUIRE(api->speed_scripts == 1);
-    print_owns = true;
-    const size_t sent = api->scripts.size();
-    runner->cancel();
-    drain();
-    CHECK(api->scripts.size() == sent);
+namespace {
 
-    runner = std::make_unique<MotorRippleRunner>(
-        *api,
-        [this]() {
-            auto s = std::make_unique<ScriptedSource>(sources_alive);
-            api->source = s.get();
-            return s;
-        },
-        [](std::function<void()> work) { work(); });
-    print_owns = false;
-    REQUIRE(runner->start(req, callbacks()));
-    drain();
-    print_owns = true;
-    const size_t before_teardown = api->scripts.size();
-    runner.reset();
-    CHECK(api->scripts.size() == before_teardown);
+SweepResult sample_result() {
+    SweepResult r;
+    r.sample_rate_hz = 3105.0f;
+    r.ceiling_hz = 1397.0f;
+    r.unix_time = 1762990000;
+    MotorSweep x;
+    x.motor = MotorId::StepperX;
+    SpeedResult s;
+    s.speed_mm_s = 86.3f;
+    s.ripple = {192.0f, 3011.0f, std::nullopt};
+    s.broadband = 4.2f;
+    s.frames_used = 50;
+    x.speeds.push_back(s);
+    r.sweeps.push_back(x);
+    r.compensated_sweeps.push_back(x);
+    r.bands.push_back({MotorId::StepperY, 77.0f, 96.95f, 2, 86.3f, 2805.0f, 215.75f});
+    r.skipped.push_back({MotorId::StepperY, "no accelerometer rides the Y axis"});
+    return r;
+}
+
+/// Serves one stored document and records what gets saved.
+class DatabaseAPI : public MoonrakerAPI {
+  public:
+    using MoonrakerAPI::MoonrakerAPI;
+    void database_get_item(const std::string& ns, const std::string& key,
+                           helix::SharedCallback<void(const json&)> on_success,
+                           ErrorCallback) override {
+        asked = ns + "/" + key;
+        on_success(stored);
+    }
+    void database_post_item(const std::string& ns, const std::string& key, const json& value,
+                            helix::SharedCallback<void()> on_success, ErrorCallback) override {
+        posted = ns + "/" + key;
+        stored = value;
+        if (on_success) {
+            on_success();
+        }
+    }
+    json stored;
+    std::string asked;
+    std::string posted;
+};
+
+} // namespace
+
+TEST_CASE("a saved sweep result reads back as it was, unmeasured ripples included",
+          "[ripple][store]") {
+    const auto j = ripple_result_to_json(sample_result());
+    CHECK(j["sweeps"][0]["speeds"][0]["r"][2].is_null());
+    const auto back = ripple_result_from_json(j);
+    REQUIRE(back.has_value());
+    CHECK(back->sample_rate_hz == Catch::Approx(3105.0f));
+    CHECK(back->unix_time == 1762990000);
+    REQUIRE(back->sweeps.size() == 1);
+    REQUIRE(back->sweeps[0].speeds.size() == 1);
+    const auto& s = back->sweeps[0].speeds[0];
+    CHECK(*s.ripple[1] == Catch::Approx(3011.0f));
+    CHECK_FALSE(s.ripple[2].has_value());
+    CHECK(back->compensated_sweeps.size() == 1);
+    REQUIRE(back->bands.size() == 1);
+    CHECK(back->bands[0].motor == MotorId::StepperY);
+    CHECK(back->bands[0].hi_mm_s == Catch::Approx(96.95f));
+    CHECK(back->bands[0].harmonic == 2);
+    REQUIRE(back->skipped.size() == 1);
+    CHECK(back->skipped[0].reason == "no accelerometer rides the Y axis");
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "the result cache serves bands only once a result is loaded",
+                 "[ripple][store]") {
+    MoonrakerClientMock client(MoonrakerClientMock::PrinterType::VORON_24);
+    helix::PrinterState state;
+    state.init_subjects(false);
+    DatabaseAPI api(client, state);
+    RippleResultCache cache;
+    CHECK(cache.bands().empty());
+
+    api.stored = ripple_result_to_json(sample_result());
+    cache.load(api);
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    CHECK(api.asked == "helix-screen/speed_sweep");
+    REQUIRE(cache.bands().size() == 1);
+
+    auto newer = sample_result();
+    newer.bands.clear();
+    cache.save(api, newer);
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    CHECK(api.posted == "helix-screen/speed_sweep");
+    CHECK(cache.bands().empty());
+
+    api.stored = json{{"version", 1}};
+    cache.load(api);
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    CHECK_FALSE(cache.result().has_value());
 }

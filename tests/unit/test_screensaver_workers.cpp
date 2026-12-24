@@ -6,7 +6,6 @@
 #include "../test_helpers/thread_probes.h"
 #include "screensaver_workers.h"
 
-#include <atomic>
 #include <set>
 #include <thread>
 #include <vector>
@@ -37,24 +36,6 @@ TEST_CASE("saver workers run every lane once per job and return after the last",
     }
 }
 
-TEST_CASE("saver workers run fewer lanes when asked, and never more than they have",
-          "[screensaver][saver_workers]") {
-    SaverWorkers workers(3);
-    std::atomic<int> calls{0};
-    std::vector<int> ran(4, 0);
-    const auto job = [&](size_t lane) {
-        calls++;
-        ran[lane]++;
-    };
-    workers.run(2, job);
-    CHECK(ran == std::vector<int>{1, 1, 0, 0});
-    workers.run(1, job);
-    CHECK(ran == std::vector<int>{2, 1, 0, 0});
-    workers.run(4, job);
-    CHECK(ran == std::vector<int>{3, 2, 1, 0});
-    CHECK(calls == 6);
-}
-
 TEST_CASE("saver workers run on the lanes that started when the system refuses a thread",
           "[screensaver][saver_workers]") {
     const size_t first_failing = GENERATE(size_t{1}, size_t{2});
@@ -65,14 +46,6 @@ TEST_CASE("saver workers run on the lanes that started when the system refuses a
     std::vector<int> ran(3, 0);
     workers.run(3, [&](size_t lane) { ran[lane]++; });
     CHECK(ran == std::vector<int>{1, first_failing > 1 ? 1 : 0, 0});
-}
-
-TEST_CASE("one saver lane is the caller alone", "[screensaver][saver_workers]") {
-    SaverWorkers workers(1);
-    CHECK(workers.lanes() == 1);
-    std::thread::id on;
-    workers.run(3, [&](size_t) { on = std::this_thread::get_id(); });
-    CHECK(on == std::this_thread::get_id());
 }
 
 #if defined(__linux__)

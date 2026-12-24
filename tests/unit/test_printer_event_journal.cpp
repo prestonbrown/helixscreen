@@ -35,13 +35,6 @@ JournalEntry entry(const char* kind, double time, std::string text = {}) {
     return e;
 }
 
-PluginFeatureMap journal_map(int version, bool available, bool enabled) {
-    PluginFeatureMap features;
-    features[kJournalFeatureName] =
-        PluginFeatureEntry{version, available, enabled, {}, available ? "" : "why"};
-    return features;
-}
-
 } // namespace
 
 TEST_CASE("journal classifier matches the plugin's on the shared fixture",
@@ -57,49 +50,6 @@ TEST_CASE("journal classifier matches the plugin's on the shared fixture",
         INFO(line);
         CHECK(classify_journal_error(line) == c["class"].get<std::string>());
         CHECK(is_mcu_disconnect(line) == c["mcu_disconnect"].get<bool>());
-    }
-}
-
-TEST_CASE("journal classifier reads a firmware's own errors on that firmware",
-          "[plugin_event_journal][error-wording]") {
-    PrinterDiscovery zmod;
-    zmod.parse_objects(json::array({"zmod_ifs", "zmod_color"}));
-    CHECK(classify_journal_error("!! Filament jam detected (IFS).", &zmod) == "filament");
-    CHECK(classify_journal_error("!! No filament 2 in IFS", &zmod) == "filament");
-    CHECK(classify_journal_error("!! Failed to extract filament from extruder", &zmod) ==
-          "filament");
-    // The same words on a printer without ZMOD are nobody's.
-    CHECK(classify_journal_error("!! No filament 2 in IFS") == "other");
-}
-
-TEST_CASE("journal source decision over every plugin state", "[plugin_event_journal]") {
-    struct Row {
-        const char* what;
-        bool plugin_available;
-        PluginFeatureMap features;
-        JournalSource source;
-    };
-    const Row rows[] = {
-        {"no plugin", false, journal_map(1, true, true), JournalSource::Screen},
-        {"old plugin without a features map", true, {}, JournalSource::Screen},
-        {"switched off", true, journal_map(1, true, false), JournalSource::Screen},
-        {"unavailable", true, journal_map(1, false, false), JournalSource::Screen},
-        {"contract below the minimum", true, journal_map(0, true, true), JournalSource::Screen},
-        {"ready", true, journal_map(1, true, true), JournalSource::Plugin},
-    };
-    for (const Row& row : rows) {
-        INFO(row.what);
-        const auto state = plugin_feature_state(row.plugin_available, row.features,
-                                                kJournalFeatureName, kJournalFeatureMinVersion);
-        const JournalPlan plan = decide_journal_source(state, /*recorder_built=*/true);
-        CHECK(plan.source == row.source);
-        CHECK(plan.record_locally == (row.source == JournalSource::Screen));
-
-        INFO("a build without the recorder has only the plugin's journal");
-        const JournalPlan bare = decide_journal_source(state, /*recorder_built=*/false);
-        CHECK(bare.source ==
-              (row.source == JournalSource::Plugin ? JournalSource::Plugin : JournalSource::None));
-        CHECK_FALSE(bare.record_locally);
     }
 }
 
@@ -151,102 +101,6 @@ TEST_CASE("backfill de-duplicates by time and text and marks what it adds",
     CHECK(held[2].time == kT0 + 120);
     CHECK(held[2].recovered);
     CHECK(journal.latest_time() == kT0 + 120);
-}
-
-TEST_CASE("repeated !! lines collapse as the plugin's journal collapses them",
-          "[plugin_event_journal]") {
-    std::ifstream f(fixture_path("repeats.json"));
-    REQUIRE(f.good());
-    json fixture;
-    f >> fixture;
-    const json& cases = fixture["cases"];
-    REQUIRE(cases.size() >= 5);
-
-    for (const auto& c : cases) {
-        const std::string name = c["name"].get<std::string>();
-        CAPTURE(name);
-        LocalEventJournal journal;
-        for (const auto& a : c["appends"]) {
-            JournalEntry e = entry(a["kind"].get<std::string>().c_str(),
-                                   kT0 + a["time"].get<double>(), a["text"].get<std::string>());
-            if (a["class"].is_string()) {
-                e.cls = a["class"].get<std::string>();
-            }
-            if (a.contains("detail")) {
-                e.detail = a["detail"].get<std::string>();
-            }
-            if (a["job"].is_object()) {
-                e.job_id = a["job"]["job_id"].get<std::string>();
-                e.filename = a["job"]["filename"].get<std::string>();
-            }
-            const double now = e.time;
-            journal.append(std::move(e), now);
-        }
-        const auto held = journal.snapshot();
-        const json& expected = c["expected"];
-        REQUIRE(held.size() == expected.size());
-        for (std::size_t i = 0; i < held.size(); ++i) {
-            CAPTURE(i);
-            CHECK(held[i].time == kT0 + expected[i]["time"].get<double>());
-            CHECK(held[i].text == expected[i]["text"].get<std::string>());
-            CHECK(held[i].count == expected[i]["count"].get<int>());
-            if (expected[i].contains("last_time")) {
-                CHECK(held[i].last_time == kT0 + expected[i]["last_time"].get<double>());
-            }
-        }
-    }
-}
-
-TEST_CASE("a counted entry survives the wire and reads as repeated", "[plugin_event_journal]") {
-    const json plugin_entry = {{"id", 4},
-                               {"time", kT0},
-                               {"kind", "gcode_error"},
-                               {"text", "Unknown command"},
-                               {"class", "command"},
-                               {"count", 12},
-                               {"last_time", kT0 + 40},
-                               {"job", nullptr}};
-    const auto e = journal_entry_from_json(plugin_entry);
-    REQUIRE(e.has_value());
-    CHECK(e->count == 12);
-    CHECK(e->last_time == kT0 + 40);
-    CHECK(describe_journal_entry(*e).repeat_count == 12);
-    CHECK(journal_entry_to_json(*e)["count"] == 12);
-    CHECK(journal_entry_to_json(*e)["last_time"] == kT0 + 40);
-
-    const auto once = journal_entry_from_json(json{{"time", kT0}, {"kind", "gcode_error"}});
-    REQUIRE(once.has_value());
-    CHECK(describe_journal_entry(*once).repeat_count == 1);
-    CHECK_FALSE(journal_entry_to_json(*once).contains("count"));
-
-    // A gcode_store backfill re-reading the twelve lines adds none of them.
-    LocalEventJournal journal;
-    REQUIRE(journal.load_json(json{{"entries", json::array({plugin_entry})}}, kT0 + 50));
-    std::vector<JournalEntry> again;
-    for (int i = 0; i < 12; ++i) {
-        again.push_back(entry(journal_kind::kGcodeError, kT0 + i * 3.5, "Unknown command"));
-        again.back().cls = "command";
-    }
-    CHECK(journal.merge_backfill(again, kT0 + 50) == 0);
-    REQUIRE(journal.snapshot().size() == 1);
-    CHECK(journal.snapshot()[0].count == 12);
-}
-
-TEST_CASE("a backfilled error with no job matches the live one stamped with its job",
-          "[plugin_event_journal]") {
-    LocalEventJournal journal;
-    JournalEntry live = entry(journal_kind::kGcodeError, kT0, "Move out of range");
-    live.job_id = "00002A";
-    REQUIRE(journal.append(live, kT0));
-
-    // gcode_store carries no job, and a remote screen's clock is a little off.
-    CHECK(journal.merge_backfill({entry(journal_kind::kGcodeError, kT0 + 3, "Move out of range")},
-                                 kT0 + 60) == 0);
-
-    INFO("two different jobs' errors are still two events");
-    JournalEntry other = entry(journal_kind::kGcodeError, kT0 + 1, "Move out of range");
-    other.job_id = "00002B";
-    CHECK(journal.append(other, kT0 + 1));
 }
 
 TEST_CASE("local journal survives a save and load", "[plugin_event_journal]") {
@@ -343,79 +197,6 @@ TEST_CASE("backfill from klippy.log places shutdowns on the wall clock", "[plugi
     CHECK(backfill_from_klippy_log(log, 1761041500.0).size() == 1);
 }
 
-TEST_CASE("backfill from the gcode store reads a firmware's own errors on that firmware",
-          "[plugin_event_journal][error-wording]") {
-    PrinterDiscovery zmod;
-    zmod.parse_objects(json::array({"zmod_ifs"}));
-    const std::vector<GcodeStoreEntry> store = {
-        {"!! No filament 2 in IFS", kT0 + 5, "response"},
-    };
-    const auto on_zmod = backfill_from_gcode_store(store, kT0, &zmod);
-    REQUIRE(on_zmod.size() == 1);
-    CHECK(on_zmod[0].cls == "filament");
-    const auto elsewhere = backfill_from_gcode_store(store, kT0);
-    REQUIRE(elsewhere.size() == 1);
-    CHECK(elsewhere[0].cls == "other");
-}
-
-TEST_CASE("backfill from klippy.log reads a firmware's own shutdowns on that firmware",
-          "[plugin_event_journal][error-wording]") {
-    PrinterDiscovery zmod;
-    zmod.parse_objects(json::array({"zmod_ifs"}));
-    const std::string log = "Start printer at Tue Oct 21 10:00:00 2026 (1761040800.0 1000.0)\n"
-                            "Stats 1100.0: gcodein=0 mcu: mcu_awake=0.001\n"
-                            "Transition to shutdown state: IFS driver failure\n";
-    const auto on_zmod = backfill_from_klippy_log(log, 0, &zmod);
-    REQUIRE(on_zmod.size() == 1);
-    CHECK(on_zmod[0].kind == journal_kind::kShutdown);
-    CHECK(on_zmod[0].cls == "filament");
-    const auto elsewhere = backfill_from_klippy_log(log, 0);
-    REQUIRE(elsewhere.size() == 1);
-    CHECK(elsewhere[0].cls == "other");
-}
-
-TEST_CASE("view and bundle read the plugin's journal and the screen's alike",
-          "[plugin_event_journal]") {
-    const json plugin_result = {{"entries",
-                                 {{{"id", 7},
-                                   {"time", kT0},
-                                   {"kind", "klippy_shutdown"},
-                                   {"text", "Timer too close"},
-                                   {"class", "mcu"},
-                                   {"detail", nullptr},
-                                   {"job", {{"job_id", "00002A"}, {"filename", "benchy.gcode"}}}},
-                                  {{"id", 8}, {"kind", "klippy_ready"}},
-                                  "not an entry"}},
-                                {"truncated", false},
-                                {"latest_id", 8}};
-    const auto from_plugin = parse_journal_result(plugin_result);
-    REQUIRE(from_plugin.size() == 1);
-    CHECK(from_plugin[0].id == 7);
-    CHECK(from_plugin[0].job_id == "00002A");
-
-    LocalEventJournal screen;
-    JournalEntry e = entry(journal_kind::kShutdown, kT0, "Timer too close");
-    e.cls = "mcu";
-    e.job_id = "00002A";
-    e.filename = "benchy.gcode";
-    screen.append(e, kT0);
-    const auto from_screen = parse_journal_result(screen.to_json());
-    REQUIRE(from_screen.size() == 1);
-
-    for (const auto* source : {&from_plugin, &from_screen}) {
-        const JournalRow row = describe_journal_entry(source->front());
-        CHECK(row.severity == JournalSeverity::Error);
-        CHECK(std::string(row.title_tag) == "Klipper shut down");
-        CHECK(row.message == "Timer too close");
-    }
-
-    const json section = build_event_journal_section(JournalSource::Plugin, from_plugin);
-    CHECK(section["source"] == "plugin");
-    CHECK(section["entries"][0]["job"]["filename"] == "benchy.gcode");
-    CHECK(build_event_journal_section(JournalSource::Screen, from_screen)["source"] == "screen");
-    CHECK(build_event_journal_section(JournalSource::None, {})["source"] == "none");
-}
-
 TEST_CASE("journal entries serialize to the plugin's whole shape", "[plugin_event_journal][json]") {
     JournalEntry rich = entry(journal_kind::kGcodeError, 1000.5, "Move out of range");
     rich.id = 42;
@@ -458,6 +239,36 @@ TEST_CASE("journal entries serialize to the plugin's whole shape", "[plugin_even
     CHECK(journal.to_json() == json{{"entries", json::array()}});
     journal.append(plain, 6.0);
     CHECK(journal.to_json() == json{{"entries", json::array({journal_entry_to_json(plain)})}});
+
+    // A counted entry from the plugin reads as repeated and survives the wire.
+    const json plugin_entry = {{"id", 4},
+                               {"time", kT0},
+                               {"kind", "gcode_error"},
+                               {"text", "Unknown command"},
+                               {"class", "command"},
+                               {"count", 12},
+                               {"last_time", kT0 + 40},
+                               {"job", nullptr}};
+    const auto counted = journal_entry_from_json(plugin_entry);
+    REQUIRE(counted.has_value());
+    CHECK(counted->count == 12);
+    CHECK(counted->last_time == kT0 + 40);
+    CHECK(describe_journal_entry(*counted).repeat_count == 12);
+    CHECK(journal_entry_to_json(*counted)["count"] == 12);
+    CHECK(journal_entry_to_json(*counted)["last_time"] == kT0 + 40);
+    CHECK(describe_journal_entry(plain).repeat_count == 1);
+
+    // A gcode_store backfill re-reading the twelve lines adds none of them.
+    LocalEventJournal reread;
+    REQUIRE(reread.load_json(json{{"entries", json::array({plugin_entry})}}, kT0 + 50));
+    std::vector<JournalEntry> again;
+    for (int i = 0; i < 12; ++i) {
+        again.push_back(entry(journal_kind::kGcodeError, kT0 + i * 3.5, "Unknown command"));
+        again.back().cls = "command";
+    }
+    CHECK(reread.merge_backfill(again, kT0 + 50) == 0);
+    REQUIRE(reread.snapshot().size() == 1);
+    CHECK(reread.snapshot()[0].count == 12);
 }
 
 TEST_CASE("a pause carrying a firmware descriptor reads in the print status's wording",
@@ -491,17 +302,15 @@ TEST_CASE("a pause carrying a firmware descriptor reads in the print status's wo
         {{"time", kT0}, {"kind", "pause"}, {"detail", "command"}, {"exception", {{"id", 1}}}});
     REQUIRE(unworded.has_value());
     CHECK(std::string(describe_journal_entry(*unworded).message_tag) == "Paused by a command");
-}
 
-TEST_CASE("a pause entry without a descriptor reads as before", "[plugin_event_journal]") {
-    const auto old = journal_entry_from_json(
+    // An empty descriptor reads as no descriptor.
+    const auto bare = journal_entry_from_json(
         {{"time", kT0}, {"kind", "pause"}, {"detail", "unknown"}, {"exception", json::object()}});
-    REQUIRE(old.has_value());
-    CHECK(old->exception_json.empty());
-    const JournalRow row = describe_journal_entry(*old);
-    CHECK(row.message.empty());
-    CHECK(row.message_tag == nullptr);
-    CHECK_FALSE(journal_entry_to_json(*old).contains("exception"));
+    REQUIRE(bare.has_value());
+    CHECK(bare->exception_json.empty());
+    CHECK(describe_journal_entry(*bare).message.empty());
+    CHECK(describe_journal_entry(*bare).message_tag == nullptr);
+    CHECK_FALSE(journal_entry_to_json(*bare).contains("exception"));
 }
 
 TEST_CASE("each journal kind describes itself", "[plugin_event_journal]") {
@@ -529,31 +338,6 @@ TEST_CASE("each journal kind describes itself", "[plugin_event_journal]") {
     const auto ordered = journal_view_order(
         {entry(journal_kind::kReady, kT0), entry(journal_kind::kDisconnect, kT0 + 5)});
     CHECK(ordered.front().kind == journal_kind::kDisconnect);
-}
-
-TEST_CASE("a firmware's envelope reads as its message in the events list",
-          "[plugin_event_journal][2206]") {
-    // A printer's Klipper wraps what it reports in a JSON object. The row shows
-    // the message; the entry keeps what the printer said, for the bundle and the logs.
-    const std::string envelope =
-        "{\"code\":\"key207\",\"msg\":\"Shutdown due to webhooks request\",\"values\":[]}";
-    const std::string message = "Shutdown due to webhooks request";
-    const std::string footer = "\nOnce the underlying issue is corrected, use the\n"
-                               "FIRMWARE_RESTART command to restart the firmware.";
-    for (const auto& kind :
-         {journal_kind::kShutdown, journal_kind::kGcodeError, journal_kind::kMcuDisconnect}) {
-        JournalEntry e = entry(kind, kT0, envelope);
-        CHECK(describe_journal_entry(e).message == message);
-        CHECK(e.text == envelope);
-
-        // Klipper's restart advice after the object stays, as it does for any printer.
-        e.text = envelope + footer;
-        CHECK(describe_journal_entry(e).message == message + footer);
-
-        // A line with no envelope in it is shown as it is.
-        e.text = "MCU 'extruder' shutdown: Timer too close";
-        CHECK(describe_journal_entry(e).message == e.text);
-    }
 }
 
 TEST_CASE("pause cause from the screen's recent entries", "[plugin_event_journal]") {

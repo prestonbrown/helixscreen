@@ -28,8 +28,11 @@ struct FakeEvdev {
     int fds[2] = {-1, -1};
     lv_indev_t* indev = nullptr;
     int reads = 0;
+    char last = 'r'; ///< 'p' while pressed
+    lv_point_t point{50, 50};
 
     FakeEvdev() {
+        helix::main_loop_wake::drain();
         REQUIRE(pipe(fds) == 0);
         fcntl(fds[0], F_SETFL, O_NONBLOCK);
         indev = lv_indev_create();
@@ -38,10 +41,12 @@ struct FakeEvdev {
         lv_indev_set_read_cb(indev, [](lv_indev_t* i, lv_indev_data_t* data) {
             auto* self = static_cast<FakeEvdev*>(lv_indev_get_user_data(i));
             ++self->reads;
-            char buf[16];
-            while (read(self->fds[0], buf, sizeof(buf)) > 0) {
+            // A press ends the read and asks for another, as the evdev driver does.
+            while (!data->continue_reading && read(self->fds[0], &self->last, 1) > 0) {
+                data->continue_reading = self->last == 'p';
             }
-            data->state = LV_INDEV_STATE_RELEASED;
+            data->state = self->last == 'p' ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
+            data->point = self->point;
         });
     }
     ~FakeEvdev() {
@@ -54,8 +59,8 @@ struct FakeEvdev {
     FakeEvdev(const FakeEvdev&) = delete;
     FakeEvdev& operator=(const FakeEvdev&) = delete;
 
-    void touch() {
-        REQUIRE(write(fds[1], "x", 1) == 1);
+    void touch(char event = 'r') {
+        REQUIRE(write(fds[1], &event, 1) == 1);
     }
     bool timer_paused() const {
         return lv_timer_get_paused(lv_indev_get_read_timer(indev));
@@ -67,9 +72,8 @@ struct FakeEvdev {
 
 } // namespace
 
-TEST_CASE_METHOD(LVGLTestFixture, "asleep, input is read when its fd turns readable",
+TEST_CASE_METHOD(LVGLTestFixture, "asleep, input and queued work each end a wait",
                  "[sleep][sleep_input_wait]") {
-    helix::main_loop_wake::drain();
     FakeEvdev touch;
     SleepInputWait wait;
     wait.begin({touch.source()});
@@ -83,49 +87,67 @@ TEST_CASE_METHOD(LVGLTestFixture, "asleep, input is read when its fd turns reada
     CHECK(wait.wait(1000));
     CHECK(touch.reads == 1);
 
+    helix::main_loop_wake::notify(); // queued work ends a wait too
+    CHECK(wait.wait(1000));
+    CHECK_FALSE(wait.wait(0));
+
     wait.end();
     CHECK_FALSE(touch.timer_paused());
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "queued work cuts a sleeping wait short",
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "awake, touches are read once per gap and a lift by the read timer",
                  "[sleep][sleep_input_wait]") {
-    helix::main_loop_wake::drain();
+    FakeEvdev touch;
     SleepInputWait wait;
-    wait.begin({});
-    CHECK_FALSE(wait.wait(0));
-
-    helix::main_loop_wake::notify();
+    wait.watch_awake({touch.source()}, 16);
+    touch.touch('p');
     CHECK(wait.wait(1000));
-    // Drained by the wait, so the next one sleeps again.
-    CHECK_FALSE(wait.wait(0));
-    wait.end();
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "the input wait leaves alone what it did not pause",
-                 "[sleep][sleep_input_wait]") {
-    helix::main_loop_wake::drain();
-    FakeEvdev already_paused;
-    lv_timer_pause(lv_indev_get_read_timer(already_paused.indev));
-    FakeEvdev gone;
-    InputWakeSource gone_source = gone.source();
-    FakeEvdev no_fd;
-
-    SleepInputWait wait;
-    wait.begin({already_paused.source(), gone_source, {no_fd.indev, -1}});
-    CHECK_FALSE(no_fd.timer_paused());
-
-    lv_indev_delete(gone.indev);
-    gone.indev = nullptr;
-    gone.touch();
-    CHECK_FALSE(wait.wait(0));
-
-    wait.end();
-    CHECK(already_paused.timer_paused());
+    touch.touch('r');
+    CHECK_FALSE(wait.wait(0)); // the gap has not passed
+    CHECK_FALSE(touch.timer_paused());
+    lv_tick_inc(16);
+    CHECK(wait.wait(1000));
+    CHECK(lv_indev_get_state(touch.indev) == LV_INDEV_STATE_PRESSED);
+    static int lifts;
+    lifts = 0;
+    lv_indev_add_event_cb(touch.indev, [](lv_event_t*) { ++lifts; }, LV_EVENT_RELEASED, nullptr);
+    touch.touch('p'); // a bounce where the finger was
+    lv_indev_read(touch.indev);
+    CHECK(lifts == 0);
+    touch.touch('r');
+    lv_tick_inc(16);
+    CHECK(wait.wait(1000));
+    touch.point = {200, 200};
+    touch.touch('p'); // another finger's tap, before the timer reported the lift
+    touch.touch('r');
+    lv_indev_read(touch.indev);
+    CHECK(lifts == 2); // the held lift, then the tap's own
+    const auto arrive = [&](int32_t y, char event, uint32_t after_ms) {
+        lv_tick_inc(after_ms);
+        touch.point.y = y;
+        touch.touch(event);
+        wait.wait(1000);
+    };
+    for (int32_t y : {240, 280, 320, 360}) {
+        arrive(y, 'p', 16);
+    }
+    arrive(360, 'r', 16);
+    arrive(410, 'p', 20); // the same finger bouncing, 50 px on along a 2,500 px/s flick
+    CHECK(lifts == 2);
+    arrive(410, 'r', 16);
+    touch.point.x = 300;
+    arrive(410, 'p', 20); // off the path: another finger
+    CHECK(lifts == 3);
+    touch.touch('r');
+    lv_indev_read(touch.indev); // as the timer does
+    CHECK(lv_indev_get_state(touch.indev) == LV_INDEV_STATE_RELEASED);
+    wait.wait(0);
+    CHECK(touch.timer_paused());
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "a wake source whose fd closed is dropped, not polled again",
                  "[sleep][sleep_input_wait]") {
-    helix::main_loop_wake::drain();
     FakeEvdev dev;
     const int fd = dup(dev.fds[0]);
     REQUIRE(fd >= 0);
@@ -145,7 +167,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "a wake source whose fd closed is dropped, not
 
 TEST_CASE_METHOD(LVGLTestFixture, "a disabled input device is not waited on while asleep",
                  "[sleep][sleep_input_wait]") {
-    helix::main_loop_wake::drain();
     FakeEvdev dev;
     SleepInputWait wait;
     wait.begin({dev.source()});
@@ -161,28 +182,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "a disabled input device is not waited on whil
     CHECK_FALSE(dev.timer_paused());
     lv_indev_enable(dev.indev, true);
     wait.end();
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "a backend's wake sources forget a device LVGL deleted",
-                 "[sleep][sleep_input_wait]") {
-    helix::InputWakeSourceList list;
-    lv_indev_t* kept = lv_indev_create();
-    lv_indev_t* gone = lv_indev_create();
-    list.add(kept, 7);
-    list.add(gone, 8);
-    REQUIRE(list.sources().size() == 2);
-
-    lv_indev_delete(gone);
-    REQUIRE(list.sources().size() == 1);
-    CHECK(list.sources()[0].indev == kept);
-    CHECK(list.sources()[0].fd == 7);
-
-    // A device created after the delete may reuse the freed address; it is not a source.
-    lv_indev_t* reused = lv_indev_create();
-    CHECK(list.sources().size() == 1);
-    lv_indev_delete(reused);
-    lv_indev_delete(kept);
-    CHECK(list.sources().empty());
 }
 
 namespace {
@@ -229,9 +228,14 @@ TEST_CASE_METHOD(LVGLTestFixture,
     CHECK(list.open_device("/dev/null", refuse_fd) == nullptr);
     CHECK(list.sources().size() == 1);
 
-    // The maker owned the fd: it closes it with the device, and the entry goes too.
+    // The maker owned the fd: it closes it with the device, and only that entry goes. A
+    // device created after may reuse the freed address; it is not a source.
+    lv_indev_t* other = lv_indev_create();
+    list.add(other, 7);
     lv_indev_delete(indev);
-    CHECK(list.sources().empty());
+    lv_indev_create();
+    REQUIRE(list.sources().size() == 1);
+    CHECK(list.sources()[0].indev == other);
     CHECK(fcntl(fd, F_GETFD) == -1);
 }
 

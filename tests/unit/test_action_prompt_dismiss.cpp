@@ -14,7 +14,6 @@
 
 #include <functional>
 #include <string>
-#include <utility>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
@@ -78,95 +77,54 @@ helix::PromptData two_button_prompt() {
 
 } // namespace
 
-TEST_CASE_METHOD(DismissFixture, "a button with no gcode sends nothing and closes",
-                 "[action_prompt][1172][ui_integration]") {
-    REQUIRE(modal_.show_prompt(test_screen(), two_button_prompt()));
-
-    lv_obj_t* dismiss = nth_button(1);
-    REQUIRE(dismiss != nullptr);
-
-    lv_obj_send_event(dismiss, LV_EVENT_CLICKED, nullptr);
-    process_lvgl(40);
-
-    // The label must NOT have been sent as a command — `OK` is not gcode.
-    CHECK(sent_.empty());
-    CHECK_FALSE(modal_.is_visible());
-}
-
-TEST_CASE_METHOD(DismissFixture, "a button with a gcode still sends it",
-                 "[action_prompt][1172][ui_integration]") {
-    // The other side of the branch: dropping the fallback must not make real
-    // actions inert.
-    REQUIRE(modal_.show_prompt(test_screen(), two_button_prompt()));
-
-    lv_obj_t* resume = nth_button(0);
-    REQUIRE(resume != nullptr);
-
-    lv_obj_send_event(resume, LV_EVENT_CLICKED, nullptr);
-    process_lvgl(40);
-
-    REQUIRE(sent_.size() == 1);
-    CHECK(sent_[0] == "RESUME");
-    CHECK_FALSE(modal_.is_visible());
-}
-
-TEST_CASE_METHOD(DismissFixture, "closes the owner did not ask for reach the dismiss callback",
-                 "[action_prompt][dismiss][ui_integration]") {
+TEST_CASE_METHOD(DismissFixture, "each way to close sends its gcode and reports its kind",
+                 "[action_prompt][1172][dismiss][ui_integration]") {
     using helix::PromptCloseKind;
-
-    SECTION("a button with a gcode reports that it sent one") {
+    struct Row {
+        const char* name;
+        int button;              ///< 0 = Resume, 1 = OK (no gcode), -1 = closed by `reason`
+        ModalCloseReason reason; ///< used when button is -1
+        std::vector<std::string> sent;
+        PromptCloseKind kind;
+    };
+    const auto none = ModalCloseReason::External;
+    // In order on one modal: the OK row follows a gcode send, which must not leak into it.
+    const Row rows[] = {
+        {"button with gcode", 0, none, {"RESUME"}, PromptCloseKind::ButtonWithGcode},
+        // `OK` is a label, not a command.
+        {"button without gcode", 1, none, {}, PromptCloseKind::ButtonWithoutGcode},
+        {"backdrop tap", -1, ModalCloseReason::BackdropTap, {}, PromptCloseKind::UserDismiss},
+        {"ESC", -1, ModalCloseReason::EscKey, {}, PromptCloseKind::UserDismiss},
+        {"hot reload", -1, ModalCloseReason::HotReload, {}, PromptCloseKind::HotReload},
+        {"external", -1, ModalCloseReason::External, {}, PromptCloseKind::External},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        sent_.clear();
+        dismissals_.clear();
         REQUIRE(modal_.show_prompt(test_screen(), two_button_prompt()));
-        lv_obj_send_event(nth_button(0), LV_EVENT_CLICKED, nullptr);
-        process_lvgl(40);
-        REQUIRE(dismissals_.size() == 1);
-        CHECK(dismissals_[0] == PromptCloseKind::ButtonWithGcode);
-    }
-
-    SECTION("a button without a gcode reports that it sent none") {
-        REQUIRE(modal_.show_prompt(test_screen(), two_button_prompt()));
-        lv_obj_send_event(nth_button(1), LV_EVENT_CLICKED, nullptr);
-        process_lvgl(40);
-        REQUIRE(dismissals_.size() == 1);
-        CHECK(dismissals_[0] == PromptCloseKind::ButtonWithoutGcode);
-    }
-
-    SECTION("each other close reason maps to its kind") {
-        const std::pair<ModalCloseReason, PromptCloseKind> cases[] = {
-            {ModalCloseReason::BackdropTap, PromptCloseKind::UserDismiss},
-            {ModalCloseReason::EscKey, PromptCloseKind::UserDismiss},
-            {ModalCloseReason::HotReload, PromptCloseKind::HotReload},
-            {ModalCloseReason::External, PromptCloseKind::External},
-        };
-        for (const auto& [reason, kind] : cases) {
-            dismissals_.clear();
-            REQUIRE(modal_.show_prompt(test_screen(), two_button_prompt()));
-            modal_.hide(reason);
-            process_lvgl(40);
-            REQUIRE(dismissals_.size() == 1);
-            CHECK(dismissals_[0] == kind);
+        if (row.button >= 0) {
+            lv_obj_t* button = nth_button(static_cast<size_t>(row.button));
+            REQUIRE(button != nullptr);
+            lv_obj_send_event(button, LV_EVENT_CLICKED, nullptr);
+        } else {
+            modal_.hide(row.reason);
         }
+        process_lvgl(40);
+        CHECK_FALSE(modal_.is_visible());
+        CHECK(sent_ == row.sent);
+        CHECK(dismissals_ == std::vector<PromptCloseKind>{row.kind});
     }
 
-    SECTION("the owner's own hide is not a dismissal") {
-        REQUIRE(modal_.show_prompt(test_screen(), two_button_prompt()));
-        modal_.hide();
-        process_lvgl(40);
-        // Replacing the content hides the old dialog too.
-        REQUIRE(modal_.show_prompt(test_screen(), two_button_prompt()));
-        REQUIRE(modal_.show_prompt(test_screen(), two_button_prompt()));
-        modal_.hide();
-        process_lvgl(40);
-        CHECK(dismissals_.empty());
-    }
-
-    SECTION("a gcode sent before a reshow does not leak into the next close") {
-        REQUIRE(modal_.show_prompt(test_screen(), two_button_prompt()));
-        lv_obj_send_event(nth_button(0), LV_EVENT_CLICKED, nullptr);
-        process_lvgl(40);
-        REQUIRE(modal_.show_prompt(test_screen(), two_button_prompt()));
-        lv_obj_send_event(nth_button(1), LV_EVENT_CLICKED, nullptr);
-        process_lvgl(40);
-        REQUIRE(dismissals_.size() == 2);
-        CHECK(dismissals_[1] == PromptCloseKind::ButtonWithoutGcode);
-    }
+    // The owner's own hide is not a dismissal, and replacing the content hides the old
+    // dialog too.
+    dismissals_.clear();
+    REQUIRE(modal_.show_prompt(test_screen(), two_button_prompt()));
+    modal_.hide();
+    process_lvgl(40);
+    REQUIRE(modal_.show_prompt(test_screen(), two_button_prompt()));
+    REQUIRE(modal_.show_prompt(test_screen(), two_button_prompt()));
+    modal_.hide();
+    process_lvgl(40);
+    CHECK(dismissals_.empty());
 }

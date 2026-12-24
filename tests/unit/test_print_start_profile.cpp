@@ -14,181 +14,59 @@
 #include "../test_helpers/print_start_profile_test_access.h"
 #include "print_start_profile.h"
 
-#include <cmath>
-#include <filesystem>
-#include <fstream>
-
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"
 
 using namespace helix;
-// Helper to load default profile (works with or without JSON file)
+// The Generic profile, from default.json.
 
 static std::shared_ptr<PrintStartProfile> get_default_profile() {
     return PrintStartProfile::load_default();
 }
 
-static std::shared_ptr<PrintStartProfile> get_forge_x_profile() {
-    return PrintStartProfile::load("forge_x");
+// The default profile's response patterns are pinned row by row in test_print_start_collector.cpp
+// ("default profile reads each phase from real and generic lines").
+
+namespace {
+/// A line and the step it opens; IDLE is a line that opens none.
+struct LineRow {
+    const char* line;
+    PrintStartPhase phase;
+    const char* message = nullptr;
+};
+constexpr auto kNoStep = PrintStartPhase::IDLE;
+
+/// The shipped profile @p name, never the Generic fallback a missing file yields.
+std::shared_ptr<PrintStartProfile> shipped_profile(const char* name) {
+    auto profile = PrintStartProfile::load(name);
+    REQUIRE(profile != nullptr);
+    REQUIRE_FALSE(profile->is_default());
+    return profile;
 }
 
-// Default Profile Loading Tests
-
-TEST_CASE("PrintStartProfile: default profile loads successfully", "[profile][print]") {
-    auto profile = get_default_profile();
-    REQUIRE(profile != nullptr);
-
-    SECTION("Profile has a name") {
-        REQUIRE_FALSE(profile->name().empty());
-        // Could be "Generic" (from JSON) or "Generic (built-in)" (fallback)
-        REQUIRE(profile->name().find("Generic") != std::string::npos);
-    }
-
-    SECTION("Profile has weighted progress mode") {
-        REQUIRE(profile->progress_mode() == PrintStartProfile::ProgressMode::WEIGHTED);
-    }
-
-    SECTION("Default profile has no signal formats") {
-        REQUIRE_FALSE(profile->has_signal_formats());
-    }
-}
-
-// Forge-X Profile Loading Tests
-
-TEST_CASE("PrintStartProfile: forge_x profile loads with signal formats", "[profile][print]") {
-    auto profile = get_forge_x_profile();
-    REQUIRE(profile != nullptr);
-
-    // If forge_x.json is missing, we'll get the default profile
-    // Only run forge_x-specific tests if we actually loaded it
-    if (profile->name().find("Forge") != std::string::npos) {
-        SECTION("Profile has weighted progress mode") {
-            // The order of a Forge-X start varies with its settings (KAMP,
-            // print_leveling, mesh validation, cleaning), so the ETA engine
-            // sizes the phases rather than a fixed sequence.
-            REQUIRE(profile->progress_mode() == PrintStartProfile::ProgressMode::WEIGHTED);
-        }
-
-        SECTION("Profile has signal formats") {
-            REQUIRE(profile->has_signal_formats());
-        }
-
-        SECTION("Profile name and description") {
-            REQUIRE(profile->name() == "Forge-X Mod");
-            REQUIRE_FALSE(profile->description().empty());
+template <size_t N> void check_lines(const PrintStartProfile& profile, const LineRow (&rows)[N]) {
+    for (const auto& row : rows) {
+        CAPTURE(row.line);
+        PrintStartProfile::MatchResult r;
+        const bool matched =
+            profile.try_match_signal(row.line, r) || profile.try_match_pattern(row.line, r);
+        REQUIRE(matched == (row.phase != kNoStep));
+        if (matched) {
+            CHECK(r.phase == row.phase);
+            if (row.message) {
+                CHECK(r.message == row.message);
+            }
         }
     }
 }
-
-// The default profile's response patterns are pinned row by row in
-// test_print_start_collector.cpp ("default profile reads each phase from real
-// and generic lines"), through the same try_match_pattern() call.
-
-// Forge-X Signal Format Matching Tests
-
-TEST_CASE("PrintStartProfile: forge_x signal format matching for all 14 states",
-          "[profile][print][signal]") {
-    auto profile = get_forge_x_profile();
-    REQUIRE(profile != nullptr);
-
-    // Only run if forge_x loaded
-    if (!profile->has_signal_formats()) {
-        SKIP("forge_x.json not available, skipping signal format tests");
-    }
-
-    PrintStartProfile::MatchResult result;
-
-    struct SignalTest {
-        std::string line;
-        PrintStartPhase expected_phase;
-        int expected_progress;
-        const char* description;
-    };
-
-    // clang-format off
-    std::vector<SignalTest> signals = {
-        {"// State: PREPARING...",           PrintStartPhase::INITIALIZING,    3,   "preparing"},
-        {"// State: MD5 CHECK",              PrintStartPhase::INITIALIZING,    5,   "md5 check"},
-        {"// State: HOMING...",              PrintStartPhase::HOMING,          10,  "homing"},
-        {"// State: PREPARE CLEANING...",    PrintStartPhase::CLEANING,        15,  "prepare cleaning"},
-        {"// State: HEATING...",             PrintStartPhase::HEATING_BED,     25,  "heating"},
-        {"// State: CLEANING START SOON",    PrintStartPhase::CLEANING,        30,  "cleaning start soon"},
-        {"// State: CLEANING...",            PrintStartPhase::CLEANING,        38,  "cleaning"},
-        {"// State: COOLING DOWN...",        PrintStartPhase::CLEANING,        45,  "cooling down"},
-        {"// State: FINISHING CLEANING...",   PrintStartPhase::CLEANING,        55,  "finishing cleaning"},
-        {"// State: DONE!",                  PrintStartPhase::CLEANING,        57,  "done"},
-        {"// State: KAMP LEVELING...",       PrintStartPhase::BED_MESH,        60,  "kamp leveling"},
-        {"// State: WAIT FOR TEMPERATURE...", PrintStartPhase::HEATING_NOZZLE, 82,  "wait for temp"},
-        {"// State: KAMP PRIMING...",        PrintStartPhase::PURGING,         90,  "kamp priming"},
-        {"// State: PRINTING...",            PrintStartPhase::COMPLETE,         100, "printing"},
-    };
-    // clang-format on
-
-    for (const auto& tc : signals) {
-        CAPTURE(tc.description, tc.line);
-        REQUIRE(profile->try_match_signal(tc.line, result));
-        REQUIRE(result.phase == tc.expected_phase);
-        REQUIRE(result.progress == tc.expected_progress);
-    }
-}
-
-TEST_CASE("PrintStartProfile: forge_x KAMP LEVELING message says 'Creating bed mesh'",
-          "[profile][print][signal]") {
-    auto profile = get_forge_x_profile();
-    REQUIRE(profile != nullptr);
-
-    if (!profile->has_signal_formats()) {
-        SKIP("forge_x.json not available, skipping bed mesh message test");
-    }
-
-    PrintStartProfile::MatchResult result;
-    REQUIRE(profile->try_match_signal("// State: KAMP LEVELING...", result));
-    REQUIRE(result.phase == PrintStartPhase::BED_MESH);
-    REQUIRE(result.message == "Creating bed mesh...");
-}
-
-// Signal Format Matching with Surrounding Context
-
-TEST_CASE("PrintStartProfile: signal matching with surrounding text", "[profile][print][signal]") {
-    auto profile = get_forge_x_profile();
-    REQUIRE(profile != nullptr);
-
-    if (!profile->has_signal_formats()) {
-        SKIP("forge_x.json not available, skipping signal context tests");
-    }
-
-    PrintStartProfile::MatchResult result;
-
-    SECTION("Prefix found within longer line") {
-        // The prefix "// State: " can appear anywhere in the line
-        REQUIRE(profile->try_match_signal("// State: HOMING...", result));
-        REQUIRE(result.phase == PrintStartPhase::HOMING);
-    }
-
-    SECTION("Unrecognized value after prefix does not match") {
-        REQUIRE_FALSE(profile->try_match_signal("// State: UNKNOWN_STATE", result));
-    }
-
-    SECTION("Empty value after prefix does not match") {
-        REQUIRE_FALSE(profile->try_match_signal("// State: ", result));
-    }
-
-    SECTION("Line without the prefix does not match") {
-        REQUIRE_FALSE(profile->try_match_signal("State: HOMING...", result));
-    }
-}
-
-// Forge-X Response Pattern Matching (Temperature Wait Lines)
+} // namespace
 
 TEST_CASE("PrintStartProfile: forge_x response patterns match temperature wait lines",
           "[profile][print][pattern]") {
-    auto profile = get_forge_x_profile();
+    auto profile = shipped_profile("forge_x");
     REQUIRE(profile != nullptr);
 
-    // Only test if forge_x loaded
-    if (profile->name().find("Forge") == std::string::npos) {
-        SKIP("forge_x.json not available, skipping response pattern tests");
-    }
+    REQUIRE_FALSE(profile->is_default());
 
     PrintStartProfile::MatchResult result;
 
@@ -219,517 +97,146 @@ TEST_CASE("PrintStartProfile: forge_x response patterns match temperature wait l
     }
 }
 
-// Progress Mode Detection
-
-TEST_CASE("PrintStartProfile: progress mode detection", "[profile][print]") {
-    CHECK(get_default_profile()->progress_mode() == PrintStartProfile::ProgressMode::WEIGHTED);
-    auto artillery = PrintStartProfile::load("artillery_m1");
-    REQUIRE(artillery->name() == "Artillery M1 Pro");
-    CHECK(artillery->progress_mode() == PrintStartProfile::ProgressMode::SEQUENTIAL);
-}
-
-TEST_CASE("PrintStartProfile: a profile's chamber step is chamber heating, not a soak",
-          "[profile][print][chamber]") {
-    for (const auto& [name, line] :
-         {std::pair{"qidi", "M191 S45"}, std::pair{"artillery_m1", "[AM1P] State: HEAT_CHAMBER"}}) {
-        CAPTURE(name, line);
-        auto profile = PrintStartProfile::load(name);
-        PrintStartProfile::MatchResult r;
-        REQUIRE((profile->try_match_signal(line, r) || profile->try_match_pattern(line, r)));
-        CHECK(r.phase == PrintStartPhase::HEATING_CHAMBER);
-    }
-}
-
-// Adaptive bed-mesh flag
-
-TEST_CASE("PrintStartProfile: adaptive_meshing flag parses correctly", "[profile][print][mesh]") {
-    for (const auto& [name, adaptive] :
-         {std::pair{"snapmaker_u1", true}, std::pair{"default", false},
-          std::pair{"forge_x", false}}) {
+TEST_CASE("PrintStartProfile: a missing or hostile profile name yields the default",
+          "[profile][print]") {
+    for (const char* name : {"nonexistent_profile_xyz", "", "../../../etc/passwd"}) {
         CAPTURE(name);
         auto profile = PrintStartProfile::load(name);
         REQUIRE(profile != nullptr);
-        CHECK(profile->adaptive_meshing() == adaptive);
+        CHECK(profile->name() == "Generic");
+        CHECK(profile->is_default());
+        PrintStartProfile::MatchResult r;
+        REQUIRE(profile->try_match_pattern("G28", r));
+        CHECK(r.phase == PrintStartPhase::HOMING);
     }
 }
 
-// Missing Profile Fallback
-
-TEST_CASE("PrintStartProfile: missing profile falls back to default", "[profile][print]") {
-    auto profile = PrintStartProfile::load("nonexistent_profile_xyz");
-    REQUIRE(profile != nullptr);
-
-    // Should get the default profile
-    REQUIRE(profile->name().find("Generic") != std::string::npos);
-
-    // Should still have working patterns
-    PrintStartProfile::MatchResult result;
-    REQUIRE(profile->try_match_pattern("G28", result));
-    REQUIRE(result.phase == PrintStartPhase::HOMING);
-}
-
-// Malformed JSON Handling
-
-TEST_CASE("PrintStartProfile: graceful handling of edge cases", "[profile][print]") {
-    SECTION("Empty profile name loads default") {
-        auto profile = PrintStartProfile::load("");
-        REQUIRE(profile != nullptr);
-        // Either loads the default or falls back to built-in
-    }
-
-    SECTION("Profile with path traversal loads default") {
-        auto profile = PrintStartProfile::load("../../../etc/passwd");
-        REQUIRE(profile != nullptr);
-        // File won't exist, should fall back to default
-    }
-
-    SECTION("Default profile loads from default.json") {
-        auto profile = PrintStartProfile::load_default();
-        REQUIRE(profile != nullptr);
-        REQUIRE_FALSE(profile->name().empty());
-
-        PrintStartProfile::MatchResult result;
-        REQUIRE(profile->try_match_pattern("G28", result));
-        REQUIRE(result.phase == PrintStartPhase::HOMING);
-    }
-}
-
-TEST_CASE("PrintStartProfile: an unparseable default.json yields an empty Generic profile",
-          "[profile][print]") {
-    // A user copy of default.json outranks the shipped one, so a broken edit is
-    // the realistic way to lose the generic profile.
-    helix::ConfigDirGuard config_dir("print_start_profile_default");
-    std::filesystem::create_directories(config_dir.dir / "print_start_profiles");
-    std::ofstream(config_dir.dir / "print_start_profiles" / "default.json")
-        << R"({"name": "Generic", "response_patterns": [)";
-
-    helix::LogCapture log;
-    auto profile = PrintStartProfile::load_default();
-    REQUIRE(profile != nullptr);
-    CHECK(log.has_line_with({"error", "No readable default.json"}));
-    CHECK(profile->name() == "Generic");
-    CHECK(profile->is_default());
-    PrintStartProfile::MatchResult result;
-    CHECK_FALSE(profile->try_match_pattern("G28", result));
-    CHECK_FALSE(profile->has_phase_object());
-
-    // A named profile that is missing falls back to the same empty profile.
-    CHECK(PrintStartProfile::load("nonexistent_profile_xyz")->name() == "Generic");
-}
-
-// Noise Rejection Tests (same as test_print_start_collector.cpp)
-
-TEST_CASE("PrintStartProfile: default patterns reject noise lines", "[profile][print][negative]") {
-    auto profile = get_default_profile();
-    REQUIRE(profile != nullptr);
-
-    PrintStartProfile::MatchResult result;
-
-    std::vector<std::string> noise_lines = {
-        "ok",
-        "// Klipper state: Ready",
-        "T:210.5 /210.0 B:60.2 /60.0",
-        "echo: Command completed",
-        "TOOLHEAD_PARK_MACRO",
-        "SET_LED LED=nozzle RED=1",
-        "M141 S45", // Chamber temp (not bed or nozzle)
-        "AFC_PARK",
-        "SMART_PARK",
-        "TOOLCHANGE TOOL=0",
-        "BED_MESH_CLEAR",
-        "SET_AFC_TOOLCHANGES TOOLCHANGES=0",
+TEST_CASE("PrintStartProfile: creality_k1 reads captured K1C responses", "[profile][print][k1]") {
+    const LineRow rows[] = {
+        {"// not prepare.", PrintStartPhase::INITIALIZING},
+        {"// x_axes: xyz", PrintStartPhase::HOMING},
+        {"// [CLEAR_NOZZLE_QUICK] src_pos[2]:3.28", PrintStartPhase::CLEANING},
+        {"CX_PRINT_LEVELING_CALIBRATION", PrintStartPhase::BED_MESH},
+        {"// probe at 50.000,50.000 is z=1.23", PrintStartPhase::BED_MESH},
+        {"// can_break_flag = 0", PrintStartPhase::HEATING_NOZZLE},
+        {"// can_break_flag = 3", PrintStartPhase::PURGING},
+        {"// can_break_flag is 3", PrintStartPhase::PURGING},
+        {"// print prepared", PrintStartPhase::COMPLETE},
+        {"// wait temp end", kNoStep},
+        {"// wait temp start", kNoStep},
+        {"// x_park = -104.5", kNoStep},
+        {"// y_park = 104.5", kNoStep},
+        {"// Run Current: 0.56A Hold Current: 0.56A", kNoStep},
+        {"B:56.8 /55.0 T0:175.3 /220.0", kNoStep},
+        {"File opened:Cube_PLA_25m49s.gcode Size:224837", kNoStep},
+        {"File selected", kNoStep},
+        {"Done printing file", kNoStep},
     };
-
-    for (const auto& line : noise_lines) {
-        CAPTURE(line);
-        // Should not match any signal format
-        REQUIRE_FALSE(profile->try_match_signal(line, result));
-        // Should not match any response pattern
-        REQUIRE_FALSE(profile->try_match_pattern(line, result));
-    }
+    check_lines(*shipped_profile("creality_k1"), rows);
 }
 
-// Capture Group Substitution Tests
-
-TEST_CASE("PrintStartProfile: capture group substitution in message templates",
-          "[profile][print][pattern]") {
-    auto profile = get_forge_x_profile();
-    REQUIRE(profile != nullptr);
-
-    if (profile->name().find("Forge") == std::string::npos) {
-        SKIP("forge_x.json not available");
-    }
-
-    PrintStartProfile::MatchResult result;
-
-    SECTION("Single capture group substitution") {
-        REQUIRE(profile->try_match_pattern("// Wait bed temperature to reach 75", result));
-        // Template is "Heating bed to $1 C..." -> "Heating bed to 75 C..."
-        REQUIRE(result.message.find("75") != std::string::npos);
-    }
-
-    SECTION("Capture group with large number") {
-        REQUIRE(profile->try_match_pattern("// Wait bed temperature to reach 110", result));
-        REQUIRE(result.message.find("110") != std::string::npos);
-    }
-}
-
-// Creality K1 Profile Tests
-
-static std::shared_ptr<PrintStartProfile> get_creality_k1_profile() {
-    return PrintStartProfile::load("creality_k1");
-}
-
-TEST_CASE("PrintStartProfile: creality_k1 profile loads successfully", "[profile][print][k1]") {
-    auto profile = get_creality_k1_profile();
-    REQUIRE(profile != nullptr);
-
-    if (profile->name().find("K1") == std::string::npos) {
-        SKIP("creality_k1.json not available");
-    }
-
-    SECTION("Profile has correct name") {
-        REQUIRE(profile->name() == "Creality K1");
-    }
-
-    SECTION("Profile uses weighted progress mode") {
-        REQUIRE(profile->progress_mode() == PrintStartProfile::ProgressMode::WEIGHTED);
-    }
-
-    SECTION("Profile has signal formats for pre-preparation") {
-        REQUIRE(profile->has_signal_formats());
-    }
-}
-
-TEST_CASE("PrintStartProfile: creality_k1 patterns match real K1C gcode responses",
-          "[profile][print][k1]") {
-    auto profile = get_creality_k1_profile();
-    REQUIRE(profile != nullptr);
-
-    if (profile->name().find("K1") == std::string::npos) {
-        SKIP("creality_k1.json not available");
-    }
-
-    PrintStartProfile::MatchResult result;
-
-    // These are actual gcode responses captured from a K1C print start
-    struct TestCase {
-        std::string line;
-        PrintStartPhase expected_phase;
-        const char* description;
-    };
-
-    // clang-format off
-    std::vector<TestCase> k1c_lines = {
-        {"// not prepare.",                   PrintStartPhase::INITIALIZING,    "START_PRINT no pre-prep"},
-        {"// x_axes: xyz",                    PrintStartPhase::HOMING,          "CX_ROUGH_G28 complete"},
-        {"// [CLEAR_NOZZLE_QUICK] src_pos[2]:3.28", PrintStartPhase::CLEANING, "CX_NOZZLE_CLEAR"},
-        {"CX_PRINT_LEVELING_CALIBRATION",     PrintStartPhase::BED_MESH,        "leveling calibration"},
-        {"// probe at 50.000,50.000 is z=1.23", PrintStartPhase::BED_MESH,     "probe point"},
-        {"// can_break_flag = 0",             PrintStartPhase::HEATING_NOZZLE,  "heating wait started"},
-        {"// can_break_flag = 3",             PrintStartPhase::PURGING,         "heating done"},
-        {"// can_break_flag is 3",            PrintStartPhase::PURGING,         "heating done (alt)"},
-    };
-    // clang-format on
-
-    for (const auto& tc : k1c_lines) {
-        CAPTURE(tc.description, tc.line);
-        REQUIRE(profile->try_match_pattern(tc.line, result));
-        REQUIRE(result.phase == tc.expected_phase);
-    }
-}
-
-TEST_CASE("PrintStartProfile: creality_k1 signal format matches 'print prepared'",
-          "[profile][print][k1][signal]") {
-    auto profile = get_creality_k1_profile();
-    REQUIRE(profile != nullptr);
-
-    if (!profile->has_signal_formats()) {
-        SKIP("creality_k1.json not available or no signal formats");
-    }
-
-    PrintStartProfile::MatchResult result;
-
-    SECTION("print prepared signal triggers COMPLETE") {
-        REQUIRE(profile->try_match_signal("// print prepared", result));
-        REQUIRE(result.phase == PrintStartPhase::COMPLETE);
-    }
-
-    SECTION("Unrelated messages don't match signal format") {
-        REQUIRE_FALSE(profile->try_match_signal("// x_axes: xyz", result));
-        REQUIRE_FALSE(profile->try_match_signal("// wait temp end", result));
-    }
-}
-
-TEST_CASE("PrintStartProfile: creality_k1 rejects noise from K1C responses",
-          "[profile][print][k1][negative]") {
-    auto profile = get_creality_k1_profile();
-    REQUIRE(profile != nullptr);
-
-    if (profile->name().find("K1") == std::string::npos) {
-        SKIP("creality_k1.json not available");
-    }
-
-    PrintStartProfile::MatchResult result;
-
-    // Real K1C noise lines that should NOT match any phase
-    std::vector<std::string> noise = {
-        "// wait temp end",
-        "// wait temp start",
-        "// x_park = -104.5",
-        "// y_park = 104.5",
-        "// Run Current: 0.56A Hold Current: 0.56A",
-        "B:56.8 /55.0 T0:175.3 /220.0",
-        "File opened:Cube_PLA_25m49s.gcode Size:224837",
-        "File selected",
-        "Done printing file",
-    };
-
-    for (const auto& line : noise) {
-        CAPTURE(line);
-        REQUIRE_FALSE(profile->try_match_pattern(line, result));
-    }
-}
-
-TEST_CASE("PrintStartProfile: creality_k1 full print sequence progression",
-          "[profile][print][k1]") {
-    auto profile = get_creality_k1_profile();
-    REQUIRE(profile != nullptr);
-
-    if (profile->name().find("K1") == std::string::npos) {
-        SKIP("creality_k1.json not available");
-    }
-
-    PrintStartProfile::MatchResult result;
-
-    // Walk through the real K1C print sequence and verify phases advance
-    std::set<PrintStartPhase> detected;
-
-    auto process = [&](const std::string& line) {
-        if (profile->try_match_pattern(line, result)) {
-            detected.insert(result.phase);
-        }
-    };
-
-    process("// not prepare.");
-    REQUIRE(detected.count(PrintStartPhase::INITIALIZING) == 1);
-
-    process("// x_axes: xyz");
-    REQUIRE(detected.count(PrintStartPhase::HOMING) == 1);
-
-    process("// [CLEAR_NOZZLE_QUICK] src_pos[2]:3.28");
-    REQUIRE(detected.count(PrintStartPhase::CLEANING) == 1);
-
-    process("CX_PRINT_LEVELING_CALIBRATION");
-    REQUIRE(detected.count(PrintStartPhase::BED_MESH) == 1);
-
-    process("// can_break_flag = 0");
-    REQUIRE(detected.count(PrintStartPhase::HEATING_NOZZLE) == 1);
-
-    // Repeated temp reports should not add new phases
-    process("B:56.8 /55.0 T0:175.3 /220.0");
-    REQUIRE(detected.size() == 5);
-
-    process("// can_break_flag = 3");
-    REQUIRE(detected.count(PrintStartPhase::PURGING) == 1);
-}
-
-// Snapmaker U1 Profile Tests
-//
-// Ground truth captured from a live U1 print on 2026-05-19 by tailing
-// /var/log/messages and observing every line that hit
-// PrintStartCollector::on_gcode_response. The Snapmaker U1 PRINT_START
-// gcode_macro is essentially empty: every preprint phase is driven by
-// slicer-injected gcode running on a Klipper fork that emits state
-// transitions via SET_ACTION_CODE. These tests codify the response
-// strings actually observed so a profile edit can't silently
-// regress phase detection.
-
-static std::shared_ptr<PrintStartProfile> get_snapmaker_u1_profile() {
-    return PrintStartProfile::load("snapmaker_u1");
-}
-
-TEST_CASE("PrintStartProfile: snapmaker_u1 profile loads", "[profile][print][snapmaker]") {
-    auto profile = get_snapmaker_u1_profile();
-    REQUIRE(profile != nullptr);
-
-    if (profile->name().find("Snapmaker") == std::string::npos) {
-        SKIP("snapmaker_u1.json not available");
-    }
-
-    REQUIRE(profile->name() == "Snapmaker U1");
-    REQUIRE(profile->progress_mode() == PrintStartProfile::ProgressMode::WEIGHTED);
-    REQUIRE(profile->has_signal_formats());
-}
-
-TEST_CASE("PrintStartProfile: snapmaker_u1 action-code signals route to correct phase",
+// Captured from a live U1, whose PRINT_START macro is empty: SET_ACTION_CODE echoes carry the
+// pre-print, in two verb forms. PRINT_BED_DETECTING arrives only through the second.
+TEST_CASE("PrintStartProfile: snapmaker_u1 reads captured U1 signals and lines",
           "[profile][print][snapmaker][signal]") {
-    auto profile = get_snapmaker_u1_profile();
-    REQUIRE(profile != nullptr);
-    if (profile->name().find("Snapmaker") == std::string::npos) {
-        SKIP("snapmaker_u1.json not available");
-    }
-
-    PrintStartProfile::MatchResult result;
-
-    // Each line below was captured VERBATIM from Moonraker's gcode_store on the
-    // 2026-06-18 reprint of lid_PLA_6m28s (heads 0+3). The message text is the
-    // only surface that explains which pre-print sub-phase is running, so the
-    // exact strings matter.
-    //
-    // Two action-code verb forms appear in the real stream and BOTH must route:
-    //   "// Success: Set action code <CODE>"
-    //   "// Success: Changed main state to PRINTING with action <CODE>"
-    // PRINT_BED_DETECTING arrives ONLY via the second form (evidence:
-    // "// Success: Changed main state to PRINTING with action PRINT_BED_DETECTING"
-    // at 23:23:26), so a profile matching only the first form misses it.
-    struct ActionCase {
-        std::string line;
-        PrintStartPhase expected_phase;
-        const char* expected_message;
+#define SET_CODE(code) "// Success: Set action code " code
+#define CHANGED(code) "// Success: Changed main state to PRINTING with action " code
+    const auto init = PrintStartPhase::INITIALIZING;
+    const auto mesh = PrintStartPhase::BED_MESH;
+    const auto soak = PrintStartPhase::SOAKING;
+    const auto home = PrintStartPhase::HOMING;
+    const LineRow rows[] = {
+        {SET_CODE("PRINT_SWITCH_CHECKING"), init, "Checking extruders..."},
+        {SET_CODE("PRINT_AUTO_FEEDING"), init, "Loading filament..."},
+        {SET_CODE("PRINT_REPLENISHING"), init, "Replenishing filament..."},
+        {SET_CODE("DETECT_PLATE"), mesh, "Detecting plate..."},
+        {SET_CODE("PRINT_PREEXTRUDING"), PrintStartPhase::PURGING, "Priming..."},
+        {SET_CODE("BED_PREHEATING"), soak, "Heat Soaking..."},
+        {SET_CODE("BED_PRESCANNING"), mesh, "Validating bed mesh..."},
+        {SET_CODE("BED_LEVELING"), mesh, "Bed mesh..."},
+        {CHANGED("PRINT_BED_DETECTING"), mesh, "Inspecting bed..."},
+        {CHANGED("PRINT_SWITCH_CHECKING"), init, "Checking extruders..."},
+        {CHANGED("DETECT_PLATE"), mesh, "Detecting plate..."},
+        {CHANGED("BED_PREHEATING"), soak, "Heat Soaking..."},
+        {CHANGED("BED_PRESCANNING"), mesh, "Validating bed mesh..."},
+        {CHANGED("BED_LEVELING"), mesh, "Bed mesh..."},
+        // IDLE brackets every real phase and must not steer the screen.
+        {SET_CODE("IDLE"), kNoStep},
+        {CHANGED("IDLE"), kNoStep},
+        {SET_CODE("FOO_UNKNOWN"), kNoStep},
+        {SET_CODE("DETECT_PLATE") "\r", mesh},
+        // One per axis trigger during G28.
+        {"// trigger_mcu_pos: {'stepper_y': 7794, 'stepper_x': -97442}", home, "Homing axes..."},
+        {"// trigger_mcu_pos: {'stepper_x': -97378, 'stepper_y': 4660}", home},
+        {"// probe_start_x: 5.41250, probe_start_y: 4.79219", kNoStep},
+        // Opens every G28 Z, so it is no mesh point; z_mesh_complete ends that same G28 Z.
+        {"// z offset: -0.05", home, "Probing Z..."},
+        {"// z_mesh_complete: 0.2980673660155705", kNoStep},
+        // Klippy-internal commands never reach Moonraker's gcode_store.
+        {"G28 X Y", kNoStep},
+        {"M109 S250", kNoStep},
+        {"BED_MESH_CALIBRATE", kNoStep},
+        {"VORON_PURGE", kNoStep},
+        {"CLEAN_NOZZLE", kNoStep},
+        {"// [feed] FEED_AUTO MODULE=left CHANNEL=1 LOAD=1 PRINTING=1 EXTRUDER=0", kNoStep},
     };
-    std::vector<ActionCase> cases = {
-        // "Set action code" verb (evidence: gcode_store 23:24:27..23:31:00)
-        {"// Success: Set action code PRINT_SWITCH_CHECKING", PrintStartPhase::INITIALIZING,
-         "Checking extruders..."},
-        {"// Success: Set action code PRINT_AUTO_FEEDING", PrintStartPhase::INITIALIZING,
-         "Loading filament..."},
-        {"// Success: Set action code PRINT_REPLENISHING", PrintStartPhase::INITIALIZING,
-         "Replenishing filament..."},
-        {"// Success: Set action code DETECT_PLATE", PrintStartPhase::BED_MESH,
-         "Detecting plate..."},
-        {"// Success: Set action code PRINT_PREEXTRUDING", PrintStartPhase::PURGING, "Priming..."},
-        // the mesh (evidence: gcode_store 2026-10-16 21:53:52..21:55:26): a
-        //     60 s bed soak with a countdown, four corner probes, then the mesh
-        {"// Success: Set action code BED_PREHEATING", PrintStartPhase::SOAKING, "Heat Soaking..."},
-        {"// Success: Set action code BED_PRESCANNING", PrintStartPhase::BED_MESH,
-         "Validating bed mesh..."},
-        {"// Success: Set action code BED_LEVELING", PrintStartPhase::BED_MESH, "Bed mesh..."},
-        // "Changed main state to PRINTING with action" verb
-        //     (evidence: gcode_store 23:23:26)
-        {"// Success: Changed main state to PRINTING with action PRINT_BED_DETECTING",
-         PrintStartPhase::BED_MESH, "Inspecting bed..."},
-        {"// Success: Changed main state to PRINTING with action PRINT_SWITCH_CHECKING",
-         PrintStartPhase::INITIALIZING, "Checking extruders..."},
-        {"// Success: Changed main state to PRINTING with action DETECT_PLATE",
-         PrintStartPhase::BED_MESH, "Detecting plate..."},
-        {"// Success: Changed main state to PRINTING with action BED_PREHEATING",
-         PrintStartPhase::SOAKING, "Heat Soaking..."},
-        {"// Success: Changed main state to PRINTING with action BED_PRESCANNING",
-         PrintStartPhase::BED_MESH, "Validating bed mesh..."},
-        {"// Success: Changed main state to PRINTING with action BED_LEVELING",
-         PrintStartPhase::BED_MESH, "Bed mesh..."},
+#undef SET_CODE
+#undef CHANGED
+    check_lines(*shipped_profile("snapmaker_u1"), rows);
+}
+
+// Every line is verbatim from K2 Plus klippy.log captures; see PRINT_START_PROFILES.md.
+TEST_CASE("PrintStartProfile: creality_k2 reads captured K2 Plus lines", "[profile][print][k2]") {
+    auto profile = shipped_profile("creality_k2");
+    const LineRow rows[] = {
+        {"// [DEBUG]_handle_home_rails_begin", PrintStartPhase::HOMING},
+        {"[DEBUG]_handle_home_rails_begin", PrintStartPhase::HOMING},
+        {"// x_park = 175.0 ", PrintStartPhase::HOMING},
+        {"// send query_z_align cur_retries:0 oid=4", PrintStartPhase::Z_TILT},
+        {"// [NOZZLE_CLEAR] START NOZZLE_CLEAR COUNT:0", PrintStartPhase::CLEANING},
+        {"[NOZZLE_CLEAR] FINISH NOZZLE_CLEAR", PrintStartPhase::CLEANING},
+        {"// [GCODE]BOX_NOZZLE_CLEAN", PrintStartPhase::CLEANING},
+        {"// exist_points[81], config_points[81]", PrintStartPhase::BED_MESH},
+        // The box's move to the extrude position marks the flush stretch.
+        {"[GCODE]BOX_GO_TO_EXTRUDE_POS", PrintStartPhase::PURGING},
+        {"// flush_temp: 220", PrintStartPhase::PURGING},
+        {"// flush_len: 101.250000", PrintStartPhase::PURGING},
+        // M104 + TEMPERATURE_WAIT is the wipe heat; the M109 echoes come after the wiper, and
+        // are the only route into a heating phase for the heater correction to work from.
+        {"[GCODE]TEMPERATURE_WAIT SENSOR=extruder MINIMUM=175 MAXIMUM=185",
+         PrintStartPhase::HEATING_NOZZLE},
+        {"// [GCODE]M109 S170", PrintStartPhase::HEATING_NOZZLE},
+        {"[GCODE]M190 S60", PrintStartPhase::HEATING_BED},
+        {"[GCODE]BED_MESH_CALIBRATE", PrintStartPhase::BED_MESH},
+        {"[GCODE]BED_MESH_CALIBRATE PROFILE=adaptive ADAPTIVE=1", PrintStartPhase::BED_MESH},
+        // Emitted three times per start and again at the end of the print.
+        {"[GCODE]BED_MESH_CLEAR", kNoStep},
+        // Our own pre-start command echoed back; a match would consume the real phase.
+        {"[GCODE]BED_MESH_CALIBRATE_START_PRINT GCODE_FILE='bench.gcode' BED_TEMP=60 "
+         "EXTRUDER_TEMP=220",
+         kNoStep},
+        // The Z re-verify 3.5 minutes past the real G28.
+        {"// [G28_RE_CHECK]", kNoStep},
+        {"// cmd: GET_BOX_STATE", kNoStep},
+        {"// [DISTUURB_CTL]SET_FANS=0.60 bak_fans=1.00", kNoStep},
+        {"// z1 Photoelectric switch triggered", kNoStep},
+        {"// [GCODE]G1 X175.00 Y175.00 Z5.00 F6000.00", kNoStep},
+        {"// [WHY_DEBUG]get_z_now_comp now_comp:0.017 target_temp:140.00 G28_temp:139.21", kNoStep},
+        {"// temp_pos:0.29644158299197443", kNoStep},
     };
+    check_lines(*profile, rows);
 
-    for (const auto& c : cases) {
-        CAPTURE(c.line);
-        REQUIRE(profile->try_match_signal(c.line, result));
-        REQUIRE(result.phase == c.expected_phase);
-        REQUIRE(result.message == c.expected_message);
-    }
-
-    // IDLE action codes intentionally have no mapping — they bracket every real
-    // phase ("// Success: Set action code IDLE" / "...with action IDLE") and
-    // must NOT steer the UI.
-    REQUIRE_FALSE(profile->try_match_signal("// Success: Set action code IDLE", result));
-    REQUIRE_FALSE(profile->try_match_signal(
-        "// Success: Changed main state to PRINTING with action IDLE", result));
-
-    // Future Snapmaker firmware revisions may emit action codes we don't know
-    // about yet; they must fall through cleanly (no false match).
-    REQUIRE_FALSE(profile->try_match_signal("// Success: Set action code FOO_UNKNOWN", result));
-
-    // try_match_signal trims trailing whitespace (\r from some firmware variants).
-    REQUIRE(profile->try_match_signal("// Success: Set action code DETECT_PLATE\r", result));
-    REQUIRE(result.phase == PrintStartPhase::BED_MESH);
-}
-
-TEST_CASE("PrintStartProfile: snapmaker_u1 response patterns match real preprint lines",
-          "[profile][print][snapmaker]") {
-    auto profile = get_snapmaker_u1_profile();
-    REQUIRE(profile != nullptr);
-    if (profile->name().find("Snapmaker") == std::string::npos) {
-        SKIP("snapmaker_u1.json not available");
-    }
-
-    PrintStartProfile::MatchResult result;
-
-    // Klipper emits one of these per axis-trigger during G28. Both flavours
-    // (single axis, both axes) appeared in the capture. The pattern anchors on
-    // the prefix so generic "trigger" strings don't false-match.
-    // Evidence (gcode_store 23:23:08 / 23:23:13):
-    //   "// trigger_mcu_pos: {'stepper_y': 7794, 'stepper_x': -97442}"
-    //   "// trigger_mcu_pos: {'stepper_x': -97378, 'stepper_y': 4660}"
-    REQUIRE(profile->try_match_pattern(
-        "// trigger_mcu_pos: {'stepper_y': 7794, 'stepper_x': -97442}", result));
-    REQUIRE(result.phase == PrintStartPhase::HOMING);
-    REQUIRE(result.message == "Homing axes...");
-
-    REQUIRE(profile->try_match_pattern(
-        "// trigger_mcu_pos: {'stepper_x': -97378, 'stepper_y': 4660}", result));
-    REQUIRE(result.phase == PrintStartPhase::HOMING);
-
-    // G28 X Y ends with the precise-CoreXY diagonal probe, which prints
-    // "// probe_start_x:" under a second 1 s after the trigger_mcu_pos lines
-    // (capture 2026-10-16, 21:48:29.469 then 21:48:30.282). trigger_mcu_pos
-    // already shows "Homing axes...", so the line maps to nothing.
-    REQUIRE_FALSE(
-        profile->try_match_pattern("// probe_start_x: 5.41250, probe_start_y: 4.79219", result));
-
-    // "// z offset:" opens every G28 Z: after each tool pick (G28 Z I140 J140,
-    // the new tool's coil touching the bed center at 140,140) and once more
-    // before the mesh at (129.915,125.560). Neither is a mesh point: the
-    // mesh's first point is (33.742,28.487), after BED_LEVELING (capture
-    // 2026-10-16, 21:49:08.965 and 21:53:38.040). The line also follows
-    // BED_LEVELING by 1 ms (21:55:26.591); the collector keeps the mesh then.
-    REQUIRE(profile->try_match_pattern("// z offset: -0.05", result));
-    REQUIRE(result.phase == PrintStartPhase::HOMING);
-    REQUIRE(result.message == "Probing Z...");
-
-    // "// z_mesh_complete:" ends that same G28 Z (it re-bases the mesh to the
-    // active tool); BED_MESH_CALIBRATE never prints it, so it names no phase.
-    REQUIRE_FALSE(profile->try_match_pattern("// z_mesh_complete: 0.2980673660155705", result));
-
-    // Negative cases — these must NOT match. FEED_AUTO / FLOW_CALIBRATE /
-    // BED_MESH_CALIBRATE / *_CLEAN_NOZZLE are klippy-internal only and never
-    // appear in Moonraker's gcode_store, so the profile must not key on them.
-    REQUIRE_FALSE(profile->try_match_pattern("G28 X Y", result));
-    REQUIRE_FALSE(profile->try_match_pattern("M109 S250", result));
-    REQUIRE_FALSE(profile->try_match_pattern("BED_MESH_CALIBRATE", result));
-    REQUIRE_FALSE(profile->try_match_pattern("VORON_PURGE", result));
-    REQUIRE_FALSE(profile->try_match_pattern("CLEAN_NOZZLE", result));
-    REQUIRE_FALSE(profile->try_match_pattern(
-        "// [feed] FEED_AUTO MODULE=left CHANNEL=1 LOAD=1 PRINTING=1 EXTRUDER=0", result));
-}
-
-TEST_CASE("PrintStartProfile: snapmaker_u1 carries no silent_progression",
-          "[profile][print][snapmaker]") {
-    auto profile = get_snapmaker_u1_profile();
-    REQUIRE(profile != nullptr);
-    if (profile->name().find("Snapmaker") == std::string::npos) {
-        SKIP("snapmaker_u1.json not available");
-    }
-
-    // silent_progression is intentionally EMPTY on the U1. The signal-less
-    // clean/mesh/prime stretch is real, but the collector's temps_ready timer
-    // fires unreliably on this firmware: the U1 reports state=printing the
-    // instant the SD job opens and idles ~90s before any action code, with
-    // heater targets set/cleared throughout (ext_target=0 during the early idle
-    // gap makes temps_ready trivially true). A temps-ready-based PURGING nudge
-    // would announce "Priming..." before the printer has even homed (seen on a live U1). The gap is
-    // left to the last action-code phase + weighted progress instead, so the
-    // profile carries no timer.
-    REQUIRE(profile->silent_progression().empty());
-
-    // Adaptive meshing must stay on: the U1 slicer overrides MESH_MIN/MAX so
-    // the configfile probe_count (169) hugely overstates the real ~16 probes.
-    REQUIRE(profile->adaptive_meshing());
-}
-
-// Creality K2 Profile Tests
-
-static std::shared_ptr<PrintStartProfile> get_creality_k2_profile() {
-    return PrintStartProfile::load("creality_k2");
+    // NOZZLE_CLEAR pushes filament before it wipes, so it owns that purge. The finish line and
+    // BOX_NOZZLE_CLEAN own nothing: the purge around the latter is the real one.
+    PrintStartProfile::MatchResult r;
+    REQUIRE(profile->try_match_pattern("[NOZZLE_CLEAR] START NOZZLE_CLEAR COUNT:0", r));
+    CHECK(r.owns == std::vector<PrintStartPhase>{PrintStartPhase::PURGING});
+    REQUIRE(profile->try_match_pattern("[NOZZLE_CLEAR] FINISH NOZZLE_CLEAR", r));
+    CHECK(r.owns.empty());
+    REQUIRE(profile->try_match_pattern("[GCODE]BOX_NOZZLE_CLEAN", r));
+    CHECK(r.owns.empty());
+    // A start with echo off narrates nothing; the position classifier covers it.
+    CHECK(profile->position_signals());
 }
 
 /**
@@ -739,820 +246,191 @@ static std::shared_ptr<PrintStartProfile> get_creality_k2_profile() {
  * actually echoes, not the macro *names* in gcode_macro.cfg, which never appear
  * in a real print's output.
  */
-TEST_CASE("PrintStartProfile: creality_k2 patterns match real K2 Plus gcode responses",
-          "[profile][print][k2]") {
-    auto profile = get_creality_k2_profile();
-    REQUIRE(profile != nullptr);
-    if (profile->name().find("K2") == std::string::npos) {
-        SKIP("creality_k2.json not available");
-    }
 
-    PrintStartProfile::MatchResult result;
-
-    struct TestCase {
-        std::string line;
-        PrintStartPhase expected_phase;
-        const char* description;
-    };
-
-    // clang-format off
-    std::vector<TestCase> k2_lines = {
-        {"// [DEBUG]_handle_home_rails_begin",        PrintStartPhase::HOMING,   "G28 at 12:18:50"},
-        {"// x_park = 175.0 ",                        PrintStartPhase::HOMING,   "home complete at 12:19:13"},
-        {"// send query_z_align cur_retries:0 oid=4", PrintStartPhase::Z_TILT,   "z align at 12:19:15"},
-        {"// [NOZZLE_CLEAR] START NOZZLE_CLEAR COUNT:0", PrintStartPhase::CLEANING, "clean at 12:20:50"},
-        {"// [GCODE]BOX_NOZZLE_CLEAN",                PrintStartPhase::CLEANING, "clean at 12:21:02"},
-        {"// exist_points[81], config_points[81]",    PrintStartPhase::BED_MESH, "mesh start at 12:22:28"},
-        {"// flush_temp: 220",                        PrintStartPhase::PURGING,  "purge at 12:34:39"},
-        {"// flush_len: 101.250000",                  PrintStartPhase::PURGING,  "purge at 12:35:24"},
-    };
-    // clang-format on
-
-    for (const auto& tc : k2_lines) {
-        CAPTURE(tc.description, tc.line);
-        REQUIRE(profile->try_match_pattern(tc.line, result));
-        REQUIRE(result.phase == tc.expected_phase);
-    }
-}
-
-TEST_CASE("PrintStartProfile: creality_k2 does not claim homing on the post-clean Z recheck",
-          "[profile][print][k2][negative]") {
-    auto profile = get_creality_k2_profile();
-    REQUIRE(profile != nullptr);
-    if (profile->name().find("K2") == std::string::npos) {
-        SKIP("creality_k2.json not available");
-    }
-
-    // [G28_RE_CHECK] is the Z re-verify that runs AFTER the nozzle clean, 3.5
-    // minutes past the real G28. A bare "G28" pattern matched it and nothing
-    // earlier, so HOMING was announced in the middle of bed levelling.
-    PrintStartProfile::MatchResult result;
-    REQUIRE_FALSE(profile->try_match_pattern("// [G28_RE_CHECK]", result));
-}
-
-TEST_CASE("PrintStartProfile: creality_k2 keeps the M109 latch that the heater correction needs",
-          "[profile][print][k2][heating]") {
-    auto profile = get_creality_k2_profile();
-    REQUIRE(profile != nullptr);
-    if (profile->name().find("K2") == std::string::npos) {
-        SKIP("creality_k2.json not available");
-    }
-
-    // BOX_NOZZLE_CLEAN issues M109 S170 then M109 S140 to soften filament for
-    // the wipe, so this fires during CLEANING rather than at the real heat.
-    // It must stay anyway: it is the ONLY route into a heating phase on this
-    // firmware, which emits no M190 and no M109 at print temp. Proactive
-    // temperature detection cannot cover the gap — it is gated off the moment
-    // any real firmware signal is seen (real_signal_seen_), and the HOMING
-    // pattern trips that within a second of the collector starting. Once
-    // latched here, the heater correction in check_fallback_completion()
-    // re-derives the shown phase from live temps, bed-first, which is what
-    // actually puts "Heating Bed" on screen during the soak.
-    //
-    // Without this pattern the screen shows "Cleaning Nozzle" for the whole
-    // 4-minute ASA bed soak, then times out before the mesh (seen on hardware).
-    PrintStartProfile::MatchResult result;
-    REQUIRE(profile->try_match_pattern("// [GCODE]M109 S170", result));
-    REQUIRE(result.phase == PrintStartPhase::HEATING_NOZZLE);
-}
-
-// Every input line below is verbatim from a K2 Plus klippy.log capture
-// (2026-08-18, three prints; see PRINT_START_PROFILES.md for the source).
-// The K2 narrates through [GCODE]/[DEBUG] respond echoes when started from
-// a path that enables them, and stays fully silent otherwise - which is why
-// the profile also enables position_signals.
-TEST_CASE("PrintStartProfile: creality_k2 matches captured narration", "[profile][print][k2]") {
-    auto profile = get_creality_k2_profile();
-    REQUIRE(profile != nullptr);
-    REQUIRE(profile->name().find("K2") != std::string::npos);
-
-    PrintStartProfile::MatchResult result;
-
-    SECTION("Homing rails echo") {
-        REQUIRE(profile->try_match_pattern("[DEBUG]_handle_home_rails_begin", result));
-        REQUIRE(result.phase == PrintStartPhase::HOMING);
-    }
-
-    SECTION("Nozzle clear counter") {
-        REQUIRE(profile->try_match_pattern("[NOZZLE_CLEAR] START NOZZLE_CLEAR COUNT:0", result));
-        REQUIRE(result.phase == PrintStartPhase::CLEANING);
-    }
-
-    SECTION("Box nozzle clean") {
-        REQUIRE(profile->try_match_pattern("[GCODE]BOX_NOZZLE_CLEAN", result));
-        REQUIRE(result.phase == PrintStartPhase::CLEANING);
-        // It runs right after the print-temperature purge position, so it
-        // owns nothing: the purge around it is the real one.
-        REQUIRE(result.owns.empty());
-    }
-
-    SECTION("The pre-mesh nozzle clear owns its own purge") {
-        // NOZZLE_CLEAR (prtouch_v3) parks at the CFS extrude position and
-        // pushes filament to check flow before it wipes, so the
-        // BOX_GO_TO_EXTRUDE_POS and the extrusion inside it are the clean's.
-        REQUIRE(profile->try_match_pattern("[NOZZLE_CLEAR] START NOZZLE_CLEAR COUNT:0", result));
-        REQUIRE(result.phase == PrintStartPhase::CLEANING);
-        REQUIRE(result.owns == std::vector<PrintStartPhase>{PrintStartPhase::PURGING});
-    }
-
-    SECTION("The clear's finish line opens no step") {
-        REQUIRE(profile->try_match_pattern("[NOZZLE_CLEAR] FINISH NOZZLE_CLEAR", result));
-        REQUIRE(result.phase == PrintStartPhase::CLEANING);
-        REQUIRE(result.owns.empty());
-    }
-
-    SECTION("Pre-wipe nozzle heat uses TEMPERATURE_WAIT, not M109") {
-        // The K2 heats to its wipe temperature with M104 + TEMPERATURE_WAIT;
-        // the M109 echoes only appear after the wiper. Without this pattern
-        // the heating phase is invisible until late in the chain.
-        REQUIRE(profile->try_match_pattern(
-            "[GCODE]TEMPERATURE_WAIT SENSOR=extruder MINIMUM=175 MAXIMUM=185", result));
-        REQUIRE(result.phase == PrintStartPhase::HEATING_NOZZLE);
-    }
-
-    SECTION("CFS flush position is the purge marker") {
-        // BOX_MATERIAL_FLUSH / flush_* never appear in any capture; the box's
-        // move to the extrude position is what marks the flush stretch.
-        REQUIRE(profile->try_match_pattern("[GCODE]BOX_GO_TO_EXTRUDE_POS", result));
-        REQUIRE(result.phase == PrintStartPhase::PURGING);
-    }
-
-    SECTION("BED_MESH_CLEAR must NOT announce the mesh phase") {
-        // The K2 emits BED_MESH_CLEAR three times per start (mesh validation,
-        // pre-nozzle-clean hygiene, pre-print) and again at end of print.
-        // Mapping it to BED_MESH would enter the phase on every hygiene clear.
-        // Mesh entry comes from the bed-mesh presence flap and position
-        // inference instead.
-        REQUIRE_FALSE(profile->try_match_pattern("[GCODE]BED_MESH_CLEAR", result));
-    }
-
-    SECTION("Our own pre-start command echo announces no phase") {
-        // The bed_mesh pre-print option sends BED_MESH_CALIBRATE_START_PRINT
-        // ahead of START_PRINT, and the K2 echoes it back. It carries
-        // BED_TEMP, EXTRUDER_TEMP and a BED_MESH_CALIBRATE prefix, so a
-        // pattern list keyed on those bare tokens enters three phases before
-        // the printer has done anything. apply_profile_match() only fires
-        // once per phase, so the premature entry also consumes the real one,
-        // pins phase_enter_times_ for the history, and sets real_signal_seen_.
-        REQUIRE_FALSE(profile->try_match_pattern(
-            "[GCODE]BED_MESH_CALIBRATE_START_PRINT GCODE_FILE='bench.gcode' "
-            "BED_TEMP=60 EXTRUDER_TEMP=220",
-            result));
-    }
-
-    SECTION("Real bed heat still announces HEATING_BED") {
-        REQUIRE(profile->try_match_pattern("[GCODE]M190 S60", result));
-        REQUIRE(result.phase == PrintStartPhase::HEATING_BED);
-    }
-
-    SECTION("Real mesh calibrate still announces BED_MESH") {
-        REQUIRE(profile->try_match_pattern("[GCODE]BED_MESH_CALIBRATE", result));
-        REQUIRE(result.phase == PrintStartPhase::BED_MESH);
-    }
-
-    SECTION("Adaptive mesh calibrate still announces BED_MESH") {
-        REQUIRE(profile->try_match_pattern("[GCODE]BED_MESH_CALIBRATE PROFILE=adaptive ADAPTIVE=1",
-                                           result));
-        REQUIRE(result.phase == PrintStartPhase::BED_MESH);
-    }
-
-    SECTION("Position inference enabled") {
-        // Captured starts with [GCODE] echo disabled narrate nothing at all;
-        // the silent window needs the position classifier.
-        REQUIRE(profile->position_signals());
-    }
-}
-
-TEST_CASE("PrintStartProfile: creality_k2 uses adaptive meshing", "[profile][print][k2][mesh]") {
-    auto profile = get_creality_k2_profile();
-    REQUIRE(profile != nullptr);
-    if (profile->name().find("K2") == std::string::npos) {
-        SKIP("creality_k2.json not available");
-    }
-
-    // The configured grid is 9x9 = 81, but the firmware trims the sweep to the
-    // print area: the 2026-08-16 run probed 67 points and skipped five cells of
-    // the Y=5 row outright. A fixed 81 denominator can only ever be wrong, so
-    // the count renders as "Bed Mesh (N)" with no total.
-    REQUIRE(profile->adaptive_meshing());
-}
-
-TEST_CASE("PrintStartProfile: creality_k2 rejects noise from K2 responses",
-          "[profile][print][k2][negative]") {
-    auto profile = get_creality_k2_profile();
-    REQUIRE(profile != nullptr);
-    if (profile->name().find("K2") == std::string::npos) {
-        SKIP("creality_k2.json not available");
-    }
-
-    PrintStartProfile::MatchResult result;
-    for (const auto& noise : {
-             "// cmd: GET_BOX_STATE",
-             "// [DISTUURB_CTL]SET_FANS=0.60 bak_fans=1.00",
-             "// z1 Photoelectric switch triggered",
-             "// [GCODE]G1 X175.00 Y175.00 Z5.00 F6000.00",
-             "// [WHY_DEBUG]get_z_now_comp now_comp:0.017 target_temp:140.00 G28_temp:139.21",
-             "// temp_pos:0.29644158299197443",
-         }) {
-        CAPTURE(noise);
-        REQUIRE_FALSE(profile->try_match_pattern(noise, result));
-    }
-}
-
-// Phase-Object Status Source Tests
-//
-// A profile may declare a status object whose field carries structured phase
-// state. The state strings map to phases through state_patterns - the same
-// compiled-pattern machinery console lines use - and the object gets
-// subscribed so those frames reach the collector.
-
-TEST_CASE("PrintStartProfile: forge_x declares its phase object",
-          "[profile][print][phase_object]") {
-    auto profile = get_forge_x_profile();
-    REQUIRE(profile != nullptr);
-    // Strict on purpose: the JSON ships with the repo, so a missing phase
-    // object here is a failure, not an environment gap.
-    REQUIRE(profile->name().find("Forge") != std::string::npos);
-
+TEST_CASE("PrintStartProfile: forge_x names steps from state strings and positive console lines",
+          "[profile][print][phase_object][pattern]") {
+    auto profile = shipped_profile("forge_x");
     REQUIRE(profile->has_phase_object());
-    REQUIRE(profile->phase_object_name() == "operation_context");
-    REQUIRE(profile->phase_object_field() == "current_state");
-    // current_state is the innermost context's state; context_types names
-    // which step it belongs to.
-    REQUIRE(profile->phase_object_context_field() == "context_types");
-
-    const auto objects = profile->required_status_objects();
-    REQUIRE(objects.size() == 1);
-    REQUIRE(objects[0] == "operation_context");
-}
-
-TEST_CASE("PrintStartProfile: the generic profile reads Klipper's display_status",
-          "[profile][print][phase_object]") {
-    auto profile = get_default_profile();
-    REQUIRE(profile != nullptr);
-    REQUIRE(profile->name() == "Generic");
-
-    // Klipper does not echo commands issued inside a gcode_macro, so a
-    // macro-driven PRINT_START never reaches the console stream. What it does
-    // reach is display_status.message, which SET_DISPLAY_TEXT and M117 write.
-    REQUIRE(profile->has_phase_object());
-    REQUIRE(profile->phase_object_name() == "display_status");
-    REQUIRE(profile->phase_object_field() == "message");
-
-    // No state_patterns declared: the response patterns serve that feed too.
-    PrintStartProfile::MatchResult result;
-    REQUIRE(profile->try_match_state("Homing...", result));
-    CHECK(result.phase == PrintStartPhase::HOMING);
-    REQUIRE(profile->try_match_state("Cleaning Nozzle", result));
-    CHECK(result.phase == PrintStartPhase::CLEANING);
-    REQUIRE(profile->try_match_state("Bed Mesh", result));
-    CHECK(result.phase == PrintStartPhase::BED_MESH);
-
-    // Slicer layer chatter shares the field and is not a phase.
-    REQUIRE_FALSE(profile->try_match_state("Layer 12/240", result));
-}
-
-TEST_CASE("PrintStartProfile: declared state patterns win over response patterns",
-          "[profile][print][phase_object]") {
-    // The response-pattern fallback applies only to a profile that declares no
-    // state patterns of its own: a profile carrying both keeps the two feeds
-    // separate, so console-only vocabulary never leaks into the state feed.
-    auto profile = PrintStartProfileTestAccess::parse(nlohmann::json::parse(
-        R"({"name":"t7",)"
-        R"("response_patterns":[)"
-        R"({"pattern":"G28","phase":"HOMING","message":"Homing...","weight":10}],)"
-        R"("state_patterns":[)"
-        R"({"pattern":"CLEANING","phase":"CLEANING","message":"Cleaning Nozzle...","weight":5}]})"));
-    REQUIRE(profile != nullptr);
-
-    PrintStartProfile::MatchResult result;
-    REQUIRE(profile->try_match_state("CLEANING", result));
-    CHECK(result.phase == PrintStartPhase::CLEANING);
-    REQUIRE_FALSE(profile->try_match_state("G28", result));
-
-    // The console feed is untouched by the fallback either way.
-    REQUIRE(profile->try_match_pattern("G28", result));
-    CHECK(result.phase == PrintStartPhase::HOMING);
-}
-
-TEST_CASE("PrintStartProfile: a pattern's hold comes from the capture group it names",
-          "[profile][print][pattern][hold]") {
-    auto profile = PrintStartProfileTestAccess::parse(nlohmann::json::parse(
-        R"({"name":"hold",)"
-        R"("response_patterns":[)"
-        R"({"pattern":"Soak: ([0-9.]+)m","phase":"SOAKING","message":"Heat Soaking...",)"
-        R"("hold_minutes_group":1},)"
-        R"({"pattern":"Wait: ([0-9.]+)m","phase":"SOAKING","hold_minutes_group":2},)"
-        R"({"pattern":"G28","phase":"HOMING"}],)"
-        R"("state_patterns":[)"
-        R"({"pattern":"Dwell ([0-9]+) min","phase":"SOAKING","hold_minutes_group":1}]})"));
-    REQUIRE(profile != nullptr);
-    PrintStartProfile::MatchResult result;
-
-    SECTION("minutes are read with a decimal point") {
-        REQUIRE(profile->try_match_pattern("// Soak: 2.5m", result));
-        REQUIRE(result.hold_seconds == 150);
-    }
-
-    SECTION("a group the pattern does not have holds nothing") {
-        REQUIRE(profile->try_match_pattern("// Wait: 3m", result));
-        REQUIRE(result.phase == PrintStartPhase::SOAKING);
-        REQUIRE(result.hold_seconds == 0);
-    }
-
-    SECTION("a state pattern carries its hold through try_match_state") {
-        REQUIRE(profile->try_match_state("Dwell 4 min", result));
-        REQUIRE(result.hold_seconds == 240);
-    }
-
-    SECTION("a match without a hold clears the last one") {
-        REQUIRE(profile->try_match_pattern("// Soak: 2.5m", result));
-        REQUIRE(profile->try_match_pattern("G28", result));
-        REQUIRE(result.hold_seconds == 0);
-    }
-}
-
-TEST_CASE("PrintStartProfile: default patterns match macro narration, not just commands",
-          "[profile][print][pattern]") {
-    auto profile = get_default_profile();
-    REQUIRE(profile != nullptr);
-    REQUIRE(profile->name() == "Generic");
-
-    PrintStartProfile::MatchResult result;
-
-    struct Row {
-        const char* text;
-        PrintStartPhase phase;
-    };
-
-    // A community PRINT_START narrates its phases as prose through
-    // SET_DISPLAY_TEXT, so the command names the patterns key on never appear.
-    const Row rows[] = {
-        {"Cleaning Nozzle", PrintStartPhase::CLEANING},
-        {"Cleaning nozzle...", PrintStartPhase::CLEANING},
-        {"Bed mesh", PrintStartPhase::BED_MESH},
-        {"Bed Mesh", PrintStartPhase::BED_MESH},
-        {"Heating chamber: 45c", PrintStartPhase::HEATING_CHAMBER},
-        {"Waiting for chamber temp", PrintStartPhase::HEATING_CHAMBER},
-        {"Bed soak - 2 minutes remaining", PrintStartPhase::SOAKING},
-        {"Bed soak finished", PrintStartPhase::SOAKING},
-        {"Heat soak", PrintStartPhase::SOAKING},
-    };
-    for (const auto& row : rows) {
-        CAPTURE(row.text);
-        REQUIRE(profile->try_match_state(row.text, result));
-        CHECK(result.phase == row.phase);
-    }
-
-    // Patterns resolve in array order, and the soak entry sits after the
-    // bed-heating one: ordinary bed narration keeps its own phase and label.
-    REQUIRE(profile->try_match_pattern("Heating Bed: 100c", result));
-    CHECK(result.phase == PrintStartPhase::HEATING_BED);
-    CHECK(result.message == "Heating Bed...");
-    REQUIRE(profile->try_match_pattern("Heat soak", result));
-    CHECK(result.phase == PrintStartPhase::SOAKING);
-    CHECK(result.message == "Heat Soaking...");
-
-    // A bare "bed mesh" is a mesh signal; the clear command still is not.
-    REQUIRE_FALSE(profile->try_match_pattern("BED_MESH_CLEAR", result));
-}
-
-TEST_CASE("PrintStartProfile: profiles without phase_object declare no status objects",
-          "[profile][print][phase_object]") {
-    // Absence must read as absence: no object name, no subscription request.
-    // The K2 profile also pins that a printer-specific profile with no phase
-    // object declares none. (default.json
-    // declares both a phase object and status_signals rules, so its objects
-    // are pinned separately in the status-signal tests below.)
-    const auto k2 = PrintStartProfile::load("creality_k2");
-    REQUIRE(k2 != nullptr);
-    REQUIRE_FALSE(k2->has_phase_object());
-    REQUIRE(k2->phase_object_name().empty());
-    REQUIRE(k2->phase_object_field().empty());
-    REQUIRE(k2->required_status_objects().empty());
-}
-
-TEST_CASE("PrintStartProfile: forge_x state patterns map the mod's state strings",
-          "[profile][print][phase_object]") {
-    auto profile = get_forge_x_profile();
-    REQUIRE(profile != nullptr);
-    REQUIRE(profile->name().find("Forge") != std::string::npos);
-
-    struct StateRow {
-        const char* state; ///< "<innermost context type>/<current_state>"
-        PrintStartPhase phase;
-        const char* message;
-    };
-
-    // The whole Forge-X 1.4.2 START_PRINT vocabulary that names a phase.
-    // clang-format off
-    const StateRow rows[] = {
-        {"print/CHECKING FILE",               PrintStartPhase::INITIALIZING,   "Verifying file..."},
-        {"print/HOMING",                      PrintStartPhase::HOMING,         "Homing..."},
-        {"nozzle_clean/HOMING",               PrintStartPhase::HOMING,         "Homing..."},
-        {"nozzle_clean/HEATING",              PrintStartPhase::HEATING_BED,    "Heating..."},
-        {"kamp/HEATING",                      PrintStartPhase::HEATING_BED,    "Heating..."},
-        {"bed_level/HEATING",                 PrintStartPhase::HEATING_BED,    "Heating..."},
-        {"nozzle_clean/HEATING BED",          PrintStartPhase::HEATING_BED,    "Heating Bed..."},
-        {"print/HEATING BED",                 PrintStartPhase::HEATING_BED,    "Heating Bed..."},
-        {"nozzle_clean/HEATING NOZZLE",       PrintStartPhase::HEATING_NOZZLE, "Heating Nozzle..."},
-        {"print/HEATING NOZZLE",              PrintStartPhase::HEATING_NOZZLE, "Heating Nozzle..."},
-        {"nozzle_clean/PREPARING TO CLEAN",   PrintStartPhase::CLEANING,       "Preparing to clean..."},
-        {"nozzle_clean/CLEANING",             PrintStartPhase::CLEANING,       "Cleaning nozzle..."},
-        {"nozzle_clean/COOLING NOZZLE",       PrintStartPhase::CLEANING,       "Cooling for probing..."},
-        {"nozzle_clean/FINISHING",            PrintStartPhase::CLEANING,       "Finishing clean..."},
-        {"kamp/COOLING NOZZLE",               PrintStartPhase::HEATING_NOZZLE, "Cooling for probing..."},
-        {"kamp/LEVELING",                     PrintStartPhase::BED_MESH,       "Creating bed mesh..."},
-        {"bed_level/LEVELING",                PrintStartPhase::BED_MESH,       "Creating bed mesh..."},
-        {"mesh_validation/CHECKING MESH",     PrintStartPhase::BED_MESH,       "Validating bed mesh..."},
-        {"print/PARKING",                     PrintStartPhase::HEATING_NOZZLE, "Preparing..."},
-        {"print/RESUMING HEAT",               PrintStartPhase::HEATING_NOZZLE, "Reheating..."},
-        {"print/PRIMING",                     PrintStartPhase::PURGING,        "Priming nozzle..."},
-        {"print/PRINTING",                    PrintStartPhase::COMPLETE,       "Starting print..."},
-    };
-    // clang-format on
-
-    for (const auto& row : rows) {
-        CAPTURE(row.state);
-        PrintStartProfile::MatchResult result;
-        REQUIRE(profile->try_match_state(row.state, result));
-        CHECK(result.phase == row.phase);
-        CHECK(result.message == row.message);
-    }
-
-    // States that name no phase of their own. FINISHING ends a nested step
-    // mid-pre-print, the print context's LEVELING only decides how to level
-    // (the mesh runs later in its own context), and the profile states mean
-    // no mesh runs at all. Bare states without a context never match.
-    const char* unmapped[] = {
-        "bed_level/FINISHING",
-        "auto_bed_level/FINISHING",
-        "print/LEVELING",
-        "print/LOADING PROFILE",
-        "print/USING LOADED PROFILE",
-        "print/SKIPPING LEVELING",
-        "print/COOLING NOZZLE",
-        "nozzle_clean/COOLING BED",
-        "FINISHING",
-        "PRINTING",
-        "LEVELING",
-        "HOMING",
-        "/PRINTING",
-        "kamp/PRINTING",
-        "nozzle_clean/FINISHING CLEAN",
-        "",
-    };
-    for (const char* state : unmapped) {
-        CAPTURE(state);
-        PrintStartProfile::MatchResult result;
-        REQUIRE_FALSE(profile->try_match_state(state, result));
-    }
-
-    // Only the print context's PRINTING completes the pre-print.
-    for (const auto& row : rows) {
-        CAPTURE(row.state);
-        CHECK(
-            (row.phase != PrintStartPhase::COMPLETE || std::string(row.state) == "print/PRINTING"));
-    }
-}
-
-TEST_CASE("PrintStartProfile: forge_x console patterns name only positive steps",
-          "[profile][print][pattern]") {
-    auto profile = get_forge_x_profile();
-    REQUIRE(profile != nullptr);
-    REQUIRE(profile->name().find("Forge") != std::string::npos);
-
-    PrintStartProfile::MatchResult result;
-    REQUIRE(profile->try_match_pattern("info Cleaning nozzle with a priming line", result));
-    CHECK(result.phase == PrintStartPhase::PURGING);
-    REQUIRE(profile->try_match_pattern("// Clean to X: -10, Z: -2.0158333331508258", result));
-    CHECK(result.phase == PrintStartPhase::CLEANING);
-
-    // Lines from the 1.4.2 capture that name no step, or name one that has
-    // not started yet (KAMP announces itself minutes before its mesh).
-    const char* silent[] = {
-        "// Initiating KAMP bed leveling",
-        "info Started stock nozzle cleaning 265.0/105.0",
-        "info Cleaning Z-Offsets:",
-        "// Temperature waiting done.",
-        "!! Detected bed pressure. Please ensure the bed is clean!",
-        "// Starting Smart Park...",
-        "// Smart Park location: 110.0,100.0,10.0.",
-        "// Mesh Bed Leveling Complete",
-        "info Algorithm: LINE_PURGE",
-        "HOMING",
-    };
-    for (const char* line : silent) {
-        CAPTURE(line);
-        REQUIRE_FALSE(profile->try_match_pattern(line, result));
-    }
-}
-
-TEST_CASE("PrintStartProfile: a context field qualifies the state the patterns match",
-          "[profile][print][phase_object]") {
-    using nlohmann::json;
-    CHECK(PrintStartProfile::innermost_context(json::array({"print", "kamp", "nozzle_clean"})) ==
-          "nozzle_clean");
-    CHECK(PrintStartProfile::innermost_context(json::array({"print"})) == "print");
-    CHECK(PrintStartProfile::innermost_context(json("kamp")) == "kamp");
-    CHECK(PrintStartProfile::innermost_context(json::array()).empty());
-    CHECK(PrintStartProfile::innermost_context(json(nullptr)).empty());
-    CHECK(PrintStartProfile::innermost_context(json(3)).empty());
-    CHECK(PrintStartProfile::innermost_context(json::array({"print", 7})).empty());
-    CHECK(PrintStartProfile::qualify_state("kamp", "LEVELING") == "kamp/LEVELING");
-    CHECK(PrintStartProfile::qualify_state("", "LEVELING") == "/LEVELING");
-
-    auto profile = PrintStartProfileTestAccess::parse(json::parse(
-        R"({"name":"ctx","phase_object":)"
-        R"({"object":"operation_context","field":"current_state","context_field":"context_types"}})"));
-    REQUIRE(profile != nullptr);
-    REQUIRE(profile->has_phase_object());
+    CHECK(profile->phase_object_name() == "operation_context");
+    CHECK(profile->phase_object_field() == "current_state");
     CHECK(profile->phase_object_context_field() == "context_types");
-    // The context rides in the same object, so nothing more is subscribed.
     CHECK(profile->required_status_objects() == std::vector<std::string>{"operation_context"});
+
+    // "<innermost context type>/<current_state>": the whole Forge-X 1.4.2 START_PRINT
+    // vocabulary that names a phase.
+    // clang-format off
+    const LineRow states[] = {
+        {"print/CHECKING FILE",             PrintStartPhase::INITIALIZING,   "Verifying file..."},
+        {"print/HOMING",                    PrintStartPhase::HOMING,         "Homing..."},
+        {"nozzle_clean/HOMING",             PrintStartPhase::HOMING,         "Homing..."},
+        {"nozzle_clean/HEATING",            PrintStartPhase::HEATING_BED,    "Heating..."},
+        {"kamp/HEATING",                    PrintStartPhase::HEATING_BED,    "Heating..."},
+        {"bed_level/HEATING",               PrintStartPhase::HEATING_BED,    "Heating..."},
+        {"nozzle_clean/HEATING BED",        PrintStartPhase::HEATING_BED,    "Heating Bed..."},
+        {"print/HEATING BED",               PrintStartPhase::HEATING_BED,    "Heating Bed..."},
+        {"nozzle_clean/HEATING NOZZLE",     PrintStartPhase::HEATING_NOZZLE, "Heating Nozzle..."},
+        {"print/HEATING NOZZLE",            PrintStartPhase::HEATING_NOZZLE, "Heating Nozzle..."},
+        {"nozzle_clean/PREPARING TO CLEAN", PrintStartPhase::CLEANING,       "Preparing to clean..."},
+        {"nozzle_clean/CLEANING",           PrintStartPhase::CLEANING,       "Cleaning nozzle..."},
+        {"nozzle_clean/COOLING NOZZLE",     PrintStartPhase::CLEANING,       "Cooling for probing..."},
+        {"nozzle_clean/FINISHING",          PrintStartPhase::CLEANING,       "Finishing clean..."},
+        {"kamp/COOLING NOZZLE",             PrintStartPhase::HEATING_NOZZLE, "Cooling for probing..."},
+        {"kamp/LEVELING",                   PrintStartPhase::BED_MESH,       "Creating bed mesh..."},
+        {"bed_level/LEVELING",              PrintStartPhase::BED_MESH,       "Creating bed mesh..."},
+        {"mesh_validation/CHECKING MESH",   PrintStartPhase::BED_MESH,       "Validating bed mesh..."},
+        {"print/PARKING",                   PrintStartPhase::HEATING_NOZZLE, "Preparing..."},
+        {"print/RESUMING HEAT",             PrintStartPhase::HEATING_NOZZLE, "Reheating..."},
+        {"print/PRIMING",                   PrintStartPhase::PURGING,        "Priming nozzle..."},
+        {"print/PRINTING",                  PrintStartPhase::COMPLETE,       "Starting print..."},
+    };
+    // clang-format on
+    for (const auto& row : states) {
+        CAPTURE(row.line);
+        PrintStartProfile::MatchResult r;
+        REQUIRE(profile->try_match_state(row.line, r));
+        CHECK(r.phase == row.phase);
+        CHECK(r.message == row.message);
+    }
+
+    // FINISHING ends a nested step, the print context's LEVELING only picks how to level, the
+    // profile states mean no mesh runs, a state needs its context, and a console line is not one.
+    for (const char* state :
+         {"bed_level/FINISHING", "auto_bed_level/FINISHING", "print/LEVELING",
+          "print/LOADING PROFILE", "print/USING LOADED PROFILE", "print/SKIPPING LEVELING",
+          "print/COOLING NOZZLE", "nozzle_clean/COOLING BED", "FINISHING", "PRINTING", "LEVELING",
+          "HOMING", "/PRINTING", "kamp/PRINTING", "nozzle_clean/FINISHING CLEAN",
+          "info Cleaning nozzle with a priming line", ""}) {
+        CAPTURE(state);
+        PrintStartProfile::MatchResult r;
+        CHECK_FALSE(profile->try_match_state(state, r));
+    }
+
+    // Console lines from the 1.4.2 capture. KAMP announces itself minutes before its mesh.
+    const LineRow console[] = {
+        {"info Cleaning nozzle with a priming line", PrintStartPhase::PURGING},
+        {"// Clean to X: -10, Z: -2.0158333331508258", PrintStartPhase::CLEANING},
+        {"// Initiating KAMP bed leveling", kNoStep},
+        {"info Started stock nozzle cleaning 265.0/105.0", kNoStep},
+        {"info Cleaning Z-Offsets:", kNoStep},
+        {"// Temperature waiting done.", kNoStep},
+        {"!! Detected bed pressure. Please ensure the bed is clean!", kNoStep},
+        {"// Starting Smart Park...", kNoStep},
+        {"// Smart Park location: 110.0,100.0,10.0.", kNoStep},
+        {"// Mesh Bed Leveling Complete", kNoStep},
+        {"info Algorithm: LINE_PURGE", kNoStep},
+        {"HOMING", kNoStep},
+        {"print/HOMING", kNoStep}, // a state key is not a console line
+    };
+    check_lines(*profile, console);
 }
 
-TEST_CASE("PrintStartProfile: a phase object without a context field matches bare states",
-          "[profile][print][phase_object]") {
-    auto plain = PrintStartProfileTestAccess::parse(nlohmann::json::parse(
-        R"({"name":"plain","phase_object":{"object":"operation_context","field":"current_state"}})"));
-    REQUIRE(plain != nullptr);
-    REQUIRE(plain->has_phase_object());
-    CHECK(plain->phase_object_context_field().empty());
-    CHECK(get_default_profile()->phase_object_context_field().empty());
-}
-
-TEST_CASE("PrintStartProfile: a pattern may say its probes are not mesh points",
-          "[profile][print][phase_object]") {
-    auto profile = PrintStartProfileTestAccess::parse(
-        nlohmann::json::parse(R"({"name":"cp","state_patterns":[)"
-                              R"({"pattern":"^check$","phase":"BED_MESH","counts_probes":false},)"
-                              R"({"pattern":"^mesh$","phase":"BED_MESH"},)"
-                              R"({"pattern":"^odd$","phase":"BED_MESH","counts_probes":"no"}]})"));
-    REQUIRE(profile != nullptr);
-    PrintStartProfile::MatchResult result;
-    REQUIRE(profile->try_match_state("check", result));
-    CHECK_FALSE(result.counts_probes);
-    REQUIRE(profile->try_match_state("mesh", result));
-    CHECK(result.counts_probes);
-    // A non-boolean keeps the default.
-    REQUIRE(profile->try_match_state("odd", result));
-    CHECK(result.counts_probes);
-
-    REQUIRE(get_forge_x_profile()->try_match_state("mesh_validation/CHECKING MESH", result));
-    CHECK_FALSE(result.counts_probes);
-    REQUIRE(get_forge_x_profile()->try_match_state("kamp/LEVELING", result));
-    CHECK(result.counts_probes);
-}
-
-TEST_CASE("PrintStartProfile: a pattern may own the phases its step emits",
-          "[profile][print][owns]") {
+TEST_CASE("PrintStartProfile: a pattern's hold, probe flag and owned phases",
+          "[profile][print][pattern][hold][owns]") {
     auto profile = PrintStartProfileTestAccess::parse(nlohmann::json::parse(
-        R"({"name":"own","response_patterns":[)"
+        R"({"name":"attrs",)"
+        R"("response_patterns":[)"
+        R"({"pattern":"Soak: ([0-9.]+)m","phase":"SOAKING","hold_minutes_group":1},)"
+        R"({"pattern":"Wait: ([0-9.]+)m","phase":"SOAKING","hold_minutes_group":2},)"
+        R"({"pattern":"G28","phase":"HOMING"},)"
         R"({"pattern":"^clear$","phase":"CLEANING","owns":["PURGING","purging"]},)"
         R"({"pattern":"^wipe$","phase":"CLEANING"},)"
         R"({"pattern":"^odd$","phase":"CLEANING","owns":"PURGING"},)"
-        R"({"pattern":"^bad$","phase":"CLEANING","owns":["NOT_A_PHASE",3,"CLEANING","IDLE"]}]})"));
+        R"({"pattern":"^bad$","phase":"CLEANING","owns":["NOT_A_PHASE",3,"CLEANING","IDLE"]}],)"
+        R"("state_patterns":[)"
+        R"({"pattern":"Dwell ([0-9]+) min","phase":"SOAKING","hold_minutes_group":1},)"
+        R"({"pattern":"^check$","phase":"BED_MESH","counts_probes":false},)"
+        R"({"pattern":"^mesh$","phase":"BED_MESH"},)"
+        R"({"pattern":"^string$","phase":"BED_MESH","counts_probes":"no"}]})"));
     REQUIRE(profile != nullptr);
-    PrintStartProfile::MatchResult result;
-    REQUIRE(profile->try_match_pattern("clear", result));
-    CHECK(result.owns == std::vector<PrintStartPhase>{PrintStartPhase::PURGING});
-    REQUIRE(profile->try_match_pattern("wipe", result));
-    CHECK(result.owns.empty());
-    // Not an array: ignored whole.
-    REQUIRE(profile->try_match_pattern("odd", result));
-    CHECK(result.owns.empty());
-    // Unknown names, non-strings, the step's own phase and IDLE own nothing.
-    REQUIRE(profile->try_match_pattern("bad", result));
-    CHECK(result.owns.empty());
-}
+    PrintStartProfile::MatchResult r;
 
-TEST_CASE("PrintStartProfile: a malformed context field drops the phase object",
-          "[profile][print][phase_object]") {
-    for (const char* cf : {R"("")", "3", "null", R"(["context_types"])"}) {
-        CAPTURE(cf);
-        auto profile = PrintStartProfileTestAccess::parse(nlohmann::json::parse(
-            std::string(
-                R"({"name":"bad","phase_object":)"
-                R"({"object":"operation_context","field":"current_state","context_field":)") +
-            cf + "}}"));
-        REQUIRE(profile != nullptr);
-        CHECK_FALSE(profile->has_phase_object());
-        CHECK(profile->phase_object_context_field().empty());
-        CHECK(profile->required_status_objects().empty());
+    REQUIRE(profile->try_match_pattern("// Soak: 2.5m", r));
+    CHECK(r.hold_seconds == 150);
+    REQUIRE(profile->try_match_pattern("G28", r));
+    CHECK(r.hold_seconds == 0); // a match without a hold clears the last one
+    REQUIRE(profile->try_match_pattern("// Wait: 3m", r));
+    CHECK(r.hold_seconds == 0); // no such capture group
+    REQUIRE(profile->try_match_state("Dwell 4 min", r));
+    CHECK(r.hold_seconds == 240);
+
+    REQUIRE(profile->try_match_state("check", r));
+    CHECK_FALSE(r.counts_probes);
+    for (const char* state : {"mesh", "string"}) {
+        CAPTURE(state);
+        REQUIRE(profile->try_match_state(state, r));
+        CHECK(r.counts_probes);
     }
+    REQUIRE(shipped_profile("forge_x")->try_match_state("mesh_validation/CHECKING MESH", r));
+    CHECK_FALSE(r.counts_probes);
+    REQUIRE(shipped_profile("forge_x")->try_match_state("kamp/LEVELING", r));
+    CHECK(r.counts_probes);
 
-    // A context field without the rest of the declaration declares nothing.
-    auto no_field = PrintStartProfileTestAccess::parse(nlohmann::json::parse(
-        R"({"name":"nofield","phase_object":{"object":"operation_context","context_field":"x"}})"));
-    REQUIRE(no_field != nullptr);
-    CHECK_FALSE(no_field->has_phase_object());
-    CHECK(no_field->phase_object_context_field().empty());
+    REQUIRE(profile->try_match_pattern("clear", r));
+    CHECK(r.owns == std::vector<PrintStartPhase>{PrintStartPhase::PURGING});
+    // Nothing declared, not an array, or only names that cannot be owned.
+    for (const char* line : {"wipe", "odd", "bad"}) {
+        CAPTURE(line);
+        REQUIRE(profile->try_match_pattern(line, r));
+        CHECK(r.owns.empty());
+    }
 }
 
-TEST_CASE("PrintStartProfile: state patterns stay separate from console patterns",
-          "[profile][print][phase_object]") {
-    auto profile = get_forge_x_profile();
-    REQUIRE(profile != nullptr);
-    REQUIRE(profile->name().find("Forge") != std::string::npos);
-
-    PrintStartProfile::MatchResult result;
-
-    // A state key is not a console line: the response_patterns must not pick
-    // it up.
-    REQUIRE_FALSE(profile->try_match_pattern("print/HOMING", result));
-
-    // And a console line must not be re-interpreted as state input - the
-    // state matcher receives the object's field, nothing else.
-    REQUIRE_FALSE(profile->try_match_state("info Cleaning nozzle with a priming line", result));
-    REQUIRE(profile->try_match_state("print/HOMING", result));
-    REQUIRE(result.phase == PrintStartPhase::HOMING);
-}
-
-TEST_CASE("PrintStartProfile: malformed phase_object is tolerated",
-          "[profile][print][phase_object]") {
-    // Missing 'field' - ignored, the profile loads without a phase object.
-    auto missing_field = PrintStartProfileTestAccess::parse(
-        nlohmann::json::parse(R"({"name":"t1","phase_object":{"object":"operation_context"}})"));
-    REQUIRE(missing_field != nullptr);
-    REQUIRE_FALSE(missing_field->has_phase_object());
-    REQUIRE(missing_field->required_status_objects().empty());
-
-    // Non-object phase_object - same outcome.
-    auto not_object = PrintStartProfileTestAccess::parse(
-        nlohmann::json::parse(R"({"name":"t2","phase_object":"operation_context"})"));
-    REQUIRE(not_object != nullptr);
-    REQUIRE_FALSE(not_object->has_phase_object());
-
-    // Empty names carry no information - treated as absent.
-    auto empty_name = PrintStartProfileTestAccess::parse(nlohmann::json::parse(
-        R"({"name":"t3","phase_object":{"object":"","field":"current_state"}})"));
-    REQUIRE(empty_name != nullptr);
-    REQUIRE_FALSE(empty_name->has_phase_object());
-
-    // A well-formed declaration beside the malformed ones still parses.
-    auto mixed = PrintStartProfileTestAccess::parse(nlohmann::json::parse(
-        R"({"name":"t4","phase_object":{"bogus":1},)"
-        R"("state_patterns":[{"pattern":"HOMING","phase":"HOMING","message":"Homing...","weight":5}]})"));
-    // The malformed object above lacks object/field, so it reads as absent -
-    // but the state_patterns are independent and still parse. A profile with
-    // state patterns and no object simply never feeds them from a status
-    // frame; matching still works for direct callers.
-    REQUIRE(mixed != nullptr);
-    PrintStartProfile::MatchResult result;
-    REQUIRE(mixed->try_match_state("HOMING", result));
-    CHECK(result.phase == PrintStartPhase::HOMING);
-}
-
-TEST_CASE("PrintStartProfile: malformed state_patterns entries are skipped",
-          "[profile][print][phase_object]") {
-    auto profile = PrintStartProfileTestAccess::parse(nlohmann::json::parse(
-        R"({"name":"t5","state_patterns":[)"
-        R"({"pattern":"HOMING","phase":"HOMING","message":"Homing...","weight":5},)"
-        R"({"pattern":"NO_PHASE"},)"
-        R"({"pattern":"[UNCLOSED","phase":"CLEANING"},)"
-        R"({"phase":"PURGING"},)"
-        R"("not-an-object",)"
-        R"({"pattern":"PURGING","phase":"PURGING","message":"Purging...","weight":10}]})"));
-    REQUIRE(profile != nullptr);
-
-    PrintStartProfile::MatchResult result;
-
-    // The two well-formed entries survive.
-    REQUIRE(profile->try_match_state("HOMING", result));
-    CHECK(result.phase == PrintStartPhase::HOMING);
-    CHECK(result.message == "Homing...");
-    CHECK(result.progress == 5);
-
-    REQUIRE(profile->try_match_state("PURGING", result));
-    CHECK(result.phase == PrintStartPhase::PURGING);
-    CHECK(result.progress == 10);
-
-    // Every malformed entry is dropped, not half-applied: the entry missing
-    // its phase must never fire, and the invalid regex must not abort the
-    // parse of the entries after it.
-    REQUIRE_FALSE(profile->try_match_state("NO_PHASE", result));
-    REQUIRE_FALSE(profile->try_match_state("CLEANING", result));
-    REQUIRE(profile->has_phase_object() == false);
-    REQUIRE(profile->required_status_objects().empty());
-}
-
-// Status-Signal Rule Tests
-//
-// A profile may declare rules over status frames ("status_signals"): an
-// AND-list of predicates over one object's fields, mapping to the same
-// phase/message/weight contract response_patterns carry. Printers that cannot
-// narrate their pre-print get phase inference from physics instead of regexes.
-
-TEST_CASE("PrintStartProfile: forge_x declares no status-signal rules",
-          "[profile][print][status_signals]") {
-    auto profile = get_forge_x_profile();
-    REQUIRE(profile != nullptr);
-    REQUIRE(profile->name().find("Forge") != std::string::npos);
-
-    // An AD5M has no filament cutter or chute, and its bed runs -110..110:
-    // a both-axes-negative rule fires on the mesh's first point (-105,-105).
-    REQUIRE(profile->status_signals().empty());
-}
-
-TEST_CASE("PrintStartProfile: default profile carries only the heating and extrusion rules",
+TEST_CASE("PrintStartProfile: the default rules read heating and extrusion from status frames",
           "[profile][print][status_signals]") {
     auto profile = get_default_profile();
-    REQUIRE(profile != nullptr);
     REQUIRE(profile->name() == "Generic");
-
     const auto& rules = profile->status_signals();
-    // Deliberately conservative: static predicates only, no position guesses
-    // (ambiguous without narration). The count pins "no rules beyond these".
-    REQUIRE(rules.size() == 3);
+    REQUIRE(rules.size() == 3); // no position guesses: ambiguous without narration
+    CHECK(rules[0].object == "heater_bed");
+    CHECK(rules[1].object == "extruder");
+    CHECK(rules[2].object == "motion_report");
 
-    using Op = PrintStartProfile::StatusPredicate::Op;
-
-    const auto& bed = rules[0];
-    REQUIRE(bed.name == "heating_bed");
-    REQUIRE(bed.object == "heater_bed");
-    REQUIRE(bed.phase == PrintStartPhase::HEATING_BED);
-    REQUIRE(bed.message == "Heating Bed...");
-    REQUIRE(bed.weight == 15);
-    REQUIRE(bed.when.size() == 2);
-    REQUIRE(bed.when[0].field == "target");
-    REQUIRE(bed.when[0].index == -1);
-    REQUIRE(bed.when[0].op == Op::GT);
-    REQUIRE(bed.when[0].value == 0.0);
-    // temperature < target - 2: the right-hand side is the sibling field.
-    REQUIRE(bed.when[1].field == "temperature");
-    REQUIRE(bed.when[1].op == Op::LT);
-    REQUIRE(bed.when[1].ref_field == "target");
-    REQUIRE(bed.when[1].offset == -2.0);
-
-    const auto& nozzle = rules[1];
-    REQUIRE(nozzle.name == "heating_nozzle");
-    REQUIRE(nozzle.object == "extruder");
-    REQUIRE(nozzle.phase == PrintStartPhase::HEATING_NOZZLE);
-    REQUIRE(nozzle.message == "Heating Nozzle...");
-    REQUIRE(nozzle.weight == 15);
-    REQUIRE(nozzle.when.size() == 2);
-    REQUIRE(nozzle.when[1].ref_field == "target");
-    REQUIRE(nozzle.when[1].offset == -2.0);
-
-    // Klipper refuses to extrude below min_extrude_temp, so filament moving
-    // forward while the head moves is a hot nozzle laying down a purge or
-    // prime line. Extrusion with the head still is a load push or a
-    // stationary purge, which the collector's purge-shape check judges.
-    const auto& purge = rules[2];
-    REQUIRE(purge.name == "purging");
-    REQUIRE(purge.object == "motion_report");
-    REQUIRE(purge.phase == PrintStartPhase::PURGING);
-    REQUIRE(purge.when.size() == 2);
-    REQUIRE(purge.when[0].field == "live_extruder_velocity");
-    REQUIRE(purge.when[0].op == Op::GT);
-    REQUIRE(purge.when[0].value == 0.0);
-    REQUIRE(purge.when[1].field == "live_velocity");
-    REQUIRE(purge.when[1].op == Op::GT);
-    REQUIRE(purge.when[1].value == 0.0);
-    REQUIRE(purge.after_heat);
-    REQUIRE_FALSE(nozzle.after_heat);
+    struct Row {
+        size_t rule;
+        const char* reading;
+        bool held;
+    };
+    // Extrusion with the head still is a load push or a stationary purge, which the
+    // collector's purge-shape check judges.
+    const Row rows[] = {
+        {0, R"({"target":60,"temperature":25})", true},
+        {0, R"({"target":60,"temperature":59})", false},
+        {0, R"({"target":0,"temperature":25})", false},
+        {1, R"({"target":220,"temperature":100})", true},
+        {1, R"({"target":220,"temperature":219})", false},
+        {1, R"({"target":0,"temperature":25})", false},
+        {2, R"({"live_extruder_velocity":2,"live_velocity":50})", true},
+        {2, R"({"live_extruder_velocity":2,"live_velocity":0})", false},
+        {2, R"({"live_extruder_velocity":0,"live_velocity":50})", false},
+        {2, R"({"live_extruder_velocity":-1,"live_velocity":50})", false},
+    };
+    const PrintStartPhase phases[] = {PrintStartPhase::HEATING_BED, PrintStartPhase::HEATING_NOZZLE,
+                                      PrintStartPhase::PURGING};
+    for (const auto& row : rows) {
+        CAPTURE(row.rule, row.reading);
+        PrintStartProfile::MatchResult r;
+        const bool held =
+            profile->evaluate_status_signal(nlohmann::json::parse(row.reading), rules[row.rule], r);
+        CHECK(held == row.held);
+        if (held) {
+            CHECK(r.phase == phases[row.rule]);
+        }
+    }
+    CHECK(rules[2].after_heat);
+    CHECK_FALSE(rules[1].after_heat);
 
     // A display label naming a target sets the phase without narrating.
+    PrintStartProfile::MatchResult r;
     for (const char* label : {"Bed: 90c", "Hotend: 270c"}) {
-        PrintStartProfile::MatchResult result;
-        REQUIRE(profile->try_match_pattern(label, result));
-        CHECK_FALSE(result.narrates);
+        REQUIRE(profile->try_match_pattern(label, r));
+        CHECK_FALSE(r.narrates);
     }
-    PrintStartProfile::MatchResult m190;
-    REQUIRE(profile->try_match_pattern("M190 S90", m190));
-    CHECK(m190.narrates);
+    REQUIRE(profile->try_match_pattern("M190 S90", r));
+    CHECK(r.narrates);
 
     // The phase object leads, then the rule objects in file order.
-    const auto objects = profile->required_status_objects();
-    REQUIRE(objects.size() == 4);
-    REQUIRE(objects[0] == "display_status");
-    REQUIRE(objects[1] == "heater_bed");
-    REQUIRE(objects[2] == "extruder");
-    REQUIRE(objects[3] == "motion_report");
-}
-
-TEST_CASE("PrintStartProfile: profiles without status_signals declare none",
-          "[profile][print][status_signals]") {
-    // Absence must read as absence: no rules to evaluate, no objects
-    // subscribed - exactly the behavior before the feature existed.
-    const auto k2 = PrintStartProfile::load("creality_k2");
-    REQUIRE(k2 != nullptr);
-    REQUIRE(k2->status_signals().empty());
-    REQUIRE(k2->required_status_objects().empty());
-
-    auto inline_profile =
-        PrintStartProfileTestAccess::parse(nlohmann::json::parse(R"({"name":"t6"})"));
-    REQUIRE(inline_profile != nullptr);
-    REQUIRE(inline_profile->status_signals().empty());
-    REQUIRE(inline_profile->required_status_objects().empty());
-
-    // The key present but not an array is a malformed declaration, not a rule
-    // set: tolerated like any other parse error.
-    auto not_array = PrintStartProfileTestAccess::parse(
-        nlohmann::json::parse(R"({"name":"t6b","status_signals":{"name":"x"}})"));
-    REQUIRE(not_array != nullptr);
-    REQUIRE(not_array->status_signals().empty());
+    CHECK(profile->required_status_objects() ==
+          std::vector<std::string>{"display_status", "heater_bed", "extruder", "motion_report"});
 }
 
 TEST_CASE("PrintStartProfile: malformed status_signals entries are skipped",
@@ -1592,6 +470,16 @@ TEST_CASE("PrintStartProfile: malformed status_signals entries are skipped",
     REQUIRE(rules[1].name == "late_good");
     REQUIRE(rules[1].object == "motion_report");
     REQUIRE(rules[1].when[0].op == PrintStartProfile::StatusPredicate::Op::GT);
+
+    // No declaration, or one that is not an array, is no rules and no subscription.
+    for (const char* text :
+         {R"({"name":"t6"})", R"({"name":"t6b","status_signals":{"name":"x"}})"}) {
+        CAPTURE(text);
+        auto none = PrintStartProfileTestAccess::parse(nlohmann::json::parse(text));
+        REQUIRE(none != nullptr);
+        CHECK(none->status_signals().empty());
+        CHECK(none->required_status_objects().empty());
+    }
 }
 
 TEST_CASE("PrintStartProfile: status-signal predicate ops table",
@@ -1659,121 +547,89 @@ TEST_CASE("PrintStartProfile: status-signal predicate ops table",
     CHECK(result.progress == 7);
 }
 
-// Tag patterns
-
-TEST_CASE("PrintStartProfile: tag patterns are their own list", "[profile][print][tag]") {
+TEST_CASE("PrintStartProfile: tag patterns, their progress and case sensitivity",
+          "[profile][print][tag][pattern]") {
     auto profile = PrintStartProfileTestAccess::parse(nlohmann::json::parse(
-        R"({"name":"tags",)"
-        R"("tag_patterns":[{"pattern":"LOAD_UNIT","phase":"INITIALIZING","message":"Loading"}],)"
-        R"("response_patterns":[{"pattern":"G28","phase":"HOMING","weight":10}]})"));
+        R"j({"name":"tags","tag_patterns":[)j"
+        R"j({"pattern":"LOAD_UNIT","phase":"INITIALIZING","message":"Loading"},)j"
+        R"j({"pattern":"flush ([0-9.]+)","phase":"PURGING","progress_group":1},)j"
+        R"j({"pattern":"wipe ([0-9.]+)","phase":"CLEANING","progress_group":2}],)j"
+        R"j("response_patterns":[)j"
+        R"j({"pattern":"BOX_LOAD","phase":"INITIALIZING","case_sensitive":true},)j"
+        R"j({"pattern":"g28","phase":"HOMING","case_sensitive":"yes"}]})j"));
     REQUIRE(profile != nullptr);
-    PrintStartProfile::MatchResult result;
+    PrintStartProfile::MatchResult r;
 
-    REQUIRE(profile->try_match_tag("// LOAD_UNIT 2", result));
-    CHECK(result.phase == PrintStartPhase::INITIALIZING);
-    CHECK(result.message == "Loading");
-    CHECK(result.reported_percent == -1);
+    REQUIRE(profile->try_match_tag("// LOAD_UNIT 2", r));
+    CHECK(r.phase == PrintStartPhase::INITIALIZING);
+    CHECK(r.message == "Loading");
+    CHECK(r.reported_percent == -1);
+    // The tag list and the response list are separate.
+    CHECK_FALSE(profile->try_match_tag("G28", r));
+    CHECK_FALSE(profile->try_match_pattern("// LOAD_UNIT 2", r));
 
-    CHECK_FALSE(profile->try_match_tag("G28", result));
-    CHECK_FALSE(profile->try_match_pattern("// LOAD_UNIT 2", result));
-}
-
-TEST_CASE("PrintStartProfile: a tag's progress comes from the group it names",
-          "[profile][print][tag]") {
-    auto profile = PrintStartProfileTestAccess::parse(nlohmann::json::parse(
-        R"j({"name":"progress","tag_patterns":[)j"
-        R"j({"pattern":"flush ([0-9.]+)","phase":"PURGING","message":"Purging",)j"
-        R"j("progress_group":1},)j"
-        R"j({"pattern":"wipe ([0-9.]+)","phase":"CLEANING","progress_group":2},)j"
-        R"j({"pattern":"rinse","phase":"PURGING"}]})j"));
-    REQUIRE(profile != nullptr);
-    PrintStartProfile::MatchResult result;
-
-    SECTION("a value at or below 1.5 is a fraction") {
-        REQUIRE(profile->try_match_tag("flush 0.42", result));
-        CHECK(result.reported_percent == 42);
-        REQUIRE(profile->try_match_tag("flush 1.5", result));
-        CHECK(result.reported_percent == 100);
+    // Up to 1.5 is a fraction, above it a percent; both clamp. A match without progress, or a
+    // group the pattern does not have, reports nothing.
+    const std::pair<const char*, int> tags[] = {
+        {"flush 0.42", 42}, {"flush 1.5", 100}, {"flush 75", 75},
+        {"flush 250", 100}, {"LOAD_UNIT", -1},  {"wipe 0.5", -1},
+    };
+    for (const auto& tag : tags) {
+        CAPTURE(tag.first);
+        REQUIRE(profile->try_match_tag(tag.first, r));
+        CHECK(r.reported_percent == tag.second);
+    }
+    const std::pair<double, int> reports[] = {
+        {0.0, 0},    {0.005, 1}, {1.0, 100}, {2.0, 2},
+        {99.6, 100}, {1e9, 100}, {-0.5, -1}, {std::nan(""), -1},
+    };
+    for (const auto& report : reports) {
+        CAPTURE(report.first);
+        CHECK(PrintStartProfile::percent_from_report(report.first) == report.second);
     }
 
-    SECTION("a larger value is already a percent, clamped") {
-        REQUIRE(profile->try_match_tag("flush 75", result));
-        CHECK(result.reported_percent == 75);
-        REQUIRE(profile->try_match_tag("flush 250", result));
-        CHECK(result.reported_percent == 100);
-    }
-
-    SECTION("a group the pattern does not have reports nothing") {
-        REQUIRE(profile->try_match_tag("wipe 0.5", result));
-        CHECK(result.reported_percent == -1);
-    }
-
-    SECTION("a match without progress clears the last one") {
-        REQUIRE(profile->try_match_tag("flush 0.5", result));
-        REQUIRE(profile->try_match_tag("rinse", result));
-        CHECK(result.reported_percent == -1);
-    }
-}
-
-TEST_CASE("PrintStartProfile: percent_from_report", "[profile][print][tag]") {
-    CHECK(PrintStartProfile::percent_from_report(0.0) == 0);
-    CHECK(PrintStartProfile::percent_from_report(0.005) == 1);
-    CHECK(PrintStartProfile::percent_from_report(1.0) == 100);
-    CHECK(PrintStartProfile::percent_from_report(2.0) == 2);
-    CHECK(PrintStartProfile::percent_from_report(99.6) == 100);
-    CHECK(PrintStartProfile::percent_from_report(1e9) == 100);
-    CHECK(PrintStartProfile::percent_from_report(-0.5) == -1);
-    CHECK(PrintStartProfile::percent_from_report(std::nan("")) == -1);
-}
-
-TEST_CASE("PrintStartProfile: case_sensitive compiles a pattern without ICase",
-          "[profile][print][pattern]") {
-    auto profile = PrintStartProfileTestAccess::parse(nlohmann::json::parse(
-        R"({"name":"case",)"
-        R"("response_patterns":[)"
-        R"({"pattern":"BOX_LOAD","phase":"INITIALIZING","case_sensitive":true},)"
-        R"({"pattern":"g28","phase":"HOMING","case_sensitive":"yes"}]})"));
-    REQUIRE(profile != nullptr);
-    PrintStartProfile::MatchResult result;
-
-    CHECK(profile->try_match_pattern("BOX_LOAD", result));
-    CHECK_FALSE(profile->try_match_pattern("box_load", result));
+    CHECK(profile->try_match_pattern("BOX_LOAD", r));
+    CHECK_FALSE(profile->try_match_pattern("box_load", r));
     // A non-boolean value is ignored: the pattern stays case-insensitive.
-    CHECK(profile->try_match_pattern("G28", result));
+    CHECK(profile->try_match_pattern("G28", r));
 }
 
 TEST_CASE("PrintStartProfile: the K2 profiles' tag patterns read the K2 tag stream",
           "[profile][print][tag][k2]") {
-    for (const char* name : {"creality_k2", "k2_improvements"}) {
-        auto profile = PrintStartProfile::load(name);
-        REQUIRE(profile != nullptr);
-        if (profile->is_default()) {
-            SKIP(std::string(name) + ".json not available");
-        }
-        INFO(name);
-        PrintStartProfile::MatchResult result;
-
-        REQUIRE(
-            profile->try_match_tag("// num: 0, velocity: 575.000000, percent 0.500000", result));
-        CHECK(result.phase == PrintStartPhase::PURGING);
-        CHECK(result.reported_percent == 50);
-        REQUIRE(profile->try_match_tag("// num: 0, velocity: 23.0, percent: 75", result));
-        CHECK(result.reported_percent == 75);
-        REQUIRE(profile->try_match_tag("// velocity: 23.0 percent 1.000000", result));
-        CHECK(result.reported_percent == 100);
-
+    struct Row {
+        const char* line;
+        PrintStartPhase phase;
+        int percent;
+    };
+    const auto none = PrintStartPhase::IDLE;
+    const auto purge = PrintStartPhase::PURGING;
+    const auto load = PrintStartPhase::INITIALIZING;
+    const Row rows[] = {
+        {"// num: 0, velocity: 575.000000, percent 0.500000", purge, 50},
+        {"// num: 0, velocity: 23.0, percent: 75", purge, 75},
+        {"// velocity: 23.0 percent 1.000000", purge, 100},
         // "percent" alone, or with no number after it, is not the purge tag.
-        CHECK_FALSE(profile->try_match_tag("// percent 0.5", result));
-        CHECK_FALSE(profile->try_match_tag("// num: 3, percent done", result));
-
-        for (const char* line :
-             {"// [box] cut sensor detected", "// [box] cut to return", "BOX_LOAD_MATERIAL"}) {
-            REQUIRE(profile->try_match_tag(line, result));
-            CHECK(result.phase == PrintStartPhase::INITIALIZING);
-            CHECK(result.message == "Loading Filament...");
-            CHECK(result.reported_percent == -1);
+        {"// percent 0.5", none, 0},
+        {"// num: 3, percent done", none, 0},
+        {"// [box] cut sensor detected", load, -1},
+        {"// [box] cut to return", load, -1},
+        {"BOX_LOAD_MATERIAL", load, -1},
+        {"box_load_material", none, 0},
+        {"// probe at 190.000,8.000 is z=-0.580000", none, 0},
+    };
+    for (const char* name : {"creality_k2", "k2_improvements"}) {
+        auto profile = shipped_profile(name);
+        for (const auto& row : rows) {
+            CAPTURE(name, row.line);
+            PrintStartProfile::MatchResult r;
+            REQUIRE(profile->try_match_tag(row.line, r) == (row.phase != none));
+            if (row.phase != none) {
+                CHECK(r.phase == row.phase);
+                CHECK(r.reported_percent == row.percent);
+                if (row.phase == load) {
+                    CHECK(r.message == "Loading Filament...");
+                }
+            }
         }
-        CHECK_FALSE(profile->try_match_tag("box_load_material", result));
-        CHECK_FALSE(profile->try_match_tag("// probe at 190.000,8.000 is z=-0.580000", result));
     }
 }

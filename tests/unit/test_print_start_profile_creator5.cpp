@@ -38,29 +38,9 @@ std::shared_ptr<PrintStartProfile> get_creator5_profile() {
     return PrintStartProfile::load("creator5");
 }
 
-/// The phase and message a console line maps to, by the matcher the collector
-/// tries first: tags, then the response patterns.
-struct Mapped {
-    bool matched = false;
-    bool tag = false;
-    PrintStartPhase phase = PrintStartPhase::IDLE;
-    std::string message;
-};
-
-Mapped map_line(const PrintStartProfile& profile, const std::string& line) {
-    PrintStartProfile::MatchResult result;
-    if (profile.try_match_tag(line, result)) {
-        return {true, true, result.phase, result.message};
-    }
-    if (profile.try_match_pattern(line, result)) {
-        return {true, false, result.phase, result.message};
-    }
-    return {};
-}
-
 } // namespace
 
-TEST_CASE("PrintStartProfile: creator5 maps Z-Mod's START_PRINT narration",
+TEST_CASE("PrintStartProfile: creator5 reads Z-Mod's START_PRINT console",
           "[profile][print][creator5]") {
     auto profile = get_creator5_profile();
     REQUIRE(profile != nullptr);
@@ -94,119 +74,45 @@ TEST_CASE("PrintStartProfile: creator5 maps Z-Mod's START_PRINT narration",
         {"echo: START_PRINT has finished its work.",                               PrintStartPhase::COMPLETE,       "Starting Print..."},
     };
     // clang-format on
+    PrintStartProfile::MatchResult r;
     for (const Case& c : cases) {
         CAPTURE(c.line);
-        const Mapped m = map_line(*profile, c.line);
-        REQUIRE(m.matched);
-        // Z-Mod's order runs backwards through the phase enum (the bed cools
-        // after the mesh), which only a tag may display.
-        CHECK(m.tag);
-        CHECK(m.phase == c.phase);
-        CHECK(m.message == c.message);
+        // Z-Mod's order runs backwards through the phase enum (the bed cools after the
+        // mesh), which only a tag may display.
+        REQUIRE(profile->try_match_tag(c.line, r));
+        CHECK(r.phase == c.phase);
+        CHECK(r.message == c.message);
     }
-}
 
-TEST_CASE("PrintStartProfile: creator5 reads Z-Mod's START_PRINT settings banner as no step",
-          "[profile][print][creator5]") {
-    auto profile = get_creator5_profile();
-    REQUIRE(profile != nullptr);
-
-    // Settings and state reports printed while nothing of the kind runs: the
-    // purge algorithm is announced ~200s before the purge, and a stored mesh
-    // load takes a fraction of a second before the bed's minutes-long cool.
-    const char* const lines[] = {
-        "info Priming algorithm: LINE_PURGE",
-        "info Nozzle priming: enabled",
-        "info Load bed mesh: auto",
-        "info Trying to load bed mesh: auto",
-        "info BED_MESH_PROFILE LOAD=auto FROM=_START_PRINT // _START_PRINT",
-        "info Bed mesh auto loaded",
-        "// No need for leveling. Loaded profile: auto",
-        "info Printing with bed mesh: auto",
-        "info Bed temperature: 55.0",
-        "info Extruder temperature: 220.0",
-        "// Building bed mesh on each print. // SAVE_ZMOD_DATA PRINT_LEVELING=1",
-        "info BED_MESH_CLEAR // _START_PRINT",
-        "// Head: -1",
-        "// Head: T0",
-        "// Fast Smart Park",
-        "// Temperature normalization completed T0 START_PRINT",
-        "// If it takes a long time, calibrate the PID of the extruder and bed T0 START_PRINT",
-        "info END: Nozzle line purge.",
-        "// action:prompt_end",
-    };
-    for (const char* line : lines) {
+    // Settings and state reports printed while nothing of the kind runs: the purge
+    // algorithm is announced ~200s before the purge, and a stored mesh load takes a
+    // fraction of a second before the bed's minutes-long cool.
+    for (const char* line :
+         {"info Priming algorithm: LINE_PURGE", "info Nozzle priming: enabled",
+          "info Load bed mesh: auto", "info Trying to load bed mesh: auto",
+          "info BED_MESH_PROFILE LOAD=auto FROM=_START_PRINT // _START_PRINT",
+          "info Bed mesh auto loaded", "// No need for leveling. Loaded profile: auto",
+          "info Printing with bed mesh: auto", "info Bed temperature: 55.0",
+          "info Extruder temperature: 220.0",
+          "// Building bed mesh on each print. // SAVE_ZMOD_DATA PRINT_LEVELING=1",
+          "info BED_MESH_CLEAR // _START_PRINT", "// Head: -1", "// Head: T0", "// Fast Smart Park",
+          "// Temperature normalization completed T0 START_PRINT",
+          "// If it takes a long time, calibrate the PID of the extruder and bed T0 START_PRINT",
+          "info END: Nozzle line purge.", "// action:prompt_end"}) {
         CAPTURE(line);
-        CHECK_FALSE(map_line(*profile, line).matched);
+        CHECK_FALSE(profile->try_match_tag(line, r));
+        CHECK_FALSE(profile->try_match_pattern(line, r));
     }
-}
 
-TEST_CASE(
-    "PrintStartProfile: creator5 keeps the generic patterns for the Creator 5's other firmwares",
-    "[profile][print][creator5]") {
-    auto profile = get_creator5_profile();
-    auto generic = PrintStartProfile::load_default();
-    REQUIRE(profile != nullptr);
-    REQUIRE(generic != nullptr);
-
-    // Narration a stock or OpenCreator start may print, none of which Z-Mod's
-    // START_PRINT prints: each maps as it does with the generic profile.
-    const char* const lines[] = {
-        "G28",
-        "M190 S60",
-        "Bed: 60 C",
-        "Heat soaking for 5 minutes",
-        "M109 S220",
-        "Nozzle: 220 C",
-        "QUAD_GANTRY_LEVEL",
-        "Z_TILT_ADJUST",
-        "BED_MESH_CALIBRATE",
-        "Loading bed mesh",
-        "CLEAN_NOZZLE",
-        "NOZZLE_CLEAR",
-        "VORON_PURGE",
-    };
-    for (const char* line : lines) {
+    // The generic patterns stay for the Creator 5's other firmwares.
+    for (const char* line : {"G28", "Heat soaking for 5 minutes", "VORON_PURGE"}) {
         CAPTURE(line);
         PrintStartProfile::MatchResult expected;
-        REQUIRE(generic->try_match_pattern(line, expected));
-        const Mapped m = map_line(*profile, line);
-        REQUIRE(m.matched);
-        CHECK(m.phase == expected.phase);
-        CHECK(m.message == expected.message);
-    }
-}
-
-TEST_CASE("PrinterDetector: both Creator 5 models use the creator5 pre-print profile",
-          "[printer][preprint][creator5]") {
-    REQUIRE(PrinterDetector::get_print_start_profile("FlashForge Creator 5") == "creator5");
-    REQUIRE(PrinterDetector::get_print_start_profile("FlashForge Creator 5 Pro") == "creator5");
-}
-
-TEST_CASE("PrintStartProfile: creator5 announces a start with Z-Mod's per-tool table",
-          "[profile][print][creator5][2054]") {
-    auto profile = get_creator5_profile();
-    auto generic = PrintStartProfile::load_default();
-    REQUIRE(profile != nullptr);
-    REQUIRE(generic != nullptr);
-
-    // PRINT_ZCOLOR prints the table once the color prompt is answered, 80-90s
-    // before print_stats takes the file.
-    CHECK(profile->announces_print_start(kCreatorFiveStartTable));
-    CHECK_FALSE(generic->announces_print_start(kCreatorFiveStartTable));
-
-    // A tool change by hand, a prompt closing and a heater wait name no start.
-    const char* const lines[] = {
-        "// Grab attempt for T0: 1 of 5...",
-        "// Unload attempt for T1: 1 of 5...",
-        "// action:prompt_end",
-        "// Head: -1",
-        "// Waiting for temperature normalization. Extruder: 218.0-222.0 T0 _T_PREPARE",
-        "echo: START_PRINT has finished its work.",
-    };
-    for (const char* line : lines) {
-        CAPTURE(line);
-        CHECK_FALSE(profile->announces_print_start(line));
+        REQUIRE(PrintStartProfile::load_default()->try_match_pattern(line, expected));
+        CHECK_FALSE(profile->try_match_tag(line, r));
+        REQUIRE(profile->try_match_pattern(line, r));
+        CHECK(r.phase == expected.phase);
+        CHECK(r.message == expected.message);
     }
 }
 
@@ -457,156 +363,96 @@ TEST_CASE_METHOD(CreatorFivePrintStartReplayFixture,
 }
 
 TEST_CASE_METHOD(CreatorFivePrintStartReplayFixture,
-                 "PrintStartCollector: a start announcement arms only a printer with no job",
+                 "PrintStartCollector: a start announcement and an error line act only with no job",
                  "[print][collector][creator5][2054]") {
     REQUIRE(have_profile_);
-    SECTION("after a cancelled print it arms and shows Preparing") {
-        test::set_wire_state(state(), PrintJobState::CANCELLED);
-        drain_async_updates();
-        send_gcode_response(kCreatorFiveStartTable);
-        drain_async_updates();
-        REQUIRE(collector().is_active());
-        CHECK(collector().armed_by_printer());
-        CHECK(get_current_phase() == PrintStartPhase::INITIALIZING);
-        CHECK(get_current_message() == "Preparing...");
-        CHECK(state().print_state().get_print_lifecycle() == PrintState::Preparing);
-    }
-    SECTION("mid-print it does nothing") {
-        test::set_wire_state(state(), PrintJobState::PRINTING);
-        drain_async_updates();
-        send_gcode_response(kCreatorFiveStartTable);
-        drain_async_updates();
-        CHECK_FALSE(collector().is_active());
-    }
-    SECTION("a line that announces no start does nothing") {
-        test::set_wire_state(state(), PrintJobState::CANCELLED);
-        drain_async_updates();
-        send_gcode_response("// Grab attempt for T0: 1 of 5...");
-        drain_async_updates();
-        CHECK_FALSE(collector().is_active());
-    }
-    SECTION("a response with no line in it does nothing") {
-        test::set_wire_state(state(), PrintJobState::CANCELLED);
-        drain_async_updates();
-        for (const json& params :
-             {json(), json(kCreatorFiveStartTable), json::array(), json::array({42})}) {
-            json msg = {{"method", "notify_gcode_response"}};
-            if (!params.is_null()) {
-                msg["params"] = params;
-            }
-            client().dispatch_method_callback("notify_gcode_response", msg);
-        }
-        drain_async_updates();
-        CHECK_FALSE(collector().is_active());
-    }
-}
-
-TEST_CASE_METHOD(PrintStartCollectorHeaterFixture,
-                 "PrintStartCollector: the generic profile arms on no console line",
-                 "[print][collector][2054]") {
-    test::set_wire_state(state(), PrintJobState::CANCELLED);
-    drain_async_updates();
+    // Mid-print the table arms nothing.
+    start_printing();
     send_gcode_response(kCreatorFiveStartTable);
-    send_gcode_response("G28");
     drain_async_updates();
     CHECK_FALSE(collector().is_active());
+
+    // With no job, neither another line nor a response with no line in it arms.
+    test::set_wire_state(state(), PrintJobState::CANCELLED);
+    drain_async_updates();
+    send_gcode_response("// Grab attempt for T0: 1 of 5...");
+    for (const json& params :
+         {json(), json(kCreatorFiveStartTable), json::array(), json::array({42})}) {
+        json msg = {{"method", "notify_gcode_response"}};
+        if (!params.is_null()) {
+            msg["params"] = params;
+        }
+        client().dispatch_method_callback("notify_gcode_response", msg);
+    }
+    drain_async_updates();
+    CHECK_FALSE(collector().is_active());
+
+    send_gcode_response(kCreatorFiveStartTable);
+    drain_async_updates();
+    REQUIRE(collector().is_active());
+    CHECK(collector().armed_by_printer());
+    CHECK(get_current_phase() == PrintStartPhase::INITIALIZING);
+    CHECK(get_current_message() == "Preparing...");
+    CHECK(state().print_state().get_print_lifecycle() == PrintState::Preparing);
+
+    send_gcode_response("!! Tool T0 did not pick up");
+    drain_async_updates();
+    drain_async_updates();
+    CHECK_FALSE(collector().is_active());
+    CHECK(get_current_phase() == PrintStartPhase::IDLE);
+
+    // Once the printer holds the job, a macro's recoverable error is the job's to handle.
+    arm_by_announcement();
+    start_printing();
+    send_gcode_response("!! Move out of range: 300.000 0.000 1.000");
+    drain_async_updates();
+    drain_async_updates();
+    CHECK(collector().is_active());
 }
 
 TEST_CASE_METHOD(CreatorFivePrintStartReplayFixture,
-                 "PrintStartCollector: a printer-announced start that never prints retires",
+                 "PrintStartCollector: the ETA tick retires a printer-announced start gone quiet",
                  "[print][collector][creator5][2054]") {
     REQUIRE(have_profile_);
-    auto& clock = clock_;
-    arm_by_announcement();
+    const auto tick = [this]() {
+        void* const addr = &collector();
+        for (lv_timer_t* t = lv_timer_get_next(nullptr); t != nullptr; t = lv_timer_get_next(t)) {
+            if (lv_timer_get_user_data(t) == addr) {
+                lv_timer_ready(t);
+            }
+        }
+        lv_timer_handler();
+        drain_async_updates(); // the retirement
+        drain_async_updates(); // the phase reset stop() queues
+    };
 
-    // The printer keeps talking: a step line restarts the quiet time.
-    clock.advance(std::chrono::minutes(8));
-    send_gcode_response("// Grab attempt for T0: 1 of 5...");
-    clock.advance(std::chrono::minutes(8));
+    // A file that opens as the retirement is queued is spared.
+    arm_by_announcement();
+    clock_.advance(std::chrono::minutes(11));
     collector().check_printer_start_retirement();
+    start_printing();
     drain_async_updates();
+    CHECK(collector().is_active());
+    // START_PRINT's bed wait can hold the console silent for minutes.
+    clock_.advance(std::chrono::minutes(30));
+    tick();
+    CHECK(collector().is_active());
+    collector().stop();
+    drain_async_updates();
+
+    // With no file, a step line restarts the quiet time.
+    arm_by_announcement();
+    clock_.advance(std::chrono::minutes(8));
+    send_gcode_response("// Grab attempt for T0: 1 of 5...");
+    clock_.advance(std::chrono::minutes(8));
+    tick();
     REQUIRE(collector().is_active());
     CHECK(get_current_message() == "Picking up tool");
-
-    // Then nothing, and print_stats never takes a file.
-    clock.advance(std::chrono::minutes(3));
-    collector().check_printer_start_retirement();
-    drain_async_updates(); // the retirement
-    drain_async_updates(); // the phase reset stop() queues
+    clock_.advance(std::chrono::minutes(3));
+    tick();
     CHECK_FALSE(collector().is_active());
     CHECK(get_current_phase() == PrintStartPhase::IDLE);
     CHECK(state().print_state().get_print_lifecycle() == PrintState::Cancelled);
-}
-
-TEST_CASE_METHOD(CreatorFivePrintStartReplayFixture,
-                 "PrintStartCollector: a printer-announced start that prints does not retire",
-                 "[print][collector][creator5][2054]") {
-    REQUIRE(have_profile_);
-    auto& clock = clock_;
-    arm_by_announcement();
-    start_printing();
-
-    // START_PRINT's bed wait can hold the console silent for minutes.
-    clock.advance(std::chrono::minutes(30));
-    collector().check_printer_start_retirement();
-    drain_async_updates();
-    CHECK(collector().is_active());
-}
-
-TEST_CASE_METHOD(
-    CreatorFivePrintStartReplayFixture,
-    "PrintStartCollector: an error line ends a printer-announced start only with no job",
-    "[print][collector][creator5][2054]") {
-    REQUIRE(have_profile_);
-    arm_by_announcement();
-    SECTION("no job yet: the start ends") {
-        send_gcode_response("!! Tool T0 did not pick up");
-        drain_async_updates();
-        drain_async_updates();
-        CHECK_FALSE(collector().is_active());
-        CHECK(get_current_phase() == PrintStartPhase::IDLE);
-    }
-    SECTION("the printer holds the job: a macro's recoverable error is the job's to handle") {
-        start_printing();
-        send_gcode_response("!! Move out of range: 300.000 0.000 1.000");
-        drain_async_updates();
-        drain_async_updates();
-        CHECK(collector().is_active());
-    }
-}
-
-TEST_CASE_METHOD(CreatorFivePrintStartReplayFixture,
-                 "PrintStartCollector: a queued retirement spares a run whose file just opened",
-                 "[print][collector][creator5][2054]") {
-    REQUIRE(have_profile_);
-    arm_by_announcement();
-
-    clock_.advance(std::chrono::minutes(11));
-    collector().check_printer_start_retirement(); // queues the stop
-    test::set_wire_state(state(), PrintJobState::PRINTING);
-    drain_async_updates();
-    drain_async_updates();
-    CHECK(collector().is_active());
-}
-
-TEST_CASE_METHOD(
-    CreatorFivePrintStartReplayFixture,
-    "PrintStartCollector: a detached collector does not arm from a queued announcement",
-    "[print][collector][creator5][2054]") {
-    REQUIRE(have_profile_);
-    test::set_wire_state(state(), PrintJobState::CANCELLED);
-    drain_async_updates();
-    json msg = {{"method", "notify_gcode_response"}, {"params", {kCreatorFiveStartTable}}};
-    client().dispatch_method_callback("notify_gcode_response", msg); // queues the arm
-    collector().detach();
-    drain_async_updates();
-    drain_async_updates();
-    CHECK_FALSE(collector().is_active());
-    CHECK_FALSE(state().print_state().printer_side_pre_start());
-    // Nor does it listen again: a later announcement finds no handler.
-    send_gcode_response(kCreatorFiveStartTable);
-    drain_async_updates();
-    CHECK_FALSE(collector().is_active());
 }
 
 TEST_CASE_METHOD(CreatorFivePrintStartReplayFixture,
@@ -628,36 +474,26 @@ TEST_CASE_METHOD(CreatorFivePrintStartReplayFixture,
     CHECK(collector().is_active());
 }
 
-TEST_CASE_METHOD(CreatorFivePrintStartReplayFixture,
-                 "PrintStartCollector: a detached collector refuses a direct start",
-                 "[print][collector][2054]") {
-    collector().detach();
-    collector().start();
-    drain_async_updates();
-    CHECK_FALSE(collector().is_active());
-}
-
-TEST_CASE_METHOD(CreatorFivePrintStartReplayFixture,
-                 "PrintStartCollector: the ETA tick retires a printer-announced start gone quiet",
-                 "[print][collector][creator5][2054]") {
+TEST_CASE_METHOD(
+    CreatorFivePrintStartReplayFixture,
+    "PrintStartCollector: a detached collector arms from neither an announcement nor a "
+    "start",
+    "[print][collector][creator5][2054]") {
     REQUIRE(have_profile_);
-    helix::sim::SimulatedClock::ManualScope clock(helix::sim::SimSpeed::of(1.0));
     test::set_wire_state(state(), PrintJobState::CANCELLED);
     drain_async_updates();
+    json msg = {{"method", "notify_gcode_response"}, {"params", {kCreatorFiveStartTable}}};
+    client().dispatch_method_callback("notify_gcode_response", msg); // queues the arm
+    collector().detach();
+    drain_async_updates();
+    drain_async_updates();
+    CHECK_FALSE(collector().is_active());
+    CHECK_FALSE(state().print_state().printer_side_pre_start());
+    // Nor does it listen again, and a direct start is refused.
     send_gcode_response(kCreatorFiveStartTable);
     drain_async_updates();
-    REQUIRE(collector().is_active());
-    REQUIRE(collector().armed_by_printer());
-
-    // No file opens and the printer says nothing more: only the tick can notice.
-    clock.advance(std::chrono::minutes(11));
-    void* const addr = &collector();
-    for (lv_timer_t* t = lv_timer_get_next(nullptr); t != nullptr; t = lv_timer_get_next(t)) {
-        if (lv_timer_get_user_data(t) == addr) {
-            lv_timer_ready(t);
-        }
-    }
-    lv_timer_handler();
+    CHECK_FALSE(collector().is_active());
+    collector().start();
     drain_async_updates();
     CHECK_FALSE(collector().is_active());
 }

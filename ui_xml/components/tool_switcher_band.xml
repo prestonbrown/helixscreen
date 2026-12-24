@@ -7,8 +7,10 @@
      cell carrying the material name where one small line fits, else a plain
      bar. The fill paints through the swatch painter (ui_swatch.h): the
      contrast edge, a multi-colour spool's split and the filament's finish. A
-     neutral band shows where the colour is unknown, with no text. The caller
-     lays it out as the last child of a column. -->
+     neutral band shows where the colour is unknown, with no text. A head known
+     to hold nothing says "Empty" on that neutral band, or shows a hollow
+     outline where the band is a plain bar. The caller lays it out as the last
+     child of a column. -->
 <component>
   <api>
     <!-- The surface's band height and labelled subjects. -->
@@ -20,10 +22,18 @@
     <prop name="has_color" type="string" default=""/>
     <prop name="text" type="string" default=""/>
     <prop name="text_color" type="string" default=""/>
+    <!-- 1 where the head is known to hold no filament. -->
+    <prop name="empty" type="string" default="tool_row_off"/>
   </api>
+  <styles>
+    <!-- Not inline: the hollow outline, and the border the caller binds, outrank it. -->
+    <style name="band_neutral" bg_color="#border" bg_opa="255" border_width="0"/>
+    <style name="band_hollow" bg_opa="0" border_width="1" border_color="#text_muted"/>
+  </styles>
   <view extends="lv_obj"
-        width="100%" style_radius="0" style_border_width="0" style_pad_all="0" style_bg_opa="255"
-        style_bg_color="#border" clickable="false" event_bubble="true" scrollable="false">
+        width="100%" style_radius="0" style_pad_all="0" clickable="false" event_bubble="true" scrollable="false">
+    <style name="band_neutral"/>
+    <bind_style_if name="band_hollow" cond="${empty} eq 1 and ${band_labelled} eq 0"/>
     <bind_style_prop prop="height" subject="$band_h"/>
     <swatch_paint name="tool_switcher_band_fill"
                   width="100%" height="100%" style_radius="0" bind_color="$color" bind_colors="$colors"
@@ -36,5 +46,12 @@
       <bind_style_prop prop="text_color" subject="$text_color"/>
       <bind_flag_if cond="${band_labelled} eq 0 or ${has_color} eq 0" flag="hidden"/>
     </text_small>
+    <!-- Built only on an empty head. It is the band's one centered child then,
+         so where a rebuild appends it does not matter. -->
+    <if cond="${empty} eq 1 and ${band_labelled} eq 1">
+      <text_small name="tool_switcher_band_empty"
+                  width="content" style_max_width="100%" style_pad_hor="#space_xxs" align="center" long_mode="dots"
+                  text="Empty" style_text_color="#text" clickable="false" event_bubble="true"/>
+    </if>
   </view>
 </component>

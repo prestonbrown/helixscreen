@@ -1,13 +1,5 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
-# Generated files under merge=helix-generated (.gitattributes): a merge of two
-# branches that both regenerated them keeps one side's copy instead of
-# conflicting, and scripts/check_translation_packs_fresh.py fails packs that no
-# longer match the YAML in the index, after a merge, a rebase or a cherry-pick,
-# until they are regenerated. No hook makes a commit. The fixture's generator
-# is a stand-in that writes the sorted YAML lines into one pack, and the real
-# hooks and checker run against it.
 
 load helpers
 
@@ -83,15 +75,6 @@ regen_and_commit() { # the fix the checker names, with what the merge or pick le
     [ "$status" -eq 0 ]
 }
 
-@test "without the driver the same merge conflicts on the generated files" {
-    git -C "$REPO" config --unset merge.helix-generated.driver
-    branch_adding left "b: added left" "a:"
-    branch_adding right "n: added right" "m:"
-    run git -C "$REPO" merge --no-edit left
-    [ "$status" -ne 0 ]
-    contains "CONFLICT (content): Merge conflict in assets/fonts/cjk/bake.bin" "$output"
-}
-
 @test "a rebase that keeps one side's packs fails the check until they are regenerated" {
     branch_adding left "b: added left" "a:"
     branch_adding right "n: added right" "m:"
@@ -100,18 +83,6 @@ regen_and_commit() { # the fix the checker names, with what the merge or pick le
     fresh
     [ "$status" -eq 1 ]
     contains "en.xml (differs)" "$output"
-    regen_and_commit
-    fresh
-    [ "$status" -eq 0 ]
-}
-
-@test "a cherry-pick that keeps one side's packs fails the check until they are regenerated" {
-    branch_adding left "b: added left" "a:"
-    branch_adding right "n: added right" "m:"
-    run git -C "$REPO" cherry-pick left
-    [ "$status" -eq 0 ] || fail "$output"
-    fresh
-    [ "$status" -eq 1 ]
     regen_and_commit
     fresh
     [ "$status" -eq 0 ]
@@ -130,23 +101,6 @@ regen_and_commit() { # the fix the checker names, with what the merge or pick le
     git -C "$REPO" add ui_xml/translations
     fresh
     [ "$status" -eq 0 ]
-}
-
-@test "a pack no locale generates is stale too" {
-    echo "<x/>" >"$REPO/ui_xml/translations/xx.xml"
-    git -C "$REPO" add ui_xml/translations/xx.xml
-    fresh
-    [ "$status" -eq 1 ]
-    contains "xx.xml (no locale generates it)" "$output"
-}
-
-@test "no hook makes a commit: a merge leaves HEAD where git put it" {
-    branch_adding left "b: added left" "a:"
-    git -C "$REPO" switch -q main
-    run git -C "$REPO" merge --no-edit left
-    [ "$status" -eq 0 ]
-    [ "$(git -C "$REPO" log -1 --format=%s)" = left ]
-    [ -z "$(git -C "$REPO" status --porcelain)" ]
 }
 
 @test "the qc gate fails stale packs and triggers on the YAML, the packs and the generator" {

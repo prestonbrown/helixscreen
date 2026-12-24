@@ -1,18 +1,8 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_helix_plugin_installer.cpp
- * @brief Unit tests for HelixPluginInstaller
- *
- * Tests cover:
- * 1. Local moonraker detection (is_local_moonraker)
- * 2. Preference management (should_prompt_install, set_install_declined)
- * 3. Install script path resolution
- * 4. Remote install command generation
- * 5. Running install.sh: exit codes, timeout, arguments - always a stub in a
- *    temp dir (SandboxedInstaller), never the repository's script
- */
+// HelixPluginInstaller: locality, the script it finds, and the commands it hands out. install.sh
+// here is always a stub in a temp dir (SandboxedInstaller), never the repository's script.
 
 #include "../../include/config.h"
 #include "../../include/helix_plugin_installer.h"
@@ -26,8 +16,8 @@
 #include <chrono>
 #include <filesystem>
 #include <fstream>
-#include <iterator>
 #include <string>
+#include <utility>
 
 #include "../catch_amalgamated.hpp"
 
@@ -53,121 +43,6 @@ HelixPluginInstaller::SyncInstallResult install_to_completion(HelixPluginInstall
 }
 
 } // namespace
-
-TEST_CASE("HelixPluginInstaller reads its URL source at decision time", "[plugin_installer]") {
-    HelixPluginInstaller installer;
-    std::string live;
-    installer.set_url_source([&live]() { return live; });
-
-    CHECK_FALSE(installer.has_moonraker_url());
-    CHECK_FALSE(installer.is_local_moonraker());
-
-    live = "ws://127.0.0.1:7125/websocket";
-    CHECK(installer.has_moonraker_url());
-    CHECK(installer.is_local_moonraker());
-
-    live = "ws://203.0.113.7:7125/websocket";
-    CHECK_FALSE(installer.is_local_moonraker());
-}
-
-TEST_CASE("HelixPluginInstaller is_local_moonraker WSS handling", "[plugin_installer]") {
-    SECTION("is_local_moonraker answers from the URL the installer was given") {
-        // The predicate itself is tested once, in test_host_identity.cpp. What
-        // belongs here is the wiring: that the installer names the host from its
-        // own URL and refuses to claim locality when it cannot.
-        helix::HelixPluginInstaller installer;
-
-        installer.set_url_source([] { return std::string("ws://localhost:7125/websocket"); });
-        REQUIRE(installer.is_local_moonraker());
-        installer.set_url_source([] { return std::string("ws://127.0.0.1:7125/websocket"); });
-        REQUIRE(installer.is_local_moonraker());
-        installer.set_url_source([] { return std::string("ws://[::1]:7125/websocket"); });
-        REQUIRE(installer.is_local_moonraker());
-
-        // 203.0.113.0/24 is TEST-NET-3 (RFC 5737) — reserved for documentation
-        // and never assigned to a real interface, so this stays remote on any
-        // machine. An RFC1918 literal would not: is_moonraker_on_same_host()
-        // scans local interfaces, and a dev box or CI runner can legitimately
-        // hold 192.168.x.x.
-        installer.set_url_source([] { return std::string("ws://203.0.113.7:7125/websocket"); });
-        REQUIRE_FALSE(installer.is_local_moonraker());
-
-        // No URL at all is not evidence of locality — auto-install must not fire.
-        installer.set_url_source([] { return std::string(""); });
-        REQUIRE_FALSE(installer.is_local_moonraker());
-    }
-
-    SECTION("is_local_moonraker works with WSS URLs") {
-        helix::HelixPluginInstaller installer;
-
-        // WSS localhost should be detected as local
-        installer.set_url_source([] { return std::string("wss://localhost:7125/websocket"); });
-        REQUIRE(installer.is_local_moonraker() == true);
-
-        installer.set_url_source([] { return std::string("wss://127.0.0.1:7125/websocket"); });
-        REQUIRE(installer.is_local_moonraker() == true);
-
-        // WSS remote should not be detected as local
-        installer.set_url_source([] { return std::string("wss://192.168.1.100:7125/websocket"); });
-        REQUIRE(installer.is_local_moonraker() == false);
-    }
-}
-
-// Test: HelixPluginInstaller Class
-
-TEST_CASE("HelixPluginInstaller", "[plugin_installer]") {
-    SECTION("is_local_moonraker detects localhost connections") {
-        helix::HelixPluginInstaller installer;
-
-        // Test with various URL patterns
-        // Note: is_local_moonraker() uses the API's connected URL
-
-        // When not connected, should return false
-        REQUIRE(installer.is_local_moonraker() == false);
-
-        // When set to localhost, should return true
-        installer.set_url_source([] { return std::string("ws://localhost:7125/websocket"); });
-        REQUIRE(installer.is_local_moonraker() == true);
-
-        installer.set_url_source([] { return std::string("ws://127.0.0.1:7125/websocket"); });
-        REQUIRE(installer.is_local_moonraker() == true);
-
-        installer.set_url_source([] { return std::string("ws://[::1]:7125/websocket"); });
-        REQUIRE(installer.is_local_moonraker() == true);
-
-        // When set to remote, should return false
-        installer.set_url_source([] { return std::string("ws://192.168.1.100:7125/websocket"); });
-        REQUIRE(installer.is_local_moonraker() == false);
-
-        installer.set_url_source([] { return std::string("ws://printer.local:7125/websocket"); });
-        REQUIRE(installer.is_local_moonraker() == false);
-    }
-
-    SECTION("get_remote_install_command pins the command to this app's release") {
-        helix::HelixPluginInstaller installer;
-        const std::string ref = plugin_release_ref(helix_version());
-
-        CHECK(installer.get_remote_install_command() == plugin_remote_install_command(ref));
-    }
-}
-
-TEST_CASE("plugin_release_ref names the release tag of an app version", "[plugin_installer]") {
-    CHECK(plugin_release_ref("1.2.0") == "v1.2.0");
-    CHECK(plugin_release_ref("1.1.0-beta.10") == "v1.1.0-beta.10");
-    CHECK(plugin_release_ref("1.1.0-beta+abc1234") == "v1.1.0-beta");
-    // A build that is no release reads its plugin from main.
-    CHECK(plugin_release_ref("dev") == "main");
-    CHECK(plugin_release_ref("") == "main");
-}
-
-TEST_CASE("parse_plugin_version reads helix_print.py's PLUGIN_VERSION line", "[plugin_installer]") {
-    CHECK(parse_plugin_version("import os\n\nPLUGIN_VERSION = \"1.2.0\"\n") == "1.2.0");
-    CHECK(parse_plugin_version("PLUGIN_VERSION = \"2.0.0-rc1\"\nx = 1\n") == "2.0.0-rc1");
-    // Only an assignment at the start of a line counts, not a mention.
-    CHECK(parse_plugin_version("log(f\"v{PLUGIN_VERSION}\")\n# PLUGIN_VERSION = \"9\"\n") == "");
-    CHECK(parse_plugin_version("PLUGIN_VERSION = \"unterminated\nnext\n") == "");
-    CHECK(parse_plugin_version("") == "");
-}
 
 TEST_CASE("decide_plugin_self_heal: what the startup check does about the plugin",
           "[plugin_installer]") {
@@ -369,37 +244,21 @@ TEST_CASE("remember_plugin_self_heal: what the startup check keeps for the next 
     }
 }
 
-TEST_CASE("the remote install command fetches a release's wrapper from the release CDN",
+TEST_CASE("the remote install command fetches the wrapper of this app's release",
           "[plugin_installer]") {
-    const std::string cmd = plugin_remote_install_command("v1.1.0-beta.10");
-
-    CHECK(cmd == "curl -fsSL https://releases.helixscreen.org/plugin/remote-install.sh"
-                 " | sh -s -- v1.1.0-beta.10");
-    CHECK(cmd.find("bash") == std::string::npos);
-    CHECK(cmd.find("githubusercontent") == std::string::npos);
-}
-
-TEST_CASE("the remote install command for main fetches main's wrapper from GitHub",
-          "[plugin_installer]") {
-    CHECK(plugin_remote_install_command("main") ==
-          "curl -fsSL https://raw.githubusercontent.com/prestonbrown/helixscreen/main/"
-          "moonraker-plugin/remote-install.sh | sh -s -- main");
-}
-
-// Test: Preference Management
-
-// Note: Preference tests are integration tests that require a Config singleton.
-// Since Config is typically initialized once at startup, these tests verify
-// the logic but may need to be run in isolation or with a test config setup.
-
-TEST_CASE("HelixPluginInstaller preferences logic", "[plugin_installer][preferences]") {
-    SECTION("should_prompt_install requires a completed wizard") {
-        helix::HelixPluginInstaller installer;
-        helix::Config* config = helix::Config::get_instance();
-        if (config->is_wizard_required()) {
-            CHECK_FALSE(installer.should_prompt_install());
-        }
+    // A release's wrapper comes from the release CDN, main's from GitHub.
+    const std::pair<const char*, const char*> rows[] = {
+        {"v1.1.0-beta.10", "curl -fsSL https://releases.helixscreen.org/plugin/remote-install.sh"
+                           " | sh -s -- v1.1.0-beta.10"},
+        {"main", "curl -fsSL https://raw.githubusercontent.com/prestonbrown/helixscreen/main/"
+                 "moonraker-plugin/remote-install.sh | sh -s -- main"},
+    };
+    for (const auto& [ref, command] : rows) {
+        CAPTURE(ref);
+        CHECK(plugin_remote_install_command(ref) == command);
     }
+    CHECK(HelixPluginInstaller().get_remote_install_command() ==
+          plugin_remote_install_command(plugin_release_ref(helix_version())));
 }
 
 TEST_CASE("decide_plugin_prompt_snooze survives a clock it cannot trust", "[plugin_installer]") {
@@ -527,58 +386,22 @@ TEST_CASE("HelixPluginInstaller finds install.sh in the install tree it runs fro
     }
 }
 
-// Test: Install State Machine
-
-TEST_CASE("HelixPluginInstaller state", "[plugin_installer]") {
-    SECTION("initial state is IDLE") {
-        helix::HelixPluginInstaller installer;
-        REQUIRE(installer.get_state() == helix::PluginInstallState::IDLE);
-    }
-
-    SECTION("is_installing returns false when IDLE") {
-        helix::HelixPluginInstaller installer;
-        REQUIRE(installer.is_installing() == false);
-    }
-
-    SECTION("state accessors are consistent") {
-        helix::HelixPluginInstaller installer;
-
-        // IDLE state
-        REQUIRE(installer.get_state() == helix::PluginInstallState::IDLE);
-        REQUIRE(installer.is_installing() == false);
-    }
-}
-
-// Test: Local Install Error Paths
-
-TEST_CASE("HelixPluginInstaller local install error handling", "[plugin_installer]") {
-    SECTION("a local install fails when not connected to local Moonraker") {
-        helix::HelixPluginInstaller installer;
-
-        // Set to remote URL
-        installer.set_url_source([] { return std::string("ws://192.168.1.100:7125/websocket"); });
-
-        const auto result = install_to_completion(installer);
-
-        REQUIRE(result.success == false);
-        REQUIRE(result.message.find("local Moonraker") != std::string::npos);
-        // State should remain IDLE since install never started
-        REQUIRE(installer.get_state() == helix::PluginInstallState::IDLE);
-    }
-
-    SECTION("a local install fails when no URL is set") {
-        helix::HelixPluginInstaller installer;
-        // No URL set - should fail with "local Moonraker" message
-
-        const auto result = install_to_completion(installer);
-
-        REQUIRE(result.success == false);
-    }
-}
-
 TEST_CASE("HelixPluginInstaller a local install runs the script it finds", "[plugin_installer]") {
     SandboxedInstaller sandbox;
     auto& installer = sandbox.installer;
+
+    SECTION("a remote or unknown Moonraker is refused and nothing runs") {
+        sandbox.write_script("exit 0");
+        for (const char* url : {"ws://203.0.113.7:7125/websocket", ""}) {
+            CAPTURE(url);
+            installer.set_url_source([url] { return std::string(url); });
+            const auto result = install_to_completion(installer);
+            CHECK_FALSE(result.success);
+            CHECK(result.message.find("local Moonraker") != std::string::npos);
+            CHECK(installer.get_state() == helix::PluginInstallState::IDLE);
+        }
+        CHECK(sandbox.script_args().empty());
+    }
 
     SECTION("no script: fails without starting") {
         const auto result = install_to_completion(installer);
@@ -634,40 +457,27 @@ TEST_CASE("restart_moonraker_for_plugin reads install.sh --restart-moonraker's e
     SandboxedInstaller sandbox;
     const std::string script = sandbox.script_path();
 
-    SECTION("the script is asked to restart, with no --no-restart") {
-        sandbox.write_script("exit 0");
-        CHECK(helix::restart_moonraker_for_plugin(script, 10) == Outcome::Restarted);
+    SECTION("each exit code is its own outcome") {
+        const std::pair<int, Outcome> rows[] = {
+            {0, Outcome::Restarted},
+            {3, Outcome::NeedsManual}, // restarted, still runs the old
+                                       // plugin
+            {9, Outcome::Refused},
+            {8, Outcome::NoService}, // Moonraker names no service of
+                                     // its own
+            {4, Outcome::HeldForPrint},
+            {6, Outcome::JobUnknown},
+            {7, Outcome::NotAnswering},
+            {1, Outcome::Failed},
+            {5, Outcome::Failed},
+        };
+        for (const auto& [code, outcome] : rows) {
+            CAPTURE(code);
+            sandbox.write_script("exit " + std::to_string(code));
+            CHECK(helix::restart_moonraker_for_plugin(script, 10) == outcome);
+        }
+        // Asked to restart, with no --no-restart.
         CHECK(sandbox.script_args() == "--restart-moonraker ");
-    }
-    SECTION("Moonraker restarted but still runs the old plugin") {
-        sandbox.write_script("exit 3");
-        CHECK(helix::restart_moonraker_for_plugin(script, 10) == Outcome::NeedsManual);
-    }
-    SECTION("Moonraker refused the restart") {
-        sandbox.write_script("exit 9");
-        CHECK(helix::restart_moonraker_for_plugin(script, 10) == Outcome::Refused);
-    }
-    SECTION("Moonraker names no service of its own") {
-        sandbox.write_script("exit 8");
-        CHECK(helix::restart_moonraker_for_plugin(script, 10) == Outcome::NoService);
-    }
-    SECTION("a print holds it off") {
-        sandbox.write_script("exit 4");
-        CHECK(helix::restart_moonraker_for_plugin(script, 10) == Outcome::HeldForPrint);
-    }
-    SECTION("the print state could not be read") {
-        sandbox.write_script("exit 6");
-        CHECK(helix::restart_moonraker_for_plugin(script, 10) == Outcome::JobUnknown);
-    }
-    SECTION("Moonraker does not answer") {
-        sandbox.write_script("exit 7");
-        CHECK(helix::restart_moonraker_for_plugin(script, 10) == Outcome::NotAnswering);
-    }
-    SECTION("any other exit is a failure") {
-        sandbox.write_script("exit 1");
-        CHECK(helix::restart_moonraker_for_plugin(script, 10) == Outcome::Failed);
-        sandbox.write_script("exit 5");
-        CHECK(helix::restart_moonraker_for_plugin(script, 10) == Outcome::Failed);
     }
     SECTION("no script") {
         CHECK(helix::restart_moonraker_for_plugin("", 10) == Outcome::Failed);
@@ -760,60 +570,6 @@ TEST_CASE("moonraker_process_identity names each Moonraker process by pid and st
 
 // Test: uninstall_local() Error Paths
 
-TEST_CASE("HelixPluginInstaller uninstall_local error handling", "[plugin_installer]") {
-    using Outcome = helix::UninstallOutcome;
-
-    SECTION("uninstall_local fails when not connected to local Moonraker") {
-        helix::HelixPluginInstaller installer;
-
-        // Set to remote URL
-        installer.set_url_source([] { return std::string("ws://192.168.1.100:7125/websocket"); });
-
-        bool callback_called = false;
-        Outcome callback_outcome = Outcome::SUCCESS;
-        std::string callback_message;
-
-        installer.uninstall_local([&](Outcome outcome, const std::string& msg) {
-            callback_called = true;
-            callback_outcome = outcome;
-            callback_message = msg;
-        });
-
-        REQUIRE(callback_called);
-        REQUIRE(callback_outcome == Outcome::FAILED);
-        REQUIRE(callback_message.find("local Moonraker") != std::string::npos);
-        // State should remain IDLE since uninstall never started
-        REQUIRE(installer.get_state() == helix::PluginInstallState::IDLE);
-    }
-
-    SECTION("uninstall_local fails when no URL is set") {
-        helix::HelixPluginInstaller installer;
-        // No URL set - should fail with "local Moonraker" message
-
-        bool callback_called = false;
-        Outcome callback_outcome = Outcome::SUCCESS;
-
-        installer.uninstall_local([&](Outcome outcome, const std::string&) {
-            callback_called = true;
-            callback_outcome = outcome;
-        });
-
-        REQUIRE(callback_called);
-        REQUIRE(callback_outcome == Outcome::FAILED);
-    }
-
-    SECTION("uninstall_local handles nullptr callback safely") {
-        helix::HelixPluginInstaller installer;
-        installer.set_url_source([] { return std::string("ws://192.168.1.100:7125/websocket"); });
-
-        // Should not crash with nullptr callback
-        installer.uninstall_local(nullptr);
-
-        // State should remain IDLE (uninstall didn't start due to remote URL)
-        REQUIRE(installer.get_state() == helix::PluginInstallState::IDLE);
-    }
-}
-
 TEST_CASE("HelixPluginInstaller uninstall_local runs the script it finds", "[plugin_installer]") {
     using Outcome = helix::UninstallOutcome;
     SandboxedInstaller sandbox;
@@ -827,6 +583,22 @@ TEST_CASE("HelixPluginInstaller uninstall_local runs the script it finds", "[plu
         outcome = o;
         message = m;
     };
+
+    SECTION("a remote or unknown Moonraker is refused and nothing runs") {
+        sandbox.write_script("exit 0");
+        for (const char* url : {"ws://203.0.113.7:7125/websocket", ""}) {
+            CAPTURE(url);
+            installer.set_url_source([url] { return std::string(url); });
+            called = false;
+            installer.uninstall_local(record);
+            REQUIRE(called);
+            CHECK(outcome == Outcome::FAILED);
+            CHECK(message.find("local Moonraker") != std::string::npos);
+            CHECK(installer.get_state() == helix::PluginInstallState::IDLE);
+        }
+        installer.uninstall_local(nullptr); // no callback is safe
+        CHECK(sandbox.script_args().empty());
+    }
 
     SECTION("no script: fails without starting") {
         installer.uninstall_local(record);

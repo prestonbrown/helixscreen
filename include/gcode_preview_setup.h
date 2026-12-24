@@ -17,6 +17,7 @@
 
 #pragma once
 
+#include "core/observer_guard.h"
 #include "lvgl.h"
 
 #include <cstddef>
@@ -34,7 +35,7 @@ namespace helix::ui {
  *
  * @param viewer  The gcode_viewer widget. Null is tolerated (no-op).
  * @param log_tag Prefix for the log line, e.g. the panel's get_name().
- * @return true when the viewer will be used, false for Thumbnail Only.
+ * @return preview_viewer_enabled().
  */
 bool apply_preview_render_mode(lv_obj_t* viewer, const char* log_tag);
 
@@ -43,12 +44,25 @@ bool apply_preview_render_mode(lv_obj_t* viewer, const char* log_tag);
  *
  * Same sources and same precedence as apply_preview_render_mode(), without
  * touching a widget or logging, so a caller can ask the question before it has
- * (or needs) a viewer. Thumbnail Only is the one answer of false, and it covers
- * the whole pipeline: no download, no layer index, no render pass.
+ * (or needs) a viewer. A false covers the whole pipeline: no download, no layer
+ * index, no render pass.
  *
- * @return true when the viewer will be used, false for Thumbnail Only.
+ * @return false for Thumbnail Only and while preview_waits_for_print().
  */
 bool preview_viewer_enabled();
+
+/**
+ * @brief Does this board keep previews off until the running print ends?
+ *
+ * True on a board whose row says so (board::Info::preview_waits_for_print) while a
+ * print holds the machine, whichever render mode is picked: the preview can end the
+ * print there.
+ */
+bool preview_waits_for_print();
+
+/// Drops every viewer's G-code, loaded or still loading, as a print takes the machine
+/// under preview_waits_for_print(). The caller holds the guard while subjects live.
+ObserverGuard init_preview_print_start_observer();
 
 /**
  * @brief May preview G-code be fetched or adopted?

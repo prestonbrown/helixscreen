@@ -24,12 +24,6 @@ namespace helix::ui {
 struct ControlsPanelTestAccess {
     using SecondaryFanRow = ControlsPanel::SecondaryFanRow;
 
-    /// Subjects and observers without the XML tree: the nozzle row's logic.
-    static void init_and_observe(ControlsPanel& p) {
-        p.init_subjects();
-        p.register_observers();
-    }
-
     /// Run the nozzle offset calibration dispatch, past the bed-clear confirm.
     static void run_nozzle_offset_cal(ControlsPanel& p) {
         p.run_nozzle_offset_cal();
@@ -43,29 +37,9 @@ struct ControlsPanelTestAccess {
         return p.secondary_fan_observers_;
     }
 
-    static std::vector<SubjectLifetime>& lifetimes(ControlsPanel& p) {
-        return p.secondary_fan_lifetimes_;
-    }
-
-    /// Seed the tracked rows directly from a list of Klipper object names.
-    /// subscribe_to_secondary_fan_speeds() only reads row.object_name, so the
-    /// speed_label may stay null.
-    static void set_rows(ControlsPanel& p, const std::vector<std::string>& object_names) {
-        p.secondary_fan_rows_.clear();
-        for (const auto& name : object_names) {
-            p.secondary_fan_rows_.push_back({name, {}});
-        }
-    }
-
     /// Invoke the private subscribe path under test.
     static void subscribe(ControlsPanel& p) {
         p.subscribe_to_secondary_fan_speeds();
-    }
-
-    /// Wire the container the real teardown/rebuild path (populate_secondary_fans)
-    /// requires, so the production cleanup can be exercised end-to-end.
-    static void set_fans_list(ControlsPanel& p, lv_obj_t* list) {
-        p.secondary_fans_list_ = list;
     }
 
     /// Invoke the real production teardown + rebuild path.

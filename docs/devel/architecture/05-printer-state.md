@@ -188,7 +188,6 @@ The tree has **87 classes with a `static X& instance()` (or pointer) declaration
 | `ThermalRateManager` | [`thermal_rate_model.h`](../../../include/thermal_rate_model.h) | EMA thermal heating-rate model |
 | `SubjectDebugRegistry` | [`subject_debug_registry.h`](../../../include/subject_debug_registry.h) | Subject registry for debugging |
 | `PrinterCacheRegistry` | [`printer_cache_registry.h`](../../../include/printer_cache_registry.h) | Per-printer cache invalidation on switch |
-| `BeltLiveData` | [`belt_live_data.h`](../../../include/belt_live_data.h) | Belt-tension live traces, main thread only |
 | `CalibrationHistory` | [`calibration_history_store.h`](../../../include/calibration_history_store.h) | What each calibration step last measured and when, kept in the Moonraker database |
 | `RippleResultCache` | [`motor_ripple_store.h`](../../../include/motor_ripple_store.h) | The last motor ripple sweep, kept in the Moonraker database |
 | `ActivePrintCost` | [`print_cost_service.h`](../../../include/print_cost_service.h) | Gathers the spool, currency, settings and shared record that price the active print file |

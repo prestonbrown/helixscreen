@@ -46,6 +46,10 @@ class DiscoveryRetryFixture : public LVGLTestFixture {
         client_.discover([this]() { ++completions_; });
     }
 
+    std::chrono::milliseconds stall_limit() {
+        return MoonrakerClientTestAccess::discovery_stall_limit(client_);
+    }
+
     /// One health tick @p after from now.
     void tick_after(std::chrono::milliseconds after) {
         MoonrakerClientTestAccess::health_tick_at(client_,
@@ -169,38 +173,95 @@ TEST_CASE_METHOD(DiscoveryRetryFixture, "Discovery retry: a new connection or a 
     CHECK(completions_ == 0);
 }
 
-TEST_CASE_METHOD(DiscoveryRetryFixture,
-                 "Discovery retry: a pass started meanwhile takes the retry's place",
-                 "[discovery][discovery_retry]") {
-    client_.time_out("server.info");
-    discover();
-    client_.failing.clear();
+// A pass whose next reply never arrives ends with no subscription. The health tick
+// starts it again once it has gone a request timeout and more without moving
+// (prestonbrown/helixscreen#2273).
 
-    // notify_klippy_ready.
+TEST_CASE_METHOD(DiscoveryRetryFixture,
+                 "Discovery stall: a pass stuck on an unanswered reply is started again",
+                 "[discovery][discovery_stall]") {
+    client_.hold_method = "printer.info";
     discover();
-    REQUIRE(completions_ == 1);
-    tick_after(seconds(300));
+    REQUIRE(client_.requests["printer.info"] == 1);
+    REQUIRE(completions_ == 0);
+
+    // Within a request timeout the reply may still come: the pass is left alone.
+    tick_after(stall_limit() - seconds(1));
+    REQUIRE(client_.requests["printer.info"] == 1);
+
+    // notify_klippy_ready, a reconnect or the wizard: a new attempt, not a restart.
+    tick_after(stall_limit() + seconds(1));
+    REQUIRE(client_.requests["printer.info"] == 2);
+    discover();
+    REQUIRE(client_.requests["printer.info"] == 3);
+
+    // It waits the first limit again, then restarts with its own callback.
+    client_.hold_method.clear();
+    tick_after(stall_limit() + seconds(1));
+    CHECK(client_.requests["printer.info"] == 4);
     CHECK(completions_ == 1);
-    CHECK(client_.requests["printer.objects.list"] == 1);
 }
 
 TEST_CASE_METHOD(DiscoveryRetryFixture,
-                 "Discovery retry: a caller that handles the error itself is not retried",
-                 "[discovery][discovery_retry]") {
-    client_.time_out("server.info");
-    int errors = 0;
-    client_.discover([this]() { ++completions_; }, [&](const std::string&) { ++errors; });
-    CHECK(errors == 1);
-    client_.failing.clear();
-    tick_after(seconds(300));
-    CHECK(errors == 1);
-    CHECK(completions_ == 0);
+                 "Discovery stall: a pass still stuck after three restarts fails",
+                 "[discovery][discovery_stall]") {
+    std::string reason;
+    int failures = 0;
+    client_.hold_method = "printer.info";
+    client_.discover([this]() { ++completions_; },
+                     [&](const std::string& why) {
+                         ++failures;
+                         reason = why;
+                     });
+    for (int backoff : {1, 2, 4}) {
+        tick_after(stall_limit() * backoff + seconds(1));
+    }
+    REQUIRE(client_.requests["printer.info"] == 4);
+    REQUIRE(failures == 0);
+
+    tick_after(stall_limit() * 8 + seconds(1));
+    REQUIRE(client_.requests["printer.info"] == 4);
+    REQUIRE(failures == 1);
+    CHECK(reason.find("printer.info") != std::string::npos);
+
+    // Failed is a result: nothing is waited on any more.
+    tick_after(stall_limit() * 32);
+    CHECK(client_.requests["printer.info"] == 4);
+    CHECK(failures == 1);
+}
+
+TEST_CASE_METHOD(DiscoveryRetryFixture,
+                 "Discovery stall: a finished, deferred or closed pass is never started again",
+                 "[discovery][discovery_stall]") {
+    enum class How { Completed, Deferred, SocketClosed };
+    const How how = GENERATE(How::Completed, How::Deferred, How::SocketClosed);
+    CAPTURE(static_cast<int>(how));
+
+    if (how == How::Deferred) {
+        // It has its answer; notify_klippy_ready runs the next pass.
+        client_.set_klippy_state(MoonrakerClientMock::KlippyState::STARTUP);
+    } else if (how == How::SocketClosed) {
+        client_.hold_method = "printer.info";
+    }
+    discover();
+    if (how == How::SocketClosed) {
+        // The next connection runs its own discovery from the open.
+        MoonrakerClientTestAccess::fire_ws_close(client_);
+    }
+    client_.set_klippy_state(MoonrakerClientMock::KlippyState::READY);
+    client_.hold_method.clear();
+
+    const std::string asked = how == How::Deferred ? "server.info" : "printer.info";
+    REQUIRE(client_.requests[asked] == 1);
+    tick_after(stall_limit() * 3);
+    CHECK(client_.requests[asked] == 1);
+    CHECK(completions_ == (how == How::Completed ? 1 : 0));
 }
 
 TEST_CASE_METHOD(DiscoveryRetryFixture,
                  "Discovery retry: a pass that stalls through its restarts is retried too",
                  "[discovery][discovery_retry]") {
-    const auto limit = MoonrakerClientTestAccess::discovery_stall_limit(client_);
+    const auto limit = stall_limit();
     client_.hold_method = "machine.system_info";
     discover();
     for (int backoff : {1, 2, 4, 8}) {

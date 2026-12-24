@@ -6,7 +6,7 @@
  * @file busy_guard_fixture.h
  * @brief Shared setup for the tests that exercise the discretionary-gcode busy guard.
  *
- * Three test files (`test_moonraker_api_busy_guard.cpp`,
+ * Three test files (`test_moonraker_api_guards.cpp`,
  * `test_motion_activity_pairing.cpp`, `test_busy_toast_app_initiated.cpp`) all
  * need the same thing: a READY printer with a connected mock client and a real
  * `MoonrakerAPI` over it, parked in a non-blocking state. They had grown three
@@ -67,7 +67,7 @@ class BusyGuardFixture : public LVGLTestFixture {
      *
      * Writing the subject alone no longer reaches the guard — it reads
      * `IdleTimeoutBusy`, which requires the flag to hold for `SETTLE` first. The
-     * settle behaviour itself is covered by test_idle_timeout_busy.cpp; every
+     * settle behaviour itself is covered by test_idle_behavior.cpp; every
      * case in these files means an op that has already outlasted it.
      */
     void set_idle_printing(bool on) {
@@ -104,7 +104,7 @@ class BusyGuardFixture : public LVGLTestFixture {
  * Passing a `now` past the grace window retires the second term, collapsing the
  * call to a pure `inflight_ > 0` read. Neither AppMotionActivity nor
  * AppMacroActivity exposes an inflight getter; this is the supported way to
- * isolate the counter (the same trick test_app_motion_activity.cpp uses).
+ * isolate the counter (the same trick test_app_restart.cpp uses).
  */
 template <typename Activity> bool activity_inflight(Activity& activity) {
     return activity.recently_active(Activity::clock::now() + Activity::kGraceWindow +

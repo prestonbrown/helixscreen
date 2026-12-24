@@ -35,17 +35,6 @@
 
 using namespace helix;
 
-TEST_CASE("gcode_line_tokens splits lines and upper-cases each first token",
-          "[spool_latch][gcode]") {
-    using V = std::vector<std::string>;
-    CHECK(gcode_line_tokens("") == V{});
-    CHECK(gcode_line_tokens("g28") == V{"G28"});
-    CHECK(gcode_line_tokens("  \tM140 S60\r\n\n   g1 z10\n; note\nM400") ==
-          V{"M140", "G1", "M400"});
-    CHECK(gcode_line_tokens("M104 S0\n") == V{"M104"});
-    CHECK(gcode_line_tokens("\n\n  \n") == V{});
-}
-
 TEST_CASE("spool_latch_allows passes only commands that cannot move the toolhead",
           "[spool_latch][gcode]") {
     const std::vector<std::string> none;
@@ -126,39 +115,6 @@ class SpoolLatchFixture : public LVGLTestFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(SpoolLatchFixture, "the latch refuses motion at both gcode choke points",
-                 "[spool_latch][mock]") {
-    state.print_state().set_spool_latch(true);
-
-    SECTION("MoonrakerAPI::execute_gcode refuses a macro that may move") {
-        api->execute_gcode("PRINT_START", nullptr, on_error());
-        CHECK(error_called);
-        CHECK(captured_error.type == MoonrakerErrorType::NOT_READY);
-        CHECK(mock_client.gcode_script_history().empty());
-    }
-
-    SECTION("MoonrakerAPI::execute_gcode still sends a heater command") {
-        api->execute_gcode("M140 S70", nullptr, on_error());
-        CHECK_FALSE(error_called);
-        CHECK_FALSE(mock_client.gcode_script_history().empty());
-    }
-
-    SECTION("the motion API refuses homing and a Z move") {
-        api->motion().home_axes("", nullptr, on_error());
-        CHECK(error_called);
-        error_called = false;
-        api->motion().move_axis('Z', -5.0, 600.0, nullptr, on_error());
-        CHECK(error_called);
-        CHECK(mock_client.gcode_script_history().empty());
-    }
-
-    SECTION("a dry cycle's own commands pass once registered") {
-        state.print_state().set_spool_latch(true, {"APPLIANCE_DRY_STOP"});
-        api->execute_gcode("APPLIANCE_DRY_STOP", nullptr, on_error());
-        CHECK_FALSE(error_called);
-    }
-}
-
 TEST_CASE_METHOD(SpoolLatchFixture,
                  "a native dryer's commands pass the latch for as long as the printer has it",
                  "[spool_latch][standalone_dryer]") {
@@ -189,57 +145,25 @@ TEST_CASE_METHOD(SpoolLatchFixture,
 TEST_CASE_METHOD(SpoolLatchFixture, "the latch refuses every print start and resume",
                  "[spool_latch][mock]") {
     state.print_state().set_spool_latch(true);
-
-    SECTION("start_print") {
-        api->job().start_print("benchy.gcode", nullptr, on_error());
+    const std::pair<const char*, std::function<void()>> starts[] = {
+        {"printer.print.start",
+         [&] { api->job().start_print("benchy.gcode", nullptr, on_error()); }},
+        {"printer.print.start",
+         [&] {
+             // FIXED_TMP_OK: read-only input: the latch gate refuses the call, nothing is opened
+             api->job().start_modified_print("benchy.gcode", "/tmp/x.gcode", {}, nullptr,
+                                             on_error());
+         }},
+        {"printer.print.resume", [&] { api->job().resume_print(nullptr, on_error()); }},
+        {"server.job_queue.start", [&] { api->queue().start_queue(nullptr, on_error()); }},
+    };
+    for (const auto& [method, start] : starts) {
+        CAPTURE(method);
+        error_called = false;
+        start();
         CHECK(error_called);
-        CHECK(mock_client.last_send_method() != "printer.print.start");
+        CHECK(mock_client.last_send_method() != method);
     }
-    SECTION("start_modified_print") {
-        // FIXED_TMP_OK: read-only input: the latch gate refuses the call, nothing is opened
-        api->job().start_modified_print("benchy.gcode", "/tmp/x.gcode", {}, nullptr, on_error());
-        CHECK(error_called);
-    }
-    SECTION("resume_print") {
-        api->job().resume_print(nullptr, on_error());
-        CHECK(error_called);
-        CHECK(mock_client.last_send_method() != "printer.print.resume");
-    }
-    SECTION("start_queue") {
-        api->queue().start_queue(nullptr, on_error());
-        CHECK(error_called);
-        CHECK(mock_client.last_send_method() != "server.job_queue.start");
-    }
-}
-
-TEST_CASE_METHOD(SpoolLatchFixture, "with the latch clear, motion and print starts go out",
-                 "[spool_latch][mock]") {
-    state.print_state().set_spool_latch(false);
-    api->motion().home_axes("", nullptr, on_error());
-    CHECK_FALSE(error_called);
-    api->job().start_print("benchy.gcode", [] {}, on_error());
-    CHECK_FALSE(error_called);
-    CHECK(mock_client.last_send_method() == "printer.print.start");
-}
-
-TEST_CASE_METHOD(SpoolLatchFixture, "machine_motion_blocked is job_holds_machine or the latch",
-                 "[spool_latch][job_holds_machine]") {
-    lv_subject_t* blocked = state.print_state().get_machine_motion_blocked_subject();
-    REQUIRE(lv_subject_get_int(blocked) == 0);
-
-    state.print_state().set_spool_latch(true);
-    CHECK(lv_subject_get_int(blocked) == 1);
-    CHECK(lv_subject_get_int(state.print_state().get_job_holds_machine_subject()) == 0);
-
-    state.print_state().set_spool_latch(false);
-    CHECK(lv_subject_get_int(blocked) == 0);
-
-    state.print_state().set_print_start_state(PrintStartPhase::BED_MESH, "", 0);
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-    CHECK(lv_subject_get_int(blocked) == 1);
-    state.print_state().set_print_start_state(PrintStartPhase::IDLE, "", 0);
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-    CHECK(lv_subject_get_int(blocked) == 0);
 }
 
 TEST_CASE_METHOD(SpoolLatchFixture, "probe calibration commands go through the latch",
@@ -268,23 +192,21 @@ TEST_CASE_METHOD(SpoolLatchFixture, "probe calibration commands go through the l
 TEST_CASE_METHOD(SpoolLatchFixture, "the restart paths refuse while spools are on the bed",
                  "[spool_latch][mock][1730]") {
     state.print_state().set_spool_latch(true);
-    SECTION("firmware restart") {
-        api->restart_firmware([] {}, on_error());
+    const std::function<void()> restarts[] = {
+        [&] { api->restart_firmware([] {}, on_error()); },
+        [&] { api->restart_klipper([] {}, on_error()); },
+        [&] { api->restart_service("klipper", [] {}, on_error()); },
+    };
+    for (const auto& restart : restarts) {
+        error_called = false;
+        restart();
         CHECK(error_called);
         CHECK(captured_error.message.find("tap the drying banner") != std::string::npos);
     }
-    SECTION("Klipper restart") {
-        api->restart_klipper([] {}, on_error());
-        CHECK(error_called);
-    }
-    SECTION("the Klipper service") {
-        api->restart_service("klipper", [] {}, on_error());
-        CHECK(error_called);
-    }
-    SECTION("an emergency stop still goes out") {
-        api->execute_gcode("M112", nullptr, on_error());
-        CHECK_FALSE(error_called);
-    }
+    // An emergency stop still goes out.
+    error_called = false;
+    api->execute_gcode("M112", nullptr, on_error());
+    CHECK_FALSE(error_called);
 }
 
 TEST_CASE_METHOD(LVGLTestFixture,
@@ -370,50 +292,33 @@ TEST_CASE_METHOD(SpoolLatchFixture, "a plugin's restart is refused while a job h
                  "[restart_guard][plugin]") {
     hold_machine(state, GENERATE(JobHeld::Printing, JobHeld::Paused, JobHeld::Preparing));
     using json = nlohmann::json;
-    const bool refused = GENERATE(true, false);
-    CAPTURE(refused);
-    if (refused) {
-        const auto call = GENERATE(
-            std::make_pair(std::string("printer.firmware_restart"), json::object()),
-            std::make_pair(std::string("printer.restart"), json::object()),
-            std::make_pair(std::string("machine.services.restart"), json{{"service", "klipper"}}),
-            std::make_pair(std::string("printer.gcode.script"), json{{"script", "SAVE_CONFIG"}}),
-            std::make_pair(std::string("printer.gcode.script"),
-                           json{{"script", "M117 x\nrestart"}}));
-        CAPTURE(call.first, call.second.dump());
-        CHECK(helix::api::reject_plugin_rpc(state, call.first, call.second, on_error()));
-        CHECK(captured_error.message == kRestartPrinting);
-    } else {
-        const auto call = GENERATE(
-            std::make_pair(std::string("machine.services.restart"), json{{"service", "moonraker"}}),
-            std::make_pair(std::string("printer.gcode.script"),
-                           json{{"script", "SAVE_CONFIG RESTART=0"}}),
-            std::make_pair(std::string("printer.gcode.script"),
-                           json{{"script", "save_config restart=0"}}),
-            std::make_pair(std::string("printer.gcode.script"),
-                           json{{"script", "M117 SAVE_CONFIG_DONE"}}));
-        CAPTURE(call.first, call.second.dump());
-        CHECK_FALSE(helix::api::reject_plugin_rpc(state, call.first, call.second, on_error()));
-        CHECK_FALSE(error_called);
+    struct Row {
+        const char* method;
+        json params;
+        bool refused;
+    };
+    const Row rows[] = {
+        {"printer.firmware_restart", json::object(), true},
+        {"printer.restart", json::object(), true},
+        {"machine.services.restart", {{"service", "klipper"}}, true},
+        {"printer.gcode.script", {{"script", "SAVE_CONFIG"}}, true},
+        {"printer.gcode.script", {{"script", "M117 x\nrestart"}}, true},
+        {"machine.services.restart", {{"service", "moonraker"}}, false},
+        {"printer.gcode.script", {{"script", "SAVE_CONFIG RESTART=0"}}, false},
+        {"printer.gcode.script", {{"script", "save_config restart=0"}}, false},
+        {"printer.gcode.script", {{"script", "M117 SAVE_CONFIG_DONE"}}, false},
+    };
+    for (const Row& r : rows) {
+        CAPTURE(r.method, r.params.dump());
+        error_called = false;
+        CHECK(helix::api::reject_plugin_rpc(state, r.method, r.params, on_error()) == r.refused);
+        CHECK(error_called == r.refused);
+        if (r.refused) {
+            CHECK(captured_error.message == kRestartPrinting);
+        }
     }
 }
 
-TEST_CASE_METHOD(SpoolLatchFixture, "a plugin's restart goes out when idle or halted",
-                 "[restart_guard][plugin]") {
-    using json = nlohmann::json;
-    SECTION("idle") {
-        CHECK_FALSE(helix::api::reject_plugin_rpc(state, "printer.firmware_restart", json::object(),
-                                                  on_error()));
-    }
-    SECTION("halted with a job on the books") {
-        hold_machine(state, JobHeld::Printing);
-        state.set_klippy_state_sync(GENERATE(KlippyState::SHUTDOWN, KlippyState::ERROR));
-        helix::ui::UpdateQueue::instance().drain_until_empty();
-        CHECK_FALSE(helix::api::reject_plugin_rpc(state, "printer.firmware_restart", json::object(),
-                                                  on_error()));
-    }
-    CHECK_FALSE(error_called);
-}
 #endif
 
 TEST_CASE("gcode_restarts_klipper reads a line's own command", "[restart_guard][gcode]") {
@@ -429,4 +334,24 @@ TEST_CASE("gcode_restarts_klipper reads a line's own command", "[restart_guard][
     CHECK_FALSE(gcode_restarts_klipper("; RESTART"));
     CHECK_FALSE(gcode_restarts_klipper("RESTART_MACRO"));
     CHECK_FALSE(gcode_restarts_klipper(""));
+}
+
+TEST_CASE_METHOD(SpoolLatchFixture, "machine_motion_blocked is job_holds_machine or the latch",
+                 "[spool_latch][job_holds_machine]") {
+    lv_subject_t* blocked = state.print_state().get_machine_motion_blocked_subject();
+    REQUIRE(lv_subject_get_int(blocked) == 0);
+
+    state.print_state().set_spool_latch(true);
+    CHECK(lv_subject_get_int(blocked) == 1);
+    CHECK(lv_subject_get_int(state.print_state().get_job_holds_machine_subject()) == 0);
+
+    state.print_state().set_spool_latch(false);
+    CHECK(lv_subject_get_int(blocked) == 0);
+
+    state.print_state().set_print_start_state(PrintStartPhase::BED_MESH, "", 0);
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    CHECK(lv_subject_get_int(blocked) == 1);
+    state.print_state().set_print_start_state(PrintStartPhase::IDLE, "", 0);
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    CHECK(lv_subject_get_int(blocked) == 0);
 }

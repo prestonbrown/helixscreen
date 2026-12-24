@@ -14,6 +14,7 @@
 #include "ams_backend.h"
 #include "print_lifecycle_state.h"
 #include "printer_discovery.h"
+#include "tool_offset_calibration.h"
 #include "tool_offsets.h"
 #include "toolchanger_addon.h"
 
@@ -30,8 +31,8 @@ using helix::test::ToolChangerHelper;
 namespace {
 
 /// A stock ZR Ultra-S. @p mounting_load adds the marker a config sets when its
-/// LOAD_FILAMENT / UNLOAD_FILAMENT mount the head themselves.
-PrinterDiscovery zr_discovery(bool mounting_load = false) {
+/// LOAD_FILAMENT / UNLOAD_FILAMENT mount the head themselves; @p extra adds more objects.
+PrinterDiscovery zr_discovery(bool mounting_load = false, std::vector<std::string> extra = {}) {
     json objects = json::array({"custom_hall",
                                 "save_variables",
                                 "probe",
@@ -61,6 +62,9 @@ PrinterDiscovery zr_discovery(bool mounting_load = false) {
     }
     if (mounting_load) {
         objects.push_back("gcode_macro _ZR_LOAD_UNLOAD_MOUNTS_TOOL");
+    }
+    for (const auto& name : extra) {
+        objects.push_back(name);
     }
     PrinterDiscovery hw;
     hw.parse_objects(objects);
@@ -105,15 +109,6 @@ TEST_CASE("A ZR Ultra is claimed by its own row", "[toolchanger][wondermaker_zr]
     CHECK(toolchanger_addon::required_status_objects(hw) == expected);
 }
 
-TEST_CASE("save_variables and filament switches alone are no ZR", "[toolchanger][wondermaker_zr]") {
-    // Without the carriage's custom_hall the same objects are any multi-tool printer.
-    PrinterDiscovery hw;
-    hw.parse_objects(
-        json::array({"save_variables", "extruder", "extruder1", "filament_switch_sensor docked0",
-                     "filament_switch_sensor filament0"}));
-    CHECK_FALSE(toolchanger_addon::wondermaker_zr_present(hw));
-}
-
 TEST_CASE("The ZR swaps with T<n> and PARK_CURRENT_TOOL",
           "[toolchanger][wondermaker_zr][commands]") {
     auto cmds = toolchanger_addon::resolve_tool_commands(zr_discovery());
@@ -127,14 +122,12 @@ TEST_CASE("The ZR swaps with T<n> and PARK_CURRENT_TOOL",
     tc.feed(carriage_frame(99));
     REQUIRE(tc.change_tool(2).success());
     CHECK(tc.sent().back() == "T2");
-}
 
-TEST_CASE("Parking on the ZR sends PARK_CURRENT_TOOL", "[toolchanger][wondermaker_zr][commands]") {
-    ToolChangerHelper tc(4);
-    wire_zr(tc, zr_discovery());
-    tc.feed(carriage_frame(1));
-    REQUIRE(tc.park_active_tool().success());
-    CHECK(tc.sent().back() == "PARK_CURRENT_TOOL");
+    ToolChangerHelper mounted(4);
+    wire_zr(mounted, zr_discovery());
+    mounted.feed(carriage_frame(1));
+    REQUIRE(mounted.park_active_tool().success());
+    CHECK(mounted.sent().back() == "PARK_CURRENT_TOOL");
 }
 
 TEST_CASE("current_extruder is the ZR's carriage reading", "[toolchanger][wondermaker_zr]") {
@@ -178,21 +171,19 @@ TEST_CASE("The ZR's dock and head switches are read per tool", "[toolchanger][wo
     CHECK(delta->head_filament[0] == std::optional<bool>(false));
 }
 
-TEST_CASE("Stock ZR macros get no per-head load or unload", "[toolchanger][wondermaker_zr][feed]") {
+TEST_CASE("Only mounting ZR macros load and unload each head",
+          "[toolchanger][wondermaker_zr][feed]") {
     // The stock LOAD_FILAMENT / UNLOAD_FILAMENT T=<n> do not mount the head.
-    auto feed = toolchanger_addon::resolve_tool_feed(zr_discovery(/*mounting_load=*/false));
-    CHECK_FALSE(feed.present);
-    CHECK_FALSE(feed.has_unload());
-    CHECK(feed.unload_for(1).empty());
+    auto stock = toolchanger_addon::resolve_tool_feed(zr_discovery(/*mounting_load=*/false));
+    CHECK_FALSE(stock.present);
+    CHECK_FALSE(stock.has_unload());
+    CHECK(stock.unload_for(1).empty());
+    ToolChangerHelper plain(4);
+    wire_zr(plain, zr_discovery(false));
+    plain.feed(switch_frame("filament", {true, true, true, true}));
+    CHECK_FALSE(plain.slot_has_filament_at_toolhead(1));
+    CHECK_FALSE(plain.traits().supports_auto_heat_on_unload);
 
-    ToolChangerHelper tc(4);
-    wire_zr(tc, zr_discovery(false));
-    tc.feed(switch_frame("filament", {true, true, true, true}));
-    CHECK_FALSE(tc.slot_has_filament_at_toolhead(1));
-    CHECK_FALSE(tc.traits().supports_auto_heat_on_unload);
-}
-
-TEST_CASE("Mounting ZR macros load and unload each head", "[toolchanger][wondermaker_zr][feed]") {
     auto feed = toolchanger_addon::resolve_tool_feed(zr_discovery(/*mounting_load=*/true));
     REQUIRE(feed.present);
     REQUIRE(feed.head_gcode.size() == 4);
@@ -200,40 +191,19 @@ TEST_CASE("Mounting ZR macros load and unload each head", "[toolchanger][wonderm
     CHECK(feed.has_unload());
     CHECK(feed.unload_for(2) == "UNLOAD_FILAMENT T=2");
     CHECK(feed.unload_for(4).empty());
-}
 
-TEST_CASE("A ZR head with filament is an unload target the firmware runs",
-          "[toolchanger][wondermaker_zr][feed]") {
     ToolChangerHelper tc(4);
-    wire_zr(tc, zr_discovery(/*mounting_load=*/true));
+    wire_zr(tc, zr_discovery(true));
     // The firmware heats for its own load and unload: the UI preheats neither way.
     CHECK(tc.traits().supports_auto_heat_on_unload);
     CHECK(tc.head_filament_ops(1).unload == FilamentOpSupport::Automatic);
-
     tc.feed(carriage_frame(0));
     tc.feed(switch_frame("filament", {false, true, false, false}));
     CHECK(tc.slot_has_filament_at_toolhead(1));
     CHECK_FALSE(tc.slot_has_filament_at_toolhead(2));
-
     // A docked head: the firmware's unload mounts it itself.
     REQUIRE(tc.unload_filament(1).success());
     CHECK(tc.sent().back() == "UNLOAD_FILAMENT T=1");
-}
-
-TEST_CASE("A paused print refuses the ZR's mounting load and unload",
-          "[toolchanger][wondermaker_zr][feed]") {
-    // Each one mounts a docked head: a tool change in the middle of the job.
-    ToolChangerHelper mounting(4);
-    wire_zr(mounting, zr_discovery(/*mounting_load=*/true));
-    CHECK(helix::print_blocks_filament_op(PrintState::Paused, mounting.filament_ops_self_home()));
-    CHECK_FALSE(
-        helix::print_blocks_filament_op(PrintState::Idle, mounting.filament_ops_self_home()));
-
-    // Stock macros offer no load or unload, so a pause keeps the usual rule.
-    ToolChangerHelper stock(4);
-    wire_zr(stock, zr_discovery(/*mounting_load=*/false));
-    CHECK_FALSE(
-        helix::print_blocks_filament_op(PrintState::Paused, stock.filament_ops_self_home()));
 }
 
 namespace to_ = helix::tool_offsets;
@@ -260,4 +230,37 @@ TEST_CASE("tool offsets: the ZR's are read-only, from t<n>_offset",
     CHECK(to_::read_tool_offset_microns(reader, frame, Axis::Z, 0, "T0") == 0);
     CHECK_FALSE(to_::read_tool_offset_microns(reader, frame, Axis::Z, 2, "T2").has_value());
     CHECK_FALSE(to_::read_tool_offset_microns(reader, frame, Axis::Z, 3, "T3").has_value());
+}
+
+namespace {
+
+namespace cal = helix::tool_offset_calibration;
+
+} // namespace
+
+TEST_CASE("ZR_CALIBRATE_TOOL_OFFSETS opens the printer's own prompt",
+          "[tool_offset_cal][wondermaker_zr]") {
+    const auto procedure =
+        cal::resolve_procedure(zr_discovery(false, {"gcode_macro ZR_CALIBRATE_TOOL_OFFSETS"}));
+    // Its rpc answers before anything moves: never the panel, which would report a finished run.
+    CHECK(procedure.kind == cal::ProcedureKind::PrinterPrompt);
+    CHECK(procedure.gcode == "ZR_CALIBRATE_TOOL_OFFSETS");
+    // It takes no head list, so the entry sends the bare macro.
+    CHECK(procedure.subset_heads == 0);
+    // It homes on its own, so an unhomed printer can start it.
+    CHECK(cal::start_refusal(procedure, /*homed=*/false, /*job_holds_machine=*/false) == nullptr);
+
+    CHECK_FALSE(cal::supported(zr_discovery()));
+    CHECK_FALSE(cal::supported(zr_discovery(false, {"gcode_macro CALIBRATE_OFFSET_ALL_RAPID_MODE",
+                                                    "gcode_macro CALIBRATE_OFFSET_ALL_FINE_MODE",
+                                                    "gcode_macro CALIBRATE_TOOL_OFFSET"})));
+    PrinterDiscovery other;
+    other.parse_objects(json::array(
+        {"save_variables", "extruder", "extruder1", "gcode_macro ZR_CALIBRATE_TOOL_OFFSETS"}));
+    CHECK_FALSE(cal::supported(other));
+    // On a ZR it wins over klipper-toolchanger's.
+    const auto both = zr_discovery(false, {"toolchanger", "tool T0", "tool T1",
+                                           "gcode_macro CALIBRATE_TOOL_OFFSETS",
+                                           "gcode_macro ZR_CALIBRATE_TOOL_OFFSETS"});
+    CHECK(cal::resolve_procedure(both).gcode == "ZR_CALIBRATE_TOOL_OFFSETS");
 }

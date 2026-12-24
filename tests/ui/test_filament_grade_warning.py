@@ -1,61 +1,22 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-"""The print-start grade dialog, driven through a real instance.
+"""The print-start grade dialog (PLA-CF loaded for a PLA job), driven through a
+real instance. It warns, the lane still maps, and the print can go on.
 
-A filled grade (CF/GF/AERO, and the particle-filled "cosmetic" grades) is a
-different thing to print than its base polymer, but it shares a compat group
-with it, so FilamentMapper::materials_match() accepts the lane and the material
-dialog never fires. filament::grades_match() runs as a second pass and raises a
-separate dialog. These tests pin the two halves of that:
-
-  test_filled_lane_warns_with_the_abrasive_direction
-      the dialog appears at all, and says the thing that protects a nozzle
-  test_filled_lane_still_maps_and_the_warning_is_click_through
-      the mapper still ROUTED to the filled lane (a grade change is a warning,
-      never a routing change) and the user can proceed
-  test_matching_lane_shows_no_grade_dialog
-      the default mock, whose lanes hold plain filaments, does not raise it
-
-The third is what makes the first two mean anything: without it, a dialog that
-fired unconditionally would pass both.
-
-HELIX_MOCK_AMS_STATE=grade puts PLA-CF in every lane. Every lane rather than
-one because a tool reaches a lane by colour match and then by POSITIONAL
-fallback over the file's whole palette -- the calibration cube's used tool is
-T2, so it lands on lane 3, not lane 1. See MOCK_ENVIRONMENT_VARIABLES.md.
-
-The cube is sliced for a centre-origin bed, which is the geometry the mock
-Voron models, so it passes the print-start fit check untouched. Each app here
-plants a fresh-mtime copy (HELIX_MOCK_GCODE_DIR); that makes it print-select
-card 0, and its metadata and tools are the cube's own.
-
-Mutation check (measured 2026-08-18, not assumed):
-  - kVariantAffixes[]: flip CF's `filled` column to false
-    -> both filled_lane tests fail, and they fail by the dialog never appearing
-       at all: PLA-CF now reads as unfilled, grades_match() accepts the lane,
-       and the print simply starts. test_matching_lane still passes, which is
-       what proves the two are measuring different things. That table is the
-       load-bearing part of the feature.
-
-The directional wording is not asserted here; the gate-level unit test in
-test_print_start_gates.cpp covers both directions.
+HELIX_MOCK_AMS_STATE=grade puts PLA-CF in every lane, since the cube's tool can
+reach any lane. The gate's two directions are in test_print_start_gates.cpp.
 """
 
 from __future__ import annotations
 
-import os
-import sys
 import time
 from pathlib import Path
 
 import pytest
 
-sys.path.insert(0, str(Path(__file__).parent))
-
-from helix.app import HelixApp, HelixCtlError  # noqa: E402
+from helix.app import HelixCtlError
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
-_BINARY = Path(os.environ.get("HELIX_UI_BINARY", str(_REPO_ROOT / "build" / "bin" / "helix-screen")))
 
 # The print-select grid, newest first. Card 0 is the planted copy of the
 # calibration cube (single used tool, plain PLA), newer than every pinned fixture.
@@ -79,29 +40,12 @@ def _plant_cube_on_bed(directory: Path) -> Path:
     return planted
 
 
-def _app_with_the_planted_cube(tmp_path, extra_env: dict[str, str]):
-    if not _BINARY.exists():
-        pytest.skip(f"{_BINARY} not built - run `make -j`")
+@pytest.fixture
+def cube_app(boot_app, tmp_path):
+    """cube_app(**env): an app whose print-select card 0 is the planted cube."""
     gcode_dir = tmp_path / "gcodes"
     _plant_cube_on_bed(gcode_dir)
-    return HelixApp(binary=_BINARY,
-                    socket_path=tmp_path / "control.sock",
-                    log_path=tmp_path / "app.log",
-                    extra_env={"HELIX_MOCK_GCODE_DIR": str(gcode_dir), **extra_env})
-
-
-@pytest.fixture
-def filled_lane_app(tmp_path):
-    """An instance whose every AMS lane holds PLA-CF."""
-    with _app_with_the_planted_cube(tmp_path, {"HELIX_MOCK_AMS_STATE": "grade"}) as app:
-        yield app
-
-
-@pytest.fixture
-def default_lane_app(tmp_path):
-    """An instance with the default mock lanes, which hold plain filament."""
-    with _app_with_the_planted_cube(tmp_path, {}) as app:
-        yield app
+    return lambda **env: boot_app(HELIX_MOCK_GCODE_DIR=str(gcode_dir), **env)
 
 
 def _await_widget(app, name: str, timeout: float = 20.0) -> None:
@@ -164,54 +108,33 @@ def _tap_print_on_the_pla_cube(app) -> None:
     _tap_print_until_a_dialog_answers(app)
 
 
-def test_filled_lane_warns_with_the_abrasive_direction(filled_lane_app):
-    _tap_print_on_the_pla_cube(filled_lane_app)
+def test_filled_lane_warns_and_the_print_can_go_on(cube_app):
+    app = cube_app(HELIX_MOCK_AMS_STATE="grade")
+    _tap_print_on_the_pla_cube(app)
 
-    message = filled_lane_app.text(_DIALOG_MESSAGE)
-    # Both materials are named: a dialog that says only "grade mismatch" leaves
-    # the user to go hunting for which lane and which grade.
-    assert "PLA-CF" in message
-    # The expected (sliced-for) material is named too, so the user sees both
-    # sides of the mismatch. Which gate classifies the mismatch is covered by
-    # test_print_start_gates.cpp; the dialogs share severity and widget names,
-    # so this test only pins what is visible end to end.
-    assert "PLA" in message.replace("PLA-CF", "")
-
-
-def test_filled_lane_still_maps_and_the_warning_is_click_through(filled_lane_app):
-    _tap_print_on_the_pla_cube(filled_lane_app)
-
-    # A grade change is a warning, not a routing change: the mapper picked the
-    # filled lane exactly as it would have picked the plain one, which is why
-    # the dialog can name a loaded material at all rather than reporting an
-    # unresolved tool.
-    message = filled_lane_app.text(_DIALOG_MESSAGE)
+    # Both the loaded and the sliced-for material are named.
+    message = app.text(_DIALOG_MESSAGE)
     assert "PLA-CF" in message
     assert "PLA" in message.replace("PLA-CF", "")
 
-    # And it is dismissible rather than a block: the primary button is live,
-    # and tapping it closes the dialog.
-    primary = filled_lane_app.state(_DIALOG_PRIMARY)
+    # A warning, not a block: the primary button is live and closes the dialog.
+    primary = app.state(_DIALOG_PRIMARY)
     assert primary["disabled"] is False
     assert primary["flags"]["hidden"] is False
-    filled_lane_app.click(_DIALOG_PRIMARY)
-    filled_lane_app.wait_idle()
+    app.click(_DIALOG_PRIMARY)
+    app.wait_idle()
     with pytest.raises(HelixCtlError):
-        filled_lane_app.geom(_DIALOG_TITLE)
+        app.geom(_DIALOG_TITLE)
 
 
-def test_matching_lane_shows_no_grade_dialog(default_lane_app):
+def test_matching_lane_shows_no_grade_dialog(cube_app):
     """The default mock's lanes hold plain filament: no grade dialog."""
-    _tap_print_on_the_pla_cube(default_lane_app)
+    app = cube_app()
+    _tap_print_on_the_pla_cube(app)
 
-    # This fixture does raise the ordinary material dialog against the default
-    # lanes (the cube's used tool falls through to an ASA lane), which is the
-    # point: a dialog is up. The loaded materials are plain, so the message
-    # never names a filled grade; gate classification is covered by
-    # test_print_start_gates.cpp. It does
-    # name the lane's actual material, which proves a mismatch dialog is up
-    # (a missing or stale dialog would have no such text).
-    assert default_lane_app.text(_DIALOG_TITLE).strip()
-    message = default_lane_app.text(_DIALOG_MESSAGE)
+    # The ordinary material dialog is up (the cube's tool falls through to an
+    # ASA lane) and it names no filled grade.
+    assert app.text(_DIALOG_TITLE).strip()
+    message = app.text(_DIALOG_MESSAGE)
     assert "ASA" in message
     assert "PLA-CF" not in message

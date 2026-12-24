@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Tests for scripts/check_doc_images.py: every doc image has a manifest entry."""
 
+import subprocess
 import sys
 import textwrap
 from pathlib import Path
@@ -29,81 +30,28 @@ def entry(path: str) -> str:
     return f"  - {{path: {path}, kind: manual, source: s, recapture: r}}\n"
 
 
-def test_resolves_relative_and_html_refs(tmp_path):
+def test_each_kind_of_problem_is_reported_and_only_real_references_count(tmp_path):
+    images = ("x", "dead", "user/a", "user/b", "user/untracked", "user/gallery")
     root = tree(
         tmp_path,
         {
-            "docs/user/guide/settings/display.md": "![a](../../../images/user/a.png)\n"
-            '<img src="../../../images/user/b.png" width="300">\n',
-            "docs/images/user/a.png": "",
-            "docs/images/user/b.png": "",
+            "README.md": "![x](docs/images/x.png) ![e](https://example.com/e.png)\n",
+            "docs/user/guide/display.md": "![a](../../images/user/a.png)\n"
+            '<img src="../../images/user/b.png" width="300"> [doc](other.md)\n',
+            "docs/devel/GALLERY.md": "![g](../images/user/gallery.png)\n",
+            "notes/scratch.md": "![u](../docs/images/user/untracked.png)\n",
+            **{f"docs/images/{i}.png": "" for i in images},
             "docs/images/doc-screenshots.yml": MANIFEST_HEAD
-            + entry("docs/images/user/a.png")
-            + entry("docs/images/user/b.png"),
-        },
-    )
-    assert find_problems(root) == []
-
-
-def test_reports_unrecipe_missing_unreferenced(tmp_path):
-    root = tree(
-        tmp_path,
-        {
-            "README.md": "![x](docs/images/x.png)\n",
-            "docs/images/x.png": "",
-            "docs/images/dead.png": "",
-            "docs/images/doc-screenshots.yml": MANIFEST_HEAD
-            + entry("docs/images/dead.png")
-            + entry("docs/images/gone.png"),
-        },
-    )
-    problems = sorted(find_problems(root))
-    assert problems == sorted(
-        [
-            "unrecipe: docs/images/x.png (referenced from README.md)",
-            "missing: docs/images/gone.png (manifest entry, file absent)",
-            "unreferenced: docs/images/dead.png",
-            "unreferenced: docs/images/gone.png",
-        ]
-    )
-
-
-def test_ignores_external_and_non_image_links(tmp_path):
-    root = tree(
-        tmp_path,
-        {
-            "docs/user/page.md": "![b](https://example.com/b.png) [doc](other.md)\n",
-            "docs/images/doc-screenshots.yml": MANIFEST_HEAD,
-        },
-    )
-    assert find_problems(root) == []
-
-
-def test_in_a_git_tree_only_tracked_pages_count(tmp_path):
-    import subprocess
-
-    root = tree(
-        tmp_path,
-        {
-            "docs/user/page.md": "no pictures\n",
-            "docs/images/user/a.png": "",
-            "docs/images/doc-screenshots.yml": MANIFEST_HEAD + entry("docs/images/user/a.png"),
-            "notes/scratch.md": "![a](../docs/images/user/a.png)\n",
+            + "".join(entry(f"docs/images/{i}.png") for i in (*images[1:], "gone")),
         },
     )
     subprocess.run(["git", "init", "-q", str(root)], check=True)
-    subprocess.run(["git", "-C", str(root), "add", "docs"], check=True)
-    # notes/scratch.md is untracked, so a.png's only reference does not count.
-    assert find_problems(root) == ["unreferenced: docs/images/user/a.png"]
-
-
-def test_an_image_only_the_generated_gallery_lists_is_unreferenced(tmp_path):
-    root = tree(
-        tmp_path,
-        {
-            "docs/devel/GALLERY.md": "![a](../images/user/a.png)\n",
-            "docs/images/user/a.png": "",
-            "docs/images/doc-screenshots.yml": MANIFEST_HEAD + entry("docs/images/user/a.png"),
-        },
-    )
-    assert find_problems(root) == ["unreferenced: docs/images/user/a.png"]
+    subprocess.run(["git", "-C", str(root), "add", "docs", "README.md"], check=True)
+    assert sorted(find_problems(root)) == sorted([
+        "unrecipe: docs/images/x.png (referenced from README.md)",
+        "missing: docs/images/gone.png (manifest entry, file absent)",
+        "unreferenced: docs/images/dead.png",
+        "unreferenced: docs/images/gone.png",
+        "unreferenced: docs/images/user/untracked.png",
+        "unreferenced: docs/images/user/gallery.png",
+    ])

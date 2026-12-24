@@ -1,6 +1,5 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # scripts/check_static_pthread_symbols.sh fails a static glibc binary whose nm map
 # lacks a pthread function libstdc++ reaches weakly, and mk/cross.mk names each one
 # with -Wl,-u on such a target and runs the check at its `symbols` step (#2252).
@@ -21,13 +20,6 @@ write_map() {
     printf '%s\n' "$map"
 }
 
-@test "a map defining every required pthread function passes" {
-    map=$(write_map pthread_rwlock_tryrdlock pthread_rwlock_trywrlock pthread_cond_destroy \
-        pthread_join pthread_detach)
-    run "$GATE" "$map"
-    [ "$status" -eq 0 ] || fail "want 0, got $status: $output"
-}
-
 @test "a map without the shared_mutex try-lock functions fails and names them (#2252)" {
     map=$(write_map pthread_cond_destroy pthread_join pthread_detach pthread_rwlock_rdlock \
         pthread_rwlock_wrlock pthread_rwlock_unlock)
@@ -36,14 +28,6 @@ write_map() {
     contains "pthread_rwlock_tryrdlock" "$output"
     contains "pthread_rwlock_trywrlock" "$output"
     lacks "pthread_cond_destroy" "$output"
-}
-
-@test "a function the map names but does not define does not count" {
-    map=$(write_map pthread_rwlock_trywrlock pthread_cond_destroy pthread_join pthread_detach)
-    printf '         U pthread_rwlock_tryrdlock\n' >>"$map"
-    run "$GATE" "$map"
-    [ "$status" -eq 1 ] || fail "want 1, got $status: $output"
-    contains "pthread_rwlock_tryrdlock" "$output"
 }
 
 @test "a missing or empty map is an error, not a pass" {

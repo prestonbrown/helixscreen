@@ -68,75 +68,42 @@ struct StubSource : DetectionSource {
 };
 } // namespace
 
-TEST_CASE_METHOD(HelixTestFixture, "DetectionManager dispatches to presenter under DeferToSource",
-                 "[detection][manager]") {
+TEST_CASE_METHOD(HelixTestFixture,
+                 "DetectionManager presents under Defer and only a dirty bed "
+                 "under Off",
+                 "[detection][manager][bed_check]") {
     auto& m = DetectionManager::instance();
     m.reset_for_test();
     auto stub = std::make_unique<StubSource>();
     auto* raw = stub.get();
     m.register_source(std::move(stub));
-    m.set_policy("stub", DetectionPolicy::DeferToSource);
-    int modal_shown = 0;
-    DetectionEvent seen;
-    m.set_presenter([&](const DetectionEvent& e, DetectionPolicy p) {
-        if (p == DetectionPolicy::DeferToSource) {
-            ++modal_shown;
-            seen = e;
+    std::vector<std::pair<DetectionKind, DetectionPolicy>> presented;
+    m.set_presenter(
+        [&](const DetectionEvent& e, DetectionPolicy p) { presented.emplace_back(e.kind, p); });
+    struct Row {
+        DetectionPolicy policy;
+        DetectionKind kind;
+        bool shown;
+    };
+    const Row rows[] = {
+        {DetectionPolicy::DeferToSource, DetectionKind::Spaghetti, true},
+        {DetectionPolicy::Off, DetectionKind::Spaghetti, false},
+        {DetectionPolicy::Off, DetectionKind::DirtyBed, true},
+    };
+    for (const Row& row : rows) {
+        CAPTURE(static_cast<int>(row.policy), static_cast<int>(row.kind));
+        presented.clear();
+        m.set_policy("stub", row.policy);
+        DetectionEvent e;
+        e.source_id = "stub";
+        e.kind = row.kind;
+        raw->fire(e);
+        REQUIRE(presented.size() == (row.shown ? 1u : 0u));
+        if (row.shown) {
+            CHECK(presented[0] == std::make_pair(row.kind, row.policy));
         }
-    });
-    DetectionEvent e;
-    e.source_id = "stub";
-    e.kind = DetectionKind::Spaghetti;
-    e.attributable = true;
-    e.already_paused = true;
-    e.message = "detected noodle";
-    raw->fire(e);
-    REQUIRE(modal_shown == 1);
-    REQUIRE(seen.kind == DetectionKind::Spaghetti);
-}
-
-TEST_CASE_METHOD(HelixTestFixture, "DetectionManager respects Off policy", "[detection][manager]") {
-    auto& m = DetectionManager::instance();
+    }
     m.reset_for_test();
-    auto stub = std::make_unique<StubSource>();
-    auto* raw = stub.get();
-    m.register_source(std::move(stub));
-    m.set_policy("stub", DetectionPolicy::Off);
-    int calls = 0;
-    m.set_presenter([&](const DetectionEvent&, DetectionPolicy) { ++calls; });
-    DetectionEvent e;
-    e.source_id = "stub";
-    e.kind = DetectionKind::Spaghetti;
-    raw->fire(e);
-    REQUIRE(calls == 0);
-}
-
-TEST_CASE_METHOD(HelixTestFixture, "DetectionManager any_available reflects sources",
-                 "[detection][manager]") {
-    auto& m = DetectionManager::instance();
-    m.reset_for_test();
-    auto stub = std::make_unique<StubSource>();
-    stub->avail = false;
-    auto* raw = stub.get();
-    m.register_source(std::move(stub));
-    REQUIRE_FALSE(m.any_available());
-    raw->avail = true;
-    REQUIRE(m.any_available());
-}
-
-TEST_CASE_METHOD(HelixTestFixture, "DetectionManager source_can_tune asks the source",
-                 "[detection][manager]") {
-    auto& m = DetectionManager::instance();
-    m.reset_for_test();
-    // StubSource leaves can_tune() at its default: no Tune button for it, and
-    // none for an id that was never registered.
-    m.register_source(std::make_unique<StubSource>());
-    REQUIRE_FALSE(m.source_can_tune("stub"));
-    REQUIRE_FALSE(m.source_can_tune("nobody"));
-
-    auto u1 = std::make_unique<U1StockSource>(nullptr);
-    m.register_source(std::move(u1));
-    REQUIRE(m.source_can_tune(U1StockSource::kSourceId));
 }
 
 TEST_CASE_METHOD(HelixTestFixture, "DetectionManager tune_source dispatches, gated on can_tune",
@@ -172,49 +139,34 @@ TEST_CASE_METHOD(HelixTestFixture, "DetectionManager tune_source dispatches, gat
     }
 }
 
-TEST_CASE_METHOD(HelixTestFixture, "DetectionManager capability probe sets U1 source available",
+TEST_CASE_METHOD(HelixTestFixture, "DetectionManager U1 capability follows the objects list",
                  "[detection][manager]") {
     auto& m = DetectionManager::instance();
     m.reset_for_test();
-
-    // U1 source starts unavailable (capable_ defaults false). No PrinterState needed:
-    // apply_objects_list_for_test() only drives the capability flag, not the observer.
+    // The capability flag needs no PrinterState.
     auto u1 = std::make_unique<U1StockSource>(nullptr);
     auto* raw = u1.get();
     m.register_source(std::move(u1));
-    REQUIRE_FALSE(raw->available());
+    CHECK_FALSE(raw->available());
+    CHECK(lv_subject_get_int(m.subject_detection_available()) == 0);
 
-    // objects.list WITHOUT defect_detection -> stays unavailable.
-    REQUIRE_FALSE(m.apply_objects_list_for_test(json::array({"gcode_move", "toolhead"})));
-    REQUIRE_FALSE(raw->available());
-
-    // objects.list WITH defect_detection -> becomes available.
-    REQUIRE(
-        m.apply_objects_list_for_test(json::array({"gcode_move", "defect_detection", "toolhead"})));
-    REQUIRE(raw->available());
-
-    // Probe again without it -> capability is re-cleared (idempotent, reflects state).
-    REQUIRE_FALSE(m.apply_objects_list_for_test(json::array({"gcode_move"})));
-    REQUIRE_FALSE(raw->available());
-}
-
-TEST_CASE_METHOD(HelixTestFixture, "DetectionManager hands every source the objects list",
-                 "[detection][manager]") {
-    auto& m = DetectionManager::instance();
-    m.reset_for_test();
-    auto stub = std::make_unique<StubSource>();
-    auto* raw = stub.get();
-    m.register_source(std::move(stub));
-
-    // Non-string entries are not object names and are dropped.
-    m.apply_objects_list_for_test(json::array({"gcode_move", 7, "toolhead"}));
-    REQUIRE(raw->listed.size() == 1);
-    CHECK(raw->listed[0] == std::vector<std::string>{"gcode_move", "toolhead"});
-
-    // A malformed answer still reaches the source, as an empty list.
-    m.apply_objects_list_for_test(json::object());
-    REQUIRE(raw->listed.size() == 2);
-    CHECK(raw->listed[1].empty());
+    struct Row {
+        json objects;
+        bool capable;
+    };
+    const Row rows[] = {
+        {json::array({"gcode_move", "toolhead"}), false},
+        {json::array({"gcode_move", "defect_detection", "toolhead"}), true},
+        {json::array({"gcode_move"}), false},
+    };
+    for (const Row& row : rows) {
+        CAPTURE(row.objects.dump());
+        CHECK(m.apply_objects_list_for_test(row.objects) == row.capable);
+        CHECK(raw->available() == row.capable);
+        CHECK(lv_subject_get_int(m.subject_detection_available()) == (row.capable ? 1 : 0));
+        // The U1's firmware pauses by itself, so the pause setting never applies.
+        CHECK(lv_subject_get_int(m.subject_detection_pause_applicable()) == 0);
+    }
 }
 
 namespace {
@@ -237,47 +189,39 @@ struct DetectionSettingsGuard {
 
 TEST_CASE_METHOD(HelixTestFixture, "DetectionManager seeds detection settings once",
                  "[detection][manager]") {
-    DetectionSettingsGuard guard;
     auto& m = DetectionManager::instance();
-    m.reset_for_test();
     auto& sm = SettingsManager::instance();
-    REQUIRE_FALSE(sm.is_detection_seeded());
-
-    SECTION("a capable source's preference is copied into the settings") {
+    struct Row {
+        const char* name;
+        bool available;
+        bool printer_prefers_off;
+        bool already_seeded;
+        bool enabled_and_pause;
+        bool seeded;
+    };
+    const Row rows[] = {
+        {"a capable source's preference is copied", true, true, false, false, true},
+        {"no stored preference keeps the defaults", true, false, false, true, true},
+        {"once seeded, never again", true, true, true, true, true},
+        {"no capable source", false, true, false, true, false},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        DetectionSettingsGuard guard;
+        m.reset_for_test();
+        REQUIRE_FALSE(sm.is_detection_seeded());
+        if (row.already_seeded) {
+            sm.mark_detection_seeded();
+        }
         auto stub = std::make_unique<StubSource>();
-        stub->pref = DetectionPreference{false, false};
+        stub->avail = row.available;
+        if (row.printer_prefers_off) {
+            stub->pref = DetectionPreference{false, false};
+        }
         m.register_source(std::move(stub));
-        CHECK_FALSE(sm.get_detection_enabled());
-        CHECK_FALSE(sm.get_detection_pause_on_detect());
-        CHECK(sm.is_detection_seeded());
-    }
-
-    SECTION("no stored preference keeps the defaults, but the seed still runs") {
-        auto stub = std::make_unique<StubSource>();
-        m.register_source(std::move(stub));
-        CHECK(sm.get_detection_enabled());
-        CHECK(sm.get_detection_pause_on_detect());
-        CHECK(sm.is_detection_seeded());
-    }
-
-    SECTION("once seeded, later starts never re-seed") {
-        sm.mark_detection_seeded();
-        sm.set_detection_enabled(true);
-        auto stub = std::make_unique<StubSource>();
-        stub->pref = DetectionPreference{false, false};
-        m.register_source(std::move(stub));
-        CHECK(sm.get_detection_enabled());
-        CHECK(sm.get_detection_pause_on_detect());
-    }
-
-    SECTION("no capable source: nothing seeds") {
-        auto stub = std::make_unique<StubSource>();
-        stub->avail = false;
-        stub->pref = DetectionPreference{false, false};
-        m.register_source(std::move(stub));
-        CHECK_FALSE(sm.is_detection_seeded());
-        CHECK(sm.get_detection_enabled());
-        CHECK(sm.get_detection_pause_on_detect());
+        CHECK(sm.get_detection_enabled() == row.enabled_and_pause);
+        CHECK(sm.get_detection_pause_on_detect() == row.enabled_and_pause);
+        CHECK(sm.is_detection_seeded() == row.seeded);
     }
 }
 
@@ -301,27 +245,6 @@ TEST_CASE_METHOD(HelixTestFixture, "DetectionManager response_for combines polic
     sm.set_detection_enabled(false);
     CHECK(m.response_for(DetectionPolicy::DeferToSource) == DetectionResponse::Suppressed);
     CHECK(m.response_for(DetectionPolicy::NotifyOnly) == DetectionResponse::Suppressed);
-}
-
-TEST_CASE_METHOD(HelixTestFixture, "DetectionManager availability subject tracks capability",
-                 "[detection][manager]") {
-    auto& m = DetectionManager::instance();
-    m.reset_for_test();
-
-    auto u1 = std::make_unique<U1StockSource>(nullptr);
-    m.register_source(std::move(u1));
-    CHECK(lv_subject_get_int(m.subject_detection_available()) == 0);
-
-    // The probe path (defect_detection present) flips both source and subject.
-    m.apply_objects_list_for_test(json::array({"defect_detection"}));
-    CHECK(lv_subject_get_int(m.subject_detection_available()) == 1);
-    // The U1's firmware pauses by itself, so even capable the pause setting
-    // does not apply to it.
-    CHECK(lv_subject_get_int(m.subject_detection_pause_applicable()) == 0);
-
-    // And back: the subject is re-evaluated on every capability refresh.
-    m.apply_objects_list_for_test(json::array({"gcode_move"}));
-    CHECK(lv_subject_get_int(m.subject_detection_available()) == 0);
 }
 
 namespace {
@@ -452,41 +375,35 @@ TEST_CASE_METHOD(HelixTestFixture, "The detection switch tells a U1 its own nood
     // The sections below run after the one-time adoption.
     sm.mark_detection_switch_adopted();
 
-    SECTION("connect with the printer already matching sends nothing") {
-        // The mock printer reports noodle.enable true, as the stock firmware does.
-        REQUIRE(sm.get_detection_enabled());
-        client.clear_gcode_script_history();
-        m.apply_objects_list_for_test(json::array({"defect_detection"}));
-        drain();
-        CHECK(client.gcode_script_history().empty());
+    SECTION("a connect sends the setting only when the printer differs") {
+        struct Row {
+            bool setting;
+            bool printer; // the mock reports noodle.enable true, as stock firmware does
+            std::vector<std::string> sent;
+        };
+        const Row rows[] = {
+            {true, true, {}},
+            {false, false, {}},
+            {false, true, {"DEFECT_DETECTION_CONFIG NOODLE_ENABLE=0"}},
+            {true, false, {"DEFECT_DETECTION_CONFIG NOODLE_ENABLE=1"}},
+        };
+        const json objects = json::array({"defect_detection"});
+        for (const Row& row : rows) {
+            CAPTURE(row.setting, row.printer);
+            sm.set_detection_enabled(row.setting);
+            client.gcode_script(row.printer ? "DEFECT_DETECTION_CONFIG NOODLE_ENABLE=1"
+                                            : "DEFECT_DETECTION_CONFIG NOODLE_ENABLE=0");
+            client.clear_gcode_script_history();
+            m.apply_objects_list_for_test(objects);
+            drain();
+            CHECK(client.gcode_script_history() == row.sent);
 
-        client.gcode_script("DEFECT_DETECTION_CONFIG NOODLE_ENABLE=0");
-        sm.set_detection_enabled(false);
-        client.clear_gcode_script_history();
-        m.apply_objects_list_for_test(json::array({"defect_detection"}));
-        drain();
-        CHECK(client.gcode_script_history().empty());
-    }
-
-    SECTION("connect with the printer differing sends the setting once") {
-        sm.set_detection_enabled(false);
-        client.clear_gcode_script_history();
-        m.apply_objects_list_for_test(json::array({"defect_detection"}));
-        drain();
-        CHECK(client.gcode_script_history() ==
-              std::vector<std::string>{"DEFECT_DETECTION_CONFIG NOODLE_ENABLE=0"});
-
-        // The printer took it, so the next connect has nothing to send.
-        client.clear_gcode_script_history();
-        m.apply_objects_list_for_test(json::array({"defect_detection"}));
-        drain();
-        CHECK(client.gcode_script_history().empty());
-
-        sm.set_detection_enabled(true);
-        m.apply_objects_list_for_test(json::array({"defect_detection"}));
-        drain();
-        CHECK(client.gcode_script_history() ==
-              std::vector<std::string>{"DEFECT_DETECTION_CONFIG NOODLE_ENABLE=1"});
+            // The printer took it, so the next connect has nothing to send.
+            client.clear_gcode_script_history();
+            m.apply_objects_list_for_test(objects);
+            drain();
+            CHECK(client.gcode_script_history().empty());
+        }
     }
 
     SECTION("a printer without the module is never told") {
@@ -502,64 +419,6 @@ TEST_CASE_METHOD(HelixTestFixture, "The detection switch tells a U1 its own nood
 
     set_moonraker_client(nullptr);
     m.reset_for_test();
-}
-
-TEST_CASE_METHOD(HelixTestFixture, "DetectionManager bed check needs a source that has one",
-                 "[detection][manager][bed_check]") {
-    auto& m = DetectionManager::instance();
-    m.reset_for_test();
-    // Capable, but with no switchable bed check (the K2's shape).
-    m.register_source(std::make_unique<StubSource>());
-    CHECK(lv_subject_get_int(m.subject_detection_available()) == 1);
-    CHECK(lv_subject_get_int(m.subject_bed_check_available()) == 0);
-    m.reset_for_test();
-}
-
-TEST_CASE_METHOD(HelixTestFixture, "A dirty bed reaches the presenter under policy Off",
-                 "[detection][manager][bed_check]") {
-    auto& m = DetectionManager::instance();
-    m.reset_for_test();
-    auto stub = std::make_unique<StubSource>();
-    auto* raw = stub.get();
-    m.register_source(std::move(stub));
-    m.set_policy("stub", DetectionPolicy::Off);
-    std::vector<DetectionKind> presented;
-    m.set_presenter([&](const DetectionEvent& e, DetectionPolicy) { presented.push_back(e.kind); });
-
-    DetectionEvent e;
-    e.source_id = "stub";
-    e.kind = DetectionKind::Spaghetti;
-    raw->fire(e);
-    CHECK(presented.empty());
-
-    e.kind = DetectionKind::DirtyBed;
-    raw->fire(e);
-    REQUIRE(presented.size() == 1);
-    CHECK(presented[0] == DetectionKind::DirtyBed);
-    m.reset_for_test();
-}
-
-TEST_CASE_METHOD(HelixTestFixture, "A detection's pause is not open to the runout surfaces",
-                 "[detection][manager][bed_check]") {
-    auto& m = DetectionManager::instance();
-    m.reset_for_test();
-    CHECK_FALSE(helix::non_filament_pause::explained());
-
-    auto stub = std::make_unique<StubSource>();
-    auto* raw = stub.get();
-    m.register_source(std::move(stub));
-    CHECK_FALSE(helix::non_filament_pause::explained());
-
-    raw->explains = true;
-    CHECK(m.pause_explained_by_detection());
-    CHECK(helix::non_filament_pause::explained());
-
-    // An incapable source's word does not count.
-    raw->avail = false;
-    CHECK_FALSE(helix::non_filament_pause::explained());
-
-    m.reset_for_test();
-    CHECK_FALSE(helix::non_filament_pause::explained());
 }
 
 TEST_CASE_METHOD(HelixTestFixture, "DetectionManager bed check switch waits for the printer",
@@ -599,6 +458,10 @@ TEST_CASE_METHOD(HelixTestFixture, "DetectionManager bed check switch waits for 
                           6000);
     }
 
+    // The settings screen's switch asks through the manager too
+    raw->pending_set = nullptr;
+    helix::detection::apply_bed_check_switch(lv_subject_get_int(enabled) == 0);
+    CHECK(raw->pending_set);
     m.reset_for_test();
 }
 
@@ -634,25 +497,6 @@ TEST_CASE_METHOD(HelixTestFixture,
     m.reset_for_test();
 }
 
-TEST_CASE_METHOD(HelixTestFixture, "The Bed Check switch asks the printer through the manager",
-                 "[detection][manager][bed_check][2044]") {
-    auto& m = DetectionManager::instance();
-    m.reset_for_test();
-    auto stub = std::make_unique<StubSource>();
-    auto* raw = stub.get();
-    raw->bed = true;
-    m.register_source(std::move(stub));
-    lv_subject_t* enabled = m.subject_bed_check_enabled();
-    REQUIRE(lv_subject_get_int(enabled) == 1);
-
-    apply_bed_check_switch(false);
-
-    // The row follows at once; the source holds the switch until the printer answers.
-    CHECK(lv_subject_get_int(enabled) == 0);
-    CHECK(raw->pending_set);
-    m.reset_for_test();
-}
-
 TEST_CASE_METHOD(HelixTestFixture, "Built-in source table registers each source with its policy",
                  "[detection][manager]") {
     auto& m = DetectionManager::instance();
@@ -674,6 +518,10 @@ TEST_CASE_METHOD(HelixTestFixture, "Built-in source table registers each source 
     CHECK_FALSE(m.any_available());
     m.apply_objects_list_for_test(json::array({"defect_detection"}));
     CHECK(m.any_available());
+
+    // The next printer's sources replace these: nothing carries over.
+    register_builtin_sources(m, nullptr);
+    CHECK_FALSE(m.any_available());
 
     sm.set_detection_policy_u1(saved);
     m.reset_for_test();

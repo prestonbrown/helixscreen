@@ -15,10 +15,6 @@
 #   - mk/cross.mk:  (optional) can source this instead of the hand-maintained
 #     RELEASE_ASSETS whitelist.
 #
-#   - tests/unit/test_packaging_manifest.cpp:  regression test asserts this
-#     output matches a filesystem walk so new subdirs can't silently drop
-#     out of packages.
-#
 # Usage:   scripts/gen-packaging-manifest.sh [PROJECT_ROOT]
 # Default PROJECT_ROOT is the parent of this script's directory.
 

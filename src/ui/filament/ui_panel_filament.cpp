@@ -358,14 +358,19 @@ FilamentPanel::FilamentPanel(PrinterState& printer_state, IMoonrakerAPI* api)
     });
 
     // Re-evaluate Load/Unload/Purge gating whenever live AMS load state changes:
-    // the aggregate filament_loaded flag and the active-slot index.
-    // Both are static AmsState subjects — no SubjectLifetime token needed.
+    // the aggregate filament_loaded flag, the active-slot index, and a slot's
+    // presence or material, which a spool pushed in or pulled out changes alone.
+    // All are static AmsState subjects — no SubjectLifetime token needed.
     ams_loaded_observer_ = observe<int>(
         AmsState::instance().get_filament_loaded_subject(), this,
         [](FilamentPanel* self, int) { self->update_filament_op_buttons(); },
         AmsState::instance().get_subjects_lifetime());
     ams_current_slot_observer_ = observe<int>(
         AmsState::instance().get_current_slot_subject(), this,
+        [](FilamentPanel* self, int) { self->update_filament_op_buttons(); },
+        AmsState::instance().get_subjects_lifetime());
+    ams_slots_observer_ = observe<int>(
+        AmsState::instance().get_slots_version_subject(), this,
         [](FilamentPanel* self, int) { self->update_filament_op_buttons(); },
         AmsState::instance().get_subjects_lifetime());
 
@@ -432,6 +437,10 @@ void FilamentPanel::init_subjects() {
                                subjects_); // true (cold at start)
         UI_MANAGED_SUBJECT_STRING(warning_temps_subject_, warning_temps_buf_, warning_temps_buf_,
                                   "filament_warning_temps", subjects_);
+        UI_MANAGED_SUBJECT_STRING(manual_heat_text_subject_, manual_heat_text_buf_,
+                                  manual_heat_text_buf_, "filament_manual_heat_text", subjects_);
+        UI_MANAGED_SUBJECT_INT(change_needs_heat_subject_, 1, "filament_change_needs_heat",
+                               subjects_);
         UI_MANAGED_SUBJECT_STRING(safety_warning_text_subject_, safety_warning_text_buf_,
                                   safety_warning_text_buf_, "filament_safety_warning_text",
                                   subjects_);
@@ -543,6 +552,7 @@ void FilamentPanel::deinit_subjects() {
     }
     ams_loaded_observer_.reset();
     ams_current_slot_observer_.reset();
+    ams_slots_observer_.reset();
     // Watches PrinterState's print_state_enum, a subject tests deinit between
     // cases — must be released alongside the AmsState guards above.
     print_active_observer_.reset();
@@ -876,11 +886,11 @@ void FilamentPanel::observe_breakpoint_rebuilds() {
 
 void FilamentPanel::observe_speed_dropdown_moves() {
     // The extrude speed dropdown sits in the Operations heading or, where
-    // landscape hides the heading for several heads, in the heads row: an
-    // <if> pair on target_tool_multi_head builds exactly one. A head-count
-    // change rebuilds that pair synchronously, and LVGL notifies observers in
-    // registration order, so this one must register after the pair's: every
-    // orientation flip builds a fresh pair, hence the re-registration from
+    // landscape hides the heading for several heads, beside the lengths (in
+    // the head strip on the narrowest screens): <if>s on target_tool_multi_head build
+    // exactly one. A head-count change rebuilds them synchronously, and LVGL
+    // notifies observers in registration order, so this one must register
+    // after theirs: every orientation flip builds fresh ones, hence the re-registration from
     // bind_widgets() each time. The registration fire re-finds the dropdown,
     // which is harmless.
     lv_subject_t* multi_head_subject = lv_xml_get_subject(nullptr, "target_tool_multi_head");
@@ -1035,8 +1045,14 @@ void FilamentPanel::update_safety_warning_text() {
     std::snprintf(safety_warning_text_buf_, sizeof(safety_warning_text_buf_),
                   lv_tr("Heat to at least %s for filament operations"),
                   helix::units::format_display_temp(min_extrude_temp_).c_str());
+    char manual[sizeof(manual_heat_text_buf_)] = {};
+    std::snprintf(manual, sizeof(manual), lv_tr("Heat to %s to purge or extrude"),
+                  helix::units::format_display_temp(min_extrude_temp_).c_str());
     if (subjects_initialized_) {
         lv_subject_set_string(&safety_warning_text_subject_, safety_warning_text_buf_);
+        lv_subject_set_string(&manual_heat_text_subject_, manual);
+    } else {
+        std::memcpy(manual_heat_text_buf_, manual, sizeof(manual));
     }
 }
 
@@ -1052,6 +1068,8 @@ void FilamentPanel::update_safety_state() {
 
     lv_subject_set_int(&extrusion_allowed_subject_, allowed ? 1 : 0);
     lv_subject_set_int(&safety_warning_visible_subject_, show_warning ? 1 : 0);
+    lv_subject_set_int(&change_needs_heat_subject_,
+                       show_warning && !filament_change_heats_itself() ? 1 : 0);
 
     spdlog::trace("[{}] Safety state updated: allowed={}, known_spool={} (temp={}°C)", get_name(),
                   allowed, has_known_spool, nozzle_current_);
@@ -1147,6 +1165,12 @@ void FilamentPanel::sync_target_tool_ui() {
     }
     update_target_tool_action();
     update_filament_op_buttons();
+    // More heads than the strip holds drag sideways; the aimed one stays in view.
+    const std::string tab =
+        fmt::format("tool_target_cell_{}", helix::ui::TargetTool::instance().head());
+    if (lv_obj_t* cell = panel_ ? lv_obj_find_by_name(panel_, tab.c_str()) : nullptr) {
+        lv_obj_scroll_to_view(cell, LV_ANIM_OFF);
+    }
 }
 
 bool FilamentPanel::target_is_mounted() const {
@@ -1205,9 +1229,9 @@ void FilamentPanel::update_target_tool_action() {
     }
     const auto& ts = helix::ToolState::instance();
     AmsBackend* backend = AmsState::instance().get_backend();
-    const auto action = helix::ui::decide_target_tool_action(target_tool(), ts.active_tool_index(),
-                                                             ts.has_multiple_toolheads(),
-                                                             usable_tool_park(backend) != nullptr);
+    const auto action = helix::ui::decide_target_tool_action(
+        target_tool(), ts.active_tool_index(), ts.has_multiple_toolheads(),
+        usable_tool_park(backend) != nullptr, backend && backend->heads_are_fixed());
     lv_subject_set_int(&target_tool_action_subject_, static_cast<int>(action));
 }
 
@@ -1992,6 +2016,14 @@ void FilamentPanel::handle_purge_button() {
         return;
     }
 
+    // A macro that would be refused for want of a tool heats nothing first.
+    const auto& macro = StandardMacros::instance().get(StandardMacroSlot::Purge);
+    if (!macro.is_empty() &&
+        helix::ui::refuse_macro_without_tool(macro.get_macro(), helix::ui::ParamPolicy::Prompt,
+                                             target_tool())) {
+        return;
+    }
+
     run_after_preheat(helix::ui::FilamentHeatOp::Purge, &FilamentPanel::execute_purge);
 }
 
@@ -2018,7 +2050,7 @@ void FilamentPanel::execute_purge() {
         // FilamentPanel is an immortal singleton, so [this] outlives the shared
         // param modal's retained callback [L012] and the purge preamble's.
         helix::ui::dispatch_filament_macro(
-            macro_name, helix::ui::ParamPolicy::Prompt,
+            macro_name, helix::ui::ParamPolicy::Prompt, target_tool(),
             [this, macro_name](const MacroParamResult& result) {
                 // The button spins and the guard holds through the preamble too;
                 // run_filament_macro() re-arms it for the purge itself.
@@ -2349,13 +2381,13 @@ void FilamentPanel::update_filament_op_buttons() {
 
     // Whether a print blocks the op is print_blocks_filament_op(), the mirror of
     // AmsSubscriptionBackend::refuse_if_printing(). PRINTING always blocks;
-    // PAUSED blocks only on a backend whose filament macro homes itself (AD5X
-    // IFS). Reading the raw print_active subject here would grey the buttons
-    // through every runout pause on every other backend — i.e. exactly when the
-    // user needs them.
+    // PAUSED blocks only on a backend whose filament macro homes itself or mounts
+    // a head (paused_refuses_filament_ops()). Reading the raw print_active subject here would grey
+    // the buttons through every runout pause on every other backend — i.e. exactly when the user
+    // needs them.
     const auto lifecycle = printer_state_.print_state().get_print_lifecycle();
     const bool print_blocks_op =
-        helix::ui::print_blocks_filament_op(lifecycle, backend->filament_ops_self_home());
+        helix::ui::print_blocks_filament_op(lifecycle, backend->paused_refuses_filament_ops());
 
     // check_preconditions() refuses on a busy AMS *before* it even looks at the
     // print state, and an op can be started from the AMS panel or by the printer
@@ -2408,7 +2440,8 @@ void FilamentPanel::update_filament_op_buttons() {
                   slot, state.slot_is_loaded,
                   state.slot_has_filament ? (*state.slot_has_filament ? "yes" : "no") : "unknown",
                   state.system_busy, print_blocks_op, static_cast<int>(lifecycle),
-                  backend->filament_ops_self_home(), gating.load_disabled, gating.unload_disabled);
+                  backend->paused_refuses_filament_ops(), gating.load_disabled,
+                  gating.unload_disabled);
 }
 
 void FilamentPanel::handle_spool_preset_button() {
@@ -2431,6 +2464,8 @@ void FilamentPanel::handle_spool_preset_button() {
     const auto& mat = cached_active_material_->material_info;
     nozzle_target_ = mat.nozzle_recommended();
     bed_target_ = mat.bed_temp;
+    chamber_target_ = helix::temperature_rules::degrees_to_deci(
+        helix::presets::chamber_request(mat.chamber_temp_c, printer_state_.temperature_state()));
 
     // Deselect all fixed presets
     selected_material_ = -1;
@@ -2448,15 +2483,7 @@ void FilamentPanel::handle_spool_preset_button() {
     execute_material_preheat(
         api_, plan,
         [this]() {
-            send_nozzle_target();
-            const auto bed = helix::presets::heater_targets(bed_target_).bed;
-            if (auto* c = get_temperature_controller(); c && bed) {
-                c->set_target(helix::HeaterType::Bed, static_cast<double>(*bed),
-                              {.toast = true, .on_success = [t = *bed]() {
-                                   NOTIFY_SUCCESS(lv_tr("Bed target set to {}"),
-                                                  helix::units::format_display_temp(t));
-                               }});
-            }
+            send_preset_targets();
             spdlog::info("[{}] Spool preset applied: {} (nozzle={}°C, bed={}°C)", get_name(),
                          cached_active_material_->display_name, nozzle_target_, bed_target_);
         },
@@ -2613,6 +2640,18 @@ bool FilamentPanel::is_extrusion_allowed() const {
         return true;
     }
     return helix::ui::temperature::is_extrusion_safe(nozzle_current_, min_extrude_temp_);
+}
+
+bool FilamentPanel::filament_change_heats_itself() const {
+    AmsBackend* backend = AmsState::instance().get_backend();
+    // A refused op sends nothing, so it waits for no heat either.
+    const auto self_heats = [backend](const helix::ui::FilamentOpPlan& plan,
+                                      StandardMacroSlot slot) {
+        return plan.tier == helix::ui::FilamentTier::Refused ||
+               helix::ui::preheat_skip_reason(plan, slot, backend) != helix::ui::PreheatSkip::None;
+    };
+    return self_heats(current_load_plan(), StandardMacroSlot::LoadFilament) &&
+           self_heats(current_unload_plan(), StandardMacroSlot::UnloadFilament);
 }
 
 bool FilamentPanel::has_known_op_material() const {

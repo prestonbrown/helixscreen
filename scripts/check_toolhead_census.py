@@ -1,20 +1,22 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""The toolhead-safety census from tests/unit/test_job_holds_machine.cpp, in seconds.
+"""Every control that moves the machine is locked while a job owns the toolhead.
 
-Mirrors the test's five XML cases: every ui_xml/ file that declares a control
-sits in exactly one of the two census tables, kGuardedFiles or
-kNoMachineControlFiles, and no row is stale; each guarded file carries exactly
-its row's moves_machine="true" count, spelled "true"; a no-machine file carries
-no moves_machine attribute; no <bind_state_*> disables a control on the raw
-print_active subject; and no XML names the job_holds_machine subject. The
-Catch2 test is the authority; this reads the tables, markers, constants and the
-print_active subject name out of that same .cpp, so the two cannot disagree,
-and answers at commit time instead of at the end of a full test run. A missing
-or unparseable test file is a failure, never a pass.
+scripts/toolhead_census.txt lists each ui_xml/ file that declares a control, with
+how many moves_machine="true" guards it carries, or "-" when nothing in it commands
+the printer. This fails on:
+  - a file with a control and no row, or a row whose file has no control
+  - a guard count that differs from the row, or a guard in a "-" file
+  - moves_machine with any value but "true": the engine reads all but "false" as true
+  - moves_machine="$prop" where the component declares no such prop, which would
+    expand to nothing and drop every caller's guard
+  - a control disabled on print_active, which reads 0 throughout a host-side
+    pre-print block while the toolhead homes and probes
+  - job_holds_machine spelled by hand
+  - a derived guard on a control not listed in DERIVED
 
 usage: check_toolhead_census.py [--staged-only] [--root DIR]
-  --staged-only  read ui_xml/ and the test from the tree the commit will create
+  --staged-only  read the tree the commit will create
 """
 
 from __future__ import annotations
@@ -27,120 +29,97 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from staged_content import read_index_blobs, tree_files  # noqa: E402
 
-TEST_PATH = "tests/unit/test_job_holds_machine.cpp"
-STRING_RE = re.compile(r'"((?:[^"\\]|\\.)*)"')
+CENSUS_PATH = "scripts/toolhead_census.txt"
+
+# What makes a control: a handler, a container made clickable, a widget clickable by nature.
+CONTROL_MARKERS = (
+    'callback="', 'clickable="true"', "<ui_button", "<lv_button", "<ui_switch", "<lv_switch",
+    "<lv_slider", "<lv_dropdown", "<lv_checkbox", "<lv_roller", "<text_input", "<lv_textarea",
+    "<modal_button_row")
+SUBJECT = "job_holds_machine"
+RAW_SUBJECT = "print_active"
+DISABLED = 'state="disabled"'
+GUARD = 'moves_machine="true"'
+GUARD_NAME = 'moves_machine="'
+SOCKET = 'moves_machine="$'
+
+# A guard published from C++ for a control whose risk depends on what a tap would do now, and
+# the only controls that may carry it. Save Z-Offset's machine-wide save restarts Klipper; a
+# per-material save moves nothing.
+DERIVED = {
+    '<bind_state_if_eq subject="z_offset_save_motion_blocked" state="disabled" ref_value="1"/>': {
+        ("ui_xml/header_bar.xml", "header_save_z_offset"),
+        ("ui_xml/controls_panel.xml", "btn_save_z_offset"),
+        ("ui_xml/components/panel_widget_z_offset.xml", "z_offset_save_wide"),
+        ("ui_xml/components/panel_widget_z_offset.xml", "z_offset_save_full"),
+    },
+}
 
 
-def unescape(s: str) -> str:
-    return re.sub(r"\\(.)", r"\1", s)
+def parse_census(text: str) -> tuple[dict[str, int], list[str], list[str]]:
+    """(guard count by guarded file, files that command nothing, problems)."""
+    guarded, none, problems = {}, [], []
+    for n, line in enumerate(text.splitlines(), 1):
+        if not line.strip() or line.startswith("#"):
+            continue
+        m = re.fullmatch(r"(\d+|-)\s+(\S+)", line.strip())
+        if not m:
+            problems.append(f"{CENSUS_PATH}:{n}: want '<count or -> <path>', got {line!r}")
+        elif m[2] in guarded or m[2] in none:
+            problems.append(f"{m[2]} has two rows in {CENSUS_PATH}")
+        elif m[1] == "-":
+            none.append(m[2])
+        else:
+            guarded[m[2]] = int(m[1])
+    if not problems and not (guarded and none):
+        problems.append(f"{CENSUS_PATH} lists no guarded files, or no files without a guard")
+    return guarded, none, problems
 
 
-def block(src: str, opener: str, closer: str) -> str:
-    start = src.find(opener)
-    if start < 0:
-        raise ValueError(f"{TEST_PATH}: cannot find {opener!r}")
-    end = src.find(closer, start + len(opener))
-    return src[start + len(opener):end]
-
-
-def constant(src: str, name: str) -> str:
-    m = re.search(r"constexpr const char\* " + name + r' = "((?:[^"\\]|\\.)*)";', src)
-    if not m:
-        raise ValueError(f"{TEST_PATH}: cannot find {name}")
-    return unescape(m.group(1))
-
-
-def parse_test(src: str) -> dict:
-    guarded = {unescape(p): int(n) for p, n in re.findall(
-        r'\{"((?:[^"\\]|\\.)*)",\s*(\d+)\}', block(src, "kGuardedFiles[] = {", "};"))}
-    none = [unescape(s) for s in STRING_RE.findall(
-        block(src, "kNoMachineControlFiles[] = {", "};"))]
-    markers = [unescape(s) for s in STRING_RE.findall(
-        block(src, "bool declares_a_control(const std::string& xml) {", "if (xml.find"))]
-    # kDerivedGuards entries are {binding, proof, uses array, count}; strings may
-    # be split across adjacent C++ literals, which concatenate. Each uses array
-    # lists the (file, widget) controls the binding may sit on.
-    derived = []
-    uses = {}
-    lit = r'(?:"(?:[^"\\]|\\.)*"\s*)+'
-    for name, body in re.findall(r"constexpr DerivedGuardUse (\w+)\[\] = \{(.*?)\};", src, re.S):
-        uses[name] = [(unescape(f), unescape(w)) for f, w in
-                      re.findall(r'\{"((?:[^"\\]|\\.)*)",\s*"((?:[^"\\]|\\.)*)"\}', body)]
-    if src.find("kDerivedGuards[] = {") >= 0:
-        body = block(src, "kDerivedGuards[] = {", "};")
-        for binding, _proof, use_name in re.findall(
-                r"\{\s*(" + lit + r"),\s*(" + lit + r"),\s*(\w+)", body):
-            derived.append(("".join(unescape(p) for p in STRING_RE.findall(binding)),
-                            uses.get(use_name, [])))
-    raw = re.search(r'bind\.find\("((?:[^"\\]|\\.)*)"\) == std::string::npos', src)
-    if not raw:
-        raise ValueError(f"{TEST_PATH}: cannot find the raw print subject the binds are checked for")
-    return {
-        "subject": constant(src, "kSubject"),
-        "disabled": constant(src, "kDisabled"),
-        "raw_subject": unescape(raw.group(1)),
-        "guarded": guarded,
-        "none": none,
-        "markers": markers,
-        "guard": constant(src, "kGuardAttribute"),
-        "guard_name": constant(src, "kGuardAttributeName"),
-        "socket": constant(src, "kSocketGuard"),
-        "derived": derived,
-    }
-
-
-def check(test_src: str, xml: dict[str, str]) -> list[str]:
-    t = parse_test(test_src)
-    if not t["markers"] or not t["guarded"] or not t["none"]:
-        return [f"{TEST_PATH}: the census tables or control markers parsed empty; "
-                "update scripts/check_toolhead_census.py to the test's new shape"]
-    problems = []
-    classified = set(t["guarded"])
-    for path in t["none"]:
-        if path in classified:
-            problems.append(f"{path} appears in both census tables")
-        classified.add(path)
-
-    bears = {p for p, text in xml.items() if any(m in text for m in t["markers"])}
+def check(census: str, xml: dict[str, str]) -> list[str]:
+    guarded, none, problems = parse_census(census)
+    if problems:
+        return problems
+    classified = set(guarded) | set(none)
+    bears = {p for p, text in xml.items() if any(m in text for m in CONTROL_MARKERS)}
     unclassified = sorted(bears - classified)
     if unclassified:
         problems.append(
-            "These files declare a control and are in neither census table:"
+            "These files declare a control and have no row:"
             + "".join(f"\n  {p}" for p in unclassified)
-            + "\nAdd each to kGuardedFiles with the number of toolhead guards its controls "
-              "carry, or to kNoMachineControlFiles to state that none of them commands the "
-              f"printer. Both tables are in {TEST_PATH}.")
+            + f"\nAdd each to {CENSUS_PATH} with the number of toolhead guards its controls "
+              'carry, or "-" to state that none of them commands the printer.')
     stale = sorted(classified - bears)
     if stale:
         problems.append(
-            "These census rows name a file that is gone or no longer declares a control:"
+            f"These {CENSUS_PATH} rows name a file that is gone or no longer declares a control:"
             + "".join(f"\n  {p}" for p in stale) + "\nDrop the row.")
 
     def attrs(text: str) -> int:
-        return text.count(t["guard_name"]) - text.count(t["socket"])
+        return text.count(GUARD_NAME) - text.count(SOCKET)
 
-    for path, want in sorted(t["guarded"].items()):
+    for path, want in sorted(guarded.items()):
         text = xml.get(path)
         if text is None:
             continue
-        spelled = text.count(t["guard"])
-        have = spelled + sum(text.count(d) for d, _ in t["derived"])
+        spelled = text.count(GUARD)
+        have = spelled + sum(text.count(d) for d in DERIVED)
         if attrs(text) != spelled:
             problems.append(f'{path} carries {attrs(text)} moves_machine attributes but {spelled} '
                             'spelled "true". Spell it "true" or drop the attribute.')
         elif have != want:
             problems.append(f"{path} pins {want} toolhead guards and carries {have}. If a "
-                            "control was legitimately added or removed, update its "
-                            f"kGuardedFiles row in {TEST_PATH}.")
-    for path in t["none"]:
+                            "control was legitimately added or removed, update its row in "
+                            f"{CENSUS_PATH}.")
+    for path in none:
         text = xml.get(path)
-        derived_here = sum(text.count(d) for d, _ in t["derived"]) if text is not None else 0
+        derived_here = sum(text.count(d) for d in DERIVED) if text is not None else 0
         if text is not None and (attrs(text) or derived_here):
             problems.append(f"{path} carries {attrs(text)} moves_machine attributes and "
                             f"{derived_here} derived guards, so a control in it does command "
-                            "the printer. Move its row to kGuardedFiles with that count.")
+                            f"the printer. Give its row in {CENSUS_PATH} that count.")
     for path, text in sorted(xml.items()):
-        for binding, allowed in t["derived"]:
+        for binding, allowed in DERIVED.items():
             at = text.find(binding)
             while at >= 0:
                 name_at = text.rfind('name="', 0, at)
@@ -150,25 +129,29 @@ def check(test_src: str, xml: dict[str, str]) -> list[str]:
                     widget = text[start:text.find('"', start)]
                 if (path, widget) not in allowed:
                     problems.append(f"{path}: {widget or 'a control'} carries {binding}, which "
-                                    "is allowlisted only for the controls its kDerivedGuards "
-                                    'entry names. A control that moves the machine carries '
+                                    "is allowed only on the controls DERIVED names. "
+                                    'A control that moves the machine carries '
                                     'moves_machine="true".')
                 at = text.find(binding, at + len(binding))
-        mentions = text.count(t["subject"])
+        for prop in re.findall(re.escape(SOCKET) + r'([^"]*)"', text):
+            if f'<prop name="{prop}"' not in text:
+                problems.append(f'{path} forwards moves_machine="${prop}" and declares no such '
+                                "prop, so every caller's guard is dropped.")
+        mentions = text.count(SUBJECT)
         if mentions:
-            problems.append(f'{path} names {t["subject"]} {mentions} times. Carry the guard as '
+            problems.append(f'{path} names {SUBJECT} {mentions} times. Carry the guard as '
                             'moves_machine="true" on the control, and say the rest in words '
                             'that are not the subject name.')
         for bind in state_binds(text):
-            if t["disabled"] in bind and t["raw_subject"] in bind:
-                problems.append(f'{path} disables a control on {t["raw_subject"]}, which reads '
+            if DISABLED in bind and RAW_SUBJECT in bind:
+                problems.append(f'{path} disables a control on {RAW_SUBJECT}, which reads '
                                 '0 throughout a host-side pre-print block while the toolhead '
                                 f'homes and probes: {bind}')
     return problems
 
 
 def state_binds(xml: str) -> list[str]:
-    """Each <bind_state_* element in the file, as raw text, as the test slices it."""
+    """Each <bind_state_* element in the file, as raw text."""
     binds, pos = [], 0
     while (pos := xml.find("<bind_state_", pos)) != -1:
         end = xml.find("/>", pos)
@@ -182,18 +165,18 @@ def state_binds(xml: str) -> list[str]:
 
 def load(root: Path, staged: bool) -> tuple[str, dict[str, str]]:
     if staged:
-        test_src = dict(read_index_blobs([TEST_PATH], root)).get(TEST_PATH, "")
+        census = dict(read_index_blobs([CENSUS_PATH], root)).get(CENSUS_PATH, "")
         xml = {p: s for p, s in tree_files(None, ("ui_xml",), root)
                if p.endswith(".xml") and "/." not in p}
-        return test_src, xml
-    test_file = root / TEST_PATH
-    test_src = test_file.read_text(encoding="utf-8") if test_file.is_file() else ""
+        return census, xml
+    census_file = root / CENSUS_PATH
+    census = census_file.read_text(encoding="utf-8") if census_file.is_file() else ""
     xml = {}
     for f in sorted((root / "ui_xml").rglob("*.xml")):
         rel = f.relative_to(root).as_posix()
         if "/." not in rel:
             xml[rel] = f.read_text(encoding="utf-8", errors="replace")
-    return test_src, xml
+    return census, xml
 
 
 def main() -> int:
@@ -202,19 +185,13 @@ def main() -> int:
     ap.add_argument("--root", default=".")
     args = ap.parse_args()
     root = Path(args.root).resolve()
-    test_src, xml = load(root, args.staged_only)
-    if not test_src:
-        where = "the index" if args.staged_only else str(root)
-        print(f"❌ Toolhead-safety census: {TEST_PATH} is not in {where}; the census tables "
-              "live there. Restore it, or update scripts/check_toolhead_census.py to their "
-              "new home.")
+    census, xml = load(root, args.staged_only)
+    if not xml:
+        print("❌ Toolhead-safety census: no ui_xml files found")
         return 1
-    try:
-        problems = check(test_src, xml)
-    except ValueError as e:
-        problems = [f"{e}; update scripts/check_toolhead_census.py to the test's new shape"]
+    problems = check(census, xml)
     if problems:
-        print("❌ Toolhead-safety census ([job_holds_machine]):")
+        print("❌ Toolhead-safety census:")
         for p in problems:
             print("   " + p.replace("\n", "\n   "))
         return 1

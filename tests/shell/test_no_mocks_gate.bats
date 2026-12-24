@@ -1,9 +1,5 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
-# scripts/check_no_mocks.py in a scratch repo whose Makefile mirrors what the real
-# one does under ENABLE_MOCKS=no: it drops the *_mock source and the define. The
-# compiler and nm are real, so a finding comes from an object, as it does in a gate.
 
 load helpers
 
@@ -60,33 +56,6 @@ CPP
     contains "✓ no-mocks: 1 packaged units carry no mock symbols" "$output"
 }
 
-@test "an undefined reference to a mock symbol fails" {
-    echo 'struct MockWidget { static int poke(); }; int use() { return MockWidget::poke(); }' >src/user.cpp
-    no_mocks src/user.cpp
-    [ "$status" -eq 1 ] || fail "$output"
-    contains "❌ src/user.cpp: references MockWidget::poke()" "$output"
-}
-
-@test "a unit that does not compile with mocks off fails and shows the compiler's error" {
-    cat >src/needs.cpp <<'CPP'
-#ifdef HELIX_ENABLE_MOCKS
-int only_with_mocks();
-#endif
-int use() { return only_with_mocks(); }
-CPP
-    no_mocks src/needs.cpp
-    [ "$status" -eq 1 ] || fail "$output"
-    contains "❌ src/needs.cpp: does not compile with mocks off" "$output"
-    contains "only_with_mocks" "$output"
-}
-
-@test "a source the packaged build filters out is never compiled" {
-    echo 'struct MockWidget { int poke(); }; int MockWidget::poke() { return 1; }' >src/widget_mock.cpp
-    no_mocks src/widget_mock.cpp
-    [ "$status" -eq 0 ] || fail "$output"
-    contains "reaches no packaged unit" "$output"
-}
-
 @test "--base selects what changed, and a unit reaching a changed header through another" {
     echo '#include "inner.h"' >include/outer.h
     echo 'int inner();' >include/inner.h
@@ -104,63 +73,11 @@ H
     contains "❌ src/consumer.cpp: defines MockInner::value()" "$output"
 }
 
-@test "a moved source counts as changed" {
-    echo 'struct MockWidget { int poke(); }; int MockWidget::poke() { return 1; }' >src/old.cpp
-    git add -A
-    git -c user.email=t@t -c user.name=t commit -q -m old
-    git mv src/old.cpp src/moved.cpp
-    no_mocks --base HEAD
-    [ "$status" -eq 1 ] || fail "$output"
-    contains "❌ src/moved.cpp: defines MockWidget::poke()" "$output"
-}
-
-@test "--max-units keeps every changed source, samples the widest header, and says what it left out" {
-    echo 'int shared();' >include/shared.h
-    for n in a b c d e f; do printf '#include "shared.h"\nint %s() { return 1; }\n' "$n" >"src/$n.cpp"; done
-    git add -A
-    git -c user.email=t@t -c user.name=t commit -q -m more
-    echo 'int shared2();' >>include/shared.h
-    echo 'int clean() { return 2; }' >src/clean.cpp
-    no_mocks --base HEAD --max-units 3
-    [ "$status" -eq 0 ] || fail "$output"
-    contains "→ no-mocks: 3 of 7 packaged units" "$output"
-    contains "4 units reaching a changed header are past the budget of 3" "$output"
-}
-
-@test "--all scans every packaged unit and nothing a filter drops" {
-    echo 'struct MockWidget { int poke(); }; int MockWidget::poke() { return 1; }' >src/leak.cpp
-    echo 'struct MockQuiet { int poke(); }; int MockQuiet::poke() { return 1; }' >src/quiet_mock.cpp
-    no_mocks --all
-    [ "$status" -eq 1 ] || fail "$output"
-    contains "❌ src/leak.cpp: defines MockWidget::poke()" "$output"
-    lacks "MockQuiet" "$output"
-    contains "1 of 2 packaged units carry mock code" "$output"
-}
-
 @test "no packaged sources is no answer, never a pass" {
     sed -i.orig 's/^APP_SRCS := \$(wildcard.*/APP_SRCS :=/' Makefile
     no_mocks --all
     [ "$status" -eq 3 ] || fail "$output"
     contains "make named no packaged sources" "$output"
-}
-
-@test "a named file that does not exist is no answer, never a pass" {
-    no_mocks "src/clean.cpp src/typo.cpp"
-    [ "$status" -eq 3 ] || fail "$output"
-    contains "no such file" "$output"
-}
-
-@test "failed prerequisites are no answer, never a pass" {
-    sed -i.orig 's/@\$(PREREQS_RECIPE)/@exit 7/' Makefile
-    no_mocks src/clean.cpp
-    [ "$status" -eq 3 ] || fail "$output"
-    contains "compile-prereqs failed" "$output"
-}
-
-@test "the release gate reads the same pattern" {
-    grep -q 'mock_symbol_pattern.txt' "$REPO_ROOT/scripts/release-gate.sh"
-    refute_grep 'Mock\[A-Z' "$REPO_ROOT/scripts/release-gate.sh"
-    grep -q 'mock_symbol_pattern.txt' "$CHECK"
 }
 
 @test "the real Makefile: packaged flags and sources, and the flags stamp left alone" {

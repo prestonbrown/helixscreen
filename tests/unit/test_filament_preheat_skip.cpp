@@ -1,23 +1,9 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_filament_preheat_skip.cpp
- * @brief When a dispatch surface must NOT heat the hotend itself.
- *
- * Run with: ./build/bin/helix-tests "[filament][preheat]"
- *
- * Three independent reasons to skip a preheat:
- *
- *   - the user said their own macros heat ("Allow cold load/unload"),
- *   - the AMS backend heats on load,
- *   - the stock macro about to run heats in its own body.
- *
- * The tier is load-bearing in two of the three: a macro that heats itself is
- * only a reason to skip when the macro is what actually runs. A rule that
- * ignored the tier would suppress the preheat on the backend and raw-gcode
- * paths too, where nothing but us heats and Klipper rejects the extrusion.
- */
+// When a dispatch surface must not heat the hotend itself: the user's cold load setting, a
+// backend that heats, or a stock macro that heats in its own body. The last two count only on
+// the tier that actually runs; anywhere else a skipped preheat is a cold extrude.
 
 #include "../lvgl_test_fixture.h"
 #include "ams_backend_afc.h"
@@ -25,20 +11,31 @@
 #include "ams_backend_happy_hare.h"
 #include "ams_backend_snapmaker.h"
 #include "ams_backend_toolchanger.h"
+#include "filament_database.h"
 #include "filament_macro_profiles.h"
 #include "filament_op_dispatch.h"
 #include "filament_op_execute.h"
+#include "filament_op_slot_resolver.h"
 #include "printer_discovery.h"
 #include "safety_settings_manager.h"
 #include "standard_macros.h"
+
+#include <memory>
+#include <optional>
+#include <string>
+#include <utility>
 
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"
 
 using json = nlohmann::json;
+using helix::SlotInfo;
+using helix::SlotStatus;
 using helix::ui::FilamentOpPlan;
 using helix::ui::FilamentTier;
+using helix::ui::load_preheat_temp;
 using helix::ui::PreheatSkip;
+using helix::ui::resolve_load_preheat_material;
 
 namespace {
 
@@ -88,132 +85,194 @@ struct PreheatSkipFixture : public LVGLTestFixture {
 
 } // namespace
 
-// Which macro names carry the "heats itself" claim
-
-TEST_CASE("macro_heats_hotend: QIDI's stock load/unload heat in their own body",
-          "[filament][preheat]") {
-    // M604 sets the hotend with `M104 S{hotendtemp}`; M603 heats before it
-    // retracts, which is why AmsBackendQidi drives it as `M603 S<temp>`.
-    REQUIRE(helix::filament_macros::macro_heats_hotend("M604"));
-    REQUIRE(helix::filament_macros::macro_heats_hotend("M603"));
-}
-
-TEST_CASE("macro_heats_hotend: Klipper macro names are case-insensitive", "[filament][preheat]") {
-    REQUIRE(helix::filament_macros::macro_heats_hotend("m604"));
-    REQUIRE(helix::filament_macros::macro_heats_hotend("m603"));
-}
-
-TEST_CASE("macro_heats_hotend: a generic name proves nothing about the body",
-          "[filament][preheat]") {
-    // The whole table rests on the name being a firmware-specific spelling. A
-    // name any user could write themselves says nothing about whether the body
-    // heats, and guessing wrong here means a cold extrude Klipper refuses.
-    // Those users are served by "Allow cold load/unload" instead.
-    REQUIRE_FALSE(helix::filament_macros::macro_heats_hotend("LOAD_FILAMENT"));
-    REQUIRE_FALSE(helix::filament_macros::macro_heats_hotend("UNLOAD_FILAMENT"));
-    REQUIRE_FALSE(helix::filament_macros::macro_heats_hotend("M701"));
-    REQUIRE_FALSE(helix::filament_macros::macro_heats_hotend("M702"));
-    REQUIRE_FALSE(helix::filament_macros::macro_heats_hotend(""));
-}
-
-// preheat_skip_reason
-
-TEST_CASE_METHOD(PreheatSkipFixture, "preheat_skip_reason: the user's setting outranks every tier",
-                 "[filament][preheat]") {
-    detect_with({"LOAD_FILAMENT"});
-    helix::SafetySettingsManager::instance().set_allow_cold_extrude(true);
-
-    // Including RawGcode, which no detection covers: the user is telling us they
-    // want the cold pull (#978), and only they can know that.
-    for (FilamentTier tier :
-         {FilamentTier::AmsBackend, FilamentTier::Macro, FilamentTier::RawGcode}) {
-        ColdBackend backend;
-        REQUIRE(helix::ui::preheat_skip_reason(plan_at(tier), StandardMacroSlot::LoadFilament,
-                                               &backend) == PreheatSkip::UserOverride);
+TEST_CASE_METHOD(PreheatSkipFixture, "preheat_skip_reason: who heats, by tier and operation",
+                 "[filament][preheat][skip]") {
+    using helix::ui::AmsCall;
+    constexpr auto kAms = FilamentTier::AmsBackend;
+    constexpr auto kMacro = FilamentTier::Macro;
+    constexpr auto kRaw = FilamentTier::RawGcode;
+    constexpr auto kLoadSlot = StandardMacroSlot::LoadFilament;
+    constexpr auto kUnloadSlot = StandardMacroSlot::UnloadFilament;
+    // Only AFC claims to heat on load; its TOOL_UNLOAD heats too.
+    enum Kind { kNoBackend, kAfc, kHappyHare, kToolChanger, kCfs, kU1 };
+    struct Row {
+        const char* name;
+        FilamentTier tier;
+        AmsCall call;
+        const char* macro;
+        Kind backend;
+        bool cold_allowed; // the user's own setting, which outranks every tier (#978)
+        PreheatSkip want;
+    };
+    const Row rows[] = {
+        {"user setting, backend", kAms, AmsCall::Load, "LOAD_FILAMENT", kHappyHare, true,
+         PreheatSkip::UserOverride},
+        {"user setting, macro", kMacro, AmsCall::Load, "LOAD_FILAMENT", kHappyHare, true,
+         PreheatSkip::UserOverride},
+        {"user setting, raw gcode", kRaw, AmsCall::Load, "LOAD_FILAMENT", kHappyHare, true,
+         PreheatSkip::UserOverride},
+        {"AFC load", kAms, AmsCall::Load, "LOAD_FILAMENT", kAfc, false,
+         PreheatSkip::BackendSelfHeats},
+        {"AFC swap", kAms, AmsCall::ChangeTool, "LOAD_FILAMENT", kAfc, false,
+         PreheatSkip::BackendSelfHeats},
+        {"AFC unload", kAms, AmsCall::Unload, "LOAD_FILAMENT", kAfc, false,
+         PreheatSkip::BackendSelfHeats},
+        {"AFC bypassed to the macro", kMacro, AmsCall::Load, "LOAD_FILAMENT", kAfc, false,
+         PreheatSkip::None},
+        {"Happy Hare load", kAms, AmsCall::Load, "LOAD_FILAMENT", kHappyHare, false,
+         PreheatSkip::None},
+        {"Happy Hare unload", kAms, AmsCall::Unload, "LOAD_FILAMENT", kHappyHare, false,
+         PreheatSkip::None},
+        {"no backend", kAms, AmsCall::Load, "LOAD_FILAMENT", kNoBackend, false, PreheatSkip::None},
+        {"tool changer load", kAms, AmsCall::Load, "LOAD_FILAMENT", kToolChanger, false,
+         PreheatSkip::None},
+        // M604 commands its own temperature, but only where it is what runs.
+        {"self-heating macro", kMacro, AmsCall::Load, "M604", kNoBackend, false,
+         PreheatSkip::MacroSelfHeats},
+        {"raw gcode beside it", kRaw, AmsCall::Load, "M604", kNoBackend, false, PreheatSkip::None},
+        {"refused plan", FilamentTier::Refused, AmsCall::Load, "M604", kNoBackend, false,
+         PreheatSkip::None},
+        {"ordinary macro", kMacro, AmsCall::Load, "LOAD_FILAMENT", kNoBackend, false,
+         PreheatSkip::None},
+    };
+    const auto make = [](Kind kind) -> std::unique_ptr<helix::AmsBackend> {
+        switch (kind) {
+        case kAfc:
+            return std::make_unique<AutoHeatBackend>();
+        case kHappyHare:
+            return std::make_unique<ColdBackend>();
+        case kToolChanger:
+            return std::make_unique<helix::AmsBackendToolChanger>(nullptr, nullptr);
+        case kCfs:
+            return std::make_unique<helix::printer::AmsBackendCfs>(nullptr, nullptr);
+        case kU1:
+            return std::make_unique<helix::AmsBackendSnapmaker>(nullptr, nullptr);
+        case kNoBackend:
+            break;
+        }
+        return nullptr;
+    };
+    const auto reason = [&](const Row& row, int ams_arg) {
+        detect_with({row.macro});
+        helix::SafetySettingsManager::instance().set_allow_cold_extrude(row.cold_allowed);
+        FilamentOpPlan plan = plan_at(row.tier);
+        plan.ams_call = row.call;
+        plan.ams_arg = ams_arg;
+        const auto backend = make(row.backend);
+        const auto slot = row.call == AmsCall::Unload ? kUnloadSlot : kLoadSlot;
+        return helix::ui::preheat_skip_reason(plan, slot, backend.get());
+    };
+    const int unset = FilamentOpPlan{}.ams_arg;
+    for (const Row& row : rows) {
+        INFO(row.name);
+        CHECK(reason(row, unset) == row.want);
     }
-}
 
-TEST_CASE_METHOD(PreheatSkipFixture, "preheat_skip_reason: backend auto-heat, tier 1 only",
-                 "[filament][preheat]") {
-    detect_with({"LOAD_FILAMENT"});
-    AutoHeatBackend backend;
-
-    REQUIRE(helix::ui::preheat_skip_reason(plan_at(FilamentTier::AmsBackend),
-                                           StandardMacroSlot::LoadFilament,
-                                           &backend) == PreheatSkip::BackendSelfHeats);
-
-    // A seated machine loads by swapping, and the backend heats for that too.
-    FilamentOpPlan swap = plan_at(FilamentTier::AmsBackend);
-    swap.ams_call = helix::ui::AmsCall::ChangeTool;
-    REQUIRE(helix::ui::preheat_skip_reason(swap, StandardMacroSlot::LoadFilament, &backend) ==
-            PreheatSkip::BackendSelfHeats);
-
-    // An unload answers to its own claim, which AFC's TOOL_UNLOAD makes too.
-    FilamentOpPlan unload = plan_at(FilamentTier::AmsBackend);
-    unload.ams_call = helix::ui::AmsCall::Unload;
-    REQUIRE(helix::ui::preheat_skip_reason(unload, StandardMacroSlot::UnloadFilament, &backend) ==
-            PreheatSkip::BackendSelfHeats);
-
-    // The same backend is no reason to skip once bypass has dropped the op past
-    // tier 1 — the backend is not what runs there.
-    REQUIRE(helix::ui::preheat_skip_reason(plan_at(FilamentTier::Macro),
-                                           StandardMacroSlot::LoadFilament,
-                                           &backend) == PreheatSkip::None);
-}
-
-TEST_CASE_METHOD(PreheatSkipFixture, "preheat_skip_reason: a backend that does not heat",
-                 "[filament][preheat]") {
-    detect_with({"LOAD_FILAMENT"});
-    ColdBackend backend;
-    REQUIRE(helix::ui::preheat_skip_reason(plan_at(FilamentTier::AmsBackend),
-                                           StandardMacroSlot::LoadFilament,
-                                           &backend) == PreheatSkip::None);
-
-    // No backend at all cannot be one that heats.
-    REQUIRE(helix::ui::preheat_skip_reason(plan_at(FilamentTier::AmsBackend),
-                                           StandardMacroSlot::LoadFilament,
-                                           nullptr) == PreheatSkip::None);
-}
-
-TEST_CASE_METHOD(PreheatSkipFixture, "preheat_skip_reason: a self-heating macro, tier 2 only",
-                 "[filament][preheat]") {
-    // A QIDI whose op has fallen through to the macro tier: M604 is what runs,
-    // and it commands its own temperature. Preheating in front of it makes the
-    // user wait twice and settles on OUR material temp first.
-    detect_with({"M604"});
-    REQUIRE(StandardMacros::instance().get(StandardMacroSlot::LoadFilament).get_macro() == "M604");
-
-    REQUIRE(helix::ui::preheat_skip_reason(plan_at(FilamentTier::Macro),
-                                           StandardMacroSlot::LoadFilament,
-                                           nullptr) == PreheatSkip::MacroSelfHeats);
-
-    // Not on the raw-gcode fallback: a bare G1 E move needs the hotend above
-    // min_extrude_temp or Klipper rejects it, and no macro runs there to heat.
-    REQUIRE(helix::ui::preheat_skip_reason(plan_at(FilamentTier::RawGcode),
-                                           StandardMacroSlot::LoadFilament,
-                                           nullptr) == PreheatSkip::None);
-}
-
-TEST_CASE_METHOD(PreheatSkipFixture, "preheat_skip_reason: an ordinary macro still preheats",
-                 "[filament][preheat]") {
-    detect_with({"LOAD_FILAMENT"});
-    REQUIRE(helix::ui::preheat_skip_reason(plan_at(FilamentTier::Macro),
-                                           StandardMacroSlot::LoadFilament,
-                                           nullptr) == PreheatSkip::None);
-}
-
-TEST_CASE_METHOD(PreheatSkipFixture, "preheat_skip_reason: a refused plan heats nothing",
-                 "[filament][preheat]") {
-    // Nothing is about to run, so there is nothing to be redundant with. The
-    // caller returns on the refusal before it ever asks, but answering None here
-    // keeps "skip" from ever meaning "dispatch".
-    detect_with({"M604"});
-    REQUIRE(helix::ui::preheat_skip_reason(plan_at(FilamentTier::Refused),
-                                           StandardMacroSlot::LoadFilament,
-                                           nullptr) == PreheatSkip::None);
+    // No CFS unload script we send heats; the bypass one ends in a raw retract. The U1's
+    // AUTO_FEEDING unload heats, and with no slot to name it runs the bare leaf, which does not.
+    const Row cfs{"CFS unload", kAms,  AmsCall::Unload,  "LOAD_FILAMENT",
+                  kCfs,         false, PreheatSkip::None};
+    CHECK(reason(cfs, helix::ui::kExternalSpoolSlot) == PreheatSkip::None);
+    CHECK(reason(cfs, 0) == PreheatSkip::None);
+    const Row u1{"U1 unload", kAms,  AmsCall::Unload,  "LOAD_FILAMENT",
+                 kU1,         false, PreheatSkip::None};
+    CHECK(reason(u1, -1) == PreheatSkip::None);
+    helix::AmsBackendSnapmaker snapmaker(nullptr, nullptr);
+    CHECK(snapmaker.unload_heats_hotend(0));
+    CHECK_FALSE(snapmaker.unload_heats_hotend(-1));
 }
 
 // needs_prerequisite_home
+
+TEST_CASE_METHOD(PreheatSkipFixture, "needs_prerequisite_home: what runs decides whether we home",
+                 "[filament][preheat][homing]") {
+    // A user's own macro runs as it is (#1819); M604 opens with its own _CG28. A backend
+    // composing either can add unguarded moves, so the backend tier inherits neither answer.
+    const struct {
+        const char* macro;
+        StandardMacroSlot slot;
+        FilamentTier tier;
+        bool homed;
+        bool home;
+    } rows[] = {
+        {"LOAD_FILAMENT", StandardMacroSlot::LoadFilament, FilamentTier::Macro, false, false},
+        {"UNLOAD_FILAMENT", StandardMacroSlot::UnloadFilament, FilamentTier::Macro, false, false},
+        {"M604", StandardMacroSlot::LoadFilament, FilamentTier::Macro, false, false},
+        {"M604", StandardMacroSlot::LoadFilament, FilamentTier::AmsBackend, false, true},
+        {"LOAD_FILAMENT", StandardMacroSlot::LoadFilament, FilamentTier::AmsBackend, false, true},
+        {"LOAD_FILAMENT", StandardMacroSlot::LoadFilament, FilamentTier::AmsBackend, true, false},
+    };
+    // Happy Hare does not delegate homing to the printer.
+    ColdBackend backend;
+    for (const auto& row : rows) {
+        CAPTURE(row.macro, row.homed, row.tier == FilamentTier::Macro);
+        detect_with({row.macro});
+        CHECK(helix::ui::needs_prerequisite_home(plan_at(row.tier), row.slot, &backend,
+                                                 row.homed) == row.home);
+    }
+}
+
+namespace {
+
+SlotInfo lane(const std::string& material) {
+    SlotInfo s;
+    s.material = material;
+    s.status = material.empty() ? SlotStatus::EMPTY : SlotStatus::AVAILABLE;
+    return s;
+}
+
+/// The catalog's own recommended temp for a material.
+int db_recommended(const std::string& material) {
+    auto m = filament::find_material(material);
+    REQUIRE(m.has_value());
+    return m->nozzle_recommended();
+}
+
+} // namespace
+
+// A load pushes cold filament through the melt zone, the highest-viscosity demand the hotend
+// sees: at nozzle_min that grinds and jams.
+TEST_CASE("Load preheat uses the recommended temp, not the bottom of the window",
+          "[filament][preheat]") {
+    auto petg = filament::find_material("PETG");
+    REQUIRE(petg.has_value());
+    CHECK(load_preheat_temp(*petg) == petg->nozzle_recommended());
+    CHECK(load_preheat_temp(*petg) > petg->nozzle_min);
+    CHECK(load_preheat_temp(*petg) <= petg->nozzle_max);
+
+    // A picked catalog product heats to its own temp over the lane's: SUNLU PLA+ 2.0 in the
+    // bundled catalog prints at 220. An unknown material heats to the lane's own minimum.
+    SlotInfo picked = lane("PLA");
+    picked.catalog_id = "sunlu-pla-plus-2-0";
+    picked.nozzle_temp_min = 215;
+    picked.nozzle_temp_max = 215;
+    SlotInfo unknown = lane("Unobtainium-9000");
+    unknown.nozzle_temp_min = 235;
+    const SlotInfo named = lane("PETG");
+
+    const std::pair<const SlotInfo*, int> rows[] = {
+        {&named, db_recommended("PETG")}, {&picked, 220}, {&unknown, 235}};
+    for (const auto& [slot, temp] : rows) {
+        INFO(slot->material);
+        const auto resolved = resolve_load_preheat_material(0, slot, nullptr);
+        REQUIRE(resolved.has_value());
+        CHECK(resolved->temp_c == temp);
+    }
+}
+
+// A firmware-specific spelling says the body heats. A name any user could write says nothing,
+// and guessing wrong means a cold extrude Klipper refuses.
+TEST_CASE("macro_heats_hotend: only QIDI's stock load and unload heat in their own body",
+          "[filament][preheat]") {
+    for (const char* name : {"M604", "M603", "m604"}) {
+        INFO(name);
+        CHECK(helix::filament_macros::macro_heats_hotend(name));
+    }
+    for (const char* name : {"LOAD_FILAMENT", "UNLOAD_FILAMENT", "M701", "M702", ""}) {
+        INFO(name);
+        CHECK_FALSE(helix::filament_macros::macro_heats_hotend(name));
+    }
+}
 
 TEST_CASE("prerequisite_home_needed: homes only for a backend or profile that needs it",
           "[filament][homing]") {
@@ -246,105 +305,4 @@ TEST_CASE("prerequisite_home_needed: homes only for a backend or profile that ne
     CHECK(helix::ui::prerequisite_home_needed(row.tier, row.toolhead_homed,
                                               row.backend_delegates_homing,
                                               row.macro_needs_home_first) == row.expect_home);
-}
-
-TEST_CASE_METHOD(PreheatSkipFixture,
-                 "needs_prerequisite_home: an unrecognized load macro runs unhomed as it is",
-                 "[filament][preheat][homing]") {
-    detect_with({"LOAD_FILAMENT"});
-    REQUIRE_FALSE(helix::filament_macros::macro_needs_home_first("LOAD_FILAMENT"));
-    REQUIRE_FALSE(helix::ui::needs_prerequisite_home(plan_at(FilamentTier::Macro),
-                                                     StandardMacroSlot::LoadFilament, nullptr,
-                                                     /*toolhead_homed=*/false));
-}
-
-TEST_CASE_METHOD(PreheatSkipFixture,
-                 "needs_prerequisite_home: an unrecognized unload macro runs unhomed as it is",
-                 "[filament][preheat][homing]") {
-    detect_with({"UNLOAD_FILAMENT"});
-    REQUIRE_FALSE(helix::ui::needs_prerequisite_home(plan_at(FilamentTier::Macro),
-                                                     StandardMacroSlot::UnloadFilament, nullptr,
-                                                     /*toolhead_homed=*/false));
-}
-
-TEST_CASE_METHOD(PreheatSkipFixture, "needs_prerequisite_home: a macro carrying its own home",
-                 "[filament][preheat][homing]") {
-    // M604 opens with _CG28, so a G28 of ours in front of it adds nothing.
-    detect_with({"M604"});
-    REQUIRE_FALSE(helix::filament_macros::macro_needs_home_first("M604"));
-    REQUIRE_FALSE(helix::ui::needs_prerequisite_home(plan_at(FilamentTier::Macro),
-                                                     StandardMacroSlot::LoadFilament, nullptr,
-                                                     /*toolhead_homed=*/false));
-
-    // The claim is about that macro run alone. A backend merely composing it can
-    // add unguarded moves of its own, so tier 1 does not inherit the answer.
-    AutoHeatBackend backend;
-    REQUIRE(helix::ui::needs_prerequisite_home(plan_at(FilamentTier::AmsBackend),
-                                               StandardMacroSlot::LoadFilament, &backend,
-                                               /*toolhead_homed=*/false));
-}
-
-TEST_CASE_METHOD(PreheatSkipFixture, "needs_prerequisite_home: a backend that does not delegate",
-                 "[filament][preheat][homing]") {
-    // Happy Hare and QIDI Box both answer delegates_homing_to_printer() false;
-    // only AFC with [AFC] auto_home set answers true, and this one has no config
-    // loaded, so it reads false too.
-    detect_with({"LOAD_FILAMENT"});
-    ColdBackend backend;
-    REQUIRE(helix::ui::needs_prerequisite_home(plan_at(FilamentTier::AmsBackend),
-                                               StandardMacroSlot::LoadFilament, &backend,
-                                               /*toolhead_homed=*/false));
-    REQUIRE_FALSE(helix::ui::needs_prerequisite_home(plan_at(FilamentTier::AmsBackend),
-                                                     StandardMacroSlot::LoadFilament, &backend,
-                                                     /*toolhead_homed=*/true));
-}
-
-TEST_CASE_METHOD(PreheatSkipFixture, "preheat_skip_reason: an unload answers to the unload claim",
-                 "[filament][preheat][skip]") {
-    FilamentOpPlan unload = plan_at(FilamentTier::AmsBackend);
-    unload.ams_call = helix::ui::AmsCall::Unload;
-
-    // Happy Hare claims neither, so the UI heats for its unload.
-    ColdBackend cold;
-    REQUIRE_FALSE(cold.supports_auto_heat_on_unload());
-    CHECK(helix::ui::preheat_skip_reason(unload, StandardMacroSlot::UnloadFilament, &cold) ==
-          PreheatSkip::None);
-
-    // AFC's TOOL_UNLOAD heats the extruder itself.
-    helix::AmsBackendAfc afc(nullptr, nullptr);
-    REQUIRE(afc.supports_auto_heat_on_unload());
-    CHECK(helix::ui::preheat_skip_reason(unload, StandardMacroSlot::UnloadFilament, &afc) ==
-          PreheatSkip::BackendSelfHeats);
-
-    // The unload claim alone is no reason to skip a load on a backend that
-    // does not claim that too.
-    helix::AmsBackendToolChanger changer(nullptr, nullptr);
-    REQUIRE_FALSE(changer.supports_auto_heat_on_unload());
-    FilamentOpPlan load = plan_at(FilamentTier::AmsBackend);
-    CHECK(helix::ui::preheat_skip_reason(load, StandardMacroSlot::LoadFilament, &changer) ==
-          PreheatSkip::None);
-}
-
-TEST_CASE_METHOD(PreheatSkipFixture, "preheat_skip_reason: an unload claim is per unload",
-                 "[filament][preheat][skip]") {
-    FilamentOpPlan unload = plan_at(FilamentTier::AmsBackend);
-    unload.ams_call = helix::ui::AmsCall::Unload;
-
-    // No CFS unload script we send heats; the bypass one ends in a raw retract.
-    helix::printer::AmsBackendCfs cfs(nullptr, nullptr);
-    unload.ams_arg = helix::ui::kExternalSpoolSlot;
-    CHECK(helix::ui::preheat_skip_reason(unload, StandardMacroSlot::UnloadFilament, &cfs) ==
-          PreheatSkip::None);
-    unload.ams_arg = 0;
-    CHECK(helix::ui::preheat_skip_reason(unload, StandardMacroSlot::UnloadFilament, &cfs) ==
-          PreheatSkip::None);
-
-    // The U1's AUTO_FEEDING unload heats; with no slot to name it falls back to
-    // the bare INNER_FILAMENT_UNLOAD leaf, which does not.
-    helix::AmsBackendSnapmaker u1(nullptr, nullptr);
-    CHECK(u1.unload_heats_hotend(0));
-    CHECK_FALSE(u1.unload_heats_hotend(-1)); // nothing loaded to resolve
-    unload.ams_arg = -1;
-    CHECK(helix::ui::preheat_skip_reason(unload, StandardMacroSlot::UnloadFilament, &u1) ==
-          PreheatSkip::None);
 }

@@ -361,36 +361,68 @@ void render_axis_labels(lv_layer_t* layer, const bed_mesh_renderer_t* renderer, 
     }
 }
 
-void draw_axis_tick_label(lv_layer_t* layer, lv_draw_label_dsc_t* label_dsc, int screen_x,
-                          int screen_y, int offset_x, int offset_y, double value,
-                          [[maybe_unused]] int canvas_width, [[maybe_unused]] int canvas_height,
-                          bool use_decimals) {
-    // Let LVGL handle clipping via the layer's clip area
-    // (screen coordinates include layer_offset so manual bounds check would be wrong)
-
-    // Format label text (use decimal format for Z-axis heights)
-    // Handle -0 by treating small negative values as 0
-    double display_value = (std::fabs(value) < 0.005) ? 0.0 : value;
-    char label_text[12];
-    if (use_decimals) {
-        snprintf(label_text, sizeof(label_text), "%.2f", display_value);
-    } else {
-        snprintf(label_text, sizeof(label_text), "%.0f", display_value);
+void select_non_overlapping_boxes(const lv_area_t* boxes, size_t count, bool* keep) {
+    for (size_t i = 0; i < count; i++) {
+        keep[i] = true;
+        for (size_t j = 0; j < i; j++) {
+            if (keep[j] && boxes[i].x1 <= boxes[j].x2 && boxes[j].x1 <= boxes[i].x2 &&
+                boxes[i].y1 <= boxes[j].y2 && boxes[j].y1 <= boxes[i].y2) {
+                keep[i] = false;
+                break;
+            }
+        }
     }
-    label_dsc->text = label_text;
-    label_dsc->text_length = static_cast<uint32_t>(strlen(label_text));
-
-    // Calculate label area with offsets (wider for decimal values)
-    lv_area_t label_area;
-    label_area.x1 = screen_x + offset_x;
-    label_area.y1 = screen_y + offset_y;
-    label_area.x2 =
-        label_area.x1 + (use_decimals ? kTickLabelWidthDecimal : kTickLabelWidthInteger);
-    label_area.y2 = label_area.y1 + kTickLabelHeight;
-
-    // Let LVGL handle clipping via the layer's clip area
-    lv_draw_label(layer, label_dsc, &label_area);
 }
+
+namespace {
+
+/// One axis number: its text and the box its glyphs fill.
+struct TickLabel {
+    char text[12];
+    lv_area_t draw_area; ///< The area the label is drawn into, centered text
+    lv_area_t text_box;  ///< The glyphs' box, padded by kTickLabelGap
+};
+
+constexpr int kTickLabelGap = 1; // Clear pixels kept between two drawn numbers
+constexpr size_t kMaxTickLabels = 32;
+
+/// Digit advance of the tick font, read once per font. Every glyph in a tick
+/// number ('-', '.', digits) is at most this wide, so a box built from it never
+/// undershoots the drawn text.
+int tick_glyph_advance(const lv_font_t* font) {
+    static const lv_font_t* cached_font = nullptr;
+    static int cached_advance = 0;
+    if (font != cached_font) {
+        cached_advance = static_cast<int>(lv_font_get_glyph_width(font, '0', 0));
+        cached_font = font;
+    }
+    return cached_advance;
+}
+
+bool make_tick_label(TickLabel& out, int glyph_advance, int line_height, int screen_x, int screen_y,
+                     int offset_x, int offset_y, double value, bool use_decimals) {
+    // Handle -0 by treating small negative values as 0
+    const double display_value = (std::fabs(value) < 0.005) ? 0.0 : value;
+    const int len =
+        snprintf(out.text, sizeof(out.text), use_decimals ? "%.2f" : "%.0f", display_value);
+    // A UI scale grows the font past the authored box; the box grows with it around the
+    // same center, or the number would break onto a second line.
+    const int authored_w = use_decimals ? kTickLabelWidthDecimal : kTickLabelWidthInteger;
+    const int text_w = len * glyph_advance;
+    const int box_w = std::max(authored_w, text_w);
+    out.draw_area.x1 = screen_x + offset_x - (box_w - authored_w) / 2;
+    out.draw_area.y1 = screen_y + offset_y;
+    out.draw_area.x2 = out.draw_area.x1 + box_w;
+    out.draw_area.y2 = out.draw_area.y1 + std::max(kTickLabelHeight, line_height);
+    const int pad_left = (box_w - text_w) / 2;
+    out.text_box.x1 = out.draw_area.x1 + pad_left - kTickLabelGap;
+    out.text_box.x2 = out.draw_area.x1 + pad_left + text_w + kTickLabelGap;
+    out.text_box.y1 = out.draw_area.y1 - kTickLabelGap;
+    out.text_box.y2 = out.draw_area.y2 + kTickLabelGap;
+    return len > 0;
+}
+
+} // namespace
 
 void render_numeric_axis_ticks(lv_layer_t* layer, const bed_mesh_renderer_t* renderer,
                                int canvas_width, int canvas_height) {
@@ -445,44 +477,24 @@ void render_numeric_axis_ticks(lv_layer_t* layer, const bed_mesh_renderer_t* ren
     constexpr int kZLabelOffsetX = -38;
     constexpr int kZLabelOffsetY = -6;
 
-    // Draw X-axis tick labels along FRONT edge of the grid, pushed outward
-    // Only label every other tick (0, 100, 200... not 50, 150, 250) to reduce crowding
-    int x_tick_index = 0;
-    for (double x_mm = x_grid_start; x_mm <= x_grid_end + 0.001; x_mm += tick_spacing) {
-        if (x_tick_index % 2 == 0) {
-            double x_world = helix::mesh::printer_x_to_world_x(x_mm, bed_center_x, coord_scale);
-            // Push outward from front edge (+Y direction in world space)
-            bed_mesh_point_3d_t tick = bed_mesh_projection_project_3d_to_2d(
-                x_world, y_max_world + kTickLabelOutwardOffset, floor_z, canvas_width,
-                canvas_height, &renderer->view_state);
-            draw_axis_tick_label(layer, &label_dsc, tick.screen_x, tick.screen_y, kXLabelOffsetX,
-                                 kXLabelOffsetY, x_mm, canvas_width, canvas_height);
+    // Collected in priority order, then thinned so no two drawn numbers overlap: the ends of
+    // the Z scale first, then its middle, then X and Y.
+    TickLabel labels[kMaxTickLabels];
+    size_t count = 0;
+    const int advance = tick_glyph_advance(label_dsc.font);
+    const int line_height = static_cast<int>(lv_font_get_line_height(label_dsc.font));
+    auto add = [&](int screen_x, int screen_y, int off_x, int off_y, double value, bool decimals) {
+        if (count < kMaxTickLabels && make_tick_label(labels[count], advance, line_height, screen_x,
+                                                      screen_y, off_x, off_y, value, decimals)) {
+            count++;
         }
-        x_tick_index++;
-    }
+    };
 
-    // Draw Y-axis tick labels along RIGHT edge of the grid, pushed outward
-    // Only label every other tick to reduce crowding
-    int y_tick_index = 0;
-    for (double y_mm = y_grid_start; y_mm <= y_grid_end + 0.001; y_mm += tick_spacing) {
-        if (y_tick_index % 2 == 0) {
-            double y_world = helix::mesh::printer_y_to_world_y(y_mm, bed_center_y, coord_scale);
-            // Push outward from right edge (+X direction in world space)
-            bed_mesh_point_3d_t tick = bed_mesh_projection_project_3d_to_2d(
-                x_max_world + kTickLabelOutwardOffset, y_world, floor_z, canvas_width,
-                canvas_height, &renderer->view_state);
-            draw_axis_tick_label(layer, &label_dsc, tick.screen_x, tick.screen_y, kYLabelOffsetX,
-                                 kYLabelOffsetY, y_mm, canvas_width, canvas_height);
-        }
-        y_tick_index++;
-    }
-
-    // Draw Z-axis tick labels on the LEFT WALL at front-left corner
-    // Use x_min_world and y_max_world (grid-aligned positions)
-
-    // Generate 3 evenly-spaced Z labels along the wall to avoid crowding
+    // Z-axis tick labels on the LEFT WALL at front-left corner, using x_min_world and
+    // y_max_world (grid-aligned positions): 3 evenly spaced along the wall.
     constexpr int kNumZLabels = 3;
-    for (int i = 0; i < kNumZLabels; i++) {
+    for (int n = 0; n < kNumZLabels; n++) {
+        const int i = (n == 0) ? 0 : (n == 1) ? kNumZLabels - 1 : 1;
         double t = static_cast<double>(i) / (kNumZLabels - 1);
         double z_world = bounds.floor_z + t * (bounds.ceiling_z - bounds.floor_z);
 
@@ -494,8 +506,50 @@ void render_numeric_axis_ticks(lv_layer_t* layer, const bed_mesh_renderer_t* ren
 
         bed_mesh_point_3d_t tick = bed_mesh_projection_project_3d_to_2d(
             x_min_world, y_max_world, z_world, canvas_width, canvas_height, &renderer->view_state);
-        draw_axis_tick_label(layer, &label_dsc, tick.screen_x, tick.screen_y, kZLabelOffsetX,
-                             kZLabelOffsetY, z_mm, canvas_width, canvas_height, true);
+        add(tick.screen_x, tick.screen_y, kZLabelOffsetX, kZLabelOffsetY, z_mm, true);
+    }
+
+    // X-axis tick labels along the FRONT edge of the grid, pushed outward. Only every other
+    // tick is labeled (0, 100, 200... not 50, 150, 250) to reduce crowding.
+    int x_tick_index = 0;
+    for (double x_mm = x_grid_start; x_mm <= x_grid_end + 0.001; x_mm += tick_spacing) {
+        if (x_tick_index % 2 == 0) {
+            double x_world = helix::mesh::printer_x_to_world_x(x_mm, bed_center_x, coord_scale);
+            // Push outward from front edge (+Y direction in world space)
+            bed_mesh_point_3d_t tick = bed_mesh_projection_project_3d_to_2d(
+                x_world, y_max_world + kTickLabelOutwardOffset, floor_z, canvas_width,
+                canvas_height, &renderer->view_state);
+            add(tick.screen_x, tick.screen_y, kXLabelOffsetX, kXLabelOffsetY, x_mm, false);
+        }
+        x_tick_index++;
+    }
+
+    // Y-axis tick labels along the RIGHT edge of the grid, pushed outward, every other tick.
+    int y_tick_index = 0;
+    for (double y_mm = y_grid_start; y_mm <= y_grid_end + 0.001; y_mm += tick_spacing) {
+        if (y_tick_index % 2 == 0) {
+            double y_world = helix::mesh::printer_y_to_world_y(y_mm, bed_center_y, coord_scale);
+            // Push outward from right edge (+X direction in world space)
+            bed_mesh_point_3d_t tick = bed_mesh_projection_project_3d_to_2d(
+                x_max_world + kTickLabelOutwardOffset, y_world, floor_z, canvas_width,
+                canvas_height, &renderer->view_state);
+            add(tick.screen_x, tick.screen_y, kYLabelOffsetX, kYLabelOffsetY, y_mm, false);
+        }
+        y_tick_index++;
+    }
+
+    lv_area_t boxes[kMaxTickLabels];
+    bool keep[kMaxTickLabels];
+    for (size_t i = 0; i < count; i++) {
+        boxes[i] = labels[i].text_box;
+    }
+    select_non_overlapping_boxes(boxes, count, keep);
+    for (size_t i = 0; i < count; i++) {
+        if (keep[i]) {
+            label_dsc.text = labels[i].text;
+            label_dsc.text_length = static_cast<uint32_t>(strlen(labels[i].text));
+            lv_draw_label(layer, &label_dsc, &labels[i].draw_area);
+        }
     }
 }
 
@@ -607,13 +661,21 @@ void render_reference_grids(PixelBuffer& buf, const bed_mesh_renderer_t* rendere
     double z_floor = ext.walls.floor_z;
     double z_ceiling = ext.walls.ceiling_z;
 
+    // The per-line world conversions run in single precision (see bed_mesh_projection.cpp).
+    const float center_x_f = static_cast<float>(bed_center_x);
+    const float center_y_f = static_cast<float>(bed_center_y);
+    const float scale_f = static_cast<float>(coord_scale);
+    auto world_x_of = [&](double x_mm) {
+        return printer_x_to_world_x(static_cast<float>(x_mm), center_x_f, scale_f);
+    };
+    auto world_y_of = [&](double y_mm) {
+        return printer_y_to_world_y(static_cast<float>(y_mm), center_y_f, scale_f);
+    };
+
     auto floor_line = [&](double x1_mm, double y1_mm, double x2_mm, double y2_mm) {
-        draw_axis_line_to_buffer(buf, line_r, line_g, line_b, ref_alpha,
-                                 printer_x_to_world_x(x1_mm, bed_center_x, coord_scale),
-                                 printer_y_to_world_y(y1_mm, bed_center_y, coord_scale), z_floor,
-                                 printer_x_to_world_x(x2_mm, bed_center_x, coord_scale),
-                                 printer_y_to_world_y(y2_mm, bed_center_y, coord_scale), z_floor,
-                                 canvas_width, canvas_height, &renderer->view_state);
+        draw_axis_line_to_buffer(buf, line_r, line_g, line_b, ref_alpha, world_x_of(x1_mm),
+                                 world_y_of(y1_mm), z_floor, world_x_of(x2_mm), world_y_of(y2_mm),
+                                 z_floor, canvas_width, canvas_height, &renderer->view_state);
     };
 
     // 1. BOTTOM GRID (XY plane at Z=z_floor)
@@ -631,7 +693,7 @@ void render_reference_grids(PixelBuffer& buf, const bed_mesh_renderer_t* rendere
 
     // 2. BACK WALL GRID (XZ plane at Y=y_min)
     for (double x_mm = x_grid_start; x_mm <= x_grid_end + 0.001; x_mm += kGridSpacingMm) {
-        double x_world = helix::mesh::printer_x_to_world_x(x_mm, bed_center_x, coord_scale);
+        double x_world = world_x_of(x_mm);
         draw_axis_line_to_buffer(buf, line_r, line_g, line_b, ref_alpha, x_world, y_min, z_floor,
                                  x_world, y_min, z_ceiling, canvas_width, canvas_height,
                                  &renderer->view_state);
@@ -647,7 +709,7 @@ void render_reference_grids(PixelBuffer& buf, const bed_mesh_renderer_t* rendere
 
     // 3. LEFT WALL GRID (YZ plane at X=x_min)
     for (double y_mm = y_grid_start; y_mm <= y_grid_end + 0.001; y_mm += kGridSpacingMm) {
-        double y_world = helix::mesh::printer_y_to_world_y(y_mm, bed_center_y, coord_scale);
+        double y_world = world_y_of(y_mm);
         draw_axis_line_to_buffer(buf, line_r, line_g, line_b, ref_alpha, x_min, y_world, z_floor,
                                  x_min, y_world, z_ceiling, canvas_width, canvas_height,
                                  &renderer->view_state);

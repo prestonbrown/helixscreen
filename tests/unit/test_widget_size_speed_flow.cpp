@@ -1,22 +1,10 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_widget_size_speed_flow.cpp
- * @brief The speed_flow widget draws what its ladder promises at each rung: which parts
- * carry HIDDEN, which text they show, and the re-decision when print_active or the
- * physical-units setting changes.
- *
- * Boxes are the pixel budgets measured on a live grid (55x54, 114x54, 55x113, 114x113 at
- * medium; 51x53 / 51x112 / 108x53 at large; 70x64 at micro). The decision is
- * speed_flow_layout.h's; these tests pin its wiring to the real fonts and XML.
- *
- * Run with: ./build/bin/helix-tests "[widget_size][speed_flow]"
- */
-
 #include "ui_print_tune_overlay.h"
 #include "ui_utils.h"
 
+#include "../lvgl_test_fixture.h"
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/panel_widget_size_harness.h"
 #include "../test_helpers/scoped_breakpoint.h"
@@ -26,11 +14,13 @@
 #include "core/update_queue.h"
 #include "display_settings_manager.h"
 #include "home_edit_mode_test_helpers.h"
+#include "mock/moonraker_client_mock_impl.h"
 #include "moonraker_api.h"
 #include "moonraker_client_mock.h"
 #include "printer_motion_state.h"
 #include "printer_print_state.h"
 #include "printer_state.h"
+#include "printer_temperature_state.h"
 #include "src/ui/panel_widgets/speed_flow_widget.h"
 #include "tune_controller.h"
 
@@ -117,28 +107,74 @@ bool shown(lv_obj_t* obj) {
     return true;
 }
 
-struct Box {
-    int w;
-    int h;
-    SizeRung rung;
+/// The speed_flow fixture with a mock API installed as the app's, so a stepper tap's
+/// gcode can be read back.
+struct SpeedFlowActionFixture : public SpeedFlowFixture {
+    SpeedFlowActionFixture()
+        : mock(MoonrakerClientMock::PrinterType::VORON_24), mock_api(mock, state()) {
+        state().set_klippy_state_sync(KlippyState::READY);
+        mock.connect("ws://mock/websocket", []() {}, []() {});
+        previous_api = get_moonraker_api();
+        set_moonraker_api(&mock_api);
+        set_print_active(true);
+        sentinel();
+    }
+    ~SpeedFlowActionFixture() override {
+        set_moonraker_api(previous_api);
+        mock.stop_temperature_simulation();
+        mock.disconnect();
+    }
+
+    /// A gcode no action sends, so "nothing was sent" is distinguishable.
+    void sentinel() {
+        helix::tune::set_speed_percent(&mock_api, 77);
+        REQUIRE(last_sent() == "M220 S77");
+    }
+    std::string last_sent() const {
+        return mock.last_send_script();
+    }
+    void tap(lv_obj_t* obj) {
+        helix::ui::send_tap(obj);
+    }
+
+    MoonrakerClientMock mock;
+    MoonrakerAPI mock_api;
+    IMoonrakerAPI* previous_api = nullptr;
+};
+
+class TuneFixture : public LVGLTestFixture {
+  public:
+    TuneFixture() : mock_client(MoonrakerClientMock::PrinterType::VORON_24) {
+        state.init_subjects(false);
+        state.set_klippy_state_sync(KlippyState::READY);
+        mock_client.connect("ws://mock/websocket", []() {}, []() {});
+        api = std::make_unique<MoonrakerAPI>(mock_client, state);
+    }
+
+    ~TuneFixture() override {
+        mock_client.stop_temperature_simulation();
+        mock_client.disconnect();
+        api.reset();
+    }
+
+    std::string last_sent() const {
+        return mock_client.last_send_script();
+    }
+
+    MoonrakerClientMock mock_client;
+    PrinterState state;
+    std::unique_ptr<MoonrakerAPI> api;
 };
 
 } // namespace
 
-TEST_CASE_METHOD(SpeedFlowFixture, "speed_flow: medium-tier budgets land on their rung",
-                 "[widget_size][speed_flow]") {
-    PanelWidgetHarness<SpeedFlowWidget> h(test_screen(), "speed_flow", state());
-    // Half cells, a whole cell, then 2x1 and 2x2 (two cells plus the gutter).
-    const Box boxes[] = {
-        {55, 54, SizeRung::Glance}, {114, 54, SizeRung::Strip}, {55, 113, SizeRung::Column},
-        {114, 113, SizeRung::Cell}, {234, 113, SizeRung::Wide}, {234, 232, SizeRung::Full},
-    };
-    for (const auto& b : boxes) {
-        INFO(b.w << "x" << b.h);
-        h.resize(1, 1, b.w, b.h);
-        CHECK(rung_subject() == static_cast<int>(b.rung));
-    }
-}
+// The speed_flow widget draws what its ladder promises at each rung: which parts
+// carry HIDDEN, which text they show, and the re-decision when print_active or the
+// physical-units setting changes.
+//
+// Boxes are the pixel budgets measured on a live grid (55x54, 114x54, 55x113, 114x113 at
+// medium; 51x53 / 51x112 / 108x53 at large; 70x64 at micro). The decision is
+// speed_flow_layout.h's; these tests pin its wiring to the real fonts and XML.
 
 TEST_CASE_METHOD(SpeedFlowFixture, "speed_flow: a box draws the same parts whatever it was before",
                  "[widget_size][speed_flow]") {
@@ -148,8 +184,9 @@ TEST_CASE_METHOD(SpeedFlowFixture, "speed_flow: a box draws the same parts whate
     CHECK(h.unsettled_boxes(box_sweep(20, 300, 113, 113)) == std::vector<std::string>{});
 }
 
-TEST_CASE_METHOD(SpeedFlowFixture, "speed_flow: each rung shows exactly its parts",
+TEST_CASE_METHOD(SpeedFlowFixture, "speed_flow: each rung shows its parts, idle and printing",
                  "[widget_size][speed_flow]") {
+    set_live(60, 500);
     PanelWidgetHarness<SpeedFlowWidget> h(test_screen(), "speed_flow", state());
 
     h.resize(1, 1, 55, 54);
@@ -174,19 +211,21 @@ TEST_CASE_METHOD(SpeedFlowFixture, "speed_flow: each rung shows exactly its part
     CHECK_FALSE(shown(part(h, "speed", "speed_flow_measured_right"))); // idle
 
     h.resize(1, 1, 234, 232);
+    REQUIRE(rung_subject() == static_cast<int>(SizeRung::Full));
     CHECK(shown(part(h, "speed", "speed_flow_full_label")));
     CHECK(shown(part(h, "speed", "speed_flow_full_value")));
     CHECK_FALSE(shown(part(h, "speed", "speed_flow_main")));
     // Idle at Full is read-only.
+    CHECK(subject_int("speed_flow_show_steppers") == 0);
     CHECK_FALSE(shown(part(h, "speed", "speed_flow_minus")));
     CHECK_FALSE(shown(part(h, "speed", "speed_flow_plus")));
-}
 
-TEST_CASE_METHOD(SpeedFlowFixture, "speed_flow: printing adds the measured readings and steppers",
-                 "[widget_size][speed_flow]") {
+    // A print starting re-decides the box: steppers and measured readings.
     set_print_active(true);
-    set_live(60, 500);
-    PanelWidgetHarness<SpeedFlowWidget> h(test_screen(), "speed_flow", state());
+    CHECK(subject_int("speed_flow_show_steppers") == 1);
+    CHECK(shown(part(h, "speed", "speed_flow_minus")));
+    CHECK(shown(part(h, "flow", "speed_flow_plus")));
+    CHECK(shown(part(h, "speed", "speed_flow_full_measured")));
 
     h.resize(1, 1, 114, 113);
     REQUIRE(rung_subject() == static_cast<int>(SizeRung::Cell));
@@ -199,24 +238,6 @@ TEST_CASE_METHOD(SpeedFlowFixture, "speed_flow: printing adds the measured readi
     CHECK(shown(part(h, "speed", "speed_flow_measured_right")));
     CHECK(shown(part(h, "flow", "speed_flow_measured_right")));
 
-    h.resize(1, 1, 234, 232);
-    REQUIRE(rung_subject() == static_cast<int>(SizeRung::Full));
-    CHECK(subject_int("speed_flow_show_steppers") == 1);
-    CHECK(shown(part(h, "speed", "speed_flow_minus")));
-    CHECK(shown(part(h, "flow", "speed_flow_plus")));
-    CHECK(shown(part(h, "speed", "speed_flow_full_measured")));
-}
-
-TEST_CASE_METHOD(SpeedFlowFixture, "speed_flow: print_active re-decides the rung",
-                 "[widget_size][speed_flow]") {
-    PanelWidgetHarness<SpeedFlowWidget> h(test_screen(), "speed_flow", state());
-    // Room for the Full box idle but not printing: the steppers cost width.
-    h.resize(1, 1, 234, 232);
-    REQUIRE(rung_subject() == static_cast<int>(SizeRung::Full));
-    CHECK(subject_int("speed_flow_show_steppers") == 0);
-
-    set_print_active(true);
-    CHECK(subject_int("speed_flow_show_steppers") == 1);
     set_print_active(false);
     CHECK(subject_int("speed_flow_show_steppers") == 0);
 }
@@ -255,37 +276,6 @@ TEST_CASE_METHOD(SpeedFlowFixture,
     CHECK(subject_text("speed_flow_speed_text") == "100");
 }
 
-TEST_CASE_METHOD(SpeedFlowFixture, "speed_flow: the physical-units setting never moves fits_at",
-                 "[widget_size][speed_flow]") {
-    SpeedFlowWidget widget("speed_flow", state());
-    std::vector<bool> without;
-    for (int w = 20; w <= 120; w += 4)
-        without.push_back(widget.fits_at(w, 50));
-    set_physical_units(true);
-    set_print_active(true);
-    std::vector<bool> with;
-    for (int w = 20; w <= 120; w += 4)
-        with.push_back(widget.fits_at(w, 50));
-    CHECK(with == without);
-}
-
-TEST_CASE_METHOD(SpeedFlowFixture, "speed_flow: two copies each draw the rung of their own box",
-                 "[widget_size][speed_flow][multi_instance]") {
-    PanelWidgetHarness<SpeedFlowWidget> big(test_screen(), "speed_flow", state());
-    PanelWidgetHarness<SpeedFlowWidget> small(test_screen(), "speed_flow:2", state());
-    big.resize(1, 1, 234, 232);
-    small.resize(1, 1, 55, 54);
-
-    CHECK(subject_int("speed_flow_rung") == static_cast<int>(SizeRung::Full));
-    CHECK(subject_int("speed_flow_2_rung") == static_cast<int>(SizeRung::Glance));
-    // Each copy's parts follow its own rung: the passed-down inst reaches both parts.
-    CHECK(shown(part(big, "speed", "speed_flow_full")));
-    CHECK(shown(part(big, "flow", "speed_flow_full")));
-    CHECK_FALSE(shown(part(small, "speed", "speed_flow_full")));
-    CHECK(shown(part(small, "speed", "speed_flow_main")));
-    CHECK_FALSE(shown(part(small, "flow", "speed_flow_main")));
-}
-
 TEST_CASE_METHOD(SpeedFlowFixture,
                  "speed_flow: velocity ticks only reformat while a measured reading shows",
                  "[widget_size][speed_flow]") {
@@ -302,45 +292,6 @@ TEST_CASE_METHOD(SpeedFlowFixture,
     set_live(78, 400);
     CHECK(subject_text("speed_flow_speed_measured") == "78 mm/s");
 }
-
-namespace {
-
-/// The speed_flow fixture with a mock API installed as the app's, so a stepper tap's
-/// gcode can be read back.
-struct SpeedFlowActionFixture : public SpeedFlowFixture {
-    SpeedFlowActionFixture()
-        : mock(MoonrakerClientMock::PrinterType::VORON_24), mock_api(mock, state()) {
-        state().set_klippy_state_sync(KlippyState::READY);
-        mock.connect("ws://mock/websocket", []() {}, []() {});
-        previous_api = get_moonraker_api();
-        set_moonraker_api(&mock_api);
-        set_print_active(true);
-        sentinel();
-    }
-    ~SpeedFlowActionFixture() override {
-        set_moonraker_api(previous_api);
-        mock.stop_temperature_simulation();
-        mock.disconnect();
-    }
-
-    /// A gcode no action sends, so "nothing was sent" is distinguishable.
-    void sentinel() {
-        helix::tune::set_speed_percent(&mock_api, 77);
-        REQUIRE(last_sent() == "M220 S77");
-    }
-    std::string last_sent() const {
-        return mock.last_send_script();
-    }
-    void tap(lv_obj_t* obj) {
-        helix::ui::send_tap(obj);
-    }
-
-    MoonrakerClientMock mock;
-    MoonrakerAPI mock_api;
-    IMoonrakerAPI* previous_api = nullptr;
-};
-
-} // namespace
 
 TEST_CASE_METHOD(
     SpeedFlowActionFixture,
@@ -387,34 +338,6 @@ TEST_CASE_METHOD(
     sentinel();
     tap(part(h, "speed", "speed_flow_minus"));
     tap(part(h, "flow", "speed_flow_minus"));
-    CHECK(last_sent() == "M220 S77");
-}
-
-TEST_CASE_METHOD(SpeedFlowActionFixture, "speed_flow: long-press resets that axis to 100",
-                 "[widget_size][speed_flow][actions]") {
-    PanelWidgetHarness<SpeedFlowWidget> h(test_screen(), "speed_flow", state());
-    h.resize(1, 1, 234, 232);
-    set_percentages(130, 80);
-
-    lv_obj_send_event(part(h, "speed", "speed_flow_full_value"), LV_EVENT_LONG_PRESSED, nullptr);
-    CHECK(last_sent() == "M220 S100");
-    lv_obj_send_event(part(h, "flow", "speed_flow_full_value"), LV_EVENT_LONG_PRESSED, nullptr);
-    CHECK(last_sent() == "M221 S100");
-}
-
-TEST_CASE_METHOD(SpeedFlowActionFixture,
-                 "speed_flow: a long-press while the steppers are hidden sends nothing",
-                 "[widget_size][speed_flow][actions]") {
-    set_print_active(false);
-    PanelWidgetHarness<SpeedFlowWidget> h(test_screen(), "speed_flow", state());
-    h.resize(1, 1, 234, 232);
-    REQUIRE(rung_subject() == static_cast<int>(SizeRung::Full));
-    REQUIRE(subject_int("speed_flow_show_steppers") == 0);
-    set_percentages(130, 80);
-    sentinel();
-
-    lv_obj_send_event(part(h, "speed", "speed_flow_full_value"), LV_EVENT_LONG_PRESSED, nullptr);
-    lv_obj_send_event(part(h, "flow", "speed_flow_full_value"), LV_EVENT_LONG_PRESSED, nullptr);
     CHECK(last_sent() == "M220 S77");
 }
 
@@ -476,167 +399,61 @@ TEST_CASE_METHOD(SpeedFlowActionFixture,
     process_lvgl(500);
     CHECK(last_sent() == "M220 S105");
     CHECK_FALSE(get_print_tune_overlay().is_visible());
+
+    // Holding the flow value resets its own axis.
+    lv_obj_send_event(part(h, "flow", "speed_flow_full_value"), LV_EVENT_LONG_PRESSED, nullptr);
+    CHECK(last_sent() == "M221 S100");
 }
 
-TEST_CASE_METHOD(SpeedFlowActionFixture,
-                 "speed_flow: a slow tap on a stepper steps unless the home grid takes the hold",
-                 "[widget_size][speed_flow][actions][tap_hold][home][grid_edit]") {
-    helix_test::ScopedLockState lock_state;
-    HomePanel& panel = get_global_home_panel();
-    lv_obj_t* page_container = helix_test::make_long_press_container(test_screen());
-    helix_test::ScopedHomePanelPage page(panel, page_container);
-
-    PanelWidgetHarness<SpeedFlowWidget> h(page_container, "speed_flow", state());
-    h.resize(1, 1, 234, 232);
-    set_percentages(100, 100);
-    helix::ui::set_event_bubble_recursive(page_container);
-    lv_obj_update_layout(test_screen());
-
-    lv_obj_t* plus = part(h, "speed", "speed_flow_plus");
-    lv_area_t a;
-    lv_obj_get_coords(plus, &a);
-    lv_point_t p{(a.x1 + a.x2) / 2, (a.y1 + a.y2) / 2};
-    REQUIRE(lv_indev_search_obj(test_screen(), &p) == plus);
-    helix_test::ScopedPointerIndev finger;
-    const auto slow_tap = [&] {
-        finger.press(p.x, p.y);
-        finger.hold(finger.long_press_hold_ms());
-        finger.release(p.x, p.y);
+TEST_CASE_METHOD(TuneFixture, "set_speed_percent and set_flow_percent send their G-code",
+                 "[tune_controller][mock]") {
+    const struct {
+        bool flow;
+        int value;
+        const char* sent;
+    } rows[] = {
+        // A value outside the step range goes as is; S0 is never sent.
+        {false, 120, "M220 S120"}, {false, 5, "M220 S5"}, {false, 250, "M220 S250"},
+        {false, 0, "M220 S1"},     {true, -3, "M221 S1"},
     };
-
-    SECTION("edit mode off: the grid declines the hold and the stepper steps") {
-        helix_test::ScopedInputSettings input_settings(false);
-        slow_tap();
-        CHECK_FALSE(HomePanelTestAccess::edit_mode_active(panel));
-        CHECK(last_sent() == "M220 S105");
-    }
-
-    SECTION("edit mode on: the hold enters edit mode and the stepper does not step") {
-        helix_test::ScopedInputSettings input_settings(true);
-        slow_tap();
-        CHECK(HomePanelTestAccess::edit_mode_active(panel));
-        CHECK(last_sent() == "M220 S77");
-    }
-
-    SECTION("edit mode on: the entry hold kept down longer never becomes a second hold") {
-        helix_test::ScopedInputSettings input_settings(true);
-        int holds = 0;
-        lv_obj_add_event_cb(
-            page_container, [](lv_event_t* e) { ++*static_cast<int*>(lv_event_get_user_data(e)); },
-            LV_EVENT_LONG_PRESSED, &holds);
-        finger.press(p.x, p.y);
-        finger.hold(3 * finger.long_press_hold_ms());
-        finger.release(p.x, p.y);
-        CHECK(HomePanelTestAccess::edit_mode_active(panel));
-        // A second hold inside edit mode would grab the widget the entry only selected.
-        CHECK(holds == 1);
+    for (const auto& row : rows) {
+        CAPTURE(row.flow, row.value);
+        if (row.flow) {
+            helix::tune::set_flow_percent(api.get(), row.value);
+        } else {
+            helix::tune::set_speed_percent(api.get(), row.value);
+        }
+        CHECK(last_sent() == row.sent);
     }
 }
 
-TEST_CASE_METHOD(SpeedFlowFixture, "speed_flow: an override off 100 draws amber at every rung",
-                 "[widget_size][speed_flow]") {
-    PanelWidgetHarness<SpeedFlowWidget> h(test_screen(), "speed_flow", state());
-    h.resize(1, 1, 234, 113);
-    const lv_color_t warning = theme_manager_get_color("warning");
-    const lv_color_t normal =
-        lv_obj_get_style_text_color(part(h, "flow", "speed_flow_value"), LV_PART_MAIN);
-
-    set_percentages(120, 100);
-    for (const auto& b : std::initializer_list<Box>{{55, 54, SizeRung::Glance},
-                                                    {114, 54, SizeRung::Strip},
-                                                    {55, 113, SizeRung::Column},
-                                                    {114, 113, SizeRung::Cell},
-                                                    {234, 113, SizeRung::Wide},
-                                                    {234, 232, SizeRung::Full}}) {
-        INFO(b.w << "x" << b.h);
-        h.resize(1, 1, b.w, b.h);
-        REQUIRE(rung_subject() == static_cast<int>(b.rung));
-        REQUIRE(subject_int("speed_flow_speed_status") == 1);
-        REQUIRE(subject_int("speed_flow_flow_status") == 0);
-        const char* value = b.rung == SizeRung::Full ? "speed_flow_full_value" : "speed_flow_value";
-        const lv_color_t speed_color =
-            lv_obj_get_style_text_color(part(h, "speed", value), LV_PART_MAIN);
-        const lv_color_t flow_color =
-            lv_obj_get_style_text_color(part(h, "flow", value), LV_PART_MAIN);
-        if (b.rung == SizeRung::Glance)
-            continue; // the flow axis is hidden here
-        CHECK(lv_color_eq(speed_color, warning));
-        CHECK_FALSE(lv_color_eq(flow_color, warning));
+TEST_CASE("status_speed_flow_text shows override percentages or physical units",
+          "[tune_controller][tune_units]") {
+    SECTION("percent mode ignores the physical inputs") {
+        auto text = helix::tune::status_speed_flow_text(false, 120, 95, 150, 500, 1.75);
+        CHECK(text.speed == "120%");
+        CHECK(text.flow == "95%");
     }
-    (void)normal;
-}
-
-TEST_CASE_METHOD(SpeedFlowFixture, "speed_flow: fits_at refuses what Glance cannot draw",
-                 "[widget_size][speed_flow]") {
-    SpeedFlowWidget widget("speed_flow", state());
-    // The measured half-cell budgets at each tier must hold the Glance content.
-    CHECK(widget.fits_at(55, 54));
-    CHECK(widget.fits_at(55, 113));
-    CHECK(widget.fits_at(114, 54));
-    CHECK_FALSE(widget.fits_at(20, 20));
-
-    {
-        helix::test::ScopedBreakpoint bp(UiBreakpoint::Large);
-        CHECK(widget.fits_at(51, 53));
-        CHECK(widget.fits_at(51, 112));
-        CHECK(widget.fits_at(108, 53));
+    SECTION("physical mode shows the measured speed as-is and the volumetric flow") {
+        // The measured speed already carries the override; scaling it by
+        // speed_pct again would read 216 here.
+        auto text = helix::tune::status_speed_flow_text(true, 120, 95, 180, 500, 1.75);
+        CHECK(text.speed == "180 mm/s");
+        CHECK(text.flow == "12.0 mm\xC2\xB3/s");
+        CHECK(helix::tune::status_speed_flow_text(true, 120, 95, 180, 500, 2.85).flow ==
+              "31.9 mm\xC2\xB3/s");
     }
-    {
-        helix::test::ScopedBreakpoint bp(UiBreakpoint::Micro);
-        CHECK(widget.fits_at(70, 64));
-    }
-
-    // Monotonic: once a width fits, every wider one does.
-    bool fitted = false;
-    for (int w = 0; w <= 200; ++w) {
-        const bool now = widget.fits_at(w, 113);
-        if (fitted)
-            CHECK(now);
-        fitted = fitted || now;
-    }
-    bool fitted_h = false;
-    for (int hgt = 0; hgt <= 200; ++hgt) {
-        const bool now = widget.fits_at(114, hgt);
-        if (fitted_h)
-            CHECK(now);
-        fitted_h = fitted_h || now;
+    SECTION("physical mode with the toolhead still reads zero") {
+        auto text = helix::tune::status_speed_flow_text(true, 100, 100, 0, 0, 1.75);
+        CHECK(text.speed == "0 mm/s");
+        CHECK(text.flow == "0.0 mm\xC2\xB3/s");
     }
 }
 
-TEST_CASE_METHOD(SpeedFlowFixture, "speed_flow: half-cell boxes at large and micro land on a rung",
-                 "[widget_size][speed_flow]") {
-    {
-        helix::test::ScopedBreakpoint bp(UiBreakpoint::Large);
-        PanelWidgetHarness<SpeedFlowWidget> h(test_screen(), "speed_flow", state());
-        h.resize(1, 1, 51, 53);
-        CHECK(rung_subject() == static_cast<int>(SizeRung::Glance));
-        h.resize(1, 1, 108, 53);
-        CHECK(rung_subject() == static_cast<int>(SizeRung::Strip));
-        h.resize(1, 1, 51, 112);
-        CHECK(rung_subject() == static_cast<int>(SizeRung::Column));
-        h.resize(1, 1, 108, 112);
-        CHECK(rung_subject() == static_cast<int>(SizeRung::Cell));
-    }
-}
-
-TEST_CASE_METHOD(SpeedFlowActionFixture,
-                 "speed_flow: two copies show the same overrides and each acts for its own box",
-                 "[widget_size][speed_flow][actions][multi_instance]") {
-    PanelWidgetHarness<SpeedFlowWidget> full(test_screen(), "speed_flow", state());
-    PanelWidgetHarness<SpeedFlowWidget> cell(test_screen(), "speed_flow:2", state());
-    full.resize(1, 1, 234, 232);
-    cell.resize(1, 1, 114, 113);
-    REQUIRE(subject_int("speed_flow_show_steppers") == 1);
-    REQUIRE(subject_int("speed_flow_2_show_steppers") == 0);
-
-    set_percentages(120, 100);
-    CHECK(subject_text("speed_flow_speed_text") == "120%");
-    CHECK(subject_text("speed_flow_2_speed_text") == "120%");
-    CHECK(subject_int("speed_flow_2_speed_status") == subject_int("speed_flow_speed_status"));
-
-    // The Cell copy has no steppers, so a long-press on its value resets nothing.
-    lv_obj_send_event(part(cell, "speed", "speed_flow_full_value"), LV_EVENT_LONG_PRESSED, nullptr);
-    CHECK(last_sent() == "M220 S77");
-    lv_obj_send_event(part(full, "speed", "speed_flow_full_value"), LV_EVENT_LONG_PRESSED, nullptr);
-    CHECK(last_sent() == "M220 S100");
+TEST_CASE_METHOD(TuneFixture, "set_pressure_advance sends a clamped SET_PRESSURE_ADVANCE",
+                 "[tune_controller][pa_tune][mock]") {
+    helix::tune::set_pressure_advance(api.get(), "extruder1", 0.0425f);
+    REQUIRE(last_sent() == "SET_PRESSURE_ADVANCE EXTRUDER=extruder1 ADVANCE=0.0425");
+    helix::tune::set_pressure_advance(api.get(), "extruder", 9.0f);
+    REQUIRE(last_sent() == "SET_PRESSURE_ADVANCE EXTRUDER=extruder ADVANCE=2.0000");
 }

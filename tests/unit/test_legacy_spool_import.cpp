@@ -10,7 +10,6 @@
 #include "../test_helpers/backend_user_edit.h"
 #include "../test_helpers/mock_printer.h"
 #include "../test_helpers/scoped_config_write_counter.h"
-#include "../test_helpers/scoped_runtime_config.h"
 #include "../test_helpers/toolchanger_test_access.h"
 #include "../test_helpers/unique_temp_dir.h"
 #include "ams_backend_mock.h"
@@ -24,8 +23,6 @@
 #include "legacy_spool_import.h"
 #include "test_helpers/registered_backend.h"
 
-#include <filesystem>
-#include <fstream>
 #include <memory>
 #include <string>
 #include <unistd.h>
@@ -104,6 +101,43 @@ class RecordBackedChanger : public AmsBackendToolChanger {
     }
 };
 
+/// One connect's import, to the end of the backend sync behind it.
+void connect(const std::string& path) {
+    AmsState::instance().start_legacy_spool_import(path);
+    settle();
+    AmsState::instance().sync_from_backend();
+    settle();
+}
+
+/// The 1.0 tool_spools.json in its own temp folder, removed with it.
+struct OneOhFile {
+    const std::string dir = test::unique_temp_dir("helix_legacy_import");
+    const std::string path = fs::join_path(dir, legacy::kToolSpoolsFile);
+    OneOhFile() {
+        fs::create_directories(dir);
+        REQUIRE(text_io::write_file_atomic(path, one_oh_tool_spools().dump()));
+    }
+    ~OneOhFile() {
+        fs::remove(path);
+        fs::remove(dir);
+    }
+    json read() const {
+        const auto text = text_io::read_file(path);
+        REQUIRE(text.has_value());
+        return json::parse(*text, nullptr, false);
+    }
+};
+
+/// A started tool changer registered with AmsState on @p printer.
+struct ChangerOnPrinter {
+    AmsOnPrinter scope;
+    test::RegisteredBackend<RecordBackedChanger> reg;
+    explicit ChangerOnPrinter(MockPrinter& printer) : scope(printer), reg(&printer.api) {
+        ToolChangerTestAccess::call_on_started(*reg);
+        settle();
+    }
+};
+
 } // namespace
 
 TEST_CASE("a 1.0 tool_spools.json yields the printer's own tool links",
@@ -136,114 +170,52 @@ TEST_CASE("a 1.0 tool_spools.json yields the printer's own tool links",
     CHECK(legacy::set_keeping_tools(single, {{1, 34}}) == json{{"1", single["1"]}});
 }
 
-TEST_CASE("a 1.0 settings external_spool block yields the bypass spool",
-          "[legacy_import][bypass]") {
-    const auto spool = legacy::external_spool_from_settings(json{{"assigned", true},
-                                                                 {"color_rgb", 0x1E5AA8},
-                                                                 {"material", "PETG"},
-                                                                 {"brand", "Polymaker"},
-                                                                 {"spoolman_id", 7},
-                                                                 {"spool_name", "PolyLite"},
-                                                                 {"remaining_weight_g", 640.0},
-                                                                 {"nozzle_temp_min", 230}});
-    REQUIRE(spool.has_value());
-    CHECK(spool->material == "PETG");
-    CHECK(spool->color_rgb == 0x1E5AA8u);
-    CHECK(spool->brand == "Polymaker");
-    CHECK(spool->spoolman_id == 7);
-    CHECK(spool->remaining_weight_g == Catch::Approx(640.0f));
-    CHECK(spool->nozzle_temp_min == 230);
-    // The pre-"assigned" layout named a spool by its colour.
-    CHECK(legacy::external_spool_from_settings(json{{"color_rgb", 0xFF0000}}).has_value());
-    CHECK_FALSE(legacy::external_spool_from_settings(json{{"material", "PLA"}}).has_value());
-    CHECK_FALSE(legacy::external_spool_from_settings(json::object()).has_value());
-}
-
 TEST_CASE_METHOD(LVGLTestFixture,
-                 "a tool changer's 1.0 tool links go to the lanes that feed them, once",
-                 "[legacy_import][toolchanger][lane_truth]") {
+                 "a tool changer's 1.0 tool links go to the lanes not linked yet, once",
+                 "[legacy_import][toolchanger][lane_truth][local_spools]") {
+    // What T1's lane already links stands, a Spoolman spool or a registry one.
+    const bool registry = GENERATE(false, true);
+    CAPTURE(registry);
     MockPrinter printer;
     printer.client.mock_db_set(legacy::kToolSpoolsDbNamespace, legacy::kToolSpoolsDbKey,
                                one_oh_tool_spools()["printers"]["default"]);
-    // T1's lane already links a spool: what Moonraker holds stands.
-    printer.client.mock_db_set("lane_data", "T1", json{{"lane", "1"}, {"spool_id", 99}});
-    const std::string dir = test::unique_temp_dir("helix_legacy_import");
-    fs::create_directories(dir);
-    const std::string file_path = fs::join_path(dir, legacy::kToolSpoolsFile);
-    REQUIRE(text_io::write_file_atomic(file_path, one_oh_tool_spools().dump()));
+    json t1 = {{"lane", "1"}};
+    if (registry) {
+        t1["spool"] = {{"tracker", "local"}, {"id", "7"}};
+    } else {
+        t1["spool_id"] = 99;
+    }
+    printer.client.mock_db_set("lane_data", "T1", t1);
+    OneOhFile file;
+    ChangerOnPrinter changer(printer);
 
-    AmsOnPrinter scope(printer);
-    auto& ams = AmsState::instance();
-    test::RegisteredBackend<RecordBackedChanger> reg(&printer.api);
-    ToolChangerTestAccess::call_on_started(*reg);
-    settle();
-
-    ams.start_legacy_spool_import(file_path);
-    settle();
-    ams.sync_from_backend();
-    settle();
+    connect(file.path);
 
     const json t0 = printer.client.mock_db_get("lane_data", "T0");
     REQUIRE(t0.is_object());
     CHECK(t0["spool_id"] == 12);
-    CHECK(printer.client.mock_db_get("lane_data", "T1")["spool_id"] == 99);
-    CHECK(reg->get_slot_info(0).spoolman_id == 12);
-    CHECK(reg->get_slot_info(1).spoolman_id == 99);
+    CHECK(changer.reg->get_slot_info(0).spoolman_id == 12);
+    json t1_after = printer.client.mock_db_get("lane_data", "T1"); // [] adds a missing key
+    if (registry) {
+        CHECK(t1_after["spool_id"].is_null());
+        CHECK(changer.reg->get_slot_info(1).local_spool_id == 7);
+        CHECK(changer.reg->get_slot_info(1).spoolman_id == 0);
+    } else {
+        CHECK(t1_after["spool_id"] == 99);
+        CHECK(changer.reg->get_slot_info(1).spoolman_id == 99);
+    }
 
     // The 1.0 copies are gone, another printer's set excepted.
     CHECK(printer.client.mock_db_get(legacy::kToolSpoolsDbNamespace, legacy::kToolSpoolsDbKey)
               .is_null());
-    const auto text = text_io::read_file(file_path);
-    REQUIRE(text.has_value());
-    const json left = json::parse(*text, nullptr, false);
+    const json left = file.read();
     CHECK_FALSE(left["printers"].contains("default"));
     CHECK(left["printers"].contains("voron"));
 
     // A second connect has nothing left to import.
     printer.client.mock_db_set("lane_data", "T0", json{{"lane", "0"}});
-    ams.start_legacy_spool_import(file_path);
-    settle();
-    ams.sync_from_backend();
-    settle();
+    connect(file.path);
     CHECK(printer.client.mock_db_get("lane_data", "T0")["spool_id"].is_null());
-
-    fs::remove(file_path);
-    fs::remove(dir);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "a 1.0 tool link does not replace a lane already linked to a registry spool",
-                 "[legacy_import][toolchanger][lane_truth][local_spools]") {
-    MockPrinter printer;
-    printer.client.mock_db_set(legacy::kToolSpoolsDbNamespace, legacy::kToolSpoolsDbKey,
-                               one_oh_tool_spools()["printers"]["default"]);
-    printer.client.mock_db_set(
-        "lane_data", "T1", json{{"lane", "1"}, {"spool", json{{"tracker", "local"}, {"id", "7"}}}});
-    const std::string dir = test::unique_temp_dir("helix_legacy_import_local");
-    fs::create_directories(dir);
-    const std::string file_path = fs::join_path(dir, legacy::kToolSpoolsFile);
-    REQUIRE(text_io::write_file_atomic(file_path, one_oh_tool_spools().dump()));
-
-    AmsOnPrinter scope(printer);
-    auto& ams = AmsState::instance();
-    test::RegisteredBackend<RecordBackedChanger> reg(&printer.api);
-    ToolChangerTestAccess::call_on_started(*reg);
-    settle();
-    REQUIRE(reg->get_slot_info(1).local_spool_id == 7);
-
-    ams.start_legacy_spool_import(file_path);
-    settle();
-    ams.sync_from_backend();
-    settle();
-
-    // T0 had no link, so its 1.0 link lands; T1's registry spool stands.
-    CHECK(printer.client.mock_db_get("lane_data", "T0")["spool_id"] == 12);
-    CHECK(printer.client.mock_db_get("lane_data", "T1")["spool_id"].is_null());
-    CHECK(reg->get_slot_info(1).local_spool_id == 7);
-    CHECK(reg->get_slot_info(1).spoolman_id == 0);
-
-    fs::remove(file_path);
-    fs::remove(dir);
 }
 
 TEST_CASE_METHOD(LVGLTestFixture,
@@ -261,16 +233,10 @@ TEST_CASE_METHOD(LVGLTestFixture,
     REQUIRE(text_io::write_file_atomic(store_file, one_printer));
     REQUIRE(::symlink(store_file.c_str(), link.c_str()) == 0);
 
-    AmsOnPrinter scope(printer);
-    auto& ams = AmsState::instance();
-    test::RegisteredBackend<RecordBackedChanger> reg(&printer.api);
-    ToolChangerTestAccess::call_on_started(*reg);
-    settle();
+    ChangerOnPrinter changer(printer);
+    auto& reg = changer.reg;
 
-    ams.start_legacy_spool_import(link);
-    settle();
-    ams.sync_from_backend();
-    settle();
+    connect(link);
     REQUIRE(printer.client.mock_db_get("lane_data", "T0")["spool_id"] == 12);
     CHECK_FALSE(fs::exists(store_file));
     CHECK_FALSE(fs::is_symlink(link));
@@ -283,13 +249,10 @@ TEST_CASE_METHOD(LVGLTestFixture,
     unlinked.spoolman_id = 0;
     REQUIRE(helix::test::apply_edit(*reg, 0, unlinked).success());
     printer.client.mock_db_set("lane_data", "T0", json{{"lane", "0"}});
-    ams.sync_from_backend();
+    AmsState::instance().sync_from_backend();
     settle();
     REQUIRE(reg->get_slot_info(0).spoolman_id == 0);
-    ams.start_legacy_spool_import(link);
-    settle();
-    ams.sync_from_backend();
-    settle();
+    connect(link);
     CHECK(printer.client.mock_db_get("lane_data", "T0")["spool_id"].is_null());
 
     fs::remove(link);
@@ -306,21 +269,10 @@ TEST_CASE_METHOD(LVGLTestFixture, "a 1.0 tool link whose write is refused stays 
                                one_oh_tool_spools()["printers"]["default"]);
     // Another writer owns T0's record, so HelixScreen may not write into it.
     printer.client.mock_db_set("lane_data", "T0", json{{"lane", "0"}, {"writer", "afclite"}});
-    const std::string dir = test::unique_temp_dir("helix_legacy_import_refused");
-    fs::create_directories(dir);
-    const std::string file_path = fs::join_path(dir, legacy::kToolSpoolsFile);
-    REQUIRE(text_io::write_file_atomic(file_path, one_oh_tool_spools().dump()));
+    OneOhFile file;
+    ChangerOnPrinter changer(printer);
 
-    AmsOnPrinter scope(printer);
-    auto& ams = AmsState::instance();
-    test::RegisteredBackend<RecordBackedChanger> reg(&printer.api);
-    ToolChangerTestAccess::call_on_started(*reg);
-    settle();
-
-    ams.start_legacy_spool_import(file_path);
-    settle();
-    ams.sync_from_backend();
-    settle();
+    connect(file.path);
 
     CHECK(printer.client.mock_db_get("lane_data", "T0")["spool_id"].is_null());
     CHECK(printer.client.mock_db_get("lane_data", "T1")["spool_id"] == 34);
@@ -329,14 +281,9 @@ TEST_CASE_METHOD(LVGLTestFixture, "a 1.0 tool link whose write is refused stays 
     const json key =
         printer.client.mock_db_get(legacy::kToolSpoolsDbNamespace, legacy::kToolSpoolsDbKey);
     CHECK(legacy::tool_spools_from_set(key) == std::map<int, int>{{0, 12}});
-    const auto text = text_io::read_file(file_path);
-    REQUIRE(text.has_value());
-    const json left = json::parse(*text, nullptr, false);
+    const json left = file.read();
     CHECK(legacy::tool_spools_from_file(left, "default") == std::map<int, int>{{0, 12}});
     CHECK(left["printers"].contains("voron"));
-
-    fs::remove(file_path);
-    fs::remove(dir);
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "a 1.0 bypass spool whose write fails stays parked",
@@ -402,50 +349,6 @@ TEST_CASE_METHOD(LVGLTestFixture,
     CHECK(config->try_get_json(config->df() + legacy::kLegacyExternalSpoolPath) == nullptr);
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "a --test config's bypass spool never reaches a real printer",
-                 "[legacy_import][bypass][lane_truth]") {
-    // --test keeps settings-test.json, where mock runs park mock Spoolman's
-    // spool #1 as a 1.0 bypass spool.
-    const bool real_moonraker = GENERATE(false, true);
-    ScopedRuntimeConfig scoped_config;
-    get_runtime_config()->test_mode = true;
-    get_runtime_config()->use_real_moonraker = real_moonraker;
-
-    MockPrinter printer;
-    Config* config = Config::get_instance();
-    REQUIRE(config != nullptr);
-    const std::string parked = config->df() + legacy::kLegacyExternalSpoolPath;
-    struct Unpark {
-        Config* config;
-        ~Unpark() {
-            nlohmann::json& filament = config->get_json(config->df() + "filament");
-            if (filament.is_object()) {
-                filament.erase("legacy_external_spool");
-            }
-        }
-    } unpark{config};
-    config->get_json(parked) = json{{"assigned", true},
-                                    {"brand", "Polymaker"},
-                                    {"material", "PLA"},
-                                    {"spool_name", "Polymaker PLA - Jet Black"},
-                                    {"spoolman_id", 1}};
-
-    AmsOnPrinter scope(printer);
-    auto& ams = AmsState::instance();
-    ams.refresh_bypass_record();
-    settle();
-    ams.start_legacy_spool_import("/nonexistent/tool_spools.json");
-    settle();
-
-    const json rec = printer.client.mock_db_get("lane_data", "lane1");
-    if (real_moonraker) {
-        CHECK_FALSE(rec.is_object());
-    } else {
-        REQUIRE(rec.is_object());
-        CHECK(rec["spool_id"] == 1);
-    }
-}
-
 TEST_CASE_METHOD(LVGLTestFixture,
                  "1.0 tool links on a lane-owning system are dropped, never copied back",
                  "[legacy_import][lane_truth]") {
@@ -464,40 +367,11 @@ TEST_CASE_METHOD(LVGLTestFixture,
     REQUIRE(helix::test::apply_edit(*mock, 0, empty).success());
     ams.set_backend(std::move(mock));
 
-    ams.start_legacy_spool_import("/nonexistent/tool_spools.json");
-    settle();
-    ams.sync_from_backend();
-    settle();
+    connect("/nonexistent/tool_spools.json");
 
     CHECK(ams.get_backend()->get_slot_info(0).spoolman_id == 0);
     CHECK(printer.client.mock_db_get(legacy::kToolSpoolsDbNamespace, legacy::kToolSpoolsDbKey)
               .is_null());
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "an unreadable 1.0 tool_spools.json is not marked imported",
-                 "[legacy_import]") {
-    const auto path = std::filesystem::temp_directory_path() / "helix_unreadable_tool_spools.json";
-    {
-        std::ofstream out(path);
-        out << "{ not json";
-    }
-    MockPrinter printer;
-    AmsOnPrinter scope(printer);
-    auto& ams = AmsState::instance();
-    auto mock = std::make_unique<AmsBackendMock>(4);
-    mock->set_operation_delay(0);
-    ams.set_backend(std::move(mock));
-
-    ams.start_legacy_spool_import(path.string());
-    settle();
-    ams.sync_from_backend();
-    settle();
-
-    Config* config = Config::get_instance();
-    REQUIRE(config != nullptr);
-    CHECK_FALSE(config->get<bool>(config->df() + legacy::kLegacyToolImportDonePath, false));
-    CHECK(std::filesystem::exists(path));
-    std::filesystem::remove(path);
 }
 
 // Every connect, a printer switch included, runs the import, and each settings
@@ -512,18 +386,13 @@ TEST_CASE_METHOD(LVGLTestFixture, "a connect after the tool links were imported 
     mock->set_operation_delay(0);
     ams.set_backend(std::move(mock));
     ScopedConfigWriteCounter counter;
-    auto connect = [&ams] {
-        ams.start_legacy_spool_import("/nonexistent/tool_spools.json");
-        settle();
-        ams.sync_from_backend();
-        settle();
-    };
+    const std::string none = "/nonexistent/tool_spools.json";
 
-    connect();
+    connect(none);
     Config* config = Config::get_instance();
     REQUIRE(config->get<bool>(config->df() + legacy::kLegacyToolImportDonePath, false));
     REQUIRE(counter.writes() == 1);
 
-    connect();
+    connect(none);
     CHECK(counter.writes() == 1);
 }

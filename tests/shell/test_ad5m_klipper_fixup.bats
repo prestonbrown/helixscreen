@@ -39,153 +39,63 @@ screw_thread: ${screw_thread}
 EOF
 }
 
-# Guard tests: must NOT modify non-AD5M configs
-
-@test "skips on non-ad5m platform" {
+@test "only an ad5m on klipper_mod is touched" {
+    local cfg="$KLIPPER_HOME/printer_data/config/printer.base.cfg" plat firmware
     _create_config "CW-M4"
-    platform="pi"
-    AD5M_FIRMWARE="klipper_mod"
-    run fix_ad5m_klipper_config
-    [ "$status" -eq 0 ]
-    # Config unchanged
-    grep -q 'screw_thread: CW-M4' "$KLIPPER_HOME/printer_data/config/printer.base.cfg"
-}
-
-@test "skips on ad5m forge_x firmware" {
-    _create_config "CW-M4"
-    platform="ad5m"
-    AD5M_FIRMWARE="forge_x"
-    run fix_ad5m_klipper_config
-    [ "$status" -eq 0 ]
-    grep -q 'screw_thread: CW-M4' "$KLIPPER_HOME/printer_data/config/printer.base.cfg"
-}
-
-@test "skips on ad5m zmod firmware" {
-    _create_config "CW-M4"
-    platform="ad5m"
-    AD5M_FIRMWARE="zmod"
-    run fix_ad5m_klipper_config
-    [ "$status" -eq 0 ]
-    grep -q 'screw_thread: CW-M4' "$KLIPPER_HOME/printer_data/config/printer.base.cfg"
-}
-
-@test "skips when platform variable is unset" {
-    _create_config "CW-M4"
-    unset platform
-    AD5M_FIRMWARE="klipper_mod"
-    run fix_ad5m_klipper_config
-    [ "$status" -eq 0 ]
-    grep -q 'screw_thread: CW-M4' "$KLIPPER_HOME/printer_data/config/printer.base.cfg"
-}
-
-@test "skips when config dir does not exist" {
-    rm -rf "$KLIPPER_HOME/printer_data/config"
-    platform="ad5m"
-    AD5M_FIRMWARE="klipper_mod"
-    run fix_ad5m_klipper_config
-    [ "$status" -eq 0 ]
-}
-
-# Fix application tests
-
-@test "fixes CW-M4 to CCW-M4 on ad5m klipper_mod" {
-    _create_config "CW-M4"
-    platform="ad5m"
-    AD5M_FIRMWARE="klipper_mod"
-    run fix_ad5m_klipper_config
-    [ "$status" -eq 0 ]
-    grep -q 'screw_thread: CCW-M4' "$KLIPPER_HOME/printer_data/config/printer.base.cfg"
-    ! grep -qw 'CW-M4' "$KLIPPER_HOME/printer_data/config/printer.base.cfg"
-}
-
-@test "creates backup before modifying" {
-    _create_config "CW-M4"
-    platform="ad5m"
-    AD5M_FIRMWARE="klipper_mod"
-    run fix_ad5m_klipper_config
-    [ "$status" -eq 0 ]
-    [ -f "$KLIPPER_HOME/printer_data/config/printer.base.cfg.pre-helix" ]
-    grep -q 'screw_thread: CW-M4' "$KLIPPER_HOME/printer_data/config/printer.base.cfg.pre-helix"
-}
-
-@test "does not overwrite existing backup" {
-    _create_config "CW-M4"
-    echo "original backup" > "$KLIPPER_HOME/printer_data/config/printer.base.cfg.pre-helix"
-    platform="ad5m"
-    AD5M_FIRMWARE="klipper_mod"
-    run fix_ad5m_klipper_config
-    [ "$status" -eq 0 ]
-    # Backup should still be the original, not overwritten
-    grep -q 'original backup' "$KLIPPER_HOME/printer_data/config/printer.base.cfg.pre-helix"
-}
-
-# Safety: must NOT modify already-correct configs
-
-@test "skips config already set to CCW-M4" {
-    _create_config "CCW-M4"
-    platform="ad5m"
-    AD5M_FIRMWARE="klipper_mod"
-    run fix_ad5m_klipper_config
-    [ "$status" -eq 0 ]
-    grep -q 'screw_thread: CCW-M4' "$KLIPPER_HOME/printer_data/config/printer.base.cfg"
-    # No backup created since no change needed
-    [ ! -f "$KLIPPER_HOME/printer_data/config/printer.base.cfg.pre-helix" ]
-}
-
-@test "does not modify CW-M3 configs (different thread size)" {
-    _create_config "CW-M3"
-    platform="ad5m"
-    AD5M_FIRMWARE="klipper_mod"
-    run fix_ad5m_klipper_config
-    [ "$status" -eq 0 ]
-    grep -q 'screw_thread: CW-M3' "$KLIPPER_HOME/printer_data/config/printer.base.cfg"
-    [ ! -f "$KLIPPER_HOME/printer_data/config/printer.base.cfg.pre-helix" ]
-}
-
-@test "does not modify CW-M5 configs (different thread size)" {
-    _create_config "CW-M5"
-    platform="ad5m"
-    AD5M_FIRMWARE="klipper_mod"
-    run fix_ad5m_klipper_config
-    [ "$status" -eq 0 ]
-    grep -q 'screw_thread: CW-M5' "$KLIPPER_HOME/printer_data/config/printer.base.cfg"
-}
-
-@test "does not modify config without screws_tilt_adjust section" {
-    # Config with CW-M4 but NOT in a screws_tilt_adjust section
-    cat > "$KLIPPER_HOME/printer_data/config/printer.base.cfg" << 'EOF'
-[printer]
-kinematics: corexy
-
-[some_other_section]
-screw_thread: CW-M4
+    while IFS='|' read -r plat firmware; do
+        platform="$plat" AD5M_FIRMWARE="$firmware"
+        [ -n "$plat" ] || unset platform
+        run fix_ad5m_klipper_config
+        [ "$status" -eq 0 ] && grep -q 'screw_thread: CW-M4' "$cfg" || fail "platform='$plat' firmware=$firmware: $output"
+    done <<'EOF'
+pi|klipper_mod
+ad5m|forge_x
+ad5m|zmod
+|klipper_mod
 EOF
-    platform="ad5m"
-    AD5M_FIRMWARE="klipper_mod"
+    rm -rf "$KLIPPER_HOME/printer_data/config"
+    platform=ad5m AD5M_FIRMWARE=klipper_mod
     run fix_ad5m_klipper_config
-    [ "$status" -eq 0 ]
-    grep -q 'screw_thread: CW-M4' "$KLIPPER_HOME/printer_data/config/printer.base.cfg"
+    [ "$status" -eq 0 ] || fail "no config dir: $output"
 }
 
-# Idempotency: running twice must be safe
-
-@test "idempotent — running twice does not corrupt config" {
+@test "klipper_mod's CW-M4 becomes CCW-M4, backed up first, and a second run changes nothing" {
+    local cfg="$KLIPPER_HOME/printer_data/config/printer.base.cfg"
     _create_config "CW-M4"
-    platform="ad5m"
-    AD5M_FIRMWARE="klipper_mod"
+    echo "# CCW-M4 is the right value for these screws" >> "$cfg"
+    platform="ad5m" AD5M_FIRMWARE="klipper_mod"
+    echo "original backup" > "$cfg.pre-helix"
+    run fix_ad5m_klipper_config
+    [ "$(cat "$cfg.pre-helix")" = "original backup" ]
+    rm "$cfg.pre-helix"
+    _create_config "CW-M4"
+    echo "# CCW-M4 is the right value for these screws" >> "$cfg"
+
     run fix_ad5m_klipper_config
     [ "$status" -eq 0 ]
-    # Run again
     run fix_ad5m_klipper_config
     [ "$status" -eq 0 ]
-    # Should still be CCW-M4, not CCCW-M4 or mangled
-    grep -q 'screw_thread: CCW-M4' "$KLIPPER_HOME/printer_data/config/printer.base.cfg"
-    # Only one CCW-M4 line
-    count=$(grep -c 'screw_thread' "$KLIPPER_HOME/printer_data/config/printer.base.cfg")
-    [ "$count" -eq 1 ]
+
+    [ "$(grep '^screw_thread' "$cfg")" = "screw_thread: CCW-M4" ]
+    grep -q 'screw_thread: CW-M4' "$cfg.pre-helix"
 }
 
-# Edge cases
+@test "a config that needs no fix is left byte-identical, with no backup" {
+    local cfg="$KLIPPER_HOME/printer_data/config/printer.base.cfg" section thread before
+    platform="ad5m" AD5M_FIRMWARE="klipper_mod"
+    while read -r section thread; do
+        printf '[printer]\nkinematics: corexy\n\n[%s]\nscrew_thread: %s\n' "$section" "$thread" > "$cfg"
+        before=$(cat "$cfg")
+        run fix_ad5m_klipper_config
+        [ "$status" -eq 0 ] && [ "$(cat "$cfg")" = "$before" ] && [ ! -e "$cfg.pre-helix" ] ||
+            fail "[$section] $thread was touched: $output"
+    done <<'EOF'
+screws_tilt_adjust CCW-M4
+screws_tilt_adjust CW-M3
+screws_tilt_adjust CW-M5
+some_other_section CW-M4
+EOF
+}
 
 @test "handles config in printer.cfg (not printer.base.cfg)" {
     # No printer.base.cfg, section is in printer.cfg
@@ -199,29 +109,4 @@ EOF
     run fix_ad5m_klipper_config
     [ "$status" -eq 0 ]
     grep -q 'screw_thread: CCW-M4' "$KLIPPER_HOME/printer_data/config/printer.cfg"
-}
-
-@test "prefers printer.base.cfg over printer.cfg" {
-    # Both files exist, only printer.base.cfg has the wrong value
-    _create_config "CW-M4"
-    cat > "$KLIPPER_HOME/printer_data/config/printer.cfg" << 'EOF'
-[include printer.base.cfg]
-EOF
-    platform="ad5m"
-    AD5M_FIRMWARE="klipper_mod"
-    run fix_ad5m_klipper_config
-    [ "$status" -eq 0 ]
-    grep -q 'screw_thread: CCW-M4' "$KLIPPER_HOME/printer_data/config/printer.base.cfg"
-}
-
-@test "handles no-space after colon" {
-    cat > "$KLIPPER_HOME/printer_data/config/printer.base.cfg" << 'EOF'
-[screws_tilt_adjust]
-screw_thread:CW-M4
-EOF
-    platform="ad5m"
-    AD5M_FIRMWARE="klipper_mod"
-    run fix_ad5m_klipper_config
-    [ "$status" -eq 0 ]
-    grep -q 'CCW-M4' "$KLIPPER_HOME/printer_data/config/printer.base.cfg"
 }

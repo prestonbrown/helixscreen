@@ -149,7 +149,8 @@ Plan plan(const BootFacts& facts) {
     }
     out.portal_allowed = !(facts.request_present && intact);
     // An attempt is counted in NVS; with writes failing the count never grows.
-    if (facts.request_present && facts.request_attempts < kRequestAttempts && !facts.store_failed) {
+    if (facts.request_present &&
+        request_attempts_left(facts.request_attempts, facts.store_failed)) {
         out.action = Action::InstallRequested;
     } else {
         out.drop_request = facts.request_present;
@@ -159,6 +160,15 @@ Plan plan(const BootFacts& facts) {
     // the app runs its own setup, which asks for the printer's address as well.
     out.provision_first = !facts.wifi_saved && out.portal_allowed && out.action != Action::BootMain;
     return out;
+}
+
+bool request_attempts_left(int attempts, bool store_failed) {
+    return attempts < kRequestAttempts && !store_failed;
+}
+
+RequestFailure after_failed_request(int attempts, bool app_whole, bool store_failed) {
+    return app_whole && !request_attempts_left(attempts, store_failed) ? RequestFailure::GiveBack
+                                                                       : RequestFailure::TryAgain;
 }
 
 bool same_version(std::string_view a, std::string_view b) {
@@ -313,14 +323,13 @@ ReinstallChoice choose_reinstall(const ReinstallFacts& facts) {
     return out;
 }
 
-RequestSelection select_requested(std::string_view manifest, std::string_view minisig,
-                                  std::string_view channel,
+RequestSelection select_requested(ota::FetchedManifest&& fetched, std::string_view channel,
                                   const release_signature::ChannelKeys& keys,
                                   std::string_view board_key, std::uint64_t slot_bytes,
                                   std::string_view image_key, const RequestPin& pin) {
     RequestSelection out;
     out.selection =
-        ota::select_release(manifest, minisig, channel, keys, "0.0.0", board_key, slot_bytes,
+        ota::select_release(std::move(fetched), channel, keys, "0.0.0", board_key, slot_bytes,
                             ota::DowngradePolicy::AllowConfirmed, image_key);
     if (out.selection.verdict != ota::Verdict::Available)
         out.check = RequestCheck::Refused;

@@ -8,10 +8,9 @@
  * Run with: ./build/bin/helix-tests "[power][print_state]"
  *
  * A device flagged locked_while_printing is usually the printer's own PSU or a
- * chamber heater. PowerPanel decided the lock from print_stats.state, which
- * reads standby for the whole of a host-side pre-print block - so the toggle
- * was live while the toolhead was homing and probing, and cutting the PSU there
- * is exactly what the flag exists to prevent.
+ * chamber heater. print_stats.state reads standby for the whole of a host-side
+ * pre-print block, and cutting the PSU while the toolhead homes and probes is
+ * exactly what the flag exists to prevent.
  *
  * The row's lock is a snapshot taken at build time (there is no observer on it),
  * so the assertion is on a freshly built row - which is also how a user reaches
@@ -32,7 +31,6 @@
 #include "printer_state.h"
 
 #include <algorithm>
-#include <string>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
@@ -120,77 +118,55 @@ class PowerPanelLockFixture : public LVGLUITestFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(PowerPanelLockFixture, "Power device toggle is live when nothing is printing",
+TEST_CASE_METHOD(PowerPanelLockFixture, "Power device toggle locks while a job holds the machine",
                  "[power][print_state]") {
-    // Non-vacuity baseline: a test that only ever saw DISABLED would pass with
-    // the lock hard-coded true.
-    PowerPanel panel(state(), nullptr);
-    lv_obj_t* obj = build(panel);
-
-    helix::ui::PowerPanelTestAccess::populate_device_list(panel, one_locked_device());
-    lv_obj_update_layout(test_screen());
-
-    CHECK_FALSE(toggle_disabled(obj));
-    CHECK(lv_obj_is_hidden(lv_obj_find_by_name(obj, "empty_state")));
-
-    // No devices swaps the list for the empty state.
-    helix::ui::PowerPanelTestAccess::populate_device_list(panel, {});
-    CHECK(lv_obj_is_hidden(lv_obj_find_by_name(obj, "device_list")));
-    CHECK_FALSE(lv_obj_is_hidden(lv_obj_find_by_name(obj, "empty_state")));
-
-    teardown(panel, obj);
-}
-
-TEST_CASE_METHOD(PowerPanelLockFixture, "Power device toggle locks while a print runs",
-                 "[power][print_state]") {
+    struct Row {
+        const char* name;
+        PrintJobState wire;
+        bool preparing; ///< a host-side pre-print block, with print_stats still standby
+        bool locked;
+    };
+    const Row rows[] = {
+        {"idle", PrintJobState::STANDBY, false, false},
+        {"printing", PrintJobState::PRINTING, false, true},
+        {"paused", PrintJobState::PAUSED, false, true},
+        {"host-side pre-print", PrintJobState::STANDBY, true, true},
+    };
     auto& ps = state();
+    for (const Row& row : rows) {
+        INFO(row.name);
+        helix::test::set_wire_state(ps, row.wire);
+        if (row.preparing) {
+            ps.print_state().begin_preparing(helix::PrintJobRef{"chosen.gcode", "", ""});
+            ps.print_state().set_print_start_state(PrintStartPhase::HOMING, "", 0);
+        }
+        settle();
+        REQUIRE(ps.print_state().get_print_job_state() == row.wire);
 
-    SECTION("printing") {
-        helix::test::set_wire_state(ps, PrintJobState::PRINTING);
+        PowerPanel panel(state(), nullptr);
+        lv_obj_t* obj = build(panel);
+        helix::ui::PowerPanelTestAccess::populate_device_list(panel, one_locked_device());
+        lv_obj_update_layout(test_screen());
+        CHECK(toggle_disabled(obj) == row.locked);
+        CHECK(lv_obj_is_hidden(lv_obj_find_by_name(obj, "empty_state")));
+
+        // The flag is what gates the lock, not the print state on its own.
+        auto devices = one_locked_device();
+        devices[0].locked_while_printing = false;
+        helix::ui::PowerPanelTestAccess::populate_device_list(panel, devices);
+        CHECK_FALSE(toggle_disabled(obj));
+
+        // No devices swaps the list for the empty state.
+        helix::ui::PowerPanelTestAccess::populate_device_list(panel, {});
+        CHECK(lv_obj_is_hidden(lv_obj_find_by_name(obj, "device_list")));
+        CHECK_FALSE(lv_obj_is_hidden(lv_obj_find_by_name(obj, "empty_state")));
+        teardown(panel, obj);
+
+        if (row.preparing) {
+            ps.print_state().retire_preparing(helix::PreparingExit::Superseded);
+            ps.print_state().set_print_start_state(PrintStartPhase::IDLE, "", 0);
+        }
     }
-    SECTION("paused") {
-        helix::test::set_wire_state(ps, PrintJobState::PAUSED);
-    }
-    settle();
-
-    PowerPanel panel(state(), nullptr);
-    lv_obj_t* obj = build(panel);
-
-    helix::ui::PowerPanelTestAccess::populate_device_list(panel, one_locked_device());
-    lv_obj_update_layout(test_screen());
-
-    CHECK(toggle_disabled(obj));
-
-    // The flag is what gates the lock, not the print state on its own.
-    auto devices = one_locked_device();
-    devices[0].locked_while_printing = false;
-    helix::ui::PowerPanelTestAccess::populate_device_list(panel, devices);
-    CHECK_FALSE(toggle_disabled(obj));
-
-    teardown(panel, obj);
-}
-
-TEST_CASE_METHOD(PowerPanelLockFixture,
-                 "Power device toggle locks during a host-side pre-print block",
-                 "[power][print_state]") {
-    // THE BUG. print_stats still says standby while the app runs the user's own
-    // pre-start block, so the PSU toggle stayed live through homing and probing.
-    auto& ps = state();
-    ps.print_state().begin_preparing(helix::PrintJobRef{"chosen.gcode", "", ""});
-    ps.print_state().set_print_start_state(PrintStartPhase::HOMING, "", 0);
-    settle();
-    REQUIRE(ps.print_state().get_print_job_state() == PrintJobState::STANDBY);
-    REQUIRE(ps.print_state().get_print_lifecycle() == PrintState::Preparing);
-
-    PowerPanel panel(state(), nullptr);
-    lv_obj_t* obj = build(panel);
-
-    helix::ui::PowerPanelTestAccess::populate_device_list(panel, one_locked_device());
-    lv_obj_update_layout(test_screen());
-
-    CHECK(toggle_disabled(obj));
-
-    teardown(panel, obj);
 }
 
 // The chip row above the list picks which devices the main power button drives.

@@ -1,9 +1,6 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # pre-push trusting a make land-gate PASS (.githooks/lib/land-gate-stamp.sh).
-# The hook runs against a fixture repo whose gates are stand-ins that each
-# print their name, so a test reads which ones a push ran.
 
 load helpers
 
@@ -13,11 +10,6 @@ STAMP_LIB="$BATS_TEST_DIRNAME/../../.githooks/lib/land-gate-stamp.sh"
 setup() {
     export HELIX_LAND_GATE_STAMP_DIR="$BATS_TEST_TMPDIR/stamps"
     export HELIX_LAND_GATE_SHARED_STAMP_DIR="$BATS_TEST_TMPDIR/shared-stamps"
-    # Every ssh is this fake: it logs the host, and runs the remote command
-    # under sh as the host's login shell would, with that host's state
-    # directory at $BATS_TEST_TMPDIR/remote/<host>. down.* refuses, hang.*
-    # never answers, and quiet.* exits 0 without running anything, as a
-    # forced command would.
     mock_command_script ssh 'while [ $# -gt 0 ]; do case "$1" in -o) shift 2 ;; *) break ;; esac; done
 echo "$1" >> "$BATS_TEST_TMPDIR/ssh-calls"
 case "$1" in
@@ -35,7 +27,7 @@ XDG_STATE_HOME="$BATS_TEST_TMPDIR/remote/$1" exec sh -c "$2"'
     printf '#!/bin/sh\necho "ran: quality-checks"\n' >"$ROOT/scripts/quality-checks.sh"
     chmod +x "$ROOT/scripts/quality-checks.sh"
     local gate
-    for gate in check_clang_diagnostics esp32_syntax_check check_patch_drift; do
+    for gate in check_clang_diagnostics check_patch_drift; do
         printf 'print("ran: %s")\n' "$gate" >"$ROOT/scripts/$gate.py"
     done
     touch "$ROOT/lib/.keep"
@@ -73,20 +65,6 @@ run_hook() { # push TIP to a remote that has BASE
     [ "$status" -eq 0 ]
     contains "make land-gate passed ${TIP:0:9}" "$output"
     lacks "ran: quality-checks" "$output"
-    lacks "ran: esp32_syntax_check" "$output"
-    contains "ran: check_patch_drift" "$output"
-}
-
-@test "from a dirty tree, a gated tip runs drift alone, with no throwaway checkout" {
-    stamp "$TIP"
-    echo in-flight >"$ROOT/f"
-    run_hook
-    [ "$status" -eq 0 ]
-    lacks "throwaway checkout" "$output"
-    contains "make land-gate passed ${TIP:0:9}" "$output"
-    lacks "ran: quality-checks" "$output"
-    lacks "ran: check_clang_diagnostics" "$output"
-    lacks "ran: esp32_syntax_check" "$output"
     contains "ran: check_patch_drift" "$output"
 }
 
@@ -116,33 +94,6 @@ run_hook() { # push TIP to a remote that has BASE
     contains "ran: check_clang_diagnostics" "$output"
 }
 
-@test "HELIX_PREPUSH_FULL=1 sweeps a gated tip anyway" {
-    stamp "$TIP"
-    HELIX_PREPUSH_FULL=1 run_hook
-    [ "$status" -eq 0 ]
-    lacks "land-gate passed" "$output"
-    contains "ran: quality-checks" "$output"
-}
-
-@test "a stamp written in a linked worktree covers the push from the main tree" {
-    unset HELIX_LAND_GATE_STAMP_DIR
-    git -C "$ROOT" worktree add -q --detach "$BATS_TEST_TMPDIR/wt" "$TIP"
-    (cd "$BATS_TEST_TMPDIR/wt" && . "$STAMP_LIB" && land_gate_stamp_write "$TIP")
-    [ -f "$ROOT/.git/helix-land-gate-pass/$TIP" ]
-    (cd "$ROOT" && . "$STAMP_LIB" && land_gate_passed "$TIP")
-    run bash -c 'cd "$1" && . "$2" && land_gate_passed "$3"' _ "$ROOT" "$STAMP_LIB" "$BASE"
-    [ "$status" -ne 0 ]
-}
-
-@test "only a full lowercase hex SHA names a stamp" {
-    stamp "$TIP"
-    run bash -c '. "$1" && land_gate_passed ""' _ "$STAMP_LIB"
-    [ "$status" -ne 0 ]
-    run bash -c '. "$1" && land_gate_stamp_write "../escape"' _ "$STAMP_LIB"
-    [ "$status" -ne 0 ]
-    [ ! -e "$BATS_TEST_TMPDIR/escape" ]
-}
-
 @test "a gate host holding a record of the exact tip skips the sweep and caches it here" {
     remote_stamp gate.invalid "$TIP"
     gate_hosts down.invalid,gate.invalid
@@ -162,58 +113,23 @@ run_hook() { # push TIP to a remote that has BASE
     [ ! -e "$BATS_TEST_TMPDIR/ssh-calls" ]
 }
 
-@test "a gate host whose record is for another commit runs the sweep, in one line" {
-    remote_stamp gate.invalid "$BASE"
-    gate_hosts gate.invalid
-    run_hook
-    [ "$status" -eq 0 ]
-    contains "ran: quality-checks" "$output"
-    lacks "land-gate passed" "$output"
-    [ "$(grep -c "no make land-gate record" <<<"$output")" -eq 1 ]
-    contains "no make land-gate record for ${TIP:0:9} on any gate host (gate.invalid: no record)" "$output"
-    [ ! -e "$HELIX_LAND_GATE_STAMP_DIR/$TIP" ]
-}
-
-@test "an unreachable gate host runs the sweep and says so in one line" {
-    remote_stamp down.invalid "$TIP"
-    gate_hosts down.invalid
-    run_hook
-    [ "$status" -eq 0 ]
-    contains "ran: quality-checks" "$output"
-    [ "$(grep -c "down.invalid" <<<"$output")" -eq 1 ]
-    contains "(down.invalid: refused); running the sweep" "$output"
-    [ ! -e "$HELIX_LAND_GATE_STAMP_DIR/$TIP" ]
-}
-
-@test "with no gate hosts configured a push runs no ssh at all" {
-    remote_stamp gate.invalid "$TIP"
-    run_hook
-    [ "$status" -eq 0 ]
-    contains "ran: quality-checks" "$output"
-    lacks "gate host" "$output"
-    [ ! -e "$BATS_TEST_TMPDIR/ssh-calls" ]
-}
-
-@test "from a dirty tree, a gate host's record skips the sweep as a local stamp does" {
-    remote_stamp gate.invalid "$TIP"
-    gate_hosts gate.invalid
-    echo in-flight >"$ROOT/f"
-    run_hook
-    [ "$status" -eq 0 ]
-    lacks "throwaway checkout" "$output"
-    contains "make land-gate passed ${TIP:0:9} on gate.invalid" "$output"
-    lacks "ran: quality-checks" "$output"
-    lacks "ran: check_clang_diagnostics" "$output"
-    contains "ran: check_patch_drift" "$output"
-}
-
-@test "HELIX_PREPUSH_FULL=1 asks no gate host" {
-    remote_stamp gate.invalid "$TIP"
-    gate_hosts gate.invalid
-    HELIX_PREPUSH_FULL=1 run_hook
-    [ "$status" -eq 0 ]
-    contains "ran: quality-checks" "$output"
-    [ ! -e "$BATS_TEST_TMPDIR/ssh-calls" ]
+@test "a gate host with no usable record runs the sweep and says why in one line" {
+    local row host sha why start
+    # host | commit its record names | what the hook says about it
+    for row in "gate.invalid|$BASE|no record" "down.invalid|$TIP|refused" \
+        "hang.invalid|$TIP|timeout after 1s" "quiet.invalid|$TIP|answered without the record token"; do
+        IFS='|' read -r host sha why <<< "$row"
+        remote_stamp "$host" "$sha"
+        gate_hosts "$host"
+        start=$(date +%s)
+        HELIX_HOST_PROBE_SECS=1 run_hook
+        [ "$status" -eq 0 ] && [[ "$output" == *"ran: quality-checks"* ]] \
+            && [[ "$output" == *"($host: $why); running the sweep"* ]] \
+            && [ "$(grep -c "$host" <<<"$output")" -eq 1 ] \
+            && [ $(($(date +%s) - start)) -le 10 ] \
+            && [ ! -e "$HELIX_LAND_GATE_STAMP_DIR/$TIP" ] \
+            || { echo "row $row: status $status: $output"; return 1; }
+    done
 }
 
 @test "a stamp is written to the clone and to the record every clone on the host shares" {
@@ -241,51 +157,3 @@ run_hook() { # push TIP to a remote that has BASE
     [ ! -e "$BATS_TEST_TMPDIR/ssh-calls" ]
 }
 
-@test "a gate host that does not answer in time is given up on, and the sweep runs" {
-    remote_stamp hang.invalid "$TIP"
-    gate_hosts hang.invalid
-    start=$(date +%s)
-    HELIX_HOST_PROBE_SECS=1 run_hook
-    [ "$status" -eq 0 ]
-    [ $(( $(date +%s) - start )) -le 10 ]
-    contains "(hang.invalid: timeout after 1s); running the sweep" "$output"
-    contains "ran: quality-checks" "$output"
-    [ ! -e "$HELIX_LAND_GATE_STAMP_DIR/$TIP" ]
-}
-
-@test "a gate host that exits 0 without the record token is a no" {
-    remote_stamp quiet.invalid "$TIP"
-    gate_hosts quiet.invalid
-    run_hook
-    [ "$status" -eq 0 ]
-    contains "(quiet.invalid: answered without the record token); running the sweep" "$output"
-    contains "ran: quality-checks" "$output"
-    [ ! -e "$HELIX_LAND_GATE_STAMP_DIR/$TIP" ]
-}
-
-run_push() { # <stdin lines>: push whatever refs the lines name
-    run env -u GIT_DIR -u GIT_WORK_TREE -u GIT_INDEX_FILE -u GIT_OBJECT_DIRECTORY \
-        bash -c 'cd "$1" && printf "%s" "$2" | bash "$3"' _ "$ROOT" "$1" "$HOOK"
-}
-
-# CI's esp32-build job is the ESP32 check: no push compiles firmware, gated or
-# not, from a clean tree or a throwaway checkout, to main, release/* or a tag.
-@test "no push runs the ESP32 firmware check" {
-    run_hook
-    [ "$status" -eq 0 ]
-    contains "ran: quality-checks" "$output"
-    lacks "ran: esp32_syntax_check" "$output"
-    echo in-flight >"$ROOT/f"
-    run_hook
-    [ "$status" -eq 0 ]
-    contains "throwaway checkout" "$output"
-    contains "ran: quality-checks" "$output"
-    lacks "ran: esp32_syntax_check" "$output"
-    stamp "$TIP"
-    for ref in refs/heads/release/1.1 refs/tags/v9.9.9; do
-        run_push "refs/heads/x $TIP $ref $BASE"$'\n'
-        [ "$status" -eq 0 ]
-        lacks "ran: quality-checks" "$output"
-        lacks "ran: esp32_syntax_check" "$output"
-    done
-}

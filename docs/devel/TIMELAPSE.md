@@ -78,7 +78,7 @@ The Timelapse Videos row and `has_any_preprint_options` still read `printer_has_
 
 Key patterns:
 - **Alive guard**: `std::shared_ptr<bool>` captures prevent callbacks from touching destroyed overlay
-- **Config modification**: `has_timelapse_section()` / `append_timelapse_config()` are pure static functions, public for testability (`tests/unit/test_timelapse_install.cpp`)
+- **Config modification**: `has_timelapse_section()` is a pure static function, public for testability (`tests/unit/test_timelapse_install.cpp`)
 - **Disconnect suppression**: `EmergencyStopOverlay::instance().suppress_recovery_dialog(recovery_suppression::LONG)` prevents the disconnect modal during intentional Moonraker restart
 
 ---
@@ -403,7 +403,7 @@ not by a hostname check in the thumbnailer.
 | `include/timelapse_frame_check.h` | File-head frame-call check for the print-start gate |
 | `src/rendering/timelapse_frame_check.cpp` | Its implementation |
 | `include/ui_print_gate_choice_modal.h` | Four-button print-start gate dialog |
-| `tests/unit/test_timelapse_frame_check.cpp` | Frame check, gate decision and Hyperlapse restore latch tests |
+| `tests/unit/test_timelapse_state.cpp` | Frame check, gate decision and Hyperlapse restore latch tests |
 | `include/printer_pending_restore.h` | Per-printer store for a setting the app owes back (Hyperlapse switch-back, U1 runout switch) |
 | `tests/unit/test_timelapse_mode_restore.cpp` | Owed settings: restart mid-print, user's own changes, in-session switch and switch-back, failed start, ordering |
 | `tests/unit/test_timelapse_gate_choice.cpp` | The choice dialog's close semantics and the controller's handling of its buttons |
@@ -417,7 +417,7 @@ not by a hostname check in the thumbnailer.
 | `ui_xml/timelapse_video_card.xml` | Individual video card component (thumbnail, gradient, labels) |
 | `include/timelapse_thumbnailer.h` | Thumbnail extraction and playback utilities |
 | `src/print/timelapse_thumbnailer.cpp` | Utility function implementations |
-| `tests/unit/test_timelapse_videos.cpp` | Phone URL tests |
+| `tests/unit/test_timelapse_thumbnailer.cpp` | Phone URL tests |
 | `include/timelapse_playback.h` | Open-action rule, probe parsing, ffmpeg arguments, frame math, pacing, frame assembly and handoff |
 | `include/timelapse_player_decoder.h` | Worker thread that paces a FrameSource's frames into the player |
 | `include/timelapse_frame_source.h` | The decoder seam and the build's backend functions |
@@ -428,7 +428,7 @@ not by a hostname check in the thumbnailer.
 | `ui_xml/timelapse_player_overlay.xml` | Player layout (frame, bars, scrub, E-stop) |
 | `tests/unit/test_timelapse_playback.cpp` | Tests for the pure player rules |
 | `tests/unit/test_timelapse_player_decoder.cpp` | Worker lifetime over a fake source: stop, seek, pause, end |
-| `tests/unit/test_timelapse_frame_source_ffmpeg.cpp` | The ffmpeg child: frames, end, timeout, reaping |
+| `tests/unit/test_timelapse_player_decoder.cpp` | The ffmpeg child: frames, end, timeout, reaping |
 | `tests/unit/test_timelapse_yuv.cpp` | YUV crop, matrix, layouts and byte order |
 | `include/display_format.h` | `format_short_date()` for smart date display |
 | `src/settings/locale_formats.cpp` | `format_localized_short_date()` with 4 locale patterns |

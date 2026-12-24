@@ -11,48 +11,14 @@
 
 from __future__ import annotations
 
-import os
-from pathlib import Path
-
 import pytest
 
 from helix.app import HelixApp
-
-_BINARY = Path(os.environ.get(
-    "HELIX_UI_BINARY",
-    str(Path(__file__).resolve().parents[2] / "build" / "bin" / "helix-screen")))
 
 _SIZES = ["480x320", "800x480", "1024x600", "1280x720"]
 
 _VIEW_ALL_NAME = "btn_view_full_history"
 _VIEW_ALL = "View Full History control"
-
-
-def _run_app(size: str, tmp_path: Path):
-    if not _BINARY.exists():
-        pytest.skip(f"{_BINARY} not built - run `make`")
-    before = os.environ.get("HELIX_SCREEN_SIZE")
-    os.environ["HELIX_SCREEN_SIZE"] = size
-    try:
-        return HelixApp(binary=_BINARY, socket_path=tmp_path / "control.sock",
-                        log_path=tmp_path / "app.log"), before
-    except BaseException:
-        _restore_size(before)
-        raise
-
-
-def _restore_size(before: str | None) -> None:
-    if before is None:
-        os.environ.pop("HELIX_SCREEN_SIZE", None)
-    else:
-        os.environ["HELIX_SCREEN_SIZE"] = before
-
-
-def _geom(app: HelixApp, target: str, depth: int = 0) -> list[dict]:
-    result = app.geom(target, depth)
-    widgets = result.get("widgets") if isinstance(result, dict) else None
-    assert widgets, f"{target}: no geom record"
-    return widgets
 
 
 def _open_dashboard(app: HelixApp) -> None:
@@ -67,9 +33,7 @@ def _open_dashboard(app: HelixApp) -> None:
 
 def _view_all_button(app: HelixApp) -> dict:
     """The dashboard's View Full History button, located by widget name."""
-    widgets = app.geom(_VIEW_ALL_NAME).get("widgets")
-    assert widgets, f"no {_VIEW_ALL_NAME} widget on the history dashboard"
-    return widgets[0]
+    return app.widget(_VIEW_ALL_NAME)
 
 
 def _open_full_list(app: HelixApp, width: int, height: int) -> None:
@@ -88,46 +52,37 @@ def _open_full_list(app: HelixApp, width: int, height: int) -> None:
 
 
 def _visible_rows(app: HelixApp) -> int:
-    widgets = _geom(app, "list_rows", 1)
+    widgets = app.geom("list_rows", 1)["widgets"]
     return sum(1 for w in widgets if w["name"] == "history_row" and not w["hidden"])
 
 
 @pytest.mark.parametrize("size", _SIZES)
-def test_view_full_history_is_on_screen(size, tmp_path):
+def test_view_full_history_is_on_screen(size, boot_app):
     width, height = (int(v) for v in size.split("x"))
-    app, before = _run_app(size, tmp_path)
-    try:
-        with app:
-            _open_dashboard(app)
-            _open_full_list(app, width, height)
-    finally:
-        _restore_size(before)
+    app = boot_app(size)
+    _open_dashboard(app)
+    _open_full_list(app, width, height)
 
 
-def test_back_from_detail_shows_the_list(tmp_path):
-    app, before = _run_app("800x480", tmp_path)
-    try:
-        with app:
-            _open_dashboard(app)
-            _open_full_list(app, 800, 480)
-            rows_before = _visible_rows(app)
-            assert rows_before > 0, "the mock history list opened with no rows"
+def test_back_from_detail_shows_the_list(boot_app):
+    app = boot_app("800x480")
+    _open_dashboard(app)
+    _open_full_list(app, 800, 480)
+    rows_before = _visible_rows(app)
+    assert rows_before > 0, "the mock history list opened with no rows"
 
-            app.click("history_row[0]")
-            app.wait_idle()
-            assert app.current().get("overlays", [])[-1] == "history_detail_overlay"
+    app.click("history_row[0]")
+    app.wait_idle()
+    assert app.current().get("overlays", [])[-1] == "history_detail_overlay"
 
-            app.go_back()
-            app.wait_idle()
-            assert app.current().get("overlays", [])[-1] == "history_list_panel"
-            assert _visible_rows(app) == rows_before, (
-                "Back from the detail left the history list blank")
+    app.go_back()
+    app.wait_idle()
+    assert app.current().get("overlays", [])[-1] == "history_list_panel"
+    assert _visible_rows(app) == rows_before, "Back from the detail left the history list blank"
 
-            # Back again to the dashboard, then into the list afresh.
-            app.go_back()
-            app.wait_idle()
-            assert app.current().get("overlays", [])[-1] == "history_dashboard_panel"
-            _open_full_list(app, 800, 480)
-            assert _visible_rows(app) == rows_before
-    finally:
-        _restore_size(before)
+    # Back again to the dashboard, then into the list afresh.
+    app.go_back()
+    app.wait_idle()
+    assert app.current().get("overlays", [])[-1] == "history_dashboard_panel"
+    _open_full_list(app, 800, 480)
+    assert _visible_rows(app) == rows_before

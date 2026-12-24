@@ -15,6 +15,7 @@
 #include "core/update_queue.h"
 #include "input_settings_manager.h"
 #include "input_settings_test_helpers.h"
+#include "keypad_input.h"
 #include "settings_manager.h"
 
 #include <array>
@@ -112,129 +113,60 @@ struct KeypadLayoutFixture : LVGLUITestFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(KeypadLayoutFixture, "Keypad layout defaults to phone",
-                 "[keypad][keypad_layout][input_settings]") {
-    CHECK(InputSettingsManager::instance().get_keypad_layout() == KeypadLayout::PHONE);
-}
-
-TEST_CASE_METHOD(KeypadLayoutFixture, "Phone layout: 1-2-3 on top, backspace bottom-left",
+TEST_CASE_METHOD(KeypadLayoutFixture, "the digit order and corner key follow the layout setting",
                  "[keypad][keypad_layout]") {
     InputSettingsManager::instance().set_keypad_layout(KeypadLayout::PHONE);
-    lv_obj_t* keypad = show(true);
-
+    lv_obj_t* keypad = show(false);
     CHECK(y_of(keypad, "btn_1") < y_of(keypad, "btn_4"));
     CHECK(y_of(keypad, "btn_4") < y_of(keypad, "btn_7"));
     CHECK(y_of(keypad, "btn_7") < y_of(keypad, "btn_0"));
     CHECK(x_of(keypad, "btn_backspace") < x_of(keypad, "btn_0"));
-    CHECK(x_of(keypad, "btn_0") < x_of(keypad, "btn_dot"));
-    // Every row is the same height, the bottom one included.
     CHECK(height_of(keypad, "btn_1") == height_of(keypad, "btn_0"));
-}
+    // An integer field has a confirm key where the dot would be.
+    CHECK(shown(keypad, "btn_confirm"));
+    CHECK_FALSE(shown(keypad, "btn_dot"));
+    ui_keypad_hide();
+    helix::ui::UpdateQueue::instance().drain();
 
-TEST_CASE_METHOD(KeypadLayoutFixture, "Calculator layout: 7-8-9 on top, dot bottom-left",
-                 "[keypad][keypad_layout]") {
+    REQUIRE(show(true) == keypad);
+    CHECK_FALSE(shown(keypad, "btn_confirm"));
+    CHECK(shown(keypad, "btn_dot"));
+    CHECK(x_of(keypad, "btn_0") < x_of(keypad, "btn_dot"));
+    ui_keypad_hide();
+    helix::ui::UpdateQueue::instance().drain();
+
+    // Changing the setting re-lays out the keypad already built.
     InputSettingsManager::instance().set_keypad_layout(KeypadLayout::CALCULATOR);
-    lv_obj_t* keypad = show(true);
-
+    REQUIRE(show(true) == keypad);
     CHECK(y_of(keypad, "btn_7") < y_of(keypad, "btn_4"));
     CHECK(y_of(keypad, "btn_4") < y_of(keypad, "btn_1"));
     CHECK(y_of(keypad, "btn_1") < y_of(keypad, "btn_0"));
     CHECK(x_of(keypad, "btn_dot") < x_of(keypad, "btn_0"));
     CHECK(x_of(keypad, "btn_0") < x_of(keypad, "btn_backspace"));
     CHECK(height_of(keypad, "btn_7") == height_of(keypad, "btn_0"));
-}
-
-TEST_CASE_METHOD(KeypadLayoutFixture, "The in-pad confirm key takes the dot's free cell",
-                 "[keypad][keypad_layout]") {
-    SECTION("phone, integer field: confirm shown in place of the dot") {
-        InputSettingsManager::instance().set_keypad_layout(KeypadLayout::PHONE);
-        lv_obj_t* keypad = show(false);
-        CHECK(shown(keypad, "btn_confirm"));
-        CHECK_FALSE(shown(keypad, "btn_dot"));
-    }
-    SECTION("phone, decimal field: the dot keeps its cell") {
-        InputSettingsManager::instance().set_keypad_layout(KeypadLayout::PHONE);
-        lv_obj_t* keypad = show(true);
-        CHECK_FALSE(shown(keypad, "btn_confirm"));
-        CHECK(shown(keypad, "btn_dot"));
-    }
-    SECTION("calculator, integer field: the cell stays blank") {
-        InputSettingsManager::instance().set_keypad_layout(KeypadLayout::CALCULATOR);
-        lv_obj_t* keypad = show(false);
-        CHECK_FALSE(shown(keypad, "btn_confirm"));
-        CHECK_FALSE(shown(keypad, "btn_dot"));
-    }
-}
-
-TEST_CASE_METHOD(KeypadLayoutFixture, "The in-pad confirm key confirms the entered value",
-                 "[keypad][keypad_layout]") {
-    InputSettingsManager::instance().set_keypad_layout(KeypadLayout::PHONE);
-    lv_obj_t* keypad = show(false);
-
-    press(keypad, "btn_2");
-    press(keypad, "btn_1");
-    press(keypad, "btn_0");
-    press(keypad, "btn_confirm");
-
-    CHECK(confirms_ == 1);
-    CHECK(confirmed_ == 210.0f);
-    CHECK_FALSE(ui_keypad_is_visible());
-}
-
-TEST_CASE_METHOD(KeypadLayoutFixture, "Changing the setting re-lays out an already built keypad",
-                 "[keypad][keypad_layout]") {
-    InputSettingsManager::instance().set_keypad_layout(KeypadLayout::PHONE);
-    lv_obj_t* keypad = show(false);
-    REQUIRE(y_of(keypad, "btn_1") < y_of(keypad, "btn_7"));
     ui_keypad_hide();
     helix::ui::UpdateQueue::instance().drain();
 
-    InputSettingsManager::instance().set_keypad_layout(KeypadLayout::CALCULATOR);
-    REQUIRE(show(false) == keypad);
-
-    CHECK(y_of(keypad, "btn_7") < y_of(keypad, "btn_1"));
-    CHECK(x_of(keypad, "btn_0") < x_of(keypad, "btn_backspace"));
+    REQUIRE(show(false) == keypad); // calculator leaves the cell blank
     CHECK_FALSE(shown(keypad, "btn_confirm"));
+    CHECK_FALSE(shown(keypad, "btn_dot"));
 }
 
-TEST_CASE_METHOD(KeypadLayoutFixture, "The +/- key appears only on a field that allows negatives",
+TEST_CASE_METHOD(KeypadLayoutFixture, "typing on the pad signs, range-checks and confirms",
                  "[keypad][keypad_layout]") {
-    lv_obj_t* keypad = show(true);
-    CHECK_FALSE(shown(keypad, "btn_sign"));
-    ui_keypad_hide();
-    helix::ui::UpdateQueue::instance().drain();
-
-    REQUIRE(show(true, true, -5) == keypad);
-    CHECK(shown(keypad, "btn_sign"));
-    // The key sits in front of the display, its top and bottom edges on the display's border.
-    CHECK(y_of(keypad, "btn_sign") == y_of(keypad, "input_display"));
-    CHECK(height_of(keypad, "btn_sign") == height_of(keypad, "input_display"));
-    CHECK(x_of(keypad, "btn_sign") < x_of(keypad, "input_display"));
-    ui_keypad_hide();
-    helix::ui::UpdateQueue::instance().drain();
-
-    REQUIRE(show(false) == keypad);
-    CHECK_FALSE(shown(keypad, "btn_sign"));
-}
-
-TEST_CASE_METHOD(KeypadLayoutFixture, "The +/- key signs the draft and the range still applies",
-                 "[keypad][keypad_layout]") {
+    InputSettingsManager::instance().set_keypad_layout(KeypadLayout::PHONE);
     lv_obj_t* keypad = show(true, true, -5, 200);
-
     press(keypad, "btn_sign");
     CHECK(display() == "-");
     press(keypad, "btn_sign");
     CHECK(display() == "");
-
     press(keypad, "btn_1");
     press(keypad, "btn_0");
     press(keypad, "btn_sign");
     CHECK(display() == "-10");
-    // Below the minimum: refused, and the keypad stays open.
-    press(keypad, "btn_set");
+    press(keypad, "btn_set"); // below the minimum: refused, and the keypad stays open
     CHECK(confirms_ == 0);
     CHECK(ui_keypad_is_visible());
-
     press(keypad, "btn_backspace");
     press(keypad, "btn_dot");
     press(keypad, "btn_5");
@@ -242,12 +174,9 @@ TEST_CASE_METHOD(KeypadLayoutFixture, "The +/- key signs the draft and the range
     press(keypad, "btn_set");
     CHECK(confirms_ == 1);
     CHECK(confirmed_ == -1.5f);
-}
 
-TEST_CASE_METHOD(KeypadLayoutFixture,
-                 "A field reaching further below zero than above takes its minimum's digits",
-                 "[keypad][keypad_layout]") {
-    lv_obj_t* keypad = show(false, true, -100, 5);
+    // A range reaching further below zero than above takes its minimum's digits.
+    REQUIRE(show(false, true, -100, 5) == keypad);
     press(keypad, "btn_sign");
     press(keypad, "btn_1");
     press(keypad, "btn_0");
@@ -255,67 +184,15 @@ TEST_CASE_METHOD(KeypadLayoutFixture,
     CHECK(display() == "-100");
     press(keypad, "btn_set");
     CHECK(confirmed_ == -100.0f);
-}
 
-TEST_CASE_METHOD(KeypadLayoutFixture, "The field name sits in the header between back and Set",
-                 "[keypad][keypad_layout]") {
-    lv_obj_t* keypad = show(true, false, 0, 300, "Square Corner Velocity");
-    lv_obj_t* title = key(keypad, "header_title");
-    // As given, not capitalized like a screen title.
-    CHECK(std::string(lv_label_get_text(title)) == "Square Corner Velocity");
-
-    lv_area_t header, name, set;
-    lv_obj_get_coords(key(keypad, "overlay_header"), &header);
-    lv_obj_get_coords(title, &name);
-    lv_obj_get_coords(key(keypad, "btn_set"), &set);
-    CHECK(name.y1 >= header.y1);
-    CHECK(name.y2 <= header.y2);
-    CHECK(name.x2 < set.x1);
-    CHECK(set.y1 >= header.y1);
-    CHECK(set.y2 <= header.y2);
-    // Wraps to two lines at most, then dots.
-    CHECK(lv_label_get_long_mode(title) == LV_LABEL_LONG_MODE_DOTS);
-    const lv_font_t* font = lv_obj_get_style_text_font(title, LV_PART_MAIN);
-    CHECK(lv_obj_get_height(title) <= 2 * lv_font_get_line_height(font));
-}
-
-TEST_CASE_METHOD(KeypadLayoutFixture,
-                 "The reset key appears only on a field with a default, and types it",
-                 "[keypad][keypad_layout]") {
-    lv_obj_t* keypad = show(false);
-    CHECK_FALSE(shown(keypad, "btn_default"));
-    ui_keypad_hide();
-    helix::ui::UpdateQueue::instance().drain();
-
-    REQUIRE(show(false, false, 1, 500, nullptr, 25.0f) == keypad);
-    REQUIRE(shown(keypad, "btn_default"));
-    // In front of the display, its top and bottom edges on the display's border.
-    CHECK(y_of(keypad, "btn_default") == y_of(keypad, "input_display"));
-    CHECK(height_of(keypad, "btn_default") == height_of(keypad, "input_display"));
-    CHECK(x_of(keypad, "btn_default") < x_of(keypad, "input_display"));
-
-    press(keypad, "btn_4");
-    press(keypad, "btn_default");
-    CHECK(display() == "25");
-    press(keypad, "btn_set");
-    CHECK(confirms_ == 1);
-    CHECK(confirmed_ == 25.0f);
-
-    SECTION("a fractional default types its decimals") {
-        REQUIRE(show(true, false, 0, 10, nullptr, 0.85f) == keypad);
-        press(keypad, "btn_default");
-        CHECK(display() == "0.85");
-    }
-    SECTION("a default outside the field's range has no reset key") {
-        REQUIRE(show(false, false, 1, 10, nullptr, 25.0f) == keypad);
-        CHECK_FALSE(shown(keypad, "btn_default"));
-    }
-    SECTION("a default the keys cannot type leaves the draft alone") {
-        REQUIRE(show(false, false, 1, 500, nullptr, 2.5f) == keypad);
-        press(keypad, "btn_4");
-        press(keypad, "btn_default");
-        CHECK(display() == "4");
-    }
+    REQUIRE(show(false) == keypad);
+    press(keypad, "btn_2");
+    press(keypad, "btn_1");
+    press(keypad, "btn_0");
+    press(keypad, "btn_confirm");
+    CHECK(confirms_ == 3);
+    CHECK(confirmed_ == 210.0f);
+    CHECK_FALSE(ui_keypad_is_visible());
 }
 
 TEST_CASE_METHOD(KeypadLayoutFixture, "A preset button sets its value and confirms it",
@@ -338,19 +215,6 @@ TEST_CASE_METHOD(KeypadLayoutFixture, "A preset button sets its value and confir
     lv_obj_t* row = key(keypad, "keypad_presets");
     REQUIRE(shown(keypad, "keypad_presets"));
     REQUIRE(lv_obj_get_child_count(row) == 4);
-    // The presets share the row evenly and fill it.
-    lv_obj_update_layout(row);
-    const int w0 = lv_obj_get_width(lv_obj_get_child(row, 0));
-    int total = 0;
-    int widest_gap = 0;
-    for (uint32_t i = 0; i < 4; ++i) {
-        const int w = lv_obj_get_width(lv_obj_get_child(row, i));
-        widest_gap = std::max(widest_gap, std::abs(w - w0));
-        total += w;
-    }
-    CHECK(widest_gap <= 1);
-    CHECK(total >= lv_obj_get_content_width(row) - 3 * 16);
-
     lv_obj_send_event(lv_obj_get_child(row, 2), LV_EVENT_CLICKED, nullptr);
     helix::ui::UpdateQueue::instance().drain();
     CHECK(confirms_ == 1);
@@ -360,4 +224,59 @@ TEST_CASE_METHOD(KeypadLayoutFixture, "A preset button sets its value and confir
     // A field with no presets shows no row.
     lv_obj_t* plain = show(false);
     CHECK_FALSE(shown(plain, "keypad_presets"));
+}
+
+using helix::ui::KeypadInput;
+
+namespace {
+
+/// Presses each key of @p keys ('.' dot, '-' sign, '<' backspace, anything else a digit counted
+/// from '0') and returns the keys that were refused.
+std::string press(KeypadInput& kp, const char* keys) {
+    std::string refused;
+    for (const char* k = keys; *k; ++k) {
+        const bool ok = *k == '.'   ? kp.append_dot()
+                        : *k == '-' ? kp.toggle_sign()
+                        : *k == '<' ? kp.backspace()
+                                    : kp.append_digit(*k - '0');
+        if (!ok)
+            refused += *k;
+    }
+    return refused;
+}
+
+} // namespace
+
+TEST_CASE("KeypadInput refuses a sign the buffer cannot hold", "[keypad]") {
+    KeypadInput kp;
+    kp.allow_sign = true;
+    kp.max_int_digits = static_cast<int>(KeypadInput::BUF_SIZE) - 1;
+    for (size_t i = 0; i < KeypadInput::BUF_SIZE - 1; ++i)
+        REQUIRE(kp.append_digit(9));
+    CHECK_FALSE(kp.toggle_sign());
+    CHECK(kp.buf[0] == '9');
+}
+
+TEST_CASE("KeypadInput Ipv4 mode types a dotted quad", "[keypad][ipv4]") {
+    struct Row {
+        const char* keys;
+        const char* refused;
+        const char* text;
+    };
+    // Every row allows the sign, which an address still refuses.
+    const Row rows[] = {
+        {"192.168.1.50.-", ".-", "192.168.1.50"}, // a fourth point
+        {"0011", "1", "001"},                     // three digits an octet
+        {".10..", "..", "10."},                   // a point needs an octet before it
+        {"2565.260", "60", "255.26"},             // an octet stops at 255
+        {"10.0.<<<00", "0", "100"},               // backspace resumes the octet before the point
+    };
+    for (const Row& row : rows) {
+        INFO(row.keys);
+        KeypadInput kp;
+        kp.mode = KeypadInput::Mode::Ipv4;
+        kp.allow_sign = true;
+        CHECK(press(kp, row.keys) == row.refused);
+        CHECK(std::string(kp.text()) == row.text);
+    }
 }

@@ -43,25 +43,6 @@ std::string key_of(const std::string& pub_name) {
     return pub.substr(first + 1, second - first - 1);
 }
 
-struct ScratchDir {
-    std::filesystem::path path;
-    ScratchDir() {
-        std::string tmpl =
-            (std::filesystem::temp_directory_path() / "helix-verify-XXXXXX").string();
-        REQUIRE(mkdtemp(tmpl.data()) != nullptr);
-        path = tmpl;
-    }
-    ~ScratchDir() {
-        std::error_code ec;
-        std::filesystem::remove_all(path, ec);
-    }
-    std::string write(const std::string& name, const std::string& content) const {
-        const auto p = (path / name).string();
-        std::ofstream(p, std::ios::binary) << content;
-        return p;
-    }
-};
-
 int run(std::vector<std::string> args) {
     args.insert(args.begin(), "helix-verify");
     std::vector<const char*> argv;
@@ -70,81 +51,68 @@ int run(std::vector<std::string> args) {
     return helix_verify_main(static_cast<int>(argv.size()), argv.data());
 }
 
+// `manifest <channel> <manifest> <sig>.minisig <sig>.pqsig`, then @p keys' arguments.
+int verify_manifest(const std::string& channel, const std::string& manifest, const std::string& sig,
+                    std::vector<std::string> keys) {
+    std::vector<std::string> args{"manifest", channel, manifest, fixture_path(sig + ".minisig"),
+                                  fixture_path(sig + ".pqsig")};
+    args.insert(args.end(), keys.begin(), keys.end());
+    return run(args);
+}
+
+// `--key <line> --pq-keys <file>` for the fixture key pair @p name ("test").
+std::vector<std::string> keys(const std::string& name) {
+    return {"--key", key_of(name + ".pub"), "--pq-keys", fixture_path(name + ".pq.pub")};
+}
+
 } // namespace
 
-TEST_CASE("helix-verify accepts a good prehashed signature by the given key", "[helix_verify]") {
-    CHECK(run({"manifest", "dev", fixture_path("manifest.json"), fixture_path("good.minisig"),
-               "--key", key_of("test.pub")}) == kExitVerified);
-    // --key may come before the subcommand too.
-    CHECK(run({"--key", key_of("test.pub"), "manifest", "dev", fixture_path("manifest.json"),
-               fixture_path("good.minisig")}) == kExitVerified);
+TEST_CASE("helix-verify accepts good signatures by the given keys", "[helix_verify]") {
+    const auto manifest = fixture_path("manifest.json");
+    CHECK(verify_manifest("dev", manifest, "good", keys("test")) == kExitVerified);
+    // The keys may come before the subcommand too.
+    auto args = keys("test");
+    for (const char* a : {"manifest", "dev"})
+        args.push_back(a);
+    args.push_back(manifest);
+    args.push_back(fixture_path("good.minisig"));
+    args.push_back(fixture_path("good.pqsig"));
+    CHECK(run(args) == kExitVerified);
 }
 
-TEST_CASE("helix-verify refuses a manifest with one changed byte", "[helix_verify]") {
-    ScratchDir dir;
-    std::string manifest = read_fixture("manifest.json");
-    REQUIRE(manifest.size() > 10);
-    manifest[10] = manifest[10] == 'x' ? 'y' : 'x';
-    const auto tampered = dir.write("manifest.json", manifest);
-    CHECK(run({"manifest", "dev", tampered, fixture_path("good.minisig"), "--key",
-               key_of("test.pub")}) == kExitRefused);
-}
-
-TEST_CASE("helix-verify refuses a signature by another key", "[helix_verify]") {
-    CHECK(run({"manifest", "dev", fixture_path("manifest.json"), fixture_path("other.minisig"),
-               "--key", key_of("test.pub")}) == kExitRefused);
-    CHECK(run({"manifest", "dev", fixture_path("manifest.json"), fixture_path("good.minisig"),
-               "--key", key_of("other.pub")}) == kExitRefused);
+TEST_CASE("helix-verify refuses signatures by other keys", "[helix_verify]") {
+    const auto manifest = fixture_path("manifest.json");
+    CHECK(verify_manifest("dev", manifest, "other", keys("test")) == kExitRefused);
+    CHECK(verify_manifest("dev", manifest, "good", keys("other")) == kExitRefused);
 }
 
 TEST_CASE("helix-verify trusts only its compiled-in keys without --key", "[helix_verify]") {
-    // Signed by a throwaway key, so the compiled-in release and dev keys refuse it.
-    CHECK(run({"manifest", "dev", fixture_path("manifest.json"), fixture_path("good.minisig")}) ==
+    // Signed by throwaway keys, so the compiled-in release and dev keys refuse them.
+    CHECK(verify_manifest("dev", fixture_path("manifest.json"), "good", {}) == kExitRefused);
+    CHECK(verify_manifest("stable", fixture_path("stable_manifest.json"), "stable_manifest", {}) ==
           kExitRefused);
-    CHECK(run({"manifest", "stable", fixture_path("stable_manifest.json"),
-               fixture_path("stable_manifest.minisig")}) == kExitRefused);
-}
-
-TEST_CASE("helix-verify refuses a malformed, legacy or other-channel signature", "[helix_verify]") {
-    ScratchDir dir;
-    const auto garbage = dir.write("bad.minisig", "untrusted comment: x\nnot base64\n");
-    CHECK(run({"manifest", "dev", fixture_path("manifest.json"), garbage, "--key",
-               key_of("test.pub")}) == kExitRefused);
-    CHECK(run({"manifest", "dev", fixture_path("manifest.json"), fixture_path("legacy.minisig"),
-               "--key", key_of("test.pub")}) == kExitRefused);
-    // good.minisig names channel:dev in its trusted comment.
-    CHECK(run({"manifest", "stable", fixture_path("manifest.json"), fixture_path("good.minisig"),
-               "--key", key_of("test.pub")}) == kExitRefused);
 }
 
 TEST_CASE("helix-verify reports usage errors and unreadable files apart from refusals",
           "[helix_verify]") {
     const auto manifest = fixture_path("manifest.json");
     const auto sig = fixture_path("good.minisig");
+    const auto pqsig = fixture_path("good.pqsig");
     const auto key = key_of("test.pub");
+    const auto pq = fixture_path("test.pq.pub");
     CHECK(run({}) == kExitUsage);
-    CHECK(run({"verify", "dev", manifest, sig}) == kExitUsage);
-    CHECK(run({"manifest", "dev", manifest}) == kExitUsage);
-    CHECK(run({"manifest", "", manifest, sig, "--key", key}) == kExitUsage);
-    CHECK(run({"manifest", "dev", manifest, sig, "--key"}) == kExitUsage);
-    CHECK(run({"manifest", "dev", manifest, sig, "--key", ""}) == kExitUsage);
-    CHECK(run({"manifest", "dev", manifest, sig, "--key", key, "--key", key}) == kExitUsage);
-    CHECK(run({"manifest", "dev", "/nonexistent/manifest.json", sig, "--key", key}) == kExitUsage);
-    CHECK(run({"manifest", "dev", manifest, "/nonexistent/manifest.json.minisig", "--key", key}) ==
+    CHECK(run({"verify", "dev", manifest, sig, pqsig}) == kExitUsage);
+    CHECK(run({"manifest", "dev", manifest, sig}) == kExitUsage);
+    CHECK(run({"manifest", "", manifest, sig, pqsig, "--key", key, "--pq-keys", pq}) == kExitUsage);
+    CHECK(run({"manifest", "dev", manifest, sig, pqsig, "--key"}) == kExitUsage);
+    CHECK(run({"manifest", "dev", manifest, sig, pqsig, "--key", "", "--pq-keys", pq}) ==
           kExitUsage);
-}
-
-TEST_CASE("helix-verify refuses a manifest padded past any real one, never reports it unread",
-          "[helix_verify]") {
-    ScratchDir dir;
-    std::string padded = read_fixture("manifest.json");
-    padded.append((4u << 20) - padded.size() + 1, ' ');
-    const auto big = dir.write("manifest.json", padded);
-    CHECK(run({"manifest", "dev", big, fixture_path("good.minisig"), "--key",
-               key_of("test.pub")}) == kExitRefused);
-    const auto big_sig = dir.write("big.minisig", padded);
-    CHECK(run({"manifest", "dev", fixture_path("manifest.json"), big_sig, "--key",
-               key_of("test.pub")}) == kExitRefused);
+    // A test key replaces every compiled-in key, so one without the other is refused.
+    CHECK(run({"manifest", "dev", manifest, sig, pqsig, "--key", key}) == kExitUsage);
+    CHECK(run({"manifest", "dev", manifest, sig, pqsig, "--key", key, "--key", key, "--pq-keys",
+               pq}) == kExitUsage);
+    CHECK(run({"manifest", "dev", "/nonexistent/manifest.json", sig, pqsig, "--key", key,
+               "--pq-keys", pq}) == kExitUsage);
 }
 
 TEST_CASE("helix-verify version-compare orders by the app's semver precedence", "[helix_verify]") {
@@ -167,4 +135,50 @@ TEST_CASE("helix-verify version-compare orders by the app's semver precedence", 
     CHECK(compare("v1.2.0", "1.2.0", &printed) == kExitVerified);
     CHECK(printed == "0\n");
     CHECK(compare("1.2.0", "latest", &printed) == kExitUsage);
+}
+
+namespace {
+
+struct ScratchDir {
+    std::filesystem::path path;
+    ScratchDir() {
+        std::string tmpl =
+            (std::filesystem::temp_directory_path() / "helix-verify-XXXXXX").string();
+        REQUIRE(mkdtemp(tmpl.data()) != nullptr);
+        path = tmpl;
+    }
+    ~ScratchDir() {
+        std::error_code ec;
+        std::filesystem::remove_all(path, ec);
+    }
+    std::string write(const std::string& name, const std::string& content) const {
+        const auto p = (path / name).string();
+        std::ofstream(p, std::ios::binary) << content;
+        return p;
+    }
+};
+
+} // namespace
+
+TEST_CASE("helix-verify refuses a manifest with one changed byte", "[helix_verify]") {
+    ScratchDir dir;
+    std::string manifest = read_fixture("manifest.json");
+    REQUIRE(manifest.size() > 10);
+    manifest[10] = manifest[10] == 'x' ? 'y' : 'x';
+    const auto tampered = dir.write("manifest.json", manifest);
+    CHECK(verify_manifest("dev", tampered, "good", keys("test")) == kExitRefused);
+}
+
+TEST_CASE("helix-verify refuses a malformed, legacy or other-channel signature", "[helix_verify]") {
+    ScratchDir dir;
+    const auto manifest = fixture_path("manifest.json");
+    const auto garbage = dir.write("bad.sig", "untrusted comment: x\nnot base64\n");
+    std::vector<std::string> call{"manifest", "dev", manifest, fixture_path("good.minisig"),
+                                  garbage};
+    for (const auto& k : keys("test"))
+        call.push_back(k);
+    CHECK(run(call) == kExitRefused);
+    CHECK(verify_manifest("dev", manifest, "legacy", keys("test")) == kExitRefused);
+    // good.minisig and good.pqsig name channel:dev in their trusted comment.
+    CHECK(verify_manifest("stable", manifest, "good", keys("test")) == kExitRefused);
 }

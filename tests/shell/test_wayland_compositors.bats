@@ -1,10 +1,6 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # Tests for stop_wayland_compositors() in competing_uis.sh.
-# A Wayland compositor (cage/weston/labwc/sway) holds the DRM/KMS master on
-# Armbian/Pi-class boards (e.g. BTT CB1 running KlipperScreen-under-cage),
-# blocking HelixScreen's direct DRM output with EACCES until it is stopped.
 
 WORKTREE_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 
@@ -71,53 +67,29 @@ EOF
     . "$WORKTREE_ROOT/scripts/lib/installer/competing_uis.sh"
 }
 
-@test "wayland: stops + disables an active compositor systemd service" {
+@test "wayland: an active compositor service is stopped, disabled, recorded and counted" {
     export INIT_SYSTEM="systemd"
     export MOCK_ACTIVE_SVC="cage@tty1"
     found_any=false
-    run stop_wayland_compositors
-    [ "$status" -eq 0 ]
+    stop_wayland_compositors >/dev/null
     grep -q "stop cage@tty1" "$MOCK_SYSTEMCTL_LOG"
     grep -q "disable cage@tty1" "$MOCK_SYSTEMCTL_LOG"
+    grep -q "^systemd-dropin:cage@tty1" "$INSTALL_DIR/config/.disabled_services"
+    [ "$found_any" = true ]
 }
 
-@test "wayland: records disabled service for re-enablement on uninstall" {
-    export INIT_SYSTEM="systemd"
-    export MOCK_ACTIVE_SVC="weston"
-    found_any=false
-    stop_wayland_compositors >/dev/null
-    grep -q "^systemd-dropin:weston.service$" "$INSTALL_DIR/config/.disabled_services"
-}
-
-@test "wayland: kills a lingering compositor process (no systemd unit)" {
+@test "wayland: a lingering compositor process is killed; with none, nothing happens" {
     export INIT_SYSTEM="sysv"
     export MOCK_RUNNING_PROCS="cage"
     found_any=false
     run stop_wayland_compositors
     [ "$status" -eq 0 ]
-    [[ "$output" == *"Killed lingering Wayland compositor: cage"* ]]
-}
-
-@test "wayland: sets found_any=true when a compositor is stopped" {
-    export INIT_SYSTEM="sysv"
-    export MOCK_RUNNING_PROCS="sway"
-    found_any=false
-    stop_wayland_compositors >/dev/null
-    [ "$found_any" = true ]
-}
-
-@test "wayland: no compositor running is a clean no-op" {
-    export INIT_SYSTEM="systemd"
-    export MOCK_ACTIVE_SVC=""
-    export MOCK_RUNNING_PROCS=""
-    found_any=false
-    run stop_wayland_compositors
-    [ "$status" -eq 0 ]
-    [ ! -f "$MOCK_SYSTEMCTL_LOG" ] || [ ! -s "$MOCK_SYSTEMCTL_LOG" ]
-    # found_any must remain false (checked in a non-subshell invocation)
-    found_any=false
+    [[ "$output" == *"Killed lingering Wayland compositor: cage"* ]] || fail "$output"
+    export INIT_SYSTEM="systemd" MOCK_RUNNING_PROCS=""
+    rm -f "$MOCK_SYSTEMCTL_LOG"
     stop_wayland_compositors >/dev/null
     [ "$found_any" = false ]
+    [ ! -s "$MOCK_SYSTEMCTL_LOG" ]
 }
 
 @test "wayland: inside a graphical session a compositor unit is disabled, not stopped" {

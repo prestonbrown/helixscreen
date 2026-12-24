@@ -75,6 +75,7 @@
 #include <cstdlib>
 #include <functional>
 #include <string>
+#include <thread>
 
 #ifdef HELIX_DISPLAY_SDL
 #include "app_globals.h" // For app_request_quit()
@@ -440,6 +441,7 @@ bool DisplayManager::init(const Config& config) {
                  m_refresh_timing.refr_period_ms, m_refresh_timing.scope_all ? "all" : "display",
                  m_refresh_timing.screensaver_refr_period_ms, m_refresh_timing.loop_min_sleep_ms,
                  m_refresh_timing.screensaver_loop_min_sleep_ms);
+    start_touch_pacing();
 
 #if HELIX_ENABLE_SCREENSAVER
     // The gate halves the screensaver budget during prints and keys stored levels by display path.
@@ -828,6 +830,24 @@ void DisplayManager::finish_input_setup(int scroll_throw, int scroll_limit) {
     });
 }
 
+void DisplayManager::start_touch_pacing() {
+    helix::FramePacingFacts facts;
+    facts.board = helix::board::current();
+    facts.drm = m_backend->type() == DisplayBackendType::DRM;
+    facts.panel_mhz = m_backend->panel_refresh_mhz();
+    facts.cores = std::thread::hardware_concurrency();
+    facts.forced_period_ms = m_refresh_timing.touch_refr_period_ms;
+    facts.global_period_set = m_refresh_timing.refr_period_ms != 0;
+    const helix::FramePacing pacing = helix::decide_frame_pacing(facts);
+    m_touch_pacer.start(m_display, pacing,
+                        facts.global_period_set ? m_refresh_timing.refr_period_ms
+                                                : LV_DEF_REFR_PERIOD);
+    spdlog::info("[FramePacing] While touched: {} ({}; board {}, panel {:.2f} Hz, {} cores)",
+                 pacing.period_ms != 0 ? fmt::format("{} ms", pacing.period_ms) : "unchanged",
+                 pacing.reason, helix::board::current_info().key, facts.panel_mhz / 1000.0,
+                 facts.cores);
+}
+
 void DisplayManager::service_vt_switch() {
     if (!m_backend) {
         return;
@@ -875,12 +895,37 @@ void DisplayManager::setup_keyboard_group() {
 
 // Static Timing Functions
 
-void DisplayManager::wait_for_work(uint32_t ms) {
-    if (m_input_wait.active()) {
-        m_input_wait.wait(ms);
+void DisplayManager::watch_input_awake() {
+    if (!m_touch_pacer.enabled()) {
+        if (m_input_wait.active()) {
+            m_input_wait.end();
+        }
         return;
     }
-    delay(ms);
+    // Devices come and go: a USB touch panel plugged in, the volume keys opened later.
+    m_input_wait.watch_awake(m_backend->input_wake_sources(), m_touch_pacer.period_ms());
+}
+
+void DisplayManager::wait_for_work(uint32_t ms) {
+    m_touch_pacer.update(is_display_sleeping());
+    if (m_touch_pacer.fast()) {
+        // The pass before the touch worked out ms from the slower period.
+        ms = std::min(ms, m_touch_pacer.period_ms());
+    }
+    if (!is_display_sleeping() && m_backend) {
+        watch_input_awake();
+    }
+    if (!m_input_wait.active()) {
+        delay(ms);
+        return;
+    }
+    m_input_wait.wait(ms);
+    if (m_touch_pacer.fast() && m_touch_pacer.frame_due()) {
+        // The frame about to be drawn cannot start until the last one is on the panel, so
+        // that wait comes first and the frame shows where the finger is after it.
+        m_backend->wait_frame_shown();
+        m_input_wait.read_arrived();
+    }
 }
 
 void DisplayManager::delay(uint32_t ms) {

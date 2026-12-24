@@ -98,6 +98,26 @@ class DetectionManager {
         return &bed_check_switchable_subject_;
     }
 
+    /// The level dropdown rows. "Available" is 1 only while the printer
+    /// reports a level for that check; "level" is its selected index (0 High,
+    /// 1 Low), the printer's value as last read or accepted. Never stored.
+    lv_subject_t* subject_level_available(DetectionSource::LevelFeature f) {
+        return &level_subjects_[static_cast<int>(f)].available;
+    }
+    lv_subject_t* subject_level(DetectionSource::LevelFeature f) {
+        return &level_subjects_[static_cast<int>(f)].selected;
+    }
+
+    /// Ask the capable source for its levels and publish them; a check the
+    /// printer reports none for hides its row. Called on connect and when the
+    /// Safety settings page opens, since the status object is not subscribed.
+    void refresh_levels();
+
+    /// Set one check's level. The subject follows at once and goes back, with
+    /// a toast carrying the printer's reason, if the printer refuses. Main
+    /// thread. @return false when no capable source has levels.
+    bool set_level(DetectionSource::LevelFeature feature, DetectionSource::Level level);
+
     /// The Spaghetti Detection switch: store the setting and hand it to every
     /// capable source, so a printer whose firmware detects by itself stops (or
     /// resumes) detecting too. Every caller that changes the switch goes
@@ -168,7 +188,20 @@ class DetectionManager {
     /// The capable source with a bed check, or nullptr.
     DetectionSource* bed_check_source() const;
 
+    DetectionSource* levels_source() const;
     static void show_bed_check_refusal(const std::string& refusal);
+    static void show_level_refusal(const std::string& refusal);
+    void clear_level_subjects();
+    /// Forget everything read from or sent to the previous printer.
+    void reset_printer_subjects();
+
+    struct LevelSubjects {
+        helix::Subject available{};
+        helix::Subject selected{};
+        int pending_sets = 0; ///< set_level() calls the printer has not answered
+        unsigned epoch = 0;   ///< bumped by every set_level() and by its answer
+    };
+    LevelSubjects level_subjects_[2];
 
     SubjectManager subjects_;
     helix::Subject detection_available_subject_{};
@@ -186,7 +219,6 @@ class DetectionManager {
     Presenter presenter_;
 
     helix::AsyncLifetimeGuard lifetime_;
-    bool connect_observer_registered_ = false;
 };
 
 /// The Spaghetti Detection switch on the settings screen: stores the setting
@@ -199,5 +231,12 @@ void apply_detection_switch(bool enabled);
 /// bed check on or off (DetectionManager::set_bed_check_enabled). Free for the
 /// same reason as apply_detection_switch().
 void apply_bed_check_switch(bool enabled);
+
+/// A level dropdown on the same screen: @p selected is the dropdown index
+/// (0 High, 1 Low). DetectionManager::set_level().
+void apply_detection_level(DetectionSource::LevelFeature feature, int selected);
+
+/// The screen opened: DetectionManager::refresh_levels().
+void refresh_detection_levels();
 
 } // namespace helix::detection

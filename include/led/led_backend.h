@@ -70,7 +70,6 @@ inline std::string strip_macro_name(const std::string& id) {
 struct LedEffectInfo {
     std::string name;         // Klipper config name (e.g., "led_effect breathing")
     std::string display_name; // Human-friendly (e.g., "Breathing")
-    std::string icon_hint;    // Icon name for card (e.g., "air", "local_fire_department")
     std::vector<std::string>
         target_leds; // Strip IDs this effect targets (e.g., "neopixel chamber_light")
     bool enabled =

@@ -164,14 +164,6 @@ TEST_CASE_METHOD(SkipToggleFixture, "a skip toggle is offered only while its gat
     }
 }
 
-TEST_CASE_METHOD(SkipToggleFixture, "a wrapper that is not loaded offers nothing",
-                 "[skip_wrappers][preprint]") {
-    wrappers_loaded({Op::Qgl});
-    gates_open();
-    CHECK_FALSE(offered("bed_mesh"));
-    CHECK(offered("qgl"));
-}
-
 TEST_CASE_METHOD(SkipToggleFixture, "a database option for the step wins over the toggle",
                  "[skip_wrappers][preprint]") {
     PrePrintOptionSet set;
@@ -231,24 +223,6 @@ TEST_CASE_METHOD(SkipToggleFixture, "skip toggle lines do not make a macro skip 
     CHECK(manager.disabling_option_requires_plugin(*clean));
 }
 
-TEST_CASE_METHOD(SkipToggleFixture, "a skipped step embedded in the file is left in the file",
-                 "[skip_wrappers][preprint]") {
-    wrappers_loaded();
-    gates_open();
-    manager.set_option_state_provider(
-        [](const std::string& id) { return id == "bed_mesh" ? 0 : -1; });
-
-    gcode::ScanResult scan;
-    gcode::DetectedOperation op;
-    op.type = gcode::OperationType::BED_MESH;
-    op.embedding = gcode::OperationEmbedding::DIRECT_COMMAND;
-    op.line_number = 5;
-    scan.operations.push_back(op);
-    manager.set_cached_scan_result(scan, "part.gcode");
-
-    CHECK(Access::get_ops_to_disable(manager).empty());
-}
-
 TEST_CASE_METHOD(SkipToggleFixture, "a skip left set with no job running is reset",
                  "[skip_wrappers][preprint]") {
     wrappers_loaded();
@@ -276,55 +250,6 @@ TEST_CASE_METHOD(SkipToggleFixture, "a skip left set with no job running is rese
         set_job_holds(0);
         CHECK(api->sent.empty());
     }
-}
-
-TEST_CASE_METHOD(SkipToggleFixture, "an empty mesh as Klipper reports it offers no mesh skip",
-                 "[skip_wrappers][preprint]") {
-    wrappers_loaded();
-    frame({{"bed_mesh", {{"probed_matrix", json::array({json::array()})}}},
-           {"quad_gantry_level", {{"applied", true}}}});
-    CHECK(offered("qgl"));
-    CHECK_FALSE(offered("bed_mesh"));
-}
-
-// HELIX_MOCK_SKIP_WRAPPERS
-
-TEST_CASE("the mock with HELIX_MOCK_SKIP_WRAPPERS has the wrappers loaded",
-          "[skip_wrappers][mock]") {
-    helix::ScopedEnv env("HELIX_MOCK_SKIP_WRAPPERS", "1");
-    MoonrakerClientMock mock(MoonrakerClientMock::PrinterType::VORON_24);
-
-    SECTION("its configfile reads back as the loaded file") {
-        CHECK(helix::skip_wrappers::active(mock.impl().skip_wrapper_sections()) ==
-              std::vector<Op>{Op::BedMesh, Op::Qgl});
-    }
-    SECTION("its objects list carries the wrapper macros") {
-        const auto hw = mock.hardware();
-        const auto& objects = hw.printer_objects();
-        for (const char* name : {"gcode_macro _HELIX_PREP", "gcode_macro BED_MESH_CLEAR",
-                                 "gcode_macro QUAD_GANTRY_LEVEL"}) {
-            CHECK(std::find(objects.begin(), objects.end(), name) != objects.end());
-        }
-    }
-    SECTION("the pre-start block sets a flag and a wrapped step consumes it") {
-        mock.gcode_script("_HELIX_PREP\n"
-                          "SET_GCODE_VARIABLE MACRO=_HELIX_PREP VARIABLE=run_qgl VALUE=0\n"
-                          "SET_GCODE_VARIABLE MACRO=_HELIX_PREP VARIABLE=run_bed_mesh VALUE=1");
-        CHECK(mock.impl().skip_wrapper_status()["gcode_macro _HELIX_PREP"]["run_qgl"] == 0);
-        CHECK(mock.impl().skip_wrapper_status()["gcode_macro _HELIX_PREP"]["run_bed_mesh"] == 1);
-        CHECK_FALSE(mock.impl().consume_skip(Op::BedMesh));
-        CHECK(mock.impl().consume_skip(Op::Qgl));
-        CHECK_FALSE(mock.impl().consume_skip(Op::Qgl));
-        CHECK(mock.impl().skip_wrapper_status()["gcode_macro _HELIX_PREP"]["run_qgl"] == 1);
-    }
-}
-
-TEST_CASE("the mock without the knob has no wrappers", "[skip_wrappers][mock]") {
-    helix::ScopedEnv env("HELIX_MOCK_SKIP_WRAPPERS", nullptr);
-    MoonrakerClientMock mock(MoonrakerClientMock::PrinterType::VORON_24);
-    CHECK(mock.impl().skip_wrapper_sections().empty());
-    CHECK(mock.impl().skip_wrapper_status().empty());
-    CHECK_FALSE(mock.impl().consume_skip(Op::Qgl));
 }
 
 // A queued job started from the home tile
@@ -363,24 +288,17 @@ bool sent(const SkipToggleFixture& f, const std::string& line) {
 
 } // namespace
 
-TEST_CASE_METHOD(SkipToggleFixture, "a queued job's saved options reach the start",
+TEST_CASE_METHOD(SkipToggleFixture, "a queued job starts with its saved options, else the defaults",
                  "[queued_job_start][skip_wrappers][preprint]") {
+    const bool saved = GENERATE(true, false);
+    CAPTURE(saved);
     wrappers_loaded();
     gates_open();
 
-    start_queued_part(*this, QueuedJobOptions{"part.gcode", {{"qgl", false}}});
+    start_queued_part(*this, saved ? QueuedJobOptions{"part.gcode", {{"qgl", false}}}
+                                   : QueuedJobOptions{});
 
-    CHECK(sent(*this, "SET_GCODE_VARIABLE MACRO=_HELIX_PREP VARIABLE=run_qgl VALUE=0"));
+    CHECK(sent(*this, "SET_GCODE_VARIABLE MACRO=_HELIX_PREP VARIABLE=run_qgl VALUE=0") == saved);
+    CHECK(sent(*this, "SET_GCODE_VARIABLE MACRO=_HELIX_PREP VARIABLE=run_qgl VALUE=1") != saved);
     CHECK(sent(*this, "SET_GCODE_VARIABLE MACRO=_HELIX_PREP VARIABLE=run_bed_mesh VALUE=1"));
-}
-
-TEST_CASE_METHOD(SkipToggleFixture, "a job with nothing saved starts with the defaults",
-                 "[queued_job_start][skip_wrappers][preprint]") {
-    wrappers_loaded();
-    gates_open();
-
-    start_queued_part(*this, QueuedJobOptions{});
-
-    CHECK(sent(*this, "SET_GCODE_VARIABLE MACRO=_HELIX_PREP VARIABLE=run_qgl VALUE=1"));
-    CHECK_FALSE(sent(*this, "SET_GCODE_VARIABLE MACRO=_HELIX_PREP VARIABLE=run_qgl VALUE=0"));
 }

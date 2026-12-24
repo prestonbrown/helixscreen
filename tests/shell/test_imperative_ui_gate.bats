@@ -9,22 +9,12 @@ load helpers
 
 setup() {
   cd "$BATS_TEST_DIRNAME/../.." || return 1
-  SRC="$BATS_TEST_TMPDIR/panel.cpp"
+  DIR="$BATS_TEST_TMPDIR"
+  SRC="$DIR/panel.cpp"
 }
 
-# Prints the gate's total for $SRC.
-total() {
-  python3 scripts/check_imperative_ui.py --summary "$SRC" | awk '$1 == "TOTAL" {print $2}'
-}
-
-expect_total() {
-  local got
-  got=$(total)
-  [ "$got" = "$1" ] || fail "expected $1 site(s), the gate counted '$got' in: $(cat "$SRC")"
-}
-
-@test "a pointer cached in setup() and mutated in update_*() is counted" {
-  cat > "$SRC" <<'CPP'
+@test "every way of driving a looked-up widget is counted" {
+  cat > "$DIR/setup.cpp" <<'CPP'
 void Panel::setup(lv_obj_t* root) {
     title_ = lv_obj_find_by_name(root, "title");
     icon_ = helix::ui::find_required(root, "icon");
@@ -37,11 +27,7 @@ void Panel::update_title() {
     lv_obj_add_event_cb(icon_, on_tap, LV_EVENT_CLICKED, this);
 }
 CPP
-  expect_total 4
-}
-
-@test "a mutation written above the lookup in the file is counted" {
-  cat > "$SRC" <<'CPP'
+  cat > "$DIR/above.cpp" <<'CPP'
 void Panel::update_title() {
     lv_label_set_text(title_, "x");
 }
@@ -50,11 +36,7 @@ void Panel::setup(lv_obj_t* root) {
     title_ = lv_obj_find_by_name(root, "title");
 }
 CPP
-  expect_total 1
-}
-
-@test "a pointer cached through find_widget() is counted" {
-  cat > "$SRC" <<'CPP'
+  cat > "$DIR/widget.cpp" <<'CPP'
 void Modal::on_show() {
     note_ = find_widget("note");
 }
@@ -63,11 +45,7 @@ void Modal::update() {
     lv_label_set_text(note_, "x");
 }
 CPP
-  expect_total 1
-}
-
-@test "a pointer cached into a struct member is counted" {
-  cat > "$SRC" <<'CPP'
+  cat > "$DIR/member.cpp" <<'CPP'
 void bind(Row* row, lv_obj_t* root) {
     row->label = lv_obj_find_by_name(root, "label");
 }
@@ -76,21 +54,22 @@ void refresh(Row* row) {
     lv_label_set_text(row->label, "x");
 }
 CPP
-  expect_total 1
-}
-
-@test "a lookup and its mutation in one function stay counted" {
-  cat > "$SRC" <<'CPP'
+  cat > "$DIR/local.cpp" <<'CPP'
 void Panel::setup(lv_obj_t* root) {
     lv_obj_t* title = lv_obj_find_by_name(root, "title");
     lv_label_set_text(title, "x");
 }
 CPP
-  expect_total 1
+  run python3 scripts/check_imperative_ui.py --list "$DIR"/*.cpp
+  local row got
+  for row in setup:4 above:1 widget:1 member:1 local:1; do
+    got=$(grep -c "$DIR/${row%:*}.cpp:" <<<"$output")
+    [ "$got" -eq "${row#*:}" ] || { echo "row: $row, counted $got"; echo "$output"; return 1; }
+  done
 }
 
-@test "a parameter sharing a looked-up name is not that widget" {
-  cat > "$SRC" <<'CPP'
+@test "shared names, C++-created widgets, opt-outs, structural events and custom widgets are quiet" {
+  cat > "$DIR/param.cpp" <<'CPP'
 void Panel::setup(lv_obj_t* root) {
     lv_obj_t* label = lv_obj_find_by_name(root, "label");
     use(label);
@@ -100,11 +79,7 @@ static void paint(lv_obj_t* label) {
     lv_label_set_text(label, "x");
 }
 CPP
-  expect_total 0
-}
-
-@test "a local sharing a looked-up name is not that widget" {
-  cat > "$SRC" <<'CPP'
+  cat > "$DIR/local.cpp" <<'CPP'
 void Panel::setup(lv_obj_t* root) {
     lv_obj_t* btn = lv_obj_find_by_name(root, "btn");
     use(btn);
@@ -115,11 +90,7 @@ void Panel::add_row(lv_obj_t* list) {
     lv_obj_set_hidden(btn, true);
 }
 CPP
-  expect_total 0
-}
-
-@test "a widget created in C++ in the mutating function is not XML-owned" {
-  cat > "$SRC" <<'CPP'
+  cat > "$DIR/created.cpp" <<'CPP'
 void Panel::setup(lv_obj_t* root) {
     badge_ = lv_obj_find_by_name(root, "badge");
 }
@@ -129,11 +100,7 @@ void Panel::rebuild(lv_obj_t* root) {
     lv_label_set_text(badge_, "x");
 }
 CPP
-  expect_total 0
-}
-
-@test "opt-outs and structural events stay silent per file" {
-  cat > "$SRC" <<'CPP'
+  cat > "$DIR/optout.cpp" <<'CPP'
 void Panel::setup(lv_obj_t* root) {
     title_ = lv_obj_find_by_name(root, "title");
 }
@@ -143,11 +110,7 @@ void Panel::update() {
     lv_obj_add_event_cb(title_, on_gone, LV_EVENT_DELETE, this);
 }
 CPP
-  expect_total 0
-}
-
-@test "a file registering a custom XML widget stays exempt" {
-  cat > "$SRC" <<'CPP'
+  cat > "$DIR/custom.cpp" <<'CPP'
 void init() { lv_xml_register_widget("w", create, apply); }
 
 void Panel::setup(lv_obj_t* root) {
@@ -158,7 +121,9 @@ void Panel::update() {
     lv_label_set_text(title_, "x");
 }
 CPP
-  expect_total 0
+  run python3 scripts/check_imperative_ui.py --list "$DIR"/*.cpp
+  [ "$status" -eq 0 ] || fail "$output"
+  lacks ".cpp:" "$output"
 }
 
 @test "the gate fails above its baseline, passes at it, and fails under it only at a push" {

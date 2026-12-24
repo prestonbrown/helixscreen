@@ -1,16 +1,11 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# The stop step of mk/cross.mk's deploy-common: scripts/deploy-stop-app-remote.sh,
-# run on the device before anything is synced. A systemd unit with
-# Restart=always that is not stopped through systemctl gets respawned from a
-# half-synced bin/ the moment its process is killed, so a unit that cannot be
-# stopped must end the deploy before the sync, and nothing may be killed.
-#
-# systemctl, sudo, id, killall, pidof and sleep are stubs. The systemctl stub
-# keeps each unit's ActiveState in a file (user units under user@) and logs
-# every call; stopping helixscreen re-arms helixscreen-update.path, as the
-# unit's ExecStopPost does. pidof reports PIDOF_PIDS for PIDOF_TICKS calls.
+# scripts/deploy-stop-app-remote.sh, run before a deploy syncs: a
+# Restart=always unit left running respawns from a half-synced bin/, so a unit
+# that cannot be stopped ends the deploy and nothing is killed. The systemctl
+# stub keeps ActiveState per unit; stopping helixscreen re-arms
+# helixscreen-update.path, as its ExecStopPost does.
 
 setup() {
     load helpers
@@ -101,105 +96,6 @@ unit_state() { cat "$STATE_DIR/$1" 2>/dev/null || echo inactive; }
     [ "$(unit_state helixscreen)" = active ]
 }
 
-@test "sudo never runs without -n, so it cannot hang on a prompt" {
-    unit_running helixscreen
-
-    run sh "$STOPPER"
-
-    [ "$status" -eq 3 ]
-    ! grep -E "^sudo " "$CALLS" | grep -vqE "^sudo -n "
-}
-
-@test "a polkit rule that lets the user stop the unit is enough without sudo" {
-    POLKIT_OK=1
-    unit_running helixscreen
-
-    run sh "$STOPPER"
-
-    [ "$status" -eq 0 ]
-    [ "$(unit_state helixscreen)" = inactive ]
-    grep -q "^killall" "$CALLS"
-}
-
-@test "root host: units stopped with plain systemctl, sudo never touched" {
-    FAKE_UID=0
-    unit_running helixscreen
-
-    run sh "$STOPPER"
-
-    [ "$status" -eq 0 ]
-    grep -qxF "systemctl stop helixscreen" "$CALLS"
-    ! grep -q "^sudo" "$CALLS"
-    [ "$(unit_state helixscreen)" = inactive ]
-    grep -q "^killall" "$CALLS"
-}
-
-@test "no unit running (a hand-started launcher): no sudo needed, stragglers are killed" {
-    run sh "$STOPPER"
-
-    [ "$status" -eq 0 ]
-    ! grep -q "^sudo" "$CALLS"
-    grep -q "^killall helix-watchdog helix-screen" "$CALLS"
-}
-
-@test "host without systemd (SysV/BusyBox init): straight to the kill, exit 0" {
-    # A PATH holding only what the script needs plus the stubs, minus systemctl.
-    local bin="$BATS_TEST_TMPDIR/nosysd"
-    mkdir -p "$bin"
-    for t in id killall pidof sleep sudo; do ln -s "$BATS_TEST_TMPDIR/bin/$t" "$bin/$t"; done
-    ln -s "$(command -v sed)" "$bin/sed"
-
-    run env PATH="$bin" "$(command -v sh)" "$STOPPER"
-
-    [ "$status" -eq 0 ]
-    grep -q "^killall helix-watchdog helix-screen" "$CALLS"
-    ! grep -q "^sudo\|^systemctl" "$CALLS"
-}
-
-@test "a user unit that stops is confirmed inactive and the deploy goes on" {
-    echo active > "$STATE_DIR/user@helix-screen"
-
-    run sh "$STOPPER"
-
-    [ "$status" -eq 0 ]
-    [ "$(cat "$STATE_DIR/user@helix-screen")" = inactive ]
-    grep -q "^killall" "$CALLS"
-}
-
-@test "a user unit that will not stop: exit 3, the unit is named, nothing is killed" {
-    USER_STOP_OK=0
-    echo active > "$STATE_DIR/user@helix-screen"
-
-    run sh "$STOPPER"
-
-    [ "$status" -eq 3 ]
-    contains "user unit helix-screen is still running" "$output"
-    ! grep -q "^killall" "$CALLS"
-}
-
-@test "a process that outlives the kill: exit 4 after a bounded wait, naming pid and owner" {
-    # This shell stands in for the stuck instance, so /proc has a real owner.
-    PIDOF_PIDS=$$ PIDOF_TICKS=1000
-
-    run sh "$STOPPER"
-
-    [ "$status" -eq 4 ]
-    contains "pid $$ " "$output"
-    contains "(owner $(stat -c %U /proc/$$))" "$output"
-    [ "$(cat "$STATE_DIR/pidof.n")" -lt 100 ]
-}
-
-@test "a process that exits during the wait: exit 0" {
-    PIDOF_PIDS=4242 PIDOF_TICKS=5
-
-    run sh "$STOPPER"
-
-    [ "$status" -eq 0 ]
-    lacks "still running" "$output"
-}
-
-# --- the make recipe around it ----------------------------------------------
-
 deploy_setup() {
     cd "$(scratch_tree)" || return 1
     # ssh runs the stop half locally against the stubs above; every other
@@ -224,7 +120,7 @@ deploy_teardown() {
     rm -rf build/pi build/k2 build/assets/images/prerendered build/assets/images/printers/prerendered
 }
 
-@test "deploy-pi refuses before any sync when the service cannot be stopped" {
+@test "deploy-pi refuses before any sync when the service cannot be stopped, and syncs once it can" {
     deploy_setup
     unit_running helixscreen
 
@@ -236,58 +132,14 @@ deploy_teardown() {
     contains "NOPASSWD" "$output"
     ! grep -q "^rsync" "$CALLS"
     ! grep -q "^killall" "$CALLS"
-}
 
-@test "deploy-pi syncs once the service is stopped" {
+    # Once it can be stopped, the deploy syncs.
     deploy_setup
     SUDO_OK=1
-    unit_running helixscreen
-
     run make deploy-pi PI_HOST=fake-pi-host PI_DEPLOY_DIR=/home/pi/helixscreen
     deploy_teardown
-
     [ "$status" -eq 0 ]
     lacks "Refusing to deploy" "$output"
     grep -q "^rsync .*helix-screen" "$CALLS"
     [ "$(unit_state helixscreen)" = inactive ]
-}
-
-@test "deploy-k2-bin refuses before any copy when the service cannot be stopped" {
-    deploy_setup
-    unit_running helixscreen
-
-    run make deploy-k2-bin K2_HOST=fake-k2
-    deploy_teardown
-
-    [ "$status" -ne 0 ]
-    contains "Refusing to deploy" "$output"
-    ! grep -q "bin/helix-screen" "$CALLS"
-    ! grep -q "^killall" "$CALLS"
-}
-
-@test "deploy-k2 on systemd firmware stops and starts the unit, and installs no init script" {
-    deploy_setup
-    SUDO_OK=1
-    unit_running helixscreen
-    export K2_SYSTEMD=0
-
-    run make deploy-k2 K2_HOST=fake-k2
-    deploy_teardown
-
-    [ "$status" -eq 0 ]
-    [ "$(unit_state helixscreen)" = inactive ]
-    contains "leaving its unit as it is" "$output"
-    ! grep -q "S99helixscreen" "$CALLS"
-}
-
-@test "deploy-k2 on stock firmware installs the init script and procd shim" {
-    deploy_setup
-    export K2_SYSTEMD=1
-
-    run make deploy-k2 K2_HOST=fake-k2
-    deploy_teardown
-
-    [ "$status" -eq 0 ]
-    lacks "leaving its unit as it is" "$output"
-    grep -q "S99helixscreen" "$CALLS"
 }

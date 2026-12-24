@@ -280,6 +280,31 @@ When no job is running, the device unlocks and toggles normally again — that i
 
 ---
 
+## Helper Macros
+
+The **ADD-ONS** section offers HelixScreen's helper macros, a file called `helix_macros.cfg` that **Install Helper Macros** puts next to your `printer.cfg` (and `helix_skips.cfg` next to it on printers that need it). The row reads **Update Helper Macros** when a newer version is waiting. There is no remove button: taking the macros out changes your Klipper config in ways only you can check, so it is done by hand.
+
+**Removing the helper macros by hand**
+
+1. Wait until no print is running.
+2. In `printer.cfg`, delete the `[include helix_macros.cfg]` line, and `[include helix_skips.cfg]` if it is there. Keep a copy of `printer.cfg` first; HelixScreen's install saved one next to it as `printer.cfg.helixbak-<date>-<time>`, but it is from install time.
+3. Search all your config files, `printer.cfg` included, for what depended on the macros. Klipper refuses to start if any of these is left behind:
+   - **A section that only changes ours.** Some setups keep settings for one of our macros in `printer.cfg`, for example `[gcode_macro HELIX_CLEAN_NOZZLE]` with only `variable_brush_x: ...` lines. Without ours that section has no `gcode:`, so delete it, or give it a `gcode:` of your own. Check every `[gcode_macro HELIX_...]` and `[gcode_macro _HELIX_...]` section.
+   - **`[save_variables]`.** If `helix_macros.cfg` holds it (HelixScreen adds it only to a printer that had none), a tool that stores values through it, such as Happy Hare, fails without it. Move the section into `printer.cfg` first.
+   - **Another include of the files**, for example from `moonraker-timelapse`'s setup. Remove the line, or leave the files in place.
+4. Delete `helix_macros.cfg` and `helix_skips.cfg` from the config folder, then restart Klipper.
+5. If Klipper does not start, put the saved `printer.cfg` back and look at the message Klipper shows.
+
+These stop working without the macros:
+
+- **Clean Nozzle** and **Bed Mesh** slots that fall back to the helper macros when your printer has none of its own.
+- **Z Offset by Material**, and **Pressure advance by material**, which use `HELIX_MATERIAL_OFFSET`. The saved values stay in `helix_variables.cfg`.
+- The **Auto Bed Mesh**, **Quad gantry level** and **Z tilt** skip tiles on the print setup screen, when they depended on the macros.
+- **Layer-mode timelapse**, when the timelapse setup added its include to `helix_macros.cfg`.
+- Any macro of yours that calls a `HELIX_` or `_HELIX_` macro, such as `_HELIX_READY` or `_HELIX_PLAN` at the end of `PRINT_START`. Klipper reports an unknown command there, so take those lines out first.
+
+---
+
 ## HelixPrint Plugin
 
 When the HelixPrint plugin is installed, **Advanced > HelixPrint Plugin** shows its version and every feature it runs on your printer, each marked **Active**, **Off** or **Unavailable** with the reason. Tap a feature that has a setting to open the page where its switch lives, for example **Settings > Printing** for power-loss recovery. This page only shows status: the switches themselves are on those settings pages. **Install HelixPrint Plugin** and **Uninstall HelixPrint Plugin** are on the Advanced screen too. See [HelixPrint Plugin](helixprint-plugin.md) for what each feature does and how to install the plugin.

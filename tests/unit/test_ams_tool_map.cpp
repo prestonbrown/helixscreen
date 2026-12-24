@@ -2,14 +2,41 @@
 //
 // The Tool Map editor's draft and the batch each backend sends for it.
 
+#include "ui_ams_tool_map_overlay.h"
+#include "ui_modal.h"
+#include "ui_nav_manager.h"
+#include "ui_swatch.h"
+#include "ui_utils.h"
+
+#include "../lvgl_ui_test_fixture.h"
+#include "../test_helpers/ad5x_ifs_test_access.h"
+#include "../test_helpers/ams_backend_probes.h"
 #include "../test_helpers/happy_hare_test_fixtures.h"
+#include "ams_backend_ace.h"
+#include "ams_backend_ad5x_ifs.h"
 #include "ams_backend_afc.h"
+#include "ams_backend_cfs.h"
+#include "ams_backend_happy_hare.h"
+#include "ams_backend_mock.h"
+#include "ams_backend_qidi.h"
+#include "ams_backend_snapmaker.h"
+#include "ams_backend_toolchanger.h"
+#include "ams_remap.h"
+#include "ams_state.h"
+#include "ams_tool_topology.h"
 #include "ams_types.h"
+#include "core/static_panel_registry.h"
+#include "core/update_queue.h"
 #include "happy_hare_status_parse.h"
 #include "test_helpers/afc_test_access.h"
+#include "test_helpers/backend_harness.h"
 #include "test_helpers/happy_hare_test_access.h"
 #include "tool_map_draft.h"
+#include "ui/ams_drawing_utils.h"
 
+#include <lvgl/lvgl.h>
+
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -39,75 +66,70 @@ ToolMapDraft::Rules assign_rules(EndlessSpoolEditability es = EndlessSpoolEditab
 // The draft
 // ---------------------------------------------------------------------------
 
-TEST_CASE("Tool map draft: aiming a tool", "[ams][tool_map]") {
+TEST_CASE("Tool map draft: assign and groups, with undo and reset", "[ams][tool_map]") {
     const ToolMapState live{{0, 1, 2, 3}, {0, 1, 2, 3}};
+    ToolMapDraft draft(live, 4, assign_rules());
 
-    SECTION("assign moves only that tool, and two tools may share a gate") {
-        ToolMapDraft draft(live, 4, assign_rules());
-        CHECK_FALSE(draft.dirty());
-        REQUIRE(draft.assign_tool(2, 0));
-        CHECK(draft.current().tool_to_slot == Ints{0, 1, 0, 3});
-        CHECK(draft.dirty());
-        CHECK(draft.base() == live);
-    }
+    // Refused edits, and one that changes nothing, take no undo step.
+    CHECK_FALSE(draft.assign_tool(1, 1));
+    CHECK_FALSE(draft.assign_tool(4, 0));
+    CHECK_FALSE(draft.assign_tool(0, 4));
+    CHECK_FALSE(draft.assign_tool(-1, 0));
+    CHECK_FALSE(draft.set_runout_partner(0, 0));
+    CHECK_FALSE(draft.set_runout_partner(0, 4));
+    CHECK_FALSE(draft.can_undo());
+    CHECK_FALSE(draft.dirty());
 
-    SECTION("swap hands the lane's tool to the lane the first tool left") {
-        ToolMapDraft draft(live, 4, {ToolRemapShape::Swap, true, EndlessSpoolEditability::PerSlot});
-        REQUIRE(draft.assign_tool(0, 2));
-        CHECK(draft.current().tool_to_slot == Ints{2, 1, 0, 3});
-    }
+    // Two tools may share a gate; only the aimed tool moves.
+    REQUIRE(draft.assign_tool(2, 0));
+    CHECK(draft.current().tool_to_slot == Ints{0, 1, 0, 3});
+    CHECK(draft.dirty());
+    CHECK(draft.base() == live);
 
-    SECTION("aiming a tool where it already is takes no undo step") {
-        ToolMapDraft draft(live, 4, assign_rules());
-        CHECK_FALSE(draft.assign_tool(1, 1));
-        CHECK_FALSE(draft.can_undo());
-    }
+    REQUIRE(draft.set_runout_partner(3, 1));
+    CHECK(draft.current().endless_spool == Ints{0, 1, 2, 1});
+    // Gate 3 stays where it was, now alone, named by its own index.
+    REQUIRE(draft.set_runout_partner(1, 0));
+    CHECK(draft.current().endless_spool == Ints{0, 0, 2, 3});
 
-    SECTION("out of range and read-only tools are refused") {
-        ToolMapDraft draft(live, 4, assign_rules());
-        CHECK_FALSE(draft.assign_tool(4, 0));
-        CHECK_FALSE(draft.assign_tool(0, 4));
-        CHECK_FALSE(draft.assign_tool(-1, 0));
+    // Splitting out a group's lowest gate renames the rest by their lowest.
+    ToolMapDraft split({{0, 1, 2, 3}, {0, 0, 0, 3}}, 4, assign_rules());
+    REQUIRE(split.set_runout_partner(0, -1));
+    CHECK(split.current().endless_spool == Ints{0, 1, 1, 3});
 
-        ToolMapDraft read_only(live, 4,
-                               {ToolRemapShape::Assign, false, EndlessSpoolEditability::Group});
-        CHECK_FALSE(read_only.assign_tool(0, 1));
-        CHECK(read_only.current() == live);
-    }
+    ToolMapDraft read_only(live, 4,
+                           {ToolRemapShape::Assign, false, EndlessSpoolEditability::ReadOnly});
+    CHECK_FALSE(read_only.assign_tool(0, 1));
+    CHECK_FALSE(read_only.set_runout_partner(0, 1));
+    CHECK(read_only.current() == live);
+
+    // Reset stages the defaults, canonical, as one step.
+    ToolMapDraft undone({{1, 0, 2, 3}, {0, 0, 2, 3}}, 4, assign_rules());
+    const ToolMapState start = undone.current();
+    REQUIRE(undone.assign_tool(3, 2));
+    const ToolMapState edited = undone.current();
+    REQUIRE(undone.stage({{0, 1, 2, 3}, {5, 5, 7, 7}}));
+    CHECK(undone.current() == ToolMapState{{0, 1, 2, 3}, {0, 0, 2, 2}});
+    REQUIRE(undone.undo());
+    CHECK(undone.current() == edited);
+    REQUIRE(undone.undo());
+    CHECK(undone.current() == start);
+    CHECK_FALSE(undone.undo());
+    CHECK_FALSE(undone.dirty());
+
+    // Editing back to the base is clean, though undo remains.
+    REQUIRE(undone.assign_tool(3, 2));
+    REQUIRE(undone.assign_tool(3, 3));
+    CHECK_FALSE(undone.dirty());
+    CHECK(undone.can_undo());
+
+    // Defaults of the wrong size leave that half alone.
+    REQUIRE(undone.stage({{0, 1, 2}, {0, 1, 2, 3}}));
+    CHECK(undone.current().tool_to_slot == start.tool_to_slot);
+    CHECK(undone.current().endless_spool == Ints{0, 1, 2, 3});
 }
 
-TEST_CASE("Tool map draft: endless spool groups", "[ams][tool_map]") {
-    SECTION("joining a group takes the partner's group") {
-        ToolMapDraft draft({{0, 1, 2, 3}, {0, 1, 2, 3}}, 4, assign_rules());
-        REQUIRE(draft.set_runout_partner(3, 1));
-        CHECK(draft.current().endless_spool == Ints{0, 1, 2, 1});
-    }
-
-    SECTION("moving a gate leaves its old partners together") {
-        ToolMapDraft draft({{0, 1, 2, 3}, {0, 1, 2, 1}}, 4, assign_rules());
-        REQUIRE(draft.set_runout_partner(1, 0));
-        // Gate 3 stays where it was, now alone, named by its own index.
-        CHECK(draft.current().endless_spool == Ints{0, 0, 2, 3});
-    }
-
-    SECTION("splitting out a group's lowest gate renames the rest by their lowest") {
-        ToolMapDraft draft({{0, 1, 2, 3}, {0, 0, 0, 3}}, 4, assign_rules());
-        REQUIRE(draft.set_runout_partner(0, -1));
-        CHECK(draft.current().endless_spool == Ints{0, 1, 1, 3});
-    }
-
-    SECTION("a gate cannot partner itself; read-only refuses") {
-        ToolMapDraft draft({{0, 1}, {0, 1}}, 2, assign_rules());
-        CHECK_FALSE(draft.set_runout_partner(0, 0));
-        CHECK_FALSE(draft.set_runout_partner(0, 2));
-
-        ToolMapDraft read_only({{0, 1}, {0, 1}}, 2,
-                               assign_rules(EndlessSpoolEditability::ReadOnly));
-        CHECK_FALSE(read_only.set_runout_partner(0, 1));
-    }
-}
-
-TEST_CASE("Tool map draft: per-slot backups", "[ams][tool_map]") {
+TEST_CASE("Tool map draft: swap shape with per-slot backups", "[ams][tool_map]") {
     ToolMapDraft draft({{0, 1, 2}, {-1, -1, -1}}, 3,
                        {ToolRemapShape::Swap, true, EndlessSpoolEditability::PerSlot});
     REQUIRE(draft.set_runout_partner(0, 2));
@@ -115,38 +137,10 @@ TEST_CASE("Tool map draft: per-slot backups", "[ams][tool_map]") {
     REQUIRE(draft.set_runout_partner(0, -1));
     CHECK(draft.current().endless_spool == Ints{-1, -1, -1});
     CHECK_FALSE(draft.dirty());
-}
 
-TEST_CASE("Tool map draft: undo and reset", "[ams][tool_map]") {
-    const ToolMapState live{{1, 0, 2, 3}, {0, 0, 2, 3}};
-    ToolMapDraft draft(live, 4, assign_rules());
-
-    REQUIRE(draft.assign_tool(3, 2));
-    const ToolMapState after_edit = draft.current();
-
-    SECTION("reset stages the defaults, canonical, as one step") {
-        REQUIRE(draft.stage({{0, 1, 2, 3}, {5, 5, 7, 7}}));
-        CHECK(draft.current() == ToolMapState{{0, 1, 2, 3}, {0, 0, 2, 2}});
-
-        REQUIRE(draft.undo());
-        CHECK(draft.current() == after_edit);
-        REQUIRE(draft.undo());
-        CHECK(draft.current() == live);
-        CHECK_FALSE(draft.undo());
-        CHECK_FALSE(draft.dirty());
-    }
-
-    SECTION("defaults of the wrong size leave that half alone") {
-        REQUIRE(draft.stage({{0, 1, 2}, {0, 1, 2, 3}}));
-        CHECK(draft.current().tool_to_slot == after_edit.tool_to_slot);
-        CHECK(draft.current().endless_spool == Ints{0, 1, 2, 3});
-    }
-
-    SECTION("editing back to the base is clean, though undo remains") {
-        REQUIRE(draft.assign_tool(3, 3));
-        CHECK_FALSE(draft.dirty());
-        CHECK(draft.can_undo());
-    }
+    // A swap hands the lane's tool to the lane the first tool left.
+    REQUIRE(draft.assign_tool(0, 2));
+    CHECK(draft.current().tool_to_slot == Ints{2, 1, 0});
 }
 
 TEST_CASE("Tool map: canonical groups and the per-slot vector", "[ams][tool_map]") {
@@ -326,4 +320,175 @@ TEST_CASE("AFC tool map batch", "[ams][tool_map][afc]") {
     SECTION("AFC states no defaults, so Reset is not offered") {
         CHECK_FALSE(afc.tool_map_defaults().has_value());
     }
+}
+
+using namespace helix;
+using helix::ui::get_ams_tool_map_overlay;
+
+namespace {
+
+class ToolMapOverlayFixture : public LVGLUITestFixture {
+  public:
+    ToolMapOverlayFixture() {
+        helix::ui::destroy_static_panels();
+        helix::ui::UpdateQueue::instance().drain();
+        AmsState::instance().deinit_subjects();
+        auto owned = std::make_unique<AmsBackendMock>(4);
+        owned->set_operation_delay(0);
+        REQUIRE(owned->start().success());
+        backend = owned.get();
+        auto& ams = AmsState::instance();
+        ams.set_backend(std::move(owned));
+        ams.init_subjects(true);
+        ams.sync_from_backend();
+
+        auto& overlay = get_ams_tool_map_overlay();
+        overlay.init_subjects();
+        overlay.show(test_screen());
+        settle();
+    }
+
+    ~ToolMapOverlayFixture() override {
+        while (lv_obj_t* dialog = ModalStack::instance().top_dialog()) {
+            Modal::hide(dialog);
+            settle();
+        }
+        NavigationManager::instance().go_back();
+        settle();
+        helix::ui::destroy_static_panels();
+        settle();
+        AmsState::instance().set_backend(nullptr);
+        settle();
+    }
+
+    void settle() {
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+        process_lvgl(10);
+    }
+
+    static lv_obj_t* find(const std::string& name) {
+        return lv_obj_find_by_name(lv_screen_active(), name.c_str());
+    }
+
+    void tap(lv_obj_t* obj) {
+        REQUIRE(obj != nullptr);
+        lv_obj_send_event(obj, LV_EVENT_CLICKED, nullptr);
+        settle();
+    }
+
+    lv_obj_t* cell(int index) {
+        lv_obj_t* grid = find("tool_map_grid");
+        REQUIRE(grid != nullptr);
+        REQUIRE(index < static_cast<int>(lv_obj_get_child_count(grid)));
+        return lv_obj_get_child(grid, index);
+    }
+
+    /// Tap cell @p index, then the picker's row for gate @p gate.
+    void pick(int index, int gate) {
+        tap(cell(index));
+        tap(find("filament_picker_row_" + std::to_string(gate)));
+    }
+
+    static bool disabled(const char* name) {
+        lv_obj_t* obj = find(name);
+        REQUIRE(obj != nullptr);
+        return lv_obj_has_state(obj, LV_STATE_DISABLED);
+    }
+
+    AmsBackendMock* backend = nullptr;
+};
+
+} // namespace
+
+TEST_CASE_METHOD(ToolMapOverlayFixture, "Tool Map: a picked gate waits in the draft until Apply",
+                 "[ams][tool_map][tool_map_ui]") {
+    REQUIRE(backend->get_tool_mapping().at(1) == 1);
+    CHECK(disabled("btn_tool_map_apply"));
+    CHECK(disabled("btn_tool_map_undo"));
+
+    pick(1, 3);
+    CHECK(backend->get_tool_mapping().at(1) == 1);
+    CHECK_FALSE(disabled("btn_tool_map_apply"));
+    CHECK_FALSE(disabled("btn_tool_map_undo"));
+    lv_obj_t* ring = lv_obj_find_by_name(cell(1), "cell_changed_ring");
+    REQUIRE(ring != nullptr);
+    CHECK_FALSE(lv_obj_is_hidden(ring));
+
+    tap(find("btn_tool_map_apply"));
+    CHECK(backend->get_tool_mapping().at(1) == 3);
+}
+
+TEST_CASE_METHOD(ToolMapOverlayFixture,
+                 "Tool Map: Apply asks first when the printer's map moved under the draft",
+                 "[ams][tool_map][tool_map_ui]") {
+    pick(1, 3);
+    REQUIRE(backend->set_tool_mapping(2, 0).success());
+
+    tap(find("btn_tool_map_apply"));
+    CHECK(backend->get_tool_mapping().at(1) == 1);
+    lv_obj_t* dialog = ModalStack::instance().top_dialog();
+    REQUIRE(dialog != nullptr);
+
+    tap(lv_obj_find_by_name(dialog, "btn_primary"));
+    CHECK(backend->get_tool_mapping().at(1) == 3);
+}
+
+TEST_CASE_METHOD(ToolMapOverlayFixture,
+                 "Tool Map: a spool change closes the gate picker before the grid repaints",
+                 "[ams][tool_map][tool_map_ui]") {
+    tap(cell(0));
+    REQUIRE(find("filament_picker_card") != nullptr);
+
+    SlotInfo info = backend->get_slot_info(2);
+    info.color_rgb ^= 0x00FFFFu;
+    REQUIRE(backend->apply_user_edit(2, info).success());
+    AmsState::instance().sync_from_backend();
+    AmsState::instance().bump_data_revision();
+    settle();
+
+    CHECK(find("filament_picker_card") == nullptr);
+}
+
+// Which backends hand ToolState an AMS tool->slot topology. This is table ownership,
+// not remap capability: the Snapmaker U1 remaps, but its tools are its extruders.
+
+TEST_CASE("Only a table-owning backend hands ToolState a topology",
+          "[ams][topology][head-identity][snapmaker][ad5x]") {
+    AfcProbe afc;
+    HappyHareProbe hh;
+    CfsProbe cfs;
+    QidiProbe qidi;
+    ToolChangerProbe changer;
+    SnapmakerProbe snapmaker;
+    AceProbe ace;
+    helix::test::StartedBackend<Ad5xIfsProbe> ad5x;
+    struct Row {
+        const char* name;
+        helix::AmsBackend* backend;
+        bool has_topology;
+        std::optional<bool> tools_are_lanes;
+    };
+    const Row rows[] = {
+        {"AFC", &afc, true, true},
+        {"Happy Hare", &hh, true, {}},
+        {"CFS", &cfs, true, {}},
+        {"QIDI Box", &qidi, true, {}},
+        {"tool changer: numbers name heads", &changer, true, false},
+        {"Snapmaker", &snapmaker, false, {}},
+        {"ACE: one tool, many slots", &ace, false, {}},
+        {"AD5X before its tool_map arrives", &ad5x, false, {}},
+        {"no backend", nullptr, false, {}},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        const auto topo = helix::build_ams_topology(row.backend);
+        REQUIRE(topo.has_value() == row.has_topology);
+        if (row.tools_are_lanes) {
+            CHECK(topo->tools_are_lanes == *row.tools_are_lanes);
+        }
+    }
+    CHECK(helix::printer::can_remap(snapmaker));
+
+    ad5x.fire_status(helix::test::ad5x_identity_tool_map_frame());
+    CHECK(helix::build_ams_topology(&ad5x).has_value());
 }

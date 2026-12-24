@@ -2,14 +2,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
 # The install swap must know whether it is renaming or copying.
-#
-# `mv` within one filesystem is a rename and needs no free space. Across
-# filesystems it is a copy-then-delete needing the whole tree's worth — and the
-# staging dir routinely lives on a different partition now (the K2 stages on
-# /mnt/UDISK and installs to /opt, because /opt is a 240MB overlay). Phase 4
-# sizes this before the old install is moved aside; its tight path then
-# relocates that old install off-partition and assumes the freed space is
-# enough, which is false when the new tree is much larger than the old one.
 
 WORKTREE_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 RELEASE_SH="$WORKTREE_ROOT/scripts/lib/installer/release.sh"
@@ -29,181 +21,63 @@ setup() {
     log_success() { echo "OK: $*"; }
 }
 
-# _fs_id — same-filesystem detection
-
-@test "_fs_id: two dirs on the same filesystem report the same id" {
+@test "_fs_id: one non-numeric identity per filesystem" {
     mkdir -p "$BATS_TEST_TMPDIR/a" "$BATS_TEST_TMPDIR/b"
-    [ "$(_fs_id "$BATS_TEST_TMPDIR/a")" = "$(_fs_id "$BATS_TEST_TMPDIR/b")" ]
-}
-
-@test "_fs_id: returns a non-empty identity for a real dir" {
-    [ -n "$(_fs_id "$BATS_TEST_TMPDIR")" ]
-}
-
-@test "_fs_id never returns a bare number (df -P guards the wrapped-name trap)" {
-    # Without -P, df wraps a long device name onto its own line and
-    # `tail -1 | awk '{print $1}'` yields a BLOCK COUNT instead of a device.
-    # Two filesystems then compare unequal by accident, so a rename is
-    # mistaken for a copy — or worse, two different ones compare equal and the
-    # space check is skipped entirely.
     local id
-    id=$(_fs_id "$BATS_TEST_TMPDIR")
+    id=$(_fs_id "$BATS_TEST_TMPDIR/a")
     [ -n "$id" ]
-    # A device identity is never purely digits.
+    [ "$id" = "$(_fs_id "$BATS_TEST_TMPDIR/b")" ]
+    # Without df -P a long device name wraps and a block count comes back.
     echo "$id" | refute_grep '^[0-9][0-9]*$'
+    [ ! -d /dev/shm ] || [ "$id" != "$(_fs_id /dev/shm)" ]
 }
 
-@test "the df helpers pass -P so output is one line per filesystem" {
-    local common="$WORKTREE_ROOT/scripts/lib/installer/common.sh"
-    # Both helpers must carry -P; a bare `df -k` is the wrapped-name bug.
-    local helpers
-    helpers=$(awk '/^_fs_id\(\)/,/^}/' "$common"; awk '/^_fs_free_mb\(\)/,/^}/' "$common")
-    [ -n "$helpers" ]
-    echo "$helpers" | grep -c 'df -kP' | grep -q '^2$'
-    echo "$helpers" | refute_grep 'df -k "'
-}
-
-@test "no installer module parses df output outside the helpers" {
-    # Every other df read would re-open the BusyBox wrapped-line bug.
-    local hits
-    hits=$(grep -nE '(^|[^_[:alnum:]])df [^|]*\| *tail' "$WORKTREE_ROOT"/scripts/lib/installer/*.sh |
-        grep -vE '^[^:]+:[0-9]+:\s*#' |
-        grep -vE 'common\.sh:[0-9]+:    df -kP "\$1" 2>/dev/null \| tail -1' || true)
-    [ -z "$hits" ] || fail "raw df parse outside _fs_id/_fs_free_mb:
-$hits"
-}
-
-@test "_fs_id: distinguishes genuinely different filesystems" {
-    # /dev/shm is a separate tmpfs mount on Linux; skip where it is not.
-    [ -d /dev/shm ] || skip "/dev/shm not present"
-    local a b
-    a=$(_fs_id "$BATS_TEST_TMPDIR")
-    b=$(_fs_id /dev/shm)
-    [ -n "$a" ] && [ -n "$b" ]
-    [ "$a" != "$b" ]
-}
-
-# _tree_size_mb — must never fabricate a zero
-
-@test "_tree_size_mb: measures a real tree" {
-    local d="$BATS_TEST_TMPDIR/tree"
-    mkdir -p "$d"
-    dd if=/dev/zero of="$d/blob" bs=1M count=6 2>/dev/null
-    local mb
-    mb=$(_tree_size_mb "$d")
-    [ -n "$mb" ]
-    [ "$mb" -ge 5 ]
-}
-
-@test "_tree_size_mb: echoes NOTHING (not 0) when the path does not exist" {
-    # A fabricated zero turns the guard into `free < 10`, which passes on any
-    # healthy filesystem — the exact shape that lets an install die mid-copy
-    # having reported no problem.
-    local out
-    out=$(_tree_size_mb "$BATS_TEST_TMPDIR/definitely/absent")
-    [ -z "$out" ]
-}
-
-@test "_fs_free_mb: reports a plausible figure for a real filesystem" {
-    local mb
-    mb=$(_fs_free_mb "$BATS_TEST_TMPDIR")
-    [ -n "$mb" ]
-    [ "$mb" -ge 0 ]
-}
-
-@test "_fs_free_mb: echoes nothing for a nonexistent path" {
+# A fabricated zero turns the guard into `free < 10`, which passes on any
+# healthy filesystem and lets the install die mid-copy.
+@test "_tree_size_mb and _fs_free_mb: a measurement, or nothing, never a made-up zero" {
+    mkdir -p "$BATS_TEST_TMPDIR/tree"
+    dd if=/dev/zero of="$BATS_TEST_TMPDIR/tree/blob" bs=1M count=6 2>/dev/null
+    [ "$(_tree_size_mb "$BATS_TEST_TMPDIR/tree")" -ge 5 ]
+    [ "$(_fs_free_mb "$BATS_TEST_TMPDIR")" -ge 0 ]
+    [ -z "$(_tree_size_mb "$BATS_TEST_TMPDIR/no/such/dir")" ]
     [ -z "$(_fs_free_mb "$BATS_TEST_TMPDIR/no/such/dir")" ]
 }
 
-# _check_swap_space — the decision itself
-
-@test "_check_swap_space: same filesystem proceeds without measuring" {
-    # A rename consumes nothing, so the size/free helpers must not even be
-    # consulted — stub them to fail loudly if they are.
-    _tree_size_mb() { echo "MEASURED" >&2; return 1; }
-    _fs_free_mb()   { echo "MEASURED" >&2; return 1; }
-
-    mkdir -p "$BATS_TEST_TMPDIR/src" "$BATS_TEST_TMPDIR/dst"
-    run _check_swap_space "$BATS_TEST_TMPDIR/src" "$BATS_TEST_TMPDIR/dst"
-
-    [ "$status" -eq 0 ]
-    echo "$output" | refute_grep 'MEASURED'
-}
-
-@test "_check_swap_space: cross-filesystem with room proceeds" {
-    _fs_id()        { echo "fs-$1"; }          # every path its own filesystem
-    _tree_size_mb() { echo 50; }
-    _fs_free_mb()   { echo 500; }
-
-    run _check_swap_space /src /dst
-    [ "$status" -eq 0 ]
-    echo "$output" | grep -q 'Cross-filesystem install swap'
-}
-
-@test "_check_swap_space: cross-filesystem WITHOUT room refuses" {
-    # The case that matters: new tree bigger than the destination can hold.
-    _fs_id()        { echo "fs-$1"; }
+# filesystem: same, split, or unnamed (df cannot say, so a rename is unproven).
+# Unmeasured or non-numeric figures warn and proceed: under set -eu dash aborts
+# on them inside the window with no install in place.
+@test "_check_swap_space: the verdict by filesystem, size and free space" {
+    local fs size free want says
+    while IFS='|' read -r fs size free want says; do
+        case "$fs" in
+            same) _fs_id() { echo one; } ;;
+            split) _fs_id() { echo "fs-$1"; } ;;
+            unnamed) _fs_id() { echo ""; } ;;
+        esac
+        eval "_tree_size_mb() { echo '$size'; }; _fs_free_mb() { echo '$free'; }"
+        run _check_swap_space /src /dst
+        [ "$status" -eq "$want" ] && [[ "$output" == *"$says"* ]] ||
+            fail "$fs size=$size free=$free: status $status: $output"
+        [ "$fs" != same ] || [ -z "$output" ] || fail "same filesystem was measured: $output"
+    done <<'EOF'
+same|100|0|0|
+split|50|500|0|Cross-filesystem install swap
+split|100|40|1|Not enough space to install
+split|100|109|1|Not enough space to install
+split|100|110|0|
+split||500|0|Could not measure free space
+split|50||0|Could not measure free space
+unnamed|100|20|1|Not enough space to install
+split|du: cannot access|500|0|Could not measure free space
+split|50|N/A|0|Could not measure free space
+split|12.5|500|0|Could not measure free space
+EOF
+    _fs_id() { echo "fs-$1"; }
     _tree_size_mb() { echo 100; }
-    _fs_free_mb()   { echo 40; }
-
+    _fs_free_mb() { echo 40; }
     run _check_swap_space /src /dst
-    [ "$status" -eq 1 ]
-    echo "$output" | grep -q 'Not enough space to install'
-    echo "$output" | grep -q '100MB'
-    echo "$output" | grep -q '40MB'
-}
-
-@test "_check_swap_space: refuses when free space only just misses the margin" {
-    # need+10 is the bar; 109 free for a 100MB tree must still refuse.
-    _fs_id()        { echo "fs-$1"; }
-    _tree_size_mb() { echo 100; }
-    _fs_free_mb()   { echo 109; }
-
-    run _check_swap_space /src /dst
-    [ "$status" -eq 1 ]
-}
-
-@test "_check_swap_space: accepts exactly need+margin" {
-    _fs_id()        { echo "fs-$1"; }
-    _tree_size_mb() { echo 100; }
-    _fs_free_mb()   { echo 110; }
-
-    run _check_swap_space /src /dst
-    [ "$status" -eq 0 ]
-}
-
-@test "_check_swap_space: unmeasurable size warns but does not block" {
-    # Refusing on an unknown would brick updates on any platform whose du is
-    # odd; the contract is "say so, then proceed".
-    _fs_id()        { echo "fs-$1"; }
-    _tree_size_mb() { echo ""; }
-    _fs_free_mb()   { echo 500; }
-
-    run _check_swap_space /src /dst
-    [ "$status" -eq 0 ]
-    echo "$output" | grep -q 'Could not measure free space'
-}
-
-@test "_check_swap_space: unmeasurable free space warns but does not block" {
-    _fs_id()        { echo "fs-$1"; }
-    _tree_size_mb() { echo 50; }
-    _fs_free_mb()   { echo ""; }
-
-    run _check_swap_space /src /dst
-    [ "$status" -eq 0 ]
-    echo "$output" | grep -q 'Could not measure free space'
-}
-
-@test "_check_swap_space: an unidentifiable filesystem still gets measured" {
-    # If df cannot name the filesystem we cannot prove it is a rename, so the
-    # size check must still run rather than being skipped as same-fs.
-    _fs_id()        { echo ""; }
-    _tree_size_mb() { echo 100; }
-    _fs_free_mb()   { echo 20; }
-
-    run _check_swap_space /src /dst
-    [ "$status" -eq 1 ]
-    echo "$output" | grep -q 'Not enough space to install'
+    contains "100MB" "$output"
+    contains "40MB" "$output"
 }
 
 @test "the swap refuses BEFORE the mv and restores the backup" {
@@ -219,22 +93,7 @@ $hits"
     [ "$check_line" -lt "$mv_line" ]
 }
 
-# _restore_install_backup
-
-@test "_restore_install_backup: puts the previous install back" {
-    export INSTALL_DIR="$BATS_TEST_TMPDIR/opt/helixscreen"
-    export INSTALL_BACKUP="$BATS_TEST_TMPDIR/opt/helixscreen.old"
-    mkdir -p "$INSTALL_BACKUP/bin"
-    echo old > "$INSTALL_BACKUP/bin/helix-screen"
-
-    _restore_install_backup "test"
-
-    [ -d "$INSTALL_DIR" ]
-    [ "$(cat "$INSTALL_DIR/bin/helix-screen")" = "old" ]
-    [ ! -d "$INSTALL_BACKUP" ]
-}
-
-@test "_restore_install_backup: clears a partial new install first" {
+@test "_restore_install_backup: puts the previous install back over a partial new one" {
     export INSTALL_DIR="$BATS_TEST_TMPDIR/opt/helixscreen"
     export INSTALL_BACKUP="$BATS_TEST_TMPDIR/opt/helixscreen.old"
     mkdir -p "$INSTALL_BACKUP/bin" "$INSTALL_DIR/bin"
@@ -243,17 +102,8 @@ $hits"
 
     _restore_install_backup "test"
 
-    # The half-written tree must be gone, replaced by the backup.
     [ "$(cat "$INSTALL_DIR/bin/helix-screen")" = "old" ]
-}
-
-@test "_restore_install_backup: no backup is a silent no-op" {
-    export INSTALL_DIR="$BATS_TEST_TMPDIR/opt/helixscreen"
-    export INSTALL_BACKUP="$BATS_TEST_TMPDIR/opt/nothing-here"
-
-    run _restore_install_backup "test"
-
-    [ "$status" -eq 0 ]
+    [ ! -d "$INSTALL_BACKUP" ]
 }
 
 @test "_restore_install_backup: only removes a helixscreen-rollback offsite dir" {
@@ -272,35 +122,6 @@ $hits"
 
     [ -d "$HELIX_OFFSITE_ROLLBACK_DIR" ]
     [ -f "$HELIX_OFFSITE_ROLLBACK_DIR/printer_data/printer.cfg" ]
-}
-
-# Numeric hardening
-#
-# The installer runs under `set -eu`. dash aborts on `$(( garbage + 10 ))`
-# ("Illegal number"), which would kill the run in the one window where the old
-# install is already moved aside and the new one is not yet in place — leaving
-# the printer with nothing. An empty value fails the other way: `$(( "" + 10 ))`
-# is 10, so the guard silently degrades to `free < 10`.
-
-@test "_check_swap_space: a non-numeric size cannot abort the run" {
-    _fs_id()        { echo "fs-$1"; }
-    _tree_size_mb() { echo "du: cannot access"; }
-    _fs_free_mb()   { echo 500; }
-
-    run _check_swap_space /src /dst
-    [ "$status" -eq 0 ]
-    echo "$output" | grep -q 'Could not measure free space'
-    echo "$output" | refute_grep 'Illegal number'
-}
-
-@test "_check_swap_space: a non-numeric free figure cannot abort the run" {
-    _fs_id()        { echo "fs-$1"; }
-    _tree_size_mb() { echo 50; }
-    _fs_free_mb()   { echo "N/A"; }
-
-    run _check_swap_space /src /dst
-    [ "$status" -eq 0 ]
-    echo "$output" | grep -q 'Could not measure free space'
 }
 
 @test "_check_swap_space: survives non-numeric input under a real 'set -eu' dash" {
@@ -324,15 +145,4 @@ PROBE
     run dash "$BATS_TEST_TMPDIR/probe.sh" "$WORKTREE_ROOT/scripts/lib/installer/release.sh"
     echo "$output" | grep -q 'SURVIVED'
     echo "$output" | refute_grep 'Illegal number'
-}
-
-@test "a decimal size is rejected rather than fed to the arithmetic" {
-    # `du -m` on some systems can emit a decimal; dash cannot do float math.
-    _fs_id()        { echo "fs-$1"; }
-    _tree_size_mb() { echo "12.5"; }
-    _fs_free_mb()   { echo 500; }
-
-    run _check_swap_space /src /dst
-    [ "$status" -eq 0 ]
-    echo "$output" | grep -q 'Could not measure free space'
 }

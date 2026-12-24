@@ -44,7 +44,23 @@ prepare_dirs() {
     return 0
 }
 
+# The user's saved choice: K1_CREALITY_BACKEND_ENABLED=0 in helixscreen.env
+# keeps the servers off, however this script came to be executable.
+backend_off_by_choice() {
+    _env="${HELIX_ENV_FILE:-/usr/data/helixscreen/config/helixscreen.env}"
+    [ -f "$_env" ] || return 1
+    _val=$(tr -d '\r' < "$_env" 2>/dev/null \
+        | sed -n \
+            -e "s/^[[:space:]]*\(export[[:space:]]\{1,\}\)\{0,1\}K1_CREALITY_BACKEND_ENABLED[[:space:]]*=[[:space:]]*[\"']\([01]\)[\"'][[:space:]]*\(#.*\)\{0,1\}\$/\2/p" \
+            -e "s/^[[:space:]]*\(export[[:space:]]\{1,\}\)\{0,1\}K1_CREALITY_BACKEND_ENABLED[[:space:]]*=[[:space:]]*\([01]\)\([[:space:]]\{1,\}#.*\)\{0,1\}[[:space:]]*\$/\2/p" \
+        | tail -n 1)
+    [ "$_val" = "0" ]
+}
+
 start() {
+    if backend_off_by_choice; then
+        return 0
+    fi
     # Ensure a valid CWD: a launcher run from a deleted or unmounted directory
     # makes the daemons' relative-path lookups fail.
     cd / 2>/dev/null || true

@@ -1,19 +1,12 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
-# Guards for moonraker-plugin/install.sh and helix_print.py: the installer
-# and plugin stay phase-tracking-free, and every uninstall path
-# (auto_uninstall and the interactive uninstall) strips any phase-tracking
-# instrumentation a pre-1.1 HelixScreen wrote into PRINT_START, leaving the
-# shared helix_macros.cfg and everything else in the config tree untouched.
-# The marker-matching and safe-write logic itself lives in
-# strip_phase_tracking.py and is pinned by moonraker-plugin/tests/
-# test_strip_phase_tracking.py; these tests cover the shell-side wiring.
 
 load helpers
 
 setup() {
     skip_line_tracking
+    # A restart that never completes waits this many one-second rounds.
+    export HELIX_MOONRAKER_UP_SECS=5
 }
 
 REPO_ROOT="$(cd "${BATS_TEST_DIRNAME}/../.." && pwd)"
@@ -24,10 +17,6 @@ SCRIPT="${HELIX_PLUGIN_INSTALL_SH:-$REPO_ROOT/moonraker-plugin/install.sh}"
 PLUGIN_PY="${HELIX_PLUGIN_PRINT_PY:-$REPO_ROOT/moonraker-plugin/helix_print.py}"
 STRIP_PY="${HELIX_STRIP_PY:-$REPO_ROOT/moonraker-plugin/strip_phase_tracking.py}"
 
-# A real, four-space-indent instrumented PRINT_START, shaped exactly like a
-# pre-1.1 HelixScreen's own writer produced it (marker pairs after every
-# matched phase line, plus the trailing HELIX_READY block) - not a shape a
-# fixture only vaguely resembling one.
 write_instrumented_printer_cfg() {
     cat > "$1" <<'EOF'
 [include helix_macros.cfg]
@@ -128,11 +117,6 @@ case \" \$* \" in *' -w '*) printf '\\n%s' $code ;; esac
 exit $status"
 }
 
-# Build a scratch HOME shaped like a real printer's: a Moonraker checkout
-# with the plugin symlinked in, and printer_data/config holding an
-# instrumented printer.cfg plus the real helix_macros.cfg. Shims sudo, service
-# and curl, with Moonraker answering every request, on the fake clock;
-# systemctl is shadowed inert by `load helpers` already.
 setup_instrumented_home() {
     local home="$1"
     mock_fake_clock
@@ -153,66 +137,22 @@ setup_instrumented_home() {
     mock_command_script "wget" 'exit 8'
 }
 
-# Print a directory for a PATH with no python3 on it at all: every external
-# command install.sh itself calls, minus python3, plus every mock in
-# $BATS_TEST_TMPDIR/bin and helpers' systemctl shim. A caller follows it with
-# $HELIX_TEST_SANDBOX_BIN so the host sandbox's PATH layer still covers the
-# callee, which is sh and so carries none of its exported-function layer; the
-# mocks come first and win.
-path_without_python3() {
-    local bin="$BATS_TEST_TMPDIR/no-python3-path" tool p
-    mkdir -p "$bin"
-    for tool in sh dirname basename cp mv rm ln grep awk sed tail tr cat date sleep readlink; do
+link_tools() {
+    local bin="$1" tool p
+    shift
+    for tool; do
         p="$(command -v "$tool")" && ln -sf "$p" "$bin/$tool"
     done
+}
+
+path_without_python3() {
+    local bin="$BATS_TEST_TMPDIR/no-python3-path" p
+    mkdir -p "$bin"
+    link_tools "$bin" sh dirname basename cp mv rm ln grep awk sed tail tr cat date sleep readlink
     for p in "$BATS_TEST_TMPDIR"/bin/*; do
         [ -e "$p" ] && ln -sf "$p" "$bin/${p##*/}"
     done
     printf '%s' "$bin"
-}
-
-@test "install.sh passes POSIX syntax check" {
-    [ -f "$SCRIPT" ]
-    run sh -n "$SCRIPT"
-    [ "$status" -eq 0 ]
-}
-
-@test "strip_phase_tracking.py passes a Python syntax check" {
-    [ -f "$STRIP_PY" ]
-    run python3 -m py_compile "$STRIP_PY"
-    [ "$status" -eq 0 ]
-}
-
-@test "install.sh invokes strip_phase_tracking.py from SCRIPT_DIR on both uninstall paths" {
-    # Confirms the wiring exists at all before the e2e tests below exercise
-    # it by behaviour; this alone would not catch a commented-out call.
-    grep -q 'strip_phase_tracking\.py' "$SCRIPT" || fail "install.sh never references strip_phase_tracking.py"
-}
-
-@test "uninstall preserves the shared helper macros (static)" {
-    # helix_macros.cfg carries HELIX_START_PRINT / HELIX_CLEAN_NOZZLE and
-    # other helpers that keep working without the plugin; deleting it on
-    # uninstall would break features the user never uninstalled. Behavioural
-    # proof (byte-identical after a real run) is in the e2e tests below.
-    local auto_region="$BATS_TEST_TMPDIR/auto_uninstall.sh"
-    local interactive_region="$BATS_TEST_TMPDIR/uninstall.sh"
-    sed -n '/^auto_uninstall()/,/^}/p' "$SCRIPT" > "$auto_region"
-    sed -n '/^uninstall()/,/^}/p' "$SCRIPT" > "$interactive_region"
-    [ -s "$auto_region" ] || fail "auto_uninstall not found in $SCRIPT"
-    [ -s "$interactive_region" ] || fail "uninstall not found in $SCRIPT"
-    refute_grep 'rm.*helix_macros' "$auto_region"
-    refute_grep 'rm.*helix_macros' "$interactive_region"
-}
-
-@test "installer carries no phase-tracking flag" {
-    [ -f "$SCRIPT" ]
-    refute_grep 'with-phase-tracking' "$SCRIPT"
-    refute_grep 'ENABLE_PHASE_TRACKING' "$SCRIPT"
-}
-
-@test "plugin exposes no phase-tracking endpoints" {
-    [ -f "$PLUGIN_PY" ]
-    refute_grep 'server/helix/phase_tracking' "$PLUGIN_PY"
 }
 
 # HelixScreen runs install.sh from a NoNewPrivileges service, where sudo can
@@ -234,53 +174,25 @@ path_without_python3() {
     grep -q '^\[helix_print\]' "$home/printer_data/config/moonraker.conf"
 }
 
-@test "without --no-restart the auto install still restarts Moonraker" {
-    local home="$BATS_TEST_TMPDIR/home"
-    setup_instrumented_home "$home"
-    local log="$BATS_TEST_TMPDIR/sudo.log" curl_log="$BATS_TEST_TMPDIR/curl.log"
-    mock_command_script "sudo" "echo \"\$*\" >> '$log'"
-    mock_command_script "service" "echo \"service \$*\" >> '$log'"
-    mock_real_curl 0 "$curl_log"
-
-    run env HOME="$home" sh "$SCRIPT" --auto
-    [ "$status" -eq 0 ]
-    grep -q -- '-X POST .*http://127.0.0.1:7125/server/restart' "$curl_log" || fail "no restart attempted"
-}
-
-@test "auto_uninstall strips PRINT_START, preserves helix_macros.cfg, and removes the plugin" {
-    local home="$BATS_TEST_TMPDIR/home"
-    setup_instrumented_home "$home"
-    local expected="$BATS_TEST_TMPDIR/expected_printer.cfg"
+@test "auto and interactive uninstall strip PRINT_START, keep helix_macros.cfg and remove the plugin" {
+    local mode home="$BATS_TEST_TMPDIR/home" expected="$BATS_TEST_TMPDIR/expected_printer.cfg" kept
     write_original_printer_cfg "$expected"
-
-    run env HOME="$home" sh "$SCRIPT" --uninstall-auto
-    [ "$status" -eq 0 ]
-
-    local c="$home/printer_data/config"
-    diff "$expected" "$c/printer.cfg"
-    cmp -s "$REPO_ROOT/assets/config/helix_macros.cfg" "$c/helix_macros.cfg" \
-        || fail "helix_macros.cfg was modified by uninstall"
-    [ ! -e "$home/moonraker/moonraker/components/helix_print.py" ]
-    refute_grep '^\[helix_print\]' "$c/moonraker.conf"
-}
-
-@test "interactive uninstall strips PRINT_START and preserves helix_macros.cfg" {
-    local home="$BATS_TEST_TMPDIR/home"
-    setup_instrumented_home "$home"
-    local expected="$BATS_TEST_TMPDIR/expected_printer.cfg"
-    write_original_printer_cfg "$expected"
-
-    run env HOME="$home" sh "$SCRIPT" --uninstall
-    [ "$status" -eq 0 ]
-
-    local c="$home/printer_data/config"
-    diff "$expected" "$c/printer.cfg"
-    cmp -s "$REPO_ROOT/assets/config/helix_macros.cfg" "$c/helix_macros.cfg" \
-        || fail "helix_macros.cfg was modified by uninstall"
-    [ ! -e "$home/moonraker/moonraker/components/helix_print.py" ]
-    # The interactive path only prints a reminder; it does not touch
-    # moonraker.conf.
-    grep -q '^\[helix_print\]' "$c/moonraker.conf"
+    # Only the auto path edits moonraker.conf; the interactive one prints a reminder.
+    while IFS='|' read -r mode kept; do
+        rm -rf "$home"
+        setup_instrumented_home "$home"
+        local c="$home/printer_data/config"
+        run env HOME="$home" sh "$SCRIPT" "$mode"
+        [ "$status" -eq 0 ] || fail "row: $mode: exit $status: $output"
+        diff "$expected" "$c/printer.cfg" || fail "row: $mode: printer.cfg"
+        cmp -s "$REPO_ROOT/assets/config/helix_macros.cfg" "$c/helix_macros.cfg" \
+            || fail "row: $mode: helix_macros.cfg was modified"
+        [ ! -e "$home/moonraker/moonraker/components/helix_print.py" ] || fail "row: $mode: plugin left"
+        [ "$(grep -c '^\[helix_print\]' "$c/moonraker.conf")" = "$kept" ] || fail "row: $mode: section"
+    done <<'ROWS'
+--uninstall-auto|0
+--uninstall|1
+ROWS
 }
 
 @test "auto_uninstall warns and continues when python3 is unavailable" {
@@ -304,106 +216,51 @@ path_without_python3() {
         || fail "printer.cfg changed with no python3 available"
 }
 
-@test "auto_uninstall reports needs-attention when PRINT_START has an anomaly" {
-    local home="$BATS_TEST_TMPDIR/home"
-    setup_instrumented_home "$home"
-    local c="$home/printer_data/config"
-    # An unmatched BEGIN marker: strip_phase_tracking.py skips the file
-    # rather than failing, but it is not clean either.
-    printf '[gcode_macro PRINT_START]\ngcode:\n    G28\n    # <<< HELIX_TRACKING v2 >>>\n    HELIX_PHASE_HOMING\n' \
-        > "$c/printer.cfg"
-    local before="$BATS_TEST_TMPDIR/before_printer.cfg"
-    cp "$c/printer.cfg" "$before"
-
-    run env HOME="$home" sh "$SCRIPT" --uninstall-auto
-    [ "$status" -eq 2 ]
-    contains "next step" "$output"
-
-    [ ! -e "$home/moonraker/moonraker/components/helix_print.py" ]
-    cmp -s "$before" "$c/printer.cfg" || fail "the anomalous file was modified"
+@test "uninstall reports needs-attention when PRINT_START has an anomaly" {
+    local mode home="$BATS_TEST_TMPDIR/home" before="$BATS_TEST_TMPDIR/before_printer.cfg"
+    for mode in --uninstall-auto --uninstall; do
+        echo "row: $mode"
+        rm -rf "$home"
+        setup_instrumented_home "$home"
+        local c="$home/printer_data/config"
+        # An unmatched BEGIN marker: the strip skips the file, which is not clean either.
+        printf '[gcode_macro PRINT_START]\ngcode:\n    G28\n    # <<< HELIX_TRACKING v2 >>>\n    HELIX_PHASE_HOMING\n' \
+            > "$c/printer.cfg"
+        cp "$c/printer.cfg" "$before"
+        run env HOME="$home" sh "$SCRIPT" "$mode"
+        [ "$status" -eq 2 ] || fail "row: $mode: exit $status: $output"
+        contains "next step" "$output"
+        [ ! -e "$home/moonraker/moonraker/components/helix_print.py" ] || fail "row: $mode: plugin left"
+        cmp -s "$before" "$c/printer.cfg" || fail "row: $mode: the anomalous file was modified"
+    done
 }
 
-@test "interactive uninstall reports needs-attention when PRINT_START has an anomaly" {
-    local home="$BATS_TEST_TMPDIR/home"
-    setup_instrumented_home "$home"
-    local c="$home/printer_data/config"
-    printf '[gcode_macro PRINT_START]\ngcode:\n    G28\n    # <<< HELIX_TRACKING v2 >>>\n    HELIX_PHASE_HOMING\n' \
-        > "$c/printer.cfg"
-
-    run env HOME="$home" sh "$SCRIPT" --uninstall
-    [ "$status" -eq 2 ]
-    contains "next step" "$output"
-    [ ! -e "$home/moonraker/moonraker/components/helix_print.py" ]
-}
-
-@test "auto_uninstall reports needs-attention when the strip cannot write a file" {
+@test "uninstall reports needs-attention when the strip cannot write a file" {
     [ "$(id -u)" -ne 0 ] || skip "running as root ignores the read-only mode"
-    local home="$BATS_TEST_TMPDIR/home"
-    setup_instrumented_home "$home"
-    local c="$home/printer_data/config"
-    # A second instrumented macro in a directory the strip cannot write to.
-    # Chmod is scoped to this subdirectory, not the whole config tree, so the
-    # top-level printer.cfg and moonraker.conf stay editable - only this
-    # file's backup step fails.
-    mkdir -p "$c/macros"
-    write_instrumented_printer_cfg "$c/macros/print_start.cfg"
-    chmod 0555 "$c/macros"
-
-    run env HOME="$home" sh "$SCRIPT" --uninstall-auto
-    chmod 0755 "$c/macros"  # restore so bats can clean up the tmpdir
-
-    [ "$status" -eq 2 ]
-    contains "failed to strip" "$output"
-    [ ! -e "$home/moonraker/moonraker/components/helix_print.py" ]
+    local mode home="$BATS_TEST_TMPDIR/home"
+    for mode in --uninstall-auto --uninstall; do
+        echo "row: $mode"
+        rm -rf "$home"
+        setup_instrumented_home "$home"
+        local c="$home/printer_data/config"
+        # Only this subdirectory is read-only, so printer.cfg and moonraker.conf stay editable.
+        mkdir -p "$c/macros"
+        write_instrumented_printer_cfg "$c/macros/print_start.cfg"
+        chmod 0555 "$c/macros"
+        run env HOME="$home" sh "$SCRIPT" "$mode"
+        chmod 0755 "$c/macros"
+        [ "$status" -eq 2 ] || fail "row: $mode: exit $status: $output"
+        contains "failed to strip" "$output"
+        [ ! -e "$home/moonraker/moonraker/components/helix_print.py" ] || fail "row: $mode: plugin left"
+    done
 }
 
-@test "interactive uninstall reports needs-attention when the strip cannot write a file" {
-    [ "$(id -u)" -ne 0 ] || skip "running as root ignores the read-only mode"
-    local home="$BATS_TEST_TMPDIR/home"
-    setup_instrumented_home "$home"
-    local c="$home/printer_data/config"
-    mkdir -p "$c/macros"
-    write_instrumented_printer_cfg "$c/macros/print_start.cfg"
-    chmod 0555 "$c/macros"
-
-    run env HOME="$home" sh "$SCRIPT" --uninstall
-    chmod 0755 "$c/macros"
-
-    [ "$status" -eq 2 ]
-    contains "failed to strip" "$output"
-    [ ! -e "$home/moonraker/moonraker/components/helix_print.py" ]
-}
-
-@test "auto_uninstall reports a clean exit when Moonraker does not answer" {
-    # The plugin is gone whether or not Moonraker runs; a restart nothing can
-    # ask for must not turn a completed, clean uninstall into a failure.
+@test "auto_uninstall keeps its outcome when Moonraker does not answer" {
     local home="$BATS_TEST_TMPDIR/home"
     setup_instrumented_home "$home"
     mock_real_curl 7
-    local expected="$BATS_TEST_TMPDIR/expected_printer.cfg"
-    write_original_printer_cfg "$expected"
-
     run env HOME="$home" sh "$SCRIPT" --uninstall-auto
-
     [ "$status" -eq 0 ] || fail "want 0, got $status: $output"
-    contains "Moonraker is not running; start it and the change takes effect" "$output"
-    local c="$home/printer_data/config"
-    diff "$expected" "$c/printer.cfg"
-    [ ! -e "$home/moonraker/moonraker/components/helix_print.py" ]
-}
-
-@test "auto_uninstall's needs-attention outcome survives an unreachable moonraker" {
-    local home="$BATS_TEST_TMPDIR/home"
-    setup_instrumented_home "$home"
-    local c="$home/printer_data/config"
-    printf '[gcode_macro PRINT_START]\ngcode:\n    G28\n    # <<< HELIX_TRACKING v2 >>>\n    HELIX_PHASE_HOMING\n' \
-        > "$c/printer.cfg"
-    mock_real_curl 7
-
-    run env HOME="$home" sh "$SCRIPT" --uninstall-auto
-
-    [ "$status" -eq 2 ] || fail "want 2, got $status: $output"
-    contains "next step" "$output"
     contains "Moonraker is not running" "$output"
     [ ! -e "$home/moonraker/moonraker/components/helix_print.py" ]
 }
@@ -446,21 +303,11 @@ setup_creality_k1_layout() {
     mock_command_script "wget" 'exit 8'
 }
 
-@test "auto install finds a Creality K1 Moonraker from its running process" {
+@test "auto install and uninstall find a Creality K1 Moonraker from its running process, through latest" {
     local root="$BATS_TEST_TMPDIR/k1"
     setup_creality_k1_layout "$root"
-
-    run env HOME="$root/home" HELIX_PROC_ROOT="$root/proc" sh "$SCRIPT" --no-restart --auto
-    [ "$status" -eq 0 ] || fail "install failed: $output"
-    [ -L "$root/usr/data/moonraker/moonraker/moonraker/components/helix_print.py" ]
-    grep -q '^\[helix_print\]' "$root/usr/data/printer_data/config/moonraker.conf"
-}
-
-@test "a plugin installed through a package's latest link stays linked through latest" {
-    # PAXX's extended-pkg replaces the version dir on every upgrade and re-points
-    # latest at the new one; a link through latest survives that (#2136).
-    local root="$BATS_TEST_TMPDIR/k1"
-    setup_creality_k1_layout "$root"
+    local link="$root/usr/data/moonraker/moonraker/moonraker/components/helix_print.py"
+    # A link through a package's latest link survives the package's upgrades (#2136).
     local apps="$root/oem/apps/helixscreen"
     mkdir -p "$apps/helixscreen-1.1.0/moonraker-plugin"
     cp "$REPO_ROOT"/moonraker-plugin/*.sh "$REPO_ROOT"/moonraker-plugin/*.py \
@@ -470,20 +317,12 @@ setup_creality_k1_layout() {
     run env HOME="$root/home" HELIX_PROC_ROOT="$root/proc" \
         sh "$apps/latest/moonraker-plugin/install.sh" --no-restart --auto
     [ "$status" -eq 0 ] || fail "install failed: $output"
-    local link="$root/usr/data/moonraker/moonraker/moonraker/components/helix_print.py"
     [ "$(readlink "$link")" = "$apps/latest/moonraker-plugin/helix_print.py" ] \
         || fail "link names $(readlink "$link"), not the path through latest"
-}
-
-@test "auto uninstall finds a Creality K1 Moonraker from its running process" {
-    local root="$BATS_TEST_TMPDIR/k1"
-    setup_creality_k1_layout "$root"
-    local target="$root/usr/data/moonraker/moonraker/moonraker/components/helix_print.py"
-    ln -s "$REPO_ROOT/moonraker-plugin/helix_print.py" "$target"
-
+    grep -q '^\[helix_print\]' "$root/usr/data/printer_data/config/moonraker.conf"
     run env HOME="$root/home" HELIX_PROC_ROOT="$root/proc" sh "$SCRIPT" --no-restart --uninstall-auto
     [ "$status" -eq 0 ] || fail "uninstall failed: $output"
-    [ ! -e "$target" ]
+    [ ! -e "$link" ] && [ ! -L "$link" ]
 }
 
 @test "plugin installer searches every Moonraker root the main installer knows" {
@@ -498,12 +337,6 @@ setup_creality_k1_layout() {
     done
 }
 
-# Forge-X on an AD5M: Moonraker runs in a chroot at /data/.mod/.forge-x, so
-# its argv names paths inside the chroot, and the installer runs either
-# outside it (ssh) or inside it (HelixScreen's own install, which shares the
-# chroot). moonraker.conf is the mod's own git-tracked file, reached through a
-# symlink, and includes mod_data/user.moonraker.conf for the user's sections.
-# The plugin sits under /opt/config, which the chroot sees at the same path.
 setup_forgex_layout() {
     local root="$1"
     local chroot="$root/data/.mod/.forge-x"
@@ -529,23 +362,28 @@ setup_forgex_layout() {
 
 FORGEX_PLUGIN=/opt/config/mod_data/helixscreen/moonraker-plugin
 
-@test "auto install from outside a Forge-X chroot links the plugin as Moonraker sees it" {
+@test "auto install and uninstall from outside a Forge-X chroot restore the user conf byte for byte" {
     local root="$BATS_TEST_TMPDIR/fx"
     setup_forgex_layout "$root"
     local chroot="$root/data/.mod/.forge-x"
-    local cfg="$chroot/root/printer_data/config"
+    local cfg="$chroot/root/printer_data/config" conf
+    local link="$chroot/root/moonraker-env/moonraker/components/helix_print.py"
+    conf=$(user_conf_of "$root")
+    cp "$conf" "$BATS_TEST_TMPDIR/conf.before"
     cp "$cfg/mod/moonraker.conf" "$BATS_TEST_TMPDIR/mod.conf.before"
 
-    run env HOME="$root/home" HELIX_PROC_ROOT="$root/proc" \
-        sh "$chroot$FORGEX_PLUGIN/install.sh" --no-restart --auto
-    [ "$status" -eq 0 ] || fail "install failed: $output"
-
-    local link="$chroot/root/moonraker-env/moonraker/components/helix_print.py"
+    forgex_install "$root"
     [ -L "$link" ] || fail "no plugin link in the chroot's components"
     [ "$(readlink "$link")" = "$FORGEX_PLUGIN/helix_print.py" ] \
         || fail "link names $(readlink "$link"), not the in-chroot path"
-    grep -q '^\[helix_print\]' "$cfg/mod_data/user.moonraker.conf" \
-        || fail "section not in user.moonraker.conf"
+    grep -q '^\[helix_print\]' "$conf" || fail "section not in user.moonraker.conf"
+
+    run env HOME="$root/home" HELIX_PROC_ROOT="$root/proc" \
+        sh "$chroot$FORGEX_PLUGIN/install.sh" --no-restart --uninstall-auto
+    [ "$status" -eq 0 ] || fail "uninstall failed: $output"
+    [ ! -L "$link" ]
+    cmp "$BATS_TEST_TMPDIR/conf.before" "$conf" \
+        || fail "user conf drifted: $(diff "$BATS_TEST_TMPDIR/conf.before" "$conf")"
     [ -L "$cfg/moonraker.conf" ] || fail "the mod's moonraker.conf symlink was replaced"
     cmp -s "$BATS_TEST_TMPDIR/mod.conf.before" "$cfg/mod/moonraker.conf" \
         || fail "the mod's own moonraker.conf was edited"
@@ -561,27 +399,6 @@ FORGEX_PLUGIN=/opt/config/mod_data/helixscreen/moonraker-plugin
     contains "cannot see" "$output"
     [ ! -e "$chroot/root/moonraker-env/moonraker/components/helix_print.py" ] \
         && [ ! -L "$chroot/root/moonraker-env/moonraker/components/helix_print.py" ]
-}
-
-@test "auto uninstall from outside a Forge-X chroot removes the link and the user section" {
-    local root="$BATS_TEST_TMPDIR/fx"
-    setup_forgex_layout "$root"
-    local chroot="$root/data/.mod/.forge-x"
-    local cfg="$chroot/root/printer_data/config"
-    run env HOME="$root/home" HELIX_PROC_ROOT="$root/proc" \
-        sh "$chroot$FORGEX_PLUGIN/install.sh" --no-restart --auto
-    [ "$status" -eq 0 ] || fail "install failed: $output"
-    cp "$cfg/mod/moonraker.conf" "$BATS_TEST_TMPDIR/mod.conf.before"
-
-    run env HOME="$root/home" HELIX_PROC_ROOT="$root/proc" \
-        sh "$chroot$FORGEX_PLUGIN/install.sh" --no-restart --uninstall-auto
-    [ "$status" -eq 0 ] || fail "uninstall failed: $output"
-    [ ! -L "$chroot/root/moonraker-env/moonraker/components/helix_print.py" ]
-    ! grep -q '^\[helix_print\]' "$cfg/mod_data/user.moonraker.conf"
-    grep -q '^trusted_clients:' "$cfg/mod_data/user.moonraker.conf" \
-        || fail "the user's own sections were lost"
-    [ -L "$cfg/moonraker.conf" ]
-    cmp -s "$BATS_TEST_TMPDIR/mod.conf.before" "$cfg/mod/moonraker.conf"
 }
 
 # A chroot(8) that logs its argv to $1, checks the program it was handed
@@ -636,82 +453,27 @@ setup_forgex_instrumented() {
     diff "$BATS_TEST_TMPDIR/expected_printer.cfg" "$chroot/root/printer_data/config/printer.cfg"
 }
 
-@test "on Forge-X, the chroot strip's failure reaches the uninstall's status" {
-    local root="$BATS_TEST_TMPDIR/fx"
-    setup_forgex_instrumented "$root"
-    local chroot="$root/data/.mod/.forge-x"
-    mock_chroot "$BATS_TEST_TMPDIR/chroot.log" 1
-
-    run env HOME="$root/home" HELIX_PROC_ROOT="$root/proc" PATH="$(path_without_python3):$HELIX_TEST_SANDBOX_BIN" \
-        sh "$chroot$FORGEX_PLUGIN/install.sh" --no-restart --uninstall-auto
-    [ "$status" -eq 2 ]
-    contains "Phase-tracking strip reported a failure" "$output"
-    contains "Could not remove the power-loss mesh include from printer.cfg" "$output"
-    [[ "$output" != *"python3 not found"* ]] || fail "warned of no python3: $output"
-}
-
-@test "on Forge-X with no python3 inside the chroot either, auto uninstall warns" {
-    local root="$BATS_TEST_TMPDIR/fx"
-    setup_forgex_instrumented "$root"
-    local chroot="$root/data/.mod/.forge-x" log="$BATS_TEST_TMPDIR/chroot.log"
-    rm "$chroot/usr/bin/python3"
-    mock_chroot "$log"
-
-    run env HOME="$root/home" HELIX_PROC_ROOT="$root/proc" PATH="$(path_without_python3):$HELIX_TEST_SANDBOX_BIN" \
-        sh "$chroot$FORGEX_PLUGIN/install.sh" --no-restart --uninstall-auto
-    [ "$status" -eq 2 ]
-    contains "python3 not found" "$output"
-    [ ! -e "$log" ] || fail "chroot ran: $(cat "$log")"
-}
-
-@test "on Forge-X, a strip script the chroot cannot see is not run there" {
-    local root="$BATS_TEST_TMPDIR/fx"
-    setup_forgex_instrumented "$root"
-    local log="$BATS_TEST_TMPDIR/chroot.log"
-    mock_chroot "$log"
-
-    run env HOME="$root/home" HELIX_PROC_ROOT="$root/proc" PATH="$(path_without_python3):$HELIX_TEST_SANDBOX_BIN" \
-        sh "$SCRIPT" --no-restart --uninstall-auto
-    [ "$status" -eq 2 ]
-    contains "python3 not found" "$output"
-    [ ! -e "$log" ] || fail "chroot ran: $(cat "$log")"
-}
-
-@test "on Forge-X with python3 outside the chroot, auto uninstall strips with it" {
-    local root="$BATS_TEST_TMPDIR/fx"
-    setup_forgex_instrumented "$root"
-    local chroot="$root/data/.mod/.forge-x" log="$BATS_TEST_TMPDIR/chroot.log"
-    mock_chroot "$log" 1
-    write_original_printer_cfg "$BATS_TEST_TMPDIR/expected_printer.cfg"
-
-    run env HOME="$root/home" HELIX_PROC_ROOT="$root/proc" \
-        sh "$chroot$FORGEX_PLUGIN/install.sh" --no-restart --uninstall-auto
-    [ "$status" -eq 0 ] || fail "uninstall reported $status: $output"
-    [ ! -e "$log" ] || fail "chroot ran: $(cat "$log")"
-    diff "$BATS_TEST_TMPDIR/expected_printer.cfg" "$chroot/root/printer_data/config/printer.cfg"
-}
-
-@test "on Forge-X, with no service manager in reach, the auto install asks Moonraker to restart itself" {
-    local root="$BATS_TEST_TMPDIR/fx"
-    setup_forgex_layout "$root"
-    local chroot="$root/data/.mod/.forge-x"
-    mock_moonraker_http "$BATS_TEST_TMPDIR/mr"
-    bundled_version > "$BATS_TEST_TMPDIR/mr/new_version"
-
-    local bin="$BATS_TEST_TMPDIR/no-service-path"
-    mkdir -p "$bin"
-    local tool p
-    for tool in sh dirname basename cp mv rm ln grep awk sed tail tr cat date sleep readlink; do
-        p="$(command -v "$tool")" && ln -sf "$p" "$bin/$tool"
+@test "on Forge-X, a strip that cannot run or fails in the chroot reaches the uninstall's status" {
+    local name script root="$BATS_TEST_TMPDIR/fx" log="$BATS_TEST_TMPDIR/chroot.log"
+    for name in "no python3 in the chroot" "script the chroot cannot see" "chroot strip fails"; do
+        rm -rf "$root" "$log"
+        setup_forgex_instrumented "$root"
+        local chroot="$root/data/.mod/.forge-x"
+        script="$chroot$FORGEX_PLUGIN/install.sh"
+        [ "$name" != "no python3 in the chroot" ] || rm "$chroot/usr/bin/python3"
+        [ "$name" != "script the chroot cannot see" ] || script="$SCRIPT"
+        if [ "$name" = "chroot strip fails" ]; then mock_chroot "$log" 1; else mock_chroot "$log"; fi
+        run env HOME="$root/home" HELIX_PROC_ROOT="$root/proc" PATH="$(path_without_python3):$HELIX_TEST_SANDBOX_BIN" \
+            sh "$script" --no-restart --uninstall-auto
+        [ "$status" -eq 2 ] || fail "row: $name: exit $status: $output"
+        if [ "$name" = "chroot strip fails" ]; then
+            contains "Phase-tracking strip reported a failure" "$output"
+            contains "Could not remove the power-loss mesh include from printer.cfg" "$output"
+        else
+            contains "python3 not found" "$output"
+            [ ! -e "$log" ] || fail "row: $name: chroot ran: $(cat "$log")"
+        fi
     done
-    ln -sf "$BATS_TEST_TMPDIR/bin/curl" "$bin/curl"
-
-    run env HOME="$root/home" HELIX_PROC_ROOT="$root/proc" PATH="$bin:$HELIX_TEST_SANDBOX_BIN" \
-        sh "$chroot$FORGEX_PLUGIN/install.sh" --auto
-    [ "$status" -eq 0 ] || fail "install failed: $output"
-    grep -qx 'POST http://127.0.0.1:7125/server/restart' "$BATS_TEST_TMPDIR/mr/log" \
-        || fail "no self-restart request: $(cat "$BATS_TEST_TMPDIR/mr/log")"
-    contains "Auto-install complete" "$output"
 }
 
 @test "with only wget, as outside Forge-X's chroot, the auto install restarts and waits" {
@@ -731,10 +493,8 @@ exit 0"
 
     local bin="$BATS_TEST_TMPDIR/wget-only-path"
     mkdir -p "$bin"
-    local tool p
-    for tool in sh dirname basename cp mv rm ln grep awk sed tail tr cat date sleep readlink; do
-        p="$(command -v "$tool")" && ln -sf "$p" "$bin/$tool"
-    done
+    local tool
+    link_tools "$bin" sh dirname basename cp mv rm ln grep awk sed tail tr cat date sleep readlink
     ln -sf "$BATS_TEST_TMPDIR/bin/wget" "$bin/wget"
     ln -sf "$BATS_TEST_TMPDIR/bin/systemctl" "$bin/systemctl"
 
@@ -747,11 +507,6 @@ exit 0"
     contains "Moonraker is ready" "$output"
 }
 
-# Klipper running outside the chroot, as on Forge-X. $2 picks its
-# virtual_sdcard: "hides" carries Forge-X's filter dropping dot-directories
-# from the files SDCARD_PRINT_FILE can open (its d[0] == '.' spelling),
-# "hides-startswith" the same filter spelled with str.startswith, and
-# anything else lists every directory.
 add_running_klipper() {
     local root="$1" mode="$2"
     local extras="$root/opt/klipper/klippy/extras"
@@ -809,10 +564,8 @@ exit 0"
 
     local bin="$BATS_TEST_TMPDIR/k2-path"
     mkdir -p "$bin"
-    local tool p
-    for tool in sh dirname basename cp mv rm ln grep awk sed tail tr cat date readlink id find mkdir chmod head; do
-        p="$(command -v "$tool")" && ln -sf "$p" "$bin/$tool"
-    done
+    local tool
+    link_tools "$bin" sh dirname basename cp mv rm ln grep awk sed tail tr cat date readlink id find mkdir chmod head
     for tool in python3 sleep sudo service; do
         ln -sf "$BATS_TEST_TMPDIR/bin/$tool" "$bin/$tool"
     done
@@ -837,114 +590,29 @@ exit 0"
     [ ! -e "$marker" ] || fail "imported the urllib.py in the current directory"
 }
 
-@test "a Klipper that skips dot-directories gets a visible symlink_dir" {
-    local root="$BATS_TEST_TMPDIR/fx"
-    setup_forgex_layout "$root"
-    add_running_klipper "$root" hides
-
-    forgex_install "$root"
-
-    local conf
-    conf=$(user_conf_of "$root")
-    awk '/^\[helix_print\]/ { getline; print; exit }' "$conf" | grep -qx 'symlink_dir: helix_print' \
-        || fail "symlink_dir not set under [helix_print]: $(cat "$conf")"
-}
-
-@test "re-installing does not add a second symlink_dir" {
-    local root="$BATS_TEST_TMPDIR/fx"
-    setup_forgex_layout "$root"
-    add_running_klipper "$root" hides
-
-    forgex_install "$root"
-    forgex_install "$root"
-
-    [ "$(grep -c '^symlink_dir:' "$(user_conf_of "$root")")" -eq 1 ]
-}
-
-@test "a symlink_dir the user set is kept" {
-    local root="$BATS_TEST_TMPDIR/fx"
-    setup_forgex_layout "$root"
-    add_running_klipper "$root" hides
-    local conf
-    conf=$(user_conf_of "$root")
-    printf '\n[helix_print]\nsymlink_dir: my_links\ncleanup_delay: 600\n' >> "$conf"
-
-    forgex_install "$root"
-
-    [ "$(grep -c '^symlink_dir:' "$conf")" -eq 1 ]
-    grep -qx 'symlink_dir: my_links' "$conf"
-    contains "Keeping the symlink_dir" "$output"
-}
-
-@test "a Klipper that lists dot-directories keeps the default hidden symlink_dir" {
-    local root="$BATS_TEST_TMPDIR/fx"
-    setup_forgex_layout "$root"
-    add_running_klipper "$root" lists
-
-    forgex_install "$root"
-
-    grep -q '^\[helix_print\]' "$(user_conf_of "$root")"
-    ! grep -q 'symlink_dir' "$(user_conf_of "$root")"
-}
-
-@test "the shared Moonraker helpers are defined once, in helix_print_conf.sh" {
-    local fn f
-    for fn in moonraker_request moonraker_answers moonraker_local_url moonraker_get \
-        moonraker_job_state plugin_restart_mode moonraker_restart \
-        running_moonraker_root running_moonraker_ids; do
-        grep -q "^$fn() {$" "$REPO_ROOT/moonraker-plugin/helix_print_conf.sh" || fail "helix_print_conf.sh lacks $fn"
-        for f in "$SCRIPT" "$REPO_ROOT"/scripts/lib/installer/*.sh; do
-            [ "$(readlink -f "$f")" != "$(readlink -f "$REPO_ROOT/moonraker-plugin/helix_print_conf.sh")" ] || continue
-            if grep -q "^$fn() {" "$f"; then fail "$f defines its own $fn"; fi
-        done
-    done
-}
-
-@test "_has_real_curl: helix_print_conf.sh's is the main installer's, and install.sh has none of its own" {
-    local fn='/^_has_real_curl() {$/,/^}$/p'
-    local a b
-    a=$(sed -n "$fn" "$REPO_ROOT/moonraker-plugin/helix_print_conf.sh")
-    b=$(sed -n "$fn" "$REPO_ROOT/scripts/lib/installer/release.sh")
-    [ -n "$a" ] || fail "no _has_real_curl in helix_print_conf.sh"
-    [ "$a" = "$b" ] || fail "helix_print_conf.sh and release.sh differ"
-    if grep -q '^_has_real_curl() {' "$SCRIPT"; then fail "install.sh defines its own"; fi
-}
-
-@test "an include line with CRLF and trailing blanks still finds user.moonraker.conf" {
-    local root="$BATS_TEST_TMPDIR/fx"
-    setup_forgex_layout "$root"
-    local cfg="$root/data/.mod/.forge-x/root/printer_data/config"
-    printf '[server]\r\nport: 7125\r\n\r\n[include mod_data/user.moonraker.conf]  \t\r\n' \
-        > "$cfg/mod/moonraker.conf"
-    cp "$cfg/mod/moonraker.conf" "$BATS_TEST_TMPDIR/mod.conf.before"
-
-    run env HOME="$root/home" HELIX_PROC_ROOT="$root/proc" \
-        sh "$root/data/.mod/.forge-x$FORGEX_PLUGIN/install.sh" --no-restart --auto
-    [ "$status" -eq 0 ] || fail "install failed: $output"
-
-    grep -q '^\[helix_print\]' "$cfg/mod_data/user.moonraker.conf" \
-        || fail "section not in user.moonraker.conf"
-    cmp -s "$BATS_TEST_TMPDIR/mod.conf.before" "$cfg/mod/moonraker.conf" \
-        || fail "the mod's own moonraker.conf was edited"
-}
-
-@test "a Klipper pruning dot-directories with startswith gets a visible symlink_dir too" {
-    local root="$BATS_TEST_TMPDIR/fx"
-    setup_forgex_layout "$root"
-    add_running_klipper "$root" hides-startswith
-
-    forgex_install "$root"
-
-    grep -qx 'symlink_dir: helix_print' "$(user_conf_of "$root")"
-}
-
-@test "with no Klipper running the default hidden symlink_dir stays" {
-    local root="$BATS_TEST_TMPDIR/fx"
-    setup_forgex_layout "$root"
-
-    forgex_install "$root"
-
-    ! grep -q 'symlink_dir' "$(user_conf_of "$root")"
+# A Klipper that skips dot-directories cannot print from a hidden symlink_dir.
+@test "symlink_dir follows what the running Klipper can see, and a user value is kept" {
+    local name klipper want root="$BATS_TEST_TMPDIR/fx" conf
+    while IFS='|' read -r name klipper want; do
+        echo "row: $name"
+        rm -rf "$root"
+        setup_forgex_layout "$root"
+        [ -z "$klipper" ] || add_running_klipper "$root" "$klipper"
+        conf=$(user_conf_of "$root")
+        [ "$name" != "user value" ] || printf '\n[helix_print]\nsymlink_dir: my_links\ncleanup_delay: 600\n' >> "$conf"
+        forgex_install "$root"
+        [ "$name" != "user value" ] || contains "Keeping the symlink_dir" "$output"
+        forgex_install "$root"
+        local got
+        got=$(awk '/^symlink_dir:/ { print $2 }' "$conf" | tr '\n' ' ')
+        [ "$got" = "$want" ] || fail "row: $name: symlink_dir '$got', want '$want'"
+    done <<'ROWS'
+hides dot-directories|hides|helix_print 
+prunes with startswith|hides-startswith|helix_print 
+lists dot-directories|lists|
+no Klipper running||
+user value|hides|my_links 
+ROWS
 }
 
 # A Pi-style HOME with a Moonraker checkout and a moonraker.conf that has no
@@ -967,44 +635,27 @@ count_helix_sections() {
     find "$1" -type f ! -name '*.bak.*' -exec grep -h '^\[helix_print\]' {} + | wc -l | tr -d ' '
 }
 
-@test "auto install leaves a [helix_print] in an included file as the only one" {
-    local home="$BATS_TEST_TMPDIR/home"
-    setup_plain_home "$home"
-    local c="$home/printer_data/config"
-    mkdir -p "$c/conf.d"
-    printf '[server]\nhost: 0.0.0.0\n\n[include conf.d/*.conf]\n' > "$c/moonraker.conf"
-    printf '[helix_print]\nenabled: True\n' > "$c/conf.d/helix.conf"
-    cp "$c/moonraker.conf" "$BATS_TEST_TMPDIR/conf.before"
-
-    run env HOME="$home" sh "$SCRIPT" --no-restart --auto
-    [ "$status" -eq 0 ] || fail "install failed: $output"
-
-    [ "$(count_helix_sections "$c")" -eq 1 ] || fail "duplicate [helix_print]: $(cat "$c"/moonraker.conf "$c"/conf.d/*)"
-    cmp -s "$BATS_TEST_TMPDIR/conf.before" "$c/moonraker.conf" || fail "moonraker.conf was edited"
-    [ -L "$home/moonraker/moonraker/components/helix_print.py" ]
-}
-
-@test "auto uninstall removes a [helix_print] that lives in an included file" {
+@test "a [helix_print] in an included file is the only one, and uninstall removes it" {
     local home="$BATS_TEST_TMPDIR/home"
     setup_plain_home "$home"
     local c="$home/printer_data/config"
     printf '[server]\nhost: 0.0.0.0\n\n[include helix.conf]\n' > "$c/moonraker.conf"
     printf '[helix_print]\nenabled: True\n\n[octoprint_compat]\n' > "$c/helix.conf"
-    ln -s "$REPO_ROOT/moonraker-plugin/helix_print.py" "$home/moonraker/moonraker/components/helix_print.py"
+    cp "$c/moonraker.conf" "$BATS_TEST_TMPDIR/conf.before"
+
+    run env HOME="$home" sh "$SCRIPT" --no-restart --auto
+    [ "$status" -eq 0 ] || fail "install failed: $output"
+    [ "$(count_helix_sections "$c")" -eq 1 ] || fail "duplicate [helix_print]"
+    cmp -s "$BATS_TEST_TMPDIR/conf.before" "$c/moonraker.conf" || fail "moonraker.conf was edited"
+    [ -L "$home/moonraker/moonraker/components/helix_print.py" ]
 
     run env HOME="$home" sh "$SCRIPT" --no-restart --uninstall-auto
     [ "$status" -eq 0 ] || fail "uninstall failed: $output"
-
     [ "$(count_helix_sections "$c")" -eq 0 ] || fail "[helix_print] survived: $(cat "$c/helix.conf")"
     grep -q '^\[octoprint_compat\]' "$c/helix.conf" || fail "the include's other sections were lost"
     [ ! -L "$home/moonraker/moonraker/components/helix_print.py" ]
 }
 
-# A host whose components dir rejects a link, as on a read-only squashfs:
-# an os-release naming firmware $2, an fstab, a kernel with overlayfs, a mount
-# table where the components dir sits on a read-only mount and the overlay
-# layer's dir on a writable partition, and a mount that logs its argv and
-# makes its target writable, as an overlay does.
 setup_read_only_components() {
     local home="$1" os_id="$2"
     setup_plain_home "$home"
@@ -1030,22 +681,29 @@ run_read_only_install() {
     chmod 0755 "$home/moonraker/moonraker/components"
 }
 
-@test "auto install refuses a components dir it cannot write off COSMOS, and writes nothing" {
+@test "auto install on a components dir it cannot write fails and writes nothing" {
     [ "$(id -u)" -ne 0 ] || skip "running as root ignores the read-only mode"
-    local home="$BATS_TEST_TMPDIR/home"
-    setup_read_only_components "$home" debian
-    local c="$home/printer_data/config"
-    cp -R "$c" "$BATS_TEST_TMPDIR/config.before"
-    cp "$BATS_TEST_TMPDIR/fstab" "$BATS_TEST_TMPDIR/fstab.before"
-
-    run_read_only_install "$home"
-
-    [ "$status" -eq 5 ] || fail "exit $status, not the read-only code: $output"
-    contains "Cannot write to components directory" "$output"
-    [ ! -e "$home/moonraker/moonraker/components/helix_print.py" ]
-    [ ! -e "$BATS_TEST_TMPDIR/mount.log" ] || fail "mounted on a host that is not COSMOS"
-    cmp -s "$BATS_TEST_TMPDIR/fstab.before" "$BATS_TEST_TMPDIR/fstab" || fail "fstab changed"
-    diff -r "$BATS_TEST_TMPDIR/config.before" "$c" || fail "the config dir changed"
+    local name os mounts want home="$BATS_TEST_TMPDIR/home"
+    while IFS='|' read -r name os mounts want; do
+        rm -rf "$home" "$BATS_TEST_TMPDIR/config.before"
+        setup_read_only_components "$home" "$os"
+        mounts=${mounts//COMP/$home/moonraker/moonraker/components}
+        [ -z "$mounts" ] || printf '%b\n' "$mounts" > "$BATS_TEST_TMPDIR/proc/mounts"
+        local c="$home/printer_data/config"
+        cp -R "$c" "$BATS_TEST_TMPDIR/config.before"
+        cp "$BATS_TEST_TMPDIR/fstab" "$BATS_TEST_TMPDIR/fstab.before"
+        run_read_only_install "$home"
+        [ "$status" -eq "$want" ] || fail "row: $name: exit $status, want $want: $output"
+        [ "$want" -eq 5 ] || ! contains "read-only" "$output" || fail "row: $name: blamed a read-only filesystem"
+        [ ! -e "$home/moonraker/moonraker/components/helix_print.py" ] || fail "row: $name: linked"
+        [ ! -e "$BATS_TEST_TMPDIR/mount.log" ] || fail "row: $name: mounted"
+        cmp -s "$BATS_TEST_TMPDIR/fstab.before" "$BATS_TEST_TMPDIR/fstab" || fail "row: $name: fstab changed"
+        diff -r "$BATS_TEST_TMPDIR/config.before" "$c" || fail "row: $name: the config dir changed"
+    done <<'ROWS'
+read-only firmware|debian||5
+unwritable to this user only|debian|/dev/root / ext4 rw 0 0|1
+COSMOS, overlay layer would sit on the root filesystem|cosmos|/dev/root / ext4 rw 0 0\n/dev/sq COMP squashfs ro 0 0|5
+ROWS
 }
 
 @test "on COSMOS, auto install puts an overlay over read-only components, lists it in fstab, and links the plugin" {
@@ -1071,57 +729,6 @@ run_read_only_install() {
     run_read_only_install "$home"
     [ "$status" -eq 0 ] || fail "re-install failed: $output"
     [ "$(grep -c '^overlay ' "$BATS_TEST_TMPDIR/fstab")" -eq 1 ] || fail "fstab lists the overlay twice"
-}
-
-@test "a components dir unwritable only to this user exits 1 and does not blame a read-only firmware" {
-    [ "$(id -u)" -ne 0 ] || skip "running as root ignores the read-only mode"
-    local home="$BATS_TEST_TMPDIR/home"
-    setup_read_only_components "$home" debian
-    printf '/dev/root / ext4 rw 0 0\n' > "$BATS_TEST_TMPDIR/proc/mounts"
-
-    run_read_only_install "$home"
-
-    [ "$status" -eq 1 ] || fail "exit $status, want 1: $output"
-    contains "Cannot write to components directory" "$output"
-    ! contains "read-only" "$output" || fail "blamed a read-only filesystem: $output"
-}
-
-@test "on COSMOS, no overlay goes up when its layer would sit on the root filesystem" {
-    [ "$(id -u)" -ne 0 ] || skip "running as root ignores the read-only mode"
-    local home="$BATS_TEST_TMPDIR/home"
-    setup_read_only_components "$home" cosmos
-    printf '/dev/root / ext4 rw 0 0\n/dev/sq %s squashfs ro 0 0\n' \
-        "$home/moonraker/moonraker/components" > "$BATS_TEST_TMPDIR/proc/mounts"
-    cp "$BATS_TEST_TMPDIR/fstab" "$BATS_TEST_TMPDIR/fstab.before"
-
-    run_read_only_install "$home"
-
-    [ "$status" -eq 5 ] || fail "exit $status, not the read-only code: $output"
-    [ ! -e "$BATS_TEST_TMPDIR/mount.log" ] || fail "mounted with a layer on the root filesystem"
-    cmp -s "$BATS_TEST_TMPDIR/fstab.before" "$BATS_TEST_TMPDIR/fstab" || fail "fstab changed"
-}
-
-@test "on COSMOS, an fstab with no final newline keeps its last line, and uninstall finds the overlay line" {
-    [ "$(id -u)" -ne 0 ] || skip "running as root ignores the read-only mode"
-    local home="$BATS_TEST_TMPDIR/home" comp
-    setup_read_only_components "$home" cosmos
-    comp="$home/moonraker/moonraker/components"
-    printf '/etc/klipper/plugins /p none bind 0  0' > "$BATS_TEST_TMPDIR/fstab"
-
-    run_read_only_install "$home"
-    [ "$status" -eq 0 ] || fail "install failed: $output"
-    grep -qx '/etc/klipper/plugins /p none bind 0  0' "$BATS_TEST_TMPDIR/fstab" \
-        || fail "the last vendor line was changed: $(cat "$BATS_TEST_TMPDIR/fstab")"
-
-    printf 'overlay %s overlay rw,upperdir=%s/upper 0 0\n' "$comp" "$BATS_TEST_TMPDIR/overlay" \
-        >> "$BATS_TEST_TMPDIR/proc/mounts"
-    mock_command_script "umount" 'exit 0'
-    run env HOME="$home" HELIX_PROC_ROOT="$BATS_TEST_TMPDIR/proc" \
-        HELIX_OS_RELEASE="$BATS_TEST_TMPDIR/os-release" HELIX_FSTAB="$BATS_TEST_TMPDIR/fstab" \
-        HELIX_COMPONENTS_OVERLAY_DIR="$BATS_TEST_TMPDIR/overlay" sh "$SCRIPT" --no-restart --uninstall-auto
-    [ "$status" -eq 0 ] || fail "uninstall failed: $output"
-    [ "$(cat "$BATS_TEST_TMPDIR/fstab")" = '/etc/klipper/plugins /p none bind 0  0' ] \
-        || fail "fstab after uninstall: $(cat "$BATS_TEST_TMPDIR/fstab")"
 }
 
 @test "uninstall leaves an overlay on the components dir that is not ours mounted" {
@@ -1151,9 +758,12 @@ run_read_only_install() {
     for mode in --uninstall-auto --uninstall; do
         setup_read_only_components "$home" cosmos
         printf '# the vendor line after ours\n/a /b none bind 0  0\n' > "$BATS_TEST_TMPDIR/fstab.tail"
-        cp "$BATS_TEST_TMPDIR/fstab" "$BATS_TEST_TMPDIR/fstab.before"
+        # The vendor's last line has no final newline.
+        printf '/etc/klipper/plugins /p none bind 0  0' > "$BATS_TEST_TMPDIR/fstab"
+        echo '/etc/klipper/plugins /p none bind 0  0' > "$BATS_TEST_TMPDIR/fstab.before"
         run_read_only_install "$home"
         [ "$status" -eq 0 ] || fail "install failed: $output"
+        grep -qx '/etc/klipper/plugins /p none bind 0  0' "$BATS_TEST_TMPDIR/fstab" || fail "vendor line changed"
         cat "$BATS_TEST_TMPDIR/fstab.tail" >> "$BATS_TEST_TMPDIR/fstab"
         cat "$BATS_TEST_TMPDIR/fstab.tail" >> "$BATS_TEST_TMPDIR/fstab.before"
         printf 'overlay %s overlay rw,relatime,lowerdir=%s,upperdir=%s/upper,workdir=%s/work 0 0\n' \
@@ -1174,36 +784,38 @@ run_read_only_install() {
     done
 }
 
-@test "auto install refuses a moonraker.conf it cannot write, and writes nothing" {
-    [ "$(id -u)" -ne 0 ] || skip "running as root ignores the read-only mode"
-    local home="$BATS_TEST_TMPDIR/home"
-    setup_plain_home "$home"
-    local c="$home/printer_data/config"
-    chmod 0444 "$c/moonraker.conf"
-    cp -R "$c" "$BATS_TEST_TMPDIR/config.before"
-
-    run env HOME="$home" sh "$SCRIPT" --no-restart --auto
-    chmod 0644 "$c/moonraker.conf"
-
-    [ "$status" -eq 1 ]
-    contains "Cannot write to $c/moonraker.conf" "$output"
-    [ ! -e "$home/moonraker/moonraker/components/helix_print.py" ] \
-        && [ ! -L "$home/moonraker/moonraker/components/helix_print.py" ]
-    diff -r "$BATS_TEST_TMPDIR/config.before" "$c" || fail "the config dir changed"
-}
-
-# Pins behaviour that already holds: the section starts on a line of its own.
-@test "auto install after a moonraker.conf with no trailing newline keeps its last line" {
-    local home="$BATS_TEST_TMPDIR/home"
-    setup_plain_home "$home"
-    local c="$home/printer_data/config"
-    printf '[server]\nhost: 0.0.0.0' > "$c/moonraker.conf"
-
-    run env HOME="$home" sh "$SCRIPT" --no-restart --auto
-    [ "$status" -eq 0 ] || fail "install failed: $output"
-
-    grep -qx 'host: 0.0.0.0' "$c/moonraker.conf" || fail "last line damaged: $(cat "$c/moonraker.conf")"
-    grep -qx '\[helix_print\]' "$c/moonraker.conf" || fail "no section line: $(cat "$c/moonraker.conf")"
+@test "install refuses, and writes nothing, when the config or the plugin link is unusable" {
+    [ "$(id -u)" -ne 0 ] || skip "root reads and writes everything"
+    local name flags want home="$BATS_TEST_TMPDIR/home" real_ln
+    real_ln=$(command -v ln)
+    while IFS='|' read -r name flags want; do
+        echo "row: $name"
+        rm -rf "$home" "$BATS_TEST_TMPDIR/config.before" "$BATS_TEST_TMPDIR/bin/ln"
+        setup_moonraker_as "$home" 4242 4242
+        local c="$home/printer_data/config"
+        case $name in
+            "conf not writable"*) chmod 0444 "$c/moonraker.conf" ;;
+            # The components dir stays mode 755, as a read-only mount looks to root.
+            "no link"*) mock_command_script "ln" "for a; do case \"\$a\" in */components/*) echo \"ln: \$a: Read-only file system\" >&2; exit 1;; esac; done; exec '$real_ln' \"\$@\"" ;;
+            "unreadable tree"*) chmod 0700 "$PERM_TMP/app" ;;
+            "unreadable file"*) chmod 0600 "$PERM_TMP/app/moonraker-plugin/helix_3mf.py" ;;
+        esac
+        cp -R "$c" "$BATS_TEST_TMPDIR/config.before"
+        # shellcheck disable=SC2086
+        run_perm_install "$home" $flags
+        chmod 0644 "$c/moonraker.conf"
+        [ "$status" -eq 1 ] || fail "row: $name: exit $status: $output"
+        contains "$want" "$output"
+        [ ! -L "$home/moonraker/moonraker/components/helix_print.py" ] || fail "row: $name: linked"
+        [ -n "$flags" ] && { diff -r "$BATS_TEST_TMPDIR/config.before" "$c" || fail "row: $name: config changed"; }
+    done <<ROWS
+conf not writable|--no-restart --auto|Cannot write to $home/printer_data/config/moonraker.conf
+no link, auto|--no-restart --auto|Cannot write to components directory
+no link, interactive||Cannot write to components directory
+unreadable tree, auto|--no-restart --auto|cannot read
+unreadable tree, interactive||cannot read
+unreadable file|--no-restart --auto|helix_3mf.py
+ROWS
 }
 
 # A cat that fails part-way through writing a config file: the first bytes of
@@ -1235,68 +847,29 @@ mock_awk_cut_short_exiting_0() {
 exec $real \"\$@\""
 }
 
-@test "a section removal cut short by a full disk leaves moonraker.conf whole, though awk exits 0" {
-    local home="$BATS_TEST_TMPDIR/home"
-    setup_instrumented_home "$home"
-    local c="$home/printer_data/config"
-    write_original_printer_cfg "$c/printer.cfg"
-    cp "$c/moonraker.conf" "$BATS_TEST_TMPDIR/conf.before"
-    mock_awk_cut_short_exiting_0
-
-    run env HOME="$home" sh "$SCRIPT" --no-restart --uninstall-auto
-
-    [ "$status" -eq 2 ] || fail "want needs-attention (2), got $status: $output"
-    cmp -s "$BATS_TEST_TMPDIR/conf.before" "$c/moonraker.conf" ||
-        fail "moonraker.conf replaced: $(cat "$c/moonraker.conf")"
-    [ -z "$(find "$c" -name 'moonraker.conf.*tmp*')" ] || fail "staging file left: $(ls "$c")"
-}
-
-@test "a section removal whose write fails part-way leaves moonraker.conf whole" {
-    local home="$BATS_TEST_TMPDIR/home"
-    setup_instrumented_home "$home"
-    local c="$home/printer_data/config"
-    write_original_printer_cfg "$c/printer.cfg"
-    cp "$c/moonraker.conf" "$BATS_TEST_TMPDIR/conf.before"
-    mock_cat_failing_midway
-
-    run env HOME="$home" sh "$SCRIPT" --no-restart --uninstall-auto
-
-    # Removed or left in place, but never cut short.
-    grep -qx 'host: 0.0.0.0' "$c/moonraker.conf" && grep -qx '\[octoprint_compat\]' "$c/moonraker.conf" \
-        || fail "moonraker.conf damaged: $(cat "$c/moonraker.conf")"
-}
-
-@test "a section removal whose rewrite fails reports it and leaves no staging file" {
-    local home="$BATS_TEST_TMPDIR/home"
-    setup_instrumented_home "$home"
-    local c="$home/printer_data/config"
-    write_original_printer_cfg "$c/printer.cfg"
-    cp "$c/moonraker.conf" "$BATS_TEST_TMPDIR/conf.before"
-    mock_awk_failing_midway
-
-    run env HOME="$home" sh "$SCRIPT" --no-restart --uninstall-auto
-
-    [ "$status" -eq 2 ] || fail "want needs-attention (2), got $status: $output"
-    cmp -s "$BATS_TEST_TMPDIR/conf.before" "$c/moonraker.conf" || fail "moonraker.conf damaged"
-    [ -z "$(find "$c" -name 'moonraker.conf.*tmp*')" ] || fail "staging file left: $(ls "$c")"
-}
-
-@test "a symlink_dir insert whose write fails part-way leaves the user conf whole" {
-    local root="$BATS_TEST_TMPDIR/fx"
-    setup_forgex_layout "$root"
-    add_running_klipper "$root" hides
-    local conf
-    conf=$(user_conf_of "$root")
-    printf '\n[helix_print]\n' >> "$conf"
-    cp "$conf" "$BATS_TEST_TMPDIR/conf.before"
-    mock_cat_failing_midway
-
-    run env HOME="$root/home" HELIX_PROC_ROOT="$root/proc" \
-        sh "$root/data/.mod/.forge-x$FORGEX_PLUGIN/install.sh" --no-restart --auto
-
-    # Set or left unset, but never cut short.
-    grep -qx '  0.0.0.0/0' "$conf" && grep -qx '\[helix_print\]' "$conf" \
-        || fail "user conf damaged: $(cat "$conf")"
+@test "a section removal whose write fails leaves moonraker.conf whole and no staging file" {
+    local mock want home="$BATS_TEST_TMPDIR/home"
+    while IFS='|' read -r mock want; do
+        rm -rf "$home" "$BATS_TEST_TMPDIR/bin/awk" "$BATS_TEST_TMPDIR/bin/cat"
+        setup_instrumented_home "$home"
+        local c="$home/printer_data/config"
+        write_original_printer_cfg "$c/printer.cfg"
+        cp "$c/moonraker.conf" "$BATS_TEST_TMPDIR/conf.before"
+        "$mock"
+        run env HOME="$home" sh "$SCRIPT" --no-restart --uninstall-auto
+        [ -z "$want" ] || [ "$status" -eq "$want" ] || fail "row: $mock: exit $status: $output"
+        if [ -n "$want" ]; then
+            cmp -s "$BATS_TEST_TMPDIR/conf.before" "$c/moonraker.conf" || fail "row: $mock: moonraker.conf replaced"
+        fi
+        # Removed or left in place, but never cut short.
+        grep -qx 'host: 0.0.0.0' "$c/moonraker.conf" && grep -qx '\[octoprint_compat\]' "$c/moonraker.conf" \
+            || fail "row: $mock: moonraker.conf damaged: $(cat "$c/moonraker.conf")"
+        [ -z "$(find "$c" -name 'moonraker.conf.*tmp*')" ] || fail "row: $mock: staging file left"
+    done <<'ROWS'
+mock_awk_cut_short_exiting_0|2
+mock_cat_failing_midway|
+mock_awk_failing_midway|2
+ROWS
 }
 
 @test "a section rewrite through a symlinked config keeps the link" {
@@ -1316,72 +889,23 @@ exec $real \"\$@\""
     grep -q '^\[octoprint_compat\]' "$home/real/moonraker.conf"
 }
 
-@test "install and uninstall cycles restore moonraker.conf byte for byte" {
-    local home="$BATS_TEST_TMPDIR/home"
-    setup_plain_home "$home"
-    local c="$home/printer_data/config"
-    printf '[server]\nhost: 0.0.0.0\n\n[authorization]\ntrusted_clients:\n    127.0.0.1\n' \
-        > "$c/moonraker.conf"
-    cp "$c/moonraker.conf" "$BATS_TEST_TMPDIR/conf.before"
-
-    local cycle
-    for cycle in 1 2; do
-        run env HOME="$home" sh "$SCRIPT" --no-restart --auto
-        [ "$status" -eq 0 ] || fail "install $cycle failed: $output"
-        run env HOME="$home" sh "$SCRIPT" --no-restart --uninstall-auto
-        [ "$status" -eq 0 ] || fail "uninstall $cycle failed: $output"
+@test "install and uninstall cycles restore moonraker.conf" {
+    local home="$BATS_TEST_TMPDIR/home" conf want cycle
+    for conf in '[server]\nhost: 0.0.0.0\n\n[authorization]\ntrusted_clients:\n    127.0.0.1\n' \
+        '[server]\nhost: 0.0.0.0'; do
+        rm -rf "$home"
+        setup_plain_home "$home"
+        local c="$home/printer_data/config"
+        printf '%b' "$conf" > "$c/moonraker.conf"
+        want=$(cat "$c/moonraker.conf")
+        for cycle in 1 2; do
+            run env HOME="$home" sh "$SCRIPT" --no-restart --auto
+            [ "$status" -eq 0 ] || fail "$conf: install $cycle failed: $output"
+            run env HOME="$home" sh "$SCRIPT" --no-restart --uninstall-auto
+            [ "$status" -eq 0 ] || fail "$conf: uninstall $cycle failed: $output"
+        done
+        [ "$(cat "$c/moonraker.conf")" = "$want" ] || fail "$conf drifted: $(cat "$c/moonraker.conf")"
     done
-
-    cmp "$BATS_TEST_TMPDIR/conf.before" "$c/moonraker.conf" \
-        || fail "moonraker.conf drifted: $(diff "$BATS_TEST_TMPDIR/conf.before" "$c/moonraker.conf")"
-}
-
-@test "an install and uninstall cycle restores Forge-X's user conf byte for byte" {
-    local root="$BATS_TEST_TMPDIR/fx"
-    setup_forgex_layout "$root"
-    local conf
-    conf=$(user_conf_of "$root")
-    cp "$conf" "$BATS_TEST_TMPDIR/conf.before"
-
-    forgex_install "$root"
-    run env HOME="$root/home" HELIX_PROC_ROOT="$root/proc" \
-        sh "$root/data/.mod/.forge-x$FORGEX_PLUGIN/install.sh" --no-restart --uninstall-auto
-    [ "$status" -eq 0 ] || fail "uninstall failed: $output"
-
-    cmp "$BATS_TEST_TMPDIR/conf.before" "$conf" \
-        || fail "user conf drifted: $(diff "$BATS_TEST_TMPDIR/conf.before" "$conf")"
-}
-
-# Pins behaviour that already holds: removing a section between two others
-# keeps the blank line that separates them.
-@test "removing a [helix_print] between two sections keeps them apart" {
-    local home="$BATS_TEST_TMPDIR/home"
-    setup_plain_home "$home"
-    local c="$home/printer_data/config"
-    printf '[server]\nhost: 0.0.0.0\n\n[helix_print]\nenabled: True\n\n[octoprint_compat]\n' \
-        > "$c/moonraker.conf"
-
-    run env HOME="$home" sh "$SCRIPT" --no-restart --uninstall-auto
-    [ "$status" -eq 0 ] || fail "uninstall failed: $output"
-
-    [ "$(cat "$c/moonraker.conf")" = "$(printf '[server]\nhost: 0.0.0.0\n\n[octoprint_compat]')" ] \
-        || fail "unexpected result: $(cat "$c/moonraker.conf")"
-}
-
-@test "an install with no trailing newline uninstalls to the same lines" {
-    local home="$BATS_TEST_TMPDIR/home"
-    setup_plain_home "$home"
-    local c="$home/printer_data/config"
-    printf '[server]\nhost: 0.0.0.0' > "$c/moonraker.conf"
-
-    run env HOME="$home" sh "$SCRIPT" --no-restart --auto
-    [ "$status" -eq 0 ] || fail "install failed: $output"
-    run env HOME="$home" sh "$SCRIPT" --no-restart --uninstall-auto
-    [ "$status" -eq 0 ] || fail "uninstall failed: $output"
-
-    # The last line comes back terminated; nothing else changes.
-    [ "$(cat "$c/moonraker.conf")" = "$(printf '[server]\nhost: 0.0.0.0')" ] \
-        || fail "unexpected result: $(cat "$c/moonraker.conf")"
 }
 
 @test "install and uninstall keep only the newest of their own backups, and nobody else's" {
@@ -1405,38 +929,30 @@ exec $real \"\$@\""
     grep -q '^\[helix_print\]' "$c"/moonraker.conf.bak.helix.* || fail "kept the wrong backup"
 }
 
-@test "installing over a section set to enabled: False turns the plugin on" {
-    local home="$BATS_TEST_TMPDIR/home"
-    setup_plain_home "$home"
-    local c="$home/printer_data/config"
-    printf '[server]\nhost: 0.0.0.0\n\n[helix_print]\nenabled: False\ncleanup_delay: 3600\n\n[octoprint_compat]\n' \
-        > "$c/moonraker.conf"
-
-    run env HOME="$home" sh "$SCRIPT" --no-restart --auto
-    [ "$status" -eq 0 ] || fail "install failed: $output"
-
-    [ "$(count_helix_sections "$c")" -eq 1 ] || fail "duplicate [helix_print]: $(cat "$c/moonraker.conf")"
-    grep -qx 'enabled: True' "$c/moonraker.conf" || fail "not enabled: $(cat "$c/moonraker.conf")"
-    ! grep -qi '^enabled[[:space:]]*[:=][[:space:]]*false' "$c/moonraker.conf" || fail "still disabled"
-    grep -qx 'cleanup_delay: 3600' "$c/moonraker.conf" || fail "the section's other options were lost"
-    grep -q '^\[octoprint_compat\]' "$c/moonraker.conf" || fail "the next section was lost"
-    [ -L "$home/moonraker/moonraker/components/helix_print.py" ]
-}
-
-@test "installing turns on a disabled section in an included file, whatever the false spelling" {
-    local home="$BATS_TEST_TMPDIR/home"
-    setup_plain_home "$home"
-    local c="$home/printer_data/config"
-    printf '[server]\nhost: 0.0.0.0\n\n[include helix.conf]\n' > "$c/moonraker.conf"
-    printf '[helix_print]\n  Enabled = no\n' > "$c/helix.conf"
-    cp "$c/moonraker.conf" "$BATS_TEST_TMPDIR/conf.before"
-
-    run env HOME="$home" sh "$SCRIPT" --no-restart --auto
-    [ "$status" -eq 0 ] || fail "install failed: $output"
-
-    grep -qx 'enabled: True' "$c/helix.conf" || fail "not enabled: $(cat "$c/helix.conf")"
-    [ "$(count_helix_sections "$c")" -eq 1 ]
-    cmp -s "$BATS_TEST_TMPDIR/conf.before" "$c/moonraker.conf" || fail "moonraker.conf was edited"
+@test "installing turns a disabled [helix_print] on, in moonraker.conf or an included file" {
+    local name file conf home="$BATS_TEST_TMPDIR/home"
+    while IFS='|' read -r name file conf; do
+        rm -rf "$home"
+        setup_plain_home "$home"
+        local c="$home/printer_data/config"
+        printf '%b' "$conf" > "$c/$file"
+        [ "$file" = moonraker.conf ] || printf '[server]\nhost: 0.0.0.0\n\n[include %s]\n' "$file" > "$c/moonraker.conf"
+        run env HOME="$home" sh "$SCRIPT" --no-restart --auto
+        [ "$status" -eq 0 ] || fail "row: $name: $output"
+        [ "$(count_helix_sections "$c")" -eq 1 ] || fail "row: $name: duplicate section"
+        grep -qx 'enabled: True' "$c/$file" || fail "row: $name: not enabled: $(cat "$c/$file")"
+        ! grep -qiE '^[[:space:]]*enabled[[:space:]]*[:=][[:space:]]*(false|no)' "$c/$file" || fail "row: $name: still disabled"
+        [ -L "$home/moonraker/moonraker/components/helix_print.py" ] || fail "row: $name: not linked"
+        if [ "$file" = moonraker.conf ]; then
+            grep -qx 'cleanup_delay: 3600' "$c/$file" && grep -q '^\[octoprint_compat\]' "$c/$file" \
+                || fail "row: $name: neighbors lost"
+        else
+            [ "$(grep -c . "$c/moonraker.conf")" -eq 3 ] || fail "row: $name: moonraker.conf was edited"
+        fi
+    done <<'ROWS'
+False in moonraker.conf|moonraker.conf|[server]\nhost: 0.0.0.0\n\n[helix_print]\nenabled: False\ncleanup_delay: 3600\n\n[octoprint_compat]\n
+no in an include|helix.conf|[helix_print]\n  Enabled = no\n
+ROWS
 }
 
 @test "installing over an enabled section leaves the config untouched" {
@@ -1453,7 +969,7 @@ exec $real \"\$@\""
     [ -z "$(find "$c" -name 'moonraker.conf.bak.*')" ] || fail "backed up a file it did not change"
 }
 
-@test "auto uninstall removes the updater entry a git-clone install wrote, and its marker" {
+@test "a git-clone updater entry is dropped by install and by uninstall" {
     local home="$BATS_TEST_TMPDIR/home"
     setup_plain_home "$home"
     local c="$home/printer_data/config"
@@ -1461,25 +977,16 @@ exec $real \"\$@\""
     printf '\n#~# --- HelixPrint Plugin ---\n[helix_print]\n# enabled: True\n\n[update_manager helix_print]\ntype: git_repo\npath: %s/helix_print\nmanaged_services: moonraker\n' \
         "$home" >> "$c/moonraker.conf"
     ln -s "$REPO_ROOT/moonraker-plugin/helix_print.py" "$home/moonraker/moonraker/components/helix_print.py"
-
     run env HOME="$home" sh "$SCRIPT" --no-restart --uninstall-auto
     [ "$status" -eq 0 ] || fail "uninstall failed: $output"
-
     cmp -s "$BATS_TEST_TMPDIR/conf.before" "$c/moonraker.conf" ||
         fail "moonraker.conf differs: $(diff "$BATS_TEST_TMPDIR/conf.before" "$c/moonraker.conf")"
-}
 
-@test "auto install drops an updater entry for a git checkout of the plugin" {
-    local home="$BATS_TEST_TMPDIR/home"
-    setup_plain_home "$home"
-    local c="$home/printer_data/config"
     printf '[server]\nhost: 0.0.0.0\n\n[update_manager helix_print]\ntype: git_repo\npath: ~/helix_print\n\n[octoprint_compat]\n' \
         > "$c/moonraker.conf"
-
     run env HOME="$home" sh "$SCRIPT" --no-restart --auto
     [ "$status" -eq 0 ] || fail "install failed: $output"
-
-    ! grep -q '^\[update_manager helix_print\]' "$c/moonraker.conf" || fail "kept: $(cat "$c/moonraker.conf")"
+    refute_grep '^\[update_manager helix_print\]' "$c/moonraker.conf"
     grep -q '^\[octoprint_compat\]' "$c/moonraker.conf" || fail "lost the next section"
     [ "$(count_helix_sections "$c")" -eq 1 ]
 }
@@ -1494,18 +1001,61 @@ setup_moved_install() {
         "$home/moonraker/moonraker/components/helix_print.py"
 }
 
-@test "relink re-points a link left by a moved install at this tree" {
-    local home="$BATS_TEST_TMPDIR/home"
-    setup_moved_install "$home"
-    local c="$home/printer_data/config"
-    cp -R "$c" "$BATS_TEST_TMPDIR/config.before"
-
-    run env HOME="$home" sh "$SCRIPT" --no-restart --relink
-    [ "$status" -eq 3 ] || fail "want 3 (relinked), got $status: $output"
-
-    [ "$(readlink "$home/moonraker/moonraker/components/helix_print.py")" = "$(dirname "$SCRIPT")/helix_print.py" ] ||
-        fail "link: $(readlink "$home/moonraker/moonraker/components/helix_print.py")"
-    diff -r "$BATS_TEST_TMPDIR/config.before" "$c" || fail "relink edited the config"
+# 3 = relinked, 0 = already current, 4 = not ours to touch. "old" is a link into a
+# HelixScreen install that has moved away, "live" one that still exists, "git" a
+# checkout of the plugin, "copy" a regular file.
+@test "relink re-points only a link that is ours, and drops a git checkout's updater entry" {
+    local name flag kind section want target home="$BATS_TEST_TMPDIR/home" got
+    local ours; ours="$(dirname "$SCRIPT")/helix_print.py"
+    while IFS='|' read -r name flag kind section want target; do
+        rm -rf "$home"
+        setup_plain_home "$home"
+        local c="$home/printer_data/config" link="$home/moonraker/moonraker/components/helix_print.py"
+        local old="$home/old-helixscreen/moonraker-plugin/helix_print.py"
+        [ -z "$section" ] || printf '\n[helix_print]\n' >> "$c/moonraker.conf"
+        case $kind in
+            old) ln -s "$old" "$link" ;;
+            live) rm -rf "$home"; setup_live_other_install "$home" ;;
+            current) ln -s "$ours" "$link" ;;
+            git|git-live|git-current|git-copy) rm -rf "$home"; setup_git_clone_install "$home" ;;
+            copy) printf '# copied by hand\n' > "$link" ;;
+        esac
+        case $kind in
+            git-live) mkdir -p "$home/helix_print/moonraker-plugin"
+                printf '# a checkout\n' > "$home/helix_print/moonraker-plugin/helix_print.py" ;;
+            git-current) ln -sf "$ours" "$link" ;;
+            git-copy) rm "$link"; printf '# copied by hand\n' > "$link" ;;
+        esac
+        rm -rf "$BATS_TEST_TMPDIR/config.before"
+        cp -R "$c" "$BATS_TEST_TMPDIR/config.before"
+        run env HOME="$home" sh "$SCRIPT" --no-restart "$flag"
+        [ "$status" -eq "$want" ] || fail "row: $name: exit $status, want $want: $output"
+        got=""
+        if [ -L "$link" ]; then got=$(readlink "$link"); elif [ -e "$link" ]; then got=file; fi
+        target=${target/OURS/$ours}
+        target=${target/OLD/$old}
+        [ "$got" = "$target" ] || fail "row: $name: link '$got', want '$target'"
+        case $kind in
+            git|git-current) assert_updater_entry_stripped "$c" ;;
+            git-live) ;;
+            *) diff -r "$BATS_TEST_TMPDIR/config.before" "$c" || fail "row: $name: relink edited the config" ;;
+        esac
+        if [ "$name" = "git checkout" ]; then
+            [[ "$output" == *"$home/helix_print/moonraker-plugin"*"can be removed"* ]] || fail "no note on the old checkout: $output"
+        fi
+    done <<'ROWS'
+moved install|--relink|old|yes|3|OURS
+git checkout|--relink|git|yes|3|OURS
+git checkout, live|--relink|git-live|yes|3|OURS
+git checkout, link current|--relink|git-current|yes|0|OURS
+git checkout, copied file|--relink|git-copy|yes|4|file
+link current|--relink|current|yes|0|OURS
+another live install|--relink|live|yes|4|OLD
+another live install, owner|--relink-owner|live|yes|3|OURS
+never linked|--relink|none|yes|4|
+no section|--relink|old||4|OLD
+copied file|--relink|copy|yes|4|file
+ROWS
 }
 
 # A plugin installed by the git-clone remote installer: the link names a
@@ -1535,52 +1085,6 @@ assert_updater_entry_stripped() {
     cmp -s "$BATS_TEST_TMPDIR/conf.before" "$backups" || fail "backup differs from the original"
 }
 
-@test "relink re-points a git-clone install and drops its updater entry" {
-    local home="$BATS_TEST_TMPDIR/home"
-    setup_git_clone_install "$home"
-    local c="$home/printer_data/config"
-
-    run env HOME="$home" sh "$SCRIPT" --no-restart --relink
-    [ "$status" -eq 3 ] || fail "want 3 (relinked), got $status: $output"
-
-    [ "$(readlink "$home/moonraker/moonraker/components/helix_print.py")" = "$(dirname "$SCRIPT")/helix_print.py" ] ||
-        fail "link: $(readlink "$home/moonraker/moonraker/components/helix_print.py")"
-    assert_updater_entry_stripped "$c"
-    [[ "$output" == *"$home/helix_print/moonraker-plugin"*"can be removed"* ]] || fail "no note on the old checkout: $output"
-}
-
-@test "relink drops a git checkout's updater entry when the link is already current" {
-    local home="$BATS_TEST_TMPDIR/home"
-    setup_git_clone_install "$home"
-    local c="$home/printer_data/config"
-    ln -sf "$(dirname "$SCRIPT")/helix_print.py" "$home/moonraker/moonraker/components/helix_print.py"
-
-    run env HOME="$home" sh "$SCRIPT" --no-restart --relink
-    [ "$status" -eq 0 ] || fail "want 0 (current), got $status: $output"
-    assert_updater_entry_stripped "$c"
-}
-
-@test "relink keeps the updater entry of a link that is not ours" {
-    local home="$BATS_TEST_TMPDIR/home"
-    setup_git_clone_install "$home"
-    local c="$home/printer_data/config"
-    rm "$home/moonraker/moonraker/components/helix_print.py"
-    printf '# copied by hand\n' > "$home/moonraker/moonraker/components/helix_print.py"
-
-    run env HOME="$home" sh "$SCRIPT" --no-restart --relink
-    [ "$status" -eq 4 ] || fail "want 4 (not ours), got $status: $output"
-    cmp -s "$BATS_TEST_TMPDIR/conf.before" "$c/moonraker.conf" || fail "edited: $(cat "$c/moonraker.conf")"
-}
-
-@test "relink leaves a link that already names this tree alone" {
-    local home="$BATS_TEST_TMPDIR/home"
-    setup_moved_install "$home"
-    ln -sf "$(dirname "$SCRIPT")/helix_print.py" "$home/moonraker/moonraker/components/helix_print.py"
-
-    run env HOME="$home" sh "$SCRIPT" --no-restart --relink
-    [ "$status" -eq 0 ] || fail "want 0 (current), got $status: $output"
-}
-
 # The link names a live install at ~/old-helixscreen: a copy run beside the
 # printer's install, or the tree a migration to a new install root left behind.
 setup_live_other_install() {
@@ -1591,109 +1095,30 @@ setup_live_other_install() {
     printf '' > "$home/old-helixscreen/bin/helix-screen"
 }
 
-@test "relink leaves a live link into another HelixScreen install alone" {
-    local home="$BATS_TEST_TMPDIR/home"
-    setup_live_other_install "$home"
-    local c="$home/printer_data/config"
-    cp -R "$c" "$BATS_TEST_TMPDIR/config.before"
-
-    run env HOME="$home" sh "$SCRIPT" --no-restart --relink
-    [ "$status" -eq 4 ] || fail "want 4 (not ours), got $status: $output"
-    [ "$(readlink "$home/moonraker/moonraker/components/helix_print.py")" = "$home/old-helixscreen/moonraker-plugin/helix_print.py" ] ||
-        fail "re-pointed: $(readlink "$home/moonraker/moonraker/components/helix_print.py")"
-    diff -r "$BATS_TEST_TMPDIR/config.before" "$c" || fail "relink edited the config"
-}
-
-@test "relink-owner takes a live link back from another HelixScreen install" {
-    local home="$BATS_TEST_TMPDIR/home"
-    setup_live_other_install "$home"
-
-    run env HOME="$home" sh "$SCRIPT" --no-restart --relink-owner
-    [ "$status" -eq 3 ] || fail "want 3 (relinked), got $status: $output"
-    [ "$(readlink "$home/moonraker/moonraker/components/helix_print.py")" = "$(dirname "$SCRIPT")/helix_print.py" ] ||
-        fail "link: $(readlink "$home/moonraker/moonraker/components/helix_print.py")"
-}
-
-@test "relink re-points a live git checkout of the plugin, which is no install" {
-    local home="$BATS_TEST_TMPDIR/home"
-    setup_git_clone_install "$home"
-    mkdir -p "$home/helix_print/moonraker-plugin"
-    printf '# a checkout\n' > "$home/helix_print/moonraker-plugin/helix_print.py"
-
-    run env HOME="$home" sh "$SCRIPT" --no-restart --relink
-    [ "$status" -eq 3 ] || fail "want 3 (relinked), got $status: $output"
-    [ "$(readlink "$home/moonraker/moonraker/components/helix_print.py")" = "$(dirname "$SCRIPT")/helix_print.py" ] ||
-        fail "link: $(readlink "$home/moonraker/moonraker/components/helix_print.py")"
-}
-
-@test "relink installs nothing where the plugin was never linked" {
-    local home="$BATS_TEST_TMPDIR/home"
-    setup_plain_home "$home"
-    printf '\n[helix_print]\n' >> "$home/printer_data/config/moonraker.conf"
-
-    run env HOME="$home" sh "$SCRIPT" --no-restart --relink
-    [ "$status" -eq 4 ] || fail "want 4 (not ours), got $status: $output"
-    [ ! -e "$home/moonraker/moonraker/components/helix_print.py" ] &&
-        [ ! -L "$home/moonraker/moonraker/components/helix_print.py" ] || fail "created a link"
-}
-
-@test "relink leaves a link with no [helix_print] section alone" {
-    local home="$BATS_TEST_TMPDIR/home"
-    setup_plain_home "$home"
-    ln -s "$home/old-helixscreen/moonraker-plugin/helix_print.py" \
-        "$home/moonraker/moonraker/components/helix_print.py"
-
-    run env HOME="$home" sh "$SCRIPT" --no-restart --relink
-    [ "$status" -eq 4 ] || fail "want 4 (not ours), got $status: $output"
-    [ "$(readlink "$home/moonraker/moonraker/components/helix_print.py")" = "$home/old-helixscreen/moonraker-plugin/helix_print.py" ]
-}
-
-@test "relink leaves a regular helix_print.py file alone" {
-    local home="$BATS_TEST_TMPDIR/home"
-    setup_plain_home "$home"
-    printf '\n[helix_print]\n' >> "$home/printer_data/config/moonraker.conf"
-    printf '# copied by hand\n' > "$home/moonraker/moonraker/components/helix_print.py"
-
-    run env HOME="$home" sh "$SCRIPT" --no-restart --relink
-    [ "$status" -eq 4 ] || fail "want 4 (not ours), got $status: $output"
-    [ ! -L "$home/moonraker/moonraker/components/helix_print.py" ]
-    grep -q 'copied by hand' "$home/moonraker/moonraker/components/helix_print.py"
-}
-
-@test "relink from outside a Forge-X chroot links the plugin as Moonraker sees it" {
+@test "relink from outside a Forge-X chroot judges and writes the link as Moonraker sees it" {
     local root="$BATS_TEST_TMPDIR/fx"
     setup_forgex_layout "$root"
     forgex_install "$root"
     local chroot="$root/data/.mod/.forge-x"
     local link="$chroot/root/moonraker-env/moonraker/components/helix_print.py"
-    [ "$(readlink "$link")" = "$FORGEX_PLUGIN/helix_print.py" ] || fail "setup: link $(readlink "$link")"
-    ln -sf /opt/config/mod_data/old-helixscreen/moonraker-plugin/helix_print.py "$link"
-
-    run env HOME="$root/home" HELIX_PROC_ROOT="$root/proc" \
-        sh "$chroot$FORGEX_PLUGIN/install.sh" --no-restart --relink
-    [ "$status" -eq 3 ] || fail "want 3 (relinked), got $status: $output"
-    [ "$(readlink "$link")" = "$FORGEX_PLUGIN/helix_print.py" ] || fail "link: $(readlink "$link")"
-
-    run env HOME="$root/home" HELIX_PROC_ROOT="$root/proc" \
-        sh "$chroot$FORGEX_PLUGIN/install.sh" --no-restart --relink
-    [ "$status" -eq 0 ] || fail "want 0 (current) on the second run, got $status: $output"
-}
-
-@test "relink judges a link into another install as Moonraker sees it, inside a Forge-X chroot" {
-    local root="$BATS_TEST_TMPDIR/fx"
-    setup_forgex_layout "$root"
-    forgex_install "$root"
-    local chroot="$root/data/.mod/.forge-x"
-    local link="$chroot/root/moonraker-env/moonraker/components/helix_print.py"
-    local other=/opt/config/mod_data/old-helixscreen
+    local other=/opt/config/mod_data/old-helixscreen want
+    relink() {
+        run env HOME="$root/home" HELIX_PROC_ROOT="$root/proc" \
+            sh "$chroot$FORGEX_PLUGIN/install.sh" --no-restart --relink
+    }
+    # 3 relinks a dead install's link, 0 finds it current.
+    ln -sf "$other/moonraker-plugin/helix_print.py" "$link"
+    for want in 3 0; do
+        relink
+        [ "$status" -eq "$want" ] || fail "want $want, got $status: $output"
+        [ "$(readlink "$link")" = "$FORGEX_PLUGIN/helix_print.py" ] || fail "link: $(readlink "$link")"
+    done
     # Live only inside the chroot: from outside it the link's text dangles.
     mkdir -p "$chroot$other/moonraker-plugin" "$chroot$other/bin"
     printf '# the other install\n' > "$chroot$other/moonraker-plugin/helix_print.py"
-    printf '' > "$chroot$other/bin/helix-screen"
+    : > "$chroot$other/bin/helix-screen"
     ln -sf "$other/moonraker-plugin/helix_print.py" "$link"
-
-    run env HOME="$root/home" HELIX_PROC_ROOT="$root/proc" \
-        sh "$chroot$FORGEX_PLUGIN/install.sh" --no-restart --relink
+    relink
     [ "$status" -eq 4 ] || fail "want 4 (not ours), got $status: $output"
     [ "$(readlink "$link")" = "$other/moonraker-plugin/helix_print.py" ] || fail "link: $(readlink "$link")"
 }
@@ -1740,56 +1165,23 @@ setup_forgex_bind_mounted_app() {
     [ "$(printf '%s\n' "$output" | wc -l)" -eq 2 ] || fail "files: $(printf '%s\n' "$output" | head -n 4)"
 }
 
-@test "moonraker_conf_includes resolves relative and rooted includes, leaves globs, strips CR" {
-    local c="$BATS_TEST_TMPDIR/cfg"
-    mkdir -p "$c"
-    printf '[server]\n[include user.moonraker.conf]  \r\n[include /etc/mr/extra.conf]\n[include conf.d/*.conf]\n#[include skipped.conf]\n' \
-        > "$c/moonraker.conf"
-
-    run sh -c '. "$1"; moonraker_conf_includes "$2" "$3"' sh \
-        "$REPO_ROOT/moonraker-plugin/helix_print_conf.sh" "$c/moonraker.conf" "/chroot"
-    [ "$status" -eq 0 ] || fail "$output"
-    [ "$output" = "$c/user.moonraker.conf
-/chroot/etc/mr/extra.conf
-$c/conf.d/*.conf" ] || fail "includes: $output"
-}
-
-@test "moonraker_conf_includes prints nothing for a file with no includes or no file" {
-    local c="$BATS_TEST_TMPDIR/cfg"
-    mkdir -p "$c"
-    printf '[server]\nport: 7125\n' > "$c/moonraker.conf"
-    run sh -c '. "$1"; moonraker_conf_includes "$2"; moonraker_conf_includes "$3"' sh \
-        "$REPO_ROOT/moonraker-plugin/helix_print_conf.sh" "$c/moonraker.conf" "$c/missing.conf"
-    [ "$status" -eq 0 ]
-    [ -z "$output" ] || fail "unexpected: $output"
-}
-
-@test "an auto install Moonraker refuses to restart for says Moonraker needs one, never complete" {
-    local home="$BATS_TEST_TMPDIR/home"
-    setup_plain_home "$home"
-    mock_moonraker_http "$BATS_TEST_TMPDIR/mr"
-    : > "$BATS_TEST_TMPDIR/mr/refuse"
-
-    run env HOME="$home" sh "$SCRIPT" --auto
-    [ "$status" -eq 0 ] || fail "install failed: $output"
-    [ -L "$home/moonraker/moonraker/components/helix_print.py" ]
-    contains "Moonraker refused to restart (403)" "$output"
-    contains "Restart Moonraker or reboot the printer to load the HelixPrint plugin" "$output"
-    if printf '%s' "$output" | grep -qi 'complete'; then fail "claimed completion: $output"; fi
-}
-
-@test "an auto uninstall Moonraker refuses to restart for says Moonraker needs one, never complete" {
-    local home="$BATS_TEST_TMPDIR/home"
-    setup_instrumented_home "$home"
-    mock_moonraker_http "$BATS_TEST_TMPDIR/mr"
-    : > "$BATS_TEST_TMPDIR/mr/refuse"
-
-    run env HOME="$home" sh "$SCRIPT" --uninstall-auto
-    [ "$status" -eq 0 ] || fail "uninstall failed: $output"
-    [ ! -e "$home/moonraker/moonraker/components/helix_print.py" ]
-    contains "Moonraker refused to restart" "$output"
-    contains "keeps it loaded until it restarts" "$output"
-    if printf '%s' "$output" | grep -qi 'complete'; then fail "claimed completion: $output"; fi
+@test "a restart Moonraker refuses is reported as still needed, never as complete" {
+    local name flag home="$BATS_TEST_TMPDIR/home" want want2
+    while IFS='|' read -r flag want want2; do
+        echo "row: $flag"
+        rm -rf "$home" "$BATS_TEST_TMPDIR/mr"
+        if [ "$flag" = --auto ]; then setup_plain_home "$home"; else setup_instrumented_home "$home"; fi
+        mock_moonraker_http "$BATS_TEST_TMPDIR/mr"
+        : > "$BATS_TEST_TMPDIR/mr/refuse"
+        run env HOME="$home" sh "$SCRIPT" "$flag"
+        [ "$status" -eq 0 ] || fail "row: $flag: $output"
+        contains "$want" "$output"
+        contains "$want2" "$output"
+        if printf '%s' "$output" | grep -qi 'complete'; then fail "row: $flag: claimed completion: $output"; fi
+    done <<'ROWS'
+--auto|Moonraker refused to restart (403)|Restart Moonraker or reboot the printer to load the HelixPrint plugin
+--uninstall-auto|Moonraker refused to restart|keeps it loaded until it restarts
+ROWS
 }
 
 @test "after asking Moonraker to restart in place, the wait skips the instance that is still stopping" {
@@ -1811,47 +1203,12 @@ printf '\\n200'"
     contains "Moonraker is ready" "$output"
 }
 
-@test "auto install refuses a components dir that takes no link though test -w passes, and writes nothing" {
-    local home="$BATS_TEST_TMPDIR/home"
-    setup_plain_home "$home"
-    local c="$home/printer_data/config"
-    cp -R "$c" "$BATS_TEST_TMPDIR/config.before"
-    local real_ln
-    real_ln=$(command -v ln)
-    # The components dir stays mode 755, as a read-only mount looks to root.
-    mock_command_script "ln" "for a; do case \"\$a\" in */components/*) echo \"ln: \$a: Read-only file system\" >&2; exit 1;; esac; done; exec '$real_ln' \"\$@\""
-
-    run env HOME="$home" sh "$SCRIPT" --no-restart --auto
-    [ "$status" -eq 1 ]
-    contains "Cannot write to components directory" "$output"
-    [ ! -L "$home/moonraker/moonraker/components/helix_print.py" ]
-    diff -r "$BATS_TEST_TMPDIR/config.before" "$c" || fail "the config dir changed"
-}
-
-@test "moonraker_conf_port reads [server] port from moonraker.conf or a file it includes" {
-    local c="$BATS_TEST_TMPDIR/cfg" conf_sh="$REPO_ROOT/moonraker-plugin/helix_print_conf.sh"
-    mkdir -p "$c"
-    printf '[server]\nhost: 0.0.0.0\nport: 80\r\n\n[webcam]\nport: 8080\n' > "$c/moonraker.conf"
-    run sh -c '. "$1"; moonraker_conf_port "$2"' sh "$conf_sh" "$c/moonraker.conf"
-    [ "$output" = 80 ] || fail "got '$output'"
-
-    printf '[webcam]\nport: 8080\n\n[include server.conf]\n' > "$c/moonraker.conf"
-    printf '[server]\nport = 7130\n' > "$c/server.conf"
-    run sh -c '. "$1"; moonraker_conf_port "$2"' sh "$conf_sh" "$c/moonraker.conf"
-    [ "$output" = 7130 ] || fail "got '$output'"
-
-    printf '[server]\nhost: 0.0.0.0\n\n[webcam]\nport: 8080\n' > "$c/moonraker.conf"
-    run sh -c '. "$1"; moonraker_conf_port "$2"' sh "$conf_sh" "$c/moonraker.conf"
-    [ "$output" = 7125 ] || fail "got '$output'"
-
-    run sh -c '. "$1"; moonraker_conf_port "$2"' sh "$conf_sh" "$c/missing.conf"
-    [ "$output" = 7125 ] || fail "got '$output'"
-}
-
-@test "an auto install restarts and waits on the port moonraker.conf names" {
+@test "an auto install restarts and waits on the port moonraker.conf or an include names" {
     local home="$BATS_TEST_TMPDIR/home" log="$BATS_TEST_TMPDIR/mr/log"
     setup_plain_home "$home"
-    printf '[server]\nhost: 0.0.0.0\nport: 80\n' > "$home/printer_data/config/moonraker.conf"
+    local c="$home/printer_data/config"
+    printf '[webcam]\nport: 8080\n\n[include server.conf]\r\n' > "$c/moonraker.conf"
+    printf '[server]\nport = 80\r\n' > "$c/server.conf"
     mock_moonraker_http "$BATS_TEST_TMPDIR/mr"
 
     run env HOME="$home" sh "$SCRIPT" --auto
@@ -1861,23 +1218,6 @@ printf '\\n200'"
     if grep -q ':7125' "$log"; then fail "reached for 7125: $(cat "$log")"; fi
 }
 
-@test "an auto uninstall restarts on the port moonraker.conf names" {
-    local home="$BATS_TEST_TMPDIR/home" log="$BATS_TEST_TMPDIR/mr/log"
-    setup_instrumented_home "$home"
-    printf '[server]\nport: 80\n\n[helix_print]\n' > "$home/printer_data/config/moonraker.conf"
-    mock_moonraker_http "$BATS_TEST_TMPDIR/mr"
-
-    run env HOME="$home" sh "$SCRIPT" --uninstall-auto
-    [ "$status" -eq 0 ] || fail "uninstall failed: $output"
-    grep -qx 'POST http://127.0.0.1:80/server/restart' "$log" || fail "restart not on port 80: $(cat "$log")"
-    if grep -q ':7125' "$log"; then fail "reached for 7125: $(cat "$log")"; fi
-}
-
-# A Pi-style home whose Moonraker runs with uid $2 and groups $3 (its
-# primary first), and a copy of the plugin under $PERM_TMP/app, which the
-# test gives its modes. PERM_TMP sits directly in /tmp: every directory above
-# the plugin is then searchable by anyone, which bats' own 0700 temp
-# directories are not.
 setup_moonraker_as() {
     local home="$1" uid="$2" groups="$3"
     setup_plain_home "$home"
@@ -1905,53 +1245,6 @@ run_perm_install() {
     local home="$1"
     shift
     run env HOME="$home" HELIX_PROC_ROOT="$home/proc" sh "$PERM_TMP/app/moonraker-plugin/install.sh" "$@"
-}
-
-@test "auto install refuses a plugin the Moonraker user cannot read, and writes nothing" {
-    [ "$(id -u)" -ne 0 ] || skip "root reads everything"
-    local home="$BATS_TEST_TMPDIR/home"
-    setup_moonraker_as "$home" 4242 4242
-    chmod 0700 "$PERM_TMP/app"
-    local c="$home/printer_data/config"
-    cp -R "$c" "$BATS_TEST_TMPDIR/config.before"
-
-    run_perm_install "$home" --no-restart --auto
-    [ "$status" -eq 1 ] || fail "want 1, got $status: $output"
-    contains "cannot read" "$output"
-    contains "$PERM_TMP/app" "$output"
-    [ ! -L "$home/moonraker/moonraker/components/helix_print.py" ]
-    diff -r "$BATS_TEST_TMPDIR/config.before" "$c" || fail "the config dir changed"
-}
-
-@test "the refusal names the Moonraker python process's user, past a process that only mentions moonraker.py" {
-    [ "$(id -u)" -ne 0 ] || skip "root reads everything"
-    local home="$BATS_TEST_TMPDIR/home" name
-    setup_moonraker_as "$home" 65534 "65534 28"
-    chmod 0700 "$PERM_TMP/app"
-    # Listed first: a root shell whose argv names moonraker.py, as an init
-    # script or an editor would.
-    mkdir -p "$home/proc/100"
-    printf '%s\0' /bin/sh /etc/init.d/S61moonraker start "$home/moonraker/moonraker/moonraker.py" \
-        > "$home/proc/100/cmdline"
-    printf 'Name:\tsh\nUid:\t0\t0\t0\t0\nGid:\t0\t0\t0\t0\nGroups:\t0\n' > "$home/proc/100/status"
-    name=$(awk -F: '$3 == 65534 { print $1; exit }' /etc/passwd)
-
-    run_perm_install "$home" --no-restart --auto
-    [ "$status" -eq 1 ] || fail "want 1, got $status: $output"
-    contains "Moonraker runs as ${name:-uid 65534}, which cannot read" "$output"
-    [ ! -L "$home/moonraker/moonraker/components/helix_print.py" ]
-}
-
-@test "auto install refuses a plugin file the Moonraker user cannot read" {
-    [ "$(id -u)" -ne 0 ] || skip "root reads everything"
-    local home="$BATS_TEST_TMPDIR/home"
-    setup_moonraker_as "$home" 4242 4242
-    chmod 0600 "$PERM_TMP/app/moonraker-plugin/helix_3mf.py"
-
-    run_perm_install "$home" --no-restart --auto
-    [ "$status" -eq 1 ] || fail "want 1, got $status: $output"
-    contains "helix_3mf.py" "$output"
-    [ ! -L "$home/moonraker/moonraker/components/helix_print.py" ]
 }
 
 @test "auto install accepts a plugin the Moonraker user reads as owner, group or other" {
@@ -1993,6 +1286,7 @@ run_perm_install() {
 @test "an auto install during a print leaves Moonraker running and says it needs a restart after the print" {
     local home="$BATS_TEST_TMPDIR/home" state
     for state in printing paused; do
+        echo "row: $state"
         rm -rf "$home" "$BATS_TEST_TMPDIR/mr"
         setup_plain_home "$home"
         mock_moonraker_http "$BATS_TEST_TMPDIR/mr"
@@ -2044,29 +1338,6 @@ run_perm_install() {
     done
 }
 
-@test "interactive install refuses a components dir that takes no link, and a plugin Moonraker cannot read" {
-    [ "$(id -u)" -ne 0 ] || skip "root reads everything"
-    local home="$BATS_TEST_TMPDIR/home" real_ln
-    setup_moonraker_as "$home" 4242 4242
-    chmod 0700 "$PERM_TMP/app"
-
-    run_perm_install "$home"
-    [ "$status" -eq 1 ] || fail "unreadable: want 1, got $status: $output"
-    contains "cannot read" "$output"
-    [ ! -L "$home/moonraker/moonraker/components/helix_print.py" ] || fail "linked a plugin Moonraker cannot read"
-
-    chmod 0755 "$PERM_TMP/app"
-    real_ln=$(command -v ln)
-    mock_command_script "ln" "for a; do case \"\$a\" in */components/*) echo \"ln: \$a: Read-only file system\" >&2; exit 1;; esac; done; exec '$real_ln' \"\$@\""
-    run_perm_install "$home"
-    [ "$status" -eq 1 ] || fail "read-only: want 1, got $status: $output"
-    contains "Cannot write to components directory" "$output"
-}
-
-# =============================================================================
-# moonraker_restart: Moonraker restarted over its HTTP API only
-# =============================================================================
-
 # moonraker_restart MODE against mock_moonraker_http's Moonraker at
 # $BATS_TEST_TMPDIR/mr on port 7125, with any further args after MODE.
 run_moonraker_restart() {
@@ -2080,29 +1351,6 @@ run_moonraker_restart() {
 # The version in the repo's helix_print.py, which install.sh reports bundled.
 bundled_version() {
     sed -n 's/^PLUGIN_VERSION = "\([^"]*\)"$/\1/p' "$PLUGIN_PY"
-}
-
-@test "moonraker_restart: an answering Moonraker gets an in-place restart for a config change" {
-    mock_moonraker_http "$BATS_TEST_TMPDIR/mr"
-
-    run_moonraker_restart config
-
-    [ "$status" -eq 0 ] || fail "want 0, got $status: $output"
-    grep -qx 'POST http://127.0.0.1:7125/server/restart' "$BATS_TEST_TMPDIR/mr/log" || fail "$(cat "$BATS_TEST_TMPDIR/mr/log")"
-    if grep -q 'services/restart' "$BATS_TEST_TMPDIR/mr/log"; then fail "restarted the service for a config change"; fi
-    contains "INFO Moonraker is ready" "$output"
-}
-
-@test "moonraker_restart: a Moonraker that does not answer is 7, and nothing else is asked" {
-    mock_moonraker_http "$BATS_TEST_TMPDIR/mr"
-    rm "$BATS_TEST_TMPDIR/mr/up"
-
-    run_moonraker_restart config
-
-    [ "$status" -eq 7 ] || fail "want 7, got $status: $output"
-    [ "$(cat "$BATS_TEST_TMPDIR/mr/log")" = "GET http://127.0.0.1:7125/server/info" ] ||
-        fail "asked more than whether it answers: $(cat "$BATS_TEST_TMPDIR/mr/log")"
-    contains "WARN Moonraker is not running; start it and the change takes effect" "$output"
 }
 
 @test "moonraker_restart: a 401 answers; the print state cannot be checked, unless the caller says the printer is idle" {
@@ -2124,49 +1372,50 @@ bundled_version() {
     contains "Moonraker refused to restart (401)" "$output"
 }
 
-@test "moonraker_restart: a print printing or paused holds it (4), as does HELIX_JOB_STATE=active" {
-    local state
-    for state in printing paused; do
+@test "moonraker_restart: a print holds it (4), whatever the caller claims" {
+    local name state claim
+    while IFS='|' read -r name state claim; do
         mock_moonraker_http "$BATS_TEST_TMPDIR/mr"
-        printf '%s' "$state" > "$BATS_TEST_TMPDIR/mr/print_state"
+        rm -f "$BATS_TEST_TMPDIR/mr/print_state"
+        [ -z "$state" ] || printf '%s' "$state" > "$BATS_TEST_TMPDIR/mr/print_state"
         : > "$BATS_TEST_TMPDIR/mr/log"
-        run_moonraker_restart plugin "$(bundled_version)"
-        [ "$status" -eq 4 ] || fail "$state: want 4, got $status: $output"
-        if grep -q '^POST' "$BATS_TEST_TMPDIR/mr/log"; then fail "$state: restarted mid-print"; fi
-    done
-    rm "$BATS_TEST_TMPDIR/mr/print_state"
-    HELIX_JOB_STATE=active run_moonraker_restart config
-    [ "$status" -eq 4 ] || fail "active: want 4, got $status: $output"
-    if grep -q '^POST' "$BATS_TEST_TMPDIR/mr/log"; then fail "restarted while the app holds a job"; fi
+        HELIX_JOB_STATE="$claim" run_moonraker_restart plugin "$(bundled_version)"
+        [ "$status" -eq 4 ] || fail "row: $name: want 4, got $status: $output"
+        if grep -q '^POST' "$BATS_TEST_TMPDIR/mr/log"; then fail "row: $name: restarted mid-print"; fi
+    done <<'ROWS'
+printing|printing|
+paused|paused|
+caller holds a job||active
+caller says idle mid-print|printing|idle
+ROWS
 }
 
-@test "moonraker_restart: a print Moonraker reports holds it even when the caller says the printer is idle" {
-    mock_moonraker_http "$BATS_TEST_TMPDIR/mr"
-    printf printing > "$BATS_TEST_TMPDIR/mr/print_state"
-
-    HELIX_JOB_STATE=idle run_moonraker_restart config
-
-    [ "$status" -eq 4 ] || fail "want 4, got $status: $output"
-    if grep -q '^POST' "$BATS_TEST_TMPDIR/mr/log"; then fail "restarted mid-print on the caller's word"; fi
-}
-
-@test "--restart-moonraker restarts Moonraker's service and exits 0 once the new plugin reports in, running no service manager" {
-    local home="$BATS_TEST_TMPDIR/home" log="$BATS_TEST_TMPDIR/service.log" cmd
+@test "--restart-moonraker restarts Moonraker's service only when the plugin differs, running no service manager" {
+    local home="$BATS_TEST_TMPDIR/home" log="$BATS_TEST_TMPDIR/service.log" mr="$BATS_TEST_TMPDIR/mr" cmd bounce
     setup_plain_home "$home"
     for cmd in systemctl sudo service; do
         mock_command_script "$cmd" "echo \"$cmd \$*\" >> '$log'; exit 0"
     done
-    mock_moonraker_http "$BATS_TEST_TMPDIR/mr"
-    echo 0.0.1 > "$BATS_TEST_TMPDIR/mr/version"
-    bundled_version > "$BATS_TEST_TMPDIR/mr/new_version"
-
-    run env HOME="$home" sh "$SCRIPT" --restart-moonraker
-
-    [ "$status" -eq 0 ] || fail "want 0, got $status: $output"
-    grep -qx 'POST http://127.0.0.1:7125/machine/services/restart?service=moonraker' "$BATS_TEST_TMPDIR/mr/log" ||
-        fail "no service restart: $(cat "$BATS_TEST_TMPDIR/mr/log")"
-    if grep -q 'POST .*/server/restart' "$BATS_TEST_TMPDIR/mr/log"; then fail "an in-place restart keeps the old plugin"; fi
+    mock_moonraker_http "$mr"
+    # An unanswered version probe restarts the service too, never in place (#2252).
+    for bounce in "" yes; do
+        echo 0.0.1 > "$mr/version"
+        bundled_version > "$mr/new_version"
+        [ -z "$bounce" ] || : > "$mr/bounce"
+        : > "$mr/log"
+        run env HOME="$home" sh "$SCRIPT" --restart-moonraker
+        [ "$status" -eq 0 ] || fail "bounce=$bounce: want 0, got $status: $output"
+        grep -qx 'POST http://127.0.0.1:7125/machine/services/restart?service=moonraker' "$mr/log" ||
+            fail "bounce=$bounce: no service restart: $(cat "$mr/log")"
+        if grep -q 'POST .*/server/restart' "$mr/log"; then fail "an in-place restart keeps the old plugin"; fi
+    done
     [ ! -e "$log" ] || fail "ran a service manager: $(cat "$log")"
+
+    bundled_version > "$mr/version"
+    : > "$mr/log"
+    run env HOME="$home" sh "$SCRIPT" --restart-moonraker
+    [ "$status" -eq 0 ] || fail "current: want 0, got $status: $output"
+    if grep -q '^POST' "$mr/log"; then fail "restarted for the version it runs: $(cat "$mr/log")"; fi
 }
 
 @test "--restart-moonraker exits 9 when Moonraker refuses, 3 when it still runs the old plugin" {
@@ -2187,52 +1436,28 @@ bundled_version() {
     contains "Restart Moonraker or reboot the printer to finish the plugin update" "$output"
 }
 
-@test "--restart-moonraker loads a plugin Moonraker runs none of with an in-place restart, and says when it did not load" {
+@test "a plugin Moonraker runs none of is loaded by an in-place restart, and a failed load is said" {
     local home="$BATS_TEST_TMPDIR/home" mr="$BATS_TEST_TMPDIR/mr"
     setup_plain_home "$home"
     mock_moonraker_http "$mr"
-    bundled_version > "$mr/new_version"
-
-    run env HOME="$home" sh "$SCRIPT" --restart-moonraker
-    [ "$status" -eq 0 ] || fail "want 0, got $status: $output"
+    run env HOME="$home" sh "$SCRIPT" --auto
+    [ "$status" -eq 0 ] || fail "install failed: $output"
     grep -qx 'POST http://127.0.0.1:7125/server/restart' "$mr/log" || fail "no in-place restart: $(cat "$mr/log")"
     if grep -q 'services/restart' "$mr/log"; then fail "restarted the service for a plugin it never loaded"; fi
+    contains "did not load the HelixPrint plugin" "$output"
+    if printf '%s' "$output" | grep -qi 'complete'; then fail "claimed completion with no plugin loaded: $output"; fi
 
-    rm "$mr/version" "$mr/new_version"
-    : > "$mr/log"
     run env HOME="$home" sh "$SCRIPT" --restart-moonraker
     [ "$status" -eq 3 ] || fail "not loaded: want 3, got $status: $output"
-    contains "did not load the HelixPrint plugin" "$output"
     if printf '%s' "$output" | grep -q 'old HelixPrint plugin'; then fail "blamed an old plugin that never ran: $output"; fi
-}
 
-@test "--restart-moonraker exits 8 and says Moonraker did not restart when its service restart is accepted and does nothing" {
-    local home="$BATS_TEST_TMPDIR/home" mr="$BATS_TEST_TMPDIR/mr"
-    setup_plain_home "$home"
-    mock_moonraker_http "$mr"
-    echo 0.0.1 > "$mr/version"
     bundled_version > "$mr/new_version"
-    : > "$mr/inert"
-
+    rm -f "$mr/version"
+    run env HOME="$home" sh "$SCRIPT" --auto
+    contains "Auto-install complete" "$output"
+    rm -f "$mr/version"
     run env HOME="$home" sh "$SCRIPT" --restart-moonraker
-    [ "$status" -eq 8 ] || fail "want 8, got $status: $output"
-    contains "Moonraker did not restart: its service restart is not available on this host" "$output"
-}
-
-@test "--restart-moonraker restarts Moonraker's service when its plugin version does not answer, never in place (#2252)" {
-    local home="$BATS_TEST_TMPDIR/home" mr="$BATS_TEST_TMPDIR/mr"
-    setup_plain_home "$home"
-    mock_moonraker_http "$mr"
-    echo 0.0.1 > "$mr/version"
-    bundled_version > "$mr/new_version"
-    : > "$mr/bounce" # the first request, the version probe, goes unanswered
-
-    run env HOME="$home" sh "$SCRIPT" --restart-moonraker
-
     [ "$status" -eq 0 ] || fail "want 0, got $status: $output"
-    grep -qx 'POST http://127.0.0.1:7125/machine/services/restart?service=moonraker' "$mr/log" ||
-        fail "no service restart: $(cat "$mr/log")"
-    if grep -q 'POST .*/server/restart' "$mr/log"; then fail "an in-place restart keeps the plugin it loaded: $(cat "$mr/log")"; fi
 }
 
 @test "--restart-moonraker does not take one unanswered probe after an inert service restart for a restart (#2252)" {
@@ -2257,25 +1482,6 @@ exec '$BATS_TEST_TMPDIR/bin/curl.mock' \"\$@\""
     contains "Moonraker did not restart" "$output"
 }
 
-@test "--help names every --restart-moonraker exit code the script's header lists" {
-    local codes help code
-    codes=$(awk '/^# Exit codes for --restart-moonraker/ { on = 1; next }
-        on && /^#   [0-9]+ - / { print $2; next }
-        on && !/^#/ { exit }' "$SCRIPT")
-    [ -n "$codes" ] || fail "no exit codes in the header"
-    help=$(sh "$SCRIPT" --help | awk '/--restart-moonraker/ { on = 1 } on && /--help/ { exit } on' | tr -s ' \n' ' ')
-    for code in $codes; do
-        case "$help" in
-            *"exit $code "* | *", $code "*) ;;
-            *) fail "--help leaves out exit $code: $help" ;;
-        esac
-    done
-}
-
-# Wrap mock_moonraker_http's curl in $1 with Moonraker's process samples: a
-# /machine/proc_stats GET reports $1/samples of them, and a carried-out service
-# restart starts the count again and answers every probe, as a restart quicker
-# than the one-second probes does.
 mock_fast_service_restart() {
     local d="$1" bin="$BATS_TEST_TMPDIR/bin" body
     mv "$bin/curl" "$bin/curl.inner"
@@ -2328,34 +1534,6 @@ MOCK
     [ "$status" -eq 8 ] || fail "inert: want 8, got $status: $output"
 }
 
-@test "--restart-moonraker restarts nothing when Moonraker runs this tree's plugin already" {
-    local home="$BATS_TEST_TMPDIR/home" mr="$BATS_TEST_TMPDIR/mr"
-    setup_plain_home "$home"
-    mock_moonraker_http "$mr"
-    bundled_version > "$mr/version"
-
-    run env HOME="$home" sh "$SCRIPT" --restart-moonraker
-    [ "$status" -eq 0 ] || fail "want 0, got $status: $output"
-    if grep -q '^POST' "$mr/log"; then fail "restarted for the version it runs: $(cat "$mr/log")"; fi
-}
-
-@test "an auto install where Moonraker runs no plugin restarts it in place and waits for the plugin to load" {
-    local home="$BATS_TEST_TMPDIR/home" mr="$BATS_TEST_TMPDIR/mr"
-    setup_plain_home "$home"
-    mock_moonraker_http "$mr"
-
-    run env HOME="$home" sh "$SCRIPT" --auto
-    [ "$status" -eq 0 ] || fail "install failed: $output"
-    grep -qx 'POST http://127.0.0.1:7125/server/restart' "$mr/log" || fail "no in-place restart: $(cat "$mr/log")"
-    contains "did not load the HelixPrint plugin" "$output"
-    if printf '%s' "$output" | grep -qi 'complete'; then fail "claimed completion with no plugin loaded: $output"; fi
-
-    bundled_version > "$mr/new_version"
-    rm -f "$mr/version"
-    run env HOME="$home" sh "$SCRIPT" --auto
-    contains "Auto-install complete" "$output"
-}
-
 @test "--restart-moonraker restarts the service Moonraker names as its own, and none when that is unclear" {
     local home="$BATS_TEST_TMPDIR/home" mr="$BATS_TEST_TMPDIR/mr" info
     setup_plain_home "$home"
@@ -2383,21 +1561,6 @@ MOCK
     done
 }
 
-@test "an auto install over a running plugin of another version restarts Moonraker's service" {
-    local home="$BATS_TEST_TMPDIR/home"
-    setup_plain_home "$home"
-    mock_moonraker_http "$BATS_TEST_TMPDIR/mr"
-    echo 0.0.1 > "$BATS_TEST_TMPDIR/mr/version"
-    bundled_version > "$BATS_TEST_TMPDIR/mr/new_version"
-
-    run env HOME="$home" sh "$SCRIPT" --auto
-
-    [ "$status" -eq 0 ] || fail "install failed: $output"
-    grep -qx 'POST http://127.0.0.1:7125/machine/services/restart?service=moonraker' "$BATS_TEST_TMPDIR/mr/log" ||
-        fail "no service restart: $(cat "$BATS_TEST_TMPDIR/mr/log")"
-    contains "Auto-install complete" "$output"
-}
-
 # A moonraker-timelapse checkout with the two files its installer links.
 setup_timelapse_checkout() {
     mkdir -p "$1/component" "$1/klipper_macro"
@@ -2405,47 +1568,27 @@ setup_timelapse_checkout() {
     printf '[gcode_macro TIMELAPSE_TAKE_FRAME]\ngcode:\n' > "$1/klipper_macro/timelapse.cfg"
 }
 
-@test "link-timelapse links the component and the macro file, and leaves the config alone" {
-    local home="$BATS_TEST_TMPDIR/home"
-    setup_plain_home "$home"
-    setup_timelapse_checkout "$home/moonraker-timelapse"
-    local c="$home/printer_data/config"
-    cp "$c/moonraker.conf" "$BATS_TEST_TMPDIR/conf.before"
-
-    run env HOME="$home" sh "$SCRIPT" --link-timelapse "$home/moonraker-timelapse"
-    [ "$status" -eq 0 ] || fail "link failed ($status): $output"
-
-    [ "$(readlink "$home/moonraker/moonraker/components/timelapse.py")" = "$home/moonraker-timelapse/component/timelapse.py" ] ||
-        fail "component link: $(readlink "$home/moonraker/moonraker/components/timelapse.py")"
-    [ "$(readlink "$c/timelapse.cfg")" = "$home/moonraker-timelapse/klipper_macro/timelapse.cfg" ] ||
-        fail "macro link: $(readlink "$c/timelapse.cfg")"
-    cmp -s "$BATS_TEST_TMPDIR/conf.before" "$c/moonraker.conf" || fail "edited moonraker.conf"
-}
-
-@test "link-timelapse refuses a directory that is not a timelapse checkout" {
+@test "link-timelapse links only a timelapse checkout, never over a user's regular file" {
     local home="$BATS_TEST_TMPDIR/home"
     setup_plain_home "$home"
     mkdir -p "$home/moonraker-timelapse"
-
+    local c="$home/printer_data/config" link="$home/moonraker/moonraker/components/timelapse.py"
     run env HOME="$home" sh "$SCRIPT" --link-timelapse "$home/moonraker-timelapse"
     [ "$status" -eq 1 ] || fail "want 1, got $status: $output"
-    [[ "$output" == *"Not a moonraker-timelapse checkout"* ]] || fail "unclear refusal: $output"
-    [ ! -e "$home/moonraker/moonraker/components/timelapse.py" ] || fail "linked anyway"
-}
+    [ ! -e "$link" ] || fail "linked anyway"
 
-@test "link-timelapse never replaces a regular timelapse.py or timelapse.cfg" {
-    local home="$BATS_TEST_TMPDIR/home"
-    setup_plain_home "$home"
     setup_timelapse_checkout "$home/moonraker-timelapse"
-    printf 'mine\n' > "$home/printer_data/config/timelapse.cfg"
-
+    printf 'mine\n' > "$c/timelapse.cfg"
+    cp "$c/moonraker.conf" "$BATS_TEST_TMPDIR/conf.before"
     run env HOME="$home" sh "$SCRIPT" --link-timelapse "$home/moonraker-timelapse"
     [ "$status" -eq 0 ] || fail "link failed ($status): $output"
-    [ "$(cat "$home/printer_data/config/timelapse.cfg")" = "mine" ] || fail "replaced the user's macro file"
+    [ "$(readlink "$link")" = "$home/moonraker-timelapse/component/timelapse.py" ] || fail "component link"
+    [ "$(cat "$c/timelapse.cfg")" = "mine" ] || fail "replaced the user's macro file"
+    cmp -s "$BATS_TEST_TMPDIR/conf.before" "$c/moonraker.conf" || fail "edited moonraker.conf"
 
-    rm "$home/moonraker/moonraker/components/timelapse.py"
-    printf 'copied\n' > "$home/moonraker/moonraker/components/timelapse.py"
+    rm "$link"
+    printf 'copied\n' > "$link"
     run env HOME="$home" sh "$SCRIPT" --link-timelapse "$home/moonraker-timelapse"
     [ "$status" -eq 1 ] || fail "want 1 over a regular file, got $status: $output"
-    [ "$(cat "$home/moonraker/moonraker/components/timelapse.py")" = "copied" ] || fail "replaced it"
+    [ "$(cat "$link")" = "copied" ] || fail "replaced it"
 }

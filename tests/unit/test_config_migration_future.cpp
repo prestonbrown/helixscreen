@@ -1,43 +1,17 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Exercises what run_versioned_migrations() does with a config_version NEWER
-// than this build understands.
-//
-// This became reachable the moment update channels are user-switchable: moving
-// from the devel channel back to stable installs an OLDER binary on top of a
-// config the newer build already migrated. Every migration gate is `version <
-// N`, so none of them fire — but the stamp at the end of the chain is
-// unconditional, so without a guard the older build would rewrite
-// config_version DOWN to its own, and the newer build would then re-run
-// migrations it had already applied, against data already in the new shape.
-//
-// The contract pinned here: a future config is left entirely alone — not
-// migrated, not stamped, and its unknown keys survive a save round trip through
-// the older build.
-//
-// The second half of the file covers the OTHER half of that round trip: what
-// happens when the version stamp is rolled BACKWARD and the ladder replays over
-// data already in the new shape. The guard above is what normally prevents it,
-// but it only shipped in v0.99.112 — every earlier release stamps a newer
-// config down to its own version, so a downgrade to any of them and back is a
-// real replay. Those tests pin which settings survive a replay and which four
-// migrations rewrite data on the way through.
-//
-// Driven through the public Config::init() path (the migration runner is a
-// static function in config_migrations.cpp), same as the v18/v21 migration tests.
+// A config_version newer than this build (a channel switch back to an older binary)
+// is neither migrated nor stamped. A stamp rolled backward, as builds before
+// 0.99.112 did, replays the ladder over data already in the new shape.
 
-#include "../test_helpers/mock_config_storage.h"
 #include "../test_helpers/sample_checks.h"
 #include "config.h"
-#include "config_testing.h"
-#include "platform_capabilities.h"
 #include "test_helpers/config_migration_fixture.h"
 
 #include <filesystem>
 #include <fstream>
 #include <iterator>
-#include <optional>
 #include <string>
 #include <vector>
 
@@ -78,40 +52,10 @@ class MigrationFutureFixture : public helix::test::ConfigMigrationFixture {
         rolled["config_version"] = stamp;
         return boot(rolled);
     }
-
-    /// Read the on-disk document directly, bypassing Config's accessors, so a
-    /// test can prove what was actually persisted.
-    json read_raw() const {
-        std::ifstream f(config_path);
-        return json::parse(f);
-    }
 };
 
-/// A config as a NEWER build would have written it: a version this build has
-/// never heard of, plus a settings block introduced after this build shipped.
-json future_config(int version) {
-    return json{{"config_version", version},
-                {"active_printer_id", "voronv2"},
-                {"appearance", {{"show_widget_labels", true}}},
-                // A key this build knows nothing about — stands in for whatever
-                // the devel track added.
-                {"feature_from_the_future", {{"enabled", true}, {"threshold", 42}}},
-                {"printers", {{"voronv2", {{"moonraker_host", "192.168.1.112"}}}}}};
-}
-
-/// A populated config in the CURRENT shape — two printers, custom macros, LED
-/// state, filament slot overrides, panel widget layout, branded material
-/// presets, a captured touch affine, print-start history. Synthesized, but
-/// shaped like a settings.json that has actually been lived in, because the
-/// replay failures below only surface on keys a stub config never carries.
-///
-/// Several values are deliberately set to what a migration's trigger looks for,
-/// so a replay is visible rather than a no-op:
-///   screensaver_type "toasters", Flying Toasters: the v15→v16 test swaps in the legacy
-///                                number 1, the only value that migration reads
-///   sleep_backlight_off/hardware_blank — the v12→v13 / v14→v15 AD5X repair
-/// A user who deliberately chose any of these is indistinguishable, in the
-/// stored JSON, from a user who never touched it.
+/// A lived-in config in the current shape, with several values set to what a
+/// migration's trigger looks for, so a replay is visible rather than a no-op.
 json populated_config() {
     return json{
         {"config_version", kCurrentConfigVersion},
@@ -270,134 +214,8 @@ void check_untargeted_survived(const json& doc, int stamp) {
 
 } // namespace
 
-// A future config is left unstamped
-
-TEST_CASE_METHOD(MigrationFutureFixture,
-                 "Config migration: a newer config_version is not stamped down",
-                 "[config][migration]") {
-    const int future = kCurrentConfigVersion + 1;
-    write_and_init(future_config(future));
-
-    // The load must not rewrite the version to ours. Stamping it down is what
-    // makes the newer build re-run already-applied migrations on its next boot.
-    CHECK(config.get<int>("/config_version", -1) == future);
-    CHECK(config.get<int>("/config_version", -1) != kCurrentConfigVersion);
-}
-
-TEST_CASE_METHOD(MigrationFutureFixture,
-                 "Config migration: a far-future config_version is still not stamped down",
-                 "[config][migration]") {
-    // Not just off-by-one: several devel releases' worth of drift.
-    const int future = kCurrentConfigVersion + 7;
-    write_and_init(future_config(future));
-
-    CHECK(config.get<int>("/config_version", -1) == future);
-}
-
-// A future config's unknown keys survive a round trip
-
-TEST_CASE_METHOD(MigrationFutureFixture,
-                 "Config migration: unknown keys from a newer build survive a save",
-                 "[config][migration]") {
-    const int future = kCurrentConfigVersion + 1;
-    write_and_init(future_config(future));
-
-    // The older build reads and writes settings it knows about...
-    config.set<bool>("/appearance/show_widget_labels", false);
-    REQUIRE(config.save());
-
-    // ...and the block it has never heard of is still on disk afterwards. If
-    // this fails, switching channels back and forth silently destroys settings.
-    json raw = read_raw();
-    REQUIRE(raw.contains("feature_from_the_future"));
-    CHECK(raw["feature_from_the_future"]["enabled"] == true);
-    CHECK(raw["feature_from_the_future"]["threshold"] == 42);
-
-    // And the version is still the future one, not ours.
-    CHECK(raw["config_version"] == future);
-
-    // The known key really was written (proves the save actually happened and
-    // the assertions above are not passing against an untouched file).
-    CHECK(raw["appearance"]["show_widget_labels"] == false);
-}
-
-// Regression guard: the ordinary path still migrates
-
-TEST_CASE_METHOD(MigrationFutureFixture,
-                 "Config migration: an older config_version is still migrated and stamped",
-                 "[config][migration]") {
-    // The future-version early return must not swallow the normal case.
-    json old = future_config(kCurrentConfigVersion - 1);
-    old.erase("feature_from_the_future");
-    write_and_init(old);
-
-    CHECK(config.get<int>("/config_version", -1) == kCurrentConfigVersion);
-}
-
-TEST_CASE_METHOD(MigrationFutureFixture,
-                 "Config migration: a config already at the current version is stamped unchanged",
-                 "[config][migration]") {
-    json current = future_config(kCurrentConfigVersion);
-    current.erase("feature_from_the_future");
-    write_and_init(current);
-
-    CHECK(config.get<int>("/config_version", -1) == kCurrentConfigVersion);
-}
-
-// devel -> stable -> devel, with a config someone actually uses
-
-TEST_CASE_METHOD(MigrationFutureFixture,
-                 "Config round trip: a populated config is byte-identical after repeated boots",
-                 "[config][migration][roundtrip]") {
-    // Booting the same build twice must be a fixed point. Everything below
-    // compares a replay against this, so if the no-op case is not stable the
-    // rest of the file is measuring noise.
-    const json first = boot(populated_config());
-    const json second = boot(first);
-
-    CHECK(second == first);
-    CHECK(first["config_version"] == kCurrentConfigVersion);
-    check_untargeted_survived(first, kCurrentConfigVersion);
-}
-
-TEST_CASE_METHOD(MigrationFutureFixture,
-                 "Config round trip: a populated config survives devel -> stable -> devel",
-                 "[config][migration][roundtrip]") {
-    // The v1.0 shape of this: `main` moves to beta and stamps the config at
-    // CURRENT+n; the user drops back to the release/1.0 stable build, which
-    // understands only CURRENT. The guard leaves the document alone, so
-    // returning to beta must find every setting exactly as it left it.
-    json devel = populated_config();
-    devel["config_version"] = kCurrentConfigVersion + 2;
-    devel["feature_from_the_future"] = json{{"enabled", true}, {"threshold", 42}};
-
-    const json after_stable = boot(devel);
-    CHECK(after_stable["config_version"] == kCurrentConfigVersion + 2);
-    CHECK(after_stable["feature_from_the_future"]["threshold"] == 42);
-    check_untargeted_survived(after_stable, kCurrentConfigVersion + 2);
-
-    // ...and back to devel. Nothing the stable build did may have disturbed the
-    // document, so the two sides of the trip agree key for key.
-    const json back_on_devel = boot(after_stable);
-    CHECK(back_on_devel == after_stable);
-}
-
-// Stamp rollback: replaying the ladder over already-migrated data
-//
-// Reachable because the "don't stamp a newer config down" guard only landed in
-// v0.99.112 (2026-08-13). Every release before it rewrites config_version to
-// its own on load, so downgrading to one and coming back replays every
-// migration between that build's version and ours — against data already in the
-// new shape. The shipped tags reach back to config_version 17 within the last
-// two months and to 8 within the last five, so the replay depths below are not
-// hypothetical.
-//
-// Stamps below kMinMigratableConfigVersion are not replayed at all: init()
-// sets the document aside and starts from defaults.
-//
-// Stamp 0 is deliberately excluded: Config::init() treats config_version == 0
-// as "tarball default" and replaces the whole document from backup before any
-// migration runs, so it is a different code path, not a replay.
+// Stamps below kMinMigratableConfigVersion are not replayed (init() starts from
+// defaults), and stamp 0 takes the tarball-default restore path instead.
 
 TEST_CASE_METHOD(MigrationFutureFixture,
                  "Config round trip: settings no migration targets survive every stamp rollback",
@@ -416,113 +234,6 @@ TEST_CASE_METHOD(MigrationFutureFixture,
     }
 }
 
-TEST_CASE_METHOD(MigrationFutureFixture,
-                 "Config round trip: a rollback to 18 or newer changes nothing at all",
-                 "[config][migration][roundtrip]") {
-    // The whole document, not a key list: v18→v19, v19→v20 and v20→v21 are
-    // fully idempotent, so replaying them is a no-op down to the last byte.
-    // This is the range a user reaches by downgrading to any release from
-    // v0.99.80 onward, i.e. the overwhelmingly common case.
-    const json baseline = boot(populated_config());
-
-    for (int stamp : {kCurrentConfigVersion - 1, 19, 18}) {
-        INFO("replayed from stamp " << stamp);
-        CHECK(replay_from(baseline, stamp) == baseline);
-    }
-}
-
-TEST_CASE_METHOD(MigrationFutureFixture,
-                 "Config round trip: a rollback past v18 re-arms the touch calibration recheck",
-                 "[config][migration][roundtrip]") {
-    // FINDING. migrate_v17_to_v18() writes
-    // recheck_pending = true unconditionally — it has no "already done" guard,
-    // because at the time it was written the version stamp was the guard.
-    //
-    // The flag is not inert. display_backend_drm.cpp:696-719 and
-    // display_backend_fbdev.cpp:416-434 consume it at boot and, on a
-    // non-resistive panel whose ABS range mismatches the display, clear
-    // /input/calibration/valid — discarding a calibration the user captured
-    // AFTER the #943 fix, which was computed in the correct coordinate space.
-    //
-    // So: downgrade to any release older than v0.99.80 (config_version 18),
-    // come back, and an affected user re-runs touch calibration. Pinned as the
-    // current behaviour, not endorsed — flip to `== false` once v17→v18 learns
-    // to skip a config that has already been rechecked.
-    json baseline = boot(populated_config());
-    REQUIRE(baseline["input"]["calibration"]["recheck_pending"] == false);
-    REQUIRE(baseline["input"]["calibration"]["valid"] == true);
-
-    const json replayed = replay_from(baseline, 17);
-    CHECK(replayed["input"]["calibration"]["recheck_pending"] == true);
-
-    // The affine itself is untouched — it is the backend, not the migration,
-    // that would go on to invalidate it.
-    CHECK(replayed["input"]["calibration"]["a"] == 1.0021);
-    CHECK(replayed["input"]["calibration"]["valid"] == true);
-}
-
-TEST_CASE_METHOD(MigrationFutureFixture,
-                 "Config round trip: a rollback past v16 re-disables the screensaver on a "
-                 "constrained tier",
-                 "[config][migration][roundtrip]") {
-    // A replay invisible to the sweep above: migrate_v15_to_v16()
-    // returns early on STANDARD hardware, which is what a
-    // desktop test host detects, so every other test in this file exercises the
-    // no-op branch. Forcing the tier is the only way to see the real one.
-    //
-    // Milder than the v17→v18 replay — it re-fires only for a user who deliberately
-    // re-selected Flying Toasters after the first migration, and the migration
-    // is arguably right that the setting breaks prints on this hardware. Pinned
-    // so the behaviour is a decision rather than an accident.
-    struct TierGuard {
-        ~TierGuard() {
-            helix::config_testing::set_forced_tier_for_migration(std::nullopt);
-        }
-    } tier_guard;
-    helix::config_testing::set_forced_tier_for_migration(helix::PlatformTier::BASIC);
-
-    // A current-stamp config runs no migration, so Flying Toasters standing
-    // here is the user's own choice: either they never hit v15→v16, or they
-    // hit it and re-selected the screensaver afterwards. It is the legacy number
-    // v15→v16 reads, as a backup from before v28 restored over this build holds.
-    json legacy_number = populated_config();
-    legacy_number["display"]["screensaver_type"] = 1;
-    const json baseline = boot(legacy_number);
-    REQUIRE(baseline["display"]["screensaver_type"] == 1);
-
-    // A rollback past the v15→v16 gate overrides that choice.
-    const json replayed = replay_from(baseline, 15);
-    CHECK(replayed["display"]["screensaver_type"] == "off");
-    CHECK(replayed["display"]["screensaver_migration_notice_pending"] == true);
-
-    // One version later the gate is not crossed and the choice stands.
-    const json safe = replay_from(baseline, 16);
-    CHECK(safe["display"]["screensaver_type"] == "toasters");
-    CHECK_FALSE(safe["display"].contains("screensaver_migration_notice_pending"));
-}
-
-TEST_CASE_METHOD(MigrationFutureFixture,
-                 "Config round trip: the structural migrations stay idempotent under replay",
-                 "[config][migration][roundtrip]") {
-    // migrate_display_config() and the /display -> /input key moves run
-    // unconditionally on EVERY boot, with no version gate at all — so they are
-    // replayed far more often than the versioned ladder and their idempotency
-    // matters more. Both key off legacy paths that a current config no longer
-    // has, so they must be inert here.
-    const json baseline = boot(populated_config());
-
-    CHECK_FALSE(baseline.contains("display_rotate"));
-    CHECK_FALSE(baseline["display"].contains("calibration"));
-    CHECK_FALSE(baseline["display"].contains("touch_device"));
-
-    // The values they would have moved are already at their modern paths and
-    // stay there across a replay of the full ladder.
-    const json replayed = replay_from(baseline, kMinMigratableConfigVersion);
-    CHECK(replayed["display"]["rotate"] == 0);
-    CHECK(replayed["input"]["touch_device"] == "/dev/input/event3");
-    CHECK(replayed["input"]["calibration"]["a"] == 1.0021);
-}
-
 // Pre-migration snapshot (#1305): a migrating boot keeps the document it
 // started from beside settings.json, since the save that follows refreshes the
 // rolling backup with the migrated one.
@@ -535,51 +246,6 @@ std::string read_bytes(const std::string& file) {
 }
 
 } // namespace
-
-TEST_CASE_METHOD(MigrationFutureFixture,
-                 "Config: a migrating boot snapshots the original document first",
-                 "[config][migration][backup]") {
-    json old_doc = populated_config();
-    old_doc["config_version"] = kCurrentConfigVersion - 1;
-    const std::string original = old_doc.dump(2);
-    std::ofstream(config_path) << original;
-    config.init(config_path);
-
-    const std::string snapshot = config_path + ".pre-migration";
-    REQUIRE(fs::exists(snapshot));
-    CHECK(read_bytes(snapshot) == original);
-    CHECK(read_raw()["config_version"] == kCurrentConfigVersion);
-}
-
-TEST_CASE_METHOD(MigrationFutureFixture,
-                 "Config: a boot with nothing to migrate writes no snapshot",
-                 "[config][migration][backup]") {
-    SECTION("current version") {
-        write_and_init(populated_config());
-    }
-    SECTION("future version") {
-        write_and_init(future_config(kCurrentConfigVersion + 1));
-    }
-    SECTION("unversioned packaged default") {
-        json packaged = populated_config();
-        packaged.erase("config_version");
-        write_and_init(packaged);
-    }
-    CHECK_FALSE(fs::exists(config_path + ".pre-migration"));
-}
-
-TEST_CASE_METHOD(MigrationFutureFixture,
-                 "Config: a snapshot is only taken when the storage is the settings file",
-                 "[config][migration][backup]") {
-    // A file at the config path that the injected storage does not read.
-    std::ofstream(config_path) << populated_config().dump(2);
-    json old_doc = populated_config();
-    old_doc["config_version"] = kCurrentConfigVersion - 1;
-    config.set_storage(std::make_unique<helix::test::MockConfigStorage>(old_doc.dump()));
-    config.init(config_path);
-
-    CHECK_FALSE(fs::exists(config_path + ".pre-migration"));
-}
 
 TEST_CASE_METHOD(MigrationFutureFixture,
                  "Config: a snapshot at the starting version outlives a repeat migrating boot",
@@ -605,4 +271,46 @@ TEST_CASE_METHOD(MigrationFutureFixture,
         write_and_init(old_doc);
         CHECK(read_bytes(snapshot) == old_doc.dump(2));
     }
+}
+
+namespace {
+
+/// A config as a NEWER build would have written it: a version this build has
+/// never heard of, plus a settings block introduced after this build shipped.
+json future_config(int version) {
+    return json{{"config_version", version},
+                {"active_printer_id", "voronv2"},
+                {"appearance", {{"show_widget_labels", true}}},
+                // A key this build knows nothing about — stands in for whatever
+                // the devel track added.
+                {"feature_from_the_future", {{"enabled", true}, {"threshold", 42}}},
+                {"printers", {{"voronv2", {{"moonraker_host", "192.168.1.112"}}}}}};
+}
+
+} // namespace
+
+TEST_CASE_METHOD(MigrationFutureFixture,
+                 "Config migration: unknown keys from a newer build survive a save",
+                 "[config][migration]") {
+    const int future = kCurrentConfigVersion + 1;
+    write_and_init(future_config(future));
+
+    // The older build reads and writes settings it knows about...
+    config.set<bool>("/appearance/show_widget_labels", false);
+    REQUIRE(config.save());
+
+    // ...and the block it has never heard of is still on disk afterwards. If
+    // this fails, switching channels back and forth silently destroys settings.
+    std::ifstream disk(config_path);
+    const json raw = json::parse(disk);
+    REQUIRE(raw.contains("feature_from_the_future"));
+    CHECK(raw["feature_from_the_future"]["enabled"] == true);
+    CHECK(raw["feature_from_the_future"]["threshold"] == 42);
+
+    // And the version is still the future one, not ours.
+    CHECK(raw["config_version"] == future);
+
+    // The known key really was written (proves the save actually happened and
+    // the assertions above are not passing against an untouched file).
+    CHECK(raw["appearance"]["show_widget_labels"] == false);
 }

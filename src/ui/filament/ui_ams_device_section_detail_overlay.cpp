@@ -11,6 +11,7 @@
 #include "ui_button.h"
 #include "ui_callback_helpers.h"
 #include "ui_component_keypad.h"
+#include "ui_device_action_row.h"
 #include "ui_error_reporting.h"
 #include "ui_event_safety.h"
 #include "ui_guided_device_flow.h"
@@ -309,28 +310,14 @@ void AmsDeviceSectionDetailOverlay::create_setting_row(lv_obj_t* parent,
     spdlog::debug("[{}] Creating action row: {} (type={})", get_name(), action.label,
                   helix::printer::action_type_to_string(action.type));
 
-    // A disabled action explains itself where its description would be.
-    const std::string& description = (!action.enabled && !action.disable_reason.empty())
-                                         ? action.disable_reason
-                                         : action.description;
-    const std::string label = device_action_label(action);
-    const std::string description_text = description.empty() ? "" : lv_tr(description.c_str());
-
-    std::vector<std::pair<std::string, std::string>> attrs = {
-        {"label", label},
-        // A tool-suffixed label is composed here; a tag would re-translate it to the bare label.
-        {"label_tag", action.tool_index >= 0 ? std::string() : action.label},
-        {"icon", action.icon},
-    };
+    std::vector<std::pair<std::string, std::string>> attrs;
     const char* component = nullptr;
     switch (action.type) {
     case helix::printer::ActionType::BUTTON:
         return;
     case helix::printer::ActionType::TOGGLE:
         component = "setting_toggle_row";
-        attrs.insert(attrs.end(), {{"description", description_text},
-                                   {"description_tag", description},
-                                   {"callback", "on_device_action_toggled"},
+        attrs.insert(attrs.end(), {{"callback", "on_device_action_toggled"},
                                    {"moves_machine", action.moves_machine ? "true" : "false"}});
         break;
     case helix::printer::ActionType::SLIDER: {
@@ -342,9 +329,7 @@ void AmsDeviceSectionDetailOverlay::create_setting_row(lv_obj_t* parent,
             !helix::printer::device_action_number(action.current_value)) {
             spdlog::warn("[{}] Slider value for {} is not a number", get_name(), action.id);
         }
-        attrs.insert(attrs.end(), {{"description", description_text},
-                                   {"description_tag", description},
-                                   {"min", std::to_string(scale.to_slider(action.min_value))},
+        attrs.insert(attrs.end(), {{"min", std::to_string(scale.to_slider(action.min_value))},
                                    {"max", std::to_string(scale.to_slider(action.max_value))},
                                    {"value", std::to_string(scale.to_slider_clamped(
                                                  value, scale.to_slider(action.min_value),
@@ -364,10 +349,8 @@ void AmsDeviceSectionDetailOverlay::create_setting_row(lv_obj_t* parent,
             }
             options += option;
         }
-        attrs.insert(attrs.end(), {{"description", description_text},
-                                   {"description_tag", description},
-                                   {"options", options},
-                                   {"callback", "on_device_action_dropdown_changed"}});
+        attrs.insert(attrs.end(),
+                     {{"options", options}, {"callback", "on_device_action_dropdown_changed"}});
         break;
     }
     case helix::printer::ActionType::INFO:
@@ -376,28 +359,12 @@ void AmsDeviceSectionDetailOverlay::create_setting_row(lv_obj_t* parent,
         break;
     }
 
-    // lv_xml_create applies every attribute to the row's root lv_obj too, where
-    // `disabled` is the state flag and any value but "false" sets it, so an
-    // enabled action must not name the attribute at all.
-    if (!action.enabled && action.type != helix::printer::ActionType::INFO) {
-        attrs.push_back({"disabled", kActionDisabledSubject});
-    }
-
-    std::vector<const char*> pairs;
-    pairs.reserve(attrs.size() * 2 + 1);
-    for (const auto& [name, value] : attrs) {
-        pairs.push_back(name.c_str());
-        pairs.push_back(value.c_str());
-    }
-    pairs.push_back(nullptr);
-    lv_obj_t* row = static_cast<lv_obj_t*>(lv_xml_create(parent, component, pairs.data()));
+    const bool disabled = !action.enabled && action.type != helix::printer::ActionType::INFO;
+    lv_obj_t* row = create_device_action_row(
+        parent, component, action, disabled ? kActionDisabledSubject : "", std::move(attrs));
     if (!row) {
-        spdlog::warn("[{}] Failed to create {} for '{}'", get_name(), component, action.id);
         return;
     }
-    // The row carries the action id: the callbacks walk up to it to know which action
-    // fired, and `helix-screen ctl` addresses the control by it.
-    lv_obj_set_name(row, action.id.c_str());
 
     if (action.type == helix::printer::ActionType::TOGGLE) {
         // required-names: setting_toggle_row

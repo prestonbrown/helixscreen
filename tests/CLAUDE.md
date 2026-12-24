@@ -223,8 +223,8 @@ The rules (name the break, independent expectations, setup reaches the branch, d
 inert or real, mutation reading) live in the personal `writing-tests` skill. What is
 specific here:
 
-- **Pure-function exemplar:** `include/overlay_class.h` + `tests/unit/test_overlay_width_class.cpp`
-  for the rule without LVGL, `test_overlay_width_push.cpp` for the wiring.
+- **Pure-function exemplar:** `include/grid_layout.h` + `tests/unit/test_grid_layout.cpp`
+  for the rule without LVGL.
 - **Stand-ins:** `mk/tests.mk` filters a few objects out of the test link (`TEST_APP_OBJS`)
   and `tests/ui_test_utils.cpp` stands in for them. `scripts/check_test_mirrors.py` flags a
   stand-in that branches as `stub-logic` against the `MIRROR_MAX` ratchet
@@ -232,20 +232,39 @@ specific here:
 
 ### A test earns its place
 
-A branch should not grow the suite:
+**A fix adds no test by default.** Add one only when it covers a lost or ruined print, heat or
+motion, a crash, saved data, updates, or a bug that came back. Otherwise change the existing test
+that should have caught it, or land the fix without one.
 
-- **C++ test lines.** Pay for a new test by cutting or folding a weaker one.
-- **`TestAccess` references.** Seed and observe through the public API instead.
-- **`friend` declarations** in `src/` or `include/`.
+**A batch adds no net test code.** `make land-gate` runs `scripts/check_test_growth.sh` first and
+refuses a batch bound for main that leaves more test lines than it found. Pay for a new test by
+folding or cutting weaker ones anywhere in the suite. Support for new hardware may grow it: one
+commit of the batch carries a `Test-growth: <reason>` line.
+
+**The suite has a ceiling only Preston raises.** `tests/ceiling.tsv` holds the most lines of test
+code and the most seconds of measured C++ case time (`tests/shard_weights.tsv`); the same check
+refuses a batch over either, whatever its `Test-growth` reason. Over it: cut weaker tests, or ask
+Preston. Never write `Test-ceiling: approved by Preston, <reason>` unless he said yes to that raise.
+A batch that shrinks the suite well below the ceiling lowers it.
+
+**Test whole jobs through the public interface,** not the parts: one case that loads, fails and
+recovers replaces the piecemeal cases for each step.
+
+- **`TestAccess` references and `friend` declarations.** Seed and observe through the public API instead.
 - **File size.** A C++ file over 1500 lines is split rather than grown.
 - **Assertions inside loops.** Catch2 writes a `--success` report one `write()` per token, so a
   `REQUIRE` per pixel, frame or sample costs more than the test it is in.
   `SAMPLE_REQUIRE(samples, expr, i)` with `samples.done(N)` (`tests/test_helpers/sample_checks.h`)
   checks each sample and reports once; a pixel region is compared as one value.
 
-Nothing at commit, push or landing measures these, and no commit message line grants them
-(#2004): `scripts/ratchet_report.py` counts each weekly, so the totals are watched rather
-than gated. The judgment is the author's and the reviewer's.
+`scripts/ratchet_report.py` counts these weekly and lists every waiver given for test growth; only
+the batch total and the ceiling stop a landing.
+
+**A new case catches something the older ones miss.** `make new-test-value` runs weekly on the test
+host: for each case added that week it switches on, one at a time, every code break the case
+reaches, and lists the breaks it fails while every older case reaching them passes. A case with
+none is a candidate to cut or fold into the case that already catches its breaks. It reports and
+never blocks a landing; `scripts/new_test_value.sh` says how it runs and what it costs.
 
 A case that buys nothing (`writing-tests` § "Before writing one") is the one to cut
 (prestonbrown/helixscreen#1965). These do not earn a place: a case that pins copy (label
@@ -364,7 +383,7 @@ merge commit), as `writing-tests` § "Record it" describes.
 
 ### Tag conventions
 
-`[core]`, `[navigation]`, `[ams]`, `[threading]`, `[compile][drift]`, `[slow]`, and a bare
+`[core]`, `[navigation]`, `[ams]`, `[threading]`, `[slow]`, and a bare
 issue number for bug-fix tests (`[1178]`) so the whole fix runs with
 `./build/bin/helix-tests "[1178]"`.
 

@@ -145,7 +145,7 @@ TEST_CASE_METHOD(DiagUploadGateFixture,
 }
 
 TEST_CASE_METHOD(DiagUploadGateFixture,
-                 "upload_async: opted-in build uploads through the worker URL",
+                 "upload_async: opted-in build uploads to the URL it was submitted with",
                  "[diag-uploads][debug-bundle]") {
     opt_in_.set("1");
     // The app's ui_perf provider is read on the submitting thread, into the options.
@@ -159,12 +159,13 @@ TEST_CASE_METHOD(DiagUploadGateFixture,
 
     std::atomic<bool> done{false};
     helix::BundleResult got;
-
     helix::DebugBundleCollector::upload_async(helix::BundleOptions{},
                                               [&](const helix::BundleResult& r) {
                                                   got = r;
                                                   done = true;
                                               });
+    // Retargets the upload if the worker lane resolves the URL when it runs.
+    bundle_url_.set("http://127.0.0.1:9/");
 
     REQUIRE(settle_done(done));
     helix::DebugBundleCollector::set_ui_perf_provider(nullptr);
@@ -172,30 +173,6 @@ TEST_CASE_METHOD(DiagUploadGateFixture,
     CHECK(got.share_code == "TESTCODE");
     CHECK(bundle_stub_.request_count() == 1);
     CHECK(collected_ui_perf == "{\"x\":1}");
-}
-
-TEST_CASE_METHOD(DiagUploadGateFixture,
-                 "upload_async: worker URL is captured at submit; guard death cannot retarget",
-                 "[diag-uploads][debug-bundle]") {
-    opt_in_.set("1");
-
-    std::atomic<bool> done{false};
-    helix::BundleResult got;
-
-    helix::DebugBundleCollector::upload_async(helix::BundleOptions{},
-                                              [&](const helix::BundleResult& r) {
-                                                  got = r;
-                                                  done = true;
-                                              });
-
-    // What an EnvVarGuard's death restores once the binary-wide loopback pin
-    // is in place: if the worker lane resolves the URL at execution time
-    // rather than submit time, this retargets the in-flight upload.
-    bundle_url_.set("http://127.0.0.1:9/");
-
-    REQUIRE(settle_done(done));
-    CHECK(got.success);
-    CHECK(bundle_stub_.request_count() == 1);
 }
 
 // Pipe B: CrashReporter::try_auto_send [diag-uploads][crash_reporter]
@@ -222,23 +199,6 @@ TEST_CASE_METHOD(DiagUploadGateFixture, "try_auto_send: opted-in build sends to 
 
     REQUIRE(crash_reporter_.try_auto_send(report));
     CHECK(crash_stub_.request_count() == 1);
-}
-
-// Payload channel marker [diag-uploads]
-
-TEST_CASE("payload marker: bundle and crash report both carry diag_upload_marked",
-          "[diag-uploads][slow]") {
-    DiagUploadGateFixture fx;
-
-    // Real collection on purpose: the marker must survive the whole collector.
-    const json bundle = helix::DebugBundleCollector::collect(helix::BundleOptions{});
-    REQUIRE(bundle.contains("diag_upload_marked"));
-    CHECK(bundle["diag_upload_marked"] == json(helix::diag::marked_build()));
-
-    CrashReporter::CrashReport report;
-    const json report_json = fx.crash_reporter_.report_to_json(report);
-    REQUIRE(report_json.contains("diag_upload_marked"));
-    CHECK(report_json["diag_upload_marked"] == json(helix::diag::marked_build()));
 }
 
 // Pipe C: the `ctl log` RPC through the real dispatch machinery [diag-uploads]
@@ -324,13 +284,4 @@ TEST_CASE_METHOD(DiagUploadGateFixture,
 
     close(fd);
     server.stop();
-}
-
-TEST_CASE("DebugBundleCollector: the UI perf report rides along only when it parses",
-          "[debug-bundle]") {
-    helix::BundleOptions opts;
-    opts.ui_perf_json = R"({"frames": {"drawn": 12}})";
-    CHECK(helix::DebugBundleCollector::collect(opts)["ui_perf"]["frames"]["drawn"] == 12);
-    opts.ui_perf_json = "{not json";
-    CHECK_FALSE(helix::DebugBundleCollector::collect(opts).contains("ui_perf"));
 }

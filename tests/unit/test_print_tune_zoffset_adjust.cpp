@@ -1,19 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// Wiring tests for PrintTuneOverlay's z-offset baby-step: which base it adjusts
-// from, and which SET_GCODE_OFFSET form it puts on the wire. The pressure
-// advance row's and the speed/flow step buttons' cases share the overlay fixture.
-//
-// The helper choosing between relative and absolute is unit-tested in
-// test_z_offset_utils.cpp. These tests pin the WIRING: that the overlay seeds its
-// base from the resolved offset (not the raw live one) and hands the helper the
-// right arguments. That is the half a helper test cannot see.
-//
-// Background: ZMOD zeroes gcode_move's live offset in END_PRINT/CANCEL_PRINT and
-// keeps the real one in save_variables.gcode_offsets. An idle relative
-// Z_ADJUST would therefore compute from a phantom 0, and ZMOD's
-// SET_GCODE_OFFSET override persists whatever it computes -- silently discarding
-// the user's stored offset.
+// PrintTuneOverlay wiring: which base the z-offset baby-step adjusts from and which
+// SET_GCODE_OFFSET form it sends. The helper choosing the form is tested in
+// test_z_offset_helpers.cpp. The pressure advance and speed/flow cases share the fixture.
 
 #include "ui_button.h"
 #include "ui_nav_manager.h"
@@ -41,6 +30,7 @@
 
 #include <array>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -138,176 +128,73 @@ class PrintTuneZOffsetFixture : public LVGLUITestFixture {
 
 } // namespace
 
+// ZMOD zeroes gcode_move's live offset in END_PRINT/CANCEL_PRINT, keeps the real one in
+// save_variables.gcode_offsets and persists whatever SET_GCODE_OFFSET computes, so an idle
+// relative step would discard the stored offset. Each persisted value is that minus
+// _TEST_POINT.temp_z_offset, which outlives the print: idle zeroes it first (ghzserg/zmod#699),
+// printing must not. The #1280 travel guard bounds session travel, never the absolute offset.
 TEST_CASE_METHOD(PrintTuneZOffsetFixture,
-                 "PrintTune: idle ZMOD baby-step sends absolute Z= from the stored offset",
-                 "[ui_integration][zoffset][zmod][regression]") {
-    // The data-loss path. Stored -0.150, live zeroed by END_PRINT, printer idle.
-    set_persisted_offset(-0.15);
-    set_live_offset(0.0);
-    set_printing(false);
-    set_homed(true);
+                 "PrintTune: a babystep's gcode and offset follow the base the printer really has",
+                 "[ui_integration][zoffset][zmod][1280][regression]") {
+    constexpr const char* kIdle = "SET_GCODE_OFFSET Z=-0.160 MOVE=1";
+    constexpr const char* kCloser = "SET_GCODE_OFFSET Z_ADJUST=-0.010 MOVE=1";
+    constexpr const char* kFarther = "SET_GCODE_OFFSET Z_ADJUST=0.010 MOVE=1";
+    struct Row {
+        const char* label;
+        std::optional<double> stored;
+        double live;
+        bool printing, homed, zmod;
+        int step; ///< 0.010mm toward (-1) or away (+1); 0 opens the screen only
+        const char* gcode;
+        int microns;
+    };
+    const Row rows[] = {
+        {"idle, stored offset", -0.15, 0.0, false, true, false, -1, kIdle, -160},
+        {"idle ZMOD zeroes the probe delta", -0.15, 0.0, false, true, true, -1,
+         "SET_GCODE_VARIABLE MACRO=_TEST_POINT VARIABLE=temp_z_offset VALUE=0\n"
+         "SET_GCODE_OFFSET Z=-0.160 MOVE=1",
+         -160},
+        {"printing ZMOD keeps the probe delta", -0.15, -0.15, true, true, true, -1, kCloser, -160},
+        {"printing stays relative", -0.15, -0.15, true, true, false, -1, kCloser, -160},
+        {"no save_variables stays relative", {}, -0.15, false, true, false, 1, kFarther, -140},
+        {"unhomed drops MOVE=1", -0.15, 0.0, false, false, false, -1, "SET_GCODE_OFFSET Z=-0.160",
+         -160},
+        {"past 2mm, farther", {}, 2.5, true, true, false, 1, kFarther, 2510},
+        {"past 2mm, one step closer", {}, 2.5, true, true, false, -1, kCloser, 2490},
+        {"idle readout seeds from the stored value", -0.15, 0.0, false, true, false, 0, "", 0},
+    };
+    const Row& row = rows[GENERATE(range(0, 9))];
+    INFO(row.label);
+    if (row.stored) {
+        set_persisted_offset(*row.stored);
+    }
+    set_live_offset(row.live);
+    set_printing(row.printing);
+    set_homed(row.homed);
+    if (row.zmod) {
+        set_zmod();
+    }
 
     auto& overlay = show_overlay();
+    if (row.step == 0) {
+        lv_subject_t* subj = lv_xml_get_subject(nullptr, "tune_z_offset_display");
+        REQUIRE(subj != nullptr);
+        const std::string shown = lv_subject_get_string(subj);
+        CHECK(shown.find("0.150") != std::string::npos);
+        CHECK(shown.find("0.000") == std::string::npos);
+        return;
+    }
     overlay.handle_z_step_select(2); // 0.010mm
-    overlay.handle_z_adjust(-1);     // one step closer to the bed
+    overlay.handle_z_adjust(row.step);
     helix::ui::UpdateQueue::instance().drain();
 
-    // Relative would have been Z_ADJUST=-0.010, landing on -0.010 and persisting
-    // that over the user's -0.150.
-    CHECK(last_gcode() == "SET_GCODE_OFFSET Z=-0.160 MOVE=1");
-}
-
-TEST_CASE_METHOD(PrintTuneZOffsetFixture,
-                 "PrintTune: idle ZMOD baby-step zeroes the stale probe delta first",
-                 "[ui_integration][zoffset][zmod][regression]") {
-    // ZMOD persists each SET_GCODE_OFFSET as `z - _TEST_POINT.temp_z_offset`, and
-    // that variable survives END_PRINT/CANCEL_PRINT. Without the zeroing line the
-    // -0.160 above is stored as -0.160 minus the last print's probe delta
-    // (ghzserg/zmod#699). One script so the variable is cleared before the
-    // override reads it.
-    set_persisted_offset(-0.15);
-    set_live_offset(0.0);
-    set_printing(false);
-    set_homed(true);
-    set_zmod();
-
-    auto& overlay = show_overlay();
-    overlay.handle_z_step_select(2);
-    overlay.handle_z_adjust(-1);
-    helix::ui::UpdateQueue::instance().drain();
-
-    CHECK(last_gcode() == "SET_GCODE_VARIABLE MACRO=_TEST_POINT VARIABLE=temp_z_offset VALUE=0\n"
-                          "SET_GCODE_OFFSET Z=-0.160 MOVE=1");
-}
-
-TEST_CASE_METHOD(PrintTuneZOffsetFixture,
-                 "PrintTune: mid-print ZMOD baby-step never zeroes the probe delta",
-                 "[ui_integration][zoffset][zmod][regression]") {
-    // THE GATE. Mid-print the subtraction is correct: temp_z_offset holds the
-    // live per-print transient the override is supposed to exclude. Zeroing it
-    // here would corrupt in-flight baby steps, so the clear line must appear
-    // only on the idle path.
-    set_persisted_offset(-0.15);
-    set_live_offset(-0.15);
-    set_printing(true);
-    set_homed(true);
-    set_zmod();
-
-    auto& overlay = show_overlay();
-    overlay.handle_z_step_select(2);
-    overlay.handle_z_adjust(-1);
-    helix::ui::UpdateQueue::instance().drain();
-
-    CHECK(last_gcode() == "SET_GCODE_OFFSET Z_ADJUST=-0.010 MOVE=1");
-}
-
-TEST_CASE_METHOD(PrintTuneZOffsetFixture,
-                 "PrintTune: idle ZMOD baby-step moves the persisted subject with it",
-                 "[ui_integration][zoffset][zmod]") {
-    // Otherwise the Controls row keeps showing the pre-adjust value until ZMOD's
-    // save_variables change is broadcast back.
-    set_persisted_offset(-0.15);
-    set_live_offset(0.0);
-    set_printing(false);
-    set_homed(true);
-
-    auto& overlay = show_overlay();
-    overlay.handle_z_step_select(2);
-    overlay.handle_z_adjust(-1);
-    helix::ui::UpdateQueue::instance().drain();
-
-    CHECK(lv_subject_get_int(state().motion_state().get_persisted_z_offset_subject()) == -160);
-    CHECK(lv_subject_get_int(state().motion_state().get_gcode_z_offset_subject()) == -160);
-}
-
-TEST_CASE_METHOD(PrintTuneZOffsetFixture,
-                 "PrintTune: mid-print baby-step still sends the relative Z_ADJUST form",
-                 "[ui_integration][zoffset][zmod]") {
-    // Mid-print START_PRINT has already applied the stored offset, so the live
-    // value IS the base and the cheap relative form is correct. This pins
-    // that the stored-offset handling leaves printing behavior unchanged.
-    set_persisted_offset(-0.15);
-    set_live_offset(-0.15);
-    set_printing(true);
-    set_homed(true);
-
-    auto& overlay = show_overlay();
-    overlay.handle_z_step_select(2);
-    overlay.handle_z_adjust(-1);
-    helix::ui::UpdateQueue::instance().drain();
-
-    CHECK(last_gcode() == "SET_GCODE_OFFSET Z_ADJUST=-0.010 MOVE=1");
-}
-
-TEST_CASE_METHOD(PrintTuneZOffsetFixture,
-                 "PrintTune: a non-ZMOD printer keeps the legacy relative behavior",
-                 "[ui_integration][zoffset][regression]") {
-    // No save_variables ever arrives, so nothing about the emitted gcode changes
-    // for the overwhelming majority of printers.
-    set_live_offset(-0.15);
-    set_printing(false);
-    set_homed(true);
-
-    auto& overlay = show_overlay();
-    overlay.handle_z_step_select(2);
-    overlay.handle_z_adjust(1); // farther from the bed
-    helix::ui::UpdateQueue::instance().drain();
-
-    CHECK(last_gcode() == "SET_GCODE_OFFSET Z_ADJUST=0.010 MOVE=1");
-}
-
-TEST_CASE_METHOD(PrintTuneZOffsetFixture, "PrintTune: MOVE=1 is omitted when the axes are unhomed",
-                 "[ui_integration][zoffset]") {
-    // MOVE=1 against an unhomed axis is a Klipper error, and idle-on-ZMOD is
-    // exactly when the printer is most likely to be unhomed.
-    set_persisted_offset(-0.15);
-    set_live_offset(0.0);
-    set_printing(false);
-    set_homed(false);
-
-    auto& overlay = show_overlay();
-    overlay.handle_z_step_select(2);
-    overlay.handle_z_adjust(-1);
-    helix::ui::UpdateQueue::instance().drain();
-
-    CHECK(last_gcode() == "SET_GCODE_OFFSET Z=-0.160");
-}
-
-TEST_CASE_METHOD(PrintTuneZOffsetFixture,
-                 "PrintTune: an offset already past the travel guard still steps normally",
-                 "[ui_integration][zoffset][1280][regression]") {
-    // #1280: the guard bounds session travel, not the ABSOLUTE offset. A toolhead
-    // running +2.5mm must not be clamped to 2.000 on the first tap (a 0.5mm nose
-    // dive into the print), so a step is a step.
-    set_live_offset(2.5);
-    set_printing(true);
-    set_homed(true);
-
-    auto& overlay = show_overlay();
-    overlay.handle_z_step_select(2); // 0.010mm
-    overlay.handle_z_adjust(1);      // farther from the bed
-    helix::ui::UpdateQueue::instance().drain();
-
-    CHECK(last_gcode() == "SET_GCODE_OFFSET Z_ADJUST=0.010 MOVE=1");
-    CHECK(lv_subject_get_int(state().motion_state().get_gcode_z_offset_subject()) == 2510);
-}
-
-TEST_CASE_METHOD(PrintTuneZOffsetFixture,
-                 "PrintTune: stepping toward the bed from a large offset moves one step",
-                 "[ui_integration][zoffset][1280][regression]") {
-    // The dangerous direction. Under the absolute clamp this produced a
-    // -0.500mm jump; it must be -0.010mm.
-    set_live_offset(2.5);
-    set_printing(true);
-    set_homed(true);
-
-    auto& overlay = show_overlay();
-    overlay.handle_z_step_select(2);
-    overlay.handle_z_adjust(-1);
-    helix::ui::UpdateQueue::instance().drain();
-
-    CHECK(last_gcode() == "SET_GCODE_OFFSET Z_ADJUST=-0.010 MOVE=1");
-    CHECK(lv_subject_get_int(state().motion_state().get_gcode_z_offset_subject()) == 2490);
+    CHECK(last_gcode() == row.gcode);
+    auto& motion = state().motion_state();
+    CHECK(lv_subject_get_int(motion.get_gcode_z_offset_subject()) == row.microns);
+    // Idle, the stored subject moves too, ahead of ZMOD's save_variables echo.
+    if (row.stored && !row.printing) {
+        CHECK(lv_subject_get_int(motion.get_persisted_z_offset_subject()) == row.microns);
+    }
 }
 
 TEST_CASE_METHOD(PrintTuneZOffsetFixture, "PrintTune: session travel is still bounded at 2mm",
@@ -327,24 +214,6 @@ TEST_CASE_METHOD(PrintTuneZOffsetFixture, "PrintTune: session travel is still bo
 
     // 2.5 - 2.0 = 0.5mm, not 2.5 - 3.0 = -0.5mm.
     CHECK(lv_subject_get_int(state().motion_state().get_gcode_z_offset_subject()) == 500);
-}
-
-TEST_CASE_METHOD(PrintTuneZOffsetFixture,
-                 "PrintTune: the displayed offset seeds from the stored value while idle",
-                 "[ui_integration][zoffset][zmod][regression]") {
-    // Negan's report: opening the tune screen while idle showed 0.000.
-    set_persisted_offset(-0.15);
-    set_live_offset(0.0);
-    set_printing(false);
-
-    show_overlay();
-
-    lv_subject_t* subj = lv_xml_get_subject(nullptr, "tune_z_offset_display");
-    REQUIRE(subj != nullptr);
-    const char* shown = lv_subject_get_string(subj);
-    REQUIRE(shown != nullptr);
-    CHECK(std::string(shown).find("0.150") != std::string::npos);
-    CHECK(std::string(shown).find("0.000") == std::string::npos);
 }
 
 TEST_CASE_METHOD(PrintTuneZOffsetFixture,
@@ -449,40 +318,6 @@ TEST_CASE_METHOD(PrintTuneZOffsetFixture,
 }
 
 TEST_CASE_METHOD(PrintTuneZOffsetFixture,
-                 "PrintTune: the pressure advance row shows and sends with beta features off",
-                 "[ui_integration][pa_tune]") {
-    struct BetaOff {
-        lv_subject_t* subject = lv_xml_get_subject(nullptr, "show_beta_features");
-        bool prev_config = helix::Config::get_instance()->is_beta_features_enabled();
-        int prev_subject = subject ? lv_subject_get_int(subject) : 0;
-        BetaOff() {
-            helix::Config::get_instance()->set<bool>("/beta_features", false);
-            if (subject) {
-                lv_subject_set_int(subject, 0);
-            }
-        }
-        ~BetaOff() {
-            helix::Config::get_instance()->set<bool>("/beta_features", prev_config);
-            if (subject) {
-                lv_subject_set_int(subject, prev_subject);
-            }
-        }
-    } beta_off;
-    REQUIRE(beta_off.subject != nullptr);
-
-    state().update_from_status(json{{"extruder", json{{"pressure_advance", 0.04}}}});
-    helix::ui::UpdateQueue::instance().drain();
-    auto& overlay = show_overlay();
-    lv_obj_t* row = lv_obj_find_by_name(overlay.get_panel(), "tune_pa_row");
-    REQUIRE(row != nullptr);
-    CHECK_FALSE(lv_obj_is_hidden(row));
-
-    overlay.handle_pa_adjust(1);
-    helix::ui::UpdateQueue::instance().drain();
-    CHECK(last_gcode() == "SET_PRESSURE_ADVANCE EXTRUDER=extruder ADVANCE=0.0410");
-}
-
-TEST_CASE_METHOD(PrintTuneZOffsetFixture,
                  "PrintTune: flow buttons step 5 and 1 percent, speed buttons 10 and 5",
                  "[ui_integration][print_tune][speed_flow_steps]") {
     auto& overlay = show_overlay();
@@ -552,41 +387,8 @@ TEST_CASE_METHOD(PrintTuneZOffsetFixture,
 }
 
 TEST_CASE_METHOD(PrintTuneZOffsetFixture,
-                 "PrintTune: the Z adjuster's chips pick the babystep and zoom its tape",
-                 "[ui_integration][zoffset][z_adjuster]") {
-    set_live_offset(0.0);
-    set_printing(true);
-    set_homed(true);
-    lv_obj_t* root = show_overlay().get_root();
-    lv_subject_t* step_microns = lv_xml_get_subject(nullptr, "tune_z_step_microns");
-    REQUIRE(step_microns != nullptr);
-
-    lv_obj_t* coarse = lv_obj_find_by_name(root, "zo_step_0");
-    REQUIRE(coarse != nullptr);
-    helix::ui::send_tap(coarse);
-    helix::ui::UpdateQueue::instance().drain();
-    CHECK(lv_subject_get_int(step_microns) == 50);
-    CHECK(lv_obj_has_state(coarse, LV_STATE_CHECKED));
-
-    lv_obj_t* fine = lv_obj_find_by_name(root, "zo_step_3");
-    REQUIRE(fine != nullptr);
-    helix::ui::send_tap(fine);
-    helix::ui::UpdateQueue::instance().drain();
-    CHECK(lv_subject_get_int(step_microns) == 5);
-    CHECK_FALSE(lv_obj_has_state(coarse, LV_STATE_CHECKED));
-
-    // Raise nozzle is farther: a positive babystep at the selected size.
-    lv_obj_t* raise = lv_obj_find_by_name(root, "btn_z_raise_nozzle");
-    REQUIRE(raise != nullptr);
-    helix::ui::send_tap(raise);
-    helix::ui::UpdateQueue::instance().drain();
-    CHECK(last_gcode() == "SET_GCODE_OFFSET Z_ADJUST=0.005 MOVE=1");
-}
-
-TEST_CASE_METHOD(
-    PrintTuneZOffsetFixture,
-    "PrintTune: the Z adjuster's babystep keys stay live while a print holds the machine",
-    "[ui_integration][zoffset][z_adjuster][job_holds_machine]") {
+                 "PrintTune: the Z adjuster's chips and keys work while a print holds the machine",
+                 "[ui_integration][zoffset][z_adjuster][job_holds_machine]") {
     set_live_offset(0.0);
     set_printing(true);
     set_homed(true);
@@ -594,6 +396,8 @@ TEST_CASE_METHOD(
     const int blocked_before = lv_subject_get_int(blocked);
     lv_subject_set_int(blocked, 1);
     lv_obj_t* root = show_overlay().get_root();
+    lv_subject_t* step_microns = lv_xml_get_subject(nullptr, "tune_z_step_microns");
+    REQUIRE(step_microns != nullptr);
 
     for (const char* name :
          {"btn_z_raise_nozzle", "btn_z_raise_bed", "btn_z_lower_nozzle", "btn_z_lower_bed"}) {
@@ -602,72 +406,25 @@ TEST_CASE_METHOD(
         REQUIRE(btn != nullptr);
         CHECK_FALSE(lv_obj_has_state(btn, LV_STATE_DISABLED));
     }
-    get_print_tune_overlay().handle_z_step_select(2); // 0.010mm
-    helix::ui::send_tap(lv_obj_find_by_name(root, "btn_z_lower_nozzle"));
+
+    lv_obj_t* coarse = lv_obj_find_by_name(root, "zo_step_0");
+    lv_obj_t* fine = lv_obj_find_by_name(root, "zo_step_3");
+    REQUIRE(coarse != nullptr);
+    REQUIRE(fine != nullptr);
+    helix::ui::send_tap(coarse);
     helix::ui::UpdateQueue::instance().drain();
-    CHECK(last_gcode() == "SET_GCODE_OFFSET Z_ADJUST=-0.010 MOVE=1");
+    CHECK(lv_subject_get_int(step_microns) == 50);
+    CHECK(lv_obj_has_state(coarse, LV_STATE_CHECKED));
+    helix::ui::send_tap(fine);
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK(lv_subject_get_int(step_microns) == 5);
+    CHECK_FALSE(lv_obj_has_state(coarse, LV_STATE_CHECKED));
+
+    // Raise nozzle is farther: a positive babystep at the selected size.
+    helix::ui::send_tap(lv_obj_find_by_name(root, "btn_z_raise_nozzle"));
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK(last_gcode() == "SET_GCODE_OFFSET Z_ADJUST=0.005 MOVE=1");
     lv_subject_set_int(blocked, blocked_before);
-}
-
-TEST_CASE_METHOD(PrintTuneZOffsetFixture,
-                 "PrintTune: one file lays out the z-offset controls for each orientation",
-                 "[ui_integration][zoffset][layout]") {
-    lv_subject_t* portrait = lv_xml_get_subject(nullptr, "ui_is_portrait");
-    REQUIRE(portrait != nullptr);
-    const int portrait_before = lv_subject_get_int(portrait);
-
-    // Portrait: Raise / Lower sit beside the tape and the step chips get a row
-    // of their own. Landscape: steps and Raise / Lower share a row beside the
-    // tape.
-    const bool is_portrait = GENERATE(false, true);
-    INFO("portrait=" << is_portrait);
-    lv_subject_set_int(portrait, is_portrait ? 1 : 0);
-
-    lv_obj_t* root = show_overlay().get_root();
-    lv_obj_t* indicator = lv_obj_find_by_name(root, "z_offset_indicator");
-    lv_obj_t* farther = lv_obj_find_by_name(root, "btn_z_raise_nozzle");
-    lv_obj_t* step = lv_obj_find_by_name(root, "zo_step_0");
-    lv_obj_t* reset = lv_obj_find_by_name(root, "btn_reset");
-    REQUIRE(indicator != nullptr);
-    REQUIRE(farther != nullptr);
-    REQUIRE(step != nullptr);
-    REQUIRE(reset != nullptr);
-
-    lv_obj_t* indicator_row = lv_obj_get_parent(indicator);
-    lv_obj_t* direction_column = lv_obj_get_parent(farther);
-    CHECK((lv_obj_get_parent(direction_column) == indicator_row) == is_portrait);
-    CHECK((lv_obj_get_parent(lv_obj_get_parent(step)) == lv_obj_get_parent(direction_column)) ==
-          !is_portrait);
-    CHECK(std::string(lv_label_get_text(ui_button_get_label(reset))) ==
-          (is_portrait ? "Reset" : "Reset Speed & Flow to 100%"));
-
-    lv_subject_set_int(portrait, portrait_before);
-}
-
-TEST_CASE_METHOD(PrintTuneZOffsetFixture,
-                 "PrintTune: the z-offset indicator keeps its value across a rotation",
-                 "[ui_integration][zoffset][layout]") {
-    lv_subject_t* portrait = lv_xml_get_subject(nullptr, "ui_is_portrait");
-    REQUIRE(portrait != nullptr);
-    const int portrait_before = lv_subject_get_int(portrait);
-    lv_subject_set_int(portrait, 0);
-    set_live_offset(0.02);
-    set_printing(true);
-
-    lv_obj_t* root = show_overlay().get_root();
-    lv_obj_t* before = lv_obj_find_by_name(root, "z_offset_indicator");
-    REQUIRE(before != nullptr);
-    CHECK(helix::ui::z_offset_indicator_value(before) == 20);
-
-    // The orientation <if> rebuilds the indicator in place, before any panel
-    // rebuild runs; the new one has to show the offset straight away.
-    lv_subject_set_int(portrait, 1);
-    helix::ui::UpdateQueue::instance().drain();
-    lv_obj_t* after = lv_obj_find_by_name(root, "z_offset_indicator");
-    REQUIRE(after != nullptr);
-    CHECK(helix::ui::z_offset_indicator_value(after) == 20);
-
-    lv_subject_set_int(portrait, portrait_before);
 }
 
 // Print Status's inline Tune section: the same controls, live without the
@@ -727,25 +484,6 @@ TEST_CASE_METHOD(PrintTuneZOffsetFixture,
 }
 
 TEST_CASE_METHOD(PrintTuneZOffsetFixture,
-                 "PrintTune: the inline section's readouts follow the printer without the overlay",
-                 "[ui_integration][print_tune][tune_inline]") {
-    set_live_offset(-0.15);
-    set_printing(true);
-    lv_obj_t* section = build_inline_tune(capture_api.get(), state());
-
-    lv_obj_t* z = lv_obj_find_by_name(section, "z_offset_display");
-    REQUIRE(z != nullptr);
-    CHECK(std::string(lv_label_get_text(z)).find("0.150") != std::string::npos);
-
-    state().update_from_status(json{{"extruder", json{{"pressure_advance", 0.055}}}});
-    helix::ui::UpdateQueue::instance().drain();
-    lv_obj_t* pa = lv_obj_find_by_name(section, "pa_display");
-    REQUIRE(pa != nullptr);
-    CHECK(std::string(lv_label_get_text(pa)) == "0.0550");
-    lv_obj_delete(section);
-}
-
-TEST_CASE_METHOD(PrintTuneZOffsetFixture,
                  "PrintTune: a deleted inline section leaves adjusting and the overlay working",
                  "[ui_integration][print_tune][tune_inline]") {
     set_live_offset(0.0);
@@ -762,31 +500,6 @@ TEST_CASE_METHOD(PrintTuneZOffsetFixture,
     helix::ui::UpdateQueue::instance().drain();
     CHECK(last_gcode() == "SET_GCODE_OFFSET Z_ADJUST=-0.010 MOVE=1");
     CHECK(tap_in(overlay.get_panel(), "btn_speed_plus_10", mock_client) == "M220 S110");
-}
-
-TEST_CASE_METHOD(PrintTuneZOffsetFixture,
-                 "PrintTune: the live readouts follow the printer only while something shows them",
-                 "[ui_integration][print_tune][tune_inline]") {
-    lv_subject_t* live = state().motion_state().get_live_velocity_subject();
-    lv_subject_t* max_v = state().motion_state().get_max_velocity_subject();
-    lv_subject_set_int(max_v, 500);
-    lv_subject_set_int(live, 100);
-    lv_obj_t* section = build_inline_tune(capture_api.get(), state());
-    lv_subject_t* actual = lv_xml_get_subject(nullptr, "tune_actual_speed_display");
-    REQUIRE(actual != nullptr);
-    const auto shown_speed = [&]() { return std::string(lv_subject_get_string(actual)); };
-    REQUIRE(shown_speed() == "100 / 500 mm/s");
-
-    lv_subject_set_int(live, 120);
-    helix::ui::UpdateQueue::instance().drain();
-    CHECK(shown_speed() == "120 / 500 mm/s");
-
-    // Nothing shows them: the readouts stop following.
-    get_print_tune_overlay().deactivate_inline();
-    lv_subject_set_int(live, 140);
-    helix::ui::UpdateQueue::instance().drain();
-    CHECK(shown_speed() == "120 / 500 mm/s");
-    lv_obj_delete(section);
 }
 
 TEST_CASE_METHOD(PrintTuneZOffsetFixture,
@@ -862,44 +575,7 @@ TEST_CASE_METHOD(PrintTuneZOffsetFixture,
     helix::ui::UpdateQueue::instance().drain();
     CHECK(std::string(lv_label_get_text(z)) == "0.000 mm");
 
-    // The other orientation rebuilds the controls, and the rebuilt pair still
-    // follows the kinematics.
-    lv_subject_t* portrait = lv_xml_get_subject(nullptr, "ui_is_portrait");
-    REQUIRE(portrait != nullptr);
-    const int portrait_before = lv_subject_get_int(portrait);
-    lv_subject_set_int(portrait, 1 - portrait_before);
-    helix::ui::UpdateQueue::instance().drain();
-    CHECK_FALSE(hidden("btn_z_raise_bed"));
-    CHECK(hidden("btn_z_raise_nozzle"));
-    lv_subject_set_int(portrait, portrait_before);
-    helix::ui::UpdateQueue::instance().drain();
-
-    // Nothing shows the readout: it stops following the babystep.
-    lv_subject_t* heading = lv_xml_get_subject(nullptr, "tune_z_offset_display");
-    REQUIRE(heading != nullptr);
-    get_print_tune_overlay().deactivate_inline();
-    state().motion_state().add_pending_z_offset_delta(-5);
-    helix::ui::UpdateQueue::instance().drain();
-    CHECK(std::string(lv_subject_get_string(heading)) == "0.000 mm");
-    state().motion_state().clear_pending_z_offset_delta();
-
     lv_obj_delete(section);
     lv_subject_set_int(bed_moves, 0);
     state().set_printer_type_sync("");
-}
-
-TEST_CASE_METHOD(PrintTuneZOffsetFixture,
-                 "PrintTune: where the head moves on Z, the pair raises and lowers the nozzle",
-                 "[ui_integration][print_tune][tune_inline]") {
-    lv_subject_set_int(state().capabilities_state().subject(Capability::BedMoves), 0);
-    set_live_offset(-0.1);
-    lv_obj_t* section = build_inline_tune(capture_api.get(), state());
-    CHECK(lv_obj_is_hidden(lv_obj_find_by_name(section, "btn_z_raise_bed")));
-    CHECK(lv_obj_is_hidden(lv_obj_find_by_name(section, "btn_z_lower_bed")));
-    CHECK_FALSE(lv_obj_is_hidden(lv_obj_find_by_name(section, "btn_z_raise_nozzle")));
-    CHECK_FALSE(lv_obj_is_hidden(lv_obj_find_by_name(section, "btn_z_lower_nozzle")));
-    lv_obj_t* z = lv_obj_find_by_name(section, "z_offset_display");
-    REQUIRE(z != nullptr);
-    CHECK(std::string(lv_label_get_text(z)).find("-0.100") != std::string::npos);
-    lv_obj_delete(section);
 }

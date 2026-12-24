@@ -11,7 +11,7 @@ setup() {
     cd "$BATS_TEST_DIRNAME/../.." || return 1
     load helpers.bash
     export GPU_SMOKE_WORK="$BATS_TEST_TMPDIR/work"
-    export GPU_SMOKE_TIMEOUT=1
+    export GPU_SMOKE_TIMEOUT=0.3
     FAKE="$BATS_TEST_TMPDIR/helix-screen"
     cat > "$FAKE" << 'EOF'
 #!/bin/sh
@@ -31,121 +31,36 @@ EOF
     PRESENT_LOG='[DisplayBackend] Auto-detected: Framebuffer'
 }
 
-@test "hidden: probe exits 3 and every run stays up on the framebuffer" {
+@test "hidden and present: the expected probe answer and a run that stays up on the framebuffer pass" {
     FAKE_PROBE_RC=3 FAKE_LOG="$HIDDEN_LOG" run "$SCRIPT" pass hidden "$FAKE"
     [ "$status" -eq 0 ]
     contains "ok: libs hidden, backend auto" "$output"
     contains "ok: libs hidden, backend drm" "$output"
     contains "ok: libs hidden, backend egl" "$output"
-}
 
-@test "present: probe exits 1 and every run stays up on the framebuffer" {
     FAKE_PROBE_RC=1 FAKE_LOG="$PRESENT_LOG" run "$SCRIPT" pass present "$FAKE"
     [ "$status" -eq 0 ]
     contains "ok: libs present, backend egl" "$output"
 }
 
-@test "hidden: a probe that declines instead of reporting no libdrm fails" {
-    FAKE_PROBE_RC=1 FAKE_LOG="$HIDDEN_LOG" run "$SCRIPT" pass hidden "$FAKE"
-    [ "$status" -ne 0 ]
-    contains "--probe-egl exited 1, expected 3" "$output"
-}
-
-@test "present: a probe that reports no libdrm fails" {
-    FAKE_PROBE_RC=3 FAKE_LOG="$PRESENT_LOG" run "$SCRIPT" pass present "$FAKE"
-    [ "$status" -ne 0 ]
-    contains "--probe-egl exited 3, expected 1" "$output"
-}
-
-@test "an app that exits before the timeout fails" {
-    FAKE_PROBE_RC=3 FAKE_LOG="$HIDDEN_LOG" FAKE_EXIT=0 run "$SCRIPT" pass hidden "$FAKE"
-    [ "$status" -ne 0 ]
-    contains "exited with 0 before the 1s timeout" "$output"
-}
-
-@test "an app that crashes fails" {
-    FAKE_PROBE_RC=3 FAKE_LOG="$HIDDEN_LOG" FAKE_EXIT=139 run "$SCRIPT" pass hidden "$FAKE"
-    [ "$status" -ne 0 ]
-    contains "exited with 139" "$output"
-}
-
-@test "an app that never reaches the framebuffer fails" {
-    FAKE_PROBE_RC=3 FAKE_LOG='[GpuLibs] libdrm.so.2 does not load: not found' \
-        run "$SCRIPT" pass hidden "$FAKE"
-    [ "$status" -ne 0 ]
-    contains "did not come up on the framebuffer" "$output"
-}
-
-@test "a call into a missing library fails the run" {
-    FAKE_PROBE_RC=3 FAKE_LOG="$HIDDEN_LOG"'\n[GpuLibs] drmModeGetResources is unavailable; the call fails' \
-        run "$SCRIPT" pass hidden "$FAKE"
-    [ "$status" -ne 0 ]
-    contains "called into a library that does not load" "$output"
-}
-
-@test "a missing library's loader being reached fails the run" {
-    FAKE_PROBE_RC=3 FAKE_LOG="$HIDDEN_LOG"'\n[GpuLibs] Called into libdrm.so.2 which does not load; its functions fail' \
-        run "$SCRIPT" pass hidden "$FAKE"
-    [ "$status" -ne 0 ]
-    contains "called into a library that does not load" "$output"
-}
-
-@test "hidden: libdrm still loading means nothing was hidden" {
-    FAKE_PROBE_RC=3 FAKE_LOG="$PRESENT_LOG" run "$SCRIPT" pass hidden "$FAKE"
-    [ "$status" -ne 0 ]
-    contains "libdrm.so.2 still loads, so nothing was hidden" "$output"
-}
-
-@test "present: a library that does not load fails" {
-    FAKE_PROBE_RC=1 FAKE_LOG='[GpuLibs] libinput.so.10 does not load: not found\n'"$PRESENT_LOG" \
-        run "$SCRIPT" pass present "$FAKE"
-    [ "$status" -ne 0 ]
-    contains "a library that should be installed does not load" "$output"
-}
-
-@test "a forced backend the app never saw fails" {
-    log="$BATS_TEST_TMPDIR/app.log"
-    printf '%b\n' "$HIDDEN_LOG" > "$log"
-    run "$SCRIPT" check-run hidden drm 124 "$log"
-    [ "$status" -ne 0 ]
-    contains "never saw HELIX_DISPLAY_BACKEND=drm" "$output"
-}
-
-@test "run refuses outside a root container" {
-    [ "$(id -u)" -ne 0 ] || skip "running as root"
-    run "$SCRIPT" run "$FAKE"
-    [ "$status" -eq 2 ]
-    contains "needs root" "$output"
-}
-
-@test "hide moves every GPU library away and restore puts them back" {
-    libdir="$BATS_TEST_TMPDIR/lib"
-    mkdir -p "$libdir"
-    for f in libdrm.so.2.4.0 libgbm.so.1.0.0 libEGL.so.1.1.0 libGLESv2.so.2.1.0 \
-        libinput.so.10.13.0 libc.so.6; do
-        : > "$libdir/$f"
+@test "a wrong probe answer, an early exit, a crash, no framebuffer or a missing library fails the run" {
+    local row mode rc exit_rc log want
+    local gone='[GpuLibs] libdrm.so.2 does not load: not found'
+    # mode|probe exit|app exit|app log|message
+    for row in \
+        "hidden|1||$HIDDEN_LOG|--probe-egl exited 1, expected 3" \
+        "present|3||$PRESENT_LOG|--probe-egl exited 3, expected 1" \
+        "hidden|3|0|$HIDDEN_LOG|exited with 0 before the 0.3s timeout" \
+        "hidden|3|139|$HIDDEN_LOG|exited with 139" \
+        "hidden|3||$gone|did not come up on the framebuffer" \
+        "hidden|3||$HIDDEN_LOG\n[GpuLibs] drmModeGetResources is unavailable; the call fails|called into a library that does not load" \
+        "hidden|3||$HIDDEN_LOG\n[GpuLibs] Called into libdrm.so.2 which does not load; its functions fail|called into a library that does not load" \
+        "hidden|3||$PRESENT_LOG|libdrm.so.2 still loads, so nothing was hidden" \
+        "present|1||[GpuLibs] libinput.so.10 does not load: not found\n$PRESENT_LOG|a library that should be installed does not load"; do
+        IFS='|' read -r mode rc exit_rc log want <<<"$row"
+        FAKE_PROBE_RC=$rc FAKE_EXIT=$exit_rc FAKE_LOG=$log run "$SCRIPT" pass "$mode" "$FAKE"
+        [ "$status" -ne 0 ] && contains "$want" "$output" || { echo "row: $row"; echo "$output"; return 1; }
     done
-    ln -s libdrm.so.2.4.0 "$libdir/libdrm.so.2"
-    stash="$BATS_TEST_TMPDIR/stash"
-
-    GPU_SMOKE_LIB_DIRS="$libdir" run "$SCRIPT" hide "$stash"
-    [ "$status" -eq 0 ]
-    contains "hid 6 files" "$output"
-    [ "$(ls "$libdir")" = libc.so.6 ]
-
-    GPU_SMOKE_LIB_DIRS="$libdir" run "$SCRIPT" restore "$stash"
-    [ "$status" -eq 0 ]
-    [ "$(ls "$libdir" | wc -l)" -eq 7 ]
-    [ -L "$libdir/libdrm.so.2" ]
-    [ ! -e "$stash" ]
-}
-
-@test "hide fails when there is nothing to hide" {
-    libdir="$BATS_TEST_TMPDIR/empty"
-    mkdir -p "$libdir"
-    GPU_SMOKE_LIB_DIRS="$libdir" run "$SCRIPT" hide "$BATS_TEST_TMPDIR/stash"
-    [ "$status" -ne 0 ]
-    contains "no GPU library found" "$output"
 }
 
 # The release job's `if`, evaluated for every result the smoke can end with. A

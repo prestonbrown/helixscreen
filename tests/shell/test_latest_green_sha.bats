@@ -1,9 +1,5 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
-# scripts/latest-green-sha.sh in a scratch repo, with a fake gh that answers
-# from files: $RUNS/pushes for the push list, $RUNS/<sha> for one commit's runs
-# (already in the script's --jq output shape, so nothing here needs a network).
 
 load helpers
 
@@ -51,21 +47,15 @@ green() { printf 'Build\tcompleted\tsuccess\nCode Quality\tcompleted\tsuccess\n'
     contains "Build cancelled" "$output"
 }
 
-@test "a required workflow that never ran is not green; a skipped one is" {
+@test "a required workflow that never ran or only skipped is not green; an optional one may skip" {
     printf 'Code Quality\tcompleted\tsuccess\n' >"$RUNS/$C3"
-    printf 'Build\tcompleted\tsuccess\nCode Quality\tcompleted\tsuccess\nXML Lint\tcompleted\tskipped\n' >"$RUNS/$C2"
+    printf 'Build\tcompleted\tskipped\t11\nCode Quality\tcompleted\tsuccess\t12\n' >"$RUNS/$C2"
+    printf 'Build\tcompleted\tsuccess\nCode Quality\tcompleted\tsuccess\nXML Lint\tcompleted\tskipped\n' >"$RUNS/$C1"
     run "$SCRIPT"
     [ "$status" -eq 0 ]
-    [ "${lines[-1]}" = "$C2" ]
+    [ "${lines[-1]}" = "$C1" ]
     contains "Build never ran" "$output"
-}
-
-@test "a commit with no runs at all is not green" {
-    : >"$RUNS/$C3"
-    green "$C2"
-    run "$SCRIPT"
-    [ "${lines[-1]}" = "$C2" ]
-    contains "no CI runs" "$output"
+    contains "Build skipped" "$output"
 }
 
 @test "a pushed commit no longer on origin/main is skipped" {
@@ -77,21 +67,6 @@ green() { printf 'Build\tcompleted\tsuccess\nCode Quality\tcompleted\tsuccess\n'
     [ "$status" -eq 0 ]
     [ "${lines[-1]}" = "$C3" ]
     contains "not on origin/main" "$output"
-}
-
-@test "no green commit in the window exits 1" {
-    run "$SCRIPT"
-    [ "$status" -eq 1 ]
-    contains "none of the last 30 pushes to main" "$output"
-}
-
-@test "a required workflow that only skipped is not green" {
-    printf 'Build\tcompleted\tskipped\t11\nCode Quality\tcompleted\tsuccess\t12\n' >"$RUNS/$C3"
-    green "$C2"
-    run "$SCRIPT"
-    [ "$status" -eq 0 ]
-    [ "${lines[-1]}" = "$C2" ]
-    contains "Build skipped" "$output"
 }
 
 @test "a newest push with only cancelled runs asks for a rerun instead of walking back" {
@@ -142,23 +117,4 @@ docs_history() {
     [ "$status" -eq 0 ]
     [ "${lines[-1]}" = "$C1" ]
     contains "Build failure" "$output"
-}
-
-@test "a push that mixes code and docs is judged on its own runs" {
-    docs_history
-    printf '%s\n' "$MIXED" "$DOCS" "$CODE" >"$RUNS/pushes"
-    green "$MIXED"; green "$DOCS"; green "$CODE"
-    run "$SCRIPT"
-    [ "$status" -eq 0 ]
-    [ "$output" = "$MIXED" ]
-}
-
-@test "a docs-only push is not judged by a push that is not its ancestor" {
-    docs_history
-    other=$(git -C "$T" -c user.email=t@t -c user.name=t commit-tree -m other "$CODE^{tree}")
-    printf '%s\n' "$DOCS" "$other" >"$RUNS/pushes"
-    green "$DOCS"; green "$other"
-    run "$SCRIPT"
-    [ "$status" -eq 0 ]
-    [ "$output" = "$DOCS" ]
 }

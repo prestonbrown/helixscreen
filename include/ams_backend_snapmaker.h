@@ -3,9 +3,12 @@
 #pragma once
 #if HELIX_HAS_SNAPMAKER
 
+#include "ams_edit_follow_up.h"
+#include "ams_firmware_spool_link.h"
 #include "ams_insert_signals.h"
 #include "ams_print_routing.h"
 #include "ams_runout_other_head.h"
+#include "ams_runout_reload.h"
 #include "ams_step_model.h"
 #include "ams_subscription_backend.h"
 #include "ams_tool_park.h"
@@ -62,7 +65,10 @@ class AmsBackendSnapmaker : public AmsSubscriptionBackend,
                             public helix::IInsertSignals,
                             public helix::IPrintRouting,
                             public helix::IRunoutOtherHead,
-                            public helix::IToolPark {
+                            public helix::IRunoutReload,
+                            public helix::IToolPark,
+                            public helix::IFirmwareSpoolLink,
+                            public helix::IEditFollowUp {
   public:
     [[nodiscard]] void* capability(helix::TypeTag tag) override {
         if (tag == helix::type_tag<helix::IInsertSignals>()) {
@@ -77,8 +83,17 @@ class AmsBackendSnapmaker : public AmsSubscriptionBackend,
         if (tag == helix::type_tag<helix::IRunoutOtherHead>()) {
             return static_cast<helix::IRunoutOtherHead*>(this);
         }
+        if (tag == helix::type_tag<helix::IRunoutReload>()) {
+            return static_cast<helix::IRunoutReload*>(this);
+        }
         if (tag == helix::type_tag<helix::IToolPark>()) {
             return static_cast<helix::IToolPark*>(this);
+        }
+        if (tag == helix::type_tag<helix::IFirmwareSpoolLink>()) {
+            return static_cast<helix::IFirmwareSpoolLink*>(this);
+        }
+        if (tag == helix::type_tag<helix::IEditFollowUp>()) {
+            return static_cast<helix::IEditFollowUp*>(this);
         }
         return AmsSubscriptionBackend::capability(tag);
     }
@@ -253,6 +268,8 @@ class AmsBackendSnapmaker : public AmsSubscriptionBackend,
     /// entry sensor, read as PREP. A head fed from upstream has none of its
     /// own (head_is_upstream_fed_locked()).
     [[nodiscard]] bool slot_has_prep_sensor(int slot_index) const override;
+    [[nodiscard]] helix::RunoutReload runout_reload(int head) const override;
+    [[nodiscard]] bool feeder_refilled(int head) const override;
 
     /// Pending while a feeder insert waits on filament_detect.info, then the
     /// reader's verdict (pending_insert_passes_ / insert_verdict_).
@@ -308,6 +325,9 @@ class AmsBackendSnapmaker : public AmsSubscriptionBackend,
         /// sensor status objects, not the feeder frame, so a feeder write
         /// carries the previous value forward instead of defaulting it.
         bool sensor_enabled{false};
+        /// A frame said the sensor is off: its reading is no runout, and FEED_AUTO
+        /// feeds nothing without it.
+        bool sensor_off{false};
     };
 
     [[nodiscard]] ChannelSnapshot channel_snapshot(int slot_index) const;
@@ -526,11 +546,33 @@ class AmsBackendSnapmaker : public AmsSubscriptionBackend,
     /// IMoonrakerAPI::is_safe_material_param() refuses; values with a space are
     /// quoted by IMoonrakerAPI::gcode_param_value(). A soft material adds
     /// SOFT=1 to the identity line. @p force appends FORCE=1 to every line,
-    /// which a head the firmware calls official requires.
+    /// which a head the firmware calls official requires. @p spool_id is the
+    /// Spoolman spool the head keeps through the write: with SpoolLink installed
+    /// a line that names none sets the head's id to 0.
     [[nodiscard]] static std::string
     build_filament_config_gcode(int head, const SlotInfo& slot, bool force = false,
                                 RecordLines lines = RecordLines::Both,
-                                const std::string& kept_subtype = {});
+                                const std::string& kept_subtype = {}, int spool_id = 0);
+
+    /// SpoolLink's command that links @p head to a Spoolman spool, 0 to unlink.
+    /// SpoolLink fetches the spool and writes the head's record itself; with a
+    /// card seated it also ties the card to the spool, or unties it.
+    [[nodiscard]] static std::string link_spool_gcode(int head, int spool_id);
+
+    /// Sets the Spoolman spool on @p head's record, 0 for none, and nothing
+    /// else: a seated card keeps the spool it is tied to in Spoolman.
+    [[nodiscard]] static std::string head_spool_gcode(int head, int spool_id);
+
+    [[nodiscard]] std::optional<int> firmware_spool_to_link(int slot_index) const override;
+
+    /// Whether to remember the head's card for the spool just linked. Asked
+    /// only when the card is not already tied to that spool.
+    [[nodiscard]] std::optional<EditFollowUp> edit_follow_up(int slot_index, const SlotInfo& before,
+                                                             const SlotInfo& after) const override;
+    /// Sends the link through SpoolLink, which ties the card to the spool.
+    /// Allowed during a print: it moves nothing and keeps the flow calibration.
+    AmsError run_edit_follow_up(int slot_index, const SlotInfo& before,
+                                const SlotInfo& after) override;
 
     /// One multi-line feed script covering @p slots, in the order given,
     /// newline-joined with no trailing newline. Empty @p slots yields the
@@ -799,6 +841,8 @@ class AmsBackendSnapmaker : public AmsSubscriptionBackend,
         RecordLines lines = RecordLines::Both;
         /// The sub-type the head keeps when the edit names no product line.
         std::string kept_subtype;
+        /// The Spoolman spool the write leaves on the head, 0 for none.
+        int spool_id = 0;
     };
 
     /// A refeed whose AUTO_FEEDING answered OK before the feeder's frame
@@ -881,6 +925,7 @@ class AmsBackendSnapmaker : public AmsSubscriptionBackend,
     void apply_task_routing_locked(const snapmaker::PrintTaskConfigDelta& ptc, FrameEffects& fx);
     void apply_task_slot_identity_locked(const snapmaker::PrintTaskConfigDelta& ptc,
                                          FrameEffects& fx);
+    void apply_task_spool_ids_locked(const snapmaker::PrintTaskConfigDelta& ptc, FrameEffects& fx);
     /// The per-tool runout sensors: enabled flag and filament present/runout.
     void apply_toolhead_sensors_locked(const snapmaker::StatusDelta& delta, FrameEffects& fx);
     /// The tail of every frame: derives what no single section owns from the
@@ -1096,6 +1141,8 @@ class AmsBackendSnapmaker : public AmsSubscriptionBackend,
     /// ("no reading yet", not "no filament"), and declaring those defaults
     /// would empty a lane whose only signal so far is the toolhead pin state.
     std::array<bool, kNumTools> feed_presence_seen_{{false, false, false, false}};
+    /// The feeder's port has read empty since the head's last load_finish.
+    std::array<bool, kNumTools> port_emptied_since_load_{{false, false, false, false}};
     /// Head i was fed by hand past its feeder and has not loaded through it since: its
     /// feeder has nothing to refeed after a runout. switch_was_raised_ is its edge memory.
     std::array<bool, kNumTools> hand_fed_head_{{false, false, false, false}};
@@ -1345,10 +1392,58 @@ class AmsBackendSnapmaker : public AmsSubscriptionBackend,
     /// CARD_UID with a nonzero byte. Unset until the first entry for it.
     std::array<std::optional<bool>, kNumTools> tag_has_card_{};
 
+    /// SpoolLink is installed (its SET_SPOOL_ID macro is), cached by
+    /// set_discovery(). Everything below stays unused without it. Under mutex_.
+    bool spoollink_ = false;
+
+    /// print_task_config.filament_spool_id per head, 0 for none. The firmware
+    /// drops it with the rest of the record on every load of a head with no
+    /// card, so 0 never unlinks a lane. Under mutex_.
+    std::array<std::optional<int>, kNumTools> task_spool_id_{};
+    /// Order in which the heads' ids last changed, 0 for a first reading: of two
+    /// heads naming one spool, the later change holds it. Under mutex_.
+    std::array<uint32_t, kNumTools> spool_id_change_{};
+    uint32_t spool_id_changes_ = 0;
+
+    /// A link or unlink sent to SpoolLink and not stated back yet. Until it is,
+    /// or the deadline passes, the id the firmware states predates the edit.
+    struct SpoolEdit {
+        int wanted = 0;
+        std::chrono::steady_clock::time_point deadline;
+    };
+    std::array<std::optional<SpoolEdit>, kNumTools> spool_edit_{};
+
+    /// The card seated on each head, as SnapmakerRfidInfo::uid spells it, empty
+    /// for none. Under mutex_.
+    std::array<std::string, kNumTools> card_uid_{};
+    /// The spool each seated card is tied to, 0 for not known: SpoolLink fills
+    /// a head with a card, official flag and all, only from the card's own
+    /// spool. Under mutex_.
+    std::array<int, kNumTools> card_spool_{};
+    /// The card a head held when a spool was linked past it, empty when there
+    /// is nothing to ask about it. Under mutex_.
+    std::array<std::string, kNumTools> card_linked_past_{};
+
+    /// SET_SPOOL_ID may link @p spool_id to @p head without tying a card to it
+    /// that is not tied already: no card, or the spool's own.
+    [[nodiscard]] bool link_leaves_card_alone_locked(int head, int spool_id) const;
+    /// The write that links @p info's spool without SpoolLink: type and color
+    /// too when the record's differ. Nullopt when the id alone will do.
+    [[nodiscard]] std::optional<RecordWrite> plan_link_past_card_locked(int head,
+                                                                        const SlotInfo& info) const;
+    [[nodiscard]] bool spool_edit_out_locked(int head) const;
+    /// The Spoolman spool @p head's lane record is linked to, 0 for none.
+    [[nodiscard]] int record_spool_locked(int head) const;
+    /// The one head that holds @p spool_id by the firmware's word, -1 for none.
+    [[nodiscard]] int firmware_spool_head_locked(int spool_id) const;
+    /// Takes a spool off each head's record when the firmware names it on
+    /// another head.
+    void release_moved_spools_locked(FrameEffects& fx);
+
     /// How a SET_PRINT_FILAMENT_CONFIG may reach @p head: false plain, true
     /// with FORCE=1 (the firmware calls the head official but no card backs
-    /// it), nullopt not at all (a real tag's record, or no card reading yet
-    /// beside an official flag). Caller holds mutex_.
+    /// it, or SpoolLink holds a spool for it), nullopt not at all (a real tag's record, or no card
+    /// reading yet beside an official flag). Caller holds mutex_.
     [[nodiscard]] std::optional<bool> record_write_needs_force_locked(int head) const;
 
     /// What a user edit's write into the head's print_task_config record (the
@@ -1597,6 +1692,13 @@ class AmsBackendSnapmaker : public AmsSubscriptionBackend,
     [[nodiscard]] virtual bool resume_may_refeed_locked(int head) const {
         (void)head;
         return true;
+    }
+
+    /// Whether the user, not a feeder, puts filament into @p head: it was fed past
+    /// its feeder, or the feeder is missing or has Auto loading off. Caller holds mutex_.
+    [[nodiscard]] bool loads_by_hand_locked(int head) const {
+        return hand_fed_head_[head] ||
+               (resume_may_refeed_locked(head) && feeder_absent(channel_snapshots_[head]));
     }
 
   private:

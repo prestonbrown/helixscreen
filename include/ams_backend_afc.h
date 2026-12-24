@@ -658,7 +658,11 @@ class AmsBackendAfc : public AmsSubscriptionBackend,
     /// LANE_MOVE LANE=<lane> DISTANCE=<mm>. AFC refuses it while printing but not
     /// while paused, so it works a strand out of the hub during a paused print.
     AmsError move_lane(int slot_index, float distance_mm,
-                       std::function<void()> on_done = nullptr) override;
+                       std::function<void(bool moved)> on_done = nullptr) override;
+    /// A lane of a unit type whose drive jogs and whose lane has a load sensor.
+    [[nodiscard]] bool lane_hand_feedable(int slot_index) const override;
+    /// The lane's `dist_hub`, when AFC published a positive one.
+    [[nodiscard]] std::optional<float> lane_hub_distance_mm(int slot_index) const override;
     /// AFC_hub's hub_clear_move_dis default (AFC_hub.py), which AFC's status does
     /// not publish, plus a margin.
     [[nodiscard]] float jog_travel_limit_mm(int slot_index) const override;

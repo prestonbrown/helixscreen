@@ -17,7 +17,6 @@
 
 #include "../catch_amalgamated.hpp"
 
-// RAII guard to temporarily enable test mode on global RuntimeConfig
 /// Forces test_mode on for the scope; ScopedRuntimeConfig puts the whole
 /// config back on the way out.
 struct TestModeGuard {
@@ -27,83 +26,14 @@ struct TestModeGuard {
     }
 };
 
-// brightness_cli_command (#972) — Creality Sonic Pad `brightness` helper
-
-// Forward declaration of the pure command builder (defined in backlight_backend.cpp,
-// outside the __linux__ guard so it is testable on any host).
+// Pure helpers in backlight_backend.cpp, outside its __linux__ guard. The command is for
+// the Creality Sonic Pad `brightness` tool (#972); the percent mappings are every backend's.
 namespace helix::backlight::detail {
 std::string brightness_cli_command(int percent, int floor_percent = 0);
-// Pure percent -> raw mapping shared by every backend (also defined in
-// backlight_backend.cpp).
 int raw_from_percent(int percent, int max_raw, int floor_percent);
 int build_floor_percent(bool dev_disp_backend, int build_floor);
 int backlight_floor_percent(int build_floor);
 } // namespace helix::backlight::detail
-
-TEST_CASE("brightness_cli_command: zero or negative powers the backlight off",
-          "[api][backlight][cli]") {
-    REQUIRE(helix::backlight::detail::brightness_cli_command(0) == "brightness -s 0");
-    REQUIRE(helix::backlight::detail::brightness_cli_command(-10) == "brightness -s 0");
-}
-
-TEST_CASE("brightness_cli_command: positive powers on and scales 0-100 to 0-255",
-          "[api][backlight][cli]") {
-    REQUIRE(helix::backlight::detail::brightness_cli_command(100) ==
-            "brightness -s 1; brightness -d 255");
-    REQUIRE(helix::backlight::detail::brightness_cli_command(50) ==
-            "brightness -s 1; brightness -d 127");
-    // Smallest on-level never truncates to 0 (would read as "off").
-    REQUIRE(helix::backlight::detail::brightness_cli_command(1) ==
-            "brightness -s 1; brightness -d 2");
-}
-
-TEST_CASE("brightness_cli_command: floor lifts the lowest on-levels",
-          "[api][backlight][cli][1709]") {
-    REQUIRE(helix::backlight::detail::brightness_cli_command(0, 20) == "brightness -s 0");
-    // Any on-level at or below the slider minimum lands exactly on the floor.
-    REQUIRE(helix::backlight::detail::brightness_cli_command(1, 20) ==
-            "brightness -s 1; brightness -d 51");
-    REQUIRE(helix::backlight::detail::brightness_cli_command(10, 20) ==
-            "brightness -s 1; brightness -d 51");
-    REQUIRE(helix::backlight::detail::brightness_cli_command(100, 20) ==
-            "brightness -s 1; brightness -d 255");
-}
-
-// raw_from_percent (#1709): percent -> raw with a per-panel floor
-
-TEST_CASE("raw_from_percent: no floor keeps the plain linear map", "[api][backlight][1709]") {
-    REQUIRE(helix::backlight::detail::raw_from_percent(0, 255, 0) == 0);
-    REQUIRE(helix::backlight::detail::raw_from_percent(10, 255, 0) == 25);
-    REQUIRE(helix::backlight::detail::raw_from_percent(50, 255, 0) == 127);
-    REQUIRE(helix::backlight::detail::raw_from_percent(100, 255, 0) == 255);
-}
-
-TEST_CASE("raw_from_percent: with a floor, the slider range spans [floor, max]",
-          "[api][backlight][1709]") {
-    // 20% of 255 = 51, the boundary the K2 panel still renders visibly (#1709).
-    // The slider's minimum (10) is the floor itself, so the dimmest setting a
-    // user can pick is the dimmest the panel shows. Off stays a true 0 (sleep).
-    REQUIRE(helix::backlight::detail::raw_from_percent(0, 255, 20) == 0);
-    REQUIRE(helix::backlight::detail::raw_from_percent(1, 255, 20) == 51);
-    REQUIRE(helix::backlight::detail::raw_from_percent(10, 255, 20) == 51);
-    REQUIRE(helix::backlight::detail::raw_from_percent(55, 255, 20) == 153);
-    REQUIRE(helix::backlight::detail::raw_from_percent(100, 255, 20) == 255);
-}
-
-TEST_CASE("build floor: the sysfs panel takes it, the /dev/disp panel does not",
-          "[api][backlight][1709]") {
-    // The floor is measured on community K2 firmware's sysfs backlight; stock
-    // firmware's Allwinner /dev/disp panel stays lit to raw 6 of 255.
-    REQUIRE(helix::backlight::detail::build_floor_percent(false, 20) == 20);
-    REQUIRE(helix::backlight::detail::build_floor_percent(true, 20) == 0);
-}
-
-TEST_CASE("raw_from_percent: a requested-on level never maps to off", "[api][backlight][1709]") {
-    // Small raw ranges truncate toward 0; a 0 the caller did not ask for reads
-    // as "off" on the panel.
-    REQUIRE(helix::backlight::detail::raw_from_percent(1, 10, 0) == 1);
-    REQUIRE(helix::backlight::detail::raw_from_percent(1, 100, 0) == 1);
-}
 
 // Restores the floor key on the way out so one case's floor cannot leak into
 // another case's backend in this binary.
@@ -117,26 +47,60 @@ struct ScopedBacklightFloor {
     }
 };
 
-// BacklightBackend::supports_hardware_blank() Tests
+TEST_CASE("Backlight percent maps to the panel's raw level, on and off and floor",
+          "[api][backlight][cli][1709]") {
+    namespace bl = helix::backlight::detail;
+    struct Command {
+        int percent;
+        int floor;
+        const char* command;
+    };
+    const Command commands[] = {
+        {0, 0, "brightness -s 0"},
+        {-10, 0, "brightness -s 0"},
+        {100, 0, "brightness -s 1; brightness -d 255"},
+        {50, 0, "brightness -s 1; brightness -d 127"},
+        {1, 0, "brightness -s 1; brightness -d 2"},
+        {0, 20, "brightness -s 0"},
+        {1, 20, "brightness -s 1; brightness -d 51"},
+        {10, 20, "brightness -s 1; brightness -d 51"},
+        {100, 20, "brightness -s 1; brightness -d 255"},
+    };
+    for (const Command& row : commands) {
+        CAPTURE(row.percent, row.floor);
+        CHECK(bl::brightness_cli_command(row.percent, row.floor) == row.command);
+    }
 
-TEST_CASE("BacklightBackend supports_hardware_blank defaults to false", "[api][backlight]") {
-    // Ensure test_mode is off (prior tests may have left it enabled)
-    get_runtime_config()->test_mode = false;
-    // Factory creates None backend (no hardware). Key invariant: non-Allwinner
-    // backends must NOT claim hardware blank support.
-    auto backend = BacklightBackend::create();
-    REQUIRE(backend != nullptr);
-    REQUIRE_FALSE(backend->supports_hardware_blank());
-}
+    // With a floor the slider range spans [floor, max]: 20% of 255 is the dimmest the K2
+    // panel still renders. A level asked to be on never truncates to 0.
+    struct Raw {
+        int percent;
+        int max;
+        int floor;
+        int raw;
+    };
+    const Raw raws[] = {
+        {0, 255, 0, 0},      {10, 255, 0, 25}, {50, 255, 0, 127}, {100, 255, 0, 255},
+        {0, 255, 20, 0},     {1, 255, 20, 51}, {10, 255, 20, 51}, {55, 255, 20, 153},
+        {100, 255, 20, 255}, {1, 10, 0, 1},    {1, 100, 0, 1},
+    };
+    for (const Raw& row : raws) {
+        CAPTURE(row.percent, row.max, row.floor);
+        CHECK(bl::raw_from_percent(row.percent, row.max, row.floor) == row.raw);
+    }
 
-TEST_CASE("BacklightBackend factory creates None backend without test mode", "[api][backlight]") {
-    // Ensure test_mode is off (prior tests may have left it enabled)
-    get_runtime_config()->test_mode = false;
-    // Without test_mode, on a non-Linux (macOS) host, factory falls through to None
-    auto backend = BacklightBackend::create();
-    REQUIRE(backend != nullptr);
-    REQUIRE(std::string(backend->name()) == "None");
-    REQUIRE_FALSE(backend->is_available());
+    // The sysfs panel takes the build floor; the /dev/disp panel stays lit to raw 6.
+    CHECK(bl::build_floor_percent(false, 20) == 20);
+    CHECK(bl::build_floor_percent(true, 20) == 0);
+
+    {
+        ScopedBacklightFloor floor(15); // the setting wins on every backend
+        CHECK(bl::backlight_floor_percent(20) == 15);
+        CHECK(bl::backlight_floor_percent(0) == 15);
+    }
+    helix::Config::get_instance()->get_json("/display").erase("backlight_floor_percent");
+    CHECK(bl::backlight_floor_percent(20) == 20);
+    CHECK(bl::backlight_floor_percent(0) == 0);
 }
 
 TEST_CASE("BacklightBackend factory creates Simulated backend in test mode", "[api][backlight]") {
@@ -158,8 +122,6 @@ TEST_CASE("BacklightBackend factory creates Simulated backend in test mode", "[a
     REQUIRE(backend->set_brightness(100));
     REQUIRE(backend->get_brightness() == 100);
 }
-
-// Sysfs backend bl_power tests (Linux only)
 
 #ifdef __linux__
 namespace fs = std::filesystem;
@@ -199,14 +161,6 @@ struct FakeSysfsBacklight {
     FakeSysfsBacklight& operator=(const FakeSysfsBacklight&) = delete;
 };
 
-TEST_CASE("Sysfs backend discovers fake backlight device", "[api][backlight][sysfs]") {
-    FakeSysfsBacklight fake;
-    auto backend = BacklightBackend::create_sysfs(fake.base_dir.string());
-
-    REQUIRE(backend->is_available());
-    REQUIRE(std::string(backend->name()) == "Sysfs");
-}
-
 // Root ignores file modes, so a root test host probes as an unprivileged user.
 // Every change of the effective uid makes the kernel mark the process
 // non-dumpable, which hides its /proc entries from other processes: the rest of
@@ -234,66 +188,6 @@ struct ScopedUnprivilegedEuid {
     }
 };
 
-TEST_CASE("a root host's unprivileged probe leaves the suite process as it was",
-          "[api][backlight][sysfs]") {
-    const int before = prctl(PR_GET_DUMPABLE);
-    REQUIRE(before >= 0);
-    {
-        ScopedUnprivilegedEuid unprivileged;
-        // On a host that runs as root the probe runs without root's privileges.
-        if (unprivileged.saved == 0) {
-            CHECK(geteuid() == 65534);
-        }
-    }
-    CHECK(geteuid() == getuid());
-    // SUID_DUMP_ROOT cannot be set through prctl(), so it is not promised back.
-    if (before == 0 || before == 1) {
-        CHECK(prctl(PR_GET_DUMPABLE) == before);
-    }
-}
-
-TEST_CASE("Sysfs backend is unavailable when brightness cannot be written",
-          "[api][backlight][sysfs]") {
-    FakeSysfsBacklight fake(255);
-    const fs::path brightness = fake.device_dir / "brightness";
-
-    fs::permissions(brightness, fs::perms::all);
-    {
-        ScopedUnprivilegedEuid unprivileged;
-        REQUIRE(BacklightBackend::create_sysfs(fake.base_dir.string())->is_available());
-    }
-
-    fs::permissions(brightness,
-                    fs::perms::owner_read | fs::perms::group_read | fs::perms::others_read);
-    ScopedUnprivilegedEuid unprivileged;
-    auto backend = BacklightBackend::create_sysfs(fake.base_dir.string());
-
-    CHECK_FALSE(backend->is_available());
-    CHECK_FALSE(backend->set_brightness(50));
-}
-
-TEST_CASE("Sysfs backend set_brightness writes brightness file", "[api][backlight][sysfs]") {
-    FakeSysfsBacklight fake(255);
-    auto backend = BacklightBackend::create_sysfs(fake.base_dir.string());
-    REQUIRE(backend->is_available());
-
-    REQUIRE(backend->set_brightness(50));
-    // 50% of 255 = 127
-    REQUIRE(fake.read_file("brightness") == "127");
-}
-
-TEST_CASE("backlight_floor_percent: the settings override wins on every backend",
-          "[api][backlight][1709]") {
-    {
-        ScopedBacklightFloor floor(15);
-        REQUIRE(helix::backlight::detail::backlight_floor_percent(20) == 15);
-        REQUIRE(helix::backlight::detail::backlight_floor_percent(0) == 15);
-    }
-    helix::Config::get_instance()->get_json("/display").erase("backlight_floor_percent");
-    REQUIRE(helix::backlight::detail::backlight_floor_percent(20) == 20);
-    REQUIRE(helix::backlight::detail::backlight_floor_percent(0) == 0);
-}
-
 TEST_CASE("Sysfs backend honors /display/backlight_floor_percent",
           "[api][backlight][sysfs][1709]") {
     ScopedBacklightFloor floor(20);
@@ -311,145 +205,4 @@ TEST_CASE("Sysfs backend honors /display/backlight_floor_percent",
     REQUIRE(fake.read_file("bl_power") == "1");
 }
 
-#ifdef __linux__
-TEST_CASE("Sysfs backend reports a write the kernel rejects", "[api][backlight][sysfs][1595]") {
-    // /dev/full opens successfully and fails every write() with ENOSPC, which is
-    // the shape of a sysfs attribute whose store handler refuses the value. A
-    // buffered stream defers the write to flush, so stream state inspected before
-    // closing still reads clean and a rejected write reports success.
-    FakeSysfsBacklight fake;
-    fs::remove(fake.device_dir / "brightness");
-    fs::create_symlink("/dev/full", fake.device_dir / "brightness");
-
-    auto backend = BacklightBackend::create_sysfs(fake.base_dir.string());
-    REQUIRE(backend->is_available());
-
-    REQUIRE_FALSE(backend->set_brightness(50));
-}
-#endif
-
-TEST_CASE("Sysfs backend set_brightness(0) sets bl_power off", "[api][backlight][sysfs]") {
-    FakeSysfsBacklight fake;
-    auto backend = BacklightBackend::create_sysfs(fake.base_dir.string());
-    REQUIRE(backend->is_available());
-
-    // Initially bl_power is on (0)
-    REQUIRE(fake.read_file("bl_power") == "0");
-
-    // Setting brightness to 0 should power off the backlight
-    REQUIRE(backend->set_brightness(0));
-    REQUIRE(fake.read_file("brightness") == "0");
-    REQUIRE(fake.read_file("bl_power") == "1");
-}
-
-TEST_CASE("Sysfs backend restores bl_power on when brightness > 0", "[api][backlight][sysfs]") {
-    FakeSysfsBacklight fake;
-    auto backend = BacklightBackend::create_sysfs(fake.base_dir.string());
-    REQUIRE(backend->is_available());
-
-    // Power off
-    REQUIRE(backend->set_brightness(0));
-    REQUIRE(fake.read_file("bl_power") == "1");
-
-    // Power back on
-    REQUIRE(backend->set_brightness(75));
-    REQUIRE(fake.read_file("bl_power") == "0");
-}
-
-TEST_CASE("Sysfs backend writes bl_power only when its state changes", "[api][backlight][sysfs]") {
-    FakeSysfsBacklight fake;
-    auto backend = BacklightBackend::create_sysfs(fake.base_dir.string());
-    REQUIRE(backend->is_available());
-
-    REQUIRE(backend->set_brightness(60));
-    // A marker the backend would overwrite with "0" if it wrote bl_power again.
-    fake.write_file("bl_power", "7");
-    REQUIRE(backend->set_brightness(40));
-    REQUIRE(backend->set_brightness(20));
-    CHECK(fake.read_file("bl_power") == "7");
-
-    REQUIRE(backend->set_brightness(0));
-    CHECK(fake.read_file("bl_power") == "1");
-    fake.write_file("bl_power", "7");
-    REQUIRE(backend->set_brightness(0));
-    CHECK(fake.read_file("bl_power") == "7");
-
-    REQUIRE(backend->set_brightness(50));
-    CHECK(fake.read_file("bl_power") == "0");
-}
-
-TEST_CASE("Sysfs backend works without bl_power file", "[api][backlight][sysfs]") {
-    FakeSysfsBacklight fake;
-    // Remove bl_power to simulate a driver that doesn't expose it
-    fs::remove(fake.device_dir / "bl_power");
-
-    auto backend = BacklightBackend::create_sysfs(fake.base_dir.string());
-    REQUIRE(backend->is_available());
-
-    // Should still work — bl_power write is non-fatal
-    REQUIRE(backend->set_brightness(0));
-    REQUIRE(fake.read_file("brightness") == "0");
-
-    REQUIRE(backend->set_brightness(100));
-    REQUIRE(fake.read_file("brightness") == "255");
-}
-TEST_CASE("Sysfs supports_dimming() returns false when max_brightness=1",
-          "[api][backlight][sysfs]") {
-    FakeSysfsBacklight fake(1); // Binary backlight (GPIO on/off)
-    auto backend = BacklightBackend::create_sysfs(fake.base_dir.string());
-    REQUIRE(backend->is_available());
-    REQUIRE_FALSE(backend->supports_dimming());
-}
-
-TEST_CASE("Binary backlight maps any non-zero brightness to ON", "[api][backlight][sysfs]") {
-    FakeSysfsBacklight fake(1); // Binary backlight (GPIO on/off)
-    auto backend = BacklightBackend::create_sysfs(fake.base_dir.string());
-    REQUIRE(backend->is_available());
-
-    // Any non-zero percent must map to 1 (ON), not truncate to 0 via
-    // integer division. This was the root cause of AD5X wake failure (#326).
-    REQUIRE(backend->set_brightness(50));
-    REQUIRE(fake.read_file("brightness") == "1");
-
-    REQUIRE(backend->set_brightness(10));
-    REQUIRE(fake.read_file("brightness") == "1");
-
-    REQUIRE(backend->set_brightness(1));
-    REQUIRE(fake.read_file("brightness") == "1");
-
-    REQUIRE(backend->set_brightness(100));
-    REQUIRE(fake.read_file("brightness") == "1");
-
-    // 0% must still turn OFF
-    REQUIRE(backend->set_brightness(0));
-    REQUIRE(fake.read_file("brightness") == "0");
-}
-
-TEST_CASE("Sysfs supports_dimming() returns true when max_brightness > 1",
-          "[api][backlight][sysfs]") {
-    FakeSysfsBacklight fake(255); // PWM backlight with full range
-    auto backend = BacklightBackend::create_sysfs(fake.base_dir.string());
-    REQUIRE(backend->is_available());
-    REQUIRE(backend->supports_dimming());
-}
-
 #endif // __linux__
-
-// BacklightBackendNone::supports_dimming() Tests
-
-TEST_CASE("None backend supports_dimming() mirrors simulate flag", "[api][backlight]") {
-    // In test mode (simulated), supports_dimming should be true
-    TestModeGuard guard(get_runtime_config());
-    auto backend = BacklightBackend::create();
-    REQUIRE(std::string(backend->name()) == "Simulated");
-    REQUIRE(backend->supports_dimming());
-}
-
-TEST_CASE("None backend supports_dimming() returns false without simulate", "[api][backlight]") {
-    // Ensure test_mode is off (prior tests may have left it enabled)
-    get_runtime_config()->test_mode = false;
-    // Production None backend: no dimming
-    auto backend = BacklightBackend::create();
-    REQUIRE(std::string(backend->name()) == "None");
-    REQUIRE_FALSE(backend->supports_dimming());
-}

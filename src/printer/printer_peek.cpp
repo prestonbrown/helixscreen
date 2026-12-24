@@ -285,7 +285,6 @@ void PrinterPeek::recompute_time_left() {
     PrintEtaInputs in;
     in.progress_fraction = progress;
     in.progress_pct = progress > 0.0 ? static_cast<int>(progress * 100.0) : 0;
-    in.file_fraction = status_.file_progress;
     in.print_duration_s = status_.print_duration_s;
     if (status_.metadata_for == status_.filename) {
         in.slicer_estimate_s = status_.slicer_estimate_s;

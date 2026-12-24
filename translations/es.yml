@@ -80,6 +80,7 @@ translations:
   : "La impresora referencia X e Y si hace falta y luego lleva el cabezal contra el cortador para localizar su posición. Descargue antes el filamento."
   ? "The printer homes X and Y, moves the toolhead to the middle of the bed and sets each belt with its tensioner. The motors are released when it finishes, so home before moving the printer."
   : "La impresora referencia X e Y, lleva el cabezal al centro de la cama y ajusta cada correa con su tensor. Al terminar, los motores quedan liberados, así que haga home antes de mover la impresora."
+  'Link the tag on {} to Spoolman spool #{}? The printer then knows the spool when it reads the tag.': '¿Vincular la etiqueta de {} a la bobina #{} de Spoolman? Así la impresora reconocerá la bobina al leer la etiqueta.'
   'Link to a {}': 'Vincular a {}'
   'PRESETS: {}': 'PREAJUSTES: {}'
   'Printing label on {}...': 'Imprimiendo etiqueta en {}...'
@@ -529,6 +530,7 @@ translations:
   Another extruder found. Is it a tool?: 'Se encontró otro extrusor. ¿Es una herramienta?'
   Another filament is already in the toolhead, so the Box will not feed {}.: Ya hay otro filamento en el cabezal, así que la Caja no alimentará {}.
   Another filament operation is heating the nozzle.: "Otra operación de filamento está calentando la boquilla."
+  Another lane is loaded. Feed in steps of 20 mm or less.: "Hay otro carril cargado. Avanza en pasos de 20 mm o menos."
   Another print is in progress.: 'Hay otra impresión en curso.'
   Another tool was selected.: 'Se seleccionó otra herramienta.'
   Another toolhead is active: 'Otro cabezal está activo'
@@ -540,7 +542,6 @@ translations:
   App Background: Fondo de la Aplicación
   App startup encountered an error. Some features may be unavailable.: El inicio de la aplicación encontró un error. Algunas funciones pueden no estar disponibles.
   Appearance: Apariencia
-  Appearance & Region: "Apariencia y región"
   'Applied for this session only: {}': "Aplicado solo en esta sesión: {}"
   ? "Applied to {} as linear_advance, the nonlinear model's high-speed slope. Klipper forgets it on restart: enter {} as linear_advance in the extruder's config section."
   : "Aplicado a {} como linear_advance, la pendiente de alta velocidad del modelo no lineal. Klipper lo olvida al reiniciar: introduce {} como linear_advance en la sección del extrusor de la configuración."
@@ -687,6 +688,7 @@ translations:
   Bed Screws: Tornillos de Cama
   Bed Temp: Temp. Cama
   Bed Temperature: Temperatura de Cama
+  Bed check sensitivity: "Sensibilidad de la comprobación de cama"
   Bed check turned off: 'Comprobación de cama desactivada'
   Bed clear · Start next: 'Cama libre · Iniciar siguiente'
   'Bed cooling, spools still on the bed:': 'La cama se enfría, las bobinas siguen encima:'
@@ -1048,6 +1050,7 @@ translations:
   : 'Cambia ajustes de la impresora a través de Moonraker, incluida la subida, reescritura y borrado de archivos en la carpeta de configuración de la impresora.'
   Change the name or the linked spool in Spoolman.: "Cambia el nombre o la bobina vinculada en Spoolman."
   Change tool: Cambiar herramienta
+  Changed for now, but the choice could not be saved and may not last: 'Cambiado por ahora, pero no se pudo guardar la elección y puede que no se mantenga'
   Changes apply immediately. Adjust during print for tuning.: Los cambios se aplican inmediatamente. Ajuste durante la impresión para afinar.
   Changes are temporary and reset on printer reboot: Los cambios son temporales y se reinician al reiniciar la impresora
   Changes printer.cfg and restarts Klipper first: Primero cambia printer.cfg y reinicia Klipper
@@ -1169,7 +1172,7 @@ translations:
   Choose display language: Elija el idioma de visualización
   Choose head: Elegir cabezal
   Choose how frames are captured during printing: Elija cómo se capturan los cuadros durante la impresión
-  Choose rendering mode for G-code visualization: Elija el modo de renderizado para la visualización de G-code
+  How the G-code preview is drawn. K1 printers show the thumbnail during a print.: "Cómo se dibuja la vista previa del G-code. Las impresoras K1 muestran la miniatura durante la impresión."
   Choose rendering mode for bed mesh visualization: Elija el modo de renderizado para la visualización de malla de cama
   Choose sound style: Elegir estilo de sonido
   ? Choose the model that matches your printer. This sets the print macros, fan roles and calibration behavior HelixScreen uses.
@@ -1473,6 +1476,8 @@ translations:
   "Load and unload": "Cargar y descargar"
   ? Load or unload in shorter steps, or raise max_extrude_only_distance in the extruder section. Check that the slicer and the start G-code agree on relative or absolute extrusion.
   : Carga o descarga en pasos más cortos, o sube max_extrude_only_distance en la sección del extrusor. Comprueba que el laminador y el G-code de inicio coincidan en extrusión relativa o absoluta.
+  'Load sensor: clear': "Sensor de carga: libre"
+  'Load sensor: filament': "Sensor de carga: filamento"
   Load stopped: Carga detenida
   "Load, unload, purge, and extrude filament": "Cargar, descargar, purgar y extruir filamento"
   Load {}: 'Cargar {}'
@@ -1580,6 +1585,9 @@ translations:
   Creality CFS: Creality CFS
   Creality K1: Creality K1
   Creality K2 Plus: Creality K2 Plus
+  Creality Print and Cloud: 'Creality Print y Cloud'
+  Creality's services did not start: 'Los servicios de Creality no se iniciaron'
+  Creality's services did not stop: 'Los servicios de Creality no se detuvieron'
   Create New Filament: Crear Nuevo Filamento
   Create New Vendor: Crear Nuevo Proveedor
   Create Spool: Crear Bobina
@@ -1869,6 +1877,8 @@ translations:
   Emergency stop pressed: Parada de emergencia pulsada
   Empty: Vacío
   Empty slots disable the associated functionality: Las ranuras vacías desactivan la funcionalidad asociada
+  'Empty: feed filament to load': "Vacío: avanza el filamento para cargar"
+  'Empty: insert filament to load': 'Vacío: inserta filamento para cargar'
   Enable: Activar
   Enable Brush Wipe: 'Activar limpieza con cepillo'
   Enable Bypass: Activar Bypass
@@ -2209,6 +2219,7 @@ translations:
   'Features: ': 'Características: '
   Feed: 'Avanzar'
   Feed Assist: 'Asistencia de alimentación'
+  Feed Filament: "Avanzar filamento"
   Feed assist and bypass macros: 'Asistencia de avance y macros de bypass'
   Feed assist and debug tools: Asistencia de avance y herramientas de depuración
   Feed failed: Falló la alimentación
@@ -2231,6 +2242,7 @@ translations:
   Filament Grade Mismatch: El grado del filamento no coincide
   Filament Humidity: Humedad del Filamento
   Filament In The Toolhead: Filamento en el cabezal
+  Filament is still in {}. Pull it out by hand.: 'Todavía hay filamento en {}. Sácalo a mano.'
   Filament Jam: 'Atasco de filamento'
   Filament Management: 'Gestión de filamento'
   Filament Mapping: Mapeo de Filamento
@@ -2579,6 +2591,7 @@ translations:
   Heat the nozzle to the filament's printing temperature, wait for it to get there, then try again.: Calienta la boquilla a la temperatura de impresión del filamento, espera a que llegue e inténtalo de nuevo.
   Heat the nozzle to the print temperature, then resume.: Calienta la boquilla a la temperatura de impresión y reanuda.
   Heat the nozzle, pull the filament out by hand at the toolhead and check the cutter blade, then try again.: Calienta la boquilla, saca el filamento a mano por el cabezal y revisa la cuchilla del cortador, e inténtalo de nuevo.
+  Heat to %s to purge or extrude: 'Calienta a %s para purgar o extruir'
   Heat to at least %s for filament operations: Calienta a al menos %s para operaciones de filamento
   Heat {} above {} before resuming: Caliente {} por encima de {} antes de reanudar
   Heatbed Temperature: Temperatura de Cama Caliente
@@ -2649,6 +2662,7 @@ translations:
   HelixScreen is detecting your display orientation: HelixScreen está detectando la orientación de su pantalla
   ? HelixScreen removes its [include helix-plr/*.cfg] lines from printer.cfg. A backup is kept beside printer.cfg, and Klipper must restart for it to take effect. A resume then uses the printer's default mesh profile.
   : HelixScreen elimina sus líneas [include helix-plr/*.cfg] de printer.cfg. Junto a printer.cfg se guarda una copia de seguridad, y Klipper debe reiniciarse para que surta efecto. Una reanudación usará entonces el perfil de malla predeterminado de la impresora.
+  HelixScreen restarts when you press Next, to apply the new size.: "HelixScreen se reinicia al pulsar Siguiente para aplicar el nuevo tamaño."
   HelixScreen will integrate with your filament changer for multi-spool/color print operations.: HelixScreen se integrará con su cambiador de filamento para operaciones de impresión multi-bobina/color.
   HelixScreen writes this to printer.cfg and restarts Klipper. The printer will briefly disconnect.: HelixScreen escribirá esto en printer.cfg y reiniciará Klipper. La impresora se desconectará brevemente.
   HelixScreen {} is available — tap Update: HelixScreen {} está disponible — toque Actualizar
@@ -2665,9 +2679,12 @@ translations:
   Hide Firmware Noise: Ocultar Ruido del Firmware
   Hide Temperature Reports: Ocultar Reportes de Temperatura
   Hide the on-screen keyboard while a USB keyboard is attached: Ocultar el teclado en pantalla mientras haya un teclado USB conectado
+  High: "Alta"
   High Flow needs a 0.4 mm nozzle: "High Flow requiere una boquilla de 0,4 mm"
   High Fly: 'Sobre las nubes'
   High Water Mark: Marca de máximo histórico
+  High flags a problem sooner: "Alta detecta un problema antes"
+  High flags objects on the bed sooner: "Alta detecta objetos en la cama antes"
   High-temp: 'Alta temperatura'
   Hold anywhere to cancel: Mantén pulsado en cualquier lugar para cancelar
   Hold slicer prints that do not fit: 'Retener impresiones del laminador que no caben'
@@ -3205,10 +3222,12 @@ translations:
   Listen to all theme sounds: Escucha todos los sonidos del tema
   Listening: 'Escuchando'
   Listening to the room: 'Escuchando el entorno'
+  "Live": "En vivo"
   Live Z-offset, with baby steps and Save: Z-Offset en vivo, con pasos finos y Guardar
   Live now, until Klipper restarts: "Activo ahora, hasta que Klipper se reinicie"
   Live view from your webcam: Vista en vivo de tu webcam
   Load: Cargar
+  Load & Resume: 'Cargar y reanudar'
   Load Cell: 'Celda de carga'
   Load Cells: 'Celdas de carga'
   Load Extruder: 'Cargar extrusor'
@@ -3303,6 +3322,7 @@ translations:
   Loud: "Ruidoso"
   Loud and hot at times.: Ruidoso y caliente a ratos.
   Loud at times.: Ruidoso a ratos.
+  Low: "Baja"
   Low Memory: Memoria baja
   Lower: Bajar
   Lower bed: "Bajar cama"
@@ -3551,6 +3571,7 @@ translations:
   Move the printhead to the middle and the bed to the bottom by hand.: "Mueve a mano el cabezal al centro y la cama hasta abajo."
   Move the toolhead end to end by hand to spread it.: "Mueve el cabezal a mano de extremo a extremo para repartirlo."
   'Move the toolhead, home axes, level the bed, and fine-tune temperatures, fans, and other motion settings.': 'Mueve el cabezal, haz origen de los ejes, nivela la cama y ajusta temperaturas, ventiladores y otros parámetros de movimiento.'
+  Move this tag?: '¿Mover esta etiqueta?'
   Move would go past the printer's limits: El movimiento superaría los límites de la impresora
   Moved: 'Movido'
   ? Moves the print head to measure vibration frequencies on each axis. Takes 2-3 minutes. The printer will make noise — this is normal.
@@ -3591,6 +3612,7 @@ translations:
   Name, image and model: Nombre, imagen y modelo
   'Name:': 'Nombre:'
   Named actions in the LED Controls widget. Not shown under LED selection.: Acciones con nombre en el widget de Controles LED. No se muestran en la selección de LED.
+  Needed for Creality Print and the Creality Cloud app. Uses about 25 MB of memory.: 'Necesario para Creality Print y la app Creality Cloud. Usa unos 25 MB de memoria.'
   Needed for Web Setup, and for control when required: 'Necesario para Web Setup y para el control cuando se requiere'
   ? Naming the part fan lets MPC account for its cooling. Klipper restarts, then this heater is calibrated. That takes several minutes at temperature.
   : 'Indicar el ventilador de pieza permite a MPC tener en cuenta su refrigeración. Klipper se reinicia y después se calibra este calentador. Tarda varios minutos a temperatura.'
@@ -3852,6 +3874,7 @@ translations:
   'Not undone: the printer changed since that save.': 'No deshecho: la impresora cambió desde ese guardado.'
   'Not undone: {}': 'No deshecho: {}'
   Not while printing: 'No durante la impresión'
+  "Not while printing: starting or stopping Creality's services could disturb the print": 'No durante una impresión: iniciar o detener los servicios de Creality podría afectar la impresión'
   Not yet available on this display: 'Aún no disponible en esta pantalla'
   Not yet calibrated: Aún no calibrado
   Note where the left side looks best and where the front looks best. When they match, that height is the answer.: "Anota dónde se ve mejor el lado izquierdo y dónde se ve mejor la parte delantera. Cuando coinciden, esa altura es la respuesta."
@@ -4156,6 +4179,7 @@ translations:
   Pick the Lane Here: 'Elegir el carril aquí'
   Pick the best band: Elige la mejor franja
   Pick the material below: Elige el material abajo
+  Pick the size and look of the screen. You can change these later in Settings.: "Elige el tamaño y el aspecto de la pantalla. Puedes cambiarlos más tarde en Ajustes."
   Pick up: 'Montar'
   Pick up and park each tool in turn: Tomar y aparcar cada herramienta por turno
   Pick up the tool, heat it, and pull the filament out: "Toma la herramienta, caliéntala y saca el filamento"
@@ -4416,6 +4440,7 @@ translations:
   Printer not ready: Impresora no lista
   Printer power: "Potencia de la impresora"
   Printer ready: Impresora lista
+  Printer recognized: "Impresora reconocida"
   Printer reconnected before the save finished: 'La impresora se reconectó antes de terminar de guardar'
   Printer status unknown: 'Estado de la impresora desconocido'
   Printer type mismatch: El tipo de impresora no coincide
@@ -4517,9 +4542,11 @@ translations:
   Purging...: Purgando...
   Push it in by hand and extrude until it comes out: 'Introdúcelo a mano y extruye hasta que salga'
   Push it in by hand and load until plastic comes out: 'Introdúcelo a mano y carga hasta que salga plástico'
+  Push new filament into {}, then tap Resume.: 'Inserta filamento nuevo en {} y luego toca Reanudar.'
   Push the cleaning filament into the extruder until it stops, then tap Extrude.: "Empuje el filamento de limpieza en el extrusor hasta el tope y pulse Extruir."
   Push the filament into the extruder until it stops. It is gripped automatically, or tap Extrude.: "Empuja el filamento dentro del extrusor hasta que se detenga. Se sujeta automáticamente, o pulsa Extruir."
   Push the filament into the head until the extruder grabs it, then try again.: 'Empuja el filamento en el cabezal hasta que el extrusor lo agarre e inténtalo de nuevo.'
+  Push the filament into the lane, then feed until the load sensor reads it.: "Empuja el filamento dentro del carril y avanza hasta que el sensor de carga lo detecte."
   ? Push the filament into {} until the feeder grabs it, cut its end clean and check that the slot's sensor is not stuck, then try again.
   : Empuja el filamento en {} hasta que el alimentador lo agarre, corta su extremo limpio y comprueba que el sensor de la ranura no esté atascado, e inténtalo de nuevo.
   'Put it in:': 'Ponerla en:'
@@ -4649,6 +4676,8 @@ translations:
   Reinstall it afterwards.: 'Vuelve a instalarlo después.'
   Relative vibration: Vibración relativa
   Refresh Spoolman: 'Actualizar Spoolman'
+  Region & Units: "Región y unidades"
+  RegionUnits: RegionUnits
   Reheating...: Recalentando...
   Release Buffer Spring: 'Liberar resorte del búfer'
   Release all stepper motors. Position will be lost.: Liberar todos los motores paso a paso. Se perderá la posición.
@@ -4664,7 +4693,9 @@ translations:
   Remaining (g): Restante (g)
   Remaining Weight (g): Peso Restante (g)
   Remap tools and Endless Spool backups: "Reasignar herramientas y reservas de bobina infinita"
+  Remember: 'Recordar'
   Remember slot spool details across an eject: Recordar los detalles de la bobina de la ranura tras una expulsión
+  Remember this tag?: '¿Recordar esta etiqueta?'
   Reminder Intervals: "Intervalos de aviso"
   Reminder intervals: "Intervalos de aviso"
   Remove: Eliminar
@@ -5210,11 +5241,10 @@ translations:
   Set how bright the screen is and when it rests. You can change any of these later in Settings.: 'Elige el brillo de la pantalla y cuándo descansa. Puedes cambiarlo más tarde en Ajustes.'
   Set local timezone for time display: Establecer zona horaria local para la hora
   Set logging verbosity for troubleshooting: Establecer el nivel de detalle del registro para solución de problemas
-  Set material: Definir material
   Set max_accel to your highest.: Ajusta max_accel a tu valor más alto.
   Set temperature between {} and {}: Establezca una temperatura entre {} y {}
   Set the X and Y belts with the motorized tensioners: "Ajustar las correas X e Y con los tensores motorizados"
-  Set the clock, theme and units. You can change any of these later in Settings.: "Configura el reloj, el tema y las unidades. Puedes cambiarlos más tarde en Ajustes."
+  Set the clock, date and units. You can change any of these later in Settings.: "Configura el reloj, la fecha y las unidades. Puedes cambiarlos más tarde en Ajustes."
   ? Set the filament type and color by hand for this slot. If the tag should be readable, re-seat the spool with its label facing the reader once the box is idle
   : Ajuste a mano el tipo y el color del filamento para esta ranura. Si la etiqueta debería poder leerse, vuelva a colocar la bobina con la etiqueta hacia el lector cuando la caja esté inactiva
   Set the filament type for this head in the filament panel, then resume.: 'Asigna el tipo de filamento de este cabezal en el panel de filamento y reanuda.'
@@ -5349,6 +5379,8 @@ translations:
   Snapmaker SnapSwap: Snapmaker SnapSwap
   Snapmaker U1: Snapmaker U1
   Snapshot only: Solo instantánea
+  "Snapshots, 2 per second": "Instantáneas, 2 por segundo"
+  "Snapshots, every %d s": "Instantáneas, cada %d s"
   Soak: "Remojo"
   Soaking hot enough to melt what is left in the nozzle.: "Remojo a temperatura suficiente para fundir lo que queda en la boquilla."
   Soft: Suave
@@ -5372,6 +5404,7 @@ translations:
   Spaghetti Detection: Detección de spaghetti
   Spaghetti detected: Spaghetti detectado
   Spaghetti detected (%d%%): Spaghetti detectado (%d%%)
+  Spaghetti sensitivity: "Sensibilidad de spaghetti"
   Speaker: Altavoz
   Speed: Velocidad
   Speed & Flow in mm/s: "Velocidad y flujo en mm/s"
@@ -5482,6 +5515,7 @@ translations:
   Start the calibration again from the screen.: 'Vuelve a iniciar la calibración desde la pantalla.'
   Started: Iniciado
   Starting: 'Iniciando'
+  Starting Creality's services...: 'Iniciando los servicios de Creality...'
   Starting Print...: Iniciando impresión...
   Starting download...: Iniciando descarga...
   Starting nozzle clean...: Iniciando limpieza de boquilla...
@@ -5556,6 +5590,7 @@ translations:
   Stopped between Lane and Hub: Detenido entre el carril y el Hub
   Stopped between Spool and Lane: Detenido entre la bobina y el carril
   Stopped drying %s: 'Secado detenido: %s'
+  Stopping Creality's services...: 'Deteniendo los servicios de Creality...'
   Stopping after the current test line.: 'Se detendrá tras la línea de prueba actual.'
   Stopping once the printer finishes starting: Se detiene cuando la impresora termine de iniciar
   Stopping restarted the printer, so nothing can be saved: Al detenerse se reinició la impresora, así que no se puede guardar nada
@@ -5744,6 +5779,7 @@ translations:
   That turn didn't register yet. Tighten {0} one more full turn.: "Ese giro aún no se notó. Tensa {0} una vuelta completa más."
   That was a big change. Measure again to check it.: 'Ha sido un cambio grande. Mide de nuevo para comprobarlo.'
   That was a big change. Run it again to check it.: 'Ha sido un cambio grande. Repítelo para comprobarlo.'
+  That would pass the 600 mm feed limit. Retract, or use a shorter step.: "Eso superaría el límite de avance de 600 mm. Retrae o usa un paso más corto."
   The ACE pushes the loaded filament along with the extruder. The driver turns Feed Assist on after a load: "El ACE empuja el filamento cargado junto con el extrusor. El controlador activa la asistencia de alimentación tras una carga"
   The ACE state can't be read.: "No se puede leer el estado del ACE."
   ? 'The BLTouch pin did not report the state the firmware expected: a bent or stuck pin, a self-test fault (blinking red), loose wiring, or a clone that needs its touch-mode options.'
@@ -5983,6 +6019,7 @@ translations:
   : 'La celda de carga leyó {1} g en la cama: la boquilla golpeó la impresión o una pieza se soltó. Durante una impresión, el firmware detiene la impresora.'
   The load cell would not zero: La celda de carga no se puso a cero
   The load failed without a more specific reason.: 'La carga falló sin un motivo más concreto.'
+  The load sensor reads the filament. Load it, or retract to back it out.: "El sensor de carga detecta el filamento. Cárgalo o retráelo para sacarlo."
   The loaded slot is not known yet: "La ranura cargada aún no se conoce"
   ? The loaded spool is {}, but this file was sliced for {}. Filled filament runs at a lower flow rate and needs a hardened nozzle.
   : La bobina cargada es {}, pero este archivo se laminó para {}. El filamento con relleno funciona con un caudal menor y necesita una boquilla endurecida.
@@ -6081,6 +6118,8 @@ translations:
   The printer could not work out where to resume.: La impresora no pudo determinar dónde reanudar.
   The printer did not change its bed check: 'La impresora no cambió su comprobación de cama'
   'The printer did not change its bed check: {}': 'La impresora no cambió su comprobación de cama: {}'
+  The printer did not change its detection level: "La impresora no cambió su nivel de detección"
+  'The printer did not change its detection level: {}': "La impresora no cambió su nivel de detección: {}"
   The printer did not confirm the calibration.: "La impresora no confirmó la calibración."
   The printer did not confirm the change, so it may or may not be saved. Check the setting before saving again.: "La impresora no confirmó el cambio, así que puede que esté guardado o no. Revisa el ajuste antes de volver a guardar."
   'The printer did not confirm the print started ({}). It may still start: check the printer before starting it again.': 'La impresora no confirmó el inicio de la impresión ({}). Puede que aún empiece: revisa la impresora antes de iniciarla de nuevo.'
@@ -6208,7 +6247,12 @@ translations:
   "The spool's record was saved, but not the lane: {}.": 'Se guardó el registro de la bobina, pero no el carril: {}.'
   The step didn't finish: "El paso no terminó"
   The subnet mask is not valid. Use a form such as 255.255.255.0 or 24.: 'La máscara de subred no es válida. Usa un formato como 255.255.255.0 o 24.'
+  ? 'The tag on {} belongs to Spoolman spool #{}. Move it to spool #{}? If not, the printer goes back to the old spool the next time it reads the tag.'
+  : 'La etiqueta de {} pertenece a la bobina #{} de Spoolman. ¿Pasarla a la bobina #{}? Si no, la impresora volverá a la bobina anterior la próxima vez que lea la etiqueta.'
+  'The tag on {} belongs to spool #{}. Move it to spool #{}?': 'La etiqueta de {} pertenece a la bobina #{}. ¿Pasarla a la bobina #{}?'
   The tag reader sets pressure advance on this printer, so a value saved to the spool would not be used.: 'El lector de etiquetas fija Pressure Advance en esta impresora, por lo que un valor guardado en la bobina no se usaría.'
+  'The tag was not moved: the spool or the tag changed': 'No se movió la etiqueta: la bobina o la etiqueta cambió'
+  'The tag was not remembered: the spool changed': 'No se recordó la etiqueta: la bobina cambió'
   The temperature was changed elsewhere.: "La temperatura se cambió desde otro lugar."
   The tensioners pull each belt to its target: 'Los tensores llevan cada correa a su tensión objetivo'
   The test tower is not in the printer's config yet.: "La torre de prueba aún no está en la configuración de la impresora."
@@ -6264,6 +6308,7 @@ translations:
   The unload finishes on its own, but the plate will not move.: 'La descarga termina por sí sola, pero la cama no se moverá.'
   The update ended, but the printer still offers it. Check the printer before using it.: 'La actualización terminó, pero la impresora todavía la ofrece. Revisa la impresora antes de usarla.'
   The update failed: 'La actualización falló'
+  The updater couldn't download or verify the release. Try again later.: 'El actualizador no pudo descargar ni verificar la versión. Inténtalo de nuevo más tarde.'
   The updater couldn't join WiFi. Try again when it's back.: 'El actualizador no pudo conectarse al WiFi. Inténtalo de nuevo cuando vuelva.'
   The updater stopped. Try the update again.: 'El actualizador se detuvo. Vuelve a intentar la actualización.'
   The weight was saved on the lane, but not in the spool registry.: 'El peso se guardó en el carril, pero no en el registro de bobinas.'
@@ -6327,6 +6372,8 @@ translations:
   This calibration cannot run on this printer.: "Esta calibración no puede ejecutarse en esta impresora."
   This calibration is not available on this printer: "Esta calibración no está disponible en esta impresora"
   This calibration uses the paper friction method to set your Z-offset.: Esta calibración usa el método de fricción de papel para establecer su Z-offset.
+  "This camera sends %s video, which HelixScreen can't play, so it shows snapshots.": "Esta cámara envía vídeo %s, que HelixScreen no puede reproducir, así que muestra instantáneas."
+  "This camera's video type isn't supported, so it shows snapshots.": "El tipo de vídeo de esta cámara no es compatible, así que muestra instantáneas."
   This cannot be undone.: Esta acción no se puede deshacer.
   This channel offers v{}, older than the installed v{}. Anything added since then will be removed.: 'Este canal ofrece la v{}, anterior a la v{} instalada. Todo lo añadido desde entonces se eliminará.'
   This check reads the accelerometer directly, so HelixScreen must run on the printer's own computer.: 'Esta comprobación lee el acelerómetro directamente, por lo que HelixScreen debe ejecutarse en el propio ordenador de la impresora.'
@@ -6379,6 +6426,7 @@ translations:
   ? This lane still shows as loaded, but its filament is out of the nozzle. Before printing, push it back through the extruder and extrude until it flows.
   : "Este carril aún figura como cargado, pero su filamento está fuera de la boquilla. Antes de imprimir, empújalo de nuevo por el extrusor y extruye hasta que fluya."
   This light chip controls: Este chip de luz controla
+  This looks like a {}: "Parece una {}"
   This looks like a {}, but it is set up as a {}: Esta impresora parece una {}, pero está configurada como {}
   This may take up to 30 seconds: Esto puede tardar hasta 30 segundos
   Needs file analysis, which isn't running.: "Necesita el análisis de archivos, que no está en marcha."
@@ -6416,6 +6464,7 @@ translations:
   'This printer keeps the Z offset on its own: nothing to save.': 'Esta impresora guarda el Offset Z por sí misma: no hay nada que guardar.'
   ? This printer looks like a {} ({}% confidence), but it is set up as a {}. A wrong type applies incorrect pre-print options and presets.
   : Esta impresora parece una {} ({}% de confianza), pero está configurada como {}. Un tipo erróneo aplica opciones y preajustes de preimpresión incorrectos.
+  This printer looks like a {} ({}% confidence). Choosing the model turns on its pre-print options and presets.: "Esta impresora parece una {} ({}% de confianza). Al elegir el modelo se activan sus opciones y preajustes de preimpresión."
   ? This printer runs a nonlinear pressure advance model, and a classic K tower would overwrite part of it. Use the Nonlinear tuner.
   : "Esta impresora usa un modelo de pressure advance no lineal, y una torre K clásica sobrescribiría parte de él. Usa el ajuste No lineal."
   "This printer's INDX macros are missing: {}": "A las macros de INDX de esta impresora les falta: {}"
@@ -6621,6 +6670,7 @@ translations:
   Tools: Herramientas
   Tools Used: Herramientas usadas
   'Tools: ': 'Herramientas: '
+  'Tools: {}': 'Herramientas: {}'
   Top Cover: 'Cubierta superior'
   Total: 'Total'
   Total Prints: Total de Impresiones
@@ -7409,6 +7459,7 @@ translations:
   : '{0} están abiertas. {1} imprime mejor en un cerramiento cálido y cerrado; una puerta abierta enfría la cámara y puede causar deformaciones o capas separadas. Ciérralas o inicia de todos modos.'
   ? '{0} is open. {1} prints best in a warm, closed enclosure; an open door cools the chamber and can cause warping or layer splits. Close it, or start anyway.'
   : '{0} está abierta. {1} imprime mejor en un cerramiento cálido y cerrado; una puerta abierta enfría la cámara y puede causar deformaciones o capas separadas. Ciérrala o inicia de todos modos.'
+  '{0} is out of filament. Push new filament into {1}, then tap Load & Resume.': '{0} se quedó sin filamento. Inserta filamento nuevo en {1} y luego toca Cargar y reanudar.'
   '{0} motor, compensation on: {1:.0f} mm/s ({2} of {3})': 'Motor {0}, compensación activada: {1:.0f} mm/s ({2} de {3})'
   '{0} motor: {1:.0f} mm/s ({2} of {3})': 'Motor {0}: {1:.0f} mm/s ({2} de {3})'
   ? '{0} resonates much more than {1} at {2:.0f} Hz. That points at a mechanical difference (pulley grub screws, idler bearings, belt tracking), not tension.'
@@ -7505,6 +7556,7 @@ translations:
   '{} h of {} h': '{} h de {} h'
   "{} h {} min": "{} h {} min"
   '{} hand feed did not finish': '{}: la alimentación manual no terminó'
+  '{} has filament again. Tap Load & Resume to load it and continue the print.': '{} vuelve a tener filamento. Toca Cargar y reanudar para cargarlo y continuar la impresión.'
   '{} has no filament': '{} no tiene filamento'
   '{} has no filament type set': '{} no tiene tipo de filamento asignado'
   '{} has no hotend': "{} no tiene hotend"
@@ -7675,3 +7727,34 @@ translations:
   '• Amber: the reading disagrees with where the filament should be.': '• Ámbar: la lectura no coincide con donde debería estar el filamento.'
   '• Disabled: ignored until switched back on, and the firmware remembers it.': '• Desactivado: se ignora hasta volver a activarlo, y el firmware lo recuerda.'
   '• Homing: a homing move is seeking this sensor.': '• Homing: un movimiento de homing está buscando este sensor.'
+  'Bed plate': 'Placa de impresión'
+  'Warns if a file is for another plate': 'Avisa cuando un archivo se laminó para otra placa'
+  'Smooth PEI': 'PEI liso'
+  'Textured PEI': 'PEI texturizado'
+  'Smooth Cool': 'Fría lisa'
+  'Smooth Cool Plate': 'Placa fría lisa'
+  'Textured Cool': 'Fría texturizada'
+  'Textured Cool Plate': 'Placa fría texturizada'
+  'SuperTack': 'SuperTack'
+  'Engineering': 'Ingeniería'
+  'Engineering Plate': 'Placa de ingeniería'
+  'Sliced for Another Plate': 'Laminado para otra placa'
+  'Sliced for {0}. {1} is on the printer.': 'Laminado para {0}. Puesta: {1}.'
+  'As sliced, the bed is {0}.': 'Según el archivo, la cama va a {0}.'
+  'As sliced, the bed is {0} for the first layer, then {1}.': 'Según el archivo: cama a {0} en la primera capa, luego {1}.'
+  'For {0}, it is {1}.': 'Para {0}: {1}.'
+  'For {0}, it is {1} for the first layer, then {2}.': 'Para {0}: {1} en la primera capa, luego {2}.'
+  'Use {0}': 'Usar {0}'
+  'Use {0} / {1}': 'Usar {0} / {1}'
+  '{0} Is On': 'Es {0}'
+  'The bed temperature could not be changed, so nothing was started.': 'No se pudo cambiar la temperatura de la cama, así que no se inició nada.'
+  'Smooth PEI Plate (High Temp)': 'Placa PEI lisa (High Temp)'
+  'Smooth PEI Plate': 'Placa PEI lisa'
+  'Textured PEI Plate': 'Placa PEI texturizada'
+  'SuperTack Plate': 'Placa SuperTack'
+  '{0} needs {1}.': '{0} necesita {1}.'
+  '{0} needs {1} for the first layer, then {2}.': '{0}: necesita {1} en la primera capa, luego {2}.'
+  'HelixScreen can''t change this file.': 'HelixScreen no puede cambiar este archivo.'
+  'Install the HelixPrint plugin to change it here.': 'Instala el plugin HelixPrint para cambiarlo aquí.'
+  'Still reading this file. Try again in a moment.': 'Aún se está leyendo el archivo. Inténtalo en un momento.'
+  'Can''t tell which tool {} is for, so it was not run': 'No se puede saber para qué herramienta es {}, así que no se ejecutó'

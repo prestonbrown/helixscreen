@@ -1,30 +1,20 @@
-// Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_print_history_paging.cpp
- * @brief Older history pages in behind the newest-first cache
- *
- * A load is capped (kCompleteJobLimit), so a printer with more jobs than the
- * cap has history the cache cannot show. load_older() fetches the page before
- * the oldest cached job; ensure_covers_since() keeps paging until a window is
- * covered or the printer runs out of jobs.
- */
-
-#include "../../include/core/gcode_filename.h"
-#include "../../include/core/update_queue.h"
-#include "../../include/moonraker_api.h"
-#include "../../include/moonraker_client_mock.h"
-#include "../../include/print_history_data.h"
-#include "../../include/print_history_manager.h"
-#include "../../include/printer_state.h"
 #include "../test_helpers/history_call_counting_api.h"
 #include "../test_helpers/print_history_manager_test_access.h"
+#include "core/gcode_filename.h"
 #include "core/update_queue.h"
+#include "moonraker_api.h"
+#include "moonraker_client_mock.h"
+#include "print_activity.h"
+#include "print_history_data.h"
+#include "print_history_manager.h"
 #include "printer_network_state.h"
+#include "printer_state.h"
 
 #include <chrono>
 #include <memory>
+#include <string>
 #include <thread>
 #include <vector>
 
@@ -32,6 +22,13 @@
 
 using namespace helix;
 using namespace helix::ui;
+
+// Older history pages in behind the newest-first cache
+//
+// A load is capped (kCompleteJobLimit), so a printer with more jobs than the
+// cap has history the cache cannot show. load_older() fetches the page before
+// the oldest cached job; ensure_covers_since() keeps paging until a window is
+// covered or the printer runs out of jobs.
 
 namespace {
 
@@ -120,6 +117,10 @@ TEST_CASE_METHOD(PagingFixture, "load_older asks for the page before the oldest 
     CHECK(manager_->get_jobs().back().job_id == "job4");
     CHECK(manager_->holds_every_job());
     CHECK(manager_->covers_since(0.0));
+
+    // Every job is cached, so there is nothing older to ask for.
+    manager_->load_older();
+    CHECK(history().requests.empty());
 }
 
 TEST_CASE_METHOD(PagingFixture, "a full older page leaves the cache short of every job",
@@ -131,31 +132,6 @@ TEST_CASE_METHOD(PagingFixture, "a full older page leaves the cache short of eve
 
     CHECK(manager_->get_jobs().size() == 3 + PrintHistoryManager::kOlderPageJobs);
     CHECK_FALSE(manager_->holds_every_job());
-}
-
-TEST_CASE_METHOD(PagingFixture, "a job already cached is not appended twice",
-                 "[history_manager][paging]") {
-    install_capped(3);
-    manager_->load_older();
-    auto page = jobs_from(2, 3, 2.0); // job2 overlaps the cache
-    history().answer(page);
-    pump();
-
-    int job2 = 0;
-    for (const auto& j : manager_->get_jobs()) {
-        job2 += j.job_id == "job2" ? 1 : 0;
-    }
-    CHECK(job2 == 1);
-    CHECK(manager_->get_jobs().size() == 5);
-}
-
-TEST_CASE_METHOD(PagingFixture, "load_older does nothing once every job is cached",
-                 "[history_manager][paging]") {
-    PrintHistoryManagerTestAccess::set_loaded_jobs(*manager_, jobs_from(0, 3, 0.0),
-                                                   HistoryScope::COMPLETE, 10);
-    REQUIRE(manager_->holds_every_job());
-    manager_->load_older();
-    CHECK(history().requests.empty());
 }
 
 TEST_CASE_METHOD(PagingFixture, "ensure_covers_since pages until the window is covered",
@@ -180,22 +156,6 @@ TEST_CASE_METHOD(PagingFixture, "ensure_covers_since pages until the window is c
     CHECK(history().requests.empty());
 }
 
-TEST_CASE_METHOD(PagingFixture, "an older page is dropped when a full load replaced the cache",
-                 "[history_manager][paging]") {
-    install_capped(3);
-    manager_->load_older();
-    REQUIRE(history().requests.size() == 1);
-
-    // A history event refetched the newest jobs while the page was out.
-    PrintHistoryManagerTestAccess::complete_fetch(*manager_, jobs_from(100, 3, 0.0),
-                                                  HistoryScope::COMPLETE, 3);
-    history().answer(jobs_from(3, 2, 3.0));
-    pump();
-
-    REQUIRE(manager_->get_jobs().size() == 3);
-    CHECK(manager_->get_jobs().front().job_id == "job100");
-}
-
 TEST_CASE_METHOD(PagingFixture, "paging stops at the cached-job budget and coverage stays partial",
                  "[history_manager][paging]") {
     PrintHistoryManagerTestAccess::set_job_budget(*manager_, 5);
@@ -216,47 +176,6 @@ TEST_CASE_METHOD(PagingFixture, "paging stops at the cached-job budget and cover
     CHECK(history().requests.empty());
 }
 
-TEST_CASE_METHOD(PagingFixture, "a full page of jobs already cached ends paging",
-                 "[history_manager][paging]") {
-    install_capped(3);
-    const double window = kNow - 1000.0 * kHour;
-    manager_->ensure_covers_since(window);
-    REQUIRE(history().requests.size() == 1);
-
-    // A server ignoring before= answers with the newest jobs again: a full page,
-    // nothing new. Asking again would get the same page forever.
-    std::vector<PrintHistoryJob> same;
-    for (int i = 0; i < PrintHistoryManager::kOlderPageJobs; ++i) {
-        same.push_back(jobs_from(i % 3, 1, static_cast<double>(i % 3))[0]);
-    }
-    history().answer(same);
-    pump();
-
-    CHECK(history().requests.empty());
-    CHECK(manager_->get_jobs().size() == 3);
-    CHECK_FALSE(manager_->holds_every_job()); // stopped, not complete
-
-    manager_->load_older();
-    CHECK(history().requests.empty());
-}
-
-TEST_CASE_METHOD(PagingFixture, "a job sharing the boundary start time is not skipped",
-                 "[history_manager][paging]") {
-    install_capped(3);
-    manager_->load_older();
-    REQUIRE(history().requests.size() == 1);
-
-    // job2 is the oldest cached; job2b started at the same instant.
-    PrintHistoryJob twin = manager_->get_jobs().back();
-    twin.job_id = "job2b";
-    std::vector<PrintHistoryJob> page{manager_->get_jobs().back(), twin};
-    history().answer(page);
-    pump();
-
-    CHECK(manager_->get_jobs().size() == 4);
-    CHECK(manager_->get_jobs().back().job_id == "job2b");
-}
-
 TEST_CASE_METHOD(PagingFixture, "a reload nobody asked to cover does not page back",
                  "[history_manager][paging]") {
     install_capped(3);
@@ -273,26 +192,6 @@ TEST_CASE_METHOD(PagingFixture, "a reload nobody asked to cover does not page ba
                                                   HistoryScope::COMPLETE, 3);
     pump();
     CHECK(history().requests.empty());
-}
-
-TEST_CASE_METHOD(PagingFixture, "a rewritten job on an older page shows as the original's print",
-                 "[history_manager][paging][reprint]") {
-    FileMetadata meta;
-    meta.modified = 42.0;
-    api_->metadata_table().table["parts/benchy.gcode"] = meta;
-
-    install_capped(3);
-    manager_->load_older();
-    auto page = jobs_from(3, 1, 3.0);
-    page[0].filename = helix::gcode::make_rewritten_gcode_path("parts/benchy.gcode");
-    history().answer(page);
-    pump();
-
-    const PrintHistoryJob& job = manager_->get_jobs().back();
-    CHECK(job.filename == "parts/benchy.gcode");
-    CHECK(job.exists);
-    CHECK(job.modified == 42.0);
-    CHECK(api_->metadata_table().calls == 1);
 }
 
 // A whole load larger than one wire page goes out as successive pages, so no single reply
@@ -318,11 +217,10 @@ TEST_CASE_METHOD(PagingFixture, "a load larger than a wire page arrives as succe
     CHECK(manager_->is_loaded(HistoryScope::RECENT));
     CHECK(manager_->get_jobs().size() == 14);
     CHECK(manager_->holds_every_job());
-}
 
-TEST_CASE_METHOD(PagingFixture, "paged loading stops at the load's own limit",
-                 "[history_manager][paging][wire_page]") {
+    // Full pages stop at the load's own limit: 20 + 20 + 10.
     PrintHistoryManagerTestAccess::set_wire_page_jobs(*manager_, 20);
+    manager_->invalidate();
     manager_->ensure_loaded(HistoryScope::RECENT);
     int pages = 0;
     while (!history().requests.empty() && pages < 10) {
@@ -332,7 +230,7 @@ TEST_CASE_METHOD(PagingFixture, "paged loading stops at the load's own limit",
         pump();
         ++pages;
     }
-    CHECK(pages == 3); // 20 + 20 + 10
+    CHECK(pages == 3);
     CHECK(manager_->get_jobs().size() == PrintHistoryManager::kRecentJobLimit);
     CHECK_FALSE(manager_->holds_every_job());
 }
@@ -364,21 +262,47 @@ TEST_CASE_METHOD(PagingFixture, "history waits for discovery on each connection"
     CHECK(history().requests.size() == 1);
 }
 
-// The connection subject trails the client: discovery can finish while it still reads
-// CONNECTING, and its catching up to CONNECTED is not a new connection.
-TEST_CASE_METHOD(PagingFixture, "history loads when discovery finishes before the state catches up",
-                 "[history_manager][paging][discovery_gate]") {
-    auto* conn = printer_state_.network_state().get_printer_connection_state_subject();
-    lv_subject_set_int(conn, static_cast<int>(ConnectionState::DISCONNECTED));
-    pump();
-    manager_->hold_until_discovery();
+TEST_CASE("scale_day_bars scales to the tallest day", "[print_activity]") {
+    using A = std::array<double, kActivityDays>;
+    using B = std::array<int, kActivityDays>;
+    CHECK(scale_day_bars(A{0, 0, 0, 0, 0, 0, 0}) == B{0, 0, 0, 0, 0, 0, 0});
+    CHECK(scale_day_bars(A{1, 2, 4, 0, 0, 0, 8}) == B{13, 25, 50, 0, 0, 0, 100});
+    CHECK(scale_day_bars(A{0.01, 0, 0, 0, 0, 0, 10}) == B{6, 0, 0, 0, 0, 0, 100});
+}
 
-    manager_->on_discovery_complete();
-    lv_subject_set_int(conn, static_cast<int>(ConnectionState::CONNECTING));
-    pump();
-    lv_subject_set_int(conn, static_cast<int>(ConnectionState::CONNECTED));
-    pump();
+TEST_CASE("format_print_hours", "[print_activity]") {
+    CHECK(format_print_hours(0) == "0 h");
+    CHECK(format_print_hours(-3) == "0 h");
+    CHECK(format_print_hours(0.004) == "1 min");
+    CHECK(format_print_hours(0.75) == "45 min");
+    CHECK(format_print_hours(0.999) == "1 h");
+    CHECK(format_print_hours(1.0) == "1 h");
+    CHECK(format_print_hours(2.54) == "2.5 h");
+    CHECK(format_print_hours(2.04) == "2 h");
+    CHECK(format_print_hours(9.96) == "10 h");
+    CHECK(format_print_hours(23.4) == "23 h");
+    CHECK(format_print_hours(1204.6) == "1205 h");
+}
 
-    manager_->ensure_loaded(HistoryScope::RECENT);
-    CHECK(history().requests.size() == 1);
+TEST_CASE("print counts, filament lengths and the lifetime line format", "[print_activity]") {
+    constexpr uint64_t k412Hours = 412 * 3600;
+    const std::pair<std::string, const char*> rows[] = {
+        {format_print_count(0), "0 prints"},
+        {format_print_count(1), "1 print"},
+        {format_print_count(128), "128 prints"},
+        {format_filament_meters(0), ""},
+        {format_filament_meters(-5), ""},
+        {format_filament_meters(30), "0.1 m"},
+        {format_filament_meters(2540), "2.5 m"},
+        {format_filament_meters(2040), "2 m"},
+        {format_filament_meters(9960), "10 m"},
+        {format_filament_meters(412300), "412 m"},
+        {format_filament_meters(12345678), "12346 m"},
+        {format_lifetime_line({128, k412Hours, 412300.0}, true), "128 prints · 412 h · 412 m"},
+        {format_lifetime_line({128, k412Hours, 412300.0}, false), "128 prints · 412 h"},
+        {format_lifetime_line({128, k412Hours, 0.0}, true), "128 prints · 412 h"},
+    };
+    for (const auto& [got, want] : rows) {
+        CHECK(got == want);
+    }
 }

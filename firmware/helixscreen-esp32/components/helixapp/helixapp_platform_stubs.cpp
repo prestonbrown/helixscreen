@@ -61,11 +61,14 @@ bool platform_defaults_to_external_updates() {
 }
 
 // Board resolution (board_identity.cpp) asks platform_info.cpp whether this host is a
-// Centauri Carbon 1. An ESP32 panel never is.
+// Centauri Carbon 1 or an FLSUN V400. An ESP32 panel never is.
 bool elegoo_cosmos_host(const std::string&) {
     return false;
 }
 bool centauri_carbon_partition_present(const std::string&) {
+    return false;
+}
+bool device_tree_soc_is(const std::string&, const std::string&) {
     return false;
 }
 } // namespace helix
@@ -135,7 +138,6 @@ static helix::Subject g_console_supported_subject;
 static helix::Subject g_host_terminal_supported_subject;
 static helix::Subject g_timelapse_viewer_supported_subject;
 static helix::Subject g_update_channels_supported_subject;
-static helix::Subject g_u1_restore_stock_offered_subject;
 static bool g_subjects_initialized = false;
 
 // Namespace-scope Subjects get their node at app_globals_init_subjects(), which app_boot_ui()
@@ -160,7 +162,7 @@ static helix::Subject g_wizard_active_subject;
 // Safety & Alerts binds DetectionManager's subjects and bed-check toggle. The firmware cut
 // has no detection (detection_manager.cpp is excluded), so every gate reads 0 and the
 // detection and bed-check rows stay hidden; the toggle's callback is inert.
-static helix::Subject g_detection_subjects[5];
+static helix::Subject g_detection_subjects[9];
 static helix::Subject g_platform_tier_subject;
 // The navbar's update dot binds upgrade_settings_badge (UpgradeBanner on Linux). The firmware
 // updates over its own OTA path and has no UpgradeNudge, so the dot stays hidden.
@@ -208,10 +210,6 @@ void app_globals_init_subjects() {
     g_host_terminal_supported_subject.init_int(0);
     lv_xml_register_subject(nullptr, "platform_host_terminal_supported",
                             &g_host_terminal_supported_subject);
-    // Restore Stock Screen is a Snapmaker U1 row: the firmware hides it.
-    g_u1_restore_stock_offered_subject.init_int(0);
-    lv_xml_register_subject(nullptr, "u1_restore_stock_offered",
-                            &g_u1_restore_stock_offered_subject);
     // The Safety overlay hides its shutdown/reboot target row on 0.
     g_screen_power_supported_subject.init_int(helix::platform_screen_power_supported() ? 1 : 0);
     lv_xml_register_subject(nullptr, "platform_screen_power_supported",
@@ -229,6 +227,11 @@ void app_globals_init_subjects() {
     lv_xml_register_subject(nullptr, "detection_bed_check_available", &g_detection_subjects[2]);
     lv_xml_register_subject(nullptr, "detection_bed_check_enabled", &g_detection_subjects[3]);
     lv_xml_register_subject(nullptr, "detection_bed_check_switchable", &g_detection_subjects[4]);
+    lv_xml_register_subject(nullptr, "detection_spaghetti_level_available",
+                            &g_detection_subjects[5]);
+    lv_xml_register_subject(nullptr, "detection_spaghetti_level", &g_detection_subjects[6]);
+    lv_xml_register_subject(nullptr, "detection_bed_level_available", &g_detection_subjects[7]);
+    lv_xml_register_subject(nullptr, "detection_bed_level", &g_detection_subjects[8]);
     helix::ui::modal_init_subjects();
     g_subjects_initialized = true;
     StaticSubjectRegistry::instance().register_deinit("AppGlobals", app_globals_deinit_subjects);
@@ -288,4 +291,6 @@ void apply_detection_switch(bool enabled) {
 // No detector reports a bed check here, so the row stays hidden and its switch
 // has nothing to drive.
 void apply_bed_check_switch(bool) {}
+void apply_detection_level(DetectionSource::LevelFeature, int) {}
+void refresh_detection_levels() {}
 } // namespace helix::detection

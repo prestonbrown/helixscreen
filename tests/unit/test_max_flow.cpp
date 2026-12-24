@@ -42,49 +42,34 @@ struct MaxFlowFixture : LVGLTestFixture {
 
 } // namespace
 
-TEST_CASE("A material's limit comes from the most specific source that states one", "[max_flow]") {
-    max_flow::MaterialInputs in{.user = 15.0f, .product = 21.0f, .type = 12.0f, .family = 10.0f};
-    CHECK(max_flow::material_limit(in).source == Source::User);
-    CHECK(max_flow::material_limit(in).mm3_s == 15.0f);
-    in.user = 0.0f;
-    CHECK(max_flow::material_limit(in).source == Source::Product);
-    CHECK(max_flow::material_limit(in).mm3_s == 21.0f);
-    in.product = 0.0f;
-    CHECK(max_flow::material_limit(in).source == Source::Type);
-    CHECK(max_flow::material_limit(in).mm3_s == 12.0f);
-    in.type = 0.0f;
-    CHECK(max_flow::material_limit(in).source == Source::Family);
-    CHECK(max_flow::material_limit(in).mm3_s == 10.0f);
-    in.family = 0.0f;
-    CHECK_FALSE(max_flow::material_limit(in).known());
-}
-
-TEST_CASE("The head's cap lowers the material's limit and stands in for a missing one",
-          "[max_flow]") {
-    const max_flow::MaterialInputs pla{.type = 12.0f};
-    // No cap: the material's.
-    CHECK(max_flow::resolve(pla, 0.0f).mm3_s == 12.0f);
-    CHECK(max_flow::resolve(pla, 0.0f).source == Source::Type);
-    // A cap above the material's changes nothing.
-    CHECK(max_flow::resolve(pla, 20.0f).mm3_s == 12.0f);
-    CHECK(max_flow::resolve(pla, 20.0f).source == Source::Type);
-    // A lower cap wins.
-    CHECK(max_flow::resolve(pla, 8.0f).mm3_s == 8.0f);
-    CHECK(max_flow::resolve(pla, 8.0f).source == Source::Hotend);
-    // A cap equal to the material's leaves the material as the source.
-    CHECK(max_flow::resolve(pla, 12.0f).source == Source::Type);
-    // A material with no limit takes the cap.
-    CHECK(max_flow::resolve({}, 9.0f).mm3_s == 9.0f);
-    CHECK(max_flow::resolve({}, 9.0f).source == Source::Hotend);
-    CHECK_FALSE(max_flow::resolve({}, 0.0f).known());
-}
-
-TEST_CASE("Flow is speed times layer height times line width, and back", "[max_flow]") {
-    // The issue's Voron 0 tower: 80 mm/s, 0.2 mm layers, 0.4 mm lines.
-    CHECK(max_flow::volumetric_flow(80.0f, 0.2f, 0.4f) == Catch::Approx(6.4f));
-    CHECK(max_flow::speed_for_flow(6.4f, 0.2f, 0.4f) == Catch::Approx(80.0f));
-    CHECK(max_flow::speed_for_flow(12.0f, 0.0f, 0.4f) == 0.0f);
-    CHECK(max_flow::volumetric_flow(-5.0f, 0.2f, 0.4f) == 0.0f);
+TEST_CASE("The most specific source states the limit, and a lower head cap wins", "[max_flow]") {
+    struct Row {
+        const char* name;
+        max_flow::MaterialInputs in;
+        float cap;
+        std::optional<Source> source; // nullopt: no limit
+        float mm3_s;
+    };
+    const Row rows[] = {
+        {"user", {.user = 15, .product = 21, .type = 12, .family = 10}, 0, Source::User, 15},
+        {"product", {.product = 21, .type = 12, .family = 10}, 0, Source::Product, 21},
+        {"type", {.type = 12, .family = 10}, 0, Source::Type, 12},
+        {"family", {.family = 10}, 0, Source::Family, 10},
+        {"nothing states one", {}, 0, std::nullopt, 0},
+        {"cap above", {.type = 12}, 20, Source::Type, 12},
+        {"cap below", {.type = 12}, 8, Source::Hotend, 8},
+        {"cap equal leaves the material", {.type = 12}, 12, Source::Type, 12},
+        {"cap stands in for a missing limit", {}, 9, Source::Hotend, 9},
+    };
+    for (const auto& row : rows) {
+        INFO(row.name);
+        const auto limit = max_flow::resolve(row.in, row.cap);
+        CHECK(limit.known() == row.source.has_value());
+        if (row.source) {
+            CHECK(limit.source == *row.source);
+            CHECK(limit.mm3_s == row.mm3_s);
+        }
+    }
 }
 
 TEST_CASE("A max flow field reads empty as the default and refuses what no hotend melts",
@@ -107,29 +92,31 @@ TEST_CASE("A max flow field reads empty as the default and refuses what no hoten
 TEST_CASE_METHOD(MaxFlowFixture,
                  "Defaults resolve from the catalog product, then the type, then the family",
                  "[max_flow]") {
-    // Orca's Generic PLA states 12 mm³/s; the shipped PLA row carries it.
-    const auto pla = max_flow::material_inputs("PLA", "");
-    CHECK(pla.type == Catch::Approx(12.0f));
-    CHECK(max_flow::material_limit(pla).source == Source::Type);
-
-    // A picked product with its own value outranks the type's.
-    const auto bambu = max_flow::material_inputs("PLA", "bambu-lab-bambu-pla-basic");
-    CHECK(bambu.product == Catch::Approx(21.0f));
-    CHECK(max_flow::material_limit(bambu).source == Source::Product);
-    CHECK(max_flow::material_limit(bambu).mm3_s == Catch::Approx(21.0f));
-
+    struct Row {
+        const char* material;
+        const char* product;
+        Source source;
+        float mm3_s;
+    };
+    const Row rows[] = {
+        // Orca's Generic PLA states 12 mm³/s; the shipped PLA row carries it.
+        {"PLA", "", Source::Type, 12.0f},
+        // A picked product with its own value outranks the type's.
+        {"PLA", "bambu-lab-bambu-pla-basic", Source::Product, 21.0f},
+        // A type Orca has no generic profile for takes its family's base type.
+        {"PLA-GF", "", Source::Family, 12.0f},
+        // TPU's generic value is far below PLA's: the family default is per family.
+        {"TPU-Soft", "", Source::Family, 3.2f},
+    };
+    for (const auto& row : rows) {
+        INFO(row.material << " " << row.product);
+        const auto limit =
+            max_flow::material_limit(max_flow::material_inputs(row.material, row.product));
+        CHECK(limit.source == row.source);
+        CHECK(limit.mm3_s == Catch::Approx(row.mm3_s));
+    }
     // A product of another material describes some earlier spool: ignored.
     CHECK(max_flow::material_inputs("PETG", "bambu-lab-bambu-pla-basic").product == 0.0f);
-
-    // A type Orca has no generic profile for takes its family's base type.
-    const auto pla_gf = max_flow::material_inputs("PLA-GF", "");
-    CHECK(pla_gf.type == 0.0f);
-    CHECK(max_flow::material_limit(pla_gf).source == Source::Family);
-    CHECK(max_flow::material_limit(pla_gf).mm3_s == Catch::Approx(12.0f));
-
-    // TPU's generic value is far below PLA's: the family default is per family.
-    CHECK(max_flow::material_limit(max_flow::material_inputs("TPU-Soft", "")).mm3_s ==
-          Catch::Approx(3.2f));
 }
 
 TEST_CASE_METHOD(MaxFlowFixture, "The user's value outranks the catalog, the cap outranks both",

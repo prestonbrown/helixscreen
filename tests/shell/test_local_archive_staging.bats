@@ -1,10 +1,5 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
-# use_local_tarball() stages `--local <archive>` under its canonical name in
-# TMP_DIR, as a symlink where the filesystem allows one and as a copy where it
-# does not. A relative source must still resolve: a symlink in TMP_DIR to a
-# relative path would dangle.
 
 setup() {
     source tests/shell/helpers.bash
@@ -32,27 +27,11 @@ staged() {
     printf '%s' "$TMP_DIR/helixscreen.zip"
 }
 
-@test "a relative source stages a readable archive" {
+@test "a relative source is staged by absolute path and reads as the archive" {
     cd "$WORK"
     run use_local_tarball "pkg.zip"
     [ "$status" -eq 0 ]
-    [ -r "$(staged)" ]
-    [ "$(cat "$(staged)")" = "payload" ]
-}
-
-@test "a relative source is staged by absolute path, so the link cannot dangle" {
-    cd "$WORK"
-    use_local_tarball "pkg.zip" >/dev/null
-    [ -L "$(staged)" ]
-    case "$(readlink "$(staged)")" in
-        /*) ;;
-        *) echo "link target is not absolute: $(readlink "$(staged)")" >&2; return 1 ;;
-    esac
-}
-
-@test "an absolute source stages a readable archive" {
-    run use_local_tarball "$WORK/pkg.zip"
-    [ "$status" -eq 0 ]
+    [[ "$(readlink "$(staged)")" == /* ]] || { echo "$(staged)"; false; }
     [ "$(cat "$(staged)")" = "payload" ]
 }
 

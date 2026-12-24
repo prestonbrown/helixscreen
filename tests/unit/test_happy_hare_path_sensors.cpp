@@ -8,7 +8,6 @@
 #include "../test_helpers/happy_hare_test_fixtures.h"
 #include "ams_backend_happy_hare.h"
 #include "ams_path_sensors.h"
-#include "happy_hare_status_parse.h"
 
 #include <spdlog/fmt/fmt.h>
 
@@ -68,41 +67,6 @@ void feed_objects(AmsBackendHappyHareTestHelper& b, const json& objects) {
 
 } // namespace
 
-TEST_CASE("Happy Hare sensor names read onto the path across v3 and v4",
-          "[ams][happy_hare][path-sensors]") {
-    using helix::happy_hare::classify_sensor_name;
-    struct Row {
-        const char* name;
-        PathSensorPlace place;
-        int gate;
-        const char* prefix;
-    };
-    const Row rows[] = {
-        {"mmu_entry_3", PathSensorPlace::LaneEntry, 3, ""},
-        {"mmu_pre_gate_11", PathSensorPlace::LaneEntry, 11, ""},
-        {"mmu_entry", PathSensorPlace::LaneEntry, -1, ""},
-        {"mmu_exit_0", PathSensorPlace::LaneExit, 0, ""},
-        {"mmu_gear_2", PathSensorPlace::LaneExit, 2, ""},
-        {"unit1:mmu_shared_exit", PathSensorPlace::HubOutput, -1, "unit1"},
-        {"mmu_gate", PathSensorPlace::HubOutput, -1, ""},
-        {"extruder", PathSensorPlace::ExtruderEntry, -1, ""},
-        {"th0:toolhead", PathSensorPlace::Toolhead, -1, "th0"},
-    };
-    for (const Row& row : rows) {
-        INFO(row.name);
-        const auto parsed = classify_sensor_name(row.name);
-        REQUIRE(parsed.has_value());
-        CHECK(parsed->place == row.place);
-        CHECK(parsed->gate == row.gate);
-        CHECK(parsed->prefix == row.prefix);
-    }
-    for (const char* other : {"filament_compression", "filament_tension", "encoder",
-                              "mmu_gear_touch", "mmu_entry_x", "mmu_shared_exit_2", "fsensor"}) {
-        INFO(other);
-        CHECK_FALSE(classify_sensor_name(other).has_value());
-    }
-}
-
 TEST_CASE("The sensors dict and the sensor objects make one list, each sensor once",
           "[ams][happy_hare][path-sensors]") {
     AmsBackendHappyHareTestHelper b;
@@ -154,26 +118,6 @@ TEST_CASE("filament_pos sets what each shared sensor should read",
         CHECK(sensor_with_id(all, "toolhead")->expected == row.toolhead);
         CHECK_FALSE(sensor_with_id(all, "mmu_entry_1")->expected.has_value());
     }
-}
-
-TEST_CASE("A null in the sensors dict is a disabled sensor", "[ams][happy_hare][path-sensors]") {
-    AmsBackendHappyHareTestHelper b;
-    b.initialize_test_gates(4);
-    json frame = v4_frame(10, true);
-    frame["sensors"]["toolhead"] = nullptr;
-    b.feed_mmu_status(frame);
-    CHECK(sensor_with_id(b.path_sensors(), "toolhead")->state == PathSensorState::Disabled);
-}
-
-TEST_CASE("A sensor object's fields arrive apart and combine", "[ams][happy_hare][path-sensors]") {
-    AmsBackendHappyHareTestHelper b;
-    b.initialize_test_gates(4);
-    feed_objects(b, {{"filament_switch_sensor mmu_exit_3", {{"enabled", false}}}});
-    CHECK(sensor_with_id(b.path_sensors(), "mmu_exit_3")->state == PathSensorState::Disabled);
-    feed_objects(b, {{"filament_switch_sensor mmu_exit_3", {{"filament_detected", true}}}});
-    CHECK(sensor_with_id(b.path_sensors(), "mmu_exit_3")->state == PathSensorState::Disabled);
-    feed_objects(b, {{"filament_switch_sensor mmu_exit_3", {{"enabled", true}}}});
-    CHECK(sensor_with_id(b.path_sensors(), "mmu_exit_3")->state == PathSensorState::Triggered);
 }
 
 TEST_CASE("v3 names land on the same sensors and cannot be toggled",
@@ -229,8 +173,7 @@ TEST_CASE("A toggle names the sensor the way MMU_SENSORS resolves it",
 namespace {
 
 /// Two units of two gates each, named as their [mmu_unit <name>] sections are.
-void name_units(AmsBackendHappyHareTestHelper& b, const char* first, const char* second) {
-    b.initialize_test_gates_multi({2, 2});
+void apply_unit_names(AmsBackendHappyHareTestHelper& b, const char* first, const char* second) {
     helix::HappyHareTestAccess::apply_selector_type_config(
         b, json::object(),
         json{{"num_units", 2},
@@ -249,21 +192,30 @@ const PathSensor* hub_of_unit(const std::vector<PathSensor>& all, int unit) {
 
 TEST_CASE("A unit's shared exit belongs to the unit its prefix names",
           "[ams][happy_hare][path-sensors]") {
-    struct Names {
+    struct Row {
         const char* first;
         const char* second;
+        bool names_first; // else the sensors arrive before the unit list
     };
-    // Names that read as indexes, off by one, and names that read as nothing.
-    const Names cases[] = {{"unit1", "unit2"}, {"ercf", "Tradrack"}};
-    for (const auto& names : cases) {
-        CAPTURE(names.first, names.second);
+    // Names that read as indexes, off by one, and names that read as nothing. Moonraker sends
+    // an object again only when it changes, so an early frame is all the backend gets of it.
+    const Row rows[] = {
+        {"unit1", "unit2", true}, {"ercf", "Tradrack", true}, {"ercf", "tradrack", false}};
+    for (const auto& row : rows) {
+        CAPTURE(row.first, row.second, row.names_first);
         AmsBackendHappyHareTestHelper b;
-        name_units(b, names.first, names.second);
+        b.initialize_test_gates_multi({2, 2});
+        if (row.names_first) {
+            apply_unit_names(b, row.first, row.second);
+        }
         b.feed_mmu_status(v4_frame(10, true));
-        feed_objects(b, {{fmt::format("filament_switch_sensor {}:mmu_shared_exit", names.first),
+        feed_objects(b, {{fmt::format("filament_switch_sensor {}:mmu_shared_exit", row.first),
                           {{"filament_detected", true}, {"enabled", true}}},
-                         {fmt::format("filament_switch_sensor {}:mmu_shared_exit", names.second),
+                         {fmt::format("filament_switch_sensor {}:mmu_shared_exit", row.second),
                           {{"filament_detected", false}, {"enabled", false}}}});
+        if (!row.names_first) {
+            apply_unit_names(b, row.first, row.second);
+        }
 
         const auto all = b.path_sensors();
         const auto hubs = std::count_if(all.begin(), all.end(), [](const PathSensor& s) {
@@ -280,31 +232,6 @@ TEST_CASE("A unit's shared exit belongs to the unit its prefix names",
         REQUIRE(b.set_path_sensor_enabled(hub_of_unit(all, 1)->id, true).success());
         CHECK(b.captured_gcodes ==
               std::vector<std::string>{
-                  fmt::format("MMU_SENSORS SENSOR={}:mmu_shared_exit ENABLE=1", names.second)});
+                  fmt::format("MMU_SENSORS SENSOR={}:mmu_shared_exit ENABLE=1", row.second)});
     }
-}
-
-TEST_CASE("Sensor objects read before the unit list land on their units once it arrives",
-          "[ams][happy_hare][path-sensors]") {
-    // Moonraker sends an object again only when it changes, so the first frames are all the
-    // backend gets of a sensor that holds still.
-    AmsBackendHappyHareTestHelper b;
-    b.initialize_test_gates_multi({2, 2});
-    b.feed_mmu_status(v4_frame(10, true));
-    feed_objects(b, {{"filament_switch_sensor ercf:mmu_shared_exit",
-                      {{"filament_detected", true}, {"enabled", true}}},
-                     {"filament_switch_sensor tradrack:mmu_shared_exit",
-                      {{"filament_detected", false}, {"enabled", true}}}});
-
-    helix::HappyHareTestAccess::apply_selector_type_config(
-        b, json::object(),
-        json{{"num_units", 2},
-             {"unit_0", {{"name", "ercf"}, {"num_gates", 2}, {"first_gate", 0}}},
-             {"unit_1", {{"name", "tradrack"}, {"num_gates", 2}, {"first_gate", 2}}}});
-
-    const auto all = b.path_sensors();
-    REQUIRE(hub_of_unit(all, 0));
-    REQUIRE(hub_of_unit(all, 1));
-    CHECK(hub_of_unit(all, 0)->state == PathSensorState::Triggered);
-    CHECK(hub_of_unit(all, 1)->state == PathSensorState::Empty);
 }

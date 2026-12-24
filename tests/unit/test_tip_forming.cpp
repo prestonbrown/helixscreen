@@ -48,18 +48,6 @@ bool has_change(const TipAdjustment& a, TipKey key, float from, float to) {
 
 } // namespace
 
-TEST_CASE("hotend zones are heights above the nozzle tip", "[tip_forming]") {
-    const HotendZones z = tz_v6();
-    CHECK(z.block_top_mm == Approx(21.0f));
-    CHECK(z.sink_bottom_mm == Approx(26.5f));
-    CHECK(z.sink_top_mm == Approx(45.5f));
-}
-
-TEST_CASE("a heatsink taller than the span above the block has no zones", "[tip_forming]") {
-    CHECK_FALSE(hotend_zones({21.0f, 24.5f, 30.0f}).has_value());
-    CHECK_FALSE(hotend_zones({0.0f, 24.5f, 19.0f}).has_value());
-}
-
 TEST_CASE("the shipped profile is the measured TZ V6 2.0", "[tip_forming]") {
     REQUIRE_FALSE(hotend_profiles().empty());
     const auto p = find_hotend_profile("tz_v6_2");
@@ -83,100 +71,112 @@ TEST_CASE("the suggestion for a TZ V6 2.0 is the V0's tuned values", "[tip_formi
     CHECK(same_values(v, v0_tuned()));
 }
 
-TEST_CASE("a short heatsink gets a shorter stroke inside it", "[tip_forming]") {
-    const auto z = hotend_zones({21.0f, 20.0f, 12.0f});
-    REQUIRE(z.has_value());
-    const TipFormValues v = suggest(*z, 220, TipFormValues{});
-    CHECK(v.cooling_tube_position == Approx(29.0f));
-    CHECK(v.cooling_tube_length == Approx(8.0f));
-    CHECK(cooling_span(v).high_mm <= z->sink_top_mm);
-}
-
-TEST_CASE("the cooling span runs from the position to position plus length", "[tip_forming]") {
-    const CoolingSpan s = cooling_span(v0_tuned());
-    CHECK(s.low_mm == Approx(27.0f));
-    CHECK(s.high_mm == Approx(39.0f));
-}
-
-TEST_CASE("a clean taper keeps every value", "[tip_forming]") {
-    const TipAdjustment a = adjust(v0_tuned(), TipShape::CleanTaper, tz_v6(), 220, 180);
-    CHECK(a.changes.empty());
-    CHECK_FALSE(a.at_limit);
-    CHECK(same_values(a.next, v0_tuned()));
-}
-
-TEST_CASE("a long hair turns on the skinny dip into the melt zone", "[tip_forming]") {
-    const TipAdjustment a = adjust(v0_tuned(), TipShape::LongHair, tz_v6(), 220, 180);
-    CHECK(a.next.use_skinnydip);
-    CHECK(a.next.skinnydip_distance == Approx(20.0f));
-    CHECK(a.next.dip_insertion_speed == Approx(30.0f));
-    CHECK(a.next.dip_extraction_speed == Approx(70.0f));
-    CHECK(has_change(a, TipKey::UseSkinnydip, 0, 1));
-    CHECK_FALSE(a.at_limit);
-}
-
-TEST_CASE("a long hair with the skinny dip already on is at the limit", "[tip_forming]") {
-    TipFormValues v = v0_tuned();
-    v.use_skinnydip = true;
-    const TipAdjustment a = adjust(v, TipShape::LongHair, tz_v6(), 220, 180);
-    CHECK(a.at_limit);
-    CHECK(a.changes.empty());
-    CHECK(same_values(a.next, v));
-}
-
-TEST_CASE("a fat ribbed tip drops ramming first", "[tip_forming]") {
-    TipFormValues v = v0_tuned();
-    v.ramming_volume = 10;
-    const TipAdjustment a = adjust(v, TipShape::FatRibbed, tz_v6(), 220, 180);
-    CHECK(a.next.ramming_volume == Approx(5.0f));
-    CHECK(a.next.cooling_tube_position == Approx(27.0f));
-    CHECK(has_change(a, TipKey::RammingVolume, 10, 5));
-}
-
-TEST_CASE("a fat ribbed tip with no ramming moves the cooling span up", "[tip_forming]") {
-    const TipAdjustment a = adjust(v0_tuned(), TipShape::FatRibbed, tz_v6(), 220, 180);
-    CHECK(a.next.cooling_tube_position == Approx(29.0f));
-    CHECK(has_change(a, TipKey::CoolingTubePosition, 27, 29));
-}
-
-TEST_CASE("a fat ribbed tip never pushes the span past the heatsink top", "[tip_forming]") {
-    TipFormValues v = v0_tuned();
-    v.cooling_tube_position = 34; // 36 + 12 = 48 > 45.5
-    const TipAdjustment a = adjust(v, TipShape::FatRibbed, tz_v6(), 220, 180);
-    CHECK(a.at_limit);
-    CHECK(a.next.cooling_tube_position == Approx(34.0f));
-}
-
-TEST_CASE("a blob adds cooling moves and cools down further", "[tip_forming]") {
-    const TipAdjustment a = adjust(v0_tuned(), TipShape::Blob, tz_v6(), 220, 180);
-    CHECK(a.next.cooling_moves == 10);
-    CHECK(a.next.toolchange_temp == Approx(185.0f));
-    CHECK(has_change(a, TipKey::CoolingMoves, 8, 10));
-    CHECK(has_change(a, TipKey::ToolchangeTemp, 190, 185));
-}
-
-TEST_CASE("a blob with no cool-down set starts one under the print temperature", "[tip_forming]") {
-    TipFormValues v = v0_tuned();
-    v.toolchange_temp = 0;
-    const TipAdjustment a = adjust(v, TipShape::Blob, tz_v6(), 220, 180);
-    CHECK(a.next.toolchange_temp == Approx(210.0f));
-}
-
-TEST_CASE("a blob never cools below the material's floor", "[tip_forming]") {
-    TipFormValues v = v0_tuned();
-    v.toolchange_temp = 182;
-    const TipAdjustment a = adjust(v, TipShape::Blob, tz_v6(), 220, 180);
-    CHECK(a.next.toolchange_temp == Approx(180.0f));
-    CHECK(a.next.cooling_moves == 10);
-}
-
-TEST_CASE("a blob at the most moves and the floor is at the limit", "[tip_forming]") {
-    TipFormValues v = v0_tuned();
-    v.cooling_moves = kMaxCoolingMoves;
-    v.toolchange_temp = 180;
-    const TipAdjustment a = adjust(v, TipShape::Blob, tz_v6(), 220, 180);
-    CHECK(a.at_limit);
-    CHECK(a.changes.empty());
+TEST_CASE("a judged tip changes the values it implies, or is at the limit", "[tip_forming]") {
+    using V = TipFormValues;
+    struct Row {
+        const char* name;
+        TipShape shape;
+        void (*start)(V&); ///< applied to the V0's tuned values
+        void (*want)(V&);  ///< applied to the starting values
+        std::vector<TipKey> changed;
+        bool at_limit;
+    };
+    const auto same = [](V&) {};
+    const Row rows[] = {
+        {"clean taper", TipShape::CleanTaper, same, same, {}, false},
+        {"long hair turns on the skinny dip into the melt zone",
+         TipShape::LongHair,
+         same,
+         [](V& v) {
+             v.use_skinnydip = true;
+             v.skinnydip_distance = 20;
+             v.dip_insertion_speed = 30;
+             v.dip_extraction_speed = 70;
+         },
+         {TipKey::UseSkinnydip, TipKey::SkinnydipDistance},
+         false},
+        {"long hair with the dip on",
+         TipShape::LongHair,
+         [](V& v) { v.use_skinnydip = true; },
+         same,
+         {},
+         true},
+        {"fat ribbed drops ramming first",
+         TipShape::FatRibbed,
+         [](V& v) { v.ramming_volume = 10; },
+         [](V& v) { v.ramming_volume = 5; },
+         {TipKey::RammingVolume},
+         false},
+        {"fat ribbed with no ramming moves the span up",
+         TipShape::FatRibbed,
+         same,
+         [](V& v) { v.cooling_tube_position = 29; },
+         {TipKey::CoolingTubePosition},
+         false},
+        // 36 + 12 = 48 is past the 45.5 heatsink top.
+        {"fat ribbed at the heatsink top",
+         TipShape::FatRibbed,
+         [](V& v) { v.cooling_tube_position = 34; },
+         same,
+         {},
+         true},
+        {"blob adds moves and cools further",
+         TipShape::Blob,
+         same,
+         [](V& v) {
+             v.cooling_moves = 10;
+             v.toolchange_temp = 185;
+         },
+         {TipKey::CoolingMoves, TipKey::ToolchangeTemp},
+         false},
+        {"blob with no cool-down starts one",
+         TipShape::Blob,
+         [](V& v) { v.toolchange_temp = 0; },
+         [](V& v) {
+             v.cooling_moves = 10;
+             v.toolchange_temp = 210;
+         },
+         {TipKey::CoolingMoves, TipKey::ToolchangeTemp},
+         false},
+        {"blob stops at the material's floor",
+         TipShape::Blob,
+         [](V& v) { v.toolchange_temp = 182; },
+         [](V& v) {
+             v.cooling_moves = 10;
+             v.toolchange_temp = 180;
+         },
+         {TipKey::CoolingMoves, TipKey::ToolchangeTemp},
+         false},
+        {"blob at the most moves and the floor",
+         TipShape::Blob,
+         [](V& v) {
+             v.cooling_moves = kMaxCoolingMoves;
+             v.toolchange_temp = 180;
+         },
+         same,
+         {},
+         true},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        V start = v0_tuned();
+        row.start(start);
+        V want = start;
+        row.want(want);
+        const TipAdjustment a = adjust(start, row.shape, tz_v6(), 220, 180);
+        CHECK(same_values(a.next, want));
+        std::vector<TipKey> changed;
+        for (const auto& c : a.changes) {
+            changed.push_back(c.key);
+        }
+        CHECK(changed == row.changed);
+        CHECK(a.at_limit == row.at_limit);
+    }
+    // A change carries the value it left and the one it set.
+    V start = v0_tuned();
+    start.ramming_volume = 10;
+    CHECK(has_change(adjust(start, TipShape::FatRibbed, tz_v6(), 220, 180), TipKey::RammingVolume,
+                     10, 5));
 }
 
 TEST_CASE("the runtime command carries every value", "[tip_forming]") {

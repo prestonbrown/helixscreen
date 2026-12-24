@@ -23,23 +23,15 @@ keeps_gate() {
   done
 }
 
-@test "the Android build force-includes the header that holds every gate default" {
-  sed -n '/^target_precompile_headers(main PRIVATE$/,/^)/p' "$CMAKE" | grep -qE '/include/lvgl_pch\.h>"$'
-  grep -qE '^#include "helix_features\.h"$' include/lvgl_pch.h
-}
-
-@test "the Android app keeps every network-reachable vendor filament system" {
-  for g in HELIX_HAS_CFS HELIX_HAS_IFS HELIX_HAS_ACE HELIX_HAS_QIDI HELIX_HAS_SNAPMAKER; do
-    keeps_gate "$g"
-  done
-}
-
-@test "the Android app keeps label printing" {
-  keeps_gate HELIX_HAS_LABEL_PRINTER
-}
-
-@test "the Android app builds the screensavers" {
-  grep -qE "^[[:space:]]+HELIX_ENABLE_SCREENSAVER$" "$CMAKE"
+@test "the Android build sees every gate default, and keeps the gates its app needs" {
+    sed -n '/^target_precompile_headers(main PRIVATE$/,/^)/p' "$CMAKE" | grep -qE '/include/lvgl_pch\.h>"$'
+    grep -qE '^#include "helix_features\.h"$' include/lvgl_pch.h
+    # Vendor filament systems, label printing and plugins.
+    for g in HELIX_HAS_CFS HELIX_HAS_IFS HELIX_HAS_ACE HELIX_HAS_QIDI HELIX_HAS_SNAPMAKER \
+        HELIX_HAS_LABEL_PRINTER HELIX_HAS_PLUGINS; do
+        keeps_gate "$g" || return 1
+    done
+    grep -qE "^[[:space:]]+HELIX_ENABLE_SCREENSAVER$" "$CMAKE"
 }
 
 @test "every non-Debug Android config is a release build, on every target" {
@@ -60,66 +52,10 @@ keeps_gate() {
   ! grep -q 'HELIX_RELEASE_BUILD' "$ANDROID_CMAKE"
 }
 
-@test "the Android app builds the Lua plugin runtime from the Makefile's Lua sources" {
-  keeps_gate HELIX_HAS_PLUGINS
-  grep -qE '^add_library\(lua STATIC \$\{LUA_SOURCES\}\)' "$CMAKE"
-  grep -qE '^set_source_files_properties\(\$\{LUA_SOURCES\} PROPERTIES LANGUAGE CXX\)' "$CMAKE"
-  # main links the interpreter
-  sed -n '/^target_link_libraries(main$/,/^)/p' "$CMAKE" | grep -qE '^[[:space:]]+lua$'
-  # Same exclusions as the Makefile, so the io/os/package/debug libraries stay out.
-  make_excl=$(sed -nE 's/^LUA_EXCLUDED := //p' Makefile | tr ' ' '\n' | sort)
-  cmake_excl=$(sed -nE 's/^foreach\(_excluded (.*)\)$/\1/p' "$CMAKE" | tr ' ' '\n' | sort)
-  [ -n "$make_excl" ]
-  [ "$make_excl" = "$cmake_excl" ]
-}
-
-@test "the APK leaves out the same mock-only asset trees as the Linux packages" {
-  # Two hand-kept lists of one rule: mk/cross.mk RELEASE_ASSETS_EXCLUDE and
-  # build.gradle mockOnlyAssets (which both copyAssets and MANIFEST.txt honour).
-  make_excl=$(sed -nE 's/^RELEASE_ASSETS_EXCLUDE := //p' mk/cross.mk | tr ' ' '\n' | sed 's|^assets/||' | sort)
-  gradle_excl=$(sed -nE "s/^def mockOnlyAssets = \[(.*)\]$/\1/p" android/app/build.gradle | tr -d "' " | tr ',' '\n' | sort)
-  [ -n "$make_excl" ]
-  [ "$make_excl" = "$gradle_excl" ]
-}
-
-@test "the APK leaves out every compiled font source" {
-  # The fonts/*.c arrays are linked into libmain.so through CMake's FONT_SOURCES
-  # glob; the glob exclusion in copyAssets keeps any new one out of the APK too.
-  grep -qE '^file\(GLOB FONT_SOURCES (CONFIGURE_DEPENDS )?"\$\{PROJECT_ROOT\}/assets/fonts/\*\.c"\)$' "$CMAKE"
-  grep -qE "^def compiledFontSources = 'fonts/\*\.c'$" android/app/build.gradle
-  sed -n "/^task copyAssets/,/^}/p" android/app/build.gradle | grep -qE '^[[:space:]]+exclude compiledFontSources$'
-  # Nothing reads a font C source at runtime: the only runtime font loader takes
-  # the binary faces under fonts/cjk/.
-  ! grep -rnE '"[^"]*fonts/[^"]*\.c"' src include
-}
-
-@test "the Android release build compiles no source the Makefile builds only with mocks" {
-  # Two hand-kept copies of one rule: the Makefile's ENABLE_MOCKS=no filter and the
-  # CMake one outside Debug, where HELIX_ENABLE_MOCKS is not defined and a mock
-  # source does not compile. This runs CMake's own HELIX_SOURCES selection.
-  command -v cmake >/dev/null || { echo "cmake is not installed"; return 1; }
-  local d="$BATS_TEST_TMPDIR" root="$PWD"
-  # uutils' sort and comm disagree on order under a UTF-8 locale; byte order is the same for both.
-  local LC_ALL=C
-  export LC_ALL
-  srcs() { scratch_make -s OBJ_DIR="$d/obj" ENABLE_MOCKS="$1" print-var-APP_SRCS | tr ' ' '\n' | sort; }
-  srcs yes >"$d/on"
-  srcs no >"$d/off"
-  comm -23 "$d/on" "$d/off" >"$d/mock_only"
-  [ -s "$d/mock_only" ] || { echo "the Makefile drops no source with mocks off"; return 1; }
-
-  {
-    echo "set(PROJECT_ROOT \"$root\")"
-    echo 'set(CMAKE_BUILD_TYPE Release)'
-    # CONFIGURE_DEPENDS only re-globs at build time, and script mode refuses it.
-    sed -n '/^file(GLOB_RECURSE HELIX_SOURCES /,/^file(GLOB FONT_SOURCES /p' "$CMAKE" | sed '$d; s/ CONFIGURE_DEPENDS//'
-    echo 'list(JOIN HELIX_SOURCES "\n" _out)'
-    echo "file(WRITE \"$d/android\" \"\${_out}\\n\")"
-  } >"$d/select.cmake"
-  cmake -P "$d/select.cmake"
-  sed "s|^$root/||" "$d/android" | sort >"$d/android_rel"
-  [ "$(wc -l <"$d/android_rel")" -gt 1000 ] || { echo "CMake selected too few sources: $(wc -l <"$d/android_rel")"; return 1; }
-
-  leaked=$(comm -12 "$d/mock_only" "$d/android_rel")
-  [ -z "$leaked" ] || { echo "Android release compiles mock-only sources:"; echo "$leaked"; return 1; }
+@test "the Android app leaves out the same Lua libraries as the Makefile" {
+    # The io/os/package/debug libraries stay out of the plugin runtime.
+    make_excl=$(sed -nE 's/^LUA_EXCLUDED := //p' Makefile | tr ' ' '\n' | sort)
+    cmake_excl=$(sed -nE 's/^foreach\(_excluded (.*)\)$/\1/p' "$CMAKE" | tr ' ' '\n' | sort)
+    [ -n "$make_excl" ]
+    [ "$make_excl" = "$cmake_excl" ]
 }

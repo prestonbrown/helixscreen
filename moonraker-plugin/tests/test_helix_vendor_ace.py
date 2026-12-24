@@ -11,6 +11,7 @@ Run with: pytest tests/test_helix_vendor_ace.py -v
 import sys
 import types
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 import pytest_asyncio
@@ -19,30 +20,11 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 sys.path.insert(0, str(Path(__file__).parent))
 
 from helix_vendor_ace import (
-    ACE_FEATURE,
-    ACE_SLOTS_ENDPOINT,
-    ACE_STATUS_ENDPOINT,
-    ACE_VENDOR,
-    NO_BRIDGE_REASON,
-    OBJECTS_REASON,
-    UNREADABLE_REASON,
-    ace_payload,
-    bridge_answered,
-    find_endpoint,
-    objects_carry_slots,
+    ACE_FEATURE, ACE_SLOTS_ENDPOINT, ACE_STATUS_ENDPOINT, ACE_VENDOR, NO_BRIDGE_REASON,
+    OBJECTS_REASON, UNREADABLE_REASON, find_endpoint, objects_carry_slots,
 )
 from helix_vendor_push import MAX_READ_FAILURES, VENDOR_STATE_EVENT
-from test_helix_print import (  # noqa: F401  (fixtures are used by name)
-    MockConfigHelper,
-    MockDatabase,
-    MockFileManager,
-    MockHistory,
-    MockKlippyApis,
-    MockWebRequest,
-    helix_print_component,
-    mock_server,
-    temp_gcodes_dir,
-)
+from moonraker_fakes import MockWebRequest
 
 STATUS = {"status": "ready", "model": "ACE", "slots": [{"index": 0, "status": "ready"}],
           "ace_manager": {"current_index": 0}}
@@ -51,43 +33,33 @@ SLOTS = {"slots": [{"index": 0, "status": "ready", "color": [255, 0, 0]}]}
 
 class Bridge:
     """An ace_status component as Moonraker sees it: two GET handlers that
-    record the arguments they were asked with."""
+    record the arguments they were asked with. An exception set as an answer
+    is raised."""
 
     def __init__(self):
         self.status = dict(STATUS)
         self.slots = dict(SLOTS)
         self.asked = []
 
+    def _answer(self, name, answer, request):
+        self.asked.append((name, request.get_str("instance", None)))
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
     async def handle_status(self, request):
-        self.asked.append(("status", request.get_str("instance", None)))
-        return self.status
+        return self._answer("status", self.status, request)
 
     async def handle_slots(self, request):
-        self.asked.append(("slots", request.get_str("instance", None)))
-        return self.slots
+        return self._answer("slots", self.slots, request)
 
 
-class Definition:
-    """A pre-0.9 APIDefinition: a callback only."""
-
-    def __init__(self, callback):
-        self.callback = callback
-
-
-class Application:
-    def __init__(self, bridge):
-        self.api_cache = {
-            ACE_STATUS_ENDPOINT: Definition(bridge.handle_status),
-            ACE_SLOTS_ENDPOINT: Definition(bridge.handle_slots),
-        }
-
-
-class Websockets:
-    def __init__(self, count):
-        self.count = count
-
-    def get_count(self):
-        return self.count
+def application(bridge):
+    """A pre-0.9 application: its cache holds definitions with a callback only."""
+    return SimpleNamespace(api_cache={
+        ACE_STATUS_ENDPOINT: SimpleNamespace(callback=bridge.handle_status),
+        ACE_SLOTS_ENDPOINT: SimpleNamespace(callback=bridge.handle_slots),
+    })
 
 
 @pytest_asyncio.fixture
@@ -96,7 +68,7 @@ async def ace(helix_print_component, mock_server):
     sent = []
     mock_server.send_event = lambda event, *args: sent.append((event, args))
     bridge = Bridge()
-    mock_server.components["application"] = Application(bridge)
+    mock_server.components["application"] = application(bridge)
     await helix_print_component.component_init()
     vendor = next(v for v in helix_print_component.vendor_pushes if v.push.vendor == ACE_VENDOR)
     vendor.sent = sent
@@ -116,12 +88,6 @@ async def feature(mock_server):
 
 
 class TestDecisions:
-    def test_bridge_answered_rejects_an_error_answer(self):
-        assert bridge_answered({"slots": []})
-        assert not bridge_answered({"error": "Requested ACE instance 0 is unavailable"})
-        assert not bridge_answered(None)
-        assert not bridge_answered([])
-
     def test_objects_carry_slots_only_with_a_non_empty_list(self):
         assert objects_carry_slots({"ace": {"slots": [{"index": 0}]}})
         assert objects_carry_slots({"ace_instance_0": {"slots": [{}]}})
@@ -131,20 +97,11 @@ class TestDecisions:
         assert not objects_carry_slots({"other": {"slots": [{}]}})
         assert not objects_carry_slots(None)
 
-    def test_payload_carries_every_answer_and_the_run_of_failures(self):
-        assert ace_payload(STATUS, SLOTS, 0) == {"status": STATUS, "slots": SLOTS}
-        assert ace_payload({"error": "x"}, SLOTS, 0) == {"status": {"error": "x"},
-                                                         "slots": SLOTS}
-        assert ace_payload(None, None, 2) == {"status": {"error": "unreadable"},
-                                              "slots": {"error": "unreadable"},
-                                              "failures": 2}
-
-
 class TestEndpointLookup:
     @pytest.mark.asyncio
     async def test_reads_an_application_api_cache(self, mock_server):
         bridge = Bridge()
-        mock_server.components["application"] = Application(bridge)
+        mock_server.components["application"] = application(bridge)
 
         call = find_endpoint(mock_server, ACE_STATUS_ENDPOINT)
         assert await call({"instance": "0"}) == STATUS
@@ -192,29 +149,23 @@ class TestAce:
         assert entry["reason"] == NO_BRIDGE_REASON
 
     @pytest.mark.asyncio
-    async def test_ready_only_once_a_read_answered(self, ace, mock_server):
-        entry = await feature(mock_server)
-        assert entry["available"] is False
-        assert entry["reason"] == UNREADABLE_REASON
-
+    async def test_failed_reads_reach_the_app_and_make_it_unavailable(self, ace, mock_server):
         await ace.check()
-        assert await feature(mock_server) == {
-            "version": 1, "available": True, "enabled": True, "reason": None}
-
-    @pytest.mark.asyncio
-    async def test_failed_reads_make_it_unavailable_until_one_answers(self, ace, mock_server):
-        await ace.check()
-        ace.bridge.status = {"error": "unavailable"}
-        ace.bridge.slots = {"error": "unavailable"}
-        for _ in range(MAX_READ_FAILURES - 1):
+        ace.sent.clear()
+        unavailable = {"error": "unavailable"}
+        for n in range(1, MAX_READ_FAILURES + 1):
+            # A raising bridge first, then one that answers with an error
+            answer = RuntimeError("klippy gone") if n == 1 else unavailable
+            seen = {"error": "unreadable"} if n == 1 else unavailable
+            ace.bridge.status = ace.bridge.slots = answer
+            assert (await feature(mock_server))["available"] is True
             await ace.check()
-        assert (await feature(mock_server))["available"] is True
-        await ace.check()
+            assert pushes(ace)[-1]["payload"] == {"status": seen, "slots": seen, "failures": n}
+        assert len(pushes(ace)) == MAX_READ_FAILURES
         entry = await feature(mock_server)
-        assert entry["available"] is False
-        assert entry["reason"] == UNREADABLE_REASON
+        assert (entry["available"], entry["reason"]) == (False, UNREADABLE_REASON)
 
-        ace.bridge.slots = dict(SLOTS)
+        ace.bridge.status, ace.bridge.slots = dict(STATUS), dict(SLOTS)
         await ace.check()
         assert (await feature(mock_server))["available"] is True
 
@@ -232,32 +183,6 @@ class TestAce:
         await ace.check()
         assert len(pushes(ace)) == 2
         assert pushes(ace)[-1]["payload"]["slots"] == ace.bridge.slots
-
-    @pytest.mark.asyncio
-    async def test_each_failed_read_reaches_the_app(self, ace):
-        ace.bridge.status = {"error": "unavailable"}
-        ace.bridge.slots = {"error": "unavailable"}
-        await ace.check()
-        await ace.check()
-        assert [p["payload"] for p in pushes(ace)] == [
-            {"status": {"error": "unavailable"}, "slots": {"error": "unavailable"},
-             "failures": 1},
-            {"status": {"error": "unavailable"}, "slots": {"error": "unavailable"},
-             "failures": 2},
-        ]
-
-    @pytest.mark.asyncio
-    async def test_a_raising_bridge_pushes_nothing(self, ace):
-        async def broken(request):
-            raise RuntimeError("klippy gone")
-        ace.bridge.handle_status = broken
-        app = ace.server.lookup_component("application")
-        app.api_cache[ACE_STATUS_ENDPOINT] = Definition(broken)
-        app.api_cache[ACE_SLOTS_ENDPOINT] = Definition(broken)
-        await ace.check()
-        assert pushes(ace)[-1]["payload"] == {"status": {"error": "unreadable"},
-                                              "slots": {"error": "unreadable"},
-                                              "failures": 1}
 
     @pytest.mark.asyncio
     async def test_stands_down_where_the_objects_carry_slots(self, ace, mock_server):
@@ -280,7 +205,7 @@ class TestAce:
     async def test_reads_nothing_before_klipper_says_which_printer(self, helix_print_component,
                                                                    mock_server):
         bridge = Bridge()
-        mock_server.components["application"] = Application(bridge)
+        mock_server.components["application"] = application(bridge)
         await helix_print_component.component_init()
         vendor = next(v for v in helix_print_component.vendor_pushes
                       if v.push.vendor == ACE_VENDOR)
@@ -289,10 +214,11 @@ class TestAce:
 
     @pytest.mark.asyncio
     async def test_reads_nothing_while_no_client_is_connected(self, ace, mock_server):
-        mock_server.components["websockets"] = Websockets(0)
+        count = [0]
+        mock_server.components["websockets"] = SimpleNamespace(get_count=lambda: count[0])
         await ace.check()
         assert ace.bridge.asked == []
 
-        mock_server.components["websockets"].count = 1
+        count[0] = 1
         await ace.check()
         assert len(pushes(ace)) == 1

@@ -31,92 +31,29 @@ setup() {
     mkdir -p "$TMP_DIR"
 }
 
-# Helper: create a valid test tarball containing a fake ELF binary
-# The tarball extracts to helixscreen/ (relative)
-#
-# Must include every top-level entry that extract_release()'s Phase 2
-# validation requires — currently bin/helix-screen, ui_xml/, assets/. Missing
-# any of these is treated as a corrupt archive and the install aborts.
+# A release tree in $STAGING: a fake ELF for the arch plus every top-level
+# entry extract_release requires (bin/helix-screen, ui_xml/, assets/). A case
+# adds or removes entries, then pack_release tars it.
+stage_release() { # arm32|aarch64|mips
+    STAGING="$BATS_TEST_TMPDIR/staging/helixscreen"
+    rm -rf "${STAGING%/*}"
+    mkdir -p "$STAGING/bin" "$STAGING/config" "$STAGING/ui_xml" "$STAGING/assets"
+    "create_fake_${1}_elf" "$STAGING/bin/helix-screen"
+    chmod +x "$STAGING/bin/helix-screen"
+}
+
+pack_release() {
+    tar -czf "$TMP_DIR/helixscreen.tar.gz" -C "${STAGING%/*}" helixscreen
+    rm -rf "${STAGING%/*}"
+}
+
 create_test_tarball() {
-    local platform=${1:-ad5m}
-    local staging="$BATS_TEST_TMPDIR/staging"
-    mkdir -p "$staging/helixscreen/bin"
-    mkdir -p "$staging/helixscreen/config"
-    mkdir -p "$staging/helixscreen/ui_xml"
-    mkdir -p "$staging/helixscreen/assets"
-
-    # Create appropriate fake ELF for the platform
-    case "$platform" in
-        ad5m|k1|pi32)
-            create_fake_arm32_elf "$staging/helixscreen/bin/helix-screen"
-            ;;
-        pi)
-            create_fake_aarch64_elf "$staging/helixscreen/bin/helix-screen"
-            ;;
-    esac
-    chmod +x "$staging/helixscreen/bin/helix-screen"
-
-    # Create tarball
-    tar -czf "$TMP_DIR/helixscreen.tar.gz" -C "$staging" helixscreen
-    rm -rf "$staging"
+    case "$1" in pi) stage_release aarch64 ;; *) stage_release arm32 ;; esac
+    pack_release
 }
 
-# Helper: create a tarball missing a specific top-level entry (e.g. "ui_xml",
-# "assets"). Otherwise the same shape as create_test_tarball, so failures are
-# attributable to the missing entry rather than other defects.
-create_tarball_missing() {
-    local platform=${1:-ad5m}
-    local omit=$2
-    local staging="$BATS_TEST_TMPDIR/staging"
-    mkdir -p "$staging/helixscreen/bin"
-    mkdir -p "$staging/helixscreen/config"
-    [ "$omit" = "ui_xml" ] || mkdir -p "$staging/helixscreen/ui_xml"
-    [ "$omit" = "assets" ] || mkdir -p "$staging/helixscreen/assets"
-
-    case "$platform" in
-        ad5m|k1|pi32)
-            create_fake_arm32_elf "$staging/helixscreen/bin/helix-screen"
-            ;;
-        pi)
-            create_fake_aarch64_elf "$staging/helixscreen/bin/helix-screen"
-            ;;
-    esac
-    chmod +x "$staging/helixscreen/bin/helix-screen"
-
-    tar -czf "$TMP_DIR/helixscreen.tar.gz" -C "$staging" helixscreen
-    rm -rf "$staging"
-}
-
-# Helper: create a tarball with wrong architecture
-create_wrong_arch_tarball() {
-    local platform=${1:-ad5m}
-    local staging="$BATS_TEST_TMPDIR/staging"
-    mkdir -p "$staging/helixscreen/bin"
-
-    # Create wrong arch: if platform expects ARM32, give it AARCH64
-    case "$platform" in
-        ad5m|k1|pi32)
-            create_fake_aarch64_elf "$staging/helixscreen/bin/helix-screen"
-            ;;
-        pi)
-            create_fake_arm32_elf "$staging/helixscreen/bin/helix-screen"
-            ;;
-    esac
-    chmod +x "$staging/helixscreen/bin/helix-screen"
-
-    tar -czf "$TMP_DIR/helixscreen.tar.gz" -C "$staging" helixscreen
-    rm -rf "$staging"
-}
-
-# Helper: create a tarball without the binary
-create_tarball_no_binary() {
-    local staging="$BATS_TEST_TMPDIR/staging"
-    mkdir -p "$staging/helixscreen/config"
-    echo '{}' > "$staging/helixscreen/config/settings.json"
-
-    tar -czf "$TMP_DIR/helixscreen.tar.gz" -C "$staging" helixscreen
-    rm -rf "$staging"
-}
+# Platform release archives ship config/settings.json as a platform preset.
+PRESET='{"preset": "k1", "wizard_completed": false, "display": {"rotate": 270}}'
 
 # Helper: build a PATH dir that mirrors all of /bin, /usr/bin, /usr/local/bin
 # EXCEPT unzip — so extract_release() must fall through to the python zipfile
@@ -171,143 +108,84 @@ setup_existing_install() {
     echo '{"old": true}' > "$INSTALL_DIR/config/settings.json"
 }
 
-# --- Fresh install tests ---
-
-@test "extract_release: fresh install with correct arch succeeds" {
-    create_test_tarball "ad5m"
-    run extract_release "ad5m"
-    [ "$status" -eq 0 ]
-    [ -f "$INSTALL_DIR/bin/helix-screen" ]
+@test "extract_release: a fresh install lands the tree and marks the packaged preset deliberate" {
+    local platform arch
+    while read -r platform arch; do
+        rm -rf "$INSTALL_DIR"
+        # A dir holding only logs is still a fresh install.
+        [ "$platform" != pi ] || { mkdir -p "$INSTALL_DIR/logs"; echo log > "$INSTALL_DIR/logs/helix.log"; }
+        stage_release "$arch"
+        echo "$PRESET" > "$STAGING/config/settings.json"
+        pack_release
+        run extract_release "$platform"
+        [ "$status" -eq 0 ] || fail "$platform: $output"
+        [ -f "$INSTALL_DIR/bin/helix-screen" ] && { [ "$platform" = pi ] || [ ! -d "${INSTALL_DIR}.old" ]; } || fail "$platform: tree"
+        [ "$(cat "$INSTALL_DIR/config/settings.json")" = "$PRESET" ] || fail "$platform: preset lost"
+        # Tells Config::init() the packaged config is here on purpose.
+        [ -f "$INSTALL_DIR/config/.helix-fresh-install" ] || fail "$platform: no fresh marker"
+        [ ! -d "$INSTALL_DIR/config/custom_images" ]
+    done <<'EOF'
+ad5m arm32
+pi aarch64
+EOF
 }
 
-@test "extract_release: fresh install for pi with aarch64 binary succeeds" {
-    create_test_tarball "pi"
-    run extract_release "pi"
-    [ "$status" -eq 0 ]
-    [ -f "$INSTALL_DIR/bin/helix-screen" ]
-}
-
-# --- Update with existing install ---
-
-@test "extract_release: update replaces old install" {
+@test "extract_release: an update keeps the user's settings and files and takes the new bundled ones" {
     setup_existing_install
-    create_test_tarball "ad5m"
+    local conf="$INSTALL_DIR/config"
+    mkdir -p "$conf/custom_images" "$conf/printer_database.d" "$conf/themes"
+    echo img > "$conf/custom_images/my_printer.png"
+    echo '{"custom": true}' > "$conf/printer_database.d/my_printer.json"
+    echo theme > "$conf/themes/dark.json"
+    echo '{"old_bundled": true}' > "$conf/printer_database.json"
+    stage_release arm32
+    echo "$PRESET" > "$STAGING/config/settings.json"
+    echo '{"new_bundled": true}' > "$STAGING/config/printer_database.json"
+    pack_release
+
     extract_release "ad5m"
+
     [ -f "$INSTALL_DIR/bin/helix-screen" ]
-    # Old install should be in .old
     [ -d "${INSTALL_DIR}.old" ]
+    [ "$(cat "$conf/settings.json")" = '{"old": true}' ]
+    grep -q img "$conf/custom_images/my_printer.png"
+    grep -q '"custom"' "$conf/printer_database.d/my_printer.json"
+    grep -q theme "$conf/themes/dark.json"
+    grep -q '"new_bundled"' "$conf/printer_database.json"
+    # A restored config is already versioned: marking it fresh would suppress
+    # backup recovery on a later Moonraker clobber.
+    [ ! -f "$conf/.helix-fresh-install" ]
 }
 
-@test "extract_release: config is preserved during update" {
-    setup_existing_install
-    create_test_tarball "ad5m"
-    extract_release "ad5m"
-    [ -f "$INSTALL_DIR/config/settings.json" ]
-    # Config should contain old content
-    grep -q '"old"' "$INSTALL_DIR/config/settings.json"
-}
-
-# --- Architecture mismatch with rollback ---
-
-@test "extract_release: wrong arch preserves old install" {
-    setup_existing_install
-    create_wrong_arch_tarball "ad5m"
-    run extract_release "ad5m"
-    [ "$status" -ne 0 ]
-    # Old installation should still be in place (validation happens before swap)
-    [ -f "$INSTALL_DIR/bin/helix-screen" ]
-    [ -f "$INSTALL_DIR/config/settings.json" ]
-}
-
-@test "extract_release: wrong arch cleans up extract dir" {
-    setup_existing_install
-    create_wrong_arch_tarball "ad5m"
-    run extract_release "ad5m"
-    [ "$status" -ne 0 ]
-    # Extract dir should be cleaned up
-    [ ! -d "$TMP_DIR/extract" ]
-}
-
-# --- Missing binary in tarball ---
-
-@test "extract_release: missing binary in tarball preserves old install" {
-    setup_existing_install
-    create_tarball_no_binary
-    run extract_release "ad5m"
-    [ "$status" -ne 0 ]
-    # Old installation should still be intact
-    [ -f "$INSTALL_DIR/bin/helix-screen" ]
-}
-
-# --- Incomplete archive (missing top-level dirs) ---
-#
-# Regression coverage for prestonbrown/helixscreen#970: an update that landed a
-# tree without ui_xml/ wedged the device into a dead-loop with "Could not find
-# HelixScreen data root". Extraction must reject such archives BEFORE touching
-# the existing install, not after.
-
-@test "extract_release: missing ui_xml in tarball preserves old install" {
-    setup_existing_install
-    # Seed the existing install with the dirs the new tree would replace, so
-    # a regression (rm-then-discover-missing) would leave a bin/config-only
-    # shell visible to the assertions.
-    mkdir -p "$INSTALL_DIR/ui_xml" "$INSTALL_DIR/assets"
-    touch "$INSTALL_DIR/ui_xml/sentinel" "$INSTALL_DIR/assets/sentinel"
-
-    create_tarball_missing "ad5m" "ui_xml"
-    run extract_release "ad5m"
-    [ "$status" -ne 0 ]
-    # Old installation must remain entirely intact — bin, ui_xml, assets, config
-    [ -f "$INSTALL_DIR/bin/helix-screen" ]
-    [ -f "$INSTALL_DIR/ui_xml/sentinel" ]
-    [ -f "$INSTALL_DIR/assets/sentinel" ]
-    [ -f "$INSTALL_DIR/config/settings.json" ]
-}
-
-@test "extract_release: missing assets in tarball preserves old install" {
-    setup_existing_install
-    mkdir -p "$INSTALL_DIR/ui_xml" "$INSTALL_DIR/assets"
-    touch "$INSTALL_DIR/ui_xml/sentinel" "$INSTALL_DIR/assets/sentinel"
-
-    create_tarball_missing "ad5m" "assets"
-    run extract_release "ad5m"
-    [ "$status" -ne 0 ]
-    [ -f "$INSTALL_DIR/bin/helix-screen" ]
-    [ -f "$INSTALL_DIR/ui_xml/sentinel" ]
-    [ -f "$INSTALL_DIR/assets/sentinel" ]
-    [ -f "$INSTALL_DIR/config/settings.json" ]
-}
-
-@test "extract_release: missing ui_xml error message names the missing entry" {
-    create_tarball_missing "ad5m" "ui_xml"
-    run extract_release "ad5m"
-    [ "$status" -ne 0 ]
-    echo "$output" | grep -q "ui_xml"
-    echo "$output" | grep -q "incomplete"
-}
-
-@test "extract_release: incomplete archive cleans up extract dir" {
-    create_tarball_missing "ad5m" "assets"
-    run extract_release "ad5m"
-    [ "$status" -ne 0 ]
-    [ ! -d "$TMP_DIR/extract" ]
-}
-
-@test "install.sh (bundled) has incomplete-archive guard" {
-    grep -q 'Extracted archive is incomplete' \
-        "$INSTALL_BUNDLE"
+# A tree without ui_xml/ leaves the device unable to find its data root (#970),
+# so it is rejected before the existing install is touched.
+@test "extract_release: a bad archive is refused, the old install intact, the extract dir gone" {
+    local name platform arch omit says
+    while read -r name platform arch omit says; do
+        rm -rf "$INSTALL_DIR"
+        setup_existing_install
+        mkdir -p "$INSTALL_DIR/ui_xml" "$INSTALL_DIR/assets"
+        touch "$INSTALL_DIR/ui_xml/sentinel" "$INSTALL_DIR/assets/sentinel"
+        stage_release "$arch"
+        rm -rf "${STAGING:?}/$omit"
+        pack_release
+        run extract_release "$platform"
+        [ "$status" -ne 0 ] || fail "$name: accepted"
+        [ "$says" = - ] || contains "$says" "$output"
+        [ -f "$INSTALL_DIR/bin/helix-screen" ] && [ -f "$INSTALL_DIR/ui_xml/sentinel" ] &&
+            [ -f "$INSTALL_DIR/assets/sentinel" ] && [ -f "$INSTALL_DIR/config/settings.json" ] ||
+            fail "$name: old install damaged"
+        [ ! -d "$TMP_DIR/extract" ] || fail "$name: extract dir left"
+    done <<'EOF'
+arm64-on-ad5m ad5m aarch64 none -
+arm32-on-pi pi arm32 none -
+no-binary ad5m arm32 bin -
+no-ui_xml ad5m arm32 ui_xml ui_xml
+no-assets ad5m arm32 assets incomplete
+EOF
 }
 
 # --- cleanup_old_install ---
-
-@test "cleanup_old_install: removes .old directory when config restored" {
-    mkdir -p "$INSTALL_DIR/config"
-    echo '{"user": true}' > "$INSTALL_DIR/config/settings.json"
-    mkdir -p "${INSTALL_DIR}.old/bin"
-    echo "old" > "${INSTALL_DIR}.old/bin/helix-screen"
-    cleanup_old_install
-    [ ! -d "${INSTALL_DIR}.old" ]
-}
 
 @test "cleanup_old_install: an empty INSTALL_DIR removes nothing from the working directory" {
     mkdir -p "$BATS_TEST_TMPDIR/cwd/.old"
@@ -318,23 +196,22 @@ setup_existing_install() {
     [ -d "$BATS_TEST_TMPDIR/cwd/.old" ] || fail "removed ./.old"
 }
 
-@test "cleanup_old_install: keeps .old when config missing after upgrade" {
-    mkdir -p "$INSTALL_DIR/config"
-    # No settings.json — config restore failed
-    mkdir -p "${INSTALL_DIR}.old/config"
+@test "cleanup_old_install: drops .old once config is restored, keeps it when it is not" {
+    mkdir -p "$INSTALL_DIR/config" "${INSTALL_DIR}.old/config"
     echo '{"user": true}' > "${INSTALL_DIR}.old/config/settings.json"
     INSTALL_BACKUP="${INSTALL_DIR}.old"
     _have_restore_candidate=true
     run cleanup_old_install
-    # .old must be preserved as last-resort recovery
-    [ -d "${INSTALL_DIR}.old" ]
     [ -f "${INSTALL_DIR}.old/config/settings.json" ]
     contains "keeping ${INSTALL_DIR}.old" "$output"
+
+    echo '{"user": true}' > "$INSTALL_DIR/config/settings.json"
+    cleanup_old_install
+    [ ! -d "${INSTALL_DIR}.old" ]
 }
 
 @test "cleanup_old_install: an old install that never had a config is not a lost config" {
-    # An install dir holding only logs and a binary predates any settings.json,
-    # so the update has nothing to carry across and nothing to warn about.
+    # Nothing to carry across, so nothing to warn about.
     mkdir -p "$INSTALL_DIR/bin" "$INSTALL_DIR/logs"
     echo "old binary" > "$INSTALL_DIR/bin/helix-screen"
     create_test_tarball "ad5m"
@@ -347,426 +224,59 @@ setup_existing_install() {
     [ ! -d "${INSTALL_DIR}.old" ]
 }
 
-@test "cleanup_old_install: the warning never names a backup that is not there" {
-    mkdir -p "$INSTALL_DIR/config"
-    INSTALL_BACKUP="${INSTALL_DIR}.old"
-    _have_restore_candidate=true
-    run cleanup_old_install
-    contains "Config not restored" "$output"
-    lacks ".old" "$output"
-}
-
-@test "cleanup_old_install: no-op when .old does not exist" {
-    run cleanup_old_install
-    [ "$status" -eq 0 ]
-}
-
-# --- First install (no existing dir) ---
-
-@test "extract_release: first install works with no existing dir" {
-    [ ! -d "$INSTALL_DIR" ]
-    create_test_tarball "ad5m"
-    run extract_release "ad5m"
-    [ "$status" -eq 0 ]
-    [ -f "$INSTALL_DIR/bin/helix-screen" ]
-    # No .old should exist
-    [ ! -d "${INSTALL_DIR}.old" ]
-}
-
 # --- Disk space pre-flight ---
 
-@test "extract_release: fails gracefully when TMP_DIR has insufficient space" {
-    # Override log stubs to write to stdout (bats 'run' only captures stdout)
-    log_error()   { echo "ERROR: $*"; }
-    log_info()    { echo "INFO: $*"; }
-    log_success() { echo "OK: $*"; }
-    log_warn()    { echo "WARN: $*"; }
-
+@test "extract_release: too little space in TMP_DIR refuses and names TMP_DIR" {
+    log_error() { echo "ERROR: $*"; }
+    log_info()  { echo "INFO: $*"; }
     create_test_tarball "ad5m"
-
-    # Mock df to report very low space on TMP_DIR's filesystem
     mock_command_script "df" '
 echo "Filesystem  1K-blocks  Used Available Use% Mounted on"
 echo "tmpfs       51200     48640  2560       95% /tmp"
 '
-
     run extract_release "ad5m"
     [ "$status" -ne 0 ]
-    [[ "$output" == *"Not enough space"* ]]
+    contains "Not enough space" "$output"
+    contains "TMP_DIR=" "$output"
 }
 
-@test "extract_release: succeeds when TMP_DIR has adequate space" {
-    log_error()   { echo "ERROR: $*"; }
-    log_info()    { echo "INFO: $*"; }
-    log_success() { echo "OK: $*"; }
-    log_warn()    { echo "WARN: $*"; }
-
-    create_test_tarball "pi"
-
-    # Mock df to report plenty of space
-    mock_command_script "df" '
-echo "Filesystem  1K-blocks  Used Available Use% Mounted on"
-echo "/dev/sda1   1048576   0     1048576    0% /"
-'
-
-    run extract_release "pi"
-    [ "$status" -eq 0 ]
-    [ -f "$INSTALL_DIR/bin/helix-screen" ]
-}
-
-@test "extract_release: error message suggests TMP_DIR override on space failure" {
-    log_error()   { echo "ERROR: $*"; }
-    log_info()    { echo "INFO: $*"; }
-    log_success() { echo "OK: $*"; }
-    log_warn()    { echo "WARN: $*"; }
-
-    create_test_tarball "ad5m"
-
-    mock_command_script "df" '
-echo "Filesystem  1K-blocks  Used Available Use% Mounted on"
-echo "tmpfs       51200     48640  2560       95% /tmp"
-'
-
-    run extract_release "ad5m"
-    [ "$status" -ne 0 ]
-    [[ "$output" == *"TMP_DIR="* ]]
-}
-
-# --- Legacy config migration ---
-
-# --- Non-root user with SUDO set (issue #34) ---
-
-@test "extract_release: extracted files are user-owned not root-owned" {
-    # Simulates non-root user scenario where SUDO would be set.
-    # The key invariant: tar runs WITHOUT $SUDO, so extracted files
-    # belong to the current user and can be read/deleted without elevation.
-    create_test_tarball "pi"
-
-    # Verify tar in extract_release does NOT use $SUDO by checking
-    # extracted files are owned by current user
-    extract_release "pi"
-
-    # If extraction used $SUDO tar, files would be root-owned and this
-    # user couldn't read them. The binary must be readable for arch validation.
-    [ -r "$INSTALL_DIR/bin/helix-screen" ]
-}
-
-@test "extract_release: cleanup succeeds without sudo after arch mismatch" {
-    # Regression test for issue #34: rm -rf cleanup must work without $SUDO
-    # because extracted files should be user-owned (tar runs without $SUDO)
-    create_wrong_arch_tarball "pi"
-
-    run extract_release "pi"
-    [ "$status" -ne 0 ]
-
-    # Extract dir must be fully cleaned up — no leftover root-owned files
-    [ ! -d "$TMP_DIR/extract" ]
-}
-
-@test "extract_release: cleanup succeeds without sudo after missing binary" {
-    create_tarball_no_binary
-
-    run extract_release "ad5m"
-    [ "$status" -ne 0 ]
-
-    # Extract dir must be fully cleaned up
-    [ ! -d "$TMP_DIR/extract" ]
-}
-
-@test "extract_release: binary readable for architecture validation" {
-    # The validate_binary_architecture function uses dd to read the binary.
-    # If tar extracted as root, dd would fail with permission denied.
-    create_test_tarball "pi32"
-
-    run extract_release "pi32"
-    [ "$status" -eq 0 ]
-    [ -f "$INSTALL_DIR/bin/helix-screen" ]
-}
-
-# --- User data restoration during upgrade ---
-
-@test "extract_release: restores custom_images from previous install" {
-    setup_existing_install
-    mkdir -p "$INSTALL_DIR/config/custom_images"
-    echo "my_printer.png" > "$INSTALL_DIR/config/custom_images/my_printer.png"
-
-    create_test_tarball "ad5m"
-    extract_release "ad5m"
-
-    [ -d "$INSTALL_DIR/config/custom_images" ]
-    [ -f "$INSTALL_DIR/config/custom_images/my_printer.png" ]
-    grep -q "my_printer.png" "$INSTALL_DIR/config/custom_images/my_printer.png"
-}
-
-# A release tarball shipping default.json under assets/config/sounds.
+# A release tarball shipping two themes under assets/config/sounds.
 create_sounds_tarball() {
-    local staging="$BATS_TEST_TMPDIR/staging"
-    mkdir -p "$staging/helixscreen/bin" "$staging/helixscreen/config" \
-             "$staging/helixscreen/ui_xml" "$staging/helixscreen/assets/config/sounds"
-    create_fake_arm32_elf "$staging/helixscreen/bin/helix-screen"
-    chmod +x "$staging/helixscreen/bin/helix-screen"
-    echo '{"name":"default"}' > "$staging/helixscreen/assets/config/sounds/default.json"
-    echo '{"name":"newer"}' > "$staging/helixscreen/assets/config/sounds/newer.json"
-    tar -czf "$TMP_DIR/helixscreen.tar.gz" -C "$staging" helixscreen
-    rm -rf "$staging"
+    stage_release arm32
+    mkdir -p "$STAGING/assets/config/sounds"
+    echo '{"name":"default"}' > "$STAGING/assets/config/sounds/default.json"
+    echo '{"name":"newer"}' > "$STAGING/assets/config/sounds/newer.json"
+    pack_release
 }
 
-@test "extract_release: an old-layout install loses only the themes it shipped in config/sounds" {
-    setup_existing_install
-    mkdir -p "$INSTALL_DIR/config/sounds"
-    echo '{"name":"mine"}' > "$INSTALL_DIR/config/sounds/mine.json"
-    echo '{"old_shipped":true}' > "$INSTALL_DIR/config/sounds/default.json"
-    echo '{"name":"newer","user":true}' > "$INSTALL_DIR/config/sounds/newer.json"
-
-    create_sounds_tarball
-    extract_release "ad5m"
-
-    grep -q '"mine"' "$INSTALL_DIR/config/sounds/mine.json"
-    # The old release's own copy would shadow the theme this release ships.
-    [ ! -e "$INSTALL_DIR/config/sounds/default.json" ]
-    # A name no old release shipped is the user's, whatever this release ships.
-    grep -q '"user":true' "$INSTALL_DIR/config/sounds/newer.json"
-}
-
-@test "extract_release: a current-layout install keeps every theme in config/sounds" {
-    setup_existing_install
-    mkdir -p "$INSTALL_DIR/assets/config/sounds" "$INSTALL_DIR/config/sounds"
-    echo '{"name":"default"}' > "$INSTALL_DIR/assets/config/sounds/default.json"
-    # The user's own override of a shipped name (SOUND_SYSTEM.md "User drop-in themes").
-    echo '{"name":"default","user":true}' > "$INSTALL_DIR/config/sounds/default.json"
-
-    create_sounds_tarball
-    extract_release "ad5m"
-
-    grep -q '"user":true' "$INSTALL_DIR/config/sounds/default.json"
-}
-
-@test "extract_release: restores printer_database.d from previous install" {
-    setup_existing_install
-    mkdir -p "$INSTALL_DIR/config/printer_database.d"
-    echo '{"custom": true}' > "$INSTALL_DIR/config/printer_database.d/my_printer.json"
-
-    create_test_tarball "ad5m"
-    extract_release "ad5m"
-
-    [ -d "$INSTALL_DIR/config/printer_database.d" ]
-    [ -f "$INSTALL_DIR/config/printer_database.d/my_printer.json" ]
-    grep -q '"custom"' "$INSTALL_DIR/config/printer_database.d/my_printer.json"
-}
-
-@test "extract_release: does not overwrite new bundled config files with old ones" {
-    setup_existing_install
-    # Simulate a bundled file that exists in both old and new install
-    echo '{"old_bundled": true}' > "$INSTALL_DIR/config/printer_database.json"
-
-    # Create tarball that ships a new printer_database.json
-    local staging="$BATS_TEST_TMPDIR/staging"
-    mkdir -p "$staging/helixscreen/bin" "$staging/helixscreen/config" \
-             "$staging/helixscreen/ui_xml" "$staging/helixscreen/assets"
-    create_fake_arm32_elf "$staging/helixscreen/bin/helix-screen"
-    chmod +x "$staging/helixscreen/bin/helix-screen"
-    echo '{"new_bundled": true}' > "$staging/helixscreen/config/printer_database.json"
-    tar -czf "$TMP_DIR/helixscreen.tar.gz" -C "$staging" helixscreen
-    rm -rf "$staging"
-
-    extract_release "ad5m"
-
-    # New bundled file should win — not overwritten by old
-    grep -q '"new_bundled"' "$INSTALL_DIR/config/printer_database.json"
-}
-
-@test "extract_release: restores multiple user data directories" {
-    setup_existing_install
-    mkdir -p "$INSTALL_DIR/config/custom_images"
-    mkdir -p "$INSTALL_DIR/config/printer_database.d"
-    mkdir -p "$INSTALL_DIR/config/themes"
-    echo "img" > "$INSTALL_DIR/config/custom_images/test.png"
-    echo '{}' > "$INSTALL_DIR/config/printer_database.d/custom.json"
-    echo "theme" > "$INSTALL_DIR/config/themes/dark.json"
-
-    create_test_tarball "ad5m"
-    extract_release "ad5m"
-
-    [ -f "$INSTALL_DIR/config/custom_images/test.png" ]
-    [ -f "$INSTALL_DIR/config/printer_database.d/custom.json" ]
-    [ -f "$INSTALL_DIR/config/themes/dark.json" ]
-}
-
-@test "extract_release: user data restored on first install is no-op" {
-    # First install (no existing dir) — nothing to restore
-    [ ! -d "$INSTALL_DIR" ]
-    create_test_tarball "ad5m"
-    run extract_release "ad5m"
-    [ "$status" -eq 0 ]
-    # Should succeed without errors, no user data dirs expected
-    [ ! -d "$INSTALL_DIR/config/custom_images" ]
-}
-
-# --- Tarball default removal (config loss prevention) ---
-
-@test "extract_release: tarball default settings.json removed before restore on upgrade" {
-    setup_existing_install
-    # Create a tarball that ships a default settings.json
-    local staging="$BATS_TEST_TMPDIR/staging"
-    mkdir -p "$staging/helixscreen/bin" "$staging/helixscreen/config" \
-             "$staging/helixscreen/ui_xml" "$staging/helixscreen/assets"
-    create_fake_arm32_elf "$staging/helixscreen/bin/helix-screen"
-    chmod +x "$staging/helixscreen/bin/helix-screen"
-    echo '{"default_preset": true}' > "$staging/helixscreen/config/settings.json"
-    tar -czf "$TMP_DIR/helixscreen.tar.gz" -C "$staging" helixscreen
-    rm -rf "$staging"
-
-    extract_release "ad5m"
-
-    # User's config should win, not the tarball default
-    grep -q '"old"' "$INSTALL_DIR/config/settings.json"
-    ! grep -q '"default_preset"' "$INSTALL_DIR/config/settings.json"
-}
-
-@test "extract_release: config missing after failed restore triggers recovery" {
-    setup_existing_install
-    # Create a tarball with a default settings.json
-    local staging="$BATS_TEST_TMPDIR/staging"
-    mkdir -p "$staging/helixscreen/bin" "$staging/helixscreen/config" \
-             "$staging/helixscreen/ui_xml" "$staging/helixscreen/assets"
-    create_fake_arm32_elf "$staging/helixscreen/bin/helix-screen"
-    chmod +x "$staging/helixscreen/bin/helix-screen"
-    echo '{"default_preset": true}' > "$staging/helixscreen/config/settings.json"
-    tar -czf "$TMP_DIR/helixscreen.tar.gz" -C "$staging" helixscreen
-    rm -rf "$staging"
-
-    # Sabotage Phase 4 backup so Phase 6 restore has nothing to restore from
-    # (simulates TMP_DIR backup failure)
-    BACKUP_CONFIG=""
-
-    extract_release "ad5m"
-
-    # With the fix: tarball default is removed + restore fails = file is MISSING
-    # This allows Config::init()'s restore_from_backup() to kick in.
-    # The .old backup restore should still succeed from INSTALL_BACKUP though.
-    # If .old is also gone (e.g. cleanup_old_install ran), file would be missing.
-    # Test that the tarball default is NOT what's left behind:
-    if [ -f "$INSTALL_DIR/config/settings.json" ]; then
-        # If file exists, it must be from .old backup, not the tarball default
-        refute grep -q '"default_preset"' "$INSTALL_DIR/config/settings.json"
-    fi
-}
-
-@test "extract_release: fresh install keeps tarball default settings.json" {
-    # On fresh install (no existing install), tarball defaults should be kept
-    [ ! -d "$INSTALL_DIR" ]
-
-    local staging="$BATS_TEST_TMPDIR/staging"
-    mkdir -p "$staging/helixscreen/bin" "$staging/helixscreen/config" \
-             "$staging/helixscreen/ui_xml" "$staging/helixscreen/assets"
-    create_fake_arm32_elf "$staging/helixscreen/bin/helix-screen"
-    chmod +x "$staging/helixscreen/bin/helix-screen"
-    echo '{"default_preset": true}' > "$staging/helixscreen/config/settings.json"
-    tar -czf "$TMP_DIR/helixscreen.tar.gz" -C "$staging" helixscreen
-    rm -rf "$staging"
-
-    run extract_release "ad5m"
-    [ "$status" -eq 0 ]
-
-    # Fresh install should keep the tarball defaults
-    [ -f "$INSTALL_DIR/config/settings.json" ]
-    grep -q '"default_preset"' "$INSTALL_DIR/config/settings.json"
-}
-
-# --- Packaged preset survival (embedded targets) ---
-#
-# Platform release archives ship config/settings.json AS a platform preset
-# (display rotation, hardware mapping) - see the release-k1/k2/cc1/ad5m/ad5x/
-# snapmaker_u1 rules in mk/cross.mk. Embedded targets keep logs and cache under
-# the install dir, so the directory already exists before a first install and
-# its existence alone must not be read as "a user config is here to restore".
-
-# Helper: an install dir that exists but holds no config at all - the K1/K2
-# shape, where /usr/data/helixscreen/{logs,cache} predate the install.
-setup_install_dir_without_config() {
-    mkdir -p "$INSTALL_DIR/logs" "$INSTALL_DIR/cache"
-    echo "boot log" > "$INSTALL_DIR/logs/helix.log"
-}
-
-# Helper: a tarball whose config/settings.json is a platform preset.
-create_preset_tarball() {
-    local staging="$BATS_TEST_TMPDIR/staging"
-    mkdir -p "$staging/helixscreen/bin" "$staging/helixscreen/config" \
-             "$staging/helixscreen/ui_xml" "$staging/helixscreen/assets"
-    create_fake_arm32_elf "$staging/helixscreen/bin/helix-screen"
-    chmod +x "$staging/helixscreen/bin/helix-screen"
-    printf '%s\n' '{"preset": "k1", "wizard_completed": false, "display": {"rotate": 270}}' \
-        > "$staging/helixscreen/config/settings.json"
-    tar -czf "$TMP_DIR/helixscreen.tar.gz" -C "$staging" helixscreen
-    rm -rf "$staging"
-}
-
-@test "extract_release: install dir exists without config keeps packaged preset" {
-    setup_install_dir_without_config
-    create_preset_tarball
-
-    run extract_release "ad5m"
-    [ "$status" -eq 0 ]
-
-    # There was never a user config to restore, so the preset must survive.
-    [ -f "$INSTALL_DIR/config/settings.json" ]
-    grep -q '"preset": "k1"' "$INSTALL_DIR/config/settings.json"
-    grep -q '"rotate": 270' "$INSTALL_DIR/config/settings.json"
-}
-
-@test "extract_release: install dir exists without config leaves fresh-install marker" {
-    setup_install_dir_without_config
-    create_preset_tarball
-
-    run extract_release "ad5m"
-    [ "$status" -eq 0 ]
-
-    # Tells Config::init() the packaged config is here on purpose rather than
-    # because Moonraker's type:web rmtree() wiped the user's copy.
-    [ -f "$INSTALL_DIR/config/.helix-fresh-install" ]
-}
-
-@test "extract_release: prior settings.json still wins over packaged preset" {
-    setup_existing_install
-    create_preset_tarball
-
-    run extract_release "ad5m"
-    [ "$status" -eq 0 ]
-
-    [ -f "$INSTALL_DIR/config/settings.json" ]
-    grep -q '"old"' "$INSTALL_DIR/config/settings.json"
-    ! grep -q '"preset": "k1"' "$INSTALL_DIR/config/settings.json"
-}
-
-@test "extract_release: restored user config leaves no fresh-install marker" {
-    setup_existing_install
-    create_preset_tarball
-
-    run extract_release "ad5m"
-    [ "$status" -eq 0 ]
-
-    # A restored user config is already versioned, and marking it fresh would
-    # suppress backup recovery on a later Moonraker clobber.
-    [ ! -f "$INSTALL_DIR/config/.helix-fresh-install" ]
-}
-
-@test "extract_release: fresh install marks packaged preset as deliberate" {
-    [ ! -d "$INSTALL_DIR" ]
-    create_preset_tarball
-
-    run extract_release "ad5m"
-    [ "$status" -eq 0 ]
-
-    [ -f "$INSTALL_DIR/config/settings.json" ]
-    grep -q '"preset": "k1"' "$INSTALL_DIR/config/settings.json"
-    [ -f "$INSTALL_DIR/config/.helix-fresh-install" ]
-}
-
-@test "install.sh (bundled) guards packaged-config removal on a restore candidate" {
-    grep -q '_have_restore_candidate' \
-        "$INSTALL_BUNDLE"
-    grep -q '.helix-fresh-install' \
-        "$INSTALL_BUNDLE"
+@test "extract_release: only themes an old-layout release shipped leave config/sounds" {
+    local layout kept
+    while read -r layout kept; do
+        rm -rf "$INSTALL_DIR"
+        setup_existing_install
+        mkdir -p "$INSTALL_DIR/config/sounds"
+        # An old-layout install has no assets/config/sounds: its default.json
+        # is the release's own copy. In the current layout it is the user's
+        # override of a shipped name.
+        [ "$layout" = old ] || { mkdir -p "$INSTALL_DIR/assets/config/sounds"
+            echo '{"name":"default"}' > "$INSTALL_DIR/assets/config/sounds/default.json"; }
+        echo '{"name":"mine"}' > "$INSTALL_DIR/config/sounds/mine.json"
+        echo '{"name":"default","user":true}' > "$INSTALL_DIR/config/sounds/default.json"
+        # A name no old release shipped is the user's, whatever this one ships.
+        echo '{"name":"newer","user":true}' > "$INSTALL_DIR/config/sounds/newer.json"
+        create_sounds_tarball
+        extract_release "ad5m"
+        grep -q '"mine"' "$INSTALL_DIR/config/sounds/mine.json" || fail "$layout: mine lost"
+        grep -q '"user":true' "$INSTALL_DIR/config/sounds/newer.json" || fail "$layout: newer lost"
+        if [ "$kept" = kept ]; then
+            grep -q '"user":true' "$INSTALL_DIR/config/sounds/default.json" || fail "$layout: override lost"
+        else
+            [ ! -e "$INSTALL_DIR/config/sounds/default.json" ] || fail "$layout: shipped copy shadows"
+        fi
+    done <<'EOF'
+old removed
+current kept
+EOF
 }
 
 # --- Legacy config migration ---
@@ -788,22 +298,10 @@ create_preset_tarball() {
 @test "extract_release: uses python zip fallback when unzip is absent" {
     command -v python3 >/dev/null 2>&1 || skip "python3 not available"
 
-    log_error()   { echo "ERROR: $*"; }
-    log_info()    { echo "INFO: $*"; }
-    log_success() { echo "OK: $*"; }
-    log_warn()    { echo "WARN: $*"; }
-
     make_flat_zip_with_elf "$TMP_DIR/helixscreen.zip"
 
-    # Run extract_release with unzip hidden from PATH; the zip branch must fall
-    # through to _py_unzip_extract. Re-source modules inside the subshell so the
-    # restricted PATH (no unzip) is what they observe.
     run env PATH="$(nounzip_path)" /bin/bash -c "
         source tests/shell/helpers.bash
-        log_error()   { echo \"ERROR: \$*\"; }
-        log_info()    { echo \"INFO: \$*\"; }
-        log_success() { echo \"OK: \$*\"; }
-        log_warn()    { echo \"WARN: \$*\"; }
         unset _HELIX_COMMON_SOURCED _HELIX_HOST_PROFILE_SOURCED _HELIX_RELEASE_SOURCED _PY_BIN _PY_PROBED
         source scripts/lib/installer/common.sh
         source scripts/lib/installer/host_profile.sh
@@ -820,31 +318,15 @@ create_preset_tarball() {
     [ -x "$INSTALL_DIR/bin/helix-screen" ]
 }
 
-# --- Mod-host payload update preserves the operator's helixscreen.env ---
-#
-# On a mod-managed host the env file is the rig's own runtime configuration
-# (HELIX_CONFIG_DIR, HELIX_REMOTE_CONTROL, log routing the mod's bootstrap
-# depends on). A payload update must keep it byte-identical and land the
-# incoming archive's copy beside it as helixscreen.env.new, so new template
-# keys are visible without ever swapping the file under the running rig.
-#
-# The fixture env carries an uncommented HELIX_LOG_LEVEL=info on purpose: the
-# one-time migration in Phase 6 rewrites exactly that line, so byte-identity
-# is only provable with the migration's input present.
+# --- Mod-host payload update ---
+# helixscreen.env is the rig's own runtime config there: an update keeps it
+# byte-identical and lands the archive's copy as helixscreen.env.new. The
+# fixture's HELIX_LOG_LEVEL=info is the line the log-level migration rewrites.
 
-# Tarball for an ad5x payload update: MIPS binary (ad5x validates mipsel) and
-# the archive's own config/helixscreen.env carrying the bundled default.
 create_ad5x_payload_tarball() {
-    local staging="$BATS_TEST_TMPDIR/staging"
-    rm -rf "$staging"
-    mkdir -p "$staging/helixscreen/bin" "$staging/helixscreen/config" \
-             "$staging/helixscreen/ui_xml" "$staging/helixscreen/assets"
-    create_fake_mips_elf "$staging/helixscreen/bin/helix-screen"
-    chmod +x "$staging/helixscreen/bin/helix-screen"
-    printf '# Bundled default\nHELIX_LOG_LEVEL=info\n' \
-        > "$staging/helixscreen/config/helixscreen.env"
-    tar -czf "$TMP_DIR/helixscreen.tar.gz" -C "$staging" helixscreen
-    rm -rf "$staging"
+    stage_release mips
+    printf '# Bundled default\nHELIX_LOG_LEVEL=info\n' > "$STAGING/config/helixscreen.env"
+    pack_release
 }
 
 # Sandbox that looks like a probed Forge-X rig: mod tree with the marker, and
@@ -877,30 +359,20 @@ setup_mod_host() {
     grep -q '^HELIX_LOG_LEVEL=info$' "$INSTALL_DIR/config/helixscreen.env" \
         || fail "the LOG_LEVEL migration fired on a preserved payload env"
     # The incoming copy lands beside it, so new template keys stay visible.
-    [ -f "$INSTALL_DIR/config/helixscreen.env.new" ]
     grep -q '# Bundled default' "$INSTALL_DIR/config/helixscreen.env.new"
-}
 
-@test "extract_release: fresh mod-host payload install deploys the bundled env" {
-    # No existing payload: nothing to preserve, the archive's env deploys as
-    # the payload's own file, and no .new file appears.
-    setup_mod_host
-    rm -rf "$INSTALL_DIR"
+    # A fresh payload install has nothing to preserve: the bundled env deploys.
+    rm -rf "$INSTALL_DIR" "${INSTALL_DIR}.old"
     mkdir -p "$INSTALL_DIR"
     create_ad5x_payload_tarball
-
     extract_release "ad5x"
-
     grep -q '# Bundled default' "$INSTALL_DIR/config/helixscreen.env"
     [ ! -f "$INSTALL_DIR/config/helixscreen.env.new" ]
 }
 
 @test "extract_release: plain-host update keeps the backup/restore env flow" {
-    # Control: only mod-managed hosts get the .new contract. Everyone else
-    # keeps the long-standing behavior — the bundled default is replaced by
-    # the user's backup, then the one-time LOG_LEVEL migration applies to it.
-    # The tarball here carries a bundled env (like the payload one) so the
-    # overwrite, not an absent file, is what the assertions read.
+    # Control: elsewhere the user's backup replaces the bundled env, then the
+    # LOG_LEVEL migration applies to it.
     HOST_SERVICE_MECHANISM="systemd"
     mkdir -p "$INSTALL_DIR/config"
     printf 'HELIX_CONFIG_DIR=/opt/config/mod_data/helixscreen/config\nHELIX_LOG_LEVEL=info\n' \

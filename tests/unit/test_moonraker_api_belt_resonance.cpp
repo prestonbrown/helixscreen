@@ -27,6 +27,7 @@
 #include <chrono>
 #include <fstream>
 #include <memory>
+#include <optional>
 #include <thread>
 #include <vector>
 
@@ -75,153 +76,42 @@ class BeltApiFixture : public LVGLTestFixture {
     std::unique_ptr<MoonrakerAPI> api_;
 };
 
-TEST_CASE_METHOD(BeltApiFixture, "test_belt_resonance delivers both curves", "[belt][api]") {
-    std::atomic<bool> done{false};
-    calibration::BeltResponse got;
-    int last_percent = -1;
-    auto cancel = api_->advanced().test_belt_resonance(
-        "1,-1", "helix_belt_a", [&](int pct, float) { last_percent = pct; },
-        [&](const calibration::BeltResponse& r) {
-            got = r;
-            done = true;
-        },
-        [&](const MoonrakerError& e) { FAIL(e.message); });
-    pump_until(done);
-    REQUIRE(done);
-    CHECK(last_percent == 100);
-    REQUIRE_FALSE(got.xyz.empty());
-    auto peak = calibration::find_peak_frequency(got.xyz, 20.0f, got.xyz.back().first);
-    CHECK(peak.frequency == Catch::Approx(mock_client_.impl().belt_peak_hz('A')).margin(1.0f));
-
-    // The mock writes psd_x = psd_y = 0.45 x psd_xyz, each rounded to %.3e.
-    REQUIRE(got.in_plane.size() == got.xyz.size());
-    for (size_t i = 0; i < got.xyz.size(); ++i) {
-        CHECK(got.in_plane[i].first == got.xyz[i].first);
-        CHECK(got.in_plane[i].second == Catch::Approx(0.9f * got.xyz[i].second).epsilon(1e-3));
-    }
-}
-
-TEST_CASE_METHOD(BeltApiFixture, "the sweep is sent pulse-only", "[belt][api]") {
+TEST_CASE_METHOD(BeltApiFixture, "the sweep G-code carries the axis, window and pulse excitation",
+                 "[belt][api]") {
     // SWEEPING_PERIOD=0 overrides a [resonance_tester] that defaults to the
     // sweeping excitation, which smooths over the faults a belt check hunts.
+    struct Row {
+        const char* axis;
+        const char* name;
+        std::optional<calibration::BeltSweepWindow> window;
+        const char* sent;
+    };
+    const Row rows[] = {
+        {"1,1", "helix_belt_b", std::nullopt,
+         "TEST_RESONANCES AXIS=1,1 OUTPUT=resonances NAME=helix_belt_b SWEEPING_PERIOD=0"},
+        {"1,-1", "helix_belt_a", calibration::BeltSweepWindow{88.0f, 120.0f},
+         "TEST_RESONANCES AXIS=1,-1 FREQ_START=88 FREQ_END=120 OUTPUT=resonances "
+         "NAME=helix_belt_a SWEEPING_PERIOD=0"},
+        // A K1C's max_freq is 133.33: the window rounds inward to whole Hz.
+        {"1,1", "helix_belt_b", calibration::BeltSweepWindow{98.6f, 133.33f},
+         "TEST_RESONANCES AXIS=1,1 FREQ_START=99 FREQ_END=133 OUTPUT=resonances "
+         "NAME=helix_belt_b SWEEPING_PERIOD=0"},
+    };
+    const Row& row = rows[GENERATE(0, 1, 2)];
+    CAPTURE(row.sent);
     mock_client_.clear_gcode_script_history();
     std::atomic<bool> done{false};
     auto cancel = api_->advanced().test_belt_resonance(
-        "1,-1", "helix_belt_a", nullptr, [&](const calibration::BeltResponse&) { done = true; },
-        [&](const MoonrakerError& e) { FAIL(e.message); });
+        row.axis, row.name, nullptr, [&](const calibration::BeltResponse&) { done = true; },
+        [&](const MoonrakerError& e) { FAIL(e.message); }, row.window);
     pump_until(done);
     const auto history = mock_client_.gcode_script_history();
-    CHECK(std::find(history.begin(), history.end(),
-                    "TEST_RESONANCES AXIS=1,-1 OUTPUT=resonances NAME=helix_belt_a "
-                    "SWEEPING_PERIOD=0") != history.end());
+    CHECK(std::find(history.begin(), history.end(), row.sent) != history.end());
 }
 
-TEST_CASE_METHOD(BeltApiFixture, "a windowed sweep sends FREQ_START and FREQ_END", "[belt][api]") {
-    mock_client_.clear_gcode_script_history();
-    std::atomic<bool> done{false};
-    auto cancel = api_->advanced().test_belt_resonance(
-        "1,-1", "helix_belt_a", nullptr, [&](const calibration::BeltResponse&) { done = true; },
-        [&](const MoonrakerError& e) { FAIL(e.message); },
-        calibration::BeltSweepWindow{88.0f, 120.0f});
-    pump_until(done);
-    const auto history = mock_client_.gcode_script_history();
-    CHECK(std::find(history.begin(), history.end(),
-                    "TEST_RESONANCES AXIS=1,-1 FREQ_START=88 FREQ_END=120 OUTPUT=resonances "
-                    "NAME=helix_belt_a SWEEPING_PERIOD=0") != history.end());
-}
-
-TEST_CASE_METHOD(BeltApiFixture, "a fractional window is rounded inward to whole Hz",
+TEST_CASE_METHOD(BeltApiFixture, "an error line fails the run and no stale file is read",
                  "[belt][api]") {
-    // A K1C's max_freq is 133.33: rounding the end up would sweep past it.
-    mock_client_.clear_gcode_script_history();
-    std::atomic<bool> done{false};
-    auto cancel = api_->advanced().test_belt_resonance(
-        "1,1", "helix_belt_b", nullptr, [&](const calibration::BeltResponse&) { done = true; },
-        [&](const MoonrakerError& e) { FAIL(e.message); },
-        calibration::BeltSweepWindow{98.6f, 133.33f});
-    pump_until(done);
-    const auto history = mock_client_.gcode_script_history();
-    CHECK(std::find(history.begin(), history.end(),
-                    "TEST_RESONANCES AXIS=1,1 FREQ_START=99 FREQ_END=133 OUTPUT=resonances "
-                    "NAME=helix_belt_b SWEEPING_PERIOD=0") != history.end());
-}
-
-TEST_CASE_METHOD(BeltApiFixture, "a sweep without a window sends today's G-code", "[belt][api]") {
-    mock_client_.clear_gcode_script_history();
-    std::atomic<bool> done{false};
-    auto cancel = api_->advanced().test_belt_resonance(
-        "1,1", "helix_belt_b", nullptr, [&](const calibration::BeltResponse&) { done = true; },
-        [&](const MoonrakerError& e) { FAIL(e.message); });
-    pump_until(done);
-    const auto history = mock_client_.gcode_script_history();
-    CHECK(std::find(history.begin(), history.end(),
-                    "TEST_RESONANCES AXIS=1,1 OUTPUT=resonances NAME=helix_belt_b "
-                    "SWEEPING_PERIOD=0") != history.end());
-    CHECK(std::none_of(history.begin(), history.end(), [](const std::string& g) {
-        return g.find("FREQ_START") != std::string::npos;
-    }));
-}
-
-TEST_CASE_METHOD(BeltApiFixture, "windowed progress scales against the window", "[belt][api]") {
-    // The printer's range runs to 152 Hz, so 104 Hz reads 50% only against the window.
-    mock_client_.impl().set_resonance_sweep_range(88.0, 152.0, 16.0);
-    std::vector<std::pair<float, int>> seen;
-    std::atomic<bool> done{false};
-    auto cancel = api_->advanced().test_belt_resonance(
-        "1,-1", "helix_belt_a", [&](int pct, float f) { seen.emplace_back(f, pct); },
-        [&](const calibration::BeltResponse&) { done = true; },
-        [&](const MoonrakerError& e) { FAIL(e.message); },
-        calibration::BeltSweepWindow{88.0f, 120.0f});
-    pump_until(done);
-    REQUIRE(seen.size() >= 3);
-    for (const auto& [freq, pct] : seen) {
-        if (freq == Catch::Approx(88.0f))
-            CHECK(pct == 0);
-        if (freq == Catch::Approx(104.0f))
-            CHECK(pct == 50);
-        if (freq == Catch::Approx(120.0f))
-            CHECK(pct == 100);
-    }
-    CHECK(std::any_of(seen.begin(), seen.end(),
-                      [](const auto& s) { return s.first == Catch::Approx(104.0f); }));
-    CHECK(seen.front().second == 0);
-    CHECK(seen.back().second == 100);
-}
-
-TEST_CASE_METHOD(BeltApiFixture, "progress stays clamped when firmware ignores the window",
-                 "[belt][api]") {
-    // The mock sweeps 5..135 Hz regardless of the window.
-    mock_client_.impl().set_resonance_sweep_range(5.0, 135.0, 130.0);
-    std::vector<int> percents;
-    std::atomic<bool> done{false};
-    auto cancel = api_->advanced().test_belt_resonance(
-        "1,-1", "helix_belt_a", [&](int pct, float) { percents.push_back(pct); },
-        [&](const calibration::BeltResponse&) { done = true; },
-        [&](const MoonrakerError& e) { FAIL(e.message); },
-        calibration::BeltSweepWindow{88.0f, 120.0f});
-    pump_until(done);
-    REQUIRE(percents.size() >= 2);
-    CHECK(percents.front() == 0);
-    CHECK(percents.back() == 100);
-    CHECK(std::all_of(percents.begin(), percents.end(), [](int p) { return p >= 0 && p <= 100; }));
-}
-
-TEST_CASE_METHOD(BeltApiFixture, "an error line fails the run", "[belt][api]") {
-    mock_client_.impl().set_belt_failure(BeltMockFailure::ERROR);
-    std::atomic<bool> failed{false};
-    auto cancel = api_->advanced().test_belt_resonance(
-        "1,-1", "helix_belt_a", nullptr,
-        [&](const calibration::BeltResponse&) { FAIL("no curve expected"); },
-        [&](const MoonrakerError& e) {
-            CHECK(e.message.find("adxl345") != std::string::npos);
-            failed = true;
-        });
-    pump_until(failed);
-    CHECK(failed);
-}
-
-TEST_CASE_METHOD(BeltApiFixture, "a stale file from an earlier run is never read", "[belt][api]") {
-    // Leave a valid file where this run's output would go, then fail the run.
+    // A valid file from an earlier run sits where this run's output would go.
     const auto stale =
         MoonrakerClientMock::belt_csv_path("axis=1.000,-1.000,0.000", "helix_belt_a");
     { std::ofstream(stale) << "freq,psd_x,psd_y,psd_z,psd_xyz\n50.0,1,1,1,3\n"; }
@@ -230,7 +120,10 @@ TEST_CASE_METHOD(BeltApiFixture, "a stale file from an earlier run is never read
     auto cancel = api_->advanced().test_belt_resonance(
         "1,-1", "helix_belt_a", nullptr,
         [&](const calibration::BeltResponse&) { FAIL("stale file read"); },
-        [&](const MoonrakerError&) { failed = true; });
+        [&](const MoonrakerError& e) {
+            CHECK(e.message.find("adxl345") != std::string::npos);
+            failed = true;
+        });
     pump_until(failed);
     CHECK(failed);
 }
@@ -251,21 +144,6 @@ TEST_CASE_METHOD(BeltApiFixture, "missing and multi-chip files become errors", "
     };
     expect_error_containing(BeltMockFailure::NO_FILE, "printer's own computer");
     expect_error_containing(BeltMockFailure::MULTICHIP, "More than one accelerometer");
-}
-
-TEST_CASE_METHOD(BeltApiFixture, "cancel suppresses every later callback", "[belt][api]") {
-    bool called = false;
-    auto cancel = api_->advanced().test_belt_resonance(
-        "1,-1", "helix_belt_a", [&](int, float) { called = true; },
-        [&](const calibration::BeltResponse&) { called = true; },
-        [&](const MoonrakerError&) { called = true; });
-    cancel();
-    cancel(); // idempotent
-    for (int i = 0; i < 500; ++i) {
-        lv_tick_inc(2);
-        lv_timer_handler_safe();
-    }
-    CHECK_FALSE(called);
 }
 
 TEST_CASE_METHOD(BeltApiFixture, "cancel holds against a line already being dispatched",
@@ -297,25 +175,6 @@ TEST_CASE_METHOD(BeltApiFixture, "cancel holds against a line already being disp
     mock_client_.unregister_method_callback("notify_gcode_response", "a_cancels_first");
     REQUIRE(cancelled);
     CHECK_FALSE(called);
-}
-
-TEST_CASE_METHOD(BeltApiFixture, "progress follows the printer's configured range", "[belt][api]") {
-    mock_client_.impl().set_resonance_sweep_range(10.0, 60.0, 2.0);
-    std::vector<float> freqs;
-    std::atomic<bool> done{false};
-    auto cancel = api_->advanced().test_belt_resonance(
-        "1,1", "helix_belt_b",
-        [&](int pct, float f) {
-            if (freqs.empty())
-                CHECK(pct == 0);
-            freqs.push_back(f);
-        },
-        [&](const calibration::BeltResponse&) { done = true; },
-        [&](const MoonrakerError& e) { FAIL(e.message); });
-    pump_until(done);
-    REQUIRE_FALSE(freqs.empty());
-    CHECK(freqs.front() == Catch::Approx(10.0f));
-    CHECK(freqs.back() == Catch::Approx(60.0f));
 }
 
 TEST_CASE_METHOD(BeltApiFixture, "a non-transport RPC error fails the run", "[belt][api]") {

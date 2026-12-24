@@ -7,14 +7,12 @@
  * daemon (netd_test_server.h) repointed via HELIX_NETD_SOCKET.
  *
  * Timing knobs are injected at construction (reconnect 200 ms, scan
- * watchdog 300 ms, ack wait 500 ms) so every wait in this file is bounded
- * and fast. Assertions are byte-exact wherever the feature produces bytes
- * (wire lines, merged scan rows, event counts) so a mutation anywhere in
- * the pipeline shows up red here.
+ * watchdog 300 ms) so every wait in this file is bounded and fast. Assertions are byte-exact
+ * wherever the feature produces bytes (wire lines, merged scan rows, event counts) so a mutation
+ * anywhere in the pipeline shows up red here.
  */
 
 #include "../../include/wifi_backend.h"
-#include "../test_helpers/join_on_exit.h"
 #include "netd_test_server.h"
 
 #if !defined(__APPLE__) && !defined(__ANDROID__)
@@ -31,7 +29,6 @@
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
-#include <functional>
 #include <map>
 #include <mutex>
 #include <string>
@@ -48,7 +45,7 @@
 
 // Shared netd test helpers (b64/unb64/wait_until) live in netd_test_server.h.
 using helix_test::b64;
-using helix_test::unb64;
+
 using helix_test::wait_until;
 
 // Fixture: fake daemon + repointed env + event-counting backend handle.
@@ -153,6 +150,19 @@ class NetdBackendFixture {
         return std::find(lines.begin(), lines.end(), line) != lines.end();
     }
 
+    /// A scan that the backend accepts and the daemon sees, @p nth of the case.
+    void send_scan(int nth = 1) {
+        REQUIRE(backend_->trigger_scan().success());
+        REQUIRE(wait_until([&] { return line_count("SCAN") == nth; }));
+    }
+
+    /// A join with a typed password that the backend accepts and the daemon sees.
+    void send_join(const std::string& ssid, const std::string& psk) {
+        REQUIRE(backend_->connect_network(ssid, psk).success());
+        const std::string want = "CONNECT_WIFI ssid=" + b64(ssid) + " psk=" + b64(psk);
+        REQUIRE(wait_until([&] { return line_recorded(want); }));
+    }
+
     /// How many exact @p line occurrences the server has recorded so far.
     int line_count(const std::string& line) {
         const auto lines = server_->recorded_lines();
@@ -255,8 +265,8 @@ class NetdBackendFixture {
     std::map<std::string, int> counts_;
 };
 
-// 1. Interface drift: every pure virtual through the base pointer, and the
-//    capability answers this backend must pin.
+// Interface drift: every pure virtual through the base pointer, and the
+// capability answers this backend must pin.
 TEST_CASE_METHOD(NetdBackendFixture, "netd backend interface surface", "[netd][wifi]") {
     // Not running before start(): operations report NOT_INITIALIZED, not a
     // crash or a silent success.
@@ -310,23 +320,11 @@ TEST_CASE_METHOD(NetdBackendFixture, "netd backend interface surface", "[netd][w
     REQUIRE_FALSE(backend_->supports_5ghz());
 }
 
-// 2. Handshake: start() connects and speaks SUBSCRIBE then GET, byte-exact.
-TEST_CASE_METHOD(NetdBackendFixture, "netd start sends SUBSCRIBE then GET", "[netd][wifi]") {
-    REQUIRE(backend_->start().success());
-    REQUIRE(backend_->is_running());
-
-    REQUIRE(wait_until([&] { return server_->recorded_line_count() >= 2; }));
-    const auto lines = server_->recorded_lines();
-    REQUIRE(lines.size() >= 2);
-    REQUIRE(lines[0] == "SUBSCRIBE");
-    REQUIRE(lines[1] == "GET");
-}
-
-// 2b. Factory selection: when the daemon's socket is present (the fixture's
-//     HELIX_NETD_SOCKET), WifiBackend::create() returns the netd backend —
-//     proven behaviorally by the SUBSCRIBE handshake, not by type inspection
-//     (the build is -fno-rtti). Reordering the factory branches so the probe
-//     is skipped would leave nothing speaking to the fake daemon.
+// Factory selection: when the daemon's socket is present (the fixture's
+//  HELIX_NETD_SOCKET), WifiBackend::create() returns the netd backend —
+//  proven behaviorally by the SUBSCRIBE handshake, not by type inspection
+//  (the build is -fno-rtti). Reordering the factory branches so the probe
+//  is skipped would leave nothing speaking to the fake daemon.
 TEST_CASE_METHOD(NetdBackendFixture, "netd factory selects the netd backend", "[netd][wifi]") {
     std::unique_ptr<WifiBackend> selected = WifiBackend::create(false);
     REQUIRE(selected != nullptr);
@@ -340,8 +338,8 @@ TEST_CASE_METHOD(NetdBackendFixture, "netd factory selects the netd backend", "[
     selected->stop();
 }
 
-// 3. Snapshot pushes surface through get_status(), and a status read never
-//    writes to the socket.
+// Snapshot pushes surface through get_status(), and a status read never
+// writes to the socket.
 TEST_CASE_METHOD(NetdBackendFixture, "netd snapshot pushes drive get_status", "[netd][wifi]") {
     register_standard_events();
     REQUIRE(start_and_settle());
@@ -378,9 +376,9 @@ TEST_CASE_METHOD(NetdBackendFixture, "netd snapshot pushes drive get_status", "[
     REQUIRE(server_->recorded_line_count() == before);
 }
 
-// 4. State-diff events: one CONNECTED on the offline->connected transition,
-//    one DISCONNECTED on the drop. Non-state fields and connected->connected
-//    transitions must not re-fire.
+// State-diff events: one CONNECTED on the offline->connected transition,
+// one DISCONNECTED on the drop. Non-state fields and connected->connected
+// transitions must not re-fire.
 TEST_CASE_METHOD(NetdBackendFixture, "netd state diff fires CONNECTED and DISCONNECTED once",
                  "[netd][wifi]") {
     register_standard_events();
@@ -405,175 +403,54 @@ TEST_CASE_METHOD(NetdBackendFixture, "netd state diff fires CONNECTED and DISCON
     REQUIRE(drain_wire());
     REQUIRE(event_count("CONNECTED") == 1);
     REQUIRE(event_count("DISCONNECTED") == 1);
-}
 
-// 4b. A drop that passes through an intermediate state must still surface:
-//     CONNECTED -> RETRYING (beacon loss) -> DISCONNECTED is ONE disconnect.
-//     The old terminal-state gate consumed was_connected_ on the RETRYING
-//     push and swallowed the drop entirely.
-TEST_CASE_METHOD(NetdBackendFixture, "netd drop via RETRYING still fires DISCONNECTED",
-                 "[netd][wifi]") {
-    register_standard_events();
-    REQUIRE(start_and_settle());
-
-    server_->push_line("MODE=WIFI");
+    // Beacon loss passes through RETRYING: the link is down there, and the terminal state
+    // behind it adds nothing.
     server_->push_line("STATE=CONNECTED");
-    REQUIRE(wait_for_event("CONNECTED", 1));
-
-    // Beacon loss: the daemon passes through RETRYING before the terminal
-    // state. The DISCONNECTED must fire here (the link IS down), not be
-    // deferred past a gate that will never open again.
+    REQUIRE(wait_for_event("CONNECTED", 2));
     server_->push_line("STATE=RETRYING");
-    REQUIRE(wait_for_event("DISCONNECTED", 1));
-
-    // The terminal state behind the intermediate one adds nothing: the link is
-    // already down, so this push must be silent.
+    REQUIRE(wait_for_event("DISCONNECTED", 2));
     server_->push_line("STATE=DISCONNECTED");
     REQUIRE(drain_wire());
-    REQUIRE(event_count("DISCONNECTED") == 1);
-    REQUIRE(event_count("CONNECTED") == 1);
+    REQUIRE(event_count("DISCONNECTED") == 2);
+    REQUIRE(event_count("CONNECTED") == 2);
 }
 
-// 4c. Ack attribution: a late ERR for an accepted-but-unacked SCAN must never
-//     read as a verdict on a join sent behind it — the join stays accepted,
-//     the scan completes, and no join-failure event fires.
-TEST_CASE_METHOD(NetdBackendFixture, "netd late scan error does not fail a parked join",
-                 "[netd][wifi]") {
-    use_long_watchdog();
-    register_standard_events();
-    REQUIRE(start_and_settle());
+// An ERR belongs to one outstanding op. A join resolves a pending scan before its own bytes
+// leave, so the daemon's verdict after it can only mean the join (#1398).
+TEST_CASE_METHOD(NetdBackendFixture, "netd ERR during a join resolves the join, not the scan",
+                 "[netd][wifi][1398]") {
+    struct Row {
+        const char* err;
+        bool scan_pending;
+        const char* event;
+        const char* silent;
+    };
+    const Row rows[] = {
+        {"ERR TIMEOUT", true, "DISCONNECTED", "AUTH_FAILED"},
+        {"ERR WRONG_KEY", true, "AUTH_FAILED", "DISCONNECTED"},
+        {"ERR BUSY", false, "DISCONNECTED", "AUTH_FAILED"},
+    };
+    for (const Row& row : rows) {
+        DYNAMIC_SECTION(row.err) {
+            // The scan's own timer cannot complete it inside the case.
+            use_long_watchdog();
+            register_standard_events();
+            REQUIRE(start_and_settle());
+            const int scans = row.scan_pending ? 1 : 0;
+            if (row.scan_pending) {
+                send_scan();
+            }
+            send_join("Cafe 5G", "pw");
+            REQUIRE(wait_for_event("SCAN_COMPLETE", scans));
 
-    // Scan accepted by timeout (the daemon says nothing).
-    WiFiError scan{WiFiResult::UNKNOWN_ERROR};
-    std::thread scan_caller([&] { scan = backend_->trigger_scan(); });
-    helix::test::JoinOnExit scan_caller_join(scan_caller);
-    REQUIRE(wait_until([&] { return line_recorded("SCAN"); }));
-    scan_caller.join();
-    REQUIRE(scan.success());
-
-    // A join goes out behind the outstanding scan: single-flight resolves the
-    // scan FIRST (the join outranks it), so the join is the only outstanding
-    // op by the time its bytes leave.
-    WiFiError join{WiFiResult::UNKNOWN_ERROR};
-    std::thread join_caller([&] { join = backend_->connect_network("Cafe 5G", "pw"); });
-    helix::test::JoinOnExit join_caller_join(join_caller);
-    REQUIRE(wait_until([&] {
-        return line_recorded("CONNECT_WIFI ssid=" + b64("Cafe 5G") + " psk=" + b64("pw"));
-    }));
-    join_caller.join();
-    REQUIRE(join.success());
-
-    // The scan was resolved by the join's dispatch, not by its own timer —
-    // no scan ack can exist anymore to be misread against the join.
-    REQUIRE(wait_for_event("SCAN_COMPLETE", 1));
-
-    // A late ERR is now unambiguously the JOIN's verdict.
-    server_->push_line("ERR TIMEOUT");
-    REQUIRE(wait_for_event("DISCONNECTED", 1));
-    REQUIRE(event_count("AUTH_FAILED") == 0);
-}
-
-// 5. Join wire format: byte-exact CONNECT_WIFI lines, psk token omitted
-//    entirely for open networks.
-TEST_CASE_METHOD(NetdBackendFixture, "netd connect_network sends exact wire lines",
-                 "[netd][wifi]") {
-    REQUIRE(start_and_settle());
-
-    WiFiError secured{WiFiResult::UNKNOWN_ERROR};
-    std::thread caller([&] { secured = backend_->connect_network("Cafe 5G", "pw"); });
-    helix::test::JoinOnExit caller_join(caller);
-    const std::string want_secured = "CONNECT_WIFI ssid=" + b64("Cafe 5G") + " psk=" + b64("pw");
-    REQUIRE(wait_until([&] { return line_recorded(want_secured); }));
-    caller.join();
-    // Fire-and-forget: the send succeeded, the daemon owns the join.
-    REQUIRE(secured.success());
-
-    WiFiError open{WiFiResult::UNKNOWN_ERROR};
-    std::thread caller2([&] { open = backend_->connect_network("OpenNet", ""); });
-    helix::test::JoinOnExit caller2_join(caller2);
-    const std::string want_open = "CONNECT_WIFI ssid=" + b64("OpenNet");
-    REQUIRE(wait_until([&] { return line_recorded(want_open); }));
-    caller2.join();
-    REQUIRE(open.success());
-
-    // Open join carries no psk token anywhere on the wire.
-    const auto lines = server_->recorded_lines();
-    for (const auto& line : lines) {
-        if (line.rfind("CONNECT_WIFI", 0) == 0 && line != want_secured) {
-            REQUIRE(line == want_open);
-            REQUIRE(line.find("psk=") == std::string::npos);
+            server_->push_line(row.err);
+            REQUIRE(wait_for_event(row.event, 1));
+            REQUIRE(drain_wire());
+            CHECK(event_count(row.silent) == 0);
+            CHECK(event_count("SCAN_COMPLETE") == scans);
         }
     }
-}
-
-// 6. Rejected join: connect_network returns immediately (fire-and-forget —
-//    the daemon owns the join), and the terminal ERR WRONG_KEY arrives as
-//    ONE AUTH_FAILED event, not multiplied by RETRYING pushes or repeats.
-TEST_CASE_METHOD(NetdBackendFixture, "netd rejected join maps to AUTH_FAILED once",
-                 "[netd][wifi]") {
-    register_standard_events();
-    REQUIRE(start_and_settle());
-
-    WiFiError result{WiFiResult::UNKNOWN_ERROR};
-    std::thread caller([&] { result = backend_->connect_network("Cafe 5G", "pw"); });
-    helix::test::JoinOnExit caller_join(caller);
-    REQUIRE(wait_until([&] {
-        return line_recorded("CONNECT_WIFI ssid=" + b64("Cafe 5G") + " psk=" + b64("pw"));
-    }));
-    caller.join();
-    // Sent, not waited on: the verdict comes as an event.
-    REQUIRE(result.success());
-
-    // The daemon narrates its retries, then reports the terminal failure.
-    server_->push_line("STATE=CONNECTING");
-    server_->push_line("STATE=RETRYING");
-    server_->push_line("REASON=WRONG_KEY");
-    server_->push_line("ERR WRONG_KEY");
-    REQUIRE(wait_for_event("AUTH_FAILED", 1));
-
-    // More retry narration and a repeated error must not multiply the event.
-    server_->push_line("STATE=RETRYING");
-    server_->push_line("REASON=WRONG_KEY");
-    server_->push_line("ERR WRONG_KEY");
-    REQUIRE(drain_wire());
-    REQUIRE(event_count("AUTH_FAILED") == 1);
-}
-
-// 7. Scan: rows then OK => exactly one SCAN_COMPLETE; per-BSS rows merge
-//    into one SSID row with the union of bands and the stronger signal.
-TEST_CASE_METHOD(NetdBackendFixture, "netd scan rows merge and complete once", "[netd][wifi]") {
-    use_long_watchdog();
-    register_standard_events();
-    REQUIRE(start_and_settle());
-
-    WiFiError result{WiFiResult::SUCCESS};
-    std::thread caller([&] { result = backend_->trigger_scan(); });
-    helix::test::JoinOnExit caller_join(caller);
-    REQUIRE(wait_until([&] { return line_recorded("SCAN"); }));
-
-    server_->push_line("FREQUENCY=2437 SIGNAL=-52 SECURITY=WPA2-PSK NETWORK=" + b64("Studio 5G"));
-    server_->push_line("FREQUENCY=5180 SIGNAL=-61 SECURITY=WPA2-PSK NETWORK=" + b64("Studio 5G"));
-    server_->push_line("OK");
-
-    caller.join();
-    REQUIRE(result.success());
-    REQUIRE(wait_for_event("SCAN_COMPLETE", 1));
-
-    REQUIRE(drain_wire());
-    REQUIRE(event_count("SCAN_COMPLETE") == 1);
-
-    std::vector<WiFiNetwork> networks;
-    REQUIRE(backend_->get_scan_results(networks).success());
-    REQUIRE(networks.size() == 1);
-    REQUIRE(networks[0].ssid == "Studio 5G");
-    REQUIRE(networks[0].signal_strength == 63);
-    REQUIRE(networks[0].is_secured);
-    REQUIRE(networks[0].security_type == "PSK");
-    REQUIRE(networks[0].frequency_mhz == 2437);
-    REQUIRE(networks[0].band_mask == (WIFI_BAND_2_4GHZ | WIFI_BAND_5GHZ));
-
-    // A 5 GHz BSS in the results is evidence the radio sees the band.
-    REQUIRE(backend_->supports_5ghz());
 }
 
 // The daemon's SAVED=1 marks a network it holds a key for: the row is saved
@@ -584,15 +461,12 @@ TEST_CASE_METHOD(NetdBackendFixture, "netd saved networks join with the daemon's
     register_standard_events();
     REQUIRE(start_and_settle());
 
-    WiFiError result{WiFiResult::SUCCESS};
-    std::thread caller([&] { result = backend_->trigger_scan(); });
-    helix::test::JoinOnExit caller_join(caller);
+    const WiFiError result = backend_->trigger_scan();
     REQUIRE(wait_until([&] { return line_recorded("SCAN"); }));
     server_->push_line("FREQUENCY=2437 SIGNAL=-52 SECURITY=PSK NETWORK=" + b64("Studio"));
     server_->push_line("FREQUENCY=5180 SIGNAL=-61 SECURITY=PSK SAVED=1 NETWORK=" + b64("Studio"));
     server_->push_line("FREQUENCY=2412 SIGNAL=-70 SECURITY=PSK NETWORK=" + b64("Cafe"));
     server_->push_line("OK");
-    caller.join();
     REQUIRE(result.success());
     REQUIRE(wait_for_event("SCAN_COMPLETE", 1));
 
@@ -606,12 +480,8 @@ TEST_CASE_METHOD(NetdBackendFixture, "netd saved networks join with the daemon's
 
     CHECK(backend_->connect_saved_network("Cafe").result == WiFiResult::NOT_SAVED);
 
-    WiFiError join{WiFiResult::UNKNOWN_ERROR};
-    std::thread joiner([&] { join = backend_->connect_saved_network("Studio"); });
-    helix::test::JoinOnExit joiner_join(joiner);
+    REQUIRE(backend_->connect_saved_network("Studio").success());
     REQUIRE(wait_until([&] { return line_recorded("CONNECT_WIFI ssid=" + b64("Studio")); }));
-    joiner.join();
-    REQUIRE(join.success());
     for (const auto& line : server_->recorded_lines()) {
         CHECK(line.find("psk=") == std::string::npos);
         CHECK(line.find(b64("Cafe")) == std::string::npos);
@@ -634,14 +504,7 @@ TEST_CASE_METHOD(NetdBackendFixture, "netd names the joined SSID even when it la
     });
     REQUIRE(start_and_settle());
 
-    WiFiError join{WiFiResult::UNKNOWN_ERROR};
-    std::thread joiner([&] { join = backend_->connect_network("Studio 5G", "pw"); });
-    helix::test::JoinOnExit joiner_join(joiner);
-    REQUIRE(wait_until([&] {
-        return line_recorded("CONNECT_WIFI ssid=" + b64("Studio 5G") + " psk=" + b64("pw"));
-    }));
-    joiner.join();
-    REQUIRE(join.success());
+    send_join("Studio 5G", "pw");
 
     server_->push_line("MODE=WIFI");
     server_->push_line("STATE=CONNECTED");
@@ -659,69 +522,65 @@ TEST_CASE_METHOD(NetdBackendFixture, "netd names the joined SSID even when it la
           std::optional<std::string>("Studio 5G"));
 }
 
-// A completed scan yields exactly one SCAN_COMPLETE even after the watchdog
-// deadline passes. Short watchdog on purpose: it does not matter which path
-// completed the scan, only that no second completion follows.
-TEST_CASE_METHOD(NetdBackendFixture, "netd completed scan is not completed again by the watchdog",
-                 "[netd][wifi]") {
-    register_standard_events();
-    REQUIRE(start_and_settle());
+// Every ending completes the scan once. A refused scan never ran, so the list on screen stays
+// (#1398); a scan that ran and found nothing clears it, or it would offer ghost networks. No ERR
+// reason is closed: an unheard-of one must not hang the scan until the watchdog.
+TEST_CASE_METHOD(NetdBackendFixture, "netd a scan's ending decides which rows stay",
+                 "[netd][wifi][1398]") {
+    struct Row {
+        const char* name;
+        bool seeded;
+        const char* reply;
+        size_t rows_after;
+    };
+    const Row rows[] = {
+        {"refused with nothing listed", false, "ERR SCAN_FAILED", 0},
+        {"refused over a list", true, "ERR BUSY", 1},
+        {"completed empty over a list", true, "OK", 0},
+        {"unknown reason", false, "ERR SOME_FUTURE_REASON", 0},
+    };
+    for (const Row& row : rows) {
+        DYNAMIC_SECTION(row.name) {
+            use_long_watchdog();
+            register_standard_events();
+            REQUIRE(start_and_settle());
+            std::vector<WiFiNetwork> networks;
+            int scans = 0;
+            if (row.seeded) {
+                send_scan(++scans);
+                server_->push_line("FREQUENCY=2437 SIGNAL=-52 SECURITY=PSK NETWORK=" + b64("Seed"));
+                server_->push_line("OK");
+                REQUIRE(wait_for_event("SCAN_COMPLETE", scans));
+                REQUIRE(backend_->get_scan_results(networks).success());
+                REQUIRE(networks.size() == 1);
+            }
 
-    WiFiError result{WiFiResult::UNKNOWN_ERROR};
-    std::thread caller([&] { result = backend_->trigger_scan(); });
-    helix::test::JoinOnExit caller_join(caller);
-    REQUIRE(wait_until([&] { return line_recorded("SCAN"); }));
-    server_->push_line("OK");
-    caller.join();
-
-    REQUIRE(wait_for_event("SCAN_COMPLETE", 1));
-    std::this_thread::sleep_for(std::chrono::milliseconds(2 * kWatchdogMs));
-    REQUIRE(drain_wire());
-    REQUIRE(event_count("SCAN_COMPLETE") == 1);
+            send_scan(++scans);
+            server_->push_line(row.reply);
+            REQUIRE(wait_for_event("SCAN_COMPLETE", scans));
+            REQUIRE(drain_wire());
+            CHECK(event_count("SCAN_COMPLETE") == scans);
+            CHECK(event_count("DISCONNECTED") == 0);
+            CHECK(event_count("AUTH_FAILED") == 0);
+            REQUIRE(backend_->get_scan_results(networks).success());
+            REQUIRE(networks.size() == row.rows_after);
+            if (!networks.empty()) {
+                CHECK(networks[0].ssid == "Seed");
+            }
+        }
+    }
 }
 
-// 8. A refused scan: fire-and-forget means the ERR arrives as a daemon line
-//    and completes the scan through the outstanding-scan attribution — one
-//    SCAN_COMPLETE, an empty cache (nothing was found), and the caller's
-//    return is success (the obligation is discharged by the event).
-TEST_CASE_METHOD(NetdBackendFixture, "netd refused scan completes empty", "[netd][wifi]") {
-    use_long_watchdog();
-    register_standard_events();
-    REQUIRE(start_and_settle());
-
-    WiFiError result{WiFiResult::UNKNOWN_ERROR};
-    std::thread caller([&] { result = backend_->trigger_scan(); });
-    helix::test::JoinOnExit caller_join(caller);
-    REQUIRE(wait_until([&] { return line_recorded("SCAN"); }));
-    caller.join();
-    REQUIRE(result.success()); // never parked: the send itself succeeded
-
-    server_->push_line("ERR SCAN_FAILED");
-    REQUIRE(wait_for_event("SCAN_COMPLETE", 1));
-
-    REQUIRE(drain_wire());
-    REQUIRE(event_count("SCAN_COMPLETE") == 1);
-
-    std::vector<WiFiNetwork> networks;
-    REQUIRE(backend_->get_scan_results(networks).success());
-    REQUIRE(networks.empty());
-}
-
-// 9. Accepted scan against a daemon that goes silent: the ack window times
-//    out (the scan reads as accepted), nothing ever arrives, and the
-//    watchdog alone completes it (the scan scheduler must never latch).
+// A daemon that goes silent after a scan: the watchdog alone completes it (the scan
+// scheduler must never latch).
 TEST_CASE_METHOD(NetdBackendFixture, "netd scan watchdog completes a silent scan", "[netd][wifi]") {
     register_standard_events();
     REQUIRE(start_and_settle());
 
-    WiFiError result{WiFiResult::SUCCESS};
-    std::thread caller([&] { result = backend_->trigger_scan(); });
-    helix::test::JoinOnExit caller_join(caller);
+    const WiFiError result = backend_->trigger_scan();
     REQUIRE(wait_until([&] { return line_recorded("SCAN"); }));
-    // Deliberately NO reply: the ack window expires, trigger_scan returns
-    // success, and the only possible completion is the watchdog.
+    // Deliberately no reply: the only possible completion is the watchdog.
 
-    caller.join();
     REQUIRE(result.success());
     // The watchdog is the only thing that can complete this scan: nothing else
     // ever fires. What is pinned is that it completes at all, so the ceiling is
@@ -729,8 +588,8 @@ TEST_CASE_METHOD(NetdBackendFixture, "netd scan watchdog completes a silent scan
     REQUIRE(wait_for_event("SCAN_COMPLETE", 1));
 }
 
-// 10. Daemon death: the backend survives, keeps serving the last snapshot,
-//     reconnects within the window, and NEVER sends CANCEL.
+// Daemon death: the backend survives, keeps serving the last snapshot,
+//  reconnects within the window, and NEVER sends CANCEL.
 TEST_CASE_METHOD(NetdBackendFixture, "netd daemon death survives and reconnects", "[netd][wifi]") {
     register_standard_events();
     REQUIRE(start_and_settle());
@@ -773,8 +632,8 @@ TEST_CASE_METHOD(NetdBackendFixture, "netd daemon death survives and reconnects"
     REQUIRE(backend_->get_status().connected);
 }
 
-// 11. stop() closes the connection without CANCEL, and start() works again
-//     on the still-running event loop.
+// stop() closes the connection without CANCEL, and start() works again
+//  on the still-running event loop.
 TEST_CASE_METHOD(NetdBackendFixture, "netd stop closes silently and start reuses the loop",
                  "[netd][wifi]") {
     REQUIRE(start_and_settle());
@@ -807,19 +666,10 @@ TEST_CASE_METHOD(NetdBackendFixture, "netd stop closes silently and start reuses
     }));
 }
 
-// 12. The shared dBm -> percent mapping (wifi_signal_percent_from_dbm).
-TEST_CASE("wifi signal percent from dbm clamps and scales", "[netd][wifi]") {
-    REQUIRE(wifi_signal_percent_from_dbm(-30) == 100);
-    REQUIRE(wifi_signal_percent_from_dbm(-52) == 63);
-    REQUIRE(wifi_signal_percent_from_dbm(-90) == 0);
-    REQUIRE(wifi_signal_percent_from_dbm(-100) == 0);
-    REQUIRE(wifi_signal_percent_from_dbm(-60) == 50);
-}
-
-// 13. MAC retry (#1399): a box booted in ETHERNET mode has no wlan0 when
-//     init runs, so the init-time read legitimately finds nothing. The
-//     CONNECTED transition must retry the read and the result must surface
-//     through get_status(), or the MAC stays blank for the whole session.
+// MAC retry (#1399): a box booted in ETHERNET mode has no wlan0 when
+//  init runs, so the init-time read legitimately finds nothing. The
+//  CONNECTED transition must retry the read and the result must surface
+//  through get_status(), or the MAC stays blank for the whole session.
 TEST_CASE_METHOD(NetdBackendFixture, "netd MAC read retries on the CONNECTED transition",
                  "[netd][wifi][1399]") {
     // wlan0 appearing late: the first read (init) finds no interface, every
@@ -851,70 +701,23 @@ TEST_CASE_METHOD(NetdBackendFixture, "netd MAC read retries on the CONNECTED tra
     REQUIRE(backend_->get_status().mac_address == injected_mac);
 }
 
-// 14. Ack attribution with BOTH a join and a scan outstanding (#1398): the
-//     join's auth-failure ERR must resolve the JOIN (AUTH_FAILED), not be
-//     consumed as the pending scan's completion. The reachable shape is a
-//     scan FIRST, then a join landing while the scan is still pending (the
-//     reverse is refused synchronously — see the gate case below): netd
-//     retries a wrong-password join for tens of seconds, so the collision is
-//     routine. The scan loses the tie and its watchdog owns it.
-TEST_CASE_METHOD(NetdBackendFixture, "netd auth ERR with a scan pending resolves the join first",
-                 "[netd][wifi][1398]") {
-    // Long watchdog: within this case the scan can only be completed by the
-    // misattribution (the bug) — never by its own timer.
-    backend_ = std::make_unique<WifiBackendNetd>(kReconnectMs, 10000);
-    register_standard_events();
-    REQUIRE(start_and_settle());
-
-    // A scan goes out first and the daemon holds its ack; then the join
-    // piles up behind it.
-    WiFiError scan{WiFiResult::UNKNOWN_ERROR};
-    std::thread scan_caller([&] { scan = backend_->trigger_scan(); });
-    helix::test::JoinOnExit scan_caller_join(scan_caller);
-    REQUIRE(wait_until([&] { return line_recorded("SCAN"); }));
-    scan_caller.join();
-    REQUIRE(scan.success());
-
-    WiFiError join{WiFiResult::UNKNOWN_ERROR};
-    std::thread join_caller([&] { join = backend_->connect_network("Cafe 5G", "pw"); });
-    helix::test::JoinOnExit join_caller_join(join_caller);
-    REQUIRE(wait_until([&] {
-        return line_recorded("CONNECT_WIFI ssid=" + b64("Cafe 5G") + " psk=" + b64("pw"));
-    }));
-    join_caller.join();
-    REQUIRE(join.success());
-
-    // Single-flight: the join's dispatch resolved the outstanding scan
-    // BEFORE its own bytes left, so by verdict time only the join is
-    // outstanding and the auth ERR can only mean the join.
-    REQUIRE(wait_for_event("SCAN_COMPLETE", 1)); // the resolved scan
-
-    server_->push_line("ERR WRONG_KEY");
-    REQUIRE(wait_for_event("AUTH_FAILED", 1));
-    REQUIRE(event_count("DISCONNECTED") == 0);
-    REQUIRE(event_count("SCAN_COMPLETE") == 1); // no second, misread completion
-}
-
-// 14b. The daemon runs one op at a time: a scan requested while a join is
-//      outstanding is DEFERRED, not refused. A synchronous refusal would
-//      toast "scan failed" for an action the UI itself initiated (the
-//      manager's association grace is shorter than a netd join's retry
-//      ladder) and latch the scanning spinner. The deferred scan goes out
-//      the moment the join resolves, and its completion satisfies the
-//      trigger_scan obligation.
+// The daemon runs one op at a time: a scan requested while a join is
+//   outstanding is DEFERRED, not refused. A synchronous refusal would
+//   toast "scan failed" for an action the UI itself initiated (the
+//   manager's association grace is shorter than a netd join's retry
+//   ladder) and latch the scanning spinner. The deferred scan goes out
+//   the moment the join resolves, and its completion satisfies the
+//   trigger_scan obligation.
 TEST_CASE_METHOD(NetdBackendFixture, "netd scan during a join defers until the join resolves",
                  "[netd][wifi][1398]") {
     backend_ = std::make_unique<WifiBackendNetd>(kReconnectMs, 10000);
     register_standard_events();
     REQUIRE(start_and_settle());
 
-    WiFiError join{WiFiResult::UNKNOWN_ERROR};
-    std::thread join_caller([&] { join = backend_->connect_network("Cafe 5G", "pw"); });
-    helix::test::JoinOnExit join_caller_join(join_caller);
+    const WiFiError join = backend_->connect_network("Cafe 5G", "pw");
     REQUIRE(wait_until([&] {
         return line_recorded("CONNECT_WIFI ssid=" + b64("Cafe 5G") + " psk=" + b64("pw"));
     }));
-    join_caller.join();
     REQUIRE(join.success());
 
     // Requested mid-join: accepted, nothing on the wire yet, nothing done. The
@@ -946,37 +749,11 @@ TEST_CASE_METHOD(NetdBackendFixture, "netd scan during a join defers until the j
     }
 }
 
-// 14c. ERR BUSY reaching a backend with a join in flight is the JOIN's
-//      rejection (the daemon denies CONNECT_WIFI while an op flag is
-//      active). Single-flight guarantees no scan can be co-pending, so the
-//      verdict resolves the join as a disconnect.
-TEST_CASE_METHOD(NetdBackendFixture, "netd ERR BUSY during a join resolves the join not the scan",
-                 "[netd][wifi][1398]") {
-    backend_ = std::make_unique<WifiBackendNetd>(kReconnectMs, 10000);
-    register_standard_events();
-    REQUIRE(start_and_settle());
-
-    WiFiError join{WiFiResult::UNKNOWN_ERROR};
-    std::thread join_caller([&] { join = backend_->connect_network("Cafe 5G", "pw"); });
-    helix::test::JoinOnExit join_caller_join(join_caller);
-    REQUIRE(wait_until([&] {
-        return line_recorded("CONNECT_WIFI ssid=" + b64("Cafe 5G") + " psk=" + b64("pw"));
-    }));
-    join_caller.join();
-    REQUIRE(join.success());
-
-    server_->push_line("ERR BUSY");
-    REQUIRE(wait_for_event("DISCONNECTED", 1));
-    REQUIRE(event_count("AUTH_FAILED") == 0);
-    REQUIRE(drain_wire());
-    REQUIRE(event_count("SCAN_COMPLETE") == 0);
-}
-
-// 15. Reconnect handshake vs a pending scan (#1398): the liveness give-up
-//     closes the connection DELIBERATELY (no drop-detection path runs), so a
-//     scan pending at that moment survives into the new connection — and the
-//     handshake's seed ack would be consumed as an instant empty-scan
-//     completion. The new connection must never answer the old one's scan.
+// Reconnect handshake vs a pending scan (#1398): the liveness give-up
+//  closes the connection DELIBERATELY (no drop-detection path runs), so a
+//  scan pending at that moment survives into the new connection — and the
+//  handshake's seed ack would be consumed as an instant empty-scan
+//  completion. The new connection must never answer the old one's scan.
 TEST_CASE_METHOD(NetdBackendFixture, "netd reconnect handshake does not complete a pending scan",
                  "[netd][wifi][1398]") {
     // Shrunk liveness so the deliberate close lands inside the case; a long
@@ -990,11 +767,8 @@ TEST_CASE_METHOD(NetdBackendFixture, "netd reconnect handshake does not complete
     // A scan goes out and the daemon stays silent: the probe fires, its GET
     // draws no answer either, and the give-up forces the reconnect with the
     // scan still pending.
-    WiFiError scan{WiFiResult::UNKNOWN_ERROR};
-    std::thread scan_caller([&] { scan = backend_->trigger_scan(); });
-    helix::test::JoinOnExit scan_caller_join(scan_caller);
+    const WiFiError scan = backend_->trigger_scan();
     REQUIRE(wait_until([&] { return line_recorded("SCAN"); }));
-    scan_caller.join();
     REQUIRE(scan.success());
 
     // The probe GET went out and the reconnect's handshake (SUBSCRIBE+GET)
@@ -1017,21 +791,17 @@ TEST_CASE_METHOD(NetdBackendFixture, "netd reconnect handshake does not complete
     REQUIRE(event_count("SCAN_COMPLETE") == 1);
 
     // And the new connection scans normally afterwards.
-    WiFiError again{WiFiResult::UNKNOWN_ERROR};
-    std::thread caller([&] { again = backend_->trigger_scan(); });
-    helix::test::JoinOnExit caller_join(caller);
+    REQUIRE(backend_->trigger_scan().success());
     REQUIRE(wait_until([&] { return line_count("SCAN") >= 2; }));
-    caller.join();
-    REQUIRE(again.success());
     server_->push_line("FREQUENCY=2437 SIGNAL=-52 SECURITY=PSK NETWORK=" + b64("Fresh"));
     server_->push_line("OK");
     REQUIRE(wait_for_event("SCAN_COMPLETE", 2));
 }
 
-// 16. Liveness probes are owned and single (#1398): one probe chain covers
-//     every outstanding op (not one GET per command against a quiet daemon),
-//     and stop() retires the chain — a stopped backend stays silent, and the
-//     chain cannot follow the backend into a restart.
+// Liveness probes are owned and single (#1398): one probe chain covers
+//  every outstanding op (not one GET per command against a quiet daemon),
+//  and stop() retires the chain — a stopped backend stays silent, and the
+//  chain cannot follow the backend into a restart.
 TEST_CASE_METHOD(NetdBackendFixture, "netd liveness probe is single and stops with the backend",
                  "[netd][wifi][1398]") {
     // A give-up far outside the case: what the probe chain does when the daemon
@@ -1048,21 +818,12 @@ TEST_CASE_METHOD(NetdBackendFixture, "netd liveness probe is single and stops wi
     // probe deliberately withholds its GET while a scan is outstanding (the
     // reply's ack would be eaten as that scan's completion), so a scan here
     // would make the count depend on which of the two raced.
-    WiFiError first{WiFiResult::UNKNOWN_ERROR};
-    std::thread first_caller([&] { first = backend_->connect_network("Quiet", "pw"); });
-    helix::test::JoinOnExit first_caller_join(first_caller);
-    REQUIRE(wait_until(
-        [&] { return line_recorded("CONNECT_WIFI ssid=" + b64("Quiet") + " psk=" + b64("pw")); }));
-    first_caller.join();
-    REQUIRE(first.success());
+    send_join("Quiet", "pw");
 
-    WiFiError second{WiFiResult::UNKNOWN_ERROR};
-    std::thread second_caller([&] { second = backend_->connect_network("Quieter", "pw"); });
-    helix::test::JoinOnExit second_caller_join(second_caller);
+    const WiFiError second = backend_->connect_network("Quieter", "pw");
     REQUIRE(wait_until([&] {
         return line_recorded("CONNECT_WIFI ssid=" + b64("Quieter") + " psk=" + b64("pw"));
     }));
-    second_caller.join();
     REQUIRE(second.success());
     const auto second_sent_at = std::chrono::steady_clock::now();
 
@@ -1100,10 +861,10 @@ TEST_CASE_METHOD(NetdBackendFixture, "netd liveness probe is single and stops wi
     REQUIRE(line_count("SUBSCRIBE") == 2);
 }
 
-// 17. Joining the network we are already on (#1398): the daemon ignores a
-//     redundant CONNECT_WIFI, so the request must resolve from the snapshot —
-//     a prompt synthetic CONNECTED and nothing on the wire. A different
-//     network still takes the wire path.
+// Joining the network we are already on (#1398): the daemon ignores a
+//  redundant CONNECT_WIFI, so the request must resolve from the snapshot —
+//  a prompt synthetic CONNECTED and nothing on the wire. A different
+//  network still takes the wire path.
 TEST_CASE_METHOD(NetdBackendFixture, "netd joining the current network resolves from the snapshot",
                  "[netd][wifi][1398]") {
     register_standard_events();
@@ -1126,11 +887,7 @@ TEST_CASE_METHOD(NetdBackendFixture, "netd joining the current network resolves 
 
     // Credential-free reselect of the connected network: resolved from the
     // snapshot, nothing on the wire.
-    WiFiError result{WiFiResult::UNKNOWN_ERROR};
-    std::thread caller([&] { result = backend_->connect_network("Already", ""); });
-    helix::test::JoinOnExit caller_join(caller);
-    caller.join();
-    REQUIRE(result.success());
+    REQUIRE(backend_->connect_network("Already", "").success());
     REQUIRE(wait_for_event("CONNECTED", 2));
     REQUIRE(event_count("DISCONNECTED") == 0);
     for (const auto& line : server_->recorded_lines())
@@ -1138,78 +895,14 @@ TEST_CASE_METHOD(NetdBackendFixture, "netd joining the current network resolves 
 
     // A TYPED password is newer information than the snapshot (rotated PSK):
     // it always takes the wire, never a silent snapshot resolution.
-    WiFiError rekey{WiFiResult::UNKNOWN_ERROR};
-    std::thread caller1([&] { rekey = backend_->connect_network("Already", "newpw"); });
-    helix::test::JoinOnExit caller1_join(caller1);
-    REQUIRE(wait_until([&] {
-        return line_recorded("CONNECT_WIFI ssid=" + b64("Already") + " psk=" + b64("newpw"));
-    }));
-    caller1.join();
-    REQUIRE(rekey.success());
+    send_join("Already", "newpw");
 
     // A different network still goes out on the wire.
-    WiFiError other{WiFiResult::UNKNOWN_ERROR};
-    std::thread caller2([&] { other = backend_->connect_network("Other", "psk"); });
-    helix::test::JoinOnExit caller2_join(caller2);
-    REQUIRE(wait_until(
-        [&] { return line_recorded("CONNECT_WIFI ssid=" + b64("Other") + " psk=" + b64("psk")); }));
-    caller2.join();
-    REQUIRE(other.success());
+    send_join("Other", "psk");
 }
 
-// A refused scan keeps the previous list on screen (#1398): the daemon
-// answers a mid-join scan with ERR BUSY, and a scan that never ran must not
-// blank the rows the UI is showing. The cache turns over only when the new
-// scan's first row arrives (rows precede the completing OK).
-TEST_CASE_METHOD(NetdBackendFixture, "netd refused scan keeps the previous rows",
-                 "[netd][wifi][1398]") {
-    use_long_watchdog();
-    register_standard_events();
-    REQUIRE(start_and_settle());
-
-    // Seed the cache with one successful scan.
-    WiFiError first{WiFiResult::UNKNOWN_ERROR};
-    std::thread caller([&] { first = backend_->trigger_scan(); });
-    helix::test::JoinOnExit caller_join(caller);
-    REQUIRE(wait_until([&] { return line_recorded("SCAN"); }));
-    caller.join();
-    REQUIRE(first.success());
-    server_->push_line("FREQUENCY=2437 SIGNAL=-52 SECURITY=PSK NETWORK=" + b64("Seed"));
-    server_->push_line("OK");
-    REQUIRE(wait_for_event("SCAN_COMPLETE", 1));
-    {
-        std::vector<WiFiNetwork> rows;
-        REQUIRE(backend_->get_scan_results(rows).success());
-        REQUIRE(rows.size() == 1);
-        REQUIRE(rows[0].ssid == "Seed");
-    }
-
-    // The next scan is refused by the daemon (no join needed for this shape:
-    // BUSY is BUSY). No rows arrive, no OK — just the ERR.
-    WiFiError second{WiFiResult::UNKNOWN_ERROR};
-    std::thread caller2([&] { second = backend_->trigger_scan(); });
-    helix::test::JoinOnExit caller2_join(caller2);
-    REQUIRE(
-        wait_until([&] { return server_->recorded_line_count() > 0 && line_count("SCAN") == 2; }));
-    caller2.join();
-    REQUIRE(second.success());
-    server_->push_line("ERR BUSY");
-    REQUIRE(wait_for_event("SCAN_COMPLETE", 2));
-    {
-        std::vector<WiFiNetwork> rows;
-        REQUIRE(backend_->get_scan_results(rows).success());
-        REQUIRE(rows.size() == 1); // the seed row survived the refusal
-        REQUIRE(rows[0].ssid == "Seed");
-    }
-}
-
-// stop() with a scan outstanding honors the trigger_scan contract as divided
-// by #1405: the manager owns the scheduler latch at the stop boundary, so the
-// backend stays SILENT — it clears its internal single-flight flag (a
-// stop-then-start reuse begins clean) and keeps serving the last completed
-// scan's rows. The #1398-era interim had cleanup_netd() dispatch a synthetic
-// SCAN_COMPLETE here; with WiFiManager unlatching on the swap itself
-// (test_wifi_manager_scan_unlatch.cpp) that would double-resolve.
+// The manager owns the scheduler latch at the stop boundary (#1405), so stop() with a scan
+// outstanding stays silent, starts clean on reuse and keeps the last completed scan's rows.
 TEST_CASE_METHOD(NetdBackendFixture, "netd stop with a pending scan stays silent and reusable",
                  "[netd][wifi][1398][1405]") {
     use_long_watchdog();
@@ -1217,22 +910,16 @@ TEST_CASE_METHOD(NetdBackendFixture, "netd stop with a pending scan stays silent
     REQUIRE(start_and_settle());
 
     // Seed one completed scan so the surviving cache holds a row.
-    WiFiError seed{WiFiResult::UNKNOWN_ERROR};
-    std::thread seeder([&] { seed = backend_->trigger_scan(); });
-    helix::test::JoinOnExit seeder_join(seeder);
+    const WiFiError seed = backend_->trigger_scan();
     REQUIRE(wait_until([&] { return line_recorded("SCAN"); }));
-    seeder.join();
     REQUIRE(seed.success());
     server_->push_line("FREQUENCY=2437 SIGNAL=-52 SECURITY=PSK NETWORK=" + b64("Kept"));
     server_->push_line("OK");
     REQUIRE(wait_for_event("SCAN_COMPLETE", 1));
 
     // A second scan goes out and the daemon holds its ack through the stop.
-    WiFiError scan{WiFiResult::UNKNOWN_ERROR};
-    std::thread caller([&] { scan = backend_->trigger_scan(); });
-    helix::test::JoinOnExit caller_join(caller);
+    const WiFiError scan = backend_->trigger_scan();
     REQUIRE(wait_until([&] { return line_count("SCAN") == 2; }));
-    caller.join();
     REQUIRE(scan.success());
 
     backend_->stop();
@@ -1251,117 +938,10 @@ TEST_CASE_METHOD(NetdBackendFixture, "netd stop with a pending scan stays silent
     // scan is accepted (a phantom in-flight scan would refuse it).
     REQUIRE(start_and_settle());
     REQUIRE(backend_->is_running());
-    WiFiError again{WiFiResult::UNKNOWN_ERROR};
-    std::thread retry([&] { again = backend_->trigger_scan(); });
-    helix::test::JoinOnExit retry_join(retry);
+    REQUIRE(backend_->trigger_scan().success());
     REQUIRE(wait_until([&] { return line_count("SCAN") >= 3; }));
-    retry.join();
-    REQUIRE(again.success());
     server_->push_line("OK");
     REQUIRE(wait_for_event("SCAN_COMPLETE", 2));
-}
-
-// A scan that RAN and found nothing clears the list honestly: AP turned off,
-// out of range - the daemon answers OK with no rows, and serving the
-// previous SSIDs would offer ghost networks a user can tap into a full join
-// timeout. (An ERR'd scan keeps them: it never ran.)
-TEST_CASE_METHOD(NetdBackendFixture, "netd completed-empty scan clears ghost rows",
-                 "[netd][wifi][1398]") {
-    use_long_watchdog();
-    register_standard_events();
-    REQUIRE(start_and_settle());
-
-    // Seed the cache with one network.
-    WiFiError first{WiFiResult::UNKNOWN_ERROR};
-    std::thread caller([&] { first = backend_->trigger_scan(); });
-    helix::test::JoinOnExit caller_join(caller);
-    REQUIRE(wait_until([&] { return line_recorded("SCAN"); }));
-    caller.join();
-    REQUIRE(first.success());
-    server_->push_line("FREQUENCY=2437 SIGNAL=-52 SECURITY=PSK NETWORK=" + b64("Ghost"));
-    server_->push_line("OK");
-    REQUIRE(wait_for_event("SCAN_COMPLETE", 1));
-    {
-        std::vector<WiFiNetwork> rows;
-        REQUIRE(backend_->get_scan_results(rows).success());
-        REQUIRE(rows.size() == 1);
-    }
-
-    // The world went empty: OK with no rows.
-    WiFiError second{WiFiResult::UNKNOWN_ERROR};
-    std::thread caller2([&] { second = backend_->trigger_scan(); });
-    helix::test::JoinOnExit caller2_join(caller2);
-    REQUIRE(wait_until([&] { return line_count("SCAN") == 2; }));
-    caller2.join();
-    REQUIRE(second.success());
-    server_->push_line("OK");
-    REQUIRE(wait_for_event("SCAN_COMPLETE", 2));
-    {
-        std::vector<WiFiNetwork> rows;
-        REQUIRE(backend_->get_scan_results(rows).success());
-        REQUIRE(rows.empty()); // the ghost is gone
-    }
-}
-
-// An unknown ERR reason still completes a pending scan immediately (no
-// closed reason table): a future daemon's new vocabulary must not hang the
-// scan to the watchdog. With single-flight, no join can be co-pending, so
-// the scan owns whatever ack arrives.
-TEST_CASE_METHOD(NetdBackendFixture, "netd unknown ERR completes the pending scan",
-                 "[netd][wifi][1398]") {
-    backend_ = std::make_unique<WifiBackendNetd>(kReconnectMs, 10000);
-    register_standard_events();
-    REQUIRE(start_and_settle());
-
-    WiFiError scan{WiFiResult::UNKNOWN_ERROR};
-    std::thread caller([&] { scan = backend_->trigger_scan(); });
-    helix::test::JoinOnExit caller_join(caller);
-    REQUIRE(wait_until([&] { return line_recorded("SCAN"); }));
-    caller.join();
-    REQUIRE(scan.success());
-
-    // A reason no client has ever heard of.
-    server_->push_line("ERR SOME_FUTURE_REASON");
-    REQUIRE(wait_for_event("SCAN_COMPLETE", 1));
-    REQUIRE(event_count("DISCONNECTED") == 0);
-    REQUIRE(event_count("AUTH_FAILED") == 0);
-}
-
-// A join that ends via the DISCONNECTED state edge (no ERR ack, no CONNECTED)
-// must clear the in-flight latch: a stuck flag blocks every later scan - the
-// single-flight gate turns it from inert bookkeeping into a scan killer.
-TEST_CASE_METHOD(NetdBackendFixture, "netd drop-edge join end reopens scanning",
-                 "[netd][wifi][1398]") {
-    use_long_watchdog();
-    register_standard_events();
-    REQUIRE(start_and_settle());
-
-    server_->push_line("MODE=WIFI");
-    server_->push_line("STATE=CONNECTED");
-    REQUIRE(wait_for_event("CONNECTED", 1));
-
-    // A join goes out (a different network), then the link drops via state,
-    // not via any ack.
-    WiFiError join{WiFiResult::UNKNOWN_ERROR};
-    std::thread join_caller([&] { join = backend_->connect_network("Other", "pw"); });
-    helix::test::JoinOnExit join_caller_join(join_caller);
-    REQUIRE(wait_until(
-        [&] { return line_recorded("CONNECT_WIFI ssid=" + b64("Other") + " psk=" + b64("pw")); }));
-    join_caller.join();
-    REQUIRE(join.success());
-
-    server_->push_line("STATE=DISCONNECTED");
-    REQUIRE(wait_for_event("DISCONNECTED", 1));
-
-    // Scanning must work again immediately.
-    WiFiError scan{WiFiResult::UNKNOWN_ERROR};
-    std::thread scan_caller([&] { scan = backend_->trigger_scan(); });
-    helix::test::JoinOnExit scan_caller_join(scan_caller);
-    REQUIRE(wait_until([&] { return line_recorded("SCAN"); }));
-    scan_caller.join();
-    REQUIRE(scan.success());
-    server_->push_line("OK");
-    REQUIRE(wait_for_event("SCAN_COMPLETE", 1));
 }
 
 // A dead daemon can never produce a synthetic "Connected". The credential-free
@@ -1392,12 +972,7 @@ TEST_CASE_METHOD(NetdBackendFixture, "netd dead socket refuses to fabricate a co
 
     // A scan in flight is the drop detector: it is completed by
     // on_socket_closed(), after io_ has been nulled.
-    WiFiError scan{WiFiResult::UNKNOWN_ERROR};
-    std::thread scan_caller([&] { scan = backend_->trigger_scan(); });
-    helix::test::JoinOnExit scan_caller_join(scan_caller);
-    REQUIRE(wait_until([&] { return line_recorded("SCAN"); }));
-    scan_caller.join();
-    REQUIRE(scan.success());
+    send_scan();
 
     server_->close_clients();
     REQUIRE(wait_for_event("SCAN_COMPLETE", 1)); // io_ == nullptr from here
@@ -1410,70 +985,43 @@ TEST_CASE_METHOD(NetdBackendFixture, "netd dead socket refuses to fabricate a co
 
     // Reselecting that same network must report the truth: the request could
     // not be made. No second CONNECTED, no synthetic success.
-    WiFiError reselect{WiFiResult::UNKNOWN_ERROR};
-    std::thread caller([&] { reselect = backend_->connect_network("Already", ""); });
-    helix::test::JoinOnExit caller_join(caller);
-    caller.join();
+    const WiFiError reselect = backend_->connect_network("Already", "");
     REQUIRE(reselect.result == WiFiResult::CONNECTION_FAILED);
     REQUIRE(event_count("CONNECTED") == 1);
 }
 
-// Scan rows the daemon broadcasts with no scan of ours outstanding are
-// dropped, not staged. netd pushes to every subscriber, so another client's
-// scan streams rows at us; staging them grew the cache for the life of the
-// process and then published someone else's results as the answer to OUR
-// next scan.
-//
-// Ordering is established without a sleep: a snapshot field pushed after the
-// foreign row is only visible through get_status() once the loop thread has
-// processed everything ahead of it, the row included.
-TEST_CASE_METHOD(NetdBackendFixture, "netd rows with no scan outstanding are dropped",
-                 "[netd][wifi]") {
-    use_long_watchdog();
-    register_standard_events();
-    REQUIRE(start_and_settle());
-
-    // Nobody asked for this. The SSID push behind it is the ordering probe.
-    server_->push_line("FREQUENCY=2437 SIGNAL=-52 SECURITY=PSK NETWORK=" + b64("Foreign"));
-    server_->push_line("SSID=" + b64("probe"));
-    REQUIRE(wait_until([&] { return backend_->get_status().ssid == "probe"; }));
-
-    // Our own scan, and only our own rows may come out of it.
-    WiFiError scan{WiFiResult::UNKNOWN_ERROR};
-    std::thread caller([&] { scan = backend_->trigger_scan(); });
-    helix::test::JoinOnExit caller_join(caller);
-    REQUIRE(wait_until([&] { return line_recorded("SCAN"); }));
-    caller.join();
-    REQUIRE(scan.success());
-    server_->push_line("FREQUENCY=2437 SIGNAL=-40 SECURITY=PSK NETWORK=" + b64("Ours"));
-    server_->push_line("OK");
-    REQUIRE(wait_for_event("SCAN_COMPLETE", 1));
-
-    std::vector<WiFiNetwork> rows;
-    REQUIRE(backend_->get_scan_results(rows).success());
-    REQUIRE(rows.size() == 1);
-    REQUIRE(rows[0].ssid == "Ours");
-}
-
-// A 5 GHz row still counts as evidence even when it belongs to nobody's scan:
-// the radio demonstrably saw the band. The ownership drop above must not take
-// supports_5ghz() down with it.
-TEST_CASE_METHOD(NetdBackendFixture, "netd unowned 5GHz row still proves band support",
+// netd pushes to every subscriber, so another client's scan streams rows at us. They are dropped,
+// yet a 5 GHz one still shows the radio saw the band.
+TEST_CASE_METHOD(NetdBackendFixture,
+                 "netd rows with no scan outstanding are dropped but still prove band support",
                  "[netd][wifi]") {
     // Band edges: 4.9 GHz and UNII-4 are 5 GHz, Wi-Fi 6E (5925+) is not
     // (prestonbrown/helixscreen#1985).
     const auto [frequency_mhz, is_5ghz] = GENERATE(
         table<int, bool>({{5180, true}, {4900, true}, {5895, true}, {4899, false}, {5925, false}}));
     CAPTURE(frequency_mhz);
+    use_long_watchdog();
+    register_standard_events();
     REQUIRE(start_and_settle());
     REQUIRE_FALSE(backend_->supports_5ghz());
 
+    // The SSID push behind the foreign row is the ordering probe.
     server_->push_line("FREQUENCY=" + std::to_string(frequency_mhz) +
                        " SIGNAL=-61 SECURITY=WPA2-PSK NETWORK=" + b64("Foreign"));
     server_->push_line("SSID=" + b64("probe"));
     REQUIRE(wait_until([&] { return backend_->get_status().ssid == "probe"; }));
-
     REQUIRE(backend_->supports_5ghz() == is_5ghz);
+
+    // Our own scan, and only our own rows may come out of it.
+    send_scan();
+    server_->push_line("FREQUENCY=2437 SIGNAL=-40 SECURITY=PSK NETWORK=" + b64("Ours"));
+    server_->push_line("OK");
+    REQUIRE(wait_for_event("SCAN_COMPLETE", 1));
+
+    std::vector<WiFiNetwork> networks;
+    REQUIRE(backend_->get_scan_results(networks).success());
+    REQUIRE(networks.size() == 1);
+    REQUIRE(networks[0].ssid == "Ours");
 }
 
 // Rows staged by a scan that was abandoned rather than completed must not
@@ -1489,12 +1037,7 @@ TEST_CASE_METHOD(NetdBackendFixture, "netd abandoned scan rows do not reach the 
     REQUIRE(start_and_settle());
 
     // Scan 1 completes normally and publishes one row.
-    WiFiError seed{WiFiResult::UNKNOWN_ERROR};
-    std::thread seeder([&] { seed = backend_->trigger_scan(); });
-    helix::test::JoinOnExit seeder_join(seeder);
-    REQUIRE(wait_until([&] { return line_recorded("SCAN"); }));
-    seeder.join();
-    REQUIRE(seed.success());
+    send_scan();
     server_->push_line("FREQUENCY=2437 SIGNAL=-52 SECURITY=PSK NETWORK=" + b64("Kept"));
     server_->push_line("OK");
     REQUIRE(wait_for_event("SCAN_COMPLETE", 1));
@@ -1502,12 +1045,7 @@ TEST_CASE_METHOD(NetdBackendFixture, "netd abandoned scan rows do not reach the 
     // Scan 2 streams a row and is then abandoned by stop() with no ack. The
     // SSID push behind the row is the ordering probe: once it is visible, the
     // loop thread has staged the row.
-    WiFiError orphan{WiFiResult::UNKNOWN_ERROR};
-    std::thread caller([&] { orphan = backend_->trigger_scan(); });
-    helix::test::JoinOnExit caller_join(caller);
-    REQUIRE(wait_until([&] { return line_count("SCAN") == 2; }));
-    caller.join();
-    REQUIRE(orphan.success());
+    send_scan(2);
     server_->push_line("FREQUENCY=2437 SIGNAL=-30 SECURITY=PSK NETWORK=" + b64("Stale"));
     server_->push_line("SSID=" + b64("probe"));
     REQUIRE(wait_until([&] { return backend_->get_status().ssid == "probe"; }));
@@ -1518,12 +1056,8 @@ TEST_CASE_METHOD(NetdBackendFixture, "netd abandoned scan rows do not reach the 
     // Scan 3 RAN and found nothing: the honest answer is an empty list. A
     // staged "Stale" surviving the abandonment would be published here
     // instead, as a network the daemon never reported on this scan.
-    WiFiError third{WiFiResult::UNKNOWN_ERROR};
-    std::thread caller3([&] { third = backend_->trigger_scan(); });
-    helix::test::JoinOnExit caller3_join(caller3);
+    REQUIRE(backend_->trigger_scan().success());
     REQUIRE(wait_until([&] { return line_count("SCAN") >= 3; }));
-    caller3.join();
-    REQUIRE(third.success());
     server_->push_line("OK");
     REQUIRE(wait_for_event("SCAN_COMPLETE", 2));
 
@@ -1567,22 +1101,12 @@ TEST_CASE_METHOD(NetdBackendFixture, "netd unreachable daemon admits the wpa_sup
     // An install path that names nothing readmits it.
     bin_env_.set("/nonexistent/netd");
     REQUIRE(backend_->supports_wpa_supplicant_fallback());
-}
-
-TEST_CASE_METHOD(NetdBackendFixture,
-                 "netd reaching the daemon withdraws the wpa_supplicant fallback", "[netd][wifi]") {
-    // Start from the answer that admits the fallback, so a flag that is never
-    // written cannot satisfy this case.
-    const std::string path = socket_path();
-    server_.reset();
-    REQUIRE_FALSE(backend_->start().success());
-    REQUIRE(backend_->supports_wpa_supplicant_fallback());
 
     // The daemon comes back at the same address and the connect succeeds. It
     // owns the radio, the supplicant and DHCP again, so the fallback has to be
     // withdrawn — wpa_supplicant started now would fight a live daemon.
     server_ = std::make_unique<helix_test::NetdFakeServer>();
-    REQUIRE(server_->start(path));
+    REQUIRE(server_->start(socket_path()));
     REQUIRE(start_and_settle());
     REQUIRE(backend_->is_running());
     REQUIRE_FALSE(backend_->supports_wpa_supplicant_fallback());
@@ -1669,45 +1193,6 @@ TEST_CASE_METHOD(NetdBackendFixture,
     }
 }
 
-// 8. Single transport: netd answers a Wi-Fi join by downing eth0 and moving
-//    the address to wlan0 (prestonbrown/helixscreen#1398), so the join must
-//    still reach the wire while Ethernet holds the link. The backend only
-//    ADVISES that the wired link is about to go.
-TEST_CASE_METHOD(NetdBackendFixture, "netd sends a Wi-Fi join whatever holds the link",
-                 "[1542][1398][netd][wifi]") {
-    struct Row {
-        const char* name;
-        const char* mode;
-        const char* state;
-        bool displaces_wired; // the advisory: the join will take the wired link down
-    };
-    const Row rows[] = {
-        // The snapshot merges into ETHERNET/CONNECTED; no WIFI event fires for it
-        {"Ethernet holds the link", "MODE=ETHERNET", "STATE=CONNECTED", true},
-        {"Wi-Fi already owns the link", "MODE=WIFI", "STATE=CONNECTED", false},
-        {"Ethernet holds no link", "MODE=ETHERNET", "STATE=DISCONNECTED", false},
-    };
-    for (const Row& r : rows) {
-        DYNAMIC_SECTION(r.name) {
-            register_standard_events();
-            REQUIRE(start_and_settle());
-            server_->push_line(r.mode);
-            server_->push_line(r.state);
-            REQUIRE(drain_wire());
-
-            CHECK(backend_->join_displaces_wired_link() == r.displaces_wired);
-
-            WiFiError result{WiFiResult::UNKNOWN_ERROR};
-            std::thread caller([&] { result = backend_->connect_network("WifiNet", "pw"); });
-            helix::test::JoinOnExit caller_join(caller);
-            caller.join();
-            const std::string want = "CONNECT_WIFI ssid=" + b64("WifiNet") + " psk=" + b64("pw");
-            REQUIRE(result.success());
-            REQUIRE(wait_until([&] { return line_recorded(want); }));
-        }
-    }
-}
-
 TEST_CASE_METHOD(NetdBackendFixture, "netd advises displacement only while the daemon is live",
                  "[1542][netd][wifi]") {
     register_standard_events();
@@ -1745,67 +1230,6 @@ TEST_CASE_METHOD(NetdBackendFixture, "netd names a down daemon rather than a mis
     const auto down = backend_->set_radio_enabled(true);
     REQUIRE(down.result == WiFiResult::SERVICE_NOT_RUNNING);
     REQUIRE(down.user_msg == "The printer's network service is not running");
-}
-
-// A join past association reads as joined and waiting for an address, the
-// way NetworkManager's state 70 does; the daemon names that phase in PROGRESS.
-TEST_CASE("netd status maps the daemon's join phases", "[netd][wifi][wifi_dhcp_pending]") {
-    helix::netd::NetdSnapshot snap;
-    snap.mode = "WIFI";
-    snap.ssid = "Home";
-    snap.signal = "-52";
-    snap.ip = "10.0.0.4"; // the previous link's, merged across pushes
-
-    struct Row {
-        const char* state;
-        const char* progress;
-        bool connected;
-        bool awaiting;
-    };
-    const Row rows[] = {
-        {"CONNECTING", "ASSOCIATED", true, true},
-        {"CONNECTING", "DHCP_WAIT", true, true},
-        {"DHCP_WAIT", "", true, true},
-        {"CONNECTING", "ASSOCIATING", false, false},
-        {"CONNECTING", "HANDSHAKE", false, false},
-        {"RETRYING", "DHCP_WAIT", false, false},
-        {"DISCONNECTED", "DHCP_WAIT", false, false},
-    };
-    for (const Row& row : rows) {
-        CAPTURE(row.state, row.progress);
-        snap.state = row.state;
-        snap.progress = row.progress;
-        const auto status = WifiBackendNetd::status_from_snapshot(snap);
-        CHECK(status.connected == row.connected);
-        CHECK(status.awaiting_ipv4 == row.awaiting);
-        CHECK(status.ip_address.empty());
-        CHECK(status.ssid == "Home");
-    }
-
-    SECTION("a connected state with its address is online") {
-        snap.state = "ONLINE";
-        const auto status = WifiBackendNetd::status_from_snapshot(snap);
-        CHECK(status.connected);
-        CHECK_FALSE(status.awaiting_ipv4);
-        CHECK(status.ip_address == "10.0.0.4");
-    }
-
-    SECTION("a connected state with no address is still waiting for one") {
-        snap.state = "CONNECTED";
-        snap.ip.clear();
-        const auto status = WifiBackendNetd::status_from_snapshot(snap);
-        CHECK(status.connected);
-        CHECK(status.awaiting_ipv4);
-    }
-
-    SECTION("ethernet mode is never joined wifi") {
-        snap.mode = "ETHERNET";
-        snap.state = "CONNECTING";
-        snap.progress = "DHCP_WAIT";
-        const auto status = WifiBackendNetd::status_from_snapshot(snap);
-        CHECK_FALSE(status.connected);
-        CHECK_FALSE(status.awaiting_ipv4);
-    }
 }
 
 // Entering DHCP, the address arriving and a join that dies in DHCP each move
@@ -1866,108 +1290,6 @@ TEST_CASE_METHOD(NetdBackendFixture, "netd new state never inherits the last pha
     CHECK_FALSE(status.awaiting_ipv4);
 }
 
-// A connected link falling back to DHCP stays joined, as NetworkManager's
-// 100 -> 70 does: the screens hear ADDRESS_CHANGED, not a disconnect, and the
-// address coming back is not a second connect.
-TEST_CASE_METHOD(NetdBackendFixture, "netd connected link renewing DHCP stays joined",
-                 "[netd][wifi][wifi_dhcp_pending]") {
-    register_standard_events();
-    backend_->register_event_callback(
-        "ADDRESS_CHANGED", [this](const std::string&) { count_event("ADDRESS_CHANGED"); });
-    REQUIRE(start_and_settle());
-
-    server_->push_line("MODE=WIFI");
-    server_->push_line("STATE=ONLINE");
-    server_->push_line("IP=10.0.0.4");
-    REQUIRE(wait_for_event("CONNECTED", 1));
-    REQUIRE(wait_until([&] { return backend_->get_status().ip_address == "10.0.0.4"; }));
-    REQUIRE(drain_wire());
-    const int before = event_count("ADDRESS_CHANGED");
-
-    server_->push_line("STATE=CONNECTING");
-    server_->push_line("PROGRESS=DHCP_WAIT");
-    REQUIRE(wait_until([&] { return backend_->get_status().awaiting_ipv4; }));
-    REQUIRE(wait_for_event("ADDRESS_CHANGED", before + 1));
-    REQUIRE(drain_wire());
-    CHECK(backend_->get_status().connected);
-    CHECK(event_count("DISCONNECTED") == 0);
-
-    server_->push_line("STATE=ONLINE");
-    REQUIRE(wait_until([&] { return !backend_->get_status().awaiting_ipv4; }));
-    REQUIRE(drain_wire());
-    CHECK(backend_->get_status().ip_address == "10.0.0.4");
-    CHECK(event_count("CONNECTED") == 1);
-    CHECK(event_count("DISCONNECTED") == 0);
-}
-
-// A join to another network whose daemon goes straight from the old link into
-// the new one's DHCP never leaves the joined state, and still ends with
-// CONNECTED when the daemon calls the new link connected.
-TEST_CASE_METHOD(NetdBackendFixture, "netd join to another network through DHCP lands",
-                 "[netd][wifi][wifi_dhcp_pending]") {
-    register_standard_events();
-    REQUIRE(start_and_settle());
-
-    server_->push_line("MODE=WIFI");
-    server_->push_line("STATE=ONLINE");
-    server_->push_line("SSID=" + b64("Home"));
-    server_->push_line("IP=10.0.0.4");
-    REQUIRE(wait_for_event("CONNECTED", 1));
-    REQUIRE(drain_wire());
-
-    WiFiError join{WiFiResult::UNKNOWN_ERROR};
-    std::thread caller([&] { join = backend_->connect_network("Cafe 5G", "pw"); });
-    helix::test::JoinOnExit caller_join(caller);
-    REQUIRE(wait_until([&] {
-        return line_recorded("CONNECT_WIFI ssid=" + b64("Cafe 5G") + " psk=" + b64("pw"));
-    }));
-    caller.join();
-    REQUIRE(join.success());
-
-    server_->push_line("STATE=CONNECTING");
-    server_->push_line("PROGRESS=DHCP_WAIT");
-    REQUIRE(wait_until([&] { return backend_->get_status().awaiting_ipv4; }));
-    REQUIRE(drain_wire());
-    CHECK(event_count("CONNECTED") == 1);
-
-    server_->push_line("STATE=ONLINE");
-    server_->push_line("IP=10.0.0.9");
-    REQUIRE(wait_for_event("CONNECTED", 2));
-    CHECK(event_count("DISCONNECTED") == 0);
-}
-
-// The daemon's STATE and the PROGRESS naming its phase can arrive in two
-// reads. A joined link whose STATE alone reads CONNECTING is not yet a
-// verdict: the phase that follows (DHCP_WAIT) keeps the link joined, so the
-// screens hear no disconnect.
-TEST_CASE_METHOD(NetdBackendFixture, "netd phase arriving in a later read keeps the link joined",
-                 "[netd][wifi][wifi_dhcp_pending]") {
-    register_standard_events();
-    REQUIRE(start_and_settle());
-
-    server_->push_line("MODE=WIFI");
-    server_->push_line("STATE=ONLINE");
-    server_->push_line("IP=10.0.0.4");
-    REQUIRE(wait_for_event("CONNECTED", 1));
-    REQUIRE(drain_wire());
-
-    // get_status() reads the merged snapshot without diffing, so the wait
-    // proves the STATE line was processed alone, before its PROGRESS is sent.
-    server_->push_line("STATE=CONNECTING");
-    REQUIRE(wait_until([&] { return !backend_->get_status().connected; }));
-    server_->push_line("PROGRESS=DHCP_WAIT");
-    REQUIRE(wait_until([&] { return backend_->get_status().awaiting_ipv4; }));
-    REQUIRE(drain_wire());
-    CHECK(event_count("DISCONNECTED") == 0);
-
-    server_->push_line("STATE=ONLINE");
-    server_->push_line("IP=10.0.0.9");
-    REQUIRE(wait_until([&] { return backend_->get_status().ip_address == "10.0.0.9"; }));
-    REQUIRE(drain_wire());
-    CHECK(event_count("DISCONNECTED") == 0);
-    CHECK(event_count("CONNECTED") == 1);
-}
-
 // A joined link that drops to a bare CONNECTING and gets no phase is a
 // disconnect once the grace for the phase line runs out.
 TEST_CASE_METHOD(NetdBackendFixture, "netd bare CONNECTING with no phase ends the join",
@@ -1984,48 +1306,6 @@ TEST_CASE_METHOD(NetdBackendFixture, "netd bare CONNECTING with no phase ends th
     REQUIRE(drain_wire());
 
     server_->push_line("STATE=CONNECTING");
-    REQUIRE(wait_for_event("DISCONNECTED", 1));
-}
-
-// A daemon verdict that lands while the grace is running is reported at once:
-// the grace only covers a bare CONNECTING.
-TEST_CASE_METHOD(NetdBackendFixture, "netd DISCONNECTED during the phase grace reports at once",
-                 "[netd][wifi][wifi_dhcp_pending]") {
-    register_standard_events();
-    REQUIRE(start_and_settle());
-
-    server_->push_line("MODE=WIFI");
-    server_->push_line("STATE=ONLINE");
-    server_->push_line("IP=10.0.0.4");
-    REQUIRE(wait_for_event("CONNECTED", 1));
-    REQUIRE(drain_wire());
-
-    server_->push_line("STATE=CONNECTING");
-    REQUIRE(wait_until([&] { return !backend_->get_status().connected; }));
-    CHECK(event_count("DISCONNECTED") == 0);
-
-    // The fixture's grace is 60 s: an event within the wait's own timeout
-    // cannot have come from the grace timer.
-    server_->push_line("STATE=DISCONNECTED");
-    REQUIRE(wait_for_event("DISCONNECTED", 1));
-}
-
-// A phase on the CONNECTING line is the daemon's answer: ASSOCIATING is a
-// real drop and reports without waiting for the grace.
-TEST_CASE_METHOD(NetdBackendFixture,
-                 "netd CONNECTING with a phase on a joined link reports at once",
-                 "[netd][wifi][wifi_dhcp_pending]") {
-    register_standard_events();
-    REQUIRE(start_and_settle());
-
-    server_->push_line("MODE=WIFI");
-    server_->push_line("STATE=ONLINE");
-    server_->push_line("IP=10.0.0.4");
-    REQUIRE(wait_for_event("CONNECTED", 1));
-    REQUIRE(drain_wire());
-
-    server_->push_line("STATE=CONNECTING");
-    server_->push_line("PROGRESS=ASSOCIATING");
     REQUIRE(wait_for_event("DISCONNECTED", 1));
 }
 

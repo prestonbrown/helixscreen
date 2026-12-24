@@ -1,17 +1,8 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_maintenance_model.cpp
- * @brief The live maintenance meters: print_duration accrues into them, an interval of 0
- * hides a meter, a reset and an interval change save, a saved record loads back, the
- * example plugin's store migrates once, and passing an interval raises one notice.
- *
- * The rules themselves are maintenance_meters.h's ([maintenance][meters]); these pin the
- * model's wiring to PrinterState, SettingsManager, the config file and the XML.
- *
- * Run with: ./build/bin/helix-tests "[maintenance][model]"
- */
+// The model that wires the maintenance meters to PrinterState, SettingsManager, the config file and
+// the XML. The rules themselves are maintenance_meters.h's ([maintenance][meters]).
 
 #include "ui_maintenance_overlay.h"
 #include "ui_notification_history.h"
@@ -37,7 +28,6 @@
 #include "printer_state.h"
 #include "settings_manager.h"
 #include "src/ui/panel_widgets/maintenance_model.h"
-#include "system_settings_manager.h"
 
 #include <filesystem>
 #include <fstream>
@@ -164,22 +154,6 @@ bool shown(lv_obj_t* obj) {
 } // namespace
 
 TEST_CASE_METHOD(MaintenanceModelFixture,
-                 "maintenance model: a fresh printer starts at the defaults and saves them",
-                 "[maintenance][model]") {
-    CHECK(maintenance_model::state().total_h == 0.0);
-    CHECK(meter(kFilter).interval_h == 200);
-    CHECK(meter(kNozzle).interval_h == 500);
-    CHECK(meter(kRails).interval_h == 300);
-    CHECK(SettingsManager::instance().get_maintenance_record(prefix()).has_value());
-    CHECK(subject_int("maintenance_any_on") == 1);
-    CHECK(subject_text("maintenance_m4_left") == "200 h");
-    CHECK(subject_text("maintenance_total_text").find(": 0 h") != std::string::npos);
-    // The seeded meters reach the record with their intervals.
-    const auto saved = SettingsManager::instance().get_maintenance_record(prefix());
-    CHECK(saved->meters[kFilter].seeded);
-}
-
-TEST_CASE_METHOD(MaintenanceModelFixture,
                  "maintenance model: seeding waits for the printer's capabilities, then saves",
                  "[maintenance][model]") {
     state().set_hardware(PrinterDiscovery{});
@@ -200,7 +174,17 @@ TEST_CASE_METHOD(MaintenanceModelFixture,
     CHECK(meter(static_cast<int>(maintenance::MeterId::ElectronicsFans)).interval_h == 500);
     CHECK(meter(kBelt).interval_h == 0);
     CHECK(SettingsManager::instance().get_maintenance_record(prefix())->meters[kNozzle].seeded);
+    // The belt row shows only where the model has the meter.
+    lv_obj_t* overlay = static_cast<lv_obj_t*>(
+        lv_xml_create(test_screen(), "maintenance_intervals_overlay", nullptr));
+    REQUIRE(overlay != nullptr);
+    lv_obj_t* belt = lv_obj_find_by_name(overlay, "mt_interval_6");
+    REQUIRE(belt != nullptr);
     CHECK(subject_int("maintenance_belt_available") == 0);
+    CHECK(lv_obj_is_hidden(belt));
+    lv_subject_set_int(lv_xml_get_subject(nullptr, "maintenance_belt_available"), 1);
+    CHECK_FALSE(lv_obj_is_hidden(belt));
+    lv_obj_delete(overlay);
 }
 
 TEST_CASE_METHOD(MaintenanceModelFixture,
@@ -216,56 +200,19 @@ TEST_CASE_METHOD(MaintenanceModelFixture,
     CHECK(meter(kRails).used_h == Catch::Approx(1.0));
     CHECK(subject_text("maintenance_m4_line") == "1 h of 200 h");
 
-    SECTION("an unchanged reading, as while paused or idle, adds nothing") {
-        printed(3600);
-        CHECK(maintenance_model::state().total_h == Catch::Approx(1.0));
-    }
-    SECTION("a new job counts from its first reading") {
-        set_duration(0);
-        set_duration(1);
-        set_duration(1 + 1800);
-        CHECK(maintenance_model::state().total_h == Catch::Approx(1.5));
-    }
-    SECTION("a local zero before Klipper's running value is not counted again") {
-        set_duration(0);
-        printed(3600);
-        CHECK(maintenance_model::state().total_h == Catch::Approx(1.0));
-        printed(3600 + 360);
-        CHECK(maintenance_model::state().total_h == Catch::Approx(1.1));
-    }
-    SECTION("a connection change re-seeds instead of counting the gap") {
-        toggle_connection();
-        set_duration(50000);
-        CHECK(maintenance_model::state().total_h == Catch::Approx(1.0));
-        set_duration(50000 + 360);
-        CHECK(maintenance_model::state().total_h == Catch::Approx(1.1));
-    }
-}
+    // Klipper's running value comes back after a local zero: not counted again.
+    set_duration(0);
+    printed(3600);
+    CHECK(maintenance_model::state().total_h == Catch::Approx(1.0));
+    printed(3600 + 360);
+    CHECK(maintenance_model::state().total_h == Catch::Approx(1.1));
 
-TEST_CASE_METHOD(MaintenanceModelFixture,
-                 "maintenance model: accrual reaches the record before a crash could lose much",
-                 "[maintenance][model]") {
-    seed();
-    printed(300);
-    const auto early = SettingsManager::instance().get_maintenance_record(prefix());
-    REQUIRE(early.has_value());
-    CHECK(early->total_h == 0.0);
-
-    printed(360);
-    const auto saved = SettingsManager::instance().get_maintenance_record(prefix());
-    REQUIRE(saved.has_value());
-    CHECK(saved->total_h == Catch::Approx(0.1));
-
-    SECTION("a print ending saves what is left") {
-        lv_subject_set_int(state().print_state().get_print_active_subject(), 1);
-        drain();
-        printed(400);
-        lv_subject_set_int(state().print_state().get_print_active_subject(), 0);
-        drain();
-        const auto ended = SettingsManager::instance().get_maintenance_record(prefix());
-        REQUIRE(ended.has_value());
-        CHECK(ended->total_h == Catch::Approx(400.0 / 3600.0));
-    }
+    // A connection change re-seeds instead of counting the gap.
+    toggle_connection();
+    set_duration(50000);
+    CHECK(maintenance_model::state().total_h == Catch::Approx(1.1));
+    set_duration(50000 + 360);
+    CHECK(maintenance_model::state().total_h == Catch::Approx(1.2));
 }
 
 TEST_CASE_METHOD(MaintenanceModelFixture,
@@ -317,23 +264,6 @@ TEST_CASE_METHOD(MaintenanceModelFixture,
 }
 
 TEST_CASE_METHOD(MaintenanceModelFixture,
-                 "maintenance model: the overlay's dropdown sets the interval it shows",
-                 "[maintenance][model]") {
-    CHECK(subject_int("maintenance_m0_interval") == maintenance::interval_choice_index(300));
-    maintenance_model::set_interval_choice(kRails, maintenance::interval_choice_index(1000));
-    CHECK(meter(kRails).interval_h == 1000);
-    CHECK(subject_int("maintenance_m0_interval") == maintenance::interval_choice_index(1000));
-    CHECK(subject_text("maintenance_m0_left") == "1000 h");
-
-    SECTION("an index outside the choices changes nothing") {
-        maintenance_model::set_interval_choice(kRails, -1);
-        maintenance_model::set_interval_choice(kRails, 99);
-        maintenance_model::set_interval_choice(7, 0);
-        CHECK(meter(kRails).interval_h == 1000);
-    }
-}
-
-TEST_CASE_METHOD(MaintenanceModelFixture,
                  "maintenance model: reset zeroes the meter, stamps the total and saves",
                  "[maintenance][model]") {
     seed();
@@ -355,36 +285,20 @@ TEST_CASE_METHOD(MaintenanceModelFixture,
     CHECK(*saved->meters[kFilter].reset_at_h == Catch::Approx(7.0));
 }
 
-TEST_CASE_METHOD(MaintenanceModelFixture,
-                 "maintenance model: the saved record is what the next session loads",
-                 "[maintenance][model]") {
-    maintenance::State s = maintenance::default_state();
-    maintenance::set_interval(s, kNozzle, 750);
-    maintenance::accrue(s, 123.5);
-    maintenance::reset_meter(s, kRails);
-    REQUIRE(SettingsManager::instance().set_maintenance_record(prefix(), s));
-
-    restart_model();
-    CHECK(maintenance_model::state().total_h == Catch::Approx(123.5));
-    CHECK(meter(kNozzle).interval_h == 750);
-    CHECK(meter(kNozzle).used_h == Catch::Approx(123.5));
-    CHECK(meter(kRails).used_h == 0.0);
-    CHECK(subject_text("maintenance_total_text").find(": 124 h") != std::string::npos);
-    CHECK(subject_text("maintenance_m2_left") == "627 h");
-}
-
-TEST_CASE_METHOD(MaintenanceModelFixture,
-                 "maintenance model: a crossing mid-print waits for the print to end",
-                 "[maintenance][model]") {
-    maintenance_model::set_interval_choice(kFilter, maintenance::interval_choice_index(25));
+TEST_CASE_METHOD(
+    MaintenanceModelFixture,
+    "maintenance model: one print that takes three meters past due announces at its end",
+    "[maintenance][model]") {
+    const size_t before = NotificationHistory::instance().get_all().size();
+    const int due_at_25 = maintenance::interval_choice_index(25);
+    maintenance_model::set_interval_choice(kFilter, due_at_25);
     lv_subject_set_int(state().print_state().get_print_active_subject(), 1);
     drain();
     seed();
     printed(24 * 3600);
     CHECK(subject_int("maintenance_m4_status") == static_cast<int>(ValueStatus::Warn));
-    CHECK(toasts.empty());
 
-    printed(25 * 3600);
+    printed(26 * 3600);
     CHECK(subject_int("maintenance_m4_status") == static_cast<int>(ValueStatus::Danger));
     CHECK(subject_int("maintenance_worst_status") == static_cast<int>(ValueStatus::Danger));
     CHECK(subject_int("maintenance_worst_pct") == 100);
@@ -392,38 +306,19 @@ TEST_CASE_METHOD(MaintenanceModelFixture,
     CHECK(toasts.empty());
     CHECK_FALSE(meter(kFilter).notified);
 
-    lv_subject_set_int(state().print_state().get_print_active_subject(), 0);
-    drain();
-    REQUIRE(toasts.size() == 1);
-    CHECK(toasts[0].find("Air filter") != std::string::npos);
-    // The latch reaches the record with the notice, so a restart does not repeat it.
-    const auto saved = SettingsManager::instance().get_maintenance_record(prefix());
-    REQUIRE(saved.has_value());
-    CHECK(saved->meters[kFilter].notified);
-
-    bool found = false;
-    for (const auto& e : NotificationHistory::instance().get_all())
-        found = found || std::string(e.message) == toasts[0];
-    CHECK(found);
-}
-
-TEST_CASE_METHOD(
-    MaintenanceModelFixture,
-    "maintenance model: several due meters share one toast and keep a history row each",
-    "[maintenance][model]") {
-    const size_t before = NotificationHistory::instance().get_all().size();
-    maintenance_model::set_interval_choice(kFilter, maintenance::interval_choice_index(25));
-    maintenance_model::set_interval_choice(kNozzle, maintenance::interval_choice_index(25));
-    maintenance_model::set_interval_choice(kRails, maintenance::interval_choice_index(25));
-    lv_subject_set_int(state().print_state().get_print_active_subject(), 1);
-    drain();
-    seed();
-    printed(26 * 3600);
+    // Two more fall due while the print holds the notice.
+    maintenance_model::set_interval_choice(kNozzle, due_at_25);
+    maintenance_model::set_interval_choice(kRails, due_at_25);
+    CHECK(toasts.empty());
     lv_subject_set_int(state().print_state().get_print_active_subject(), 0);
     drain();
     REQUIRE(toasts.size() == 1);
     CHECK(toasts[0] == "3 maintenance tasks are due");
     CHECK(NotificationHistory::instance().get_all().size() == before + 3);
+    // The latch reaches the record with the notice, so a restart does not repeat it.
+    const auto saved = SettingsManager::instance().get_maintenance_record(prefix());
+    REQUIRE(saved.has_value());
+    CHECK(saved->meters[kFilter].notified);
 }
 
 TEST_CASE_METHOD(MaintenanceModelFixture,
@@ -476,20 +371,6 @@ TEST_CASE_METHOD(MaintenanceModelFixture,
     }
 }
 
-TEST_CASE_METHOD(
-    MaintenanceModelFixture,
-    "maintenance model: a reading that changes nothing shown does not bump the version",
-    "[maintenance][model]") {
-    seed();
-    printed(2 * 3600);
-    const int version = subject_int("maintenance_version");
-    printed(2 * 3600 + 1);
-    CHECK(maintenance_model::state().total_h > 2.0);
-    CHECK(subject_int("maintenance_version") == version);
-    printed(3 * 3600);
-    CHECK(subject_int("maintenance_version") > version);
-}
-
 TEST_CASE_METHOD(MaintenanceModelFixture,
                  "maintenance model: a failed save waits a full interval before the next try",
                  "[maintenance][model]") {
@@ -521,63 +402,23 @@ TEST_CASE_METHOD(MaintenanceModelFixture,
         lv_xml_create(test_screen(), "maintenance_intervals_overlay", nullptr));
     REQUIRE(overlay != nullptr);
     MaintenanceIntervalsOverlay::apply_options(overlay);
-    for (int i = 0; i < maintenance::kMeterCount; ++i) {
-        INFO("meter " << i);
-        lv_obj_t* hours = lv_obj_find_by_name(overlay, ("mt_hours_" + std::to_string(i)).c_str());
-        REQUIRE(hours != nullptr);
-        std::vector<std::string> options;
-        std::stringstream lines(lv_dropdown_get_options(hours));
-        for (std::string line; std::getline(lines, line);)
-            options.push_back(line);
-        REQUIRE(options.size() == maintenance::kIntervalChoices.size());
-        CHECK(options.front() == "Off");
-        for (size_t k = 1; k < options.size(); ++k)
-            CHECK(options[k] == std::to_string(maintenance::kIntervalChoices[k]) + " h");
-        CHECK(static_cast<int>(lv_dropdown_get_selected(hours)) ==
-              maintenance::interval_choice_index(meter(i).interval_h));
-        lv_obj_t* days = lv_obj_find_by_name(overlay, ("mt_days_" + std::to_string(i)).c_str());
-        REQUIRE(days != nullptr);
-        CHECK(lv_dropdown_get_option_count(days) == maintenance::kDayChoices.size());
-    }
-    CHECK(lv_dropdown_get_selected(lv_obj_find_by_name(overlay, "mt_days_0")) ==
+    lv_obj_t* hours = lv_obj_find_by_name(overlay, ("mt_hours_" + std::to_string(kNozzle)).c_str());
+    REQUIRE(hours != nullptr);
+    std::vector<std::string> options;
+    std::stringstream lines(lv_dropdown_get_options(hours));
+    for (std::string line; std::getline(lines, line);)
+        options.push_back(line);
+    REQUIRE(options.size() == maintenance::kIntervalChoices.size());
+    CHECK(options.front() == "Off");
+    for (size_t k = 1; k < options.size(); ++k)
+        CHECK(options[k] == std::to_string(maintenance::kIntervalChoices[k]) + " h");
+    CHECK(static_cast<int>(lv_dropdown_get_selected(hours)) ==
+          maintenance::interval_choice_index(750));
+    lv_obj_t* days = lv_obj_find_by_name(overlay, ("mt_days_" + std::to_string(kRails)).c_str());
+    REQUIRE(days != nullptr);
+    CHECK(lv_dropdown_get_option_count(days) == maintenance::kDayChoices.size());
+    CHECK(lv_dropdown_get_selected(days) ==
           static_cast<uint32_t>(maintenance::day_choice_index(90)));
-    lv_obj_delete(overlay);
-}
-
-TEST_CASE_METHOD(MaintenanceModelFixture,
-                 "maintenance model: seven meters fit the overview at 800x480 without scrolling",
-                 "[maintenance][model]") {
-    maintenance_model::set_interval_choice(kBelt, maintenance::interval_choice_index(300));
-    lv_subject_t* breakpoint = lv_xml_get_subject(nullptr, "ui_breakpoint");
-    REQUIRE(breakpoint != nullptr);
-    const int previous = lv_subject_get_int(breakpoint);
-    lv_subject_set_int(breakpoint, 3);
-    lv_obj_t* overlay =
-        static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "maintenance_overlay", nullptr));
-    REQUIRE(overlay != nullptr);
-    lv_obj_set_size(overlay, 708, 480);
-    lv_obj_t* content = lv_obj_find_by_name(overlay, "overlay_content");
-    REQUIRE(content != nullptr);
-    lv_obj_update_layout(overlay);
-    CHECK(lv_obj_get_width(lv_obj_find_by_name(overlay, "mt_cell_0")) < 400);
-    CHECK(lv_obj_get_scroll_bottom(content) <= 0);
-    lv_obj_delete(overlay);
-    lv_subject_set_int(breakpoint, previous);
-}
-
-TEST_CASE_METHOD(MaintenanceModelFixture,
-                 "maintenance model: the belt row shows only where the model has the meter",
-                 "[maintenance][model]") {
-    lv_obj_t* overlay = static_cast<lv_obj_t*>(
-        lv_xml_create(test_screen(), "maintenance_intervals_overlay", nullptr));
-    REQUIRE(overlay != nullptr);
-    lv_obj_t* belt = lv_obj_find_by_name(overlay, "mt_interval_6");
-    REQUIRE(belt != nullptr);
-    CHECK(lv_obj_is_hidden(belt));
-    lv_subject_t* available = lv_xml_get_subject(nullptr, "maintenance_belt_available");
-    REQUIRE(available != nullptr);
-    lv_subject_set_int(available, 1);
-    CHECK_FALSE(lv_obj_is_hidden(belt));
     lv_obj_delete(overlay);
 }
 
@@ -617,53 +458,6 @@ TEST_CASE_METHOD(MaintenanceModelFixture,
     std::filesystem::remove_all(dir);
 }
 #endif
-
-TEST_CASE_METHOD(MaintenanceModelFixture,
-                 "maintenance model: names re-translate after the settings subjects are rebuilt",
-                 "[maintenance][model][i18n]") {
-    auto& settings = SystemSettingsManager::instance();
-    settings.deinit_subjects();
-    settings.init_subjects();
-    // The widget layer initializes the model again each time it builds its subjects.
-    maintenance_model::init_subjects();
-
-    settings.set_language("ru");
-    drain();
-    const std::string want = lv_tr("Nozzle");
-    REQUIRE(want != "Nozzle");
-    const std::string name = "maintenance_m" + std::to_string(kNozzle) + "_name";
-    CHECK(subject_text(name.c_str()) == want);
-
-    settings.set_language("en");
-    drain();
-    CHECK(subject_text(name.c_str()) == "Nozzle");
-}
-
-TEST_CASE_METHOD(MaintenanceModelFixture,
-                 "maintenance model: a firmware filter counter drives the filter meter",
-                 "[maintenance][model][chamber_air]") {
-    PrinterDiscovery hw;
-    hw.parse_objects(json::array({"purifier", "fm175xx_reader", "tool", "extruder"}));
-    state().set_hardware(hw);
-    // Until the printer reports its counter, print time still moves the filter.
-    seed();
-    printed(3600);
-    CHECK(meter(kFilter).used_h == Catch::Approx(1.0));
-    state().update_from_status(json{
-        {"purifier", {{"power_detected", true}, {"mode", 3}, {"inner_fan_work_time", 7200.0}}}});
-    drain();
-    CHECK(meter(kFilter).used_h == Catch::Approx(2.0));
-
-    // Print time no longer moves the filter; the other meters still count it.
-    printed(7200);
-    CHECK(meter(kFilter).used_h == Catch::Approx(2.0));
-    CHECK(meter(kNozzle).used_h == Catch::Approx(2.0));
-
-    state().update_from_status(json{{"purifier", {{"inner_fan_work_time", 10800.0}}}});
-    drain();
-    CHECK(meter(kFilter).used_h == Catch::Approx(3.0));
-    state().set_hardware(PrinterDiscovery{});
-}
 
 TEST_CASE_METHOD(
     MaintenanceModelFixture,

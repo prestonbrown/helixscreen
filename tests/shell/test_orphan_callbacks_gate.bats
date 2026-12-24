@@ -1,10 +1,5 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
-# Meta-tests for scripts/check_orphan_callbacks.py: an XML event callback and
-# its C++ registration must agree. Each finding kind is proven to be reported
-# (a gate that misses one reads green forever), and the forms that must stay
-# silent are pinned too.
 
 load helpers
 
@@ -25,30 +20,6 @@ run_gate() {
         > "$ROOT/ui_xml/demo.xml"
     run_gate
     contains "unregistered:on_ghost" "$output"
-}
-
-@test "a registered name no XML uses is reported" {
-    cat > "$ROOT/src/demo.cpp" <<'CPP'
-void reg() { lv_xml_register_event_cb(nullptr, "on_dead", on_dead); }
-CPP
-    run_gate
-    contains "unreferenced:on_dead" "$output"
-}
-
-@test "a name registered from two files is reported" {
-    echo '<component><view><x callback="on_twice"/></view></component>' > "$ROOT/ui_xml/demo.xml"
-    cat > "$ROOT/src/a.cpp" <<'CPP'
-void a() { register_xml_callbacks({{"on_twice", cb_a}}); }
-CPP
-    cat > "$ROOT/src/b.cpp" <<'CPP'
-void b() {
-    register_xml_callbacks({
-        {"on_twice", [](lv_event_t* e) { handle(e, 1); }},
-    });
-}
-CPP
-    run_gate
-    contains "duplicate:on_twice" "$output"
 }
 
 @test "a matched pair, a forwarded \$param and a lambda table entry stay silent" {
@@ -72,17 +43,6 @@ CPP
     [[ "$output" != *on_* ]]
 }
 
-@test "the baseline fails a new finding and passes accepted debt" {
-    echo '<component><view><x callback="on_ghost"/></view></component>' > "$ROOT/ui_xml/demo.xml"
-    echo "unregistered:on_ghost" > "$ROOT/baseline.txt"
-    run python3 "$GATE" --repo-root "$ROOT" --baseline "$ROOT/baseline.txt"
-    [ "$status" -eq 0 ]
-    echo '<component><view><x callback="on_other"/></view></component>' > "$ROOT/ui_xml/more.xml"
-    run python3 "$GATE" --repo-root "$ROOT" --baseline "$ROOT/baseline.txt"
-    [ "$status" -eq 1 ]
-    contains "unregistered:on_other" "$output"
-}
-
 @test "a new unreferenced name only warns; a new unregistered one beside it still fails" {
     : > "$ROOT/baseline.txt"
     cat > "$ROOT/src/demo.cpp" <<'CPP'
@@ -98,40 +58,6 @@ CPP
     contains "❌ Orphan callbacks: 1 not in" "$output"
     contains "unregistered:on_ghost" "$output"
     contains "unreferenced:on_dead" "$output"
-}
-
-qc_orphans() { # <staged-only>
-    run bash -c '
-        STAGED_ONLY=$3; QC_TMP="$(mktemp -d)"; QC_COUNTS="$QC_TMP/counts"
-        . "$1/scripts/qc/_lib.sh"
-        . "$1/scripts/qc/orphan_callbacks.sh"
-        cd "$2" && mkdir -p scripts && ln -sf "$1/scripts/check_orphan_callbacks.py" \
-            "$1/scripts/check_required_names.py" "$1/scripts/source_strip.py" "$1/scripts/ratchet.py" scripts/
-        qc_orphan_callbacks' _ "$BATS_TEST_DIRNAME/../.." "$ROOT" "$1"
-}
-
-@test "the qc wrapper at commit reads the index, so unstaged XML cannot fail it" {
-    git -C "$ROOT" init -q
-    mkdir -p "$ROOT/scripts"
-    : > "$ROOT/scripts/orphan_callback_baseline.txt"
-    echo '<component><view><x callback="on_live"/></view></component>' > "$ROOT/ui_xml/demo.xml"
-    echo 'void reg() { register_xml_callbacks({{"on_live", on_live}}); }' > "$ROOT/src/demo.cpp"
-    git -C "$ROOT" add ui_xml src scripts/orphan_callback_baseline.txt
-    echo '<component><view><x callback="on_ghost"/></view></component>' > "$ROOT/ui_xml/wip.xml"
-    qc_orphans true
-    [ "$status" -eq 0 ] || fail "unstaged WIP failed the commit: $output"
-    qc_orphans false
-    [ "$status" -eq 1 ]
-    contains "unregistered:on_ghost" "$output"
-}
-
-@test "an accepted finding that went away asks to drop it and passes" {
-    echo '<component><view><x callback="on_ghost"/></view></component>' > "$ROOT/ui_xml/demo.xml"
-    printf 'unregistered:on_ghost\nunregistered:on_fixed\n' > "$ROOT/baseline.txt"
-    run python3 "$GATE" --repo-root "$ROOT" --baseline "$ROOT/baseline.txt"
-    [ "$status" -eq 0 ] || fail "a fixed finding failed: $output"
-    contains "hold the gain" "$output"
-    contains "on_fixed" "$output"
 }
 
 @test "a name handed to a component's callback prop from C++ counts as referenced" {

@@ -90,87 +90,44 @@ struct PreparingIdentityFixture : public LVGLTestFixture {
 } // namespace
 
 TEST_CASE_METHOD(PreparingIdentityFixture,
-                 "Panel adopts the preparing job's identity at commit, not at confirmation",
+                 "The panel's job identity is set at commit and retired by another job",
                  "[print_status][preparing_identity][1339]") {
-    // Print A is running and on screen.
+    auto& print = state().print_state();
+    const auto commit = [&](const char* file) {
+        print.begin_preparing(PrintJobRef{file, "", ""});
+        drain();
+    };
+    const auto retire = [&](PreparingExit exit) {
+        print.retire_preparing(exit);
+        drain();
+    };
     report_filename("printA.gcode");
-    drain();
     REQUIRE(Access::identity_override(panel()).empty());
 
-    // Print B is committed. Moonraker still reports print A - that lag is the
-    // whole reason the identity is recorded at commit.
-    state().print_state().begin_preparing(PrintJobRef{"printB.gcode", "", ""});
-    drain();
-
-    REQUIRE(Access::identity_override(panel()) == "printB.gcode");
-}
-
-TEST_CASE_METHOD(PreparingIdentityFixture,
-                 "An abandoned preparing job releases the panel's identity",
-                 "[print_status][preparing_identity][1339]") {
-    state().print_state().begin_preparing(PrintJobRef{"never_ran.gcode", "", ""});
-    drain();
+    // Superseded: the printer did not take the job, so it must not resolve the next print.
+    commit("never_ran.gcode");
     REQUIRE(Access::identity_override(panel()) == "never_ran.gcode");
-
-    // Superseded, not Confirmed: the printer did not take this job. Leaving the
-    // source set would resolve the NEXT print through a job that never ran.
-    state().print_state().retire_preparing(PreparingExit::Superseded);
-    drain();
-
+    retire(PreparingExit::Superseded);
     REQUIRE(Access::identity_override(panel()).empty());
-}
 
-TEST_CASE_METHOD(PreparingIdentityFixture, "A confirmed preparing job keeps the panel's identity",
-                 "[print_status][preparing_identity][1339]") {
-    // Confirmed means the printer took OUR job, so the source still describes
-    // what is printing - print_stats may report a rewritten temp name for it.
-    state().print_state().begin_preparing(PrintJobRef{"mine.gcode", "", ""});
-    state().print_state().retire_preparing(PreparingExit::Confirmed);
-    drain();
-
-    REQUIRE(Access::identity_override(panel()) == "mine.gcode");
-
-    report_filename(".helix_temp/modified_1748_mine.gcode");
-    drain();
-
-    REQUIRE(Access::identity_override(panel()) == "mine.gcode");
-}
-
-TEST_CASE_METHOD(PreparingIdentityFixture,
-                 "A print started outside the app retires the panel's stale identity",
-                 "[print_status][preparing_identity][1339]") {
-    // Print A started FROM the app records the identity and keeps it (Confirmed).
-    state().print_state().begin_preparing(PrintJobRef{"printA.gcode", "", ""});
-    state().print_state().retire_preparing(PreparingExit::Confirmed);
-    drain();
-    report_filename("printA.gcode");
-    drain();
-    REQUIRE(Access::identity_override(panel()) == "printA.gcode");
-
-    // Print B started from Mainsail: no preparing epoch, nothing re-points the
-    // identity. Otherwise the panel resolves B through printA for the
-    // whole job and never reloads a thing.
+    // Adopted while Moonraker still reports print A, and kept across a reprint report.
+    commit("printB.gcode");
+    REQUIRE(Access::identity_override(panel()) == "printB.gcode");
+    retire(PreparingExit::Confirmed);
     report_filename("printB.gcode");
-    drain();
+    report_filename("printB.gcode");
+    REQUIRE(Access::identity_override(panel()) == "printB.gcode");
 
+    // A print started outside the app retires it.
+    report_filename("printC.gcode");
     REQUIRE(Access::identity_override(panel()).empty());
-    REQUIRE(Access::current_print_filename(panel()) == "printB.gcode");
-}
+    REQUIRE(Access::current_print_filename(panel()) == "printC.gcode");
 
-TEST_CASE_METHOD(PreparingIdentityFixture, "Reprinting the same file keeps the panel's identity",
-                 "[print_status][preparing_identity][1339]") {
-    // Retirement must not fire on a reprint, where the identity still describes
-    // exactly what is printing.
-    state().print_state().begin_preparing(PrintJobRef{"repeat.gcode", "", ""});
-    state().print_state().retire_preparing(PreparingExit::Confirmed);
-    drain();
-    report_filename("repeat.gcode");
-    drain();
-
-    report_filename("repeat.gcode");
-    drain();
-
-    REQUIRE(Access::identity_override(panel()) == "repeat.gcode");
+    // Our confirmed job may be reported under a rewritten temp name.
+    commit("mine.gcode");
+    retire(PreparingExit::Confirmed);
+    report_filename(".helix_temp/modified_1748_mine.gcode");
+    REQUIRE(Access::identity_override(panel()) == "mine.gcode");
 }
 
 TEST_CASE_METHOD(PreparingIdentityFixture,
@@ -178,57 +135,36 @@ TEST_CASE_METHOD(PreparingIdentityFixture,
                  "[print_status][preparing_identity][reprint]") {
     // print_stats names the rewrite, which is deleted when the print ends.
     const std::string temp = helix::gcode::make_rewritten_gcode_path("parts/benchy.gcode");
-
-    SECTION("a print this session prepared") {
+    const std::string old_staged = ".helix_temp/modified_1766807545_benchy.gcode";
+    struct Row {
+        const char* name;
+        bool prepared; ///< this session committed parts/benchy.gcode
+        std::string report;
+        const char* reprint;
+    };
+    const Row row = GENERATE_COPY(
+        Row{"prepared here", true, temp, "parts/benchy.gcode"},
+        Row{"after a restart", false, temp, "parts/benchy.gcode"},
+        Row{"HelixPrint plugin", false, ".helix_print/full/parts/benchy.gcode",
+            "parts/benchy.gcode"},
+        // Bare filenames: a same-named root file may exist, and it is the wrong part.
+        Row{"older staged name refuses", false, old_staged, ""},
+        Row{"older plugin link refuses", false, ".helix_print/benchy.gcode", ""},
+        Row{"another client's later print", true,
+            helix::gcode::make_rewritten_gcode_path("other/benchy.gcode"), "other/benchy.gcode"},
+        Row{"prepared here knows its original", true, old_staged, "parts/benchy.gcode"});
+    CAPTURE(row.name);
+    if (row.prepared) {
         state().print_state().begin_preparing(PrintJobRef{"parts/benchy.gcode", "", ""});
         state().print_state().retire_preparing(PreparingExit::Confirmed);
         drain();
-        report_filename(temp);
+    }
+    report_filename(row.report);
 
+    if (row.report == temp) {
         REQUIRE(Access::current_print_filename(panel()) == temp);
-        REQUIRE(Access::reprint_filename(panel()) == "parts/benchy.gcode");
     }
-
-    SECTION("after a restart, with only the printer's report to go on") {
-        report_filename(temp);
-
-        REQUIRE(Access::reprint_filename(panel()) == "parts/benchy.gcode");
-    }
-
-    SECTION("after a restart, printed through the HelixPrint plugin") {
-        report_filename(".helix_print/full/parts/benchy.gcode");
-
-        REQUIRE(Access::reprint_filename(panel()) == "parts/benchy.gcode");
-    }
-
-    // Names that carry only the bare filename: a same-named root file may
-    // exist, and reprinting it would print the wrong part.
-    SECTION("after a restart, an older staged name refuses rather than guesses") {
-        report_filename(".helix_temp/modified_1766807545_benchy.gcode");
-
-        REQUIRE(Access::reprint_filename(panel()).empty());
-    }
-    SECTION("after a restart, an older plugin's link refuses rather than guesses") {
-        report_filename(".helix_print/benchy.gcode");
-
-        REQUIRE(Access::reprint_filename(panel()).empty());
-    }
-    SECTION("a print another client started since is the one reprinted") {
-        state().print_state().begin_preparing(PrintJobRef{"parts/benchy.gcode", "", ""});
-        state().print_state().retire_preparing(PreparingExit::Confirmed);
-        drain();
-        report_filename(helix::gcode::make_rewritten_gcode_path("other/benchy.gcode"));
-
-        REQUIRE(Access::reprint_filename(panel()) == "other/benchy.gcode");
-    }
-    SECTION("a print this session prepared still knows its original") {
-        state().print_state().begin_preparing(PrintJobRef{"parts/benchy.gcode", "", ""});
-        state().print_state().retire_preparing(PreparingExit::Confirmed);
-        drain();
-        report_filename(".helix_temp/modified_1766807545_benchy.gcode");
-
-        REQUIRE(Access::reprint_filename(panel()) == "parts/benchy.gcode");
-    }
+    REQUIRE(Access::reprint_filename(panel()) == row.reprint);
 }
 
 TEST_CASE("reprint_target extracts a staged archive plate again, and starts a conversion as is",

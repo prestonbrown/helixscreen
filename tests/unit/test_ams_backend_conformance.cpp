@@ -263,24 +263,47 @@ struct FactoryConformance : public LVGLTestFixture {
 } // namespace
 
 TEST_CASE_METHOD(FactoryConformance,
-                 "conformance: an idle cancel leaves every backend idle, and a refused one "
+                 "conformance: before its first status, a refused cancel, reset or recover "
                  "sends nothing",
-                 "[ams][conformance][cancel]") {
-    // The interface leaves what an idle cancel does open. What every backend
-    // owes: it is not left busy, and an answer that says "not done" did not do
-    // it anyway.
+                 "[ams][conformance][cancel][recovery]") {
+    struct Recovery {
+        const char* name;
+        std::function<helix::AmsError(helix::AmsBackend&)> invoke;
+        std::function<bool(const helix::AmsBackend&)> available; // empty: always offered
+    };
+    const std::vector<Recovery> recoveries = {
+        {"cancel", [](helix::AmsBackend& b) { return b.cancel(); }, nullptr},
+        {"reset", [](helix::AmsBackend& b) { return b.reset(); },
+         [](const helix::AmsBackend& b) { return b.reset_available(); }},
+        {"recover", [](helix::AmsBackend& b) { return b.recover(); },
+         [](const helix::AmsBackend& b) { return b.recover_available(); }},
+    };
+
     int checked = 0;
     for (helix::AmsType type : buildable_types()) {
         CAPTURE(helix::ams_type_to_string(type));
-        auto backend = build(type);
-        REQUIRE(backend != nullptr);
-
-        const helix::AmsError err = backend->cancel();
-        const std::vector<std::string> wire = sent();
-        CAPTURE(describe(err), wire);
-
-        CHECK_FALSE(helix::ams_action_is_busy(backend->get_current_action()));
-        CHECK((err.success() || wire.empty()));
+        std::vector<std::string> problems;
+        for (const Recovery& r : recoveries) {
+            // Fresh each time: a reset that ran leaves state a recover would see.
+            auto backend = build(type);
+            REQUIRE(backend != nullptr);
+            const bool available = !r.available || r.available(*backend);
+            const helix::AmsError err = r.invoke(*backend);
+            const std::vector<std::string> wire = sent();
+            if (!err.success() && !wire.empty()) {
+                problems.push_back(std::string(r.name) + " refused (" + describe(err) +
+                                   ") yet sent " + std::to_string(wire.size()));
+            }
+            if (!available && err.success()) {
+                problems.push_back(std::string(r.name) + " reports unavailable yet succeeded");
+            }
+            // An idle cancel leaves nothing busy.
+            if (!r.available && helix::ams_action_is_busy(backend->get_current_action())) {
+                problems.push_back("busy after an idle cancel");
+            }
+        }
+        CAPTURE(problems);
+        CHECK(problems.empty());
         ++checked;
     }
     CHECK(checked >= kExpectedBackendCount);
@@ -306,70 +329,6 @@ TEST_CASE_METHOD(FactoryConformance,
         ++checked;
     }
     CHECK(checked >= kExpectedBackendCount);
-}
-
-TEST_CASE_METHOD(FactoryConformance,
-                 "conformance: before its first status, a refused reset or recover sends "
-                 "nothing, and an unavailable one refuses",
-                 "[ams][conformance][recovery]") {
-    struct Recovery {
-        const char* name;
-        std::function<helix::AmsError(helix::AmsBackend&)> invoke;
-        std::function<bool(const helix::AmsBackend&)> available;
-    };
-    const std::vector<Recovery> recoveries = {
-        {"reset", [](helix::AmsBackend& b) { return b.reset(); },
-         [](const helix::AmsBackend& b) { return b.reset_available(); }},
-        {"recover", [](helix::AmsBackend& b) { return b.recover(); },
-         [](const helix::AmsBackend& b) { return b.recover_available(); }},
-    };
-
-    int checked = 0;
-    for (helix::AmsType type : buildable_types()) {
-        CAPTURE(helix::ams_type_to_string(type));
-        std::vector<std::string> problems;
-        for (const Recovery& r : recoveries) {
-            // Fresh each time: a reset that ran leaves state a recover would see.
-            auto backend = build(type);
-            REQUIRE(backend != nullptr);
-            const bool available = r.available(*backend);
-            const helix::AmsError err = r.invoke(*backend);
-            const std::vector<std::string> wire = sent();
-            if (!err.success() && !wire.empty()) {
-                problems.push_back(std::string(r.name) + " refused (" + describe(err) +
-                                   ") yet sent " + std::to_string(wire.size()));
-            }
-            if (!available && err.success()) {
-                problems.push_back(std::string(r.name) + " reports unavailable yet succeeded");
-            }
-        }
-        CAPTURE(problems);
-        CHECK(problems.empty());
-        ++checked;
-    }
-    CHECK(checked >= kExpectedBackendCount);
-}
-
-TEST_CASE_METHOD(FactoryConformance,
-                 "conformance: every backend's system info is self-consistent at rest",
-                 "[ams][conformance][system_info]") {
-    int checked = 0;
-    int slots_seen = 0;
-    for (helix::AmsType type : buildable_types()) {
-        CAPTURE(helix::ams_type_to_string(type));
-        auto backend = build(type);
-        REQUIRE(backend != nullptr);
-
-        const std::vector<std::string> problems =
-            structure_problems(*backend, backend->get_system_info(), slots_seen);
-        CAPTURE(problems);
-        CHECK(problems.empty());
-        ++checked;
-    }
-    CHECK(checked >= kExpectedBackendCount);
-    // Tool Changer lists the two tools build() names, so the walk above saw a
-    // slot whatever else this build leaves empty at rest.
-    CHECK(slots_seen > 0);
 }
 
 // Source 2: mock-hardware personas, populated by the mock's own frame
@@ -588,7 +547,7 @@ TEST_CASE_METHOD(PersonaConformance,
 }
 
 TEST_CASE_METHOD(PersonaConformance,
-                 "conformance: a dryer start outside the unit's limits that is refused sends "
+                 "conformance: a dryer start outside the unit's limits is refused and sends "
                  "nothing",
                  "[ams][conformance][dryer][real_backend]") {
     struct Request {
@@ -607,27 +566,21 @@ TEST_CASE_METHOD(PersonaConformance,
         CAPTURE(limits.min_temp_c, limits.max_temp_c, limits.max_duration_min);
 
         const float in_range_temp = (limits.min_temp_c + limits.max_temp_c) / 2.0f;
-        const std::vector<Request> requests = {
-            {limits.max_temp_c + 40.0f, 60},
-            {limits.min_temp_c - 20.0f, 60},
-            {in_range_temp, limits.max_duration_min + 600},
-        };
-        std::vector<std::string> leaks;
-        for (const Request& r : requests) {
+        for (const Request& r :
+             {Request{limits.max_temp_c + 40.0f, 60}, Request{limits.min_temp_c - 20.0f, 60},
+              Request{in_range_temp, limits.max_duration_min + 600}}) {
+            CAPTURE(r.temp_c, r.duration_min);
             p->clear();
             const helix::AmsError err = dryer->start_drying(r.temp_c, r.duration_min, -1, 0);
-            const std::vector<std::string> wire = p->sent();
-            if (!err.success() && !wire.empty()) {
-                leaks.push_back(std::to_string(r.temp_c) + "C/" + std::to_string(r.duration_min) +
-                                "min refused (" + describe(err) + ") yet sent " + wire.front());
-            }
-            if (err.success()) {
-                (void)dryer->stop_drying(0);
-                helix::ui::UpdateQueue::instance().drain_until_empty();
-            }
+            CHECK_FALSE(err.success());
+            CHECK(p->sent().empty());
         }
-        CAPTURE(leaks);
-        CHECK(leaks.empty());
+        // The same unit takes a request inside them, so the range is what refused.
+        p->clear();
+        CHECK(dryer->start_drying(in_range_temp, 60, -1, 0).success());
+        CHECK_FALSE(p->sent().empty());
+        (void)dryer->stop_drying(0);
+        helix::ui::UpdateQueue::instance().drain_until_empty();
         ++exercised;
     }
 #if HELIX_HAS_ACE

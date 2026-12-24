@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "sweep_response_estimator.h"
 
+#include "hann_windowed_signal.h"
+
 #include <algorithm>
 #include <array>
 #include <cmath>

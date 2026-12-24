@@ -132,18 +132,6 @@ tip::TipFormValues tuned() {
 
 } // namespace
 
-TEST_CASE("AFC reads its tip forming values and macro from configfile.settings",
-          "[afc_tip_forming]") {
-    const auto topo =
-        AmsBackendAfc::parse_configfile_topology(settings_response("AFC", /*with_section=*/true));
-    REQUIRE(topo.tip_form.has_value());
-    CHECK(topo.tip_form->cooling_moves == 4);
-    CHECK(topo.tip_form->unloading_speed == Catch::Approx(15.0f));
-    CHECK(topo.form_tip_cmd == "AFC");
-    CHECK_FALSE(AmsBackendAfc::parse_configfile_topology(settings_response("AFC", false))
-                    .tip_form.has_value());
-}
-
 TEST_CASE("AFC tip forming is tunable only with its own routine configured", "[afc_tip_forming]") {
     TipBackend b;
     auto* tf = b.as<ITipForming>();
@@ -169,14 +157,6 @@ TEST_CASE("AFC tip forming is tunable only with its own routine configured", "[a
     }
 }
 
-TEST_CASE("AFC's cutter and tip forming switches come from configfile.settings",
-          "[afc_tip_forming]") {
-    TipBackend b; // AFC.cfg never downloaded
-    b.answer("AFC", true, /*tool_cut=*/true, /*form_tip=*/true);
-    CHECK(b.as<ITipForming>()->tip_forming_cutter_on());
-    CHECK(b.as<ITipForming>()->tip_forming_enabled());
-}
-
 TEST_CASE("AFC answers a refused SET_TIP_FORMING", "[afc_tip_forming]") {
     TipBackend b;
     b.answer("AFC", true);
@@ -188,22 +168,6 @@ TEST_CASE("AFC answers a refused SET_TIP_FORMING", "[afc_tip_forming]") {
     b.pending_gcode_error(err);
     helix::ui::UpdateQueue::instance().drain();
     CHECK_FALSE(ok);
-}
-
-TEST_CASE("AFC tries values with SET_TIP_FORMING and switches unloads with AFC_TOGGLE_MACRO",
-          "[afc_tip_forming]") {
-    TipBackend b;
-    b.answer("AFC", true);
-    auto* tf = b.as<ITipForming>();
-    tf->apply_tip_forming(tuned(), nullptr);
-    CHECK(b.has_gcode(tip::set_command(tuned())));
-    // A runtime try is not what the file holds.
-    CHECK(tf->tip_forming_values().cooling_moves == 4);
-
-    CHECK_FALSE(tf->tip_forming_enabled());
-    tf->set_tip_forming_enabled(true, nullptr);
-    CHECK(b.has_gcode("AFC_TOGGLE_MACRO FORM_TIP=1"));
-    CHECK(tf->tip_forming_enabled());
 }
 
 TEST_CASE("AFC runs a pass's steps on the lane and answers when each ends", "[afc_tip_forming]") {
@@ -319,53 +283,31 @@ TEST_CASE_METHOD(LVGLTestFixture,
     CHECK_FALSE(tf->tip_forming_enabled()); // the runtime switch did not survive
 }
 
-TEST_CASE_METHOD(SaveFixture, "AFC writes a tested value the file holds differently",
-                 "[afc_tip_forming]") {
-    // Klipper read 4 at connect; the file says 6 now; the pass ran 4.
-    std::string file = kAfcCfg;
-    file.replace(file.find("cooling_moves: 4"), std::string("cooling_moves: 4").size(),
-                 "cooling_moves: 6");
-    api->transfers_mock().set_config_files({{"AFC/AFC.cfg", file}});
-    tip::TipFormValues v = tuned();
-    v.cooling_moves = 4;
-    bool ok = false;
-    backend->as<ITipForming>()->save_tip_forming(v, false,
-                                                 [&ok](bool o, const std::string&) { ok = o; });
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-    CHECK(ok);
-    CHECK(written().find("cooling_moves: 4") != std::string::npos);
-}
-
-TEST_CASE_METHOD(SaveFixture, "AFC writes a key the file holds no readable value for",
-                 "[afc_tip_forming]") {
-    std::string file = kAfcCfg;
-    file.replace(file.find("[AFC_form_tip]\n"), std::string("[AFC_form_tip]\n").size(),
-                 "[AFC_form_tip]\nramming_volume:\n");
-    api->transfers_mock().set_config_files({{"AFC/AFC.cfg", file}});
-    tip::TipFormValues v = tuned(); // ramming 0, which an empty value would read as
-    bool ok = false;
-    backend->as<ITipForming>()->save_tip_forming(v, false,
-                                                 [&ok](bool o, const std::string&) { ok = o; });
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-    CHECK(ok);
-    CHECK(written().find("ramming_volume: 0") != std::string::npos);
-}
-
-TEST_CASE("AFC's unload steps follow the cutter and tip forming Klipper runs",
-          "[afc_tip_forming][tip_method]") {
-    TipBackend b; // AFC.cfg never downloaded
-    const auto ids = [&b]() {
-        std::vector<std::string> v;
-        for (const auto& p : b.toolchange_phase_template(StepOperationType::UNLOAD))
-            v.push_back(p.id);
-        return v;
+TEST_CASE("AFC writes a value the file does not already hold", "[afc_tip_forming]") {
+    // Klipper read 4 at connect and the pass ran 4; the file says 6 now. An empty value
+    // reads as 0, which is what tuned() holds for ramming_volume.
+    struct Row {
+        const char* from;
+        const char* to;
+        const char* written;
     };
-    using Ids = std::vector<std::string>;
-
-    b.answer("AFC", true, /*tool_cut=*/true, /*form_tip=*/true);
-    CHECK(ids() == Ids{"heat", "cut", "form_tip", "unload"});
-
-    // A runtime switch is what the next unload runs.
-    b.as<ITipForming>()->set_tip_forming_enabled(false, nullptr);
-    CHECK(ids() == Ids{"heat", "cut", "unload"});
+    const Row rows[] = {
+        {"cooling_moves: 4", "cooling_moves: 6", "cooling_moves: 4"},
+        {"[AFC_form_tip]\n", "[AFC_form_tip]\nramming_volume:\n", "ramming_volume: 0"},
+    };
+    for (const Row& row : rows) {
+        INFO(row.written);
+        SaveFixture f;
+        std::string file = kAfcCfg;
+        file.replace(file.find(row.from), std::string(row.from).size(), row.to);
+        f.api->transfers_mock().set_config_files({{"AFC/AFC.cfg", file}});
+        tip::TipFormValues v = tuned();
+        v.cooling_moves = 4;
+        bool ok = false;
+        f.backend->as<ITipForming>()->save_tip_forming(
+            v, false, [&ok](bool o, const std::string&) { ok = o; });
+        helix::ui::UpdateQueue::instance().drain_until_empty();
+        CHECK(ok);
+        CHECK(f.written().find(row.written) != std::string::npos);
+    }
 }

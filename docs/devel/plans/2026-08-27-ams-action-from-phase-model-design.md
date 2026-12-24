@@ -272,7 +272,7 @@ scripts/setup-worktree.sh feature/ams-action-from-phases
 | `src/printer/ams_backend_*.cpp` | the 79 sites |
 | `src/ui/filament/ui_ams_sidebar.cpp` | asks the phase model instead of the action |
 | `src/ui/filament/ui_ams_slot.cpp` | pulse asks the phase model |
-| `tests/unit/test_ams_step_operation.cpp` | signature change, 19 call sites |
+| `tests/unit/test_ams_klipper_restart_expiry.cpp` | signature change, 19 call sites |
 
 ## Related reading
 

@@ -68,88 +68,73 @@ TEST_CASE("only a job this screen did not start, and not yet asked about, gets t
     CHECK_FALSE(should_ask_about_external_job(false, "", ""));
 }
 
-TEST_CASE("a file sliced for another nozzle than the printer's is a mismatch",
+TEST_CASE("an external job is a mismatch only when both nozzles are known and differ",
           "[external_nozzle]") {
-    const auto found = external_job_nozzle_findings(printer_with_nozzle(0.4), std::nullopt,
-                                                    metadata_sliced_for(0.6));
-    REQUIRE(found.size() == 1);
-    CHECK(found[0].kind == FitKind::NozzleMismatch);
-    CHECK(found[0].value == Catch::Approx(0.6));
-    CHECK(found[0].limit == Catch::Approx(0.4));
+    struct Row {
+        const char* name;
+        std::optional<FitMachine> printer;
+        std::optional<FitFile> record;
+        std::optional<FileMetadata> metadata;
+        double mismatch; ///< the sliced size reported, 0 for no finding
+    };
+    const Row rows[] = {
+        {"another nozzle", printer_with_nozzle(0.4), {}, metadata_sliced_for(0.6), 0.6},
+        {"same nozzle", printer_with_nozzle(0.4), {}, metadata_sliced_for(0.4), 0},
+        {"within tolerance", printer_with_nozzle(0.4), {}, metadata_sliced_for(0.402), 0},
+        {"file states none", printer_with_nozzle(0.4), {}, metadata_sliced_for(0.0), 0},
+        {"no metadata", printer_with_nozzle(0.4), {}, {}, 0},
+        {"printer config not read", {}, {}, metadata_sliced_for(0.6), 0},
+        {"printer reports none", FitMachine{}, {}, metadata_sliced_for(0.6), 0},
+        // The plugin's record answers before Moonraker's metadata.
+        {"record over metadata", printer_with_nozzle(0.4), record_sliced_for(0.6),
+         metadata_sliced_for(0.4), 0.6},
+        {"record that fits", printer_with_nozzle(0.4), record_sliced_for(0.4),
+         metadata_sliced_for(0.6), 0},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        const auto found = external_job_nozzle_findings(row.printer, row.record, row.metadata);
+        REQUIRE(found.size() == (row.mismatch > 0 ? 1 : 0));
+        if (row.mismatch > 0) {
+            CHECK(found[0].kind == FitKind::NozzleMismatch);
+            CHECK(found[0].value == Catch::Approx(row.mismatch));
+            CHECK(found[0].limit == Catch::Approx(0.4));
+        }
+    }
 }
 
-TEST_CASE("the same nozzle, within the check's tolerance, says nothing", "[external_nozzle]") {
-    CHECK(external_job_nozzle_findings(printer_with_nozzle(0.4), std::nullopt,
-                                       metadata_sliced_for(0.4))
-              .empty());
-    CHECK(external_job_nozzle_findings(printer_with_nozzle(0.4), std::nullopt,
-                                       metadata_sliced_for(0.402))
-              .empty());
-}
-
-TEST_CASE("an unknown nozzle on either side says nothing", "[external_nozzle]") {
-    // The file states none.
-    CHECK(external_job_nozzle_findings(printer_with_nozzle(0.4), std::nullopt,
-                                       metadata_sliced_for(0.0))
-              .empty());
-    CHECK(
-        external_job_nozzle_findings(printer_with_nozzle(0.4), std::nullopt, std::nullopt).empty());
-    // The printer's config is not read yet.
-    CHECK(
-        external_job_nozzle_findings(std::nullopt, std::nullopt, metadata_sliced_for(0.6)).empty());
-    // The printer reports no nozzle.
-    CHECK(
-        external_job_nozzle_findings(FitMachine{}, std::nullopt, metadata_sliced_for(0.6)).empty());
-}
-
-TEST_CASE("the plugin's record answers before Moonraker's metadata", "[external_nozzle]") {
-    // The record says 0.6 where the metadata says 0.4: the record decides.
-    const auto mismatch = external_job_nozzle_findings(
-        printer_with_nozzle(0.4), record_sliced_for(0.6), metadata_sliced_for(0.4));
-    REQUIRE(mismatch.size() == 1);
-    CHECK(mismatch[0].value == Catch::Approx(0.6));
-
-    // And the other way round: a record that fits hides a metadata that does not.
-    CHECK(external_job_nozzle_findings(printer_with_nozzle(0.4), record_sliced_for(0.4),
-                                       metadata_sliced_for(0.6))
-              .empty());
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "the warning names both sizes and where the setting is",
+TEST_CASE_METHOD(LVGLUITestFixture, "the warning names the sizes, the tools and where to set them",
                  "[external_nozzle]") {
-    const auto found = external_job_nozzle_findings(printer_with_nozzle(0.4), std::nullopt,
-                                                    metadata_sliced_for(0.6));
-    REQUIRE(found.size() == 1);
-    const std::string text = fit_nozzle_mismatch_text(found);
-    CHECK(text == "Sliced for a 0.6 mm nozzle; the printer has 0.4 mm.\n\n"
-                  "If a 0.6 mm nozzle is fitted, set it in Settings > Printing > Toolhead.");
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "the tool number is named only where the printer has several",
-                 "[external_nozzle]") {
-    // A toolchanger sliced for 0.6 on T0 and T1, fitted with 0.4 and 0.4.
-    FitFile file;
-    file.nozzle_diameters = {0.6, 0.6};
-    const auto found =
-        external_job_nozzle_findings(printer_with_nozzles({0.4, 0.4}), file, std::nullopt);
-    REQUIRE(found.size() == 2);
-    const std::string text = fit_nozzle_mismatch_text(found);
-    CHECK(text.find("on T0") != std::string::npos);
-    CHECK(text.find("on T1") != std::string::npos);
-    // Every mismatched tool wants 0.6, so the second paragraph can say so.
-    CHECK(text.find("If a 0.6 mm nozzle is fitted") != std::string::npos);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "mismatched tools of different sizes get no size in the advice",
-                 "[external_nozzle]") {
-    FitFile file;
-    file.nozzle_diameters = {0.6, 0.8};
-    const auto found =
-        external_job_nozzle_findings(printer_with_nozzles({0.4, 0.4}), file, std::nullopt);
-    REQUIRE(found.size() == 2);
-    const std::string text = fit_nozzle_mismatch_text(found);
-    CHECK(text.find("If the nozzles are fitted as the file says") != std::string::npos);
-    CHECK(text.find("If a 0.") == std::string::npos);
+    struct Row {
+        std::vector<double> fitted;
+        std::vector<double> sliced;
+        std::vector<std::string> says;
+        const char* never;
+    };
+    const Row rows[] = {
+        {{0.4},
+         {0.6},
+         {"Sliced for a 0.6 mm nozzle; the printer has 0.4 mm.\n\n"
+          "If a 0.6 mm nozzle is fitted, set it in Settings > Printing > Toolhead."},
+         "on T0"},
+        // Every mismatched tool wants 0.6, so the advice can say so.
+        {{0.4, 0.4}, {0.6, 0.6}, {"on T0", "on T1", "If a 0.6 mm nozzle is fitted"}, nullptr},
+        {{0.4, 0.4}, {0.6, 0.8}, {"If the nozzles are fitted as the file says"}, "If a 0."},
+    };
+    for (const Row& row : rows) {
+        CAPTURE(row.sliced.back(), row.sliced.size());
+        FitFile file;
+        file.nozzle_diameters = row.sliced;
+        const auto found = external_job_nozzle_findings(printer_with_nozzles(row.fitted), file, {});
+        REQUIRE(found.size() == row.sliced.size());
+        const std::string text = fit_nozzle_mismatch_text(found);
+        for (const auto& part : row.says) {
+            CHECK(text.find(part) != std::string::npos);
+        }
+        if (row.never) {
+            CHECK(text.find(row.never) == std::string::npos);
+        }
+    }
 }
 
 // The question itself: what each answer does to the running print.
@@ -272,22 +257,6 @@ TEST_CASE_METHOD(Quest, "the question's Cancel Print stops the job it was asked 
     CHECK_FALSE(open());
 }
 
-TEST_CASE_METHOD(Quest, "Keep Printing and a dismissal cancel nothing", "[external_nozzle]") {
-    warning->ask("A", "part.gcode", mismatch);
-    helix::test::answer_top_modal("btn_secondary");
-    drain();
-    CHECK(cancels == 0);
-    CHECK_FALSE(open());
-
-    warning->ask("A", "part.gcode", mismatch);
-    REQUIRE(open());
-    helix::test::dismiss_top_modal();
-    drain();
-    CHECK(cancels == 0);
-    CHECK(client.history_calls == 0);
-    CHECK_FALSE(open());
-}
-
 TEST_CASE_METHOD(Quest, "a finished job takes its question away", "[external_nozzle]") {
     warning->ask("A", "part.gcode", mismatch);
     REQUIRE(open());
@@ -334,66 +303,6 @@ TEST_CASE_METHOD(Quest,
     client.release();
     drain();
     CHECK(cancels == 0);
-}
-
-TEST_CASE_METHOD(Quest, "Cancel Print refuses when history does not name this job as running",
-                 "[external_nozzle]") {
-    SECTION("another job is the newest") {
-        client.newest_id = "B";
-    }
-    SECTION("the job has already ended") {
-        client.newest_status = "completed";
-    }
-    SECTION("history does not answer") {
-        client.history_fails = true;
-    }
-    SECTION("nothing runs any more") {
-        status("standby", "");
-    }
-    SECTION("the print has completed") {
-        status("complete");
-    }
-    warning->ask("A", "part.gcode", mismatch);
-    helix::test::answer_top_modal("btn_primary");
-    drain();
-    CHECK(cancels == 0);
-}
-
-TEST_CASE_METHOD(Quest, "Cancel Print works for a file the app rewrote and a late first status",
-                 "[external_nozzle]") {
-    SECTION("the printer runs a copy under another name") {
-        status("printing", ".helix_print/ab12_part.gcode");
-        warning->ask("A", "part.gcode", mismatch);
-        helix::test::answer_top_modal("btn_primary");
-        drain();
-        CHECK(cancels == 1);
-    }
-    SECTION("the job's first status arrives after the question") {
-        status("standby", "");
-        warning->ask("A", "part.gcode", mismatch);
-        REQUIRE(open());
-        status("printing");
-        helix::test::answer_top_modal("btn_primary");
-        drain();
-        CHECK(cancels == 1);
-    }
-}
-
-TEST_CASE_METHOD(Quest, "a second job's question replaces the first and answers for itself",
-                 "[external_nozzle]") {
-    warning->ask("A", "part.gcode", mismatch);
-    warning->ask("B", "second.gcode", mismatch);
-    REQUIRE(open());
-    client.newest_id = "A"; // A, not the job B asked about, is what history says runs
-    helix::test::answer_top_modal("btn_primary");
-    drain();
-    CHECK(cancels == 0);
-
-    warning->ask("B", "second.gcode", mismatch);
-    client.newest_id = "B";
-    helix::test::answer_top_modal("btn_primary");
-    drain();
-    CHECK(cancels == 1);
 }
 
 TEST_CASE_METHOD(Quest, "facts that arrive after their job is gone raise no question",

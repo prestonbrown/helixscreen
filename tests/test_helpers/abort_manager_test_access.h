@@ -128,10 +128,6 @@ class AbortManagerTestAccess {
         m.abort_state_ = state;
     }
 
-    static void call_update_visibility(AbortManager& m) {
-        m.update_visibility();
-    }
-
     static void on_print_state_during_cancel(AbortManager& m, PrintJobState state) {
         m.on_print_state_during_cancel(state);
     }
@@ -155,11 +151,6 @@ class AbortManagerTestAccess {
             spdlog::warn("[AbortManager] API error in state {}", m.get_state_name());
             break;
         }
-    }
-
-    static void set_shutdown_recovery(AbortManager& m) {
-        m.abort_state_.store(AbortManager::State::SENT_ESTOP);
-        m.shutdown_recovery_in_progress_.store(true);
     }
 };
 

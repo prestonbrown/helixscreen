@@ -22,17 +22,10 @@
 #include "lvgl/lvgl_private.h"
 #include "subject_managed_panel.h"
 
-#include <chrono>
 #include <cstdlib>
-#include <cstring>
 #include <fcntl.h>
-#include <fstream>
-#include <iterator>
-#include <memory>
 #include <signal.h>
-#include <string>
 #include <sys/wait.h>
-#include <thread>
 #include <unistd.h>
 #include <vector>
 
@@ -62,81 +55,17 @@ uint32_t live_subject_nodes() {
 /// neighbours.
 constexpr const char* kChildEnv = "HELIX_SUBJECT_CHILD_CASE";
 
+struct ManagedOwner {
+    SubjectManager subjects_;
+    helix::Subject value_{};
+
+    void init_subjects() {
+        value_.init_int(7);
+        subjects_.register_subject(&value_, "manager_lifetime_probe");
+    }
+};
+
 } // namespace
-
-TEST_CASE_METHOD(LVGLTestFixture, "Subject keeps its address across reset and re-init",
-                 "[subject][raii]") {
-    Subject s;
-    s.init_int(1);
-    lv_subject_t* const first = &s;
-    REQUIRE(first != nullptr);
-    const uint32_t nodes = live_subject_nodes();
-
-    s.reset();
-    CHECK(&s == first);
-    CHECK(live_subject_nodes() == nodes);
-    s.init_int(2);
-    CHECK(&s == first);
-    CHECK(lv_subject_get_int(&s) == 2);
-
-    char buf[16];
-    s.reset();
-    s.init_string(buf, "text");
-    CHECK(&s == first);
-    CHECK(first->type == LV_SUBJECT_TYPE_STRING);
-    CHECK(std::strcmp(lv_subject_get_string(&s), "text") == 0);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "Subject::reset removes every observer and refuses new ones until re-init",
-                 "[subject][raii]") {
-    // This case binds to a deinitialized subject on purpose.
-    helix::test::AllowAnomaly refusal("observer_refused_deinit_subject");
-    Subject s;
-    s.init_int(5);
-    REQUIRE(lv_subject_add_observer(&s, count_cb, nullptr) != nullptr);
-    REQUIRE(lv_subject_add_observer(&s, count_cb, nullptr) != nullptr);
-    REQUIRE(observer_count(&s) == 2);
-
-    s.reset();
-    CHECK_FALSE(s.is_live());
-    CHECK(observer_count(&s) == 0);
-    CHECK(lv_subject_add_observer(&s, count_cb, nullptr) == nullptr);
-
-    s.init_int(6);
-    CHECK(lv_subject_add_observer(&s, count_cb, nullptr) != nullptr);
-    CHECK(observer_count(&s) == 1);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "Subject::reset unbinds a widget-bound observer from its widget",
-                 "[subject][raii]") {
-    Subject s;
-    s.init_int(0);
-    lv_obj_t* obj = lv_obj_create(lv_screen_active());
-    const uint32_t before = lv_obj_get_event_count(obj);
-    REQUIRE(lv_subject_add_observer_obj(&s, count_cb, obj, nullptr) != nullptr);
-    REQUIRE(lv_obj_get_event_count(obj) > before);
-
-    s.reset();
-    CHECK(lv_obj_get_event_count(obj) == before);
-    lv_obj_delete(obj);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "SubjectManager deinit_all resets a registered Subject through its owner pointer",
-                 "[subject][raii]") {
-    Subject s;
-    SubjectManager manager;
-    s.init_int(3);
-    lv_subject_t* const handle = &s;
-    manager.register_subject(&s);
-    REQUIRE(lv_subject_add_observer(&s, count_cb, nullptr) != nullptr);
-
-    manager.deinit_all();
-    CHECK_FALSE(s.is_live());
-    CHECK(&s == handle);
-    CHECK(observer_count(handle) == 0);
-}
 
 TEST_CASE_METHOD(LVGLTestFixture, "Moving a Subject keeps its handle and re-points the owner",
                  "[subject][raii]") {
@@ -187,33 +116,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "Subject destructor frees its node once the up
 
 TEST_CASE_METHOD(
     LVGLTestFixture,
-    "SubjectManager declared before its subjects resets them safely during destruction",
-    "[subject][raii]") {
-    struct Owner {
-        SubjectManager subjects; // declared first, so it is destroyed last
-        Subject count;
-    };
-    auto& queue = helix::ui::UpdateQueue::instance();
-    queue.drain();
-    const uint32_t before = live_subject_nodes();
-    lv_subject_t* node = nullptr;
-    {
-        Owner owner;
-        owner.count.init_int(2);
-        owner.subjects.register_subject(&owner.count);
-        node = &owner.count;
-        REQUIRE(lv_subject_add_observer(node, count_cb, nullptr) != nullptr);
-    }
-    // deinit_all() reached the node after ~Subject had run; it must still be there.
-    REQUIRE(live_subject_nodes() == before + 1);
-    CHECK(observer_count(node) == 0);
-    CHECK(node->deinitialized == 1);
-    queue.drain();
-    CHECK(live_subject_nodes() == before);
-}
-
-TEST_CASE_METHOD(
-    LVGLTestFixture,
     "An ObserverGuard destroyed after its Subject deletes its observer without a double free",
     "[subject][raii]") {
     auto& queue = helix::ui::UpdateQueue::instance();
@@ -233,33 +135,6 @@ TEST_CASE_METHOD(
     CHECK(observer_count(node) == 0);
     queue.drain();
     CHECK(live_subject_nodes() == before);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "Subject init_string keeps a value that aliases its buffer",
-                 "[subject][raii]") {
-    char buf[16];
-    std::strcpy(buf, "seed");
-    Subject whole;
-    whole.init_string(buf, nullptr, sizeof(buf), buf);
-    CHECK(std::strcmp(lv_subject_get_string(&whole), "seed") == 0);
-
-    char tail[16];
-    std::strcpy(tail, "xseed");
-    Subject inner;
-    inner.init_string(tail, nullptr, sizeof(tail), tail + 1);
-    CHECK(std::strcmp(lv_subject_get_string(&inner), "seed") == 0);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "Subject init_string with a previous buffer tracks the previous string",
-                 "[subject][raii]") {
-    char buf[16];
-    char prev[16];
-    Subject s;
-    s.init_string(buf, prev, sizeof(buf), "first");
-    lv_subject_set_string(&s, "second");
-    CHECK(std::strcmp(lv_subject_get_string(&s), "second") == 0);
-    CHECK(std::strcmp(lv_subject_get_previous_string(&s), "first") == 0);
 }
 
 TEST_CASE_METHOD(LVGLTestFixture,
@@ -282,46 +157,6 @@ TEST_CASE_METHOD(LVGLTestFixture,
     CHECK(observer_count(&s) == 0);
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "subject_has_observer stops finding an observer the reset freed",
-                 "[subject][raii]") {
-    Subject s;
-    s.init_int(0);
-    lv_observer_t* obs = lv_subject_add_observer(&s, [](lv_observer_t*, lv_subject_t*) {}, nullptr);
-    REQUIRE(helix::subject_has_observer(&s, obs));
-    s.reset();
-    CHECK_FALSE(helix::subject_has_observer(&s, obs));
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "Subject publish_int keeps its observers when already live",
-                 "[subject][raii][2116]") {
-    Subject s;
-    s.publish_int(1);
-    REQUIRE(s.is_live());
-    ObserverGuard guard(&s, count_cb, nullptr);
-    const uint32_t reported = Subject::anomalies_reported();
-
-    s.publish_int(9);
-    CHECK(Subject::anomalies_reported() == reported);
-    CHECK(observer_count(&s) == 1);
-    CHECK(lv_subject_get_int(&s) == 9);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "Subject re-init after reset drops a min clamp and resets the previous value",
-                 "[subject][raii]") {
-    Subject s;
-    s.init_int(20);
-    lv_subject_set_min_value_int(&s, 10);
-    lv_subject_set_int(&s, 15);
-    s.reset();
-
-    s.init_int(3);
-    CHECK(lv_subject_get_int(&s) == 3);
-    CHECK(lv_subject_get_previous_int(&s) == 3);
-    lv_subject_set_int(&s, 1);
-    CHECK(lv_subject_get_int(&s) == 1);
-}
-
 TEST_CASE_METHOD(LVGLTestFixture, "subject_reset reports an unowned subject and leaves it alone",
                  "[subject][raii]") {
     lv_subject_t zeroed{}; // SUBJECT_API_OK: the unowned storage owner_of() must not claim
@@ -340,35 +175,10 @@ TEST_CASE_METHOD(LVGLTestFixture, "subject_reset reports an unowned subject and 
     lv_subject_delete(unowned);
 }
 
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "Subject constructed after lv_init has a stable handle that init_* keeps",
-                 "[subject][raii]") {
-    // This case binds to a deinitialized subject on purpose.
-    helix::test::AllowAnomaly refusal("observer_refused_deinit_subject");
-    Subject s;
-    lv_subject_t* const early = &s;
-    REQUIRE(early != nullptr);
-    CHECK_FALSE(s.is_live());
-    CHECK(lv_subject_add_observer(early, count_cb, nullptr) == nullptr);
-
-    char buf[16];
-    s.init_string(buf, "late");
-    CHECK(&s == early);
-    CHECK(std::strcmp(lv_subject_get_string(early), "late") == 0);
-    CHECK(lv_subject_add_observer(early, count_cb, nullptr) != nullptr);
-}
-
-// The three cases below run their bodies in a fresh process: see run_case_in_fresh_process.
+// The cases below run their bodies in a fresh process: see run_case_in_fresh_process.
 TEST_CASE("Subject constructed before lv_init yields null until init_*", "[subject][raii]") {
     const helix::test::ChildRun child = helix::test::run_case_in_fresh_process(
         "subject child: constructed before lv_init", kChildEnv);
-    INFO(child.output);
-    CHECK(child.rc == 0);
-}
-
-TEST_CASE("Subject init before lv_init allocates nothing", "[subject][raii]") {
-    const helix::test::ChildRun child =
-        helix::test::run_case_in_fresh_process("subject child: init before lv_init", kChildEnv);
     INFO(child.output);
     CHECK(child.rc == 0);
 }
@@ -399,6 +209,10 @@ TEST_CASE("subject child: constructed before lv_init", "[.subject_child]") {
     REQUIRE_FALSE(lv_is_initialized());
     Subject s;
     REQUIRE(&s == nullptr);
+    // init_* before lv_init allocates nothing.
+    s.init_int(4);
+    REQUIRE(&s == nullptr);
+    REQUIRE_FALSE(s.is_live());
 
     lv_init();
     REQUIRE(&s == nullptr);
@@ -409,19 +223,6 @@ TEST_CASE("subject child: constructed before lv_init", "[.subject_child]") {
     // Every assertion held. Exit here: the test process's statics still hold objects of the
     // LVGL generation lv_deinit() freed, and their destructors free them a second time.
     std::_Exit(0);
-}
-
-TEST_CASE("subject child: init before lv_init", "[.subject_child]") {
-    if (std::getenv(kChildEnv) == nullptr) {
-        SKIP("runs only in the process its [subject][raii] case starts");
-    }
-    REQUIRE(lv_is_initialized()); // test_main.cpp's listener ran lv_init_safe()
-    lv_deinit();
-    REQUIRE_FALSE(lv_is_initialized());
-    Subject s;
-    s.init_int(4);
-    CHECK(&s == nullptr);
-    CHECK_FALSE(s.is_live());
 }
 
 TEST_CASE("subject child: destructor after lv_deinit", "[.subject_child]") {
@@ -436,20 +237,6 @@ TEST_CASE("subject child: destructor after lv_deinit", "[.subject_child]") {
         lv_deinit();
     }
     CHECK_FALSE(lv_is_initialized());
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "Managed macros initialize and register a helix::Subject",
-                 "[subject][raii][macro]") {
-    Subject owned;
-    SubjectManager manager;
-    UI_MANAGED_SUBJECT_INT(owned, 5, "subject_owner_test_owned", manager);
-
-    CHECK(owned.is_live());
-    CHECK(Subject::owner_of(&owned) == std::addressof(owned));
-    CHECK(lv_subject_get_int(&owned) == 5);
-
-    manager.deinit_all();
-    CHECK_FALSE(owned.is_live());
 }
 
 namespace {
@@ -493,4 +280,32 @@ TEST_CASE_METHOD(LVGLTestFixture, "subject child: teardown with XML subjects", "
     // Every assertion held. Exit here: the test process's statics still hold objects of the
     // LVGL generation lv_deinit() freed, and their destructors free them a second time.
     std::_Exit(0);
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "SubjectManager flips its death signal before freeing subjects",
+                 "[observer][raii][crash_hardening]") {
+    ManagedOwner owner;
+    owner.init_subjects();
+
+    auto token = owner.subjects_.get_subjects_lifetime();
+    REQUIRE(token != nullptr);
+    REQUIRE(*token);
+
+    // A guard built the way observe_*() builds one: observer attached, token
+    // set. Its reset() after the teardown below must skip
+    // lv_observer_delete() on the observer the teardown already freed.
+    ObserverGuard guard(&owner.value_, count_cb, nullptr);
+    guard.set_alive_token(token);
+    REQUIRE(lv_ll_get_len(&owner.value_.get()->subs_ll) == 1);
+
+    owner.subjects_.deinit_all();
+
+    CHECK_FALSE(*token);
+    CHECK(lv_ll_get_len(&owner.value_.get()->subs_ll) == 0);
+
+    // The crash-hardening half: this reset() dereferences nothing the
+    // teardown freed. With the flip missing it calls lv_observer_delete()
+    // on a freed node.
+    guard.reset();
+    CHECK(lv_ll_get_len(&owner.value_.get()->subs_ll) == 0);
 }

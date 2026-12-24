@@ -318,7 +318,7 @@ spread is the machine's: three K1C captures read 98.9, 99.1 and 99.2%, while `vo
 and its no-turn repeat read 35.0 and 24.6% although each path repeats itself at 95 to 98%.
 
 The later Voron sweeps (`voron24_settled`, `voron24_settled_repeat`, `voron24_turn1`,
-`voron24_turn2`, pinned in `tests/unit/test_belt_compare.cpp`) are the captures taken through
+`voron24_turn2`, pinned in `tests/unit/test_belt_tension_calibrator.cpp`) are the captures taken through
 the machine's tuning session. None reads Good, so the fixtures hold no known-good Voron. For
 the open question whether Fair also needs a pair-distance condition: the U1 reads 81.7% with
 its main pair 3 Hz apart, and `voron24_turn1` reads 72.9% with a 3 Hz pair too, on the other
@@ -804,14 +804,12 @@ one `###` entry per variable.
 | `tests/unit/test_belt_tension_calibrator.cpp` | The calibrator: homing order, sweep lifecycle, cancel-mid-run generation guard, emergency abort |
 | `tests/unit/test_belt_tension_panel_states.cpp` | Panel view states, gate-to-button binding, similarity/facts/markers, ghost series on re-test, low-RAM warning, the tuning loop's run kinds and phases end to end, settling laps |
 | `tests/unit/test_belt_settle.cpp` | `plan_belt_settle`: insets, the multi-tool central half, speed, refusals, timeout |
-| `tests/unit/test_belt_compare.cpp` | `compare_belt_paths` / `pair_belt_peaks` / `band_similarity` against six printers' real captures (`tests/fixtures/belt_sweeps/`) and synthetic curves |
-| `tests/unit/test_belt_gating.cpp` | Every gate leg of `evaluate_belt_gate` |
+| `tests/unit/test_belt_tension_calibrator.cpp` | `compare_belt_paths` / `pair_belt_peaks` / `band_similarity` against six printers' real captures (`tests/fixtures/belt_sweeps/`) and synthetic curves |
 | `tests/unit/test_belt_tune_session.cpp` | `BeltTuneSession`: candidates, already matched, calibration, the range clamp, repeatability, centroids, every outcome, the sanity bound, turn sizes, the power hint, tensioner kinds; the Voron and K1C hardware captures |
-| `tests/unit/test_belt_gap_gauge.cpp` | `belt_gap_gauge_x`, `belt_gap_severity` and the widget's set/get |
-| `tests/unit/test_mock_test_resonances.cpp` | The mock's sweep simulation, including each `HELIX_MOCK_BELT_FAIL` mode |
+| `tests/unit/test_belt_settle.cpp` | `belt_gap_gauge_x`, `belt_gap_severity` and the widget's set/get |
 | `tests/unit/test_live_sweep_preview.cpp`, `test_live_sweep_target.cpp`, `test_live_sweep_header_weight.cpp` | `LiveSweepPreview` states and threading, the `live_sweep_target` gate and `layout_preview`, the ESP32 header-weight rule |
-| `tests/unit/test_sweep_response_estimator.cpp`, `test_sweep_synth.cpp`, `test_mock_accel_batch_source.cpp` | The estimator and drive lock, the synthetic sweep, the mock stream |
-| `tests/unit/test_frequency_response_chart_style.cpp` (`[belt]` cases) | Series styling, muted ghost, sweep cursor, markers |
+| `tests/unit/test_sweep_response_estimator.cpp` | The estimator and drive lock |
+| `tests/unit/test_frequency_response_chart.cpp` (`[belt]` cases) | Series style per platform tier and animation setting |
 
 Run them with `make t F='[belt]'` (the `[belt]` tag also collects the pluck-tuner units
 kept from `BELT_TUNER.md`; the panel and calibrator suites additionally carry

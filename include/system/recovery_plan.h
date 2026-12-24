@@ -127,7 +127,7 @@ struct Plan {
     /// Run the WiFi setup portal before anything else: there is a download to make and no network
     /// to make it on. Never when booting the app, which has its own setup.
     bool provision_first = false;
-    /// Clear the install request: it failed kRequestAttempts times.
+    /// Clear the install request: no attempt is left (request_attempts_left()).
     bool drop_request = false;
     /// Open the setup portal when the saved network does not answer. Not while the app that
     /// asked for an install is intact: it has its own setup, so recovery counts a failed attempt
@@ -148,6 +148,23 @@ struct Plan {
 };
 
 Plan plan(const BootFacts& facts);
+
+/// Whether a request gets another attempt: @p attempts (counted at the request so far) is below
+/// kRequestAttempts, and the count can grow (@p store_failed: an NVS write failed this start).
+bool request_attempts_left(int attempts, bool store_failed);
+
+/// What recovery does when an attempt at a request fails.
+enum class RequestFailure {
+    TryAgain, ///< restart in a minute; the next start's plan() decides afresh
+    GiveBack, ///< clear the request, leave the app a note and boot it now
+};
+
+/// An attempt at a request failed. @p attempts counts it; @p app_whole: ota_0 held an intact app
+/// at this start (slot_intact()) and nothing has been written to it since; @p store_failed as for
+/// request_attempts_left(). The app is given back once no attempt is left. While ota_0 holds no
+/// whole app there is nothing to give back: recovery tries again, and plan() reinstalls once the
+/// request is dropped.
+RequestFailure after_failed_request(int attempts, bool app_whole, bool store_failed);
 
 /// Whether two version strings name the same release. An app's own version is `git describe`
 /// ("v1.2.0-beta.2") and a manifest's is bare ("1.2.0-beta.2"); both parse through
@@ -270,9 +287,9 @@ struct RequestSelection {
 /// What to do with an install request, from @p channel's signed manifest. The pin carries the
 /// app's decision, so the version is not ranked again against what ota_0 holds (a build between
 /// releases reports a version that ranks above the next prerelease); the manifest must verify
-/// and serve exactly the pinned image.
-RequestSelection select_requested(std::string_view manifest, std::string_view minisig,
-                                  std::string_view channel,
+/// and serve exactly the pinned image. Takes @p fetched over and frees its signatures before the
+/// parse (ota::select_release()).
+RequestSelection select_requested(ota::FetchedManifest&& fetched, std::string_view channel,
                                   const release_signature::ChannelKeys& keys,
                                   std::string_view board_key, std::uint64_t slot_bytes,
                                   std::string_view image_key, const RequestPin& pin);

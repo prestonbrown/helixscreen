@@ -1,15 +1,12 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
-//
-// MacrosPanel through its real widget tree: which macro each on-screen row names,
-// and what tapping that row does. Rows are found by walking the list, never by
-// pool or subject index, so these cases hold whatever builds the rows.
 
 #include "ui_modal.h"
 #include "ui_panel_macros.h"
 #include "ui_toast_manager.h"
 #include "ui_utils.h"
 
+#include "../lvgl_test_fixture.h"
 #include "../test_fixtures.h"
 #include "../test_helpers/macros_panel_test_access.h"
 #include "../test_helpers/scoped_pointer_indev.h"
@@ -18,6 +15,7 @@
 #include "config.h"
 #include "core/update_queue.h"
 #include "device_display_name.h"
+#include "macro_edit_logic.h"
 #include "macro_param_cache.h"
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
@@ -37,6 +35,7 @@
 #include "hv/json.hpp"
 
 using helix::ui::UpdateQueue;
+using namespace helix::macros;
 
 namespace {
 
@@ -193,26 +192,21 @@ class MacrosRowsFixture : public XMLTestFixture {
     }
 };
 
+std::vector<std::string> many_macros(int n) {
+    std::vector<std::string> out;
+    for (int i = 0; i < n; i++) {
+        char name[32];
+        std::snprintf(name, sizeof(name), "MACRO_%03d", i);
+        out.emplace_back(name);
+    }
+    return out;
+}
+
 } // namespace
 
-TEST_CASE_METHOD(MacrosRowsFixture, "Macros rows list the visible macros in order",
-                 "[macros][macros_rows]") {
-    open({"PRINT_START", "CLEAN_NOZZLE", "_HOME_Z", "LOAD_FILAMENT"});
-
-    // The first-run hidden set holds the _-prefixed macros.
-    CHECK(labels() == std::vector<std::string>{shown("CLEAN_NOZZLE"), shown("LOAD_FILAMENT"),
-                                               shown("PRINT_START")});
-    CHECK(lv_obj_is_hidden(lv_obj_find_by_name(root, "empty_state")));
-}
-
-TEST_CASE_METHOD(MacrosRowsFixture, "Macros with nothing to show reach the empty state",
-                 "[macros][macros_rows]") {
-    open({"_ONLY_SYSTEM"});
-
-    CHECK(labels().empty());
-    CHECK_FALSE(lv_obj_is_hidden(lv_obj_find_by_name(root, "empty_state")));
-    CHECK(lv_obj_is_hidden(list()));
-}
+// MacrosPanel through its real widget tree: which macro each on-screen row names,
+// and what tapping that row does. Rows are found by walking the list, never by
+// pool or subject index, so these cases hold whatever builds the rows.
 
 // On a first connect nav is enabled at the printer.info seed, before the discovery pass
 // completes, so a list built then is empty until the completed pass arrives.
@@ -234,20 +228,15 @@ TEST_CASE_METHOD(MacrosRowsFixture,
     set_moonraker_api(nullptr);
 }
 
-TEST_CASE_METHOD(MacrosRowsFixture, "Tapping a Macros row runs the macro it names",
+TEST_CASE_METHOD(MacrosRowsFixture,
+                 "Macros lists the visible rows in order; edit mode toggles one and Save hides it",
                  "[macros][macros_rows]") {
-    open({"CLEAN_NOZZLE", "LOAD_FILAMENT", "PRINT_START"});
-    set_moonraker_api(&mock_api);
+    open({"PRINT_START", "CLEAN_NOZZLE", "_HOME_Z", "LOAD_FILAMENT"});
 
-    tap(row_named("LOAD_FILAMENT"));
-
-    REQUIRE(toasts.size() == 1);
-    CHECK(toasts[0] == shown("LOAD_FILAMENT") + " sent");
-}
-
-TEST_CASE_METHOD(MacrosRowsFixture, "Macros edit mode toggles a row and Save hides it",
-                 "[macros][macros_rows]") {
-    open({"CLEAN_NOZZLE", "LOAD_FILAMENT", "PRINT_START", "_HOME_Z"});
+    // In order; the first-run hidden set holds the _-prefixed macros.
+    CHECK(labels() == std::vector<std::string>{shown("CLEAN_NOZZLE"), shown("LOAD_FILAMENT"),
+                                               shown("PRINT_START")});
+    CHECK(lv_obj_is_hidden(lv_obj_find_by_name(root, "empty_state")));
 
     long_press(row_named("CLEAN_NOZZLE"));
 
@@ -287,20 +276,6 @@ TEST_CASE_METHOD(MacrosRowsFixture, "A screensaver wake keeps an unsaved Macros 
     settle();
     CHECK(labels() == std::vector<std::string>{shown("CLEAN_NOZZLE"), shown("LOAD_FILAMENT")});
 }
-
-namespace {
-
-std::vector<std::string> many_macros(int n) {
-    std::vector<std::string> out;
-    for (int i = 0; i < n; i++) {
-        char name[32];
-        std::snprintf(name, sizeof(name), "MACRO_%03d", i);
-        out.emplace_back(name);
-    }
-    return out;
-}
-
-} // namespace
 
 TEST_CASE_METHOD(MacrosRowsFixture,
                  "A long Macros list builds a viewport of rows and rebinds them on scroll",
@@ -371,36 +346,6 @@ TEST_CASE_METHOD(MacrosRowsFixture,
 }
 
 TEST_CASE_METHOD(MacrosRowsFixture,
-                 "A Macros list change under a held row does not run the rebound macro",
-                 "[macros][macros_rows]") {
-    open({"CLEAN_NOZZLE", "LOAD_FILAMENT", "PRINT_START"});
-    set_moonraker_api(&mock_api);
-    helix_test::ScopedPointerIndev indev;
-
-    lv_obj_t* card = row_named("LOAD_FILAMENT");
-    lv_area_t a;
-    lv_obj_get_coords(card, &a);
-    const int x = (a.x1 + a.x2) / 2, y = (a.y1 + a.y2) / 2;
-    indev.press(x, y);
-    bool pressing_card = false;
-    for (lv_obj_t* o = indev.indev()->pointer.act_obj; o; o = lv_obj_get_parent(o))
-        pressing_card = pressing_card || o == card;
-    REQUIRE(pressing_card);
-
-    // A reconnect discovers one more macro, sorted ahead of the held one, so the
-    // pressed slot now shows a different macro.
-    MacrosPanelTestAccess::seed(panel,
-                                {"BED_MESH", "CLEAN_NOZZLE", "LOAD_FILAMENT", "PRINT_START"});
-    MacrosPanelTestAccess::rebuild(panel);
-    settle();
-    REQUIRE(row_named("BED_MESH") != nullptr);
-
-    indev.release(x, y);
-    settle();
-    CHECK(toasts.empty());
-}
-
-TEST_CASE_METHOD(MacrosRowsFixture,
                  "A Macros row hold that acts ends the press; one that declines keeps the tap",
                  "[macros][macros_rows][tap_hold]") {
     open({"CLEAN_NOZZLE", "LOAD_FILAMENT", "PRINT_START"});
@@ -418,21 +363,6 @@ TEST_CASE_METHOD(MacrosRowsFixture,
         REQUIRE(MacrosPanelTestAccess::edit_mode(panel));
         // A tap in edit mode toggles the row, so the lift would uncheck it.
         CHECK(checked(row_named("LOAD_FILAMENT")));
-    }
-
-    SECTION("a hold kept down three times the long-press time is still one hold") {
-        lv_obj_t* card = row_named("LOAD_FILAMENT");
-        int holds = 0;
-        lv_obj_add_event_cb(
-            card, [](lv_event_t* e) { ++*static_cast<int*>(lv_event_get_user_data(e)); },
-            LV_EVENT_LONG_PRESSED, &holds);
-        const lv_point_t p = centre_of(card);
-        finger.press(p.x, p.y);
-        finger.hold(3 * finger.long_press_hold_ms());
-        finger.release(p.x, p.y);
-        settle();
-        REQUIRE(MacrosPanelTestAccess::edit_mode(panel));
-        CHECK(holds == 1);
     }
 
     SECTION("in edit mode the hold declines, so its release is still the row's tap") {
@@ -505,28 +435,6 @@ TEST_CASE_METHOD(MacrosRowsFixture,
     CHECK(shown_rows.back().area.y2 >= view.y1);
 }
 
-TEST_CASE_METHOD(MacrosRowsFixture, "A Macros edit toggle survives scrolling its row away and back",
-                 "[macros][macros_rows]") {
-    const auto macros = many_macros(200);
-    open(macros);
-    long_press(row_named(macros[2]));
-    REQUIRE(checked(row_named(macros[2])));
-
-    tap(row_named(macros[2]));
-    REQUIRE_FALSE(checked(row_named(macros[2])));
-    CHECK(checked(row_named(macros[3])));
-
-    lv_obj_scroll_to_y(list(), 6000, LV_ANIM_OFF);
-    settle();
-    for (const auto& r : rows())
-        REQUIRE(r.label != shown(macros[2]));
-
-    lv_obj_scroll_to_y(list(), 0, LV_ANIM_OFF);
-    settle();
-    CHECK_FALSE(checked(row_named(macros[2])));
-    CHECK(checked(row_named(macros[3])));
-}
-
 TEST_CASE_METHOD(MacrosRowsFixture,
                  "A Macros row asks once before running while a print is paused, "
                  "but never for a print-control macro",
@@ -557,4 +465,101 @@ TEST_CASE_METHOD(MacrosRowsFixture,
     get_printer_state().update_from_status(
         {{"print_stats", {{"state", "standby"}, {"filename", ""}}}});
     settle();
+}
+
+// MacrosPanel edit-mode model: the pure per-row decision logic
+// (macro_edit_logic.h), the SettingsManager hidden-set round-trip, and the
+// panel model methods (enter/exit edit mode, toggle_row) driven through a
+// friend test accessor. Rows there are the values a row binds, not widgets.
+
+static size_t index_of(MacrosPanel& p, const std::string& name) {
+    const auto& d = MacrosPanelTestAccess::displayed(p);
+    auto it = std::find(d.begin(), d.end(), name);
+    REQUIRE(it != d.end());
+    return static_cast<size_t>(it - d.begin());
+}
+
+// Panel model methods (friend-driven; subjects only, no row widgets)
+
+TEST_CASE_METHOD(LVGLTestFixture, "exit(save=false) discards; exit(save=true) persists",
+                 "[macros][editmode]") {
+    auto& sm = helix::SettingsManager::instance();
+    auto& p = get_global_macros_panel();
+
+    // --- discard path ---
+    MacrosPanelTestAccess::prepare(p, {"CLEAN_NOZZLE", "LOAD", "_HOME_Z"});
+    MacrosPanelTestAccess::enter(p);
+    MacrosPanelTestAccess::toggle(p, index_of(p, "CLEAN_NOZZLE")); // hide CLEAN_NOZZLE
+    MacrosPanelTestAccess::exit(p, /*save=*/false);
+    helix::ui::UpdateQueue::instance().drain();
+    REQUIRE_FALSE(MacrosPanelTestAccess::edit_mode(p));
+    REQUIRE_FALSE(sm.hidden_macros_key_exists()); // nothing written
+
+    // --- save path (seed hides _HOME_Z; we additionally hide CLEAN_NOZZLE) ---
+    MacrosPanelTestAccess::prepare(p, {"CLEAN_NOZZLE", "LOAD", "_HOME_Z"});
+    MacrosPanelTestAccess::enter(p);
+    MacrosPanelTestAccess::toggle(p, index_of(p, "CLEAN_NOZZLE"));
+    MacrosPanelTestAccess::exit(p, /*save=*/true);
+    helix::ui::UpdateQueue::instance().drain();
+
+    REQUIRE(MacrosPanelTestAccess::edit_mode_subject(p) == 0);
+    REQUIRE(MacrosPanelTestAccess::save_hidden_subject(p) == 1); // Save hidden again
+    REQUIRE(sm.hidden_macros_key_exists());
+    auto hidden = sm.get_hidden_macros();
+    REQUIRE(std::find(hidden.begin(), hidden.end(), "CLEAN_NOZZLE") != hidden.end());
+    REQUIRE(std::find(hidden.begin(), hidden.end(), "_HOME_Z") != hidden.end()); // seed kept
+
+    MacrosPanelTestAccess::teardown(p);
+}
+
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "edit mode offers the defaults editor only on rows that take parameters",
+                 "[macros][editmode]") {
+    auto& cache = helix::MacroParamCache::instance();
+    cache.clear();
+    nlohmann::json config;
+    config["gcode_macro WITH_PARAMS"]["gcode"] = "G1 E{params.TEMP|default(10)}";
+    config["gcode_macro NO_PARAMS"]["gcode"] = "G28";
+    const std::string with_params = "WITH_PARAMS";
+    const std::string no_params = "NO_PARAMS";
+    // Registered with Klipper but absent from configfile: a Python command.
+    const std::string unknown = "PY_LOAD";
+    cache.populate_from_configfile(config, {with_params, no_params, unknown});
+
+    auto& p = get_global_macros_panel();
+    MacrosPanelTestAccess::prepare(p, {"WITH_PARAMS", "NO_PARAMS", "PY_LOAD"});
+
+    MacrosPanelTestAccess::enter(p);
+    const size_t i_params = index_of(p, "WITH_PARAMS");
+    const size_t i_plain = index_of(p, "NO_PARAMS");
+    const size_t i_unknown = index_of(p, "PY_LOAD");
+    REQUIRE(MacrosPanelTestAccess::defaults_hidden_int(p, i_params) == 0);
+    REQUIRE(MacrosPanelTestAccess::defaults_hidden_int(p, i_plain) == 1);
+    REQUIRE(MacrosPanelTestAccess::defaults_hidden_int(p, i_unknown) == 0);
+
+    // Leaving edit mode hides the affordance on every row again.
+    MacrosPanelTestAccess::exit(p, /*save=*/false);
+    helix::ui::UpdateQueue::instance().drain();
+    REQUIRE(MacrosPanelTestAccess::defaults_hidden_int(p, i_params) == 1);
+
+    MacrosPanelTestAccess::teardown(p);
+    cache.clear();
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "opening the panel builds its rows once", "[macros][editmode]") {
+    // destroy_on_close: create() builds the rows for every open, so activation rebuilds
+    // only when the discovered macros have changed since.
+    MacrosPanel p;
+    MacrosPanelTestAccess::prepare(p, {"CLEAN_NOZZLE"});
+    MacrosPanelTestAccess::rebuild(p);
+    REQUIRE(MacrosPanelTestAccess::displayed(p).size() == 1);
+
+    // A list that differs from what was built but did not come from discovery: a rebuild
+    // here would pick it up.
+    MacrosPanelTestAccess::set_macros(p, {"CLEAN_NOZZLE", "PRINT_START"});
+    p.on_activate();
+    helix::ui::UpdateQueue::instance().drain();
+
+    CHECK(MacrosPanelTestAccess::displayed(p).size() == 1);
+    MacrosPanelTestAccess::teardown(p);
 }

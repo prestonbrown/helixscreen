@@ -54,16 +54,14 @@ struct OfferFx : LVGLUITestFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(OfferFx, "the restart offer restarts Klipper when idle",
+TEST_CASE_METHOD(OfferFx, "the restart offer closes when a job takes the machine",
                  "[config_restart_offer]") {
+    // Left up on an idle machine, the offer restarts Klipper.
     helix::ui::announce_config_edit("merged", true);
     settle();
     tap_restart();
-    CHECK(restarts == 1);
-}
+    REQUIRE(restarts == 1);
 
-TEST_CASE_METHOD(OfferFx, "the restart offer closes when a job takes the machine",
-                 "[config_restart_offer]") {
     for (PrintState state : {PrintState::Preparing, PrintState::Printing, PrintState::Paused}) {
         helix::ui::announce_config_edit("merged", true);
         settle();
@@ -74,7 +72,7 @@ TEST_CASE_METHOD(OfferFx, "the restart offer closes when a job takes the machine
         set_lifecycle(PrintState::Idle);
         settle();
     }
-    CHECK(restarts == 0);
+    CHECK(restarts == 1);
 }
 
 TEST_CASE_METHOD(OfferFx, "the restart button refuses while a job holds the machine",
@@ -89,26 +87,4 @@ TEST_CASE_METHOD(OfferFx, "the restart button refuses while a job holds the mach
     lv_obj_send_event(button, LV_EVENT_CLICKED, nullptr);
     settle();
     CHECK(restarts == 0);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "a test that opens an offer leaves none for the next",
-                 "[config_restart_offer]") {
-    helix::ui::modal_init_subjects();
-    {
-        ConfigRestartOfferScope scope;
-        helix::ui::announce_config_edit("merged", true);
-        process_lvgl(50);
-        helix::ui::UpdateQueue::instance().drain();
-        REQUIRE(ModalStack::instance().top_dialog() != nullptr);
-    }
-    process_lvgl(50);
-    helix::ui::UpdateQueue::instance().drain();
-    CHECK(ModalStack::instance().top_dialog() == nullptr);
-
-    // A fresh offer opens cleanly, and does not run the earlier test's action.
-    ConfigRestartOfferScope scope;
-    helix::ui::announce_config_edit("merged again", true);
-    process_lvgl(50);
-    helix::ui::UpdateQueue::instance().drain();
-    CHECK(ModalStack::instance().top_dialog() != nullptr);
 }

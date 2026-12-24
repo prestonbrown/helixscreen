@@ -1,22 +1,8 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_panel_widget_card_merge.cpp
- * @brief A merged card background must line up with the widgets it backs.
- *
- * populate_widgets() draws one card object behind each connected run of
- * widgets that opt into the shared background. The flood fill and the grid are
- * both addressed in TRACKS, so a widget parked on an odd track - reachable by
- * drag for any widget whose registry def supports half-cell resolution - is
- * backed like any other. A fill that works in cells truncates such a position,
- * dropping those widgets from the merge so they draw no background at all.
- *
- * Two invariants. Containment: a card that overlaps a widget at all must cover
- * it completely — a card offset by half a cell leaves the widget's far edge
- * hanging outside its own background, which is the visible artifact. Coverage:
- * a widget that asked for the shared card must actually be behind one.
- */
+// A card background must cover every widget it backs: a card drawn behind part of a widget
+// leaves the far edge hanging outside its own background.
 
 #include "../test_fixtures.h"
 #include "../test_helpers/scoped_widget_factory.h"
@@ -30,8 +16,10 @@
 #include "panel_widget_registry.h"
 #include "theme_manager.h"
 
+#include <algorithm>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
@@ -49,6 +37,19 @@ struct StubWidget : helix::PanelWidget {
     std::string get_component_name() const override {
         return "test_card_merge_stub";
     }
+};
+
+/// StubWidget that records the spans it is told, to see a re-seat announce a resize.
+struct SizedStub : StubWidget {
+    explicit SizedStub(std::string id) : StubWidget(std::move(id)) {}
+    void on_size_changed(int colspan, int rowspan, int, int) override {
+        last_colspan = colspan;
+        last_rowspan = rowspan;
+        ++size_calls;
+    }
+    int last_colspan = -1;
+    int last_rowspan = -1;
+    int size_calls = 0;
 };
 
 /// A registry factory building a StubWidget for the id it is asked for.
@@ -169,110 +170,52 @@ const int kTpc = GridLayout::TRACKS_PER_CELL;
 
 } // namespace
 
-TEST_CASE_METHOD(XMLTestFixture, "Card merge: adjacent aligned widgets share one covering card",
-                 "[manager][card_merge]") {
-    helix::init_widget_registrations();
-    lv_xml_register_component_from_data(
-        "test_card_merge_stub",
-        "<component><view extends=\"lv_obj\" width=\"100%\" height=\"100%\"/></component>");
-    REQUIRE(helix::GridLayout::gutter_px() > 0);
-
-    ScopedWidgetFactory a("shutdown", stub_factory());
-    ScopedWidgetFactory b("lock", stub_factory());
-
-    // Two whole-cell widgets side by side, both on cell boundaries.
-    nlohmann::json widgets = {{{"id", "shutdown"},
-                               {"enabled", true},
-                               {"col", 0},
-                               {"row", 0},
-                               {"colspan", kTpc},
-                               {"rowspan", kTpc}},
-                              {{"id", "lock"},
-                               {"enabled", true},
-                               {"col", kTpc},
-                               {"row", 0},
-                               {"colspan", kTpc},
-                               {"rowspan", kTpc}}};
-
-    size_t cards = check_card_containment("test_card_merge_aligned", widgets, {"shutdown", "lock"},
-                                          test_screen());
-    // They are adjacent and both single-cell, so the flood fill merges them.
-    CHECK(cards == 1);
-}
-
-// A half-cell-capable widget snaps on a single track (snap_step_for), so it can
-// legally sit on an odd track. Converting that position to cell coordinates
-// truncated it, so the pass excluded the widget outright and it rendered on the
-// bare panel background. In tracks it gets a card that lines up with it.
-TEST_CASE_METHOD(XMLTestFixture, "Card merge: a widget on an odd track still gets its card",
-                 "[manager][card_merge]") {
-    helix::init_widget_registrations();
-    lv_xml_register_component_from_data(
-        "test_card_merge_stub",
-        "<component><view extends=\"lv_obj\" width=\"100%\" height=\"100%\"/></component>");
-    REQUIRE(helix::GridLayout::gutter_px() > 0);
-
-    // The premise: this widget really is half-cell capable, so an odd track is
-    // reachable by drag. If that ever changes the test is no longer meaningful.
-    const auto* def = helix::find_widget_def("shutdown");
-    REQUIRE(def != nullptr);
-    REQUIRE(def->supports_half_col);
-    REQUIRE(kTpc > 1);
-
-    ScopedWidgetFactory a("shutdown", stub_factory());
-    ScopedWidgetFactory b("lock", stub_factory());
-
-    // shutdown sits one track right of the cell boundary; lock is aligned and
-    // close enough that a truncated card would land on top of it.
-    nlohmann::json widgets = {{{"id", "shutdown"},
-                               {"enabled", true},
-                               {"col", kTpc + 1},
-                               {"row", 0},
-                               {"colspan", kTpc},
-                               {"rowspan", kTpc}},
-                              {{"id", "lock"},
-                               {"enabled", true},
-                               {"col", 0},
-                               {"row", 0},
-                               {"colspan", kTpc},
-                               {"rowspan", kTpc}}};
-
-    // One empty track separates them, so they stay two components rather than
-    // fusing across the gap - two cards, each covering its own widget.
-    size_t cards =
-        check_card_containment("test_card_merge_odd", widgets, {"shutdown", "lock"}, test_screen());
-    CHECK(cards == 2);
-}
-
-// A widget sized to an odd number of tracks - 1.5 cells - is the other half of
-// the same bug: the span truncated as well as the position.
-TEST_CASE_METHOD(XMLTestFixture, "Card merge: a widget 1.5 cells wide gets a card that fits it",
-                 "[manager][card_merge]") {
-    helix::init_widget_registrations();
-    lv_xml_register_component_from_data(
-        "test_card_merge_stub",
-        "<component><view extends=\"lv_obj\" width=\"100%\" height=\"100%\"/></component>");
-    REQUIRE(helix::GridLayout::gutter_px() > 0);
-
-    // The premise: clock resizes on odd track counts and wants the shared card.
-    const auto* def = helix::find_widget_def("clock");
-    REQUIRE(def != nullptr);
-    REQUIRE(def->supports_half_col);
-    REQUIRE(def->merges_into_card);
-    REQUIRE(def->effective_max_colspan() >= 3);
-
-    ScopedWidgetFactory a("clock", stub_factory());
-
-    nlohmann::json widgets = {{{"id", "clock"},
-                               {"enabled", true},
-                               {"col", 0},
-                               {"row", 0},
-                               {"colspan", 3}, // 1.5 cells
-                               {"rowspan", kTpc}}};
-
-    size_t cards =
-        check_card_containment("test_card_merge_odd_span", widgets, {"clock"}, test_screen());
-    CHECK(cards == 1);
+// Footprints and cards are in tracks, so a widget on an odd track or 1.5 cells wide is backed
+// like any other. A widget one track tall sits bare; Separate gives each other merging widget a
+// card of its own.
+TEST_CASE("Card rects: fused and separate cards behind each arrangement", "[manager][card_merge]") {
+    struct Row {
+        const char* name;
+        std::vector<CardFootprint> widgets;
+        std::vector<CardRect> fused; // both card lists ordered by row, then column
+        std::vector<CardRect> separate;
+    };
+    const Row rows[] = {
+        {"two touching",
+         {{0, 0, 2, 2, true}, {2, 0, 2, 2, true}},
+         {{0, 0, 4, 2}},
+         {{0, 0, 2, 2}, {2, 0, 2, 2}}},
+        {"a row of two over a wide one",
+         {{0, 0, 2, 2, true}, {2, 0, 2, 2, true}, {0, 2, 4, 2, true}},
+         {{0, 0, 4, 4}},
+         {{0, 0, 2, 2}, {2, 0, 2, 2}, {0, 2, 4, 2}}},
+        {"odd track, one empty track apart",
+         {{3, 0, 2, 2, true}, {0, 0, 2, 2, true}},
+         {{0, 0, 2, 2}, {3, 0, 2, 2}},
+         {{0, 0, 2, 2}, {3, 0, 2, 2}}},
+        {"1.5 cells wide", {{0, 0, 3, 2, true}}, {{0, 0, 3, 2}}, {{0, 0, 3, 2}}},
+        {"one-track strip over a widget",
+         {{0, 0, 2, 1, true}, {0, 1, 2, 2, true}},
+         {{0, 1, 2, 2}},
+         {{0, 1, 2, 2}}},
+        {"strip alone", {{0, 0, 2, 1, true}}, {}, {}},
+        {"opted out, strip, merging",
+         {{0, 0, 2, 2, false}, {2, 0, 2, 1, true}, {2, 1, 2, 2, true}},
+         {{2, 1, 2, 2}},
+         {{2, 1, 2, 2}}},
+    };
+    auto cards = [](const std::vector<CardFootprint>& widgets, CardStyle style) {
+        auto rects = card_background_rects(widgets, style);
+        std::sort(rects.begin(), rects.end(), [](const CardRect& a, const CardRect& b) {
+            return std::pair{a.row, a.col} < std::pair{b.row, b.col};
+        });
+        return rects;
+    };
+    for (const auto& row : rows) {
+        INFO(row.name);
+        CHECK(cards(row.widgets, CardStyle::Fused) == row.fused);
+        CHECK(cards(row.widgets, CardStyle::Separate) == row.separate);
+    }
 }
 
 // A merging widget two cells tall beside a one-cell readout row, with a
@@ -329,11 +272,12 @@ TEST_CASE_METHOD(XMLTestFixture, "Card merge: a tall widget beside a short row i
     CHECK(cards >= 2);
 }
 
-// Edit mode re-seats a page in place after a move instead of populating it
-// again. The tiles keep their objects, and a card the new arrangement still
-// has keeps its object too: a replaced card repaints everything behind it.
-TEST_CASE_METHOD(XMLTestFixture, "Card merge: an in-place relayout replaces only changed cards",
-                 "[manager][card_merge]") {
+// Edit mode re-seats a page in place after a move instead of populating it again: tiles keep
+// their objects, and so does a card the new arrangement still has, since a replaced card
+// repaints everything behind it. A printer switch between layouts holding the same widgets
+// moves every tile at once, which relayout refuses and reseat does in place.
+TEST_CASE_METHOD(XMLTestFixture, "Card merge: in-place relayout and reseat keep tile objects",
+                 "[manager][card_merge][reseat]") {
     helix::init_widget_registrations();
     lv_xml_register_component_from_data(
         "test_card_merge_stub",
@@ -341,7 +285,9 @@ TEST_CASE_METHOD(XMLTestFixture, "Card merge: an in-place relayout replaces only
     REQUIRE(helix::GridLayout::gutter_px() > 0);
 
     ScopedWidgetFactory a("shutdown", stub_factory());
-    ScopedWidgetFactory b("lock", stub_factory());
+    ScopedWidgetFactory b("lock", [](const std::string& wid) {
+        return std::unique_ptr<PanelWidget>(new SizedStub(wid));
+    });
 
     // Two whole-cell widgets one cell apart: two components, two cards.
     const std::string panel_id = "test_card_merge_relayout";
@@ -445,77 +391,8 @@ TEST_CASE_METHOD(XMLTestFixture, "Card merge: an in-place relayout replaces only
     CHECK_FALSE(mgr.relayout_tiles(panel_id, container, 1, {"lock"}, "", held));
     CHECK(lv_obj_get_style_grid_cell_row_pos(shutdown, LV_PART_MAIN) == kTpc);
 
-    mgr.clear_panel_config(panel_id);
-    held.clear();
-    lv_obj_delete(container);
-}
-
-namespace {
-
-/// StubWidget that records the spans it is told, to see a re-seat announce a resize.
-struct SizedStub : StubWidget {
-    explicit SizedStub(std::string id) : StubWidget(std::move(id)) {}
-    void on_size_changed(int colspan, int rowspan, int, int) override {
-        last_colspan = colspan;
-        last_rowspan = rowspan;
-        ++size_calls;
-    }
-    int last_colspan = -1;
-    int last_rowspan = -1;
-    int size_calls = 0;
-};
-
-} // namespace
-
-// A printer switch between layouts that hold the same widgets differently: every tile
-// moves at once, which an edit-mode relayout refuses and a re-seat does in place.
-TEST_CASE_METHOD(XMLTestFixture, "Card merge: re-seating every tile keeps their objects",
-                 "[manager][card_merge][reseat]") {
-    helix::init_widget_registrations();
-    lv_xml_register_component_from_data(
-        "test_card_merge_stub",
-        "<component><view extends=\"lv_obj\" width=\"100%\" height=\"100%\"/></component>");
-    REQUIRE(helix::GridLayout::gutter_px() > 0);
-
-    ScopedWidgetFactory a("shutdown", stub_factory());
-    ScopedWidgetFactory b("lock", [](const std::string& wid) {
-        return std::unique_ptr<PanelWidget>(new SizedStub(wid));
-    });
-
-    const std::string panel_id = "test_card_merge_reseat";
-    auto* cfg = Config::get_instance();
-    cfg->set<nlohmann::json>(
-        cfg->df() + "panel_widgets/" + panel_id,
-        nlohmann::json{{"main_page_index", 0},
-                       {"next_page_id", 2},
-                       {"pages",
-                        {{{"id", "main"}, {"widgets", nlohmann::json::array()}},
-                         {{"id", "spy"},
-                          {"widgets",
-                           {{{"id", "shutdown"},
-                             {"enabled", true},
-                             {"col", 0},
-                             {"row", 0},
-                             {"colspan", kTpc},
-                             {"rowspan", kTpc}},
-                            {{"id", "lock"},
-                             {"enabled", true},
-                             {"col", 2 * kTpc},
-                             {"row", 0},
-                             {"colspan", kTpc},
-                             {"rowspan", kTpc}}}}}}}});
-    auto& mgr = PanelWidgetManager::instance();
-    mgr.get_widget_config(panel_id).mark_dirty();
-    mgr.clear_panel_config(panel_id);
-    lv_obj_t* container = lv_obj_create(test_screen());
-    lv_obj_set_size(container, 800, 480);
-    lv_obj_update_layout(container);
-    auto held = mgr.populate_widgets(panel_id, container, /*page_index=*/1);
-    lv_obj_update_layout(container);
-    lv_obj_t* shutdown = lv_obj_find_by_name(container, "shutdown");
-    lv_obj_t* lock = lv_obj_find_by_name(container, "lock");
-    REQUIRE(shutdown != nullptr);
-    REQUIRE(lock != nullptr);
+    // Back on its entry, then both move and lock grows to two cells wide.
+    lv_obj_set_grid_cell(shutdown, LV_GRID_ALIGN_STRETCH, 0, kTpc, LV_GRID_ALIGN_STRETCH, 0, kTpc);
     SizedStub* lock_widget = nullptr;
     for (auto& w : held) {
         if (w && std::string(w->id()) == "lock") {
@@ -524,8 +401,6 @@ TEST_CASE_METHOD(XMLTestFixture, "Card merge: re-seating every tile keeps their 
     }
     REQUIRE(lock_widget != nullptr);
     const int size_calls_before = lock_widget->size_calls;
-
-    // Both move, and lock grows to two cells wide.
     auto& config = mgr.get_widget_config(panel_id);
     REQUIRE(config.place_entry("shutdown", 1, 0, kTpc, kTpc, kTpc) >= 0);
     REQUIRE(config.place_entry("lock", 1, kTpc, 0, 2 * kTpc, kTpc) >= 0);
@@ -542,77 +417,6 @@ TEST_CASE_METHOD(XMLTestFixture, "Card merge: re-seating every tile keeps their 
     CHECK(lock_widget->last_colspan == 2 * kTpc);
 
     mgr.clear_panel_config(panel_id);
-}
-
-TEST_CASE_METHOD(XMLTestFixture,
-                 "Card merge: a widget one track tall sits bare, and its neighbour's card stops "
-                 "at it",
-                 "[manager][card_merge]") {
-    helix::init_widget_registrations();
-    lv_xml_register_component_from_data(
-        "test_card_merge_stub",
-        "<component><view extends=\"lv_obj\" width=\"100%\" height=\"100%\"/></component>");
-    REQUIRE(kTpc > 1);
-    const auto* def = helix::find_widget_def("shutdown");
-    REQUIRE(def != nullptr);
-    REQUIRE(def->supports_half_row);
-    REQUIRE(def->merges_into_card);
-
-    ScopedWidgetFactory a("shutdown", stub_factory());
-    ScopedWidgetFactory b("lock", stub_factory());
-
-    // A one-track strip across the top, a whole-cell widget right under it.
-    nlohmann::json widgets = {{{"id", "shutdown"},
-                               {"enabled", true},
-                               {"col", 0},
-                               {"row", 0},
-                               {"colspan", kTpc},
-                               {"rowspan", 1}},
-                              {{"id", "lock"},
-                               {"enabled", true},
-                               {"col", 0},
-                               {"row", 1},
-                               {"colspan", kTpc},
-                               {"rowspan", kTpc}}};
-    const size_t cards = check_card_containment("test_card_merge_strip", widgets,
-                                                {"shutdown", "lock"}, test_screen());
-    // One card, for lock alone: check_card_containment() fails any card that
-    // reaches the strip without covering it, and requires lock to be backed.
-    CHECK(cards == 1);
-
-    // The strip on its own draws no card at all.
-    nlohmann::json strip_only = nlohmann::json::array({widgets[0]});
-    CHECK(check_card_containment("test_card_merge_strip_only", strip_only, {"shutdown"},
-                                 test_screen()) == 0);
-}
-
-// Separate cards: the theme gives every widget a card of its own, so touching
-// widgets stay apart with the gutter showing between them.
-TEST_CASE("Card rects: separate cards give each merging widget its own footprint",
-          "[manager][card_merge]") {
-    // Two 2x2 widgets side by side and a 4x2 widget under them: one component.
-    const std::vector<CardFootprint> footprints = {
-        {0, 0, 2, 2, true}, {2, 0, 2, 2, true}, {0, 2, 4, 2, true}};
-
-    const auto fused = card_background_rects(footprints, CardStyle::Fused);
-    REQUIRE(fused.size() == 1);
-    CHECK(fused[0] == CardRect{0, 0, 4, 4});
-
-    const auto separate = card_background_rects(footprints, CardStyle::Separate);
-    REQUIRE(separate.size() == 3);
-    CHECK(separate[0] == CardRect{0, 0, 2, 2});
-    CHECK(separate[1] == CardRect{2, 0, 2, 2});
-    CHECK(separate[2] == CardRect{0, 2, 4, 2});
-}
-
-TEST_CASE("Card rects: separate cards still skip opted-out and one-track widgets",
-          "[manager][card_merge]") {
-    const std::vector<CardFootprint> footprints = {
-        {0, 0, 2, 2, false}, // brings its own background
-        {2, 0, 2, 1, true},  // one track tall: a status strip
-        {2, 1, 2, 2, true},
-    };
-    const auto separate = card_background_rects(footprints, CardStyle::Separate);
-    REQUIRE(separate.size() == 1);
-    CHECK(separate[0] == CardRect{2, 1, 2, 2});
+    held.clear();
+    lv_obj_delete(container);
 }

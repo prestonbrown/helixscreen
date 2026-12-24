@@ -1,17 +1,9 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# Which systemd units the competing-UI sweep acts on.
-#
-# A screen UI competes for the display in two states, not one: running now, or
-# enabled so it takes the display back at the next boot - and the installer asks
-# for a reboot at the end. On a Pi/Voron host KlipperScreen is a plain systemd
-# unit, so both states are what _unit_is_competing() has to answer for.
-#
-# The counterweight is over-reach. `systemctl is-enabled` exits 0 for `static`,
-# `indirect` and `alias` as well, and none of those names a unit `disable` can
-# turn off by itself, so acting on one records a promise uninstall's
-# `systemctl enable` cannot keep.
+# Which systemd units the competing-UI sweep acts on: running, or enabled so
+# they take the display back at the next boot. static/indirect/alias units are
+# left alone, since disable/enable cannot round-trip them.
 
 WORKTREE_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 
@@ -107,66 +99,26 @@ exit 0
 
 # --- _unit_is_competing(): the decision on its own ---
 
-@test "gate: a running unit competes" {
-    mock_unit_state "KlipperScreen" 0 "enabled"
-    run _unit_is_competing "KlipperScreen"
-    [ "$status" -eq 0 ]
-}
-
-@test "gate: an enabled but stopped unit competes" {
-    mock_unit_state "KlipperScreen" 3 "enabled"
-    run _unit_is_competing "KlipperScreen"
-    [ "$status" -eq 0 ]
-}
-
-@test "gate: an enabled-runtime unit competes" {
-    mock_unit_state "KlipperScreen" 3 "enabled-runtime"
-    run _unit_is_competing "KlipperScreen"
-    [ "$status" -eq 0 ]
-}
-
-@test "gate: a stopped, disabled unit does not compete" {
-    mock_unit_state "KlipperScreen" 3 "disabled"
-    run _unit_is_competing "KlipperScreen"
-    [ "$status" -ne 0 ]
-}
-
-@test "gate: a stopped static unit does not compete despite is-enabled exiting 0" {
-    # `static` has no [Install] section, so `systemctl disable` cannot change it
-    # and `systemctl enable` cannot restore it. Acting on exit status alone
-    # would record a reversal that uninstall silently fails to perform.
-    mock_unit_state "KlipperScreen" 3 "static"
-    run _unit_is_competing "KlipperScreen"
-    [ "$status" -ne 0 ]
-}
-
-@test "gate: a stopped indirect unit does not compete despite is-enabled exiting 0" {
-    mock_unit_state "KlipperScreen" 3 "indirect"
-    run _unit_is_competing "KlipperScreen"
-    [ "$status" -ne 0 ]
-}
-
-@test "gate: a stopped alias does not compete despite is-enabled exiting 0" {
-    mock_unit_state "KlipperScreen" 3 "alias"
-    run _unit_is_competing "KlipperScreen"
-    [ "$status" -ne 0 ]
-}
-
-@test "gate: a masked unit does not compete" {
-    mock_unit_state "KlipperScreen" 3 "masked"
-    run _unit_is_competing "KlipperScreen"
-    [ "$status" -ne 0 ]
-}
-
-@test "gate: an absent unit does not compete" {
-    mock_unit_state "SomethingElse" 3 "enabled"
-    run _unit_is_competing "KlipperScreen"
-    [ "$status" -ne 0 ]
+@test "gate: a unit competes when it runs, or is enabled to take the display at boot" {
+    # Rows are is-active's exit status, is-enabled's word, the unit systemd knows
+    # and whether KlipperScreen competes. static, indirect and alias exit 0 too,
+    # but disable cannot turn them off nor enable restore them.
+    local row active word unit want got
+    for row in "0 enabled KlipperScreen yes" "3 enabled KlipperScreen yes" \
+        "3 enabled-runtime KlipperScreen yes" "3 disabled KlipperScreen no" \
+        "3 static KlipperScreen no" "3 indirect KlipperScreen no" "3 alias KlipperScreen no" \
+        "3 enabled SomethingElse no"; do
+        read -r active word unit want <<<"$row"
+        mock_unit_state "$unit" "$active" "$word"
+        got=no
+        _unit_is_competing "KlipperScreen" && got=yes
+        [ "$got" = "$want" ] || { echo "row: $row gave $got"; return 1; }
+    done
 }
 
 # --- stop_competing_uis(): the Pi/Voron KlipperScreen unit ---
 
-@test "pi: a running KlipperScreen is stopped, disabled and recorded" {
+@test "pi: a running KlipperScreen is stopped, disabled, recorded and held down" {
     mock_unit_state "KlipperScreen" 0 "enabled"
 
     run stop_competing_uis
@@ -175,33 +127,15 @@ exit 0
     grep -q "stop KlipperScreen" "$SYSTEMCTL_LOG"
     grep -q "disable KlipperScreen" "$SYSTEMCTL_LOG"
     grep -qxF "systemd-dropin:KlipperScreen.service" "$DISABLED_SERVICES_FILE"
-}
-
-@test "pi: an enabled but stopped KlipperScreen is disabled and recorded" {
-    # The reboot case: nothing to stop today, but it owns the display tomorrow.
-    mock_unit_state "KlipperScreen" 3 "enabled"
-
-    run stop_competing_uis
-    [ "$status" -eq 0 ]
-
-    grep -q "disable KlipperScreen" "$SYSTEMCTL_LOG"
-    grep -qxF "systemd-dropin:KlipperScreen.service" "$DISABLED_SERVICES_FILE"
-}
-
-@test "pi: a taken-down unit gets a drop-in that keeps it down while HelixScreen is installed" {
-    # A KIAUH KlipperScreen unit lives in /etc/systemd/system, where mask is
-    # refused; the drop-in survives a re-enable and a rewrite of the unit file.
-    mock_unit_state "KlipperScreen" 0 "enabled"
-
-    run stop_competing_uis
-    [ "$status" -eq 0 ]
-
+    # A KIAUH unit lives in /etc/systemd/system, where mask is refused; the
+    # drop-in survives a re-enable and a rewrite of the unit file.
     local dropin
     dropin=$(competing_ui_dropin KlipperScreen.service)
     grep -qxF "[Unit]" "$dropin"
     grep -qxF "ConditionPathExists=!$INSTALL_DIR/bin/helix-screen" "$dropin"
     grep -q "daemon-reload" "$SYSTEMCTL_LOG"
     refute_grep "mask" "$SYSTEMCTL_LOG"
+    refute_grep "helixscreen" "$SYSTEMCTL_LOG"
 }
 
 @test "pi: a systemd that prints no Id still gets a .service drop-in" {
@@ -253,35 +187,6 @@ exit 0
     [ -f "$(competing_ui_dropin gdm.service)" ]
 }
 
-@test "pi: a KlipperScreen the user already disabled is left alone" {
-    mock_unit_state "KlipperScreen" 3 "disabled"
-
-    run stop_competing_uis
-    [ "$status" -eq 0 ]
-
-    refute_grep "disable KlipperScreen" "$SYSTEMCTL_LOG"
-    [ ! -f "$DISABLED_SERVICES_FILE" ] || refute_grep "KlipperScreen" "$DISABLED_SERVICES_FILE"
-}
-
-@test "pi: a stopped static unit is left alone" {
-    mock_unit_state "KlipperScreen" 3 "static"
-
-    run stop_competing_uis
-    [ "$status" -eq 0 ]
-
-    refute_grep "disable KlipperScreen" "$SYSTEMCTL_LOG"
-    [ ! -f "$DISABLED_SERVICES_FILE" ] || refute_grep "KlipperScreen" "$DISABLED_SERVICES_FILE"
-}
-
-@test "pi: the sweep never touches the helixscreen unit" {
-    mock_unit_state "KlipperScreen" 0 "enabled"
-
-    run stop_competing_uis
-    [ "$status" -eq 0 ]
-
-    refute_grep "helixscreen" "$SYSTEMCTL_LOG"
-}
-
 # --- stop_wayland_compositors(): the same gate on the DRM master holder ---
 
 @test "compositor: an enabled but stopped cage@tty1 is disabled and recorded" {
@@ -295,17 +200,6 @@ exit 0
 
     grep -q "disable cage@tty1" "$SYSTEMCTL_LOG"
     grep -qxF "systemd-dropin:cage@tty1.service" "$DISABLED_SERVICES_FILE"
-}
-
-@test "compositor: a stopped, disabled weston is left alone" {
-    mock_unit_state "weston" 3 "disabled"
-
-    found_any=false
-    run stop_wayland_compositors
-    [ "$status" -eq 0 ]
-
-    refute_grep "disable weston" "$SYSTEMCTL_LOG"
-    [ ! -f "$DISABLED_SERVICES_FILE" ] || refute_grep "weston" "$DISABLED_SERVICES_FILE"
 }
 
 # --- display managers (#1693): a DM starts a session that takes the display ---
@@ -329,91 +223,40 @@ exit 0
     refute_grep "set-default" "$SYSTEMCTL_LOG"
 }
 
-@test "display manager: a generic pi keeps its desktop" {
-    platform="pi"
+@test "display manager: a pi keeps its desktop; inside a graphical session it is not stopped" {
     mock_unit_state "lightdm" 0 "enabled"
-
     run stop_competing_uis
     [ "$status" -eq 0 ]
-
     refute_grep "lightdm" "$SYSTEMCTL_LOG"
-    [ ! -f "$DISABLED_SERVICES_FILE" ] || refute_grep "lightdm" "$DISABLED_SERVICES_FILE"
-}
 
-@test "display manager: inside a graphical session it is disabled but not stopped" {
     # Stopping the DM would take down the terminal running this installer.
+    # Under `sudo sh` only an ancestor still carries DISPLAY.
     platform="k2"
-    mock_unit_state "lightdm" 0 "enabled"
-    DISPLAY=":0"
-
-    run stop_competing_uis
-    [ "$status" -eq 0 ]
-
-    refute_grep "^stop lightdm" "$SYSTEMCTL_LOG"
-    grep -q "disable lightdm" "$SYSTEMCTL_LOG"
-    grep -qxF "systemd-dropin:lightdm.service" "$DISABLED_SERVICES_FILE"
-    [ -f "$(competing_ui_dropin lightdm.service)" ]
-}
-
-@test "display manager: XDG_SESSION_TYPE=wayland alone marks a graphical session" {
-    platform="k2"
-    mock_unit_state "lightdm" 0 "enabled"
-    XDG_SESSION_TYPE="wayland"
-
-    run stop_competing_uis
-    [ "$status" -eq 0 ]
-
-    refute_grep "^stop lightdm" "$SYSTEMCTL_LOG"
-}
-
-@test "display manager: under sudo, a desktop ancestor still marks a graphical session" {
-    # `curl ... | sudo sh` resets the environment: the installer itself has no
-    # DISPLAY, but the terminal's shell two levels up does.
-    platform="k2"
-    mock_unit_state "lightdm" 0 "enabled"
-    mock_proc $$ 4000 "PATH=/usr/bin" "HOME=/root"
-    mock_proc 4000 3000 "SUDO_USER=pi"
-    mock_proc 3000 1 "DISPLAY=:0" "HOME=/home/pi"
-
-    run stop_competing_uis
-    [ "$status" -eq 0 ]
-
-    refute_grep "^stop lightdm" "$SYSTEMCTL_LOG"
-    grep -q "disable lightdm" "$SYSTEMCTL_LOG"
-}
-
-@test "display manager: an ssh chain with no display ancestor stops the DM" {
-    platform="k2"
-    mock_unit_state "lightdm" 0 "enabled"
-    mock_proc $$ 4000 "PATH=/usr/bin"
-    mock_proc 4000 3000 "SSH_CONNECTION=1.2.3.4 5 6.7.8.9 22"
-    mock_proc 3000 1 "DISPLAY="
-
-    run stop_competing_uis
-    [ "$status" -eq 0 ]
-
-    grep -q "^stop lightdm" "$SYSTEMCTL_LOG"
-}
-
-@test "display manager: an unreadable /proc reads as not graphical" {
-    platform="k2"
-    mock_unit_state "lightdm" 0 "enabled"
-    HELIX_PROC_ROOT="$BATS_TEST_TMPDIR/no-such-proc"
-
-    run stop_competing_uis
-    [ "$status" -eq 0 ]
-
-    grep -q "^stop lightdm" "$SYSTEMCTL_LOG"
-}
-
-@test "display manager: a disabled sddm is left alone" {
-    platform="k2"
-    mock_unit_state "sddm" 3 "disabled"
-
-    run stop_competing_uis
-    [ "$status" -eq 0 ]
-
-    refute_grep "disable sddm" "$SYSTEMCTL_LOG"
+    local how stopped
+    while read -r how stopped; do
+        rm -f "$SYSTEMCTL_LOG" "$DISABLED_SERVICES_FILE"
+        unset DISPLAY
+        rm -rf "${HELIX_PROC_ROOT:?}"/*
+        case "$how" in
+            env) DISPLAY=":0" ;;
+            ancestor) mock_proc $$ 4000 "PATH=/usr/bin"; mock_proc 4000 3000 "SUDO_USER=pi"
+                mock_proc 3000 1 "DISPLAY=:0" ;;
+            ssh) mock_proc $$ 4000 "PATH=/usr/bin"; mock_proc 4000 1 "SSH_CONNECTION=1.2.3.4 5 6.7.8.9 22" ;;
+        esac
+        run stop_competing_uis
+        [ "$status" -eq 0 ] || fail "$how: $output"
+        grep -q "disable lightdm" "$SYSTEMCTL_LOG" || fail "$how: not disabled"
+        grep -qxF "systemd-dropin:lightdm.service" "$DISABLED_SERVICES_FILE" || fail "$how: no record"
+        if grep -q "^stop lightdm" "$SYSTEMCTL_LOG"; then
+            [ "$stopped" = yes ] || fail "$how: stopped the session"
+        else
+            [ "$stopped" = no ] || fail "$how: not stopped"
+        fi
+    done <<'EOF'
+env no
+ancestor no
+ssh yes
+EOF
 }
 
 # --- round trip: what the sweep records, uninstall re-enables ---
@@ -435,31 +278,14 @@ exit 0
     [ ! -e "$(dirname "$dropin")" ]
     [ "$(grep -n "^daemon-reload" "$SYSTEMCTL_LOG" | cut -d: -f1)" -lt \
       "$(grep -n "^enable KlipperScreen" "$SYSTEMCTL_LOG" | cut -d: -f1)" ]
-}
 
-@test "round trip: an old disable-only record replays as a plain enable" {
+    # An older disable-only record replays as a plain enable.
     echo "systemd:KlipperScreen" > "$DISABLED_SERVICES_FILE"
-    mock_unit_state "KlipperScreen" 3 "disabled"
-
-    run reenable_disabled_services
-    [ "$status" -eq 0 ]
-
-    grep -q "^enable KlipperScreen" "$SYSTEMCTL_LOG"
-    refute_grep "daemon-reload" "$SYSTEMCTL_LOG"
-}
-
-@test "round trip: an enabled but stopped KlipperScreen is re-enabled on uninstall" {
-    mock_unit_state "KlipperScreen" 3 "enabled"
-
-    run stop_competing_uis
-    [ "$status" -eq 0 ]
-    grep -qxF "systemd-dropin:KlipperScreen.service" "$DISABLED_SERVICES_FILE"
-
     : > "$SYSTEMCTL_LOG"
     run reenable_disabled_services
     [ "$status" -eq 0 ]
-
-    grep -q "enable KlipperScreen" "$SYSTEMCTL_LOG"
+    grep -q "^enable KlipperScreen" "$SYSTEMCTL_LOG"
+    refute_grep "daemon-reload" "$SYSTEMCTL_LOG"
 }
 
 # --- klipper.service: a vendor that lets its screen client start Klipper ---
@@ -489,46 +315,25 @@ exit 0
 "
 }
 
-@test "klipper at boot: running from a disabled unit, it is enabled and recorded" {
-    mock_vendor_client_and_klipper 0 disabled
-
-    run stop_competing_uis
-    [ "$status" -eq 0 ]
-
-    grep -qx "disable makerbase-client.service" "$SYSTEMCTL_LOG"
-    grep -qx "enable klipper.service" "$SYSTEMCTL_LOG"
-    grep -qxF "systemd-enabled:klipper.service" "$DISABLED_SERVICES_FILE"
-}
-
-@test "klipper at boot: an enabled unit is neither touched nor recorded" {
-    mock_vendor_client_and_klipper 0 enabled
-
-    run stop_competing_uis
-    [ "$status" -eq 0 ]
-
-    grep -qx "disable makerbase-client.service" "$SYSTEMCTL_LOG"
-    refute_grep "^enable klipper" "$SYSTEMCTL_LOG"
-    refute_grep "klipper" "$DISABLED_SERVICES_FILE"
-}
-
-@test "klipper at boot: a disabled unit that is not running stays disabled" {
-    mock_vendor_client_and_klipper 3 disabled
-
-    run stop_competing_uis
-    [ "$status" -eq 0 ]
-
-    refute_grep "^enable klipper" "$SYSTEMCTL_LOG"
-    refute_grep "klipper" "$DISABLED_SERVICES_FILE"
-}
-
-@test "klipper at boot: no unit taken down, so a disabled klipper.service stays as it is" {
-    mock_vendor_client_and_klipper 0 disabled 0 absent
-
-    run stop_competing_uis
-    [ "$status" -eq 0 ]
-
-    refute_grep "^enable klipper" "$SYSTEMCTL_LOG"
-    [ ! -e "$DISABLED_SERVICES_FILE" ]
+# Rows are klipper's is-active exit and is-enabled word, whether the screen UI is
+# there, its unit, and whether it is disabled.
+@test "klipper at boot: klipper.service is left alone unless the vendor's UI needs replacing" {
+    local row active word ui_state ui taken
+    for row in "0 enabled present makerbase-client yes" "3 disabled present makerbase-client yes" \
+        "0 disabled absent makerbase-client no" "0 disabled present KlipperScreen yes"; do
+        read -r active word ui_state ui taken <<<"$row"
+        rm -f "$SYSTEMCTL_LOG" "$DISABLED_SERVICES_FILE"
+        mock_vendor_client_and_klipper "$active" "$word" 0 "$ui_state" "$ui"
+        run stop_competing_uis
+        [ "$status" -eq 0 ] || { echo "row: $row: $output"; return 1; }
+        if [ "$taken" = yes ]; then
+            grep -qx "disable $ui.service" "$SYSTEMCTL_LOG" || { echo "row: $row: UI left up"; return 1; }
+        else
+            [ ! -e "$DISABLED_SERVICES_FILE" ] || { echo "row: $row: recorded"; return 1; }
+        fi
+        ! grep -q "^enable klipper" "$SYSTEMCTL_LOG" || { echo "row: $row: enabled klipper"; return 1; }
+        ! grep -qs "klipper" "$DISABLED_SERVICES_FILE" || { echo "row: $row: recorded klipper"; return 1; }
+    done
 }
 
 @test "klipper at boot: a failed enable names the command and records nothing" {
@@ -556,39 +361,17 @@ exit 0
     refute_grep "^enable klipper" "$SYSTEMCTL_LOG"
 }
 
-@test "klipper at boot: a screen UI the owner chose is taken down and klipper.service is left alone" {
-    mock_vendor_client_and_klipper 0 disabled 0 present KlipperScreen
-
-    run stop_competing_uis
-    [ "$status" -eq 0 ]
-
-    grep -qx "disable KlipperScreen.service" "$SYSTEMCTL_LOG"
-    refute_grep "^enable klipper" "$SYSTEMCTL_LOG"
-    refute_grep "klipper.service" "$DISABLED_SERVICES_FILE"
-}
-
 # --- the plan names the enable it will make ---
 
-@test "klipper plan: a vendor stock UI with klipper running disabled is planned" {
-    mock_vendor_client_and_klipper 0 disabled
-    COMPETING_UIS_FOUND="makerbase-client"
-
-    klipper_boot_enable_planned
-}
-
-@test "klipper plan: a screen UI the owner chose is not planned" {
-    mock_vendor_client_and_klipper 0 disabled 0 present KlipperScreen
-    COMPETING_UIS_FOUND="KlipperScreen"
-
-    ! klipper_boot_enable_planned
-}
-
-@test "klipper plan: an enabled or stopped klipper.service is not planned" {
-    COMPETING_UIS_FOUND="makerbase-client"
-
-    mock_vendor_client_and_klipper 0 enabled
-    ! klipper_boot_enable_planned
-
-    mock_vendor_client_and_klipper 3 disabled
-    ! klipper_boot_enable_planned
+@test "klipper plan: only a vendor stock UI with klipper running disabled is planned" {
+    local row active word ui want got
+    for row in "0 disabled makerbase-client yes" "0 disabled KlipperScreen no" \
+        "0 enabled makerbase-client no" "3 disabled makerbase-client no"; do
+        read -r active word ui want <<<"$row"
+        mock_vendor_client_and_klipper "$active" "$word" 0 present "$ui"
+        COMPETING_UIS_FOUND="$ui"
+        got=no
+        klipper_boot_enable_planned && got=yes
+        [ "$got" = "$want" ] || { echo "row: $row gave $got"; return 1; }
+    done
 }

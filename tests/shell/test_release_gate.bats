@@ -1,6 +1,5 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # scripts/release-gate.sh in a scratch repo, with a fake make that records its
 # arguments and leaves behind what a cross build would, and a pass-through helix-claim.
 
@@ -57,7 +56,7 @@ FAKE
 }
 
 @test "a clean packaged build passes every step" {
-    run scripts/release-gate.sh
+    RELEASE_GATE_TARGETS="mips pi k2" run scripts/release-gate.sh
     [ "$status" -eq 0 ] || fail "$output"
     [[ "$output" == *"RELEASE GATE: PASS"* ]] || fail "$output"
     for s in version installer release-health mips:build mips:package mips:binaries mips:no-mocks; do
@@ -65,6 +64,8 @@ FAKE
     done
     grep -qx -- "--no-print-directory mips-docker HELIX_PACKAGING=1" "$MAKE_ARGS_FILE" || fail "$(cat "$MAKE_ARGS_FILE")"
     grep -qx -- "--no-print-directory release-mips" "$MAKE_ARGS_FILE" || fail "$(cat "$MAKE_ARGS_FILE")"
+    grep -qx -- "--no-print-directory pi-all-docker HELIX_PACKAGING=1" "$MAKE_ARGS_FILE" || fail "$(cat "$MAKE_ARGS_FILE")"
+    grep -qx -- "--no-print-directory k2-docker HELIX_PACKAGING=1" "$MAKE_ARGS_FILE" || fail "$(cat "$MAKE_ARGS_FILE")"
 }
 
 @test "a link failure fails the gate and skips the rest of that target" {
@@ -76,71 +77,30 @@ FAKE
     ! grep -q release-mips "$MAKE_ARGS_FILE" || fail "packaged a failed build"
 }
 
-@test "mock symbols in a packaged binary fail the gate" {
-    FAKE_BUILD=mocks run scripts/release-gate.sh heavy
-    [ "$status" -ne 0 ] || fail "$output"
-    echo "$output" | grep -qE "^  FAIL  mips:no-mocks " || fail "$output"
+@test "mock symbols in a packaged binary, or a splash without its watchdog, fail the gate" {
+    local build stage
+    for build in "mocks mips:no-mocks" "nowatchdog mips:binaries"; do
+        read -r build stage <<< "$build"
+        rm -rf build
+        FAKE_BUILD=$build run scripts/release-gate.sh heavy
+        [ "$status" -ne 0 ] && echo "$output" | grep -qE "^  FAIL  $stage " || { echo "row $build: $output"; return 1; }
+    done
 }
 
-@test "a splash without its watchdog fails the gate" {
-    FAKE_BUILD=nowatchdog run scripts/release-gate.sh heavy
-    [ "$status" -ne 0 ] || fail "$output"
-    echo "$output" | grep -qE "^  FAIL  mips:binaries " || fail "$output"
-}
-
-@test "each target builds through the docker target Release builds it with" {
-    RELEASE_GATE_TARGETS="pi k2" run scripts/release-gate.sh heavy
-    [ "$status" -eq 0 ] || fail "$output"
-    grep -qx -- "--no-print-directory pi-all-docker HELIX_PACKAGING=1" "$MAKE_ARGS_FILE" || fail "$(cat "$MAKE_ARGS_FILE")"
-    grep -qx -- "--no-print-directory k2-docker HELIX_PACKAGING=1" "$MAKE_ARGS_FILE" || fail "$(cat "$MAKE_ARGS_FILE")"
-}
-
-@test "a version with no changelog entry fails" {
-    echo "2.0.1" >VERSION.txt
-    run scripts/release-gate.sh fast
-    [ "$status" -ne 0 ] || fail "$output"
-    [[ "$output" == *"no '## [2.0.1] - <date>' entry"* ]] || fail "$output"
-}
-
-@test "a stable version with no Play Store text fails before the tag" {
-    rm android/whatsnew/2.0.0.txt
-    run scripts/release-gate.sh fast
-    [ "$status" -ne 0 ] || fail "$output"
-    echo "$output" | grep -qE "^  FAIL  whatsnew " || fail "$output"
-    grep -q "android/whatsnew/2.0.0.txt is missing" build/release-gate/whatsnew.log || fail "$(cat build/release-gate/whatsnew.log)"
-}
-
-@test "a version that is already tagged fails" {
-    git tag v2.0.0
-    run scripts/release-gate.sh fast
-    [ "$status" -ne 0 ] || fail "$output"
-    [[ "$output" == *"tag v2.0.0 already exists"* ]] || fail "$output"
-}
-
-@test "an unknown tier is refused" {
-    run scripts/release-gate.sh medium
-    [ "$status" -eq 2 ] || fail "$output"
-}
-
-@test "the fast tier runs release-health and keeps its output in the step log" {
-    run scripts/release-gate.sh fast
-    [ "$status" -eq 0 ] || fail "$output"
-    echo "$output" | grep -qE "^  PASS  release-health " || fail "$output"
-    grep -q "release-health ran" build/release-gate/release-health.log || fail "no step log"
-}
-
-@test "RELEASE_HEALTH=0 skips release-health" {
-    RELEASE_HEALTH=0 run scripts/release-gate.sh fast
-    [ "$status" -eq 0 ] || fail "$output"
-    echo "$output" | grep -qE "^  SKIP  release-health " || fail "$output"
-    [ ! -e build/release-gate/release-health.log ] || fail "ran anyway"
-}
-
-@test "release-health warnings show on its row, which still passes" {
-    printf '#!/usr/bin/env bash\necho "WARN a"\necho "WARN b"\n' >scripts/release-health.sh
-    run scripts/release-gate.sh fast
-    [ "$status" -eq 0 ] || fail "$output"
-    echo "$output" | grep -qE "^  PASS  release-health \(2 warnings\) " || fail "$output"
+@test "no changelog entry, no Play Store text, an existing tag or the wrong channel each fail" {
+    local damage says
+    while IFS='|' read -r damage says; do
+        set_release 2.0.0 stable
+        git tag -d v2.0.0 >/dev/null 2>&1 || true
+        eval "$damage"
+        run scripts/release-gate.sh fast
+        [ "$status" -ne 0 ] && [[ "$output" == *"$says"* ]] || { echo "row $damage: $output"; return 1; }
+    done <<'ROWS'
+echo 2.0.1 >VERSION.txt|no '## [2.0.1] - <date>' entry
+rm android/whatsnew/2.0.0.txt|FAIL  whatsnew
+git tag v2.0.0|tag v2.0.0 already exists
+echo beta >RELEASE_CHANNEL|set RELEASE_CHANNEL to stable
+ROWS
 }
 
 # A tag's channel comes from RELEASE_CHANNEL, so the version stage refuses a
@@ -151,32 +111,4 @@ set_release() {
     echo "$channel" >RELEASE_CHANNEL
     printf '## [%s] - 2026-10-07\n\n[%s]: https://example/compare/v1.9.0...v%s\n' "$v" "$v" "$v" >CHANGELOG.md
     echo "Text." >"android/whatsnew/$v.txt"
-}
-
-@test "a plain version on a beta channel fails the version stage" {
-    set_release 2.0.0 beta
-    run scripts/release-gate.sh fast
-    [ "$status" -ne 0 ] || fail "$output"
-    echo "$output" | grep -qE "^  FAIL  version " || fail "$output"
-    [[ "$output" == *"set RELEASE_CHANNEL to stable"* ]] || fail "$output"
-}
-
-@test "a plain version on the stable channel passes the version stage" {
-    set_release 2.0.0 stable
-    run scripts/release-gate.sh fast
-    echo "$output" | grep -qE "^  PASS  version " || fail "$output"
-}
-
-@test "a suffixed version on the stable channel fails the version stage" {
-    set_release 2.0.0-rc.1 stable
-    run scripts/release-gate.sh fast
-    [ "$status" -ne 0 ] || fail "$output"
-    echo "$output" | grep -qE "^  FAIL  version " || fail "$output"
-    [[ "$output" == *"prerelease suffix"* ]] || fail "$output"
-}
-
-@test "a suffixed version on the beta channel passes the version stage" {
-    set_release 2.0.0-rc.1 beta
-    run scripts/release-gate.sh fast
-    echo "$output" | grep -qE "^  PASS  version " || fail "$output"
 }

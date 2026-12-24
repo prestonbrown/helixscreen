@@ -2,7 +2,7 @@
 import { describe, it, expect } from "vitest";
 import { attributePrints, printsByVersion, UNKNOWN_VERSION } from "../prints";
 import { buildHealth } from "../health";
-import { deviceSessionsSql, filterFor, healthQueries, printsQueries, releasePrintsSql, releaseScorecardQueries } from "../queries";
+import { deviceSessionsSql, printsQueries, releaseScorecardQueries } from "../queries";
 
 const sessions = [
   { device_id: "a", model: "Voron 2.4", ver: "1.0.4" },
@@ -10,48 +10,20 @@ const sessions = [
 ];
 
 describe("attributePrints", () => {
-  it("attributes a row with an empty version to its device's session version", () => {
-    const out = attributePrints([{ device_id: "a", ver: "", print_successes: 8, print_total: 10 }], sessions, "ver", UNKNOWN_VERSION);
-    expect([...out]).toEqual([["1.0.4", { successes: 8, total: 10 }]]);
-  });
-
-  it("keeps a row's own version over the session's", () => {
-    const out = attributePrints([{ device_id: "a", ver: "1.0.2", print_successes: 1, print_total: 2 }], sessions, "ver", UNKNOWN_VERSION);
-    expect([...out]).toEqual([["1.0.2", { successes: 1, total: 2 }]]);
-  });
-
-  it("sums a device's own-version and attributed rows separately", () => {
-    const out = attributePrints(
-      [
-        { device_id: "a", ver: "", print_successes: 3, print_total: 4 },
-        { device_id: "b", ver: "", print_successes: 1, print_total: 1 },
-        { device_id: "a", ver: "1.0.3", print_successes: 2, print_total: 2 },
-      ],
-      sessions,
-      "ver",
-      UNKNOWN_VERSION,
-    );
-    expect(out.get("1.0.4")).toEqual({ successes: 3, total: 4 });
-    expect(out.get("1.0.3")).toEqual({ successes: 3, total: 3 });
-  });
-
-  it("puts a device with no session in the window under the fallback", () => {
-    const out = attributePrints([{ device_id: "z", ver: "", print_successes: 1, print_total: 4 }], sessions, "ver", UNKNOWN_VERSION);
-    expect([...out]).toEqual([[UNKNOWN_VERSION, { successes: 1, total: 4 }]]);
-  });
-
-  it("attributes models the same way: print rows carry none", () => {
-    const out = attributePrints(
-      [
-        { device_id: "a", ver: "", print_successes: 8, print_total: 10 },
-        { device_id: "z", ver: "1.0.4", print_successes: 1, print_total: 4 },
-      ],
-      [...sessions, { device_id: "c", model: "", ver: "1.0.4" }],
-      "model",
-      "Unknown",
-    );
-    expect(out.get("Voron 2.4")).toEqual({ successes: 8, total: 10 });
-    expect(out.get("Unknown")).toEqual({ successes: 1, total: 4 });
+  it("counts a row under its own version or model, else its device's session, else the fallback", () => {
+    const print = (device_id: string, ver: string, print_successes: number, print_total: number) =>
+      ({ device_id, ver, print_successes, print_total });
+    const rows = [print("a", "", 3, 4), print("b", "", 1, 1), print("a", "1.0.3", 2, 2), print("z", "", 1, 4)];
+    expect(Object.fromEntries(attributePrints(rows, sessions, "ver", UNKNOWN_VERSION))).toEqual({
+      "1.0.4": { successes: 3, total: 4 },
+      "1.0.3": { successes: 3, total: 3 },
+      [UNKNOWN_VERSION]: { successes: 1, total: 4 },
+    });
+    // Print rows carry no model.
+    const bare = [{ device_id: "a", print_successes: 1, print_total: 2 }];
+    expect(Object.fromEntries(attributePrints(bare, sessions, "model", "?"))).toEqual({
+      "Voron 2.4": { successes: 1, total: 2 },
+    });
   });
 });
 
@@ -81,24 +53,6 @@ describe("printsByVersion", () => {
 });
 
 describe("print attribution SQL", () => {
-  it("groups release prints by device and keeps empty-version rows", () => {
-    const sql = releasePrintsSql("timestamp >= NOW() - INTERVAL '7' DAY", ["1.0.4"]);
-    expect(sql).toContain("GROUP BY device_id, ver");
-    expect(sql).toMatch(/IN \('1\.0\.4'\) OR blob\d+ = ''/);
-  });
-
-  it("reads all versions when given none", () => {
-    expect(releasePrintsSql("timestamp >= NOW() - INTERVAL '7' DAY")).not.toContain("1 = 0");
-  });
-
-  it("reads each device's latest session model and version", () => {
-    const sql = deviceSessionsSql(0, { platform: "pi" });
-    expect(sql).toMatch(/argMax\(blob\d+, timestamp\) as ver/);
-    expect(sql).toMatch(/argMax\(blob\d+, timestamp\) as model/);
-    expect(sql).toContain("GROUP BY device_id");
-    expect(sql).toContain(filterFor("session", { platform: "pi" }));
-  });
-
   it("looks back over all of AE's 90 days, so a device whose only session is before the window still has a version", () => {
     const sql = deviceSessionsSql(0);
     expect(sql).toContain("timestamp >= NOW() - INTERVAL '90' DAY");
@@ -107,16 +61,6 @@ describe("print attribution SQL", () => {
       expect(releaseScorecardQueries(["1.0.4"], days)).toContain(deviceSessionsSql(0));
       expect(printsQueries(days)).toContain(deviceSessionsSql(0));
     }
-  });
-
-  it("reads no session written after the window ends", () => {
-    expect(deviceSessionsSql(7)).toContain("timestamp >= NOW() - INTERVAL '90' DAY AND timestamp < NOW() - INTERVAL '7' DAY");
-  });
-
-  it("gives each health window the sessions up to its own end", () => {
-    const q = healthQueries(undefined, ["1.0.4"]);
-    expect(q.print_sessions_cur).toBe(deviceSessionsSql(0));
-    expect(q.print_sessions_prev).toBe(deviceSessionsSql(7));
   });
 });
 

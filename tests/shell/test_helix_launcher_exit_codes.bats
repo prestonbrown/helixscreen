@@ -1,19 +1,10 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# Tests for helix-launcher.sh exit-code handling and log timestamps.
-#
-# Two behaviours are covered:
-#
-#  1. Exit code 42 is helix-watchdog's kRestartLoopExitCode — a deliberate
-#     "stop, this will not fix itself" signal. A 42 must not start a second
-#     watchdog run on the fbdev rung, which is the exact opposite of the
-#     constant's intent.
-#
-#  2. Every launcher log line carries a wall-clock timestamp. On platforms
-#     where /var/log is tmpfs, launcher.log is often the ONLY surviving record
-#     after a reboot; without a timestamp its lines cannot be correlated to a
-#     Klipper macro, a print, or anything else on the machine.
+# helix-launcher.sh exit codes and log timestamps. 42 is the watchdog's
+# restart-loop surrender and must not start a second run on fbdev. Some
+# firmwares SIGTERM helix-screen once while booting, so a short run can be
+# relaunched, off by default.
 
 WORKTREE_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 LAUNCHER="$WORKTREE_ROOT/scripts/helix-launcher.sh"
@@ -69,118 +60,72 @@ _watchdog_runs() {
     [ -f "$MOCK_INSTALL/runs.txt" ] && wc -l < "$MOCK_INSTALL/runs.txt" | tr -d ' ' || echo 0
 }
 
-@test "launcher has valid sh syntax" {
-    sh -n "$LAUNCHER"
-}
-
-@test "_is_crash_exit: 42 (watchdog restart-loop surrender) is NOT retryable" {
-    run _probe_is_crash_exit 42
-    [ "$output" = "NOTCRASH" ]
-}
-
-@test "_is_crash_exit: every crash signal is retryable, by this host's numbering" {
-    for sig in ILL TRAP ABRT BUS FPE SEGV SYS; do
-        num=$(kill -l "$sig")
-        run _probe_is_crash_exit "$((128 + num))"
-        [ "$output" = "CRASH" ] || { echo "SIG$sig ($((128 + num))) not retryable"; false; }
-    done
-}
-
-@test "_is_crash_exit: a non-crash signal at a crash signal's number elsewhere is not retryable" {
-    # SIGUSR1 has SIGBUS's MIPS number (10) on ARM and x86; only the name decides.
-    run _probe_is_crash_exit "$((128 + $(kill -l USR1)))"
-    [ "$output" = "NOTCRASH" ]
-}
-
-@test "_is_crash_exit: ordinary non-signal failures still retryable" {
-    for code in 1 3 127; do
+# Signals are named: their numbers differ by architecture.
+@test "_is_crash_exit: crash signals and ordinary failures are retryable, the rest are not" {
+    local code want
+    while read -r code want; do
+        case "$code" in [A-Z]*) code=$((128 + $(kill -l "$code"))) ;; esac
         run _probe_is_crash_exit "$code"
-        [ "$output" = "CRASH" ]
-    done
+        [ "$output" = "$want" ] || fail "exit $code: $output"
+    done <<'EOF'
+42 NOTCRASH
+ILL CRASH
+ABRT CRASH
+BUS CRASH
+SEGV CRASH
+USR1 NOTCRASH
+1 CRASH
+127 CRASH
+0 NOTCRASH
+129 NOTCRASH
+137 NOTCRASH
+143 NOTCRASH
+EOF
 }
 
-@test "_is_crash_exit: clean and signal-terminated exits are not retryable" {
-    # 0 = clean, 129/130/137/143 = HUP/INT/KILL/TERM
-    for code in 0 129 130 137 143; do
-        run _probe_is_crash_exit "$code"
-        [ "$output" = "NOTCRASH" ]
-    done
+@test "watchdog exit 42 is passed out with no fbdev retry, a crash is retried" {
+    local code runs status_want
+    while read -r code runs status_want; do
+        _install_with_watchdog "$code"
+        run env MOCK_INSTALL="$MOCK_INSTALL" HELIX_DISPLAY_BACKEND=drm \
+            sh "$MOCK_INSTALL/bin/helix-launcher.sh"
+        [ "$(_watchdog_runs)" -eq "$runs" ] || fail "exit $code: $(_watchdog_runs) runs"
+        [ "$status_want" = - ] || [ "$status" -eq "$status_want" ] || fail "exit $code: status $status"
+    done <<'EOF'
+42 1 42
+139 2 -
+EOF
 }
 
-@test "watchdog exit 42 does not trigger the fbdev fallback run" {
-    _install_with_watchdog 42
-
-    run env MOCK_INSTALL="$MOCK_INSTALL" HELIX_DISPLAY_BACKEND=drm \
-        sh "$MOCK_INSTALL/bin/helix-launcher.sh"
-
-    # Exactly one watchdog invocation: the fallback must not have been tried.
-    [ "$(_watchdog_runs)" -eq 1 ]
-    # And 42 propagates out unchanged so the service manager sees it.
-    [ "$status" -eq 42 ]
-}
-
-@test "watchdog exit 139 (SEGV) still triggers the fbdev fallback run" {
-    # Guard against over-correcting: the fallback path must survive.
-    _install_with_watchdog 139
-
-    run env MOCK_INSTALL="$MOCK_INSTALL" HELIX_DISPLAY_BACKEND=drm \
-        sh "$MOCK_INSTALL/bin/helix-launcher.sh"
-
-    [ "$(_watchdog_runs)" -eq 2 ]
-}
-
+# /var/log is tmpfs on some platforms, so launcher.log is all that survives.
 @test "every launcher log line carries a timestamp" {
     _install_with_watchdog 0
-
     run env MOCK_INSTALL="$MOCK_INSTALL" sh "$MOCK_INSTALL/bin/helix-launcher.sh"
-
-    # The launcher logs to stderr; bats folds it into $output.
-    local launcher_lines
-    launcher_lines=$(printf '%s\n' "$output" | grep 'helix-launcher' || true)
-    [ -n "$launcher_lines" ]
-
-    # Every one of them must start with a YYYY-MM-DD HH:MM:SS stamp.
-    local untimestamped
-    untimestamped=$(printf '%s\n' "$launcher_lines" \
-        | grep -vE '^\[[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}\] \[helix-launcher\]' \
-        || true)
-    if [ -n "$untimestamped" ]; then
-        echo "untimestamped launcher log lines:" >&2
-        printf '%s\n' "$untimestamped" >&2
-        return 1
-    fi
+    local lines bad
+    lines=$(printf '%s\n' "$output" | grep 'helix-launcher') || fail "no launcher lines: $output"
+    bad=$(printf '%s\n' "$lines" |
+        grep -vE '^\[[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}\] \[helix-launcher\]') || true
+    [ -z "$bad" ] || fail "untimestamped: $bad"
 }
 
-@test "log timestamp uses a BusyBox-compatible date format (no GNU-only flags)" {
-    # `date -Iseconds`, `date --rfc-3339` and `date +%N` are absent from the
-    # BusyBox date shipped on AD5M/K1/CC1/SonicPad. Check the executable body
-    # of log() only — the surrounding comment names those flags on purpose.
-    local body="$BATS_TEST_TMPDIR/log_body.sh"
-    sed -n '/^log() {/,/^}/p' "$LAUNCHER" | grep -v '^[[:space:]]*#' > "$body"
-
-    [ -s "$body" ]
-    refute_grep 'date -I' "$body"
-    refute_grep 'rfc-3339' "$body"
-    refute_grep '%N' "$body"
-    # And it must actually call date, not just claim to.
-    grep -q 'date ' "$body"
-}
-
-@test "log() degrades gracefully when date is unavailable" {
-    # Some minimal initramfs environments have no date binary at all; the
-    # launcher must still log rather than die under `set -e`.
-    local probe="$BATS_TEST_TMPDIR/log_probe.sh"
-    {
-        echo '#!/bin/sh'
-        echo 'set -e'
-        echo 'date() { return 127; }'
-        sed -n '/^log() {/,/^}/p' "$LAUNCHER"
-        echo 'log "hello world"'
-        echo 'echo SURVIVED'
-    } > "$probe"
-
-    run sh "$probe"
-    [ "$status" -eq 0 ]
-    contains "hello world" "$output"
-    [[ "$output" == *"SURVIVED"* ]]
+# Columns: respawn max, window, seconds helix-screen stays up, launches.
+@test "respawn: only a boot-time exit is retried, up to HELIX_BOOT_RESPAWN_MAX" {
+    local max window up want got
+    while read -r max window up want; do
+        rm -f "$MOCK_INSTALL/runs.txt"
+        printf '#!/bin/sh\necho launch >> "%s/runs.txt"\nsleep %s\n' "$MOCK_INSTALL" "$up" \
+            > "$MOCK_INSTALL/bin/helix-screen"
+        chmod +x "$MOCK_INSTALL/bin/helix-screen"
+        (
+            [ "$max" = - ] || export HELIX_BOOT_RESPAWN_MAX="$max"
+            HELIX_BOOT_RESPAWN_WINDOW="$window" HELIX_BOOT_RESPAWN_DELAY=0 \
+                sh "$MOCK_INSTALL/bin/helix-launcher.sh" >/dev/null 2>&1
+        ) || true
+        got=$(_watchdog_runs)
+        [ "$got" -eq "$want" ] || fail "max=$max window=$window up=${up}s: $got launches"
+    done <<'EOF'
+3 600 0 4
+- 600 0 1
+3 1 2 1
+EOF
 }

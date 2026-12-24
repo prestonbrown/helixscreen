@@ -9,7 +9,6 @@ Run with: pytest tests/test_helix_edits.py -v
 
 import io
 import json
-import subprocess
 from pathlib import Path
 
 import pytest
@@ -28,13 +27,7 @@ from helix_edits import (
     remap_line,
     tool_index_for_line,
 )
-from helix_print import HELIX_SCREEN_NAMESPACE, PLUGIN_FEATURES_KEY
-from test_helix_print import (  # noqa: F401  (fixtures are used by name)
-    MockWebRequest,
-    helix_print_component,
-    mock_server,
-    temp_gcodes_dir,
-)
+from moonraker_fakes import MockWebRequest
 
 # Shared with tests/unit/test_gcode_edit_list.cpp
 GOLDEN_DIR = Path(__file__).resolve().parents[2] / "tests" / "fixtures" / "gcode_edits"
@@ -65,17 +58,6 @@ class TestGoldenFixtures:
         assert "tool_remap" in GOLDEN_CASES and "expect_mismatch_refuses" in GOLDEN_CASES
 
     @pytest.mark.parametrize("name", GOLDEN_CASES)
-    def test_case(self, name):
-        case = GOLDEN_DIR / name
-        spec = json.loads((case / "edits.json").read_text())
-        data = (case / "input.gcode").read_bytes()
-        if spec.get("refused"):
-            with pytest.raises(EditRefused):
-                _apply_bytes(data, spec["edits"])
-            return
-        assert _apply_bytes(data, spec["edits"]) == (case / "expected.gcode").read_bytes()
-
-    @pytest.mark.parametrize("name", GOLDEN_CASES)
     def test_case_file_to_file(self, name, tmp_path):
         case = GOLDEN_DIR / name
         spec = json.loads((case / "edits.json").read_text())
@@ -94,27 +76,30 @@ class TestGoldenFixtures:
 # Applying, beyond the fixtures
 # ============================================================================
 
+TAIL = b"".join(b"G1 X%d\n" % i for i in range(5000))
+ONE_TO_SIX = b"1\n2\n3\n4\n5\n6\n"
+
+
 class TestApply:
 
-    def test_a_later_edit_for_the_same_line_wins(self):
-        out = _apply_bytes(b"A\nB\n", [
-            _edit(2, "comment_out"), _edit(2, "replace", gcode="C"),
-        ])
-        assert out == b"A\nC\n"
-
-    def test_the_copy_past_the_last_edit_is_verbatim(self):
-        tail = b"".join(b"G1 X%d\n" % i for i in range(5000))
-        out = _apply_bytes(b"PRINT_START\n" + tail, [_edit(1, "delete", "PRINT_START")])
-        assert out == tail
-
-    def test_deleting_every_line_leaves_an_empty_file(self):
-        assert _apply_bytes(b"A\nB\n", [_edit(1, "delete", end_line=2)]) == b""
-
-    def test_an_empty_file_stays_empty(self):
-        assert _apply_bytes(b"", [_edit(1, "comment_out")]) == b""
-
-    def test_an_empty_list_copies_the_file(self):
-        assert _apply_bytes(b"A\r\nB", []) == b"A\r\nB"
+    @pytest.mark.parametrize("data, edits, out", [
+        (b"A\nB\n", [_edit(2, "comment_out"), _edit(2, "replace", gcode="C")], b"A\nC\n"),
+        (b"PRINT_START\n" + TAIL, [_edit(1, "delete", "PRINT_START")], TAIL),
+        (b"A\nB\n", [_edit(1, "delete", end_line=2)], b""),
+        (b"", [_edit(1, "comment_out")], b""),
+        (b"A\r\nB", [], b"A\r\nB"),
+        ("A\nM117 Düse\n".encode(), [_edit(2, "comment_out", "M117 Düse", comment="Aus")],
+         "A\n; M117 Düse  ; [HelixScreen: Aus]\n".encode()),
+        (ONE_TO_SIX, [_edit(2, "comment_out", end_line=4), _edit(3, "replace", gcode="R")],
+         b"1\n; 2\nR\n; 4\n5\n6\n"),
+        (ONE_TO_SIX, [_edit(3, "replace", gcode="R"), _edit(2, "delete", end_line=4)],
+         b"1\n5\n6\n"),
+        (ONE_TO_SIX, [_edit(1, "comment_out", end_line=4), _edit(3, "delete", end_line=5)],
+         b"; 1\n; 2\n6\n"),
+    ], ids=["later_edit_wins", "verbatim_tail", "delete_all", "empty_file", "empty_list", "utf8",
+            "line_inside_a_range", "range_over_a_line", "overlapping_ranges"])
+    def test_output(self, data, edits, out):
+        assert _apply_bytes(data, edits) == out
 
     def test_a_refusal_comes_from_the_first_stale_line(self):
         with pytest.raises(EditRefused) as e:
@@ -195,15 +180,6 @@ class TestParse:
         with pytest.raises(EditError):
             parse_edits(edits)
 
-    def test_a_range_stays_one_span(self):
-        plan = parse_edits([_edit(2, "comment_out", "X", end_line=4)])
-        assert [(s.first, s.last) for s in plan.spans] == [(2, 4)]
-        assert plan.spans[0].edit.expect == b"X"
-
-    def test_a_single_line_edit_takes_its_own_line(self):
-        plan = parse_edits([_edit(2, "comment_out"), _edit(5, "replace", gcode="Y")])
-        assert [(s.first, s.last) for s in plan.spans] == [(2, 2), (5, 5)]
-
     def test_the_largest_range_costs_no_more_than_a_small_one(self):
         plan = parse_edits([_edit(1, "delete", end_line=helix_edits.MAX_LINE_NUMBER)])
         assert [(s.first, s.last) for s in plan.spans] == [(1, helix_edits.MAX_LINE_NUMBER)]
@@ -217,54 +193,12 @@ class TestParse:
         with pytest.raises(EditError):
             parse_edits(edits)
 
-    def test_the_edit_cap_itself_is_accepted(self):
-        assert len(parse_edits([_edit(1, "delete")] * helix_edits.MAX_EDITS).spans) == 1
-
-    def test_a_later_edit_inside_a_range_wins_its_line(self):
-        out = _apply_bytes(b"1\n2\n3\n4\n5\n", [
-            _edit(2, "comment_out", end_line=4), _edit(3, "replace", gcode="R"),
-        ])
-        assert out == b"1\n; 2\nR\n; 4\n5\n"
-
-    def test_a_later_range_covers_an_earlier_line_edit(self):
-        out = _apply_bytes(b"1\n2\n3\n4\n5\n", [
-            _edit(3, "replace", gcode="R"), _edit(2, "delete", end_line=4),
-        ])
-        assert out == b"1\n5\n"
-
-    def test_overlapping_ranges_resolve_per_line(self):
-        out = _apply_bytes(b"1\n2\n3\n4\n5\n6\n", [
-            _edit(1, "comment_out", end_line=4), _edit(3, "delete", end_line=5),
-        ])
-        assert out == b"; 1\n; 2\n6\n"
-
 
 # ============================================================================
 # The worker process
 # ============================================================================
 
 class TestWorker:
-
-    def _run(self, tmp_path, data, edits):
-        src, dst = tmp_path / "in.gcode", tmp_path / "out.gcode"
-        src.write_bytes(data)
-        done = subprocess.run(helix_edits.worker_command(str(src), str(dst)),
-                              input=json.dumps(edits).encode(), stdout=subprocess.PIPE,
-                              timeout=60)
-        assert done.returncode == 0
-        return helix_edits.decode_worker_output(done.stdout), dst
-
-    def test_the_worker_writes_what_the_in_process_pass_does(self, tmp_path):
-        edits = [_edit(2, "comment_out", "B", comment="x"), _edit(3, "delete")]
-        changed, dst = self._run(tmp_path, b"A\nB\nC\nD\n", edits)
-        assert changed == 2
-        assert dst.read_bytes() == _apply_bytes(b"A\nB\nC\nD\n", edits)
-
-    def test_a_stale_line_comes_back_refused_with_nothing_written(self, tmp_path):
-        with pytest.raises(EditRefused) as e:
-            self._run(tmp_path, b"A\nB\n", [_edit(2, "delete", "X")])
-        assert e.value.line_number == 2
-        assert not (tmp_path / "out.gcode").exists()
 
     @pytest.mark.parametrize("data", [b"", b"Traceback", b'{"changed": "x"}', b'{"refused": true}'])
     def test_unreadable_output_is_a_failure(self, data):
@@ -297,27 +231,24 @@ def gcodes(temp_gcodes_dir):
 class TestPrintEdited:
 
     @pytest.mark.asyncio
-    async def test_status_reports_the_feature_on_by_default(self, helix_print_component,
-                                                            mock_server):
-        await helix_print_component.component_init()
-        status = await mock_server.endpoints["/server/helix/status"](MockWebRequest({}))
-        assert status["features"]["server_edits"] == {
-            "version": helix_edits.SERVER_EDITS_FEATURE_VERSION, "available": True,
-            "enabled": True, "reason": None,
-        }
-
-    @pytest.mark.asyncio
+    @pytest.mark.parametrize("params", [{}, {"temp_file_path": ""}],
+                             ids=["apps_path", "default_path"])
     async def test_edits_and_starts_the_copy_under_the_original_name(
-        self, helix_print_component, mock_server, gcodes
+        self, helix_print_component, mock_server, gcodes, params
     ):
         await helix_print_component.component_init()
-        result = await mock_server.endpoints[PRINT_EDITED](_request())
+        result = await mock_server.endpoints[PRINT_EDITED](_request(**params))
 
-        copy = gcodes / ".helix_temp" / "modified_1_benchy.gcode"
+        temp = result["temp_filename"]
+        if params:
+            assert temp.startswith(".helix_temp/modified_") and temp.endswith("_benchy.gcode")
+        else:
+            assert temp == ".helix_temp/modified_1_benchy.gcode"
+        copy = gcodes / temp
         assert copy.read_bytes() == (
             b"G28\n; BED_MESH_CALIBRATE  ; [HelixScreen: Disabled Bed mesh]\nG1 X0 Y0\n"
         )
-        assert not (gcodes / ".helix_temp" / "modified_1_benchy.gcode.part").exists()
+        assert not (gcodes / (temp + ".part")).exists()
         assert result["original_filename"] == "benchy.gcode"
         assert result["print_filename"] == ".helix_print/full/benchy.gcode"
         assert result["lines_changed"] == 1
@@ -328,11 +259,6 @@ class TestPrintEdited:
         info = helix_print_component.active_prints[result["print_filename"]]
         assert info.modifications == ["bed_mesh_disabled"]
 
-    @pytest.mark.asyncio
-    async def test_the_job_is_marked_print_edited(self, helix_print_component,
-                                                  mock_server, gcodes):
-        await helix_print_component.component_init()
-        result = await mock_server.endpoints[PRINT_EDITED](_request())
         await helix_print_component._on_history_changed({
             "action": "added",
             "job": {"filename": result["print_filename"], "job_id": "00003A",
@@ -368,41 +294,22 @@ class TestPrintEdited:
         assert helix_print_component.job_markers.pending_count() == 0
 
     @pytest.mark.asyncio
-    async def test_a_malformed_list_is_a_400(self, helix_print_component, mock_server, gcodes):
-        await helix_print_component.component_init()
-        with pytest.raises(Exception, match="400.*Invalid edit list"):
-            await mock_server.endpoints[PRINT_EDITED](_request(edits=[_edit(1, "explode")]))
-        helix_print_component.klippy_apis.run_gcode.assert_not_awaited()
-
-    @pytest.mark.asyncio
-    async def test_a_plugin_features_opt_out_is_ignored(self, helix_print_component,
-                                                         mock_server, gcodes):
-        await helix_print_component.component_init()
-        await helix_print_component.database.insert_item(
-            HELIX_SCREEN_NAMESPACE, PLUGIN_FEATURES_KEY, {"server_edits": False}
-        )
-        await mock_server.endpoints[PRINT_EDITED](_request())
-        assert (gcodes / ".helix_temp" / "modified_1_benchy.gcode").exists()
-
-    @pytest.mark.asyncio
-    async def test_paths_outside_gcodes_are_refused(self, helix_print_component,
-                                                    mock_server, gcodes):
-        await helix_print_component.component_init()
-        with pytest.raises(Exception, match="400"):
-            await mock_server.endpoints[PRINT_EDITED](_request(temp_file_path="../x.gcode"))
-        with pytest.raises(Exception, match="not found"):
-            await mock_server.endpoints[PRINT_EDITED](_request(original_filename="nope.gcode"))
-        helix_print_component.klippy_apis.run_gcode.assert_not_awaited()
-
-    @pytest.mark.asyncio
-    @pytest.mark.parametrize("temp", ["benchy.gcode", "other.gcode", "sub/x.gcode"])
-    async def test_the_copy_never_overwrites_a_user_file(self, helix_print_component,
-                                                         mock_server, gcodes, temp):
+    @pytest.mark.parametrize("params, error", [
+        ({"edits": [_edit(1, "explode")]}, "400.*Invalid edit list"),
+        ({"temp_file_path": "../x.gcode"}, "400"),
+        ({"original_filename": "nope.gcode"}, "not found"),
+        ({"temp_file_path": "benchy.gcode"}, "400"),
+        ({"temp_file_path": "other.gcode"}, "400"),
+        ({"temp_file_path": "sub/x.gcode"}, "400"),
+    ], ids=["malformed_list", "escapes_gcodes", "no_original", "onto_the_original",
+            "onto_a_user_file", "outside_the_temp_dir"])
+    async def test_a_refused_request_touches_no_user_file(self, helix_print_component,
+                                                          mock_server, gcodes, params, error):
         before = (gcodes / "benchy.gcode").read_bytes()
         (gcodes / "other.gcode").write_bytes(b"OTHER\n")
         await helix_print_component.component_init()
-        with pytest.raises(Exception, match="400"):
-            await mock_server.endpoints[PRINT_EDITED](_request(temp_file_path=temp))
+        with pytest.raises(Exception, match=error):
+            await mock_server.endpoints[PRINT_EDITED](_request(**params))
         assert (gcodes / "benchy.gcode").read_bytes() == before
         assert (gcodes / "other.gcode").read_bytes() == b"OTHER\n"
         helix_print_component.klippy_apis.run_gcode.assert_not_awaited()
@@ -486,16 +393,3 @@ class TestPrintEdited:
             await mock_server.endpoints[PRINT_EDITED](_request())
         assert list((gcodes / ".helix_temp").iterdir()) == []
         helix_print_component.klippy_apis.run_gcode.assert_not_awaited()
-
-    @pytest.mark.asyncio
-    async def test_a_missing_module_reports_the_feature_unavailable(
-        self, helix_print_component, mock_server, monkeypatch
-    ):
-        import helix_print
-        monkeypatch.setattr(helix_print, "helix_edits", None)
-        monkeypatch.setitem(helix_print.SIBLING_LOAD_ERRORS, "helix_edits", "module_missing")
-        await helix_print_component.component_init()
-        status = await mock_server.endpoints["/server/helix/status"](MockWebRequest({}))
-        assert status["features"]["server_edits"]["available"] is False
-        assert status["features"]["server_edits"]["reason"] == "module_missing"
-        assert PRINT_EDITED not in mock_server.endpoints

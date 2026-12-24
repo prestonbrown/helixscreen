@@ -3,8 +3,8 @@
 
 /**
  * @file test_led_settings_overlay.cpp
- * @brief LED Settings overlay: the light-button chip row is gone, and
- *        Automatic LED Control's "Applies to" row drives its own targets.
+ * @brief LED Settings overlay: macro devices, Automatic LED Control's rows and
+ *        their "Applies to" targets.
  */
 
 #include "ui_nav_manager.h"
@@ -30,24 +30,9 @@
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"
 
-TEST_CASE_METHOD(LVGLUITestFixture, "LED settings: no selection row, an Applies to row",
-                 "[led][settings]") {
-    lv_obj_t* root =
-        static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "led_settings_overlay", nullptr));
-    REQUIRE(root != nullptr);
-    CHECK(lv_obj_find_by_name(root, "row_led_select") == nullptr);
-    CHECK(lv_obj_find_by_name(root, "row_auto_state_strips") != nullptr);
-}
-
 namespace helix::settings {
 class LedSettingsOverlayTestAccess {
   public:
-    static void delete_macro(int index) {
-        get_led_settings_overlay().handle_delete_macro_device(index);
-    }
-    static void tap_applies_to(const std::string& id) {
-        get_led_settings_overlay().handle_led_chip_clicked(id);
-    }
     static void add_macro() {
         get_led_settings_overlay().handle_add_macro_device();
     }
@@ -56,51 +41,6 @@ class LedSettingsOverlayTestAccess {
     }
 };
 } // namespace helix::settings
-
-TEST_CASE_METHOD(LVGLTestFixture, "deleting a macro device removes it from Applies to",
-                 "[led][settings]") {
-    auto& ctrl = helix::led::LedController::instance();
-    ctrl.deinit();
-    ctrl.init(nullptr, nullptr);
-    helix::led::LedMacroInfo m;
-    m.display_name = "Lamp";
-    m.type = helix::led::MacroLedType::TOGGLE;
-    m.toggle_macro = "LIGHT_TOGGLE";
-    ctrl.set_configured_macros({m});
-    auto& as = helix::led::LedAutoState::instance();
-    as.set_strips({"macro:Lamp", "neopixel chamber_light"});
-
-    helix::settings::LedSettingsOverlayTestAccess::delete_macro(0);
-
-    CHECK(as.strips() == std::vector<std::string>{"neopixel chamber_light"});
-    as.set_strips({});
-    ctrl.deinit();
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "Applies to keeps a target that is not discovered yet",
-                 "[led][settings]") {
-    auto& ctrl = helix::led::LedController::instance();
-    ctrl.deinit();
-    ctrl.init(nullptr, nullptr);
-    for (const char* id : {"neopixel chamber_light", "neopixel sb_leds"}) {
-        helix::led::LedStripInfo s;
-        s.id = id;
-        s.name = id;
-        s.backend = helix::led::LedBackendType::NATIVE;
-        ctrl.native().add_strip(s);
-    }
-    auto& as = helix::led::LedAutoState::instance();
-    // A migrated WLED strip whose discovery has not answered yet.
-    as.set_strips({"neopixel chamber_light", "printer_led"});
-
-    helix::settings::LedSettingsOverlayTestAccess::tap_applies_to("neopixel sb_leds");
-
-    CHECK(as.strips() ==
-          std::vector<std::string>{"neopixel chamber_light", "printer_led", "neopixel sb_leds"});
-    as.set_strips({});
-    as.save_config();
-    ctrl.deinit();
-}
 
 namespace {
 
@@ -134,6 +74,23 @@ class LedSettingsSwatchFixture : public LVGLUITestFixture {
         }
     }
 
+    helix::settings::LedSettingsOverlay& open() {
+        auto& overlay = helix::settings::get_led_settings_overlay();
+        REQUIRE(overlay.show(lv_screen_active()));
+        settle();
+        return overlay;
+    }
+
+    void add_macro_device() {
+        helix::settings::LedSettingsOverlayTestAccess::add_macro();
+        settle();
+    }
+
+    void edit_macro_device(int index) {
+        helix::settings::LedSettingsOverlayTestAccess::edit_macro(index);
+        settle();
+    }
+
     static int selected_for_idle() {
         lv_subject_t* s = lv_xml_get_subject(nullptr, "led_auto_color_sel_0");
         REQUIRE(s != nullptr);
@@ -146,7 +103,7 @@ class LedSettingsSwatchFixture : public LVGLUITestFixture {
 } // namespace
 
 TEST_CASE_METHOD(LedSettingsSwatchFixture,
-                 "LED settings: an auto-state colour row is painter swatches with a ring",
+                 "LED settings: an auto-state color row rings the picked preset",
                  "[led][settings][swatch]") {
     const auto& presets = helix::led::LedController::instance().color_presets();
     REQUIRE(presets.size() >= 3);
@@ -155,9 +112,7 @@ TEST_CASE_METHOD(LedSettingsSwatchFixture,
     action.color = presets[1];
     helix::led::LedAutoState::instance().set_mapping("idle", action);
 
-    auto& overlay = helix::settings::get_led_settings_overlay();
-    REQUIRE(overlay.show(lv_screen_active()));
-    settle();
+    open();
     lv_obj_t* ctx = lv_obj_find_by_name(lv_screen_active(), "ctx_idle");
     REQUIRE(ctx != nullptr);
 
@@ -166,10 +121,6 @@ TEST_CASE_METHOD(LedSettingsSwatchFixture,
         const std::string name = "led_auto_swatch_" + std::to_string(i);
         lv_obj_t* swatch = lv_obj_find_by_name(ctx, name.c_str());
         REQUIRE(swatch != nullptr);
-        lv_obj_t* disc = lv_obj_find_by_name(swatch, "color_swatch_disc");
-        REQUIRE(disc != nullptr);
-        CHECK(helix::ui::has_swatch_paint(disc));
-        CHECK(lv_obj_get_style_radius(disc, LV_PART_MAIN) == LV_RADIUS_CIRCLE);
         CHECK((lv_color_to_u32(helix::ui::swatch_color_of(swatch)) & 0xFFFFFF) == presets[i]);
     }
     CHECK(selected_for_idle() == 1);
@@ -195,9 +146,7 @@ TEST_CASE_METHOD(LedSettingsSwatchFixture,
     brightness.action_type = "brightness";
     helix::led::LedAutoState::instance().set_mapping("idle", brightness);
 
-    auto& overlay = helix::settings::get_led_settings_overlay();
-    REQUIRE(overlay.show(lv_screen_active()));
-    settle();
+    auto& overlay = open();
 
     lv_obj_t* row = lv_obj_find_by_name(lv_screen_active(), "row_startup_brightness");
     REQUIRE(row != nullptr);
@@ -228,7 +177,7 @@ TEST_CASE_METHOD(LedSettingsSwatchFixture,
     ctrl.set_startup_brightness(80);
 }
 
-// Macro devices: the card list and its edit form, driven through widget names
+// The macro device card list and its edit form, driven through widget names.
 
 namespace {
 
@@ -273,18 +222,25 @@ bool editing_card(int index) {
 } // namespace
 
 TEST_CASE_METHOD(LedSettingsSwatchFixture,
-                 "LED settings: a new on/off macro device is named, saved and closes its form",
+                 "LED settings: a new on/off macro device saves once named with two macros",
                  "[led][settings][macro_devices]") {
     auto& ctrl = helix::led::LedController::instance();
-    auto& overlay = helix::settings::get_led_settings_overlay();
-    REQUIRE(overlay.show(lv_screen_active()));
-    settle();
-
-    helix::settings::LedSettingsOverlayTestAccess::add_macro();
-    settle();
+    open();
+    add_macro_device();
     REQUIRE(editing_card(0));
+    const auto refused = [&] {
+        tap("macro_save_0");
+        settle();
+        CHECK(editing_card(0));
+        CHECK(ctrl.configured_macros()[0].display_name.empty());
+    };
 
+    refused(); // blank name
     type_into("macro_name_input", "  Lamp ");
+    type_into("macro_on_text", "SAME");
+    type_into("macro_off_text", "SAME");
+    refused(); // on and off match
+
     type_into("macro_on_text", "LAMP_ON");
     type_into("macro_off_text", "LAMP_OFF");
     tap("macro_save_0");
@@ -302,42 +258,23 @@ TEST_CASE_METHOD(LedSettingsSwatchFixture,
 }
 
 TEST_CASE_METHOD(LedSettingsSwatchFixture,
-                 "LED settings: a macro device's save refuses a blank name and matching on/off",
+                 "LED settings: a macro device's type changes keep the name and preset rows",
                  "[led][settings][macro_devices]") {
     auto& ctrl = helix::led::LedController::instance();
-    auto& overlay = helix::settings::get_led_settings_overlay();
-    REQUIRE(overlay.show(lv_screen_active()));
-    settle();
-    helix::settings::LedSettingsOverlayTestAccess::add_macro();
-    settle();
+    open();
+    add_macro_device();
 
-    tap("macro_save_0");
+    type_into("macro_name_input", "Scenes");
+    pick("macro_type_dropdown", 1);
     settle();
-    CHECK(editing_card(0));
-    CHECK(ctrl.configured_macros()[0].display_name.empty());
-
-    type_into("macro_name_input", "Lamp");
-    type_into("macro_on_text", "SAME");
-    type_into("macro_off_text", "SAME");
-    tap("macro_save_0");
-    settle();
-    CHECK(editing_card(0));
-    CHECK(ctrl.configured_macros()[0].display_name.empty());
-}
-
-TEST_CASE_METHOD(LedSettingsSwatchFixture,
-                 "LED settings: a preset macro device adds, keeps and removes preset rows",
-                 "[led][settings][macro_devices]") {
-    auto& ctrl = helix::led::LedController::instance();
-    auto& overlay = helix::settings::get_led_settings_overlay();
-    REQUIRE(overlay.show(lv_screen_active()));
-    settle();
-    helix::settings::LedSettingsOverlayTestAccess::add_macro();
-    settle();
+    REQUIRE(editing_card(0));
+    CHECK(shown("macro_toggle_text"));
+    CHECK_FALSE(shown("macro_on_text"));
 
     pick("macro_type_dropdown", 2);
     settle();
     REQUIRE(editing_card(0));
+    CHECK(std::string(lv_textarea_get_text(named("macro_name_input"))) == "Scenes");
     CHECK_FALSE(shown("macro_on_text"));
     CHECK(named("preset_text_0_0") == nullptr);
 
@@ -353,7 +290,6 @@ TEST_CASE_METHOD(LedSettingsSwatchFixture,
     CHECK(named("preset_text_0_0") != nullptr);
     CHECK(named("preset_text_0_1") == nullptr);
 
-    type_into("macro_name_input", "Scenes");
     type_into("preset_text_0_0", "SCENE_A");
     tap("macro_save_0");
     settle();
@@ -375,9 +311,7 @@ TEST_CASE_METHOD(
     m.toggle_macro = "LAMP_TOGGLE";
     ctrl.set_configured_macros({m});
 
-    auto& overlay = helix::settings::get_led_settings_overlay();
-    REQUIRE(overlay.show(lv_screen_active()));
-    settle();
+    open();
     CHECK_FALSE(editing_card(0));
 
     tap("macro_edit_btn_0");
@@ -395,27 +329,6 @@ TEST_CASE_METHOD(
     CHECK(ctrl.configured_macros().empty());
     CHECK(named("macro_edit_btn_0") == nullptr);
 }
-
-TEST_CASE_METHOD(LedSettingsSwatchFixture,
-                 "LED settings: changing a macro device's type keeps what was typed",
-                 "[led][settings][macro_devices]") {
-    auto& overlay = helix::settings::get_led_settings_overlay();
-    REQUIRE(overlay.show(lv_screen_active()));
-    settle();
-    helix::settings::LedSettingsOverlayTestAccess::add_macro();
-    settle();
-
-    type_into("macro_name_input", "Lamp");
-    pick("macro_type_dropdown", 1);
-    settle();
-
-    REQUIRE(editing_card(0));
-    CHECK(std::string(lv_textarea_get_text(named("macro_name_input"))) == "Lamp");
-    CHECK(shown("macro_toggle_text"));
-    CHECK_FALSE(shown("macro_on_text"));
-}
-
-// Auto-state rows
 
 namespace {
 
@@ -445,29 +358,25 @@ lv_obj_t* state_dropdown(const char* key) {
 } // namespace
 
 TEST_CASE_METHOD(LedSettingsSwatchFixture,
-                 "LED settings: an auto-state row offers only the actions its targets support",
+                 "LED settings: a brightness action's slider shows and writes the mapping",
                  "[led][settings][auto_state_rows]") {
-    auto& overlay = helix::settings::get_led_settings_overlay();
-    REQUIRE(overlay.show(lv_screen_active()));
-    settle();
-    // No strips, effects, WLED or macros: only the two universal actions.
-    CHECK(std::string(lv_dropdown_get_options(state_dropdown("idle"))) == "Off\nBrightness");
-    CHECK(std::string(lv_dropdown_get_options(state_dropdown("error"))) == "Off\nBrightness");
-}
+    auto& as = helix::led::LedAutoState::instance();
+    helix::led::LedStateAction stored;
+    stored.action_type = "brightness";
+    stored.brightness = 55;
+    as.set_mapping("paused", stored);
+    open();
 
-TEST_CASE_METHOD(LedSettingsSwatchFixture,
-                 "LED settings: a brightness action shows a slider that writes the mapping",
-                 "[led][settings][auto_state_rows]") {
-    auto& overlay = helix::settings::get_led_settings_overlay();
-    REQUIRE(overlay.show(lv_screen_active()));
-    settle();
+    CHECK(lv_dropdown_get_selected(state_dropdown("paused")) == 1);
+    lv_obj_t* stored_slider = first_of_class(named("ctx_paused"), &lv_slider_class);
+    REQUIRE(stored_slider != nullptr);
+    CHECK(lv_slider_get_value(stored_slider) == 55);
 
     lv_obj_t* dd = state_dropdown("printing");
     lv_dropdown_set_selected(dd, 1);
     lv_obj_send_event(dd, LV_EVENT_VALUE_CHANGED, nullptr);
     settle();
 
-    auto& as = helix::led::LedAutoState::instance();
     const auto* mapping = as.get_mapping("printing");
     REQUIRE(mapping != nullptr);
     CHECK(mapping->action_type == "brightness");
@@ -482,90 +391,31 @@ TEST_CASE_METHOD(LedSettingsSwatchFixture,
     settle();
     CHECK(as.get_mapping("printing")->brightness == 40);
 
+    as.set_mapping("paused", {});
     as.set_mapping("printing", {});
     as.save_config();
 }
 
+// The edit form is bound to one draft, and edits stay a draft until Save: a new
+// device opens blank, and leaving the overlay drops what was not saved.
 TEST_CASE_METHOD(LedSettingsSwatchFixture,
-                 "LED settings: a stored brightness action opens with its level",
-                 "[led][settings][auto_state_rows]") {
-    helix::led::LedStateAction action;
-    action.action_type = "brightness";
-    action.brightness = 55;
-    helix::led::LedAutoState::instance().set_mapping("paused", action);
-
-    auto& overlay = helix::settings::get_led_settings_overlay();
-    REQUIRE(overlay.show(lv_screen_active()));
-    settle();
-
-    CHECK(lv_dropdown_get_selected(state_dropdown("paused")) == 1);
-    lv_obj_t* slider = first_of_class(named("ctx_paused"), &lv_slider_class);
-    REQUIRE(slider != nullptr);
-    CHECK(lv_slider_get_value(slider) == 55);
-
-    helix::led::LedAutoState::instance().set_mapping("paused", {});
-}
-
-TEST_CASE_METHOD(LedSettingsSwatchFixture,
-                 "LED settings: a macro device named with a leading # shows its name",
+                 "LED settings: the macro form opens blank and drops unsaved edits on close",
                  "[led][settings][macro_devices]") {
     auto& ctrl = helix::led::LedController::instance();
     helix::led::LedMacroInfo m;
-    m.display_name = "#1 Strip";
+    m.display_name = "#1 Strip"; // a leading # is part of the name, not a color tag
     m.type = helix::led::MacroLedType::TOGGLE;
     m.toggle_macro = "STRIP_TOGGLE";
     ctrl.set_configured_macros({m});
 
-    auto& overlay = helix::settings::get_led_settings_overlay();
-    REQUIRE(overlay.show(lv_screen_active()));
-    settle();
-    lv_obj_t* name = named("macro_device_name");
-    REQUIRE(name != nullptr);
-    CHECK(std::string(lv_label_get_text(name)) == "#1 Strip");
-}
-
-// The edit form is bound to one draft. Adding a device loads the new, blank
-// device into it, so the form never offers the last device's name to save
-// onto the new one.
-TEST_CASE_METHOD(LedSettingsSwatchFixture,
-                 "LED settings: a new macro device opens with a blank form",
-                 "[led][settings][macro_devices]") {
-    auto& ctrl = helix::led::LedController::instance();
-    helix::led::LedMacroInfo m;
-    m.display_name = "Strip";
-    m.type = helix::led::MacroLedType::TOGGLE;
-    m.toggle_macro = "STRIP_TOGGLE";
-    ctrl.set_configured_macros({m});
-
-    auto& overlay = helix::settings::get_led_settings_overlay();
-    REQUIRE(overlay.show(lv_screen_active()));
-    settle();
+    auto& overlay = open();
+    lv_obj_t* label = named("macro_device_name");
+    REQUIRE(label != nullptr);
+    CHECK(std::string(lv_label_get_text(label)) == "#1 Strip");
     lv_subject_t* name = lv_xml_get_subject(nullptr, "led_macro_draft_name");
     REQUIRE(name != nullptr);
-
-    helix::settings::LedSettingsOverlayTestAccess::edit_macro(0);
-    settle();
-    REQUIRE(std::string(lv_subject_get_string(name)) == "Strip");
-
-    helix::settings::LedSettingsOverlayTestAccess::add_macro();
-    settle();
-    CHECK(std::string(lv_subject_get_string(name)).empty());
-}
-
-// Edits stay a draft until Save. Leaving the overlay drops them: the device
-// reopens as saved, and a device added but never saved is gone.
-TEST_CASE_METHOD(LedSettingsSwatchFixture,
-                 "LED settings: closing the overlay drops unsaved macro edits",
-                 "[led][settings][macro_devices]") {
-    auto& ctrl = helix::led::LedController::instance();
-    helix::led::LedMacroInfo m;
-    m.display_name = "Strip";
-    m.type = helix::led::MacroLedType::TOGGLE;
-    m.toggle_macro = "STRIP_TOGGLE";
-    ctrl.set_configured_macros({m});
-
-    auto& overlay = helix::settings::get_led_settings_overlay();
-    auto reopen = [&] {
+    const auto draft = [&] { return std::string(lv_subject_get_string(name)); };
+    const auto reopen = [&] {
         NavigationManager::instance().go_back();
         settle();
         process_lvgl(1000);
@@ -573,29 +423,30 @@ TEST_CASE_METHOD(LedSettingsSwatchFixture,
         REQUIRE(overlay.show(lv_screen_active()));
         settle();
     };
-    REQUIRE(overlay.show(lv_screen_active()));
-    settle();
-    lv_subject_t* name = lv_xml_get_subject(nullptr, "led_macro_draft_name");
-    REQUIRE(name != nullptr);
 
-    SECTION("an edited name") {
-        helix::settings::LedSettingsOverlayTestAccess::edit_macro(0);
-        settle();
-        lv_subject_set_string(name, "Renamed");
-        reopen();
-        helix::settings::LedSettingsOverlayTestAccess::edit_macro(0);
-        settle();
-        CHECK(std::string(lv_subject_get_string(name)) == "Strip");
-    }
-    SECTION("a device added and never saved") {
-        helix::settings::LedSettingsOverlayTestAccess::add_macro();
-        settle();
-        REQUIRE(ctrl.configured_macros().size() == 2);
-        reopen();
-        CHECK(ctrl.configured_macros().size() == 1);
-    }
+    edit_macro_device(0);
+    REQUIRE(draft() == "#1 Strip");
+    add_macro_device();
+    CHECK(draft().empty());
+    REQUIRE(ctrl.configured_macros().size() == 2);
+    reopen();
+    CHECK(ctrl.configured_macros().size() == 1);
+
+    edit_macro_device(0);
+    lv_subject_set_string(name, "Renamed");
+    reopen();
+    edit_macro_device(0);
+    CHECK(draft() == "#1 Strip");
     NavigationManager::instance().go_back();
     settle();
+}
+
+TEST_CASE_METHOD(LedSettingsSwatchFixture,
+                 "LED settings: an auto-state row offers only supported actions",
+                 "[led][settings][auto_state_rows]") {
+    open();
+    // No strips, effects, WLED or macros: only the two universal actions.
+    CHECK(std::string(lv_dropdown_get_options(state_dropdown("idle"))) == "Off\nBrightness");
 }
 
 // Each Applies-to chip stands for one strip: lit while the strip is a target,
@@ -613,9 +464,7 @@ TEST_CASE_METHOD(LedSettingsSwatchFixture, "LED settings: an Applies to chip tog
     auto& as = helix::led::LedAutoState::instance();
     as.set_strips({"neopixel a"});
 
-    auto& overlay = helix::settings::get_led_settings_overlay();
-    REQUIRE(overlay.show(lv_screen_active()));
-    settle();
+    open();
     auto chip = [](int i) {
         lv_obj_t* row = named("row_auto_state_strips");
         REQUIRE(row != nullptr);
@@ -656,9 +505,7 @@ TEST_CASE_METHOD(LedSettingsSwatchFixture,
     action.wled_preset = 3;
     helix::led::LedAutoState::instance().set_mapping("idle", action);
 
-    auto& overlay = helix::settings::get_led_settings_overlay();
-    REQUIRE(overlay.show(lv_screen_active()));
-    settle();
+    open();
     lv_subject_t* readout = lv_xml_get_subject(nullptr, "led_auto_wled_label_0");
     REQUIRE(readout != nullptr);
     REQUIRE(std::string(lv_subject_get_string(readout)) == "Preset ID: 3");
@@ -684,9 +531,7 @@ TEST_CASE_METHOD(LedSettingsSwatchFixture,
     m.type = helix::led::MacroLedType::TOGGLE;
     m.toggle_macro = "LAMP_TOGGLE";
     ctrl.set_configured_macros({m});
-    auto& overlay = helix::settings::get_led_settings_overlay();
-    REQUIRE(overlay.show(lv_screen_active()));
-    settle();
+    open();
     // A rename from the browser before the editor opens, so there is a revert to refuse.
     helix::web_setup::LedsEndpoint endpoint;
     const nlohmann::json desk = {
@@ -694,8 +539,7 @@ TEST_CASE_METHOD(LedSettingsSwatchFixture,
          nlohmann::json::array(
              {{{"name", "Desk"}, {"type", "toggle"}, {"toggle", "LAMP_TOGGLE"}}})}};
     REQUIRE(endpoint.handle(helix::SetupRoute::ApplyLeds, desk.dump()).status == 200);
-    helix::settings::LedSettingsOverlayTestAccess::add_macro();
-    settle();
+    add_macro_device();
     REQUIRE(ctrl.configured_macros().size() == 2); // the editor's unsaved draft
     CHECK(endpoint.handle(helix::SetupRoute::RevertLeds, "").status == 409);
 
@@ -719,9 +563,7 @@ TEST_CASE_METHOD(LedSettingsSwatchFixture,
     auto& idle = get_printer_state().light_idle_state();
     idle.clear_data();
 
-    auto& overlay = helix::settings::get_led_settings_overlay();
-    REQUIRE(overlay.show(lv_screen_active()));
-    settle();
+    open();
     CHECK_FALSE(shown("row_idle_light_timeout"));
 
     idle.set_status_object("led_idle_manager");

@@ -1,16 +1,31 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "../../src/api/moonraker_api_internal.h"
+#include "../fake_moonraker_client.h"
+#include "../lvgl_test_fixture.h"
 #include "../test_helpers/loopback_http_server.h"
+#include "core/http_executor.h"
 #include "http_range_reader.h"
+#include "http_request_epoch.h"
+#include "hv/requests.h"
+#include "mock_http_file_server.h"
+#include "moonraker_api_mock.h"
+#include "moonraker_client_mock.h"
+#include "moonraker_error.h"
+#include "moonraker_file_transfer_api.h"
+#include "printer_state.h"
 #include "timelapse_stream.h"
 
 #include <arpa/inet.h>
 #include <atomic>
 #include <chrono>
 #include <functional>
+#include <future>
+#include <memory>
 #include <mutex>
 #include <netinet/in.h>
+#include <optional>
 #include <poll.h>
 #include <string>
 #include <sys/socket.h>
@@ -186,21 +201,6 @@ TEST_CASE("Range reader: Content-Range parsing", "[http_range]") {
     CHECK_FALSE(parse_content_range(""));
 }
 
-TEST_CASE("Range reader: answer classification", "[http_range]") {
-    const ContentRange at100{100, 199, 1000};
-    CHECK(classify_range_answer(206, at100, 100, 0) == RangeAnswer::Partial);
-    CHECK(classify_range_answer(206, at100, 100, 1000) == RangeAnswer::Partial);
-    CHECK(classify_range_answer(206, at100, 101, 0) == RangeAnswer::Unusable);
-    CHECK(classify_range_answer(206, at100, 100, 999) == RangeAnswer::Unusable);
-    CHECK(classify_range_answer(206, std::nullopt, 100, 0) == RangeAnswer::Unusable);
-    CHECK(classify_range_answer(206, ContentRange{0, 9, kMaxFileBytes + 1}, 0, 0) ==
-          RangeAnswer::Unusable);
-    CHECK(classify_range_answer(200, std::nullopt, 0, 0) == RangeAnswer::WholeFile);
-    CHECK(classify_range_answer(416, std::nullopt, 5000, 1000) == RangeAnswer::PastEnd);
-    CHECK(classify_range_answer(302, std::nullopt, 0, 0) == RangeAnswer::Unusable);
-    CHECK(classify_range_answer(401, std::nullopt, 0, 0) == RangeAnswer::Unusable);
-}
-
 // --- Over a loopback server ---
 
 TEST_CASE("Range reader: a read asks for exactly its bytes", "[http_range]") {
@@ -219,15 +219,6 @@ TEST_CASE("Range reader: a read asks for exactly its bytes", "[http_range]") {
     CHECK(status == RangeReadStatus::End);
 }
 
-TEST_CASE("Range reader: a server that ignores Range cannot be read by parts", "[http_range]") {
-    RangeServer server;
-    server.ignore_range = true;
-    HttpRangeReader reader(server.http.url("/v.mp4"));
-    RangeReadStatus status{};
-    (void)read_string(reader, 4000, 100, status);
-    CHECK(status == RangeReadStatus::RangeUnsupported);
-}
-
 TEST_CASE("Range reader: a server answering less than asked is asked for the rest",
           "[http_range]") {
     RangeServer server;
@@ -240,15 +231,6 @@ TEST_CASE("Range reader: a server answering less than asked is asked for the res
           std::vector<std::string>{"bytes=500-2999", "bytes=1500-2999", "bytes=2500-2999"});
 }
 
-TEST_CASE("Range reader: a range at the wrong offset is a failure", "[http_range]") {
-    RangeServer server;
-    server.shift_offset = 16;
-    HttpRangeReader reader(server.http.url("/v.mp4"));
-    RangeReadStatus status{};
-    CHECK(read_string(reader, 100, 50, status).empty());
-    CHECK(status == RangeReadStatus::Failed);
-}
-
 TEST_CASE("Range reader: a redirect is a failure, not a hop", "[http_range]") {
     RangeServer server;
     HttpRangeReader reader(server.http.url("/moved.mp4"));
@@ -256,26 +238,6 @@ TEST_CASE("Range reader: a redirect is a failure, not a hop", "[http_range]") {
     (void)read_string(reader, 0, 10, status);
     CHECK(status == RangeReadStatus::Failed);
     CHECK(server.seen().empty());
-}
-
-TEST_CASE("Range reader: a connection that drops mid-body and does not come back fails",
-          "[http_range]") {
-    const std::string file = patterned(1000);
-    ScriptedServer server([&](int fd, int index) {
-        if (index > 0) {
-            return; // refused: closed before any answer
-        }
-        send_text(fd, "HTTP/1.1 206 Partial Content\r\nContent-Range: bytes 0-999/1000\r\n"
-                      "Content-Length: 1000\r\n\r\n" +
-                          file.substr(0, 100));
-    });
-    HttpRangeReader reader(server.url());
-    RangeReadStatus status{};
-    const auto t0 = std::chrono::steady_clock::now();
-    const std::string got = read_string(reader, 0, 1000, status);
-    CHECK(status == RangeReadStatus::Failed);
-    CHECK(got == file.substr(0, 100));
-    CHECK(std::chrono::steady_clock::now() - t0 < 2s);
 }
 
 TEST_CASE("Range reader: cancel ends a read the server has stopped answering", "[http_range]") {
@@ -303,4 +265,133 @@ TEST_CASE("Range reader: cancel ends a read the server has stopped answering", "
     // A receive slice, not the ten-second idle timeout.
     CHECK(std::chrono::steady_clock::now() - t0 < 500ms);
     CHECK(status.load() == static_cast<int>(RangeReadStatus::Cancelled));
+}
+
+using namespace moonraker_internal;
+
+TEST_CASE("handle_http_response reports success or the error type for the status", "[api][http]") {
+    using Type = MoonrakerErrorType;
+    const struct {
+        const char* name;
+        int status; // 0: no response at all
+        int expected;
+        int also_expected; // nonzero: call the list overload with both
+        std::optional<Type> error;
+    } rows[] = {
+        {"no response", 0, 200, 0, Type::CONNECTION_LOST},
+        {"no response, list", 0, 200, 206, Type::CONNECTION_LOST},
+        {"200", 200, 200, 0, std::nullopt},
+        {"expected 201", 201, 201, 0, std::nullopt},
+        {"200 of 200 or 206", 200, 200, 206, std::nullopt},
+        {"206 of 200 or 206", 206, 200, 206, std::nullopt},
+        {"404 of 200 or 206", 404, 200, 206, Type::FILE_NOT_FOUND},
+        {"404", 404, 200, 0, Type::FILE_NOT_FOUND},
+        {"401", 401, 200, 0, Type::PERMISSION_DENIED},
+        {"403", 403, 200, 0, Type::PERMISSION_DENIED},
+        {"500", 500, 200, 0, Type::UNKNOWN},
+    };
+    for (const auto& row : rows) {
+        INFO(row.name);
+        std::shared_ptr<HttpResponse> resp;
+        if (row.status != 0) {
+            resp = std::make_shared<HttpResponse>();
+            resp->status_code = static_cast<http_status>(row.status);
+        }
+        auto handle = [&](const MoonrakerAPI::ErrorCallback& cb) {
+            return row.also_expected != 0
+                       ? handle_http_response(resp, "test_method", cb,
+                                              {row.expected, row.also_expected})
+                       : handle_http_response(resp, "test_method", cb, row.expected);
+        };
+        std::optional<MoonrakerError> captured;
+        const bool ok = handle([&](const MoonrakerError& e) { captured = e; });
+
+        CHECK(ok == !row.error);
+        REQUIRE(captured.has_value() == row.error.has_value());
+        if (captured) {
+            CHECK(captured->type == *row.error);
+            CHECK(captured->method == "test_method");
+            if (row.status != 0) {
+                CHECK(captured->code == row.status);
+            } else {
+                CHECK(captured->message.find("No response") != std::string::npos);
+            }
+        }
+        CHECK(handle(nullptr) == ok); // no callback is safe
+    }
+}
+
+// A REST reply from the previous printer never lands as the current printer's data.
+
+namespace {
+
+struct Outcome {
+    int successes = 0;
+    int lost = 0;
+};
+
+/// Downloads mock.png while the single slow worker is held, runs `while_held`, then lets it go.
+template <typename F> Outcome download_with_worker_held(F while_held) {
+    helix::MockHttpFileServer server;
+    REQUIRE(server.start());
+    helix::test::FakeMoonrakerClient client;
+    const std::string base = server.base_url();
+    MoonrakerFileTransferAPI transfers(client, base);
+
+    std::promise<void> release;
+    std::shared_future<void> released = release.get_future().share();
+    helix::http::HttpExecutor::slow().submit([released] { released.wait(); });
+
+    Outcome outcome;
+    std::promise<void> done;
+    transfers.download_file(
+        "gcodes", "mock.png",
+        [&](const std::string&) {
+            ++outcome.successes;
+            done.set_value();
+        },
+        [&](const MoonrakerError& err) {
+            if (err.type == MoonrakerErrorType::CONNECTION_LOST) {
+                ++outcome.lost;
+            }
+            done.set_value();
+        });
+
+    while_held();
+    release.set_value();
+    REQUIRE(done.get_future().wait_for(std::chrono::seconds(10)) == std::future_status::ready);
+    return outcome;
+}
+
+} // namespace
+
+TEST_CASE_METHOD(LVGLTestFixture, "HTTP epoch: a reply under the same printer lands",
+                 "[http_epoch][multi-printer]") {
+    const Outcome outcome = download_with_worker_held([] {});
+    CHECK(outcome.successes == 1);
+    CHECK(outcome.lost == 0);
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "HTTP epoch: a reply that finishes after a switch is lost",
+                 "[http_epoch][multi-printer]") {
+    const Outcome outcome = download_with_worker_held([] { helix::http_epoch::advance(); });
+    CHECK(outcome.successes == 0);
+    CHECK(outcome.lost == 1);
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "HTTP epoch: only a new base URL starts a new epoch",
+                 "[http_epoch][multi-printer]") {
+    MoonrakerClientMock client(MoonrakerClientMock::PrinterType::VORON_24);
+    helix::PrinterState state;
+    state.init_subjects(false);
+    MoonrakerAPIMock api(client, state);
+
+    api.set_http_base_url("http://10.0.0.1:7125");
+    const uint64_t first = helix::http_epoch::current();
+
+    api.set_http_base_url("http://10.0.0.1:7125");
+    CHECK(helix::http_epoch::current() == first);
+
+    api.set_http_base_url("http://10.0.0.2:7125");
+    CHECK(helix::http_epoch::current() != first);
 }

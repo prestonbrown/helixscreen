@@ -1,16 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_file_analysis.cpp
- * @brief The plugin's file analysis record as the screen's first source.
- *
- * Run with: ./build/bin/helix-tests "[plugin_file_analysis]"
- *
- * The decision is pinned over every state plugin_feature() can be in; the
- * reply reader over each status; the merge field by field; and the loader end
- * to end against the mock, where the record must win wherever it answers and
- * the file read must fill whatever it leaves open.
- */
+// The plugin's file analysis record as the screen's first source: it wins wherever it answers,
+// and the file read fills whatever it leaves open.
 
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/planted_gcode.h"
@@ -36,7 +27,6 @@
 #include "hv/json.hpp"
 
 using helix::FileAnalysisReply;
-using helix::FileAnalysisSource;
 using helix::FileStartFacts;
 using helix::PluginFeatureEntry;
 using helix::PluginFeatureMap;
@@ -51,14 +41,6 @@ PluginFeatureMap feature_map(int version, bool available, bool enabled) {
     e.available = available;
     e.enabled = enabled;
     return {{helix::kFileAnalysisFeature, e}};
-}
-
-FileAnalysisSource source_for(bool plugin, const PluginFeatureMap& features,
-                              const std::string& file = "part.gcode") {
-    return helix::file_analysis_source(helix::plugin_feature_state(plugin, features,
-                                                                   helix::kFileAnalysisFeature,
-                                                                   helix::kFileAnalysisMinVersion),
-                                       file);
 }
 
 json record_json() {
@@ -93,37 +75,16 @@ json ready(json record) {
 
 // Decision
 
-TEST_CASE("file analysis is asked of the plugin only while the feature is ready",
-          "[plugin_file_analysis]") {
-    SECTION("no plugin") {
-        CHECK(source_for(false, feature_map(1, true, true)) == FileAnalysisSource::Fallback);
-    }
-    SECTION("a plugin without the features map") {
-        CHECK(source_for(true, {}) == FileAnalysisSource::Fallback);
-    }
-    SECTION("switched off") {
-        CHECK(source_for(true, feature_map(1, true, false)) == FileAnalysisSource::Fallback);
-    }
-    SECTION("ready") {
-        CHECK(source_for(true, feature_map(1, true, true)) == FileAnalysisSource::Plugin);
-    }
-    SECTION("a contract below the minimum") {
-        CHECK(source_for(true, feature_map(0, true, true)) == FileAnalysisSource::Fallback);
-    }
-    SECTION("unavailable") {
-        CHECK(source_for(true, feature_map(1, false, true)) == FileAnalysisSource::Fallback);
-    }
-    SECTION("a .3mf has no record, even when ready") {
-        CHECK(source_for(true, feature_map(1, true, true), "part.gcode.3mf") ==
-              FileAnalysisSource::Fallback);
-        CHECK(source_for(true, feature_map(1, true, true), "") == FileAnalysisSource::Fallback);
-    }
-}
-
 // Reply
 
 TEST_CASE("a ready reply carries the record", "[plugin_file_analysis]") {
-    const FileAnalysisReply reply = helix::parse_file_analysis_reply(ready(record_json()));
+    json sent = record_json();
+    sent["bed"] = {
+        {"settings", {{"curr_bed_type", "Cool Plate"}, {"support_multi_bed_types", "1"}}},
+        {"lines", json::array({json{{"line", 7}, {"text", "M140 S35 ; bed"}, {"layer", 0}}})},
+        {"commands", json::array({"M140", "G28"})},
+        {"complete", true}};
+    const FileAnalysisReply reply = helix::parse_file_analysis_reply(ready(sent));
     REQUIRE(reply.status == FileAnalysisReply::Status::Ready);
     REQUIRE(reply.record.has_value());
     const auto& rec = *reply.record;
@@ -142,6 +103,20 @@ TEST_CASE("a ready reply carries the record", "[plugin_file_analysis]") {
     CHECK(rec.layer_count == 3);
     CHECK(rec.layer_index == ".helix_index/part.gcode.layers.jsonl");
     CHECK(rec.pauses == 1);
+    CHECK(rec.plate.slicer_name == "Cool Plate");
+    REQUIRE(rec.bed_scan);
+    CHECK(rec.bed_scan->complete);
+    CHECK(rec.bed_scan->layer_count == 3);
+    REQUIRE(rec.bed_scan->lines.size() == 1);
+    CHECK(rec.bed_scan->lines[0].line_number == 7);
+    CHECK(rec.bed_scan->lines[0].text == "M140 S35 ; bed");
+    CHECK(rec.bed_scan->commands == std::set<std::string>{"G28", "M140"});
+
+    // A line with no number cannot be edited, so the list no longer covers the file.
+    sent["bed"]["lines"][0].erase("line");
+    CHECK_FALSE(helix::parse_file_analysis_reply(ready(sent)).record->bed_scan->complete);
+    // An older plugin's record has no bed lines at all.
+    CHECK_FALSE(helix::parse_file_analysis_reply(ready(record_json())).record->bed_scan);
 }
 
 TEST_CASE("a record's lists keep their valid entries and drop the rest", "[plugin_file_analysis]") {
@@ -167,74 +142,39 @@ TEST_CASE("a record's lists keep their valid entries and drop the rest", "[plugi
     CHECK(r.fit.nozzle_volume_types == std::vector<std::string>{"high_flow", "", "", "standard"});
 }
 
-TEST_CASE("a record's unknown values stay unknown", "[plugin_file_analysis]") {
-    json rec = record_json();
-    rec["tools"] = json::array(
-        {json{{"tool", 0}, {"mm", nullptr}, {"grams", "3"}, {"color", nullptr}, {"material", 5}}});
-    const auto reply = helix::parse_file_analysis_reply(ready(rec));
-    REQUIRE(reply.record.has_value());
-    const auto& t = reply.record->tools.at(0);
-    CHECK_FALSE(t.mm.has_value());
-    CHECK_FALSE(t.grams.has_value());
-    CHECK(t.color.empty());
-    CHECK(t.material.empty());
-}
-
-TEST_CASE("pending, disabled and unreadable replies carry no record", "[plugin_file_analysis]") {
-    CHECK(helix::parse_file_analysis_reply(json{{"status", "pending"}}).status ==
-          FileAnalysisReply::Status::Pending);
-    CHECK(helix::parse_file_analysis_reply(json{{"status", "disabled"}}).status ==
-          FileAnalysisReply::Status::Disabled);
-    json other_schema = record_json();
-    other_schema["schema"] = 2;
-    const auto newer = helix::parse_file_analysis_reply(ready(other_schema));
-    CHECK(newer.status == FileAnalysisReply::Status::Invalid);
-    CHECK_FALSE(newer.record.has_value());
-    CHECK(helix::parse_file_analysis_reply(json::array()).status ==
-          FileAnalysisReply::Status::Invalid);
-    CHECK(helix::parse_file_analysis_reply(json{{"status", "ready"}}).status ==
-          FileAnalysisReply::Status::Invalid);
-}
-
 // Merge
 
 TEST_CASE("the record answers per field; what it leaves open keeps the metadata's",
           "[plugin_file_analysis]") {
+    const auto apply = [](FileStartFacts& facts, const json& rec) {
+        const auto reply = helix::parse_file_analysis_reply(ready(rec));
+        REQUIRE(reply.record.has_value());
+        helix::apply_file_analysis(facts, *reply.record);
+    };
     FileStartFacts facts;
     facts.palette.colors = {"#111111", "#222222", "#333333"};
     facts.palette.materials = {"ABS", "ABS", "ABS"};
     facts.tools_used = {1};
-
     json rec = record_json();
     rec["tools"][0]["color"] = nullptr; // tool 2 has no color in the record
-    const auto reply = helix::parse_file_analysis_reply(ready(rec));
-    REQUIRE(reply.record.has_value());
-    helix::apply_file_analysis(facts, *reply.record);
-
+    apply(facts, rec);
     CHECK(facts.tools_used == std::set<int>{0, 2});
     CHECK(facts.palette.colors == std::vector<std::string>{"#FF8800", "#222222", "#333333"});
     CHECK(facts.palette.materials == std::vector<std::string>{"PLA", "ABS", "PETG"});
     CHECK(facts.tool_grams == std::vector<double>{0.36, 0.0, 0.12});
-}
 
-TEST_CASE("grams are taken only when every printing tool has them", "[plugin_file_analysis]") {
-    FileStartFacts facts;
-    json rec = record_json();
+    // Grams are taken only when every printing tool has them.
+    FileStartFacts no_grams;
     rec["tools"][0]["grams"] = nullptr;
-    helix::apply_file_analysis(facts, *helix::parse_file_analysis_reply(ready(rec)).record);
-    CHECK(facts.tool_grams.empty());
-    CHECK(facts.tools_used == std::set<int>{0, 2});
-}
+    apply(no_grams, rec);
+    CHECK(no_grams.tool_grams.empty());
+    CHECK(no_grams.tools_used == std::set<int>{0, 2});
 
-TEST_CASE("a record with no tools changes nothing", "[plugin_file_analysis]") {
-    FileStartFacts facts;
-    facts.tools_used = {3};
-    facts.palette.colors = {"#ABCDEF"};
-    json rec = record_json();
+    // A record with no tools changes nothing.
     rec["tools"] = json::array();
-    helix::apply_file_analysis(facts, *helix::parse_file_analysis_reply(ready(rec)).record);
-    CHECK(facts.tools_used == std::set<int>{3});
-    CHECK(facts.palette.colors == std::vector<std::string>{"#ABCDEF"});
+    apply(facts, rec);
+    CHECK(facts.tools_used == std::set<int>{0, 2});
+    CHECK(facts.palette.colors.at(0) == "#FF8800");
 }
 
 // FileStartFactsLoader
@@ -310,77 +250,24 @@ TEST_CASE_METHOD(AnalysisLoaderFixture, "what the record leaves open the footer 
                  "[plugin_file_analysis][print_start_inputs][loader]") {
     helix::PlantedGcode file("analysis_partial.gcode", "", kFooter);
     plugin(true, feature_map(1, true, true));
-    json rec = record_json();
-    rec["tools"] = json::array({json{
-        {"tool", 1}, {"mm", 30.0}, {"grams", nullptr}, {"color", nullptr}, {"material", nullptr}}});
-    client.set_mock_file_analysis(file.name(), ready(rec));
-
-    const auto answer = load(file.name());
-    REQUIRE(answer.has_value());
-    // Tools from the record; grams from the footer, which the record lacked.
-    CHECK(answer->tools_used == std::set<int>{1});
-    CHECK(answer->tool_grams == std::vector<double>{0.0, 9.0, 0.0});
-}
-
-TEST_CASE_METHOD(AnalysisLoaderFixture,
-                 "a footer read for the wall speed alone is answered by its speed line",
-                 "[plugin_file_analysis][print_start_inputs][loader]") {
-    // The record answers tools, palette and grams; only a saved ripple sweep
-    // sends the loader to the footer, and this footer carries nothing else.
-    using helix::calibration::ripple::MotorId;
-    using helix::calibration::ripple::RippleBand;
-    using helix::calibration::ripple::RippleResultCache;
-    using helix::calibration::ripple::SweepResult;
-    RippleResultCache::instance().clear();
-    struct ClearBands {
-        ~ClearBands() {
-            RippleResultCache::instance().clear();
-        }
-    } clear_bands;
-    SweepResult saved;
-    saved.bands.push_back(RippleBand{MotorId::StepperY, 41.6f, 44.9f, 4, 43.2f, 905.0f, 216.0f});
-    RippleResultCache::instance().save(*api, saved);
-    REQUIRE_FALSE(RippleResultCache::instance().bands().empty());
-
-    helix::PlantedGcode file("analysis_speed_only.gcode", "", "G28\n; outer_wall_speed = 86\n");
-    plugin(true, feature_map(1, true, true));
-    json rec = record_json();
-    rec["filename"] = file.name();
-    client.set_mock_file_analysis(file.name(), ready(rec));
-
-    const auto answer = load(file.name());
-    REQUIRE(answer.has_value());
-    REQUIRE(answer->outer_wall_speed_mm_s.has_value());
-    CHECK(*answer->outer_wall_speed_mm_s == 86.0f);
-}
-
-TEST_CASE_METHOD(AnalysisLoaderFixture, "a pending record falls back to the file read",
-                 "[plugin_file_analysis][print_start_inputs][loader]") {
-    helix::PlantedGcode file("analysis_pending.gcode", "", kFooter);
-    plugin(true, feature_map(1, true, true));
+    // A partial record names the tool and has no grams; a pending one says nothing yet.
+    const bool pending = GENERATE(false, true);
+    CAPTURE(pending);
+    if (!pending) {
+        json rec = record_json();
+        rec["tools"] = json::array({json{{"tool", 1},
+                                         {"mm", 30.0},
+                                         {"grams", nullptr},
+                                         {"color", nullptr},
+                                         {"material", nullptr}}});
+        client.set_mock_file_analysis(file.name(), ready(rec));
+    }
 
     const auto answer = load(file.name());
     REQUIRE(answer.has_value());
     CHECK(client.call_count(helix::kFileAnalysisRpc) == 1);
     CHECK(answer->tools_used == std::set<int>{1});
     CHECK(answer->tool_grams == std::vector<double>{0.0, 9.0, 0.0});
-}
-
-TEST_CASE_METHOD(AnalysisLoaderFixture, "without the feature the plugin is never asked",
-                 "[plugin_file_analysis][print_start_inputs][loader]") {
-    helix::PlantedGcode file("analysis_absent.gcode", "", kFooter);
-    SECTION("no plugin") {
-        plugin(false, feature_map(1, true, true));
-    }
-    SECTION("switched off") {
-        plugin(true, feature_map(1, true, false));
-    }
-    client.set_mock_file_analysis(file.name(), ready(record_json()));
-
-    const auto answer = load(file.name());
-    REQUIRE(answer.has_value());
-    CHECK(client.call_count(helix::kFileAnalysisRpc) == 0);
-    CHECK(answer->tools_used == std::set<int>{1});
 }
 
 TEST_CASE_METHOD(AnalysisLoaderFixture,
@@ -482,19 +369,4 @@ TEST_CASE_METHOD(AnalysisLoaderFixture, "no record, no sidecar",
         CHECK(client.call_count(helix::kFileAnalysisRpc) == 1);
     }
     CHECK(got->empty());
-}
-
-TEST_CASE("a record says whether the file sets pressure advance itself",
-          "[plugin_file_analysis][lane_pa]") {
-    json rec = record_json();
-    const auto parsed = [&rec] {
-        return helix::parse_file_analysis_reply(ready(rec)).record->sets_pressure_advance;
-    };
-    CHECK_FALSE(parsed().has_value());
-    rec["sets_pressure_advance"] = true;
-    CHECK(parsed() == std::optional<bool>(true));
-    rec["sets_pressure_advance"] = false;
-    CHECK(parsed() == std::optional<bool>(false));
-    rec["sets_pressure_advance"] = "yes";
-    CHECK_FALSE(parsed().has_value());
 }

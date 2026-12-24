@@ -39,7 +39,7 @@ __pycache__/
 *.pyc
 *.pyo
 
-# UI test harness failure diagnostics (tests/ui/test_diagnostics.py)
+# UI test harness failure diagnostics
 ui-artifacts/
 
 # ============================================================================

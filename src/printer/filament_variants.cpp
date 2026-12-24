@@ -57,6 +57,8 @@ constexpr VariantAffix kVariantAffixes[] = {
     {"HS", false},
     {"HF", false},
     {"HT", false},
+    // Creality's product line prefix (CR-PLA, CR-PETG)
+    {"CR", false},
     // Cosmetic finishes -- unfilled
     {"Silk", false},
     {"Matte", false},

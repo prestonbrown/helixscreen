@@ -275,13 +275,6 @@ class PagingFixture : public LVGLUITestFixture {
         return lv_subject_get_string(AmsState::instance().get_ams_page_unit_name_subject());
     }
 
-    /// The unit view's env chip; the overview's cards carry chips of the same name.
-    lv_obj_t* view_chip() {
-        lv_obj_t* chip = lv_obj_find_by_name(named("unit_detail_container"), "env_indicator");
-        REQUIRE(chip != nullptr);
-        return chip;
-    }
-
     bool hidden(const char* name) {
         return lv_obj_is_hidden(named(name));
     }
@@ -321,13 +314,6 @@ class PagingFixture : public LVGLUITestFixture {
     bool slot_menu_open() {
         lv_obj_t* backdrop = lv_obj_find_by_name(test_screen(), "context_backdrop");
         return backdrop != nullptr && !lv_obj_is_hidden(backdrop);
-    }
-
-    /// The canvas's hub box.
-    lv_area_t hub_box() {
-        lv_area_t box;
-        REQUIRE(ui_filament_path_canvas_get_hub_box(named("detail_path_canvas"), &box));
-        return box;
     }
 
     bool animations_were_enabled_ = true;

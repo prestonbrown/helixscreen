@@ -11,15 +11,16 @@
       "Load filament, then Resume."
     - 1 (autofeed, e.g. Snapmaker U1): Resume runs AUTO_FEEDING then RESUME, so
       Resume alone recovers the runout. The manual Load/Unload/Purge row is
-      hidden entirely, Resume is emphasized, and the message reads "Refill the
-      spool, then Resume."
+      hidden entirely, Resume is ringed and reads "Load & Resume"
+      (`runout_resume_text`), and the message is `runout_refill_message`.
 
   On autofeed backends Resume is additionally gated on first-gate (port) filament
   presence via the C++-maintained `runout_resume_blocked` subject (1 = block):
   it disables btn_resume until the user re-feeds a spool at the port. Default 0
   (never blocks) on non-autofeed / unknown backends. The same subject picks the
-  message: port empty is a real runout ("Refill the spool"), port still loaded
-  means only the motion sensor tripped ("Motion sensor stuck").
+  message: port empty is a real runout (which feeder to refill), port loaded
+  since the pause means only the motion sensor tripped ("Motion sensor stuck").
+  `runout_refilled` is 1 once a port that read empty holds filament again.
 
   While `runout_switch_in_progress` is 1 the printer is busy inside the pause
   (switching to another toolhead, heating, purging): `runout_switch_message`
@@ -45,13 +46,14 @@
            Hidden when autofeed-capable (runout_autofeed_capable == 1). -->
     <text_body name="dialog_message"
                width="100%" text="$message" translation_tag="$message" style_text_align="left" long_mode="wrap">
-      <bind_flag_if cond="runout_autofeed_capable eq 1 or runout_switch_in_progress eq 1" flag="hidden"/>
+      <bind_flag_if cond="runout_autofeed_capable eq 1 or runout_manual_reload eq 1 or runout_switch_in_progress eq 1"
+                    flag="hidden"/>
     </text_body>
-    <!-- Autofeed, port empty: a real runout. Resume alone reloads, so just
-           refill the spool. -->
+    <!-- Autofeed, a real runout: which feeder to refill while its port is
+           empty, then that Resume loads the new filament. -->
     <text_body name="dialog_message_autofeed"
-               width="100%" text="Refill the spool, then Resume." style_text_align="left" long_mode="wrap">
-      <bind_flag_if cond="runout_autofeed_capable ne 1 or runout_resume_blocked eq 0 or runout_switch_in_progress eq 1"
+               width="100%" bind_text="runout_refill_message" style_text_align="left" long_mode="wrap">
+      <bind_flag_if cond="(runout_autofeed_capable ne 1 and runout_manual_reload ne 1) or (runout_autofeed_capable eq 1 and runout_resume_blocked eq 0 and runout_refilled eq 0) or runout_switch_in_progress eq 1"
                     flag="hidden"/>
     </text_body>
     <!-- Autofeed, port still sees filament: the motion sensor reported the
@@ -59,7 +61,7 @@
     <text_body name="dialog_message_motion_stuck"
                width="100%" text="Motion sensor stuck: filament is still at the feeder. Resume to feed it."
                style_text_align="left" long_mode="wrap">
-      <bind_flag_if cond="runout_autofeed_capable ne 1 or runout_resume_blocked eq 1 or runout_switch_in_progress eq 1"
+      <bind_flag_if cond="runout_autofeed_capable ne 1 or runout_resume_blocked eq 1 or runout_refilled eq 1 or runout_switch_in_progress eq 1"
                     flag="hidden"/>
     </text_body>
     <!-- The printer is busy inside the pause: what it is doing. -->
@@ -134,8 +136,8 @@
          which ends on its own. -->
       <modal_button_row secondary_name="btn_cancel_print"
                         secondary_variant="danger" secondary_text="Cancel Print" primary_name="btn_resume"
-                        primary_text="Resume Print" primary_accent_subject="runout_autofeed_capable"
-                        primary_disable_subject="runout_resume_blocked"
+                        primary_text="Resume Print" primary_tag="" primary_subject="runout_resume_text"
+                        primary_accent_subject="runout_autofeed_capable" primary_disable_subject="runout_resume_blocked"
                         secondary_disable_subject="runout_cancel_blocked">
         <bind_flag_if_not_eq subject="print_state_enum" flag="hidden" ref_value="2"/>
       </modal_button_row>

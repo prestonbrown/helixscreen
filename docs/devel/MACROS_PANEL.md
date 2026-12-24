@@ -204,9 +204,21 @@ quick buttons. Its rules, which the header comment states in full:
 - A run that raises no modal carries the saved values overlaid by the caller's
   known_values - a filament load's computed nozzle temp wins over a saved TEMP
   on the same name - both filtered to the macro's declared names. A
-  `Suppress`-policy surface passes no known values, so it keeps sending only
-  the saved record's values (nothing without a record). Dangerous-macro
+  `Suppress`-policy surface passes no known values, so it sends only the saved
+  record's values and the tool. Dangerous-macro
   confirmation is decided before any of this and cannot be disarmed by it.
+
+- **The tool is a known value.** Load, Unload, Purge and Clean Nozzle set
+  `MacroRunRequest::tool_number` on a printer with several toolheads, and it goes out
+  under every parameter that `selects_tool()` (`include/macro_params.h`): `T`, `TOOL`,
+  `TOOLHEAD`, `HEAD` or `EXTRUDER` with a literal default of `0`, the macros that act on
+  the first tool when it is left out. It applies under every policy and beats a saved
+  value. With no tool known (an empty carriage) the parameter
+  dialog requires the number, and a surface that raises no dialog refuses with a toast
+  (`MacroRunAction::NeedsTool`): the bare macro would act on the first tool. Where the tools are lanes
+  (`ToolState::tool_numbers_pick_heads()` is false) a macro's `T` may be a lane or a head,
+  so nothing is filled in or asked and the macro runs as written. The Macros panel, Favorite Macro and Toolhead widgets run a macro the user
+  picked by name, so they do not set it.
 
 Each surface builds the same `MacroRunRequest`: `prompt_for_params` is the
 conjunction of its own policy and the record's `ask_for_params` - the panel
@@ -345,15 +357,11 @@ Extends `lv_button`. A pooled row: its API props name subjects (`name_subject`, 
 | Test File | Coverage |
 |-----------|----------|
 | `test_helix_macro_manager.cpp` | Helper macro install/update |
-| `test_macro_param_cache.cpp` | Parameter caching |
-| `test_macro_param_defaults.cpp` | Saved-defaults store: set/get/clear, per-printer isolation |
-| `test_macro_param_modal_defaults.cpp` | Save-mode modal: prefill, toggle, Save hands back the record |
+| `test_macro_params.cpp` | Parameter caching; Saved-defaults store: set/get/clear, per-printer isolation; Save-mode modal: prefill, toggle, Save hands back the record; Jinja2 parameter parsing |
 | `test_macro_run_decision.cpp` | `decide_macro_run()`: saved values never complete a run |
-| `test_macro_param_parser.cpp` | Jinja2 parameter parsing |
 | `test_standard_macros.cpp` | Slot resolution and auto-detection |
-| `test_subject_macros.cpp` | XML subject bindings |
-| `tests/unit/test_macro_buttons_slot_mapping.cpp` | Settings UI |
-| `test_led_macro_backend.cpp` | LED integration |
+| `test_macro_buttons.cpp` | Settings UI |
+| `test_led_devices.cpp` | LED integration |
 
 ---
 

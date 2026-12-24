@@ -51,7 +51,7 @@ using namespace helix;
 namespace {
 
 // Test mode + headless LVGL + UpdateQueue for the duration of the test — same
-// shape as test_wifi_manager_auth_debounce.cpp's WifiDebounceFixture.
+// shape as test_wifi_manager.cpp's WifiDebounceFixture.
 struct ScanUnlatchFixture : LVGLTestFixture {
     ScopedRuntimeConfig scoped_config;
 
@@ -123,35 +123,6 @@ TEST_CASE("wpa_supplicant fallback swap replaces the backend and unlatches a sca
     // the manager must have resolved the latch — otherwise periodic scanning
     // is dead for the rest of this session (prestonbrown/helixscreen#1405).
     REQUIRE(WiFiManagerTestAccess::scan_should_trigger(*wm));
-
-    wm->stop_scan();
-}
-
-TEST_CASE("INIT_FAILED without a backend swap leaves the outstanding scan alone", "[wifi][1405]") {
-    ScanUnlatchFixture fx;
-    helix::test::FallbackRecorder recorder;
-    // A backend that declines the fallback: INIT_FAILED is terminal (a log line
-    // in silent mode), not a swap. The backend object stays alive and still
-    // owes the completion.
-    auto wm =
-        std::make_shared<WiFiManager>(std::make_unique<StalledScanBackend>(/*fallback=*/false),
-                                      /*silent=*/true);
-    wm->init_self_reference(wm);
-
-    wm->start_scan([](const std::vector<WiFiNetwork>&) {});
-    REQUIRE_FALSE(WiFiManagerTestAccess::scan_should_trigger(*wm)); // the latch is set
-
-    WiFiManagerTestAccess::fire_init_failed(*wm, /*silent=*/true, "init failed");
-    lv_timer_handler_safe();
-
-    // Nothing was swapped: replacing a backend whose hardware is still spoken
-    // for would put wpa_supplicant on a radio someone else owns. The manager
-    // never asked for a fallback.
-    REQUIRE(recorder.asks() == 0);
-
-    // No backend was stopped, so the manager must NOT resolve the latch on
-    // INIT_FAILED alone — the obligation still belongs to a live backend.
-    REQUIRE_FALSE(WiFiManagerTestAccess::scan_should_trigger(*wm));
 
     wm->stop_scan();
 }

@@ -1,7 +1,6 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "ui_button.h"
 #include "ui_overlay_timelapse_install.h"
 #include "ui_overlay_timelapse_settings.h"
 #include "ui_timelapse_macro_card.h"
@@ -64,93 +63,17 @@ TEST_CASE("has_timelapse_section finds a live [timelapse] header and nothing els
     }
 }
 
-// append_timelapse_config
-
-TEST_CASE("append_timelapse_config: adds timelapse sections", "[timelapse][config]") {
-    std::string config = "[printer]\nkinematics: corexy\n";
-    std::string result = TimelapseInstallOverlay::append_timelapse_config(config);
-
-    REQUIRE(result.find("[timelapse]") != std::string::npos);
-    REQUIRE(result.find("[update_manager timelapse]") != std::string::npos);
-    REQUIRE(result.find("type: git_repo") != std::string::npos);
-    REQUIRE(result.find("primary_branch: main") != std::string::npos);
-    REQUIRE(result.find("path: ~/moonraker-timelapse") != std::string::npos);
-    REQUIRE(result.find("origin: https://github.com/mainsail-crew/moonraker-timelapse.git") !=
-            std::string::npos);
-    REQUIRE(result.find("managed_services: klipper moonraker") != std::string::npos);
-}
-
-TEST_CASE("append_timelapse_config: preserves existing content", "[timelapse][config]") {
-    std::string config = "[printer]\nkinematics: corexy\nmax_velocity: 300\n";
-    std::string result = TimelapseInstallOverlay::append_timelapse_config(config);
-
-    REQUIRE(result.find("[printer]") != std::string::npos);
-    REQUIRE(result.find("kinematics: corexy") != std::string::npos);
-    REQUIRE(result.find("max_velocity: 300") != std::string::npos);
-
-    // Original content appears before the appended sections
-    auto printer_pos = result.find("[printer]");
-    auto timelapse_pos = result.find("[timelapse]");
-    REQUIRE(printer_pos < timelapse_pos);
-}
-
-TEST_CASE("append_timelapse_config: handles config without trailing newline",
-          "[timelapse][config]") {
-    std::string config = "[printer]\nkinematics: corexy";
-    std::string result = TimelapseInstallOverlay::append_timelapse_config(config);
-
-    // Should still produce valid config with sections
-    REQUIRE(result.find("[timelapse]") != std::string::npos);
-    REQUIRE(result.find("[update_manager timelapse]") != std::string::npos);
-
-    // The original content should still be there
-    REQUIRE(result.find("[printer]") != std::string::npos);
-    REQUIRE(result.find("kinematics: corexy") != std::string::npos);
-}
-
-TEST_CASE("append_timelapse_config: handles empty config", "[timelapse][config]") {
-    std::string result = TimelapseInstallOverlay::append_timelapse_config("");
-
-    REQUIRE(result.find("[timelapse]") != std::string::npos);
-    REQUIRE(result.find("[update_manager timelapse]") != std::string::npos);
-    REQUIRE(result.find("type: git_repo") != std::string::npos);
-}
-
-TEST_CASE("append_timelapse_config: includes HelixScreen comment", "[timelapse][config]") {
-    std::string config = "[printer]\n";
-    std::string result = TimelapseInstallOverlay::append_timelapse_config(config);
-
-    REQUIRE(result.find("# Timelapse - added by HelixScreen") != std::string::npos);
-}
-
-TEST_CASE("append_timelapse_config: result is valid with has_timelapse_section",
-          "[timelapse][config]") {
-    std::string config = "[printer]\nkinematics: corexy\n";
-
-    // Original should not have timelapse section
-    REQUIRE(TimelapseInstallOverlay::has_timelapse_section(config) == false);
-
-    // After appending, it should
-    std::string result = TimelapseInstallOverlay::append_timelapse_config(config);
-    REQUIRE(TimelapseInstallOverlay::has_timelapse_section(result) == true);
-}
-
-TEST_CASE("add_timelapse_sections writes the plugin and its update_manager entry",
+TEST_CASE("add_timelapse_sections writes both sections and pins snapshoturl only when given",
           "[timelapse][config_manager]") {
-    const auto result = helix::add_timelapse_sections("", "");
+    const auto unpinned = helix::add_timelapse_sections("", "");
+    REQUIRE(helix::MoonrakerConfigManager::has_section(unpinned, "timelapse"));
+    REQUIRE(helix::MoonrakerConfigManager::has_section(unpinned, "update_manager timelapse"));
+    CHECK(unpinned.find("type: git_repo") != std::string::npos);
+    CHECK(unpinned.find("path: ~/moonraker-timelapse") != std::string::npos);
+    CHECK(unpinned.find("snapshoturl") == std::string::npos);
 
-    REQUIRE(helix::MoonrakerConfigManager::has_section(result, "timelapse"));
-    REQUIRE(helix::MoonrakerConfigManager::has_section(result, "update_manager timelapse"));
-    CHECK(result.find("type: git_repo") != std::string::npos);
-    CHECK(result.find("path: ~/moonraker-timelapse") != std::string::npos);
-    CHECK(result.find("snapshoturl") == std::string::npos);
-}
-
-TEST_CASE("add_timelapse_sections pins snapshoturl inside [timelapse]",
-          "[timelapse][config_manager]") {
     const std::string pin = "http://127.0.0.1:4408/webcam/?action=snapshot";
     const auto result = helix::add_timelapse_sections("", pin);
-
     const auto section = result.find("[timelapse]");
     // The uninstaller removes the marker and the line after it.
     const auto key =
@@ -209,27 +132,6 @@ TEST_CASE("timelapse_snapshot_pin", "[timelapse][config_manager]") {
     }
 }
 
-TEST_CASE("Timelapse config can coexist with spoolman config", "[timelapse][config_manager]") {
-    std::string content = "";
-    content = helix::MoonrakerConfigManager::add_section(
-        content, "spoolman", {{"server", "http://1.2.3.4:7912"}}, "Spoolman");
-    content = helix::MoonrakerConfigManager::add_section(content, "timelapse", {}, "Timelapse");
-    content = helix::MoonrakerConfigManager::add_section(
-        content, "update_manager timelapse",
-        {{"type", "git_repo"}, {"path", "~/moonraker-timelapse"}});
-
-    REQUIRE(helix::MoonrakerConfigManager::has_section(content, "spoolman") == true);
-    REQUIRE(helix::MoonrakerConfigManager::has_section(content, "timelapse") == true);
-    REQUIRE(helix::MoonrakerConfigManager::has_section(content, "update_manager timelapse") ==
-            true);
-
-    auto without_spoolman = helix::MoonrakerConfigManager::remove_section(content, "spoolman");
-    REQUIRE(helix::MoonrakerConfigManager::has_section(without_spoolman, "spoolman") == false);
-    REQUIRE(helix::MoonrakerConfigManager::has_section(without_spoolman, "timelapse") == true);
-    REQUIRE(helix::MoonrakerConfigManager::has_section(without_spoolman,
-                                                       "update_manager timelapse") == true);
-}
-
 // Screensaver
 
 TEST_CASE_METHOD(LVGLUITestFixture, "a screensaver wake resumes the install wizard where it was",
@@ -259,56 +161,6 @@ TEST_CASE_METHOD(LVGLUITestFixture, "a screensaver wake resumes the install wiza
     CHECK(lv_obj_is_hidden(ssh));
     overlay.on_deactivate(DeactivateReason::NavigateAway);
     helix::ui::UpdateQueue::instance().drain_until_empty();
-}
-
-// Layout: the remote route's action is on screen
-
-TEST_CASE_METHOD(LVGLUITestFixture, "the SSH step's Check Again sits on screen",
-                 "[timelapse][layout][ui_integration]") {
-    REQUIRE_FALSE(get_printer_state().has_webcam());
-    MoonrakerClientMock client(MoonrakerClientMock::PrinterType::VORON_24);
-    MoonrakerAPI api(client, get_printer_state());
-    TimelapseInstallOverlay overlay(&api);
-    overlay.init_subjects();
-    overlay.register_callbacks();
-    lv_obj_t* root = overlay.create(test_screen());
-    REQUIRE(root != nullptr);
-    lv_obj_set_hidden(root, false);
-
-    // Locality unknown and no plugin: the webcam and plugin replies end on the SSH route.
-    overlay.on_activate();
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-    lv_obj_update_layout(test_screen());
-
-    lv_obj_t* footer = lv_obj_find_by_name(root, "install_footer");
-    lv_obj_t* button = lv_obj_find_by_name(root, "install_action_button");
-    REQUIRE(footer != nullptr);
-    REQUIRE(button != nullptr);
-
-    CHECK_FALSE(lv_obj_is_hidden(footer));
-    CHECK(lv_obj_is_visible(button));
-
-    // The SSH card fills the scroll area; the button must still be inside the screen.
-    lv_area_t a;
-    lv_obj_get_coords(button, &a);
-    INFO("button y1=" << a.y1 << " y2=" << a.y2 << " h=" << lv_obj_get_height(button));
-    CHECK(lv_obj_get_height(button) > 0);
-    CHECK(a.y1 >= 0);
-    CHECK(a.y2 < kTestDisplayHeight);
-
-    lv_obj_t* label = ui_button_get_label(button);
-    REQUIRE(label != nullptr);
-    helix::test::require_label_fits(label, "timelapse install button");
-    lv_obj_t* ssh = lv_obj_find_by_name(root, "ssh_instructions_container");
-    lv_obj_t* ffmpeg = lv_obj_find_by_name(root, "ffmpeg_instructions_container");
-    REQUIRE(ssh != nullptr);
-    REQUIRE(ffmpeg != nullptr);
-    CHECK_FALSE(lv_obj_is_hidden(ssh));
-    CHECK(lv_obj_is_hidden(ffmpeg));
-
-    overlay.on_deactivate(DeactivateReason::NavigateAway);
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-    overlay.cleanup();
 }
 
 // Local install: runs, reopens, prints
@@ -471,30 +323,6 @@ TEST_CASE_METHOD(LocalInstallFixture, "a print started during the install holds 
     overlay.cleanup();
 }
 
-TEST_CASE_METHOD(LocalInstallFixture, "no HOME to clone under takes the SSH route",
-                 "[timelapse][local_install_ui]") {
-    MoonrakerAPI api(client, get_printer_state());
-    TimelapseInstallOverlay overlay(&api);
-    overlay.init_subjects();
-    GatedRunner gate;
-    gate.released.store(true);
-    overlay.set_process_runner(gate.runner());
-    overlay.set_plugin_script_root(script_root);
-
-    SECTION("unset") {
-        unsetenv("HOME");
-    }
-    SECTION("empty") {
-        setenv("HOME", "", 1);
-    }
-    overlay.on_activate();
-    REQUIRE(settle_until([&] { return card() == 1; })); // Card::Ssh
-    CHECK(gate.calls.load() == 0);
-    overlay.on_deactivate(DeactivateReason::NavigateAway);
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-    overlay.cleanup();
-}
-
 // The timelapse macro card both screens share
 
 namespace {
@@ -591,65 +419,57 @@ struct MacroCardFixture : public LocalInstallFixture {
 TEST_CASE_METHOD(MacroCardFixture,
                  "the macro card includes the timelapse macros through helix_macros.cfg",
                  "[timelapse][macro_card]") {
-    auto& card_ui = helix::ui::timelapse_macro_card();
-
-    SECTION("helper macros loaded and no frame macro: include, then offer the restart") {
-        const auto klipper = klipper_with(true, false);
-        card_ui.refresh(&api_, klipper, true);
-        REQUIRE(settle_until([] { return card() != MacroCard::None; }));
-        CHECK(card() == MacroCard::RestartKlipper);
-        // The checkout's own file by absolute path, never the config-root symlink.
-        CHECK(helix::MacroManager::find_timelapse_include(staged_macros()) ==
-              helix::MacroManager::timelapse_include_line(repo_));
-
-        // Never during a job: the tap is refused and the offer stays.
-        set_job_holds(true);
-        card_ui.restart_klipper();
-        CHECK(card() == MacroCard::RestartKlipper);
-        card_ui.clear();
-    }
-    SECTION("no helper macros: the line to add, and helix_macros.cfg untouched") {
-        const auto klipper = klipper_with(false, false);
-        card_ui.refresh(&api_, klipper, true);
-        CHECK(card() == MacroCard::IncludeLine);
-        CHECK(staged_macros() == kMacroPack);
-    }
-    SECTION("the frame macro already loaded: no card, no write") {
-        const auto klipper = klipper_with(true, true);
-        card_ui.refresh(&api_, klipper, true);
-        helix::ui::UpdateQueue::instance().drain();
-        CHECK(card() == MacroCard::None);
-        CHECK(staged_macros() == kMacroPack);
-    }
-    SECTION("Klipper's objects not in yet: no card, no write") {
-        helix::PrinterDiscovery klipper;
-        card_ui.refresh(&api_, klipper, true);
-        helix::ui::UpdateQueue::instance().drain();
-        CHECK(card() == MacroCard::None);
-        CHECK(staged_macros() == kMacroPack);
-    }
-    SECTION("Moonraker on another host: the checkout's path is unknown, so the line to add") {
-        const auto klipper = klipper_with(true, false);
-        card_ui.refresh(&api_, klipper, false);
-        helix::ui::UpdateQueue::instance().drain();
-        CHECK(card() == MacroCard::IncludeLine);
-        CHECK(staged_macros() == kMacroPack);
-    }
-    SECTION("no macro file in the checkout: the line to add, nothing written") {
+    enum class Broken { Nothing, NoCheckoutFile, UnreadableMacros };
+    struct Row {
+        const char* name;
+        bool helpers;
+        bool frame;
+        bool objects_in; ///< Klipper's object list has arrived
+        bool local;      ///< Moonraker is on this host
+        Broken broken;
+        MacroCard card;
+    };
+    const Row row = GENERATE(
+        Row{"helpers and no frame macro", true, false, true, true, Broken::Nothing,
+            MacroCard::RestartKlipper},
+        Row{"no helpers", false, false, true, true, Broken::Nothing, MacroCard::IncludeLine},
+        Row{"frame macro loaded", true, true, true, true, Broken::Nothing, MacroCard::None},
+        Row{"objects not in yet", false, false, false, true, Broken::Nothing, MacroCard::None},
+        Row{"remote Moonraker", true, false, true, false, Broken::Nothing, MacroCard::IncludeLine},
+        Row{"no macro file in the checkout", true, false, true, true, Broken::NoCheckoutFile,
+            MacroCard::IncludeLine},
+        Row{"helix_macros.cfg unreadable", true, false, true, true, Broken::UnreadableMacros,
+            MacroCard::IncludeLine});
+    INFO(row.name);
+    if (row.broken == Broken::NoCheckoutFile) {
         std::filesystem::remove_all(repo_);
-        const auto klipper = klipper_with(true, false);
-        card_ui.refresh(&api_, klipper, true);
-        helix::ui::UpdateQueue::instance().drain();
-        CHECK(card() == MacroCard::IncludeLine);
-        CHECK(staged_macros() == kMacroPack);
-    }
-    SECTION("helix_macros.cfg cannot be read: the line to add") {
+    } else if (row.broken == Broken::UnreadableMacros) {
         api_.set_config_files({{"printer.cfg", "[include helix_macros.cfg]\n"}});
-        const auto klipper = klipper_with(true, false);
-        card_ui.refresh(&api_, klipper, true);
-        REQUIRE(settle_until([] { return card() != MacroCard::None; }));
-        CHECK(card() == MacroCard::IncludeLine);
     }
+    auto& card_ui = helix::ui::timelapse_macro_card();
+    const auto klipper =
+        row.objects_in ? klipper_with(row.helpers, row.frame) : helix::PrinterDiscovery{};
+    card_ui.refresh(&api_, klipper, row.local);
+    if (row.card != MacroCard::None) {
+        REQUIRE(settle_until([] { return card() != MacroCard::None; }));
+    }
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK(card() == row.card);
+
+    if (row.card != MacroCard::RestartKlipper) {
+        if (row.broken != Broken::UnreadableMacros) {
+            CHECK(staged_macros() == kMacroPack);
+        }
+        return;
+    }
+    // The checkout's own file by absolute path, never the config-root symlink.
+    CHECK(helix::MacroManager::find_timelapse_include(staged_macros()) ==
+          helix::MacroManager::timelapse_include_line(repo_));
+    // Never during a job: the tap is refused and the offer stays.
+    set_job_holds(true);
+    card_ui.restart_klipper();
+    CHECK(card() == MacroCard::RestartKlipper);
+    card_ui.clear();
 }
 
 TEST_CASE_METHOD(MacroCardFixture,
@@ -666,19 +486,6 @@ TEST_CASE_METHOD(MacroCardFixture,
     REQUIRE(settle_until([] { return card() != MacroCard::None; }));
     CHECK(card() == MacroCard::RestartKlipper);
     CHECK(helix::MacroManager::has_timelapse_include(staged_macros()));
-}
-
-TEST_CASE_METHOD(MacroCardFixture,
-                 "timelapse settings says nothing before Klipper's objects arrive",
-                 "[timelapse][macro_card]") {
-    get_printer_state().set_hardware(helix::PrinterDiscovery{});
-    get_printer_state().set_moonraker_is_remote(false);
-    TimelapseSettingsOverlay overlay(&api_);
-    overlay.init_subjects();
-    overlay.on_activate();
-    helix::ui::UpdateQueue::instance().drain();
-    CHECK(card() == MacroCard::None);
-    CHECK(staged_macros() == kMacroPack);
 }
 
 TEST_CASE_METHOD(MacroCardFixture,

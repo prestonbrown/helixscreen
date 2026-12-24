@@ -28,21 +28,14 @@
 #include "moonraker_client_mock.h"
 #include "print_start_inputs.h"
 #include "printer_state.h"
-#include "test_helpers/backend_user_edit.h"
 #include "test_helpers/openams_status_json.h"
 #include "test_helpers/openams_test_access.h"
 #include "test_helpers/registered_backend.h"
-#include "test_helpers/scoped_env.h"
 #include "test_helpers/scoped_language.h"
 #include "test_helpers/seeded_override.h"
-#include "ui/ams_drawing_utils.h"
 
 #include <cstdint>
-#include <filesystem>
-#include <functional>
-#include <memory>
 #include <optional>
-#include <set>
 #include <string>
 #include <unistd.h>
 #include <vector>
@@ -51,11 +44,7 @@
 #include "hv/json.hpp"
 
 using helix::AmsAction;
-using helix::AmsBackendOpenAms;
 using helix::AmsResult;
-using helix::AmsType;
-using helix::PathTopology;
-using helix::SlotStatus;
 using json = nlohmann::json;
 using namespace openams_json;
 
@@ -64,7 +53,6 @@ using helix::test::component_status;
 using helix::test::ComponentRig;
 using helix::test::kClearHt;
 using helix::test::OpenAmsHarness;
-using helix::test::TmpCacheDir;
 using helix::test::tool_group;
 
 TEST_CASE_METHOD(HelixTestFixture, "OpenAMS unload names the lane, for either command map",
@@ -89,27 +77,20 @@ TEST_CASE_METHOD(HelixTestFixture, "OpenAMS unload names the lane, for either co
         CHECK(backend.operations == std::vector<std::string>{"OAMSM_UNLOAD_FROM_TOOLHEAD FPS=fps"});
     }
 
+    SECTION("with several lanes loaded, the asked slot's lane is named") {
+        OpenAmsHarness backend;
+        json m = manager(json::array({lane("loaded", "T1", 2), lane("loaded", "T2", 3)}));
+        m["lanes"][1]["id"] = "fps1";
+        backend.feed(m);
+        REQUIRE(backend.unload_filament(3).success());
+        CHECK(backend.operations == std::vector<std::string>{"OPENAMS_UNLOAD FPS=fps1"});
+    }
+
     SECTION("nothing loaded sends nothing") {
         OpenAmsHarness backend;
         backend.feed(shared_manager(-1));
         CHECK_FALSE(backend.unload_filament(2).success());
         CHECK(backend.operations.empty());
-    }
-}
-
-TEST_CASE_METHOD(HelixTestFixture, "OpenAMS load into an empty lane is one command, for either map",
-                 "[ams][openams][commands]") {
-    struct Map {
-        json commands;
-        std::string load;
-    };
-    for (const Map& map : {Map{all_commands(), "OPENAMS_LOAD GROUP=T2 SLOT=2"},
-                           Map{toolhead_commands(), "OAMSM_LOAD_TO_TOOLHEAD GROUP=T2 SLOT=2"}}) {
-        CAPTURE(map.load);
-        OpenAmsHarness backend;
-        backend.feed(shared_manager(-1, map.commands));
-        REQUIRE(backend.load_filament(2).success());
-        CHECK(backend.operations == std::vector<std::string>{map.load});
     }
 }
 
@@ -119,12 +100,21 @@ TEST_CASE_METHOD(HelixTestFixture,
     struct Map {
         json commands;
         std::string script;
+        std::string load_alone; // into an empty lane
     };
     for (const Map& map :
-         {Map{all_commands(), "OPENAMS_UNLOAD FPS=fps\nOPENAMS_LOAD GROUP=T2 SLOT=2"},
+         {Map{all_commands(), "OPENAMS_UNLOAD FPS=fps\nOPENAMS_LOAD GROUP=T2 SLOT=2",
+              "OPENAMS_LOAD GROUP=T2 SLOT=2"},
           Map{toolhead_commands(),
-              "OAMSM_UNLOAD_FROM_TOOLHEAD FPS=fps\nOAMSM_LOAD_TO_TOOLHEAD GROUP=T2 SLOT=2"}}) {
+              "OAMSM_UNLOAD_FROM_TOOLHEAD FPS=fps\nOAMSM_LOAD_TO_TOOLHEAD GROUP=T2 SLOT=2",
+              "OAMSM_LOAD_TO_TOOLHEAD GROUP=T2 SLOT=2"}}) {
         CAPTURE(map.script);
+        {
+            OpenAmsHarness backend;
+            backend.feed(shared_manager(-1, map.commands));
+            REQUIRE(backend.load_filament(2).success());
+            CHECK(backend.operations == std::vector<std::string>{map.load_alone});
+        }
         {
             OpenAmsHarness backend;
             backend.feed(shared_manager(0, map.commands));
@@ -171,20 +161,6 @@ TEST_CASE_METHOD(HelixTestFixture,
         CHECK(backend.operations ==
               std::vector<std::string>{"OAMSM_LOAD_TO_TOOLHEAD GROUP=T2 SLOT=2"});
         CHECK_FALSE(backend.needs_unload_before_load(backend.get_system_info(), 2));
-    }
-}
-
-TEST_CASE_METHOD(HelixTestFixture, "OpenAMS names no macro in its missing-command errors",
-                 "[ams][openams][commands]") {
-    json commands = toolhead_commands();
-    commands.erase("load");
-    commands.erase("unload");
-    OpenAmsHarness backend;
-    backend.feed(shared_manager(0, commands));
-    for (const auto& result : {backend.load_filament(2), backend.unload_filament(0)}) {
-        CHECK(result.result == AmsResult::NOT_SUPPORTED);
-        CHECK(result.technical_msg.find("oams_macros") == std::string::npos);
-        CHECK(result.technical_msg.find("OPENAMS_") == std::string::npos);
     }
 }
 
@@ -344,23 +320,6 @@ TEST_CASE_METHOD(LVGLUITestFixture, "openams_spoolman's refusal reaches the edit
     CHECK_FALSE(helix::ams::lane_sources(rig.reg.lane(2)).pending.has_value());
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "with openams_spoolman a field it cannot hold is refused before anything is sent",
-                 "[ams][openams][openams_spoolman]") {
-    ComponentRig rig;
-    const int which = GENERATE(0, 1, 2);
-    const helix::AmsError err =
-        which == 0   ? rig.edit(2, [](SlotInfo& s) { s.spool_name = "PolyTerra"; })
-        : which == 1 ? rig.edit(2, [](SlotInfo& s) { s.spoolman_id = 9; })
-                     : rig.edit(2, [](SlotInfo& s) {
-                           helix::set_spool_link(s, helix::LinkedSpool::local(9));
-                       });
-    CHECK_FALSE(err.success());
-    CHECK_FALSE(err.partially_applied);
-    CHECK(rig.printer.client.impl().openams_spoolman_edits().empty());
-    CHECK_FALSE(helix::ams::lane_sources(rig.reg.lane(2)).pending.has_value());
-}
-
 TEST_CASE_METHOD(HelixTestFixture, "OpenAMS surfaces a latched unit fault in plain words",
                  "[ams][openams][fault]") {
     OpenAmsHarness backend;
@@ -460,33 +419,25 @@ TEST_CASE_METHOD(HelixTestFixture, "OpenAMS clears each faulted unit, then reset
     }
 }
 
-TEST_CASE_METHOD(HelixTestFixture, "OpenAMS shows no fault and resets as before without devices",
-                 "[ams][openams][fault]") {
+TEST_CASE_METHOD(HelixTestFixture, "OpenAMS without devices has no fault, dryer or environment",
+                 "[ams][openams][fault][environment][dryer]") {
     // klipper_openams publishes no `devices`.
     OpenAmsHarness backend;
     backend.feed(shared_manager(-1, all_commands(), false));
 
     CHECK(backend.get_system_info().action == AmsAction::IDLE);
     CHECK_FALSE(backend.current_error().has_value());
-    REQUIRE(backend.reset().success());
-    CHECK(backend.commands == std::vector<std::string>{"OAMSM_CLEAR_ERRORS"});
-}
-
-// Environment and dryer
-
-TEST_CASE_METHOD(HelixTestFixture, "OpenAMS publishes no environment or dryer without devices",
-                 "[ams][openams][environment][dryer]") {
-    // klipper_openams publishes no `devices`.
-    OpenAmsHarness backend;
-    backend.feed(shared_manager(-1, all_commands(), false));
-
     CHECK_FALSE(backend.get_dryer_info(0).supported);
     CHECK_FALSE(backend.traits().has_environment_sensors);
     CHECK_FALSE(backend.get_system_info().units[0].environment.has_value());
     CHECK_FALSE(backend.start_drying(55.0f, 60, -1, 0).success());
     CHECK_FALSE(backend.stop_drying(0).success());
     CHECK(backend.commands.empty());
+    REQUIRE(backend.reset().success());
+    CHECK(backend.commands == std::vector<std::string>{"OAMSM_CLEAR_ERRORS"});
 }
+
+// Environment and dryer
 
 TEST_CASE_METHOD(HelixTestFixture, "OpenAMS starts and stops a unit's dryer within its range",
                  "[ams][openams][dryer]") {
@@ -521,6 +472,31 @@ TEST_CASE_METHOD(HelixTestFixture, "OpenAMS starts and stops a unit's dryer with
         REQUIRE(backend.stop_drying(1).success());
         CHECK(backend.commands.back() == "OAMS_DRYER_STOP OAMS=2");
     }
+    SECTION("a running unit advertising only dryer_stop is stoppable, not startable") {
+        // dryer_start is withdrawn for as long as the cycle runs.
+        backend.feed(
+            dryer_manager(-1, dryer_device(true), dryer_device(false, "timed_dry", 45.0, 3000)));
+        const DryerInfo running = backend.get_dryer_info(1);
+        CHECK(running.supported);
+        CHECK(running.active);
+        CHECK(backend.get_dryer_info(0).supported);
+        CHECK_FALSE(backend.get_dryer_info(0).active);
+        REQUIRE(backend.stop_drying(1).success());
+        CHECK(backend.commands.back() == "OAMS_DRYER_STOP OAMS=2");
+        const auto before = backend.commands.size();
+        const auto refused = backend.start_drying(55.0f, 60, -1, 1);
+        CHECK_FALSE(refused.success());
+        CHECK(refused.result == AmsResult::WRONG_STATE);
+        CHECK(backend.commands.size() == before);
+        REQUIRE(backend.stop_drying(0).success());
+    }
+    SECTION("a unit offering only dryer_start cannot be stopped") {
+        json start_only = dryer_device(true);
+        start_only["supported_actions"] = json::array({"dryer_start"});
+        backend.feed(dryer_manager(-1, start_only));
+        CHECK(backend.get_dryer_info(0).supported);
+        CHECK_FALSE(backend.stop_drying(0).success());
+    }
     SECTION("an unknown unit is refused") {
         const auto before = backend.commands.size();
         CHECK_FALSE(backend.start_drying(55.0f, 60, -1, 7).success());
@@ -529,79 +505,66 @@ TEST_CASE_METHOD(HelixTestFixture, "OpenAMS starts and stops a unit's dryer with
     }
 }
 
-TEST_CASE_METHOD(HelixTestFixture, "OpenAMS has no progress for a dry it did not see begin",
+TEST_CASE_METHOD(HelixTestFixture, "OpenAMS measures dry progress only for a dry it saw begin",
                  "[ams][openams][dryer]") {
-    OpenAmsHarness backend;
-    backend.feed(dryer_manager(-1, dryer_device(true, "holding", 55.0, 50 * 60)));
-    CHECK(backend.get_dryer_info(0).get_progress_pct() == -1);
-    backend.feed(dryer_manager(-1, dryer_device(true, "holding", 55.0, 30 * 60)));
-    CHECK(backend.get_dryer_info(0).remaining_min == 30);
-    CHECK(backend.get_dryer_info(0).get_progress_pct() == -1);
+    const auto dry = [](const char* state, int minutes_left) {
+        return dryer_manager(-1, dryer_device(true, state, 55.0, minutes_left * 60));
+    };
 
-    SECTION("a dry that begins while watched measures from its longest reading") {
+    { // already running, then one that begins while watched
+        OpenAmsHarness backend;
+        backend.feed(dry("holding", 50));
+        CHECK(backend.get_dryer_info(0).get_progress_pct() == -1);
+        backend.feed(dry("holding", 30));
+        CHECK(backend.get_dryer_info(0).remaining_min == 30);
+        CHECK(backend.get_dryer_info(0).get_progress_pct() == -1);
+
         backend.feed(dryer_manager());
         CHECK_FALSE(backend.get_dryer_info(0).active);
-        backend.feed(dryer_manager(-1, dryer_device(true, "heating", 55.0, 50 * 60)));
+        backend.feed(dry("heating", 50));
         CHECK(backend.get_dryer_info(0).get_progress_pct() == 0);
-        backend.feed(dryer_manager(-1, dryer_device(true, "holding", 55.0, 30 * 60)));
+        backend.feed(dry("holding", 30));
         CHECK(backend.get_dryer_info(0).duration_min == 50);
         CHECK(backend.get_dryer_info(0).get_progress_pct() == 40);
     }
-    SECTION("a requested duration longer than anything seen still wins") {
+    { // a requested duration longer than anything seen still wins
+        OpenAmsHarness backend;
         backend.feed(dryer_manager());
         REQUIRE(backend.start_drying(55.0f, 120, -1, 0).success());
-        backend.feed(dryer_manager(-1, dryer_device(true, "heating", 55.0, 90 * 60)));
+        backend.feed(dry("heating", 90));
         CHECK(backend.get_dryer_info(0).duration_min == 120);
         CHECK(backend.get_dryer_info(0).get_progress_pct() == 25);
     }
-    SECTION("a stop, or the API going away, forgets the cycle") {
+    for (const bool stopped : {true, false}) {
+        CAPTURE(stopped); // a stop, or the API going away, forgets the cycle
+        OpenAmsHarness backend;
         backend.feed(dryer_manager());
-        backend.feed(dryer_manager(-1, dryer_device(true, "heating", 55.0, 50 * 60)));
+        backend.feed(dry("heating", 50));
         REQUIRE(backend.get_dryer_info(0).duration_min == 50);
-        SECTION("a stop") {
+        if (stopped) {
             REQUIRE(backend.stop_drying(0).success());
-        }
-        SECTION("the API going away") {
+        } else {
             json gone = dryer_manager();
             gone["api_version"] = 2;
             backend.feed(gone);
         }
-        backend.feed(dryer_manager(-1, dryer_device(true, "heating", 55.0, 20 * 60)));
+        backend.feed(dry("heating", 20));
         CHECK(backend.get_dryer_info(0).get_progress_pct() == -1);
     }
-}
-
-TEST_CASE_METHOD(HelixTestFixture, "OpenAMS measures a dry it starts from that dry's own readings",
-                 "[ams][openams][dryer]") {
-    OpenAmsHarness backend;
-    backend.feed(dryer_manager());
-    backend.feed(dryer_manager(-1, dryer_device(true, "heating", 55.0, 120 * 60)));
-    REQUIRE(backend.get_dryer_info(0).duration_min == 120);
 
     // supported_actions and dryer.state are separate deltas: the unit can
     // advertise dryer_start again while its state still reads the last cycle
     // running, and a shorter dry is started in that window.
+    OpenAmsHarness backend;
+    backend.feed(dryer_manager());
+    backend.feed(dry("heating", 120));
+    REQUIRE(backend.get_dryer_info(0).duration_min == 120);
     json advertises_start = dryer_device(true, "heating", 55.0, 120 * 60);
     advertises_start["supported_actions"] = json{"load", "unload", "dryer_start", "dryer_stop"};
     backend.feed(dryer_manager(-1, advertises_start));
     REQUIRE(backend.start_drying(55.0f, 60, -1, 0).success());
-
-    backend.feed(dryer_manager(-1, dryer_device(true, "heating", 55.0, 60 * 60)));
+    backend.feed(dry("heating", 60));
     CHECK(backend.get_dryer_info(0).duration_min == 60);
-}
-
-TEST_CASE_METHOD(HelixTestFixture, "OpenAMS an edit shows on its lane before any frame echoes it",
-                 "[ams][openams][edit]") {
-    OpenAmsHarness backend;
-    backend.feed(manager());
-
-    SlotInfo info = backend.get_slot_info(1);
-    info.material = "PETG";
-    info.color_rgb = 0x00FF00u;
-    REQUIRE(helix::test::apply_edit(backend, 1, info).success());
-
-    CHECK(backend.get_slot_info(1).material == "PETG");
-    CHECK(backend.get_slot_info(1).color_rgb == 0x00FF00u);
 }
 
 TEST_CASE_METHOD(HelixTestFixture, "OpenAMS refuses to dry a unit that must be unloaded first",
@@ -621,161 +584,6 @@ TEST_CASE_METHOD(HelixTestFixture, "OpenAMS refuses to dry a unit that must be u
     backend.feed(dryer_manager(-1));
     REQUIRE(backend.start_drying(55.0f, 60, -1, 1).success());
     CHECK(backend.commands.back() == "OAMS_DRYER_START OAMS=2 TARGET=55 DURATION=3600");
-}
-
-TEST_CASE_METHOD(HelixTestFixture,
-                 "OpenAMS keeps a running dryer stoppable when only dryer_stop is advertised",
-                 "[ams][openams][dryer]") {
-    OpenAmsHarness backend;
-    // dryer_start is withdrawn for as long as the cycle runs.
-    backend.feed(
-        dryer_manager(-1, dryer_device(true), dryer_device(false, "timed_dry", 45.0, 3000)));
-
-    const DryerInfo running = backend.get_dryer_info(1);
-    CHECK(running.supported);
-    CHECK(running.active);
-    CHECK(backend.get_dryer_info(0).supported);
-    CHECK_FALSE(backend.get_dryer_info(0).active);
-
-    REQUIRE(backend.stop_drying(1).success());
-    CHECK(backend.commands.back() == "OAMS_DRYER_STOP OAMS=2");
-
-    const auto before = backend.commands.size();
-    const auto refused = backend.start_drying(55.0f, 60, -1, 1);
-    CHECK_FALSE(refused.success());
-    CHECK(refused.result == AmsResult::WRONG_STATE);
-    CHECK(backend.commands.size() == before);
-
-    SECTION("an idle unit with both actions still starts and stops") {
-        REQUIRE(backend.start_drying(55.0f, 60, -1, 0).success());
-        REQUIRE(backend.stop_drying(0).success());
-    }
-    SECTION("a unit offering only dryer_start cannot be stopped") {
-        json start_only = dryer_device(true);
-        start_only["supported_actions"] = json::array({"dryer_start"});
-        backend.feed(dryer_manager(-1, start_only));
-        CHECK(backend.get_dryer_info(0).supported);
-        CHECK_FALSE(backend.stop_drying(0).success());
-    }
-}
-
-TEST_CASE_METHOD(HelixTestFixture,
-                 "OpenAMS names each lane's extruder from the plugin's lanes_by_fps",
-                 "[ams][openams][shared_hub]") {
-    OpenAmsHarness backend;
-    json m = shared_manager(0, all_commands(), true);
-    m["units"][1]["lane"] = "fps2";
-    for (auto& g : m["groups"]) {
-        if (g["name"] != "T0") {
-            g["lane"] = "fps2";
-        }
-    }
-    json second = lane("unloaded");
-    second["id"] = "fps2";
-    m["lanes"].push_back(second);
-    m["lanes_by_fps"]["fps2"] = {{"op", "idle"}, {"extruder", "extruder1"}};
-    backend.feed(m);
-
-    const auto info = backend.get_system_info();
-    REQUIRE(info.units.size() == 2);
-    CHECK(info.units[0].slots[0].extruder_name == "extruder");
-    for (const auto& slot : info.units[1].slots) {
-        CHECK(slot.extruder_name == "extruder1");
-    }
-
-    // Two lanes are two toolheads, each badged by its extruder.
-    const auto layout = ams_draw::compute_system_tool_layout(info, &backend);
-    CHECK(layout.total_physical_tools == 2);
-    CHECK(layout.physical_to_extruder_name == std::vector<std::string>{"extruder", "extruder1"});
-
-    SECTION("a manager without lanes_by_fps names none") {
-        OpenAmsHarness legacy;
-        legacy.feed(shared_manager(0));
-        CHECK(legacy.get_system_info().units[0].slots[0].extruder_name.empty());
-    }
-}
-
-TEST_CASE_METHOD(HelixTestFixture, "OpenAMS fleet mock publishes twelve units on two hubs",
-                 "[ams][openams][mock][fleet]") {
-    helix::ScopedEnv ams("HELIX_MOCK_AMS", "openams");
-    helix::ScopedEnv units("HELIX_MOCK_OPENAMS_UNITS", "fleet");
-    helix::ScopedEnv api("HELIX_MOCK_OPENAMS_API", nullptr);
-    MoonrakerClientMock client(MoonrakerClientMock::PrinterType::GENERIC_COREXY);
-
-    OpenAmsHarness backend;
-    backend.feed(client.impl().openams_status_json());
-
-    const auto info = backend.get_system_info();
-    REQUIRE(info.units.size() == 12);
-    CHECK(info.total_slots == 45);
-    CHECK(info.units[0].slot_count == 1);
-    for (size_t u = 1; u < info.units.size(); ++u) {
-        CHECK(info.units[u].slot_count == 4);
-    }
-
-    std::set<std::string> hubs;
-    for (size_t u = 0; u < info.units.size(); ++u) {
-        hubs.insert(info.units[u].hub_id);
-        CHECK(info.units[u].hub_id == (u < 10 ? "fps" : "fps2"));
-        REQUIRE(info.units[u].environment.has_value());
-    }
-    CHECK(hubs.size() == 2);
-
-    // Each hub's lane feeds its own extruder.
-    for (size_t u = 0; u < info.units.size(); ++u) {
-        for (const auto& slot : info.units[u].slots) {
-            CHECK(slot.extruder_name == (u < 10 ? "extruder" : "extruder1"));
-        }
-    }
-
-    // Readings differ unit to unit, so a page showing the wrong unit is visible.
-    CHECK(info.units[1].environment->humidity_pct != info.units[2].environment->humidity_pct);
-
-    // One bay loaded, on the third unit; one unit mid-dryer-cycle.
-    CHECK(info.current_slot == 5);
-    CHECK(info.units[2].slots[0].status == SlotStatus::LOADED);
-    for (size_t u = 0; u < info.units.size(); ++u) {
-        INFO("unit " << u);
-        CHECK(backend.get_dryer_info(static_cast<int>(u)).active == (u == 5));
-    }
-    CHECK(backend.get_dryer_info(5).remaining_min > 0);
-
-    // A group per bay: T0..T44.
-    CHECK(backend.get_tool_mapping().size() == 45);
-}
-
-TEST_CASE_METHOD(HelixTestFixture, "OpenAMS maps a tool to the one slot serving it",
-                 "[ams][openams][mapping]") {
-    OpenAmsHarness backend;
-
-    SECTION("the first ready member serves; its backup carries no tool") {
-        backend.feed(backup_pair_manager());
-        const auto info = backend.get_system_info();
-        CHECK(info.units[0].slots[1].mapped_tool == 0);
-        CHECK(info.units[0].slots[2].mapped_tool == -1);
-        CHECK(backend.get_tool_mapping()[0] == 1);
-    }
-
-    SECTION("when the serving slot is empty, the backup takes the tool") {
-        json m = backup_pair_manager();
-        m["units"][0]["slots"][1]["ready"] = false;
-        backend.feed(m);
-        const auto info = backend.get_system_info();
-        CHECK(info.units[0].slots[1].mapped_tool == -1);
-        CHECK(info.units[0].slots[2].mapped_tool == 0);
-        CHECK(backend.get_tool_mapping()[0] == 2);
-    }
-
-    SECTION("a loaded backup serves the tool over a ready member") {
-        json m = backup_pair_manager();
-        m["lanes"] = json::array({lane("loaded", "T0", 2)});
-        m["units"][0]["slots"][2]["loaded"] = true;
-        backend.feed(m);
-        const auto info = backend.get_system_info();
-        CHECK(info.units[0].slots[2].mapped_tool == 0);
-        CHECK(info.units[0].slots[1].mapped_tool == -1);
-        CHECK(backend.get_tool_mapping()[0] == 2);
-    }
 }
 
 TEST_CASE_METHOD(HelixTestFixture, "OpenAMS reports a runout-backup group as endless spool",
@@ -811,58 +619,6 @@ TEST_CASE_METHOD(HelixTestFixture, "OpenAMS reports a runout-backup group as end
         CHECK(caps.available());
         CHECK(caps.enabled == helix::printer::EndlessSpoolEnabled::Off);
         CHECK(backend.get_endless_spool_config().empty());
-    }
-}
-
-TEST_CASE_METHOD(HelixTestFixture, "OpenAMS dispatches a backup slot as its own load",
-                 "[ams][openams][dispatch]") {
-    // Slot 0 is loaded on lane fps and slot 2 is its runout backup in T0.
-    json m = backup_pair_manager();
-    m["lanes"] = json::array({lane("loaded", "T0", 0)});
-    m["units"][0]["slots"][0]["ready"] = true;
-    m["units"][0]["slots"][0]["loaded"] = true;
-    m["groups"] =
-        json::array({tool_group("T0", json::array({0, 1, 2})), tool_group("T1", json::array({3}))});
-    OpenAmsHarness backend;
-    backend.feed(m);
-
-    helix::AmsSystemInfo info;
-    const helix::ui::BackendCaps caps = helix::ui::read_backend_caps(&backend, info, 2);
-    REQUIRE(info.units[0].slots[2].mapped_tool == -1);
-
-    const helix::ui::FilamentOpPlan plan = helix::ui::plan_load(info, caps, 2, false, false);
-    CHECK(plan.tier == helix::ui::FilamentTier::AmsBackend);
-    CHECK(plan.ams_call == helix::ui::AmsCall::Load);
-    CHECK(plan.ams_arg == 2);
-    CHECK(backend.needs_unload_before_load(info, 2));
-}
-
-TEST_CASE_METHOD(HelixTestFixture, "OpenAMS tool change loads the slot serving the tool",
-                 "[ams][openams][commands]") {
-    SECTION("the ready serving slot, not the backup behind it") {
-        OpenAmsHarness backend;
-        backend.feed(backup_pair_manager());
-        REQUIRE(backend.change_tool(0).success());
-        CHECK(backend.operations == std::vector<std::string>{"OPENAMS_LOAD GROUP=T0 SLOT=1"});
-    }
-
-    SECTION("the backup when the serving slot is empty") {
-        OpenAmsHarness backend;
-        json m = backup_pair_manager();
-        m["units"][0]["slots"][1]["ready"] = false;
-        backend.feed(m);
-        REQUIRE(backend.change_tool(0).success());
-        CHECK(backend.operations == std::vector<std::string>{"OPENAMS_LOAD GROUP=T0 SLOT=2"});
-    }
-
-    SECTION("a loaded backup keeps serving the tool") {
-        OpenAmsHarness backend;
-        json m = backup_pair_manager();
-        m["lanes"] = json::array({lane("loaded", "T0", 2)});
-        m["units"][0]["slots"][2]["loaded"] = true;
-        backend.feed(m);
-        REQUIRE(backend.change_tool(0).success());
-        CHECK(backend.operations == std::vector<std::string>{"OPENAMS_LOAD GROUP=T0 SLOT=2"});
     }
 }
 

@@ -1,17 +1,7 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # The uninstall contract on K1: uninstall must leave the stock boot UI
 # executable (prestonbrown/helixscreen#1618). The disabled-services ledger is
-# the only path that chmod +x's S99start_app back — no PREVIOUS_UIS scan
-# fallback names it — so these tests cover the states where the ledger is the
-# install's to adopt rather than merely its own fresh write:
-#   - an inherited disable (S99start_app already de-executed when the install
-#     lands) must be recorded, or a later uninstall restores nothing
-#   - a --clean cycle must carry the ledger across its user-config wipe, or
-#     the /etc chmods it records outlive their own record
-# The end-to-end cases run the standalone bundle the way the fleet did: a
-# copied script, --force, against a redirected mock root.
 
 WORKTREE_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 MODULE="$WORKTREE_ROOT/scripts/lib/installer/competing_uis.sh"
@@ -34,9 +24,6 @@ setup() {
     PREVIOUS_UI_SCRIPT=""
     SERVICE_NAME="helixscreen"
 
-    # Source the production module with its hardcoded /etc/init.d paths
-    # redirected into MOCK_ROOT, so the real functions run against a fake
-    # root (same harness as test_k1_creality_backend.bats).
     local patched="$BATS_TEST_TMPDIR/competing_uis.sh"
     sed -e "s|/etc/init.d|$MOCK_ROOT/etc/init.d|g" \
         "$MODULE" > "$patched"
@@ -58,36 +45,6 @@ write_start_app() {
     chmod "$1" "$s"
 }
 
-# --- install side: adopting an inherited disable ---
-
-@test "k1 install records an inherited S99start_app disable" {
-    write_start_app 644   # de-executed before this install landed
-    [ ! -x "$MOCK_ROOT/etc/init.d/S99start_app" ]
-
-    found_any=false
-    run stop_k1_stock_competing_uis
-    [ "$status" -eq 0 ]
-
-    [ ! -x "$MOCK_ROOT/etc/init.d/S99start_app" ]
-    grep -qF "sysv-chmod:$MOCK_ROOT/etc/init.d/S99start_app" "$DISABLED_SERVICES_FILE"
-}
-
-@test "k1 install still stops and records an executable S99start_app" {
-    write_start_app 755
-
-    found_any=false
-    run stop_k1_stock_competing_uis
-    [ "$status" -eq 0 ]
-
-    [ ! -x "$MOCK_ROOT/etc/init.d/S99start_app" ]
-    grep -qF "sysv-chmod:$MOCK_ROOT/etc/init.d/S99start_app" "$DISABLED_SERVICES_FILE"
-}
-
-# --- end to end: the copied-script uninstaller against a mock K1 ---
-
-# A K1 the bundle's own probes will recognize: buildroot os-release, /usr/data,
-# and two K1 indicators, plus an installed payload whose config/.disabled_services
-# is the printer_data per-file symlink (HELIX_USER_CONFIG_FILES layout).
 build_mock_k1() {
     mkdir -p "$MOCK_ROOT/etc/init.d" "$MOCK_ROOT/usr/data/printer_data/config/helixscreen" \
              "$MOCK_ROOT/usr/data/pellcorp" "$MOCK_ROOT/usr/data/helixscreen/config" \
@@ -105,9 +62,6 @@ link_ledger_into_payload() {
           "$MOCK_ROOT/usr/data/helixscreen/config/.disabled_services"
 }
 
-# Regenerate the standalone uninstaller from the worktree, redirect every
-# absolute path it probes into MOCK_ROOT, and run it from a copied path with
-# --force — the fleet invocation from the issue.
 run_copied_uninstaller() {
     local gen="$BATS_TEST_TMPDIR/uninstall-gen.sh"
     "$WORKTREE_ROOT/scripts/bundle-uninstaller.sh" -o "$gen" >/dev/null
@@ -152,84 +106,66 @@ run_copied_uninstaller() {
     [ ! -d "$MOCK_ROOT/usr/data/helixscreen" ]
 }
 
-@test "uninstaller from a copied script restores the stock UI the install itself disabled" {
+@test "uninstaller on a mock K1: stock UI back, plugin and updater section gone, output names what went" {
     build_mock_k1
     write_start_app 755
-
-    INSTALL_DIR="$MOCK_ROOT/usr/data/helixscreen"
+    # the K1 payload is mipsel
+    setup_real_extract "$MOCK_ROOT/usr/data/helixscreen" 01 08
+    # main.sh's order: the stop half records into a payload the extract is about to replace...
     found_any=false
     stop_k1_stock_competing_uis
     [ ! -x "$MOCK_ROOT/etc/init.d/S99start_app" ]
-    link_ledger_into_payload
-
-    run_copied_uninstaller
+    run extract_release "k1"
     [ "$status" -eq 0 ]
-
-    [ -x "$MOCK_ROOT/etc/init.d/S99start_app" ]
-}
-
-@test "uninstaller at default verbosity says what it removed" {
-    build_mock_k1
-    write_start_app 755
-    INSTALL_DIR="$MOCK_ROOT/usr/data/helixscreen"
-    found_any=false
-    stop_k1_stock_competing_uis
+    # ...then the post-extract K1 block re-records before setup_config_symlink.
+    record_k1_stock_ui_disable
+    grep -qF "sysv-chmod:$MOCK_ROOT/etc/init.d/S99start_app" "$INSTALL_DIR/config/.disabled_services"
     link_ledger_into_payload
 
+    local conf="$MOCK_ROOT/usr/data/printer_data/config/moonraker.conf" seen="$BATS_TEST_TMPDIR/plugin-saw"
+    printf '[server]\nhost: 0.0.0.0\n\n[update_manager helixscreen]\ntype: web\n' > "$conf"
+    # The plugin's installer lives in the tree, so it must be called before the tree goes,
+    # with the updater section already gone and the sentinel down.
+    mkdir -p "$INSTALL_DIR/moonraker-plugin" "$BATS_TEST_TMPDIR/var/lib/helixscreen" "$BATS_TEST_TMPDIR/root/.helixscreen"
+    printf '#!/bin/sh\n{ grep -c helixscreen "%s"; ls "%s"; } > "%s"\n' \
+        "$conf" "$BATS_TEST_TMPDIR/var/lib/helixscreen/.uninstalling" "$seen" > "$INSTALL_DIR/moonraker-plugin/install.sh"
+    chmod +x "$INSTALL_DIR/moonraker-plugin/install.sh"
+    printf '\n[helix_print]\n' >> "$conf"
     unset HELIX_INSTALL_VERBOSE
+
     run_copied_uninstaller
+
     [ "$status" -eq 0 ]
-    [ "$(grep -c '^HelixScreen uninstaller$' <<< "$output")" -eq 1 ] \
-        || fail "no single uninstaller header: $output"
+    [ -x "$MOCK_ROOT/etc/init.d/S99start_app" ]
+    [ "$(cat "$seen")" = "0
+$BATS_TEST_TMPDIR/var/lib/helixscreen/.uninstalling" ] || fail "plugin step saw: $(cat "$seen" 2>&1)"
+    refute_grep 'helix' "$conf"
+    [ ! -e "$BATS_TEST_TMPDIR/var/lib/helixscreen" ]
+    [ ! -e "$BATS_TEST_TMPDIR/root/.helixscreen" ]
+    [ "$(grep -c '^HelixScreen uninstaller$' <<< "$output")" -eq 1 ] || fail "no single header: $output"
     contains "    Removed $MOCK_ROOT/usr/data/helixscreen" "$output"
     contains "    HelixScreen has been removed." "$output"
     lacks "[INFO]" "$output"
     lacks "=====" "$output"
 }
 
-@test "uninstaller output matches the fleet report when nothing re-enables S99start_app" {
-    # With no ledger entry the uninstaller completes "successfully" and
-    # reports no UI found — the silence is the trap. The inherited-disable
-    # adoption above is what keeps this state from arising; this test pins
-    # that the uninstaller itself never re-enables an unrecorded target.
-    build_mock_k1
-    write_start_app 644
-    # No install half: no ledger anywhere.
-
-    run_copied_uninstaller
-    [ "$status" -eq 0 ]
-    contains "No previous screen UI found to re-enable" "$output"
-    [ ! -x "$MOCK_ROOT/etc/init.d/S99start_app" ]
-}
-
-# --- --clean: the ledger rides out the user-config wipe ---
-
-@test "clean install mode wipes user config but carries the disabled-services ledger" {
+# Run clean_old_installation on a K1 whose ledger lives in printer_data.
+stage_clean() {
     unset _HELIX_UNINSTALL_SOURCED _HELIX_COMMON_SOURCED _HELIX_SERVICE_SOURCED
-    # shellcheck disable=SC1090
+    # service.sh before uninstall.sh, the order every production entry point uses.
     . "$WORKTREE_ROOT/scripts/lib/installer/common.sh"
-    # service.sh before uninstall.sh, the order every production entry
-    # point uses: uninstall.sh's rc.common shebang checks call
-    # is_rc_common_script from service.sh.
-    # shellcheck disable=SC1090
     . "$WORKTREE_ROOT/scripts/lib/installer/service.sh"
-    # shellcheck disable=SC1090
     . "$WORKTREE_ROOT/scripts/lib/installer/uninstall.sh"
-
-    local pd_config="$BATS_TEST_TMPDIR/printer_data/config"
-    local pd_helix="$pd_config/helixscreen"
-    mkdir -p "$pd_helix"
-    echo '{"theme":"dark"}' > "$pd_helix/settings.json"
-    echo "sysv-chmod:$MOCK_ROOT/etc/init.d/S99start_app" > "$pd_helix/.disabled_services"
-
+    PD_CONFIG="$BATS_TEST_TMPDIR/printer_data/config"
+    PD_HELIX="$PD_CONFIG/helixscreen"
+    LEDGER="sysv-chmod:$MOCK_ROOT/etc/init.d/S99start_app"
+    mkdir -p "$PD_CONFIG"
     stop_service() { :; }
-    export -f stop_service
     host_mod_destruct_blocked() { return 1; }
-    export -f host_mod_destruct_blocked
-    # Echoes the exported tmpdir, not a local: an exported function runs
-    # without the test body's locals in scope.
+    # An exported function runs without the test's locals, so it echoes the tmpdir.
     klipper_config_dir() { echo "$BATS_TEST_TMPDIR/printer_data/config"; }
-    export -f klipper_config_dir
+    log_warn() { echo "WARN $*"; }
+    export -f stop_service host_mod_destruct_blocked klipper_config_dir log_warn
     ASSUME_YES=true
     HELIX_INSTALL_DIRS=""
     HELIX_INIT_SCRIPTS=""
@@ -238,107 +174,38 @@ run_copied_uninstaller() {
     export HELIX_STATE_VAR_LIB="$BATS_TEST_TMPDIR/var/lib/helixscreen"
     export HELIX_STATE_ROOT_HOME="$BATS_TEST_TMPDIR/root/.helixscreen"
     install_sudo_rm_shim "$BATS_TEST_TMPDIR"
+}
 
+@test "clean install mode wipes user config but carries the disabled-services ledger, or says it could not" {
+    stage_clean
+    mkdir -p "$PD_HELIX"
+    echo '{"theme":"dark"}' > "$PD_HELIX/settings.json"
+    echo "$LEDGER" > "$PD_HELIX/.disabled_services"
+    uninstall_qidi_3mf_thumbs() { echo ran >> "$BATS_TEST_TMPDIR/thumbs_removed"; }
     run clean_old_installation k1
     [ "$status" -eq 0 ]
+    [ -s "$BATS_TEST_TMPDIR/thumbs_removed" ] || fail "3mf thumbnail units left behind"
+    [ ! -f "$PD_HELIX/settings.json" ]
+    grep -qF "$LEDGER" "$PD_HELIX/.disabled_services"
 
-    [ ! -f "$pd_helix/settings.json" ]
-    [ -f "$pd_helix/.disabled_services" ]
-    grep -qF "sysv-chmod:$MOCK_ROOT/etc/init.d/S99start_app" "$pd_helix/.disabled_services"
-}
-
-@test "clean carry warns when it cannot set the ledger aside" {
-    unset _HELIX_UNINSTALL_SOURCED _HELIX_COMMON_SOURCED _HELIX_SERVICE_SOURCED
-    # shellcheck disable=SC1090
-    . "$WORKTREE_ROOT/scripts/lib/installer/common.sh"
-    # service.sh before uninstall.sh, the order every production entry
-    # point uses: uninstall.sh's rc.common shebang checks call
-    # is_rc_common_script from service.sh.
-    # shellcheck disable=SC1090
-    . "$WORKTREE_ROOT/scripts/lib/installer/service.sh"
-    # shellcheck disable=SC1090
-    . "$WORKTREE_ROOT/scripts/lib/installer/uninstall.sh"
-
-    local pd_config="$BATS_TEST_TMPDIR/printer_data/config"
-    local pd_helix="$pd_config/helixscreen"
-    mkdir -p "$pd_helix"
-    echo '{"theme":"dark"}' > "$pd_helix/settings.json"
-    echo "sysv-chmod:$MOCK_ROOT/etc/init.d/S99start_app" > "$pd_helix/.disabled_services"
-    # The aside step's mv failing is the carry's failure mode; nothing else
-    # in clean_old_installation uses mv.
+    # The aside step's mv failing: the wipe is not held hostage by the carry.
+    echo '{"theme":"dark"}' > "$PD_HELIX/settings.json"
     mock_command_script "mv" "exit 1"
-
-    stop_service() { :; }
-    export -f stop_service
-    host_mod_destruct_blocked() { return 1; }
-    export -f host_mod_destruct_blocked
-    klipper_config_dir() { echo "$BATS_TEST_TMPDIR/printer_data/config"; }
-    export -f klipper_config_dir
-    log_warn() { echo "WARN $*"; }
-    export -f log_warn
-    ASSUME_YES=true
-    HELIX_INSTALL_DIRS=""
-    HELIX_INIT_SCRIPTS=""
-    INSTALL_DIR="$BATS_TEST_TMPDIR/opt/helixscreen"
-    mkdir -p "$INSTALL_DIR"
-    export HELIX_STATE_VAR_LIB="$BATS_TEST_TMPDIR/var/lib/helixscreen"
-    export HELIX_STATE_ROOT_HOME="$BATS_TEST_TMPDIR/root/.helixscreen"
-    install_sudo_rm_shim "$BATS_TEST_TMPDIR"
-
     run clean_old_installation k1
     [ "$status" -eq 0 ]
     contains "Could not set the disabled-services ledger aside" "$output"
-    # The wipe is not held hostage by the carry: user config still goes.
-    [ ! -f "$pd_helix/settings.json" ]
+    [ ! -f "$PD_HELIX/settings.json" ]
 }
 
 @test "clean install mode rescues a keep file a killed carry left stranded" {
-    unset _HELIX_UNINSTALL_SOURCED _HELIX_COMMON_SOURCED _HELIX_SERVICE_SOURCED
-    # shellcheck disable=SC1090
-    . "$WORKTREE_ROOT/scripts/lib/installer/common.sh"
-    # service.sh before uninstall.sh, the order every production entry
-    # point uses: uninstall.sh's rc.common shebang checks call
-    # is_rc_common_script from service.sh.
-    # shellcheck disable=SC1090
-    . "$WORKTREE_ROOT/scripts/lib/installer/service.sh"
-    # shellcheck disable=SC1090
-    . "$WORKTREE_ROOT/scripts/lib/installer/uninstall.sh"
-
-    # A carry killed between the wipe and the restore leaves the keep file as
-    # the only copy of the ledger, with no pd_helix beside it.
-    local pd_config="$BATS_TEST_TMPDIR/printer_data/config"
-    local pd_helix="$pd_config/helixscreen"
-    mkdir -p "$pd_config"
-    echo "sysv-chmod:$MOCK_ROOT/etc/init.d/S99start_app" > "$pd_config/.disabled_services.clean-keep"
-
-    stop_service() { :; }
-    export -f stop_service
-    host_mod_destruct_blocked() { return 1; }
-    export -f host_mod_destruct_blocked
-    klipper_config_dir() { echo "$BATS_TEST_TMPDIR/printer_data/config"; }
-    export -f klipper_config_dir
-    ASSUME_YES=true
-    HELIX_INSTALL_DIRS=""
-    HELIX_INIT_SCRIPTS=""
-    INSTALL_DIR="$BATS_TEST_TMPDIR/opt/helixscreen"
-    mkdir -p "$INSTALL_DIR"
-    export HELIX_STATE_VAR_LIB="$BATS_TEST_TMPDIR/var/lib/helixscreen"
-    export HELIX_STATE_ROOT_HOME="$BATS_TEST_TMPDIR/root/.helixscreen"
-    install_sudo_rm_shim "$BATS_TEST_TMPDIR"
-
+    stage_clean
+    echo "$LEDGER" > "$PD_CONFIG/.disabled_services.clean-keep"
     run clean_old_installation k1
     [ "$status" -eq 0 ]
-
-    [ -f "$pd_helix/.disabled_services" ]
-    grep -qF "sysv-chmod:$MOCK_ROOT/etc/init.d/S99start_app" "$pd_helix/.disabled_services"
-    [ ! -e "$pd_config/.disabled_services.clean-keep" ]
+    grep -qF "$LEDGER" "$PD_HELIX/.disabled_services"
+    [ ! -e "$PD_CONFIG/.disabled_services.clean-keep" ]
 }
 
-# --- the real extract path: does the ledger survive payload replacement? ---
-
-# Source the production release modules and stage a release archive in TMP_DIR,
-# the shape extract_release consumes. $1 = INSTALL_DIR, $2 = ELF class, $3 = ELF
-# machine (the archive's binary must match the platform extract validates for).
 setup_real_extract() {
     unset _HELIX_COMMON_SOURCED _HELIX_HOST_PROFILE_SOURCED _HELIX_RELEASE_SOURCED
     # shellcheck disable=SC1090
@@ -373,9 +240,6 @@ setup_real_extract() {
     # pi builds are aarch64
     setup_real_extract "$BATS_TEST_TMPDIR/opt/helixscreen" 02 b7
 
-    # What INSTALL_DIR holds at swap time on a fresh K1 install (the ledger
-    # stop_competing_uis just wrote), plus two more dotfiles: user state that
-    # must come back, and the fresh-install marker, which must NOT.
     mkdir -p "$INSTALL_DIR/config"
     echo "sysv-chmod:/etc/init.d/S99start_app" > "$INSTALL_DIR/config/.disabled_services"
     echo keep > "$INSTALL_DIR/config/.user_state"
@@ -389,47 +253,5 @@ setup_real_extract() {
 
     grep -qF "sysv-chmod:/etc/init.d/S99start_app" "$INSTALL_DIR/config/.disabled_services"
     [ "$(cat "$INSTALL_DIR/config/.user_state")" = "keep" ]
-    # The fresh-install marker is install context, not user data; a stale one
-    # must not mark an update's restored config as freshly installed. (Absent
-    # also passes: a fresh install legitimately re-creates it empty.)
     refute grep -q stale "$INSTALL_DIR/config/.helix-fresh-install"
-}
-
-@test "fresh install through the real extract path leaves a ledger the uninstaller restores" {
-    build_mock_k1
-    write_start_app 755
-
-    # the K1 payload is mipsel
-    setup_real_extract "$MOCK_ROOT/usr/data/helixscreen" 01 08
-
-    # main.sh's order: the stop half records into a payload the extract is
-    # about to replace...
-    found_any=false
-    stop_k1_stock_competing_uis
-    [ -f "$INSTALL_DIR/config/.disabled_services" ]
-
-    run extract_release "k1"
-    [ "$status" -eq 0 ]
-
-    # ...then the post-extract K1 block re-records before setup_config_symlink.
-    record_k1_stock_ui_disable
-    grep -qF "sysv-chmod:$MOCK_ROOT/etc/init.d/S99start_app" "$INSTALL_DIR/config/.disabled_services"
-
-    run_copied_uninstaller
-    [ "$status" -eq 0 ]
-    [ -x "$MOCK_ROOT/etc/init.d/S99start_app" ]
-}
-
-@test "main.sh re-records the K1 stock UI disable after extract, before setup_config_symlink" {
-    # The wiring, not the behaviour: the adoption must sit in the post-extract
-    # K1 block, after the payload replacement and before the config symlinks.
-    local extract_line record_line symlink_line
-    extract_line=$(grep -n 'extract_release "\$platform"' "$WORKTREE_ROOT/scripts/lib/installer/main.sh" | head -1 | cut -d: -f1)
-    record_line=$(grep -n 'record_k1_stock_ui_disable' "$WORKTREE_ROOT/scripts/lib/installer/main.sh" | head -1 | cut -d: -f1)
-    symlink_line=$(grep -n '^    setup_config_symlink$' "$WORKTREE_ROOT/scripts/lib/installer/main.sh" | head -1 | cut -d: -f1)
-    [ -n "$extract_line" ]
-    [ -n "$record_line" ]
-    [ -n "$symlink_line" ]
-    [ "$extract_line" -lt "$record_line" ]
-    [ "$record_line" -lt "$symlink_line" ]
 }

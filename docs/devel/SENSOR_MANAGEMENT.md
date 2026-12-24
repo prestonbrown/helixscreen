@@ -114,7 +114,7 @@ const std::vector<std::string>& status_fields(ObjectKind kind);
 
 ### Adding a row
 
-A new Klipper object or config section of an existing kind is one row in `kRows`, placed before any row whose pattern would match it first. If it carries a type (probe type, width type, accel chip), add the enum value in the manager's `*_types.h` and pass it as the row's `chip`. Discovery, the subscription, roles, persistence and the Settings row follow with no other change. Add a case to `tests/unit/test_hardware_object_table.cpp` (`[hw_object_table]`) that classifies the new name.
+A new Klipper object or config section of an existing kind is one row in `kRows`, placed before any row whose pattern would match it first. If it carries a type (probe type, width type, accel chip), add the enum value in the manager's `*_types.h` and pass it as the row's `chip`. Discovery, the subscription, roles, persistence and the Settings row follow with no other change. Add a case to `tests/unit/test_hardware_inventory.cpp` (`[hw_object_table]`) that classifies the new name.
 
 ## The SensorManager Base
 
@@ -575,12 +575,12 @@ A manager customizes its rows by overriding `row()` (a display name, a live stat
 
 | Tag | File | Pins |
 |-----|------|------|
-| `[hw_object_table]` | `tests/unit/test_hardware_object_table.cpp` | the table's classification and `status_fields()` |
+| `[hw_object_table]` | `tests/unit/test_hardware_inventory.cpp` | the table's classification and `status_fields()` |
 | `[sensor_manager_base]` | `tests/unit/test_sensor_manager_base.cpp` | reconcile, persistence, roles, publish, rows |
 | `[sensor_golden]` | `tests/unit/test_sensor_discovery_golden.cpp` | discovery results per manager against fixed printers |
 | `[subscription_parity]` | `tests/unit/test_subscription_parity.cpp` | the subscription map the table and managers produce |
 | `[sensor_row]` | `tests/unit/test_sensor_row_xml.cpp`, `tests/unit/test_sensor_settings_overlay.cpp` | the row component and the section subjects |
-| per manager | `tests/unit/test_*_sensor_manager.cpp`, `test_load_cell_manager.cpp`, `test_sensor_state.cpp`, `test_filament_sensor_bypass_arming.cpp` | each manager's own rules |
+| per manager | `tests/unit/test_*_sensor_manager.cpp`, `test_environment_sensors.cpp`, `test_sensor_state.cpp`, `test_external_spool.cpp` | each manager's own rules |
 
 Each manager declares a `*TestAccess` friend for resetting the singleton between cases, and tests call `set_sync_mode(true)` so a refresh runs inline. Run one category with `make t F='[humidity]'` (check the file for its tags).
 

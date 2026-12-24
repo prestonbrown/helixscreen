@@ -1,30 +1,6 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_thumbnail_cache_concurrency.cpp
- * @brief Eviction accounting and concurrency tests (prestonbrown/helixscreen#1207).
- *
- * evict_if_needed() is reached from the main thread and from every HttpExecutor
- * worker, because MoonrakerFileTransferAPI invokes download_thumbnail's success
- * callback on the pool thread. Measured on real hardware: 104 eviction events
- * across 5 threads in 90 seconds, up to 4 in the same millisecond.
- *
- * The failure that produces is an accounting one. Both directory walks used a
- * single try/catch wrapped around the whole loop, so ONE entry that cannot be
- * stat'd discards the entire result:
- *
- *   - get_cache_size() returns the partial sum accumulated before the throw,
- *     under-reporting the cache — so eviction concludes there is nothing to do.
- *   - evict_if_needed()'s scan returns outright, skipping the pass entirely.
- *
- * A concurrent unlink is exactly what makes an entry un-stat'able mid-walk, which
- * is why this only showed up under load. The tests below reproduce that
- * deterministically with a symlink loop (ELOOP is a genuine stat error, unlike a
- * dangling link, which reports as not_found and is skipped cleanly), then a
- * threaded case pins the invariant that eviction is not best-effort.
- */
-
 #include "../../include/thumbnail_cache.h"
 #include "../../include/thumbnail_processor.h"
 
@@ -76,6 +52,10 @@ class ScopedCacheDir {
         helix::ThumbnailProcessor::instance().set_cache_dir(orig_processor_dir_);
         std::error_code ec;
         std::filesystem::remove_all(root_, ec);
+    }
+
+    const std::filesystem::path& path() const {
+        return root_;
     }
 
   private:
@@ -132,93 +112,68 @@ void make_unstattable_entry(const std::string& dir, const std::string& stem) {
     std::filesystem::create_symlink(a, b);
 }
 
-} // namespace
-
-TEST_CASE("Cache size accounting survives an entry that cannot be stat'd",
-          "[assets][cache][1207]") {
-    ScopedCacheDir scoped("size_partial");
-
-    constexpr size_t kFileBytes = 16 * 1024;
-    constexpr int kFileCount = 32;
-    constexpr size_t kExpected = kFileBytes * kFileCount;
-
-    ThumbnailCache cache(4 * kExpected); // limit high enough that nothing evicts
-    const std::string dir = cache.get_cache_dir();
-    seed_cache_files(dir, kFileCount, kFileBytes);
-
-    // Several interleaved bad entries: directory_iterator order is unspecified,
-    // so one alone could happen to sort last and hide the truncation.
-    make_unstattable_entry(dir, "bad0");
-    make_unstattable_entry(dir, "bad1");
-    make_unstattable_entry(dir, "bad2");
-
-    // A single un-stat'able entry must cost only that entry, not every byte
-    // counted after it. Wrapping the whole walk in one try/catch returns the
-    // partial sum, which reads as "cache is smaller than it is" and silently
-    // disables eviction.
-    REQUIRE(cache.get_cache_size() == kExpected);
+/// Read a real PNG off disk. The repo's own assets are used rather than a
+/// synthesised image so the decoder sees production-shaped input (interlacing,
+/// palette, alpha) instead of the smallest thing that parses.
+std::vector<uint8_t> read_file_bytes(const std::filesystem::path& p) {
+    std::ifstream f(p, std::ios::binary);
+    if (!f) {
+        return {};
+    }
+    return std::vector<uint8_t>((std::istreambuf_iterator<char>(f)),
+                                std::istreambuf_iterator<char>());
 }
 
-TEST_CASE("Eviction still runs when the cache holds an entry that cannot be stat'd",
+} // namespace
+
+// Eviction accounting and concurrency tests (prestonbrown/helixscreen#1207).
+//
+// evict_if_needed() is reached from the main thread and from every HttpExecutor
+// worker, because MoonrakerFileTransferAPI invokes download_thumbnail's success
+// callback on the pool thread. Measured on real hardware: 104 eviction events
+// across 5 threads in 90 seconds, up to 4 in the same millisecond.
+//
+// The failure that produces is an accounting one. Both directory walks used a
+// single try/catch wrapped around the whole loop, so ONE entry that cannot be
+// stat'd discards the entire result:
+//
+//   - get_cache_size() returns the partial sum accumulated before the throw,
+//     under-reporting the cache — so eviction concludes there is nothing to do.
+//   - evict_if_needed()'s scan returns outright, skipping the pass entirely.
+//
+// A concurrent unlink is exactly what makes an entry un-stat'able mid-walk, which
+// is why this only showed up under load. The tests below reproduce that
+// deterministically with a symlink loop (ELOOP is a genuine stat error, unlike a
+// dangling link, which reports as not_found and is skipped cleanly), then a
+// threaded case pins the invariant that eviction is not best-effort.
+
+TEST_CASE("Entries that cannot be stat'd stop neither size accounting nor eviction",
           "[assets][cache][1207]") {
-    ScopedCacheDir scoped("evict_partial");
+    ScopedCacheDir scoped("unstattable");
 
     constexpr size_t kFileBytes = 16 * 1024;
     constexpr int kFileCount = 64;
     constexpr size_t LIMIT = 16 * kFileBytes; // 4x oversubscribed
 
-    ThumbnailCache cache(LIMIT);
+    ThumbnailCache cache(4 * kFileCount * kFileBytes); // high enough that nothing evicts yet
     const std::string dir = cache.get_cache_dir();
     seed_cache_files(dir, kFileCount, kFileBytes);
+    // Several interleaved bad entries: directory_iterator order is unspecified,
+    // so one alone could happen to sort last and hide a truncated walk.
     make_unstattable_entry(dir, "bad0");
     make_unstattable_entry(dir, "bad1");
+    make_unstattable_entry(dir, "bad2");
+
+    // A bad entry costs only itself: a partial sum disables eviction.
+    REQUIRE(cache.get_cache_size() == kFileBytes * kFileCount);
 
     cache.set_max_size(LIMIT);
 
-    // Measured off the filesystem, not via get_cache_size(): the bug under test
-    // makes that method under-report, which would satisfy this assertion for the
-    // wrong reason. The scan abandoning the pass on the first bad entry means the
-    // cache grows without bound while the log shows a single warning.
+    // Measured off the filesystem: an under-reporting get_cache_size() would
+    // satisfy this for the wrong reason.
     const size_t final_size = true_dir_size(dir);
     INFO("true on-disk size: " << final_size << " limit: " << LIMIT);
     REQUIRE(final_size <= LIMIT);
-}
-
-TEST_CASE("Concurrent eviction leaves the cache at or below its limit",
-          "[assets][cache][threading][1207][slow]") {
-    ScopedCacheDir scoped("evict_threads");
-
-    constexpr size_t kFileBytes = 16 * 1024;
-    constexpr int kFileCount = 64;
-    constexpr size_t LIMIT = 16 * kFileBytes;
-
-    ThumbnailCache cache(LIMIT);
-    seed_cache_files(cache.get_cache_dir(), kFileCount, kFileBytes);
-    REQUIRE(cache.get_cache_size() > LIMIT);
-
-    // set_max_size() is the public entry point that runs an eviction pass. Every
-    // thread sets the SAME value, so any difference in outcome comes from the
-    // interleaving rather than from disagreeing limits. This also exercises the
-    // unsynchronized max_size_ write the issue calls out as a plain data race.
-    constexpr int kThreads = 6;
-    std::atomic<int> ready{0};
-    std::vector<std::thread> threads;
-    threads.reserve(kThreads);
-    for (int t = 0; t < kThreads; ++t) {
-        threads.emplace_back([&] {
-            ready.fetch_add(1);
-            while (ready.load() < kThreads) {
-            }
-            for (int i = 0; i < 10; ++i) {
-                cache.set_max_size(LIMIT);
-            }
-        });
-    }
-    for (auto& th : threads) {
-        th.join();
-    }
-
-    REQUIRE(cache.get_cache_size() <= LIMIT);
 }
 
 TEST_CASE("Cache size query is safe while eviction runs on other threads",
@@ -265,28 +220,98 @@ TEST_CASE("Cache size query is safe while eviction runs on other threads",
     REQUIRE(cache.get_cache_size() <= LIMIT);
 }
 
-// A staging file is a write in flight, or debris from a crash mid-write. Neither
-// is a thumbnail: it never counts toward the budget, and debris old enough that
-// no writer can still own it is removed.
-TEST_CASE("Cache scan ignores staging files and removes stale ones", "[assets][cache][thumbnail]") {
-    ScopedCacheDir scoped("staging");
+// Concurrent decode/rescale/write against live eviction (#960, #1239).
+//
+// One debug bundle aborted with `malloc(): unsorted double linked list
+// corrupted` 347 ms after a print started. The file being printed was a fresh
+// upload with no cached thumbnail, and the cache was already over its 20 MB
+// limit — so the cold-fetch pipeline ran three concurrent decode+rescale jobs
+// on a two-worker pool while eviction unlinked files out from under them.
+//
+// test_thumbnail_cache_concurrency.cpp already pins eviction's *accounting*
+// under threads (#1207). What it does not do is run the decoder at the same
+// time. This file covers that half: real PNG bytes through
+// ThumbnailProcessor::process_sync() — stb_image decode, stbir resize, the
+// RGBA→BGRA swap, and the .bin write — on several threads at once, at mixed
+// target sizes, while other threads evict against a limit small enough to keep
+// unlinking continuously.
+//
+// It asserts nothing about eviction arithmetic. Its job is to give ASAN a wide
+// window on the exact allocation traffic the bundle points at; a clean run is
+// evidence, not proof, and a dirty one is the bug.
+//
+// Tagged [slow] — it is a stress loop, not a unit assertion.
 
-    constexpr size_t kFileBytes = 16 * 1024;
-    ThumbnailCache cache(64 * kFileBytes);
-    const std::string dir = cache.get_cache_dir();
-    seed_cache_files(dir, 2, kFileBytes);
+TEST_CASE("Concurrent thumbnail decode survives eviction unlinking beneath it",
+          "[assets][processor][cache][threading][960][slow]") {
+    const std::vector<uint8_t> png = read_file_bytes("assets/images/benchy_thumbnail_white.png");
+    REQUIRE_FALSE(png.empty()); // run from the repo root
 
-    const std::string payload(4 * kFileBytes, 'x');
-    const auto fresh = std::filesystem::path(dir) / "123.png.4242.7.tmp";
-    const auto stale = std::filesystem::path(dir) / "456_120x120_ARGB8888.bin.4242.8.tmp";
-    for (const auto& p : {fresh, stale}) {
-        std::ofstream f(p, std::ios::binary);
-        f.write(payload.data(), static_cast<std::streamsize>(payload.size()));
+    ScopedCacheDir scoped("decode_evict");
+
+    // Small enough that eviction fires on essentially every pass, which is the
+    // state the reporter's device was in (22 MB against a 20 MB limit).
+    constexpr size_t kCacheLimitBytes = 256 * 1024;
+    ThumbnailCache cache(kCacheLimitBytes);
+
+    auto& processor = helix::ThumbnailProcessor::instance();
+    processor.set_cache_dir(scoped.path().string());
+
+    constexpr int kDecoderThreads = 4;
+    constexpr int kEvictorThreads = 2;
+    constexpr int kRounds = 40;
+
+    // Mixed targets on purpose: the crash window had 164/200/300 in flight at
+    // once, so every worker writes a differently-sized .bin into one directory.
+    constexpr uint8_t kArgb8888 = 0x10;
+    const std::vector<helix::ThumbnailTarget> targets = {
+        {164, 164, kArgb8888}, {200, 200, kArgb8888}, {300, 300, kArgb8888}, {120, 120, kArgb8888}};
+
+    std::atomic<bool> stop{false};
+    std::atomic<int> decodes{0};
+
+    std::vector<std::thread> evictors;
+    evictors.reserve(kEvictorThreads);
+    for (int e = 0; e < kEvictorThreads; ++e) {
+        evictors.emplace_back([&] {
+            // set_max_size() is the public entry point that runs an eviction
+            // pass; same idiom as test_thumbnail_cache_concurrency.cpp. The
+            // value never changes, so all churn comes from the pass itself.
+            while (!stop.load(std::memory_order_relaxed)) {
+                cache.set_max_size(kCacheLimitBytes);
+            }
+        });
     }
-    std::filesystem::last_write_time(stale, std::filesystem::file_time_type::clock::now() -
-                                                std::chrono::hours(2));
 
-    CHECK(cache.get_cache_size() == 2 * kFileBytes);
-    CHECK(std::filesystem::exists(fresh));
-    CHECK_FALSE(std::filesystem::exists(stale));
+    std::vector<std::thread> decoders;
+    decoders.reserve(kDecoderThreads);
+    for (int t = 0; t < kDecoderThreads; ++t) {
+        decoders.emplace_back([&, t] {
+            for (int r = 0; r < kRounds; ++r) {
+                const auto& target = targets[static_cast<size_t>((t + r) % targets.size())];
+                // Distinct source identifiers so each thread hashes to its own
+                // output filename most of the time, and collides sometimes —
+                // both paths matter, the colliding one exercises the shared
+                // "<path>.tmp" staging name in write_lvgl_bin().
+                const std::string source =
+                    "stress_" + std::to_string((t + r) % 3) + "_" + std::to_string(r % 5) + ".png";
+                auto result = processor.process_sync(png, source, target);
+                if (result.success) {
+                    decodes.fetch_add(1, std::memory_order_relaxed);
+                }
+            }
+        });
+    }
+
+    for (auto& th : decoders) {
+        th.join();
+    }
+    stop.store(true, std::memory_order_relaxed);
+    for (auto& th : evictors) {
+        th.join();
+    }
+
+    // The pipeline must actually have run — a run where every decode failed
+    // would pass ASAN trivially and prove nothing.
+    REQUIRE(decodes.load() > 0);
 }

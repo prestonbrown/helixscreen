@@ -6,6 +6,9 @@
 #include <chrono>
 #include <csignal>
 #include <cstdlib>
+#ifdef __linux__
+#include <sys/prctl.h>
+#endif
 #include <thread>
 
 #include "../catch_amalgamated.hpp"
@@ -19,17 +22,29 @@ void set_test_quit(int) {
 }
 } // namespace
 
-TEST_CASE("isolated dialog returns the child's answer", "[watchdog][isolated-dialog]") {
+TEST_CASE("isolated dialog returns the child's answer and leaves the caller's memory alone",
+          "[watchdog][isolated-dialog]") {
     g_test_quit = 0;
-    const auto result = run_isolated_dialog([] { return 3; }, g_test_quit);
+    int caller_state = 7;
+    const auto result = run_isolated_dialog(
+        [&caller_state] {
+            caller_state = 99;
+            return 3;
+        },
+        g_test_quit);
     CHECK(result.outcome == IsolatedDialogOutcome::COMPLETED);
     CHECK(result.exit_code == 3);
+    CHECK(caller_state == 7);
 }
 
 TEST_CASE("isolated dialog survives a child that crashes", "[watchdog][isolated-dialog]") {
     g_test_quit = 0;
     const auto result = run_isolated_dialog(
         []() -> int {
+#ifdef __linux__
+            // A core dump of the whole test binary takes seconds to write.
+            prctl(PR_SET_DUMPABLE, 0);
+#endif
             signal(SIGSEGV, SIG_DFL);
             raise(SIGSEGV);
             return 0;
@@ -37,19 +52,6 @@ TEST_CASE("isolated dialog survives a child that crashes", "[watchdog][isolated-
         g_test_quit);
     CHECK(result.outcome == IsolatedDialogOutcome::CHILD_DIED);
     CHECK(result.term_signal == SIGSEGV);
-}
-
-TEST_CASE("isolated dialog does not touch the caller's memory", "[watchdog][isolated-dialog]") {
-    g_test_quit = 0;
-    int caller_state = 7;
-    const auto result = run_isolated_dialog(
-        [&caller_state] {
-            caller_state = 99;
-            return 0;
-        },
-        g_test_quit);
-    CHECK(result.outcome == IsolatedDialogOutcome::COMPLETED);
-    CHECK(caller_state == 7);
 }
 
 TEST_CASE("isolated dialog kills a hung child when the supervisor quits",

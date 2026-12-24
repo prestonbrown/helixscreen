@@ -49,6 +49,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <vector>
 
 #include "../catch_amalgamated.hpp"
 
@@ -224,6 +225,26 @@ void check_runs_no_queued_callback(const char* what, const helix::SharedCallback
     CHECK(ran);
 }
 
+const std::vector<std::string> kDrainSensors = {"temperature_sensor helix_drain_a",
+                                                "temperature_sensor helix_drain_b"};
+
+void discover_drain_sensors() {
+    auto& tsm = helix::sensors::TemperatureSensorManager::instance();
+    tsm.init_subjects();
+    tsm.discover(helix::test::discovery_of({kDrainSensors[0], kDrainSensors[1]}));
+}
+
+void mount_thermistor_carousel(std::optional<PanelWidgetHarness<ThermistorWidget>>& h,
+                               lv_obj_t* screen) {
+    h.emplace(screen, HarnessConfig{{{"sensors", kDrainSensors}, {"display_mode", "carousel"}}},
+              "thermistor");
+}
+
+void mount_fan_stack_carousel(std::optional<PanelWidgetHarness<FanStackWidget>>& h,
+                              lv_obj_t* screen, PrinterState& state) {
+    h.emplace(screen, HarnessConfig{{{"display_mode", "carousel"}}}, "fan_stack", state);
+}
+
 } // namespace
 
 TEST_CASE_METHOD(LVGLUITestFixture, "home widget carousel bind and detach run no queued callback",
@@ -232,8 +253,7 @@ TEST_CASE_METHOD(LVGLUITestFixture, "home widget carousel bind and detach run no
         std::optional<PanelWidgetHarness<FanStackWidget>> h;
         lv_obj_t* speed_label = nullptr;
         check_runs_no_queued_callback("attach binds the carousel", [&] {
-            h.emplace(test_screen(), HarnessConfig{{{"display_mode", "carousel"}}}, "fan_stack",
-                      state());
+            mount_fan_stack_carousel(h, test_screen(), state());
             speed_label = h->child("speed_label");
         });
         REQUIRE(speed_label != nullptr);
@@ -245,21 +265,14 @@ TEST_CASE_METHOD(LVGLUITestFixture, "home widget carousel bind and detach run no
     }
 
     SECTION("thermistor carousel") {
-        helix::sensors::TemperatureSensorManager::instance().init_subjects();
-        helix::sensors::TemperatureSensorManager::instance().discover(helix::test::discovery_of(
-            {"temperature_sensor helix_drain_a", "temperature_sensor helix_drain_b"}));
+        discover_drain_sensors();
         // Discovery publishes its count from the queue; let that land before the
         // widget observes it, or it reads as a later change of the sensor set.
         helix::ui::UpdateQueue::instance().drain();
         std::optional<PanelWidgetHarness<ThermistorWidget>> h;
         lv_obj_t* temp_label = nullptr;
         check_runs_no_queued_callback("attach binds the carousel", [&] {
-            h.emplace(test_screen(),
-                      HarnessConfig{{{"sensors",
-                                      std::vector<std::string>{"temperature_sensor helix_drain_a",
-                                                               "temperature_sensor helix_drain_b"}},
-                                     {"display_mode", "carousel"}}},
-                      "thermistor");
+            mount_thermistor_carousel(h, test_screen());
             temp_label = ThermistorTestAccess::carousel_temp_label(h->widget(), 0);
         });
         REQUIRE(ThermistorTestAccess::carousel_page_count(h->widget()) == 2);
@@ -275,6 +288,89 @@ TEST_CASE_METHOD(LVGLUITestFixture, "home widget carousel bind and detach run no
         std::optional<PanelWidgetHarness<FanWidget>> h;
         h.emplace(test_screen(), "fan");
         check_runs_no_queued_callback("detach", [&] { h.reset(); });
+    }
+}
+
+// These widgets tear down without draining because a notification already
+// queued when one detaches does nothing once it runs.
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "home widget teardown turns an already-queued notification into a no-op",
+                 "[panel_widget][drain_reentrancy]") {
+    SECTION("thermistor carousel") {
+        discover_drain_sensors();
+        auto& tsm = helix::sensors::TemperatureSensorManager::instance();
+        std::optional<PanelWidgetHarness<ThermistorWidget>> h;
+        mount_thermistor_carousel(h, test_screen());
+        helix::ui::UpdateQueue::instance().drain();
+        lv_obj_t* label = ThermistorTestAccess::carousel_temp_label(h->widget(), 0);
+        REQUIRE(label != nullptr);
+        lv_subject_t* temp = tsm.get_temp_subject(kDrainSensors[0]);
+        REQUIRE(temp != nullptr);
+        // The channel is live: a notification reaches the label on the next drain.
+        const std::string initial = lv_label_get_text(label);
+        lv_subject_set_int(temp, lv_subject_get_int(temp) + 1234);
+        helix::ui::UpdateQueue::instance().drain();
+        const std::string before = lv_label_get_text(label);
+        REQUIRE(before != initial);
+
+        lv_subject_set_int(temp, lv_subject_get_int(temp) + 1234);
+        h->widget().detach_tile();
+        helix::ui::UpdateQueue::instance().drain();
+        CHECK(std::string(lv_label_get_text(label)) == before);
+    }
+
+    SECTION("fan_stack carousel") {
+        state().fan_state().init_fans({"fan"});
+        std::optional<PanelWidgetHarness<FanStackWidget>> h;
+        mount_fan_stack_carousel(h, test_screen(), state());
+        helix::ui::UpdateQueue::instance().drain();
+        lv_obj_t* label = h->child("speed_label");
+        REQUIRE(label != nullptr);
+        lv_subject_t* speed = state().fan_state().get_fan_speed_subject("fan");
+        REQUIRE(speed != nullptr);
+        // The channel is live: a notification reaches the label on the next drain.
+        const std::string initial = lv_label_get_text(label);
+        lv_subject_set_int(speed, 77);
+        helix::ui::UpdateQueue::instance().drain();
+        const std::string before = lv_label_get_text(label);
+        REQUIRE(before != initial);
+
+        lv_subject_set_int(speed, 33);
+        h->widget().detach_tile();
+        helix::ui::UpdateQueue::instance().drain();
+        CHECK(std::string(lv_label_get_text(label)) == before);
+    }
+}
+
+// The observers skip only the bind attach already ran; a real change rebinds.
+TEST_CASE_METHOD(LVGLUITestFixture, "home widget carousels rebind on a later change",
+                 "[panel_widget][drain_reentrancy]") {
+    SECTION("thermistor: a sensor change") {
+        discover_drain_sensors();
+        auto& tsm = helix::sensors::TemperatureSensorManager::instance();
+        std::optional<PanelWidgetHarness<ThermistorWidget>> h;
+        mount_thermistor_carousel(h, test_screen());
+        process_lvgl(30);
+        lv_obj_t* label = ThermistorTestAccess::carousel_temp_label(h->widget(), 0);
+        REQUIRE(label != nullptr);
+
+        tsm.discover(helix::test::discovery_of(
+            {kDrainSensors[0], kDrainSensors[1], "temperature_sensor helix_drain_c"}));
+        process_lvgl(30);
+        CHECK(ThermistorTestAccess::carousel_temp_label(h->widget(), 0) != label);
+    }
+
+    SECTION("fan_stack: a fans version bump") {
+        std::optional<PanelWidgetHarness<FanStackWidget>> h;
+        mount_fan_stack_carousel(h, test_screen(), state());
+        process_lvgl(30);
+        lv_obj_t* label = h->child("speed_label");
+        REQUIRE(label != nullptr);
+
+        lv_subject_t* version = state().fan_state().get_fans_version_subject();
+        lv_subject_set_int(version, lv_subject_get_int(version) + 1);
+        process_lvgl(30);
+        CHECK(h->child("speed_label") != label);
     }
 }
 
@@ -302,104 +398,5 @@ TEST_CASE_METHOD(LVGLUITestFixture, "clog meter, bar and widget teardown run no 
         std::optional<PanelWidgetHarness<ClogDetectionWidget>> h;
         h.emplace(test_screen(), "clog_detection");
         check_runs_no_queued_callback("detach", [&] { h.reset(); });
-    }
-}
-
-// These widgets tear down without draining because a notification already
-// queued when one detaches does nothing once it runs.
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "home widget teardown turns an already-queued notification into a no-op",
-                 "[panel_widget][drain_reentrancy]") {
-    SECTION("thermistor carousel") {
-        auto& tsm = helix::sensors::TemperatureSensorManager::instance();
-        tsm.init_subjects();
-        tsm.discover(helix::test::discovery_of(
-            {"temperature_sensor helix_drain_a", "temperature_sensor helix_drain_b"}));
-        std::optional<PanelWidgetHarness<ThermistorWidget>> h;
-        h.emplace(test_screen(),
-                  HarnessConfig{
-                      {{"sensors", std::vector<std::string>{"temperature_sensor helix_drain_a",
-                                                            "temperature_sensor helix_drain_b"}},
-                       {"display_mode", "carousel"}}},
-                  "thermistor");
-        helix::ui::UpdateQueue::instance().drain();
-        lv_obj_t* label = ThermistorTestAccess::carousel_temp_label(h->widget(), 0);
-        REQUIRE(label != nullptr);
-        lv_subject_t* temp = tsm.get_temp_subject("temperature_sensor helix_drain_a");
-        REQUIRE(temp != nullptr);
-        // The channel is live: a notification reaches the label on the next drain.
-        const std::string initial = lv_label_get_text(label);
-        lv_subject_set_int(temp, lv_subject_get_int(temp) + 1234);
-        helix::ui::UpdateQueue::instance().drain();
-        const std::string before = lv_label_get_text(label);
-        REQUIRE(before != initial);
-
-        lv_subject_set_int(temp, lv_subject_get_int(temp) + 1234);
-        h->widget().detach_tile();
-        helix::ui::UpdateQueue::instance().drain();
-        CHECK(std::string(lv_label_get_text(label)) == before);
-    }
-
-    SECTION("fan_stack carousel") {
-        state().fan_state().init_fans({"fan"});
-        std::optional<PanelWidgetHarness<FanStackWidget>> h;
-        h.emplace(test_screen(), HarnessConfig{{{"display_mode", "carousel"}}}, "fan_stack",
-                  state());
-        helix::ui::UpdateQueue::instance().drain();
-        lv_obj_t* label = h->child("speed_label");
-        REQUIRE(label != nullptr);
-        lv_subject_t* speed = state().fan_state().get_fan_speed_subject("fan");
-        REQUIRE(speed != nullptr);
-        // The channel is live: a notification reaches the label on the next drain.
-        const std::string initial = lv_label_get_text(label);
-        lv_subject_set_int(speed, 77);
-        helix::ui::UpdateQueue::instance().drain();
-        const std::string before = lv_label_get_text(label);
-        REQUIRE(before != initial);
-
-        lv_subject_set_int(speed, 33);
-        h->widget().detach_tile();
-        helix::ui::UpdateQueue::instance().drain();
-        CHECK(std::string(lv_label_get_text(label)) == before);
-    }
-}
-
-// The observers skip only the bind attach already ran; a real change rebinds.
-TEST_CASE_METHOD(LVGLUITestFixture, "home widget carousels rebind on a later change",
-                 "[panel_widget][drain_reentrancy]") {
-    SECTION("thermistor: a sensor change") {
-        auto& tsm = helix::sensors::TemperatureSensorManager::instance();
-        tsm.init_subjects();
-        tsm.discover(helix::test::discovery_of(
-            {"temperature_sensor helix_drain_a", "temperature_sensor helix_drain_b"}));
-        PanelWidgetHarness<ThermistorWidget> h(
-            test_screen(),
-            HarnessConfig{
-                {{"sensors", std::vector<std::string>{"temperature_sensor helix_drain_a",
-                                                      "temperature_sensor helix_drain_b"}},
-                 {"display_mode", "carousel"}}},
-            "thermistor");
-        process_lvgl(30);
-        lv_obj_t* label = ThermistorTestAccess::carousel_temp_label(h.widget(), 0);
-        REQUIRE(label != nullptr);
-
-        tsm.discover(helix::test::discovery_of({"temperature_sensor helix_drain_a",
-                                                "temperature_sensor helix_drain_b",
-                                                "temperature_sensor helix_drain_c"}));
-        process_lvgl(30);
-        CHECK(ThermistorTestAccess::carousel_temp_label(h.widget(), 0) != label);
-    }
-
-    SECTION("fan_stack: a fans version bump") {
-        PanelWidgetHarness<FanStackWidget> h(
-            test_screen(), HarnessConfig{{{"display_mode", "carousel"}}}, "fan_stack", state());
-        process_lvgl(30);
-        lv_obj_t* label = h.child("speed_label");
-        REQUIRE(label != nullptr);
-
-        lv_subject_t* version = state().fan_state().get_fans_version_subject();
-        lv_subject_set_int(version, lv_subject_get_int(version) + 1);
-        process_lvgl(30);
-        CHECK(h.child("speed_label") != label);
     }
 }

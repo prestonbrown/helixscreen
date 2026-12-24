@@ -3,6 +3,9 @@
 
 #include "ui_calibration_run_overlay.h"
 #include "ui_callback_helpers.h"
+#include "ui_overlay_pa_tuning.h"
+#include "ui_panel_calibration_pa.h"
+#include "ui_toast_manager.h"
 
 #include "app_globals.h"
 #include "calibration_catalog_inputs.h"
@@ -96,6 +99,21 @@ std::string guided_banner_text(int due, int minutes) {
     return fmt::format(lv_tr("Nothing due · about {} min"), minutes);
 }
 
+/// The pressure advance tile reports the more recent of its two methods. Dates
+/// have no time, so a same-day tie goes to the one recorded last this session,
+/// else the measured run.
+const calibration::HistoryEntry* latest_pa_history(const calibration::CalibrationHistory& history) {
+    const auto* measured = history.entry("pressure_advance");
+    const auto* printed = history.entry("pa_tuning");
+    if (measured && printed) {
+        if (printed->date != measured->date) {
+            return printed->date > measured->date ? printed : measured;
+        }
+        return history.last_recorded() == "pa_tuning" ? printed : measured;
+    }
+    return measured ? measured : printed;
+}
+
 CalibrationHubOverlay& get_calibration_hub_overlay() {
     return helix::lazy_global<CalibrationHubOverlay>("CalibrationHubOverlay");
 }
@@ -144,6 +162,7 @@ void CalibrationHubOverlay::refresh() {
     const auto& history = calibration::CalibrationHistory::instance();
     const auto& in_config = get_printer_state().get_discovery().calibration_in_config();
     const auto& ids = calibration::all_step_ids();
+    const auto pa_entry = calibration::pressure_advance_entry(steps);
     for (size_t i = 0; i < ids.size(); ++i) {
         const calibration::StepInfo* step = nullptr;
         for (const auto& s : steps) {
@@ -152,13 +171,22 @@ void CalibrationHubOverlay::refresh() {
                 break;
             }
         }
+        const bool is_pa_tile = std::strcmp(ids[i], "pressure_advance") == 0;
+        if (is_pa_tile && pa_entry == calibration::PaEntry::PrintedTest) {
+            for (const auto& s : steps) {
+                if (s.kind == calibration::StepKind::PressureAdvanceTuning) {
+                    step = &s;
+                }
+            }
+        }
         lv_subject_set_int(&shown_[i], step ? 1 : 0);
         if (!step) {
             continue;
         }
         const auto found = in_config.find(step->id);
-        TileStatus status = tile_status(*step, history.entry(step->id),
-                                        found != in_config.end() ? &found->second : nullptr);
+        TileStatus status =
+            tile_status(*step, is_pa_tile ? latest_pa_history(history) : history.entry(step->id),
+                        found != in_config.end() ? &found->second : nullptr);
         // A routine stopped for a power cycle: its tile opens where it stopped.
         if (history.resume() && history.resume()->routine == step->id) {
             status = {lv_tr("Waiting to continue"), TileTone::Due};
@@ -190,6 +218,20 @@ void init_calibration_hub_row_handler() {
          [](lv_event_t*) { get_calibration_hub_overlay().show(lv_screen_active()); }},
         // The firmware hides the banner: the guided run is not in its build.
         // The tuner is not in the firmware's build, and its catalog row never applies there.
+        {"on_pa_entry_clicked",
+         [](lv_event_t*) {
+#if defined(HELIX_PLATFORM_ESP32)
+             show_feature_unavailable_toast();
+#else
+             const auto entry = calibration::pressure_advance_entry(
+                 calibration::current_printer_steps(get_printer_state()));
+             if (entry == calibration::PaEntry::Measured) {
+                 open_pa_cal_panel(lv_screen_active());
+             } else if (entry == calibration::PaEntry::PrintedTest) {
+                 open_pa_tuning_overlay(lv_screen_active(), get_moonraker_api());
+             }
+#endif
+         }},
         {"on_tip_forming_clicked",
          [](lv_event_t*) {
 #if !defined(HELIX_PLATFORM_ESP32)

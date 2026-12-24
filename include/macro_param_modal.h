@@ -15,8 +15,6 @@
 
 namespace helix {
 
-struct MacroParamModalTestAccess; // test-only friend (tests/test_helpers/)
-
 /// The hint an empty field for @p param shows: its literal default, a translated
 /// "Printer default" when the macro computes its own, or the parameter name when
 /// it has no default.
@@ -87,8 +85,6 @@ class MacroParamModal : public Modal {
     void on_hide() override;
 
   private:
-    friend struct MacroParamModalTestAccess;
-
     std::string macro_name_;
     std::vector<MacroParam> params_;
     std::map<std::string, std::string> prefill_; ///< Initial field text, by parameter name
@@ -102,6 +98,8 @@ class MacroParamModal : public Modal {
 
     void show_common(lv_obj_t* parent);
     void dismiss();
+    /// Warns about the first number_required field without a whole number and returns true.
+    bool refuse_missing_number() const;
     void populate_param_fields();
     MacroParamResult collect_values() const;
     /// Raw mode: warns about the first token that is not KEY=VALUE and returns

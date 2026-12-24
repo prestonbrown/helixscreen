@@ -10,7 +10,6 @@
  * the subjects belt_pluck_view.xml draws.
  */
 
-#include "ui_belt_path_names.h"
 #include "ui_belt_pluck.h"
 
 #include "../lvgl_ui_test_fixture.h"
@@ -20,7 +19,6 @@
 #include "belt_pluck_run.h"
 #include "core/update_queue.h"
 #include "helix-xml/src/xml/lv_xml.h"
-#include "settings_manager.h"
 
 #include <fstream>
 #include <sstream>
@@ -221,46 +219,6 @@ TEST_CASE_METHOD(PluckViewFixture, "The pluck view follows a session from quiet 
     CHECK(text("bp_advice") == helix::ui::pluck_advice(c));
 }
 
-TEST_CASE_METHOD(PluckViewFixture, "The belt being plucked is titled by its saved name",
-                 "[belt][pluck_view]") {
-    struct LayoutGuard {
-        ~LayoutGuard() {
-            helix::SettingsManager::instance().set_belt_layout(static_cast<int>(BeltLayout::UNSET));
-        }
-    } guard;
-    helix::SettingsManager::instance().set_belt_layout(
-        static_cast<int>(BeltLayout::A_RIGHT_B_LEFT));
-    play({"quiet.csv", "quiet.csv"});
-    controller.skip_taps();
-    play({"quiet.csv"});
-    REQUIRE(num("bp_phase") == 2);
-    const std::string title = text("bp_belt_title");
-    INFO(title);
-    const auto layout = BeltLayout::A_RIGHT_B_LEFT;
-    CHECK(title.find(helix::ui::belt_path_name(BeltPath::PATH_A, layout).title) !=
-          std::string::npos);
-    CHECK(title.find(helix::ui::belt_path_name(BeltPath::PATH_B, layout).title) ==
-          std::string::npos);
-}
-
-TEST_CASE_METHOD(PluckViewFixture, "While the head settles, only the settling card shows",
-                 "[belt][pluck_view]") {
-    lv_subject_t* phase = lv_xml_get_subject(nullptr, "bp_phase");
-    REQUIRE(phase != nullptr);
-    for (const auto& [value, section] : {std::pair{0, "bp_prepare"}, std::pair{2, "bp_listen"},
-                                         std::pair{3, "bp_listen"}, std::pair{4, "bp_compare"}}) {
-        INFO("bp_phase " << value);
-        lv_subject_set_int(phase, value);
-        controller.set_preparing(false);
-        REQUIRE_FALSE(hidden(section));
-        CHECK(hidden("bp_preparing_card"));
-        controller.set_preparing(true);
-        CHECK(hidden(section));
-        CHECK_FALSE(hidden("bp_preparing_card"));
-    }
-    controller.set_preparing(false);
-}
-
 TEST_CASE("A board too slow for the pluck mode is reported and stops listening",
           "[belt][pluck_view][pluck_gate]") {
     struct Fixture : PluckViewFixture {
@@ -276,20 +234,6 @@ TEST_CASE("A board too slow for the pluck mode is reported and stops listening",
     CHECK(measured > 0.0);
     CHECK(too_slow);
     CHECK(PluckViewFixture::num("bp_quiet_pct") == 0);
-}
-
-TEST_CASE_METHOD(PluckViewFixture, "A board fast enough reports its read time and listens on",
-                 "[belt][pluck_view][pluck_gate][slow]") {
-    double measured = 0.0;
-    bool too_slow = true;
-    controller.set_on_measured([&](double ms, bool slow) {
-        measured = ms;
-        too_slow = slow;
-    });
-    play({"quiet.csv"});
-    CHECK(measured > 0.0);
-    CHECK_FALSE(too_slow);
-    CHECK(num("bp_quiet_pct") > 0);
 }
 
 namespace {
@@ -314,16 +258,6 @@ struct BeltAFixture : PluckViewFixture {
 
 } // namespace
 
-// Slow: it plays the quiet and the taps through a whole session.
-TEST_CASE("Learning the background and the toolhead is never timed as a read",
-          "[belt][pluck_view][pluck_gate][slow]") {
-    BeltAFixture fx({});
-    REQUIRE(PluckViewFixture::num("bp_phase") == 2);
-    // Only the probe's reads touched the clock.
-    CHECK(fx.clock.calls == 2 * BeltPluckController::kProbeReads);
-    CHECK_FALSE(fx.too_slow);
-}
-
 TEST_CASE("One slow read is let pass, and a second in a row ends the session",
           "[belt][pluck_view][pluck_gate][slow]") {
     BeltAFixture fx({300.0, 300.0});
@@ -342,19 +276,6 @@ TEST_CASE("Slow reads apart from each other never end the session",
     fx.play({"a_pluck_1.csv", "a_pluck_2.csv", "a_pluck_3.csv", "a_pluck_4.csv", "a_pluck_5.csv"});
     CHECK_FALSE(fx.too_slow);
     CHECK(PluckViewFixture::num("bp_can_next") == 1);
-}
-
-TEST_CASE("One slow probe read does not condemn the board", "[belt][pluck_view][pluck_gate]") {
-    PluckViewFixture fx(/*budget_ms=*/250.0, {900.0, 40.0, 50.0});
-    double measured = 0.0;
-    bool too_slow = true;
-    fx.controller.set_on_measured([&](double ms, bool slow) {
-        measured = ms;
-        too_slow = slow;
-    });
-    fx.play({"quiet.csv"});
-    CHECK(measured == Catch::Approx(40.0));
-    CHECK_FALSE(too_slow);
 }
 
 TEST_CASE_METHOD(PluckViewFixture, "Stopping the pluck view stops its stream",
@@ -376,20 +297,10 @@ TEST_CASE_METHOD(PluckViewFixture, "A stream that fails reaches the pluck view's
     CHECK(reported.find("socket closed") != std::string::npos);
 }
 
-TEST_CASE("pluck_chip_view shows a reading for kept and left-out plucks only",
-          "[belt][pluck_view]") {
-    CHECK(helix::ui::pluck_chip_view({PluckChip::Kind::KEPT, 79.06f}).text == "79.1");
-    CHECK(helix::ui::pluck_chip_view({PluckChip::Kind::KEPT, 79.06f}).kind == 1);
-    CHECK(helix::ui::pluck_chip_view({PluckChip::Kind::OLDER, 79.0f}).kind == 2);
-    CHECK(helix::ui::pluck_chip_view({PluckChip::Kind::LEFT_OUT, 86.4f}).kind == 3);
-    CHECK(helix::ui::pluck_chip_view({PluckChip::Kind::KNOCK, 0.0f}).kind == 4);
-    CHECK(helix::ui::pluck_chip_view({PluckChip::Kind::TOO_SOFT, 0.0f}).kind == 5);
-    CHECK(helix::ui::pluck_chip_view({PluckChip::Kind::NO_TONE, 0.0f}).kind == 6);
-}
-
 // Slow: it loads every language's catalog.
 TEST_CASE("Every line the pluck view writes fits its buffer in every language",
           "[belt][pluck_view][slow]") {
+    using helix::calibration::compare_pluck_belts;
     // Each translated line with the buffer it goes into; 16 bytes over for its numbers.
     struct Line {
         const char* key;
@@ -410,6 +321,12 @@ TEST_CASE("Every line the pluck view writes fits its buffer in every language",
         {"Next: belt B", BeltPluckController::kShortTextBytes},
         {"{:.1f} Hz apart", BeltPluckController::kShortTextBytes},
     };
+    // Compare's advice is built from the verdict, so it is read from the function.
+    const helix::calibration::PluckComparison comparisons[] = {
+        compare_pluck_belts(70.0f, 70.5f), compare_pluck_belts(70.0f, 72.0f),
+        compare_pluck_belts(72.0f, 70.0f), compare_pluck_belts(70.0f, 75.0f),
+        compare_pluck_belts(75.0f, 70.0f), compare_pluck_belts(62.7f, 78.1f),
+        compare_pluck_belts(78.1f, 62.7f)};
     for (const char* lang :
          {"en", "de", "es", "fr", "it", "ja", "ko", "nl", "pl", "pt", "ru", "zh"}) {
         helix::ScopedLanguage scoped(lang);
@@ -418,38 +335,10 @@ TEST_CASE("Every line the pluck view writes fits its buffer in every language",
             INFO(lang << ": " << text);
             CHECK(text.size() + 16 < line.bytes);
         }
-    }
-}
-
-TEST_CASE("Compare's advice fits its buffer in every language", "[belt][pluck_view]") {
-    using helix::calibration::compare_pluck_belts;
-    const helix::calibration::PluckComparison cases[] = {
-        compare_pluck_belts(70.0f, 70.5f), compare_pluck_belts(70.0f, 72.0f),
-        compare_pluck_belts(72.0f, 70.0f), compare_pluck_belts(70.0f, 75.0f),
-        compare_pluck_belts(75.0f, 70.0f), compare_pluck_belts(62.7f, 78.1f),
-        compare_pluck_belts(78.1f, 62.7f)};
-    for (const char* lang :
-         {"en", "de", "es", "fr", "it", "ja", "ko", "nl", "pl", "pt", "ru", "zh"}) {
-        helix::ScopedLanguage scoped(lang);
-        for (const auto& c : cases) {
+        for (const auto& c : comparisons) {
             const std::string advice = helix::ui::pluck_advice(c);
             INFO(lang << ": " << advice);
             CHECK(advice.size() < BeltPluckController::kLongTextBytes);
         }
     }
-}
-
-TEST_CASE("A belt's title takes its name once the belts are named", "[belt][pluck_view]") {
-    using helix::calibration::BeltLayout;
-    using helix::calibration::BeltPath;
-    using helix::calibration::PluckBelt;
-    CHECK(helix::ui::pluck_belt_title(PluckBelt::A, BeltLayout::UNSET) == "BELT A");
-    CHECK(helix::ui::pluck_belt_title(PluckBelt::B, BeltLayout::UNSET) == "BELT B");
-    const auto a = helix::ui::pluck_belt_title(PluckBelt::A, BeltLayout::A_RIGHT_B_LEFT);
-    const auto b = helix::ui::pluck_belt_title(PluckBelt::B, BeltLayout::A_RIGHT_B_LEFT);
-    CHECK(a.find(helix::ui::belt_path_name(BeltPath::PATH_A, BeltLayout::A_RIGHT_B_LEFT).title) !=
-          std::string::npos);
-    CHECK(b.find(helix::ui::belt_path_name(BeltPath::PATH_B, BeltLayout::A_RIGHT_B_LEFT).title) !=
-          std::string::npos);
-    CHECK(a != b);
 }

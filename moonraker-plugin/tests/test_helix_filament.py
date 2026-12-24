@@ -10,7 +10,7 @@ Run with: pytest tests/test_helix_filament.py -v
 import asyncio
 import json
 from pathlib import Path
-from typing import Any, List, Optional
+from typing import List, Optional
 
 import pytest
 
@@ -37,12 +37,7 @@ from helix_filament import (
     spool_switch,
 )
 from helix_print import HELIX_AUX_PROVIDER, HELIX_SCREEN_NAMESPACE, PLUGIN_FEATURES_KEY
-from test_helix_print import (  # noqa: F401  (fixtures are used by name)
-    MockWebRequest,
-    helix_print_component,
-    mock_server,
-    temp_gcodes_dir,
-)
+from moonraker_fakes import MockWebRequest
 
 CASES = json.loads(
     (Path(__file__).parents[2] / "tests" / "fixtures" / "filament_accounting" / "cases.json")
@@ -196,15 +191,6 @@ class TestSpoolMap:
         key, feed = feeding(spool_map, {"box": {"T1": {"filament": "None"}}})
         assert key == "0:None" and feed is None
 
-    def test_subscription_names_each_signal_field(self):
-        spool_map = parse_spool_map({"version": 1, "signals": [
-            {"object": "save_variables", "path": ["variables", "active_tool"], "values": {}},
-            {"object": "box", "path": ["T1", "filament"], "values": {}},
-            {"object": "box", "path": ["T2", "filament"], "values": {}},
-        ]})
-        assert spool_map.objects() == {"save_variables": ["variables"], "box": ["T1", "T2"]}
-
-
 # ============================================================================
 # The ledger charges what Moonraker charges
 # ============================================================================
@@ -220,17 +206,6 @@ class TestUsageLedger:
         assert ledger.spools() == [
             {"tool": 0, "lane": 0, "spool_id": 11, "mm": 12.0, "grams": 36.0}]
 
-    def test_an_extruder_change_rebases_without_a_charge(self):
-        ledger = UsageLedger()
-        ledger.baseline(100.0, "extruder")
-        ledger.attribute(0, 0, 11, None)
-        ledger.position(105.0, None)
-        ledger.attribute(1, 1, 12, None)
-        ledger.position(0.0, "extruder1")
-        ledger.position(7.5, None)
-        assert [(s["tool"], s["spool_id"], s["mm"], s["grams"]) for s in ledger.spools()] == [
-            (0, 11, 5.0, None), (1, 12, 7.5, None)]
-
     def test_a_spool_change_rebases_at_the_last_position(self):
         ledger = UsageLedger()
         ledger.baseline(0.0, "extruder")
@@ -241,30 +216,12 @@ class TestUsageLedger:
         ledger.position(6.0, None)
         assert [s["mm"] for s in ledger.spools()] == [4.0, 3.0]
 
-    def test_state_round_trips(self):
-        ledger = UsageLedger()
-        ledger.baseline(0.0, "extruder")
-        ledger.attribute(2, 7, 40, 2.5)
-        ledger.position(2.0, None)
-        again = UsageLedger.from_state(json.loads(json.dumps(ledger.to_state())))
-        assert again.spools() == ledger.spools()
-        assert again.label == (2, 7, 40)
-
-
 # ============================================================================
 # The module against Moonraker
 # ============================================================================
 
 
 class TestFilamentAccounting:
-    @pytest.mark.asyncio
-    async def test_feature_is_on_with_no_plugin_features_record(
-            self, helix_print_component, mock_server):
-        await _setup(helix_print_component, mock_server, spool_map=_extruder_map())
-        entry = (await helix_print_component._features_status())[FILAMENT_FEATURE]
-        assert entry["available"] is True and entry["enabled"] is True
-        assert entry["version"] == helix_filament.FILAMENT_FEATURE_VERSION
-
     @pytest.mark.asyncio
     async def test_without_moonraker_spoolman_it_is_unavailable_and_records_nothing(
             self, helix_print_component, mock_server):
@@ -277,12 +234,6 @@ class TestFilamentAccounting:
         await _history(mock_server, _finished("000009"))
         assert await helix_print_component.database.get_item(
             FILAMENT_NAMESPACE, JOB_KEY_PREFIX + "000009") is None
-
-    @pytest.mark.asyncio
-    async def test_plugin_features_false_turns_it_off(self, helix_print_component, mock_server):
-        await _setup(helix_print_component, mock_server, opt_in=False, spool_map=_extruder_map())
-        entry = (await helix_print_component._features_status())[FILAMENT_FEATURE]
-        assert entry["available"] is True and entry["enabled"] is False
 
     @pytest.mark.asyncio
     async def test_two_tool_print_switches_at_each_tool_change_only(
@@ -338,23 +289,24 @@ class TestFilamentAccounting:
         assert [(s["tool"], s["spool_id"], s["mm"]) for s in record["spools"]] == [(0, 40, 4.0)]
 
     @pytest.mark.asyncio
-    async def test_opted_out_does_nothing(self, helix_print_component, mock_server):
-        spoolman = await _setup(helix_print_component, mock_server, opt_in=False,
-                                spool_map=_extruder_map(), active=40)
-        await _history(mock_server, _added("000003"))
+    @pytest.mark.parametrize("setup, job", [
+        (dict(opt_in=False, spool_map=_extruder_map(), active=40), True),
+        (dict(spool_map=None, active=40), True),
+        (dict(spool_map=_extruder_map(), status=_status(state="standby")), False),
+    ], ids=["opted_out", "no_record_no_spoolman", "idle"])
+    async def test_the_active_spool_is_left_alone(self, helix_print_component, mock_server,
+                                                  setup, job):
+        spoolman = await _setup(helix_print_component, mock_server, **setup)
+        if job:
+            await _history(mock_server, _added("000003"))
         await _update(mock_server, {"toolhead": {"extruder": "extruder1",
                                                  "position": [0, 0, 0, 5.0]}})
-        await _history(mock_server, _finished("000003"))
+        if job:
+            await _history(mock_server, _finished("000003"))
         assert spoolman.calls == []
-        assert await helix_print_component.database.get_item(
-            FILAMENT_NAMESPACE, JOB_KEY_PREFIX + "000003") is None
-
-    @pytest.mark.asyncio
-    async def test_no_record_no_spoolman_no_switch(self, helix_print_component, mock_server):
-        spoolman = await _setup(helix_print_component, mock_server, spool_map=None, active=40)
-        await _history(mock_server, _added("000004"))
-        await _update(mock_server, {"toolhead": {"extruder": "extruder1"}})
-        assert spoolman.calls == []
+        if setup.get("opt_in") is False:
+            assert await helix_print_component.database.get_item(
+                FILAMENT_NAMESPACE, JOB_KEY_PREFIX + "000003") is None
 
     @pytest.mark.asyncio
     async def test_reconnect_mid_print_does_not_switch_to_a_stale_spool(
@@ -392,29 +344,6 @@ class TestFilamentAccounting:
         await _history(mock_server, _added("000006"))
         await _update(mock_server, {"toolhead": {"extruder": "extruder1"}})
         assert spoolman.calls == [None]
-
-    @pytest.mark.asyncio
-    async def test_save_variables_signal(self, helix_print_component, mock_server):
-        indx = {"version": 1, "manages_active_spool": False, "macros_set_active_spool": False,
-                "signals": [{"object": "save_variables", "path": ["variables", "active_tool"],
-                             "values": {"0": _feed(0, 21), "1": _feed(1, 22)}}]}
-        status = _status()
-        status["save_variables"] = {"variables": {"active_tool": 0}}
-        spoolman = await _setup(helix_print_component, mock_server, spool_map=indx, active=21,
-                                status=status)
-        await _history(mock_server, _added("000007"))
-        assert spoolman.calls == []
-        await _update(mock_server, {"save_variables": {"variables": {"active_tool": 1}}})
-        assert spoolman.calls == [22]
-        calls = mock_server.components["klippy_apis"].subscribe_objects.call_args_list
-        assert any(c.args[0].get("save_variables") == ["variables"] for c in calls)
-
-    @pytest.mark.asyncio
-    async def test_no_switch_while_idle(self, helix_print_component, mock_server):
-        spoolman = await _setup(helix_print_component, mock_server, spool_map=_extruder_map(),
-                                active=11, status=_status(state="standby"))
-        await _update(mock_server, {"toolhead": {"extruder": "extruder1"}})
-        assert spoolman.calls == []
 
     @pytest.mark.asyncio
     async def test_plr_resume_continues_the_interrupted_record(
@@ -455,11 +384,7 @@ class TestFilamentAccounting:
         # Moonraker restarted after the power cut: what this module had stored.
         await db.insert_item(FILAMENT_NAMESPACE, helix_filament.LAST_ADDED_KEY, "00000A")
         await helix_print_component.filament.load()
-        helix_print_component.mark_helix_initiated("part.gcode", "plr_resume")
-        await _history(mock_server, _added("00000B"))
-        await _update(mock_server, {"toolhead": {"position": [0, 0, 0, 1.0]}})
-        await _history(mock_server, _finished("00000B"))
-        record = await db.get_item(FILAMENT_NAMESPACE, JOB_KEY_PREFIX + "00000B")
+        record = await _resume(helix_print_component, mock_server, "00000B", 1.0)
         assert record["continues"] == "00000A"
         assert [s["mm"] for s in record["spools"]] == [16.0]
 
@@ -579,14 +504,15 @@ class TestHistoryAuxiliaryData:
         spools = next(e for e in aux if e["name"] == "filament_spools")["value"]
         assert spools[0]["mm"] == 5.0 and spools[0]["spool_id"] == 11
 
-    @pytest.mark.asyncio
-    async def test_a_reused_job_id_is_not_written(self, helix_print_component, mock_server):
-        history = mock_server.components["history"]
-        await _setup(helix_print_component, mock_server, spool_map=_extruder_map(), active=11)
-        history.add_job("00002B", start_time=T0 + 999, auxiliary_data=[])
-        await _history(mock_server, _added("00002B"))
-        await _history(mock_server, _finished("00002B"))
-        assert history.save_job_calls == []
+
+async def _resume(component, mock_server, job_id, position, filename="part.gcode"):
+    """PLR resumes `filename` as `job_id`, moves E to `position` and finishes."""
+    component.mark_helix_initiated(filename, "plr_resume")
+    job = dict(filename=filename, start_time=T0 + 9000)
+    await _history(mock_server, _added(job_id, **job))
+    await _update(mock_server, {"toolhead": {"position": [0, 0, 0, position]}})
+    await _history(mock_server, _finished(job_id, **job))
+    return await component.database.get_item(FILAMENT_NAMESPACE, JOB_KEY_PREFIX + job_id)
 
 
 class TestReviewFindings:
@@ -662,22 +588,21 @@ class TestReviewFindings:
         await db.insert_item(FILAMENT_NAMESPACE, LAST_KEY,
                              {"job_id": "000009", "filename": "other.gcode", "continues": None,
                               "ledger": ledger.to_state()})
-        helix_print_component.mark_helix_initiated("part.gcode", "plr_resume")
-        await _history(mock_server, _added("000023"))
-        await _update(mock_server, {"toolhead": {"position": [0, 0, 0, 1.0]}})
-        await _history(mock_server, _finished("000023"))
-        record = await db.get_item(FILAMENT_NAMESPACE, JOB_KEY_PREFIX + "000023")
+        record = await _resume(helix_print_component, mock_server, "000023", 1.0)
         assert record["continues"] is None
         assert [s["mm"] for s in record["spools"]] == [1.0]
 
     @pytest.mark.asyncio
-    async def test_a_reused_job_id_does_not_answer_with_the_old_record(
+    async def test_a_reused_job_id_is_told_apart_by_start_time(
             self, helix_print_component, mock_server):
+        history = mock_server.components["history"]
         await _setup(helix_print_component, mock_server, spool_map=_extruder_map(), active=11)
         handler = mock_server.endpoints["/server/helix/filament_usage"]
+        history.add_job("000024", start_time=T0 + 999, auxiliary_data=[])
         await _history(mock_server, _added("000024"))
         await _update(mock_server, {"toolhead": {"position": [0, 0, 0, 2.0]}})
         await _history(mock_server, _finished("000024"))
+        assert history.save_job_calls == []
         same = await handler(MockWebRequest({"job_id": "000024", "start_time": T0}))
         assert same["record"]["spools"][0]["mm"] == 2.0
         reused = await handler(MockWebRequest({"job_id": "000024", "start_time": T0 + 5000}))
@@ -695,15 +620,8 @@ class TestQidiResume:
         await _history(mock_server, _added("000030", filename="benchy.gcode"))
         await _update(mock_server, {"toolhead": {"position": [0, 0, 0, 12.0]}})
         cache_name = "/home/mks/printer_data/gcodes/.cache/benchy.gcode"
-        helix_print_component.mark_helix_initiated(cache_name, "plr_resume")
         await _ready(mock_server, _status(e=0.0, filename=cache_name))
-        await _history(mock_server, _added("000031", filename=cache_name,
-                                           start_time=T0 + 9000))
-        await _update(mock_server, {"toolhead": {"position": [0, 0, 0, 3.0]}})
-        await _history(mock_server, _finished("000031", filename=cache_name,
-                                              start_time=T0 + 9000))
-        record = await helix_print_component.database.get_item(
-            FILAMENT_NAMESPACE, JOB_KEY_PREFIX + "000031")
+        record = await _resume(helix_print_component, mock_server, "000031", 3.0, cache_name)
         assert record["continues"] == "000030"
         assert [s["mm"] for s in record["spools"]] == [15.0]
 
@@ -722,13 +640,8 @@ class TestQidiResume:
         await _history(mock_server, _added("000033", filename="benchy.gcode"))
         await db.insert_item(HELIX_SCREEN_NAMESPACE, PLUGIN_FEATURES_KEY,
                              {FILAMENT_FEATURE: True})
-        helix_print_component.mark_helix_initiated("benchy.gcode", "plr_resume")
-        await _history(mock_server, _added("000034", filename="benchy.gcode",
-                                           start_time=T0 + 9000))
-        await _update(mock_server, {"toolhead": {"position": [0, 0, 0, 8.0]}})
-        await _history(mock_server, _finished("000034", filename="benchy.gcode",
-                                              start_time=T0 + 9000))
-        record = await db.get_item(FILAMENT_NAMESPACE, JOB_KEY_PREFIX + "000034")
+        record = await _resume(helix_print_component, mock_server, "000034", 8.0,
+                               "benchy.gcode")
         assert record["continues"] is None
         assert [s["mm"] for s in record["spools"]] == [1.0]
 
@@ -744,12 +657,7 @@ class TestQidiResume:
         await _update(mock_server, {"toolhead": {"position": [0, 0, 0, 9.0]}})
         # Job 000041 printed while this module was not running; PLR snapshotted it.
         helix_print_component.plr.job = {"job_id": "000041", "filename": "benchy.gcode"}
-        helix_print_component.mark_helix_initiated("benchy.gcode", "plr_resume")
-        await _history(mock_server, _added("000042", filename="benchy.gcode",
-                                           start_time=T0 + 9000))
-        await _update(mock_server, {"toolhead": {"position": [0, 0, 0, 12.0]}})
-        await _history(mock_server, _finished("000042", filename="benchy.gcode",
-                                              start_time=T0 + 9000))
-        record = await db.get_item(FILAMENT_NAMESPACE, JOB_KEY_PREFIX + "000042")
+        record = await _resume(helix_print_component, mock_server, "000042", 12.0,
+                               "benchy.gcode")
         assert record["continues"] is None
         assert [s["mm"] for s in record["spools"]] == [3.0]

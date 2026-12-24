@@ -56,6 +56,7 @@ void ui_ams_lane_spool_register(void);
 #include "spool_spin.h"
 
 #include <string>
+#include <vector>
 
 namespace helix::ui {
 
@@ -162,9 +163,8 @@ void ams_lane_spool_notify(lv_obj_t* spool);
  *   Ghosted / Present with no material -> "--"
  *   otherwise -> the material name (not translated)
  *
- * Callers own their own truncation, ellipsizing and ghost opacity; a caller with
- * room for it says "Set material" for the unset case (lane_material_kind()), or "?"
- * where that text does not fit the label's width.
+ * Callers own their own truncation, ellipsizing and ghost opacity; a slot label
+ * reads "?" for the unset case (lane_material_kind()).
  */
 const char* lane_material_text(helix::ui::LaneState state, const char* material);
 
@@ -177,11 +177,12 @@ LaneMaterialKind lane_material_kind(helix::ui::LaneState state, const char* mate
 /// material and what is left on it.
 struct LaneSummary {
     helix::ui::LaneState state = helix::ui::LaneState::Empty;
-    std::string material;   ///< "" when none is set
-    int remaining_pct = -1; ///< rounded percent left; -1 = unknown
-    float remaining_g = -1; ///< grams left; < 0 = unknown
-    bool active = false;    ///< the lane that is loaded and feeding
-    int mapped_tool = -1;   ///< the tool this lane feeds; -1 = none
+    std::string material;        ///< "" when none is set
+    int remaining_pct = -1;      ///< rounded percent left; -1 = unknown
+    float remaining_g = -1;      ///< grams left; < 0 = unknown
+    bool active = false;         ///< the lane that is loaded and feeding
+    int mapped_tool = -1;        ///< the tool this lane feeds; -1 = none
+    std::vector<int> lane_tools; ///< every tool the lane carries when several, else empty
     bool tool_override = false;
 };
 

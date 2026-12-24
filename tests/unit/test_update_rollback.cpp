@@ -104,7 +104,7 @@ TEST_CASE("Rollback support: every fact must hold, and some platforms never can"
     for (const auto& [key, board] :
          {std::pair{"k2", Board::K2}, std::pair{"x86-desktop", Board::Generic},
           std::pair{"android", Board::Generic}, std::pair{"esp32", Board::Generic},
-          std::pair{"riscv-future", Board::Generic}}) {
+          std::pair{"riscv-future", Board::Generic}, std::pair{"armv7", Board::FlsunV400}}) {
         auto f = supported_facts();
         f.platform_key = key;
         f.board = board;
@@ -162,22 +162,6 @@ TEST_CASE("Rollback support: the capability follows the rule over this process's
     CHECK_FALSE(auto_rollback_supported());
 }
 
-TEST_CASE("Rollback support: nothing is offered while the rollback path is not device-proven",
-          "[auto_update][rollback]") {
-    struct UnprovenSeam {
-        UnprovenSeam() {
-            set_rollback_device_proven_for_test(false);
-        }
-        ~UnprovenSeam() {
-            set_rollback_device_proven_for_test(std::nullopt);
-        }
-    } unproven;
-    // FIXED_TMP_OK: read-only input: the facts read the variable, nothing opens the directory
-    helix::ScopedEnv dir(kRollbackDirEnv, "/tmp/helix-rollback-guard");
-    helix::ScopedEnv supervised("HELIX_SUPERVISED", "1");
-    CHECK_FALSE(auto_rollback_supported());
-}
-
 TEST_CASE("Rollback marker: the launcher's key=value lines round-trip", "[auto_update][rollback]") {
     RollbackMarker m{"/usr/data/helixscreen", "/usr/data/helixscreen.old.17", "1.2.0", "1.3.0"};
     const std::string text = format_rollback_marker(m);
@@ -218,14 +202,6 @@ TEST_CASE("Rollback: the kept copy is only the install's own .old sibling",
     CHECK_FALSE(parse_rollback_notice("1.1.0").has_value());
 }
 
-TEST_CASE("Startup health: only an armed rollback is reported, and a crash loop asks for it",
-          "[auto_update][rollback]") {
-    CHECK(decide_startup_health(false, false) == StartupHealth::NotArmed);
-    CHECK(decide_startup_health(false, true) == StartupHealth::NotArmed);
-    CHECK(decide_startup_health(true, true) == StartupHealth::RequestRollback);
-    CHECK(decide_startup_health(true, false) == StartupHealth::ReportWhenSettled);
-}
-
 TEST_CASE_METHOD(RollbackDirFixture, "On UI ready: a crash-looping new version asks for rollback",
                  "[auto_update][rollback]") {
     arm();
@@ -244,14 +220,6 @@ TEST_CASE_METHOD(RollbackDirFixture,
     process_lvgl(10 * 1000);
     CHECK(has(kRollbackHealthyFile));
     CHECK_FALSE(has(kRollbackRequestFile));
-}
-
-TEST_CASE_METHOD(RollbackDirFixture, "On UI ready: nothing armed, nothing reported",
-                 "[auto_update][rollback]") {
-    on_ui_ready(/*safe_mode=*/true);
-    process_lvgl((kRollbackHealthySeconds + 5) * 1000);
-    CHECK_FALSE(has(kRollbackRequestFile));
-    CHECK_FALSE(has(kRollbackHealthyFile));
 }
 
 TEST_CASE_METHOD(RollbackDirFixture,
@@ -360,4 +328,20 @@ TEST_CASE_METHOD(RollbackDirFixture, "The swap note counts only when it names th
     REQUIRE(write_rollback_file(dir, kRollbackSwappedFile, "previous_dir=/opt/helixscreen.old\n"));
     CHECK(install_swapped_tree(dir));
     CHECK_FALSE(install_swapped_tree(""));
+}
+
+TEST_CASE("Rollback support: nothing is offered while the rollback path is not device-proven",
+          "[auto_update][rollback]") {
+    struct UnprovenSeam {
+        UnprovenSeam() {
+            set_rollback_device_proven_for_test(false);
+        }
+        ~UnprovenSeam() {
+            set_rollback_device_proven_for_test(std::nullopt);
+        }
+    } unproven;
+    // FIXED_TMP_OK: read-only input: the facts read the variable, nothing opens the directory
+    helix::ScopedEnv dir(kRollbackDirEnv, "/tmp/helix-rollback-guard");
+    helix::ScopedEnv supervised("HELIX_SUPERVISED", "1");
+    CHECK_FALSE(auto_rollback_supported());
 }

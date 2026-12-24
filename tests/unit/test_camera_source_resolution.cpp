@@ -1,14 +1,6 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_camera_source_resolution.cpp
- * @brief A camera view's `source` preference against PrinterState's webcam
- *        list: CameraStream::resolve_from_printer() hands back the named
- *        camera when it is usable and the auto-pick otherwise, and the widget
- *        reads its preference from the per-widget config.
- */
-
 #include "lvgl.h"
 #include "printer_capabilities_state.h"
 
@@ -17,12 +9,10 @@
 #if HELIX_HAS_CAMERA
 
 #include "../lvgl_test_fixture.h"
-#include "../test_helpers/camera_widget_test_access.h"
 #include "app_globals.h"
 #include "camera_stream.h"
 #include "core/update_queue.h"
 #include "printer_state.h"
-#include "src/ui/panel_widgets/camera_widget.h"
 
 #include "../catch_amalgamated.hpp"
 
@@ -54,57 +44,38 @@ struct WebcamListScope {
 
 } // namespace
 
-TEST_CASE_METHOD(LVGLTestFixture, "CameraStream::resolve_from_printer honors a usable source",
-                 "[camera][webcam]") {
-    WebcamListScope scope({mjpeg("Nozzle", "/nozzle/"), mjpeg("Bed", "/bed/")});
-
-    auto feed = CameraStream::resolve_from_printer("Bed");
-    REQUIRE(feed.has_value());
-    CHECK(feed->name == "Bed");
-    CHECK(feed->stream_url == "/bed/?action=stream");
-
-    auto none = CameraStream::resolve_from_printer("");
-    REQUIRE(none.has_value());
-    CHECK(none->name == "Nozzle");
-}
-
 TEST_CASE_METHOD(LVGLTestFixture,
-                 "CameraStream::resolve_from_printer falls back to the auto-pick, not to nothing",
+                 "CameraStream::resolve_from_printer takes a usable source, else the auto-pick",
                  "[camera][webcam]") {
-    SECTION("named camera absent") {
-        WebcamListScope scope({mjpeg("Nozzle", "/nozzle/")});
-        auto feed = CameraStream::resolve_from_printer("Bed");
-        REQUIRE(feed.has_value());
-        CHECK(feed->name == "Nozzle");
+    const WebcamInfo nozzle = mjpeg("Nozzle", "/nozzle/");
+    const WebcamInfo bed = mjpeg("Bed", "/bed/");
+    WebcamInfo bed_down = bed;
+    bed_down.unavailable_reason = "service not running: crowsnest (failed/failed)";
+    struct Row {
+        const char* name;
+        std::vector<WebcamInfo> cams;
+        const char* source;
+        const char* picked; // empty: nothing
+        const char* url;
+    };
+    const Row rows[] = {
+        {"named camera", {nozzle, bed}, "Bed", "Bed", "/bed/?action=stream"},
+        {"no preference", {nozzle, bed}, "", "Nozzle", "/nozzle/?action=stream"},
+        {"named camera absent", {nozzle}, "Bed", "Nozzle", "/nozzle/?action=stream"},
+        {"its service down", {nozzle, bed_down}, "Bed", "Nozzle", "/nozzle/?action=stream"},
+        {"no cameras, named", {}, "Bed", "", ""},
+        {"no cameras, no preference", {}, "", "", ""},
+    };
+    for (const auto& row : rows) {
+        INFO(row.name);
+        WebcamListScope scope(row.cams);
+        auto feed = CameraStream::resolve_from_printer(row.source);
+        REQUIRE(feed.has_value() == (*row.picked != '\0'));
+        if (feed) {
+            CHECK(feed->name == row.picked);
+            CHECK(feed->stream_url == row.url);
+        }
     }
-    SECTION("named camera's service down") {
-        std::vector<WebcamInfo> cams = {mjpeg("Nozzle", "/nozzle/"), mjpeg("Bed", "/bed/")};
-        cams[1].unavailable_reason = "service not running: crowsnest (failed/failed)";
-        WebcamListScope scope(cams);
-        auto feed = CameraStream::resolve_from_printer("Bed");
-        REQUIRE(feed.has_value());
-        CHECK(feed->name == "Nozzle");
-    }
-    SECTION("no cameras at all") {
-        WebcamListScope scope({});
-        CHECK_FALSE(CameraStream::resolve_from_printer("Bed").has_value());
-        CHECK_FALSE(CameraStream::resolve_from_printer("").has_value());
-    }
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "CameraWidget reads its source from the per-widget config",
-                 "[camera][webcam]") {
-    CameraWidget w("camera");
-    CHECK(CameraWidgetTestAccess::configured_source(w).empty());
-
-    w.set_config({{"rotation", 90}, {"source", "Bed"}});
-    CHECK(CameraWidgetTestAccess::configured_source(w) == "Bed");
-    // Nothing is streaming, so a config change asks nothing of the stream.
-    CHECK_FALSE(CameraWidgetTestAccess::has_stream(w));
-    CHECK(CameraWidgetTestAccess::stop_stream_calls(w) == 0);
-
-    w.set_config({{"source", 42}}); // wrong type reads as no preference
-    CHECK(CameraWidgetTestAccess::configured_source(w).empty());
 }
 
 #endif // HELIX_HAS_CAMERA

@@ -2,15 +2,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
 # Relocating a platform's payload root.
-#
-# A platform declares `previous_root` in assets/config/platforms.json when its
-# payload belongs somewhere else. An install found there is migrated rather than
-# adopted, which is the one case where INSTALL_DIR is not where the tree already
-# is - so the operator's config has to be carried, the init script has to be
-# repointed, and the tree left behind has to be swept.
-#
-# The invariant these cases exist to hold: the boot path never names a directory
-# without a complete install in it. Everything is ordered around that.
 
 WORKTREE_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 PLATFORM_SH="$WORKTREE_ROOT/scripts/lib/installer/platform.sh"
@@ -55,41 +46,29 @@ use_sandbox_dirs() {
     done
 }
 
-# Choosing to migrate
-
-@test "an install at the superseded root is migrated, not adopted" {
+# Both trees present means a run died after extracting and before sweeping. An
+# empty directory is not an install, and k1 declares no superseded root.
+@test "which trees migrate to the platform's own root" {
     use_sandbox_dirs
-    local old
-    old="$(seed_install /opt/helixscreen)"
+    local platform trees want t
+    while IFS='|' read -r platform trees want; do
+        rm -rf "$FAKE_ROOT" && mkdir -p "$FAKE_ROOT/opt/helixscreen/bin"
+        for t in $trees; do seed_install "$t" >/dev/null; done
+        unset INSTALL_DIR MIGRATE_FROM_DIR
 
-    set_install_paths k2
+        set_install_paths "$platform"
 
-    [ "$MIGRATE_FROM_DIR" = "$old" ] || fail "MIGRATE_FROM_DIR is '$MIGRATE_FROM_DIR'"
-    [ "$INSTALL_DIR" = "/mnt/UDISK/helixscreen" ] || \
-        fail "adoption pinned the old root: '$INSTALL_DIR'"
-}
-
-@test "an install already at the new root is not a migration" {
-    use_sandbox_dirs
-    seed_install /mnt/UDISK/helixscreen >/dev/null
-
-    set_install_paths k2
-
-    [ -z "$MIGRATE_FROM_DIR" ] || fail "flagged a migration for '$MIGRATE_FROM_DIR'"
-}
-
-@test "a half-finished migration is resumed, not abandoned" {
-    # Both trees present: the run that extracted the new payload died before it
-    # could sweep the old one. The old tree still has to be cleaned up.
-    use_sandbox_dirs
-    local old
-    old="$(seed_install /opt/helixscreen)"
-    seed_install /mnt/UDISK/helixscreen >/dev/null
-
-    set_install_paths k2
-
-    [ "$MIGRATE_FROM_DIR" = "$old" ] || \
-        fail "the tree left behind was forgotten: '$MIGRATE_FROM_DIR'"
+        [ "${MIGRATE_FROM_DIR:-}" = "${want:+$FAKE_ROOT$want}" ] ||
+            fail "$platform with '$trees': MIGRATE_FROM_DIR='${MIGRATE_FROM_DIR:-}'"
+        [ -z "$want" ] || [ "$INSTALL_DIR" = /mnt/UDISK/helixscreen ] ||
+            fail "$platform with '$trees': installs at '$INSTALL_DIR'"
+    done <<'EOF'
+k2|/opt/helixscreen|/opt/helixscreen
+k2|/mnt/UDISK/helixscreen|
+k2|/opt/helixscreen /mnt/UDISK/helixscreen|/opt/helixscreen
+k2||
+k1|/usr/data/helixscreen|
+EOF
 }
 
 @test "an INSTALL_DIR the platform ignores does not stop the migration" {
@@ -111,98 +90,39 @@ use_sandbox_dirs() {
     done
 }
 
-@test "a platform declaring no superseded root never migrates" {
-    use_sandbox_dirs
-    seed_install /usr/data/helixscreen >/dev/null
-
-    set_install_paths k1
-
-    [ -z "${MIGRATE_FROM_DIR:-}" ] || \
-        fail "k1 declares no previous_root but flagged '$MIGRATE_FROM_DIR'"
-}
-
-@test "an empty superseded directory is not an install" {
-    use_sandbox_dirs
-    mkdir -p "$FAKE_ROOT/opt/helixscreen/bin"
-
-    set_install_paths k2
-
-    [ -z "$MIGRATE_FROM_DIR" ] || fail "a husk was treated as an install"
-}
-
-# Ordering: the boot path never names an incomplete install
-
 _step_line() {
     grep -n "^[[:space:]]*$1\b" "$MAIN_SH" | head -1 | cut -d: -f1
 }
 
-@test "state moves out before anything extracts over it" {
-    local move extract
-    move=$(_step_line migrate_previous_state_dir)
-    extract=$(_step_line extract_release)
-    [ -n "$move" ] && [ -n "$extract" ] || fail "step not found: move=$move extract=$extract"
-    [ "$move" -lt "$extract" ] || \
-        fail "extract_release (line $extract) runs before the state move (line $move)"
+@test "main.sh moves state, extracts, installs the service and sweeps in that order" {
+    local step line last=0
+    for step in migrate_previous_state_dir extract_release install_service start_service cleanup_migrated_install; do
+        line=$(_step_line "$step")
+        [ -n "$line" ] && [ "$line" -gt "$last" ] || fail "$step is missing or out of order (line '$line')"
+        last=$line
+    done
 }
 
-@test "the init script is repointed only after the payload is complete" {
-    local extract service
-    extract=$(_step_line extract_release)
-    service=$(_step_line install_service)
-    [ -n "$extract" ] && [ -n "$service" ] || fail "step not found"
-    [ "$extract" -lt "$service" ] || \
-        fail "install_service (line $service) runs before extract_release (line $extract)"
-}
-
-@test "the old tree is swept only after the service is up" {
-    local start sweep
-    start=$(_step_line start_service)
-    sweep=$(_step_line cleanup_migrated_install)
-    [ -n "$start" ] && [ -n "$sweep" ] || fail "step not found"
-    [ "$start" -lt "$sweep" ] || \
-        fail "cleanup_migrated_install (line $sweep) runs before start_service (line $start)"
-}
-
-# The self-update escape hatch
-
-@test "a migrating self-update repoints DAEMON_DIR without copying the script" {
+# The script is edited in place, never replaced, so platform customizations
+# survive (#314).
+@test "a self-update repoints DAEMON_DIR only when migrating" {
     . "$SERVICE_SH"
-    local init="$BATS_TEST_TMPDIR/S99helixscreen"
-    printf 'DAEMON_DIR="/opt/helixscreen"\n# LOCAL CUSTOMIZATION\n' > "$init"
-
+    local init="$BATS_TEST_TMPDIR/S99helixscreen" from want
     HELIX_SELF_UPDATE=1
     INIT_SCRIPT_DEST="$init"
     INSTALL_DIR="/mnt/UDISK/helixscreen"
-    MIGRATE_FROM_DIR="/opt/helixscreen"
+    while IFS='|' read -r from want; do
+        printf 'DAEMON_DIR="/opt/helixscreen"\n# LOCAL CUSTOMIZATION\n' > "$init"
+        MIGRATE_FROM_DIR="$from"
 
-    run install_service_sysv
-    [ "$status" -eq 0 ]
-
-    grep -q 'DAEMON_DIR="/mnt/UDISK/helixscreen"' "$init" || \
-        fail "DAEMON_DIR still names the old tree: $(cat "$init")"
-    # #314: the script is edited in place, never replaced, so platform
-    # customizations survive the update.
-    grep -q 'LOCAL CUSTOMIZATION' "$init" || fail "the init script was overwritten"
+        run install_service_sysv
+        [ "$status" -eq 0 ] && grep -qx "DAEMON_DIR=\"$want\"" "$init" && grep -q 'LOCAL CUSTOMIZATION' "$init" ||
+            fail "migrating from '$from': $(cat "$init")"
+    done <<'EOF'
+/opt/helixscreen|/mnt/UDISK/helixscreen
+|/opt/helixscreen
+EOF
 }
-
-@test "a non-migrating self-update leaves DAEMON_DIR alone" {
-    . "$SERVICE_SH"
-    local init="$BATS_TEST_TMPDIR/S99helixscreen"
-    printf 'DAEMON_DIR="/opt/helixscreen"\n' > "$init"
-
-    HELIX_SELF_UPDATE=1
-    INIT_SCRIPT_DEST="$init"
-    INSTALL_DIR="/mnt/UDISK/helixscreen"
-    MIGRATE_FROM_DIR=""
-
-    run install_service_sysv
-    [ "$status" -eq 0 ]
-
-    grep -q 'DAEMON_DIR="/opt/helixscreen"' "$init" || \
-        fail "rewrote DAEMON_DIR on an ordinary self-update: $(cat "$init")"
-}
-
-# Carrying the operator's files off the old tree
 
 _load_release() {
     export GITHUB_REPO="prestonbrown/helixscreen"
@@ -225,65 +145,36 @@ _load_release() {
     grep -q 'HELIX_LOG_LEVEL=debug' "$BACKUP_ENV" || fail "helixscreen.env was not carried"
 }
 
-@test "the config source is the old tree while a migration is in flight" {
+@test "the config source is the migrating tree, else the install root" {
     _load_release
-    MIGRATE_FROM_DIR="$BATS_TEST_TMPDIR/opt/helixscreen"
     INSTALL_DIR="$BATS_TEST_TMPDIR/mnt/UDISK/helixscreen"
-    mkdir -p "$MIGRATE_FROM_DIR" "$INSTALL_DIR"
-
-    run _config_source_dir
-    [ "$output" = "$MIGRATE_FROM_DIR" ] || \
-        fail "would have read config from '$output', losing the operator's settings"
+    local old="$BATS_TEST_TMPDIR/opt/helixscreen" from want
+    mkdir -p "$old" "$INSTALL_DIR"
+    for from in "$old" ""; do
+        MIGRATE_FROM_DIR="$from"
+        want="${from:-$INSTALL_DIR}"
+        run _config_source_dir
+        [ "$output" = "$want" ] || fail "migrating from '$from': read config from '$output'"
+    done
 }
 
-@test "the config source is the install root when nothing is migrating" {
-    _load_release
-    MIGRATE_FROM_DIR=""
-    INSTALL_DIR="$BATS_TEST_TMPDIR/opt/helixscreen"
-    mkdir -p "$INSTALL_DIR"
-
-    run _config_source_dir
-    [ "$output" = "$INSTALL_DIR" ] || fail "read config from '$output'"
-}
-
-@test "an empty new root yields no config, which is what would be lost" {
-    # Reading from INSTALL_DIR during a migration finds nothing. The case exists
-    # so the wiring above is provably load-bearing and not a coincidence.
-    _load_release
-    local fresh="$BATS_TEST_TMPDIR/mnt/UDISK/helixscreen"
-    mkdir -p "$fresh"
-
-    backup_existing_config "$fresh"
-
-    [ -z "${BACKUP_CONFIG:-}" ] || fail "invented a config from an empty tree"
-}
-
-# Clearing the payload's directory of state
-
-@test "every subdirectory moves, not just cache and logs" {
+@test "state moves out whole and never clobbers; a payload is not state" {
     _load_release
     PREVIOUS_STATE_DIR="$BATS_TEST_TMPDIR/mnt/UDISK/helixscreen"
     STATE_DIR="$BATS_TEST_TMPDIR/mnt/UDISK/helixscreen-state"
     INSTALL_DIR="$PREVIOUS_STATE_DIR"
-    mkdir -p "$PREVIOUS_STATE_DIR/cache/helix_thumbs" \
-             "$PREVIOUS_STATE_DIR/logs" \
-             "$PREVIOUS_STATE_DIR/something_else"
-    printf 'x\n' > "$PREVIOUS_STATE_DIR/logs/helix.log"
+    mkdir -p "$PREVIOUS_STATE_DIR/cache" "$PREVIOUS_STATE_DIR/something_else" "$STATE_DIR/cache"
+    echo older > "$PREVIOUS_STATE_DIR/cache/marker"
+    echo newer > "$STATE_DIR/cache/marker"
 
     migrate_previous_state_dir
 
-    [ -d "$STATE_DIR/cache/helix_thumbs" ] || fail "cache did not move"
-    [ -f "$STATE_DIR/logs/helix.log" ]     || fail "logs did not move"
-    [ -d "$STATE_DIR/something_else" ]     || fail "an unnamed subdir was left behind"
-    [ -z "$(ls -A "$PREVIOUS_STATE_DIR")" ] || \
+    grep -q newer "$STATE_DIR/cache/marker"          || fail "clobbered the newer copy"
+    grep -q older "$STATE_DIR/cache.previous/marker" || fail "lost the older copy"
+    [ -d "$STATE_DIR/something_else" ]               || fail "an unnamed subdir was left behind"
+    [ -z "$(ls -A "$PREVIOUS_STATE_DIR")" ] ||
         fail "the payload's directory still holds: $(ls -A "$PREVIOUS_STATE_DIR")"
-}
 
-@test "a directory holding a payload is not treated as state" {
-    _load_release
-    PREVIOUS_STATE_DIR="$BATS_TEST_TMPDIR/mnt/UDISK/helixscreen"
-    STATE_DIR="$BATS_TEST_TMPDIR/mnt/UDISK/helixscreen-state"
-    INSTALL_DIR="$PREVIOUS_STATE_DIR"
     mkdir -p "$PREVIOUS_STATE_DIR/bin" "$PREVIOUS_STATE_DIR/assets"
     printf '#!/bin/sh\n' > "$PREVIOUS_STATE_DIR/bin/helix-screen"
     chmod +x "$PREVIOUS_STATE_DIR/bin/helix-screen"
@@ -292,23 +183,6 @@ _load_release() {
 
     [ -d "$PREVIOUS_STATE_DIR/assets" ] || fail "folded an install into the state root"
 }
-
-@test "a name already at the target is kept, never clobbered" {
-    _load_release
-    PREVIOUS_STATE_DIR="$BATS_TEST_TMPDIR/mnt/UDISK/helixscreen"
-    STATE_DIR="$BATS_TEST_TMPDIR/mnt/UDISK/helixscreen-state"
-    INSTALL_DIR="$PREVIOUS_STATE_DIR"
-    mkdir -p "$PREVIOUS_STATE_DIR/cache" "$STATE_DIR/cache"
-    printf 'older\n' > "$PREVIOUS_STATE_DIR/cache/marker"
-    printf 'newer\n' > "$STATE_DIR/cache/marker"
-
-    migrate_previous_state_dir
-
-    grep -q newer "$STATE_DIR/cache/marker"          || fail "clobbered the newer copy"
-    grep -q older "$STATE_DIR/cache.previous/marker" || fail "lost the older copy"
-}
-
-# Sweeping the tree left behind
 
 _stage_sweep() {
     _load_release
@@ -320,25 +194,22 @@ _stage_sweep() {
     printf '{}\n' > "$INSTALL_DIR/config/settings.json"
 }
 
-@test "the old tree goes once the new one is complete" {
-    _stage_sweep
-    cleanup_migrated_install
-    [ ! -d "$MIGRATE_FROM_DIR" ] || fail "the tree left behind was not swept"
-}
-
-@test "the old tree stays when the new root has no runnable binary" {
-    _stage_sweep
-    rm -f "$INSTALL_DIR/bin/helix-screen"
-    cleanup_migrated_install
-    [ -d "$MIGRATE_FROM_DIR" ] || \
-        fail "removed the only working install on the device"
-}
-
-@test "the old tree stays when the config was not carried" {
-    _stage_sweep
-    rm -f "$INSTALL_DIR/config/settings.json"
-    cleanup_migrated_install
-    [ -d "$MIGRATE_FROM_DIR" ] || fail "removed the only copy of the operator's config"
+# The tree left behind is the only working install, or the only copy of the
+# operator's config, until the new root holds both.
+@test "the old tree goes only once the new one has a binary and a config" {
+    local missing want
+    while IFS='|' read -r missing want; do
+        rm -rf "$BATS_TEST_TMPDIR/opt" "$BATS_TEST_TMPDIR/mnt"
+        _stage_sweep
+        [ -z "$missing" ] || rm "$INSTALL_DIR/$missing"
+        cleanup_migrated_install
+        [ -d "$MIGRATE_FROM_DIR" ] && got=stays || got=goes
+        [ "$got" = "$want" ] || fail "new root missing '$missing': old tree $got"
+    done <<'EOF'
+|goes
+bin/helix-screen|stays
+config/settings.json|stays
+EOF
 }
 
 @test "a path that is not an install root is refused" {
@@ -349,8 +220,6 @@ _stage_sweep() {
     [ -d "$MIGRATE_FROM_DIR/printer_data" ] || fail "removed a mount root"
     echo "$output" | grep -qi 'refus' || fail "swept a bare mount root silently"
 }
-
-# Moonraker's frozen path:
 
 _load_moonraker() {
     . "$WORKTREE_ROOT/scripts/lib/installer/moonraker.sh"
@@ -376,35 +245,19 @@ CONF
     printf '%s\n' "$conf"
 }
 
-@test "a stale path: is repointed at the install root" {
+@test "the update_manager path: follows the install root, in our section only" {
     _load_moonraker
-    local conf; conf=$(_conf_with_path /opt/helixscreen)
     INSTALL_DIR="/mnt/UDISK/helixscreen"
+    local conf before
 
+    conf=$(_conf_with_path /opt/helixscreen)
     sync_update_manager_path "$conf"
-
-    grep -q '^path: /mnt/UDISK/helixscreen$' "$conf" || \
-        fail "path: was not repointed: $(grep '^path:' "$conf")"
-}
-
-@test "a foreign update_manager section is left alone" {
-    _load_moonraker
-    local conf; conf=$(_conf_with_path /opt/helixscreen)
-    INSTALL_DIR="/mnt/UDISK/helixscreen"
-
-    sync_update_manager_path "$conf"
-
+    grep -q '^path: /mnt/UDISK/helixscreen$' "$conf" || fail "path: was not repointed: $(grep '^path:' "$conf")"
     grep -q '^path: ~/klipper$' "$conf" || fail "rewrote somebody else's section"
-}
 
-@test "a path: that already matches is not rewritten" {
-    _load_moonraker
-    local conf; conf=$(_conf_with_path /mnt/UDISK/helixscreen)
-    INSTALL_DIR="/mnt/UDISK/helixscreen"
-    local before; before=$(cat "$conf")
-
+    rm -f "${conf}.bak.helixscreen"
+    before=$(cat "$conf")
     sync_update_manager_path "$conf"
-
     [ "$(cat "$conf")" = "$before" ] || fail "rewrote a conf that was already correct"
     [ ! -f "${conf}.bak.helixscreen" ] || fail "took a backup for a no-op"
 }

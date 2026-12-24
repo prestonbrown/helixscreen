@@ -52,26 +52,30 @@ std::string_view trim_trailing_slash(std::string_view s) {
     return s;
 }
 
-} // namespace
-
-Selection select_release(std::string_view manifest, std::string_view minisig,
-                         std::string_view channel, const release_signature::ChannelKeys& keys,
-                         std::string_view installed_version, std::string_view board_key,
-                         std::uint64_t slot_bytes, DowngradePolicy downgrade,
-                         std::string_view image_key) {
-    Selection out;
-    if (manifest.size() > kMaxManifestBytes || minisig.size() > kMaxSignatureBytes) {
+/// Whether the signatures hold; if not, @p out says why.
+bool check_signatures(std::string_view manifest, const release_signature::Signatures& sigs,
+                      std::string_view channel, const release_signature::ChannelKeys& keys,
+                      Selection& out) {
+    if (manifest.size() > kMaxManifestBytes || sigs.minisig.size() > kMaxSignatureBytes ||
+        sigs.pqsig.size() > kMaxPqSignatureBytes) {
         out.verdict = Verdict::Malformed;
-        return out;
+        return false;
     }
-    out.signature = release_signature::verify_channel_manifest(manifest, minisig, channel, keys);
+    out.signature = release_signature::verify_channel_manifest(manifest, sigs, channel, keys);
     if (out.signature != release_signature::Verdict::Ok) {
         out.verdict = Verdict::BadSignature;
-        return out;
+        return false;
     }
+    return true;
+}
 
-    // From a std::string, the parser instantiation the rest of the image already carries.
-    const json j = json::parse(std::string(manifest), nullptr, false);
+/// Reads a manifest whose signatures hold. @p manifest is a std::string, the parser instantiation
+/// the rest of the image already carries.
+Selection read_release(const std::string& manifest, std::string_view installed_version,
+                       std::string_view board_key, std::uint64_t slot_bytes,
+                       DowngradePolicy downgrade, std::string_view image_key) {
+    Selection out;
+    const json j = json::parse(manifest, nullptr, false);
     if (j.is_discarded() || !j.is_object()) {
         out.verdict = Verdict::Malformed;
         return out;
@@ -125,6 +129,36 @@ Selection select_release(std::string_view manifest, std::string_view minisig,
     rel.app = std::move(image);
     out.verdict = Verdict::Available;
     return out;
+}
+
+} // namespace
+
+Selection select_release(std::string_view manifest, const release_signature::Signatures& sigs,
+                         std::string_view channel, const release_signature::ChannelKeys& keys,
+                         std::string_view installed_version, std::string_view board_key,
+                         std::uint64_t slot_bytes, DowngradePolicy downgrade,
+                         std::string_view image_key) {
+    Selection out;
+    if (!check_signatures(manifest, sigs, channel, keys, out))
+        return out;
+    return read_release(std::string(manifest), installed_version, board_key, slot_bytes, downgrade,
+                        image_key);
+}
+
+Selection select_release(FetchedManifest&& fetched, std::string_view channel,
+                         const release_signature::ChannelKeys& keys,
+                         std::string_view installed_version, std::string_view board_key,
+                         std::uint64_t slot_bytes, DowngradePolicy downgrade,
+                         std::string_view image_key) {
+    Selection out;
+    FetchedManifest held = std::move(fetched);
+    if (!check_signatures(held.manifest, {held.minisig, held.pqsig}, channel, keys, out))
+        return out;
+    // swap, not an assignment: assigning an empty string keeps the old buffer.
+    std::string().swap(held.minisig);
+    std::string().swap(held.pqsig);
+    return read_release(held.manifest, installed_version, board_key, slot_bytes, downgrade,
+                        image_key);
 }
 
 std::string channel_manifest_url(std::string_view mirror_base, std::string_view channel) {

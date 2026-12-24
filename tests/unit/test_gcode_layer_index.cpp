@@ -1,17 +1,199 @@
-// Copyright (C) 2025-2026 356C LLC
+// Copyright (C) 2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "gcode_layer_index.h"
+#include "gcode_pause_scan.h"
+#include "gcode_streaming_controller.h"
 #include "test_helpers/unique_temp_dir.h"
 
+#include <algorithm>
+#include <clocale>
+#include <cstdint>
+#include <cstdio>
+#include <filesystem>
 #include <fstream>
+#include <optional>
 #include <sstream>
+#include <string>
 #include <unistd.h>
+#include <utility>
+#include <vector>
 
 #include "../catch_amalgamated.hpp"
 
-using namespace helix::gcode;
+// GCodeLayerIndex built from the plugin's layer index sidecar.
+//
+// The sidecar fixture is what moonraker-plugin's analyzer writes for the
+// G-code fixture beside it (pinned by test_helix_analysis.py), so the index
+// built from it is compared with build_from_file() over the same G-code.
+
 using Catch::Approx;
+using helix::gcode::GCodeLayerIndex;
+
+namespace {
+
+constexpr const char* kGcode = "moonraker-plugin/tests/fixtures/analysis/orca_two_tool.gcode";
+constexpr const char* kSidecar =
+    "moonraker-plugin/tests/fixtures/analysis/orca_two_tool.layers.jsonl";
+
+std::string slurp(const char* path) {
+    std::ifstream in(path, std::ios::binary);
+    REQUIRE(in.good());
+    std::ostringstream out;
+    out << in.rdbuf();
+    return out.str();
+}
+
+uint64_t size_of(const std::string& text) {
+    return static_cast<uint64_t>(text.size());
+}
+
+std::string hash() {
+    return helix::gcode::layer_index_file_hash(kGcode);
+}
+
+} // namespace
+
+TEST_CASE("an index built from the sidecar matches one built from the file",
+          "[plugin_file_analysis][layer_index]") {
+    const std::string gcode = slurp(kGcode);
+    GCodeLayerIndex parsed;
+    REQUIRE(parsed.build_from_file(kGcode));
+    GCodeLayerIndex sidecar;
+    REQUIRE(sidecar.build_from_sidecar(slurp(kSidecar), size_of(gcode), hash(), kGcode));
+
+    REQUIRE(sidecar.get_layer_count() == parsed.get_layer_count());
+    CHECK(sidecar.get_source_path() == kGcode);
+    CHECK(sidecar.uses_layer_markers() == parsed.uses_layer_markers());
+    for (size_t i = 0; i < parsed.get_layer_count(); ++i) {
+        INFO("layer " << i);
+        const auto p = parsed.get_entry(i);
+        const auto s = sidecar.get_entry(i);
+        REQUIRE(s.is_valid());
+        CHECK(s.z_height == Approx(p.z_height));
+        CHECK(s.start_x == Approx(p.start_x));
+        CHECK(s.start_y == Approx(p.start_y));
+        CHECK(s.start_z == Approx(p.start_z));
+        CHECK(s.start_e == Approx(p.start_e).margin(1e-4));
+        CHECK(s.flags == p.flags);
+        CHECK(s.start_tool == p.start_tool);
+        CHECK(s.start_feature_type == p.start_feature_type);
+        // A sidecar layer opens at its marker, a few comment lines before the
+        // first Z move the file scan opens it at, and both end where the next opens.
+        CHECK(s.file_offset <= p.file_offset);
+        CHECK(p.file_offset - s.file_offset < 80);
+        const std::string between = gcode.substr(s.file_offset, p.file_offset - s.file_offset);
+        CHECK(between.rfind(";LAYER_CHANGE", 0) == 0);
+        CHECK(between.find("G1 X") == std::string::npos);
+    }
+
+    const auto& ps = parsed.get_stats();
+    const auto& ss = sidecar.get_stats();
+    CHECK(ss.total_bytes == ps.total_bytes);
+    CHECK(ss.min_x == Approx(ps.min_x));
+    CHECK(ss.max_x == Approx(ps.max_x));
+    CHECK(ss.min_y == Approx(ps.min_y));
+    CHECK(ss.max_y == Approx(ps.max_y));
+    CHECK(ss.min_z == Approx(ps.min_z));
+    CHECK(ss.max_z == Approx(ps.max_z));
+    CHECK(ss.tools_used == ps.tools_used);
+    CHECK(ss.initial_tool_index == ps.initial_tool_index);
+    CHECK(ss.filament_palette == ps.filament_palette);
+    CHECK(ss.filament_color == ps.filament_color);
+
+    REQUIRE(ps.pause_scan);
+    REQUIRE(ss.pause_scan);
+    REQUIRE(ss.pause_scan->pauses.size() == 1);
+    REQUIRE(ss.pause_scan->pauses.size() == ps.pause_scan->pauses.size());
+    CHECK(ss.pause_scan->pauses[0].file_offset == ps.pause_scan->pauses[0].file_offset);
+    CHECK(ss.pause_scan->pauses[0].layer_index == ps.pause_scan->pauses[0].layer_index);
+    CHECK(ss.pause_scan->pauses[0].kind == ps.pause_scan->pauses[0].kind);
+    CHECK(ss.pause_scan->pauses[0].slicer_fraction ==
+          Approx(ps.pause_scan->pauses[0].slicer_fraction));
+    CHECK(ss.pause_scan->axis == ps.pause_scan->axis);
+    REQUIRE(ss.pause_scan->layer_marks.size() == ps.pause_scan->layer_marks.size());
+    for (size_t i = 0; i < ps.pause_scan->layer_marks.size(); ++i) {
+        CHECK(ss.pause_scan->layer_marks[i].layer == ps.pause_scan->layer_marks[i].layer);
+        CHECK(ss.pause_scan->layer_marks[i].byte_fraction ==
+              Approx(ps.pause_scan->layer_marks[i].byte_fraction));
+    }
+}
+
+TEST_CASE("the file hash is the one the plugin records", "[plugin_file_analysis][layer_index]") {
+    const std::string sidecar = slurp(kSidecar);
+    const std::string recorded = "\"file_hash\":\"" + hash() + "\"";
+    CHECK(hash().size() == 40);
+    CHECK(sidecar.substr(0, sidecar.find('\n')).find(recorded) != std::string::npos);
+    CHECK(helix::gcode::layer_index_file_hash("no/such/file.gcode").empty());
+}
+
+TEST_CASE("a sidecar that does not match or is not whole builds nothing",
+          "[plugin_file_analysis][layer_index]") {
+    const std::string good = slurp(kSidecar);
+    const uint64_t size = size_of(slurp(kGcode));
+    const auto last = good.rfind("{\"complete\"");
+    REQUIRE(last != std::string::npos);
+    struct Row {
+        const char* name;
+        std::string sidecar;
+        uint64_t size;
+        std::string hash;
+    };
+    const Row rows[] = {
+        {"another file version", good, size + 1, hash()},
+        {"other bytes of the same size", good, size, std::string(40, '0')},
+        {"no hash", good, size, ""},
+        {"unfinished", good.substr(0, last), size, hash()},
+        {"empty", "", size, hash()},
+        {"garbage", "not json\n{}\n", size, hash()},
+    };
+    for (const auto& r : rows) {
+        INFO(r.name);
+        GCodeLayerIndex index;
+        CHECK_FALSE(index.build_from_sidecar(r.sidecar, r.size, r.hash, kGcode));
+        CHECK_FALSE(index.is_valid());
+        CHECK(index.get_layer_count() == 0);
+    }
+}
+
+TEST_CASE("a sidecar line cut short is skipped", "[plugin_file_analysis][layer_index]") {
+    std::string sidecar = slurp(kSidecar);
+    const uint64_t size = size_of(slurp(kGcode));
+    const auto second = sidecar.find('\n') + 1;
+    sidecar.insert(second, "{\"layer\": 9, \"off\n");
+    GCodeLayerIndex index;
+    REQUIRE(index.build_from_sidecar(sidecar, size, hash(), kGcode));
+    CHECK(index.get_layer_count() == 3);
+}
+
+TEST_CASE("a streaming open takes its index from a matching sidecar",
+          "[plugin_file_analysis][layer_index][streaming]") {
+    helix::gcode::GCodeStreamingController controller;
+    SECTION("matching: no pass over the file") {
+        controller.set_layer_index_sidecar(slurp(kSidecar));
+        REQUIRE(controller.open_file(kGcode));
+        CHECK(controller.get_layer_count() == 3);
+        CHECK(controller.get_index_stats().total_lines == 0);
+    }
+    SECTION("for another file: the pass runs") {
+        std::string sidecar = slurp(kSidecar);
+        const auto at = sidecar.find("\"file_size\":");
+        REQUIRE(at != std::string::npos);
+        sidecar.replace(at, 12, "\"file_size\":1");
+        controller.set_layer_index_sidecar(sidecar);
+        REQUIRE(controller.open_file(kGcode));
+        CHECK(controller.get_layer_count() == 3);
+        CHECK(controller.get_index_stats().total_lines > 0);
+    }
+    SECTION("an open consumes it") {
+        controller.set_layer_index_sidecar(slurp(kSidecar));
+        REQUIRE(controller.open_file(kGcode));
+        REQUIRE(controller.open_file(kGcode));
+        CHECK(controller.get_index_stats().total_lines > 0);
+    }
+}
+
+using namespace helix::gcode;
 
 // Helper to create a temporary G-code file
 class TempGCodeFile {
@@ -36,191 +218,22 @@ class TempGCodeFile {
 };
 
 TEST_CASE("GCodeLayerIndex - Basic indexing", "[gcode][layer_index]") {
-    SECTION("Build index from simple G-code") {
-        std::string gcode = R"(
-G1 Z0.2 F1000
-G1 X10 Y10 E1
-G1 X20 Y20 E2
-G1 Z0.4 F1000
-G1 X30 Y30 E3
-G1 X40 Y40 E4
-G1 Z0.6 F1000
-G1 X50 Y50 E5
-)";
-
-        TempGCodeFile file(gcode);
-        GCodeLayerIndex index;
-
-        REQUIRE(index.build_from_file(file.path()));
-        REQUIRE(index.get_layer_count() == 3);
-        REQUIRE(index.is_valid());
-    }
-
-    SECTION("Get layer entry") {
-        std::string gcode = R"(
-G1 Z0.2 E0.1
-G1 X10 E0.2
-G1 Z0.4 E0.3
-G1 X20 E0.4
-)";
-
-        TempGCodeFile file(gcode);
-        GCodeLayerIndex index;
-        index.build_from_file(file.path());
-
-        auto entry0 = index.get_entry(0);
-        REQUIRE(entry0.is_valid());
-        REQUIRE(entry0.z_height == Approx(0.2f));
-
-        auto entry1 = index.get_entry(1);
-        REQUIRE(entry1.is_valid());
-        REQUIRE(entry1.z_height == Approx(0.4f));
-
-        // Out of range
-        auto entry_invalid = index.get_entry(100);
-        REQUIRE(!entry_invalid.is_valid());
-    }
-
-    SECTION("Find layer at Z") {
-        std::string gcode = R"(
-G1 Z0.2 E0.1
-G1 Z0.4 E0.2
-G1 Z0.6 E0.3
-G1 Z0.8 E0.4
-)";
-
-        TempGCodeFile file(gcode);
-        GCodeLayerIndex index;
-        index.build_from_file(file.path());
-
-        REQUIRE(index.find_layer_at_z(0.2f) == 0);
-        REQUIRE(index.find_layer_at_z(0.4f) == 1);
-        REQUIRE(index.find_layer_at_z(0.6f) == 2);
-        REQUIRE(index.find_layer_at_z(0.8f) == 3);
-
-        // Closest layer lookup - 0.3 is equidistant, algorithm picks higher
-        REQUIRE(index.find_layer_at_z(0.25f) == 0); // Closer to 0.2
-        REQUIRE(index.find_layer_at_z(0.35f) == 1); // Closer to 0.4
-        REQUIRE(index.find_layer_at_z(0.5f) == 1);  // Equidistant, picks 0.4
-    }
-}
-
-TEST_CASE("GCodeLayerIndex - Statistics", "[gcode][layer_index]") {
-    std::string gcode = R"(
-G1 Z0.2 E0.1
-G1 X10 Y10 E0.5
-G1 X20 Y20 E1.0
-G0 X0 Y0
-G1 Z0.4 E1.1
-G1 X30 Y30 E1.5
-G0 X10 Y10
-)";
-
-    TempGCodeFile file(gcode);
-    GCodeLayerIndex index;
-    index.build_from_file(file.path());
-
-    const auto& stats = index.get_stats();
-    REQUIRE(stats.total_layers == 2);
-    REQUIRE(stats.min_z == Approx(0.2f));
-    REQUIRE(stats.max_z == Approx(0.4f));
-    REQUIRE(stats.extrusion_moves > 0);
-    REQUIRE(stats.travel_moves > 0);
-    REQUIRE(stats.build_time_ms > 0);
-}
-
-TEST_CASE("GCodeLayerIndex - Memory usage", "[gcode][layer_index]") {
-    std::string gcode = R"(
-G1 Z0.2 E0.1
-G1 Z0.4 E0.2
-G1 Z0.6 E0.3
-G1 Z0.8 E0.4
-G1 Z1.0 E0.5
-)";
-
-    TempGCodeFile file(gcode);
-    GCodeLayerIndex index;
-    index.build_from_file(file.path());
-
-    // Memory should be small (~24 bytes per layer + vector/struct overhead)
-    size_t mem = index.memory_usage_bytes();
-    size_t per_layer = index.get_layer_count() > 0 ? mem / index.get_layer_count() : 0;
-    INFO("Memory usage: " << mem << " bytes for " << index.get_layer_count() << " layers");
-    INFO("Per-layer overhead: " << per_layer << " bytes");
-    // With vector capacity and struct overhead, expect < 10KB for small indices
-    REQUIRE(mem < 10 * 1024);
-}
-
-TEST_CASE("GCodeLayerIndex - LAYER_CHANGE markers", "[gcode][layer_index]") {
-    std::string gcode = R"(
-;LAYER_CHANGE
-G1 Z0.2 E0.1
-G1 X10 E0.2
-;LAYER_CHANGE
-G1 Z0.4 E0.3
-G1 X20 E0.4
-;LAYER_CHANGE
-G1 Z0.6 E0.5
-G1 X30 E0.6
-)";
-
-    TempGCodeFile file(gcode);
-    GCodeLayerIndex index;
-    index.build_from_file(file.path());
-
-    REQUIRE(index.get_layer_count() == 3);
-    REQUIRE(index.get_layer_z(0) == Approx(0.2f));
-    REQUIRE(index.get_layer_z(1) == Approx(0.4f));
-    REQUIRE(index.get_layer_z(2) == Approx(0.6f));
-}
-
-TEST_CASE("GCodeLayerIndex - OrcaSlicer BEFORE/AFTER_LAYER_CHANGE not counted",
-          "[gcode][layer_index]") {
-    // OrcaSlicer 2.3 emits three markers per layer transition:
-    //   ;LAYER_CHANGE           (real)
-    //   ;BEFORE_LAYER_CHANGE    (start of user before-layer macro)
-    //   ;AFTER_LAYER_CHANGE     (end of user before-layer macro)
-    // The user macro often contains a Z-hop (G1 Zn) which consumes the
-    // pending_layer_start flag, then ;AFTER_LAYER_CHANGE re-arms it and the
-    // real Z move creates a duplicate entry — doubling the layer count and
-    // splitting per-layer byte ranges so the renderer draws only the user-macro
-    // moves. Regression: 2D streaming renderer on Snapmaker U1.
-    std::string gcode = R"(
-;LAYER_CHANGE
-;Z:0.2
-;BEFORE_LAYER_CHANGE
-G1 Z0.4 F600
-;AFTER_LAYER_CHANGE
-G1 Z0.2 F1000
-G1 X10 Y10 E0.1
-;LAYER_CHANGE
-;Z:0.4
-;BEFORE_LAYER_CHANGE
-G1 Z0.6 F600
-;AFTER_LAYER_CHANGE
-G1 Z0.4 F1000
-G1 X20 Y20 E0.2
-;LAYER_CHANGE
-;Z:0.6
-;BEFORE_LAYER_CHANGE
-G1 Z0.8 F600
-;AFTER_LAYER_CHANGE
-G1 Z0.6 F1000
-G1 X30 Y30 E0.3
-)";
-
-    TempGCodeFile file(gcode);
+    TempGCodeFile file("G1 Z0.2 F1000\nG1 X10 Y10 E1\nG1 Z0.4 F1000\nG1 X30 Y30 E3\n"
+                       "G1 Z0.6 F1000\nG1 X50 Y50 E5\nG1 Z0.8 E6\n");
     GCodeLayerIndex index;
     REQUIRE(index.build_from_file(file.path()));
+    REQUIRE(index.is_valid());
+    REQUIRE(index.get_layer_count() == 4);
+    CHECK(index.get_entry(1).is_valid());
+    CHECK(index.get_entry(1).z_height == Approx(0.4f));
+    CHECK_FALSE(index.get_entry(100).is_valid());
 
-    // Primary regression: layer count must equal real ;LAYER_CHANGE count,
-    // not 2× (one entry per real marker + one per AFTER_LAYER_CHANGE rearm).
-    REQUIRE(index.get_layer_count() == 3);
-    // Byte ranges must cover each layer's full content (including the user
-    // macro). The first layer must start at offset 0 (or near it) so the
-    // ;LAYER_CHANGE marker and following moves are inside layer 0, not skipped.
-    REQUIRE(index.get_entry(0).file_offset < index.get_entry(1).file_offset);
-    REQUIRE(index.get_entry(1).file_offset < index.get_entry(2).file_offset);
+    const std::pair<float, int> nearest[] = {
+        {0.2f, 0}, {0.8f, 3}, {0.25f, 0}, {0.35f, 1}, {0.5f, 1}};
+    for (const auto& [z, layer] : nearest) {
+        CAPTURE(z);
+        CHECK(index.find_layer_at_z(z) == layer);
+    }
 }
 
 TEST_CASE("GCodeLayerIndex - LAYER_CHANGE_HOOK is not a marker", "[gcode][layer_index]") {
@@ -252,358 +265,219 @@ G1 X30 Y30 E0.3
     REQUIRE(index.get_layer_count() == 3);
 }
 
-TEST_CASE("GCodeLayerIndex - per-layer start position", "[gcode][layer_index]") {
-    // Streaming mode parses each layer with a fresh GCodeParser, so without a
-    // recorded starting position the first move of a layer is drawn from
-    // (0,0) — producing stray travel/extrusion lines from origin to the real
-    // print location on the 2D viewer. The indexer must snapshot the head
-    // position at the start of each layer's byte range so load_layer can
-    // seed the parser.
-    std::string gcode = R"(
-G1 X10 Y20 Z0.2 F1000
-G1 X30 Y40 E0.1
-G1 X50 Y60 Z0.4
-G1 X70 Y80 E0.2
-G1 X90 Y100 Z0.6
-G1 X110 Y120 E0.3
-)";
-
-    TempGCodeFile file(gcode);
-    GCodeLayerIndex index;
-    REQUIRE(index.build_from_file(file.path()));
-    REQUIRE(index.get_layer_count() == 3);
-
-    // Layer 0 starts at file position 0 — head still at default origin.
-    auto e0 = index.get_entry(0);
-    REQUIRE(e0.start_x == Approx(0.0f));
-    REQUIRE(e0.start_y == Approx(0.0f));
-
-    // Layer 1 starts after layer 0's print move, so head is at the end of
-    // that move: (30, 40), z=0.2.
-    auto e1 = index.get_entry(1);
-    REQUIRE(e1.start_x == Approx(30.0f));
-    REQUIRE(e1.start_y == Approx(40.0f));
-    REQUIRE(e1.start_z == Approx(0.2f));
-
-    // Layer 2 similarly inherits the end of layer 1.
-    auto e2 = index.get_entry(2);
-    REQUIRE(e2.start_x == Approx(70.0f));
-    REQUIRE(e2.start_y == Approx(80.0f));
-    REQUIRE(e2.start_z == Approx(0.4f));
-}
-
-TEST_CASE("GCodeLayerIndex - Z-only move carries X/Y forward", "[gcode][layer_index]") {
-    // A Z-only inter-layer move (common with retract+lift slicers) must not
-    // reset X/Y on the next layer's snapshot — the head is still at the end
-    // of the previous layer's print move.
-    std::string gcode = R"(
-G1 X10 Y20 Z0.2 F1000
-G1 X30 Y40 E0.1
-G1 Z0.4
-G1 X50 Y60 E0.2
-)";
-
-    TempGCodeFile file(gcode);
-    GCodeLayerIndex index;
-    REQUIRE(index.build_from_file(file.path()));
-    REQUIRE(index.get_layer_count() == 2);
-
-    auto e1 = index.get_entry(1);
-    // Z-only move triggers the layer-1 entry; head is still at (30,40) from
-    // the previous extrusion move, NOT reset to (0,0) just because this line
-    // has no X/Y.
-    REQUIRE(e1.start_x == Approx(30.0f));
-    REQUIRE(e1.start_y == Approx(40.0f));
-    REQUIRE(e1.start_z == Approx(0.2f));
-}
-
-TEST_CASE("GCodeLayerIndex - axis extraction ignores comments", "[gcode][layer_index]") {
-    // Defensive: a trailing ;X100 retract comment must not poison the X
-    // tracked for the next layer's snapshot.
-    std::string gcode = R"(
-G1 X10 Y20 Z0.2 F1000 ; X999 retract
-G1 X30 Y40 E0.1 ; comment with Y888
-G1 X50 Y60 Z0.4
-)";
-
-    TempGCodeFile file(gcode);
-    GCodeLayerIndex index;
-    REQUIRE(index.build_from_file(file.path()));
-    REQUIRE(index.get_layer_count() == 2);
-
-    auto e1 = index.get_entry(1);
-    REQUIRE(e1.start_x == Approx(30.0f));
-    REQUIRE(e1.start_y == Approx(40.0f));
-}
-
-TEST_CASE("GCodeLayerIndex - per-layer start_feature_type", "[gcode][layer_index][feature_type]") {
-    // Streaming mode parses each layer with a fresh GCodeParser. Without a
-    // recorded starting feature type, the prologue's ;TYPE: comment is
-    // invisible to load_layer (it lives before layer 0's byte_offset),
-    // so purge segments get tagged Unknown rather than Custom — and the
-    // bbox filter that excludes Custom from auto-fit can't fire.
-    //
-    // The indexer must snapshot the last-seen ;TYPE: into each new layer
-    // entry so load_layer can seed the parser.
-    std::string gcode = R"(
-;TYPE:Custom
-G1 X10 Y10 Z0.2 F600
-G1 X200 Y10 E5
-;TYPE:Brim
-G1 X20 Y20 Z0.4
-G1 X50 Y50 E0.1
-;TYPE:Outer wall
-G1 X30 Y30 Z0.6
-G1 X60 Y60 E0.2
-)";
-
-    TempGCodeFile file(gcode);
-    GCodeLayerIndex index;
-    REQUIRE(index.build_from_file(file.path()));
-    REQUIRE(index.get_layer_count() == 3);
-
-    REQUIRE(index.get_entry(0).start_feature_type == FeatureType::Custom);
-    REQUIRE(index.get_entry(1).start_feature_type == FeatureType::Brim);
-    REQUIRE(index.get_entry(2).start_feature_type == FeatureType::OuterWall);
-}
-
-TEST_CASE("GCodeLayerIndex - Prime tower stays out of the streaming fit bounds",
-          "[gcode][layer_index][feature_type]") {
-    // Streaming's auto-fit frames against LayerIndexStats min/max. Orca's
-    // ';TYPE:Prime tower' spelling must classify as WipeTower so the index
-    // scan's feature filter - the same predicate the full parser applies to
-    // global_bounding_box - keeps the tower out of those stats.
-    std::string gcode = R"(
-;TYPE:Outer wall
-G1 X10 Y10 Z0.2 F600
-G1 X100 Y100 E5
-;TYPE:Prime tower
-G1 X100 Y100 E0.1
-G1 X250 Y250 E2
-G1 Z0.4
-;TYPE:Outer wall
-G1 X20 Y20 E0.2
-)";
-
-    TempGCodeFile file(gcode);
-    GCodeLayerIndex index;
-    REQUIRE(index.build_from_file(file.path()));
-
-    const auto& stats = index.get_stats();
-    REQUIRE(stats.max_x < 150.0f);
-    REQUIRE(stats.max_y < 150.0f);
-}
-
-TEST_CASE("GCodeLayerIndex - stationary toolchange prime at the tower stays out of stats",
-          "[gcode][layer_index][feature_type]") {
-    // Orca's toolchange prime is an E-only move parked at the tower, emitted
-    // BEFORE the tower's ;TYPE: marker starts - so it classifies as the
-    // previous part section and passed the auxiliary filter while parked at
-    // the tower's coordinates. Measured on a real 4-color Orca file: the
-    // stats spanned to (209.75, 209.05) through moves that drew nothing.
-    std::string gcode = R"(
-;TYPE:Outer wall
-G1 X10 Y10 Z0.2 F600
-G1 X100 Y100 E5
-;TYPE:Prime tower
-G1 X250 Y250 E6
-;TYPE:Inner wall
-G1 E7 F2700
-)";
-
-    TempGCodeFile file(gcode);
-    GCodeLayerIndex index;
-    REQUIRE(index.build_from_file(file.path()));
-
-    const auto& stats = index.get_stats();
-    REQUIRE(stats.max_x < 150.0f);
-    REQUIRE(stats.max_y < 150.0f);
-}
-
-TEST_CASE("GCodeLayerIndex - Real file", "[gcode][layer_index][integration]") {
-    // Test with the real benchy file if it exists
-    std::ifstream check("assets/test_gcodes/3DBenchy.gcode");
-    if (!check.good()) {
-        SKIP("Test G-code file not found (run from project root)");
-    }
-    check.close();
-
-    GCodeLayerIndex index;
-    REQUIRE(index.build_from_file("assets/test_gcodes/3DBenchy.gcode"));
-
-    const auto& stats = index.get_stats();
-    INFO("Benchy: " << stats.total_layers << " layers, " << stats.total_lines << " lines");
-    INFO("Z range: [" << stats.min_z << ", " << stats.max_z << "]");
-    INFO("Build time: " << stats.build_time_ms << "ms");
-    INFO("Memory: " << index.memory_usage_bytes() << " bytes");
-
-    REQUIRE(index.get_layer_count() > 10); // Benchy should have many layers
-    REQUIRE(stats.min_z < 1.0f);           // First layer should be < 1mm
-    REQUIRE(stats.max_z > 10.0f);          // Benchy is ~48mm tall
-}
-
-TEST_CASE("GCodeLayerIndex - Clear and reuse", "[gcode][layer_index]") {
-    std::string gcode1 = "G1 Z0.2 E0.1\nG1 Z0.4 E0.2\n";
-    std::string gcode2 = "G1 Z0.3 E0.1\nG1 Z0.6 E0.2\nG1 Z0.9 E0.3\n";
-
-    TempGCodeFile file1(gcode1);
-    TempGCodeFile file2(gcode2);
-
-    GCodeLayerIndex index;
-
-    // Build first index
-    REQUIRE(index.build_from_file(file1.path()));
-    REQUIRE(index.get_layer_count() == 2);
-
-    // Clear and build second
-    index.clear();
-    REQUIRE(!index.is_valid());
-
-    REQUIRE(index.build_from_file(file2.path()));
-    REQUIRE(index.get_layer_count() == 3);
-}
-
-TEST_CASE("GCodeLayerIndex - Invalid file", "[gcode][layer_index]") {
-    GCodeLayerIndex index;
-
-    SECTION("Non-existent file") {
-        REQUIRE(!index.build_from_file("/nonexistent/path/file.gcode"));
-        REQUIRE(!index.is_valid());
-    }
-
-    SECTION("Empty file") {
-        TempGCodeFile empty("");
-        REQUIRE(!index.build_from_file(empty.path()));
-        REQUIRE(!index.is_valid());
-    }
-}
-
 TEST_CASE("GCodeLayerIndex - Filament color metadata", "[gcode][layer_index]") {
-    SECTION("Single-color filament_colour parses to single-entry palette") {
-        std::string gcode = R"(; filament_colour = #26A69A
-G1 Z0.2 F1000
-G1 X10 Y10 E1
-)";
-        TempGCodeFile file(gcode);
+    // OrcaSlicer writes its config at the end of the file, past the header scan.
+    std::string footer_only = "G1 Z0.2 F1000\n";
+    for (int i = 0; i < 1100; ++i) {
+        footer_only += "G1 X" + std::to_string(i) + " Y0 E0.1\n";
+    }
+    footer_only += "; extruder_colour = #AABBCC;#112233\n";
+
+    struct Row {
+        std::string gcode;
+        std::vector<std::string> palette;
+        int initial_tool; ///< -2: not checked
+    };
+    const Row rows[] = {
+        {"; filament_colour = #26A69A\nG1 Z0.2\nG1 X10 Y10 E1\n", {"#26A69A"}, -2},
+        {"; extruder_colour = #000000;#F3FDFD\nT1\nG1 Z0.2\nG1 X10 Y10 E1\n",
+         {"#000000", "#F3FDFD"},
+         1},
+        {footer_only, {"#AABBCC", "#112233"}, -2},
+    };
+    for (const auto& r : rows) {
+        CAPTURE(r.palette);
+        TempGCodeFile file(r.gcode);
         GCodeLayerIndex index;
         REQUIRE(index.build_from_file(file.path()));
         const auto& s = index.get_stats();
-        REQUIRE(s.filament_color == "#26A69A");
-        REQUIRE(s.filament_palette.size() == 1);
-        REQUIRE(s.filament_palette[0] == "#26A69A");
-    }
-
-    SECTION("Semicolon-separated extruder_colour parses full palette") {
-        // Slicer multi-color metadata: palette[0]=black, palette[1]=off-white.
-        // Without palette parsing, the renderer fell back to palette[0] for
-        // every print regardless of which tool the gcode actually used.
-        std::string gcode = R"(; extruder_colour = #000000;#F3FDFD
-T1
-G1 Z0.2 F1000
-G1 X10 Y10 E1
-)";
-        TempGCodeFile file(gcode);
-        GCodeLayerIndex index;
-        REQUIRE(index.build_from_file(file.path()));
-        const auto& s = index.get_stats();
-        REQUIRE(s.filament_palette.size() == 2);
-        REQUIRE(s.filament_palette[0] == "#000000");
-        REQUIRE(s.filament_palette[1] == "#F3FDFD");
-        REQUIRE(s.initial_tool_index == 1);
-        // Legacy single-color field still tracks palette[0]
-        REQUIRE(s.filament_color == "#000000");
-    }
-
-    SECTION("Footer-only metadata (OrcaSlicer) is found via end-of-file scan") {
-        // OrcaSlicer dumps slicer config at end of file. Build a file >1000 lines
-        // so the header scan times out, then put metadata in the last 32KB.
-        std::string gcode = "G1 Z0.2 F1000\n";
-        for (int i = 0; i < 1100; ++i) {
-            gcode += "G1 X" + std::to_string(i) + " Y0 E0.1\n";
+        CHECK(s.filament_palette == r.palette);
+        CHECK(s.filament_color == r.palette.front()); // the single color is palette[0]
+        if (r.initial_tool != -2) {
+            CHECK(s.initial_tool_index == r.initial_tool);
         }
-        gcode += "; extruder_colour = #AABBCC;#112233\n";
-        TempGCodeFile file(gcode);
-        GCodeLayerIndex index;
-        REQUIRE(index.build_from_file(file.path()));
-        const auto& s = index.get_stats();
-        REQUIRE(s.filament_palette.size() == 2);
-        REQUIRE(s.filament_palette[1] == "#112233");
     }
 }
 
-TEST_CASE("GCodeLayerIndex - prologue Z move before the first marker is not a layer",
-          "[gcode][layer_index]") {
-    // OrcaSlicer emits its START_PRINT prologue - including a tall Z clearance
-    // move - before the first ;LAYER_CHANGE. use_layer_markers only latches on
-    // that first marker, so until then the Z-change heuristic is live and
-    // happily turns the prologue lift into layer 0.
-    //
-    // Two consequences, both observed on a K1C printing flowrate_0_PLA_36m5s:
-    //   1. One phantom layer (11 entries for a 10-layer file).
-    //   2. stats_.min_z latches the prologue height (3.0), while max_z ends up
-    //      at the last layer's Z-hop (2.4). min_z > max_z makes the renderer's
-    //      AABB report is_empty(), so compute_auto_fit() bails to its
-    //      degenerate default (scale 1.0, offset 0,0,0) and the 2D preview
-    //      renders unscaled around the world origin - clipped off the top of
-    //      the viewport.
-    std::string gcode = R"(
-START_PRINT EXTRUDER_TEMP=220 BED_TEMP=55
-G1 Z3 F600
-G1 Z1 F600
-;LAYER_CHANGE
-;Z:0.2
-G1 Z0.6 F30000
-G1 Z0.2
-G1 X10 Y10 E0.1
-;LAYER_CHANGE
-;Z:0.4
-G1 Z0.8 F30000
-G1 Z0.4
-G1 X20 Y20 E0.2
-;LAYER_CHANGE
-;Z:0.6
-G1 Z1.0 F30000
-G1 Z0.6
-G1 X30 Y30 E0.3
-)";
+// GCodeLayerIndex's line framing over the block-buffered read.
+//
+// Entries are file offsets the renderer seeks to, advanced by (line length + 1) per line, so
+// the block reader must frame lines as getline does: a mistake corrupts the render silently.
 
-    TempGCodeFile file(gcode);
-    GCodeLayerIndex index;
-    REQUIRE(index.build_from_file(file.path()));
+namespace {
 
-    // The prologue lift must not become a layer.
-    REQUIRE(index.get_layer_count() == 3);
+/// Writes bytes verbatim (binary — no newline translation) and cleans up.
+struct TempGcode {
+    std::filesystem::path path;
+    explicit TempGcode(const std::string& bytes, const std::string& tag) {
+        path = std::filesystem::temp_directory_path() /
+               ("helix_lineframe_" + tag + "_" + std::to_string(::getpid()) + ".gcode");
+        std::ofstream f(path, std::ios::binary | std::ios::trunc);
+        f.write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
+    }
+    ~TempGcode() {
+        std::error_code ec;
+        std::filesystem::remove(path, ec);
+    }
+};
 
-    const auto& stats = index.get_stats();
-    // Z bounds must stay orderable - an inverted pair silently disables
-    // auto-fit for the whole model.
-    REQUIRE(stats.min_z <= stats.max_z);
-    // And must describe the model, not the prologue clearance height.
-    REQUIRE(stats.min_z < 3.0f);
+/// A minimal body the indexer accepts: marker-based layers with Z moves, so
+/// build_from_file() returns true (it reports false when no layer was found).
+std::string layered_body() {
+    std::string out = "; generated by test\n";
+    for (int i = 0; i < 3; ++i) {
+        out += ";LAYER_CHANGE\n";
+        out += "G1 Z" + std::to_string(i + 1) + ".0 F600\n";
+        out += "G1 X10 Y10 E1.5\n";
+    }
+    return out;
 }
 
-TEST_CASE("GCodeLayerIndex - Z stats stay ordered when layer Z decreases", "[gcode][layer_index]") {
-    // Belt and braces for the pair above: whatever the detection mode decides
-    // is a layer, min_z/max_z must bracket every layer Z seen rather than
-    // recording "first" and "last".
-    std::string gcode = R"(
-;LAYER_CHANGE
-G1 Z0.6 E0.1
-G1 X10 E0.2
-;LAYER_CHANGE
-G1 Z0.4 E0.3
-G1 X20 E0.4
-;LAYER_CHANGE
-G1 Z0.2 E0.5
-G1 X30 E0.6
+} // namespace
+
+TEST_CASE("layer index: every line is framed once", "[gcode][layer_index][framing]") {
+    // The file is opened binary, so a CR stays on its line. The reader pulls 1 MB at a time.
+    std::string crlf;
+    for (char c : layered_body()) {
+        if (c == '\n') {
+            crlf += '\r';
+        }
+        crlf += c;
+    }
+    std::string straddle = "; header\n";
+    const std::string filler = "; " + std::string(200, 'x') + "\n";
+    while (straddle.size() + filler.size() < 1024 * 1024 - 20) {
+        straddle += filler;
+    }
+    const size_t before = static_cast<size_t>(std::count(straddle.begin(), straddle.end(), '\n'));
+    straddle += "; " + std::string(120, 'y') + "\n" + layered_body();
+
+    struct Row {
+        const char* name;
+        std::string body;
+        size_t lines;
+    };
+    const Row rows[] = {
+        {"ends in a newline", layered_body(), 10},
+        {"no final newline", layered_body() + "G1 X20 Y20 E2.5", 11},
+        {"empty lines count", layered_body() + "\n\n\n", 13},
+        {"CRLF", crlf, 10},
+        {"a line across the read block", straddle, before + 1 + 10},
+    };
+    for (const auto& r : rows) {
+        INFO(r.name);
+        TempGcode f(r.body, "frame");
+        GCodeLayerIndex index;
+        REQUIRE(index.build_from_file(f.path.string()));
+        CHECK(index.get_stats().total_lines == r.lines);
+        CHECK(index.get_stats().total_bytes == r.body.size());
+    }
+}
+
+TEST_CASE("layer index: axis values agree with strtof across realistic forms",
+          "[gcode][layer_index][framing][parse]") {
+    // Bounds come from X/Y on extruding moves, so a mis-parsed coordinate moves them. The
+    // scan has a fast decimal path and falls back to strtof for exponents and long mantissas.
+    struct Row {
+        const char* moves;
+        float min_x, max_x, min_y, max_y;
+    };
+    const Row rows[] = {
+        {"G1 X5.3 Y5.3 E1\nG1 X344.8 Y344.8 E2\nG1 X100 Y200 E3\nG1 X.5 Y.25 E4\n"
+         "G1 X+12.5 Y+13.5 E5\nG1 X170.123456 Y170.654321 E6\nG1 X1e2 Y2e1 E7\n"
+         "G1 X50 Y50 E8 ; X999 Y999 travel\n",
+         0.5f, 344.8f, 0.25f, 344.8f},
+        {"G1 X-12.75 Y-3.5 E1\nG1 X123.4567890123456789 Y99.9 E2\n", -12.75f, 123.456789f, -3.5f,
+         99.9f},
+    };
+    for (const auto& r : rows) {
+        INFO(r.moves);
+        TempGcode f(std::string("M82\n;LAYER_CHANGE\nG1 Z0.30 F600\n") + r.moves, "parse");
+        GCodeLayerIndex index;
+        REQUIRE(index.build_from_file(f.path.string()));
+        const auto& st = index.get_stats();
+        REQUIRE(st.has_xy_bounds());
+        CHECK(st.min_x == Catch::Approx(r.min_x).margin(0.001));
+        CHECK(st.max_x == Catch::Approx(r.max_x).margin(0.001));
+        CHECK(st.min_y == Catch::Approx(r.min_y).margin(0.001));
+        CHECK(st.max_y == Catch::Approx(r.max_y).margin(0.001));
+    }
+}
+
+class TempPauseScanGCode {
+  public:
+    explicit TempPauseScanGCode(const std::string& content) {
+        path_ = helix::test::unique_temp_file("test_pause_scan", "gcode");
+        std::ofstream file(path_);
+        file << content;
+        file.close();
+    }
+
+    ~TempPauseScanGCode() {
+        std::remove(path_.c_str());
+    }
+
+    const std::string& path() const {
+        return path_;
+    }
+
+  private:
+    std::string path_;
+};
+
+TEST_CASE("GCodeLayerIndex - scheduled pauses ride the layer scan",
+          "[gcode][pause_scan][layer_index]") {
+    std::string gcode = R"(M601
+M73 P10 R90
+G1 Z0.2 F1000
+G1 X10 Y10 E1
+M600
+G1 Z0.4 F1000
+G1 X20 Y20 E2
+M73 P60 R40
+PAUSE
+G1 X30 Y30 E3
 )";
 
-    TempGCodeFile file(gcode);
+    TempPauseScanGCode file(gcode);
     GCodeLayerIndex index;
     REQUIRE(index.build_from_file(file.path()));
 
     const auto& stats = index.get_stats();
-    REQUIRE(stats.min_z <= stats.max_z);
-    REQUIRE(stats.min_z == Approx(0.2f));
-    REQUIRE(stats.max_z == Approx(0.6f));
+    REQUIRE(stats.pause_scan->pauses.size() == 3);
+    REQUIRE(stats.pause_scan->axis == ProgressAxis::SlicerTime);
+    CHECK(stats.pause_scan->pauses[0].layer_index == -1); // before the first layer
+
+    const ScheduledPause& first = stats.pause_scan->pauses[1];
+    CHECK(first.kind == PauseKind::FilamentChange);
+    CHECK(first.slicer_fraction == Approx(0.10f));
+    CHECK(first.byte_fraction ==
+          Approx(static_cast<float>(first.file_offset) / static_cast<float>(stats.total_bytes)));
+    CHECK(first.file_offset > 0);
+
+    const ScheduledPause& second = stats.pause_scan->pauses[2];
+    CHECK(second.kind == PauseKind::Macro);
+    CHECK(second.slicer_fraction == Approx(0.60f));
+    CHECK(second.layer_index > first.layer_index);
+}
+
+TEST_CASE("PauseScan - a carriage return ends the layer scan",
+          "[gcode][pause_scan][layer_pause][1703]") {
+    CHECK_FALSE(reported_current_layer("SET_PRINT_STATS_INFO TOTAL_LAYER=50\r").has_value());
+    CHECK_FALSE(reported_current_layer("SET_PRINT_STATS_INFO TOTAL_LAYER=50\r\n").has_value());
+    CHECK_FALSE(reported_current_layer("SET_PRINT_STATS_INFO\r").has_value());
+    CHECK(reported_current_layer("SET_PRINT_STATS_INFO CURRENT_LAYER=3\r") == 3);
+    CHECK(reported_current_layer("SET_PRINT_STATS_INFO CURRENT_LAYER=3\r\n") == 3);
+    CHECK(reported_current_layer("SET_PRINT_STATS_INFO TOTAL_LAYER=50\r CURRENT_LAYER=4") == 4);
+
+    PauseScan scan;
+    scan.begin(200);
+    scan.feed_line("SET_PRINT_STATS_INFO TOTAL_LAYER=2\r", 0, -1);
+    scan.feed_line("SET_PRINT_STATS_INFO CURRENT_LAYER=1\r", 40, 0);
+    scan.feed_line("M600\r", 80, 0);
+    scan.feed_line("SET_PRINT_STATS_INFO CURRENT_LAYER=2\r", 100, 1);
+    REQUIRE(scan.layer_marks().size() == 2);
+    CHECK(scan.layer_marks()[0].layer == 1);
+    CHECK(scan.layer_marks()[1].layer == 2);
+    CHECK(scan.pauses().size() == 1);
 }

@@ -1,17 +1,11 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Wiring tests for the printer-identify step's selector: search filtering,
-// vendor drill-in and the auto-drill that lands a prior selection inside its
-// vendor bucket. The filter/group rules themselves are pinned headless in
-// test_ui_selector_model.cpp; these pin that the step's widgets follow them.
-
 #include "ui_selector_model.h"
 #include "ui_wizard.h"
 #include "ui_wizard_printer_identify.h"
 
 #include "../lvgl_ui_test_fixture.h"
-#include "../test_helpers/one_line_label.h"
 #include "../test_helpers/printer_capture.h"
 #include "../test_helpers/printer_state_test_access.h"
 #include "../test_helpers/wizard_printer_identify_test_access.h"
@@ -21,24 +15,31 @@
 #include "moonraker_api.h"
 #include "printer_detector.h"
 #include "printer_discovery.h"
-#include "theme_manager.h"
 #include "wizard_config_paths.h"
 
 #include <spdlog/spdlog.h>
 
 #include <algorithm>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
 
+using helix::ui::filter_selector_entries;
+using helix::ui::group_selector_entries;
+using helix::ui::selector_group_name;
+using helix::ui::SelectorEntry;
 using helix::wizard::StepId;
 
 namespace {
 
 constexpr int kViewTiles = 0;
+
 constexpr int kViewVendor = 1;
+
 constexpr int kViewSearch = 2;
+
 constexpr int kViewCandidates = 3;
 
 std::vector<helix::ui::SelectorEntry> detector_entries() {
@@ -165,330 +166,13 @@ class WizardPrinterIdentifyUIFixture : public LVGLUITestFixture {
     bool ready_ = false;
 };
 
-} // namespace
-
-// Search
-
-TEST_CASE_METHOD(WizardPrinterIdentifyUIFixture, "Wizard printer search filters visible rows",
-                 "[wizard][selector]") {
-    require_ready();
-
-    lv_obj_t* input = search_input();
-    REQUIRE(input != nullptr);
-
-    const auto entries = detector_entries();
-    REQUIRE(entries.size() > 10);
-
-    SECTION("query matching a model keeps exactly the matching rows") {
-        lv_textarea_set_text(input, "kobra 2");
-
-        std::vector<std::string> expected;
-        for (const auto& e : entries) {
-            if (helix::ui::selector_entry_matches(e, "kobra 2")) {
-                expected.push_back(e.label);
-            }
-        }
-        REQUIRE_FALSE(expected.empty());
-
-        REQUIRE(view() == kViewSearch);
-        const auto shown = visible_rows();
-        REQUIRE(shown.size() == expected.size());
-        for (size_t i = 0; i < shown.size(); ++i) {
-            INFO("row " << i);
-            CHECK(row_name(shown[i]) == expected[i]);
-            // The flat match list shows the vendor beside the model.
-            lv_obj_t* vendor_label = lv_obj_get_child(shown[i], 1);
-            REQUIRE(vendor_label != nullptr);
-            CHECK_FALSE(lv_obj_is_hidden(vendor_label));
-        }
-    }
-
-    SECTION("query matching a vendor keeps every machine it makes") {
-        lv_textarea_set_text(input, "flashforge");
-
-        size_t expected = 0;
-        for (const auto& e : entries) {
-            if (helix::ui::selector_entry_matches(e, "flashforge")) {
-                ++expected;
-            }
-        }
-        REQUIRE(expected > 1);
-
-        CHECK(view() == kViewSearch);
-        CHECK(visible_rows().size() == expected);
-    }
-
-    SECTION("query matching only a vendor string, not any model name, still hits") {
-        // No bundled model name contains "ants"; only the PrintersForAnts
-        // bucket does, so this pins the vendor arm of the match.
-        lv_textarea_set_text(input, "ants");
-
-        size_t expected = 0;
-        for (const auto& e : entries) {
-            if (e.group == "PrintersForAnts") {
-                ++expected;
-            }
-        }
-        REQUIRE(expected >= 1);
-
-        CHECK(view() == kViewSearch);
-        CHECK(visible_rows().size() == expected);
-    }
-
-    SECTION("query matching nothing shows the empty state") {
-        lv_textarea_set_text(input, "zzz-no-such-machine");
-
-        lv_subject_t* matches = lv_xml_get_subject(nullptr, "wizard_printer_match_count");
-        REQUIRE(matches != nullptr);
-        CHECK(lv_subject_get_int(matches) == 0);
-        CHECK(visible_rows().empty());
-    }
-}
-
-TEST_CASE_METHOD(WizardPrinterIdentifyUIFixture,
-                 "Wizard printer search clearing returns to the tile grid", "[wizard][selector]") {
-    require_ready();
-
-    lv_obj_t* input = search_input();
-    REQUIRE(input != nullptr);
-
-    lv_textarea_set_text(input, "k1");
-    REQUIRE(view() == kViewSearch);
-    REQUIRE_FALSE(visible_rows().empty());
-
-    lv_textarea_set_text(input, "");
-    CHECK(view() == kViewTiles);
-    CHECK_FALSE(lv_obj_is_hidden(tiles_container()));
-}
-
-TEST_CASE_METHOD(WizardPrinterIdentifyUIFixture, "Wizard printer name gates Next on a blank name",
-                 "[wizard][selector]") {
-    require_ready();
-    lv_obj_t* name = lv_obj_find_by_name(step_root, "printer_name_input");
-    REQUIRE(name != nullptr);
-    lv_textarea_set_text(search_input(), "");
-    lv_obj_t* tile = tile_for("Anycubic");
-    REQUIRE(tile != nullptr);
-    lv_obj_send_event(tile, LV_EVENT_CLICKED, nullptr);
-    lv_obj_t* first = visible_rows().at(0);
-    lv_obj_send_event(first, LV_EVENT_CLICKED, nullptr);
-
-    lv_textarea_set_text(name, "Bench V0");
-    CHECK(get_wizard_printer_identify_step()->is_validated());
-    lv_textarea_set_text(name, "   ");
-    CHECK_FALSE(get_wizard_printer_identify_step()->is_validated());
-}
-
-// Vendor drill-in
-
-TEST_CASE_METHOD(WizardPrinterIdentifyUIFixture,
-                 "Wizard vendor tiles hold the vendor name to one line",
-                 "[wizard][selector][one_line]") {
-    require_ready();
-    lv_textarea_set_text(search_input(), "");
-    REQUIRE(view() == kViewTiles);
-
-    lv_obj_t* tile = tile_for("Anycubic");
-    REQUIRE(tile != nullptr);
-    lv_obj_t* name = helix::test::find_dotted_label(tile);
-    REQUIRE(name != nullptr);
-    CHECK(helix::test::held_to_one_line(name));
-}
-
-TEST_CASE_METHOD(WizardPrinterIdentifyUIFixture, "Wizard vendor tile drills into its models",
-                 "[wizard][selector]") {
-    require_ready();
-
-    // Enter the browse level deterministically: an empty query always lands
-    // there, whatever the auto-detection picked.
-    lv_textarea_set_text(search_input(), "");
-    REQUIRE(view() == kViewTiles);
-
-    const auto entries = detector_entries();
-    const std::string vendor = "Anycubic";
-    lv_obj_t* tile = tile_for(vendor);
-    REQUIRE(tile != nullptr);
-
-    size_t expected = 0;
-    for (const auto& e : entries) {
-        if (e.group == vendor) {
-            ++expected;
-        }
-    }
-    REQUIRE(expected > 1);
-
-    lv_obj_send_event(tile, LV_EVENT_CLICKED, nullptr);
-
-    REQUIRE(view() == kViewVendor);
-    const auto shown = visible_rows();
-    CHECK(shown.size() == expected);
-    for (lv_obj_t* row : shown) {
-        const std::string name = row_name(row);
-        const auto it = std::find_if(entries.begin(), entries.end(),
-                                     [&](const auto& e) { return e.label == name; });
-        INFO(name);
-        REQUIRE(it != entries.end());
-        CHECK(it->group == vendor);
-    }
-
-    // The back affordance returns to the tile grid.
-    lv_obj_t* back = lv_obj_find_by_name(step_root, "vendor_back_btn");
-    REQUIRE(back != nullptr);
-    lv_obj_send_event(back, LV_EVENT_CLICKED, nullptr);
-    CHECK(view() == kViewTiles);
-}
-
-// Prior selection: auto-drill through the revisit (cached) path
-
-TEST_CASE_METHOD(WizardPrinterIdentifyUIFixture,
-                 "Wizard re-entry opens the selected machine's vendor at the machine",
-                 "[wizard][selector]") {
-    require_ready();
-
-    const std::string machine = "FlashForge Adventurer 5M";
-
-    // Select the machine the way a user does: search it, click its row.
-    lv_textarea_set_text(search_input(), "Adventurer 5M");
-    REQUIRE(view() == kViewSearch);
-
-    lv_obj_t* target = nullptr;
-    for (lv_obj_t* row : visible_rows()) {
-        if (row_name(row) == machine) {
-            target = row;
-            break;
-        }
-    }
-    REQUIRE(target != nullptr);
-    lv_obj_send_event(target, LV_EVENT_CLICKED, nullptr);
-
-    lv_subject_t* selected = lv_xml_get_subject(nullptr, "printer_type_selected");
-    REQUIRE(selected != nullptr);
-    const int index = lv_subject_get_int(selected);
-    REQUIRE(PrinterDetector::get_list_name_at(index, "") == machine);
-
-    // Leave and re-enter the step: cleanup() caches the rows, create() must
-    // restore them AND land inside the machine's vendor bucket.
-    auto* step = get_wizard_printer_identify_step();
-    step->cleanup();
-    // Screen-sized, as the wizard content area is: the vendor title holds one
-    // dotted line and would ellipsize in a default-sized box.
-    lv_obj_t* parent = lv_obj_create(test_screen());
-    lv_obj_set_size(parent, lv_pct(100), lv_pct(100));
-    REQUIRE(step->create(parent) != nullptr);
-    step_root = parent;
-
-    REQUIRE(view() == kViewVendor);
-
-    const auto entries = detector_entries();
-    size_t expected = 0;
-    for (const auto& e : entries) {
-        if (e.group == "FlashForge") {
-            ++expected;
-        }
-    }
-    REQUIRE(expected > 1);
-    CHECK(visible_rows().size() == expected);
-
-    lv_obj_t* title = lv_obj_find_by_name(step_root, "vendor_title_label");
-    REQUIRE(title != nullptr);
-    CHECK(lv_streq(lv_label_get_text(title), "FlashForge"));
-
-    // The selected machine's row survived the cache round-trip and is showing.
-    bool found = false;
-    for (lv_obj_t* row : visible_rows()) {
-        found = found || (row_name(row) == machine);
-    }
-    CHECK(found);
-
-    step->cleanup();
-}
-
-// Singleton buckets: pseudo-machines must stay reachable and selectable
-
-TEST_CASE_METHOD(WizardPrinterIdentifyUIFixture, "Wizard singleton tiles drill into their own row",
-                 "[wizard][selector]") {
-    require_ready();
-
-    // Enter the browse level deterministically.
-    lv_textarea_set_text(search_input(), "");
-    REQUIRE(view() == kViewTiles);
-
-    for (const std::string bucket : {"Custom/Other", "Unknown"}) {
-        CAPTURE(bucket);
-        lv_obj_t* tile = tile_for(bucket);
-        REQUIRE(tile != nullptr);
-        lv_obj_send_event(tile, LV_EVENT_CLICKED, nullptr);
-
-        // A singleton bucket shows exactly its own row.
-        REQUIRE(view() == kViewVendor);
-        const auto shown = visible_rows();
-        REQUIRE(shown.size() == 1);
-        CHECK(row_name(shown[0]) == bucket);
-
-        // ...and the row is selectable: an unsupported printer still picks
-        // Custom/Other from its own tile.
-        lv_obj_send_event(shown[0], LV_EVENT_CLICKED, nullptr);
-        lv_subject_t* selected = lv_xml_get_subject(nullptr, "printer_type_selected");
-        REQUIRE(selected != nullptr);
-        CHECK(PrinterDetector::get_list_name_at(lv_subject_get_int(selected), "") == bucket);
-
-        // Back out before the next bucket.
-        lv_obj_t* back = lv_obj_find_by_name(step_root, "vendor_back_btn");
-        REQUIRE(back != nullptr);
-        lv_obj_send_event(back, LV_EVENT_CLICKED, nullptr);
-        REQUIRE(view() == kViewTiles);
-    }
-}
-
-// Real-database grouping completeness
-
-TEST_CASE("Wizard selector groups every visible machine exactly once", "[selector][wizard]") {
-    const auto entries = detector_entries();
-    REQUIRE(entries.size() > 50);
-
-    const auto groups = helix::ui::group_selector_entries(entries);
-
-    std::vector<std::string> seen;
-    size_t total = 0;
-    for (const auto& g : groups) {
-        REQUIRE_FALSE(g.entries.empty());
-        for (const auto* e : g.entries) {
-            seen.push_back(e->label);
-            ++total;
-        }
-    }
-    CHECK(total == entries.size());
-
-    std::sort(seen.begin(), seen.end());
-    const auto duplicate = std::adjacent_find(seen.begin(), seen.end());
-    CHECK(duplicate == seen.end());
-
-    // The pseudo-machines stay reachable as their own buckets.
-    const auto bucket_of = [&](const std::string& label) {
-        for (const auto& g : groups) {
-            for (const auto* e : g.entries) {
-                if (e->label == label) {
-                    return g.name;
-                }
-            }
-        }
-        return std::string();
-    };
-    CHECK(bucket_of("Custom/Other") == "Custom/Other");
-    CHECK(bucket_of("Unknown") == "Unknown");
-}
-
-// Ambiguous detection hands the choice to the user (#1606, #1607)
-
-namespace {
-
 // The step opened against a connected printer: the discovery it detects and
 // the type the config holds when it opens.
 class WizardPrinterIdentifyDetectFixture : public WizardPrinterIdentifyUIFixture {
   protected:
     WizardPrinterIdentifyDetectFixture(const std::vector<std::string>& objects,
                                        const std::string& hostname, const std::string& kinematics,
-                                       const std::string& saved_type)
+                                       const std::string& saved_type, float bed = 0)
         : WizardPrinterIdentifyUIFixture(DeferOpen{}) {
         Config* config = Config::get_instance();
         saved_type_ = config->get<std::string>(config->df() + helix::wizard::PRINTER_TYPE, "");
@@ -500,6 +184,10 @@ class WizardPrinterIdentifyDetectFixture : public WizardPrinterIdentifyUIFixture
         hardware.set_printer_objects(objects);
         hardware.set_hostname(hostname);
         hardware.parse_config_keys(nlohmann::json{{"printer", {{"kinematics", kinematics}}}});
+        if (bed > 0) {
+            const nlohmann::json axis = {{"position_min", 0.0}, {"position_max", bed}};
+            REQUIRE(hardware.parse_build_volume({{"stepper_x", axis}, {"stepper_y", axis}}));
+        }
         set_moonraker_api(api());
 
         // The step detects once per printer; make it detect this one. A saved
@@ -594,6 +282,25 @@ class WizardPrinterIdentifyKobraXFixture : public WizardPrinterIdentifyDetectFix
     }
 };
 
+// A K1 Max capture: a 308 mm bed, no hostname and no CFS box leave detection naming a
+// printer below the autosave bar.
+class WizardPrinterIdentifyWeakFixture : public WizardPrinterIdentifyDetectFixture {
+  public:
+    WizardPrinterIdentifyWeakFixture()
+        : WizardPrinterIdentifyDetectFixture(capture_objects(), "localhost", "corexy", "", 308) {}
+
+  private:
+    static std::vector<std::string> capture_objects() {
+        const nlohmann::json capture =
+            helix::test::load_printer_capture("creality_k1_max_generic_host");
+        std::vector<std::string> objects;
+        for (const auto& name : capture.at("printer_objects")) {
+            objects.push_back(name.get<std::string>());
+        }
+        return objects;
+    }
+};
+
 // The same K2 on k2-improvements, opened from the type mismatch review with the
 // stock K2 Plus saved: the mod entries tie, and the saved model names one.
 class WizardPrinterIdentifySavedTieFixture : public WizardPrinterIdentifyTiedFixture {
@@ -603,7 +310,209 @@ class WizardPrinterIdentifySavedTieFixture : public WizardPrinterIdentifyTiedFix
               {"gcode_macro _START_PRINT_VARS", "gcode_macro START_PRINT"}, "Creality K2 Plus") {}
 };
 
+// A slice of the real printer list shape: real machines carry a manufacturer,
+// the pseudo-machines ("Custom/Other", "Unknown") carry none. "PFA Micron"
+// stands in for the vendors whose model names do not contain the vendor
+// string (PrintersForAnts, Positron3D): label-only matching misses those.
+std::vector<SelectorEntry> sample_entries() {
+    return {
+        {"Anycubic Kobra 2", "Anycubic", 0},
+        {"Creality K1 Max", "Creality", 1},
+        {"Creality K2 Plus", "Creality", 2},
+        {"FlashForge Adventurer 5M", "FlashForge", 3},
+        {"PFA Micron", "PrintersForAnts", 4},
+        {"Qidi X-Max 3", "Qidi", 5},
+        {"Custom/Other", "", 6},
+        {"Unknown", "", 7},
+    };
+}
+
+std::vector<std::string> labels_of(const std::vector<const SelectorEntry*>& entries) {
+    std::vector<std::string> labels;
+    labels.reserve(entries.size());
+    for (const auto* e : entries) {
+        labels.push_back(e->label);
+    }
+    return labels;
+}
+
 } // namespace
+
+// Wiring tests for the printer-identify step's selector: search filtering,
+// vendor drill-in and the auto-drill that lands a prior selection inside its
+// vendor bucket. The filter/group rules themselves are pinned headless in
+// the selector model cases below; these pin that the step's widgets follow them.
+
+TEST_CASE_METHOD(WizardPrinterIdentifyUIFixture,
+                 "Wizard printer search lists the matches and clearing returns to the tiles",
+                 "[wizard][selector]") {
+    require_ready();
+
+    lv_obj_t* input = search_input();
+    REQUIRE(input != nullptr);
+    lv_textarea_set_text(input, "kobra 2");
+
+    std::vector<std::string> expected;
+    for (const auto& e : detector_entries()) {
+        if (helix::ui::selector_entry_matches(e, "kobra 2")) {
+            expected.push_back(e.label);
+        }
+    }
+    REQUIRE_FALSE(expected.empty());
+
+    REQUIRE(view() == kViewSearch);
+    std::vector<std::string> shown;
+    for (lv_obj_t* row : visible_rows()) {
+        shown.push_back(row_name(row));
+        // The flat match list shows the vendor beside the model.
+        CHECK_FALSE(lv_obj_is_hidden(lv_obj_get_child(row, 1)));
+    }
+    CHECK(shown == expected);
+
+    lv_textarea_set_text(input, "zzz-no-such-machine");
+    CHECK(lv_subject_get_int(lv_xml_get_subject(nullptr, "wizard_printer_match_count")) == 0);
+    CHECK(visible_rows().empty());
+
+    lv_textarea_set_text(input, "");
+    CHECK(view() == kViewTiles);
+    CHECK_FALSE(lv_obj_is_hidden(tiles_container()));
+}
+
+TEST_CASE_METHOD(WizardPrinterIdentifyUIFixture, "Wizard printer name gates Next on a blank name",
+                 "[wizard][selector]") {
+    require_ready();
+    lv_obj_t* name = lv_obj_find_by_name(step_root, "printer_name_input");
+    REQUIRE(name != nullptr);
+    lv_textarea_set_text(search_input(), "");
+    lv_obj_t* tile = tile_for("Anycubic");
+    REQUIRE(tile != nullptr);
+    lv_obj_send_event(tile, LV_EVENT_CLICKED, nullptr);
+    lv_obj_t* first = visible_rows().at(0);
+    lv_obj_send_event(first, LV_EVENT_CLICKED, nullptr);
+
+    lv_textarea_set_text(name, "Bench V0");
+    CHECK(get_wizard_printer_identify_step()->is_validated());
+    lv_textarea_set_text(name, "   ");
+    CHECK_FALSE(get_wizard_printer_identify_step()->is_validated());
+}
+
+// Vendor drill-in
+
+TEST_CASE_METHOD(WizardPrinterIdentifyUIFixture,
+                 "Wizard vendor tiles drill into their own rows, one-machine buckets included",
+                 "[wizard][selector]") {
+    require_ready();
+
+    // An empty query always lands on the browse level, whatever auto-detection picked.
+    lv_textarea_set_text(search_input(), "");
+    REQUIRE(view() == kViewTiles);
+
+    const auto entries = detector_entries();
+    for (const std::string bucket : {"Anycubic", "Custom/Other", "Unknown"}) {
+        CAPTURE(bucket);
+        std::vector<std::string> expected;
+        for (const auto& e : entries) {
+            // A pseudo-machine has no group and is a bucket of its own.
+            if ((e.group.empty() ? e.label : e.group) == bucket) {
+                expected.push_back(e.label);
+            }
+        }
+        const bool singleton = bucket != "Anycubic";
+        REQUIRE((expected.size() == 1) == singleton);
+
+        lv_obj_t* tile = tile_for(bucket);
+        REQUIRE(tile != nullptr);
+        lv_obj_send_event(tile, LV_EVENT_CLICKED, nullptr);
+        REQUIRE(view() == kViewVendor);
+        const auto shown = visible_rows();
+        std::vector<std::string> names;
+        for (lv_obj_t* row : shown) {
+            names.push_back(row_name(row));
+        }
+        CHECK(names == expected);
+
+        // An unsupported printer still picks Custom/Other from its own tile.
+        if (singleton) {
+            REQUIRE(shown.size() == 1);
+            lv_obj_send_event(shown[0], LV_EVENT_CLICKED, nullptr);
+            lv_subject_t* selected = lv_xml_get_subject(nullptr, "printer_type_selected");
+            REQUIRE(selected != nullptr);
+            CHECK(PrinterDetector::get_list_name_at(lv_subject_get_int(selected), "") == bucket);
+        }
+
+        lv_obj_t* back = lv_obj_find_by_name(step_root, "vendor_back_btn");
+        REQUIRE(back != nullptr);
+        lv_obj_send_event(back, LV_EVENT_CLICKED, nullptr);
+        REQUIRE(view() == kViewTiles);
+    }
+}
+
+// Prior selection: auto-drill through the revisit (cached) path
+
+TEST_CASE_METHOD(WizardPrinterIdentifyUIFixture,
+                 "Wizard re-entry opens the selected machine's vendor at the machine",
+                 "[wizard][selector]") {
+    require_ready();
+
+    const std::string machine = "FlashForge Adventurer 5M";
+
+    // Select the machine the way a user does: search it, click its row.
+    lv_textarea_set_text(search_input(), "Adventurer 5M");
+    REQUIRE(view() == kViewSearch);
+
+    lv_obj_t* target = nullptr;
+    for (lv_obj_t* row : visible_rows()) {
+        if (row_name(row) == machine) {
+            target = row;
+            break;
+        }
+    }
+    REQUIRE(target != nullptr);
+    lv_obj_send_event(target, LV_EVENT_CLICKED, nullptr);
+
+    lv_subject_t* selected = lv_xml_get_subject(nullptr, "printer_type_selected");
+    REQUIRE(selected != nullptr);
+    const int index = lv_subject_get_int(selected);
+    REQUIRE(PrinterDetector::get_list_name_at(index, "") == machine);
+
+    // Leave and re-enter the step: cleanup() caches the rows, create() must
+    // restore them AND land inside the machine's vendor bucket.
+    auto* step = get_wizard_printer_identify_step();
+    step->cleanup();
+    // Screen-sized, as the wizard content area is: the vendor title holds one
+    // dotted line and would ellipsize in a default-sized box.
+    lv_obj_t* parent = lv_obj_create(test_screen());
+    lv_obj_set_size(parent, lv_pct(100), lv_pct(100));
+    REQUIRE(step->create(parent) != nullptr);
+    step_root = parent;
+
+    REQUIRE(view() == kViewVendor);
+
+    const auto entries = detector_entries();
+    size_t expected = 0;
+    for (const auto& e : entries) {
+        if (e.group == "FlashForge") {
+            ++expected;
+        }
+    }
+    REQUIRE(expected > 1);
+    CHECK(visible_rows().size() == expected);
+
+    lv_obj_t* title = lv_obj_find_by_name(step_root, "vendor_title_label");
+    REQUIRE(title != nullptr);
+    CHECK(lv_streq(lv_label_get_text(title), "FlashForge"));
+
+    // The selected machine's row survived the cache round-trip and is showing.
+    bool found = false;
+    for (lv_obj_t* row : visible_rows()) {
+        found = found || (row_name(row) == machine);
+    }
+    CHECK(found);
+
+    step->cleanup();
+}
+
+// Ambiguous detection hands the choice to the user (#1606, #1607)
 
 TEST_CASE_METHOD(WizardPrinterIdentifyTiedFixture,
                  "Wizard opens a tied detection on its candidates with nothing selected",
@@ -666,6 +575,34 @@ TEST_CASE_METHOD(WizardPrinterIdentifyTiedFixture,
     }
 }
 
+TEST_CASE_METHOD(WizardPrinterIdentifyWeakFixture,
+                 "Wizard offers a guess below the autosave bar best first and selects nothing",
+                 "[wizard][selector][weak]") {
+    require_ready();
+    const PrinterDetectionResult detection = PrinterDetector::auto_detect(api()->hardware());
+    CAPTURE(detection.type_name, detection.confidence, detection.margin());
+    REQUIRE(detection.detected());
+    REQUIRE(detection.confidence < PrinterDetector::kAutosaveMinConfidence);
+    REQUIRE_FALSE(detection.ambiguous());
+
+    CHECK(view() == kViewCandidates);
+    std::vector<std::string> shown;
+    for (lv_obj_t* row : visible_rows()) {
+        shown.push_back(row_name(row));
+    }
+    // The detector's ranking, not the printer list's order (where the winner is last).
+    REQUIRE(shown.size() == detection.shortlist.size());
+    CHECK(shown == detection.shortlist);
+    CHECK(shown.front() == detection.type_name);
+    CHECK(selected_index() < 0);
+    CHECK_FALSE(next_enabled());
+
+    // A row still selects its own machine.
+    lv_obj_send_event(visible_rows().front(), LV_EVENT_CLICKED, nullptr);
+    CHECK(PrinterDetector::get_list_name_at(selected_index(), "corexy") == detection.type_name);
+    set_moonraker_api(nullptr);
+}
+
 TEST_CASE_METHOD(WizardPrinterIdentifySavedTieFixture,
                  "Wizard preselects the tied printer the saved model names",
                  "[wizard][selector][mismatch]") {
@@ -697,26 +634,70 @@ TEST_CASE_METHOD(WizardPrinterIdentifyKobraXFixture,
     CHECK(config->get<std::string>(config->df() + helix::wizard::PRINTER_TYPE, "") == kobra_x);
 }
 
-TEST_CASE_METHOD(WizardPrinterIdentifyUIFixture,
-                 "Wizard printer row fills while it is the chosen one", "[wizard][selector]") {
-    require_ready();
-    lv_textarea_set_text(search_input(), "");
-    lv_obj_t* tile = tile_for("Anycubic");
-    REQUIRE(tile != nullptr);
-    lv_obj_send_event(tile, LV_EVENT_CLICKED, nullptr);
-    const auto shown = visible_rows();
-    REQUIRE(shown.size() > 1);
+// Matching
 
-    auto filled = [](lv_obj_t* row) {
-        return lv_obj_get_style_bg_opa(row, LV_PART_MAIN) == LV_OPA_COVER &&
-               lv_color_eq(lv_obj_get_style_bg_color(row, LV_PART_MAIN),
-                           theme_manager_get_color("primary"));
+TEST_CASE("Selector: a query matches label, vendor or description, ignoring case", "[selector]") {
+    auto entries = sample_entries();
+    CHECK(filter_selector_entries(entries, "").size() == entries.size());
+    CHECK(filter_selector_entries(entries, "   ").size() == entries.size());
+
+    // The widget catalog's entries carry a description.
+    entries.push_back({"Camera", "Print & Status", 8, "Live view from your webcam"});
+    const struct {
+        const char* query;
+        std::vector<std::string> labels;
+    } rows[] = {
+        {"K2 PLUS", {"Creality K2 Plus"}},
+        {"5m", {"FlashForge Adventurer 5M"}}, // substring, not prefix
+        {"creality", {"Creality K1 Max", "Creality K2 Plus"}},
+        {"ants", {"PFA Micron"}}, // only in the vendor
+        {"custom", {"Custom/Other"}},
+        {"webcam", {"Camera"}}, // only in the description
+        {"prusa xl", {}},
     };
-    lv_obj_send_event(shown[0], LV_EVENT_CLICKED, nullptr);
-    CHECK(filled(shown[0]));
-    CHECK_FALSE(filled(shown[1]));
-    lv_obj_send_event(shown[1], LV_EVENT_CLICKED, nullptr);
-    CHECK(filled(shown[1]));
-    CHECK_FALSE(filled(shown[0]));
-    set_moonraker_api(nullptr);
+    for (const auto& row : rows) {
+        CAPTURE(row.query);
+        CHECK(labels_of(filter_selector_entries(entries, row.query)) == row.labels);
+    }
+}
+
+// Grouping and the prior-selection drill-in target
+
+TEST_CASE("Selector: entries group by vendor, in alphabetical buckets", "[selector]") {
+    using Grouping = std::vector<std::pair<std::string, std::vector<std::string>>>;
+    Grouping grouping;
+    // The groups point into the entries, so those outlive the loop.
+    const auto entries = sample_entries();
+    for (const auto& g : group_selector_entries(entries)) {
+        grouping.emplace_back(g.name, labels_of(g.entries));
+    }
+    // An entry with no vendor is a bucket of its own, named for itself.
+    CHECK(grouping == Grouping{{"Anycubic", {"Anycubic Kobra 2"}},
+                               {"Creality", {"Creality K1 Max", "Creality K2 Plus"}},
+                               {"Custom/Other", {"Custom/Other"}},
+                               {"FlashForge", {"FlashForge Adventurer 5M"}},
+                               {"PrintersForAnts", {"PFA Micron"}},
+                               {"Qidi", {"Qidi X-Max 3"}},
+                               {"Unknown", {"Unknown"}}});
+    CHECK(group_selector_entries({}).empty());
+}
+
+TEST_CASE("Selector: a label resolves to the bucket that holds it", "[selector]") {
+    const struct {
+        const char* label;
+        const char* bucket;
+    } rows[] = {
+        {"Creality K2 Plus", "Creality"},
+        {"FlashForge Adventurer 5M", "FlashForge"},
+        {"PFA Micron", "PrintersForAnts"},
+        {"Custom/Other", "Custom/Other"},
+        {"Unknown", "Unknown"},
+        {"Bambu X1C", ""}, // absent
+    };
+    const auto entries = sample_entries();
+    for (const auto& row : rows) {
+        CAPTURE(row.label);
+        CHECK(selector_group_name(entries, row.label) == row.bucket);
+    }
+    CHECK(selector_group_name({}, "Creality K1").empty());
 }

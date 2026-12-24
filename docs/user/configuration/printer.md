@@ -55,6 +55,14 @@ How HelixScreen finds and maps chamber heaters and sensors, including the add-on
 
 ---
 
+## Bed plate
+
+| Key | Default | Values | What it does |
+|-----|---------|--------|--------------|
+| `build_plate` | `0` | `0` Not set, `1` Smooth PEI Plate (High Temp), `2` Textured PEI Plate, `3` Smooth Cool Plate, `4` Textured Cool Plate, `5` SuperTack Plate, `6` Engineering Plate | The plate on the printer. HelixScreen warns when a file was sliced for another one. **Settings > Printing > Bed plate**. |
+
+---
+
 ## Motion
 
 Set these from **Settings > Printing > Motion**, or the cog icon in the Motion screen's header. They back the jog pad and live in the `motion` section of the printer entry.
@@ -145,7 +153,7 @@ The `standard_macros` section is **per screen**. It chooses what the four quick-
 | `nozzle_offset_cal` | `""` | The macro the **Nozzle Offset** button on the Controls panel runs. The screen offers this setting only on printers with more than one tool. Empty hides the button. There is no detection. **Settings > Printing > Nozzle offset calibration**. |
 | `load_filament`, `unload_filament`, `purge`, `pause`, `resume`, `cancel`, `bed_mesh`, `bed_level`, `screws_tilt`, `clean_nozzle`, `heat_soak`, `park_toolhead` | `""` | The macro run for each standard action. Empty means detect it from your Klipper config. A macro name pins that action to your macro. |
 
-A quick button takes any of the standard action names above, `"builtin:light"` (turns the button into a light switch, hidden while no light can be controlled), or `""` (hides the button). A key that is **absent** is different from `""`: while a light is controllable and no button is set to `"builtin:light"`, the first button whose key is absent and that would otherwise be empty becomes the light switch. A button set to `""` is never filled that way.
+A quick button takes any of the standard action names above, `"builtin:light"` (turns the button into a light switch, hidden while no light can be controlled), or `""` (hides the button). A key that is **absent** is different from `""`: while a light is controllable and no button is set to `"builtin:light"`, the first button whose key is absent and that would otherwise be empty becomes the light switch. A button set to `""` is never filled that way. A default also gives way to a button you set: with `quick_button_2` on `"clean_nozzle"`, an absent `quick_button_1` is empty rather than a second Clean Nozzle.
 
 On a printer with a filament system, `load_filament` and `unload_filament` also decide who performs the operation. Left empty, the filament system does it. Set to a macro, your macro does it and the filament system's own handling is skipped for that operation. See [Customizing which macro runs](../guide/filament.md#customizing-which-macro-runs).
 

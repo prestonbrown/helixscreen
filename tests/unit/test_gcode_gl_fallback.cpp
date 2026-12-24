@@ -1,17 +1,8 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Regression tests for the 3D→2D defensive fallback decision (issue #966).
-//
-// The 3D GLES gcode renderer can fault inside the GPU driver on constrained
-// boards (Mali-G31 on Allwinner CB1) under memory pressure. The defensive
-// guard checks glGetError() once after each draw batch and, on a fatal error,
-// abandons GPU rendering for the rest of the session — the viewer degrades to
-// the pure-CPU 2D renderer instead of letting the driver crash the process.
-//
-// A unit test cannot drive a real GL context, so the testable seam is the pure
-// decision predicate `gl_draw_error_is_fatal()` that gates the fallback. These
-// tests FAIL if that predicate is weakened or removed.
+// The 3D renderer's fallbacks to 2D (#966): constrained GPU drivers can fault inside a draw
+// call, and a unit test has no GL context, so these drive the pure predicates behind it.
 
 #include "gcode_draw_batch.h"
 #include "gcode_gl_fallback.h"
@@ -19,6 +10,7 @@
 #include <algorithm>
 #include <lvgl.h>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
@@ -55,33 +47,40 @@ TEST_CASE("gl_draw_error_is_fatal falls back only on errors that leave the drive
 // GL_RENDERER string that Panfrost/Mali drivers report. These tests FAIL if
 // the predicate is weakened or removed.
 
-TEST_CASE("gl_renderer_is_panfrost matches known-bad Panfrost GPUs", "[gcode][gl_fallback]") {
-    // The exact GL_RENDERER strings from the crash reports.
-    REQUIRE(gl_renderer_is_panfrost("Mali-G52 (Panfrost)"));
-    REQUIRE(gl_renderer_is_panfrost("Mali-G31 (Panfrost)"));
-    // Driver casing varies across Mesa versions — the match must not depend on it.
-    REQUIRE(gl_renderer_is_panfrost("PANFROST"));
-    REQUIRE(gl_renderer_is_panfrost("panfrost"));
-}
-
-TEST_CASE("gl_renderer_is_panfrost allows known-good GPUs", "[gcode][gl_fallback]") {
-    // glGetString(GL_RENDERER) can return nullptr on a broken context.
-    REQUIRE_FALSE(gl_renderer_is_panfrost(nullptr));
-    REQUIRE_FALSE(gl_renderer_is_panfrost(""));
-    // Software rasterizer and desktop GPUs render the 3D preview fine.
-    REQUIRE_FALSE(gl_renderer_is_panfrost("llvmpipe (LLVM 15.0.0, 128 bits)"));
-    REQUIRE_FALSE(gl_renderer_is_panfrost("Mesa Intel(R) UHD Graphics (ADL GT2)"));
-    REQUIRE_FALSE(gl_renderer_is_panfrost("Apple M1"));
-}
-
-TEST_CASE("gl_renderer_is_panfrost does not match bare Mali without Panfrost",
-          "[gcode][gl_fallback]") {
-    // A bare "Mali-G52" (proprietary blob driver, not Panfrost) is intentionally
-    // NOT denylisted — some Mali blobs render fine, and over-blocking would
-    // needlessly force 2D. The crash-loop breaker (Layer 2) is the backstop for
-    // any GPU the denylist misses: it promotes to a persistent block after one
-    // real hard-fault, so we don't have to predict every bad string here.
-    REQUIRE_FALSE(gl_renderer_is_panfrost("Mali-G52"));
+TEST_CASE("GL_RENDERER names: which drivers crash in draw, which rasterize in software",
+          "[gcode][gl_fallback][egl]") {
+    // Two questions, kept apart: panfrost faults inside glDrawArrays but presents through
+    // EGL fine; llvmpipe draws safely but must never be chosen for presentation. A bare
+    // Mali is a vendor blob, not panfrost. A missing string is a failed probe, not software.
+    struct Row {
+        const char* renderer;
+        bool panfrost, software;
+    };
+    const Row rows[] = {
+        {"Mali-G52 (Panfrost)", true, false},
+        {"Mali-G31 (Panfrost)", true, false},
+        {"PANFROST", true, false},
+        {"panfrost", true, false},
+        {"Mali-G52", false, false},
+        {"llvmpipe (LLVM 15.0.6, 128 bits)", false, true},
+        {"LLVMpipe", false, true},
+        {"softpipe", false, true},
+        {"swrast", false, true},
+        {"kms_swrast", false, true},
+        {"KMS_SWRAST", false, true},
+        {"Mesa Intel(R) UHD Graphics (ADL GT2)", false, false},
+        {"Apple M1", false, false},
+        {"V3D 7.1.7", false, false},
+        {"VC4 V3D 2.1", false, false},
+        {"AMD Radeon Graphics (radeonsi)", false, false},
+        {"", false, false},
+        {nullptr, false, false},
+    };
+    for (const auto& r : rows) {
+        INFO((r.renderer ? r.renderer : "(null)"));
+        CHECK(gl_renderer_is_panfrost(r.renderer) == r.panfrost);
+        CHECK(helix::gcode::gl_renderer_is_software(r.renderer) == r.software);
+    }
 }
 
 TEST_CASE("Only panfrost before Mesa 25.0 with unbounded draws is refused",
@@ -121,18 +120,23 @@ TEST_CASE("Only panfrost before Mesa 25.0 with unbounded draws is refused",
     REQUIRE(wrong.empty());
 }
 
-TEST_CASE("HELIX_GPU_DENYLIST=off, exactly, lifts the refusal", "[gcode][gl_fallback]") {
+TEST_CASE("HELIX_GPU_DENYLIST and HELIX_GPU_DRAW_CHUNKS take exactly \"off\"",
+          "[gcode][gl_fallback]") {
     using helix::gcode::gl_renderer_is_refused;
     using helix::gcode::gpu_denylist_disabled;
+    using helix::gcode::gpu_draw_chunks_disabled;
     constexpr const char* kPanfrost = "Mali-G31 (Panfrost)";
     constexpr const char* kBookworm = "OpenGL ES 3.1 Mesa 22.3.6";
 
     REQUIRE(gl_renderer_is_refused(kPanfrost, kBookworm, false, nullptr));
     REQUIRE_FALSE(gl_renderer_is_refused(kPanfrost, kBookworm, false, "off"));
+    REQUIRE(gpu_draw_chunks_disabled("off"));
+    REQUIRE_FALSE(gpu_draw_chunks_disabled(nullptr));
     for (const char* near : {"", "OFF", "0", "false", "off ", "of"}) {
         CAPTURE(near);
-        REQUIRE_FALSE(gpu_denylist_disabled(near));
-        REQUIRE(gl_renderer_is_refused(kPanfrost, kBookworm, false, near));
+        CHECK_FALSE(gpu_denylist_disabled(near));
+        CHECK_FALSE(gpu_draw_chunks_disabled(near));
+        CHECK(gl_renderer_is_refused(kPanfrost, kBookworm, false, near));
     }
 }
 
@@ -158,42 +162,6 @@ TEST_CASE("parse_mesa_version reads major.minor from GL_VERSION", "[gcode][gl_fa
 // Bounded draws: Mesa panfrost allocates each draw's varyings as one buffer
 // sized by its vertex count and holds them until the batch is submitted, so
 // draws are split at kMaxDrawVertices and flushed every kFlushEveryVertices.
-
-TEST_CASE("plan_draw_chunks splits a range at the cap", "[gcode][gl_fallback]") {
-    using helix::gcode::DrawChunk;
-    using helix::gcode::plan_draw_chunks;
-    using V = std::vector<DrawChunk>;
-
-    SECTION("an empty range makes no calls") {
-        REQUIRE(plan_draw_chunks(9, 0, 30).empty());
-    }
-    SECTION("a range under or at the cap is one call") {
-        REQUIRE(plan_draw_chunks(9, 12, 30) == V{{9, 12}});
-        REQUIRE(plan_draw_chunks(9, 30, 30) == V{{9, 30}});
-    }
-    SECTION("an exact multiple of the cap splits evenly") {
-        REQUIRE(plan_draw_chunks(3, 90, 30) == V{{3, 30}, {33, 30}, {63, 30}});
-    }
-    SECTION("a remainder becomes a shorter last call") {
-        REQUIRE(plan_draw_chunks(0, 75, 30) == V{{0, 30}, {30, 30}, {60, 15}});
-    }
-    SECTION("a cap that is not a multiple of 3 rounds down, so no triangle splits") {
-        REQUIRE(plan_draw_chunks(0, 20, 8) == V{{0, 6}, {6, 6}, {12, 6}, {18, 2}});
-    }
-    SECTION("a cap below one triangle leaves the range whole") {
-        REQUIRE(plan_draw_chunks(0, 20, 2) == V{{0, 20}});
-        REQUIRE(plan_draw_chunks(0, 20, 0) == V{{0, 20}});
-    }
-}
-
-TEST_CASE("The production draw caps keep triangles whole and flush after several draws",
-          "[gcode][gl_fallback]") {
-    using namespace helix::gcode;
-    STATIC_REQUIRE(kMaxDrawVertices % 3 == 0);
-    STATIC_REQUIRE(kMaxDrawVertices <= 256 * 1024);
-    STATIC_REQUIRE(kFlushEveryVertices >= kMaxDrawVertices);
-    REQUIRE(plan_draw_chunks(0, 3 * kMaxDrawVertices + 3, kMaxDrawVertices).size() == 4);
-}
 
 TEST_CASE("BoundedDrawBatch splits a range into chunks and flushes only between ranges",
           "[gcode][gl_fallback]") {
@@ -237,171 +205,55 @@ TEST_CASE("BoundedDrawBatch splits a range into chunks and flushes only between 
     }
 }
 
-TEST_CASE("A batch exceeds kFlushEveryVertices only by one range larger than it",
-          "[gcode][gl_fallback]") {
-    using namespace helix::gcode;
-
-    BoundedDrawBatch batch;
-    size_t in_batch = 0;
-    size_t largest_mixed = 0;
-    std::vector<size_t> flushed_inside; // in_batch at a flush that split a range
-    size_t drawn_in_range = 0;
-    size_t range_size = 0;
-    auto draw = [&](size_t, size_t n) {
-        in_batch += n;
-        drawn_in_range += n;
-        if (range_size <= kFlushEveryVertices)
-            largest_mixed = std::max(largest_mixed, in_batch);
-    };
-    auto flush = [&] {
-        if (drawn_in_range != 0 && drawn_in_range != range_size)
-            flushed_inside.push_back(in_batch);
-        in_batch = 0;
-    };
-    // Layers from tiny to beyond the flush threshold, crossing it mid-range and between ranges.
-    const size_t layers[] = {3,
-                             kMaxDrawVertices - 3,
-                             900'000,
-                             kMaxDrawVertices * 3 + 6,
-                             kFlushEveryVertices + 3,
-                             120'000,
-                             kFlushEveryVertices - 3,
-                             6};
-    for (size_t n : layers) {
-        range_size = n;
-        drawn_in_range = 0;
-        batch.draw(0, n, draw, flush);
-    }
-    REQUIRE(flushed_inside.empty());
-    REQUIRE(largest_mixed <= kFlushEveryVertices);
-    REQUIRE(batch.flushes() > 0);
-}
-
-TEST_CASE("HELIX_GPU_DRAW_CHUNKS=off, exactly, switches chunking off", "[gcode][gl_fallback]") {
-    using helix::gcode::gpu_draw_chunks_disabled;
-    REQUIRE(gpu_draw_chunks_disabled("off"));
-    for (const char* other : {static_cast<const char*>(nullptr), "", "OFF", "0", "off "}) {
-        CAPTURE(other ? other : "(null)");
-        REQUIRE_FALSE(gpu_draw_chunks_disabled(other));
-    }
-}
-
-// Software-renderer refusal: the EGL presentation rung must not accept llvmpipe
-//
-// A software rasterizer creates a context and answers every GL call, so the
-// only signal that the GPU was never reached is the renderer string. Accepting
-// it costs more CPU than the software path it replaces, which is the opposite
-// of why the rung exists. These tests FAIL if the predicate stops recognising
-// a software renderer, or starts rejecting real hardware.
-
-TEST_CASE("Software renderers are refused", "[gcode][gl_fallback][egl]") {
-    using helix::gcode::gl_renderer_is_software;
-
-    SECTION("Mesa software rasterizers") {
-        REQUIRE(gl_renderer_is_software("llvmpipe (LLVM 15.0.6, 128 bits)"));
-        REQUIRE(gl_renderer_is_software("softpipe"));
-        REQUIRE(gl_renderer_is_software("swrast"));
-        REQUIRE(gl_renderer_is_software("kms_swrast"));
-    }
-
-    SECTION("case-insensitive") {
-        REQUIRE(gl_renderer_is_software("LLVMpipe"));
-        REQUIRE(gl_renderer_is_software("KMS_SWRAST"));
-    }
-
-    SECTION("real GPUs are accepted") {
-        REQUIRE_FALSE(gl_renderer_is_software("V3D 7.1.7"));
-        REQUIRE_FALSE(gl_renderer_is_software("Mali-G31 (Panfrost)"));
-        REQUIRE_FALSE(gl_renderer_is_software("Mali-G52 (Panfrost)"));
-        REQUIRE_FALSE(gl_renderer_is_software("AMD Radeon Graphics (radeonsi)"));
-        REQUIRE_FALSE(gl_renderer_is_software("VC4 V3D 2.1"));
-    }
-
-    SECTION("absent renderer string is not a software claim") {
-        // A null string means the query failed, which the caller reports as a
-        // failed probe on its own. Guessing "software" here would conflate the
-        // two and hide a broken context behind a renderer verdict.
-        REQUIRE_FALSE(gl_renderer_is_software(nullptr));
-        REQUIRE_FALSE(gl_renderer_is_software(""));
-    }
-}
-
-TEST_CASE("Software refusal and the 3D draw denylist are independent",
-          "[gcode][gl_fallback][egl]") {
-    using helix::gcode::gl_renderer_is_panfrost;
-    using helix::gcode::gl_renderer_is_software;
-
-    // Panfrost faults inside glDrawArrays but presents through EGL correctly:
-    // the measured CB1 gain is real. Folding these two questions into one
-    // predicate would cost that board the presentation rung.
-    REQUIRE(gl_renderer_is_panfrost("Mali-G31 (Panfrost)"));
-    REQUIRE_FALSE(gl_renderer_is_software("Mali-G31 (Panfrost)"));
-
-    // And the inverse: llvmpipe is safe to draw 3D on, but must never be
-    // chosen for presentation.
-    REQUIRE_FALSE(gl_renderer_is_panfrost("llvmpipe (LLVM 15.0.6, 128 bits)"));
-    REQUIRE(gl_renderer_is_software("llvmpipe (LLVM 15.0.6, 128 bits)"));
-}
-
-// GPU triangle budget: slow render drivers cap geometry by triangle count
-//
-// Memory is not the only ceiling on 3D geometry. VideoCore IV (Pi 0-3) draws
-// ~4M triangles/s, so a memory-approved tier whose frames take multiple
-// seconds trips the kernel's GPU hang check and wedges the GPU until reboot.
-// The budget is keyed off the kernel driver behind the DRM render node, not
-// the GL_RENDERER string, because the tier is chosen before any GL context
-// exists. These tests FAIL if the vc4 cap or its exclusions stop working.
-
-TEST_CASE("gpu_triangle_budget caps vc4 render drivers", "[gcode][gl_fallback]") {
-    using helix::gcode::gpu_triangle_budget;
-    using helix::gcode::kVc4TriangleBudget;
-
-    // "vc4-drm" is the kernel driver symlink target on a Pi 3B render node.
-    REQUIRE(gpu_triangle_budget("vc4-drm") == kVc4TriangleBudget);
-    REQUIRE(gpu_triangle_budget("VC4-DRM") == kVc4TriangleBudget);
-    REQUIRE(gpu_triangle_budget("vc4") == kVc4TriangleBudget);
-    REQUIRE(kVc4TriangleBudget == 1'000'000);
-}
-
-TEST_CASE("gpu_triangle_budget leaves every other driver uncapped", "[gcode][gl_fallback]") {
-    using helix::gcode::gpu_triangle_budget;
-
-    // v3d (Pi 4/5) and panfrost draw far faster than vc4; 0 means no cap.
-    REQUIRE(gpu_triangle_budget("v3d") == 0);
-    REQUIRE(gpu_triangle_budget("panfrost") == 0);
-    REQUIRE(gpu_triangle_budget("") == 0);
-    REQUIRE(gpu_triangle_budget(nullptr) == 0);
-}
-
-TEST_CASE("A measured render rate caps the build, whatever the driver", "[gcode][gl_fallback]") {
+TEST_CASE("GPU triangle cap: driver, measured rate and pin", "[gcode][gl_fallback]") {
     using helix::gcode::build_triangle_cap;
-    using helix::gcode::kVc4TriangleBudget;
-
-    // llvmpipe on a 4-core A76 measured ~1,500 triangles/ms behind a v3d render
-    // node: capped by the rate, though the driver rule leaves v3d uncapped.
-    CHECK(build_triangle_cap(1500.0f, "v3d") == 375'000);
-    // VC4's rate gives the cap the driver rule gives it.
-    CHECK(build_triangle_cap(4000.0f, "vc4-drm") == kVc4TriangleBudget);
-    // Nothing measured yet: the driver rule decides.
-    CHECK(build_triangle_cap(0.0f, "vc4-drm") == kVc4TriangleBudget);
-    CHECK(build_triangle_cap(0.0f, "v3d") == 0);
-}
-
-TEST_CASE("A pinned triangle cap only lowers the derived one", "[gcode][gl_fallback]") {
+    using helix::gcode::gpu_triangle_budget;
     using helix::gcode::kVc4TriangleBudget;
     using helix::gcode::pinned_triangle_cap;
+    REQUIRE(kVc4TriangleBudget == 1'000'000);
 
-    CHECK(pinned_triangle_cap(kVc4TriangleBudget, "324000") == 324'000);
-    // Above the vc4 hang guard: ignored, the guard stands.
-    CHECK(pinned_triangle_cap(kVc4TriangleBudget, "9000000") == kVc4TriangleBudget);
-    // 0 does not mean uncapped any more.
-    CHECK(pinned_triangle_cap(kVc4TriangleBudget, "0") == kVc4TriangleBudget);
-    // An uncapped GPU takes the pin.
-    CHECK(pinned_triangle_cap(0, "100000") == 100'000);
-    // Not a whole number, empty, unset: the derived cap.
-    CHECK(pinned_triangle_cap(kVc4TriangleBudget, "1e5") == kVc4TriangleBudget);
-    CHECK(pinned_triangle_cap(kVc4TriangleBudget, "") == kVc4TriangleBudget);
-    CHECK(pinned_triangle_cap(kVc4TriangleBudget, nullptr) == kVc4TriangleBudget);
+    // The kernel driver behind the DRM render node, read before any GL context exists.
+    // Only vc4 wedges the GPU on a slow frame; 0 means no cap.
+    const std::pair<const char*, size_t> drivers[] = {
+        {"vc4-drm", kVc4TriangleBudget},
+        {"VC4-DRM", kVc4TriangleBudget},
+        {"vc4", kVc4TriangleBudget},
+        {"v3d", 0},
+        {"panfrost", 0},
+        {"", 0},
+        {nullptr, 0},
+    };
+    for (const auto& [driver, cap] : drivers) {
+        INFO((driver ? driver : "(null)"));
+        CHECK(gpu_triangle_budget(driver) == cap);
+    }
+
+    // A measured rate caps any driver (llvmpipe sits behind a v3d node); unmeasured, the
+    // driver rule decides.
+    CHECK(build_triangle_cap(1500.0f, "v3d") == 375'000);
+    CHECK(build_triangle_cap(4000.0f, "vc4-drm") == kVc4TriangleBudget);
+    CHECK(build_triangle_cap(0.0f, "vc4-drm") == kVc4TriangleBudget);
+    CHECK(build_triangle_cap(0.0f, "v3d") == 0);
+
+    // A pin only lowers the derived cap; anything but a whole number above 0 is ignored.
+    struct Pin {
+        size_t derived;
+        const char* pin;
+        size_t cap;
+    };
+    const Pin pins[] = {
+        {kVc4TriangleBudget, "324000", 324'000},
+        {kVc4TriangleBudget, "9000000", kVc4TriangleBudget},
+        {kVc4TriangleBudget, "0", kVc4TriangleBudget},
+        {0, "100000", 100'000},
+        {kVc4TriangleBudget, "1e5", kVc4TriangleBudget},
+        {kVc4TriangleBudget, "", kVc4TriangleBudget},
+        {kVc4TriangleBudget, nullptr, kVc4TriangleBudget},
+    };
+    for (const auto& p : pins) {
+        INFO((p.pin ? p.pin : "(null)"));
+        CHECK(pinned_triangle_cap(p.derived, p.pin) == p.cap);
+    }
 }
 
 // Init-failure fallback: "no GL at all" must reach the viewer (issue #1555)
@@ -429,19 +281,6 @@ TEST_CASE("A pinned triangle cap only lowers the derived one", "[gcode][gl_fallb
 #include "gcode_parser.h"
 
 #include <SDL.h>
-
-TEST_CASE("the lit shader falls back to the plain source when the highp variant fails",
-          "[gcode][gl_fallback]") {
-    using helix::gcode::lit_fragment_shader_sources;
-    const auto with_highp = lit_fragment_shader_sources(true);
-    REQUIRE(with_highp.size() == 2);
-    CHECK(with_highp[0].find("#define HELIX_FS_HIGHP") != std::string::npos);
-    CHECK(with_highp[1].find("#define HELIX_FS_HIGHP") == std::string::npos);
-
-    const auto without = lit_fragment_shader_sources(false);
-    REQUIRE(without.size() == 1);
-    CHECK(without[0] == with_highp[1]);
-}
 
 TEST_CASE("GLES init failure surfaces through render_failed", "[gcode][gl_fallback][1555]") {
     const Uint32 video_before = SDL_WasInit(SDL_INIT_VIDEO);

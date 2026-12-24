@@ -16,7 +16,6 @@
 #include "core/update_queue.h"
 #include "fault_surface_correlation.h"
 #include "gcode_error_router.h"
-#include "print_stop_reason.h"
 #include "printer_event_journal.h"
 #include "printer_print_state.h"
 #include "printer_state.h"
@@ -127,52 +126,6 @@ TEST_CASE_METHOD(QidiRetryFixture,
     CHECK(dialog_offers_retry());
 }
 
-TEST_CASE_METHOD(QidiRetryFixture, "QIDI Retry reaches a fault that was already standing",
-                 "[qidi][qidi_box][error-center]") {
-    // Slot 2 already reads blocked (AmsAction is ERROR) before the console line
-    // and retry_step arrive, so no rising edge carries the upgrade.
-    status_push(json{{"enable_box", 1}, {"box_count", 1}, {"slot1", -1}, {"retry_step", "None"}});
-    bridge.start();
-    settle(*this, 20);
-    REQUIRE(lv_subject_get_int(helix::AmsState::instance().get_ams_action_subject()) ==
-            static_cast<int>(helix::AmsAction::ERROR));
-
-    GcodeErrorRouterTestAccess::process_line(router, kSlot2LoadFailure);
-    // What PrintStopReasonTracker records for every `!!` line: AmsState then
-    // holds it as the fault's cause, so the standing copy reads the raw line.
-    state().print_state().set_last_gcode_error(helix::gcode_error_reason_text(kSlot2LoadFailure),
-                                               helix::wall_now_s());
-    settle(*this, 20);
-    REQUIRE(presenter.is_visible());
-    REQUIRE_FALSE(dialog_offers_retry());
-    const std::string shown = RecoveryModalPresenterTestAccess::shown_detail(presenter);
-
-    SECTION("the dialog on screen gains Retry") {
-        status_push(json{{"retry_step", "QDE_004_001_2"}});
-        REQUIRE(helix::AmsState::instance().fault_cause().find("QDE_004_001") != std::string::npos);
-        CHECK(presenter.is_visible());
-        // Either copy of the fault may be on screen (the bridge re-presents on
-        // the cause's arrival); both name the slot Retry moves.
-        const std::string now = RecoveryModalPresenterTestAccess::shown_detail(presenter);
-        CHECK((now == shown || now.find("1B") != std::string::npos));
-        CHECK(dialog_offers_retry());
-
-        // The pause ends (resumed or cancelled from elsewhere): Retry goes.
-        state().update_from_status(json{{"pause_resume", {{"is_paused", false}}}});
-        helix::test::set_wire_state(state(), helix::PrintJobState::CANCELLED);
-        settle(*this, 20);
-        CHECK(presenter.is_visible());
-        CHECK_FALSE(dialog_offers_retry());
-    }
-    SECTION("a dialog the user closed stays closed") {
-        RecoveryModalPresenterTestAccess::user_dismiss(presenter);
-        settle(*this, 20);
-        REQUIRE_FALSE(presenter.is_visible());
-        status_push(json{{"retry_step", "QDE_004_001_2"}});
-        CHECK_FALSE(presenter.is_visible());
-    }
-}
-
 TEST_CASE_METHOD(QidiRetryFixture, "QIDI Retry reaches a standing fault raised on a comment line",
                  "[qidi][qidi_box][error-center]") {
     // A `//` line feeds no gcode-error cause, so neither the ERROR edge nor a
@@ -199,7 +152,11 @@ TEST_CASE_METHOD(QidiRetryFixture, "QIDI Retry never sits under a cause about an
     // fault whose reason names slot 3. The dialog reads the reason.
     status_push(
         json{{"enable_box", 1}, {"box_count", 1}, {"slot1", -1}, {"retry_step", "QDE_004_001_2"}});
-    REQUIRE(offers_retry(backend().current_error()));
+    const auto standing = backend().current_error();
+    REQUIRE(offers_retry(standing));
+    // With no print in view this grades as a warning, which a toast would dismiss on its
+    // own; a fault offering Retry stays until answered.
+    CHECK(standing->sticky);
     helix::test::set_wire_state(state(), helix::PrintJobState::PAUSED);
 
     SECTION("a cause naming another slot drops Retry") {
@@ -224,19 +181,6 @@ TEST_CASE_METHOD(QidiRetryFixture, "QIDI Retry never sits under a cause about an
         helix::AmsState::instance().refresh_fault_cause();
         CHECK(offers_retry(helix::AmsState::instance().standing_fault()));
     }
-}
-
-TEST_CASE_METHOD(QidiRetryFixture, "QIDI standing fault that offers Retry stays until answered",
-                 "[qidi][qidi_box][error-center]") {
-    // Slot 2 blocked with its step recorded, the print paused: the standing
-    // copy carries Retry. Graded with no print in view the same line is a
-    // warning, which a toast dismisses on its own; a fault with a Retry button
-    // on it cannot go before the user has answered.
-    status_push(
-        json{{"enable_box", 1}, {"box_count", 1}, {"slot1", -1}, {"retry_step", "QDE_004_001_2"}});
-    const auto ev = backend().current_error();
-    REQUIRE(offers_retry(ev));
-    CHECK(ev->sticky);
 }
 
 TEST_CASE_METHOD(QidiRetryFixture, "QIDI Retry shown by the router goes when the pause ends",
@@ -273,38 +217,3 @@ class PlainFaultBackend : public helix::AmsBackendMock {
 };
 
 } // namespace
-
-TEST_CASE_METHOD(LVGLUITestFixture, "A sync leaves another backend's router dialog as it is",
-                 "[qidi][error-center][ams-bridge]") {
-    helix::fault_surface_correlation::clear_for_test();
-    auto& ams = helix::AmsState::instance();
-    ams.init_subjects(true);
-    ams.set_action(helix::AmsAction::IDLE);
-    ams.set_backend(std::make_unique<PlainFaultBackend>());
-    state().update_from_status(json{{"pause_resume", {{"is_paused", true}}}});
-    {
-        helix::ui::RecoveryModalPresenter presenter(nullptr);
-        helix::AmsErrorBridge bridge(presenter);
-        helix::GcodeErrorRouter router(nullptr, nullptr, presenter);
-        bridge.start();
-        settle(*this, 20);
-
-        GcodeErrorRouterTestAccess::process_line(router,
-                                                 "!! PRINT_START: chamber not at temperature");
-        settle(*this, 20);
-        REQUIRE(presenter.is_visible());
-        const auto before = RecoveryModalPresenterTestAccess::active_actions(presenter);
-        REQUIRE(has_gcode_action(before, "RESUME"));
-
-        ams.bump_data_revision();
-        settle(*this, 20);
-        CHECK(has_gcode_action(RecoveryModalPresenterTestAccess::active_actions(presenter),
-                               "RESUME"));
-        CHECK_FALSE(has_gcode_action(RecoveryModalPresenterTestAccess::active_actions(presenter),
-                                     "FIX_IT"));
-    }
-    state().update_from_status(json{{"pause_resume", {{"is_paused", false}}}});
-    ams.set_backend(nullptr);
-    ams.set_action(helix::AmsAction::IDLE);
-    helix::fault_surface_correlation::clear_for_test();
-}

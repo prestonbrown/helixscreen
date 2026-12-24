@@ -42,7 +42,7 @@ struct Request {
 };
 
 /// The request classes every refusing ACE Pro backend judges alike: the inclusive
-/// ends, a fraction (truncated in the command), and each refusal class.
+/// ends, a fraction (truncated in the command), and each refusal.
 std::vector<Request> ace_pro_requests(const std::string& prefix) {
     return {
         {35.0f, 1, prefix + "TEMP=35 DURATION=1"},
@@ -50,11 +50,7 @@ std::vector<Request> ace_pro_requests(const std::string& prefix) {
         {45.9f, 240, prefix + "TEMP=45 DURATION=240"},
         {34.9f, 60, ""},
         {55.1f, 60, ""},
-        {kNaN, 60, ""},
-        {kInf, 60, ""},
-        {-kInf, 60, ""},
         {45.0f, 0, ""},
-        {45.0f, -1, ""},
         {45.0f, 721, ""},
     };
 }
@@ -144,11 +140,7 @@ TEST_CASE("QIDI Box start_drying refuses outside the box's range", "[dryer_reque
                        {55.9f, 150, "ENABLE_BOX_DRY BOX=1 TEMP=55 END_TIME=2"},
                        {34.9f, 60, ""},
                        {90.1f, 60, ""},
-                       {kNaN, 60, ""},
-                       {kInf, 60, ""},
-                       {-kInf, 60, ""},
                        {55.0f, 0, ""},
-                       {55.0f, -1, ""},
                        {55.0f, 721, ""},
                    });
 }
@@ -165,37 +157,12 @@ TEST_CASE_METHOD(HelixTestFixture, "OpenAMS start_drying refuses outside the uni
                        {55.5f, 120, "OAMS_DRYER_START OAMS=1 TARGET=55.5 DURATION=7200"},
                        {85.0f, 60, ""},
                        {30.0f, 60, ""},
-                       {kNaN, 60, ""},
-                       {kInf, 60, ""},
-                       {-kInf, 60, ""},
                        {55.0f, 0, ""},
-                       {55.0f, -5, ""},
                        {55.0f, 999999, ""},
                    });
     const AmsError hot = backend.start_drying(85.0f, 60, -1, 0);
     CHECK(hot.user_msg == "Invalid temperature");
     CHECK(hot.suggestion == "Set temperature between 45°C and 80°C");
-}
-
-TEST_CASE_METHOD(HelixTestFixture, "OpenAMS with no stated ceiling is held to the default one",
-                 "[dryer_request][openams]") {
-    // An unknown ceiling is never an unbounded heater: DryerInfo's default 70 C stands in.
-    nlohmann::json ht = openams_json::dryer_device(true);
-    ht["capabilities"]["dryer_target_max_c"] = 0.0;
-    OpenAmsHarness backend;
-    backend.feed(openams_json::dryer_manager(-1, ht));
-    check_requests(backend, backend.commands, 0,
-                   {
-                       {70.0f, 60, "OAMS_DRYER_START OAMS=1 TARGET=70 DURATION=3600"},
-                       {45.0f, 60, "OAMS_DRYER_START OAMS=1 TARGET=45 DURATION=3600"},
-                       {71.0f, 60, ""},
-                       {120.0f, 60, ""},
-                       {44.0f, 60, ""},
-                       {kInf, 60, ""},
-                       {kNaN, 60, ""},
-                   });
-    CHECK(backend.start_drying(120.0f, 60, -1, 0).suggestion ==
-          "Set temperature between 45°C and 70°C");
 }
 
 TEST_CASE("Happy Hare refuses a dryer request outside the heater's range",

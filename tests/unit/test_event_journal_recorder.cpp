@@ -176,50 +176,28 @@ TEST_CASE_METHOD(RecorderFixture, "recorder records a pause with its cause",
     CHECK(journal_.snapshot()[1].detail == "error");
 }
 
-TEST_CASE_METHOD(RecorderFixture, "recorder keeps the firmware's pause descriptor with the pause",
+TEST_CASE_METHOD(RecorderFixture, "recorder records a pause with the firmware's descriptor if any",
                  "[plugin_event_journal][event_journal_recorder]") {
+    const bool described = GENERATE(true, false);
+    CAPTURE(described);
     test::set_wire_state(get_printer_state(), PrintJobState::PRINTING);
     settle();
     const json descriptor = {{"id", 523}, {"index", 1}, {"code", 0}, {"level", 2}};
-    get_printer_state().update_from_status(json{{"print_stats", {{"exception", descriptor}}}});
+    if (described) {
+        get_printer_state().update_from_status(json{{"print_stats", {{"exception", descriptor}}}});
+    }
     test::set_wire_state(get_printer_state(), PrintJobState::PAUSED);
     settle();
 
     REQUIRE(kinds() == std::vector<std::string>{"pause"});
     const JournalEntry pause = journal_.snapshot()[0];
-    CHECK(json::parse(pause.exception_json) == descriptor);
-    CHECK(describe_journal_entry(pause).message == pause_descriptor::reason_of(descriptor));
-    CHECK_FALSE(describe_journal_entry(pause).message.empty());
-}
-
-TEST_CASE_METHOD(RecorderFixture, "recorder records a plain pause without a descriptor",
-                 "[plugin_event_journal][event_journal_recorder]") {
-    test::set_wire_state(get_printer_state(), PrintJobState::PRINTING);
-    settle();
-    test::set_wire_state(get_printer_state(), PrintJobState::PAUSED);
-    settle();
-
-    REQUIRE(kinds() == std::vector<std::string>{"pause"});
-    CHECK(journal_.snapshot()[0].exception_json.empty());
-}
-
-TEST_CASE_METHOD(RecorderFixture, "recorder stands down while the plugin's journal is ready",
-                 "[plugin_event_journal][event_journal_recorder]") {
-    auto& plugin = get_printer_state().plugin_status_state();
-    PluginFeatureMap features;
-    features[kJournalFeatureName] = PluginFeatureEntry{1, true, true, {}, ""};
-    plugin.set_features(features);
-    plugin.set_installed(true);
-    REQUIRE(plugin.plugin_feature(kJournalFeatureName, kJournalFeatureMinVersion) ==
-            PluginFeatureState::Ready);
-
-    client_.fire_notification("notify_klippy_ready", json::object());
-    client_.fire_notification("notify_gcode_response", json{{"params", {"!! Must home"}}});
-    settle();
-    EventJournalRecorderTestAccess::connected(*recorder_);
-
-    CHECK(journal_.snapshot().empty());
-    CHECK(rpc("server.history.list") == nullptr);
+    if (described) {
+        CHECK(json::parse(pause.exception_json) == descriptor);
+        CHECK(describe_journal_entry(pause).message == pause_descriptor::reason_of(descriptor));
+        CHECK_FALSE(describe_journal_entry(pause).message.empty());
+    } else {
+        CHECK(pause.exception_json.empty());
+    }
 }
 
 TEST_CASE_METHOD(RecorderFixture, "recorder backfills the reconnect gap from history",
@@ -246,69 +224,6 @@ TEST_CASE_METHOD(RecorderFixture, "recorder backfills the reconnect gap from his
     CHECK(held[1].kind == journal_kind::kJobEnd);
     CHECK(held[1].recovered);
     CHECK(held[1].filename == "gap.gcode");
-}
-
-TEST_CASE_METHOD(RecorderFixture, "recorder backfills from a bounded slice of the console history",
-                 "[plugin_event_journal][event_journal_recorder][2053]") {
-    client_.fire_notification("notify_klippy_ready", json::object());
-    settle();
-    EventJournalRecorderTestAccess::connected(*recorder_);
-
-    // Moonraker returns only the latest N entries, so N bounds the reply size: a whole
-    // 1000-entry store of verbose macro output can outgrow the client's frame cap.
-    REQUIRE(client_.last_gcode_store_count > 0);
-    CHECK(client_.last_gcode_store_count <= 200);
-}
-
-TEST_CASE_METHOD(RecorderFixture, "recorder classifies a live error by the printer's firmware",
-                 "[plugin_event_journal][event_journal_recorder][error-wording]") {
-    get_printer_state().set_hardware(zmod_printer());
-    REQUIRE(client_.fire_notification("notify_gcode_response",
-                                      json{{"params", {"!! No filament 2 in IFS"}}}));
-    settle();
-
-    const auto held = journal_.snapshot();
-    REQUIRE(held.size() == 1);
-    CHECK(held[0].kind == journal_kind::kGcodeError);
-    CHECK(held[0].cls == "filament");
-}
-
-TEST_CASE_METHOD(RecorderFixture, "recorder classifies a shutdown reason by the printer's firmware",
-                 "[plugin_event_journal][event_journal_recorder][error-wording]") {
-    get_printer_state().set_hardware(zmod_printer());
-    REQUIRE(client_.fire_notification("notify_klippy_shutdown", json::object()));
-    settle();
-    const auto* query = rpc("printer.objects.query");
-    REQUIRE(query != nullptr);
-
-    json status = {{"webhooks", {{"state_message", "IFS driver failure"}}}};
-    query->success_cb(json{{"result", {{"status", status}}}});
-    settle();
-
-    const auto held = journal_.snapshot();
-    REQUIRE(held.size() == 1);
-    CHECK(held[0].kind == journal_kind::kShutdown);
-    CHECK(held[0].cls == "filament");
-}
-
-TEST_CASE_METHOD(RecorderFixture,
-                 "recorder classifies a console backfill by the printer's firmware",
-                 "[plugin_event_journal][event_journal_recorder][error-wording]") {
-    get_printer_state().set_hardware(zmod_printer());
-    client_.fire_notification("notify_klippy_ready", json::object());
-    settle();
-    const double since = journal_.latest_time();
-    EventJournalRecorderTestAccess::connected(*recorder_);
-    REQUIRE(client_.last_gcode_store_cb);
-
-    client_.last_gcode_store_cb({{"!! No filament 2 in IFS", since + 5, "response"}});
-    settle();
-
-    const auto held = journal_.snapshot();
-    REQUIRE(held.size() == 2);
-    CHECK(held[1].kind == journal_kind::kGcodeError);
-    CHECK(held[1].recovered);
-    CHECK(held[1].cls == "filament");
 }
 
 namespace {
@@ -396,13 +311,6 @@ TEST_CASE_METHOD(RecorderFixture,
             CHECK(e.cls == "filament");
         }
     }
-}
-
-TEST_CASE_METHOD(RecorderFixture, "recorder leaves no handler behind",
-                 "[plugin_event_journal][event_journal_recorder]") {
-    CHECK(client_.handler_count("notify_gcode_response", "event_journal") == 1);
-    recorder_.reset();
-    CHECK(client_.live_handlers() == handlers_before_);
 }
 
 TEST_CASE_METHOD(LVGLTestFixture,

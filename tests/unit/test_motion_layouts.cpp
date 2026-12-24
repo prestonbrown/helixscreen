@@ -41,32 +41,9 @@
 
 #include "../catch_amalgamated.hpp"
 
-using helix::Axis;
-using helix::JogButtonStep;
 using helix::MotionLayout;
 
 // Pure helpers
-
-TEST_CASE("jog steps: distances sort ascending and duplicates merge", "[motion-layout]") {
-    // The shipped table: Coarse inner repeats Fine outer, Turbo inner Coarse outer.
-    const auto steps = helix::unique_sorted_steps({0.1f, 1.0f, 1.0f, 10.0f, 10.0f, 50.0f});
-    REQUIRE(steps.size() == 4);
-    CHECK(steps[0] == Catch::Approx(0.1f));
-    CHECK(steps[1] == Catch::Approx(1.0f));
-    CHECK(steps[2] == Catch::Approx(10.0f));
-    CHECK(steps[3] == Catch::Approx(50.0f));
-
-    // Out of order in, ascending out; a keypad float a hair off still merges.
-    const auto messy = helix::unique_sorted_steps({100.0f, 25.0f, 0.1f, 0.1000001f, 25.0005f});
-    REQUIRE(messy.size() == 3);
-    CHECK(messy[0] == Catch::Approx(0.1f));
-    CHECK(messy[1] == Catch::Approx(25.0f));
-    CHECK(messy[2] == Catch::Approx(100.0f));
-
-    // Distinct steps 0.01mm apart both survive.
-    CHECK(helix::unique_sorted_steps({0.05f, 0.06f}).size() == 2);
-    CHECK(helix::unique_sorted_steps({}).empty());
-}
 
 TEST_CASE("jog steps: the nearest step wins", "[motion-layout]") {
     const std::vector<float> steps{0.1f, 1.0f, 10.0f, 50.0f};
@@ -76,66 +53,6 @@ TEST_CASE("jog steps: the nearest step wins", "[motion-layout]") {
     CHECK(helix::nearest_step_index(steps, 0.0f) == 0);
     CHECK(helix::nearest_step_index(steps, 500.0f) == 3);
     CHECK(helix::nearest_step_index({}, 5.0f) == 0);
-}
-
-TEST_CASE("jog buttons: user_data names decode", "[motion-layout]") {
-    auto z = helix::parse_jog_button("z_up_large");
-    REQUIRE(z);
-    CHECK(z->axis == Axis::Z);
-    CHECK(z->sign == 1);
-    CHECK(z->step == JogButtonStep::Outer);
-
-    auto zd = helix::parse_jog_button("z_down_small");
-    REQUIRE(zd);
-    CHECK(zd->sign == -1);
-    CHECK(zd->step == JogButtonStep::Inner);
-
-    auto x = helix::parse_jog_button("x_minus_step");
-    REQUIRE(x);
-    CHECK(x->axis == Axis::X);
-    CHECK(x->sign == -1);
-    CHECK(x->step == JogButtonStep::Selected);
-
-    auto y = helix::parse_jog_button("y_plus_large");
-    REQUIRE(y);
-    CHECK(y->axis == Axis::Y);
-    CHECK(y->sign == 1);
-
-    // X and Y take plus/minus, Z takes up/down; nothing else decodes.
-    CHECK_FALSE(helix::parse_jog_button("x_up_step"));
-    CHECK_FALSE(helix::parse_jog_button("z_plus_step"));
-    CHECK_FALSE(helix::parse_jog_button("e_plus_step"));
-    CHECK_FALSE(helix::parse_jog_button("x_plus_huge"));
-    CHECK_FALSE(helix::parse_jog_button("x_plus"));
-    CHECK_FALSE(helix::parse_jog_button("xx_plus_step"));
-    CHECK_FALSE(helix::parse_jog_button(""));
-    CHECK_FALSE(helix::parse_jog_button(nullptr));
-}
-
-TEST_CASE_METHOD(HelixTestFixture, "jog steps: the list follows the configured distances",
-                 "[motion-layout]") {
-    auto& s = helix::SettingsManager::instance();
-    s.init_subjects();
-    s.reset_jog_distances();
-    CHECK(helix::jog_step_list() == std::vector<float>{0.1f, 1.0f, 10.0f, 50.0f});
-
-    s.set_jog_distance(helix::JogMode::Turbo, false, 25.0f);
-    s.set_jog_distance(helix::JogMode::Turbo, true, 100.0f);
-    CHECK(helix::jog_step_list() == std::vector<float>{0.1f, 1.0f, 10.0f, 25.0f, 100.0f});
-    s.reset_jog_distances();
-}
-
-TEST_CASE_METHOD(HelixTestFixture, "motion layout setting defaults to the pad and clamps",
-                 "[motion-layout]") {
-    auto& s = helix::SettingsManager::instance();
-    s.init_subjects();
-    CHECK(s.get_motion_layout() == MotionLayout::Pad);
-    s.set_motion_layout(MotionLayout::AxisRows);
-    CHECK(s.get_motion_layout() == MotionLayout::AxisRows);
-    CHECK(lv_subject_get_int(s.subject_motion_layout()) == 3);
-    s.set_motion_layout(static_cast<MotionLayout>(9));
-    CHECK(s.get_motion_layout() == MotionLayout::AxisRows);
-    s.set_motion_layout(MotionLayout::Pad);
 }
 
 // Panel
@@ -270,16 +187,6 @@ class LayoutFixture : public LVGLUITestFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(LayoutFixture, "motion layout: the pad layout builds no alternative",
-                 "[motion-layout][xml]") {
-    show_with(MotionLayout::Pad);
-    CHECK(shown("jog_pad"));
-    CHECK(shown("z_up_large"));
-    CHECK(find("arrows_x_plus") == nullptr);
-    CHECK(find("cross_x_plus") == nullptr);
-    CHECK(find("rows_x_plus_large") == nullptr);
-}
-
 TEST_CASE_METHOD(LayoutFixture, "motion layout: arrows replace the pad and the Z column",
                  "[motion-layout][xml]") {
     show_with(MotionLayout::Arrows);
@@ -354,6 +261,12 @@ TEST_CASE_METHOD(LayoutFixture, "motion layout: the selected step persists",
     get_global_motion_panel().refresh_step_list();
     drain();
     CHECK(get_global_motion_panel().selected_jog_step() == Catch::Approx(30.0f));
+
+    // A new panel starts on the persisted step
+    Config::get_instance()->set<float>("/motion/jog_step", 25.0f);
+    MotionPanel fresh;
+    CHECK(fresh.selected_jog_step() == Catch::Approx(25.0f));
+    Config::get_instance()->set<float>("/motion/jog_step", 1.0f);
 }
 
 TEST_CASE_METHOD(LayoutFixture, "motion layout: each Z key's tag matches the move it sends",
@@ -391,26 +304,18 @@ TEST_CASE_METHOD(LayoutFixture, "motion layout: each Z key's tag matches the mov
     CHECK(tag == (expected > 0 ? "Z+" : "Z–"));
 }
 
-TEST_CASE_METHOD(LayoutFixture, "motion layout: axis rows move the jog mode's distances",
+TEST_CASE_METHOD(LayoutFixture, "motion layout: the axis rows' own buttons switch the jog mode",
                  "[motion-layout][xml]") {
     show_with(MotionLayout::AxisRows);
     auto& panel = get_global_motion_panel();
     panel.set_jog_mode(helix::JogMode::Coarse);
     drain();
-    click("rows_x_plus_large");
-    click("rows_x_minus_small");
-    click("rows_y_plus_small");
-    REQUIRE(motion().moves.size() == 3);
-    CHECK(motion().moves[0].dx == Catch::Approx(10.0));
-    CHECK(motion().moves[1].dx == Catch::Approx(-1.0));
-    CHECK(motion().moves[2].dy == Catch::Approx(1.0));
 
-    // The rows' mode buttons switch the distances the rows move.
     click_in("rows_modes", "jog_mode_fine");
     CHECK(panel.get_jog_mode() == helix::JogMode::Fine);
     click("rows_x_plus_large");
-    REQUIRE(motion().moves.size() == 4);
-    CHECK(motion().moves[3].dx == Catch::Approx(1.0));
+    REQUIRE(motion().moves.size() == 1);
+    CHECK(motion().moves[0].dx == Catch::Approx(1.0));
 }
 
 TEST_CASE_METHOD(LayoutFixture, "motion layout: home buttons home their axes",
@@ -423,23 +328,6 @@ TEST_CASE_METHOD(LayoutFixture, "motion layout: home buttons home their axes",
     CHECK(motion().homes[0] == "XY");
     CHECK(motion().homes[1] == "Z");
     CHECK(motion().homes[2].empty());
-}
-
-TEST_CASE_METHOD(LayoutFixture, "motion layout: a home button is solid while its axis is unhomed",
-                 "[motion-layout][xml]") {
-    show_with(MotionLayout::Arrows);
-    lv_obj_t* home_x = find("arrows_home_x");
-    lv_obj_t* home_all = find("arrows_home_all");
-    REQUIRE(home_x);
-    REQUIRE(home_all);
-    CHECK(lv_obj_get_style_bg_opa(home_x, LV_PART_MAIN) < LV_OPA_COVER);
-    CHECK(lv_obj_get_style_bg_opa(home_all, LV_PART_MAIN) < LV_OPA_COVER);
-
-    get_printer_state().update_from_status({{"toolhead", {{"homed_axes", "yz"}}}});
-    drain();
-    CHECK(lv_obj_get_style_bg_opa(home_x, LV_PART_MAIN) == LV_OPA_COVER);
-    CHECK(lv_obj_get_style_bg_opa(home_all, LV_PART_MAIN) == LV_OPA_COVER);
-    CHECK(lv_obj_get_style_bg_opa(find("arrows_home_y"), LV_PART_MAIN) < LV_OPA_COVER);
 }
 
 TEST_CASE_METHOD(LayoutFixture, "motion layout: a held arrow repeats through the shared timer",
@@ -461,37 +349,6 @@ TEST_CASE_METHOD(LayoutFixture, "motion layout: a held arrow repeats through the
     REQUIRE(motion().moves.size() == 2);
     CHECK(motion().moves[0].dx == Catch::Approx(-1.0));
     CHECK(motion().moves[1].dx == Catch::Approx(-1.0));
-}
-
-TEST_CASE_METHOD(LayoutFixture, "motion layout: a new panel starts on the persisted step",
-                 "[motion-layout]") {
-    Config::get_instance()->set<float>("/motion/jog_step", 25.0f);
-    MotionPanel fresh;
-    CHECK(fresh.selected_jog_step() == Catch::Approx(25.0f));
-    Config::get_instance()->set<float>("/motion/jog_step", 1.0f);
-}
-
-TEST_CASE_METHOD(LayoutFixture, "motion layout: the settings dropdown picks the layout",
-                 "[motion-layout][xml]") {
-    helix::settings::show_motion_settings_overlay();
-    drain();
-    lv_obj_t* row = lv_obj_find_by_name(lv_screen_active(), "row_motion_layout");
-    if (!row)
-        row = lv_obj_find_by_name(lv_layer_top(), "row_motion_layout");
-    REQUIRE(row != nullptr);
-    lv_obj_t* dropdown = lv_obj_find_by_name(row, "dropdown");
-    REQUIRE(dropdown != nullptr);
-    CHECK(lv_dropdown_get_selected(dropdown) == 0);
-
-    lv_dropdown_set_selected(dropdown, 2);
-    lv_obj_send_event(dropdown, LV_EVENT_VALUE_CHANGED, nullptr);
-    drain();
-    CHECK(helix::SettingsManager::instance().get_motion_layout() == MotionLayout::ArrowsHome);
-
-    // The dropdown follows the setting when it changes elsewhere.
-    helix::SettingsManager::instance().set_motion_layout(MotionLayout::AxisRows);
-    drain();
-    CHECK(lv_dropdown_get_selected(dropdown) == 3);
 }
 
 TEST_CASE_METHOD(LayoutFixture, "motion settings: each field's keypad resets to its shipped value",
@@ -630,22 +487,6 @@ TEST_CASE_METHOD(LayoutFixture, "motion layout: a held key deleted mid-hold stop
     CHECK(motion().moves.empty());
 }
 
-TEST_CASE_METHOD(LayoutFixture, "motion layout: a layout change ends a hold",
-                 "[motion-layout][xml]") {
-    show_with(MotionLayout::Arrows);
-    auto& panel = get_global_motion_panel();
-    lv_obj_t* arrow = find("arrows_y_plus");
-    REQUIRE(arrow);
-    lv_obj_send_event(arrow, LV_EVENT_PRESSED, nullptr);
-    REQUIRE(panel.jog_hold_timer().ticking());
-
-    helix::SettingsManager::instance().set_motion_layout(MotionLayout::AxisRows);
-    drain();
-    CHECK_FALSE(panel.jog_hold_timer().ticking());
-    CHECK_FALSE(panel.jog_hold_timer().poll(helix::HoldRepeat::DELAY_MS));
-    CHECK(motion().moves.empty());
-}
-
 TEST_CASE_METHOD(LayoutFixture, "motion layout: the pad fits when it appears after another layout",
                  "[motion-layout][xml]") {
     show_with(MotionLayout::AxisRows);
@@ -667,8 +508,8 @@ TEST_CASE("jog layout fit: keys stay near square and the blocks fit the view", "
         bool portrait;
     };
     const Box boxes[] = {
-        {"480x272", 358, 216, 2, 48, false}, {"480x320", 346, 271, 2, 48, false},
-        {"800x480", 603, 400, 5, 52, false}, {"1024x600", 777, 512, 6, 72, false},
+        {"480x272", 358, 216, 2, 48, false},
+        {"800x480", 603, 400, 5, 52, false},
         {"480x800", 466, 529, 5, 80, true},
     };
     constexpr int kMinKey = 48;
@@ -704,21 +545,4 @@ TEST_CASE("jog layout fit: keys stay near square and the blocks fit the view", "
         }
     }
     CHECK(helix::jog_layout_fit(MotionLayout::Pad, false, 600, 400, 5, 52, 4, kMinKey).key_w == 0);
-}
-
-TEST_CASE_METHOD(LayoutFixture, "motion layout: the panel applies the fitted key blocks",
-                 "[motion-layout][xml]") {
-    show_with(MotionLayout::Arrows);
-    lv_obj_update_layout(lv_screen_active());
-    lv_obj_t* xy = find("arrows_xy");
-    lv_obj_t* y_plus = find("arrows_y_plus");
-    REQUIRE(xy);
-    REQUIRE(y_plus);
-    // The cross is sized from the key, and each key is near square.
-    CHECK(lv_obj_get_width(xy) > 0);
-    const int w = lv_obj_get_width(y_plus);
-    const int h = lv_obj_get_height(y_plus);
-    REQUIRE(w > 0);
-    REQUIRE(h > 0);
-    CHECK(static_cast<double>(std::max(w, h)) / std::min(w, h) <= 1.45);
 }

@@ -83,6 +83,7 @@ struct BackendTraits {
     bool hub_on_toolhead = false;
     bool has_per_slot_loaded_authority = false;
     bool filament_ops_self_home = false;
+    bool filament_ops_mount_head = false;
     bool supports_reset = true;
     bool reset_moves_filament = false;
     bool supports_recover_with_state = false;
@@ -119,6 +120,7 @@ struct BackendTraits {
     bool remap_swaps_lanes = false;
     bool heads_share_heater = false;
     bool carriage_can_be_empty = false;
+    bool heads_are_fixed = false;
     bool firmware_owns_lane_identity = false;
     bool select_slot_moves_toolhead = false;
     bool clears_override_without_slot = false;
@@ -727,6 +729,24 @@ class AmsBackend : public AmsCapabilityHost {
     }
 
     /**
+     * @brief True when every tool is a head that never leaves the machine (IDEX,
+     *        several hot ends on one carriage): a tool change only makes another
+     *        head active.
+     *
+     * One head is always active, so carriage_can_be_empty() is false there, and
+     * no surface offers to pick a tool up or park one. An operation aimed at
+     * another head still changes to it first.
+     *
+     * The active head says nothing about filament, though the backend's
+     * is_filament_loaded() follows it so that its spool is the active one, and
+     * nothing about the other head being idle: IDEX copy and mirror modes print
+     * with both.
+     */
+    [[nodiscard]] bool heads_are_fixed() const {
+        return traits().heads_are_fixed;
+    }
+
+    /**
      * @brief True when Load is a firmware feed that cannot tell an inserted strand
      *        from a fed one.
      *
@@ -1092,6 +1112,34 @@ class AmsBackend : public AmsCapabilityHost {
      */
     [[nodiscard]] bool filament_ops_self_home() const {
         return traits().filament_ops_self_home;
+    }
+
+    /**
+     * @brief Does this backend's load or unload mount a docked head by itself?
+     *
+     * A load or unload of a docked head fetches that head first (the
+     * WonderMaker ZR with its head-mounting LOAD_FILAMENT / UNLOAD_FILAMENT), so
+     * on a PAUSED print the op hides a tool change and is refused like a
+     * self-homing one (paused_refuses_filament_ops()). Nothing homes, so a plain
+     * tool change is not refused: it answers to filament_ops_self_home() alone
+     * and gets the paused-swap confirmation.
+     *
+     * Default: false.
+     */
+    [[nodiscard]] bool filament_ops_mount_head() const {
+        return traits().filament_ops_mount_head;
+    }
+
+    /**
+     * @brief Does a PAUSED print refuse this backend's toolhead-motion filament ops?
+     *
+     * filament_ops_self_home() or filament_ops_mount_head(). Load, unload, purge
+     * and the other toolhead-motion ops read this. A tool change reads
+     * filament_ops_self_home() alone (tool_change_print_refusal(),
+     * AmsSubscriptionBackend::refuse_tool_change_if_printing()).
+     */
+    [[nodiscard]] bool paused_refuses_filament_ops() const {
+        return filament_ops_self_home() || filament_ops_mount_head();
     }
 
     /**
@@ -3204,6 +3252,7 @@ class AmsBackend : public AmsCapabilityHost {
      * Load/Unload/Purge to a secondary row, because Resume alone recovers a runout.
      * Backends without this (basic runout sensors, most MMUs) need a manual Load
      * before resume, so they keep Load prominent. Default false (conservative).
+     * Speaks for the whole backend; IRunoutReload answers for one head.
      */
     [[nodiscard]] bool recovers_filament_on_resume() const {
         return traits().recovers_filament_on_resume;

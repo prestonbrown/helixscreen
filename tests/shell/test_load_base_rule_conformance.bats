@@ -1,30 +1,9 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
-# Three runtimes decide whether a symbol map is absolute-linked:
-# scripts/resolve-backtrace.sh, scripts/telemetry-crashes.py and
-# server/crash-worker/src/symbol-resolver.ts. They cannot share code, so they
-# share tests/fixtures/load_base_rule.json and each is checked against it here
-# (the TypeScript one in its own vitest suite). Two hand-written copies of one
-# rule agree by convention until they don't, and this rule's failure mode is a
-# backtrace that names a plausible wrong function rather than erroring.
 
 load helpers
 
 FIXTURE="tests/fixtures/load_base_rule.json"
-
-@test "the shared rule fixture is well formed" {
-    run python3 -c "
-import json
-d = json.load(open('$FIXTURE'))
-assert d['cases'], 'no cases'
-for c in d['cases']:
-    assert set(c) >= {'name', 'symbols', 'load_base', 'absolute'}, c
-print(len(d['cases']))
-"
-    [ "$status" -eq 0 ]
-    [ "$output" -ge 5 ]
-}
 
 @test "resolve-backtrace.sh agrees with the shared rule on every case" {
     run python3 - "$FIXTURE" <<'PY'

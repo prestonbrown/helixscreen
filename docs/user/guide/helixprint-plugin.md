@@ -67,6 +67,7 @@ K-Touch owners: see also [Install the HelixPrint plugin on your printer](install
 | [Does the file fit this printer?](#does-the-file-fit-this-printer) | **Settings > Safety & Alerts > Hold slicer prints that do not fit** (off) | The screen still checks its own prints; slicer prints are not held |
 | [Start options for prints from other apps](#start-options-for-prints-from-other-apps) | **Settings > Printing > Apply start options to prints from other apps** (off) | Only while HelixScreen is connected |
 | [Faster starts for edited prints](#faster-starts-for-edited-prints) | none | The screen copies the file there and back |
+| [Bed temperature for the plate on the printer](settings/printing.md#bed-plate) | **Settings > Printing > Bed plate** (not set) | Only the warning |
 | [Spool switching at each tool change](#spool-switching-at-each-tool-change) | none (on whenever Spoolman is connected) | Only while HelixScreen is connected, fewer printers, no per-print record |
 | [Printer Events](#printer-events) | none | Each screen keeps its own record |
 | [Print photos](#print-photos) | **Settings > Devices > Print photos** (on) | Only while HelixScreen is connected |

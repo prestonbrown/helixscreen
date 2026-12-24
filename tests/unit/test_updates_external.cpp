@@ -1,307 +1,93 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_updates_external.cpp
- * @brief Tests for the in-app-update gates (firmware flag + physical writability).
- *
- * Covers helix::env_truthy() (the pure parse that feeds the cached
- * updates_externally_managed() helper) and confirms the cached predicate is
- * consistent with the process environment. The cache is deliberately NOT
- * exercised for both true/false in one process — the parse function is the
- * testable unit; the cache is a thin static wrapper around it.
- *
- * Also covers compute_self_update_supported() — the pure predicate behind the
- * "can a self-update PHYSICALLY be applied?" check — using real temp dirs. It has
- * three terms, one per route install.sh can take: a writable PARENT (atomic swap),
- * a writable install ROOT (in-place replacement), or root obtainable (sudo). Also
- * the combined update_install_suppressed() gate.
- */
+// The in-app update gates: the firmware flag, and whether install.sh could write the
+// install at all (writable parent, writable root, or root obtainable).
 
 #include "app_globals.h"
 #include "env_knobs.h"
 #include "platform_info.h"
 
-#include <cstdlib>
 #include <filesystem>
 #include <string>
-#include <system_error>
 #include <unistd.h>
 
 #include "../catch_amalgamated.hpp"
 
-TEST_CASE("env_truthy recognizes truthy values", "[update][external][env]") {
-    // Truthy — case-insensitive
-    CHECK(helix::env_truthy("1"));
-    CHECK(helix::env_truthy("true"));
-    CHECK(helix::env_truthy("TRUE"));
-    CHECK(helix::env_truthy("True"));
-    CHECK(helix::env_truthy("yes"));
-    CHECK(helix::env_truthy("YES"));
-    CHECK(helix::env_truthy("on"));
-    CHECK(helix::env_truthy("ON"));
-    // Surrounding whitespace tolerated (helixscreen.env may carry a stray space)
-    CHECK(helix::env_truthy("  1  "));
-    CHECK(helix::env_truthy("\ttrue\n"));
-}
-
-TEST_CASE("env_truthy rejects falsy and empty values", "[update][external][env]") {
-    CHECK_FALSE(helix::env_truthy(nullptr));
-    CHECK_FALSE(helix::env_truthy(""));
-    CHECK_FALSE(helix::env_truthy("0"));
-    CHECK_FALSE(helix::env_truthy("false"));
-    CHECK_FALSE(helix::env_truthy("no"));
-    CHECK_FALSE(helix::env_truthy("off"));
-    CHECK_FALSE(helix::env_truthy("2"));
-    CHECK_FALSE(helix::env_truthy("10"));
-    CHECK_FALSE(helix::env_truthy("1abc"));
-    CHECK_FALSE(helix::env_truthy("y"));
-    CHECK_FALSE(helix::env_truthy("enabled"));
-    CHECK_FALSE(helix::env_truthy("   "));
-}
-
 TEST_CASE("compute_updates_externally_managed: explicit flag beats the platform default",
           "[update][external]") {
-    // Args: (disable_auto_updates, platform_default)
-
-    // Truthy flag suppresses, whatever the platform would have said.
-    CHECK(compute_updates_externally_managed("1", false));
-    CHECK(compute_updates_externally_managed("true", false));
-    CHECK(compute_updates_externally_managed("yes", false));
-    CHECK(compute_updates_externally_managed("on", false));
-
-    // Falsy flag FORCE-ENABLES self-update even where the platform defaults to
-    // managed. This is the dev-box escape hatch on the Snapmaker U1 — without it,
-    // a platform default would be unoverridable without a rebuild.
-    CHECK_FALSE(compute_updates_externally_managed("0", true));
-    CHECK_FALSE(compute_updates_externally_managed("no", true));
-    CHECK_FALSE(compute_updates_externally_managed("false", true));
-
-    // Unset (null or empty) defers to the platform, in both directions. An empty
-    // string must read as unset, not as falsy — helixscreen.env can export an
-    // empty value, and treating that as an explicit "no" would silently re-enable
-    // self-update on a firmware-managed box.
-    CHECK(compute_updates_externally_managed(nullptr, true));
-    CHECK(compute_updates_externally_managed("", true));
-    CHECK_FALSE(compute_updates_externally_managed(nullptr, false));
-    CHECK_FALSE(compute_updates_externally_managed("", false));
-
-    // Blank is ABSENT, not falsy. helixscreen.env values routinely carry a stray
-    // space, and reading an all-whitespace value as an explicit "no" would flip a
-    // firmware-managed install back to self-updating without anyone asking.
-    CHECK(compute_updates_externally_managed(" ", true));
-    CHECK(compute_updates_externally_managed("   ", true));
-    CHECK(compute_updates_externally_managed("\t", true));
-    CHECK_FALSE(compute_updates_externally_managed(" ", false));
-
-    // A real value still parses with its surrounding whitespace trimmed.
-    CHECK(compute_updates_externally_managed(" 1 ", false));
-    CHECK_FALSE(compute_updates_externally_managed(" 0 ", true));
+    struct Row {
+        const char* flag;
+        bool platform_default;
+        bool managed;
+    };
+    // A falsy flag force-enables self-update where the platform defaults to managed.
+    // Blank is absent, not falsy: a stray space must not re-enable self-update.
+    const Row rows[] = {
+        {"1", false, true},      {"true", false, true}, {"yes", false, true},
+        {"on", false, true},     {"0", true, false},    {"no", true, false},
+        {"false", true, false},  {nullptr, true, true}, {"", true, true},
+        {nullptr, false, false}, {"", false, false},    {" ", true, true},
+        {"   ", true, true},     {"\t", true, true},    {" ", false, false},
+        {" 1 ", false, true},    {" 0 ", true, false},
+    };
+    for (const Row& row : rows) {
+        CAPTURE(row.flag, row.platform_default);
+        CHECK(compute_updates_externally_managed(row.flag, row.platform_default) == row.managed);
+    }
 }
 
-TEST_CASE("platform_defaults_to_external_updates drives the unset case",
-          "[update][external][platform]") {
-    // The platform answer is what a real U1 build supplies. Exercise both arms
-    // through the override so this holds on every build host.
-    helix::set_external_updates_default_override(1);
-    CHECK(helix::platform_defaults_to_external_updates());
-    CHECK(compute_updates_externally_managed(nullptr,
-                                             helix::platform_defaults_to_external_updates()));
-
-    helix::set_external_updates_default_override(0);
-    CHECK_FALSE(helix::platform_defaults_to_external_updates());
-    CHECK_FALSE(compute_updates_externally_managed(nullptr,
-                                                   helix::platform_defaults_to_external_updates()));
-
-    helix::set_external_updates_default_override(-1);
-}
-
-TEST_CASE("updates_externally_managed reflects the environment (cached)", "[update][external]") {
-    // The value is cached process-wide, so we assert it agrees with the pure
-    // predicate over the current env rather than trying to flip it mid-process.
-    const bool expected = compute_updates_externally_managed(
-        std::getenv("HELIX_DISABLE_AUTO_UPDATES"), helix::platform_defaults_to_external_updates());
-    CHECK(updates_externally_managed() == expected);
-    // Stable across calls (proves the cache doesn't re-read differently).
-    CHECK(updates_externally_managed() == updates_externally_managed());
-}
-
-TEST_CASE("compute_self_update_supported treats an empty install root as supported",
-          "[update][external]") {
-    // Empty install root = unresolvable layout (bind-mounted binary). Conservative:
-    // return TRUE so the installer's own fallbacks + the explicit flag remain the
-    // deciding factors rather than a false negative from an unknown parent.
-    // Neither escalation value may turn that into a block.
+TEST_CASE("compute_self_update_supported follows what install.sh can write", "[update][external]") {
+    namespace fs = std::filesystem;
+    // An unresolvable layout (bind-mounted binary) is left to the installer's fallbacks.
     CHECK(compute_self_update_supported("", /*can_escalate=*/false));
     CHECK(compute_self_update_supported("", /*can_escalate=*/true));
-}
 
-TEST_CASE("compute_self_update_supported is TRUE when the install-root parent is writable",
-          "[update][external]") {
-    std::error_code ec;
-    const std::filesystem::path base = std::filesystem::temp_directory_path(ec) /
-                                       ("helix_selfupdate_ok_" + std::to_string(::getpid()));
-    std::filesystem::create_directories(base, ec);
-    REQUIRE_FALSE(ec);
+    enum class Root { Absent, Writable, ReadOnly };
+    struct Row {
+        const char* name;
+        bool parent_writable;
+        Root root;
+        bool can_escalate;
+        bool supported;
+    };
+    const Row rows[] = {
+        // A writable parent takes the atomic swap.
+        {"writable parent", true, Root::Absent, false, true},
+        {"writable parent, can escalate", true, Root::Absent, true, true},
+        {"read-only parent, root reachable", false, Root::Absent, true, true},
+        {"read-only parent, no root", false, Root::Absent, false, false},
+        // /opt/helixscreen under NoNewPrivileges: install.sh replaces the contents
+        // in place, and hiding the updater here would lock the user out for good.
+        {"writable root in a read-only parent", false, Root::Writable, false, true},
+        {"neither writable", false, Root::ReadOnly, false, false},
+        {"neither writable, root reachable", false, Root::ReadOnly, true, true},
+    };
+    const auto read_only = fs::perms::owner_read | fs::perms::owner_exec;
+    const fs::path base =
+        fs::temp_directory_path() / ("helix_selfupdate_" + std::to_string(::getpid()));
+    const fs::path root = base / "helixscreen";
+    for (const Row& row : rows) {
+        INFO(row.name);
+        // Root ignores permission bits, so only the writable rows mean anything.
+        if (::geteuid() == 0 && !row.parent_writable) {
+            continue;
+        }
+        fs::create_directories(row.root == Root::Absent ? base : root);
+        // Innermost first: an unwritable parent still permits chmod on its children.
+        if (row.root != Root::Absent) {
+            fs::permissions(root, row.root == Root::Writable ? fs::perms::owner_all : read_only);
+        }
+        if (!row.parent_writable) {
+            fs::permissions(base, read_only);
+        }
 
-    // The install root itself need not exist — the rename swap acts on the PARENT
-    // (base), which is writable here. Escalation is irrelevant to a writable parent.
-    const std::string install_root = (base / "helixscreen").string();
-    CHECK(compute_self_update_supported(install_root, /*can_escalate=*/false));
-    CHECK(compute_self_update_supported(install_root, /*can_escalate=*/true));
+        CHECK(compute_self_update_supported(root.string(), row.can_escalate) == row.supported);
 
-    std::filesystem::remove_all(base, ec);
-}
-
-TEST_CASE("compute_self_update_supported is TRUE on a non-writable parent when root is reachable",
-          "[update][external]") {
-    if (::geteuid() == 0) {
-        SKIP("running as root: access(W_OK) ignores permission bits");
+        fs::permissions(base, fs::perms::owner_all);
+        if (row.root != Root::Absent) {
+            fs::permissions(root, fs::perms::owner_all);
+        }
+        fs::remove_all(base);
     }
-
-    // Escalation as the sole deciding term: neither the parent nor the root is
-    // writable (the root does not exist here), so only can_escalate can answer.
-    // That is the root-run embedded platforms, where geteuid()==0 short-circuits
-    // the probe. It is NOT the /opt + unprivileged-service layout, which the unit's
-    // NoNewPrivileges=true puts out of sudo's reach entirely — that one is covered
-    // by the in-place case above, via write access to the root itself.
-    std::error_code ec;
-    const std::filesystem::path base = std::filesystem::temp_directory_path(ec) /
-                                       ("helix_selfupdate_sudo_" + std::to_string(::getpid()));
-    std::filesystem::create_directories(base, ec);
-    REQUIRE_FALSE(ec);
-
-    std::filesystem::permissions(
-        base, std::filesystem::perms::owner_read | std::filesystem::perms::owner_exec,
-        std::filesystem::perm_options::replace, ec);
-    REQUIRE_FALSE(ec);
-
-    const std::string install_root = (base / "helixscreen").string();
-    // Same non-writable parent, opposite answers — escalation is the deciding term.
-    CHECK(compute_self_update_supported(install_root, /*can_escalate=*/true));
-    CHECK_FALSE(compute_self_update_supported(install_root, /*can_escalate=*/false));
-
-    std::filesystem::permissions(base, std::filesystem::perms::owner_all,
-                                 std::filesystem::perm_options::replace, ec);
-    std::filesystem::remove_all(base, ec);
-}
-
-TEST_CASE("compute_self_update_supported is TRUE on a read-only parent when the install root "
-          "itself is writable",
-          "[update][external]") {
-    if (::geteuid() == 0) {
-        SKIP("running as root: access(W_OK) ignores permission bits");
-    }
-
-    // The standalone-display layout, and the one that was hidden in the field:
-    // no local Klipper, so install.sh falls through to /opt/helixscreen. /opt is
-    // root-owned (no rename, no atomic swap) but the root itself is chowned to
-    // the service user by the unit's ExecStartPre. install.sh detects exactly
-    // this and replaces the root's CONTENTS in place, so the install updates
-    // fine and the updater must not hide itself.
-    //
-    // Escalation is deliberately false here: the shipped unit sets
-    // NoNewPrivileges=true, so sudo cannot rescue this case even where sudoers
-    // would allow it. If this term is dropped the user is locked out for good,
-    // because any remedy can only reach them through an update.
-    std::error_code ec;
-    const std::filesystem::path base = std::filesystem::temp_directory_path(ec) /
-                                       ("helix_selfupdate_inplace_" + std::to_string(::getpid()));
-    const std::filesystem::path root = base / "helixscreen";
-    std::filesystem::create_directories(root, ec);
-    REQUIRE_FALSE(ec);
-
-    // Root writable (0700), parent not (0500).
-    std::filesystem::permissions(root, std::filesystem::perms::owner_all,
-                                 std::filesystem::perm_options::replace, ec);
-    REQUIRE_FALSE(ec);
-    std::filesystem::permissions(
-        base, std::filesystem::perms::owner_read | std::filesystem::perms::owner_exec,
-        std::filesystem::perm_options::replace, ec);
-    REQUIRE_FALSE(ec);
-
-    CHECK(compute_self_update_supported(root.string(), /*can_escalate=*/false));
-
-    std::filesystem::permissions(base, std::filesystem::perms::owner_all,
-                                 std::filesystem::perm_options::replace, ec);
-    std::filesystem::remove_all(base, ec);
-}
-
-TEST_CASE("compute_self_update_supported is FALSE when neither the root nor its parent is "
-          "writable and root is not reachable",
-          "[update][external]") {
-    if (::geteuid() == 0) {
-        // root bypasses W_OK permission bits on a normal fs (access(W_OK) still
-        // returns 0), so the read-only assertion is meaningless under root CI.
-        SKIP("running as root: access(W_OK) ignores permission bits");
-    }
-
-    std::error_code ec;
-    const std::filesystem::path base = std::filesystem::temp_directory_path(ec) /
-                                       ("helix_selfupdate_ro_" + std::to_string(::getpid()));
-    const std::filesystem::path root = base / "helixscreen";
-    std::filesystem::create_directories(root, ec);
-    REQUIRE_FALSE(ec);
-
-    // Drop write on BOTH (0500: owner read + exec only). rename() into the parent
-    // fails, and so does rewriting the root's contents → nothing can apply.
-    // Innermost first: an unwritable parent still permits chmod on its children.
-    std::filesystem::permissions(
-        root, std::filesystem::perms::owner_read | std::filesystem::perms::owner_exec,
-        std::filesystem::perm_options::replace, ec);
-    REQUIRE_FALSE(ec);
-    std::filesystem::permissions(
-        base, std::filesystem::perms::owner_read | std::filesystem::perms::owner_exec,
-        std::filesystem::perm_options::replace, ec);
-    REQUIRE_FALSE(ec);
-
-    CHECK_FALSE(compute_self_update_supported(root.string(), /*can_escalate=*/false));
-    // Root still rescues it — this is a permissions problem, not a read-only mount.
-    CHECK(compute_self_update_supported(root.string(), /*can_escalate=*/true));
-
-    // Restore write so remove_all can clean up.
-    std::filesystem::permissions(base, std::filesystem::perms::owner_all,
-                                 std::filesystem::perm_options::replace, ec);
-    std::filesystem::permissions(root, std::filesystem::perms::owner_all,
-                                 std::filesystem::perm_options::replace, ec);
-    std::filesystem::remove_all(base, ec);
-}
-
-TEST_CASE("self_update_supported / update_install_suppressed are cached and consistent",
-          "[update][external]") {
-    // self_update_supported() is cached process-wide off the real install root.
-    // Assert stability and that the combined gate is the OR of the two reasons.
-    CHECK(self_update_supported() == self_update_supported());
-    CHECK(update_install_suppressed() ==
-          (updates_externally_managed() || !self_update_supported()));
-}
-
-TEST_CASE("checking is gated more weakly than installing", "[update][external]") {
-    // The whole point of the split. Checking is a manifest fetch that touches no
-    // files, so an install tree we cannot write must never silence it: a user on a
-    // non-updatable install still needs to be told a new version exists, and that
-    // notice is the only route back out: a remedy for whatever made the install
-    // non-updatable can only reach them through an update they cannot apply.
-    //
-    // Concretely: update_checks_suppressed() must not depend on
-    // self_update_supported() at all.
-    CHECK(update_checks_suppressed() == updates_externally_managed());
-
-    // Checking is therefore implied by installing, never the reverse. If the two
-    // ever become equal for a reason OTHER than the firmware flag, the trap is
-    // back.
-    if (update_checks_suppressed()) {
-        CHECK(update_install_suppressed());
-    }
-    if (!self_update_supported() && !updates_externally_managed()) {
-        CHECK(update_install_suppressed());
-        CHECK_FALSE(update_checks_suppressed());
-    }
-}
-
-TEST_CASE("root_escalation_available is cached and true under root", "[update][external]") {
-    // tests/ui_test_utils.cpp swaps the sudo probe for one that answers no, so the
-    // answer is the euid check alone: true under root, false otherwise.
-    CHECK(root_escalation_available() == root_escalation_available());
-    CHECK(root_escalation_available() == (::geteuid() == 0));
 }

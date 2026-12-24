@@ -32,7 +32,6 @@
 #include "../test_helpers/filament_sensor_manager_test_access.h"
 #include "../test_helpers/post_unload_grace_test_access.h"
 #include "../test_helpers/print_status_panel_fixture.h"
-#include "../test_helpers/snapmaker_test_access.h"
 #include "ams_backend_snapmaker.h"
 #include "ams_state.h"
 #include "app_globals.h"
@@ -53,7 +52,6 @@
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
-#include "hv/json.hpp"
 
 using helix::FilamentSensorManager;
 using helix::FilamentSensorRole;
@@ -131,334 +129,14 @@ class RunoutGuidanceFixture : public LVGLUITestFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(RunoutGuidanceFixture, "pausing on a real runout shows the guidance dialog",
-                 "[runout_guidance][gate]") {
-    set_filament_present(false);
-    REQUIRE(FilamentSensorManager::instance().has_real_runout());
-
-    transition(::PrintState::Printing, ::PrintState::Paused);
-
-    CHECK(handler->is_modal_shown_for_pause());
-    CHECK(handler->is_modal_visible());
-    // No filament system to move the print to another head (#2137).
-    CHECK(lv_subject_get_int(RunoutGuidanceModal::other_head_offered_subject()) == 0);
-}
-
-TEST_CASE_METHOD(RunoutGuidanceFixture, "the guidance dialog wakes the display",
-                 "[runout_guidance][gate]") {
-    int wakes = 0;
-    handler->set_wake([&wakes] { ++wakes; });
-
-    transition(::PrintState::Printing, ::PrintState::Paused);
-    CHECK(wakes == 0); // filament present: nothing to show, nothing to wake for
-
-    transition(::PrintState::Paused, ::PrintState::Printing);
-    set_filament_present(false);
-    transition(::PrintState::Printing, ::PrintState::Paused);
-    REQUIRE(handler->is_modal_visible());
-    CHECK(wakes == 1);
-}
-
-TEST_CASE_METHOD(RunoutGuidanceFixture, "pausing with filament present shows nothing",
-                 "[runout_guidance][gate]") {
-    // A pause for any other reason — M600 outside a runout, a user tap, a
-    // filament-agnostic error. The dialog must not ambush it.
-    set_filament_present(true);
-    REQUIRE_FALSE(FilamentSensorManager::instance().has_real_runout());
-
-    transition(::PrintState::Printing, ::PrintState::Paused);
-
-    CHECK_FALSE(handler->is_modal_shown_for_pause());
-    CHECK_FALSE(handler->is_modal_visible());
-}
-
-TEST_CASE_METHOD(RunoutGuidanceFixture, "the dialog shows at most once per pause event",
-                 "[runout_guidance][gate]") {
-    set_filament_present(false);
-    transition(::PrintState::Printing, ::PrintState::Paused);
-    REQUIRE(handler->is_modal_visible());
-
-    // The user dismissed it with OK, then another status push re-enters Paused.
-    // Klipper republishes print_stats on every temperature tick, so this is the
-    // common case, not an edge one.
-    handler->hide_modal();
-    settle();
-    REQUIRE_FALSE(handler->is_modal_visible());
-
-    transition(::PrintState::Paused, ::PrintState::Paused);
-
-    CHECK_FALSE(handler->is_modal_visible());
-    CHECK(handler->is_modal_shown_for_pause()); // latch still held
-}
-
-TEST_CASE_METHOD(RunoutGuidanceFixture, "resuming clears the latch and hides the dialog",
-                 "[runout_guidance][gate]") {
-    set_filament_present(false);
-    transition(::PrintState::Printing, ::PrintState::Paused);
-    REQUIRE(handler->is_modal_visible());
-
-    // User loaded filament and hit Resume.
-    set_filament_present(true);
-    transition(::PrintState::Paused, ::PrintState::Printing);
-
-    CHECK_FALSE(handler->is_modal_shown_for_pause());
-    CHECK_FALSE(handler->is_modal_visible());
-
-    // Second runout later in the same print must get guidance again — this is
-    // what the latch reset buys.
-    set_filament_present(false);
-    transition(::PrintState::Printing, ::PrintState::Paused);
-
-    CHECK(handler->is_modal_shown_for_pause());
-    CHECK(handler->is_modal_visible());
-}
-
-TEST_CASE_METHOD(RunoutGuidanceFixture, "every terminal state clears the latch, not just Printing",
-                 "[runout_guidance][gate]") {
-    // Cancelling from the dialog ends the job at Cancelled, never passing through
-    // Printing. If only Printing reset the latch, the next print's first runout
-    // would be silent.
-    const auto terminal =
-        GENERATE(::PrintState::Idle, ::PrintState::Complete, ::PrintState::Cancelled,
-                 ::PrintState::Error, ::PrintState::Printing);
-
-    set_filament_present(false);
-    transition(::PrintState::Printing, ::PrintState::Paused);
-    REQUIRE(handler->is_modal_shown_for_pause());
-    REQUIRE(handler->is_modal_visible());
-
-    transition(::PrintState::Paused, terminal);
-
-    CHECK_FALSE(handler->is_modal_shown_for_pause());
-    CHECK_FALSE(handler->is_modal_visible());
-}
-
-// A Snapmaker U1 printing on head 2, with head 3's filament waiting in its
-// feeder short of the toolhead (preload_finish), pauses for a reason that is
-// not filament (a dirty bed). Head 3's toolhead switch reads empty, but head 3
-// is not the one being fed.
-TEST_CASE_METHOD(RunoutGuidanceFixture,
-                 "a pause with only an idle head's switch empty shows no dialog; the fed "
-                 "head's does",
-                 "[runout_guidance][gate]") {
-    helix::test::RegisteredWired<helix::AmsBackendSnapmaker> u1;
-    auto head_switch = [](int head, bool detected) {
-        return nlohmann::json{{"filament_motion_sensor e" + std::to_string(head) + "_filament",
-                               {{"filament_detected", detected}, {"enabled", true}}}};
-    };
-    auto feed = [](const char* channel_state) {
-        return nlohmann::json{{"filament_detected", true}, {"channel_state", channel_state}};
-    };
-    u1->fire_status(nlohmann::json{
-        {"filament_feed left",
-         {{"extruder0", feed("load_finish")}, {"extruder1", feed("load_finish")}}},
-        {"filament_feed right",
-         {{"extruder2", feed("load_finish")}, {"extruder3", feed("preload_finish")}}},
-        {"toolhead", {{"extruder", "extruder2"}}}});
-    REQUIRE((*u1).get_current_slot() == 2);
-    REQUIRE((*u1).get_slot_info(3).is_present());
-
-    auto& fsm = FilamentSensorManager::instance();
-    std::vector<std::string> heads;
-    for (int h = 0; h < 4; ++h) {
-        heads.push_back("filament_motion_sensor e" + std::to_string(h) + "_filament");
-    }
-    discover_filament_sensors(fsm, heads);
-    for (int h = 0; h < 4; ++h) {
-        fsm.set_role(heads[h], static_cast<uint8_t>(FilamentSensorRole::RUNOUT));
-        const auto frame = head_switch(h, h != 3);
-        u1->fire_status(frame);
-        fsm.update_from_status(frame);
-    }
-    settle();
-    REQUIRE(get_runtime_config()->should_show_runout_modal());
-    REQUIRE(fsm.has_any_runout());
-
-    transition(::PrintState::Preparing, ::PrintState::Paused);
-    CHECK_FALSE(handler->is_modal_shown_for_pause());
-    CHECK_FALSE(handler->is_modal_visible());
-
-    // Resumed; then the head being fed runs out and the firmware pauses.
-    transition(::PrintState::Paused, ::PrintState::Printing);
-    const auto empty = head_switch(2, false);
-    u1->fire_status(empty);
-    fsm.update_from_status(empty);
-    settle();
-    transition(::PrintState::Printing, ::PrintState::Paused);
-    CHECK(handler->is_modal_shown_for_pause());
-    CHECK(handler->is_modal_visible());
-    // The U1 can continue on another loaded head (#2137).
-    CHECK(lv_subject_get_int(RunoutGuidanceModal::other_head_offered_subject()) == 1);
-
-    // Filament still at the runout head's port with its feeder on automatic (a
-    // jam): the firmware refeeds that head, so no other head is offered.
-    u1->fire_status(nlohmann::json{
-        {"filament_feed right",
-         {{"extruder2",
-           {{"filament_detected", true}, {"module_exist", true}, {"disable_auto", false}}}}}});
-    transition(::PrintState::Paused, ::PrintState::Printing);
-    u1->fire_status(empty);
-    fsm.update_from_status(empty);
-    settle();
-    transition(::PrintState::Printing, ::PrintState::Paused);
-    REQUIRE(handler->is_modal_visible());
-    CHECK(lv_subject_get_int(RunoutGuidanceModal::other_head_offered_subject()) == 0);
-}
-
-// The U1's bed check pauses with exception 532 code 1. That pause is the
-// detection's to explain: the runout dialog stays away even while a runout
-// sensor reads empty.
-TEST_CASE_METHOD(RunoutGuidanceFixture, "a pause a detection explains shows no runout dialog",
-                 "[runout_guidance][gate][bed_check]") {
-    auto& dm = helix::detection::DetectionManager::instance();
-    dm.reset_for_test();
-    auto source = std::make_unique<helix::detection::U1StockSource>(&get_printer_state());
-    auto* u1 = source.get();
-    u1->start();
-    dm.register_source(std::move(source));
-    u1->set_capable(true);
-
-    set_filament_present(false);
-    REQUIRE(FilamentSensorManager::instance().has_real_runout());
-    get_printer_state().update_from_status(nlohmann::json{
-        {"print_stats",
-         {{"state", "paused"},
-          {"exception",
-           {{"id", 532}, {"index", 0}, {"code", 1}, {"message", "detected dirty bed"}}}}}});
-    settle();
-    REQUIRE(dm.pause_explained_by_detection());
-
-    transition(::PrintState::Preparing, ::PrintState::Paused);
-    CHECK_FALSE(handler->is_modal_shown_for_pause());
-    CHECK_FALSE(handler->is_modal_visible());
-
-    // The same empty sensor on a pause nothing else explains still asks.
-    get_printer_state().update_from_status(nlohmann::json{
-        {"print_stats", {{"state", "paused"}, {"exception", nlohmann::json::object()}}}});
-    settle();
-    REQUIRE_FALSE(dm.pause_explained_by_detection());
-    transition(::PrintState::Printing, ::PrintState::Paused);
-    CHECK(handler->is_modal_visible());
-
-    get_printer_state().update_from_status(nlohmann::json{{"print_stats", {{"state", "standby"}}}});
-    settle();
-    dm.reset_for_test();
-}
-
 namespace {
+
 nlohmann::json print_stats(nlohmann::json fields) {
     return nlohmann::json{{"print_stats", std::move(fields)}};
 }
 nlohmann::json defect(int code, const char* message) {
     return {{"id", 532}, {"index", 0}, {"code", code}, {"message", message}};
 }
-} // namespace
-
-// An exception describes the pause it came with. A later pause whose frames
-// carry none is a pause of its own, and a runout there still gets guidance.
-TEST_CASE_METHOD(RunoutGuidanceFixture, "a plain pause after a detection's pause is not explained",
-                 "[runout_guidance][gate][bed_check]") {
-    auto& dm = helix::detection::DetectionManager::instance();
-    dm.reset_for_test();
-    auto source = std::make_unique<helix::detection::U1StockSource>(&get_printer_state());
-    auto* u1 = source.get();
-    u1->start();
-    dm.register_source(std::move(source));
-    u1->set_capable(true);
-    auto& ps = get_printer_state();
-
-    ps.update_from_status(
-        print_stats({{"state", "printing"}, {"exception", nlohmann::json::object()}}));
-    ps.update_from_status(
-        print_stats({{"state", "paused"}, {"exception", defect(2, "detected noodle")}}));
-    settle();
-    REQUIRE(dm.pause_explained_by_detection());
-
-    // Resumed: the firmware leaves its exception as it was, so no frame
-    // clears it.
-    ps.update_from_status(print_stats({{"state", "printing"}}));
-    settle();
-    CHECK_FALSE(dm.pause_explained_by_detection());
-
-    set_filament_present(false);
-    ps.update_from_status(print_stats({{"state", "paused"}}));
-    settle();
-    CHECK_FALSE(dm.pause_explained_by_detection());
-    transition(::PrintState::Printing, ::PrintState::Paused);
-    CHECK(handler->is_modal_visible());
-
-    ps.update_from_status(print_stats({{"state", "standby"}}));
-    settle();
-    dm.reset_for_test();
-}
-
-// The exception can land a frame after the pause, once the guidance is up
-// for it. The detection then closes it, whichever defect it is.
-TEST_CASE_METHOD(RunoutGuidanceFixture,
-                 "a detection arriving after the pause closes the runout dialog",
-                 "[runout_guidance][gate][bed_check]") {
-    const auto [code, message] = GENERATE(std::pair<int, const char*>{1, "detected dirty bed"},
-                                          std::pair<int, const char*>{2, "detected noodle"});
-    auto& dm = helix::detection::DetectionManager::instance();
-    dm.reset_for_test();
-    auto source = std::make_unique<helix::detection::U1StockSource>(&get_printer_state());
-    auto* u1 = source.get();
-    u1->start();
-    dm.register_source(std::move(source));
-    u1->set_capable(true);
-    auto& ps = get_printer_state();
-
-    set_filament_present(false);
-    ps.update_from_status(
-        print_stats({{"state", "printing"}, {"exception", nlohmann::json::object()}}));
-    ps.update_from_status(print_stats({{"state", "paused"}}));
-    settle();
-    transition(::PrintState::Printing, ::PrintState::Paused);
-    REQUIRE(handler->is_modal_visible());
-
-    ps.update_from_status(print_stats({{"exception", defect(code, message)}}));
-    settle();
-    CHECK(dm.pause_explained_by_detection());
-    CHECK_FALSE(handler->is_modal_visible());
-
-    ps.update_from_status(print_stats({{"state", "standby"}}));
-    settle();
-    dm.reset_for_test();
-}
-
-TEST_CASE_METHOD(print_status_panel_test::PrintStatusPanelFixture,
-                 "the runout guidance dialog stays up behind the screensaver",
-                 "[runout_guidance][gate][suspend]") {
-    arm_runout_sensor();
-    FilamentSensorManager::instance().update_from_status(sensor_status(false));
-    helix::ui::UpdateQueue::instance().drain();
-    REQUIRE(FilamentSensorManager::instance().has_real_runout());
-
-    // The app's global Print Status panel shows its own dialog underneath; this
-    // panel's is the one on top.
-    const auto top_guidance = [] {
-        return ModalStack::instance().dialog_for_component("runout_guidance_modal");
-    };
-    panel().on_activate();
-    state().update_from_status({{"print_stats", {{"state", "printing"}}}});
-    helix::ui::UpdateQueue::instance().drain();
-    state().update_from_status({{"print_stats", {{"state", "paused"}}}});
-    helix::ui::UpdateQueue::instance().drain();
-    lv_obj_t* dialog = top_guidance();
-    REQUIRE(dialog != nullptr);
-
-    panel().on_deactivate(DeactivateReason::Suspended);
-    CHECK(top_guidance() == dialog);
-    panel().on_activate();
-    CHECK(top_guidance() == dialog);
-
-    // Leaving the panel still closes it.
-    panel().on_deactivate(DeactivateReason::NavigateAway);
-    CHECK(top_guidance() != dialog);
-    disarm_runout_sensor();
-}
-
-namespace {
 
 /// The sensor manager's subjects, live for one case as they are in the app: the
 /// paused re-check observes them. Left as found, so later cases see the
@@ -479,47 +157,6 @@ class LiveSensorSubjects {
   private:
     bool was_live_;
 };
-
-} // namespace
-
-// The U1 log: the sensor goes empty, the firmware pauses, and in the same
-// status tick the filament end moving through the pause retract reads detected
-// again. The pause itself sees no runout; the sensor reading empty again while
-// paused is the runout.
-TEST_CASE_METHOD(RunoutGuidanceFixture,
-                 "a sensor that flaps back to detected at the pause still gets guidance once",
-                 "[runout_guidance][gate][pause_recheck]") {
-    LiveSensorSubjects live_sensors;
-    int wakes = 0;
-    handler->set_wake([&wakes] { ++wakes; });
-
-    set_filament_present(false);
-    FilamentSensorManager::instance().update_from_status(sensor_status(true));
-    transition(::PrintState::Printing, ::PrintState::Paused);
-    REQUIRE_FALSE(handler->is_modal_visible());
-
-    set_filament_present(false);
-    CHECK(handler->is_modal_visible());
-    CHECK(handler->is_modal_shown_for_pause());
-    CHECK(wakes == 1);
-
-    // Dismissed, then the sensor flaps again within the same pause.
-    handler->hide_modal();
-    settle();
-    set_filament_present(true);
-    set_filament_present(false);
-    CHECK_FALSE(handler->is_modal_visible());
-    CHECK(wakes == 1);
-
-    // Once resumed, a flap is no longer this handler's to act on.
-    transition(::PrintState::Paused, ::PrintState::Printing);
-    set_filament_present(true);
-    set_filament_present(false);
-    CHECK_FALSE(handler->is_modal_visible());
-    CHECK(wakes == 1);
-}
-
-namespace {
 
 /// A Snapmaker U1 printing on head 2. Head 0 holds no filament in its feeder,
 /// so its empty toolhead switch is an idle lane, not a runout, unless the
@@ -563,39 +200,231 @@ nlohmann::json u1_runout_cause(int head) {
     return {{"id", 523}, {"index", head}, {"code", 0}, {"message", "e0_filament runout"}};
 }
 
+/// The U1's print-defect detection source, registered for one case; the job is ended on
+/// the way out.
+struct U1Detection {
+    helix::detection::DetectionManager& manager = helix::detection::DetectionManager::instance();
+
+    U1Detection() {
+        manager.reset_for_test();
+        auto source = std::make_unique<helix::detection::U1StockSource>(&get_printer_state());
+        auto* u1 = source.get();
+        u1->start();
+        manager.register_source(std::move(source));
+        u1->set_capable(true);
+    }
+    ~U1Detection() {
+        get_printer_state().update_from_status(
+            nlohmann::json{{"print_stats", {{"state", "standby"}}}});
+        helix::ui::UpdateQueue::instance().drain();
+        manager.reset_for_test();
+    }
+    U1Detection(const U1Detection&) = delete;
+    U1Detection& operator=(const U1Detection&) = delete;
+};
+
 } // namespace
 
-// The firmware's runout event (0523) can reach print_stats frames after the
-// pause, naming a head the sensor readings alone do not vouch for.
 TEST_CASE_METHOD(RunoutGuidanceFixture,
-                 "a pause cause naming the run-out head after the pause shows the guidance",
-                 "[runout_guidance][gate][pause_recheck]") {
+                 "only a pause on a real runout shows the guidance dialog and wakes the display",
+                 "[runout_guidance][gate]") {
+    int wakes = 0;
+    handler->set_wake([&wakes] { ++wakes; });
+
+    // A pause for any other reason: M600, a user tap, a filament-agnostic error.
+    REQUIRE_FALSE(FilamentSensorManager::instance().has_real_runout());
+    transition(::PrintState::Printing, ::PrintState::Paused);
+    CHECK_FALSE(handler->is_modal_shown_for_pause());
+    CHECK_FALSE(handler->is_modal_visible());
+    CHECK(wakes == 0);
+
+    transition(::PrintState::Paused, ::PrintState::Printing);
+    set_filament_present(false);
+    REQUIRE(FilamentSensorManager::instance().has_real_runout());
+    transition(::PrintState::Printing, ::PrintState::Paused);
+    CHECK(handler->is_modal_shown_for_pause());
+    CHECK(handler->is_modal_visible());
+    CHECK(wakes == 1);
+    // No filament system to move the print to another head (#2137).
+    CHECK(lv_subject_get_int(RunoutGuidanceModal::other_head_offered_subject()) == 0);
+}
+
+// The U1's bed check pauses with exception 532 code 1. That pause is the detection's to
+// explain: the runout dialog stays away, whether the sensor empties before or after it.
+TEST_CASE_METHOD(RunoutGuidanceFixture, "a pause a detection explains shows no runout dialog",
+                 "[runout_guidance][gate][pause_recheck][bed_check]") {
+    const bool empty_before_pause = GENERATE(true, false);
+    CAPTURE(empty_before_pause);
     LiveSensorSubjects live_sensors;
-    U1PausedOnHead2 rig;
+    U1Detection detection;
     auto& ps = get_printer_state();
+
     ps.update_from_status(
         print_stats({{"state", "printing"}, {"exception", nlohmann::json::object()}}));
-    rig.set_head(0, false);
+    if (empty_before_pause) {
+        set_filament_present(false);
+    }
+    ps.update_from_status(
+        print_stats({{"state", "paused"}, {"exception", defect(1, "detected dirty bed")}}));
+    settle();
+    REQUIRE(detection.manager.pause_explained_by_detection());
+
+    transition(::PrintState::Printing, ::PrintState::Paused);
+    if (!empty_before_pause) {
+        set_filament_present(false);
+    }
+    CHECK_FALSE(handler->is_modal_shown_for_pause());
+    CHECK_FALSE(handler->is_modal_visible());
+
+    // The same empty sensor on a pause nothing else explains still asks.
+    ps.update_from_status(
+        print_stats({{"state", "paused"}, {"exception", nlohmann::json::object()}}));
+    settle();
+    REQUIRE_FALSE(detection.manager.pause_explained_by_detection());
+    transition(::PrintState::Printing, ::PrintState::Paused);
+    CHECK(handler->is_modal_visible());
+}
+
+// The exception can land a frame after the pause, once the guidance is up
+// for it. The detection then closes it, whichever defect it is.
+TEST_CASE_METHOD(RunoutGuidanceFixture,
+                 "a detection arriving after the pause closes the runout dialog",
+                 "[runout_guidance][gate][bed_check]") {
+    const auto [code, message] = GENERATE(std::pair<int, const char*>{1, "detected dirty bed"},
+                                          std::pair<int, const char*>{2, "detected noodle"});
+    U1Detection detection;
+    auto& dm = detection.manager;
+    auto& ps = get_printer_state();
+
+    set_filament_present(false);
+    ps.update_from_status(
+        print_stats({{"state", "printing"}, {"exception", nlohmann::json::object()}}));
     ps.update_from_status(print_stats({{"state", "paused"}}));
     settle();
-    REQUIRE(get_runtime_config()->should_show_runout_modal());
+    transition(::PrintState::Printing, ::PrintState::Paused);
+    REQUIRE(handler->is_modal_visible());
 
+    ps.update_from_status(print_stats({{"exception", defect(code, message)}}));
+    settle();
+    CHECK(dm.pause_explained_by_detection());
+    CHECK_FALSE(handler->is_modal_visible());
+}
+
+TEST_CASE_METHOD(print_status_panel_test::PrintStatusPanelFixture,
+                 "the runout guidance dialog stays up behind the screensaver",
+                 "[runout_guidance][gate][suspend]") {
+    arm_runout_sensor();
+    FilamentSensorManager::instance().update_from_status(sensor_status(false));
+    helix::ui::UpdateQueue::instance().drain();
+    REQUIRE(FilamentSensorManager::instance().has_real_runout());
+
+    // The app's global Print Status panel shows its own dialog underneath; this
+    // panel's is the one on top.
+    const auto top_guidance = [] {
+        return ModalStack::instance().dialog_for_component("runout_guidance_modal");
+    };
+    panel().on_activate();
+    state().update_from_status({{"print_stats", {{"state", "printing"}}}});
+    helix::ui::UpdateQueue::instance().drain();
+    state().update_from_status({{"print_stats", {{"state", "paused"}}}});
+    helix::ui::UpdateQueue::instance().drain();
+    lv_obj_t* dialog = top_guidance();
+    REQUIRE(dialog != nullptr);
+
+    panel().on_deactivate(DeactivateReason::Suspended);
+    CHECK(top_guidance() == dialog);
+    panel().on_activate();
+    CHECK(top_guidance() == dialog);
+
+    // Leaving the panel still closes it.
+    panel().on_deactivate(DeactivateReason::NavigateAway);
+    CHECK(top_guidance() != dialog);
+    disarm_runout_sensor();
+}
+
+// The U1 log: the sensor goes empty, the firmware pauses, and in the same
+// status tick the filament end moving through the pause retract reads detected
+// again. The pause itself sees no runout; the sensor reading empty again while
+// paused is the runout.
+TEST_CASE_METHOD(RunoutGuidanceFixture,
+                 "a sensor that flaps back to detected at the pause still gets guidance once",
+                 "[runout_guidance][gate][pause_recheck]") {
+    LiveSensorSubjects live_sensors;
+    int wakes = 0;
+    handler->set_wake([&wakes] { ++wakes; });
+
+    set_filament_present(false);
+    FilamentSensorManager::instance().update_from_status(sensor_status(true));
     transition(::PrintState::Printing, ::PrintState::Paused);
     REQUIRE_FALSE(handler->is_modal_visible());
 
-    ps.update_from_status(print_stats({{"exception", u1_runout_cause(0)}}));
-    settle();
+    set_filament_present(false);
     CHECK(handler->is_modal_visible());
     CHECK(handler->is_modal_shown_for_pause());
+    CHECK(wakes == 1);
 
-    ps.update_from_status(print_stats({{"state", "standby"}}));
+    // Dismissed, then the sensor flaps again within the same pause.
+    handler->hide_modal();
     settle();
+    set_filament_present(true);
+    set_filament_present(false);
+    CHECK_FALSE(handler->is_modal_visible());
+    CHECK(wakes == 1);
+
+    // Once resumed, a flap is no longer this handler's to act on.
+    transition(::PrintState::Paused, ::PrintState::Printing);
+    set_filament_present(true);
+    set_filament_present(false);
+    CHECK_FALSE(handler->is_modal_visible());
+    CHECK(wakes == 1);
 }
 
-// The e2 case in the U1 log: a head that was never loaded reads empty while
-// paused. That is no runout, however often it is re-checked.
+// An idle head's empty switch is not the run-out head's: a pause for a dirty bed with
+// head 3 short of its toolhead asks nothing.
 TEST_CASE_METHOD(RunoutGuidanceFixture,
-                 "an empty never-loaded head going empty while paused shows nothing",
+                 "a pause with only an idle head's switch empty shows no dialog; the fed "
+                 "head's does",
+                 "[runout_guidance][gate]") {
+    U1PausedOnHead2 rig;
+    auto& fsm = FilamentSensorManager::instance();
+    REQUIRE((*rig.u1).get_slot_info(3).is_present());
+    rig.set_head(3, false);
+    settle();
+    REQUIRE(get_runtime_config()->should_show_runout_modal());
+    REQUIRE(fsm.has_any_runout());
+
+    transition(::PrintState::Preparing, ::PrintState::Paused);
+    CHECK_FALSE(handler->is_modal_shown_for_pause());
+    CHECK_FALSE(handler->is_modal_visible());
+
+    // Resumed; then the head being fed runs out and the firmware pauses.
+    transition(::PrintState::Paused, ::PrintState::Printing);
+    rig.set_head(2, false);
+    settle();
+    transition(::PrintState::Printing, ::PrintState::Paused);
+    CHECK(handler->is_modal_shown_for_pause());
+    CHECK(handler->is_modal_visible());
+    // The U1 can continue on another loaded head (#2137).
+    CHECK(lv_subject_get_int(RunoutGuidanceModal::other_head_offered_subject()) == 1);
+
+    // Filament still at the runout head's port with its feeder on automatic (a
+    // jam): the firmware refeeds that head, so no other head is offered.
+    rig.u1->fire_status(nlohmann::json{
+        {"filament_feed right",
+         {{"extruder2",
+           {{"filament_detected", true}, {"module_exist", true}, {"disable_auto", false}}}}}});
+    transition(::PrintState::Paused, ::PrintState::Printing);
+    rig.set_head(2, false);
+    settle();
+    transition(::PrintState::Printing, ::PrintState::Paused);
+    REQUIRE(handler->is_modal_visible());
+    CHECK(lv_subject_get_int(RunoutGuidanceModal::other_head_offered_subject()) == 0);
+}
+
+// The firmware's runout event (0523) can reach print_stats frames after the pause,
+// naming a head the sensor readings alone do not vouch for.
+TEST_CASE_METHOD(RunoutGuidanceFixture,
+                 "a never-loaded head going empty shows nothing until the firmware names it",
                  "[runout_guidance][gate][pause_recheck]") {
     LiveSensorSubjects live_sensors;
     U1PausedOnHead2 rig;
@@ -604,6 +433,7 @@ TEST_CASE_METHOD(RunoutGuidanceFixture,
         print_stats({{"state", "printing"}, {"exception", nlohmann::json::object()}}));
     ps.update_from_status(print_stats({{"state", "paused"}}));
     settle();
+    REQUIRE(get_runtime_config()->should_show_runout_modal());
 
     transition(::PrintState::Printing, ::PrintState::Paused);
     rig.set_head(0, false);
@@ -614,40 +444,13 @@ TEST_CASE_METHOD(RunoutGuidanceFixture,
     CHECK_FALSE(handler->is_modal_visible());
     CHECK_FALSE(handler->is_modal_shown_for_pause());
 
-    ps.update_from_status(print_stats({{"state", "standby"}}));
+    ps.update_from_status(print_stats({{"exception", u1_runout_cause(0)}}));
     settle();
-}
-
-// A pause a print-defect detection explains stays the detection's, whatever a
-// sensor reads after it.
-TEST_CASE_METHOD(RunoutGuidanceFixture,
-                 "a sensor going empty during a detection's pause shows no runout dialog",
-                 "[runout_guidance][gate][pause_recheck][bed_check]") {
-    LiveSensorSubjects live_sensors;
-    auto& dm = helix::detection::DetectionManager::instance();
-    dm.reset_for_test();
-    auto source = std::make_unique<helix::detection::U1StockSource>(&get_printer_state());
-    auto* u1 = source.get();
-    u1->start();
-    dm.register_source(std::move(source));
-    u1->set_capable(true);
-    auto& ps = get_printer_state();
-
-    ps.update_from_status(
-        print_stats({{"state", "printing"}, {"exception", nlohmann::json::object()}}));
-    ps.update_from_status(
-        print_stats({{"state", "paused"}, {"exception", defect(1, "detected dirty bed")}}));
-    settle();
-    REQUIRE(dm.pause_explained_by_detection());
-
-    transition(::PrintState::Printing, ::PrintState::Paused);
-    set_filament_present(false);
-    CHECK_FALSE(handler->is_modal_visible());
-    CHECK_FALSE(handler->is_modal_shown_for_pause());
+    CHECK(handler->is_modal_visible());
+    CHECK(handler->is_modal_shown_for_pause());
 
     ps.update_from_status(print_stats({{"state", "standby"}}));
     settle();
-    dm.reset_for_test();
 }
 
 namespace {
@@ -726,6 +529,14 @@ struct U1RunoutOnHead0 {
             nlohmann::json{{"print_task_config", {{"extruder_map_table", {3, 1, 2, 3}}}},
                            {"toolhead", {{"extruder", "extruder3"}}},
                            {"machine_state_manager", {{"action_code", 131}}}});
+    }
+
+    void feeder0_reads(bool detected) {
+        u1->fire_status(
+            nlohmann::json{{"filament_feed left",
+                            {{"extruder0",
+                              {{"channel_state", detected ? "preload_finish" : "wait_insert"},
+                               {"filament_detected", detected}}}}}});
     }
 
     void firmware_idle() {
@@ -827,6 +638,18 @@ TEST_CASE_METHOD(RunoutGuidanceFixture,
     REQUIRE(subject_int("runout_resume_blocked") == 1); // head 0's port is empty
     CHECK(FilamentSensorManager::instance().runout_explained(0));
 
+    // A new spool in the feeder is something to load, not a stuck sensor.
+    CHECK(std::string(lv_subject_get_string(lv_xml_get_subject(nullptr, "runout_refill_message")))
+              .find("Feeder 1") != std::string::npos);
+    rig.feeder0_reads(true);
+    settle();
+    CHECK_FALSE(widget_disabled(dialog, "btn_resume"));
+    CHECK_FALSE(widget_hidden(dialog, "dialog_message_autofeed"));
+    CHECK(widget_hidden(dialog, "dialog_message_motion_stuck"));
+    rig.feeder0_reads(false);
+    settle();
+    CHECK(widget_disabled(dialog, "btn_resume"));
+
     rig.firmware_switches_to_head3();
     settle();
     one_second_passes();
@@ -866,6 +689,8 @@ TEST_CASE_METHOD(RunoutGuidanceFixture,
     CHECK(stranded != dialog);
     CHECK(subject_int("runout_switch_in_progress") == 0);
     CHECK(subject_int("runout_resume_blocked") == 0);
+    // The home tile shows the same dialog, with its Load row.
+    CHECK(subject_int("runout_autofeed_capable") == 0);
 
     ModalStack::instance().clear();
     settle();

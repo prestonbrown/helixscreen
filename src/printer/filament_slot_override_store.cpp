@@ -950,6 +950,12 @@ bool mirror_firmware_to_lane_data(FilamentSlotOverrideStore* store,
             changed = true;
         }
         if (ovr.material != firmware_material) {
+            // A name that only says the old material (another writer's record names the lane
+            // "TPU-90A") goes with it; a name of its own stays.
+            if (!ovr.spool_name.empty() &&
+                helix::text_io::equals_ignore_case(ovr.spool_name, ovr.material)) {
+                ovr.spool_name.clear();
+            }
             ovr.material = firmware_material;
             changed = true;
         }

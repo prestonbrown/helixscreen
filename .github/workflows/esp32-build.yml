@@ -25,7 +25,7 @@ on:
       release_tag:
         type: string
         default: ""
-  # A bench build, by hand: the app and the recovery app trust a throwaway minisign key and read a
+  # A bench build, by hand: the app and the recovery app trust a throwaway release key and read a
   # LAN mirror, so a K-Touch bench test can install a release no real channel serves. Refused on
   # main, release/ and tags; the CMake bench guard refuses it on any release build besides. The
   # inputs show in the public run log: put only the test PUBLIC key and the mirror URL here.
@@ -33,6 +33,10 @@ on:
     inputs:
       bench_pubkey:
         description: "Test minisign public key (the RW... line), trusted on every channel"
+        type: string
+        required: true
+      bench_pq_pubkeys:
+        description: "Test post-quantum public key lines (the two lines of its .pub, space-separated)"
         type: string
         required: true
       bench_mirror:
@@ -95,6 +99,7 @@ jobs:
         if: inputs.bench_pubkey != '' || inputs.bench_version != ''
         env:
           BENCH_PUBKEY: ${{ inputs.bench_pubkey }}
+          BENCH_PQ_PUBKEYS: ${{ inputs.bench_pq_pubkeys }}
           BENCH_MIRROR: ${{ inputs.bench_mirror }}
           BENCH_ABORT: ${{ inputs.bench_abort_before_confirm }}
           BENCH_VERSION: ${{ inputs.bench_version }}
@@ -106,11 +111,12 @@ jobs:
             echo "::error::a bench build never runs for a release, main, release/ or a tag ($REF)"; exit 1
           fi
           [[ "$BENCH_PUBKEY" =~ ^RW[A-Za-z0-9+/]{50,60}={0,2}$ ]] || { echo "::error::bench_pubkey is not a minisign public key line"; exit 1; }
+          [[ "$BENCH_PQ_PUBKEYS" =~ ^[A-Za-z0-9+/]+={0,2}\ [A-Za-z0-9+/]+={0,2}$ ]] || { echo "::error::bench_pq_pubkeys is not two space-separated key lines"; exit 1; }
           [[ "$BENCH_MIRROR" =~ ^http://[A-Za-z0-9.-]+(:[0-9]{1,5})?$ ]] || { echo "::error::bench_mirror must be http://host[:port]"; exit 1; }
           [[ "$BENCH_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] || { echo "::error::bench_version must be MAJOR.MINOR.PATCH[-prerelease]"; exit 1; }
           for d in firmware/helixscreen-esp32 firmware/helixscreen-recovery; do
-            printf 'CONFIG_HELIX_OTA_TEST_PUBKEY="%s"\nCONFIG_HELIX_OTA_MIRROR_URL="%s"\n' \
-              "$BENCH_PUBKEY" "$BENCH_MIRROR" > "$d/sdkconfig.local"
+            printf 'CONFIG_HELIX_OTA_TEST_PUBKEY="%s"\nCONFIG_HELIX_OTA_TEST_PQ_PUBKEYS="%s"\nCONFIG_HELIX_OTA_MIRROR_URL="%s"\n' \
+              "$BENCH_PUBKEY" "$BENCH_PQ_PUBKEYS" "$BENCH_MIRROR" > "$d/sdkconfig.local"
           done
           if [ "$BENCH_ABORT" = true ]; then
             echo "CONFIG_HELIX_BENCH_ABORT_BEFORE_CONFIRM=y" >> firmware/helixscreen-esp32/sdkconfig.local

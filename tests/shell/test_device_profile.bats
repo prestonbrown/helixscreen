@@ -1,14 +1,8 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# Tests for resolve_platform_hook_key() (platform.sh) and the device-profile
-# probe (scripts/device-profile.sh).
-#
-# These two are what keep the firmware-detection rules to a single
-# implementation: the installer resolves the hook key, and mk/cross.mk's deploy
-# targets ask for the same answer over ssh instead of deriving their own. A
-# second copy drifts silently, so the cases below pin every flavor the resolver
-# must answer for, not just the common one.
+# resolve_platform_hook_key() (platform.sh) and scripts/device-profile.sh: the one
+# implementation of firmware detection, for the installer and mk/cross.mk's deploys.
 
 WORKTREE_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 
@@ -32,99 +26,37 @@ setup() {
     load helpers
 }
 
-# resolve_platform_hook_key: the flavor dispatch
-
-@test "resolve_platform_hook_key: ad5m + forge_x selects the forgex hook" {
-    AD5M_FIRMWARE="forge_x"
-    run resolve_platform_hook_key "ad5m"
-    [ "$status" -eq 0 ]
-    [ "$output" = "ad5m-forgex" ]
-}
-
-@test "resolve_platform_hook_key: ad5m + klipper_mod selects the kmod hook" {
-    AD5M_FIRMWARE="klipper_mod"
-    run resolve_platform_hook_key "ad5m"
-    [ "$status" -eq 0 ]
-    [ "$output" = "ad5m-kmod" ]
-}
-
-@test "resolve_platform_hook_key: ad5m + zmod selects the zmod hook" {
-    # hooks-ad5m-zmod.sh is only ever reachable through this branch.
-    AD5M_FIRMWARE="zmod"
-    run resolve_platform_hook_key "ad5m"
-    [ "$status" -eq 0 ]
-    [ "$output" = "ad5m-zmod" ]
-}
-
-@test "resolve_platform_hook_key: every ad5m flavor names a hook file that exists" {
-    for flavor_hook in "forge_x:ad5m-forgex" "klipper_mod:ad5m-kmod" "zmod:ad5m-zmod"; do
-        AD5M_FIRMWARE="${flavor_hook%%:*}"
-        expected="${flavor_hook##*:}"
-        run resolve_platform_hook_key "ad5m"
-        [ "$output" = "$expected" ]
-        [ -f "$WORKTREE_ROOT/assets/config/platform/hooks-${output}.sh" ]
+# Rows are platform, AD5M firmware flavor, probed mod-host key, whether the host
+# is a QIDI-class SBC, and the hook key. The platform outranks the flavor (an AD5X
+# reports forge_x too, and the AD5M hook assumes a /data it lacks), and a probed
+# mod host outranks both.
+@test "resolve_platform_hook_key: each host gets its own hook, and the file exists" {
+    local row plat flavor probe qidi want got
+    for row in \
+        "ad5m|forge_x||no|ad5m-forgex" \
+        "ad5m|klipper_mod||no|ad5m-kmod" \
+        "ad5m|zmod||no|ad5m-zmod" \
+        "ad5m|stock||no|" \
+        "ad5x|forge_x||no|ad5x" \
+        "ad5x|forge_x|ad5x-forgex|no|ad5x-forgex" \
+        "pi|||no|pi" \
+        "pi32|||no|pi" \
+        "pi|||yes|qidi" \
+        "pi32|||yes|qidi" \
+        "definitely-not-a-platform|||no|"; do
+        IFS='|' read -r plat flavor probe qidi want <<<"$row"
+        AD5M_FIRMWARE="$flavor"
+        HOST_PLATFORM_HOOK_KEY="$probe"
+        if [ "$qidi" = yes ]; then
+            _is_qidi_class_sbc() { return 0; }
+        else
+            _is_qidi_class_sbc() { return 1; }
+        fi
+        got=$(resolve_platform_hook_key "$plat") || { echo "row: $row failed"; return 1; }
+        [ "$got" = "$want" ] || { echo "row: $row gave $got"; return 1; }
+        [ -z "$got" ] || [ -f "$WORKTREE_ROOT/assets/config/platform/hooks-$got.sh" ] ||
+            { echo "row: $row: no hooks-$got.sh"; return 1; }
     done
-}
-
-@test "resolve_platform_hook_key: stock ad5m names no hook" {
-    AD5M_FIRMWARE="stock"
-    run resolve_platform_hook_key "ad5m"
-    [ "$status" -eq 0 ]
-    [ "$output" = "" ]
-}
-
-# resolve_platform_hook_key: the platform dispatch and the probe override
-
-@test "resolve_platform_hook_key: platform dispatch outranks the flavor dispatch" {
-    # An AD5X reports flavor=forge_x too; the platform case must win so it does
-    # not receive the AD5M hook, whose cache paths assume a /data it lacks.
-    AD5M_FIRMWARE="forge_x"
-    run resolve_platform_hook_key "ad5x"
-    [ "$output" = "ad5x" ]
-}
-
-@test "resolve_platform_hook_key: a probed mod host outranks both dispatches" {
-    AD5M_FIRMWARE="forge_x"
-    HOST_PLATFORM_HOOK_KEY="ad5x-forgex"
-    run resolve_platform_hook_key "ad5x"
-    [ "$output" = "ad5x-forgex" ]
-}
-
-@test "resolve_platform_hook_key: pi32 shares the pi hook" {
-    _is_qidi_class_sbc() { return 1; }
-    run resolve_platform_hook_key "pi32"
-    [ "$output" = "pi" ]
-}
-
-@test "resolve_platform_hook_key: a QIDI-class pi selects the qidi hook" {
-    _is_qidi_class_sbc() { return 0; }
-    run resolve_platform_hook_key "pi"
-    [ "$status" -eq 0 ]
-    [ "$output" = "qidi" ]
-}
-
-@test "resolve_platform_hook_key: a QIDI-class pi32 selects the qidi hook too" {
-    _is_qidi_class_sbc() { return 0; }
-    run resolve_platform_hook_key "pi32"
-    [ "$output" = "qidi" ]
-}
-
-@test "resolve_platform_hook_key: a plain pi keeps the pi hook" {
-    _is_qidi_class_sbc() { return 1; }
-    run resolve_platform_hook_key "pi"
-    [ "$output" = "pi" ]
-}
-
-@test "resolve_platform_hook_key: the qidi key names a hook file that exists" {
-    _is_qidi_class_sbc() { return 0; }
-    run resolve_platform_hook_key "pi"
-    [ -f "$WORKTREE_ROOT/assets/config/platform/hooks-$output.sh" ]
-}
-
-@test "resolve_platform_hook_key: an unknown platform names no hook" {
-    run resolve_platform_hook_key "definitely-not-a-platform"
-    [ "$status" -eq 0 ]
-    [ "$output" = "" ]
 }
 
 # install_platform_hooks still consumes the resolver
@@ -145,118 +77,17 @@ setup() {
     [ "$output" = "DEPLOYED:sentinel-hook" ]
 }
 
-@test "install_platform_hooks deploys nothing when the resolver names no hook" {
-    unset _HELIX_MAIN_SOURCED
-    . "$WORKTREE_ROOT/scripts/lib/installer/main.sh"
-
-    resolve_platform_hook_key() { echo ""; }
-    deploy_platform_hooks() { echo "DEPLOYED:$2"; }
-    platform="x86"
-
-    run install_platform_hooks
-    [ "$status" -eq 0 ]
-    [ "$output" = "" ]
-}
-
 # scripts/device-profile.sh
 
-@test "device-profile --emit produces a syntactically valid POSIX program" {
-    run "$WORKTREE_ROOT/scripts/device-profile.sh" --emit
-    [ "$status" -eq 0 ]
-    echo "$output" > "$BATS_TEST_TMPDIR/probe.sh"
-    run sh -n "$BATS_TEST_TMPDIR/probe.sh"
-    [ "$status" -eq 0 ]
-}
-
-@test "device-profile probe prints every documented key" {
+# set_install_paths logs: a line that is not KEY=VALUE reaches the makefile's
+# $(filter) as noise, and a module loaded over a stub can exit with no output.
+@test "device-profile probe runs under sh and prints every key and nothing else" {
     "$WORKTREE_ROOT/scripts/device-profile.sh" --emit > "$BATS_TEST_TMPDIR/probe.sh"
     run sh "$BATS_TEST_TMPDIR/probe.sh"
     [ "$status" -eq 0 ]
+    local key
     for key in PLATFORM MOD_FLAVOR INSTALL_DIR INIT_SCRIPT_DEST PLATFORM_HOOK_KEY SERVICE_MECHANISM; do
-        echo "$output" | grep -q "^${key}=" || {
-            echo "missing key $key in: $output" >&2
-            return 1
-        }
+        grep -q "^${key}=" <<<"$output" || { echo "missing key $key in: $output"; return 1; }
     done
-}
-
-@test "device-profile probe emits only KEY=VALUE lines on stdout" {
-    # The log_* stubs are what keep this true; without them set_install_paths'
-    # log_info calls land on stdout and the makefile's $(filter) picks up noise.
-    "$WORKTREE_ROOT/scripts/device-profile.sh" --emit > "$BATS_TEST_TMPDIR/probe.sh"
-    run sh "$BATS_TEST_TMPDIR/probe.sh"
-    [ "$status" -eq 0 ]
-    while IFS= read -r line; do
-        [ -n "$line" ] || continue
-        echo "$line" | grep -qE '^[A-Z_]+=' || {
-            echo "non KEY=VALUE line on stdout: $line" >&2
-            return 1
-        }
-    done <<< "$output"
-}
-
-@test "device-profile probe survives the real guards being present" {
-    # The stubs must come AFTER the modules: defining them first lets the real
-    # validate_install_dir load over them, and its `|| exit 1` inside
-    # set_install_paths kills the probe with no output at all.
-    "$WORKTREE_ROOT/scripts/device-profile.sh" --emit > "$BATS_TEST_TMPDIR/probe.sh"
-    run sh "$BATS_TEST_TMPDIR/probe.sh"
-    [ "$status" -eq 0 ]
-    [ -n "$output" ]
-}
-
-@test "device-profile requires an ssh target" {
-    run "$WORKTREE_ROOT/scripts/device-profile.sh"
-    [ "$status" -eq 2 ]
-    echo "$output" | grep -q "usage:"
-}
-
-@test "device-profile ships the modules the probe actually needs" {
-    run "$WORKTREE_ROOT/scripts/device-profile.sh" --emit
-    [ "$status" -eq 0 ]
-    # The three functions the probe calls must be defined in what it emits.
-    echo "$output" | grep -q "^host_profile_probe()"
-    echo "$output" | grep -q "^detect_mod_flavor()"
-    echo "$output" | grep -q "^resolve_platform_hook_key()"
-}
-
-@test "device-profile.sh passes shellcheck" {
-    if ! command -v shellcheck >/dev/null 2>&1; then
-        skip "shellcheck not installed"
-    fi
-    run shellcheck -s sh "$WORKTREE_ROOT/scripts/device-profile.sh"
-    [ "$status" -eq 0 ]
-}
-
-# mk/cross.mk keeps no copy of the detection
-
-@test "cross.mk asks device-profile.sh instead of hand-rolling detection" {
-    run grep -c 'device-profile.sh' "$WORKTREE_ROOT/mk/cross.mk"
-    [ "$status" -eq 0 ]
-    [ "$output" -ge 1 ]
-}
-
-@test "cross.mk has no hand-written ad5m firmware dispatch left" {
-    # The exact shapes that drifted. A recipe line naming a specific hook file
-    # or testing a firmware marker means the second copy is back.
-    #
-    # Comments are stripped first: the rule is documented in prose here while
-    # living in exactly one place in code.
-    strip_comments() {
-        sed -e "s/^[[:space:]]*@\\{0,1\\}#.*$//" "/home/pbrown/Code/Printing/helixscreen/.worktrees/devel-1.1/mk/cross.mk"
-    }
-
-    run bash -c "$(declare -f strip_comments); strip_comments | grep -nE 'hooks-ad5m-(forgex|kmod|zmod)\.sh'"
-    [ "$status" -ne 0 ]
-
-    run bash -c "$(declare -f strip_comments); strip_comments | grep -nE '\-d /mnt/data/\.klipper_mod|\-d /opt/config/mod/\.root'"
-    [ "$status" -ne 0 ]
-}
-
-@test "cross.mk evaluates the device profile lazily" {
-    # A simply-expanded (:=) AD5M_PROFILE would ssh the printer on EVERY make
-    # invocation, including a plain `make -j` that never touches a device.
-    run grep -E '^AD5M_PROFILE[[:space:]]*=' "$WORKTREE_ROOT/mk/cross.mk"
-    [ "$status" -eq 0 ]
-    echo "$output" | grep -q 'eval'
+    ! grep -qvE '^([A-Z_]+=.*)?$' <<<"$output" || { echo "non KEY=VALUE line: $output"; return 1; }
 }

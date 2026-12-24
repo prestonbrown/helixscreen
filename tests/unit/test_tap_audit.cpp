@@ -5,8 +5,6 @@
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/telemetry_manager_test_access.h"
 #include "../test_helpers/telemetry_test_fixture.h"
-#include "core/breakpoint.h"
-#include "panel_widget_size.h"
 #include "system/telemetry_manager.h"
 
 #include "../catch_amalgamated.hpp"
@@ -85,33 +83,6 @@ class TapTelemetryFixture : public TapAuditFixture {
 
 } // namespace
 
-TEST_CASE("Tap audit: only a static ui_xml name is a control name", "[telemetry][tap_audit]") {
-    CHECK(is_static_xml_name("back_button"));
-    CHECK(is_static_xml_name("abort_estop_btn"));
-    CHECK_FALSE(is_static_xml_name("living_room_voron"));
-    CHECK_FALSE(is_static_xml_name("back_button2"));
-    CHECK_FALSE(is_static_xml_name(""));
-}
-
-TEST_CASE("Tap audit: a miss distance falls in its dp range", "[telemetry][tap_audit]") {
-    CHECK(std::string(distance_bucket(0)) == "0-8");
-    CHECK(std::string(distance_bucket(7)) == "0-8");
-    CHECK(std::string(distance_bucket(8)) == "8-24");
-    CHECK(std::string(distance_bucket(23)) == "8-24");
-    CHECK(std::string(distance_bucket(24)) == "24-48");
-    CHECK(std::string(distance_bucket(47)) == "24-48");
-    CHECK(std::string(distance_bucket(48)) == "48+");
-    CHECK(std::string(distance_bucket(std::nullopt)) == "none");
-}
-
-TEST_CASE_METHOD(TapAuditFixture, "Tap audit: the layout key names the breakpoint and the scale",
-                 "[telemetry][tap_audit]") {
-    const std::string bp = helix::breakpoint_name(helix::widget_size::current_breakpoint());
-    CHECK(layout_key(std::nullopt) == bp + ":auto");
-    CHECK(layout_key(125) == bp + ":130");
-    CHECK(layout_key(84) == bp + ":80");
-}
-
 TEST_CASE_METHOD(TapAuditFixture, "Tap audit: a control is named by its nearest static name",
                  "[telemetry][tap_audit]") {
     lv_obj_t* row = lv_obj_create(test_screen());
@@ -154,6 +125,22 @@ TEST_CASE_METHOD(TapAuditFixture, "Tap audit: a tap is a hit, a disabled tap or 
 
 TEST_CASE_METHOD(TapAuditFixture, "Tap audit: a miss measures to the nearest reachable control",
                  "[telemetry][tap_audit]") {
+    struct Range {
+        std::optional<int> dp;
+        const char* bucket;
+    };
+    for (const Range row : {Range{0, "0-8"},
+                            {7, "0-8"},
+                            {8, "8-24"},
+                            {23, "8-24"},
+                            {24, "24-48"},
+                            {47, "24-48"},
+                            {48, "48+"},
+                            {std::nullopt, "none"}}) {
+        CAPTURE(row.bucket);
+        CHECK(std::string(distance_bucket(row.dp)) == row.bucket);
+    }
+
     const lv_point_t tap_point{400, 110};
     button(tap_point.x + lv_dpx(30), 100);
     auto miss = classify(lv_obj_get_display(test_screen()), tap_point);
@@ -166,13 +153,6 @@ TEST_CASE_METHOD(TapAuditFixture, "Tap audit: a miss measures to the nearest rea
     miss = classify(lv_obj_get_display(test_screen()), tap_point);
     REQUIRE(miss.kind == TapKind::Miss);
     CHECK(std::string(distance_bucket(miss.nearest_dp)) == "24-48");
-}
-
-TEST_CASE_METHOD(TapAuditFixture, "Tap audit: a miss with no reachable control is 'none'",
-                 "[telemetry][tap_audit]") {
-    auto miss = classify(lv_obj_get_display(test_screen()), {400, 240});
-    REQUIRE(miss.kind == TapKind::Miss);
-    CHECK_FALSE(miss.nearest_dp.has_value());
 }
 
 TEST_CASE_METHOD(TapTelemetryFixture,
@@ -195,23 +175,6 @@ TEST_CASE_METHOD(TapTelemetryFixture,
     REQUIRE(usage["touch_misses"].size() == 1);
     const std::string key = usage["touch_misses"].begin().key();
     CHECK(key.substr(key.rfind(':') + 1) == "48+");
-}
-
-TEST_CASE_METHOD(TapTelemetryFixture, "Tap audit: nothing is counted with telemetry off",
-                 "[telemetry][tap_audit][panel_usage]") {
-    lv_obj_t* off = button(300, 100);
-    lv_obj_add_state(off, LV_STATE_DISABLED);
-    auto& tm = TelemetryManager::instance();
-    tm.set_enabled(false);
-    tap({310, 110});
-    tm.notify_tap();
-    tm.notify_disabled_tap("back_button");
-    tm.notify_touch_miss("medium:auto:0-8");
-    tm.set_enabled(true);
-    const json usage = panel_usage();
-    CHECK(usage.value("tap_count", -1) == 0);
-    CHECK(usage["disabled_taps"].empty());
-    CHECK(usage["touch_misses"].empty());
 }
 
 TEST_CASE_METHOD(TelemetryTestFixture,

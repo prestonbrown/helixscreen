@@ -39,6 +39,19 @@ resolve_tool_commands()` answers this, and the provider table only has to name w
 differs - the unmount, which a machine whose tools are plain extruders does not have, or a
 `SELECT_TOOL` that takes other arguments than klipper-toolchanger's (Reforge, below).
 
+**Fixed heads.** Several extruders with no changer of any kind (IDEX, several hot ends on one
+carriage) are heads that never leave the machine. `toolchanger_addon::fixed_head_extruders()`
+names them in slot order; it is empty for klipper-toolchanger, for every provider in
+`toolchanger_addon.cpp`, and for a printer with `tool` objects of its own, whose heads may
+dock. The backend then seats the tool `toolhead.extruder` names, answers `heads_are_fixed()`
+true and `carriage_can_be_empty()` false, so nothing offers Pick up or Park, and keeps Load
+and Unload open on every head, since the active head says nothing about filament. An
+operation aimed at another head sends its `T<n>` first. IDEX copy and mirror modes still read
+as one active head (prestonbrown/helixscreen#1201), so a runout sensor on either head counts
+while a print is paused, and bed drying does not take the active head as loaded. A home-built changer with real docks and
+no Klipper tool objects counts as fixed heads too, so T0 reads as active after a boot with
+every tool docked.
+
 ### Key Differences from Filament Systems
 
 - Each "slot" is a complete toolhead with its own extruder
@@ -446,7 +459,10 @@ unload beside the bed and put the carriage back declares that with `_ZR_LOAD_UNL
 ([wondermaker-zr-ultra-s-fixes](https://github.com/GHswitt/wondermaker-zr-ultra-s-fixes), fixes
 12 and 13); only then does the row fill `ToolFeed::head_gcode` and `head_unload_gcode`. The
 firmware owns those operations whole (mount, heat, move, wipe, restore the carriage), so the
-backend's traits are `kTraitsWithFeedAndUnload`: the UI preheats neither way. A head whose
+backend's traits are `kTraitsWithFeedAndUnload`: the UI preheats neither way. They also say
+`filament_ops_mount_head`: a load or unload of a docked head is a tool change inside the op, so a
+paused print refuses it, while a plain swap (`T<n>`, from Pick up or the Home tool switcher) gets the paused-swap
+confirmation, since nothing homes. A head whose
 `filament<n>` switch reads filament is an Unload target
 (`AmsBackendToolChanger::slot_has_filament_at_toolhead()`).
 
@@ -462,6 +478,15 @@ probe (`[probe]` on the main board) is T0's, Z homing always mounts T0. The data
 calibration stays available there (`PrinterProfileState::z_offset_cal_refused()` refuses only the
 `firmware_managed` strategy, whose result is an absolute `SET_GCODE_OFFSET`); its mounted-tool
 question asks for T0.
+
+The Tool Offsets entry needs the macro `ZR_CALIBRATE_TOOL_OFFSETS`
+([wondermaker-zr-ultra-s-fixes](https://github.com/GHswitt/wondermaker-zr-ultra-s-fixes)). It opens
+an action:prompt; Start homes the printer and measures every head, then a second prompt lists the
+new offsets with their changes and saves them only on Save. The measurement runs from a
+`delayed_gcode`, so the Start button's rpc answers at once. The stock
+`CALIBRATE_OFFSET_ALL_RAPID_MODE` / `_FINE_MODE` do not bring up the entry: they accept samples
+0.5 mm apart and save head by head without asking, so a false trigger of the load cell can end up
+in the stored offsets.
 
 ## Automatic tool offset calibration
 
@@ -495,6 +520,7 @@ macro measures against, how it heats, or where the sensor is — all of that is 
 |-----|---------|------|------|
 | Snapmaker nozzle offset (builds with `HELIX_HAS_SNAPMAKER` only) | `snapmaker::nozzle_offset::supported` | `GuidedFlow` | the U1's guided flow |
 | INDX seat by hand | `indx::supports_seat_by_hand` | `GuidedFlow` | the seat-by-hand flow |
+| WonderMaker ZR | `toolchanger_addon::wondermaker_zr_present()` + `ZR_CALIBRATE_TOOL_OFFSETS` | `PrinterPrompt` | the macro alone |
 | klipper-toolchanger | `has_tool_changer()` + `CALIBRATE_TOOL_OFFSETS` | `Panel` | the panel above |
 | Changer firmware offset wizard | a tool changer in any dialect, or an `AFC_Toolchanger` unit, + `C5_CALIBRATE_OFFSETS` | `PrinterPrompt` | the macro alone (OpenCreator's wizard) |
 | Changer firmware prompt | a tool changer in any dialect (`has_tool_changer()` or `toolchanger_addon::present()`) + `CALIBRATE_EXTRUDERS` | `PrinterPrompt` | the macro alone |

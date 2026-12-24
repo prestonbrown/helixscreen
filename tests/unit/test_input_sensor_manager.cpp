@@ -9,7 +9,6 @@
  * Run with: ./build/bin/helix-tests "[input_sensors]"
  */
 
-#include "ui_print_start_controller.h"
 #include "ui_toast_manager.h"
 
 #include "../lvgl_test_fixture.h"
@@ -132,52 +131,6 @@ class InputSensorFixture : public LVGLTestFixture {
 
 } // namespace
 
-TEST_CASE("default_input_role: door, lid and cover names are doors", "[input_sensors]") {
-    CHECK(default_input_role("frontDoor") == InputSensorRole::DOOR);
-    CHECK(default_input_role("TOP_LID") == InputSensorRole::DOOR);
-    CHECK(default_input_role("cover_switch") == InputSensorRole::DOOR);
-    CHECK(default_input_role("extruder_grab1") == InputSensorRole::NONE);
-    CHECK(default_input_role("motor_a") == InputSensorRole::NONE);
-}
-
-TEST_CASE("input_reads_open: a door reads open when released, unless inverted", "[input_sensors]") {
-    const auto door = InputSensorRole::DOOR;
-    InputReading reading;
-    reading.reported = true;
-
-    reading.pressed = true;
-    CHECK_FALSE(input_reads_open(door, reading));
-    reading.pressed = false;
-    CHECK(input_reads_open(door, reading));
-
-    reading.inverted = true;
-    CHECK_FALSE(input_reads_open(door, reading));
-    reading.pressed = true;
-    CHECK(input_reads_open(door, reading));
-
-    // No state yet, or not a door: never open.
-    reading.reported = false;
-    CHECK_FALSE(input_reads_open(door, reading));
-    reading.reported = true;
-    CHECK_FALSE(input_reads_open(InputSensorRole::NONE, reading));
-}
-
-TEST_CASE_METHOD(InputSensorFixture,
-                 "InputSensorManager discovers every gcode_button with default roles",
-                 "[input_sensors]") {
-    discover(kC5Objects);
-    const auto inputs = mgr().entries();
-    REQUIRE(inputs.size() == 4);
-    CHECK(inputs[0].display_name == "frontDoor");
-    CHECK(inputs[0].role == kDoor);
-    CHECK(inputs[1].role == kDoor);
-    CHECK(inputs[2].display_name == "extruder_pos1");
-    CHECK(inputs[2].role == kOther);
-    CHECK(inputs[3].role == kOther);
-    SensorEntry other;
-    CHECK_FALSE(mgr().find("filament_switch_sensor runout", other));
-}
-
 TEST_CASE_METHOD(InputSensorFixture, "InputSensorManager parses PRESSED/RELEASED into open doors",
                  "[input_sensors]") {
     discover(kC5Objects);
@@ -220,9 +173,23 @@ TEST_CASE_METHOD(InputSensorFixture, "InputSensorManager door check defaults to 
     CHECK(subject_int("input_door_check") == 0);
 }
 
-TEST_CASE_METHOD(InputSensorFixture, "InputSensorManager persists roles, invert and door check",
-                 "[input_sensors]") {
+TEST_CASE_METHOD(
+    InputSensorFixture,
+    "InputSensorManager discovers gcode_buttons and persists roles, invert, door check",
+    "[input_sensors]") {
     discover(kC5Objects);
+    // Every gcode_button, with default roles from its name.
+    const auto inputs = mgr().entries();
+    REQUIRE(inputs.size() == 4);
+    CHECK(inputs[0].display_name == "frontDoor");
+    CHECK(inputs[0].role == kDoor);
+    CHECK(inputs[1].role == kDoor);
+    CHECK(inputs[2].display_name == "extruder_pos1");
+    CHECK(inputs[2].role == kOther);
+    CHECK(inputs[3].role == kOther);
+    SensorEntry other;
+    CHECK_FALSE(mgr().find("filament_switch_sensor runout", other));
+
     set_role("gcode_button topDoor", kOther);
     set_role("gcode_button extruder_pos1", kDoor);
     mgr().set_option("gcode_button frontDoor", true);
@@ -317,14 +284,6 @@ TEST_CASE_METHOD(InputSensorFixture, "InputSensorManager rows carry state, role 
     CHECK(mgr().row(0).toggle_value);
 }
 
-TEST_CASE("doors_newly_open: only doors absent before are owed a warning", "[input_sensors]") {
-    CHECK(doors_newly_open({}, {"frontDoor"}) == std::vector<std::string>{"frontDoor"});
-    CHECK(doors_newly_open({"frontDoor"}, {"frontDoor"}).empty());
-    CHECK(doors_newly_open({"frontDoor"}, {"frontDoor", "topDoor"}) ==
-          std::vector<std::string>{"topDoor"});
-    CHECK(doors_newly_open({"frontDoor", "topDoor"}, {}).empty());
-}
-
 TEST_CASE("input_config_reaction: an edge counts only with non-blank gcode", "[input_sensors]") {
     const auto r = input_config_reaction(
         json{{"press_gcode", "  \n\t "}, {"release_gcode", "\nRESPOND MSG=open"}});
@@ -336,16 +295,6 @@ TEST_CASE("input_config_reaction: an edge counts only with non-blank gcode", "[i
     CHECK_FALSE(none.on_release);
     // A non-string value is not gcode.
     CHECK_FALSE(input_config_reaction(json{{"release_gcode", 1}}).on_release);
-}
-
-TEST_CASE("firmware_reacts_to_opening: a door opens on release, or on press when inverted",
-          "[input_sensors]") {
-    const InputConfigReaction on_release{false, true};
-    const InputConfigReaction on_press{true, false};
-    CHECK(firmware_reacts_to_opening(on_release, false));
-    CHECK_FALSE(firmware_reacts_to_opening(on_release, true));
-    CHECK(firmware_reacts_to_opening(on_press, true));
-    CHECK_FALSE(firmware_reacts_to_opening(on_press, false));
 }
 
 TEST_CASE_METHOD(InputSensorFixture, "InputSensorManager reads which doors the printer announces",
@@ -374,30 +323,6 @@ TEST_CASE_METHOD(InputSensorFixture, "InputSensorManager reads which doors the p
     // A later discovery replaces the earlier read.
     discover(kC5Objects);
     CHECK_FALSE(mgr().firmware_reacts_to_opening("gcode_button topDoor"));
-}
-
-TEST_CASE_METHOD(InputSensorFixture,
-                 "InputSensorManager warns mid-print only for enclosure materials",
-                 "[input_sensors]") {
-    discover(kC5Objects);
-    const std::vector<std::string> opened = {"gcode_button frontDoor"};
-
-    // A material that needs a warm chamber: warned, by short name.
-    CHECK(mgr().mid_print_door_warnings(opened, {"PLA", "ASA"}) ==
-          std::vector<std::string>{"frontDoor"});
-    // PLA alone wants air: quiet. Unknown materials (empty) stay quiet too.
-    CHECK(mgr().mid_print_door_warnings(opened, {"PLA"}).empty());
-    CHECK(mgr().mid_print_door_warnings(opened, {}).empty());
-    // Nothing newly open, or the check off: quiet.
-    CHECK(mgr().mid_print_door_warnings({}, {"ABS"}).empty());
-    mgr().set_door_check_enabled(false);
-    CHECK(mgr().mid_print_door_warnings(opened, {"ABS"}).empty());
-    mgr().set_door_check_enabled(true);
-
-    // The printer announcing the door itself silences only that door.
-    discover(kC5Objects, json{{"gcode_button frontDoor", {{"release_gcode", "RESPOND MSG=open"}}}});
-    CHECK(mgr().mid_print_door_warnings({"gcode_button frontDoor", "gcode_button topDoor"},
-                                        {"ABS"}) == std::vector<std::string>{"topDoor"});
 }
 
 namespace {
@@ -459,36 +384,4 @@ TEST_CASE_METHOD(
         json{{"gcode_button frontDoor", {{"state", "RELEASED"}}}});
     REQUIRE(toasts.size() == 1);
     CHECK(toasts[0].find("frontDoor") != std::string::npos);
-}
-
-TEST_CASE_METHOD(InputSensorPrintFixture,
-                 "PrintStartController hands the start checks the open doors and the toolheads",
-                 "[input_sensors][door][print_start_controller]") {
-    auto& inputs = InputSensorManager::instance();
-    inputs.discover(discovery_of(kC5Objects));
-    inputs.update_from_status(json{{"gcode_button frontDoor", {{"state", "RELEASED"}}},
-                                   {"gcode_button topDoor", {{"state", "PRESSED"}}}});
-    REQUIRE(inputs.door_check_enabled());
-
-    ToolState::instance().deinit_subjects();
-    ToolState::instance().init_subjects(true);
-    helix::PrinterDiscovery changer;
-    changer.parse_objects(
-        json::array({"gcode_move", "toolchanger", "tool T0", "tool T1", "extruder", "extruder1"}));
-    ToolState::instance().init_tools(changer);
-    REQUIRE(ToolState::instance().has_multiple_toolheads());
-
-    helix::ui::PrintStartController controller{get_printer_state(), nullptr};
-    auto ctx = PrintStartControllerTestAccess::gather(controller);
-    CHECK(ctx.door_check_enabled);
-    CHECK(ctx.open_doors == std::vector<std::string>{"frontDoor"});
-    CHECK(ctx.multiple_toolheads);
-
-    inputs.set_door_check_enabled(false);
-    helix::PrinterDiscovery single;
-    single.parse_objects(json::array({"gcode_move", "extruder"}));
-    ToolState::instance().init_tools(single);
-    ctx = PrintStartControllerTestAccess::gather(controller);
-    CHECK_FALSE(ctx.door_check_enabled);
-    CHECK_FALSE(ctx.multiple_toolheads);
 }

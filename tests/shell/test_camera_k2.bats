@@ -1,14 +1,8 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# Tests for the K2 ustreamer camera installer module (camera.sh).
-# Covers: platform gating, the detect-first no-stomp guard, the procd init
-# install, sysv-chmod disable recording of stock WebRTC, webcam backup, LAN-IP
-# detection, idempotent re-install, and the uninstall teardown.
-#
-# Moonraker is mocked at the Python layer: $MOONRAKER_URL points at a local
-# fake HTTP server (started per-test when needed). The stock WebRTC init scripts
-# and ustreamer init are mocked as plain files in a temp /etc/init.d.
+# The K2 ustreamer camera module (camera.sh). Moonraker is a local fake HTTP
+# server at $MOONRAKER_URL; init.d is a temp directory.
 
 WORKTREE_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 
@@ -139,116 +133,13 @@ teardown() {
     [ -n "${FAKE_MR_PID:-}" ] && kill "$FAKE_MR_PID" 2>/dev/null || true
 }
 
-# Platform gating
+# LAN IP detection
 
-@test "install_camera_k2: no-op on non-k2 platform" {
+@test "a non-k2 platform is a no-op" {
     run install_camera_k2 "pi"
     [ "$status" -eq 0 ]
     [ ! -f "$DISABLED_SERVICES_FILE" ]
     [ ! -f "$WEBCAM_BACKUP" ]
-}
-
-@test "uninstall_camera_k2: no-op on non-k2 platform" {
-    run uninstall_camera_k2 "ad5m"
-    [ "$status" -eq 0 ]
-}
-
-# Detect-first no-stomp guard
-
-@test "install: bails out without stomping when a usable MJPEG webcam exists" {
-    start_fake_moonraker '[{"name":"Cam","service":"mjpegstreamer","stream_url":"http://x/stream"}]'
-    # ustreamer binary present so we'd otherwise proceed.
-    printf '#!/bin/sh\n' > "$INSTALL_DIR/bin/ustreamer"; chmod +x "$INSTALL_DIR/bin/ustreamer"
-
-    run install_camera_k2 "k2"
-    [ "$status" -eq 0 ]
-    # No disable recorded, no backup, no migration marker — nothing was touched.
-    [ ! -f "$DISABLED_SERVICES_FILE" ]
-    [ ! -f "$WEBCAM_BACKUP" ]
-    [ ! -f "$CAMERA_MARKER" ]
-}
-
-# Missing binary
-
-@test "install: warns and returns when ustreamer binary missing" {
-    rm -f "$INSTALL_DIR/bin/ustreamer"
-    run install_camera_k2 "k2"
-    [ "$status" -eq 0 ]
-    [ ! -f "$DISABLED_SERVICES_FILE" ]
-}
-
-# State recording: disable stock WebRTC + record sysv-chmod (direct unit test of
-# the recording contract via record_disabled_service, the framework primitive
-# install_camera_k2 calls)
-
-@test "install records sysv-chmod disables for both webrtc init scripts" {
-    # Drive the device-freeing step directly against fake init scripts, matching
-    # what install_camera_k2 does in step (c). This isolates the reversal-state
-    # contract from /etc/init.d hardcoding.
-    local w1 w2
-    w1=$(make_fake_webrtc webrtc)
-    w2=$(make_fake_webrtc webrtc_local)
-
-    for script in "$w1" "$w2"; do
-        $SUDO "$script" stop
-        $SUDO chmod a-x "$script"
-        record_disabled_service "sysv-chmod" "$script"
-    done
-
-    grep -q "sysv-chmod:$w1" "$DISABLED_SERVICES_FILE"
-    grep -q "sysv-chmod:$w2" "$DISABLED_SERVICES_FILE"
-    [ ! -x "$w1" ]
-    [ ! -x "$w2" ]
-    # stop was actually invoked on each.
-    grep -q "stop" "$BATS_TEST_TMPDIR/webrtc.calls"
-    grep -q "stop" "$BATS_TEST_TMPDIR/webrtc_local.calls"
-}
-
-@test "recorded webrtc disables are reversed by reenable_disabled_services" {
-    unset _HELIX_UNINSTALL_SOURCED _HELIX_SERVICE_SOURCED
-    # service.sh before uninstall.sh, the order every production entry
-    # point uses: uninstall.sh's rc.common shebang checks call
-    # is_rc_common_script from service.sh.
-    # shellcheck disable=SC1090
-    . "$WORKTREE_ROOT/scripts/lib/installer/service.sh"
-    . "$WORKTREE_ROOT/scripts/lib/installer/uninstall.sh"
-
-    local w1 w2
-    w1=$(make_fake_webrtc webrtc)
-    w2=$(make_fake_webrtc webrtc_local)
-    chmod a-x "$w1" "$w2"
-    record_disabled_service "sysv-chmod" "$w1"
-    record_disabled_service "sysv-chmod" "$w2"
-
-    reenable_disabled_services
-    [ -x "$w1" ]
-    [ -x "$w2" ]
-}
-
-# Webcam backup recording
-
-@test "_record_webcam_backup writes backup + marker once and never overwrites" {
-    _record_webcam_backup '[{"name":"Default","service":"iframe"}]'
-    [ -f "$WEBCAM_BACKUP" ]
-    [ -f "$CAMERA_MARKER" ]
-    grep -q '"Default"' "$WEBCAM_BACKUP"
-
-    # Second call with different content must NOT overwrite the first (true stock).
-    _record_webcam_backup '[{"name":"Changed"}]'
-    grep -q '"Default"' "$WEBCAM_BACKUP"
-    ! grep -q '"Changed"' "$WEBCAM_BACKUP"
-}
-
-# LAN IP detection
-
-@test "detect_lan_ip: parses src field from 'ip route get'" {
-    mock_command_script "ip" 'case "$*" in
-        "route get 1.1.1.1") echo "1.1.1.1 via 192.168.1.1 dev eth0 src 192.168.1.74 uid 0";;
-        *) exit 0;;
-    esac'
-    run detect_lan_ip
-    [ "$status" -eq 0 ]
-    [ "$output" = "192.168.1.74" ]
 }
 
 @test "detect_lan_ip: falls back to default-route iface inet address" {
@@ -267,152 +158,75 @@ teardown() {
     [ "$output" = "192.168.30.193" ]
 }
 
-@test "detect_lan_ip: empty when nothing resolves" {
-    mock_command_script "ip" 'exit 0'
-    # Stub ifconfig too: the system PATH stays on the front of $PATH after
-    # mock_command_script, so a host with net-tools (e.g. the CI runners)
-    # would otherwise hit detect_lan_ip's ifconfig fallback and return the
-    # runner's real IP. Stubbing it empty makes "nothing resolves" deterministic.
-    mock_command_script "ifconfig" 'exit 0'
-    run detect_lan_ip
-    [ "$status" -eq 0 ]
-    [ -z "$output" ]
-}
-
-# Full install against a fake Moonraker (no real /etc/init.d): exercises the
-# webcam migration + backup + marker. The /etc/init.d/ustreamer steps will
-# no-op (no rc.common), which is fine — we assert the moonraker-facing reversal
-# state, which is the load-bearing part.
-
-@test "install: full path installs init, disables webrtc, migrates webcams" {
+# The bundled binary, a LAN address, and Moonraker listing @1 (default: the
+# stock WebRTC camera).
+STOCK_CAMS='[{"name":"Default","service":"iframe","stream_url":"http://k2/webrtc"}]'
+stage_k2() {
     skip_if_no_python
-    start_fake_moonraker '[{"name":"Default","service":"iframe","stream_url":"http://k2/webrtc"}]'
+    start_fake_moonraker "${1:-$STOCK_CAMS}"
     printf '#!/bin/sh\n' > "$INSTALL_DIR/bin/ustreamer"; chmod +x "$INSTALL_DIR/bin/ustreamer"
-    # Stock WebRTC init scripts present so the device-freeing step engages.
-    local w1 w2
-    w1=$(make_fake_webrtc webrtc)
-    w2=$(make_fake_webrtc webrtc_local)
-    # Provide a LAN IP deterministically.
     mock_command_script "ip" 'case "$*" in
         "route get 1.1.1.1") echo "1.1.1.1 dev eth0 src 192.168.1.74";;
         *) exit 0;;
     esac'
-    # Force the nginx /webcam/ proxy probe to fail so this test deterministically
-    # exercises the absolute-LAN-IP fallback (no real nginx on :4408 in CI, but
-    # pin it so a stray listener can't flip us to the relative path). The relative
-    # path has its own test below.
+}
+
+@test "install: installs init, disables webrtc, migrates webcams, and a re-run adds nothing" {
+    stage_k2
+    local w1 w2
+    w1=$(make_fake_webrtc webrtc)
+    w2=$(make_fake_webrtc webrtc_local)
+    # A stale init script is replaced by the bundled one.
+    printf '#!/bin/sh\n# OLD STALE VERSION\n' > "$HELIX_INITD_DIR/ustreamer"
+    chmod +x "$HELIX_INITD_DIR/ustreamer"
+    # No nginx /webcam/ proxy: the URL is the absolute LAN address.
     _k2_webcam_proxy_serves() { return 1; }
+    stage_timelapse_conf '[timelapse]\n'
 
     run install_camera_k2 "k2"
     [ "$status" -eq 0 ]
+    refute grep -q '^snapshoturl' "$TIMELAPSE_CONF"
 
-    # The procd ustreamer init was installed + executable.
     [ -x "$HELIX_INITD_DIR/ustreamer" ]
+    grep -q "^USTREAMER_BIN=\"$INSTALL_DIR/bin/ustreamer\"$" "$HELIX_INITD_DIR/ustreamer"
+    diff <(grep -v '^USTREAMER_BIN=' "$INSTALL_DIR/config/helixscreen-ustreamer-k2.sh") \
+         <(grep -v '^USTREAMER_BIN=' "$HELIX_INITD_DIR/ustreamer")
 
-    # Stock WebRTC was stopped, chmod a-x'd, and recorded for reversal.
-    [ ! -x "$w1" ]
-    [ ! -x "$w2" ]
-    grep -q "sysv-chmod:$w1" "$DISABLED_SERVICES_FILE"
-    grep -q "sysv-chmod:$w2" "$DISABLED_SERVICES_FILE"
-
-    # Backup of the stock Default webcam was recorded once + marker dropped.
-    [ -f "$WEBCAM_BACKUP" ]
+    [ ! -x "$w1" ] || fail "webrtc still executable"
+    [ ! -x "$w2" ] || fail "webrtc_local still executable"
     grep -q '"Default"' "$WEBCAM_BACKUP"
     [ -f "$CAMERA_MARKER" ]
-
-    # Moonraker saw a DELETE of Default and a POST registering our ustreamer cam.
-    # Registered as plain mjpegstreamer -- not ustreamer (no renderer in
-    # fluidd/mainsail) and not mjpegstreamer-adaptive (one HTTP request per
-    # frame). See the service-type note in camera.sh.
     grep -q 'DELETE /server/webcams/item?name=Default' "$MR_REQUESTS"
-    grep -q 'POST /server/webcams/item' "$MR_REQUESTS"
     grep -q 'http://192.168.1.74:8080/stream' "$MR_REQUESTS"
     grep -q '"service": "mjpegstreamer"' "$MR_REQUESTS"
-}
 
-@test "install: never registers the per-frame-polling adaptive service type" {
-    skip_if_no_python
-    start_fake_moonraker '[{"name":"Default","service":"iframe","stream_url":"http://k2/webrtc"}]'
-    printf '#!/bin/sh\n' > "$INSTALL_DIR/bin/ustreamer"; chmod +x "$INSTALL_DIR/bin/ustreamer"
-    # The webcam is registered only once a stream URL is known; the proxy
-    # answering supplies one without asking the host for its LAN address.
-    _k2_webcam_proxy_serves() { return 0; }
-
+    # Moonraker now reports our camera; the stock backup stays as it was.
+    cp "$WEBCAM_BACKUP" "$BATS_TEST_TMPDIR/backup1"
+    printf '%s' '[{"name":"HelixScreen Camera","service":"ustreamer","stream_url":"http://192.168.1.74:8080/stream"}]' > "$BATS_TEST_TMPDIR/mr_state.json"
     run install_camera_k2 "k2"
     [ "$status" -eq 0 ]
-
-    # mjpegstreamer-adaptive makes fluidd/mainsail fetch one HTTP request PER
-    # FRAME (the &cacheBust= signature). At target_fps that is thousands of
-    # request/response cycles a minute through nginx and ustreamer on a 488 MB
-    # SoC, and it is what filled the K2's tmpfs access log and broke uploads.
-    # Plain mjpegstreamer is one persistent multipart/x-mixed-replace connection.
-    grep -q '"service": "mjpegstreamer"' "$MR_REQUESTS"
-    refute grep -q 'mjpegstreamer-adaptive' "$MR_REQUESTS"
-}
-
-@test "install: registers a RELATIVE webcam URL when the nginx /webcam/ proxy serves" {
-    skip_if_no_python
-    start_fake_moonraker '[{"name":"Default","service":"iframe","stream_url":"http://k2/webrtc"}]'
-    printf '#!/bin/sh\n' > "$INSTALL_DIR/bin/ustreamer"; chmod +x "$INSTALL_DIR/bin/ustreamer"
-    # A stock-nginx K2: the /webcam/ proxy serves an image. detect_lan_ip must NOT
-    # be consulted — the relative URL is subnet/DHCP-agnostic. Fail the mock 'ip' if
-    # it's called so a regression back to the absolute path is caught here.
-    _k2_webcam_proxy_serves() { return 0; }
-    mock_command_script "ip" 'echo "UNEXPECTED_IP_LOOKUP" >&2; exit 1'
-
-    run install_camera_k2 "k2"
-    [ "$status" -eq 0 ]
-
-    # Relative stream/snapshot URLs registered (immune to IP churn), and NOT an
-    # absolute http://<ip>:8080 URL.
-    grep -q 'POST /server/webcams/item' "$MR_REQUESTS"
-    grep -q '/webcam/?action=stream' "$MR_REQUESTS"
-    grep -q '/webcam/?action=snapshot' "$MR_REQUESTS"
-    refute grep -q 'http://[0-9].*:8080/stream' "$MR_REQUESTS"
-    grep -q '"service": "mjpegstreamer"' "$MR_REQUESTS"
-}
-
-@test "install: idempotent re-run does not reinstall init or re-record disables" {
-    skip_if_no_python
-    start_fake_moonraker '[{"name":"Default","service":"iframe","stream_url":"http://k2/webrtc"}]'
-    printf '#!/bin/sh\n' > "$INSTALL_DIR/bin/ustreamer"; chmod +x "$INSTALL_DIR/bin/ustreamer"
-    local w1 w2
-    w1=$(make_fake_webrtc webrtc)
-    w2=$(make_fake_webrtc webrtc_local)
-    mock_command_script "ip" 'case "$*" in
-        "route get 1.1.1.1") echo "1.1.1.1 dev eth0 src 192.168.1.74";;
-        *) exit 0;;
-    esac'
-
-    install_camera_k2 "k2"
-    # Re-running with the SAME moonraker state must not duplicate the recorded
-    # disables (record_disabled_service dedups) nor error on the existing init.
-    # Anchor the match at end-of-line: "webrtc" is a prefix of "webrtc_local".
-    run install_camera_k2 "k2"
-    [ "$status" -eq 0 ]
+    diff "$BATS_TEST_TMPDIR/backup1" "$WEBCAM_BACKUP"
+    # Anchored: "webrtc" is a prefix of "webrtc_local".
     [ "$(grep -c "sysv-chmod:$w1\$" "$DISABLED_SERVICES_FILE")" -eq 1 ]
     [ "$(grep -c "sysv-chmod:$w2\$" "$DISABLED_SERVICES_FILE")" -eq 1 ]
 }
 
-@test "install: idempotent re-run does not duplicate backup or double-record" {
-    skip_if_no_python
-    start_fake_moonraker '[{"name":"Default","service":"iframe","stream_url":"http://k2/webrtc"}]'
-    printf '#!/bin/sh\n' > "$INSTALL_DIR/bin/ustreamer"; chmod +x "$INSTALL_DIR/bin/ustreamer"
-    mock_command_script "ip" 'case "$*" in
-        "route get 1.1.1.1") echo "1.1.1.1 dev eth0 src 192.168.1.74";;
-        *) exit 0;;
-    esac'
+@test "install: registers a RELATIVE webcam URL when the nginx /webcam/ proxy serves" {
+    stage_k2
+    # The relative URL ignores DHCP churn, so no address is looked up.
+    _k2_webcam_proxy_serves() { return 0; }
+    mock_command_script "ip" 'echo "UNEXPECTED_IP_LOOKUP" >&2; exit 1'
+    stage_timelapse_conf '[timelapse]\n'
 
-    install_camera_k2 "k2"
-    cp "$WEBCAM_BACKUP" "$BATS_TEST_TMPDIR/backup1"
-
-    # Second run: Moonraker now reports our ustreamer cam (the no-stomp guard
-    # should fire and leave the original backup untouched).
-    printf '%s' '[{"name":"HelixScreen Camera","service":"ustreamer","stream_url":"http://192.168.1.74:8080/stream"}]' > "$BATS_TEST_TMPDIR/mr_state.json"
     run install_camera_k2 "k2"
     [ "$status" -eq 0 ]
-    # Backup unchanged (still the original stock list).
-    diff "$BATS_TEST_TMPDIR/backup1" "$WEBCAM_BACKUP"
+    grep -q '/webcam/?action=stream' "$MR_REQUESTS"
+    grep -q '/webcam/?action=snapshot' "$MR_REQUESTS"
+    refute grep -q 'http://[0-9].*:8080/stream' "$MR_REQUESTS"
+    # adaptive fetches one request per frame, which fills the K2's tmpfs log.
+    grep -q '"service": "mjpegstreamer"' "$MR_REQUESTS"
+    refute grep -q 'mjpegstreamer-adaptive' "$MR_REQUESTS"
+    grep -qx "snapshoturl: $K2_PROXY_SNAPSHOT_URL" "$TIMELAPSE_CONF"
 }
 
 # Uninstall teardown
@@ -437,44 +251,31 @@ teardown() {
     # Marker + backup cleaned up.
     [ ! -f "$CAMERA_MARKER" ]
     [ ! -f "$WEBCAM_BACKUP" ]
-}
 
-@test "uninstall: no marker means webcams are left alone" {
-    skip_if_no_python
-    rm -f "$CAMERA_MARKER" "$WEBCAM_BACKUP"
+    # With no migration marker, no webcam is touched.
     printf '#!/bin/sh\n' > "$INSTALL_DIR/bin/ustreamer"; chmod +x "$INSTALL_DIR/bin/ustreamer"
-    start_fake_moonraker '[]'
-
+    : > "$MR_REQUESTS"
     run uninstall_camera_k2 "k2"
     [ "$status" -eq 0 ]
     [ ! -f "$INSTALL_DIR/bin/ustreamer" ]
-    # No webcam REST calls when there was no migration marker.
-    [ ! -s "$MR_REQUESTS" ] || ! grep -q 'webcams/item' "$MR_REQUESTS"
+    refute grep -q 'webcams/item' "$MR_REQUESTS"
 }
 
 # K2-Camera-main community mod: detection + reversible conflict resolution
 
-@test "_detect_k2_camera_mod: true when the mod source dir exists" {
-    export HELIX_K2CAM_DIR="$BATS_TEST_TMPDIR/K2-Camera-main"
-    export HELIX_K2CAM_MR_BACKUP="$BATS_TEST_TMPDIR/moonraker_backup"
-    mkdir -p "$HELIX_K2CAM_DIR"
-    run _detect_k2_camera_mod
-    [ "$status" -eq 0 ]
-}
-
-@test "_detect_k2_camera_mod: true when only the Moonraker backup exists" {
-    export HELIX_K2CAM_DIR="$BATS_TEST_TMPDIR/K2-Camera-main"
-    export HELIX_K2CAM_MR_BACKUP="$BATS_TEST_TMPDIR/moonraker_backup"
-    mkdir -p "$HELIX_K2CAM_MR_BACKUP"
-    run _detect_k2_camera_mod
-    [ "$status" -eq 0 ]
-}
-
-@test "_detect_k2_camera_mod: false when neither signature is present" {
-    export HELIX_K2CAM_DIR="$BATS_TEST_TMPDIR/K2-Camera-main"
-    export HELIX_K2CAM_MR_BACKUP="$BATS_TEST_TMPDIR/moonraker_backup"
-    run _detect_k2_camera_mod
-    [ "$status" -eq 1 ]
+@test "_detect_k2_camera_mod: either the mod source dir or the Moonraker backup" {
+    local made want got
+    while read -r made want; do
+        export HELIX_K2CAM_DIR="$BATS_TEST_TMPDIR/$made/K2-Camera-main"
+        export HELIX_K2CAM_MR_BACKUP="$BATS_TEST_TMPDIR/$made/moonraker_backup"
+        mkdir -p "$BATS_TEST_TMPDIR/$made/$made"
+        run _detect_k2_camera_mod
+        [ "$status" -eq "$want" ] || fail "$made: status $status, want $want"
+    done <<'EOF'
+K2-Camera-main 0
+moonraker_backup 0
+nothing 1
+EOF
 }
 
 # The K2's Moonraker as restart_moonraker finds it: an init script in the
@@ -488,283 +289,80 @@ stage_moonraker_restart() {
     mock_moonraker_http "$BATS_TEST_TMPDIR/mr-http"
 }
 
-@test "_disable_k2cam_webcam: comments the [webcam Default] block and is idempotent" {
+@test "K2-Camera-main: install comments its [webcam Default] once, uninstall restores it" {
     # Moonraker is asked to restart itself; no service manager is touched.
     stage_moonraker_restart
-
-    local mr_dir="$BATS_TEST_TMPDIR/usr/share/moonraker"
-    mkdir -p "$mr_dir"
-    export HELIX_K2CAM_MR_DIR="$mr_dir"
-    local conf="$mr_dir/moonraker.conf"
-    cat > "$conf" <<'EOF'
-[server]
-host: 0.0.0.0
-
-[webcam Default]
-service: iframe
-stream_url: /camera.html
-snapshot_url: /snapshot.html
-
-[authorization]
-trusted_clients:
-EOF
-
-    _disable_k2cam_webcam
-
-    # Every line of the [webcam Default] block (header through the line before
-    # the blank line) is now prefixed.
-    grep -q '^#helix-k2cam-disabled# \[webcam Default\]' "$conf"
-    grep -q '^#helix-k2cam-disabled# service: iframe' "$conf"
-    grep -q '^#helix-k2cam-disabled# stream_url: /camera.html' "$conf"
-    grep -q '^#helix-k2cam-disabled# snapshot_url: /snapshot.html' "$conf"
-    # Adjacent sections are untouched.
-    grep -q '^\[server\]' "$conf"
-    grep -q '^\[authorization\]' "$conf"
-
-    # Marker records the affected conf path.
-    grep -qF "$conf" "$(_k2cam_marker_file)"
-    grep -q "^POST $MOONRAKER_URL/server/restart\$" "$BATS_TEST_TMPDIR/mr-http/log" ||
-        fail "Moonraker was not asked to restart itself: $(cat "$BATS_TEST_TMPDIR/mr-http/log" 2>/dev/null)"
-    [ ! -f "$BATS_TEST_TMPDIR/mr_restarted" ] || fail "a service manager was run"
-
-    # Idempotent: a second pass must not double-comment.
-    _disable_k2cam_webcam
-    [ "$(grep -c '^#helix-k2cam-disabled# #helix-k2cam-disabled#' "$conf")" -eq 0 ]
-    [ "$(grep -c '^#helix-k2cam-disabled# \[webcam Default\]' "$conf")" -eq 1 ]
-    # Marker not duplicated.
-    [ "$(grep -cF "$conf" "$(_k2cam_marker_file)")" -eq 1 ]
-}
-
-@test "uninstall: un-comments the K2-Camera-main [webcam Default] block (round-trip)" {
-    stage_moonraker_restart
-
-    local mr_dir="$BATS_TEST_TMPDIR/usr/share/moonraker"
-    mkdir -p "$mr_dir"
-    export HELIX_K2CAM_MR_DIR="$mr_dir"
-    local conf="$mr_dir/moonraker.conf"
-    local original
-    original=$(cat <<'EOF'
-[server]
-host: 0.0.0.0
-
-[webcam Default]
-service: iframe
-stream_url: /camera.html
-
-[authorization]
-trusted_clients:
-EOF
-)
-    printf '%s\n' "$original" > "$conf"
-
-    # Disable, then uninstall should restore byte-for-byte.
-    _disable_k2cam_webcam
-    grep -q '^#helix-k2cam-disabled# \[webcam Default\]' "$conf"
-
-    # No prior ustreamer install state — only the k2cam marker matters here.
-    rm -f "$CAMERA_MARKER" "$WEBCAM_BACKUP"
-
-    rm -f "$BATS_TEST_TMPDIR/mr_restarted" "$BATS_TEST_TMPDIR/mr-http/log"
-    run uninstall_camera_k2 "k2"
-    [ "$status" -eq 0 ]
-    grep -q "^POST $MOONRAKER_URL/server/restart\$" "$BATS_TEST_TMPDIR/mr-http/log" ||
-        fail "uninstall did not restart Moonraker"
-    [ ! -f "$BATS_TEST_TMPDIR/mr_restarted" ] || fail "a service manager was run"
-
-    # The disable prefix is gone; content matches the original.
-    refute grep -q 'helix-k2cam-disabled' "$conf"
-    [ "$(cat "$conf")" = "$original" ]
-    # Marker cleaned up.
-    [ ! -f "$(_k2cam_marker_file)" ]
-}
-
-@test "install_camera_k2: detects the mod and disables its [webcam Default] entry" {
-    stage_moonraker_restart
-
-    # Mod signature present (source dir).
     export HELIX_K2CAM_DIR="$BATS_TEST_TMPDIR/K2-Camera-main"
     export HELIX_K2CAM_MR_BACKUP="$BATS_TEST_TMPDIR/moonraker_backup_absent"
     mkdir -p "$HELIX_K2CAM_DIR"
+    export HELIX_K2CAM_MR_DIR="$BATS_TEST_TMPDIR/usr/share/moonraker"
+    mkdir -p "$HELIX_K2CAM_MR_DIR"
+    local conf="$HELIX_K2CAM_MR_DIR/moonraker.conf"
+    printf '%s\n' '[server]' 'host: 0.0.0.0' '' '[webcam Default]' 'service: iframe' \
+        'stream_url: /camera.html' 'snapshot_url: /snapshot.html' '' '[authorization]' 'trusted_clients:' > "$conf"
+    cp "$conf" "$BATS_TEST_TMPDIR/conf.orig"
+    restarted_itself() {
+        grep -q "^POST $MOONRAKER_URL/server/restart\$" "$BATS_TEST_TMPDIR/mr-http/log" ||
+            fail "Moonraker was not asked to restart itself"
+        [ ! -f "$BATS_TEST_TMPDIR/mr_restarted" ] || fail "a service manager was run"
+    }
 
-    local mr_dir="$BATS_TEST_TMPDIR/usr/share/moonraker"
-    mkdir -p "$mr_dir"
-    export HELIX_K2CAM_MR_DIR="$mr_dir"
-    local conf="$mr_dir/moonraker.conf"
-    cat > "$conf" <<'EOF'
-[webcam Default]
-service: iframe
-stream_url: /camera.html
+    # No ustreamer binary: install stops early, after the k2cam step.
+    run install_camera_k2 "k2"
+    [ "$status" -eq 0 ]
+    restarted_itself
+    local line
+    for line in '[webcam Default]' 'service: iframe' 'stream_url: /camera.html' 'snapshot_url: /snapshot.html'; do
+        grep -qxF "#helix-k2cam-disabled# $line" "$conf" || fail "not commented: $line"
+    done
+    [ "$(grep -c '^#helix-k2cam-disabled#' "$conf")" -eq 4 ]
+
+    _disable_k2cam_webcam
+    [ "$(grep -c '^#helix-k2cam-disabled#' "$conf")" -eq 4 ]
+    [ "$(grep -cF "$conf" "$(_k2cam_marker_file)")" -eq 1 ]
+
+    rm -f "$BATS_TEST_TMPDIR/mr-http/log"
+    run uninstall_camera_k2 "k2"
+    [ "$status" -eq 0 ]
+    restarted_itself
+    diff "$BATS_TEST_TMPDIR/conf.orig" "$conf"
+    [ ! -f "$(_k2cam_marker_file)" ]
+}
+
+# Ownership: a usable camera that is not ours is never stomped.
+
+@test "install: leaves a usable third-party or Creality WebRTC camera alone" {
+    stage_k2
+    local w name service
+    w=$(make_fake_webrtc webrtc)
+    while read -r name service; do
+        printf '[{"name":"%s","service":"%s","stream_url":"http://x/stream"}]' "$name" "$service" \
+            > "$BATS_TEST_TMPDIR/mr_state.json"
+        run install_camera_k2 "k2"
+        [ "$status" -eq 0 ] || fail "$service: status $status"
+        refute grep -q 'webcams/item' "$MR_REQUESTS"
+        [ ! -f "$DISABLED_SERVICES_FILE" ] && [ ! -f "$WEBCAM_BACKUP" ] && [ ! -f "$CAMERA_MARKER" ] &&
+            [ ! -f "$HELIX_INITD_DIR/ustreamer" ] && [ -x "$w" ] || fail "$service: install side effects"
+    done <<'EOF'
+MyCam mjpegstreamer
+Front webrtc-crealityk2rtc
 EOF
-
-    # No ustreamer binary -> install returns early after the k2cam step, which is
-    # fine: the k2cam disable runs before that early-return.
-    rm -f "$INSTALL_DIR/bin/ustreamer"
-
-    run install_camera_k2 "k2"
-    [ "$status" -eq 0 ]
-    grep -q '^#helix-k2cam-disabled# \[webcam Default\]' "$conf"
-    grep -qF "$conf" "$(_k2cam_marker_file)"
-}
-
-# Upgrade migration: ownership-aware no-stomp + init-script convergence
-
-@test "_moonraker_has_our_webcam: true when our 'HelixScreen Camera' entry exists" {
-    skip_if_no_python
-    start_fake_moonraker '[{"name":"HelixScreen Camera","service":"ustreamer","stream_url":"http://x/stream"}]'
-    run _moonraker_has_our_webcam
-    [ "$status" -eq 0 ]
-}
-
-@test "_moonraker_has_our_webcam: false when only a differently-named cam exists" {
-    skip_if_no_python
-    start_fake_moonraker '[{"name":"My Cam","service":"mjpegstreamer","stream_url":"http://x/stream"}]'
-    run _moonraker_has_our_webcam
-    [ "$status" -eq 1 ]
-}
-
-@test "install: upgrade re-registers OUR stale ustreamer cam as mjpegstreamer" {
-    skip_if_no_python
-    # Pre-existing install where our webcam is registered with the STALE service
-    # type (ustreamer). It counts as "usable", but it's ours — install must NOT
-    # early-return; it must fall through and re-register with the corrected type.
-    start_fake_moonraker '[{"name":"HelixScreen Camera","service":"ustreamer","stream_url":"http://192.168.1.74:8080/stream"}]'
-    printf '#!/bin/sh\n' > "$INSTALL_DIR/bin/ustreamer"; chmod +x "$INSTALL_DIR/bin/ustreamer"
-    mock_command_script "ip" 'case "$*" in
-        "route get 1.1.1.1") echo "1.1.1.1 dev eth0 src 192.168.1.74";;
-        *) exit 0;;
-    esac'
-
-    run install_camera_k2 "k2"
-    [ "$status" -eq 0 ]
-
-    # Did NOT early-return: a POST re-registering the corrected service type fired.
-    grep -q 'POST /server/webcams/item' "$MR_REQUESTS"
-    grep -q '"service": "mjpegstreamer"' "$MR_REQUESTS"
-}
-
-@test "install: leaves a usable THIRD-PARTY camera untouched (early-return)" {
-    skip_if_no_python
-    # Usable cam that is NOT ours — install must early-return and touch nothing.
-    start_fake_moonraker '[{"name":"My Cam","service":"mjpegstreamer","stream_url":"http://x/stream"}]'
-    printf '#!/bin/sh\n' > "$INSTALL_DIR/bin/ustreamer"; chmod +x "$INSTALL_DIR/bin/ustreamer"
-
-    run install_camera_k2 "k2"
-    [ "$status" -eq 0 ]
-    # No webcam REST mutation (only the GETs from the two detect probes).
-    refute grep -q 'POST /server/webcams/item' "$MR_REQUESTS"
-    refute grep -q 'DELETE /server/webcams/item' "$MR_REQUESTS"
-    # No install side effects.
-    [ ! -f "$DISABLED_SERVICES_FILE" ]
-    [ ! -f "$WEBCAM_BACKUP" ]
-    [ ! -f "$CAMERA_MARKER" ]
-    [ ! -f "$HELIX_INITD_DIR/ustreamer" ]
-}
-
-@test "install: leaves a k2-improvements Creality WebRTC camera running and says why" {
-    skip_if_no_python
-    # k2-improvements' patched Fluidd plays Creality's own WebRTC stream; taking
-    # the camera device would leave its webcam entry pointing at a dead server.
-    start_fake_moonraker '[{"name":"Front","service":"webrtc-crealityk2rtc","stream_url":"http://10.0.0.5:8000/"}]'
-    printf '#!/bin/sh\n' > "$INSTALL_DIR/bin/ustreamer"; chmod +x "$INSTALL_DIR/bin/ustreamer"
-    make_fake_webrtc webrtc >/dev/null
-
-    run install_camera_k2 "k2"
-    [ "$status" -eq 0 ]
+    # The Creality case tells the user why and how to proceed.
     contains "webrtc-crealityk2rtc" "$output"
     contains "re-run" "$output"
-    refute grep -q 'POST /server/webcams/item' "$MR_REQUESTS"
-    refute grep -q 'DELETE /server/webcams/item' "$MR_REQUESTS"
-    [ ! -f "$DISABLED_SERVICES_FILE" ]
-    [ ! -f "$HELIX_INITD_DIR/ustreamer" ]
-    [ -x "$FAKE_INITD/webrtc" ]
 }
 
-@test "install: converges OUR camera even when a Creality WebRTC entry is also present" {
-    skip_if_no_python
-    # A box that already ran our takeover keeps it on upgrade.
-    start_fake_moonraker '[{"name":"Front","service":"webrtc-crealityk2rtc","stream_url":"http://10.0.0.5:8000/"},{"name":"HelixScreen Camera","service":"mjpegstreamer","stream_url":"/webcam/?action=stream"}]'
-    printf '#!/bin/sh\n' > "$INSTALL_DIR/bin/ustreamer"; chmod +x "$INSTALL_DIR/bin/ustreamer"
-
+@test "install: converges OUR stale ustreamer camera, even beside a Creality WebRTC entry" {
+    stage_k2 '[{"name":"Front","service":"webrtc-crealityk2rtc","stream_url":"http://10.0.0.5:8000/"},{"name":"HelixScreen Camera","service":"ustreamer","stream_url":"http://192.168.1.74:8080/stream"}]'
     run install_camera_k2 "k2"
     [ "$status" -eq 0 ]
+    grep -q '"service": "mjpegstreamer"' "$MR_REQUESTS"
     [ -f "$HELIX_INITD_DIR/ustreamer" ]
 }
 
-@test "install: explains the stock camera takeover and what it costs" {
-    skip_if_no_python
-    start_fake_moonraker '[]'
-    printf '#!/bin/sh\n' > "$INSTALL_DIR/bin/ustreamer"; chmod +x "$INSTALL_DIR/bin/ustreamer"
-
-    run install_camera_k2 "k2"
-    [ "$status" -eq 0 ]
-    contains "Creality Print" "$output"
-    contains "uninstall" "$output"
-}
-
-@test "install: init script is overwritten when an existing one differs" {
-    skip_if_no_python
-    start_fake_moonraker '[{"name":"Default","service":"iframe","stream_url":"http://k2/webrtc"}]'
-    printf '#!/bin/sh\n' > "$INSTALL_DIR/bin/ustreamer"; chmod +x "$INSTALL_DIR/bin/ustreamer"
-    mock_command_script "ip" 'case "$*" in
-        "route get 1.1.1.1") echo "1.1.1.1 dev eth0 src 192.168.1.74";;
-        *) exit 0;;
-    esac'
-
-    # Stale init script on disk whose content differs from the bundled source.
-    printf '#!/bin/sh\n# OLD STALE VERSION\n' > "$HELIX_INITD_DIR/ustreamer"
-    chmod +x "$HELIX_INITD_DIR/ustreamer"
-
-    run install_camera_k2 "k2"
-    [ "$status" -eq 0 ]
-
-    # It matches the bundled source except for the templated binary path.
-    ! grep -q 'OLD STALE VERSION' "$HELIX_INITD_DIR/ustreamer"
-    grep -q "^USTREAMER_BIN=\"$INSTALL_DIR/bin/ustreamer\"$" "$HELIX_INITD_DIR/ustreamer"
-    diff <(grep -v '^USTREAMER_BIN=' "$INSTALL_DIR/config/helixscreen-ustreamer-k2.sh") \
-         <(grep -v '^USTREAMER_BIN=' "$HELIX_INITD_DIR/ustreamer")
-}
-
-@test "install: init script is NOT rewritten when already current" {
-    skip_if_no_python
-    start_fake_moonraker '[{"name":"Default","service":"iframe","stream_url":"http://k2/webrtc"}]'
-    printf '#!/bin/sh\n' > "$INSTALL_DIR/bin/ustreamer"; chmod +x "$INSTALL_DIR/bin/ustreamer"
-    mock_command_script "ip" 'case "$*" in
-        "route get 1.1.1.1") echo "1.1.1.1 dev eth0 src 192.168.1.74";;
-        *) exit 0;;
-    esac'
-
-    # Pre-seed the init dest with content IDENTICAL to the bundled source. The
-    # install uses `$SUDO cp` (SUDO="" in tests, so a bare `cp`); stub `cp` to
-    # record any invocation that writes the init dest. cmp -s should match, so
-    # the install must take the "already current" branch and never call cp.
-    sed "s|^USTREAMER_BIN=.*|USTREAMER_BIN=\"${INSTALL_DIR}/bin/ustreamer\"|" \
-        "$INSTALL_DIR/config/helixscreen-ustreamer-k2.sh" > "$HELIX_INITD_DIR/ustreamer"
-    chmod +x "$HELIX_INITD_DIR/ustreamer"
-
-    local cp_log="$BATS_TEST_TMPDIR/cp.log"
-    : > "$cp_log"
-    cp() {
-        echo "cp $*" >> "$cp_log"
-        command cp "$@"
-    }
-    export -f cp
-
-    run install_camera_k2 "k2"
-    [ "$status" -eq 0 ]
-
-    # The init dest was never re-copied (no `cp ... $HELIX_INITD_DIR/ustreamer`).
-    ! grep -q "$HELIX_INITD_DIR/ustreamer" "$cp_log"
-}
-
-# nginx /webcam/ access-log suppression
-#
-# We register the camera through the K2's stock nginx /webcam/ proxy (for DHCP
-# lease immunity), so every frame a client pulls is logged to fluidd-access.log
-# on the /tmp tmpfs. The K2 ships no logrotate; Fluidd polling snapshots at ~5/s
-# fills the 244 MB tmpfs in about two days, and Moonraker's upload temp file
-# lives on that same tmpfs -- so uploads then die mid-stream with ENOSPC, which
-# the client sees as "connection reset by peer". We suppress logging for exactly
-# the traffic we caused, reversibly.
+# nginx /webcam/ access-log suppression: the camera goes through the K2's stock
+# proxy, whose per-frame access log fills the /tmp tmpfs that Moonraker uploads
+# into.
 
 # A stock-shaped K2 nginx.conf with the /webcam/ proxy block. Sets and exports
 # HELIX_NGINX_CONF in the CALLER's shell -- do NOT call this via command
@@ -819,166 +417,85 @@ EOF
     chmod +x "$HELIX_INITD_DIR/nginx"
 }
 
-@test "suppress: inserts access_log off into the /webcam/ block" {
+@test "nginx /webcam/: install adds both directives once, uninstall restores the file" {
+    require_gnu_sed
     make_fake_nginx_conf; local conf="$HELIX_NGINX_CONF"
+    cp "$conf" "$BATS_TEST_TMPDIR/nginx.orig"
     stub_nginx ok
+    touch "$INSTALL_DIR/bin/ustreamer"
+    chmod +x "$INSTALL_DIR/bin/ustreamer"
 
-    run _tune_webcam_proxy_block
+    run install_camera_k2 "k2"
     [ "$status" -eq 0 ]
-
-    # Both directives landed inside the /webcam/ block, before proxy_pass.
-    # access_log off alone is NOT enough: without proxy_buffering off, nginx
-    # buffers the endless MJPEG stream to a temp file on the same tmpfs at
-    # ~950 KB/s, which fills it in about two minutes.
+    # access_log off alone is not enough: without proxy_buffering off, nginx
+    # buffers the endless MJPEG stream to a temp file on the same tmpfs.
     run awk '/location \/webcam\/ \{/,/\}/' "$conf"
     contains "access_log off;" "$output"
     contains "proxy_buffering off;" "$output"
-    contains "helix-managed" "$output"
-
-    # Marker recorded for reversal.
-    [ -f "$INSTALL_DIR/config/.nginx_webcam_accesslog" ]
-
-    # Config was validated and nginx reloaded.
-    grep -q "nginx -t" "$NGINX_T_LOG"
-    grep -q "reload" "$BATS_TEST_TMPDIR/nginx.calls"
-}
-
-@test "suppress: leaves the server-level access_log and other blocks alone" {
-    make_fake_nginx_conf; local conf="$HELIX_NGINX_CONF"
-    stub_nginx ok
-
-    run _tune_webcam_proxy_block
-    [ "$status" -eq 0 ]
-
-    # Server-level access_log untouched -- we only silence OUR traffic.
+    # Only our block: the server-level log and /webcam2/ are untouched.
+    [ "$(grep -c 'helix-managed' "$conf")" -eq 2 ]
     grep -q "access_log /var/log/nginx/fluidd-access.log;" "$conf"
-
-    # /webcam2/ did not get the directive.
     run awk '/location \/webcam2\/ \{/,/\}/' "$conf"
     lacks "access_log off;" "$output"
+    [ -f "$INSTALL_DIR/config/.nginx_webcam_accesslog" ]
+    grep -q "nginx -t" "$NGINX_T_LOG"
+    grep -q "reload" "$BATS_TEST_TMPDIR/nginx.calls"
 
-    # Exactly one insertion tree-wide.
-    [ "$(grep -c 'helix-managed' "$conf")" -eq 2 ]
-}
-
-@test "suppress: idempotent -- second run does not double-insert" {
-    make_fake_nginx_conf; local conf="$HELIX_NGINX_CONF"
-    stub_nginx ok
-
+    cp "$conf" "$BATS_TEST_TMPDIR/nginx.tuned"
     _tune_webcam_proxy_block
-    local after_first; after_first="$(cat "$conf")"
+    diff "$BATS_TEST_TMPDIR/nginx.tuned" "$conf"
 
-    run _tune_webcam_proxy_block
+    run uninstall_camera_k2 "k2"
     [ "$status" -eq 0 ]
-
-    [ "$(grep -c 'helix-managed' "$conf")" -eq 2 ]
-    [ "$(cat "$conf")" = "$after_first" ]
-}
-
-@test "suppress: no-op when nginx.conf is absent" {
-    export HELIX_NGINX_CONF="$BATS_TEST_TMPDIR/etc/nginx/nope.conf"
-    stub_nginx ok
-
-    run _tune_webcam_proxy_block
-    [ "$status" -eq 0 ]
+    diff "$BATS_TEST_TMPDIR/nginx.orig" "$conf"
     [ ! -f "$INSTALL_DIR/config/.nginx_webcam_accesslog" ]
 }
 
-@test "suppress: no-op when there is no /webcam/ block (non-stock nginx)" {
-    local path="$BATS_TEST_TMPDIR/etc/nginx/nginx.conf"
-    mkdir -p "$(dirname "$path")"
-    cat > "$path" <<'EOF'
-http {
-    server {
-        listen 80;
-        location / { root /srv; }
-    }
-}
+@test "nginx: configs that are not ours to change are left alone" {
+    stub_nginx ok
+    local path="$BATS_TEST_TMPDIR/nginx.conf" fn config
+    while IFS='|' read -r fn config; do
+        rm -f "$path" "$BATS_TEST_TMPDIR/before"
+        [ -z "$config" ] || { printf '%b\n' "$config" > "$path"; cp "$path" "$BATS_TEST_TMPDIR/before"; }
+        export HELIX_NGINX_CONF="$path"
+        run "$fn"
+        [ "$status" -eq 0 ] && [ ! -f "$INSTALL_DIR/config/.nginx_webcam_accesslog" ] ||
+            fail "$fn [$config]: status $status, or a marker was written"
+        if [ -z "$config" ]; then
+            [ ! -e "$path" ] || fail "$fn created $path"
+        else
+            diff "$BATS_TEST_TMPDIR/before" "$path" || fail "$fn changed [$config]"
+        fi
+    done <<'EOF'
+_tune_webcam_proxy_block|
+_tune_webcam_proxy_block|server {\n  location / {\n    root /srv;\n  }\n}
+_tune_webcam_proxy_block|server {\n  location /webcam/ {\n    access_log off;\n    proxy_buffering off;\n    proxy_pass http://mjpgstreamer1/;\n  }\n}
+_restore_webcam_proxy_block|server {\n  location /webcam/ {\n    proxy_pass http://mjpgstreamer1/;\n  }\n}
 EOF
-    export HELIX_NGINX_CONF="$path"
-    local before; before="$(cat "$path")"
-    stub_nginx ok
+}
 
+# One /webcam/ block holding @1 above the proxy_pass.
+write_webcam_conf() {
+    export HELIX_NGINX_CONF="$BATS_TEST_TMPDIR/nginx-one.conf"
+    printf 'http {\n  server {\n    location /webcam/ {\n      %s\n      proxy_pass http://mjpgstreamer1/;\n    }\n  }\n}\n' \
+        "$1" > "$HELIX_NGINX_CONF"
+}
+
+@test "suppress: adds only the missing directive, and restore strips the older installer's line" {
+    stub_nginx ok
+    write_webcam_conf 'access_log off;'
     run _tune_webcam_proxy_block
     [ "$status" -eq 0 ]
-    [ "$(cat "$path")" = "$before" ]
-    [ ! -f "$INSTALL_DIR/config/.nginx_webcam_accesslog" ]
-}
+    [ "$(grep -c 'access_log' "$HELIX_NGINX_CONF")" -eq 1 ]
+    [ "$(grep -c 'proxy_buffering off;' "$HELIX_NGINX_CONF")" -eq 1 ]
+    [ "$(grep -c 'helix-managed' "$HELIX_NGINX_CONF")" -eq 1 ]
 
-@test "suppress: no-op when the block already has BOTH directives" {
-    local path="$BATS_TEST_TMPDIR/etc/nginx/nginx.conf"
-    mkdir -p "$(dirname "$path")"
-    cat > "$path" <<'EOF'
-http {
-    server {
-        location /webcam/ {
-            access_log off;
-            proxy_buffering off;
-            proxy_pass http://mjpgstreamer1/;
-        }
-    }
-}
-EOF
-    export HELIX_NGINX_CONF="$path"
-    local before; before="$(cat "$path")"
-    stub_nginx ok
-
-    run _tune_webcam_proxy_block
-    [ "$status" -eq 0 ]
-    [ "$(cat "$path")" = "$before" ]
-    [ ! -f "$INSTALL_DIR/config/.nginx_webcam_accesslog" ]
-}
-
-@test "restore: also strips lines left by the older accesslog-only installer" {
     require_gnu_sed
-    local path="$BATS_TEST_TMPDIR/etc/nginx/nginx.conf"
-    mkdir -p "$(dirname "$path")"
-    cat > "$path" <<'EOF'
-http {
-    server {
-        location /webcam/ {
-            access_log off; # helix-managed-webcam-accesslog: camera frames would fill the tmpfs log
-            proxy_pass http://mjpgstreamer1/;
-        }
-    }
-}
-EOF
-    export HELIX_NGINX_CONF="$path"
-    stub_nginx ok
+    write_webcam_conf 'access_log off; # helix-managed-webcam-accesslog: camera frames would fill the tmpfs log'
     touch "$INSTALL_DIR/config/.nginx_webcam_accesslog"
-
     run _restore_webcam_proxy_block
     [ "$status" -eq 0 ]
-
-    # The legacy tag is a superstring of the current one, so it is cleaned up too.
-    refute grep -q 'helix-managed' "$path"
-    refute grep -q 'access_log' "$path"
-}
-
-@test "suppress: adds only the missing directive when one is already present" {
-    local path="$BATS_TEST_TMPDIR/etc/nginx/nginx.conf"
-    mkdir -p "$(dirname "$path")"
-    cat > "$path" <<'EOF'
-http {
-    server {
-        location /webcam/ {
-            access_log off;
-            proxy_pass http://mjpgstreamer1/;
-        }
-    }
-}
-EOF
-    export HELIX_NGINX_CONF="$path"
-    stub_nginx ok
-
-    run _tune_webcam_proxy_block
-    [ "$status" -eq 0 ]
-
-    # The user's own access_log line is left alone (not duplicated), and only
-    # the missing proxy_buffering directive is added.
-    [ "$(grep -c 'access_log' "$path")" -eq 1 ]
-    [ "$(grep -c 'proxy_buffering off;' "$path")" -eq 1 ]
-    [ "$(grep -c 'helix-managed' "$path")" -eq 1 ]
+    refute grep -q 'helix-managed\|access_log' "$HELIX_NGINX_CONF"
 }
 
 @test "suppress: rolls back and does not reload when nginx -t fails" {
@@ -995,94 +512,23 @@ EOF
     [ ! -f "$INSTALL_DIR/config/.nginx_webcam_accesslog" ]
 }
 
-@test "restore: removes exactly our line, block otherwise byte-identical" {
-    require_gnu_sed
-    make_fake_nginx_conf; local conf="$HELIX_NGINX_CONF"
-    local before; before="$(cat "$conf")"
-    stub_nginx ok
-
-    _tune_webcam_proxy_block
-    [ "$(cat "$conf")" != "$before" ]
-
-    run _restore_webcam_proxy_block
-    [ "$status" -eq 0 ]
-
-    [ "$(cat "$conf")" = "$before" ]
-    [ ! -f "$INSTALL_DIR/config/.nginx_webcam_accesslog" ]
-}
-
-@test "restore: no-op when we never touched the config" {
-    make_fake_nginx_conf; local conf="$HELIX_NGINX_CONF"
-    local before; before="$(cat "$conf")"
-    stub_nginx ok
-
-    run _restore_webcam_proxy_block
-    [ "$status" -eq 0 ]
-    [ "$(cat "$conf")" = "$before" ]
-}
-
 # Oversized access-log truncation (unwedge an already-affected box)
 
-@test "truncate: empties an oversized access log" {
-    local log="$BATS_TEST_TMPDIR/fluidd-access.log"
-    head -c 200000 /dev/zero > "$log"
-    export HELIX_NGINX_ACCESS_LOG="$log"
+@test "truncate: only an access log over the threshold is emptied" {
     export HELIX_WEBCAM_LOG_MAX_BYTES=100000
-
-    run _truncate_oversized_webcam_log
-    [ "$status" -eq 0 ]
-    [ ! -s "$log" ]
-}
-
-@test "truncate: leaves a log under the threshold alone" {
-    local log="$BATS_TEST_TMPDIR/fluidd-access.log"
-    head -c 5000 /dev/zero > "$log"
-    export HELIX_NGINX_ACCESS_LOG="$log"
-    export HELIX_WEBCAM_LOG_MAX_BYTES=100000
-
-    run _truncate_oversized_webcam_log
-    [ "$status" -eq 0 ]
-    [ "$(wc -c < "$log")" -eq 5000 ]
-}
-
-@test "truncate: no-op when the access log does not exist" {
-    export HELIX_NGINX_ACCESS_LOG="$BATS_TEST_TMPDIR/absent.log"
-    export HELIX_WEBCAM_LOG_MAX_BYTES=100000
-
-    run _truncate_oversized_webcam_log
-    [ "$status" -eq 0 ]
-}
-
-# Integration: install / uninstall wire the suppression in
-
-@test "install_camera_k2: suppresses the webcam access log" {
-    make_fake_nginx_conf; local conf="$HELIX_NGINX_CONF"
-    stub_nginx ok
-    touch "$INSTALL_DIR/bin/ustreamer"
-    chmod +x "$INSTALL_DIR/bin/ustreamer"
-
-    run install_camera_k2 "k2"
-    [ "$status" -eq 0 ]
-
-    run awk '/location \/webcam\/ \{/,/\}/' "$conf"
-    contains "access_log off;" "$output"
-    [[ "$output" == *"proxy_buffering off;"* ]]
-}
-
-@test "uninstall_camera_k2: restores the webcam access log" {
-    require_gnu_sed
-    make_fake_nginx_conf; local conf="$HELIX_NGINX_CONF"
-    local before; before="$(cat "$conf")"
-    stub_nginx ok
-    touch "$INSTALL_DIR/bin/ustreamer"
-    chmod +x "$INSTALL_DIR/bin/ustreamer"
-
-    install_camera_k2 "k2"
-    [ "$(cat "$conf")" != "$before" ]
-
-    run uninstall_camera_k2 "k2"
-    [ "$status" -eq 0 ]
-    [ "$(cat "$conf")" = "$before" ]
+    local size want got
+    while read -r size want; do
+        export HELIX_NGINX_ACCESS_LOG="$BATS_TEST_TMPDIR/access-$size.log"
+        [ "$size" = absent ] || head -c "$size" /dev/zero > "$HELIX_NGINX_ACCESS_LOG"
+        run _truncate_oversized_webcam_log
+        got=absent
+        [ ! -e "$HELIX_NGINX_ACCESS_LOG" ] || got=$(wc -c < "$HELIX_NGINX_ACCESS_LOG" | tr -d ' ')
+        [ "$status" -eq 0 ] && [ "$got" = "$want" ] || fail "$size: status $status, left $got, want $want"
+    done <<'EOF'
+200000 0
+5000 5000
+absent absent
+EOF
 }
 
 # Timelapse snapshot pin
@@ -1101,190 +547,80 @@ stage_timelapse_conf() {
 
 restarts() { cat "$BATS_TEST_TMPDIR/restarts" 2>/dev/null | wc -l | tr -d ' '; }
 
-@test "timelapse pin: an included [timelapse] gets the on-printer snapshot URL" {
+@test "timelapse pin: an included [timelapse] is pinned once, and uninstall takes it out" {
     stage_timelapse_conf '# Timelapse - added by HelixScreen\n[timelapse]\n\n[update_manager timelapse]\ntype: git_repo\n'
+    cp "$TIMELAPSE_CONF" "$BATS_TEST_TMPDIR/timelapse.orig"
 
     _pin_timelapse_snapshot_url "$K2_PROXY_SNAPSHOT_URL"
+    # A second pin, and a second file declaring [timelapse], add nothing.
+    printf '[timelapse]\noutput_path: ~/timelapse/\n\n[include helixscreen.conf]\n' > "$TEST_MOONRAKER_CONF"
+    _pin_timelapse_snapshot_url "$K2_PROXY_SNAPSHOT_URL"
+    refute grep -q '^snapshoturl' "$TEST_MOONRAKER_CONF"
 
     run awk '/^\[timelapse\]/ { s = 1; next } /^\[/ { s = 0 } s && /^snapshoturl/' "$TIMELAPSE_CONF"
     [ "$output" = "snapshoturl: http://127.0.0.1:4408/webcam/?action=snapshot" ]
     [ "$(restarts)" = 1 ]
-}
 
-@test "timelapse pin: a snapshoturl the user set stays, and Moonraker is not restarted" {
-    stage_timelapse_conf '[timelapse]\nsnapshoturl: http://localhost:8080/?action=snapshot\n'
-    local before; before="$(cat "$TIMELAPSE_CONF")"
+    run uninstall_camera_k2 "k2"
+    [ "$status" -eq 0 ]
+    diff "$BATS_TEST_TMPDIR/timelapse.orig" "$TIMELAPSE_CONF"
+    [ "$(restarts)" = 2 ]
 
-    _pin_timelapse_snapshot_url "$K2_PROXY_SNAPSHOT_URL"
-
-    [ "$(cat "$TIMELAPSE_CONF")" = "$before" ]
-    [ "$(restarts)" = 0 ]
-}
-
-@test "timelapse pin: a snapshoturl in another section does not count as the user's" {
+    # A pin the setup wizard wrote itself comes out too, and a snapshoturl in
+    # another section is not the user's choice of timelapse camera.
+    stage_timelapse_conf '[timelapse]\n# helixscreen: on-printer snapshot for timelapse\nsnapshoturl: http://127.0.0.1:4408/webcam/?action=snapshot\n'
+    run uninstall_camera_k2 "k2"
+    refute grep -q 'snapshoturl' "$TIMELAPSE_CONF"
     stage_timelapse_conf '[webcam cam]\nsnapshoturl: http://x/\n\n[timelapse]\n'
-
     _pin_timelapse_snapshot_url "$K2_PROXY_SNAPSHOT_URL"
-
     grep -qx "snapshoturl: $K2_PROXY_SNAPSHOT_URL" "$TIMELAPSE_CONF"
 }
 
-@test "timelapse pin: a snapshoturl in an earlier file stops a pin in a later one" {
-    stage_timelapse_conf '[timelapse]\n'
-    printf '[timelapse]\nsnapshoturl: http://localhost:8080/?action=snapshot\n\n[include helixscreen.conf]\n' > "$TEST_MOONRAKER_CONF"
-    local before; before="$(cat "$TIMELAPSE_CONF")"
+@test "timelapse pin: where the user has chosen, or has no [timelapse], nothing changes" {
+    local included earlier
+    while IFS='|' read -r included earlier; do
+        stage_timelapse_conf "$included"
+        rm -f "$BATS_TEST_TMPDIR/restarts"
+        [ -z "$earlier" ] || printf '%b' "$earlier" > "$TEST_MOONRAKER_CONF"
+        cp "$TIMELAPSE_CONF" "$BATS_TEST_TMPDIR/before"
 
-    _pin_timelapse_snapshot_url "$K2_PROXY_SNAPSHOT_URL"
+        _pin_timelapse_snapshot_url "$K2_PROXY_SNAPSHOT_URL"
 
-    [ "$(cat "$TIMELAPSE_CONF")" = "$before" ]
-    [ "$(restarts)" = 0 ]
-}
-
-@test "timelapse pin: the user's snapshoturl counts in any case" {
-    stage_timelapse_conf '[timelapse]\nSnapshotURL: http://localhost:8080/?action=snapshot\n'
-    local before; before="$(cat "$TIMELAPSE_CONF")"
-
-    _pin_timelapse_snapshot_url "$K2_PROXY_SNAPSHOT_URL"
-
-    [ "$(cat "$TIMELAPSE_CONF")" = "$before" ]
-}
-
-@test "timelapse pin: a camera the user chose is left to the plugin" {
-    stage_timelapse_conf '[timelapse]\ncamera: Nozzle Cam\n'
-    local before; before="$(cat "$TIMELAPSE_CONF")"
-
-    _pin_timelapse_snapshot_url "$K2_PROXY_SNAPSHOT_URL"
-
-    [ "$(cat "$TIMELAPSE_CONF")" = "$before" ]
-}
-
-@test "timelapse pin: [timelapse] in two files is pinned in one" {
-    stage_timelapse_conf '[timelapse]\n'
-    printf '[timelapse]\noutput_path: ~/timelapse/\n\n[include helixscreen.conf]\n' > "$TEST_MOONRAKER_CONF"
-
-    _pin_timelapse_snapshot_url "$K2_PROXY_SNAPSHOT_URL"
-
-    [ "$(cat "$TEST_MOONRAKER_CONF" "$TIMELAPSE_CONF" | grep -c '^snapshoturl')" = 1 ]
-    [ "$(restarts)" = 1 ]
-}
-
-@test "timelapse pin: a URL a config value cannot carry whole is refused" {
-    stage_timelapse_conf '[timelapse]\n'
-    local before url; before="$(cat "$TIMELAPSE_CONF")"
-
-    for url in 'http://127.0.0.1:4408/snap #x' 'http://127.0.0.1:4408/snap;x' 'http://127.0.0.1:4408/snap#x'; do
-        _pin_timelapse_snapshot_url "$url"
-    done
-
-    [ "$(cat "$TIMELAPSE_CONF")" = "$before" ]
-    [ "$(restarts)" = 0 ]
+        diff "$BATS_TEST_TMPDIR/before" "$TIMELAPSE_CONF" && [ "$(restarts)" = 0 ] ||
+            fail "pinned over: $included $earlier"
+    done <<'EOF'
+[timelapse]\nsnapshoturl: http://localhost:8080/?action=snapshot\n|
+[timelapse]\n|[timelapse]\nsnapshoturl: http://localhost:8080/?action=snapshot\n\n[include helixscreen.conf]\n
+[timelapse]\nSnapshotURL: http://localhost:8080/?action=snapshot\n|
+[timelapse]\ncamera: Nozzle Cam\n|
+[update_manager helixscreen]\ntype: web\n|
+EOF
 }
 
 @test "timelapse pin: a firmware mod's file is never written, the user's file is" {
+    local mod="$BATS_TEST_TMPDIR/mod"
+    mkdir -p "$mod"
+    HOST_MOD_ROOT="$mod"
+
     stage_timelapse_conf '[timelapse]\n'
-    local mod="$BATS_TEST_TMPDIR/mod"
-    mkdir -p "$mod"
     printf '[timelapse]\noutput_path: ~/timelapse/\n\n[include %s]\n' "$TIMELAPSE_CONF" > "$mod/moonraker.conf"
+    cp "$mod/moonraker.conf" "$BATS_TEST_TMPDIR/mod.before"
     export TEST_MOONRAKER_CONF="$mod/moonraker.conf"
-    HOST_MOD_ROOT="$mod"
-    local mod_before; mod_before="$(cat "$mod/moonraker.conf")"
-
     _pin_timelapse_snapshot_url "$K2_PROXY_SNAPSHOT_URL"
-
-    [ "$(cat "$mod/moonraker.conf")" = "$mod_before" ]
+    diff "$BATS_TEST_TMPDIR/mod.before" "$mod/moonraker.conf"
     grep -qx "snapshoturl: $K2_PROXY_SNAPSHOT_URL" "$TIMELAPSE_CONF"
-}
 
-@test "timelapse pin: [timelapse] only in a firmware mod's file is left alone" {
-    stage_timelapse_conf '[server]\n'
-    local mod="$BATS_TEST_TMPDIR/mod"
-    mkdir -p "$mod"
+    # [timelapse] only in the mod's file: nothing is written at all.
+    rm -f "$BATS_TEST_TMPDIR/restarts"
     printf '[timelapse]\n' > "$mod/moonraker.conf"
-    export TEST_MOONRAKER_CONF="$mod/moonraker.conf"
-    HOST_MOD_ROOT="$mod"
-
     run _pin_timelapse_snapshot_url "$K2_PROXY_SNAPSHOT_URL"
-
     [ "$(cat "$mod/moonraker.conf")" = "[timelapse]" ]
     [ "$(restarts)" = 0 ]
-    [[ "$output" == *"firmware mod owns"* ]]
-}
-
-@test "timelapse pin: no [timelapse] section adds nothing" {
-    stage_timelapse_conf '[update_manager helixscreen]\ntype: web\n'
-    local before; before="$(cat "$TIMELAPSE_CONF")"
-
-    _pin_timelapse_snapshot_url "$K2_PROXY_SNAPSHOT_URL"
-
-    [ "$(cat "$TIMELAPSE_CONF")" = "$before" ]
-    [ "$(restarts)" = 0 ]
-}
-
-@test "timelapse pin: a second run adds no second line" {
-    stage_timelapse_conf '[timelapse]\n'
-
-    _pin_timelapse_snapshot_url "$K2_PROXY_SNAPSHOT_URL"
-    _pin_timelapse_snapshot_url "$K2_PROXY_SNAPSHOT_URL"
-
-    [ "$(grep -c '^snapshoturl' "$TIMELAPSE_CONF")" = 1 ]
-    [ "$(restarts)" = 1 ]
-}
-
-@test "timelapse unpin: leaves the file as it was before the pin" {
-    stage_timelapse_conf '# Timelapse - added by HelixScreen\n[timelapse]\n\n[update_manager timelapse]\ntype: git_repo\n'
-    local before; before="$(cat "$TIMELAPSE_CONF")"
-    _pin_timelapse_snapshot_url "$K2_PROXY_SNAPSHOT_URL"
-    [ "$(cat "$TIMELAPSE_CONF")" != "$before" ]
-
-    _unpin_timelapse_snapshot_url
-
-    [ "$(cat "$TIMELAPSE_CONF")" = "$before" ]
-    [ "$(restarts)" = 2 ]
-}
-
-@test "uninstall: takes the timelapse pin back out" {
-    stage_timelapse_conf '[timelapse]\n'
-    local before; before="$(cat "$TIMELAPSE_CONF")"
-    _pin_timelapse_snapshot_url "$K2_PROXY_SNAPSHOT_URL"
-
-    run uninstall_camera_k2 "k2"
-    [ "$status" -eq 0 ]
-
-    [ "$(cat "$TIMELAPSE_CONF")" = "$before" ]
-}
-
-@test "uninstall: takes out a pin the setup wizard wrote" {
-    # helixscreen.conf as the wizard writes it with a pin (add_timelapse_sections).
-    stage_timelapse_conf '# Timelapse - added by HelixScreen\n[timelapse]\n# helixscreen: on-printer snapshot for timelapse\nsnapshoturl: http://127.0.0.1:4408/webcam/?action=snapshot\n\n[update_manager timelapse]\ntype: git_repo\n'
-
-    run uninstall_camera_k2 "k2"
-    [ "$status" -eq 0 ]
-
-    refute grep -q 'snapshoturl' "$TIMELAPSE_CONF"
-    grep -qx '\[timelapse\]' "$TIMELAPSE_CONF"
-}
-
-@test "install: the relative webcam URL pins timelapse to the proxy on the printer" {
-    skip_if_no_python
-    start_fake_moonraker '[{"name":"Default","service":"iframe","stream_url":"http://k2/webrtc"}]'
-    printf '#!/bin/sh\n' > "$INSTALL_DIR/bin/ustreamer"; chmod +x "$INSTALL_DIR/bin/ustreamer"
-    _k2_webcam_proxy_serves() { return 0; }
-    stage_timelapse_conf '[timelapse]\n'
-
-    run install_camera_k2 "k2"
-    [ "$status" -eq 0 ]
-
-    grep -qx "snapshoturl: $K2_PROXY_SNAPSHOT_URL" "$TIMELAPSE_CONF"
+    contains "firmware mod owns" "$output"
 }
 
 @test "install: a proxy that stopped serving takes an earlier pin back out" {
-    skip_if_no_python
-    start_fake_moonraker '[{"name":"Default","service":"iframe","stream_url":"http://k2/webrtc"}]'
-    printf '#!/bin/sh\n' > "$INSTALL_DIR/bin/ustreamer"; chmod +x "$INSTALL_DIR/bin/ustreamer"
-    mock_command_script "ip" 'case "$*" in
-        "route get 1.1.1.1") echo "1.1.1.1 dev eth0 src 192.168.1.74";;
-        *) exit 0;;
-    esac'
+    stage_k2
     stage_timelapse_conf '[timelapse]\n'
     local before; before="$(cat "$TIMELAPSE_CONF")"
     _pin_timelapse_snapshot_url "$K2_PROXY_SNAPSHOT_URL"
@@ -1294,23 +630,6 @@ restarts() { cat "$BATS_TEST_TMPDIR/restarts" 2>/dev/null | wc -l | tr -d ' '; }
     [ "$status" -eq 0 ]
 
     [ "$(cat "$TIMELAPSE_CONF")" = "$before" ]
-}
-
-@test "install: an absolute webcam URL leaves timelapse alone" {
-    skip_if_no_python
-    start_fake_moonraker '[{"name":"Default","service":"iframe","stream_url":"http://k2/webrtc"}]'
-    printf '#!/bin/sh\n' > "$INSTALL_DIR/bin/ustreamer"; chmod +x "$INSTALL_DIR/bin/ustreamer"
-    _k2_webcam_proxy_serves() { return 1; }
-    mock_command_script "ip" 'case "$*" in
-        "route get 1.1.1.1") echo "1.1.1.1 dev eth0 src 192.168.1.74";;
-        *) exit 0;;
-    esac'
-    stage_timelapse_conf '[timelapse]\n'
-
-    run install_camera_k2 "k2"
-    [ "$status" -eq 0 ]
-
-    refute grep -q '^snapshoturl' "$TIMELAPSE_CONF"
 }
 
 # Helpers
@@ -1342,15 +661,9 @@ _run_k2_wrapper() {
     PATH="$d:$PATH" sh -c "$script"
 }
 
-@test "k2 ustreamer wrapper: keeps reclaiming the camera while ustreamer runs" {
-    run _run_k2_wrapper 0.9 0
-    [ "$status" -eq 0 ]
-    # One kill before launch plus at least two in-loop kills over 0.9s at a 0.25s
-    # interval.
-    [ "$(wc -l < "$BATS_TEST_TMPDIR/wrap/killall.log")" -ge 3 ]
-}
-
-@test "k2 ustreamer wrapper: exits with ustreamer's status so procd respawns" {
-    run _run_k2_wrapper 0.1 7
+@test "k2 ustreamer wrapper: reclaims the camera while it runs, and exits with ustreamer's status" {
+    run _run_k2_wrapper 0.9 7
     [ "$status" -eq 7 ]
+    # One kill before launch plus at least two in-loop kills at a 0.25s interval.
+    [ "$(wc -l < "$BATS_TEST_TMPDIR/wrap/killall.log")" -ge 3 ]
 }

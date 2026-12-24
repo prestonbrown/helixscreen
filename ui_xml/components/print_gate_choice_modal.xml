@@ -11,7 +11,10 @@
     <prop name="title" type="string" default=""/>
     <prop name="message" type="string" default=""/>
     <prop name="first_choice" type="string" default=""/>
+    <prop name="first_variant" type="string" default="primary"/>
+    <prop name="first_solid" type="string" default="true"/>
     <prop name="second_choice" type="string" default=""/>
+    <prop name="hide_second" type="string" default="false"/>
     <prop name="proceed" type="string" default=""/>
     <prop name="cancel" type="string" default="Cancel"/>
   </api>
@@ -21,13 +24,14 @@
       <text_body name="gate_choice_message" width="100%" long_mode="wrap" text="$message"/>
     </dialog_frame-body>
     <!-- Left to right: Cancel (btn_quaternary), start as is (btn_tertiary), the
-         second way around (btn_secondary), the first way around (btn_primary).
+         second way around (btn_secondary, absent when there is one), the first way around (btn_primary).
          ESC and a backdrop tap cancel, like the Cancel button. -->
     <dialog_frame-footer>
       <modal_button_row hide_quaternary="false"
                         quaternary_name="btn_quaternary" quaternary_text="$cancel" hide_tertiary="false"
                         tertiary_name="btn_tertiary" tertiary_text="$proceed" secondary_text="$second_choice"
-                        primary_text="$first_choice"/>
+                        hide_secondary="$hide_second" primary_text="$first_choice" primary_variant="$first_variant"
+                        primary_solid="$first_solid"/>
     </dialog_frame-footer>
   </view>
 </component>

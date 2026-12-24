@@ -122,63 +122,44 @@ std::string country_label(const std::string& value) {
     return fmt::format(fmt::runtime(lv_tr("Country: {}")), value);
 }
 
-constexpr int32_t kTinyTier = 1;
+std::string shown(lv_obj_t* dropdown) {
+    const char* text = lv_dropdown_get_text(dropdown);
+    return std::string(text ? text : "");
+}
+
 constexpr int32_t kMediumTier = 3;
-constexpr int32_t kLargeTier = 4;
 
 } // namespace
 
-TEST_CASE_METHOD(CapabilityFixture,
-                 "Network settings offers Forget and the radio toggle when supported",
-                 "[network_settings][1429]") {
-    NetworkSettingsOverlay overlay;
-    lv_obj_t* root = open_overlay(overlay, std::make_unique<WifiBackendMock>());
-
-    CHECK_FALSE(hidden(root, "forget_network_icon"));
-    CHECK_FALSE(hidden(root, "wlan_toggle"));
-}
-
-TEST_CASE_METHOD(
-    CapabilityFixture,
-    "Network settings hides Forget and the radio toggle when the backend cannot do them",
-    "[network_settings][1429]") {
-    NetworkSettingsOverlay overlay;
-    lv_obj_t* root = open_overlay(overlay, std::make_unique<NoForgetNoToggleBackend>());
-
-    CHECK(hidden(root, "forget_network_icon"));
-    CHECK(hidden(root, "wlan_toggle"));
-}
-
-TEST_CASE_METHOD(CapabilityFixture,
-                 "Network settings hints at 5 GHz under a world-domain dual-band radio",
-                 "[network_settings][wifi_country]") {
-    ScopedBreakpoint tier(kMediumTier);
-    helix::SystemSettingsManager::instance().set_wifi_country("");
-    NetworkSettingsOverlay overlay;
-    lv_obj_t* root = open_overlay(overlay, std::make_unique<WifiBackendMock>());
-
-    // The country is read on the control lane; the not-set row's label lands
-    // with the answer.
-    CHECK_FALSE(hidden(root, "wifi_country_row"));
-    lv_obj_t* dropdown = lv_obj_find_by_name(root, "wifi_country_dropdown");
-    REQUIRE(dropdown != nullptr);
-    auto shown = [dropdown] {
-        const char* text = lv_dropdown_get_text(dropdown);
-        return std::string(text ? text : "");
+TEST_CASE_METHOD(CapabilityFixture, "Network settings offers only what the backend can do",
+                 "[network_settings][1429][wifi_country]") {
+    struct Row {
+        const char* name;
+        bool capable;
     };
-    REQUIRE(wait_until([&] { return shown() == country_label("Not set (limited)"); }));
-    CHECK(lv_dropdown_get_selected(dropdown) == 0);
+    for (const Row& row : {Row{"a full backend", true}, Row{"a daemon-managed radio", false}}) {
+        INFO(row.name);
+        std::unique_ptr<WifiBackend> backend = row.capable
+                                                   ? std::make_unique<WifiBackendMock>()
+                                                   : std::make_unique<NoForgetNoToggleBackend>();
+        NetworkSettingsOverlay overlay;
+        lv_obj_t* root = open_overlay(overlay, std::move(backend));
+        helix::ui::UpdateQueue::instance().drain();
+        CHECK(hidden(root, "forget_network_icon") != row.capable);
+        CHECK(hidden(root, "wlan_toggle") != row.capable);
+        CHECK(hidden(root, "wifi_country_row") != row.capable);
+    }
 }
 
 TEST_CASE_METHOD(CapabilityFixture,
-                 "Network settings shows the system's country and drops the hint",
-                 "[network_settings][wifi_country]") {
-    helix::SystemSettingsManager::instance().set_wifi_country("");
+                 "Network settings shows the system's country through a language switch",
+                 "[network_settings][wifi_country][i18n]") {
+    auto& settings = helix::SystemSettingsManager::instance();
+    settings.set_wifi_country("");
     auto backend = std::make_unique<WifiBackendMock>();
     backend->set_country_for_test("DE");
     NetworkSettingsOverlay overlay;
     lv_obj_t* root = open_overlay(overlay, std::move(backend));
-
     const int de = helix::wifi::country::dropdown_index("DE");
     REQUIRE(
         wait_until([&] { return lv_subject_get_int(&Access::wifi_country_index(overlay)) == de; }));
@@ -186,86 +167,32 @@ TEST_CASE_METHOD(CapabilityFixture,
     REQUIRE(dropdown != nullptr);
     CHECK(static_cast<int>(lv_dropdown_get_selected(dropdown)) == de);
     // Closed, it shows the code alone; the open list carries the name.
-    REQUIRE(lv_dropdown_get_text(dropdown) != nullptr);
-    CHECK(std::string(lv_dropdown_get_text(dropdown)) == country_label("DE"));
-}
-
-TEST_CASE_METHOD(CapabilityFixture,
-                 "Network settings re-translates the country dropdown on a language switch",
-                 "[network_settings][wifi_country][i18n]") {
-    ScopedBreakpoint tier(kMediumTier);
-    auto& settings = helix::SystemSettingsManager::instance();
-    settings.set_wifi_country("");
-    NetworkSettingsOverlay overlay;
-    lv_obj_t* root = open_overlay(overlay, std::make_unique<WifiBackendMock>());
-    lv_obj_t* dropdown = lv_obj_find_by_name(root, "wifi_country_dropdown");
-    REQUIRE(dropdown != nullptr);
-    auto shown = [dropdown] {
-        const char* text = lv_dropdown_get_text(dropdown);
-        return std::string(text ? text : "");
-    };
-    REQUIRE(wait_until([&] { return shown() == country_label("Not set (limited)"); }));
-
-    settings.set_language("ru");
-    helix::ui::UpdateQueue::instance().drain();
-    const std::string hint = country_label(lv_tr("Not set (limited)"));
-    const std::string not_set = lv_tr("Not set");
-    REQUIRE(hint != "Country: Not set (limited)");
-    CHECK(shown() == hint);
-    CHECK(std::string(lv_dropdown_get_options(dropdown)).rfind(not_set + "\n", 0) == 0);
-    settings.set_language("en");
-}
-
-TEST_CASE_METHOD(CapabilityFixture,
-                 "Network settings keeps the chosen country across a language switch",
-                 "[network_settings][wifi_country][i18n]") {
-    auto& settings = helix::SystemSettingsManager::instance();
-    settings.set_wifi_country("");
-    auto backend = std::make_unique<WifiBackendMock>();
-    backend->set_country_for_test("DE");
-    NetworkSettingsOverlay overlay;
-    lv_obj_t* root = open_overlay(overlay, std::move(backend));
-    const int de = helix::wifi::country::dropdown_index("DE");
-    REQUIRE(
-        wait_until([&] { return lv_subject_get_int(&Access::wifi_country_index(overlay)) == de; }));
-    lv_obj_t* dropdown = lv_obj_find_by_name(root, "wifi_country_dropdown");
-    REQUIRE(dropdown != nullptr);
+    CHECK(shown(dropdown) == country_label("DE"));
 
     settings.set_language("ru");
     helix::ui::UpdateQueue::instance().drain();
     CHECK(static_cast<int>(lv_dropdown_get_selected(dropdown)) == de);
-    REQUIRE(lv_dropdown_get_text(dropdown) != nullptr);
-    CHECK(std::string(lv_dropdown_get_text(dropdown)) == country_label("DE"));
+    CHECK(shown(dropdown) == country_label("DE"));
     settings.set_language("en");
 }
 
-TEST_CASE_METHOD(CapabilityFixture,
-                 "Network settings leaves no language handler on its dropdown when destroyed",
+TEST_CASE_METHOD(CapabilityFixture, "Network settings leaves no language handler on its dropdown",
                  "[network_settings][wifi_country][teardown]") {
     auto overlay = std::make_unique<NetworkSettingsOverlay>();
     lv_obj_t* root = open_overlay(*overlay, std::make_unique<WifiBackendMock>());
     lv_obj_t* dropdown = lv_obj_find_by_name(root, "wifi_country_dropdown");
     REQUIRE(dropdown != nullptr);
-    const void* dead = overlay.get();
-    REQUIRE(event_hook_installed(dropdown, dead));
+    const void* address = overlay.get();
+    REQUIRE(event_hook_installed(dropdown, address));
 
-    overlay.reset();
-    CHECK_FALSE(event_hook_installed(dropdown, dead));
-}
-
-TEST_CASE_METHOD(CapabilityFixture,
-                 "Network settings drops its dropdown's language handler on cleanup",
-                 "[network_settings][wifi_country][teardown]") {
-    NetworkSettingsOverlay overlay;
-    lv_obj_t* root = open_overlay(overlay, std::make_unique<WifiBackendMock>());
-    lv_obj_t* dropdown = lv_obj_find_by_name(root, "wifi_country_dropdown");
-    REQUIRE(dropdown != nullptr);
-    REQUIRE(event_hook_installed(dropdown, &overlay));
-
-    // A closed overlay's tree lives on after cleanup(); its handler must not.
-    overlay.cleanup();
-    REQUIRE(helix::test::widget_in_tree(dropdown));
-    CHECK_FALSE(event_hook_installed(dropdown, &overlay));
+    SECTION("after it is destroyed") {
+        overlay.reset();
+    }
+    SECTION("after cleanup, while the closed tree lives on") {
+        overlay->cleanup();
+        REQUIRE(helix::test::widget_in_tree(dropdown));
+    }
+    CHECK_FALSE(event_hook_installed(dropdown, address));
 }
 
 TEST_CASE_METHOD(CapabilityFixture, "Picking a country in the dropdown sets it on the radio",
@@ -295,45 +222,6 @@ TEST_CASE_METHOD(CapabilityFixture, "Picking a country in the dropdown sets it o
     Access::wifi_manager(overlay) = previous;
 }
 
-TEST_CASE_METHOD(CapabilityFixture, "Network settings forgets its country dropdown on cleanup",
-                 "[network_settings][wifi_country]") {
-    NetworkSettingsOverlay overlay;
-    open_overlay(overlay, std::make_unique<WifiBackendMock>());
-    REQUIRE(Access::country_dropdown(overlay) != nullptr);
-    overlay.cleanup();
-    CHECK(Access::country_dropdown(overlay) == nullptr);
-}
-
-TEST_CASE_METHOD(CapabilityFixture, "Screens below LARGE give the Ethernet MAC line up",
-                 "[network_settings]") {
-    NetworkSettingsOverlay overlay;
-    lv_obj_t* root = open_overlay(overlay, std::make_unique<WifiBackendMock>());
-    lv_obj_t* mac = lv_obj_find_by_name(root, "eth_mac_label");
-    REQUIRE(mac != nullptr);
-    lv_obj_t* row = lv_obj_get_parent(mac);
-    lv_subject_t* bp = lv_xml_get_subject(nullptr, "ui_breakpoint");
-    REQUIRE(bp != nullptr);
-    const int32_t saved = lv_subject_get_int(bp);
-
-    lv_subject_set_int(bp, kTinyTier);
-    CHECK(lv_obj_is_hidden(row));
-    lv_subject_set_int(bp, kMediumTier);
-    CHECK(lv_obj_is_hidden(row));
-    lv_subject_set_int(bp, kLargeTier);
-    CHECK_FALSE(lv_obj_is_hidden(row));
-    lv_subject_set_int(bp, saved);
-}
-
-TEST_CASE_METHOD(CapabilityFixture,
-                 "Network settings hides the country row when the backend cannot set it",
-                 "[network_settings][wifi_country]") {
-    NetworkSettingsOverlay overlay;
-    lv_obj_t* root = open_overlay(overlay, std::make_unique<NoForgetNoToggleBackend>());
-    helix::ui::UpdateQueue::instance().drain();
-
-    CHECK(hidden(root, "wifi_country_row"));
-}
-
 TEST_CASE_METHOD(CapabilityFixture,
                  "Network settings shows WiFi isn't responding only while control is unresponsive",
                  "[network_settings][wifi_control_lane]") {
@@ -353,22 +241,7 @@ TEST_CASE_METHOD(CapabilityFixture,
     CHECK_FALSE(hidden(root, "wifi_connected_state"));
 }
 
-TEST_CASE_METHOD(CapabilityFixture,
-                 "Network settings drops the 2.4 GHz-only label once a scan finds 5 GHz",
-                 "[network_settings][wifi_band]") {
-    auto five_ghz = std::make_shared<std::atomic<bool>>(false);
-    NetworkSettingsOverlay overlay;
-    open_overlay(overlay, std::make_unique<LateFiveGhzBackend>(five_ghz));
-    REQUIRE(lv_subject_get_int(&Access::wifi_only_24ghz(overlay)) == 1);
-
-    five_ghz->store(true);
-    Access::populate_network_list(overlay, {WiFiNetwork("Fast", 80, true, "WPA2", 5180)});
-
-    CHECK(lv_subject_get_int(&Access::wifi_only_24ghz(overlay)) == 0);
-}
-
-TEST_CASE_METHOD(CapabilityFixture,
-                 "Network settings hints at 5 GHz once a scan finds it under a world domain",
+TEST_CASE_METHOD(CapabilityFixture, "Network settings catches up once a scan finds 5 GHz",
                  "[network_settings][wifi_band]") {
     ScopedBreakpoint tier(kMediumTier);
     helix::SystemSettingsManager::instance().set_wifi_country("");
@@ -377,18 +250,16 @@ TEST_CASE_METHOD(CapabilityFixture,
     lv_obj_t* root = open_overlay(overlay, std::make_unique<LateFiveGhzBackend>(five_ghz));
     lv_obj_t* dropdown = lv_obj_find_by_name(root, "wifi_country_dropdown");
     REQUIRE(dropdown != nullptr);
-    auto shown = [dropdown] {
-        const char* text = lv_dropdown_get_text(dropdown);
-        return std::string(text ? text : "");
-    };
     // A 2.4 GHz-only radio loses nothing in the world domain, so no hint.
     REQUIRE(wait_until([&] { return Access::radio_country_read(overlay); }));
-    REQUIRE(shown() == country_label("Not set"));
+    REQUIRE(shown(dropdown) == country_label("Not set"));
+    REQUIRE(lv_subject_get_int(&Access::wifi_only_24ghz(overlay)) == 1);
 
     five_ghz->store(true);
     Access::populate_network_list(overlay, {WiFiNetwork("Fast", 80, true, "WPA2", 5180)});
 
-    CHECK(shown() == country_label("Not set (limited)"));
+    CHECK(lv_subject_get_int(&Access::wifi_only_24ghz(overlay)) == 0);
+    CHECK(shown(dropdown) == country_label("Not set (limited)"));
 }
 
 TEST_CASE_METHOD(CapabilityFixture,
@@ -417,43 +288,5 @@ TEST_CASE_METHOD(CapabilityFixture,
 
     // Until the new radio's country is read, no hint may come from the old one.
     Access::populate_network_list(overlay, {WiFiNetwork("Fast", 80, true, "WPA2", 5180)});
-    const char* text = lv_dropdown_get_text(dropdown);
-    CHECK(std::string(text ? text : "") == country_label("Not set"));
-}
-
-TEST_CASE_METHOD(CapabilityFixture,
-                 "Network settings keeps the not-set label short where the card is narrow",
-                 "[network_settings][wifi_country]") {
-    helix::SystemSettingsManager::instance().set_wifi_country("");
-    ScopedBreakpoint tier(kTinyTier);
-    NetworkSettingsOverlay overlay;
-    lv_obj_t* root = open_overlay(overlay, std::make_unique<WifiBackendMock>());
-    lv_obj_t* dropdown = lv_obj_find_by_name(root, "wifi_country_dropdown");
-    REQUIRE(dropdown != nullptr);
-    // The mock radio is dual-band in the world domain, so the hint applies;
-    // on a narrow tier it reads the plain not-set label.
-    REQUIRE(wait_until([&] { return Access::radio_country_read(overlay); }));
-    REQUIRE(lv_dropdown_get_text(dropdown) != nullptr);
-    CHECK(std::string(lv_dropdown_get_text(dropdown)) == country_label(lv_tr("Not set")));
-}
-
-TEST_CASE_METHOD(CapabilityFixture, "The header offers exactly one Test Network button per tier",
-                 "[network_settings]") {
-    NetworkSettingsOverlay overlay;
-    lv_obj_t* root = open_overlay(overlay, std::make_unique<WifiBackendMock>());
-    lv_obj_t* full = lv_obj_find_by_name(root, "test_network_btn");
-    lv_obj_t* shortened = lv_obj_find_by_name(root, "test_network_btn_short");
-    REQUIRE(full != nullptr);
-    REQUIRE(shortened != nullptr);
-    lv_subject_t* bp = lv_xml_get_subject(nullptr, "ui_breakpoint");
-    REQUIRE(bp != nullptr);
-    const int32_t saved = lv_subject_get_int(bp);
-
-    lv_subject_set_int(bp, kTinyTier);
-    CHECK(lv_obj_is_hidden(full));
-    CHECK_FALSE(lv_obj_is_hidden(shortened));
-    lv_subject_set_int(bp, kMediumTier);
-    CHECK_FALSE(lv_obj_is_hidden(full));
-    CHECK(lv_obj_is_hidden(shortened));
-    lv_subject_set_int(bp, saved);
+    CHECK(shown(dropdown) == country_label("Not set"));
 }

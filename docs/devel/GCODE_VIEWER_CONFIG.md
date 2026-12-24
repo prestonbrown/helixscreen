@@ -28,6 +28,20 @@ degrades to 2D rather than reaching anything.
 `HELIX_GCODE_MODE=3D|2D` overrides for one run. `3D` on a build without a 3D
 renderer falls back to 2D and says so in the log.
 
+### The K1 series shows only the thumbnail during a print
+
+`board::Info::preview_waits_for_print` marks a board whose previews wait for the print to
+end. `preview_waits_for_print()` (`include/gcode_preview_setup.h`) is the one reader:
+`preview_viewer_enabled()` and the preview gate both ask it, so nothing is downloaded,
+indexed or drawn, and a preview loaded or loading as the print starts is dropped. It holds
+in every render mode, an explicit 2D or 3D choice included.
+
+Measured on a K1C (X2000E), printer idle: double-precision multiplies return wrong results
+now and then, about 20 in 640,000 runs of 12,000 multiplies, and about 21,000 while
+`GCodeParser` runs on the other core. Creality's stock step generator, run without a
+printer beside that parser, computed wrong steps in 10 of 10 runs, and one stopped with
+Klipper's "Invalid sequence". Integer and single-precision math were never wrong.
+
 ### Auto drops to the thumbnail when a preview would cost too much
 
 In Auto, and only there, a streamed preview also has to be affordable in CPU on
@@ -36,7 +50,7 @@ cores. The projected cost is one index scan of the file plus a ghost pass of
 about the same size (`include/gcode_preview_cost.h`), against a budget of 15
 CPU-seconds with the printer idle and 5 while a print runs. Over budget, the
 slicer thumbnail is shown instead, silently: no toast, a single info line in the
-log. An explicit 2D or 3D choice is the user's and is never overridden.
+log. This limit never overrides an explicit 2D or 3D choice.
 
 The projection needs this board's index-scan speed, in MB of G-code per CPU
 second. It is learned from the first idle scan and stored at

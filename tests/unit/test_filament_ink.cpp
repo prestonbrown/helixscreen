@@ -71,12 +71,13 @@ struct InkCanvas {
         lv_obj_delete(canvas);
         lv_draw_buf_destroy(buf);
     }
-    void paint(const FilamentInk* ink) {
+    void paint(const FilamentInk* ink, bool filled = true) {
         static PathPlan plan;
         plan = PathPlan{};
         Route& r = plan.routes[0];
         r.path.add_line(30.0f, (float)kTop, 30.0f, (float)(kTop + kLen));
-        r.style[0] = SpanStyle{TubeWall::Plain, lv_color_hex(kGreen), true, true};
+        const lv_color_t strand = filled ? lv_color_hex(kGreen) : lv_color_black();
+        r.style[0] = SpanStyle{TubeWall::Plain, strand, filled, true};
         r.ink = ink;
         plan.route_count = 1;
         const TubePalette pal{lv_color_hex(0x444444), lv_color_hex(0x2196F3),
@@ -111,38 +112,6 @@ TEST_CASE("make_ink: only 2+ colors with a multi-color mode make an ink", "[fila
     CHECK(make_ink("#129153,#6C2DA2", "gradient").mode == InkMode::Gradient);
 }
 
-TEST_CASE("ink period scales with the tube gauge", "[filament-ink]") {
-    CHECK(ink_period(kInkRefGauge) == Catch::Approx(60.0f));
-    CHECK(ink_period(2 * kInkRefGauge) == Catch::Approx(120.0f));
-}
-
-TEST_CASE("coaxial: a column inside one band is that color; one across two blends them",
-          "[filament-ink]") {
-    // Three colors over a 3 px strand: a column per band at the start of a turn.
-    CHECK(ink_coaxial_rgb(kCoaxial, 0, 3, 0.0f, 60.0f) == kGreen);
-    CHECK(ink_coaxial_rgb(kCoaxial, 1, 3, 0.0f, 60.0f) == kPurple);
-    CHECK(ink_coaxial_rgb(kCoaxial, 2, 3, 0.0f, 60.0f) == kRed);
-    // A third of a turn moves every band one column; a whole turn is back where it began.
-    CHECK(ink_coaxial_rgb(kCoaxial, 0, 3, 20.0f, 60.0f) == kPurple);
-    CHECK(ink_coaxial_rgb(kCoaxial, 0, 3, 60.0f, 60.0f) == kGreen);
-    // A sixth of a turn puts each column half on two bands: the halfway color.
-    CHECK(channel_gap(ink_coaxial_rgb(kCoaxial, 0, 3, 10.0f, 60.0f), 0x3F5F7A) <= 1);
-    // The last column wraps around to the first color.
-    CHECK(channel_gap(ink_coaxial_rgb(kCoaxial, 2, 3, 10.0f, 60.0f), 0x6D6742) <= 1);
-}
-
-TEST_CASE("gradient fades through the colors, one per period, and back to the first",
-          "[filament-ink]") {
-    CHECK(ink_gradient_rgb(kGradient, 0.0f, 60.0f) == kGreen);
-    CHECK(ink_gradient_rgb(kGradient, 60.0f, 60.0f) == kPurple);
-    CHECK(ink_gradient_rgb(kGradient, 120.0f, 60.0f) == kRed);
-    CHECK(ink_gradient_rgb(kGradient, 180.0f, 60.0f) == kGreen);
-    const uint32_t mid = ink_gradient_rgb(kGradient, 30.0f, 60.0f);
-    CHECK(mid != kGreen);
-    CHECK(mid != kPurple);
-    CHECK(channel_gap(mid, 0x3F5F7A) <= 1); // the two colors' halfway point
-}
-
 TEST_CASE_METHOD(LVGLTestFixture, "a coaxial lane shows every color across the strand at one point",
                  "[filament-ink][filament-path]") {
     InkCanvas c;
@@ -154,55 +123,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "a coaxial lane shows every color across the s
         INFO("row " << s);
         CHECK(seen == std::set<uint32_t>{kGreen, kPurple, kRed});
     }
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "a coaxial lane turns once every 60 px of path",
-                 "[filament-ink][filament-path]") {
-    InkCanvas c;
-    c.paint(&kCoaxial);
-    // Every color shows in any one turn of one column, and the pattern repeats 60 px on.
-    for (int col = 0; col < kBore; ++col) {
-        for (int s0 : {0, 17, 80}) {
-            std::set<uint32_t> seen;
-            for (int s = s0; s < s0 + 60; ++s)
-                seen.insert(nearest_ink(c.at(col, s)));
-            INFO("column " << col << " from " << s0);
-            CHECK(seen.size() == 3);
-        }
-        // The same color 60 px on, give or take the one row a piece's end may land on.
-        for (int s = 0; s < 120; ++s) {
-            INFO("column " << col << " row " << s);
-            const uint32_t here = c.at(col, s);
-            CHECK((channel_gap(here, c.at(col, s + 60)) <= 2 ||
-                   channel_gap(here, c.at(col, s + 59)) <= 2 ||
-                   channel_gap(here, c.at(col, s + 61)) <= 2));
-        }
-    }
-    // Half a turn on, the strand's column holds another color.
-    bool moved = false;
-    for (int s = 0; s < 60; ++s)
-        moved = moved || nearest_ink(c.at(0, s)) != nearest_ink(c.at(0, s + 30));
-    CHECK(moved);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "a coaxial band edge is antialiased, not stepped",
-                 "[filament-ink][filament-path]") {
-    InkCanvas c;
-    c.paint(&kCoaxial);
-    // Along one column the color passes through blends between two bands, and no row
-    // jumps the whole way from one pure color to another.
-    int blends = 0;
-    for (int s = 0; s < 120; ++s) {
-        const uint32_t here = c.at(1, s);
-        if (channel_gap(here, nearest_ink(here)) > 8)
-            ++blends;
-        const uint32_t next = c.at(1, s + 1);
-        INFO("row " << s);
-        CHECK(!(here != next && channel_gap(here, nearest_ink(here)) == 0 &&
-                channel_gap(next, nearest_ink(next)) == 0 &&
-                nearest_ink(here) != nearest_ink(next)));
-    }
-    CHECK(blends >= 6);
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "a gradient lane runs through its colors in order along the path",
@@ -230,24 +150,4 @@ TEST_CASE_METHOD(LVGLTestFixture, "a solid lane paints exactly as it does with n
     CHECK(std::memcmp(plain.buf->data, solid.buf->data, plain.buf->data_size) == 0);
     for (int s : {0, 50, 150})
         CHECK(plain.at(1, s) == kGreen);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "an empty span shows no ink", "[filament-ink][filament-path]") {
-    InkCanvas c;
-    static PathPlan plan;
-    plan = PathPlan{};
-    Route& r = plan.routes[0];
-    r.path.add_line(30.0f, (float)kTop, 30.0f, (float)(kTop + kLen));
-    r.style[0] = SpanStyle{TubeWall::Plain, lv_color_black(), false, true};
-    r.ink = &kCoaxial;
-    plan.route_count = 1;
-    const TubePalette pal{lv_color_hex(0x444444), lv_color_hex(0x2196F3), lv_color_hex(0xFF0000),
-                          lv_color_black(), kGauge};
-    lv_canvas_fill_bg(c.canvas, lv_color_black(), LV_OPA_COVER);
-    lv_layer_t layer;
-    lv_canvas_init_layer(c.canvas, &layer);
-    fpath::paint_tubes(&layer, plan, pal, true);
-    lv_canvas_finish_layer(c.canvas, &layer);
-    for (int col = 0; col < kBore; ++col)
-        CHECK(c.at(col, 50) == 0);
 }

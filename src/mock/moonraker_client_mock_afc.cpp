@@ -27,6 +27,7 @@
 #include "moonraker_client_mock_afc.h"
 
 #include "core/text_io.h"
+#include "helix_thread.h"
 #include "mock/moonraker_client_mock_impl.h"
 #include "mock_persona.h"
 #include "moonraker_client_mock.h"
@@ -35,10 +36,12 @@
 #include <spdlog/spdlog.h>
 
 #include <algorithm>
+#include <chrono>
 #include <cstdlib>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <vector>
 
 using namespace helix;
@@ -530,34 +533,55 @@ void MoonrakerClientMock::Impl::AfcRig::init_afc_rig(int lanes) {
         std::string_view rest(fill);
         for (size_t i = 0; !rest.empty() && i < afc_lanes_.size(); ++i) {
             const size_t comma = rest.find(',');
-            const std::string_view item = rest.substr(0, comma);
+            std::string_view whole = rest.substr(0, comma);
             rest = comma == std::string_view::npos ? std::string_view{} : rest.substr(comma + 1);
             AfcLane& l = afc_lanes_[i];
-            if (item == "empty") {
-                l.name.clear();
-                l.material.clear();
-                l.color.clear();
-                l.spool_id = 0;
-                l.weight = -1.0;
-                l.map = -1;
-                l.present = false;
-            } else if (item == "ghost") {
-                l.present = false;
-            } else if (item.rfind("m:", 0) == 0) {
-                l.material = std::string(item.substr(2));
-            } else if (item == "unset") {
-                l.name.clear();
-                l.material.clear();
-                l.spool_id = 0;
-            } else if (item == "prepfault") {
-                l.fault = 1;
-            } else if (item == "loadfault") {
-                l.fault = 2;
-            } else if (item == "staging") {
-                l.staged = false;
-            } else if (item == "toolfault") {
-                l.fault = 3;
-                tooled_fault = static_cast<int>(i);
+            // "+" joins several settings for one lane ("tools:3@12+m:Silk PLA").
+            while (!whole.empty()) {
+                const size_t plus = whole.find('+');
+                const std::string_view item = whole.substr(0, plus);
+                whole =
+                    plus == std::string_view::npos ? std::string_view{} : whole.substr(plus + 1);
+                if (item == "empty") {
+                    l.name.clear();
+                    l.material.clear();
+                    l.color.clear();
+                    l.spool_id = 0;
+                    l.weight = -1.0;
+                    l.map = -1;
+                    l.present = false;
+                } else if (item == "ghost") {
+                    l.present = false;
+                } else if (item.rfind("m:", 0) == 0) {
+                    l.material = std::string(item.substr(2));
+                } else if (item.rfind("tools:", 0) == 0) {
+                    // AFC multiple tool mapping: "tools:N" gives the lane its own tool plus N-1
+                    // more, "tools:N@T" makes T its own. Each lane's extras are numbered apart
+                    // from every other lane's.
+                    const std::string spec(item.substr(6));
+                    const size_t at = spec.find('@');
+                    const int count = text_io::parse_leading<int>(spec.substr(0, at)).value_or(1);
+                    if (at != std::string::npos) {
+                        l.map = text_io::parse_leading<int>(spec.substr(at + 1)).value_or(l.map);
+                    }
+                    l.extra_tools.clear();
+                    for (int k = 1; k < count; ++k) {
+                        l.extra_tools.push_back(30 + 10 * static_cast<int>(i) + k);
+                    }
+                } else if (item == "unset") {
+                    l.name.clear();
+                    l.material.clear();
+                    l.spool_id = 0;
+                } else if (item == "prepfault") {
+                    l.fault = 1;
+                } else if (item == "loadfault") {
+                    l.fault = 2;
+                } else if (item == "staging") {
+                    l.staged = false;
+                } else if (item == "toolfault") {
+                    l.fault = 3;
+                    tooled_fault = static_cast<int>(i);
+                }
             }
         }
     }
@@ -595,6 +619,22 @@ void MoonrakerClientMock::Impl::AfcRig::init_afc_rig(int lanes) {
             if (l.extruder == extruder) {
                 l.tooled = false;
             }
+        }
+    }
+    // HELIX_MOCK_AFC_GCODE_AT="<seconds>:<gcode>" runs one AFC command that long after
+    // start, as a console line would, so a screen open on the rig can be watched changing.
+    if (const char* at = std::getenv("HELIX_MOCK_AFC_GCODE_AT")) {
+        const std::string spec(at);
+        const size_t colon = spec.find(':');
+        const int seconds = colon == std::string::npos
+                                ? -1
+                                : text_io::parse_leading<int>(spec.substr(0, colon)).value_or(-1);
+        if (seconds >= 0) {
+            const std::string line = spec.substr(colon + 1);
+            helix::make_thread([this, seconds, line] {
+                std::this_thread::sleep_for(std::chrono::seconds(seconds));
+                gcode_afc_rig(line);
+            }).detach();
         }
     }
 }
@@ -810,6 +850,15 @@ const char* mock_turtleneck_state() {
         return "Advancing";
     return "Trailing";
 }
+
+/// Units whose lanes AFC gives no prep switch, and whose empty lane the mock lets a feed
+/// carry to the load sensor (the ACE units judge presence at their slot, not by a feed).
+bool no_prep_switch_type(const std::string& type) {
+    return type == "HTLF" || type == "Claymore" || type == "OpenAMS";
+}
+
+/// How far a strand fed into an empty lane travels before its load sensor reads it.
+constexpr double kFeedToLoadSensorMm = 150.0;
 
 /// Whether a unit of @p type is an ACE, which AFC_ACE.py drives.
 bool ace_type(const std::string& type) {
@@ -1030,7 +1079,14 @@ nlohmann::json MoonrakerClientMock::Impl::AfcRig::afc_rig_status_json() const {
         {"current_state", state},
         {"current_toolchange", 0},
         {"number_of_toolchanges", 0},
-        {"spoolman", nullptr},
+        // A string once Moonraker's Spoolman is set up; the tag pairing mock needs picks to save.
+        {"spoolman",
+         [] {
+             const char* tags = std::getenv("HELIX_MOCK_AFC_TAGS");
+             return tags != nullptr && std::string(tags) == "1";
+         }()
+             ? nlohmann::json("http://localhost:7912")
+             : nlohmann::json(nullptr)},
         {"td1_present", false},
         {"lane_data_enabled", false},
         {"error_state", tool_fault},
@@ -1254,7 +1310,14 @@ nlohmann::json MoonrakerClientMock::Impl::AfcRig::afc_rig_status_json() const {
             {"buffer_status",
              l.tooled && unit.has_buffer ? nlohmann::json("Trailing") : nlohmann::json(nullptr)},
             {"lane", number},
-            {"map", nlohmann::json::array({tool})},
+            {"map",
+             [&] {
+                 nlohmann::json list = nlohmann::json::array({tool});
+                 for (const int extra : l.extra_tools) {
+                     list.push_back(tool_name(extra));
+                 }
+                 return list;
+             }()},
             {"current_map", l.map >= 0 ? tool : std::string()},
             {"load", load},
             {"prep", prep},
@@ -1486,7 +1549,15 @@ MoonrakerClientMock::Impl::AfcRig::gcode_afc_rig(const std::string& gcode) {
         }
         {
             std::lock_guard<std::mutex> lock(afc_mutex_);
-            if (*distance > 0.0f) {
+            AfcLane& moved = afc_lanes_[static_cast<size_t>(lane)];
+            if (!moved.present &&
+                no_prep_switch_type(afc_units_[static_cast<size_t>(moved.unit)].type)) {
+                // A strand inserted by hand in an empty lane with no prep switch: the lane's
+                // drive carries it to the load sensor, and back off it on a retract.
+                moved.fed_mm = std::max(0.0, moved.fed_mm + *distance);
+                moved.present = moved.fed_mm >= kFeedToLoadSensorMm;
+                moved.staged = true;
+            } else if (*distance > 0.0f) {
                 afc_hub_strand_ = true;
                 afc_hub_strand_lane_ = lane;
             } else if (lane == afc_hub_strand_lane_) {
@@ -1531,6 +1602,23 @@ MoonrakerClientMock::Impl::AfcRig::gcode_afc_rig(const std::string& gcode) {
             l.spool_id = id;
             if (id <= 0) {
                 l.name.clear();
+            }
+        });
+    }
+    if (cmd == "AFC_ADD_MAPPING" || cmd == "AFC_REMOVE_MAPPING") {
+        const std::string map = param(gcode, "MAP");
+        const auto number = map.size() > 1 && (map[0] == 'T' || map[0] == 't')
+                                ? text_io::parse_leading<int>(map.substr(1))
+                                : std::nullopt;
+        if (!number) {
+            return reject("AFC: " + gcode + " names no tool");
+        }
+        const bool add = cmd == "AFC_ADD_MAPPING";
+        return edit([&](AfcLane& l) {
+            auto& extra = l.extra_tools;
+            extra.erase(std::remove(extra.begin(), extra.end(), *number), extra.end());
+            if (add && *number != l.map) {
+                extra.push_back(*number);
             }
         });
     }

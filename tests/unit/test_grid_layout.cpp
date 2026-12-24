@@ -1,821 +1,602 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_grid_layout.cpp
- * @brief Unit tests for GridLayout — grid dimensions, descriptor generation,
- *        widget placement, collision detection, and breakpoint adaptation.
- */
+// TEST_MIRROR_OK: exercises LVGL's grid layout and patches/lvgl_grid_update_guard.patch — no
 
+#include "ui_breakpoint.h"
+
+#include "../lvgl_test_fixture.h"
 #include "../test_fixtures.h"
-#include "active_theme.h"
+#include "../test_helpers/config_dir_guard.h"
+#include "../test_helpers/measured_grids.h"
+#include "../test_helpers/scoped_widget_factory.h"
+#include "../ui_test_utils.h"
+#include "config.h"
 #include "grid_layout.h"
+#include "helix-xml/src/xml/lv_xml.h"
+#include "helix-xml/src/xml/lv_xml_component.h"
+#include "lvgl/lvgl.h"
+#include "lvgl_log_handler.h"
 #include "panel_widget.h"
+#include "panel_widget_config.h"
+#include "panel_widget_manager.h"
 #include "panel_widget_registry.h"
+#include "theme_manager.h"
 
-#include <map>
+#include <spdlog/spdlog.h>
+
+#include <algorithm>
+#include <filesystem>
+#include <fstream>
+#include <memory>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "../catch_amalgamated.hpp"
 
 using namespace helix;
 
-// The grid these tests are written against, stated directly. Placement,
-// collision, growth and descriptor generation do not depend on how a track
-// count was derived, and get_dimensions() takes the container's content box
-// rather than reading any global, so there is nothing to install first.
-// 6x4 is the shape the pre-square-cell grid had at MICRO, which is what the
-// hardcoded coordinates below were authored against.
-//
-// These fixtures are built from single-track widgets, so they pass a search and
-// growth step of 1 (kStep). A span of one track only exists for a widget that
-// declares half-cell support, whose step IS 1 — the whole-cell default would
-// make half the origins in a 6x4 grid unreachable and turn "scans left to
-// right" into "scans every other column". The whole-cell step is covered on its
-// own terms in test_grid_half_cell_placement.cpp.
+// Widgets here are single-track, so searches and growth step by 1 (kStep), as for a widget that
+// declares half-cell support. The whole-cell step is covered in test_grid_layout.cpp.
 constexpr int kStep = 1;
 constexpr GridDimensions kGrid6x4{6, 4};
-constexpr GridDimensions kGrid8x6{8, 6};
 
-// ======================================================================// Descriptor array
-// generation
-TEST_CASE("GridLayout make_col_dsc: correct length and values", "[grid_layout][descriptor]") {
-    SECTION("6 cols") {
-        auto dsc = GridLayout::make_col_dsc(6);
-        REQUIRE(dsc.size() == 7); // 6 FR values + terminator
-        for (int i = 0; i < 6; ++i) {
-            CHECK(dsc[static_cast<size_t>(i)] == LV_GRID_FR(1));
-        }
-        CHECK(dsc[6] == LV_GRID_TEMPLATE_LAST);
-    }
-
-    SECTION("8 cols") {
-        auto dsc = GridLayout::make_col_dsc(8);
-        REQUIRE(dsc.size() == 9); // 8 FR values + terminator
-        for (int i = 0; i < 8; ++i) {
-            CHECK(dsc[static_cast<size_t>(i)] == LV_GRID_FR(1));
-        }
-        CHECK(dsc[8] == LV_GRID_TEMPLATE_LAST);
-    }
-
-    SECTION("a non-positive count yields a bare terminator") {
-        auto dsc = GridLayout::make_col_dsc(0);
-        REQUIRE(dsc.size() == 1);
-        CHECK(dsc[0] == LV_GRID_TEMPLATE_LAST);
-    }
-}
-
-TEST_CASE("GridLayout make_row_dsc: correct length and values", "[grid_layout][descriptor]") {
-    SECTION("4 rows") {
-        auto dsc = GridLayout::make_row_dsc(4);
-        REQUIRE(dsc.size() == 5); // 4 FR values + terminator
-        for (int i = 0; i < 4; ++i) {
-            CHECK(dsc[static_cast<size_t>(i)] == LV_GRID_FR(1));
-        }
-        CHECK(dsc[4] == LV_GRID_TEMPLATE_LAST);
-    }
-
-    SECTION("6 rows") {
-        auto dsc = GridLayout::make_row_dsc(6);
-        REQUIRE(dsc.size() == 7); // 6 FR values + terminator
-        for (int i = 0; i < 6; ++i) {
-            CHECK(dsc[static_cast<size_t>(i)] == LV_GRID_FR(1));
-        }
-        CHECK(dsc[6] == LV_GRID_TEMPLATE_LAST);
-    }
-
-    SECTION("a non-positive count yields a bare terminator") {
-        auto dsc = GridLayout::make_row_dsc(-3);
-        REQUIRE(dsc.size() == 1);
-        CHECK(dsc[0] == LV_GRID_TEMPLATE_LAST);
-    }
-}
-
-// ======================================================================// Widget placement —
-// successful
-TEST_CASE("GridLayout place: single widget at origin", "[grid_layout][placement]") {
-    GridLayout grid(UiBreakpoint::Micro, kGrid6x4);
-    REQUIRE(grid.place({"widget_a", 0, 0, 2, 1}));
-    REQUIRE(grid.placements().size() == 1);
-    CHECK(grid.placements()[0].widget_id == "widget_a");
-}
-
-TEST_CASE("GridLayout place: multiple non-overlapping widgets", "[grid_layout][placement]") {
-    GridLayout grid(UiBreakpoint::Tiny, kGrid6x4);
-    REQUIRE(grid.place({"w1", 0, 0, 2, 2}));
-    REQUIRE(grid.place({"w2", 2, 0, 2, 2}));
-    REQUIRE(grid.place({"w3", 4, 0, 2, 2}));
-    REQUIRE(grid.place({"w4", 0, 2, 3, 2}));
-    CHECK(grid.placements().size() == 4);
-}
-
-TEST_CASE("GridLayout place: widget filling entire grid", "[grid_layout][placement]") {
-    GridLayout grid(UiBreakpoint::Micro, kGrid6x4);
-    REQUIRE(grid.place({"full", 0, 0, 6, 4}));
-    CHECK(grid.placements().size() == 1);
-}
-
-// ======================================================================// Collision detection
-TEST_CASE("GridLayout place: rejects overlapping placements", "[grid_layout][collision]") {
-    GridLayout grid(UiBreakpoint::Tiny, kGrid6x4);
-    REQUIRE(grid.place({"w1", 1, 1, 2, 2})); // occupies (1,1)-(2,2)
-
-    // Exact overlap
-    CHECK_FALSE(grid.place({"w2", 1, 1, 2, 2}));
-
-    // Partial overlap — top-left corner overlaps
-    CHECK_FALSE(grid.place({"w3", 2, 2, 2, 2}));
-
-    // Partial overlap — single cell
-    CHECK_FALSE(grid.place({"w4", 2, 1, 1, 1}));
-
-    // Adjacent — no overlap, should succeed
-    CHECK(grid.place({"w5", 3, 1, 2, 2}));
-}
-
-TEST_CASE("GridLayout can_place: returns false for occupied cells", "[grid_layout][collision]") {
-    GridLayout grid(UiBreakpoint::Micro, kGrid6x4);
-    grid.place({"w1", 0, 0, 2, 2});
-
-    CHECK_FALSE(grid.can_place(0, 0, 1, 1));
-    CHECK_FALSE(grid.can_place(1, 1, 1, 1));
-    CHECK(grid.can_place(2, 0, 1, 1));
-    CHECK(grid.can_place(0, 2, 1, 1));
-}
-
-// ======================================================================// Out-of-bounds rejection
-TEST_CASE("GridLayout place: rejects out-of-bounds placements", "[grid_layout][bounds]") {
-    GridLayout grid(UiBreakpoint::Micro, kGrid6x4);
-
-    // Exceeds columns
-    CHECK_FALSE(grid.place({"oob1", 5, 0, 2, 1})); // col 5 + span 2 = 7 > 6
-
-    // Exceeds rows
-    CHECK_FALSE(grid.place({"oob2", 0, 3, 1, 2})); // row 3 + span 2 = 5 > 4
-
-    // Negative position
-    CHECK_FALSE(grid.place({"oob3", -1, 0, 1, 1}));
-
-    // Zero span
-    CHECK_FALSE(grid.place({"oob4", 0, 0, 0, 1}));
-    CHECK_FALSE(grid.place({"oob5", 0, 0, 1, 0}));
-
-    // Exactly at boundary — should succeed
-    CHECK(grid.place({"edge", 5, 3, 1, 1}));
-}
-
-// ======================================================================// find_available()
-TEST_CASE("GridLayout find_available: finds first open position", "[grid_layout][find]") {
-    GridLayout grid(UiBreakpoint::Micro, kGrid6x4);
-    grid.place({"w1", 0, 0, 2, 1});
-
-    auto pos = grid.find_available(2, 1, kStep, kStep);
-    REQUIRE(pos.has_value());
-    // First available 2x1 slot: (2,0) — same row, after w1
-    CHECK(pos->first == 2);
-    CHECK(pos->second == 0);
-}
-
-TEST_CASE("GridLayout find_available: scans top-to-bottom, left-to-right", "[grid_layout][find]") {
-    GridLayout grid(UiBreakpoint::Tiny, kGrid6x4);
-
-    // Fill top row completely
-    grid.place({"r0a", 0, 0, 3, 1});
-    grid.place({"r0b", 3, 0, 3, 1});
-
-    // Next available 1x1 should be at row 1
-    auto pos = grid.find_available(1, 1, kStep, kStep);
-    REQUIRE(pos.has_value());
-    CHECK(pos->first == 0);
-    CHECK(pos->second == 1);
-}
-
-TEST_CASE("GridLayout find_available: returns nullopt when no space", "[grid_layout][find]") {
-    GridLayout grid(UiBreakpoint::Micro, kGrid6x4);
-
-    // Fill the entire grid with 1x1 widgets
-    int id = 0;
-    for (int r = 0; r < 4; ++r) {
-        for (int c = 0; c < 6; ++c) {
-            REQUIRE(grid.place({"fill_" + std::to_string(id++), c, r, 1, 1}));
-        }
-    }
-
-    CHECK_FALSE(grid.find_available(1, 1, kStep, kStep).has_value());
-}
-
-TEST_CASE("GridLayout find_available: large widget in fragmented grid", "[grid_layout][find]") {
-    GridLayout grid(UiBreakpoint::Tiny, kGrid6x4);
-
-    // Place checkerboard-style: occupy (0,0), (2,0), (4,0) with 1x1 widgets
-    grid.place({"c1", 0, 0, 1, 1});
-    grid.place({"c2", 2, 0, 1, 1});
-    grid.place({"c3", 4, 0, 1, 1});
-
-    // A 2x1 widget can fit at (0,1) on the second row
-    auto pos = grid.find_available(2, 1, kStep, kStep);
-    REQUIRE(pos.has_value());
-    // Actually it should find something on row 0 at position (0,0) is occupied,
-    // (1,0) is free — so (1,0) with span 2 needs (1,0) and (2,0). But (2,0) is occupied.
-    // Next candidate: (3,0) with span 2 needs (3,0) and (4,0). (4,0) is occupied.
-    // Then (5,0) needs (5,0)+(6,0)=out of bounds for 6 col grid? 5+2=7>6, no.
-    // Row 1: (0,1) is free and (1,1) is free — so (0,1) works.
-    CHECK(pos->first == 0);
-    CHECK(pos->second == 1);
-}
-
-// ======================================================================// remove()
-TEST_CASE("GridLayout remove: removes existing widget", "[grid_layout][remove]") {
+TEST_CASE("GridLayout remove and clear free cells", "[grid_layout][remove][clear]") {
     GridLayout grid(UiBreakpoint::Micro, kGrid6x4);
     grid.place({"w1", 0, 0, 2, 2});
     grid.place({"w2", 2, 0, 2, 2});
 
-    REQUIRE(grid.remove("w1"));
-    CHECK(grid.placements().size() == 1);
-    CHECK(grid.placements()[0].widget_id == "w2");
-
-    // Space freed: can place at (0,0) again
-    CHECK(grid.can_place(0, 0, 2, 2));
-}
-
-TEST_CASE("GridLayout remove: returns false for nonexistent widget", "[grid_layout][remove]") {
-    GridLayout grid(UiBreakpoint::Micro, kGrid6x4);
     CHECK_FALSE(grid.remove("nonexistent"));
-}
-
-// ======================================================================// clear()
-TEST_CASE("GridLayout clear: removes all placements", "[grid_layout][clear]") {
-    GridLayout grid(UiBreakpoint::Micro, kGrid6x4);
-    grid.place({"w1", 0, 0, 1, 1});
-    grid.place({"w2", 1, 0, 1, 1});
-    REQUIRE(grid.placements().size() == 2);
+    REQUIRE(grid.remove("w1"));
+    REQUIRE(grid.placements().size() == 1);
+    CHECK(grid.placements()[0].widget_id == "w2");
+    CHECK(grid.can_place(0, 0, 2, 2));
 
     grid.clear();
     CHECK(grid.placements().empty());
-    CHECK(grid.can_place(0, 0, 6, 4)); // full grid available
+    CHECK(grid.can_place(0, 0, 6, 4));
 }
 
-// ======================================================================// filter_for_grid()
-TEST_CASE("GridLayout filter_for_grid: separates fitting vs non-fitting", "[grid_layout][filter]") {
-    std::vector<GridPlacement> all = {
-        {"fits_1", 0, 0, 2, 2},   // fits in 6x4
-        {"fits_2", 2, 0, 2, 1},   // fits in 6x4
-        {"too_wide", 0, 0, 7, 1}, // needs 7 cols, grid has 6
-        {"too_tall", 0, 0, 1, 5}, // needs 5 rows, grid has 4
-    };
+// Auto-placement gives every widget its declared minimum first, so widget count is maximized, and
+// only then grows anything back toward its authored default (#1216).
 
-    auto [fits, no_fit] = GridLayout::filter_for_grid(kGrid6x4, all);
-
-    REQUIRE(fits.size() == 2);
-    REQUIRE(no_fit.size() == 2);
-
-    CHECK(fits[0].widget_id == "fits_1");
-    CHECK(fits[1].widget_id == "fits_2");
-    CHECK(no_fit[0].widget_id == "too_wide");
-    CHECK(no_fit[1].widget_id == "too_tall");
-}
-
-TEST_CASE("GridLayout filter_for_grid: all fit in an 8x6 grid", "[grid_layout][filter]") {
-    std::vector<GridPlacement> all = {
-        {"w1", 0, 0, 4, 3},
-        {"w2", 4, 0, 4, 2},
-    };
-
-    auto [fits, no_fit] = GridLayout::filter_for_grid(kGrid8x6, all);
-    CHECK(fits.size() == 2);
-    CHECK(no_fit.empty());
-}
-
-// ======================================================================// Breakpoint transition
-// scenarios
-TEST_CASE("GridLayout breakpoint transition: LARGE placement does not fit MICRO",
-          "[grid_layout][transition]") {
-    // A widget placed at col 7 in an 8-col (LARGE) grid should not fit in a
-    // 6-col (MICRO) grid.
-    std::vector<GridPlacement> placements = {
-        {"corner", 7, 4, 1, 1}, // col 7 + span 1 = 8; row 4 + span 1 = 5
-    };
-
-    // 6x4 — corner overruns both axes.
-    auto [fits, no_fit] = GridLayout::filter_for_grid(kGrid6x4, placements);
-    CHECK(fits.empty());
-    CHECK(no_fit.size() == 1);
-
-    // 8x6 — the same placement now fits.
-    auto [fits2, no_fit2] = GridLayout::filter_for_grid(kGrid8x6, placements);
-    CHECK(fits2.size() == 1);
-    CHECK(no_fit2.empty());
-}
-
-TEST_CASE("GridLayout breakpoint transition: LARGE placement partially fits in SMALL",
-          "[grid_layout][transition]") {
-    std::vector<GridPlacement> placements = {
-        {"top_left", 0, 0, 2, 2},   // fits everywhere
-        {"wide_right", 6, 0, 2, 1}, // needs col 6+2=8, only fits an 8-col-or-wider grid
-        {"bottom_row", 0, 4, 3, 1}, // needs row 4+1=5, only fits a 5-row-or-taller grid
-    };
-
-    // 6x4: only top_left fits.
-    auto [small_fits, small_no] = GridLayout::filter_for_grid(kGrid6x4, placements);
-    CHECK(small_fits.size() == 1);
-    CHECK(small_fits[0].widget_id == "top_left");
-    CHECK(small_no.size() == 2);
-
-    // 8x6: all fit.
-    auto [large_fits, large_no] = GridLayout::filter_for_grid(kGrid8x6, placements);
-    CHECK(large_fits.size() == 3);
-    CHECK(large_no.empty());
-}
-
-// ======================================================================// Instance breakpoint
-// accessor
-TEST_CASE("GridLayout instance: breakpoint and dimensions match", "[grid_layout][instance]") {
-    UiBreakpoint bps[] = {UiBreakpoint::Micro,  UiBreakpoint::Tiny,  UiBreakpoint::Small,
-                          UiBreakpoint::Medium, UiBreakpoint::Large, UiBreakpoint::XLarge};
-    for (auto bp : bps) {
-        GridLayout grid(bp, kGrid8x6);
-        CHECK(grid.breakpoint() == bp);
-        CHECK(grid.cols() == kGrid8x6.cols);
-        CHECK(grid.rows() == kGrid8x6.rows);
-    }
-}
-
-TEST_CASE("GridLayout dimensions: out-of-range breakpoints clamp to the array bounds",
-          "[grid_layout][dimensions]") {
-    // clamp_bp() is file-local in grid_layout.cpp; exercised here through
-    // get_dimensions() with indices outside [Micro, XLarge].
-    constexpr int kW = 710;
-    constexpr int kH = 466;
-    auto below = GridLayout::get_dimensions(static_cast<UiBreakpoint>(-1), kW, kH);
-    auto micro = GridLayout::get_dimensions(UiBreakpoint::Micro, kW, kH);
-    CHECK(below.cols == micro.cols);
-    CHECK(below.rows == micro.rows);
-
-    // The clamp lands on the LAST tier in GRID_CELL, which is XXLarge now that
-    // the table carries a rung for it. A table one short lands on XLarge and
-    // makes a 1080p panel draw a 720p-sized grid, so pinning XLarge here would
-    // re-encode that.
-    auto above = GridLayout::get_dimensions(
-        static_cast<UiBreakpoint>(GridLayout::kNumBreakpoints + 3), kW, kH);
-    auto top = GridLayout::get_dimensions(UiBreakpoint::XXLarge, kW, kH);
-    CHECK(above.cols == top.cols);
-    CHECK(above.rows == top.rows);
-}
-
-// ======================================================================// PanelWidgetDef
-// scalability constraints
-TEST_CASE("PanelWidgetDef: default (non-scalable) widget", "[widget_def][scalability]") {
-    PanelWidgetDef def{};
-    def.colspan = 1;
-    def.rowspan = 1;
-    // min/max all 0 = use colspan/rowspan
-
-    CHECK(def.effective_min_colspan() == 1);
-    CHECK(def.effective_min_rowspan() == 1);
-    CHECK(def.effective_max_colspan() == 1);
-    CHECK(def.effective_max_rowspan() == 1);
-    CHECK_FALSE(def.is_scalable());
-}
-
-TEST_CASE("PanelWidgetDef: scalable widget with explicit min/max", "[widget_def][scalability]") {
-    PanelWidgetDef def{};
-    def.colspan = 2;
-    def.rowspan = 2;
-    def.min_colspan = 1;
-    def.min_rowspan = 1;
-    def.max_colspan = 4;
-    def.max_rowspan = 3;
-
-    CHECK(def.effective_min_colspan() == 1);
-    CHECK(def.effective_min_rowspan() == 1);
-    CHECK(def.effective_max_colspan() == 4);
-    CHECK(def.effective_max_rowspan() == 3);
-    CHECK(def.is_scalable());
-}
-
-TEST_CASE("PanelWidgetDef: horizontally scalable only", "[widget_def][scalability]") {
-    PanelWidgetDef def{};
-    def.colspan = 2;
-    def.rowspan = 1;
-    def.min_colspan = 2;
-    def.max_colspan = 6;
-    // min/max rowspan = 0, so effective = rowspan = 1
-
-    CHECK(def.effective_min_colspan() == 2);
-    CHECK(def.effective_max_colspan() == 6);
-    CHECK(def.effective_min_rowspan() == 1);
-    CHECK(def.effective_max_rowspan() == 1);
-    CHECK(def.is_scalable()); // max_col > min_col
-}
-
-TEST_CASE("PanelWidgetDef: registry entries have valid scalability constraints",
-          "[widget_def][scalability]") {
-    // Force registration so defs have their final state
-    init_widget_registrations();
-
-    for (const auto& def : get_all_widget_defs()) {
-        INFO("Widget: " << def.id);
-        // Min must not exceed max
-        CHECK(def.effective_min_colspan() <= def.effective_max_colspan());
-        CHECK(def.effective_min_rowspan() <= def.effective_max_rowspan());
-        // Default must be within min..max range
-        CHECK(def.colspan >= def.effective_min_colspan());
-        CHECK(def.colspan <= def.effective_max_colspan());
-        CHECK(def.rowspan >= def.effective_min_rowspan());
-        CHECK(def.rowspan <= def.effective_max_rowspan());
-    }
-}
-
-TEST_CASE("PanelWidgetDef: half-cell capability is classified per widget",
-          "[widget_def][half_cell][1126]") {
-    // Every registry id appears below, so a new widget cannot be added without
-    // deciding this. The rule (PanelWidgetDef::supports_half_col): an axis gets
-    // half-cell resolution when half a cell of extra room shows MORE. That
-    // covers continuous content - a chart, an aspect-fit frame, wrapping text,
-    // a scrolling strip, stacked readout rows - and it covers a centred glyph,
-    // which scales to whatever box it is given rather than sitting fixed in the
-    // middle of it (prestonbrown/helixscreen#1559).
-    //
-    // What stays whole is a widget whose layout is authored around a fixed
-    // number of cells, where a half cell buys nothing but a finer drag snap
-    // that costs real precision at a 34px track.
-    const std::map<std::string, std::pair<bool, bool>> expected = {
-        // id                      half_col  half_row
-        {"printer_image", {true, true}},     // aspect-fit render
-        {"print_status", {true, true}},      // filename/times/progress reflow
-        {"camera", {true, true}},            // aspect-fit frame
-        {"temp_graph", {true, true}},        // chart
-        {"tips", {true, true}},              // wrapping body text
-        {"job_queue", {true, true}},         // list rows
-        {"print_stats", {true, true}},       // stat rows
-        {"display_message", {true, true}},   // one scrolling line to wrapped text
-        {"printer_state", {true, true}},     // decide_printer_state_layout() is measured
-        {"ams", {true, true}},               // lane slots side by side
-        {"active_spool", {true, true}},      // measured compact/wide switch
-        {"nozzle_temps", {true, true}},      // decide_nozzle_layout() is measured
-        {"speed_flow", {true, true}},        // decide_speed_flow_layout() is measured
-        {"dryer", {true, true}},             // decide_dryer_layout() is measured
-        {"maintenance", {true, true}},       // decide_maintenance_tile_layout() is measured
-        {"toolhead", {true, true}},          // decide_toolhead_layout() is measured
-        {"z_offset", {true, true}},          // decide_z_offset_layout() is measured
-        {"exclude_map", {true, true}},       // decide_exclude_map_layout() is measured
-        {"bed_mesh_tile", {true, true}},     // decide_bed_mesh_tile_layout() is measured
-        {"host_health", {true, true}},       // decide_host_health_layout() is measured
-        {"temp_stack", {true, true}},        // 2-3 stacked readout rows
-        {"fan_stack", {true, true}},         // 2-3 stacked readout rows
-        {"tool_switcher", {true, true}},     // horizontal chip strip
-        {"clog_detection", {true, true}},    // horizontal bar scales with the box
-        {"filament_buffer", {false, false}}, // slider tile; the trace needs a whole second cell
-        {"preheat", {true, false}},          // flex row; row span is fixed
-        {"fan", {true, true}},               // user fan name, long_mode=dots
-        {"thermistor", {true, true}},        // user sensor name, long_mode=dots
-        {"bypass", {true, true}},            // material name, long_mode=dots
-        {"favorite_macro", {true, true}},    // badge scales with the box
-        {"shutdown", {true, true}},          // fixed 1x1: placement only
-        {"lock", {true, true}},              // fixed 1x1: placement only
-        {"files", {true, true}},             // fixed 1x1: placement only
-        {"firmware_restart", {true, true}},
-        {"led_controls", {true, true}},
-        {"clock", {true, true}}, // digits and date reflow on both axes
-        // Centred fixed glyph + short label: an intermediate size is whitespace.
-        {"network", {true, true}},
-        {"led", {true, true}},
-        {"filament", {true, true}},
-        {"humidity", {true, true}},
-        {"width_sensor", {true, true}},
-        {"notifications", {true, true}},
-        {"temperature", {true, true}},
-        {"bed_temperature", {true, true}},
-        {"chamber_temperature", {true, true}},
-        // Fixed 1x1/2x1 action buttons that never gained placement freedom.
-        {"power_device", {true, true}},
-        {"macros", {true, true}},
-        {"motion", {true, true}},
-        {"filament_ops", {true, true}},
-        {"gcode_console", {true, true}},
-        {"control_buttons", {false, false}},
-    };
-
-    helix::init_widget_registrations();
-    for (const auto& def : helix::get_all_widget_defs()) {
-        INFO("widget " << def.id);
-        auto it = expected.find(def.id);
-        REQUIRE(it != expected.end()); // new widget: classify it above
-        CHECK(def.supports_half_col == it->second.first);
-        CHECK(def.supports_half_row == it->second.second);
-    }
-}
-
-TEST_CASE_METHOD(XMLTestFixture,
-                 "PanelWidgetDef: a sub-cell floor belongs only to a widget that can decline one",
-                 "[widget_def][half_cell][1126][1559]") {
-    // fits_at measures in theme tokens (a dot of space_md), so the theme is loaded.
-    // A one-track span is 31-40px on the small tiers, which clips a widget whose
-    // layout is authored around whole cells. Only a widget that measures itself
-    // may sit below a cell on either axis, because only it can refuse a box it
-    // cannot draw: PanelWidget::fits_at is consulted by the resize clamp and the
-    // load path alike, and grow_span_to_fit lifts the span back above the floor
-    // when the answer is no. The rule is the same on both axes: a tile short
-    // enough to lose its stack lays its glyph beside its text instead.
-    constexpr int cell = GridLayout::TRACKS_PER_CELL;
-    int sub_cell_cols = 0;
-    int sub_cell_rows = 0;
-    // The factories are filled in by registration, not by the static table.
-    helix::init_widget_registrations();
-    for (const auto& def : helix::get_all_widget_defs()) {
-        INFO("widget " << def.id);
-        const bool narrow = def.effective_min_colspan() < cell;
-        const bool short_ = def.effective_min_rowspan() < cell;
-        if (!narrow && !short_) {
-            continue;
-        }
-        // Below a cell on an axis, so it must step by a half cell on that axis.
-        if (narrow) {
-            ++sub_cell_cols;
-            CHECK(def.supports_half_col);
-        }
-        if (short_) {
-            ++sub_cell_rows;
-            CHECK(def.supports_half_row);
-        }
-        // ...and be able to refuse one.
-        REQUIRE(def.factory != nullptr);
-        auto instance = def.factory(def.id);
-        REQUIRE(instance != nullptr);
-        // fits_at must be a real predicate, not a constant: a widget allowed
-        // below a whole cell has to accept a roomy box and refuse a box nothing
-        // can be drawn in. The sizes it refuses in between are geometry- and
-        // tier-dependent, which is what test_widget_content_fits measures at
-        // the smallest span each widget is actually offered; pinning a specific
-        // one here would pin this tier's arithmetic, not the rule.
-        INFO("widget " << def.id << " sits below a whole cell, so fits_at must discriminate");
-        CHECK(instance->fits_at(480, 480));
-        CHECK_FALSE(instance->fits_at(1, 1));
-    }
-
-    // A registry where nothing sits below a cell would pass the loop above
-    // having checked none of this.
-    INFO("widgets authored below a whole cell wide");
-    CHECK(sub_cell_cols > 0);
-    INFO("widgets authored below a whole cell tall");
-    CHECK(sub_cell_rows > 0);
-}
-
-TEST_CASE("PanelWidgetDef: half-cell defaults to off", "[widget_def][half_cell]") {
-    helix::PanelWidgetDef def{};
-    CHECK_FALSE(def.supports_half_col);
-    CHECK_FALSE(def.supports_half_row);
-}
-
-// ======================================================================// Descriptor generation
-// with dynamic sizing
-TEST_CASE("GridLayout make_col_dsc: descriptor length matches the computed column count",
-          "[grid_layout][descriptor][dynamic]") {
-    // A wide, short content box, so the column count is well clear of both
-    // clamps and the descriptor has to follow it rather than a fixed table.
-    const int expected = GridLayout::get_cols(UiBreakpoint::Tiny, 1832, 428);
-    auto dsc = GridLayout::make_col_dsc(expected);
-    const auto expected_cols = static_cast<size_t>(expected);
-    REQUIRE(dsc.size() == expected_cols + 1);
-    for (size_t i = 0; i < expected_cols; ++i) {
-        CHECK(dsc[i] == LV_GRID_FR(1));
-    }
-    CHECK(dsc[expected_cols] == LV_GRID_TEMPLATE_LAST);
-}
-
-TEST_CASE("GridLayout make_row_dsc: descriptor length matches the computed row count",
-          "[grid_layout][descriptor][dynamic]") {
-    // A narrow, tall content box, for the same reason.
-    const int expected = GridLayout::get_rows(UiBreakpoint::Large, 428, 1768);
-    auto dsc = GridLayout::make_row_dsc(expected);
-    const auto expected_rows = static_cast<size_t>(expected);
-    REQUIRE(dsc.size() == expected_rows + 1);
-    for (size_t i = 0; i < expected_rows; ++i) {
-        CHECK(dsc[i] == LV_GRID_FR(1));
-    }
-    CHECK(dsc[expected_rows] == LV_GRID_TEMPLATE_LAST);
-}
-
-// ======================================================================// Minimum-first placement
-// and growth (#1216)
-// ======================================================================//
-// Auto-placement must not ask for the largest span that fits and step down
-// until something takes: on a 3-column portrait grid that lets `tips` (authored
-// 4x2) claim a reduced 3x2, 6 of 18 cells, and the three widgets behind it are
-// then disabled with "grid full". The policy: every auto-placed widget
-// gets its DECLARED MINIMUM first, so widget count is maximised, and only then
-// does anything grow back toward its authored default.
-
-TEST_CASE("GridLayout find_available_bottom_min: grants the minimum, not the largest fit",
-          "[grid_layout][find][minfirst][1216]") {
-    GridLayout grid(UiBreakpoint::Micro, kGrid6x4);
-    REQUIRE(grid.cols() == 6);
-
-    // tips: authored 4x2, minimum 2x1. A 6-column grid could hold the full 4x2,
-    // and the old greedy finder handed it over. Minimum-first must not.
-    auto fit = grid.find_available_bottom_min(2, 1, kStep, kStep);
-    CHECK(fit.failure == GridLayout::PlacementFailure::None);
-    CHECK(fit.colspan == 2);
-    CHECK(fit.rowspan == 1);
-    CHECK(fit.col == 4); // bottom-right packed
-    CHECK(fit.row == 3);
-}
-
-TEST_CASE("GridLayout find_available_bottom_min: reports TooLargeForGrid, not GridFull",
-          "[grid_layout][find][minfirst][1216]") {
-    GridLayout grid(UiBreakpoint::Micro, kGrid6x4);
-    REQUIRE(grid.cols() == 6);
-
-    // A 7-column minimum can never exist in a 6-column grid, however it is
-    // packed. The grid is empty, so "grid full" would name the wrong condition.
-    auto fit = grid.find_available_bottom_min(7, 1, kStep, kStep);
-    CHECK(fit.failure == GridLayout::PlacementFailure::TooLargeForGrid);
-    CHECK_FALSE(fit.placed());
-}
-
-TEST_CASE("GridLayout find_available_bottom_min: reports GridFull when space runs out",
-          "[grid_layout][find][minfirst][1216]") {
-    GridLayout grid(UiBreakpoint::Micro, kGrid6x4);
-    for (int r = 0; r < 4; ++r) {
-        REQUIRE(grid.place({"filler" + std::to_string(r), 0, r, 6, 1}));
-    }
-
-    auto fit = grid.find_available_bottom_min(1, 1, kStep, kStep);
-    CHECK(fit.failure == GridLayout::PlacementFailure::GridFull);
-    CHECK_FALSE(fit.placed());
-}
-
-TEST_CASE("GridLayout failure_text names the condition that actually failed",
-          "[grid_layout][minfirst][1216]") {
-    // The toast said "grid full" for both causes. They must read differently.
-    std::string full = GridLayout::failure_text(GridLayout::PlacementFailure::GridFull);
-    std::string too_large = GridLayout::failure_text(GridLayout::PlacementFailure::TooLargeForGrid);
-    CHECK(full == "grid full");
-    CHECK(too_large != full);
-    CHECK_FALSE(too_large.empty());
-}
-
-// --- growth ------------------------------------------------------------------
-
-TEST_CASE("GridLayout grow_once: extends right before any other direction",
+TEST_CASE("GridLayout grow_once grows right, then left, then up, within free space and target",
           "[grid_layout][grow][1216]") {
-    GridLayout grid(UiBreakpoint::Micro, kGrid6x4);
-    REQUIRE(grid.place({"w", 2, 1, 1, 1}));
-
-    CHECK(grid.grow_once("w", 2, 2, kStep, kStep));
-    const auto* p = grid.find_placement("w");
-    REQUIRE(p);
-    CHECK(p->col == 2); // origin unchanged — right is tried first
-    CHECK(p->row == 1);
-    CHECK(p->colspan == 2);
-    CHECK(p->rowspan == 1);
-}
-
-TEST_CASE("GridLayout grow_once: falls back to left and up at the edge",
-          "[grid_layout][grow][1216]") {
-    GridLayout grid(UiBreakpoint::Micro, kGrid6x4);
-    // Bottom-right corner: exactly where minimum-first bottom-packing puts the
-    // first auto-placed widget, so left/up is the common growth path.
-    REQUIRE(grid.place({"w", 5, 3, 1, 1}));
-
-    REQUIRE(grid.grow_once("w", 2, 2, kStep, kStep));
-    const auto* p = grid.find_placement("w");
-    REQUIRE(p);
-    CHECK(p->col == 4); // grew left
-    CHECK(p->colspan == 2);
-    CHECK(p->row == 3);
-    CHECK(p->rowspan == 1);
-
-    REQUIRE(grid.grow_once("w", 2, 2, kStep, kStep));
-    p = grid.find_placement("w");
-    REQUIRE(p);
-    CHECK(p->row == 2); // then up
-    CHECK(p->rowspan == 2);
-    CHECK(p->col == 4);
-    CHECK(p->colspan == 2);
-}
-
-TEST_CASE("GridLayout grow_once: never overruns an occupied neighbour",
-          "[grid_layout][grow][1216]") {
-    GridLayout grid(UiBreakpoint::Micro, kGrid6x4);
-    REQUIRE(grid.place({"w", 0, 0, 1, 1}));
-    REQUIRE(grid.place({"right", 1, 0, 1, 1}));
-    REQUIRE(grid.place({"below", 0, 1, 1, 1}));
-
-    // Right and down are taken; left and up are off-grid.
-    CHECK_FALSE(grid.grow_once("w", 4, 4));
-    const auto* p = grid.find_placement("w");
-    REQUIRE(p);
-    CHECK(p->colspan == 1);
-    CHECK(p->rowspan == 1);
-    // …and the neighbours are untouched.
-    CHECK(grid.find_placement("right")->col == 1);
-    CHECK(grid.find_placement("below")->row == 1);
-}
-
-TEST_CASE("GridLayout grow_once: stops at the target span", "[grid_layout][grow][1216]") {
-    GridLayout grid(UiBreakpoint::Micro, kGrid6x4);
-    REQUIRE(grid.place({"w", 0, 0, 2, 2}));
-
-    // Already at the target: no growth even though the grid is mostly free.
-    CHECK_FALSE(grid.grow_once("w", 2, 2, kStep, kStep));
-    const auto* p = grid.find_placement("w");
-    CHECK(p->colspan == 2);
-    CHECK(p->rowspan == 2);
-}
-
-TEST_CASE("GridLayout grow_once: ignores an unknown widget", "[grid_layout][grow][1216]") {
-    GridLayout grid(UiBreakpoint::Micro, kGrid6x4);
-    CHECK_FALSE(grid.grow_once("nobody", 4, 4, kStep, kStep));
-}
-
-TEST_CASE("GridLayout grow_to_targets: expands into the free region", "[grid_layout][grow][1216]") {
-    GridLayout grid(UiBreakpoint::Micro, kGrid6x4);
-    // Two widgets parked at their minimum in the bottom-right corner.
-    REQUIRE(grid.place({"a", 5, 3, 1, 1}));
-    REQUIRE(grid.place({"b", 3, 3, 2, 1}));
-
-    int steps = grid.grow_to_targets({{"a", 2, 2, kStep, kStep}, {"b", 2, 2, kStep, kStep}});
-    CHECK(steps > 0);
-
-    const auto* a = grid.find_placement("a");
-    const auto* b = grid.find_placement("b");
-    REQUIRE(a);
-    REQUIRE(b);
-    INFO("a=" << a->col << "," << a->row << " " << a->colspan << "x" << a->rowspan
-              << "  b=" << b->col << "," << b->row << " " << b->colspan << "x" << b->rowspan);
-    CHECK(a->colspan * a->rowspan > 1); // both grew
-    CHECK(b->colspan * b->rowspan > 2);
-    CHECK(a->colspan <= 2); // …and neither passed its target
-    CHECK(a->rowspan <= 2);
-    CHECK(b->colspan <= 2);
-    CHECK(b->rowspan <= 2);
+    const struct {
+        const char* name;
+        std::vector<GridPlacement> placed; // the first one grows
+        int target;
+        std::vector<GridPlacement> after; // its shape after each successful step
+    } rows[] = {
+        {"right first", {{"w", 2, 1, 1, 1}}, 2, {{"w", 2, 1, 2, 1}}},
+        // Bottom-right is where bottom-packing puts the first auto-placed widget.
+        {"left then up at the edge",
+         {{"w", 5, 3, 1, 1}},
+         2,
+         {{"w", 4, 3, 2, 1}, {"w", 4, 2, 2, 2}}},
+        {"occupied neighbors",
+         {{"w", 0, 0, 1, 1}, {"right", 1, 0, 1, 1}, {"below", 0, 1, 1, 1}},
+         4,
+         {}},
+        {"already at the target", {{"w", 0, 0, 2, 2}}, 2, {}},
+    };
+    for (const auto& row : rows) {
+        INFO(row.name);
+        GridLayout grid(UiBreakpoint::Micro, kGrid6x4);
+        for (const auto& p : row.placed) {
+            REQUIRE(grid.place(p));
+        }
+        for (const auto& want : row.after) {
+            REQUIRE(grid.grow_once("w", row.target, row.target, kStep, kStep));
+            const auto* p = grid.find_placement("w");
+            REQUIRE(p);
+            CHECK(p->col == want.col);
+            CHECK(p->row == want.row);
+            CHECK(p->colspan == want.colspan);
+            CHECK(p->rowspan == want.rowspan);
+        }
+        if (row.after.empty()) {
+            const GridPlacement before = row.placed[0];
+            CHECK_FALSE(grid.grow_once("w", row.target, row.target, kStep, kStep));
+            CHECK(grid.find_placement("w")->colspan == before.colspan);
+            CHECK(grid.find_placement("w")->rowspan == before.rowspan);
+        }
+    }
+    CHECK_FALSE(GridLayout(UiBreakpoint::Micro, kGrid6x4).grow_once("nobody", 4, 4, kStep, kStep));
 }
 
 TEST_CASE("GridLayout grow_to_targets: round-robin, not first-come", "[grid_layout][grow][1216]") {
-    // One row of slack shared by two widgets that both want it. Round-robin
-    // hands one step to each in turn, so the first target cannot absorb the
-    // whole strip while the second stays at its minimum.
+    // One row of slack shared by two widgets that both want it: each gets a step in turn.
     GridLayout grid(UiBreakpoint::Micro, kGrid6x4);
-    // Fill rows 0-1 so only rows 2-3 are in play, then park two 1x1s on row 3.
     REQUIRE(grid.place({"pad0", 0, 0, 6, 1}));
     REQUIRE(grid.place({"pad1", 0, 1, 6, 1}));
     REQUIRE(grid.place({"a", 0, 3, 1, 1}));
     REQUIRE(grid.place({"b", 1, 3, 1, 1}));
 
-    grid.grow_to_targets({{"a", 1, 2, kStep, kStep}, {"b", 1, 2, kStep, kStep}});
+    CHECK(grid.grow_to_targets({{"a", 1, 2, kStep, kStep}, {"b", 1, 2, kStep, kStep}}) > 0);
 
-    const auto* a = grid.find_placement("a");
-    const auto* b = grid.find_placement("b");
-    REQUIRE(a);
-    REQUIRE(b);
-    CHECK(a->rowspan == 2);
-    CHECK(b->rowspan == 2);
+    CHECK(grid.find_placement("a")->rowspan == 2);
+    CHECK(grid.find_placement("b")->rowspan == 2);
 }
 
-TEST_CASE("GridLayout grow_to_targets: same input, same result",
-          "[grid_layout][grow][determinism][1216]") {
-    auto run = [] {
-        GridLayout grid(UiBreakpoint::Micro, kGrid6x4);
-        REQUIRE(grid.place({"a", 5, 3, 1, 1}));
-        REQUIRE(grid.place({"b", 3, 3, 2, 1}));
-        REQUIRE(grid.place({"c", 1, 3, 2, 1}));
-        grid.grow_to_targets(
-            {{"a", 2, 2, kStep, kStep}, {"b", 2, 2, kStep, kStep}, {"c", 4, 2, kStep, kStep}});
-        std::vector<std::tuple<std::string, int, int, int, int>> out;
-        for (const auto& p : grid.placements()) {
-            out.emplace_back(p.widget_id, p.col, p.row, p.colspan, p.rowspan);
-        }
-        return out;
-    };
+// Track counts from MEASURED content boxes, which are what get_dimensions() divides.
+namespace {
 
-    auto first = run();
-    for (int i = 0; i < 5; ++i) {
-        CHECK(run() == first);
+using Geometry = helix::test::MeasuredGrid;
+const std::vector<Geometry>& kMeasured = helix::test::kMeasuredGrids;
+
+UiBreakpoint bp_of(const Geometry& g) {
+    return breakpoint_for(std::min(g.panel_w, g.panel_h));
+}
+
+GridDimensions dims_of(const Geometry& g) {
+    return GridLayout::get_dimensions(bp_of(g), g.content_w, g.content_h);
+}
+
+} // namespace
+
+TEST_CASE("square cells: the shipped grids match the design table", "[grid_layout][square]") {
+    for (const auto& g : kMeasured) {
+        auto d = dims_of(g);
+        INFO(g.name << " content " << g.content_w << "x" << g.content_h);
+        CHECK(d.cols == g.cols);
+        CHECK(d.rows == g.rows);
     }
 }
 
-TEST_CASE("GridLayout spaced_gutter: each spacing step adds one step, up to the top step",
-          "[grid_layout][gutter]") {
-    CHECK(GridLayout::spaced_gutter(5, 5, 0) == 5);
-    CHECK(GridLayout::spaced_gutter(5, 5, 1) == 10);
-    CHECK(GridLayout::spaced_gutter(5, 5, 2) == 15);
-    CHECK(GridLayout::spaced_gutter(5, 5, 7) == 15);
-    CHECK(GridLayout::spaced_gutter(2, 2, -3) == 2);
+// LVGL grid: out-of-range cells clamp to the grid, zero-track templates do not crash.
+//
+// item_repos() reads c->x[col_pos + col_span - 1] / c->y[row_pos + row_span - 1]
+// to position each grid child, and calc() sizes those arrays to col_num/row_num
+// only. LVGL clamps an out-of-range cell into the grid before reading them, so
+// the child lands exactly where the nearest in-range cell would put it.
+// helix_lvgl_anomaly() still reports the clamp through the log handler's
+// grid_update_cell_oob code: a bad cell means a bug in whatever produced it.
+//
+// patches/lvgl_grid_update_guard.patch makes calc_cols()/calc_rows() return LV_RESULT_INVALID on a
+// zero-track template ({LV_GRID_TEMPLATE_LAST} alone). Without it count_tracks()
+// returns 0, grid_align() evaluates `track_num - 1` as a uint32_t, and its
+// position loop walks ~4 billion entries off the heap (seen on a BIQU CB1 /
+// Voron 0.2 after a deferred thumbnail swap relaid a degenerate grid). Those
+// cases pass by surviving the forced layout: a regression SIGSEGVs the process.
+
+// Grid templates are stored by pointer (not copied) by LVGL, so they must
+// outlive the container — keep them at static storage duration.
+static const int32_t kEmptyDsc[] = {LV_GRID_TEMPLATE_LAST};
+static const int32_t kTwoFrDsc[] = {LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
+static const int32_t kOneFrDsc[] = {LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
+
+class GridCellOutOfRangeFixture : public LVGLTestFixture {
+  public:
+    // An odd size, so only a track stretching the child can produce the expected size.
+    static constexpr int32_t kChildW = 37;
+    static constexpr int32_t kChildH = 23;
+
+    lv_obj_t* screen = nullptr;
+
+    GridCellOutOfRangeFixture() {
+        screen = lv_screen_active();
+        lv_obj_clean(screen);
+    }
+
+    ~GridCellOutOfRangeFixture() {
+        if (screen) {
+            lv_obj_clean(screen);
+        }
+    }
+
+    // Build a 2x1 grid holding one kChildW x kChildH child at the given cell;
+    // lv_obj_update_layout() then runs item_repos() over it.
+    lv_obj_t* make_grid_with_cell(int32_t col, int32_t col_span, int32_t row, int32_t row_span) {
+        lv_obj_t* grid = lv_obj_create(screen);
+        lv_obj_set_size(grid, 400, 300);
+        lv_obj_set_grid_dsc_array(grid, kTwoFrDsc, kOneFrDsc); // 2 columns, 1 row
+        lv_obj_set_layout(grid, LV_LAYOUT_GRID);
+
+        lv_obj_t* child = lv_obj_create(grid);
+        lv_obj_set_size(child, kChildW, kChildH);
+        lv_obj_set_grid_cell(child, LV_GRID_ALIGN_STRETCH, col, col_span, LV_GRID_ALIGN_STRETCH,
+                             row, row_span);
+        return grid;
+    }
+
+    // Build a grid with the given templates and one child cell. calc() bails
+    // before count_tracks() unless the grid has a child, so the child is what
+    // reaches the zero-track path.
+    lv_obj_t* make_grid_with_templates(const int32_t* col_dsc, const int32_t* row_dsc) {
+        lv_obj_t* grid = lv_obj_create(screen);
+        lv_obj_set_size(grid, 400, 300);
+        lv_obj_set_grid_dsc_array(grid, col_dsc, row_dsc);
+        lv_obj_set_layout(grid, LV_LAYOUT_GRID);
+        lv_obj_t* child = lv_obj_create(grid);
+        lv_obj_set_grid_cell(child, LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, 0, 1);
+        return grid;
+    }
+
+    // The grid's child sits and sizes exactly as one placed at the given in-range cell.
+    void expect_clamped_to(lv_obj_t* grid, int32_t col, int32_t row) {
+        lv_obj_t* reference = make_grid_with_cell(col, 1, row, 1);
+        lv_obj_update_layout(screen);
+        lv_obj_t* child = lv_obj_get_child(grid, 0);
+        lv_obj_t* expected = lv_obj_get_child(reference, 0);
+        REQUIRE(lv_obj_get_width(expected) != kChildW);
+        CHECK(lv_obj_get_width(child) == lv_obj_get_width(expected));
+        CHECK(lv_obj_get_height(child) == lv_obj_get_height(expected));
+        CHECK(lv_obj_get_x(child) == lv_obj_get_x(expected));
+        CHECK(lv_obj_get_y(child) == lv_obj_get_y(expected));
+    }
+};
+
+TEST_CASE_METHOD(GridCellOutOfRangeFixture, "Grid child in a cell off the grid is held to its edge",
+                 "[grid][regression][cell_oob]") {
+    // A 2 column, 1 row grid.
+    const struct {
+        const char* name;
+        int32_t col, col_span, row;
+        int32_t held_col, held_row;
+    } rows[] = {
+        {"column past the end", 5, 1, 0, 1, 0},
+        {"span running off the end", 1, 4, 0, 1, 0},
+        {"row past the end", 0, 1, 9, 0, 0},
+    };
+    for (const auto& row : rows) {
+        INFO(row.name);
+        lv_obj_clean(screen);
+        lv_obj_t* grid = make_grid_with_cell(row.col, row.col_span, row.row, 1);
+        lv_obj_update_layout(screen);
+        expect_clamped_to(grid, row.held_col, row.held_row);
+    }
 }
 
-TEST_CASE_METHOD(XMLTestFixture, "GridLayout gutter_px: the active theme's spacing widens the gap",
-                 "[grid_layout][gutter][theme]") {
-    // 800x480 is the medium class: home_grid_gap 5, space_xs 5.
-    ThemeData theme = active_theme();
-    theme.properties.widget_spacing = 0;
-    set_active_theme(theme);
-    CHECK(GridLayout::gutter_px() == 5);
-    theme.properties.widget_spacing = 1;
-    set_active_theme(theme);
-    CHECK(GridLayout::gutter_px() == 10);
-    theme.properties.widget_spacing = 2;
-    set_active_theme(theme);
-    CHECK(GridLayout::gutter_px() == 15);
+TEST_CASE("LVGL's cell clamp warnings report grid_update_cell_oob",
+          "[grid][regression][cell_oob]") {
+    for (const char* msg : {"item_repos: Column position was 5, setting to 1",
+                            "item_repos: Row position was 9, setting to 0",
+                            "item_repos: Column span is too large, limiting it to 1",
+                            "item_repos: Row span is too large, limiting it to 1"}) {
+        INFO(msg);
+        const char* code = helix::logging::anomaly_code_for_warning(msg);
+        REQUIRE(code != nullptr);
+        CHECK(std::string(code) == "grid_update_cell_oob");
+    }
+}
+
+TEST_CASE_METHOD(GridCellOutOfRangeFixture, "Grid with an empty template does not crash",
+                 "[grid][regression][zero_track]") {
+    const std::pair<const int32_t*, const int32_t*> templates[] = {
+        {kEmptyDsc, kOneFrDsc}, {kOneFrDsc, kEmptyDsc}, {kEmptyDsc, kEmptyDsc}};
+    for (const auto& dsc : templates) {
+        lv_obj_clean(screen);
+        make_grid_with_templates(dsc.first, dsc.second);
+        lv_obj_update_layout(screen);
+    }
+    SUCCEED("Survived layout of every zero-track grid");
+}
+
+// Auto-placement honors the half-cell rule edit mode enforces (prestonbrown/helixscreen#1126): a
+// widget may only start on, and span, a multiple of its own per-axis step. Resizing a half-cell
+// widget to an odd span leaves an odd-aligned free run, which must not seat a whole-cell one.
+
+using helix_test::ScopedWidgetFactory;
+
+namespace {
+
+constexpr int kCell = GridLayout::TRACKS_PER_CELL;
+
+/// Stand-in for any registry widget, so these tests exercise placement without
+/// dragging real widgets' subjects and hardware gates in behind them.
+struct StubWidget : PanelWidget {
+    explicit StubWidget(std::string widget_id) : PanelWidget(widget_id) {}
+    void attach(lv_obj_t*, lv_obj_t*) override {}
+    void detach() override {}
+    std::string get_component_name() const override {
+        return "test_half_cell_stub";
+    }
+
+  private:
+};
+
+/// A registry factory building a StubWidget for the id it is asked for.
+WidgetFactory stub_factory() {
+    return [](const std::string& id) -> std::unique_ptr<PanelWidget> {
+        return std::make_unique<StubWidget>(id);
+    };
+}
+
+nlohmann::json entry(const char* id, int col, int row, int colspan, int rowspan) {
+    return {{"id", id},   {"enabled", true},    {"col", col},
+            {"row", row}, {"colspan", colspan}, {"rowspan", rowspan}};
+}
+
+} // namespace
+
+/// Fixture: a landscape panel big enough for the 12-track row the scenario needs.
+class HalfCellPlacementFixture : public XMLTestFixture {
+  public:
+    HalfCellPlacementFixture() {
+        PanelWidgetManager::instance().init_widget_subjects();
+        lv_xml_register_component_from_data(
+            "test_half_cell_stub",
+            "<component><view extends=\"lv_obj\" width=\"100%\" height=\"100%\"/></component>");
+        container = lv_obj_create(test_screen());
+        lv_obj_set_size(container, 800, 480);
+        lv_obj_update_layout(container);
+        grid = GridLayout::get_dimensions(
+            as_breakpoint(lv_subject_get_int(theme_manager_get_breakpoint_subject())),
+            lv_obj_get_content_width(container), lv_obj_get_content_height(container));
+    }
+
+    lv_obj_t* container = nullptr;
+    GridDimensions grid{};
+
+    /// Save @p widgets as the panel's one page, populate it, and return the saved entries.
+    std::vector<PanelWidgetEntry> populate(const std::string& panel_id, nlohmann::json widgets) {
+        auto* cfg = Config::get_instance();
+        cfg->set<nlohmann::json>(
+            cfg->df() + "panel_widgets/" + panel_id,
+            nlohmann::json{{"main_page_index", 0},
+                           {"next_page_id", 1},
+                           {"pages", {{{"id", "main"}, {"widgets", std::move(widgets)}}}}});
+        auto& mgr = PanelWidgetManager::instance();
+        mgr.get_widget_config(panel_id).mark_dirty();
+        mgr.clear_panel_config(panel_id);
+        process_lvgl(10);
+        auto built = mgr.populate_widgets(panel_id, container, /*page_index=*/0);
+        std::vector<PanelWidgetEntry> entries = mgr.get_widget_config(panel_id).page_entries(0);
+        mgr.clear_panel_config(panel_id);
+        return entries;
+    }
+};
+
+namespace {
+
+const PanelWidgetEntry& find_entry(const std::vector<PanelWidgetEntry>& entries,
+                                   const std::string& id) {
+    auto it = std::find_if(entries.begin(), entries.end(),
+                           [&](const PanelWidgetEntry& e) { return e.id == id; });
+    REQUIRE(it != entries.end());
+    return *it;
+}
+
+} // namespace
+
+TEST_CASE_METHOD(HalfCellPlacementFixture,
+                 "Auto-place never straddles a cell after a half-cell resize",
+                 "[panel_widget][manager][half_cell][regression][1126]") {
+    ScopedWidgetFactory tips("tips", stub_factory());                // filler, anchored
+    ScopedWidgetFactory clock("clock", stub_factory());              // declares half-cell support
+    ScopedWidgetFactory controls("control_buttons", stub_factory()); // none: the widget at risk
+
+    const auto* cb = find_widget_def("control_buttons");
+    REQUIRE(cb != nullptr);
+    REQUIRE_FALSE(cb->supports_half_col);
+    REQUIRE_FALSE(cb->supports_half_row);
+
+    // The scenario needs a row wide enough to hold filler + an odd-span widget
+    // + a two-track hole between them, and at least one spare row band.
+    REQUIRE(grid.cols >= 12);
+    REQUIRE(grid.rows >= 4);
+    REQUIRE(grid.cols % kCell == 0);
+
+    const int hole = grid.cols - 7; // odd, since cols is even
+    const int clock_col = grid.cols - 3;
+    const int run_width = clock_col - hole;
+    REQUIRE(hole % kCell != 0);
+    // The run between the filler and `clock` is the only seat left, and it must
+    // be wide enough for the def this case auto-places: a narrower run is
+    // honestly skipped by the placement search, col comes back -1, and every
+    // assertion below stops proving anything.
+    REQUIRE(run_width >= cb->colspan);
+
+    // Rows 0-1: filler on the left, a legitimately half-cell-resized `clock` on
+    // the right (span 3 = 1.5 cells, which edit mode allows it), leaving an
+    // odd-aligned four-track run between them. Rows 2+ are filled so the run is
+    // the only one left.
+    nlohmann::json widgets = nlohmann::json::array();
+    widgets.push_back(entry("tips", 0, 0, hole, kCell));
+    widgets.push_back(entry("clock", clock_col, 0, 3, kCell));
+    widgets.push_back(entry("print_status", 0, kCell, grid.cols, grid.rows - kCell));
+    widgets.push_back(entry("control_buttons", -1, -1, cb->colspan, cb->rowspan)); // auto-placed
+
+    const auto entries = populate("test_half_cell_autoplace", std::move(widgets));
+    const PanelWidgetEntry& placed = find_entry(entries, "control_buttons");
+
+    INFO("control_buttons placed at col " << placed.col << " row " << placed.row << " (hole at "
+                                          << hole << ", grid " << grid.cols << "x" << grid.rows
+                                          << ")");
+    // Either it was seated on a cell boundary, or it was honestly refused. What
+    // it must never be is seated at `hole`.
+    if (placed.enabled && placed.col >= 0) {
+        CHECK(placed.col % kCell == 0);
+        CHECK(placed.row % kCell == 0);
+    }
+
+    // The half-cell widget that created the situation keeps its odd span.
+    CHECK(find_entry(entries, "clock").colspan == 3);
+}
+
+TEST_CASE_METHOD(HalfCellPlacementFixture,
+                 "Auto-place leaves no half-cell strip beside a half-cell widget",
+                 "[panel_widget][manager][half_cell][regression]") {
+    // A printer picture three tracks wide (a span its half-cell support allows)
+    // and a graph from track 6 leave a three-track run between them. A two-track
+    // fan_stack seated in that run, flush right as the search scans, leaves one
+    // track empty beside the picture: a hole no widget can fill.
+    ScopedWidgetFactory picture("printer_image", stub_factory());
+    ScopedWidgetFactory graph("temp_graph", stub_factory());
+    ScopedWidgetFactory status("print_status", stub_factory());
+    ScopedWidgetFactory fans("fan_stack", stub_factory());
+
+    const auto* fan = find_widget_def("fan_stack");
+    REQUIRE(fan != nullptr);
+    REQUIRE(fan->supports_half_col);
+    REQUIRE(fan->colspan == kCell);
+    REQUIRE(fan->effective_max_colspan() >= 3);
+
+    REQUIRE(grid.cols >= 10);
+    REQUIRE(grid.rows >= 6);
+
+    nlohmann::json widgets = nlohmann::json::array();
+    widgets.push_back(entry("printer_image", 0, 0, 3, 4));
+    widgets.push_back(entry("temp_graph", 6, 0, grid.cols - 6, 4));
+    widgets.push_back(entry("print_status", 0, 4, grid.cols, grid.rows - 4));
+    widgets.push_back(entry("fan_stack", -1, -1, fan->colspan, fan->rowspan)); // auto-placed
+    // Every other widget off, so fan_stack is the only one auto-placed.
+    for (const auto& def : get_all_widget_defs()) {
+        const std::string id = def.id;
+        if (id != "printer_image" && id != "temp_graph" && id != "print_status" &&
+            id != "fan_stack") {
+            widgets.push_back({{"id", id}, {"enabled", false}});
+        }
+    }
+
+    const auto entries = populate("test_half_cell_strip", std::move(widgets));
+    const PanelWidgetEntry& seated = find_entry(entries, "fan_stack");
+    REQUIRE(seated.col >= 0);
+    INFO("fan_stack at col " << seated.col << " span " << seated.colspan);
+    // Seated in the run, it fills it: flush with the picture and with the graph.
+    CHECK(seated.col == 3);
+    CHECK(seated.col + seated.colspan == 6);
+}
+
+// A saved home layout is a set of coordinates in TRACKS, and a track only means
+// something against a particular grid. The grid is not fixed per device any
+// more: the high-DPI UI scale multiplies the cell edge, so one panel produces a
+// different track count per scale (1080x2400 is 12x24 unscaled, 8x18 at 125%,
+// 6x14 at 158%). Restoring a config onto other hardware moves it too.
+//
+// The layout is keyed by grid signature. The active grid's arrangement sits
+// where readers expect it, so every existing reader is unchanged; the others are
+// parked alongside it. An arrangement survives a round trip through
+// another grid untouched.
+
+using json = nlohmann::json;
+
+namespace {
+
+class PerGridFixture {
+  public:
+    PerGridFixture() {
+        config_path = (config_dir_.dir / "settings.json").string();
+    }
+
+    ~PerGridFixture() {
+        config.clear_path();
+    }
+
+  protected:
+    Config config;
+    std::string config_path;
+
+  private:
+    // Concurrent Catch2 shards run this file's cases in separate processes, so
+    // each needs its own config dir — ConfigDirGuard's pid suffix provides it.
+    ConfigDirGuard config_dir_{"per_grid"};
+
+  public:
+    /// Seed settings.json with one home page and init Config from it.
+    void write_and_init(std::initializer_list<json> widgets, const json& extra = json::object()) {
+        json home{{"main_page_index", 0},
+                  {"next_page_id", 1},
+                  {"pages", json::array({json{{"id", "main"}, {"widgets", json(widgets)}}})}};
+        for (auto it = extra.begin(); it != extra.end(); ++it) {
+            home[it.key()] = it.value();
+        }
+        json root{{"config_version", 22},
+                  {"active_printer_id", "default"},
+                  {"printers", {{"default", {{"panel_widgets", {{"home", home}}}}}}}};
+        std::ofstream f(config_path);
+        f << root.dump(2);
+        f.close();
+        config.init(config_path);
+    }
+
+    static json widget(const char* id, int col, int row, int colspan, int rowspan) {
+        return json{{"id", id},   {"enabled", true},    {"col", col},
+                    {"row", row}, {"colspan", colspan}, {"rowspan", rowspan}};
+    }
+
+    /// Position of one widget in a loaded config, or {-1,-1} when absent.
+    static std::pair<int, int> pos_of(const PanelWidgetConfig& cfg, const std::string& id) {
+        for (const auto& e : cfg.entries()) {
+            if (e.id == id) {
+                return {e.col, e.row};
+            }
+        }
+        return {-1, -1};
+    }
+};
+
+} // namespace
+
+TEST_CASE_METHOD(PerGridFixture,
+                 "per-grid layout: an arrangement survives a trip through "
+                 "another grid",
+                 "[layout][per_grid]") {
+    // The property the whole design exists for. Arrange on one grid, visit
+    // another, come back: the arrangement is exactly as it was left, not a
+    // remap of a remap. A single stored layout cannot do this - the return trip
+    // has only the degraded copy to work from.
+    write_and_init({widget("printer_image", 0, 0, 4, 4), widget("print_status", 0, 6, 6, 4)},
+                   json{{"grid", "6x14"}});
+
+    PanelWidgetConfig cfg("home", config);
+    cfg.load();
+    // A rebuild on the grid already active changes nothing.
+    cfg.switch_to_grid(6, 14);
+    REQUIRE(cfg.grid_signature() == "6x14");
+    REQUIRE(pos_of(cfg, "printer_image") == std::pair<int, int>{0, 0});
+    REQUIRE(pos_of(cfg, "print_status") == std::pair<int, int>{0, 6});
+
+    // Away to a wider grid, where the arrangement is reseated to fit...
+    cfg.switch_to_grid(12, 24);
+    CHECK(cfg.grid_signature() == "12x24");
+
+    // ...and something happens there, as it would on a real populate.
+    for (auto& e : cfg.mutable_entries()) {
+        if (e.id == "printer_image") {
+            e.col = 8;
+            e.row = 20;
+        }
+    }
+    cfg.save();
+
+    // Back again. The 6x14 arrangement is the one that was left, untouched by
+    // anything that happened on 12x24.
+    cfg.switch_to_grid(6, 14);
+    CHECK(cfg.grid_signature() == "6x14");
+    CHECK(pos_of(cfg, "printer_image") == std::pair<int, int>{0, 0});
+    CHECK(pos_of(cfg, "print_status") == std::pair<int, int>{0, 6});
+
+    // And the 12x24 edit is still there on its own grid.
+    cfg.switch_to_grid(12, 24);
+    CHECK(pos_of(cfg, "printer_image") == std::pair<int, int>{8, 20});
+
+    // The parked grids outlive the process.
+    PanelWidgetConfig reloaded("home", config);
+    reloaded.load();
+    CHECK(reloaded.grid_signature() == "12x24");
+    CHECK(pos_of(reloaded, "printer_image") == std::pair<int, int>{8, 20});
+    reloaded.switch_to_grid(6, 14);
+    CHECK(pos_of(reloaded, "printer_image") == std::pair<int, int>{0, 0});
+}
+
+TEST_CASE_METHOD(PerGridFixture,
+                 "per-grid layout: a layout with no recorded grid is stamped, "
+                 "not moved",
+                 "[layout][per_grid]") {
+    // Every layout saved before this existed. There is no way to recover which
+    // grid it was arranged on, so the first measured populate stamps the grid it
+    // is on now and changes nothing else. Moving or reseating it would discard
+    // an arrangement on a guess.
+    write_and_init({widget("printer_image", 2, 4, 4, 4)});
+
+    PanelWidgetConfig cfg("home", config);
+    cfg.load();
+    CHECK(cfg.grid_signature().empty());
+
+    cfg.switch_to_grid(12, 24);
+    CHECK(cfg.grid_signature() == "12x24");
+    CHECK(pos_of(cfg, "printer_image") == std::pair<int, int>{2, 4});
 }

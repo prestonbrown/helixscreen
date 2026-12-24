@@ -15,40 +15,34 @@
 using helix::telemetry::UsageHistory;
 using WizardTime = UsageHistory::WizardTime;
 
-TEST_CASE("Wizard run time: a wall clock jump during setup does not count",
+TEST_CASE("Wizard run time counts monotonic time and bridges a restart by the capped wall clock",
           "[telemetry][wizard_run]") {
-    UsageHistory history;
-    history.wizard_step("language", 1, WizardTime{100, 5000, "a"});
-    // Wi-Fi brings NTP: the wall clock leaps by weeks, the monotonic one by 30 s.
-    history.wizard_step("wifi", 4, WizardTime{100 + 30 * 86400, 5030, "a"});
-    const auto reports = history.wizard_finish(WizardTime{100 + 30 * 86400 + 60, 5090, "a"});
-    REQUIRE(reports.size() == 1);
-    CHECK(reports[0]["duration_sec"] == 90);
-}
-
-TEST_CASE("Wizard run time: a restart is bridged by the wall clock, capped",
-          "[telemetry][wizard_run]") {
-    UsageHistory history;
-    history.wizard_step("language", 1, WizardTime{1000, 50, "a"});
-    history.wizard_step("wifi", 4, WizardTime{1020, 70, "a"});
-
-    SECTION("a short restart counts its wall time") {
-        history.wizard_step("connection", 5, WizardTime{1100, 3, "b"});
-        const auto reports = history.wizard_finish(WizardTime{1110, 13, "b"});
+    // Each run steps at wall 1000 / mono 50, then 1020 / 70, then `third`, and finishes 10 s
+    // later. A process other than "a" is a restart.
+    struct Row {
+        const char* name;
+        WizardTime third;
+        int duration;
+    };
+    const Row rows[] = {
+        // Wi-Fi brings NTP: the wall clock leaps by weeks, the monotonic one by 30 s.
+        {"clock jump during setup", {1020 + 30 * 86400, 100, "a"}, 20 + 30 + 10},
+        {"short restart", {1100, 3, "b"}, 20 + 80 + 10},
+        {"restart across a clock jump",
+         {1020 + 400 * 86400, 3, "b"},
+         20 + UsageHistory::kWizardRestartBridgeSec + 10},
+        {"clock set backward across a restart", {10, 3, "b"}, 20 + 0 + 10},
+    };
+    for (const auto& row : rows) {
+        INFO(row.name);
+        UsageHistory history;
+        history.wizard_step("language", 1, WizardTime{1000, 50, "a"});
+        history.wizard_step("wifi", 4, WizardTime{1020, 70, "a"});
+        history.wizard_step("connection", 5, row.third);
+        const auto reports = history.wizard_finish(
+            WizardTime{row.third.wall_sec + 10, row.third.mono_sec + 10, row.third.process});
         REQUIRE(reports.size() == 1);
-        CHECK(reports[0]["duration_sec"] == 20 + 80 + 10);
-    }
-    SECTION("a restart across a clock jump counts at most the cap") {
-        history.wizard_step("connection", 5, WizardTime{1020 + 400 * 86400, 3, "b"});
-        const auto reports = history.wizard_finish(WizardTime{1030 + 400 * 86400, 13, "b"});
-        REQUIRE(reports.size() == 1);
-        CHECK(reports[0]["duration_sec"] == 20 + UsageHistory::kWizardRestartBridgeSec + 10);
-    }
-    SECTION("a clock set backward across a restart adds nothing") {
-        history.wizard_step("connection", 5, WizardTime{10, 3, "b"});
-        const auto reports = history.wizard_finish(WizardTime{20, 13, "b"});
-        REQUIRE(reports.size() == 1);
-        CHECK(reports[0]["duration_sec"] == 20 + 0 + 10);
+        CHECK(reports[0]["duration_sec"] == row.duration);
     }
 }
 

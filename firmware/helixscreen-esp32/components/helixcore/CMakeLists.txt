@@ -51,20 +51,11 @@ file(GLOB HELIX_XML_SRCS
 set(HELIX_FONT_SRCS
     ${CMAKE_CURRENT_LIST_DIR}/moved_fonts_shim.c)
 
-# ESP32-S3 PIE SIMD blend/fill assembly (vendored esp_lvgl_port, Apache-2.0 —
-# see simd/esp_lvgl_port_lv_blend.h for provenance). The *_esp32s3.S files
-# define the generic lv_*_esp symbols that esp_lvgl_port_lv_blend.c's wrappers
-# call for LVGL's blend translation units; lv_macro_*.S are include-only macro
-# libraries the others pull in.
-file(GLOB HELIX_SIMD_SRCS ${CMAKE_CURRENT_LIST_DIR}/simd/*_esp32s3.S)
-list(APPEND HELIX_SIMD_SRCS ${CMAKE_CURRENT_LIST_DIR}/simd/esp_lvgl_port_lv_blend.c)
-
 idf_component_register(
-    SRCS ${LVGL_SRCS} ${HELIX_XML_SRCS} ${HELIX_FONT_SRCS} ${HELIX_SIMD_SRCS}
+    SRCS ${LVGL_SRCS} ${HELIX_XML_SRCS} ${HELIX_FONT_SRCS}
          anomaly_stub.c helix_lvgl_abi_check.c lodepng_error_text.c
     INCLUDE_DIRS
         ${CMAKE_CURRENT_LIST_DIR}      # adapted lv_conf.h (RGB565)
-        ${CMAKE_CURRENT_LIST_DIR}/simd # esp_lvgl_port_lv_blend.h (ASM_CUSTOM)
         ${REPO_ROOT}/lib/lvgl          # lvgl.h, lvgl_private.h
         ${REPO_ROOT}/lib/lvgl/src      # helix-xml submodule includes <misc/lv_types.h>, <lv_conf_internal.h> (desktop parity: LVGL_INC has both)
         ${REPO_ROOT}/lib/helix-xml     # helix_xml.h

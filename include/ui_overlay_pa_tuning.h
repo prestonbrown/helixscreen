@@ -192,9 +192,6 @@ class PaTuningOverlay : public OverlayBase {
     /// otherwise. The Tune overlay's PA row goes through here during a run.
     bool nudge_by(float delta);
 
-    helix::pa::TestPrintParams build_params_for_test() const {
-        return build_params();
-    }
     void set_extruder_for_test(const std::string& extruder) {
         extruder_ = extruder;
     }
@@ -211,14 +208,6 @@ class PaTuningOverlay : public OverlayBase {
     /// What the setup screen shows, as on_activate() refreshes it.
     void refresh_setup_for_test() {
         refresh_setup();
-    }
-    /// Ask the printer for the acceleration the towers print at.
-    void query_max_accel_for_test() {
-        query_max_accel();
-    }
-    /// The Direct drive / Bowden chips.
-    void set_kind_for_test(helix::pa::ExtruderKind kind) {
-        set_kind(kind);
     }
     /// A head chip on the setup screen.
     void select_head_for_test(int head) {
@@ -500,5 +489,8 @@ class PaTuningOverlay : public OverlayBase {
 inline PaTuningOverlay& get_global_pa_tuning_overlay() {
     return lazy_global<PaTuningOverlay>("PaTuningOverlay");
 }
+
+/// Open the printed pressure advance test on top of @p parent_screen.
+void open_pa_tuning_overlay(lv_obj_t* parent_screen, IMoonrakerAPI* api);
 
 } // namespace helix::ui

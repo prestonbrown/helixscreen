@@ -273,6 +273,8 @@ const std::vector<SettingAction> kActions = {
     {"row_enclosure_style", "enclosure_style",
      [](int i) { printer().set_enclosure_style(static_cast<bed_drying::EnclosureStyle>(i)); },
      nullptr},
+    {"row_build_plate", "build_plate",
+     [](int i) { printer().set_build_plate(static_cast<build_plate::Plate>(i)); }, nullptr},
     {"row_filament_auto_cooldown", "filament/auto_cooldown",
      [](int v) { settings::apply_filament_auto_cooldown(v != 0); }, nullptr},
     {"row_filament_auto_open_editor", "filament/auto_open_editor",

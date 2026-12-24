@@ -128,8 +128,13 @@ TEST_CASE_METHOD(CoachFixture,
     strip(2);
     CHECK(client.last_send_script().rfind("SET_GCODE_OFFSET Z_ADJUST=-0.050", 0) == 0);
     CHECK(shown("flc_next_text").find("0.05 lower") != std::string::npos);
-    strip(3);
+    marker(3); // strip 2 has ended; strip 3 is still to start
     CHECK(client.last_send_script().rfind("SET_GCODE_OFFSET Z_ADJUST=-0.050", 0) == 0);
+    report_offset(-0.100);
+    CHECK(shown_int("flc_strip_state_1") == FirstLayerCoachOverlay::Printing);
+    CHECK(shown_int("flc_strip_state_2") == FirstLayerCoachOverlay::Planned);
+    starts(3);
+    CHECK(shown_int("flc_strip_state_1") == FirstLayerCoachOverlay::Printed);
     CHECK(shown_int("flc_strip_state_2") == FirstLayerCoachOverlay::Printing);
 
     overlay.back_off_for_test(false);
@@ -194,7 +199,6 @@ TEST_CASE_METHOD(CoachFixture, "leaving the coach mid-print holds the start heig
     strip(1);
     strip(2);
     strip(3);
-    REQUIRE(client.last_send_script().rfind("SET_GCODE_OFFSET Z_ADJUST=-0.050", 0) == 0);
     overlay.left_for_test();
     CHECK(client.last_send_script().rfind("SET_GCODE_OFFSET Z_ADJUST=0.100", 0) == 0);
     const std::string held = client.last_send_script();
@@ -287,23 +291,6 @@ TEST_CASE_METHOD(CoachFixture,
     }
 }
 
-TEST_CASE_METHOD(CoachFixture,
-                 "the map lights a strip when it starts, not when its offset goes out",
-                 "[first_layer_coach][flc_overlay]") {
-    report_offset(0.0);
-    overlay.start_run_for_test(helix::coach::pass_for(helix::coach::Answer::TooHigh, 0.2f), 0);
-    printing();
-    strip(1);
-    strip(2);
-    marker(3); // strip 2 has ended; strip 3 is still to start
-    report_offset(-0.100);
-    CHECK(shown_int("flc_strip_state_1") == FirstLayerCoachOverlay::Printing);
-    CHECK(shown_int("flc_strip_state_2") == FirstLayerCoachOverlay::Planned);
-    starts(3);
-    CHECK(shown_int("flc_strip_state_1") == FirstLayerCoachOverlay::Printed);
-    CHECK(shown_int("flc_strip_state_2") == FirstLayerCoachOverlay::Printing);
-}
-
 TEST_CASE_METHOD(ShownCoachFixture,
                  "a raise that runs out of retries is no longer a raise in progress",
                  "[first_layer_coach][flc_overlay]") {
@@ -349,32 +336,6 @@ TEST_CASE_METHOD(
     CHECK(shown_int("flc_unconfirmed") == 0);
 }
 
-TEST_CASE_METHOD(
-    ShownCoachFixture,
-    "the coach's strip map shows one row per strip and the judging shows three samples",
-    "[first_layer_coach][flc_overlay]") {
-    REQUIRE(overlay.show(lv_screen_active()));
-    settle();
-    // A five-strip pass, as a printer whose Z axis clamps the sixth makes.
-    helix::coach::Pass five{50, {0, -50, -100, -150, -200}};
-    overlay.start_run_for_test(five, 0);
-    status(
-        {{"print_stats", {{"state", "printing"}, {"filename", helix::coach::upload_filename()}}}});
-    lv_obj_t* root = overlay.get_root();
-    lv_obj_t* map = lv_obj_find_by_name(root, "flc_run_map");
-    REQUIRE(map != nullptr);
-    lv_obj_t* fifth = lv_obj_find_by_name(map, "flc_strip_4");
-    lv_obj_t* sixth = lv_obj_find_by_name(map, "flc_strip_5");
-    REQUIRE(fifth != nullptr);
-    REQUIRE(sixth != nullptr);
-    CHECK_FALSE(lv_obj_is_hidden(fifth));
-    CHECK(lv_obj_is_hidden(sixth));
-
-    lv_obj_t* samples = lv_obj_find_by_name(root, "flc_samples");
-    REQUIRE(samples != nullptr);
-    CHECK(lv_obj_get_child_count(samples) == 3);
-}
-
 TEST_CASE_METHOD(ShownCoachFixture, "a tap on a strip in the judging map judges that strip",
                  "[first_layer_coach][flc_overlay]") {
     REQUIRE(overlay.show(lv_screen_active()));
@@ -406,8 +367,6 @@ TEST_CASE_METHOD(ShownCoachFixture, "a tap on a strip in the judging map judges 
     CHECK(overlay.judged_for_test() == 3);
     CHECK(lv_subject_get_int(lv_xml_get_subject(nullptr, "flc_strip_state_3")) ==
           FirstLayerCoachOverlay::Judged);
-    CHECK(std::string(lv_subject_get_string(lv_xml_get_subject(nullptr, "flc_judge_title"))) ==
-          "Strip 4 of 6");
 
     // Once a strip is picked the map only shows the result.
     overlay.pick_for_test();

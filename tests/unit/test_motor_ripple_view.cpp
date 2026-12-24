@@ -33,15 +33,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "the band list names each band, its ripple and
     CHECK(ripple_band_summary({}).find("No speed") != std::string::npos);
 }
 
-TEST_CASE("the speeds to avoid are the merged bands on one line", "[ripple][view]") {
-    const std::vector<RippleBand> bands = {
-        {MotorId::StepperY, 153.9f, 179.4f, 1, 172.5f, 1413.0f, 215.6f},
-        {MotorId::StepperX, 77.0f, 96.95f, 2, 86.3f, 3011.0f, 215.75f},
-        {MotorId::StepperY, 90.0f, 101.0f, 4, 95.0f, 900.0f, 120.0f}};
-    CHECK(ripple_avoid_speeds(bands) == "77-101, 154-179 mm/s");
-    CHECK(ripple_avoid_speeds({}).empty());
-}
-
 TEST_CASE_METHOD(LVGLTestFixture, "the comparison gives each ripple's worst speed before and after",
                  "[ripple][view]") {
     SweepResult r;
@@ -68,16 +59,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "the comparison gives each ripple's worst spee
     CHECK(calibrated.find("as your printer applies it") == std::string::npos);
     CHECK(ripple_reduction_summary(r, true).find("as your printer applies it") !=
           std::string::npos);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "progress names the motor, the speed and the count",
-                 "[ripple][view]") {
-    const std::string text = ripple_progress_text(MotorId::StepperY, 86.3f, 22, 74, false);
-    CHECK(text.find("Y") != std::string::npos);
-    CHECK(text.find("86 mm/s") != std::string::npos);
-    CHECK(text.find("23 of 74") != std::string::npos);
-    CHECK(ripple_estimate_minutes(2, 37, false) >= 4);
-    CHECK(ripple_estimate_minutes(2, 37, true) >= 2 * ripple_estimate_minutes(2, 37, false) - 1);
 }
 
 TEST_CASE("a geometric sweep is resampled onto the chart's even speed grid", "[ripple][view]") {

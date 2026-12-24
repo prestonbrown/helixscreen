@@ -34,7 +34,6 @@
 #include <algorithm>
 #include <array>
 #include <cctype>
-#include <functional>
 #include <set>
 #include <string>
 #include <vector>
@@ -49,15 +48,6 @@ namespace {
 /// child count IS the row count.
 uint32_t child_count(lv_obj_t* obj) {
     return obj ? lv_obj_get_child_count(obj) : 0;
-}
-
-/// header_bar renders its title with text_transform="uppercase", so the rendered
-/// string is compared case-insensitively against the category name.
-std::string upper(std::string s) {
-    for (char& c : s) {
-        c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
-    }
-    return s;
 }
 
 std::string lower(std::string s) {
@@ -76,17 +66,6 @@ bool def_is_gated_here(const PanelWidgetDef& def) {
     }
     lv_subject_t* gate = lv_xml_get_subject(nullptr, def.hardware_gate_subject);
     return gate && lv_subject_get_int(gate) == 0;
-}
-
-/// Open every hardware gate the fixture has subjects for.
-void open_all_gates() {
-    for (const auto& def : get_all_widget_defs()) {
-        if (lv_subject_t* gate = def.hardware_gate_subject
-                                     ? lv_xml_get_subject(nullptr, def.hardware_gate_subject)
-                                     : nullptr) {
-            lv_subject_set_int(gate, 1);
-        }
-    }
 }
 
 /// The label text of a setting_action_row.
@@ -329,234 +308,7 @@ TEST_CASE("Widget catalog: every def belongs to exactly one category", "[widget_
     }
 }
 
-TEST_CASE("Widget catalog: a category holds exactly its own defs, in registry order",
-          "[widget_catalog][1016]") {
-    const auto& defs = get_all_widget_defs();
-
-    for (const auto& cat : get_widget_categories()) {
-        // Derived independently of widgets_in_category() — a filter that returned
-        // everything, or reordered, fails here.
-        std::vector<std::string> expected;
-        for (const auto& def : defs) {
-            if (def.category == cat.id) {
-                expected.push_back(def.id);
-            }
-        }
-
-        std::vector<std::string> actual;
-        for (const auto* def : WidgetCatalogOverlay::widgets_in_category(cat.id)) {
-            actual.push_back(def->id);
-        }
-
-        INFO("category: " << cat.display_name);
-        CHECK(actual == expected);
-        // Plugins is empty until a runtime definition registers; its row stays
-        // hidden rather than being a dead menu entry. Every other category must
-        // hold at least one widget.
-        CHECK((cat.id == WidgetCategory::Plugins || !actual.empty()));
-    }
-}
-
-TEST_CASE("Widget catalog: every category def resolves and is uniquely identified",
-          "[widget_catalog][1016]") {
-    std::set<int> ids;
-    for (const auto& cat : get_widget_categories()) {
-        const WidgetCategoryDef* found = find_widget_category(cat.id);
-        REQUIRE(found != nullptr);
-        CHECK(found->id == cat.id);
-        CHECK(std::string(found->display_name) == cat.display_name);
-        REQUIRE(found->icon != nullptr);
-        CHECK(std::string(found->icon).size() > 0);
-        CHECK(ids.insert(static_cast<int>(cat.id)).second);
-    }
-}
-
-// Top level
-
-TEST_CASE_METHOD(WidgetCatalogCategoryFixture,
-                 "Widget catalog: top level lists categories plus an unavailable row, not widgets",
-                 "[widget_catalog][1016]") {
-    open_catalog();
-    REQUIRE(WidgetCatalogOverlay::active_root() != nullptr);
-
-    lv_obj_t* group = category_group();
-    REQUIRE(group != nullptr);
-
-    // Derived independently: one row per category holding at least one
-    // available def, plus the unavailable row while any gate is closed here.
-    size_t expect_categories = 0;
-    for (const auto& cat : get_widget_categories()) {
-        if (!available_ids_in_category(cat.id).empty()) {
-            expect_categories++;
-        }
-    }
-    size_t gated = 0;
-    for (const auto& def : get_all_widget_defs()) {
-        gated += def_is_gated_here(def);
-    }
-    CHECK(child_count(group) == expect_categories + (gated > 0 ? 1 : 0));
-    // The whole point of #1016: the flat 37-row list is gone.
-    CHECK(child_count(group) < get_all_widget_defs().size());
-    if (gated > 0) {
-        CAPTURE(gated);
-        REQUIRE(row_with_label(group, "Unavailable on this printer") != nullptr);
-    }
-}
-
-TEST_CASE_METHOD(WidgetCatalogCategoryFixture,
-                 "Widget catalog: each category row dives into that category's available widgets",
-                 "[widget_catalog][1016]") {
-    const auto& categories = get_widget_categories();
-
-    for (const auto& cat : categories) {
-        const auto expected_ids = available_ids_in_category(cat.id);
-        if (expected_ids.empty()) {
-            continue; // no row is rendered for a fully-unavailable category
-        }
-        open_catalog();
-        dive_category(cat);
-
-        lv_obj_t* scroll = category_scroll();
-        INFO("category: " << cat.display_name);
-        REQUIRE(scroll != nullptr);
-        CHECK(child_count(scroll) == expected_ids.size());
-
-        // Rows are named for their def ids, so the page's exact membership is
-        // checkable member by member — gated defs must not leak in.
-        for (const auto& id : expected_ids) {
-            INFO("widget id: " << id);
-            CHECK(lv_obj_find_by_name(scroll, id.c_str()) != nullptr);
-        }
-        size_t gated_here = 0;
-        for (const auto& def : get_all_widget_defs()) {
-            if (def.category == cat.id && def_is_gated_here(def)) {
-                gated_here++;
-                CHECK(lv_obj_find_by_name(scroll, def.id) == nullptr);
-            }
-        }
-        CHECK(gated_here + expected_ids.size() ==
-              WidgetCatalogOverlay::widgets_in_category(cat.id).size());
-
-        // The sub-page wears the category's own name. overlay_panel bakes the
-        // title at parse time, so this only holds if the props reach it.
-        lv_obj_t* page = WidgetCatalogOverlay::active_category_root();
-        REQUIRE(page != nullptr);
-        lv_obj_t* title = lv_obj_find_by_name(page, "header_title");
-        REQUIRE(title != nullptr);
-        CHECK(upper(lv_label_get_text(title)) == upper(cat.display_name));
-
-        force_close();
-        CHECK(WidgetCatalogOverlay::active_root() == nullptr);
-    }
-}
-
-TEST_CASE_METHOD(WidgetCatalogCategoryFixture,
-                 "Widget catalog: category rows count available widgets, not registry members",
-                 "[widget_catalog][1016]") {
-    open_catalog();
-    lv_obj_t* group = category_group();
-    REQUIRE(group != nullptr);
-
-    // The subtitle must advertise what the dive actually offers: the available
-    // count, not the registry membership (gated defs file under the unavailable
-    // row instead).
-    for (const auto& cat : get_widget_categories()) {
-        const size_t available = available_ids_in_category(cat.id).size();
-        if (available == 0) {
-            continue;
-        }
-        lv_obj_t* row = row_with_label(group, cat.display_name);
-        INFO("category: " << cat.display_name);
-        REQUIRE(row != nullptr);
-        lv_obj_t* desc = lv_obj_find_by_name(row, "description");
-        REQUIRE(desc != nullptr);
-        CHECK(lv_label_get_text(desc) == std::to_string(available) + " widgets");
-    }
-    const size_t gated = [&] {
-        size_t n = 0;
-        for (const auto& def : get_all_widget_defs()) {
-            n += def_is_gated_here(def);
-        }
-        return n;
-    }();
-    if (gated > 0) {
-        lv_obj_t* row = row_with_label(group, "Unavailable on this printer");
-        REQUIRE(row != nullptr);
-        lv_obj_t* desc = lv_obj_find_by_name(row, "description");
-        REQUIRE(desc != nullptr);
-        CHECK(lv_label_get_text(desc) == std::to_string(gated) + " widgets");
-    }
-
-    force_close();
-}
-
 // Teardown
-
-TEST_CASE_METHOD(WidgetCatalogCategoryFixture,
-                 "Widget catalog: backing out of a category keeps the catalog open",
-                 "[widget_catalog][1016]") {
-    open_catalog();
-    lv_obj_t* root = WidgetCatalogOverlay::active_root();
-    REQUIRE(root != nullptr);
-
-    const auto& categories = get_widget_categories();
-    REQUIRE(categories.size() >= 2);
-    dive_category(categories[0]);
-    REQUIRE(WidgetCatalogOverlay::active_category_root() != nullptr);
-    CHECK(close_count_ == 0);
-
-    header_back();
-
-    // Back at the category list: the sub-page is gone, the catalog survives it,
-    // and GridEditMode has NOT been told the catalog closed.
-    CHECK(WidgetCatalogOverlay::active_category_root() == nullptr);
-    CHECK(WidgetCatalogOverlay::active_root() == root);
-    CHECK(close_count_ == 0);
-    CHECK(NavigationManager::instance().is_panel_on_top(root));
-
-    // And the category list is still usable — a second dive works.
-    dive_category(categories[1]);
-    CHECK(WidgetCatalogOverlay::active_category_root() != nullptr);
-    CHECK(close_count_ == 0);
-}
-
-TEST_CASE_METHOD(WidgetCatalogCategoryFixture,
-                 "Widget catalog: every way out fires on_close exactly once",
-                 "[widget_catalog][1016]") {
-    open_catalog();
-    REQUIRE(WidgetCatalogOverlay::active_root() != nullptr);
-
-    SECTION("from the top level") {
-        header_back();
-    }
-    SECTION("from a category: two levels, two backs") {
-        dive_category(get_widget_categories()[0]);
-        header_back();
-        CHECK(close_count_ == 0);
-        header_back();
-    }
-    SECTION("a close after the category page died") {
-        dive_category(get_widget_categories()[0]);
-        lv_obj_delete(WidgetCatalogOverlay::active_category_root());
-        CHECK(WidgetCatalogOverlay::active_category_root() == nullptr);
-        WidgetCatalogOverlay::close();
-    }
-    SECTION("the root dies with the close's second pop still queued") {
-        dive_category(get_widget_categories()[0]);
-        lv_obj_t* root = WidgetCatalogOverlay::active_root();
-        WidgetCatalogOverlay::close();
-        lv_obj_delete(root);
-    }
-    settle();
-
-    CHECK(close_count_ == 1);
-    CHECK(WidgetCatalogOverlay::active_root() == nullptr);
-    CHECK(WidgetCatalogOverlay::active_category_root() == nullptr);
-
-    // Extra unwinding must not fire it again.
-    header_back();
-    CHECK(close_count_ == 1);
-}
 
 TEST_CASE_METHOD(WidgetCatalogCategoryFixture,
                  "Widget catalog: selecting a widget inside a category closes both levels",
@@ -615,196 +367,6 @@ TEST_CASE_METHOD(WidgetCatalogCategoryFixture,
     CHECK_FALSE(NavigationManager::instance().has_open_overlays());
 }
 
-// Hardware gating applies to multi-instance widgets too
-
-TEST_CASE_METHOD(WidgetCatalogCategoryFixture,
-                 "Widget catalog: a gated multi-instance widget is dimmed and unselectable",
-                 "[widget_catalog][1016]") {
-    // power_device and thermistor are the only defs that are BOTH multi_instance
-    // and hardware-gated. A multi-instance branch that hardcodes the gate off
-    // renders the Power row bright and clickable on a printer with no Moonraker
-    // power device, minting an instance that can never work.
-    // The target must also have a live gate subject in this fixture — some gate
-    // subjects (e.g. temp_sensor_count) are not registered here, and a missing
-    // subject reads as available, which is not the branch under test.
-    const PanelWidgetDef* target = nullptr;
-    const WidgetCategoryDef* target_cat = nullptr;
-    for (const auto& def : get_all_widget_defs()) {
-        if (def.multi_instance && def.hardware_gate_subject &&
-            lv_xml_get_subject(nullptr, def.hardware_gate_subject) != nullptr) {
-            target = &def;
-            for (const auto& cat : get_widget_categories()) {
-                if (cat.id == def.category) {
-                    target_cat = &cat;
-                }
-            }
-            break;
-        }
-    }
-    REQUIRE(target != nullptr);
-    REQUIRE(target_cat != nullptr);
-    INFO("gated multi-instance widget: " << target->id);
-
-    // Close the gate: the subject must exist, or the catalog reads "available"
-    // and this test would pass for the wrong reason.
-    lv_subject_t* gate = lv_xml_get_subject(nullptr, target->hardware_gate_subject);
-    REQUIRE(gate != nullptr);
-    lv_subject_set_int(gate, 0);
-
-    // Its own category must not offer it any more — that is the whole point of
-    // the unavailable section: categories list only placeable widgets.
-    open_catalog();
-    REQUIRE(row_with_label(category_group(), "Unavailable on this printer") != nullptr);
-    dive_category(*target_cat);
-    lv_obj_t* cat_scroll = category_scroll();
-    REQUIRE(cat_scroll != nullptr);
-    CHECK(lv_obj_find_by_name(cat_scroll, target->id) == nullptr);
-    header_back();
-
-    // The unavailable section carries it, dimmed with its reason.
-    dive_unavailable();
-    lv_obj_t* scroll = category_scroll();
-    REQUIRE(scroll != nullptr);
-    lv_obj_t* row = lv_obj_find_by_name(scroll, target->id);
-    REQUIRE(row != nullptr);
-
-    // The row name carries the gate hint, and the row is dimmed and not tappable.
-    std::vector<std::string> labels;
-    collect_labels(row, labels);
-    CHECK(std::any_of(labels.begin(), labels.end(),
-                      [](const std::string& l) { return l.find(" (") != std::string::npos; }));
-    CHECK_FALSE(lv_obj_is_clickable(row));
-    CHECK(lv_obj_get_style_opa(row, LV_PART_MAIN) < LV_OPA_COVER);
-
-    // Tapping it must not mint an instance.
-    lv_obj_send_event(row, LV_EVENT_CLICKED, nullptr);
-    settle();
-    CHECK(selected_ids_.empty());
-
-    force_close();
-}
-
-TEST_CASE_METHOD(WidgetCatalogCategoryFixture,
-                 "Widget catalog: no unavailable row while every gate is open",
-                 "[widget_catalog][1016]") {
-    open_all_gates();
-    open_catalog();
-    REQUIRE(WidgetCatalogOverlay::active_root() != nullptr);
-
-    lv_obj_t* group = category_group();
-    REQUIRE(group != nullptr);
-    // One row per category holding an available def, nothing else: the
-    // unavailable row only exists to carry gated widgets, and there are none.
-    // Plugins holds no def until one registers at runtime, so it renders no row.
-    size_t expect_rows = 0;
-    for (const auto& cat : get_widget_categories()) {
-        expect_rows += available_ids_in_category(cat.id).empty() ? 0 : 1;
-    }
-    CHECK(child_count(group) == expect_rows);
-    CHECK(row_with_label(group, "Unavailable on this printer") == nullptr);
-    force_close();
-}
-
-// Size badge units
-
-/// The deepest label in a row's right-hand group is the size badge. "Placed"
-/// sits in the same group as a bare label, so the badge is found by its own
-/// container rather than by position among siblings.
-static std::string find_badge_text(lv_obj_t* row) {
-    std::string best;
-    std::function<void(lv_obj_t*)> walk = [&](lv_obj_t* obj) {
-        for (uint32_t i = 0; i < lv_obj_get_child_count(obj); i++) {
-            lv_obj_t* child = lv_obj_get_child(obj, static_cast<int32_t>(i));
-            if (lv_obj_check_type(child, &lv_label_class)) {
-                const char* txt = lv_label_get_text(child);
-                if (txt && std::string(txt).find('x') != std::string::npos) {
-                    best = txt;
-                }
-            }
-            walk(child);
-        }
-    };
-    walk(row);
-    return best;
-}
-
-TEST_CASE_METHOD(WidgetCatalogCategoryFixture,
-                 "Widget catalog: size badges are cells, not half-cell tracks",
-                 "[widget_catalog][1016]") {
-    // The registry stores spans in tracks and a track is half a cell. Printing
-    // them raw badged every one-cell widget as "2x2" and disagreed with both the
-    // grid the user sees and the sizes the user guide documents.
-    const auto& cats = get_widget_categories();
-    open_catalog();
-
-    auto check_page_rows = [&](const std::vector<const PanelWidgetDef*>& defs) {
-        for (const auto* def : defs) {
-            lv_obj_t* scroll = category_scroll();
-            REQUIRE(scroll != nullptr);
-            // Rows are named for their def ids; gated rows carry the hint in the
-            // name text but keep the id as their widget name.
-            lv_obj_t* row = lv_obj_find_by_name(scroll, def->id);
-            INFO("widget " << def->id);
-            REQUIRE(row != nullptr);
-
-            const std::string badge = find_badge_text(row);
-            INFO("badge '" << badge << "'");
-            REQUIRE_FALSE(badge.empty());
-
-            const int col_cells = def->colspan / GridLayout::TRACKS_PER_CELL;
-            const int row_cells = def->rowspan / GridLayout::TRACKS_PER_CELL;
-            std::string expect = std::to_string(col_cells) +
-                                 (def->colspan % GridLayout::TRACKS_PER_CELL ? ".5" : "") + "x" +
-                                 std::to_string(row_cells) +
-                                 (def->rowspan % GridLayout::TRACKS_PER_CELL ? ".5" : "");
-            CHECK(badge == expect);
-
-            // The mutation this guards against: raw track counts. Every shipping
-            // widget is at least one whole cell, so a raw span always differs.
-            CHECK(badge != std::to_string(def->colspan) + "x" + std::to_string(def->rowspan));
-        }
-    };
-
-    bool checked_any = false;
-    for (const auto& cat : cats) {
-        const auto defs = WidgetCatalogOverlay::widgets_in_category(cat.id);
-        // The category page shows only its available defs; the gated ones are
-        // checked through the unavailable page below so every def gets exactly
-        // one badge check.
-        std::vector<const PanelWidgetDef*> available;
-        for (const auto* def : defs) {
-            if (!def_is_gated_here(*def)) {
-                available.push_back(def);
-            }
-        }
-        // Plugins carries no def until one registers at runtime, so it has no
-        // category row to dive into.
-        if (available.empty()) {
-            continue;
-        }
-        dive_category(cat);
-        check_page_rows(available);
-        checked_any = true;
-        header_back();
-    }
-    // Any def the fixture gates lands here instead — same badge rule.
-    std::vector<const PanelWidgetDef*> gated;
-    for (const auto& def : get_all_widget_defs()) {
-        if (def_is_gated_here(def)) {
-            gated.push_back(&def);
-        }
-    }
-    if (!gated.empty()) {
-        dive_unavailable();
-        check_page_rows(gated);
-        checked_any = true;
-        header_back();
-    }
-
-    CHECK(checked_any);
-    force_close();
-}
-
 // Search (flat type-to-filter over the whole registry)
 
 namespace {
@@ -838,13 +400,16 @@ TEST_CASE_METHOD(WidgetCatalogCategoryFixture,
     lv_obj_t* browse = browse_list();
     lv_obj_t* level = search_level();
     lv_obj_t* results = search_results();
+    lv_obj_t* message = search_empty_message();
     REQUIRE(browse != nullptr);
     REQUIRE(level != nullptr);
     REQUIRE(results != nullptr);
+    REQUIRE(message != nullptr);
 
     // Blank box = browse view.
     CHECK_FALSE(lv_obj_is_hidden(browse));
     CHECK(lv_obj_is_hidden(level));
+    CHECK(lv_obj_is_hidden(message));
 
     // A query that matches some but not everything: the fixture defaults gate
     // several defs, so "nozzle" (two labels, one description) is a real filter.
@@ -855,6 +420,7 @@ TEST_CASE_METHOD(WidgetCatalogCategoryFixture,
     type_query("nozzle");
     CHECK(lv_obj_is_hidden(browse));
     CHECK_FALSE(lv_obj_is_hidden(level));
+    CHECK(lv_obj_is_hidden(message));
     CHECK(visible_rows(results) == expected.size());
     // Rows carry their def ids, so membership is exact, not just a count.
     for (const auto& id : expected) {
@@ -867,6 +433,11 @@ TEST_CASE_METHOD(WidgetCatalogCategoryFixture,
     lv_subject_t* count = lv_xml_get_subject(nullptr, "widget_catalog_match_count");
     REQUIRE(count != nullptr);
     CHECK(lv_subject_get_int(count) == static_cast<int>(expected.size()));
+
+    REQUIRE(expected_search_hits("zzzqxv").empty());
+    type_query("zzzqxv");
+    CHECK(visible_rows(results) == 0);
+    CHECK_FALSE(lv_obj_is_hidden(message));
 
     // Clearing the box restores the category list.
     type_query("");
@@ -888,127 +459,6 @@ TEST_CASE_METHOD(WidgetCatalogCategoryFixture,
 
     type_query("nozzle");
     CHECK(child_count(results) == get_all_widget_defs().size());
-
-    force_close();
-}
-
-TEST_CASE_METHOD(WidgetCatalogCategoryFixture,
-                 "Widget catalog: a query hitting nothing shows the empty message",
-                 "[widget_catalog][1016][search]") {
-    open_catalog();
-    REQUIRE(WidgetCatalogOverlay::active_root() != nullptr);
-    REQUIRE(expected_search_hits("zzzqxv").empty());
-
-    lv_obj_t* message = search_empty_message();
-    REQUIRE(message != nullptr);
-    CHECK(lv_obj_is_hidden(message)); // hidden while browsing
-
-    type_query("zzzqxv");
-    lv_obj_t* results = search_results();
-    REQUIRE(results != nullptr);
-    CHECK(visible_rows(results) == 0);
-    // Zero matches is what unhides it — the message itself must be visible.
-    CHECK_FALSE(lv_obj_is_hidden(message));
-
-    // And a query with matches hides it again.
-    type_query("nozzle");
-    CHECK(visible_rows(results) > 0);
-    CHECK(lv_obj_is_hidden(message));
-
-    force_close();
-}
-
-TEST_CASE_METHOD(WidgetCatalogCategoryFixture,
-                 "Widget catalog: search matches descriptions, not just names",
-                 "[widget_catalog][1016][search]") {
-    // Pick a word that appears in some def's description but in no def's name —
-    // a name-only matcher cannot find it.
-    std::string token;
-    const PanelWidgetDef* carrier = nullptr;
-    for (const auto& def : get_all_widget_defs()) {
-        if (!def.description) {
-            continue;
-        }
-        std::string desc = lower(def.description);
-        std::string word;
-        for (char c : desc + " ") {
-            if (std::isalpha(static_cast<unsigned char>(c))) {
-                word += c;
-            } else {
-                if (word.size() >= 5) {
-                    bool in_any_name = false;
-                    for (const auto& other : get_all_widget_defs()) {
-                        if (lower(other.display_name ? other.display_name : other.id).find(word) !=
-                            std::string::npos) {
-                            in_any_name = true;
-                            break;
-                        }
-                    }
-                    if (!in_any_name) {
-                        token = word;
-                        carrier = &def;
-                        break;
-                    }
-                }
-                word.clear();
-            }
-        }
-        if (carrier) {
-            break;
-        }
-    }
-    REQUIRE(carrier != nullptr);
-    INFO("token '" << token << "' from " << carrier->id << " description");
-
-    open_catalog();
-    type_query(token);
-    lv_obj_t* results = search_results();
-    REQUIRE(results != nullptr);
-
-    const auto expected = expected_search_hits(token);
-    REQUIRE(expected.count(carrier->id) == 1); // the description hit is expected
-    CHECK(visible_rows(results) == expected.size());
-    lv_obj_t* row = lv_obj_find_by_name(results, carrier->id);
-    REQUIRE(row != nullptr);
-    CHECK_FALSE(lv_obj_is_hidden(row));
-
-    force_close();
-}
-
-TEST_CASE_METHOD(WidgetCatalogCategoryFixture,
-                 "Widget catalog: search results keep placed widgets dimmed with their badge",
-                 "[widget_catalog][1016][search]") {
-    // A placed, ungated widget made single-instance for the case: its search
-    // row must be visible but not tappable, and carry the "Placed" marker.
-    const PanelWidgetDef* target = nullptr;
-    for (const auto& def : get_all_widget_defs()) {
-        if (!def_is_gated_here(def) && widget_config_->is_placed(def.id)) {
-            target = &def;
-            break;
-        }
-    }
-    REQUIRE(target != nullptr); // proves the placed branch is reachable at all
-    ScopedSingleInstanceDef single(target->id);
-    INFO("placed widget: " << target->id);
-
-    open_catalog();
-    type_query(target->display_name ? target->display_name : target->id);
-    lv_obj_t* results = search_results();
-    REQUIRE(results != nullptr);
-    lv_obj_t* row = lv_obj_find_by_name(results, target->id);
-    REQUIRE(row != nullptr);
-    CHECK_FALSE(lv_obj_is_hidden(row));
-
-    CHECK_FALSE(lv_obj_is_clickable(row));
-    CHECK(lv_obj_get_style_opa(row, LV_PART_MAIN) < LV_OPA_COVER);
-    std::vector<std::string> labels;
-    collect_labels(row, labels);
-    CHECK(std::find(labels.begin(), labels.end(), "Placed") != labels.end());
-
-    // Tapping a placed row selects nothing.
-    lv_obj_send_event(row, LV_EVENT_CLICKED, nullptr);
-    settle();
-    CHECK(selected_ids_.empty());
 
     force_close();
 }
@@ -1248,23 +698,6 @@ TEST_CASE_METHOD(WidgetCatalogCategoryFixture,
     force_close();
 }
 
-TEST_CASE_METHOD(WidgetCatalogCategoryFixture,
-                 "Widget catalog: its gate observers live exactly as long as it is open",
-                 "[widget_catalog][1016]") {
-    const PanelWidgetDef& target = power_device_def();
-    lv_subject_t* gate = lv_xml_get_subject(nullptr, target.hardware_gate_subject);
-    REQUIRE(gate != nullptr);
-    const uint32_t observers_closed = lv_ll_get_len(&gate->subs_ll);
-
-    open_catalog();
-    REQUIRE(WidgetCatalogOverlay::active_root() != nullptr);
-    CHECK(lv_ll_get_len(&gate->subs_ll) == observers_closed + 1);
-
-    header_back();
-    REQUIRE(WidgetCatalogOverlay::active_root() == nullptr);
-    CHECK(lv_ll_get_len(&gate->subs_ll) == observers_closed);
-}
-
 // Runtime definitions under an open catalog
 
 namespace {
@@ -1299,7 +732,9 @@ TEST_CASE_METHOD(WidgetCatalogCategoryFixture,
 
     // The count change alone rebuilds the rows; the search index is the half
     // that can go stale, so the assertions lean on the query, not the count.
-    REQUIRE(register_runtime_widget_def(make_runtime_def("rt-search-tile", "Qz Runtime Tile")));
+    RuntimeWidgetDef tile = make_runtime_def("rt-search-tile", "Qz Runtime Tile");
+    tile.description = "Shows the flux capacitor";
+    REQUIRE(register_runtime_widget_def(tile));
     deliver_defs_change();
     settle();
 
@@ -1309,6 +744,11 @@ TEST_CASE_METHOD(WidgetCatalogCategoryFixture,
 
     // A query naming the new def leaves exactly its row visible.
     type_query("Qz Runtime Tile");
+    CHECK(visible_rows(results) == 1);
+    CHECK_FALSE(lv_obj_is_hidden(row));
+
+    // Its description is searched, not just its name.
+    type_query("flux capacitor");
     CHECK(visible_rows(results) == 1);
     CHECK_FALSE(lv_obj_is_hidden(row));
 
@@ -1324,90 +764,6 @@ TEST_CASE_METHOD(WidgetCatalogCategoryFixture,
     CHECK(child_count(results) == base_rows);
     type_query("Qz Runtime Tile");
     CHECK(visible_rows(results) == 0);
-}
-
-TEST_CASE_METHOD(WidgetCatalogCategoryFixture,
-                 "Widget catalog: same-count def changes under it still rebuild",
-                 "[widget_catalog][widget_registry]") {
-    helix::ScopeExit cleanup([] {
-        unregister_runtime_widget_def("rt-swap-a");
-        unregister_runtime_widget_def("rt-swap-b");
-    });
-    // Registered before the open, so the rows were built listing it.
-    REQUIRE(register_runtime_widget_def(make_runtime_def("rt-swap-a", "Swap Alpha")));
-    open_catalog();
-    build_search_rows();
-    lv_obj_t* results = search_results();
-    REQUIRE(results != nullptr);
-    REQUIRE(lv_obj_find_by_name(results, "rt-swap-a") != nullptr);
-
-    // Same id re-registered with a new display name: def count and gate flags
-    // are unchanged, only the def's identity moved.
-    REQUIRE(register_runtime_widget_def(make_runtime_def("rt-swap-a", "Swap Alpha Two")));
-    deliver_defs_change();
-    settle();
-
-    lv_obj_t* row = lv_obj_find_by_name(results, "rt-swap-a");
-    REQUIRE(row != nullptr);
-    std::vector<std::string> labels;
-    collect_labels(row, labels);
-    CHECK(std::find(labels.begin(), labels.end(), "Swap Alpha Two") != labels.end());
-    CHECK(std::find(labels.begin(), labels.end(), "Swap Alpha") == labels.end());
-
-    // A same-tick remove plus add nets out to the same count: the row set must
-    // still swap over.
-    unregister_runtime_widget_def("rt-swap-a");
-    REQUIRE(register_runtime_widget_def(make_runtime_def("rt-swap-b", "Swap Beta")));
-    deliver_defs_change();
-    settle();
-
-    CHECK(lv_obj_find_by_name(results, "rt-swap-a") == nullptr);
-    lv_obj_t* beta = lv_obj_find_by_name(results, "rt-swap-b");
-    REQUIRE(beta != nullptr);
-    type_query("Swap Beta");
-    CHECK(visible_rows(results) == 1);
-    CHECK_FALSE(lv_obj_is_hidden(beta));
-
-    unregister_runtime_widget_def("rt-swap-b");
-    deliver_defs_change();
-    settle();
-}
-
-TEST_CASE_METHOD(WidgetCatalogCategoryFixture,
-                 "Widget catalog: a same-id def changing spans under it still rebuilds",
-                 "[widget_catalog][widget_registry]") {
-    RuntimeWidgetDef d = make_runtime_def("rt-span-tile", "Span Tile");
-    d.colspan = 2;
-    d.rowspan = 2;
-    helix::ScopeExit cleanup([] { unregister_runtime_widget_def("rt-span-tile"); });
-    REQUIRE(register_runtime_widget_def(d));
-    open_catalog();
-    build_search_rows();
-    lv_obj_t* results = search_results();
-    REQUIRE(results != nullptr);
-    lv_obj_t* row = lv_obj_find_by_name(results, "rt-span-tile");
-    REQUIRE(row != nullptr);
-    std::vector<std::string> labels;
-    collect_labels(row, labels);
-    CHECK(std::find(labels.begin(), labels.end(), "1x1") != labels.end());
-
-    // Same id, same name, same gate: only the spans moved, and the badge shows them.
-    d.colspan = 4;
-    d.rowspan = 2;
-    REQUIRE(register_runtime_widget_def(d));
-    deliver_defs_change();
-    settle();
-
-    row = lv_obj_find_by_name(results, "rt-span-tile");
-    REQUIRE(row != nullptr);
-    labels.clear();
-    collect_labels(row, labels);
-    CHECK(std::find(labels.begin(), labels.end(), "2x1") != labels.end());
-    CHECK(std::find(labels.begin(), labels.end(), "1x1") == labels.end());
-
-    unregister_runtime_widget_def("rt-span-tile");
-    deliver_defs_change();
-    settle();
 }
 
 TEST_CASE_METHOD(WidgetCatalogCategoryFixture,

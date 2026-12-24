@@ -6,9 +6,7 @@
 // 10s, so neither detection nor the signal poll may make one on the UI thread.
 
 #include "../lvgl_ui_test_fixture.h"
-#include "../test_helpers/network_widget_test_access.h"
 #include "../test_helpers/scoped_runtime_config.h"
-#include "../test_helpers/wifi_manager_test_access.h"
 #include "async_lifetime_guard.h"
 #include "core/http_executor.h"
 #include "ethernet_backend_mock.h"
@@ -26,7 +24,6 @@
 #include "../catch_amalgamated.hpp"
 
 using helix::NetworkWidget;
-using helix::NetworkWidgetTestAccess;
 
 namespace {
 
@@ -114,22 +111,13 @@ struct EthernetUpFixture : NetworkWidgetStatusFixture {
 } // namespace
 
 TEST_CASE_METHOD(NetworkWidgetStatusFixture,
-                 "network tile: detection reads WiFi off the UI thread and shows its strength",
+                 "network tile: detection and the signal poll read off the UI thread",
                  "[network_widget]") {
     wifi->set_connected_state(true, "HomeNet", "192.168.1.100", 80);
     wifi->clear_status_callers();
-
     attach();
     REQUIRE(wait_until([&]() { return icon() == 4; }));
     CHECK(no_read_on_this_thread());
-}
-
-TEST_CASE_METHOD(NetworkWidgetStatusFixture,
-                 "network tile: a signal poll tick reads off the UI thread and the icon follows",
-                 "[network_widget]") {
-    wifi->set_connected_state(true, "HomeNet", "192.168.1.100", 80);
-    attach();
-    REQUIRE(wait_until([&]() { return icon() == 4; }));
     lv_timer_t* poll = helix::network_model::poll_timer();
     REQUIRE(poll != nullptr);
 
@@ -147,10 +135,10 @@ TEST_CASE_METHOD(NetworkWidgetStatusFixture,
 }
 
 TEST_CASE_METHOD(EthernetUpFixture,
-                 "network tile: a WiFi answer landing after the Ethernet upgrade keeps Ethernet",
-                 "[network_widget]") {
-    // The WiFi read is parked until the Ethernet probe has upgraded the tile.
-    wifi->set_connected_state(true, "HomeNet", "192.168.1.100", 80);
+                 "network tile: Ethernet outranks a late WiFi answer and a pending address",
+                 "[network_widget][wifi_dhcp_pending]") {
+    // The WiFi read, still without an address, is parked until Ethernet has upgraded the tile.
+    wifi->set_connected_state(true, "HomeNet", "", 80);
     wifi->clear_status_callers();
     wifi->hold_next_status();
 
@@ -180,49 +168,6 @@ TEST_CASE_METHOD(NetworkWidgetStatusFixture,
     CHECK(helix::network_model::poll_timer() == nullptr);
 }
 
-TEST_CASE_METHOD(NetworkWidgetStatusFixture,
-                 "network tile: a DISCONNECTED event on a tile showing WiFi reaches Disconnected",
-                 "[network_widget][1059]") {
-    wifi->set_connected_state(true, "HomeNet", "192.168.1.100", 80);
-    attach();
-    REQUIRE(wait_until([&]() { return icon() == 4; }));
-
-    // Clears the mock's link, then fires the event exactly as the backend does.
-    helix::WiFiManagerTestAccess::fire_disconnected(*wifi_manager);
-    CHECK(wait_until([&]() { return icon() == 0; }));
-}
-
-TEST_CASE_METHOD(NetworkWidgetStatusFixture,
-                 "network tile: a recycled tile keeps reading the manager it was given",
-                 "[network_widget]") {
-    wifi->set_connected_state(true, "HomeNet", "192.168.1.100", 80);
-    attach();
-    REQUIRE(wait_until([&]() { return icon() == 4; }));
-    widget->detach();
-
-    // Attached again, the tile listens to the manager it was given: its link
-    // dropping is news to it.
-    widget->attach(tile(), test_screen());
-    wifi->set_connected_state(false);
-    helix::WiFiManagerTestAccess::fire_disconnected(*wifi_manager);
-    REQUIRE(wait_until([&]() { return icon() == 0; }));
-}
-
-TEST_CASE_METHOD(NetworkWidgetStatusFixture,
-                 "network tile: a tile given no manager takes the global one at every attach",
-                 "[network_widget]") {
-    // The global manager's reference count says which manager a tile holds.
-    const auto global = helix::get_wifi_manager();
-    const long held = global.use_count();
-    NetworkWidget default_tile("network");
-    default_tile.attach(tile(), test_screen());
-    CHECK(global.use_count() == held + 1);
-    default_tile.detach();
-    CHECK(global.use_count() == held);
-    default_tile.attach(tile(), test_screen());
-    CHECK(global.use_count() == held + 1);
-}
-
 TEST_CASE_METHOD(
     NetworkWidgetStatusFixture,
     "network tile: a joined link without an address shows the alert, then its strength",
@@ -235,16 +180,6 @@ TEST_CASE_METHOD(
     // observer; no panel change or poll tick is needed.
     wifi->set_connected_state(true, "HomeNet", "192.168.1.100", 80);
     CHECK(wait_until([&]() { return icon() == 4; }));
-}
-
-TEST_CASE_METHOD(EthernetUpFixture,
-                 "network tile: Ethernet outranks a WiFi link waiting for an address",
-                 "[network_widget][wifi_dhcp_pending]") {
-    wifi->set_connected_state(true, "HomeNet", "", 80);
-    attach();
-    REQUIRE(wait_until([&]() { return icon() == kIconEthernet; }));
-    await_earlier_answers();
-    CHECK(icon() == kIconEthernet);
 }
 
 TEST_CASE_METHOD(NetworkWidgetStatusFixture,

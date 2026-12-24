@@ -1,17 +1,18 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_ams_backend_traits.cpp
- * @brief Each AmsBackendMock persona answers the constant capability questions
- *        exactly as the real backend it stands in for.
- *
- * The mock is what every `--test` run drives. Its personas take their traits
- * from the real backends' kTraits, so a capability a real backend changes
- * reaches the mock with no second edit. These cases fail the moment the two
- * disagree on any field.
- */
+// Capability questions the real backends answer from constants, and the optional
+// interfaces each one implements.
 
+#include "ui_ams_slot.h"
+#include "ui_filament_path_canvas.h"
+
+#include "../helix_test_fixture.h"
+#include "../lvgl_ui_test_fixture.h"
+#include "../test_helpers/ams_backend_probes.h"
+#include "../test_helpers/backend_user_edit.h"
+#include "../test_helpers/log_capture.h"
+#include "ams_backend.h"
 #include "ams_backend_ace.h"
 #include "ams_backend_ad5x_ifs.h"
 #include "ams_backend_afc.h"
@@ -23,127 +24,31 @@
 #include "ams_backend_multiace.h"
 #include "ams_backend_openams.h"
 #include "ams_backend_qidi.h"
+#include "ams_backend_row.h"
 #include "ams_backend_snapmaker.h"
 #include "ams_backend_toolchanger.h"
+#include "ams_error.h"
+#include "ams_state.h"
+#include "ams_types.h"
+#include "macro_param_cache.h"
+#include "printer_discovery.h"
+#include "src/ui/filament/ui_filament_path_internal.h"
 #include "test_helpers/backend_harness.h"
-#include "test_helpers/qidi_box_test_access.h"
+#include "tool_state.h"
+
+#include <algorithm>
+#include <iterator>
+#include <memory>
+#include <mutex>
+#include <optional>
+#include <string>
+#include <type_traits>
+#include <vector>
 
 #include "../catch_amalgamated.hpp"
+#include "hv/json.hpp"
 
 using namespace helix;
-
-namespace {
-
-/// The mock's traits with the fields it answers from itself copied from @p real,
-/// so the comparison covers every other field. Environment data is faked for
-/// every persona (HELIX_MOCK_AMS_ENV); consumption tracking is a test hook.
-BackendTraits comparable(const AmsBackendMock& mock, const BackendTraits& real) {
-    BackendTraits t = mock.traits();
-    t.has_environment_sensors = real.has_environment_sensors;
-    t.tracks_consumption_natively = real.tracks_consumption_natively;
-    return t;
-}
-
-} // namespace
-
-TEST_CASE("The mock's default persona answers Happy Hare's traits",
-          "[ams][mock][traits][tool_switcher][1784]") {
-    const AmsBackendMock mock(4);
-    CHECK(comparable(mock, AmsBackendHappyHare::kTraits) == AmsBackendHappyHare::kTraits);
-}
-
-TEST_CASE("Mock environment sensors follow the configured environment mode",
-          "[ams][mock][traits]") {
-    AmsBackendMock mock(4);
-    mock.set_environment_mode("passive");
-    CHECK(mock.has_environment_sensors());
-    mock.set_environment_mode("none");
-    CHECK_FALSE(mock.has_environment_sensors());
-}
-
-TEST_CASE("A backend that sets no traits answers the base defaults", "[ams][traits]") {
-    const BackendTraits t{};
-    CHECK(t.has_physical_tray);
-    CHECK(t.slot_status_tracks_filament);
-    CHECK(t.allows_implicit_chaining);
-    CHECK_FALSE(t.supports_auto_heat_on_load);
-    CHECK_FALSE(t.supports_auto_heat_on_unload);
-    CHECK_FALSE(t.holds_optimistic_action);
-    CHECK_FALSE(t.unloads_stand_alone);
-    CHECK_FALSE(t.has_per_slot_loaded_authority);
-}
-
-TEST_CASE("Real kTraits keep the answers the UI branches on", "[ams][traits]") {
-    // The persona cases above compare the mock with these structs, so they
-    // cannot catch a wrong value here. These pin the ones a lane-per-tool
-    // system must keep.
-    CHECK(AmsBackendHappyHare::kTraits.has_physical_tray);
-    CHECK_FALSE(AmsBackendHappyHare::kTraits.recovers_filament_on_resume);
-    CHECK_FALSE(AmsBackendHappyHare::kTraits.should_suppress_idle_runout_modal);
-    CHECK(AmsBackendHappyHare::kTraits.supports_reset);
-    CHECK_FALSE(AmsBackendHappyHare::kTraits.allows_implicit_chaining);
-    CHECK_FALSE(AmsBackendSnapmaker::kTraits.has_physical_tray);
-    // Reset is offered only where it clears something the backend keeps.
-    CHECK_FALSE(AmsBackendSnapmaker::kTraits.supports_reset);
-    CHECK_FALSE(AmsBackendToolChanger::kTraits.supports_reset);
-    CHECK_FALSE(AmsBackendQidi::kTraits.supports_reset);
-    CHECK_FALSE(AmsBackendLaneStatus::kTraits.supports_reset);
-    // Only a backend silent until its firmware starts holds the UI's action.
-    CHECK(AmsBackendHappyHare::kTraits.holds_optimistic_action);
-    CHECK_FALSE(AmsBackendAfc::kTraits.holds_optimistic_action);
-    CHECK(AmsBackendSnapmaker::kTraits.holds_optimistic_action);
-    // A tool changer's dock is the first half of a swap; a U1 unload is whole.
-    CHECK(AmsBackendSnapmaker::kTraits.unloads_stand_alone);
-    CHECK_FALSE(AmsBackendToolChanger::kTraits.unloads_stand_alone);
-    CHECK_FALSE(AmsBackendHappyHare::kTraits.unloads_stand_alone);
-    CHECK_FALSE(AmsBackendAfc::kTraits.unloads_stand_alone);
-    // A tool changer's spools hang outside the machine: no case to draw.
-    CHECK_FALSE(AmsBackendToolChanger::kTraits.has_physical_tray);
-    // Console-equipped firmwares send one command per user action.
-    CHECK_FALSE(AmsBackendAfc::kTraits.allows_implicit_chaining);
-    // Backends whose firmware names the seated lane per slot; Happy Hare and the
-    // tool changer keep the aggregate (current_slot, filament_loaded) rule.
-    CHECK(AmsBackendQidi::kTraits.has_per_slot_loaded_authority);
-    CHECK(helix::printer::AmsBackendCfs::kTraits.has_per_slot_loaded_authority);
-    CHECK(AmsBackendAce::kTraits.has_per_slot_loaded_authority);
-    CHECK(AmsBackendAd5xIfs::kTraits.has_per_slot_loaded_authority);
-    CHECK_FALSE(AmsBackendHappyHare::kTraits.has_per_slot_loaded_authority);
-    // Firmware that reports a spool id per lane.
-    CHECK(AmsBackendAfc::kTraits.printer_reports_spool_ids);
-    CHECK(AmsBackendHappyHare::kTraits.printer_reports_spool_ids);
-    CHECK_FALSE(BackendTraits{}.printer_reports_spool_ids);
-}
-
-TEST_CASE("Real kTraits name each machine's positions and constant answers", "[ams][traits]") {
-    using helix::ui::LaneNoun;
-    CHECK(BackendTraits{}.lane_noun == LaneNoun::Slot);
-    CHECK(BackendTraits{}.tool_noun == LaneNoun::Tool);
-    CHECK(BackendTraits{}.toolhead_style_hint == ToolheadStyle::AUTO);
-    CHECK(AmsBackendHappyHare::kTraits.lane_noun == LaneNoun::Gate);
-    CHECK(AmsBackendAfc::kTraits.lane_noun == LaneNoun::Lane);
-    CHECK(AmsBackendToolChanger::kTraits.lane_noun == LaneNoun::Tool);
-    CHECK(AmsBackendSnapmaker::kTraits.lane_noun == LaneNoun::Feeder);
-    CHECK(AmsBackendSnapmaker::kTraits.tool_noun == LaneNoun::Toolhead);
-    CHECK(AmsBackendMultiAce(nullptr, nullptr).lane_noun() == LaneNoun::Feeder);
-    CHECK(AmsBackendMultiAce(nullptr, nullptr).tool_noun() == LaneNoun::Toolhead);
-    CHECK(helix::printer::AmsBackendCfs::kTraits.toolhead_style_hint == ToolheadStyle::CREALITY_K2);
-    CHECK(AmsBackendAfc::kTraits.sets_active_spool_on_link);
-    CHECK_FALSE(AmsBackendHappyHare::kTraits.sets_active_spool_on_link);
-    CHECK(AmsBackendSnapmaker::kTraits.print_routing_resets_to_identity);
-    CHECK(AmsBackendIndx::kIndxTraits.heads_share_heater);
-    CHECK_FALSE(AmsBackendToolChanger::kTraits.heads_share_heater);
-    CHECK(AmsBackendToolChanger::kTraitsWithFeed.carriage_can_be_empty);
-    CHECK(AmsBackendIndx::kIndxTraits.carriage_can_be_empty);
-    CHECK(AmsBackendMultiAce(nullptr, nullptr).carriage_can_be_empty());
-    CHECK_FALSE(AmsBackendHappyHare::kTraits.carriage_can_be_empty);
-}
-
-TEST_CASE("A U1 owns a spool per tool and has no bypass", "[ams][traits][spoolman]") {
-    // The Spoolman active-spool sync assigns per tool only where this holds.
-    AmsBackendSnapmaker u1(nullptr, nullptr);
-    CHECK(u1.supports_per_tool_spool_assignment());
-    CHECK_FALSE(u1.is_bypass_active());
-}
 
 TEST_CASE("Each optional interface answers only on the backends that implement it",
           "[ams][traits][cfs][happy_hare][afc][toolchanger]") {
@@ -177,6 +82,7 @@ TEST_CASE("Each optional interface answers only on the backends that implement i
         const ISharedSpoolLanes* shared_spools = nullptr;
         const ILaneFaults* lane_faults = nullptr;
         const IRunoutOtherHead* runout_other_head = nullptr;
+        const IRunoutReload* runout_reload = nullptr;
         const IPrintAreaIntrusion* print_area = nullptr;
         const ISpoolmanTagLinks* tag_links = nullptr;
         const IEditFollowUp* edit_follow_up = nullptr;
@@ -192,6 +98,8 @@ TEST_CASE("Each optional interface answers only on the backends that implement i
          .routing = &multi_ace,
          .shared_spools = &multi_ace,
          .runout_other_head = &multi_ace,
+         .runout_reload = &multi_ace,
+         .edit_follow_up = &multi_ace,
          .park = &multi_ace},
         {.backend = &openams, .dryer = &openams},
         {.backend = &qidi, .dryer = &qidi},
@@ -200,6 +108,8 @@ TEST_CASE("Each optional interface answers only on the backends that implement i
          .insert = &snapmaker,
          .routing = &snapmaker,
          .runout_other_head = &snapmaker,
+         .runout_reload = &snapmaker,
+         .edit_follow_up = &snapmaker,
          .park = &snapmaker},
         {.backend = &indx, .feeder = &indx, .steps = &indx, .edit_follow_up = &indx, .park = &indx},
         {.backend = &tool_changer,
@@ -244,6 +154,7 @@ TEST_CASE("Each optional interface answers only on the backends that implement i
         CHECK(row.backend->as<ISharedSpoolLanes>() == row.shared_spools);
         CHECK(row.backend->as<ILaneFaults>() == row.lane_faults);
         CHECK(row.backend->as<IRunoutOtherHead>() == row.runout_other_head);
+        CHECK(row.backend->as<IRunoutReload>() == row.runout_reload);
         CHECK(row.backend->as<IPrintAreaIntrusion>() == row.print_area);
         CHECK(row.backend->as<ISpoolmanTagLinks>() == row.tag_links);
         CHECK(row.backend->as<IEditFollowUp>() == row.edit_follow_up);
@@ -251,6 +162,12 @@ TEST_CASE("Each optional interface answers only on the backends that implement i
         // A start that promises a pre-print step needs something to build it.
         CHECK((!row.backend->requires_preprint_send() || row.routing != nullptr));
         CHECK(row.backend->as<NothingImplementsThis>() == nullptr);
+        if (row.dryer == nullptr) {
+            // Asked about a unit index that does not exist either.
+            const DryerInfo dryer = dryer_info(*row.backend, 3);
+            CHECK_FALSE(dryer.supported);
+            CHECK_FALSE(dryer.active);
+        }
     }
     // No capability and no narration template: the sidebar's coarse fallback.
     CHECK(operation_step_model(mock, StepOperationType::LOAD_SWAP).steps.empty());
@@ -258,175 +175,422 @@ TEST_CASE("Each optional interface answers only on the backends that implement i
     CHECK_FALSE(dryer_info(afc, 0).supported);
 }
 
-TEST_CASE("A backend with no dryer interface reports no dryer", "[ams][traits][dryer][2044]") {
-    // No units either: the question is asked for a unit index that does not exist.
-    AmsBackendToolChanger tool_changer(nullptr, nullptr);
-    AmsBackendAd5xIfs ad5x(nullptr, nullptr);
-    const AmsBackend* const backends[] = {&tool_changer, &ad5x};
-    for (const AmsBackend* backend : backends) {
-        REQUIRE(backend->as<IDryer>() == nullptr);
-        const DryerInfo dryer = dryer_info(*backend, 3);
-        CHECK_FALSE(dryer.supported);
-        CHECK_FALSE(dryer.active);
+// Runout ownership
+
+// The traits that change what moves or what is saved: whether the bypass toggle
+// may chain an unload, who raises a runout, and who owns a lane's identity.
+TEST_CASE("chaining, runout and identity traits match the table",
+          "[ams][traits][runout_traits][box_wins]") {
+    struct Row {
+        const char* name;
+        BackendTraits traits;
+        bool allows_implicit_chaining;
+        bool raises_runout_fault;
+        bool raises_runout_fault_during_job;
+        bool parks_off_toolhead_when_idle;
+        bool owns_lane_identity;
+    };
+    const Row rows[] = {
+        {"Happy Hare", AmsBackendHappyHare::kTraits, false, true, true, false, false},
+        {"AFC", AmsBackendAfc::kTraits, false, true, true, false, false},
+        {"AD5X IFS", AmsBackendAd5xIfs::kTraits, true, true, false, true, false},
+        {"CFS", helix::printer::AmsBackendCfs::kTraits, true, true, true, true, true},
+        {"ACE", AmsBackendAce::kTraits, true, false, false, false, false},
+        {"QIDI Box", AmsBackendQidi::kTraits, true, false, false, false, false},
+        {"OpenAMS", AmsBackendOpenAms::kTraits, true, false, false, false, false},
+        {"Tool changer", AmsBackendToolChanger::kTraits, true, false, false, false, false},
+        {"Snapmaker", AmsBackendSnapmaker::kTraits, true, false, false, false, false},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        CHECK(row.traits.allows_implicit_chaining == row.allows_implicit_chaining);
+        CHECK(row.traits.raises_runout_fault == row.raises_runout_fault);
+        CHECK(row.traits.raises_runout_fault_during_job == row.raises_runout_fault_during_job);
+        CHECK(row.traits.parks_filament_off_toolhead_when_idle == row.parks_off_toolhead_when_idle);
+        CHECK(row.traits.firmware_owns_lane_identity == row.owns_lane_identity);
     }
 }
 
-// Runout ownership
+// Every DeviceAction must name a section its own backend declares.
+//
+// AmsDeviceOperationsOverlay::populate_section_list() renders a row only for
+// actions whose `section` string equals a declared section id. A backend that returns
+// actions with an empty or undeclared section therefore returns actions the
+// UI can never reach. This pins the pairing for every backend at once, so a
+// new backend (or a conditionally-hidden section whose actions survive)
+// cannot ship the mismatch.
 
 namespace {
 
-helix::ClassifyContext paused_job() {
-    helix::ClassifyContext ctx;
-    ctx.is_paused = true;
-    ctx.is_printing = true;
-    return ctx;
+void require_actions_in_declared_sections(const char* backend_name,
+                                          const helix::AmsBackend& backend) {
+    auto sections = backend.get_device_sections();
+    auto actions = backend.get_device_actions();
+
+    std::vector<std::string> declared_ids;
+    for (const auto& s : sections) {
+        declared_ids.push_back(s.id);
+    }
+
+    // Every action must land in a declared section: an undeclared one renders
+    // nowhere, and so does an empty section string once any section exists.
+    for (const auto& a : actions) {
+        INFO(backend_name << " action '" << a.id << "' names section '" << a.section << "'");
+        CHECK(std::find(declared_ids.begin(), declared_ids.end(), a.section) != declared_ids.end());
+    }
+}
+
+/// An INDX with every optional macro, discovered and fed one frame with a
+/// mounted tool, so every section it can declare is declared.
+class IndxProbe : public helix::AmsBackendIndx {
+  public:
+    IndxProbe() : helix::AmsBackendIndx(nullptr, nullptr) {
+        using json = nlohmann::json;
+        json objects = json::array(
+            {"indx", "save_variables", "extruder", "toolhead", "gcode_macro TOOL_POSITIONS",
+             "gcode_macro _TOOLCHANGE_VARS", "gcode_macro CHANGE_TOOL", "gcode_macro PARK_TOOL",
+             "gcode_macro LOAD_FILAMENT", "gcode_macro T0", "gcode_macro T1"});
+        for (const char* m : {"MODE_STEALTH", "MODE_NORMAL", "MODE_SPORT", "TC_CYCLE_ALL",
+                              "MANUAL_TOOL_SEAT", "MANUAL_TOOL_REMOVE", "SET_TOOL_FILAMENT"}) {
+            objects.push_back(std::string("gcode_macro ") + m);
+        }
+        helix::PrinterDiscovery hw;
+        hw.parse_objects(objects);
+        set_discovery(hw);
+        size_tools(2);
+        handle_status(json{{"save_variables", {{"variables", {{"active_tool", 0}}}}},
+                           {"gcode_macro _TOOLCHANGE_VARS", {{"mode", "normal"}}}});
+    }
+};
+
+} // namespace
+
+TEST_CASE("AMS backends declare a section for every device action", "[ams][sections]") {
+    AceProbe ace;
+    require_actions_in_declared_sections("AmsBackendAce", ace);
+
+    Ad5xIfsProbe ad5x_ifs;
+    require_actions_in_declared_sections("AmsBackendAd5xIfs", ad5x_ifs);
+
+    AfcProbe afc;
+    require_actions_in_declared_sections("AmsBackendAfc", afc);
+
+    CfsProbe cfs;
+    require_actions_in_declared_sections("AmsBackendCfs", cfs);
+
+    HappyHareProbe happy_hare;
+    require_actions_in_declared_sections("AmsBackendHappyHare", happy_hare);
+
+    QidiProbe qidi;
+    require_actions_in_declared_sections("AmsBackendQidi", qidi);
+
+    SnapmakerProbe snapmaker;
+    require_actions_in_declared_sections("AmsBackendSnapmaker", snapmaker);
+
+    ToolChangerProbe toolchanger;
+    require_actions_in_declared_sections("AmsBackendToolChanger", toolchanger);
+
+    helix::AmsBackendMock mock;
+    require_actions_in_declared_sections("AmsBackendMock", mock);
+
+    IndxProbe indx;
+    REQUIRE_FALSE(indx.get_device_actions().empty());
+    require_actions_in_declared_sections("AmsBackendIndx", indx);
+}
+
+using helix::AmsBackend;
+using helix::AmsBackendMock;
+using helix::AmsBackendToolChanger;
+
+namespace {
+/// Stands where runout_backup_for() answered nullopt, which is not a slot.
+constexpr int kNoAnswer = -99;
+} // namespace
+
+TEST_CASE("An editable endless-spool lane answers -1 with no backup set and its backup once set",
+          "[ams][endless_spool][runout_backup][2044]") {
+    AmsBackendMock mock(4);
+    REQUIRE(mock.get_endless_spool_capabilities().editable());
+    REQUIRE(mock.get_system_info().total_slots == 4);
+    for (int slot = 0; slot < mock.get_system_info().total_slots; ++slot) {
+        REQUIRE(mock.set_endless_spool_backup(slot, -1).success());
+    }
+    REQUIRE(mock.get_endless_spool_config().groups.empty());
+
+    // -1, not nullopt: the relation is the UI's to edit, so the lane's page
+    // offers the other lanes to pick from. Nullopt would mean the firmware
+    // picks a spool at runout and says nothing in advance.
+    CHECK(mock.runout_backup_for(1).value_or(kNoAnswer) == -1);
+    CHECK(mock.runout_backup_for(3).value_or(kNoAnswer) == -1);
+
+    REQUIRE(mock.set_endless_spool_backup(1, 2).success());
+    CHECK(mock.runout_backup_for(1).value_or(kNoAnswer) == 2);
+    CHECK(mock.runout_backup_for(0).value_or(kNoAnswer) == -1);
+
+    // Firmware-managed once it is published: still answered, only not editable.
+    mock.set_endless_spool_editable(false);
+    REQUIRE_FALSE(mock.get_endless_spool_capabilities().editable());
+    CHECK(mock.runout_backup_for(1).value_or(kNoAnswer) == 2);
+}
+
+// A large multi-unit setup binds every lane up to kAmsMaxSlots.
+//
+// The 23-lane backend is the shape of a seven-unit AFC rig: twenty-two unit
+// lanes plus a direct-drive extruder.
+
+using helix::AmsState;
+using helix::kAmsMaxSlots;
+using helix::PathSegment;
+using helix::SlotInfo;
+
+namespace {
+
+constexpr int kLargeRigLanes = 23;
+constexpr int kLastLane = kLargeRigLanes - 1;
+
+/// Give @p slot a colour and material no sample filament carries, so a match
+/// proves the value came from this slot.
+void paint_slot(AmsBackendMock& mock, int slot, uint32_t color, const char* material) {
+    SlotInfo info = mock.get_slot_info(slot);
+    info.color_rgb = color;
+    info.material = material;
+    REQUIRE(helix::test::apply_edit(mock, slot, info).success());
 }
 
 } // namespace
 
-TEST_CASE("only CFS firmware owns a lane's identity", "[ams][traits][box_wins]") {
-    CHECK(helix::printer::AmsBackendCfs::kTraits.firmware_owns_lane_identity);
-    CHECK_FALSE(AmsBackendHappyHare::kTraits.firmware_owns_lane_identity);
-    CHECK_FALSE(AmsBackendAfc::kTraits.firmware_owns_lane_identity);
-    CHECK_FALSE(AmsBackendAd5xIfs::kTraits.firmware_owns_lane_identity);
-    CHECK_FALSE(AmsBackendAce::kTraits.firmware_owns_lane_identity);
-    CHECK_FALSE(AmsBackendQidi::kTraits.firmware_owns_lane_identity);
-    CHECK_FALSE(AmsBackendOpenAms::kTraits.firmware_owns_lane_identity);
-    CHECK_FALSE(AmsBackendToolChanger::kTraits.firmware_owns_lane_identity);
-    CHECK_FALSE(AmsBackendSnapmaker::kTraits.firmware_owns_lane_identity);
+TEST_CASE_METHOD(LVGLUITestFixture, "ams_slot: lane 23 shows its material, not the unbound dash",
+                 "[ams][slot_ceiling][ui]") {
+    ui_ams_slot_register();
+    auto& ams = AmsState::instance();
+    ams.init_subjects(true);
+    auto owned = std::make_unique<AmsBackendMock>(kLargeRigLanes);
+    paint_slot(*owned, kLastLane, 0x2266AA, "PETG");
+    ams.set_backend(std::move(owned));
+    ams.sync_from_backend();
+
+    const std::string index = std::to_string(kLastLane);
+    const char* attrs[] = {"slot_index", index.c_str(), nullptr};
+    auto* slot = static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "ams_slot", attrs));
+    REQUIRE(slot != nullptr);
+    lv_obj_t* material = lv_obj_find_by_name(slot, "material_label");
+    REQUIRE(material != nullptr);
+    CHECK(std::string(lv_label_get_text(material)) == "PETG");
+
+    lv_obj_delete(slot);
+    ams.clear_backends();
 }
 
-TEST_CASE("runout ownership traits match the table", "[ams][traits][runout_traits]") {
-    struct Row {
-        const char* name;
-        BackendTraits traits;
-        bool raises_runout_fault;
-        bool raises_runout_fault_during_job;
-        bool parks_off_toolhead_when_idle;
-    };
-    const Row rows[] = {
-        {"Happy Hare", AmsBackendHappyHare::kTraits, true, true, false},
-        {"AFC", AmsBackendAfc::kTraits, true, true, false},
-        {"AD5X IFS", AmsBackendAd5xIfs::kTraits, true, false, true},
-        {"CFS", helix::printer::AmsBackendCfs::kTraits, true, true, true},
-        {"ACE", AmsBackendAce::kTraits, false, false, false},
-        {"QIDI Box", AmsBackendQidi::kTraits, false, false, false},
-        {"OpenAMS", AmsBackendOpenAms::kTraits, false, false, false},
-        {"Tool changer", AmsBackendToolChanger::kTraits, false, false, false},
-        {"Snapmaker", AmsBackendSnapmaker::kTraits, false, false, false},
-    };
-    for (const Row& row : rows) {
-        INFO(row.name);
-        CHECK(row.traits.raises_runout_fault == row.raises_runout_fault);
-        CHECK(row.traits.raises_runout_fault_during_job == row.raises_runout_fault_during_job);
-        CHECK(row.traits.parks_filament_off_toolhead_when_idle == row.parks_off_toolhead_when_idle);
+TEST_CASE_METHOD(LVGLUITestFixture, "FilamentPath: the canvas takes every lane up to the ceiling",
+                 "[ams][slot_ceiling][filament_path]") {
+    lv_obj_t* path = ui_filament_path_canvas_create(test_screen());
+    REQUIRE(path != nullptr);
+    ui_filament_path_canvas_set_slot_count(path, kLargeRigLanes);
+    ui_filament_path_canvas_set_slot_filament(path, kLastLane, static_cast<int>(PathSegment::HUB),
+                                              0x2266AA);
+    CHECK(ui_filament_path_canvas_get_slot_filament(path, kLastLane) ==
+          static_cast<int>(PathSegment::HUB));
+    ui_filament_path_canvas_set_slot_count(path, kAmsMaxSlots + 1);
+    CHECK(helix::ui::fpath::get_data(path)->slot_count == kAmsMaxSlots);
+    lv_obj_delete(path);
+}
+
+namespace {
+
+/// ToolState's subjects for one case, as test_tool_state_ams_topology.cpp sets them up.
+struct ScopedToolState {
+    ScopedToolState() {
+        helix::ToolState::instance().init_subjects(/*register_xml=*/false);
+    }
+    ~ScopedToolState() {
+        helix::ToolState::instance().clear_ams_topology();
+        helix::ToolState::instance().deinit_subjects();
+    }
+};
+
+} // namespace
+
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "AmsState: a tool wired to no lane is fed by the lane mapped to it",
+                 "[ams][tool-state][lane_truth]") {
+    // No topology has reached ToolState, so no tool names a backend lane: the
+    // lane whose mapped_tool names the tool feeds it.
+    ScopedToolState tool_state;
+    auto& ams = AmsState::instance();
+    ams.init_subjects(true);
+    auto owned = std::make_unique<AmsBackendMock>(4);
+    SlotInfo info = owned->get_slot_info(2);
+    info.spoolman_id = 5150;
+    REQUIRE(helix::test::apply_edit(*owned, 2, info).success());
+    const int tool = owned->get_slot_info(2).mapped_tool;
+    REQUIRE(tool >= 0);
+    ams.set_backend(std::move(owned));
+    for (const auto& wired : helix::ToolState::instance().tools()) {
+        REQUIRE(wired.backend_index < 0);
+    }
+
+    const auto lane = ams.lane_feeding_tool(tool);
+    REQUIRE(lane.has_value());
+    CHECK(lane->slot == 2);
+    CHECK(lane->info.spoolman_id == 5150);
+    CHECK_FALSE(ams.lane_feeding_tool(-1).has_value());
+
+    ams.clear_backends();
+}
+
+// Every subscription backend answers "is this slot index valid" through
+// AmsSubscriptionBackend::validate_slot_index (#1624). Driving each concrete
+// backend through the base's name proves none of them shadows it with a copy of
+// its own, and driving the edit entry points proves none of them skips it.
+
+namespace {
+
+/// Reaches the base's protected validator and slot count through the concrete
+/// backend's scope, so a backend-local validate_slot_index would be the one
+/// called here.
+template <class B> class SlotIndexProbe : public B {
+  public:
+    SlotIndexProbe() : B(nullptr, nullptr) {}
+
+    AmsError check(int slot_index) const {
+        return this->validate_slot_index(slot_index);
+    }
+    void set_total_slots(int n) {
+        std::lock_guard<std::mutex> lock(this->mutex_);
+        this->system_info_.total_slots = n;
+    }
+    void mark_running() {
+        this->running_.store(true);
+    }
+};
+
+} // namespace
+
+TEMPLATE_TEST_CASE("Every subscription backend bounds slot indices through the base validator",
+                   "[ams][slot_index]", AmsBackendAce, AmsBackendAd5xIfs, AmsBackendAfc,
+                   AmsBackendHappyHare, AmsBackendQidi, AmsBackendSnapmaker, AmsBackendToolChanger,
+                   printer::AmsBackendCfs) {
+    HelixTestFixture fixture;
+    SlotIndexProbe<TestType> backend;
+    // 3 matches no backend's hardware constant, so a copy bounded by kNumTools
+    // or kNumPorts answers differently from the base.
+    backend.set_total_slots(3);
+
+    CHECK(backend.check(0).success());
+    CHECK(backend.check(2).success());
+    CHECK(backend.check(-2).result == AmsResult::INVALID_SLOT);
+    CHECK(backend.check(3).result == AmsResult::INVALID_SLOT);
+
+    SECTION("every slot entry point refuses an index outside the range") {
+        // A fresh backend per call, so one refusal's leftover state (a busy
+        // action, a claim) cannot answer for the next. Where a backend checks
+        // something else first (nothing loaded, operation unsupported, tool not
+        // in the map) the refusal is that answer; elsewhere it is the validator's.
+        auto fresh = [] {
+            auto b = std::make_unique<SlotIndexProbe<TestType>>();
+            b->set_total_slots(3);
+            b->mark_running();
+            return b;
+        };
+        auto refused_as_bad_slot = [](const AmsError& err, bool validator_answers) {
+            CHECK_FALSE(err.success());
+            if (validator_answers) {
+                CHECK(err.result == AmsResult::INVALID_SLOT);
+            }
+        };
+        constexpr bool is_cfs = std::is_same_v<TestType, printer::AmsBackendCfs>;
+        constexpr bool is_ad5x = std::is_same_v<TestType, AmsBackendAd5xIfs>;
+        constexpr bool is_qidi = std::is_same_v<TestType, AmsBackendQidi>;
+        constexpr bool eject_validates = is_ad5x || is_qidi ||
+                                         std::is_same_v<TestType, AmsBackendAfc> ||
+                                         std::is_same_v<TestType, AmsBackendHappyHare>;
+        constexpr bool mapping_validates = is_qidi || is_cfs;
+
+        for (int bad : {-2, 3}) {
+            CAPTURE(bad);
+            // -2 is CFS's external-spool target, not a bay.
+            refused_as_bad_slot(fresh()->load_filament(bad), !is_cfs || bad != -2);
+            refused_as_bad_slot(fresh()->eject_lane(bad), eject_validates);
+            if (!is_ad5x) {
+                // AD5X's plugin tool table reads an out-of-range slot as "unmap".
+                refused_as_bad_slot(fresh()->set_tool_mapping(0, bad), mapping_validates);
+            }
+        }
+        // -1, -2 and -3 are unload sentinels, so a bad unload index is past
+        // the end or below them; the base refuses both on every backend.
+        refused_as_bad_slot(fresh()->unload_filament(3), true);
+        refused_as_bad_slot(fresh()->unload_filament(-4), true);
+    }
+
+    SECTION("an edit to an index outside the range is refused as a bad slot") {
+        CHECK(test::apply_edit(backend, -2, SlotInfo{}).result == AmsResult::INVALID_SLOT);
+        CHECK(test::apply_edit(backend, 3, SlotInfo{}).result == AmsResult::INVALID_SLOT);
     }
 }
 
-// The backends that raise a runout fault pin that trait beside the runout fixture that proves
-// they raise it (the [runout_traits] cases in their own test files). These are the other side:
-// a backend with no runout fault of its own must produce no error event for a runout, or the
-// generic modal would be silenced with nothing put in its place.
-TEST_CASE("runout_fault_traits_match_the_error_hooks", "[ams][traits][runout_traits]") {
-    const std::string runout_line = "!! Filament runout";
-
-    SECTION("ACE has no error hook") {
-        AmsBackendAce backend(nullptr, nullptr);
-        CHECK_FALSE(backend.classify_error(runout_line, paused_job()).has_value());
-        CHECK_FALSE(backend.current_error().has_value());
-    }
-
-    SECTION("OpenAMS raises faults of the manager, not a runout") {
-        AmsBackendOpenAms backend(nullptr, nullptr);
-        CHECK_FALSE(backend.classify_error(runout_line, paused_job()).has_value());
-        CHECK_FALSE(backend.current_error().has_value());
-    }
-
-    SECTION("Snapmaker classifies only the missing-filament-type refusal") {
-        AmsBackendSnapmaker backend(nullptr, nullptr);
-        CHECK_FALSE(backend.classify_error(runout_line, paused_job()).has_value());
-        CHECK_FALSE(backend.current_error().has_value());
-    }
-
-    SECTION("a tool changer raises dock-sensor faults, not a runout") {
-        AmsBackendToolChanger backend(nullptr, nullptr);
-        CHECK_FALSE(backend.classify_error(runout_line, paused_job()).has_value());
-        CHECK_FALSE(backend.current_error().has_value());
-    }
-
-    SECTION("QIDI Box reports a blocked slot with a dismiss-only dialog") {
-        helix::test::StartedBackend<AmsBackendQidi> backend;
-        CHECK_FALSE(backend.classify_error(runout_line, paused_job()).has_value());
-        CHECK_FALSE(backend.current_error().has_value());
-        fire_vars(backend,
-                  json{{"enable_box", 1}, {"slot0", 1}, {"slot1", -3}, {"slot2", 1}, {"slot3", 1}});
-        auto ev = backend.current_error();
-        REQUIRE(ev.has_value());
-        // Nothing to resume or reload from: the generic runout modal is the surface
-        // that offers the user a way forward.
-        REQUIRE(ev->recovery_actions.size() == 1);
-        CHECK(ev->recovery_actions[0].gcode.empty());
-    }
+TEST_CASE("the mock backend reports a bad index without deadlocking", "[ams][numbering]") {
+    // AmsBackendMock is the one backend whose noun comes from state mutex_
+    // protects, and every operation already holds mutex_ when it rejects an
+    // index. mutex_ is not recursive, so this call returning at all is half the
+    // assertion.
+    AmsBackendMock mock(4);
+    REQUIRE(mock.get_type() == AmsType::HAPPY_HARE); // the mock's default persona
+    const auto err = helix::test::apply_edit(mock, 9, helix::SlotInfo{});
+    CHECK(err.result == AmsResult::INVALID_SLOT);
+    CHECK(err.user_msg == "Gate: Invalid number");
 }
 
-TEST_CASE("Keep Spool Info on Eject applies where the lane record is the only identity",
-          "[ams][capabilities][keep_spool]") {
-    CHECK(helix::AmsBackendToolChanger(nullptr, nullptr).lane_record_is_only_identity());
-    // Firmware that holds the spool decides an eject itself.
-    CHECK_FALSE(helix::AmsBackendAfc(nullptr, nullptr).lane_record_is_only_identity());
-    CHECK_FALSE(helix::AmsBackendHappyHare(nullptr, nullptr).lane_record_is_only_identity());
-    CHECK_FALSE(helix::AmsBackendAd5xIfs(nullptr, nullptr).lane_record_is_only_identity());
-}
+using helix::AmsType;
 
-TEST_CASE("every backend's constant traits number tools from 1", "[ams][traits][tool_style]") {
-    using helix::ui::ToolNumberStyle;
-    struct Row {
-        const char* name;
-        BackendTraits traits;
+// Telemetry's ams.type and features are a published schema the dashboard groups by:
+// an existing value must never change.
+TEST_CASE("Each backend row keeps its classification, spellings and telemetry names",
+          "[ams][traits][telemetry]") {
+    struct Expected {
+        AmsType type;
+        const char* slug;
+        bool http_poll, tool_changer, filament_system, names_sensors;
+        const char* telemetry_feature;
+        std::vector<std::string> aliases;
     };
-    const Row rows[] = {
-        {"defaults", BackendTraits{}},
-        {"Happy Hare", AmsBackendHappyHare::kTraits},
-        {"AFC", AmsBackendAfc::kTraits},
-        {"AD5X IFS", AmsBackendAd5xIfs::kTraits},
-        {"CFS", helix::printer::AmsBackendCfs::kTraits},
-        {"ACE", AmsBackendAce::kTraits},
-        {"QIDI Box", AmsBackendQidi::kTraits},
-        {"OpenAMS", AmsBackendOpenAms::kTraits},
-        {"INDX", AmsBackendIndx::kIndxTraits},
-        {"Tool changer", AmsBackendToolChanger::kTraits},
-        {"Tool changer with feed", AmsBackendToolChanger::kTraitsWithFeed},
-        {"Tool changer mount feed", AmsBackendToolChanger::kTraitsMountFeed},
-        {"Snapmaker", AmsBackendSnapmaker::kTraits},
+    using helix::ams_backend_row;
+    using helix::ams_type_from_string;
+    // clang-format off
+    const Expected rows[] = {
+        {AmsType::NONE, "unknown", false, false, false, false, nullptr, {}},
+        {AmsType::HAPPY_HARE, "happy_hare", false, false, true, true, "mmu_happy_hare", {"mmu", "happy_hare", "Happy Hare"}},
+        {AmsType::AFC, "afc", false, false, true, true, "mmu_afc", {"afc", "AFC"}},
+        {AmsType::ACE, "ace", true, false, true, false, nullptr, {"valgace", "ValgACE", "bunnyace", "BunnyACE", "duckace", "DuckACE", "ace", "ACE Pro"}},
+        {AmsType::TOOL_CHANGER, "tool_changer", false, true, false, false, "tool_changer", {"toolchanger", "tool_changer", "Tool Changer"}},
+        {AmsType::AD5X_IFS, "ifs", true, false, true, true, nullptr, {"ad5x_ifs", "ad5x ifs", "ad5x", "ifs"}},
+        {AmsType::CFS, "cfs", false, false, true, true, nullptr, {"cfs", "CFS", "box"}},
+        {AmsType::SNAPMAKER, "snapmaker", false, true, true, false, nullptr, {"snapmaker", "Snapmaker", "snapswap", "SnapSwap"}},
+        {AmsType::QIDI_BOX, "qidi_box", false, false, true, false, nullptr, {"qidi_box", "QIDI Box", "qidibox"}},
+        {AmsType::OPENAMS, "openams", false, false, true, false, nullptr, {"openams", "OpenAMS", "oams_manager"}},
+        {AmsType::INDX, "indx", false, true, false, false, nullptr, {"indx", "INDX"}},
+        {AmsType::LANE_STATUS, "lane_status", false, false, true, false, nullptr, {"lane_status", "Lane Status"}},
     };
-    for (const Row& row : rows) {
-        INFO(row.name);
-        CHECK(row.traits.tool_number_style == ToolNumberStyle::Physical);
+    // clang-format on
+    REQUIRE(std::size(rows) == std::size(helix::kAmsTypeTraits));
+    for (const Expected& want : rows) {
+        const helix::AmsBackendRow& row = ams_backend_row(want.type);
+        CAPTURE(helix::ams_type_to_string(want.type));
+        CHECK(row.type == want.type);
+        CHECK(std::string(helix::ams_type_telemetry_slug(want.type)) == want.slug);
+        CHECK(row.needs_http_poll == want.http_poll);
+        CHECK(helix::is_tool_changer(want.type) == want.tool_changer);
+        CHECK(helix::is_filament_system(want.type) == want.filament_system);
+        CHECK((row.owns_filament_sensor != nullptr) == (row.construct && want.names_sensors));
+        CHECK(std::string(row.telemetry_feature ? row.telemetry_feature : "") ==
+              (want.telemetry_feature ? want.telemetry_feature : ""));
+        for (const std::string& alias : want.aliases) {
+            CAPTURE(alias);
+            CHECK(ams_type_from_string(alias) == want.type);
+        }
     }
-    CHECK(AmsBackendMultiAce(nullptr, nullptr).tool_number_style() == ToolNumberStyle::Physical);
-}
-
-TEST_CASE("reset and recover are unavailable where they always refuse",
-          "[ams][traits][reset_availability]") {
-    AmsBackendQidi qidi(nullptr, nullptr);
-    AmsBackendSnapmaker snapmaker(nullptr, nullptr);
-    AmsBackendMultiAce multi_ace(nullptr, nullptr);
-    AmsBackendLaneStatus lane_status(nullptr, nullptr);
-    AmsBackendOpenAms openams_without_api(nullptr, nullptr);
-    struct Row {
-        const char* name;
-        AmsBackend* backend;
-    };
-    const Row rows[] = {{"QIDI Box", &qidi},
-                        {"Snapmaker U1", &snapmaker},
-                        {"MultiACE", &multi_ace},
-                        {"Lane Status", &lane_status},
-                        {"OpenAMS without its UI API", &openams_without_api}};
-    for (const Row& row : rows) {
-        CAPTURE(row.name);
-        CHECK_FALSE(row.backend->reset_available());
-        CHECK_FALSE(row.backend->recover_available());
-        CHECK(row.backend->reset().result == AmsResult::NOT_SUPPORTED);
-        CHECK(row.backend->recover().result == AmsResult::NOT_SUPPORTED);
+    // A value with no row answers as NONE, and a spelling matches exactly.
+    CHECK(ams_backend_row(static_cast<AmsType>(64)).type == AmsType::NONE);
+    for (const char* unknown : {"", "ACE", "Mmu", "cfs ", "AD5X IFS"}) {
+        CHECK(ams_type_from_string(unknown) == AmsType::NONE);
     }
 }

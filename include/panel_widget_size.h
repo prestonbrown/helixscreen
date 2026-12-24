@@ -43,7 +43,7 @@ namespace helix::widget_size {
 /// a band that also moves in em puts every panel in the same band. Flat bands
 /// did not: the same two-cell widget read "wide" on medium/large/xlarge and
 /// "normal" on tiny/small, because those tiers' pixels buy fewer glyphs.
-/// tests/unit/test_registry_span_bands.cpp pins the result - one band per
+/// tests/unit/test_ui_layout_helpers.cpp pins the result - one band per
 /// authored span, identical across all eight shipping geometries.
 ///
 /// The high-DPI UI scale factor is the second axis the same reasoning runs

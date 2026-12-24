@@ -20,21 +20,13 @@ import time
 from pathlib import Path
 from typing import Any
 
-# A unix socket path is capped by sockaddr_un.sun_path — 104 bytes on macOS,
-# 108 on Linux — and helix-screen refuses to bind past it
-# (src/remote/unix_socket_transport.cpp). pytest's per-test tmp dirs live under
-# /var/folders/<...>/T/pytest-of-<user>/pytest-N/<fixture>N on macOS, which is
-# already ~110 characters before the filename, so every socket path this
-# harness generated was over the limit.
-#
-# The failure was invisible: the app boots normally and logs one error line,
-# the socket file simply never appears, and the only symptom is _await_ready()
-# timing out after 30s with a log tail full of unrelated chatter. Keep the
-# caller's directory for config and logs; move only the socket somewhere short.
+# A unix socket path is capped by sockaddr_un.sun_path (104 bytes on macOS, 108
+# on Linux) and helix-screen refuses to bind past it. pytest's tmp dirs on macOS
+# are longer than that, so such a socket moves somewhere short; config and logs
+# stay in the caller's directory.
 _SUN_PATH_MAX = 104 if sys.platform == "darwin" else 108
 
-# Not tempfile.mkdtemp()'s default: TMPDIR on macOS *is* the long
-# /var/folders path, which is the thing being avoided.
+# Not tempfile's default: TMPDIR on macOS is the long path being avoided.
 _SHORT_TMP = "/tmp"
 
 
@@ -45,46 +37,18 @@ def _short_socket_path(path: Path) -> tuple[Path, str | None]:
     short_dir = tempfile.mkdtemp(prefix="hx-", dir=_SHORT_TMP)
     return Path(short_dir) / "c.sock", short_dir
 
-# Seed written into every private HELIX_CONFIG_DIR at boot, as
-# "<HELIX_CONFIG_DIR>/settings-test.json". This used to be a copy of the
-# repo's own config/settings-test.json — but that file is gitignored (each
-# environment's own accumulated runtime state: whichever printer preset last
-# got applied, real mock-print history, spool weights drained by past runs,
-# theme/dark-mode toggled by hand...), so its actual values vary machine to
-# machine and session to session. The harness worked only by accident,
-# wherever that local file happened to have animations_enabled=false — on a
-# fresh checkout without one (or one that had simply never had the setting
-# toggled), goldens captured mid cross-fade at ~100% pixel diff (main went
-# red over exactly this, see "Golden corpus scope" in
-# docs/devel/UI_TESTING.md).
-#
-# Every key below is something the 8 committed goldens are actually
-# sensitive to — not accumulated state. Anything not listed here falls
-# through to the app's own compiled-in defaults (Config::get_default_config()
-# et al. in src/settings/config.cpp), same as what a brand-new install sees, so
-# this seed can't silently drift out of sync with reality the way a copied
-# runtime file could.
+# Seed written to "<HELIX_CONFIG_DIR>/settings-test.json" at boot. It is a
+# literal, not a copy of the gitignored config/settings-test.json, whose values
+# differ per machine. Only keys a test is sensitive to; the rest comes from the
+# app's compiled-in defaults.
 _TEST_SEED_SETTINGS: dict = {
-    # The actual root cause above: desktop/SDL's platform default is
-    # animations ON (PlatformCapabilities::detect().supports_animations),
-    # so every navigate()/click() lands on a mid-transition frame instead of
-    # the settled one a golden expects.
+    # Desktop defaults animations on, so a capture lands mid-transition.
     "display": {
         "animations_enabled": False,
-        # kDefaultTheme already resolves to "helixscreen" (theme_loader.h),
-        # so this doesn't change behavior today — stated explicitly because
-        # it's one of the two settings (with dark_mode) that repaints every
-        # pixel in every golden, and a future default change shouldn't be
-        # able to silently take these goldens with it.
+        # Theme and dark_mode repaint every screen, so both are pinned.
         "theme": "helixscreen",
     },
-    # Matches the compiled-in default (config.cpp's get_default_config():
-    # {"dark_mode": true}) — explicit for the same reason as theme above.
     "dark_mode": True,
-    # Belt and braces alongside SDL_AUDIODRIVER=dummy below: this is already
-    # the compiled-in default (audio_settings_manager.cpp:
-    # get<bool>("/sounds_enabled", false)), stated explicitly so a headless
-    # test run can never audibly beep even if that default ever changes.
     "sounds_enabled": False,
 }
 
@@ -132,26 +96,9 @@ class HelixApp:
     def start(self) -> "HelixApp":
         env = os.environ.copy()
         env.update(self.extra_env)
-        # Default to SDL's headless driver: a visible window steals focus and
-        # swallows the developer's keystrokes every time a test spawns an app,
-        # and a suite run spawns many. Verified that dummy renders normally —
-        # navigate and screenshot both work and produce correct pixels, so the
-        # golden-image tests are unaffected.
-        #
-        # Explicitly exporting SDL_VIDEODRIVER=dummy or =wayland is respected
-        # as-is. Any OTHER explicit value (e.g. x11) does NOT "still win" —
-        # it gets silently corrected to wayland below whenever WAYLAND_DISPLAY
-        # is set, same as scripts/screenshot.sh's rule: XWayland's GLX path
-        # crashes, so an x11 request under a Wayland session would trade a
-        # focus-stealing window for a crash. To actually get X11/XWayland,
-        # run from an X11 session (no WAYLAND_DISPLAY) instead of exporting
-        # SDL_VIDEODRIVER=x11 under Wayland.
-        #
-        # Also worth knowing for anyone debugging a red golden suite: exporting
-        # SDL_VIDEODRIVER at all (even =wayland) switches the renderer away
-        # from the dummy driver every golden was captured under — a plausible
-        # way to turn goldens red for reasons that have nothing to do with the
-        # UI change under test. Unset it before running goldens for real.
+        # Headless by default: a visible window steals the developer's focus and
+        # keystrokes. =dummy and =wayland are respected; any other value becomes
+        # wayland under a Wayland session, where XWayland's GLX path crashes.
         if not env.get("SDL_VIDEODRIVER"):
             env["SDL_VIDEODRIVER"] = "dummy"
         headless = env["SDL_VIDEODRIVER"] == "dummy"
@@ -159,59 +106,31 @@ class HelixApp:
             env["SDL_VIDEODRIVER"] = "wayland"
         display_index = "0" if env.get("WAYLAND_DISPLAY") else "1"
 
-        # Same story as SDL_VIDEODRIVER above, for audio: a headless run with
-        # no visible window is still audibly beeping without this. Respects
-        # an explicit caller value the same way — belt and braces alongside
-        # sounds_enabled=False in the seed config below, since the SDL driver
-        # only silences SDL-backed audio and this app has other sound
-        # backends (ALSA, PWM, M300 — see docs/devel/SOUND_SYSTEM.md).
+        # Silent too. The SDL driver only covers SDL audio; sounds_enabled in the
+        # seed covers the other backends.
         if not env.get("SDL_AUDIODRIVER"):
             env["SDL_AUDIODRIVER"] = "dummy"
 
-        # Application::acquire_instance_lock() flocks a lock file resolved
-        # from HELIX_CONFIG_DIR (default: "config", relative to whatever the
-        # process's CWD happens to be) — taken unconditionally, even under
-        # --test, before Config::init() ever runs (so it can't rely on that
-        # to create the directory). Without an override every HelixApp
-        # spawned from the same CWD (the shared instance, a fresh_helix_app,
-        # and test_diagnostics.py's pytester sub-process) shares one lock
-        # file and only one can ever hold it. workdir is already a private
-        # tmp_path per instance, so anchor the config dir there — it's unique
-        # for free — and create it ourselves; open(O_CREAT) makes the lock
-        # file but not its parent directory. (workdir, not socket_path.parent:
-        # the socket may have been relocated out from under it.)
+        # The app flocks a lock file in HELIX_CONFIG_DIR even under --test, so
+        # each instance needs its own directory, and it must already exist.
+        # workdir rather than socket_path.parent: the socket may have moved.
         if not env.get("HELIX_CONFIG_DIR"):
             config_dir = self.workdir / "helix-config"
             config_dir.mkdir(parents=True, exist_ok=True)
             env["HELIX_CONFIG_DIR"] = str(config_dir)
 
-            # Config::init(kTestConfigPath) resolves to
-            # "<HELIX_CONFIG_DIR>/settings-test.json" (config.cpp keeps the
-            # caller's filename, only redirects the directory). Write our own
-            # literal seed (_TEST_SEED_SETTINGS, top of file) rather than
-            # copying anything from the repo checkout — see that constant's
-            # comment for why. Every instance gets its own file (never
-            # shared/symlinked) so one instance's edits can't leak into
-            # another's.
             (config_dir / "settings-test.json").write_text(
                 json.dumps(_TEST_SEED_SETTINGS, indent=2))
         else:
-            # Caller supplied HELIX_CONFIG_DIR themselves — respected as-is,
-            # per-instance lock isolation and settings-test.json seeding are
-            # both skipped (see above). If that directory is shared with
-            # another live instance, acquire_instance_lock() blocks and the
-            # only visible symptom is a silent 30s boot timeout — flag the
-            # actual cause here instead of leaving that to be rediscovered.
+            # A caller's own directory gets no seed and no lock isolation; say
+            # so, because a shared one shows up only as a boot timeout.
             print(f"[HelixApp] note: HELIX_CONFIG_DIR={env['HELIX_CONFIG_DIR']!r} set "
                   f"by caller — no lock isolation from other instances and no "
                   f"settings-test.json seeding; a hang at boot likely means this "
                   f"directory is already locked by another running instance")
 
-        # The thumbnail cache otherwise resolves to ~/.cache/helix, shared by
-        # every helix-screen on the machine. Each boot rewrites the cached PNGs
-        # and drops their prescaled .bin variants there, so another instance on
-        # print-select can delete art this one is loading. A private cache also
-        # gives every boot the same cold start.
+        # A shared thumbnail cache lets another instance delete art this one is
+        # loading; a private one also gives every boot the same cold start.
         if not env.get("HELIX_CACHE_DIR"):
             cache_dir = self.workdir / "helix-cache"
             cache_dir.mkdir(parents=True, exist_ok=True)
@@ -419,6 +338,12 @@ class HelixApp:
     def geom(self, target: str, depth: int = 0) -> dict:
         return self.ctl("geom", target, depth) if depth else self.ctl("geom", target)
 
+    def widget(self, target: str) -> dict:
+        """The first geom record for `target`. Fails if it is not on screen."""
+        widgets = self.geom(target).get("widgets")
+        assert widgets, f"{target}: no geom record"
+        return widgets[0]
+
     def text(self, target: str) -> str:
         """Read a widget's text. Raises if the widget carries no text at all."""
         return self.ctl("text", target)["text"]
@@ -489,10 +414,9 @@ class HelixApp:
     def capture(self, target: str | None = None, stable: bool = True):
         """Capture to a temp PNG and return it as a Pillow image.
 
-        `stable` defaults to True here (unlike the raw `screenshot` command)
-        because this is the golden/pixel-comparison entry point — a caller
-        reaching for an in-memory image almost always wants the frame-hash
-        gate, not a best-effort snapshot that might land mid-repaint.
+        `stable` defaults to True here (unlike the raw `screenshot` command):
+        a caller reaching for an in-memory image almost always wants the
+        frame-hash gate, not a best-effort snapshot that might land mid-repaint.
         """
         from PIL import Image
 

@@ -23,13 +23,6 @@ struct GridEditModeTestAccess {
         return em.snap_preview_row_;
     }
 
-    /// Whether a rectangle is free of every placed entry on the page on screen.
-    static bool cell_free_of_placed(const GridEditMode& em, int col, int row, int colspan,
-                                    int rowspan) {
-        return em.page_occupancy("", GridEditMode::Occupants::AllPlaced)
-            .can_place(col, row, colspan, rowspan);
-    }
-
     /// The event shield, which draws the lattice: a test can confirm the shield
     /// object survives a selection change or a page switch.
     static lv_obj_t* shield(const GridEditMode& em) {
@@ -111,12 +104,6 @@ struct GridEditModeTestAccess {
         return em.container_;
     }
 
-    /// The dragged widget's top-left in screen coordinates, as the drag's snap
-    /// target and the drop's border test read it.
-    static lv_point_t drag_widget_pos(const GridEditMode& em) {
-        return em.drag_widget_pos_;
-    }
-
     /// Which drag lifecycle handle_drag_start() committed the gesture to.
     ///
     /// resizing_ + resize_edge_ together are the direct witness that the resize
@@ -125,12 +112,6 @@ struct GridEditModeTestAccess {
     /// from "was dropped at the guard", which both leave resizing_ false.
     static bool resizing(const GridEditMode& em) {
         return em.resizing_;
-    }
-    static GridEditMode::ResizeEdge resize_edge(const GridEditMode& em) {
-        return em.resize_edge_;
-    }
-    static bool dragging(const GridEditMode& em) {
-        return em.is_dragging();
     }
 
     /// A press on the selected widget is armed and has not yet travelled past
@@ -158,11 +139,6 @@ struct GridEditModeTestAccess {
         return em.snap_preview_[0];
     }
 
-    /// All four bars of the snap preview.
-    static std::array<lv_obj_t*, 4> snap_preview_bars(const GridEditMode& em) {
-        return raw_bars(em.snap_preview_);
-    }
-
     /// Lift the selected widget for a drag, and settle it back, as a drag's
     /// start and end do.
     static void lift_dragged_widget(GridEditMode& em) {
@@ -186,18 +162,6 @@ struct GridEditModeTestAccess {
     static void update_snap_preview(GridEditMode& em, int col, int row, int colspan, int rowspan,
                                     bool valid) {
         em.update_snap_preview(col, row, colspan, rowspan, valid);
-    }
-
-    /// Whether a release now would create the page past the last one: the
-    /// live drag resolved as its release resolves it.
-    static bool drop_wants_new_page(const GridEditMode& em) {
-        if (!em.dragging_ || !em.selected_) {
-            return false;
-        }
-        const helix::DropResolution drop = helix::resolve_drop(
-            em.drop_input(),
-            em.page_occupancy(em.selected_widget_id(), GridEditMode::Occupants::OnScreen));
-        return drop.outcome == helix::DropOutcome::CreatePage;
     }
 
     /// Release the selection chrome, the snap preview, and redraw the lattice,

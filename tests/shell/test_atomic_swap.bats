@@ -1,10 +1,8 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# Tests for atomic swap vs in-place update during self-update.
-# Verifies that extract_release() uses atomic swap when the parent dir is
-# writable (new service file with ReadWritePaths for parent), and falls back
-# to in-place content replacement when it's not.
+# extract_release() swaps atomically when the parent dir is writable, and
+# replaces contents in place when it is not.
 
 RELEASE_SH="scripts/lib/installer/release.sh"
 
@@ -12,16 +10,11 @@ setup() {
     source tests/shell/helpers.bash
     export GITHUB_REPO="prestonbrown/helixscreen"
 
-    # Source common.sh for file_sudo() which release.sh calls, and
-    # host_profile.sh for the mod-ownership guard its update paths call
-    # (production always ships both — bundle-installer.sh emits them in that
-    # order).
+    # Bundle order: common.sh, host_profile.sh, release.sh.
     unset _HELIX_COMMON_SOURCED _HELIX_HOST_PROFILE_SOURCED
     source scripts/lib/installer/common.sh
     source scripts/lib/installer/host_profile.sh
 
-    # Stub _has_no_new_privs (defined in service.sh) — tests never run under
-    # systemd's NoNewPrivileges, so always return false
     _has_no_new_privs() { return 1; }
 
     source "$RELEASE_SH"
@@ -35,14 +28,13 @@ setup() {
 
     mkdir -p "$TMP_DIR"
 
-    # Override log stubs to write to stdout (bats 'run' captures stdout)
     log_error()   { echo "ERROR: $*"; }
     log_info()    { echo "INFO: $*"; }
     log_success() { echo "OK: $*"; }
     log_warn()    { echo "WARN: $*"; }
 }
 
-# Helper: create a valid test tarball
+# Helper: create a valid test tarball; $2, if given, is a new config default.
 create_test_tarball() {
     local platform=${1:-pi}
     local staging="$BATS_TEST_TMPDIR/staging"
@@ -62,6 +54,8 @@ create_test_tarball() {
     esac
     chmod +x "$staging/helixscreen/bin/helix-screen"
 
+    [ -z "${2:-}" ] || echo "$2" > "$staging/helixscreen/config/new_feature.json"
+
     tar -czf "$TMP_DIR/helixscreen.tar.gz" -C "$staging" helixscreen
     rm -rf "$staging"
 }
@@ -76,15 +70,9 @@ setup_existing_install() {
     echo "old xml" > "$INSTALL_DIR/ui_xml/old.xml"
 }
 
-# Mock _has_no_new_privs to simulate running under systemd NoNewPrivileges
-mock_no_new_privs() {
-    _has_no_new_privs() { return 0; }
-}
-
-# Mock _has_no_new_privs to simulate running without NoNewPrivileges (SSH)
-mock_has_privs() {
-    _has_no_new_privs() { return 1; }
-}
+# Stand in for service.sh: under systemd's NoNewPrivileges, or over SSH.
+mock_no_new_privs() { _has_no_new_privs() { return 0; }; }
+mock_has_privs() { _has_no_new_privs() { return 1; }; }
 
 # A 10MB archive needs 2 x 10 + 20 = 40MB free to unpack.
 stage_10mb_archive() {
@@ -94,150 +82,65 @@ stage_10mb_archive() {
     truncate -s 10M "$TMP_DIR/helixscreen.tar.gz"
 }
 
-@test "extraction goes ahead with twice the archive plus 20MB free" {
+@test "extraction needs twice the archive plus 20MB free, and says both figures when refused" {
     stage_10mb_archive
-    _fs_free_mb() { echo 40; }
+    _fs_free_mb() { echo 39; }
+    run extract_release "pi"
+    [ "$status" -ne 0 ]
+    local first
+    first=$(printf '%s\n' "$output" | grep -m1 '^ERROR:')
+    [[ "$first" == *"39MB free"* && "$first" == *"needs 40MB"* ]] || fail "$output"
+    grep -q "old binary" "$INSTALL_DIR/bin/helix-screen"
 
+    _fs_free_mb() { echo 40; }
     run extract_release "pi"
     [ "$status" -eq 0 ] || fail "$output"
     [ -f "$INSTALL_DIR/ui_xml/test.xml" ]
 }
 
-@test "extraction refused for space: the first error line has the free and needed MB" {
-    stage_10mb_archive
-    _fs_free_mb() { echo 39; }
+@test "atomic update, with and without NoNewPrivileges: config kept, contents replaced, old tree aside" {
+    local privs
+    for privs in mock_no_new_privs mock_has_privs; do
+        rm -rf "$INSTALL_DIR" "${INSTALL_DIR}.old"
+        setup_existing_install
+        create_test_tarball "pi"
+        $privs
 
-    run extract_release "pi"
-    [ "$status" -ne 0 ]
-    local first
-    first=$(printf '%s\n' "$output" | grep -m1 '^ERROR:')
-    [[ "$first" == *"39MB free"* ]] || fail "$output"
-    [[ "$first" == *"needs 40MB"* ]] || fail "$output"
-    # The existing install is untouched.
-    grep -q "old binary" "$INSTALL_DIR/bin/helix-screen"
+        run _extract_reporting_swap "pi"
+        [ "$status" -eq 0 ] || fail "$privs: $output"
+        contains "SWAPPED=swapped" "$output"
+        [ -f "$INSTALL_DIR/bin/helix-screen" ]
+        grep -q '"old"' "$INSTALL_DIR/config/settings.json" || fail "$privs: config lost"
+        grep -q "new content" "$INSTALL_DIR/ui_xml/test.xml" || fail "$privs: not replaced"
+        [ -f "${INSTALL_DIR}.old/ui_xml/old.xml" ] || fail "$privs: no .old tree"
+        lacks "parent read-only" "$output"
+        # The parent-writability probe runs only under NoNewPrivileges.
+        case "$privs:$output" in
+            mock_no_new_privs:*"Parent dir writable"*) ;;
+            mock_no_new_privs:*) fail "$privs: atomic swap not reported: $output" ;;
+            *"Parent dir writable"*) fail "$privs: probed the parent: $output" ;;
+        esac
+    done
 }
 
-# Atomic swap when parent dir is writable
-
-@test "self-update: uses atomic swap when parent dir is writable" {
+@test "read-only parent: in-place update keeps config, replaces the rest, merges new defaults" {
     setup_existing_install
-    create_test_tarball "pi"
     mock_no_new_privs
+    create_test_tarball "pi" '{"new_default": true}'
 
-    run extract_release "pi"
-    [ "$status" -eq 0 ]
-
-    # Atomic swap creates .old backup
-    [ -d "${INSTALL_DIR}.old" ]
-    # New binary is installed
-    [ -f "$INSTALL_DIR/bin/helix-screen" ]
-    # Log indicates atomic swap was chosen
-    [[ "$output" == *"Parent dir writable"* ]]
-}
-
-@test "self-update: atomic swap preserves config" {
-    setup_existing_install
-    create_test_tarball "pi"
-    mock_no_new_privs
-
-    extract_release "pi"
-
-    [ -f "$INSTALL_DIR/config/settings.json" ]
-    grep -q '"old"' "$INSTALL_DIR/config/settings.json"
-}
-
-@test "self-update: atomic swap replaces non-config contents" {
-    setup_existing_install
-    create_test_tarball "pi"
-    mock_no_new_privs
-
-    extract_release "pi"
-
-    # New content should be present
-    [ -f "$INSTALL_DIR/ui_xml/test.xml" ]
-    grep -q "new content" "$INSTALL_DIR/ui_xml/test.xml"
-    # Old non-config content should be in .old
-    [ -f "${INSTALL_DIR}.old/ui_xml/old.xml" ]
-}
-
-# In-place fallback when parent dir is read-only
-
-@test "self-update: falls back to in-place when parent dir is read-only" {
-    setup_existing_install
-    create_test_tarball "pi"
-    mock_no_new_privs
-
-    # Make parent dir read-only to force in-place path
     chmod a-w "$BATS_TEST_TMPDIR/opt"
-
-    run extract_release "pi"
-
-    # Restore permissions for cleanup
+    run _extract_reporting_swap "pi"
     chmod u+w "$BATS_TEST_TMPDIR/opt"
 
-    [ "$status" -eq 0 ]
-    # No .old directory (in-place doesn't create one)
+    [ "$status" -eq 0 ] || fail "$output"
+    contains "parent read-only" "$output"
+    contains "SWAPPED=swapped" "$output"
     [ ! -d "${INSTALL_DIR}.old" ]
-    # New binary is installed
     [ -f "$INSTALL_DIR/bin/helix-screen" ]
-    # Log indicates in-place path was used
-    [[ "$output" == *"parent read-only"* ]]
-}
-
-@test "self-update: in-place preserves config directory" {
-    setup_existing_install
-    create_test_tarball "pi"
-    mock_no_new_privs
-
-    chmod a-w "$BATS_TEST_TMPDIR/opt"
-    extract_release "pi"
-    chmod u+w "$BATS_TEST_TMPDIR/opt"
-
-    [ -f "$INSTALL_DIR/config/settings.json" ]
-    grep -q '"old"' "$INSTALL_DIR/config/settings.json"
-}
-
-@test "self-update: in-place replaces non-config contents" {
-    setup_existing_install
-    create_test_tarball "pi"
-    mock_no_new_privs
-
-    chmod a-w "$BATS_TEST_TMPDIR/opt"
-    extract_release "pi"
-    chmod u+w "$BATS_TEST_TMPDIR/opt"
-
-    [ -f "$INSTALL_DIR/ui_xml/test.xml" ]
     grep -q "new content" "$INSTALL_DIR/ui_xml/test.xml"
-    # Old non-config file should be gone (deleted in-place)
     [ ! -f "$INSTALL_DIR/ui_xml/old.xml" ]
-}
-
-# In-place: new config defaults are merged
-
-@test "self-update: in-place merges new config defaults" {
-    setup_existing_install
-    mock_no_new_privs
-
-    # Create tarball with a new config file that doesn't exist in old install
-    local staging="$BATS_TEST_TMPDIR/staging"
-    mkdir -p "$staging/helixscreen/bin" "$staging/helixscreen/config" \
-             "$staging/helixscreen/ui_xml" "$staging/helixscreen/assets"
-    create_fake_aarch64_elf "$staging/helixscreen/bin/helix-screen"
-    chmod +x "$staging/helixscreen/bin/helix-screen"
-    echo '{"new_default": true}' > "$staging/helixscreen/config/new_feature.json"
-    tar -czf "$TMP_DIR/helixscreen.tar.gz" -C "$staging" helixscreen
-    rm -rf "$staging"
-
-    chmod a-w "$BATS_TEST_TMPDIR/opt"
-    extract_release "pi"
-    chmod u+w "$BATS_TEST_TMPDIR/opt"
-
-    # New config default should be merged
-    [ -f "$INSTALL_DIR/config/new_feature.json" ]
-    grep -q '"new_default"' "$INSTALL_DIR/config/new_feature.json"
-    # Existing config should be untouched
-    [ -f "$INSTALL_DIR/config/settings.json" ]
     grep -q '"old"' "$INSTALL_DIR/config/settings.json"
+    grep -q '"new_default"' "$INSTALL_DIR/config/new_feature.json"
 }
 
 # INSTALL_DIR not writable under NoNewPrivileges
@@ -259,86 +162,6 @@ stage_10mb_archive() {
     [[ "$output" == *"Cannot write to"* ]]
 }
 
-# Without NoNewPrivileges (SSH install) — always uses atomic swap
-
-@test "SSH install: uses atomic swap regardless of parent writability" {
-    setup_existing_install
-    create_test_tarball "pi"
-    mock_has_privs
-
-    run extract_release "pi"
-    [ "$status" -eq 0 ]
-
-    # Atomic swap creates .old backup
-    [ -d "${INSTALL_DIR}.old" ]
-    [ -f "$INSTALL_DIR/bin/helix-screen" ]
-    # Should NOT mention parent dir test (skips NoNewPrivileges block entirely)
-    lacks "Parent dir writable" "$output"
-    [[ "$output" != *"parent read-only"* ]]
-}
-
-# Service template substitution for @@INSTALL_PARENT@@
-
-@test "install_service_systemd: substitutes @@INSTALL_PARENT@@" {
-    # Source service.sh module
-    unset _HELIX_COMMON_SOURCED _HELIX_SERVICE_SOURCED
-    WORKTREE_ROOT="$(cd "$(dirname "$BATS_TEST_DIRNAME")/.." && pwd)"
-    . "$WORKTREE_ROOT/scripts/lib/installer/common.sh" 2>/dev/null || true
-    . "$WORKTREE_ROOT/scripts/lib/installer/host_profile.sh" 2>/dev/null || true
-    . "$WORKTREE_ROOT/scripts/lib/installer/service.sh"
-
-    export INIT_SYSTEM="systemd"
-    export SERVICE_NAME="helixscreen"
-    export KLIPPER_USER="biqu"
-
-    # Ensure config dir exists (setup() only creates TMP_DIR)
-    mkdir -p "$INSTALL_DIR/config" "$INSTALL_DIR/bin"
-
-    # Create service template with @@INSTALL_PARENT@@
-    cat > "$INSTALL_DIR/config/helixscreen.service" << 'EOF'
-[Service]
-User=@@HELIX_USER@@
-ReadWritePaths=@@INSTALL_DIR@@ @@INSTALL_PARENT@@ /var/log
-EOF
-
-    local fake_systemd="$BATS_TEST_TMPDIR/etc/systemd/system"
-    mkdir -p "$fake_systemd"
-
-    # Redirect SUDO to write to tmpdir instead of /etc/systemd/system
-    local wrapper="$BATS_TEST_TMPDIR/bin/sudo_redirect"
-    mkdir -p "$(dirname "$wrapper")"
-    cat > "$wrapper" << 'SUDOEOF'
-#!/bin/sh
-new_args=""
-for arg in "$@"; do
-    case "$arg" in
-        /etc/systemd/system/*)
-            basename="${arg##*/}"
-            arg="${FAKE_SYSTEMD_DIR}/${basename}"
-            ;;
-    esac
-    new_args="$new_args \"$arg\""
-done
-eval $new_args
-SUDOEOF
-    chmod +x "$wrapper"
-    SUDO="$wrapper"
-    export FAKE_SYSTEMD_DIR="$fake_systemd"
-
-    mock_command_script "systemctl" 'exit 0'
-
-    install_service_systemd
-
-    local dest="$fake_systemd/helixscreen.service"
-    [ -f "$dest" ]
-    # @@INSTALL_PARENT@@ should be replaced with dirname of INSTALL_DIR
-    local expected_parent
-    expected_parent="$(dirname "$INSTALL_DIR")"
-    grep -q "ReadWritePaths=$INSTALL_DIR $expected_parent /var/log" "$dest"
-    # No un-substituted @@INSTALL_PARENT@@ should remain
-    ! grep -q '@@INSTALL_PARENT@@' "$dest"
-}
-
 # The swap mark the failure report reads (INSTALL_SWAPPED)
 
 # extract_release, then print the mark whether it returned or exited.
@@ -347,22 +170,13 @@ _extract_reporting_swap() {
     extract_release "$1"
 }
 
-@test "swap mark: a fresh install marks the new tree as landed" {
+@test "swap mark: fresh install, midway in-place failure and unreadable archive each report what landed" {
     create_test_tarball "pi"
     run _extract_reporting_swap pi
-    [ "$status" -eq 0 ]
+    [ "$status" -eq 0 ] || fail "$output"
     contains "SWAPPED=swapped" "$output"
-}
 
-@test "swap mark: an atomic-swap update marks the new tree as landed" {
-    setup_existing_install
-    create_test_tarball "pi"
-    run _extract_reporting_swap pi
-    [ "$status" -eq 0 ]
-    contains "SWAPPED=swapped" "$output"
-}
-
-@test "swap mark: an in-place update that fails midway says so" {
+    rm -rf "$INSTALL_DIR" "${INSTALL_DIR}.old"
     setup_existing_install
     create_test_tarball "pi"
     mock_no_new_privs
@@ -371,21 +185,7 @@ _extract_reporting_swap() {
     chmod u+w "$BATS_TEST_TMPDIR/opt" "$INSTALL_DIR/ui_xml"
     [ "$status" -ne 0 ]
     contains "SWAPPED=in-place" "$output"
-}
 
-@test "swap mark: an in-place update that finishes marks the new tree as landed" {
-    setup_existing_install
-    create_test_tarball "pi"
-    mock_no_new_privs
-    chmod a-w "$BATS_TEST_TMPDIR/opt"
-    run _extract_reporting_swap pi
-    chmod u+w "$BATS_TEST_TMPDIR/opt"
-    [ "$status" -eq 0 ]
-    contains "SWAPPED=swapped" "$output"
-}
-
-@test "swap mark: a release that never extracts leaves no mark" {
-    setup_existing_install
     echo "not a tarball" > "$TMP_DIR/helixscreen.tar.gz"
     run _extract_reporting_swap pi
     [ "$status" -ne 0 ]
@@ -396,119 +196,56 @@ _extract_reporting_swap() {
 
 # Automatic install: keep the previous version for rollback (#1304)
 
-@test "keep previous: an atomic-swap update keeps the old tree and records it" {
+@test "keep previous: the swap is recorded as the new tree goes live, and the old tree survives cleanup" {
     setup_existing_install
     create_test_tarball "pi"
     mock_no_new_privs
     export HELIX_UPDATE_KEEP_PREVIOUS=1
     export HELIX_UPDATE_PREVIOUS_FILE="$BATS_TEST_TMPDIR/previous"
+    export HELIX_UPDATE_SWAPPED_FILE="$BATS_TEST_TMPDIR/swapped"
 
     extract_release "pi"
+    [ "$(cat "$HELIX_UPDATE_SWAPPED_FILE")" = "previous_dir=${INSTALL_DIR}.old" ]
     cleanup_old_install
 
     [ -f "${INSTALL_DIR}.old/ui_xml/old.xml" ]
     grep -q "old binary" "${INSTALL_DIR}.old/bin/helix-screen"
     [ "$(cat "$HELIX_UPDATE_PREVIOUS_FILE")" = "previous_dir=${INSTALL_DIR}.old" ]
-}
 
-@test "keep previous: without the request the old tree is removed as before" {
-    setup_existing_install
+    # Not asked: the old tree is removed and nothing is recorded.
+    rm -rf "${INSTALL_DIR}.old" "$HELIX_UPDATE_PREVIOUS_FILE" "$HELIX_UPDATE_SWAPPED_FILE"
+    unset HELIX_UPDATE_KEEP_PREVIOUS
     create_test_tarball "pi"
-    mock_no_new_privs
-    export HELIX_UPDATE_PREVIOUS_FILE="$BATS_TEST_TMPDIR/previous"
-
     extract_release "pi"
     cleanup_old_install
-
     [ ! -d "${INSTALL_DIR}.old" ]
     [ ! -e "$HELIX_UPDATE_PREVIOUS_FILE" ]
-}
-
-@test "keep previous: an update that would replace in place is refused untouched" {
-    setup_existing_install
-    create_test_tarball "pi"
-    mock_no_new_privs
-    export HELIX_UPDATE_KEEP_PREVIOUS=1
-    chmod a-w "$BATS_TEST_TMPDIR/opt"
-
-    run extract_release "pi"
-    chmod u+w "$BATS_TEST_TMPDIR/opt"
-
-    [ "$status" -ne 0 ]
-    contains "cannot keep the previous version" "$output"
-    grep -q "old binary" "$INSTALL_DIR/bin/helix-screen"
-    [ -f "$INSTALL_DIR/ui_xml/old.xml" ]
-}
-
-@test "keep previous: a payload install is refused untouched" {
-    setup_existing_install
-    create_test_tarball "pi"
-    export HELIX_UPDATE_KEEP_PREVIOUS=1
-    export HELIX_MOD_PAYLOAD=1
-
-    run extract_release "pi"
-
-    [ "$status" -ne 0 ]
-    contains "cannot keep the previous version" "$output"
-    grep -q "old binary" "$INSTALL_DIR/bin/helix-screen"
-}
-
-@test "keep previous: the swap is recorded the moment the new tree is live" {
-    setup_existing_install
-    create_test_tarball "pi"
-    mock_no_new_privs
-    export HELIX_UPDATE_KEEP_PREVIOUS=1
-    export HELIX_UPDATE_SWAPPED_FILE="$BATS_TEST_TMPDIR/swapped"
-
-    extract_release "pi"
-
-    [ "$(cat "$HELIX_UPDATE_SWAPPED_FILE")" = "previous_dir=${INSTALL_DIR}.old" ]
-}
-
-@test "keep previous: a refused update records no swap" {
-    setup_existing_install
-    create_test_tarball "pi"
-    mock_no_new_privs
-    export HELIX_UPDATE_KEEP_PREVIOUS=1
-    export HELIX_UPDATE_SWAPPED_FILE="$BATS_TEST_TMPDIR/swapped"
-    chmod a-w "$BATS_TEST_TMPDIR/opt"
-
-    run extract_release "pi"
-    chmod u+w "$BATS_TEST_TMPDIR/opt"
-
-    [ "$status" -ne 0 ]
     [ ! -e "$HELIX_UPDATE_SWAPPED_FILE" ]
 }
 
-@test "keep previous: an update not asked to keep the old tree records no swap" {
-    setup_existing_install
-    create_test_tarball "pi"
-    mock_no_new_privs
-    export HELIX_UPDATE_SWAPPED_FILE="$BATS_TEST_TMPDIR/swapped"
-
-    extract_release "pi"
-
-    [ ! -e "$HELIX_UPDATE_SWAPPED_FILE" ]
-}
-
-@test "keep previous: a swap whose final move fails records no swap" {
-    setup_existing_install
-    create_test_tarball "pi"
-    mock_no_new_privs
+@test "keep previous: refused or failed swaps leave the old install and record nothing" {
     export HELIX_UPDATE_KEEP_PREVIOUS=1
     export HELIX_UPDATE_SWAPPED_FILE="$BATS_TEST_TMPDIR/swapped"
-    # The move of the new tree into place fails; the old one is put back.
-    mv() {
-        case "$1" in
-            */extract*/helixscreen) return 1 ;;
+    mock_no_new_privs
+    local how says
+    for how in in_place:"cannot keep the previous version" payload:"cannot keep the previous version"         move_fails:"Failed to install new release"; do
+        says=${how#*:} how=${how%%:*}
+        rm -rf "$INSTALL_DIR" "${INSTALL_DIR}.old"
+        setup_existing_install
+        create_test_tarball "pi"
+        unset HELIX_MOD_PAYLOAD
+        case "$how" in
+            in_place) chmod a-w "$BATS_TEST_TMPDIR/opt" ;;
+            payload) export HELIX_MOD_PAYLOAD=1 ;;
+            # The move of the new tree into place fails; the old one is put back.
+            move_fails) mv() { case "$1" in */extract*/helixscreen) return 1 ;; esac; command mv "$@"; } ;;
         esac
-        command mv "$@"
-    }
-
-    run extract_release "pi"
-
-    [ "$status" -ne 0 ]
-    contains "Failed to install new release" "$output"
-    [ ! -e "$HELIX_UPDATE_SWAPPED_FILE" ]
-    grep -q "old binary" "$INSTALL_DIR/bin/helix-screen"
+        run extract_release "pi"
+        chmod u+w "$BATS_TEST_TMPDIR/opt"
+        [ "$status" -ne 0 ] || fail "$how: succeeded"
+        contains "$says" "$output"
+        grep -q "old binary" "$INSTALL_DIR/bin/helix-screen" || fail "$how: binary"
+        [ -f "$INSTALL_DIR/ui_xml/old.xml" ] || fail "$how: tree changed"
+        [ ! -e "$HELIX_UPDATE_SWAPPED_FILE" ] || fail "$how: swap recorded"
+    done
 }

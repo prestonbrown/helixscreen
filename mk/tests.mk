@@ -434,8 +434,6 @@ endif
 #
 # Group 2: Test-specific conflicts
 # - ui_switch.o: test_ui_switch.cpp includes the .cpp directly for unit testing
-# - ui_button.o: test_ui_button_defer_reuse.cpp includes the .cpp directly to
-#   reach anonymous-namespace internals (defer_button_contrast_update, #924)
 #
 # Group 3: remote_client.o — undocumented, and no conflict was found
 #   `nm -g --defined-only` over remote_client.o intersected against every object
@@ -449,7 +447,6 @@ endif
 TEST_APP_OBJS := $(filter-out \
     $(OBJ_DIR)/main.o \
     $(OBJ_DIR)/ui/components/ui_switch.o \
-    $(OBJ_DIR)/ui/components/ui_button.o \
     $(OBJ_DIR)/remote/remote_client.o \
     ,$(APP_OBJS) $(APP_C_OBJS))
 
@@ -955,10 +952,8 @@ test-xml:
 # suite in -- see docs/devel/UI_TESTING.md for what each covers.
 
 # Run the out-of-process pytest suite (tests/ui/) against the real binary via
-# `helix-screen ctl`. This is the FULL suite including the 8 golden-image
-# tests -- locally, that's the point; CI runs a narrower slice (see
-# .github/workflows/build.yml) because goldens are sensitive to renderer/font
-# rasterization across machines.
+# `helix-screen ctl`. This is the FULL suite, [slow] screen sweeps included;
+# CI runs the slice without them (see .github/workflows/build.yml).
 test-ui-pytest:
 	$(ECHO) "$(CYAN)$(BOLD)Running out-of-process UI tests (pytest, tests/ui/)...$(RESET)"
 	@if [ ! -x "$(VENV_PYTHON)" ]; then \
@@ -974,11 +969,10 @@ test-ui-pytest:
 	$(call report_test_result,Out-of-process UI tests)
 
 # CI's slice of the same suite, exactly as .github/workflows/build.yml's
-# "Run out-of-process UI tests" step runs it: no goldens (machine-sensitive
-# pixels) and no [slow] screen sweeps (nightly). tests/shell/test_land_gate.bats
+# "Run out-of-process UI tests" step runs it: no [slow] screen sweeps (nightly). tests/shell/test_land_gate.bats
 # fails when the two invocations drift apart. Headless, so no window or sound
 # reaches the desktop; one pool slot, since the cases boot one app at a time.
-UI_CI_PYTEST_ARGS := tests/ui/ -v --ignore=tests/ui/test_screens.py -m "not slow"
+UI_CI_PYTEST_ARGS := tests/ui/ -v -m "not slow"
 # UI_TESTS narrows the slice to some files (land-gate passes the ones a change
 # reaches, scripts/gate_select.py); the rest of CI's arguments still apply.
 UI_TESTS ?=
@@ -1132,21 +1126,6 @@ test-smoke: test-build
 	"$${helix_run_bin:-$(TEST_BIN)}" "[config],[navigation],[ui_theme],[parser]" "~[slow]" "~[.]"; \
 	$(call report_test_result,Smoke tests)
 
-# Slow Test Candidates (>500ms) - Tag with [slow] incrementally
-# Based on timing analysis, these tests are candidates for [slow] tagging:
-#
-# Connection retry tests (~5s each):
-#   - test_moonraker_client.cpp: "Multiple rapid retries all work correctly"
-#   - test_moonraker_client.cpp: "Moonraker connection retries work correctly"
-#
-# Mock print simulation tests (~2-4s each):
-#   - test_mock_print_simulation.cpp: All phase behavior tests
-#   - test_mock_print_simulation.cpp: Progress and layer tracking tests
-#
-# To tag a test as slow, add [slow] to its tags:
-#   TEST_CASE("My slow test", "[feature][slow]") { ... }
-#
-
 # Unified test binary - uses automatic app object discovery
 # No more manual dependency lists! New source files are automatically included.
 # If you get linker errors, check if the file needs to be excluded (TEST_APP_OBJS filter).
@@ -1191,8 +1170,16 @@ else
 # repeating it changes link order. $(SDL2_LIB) is the same (empty with a system
 # SDL2): the app's link builds it, and a tree that only runs tests never links
 # the app.
+# ML-DSA-87 with signing, under its own symbol prefix, for the test key that signs manifests at
+# run time (tests/test_helpers/pq_test_key.h).
+TEST_MLDSA_SIGNER_OBJ := $(OBJ_DIR)/pq/test_mldsa_signer.o
+$(TEST_MLDSA_SIGNER_OBJ): $(MLDSA_DIR)/mldsa_native.c $(TEST_DIR)/test_helpers/mldsa_test_signer_config.h $(ABI_STAMP) $(FLAGS_STAMP)
+	$(Q)mkdir -p $(dir $@)
+	$(ECHO) "$(CYAN)[CC]$(RESET) $< (test signer)"
+	$(Q)$(CC) $(SUBMODULE_CFLAGS) -DMLD_CONFIG_FILE='"mldsa_test_signer_config.h"' -I$(TEST_DIR)/test_helpers -isystem lib -c $< -o $@
+
 TEST_LINK_INPUTS = $(TEST_CORE_DEPS) $(TEST_LVGL_DEPS) $(TEST_APP_OBJS) $(TEST_TOOL_OBJS) \
-                   $(DNS_RESOLV_OBJ) $(TEST_EVDEV_OBJ) $(MOCK_OBJS) $(LV_MARKDOWN_OBJS) $(QUIRC_OBJS) $(MONOCYPHER_OBJS) $(VTERM_OBJS) \
+                   $(DNS_RESOLV_OBJ) $(TEST_EVDEV_OBJ) $(MOCK_OBJS) $(LV_MARKDOWN_OBJS) $(QUIRC_OBJS) $(MONOCYPHER_OBJS) $(PQ_OBJS) $(TEST_MLDSA_SIGNER_OBJ) $(VTERM_OBJS) \
                    $(LIBYUV_OBJS) $(LUA_OBJS) $(FONT_OBJS) $(OBJCPP_OBJS) \
                    $(SDL2_LIB) $(LIBHV_LIB) $(LIBHV_JSON_HEADER) $(TEST_PLATFORM_DEPS)
 
@@ -1938,6 +1925,14 @@ flake-hunt:
 	$(Q)scripts/flake-hunt.sh --runs $(FLAKE_RUNS) --shards $(FLAKE_SHARDS) \
 		--at-once $(FLAKE_AT_ONCE) --filter '$(FLAKE_FILTER)' \
 		$(if $(FLAKE_SEED),--seed $(FLAKE_SEED)) $(FLAKE_ARGS)
+
+# Weekly: does each test case added since NEW_TEST_BASE (default a week ago) catch a
+# code break the older cases miss? Builds and runs on the test host; reports only.
+NEW_TEST_BASE ?=
+
+.PHONY: new-test-value
+new-test-value:
+	$(Q)scripts/new_test_value.sh $(if $(NEW_TEST_BASE),--base $(NEW_TEST_BASE))
 
 .PHONY: check-tautology
 check-tautology:

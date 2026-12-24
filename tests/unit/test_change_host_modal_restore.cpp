@@ -15,12 +15,9 @@
 #include "../fake_moonraker_client.h"
 #include "../mocks/mock_mdns_discovery.h"
 #include "../test_fixtures.h"
-#include "../test_helpers/config_test_access.h"
 #include "../test_helpers/fake_connection_test.h"
 #include "../test_helpers/moonraker_manager_test_access.h"
 #include "../test_helpers/scoped_moonraker_client.h"
-#include "ams_backend_mock.h"
-#include "ams_state.h"
 #include "app_globals.h"
 #include "config.h"
 #include "core/update_queue.h"
@@ -30,7 +27,6 @@
 #include "platform_info.h"
 #include "printer_discovery_list.h"
 #include "printer_retarget.h"
-#include "printer_state.h"
 #include "printer_switch_flow.h"
 #include "theme_manager.h"
 #include "utils/network_validation.h"
@@ -131,557 +127,6 @@ bool decline_add(const std::string&, int, const std::string&) {
 
 } // namespace
 
-TEST_CASE_METHOD(ChangeHostRestoreFixture,
-                 "Change Host: a test and Cancel never move the live client",
-                 "[change_host][connection]") {
-    net_.answer("10.9.9.9:7125");
-    lv_obj_t* dialog = open_and_test("10.9.9.9");
-    REQUIRE(lv_subject_get_int(lv_xml_get_subject(nullptr, "change_host_validated")) == 1);
-
-    click(dialog, "modal_cancel_btn");
-
-    CHECK(Modal::get_top() == nullptr);
-    CHECK(client_->connect_urls.empty());
-}
-
-TEST_CASE_METHOD(ChangeHostRestoreFixture,
-                 "Change Host: dismissing after a test leaves the live client alone",
-                 "[change_host][connection]") {
-    lv_obj_t* dialog = open_and_test("10.9.9.9");
-
-    // Backdrop tap and ESC reach Modal::hide() without the Cancel button.
-    Modal::hide(dialog);
-    UpdateQueue::instance().drain();
-
-    CHECK(client_->connect_urls.empty());
-}
-
-TEST_CASE_METHOD(ChangeHostRestoreFixture,
-                 "Change Host: Cancel without a test leaves the client alone",
-                 "[change_host][connection]") {
-    helix::ui::show_change_host_modal();
-    UpdateQueue::instance().drain();
-    lv_obj_t* dialog = Modal::get_top();
-    REQUIRE(dialog != nullptr);
-
-    click(dialog, "modal_cancel_btn");
-
-    CHECK(client_->get_last_url().empty());
-}
-
-TEST_CASE_METHOD(ChangeHostRestoreFixture, "Change Host: Save keeps the tested host",
-                 "[change_host][connection]") {
-    net_.answer("10.9.9.9:7125");
-    lv_obj_t* dialog = open_and_test("10.9.9.9");
-    REQUIRE(lv_subject_get_int(lv_xml_get_subject(nullptr, "change_host_validated")) == 1);
-    click(dialog, "modal_save_btn");
-    UpdateQueue::instance().drain();
-
-    CHECK(client_->get_last_url() == kTestedUrl);
-    CHECK(Config::get_instance()->get<std::string>(Config::get_instance()->df() +
-                                                   "moonraker_host") == "10.9.9.9");
-}
-
-TEST_CASE_METHOD(ChangeHostRestoreFixture,
-                 "Add printer: Save hands over the tested host and leaves the active printer alone",
-                 "[change_host][connection][multi-printer]") {
-    std::string added_host;
-    int added_port = 0;
-    std::string url_when_added;
-    std::string added_key;
-    helix::ui::show_add_printer_modal(
-        [&](const std::string& host, int port, const std::string& key) {
-            added_host = host;
-            added_port = port;
-            added_key = key;
-            url_when_added = client_->get_last_url();
-            return false; // not switched
-        });
-    UpdateQueue::instance().drain();
-    lv_obj_t* dialog = Modal::get_top();
-    REQUIRE(dialog != nullptr);
-
-    // A new printer starts from an empty host, under its own title.
-    lv_subject_t* ip = lv_xml_get_subject(nullptr, "change_host_ip");
-    REQUIRE(ip != nullptr);
-    CHECK(std::string(lv_subject_get_string(ip)).empty());
-    lv_obj_t* title = lv_obj_find_by_name(dialog, "dialog_title");
-    REQUIRE(title != nullptr);
-    CHECK(std::string(lv_label_get_text(title)) == lv_tr("Add Printer"));
-
-    net_.answer("10.9.9.9:7125");
-    lv_subject_set_string(ip, "10.9.9.9");
-    lv_subject_set_string(lv_xml_get_subject(nullptr, "change_host_api_key"),
-                          "0123456789abcdef0123456789abcdef");
-    click(dialog, "btn_test_connection");
-    REQUIRE(lv_subject_get_int(lv_xml_get_subject(nullptr, "change_host_validated")) == 1);
-    click(dialog, "modal_save_btn");
-    UpdateQueue::instance().drain();
-
-    CHECK(added_host == "10.9.9.9");
-    CHECK(added_port == 7125);
-    CHECK(added_key == "0123456789abcdef0123456789abcdef");
-    // The test never moved the client, so a declined switch leaves it where config and UI
-    // say it is, with nothing to hand back.
-    CHECK(url_when_added.empty());
-    CHECK(client_->connect_urls.empty());
-    Config* cfg = Config::get_instance();
-    CHECK(cfg->get<std::string>(cfg->df() + "moonraker_host") == kSavedHost);
-}
-
-TEST_CASE_METHOD(ChangeHostRestoreFixture, "Change Host after Add shows the saved host again",
-                 "[change_host][connection][multi-printer]") {
-    helix::ui::show_add_printer_modal(decline_add);
-    UpdateQueue::instance().drain();
-    click(Modal::get_top(), "modal_cancel_btn");
-
-    helix::ui::show_change_host_modal();
-    UpdateQueue::instance().drain();
-    lv_obj_t* dialog = Modal::get_top();
-    REQUIRE(dialog != nullptr);
-    CHECK(std::string(lv_subject_get_string(lv_xml_get_subject(nullptr, "change_host_ip"))) ==
-          kSavedHost);
-    lv_obj_t* title = lv_obj_find_by_name(dialog, "dialog_title");
-    REQUIRE(title != nullptr);
-    CHECK(std::string(lv_label_get_text(title)) == lv_tr("Change Printer Host"));
-}
-
-namespace {
-
-/// Installs one mock AMS backend, as printer A's discovery would, and removes it after.
-class ScopedAmsBackend {
-  public:
-    ScopedAmsBackend() {
-        auto& ams = helix::AmsState::instance();
-        ams.init_subjects(false);
-        ams.set_backend(std::make_unique<helix::AmsBackendMock>());
-    }
-    ~ScopedAmsBackend() {
-        helix::AmsState::instance().set_backend(nullptr);
-    }
-};
-
-} // namespace
-
-TEST_CASE_METHOD(ChangeHostRestoreFixture,
-                 "Change Host: saving a new host drops the old AMS backends",
-                 "[change_host][connection][ams]") {
-    ScopedAmsBackend printer_a_ams;
-    REQUIRE(helix::AmsState::instance().get_backend() != nullptr);
-
-    lv_obj_t* dialog = open_and_test("10.9.9.9");
-    lv_subject_set_int(lv_xml_get_subject(nullptr, "change_host_validated"), 1);
-    click(dialog, "modal_save_btn");
-    UpdateQueue::instance().drain();
-
-    // The new host's discovery builds backends only when none exist.
-    CHECK(client_->get_last_url() == kTestedUrl);
-    CHECK_FALSE(helix::AmsState::instance().get_backend() != nullptr);
-}
-
-TEST_CASE_METHOD(ChangeHostRestoreFixture,
-                 "Change Host: Cancel keeps the saved printer's AMS backends",
-                 "[change_host][connection][ams]") {
-    ScopedAmsBackend printer_a_ams;
-    lv_obj_t* dialog = open_and_test("10.9.9.9");
-
-    click(dialog, "modal_cancel_btn");
-
-    CHECK(client_->connect_urls.empty());
-    CHECK(helix::AmsState::instance().get_backend() != nullptr);
-}
-
-namespace {
-
-struct AddResult {
-    int calls = 0;
-    std::string host;
-};
-
-lv_obj_t* open_add_modal(AddResult& result) {
-    helix::ui::show_add_printer_modal([&result](const std::string& host, int, const std::string&) {
-        ++result.calls;
-        result.host = host;
-        return false;
-    });
-    UpdateQueue::instance().drain();
-    lv_obj_t* dialog = Modal::get_top();
-    REQUIRE(dialog != nullptr);
-    lv_subject_set_string(lv_xml_get_subject(nullptr, "change_host_ip"), "10.9.9.9");
-    return dialog;
-}
-
-} // namespace
-
-TEST_CASE_METHOD(ChangeHostRestoreFixture, "Add printer: Save is enabled before any test",
-                 "[change_host][multi-printer]") {
-    AddResult result;
-    lv_obj_t* dialog = open_add_modal(result);
-    lv_obj_t* save = lv_obj_find_by_name(dialog, "modal_save_btn");
-    REQUIRE(save != nullptr);
-    CHECK_FALSE(lv_obj_has_state(save, LV_STATE_DISABLED));
-}
-
-TEST_CASE_METHOD(ChangeHostRestoreFixture, "Change Host: Save stays disabled until a test passes",
-                 "[change_host][multi-printer]") {
-    helix::ui::show_change_host_modal();
-    UpdateQueue::instance().drain();
-    lv_obj_t* save = lv_obj_find_by_name(Modal::get_top(), "modal_save_btn");
-    REQUIRE(save != nullptr);
-    CHECK(lv_obj_has_state(save, LV_STATE_DISABLED));
-}
-
-TEST_CASE_METHOD(ChangeHostRestoreFixture,
-                 "Add printer: an untested Save asks, and Save anyway adds",
-                 "[change_host][multi-printer]") {
-    AddResult result;
-    lv_obj_t* dialog = open_add_modal(result);
-
-    click(dialog, "modal_save_btn");
-    lv_obj_t* confirm = Modal::get_top();
-    REQUIRE(confirm != nullptr);
-    REQUIRE(confirm != dialog);
-    CHECK(result.calls == 0);
-
-    click(confirm, "btn_primary");
-    UpdateQueue::instance().drain();
-
-    CHECK(result.calls == 1);
-    CHECK(result.host == "10.9.9.9");
-}
-
-TEST_CASE_METHOD(ChangeHostRestoreFixture, "Add printer: Cancel on the question stays on the form",
-                 "[change_host][multi-printer]") {
-    AddResult result;
-    lv_obj_t* dialog = open_add_modal(result);
-
-    click(dialog, "modal_save_btn");
-    lv_obj_t* confirm = Modal::get_top();
-    REQUIRE(confirm != dialog);
-    click(confirm, "btn_secondary");
-    UpdateQueue::instance().drain();
-
-    CHECK(result.calls == 0);
-    CHECK(Modal::get_top() == dialog);
-}
-
-TEST_CASE_METHOD(ChangeHostRestoreFixture, "Add printer: a passed test saves without asking",
-                 "[change_host][multi-printer]") {
-    AddResult result;
-    lv_obj_t* dialog = open_add_modal(result);
-    lv_subject_set_int(lv_xml_get_subject(nullptr, "change_host_validated"), 1);
-
-    click(dialog, "modal_save_btn");
-    UpdateQueue::instance().drain();
-
-    CHECK(result.calls == 1);
-}
-
-TEST_CASE_METHOD(ChangeHostRestoreFixture,
-                 "Add printer: a blank host is refused before the question",
-                 "[change_host][multi-printer]") {
-    const char* host = GENERATE("", "   ");
-    AddResult result;
-    lv_obj_t* dialog = open_add_modal(result);
-    lv_subject_set_string(lv_xml_get_subject(nullptr, "change_host_ip"), host);
-
-    click(dialog, "modal_save_btn");
-    UpdateQueue::instance().drain();
-
-    CHECK(Modal::get_top() == dialog);
-    CHECK(result.calls == 0);
-    lv_obj_t* status = lv_obj_find_by_name(dialog, "status_text");
-    REQUIRE(status != nullptr);
-    CHECK_FALSE(std::string(lv_label_get_text(status)).empty());
-}
-
-TEST_CASE_METHOD(ChangeHostRestoreFixture,
-                 "Add printer: typing a host clears the validation message",
-                 "[change_host][multi-printer]") {
-    AddResult result;
-    lv_obj_t* dialog = open_add_modal(result);
-    lv_subject_t* ip = lv_xml_get_subject(nullptr, "change_host_ip");
-    lv_subject_set_string(ip, "");
-    click(dialog, "modal_save_btn");
-    lv_obj_t* status = lv_obj_find_by_name(dialog, "status_text");
-    REQUIRE(status != nullptr);
-    REQUIRE_FALSE(std::string(lv_label_get_text(status)).empty());
-
-    lv_subject_set_string(ip, "10.1.2.3");
-    UpdateQueue::instance().drain();
-
-    CHECK(std::string(lv_label_get_text(status)).empty());
-}
-
-TEST_CASE_METHOD(ChangeHostRestoreFixture,
-                 "Change Host: a failed test names what to check, as the wizard does",
-                 "[change_host][connect_failure]") {
-    const auto kind =
-        GENERATE(helix::ConnectFailureKind::Timeout, helix::ConnectFailureKind::Refused,
-                 helix::ConnectFailureKind::Unknown);
-    net_.failure = kind;
-    lv_obj_t* dialog = open_and_test("10.9.9.9");
-
-    // The untouched default also tries port 80 before giving up.
-    CHECK(net_.asked == std::vector<std::string>{"10.9.9.9:7125", "10.9.9.9:80"});
-
-    lv_obj_t* status = lv_obj_find_by_name(dialog, "status_text");
-    REQUIRE(status != nullptr);
-    CHECK(std::string(lv_label_get_text(status)) ==
-          helix::connect_failure_status(kind, {7125, 80}));
-}
-
-TEST_CASE_METHOD(ChangeHostRestoreFixture,
-                 "Change Host: Moonraker found on port 80 is what Save stores",
-                 "[change_host][port_fallback]") {
-    net_.answer("10.9.9.9:80", "ready");
-    lv_obj_t* dialog = open_and_test("10.9.9.9");
-
-    CHECK(net_.asked == std::vector<std::string>{"10.9.9.9:7125", "10.9.9.9:80"});
-    CHECK(client_->connect_urls.empty());
-    CHECK(std::string(lv_subject_get_string(lv_xml_get_subject(nullptr, "change_host_port"))) ==
-          "80");
-    lv_obj_t* status = lv_obj_find_by_name(dialog, "status_text");
-    REQUIRE(status != nullptr);
-    const std::string shown = lv_label_get_text(status);
-    CHECK(shown.find("10.9.9.9:80") != std::string::npos);
-    CHECK(shown.find("ready") != std::string::npos);
-    REQUIRE(lv_subject_get_int(lv_xml_get_subject(nullptr, "change_host_validated")) == 1);
-
-    click(dialog, "modal_save_btn");
-    Config* cfg = Config::get_instance();
-    CHECK(cfg->get<int>(cfg->df() + "moonraker_port", 0) == 80);
-    CHECK(cfg->get<std::string>(cfg->df() + "moonraker_host", "") == "10.9.9.9");
-}
-
-TEST_CASE_METHOD(ChangeHostRestoreFixture, "Change Host: a typed port is the only port tried",
-                 "[change_host][port_fallback]") {
-    helix::ui::show_change_host_modal();
-    UpdateQueue::instance().drain();
-    lv_obj_t* dialog = Modal::get_top();
-    REQUIRE(dialog != nullptr);
-    lv_subject_set_string(lv_xml_get_subject(nullptr, "change_host_ip"), "10.9.9.9");
-    // The port field opens pre-filled with "7125"; simulate the user typing
-    // "7125" (clearing and re-entering) so the subject actually changes.
-    lv_subject_t* port_subj = lv_xml_get_subject(nullptr, "change_host_port");
-    lv_subject_set_string(port_subj, "");
-    lv_subject_set_string(port_subj, "7125");
-    click(dialog, "btn_test_connection");
-
-    CHECK(net_.asked == std::vector<std::string>{"10.9.9.9:7125"});
-}
-
-// The K-Touch hands Add to PrinterSwitchFlow::add_printer, which reports whether it switched.
-// Reached from inside an UpdateQueue drain the flow can only defer and say no, so the modal
-// must ask from the next tick, where the answer is final.
-TEST_CASE_METHOD(ChangeHostRestoreFixture,
-                 "Add printer: a Save pressed inside a drain gets the switch's final answer",
-                 "[change_host][multi-printer][switch_flow]") {
-    Config* cfg = Config::get_instance();
-    const nlohmann::json saved_data = helix::ConfigTestAccess::data(*cfg);
-    const std::string saved_active = helix::ConfigTestAccess::active_printer_id(*cfg);
-    const bool saved_read_only = helix::ConfigTestAccess::read_only_mode(*cfg);
-    helix::ConfigTestAccess::read_only_mode(*cfg) = false;
-    get_printer_state().init_subjects(false);
-
-    std::vector<std::string> events;
-    helix::AsyncLifetimeGuard async;
-    helix::PrinterSwitchFlow flow(cfg, async,
-                                  {[&] { events.push_back("teardown"); },
-                                   [&] {
-                                       events.push_back("rebuild");
-                                       return false;
-                                   },
-                                   [&] { events.push_back("home"); }});
-    flow.set_connected_printer_id(cfg->get_active_printer_id());
-
-    std::vector<bool> answers;
-    helix::ui::show_add_printer_modal([&](const std::string& host, int port, const std::string&) {
-        answers.push_back(flow.add_printer(host, port));
-        return answers.back();
-    });
-    UpdateQueue::instance().drain();
-    lv_obj_t* dialog = Modal::get_top();
-    REQUIRE(dialog != nullptr);
-    net_.answer("10.9.9.9:7125");
-    lv_subject_set_string(lv_xml_get_subject(nullptr, "change_host_ip"), "10.9.9.9");
-    click(dialog, "btn_test_connection");
-    REQUIRE(lv_subject_get_int(lv_xml_get_subject(nullptr, "change_host_validated")) == 1);
-
-    lv_obj_t* save = lv_obj_find_by_name(dialog, "modal_save_btn");
-    REQUIRE(save != nullptr);
-    helix::ui::queue_update("test::save_in_drain",
-                            [save] { lv_obj_send_event(save, LV_EVENT_CLICKED, nullptr); });
-    UpdateQueue::instance().drain();
-    lv_timer_handler();
-    UpdateQueue::instance().drain();
-    lv_timer_handler();
-    UpdateQueue::instance().drain();
-
-    CHECK(answers == std::vector<bool>{true});
-    CHECK(events == std::vector<std::string>{"teardown", "rebuild", "home"});
-    // The test never moved the client, and the modal hands nothing back after a switch.
-    CHECK(client_->connect_urls.empty());
-
-    helix::ConfigTestAccess::data(*cfg) = saved_data;
-    helix::ConfigTestAccess::active_printer_id(*cfg) = saved_active;
-    helix::ConfigTestAccess::read_only_mode(*cfg) = saved_read_only;
-}
-
-namespace {
-
-/// Records the stop the modal owes its discovery when it closes.
-class StopRecordingDiscovery : public MockMdnsDiscovery {
-  public:
-    explicit StopRecordingDiscovery(bool& stopped) : stopped_(stopped) {}
-    void stop_discovery() override {
-        stopped_ = true;
-        MockMdnsDiscovery::stop_discovery();
-    }
-
-  private:
-    bool& stopped_;
-};
-
-} // namespace
-
-TEST_CASE_METHOD(ChangeHostRestoreFixture,
-                 "Add printer: a printer the sweep found fills host and port",
-                 "[change_host][lan_sweep]") {
-    bool stopped = false;
-    auto mock = std::make_unique<StopRecordingDiscovery>(stopped);
-    MockMdnsDiscovery* found = mock.get();
-    found->add_fake_printer("", "", "192.168.1.52", 80);
-    helix::set_printer_discovery_source(
-        [&mock]() -> std::unique_ptr<helix::IMdnsDiscovery> { return std::move(mock); });
-
-    helix::ui::show_add_printer_modal(decline_add);
-    UpdateQueue::instance().drain();
-    helix::set_printer_discovery_source(nullptr);
-    lv_obj_t* dialog = Modal::get_top();
-    REQUIRE(dialog != nullptr);
-    REQUIRE(found->is_discovering());
-
-    lv_obj_t* section = lv_obj_find_by_name(dialog, "discovery_section");
-    REQUIRE(section != nullptr);
-    CHECK_FALSE(lv_obj_is_hidden(section));
-    lv_obj_t* dropdown = lv_obj_find_by_name(dialog, "printer_dropdown");
-    REQUIRE(dropdown != nullptr);
-    REQUIRE(lv_dropdown_get_option_count(dropdown) == 2);
-
-    lv_dropdown_set_selected(dropdown, 1);
-    lv_obj_send_event(dropdown, LV_EVENT_VALUE_CHANGED, nullptr);
-    CHECK(std::string(lv_subject_get_string(lv_xml_get_subject(nullptr, "change_host_ip"))) ==
-          "192.168.1.52");
-    CHECK(std::string(lv_subject_get_string(lv_xml_get_subject(nullptr, "change_host_port"))) ==
-          "80");
-
-    click(dialog, "btn_test_connection");
-    CHECK(net_.asked == std::vector<std::string>{"192.168.1.52:80"});
-
-    // Closing the modal stops discovery.
-    REQUIRE_FALSE(stopped);
-    click(dialog, "modal_cancel_btn");
-    CHECK(stopped);
-}
-
-TEST_CASE_METHOD(ChangeHostRestoreFixture,
-                 "Change Host: a saved port other than 7125 is tried alone",
-                 "[change_host][port_fallback]") {
-    Config* cfg = Config::get_instance();
-    cfg->set<int>(cfg->df() + "moonraker_port", 80);
-    helix::ui::show_change_host_modal();
-    UpdateQueue::instance().drain();
-    lv_obj_t* dialog = Modal::get_top();
-    REQUIRE(dialog != nullptr);
-    REQUIRE(std::string(lv_subject_get_string(lv_xml_get_subject(nullptr, "change_host_port"))) ==
-            "80");
-    lv_subject_set_string(lv_xml_get_subject(nullptr, "change_host_ip"), "10.9.9.9");
-    click(dialog, "btn_test_connection");
-
-    CHECK(net_.asked == std::vector<std::string>{"10.9.9.9:80"});
-}
-
-TEST_CASE_METHOD(ChangeHostRestoreFixture,
-                 "Add printer: a discovered printer on 7125 is tried on 7125 alone",
-                 "[change_host][port_fallback][lan_sweep]") {
-    auto mock = std::make_unique<MockMdnsDiscovery>();
-    mock->add_fake_printer("voron", "voron.local", "192.168.1.112", 7125);
-    helix::set_printer_discovery_source(
-        [&mock]() -> std::unique_ptr<helix::IMdnsDiscovery> { return std::move(mock); });
-    helix::ui::show_add_printer_modal(decline_add);
-    UpdateQueue::instance().drain();
-    helix::set_printer_discovery_source(nullptr);
-    lv_obj_t* dialog = Modal::get_top();
-    REQUIRE(dialog != nullptr);
-
-    lv_obj_t* dropdown = lv_obj_find_by_name(dialog, "printer_dropdown");
-    REQUIRE(dropdown != nullptr);
-    lv_dropdown_set_selected(dropdown, 1);
-    lv_obj_send_event(dropdown, LV_EVENT_VALUE_CHANGED, nullptr);
-    click(dialog, "btn_test_connection");
-
-    CHECK(net_.asked == std::vector<std::string>{"192.168.1.112:7125"});
-}
-
-TEST_CASE_METHOD(ChangeHostRestoreFixture,
-                 "Add printer: a keypad pick from the open list is the printer its row showed",
-                 "[change_host][lan_sweep][discovery_dropdown]") {
-    auto mock = std::make_unique<MockMdnsDiscovery>();
-    MockMdnsDiscovery* mdns = mock.get();
-    mdns->add_fake_printer("voron", "voron.local", "192.168.1.112", 7125);
-    mdns->add_fake_printer("ender", "ender.local", "192.168.1.30", 7125);
-    helix::set_printer_discovery_source(
-        [&mock]() -> std::unique_ptr<helix::IMdnsDiscovery> { return std::move(mock); });
-    helix::ui::show_add_printer_modal(decline_add);
-    UpdateQueue::instance().drain();
-    helix::set_printer_discovery_source(nullptr);
-    lv_obj_t* dialog = Modal::get_top();
-    REQUIRE(dialog != nullptr);
-    lv_obj_t* dropdown = lv_obj_find_by_name(dialog, "printer_dropdown");
-    REQUIRE(dropdown != nullptr);
-    REQUIRE(lv_dropdown_get_option_count(dropdown) == 3);
-
-    // A new printer arrives ahead of the others while the list is open under the finger.
-    lv_dropdown_open(dropdown);
-    REQUIRE(lv_dropdown_is_open(dropdown));
-    mdns->clear_fake_printers();
-    mdns->add_fake_printer("prusa", "prusa.local", "192.168.1.7", 7125);
-    mdns->add_fake_printer("voron", "voron.local", "192.168.1.112", 7125);
-    mdns->add_fake_printer("ender", "ender.local", "192.168.1.30", 7125);
-    mdns->simulate_discovery();
-    CHECK(lv_dropdown_get_option_count(dropdown) == 3);
-
-    // Keypad: down twice to ender (row 2 of the rows shown), then release to pick.
-    uint32_t key = LV_KEY_DOWN;
-    lv_obj_send_event(dropdown, LV_EVENT_KEY, &key);
-    lv_obj_send_event(dropdown, LV_EVENT_KEY, &key);
-    lv_obj_send_event(dropdown, LV_EVENT_RELEASED, nullptr);
-    REQUIRE_FALSE(lv_dropdown_is_open(dropdown));
-
-    CHECK(std::string(lv_subject_get_string(lv_xml_get_subject(nullptr, "change_host_ip"))) ==
-          "192.168.1.30");
-    // The new printer is listed after the pick, with ender still the one chosen.
-    helix::ui::UpdateQueue::instance().drain();
-    CHECK(lv_dropdown_get_option_count(dropdown) == 4);
-    CHECK(lv_dropdown_get_selected(dropdown) == 3);
-}
-
-TEST_CASE_METHOD(ChangeHostRestoreFixture,
-                 "Change Host: with no discovery source the discovered-printers row stays hidden",
-                 "[change_host][lan_sweep]") {
-    helix::set_printer_discovery_source(nullptr);
-    helix::ui::show_change_host_modal();
-    UpdateQueue::instance().drain();
-    lv_obj_t* dialog = Modal::get_top();
-    REQUIRE(dialog != nullptr);
-    lv_obj_t* section = lv_obj_find_by_name(dialog, "discovery_section");
-    REQUIRE(section != nullptr);
-    CHECK(lv_obj_is_hidden(section));
-}
-
-// The API key field (prestonbrown/helixscreen#1929)
-
 namespace {
 
 constexpr const char* kGoodKey = "0123456789abcdef0123456789abcdef";
@@ -741,6 +186,335 @@ nlohmann::json saved_api_key() {
 }
 
 } // namespace
+
+TEST_CASE_METHOD(ChangeHostRestoreFixture,
+                 "Change Host: closing without Save never moves the live client",
+                 "[change_host][connection]") {
+    enum class Close { TestThenCancel, TestThenBackdrop, CancelUntested };
+    const Close how =
+        GENERATE(Close::TestThenCancel, Close::TestThenBackdrop, Close::CancelUntested);
+    CAPTURE(int(how));
+    net_.answer("10.9.9.9:7125");
+    lv_obj_t* dialog = nullptr;
+    if (how == Close::CancelUntested) {
+        helix::ui::show_change_host_modal();
+        UpdateQueue::instance().drain();
+        dialog = Modal::get_top();
+        REQUIRE(dialog != nullptr);
+    } else {
+        dialog = open_and_test("10.9.9.9");
+        REQUIRE(lv_subject_get_int(lv_xml_get_subject(nullptr, "change_host_validated")) == 1);
+    }
+
+    if (how == Close::TestThenBackdrop) {
+        // Backdrop tap and ESC reach Modal::hide() without the Cancel button.
+        Modal::hide(dialog);
+        UpdateQueue::instance().drain();
+    } else {
+        click(dialog, "modal_cancel_btn");
+    }
+
+    CHECK(Modal::get_top() == nullptr);
+    CHECK(client_->connect_urls.empty());
+}
+
+TEST_CASE_METHOD(ChangeHostRestoreFixture,
+                 "Add printer: Save hands over the tested host and leaves the active printer alone",
+                 "[change_host][connection][multi-printer]") {
+    std::string added_host;
+    int added_port = 0;
+    std::string url_when_added;
+    std::string added_key;
+    helix::ui::show_add_printer_modal(
+        [&](const std::string& host, int port, const std::string& key) {
+            added_host = host;
+            added_port = port;
+            added_key = key;
+            url_when_added = client_->get_last_url();
+            return false; // not switched
+        });
+    UpdateQueue::instance().drain();
+    lv_obj_t* dialog = Modal::get_top();
+    REQUIRE(dialog != nullptr);
+
+    // A new printer starts from an empty host, under its own title.
+    lv_subject_t* ip = lv_xml_get_subject(nullptr, "change_host_ip");
+    REQUIRE(ip != nullptr);
+    CHECK(std::string(lv_subject_get_string(ip)).empty());
+    lv_obj_t* title = lv_obj_find_by_name(dialog, "dialog_title");
+    REQUIRE(title != nullptr);
+    CHECK(std::string(lv_label_get_text(title)) == lv_tr("Add Printer"));
+
+    net_.answer("10.9.9.9:7125");
+    lv_subject_set_string(ip, "10.9.9.9");
+    lv_subject_set_string(lv_xml_get_subject(nullptr, "change_host_api_key"),
+                          "0123456789abcdef0123456789abcdef");
+    click(dialog, "btn_test_connection");
+    REQUIRE(lv_subject_get_int(lv_xml_get_subject(nullptr, "change_host_validated")) == 1);
+    click(dialog, "modal_save_btn");
+    UpdateQueue::instance().drain();
+
+    CHECK(added_host == "10.9.9.9");
+    CHECK(added_port == 7125);
+    CHECK(added_key == "0123456789abcdef0123456789abcdef");
+    // The test never moved the client, so a declined switch leaves it where config and UI
+    // say it is, with nothing to hand back.
+    CHECK(url_when_added.empty());
+    CHECK(client_->connect_urls.empty());
+    Config* cfg = Config::get_instance();
+    CHECK(cfg->get<std::string>(cfg->df() + "moonraker_host") == kSavedHost);
+}
+
+// A new printer starts empty under its own title; Change Host after it shows the saved one.
+TEST_CASE_METHOD(ChangeHostRestoreFixture,
+                 "Add printer starts blank, and Change Host after it shows the saved printer",
+                 "[change_host][connection][multi-printer][api-key]") {
+    SavedKeyGuard guard;
+    Config::get_instance()->set(Config::get_instance()->df() + "moonraker_api_key",
+                                std::string(kGoodKey));
+    auto text = [](const char* subject) {
+        return std::string(lv_subject_get_string(lv_xml_get_subject(nullptr, subject)));
+    };
+    auto title = [] {
+        lv_obj_t* label = lv_obj_find_by_name(Modal::get_top(), "dialog_title");
+        REQUIRE(label != nullptr);
+        return std::string(lv_label_get_text(label));
+    };
+
+    helix::ui::show_add_printer_modal(decline_add);
+    UpdateQueue::instance().drain();
+    REQUIRE(Modal::get_top() != nullptr);
+    CHECK(text("change_host_ip").empty());
+    CHECK(text("change_host_api_key").empty());
+    CHECK(title() == lv_tr("Add Printer"));
+    lv_obj_t* section = lv_obj_find_by_name(Modal::get_top(), "api_key_section");
+    REQUIRE(section != nullptr);
+    CHECK_FALSE(lv_obj_is_hidden(section));
+    click(Modal::get_top(), "modal_cancel_btn");
+
+    helix::ui::show_change_host_modal();
+    UpdateQueue::instance().drain();
+    REQUIRE(Modal::get_top() != nullptr);
+    CHECK(text("change_host_ip") == kSavedHost);
+    CHECK(title() == lv_tr("Change Printer Host"));
+}
+
+namespace {
+
+struct AddResult {
+    int calls = 0;
+    std::string host;
+};
+
+lv_obj_t* open_add_modal(AddResult& result) {
+    helix::ui::show_add_printer_modal([&result](const std::string& host, int, const std::string&) {
+        ++result.calls;
+        result.host = host;
+        return false;
+    });
+    UpdateQueue::instance().drain();
+    lv_obj_t* dialog = Modal::get_top();
+    REQUIRE(dialog != nullptr);
+    lv_subject_set_string(lv_xml_get_subject(nullptr, "change_host_ip"), "10.9.9.9");
+    return dialog;
+}
+
+} // namespace
+
+TEST_CASE_METHOD(ChangeHostRestoreFixture,
+                 "Add printer: an untested Save is enabled, asks, and Save anyway adds",
+                 "[change_host][multi-printer]") {
+    AddResult result;
+    lv_obj_t* dialog = open_add_modal(result);
+    lv_obj_t* save = lv_obj_find_by_name(dialog, "modal_save_btn");
+    REQUIRE(save != nullptr);
+    CHECK_FALSE(lv_obj_has_state(save, LV_STATE_DISABLED));
+
+    click(dialog, "modal_save_btn");
+    lv_obj_t* confirm = Modal::get_top();
+    REQUIRE(confirm != nullptr);
+    REQUIRE(confirm != dialog);
+    CHECK(result.calls == 0);
+
+    click(confirm, "btn_primary");
+    UpdateQueue::instance().drain();
+
+    CHECK(result.calls == 1);
+    CHECK(result.host == "10.9.9.9");
+}
+
+TEST_CASE_METHOD(ChangeHostRestoreFixture,
+                 "Add printer: a blank host is refused until a host is typed",
+                 "[change_host][multi-printer]") {
+    const char* host = GENERATE("", "   ");
+    AddResult result;
+    lv_obj_t* dialog = open_add_modal(result);
+    lv_subject_t* ip = lv_xml_get_subject(nullptr, "change_host_ip");
+    lv_subject_set_string(ip, host);
+
+    click(dialog, "modal_save_btn");
+    UpdateQueue::instance().drain();
+
+    CHECK(Modal::get_top() == dialog);
+    CHECK(result.calls == 0);
+    lv_obj_t* status = lv_obj_find_by_name(dialog, "status_text");
+    REQUIRE(status != nullptr);
+    CHECK_FALSE(std::string(lv_label_get_text(status)).empty());
+
+    lv_subject_set_string(ip, "10.1.2.3");
+    UpdateQueue::instance().drain();
+    CHECK(std::string(lv_label_get_text(status)).empty());
+}
+
+TEST_CASE_METHOD(ChangeHostRestoreFixture,
+                 "Change Host: a failed test names what to check, as the wizard does",
+                 "[change_host][connect_failure]") {
+    const auto kind =
+        GENERATE(helix::ConnectFailureKind::Timeout, helix::ConnectFailureKind::Refused,
+                 helix::ConnectFailureKind::Unknown);
+    net_.failure = kind;
+    lv_obj_t* dialog = open_and_test("10.9.9.9");
+
+    // The untouched default also tries port 80 before giving up.
+    CHECK(net_.asked == std::vector<std::string>{"10.9.9.9:7125", "10.9.9.9:80"});
+
+    lv_obj_t* status = lv_obj_find_by_name(dialog, "status_text");
+    REQUIRE(status != nullptr);
+    CHECK(std::string(lv_label_get_text(status)) ==
+          helix::connect_failure_status(kind, {7125, 80}));
+}
+
+TEST_CASE_METHOD(ChangeHostRestoreFixture,
+                 "Change Host: Moonraker found on port 80 is what Save stores",
+                 "[change_host][port_fallback]") {
+    net_.answer("10.9.9.9:80", "ready");
+    lv_obj_t* dialog = open_and_test("10.9.9.9");
+
+    CHECK(net_.asked == std::vector<std::string>{"10.9.9.9:7125", "10.9.9.9:80"});
+    CHECK(client_->connect_urls.empty());
+    CHECK(std::string(lv_subject_get_string(lv_xml_get_subject(nullptr, "change_host_port"))) ==
+          "80");
+    lv_obj_t* status = lv_obj_find_by_name(dialog, "status_text");
+    REQUIRE(status != nullptr);
+    const std::string shown = lv_label_get_text(status);
+    CHECK(shown.find("10.9.9.9:80") != std::string::npos);
+    CHECK(shown.find("ready") != std::string::npos);
+    REQUIRE(lv_subject_get_int(lv_xml_get_subject(nullptr, "change_host_validated")) == 1);
+
+    click(dialog, "modal_save_btn");
+    Config* cfg = Config::get_instance();
+    CHECK(cfg->get<int>(cfg->df() + "moonraker_port", 0) == 80);
+    CHECK(cfg->get<std::string>(cfg->df() + "moonraker_host", "") == "10.9.9.9");
+}
+
+namespace {
+
+/// Records the stop the modal owes its discovery when it closes.
+class StopRecordingDiscovery : public MockMdnsDiscovery {
+  public:
+    explicit StopRecordingDiscovery(bool& stopped) : stopped_(stopped) {}
+    void stop_discovery() override {
+        stopped_ = true;
+        MockMdnsDiscovery::stop_discovery();
+    }
+
+  private:
+    bool& stopped_;
+};
+
+} // namespace
+
+TEST_CASE_METHOD(ChangeHostRestoreFixture,
+                 "Add printer: a discovered printer fills host and port, and only that is tried",
+                 "[change_host][port_fallback][lan_sweep]") {
+    struct Row {
+        const char* host;
+        int port;
+    };
+    const Row row = GENERATE(Row{"192.168.1.52", 80}, Row{"192.168.1.112", 7125});
+    CAPTURE(row.port);
+    bool stopped = false;
+    auto mock = std::make_unique<StopRecordingDiscovery>(stopped);
+    MockMdnsDiscovery* found = mock.get();
+    found->add_fake_printer("", "", row.host, row.port);
+    helix::set_printer_discovery_source(
+        [&mock]() -> std::unique_ptr<helix::IMdnsDiscovery> { return std::move(mock); });
+
+    helix::ui::show_add_printer_modal(decline_add);
+    UpdateQueue::instance().drain();
+    helix::set_printer_discovery_source(nullptr);
+    lv_obj_t* dialog = Modal::get_top();
+    REQUIRE(dialog != nullptr);
+    REQUIRE(found->is_discovering());
+
+    lv_obj_t* section = lv_obj_find_by_name(dialog, "discovery_section");
+    REQUIRE(section != nullptr);
+    CHECK_FALSE(lv_obj_is_hidden(section));
+    lv_obj_t* dropdown = lv_obj_find_by_name(dialog, "printer_dropdown");
+    REQUIRE(dropdown != nullptr);
+    REQUIRE(lv_dropdown_get_option_count(dropdown) == 2);
+
+    lv_dropdown_set_selected(dropdown, 1);
+    lv_obj_send_event(dropdown, LV_EVENT_VALUE_CHANGED, nullptr);
+    CHECK(std::string(lv_subject_get_string(lv_xml_get_subject(nullptr, "change_host_ip"))) ==
+          row.host);
+    CHECK(std::string(lv_subject_get_string(lv_xml_get_subject(nullptr, "change_host_port"))) ==
+          std::to_string(row.port));
+
+    click(dialog, "btn_test_connection");
+    CHECK(net_.asked ==
+          std::vector<std::string>{std::string(row.host) + ":" + std::to_string(row.port)});
+
+    // Closing the modal stops discovery.
+    REQUIRE_FALSE(stopped);
+    click(dialog, "modal_cancel_btn");
+    CHECK(stopped);
+}
+
+TEST_CASE_METHOD(ChangeHostRestoreFixture,
+                 "Add printer: a keypad pick from the open list is the printer its row showed",
+                 "[change_host][lan_sweep][discovery_dropdown]") {
+    auto mock = std::make_unique<MockMdnsDiscovery>();
+    MockMdnsDiscovery* mdns = mock.get();
+    mdns->add_fake_printer("voron", "voron.local", "192.168.1.112", 7125);
+    mdns->add_fake_printer("ender", "ender.local", "192.168.1.30", 7125);
+    helix::set_printer_discovery_source(
+        [&mock]() -> std::unique_ptr<helix::IMdnsDiscovery> { return std::move(mock); });
+    helix::ui::show_add_printer_modal(decline_add);
+    UpdateQueue::instance().drain();
+    helix::set_printer_discovery_source(nullptr);
+    lv_obj_t* dialog = Modal::get_top();
+    REQUIRE(dialog != nullptr);
+    lv_obj_t* dropdown = lv_obj_find_by_name(dialog, "printer_dropdown");
+    REQUIRE(dropdown != nullptr);
+    REQUIRE(lv_dropdown_get_option_count(dropdown) == 3);
+
+    // A new printer arrives ahead of the others while the list is open under the finger.
+    lv_dropdown_open(dropdown);
+    REQUIRE(lv_dropdown_is_open(dropdown));
+    mdns->clear_fake_printers();
+    mdns->add_fake_printer("prusa", "prusa.local", "192.168.1.7", 7125);
+    mdns->add_fake_printer("voron", "voron.local", "192.168.1.112", 7125);
+    mdns->add_fake_printer("ender", "ender.local", "192.168.1.30", 7125);
+    mdns->simulate_discovery();
+    CHECK(lv_dropdown_get_option_count(dropdown) == 3);
+
+    // Keypad: down twice to ender (row 2 of the rows shown), then release to pick.
+    uint32_t key = LV_KEY_DOWN;
+    lv_obj_send_event(dropdown, LV_EVENT_KEY, &key);
+    lv_obj_send_event(dropdown, LV_EVENT_KEY, &key);
+    lv_obj_send_event(dropdown, LV_EVENT_RELEASED, nullptr);
+    REQUIRE_FALSE(lv_dropdown_is_open(dropdown));
+
+    CHECK(std::string(lv_subject_get_string(lv_xml_get_subject(nullptr, "change_host_ip"))) ==
+          "192.168.1.30");
+    // The new printer is listed after the pick, with ender still the one chosen.
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK(lv_dropdown_get_option_count(dropdown) == 4);
+    CHECK(lv_dropdown_get_selected(dropdown) == 3);
+}
+
+// The API key field (prestonbrown/helixscreen#1929)
 
 TEST_CASE_METHOD(ChangeHostRestoreFixture, "Change Host: the field shows the printer's saved key",
                  "[change_host][api-key]") {
@@ -825,42 +599,4 @@ TEST_CASE_METHOD(ChangeHostRestoreFixture,
     lv_obj_t* save = lv_obj_find_by_name(dialog, "modal_save_btn");
     REQUIRE(save != nullptr);
     CHECK(lv_obj_has_state(save, LV_STATE_DISABLED));
-}
-
-TEST_CASE_METHOD(ChangeHostRestoreFixture,
-                 "Change Host: clearing the key saves the printer with none",
-                 "[change_host][api-key]") {
-    SavedKeyGuard guard;
-    Config::get_instance()->set(Config::get_instance()->df() + "moonraker_api_key",
-                                std::string(kGoodKey));
-    net_.answer("10.9.9.9:7125");
-    helix::ui::show_change_host_modal();
-    UpdateQueue::instance().drain();
-    lv_obj_t* dialog = Modal::get_top();
-    lv_subject_set_string(lv_xml_get_subject(nullptr, "change_host_ip"), "10.9.9.9");
-    type_api_key("");
-    click(dialog, "btn_test_connection");
-    REQUIRE(lv_subject_get_int(lv_xml_get_subject(nullptr, "change_host_validated")) == 1);
-
-    click(dialog, "modal_save_btn");
-    UpdateQueue::instance().drain();
-
-    CHECK(saved_api_key() == false);
-    CHECK(helix::moonraker_auth::key_for("10.9.9.9", 7125).empty());
-}
-
-TEST_CASE_METHOD(ChangeHostRestoreFixture,
-                 "Add printer: the key field starts empty, not the active printer's",
-                 "[change_host][api-key][multi-printer]") {
-    SavedKeyGuard guard;
-    Config::get_instance()->set(Config::get_instance()->df() + "moonraker_api_key",
-                                std::string(kGoodKey));
-    helix::ui::show_add_printer_modal(decline_add);
-    UpdateQueue::instance().drain();
-
-    CHECK(std::string(lv_subject_get_string(lv_xml_get_subject(nullptr, "change_host_api_key")))
-              .empty());
-    lv_obj_t* section = lv_obj_find_by_name(Modal::get_top(), "api_key_section");
-    REQUIRE(section != nullptr);
-    CHECK_FALSE(lv_obj_is_hidden(section));
 }

@@ -94,7 +94,16 @@ void* toast_generation(uint32_t generation) {
 // fmt::runtime. Two entries for one machine are worded as the firmware mod or
 // add-on that separates them: naming the same printer twice reads as nonsense.
 
+// A printer saved as Custom/Other or Unknown holds no model that detection could
+// contradict, so it is told what it looks like, not that it is wrong.
+bool saved_type_names_no_model(const std::string& saved) {
+    return saved == "Custom/Other" || saved == "Unknown";
+}
+
 std::string type_mismatch_toast_text(const std::string& saved, const std::string& detected) {
+    if (saved_type_names_no_model(saved)) {
+        return fmt::format(fmt::runtime(lv_tr("This looks like a {}")), detected);
+    }
     using Relation = PrinterDetector::TypeRelation;
     const auto rel = PrinterDetector::relate_types(saved, detected);
     switch (rel.relation) {
@@ -118,6 +127,12 @@ std::string type_mismatch_toast_text(const std::string& saved, const std::string
 
 std::string type_mismatch_review_text(const std::string& saved, const std::string& detected,
                                       int confidence) {
+    if (saved_type_names_no_model(saved)) {
+        return fmt::format(
+            fmt::runtime(lv_tr("This printer looks like a {} ({}% confidence). Choosing the "
+                               "model turns on its pre-print options and presets.")),
+            detected, confidence);
+    }
     using Relation = PrinterDetector::TypeRelation;
     const auto rel = PrinterDetector::relate_types(saved, detected);
     switch (rel.relation) {
@@ -362,7 +377,7 @@ void HardwareSetupPrompter::prompt_deferred_hardware_setup(
         opts);
 }
 
-void HardwareSetupPrompter::settle_type_mismatch_warning() {
+void HardwareSetupPrompter::settle_type_mismatch_warning(const char* answer) {
     // The answer covers the pair the warning asked about, so a later detection
     // of another type still gets its own question.
     const std::string detected = pending_review_ ? pending_review_->detected : std::string();
@@ -374,6 +389,7 @@ void HardwareSetupPrompter::settle_type_mismatch_warning() {
     cfg->set<std::string>(cfg->df() + helix::wizard::TYPE_MISMATCH_SHOWN_FOR,
                           cfg->get<std::string>(cfg->df() + helix::wizard::PRINTER_TYPE, ""));
     cfg->set<std::string>(cfg->df() + helix::wizard::kTypeMismatchShownForDetected, detected);
+    cfg->set<std::string>(cfg->df() + helix::wizard::kTypeMismatchAnswer, answer);
     if (!cfg->save()) {
         spdlog::warn("[HardwareSetup] Failed to persist type mismatch decision");
     }
@@ -495,13 +511,17 @@ void HardwareSetupPrompter::warn_type_mismatch(TypeMismatchReview review,
     }
 
     const std::string action = fmt::format("{}:{}", kReviewPrinterTypeAction, generation);
-    ui_notification_warning_with_action(lv_tr("Printer type mismatch"), message.c_str(),
-                                        action.c_str());
+    ui_notification_warning_with_action(saved_type_names_no_model(pending_review_->saved)
+                                            ? lv_tr("Printer recognized")
+                                            : lv_tr("Printer type mismatch"),
+                                        message.c_str(), action.c_str());
     // Sticky: a wrong type applies wrong pre-print options to every print, so the
     // warning stays until it is answered or closed; either way settles it.
     ToastManager::instance().show_with_action(
-        ToastSeverity::WARNING, message.c_str(), lv_tr("Review"), review_toast_clicked,
-        toast_generation(generation), 0, mismatch_toast_closed);
+        saved_type_names_no_model(pending_review_->saved) ? ToastSeverity::INFO
+                                                          : ToastSeverity::WARNING,
+        message.c_str(), lv_tr("Review"), review_toast_clicked, toast_generation(generation), 0,
+        mismatch_toast_closed);
 }
 
 bool HardwareSetupPrompter::pending_review_current(uint32_t generation, const char* what) {
@@ -543,7 +563,7 @@ void HardwareSetupPrompter::settle_type_mismatch_on_close(uint32_t generation) {
     }
     spdlog::info("[HardwareSetup] Type mismatch toast closed; keeping saved type '{}'",
                  pending_review_->saved);
-    settle_type_mismatch_warning();
+    settle_type_mismatch_warning("closed");
 }
 
 void HardwareSetupPrompter::show_type_mismatch_review(uint32_t generation) {
@@ -582,7 +602,7 @@ void HardwareSetupPrompter::open_type_mismatch_review() {
         // outvote a heuristic), and the persisted flag stops the
         // prompt from re-appearing every boot. The model picker remains
         // available from Printer Manager and the full `--wizard` run.
-        settle_type_mismatch_warning();
+        settle_type_mismatch_warning("keep");
         spdlog::info("[HardwareSetup] Type mismatch warning declined");
     };
     // Not an answer: the review stays reachable, so the next tap must open it again.
@@ -595,12 +615,15 @@ void HardwareSetupPrompter::open_type_mismatch_review() {
 
     review_open_ =
         helix::ui::modal_confirm(
-            lv_tr("Printer type mismatch"), body.c_str(), ModalSeverity::Warning,
+            saved_type_names_no_model(review.saved) ? lv_tr("Printer recognized")
+                                                    : lv_tr("Printer type mismatch"),
+            body.c_str(),
+            saved_type_names_no_model(review.saved) ? ModalSeverity::Info : ModalSeverity::Warning,
             lv_tr("Choose Model"),
             [this] {
                 // Settle first: the wizard tears itself down asynchronously, and a
                 // crash mid-run must not leave the prompt pending forever.
-                settle_type_mismatch_warning();
+                settle_type_mismatch_warning("choose_model");
                 launch_after_modal_exit(&HardwareSetupPrompter::launch_type_reidentify_wizard);
             },
             opts) != nullptr;
@@ -617,8 +640,16 @@ void HardwareSetupPrompter::launch_type_reidentify_wizard() {
         set_wizard_cancel_callback(nullptr);
     });
     HardwareSetupPrompter* app = this;
-    ui_wizard_create_targeted(screen_(), {helix::wizard::StepId::PrinterIdentify}, [app]() {
+    const std::string before = canonical_saved_type();
+    ui_wizard_create_targeted(screen_(), {helix::wizard::StepId::PrinterIdentify}, [app, before]() {
         set_wizard_cancel_callback(nullptr);
+        if (canonical_saved_type() != before) {
+            auto* cfg = Config::get_instance();
+            cfg->set<std::string>(cfg->df() + helix::wizard::kTypeSource, "mismatch_prompt");
+            if (!cfg->save()) {
+                spdlog::warn("[HardwareSetup] Failed to persist who chose the printer type");
+            }
+        }
         // The identify step's cleanup already persisted PRINTER_TYPE and applied
         // the new preset (ui_wizard_printer_identify.cpp cleanup). The preset
         // rewrote fan/heater role keys, so rebind the runtime mappings the same

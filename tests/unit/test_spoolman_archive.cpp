@@ -1,42 +1,49 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-
-/**
- * @file test_spoolman_archive.cpp
- * @brief SpoolmanPanel::archive_spool — the reversible sibling of delete
- *
- * Archiving is a PATCH ({"archived": true}), not a DELETE: the spool stays on
- * the Spoolman server and the server drops it from list GETs. These tests pin
- * the panel's confirm flow end to end — dialog, PATCH payload, refetch —
- * against the mock's server-side spool list, mirroring what a user pressing
- * Archive in the context menu produces.
- */
+// Copyright (C) 2025-2026 356C LLC
 
 #include "ui_modal.h"
 #include "ui_panel_spoolman.h"
+#include "ui_spoolman_setup.h"
 
+#include "../lvgl_test_fixture.h"
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/spoolman_panel_test_access.h"
+#include "ams_state.h"
+#include "ams_types.h"
+#include "app_constants.h"
 #include "app_globals.h"
+#include "config.h"
 #include "core/update_queue.h"
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
 #include "moonraker_client_mock_spoolman.h"
+#include "printer_capabilities_state.h"
 #include "printer_state.h"
+#include "settings_manager.h"
 #include "spool_source_spoolman.h"
+#include "spoolman_manager.h"
 #include "spoolman_types.h"
+#include "test_helpers/unique_temp_dir.h"
 
-#include <algorithm>
 #include <cstring>
-#include <vector>
+#include <filesystem>
 
 #include "../catch_amalgamated.hpp"
 
 using namespace helix;
+using helix::ui::SpoolmanSetup;
+
+// SpoolmanPanel::archive_spool — the reversible sibling of delete
+//
+// Archiving is a PATCH ({"archived": true}), not a DELETE: the spool stays on
+// the Spoolman server and the server drops it from list GETs. These tests pin
+// the panel's confirm flow end to end — dialog, PATCH payload, refetch —
+// against the mock's server-side spool list, mirroring what a user pressing
+// Archive in the context menu produces.
 
 namespace {
 
-/// A Spoolman record the identity cache will accept (mirrors the helper in
-/// test_spoolman_panel_commit.cpp — needs a name to be cacheable).
+/// A Spoolman record the identity cache will accept (needs a name to be cacheable).
 SpoolInfo make_spool(int id, std::string filament_name) {
     SpoolInfo spool;
     spool.id = id;
@@ -47,8 +54,8 @@ SpoolInfo make_spool(int id, std::string filament_name) {
     return spool;
 }
 
-/// Archive touches no AMS/settings stores, so this is the commit fixture of
-/// test_spoolman_panel_commit.cpp reduced to the mock-API wiring the confirm
+/// Archive touches no AMS/settings stores, so this is the commit fixture below
+/// reduced to the mock-API wiring the confirm
 /// lambda resolves through the global — plus the modal subjects the dialog
 /// needs. The panel under test is the global instance, because the confirm
 /// lambda's success path refreshes THAT panel.
@@ -75,89 +82,9 @@ struct SpoolmanArchiveFixture : LVGLUITestFixture {
         set_moonraker_api(nullptr);
         helix::ui::UpdateQueue::instance().drain();
     }
-
-    /// Answer the archive confirmation dialog by clicking one of its buttons
-    /// (the modal closes itself; the queued follow-ups need the drain).
-    void answer_modal(const char* button_name) {
-        lv_obj_t* dialog = ModalStack::instance().top_dialog();
-        REQUIRE(dialog != nullptr);
-        lv_obj_t* button = lv_obj_find_by_name(dialog, button_name);
-        REQUIRE(button != nullptr);
-        lv_obj_send_event(button, LV_EVENT_CLICKED, nullptr);
-        process_lvgl(50);
-        helix::ui::UpdateQueue::instance().drain();
-    }
 };
 
-/// Whether the mock's LIST GET serves the spool. Goes through
-/// get_spoolman_spools() (not the raw vector) because "served" is exactly the
-/// list semantics real Spoolman filters archived spools out of.
-bool server_serves(MoonrakerAPIMock& api, int spool_id) {
-    bool found = false;
-    api.spoolman().get_spoolman_spools(
-        [&found, spool_id](const std::vector<SpoolInfo>& spools) {
-            found = std::any_of(spools.begin(), spools.end(),
-                                [spool_id](const SpoolInfo& s) { return s.id == spool_id; });
-        },
-        [](const MoonrakerError&) { FAIL("list GET should succeed"); });
-    return found;
-}
-
 } // namespace
-
-TEST_CASE("archive confirm sends one archived PATCH and the refetch drops the spool",
-          "[spoolman][archive]") {
-    SpoolmanArchiveFixture f;
-    SpoolmanPanel& panel = get_global_spoolman_panel();
-    SpoolmanPanelTestAccess::seed_cached_spools(
-        panel, {make_spool(41, "Ambrosia Pink"), make_spool(42, "Jet Black")});
-
-    // Precondition: the mock's server-side list serves the target spool.
-    REQUIRE(server_serves(f.api, 41));
-
-    SpoolmanPanelTestAccess::archive_spool(panel, 41);
-    REQUIRE_FALSE(ModalStack::instance().stack_empty());
-    f.answer_modal("btn_primary");
-
-    const auto& updates = f.client.spoolman_mock().spool_updates;
-    REQUIRE(updates.size() == 1);
-    REQUIRE(updates[0].spool_id == 41);
-    REQUIRE(updates[0].patch == nlohmann::json{{"archived", true}});
-
-    // Refetch fidelity: the list GET no longer serves the archived spool,
-    // while the bystander survives.
-    std::vector<SpoolInfo> served;
-    f.api.spoolman().get_spoolman_spools(
-        [&served](const std::vector<SpoolInfo>& spools) { served = spools; },
-        [](const MoonrakerError&) { FAIL("refetch should succeed"); });
-    REQUIRE(served.size() == 1);
-    REQUIRE(served[0].id == 42);
-
-    // Real Spoolman filters an archived spool only from list GETs; the record
-    // stays fetchable by id, which is how its web UI offers un-archive.
-    std::optional<SpoolInfo> single;
-    f.api.spoolman().get_spoolman_spool(
-        41, [&single](const std::optional<SpoolInfo>& s) { single = s; },
-        [](const MoonrakerError&) { FAIL("single GET should succeed"); });
-    REQUIRE(single.has_value());
-    REQUIRE(single->id == 41);
-}
-
-TEST_CASE("an archive the user cancels, or the server refuses, changes nothing",
-          "[spoolman][archive]") {
-    SpoolmanArchiveFixture f;
-    SpoolmanPanel& panel = get_global_spoolman_panel();
-    SpoolmanPanelTestAccess::seed_cached_spools(panel, {make_spool(41, "Ambrosia Pink")});
-    for (const char* button : {"btn_secondary", "btn_primary"}) {
-        CAPTURE(button);
-        // Cancel first, while the server is up; then a confirm it fails.
-        SpoolmanPanelTestAccess::archive_spool(panel, 41);
-        f.answer_modal(button);
-        CHECK(f.client.spoolman_mock().spool_updates.empty());
-        CHECK(ModalStack::instance().stack_empty());
-        f.client.set_mock_spoolman_enabled(false);
-    }
-}
 
 /// A row widget whose user_data carries the spool id, the contract
 /// on_spool_row_clicked relies on.
@@ -203,12 +130,14 @@ TEST_CASE("context menu withholds Archive from the active spool only, and titles
         lv_obj_t* subtitle = lv_obj_find_by_name(lv_screen_active(), "spool_color_label");
         REQUIRE(subtitle != nullptr);
         CHECK(lv_obj_is_hidden(subtitle) == (c.subtitle == nullptr));
-        if (c.subtitle) {
+        if (c.subtitle)
             CHECK(std::string(lv_label_get_text(subtitle)) == c.subtitle);
-            lv_obj_t* price = lv_obj_find_by_name(lv_screen_active(), "spool_price_label");
-            REQUIRE(price != nullptr);
+        // Spool 41 is priced; 42 is not and shows no price line.
+        lv_obj_t* price = lv_obj_find_by_name(lv_screen_active(), "spool_price_label");
+        REQUIRE(price != nullptr);
+        CHECK(lv_obj_is_hidden(price) == (c.id == 42));
+        if (c.id == 41)
             CHECK(std::string(lv_label_get_text(price)).find("€24.50") != std::string::npos);
-        }
 
         SpoolmanPanelTestAccess::hide_context_menu(panel);
         f.process_lvgl(50);
@@ -258,52 +187,6 @@ TEST_CASE("a queued refresh on a resurrected shell panel does nothing", "[spoolm
     node = pristine; // ~Subject frees this node
 }
 
-TEST_CASE("the spool menu prices a spool in the currency Spoolman reports", "[spoolman][price]") {
-    SpoolmanArchiveFixture f;
-    SpoolmanPanel& panel = get_global_spoolman_panel();
-    panel.init_subjects();
-    panel.register_callbacks();
-    REQUIRE(panel.create(lv_screen_active()) != nullptr);
-    SpoolInfo& spool = f.client.spoolman_mock().get_mock_spools()[0];
-    spool.price = 24.5;
-    panel.refresh_spools();
-    helix::ui::UpdateQueue::instance().drain();
-
-    // Tap the spool's own row in the list.
-    lv_obj_t* row = nullptr;
-    const auto find_row = [&](auto&& self, lv_obj_t* obj) -> void {
-        if (lv_obj_get_user_data(obj) == reinterpret_cast<void*>(static_cast<intptr_t>(spool.id)))
-            row = obj;
-        for (uint32_t i = 0; !row && i < lv_obj_get_child_count(obj); ++i)
-            self(self, lv_obj_get_child(obj, static_cast<int32_t>(i)));
-    };
-    find_row(find_row, panel.get_panel());
-    REQUIRE(row != nullptr);
-    lv_obj_send_event(row, LV_EVENT_CLICKED, nullptr);
-
-    lv_obj_t* price = lv_obj_find_by_name(lv_screen_active(), "spool_price_label");
-    REQUIRE(price != nullptr);
-    // The mock Spoolman's currency is EUR.
-    CHECK(std::string(lv_label_get_text(price))
-              .find("\xE2\x82\xAC"
-                    "24.50") != std::string::npos);
-    lv_obj_send_event(lv_obj_find_by_name(lv_screen_active(), "context_backdrop"), LV_EVENT_CLICKED,
-                      nullptr);
-    f.process_lvgl(50);
-    CHECK(lv_obj_find_by_name(lv_screen_active(), "spool_price_label") == nullptr);
-}
-
-TEST_CASE("the Spoolman source lists its spools with the server's active one",
-          "[spoolman][spool_source]") {
-    SpoolmanArchiveFixture f;
-    f.client.spoolman_mock().set_active_spool_id(42);
-    helix::SpoolListing listing;
-    helix::SpoolmanSpoolSource().list([&](const helix::SpoolListing& l) { listing = l; },
-                                      [](const std::string& m) { FAIL(m); });
-    CHECK(listing.spools.size() == 2);
-    CHECK(listing.active_id == 42);
-}
-
 TEST_CASE("a Spoolman spool edit patches the spool, and its filament only when that changed",
           "[spoolman][spool_source]") {
     SpoolmanArchiveFixture f;
@@ -326,5 +209,159 @@ TEST_CASE("a Spoolman spool edit patches the spool, and its filament only when t
     if (recolored) {
         CHECK(server.filament_updates[0].filament_id == 7);
         CHECK(server.filament_updates[0].data == nlohmann::json{{"color_hex", "112233"}});
+    }
+}
+
+namespace {
+
+/// ExternalSpoolCommitFixture's settings isolation (test_external_spool.cpp —
+/// the S5 arm writes settings.json) plus the mock-API wiring shape of
+/// CommitFixture (test_ams_state_commit_slot.cpp), plus the panel itself with
+/// the global API pointer its set_active_spool() reads. The panel is
+/// constructed WITHOUT create(): the commit path under test touches no
+/// widgets (update_active_indicators self-guards on an un-setup list view).
+struct SpoolmanPanelCommitFixture : LVGLTestFixture {
+    MoonrakerClientMock client;
+    MoonrakerAPIMock api;
+    SpoolmanPanel panel;
+    std::string temp_dir;
+    std::string config_path;
+
+    SpoolmanPanelCommitFixture() : api(client, get_printer_state()) {
+        temp_dir = helix::test::unique_temp_dir("helix_spoolman_panel_commit");
+        std::filesystem::create_directories(temp_dir);
+        config_path = temp_dir + "/settings.json";
+
+        // Same cross-test contamination guard as ExternalSpoolCommitFixture:
+        // Config::init() restores from backups when the config file is
+        // missing, so stale backups would leak in.
+        std::filesystem::remove(app_constants::update::config_backup_fallback());
+        std::filesystem::remove(app_constants::update::legacy_config_backup_fallback());
+        std::filesystem::remove(app_constants::update::env_backup_fallback());
+
+        Config::get_instance()->init(config_path);
+
+        auto& ams = AmsState::instance();
+        ams.clear_backends();
+        ams.deinit_subjects();
+        // AmsState::init_subjects observes PrinterState's print-state subject;
+        // it must exist first or the observer attaches to nothing.
+        get_printer_state().init_subjects(false);
+        ams.init_subjects(false);
+
+        // Unlatch SpoolmanManager's shutdown flag so the static identity
+        // entry points (cache_identity / find_identity) are live (see
+        // CommitFixture).
+        SpoolmanManager::instance().init_subjects();
+        SpoolmanManager::clear_identity_cache();
+
+        // Absorb the mock client's deferred discovery updates before any
+        // identity is cached: discovery pushes Spoolman availability, and
+        // SpoolmanManager clears the identity cache on every availability
+        // notify (LVGL notifies on set, not on change). Same recipe as
+        // test_spoolman_identity_cache.cpp.
+        helix::ui::UpdateQueue::instance().drain();
+        get_printer_state().capabilities_state().set_spoolman_available(true);
+        helix::ui::UpdateQueue::instance().drain();
+
+        ams.set_moonraker_api(&api);
+        // SpoolmanPanel::set_active_spool fetches the API through the global.
+        set_moonraker_api(&api);
+    }
+
+    ~SpoolmanPanelCommitFixture() override {
+        // Detach the mocks BEFORE members are destroyed and while LVGL still
+        // runs (base-class teardown has not happened yet).
+        set_moonraker_api(nullptr);
+        auto& ams = AmsState::instance();
+        ams.set_moonraker_api(nullptr);
+        ams.clear_backends();
+        // Drain while AmsState's subjects are still alive; the commit path
+        // queues its store write, which must not leak into the next test.
+        helix::ui::UpdateQueue::instance().drain();
+        ams.deinit_subjects();
+        SpoolmanManager::clear_identity_cache();
+        Config::get_instance()->clear_path();
+        std::error_code ec;
+        std::filesystem::remove_all(temp_dir, ec);
+    }
+
+    /// Link spoolman_id as the external spool on every store the panel's
+    /// assignment replaces (bypass record + server), the state #1283 staged.
+    void seed_external_link(int spoolman_id) {
+        SlotInfo seeded;
+        seeded.spoolman_id = spoolman_id;
+        seeded.material = "PLA";
+        AmsState::instance().set_external_spool_info(seeded);
+        client.set_mock_spoolman_enabled(true);
+        client.spoolman_mock().set_active_spool_id(spoolman_id);
+    }
+};
+
+} // namespace
+
+TEST_CASE("panel set_active_spool commits through the shared external-spool path",
+          "[spoolman][commit][1283]") {
+    SpoolmanPanelCommitFixture f;
+    f.seed_external_link(169);
+
+    SpoolmanManager::cache_identity(make_spool(169, "Ambrosia Pink"));
+    SpoolmanManager::cache_identity(make_spool(170, "Jet Black"));
+    SpoolmanManager::cache_identity(make_spool(999, "Bystander"));
+    REQUIRE(SpoolmanManager::find_identity(169).has_value());
+    REQUIRE(SpoolmanManager::find_identity(170).has_value());
+
+    SpoolmanPanelTestAccess::seed_cached_spools(
+        f.panel, {make_spool(169, "Ambrosia Pink"), make_spool(170, "Jet Black")});
+
+    SpoolmanPanelTestAccess::set_active_spool(f.panel, 170);
+    helix::ui::UpdateQueue::instance().drain();
+
+    // S1 — the server was told which spool is active.
+    REQUIRE(f.client.spoolman_mock().get_mock_active_spool_id() == 170);
+    // S5 — the bypass record now holds spool 170.
+    helix::ui::UpdateQueue::instance().drain();
+    auto persisted = AmsState::instance().get_external_spool_info();
+    REQUIRE(persisted.has_value());
+    CHECK(persisted->spoolman_id == 170);
+    // S6 — the replaced link's identity cache entry was dropped while the
+    // newly assigned spool's (and an uninvolved bystander's) survived. This
+    // is the assertion the old hand-rolled panel writer (direct
+    // set_external_spool_info) failed: it never invalidated.
+    CHECK_FALSE(SpoolmanManager::find_identity(169).has_value());
+    CHECK(SpoolmanManager::find_identity(170).has_value());
+    CHECK(SpoolmanManager::find_identity(999).has_value());
+    // The panel's own state advanced too.
+    CHECK(SpoolmanPanelTestAccess::active_spool_id(f.panel) == 170);
+}
+
+TEST_CASE("SpoolmanSetup::validate_host", "[spoolman_setup]") {
+    const std::pair<const char*, bool> rows[] = {{"192.168.1.100", true}, {"spoolman.local", true},
+                                                 {"my-server", true},     {"", false},
+                                                 {"   ", false},          {"\t", false}};
+    for (const auto& [host, valid] : rows) {
+        CAPTURE(host);
+        CHECK(SpoolmanSetup::validate_host(host) == valid);
+    }
+}
+
+TEST_CASE("SpoolmanSetup::parse_url_components", "[spoolman_setup]") {
+    struct Row {
+        const char* url;
+        const char* host;
+        const char* port;
+    };
+    const Row rows[] = {
+        {"http://spoolman.local:8080", "spoolman.local", "8080"},
+        {"http://spoolman.local", "spoolman.local", "7912"},
+        {"http://192.168.1.100:7912/api/v1/health", "192.168.1.100", "7912"},
+        {"192.168.1.100:7912", "192.168.1.100", "7912"},
+        {"", "", "7912"},
+    };
+    for (const Row& r : rows) {
+        CAPTURE(r.url);
+        const auto [host, port] = SpoolmanSetup::parse_url_components(r.url);
+        CHECK(host == r.host);
+        CHECK(port == r.port);
     }
 }

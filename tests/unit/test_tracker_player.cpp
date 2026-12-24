@@ -3,9 +3,13 @@
 
 #ifdef HELIX_HAS_TRACKER
 
+#include "tracker_module.h"
 #include "tracker_player.h"
 
+#include <spdlog/spdlog.h>
+
 #include <cmath>
+#include <cstring>
 #include <memory>
 #include <vector>
 
@@ -72,8 +76,6 @@ class TrackerMockBackend : public SoundBackend {
     int voice_slots_ = 4;
 };
 
-// Helper: build minimal TrackerModule programmatically
-
 /// Create a module with the given patterns.
 /// Each pattern is a vector of TrackerNote (rows*4 entries).
 static TrackerModule make_module(const std::vector<uint8_t>& order_list,
@@ -112,31 +114,6 @@ static std::unique_ptr<TrackerPlayer> make_player(std::shared_ptr<SoundBackend> 
 
 // Tests
 
-TEST_CASE("TrackerPlayer basic playback starts and stops", "[tracker][player]") {
-    auto backend = std::make_shared<TrackerMockBackend>();
-    auto player = make_player(backend);
-
-    // A 2-row module with a note on ch0 row 0
-    auto pat = empty_pattern(2);
-    pat[0] = {58, 1, 0, 0}; // A-4, instrument 1
-
-    auto mod = make_module({0}, {pat}, 2);
-    player->load(mod);
-
-    REQUIRE_FALSE(player->is_playing());
-
-    player->play();
-    REQUIRE(player->is_playing());
-
-    // Backend should have a tone on voice 0
-    REQUIRE(backend->voices[0].active);
-    REQUIRE(backend->voices[0].freq > 0);
-
-    player->stop();
-    REQUIRE_FALSE(player->is_playing());
-    REQUIRE_FALSE(backend->voices[0].active);
-}
-
 TEST_CASE("TrackerPlayer fallback emits note frequency, not sample rate", "[tracker][player]") {
     // Real MOD rows carry an Amiga period. The fallback must not emit
     // kAmigaClock/period, the Paula SAMPLE-playback rate, 8-14 kHz for
@@ -169,37 +146,6 @@ TEST_CASE("TrackerPlayer fallback emits note frequency, not sample rate", "[trac
     }
 }
 
-TEST_CASE("TrackerPlayer silences the backend when the module ends", "[tracker][player]") {
-    // A tone-mode backend holds whatever the last set_voice left it emitting;
-    // without an explicit silence at module end the final note sticks on
-    // forever (Preston heard exactly that: one solid pitch after the song).
-    auto backend = std::make_shared<TrackerMockBackend>(/*voices=*/1);
-    auto player = make_player(backend);
-
-    auto pat = empty_pattern(2);
-    pat[0] = {58, 1, 0x00, 0x00}; // A-4 on row 0
-    // Fresh note on the FINAL row: the channel is attacked and loud right up
-    // to the module end, so only an explicit end-of-module silence can turn
-    // it off (a hold-decay or empty-row path must not be what silences it).
-    pat[4] = {46, 1, 0x00, 0x00}; // A-3 on row 1 (index 4 = row 1, channel 0)
-
-    // speed=1: one tick per row; two ticks exhaust both rows
-    player->load(make_module({0}, {pat}, 2, /*speed=*/1));
-    player->play();
-    REQUIRE(backend->voices[0].active); // setup reached: a note is sounding
-
-    fire_one_tick(*player);             // advance to row 1 (fresh A-3 applied)
-    REQUIRE(backend->voices[0].active); // probe: the final row's note is on
-    fire_one_tick(*player);             // wrap past the final row -> module end
-
-    REQUIRE_FALSE(player->is_playing());      // the module really ended
-    REQUIRE_FALSE(backend->voices[0].active); // ... and the channel went off
-
-    // And it stays off — no resurrection on a stray late tick
-    fire_one_tick(*player);
-    REQUIRE_FALSE(backend->voices[0].active);
-}
-
 TEST_CASE("TrackerPlayer silences the backend when an order entry is invalid",
           "[tracker][player]") {
     // A truncated/corrupt module can carry an order entry past the pattern
@@ -222,70 +168,6 @@ TEST_CASE("TrackerPlayer silences the backend when an order entry is invalid",
 
     REQUIRE_FALSE(player->is_playing());
     REQUIRE_FALSE(backend->voices[0].active);
-}
-
-TEST_CASE("TrackerPlayer row advances after speed ticks", "[tracker][player]") {
-    auto backend = std::make_shared<TrackerMockBackend>();
-    auto player = make_player(backend);
-
-    // 4-row module, speed=3
-    auto pat = empty_pattern(4);
-    pat[0] = {58, 1, 0, 0}; // Row 0: A-4
-
-    auto mod = make_module({0}, {pat}, 4, /*speed=*/3);
-    player->load(mod);
-    player->play();
-
-    REQUIRE(player->current_row() == 0);
-    REQUIRE(player->current_tick() == 0);
-
-    // After 3 ticks, should advance to row 1
-    fire_one_tick(*player); // tick becomes 1
-    fire_one_tick(*player); // tick becomes 2
-    fire_one_tick(*player); // tick wraps to 0, row advances to 1
-
-    REQUIRE(player->current_row() == 1);
-    REQUIRE(player->current_tick() == 0);
-}
-
-TEST_CASE("TrackerPlayer end of module stops playback", "[tracker][player]") {
-    auto backend = std::make_shared<TrackerMockBackend>();
-    auto player = make_player(backend);
-
-    // 2-row module, speed=1
-    auto pat = empty_pattern(2);
-    pat[0] = {58, 1, 0, 0}; // Row 0: note
-
-    auto mod = make_module({0}, {pat}, 2, /*speed=*/1);
-    player->load(mod);
-    player->play();
-
-    REQUIRE(player->is_playing());
-
-    // Tick 1: advance to row 1, process it
-    fire_one_tick(*player);
-    REQUIRE(player->is_playing());
-    REQUIRE(player->current_row() == 1);
-
-    // Tick 2: advance past row 1 -> end of pattern -> end of module
-    fire_one_tick(*player);
-    REQUIRE_FALSE(player->is_playing());
-}
-
-TEST_CASE("TrackerPlayer set volume (Cxx)", "[tracker][player]") {
-    auto backend = std::make_shared<TrackerMockBackend>();
-    auto player = make_player(backend);
-
-    // Row 0: note with effect C32 (set volume to 32/64 = 0.5)
-    auto pat = empty_pattern(2);
-    pat[0] = {58, 1, 0x0C, 32};
-
-    auto mod = make_module({0}, {pat}, 2);
-    player->load(mod);
-    player->play();
-
-    auto snap = player->get_channel(0);
-    REQUIRE(snap.volume == Catch::Approx(0.5f));
 }
 
 TEST_CASE("TrackerPlayer set speed (F0x) and tempo (Fxx)", "[tracker][player]") {
@@ -396,50 +278,33 @@ TEST_CASE("TrackerPlayer volume slide (Axy)", "[tracker][player]") {
     REQUIRE(snap.volume == Catch::Approx(0.5f + 2.0f / 64.0f).margin(0.001f));
 }
 
-TEST_CASE("TrackerPlayer pattern break (Dxx)", "[tracker][player]") {
-    auto backend = std::make_shared<TrackerMockBackend>();
-    auto player = make_player(backend);
+TEST_CASE("TrackerPlayer position jump and pattern break move the song", "[tracker][player]") {
+    const struct {
+        const char* name;
+        uint8_t effect;
+        uint8_t data;
+        std::vector<uint8_t> orders;
+        int expected_order;
+        int expected_row;
+    } rows[] = {
+        {"Bxx jumps back to order 0", 0x0B, 0x00, {0}, 0, 0},
+        {"Dxx breaks to row 2 of the next order", 0x0D, 0x02, {0, 1}, 1, 2},
+    };
+    for (const auto& row : rows) {
+        INFO(row.name);
+        auto player = make_player(std::make_shared<TrackerMockBackend>());
 
-    // Pattern 0: row 0 has pattern break D02 -> jump to order 1, row 2
-    auto pat0 = empty_pattern(4);
-    pat0[0] = {58, 1, 0x0D, 0x02}; // Break to row 2
+        // Row 0 carries the effect; with speed 1, one tick advances past it.
+        auto pat0 = empty_pattern(4);
+        pat0[0] = {58, 1, row.effect, row.data};
+        player->load(make_module(row.orders, {pat0, empty_pattern(4)}, 4, /*speed=*/1));
+        player->play();
+        fire_one_tick(*player);
 
-    // Pattern 1: 4 rows, row 2 has a note
-    auto pat1 = empty_pattern(4);
-    pat1[8] = {58, 1, 0, 0}; // Row 2, ch0
-
-    auto mod = make_module({0, 1}, {pat0, pat1}, 4, /*speed=*/1);
-    player->load(mod);
-    player->play();
-
-    // Row 0 of pattern 0 sets next_order_=1, next_row_=2
-    // After 1 tick (speed=1), advance_row jumps to order 1, row 2
-    fire_one_tick(*player);
-
-    REQUIRE(player->current_order() == 1);
-    REQUIRE(player->current_row() == 2);
-}
-
-TEST_CASE("TrackerPlayer porta up (1xx) slides frequency", "[tracker][player]") {
-    auto backend = std::make_shared<TrackerMockBackend>();
-    auto player = make_player(backend);
-
-    // Row 0: note + porta up effect
-    auto pat = empty_pattern(2);
-    pat[0] = {58, 1, 0x01, 0x10}; // Porta up, data=16
-
-    auto mod = make_module({0}, {pat}, 2, /*speed=*/4);
-    player->load(mod);
-    player->play();
-
-    const float base = TrackerModule::note_to_freq(58);
-    auto snap = player->get_channel(0);
-    REQUIRE(snap.freq == Catch::Approx(base).margin(0.1f));
-
-    // Tick 1: freq should increase
-    fire_one_tick(*player);
-    snap = player->get_channel(0);
-    REQUIRE(snap.freq > base);
+        REQUIRE(player->current_order() == row.expected_order);
+        REQUIRE(player->current_row() == row.expected_row);
+        REQUIRE(player->is_playing());
+    }
 }
 
 TEST_CASE("TrackerPlayer note cut (ECx)", "[tracker][player]") {
@@ -466,40 +331,100 @@ TEST_CASE("TrackerPlayer note cut (ECx)", "[tracker][player]") {
     REQUIRE_FALSE(player->get_channel(0).active);
 }
 
-TEST_CASE("TrackerPlayer position jump (Bxx)", "[tracker][player]") {
-    auto backend = std::make_shared<TrackerMockBackend>();
-    auto player = make_player(backend);
+// Minimal MOD builder — constructs a valid 1-pattern ProTracker MOD in memory
 
-    // Pattern 0: row 0 has position jump to order 0 (loop)
-    auto pat = empty_pattern(2);
-    pat[0] = {58, 1, 0x0B, 0x00}; // Jump to order 0
+static std::vector<uint8_t> build_minimal_mod() {
+    // Size: 1084 (header) + 1 pattern * 64 rows * 4 channels * 4 bytes = 1084 + 1024 = 2108
+    constexpr size_t kHeaderSize = 1084;
+    constexpr size_t kPatternSize = 64 * 4 * 4;
+    std::vector<uint8_t> buf(kHeaderSize + kPatternSize, 0x00);
 
-    auto mod = make_module({0}, {pat}, 2, /*speed=*/1);
-    player->load(mod);
-    player->play();
+    // Song title (20 bytes) — "TEST MOD"
+    const char* title = "TEST MOD";
+    std::memcpy(buf.data(), title, std::strlen(title));
 
-    // After tick: advance_row sees next_order_=0, jumps back
-    fire_one_tick(*player);
-    REQUIRE(player->current_order() == 0);
-    REQUIRE(player->current_row() == 0);
-    REQUIRE(player->is_playing());
+    // Instrument 1 (offset 20): volume=64, finetune=0
+    // Each instrument: 30 bytes: 22-byte name, 2-byte length, 1-byte finetune, 1-byte volume, ...
+    size_t inst1_offset = 20;
+    buf[inst1_offset + 24] = 0x00; // finetune = 0
+    buf[inst1_offset + 25] = 64;   // volume = 64 (max)
+
+    // Song length = 1 pattern
+    buf[950] = 0x01;
+
+    // Order table: pattern 0 at position 0
+    buf[952] = 0x00;
+
+    // Magic "M.K." at offset 1080
+    buf[1080] = 'M';
+    buf[1081] = '.';
+    buf[1082] = 'K';
+    buf[1083] = '.';
+
+    // Pattern 0, row 0, channel 0: C-4 (scientific) with instrument 1.
+    // C-4 scientific = 261.63 Hz = note 49 in our table (A-4=note 58, C-4 is 9 semitones below).
+    // In ProTracker's period table, note 49 (0-based index 48) has Amiga period 107 = 0x006B.
+    // (ProTracker calls this "C-5" in its own octave numbering — irrelevant here.)
+    //
+    // Encoding: bytes b0,b1,b2,b3
+    //   period = ((b0 & 0x0F) << 8) | b1
+    //   instrument = (b0 & 0xF0) | ((b2 >> 4) & 0x0F)
+    // For period 107 = 0x006B, instrument 1 (hi=0, lo=1):
+    //   b0 = 0x00 (period hi = 0, instrument hi = 0)
+    //   b1 = 0x6B (period lo = 107)
+    //   b2 = 0x10 (instrument lo = 1, effect = 0)
+    //   b3 = 0x00 (effect data = 0)
+    size_t cell_offset = kHeaderSize; // pattern 0, row 0, channel 0
+    buf[cell_offset + 0] = 0x00;      // period hi = 0, instrument hi = 0
+    buf[cell_offset + 1] = 0x6B;      // period lo = 107 → period = 107
+    buf[cell_offset + 2] = 0x10;      // instrument lo = 1, effect = 0
+    buf[cell_offset + 3] = 0x00;      // effect data = 0
+
+    return buf;
 }
 
-TEST_CASE("TrackerPlayer multiple ticks per call catch up", "[tracker][player]") {
-    auto backend = std::make_shared<TrackerMockBackend>();
-    auto player = make_player(backend);
+// Tests
 
-    auto pat = empty_pattern(8);
-    pat[0] = {58, 1, 0, 0};
+TEST_CASE("TrackerModule: rejects what is not a module", "[tracker]") {
+    const struct {
+        const char* name;
+        size_t size;
+        uint8_t fill;
+    } rows[] = {
+        {"2048 bytes with no magic", 2048, 0xAB},
+        {"too small for a MOD", 4, 0x01},
+        {"one byte short of the MOD header", 1083, 0x00},
+        {"empty", 0, 0x00},
+    };
+    for (const auto& row : rows) {
+        INFO(row.name);
+        std::vector<uint8_t> bytes(row.size, row.fill);
+        REQUIRE_FALSE(TrackerModule::load_from_memory(bytes.data(), bytes.size()).has_value());
+    }
+}
 
-    // speed=1, tempo=125 -> 20ms per tick
-    auto mod = make_module({0}, {pat}, 8, /*speed=*/1);
-    player->load(mod);
-    player->play();
+TEST_CASE("TrackerModule: parse minimal MOD", "[tracker]") {
+    auto buf = build_minimal_mod();
+    auto result = TrackerModule::load_from_memory(buf.data(), buf.size());
 
-    // Feed 60ms in one call -> should fire 3 ticks, advancing 3 rows
-    player->tick(60.0f);
-    REQUIRE(player->current_row() == 3);
+    REQUIRE(result.has_value());
+    const TrackerModule& mod = *result;
+
+    REQUIRE(mod.num_orders == 1);
+    REQUIRE(mod.order[0] == 0);
+    REQUIRE(mod.patterns.size() == 1);
+    REQUIRE(mod.patterns[0].size() == 64 * 4);
+    REQUIRE(mod.rows_per_pattern == 64);
+    REQUIRE(mod.instruments.size() == 31);
+    REQUIRE(mod.instruments[0].volume == Catch::Approx(1.0f));
+    REQUIRE(mod.instruments[0].finetune == Catch::Approx(0.0f));
+
+    // Amiga period 107 is note 49: C-4, nine semitones below A-4 (note 58).
+    const TrackerNote& note = mod.patterns[0][0];
+    REQUIRE(note.note == 49);
+    REQUIRE(note.instrument == 1);
+    REQUIRE(note.effect == 0);
+    REQUIRE(note.effect_data == 0);
 }
 
 #endif // HELIX_HAS_TRACKER

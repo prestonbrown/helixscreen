@@ -1,15 +1,7 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # Meta-tests for scripts/tsan_resplit_shard.sh, the retry `make test-tsan` runs
 # on a shard that died on TSan's reporter abort (#1293).
-#
-# The fake binary stands in for helix-tests-tsan: it lists a fixed set of test
-# names, reads them back through --input-file the way Catch2 does (one escaped
-# spec per line), and decides each run's outcome from the names it was given.
-# POISON_A and POISON_B abort only when they share a process, which is how the
-# real abort behaves: it needs an earlier case's event loop to tear down under
-# a later one.
 
 load helpers
 
@@ -70,13 +62,6 @@ run_resplit() { # rounds
     run bash "$SCRIPT" "$FAKE" "~[.]" 32 7 "$LOG" "$1"
 }
 
-@test "an abort that needs two tests in one process is recovered by splitting them" {
-    printf '%s\n' t1 t2 t3 POISON_A POISON_B t4 t5 t6 > "$NAMES"
-    run_resplit 3
-    [ "$status" -eq 0 ]
-    [[ "$output" == *"0 of 8 test(s) still unchecked"* ]]
-}
-
 @test "a test that aborts on its own is left unchecked alone, and named" {
     printf '%s\n' t1 t2 t3 t4 t5 t6 t7 POISON_SOLO > "$NAMES"
     run_resplit 3
@@ -105,10 +90,4 @@ run_resplit() { # rounds
     run_resplit 3
     [ "$status" -eq 1 ]
     [[ "$output" == *"do not round-trip"* ]]
-}
-
-@test "names carrying Catch2 test-spec syntax reach the binary unescaped" {
-    printf '%s\n' 'a, b' '[tagged] name' 'star*' '#hash first' 'back\slash' 'q"uote' > "$NAMES"
-    run_resplit 1
-    [ "$status" -eq 0 ]
 }

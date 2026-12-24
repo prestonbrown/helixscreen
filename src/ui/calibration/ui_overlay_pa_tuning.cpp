@@ -1593,4 +1593,10 @@ void PaTuningOverlay::close_session() {
     close();
 }
 
+void open_pa_tuning_overlay(lv_obj_t* parent_screen, IMoonrakerAPI* api) {
+    auto& overlay = get_global_pa_tuning_overlay();
+    overlay.set_api(api);
+    overlay.show(parent_screen);
+}
+
 } // namespace helix::ui

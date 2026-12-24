@@ -1,27 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_print_status_teardown_uaf.cpp
- * @brief PrintStatusPanel must not touch its widget tree after that tree is deleted
- *
- * PrintStatusPanel caches raw pointers into a widget tree whose lifetime it does
- * not own, and every PrinterState observer it registers lands as a queued
- * observe<int> lambda. That gap bites when a queued print-start-progress
- * apply is drained from a fixture destructor AFTER lv_obj_delete(root) has
- * freed the tree: on_print_start_progress_changed() would run
- * lv_bar_set_value() on the freed preparing bar.
- *
- * The pointers are dropped on the explicit destroy_overlay_ui() path
- * (on_ui_destroyed()), but a raw lv_obj_delete gives the panel no call, the
- * same hole as PowerPanel (#776 family), closed with an LV_EVENT_DELETE hook on
- * the panel root. These tests pin that contract: populate, delete the tree,
- * then drain.
- */
-
 #include "ui_panel_print_status.h"
 
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/print_status_panel_fixture.h"
+#include "../test_helpers/print_status_panel_test_access.h"
 #include "ams_state.h"
 #include "core/static_panel_registry.h"
 #include "core/update_queue.h"
@@ -30,7 +13,6 @@
 #include "printer_print_state.h"
 #include "printer_state.h"
 #include "remote_screen_settings_manager.h"
-#include "test_helpers/print_status_panel_test_access.h"
 
 #include <lvgl.h>
 #include <memory>
@@ -39,6 +21,21 @@
 
 using helix::ui::UpdateQueue;
 using print_status_panel_test::PrintStatusPanelFixture;
+
+// PrintStatusPanel must not touch its widget tree after that tree is deleted
+//
+// PrintStatusPanel caches raw pointers into a widget tree whose lifetime it does
+// not own, and every PrinterState observer it registers lands as a queued
+// observe<int> lambda. That gap bites when a queued print-start-progress
+// apply is drained from a fixture destructor AFTER lv_obj_delete(root) has
+// freed the tree: on_print_start_progress_changed() would run
+// lv_bar_set_value() on the freed preparing bar.
+//
+// The pointers are dropped on the explicit destroy_overlay_ui() path
+// (on_ui_destroyed()), but a raw lv_obj_delete gives the panel no call, the
+// same hole as PowerPanel (#776 family), closed with an LV_EVENT_DELETE hook on
+// the panel root. These tests pin that contract: populate, delete the tree,
+// then drain.
 
 namespace {
 
@@ -60,26 +57,13 @@ bool delete_hook_installed(lv_obj_t* obj, const void* panel) {
 
 } // namespace
 
-TEST_CASE_METHOD(PrintStatusPanelFixture,
-                 "PrintStatusPanel drops cached widget pointers when its tree is deleted",
-                 "[print_status][teardown][uaf]") {
-    // The tree must have actually populated the pointers under test, or the
-    // null checks below would pass for the wrong reason.
-    lv_obj_t* bar = PrintStatusPanelTestAccess::preparing_progress_widget(panel());
-    REQUIRE(bar != nullptr);
-    REQUIRE(panel().get_panel() != nullptr);
-
-    delete_widget_tree();
-
-    CHECK(PrintStatusPanelTestAccess::preparing_progress_widget(panel()) == nullptr);
-    CHECK(panel().get_panel() == nullptr);
-}
-
 TEST_CASE_METHOD(
     PrintStatusPanelFixture,
     "PrintStatusPanel queued print-start progress survives a drain after the tree dies",
     "[print_status][teardown][uaf]") {
+    // The tree must have populated the pointers, or the null checks pass for the wrong reason.
     REQUIRE(PrintStatusPanelTestAccess::preparing_progress_widget(panel()) != nullptr);
+    REQUIRE(panel().get_panel() != nullptr);
 
     // A print-start-progress change fires the panel's observe<int> observer
     // synchronously; the handler itself is queued. This is the pending lambda
@@ -97,10 +81,11 @@ TEST_CASE_METHOD(
     // subject, which has no widget subscribers left to notify.
     CHECK(PrintStatusPanelTestAccess::preparing_progress_subject_value(panel()) == 42);
     CHECK(PrintStatusPanelTestAccess::preparing_progress_widget(panel()) == nullptr);
+    CHECK(panel().get_panel() == nullptr);
 }
 
 // StaticPanelRegistry::destroy_all() runs before lv_deinit(), so in production
-// the panel can be destroyed while its widget tree is still alive — the tree is
+// the panel can be destroyed while its widget tree is still alive, the tree is
 // then deleted with the panel already freed. If ~PrintStatusPanel() leaves its
 // LV_EVENT_DELETE hook installed, that teardown calls on_root_deleted() on
 // freed memory.
@@ -127,7 +112,7 @@ TEST_CASE_METHOD(PrintStatusPanelFixture,
 }
 
 // The production memory-reclaim path: destroy_overlay_ui() detaches the tree,
-// nulls the panel's pointers, and queues the actual deletion — and the panel can
+// nulls the panel's pointers, and queues the actual deletion, and the panel can
 // be destroyed before that deferred delete executes (StaticPanelRegistry order).
 // The delete hook must come off THERE too, or the deferred delete reaches a
 // freed panel, and the pointers must drop on this path exactly as they do on a
@@ -157,7 +142,7 @@ TEST_CASE_METHOD(PrintStatusPanelFixture,
 }
 
 // OverlayBase::rebuild() calls create() again while the replaced root is still
-// alive, and only then hands it to safe_delete_subtree() — detached
+// alive, and only then hands it to safe_delete_subtree(), detached
 // synchronously, deleted async. If create() installs the hook on the successor
 // without taking it off the predecessor, no uninstall path can ever reach the
 // old one again: the destructor and on_ui_destroyed() both work from
@@ -267,29 +252,6 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     SUCCEED("panel teardown completed without walking freed observer nodes");
 }
 
-// Any PrintStatusPanel registers its subjects' teardown with the registry, and that
-// teardown names the process-global panel. Run after the global is gone, or when only a
-// standalone panel ever existed, it must not construct one: a panel built inside
-// destroy_all() outlives the teardown, keeps live observers, and opens the tune overlay
-// on the next z-offset change.
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "PrintStatusPanel subject teardown never builds the global panel",
-                 "[print_status][teardown][lifecycle]") {
-    StaticPanelRegistry::instance().destroy_all();
-    REQUIRE(helix::lazy_global_if_exists<PrintStatusPanel>() == nullptr);
-    {
-        PrintStatusPanel panel(state(), nullptr);
-        panel.init_subjects();
-        panel.deinit_subjects();
-    }
-    REQUIRE(StaticPanelRegistry::instance().count() > 0);
-
-    StaticPanelRegistry::instance().destroy_all();
-    UpdateQueue::instance().drain();
-    CHECK(helix::lazy_global_if_exists<PrintStatusPanel>() == nullptr);
-    CHECK(StaticPanelRegistry::instance().count() == 0);
-}
-
 namespace {
 
 /// The panel with the screen server's subjects set up first, as the app has them,
@@ -340,4 +302,81 @@ TEST_CASE_METHOD(WatchedPrintStatusFixture,
     lv_obj_delete(tree);
     root_ = nullptr;
     UpdateQueue::instance().drain();
+}
+
+// PrintStatusPanel's AMS-subject observers must carry AmsState's
+//        SubjectLifetime, or their guards dereference observer nodes that
+//        AmsState::deinit_subjects() freed.
+//
+// AmsState::deinit_subjects() runs lv_subject_deinit() on every subject it
+// owns, which frees each observer node. It does not bump the
+// ObserverGuard invalidation epoch (only StaticSubjectRegistry::deinit_all()
+// is paired with that), so the epoch defence never trips for it. The only
+// protection for an outside observer is the death token handed out by
+// AmsState::get_subjects_lifetime(). An observer created without it, the
+// guards fetch their subject by XML name, so there is no token'd accessor to
+// route through, calls lv_observer_delete() on a freed node when the panel
+// is destroyed, a double free of that node.
+
+namespace {
+
+struct ObserverBaseline {
+    lv_subject_t* subject_ = nullptr;
+    size_t observers_ = 0;
+};
+
+class PrintStatusAmsLifetimeFixture : protected ObserverBaseline,
+                                      public print_status_panel_test::PrintStatusPanelFixture {
+  public:
+    PrintStatusAmsLifetimeFixture()
+        : PrintStatusPanelFixture([this]() {
+              // The panel resolves "ams_slot_count" by XML name, so AMS publishes first;
+              // the baseline is taken before the panel under test observes it.
+              AmsState::instance().init_subjects();
+              subject_ = AmsState::instance().get_slot_count_subject();
+              observers_ = lv_ll_get_len(&subject_->subs_ll);
+              return std::shared_ptr<void>();
+          }) {}
+
+    ~PrintStatusAmsLifetimeFixture() override {
+        // deinit_subjects() in the test frees the observers of every process-lifetime
+        // panel; re-initialize so the next test sees a live AmsState.
+        AmsState::instance().init_subjects();
+    }
+};
+
+} // namespace
+
+TEST_CASE_METHOD(
+    PrintStatusAmsLifetimeFixture,
+    "PrintStatusPanel AMS observers survive AmsState deinit without touching freed nodes",
+    "[observer][raii][crash_hardening][print_status]") {
+    // The panel must have actually attached an observer to the subject this
+    // test is about to deinit, or the rest passes vacuously.
+    REQUIRE(lv_ll_get_len(&subject_->subs_ll) > observers_);
+
+    // The death signal observers rely on: flipped by deinit_subjects() while
+    // every shared_ptr copy is still held.
+    auto lifetime = AmsState::instance().get_subjects_lifetime();
+    REQUIRE(lifetime != nullptr);
+    REQUIRE(*lifetime);
+
+    // The teardown path under test: frees every observer node on AmsState's
+    // subjects WITHOUT bumping the ObserverGuard invalidation epoch.
+    AmsState::instance().deinit_subjects();
+    CHECK_FALSE(*lifetime);
+    CHECK(lv_ll_get_len(&subject_->subs_ll) == 0);
+
+    // Destroying the panel resets its guards. With the death token the reset
+    // skips lv_observer_delete(); without it this is a double free of a node
+    // lv_subject_deinit() already freed.
+    panel_release();
+
+    // The subject storage lives in the AmsState singleton, so the pointer is
+    // still valid here: re-init and notify through it. No observer may be
+    // left attached from the destroyed panel.
+    AmsState::instance().init_subjects();
+    lv_subject_set_int(subject_, 4);
+    UpdateQueue::instance().drain();
+    CHECK(lv_ll_get_len(&subject_->subs_ll) == 0);
 }

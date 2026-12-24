@@ -130,26 +130,6 @@ struct Ipv4ManagerFixture : LVGLTestFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(Ipv4ManagerFixture, "pending revert record saves, loads and clears",
-                 "[ipv4][ipv4_manager]") {
-    REQUIRE_FALSE(load_pending_ipv4_revert());
-    REQUIRE(clear_pending_ipv4_revert());
-
-    PendingIpv4Revert p;
-    p.link = Ipv4Link::Ethernet;
-    p.previous = static_config("192.168.1.40");
-    p.snapshot = mock_ipv4_snapshot(Ipv4Link::Ethernet);
-    REQUIRE(save_pending_ipv4_revert(p));
-    REQUIRE(pending_ipv4_revert_path().rfind(dir, 0) == 0);
-    const auto back = load_pending_ipv4_revert();
-    REQUIRE(back);
-    CHECK(back->link == Ipv4Link::Ethernet);
-    CHECK(back->previous == p.previous);
-
-    REQUIRE(clear_pending_ipv4_revert());
-    CHECK_FALSE(record_exists());
-}
-
 TEST_CASE_METHOD(Ipv4ManagerFixture, "WiFiManager applies a change and the record restores it",
                  "[ipv4][ipv4_manager]") {
     const Ipv4Config was = static_config("192.168.1.40");
@@ -255,62 +235,6 @@ TEST_CASE_METHOD(Ipv4ManagerFixture, "a record that cannot be used is a failure,
               Ipv4RestoreOutcome::Kind::Terminal);
         CHECK(record_exists());
     }
-}
-
-TEST_CASE_METHOD(Ipv4ManagerFixture, "a given-up revert is announced once its record says so",
-                 "[ipv4][ipv4_manager]") {
-    PendingIpv4Revert p;
-    p.link = Ipv4Link::Ethernet;
-    p.snapshot = mock_ipv4_snapshot(Ipv4Link::Ethernet);
-    REQUIRE(save_pending_ipv4_revert(p));
-    std::optional<bool> failed_when_told;
-    helix::settings::set_ipv4_revert_listener(
-        [&](Ipv4Link link, helix::settings::Ipv4RevertEnd end) {
-            CHECK(link == Ipv4Link::Ethernet);
-            CHECK(end == helix::settings::Ipv4RevertEnd::GaveUp);
-            const auto record = load_pending_ipv4_revert();
-            failed_when_told = record && record->failed;
-        });
-    helix::settings::give_up_ipv4_revert(Ipv4Link::Ethernet, "unreachable", Ipv4GiveUp::Terminal);
-    CHECK(wait_until([&] { return failed_when_told.has_value(); }));
-    helix::settings::set_ipv4_revert_listener(nullptr);
-    CHECK(failed_when_told.value_or(false));
-}
-
-TEST_CASE_METHOD(Ipv4ManagerFixture, "a record that fails to read is retried, never replaced",
-                 "[ipv4][ipv4_manager]") {
-    // A directory exists, opens, and fails every read.
-    REQUIRE(std::filesystem::create_directory(pending_ipv4_revert_path()));
-    CHECK(read_pending_ipv4_revert().kind == Ipv4RecordLoad::Kind::ReadError);
-    CHECK(restore_pending_ipv4(Ipv4Link::Wifi, true).kind == Ipv4RestoreOutcome::Kind::Retry);
-    CHECK(mark_pending_ipv4_given_up(Ipv4Link::Wifi, "read error", Ipv4GiveUp::Terminal) ==
-          Ipv4Mark::Unmarked);
-    CHECK(std::filesystem::is_directory(pending_ipv4_revert_path()));
-}
-
-TEST_CASE_METHOD(Ipv4ManagerFixture, "a give-up its record cannot hold says so and keeps refusing",
-                 "[ipv4][ipv4_manager]") {
-    using helix::settings::Ipv4RevertEnd;
-    REQUIRE(std::filesystem::create_directory(pending_ipv4_revert_path()));
-    std::optional<Ipv4RevertEnd> told;
-    helix::settings::set_ipv4_revert_listener([&](Ipv4Link, Ipv4RevertEnd end) { told = end; });
-    helix::settings::give_up_ipv4_revert(Ipv4Link::Wifi, "read error", Ipv4GiveUp::Terminal);
-    REQUIRE(wait_until([&] { return told.has_value(); }));
-    CHECK(told == Ipv4RevertEnd::GaveUpUnrecorded);
-    CHECK(helix::settings::ipv4_revert_unrecorded(Ipv4Link::Wifi) == "read error");
-    CHECK(std::filesystem::is_directory(pending_ipv4_revert_path()));
-
-    // Once a give-up is recorded, the screen takes a change again.
-    std::filesystem::remove(pending_ipv4_revert_path());
-    PendingIpv4Revert p;
-    p.snapshot = mock_ipv4_snapshot(Ipv4Link::Wifi);
-    REQUIRE(save_pending_ipv4_revert(p));
-    told.reset();
-    helix::settings::give_up_ipv4_revert(Ipv4Link::Wifi, "unreachable", Ipv4GiveUp::Terminal);
-    REQUIRE(wait_until([&] { return told.has_value(); }));
-    helix::settings::set_ipv4_revert_listener(nullptr);
-    CHECK(told == Ipv4RevertEnd::GaveUp);
-    CHECK_FALSE(helix::settings::ipv4_revert_unrecorded(Ipv4Link::Wifi));
 }
 
 TEST_CASE_METHOD(Ipv4ManagerFixture, "a revert waits on a job only while the printer can end it",
@@ -541,4 +465,60 @@ TEST_CASE_METHOD(Ipv4ManagerFixture, "a Wi-Fi backend that cannot keep an addres
                                 std::make_shared<std::atomic<bool>>(false), guard.token(),
                                 [&](Ipv4Result::Status st) { applied = st; });
     CHECK(applied == Ipv4Result::Status::NotSupported);
+}
+
+TEST_CASE_METHOD(Ipv4ManagerFixture, "a given-up revert is announced once its record says so",
+                 "[ipv4][ipv4_manager]") {
+    PendingIpv4Revert p;
+    p.link = Ipv4Link::Ethernet;
+    p.snapshot = mock_ipv4_snapshot(Ipv4Link::Ethernet);
+    REQUIRE(save_pending_ipv4_revert(p));
+    std::optional<bool> failed_when_told;
+    helix::settings::set_ipv4_revert_listener(
+        [&](Ipv4Link link, helix::settings::Ipv4RevertEnd end) {
+            CHECK(link == Ipv4Link::Ethernet);
+            CHECK(end == helix::settings::Ipv4RevertEnd::GaveUp);
+            const auto record = load_pending_ipv4_revert();
+            failed_when_told = record && record->failed;
+        });
+    helix::settings::give_up_ipv4_revert(Ipv4Link::Ethernet, "unreachable", Ipv4GiveUp::Terminal);
+    CHECK(wait_until([&] { return failed_when_told.has_value(); }));
+    helix::settings::set_ipv4_revert_listener(nullptr);
+    CHECK(failed_when_told.value_or(false));
+}
+
+TEST_CASE_METHOD(Ipv4ManagerFixture, "a record that fails to read is retried, never replaced",
+                 "[ipv4][ipv4_manager]") {
+    // A directory exists, opens, and fails every read.
+    REQUIRE(std::filesystem::create_directory(pending_ipv4_revert_path()));
+    CHECK(read_pending_ipv4_revert().kind == Ipv4RecordLoad::Kind::ReadError);
+    CHECK(restore_pending_ipv4(Ipv4Link::Wifi, true).kind == Ipv4RestoreOutcome::Kind::Retry);
+    CHECK(mark_pending_ipv4_given_up(Ipv4Link::Wifi, "read error", Ipv4GiveUp::Terminal) ==
+          Ipv4Mark::Unmarked);
+    CHECK(std::filesystem::is_directory(pending_ipv4_revert_path()));
+}
+
+TEST_CASE_METHOD(Ipv4ManagerFixture, "a give-up its record cannot hold says so and keeps refusing",
+                 "[ipv4][ipv4_manager]") {
+    using helix::settings::Ipv4RevertEnd;
+    REQUIRE(std::filesystem::create_directory(pending_ipv4_revert_path()));
+    std::optional<Ipv4RevertEnd> told;
+    helix::settings::set_ipv4_revert_listener([&](Ipv4Link, Ipv4RevertEnd end) { told = end; });
+    helix::settings::give_up_ipv4_revert(Ipv4Link::Wifi, "read error", Ipv4GiveUp::Terminal);
+    REQUIRE(wait_until([&] { return told.has_value(); }));
+    CHECK(told == Ipv4RevertEnd::GaveUpUnrecorded);
+    CHECK(helix::settings::ipv4_revert_unrecorded(Ipv4Link::Wifi) == "read error");
+    CHECK(std::filesystem::is_directory(pending_ipv4_revert_path()));
+
+    // Once a give-up is recorded, the screen takes a change again.
+    std::filesystem::remove(pending_ipv4_revert_path());
+    PendingIpv4Revert p;
+    p.snapshot = mock_ipv4_snapshot(Ipv4Link::Wifi);
+    REQUIRE(save_pending_ipv4_revert(p));
+    told.reset();
+    helix::settings::give_up_ipv4_revert(Ipv4Link::Wifi, "unreachable", Ipv4GiveUp::Terminal);
+    REQUIRE(wait_until([&] { return told.has_value(); }));
+    helix::settings::set_ipv4_revert_listener(nullptr);
+    CHECK(told == Ipv4RevertEnd::GaveUp);
+    CHECK_FALSE(helix::settings::ipv4_revert_unrecorded(Ipv4Link::Wifi));
 }

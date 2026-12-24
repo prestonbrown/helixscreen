@@ -164,47 +164,6 @@ using helix::ui::SaverTestAccess;
 using helix::ui::ScopedGlobalRefreshHold;
 using helix::ui::SimSaverTestAccess;
 
-class FlyingToasterScreensaverTestAccess {
-  public:
-    struct Sprite {
-        lv_obj_t* img;
-        bool is_toaster;
-        int32_t start_x;
-        int32_t start_y;
-        int32_t fly_ms;
-        int32_t delay_ms;
-    };
-
-    static std::vector<Sprite> sprites(const FlyingToasterScreensaver& ss) {
-        std::vector<Sprite> out;
-        for (const auto& obj : ss.m_objects) {
-            out.push_back(
-                {obj.img, obj.is_toaster, obj.start_x, obj.start_y, obj.fly_ms, obj.delay_ms});
-        }
-        return out;
-    }
-
-    static bool frames_decoded(const FlyingToasterScreensaver& ss) {
-        for (const auto* buf : ss.m_decoded_frames) {
-            if (!buf) {
-                return false;
-            }
-        }
-        return true;
-    }
-
-    /// Index of the wing frame `img` shows, or -1 when it shows none of them (toast).
-    static int frame_of(const FlyingToasterScreensaver& ss, lv_obj_t* img) {
-        const void* src = lv_image_get_src(img);
-        for (size_t i = 0; i < std::size(ss.m_decoded_frames); i++) {
-            if (src == ss.m_decoded_frames[i]) {
-                return static_cast<int>(i);
-            }
-        }
-        return -1;
-    }
-};
-
 class StarfieldScreensaverTestAccess {
   public:
     struct StarState {
@@ -265,28 +224,6 @@ class PipesScreensaverTestAccess {
     static std::array<helix::ui::PipeState, helix::ui::kPipesActive>
     pipes(const PipesScreensaver& ss) {
         return ss.sim_.screen().pipes();
-    }
-
-    /// True when both savers hold the same grid occupancy (every node), pipes, view and phase.
-    static bool same_scene(const PipesScreensaver& a, const PipesScreensaver& b) {
-        const helix::ui::PipesGrid& ga = a.sim_.screen().grid();
-        const helix::ui::PipesGrid& gb = b.sim_.screen().grid();
-        const helix::ui::PipeGridDims da = ga.dims();
-        const helix::ui::PipeGridDims db = gb.dims();
-        if (da.x != db.x || da.y != db.y || da.z != db.z) {
-            return false;
-        }
-        for (int z = 0; z < da.z; z++) {
-            for (int y = 0; y < da.y; y++) {
-                for (int x = 0; x < da.x; x++) {
-                    if (ga.empty({x, y, z}) != gb.empty({x, y, z})) {
-                        return false;
-                    }
-                }
-            }
-        }
-        return pipes(a) == pipes(b) && a.sim_.yrot_deg() == b.sim_.yrot_deg() &&
-               a.sim_.phase() == b.sim_.phase();
     }
 };
 

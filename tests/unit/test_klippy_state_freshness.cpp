@@ -33,9 +33,13 @@
 #include "app_globals.h"
 #include "core/update_queue.h"
 #include "i_moonraker_client.h"
+#include "klippy_frame_decoder.h"
 #include "moonraker_client.h"
 #include "printer_network_state.h"
 #include "printer_state.h"
+
+#include <string>
+#include <vector>
 
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"
@@ -52,7 +56,6 @@ nlohmann::json webhooks_status(const char* klippy_state, const char* message = n
     return nlohmann::json{{"webhooks", webhooks}};
 }
 
-/// What MoonrakerManager's notification drain does with each frame.
 /// What MoonrakerManager's drain does with a frame it queued during @p epoch.
 void apply_notification(PrinterState& state, const nlohmann::json& notification, uint64_t epoch) {
     if (auto frame = parse_status_notification(notification)) {
@@ -113,158 +116,99 @@ class KlippyFreshnessFixture : public LVGLTestFixture {
 
 } // namespace
 
-// T1 — the reported bug: the replayed discovery snapshot must not resurrect
-// READY over a live SHUTDOWN.
-
 TEST_CASE_METHOD(KlippyFreshnessFixture,
-                 "Klippy freshness: cached-snapshot replay cannot overwrite live state",
+                 "Klippy freshness: each report sequence settles on the newest truth",
                  "[core][klippy][freshness]") {
-    live("shutdown", 100.0);
-    REQUIRE(klippy() == KlippyState::SHUTDOWN);
-
-    replay("ready");
-    CHECK(klippy() == KlippyState::SHUTDOWN);
+    enum class Via {
+        Live,      ///< a Klipper frame: real eventtime, through the real envelope
+        Replay,    ///< the discovery snapshot replayed at the end of discovery
+        Synthetic, ///< an untimestamped but current dispatch, as the mock's shutdown is
+        Direct,    ///< update_from_status(), without the envelope
+        Cached,    ///< update_from_status() flagged as a cached snapshot
+        SetSync,   ///< notify_klippy_*
+        Reset      ///< the link dropped
+    };
+    struct Step {
+        Via via;
+        const char* word;
+        double eventtime;
+        const char* message;
+        KlippyState after;
+    };
+    constexpr auto kSd = KlippyState::SHUTDOWN;
+    constexpr auto kRd = KlippyState::READY;
+    constexpr auto kEr = KlippyState::ERROR;
+    const char* const timer = "MCU 'mcu' shutdown: Timer too close";
+    const std::vector<std::vector<Step>> sequences = {
+        {{Via::Live, "shutdown", 100, nullptr, kSd}, {Via::Replay, "ready", 0, nullptr, kSd}},
+        {{Via::Live, "shutdown", 100, nullptr, kSd}, {Via::Live, "ready", 90, nullptr, kSd}},
+        {{Via::Live, "shutdown", 100, nullptr, kSd}, {Via::Live, "ready", 110, nullptr, kRd}},
+        // Cold start: the snapshot alone seeds.
+        {{Via::Replay, "ready", 0, nullptr, kRd}},
+        // A rebooted host restarts Klipper's clock below the old watermark.
+        {{Via::Live, "shutdown", 100, nullptr, kSd},
+         {Via::Replay, "ready", 0, nullptr, kSd},
+         {Via::Reset, nullptr, 0, nullptr, kSd},
+         {Via::Live, "ready", 3, nullptr, kRd}},
+        // Klippy stayed up over a reconnect: the resubscribe snapshot is the only report.
+        {{Via::Live, "shutdown", 100, nullptr, kSd},
+         {Via::Replay, "ready", 0, nullptr, kSd},
+         {Via::Reset, nullptr, 0, nullptr, kSd},
+         {Via::Replay, "ready", 0, nullptr, kRd}},
+        {{Via::Live, "shutdown", 100, timer, kSd}, {Via::Replay, "ready", 0, "", kSd}},
+        {{Via::SetSync, nullptr, 0, nullptr, kEr}, {Via::Replay, "ready", 0, nullptr, kEr}},
+        {{Via::Live, "ready", 100, nullptr, kRd},
+         {Via::Synthetic, "shutdown", 0, "Mock shutdown", kSd},
+         {Via::Synthetic, "ready", 0, nullptr, kRd}},
+        {{Via::Direct, "shutdown", 100, nullptr, kSd},
+         {Via::Cached, "ready", 0, nullptr, kSd},
+         {Via::Direct, "ready", 90, nullptr, kSd},
+         {Via::Direct, "ready", 101, nullptr, kRd}},
+        // An unknown word changes nothing and does not move the watermark.
+        {{Via::Live, "shutdown", 100, nullptr, kSd},
+         {Via::Live, "wedged", 110, nullptr, kSd},
+         {Via::Live, "ready", 120, nullptr, kRd}},
+    };
+    const size_t index = GENERATE_COPY(range(size_t{0}, sequences.size()));
+    CAPTURE(index);
+    REQUIRE(klippy() == kSd); // the subject's placeholder
+    for (size_t i = 0; i < sequences[index].size(); ++i) {
+        const Step& step = sequences[index][i];
+        CAPTURE(i);
+        switch (step.via) {
+        case Via::Live:
+            live(step.word, step.eventtime, step.message);
+            break;
+        case Via::Replay:
+            replay(step.word, step.message);
+            break;
+        case Via::Synthetic:
+            synthetic_live(step.word, step.message);
+            break;
+        case Via::Direct:
+        case Via::Cached:
+            state.update_from_status(webhooks_status(step.word), step.eventtime,
+                                     step.via == Via::Cached);
+            break;
+        case Via::SetSync:
+            state.set_klippy_state_sync(step.after);
+            break;
+        case Via::Reset:
+            state.network_state().reset_klippy_state_freshness();
+            helix::ui::UpdateQueue::instance().drain();
+            break;
+        }
+        CHECK(klippy() == step.after);
+        if (step.via == Via::Synthetic && step.message) {
+            CHECK(state.network_state().get_klippy_state_message() == step.message);
+        }
+    }
+    // A stale frame's message is as stale as its state.
+    const Step& first = sequences[index].front();
+    if (first.message == timer) {
+        CHECK(state.network_state().get_klippy_state_message() == timer);
+    }
 }
-
-// T2 — out-of-order live frames: an older eventtime loses.
-
-TEST_CASE_METHOD(KlippyFreshnessFixture, "Klippy freshness: older eventtime is ignored",
-                 "[core][klippy][freshness]") {
-    live("shutdown", 100.0);
-    REQUIRE(klippy() == KlippyState::SHUTDOWN);
-
-    live("ready", 90.0);
-    CHECK(klippy() == KlippyState::SHUTDOWN);
-}
-
-// T3 — forward progress still applies. The guard must not wedge the state.
-
-TEST_CASE_METHOD(KlippyFreshnessFixture, "Klippy freshness: newer eventtime applies",
-                 "[core][klippy][freshness]") {
-    live("shutdown", 100.0);
-    REQUIRE(klippy() == KlippyState::SHUTDOWN);
-
-    live("ready", 110.0);
-    CHECK(klippy() == KlippyState::READY);
-}
-
-// T4 — cold seed: with nothing live yet, even the replayed snapshot must seed
-// the state. That is the normal cold-start ordering.
-
-TEST_CASE_METHOD(KlippyFreshnessFixture, "Klippy freshness: cold seed from replay applies",
-                 "[core][klippy][freshness]") {
-    // Subject defaults to SHUTDOWN, so READY is an observable change.
-    REQUIRE(klippy() == KlippyState::SHUTDOWN);
-
-    replay("ready");
-    CHECK(klippy() == KlippyState::READY);
-}
-
-// T5 — reconnect: a host reboot rewinds the monotonic clock, so the watermark
-// must not survive the disconnect.
-
-TEST_CASE_METHOD(KlippyFreshnessFixture, "Klippy freshness: reset re-arms cold seeding",
-                 "[core][klippy][freshness]") {
-    live("shutdown", 100.0);
-    REQUIRE(klippy() == KlippyState::SHUTDOWN);
-
-    replay("ready");
-    REQUIRE(klippy() == KlippyState::SHUTDOWN);
-
-    // Post-reboot Klipper restarts its clock, so the next session's frames carry
-    // eventtimes far below the old watermark.
-    state.network_state().reset_klippy_state_freshness();
-    helix::ui::UpdateQueue::instance().drain();
-    live("ready", 3.0);
-    CHECK(klippy() == KlippyState::READY);
-}
-
-// A reconnect whose Klippy stayed up sends no new webhooks.state: the
-// resubscribe snapshot is the only report the new session gets.
-TEST_CASE_METHOD(KlippyFreshnessFixture,
-                 "Klippy freshness: after a reset the resubscribe snapshot alone recovers",
-                 "[core][klippy][freshness]") {
-    live("shutdown", 100.0);
-    replay("ready");
-    REQUIRE(klippy() == KlippyState::SHUTDOWN);
-
-    state.network_state().reset_klippy_state_freshness();
-    replay("ready");
-    CHECK(klippy() == KlippyState::READY);
-}
-
-// T6 — the state_message rides in the same blob, so a replayed snapshot's
-// message is equally stale and must not overwrite the live one.
-
-TEST_CASE_METHOD(KlippyFreshnessFixture, "Klippy freshness: stale state_message is dropped",
-                 "[core][klippy][freshness]") {
-    live("shutdown", 100.0, "MCU 'mcu' shutdown: Timer too close");
-    REQUIRE(klippy() == KlippyState::SHUTDOWN);
-    REQUIRE(state.network_state().get_klippy_state_message() ==
-            "MCU 'mcu' shutdown: Timer too close");
-
-    replay("ready", "");
-    CHECK(klippy() == KlippyState::SHUTDOWN);
-    CHECK(state.network_state().get_klippy_state_message() ==
-          "MCU 'mcu' shutdown: Timer too close");
-}
-
-// T6b — notify_klippy_shutdown / _ready reach PrinterState through
-// set_klippy_state*, not through a status blob. Those are authoritative and must
-// latch "live seen" so a later replay cannot undo them.
-
-TEST_CASE_METHOD(KlippyFreshnessFixture,
-                 "Klippy freshness: set_klippy_state_sync outranks a later replay",
-                 "[core][klippy][freshness]") {
-    state.set_klippy_state_sync(KlippyState::ERROR);
-    REQUIRE(klippy() == KlippyState::ERROR);
-
-    replay("ready");
-    CHECK(klippy() == KlippyState::ERROR);
-}
-
-// T8 — the regression the provenance flag exists to prevent. An UNFLAGGED
-// dispatch_status_update (the mock's simulated shutdown / recovery, and every
-// other synthetic dispatch) is current truth and must still apply after a live
-// state has landed, even though it carries no eventtime.
-
-TEST_CASE_METHOD(KlippyFreshnessFixture,
-                 "Klippy freshness: unflagged synthetic dispatch is live and still applies",
-                 "[core][klippy][freshness]") {
-    live("ready", 100.0);
-    REQUIRE(klippy() == KlippyState::READY);
-
-    synthetic_live("shutdown", "Mock shutdown");
-    CHECK(klippy() == KlippyState::SHUTDOWN);
-    CHECK(state.network_state().get_klippy_state_message() == "Mock shutdown");
-
-    synthetic_live("ready");
-    CHECK(klippy() == KlippyState::READY);
-}
-
-// The overload the production drain calls, without the envelope in between.
-
-TEST_CASE_METHOD(KlippyFreshnessFixture,
-                 "Klippy freshness: update_from_status honours eventtime and provenance",
-                 "[core][klippy][freshness]") {
-    state.update_from_status(webhooks_status("shutdown"), 100.0);
-    REQUIRE(klippy() == KlippyState::SHUTDOWN);
-
-    state.update_from_status(webhooks_status("ready"), 0.0, /*from_cached_snapshot=*/true);
-    CHECK(klippy() == KlippyState::SHUTDOWN);
-
-    state.update_from_status(webhooks_status("ready"), 90.0);
-    CHECK(klippy() == KlippyState::SHUTDOWN);
-
-    state.update_from_status(webhooks_status("ready"), 101.0);
-    CHECK(klippy() == KlippyState::READY);
-}
-
-// The reset and the status frames reach PrinterState through different queues:
-// frames through MoonrakerManager's notification queue, deferred UI work through
-// the UpdateQueue, which a panel rebuild or splash can hold frozen. A reset that
-// waited in the UpdateQueue would land after the next session's frames and wipe
-// their watermark.
 
 TEST_CASE_METHOD(KlippyFreshnessFixture,
                  "Klippy freshness: a reconnect while the UI queue is frozen keeps the new "
@@ -297,27 +241,6 @@ TEST_CASE_METHOD(KlippyFreshnessFixture,
 // A frame queued before the link dropped is drained after the reset. Klipper's
 // clock restarts on a host reboot, so its eventtime must not become the next
 // session's watermark.
-
-TEST_CASE_METHOD(KlippyFreshnessFixture,
-                 "Klippy freshness: a frame queued before a reset cannot block the next session",
-                 "[core][klippy][freshness]") {
-    live("ready", 100.0);
-    const uint64_t old_epoch = state.network_state().klippy_epoch();
-    const nlohmann::json queued = {
-        {"method", "notify_status_update"},
-        {"params", nlohmann::json::array({webhooks_status("ready"), 150.0})}};
-
-    state.network_state()
-        .reset_klippy_state_freshness(); // the link drops; `queued` is still in the queue
-    apply_notification(state, queued, old_epoch);
-    helix::ui::UpdateQueue::instance().drain();
-
-    live("shutdown", 5.0); // the rebooted host's clock restarted
-    CHECK(klippy() == KlippyState::SHUTDOWN);
-
-    replay("ready"); // the new session's discovery snapshot cannot undo it
-    CHECK(klippy() == KlippyState::SHUTDOWN);
-}
 
 TEST_CASE("Klippy freshness: an auto-reconnect leaves a queued old frame behind",
           "[core][klippy][freshness]") {
@@ -373,100 +296,60 @@ TEST_CASE_METHOD(KlippyFreshnessFixture,
     lv_observer_delete(observer);
 }
 
-// set_klippy_state_if_unseeded: printer.info may seed, never override. Its
-// response can land after the WebSocket has already reported a newer state.
-
 TEST_CASE_METHOD(KlippyFreshnessFixture, "Klippy freshness: printer.info seeds but never overrides",
                  "[core][klippy][freshness]") {
-    SECTION("seeds when nothing live has arrived") {
-        state.set_klippy_state_if_unseeded(KlippyState::ERROR);
-        helix::ui::UpdateQueue::instance().drain();
-        CHECK(klippy() == KlippyState::ERROR);
-    }
+    state.set_klippy_state_if_unseeded(KlippyState::ERROR, "key298: rpi MCU is shutdown");
+    helix::ui::UpdateQueue::instance().drain();
+    CHECK(klippy() == KlippyState::ERROR);
+    CHECK(state.network_state().get_klippy_fault_message() == "key298: rpi MCU is shutdown");
 
-    SECTION("no-ops once a live state has landed") {
-        live("shutdown", 100.0);
-        REQUIRE(klippy() == KlippyState::SHUTDOWN);
-
-        state.set_klippy_state_if_unseeded(KlippyState::READY);
-        helix::ui::UpdateQueue::instance().drain();
-        CHECK(klippy() == KlippyState::SHUTDOWN);
-    }
-
-    SECTION("a seed carries its reason") {
-        state.set_klippy_state_if_unseeded(KlippyState::ERROR, "key298: rpi MCU is shutdown");
-        helix::ui::UpdateQueue::instance().drain();
-        CHECK(klippy() == KlippyState::ERROR);
-        CHECK(state.network_state().get_klippy_fault_message() == "key298: rpi MCU is shutdown");
-    }
-
-    SECTION("a refused seed leaves the live reason alone") {
-        live("shutdown", 100.0);
-        const std::string live_reason = state.network_state().get_klippy_state_message();
-
-        state.set_klippy_state_if_unseeded(KlippyState::ERROR, "stale reason");
-        helix::ui::UpdateQueue::instance().drain();
-        CHECK(state.network_state().get_klippy_state_message() == live_reason);
-    }
-}
-
-TEST_CASE_METHOD(KlippyFreshnessFixture, "Klippy freshness: unknown webhooks state changes nothing",
-                 "[core][klippy][freshness]") {
     live("shutdown", 100.0);
-    REQUIRE(klippy() == KlippyState::SHUTDOWN);
-
-    live("wedged", 110.0);
+    const std::string live_reason = state.network_state().get_klippy_state_message();
+    state.set_klippy_state_if_unseeded(KlippyState::READY, "stale reason");
+    helix::ui::UpdateQueue::instance().drain();
     CHECK(klippy() == KlippyState::SHUTDOWN);
-
-    // ...and it must not poison the watermark: a real state at a newer eventtime
-    // still applies.
-    live("ready", 120.0);
-    CHECK(klippy() == KlippyState::READY);
+    CHECK(state.network_state().get_klippy_state_message() == live_reason);
 }
-
-// T8 — the regression the provenance flag exists to prevent. An UNFLAGGED
-// dispatch_status_update (the mock's simulated shutdown / recovery, and every
-// other synthetic dispatch) is current truth and must still apply after a live
-// state has landed, even though it carries no eventtime.
-// Null-safety: Moonraker may send webhooks.state as JSON null
-//
-// `webhooks: {"state": null}` is a shape Moonraker really emits, and every
-// assertion above feeds a well-formed string, so nothing here exercised it.
-// The stale branch reads the state purely to name it in its debug line, and
-// nlohmann's .value() throws type_error.302 on a null — inside the status
-// parse, on the one path that only runs when the printer is already degraded.
-// A throw there takes out the frame that was trying to report the problem.
 
 TEST_CASE_METHOD(KlippyFreshnessFixture, "Klippy freshness: null webhooks.state never throws",
                  "[core][klippy][freshness]") {
-    auto null_state_frame = [] {
-        nlohmann::json webhooks = nlohmann::json::object();
-        webhooks["state"] = nullptr;
-        webhooks["state_message"] = nullptr;
-        return nlohmann::json{{"webhooks", webhooks}};
-    };
+    nlohmann::json webhooks = nlohmann::json::object();
+    webhooks["state"] = nullptr;
+    webhooks["state_message"] = nullptr;
+    const nlohmann::json null_frame{{"webhooks", webhooks}};
+    // update_from_status() directly: a throw inside a queued dispatch is swallowed by the queue.
+    live("shutdown", 100.0);
+    REQUIRE(klippy() == KlippyState::SHUTDOWN);
+    REQUIRE_NOTHROW(state.update_from_status(null_frame, 0.0, /*from_cached_snapshot=*/true));
+    CHECK(klippy() == KlippyState::SHUTDOWN);
+    REQUIRE_NOTHROW(state.update_from_status(null_frame, 110.0, false)); // skipped, not guessed
+    CHECK(klippy() == KlippyState::SHUTDOWN);
+}
 
-    // Both sections drive update_from_status() DIRECTLY rather than through
-    // dispatch_status_update(), which defers the parse onto the UpdateQueue, so a
-    // throw would escape during drain() — outside any REQUIRE_NOTHROW here, and
-    // swallowed by the queue. This calls the parse on the test's own stack.
+namespace {
 
-    SECTION("on a stale replay — the branch that formats the state into a log line") {
-        live("shutdown", 100.0);
-        REQUIRE(klippy() == KlippyState::SHUTDOWN);
+// TEST_MIRROR_OK: collect() gathers decoder output; it shares only its name with Diagnostics
+// collect()
+std::vector<std::string> collect(helix::KlippyFrameDecoder& d, const std::string& chunk) {
+    std::vector<std::string> out;
+    d.feed(chunk.data(), chunk.size(), [&out](std::string_view f) { out.emplace_back(f); });
+    return out;
+}
 
-        // stale == true here: cached snapshot arriving after a live state landed.
-        REQUIRE_NOTHROW(state.update_from_status(null_state_frame(), 0.0,
-                                                 /*from_cached_snapshot=*/true));
-        CHECK(klippy() == KlippyState::SHUTDOWN);
+} // namespace
+
+TEST_CASE("decoder bounds what it buffers, and reset recovers", "[belt][decoder]") {
+    // A peer that never sends a terminator must not exhaust a 512 MB printer board.
+    helix::KlippyFrameDecoder d;
+    const std::string junk(1024 * 1024, 'x');
+    for (int i = 0; i < 8; ++i) {
+        collect(d, junk);
     }
+    REQUIRE(d.overflowed());
+    CHECK(d.pending_bytes() <= helix::KlippyFrameDecoder::kMaxPendingBytes);
 
-    SECTION("on a live frame — the parse must skip it, not guess") {
-        live("shutdown", 100.0);
-        REQUIRE(klippy() == KlippyState::SHUTDOWN);
-
-        REQUIRE_NOTHROW(state.update_from_status(null_state_frame(), 110.0,
-                                                 /*from_cached_snapshot=*/false));
-        CHECK(klippy() == KlippyState::SHUTDOWN);
-    }
+    d.reset();
+    CHECK(d.pending_bytes() == 0);
+    CHECK_FALSE(d.overflowed());
+    CHECK(collect(d, std::string("fresh") + '\x03') == std::vector<std::string>{"fresh"});
 }

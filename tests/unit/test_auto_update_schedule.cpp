@@ -1,10 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-/**
- * @file test_auto_update_schedule.cpp
- * @brief Automatic updates (#1304): the scheduling rule and UpdateChecker's tick.
- *
- * Run with: ./build/bin/helix-tests "[auto_update]"
- */
+//
+// Automatic updates (#1304): the scheduling rule and UpdateChecker's tick.
 
 #include "../lvgl_test_fixture.h"
 #include "app_globals.h"
@@ -81,88 +77,76 @@ TEST_CASE("Auto-update window: membership, edges and midnight wrap", "[auto_upda
     CHECK_FALSE(in_nightly_window(24 * 60, three_am));
 }
 
-TEST_CASE("Auto-update mode: Install overnight runs only where it is offered", "[auto_update]") {
+TEST_CASE("Auto-update decision: installs only when every condition holds",
+          "[auto_update][rollback]") {
+    using Decision = AutoUpdateDecision;
+    struct Row {
+        const char* name;
+        void (*change)(AutoUpdateInputs&);
+        Decision decision;
+    };
+    const Row rows[] = {
+        {"everything met", [](AutoUpdateInputs&) {}, Decision::InstallNow},
+        {"nothing available", [](AutoUpdateInputs& in) { in.update_available = false; },
+         Decision::Wait},
+        {"Off", [](AutoUpdateInputs& in) { in.mode = AutoUpdateMode::Off; }, Decision::Wait},
+        {"Download and ask, mid-day, printing",
+         [](AutoUpdateInputs& in) {
+             in.mode = AutoUpdateMode::DownloadAndAsk;
+             in.local_minute_of_day = kNoon;
+             in.lifecycle = PrintState::Printing;
+         },
+         Decision::Download},
+        {"outside the window", [](AutoUpdateInputs& in) { in.local_minute_of_day = kThreeAm - 1; },
+         Decision::Wait},
+        {"preparing", [](AutoUpdateInputs& in) { in.lifecycle = PrintState::Preparing; },
+         Decision::RetryTomorrow},
+        {"printing", [](AutoUpdateInputs& in) { in.lifecycle = PrintState::Printing; },
+         Decision::RetryTomorrow},
+        {"paused", [](AutoUpdateInputs& in) { in.lifecycle = PrintState::Paused; },
+         Decision::RetryTomorrow},
+        {"complete", [](AutoUpdateInputs& in) { in.lifecycle = PrintState::Complete; },
+         Decision::InstallNow},
+        {"cancelled", [](AutoUpdateInputs& in) { in.lifecycle = PrintState::Cancelled; },
+         Decision::InstallNow},
+        {"error", [](AutoUpdateInputs& in) { in.lifecycle = PrintState::Error; },
+         Decision::InstallNow},
+        {"power-loss resume pending", [](AutoUpdateInputs& in) { in.plr_pending = true; },
+         Decision::RetryTomorrow},
+        {"Klipper not ready", [](AutoUpdateInputs& in) { in.klippy_ready = false; },
+         Decision::Wait},
+        {"recent touch",
+         [](AutoUpdateInputs& in) { in.seconds_since_touch = kAutoUpdateIdleSeconds - 1; },
+         Decision::Wait},
+        {"busy outranks a recent touch",
+         [](AutoUpdateInputs& in) {
+             in.seconds_since_touch = 0;
+             in.lifecycle = PrintState::Printing;
+         },
+         Decision::RetryTomorrow},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        auto in = ready_to_install();
+        row.change(in);
+        CHECK(decide_auto_update(in) == row.decision);
+    }
+
+    // Install overnight runs only where it is offered; an unknown stored value asks.
     const int overnight = static_cast<int>(AutoUpdateMode::InstallOvernight);
     CHECK(effective_auto_update_mode(overnight, true) == AutoUpdateMode::InstallOvernight);
     CHECK(effective_auto_update_mode(overnight, false) == AutoUpdateMode::DownloadAndAsk);
-    for (bool offered : {true, false}) {
-        CHECK(effective_auto_update_mode(static_cast<int>(AutoUpdateMode::Off), offered) ==
-              AutoUpdateMode::Off);
-        CHECK(effective_auto_update_mode(static_cast<int>(AutoUpdateMode::DownloadAndAsk),
-                                         offered) == AutoUpdateMode::DownloadAndAsk);
-        CHECK(effective_auto_update_mode(-1, offered) == AutoUpdateMode::DownloadAndAsk);
-        CHECK(effective_auto_update_mode(7, offered) == AutoUpdateMode::DownloadAndAsk);
-    }
-}
+    CHECK(effective_auto_update_mode(static_cast<int>(AutoUpdateMode::Off), true) ==
+          AutoUpdateMode::Off);
+    CHECK(effective_auto_update_mode(7, true) == AutoUpdateMode::DownloadAndAsk);
+    CHECK(effective_auto_update_mode(-1, false) == AutoUpdateMode::DownloadAndAsk);
 
-TEST_CASE("Auto-update decision: installs only when every condition holds", "[auto_update]") {
-    CHECK(decide_auto_update(ready_to_install()) == AutoUpdateDecision::InstallNow);
-
-    SECTION("nothing available waits in every mode") {
-        for (auto mode : {AutoUpdateMode::InstallOvernight, AutoUpdateMode::DownloadAndAsk,
-                          AutoUpdateMode::Off}) {
-            auto in = ready_to_install();
-            in.mode = mode;
-            in.update_available = false;
-            CHECK(decide_auto_update(in) == AutoUpdateDecision::Wait);
-        }
-    }
-    SECTION("Off never acts") {
-        auto in = ready_to_install();
-        in.mode = AutoUpdateMode::Off;
-        CHECK(decide_auto_update(in) == AutoUpdateDecision::Wait);
-    }
-    SECTION("Download and ask offers, whatever the hour or the printer") {
-        auto in = ready_to_install();
-        in.mode = AutoUpdateMode::DownloadAndAsk;
-        CHECK(decide_auto_update(in) == AutoUpdateDecision::Download);
-        in.local_minute_of_day = kNoon;
-        in.lifecycle = PrintState::Printing;
-        CHECK(decide_auto_update(in) == AutoUpdateDecision::Download);
-    }
-    SECTION("outside the window waits, even when idle") {
-        auto in = ready_to_install();
-        in.local_minute_of_day = kNoon;
-        CHECK(decide_auto_update(in) == AutoUpdateDecision::Wait);
-        in.local_minute_of_day = kThreeAm - 1;
-        CHECK(decide_auto_update(in) == AutoUpdateDecision::Wait);
-    }
-    SECTION("a job holding the machine skips tonight") {
-        for (auto state : {PrintState::Preparing, PrintState::Printing, PrintState::Paused}) {
-            auto in = ready_to_install();
-            in.lifecycle = state;
-            CHECK(decide_auto_update(in) == AutoUpdateDecision::RetryTomorrow);
-        }
-    }
-    SECTION("a finished, cancelled or failed job does not block") {
-        for (auto state : {PrintState::Complete, PrintState::Cancelled, PrintState::Error}) {
-            auto in = ready_to_install();
-            in.lifecycle = state;
-            CHECK(decide_auto_update(in) == AutoUpdateDecision::InstallNow);
-        }
-    }
-    SECTION("a pending power-loss resume skips tonight") {
-        auto in = ready_to_install();
-        in.plr_pending = true;
-        CHECK(decide_auto_update(in) == AutoUpdateDecision::RetryTomorrow);
-    }
-    SECTION("Klipper not ready waits, ready installs") {
-        auto in = ready_to_install();
-        CHECK(decide_auto_update(in) == AutoUpdateDecision::InstallNow);
-        in.klippy_ready = false; // startup, shutdown or error
-        CHECK(decide_auto_update(in) == AutoUpdateDecision::Wait);
-    }
-    SECTION("a recent touch waits inside the window") {
-        auto in = ready_to_install();
-        in.seconds_since_touch = kAutoUpdateIdleSeconds - 1;
-        CHECK(decide_auto_update(in) == AutoUpdateDecision::Wait);
-    }
-    SECTION("busy printer outranks a recent touch") {
-        auto in = ready_to_install();
-        in.seconds_since_touch = 0;
-        in.lifecycle = PrintState::Printing;
-        CHECK(decide_auto_update(in) == AutoUpdateDecision::RetryTomorrow);
-    }
+    // Only an automatic install keeps the previous version.
+    using helix::update::keep_previous_for_install;
+    CHECK(keep_previous_for_install(true, true, true));
+    CHECK_FALSE(keep_previous_for_install(false, true, true));
+    CHECK_FALSE(keep_previous_for_install(true, false, true));
+    CHECK_FALSE(keep_previous_for_install(true, true, false));
 }
 
 namespace {
@@ -229,51 +213,6 @@ TEST_CASE_METHOD(AutoUpdateTickFixture, "Auto-update tick: installs once in the 
     CHECK(installs == 1);
 }
 
-// The installed build can report a version other than the release it was installed from (a
-// dev build, a mismatched package), so the release stays "available" after the restart.
-TEST_CASE_METHOD(AutoUpdateTickFixture,
-                 "Auto-update tick: a release installed before a restart is not installed again",
-                 "[auto_update]") {
-    REQUIRE(checker.auto_update_tick(at(kThreeAm + 5)) == AutoUpdateDecision::InstallNow);
-    REQUIRE(installs == 1);
-    UpdateCheckerTestAccess::remember_auto_installed(checker, "9.9.9");
-
-    // The restart forgets the in-memory attempt; the same release is still on offer.
-    UpdateCheckerTestAccess::reset_auto_schedule(checker);
-    UpdateCheckerTestAccess::seed_available_update(checker);
-
-    CHECK(checker.auto_update_tick(at(kThreeAm + 5)) == AutoUpdateDecision::Wait);
-    CHECK(installs == 1);
-}
-
-TEST_CASE_METHOD(AutoUpdateTickFixture,
-                 "Auto-update tick: an install that failed is retried after a restart",
-                 "[auto_update]") {
-    REQUIRE(checker.auto_update_tick(at(kThreeAm + 5)) == AutoUpdateDecision::InstallNow);
-    REQUIRE(installs == 1);
-
-    // No success was recorded: the download or install.sh failed.
-    UpdateCheckerTestAccess::reset_auto_schedule(checker);
-    UpdateCheckerTestAccess::seed_available_update(checker);
-
-    CHECK(checker.auto_update_tick(at(kThreeAm + 5)) == AutoUpdateDecision::InstallNow);
-    CHECK(installs == 2);
-}
-
-TEST_CASE_METHOD(AutoUpdateTickFixture,
-                 "Auto-update tick: a newer release after a restart still installs",
-                 "[auto_update]") {
-    REQUIRE(checker.auto_update_tick(at(kThreeAm + 5)) == AutoUpdateDecision::InstallNow);
-    REQUIRE(installs == 1);
-    UpdateCheckerTestAccess::remember_auto_installed(checker, "9.9.9");
-
-    UpdateCheckerTestAccess::reset_auto_schedule(checker);
-    UpdateCheckerTestAccess::seed_available_update(checker, "99.1.0");
-
-    CHECK(checker.auto_update_tick(at(kThreeAm + 5)) == AutoUpdateDecision::InstallNow);
-    CHECK(installs == 2);
-}
-
 TEST_CASE_METHOD(AutoUpdateTickFixture, "Auto-update tick: no install while Klipper is not ready",
                  "[auto_update]") {
     for (KlippyState bad : {KlippyState::ERROR, KlippyState::SHUTDOWN, KlippyState::STARTUP}) {
@@ -297,22 +236,6 @@ TEST_CASE_METHOD(AutoUpdateTickFixture,
 }
 
 TEST_CASE_METHOD(AutoUpdateTickFixture,
-                 "Auto-update tick: a stored Install overnight asks where rollback is missing",
-                 "[auto_update]") {
-    helix::update::set_auto_rollback_supported_for_test(false);
-    CHECK(checker.auto_update_tick(at(kThreeAm + 5)) == AutoUpdateDecision::Download);
-    CHECK(installs == 0);
-}
-
-TEST_CASE_METHOD(AutoUpdateTickFixture, "Auto-update tick: a print in progress waits for tomorrow",
-                 "[auto_update]") {
-    drive_lifecycle("printing");
-    REQUIRE(printer_state.print_state().get_print_lifecycle() == PrintState::Printing);
-    CHECK(checker.auto_update_tick(at(kThreeAm + 5)) == AutoUpdateDecision::RetryTomorrow);
-    CHECK(installs == 0);
-}
-
-TEST_CASE_METHOD(AutoUpdateTickFixture,
                  "Auto-update tick: a busy night is skipped even after the job ends",
                  "[auto_update]") {
     drive_lifecycle("printing");
@@ -325,34 +248,6 @@ TEST_CASE_METHOD(AutoUpdateTickFixture,
     CHECK(checker.auto_update_tick(at(kThreeAm + 5, kAutoUpdateIdleSeconds, kToday + 1)) ==
           AutoUpdateDecision::InstallNow);
     CHECK(installs == 1);
-}
-
-TEST_CASE_METHOD(AutoUpdateTickFixture,
-                 "Auto-update tick: nothing installs while the last update is on trial",
-                 "[auto_update]") {
-    std::string tmpl =
-        (std::filesystem::temp_directory_path() / "helix-rollback-tick-XXXXXX").string();
-    REQUIRE(mkdtemp(tmpl.data()) != nullptr);
-    helix::ScopedEnv dir(helix::update::kRollbackDirEnv, tmpl.c_str());
-    REQUIRE(helix::update::write_rollback_file(tmpl, helix::update::kRollbackArmedFile, "x=1\n"));
-
-    CHECK(checker.auto_update_tick(at(kThreeAm + 5)) != AutoUpdateDecision::InstallNow);
-    CHECK(installs == 0);
-
-    helix::update::remove_rollback_file(tmpl, helix::update::kRollbackArmedFile);
-    CHECK(checker.auto_update_tick(at(kThreeAm + 10)) == AutoUpdateDecision::InstallNow);
-    CHECK(installs == 1);
-    std::error_code ec;
-    std::filesystem::remove_all(tmpl, ec);
-}
-
-TEST_CASE("Auto-update: only an automatic install keeps the previous version",
-          "[auto_update][rollback]") {
-    using helix::update::keep_previous_for_install;
-    CHECK(keep_previous_for_install(true, true, true));
-    CHECK_FALSE(keep_previous_for_install(false, true, true));
-    CHECK_FALSE(keep_previous_for_install(true, false, true));
-    CHECK_FALSE(keep_previous_for_install(true, true, false));
 }
 
 TEST_CASE_METHOD(
@@ -384,11 +279,58 @@ TEST_CASE_METHOD(
     CHECK(ask());
 }
 
-TEST_CASE_METHOD(AutoUpdateTickFixture, "Auto-update tick: a pending power-loss resume waits",
+// The installed build can report a version other than the release it came from, so the
+// release stays on offer after the restart.
+TEST_CASE_METHOD(AutoUpdateTickFixture,
+                 "Auto-update tick: after a restart only a failed or newer release installs",
                  "[auto_update]") {
-    lv_subject_set_int(printer_state.print_state().get_plr_snapshot_valid_subject(), 1);
-    CHECK(checker.auto_update_tick(at(kThreeAm + 5)) == AutoUpdateDecision::RetryTomorrow);
+    auto restart = [&](const char* offered) {
+        // Forgets the in-memory attempt.
+        UpdateCheckerTestAccess::reset_auto_schedule(checker);
+        UpdateCheckerTestAccess::seed_available_update(checker, offered);
+    };
+    REQUIRE(checker.auto_update_tick(at(kThreeAm + 5)) == AutoUpdateDecision::InstallNow);
+
+    // No success was recorded (download or install.sh failed): retried.
+    restart("9.9.9");
+    CHECK(checker.auto_update_tick(at(kThreeAm + 5)) == AutoUpdateDecision::InstallNow);
+    CHECK(installs == 2);
+
+    UpdateCheckerTestAccess::remember_auto_installed(checker, "9.9.9");
+    restart("9.9.9");
+    CHECK(checker.auto_update_tick(at(kThreeAm + 5)) == AutoUpdateDecision::Wait);
+    CHECK(installs == 2);
+
+    restart("99.1.0");
+    CHECK(checker.auto_update_tick(at(kThreeAm + 5)) == AutoUpdateDecision::InstallNow);
+    CHECK(installs == 3);
+}
+
+TEST_CASE_METHOD(AutoUpdateTickFixture,
+                 "Auto-update tick: a stored Install overnight asks where rollback is missing",
+                 "[auto_update]") {
+    helix::update::set_auto_rollback_supported_for_test(false);
+    CHECK(checker.auto_update_tick(at(kThreeAm + 5)) == AutoUpdateDecision::Download);
     CHECK(installs == 0);
+}
+
+TEST_CASE_METHOD(AutoUpdateTickFixture,
+                 "Auto-update tick: nothing installs while the last update is on trial",
+                 "[auto_update]") {
+    std::string tmpl =
+        (std::filesystem::temp_directory_path() / "helix-rollback-tick-XXXXXX").string();
+    REQUIRE(mkdtemp(tmpl.data()) != nullptr);
+    helix::ScopedEnv dir(helix::update::kRollbackDirEnv, tmpl.c_str());
+    REQUIRE(helix::update::write_rollback_file(tmpl, helix::update::kRollbackArmedFile, "x=1\n"));
+
+    CHECK(checker.auto_update_tick(at(kThreeAm + 5)) != AutoUpdateDecision::InstallNow);
+    CHECK(installs == 0);
+
+    helix::update::remove_rollback_file(tmpl, helix::update::kRollbackArmedFile);
+    CHECK(checker.auto_update_tick(at(kThreeAm + 10)) == AutoUpdateDecision::InstallNow);
+    CHECK(installs == 1);
+    std::error_code ec;
+    std::filesystem::remove_all(tmpl, ec);
 }
 
 TEST_CASE_METHOD(AutoUpdateTickFixture, "Auto-update tick: only a qualifying release installs",

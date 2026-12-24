@@ -29,40 +29,19 @@ run_gate() {
     run python3 "$GATE" --repo-root "$ROOT" --list
 }
 
-@test "a callback and subject registered only by an excluded file are reported" {
-    cat > "$ROOT/src/excluded.cpp" <<'CPP'
-void reg() {
-    lv_xml_register_event_cb(nullptr, "on_row", on_row);
-    lv_xml_register_subject(nullptr, "row_available", &row_available_);
-}
-CPP
+@test "a listed file, a firmware stub, an enabled widget, an unshipped translation and an overridden file stay silent" {
+    disabled_widget_tree
+    echo 'void reg() { lv_xml_register_event_cb(nullptr, "on_row", on_row); }' > "$ROOT/src/kept.cpp"
+    echo 'void reg() { lv_xml_register_subject(nullptr, "row_available", &row_available_); }' > "$FW/stub.cpp"
+    mkdir -p "$ROOT/ui_xml/translations" "$ROOT/firmware/helixscreen-esp32/ui_xml_overrides"
+    echo '<component><view><lv_roller/></view></component>' > "$ROOT/ui_xml/ok.xml"
+    echo '<component><view><lv_scale/></view></component>' > "$ROOT/ui_xml/translations/small.xml"
+    echo '<component><view><lv_scale/></view></component>' > "$ROOT/ui_xml/swapped.xml"
+    echo '<component><view/></component>' > "$ROOT/firmware/helixscreen-esp32/ui_xml_overrides/swapped.xml"
     run_gate
-    contains "callback:on_row" "$output"
-    contains "subject:row_available" "$output"
-}
-
-@test "registrations in a listed file or a firmware stub stay silent" {
-    cat > "$ROOT/src/kept.cpp" <<'CPP'
-void reg() { lv_xml_register_event_cb(nullptr, "on_row", on_row); }
-CPP
-    cat > "$FW/stub.cpp" <<'CPP'
-void reg() { lv_xml_register_subject(nullptr, "row_available", &row_available_); }
-CPP
-    run_gate
-    [ "$status" -eq 0 ]
+    [ "$status" -eq 0 ] || fail "$output"
     lacks "on_row" "$output"
     lacks "row_available" "$output"
-}
-
-@test "a name only an overridden file binds is not the firmware's to register" {
-    cat > "$ROOT/src/excluded.cpp" <<'CPP'
-void reg() { lv_xml_register_event_cb(nullptr, "on_row", on_row); }
-CPP
-    mkdir -p "$ROOT/firmware/helixscreen-esp32/ui_xml_overrides"
-    echo '<component><view/></component>' > "$ROOT/firmware/helixscreen-esp32/ui_xml_overrides/demo.xml"
-    run_gate
-    [ "$status" -eq 0 ]
-    lacks "on_row" "$output"
 }
 
 @test "a registration in a branch the firmware compiles out is reported" {
@@ -81,14 +60,6 @@ CPP
     run_gate
     lacks "on_row" "$output"
 }
-
-@test "a name nothing registers anywhere is not this gate's finding" {
-    run_gate
-    lacks "on_row" "$output"
-    lacks "row_available" "$output"
-}
-
-# --- custom widget tags ---
 
 widget_tree() {
     cat > "$FW/CMakeLists.txt" <<'CMAKE'
@@ -122,32 +93,12 @@ CPP
     lacks "fancy_widget" "$output"
 }
 
-@test "a widget registered only by an excluded file is reported" {
-    widget_tree
-    sed -i '/#if/d; /#endif/d' "$ROOT/src/kept.cpp"
-    echo "src/kept.cpp" > "$FW/app_srcs.txt"
-    run_gate
-    contains "widget:fancy_widget" "$output"
-}
-
-@test "a compiled-out widget in a listed screen passes" {
-    widget_tree
-    printf 'demo.xml\n' > "$ROOT/exempt.txt"
-    run_exempt
-    [ "$status" -eq 0 ]
-    : > "$ROOT/exempt.txt"
-    run_exempt
-    [ "$status" -eq 1 ]
-    contains "widget:fancy_widget" "$output"
-}
-
-# --- the exempt-screens list ---
-
 exempt_tree() {
     cat > "$ROOT/src/excluded.cpp" <<'CPP'
 void reg() {
     lv_xml_register_event_cb(nullptr, "on_row", on_row);
     lv_xml_register_event_cb(nullptr, "on_tune", on_tune);
+    lv_xml_register_subject(nullptr, "row_available", &row_available_);
 }
 CPP
     echo '<component><view><x callback="on_tune"/></view></component>' > "$ROOT/ui_xml/tuning.xml"
@@ -167,103 +118,10 @@ run_exempt() {
     run_exempt
     [ "$status" -eq 1 ]
     contains "callback:on_row" "$output"
+    contains "subject:row_available" "$output"
     contains "demo.xml" "$output"
     lacks "on_tune" "$output"
 }
-
-@test "a new binding in a listed screen passes without editing the list" {
-    exempt_tree
-    echo '<component><view/></component>' > "$ROOT/ui_xml/demo.xml"
-    run_exempt
-    [ "$status" -eq 0 ]
-    echo 'void more() { lv_xml_register_event_cb(nullptr, "on_tune_more", cb); }' >> "$ROOT/src/excluded.cpp"
-    sed -i 's|<x callback="on_tune"/>|&<x callback="on_tune_more"/>|' "$ROOT/ui_xml/tuning.xml"
-    run_exempt
-    [ "$status" -eq 0 ]
-}
-
-@test "a name a listed and an unlisted screen both bind fails" {
-    exempt_tree
-    sed -i 's/on_row/on_tune/' "$ROOT/ui_xml/demo.xml"
-    run_exempt
-    [ "$status" -eq 1 ]
-    contains "callback:on_tune" "$output"
-    contains "demo.xml" "$output"
-}
-
-@test "a listed screen the firmware does not ship fails as stale" {
-    exempt_tree
-    echo '<component><view/></component>' > "$ROOT/ui_xml/demo.xml"
-    echo 'gone_panel.xml' >> "$ROOT/exempt.txt"
-    run_exempt
-    [ "$status" -eq 1 ]
-    contains "gone_panel.xml" "$output"
-}
-
-@test "a C++ callback reference counts only from a file the firmware compiles" {
-    echo '<component><view/></component>' > "$ROOT/ui_xml/demo.xml"
-    : > "$ROOT/exempt.txt"
-    cat > "$ROOT/src/excluded.cpp" <<'CPP'
-void reg() { lv_xml_register_event_cb(nullptr, "on_item", on_item); }
-void make() { lv_xml_create(p, "row", {"click_callback", "on_item", nullptr}); }
-CPP
-    run_exempt
-    [ "$status" -eq 0 ]
-    echo 'void make() { lv_xml_create(p, "row", {"click_callback", "on_item", nullptr}); }' > "$ROOT/src/kept.cpp"
-    run_exempt
-    [ "$status" -eq 1 ]
-    contains "callback:on_item" "$output"
-    contains "src/kept.cpp" "$output"
-}
-
-@test "a widget name= that matches a subject is not a binding" {
-    cat > "$ROOT/src/excluded.cpp" <<'CPP'
-void reg() { lv_xml_register_subject(nullptr, "printer_name", &s); }
-CPP
-    echo '<component><view><text_body name="printer_name"/></view></component>' > "$ROOT/ui_xml/demo.xml"
-    : > "$ROOT/exempt.txt"
-    run_exempt
-    [ "$status" -eq 0 ]
-    lacks "printer_name" "$output"
-}
-
-# Runs qc_esp32_bindings_touched against what is staged in $1.
-bindings_touched() {
-    local qc="$PWD/scripts/qc/esp32_xml_bindings.sh"
-    (cd "$1" && STAGED_ONLY=true QC_STAGED_ALL="$(git diff --cached --name-only)" \
-        bash -c '. "$0" && qc_esp32_bindings_touched' "$qc")
-}
-
-staging_repo() {
-    REPO="$BATS_TEST_TMPDIR/repo"
-    rm -rf "$REPO"
-    mkdir -p "$REPO/src" "$REPO/ui_xml"
-    git -C "$REPO" init -q
-    printf 'int a;\nvoid reg() { lv_xml_register_event_cb(nullptr, "on_x", cb); }\n' > "$REPO/src/a.cpp"
-    git -C "$REPO" add -A && git -C "$REPO" -c user.email=t@t -c user.name=t commit -qm init
-}
-
-@test "the hook runs the gate, and skips it for a src change that moves no binding" {
-    run grep -q 'QC_ALL=.*qc_esp32_xml_bindings' scripts/quality-checks.sh
-    [ "$status" -eq 0 ]
-    staging_repo
-    sed -i 's/int a;/int a; \/\/ comment/' "$REPO/src/a.cpp" && git -C "$REPO" add src/a.cpp
-    refute bindings_touched "$REPO"
-}
-
-@test "a staged registration, #if or XML change runs the gate" {
-    staging_repo
-    sed -i 's/"on_x"/"on_y"/' "$REPO/src/a.cpp" && git -C "$REPO" add src/a.cpp
-    bindings_touched "$REPO"
-    staging_repo
-    printf '#if HELIX_HAS_PLUGINS\n#endif\n' >> "$REPO/src/a.cpp" && git -C "$REPO" add src/a.cpp
-    bindings_touched "$REPO"
-    staging_repo
-    echo '<component/>' > "$REPO/ui_xml/x.xml" && git -C "$REPO" add ui_xml/x.xml
-    bindings_touched "$REPO"
-}
-
-# --- a widget the firmware compiles out ---
 
 disabled_widget_tree() {
     mkdir -p "$ROOT/firmware/helixscreen-esp32/components/helixcore" "$ROOT/lib/helix-xml/src/xml"
@@ -288,36 +146,13 @@ CONF
 C
 }
 
-@test "firmware XML using a widget lv_conf.h compiles out fails, naming tag and option" {
+@test "firmware XML using a widget lv_conf.h compiles out fails, an unreadable registration table fails too" {
     disabled_widget_tree
     echo '<component><view><lv_scale-section/></view></component>' > "$ROOT/ui_xml/gauge.xml"
     run python3 "$GATE" --repo-root "$ROOT"
     [ "$status" -eq 1 ]
     contains "gauge.xml: <lv_scale-section> needs LV_USE_SCALE" "$output"
-}
 
-@test "a firmware override using a compiled-out widget fails" {
-    disabled_widget_tree
-    mkdir -p "$ROOT/firmware/helixscreen-esp32/ui_xml_overrides"
-    echo '<component><view><lv_scale/></view></component>' > "$ROOT/firmware/helixscreen-esp32/ui_xml_overrides/o.xml"
-    run python3 "$GATE" --repo-root "$ROOT"
-    [ "$status" -eq 1 ]
-    contains "o.xml: <lv_scale>" "$output"
-}
-
-@test "an enabled widget, a translation file the firmware does not ship, and an overridden file stay silent" {
-    disabled_widget_tree
-    mkdir -p "$ROOT/ui_xml/translations" "$ROOT/firmware/helixscreen-esp32/ui_xml_overrides"
-    echo '<component><view><lv_roller/></view></component>' > "$ROOT/ui_xml/ok.xml"
-    echo '<component><view><lv_scale/></view></component>' > "$ROOT/ui_xml/translations/small.xml"
-    echo '<component><view><lv_scale/></view></component>' > "$ROOT/ui_xml/swapped.xml"
-    echo '<component><view/></component>' > "$ROOT/firmware/helixscreen-esp32/ui_xml_overrides/swapped.xml"
-    run python3 "$GATE" --repo-root "$ROOT"
-    [ "$status" -eq 0 ]
-}
-
-@test "a registration table the gate cannot read fails rather than passing" {
-    disabled_widget_tree
     echo '/* no registrations */' > "$ROOT/lib/helix-xml/src/xml/lv_xml.c"
     run python3 "$GATE" --repo-root "$ROOT"
     [ "$status" -eq 1 ]

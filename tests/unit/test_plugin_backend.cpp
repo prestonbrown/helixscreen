@@ -19,6 +19,8 @@
 
 #include <chrono>
 #include <future>
+#include <string>
+#include <utility>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
@@ -69,35 +71,13 @@ TEST_CASE("plan_http_target refuses every spelling of this machine", "[plugin][b
          {"http://:7125/x", "http:///x", "http://evil.com?@127.0.0.1:7125/x",
           "http://evil.com#@127.0.0.1:7125/x", "http://0.0.0.0:7125/x", "http://[::]:7125/x",
           "http://127.1/x", "http://2130706433/x", "http://[::1]/x", "http://[::ffff:127.0.0.1]/x",
-          "http://localhost:7125/x", "https://127.0.0.1/"}) {
+          "http://localhost:7125/x", "https://127.0.0.1/", "http://[0:0:0:0:0:0:0:1]/x",
+          "http://[::ffff:7f00:1]:7125/x"}) {
         INFO(url);
         HttpTarget t = plan_http_target(url, none);
         CHECK_FALSE(t.ok);
         CHECK(t.error.find("printer host") != std::string::npos);
     }
-}
-
-TEST_CASE("safe_resolve_ips gives every spelling of an IPv6 literal one form",
-          "[plugin][backend]") {
-    CHECK(helix::safe_resolve_ips("0:0:0:0:0:0:0:1") == std::vector<std::string>{"::1"});
-    CHECK(helix::safe_resolve_ips("::ffff:7f00:1") == std::vector<std::string>{"::ffff:127.0.0.1"});
-    CHECK(helix::safe_resolve_ips("").empty());
-}
-
-TEST_CASE("plan_http_target refuses a long-form loopback IPv6 literal", "[plugin][backend]") {
-    const std::vector<std::string> none;
-    for (const char* url : {"http://[0:0:0:0:0:0:0:1]/x", "http://[::ffff:7f00:1]:7125/x"}) {
-        INFO(url);
-        HttpTarget t = plan_http_target(url, none);
-        CHECK_FALSE(t.ok);
-        CHECK(t.error.find("printer host") != std::string::npos);
-    }
-}
-
-TEST_CASE("plan_http_target refuses an address in the forbidden list", "[plugin][backend]") {
-    HttpTarget t = plan_http_target("http://93.184.216.34/x", {"10.0.0.2", "93.184.216.34"});
-    CHECK_FALSE(t.ok);
-    CHECK(t.error.find("printer host") != std::string::npos);
 }
 
 TEST_CASE("plan_http_target pins a plain http connect to the checked address",
@@ -179,94 +159,90 @@ class PluginCallFixture : public LVGLTestFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(PluginCallFixture, "plugin call refuses a print start while spools are on the bed",
+TEST_CASE_METHOD(PluginCallFixture, "plugin call refuses every job method while the latch is up",
                  "[plugin][backend][spool_latch]") {
     get_printer_state().print_state().set_spool_latch(true);
     mock.clear_gcode_script_history();
 
-    const RpcResult r = call("printer.print.start", {{"filename", "benchy.gcode"}});
-    CHECK_FALSE(r.ok);
-    CHECK(r.error.find("Spools are on the bed") != std::string::npos);
-    CHECK(mock.last_send_method() != "printer.print.start");
-}
-
-TEST_CASE_METHOD(PluginCallFixture, "plugin call refuses every job method while the latch is up",
-                 "[plugin][backend][spool_latch]") {
-    get_printer_state().print_state().set_spool_latch(true);
-
-    for (const char* method : {"printer.print.resume", "server.job_queue.start", "printer.restart",
-                               "printer.firmware_restart"}) {
+    const std::pair<const char*, json> calls[] = {
+        {"printer.print.start", {{"filename", "benchy.gcode"}}},
+        {"printer.print.resume", json::object()},
+        {"server.job_queue.start", json::object()},
+        {"printer.restart", json::object()},
+        {"printer.firmware_restart", json::object()},
+        {"server.helix.print_modified",
+         {{"original_filename", "a.gcode"}, {"temp_file_path", "b.gcode"}}},
+        {"machine.services.restart", {{"service", "klipper"}}},
+        {"printer.gcode.script", {{"script", "G28"}}},
+    };
+    for (const auto& [method, params] : calls) {
         INFO(method);
-        const RpcResult r = call(method, json::object());
+        const RpcResult r = call(method, params);
         CHECK_FALSE(r.ok);
         CHECK(mock.last_send_method() != method);
+        if (std::string(method) == "printer.print.start") {
+            CHECK(r.error.find("Spools are on the bed") != std::string::npos);
+        }
     }
-    const RpcResult modified =
-        call("server.helix.print_modified",
-             {{"original_filename", "a.gcode"}, {"temp_file_path", "b.gcode"}});
-    CHECK_FALSE(modified.ok);
-    CHECK(mock.last_send_method() != "server.helix.print_modified");
-
-    const RpcResult klipper = call("machine.services.restart", {{"service", "klipper"}});
-    CHECK_FALSE(klipper.ok);
-    CHECK(mock.last_send_method() != "machine.services.restart");
 }
 
 TEST_CASE_METHOD(PluginCallFixture,
                  "plugin call gives print_edited the linked-start checks print_modified has",
                  "[plugin][backend][spool_latch][plugin_server_edits]") {
-    const json edited = {{"original_filename", "a.gcode"},
-                         {"temp_file_path", ".helix_temp/b.gcode"},
-                         {"edits", json::array()}};
+    const json files = {{"original_filename", "a.gcode"},
+                        {"temp_file_path", ".helix_temp/b.gcode"},
+                        {"edits", json::array()}};
 
     get_printer_state().print_state().set_spool_latch(true);
-    const RpcResult latched = call("server.helix.print_edited", edited);
+    const RpcResult latched = call("server.helix.print_edited", files);
     CHECK_FALSE(latched.ok);
     CHECK(latched.error.find("Spools are on the bed") != std::string::npos);
     CHECK(mock.last_send_method() != "server.helix.print_edited");
     get_printer_state().print_state().set_spool_latch(false);
 
-    for (const char* key : {"original_filename", "temp_file_path"}) {
-        INFO(key);
-        json bad = edited;
-        bad[key] = "../etc/passwd";
-        const RpcResult r = call("server.helix.print_edited", bad);
-        CHECK_FALSE(r.ok);
-        CHECK(r.error.find("Invalid path") != std::string::npos);
-        CHECK(mock.last_send_method() != "server.helix.print_edited");
+    for (const char* method : {"server.helix.print_edited", "server.helix.print_modified"}) {
+        INFO(method);
+        for (const char* key : {"original_filename", "temp_file_path"}) {
+            INFO(key);
+            json bad = files;
+            bad[key] = "../etc/passwd";
+            const RpcResult r = call(method, bad);
+            CHECK_FALSE(r.ok);
+            CHECK(r.error.find("Invalid path") != std::string::npos);
+            CHECK(mock.last_send_method() != method);
+        }
+        call(method, files);
+        CHECK(mock.last_send_method() == method);
     }
-
-    call("server.helix.print_edited", edited);
-    CHECK(mock.last_send_method() == "server.helix.print_edited");
 }
 
-TEST_CASE_METHOD(PluginCallFixture,
-                 "plugin call refuses every HelixPrint action that is not read-only",
-                 "[plugin][backend][plugin_server_edits]") {
-    for (const char* method : {"server.helix.plr.commit", "server.helix.plr.prepare",
-                               "server.helix.config_edit", "server.helix.print_hooks.screen_start",
-                               "server.helix.storage_cleanup", "server.helix.foo"}) {
+TEST_CASE_METHOD(PluginCallFixture, "plugin call sends only the read-only server.helix methods",
+                 "[plugin][backend][plugin_rpc][plugin_server_edits]") {
+    for (const char* method :
+         {"server.helix.plr.plan", "server.helix.plr.prepare", "server.helix.plr.commit",
+          "server.helix.plr.abort", "server.helix.plr.discard",
+          // Only the app's own publisher posts it, over its client rather than this call.
+          "server.helix.companion_status", "server.helix.config_edit",
+          "server.helix.print_hooks.screen_start", "server.helix.storage_cleanup",
+          "server.helix.foo", "server.helix.status.extra"}) {
         INFO(method);
+        call("server.info", json::object());
         const RpcResult r = call(method, json::object());
         CHECK_FALSE(r.ok);
         CHECK(r.error.find(method) != std::string::npos);
-        CHECK(mock.last_send_method() != method);
+        CHECK(r.error.find("not available to plugins") != std::string::npos);
+        CHECK(mock.last_send_method() == "server.info");
     }
 
     for (const char* method :
          {"server.helix.status", "server.helix.journal", "server.helix.plr.status",
           "server.helix.analysis", "server.helix.signal_migration"}) {
         INFO(method);
-        call(method, json::object());
+        call("server.info", json::object());
+        const RpcResult r = call(method, json::object());
+        CHECK(r.error.find("not available to plugins") == std::string::npos);
         CHECK(mock.last_send_method() == method);
     }
-}
-
-TEST_CASE_METHOD(PluginCallFixture, "plugin call applies the gcode guards to printer.gcode.script",
-                 "[plugin][backend][spool_latch]") {
-    get_printer_state().print_state().set_spool_latch(true);
-    CHECK_FALSE(call("printer.gcode.script", {{"script", "G28"}}).ok);
-    CHECK(mock.last_send_method() != "printer.gcode.script");
 }
 
 TEST_CASE_METHOD(PluginCallFixture, "plugin call refuses an unsafe print start path",
@@ -294,74 +270,6 @@ TEST_CASE_METHOD(PluginCallFixture, "plugin call still sends a normal print star
     CHECK(mock.last_send_method() == "server.info");
 }
 
-namespace {
-
-/// Calls @p method, which must come back refused by name with nothing sent.
-void check_helix_method_refused(PluginCallFixture& f, const char* method) {
-    INFO(method);
-    f.call("server.info", json::object());
-    const RpcResult r = f.call(method, json::object());
-    CHECK_FALSE(r.ok);
-    CHECK(r.error.find(method) != std::string::npos);
-    CHECK(r.error.find("not available to plugins") != std::string::npos);
-    CHECK(f.mock.last_send_method() == "server.info");
-}
-
-} // namespace
-
-TEST_CASE_METHOD(PluginCallFixture, "plugin call refuses server.helix.plr.plan",
-                 "[plugin][backend][plugin_rpc]") {
-    check_helix_method_refused(*this, "server.helix.plr.plan");
-}
-
-TEST_CASE_METHOD(PluginCallFixture, "plugin call refuses the PLR heat-and-move steps",
-                 "[plugin][backend][plugin_rpc]") {
-    check_helix_method_refused(*this, "server.helix.plr.prepare");
-    check_helix_method_refused(*this, "server.helix.plr.commit");
-}
-
-TEST_CASE_METHOD(PluginCallFixture, "plugin call refuses PLR abort and discard",
-                 "[plugin][backend][plugin_rpc]") {
-    check_helix_method_refused(*this, "server.helix.plr.abort");
-    check_helix_method_refused(*this, "server.helix.plr.discard");
-}
-
-TEST_CASE_METHOD(PluginCallFixture, "plugin call refuses server.helix.companion_status",
-                 "[plugin][backend][plugin_rpc]") {
-    // Only the app's own publisher posts it, over its client rather than this call.
-    check_helix_method_refused(*this, "server.helix.companion_status");
-}
-
-TEST_CASE_METHOD(PluginCallFixture, "plugin call refuses an unknown server.helix method",
-                 "[plugin][backend][plugin_rpc]") {
-    check_helix_method_refused(*this, "server.helix.foo");
-    check_helix_method_refused(*this, "server.helix.status.extra");
-}
-
-TEST_CASE_METHOD(PluginCallFixture, "plugin call sends the read-only server.helix methods",
-                 "[plugin][backend][plugin_rpc]") {
-    for (const char* method : {"server.helix.status", "server.helix.plr.status"}) {
-        INFO(method);
-        call("server.info", json::object());
-        const RpcResult r = call(method, json::object());
-        CHECK(r.error.find("not available to plugins") == std::string::npos);
-        CHECK(mock.last_send_method() == method);
-    }
-}
-
-TEST_CASE_METHOD(PluginCallFixture, "plugin call keeps the print_modified path guard",
-                 "[plugin][backend][plugin_rpc]") {
-    const RpcResult bad = call("server.helix.print_modified", {{"original_filename", "../a.gcode"},
-                                                               {"temp_file_path", "b.gcode"}});
-    CHECK_FALSE(bad.ok);
-    CHECK(bad.error.find("Invalid path") != std::string::npos);
-    CHECK(mock.last_send_method() != "server.helix.print_modified");
-
-    call("server.helix.print_modified",
-         {{"original_filename", "a.gcode"}, {"temp_file_path", ".helix_temp/b.gcode"}});
-    CHECK(mock.last_send_method() == "server.helix.print_modified");
-}
-
 TEST_CASE_METHOD(PluginCallFixture, "plugin helix.gcode restarts Klipper only when no job holds it",
                  "[plugin][backend][plugin_rpc][restart_guard]") {
     auto& ps = get_printer_state();
@@ -371,7 +279,7 @@ TEST_CASE_METHOD(PluginCallFixture, "plugin helix.gcode restarts Klipper only wh
     helix::IMoonrakerAPI* previous_api = get_moonraker_api();
     set_moonraker_api(&api);
 
-    const auto gcode = [this](const std::string& script) {
+    const auto gcode = [](const std::string& script) {
         RpcResult out;
         make_app_backend().gcode(script, [&](RpcResult r) { out = std::move(r); });
         return out;

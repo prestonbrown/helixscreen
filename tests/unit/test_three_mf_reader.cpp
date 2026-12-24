@@ -4,18 +4,24 @@
 #include "../test_helpers/archive_transfers.h"
 #include "../test_helpers/stored_zip.h"
 #include "moonraker_client_mock.h"
+#include "three_mf_conversions.h"
 #include "three_mf_reader.h"
 
 #include <atomic>
 #include <cstdio>
 #include <fstream>
 #include <iterator>
+#include <map>
 #include <string>
 #include <unistd.h>
 
 #include "../catch_amalgamated.hpp"
+#include "hv/json.hpp"
 
 using helix::three_mf::ArchiveSummary;
+using helix::three_mf::converted_archives;
+using helix::three_mf::ListedFile;
+using helix::three_mf::parse_conversions;
 using helix::three_mf::ThreeMfReader;
 using helix::zip::ZipError;
 
@@ -95,86 +101,105 @@ struct ReaderFixture {
     }
 };
 
+const char* const kPointerSettings = R"(<config>
+  <plate>
+    <metadata key="plater_id" value="1"/>
+    <metadata key="plater_name" value="Brackets"/>
+    <metadata key="gcode_file" value="Metadata/brackets.gcode"/>
+  </plate>
+  <plate>
+    <metadata key="plater_id" value="2"/>
+    <metadata key="gcode_file" value="Metadata/missing.gcode"/>
+  </plate>
+</config>)";
+
+/// Two plates: plate 1's G-code under a name model_settings points at, plate 2
+/// under its plate_<N> name with a pointer to an entry that is not there.
+std::string pointer_archive() {
+    return helix::test::stored_zip({
+        {"Metadata/brackets.gcode", "; plate one\nG28\n"},
+        {"Metadata/plate_1.gcode", "; a stale plate one\n"},
+        {"Metadata/plate_2.gcode", "; plate two\nG28\n"},
+        {"Metadata/model_settings.config", kPointerSettings},
+    });
+}
+
+nlohmann::json one(const char* state) {
+    return {{"source", "dir/X.gcode.3mf"},
+            {"source_mtime", 1760000000.5},
+            {"source_size", 2139171},
+            {"plate", 9},
+            {"plate_md5", "09c7"},
+            {"output", "dir/X.gcode"},
+            {"output_md5", "09c7"},
+            {"state", state},
+            {"error", ""}};
+}
+
+std::vector<ListedFile> listing() {
+    return {{"dir/X.gcode.3mf", 2139171, 1760000000.5}, {"dir/X.gcode", 8117702, 1760000100.0}};
+}
+
 } // namespace
 
-TEST_CASE_METHOD(ReaderFixture, "a summary of one sliced plate costs one tail read",
+TEST_CASE_METHOD(ReaderFixture, "a summary carries each sliced plate and reads only what it needs",
                  "[three_mf][reader]") {
-    put("a.gcode.3mf", fixture("single_plate.gcode.3mf"));
-    const auto r = summarise("a.gcode.3mf");
+    struct Row {
+        const char* file;
+        std::vector<std::pair<int, double>> plates; ///< index, prediction_s
+        int ranges;
+    };
+    const Row row = GENERATE(
+        // Smaller than one tail read, so slice_info came with it.
+        Row{"single_plate.gcode.3mf", {{9, 5238}}, 1},
+        // The tail, then slice_info's own span.
+        Row{"far_info.gcode.3mf", {{9, 5238}}, 2},
+        // The tail, the whole central directory, then slice_info ahead of it.
+        Row{"wide_cd.gcode.3mf", {{9, 5238}}, 3},
+        Row{"multi_plate.gcode.3mf", {{2, 5238}, {5, 1800}}, -1}, Row{"project.3mf", {}, -1});
+    CAPTURE(row.file);
+    put(row.file, fixture(row.file));
+    const auto r = summarise(row.file);
     REQUIRE(r.ok);
-    REQUIRE(r.summary.plates.size() == 1);
-    const auto& plate = r.summary.plates[0];
-    CHECK(plate.index == 9);
-    REQUIRE(plate.has_info);
-    CHECK(plate.info.prediction_s == Catch::Approx(5238));
-    CHECK(plate.info.weight_g == Catch::Approx(23.73));
-    REQUIRE(plate.info.filaments.size() == 1);
-    CHECK(plate.info.filaments[0].type == "ABS");
-    REQUIRE(plate.thumb);
-    CHECK(plate.thumb->name == "Metadata/plate_9.png");
-    REQUIRE(plate.thumb_small);
-    // The fixture is smaller than one tail read, so slice_info came with it.
-    CHECK(transfers.ranges == 1);
-}
-
-TEST_CASE_METHOD(ReaderFixture, "slice_info outside the tail read costs one more read",
-                 "[three_mf][reader]") {
-    put("f.gcode.3mf", fixture("far_info.gcode.3mf"));
-    const auto r = summarise("f.gcode.3mf");
-    REQUIRE(r.ok);
-    REQUIRE(r.summary.plates.size() == 1);
-    CHECK(r.summary.plates[0].has_info);
-    CHECK(r.summary.plates[0].info.prediction_s == Catch::Approx(5238));
-    CHECK(transfers.ranges == 2);
-    // The tail plus slice_info's own span, nowhere near the 111KB archive.
-    CHECK(transfers.range_bytes < 64 * 1024 + 4096);
-}
-
-TEST_CASE_METHOD(ReaderFixture, "a central directory larger than the tail read is read again whole",
-                 "[three_mf][reader]") {
-    put("w.gcode.3mf", fixture("wide_cd.gcode.3mf"));
-    const auto r = summarise("w.gcode.3mf");
-    REQUIRE(r.ok);
-    REQUIRE(r.summary.plates.size() == 1);
-    CHECK(r.summary.plates[0].index == 9);
-    CHECK(r.summary.plates[0].has_info);
-    // The tail, the whole central directory, then slice_info ahead of it.
-    CHECK(transfers.ranges == 3);
-}
-
-TEST_CASE_METHOD(ReaderFixture, "several sliced plates each get their own summary",
-                 "[three_mf][reader]") {
-    put("m.gcode.3mf", fixture("multi_plate.gcode.3mf"));
-    const auto r = summarise("m.gcode.3mf");
-    REQUIRE(r.ok);
-    REQUIRE(r.summary.plates.size() == 2);
-    CHECK(r.summary.plates[0].index == 2);
-    CHECK(r.summary.plates[0].info.prediction_s == Catch::Approx(5238));
-    CHECK(r.summary.plates[1].index == 5);
-    CHECK(r.summary.plates[1].info.prediction_s == Catch::Approx(1800));
-    REQUIRE(r.summary.plates[1].info.filaments.size() == 2);
-    CHECK(r.summary.plates[1].info.filaments[1].type == "PLA");
-}
-
-TEST_CASE_METHOD(ReaderFixture, "a project with nothing sliced summarises to no plates",
-                 "[three_mf][reader]") {
-    put("p.3mf", fixture("project.3mf"));
-    const auto r = summarise("p.3mf");
-    REQUIRE(r.ok);
-    CHECK(r.summary.plates.empty());
+    REQUIRE(r.summary.plates.size() == row.plates.size());
+    for (size_t i = 0; i < row.plates.size(); ++i) {
+        CHECK(r.summary.plates[i].index == row.plates[i].first);
+        CHECK(r.summary.plates[i].has_info);
+        CHECK(r.summary.plates[i].info.prediction_s == Catch::Approx(row.plates[i].second));
+    }
+    if (row.ranges > 0) {
+        CHECK(transfers.ranges == row.ranges);
+    }
+    if (row.ranges == 2) {
+        CHECK(transfers.range_bytes < 64 * 1024 + 4096); // nowhere near the 111KB archive
+    }
+    if (row.ranges == 1) {
+        const auto& plate = r.summary.plates[0];
+        CHECK(plate.info.weight_g == Catch::Approx(23.73));
+        REQUIRE(plate.info.filaments.size() == 1);
+        CHECK(plate.info.filaments[0].type == "ABS");
+        REQUIRE(plate.thumb);
+        CHECK(plate.thumb->name == "Metadata/plate_9.png");
+        REQUIRE(plate.thumb_small);
+    }
+    if (row.plates.size() == 2) {
+        REQUIRE(r.summary.plates[1].info.filaments.size() == 2);
+        CHECK(r.summary.plates[1].info.filaments[1].type == "PLA");
+    }
 }
 
 TEST_CASE_METHOD(ReaderFixture, "a summary is kept until the file's size or time changes",
                  "[three_mf][reader]") {
     put("a.gcode.3mf", fixture("single_plate.gcode.3mf"));
-    REQUIRE(summarise("a.gcode.3mf", 1.0).ok);
+    REQUIRE(summarise("a.gcode.3mf", 1700000000.25).ok);
     REQUIRE(transfers.ranges == 1);
-    REQUIRE(summarise("a.gcode.3mf", 1.0).ok);
+    REQUIRE(summarise("a.gcode.3mf", 1700000000.25).ok);
     CHECK(transfers.ranges == 1);
-    REQUIRE(summarise("a.gcode.3mf", 2.0).ok);
+    // A fraction of a second is a different file.
+    REQUIRE(summarise("a.gcode.3mf", 1700000000.75).ok);
     CHECK(transfers.ranges == 2);
     reader.clear_cache();
-    REQUIRE(summarise("a.gcode.3mf", 2.0).ok);
+    REQUIRE(summarise("a.gcode.3mf", 1700000000.75).ok);
     CHECK(transfers.ranges == 3);
 }
 
@@ -222,38 +247,6 @@ TEST_CASE_METHOD(ReaderFixture, "a summary without the size reads a suffix and k
     CHECK(transfers.tails == tails + 1);
 }
 
-TEST_CASE("archive_size_from_tail recovers the size from the end record", "[three_mf][zip]") {
-    for (const char* name : {"single_plate.gcode.3mf", "commented.gcode.3mf"}) {
-        const std::string bytes = fixture(name);
-        const auto* p = reinterpret_cast<const uint8_t*>(bytes.data());
-        const size_t n = std::min<size_t>(bytes.size(), 4096);
-        CHECK(helix::zip::archive_size_from_tail(p + bytes.size() - n, n) == bytes.size());
-    }
-    const std::string text(1000, 'x');
-    CHECK_FALSE(helix::zip::archive_size_from_tail(reinterpret_cast<const uint8_t*>(text.data()),
-                                                   text.size()));
-}
-
-TEST_CASE_METHOD(ReaderFixture, "read_entry returns a stored thumbnail's bytes in one read",
-                 "[three_mf][reader]") {
-    const std::string zip = fixture("single_plate.gcode.3mf");
-    put("a.gcode.3mf", zip);
-    const auto r = summarise("a.gcode.3mf");
-    REQUIRE(r.ok);
-    const auto* thumb = helix::three_mf::plate_thumbnail(r.summary.plates[0]);
-    REQUIRE(thumb);
-    const int before = transfers.ranges;
-
-    std::string got;
-    std::string error;
-    ThreeMfReader::read_entry(
-        transfers, "a.gcode.3mf", *thumb, [&got](const std::string& b) { got = b; },
-        [&error](const std::string& e) { error = e; });
-    CHECK(error.empty());
-    CHECK(transfers.ranges == before + 1);
-    CHECK(got == disk_text(fixture_dir() + "src/plate_small.png"));
-}
-
 TEST_CASE("extract_plate writes the plate's G-code from a local archive",
           "[three_mf][reader][extract]") {
     TempFile zip("in.gcode.3mf");
@@ -272,13 +265,6 @@ TEST_CASE("extract_plate writes the plate's G-code from a local archive",
         CHECK(ThreeMfReader::extract_plate(zip.path, 3, out.path) == ZipError::Missing);
         CHECK(disk_text(out.path).empty());
     }
-}
-
-TEST_CASE("extract_plate refuses a plate whose bytes do not match its checksums",
-          "[three_mf][reader][extract]") {
-    TempFile zip("in.gcode.3mf");
-    TempFile out("out.gcode");
-
     SECTION("a .md5 that names other bytes") {
         write_file(zip.path, fixture("bad_md5.gcode.3mf"));
         CHECK(ThreeMfReader::extract_plate(zip.path, 9, out.path) == ZipError::Md5);
@@ -294,13 +280,13 @@ TEST_CASE("extract_plate refuses a plate whose bytes do not match its checksums"
         // The G-code's local header name: the first "plate_9.gcode" not
         // followed by ".md5". Its compressed data follows it.
         const std::string name = "Metadata/plate_9.gcode";
-        size_t at = bytes.find(name);
-        while (at != std::string::npos && bytes[at + name.size()] == '.') {
-            at = bytes.find(name, at + 1);
+        size_t pos = bytes.find(name);
+        while (pos != std::string::npos && bytes[pos + name.size()] == '.') {
+            pos = bytes.find(name, pos + 1);
         }
-        REQUIRE(at != std::string::npos);
+        REQUIRE(pos != std::string::npos);
         for (size_t i = 0; i < 32; ++i) {
-            bytes[at + 400 + i] ^= 0x5A;
+            bytes[pos + 400 + i] ^= 0x5A;
         }
         write_file(zip.path, bytes);
         const ZipError err = ThreeMfReader::extract_plate(zip.path, 9, out.path);
@@ -310,26 +296,6 @@ TEST_CASE("extract_plate refuses a plate whose bytes do not match its checksums"
     SECTION("a missing archive") {
         CHECK(ThreeMfReader::extract_plate(zip.path + ".absent", 9, out.path) == ZipError::Io);
     }
-}
-
-TEST_CASE("archive_file_metadata adds up every plate and keeps the shown plate's filaments",
-          "[three_mf][reader]") {
-    helix::three_mf::ArchiveSummary summary;
-    helix::three_mf::PlateSummary a, b;
-    a.index = 2;
-    a.info.prediction_s = 600;
-    a.info.weight_g = 10;
-    a.info.filaments = {{1, "PLA", "#FFFFFF", 1, 10}};
-    b.index = 5;
-    b.info.prediction_s = 300;
-    b.info.weight_g = 4;
-    b.info.filaments = {{2, "PETG", "#FF0000", 1, 4}};
-    summary.plates = {a, b};
-    const auto meta = helix::three_mf::archive_file_metadata(summary, summary.plates[1]);
-    CHECK(meta.estimated_time == Catch::Approx(900));
-    CHECK(meta.filament_weight_total == Catch::Approx(14));
-    CHECK(meta.filament_type == ";PETG");
-    CHECK(meta.filament_colors == std::vector<std::string>{"", "#FF0000"});
 }
 
 TEST_CASE("entry_payload copies a stored entry and inflates a deflated one", "[three_mf][reader]") {
@@ -373,63 +339,34 @@ TEST_CASE_METHOD(ReaderFixture, "read_entry refuses an entry too large to hold w
     CHECK(transfers.ranges == 0);
 }
 
-TEST_CASE_METHOD(ReaderFixture, "the summary cache drops the least recently used archive first",
-                 "[three_mf][reader]") {
-    const std::string bytes = fixture("single_plate.gcode.3mf");
-    auto name = [](int i) { return "f" + std::to_string(i) + ".gcode.3mf"; };
-    for (int i = 0; i < 65; ++i) {
-        put(name(i), bytes);
-    }
-    // Fill the cache, then use the first one again.
-    for (int i = 0; i < 64; ++i) {
-        REQUIRE(summarise(name(i)).ok);
-    }
-    REQUIRE(summarise(name(0)).ok);
-    const int before = transfers.ranges;
-    REQUIRE(summarise(name(0)).ok);
-    CHECK(transfers.ranges == before); // still kept
-
-    // One more archive: f1, now the least recently used, is the one dropped.
-    REQUIRE(summarise(name(64)).ok);
-    const int after_new = transfers.ranges;
-    REQUIRE(summarise(name(0)).ok);
-    CHECK(transfers.ranges == after_new);
-    REQUIRE(summarise(name(1)).ok);
-    CHECK(transfers.ranges > after_new);
-}
-
-TEST_CASE_METHOD(ReaderFixture, "a cancelled summary asks for nothing and answers nothing",
-                 "[three_mf][reader]") {
-    put("a.gcode.3mf", fixture("single_plate.gcode.3mf"));
-    auto cancelled = std::make_shared<std::atomic<bool>>(true);
-    bool answered = false;
-    for (uint64_t size : {sizes["a.gcode.3mf"], uint64_t{0}}) {
-        reader.read_summary(
-            "a.gcode.3mf", size, 7.0, [&answered](const ArchiveSummary&) { answered = true; },
-            [&answered](const std::string&) { answered = true; }, cancelled);
-    }
-    CHECK_FALSE(answered);
-    CHECK(transfers.ranges == 0);
-    CHECK(transfers.tails == 0);
-}
-
-TEST_CASE_METHOD(ReaderFixture, "a summary cancelled while a read is out answers nothing",
+TEST_CASE_METHOD(ReaderFixture, "a cancelled summary answers nothing",
                  "[three_mf][reader][cancel]") {
     put("f.gcode.3mf", fixture("far_info.gcode.3mf"));
-    const bool fail = GENERATE(false, true);
-    // The tail read, or the slice_info read after it.
-    const int held = GENERATE(1, 2);
-    CAPTURE(fail, held);
-    auto cancelled = std::make_shared<std::atomic<bool>>(false);
-    transfers.hold_from = held;
+    struct Row {
+        int held; ///< 0: cancelled before; 1: the tail read; 2: the slice_info read
+        bool fail;
+    };
+    const Row row =
+        GENERATE(Row{0, false}, Row{1, false}, Row{1, true}, Row{2, false}, Row{2, true});
+    CAPTURE(row.held, row.fail);
+    auto cancelled = std::make_shared<std::atomic<bool>>(row.held == 0);
+    transfers.hold_from = row.held;
     bool answered = false;
-    reader.read_summary(
-        "f.gcode.3mf", sizes["f.gcode.3mf"], 3.0,
-        [&answered](const ArchiveSummary&) { answered = true; },
-        [&answered](const std::string&) { answered = true; }, cancelled);
-    REQUIRE(transfers.held.size() == 1);
-    cancelled->store(true);
-    transfers.release_held(fail);
+    const auto read = [&](uint64_t size) {
+        reader.read_summary(
+            "f.gcode.3mf", size, 3.0, [&answered](const ArchiveSummary&) { answered = true; },
+            [&answered](const std::string&) { answered = true; }, cancelled);
+    };
+    read(sizes["f.gcode.3mf"]);
+    if (row.held == 0) {
+        read(0); // no listed size asks for nothing either
+        CHECK(transfers.ranges == 0);
+        CHECK(transfers.tails == 0);
+    } else {
+        REQUIRE(transfers.held.size() == 1);
+        cancelled->store(true);
+        transfers.release_held(row.fail);
+    }
     CHECK_FALSE(answered);
 
     // Nothing was kept for the file: the next read reads it, slice_info and all.
@@ -438,7 +375,7 @@ TEST_CASE_METHOD(ReaderFixture, "a summary cancelled while a read is out answers
     REQUIRE(r.ok);
     REQUIRE(r.summary.plates.size() == 1);
     CHECK(r.summary.plates[0].has_info);
-    CHECK(transfers.ranges == held + 2);
+    CHECK(transfers.ranges == row.held + 2);
 }
 
 TEST_CASE_METHOD(ReaderFixture, "a slice_info read that fails answers the plates and keeps nothing",
@@ -457,63 +394,7 @@ TEST_CASE_METHOD(ReaderFixture, "a slice_info read that fails answers the plates
     CHECK(transfers.ranges == 4);
 }
 
-TEST_CASE_METHOD(ReaderFixture,
-                 "a summary is kept for its modified time to the fraction of a second",
-                 "[three_mf][reader]") {
-    put("a.gcode.3mf", fixture("single_plate.gcode.3mf"));
-    REQUIRE(summarise("a.gcode.3mf", 1700000000.25).ok);
-    REQUIRE(summarise("a.gcode.3mf", 1700000000.25).ok);
-    CHECK(transfers.ranges == 1);
-    REQUIRE(summarise("a.gcode.3mf", 1700000000.75).ok);
-    CHECK(transfers.ranges == 2);
-}
-
 // model_settings.config through the reader
-
-namespace {
-
-const char* const kPointerSettings = R"(<config>
-  <plate>
-    <metadata key="plater_id" value="1"/>
-    <metadata key="plater_name" value="Brackets"/>
-    <metadata key="gcode_file" value="Metadata/brackets.gcode"/>
-  </plate>
-  <plate>
-    <metadata key="plater_id" value="2"/>
-    <metadata key="gcode_file" value="Metadata/missing.gcode"/>
-  </plate>
-</config>)";
-
-/// Two plates: plate 1's G-code under a name model_settings points at, plate 2
-/// under its plate_<N> name with a pointer to an entry that is not there.
-std::string pointer_archive() {
-    return helix::test::stored_zip({
-        {"Metadata/brackets.gcode", "; plate one\nG28\n"},
-        {"Metadata/plate_1.gcode", "; a stale plate one\n"},
-        {"Metadata/plate_2.gcode", "; plate two\nG28\n"},
-        {"Metadata/model_settings.config", kPointerSettings},
-    });
-}
-
-} // namespace
-
-TEST_CASE_METHOD(ReaderFixture, "a summary follows model_settings to each plate's G-code and name",
-                 "[three_mf][reader][model_settings]") {
-    put("p.gcode.3mf", pointer_archive());
-    const auto r = summarise("p.gcode.3mf");
-    REQUIRE(r.ok);
-    REQUIRE(r.summary.plates.size() == 2);
-    CHECK(r.summary.plates[0].index == 1);
-    CHECK(r.summary.plates[0].name == "Brackets");
-    REQUIRE(r.summary.plates[0].gcode);
-    CHECK(r.summary.plates[0].gcode->name == "Metadata/brackets.gcode");
-    CHECK(r.summary.plates[1].index == 2);
-    CHECK(r.summary.plates[1].name.empty());
-    REQUIRE(r.summary.plates[1].gcode);
-    CHECK(r.summary.plates[1].gcode->name == "Metadata/plate_2.gcode");
-    // model_settings sat inside the tail read: no read beyond it.
-    CHECK(transfers.ranges == 1);
-}
 
 TEST_CASE_METHOD(ReaderFixture,
                  "a model_settings read that fails answers named plates, keeps nothing",
@@ -548,4 +429,74 @@ TEST_CASE("extract_plate writes the G-code model_settings points at",
     CHECK(disk_text(out.path) == "; plate one\nG28\n");
     CHECK(ThreeMfReader::extract_plate(zip.path, 2, out.path) == ZipError::None);
     CHECK(disk_text(out.path) == "; plate two\nG28\n");
+}
+
+TEST_CASE("an archive hides only behind a finished conversion of exactly itself",
+          "[three_mf][conversions]") {
+    const auto done = parse_conversions({{"conversions", {one("done")}}});
+    REQUIRE(done.size() == 1);
+    CHECK(converted_archives(done, listing()) == std::set<std::string>{"dir/X.gcode.3mf"});
+
+    SECTION("pending or failed") {
+        CHECK(converted_archives(parse_conversions({{"conversions", {one("pending")}}}), listing())
+                  .empty());
+        CHECK(converted_archives(parse_conversions({{"conversions", {one("failed")}}}), listing())
+                  .empty());
+    }
+    SECTION("the archive was replaced since: another size") {
+        auto files = listing();
+        files[0].size += 1;
+        CHECK(converted_archives(done, files).empty());
+    }
+    SECTION("the archive was replaced since: another time") {
+        auto files = listing();
+        files[0].modified += 2.0;
+        CHECK(converted_archives(done, files).empty());
+    }
+    SECTION("a converter rounding the time to the hundredth still matches") {
+        auto files = listing();
+        files[0].modified += 0.004;
+        CHECK(converted_archives(done, files).size() == 1);
+    }
+    SECTION("the output is gone") {
+        auto files = listing();
+        files.pop_back();
+        CHECK(converted_archives(done, files).empty());
+    }
+    SECTION("the archive is not in this listing") {
+        CHECK(converted_archives(done, {{"dir/X.gcode", 1, 1}}).empty());
+    }
+    SECTION("no converter answered") {
+        CHECK(converted_archives({}, listing()).empty());
+    }
+}
+
+TEST_CASE("an archive with several plates hides only when every plate is converted",
+          "[three_mf][conversions]") {
+    auto plate = [](int n, const char* state, const char* output) {
+        nlohmann::json e = one(state);
+        e["plate"] = n;
+        e["output"] = output;
+        return e;
+    };
+    auto files = listing();
+    files.push_back({"dir/X_plate5.gcode", 10, 1760000200.0});
+    const auto both_done = parse_conversions(
+        {{"conversions",
+          {plate(2, "done", "dir/X.gcode"), plate(5, "done", "dir/X_plate5.gcode")}}});
+    CHECK(converted_archives(both_done, files).size() == 1);
+
+    const auto one_pending = parse_conversions(
+        {{"conversions",
+          {plate(2, "done", "dir/X.gcode"), plate(5, "pending", "dir/X_plate5.gcode")}}});
+    CHECK(converted_archives(one_pending, files).empty());
+    // The finished plate still prints from its output; the pending one does not.
+    const auto outputs = helix::three_mf::current_outputs(one_pending, files, "dir/X.gcode.3mf");
+    CHECK(outputs == std::map<int, std::string>{{2, "dir/X.gcode"}});
+    CHECK(helix::three_mf::current_outputs(one_pending, files, "dir/Other.gcode.3mf").empty());
+
+    // A project with nothing sliced: one failed entry, plate 0, no output.
+    const auto project = parse_conversions({{"conversions", {plate(0, "failed", "")}}});
+    CHECK(converted_archives(project, files).empty());
+    CHECK(helix::three_mf::current_outputs(project, files, "dir/X.gcode.3mf").empty());
 }

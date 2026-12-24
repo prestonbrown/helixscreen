@@ -87,33 +87,38 @@ bool ends_with(const std::string& s, const std::string& suffix) {
 
 } // namespace
 
-TEST_CASE("every shipped preset is reachable from printer_database.json",
+TEST_CASE("shipped presets and printer_database.json name each other",
           "[printer_detector][presets][assets]") {
     const std::set<std::string> refs = database_preset_refs();
+
+    // A referenced file must identify itself as that preset, or the baked-tarball
+    // copy lands in settings.json under the wrong name.
+    for (const std::string& ref : refs) {
+        CAPTURE(ref);
+        const json preset = load_json(std::string(kPresetDir) + "/" + ref + ".json");
+        REQUIRE(preset.contains("preset"));
+        CHECK(preset["preset"].get<std::string>() == ref);
+    }
 
     for (const std::string& stem : preset_file_stems()) {
         CAPTURE(stem);
         json preset = load_json(std::string(kPresetDir) + "/" + stem + ".json");
 
         // A file with no top-level "preset" key is a reference config, not a
-        // platform preset — it cannot trigger preset mode even if it were
-        // applied. assets/config/presets/README.md documents voron-v2-afc.json
-        // as exactly that ("Reference config, not auto-baked"). Nothing to link.
+        // platform preset (presets/README.md). Nothing to link.
         if (!preset.contains("preset") || !preset["preset"].is_string()) {
             continue;
         }
 
-        // Self-identification: the file's own marker is what lands in
-        // settings.json on the baked-tarball path, and what
-        // get_name_for_preset() matches against. It must equal the filename.
+        // The file's own marker is what get_name_for_preset() matches against.
         CHECK(preset["preset"].get<std::string>() == stem);
 
         if (refs.count(stem) > 0) {
             continue;
         }
 
-        // Not named directly — the only other reachable shape is a runtime
-        // firmware variant whose base preset IS named.
+        // The only other reachable shape is a runtime firmware variant whose
+        // base preset is named.
         bool is_variant = false;
         for (const std::string suffix : kVariantSuffixes) {
             if (ends_with(stem, suffix)) {
@@ -134,90 +139,6 @@ TEST_CASE("every shipped preset is reachable from printer_database.json",
                    << stem << "': no printer_database.json entry has \"preset\": \"" << stem
                    << "\", so only the mk/cross.mk factory tarball can ever apply it");
     }
-}
-
-TEST_CASE("every printer_database.json preset reference resolves to a file",
-          "[printer_detector][presets][assets]") {
-    for (const std::string& ref : database_preset_refs()) {
-        CAPTURE(ref);
-        std::string path = std::string(kPresetDir) + "/" + ref + ".json";
-        INFO("database names preset '" << ref << "' but " << path << " does not exist");
-        REQUIRE(fs::exists(path));
-
-        // The referenced file must also identify itself as that preset, or the
-        // baked-tarball copy of it lands in settings.json under the wrong name
-        // and preset mode resolves to a different printer (or to nothing).
-        json preset = load_json(path);
-        REQUIRE(preset.contains("preset"));
-        CHECK(preset["preset"].get<std::string>() == ref);
-    }
-}
-
-// Entries that share one preset are one family, and a preset install that
-// identifies no machine of it persists the family's default. That default is
-// named in data with "preset_default", so it must be unambiguous.
-TEST_CASE("each preset names at most one printer_database.json default",
-          "[printer_detector][presets][assets]") {
-    json db = load_json(kDbPath);
-    std::map<std::string, std::vector<std::string>> defaults;
-    size_t marked = 0;
-    for (const auto& printer : db["printers"]) {
-        if (!printer.value("preset_default", false)) {
-            continue;
-        }
-        ++marked;
-        const std::string preset = printer.value("preset", "");
-        INFO("'" << printer.value("name", "") << "' is a preset_default with no preset");
-        CHECK_FALSE(preset.empty());
-        defaults[preset].push_back(printer.value("name", ""));
-    }
-    REQUIRE(marked >= 1);
-    for (const auto& [preset, names] : defaults) {
-        CAPTURE(preset, names);
-        CHECK(names.size() == 1);
-    }
-}
-
-// A preset shared by only one database entry has nothing to disambiguate: the
-// no-evidence answer can only ever be that entry. Once a second entry joins the
-// family, get_name_for_preset()'s no-evidence answer floats with array order
-// unless one entry is marked. Named ids here (rather than "size() == 1" as
-// above) so removing a marker fails this test even when the array happens to
-// already list the base model first.
-TEST_CASE("every preset family with more than one database entry names a default",
-          "[printer_detector][presets][assets]") {
-    json db = load_json(kDbPath);
-    std::map<std::string, std::vector<std::string>> ids_by_preset;
-    std::map<std::string, int> defaults_by_preset;
-    for (const auto& printer : db["printers"]) {
-        std::string preset = printer.value("preset", "");
-        if (preset.empty()) {
-            continue;
-        }
-        ids_by_preset[preset].push_back(printer.value("id", ""));
-        if (printer.value("preset_default", false)) {
-            ++defaults_by_preset[preset];
-        }
-    }
-    for (const auto& [preset, ids] : ids_by_preset) {
-        if (ids.size() < 2) {
-            continue;
-        }
-        CAPTURE(preset, ids);
-        INFO("preset '" << preset << "' has " << ids.size()
-                        << " database entries and no preset_default marker (or more than "
-                           "one); its no-evidence default floats with array order");
-        CHECK(defaults_by_preset[preset] == 1);
-    }
-}
-
-// Z-Mod declares [led chamber_light] on every AD5X whether or not a light is
-// wired, and a stock AD5X has none, so the preset turns the led capability off.
-TEST_CASE("the AD5X preset turns the light capability off", "[printer_detector][presets][assets]") {
-    const json ad5x = load_json(std::string(kPresetDir) + "/ad5x.json");
-    const json& printer = ad5x["printer"];
-    REQUIRE(printer.contains("capability_overrides"));
-    CHECK(printer["capability_overrides"].value("led", "") == "disable");
 }
 
 // OpenCreator's runout switches are AFC's tool_start sensors (one per

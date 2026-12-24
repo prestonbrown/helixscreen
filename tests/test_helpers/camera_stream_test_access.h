@@ -32,11 +32,6 @@ namespace helix {
 /// requires `friend class CameraStreamTestAccess;` on CameraStream.
 class CameraStreamTestAccess {
   public:
-    /// Consecutive stream failures the worker tolerates before giving up.
-    static constexpr int max_stream_failures() {
-        return CameraStream::kMaxStreamFailures;
-    }
-
     /// Spawn the worker on a real std::thread (stored in `stream_thread_`,
     /// exactly as start() does) with its failure budget already exhausted and
     /// no snapshot URL, so it runs only the post-loop fallback block and

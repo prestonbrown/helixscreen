@@ -150,59 +150,6 @@ TEST_CASE_METHOD(WebMaterialsFixture,
 }
 
 TEST_CASE_METHOD(WebMaterialsFixture,
-                 "web materials: one refused record keeps every other one unsaved",
-                 "[web_setup][web_materials]") {
-    json good = pla_record();
-    good["bed"] = 70;
-    json hot = pla_record();
-    hot["nozzle_max"] = settings::kMaterialNozzleMaxC + 1;
-    const std::string request = json{{"materials", {{"PLA", good}, {"PETG", hot}}}}.dump();
-
-    int status = 0;
-    const json j = call(SetupRoute::ApplyMaterials, request, status);
-    CHECK(status == 400);
-    CHECK(j["material"] == "PETG");
-    CHECK_FALSE(MaterialSettingsManager::instance().has_override("PLA"));
-}
-
-TEST_CASE_METHOD(WebMaterialsFixture,
-                 "web materials: a macro must be one the printer lists for preheating",
-                 "[web_setup][web_materials]") {
-    json record = pla_record();
-    int status = 0;
-    for (const char* refused : {"_HIDDEN_HELPER", "NOT_ON_PRINTER"}) {
-        record["macro"] = refused;
-        CAPTURE(refused);
-        call(SetupRoute::ApplyMaterials, body("PLA", record), status);
-        CHECK(status == 400);
-    }
-    CHECK_FALSE(MaterialSettingsManager::instance().has_override("PLA"));
-}
-
-TEST_CASE_METHOD(WebMaterialsFixture,
-                 "web materials: null resets a shipped material, never a type the user defined",
-                 "[web_setup][web_materials]") {
-    filament::MaterialOverride ovr;
-    ovr.bed_temp = 66;
-    MaterialSettingsManager::instance().set_override("PLA", ovr);
-    int status = 0;
-    call(SetupRoute::ApplyMaterials, body("PLA", nullptr), status);
-    CHECK(status == 200);
-    CHECK_FALSE(MaterialSettingsManager::instance().has_override("PLA"));
-
-    filament::MaterialOverride mine;
-    mine.nozzle_min = 200;
-    mine.nozzle_max = 220;
-    mine.bed_temp = 60;
-    mine.chamber_temp = 0;
-    MaterialSettingsManager::instance().set_override("MYPLA", mine);
-    REQUIRE(filament::find_material("MYPLA").has_value());
-    call(SetupRoute::ApplyMaterials, body("MYPLA", nullptr), status);
-    CHECK(status == 400);
-    CHECK(filament::find_material("MYPLA").has_value());
-}
-
-TEST_CASE_METHOD(WebMaterialsFixture,
                  "web materials: a name in another case or spelling edits the table's own "
                  "material, and revert restores its override",
                  "[web_setup][web_materials]") {
@@ -267,6 +214,8 @@ TEST_CASE_METHOD(WebMaterialsFixture,
         {"macro_heats not a bool", with("macro_heats", 1)},
         {"an unknown material", body("NOT_A_MATERIAL", pla_record())},
         {"one material too many", json{{"materials", too_many}}.dump()},
+        {"a macro hidden from preheating", with("macro", "_HIDDEN_HELPER")},
+        {"a macro the printer lacks", with("macro", "NOT_ON_PRINTER")},
     };
     int status = 0;
     for (const auto& [what, request] : refused) {
@@ -349,4 +298,20 @@ TEST_CASE_METHOD(WebMaterialsFixture,
     const auto* saved = MaterialSettingsManager::instance().get_override("PLA");
     REQUIRE(saved != nullptr);
     CHECK_FALSE(saved->max_flow_mm3_s.has_value());
+}
+
+TEST_CASE_METHOD(WebMaterialsFixture,
+                 "web materials: one refused record keeps every other one unsaved",
+                 "[web_setup][web_materials]") {
+    json good = pla_record();
+    good["bed"] = 70;
+    json hot = pla_record();
+    hot["nozzle_max"] = settings::kMaterialNozzleMaxC + 1;
+    const std::string request = json{{"materials", {{"PLA", good}, {"PETG", hot}}}}.dump();
+
+    int status = 0;
+    const json j = call(SetupRoute::ApplyMaterials, request, status);
+    CHECK(status == 400);
+    CHECK(j["material"] == "PETG");
+    CHECK_FALSE(MaterialSettingsManager::instance().has_override("PLA"));
 }

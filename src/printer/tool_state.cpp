@@ -11,6 +11,7 @@
 
 #include "tool_state.h"
 
+#include "ams_own_tool_numbers.h"
 #include "ams_state.h"
 #include "config.h"
 #include "core/data_root_resolver.h"
@@ -527,6 +528,28 @@ int ToolState::index_for_tool_number(int number) const {
     }
     const auto it = std::find(tool_numbers_.begin(), tool_numbers_.end(), number);
     return it == tool_numbers_.end() ? -1 : static_cast<int>(it - tool_numbers_.begin());
+}
+
+std::optional<int> ToolState::gcode_tool_number(int tool_index) const {
+    if (tool_index < 0 || tool_index >= tool_count() || !tool_numbers_pick_heads()) {
+        return std::nullopt;
+    }
+    std::vector<int> numbers = tool_numbers_;
+    // A tool changer's tools are its slots, in order, and only it knows what
+    // ASSIGN_TOOL moved.
+    AmsBackend* backend = AmsState::instance().get_backend();
+    if (const auto* live = backend ? backend->as<IOwnToolNumbers>() : nullptr;
+        live && ams_topology_active_) {
+        numbers.clear();
+        for (int slot = 0; slot < tool_count(); ++slot) {
+            numbers.push_back(live->lane_gcode_tool_number(slot));
+        }
+    }
+    if (std::all_of(numbers.begin(), numbers.end(), [](int n) { return n < 0; })) {
+        return tool_index;
+    }
+    const auto i = static_cast<size_t>(tool_index);
+    return i < numbers.size() && numbers[i] >= 0 ? std::optional<int>(numbers[i]) : std::nullopt;
 }
 
 std::string ToolState::own_part_fan_for_extruder(const std::string& extruder) const {

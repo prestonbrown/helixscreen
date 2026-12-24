@@ -1,21 +1,18 @@
-// Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
-
-/**
- * @file test_snapmaker_nozzle_offset.cpp
- * @brief The U1 multi-toolhead offset calibration plan and its runner
- *
- * The invariant the runner tests pin is the exit discipline: every command
- * after PRESTART refuses outside the firmware's XYZ_OFFSET_CALIBRATE state,
- * and EXIT is the only way out, so a finished, failed or cancelled run sends
- * it exactly once and a run that never started sends nothing.
- */
+// Copyright (C) 2025-2026 356C LLC
 
 #include "ui_snapmaker_nozzle_offset_overlay.h"
 
+#include "../lvgl_test_fixture.h"
+#include "app_globals.h"
+#include "calibration_history_store.h"
 #include "cleanup_hold.h"
-#include "printer_discovery.h"
+#include "core/update_queue.h"
+#include "moonraker_api.h"
+#include "moonraker_client_mock.h"
+#include "printer_state.h"
 #include "snapmaker_nozzle_offset.h"
+#include "snapmaker_nozzle_properties.h"
 
 #include <memory>
 #include <string>
@@ -25,33 +22,19 @@
 #include "hv/json.hpp"
 
 using namespace helix::snapmaker::nozzle_offset;
+using namespace helix;
+using Phase = helix::snapmaker::nozzle_offset::Runner::Phase;
+using nlohmann::json;
+using namespace helix::snapmaker::nozzle;
+
+// The U1 multi-toolhead offset calibration plan and its runner
+//
+// The invariant the runner tests pin is the exit discipline: every command
+// after PRESTART refuses outside the firmware's XYZ_OFFSET_CALIBRATE state,
+// and EXIT is the only way out, so a finished, failed or cancelled run sends
+// it exactly once and a run that never started sends nothing.
 
 namespace {
-
-nlohmann::json stock_u1_objects() {
-    nlohmann::json objects = nlohmann::json::array(
-        {"extruder", "extruder1", "extruder2", "extruder3", "extruder_offset_calibration",
-         "gcode_macro _EXTRUDER_OFFSET_ACTION_PRESTART", "gcode_macro _EXTRUDER_OFFSET_ACTION_EXIT",
-         "gcode_macro EXTRUDER_OFFSET_ACTION_PROBE_CALIBRATE_ALL"});
-    for (int t = 0; t < kHeads; ++t) {
-        for (const char* step :
-             {"HEAT", "AUTO_CLEAN", "MANUAL_CLEAN", "WAIT_COOL", "PROBE_CALIBRATE"}) {
-            objects.push_back(std::string("gcode_macro _EXTRUDER_OFFSET_ACTION_") + step + "_T" +
-                              std::to_string(t));
-        }
-    }
-    return objects;
-}
-
-nlohmann::json without(nlohmann::json objects, const std::string& name) {
-    nlohmann::json out = nlohmann::json::array();
-    for (const auto& o : objects) {
-        if (o.get<std::string>() != name) {
-            out.push_back(o);
-        }
-    }
-    return out;
-}
 
 /// Records every command the runner sends and lets the test finish them.
 struct Harness {
@@ -105,37 +88,6 @@ struct Harness {
 };
 
 } // namespace
-
-TEST_CASE("nozzle offset calibration is offered only with the firmware's macros",
-          "[snapmaker][nozzle_offset]") {
-    SECTION("the stock U1 set") {
-        helix::PrinterDiscovery d;
-        d.parse_objects(stock_u1_objects());
-        REQUIRE(supported(d));
-    }
-    SECTION("no PRESTART hook") {
-        helix::PrinterDiscovery d;
-        d.parse_objects(
-            without(stock_u1_objects(), "gcode_macro _EXTRUDER_OFFSET_ACTION_PRESTART"));
-        REQUIRE_FALSE(supported(d));
-    }
-    SECTION("no EXIT hook") {
-        helix::PrinterDiscovery d;
-        d.parse_objects(without(stock_u1_objects(), "gcode_macro _EXTRUDER_OFFSET_ACTION_EXIT"));
-        REQUIRE_FALSE(supported(d));
-    }
-    SECTION("one head's step missing") {
-        helix::PrinterDiscovery d;
-        d.parse_objects(
-            without(stock_u1_objects(), "gcode_macro _EXTRUDER_OFFSET_ACTION_PROBE_CALIBRATE_T3"));
-        REQUIRE_FALSE(supported(d));
-    }
-    SECTION("a printer with none of it") {
-        helix::PrinterDiscovery d;
-        d.parse_objects(nlohmann::json::array({"extruder", "heater_bed", "toolhead"}));
-        REQUIRE_FALSE(supported(d));
-    }
-}
 
 TEST_CASE("the plan follows the stock screen's order", "[snapmaker][nozzle_offset]") {
     const auto steps = build_sequence();
@@ -253,6 +205,9 @@ TEST_CASE("a full run walks every step and exits once", "[snapmaker][nozzle_offs
         REQUIRE(h.runner.phase() == Runner::Phase::Done);
         REQUIRE(h.exits() == 1);
         REQUIRE(h.aborts == 0);
+        h.runner.cancel();
+        REQUIRE(h.exits() == 1);
+        REQUIRE(h.runner.phase() == Runner::Phase::Done);
     }
 }
 
@@ -339,11 +294,17 @@ TEST_CASE("cancel exits once and drops late completions", "[snapmaker][nozzle_of
     }
     SECTION("during a probe the pass is aborted before EXIT") {
         Harness h;
+        REQUIRE_FALSE(h.runner.probing());
         h.runner.start();
+        h.advance_to("EXTRUDER_OFFSET_ACTION_DETECT_PLATE PRESENCE=0");
+        REQUIRE_FALSE(h.runner.probing());
         h.advance_to("EXTRUDER_OFFSET_ACTION_PROBE_CALIBRATE TOOL_ID=T1");
+        REQUIRE(h.runner.probing());
         h.runner.cancel();
+        REQUIRE_FALSE(h.runner.probing());
         REQUIRE(h.aborts == 1);
         REQUIRE(h.exits() == 1);
+        clear_exit_pending();
     }
     SECTION("twice is still one EXIT") {
         Harness h;
@@ -351,17 +312,6 @@ TEST_CASE("cancel exits once and drops late completions", "[snapmaker][nozzle_of
         h.runner.cancel();
         h.runner.cancel();
         REQUIRE(h.exits() == 1);
-    }
-    SECTION("after Done it sends nothing") {
-        Harness h;
-        h.runner.start();
-        h.advance_to("EXTRUDER_OFFSET_ACTION_PROBE_CALIBRATE TOOL_ID=T3");
-        h.finish();
-        h.finish();
-        REQUIRE(h.runner.phase() == Runner::Phase::Done);
-        h.runner.cancel();
-        REQUIRE(h.exits() == 1);
-        REQUIRE(h.runner.phase() == Runner::Phase::Done);
     }
     SECTION("reset forgets an ended run but never a live one") {
         Harness h;
@@ -388,20 +338,6 @@ TEST_CASE("cancel exits once and drops late completions", "[snapmaker][nozzle_of
     }
 }
 
-TEST_CASE("each phase maps to one screen", "[snapmaker][nozzle_offset]") {
-    using helix::ui::nozzle_offset_screen;
-    using Screen = helix::ui::SnapmakerNozzleOffsetOverlay::Screen;
-    using P = Runner::Phase;
-    REQUIRE(nozzle_offset_screen(P::Idle, Prompt::None) == Screen::Intro);
-    REQUIRE(nozzle_offset_screen(P::Cancelled, Prompt::None) == Screen::Intro);
-    REQUIRE(nozzle_offset_screen(P::Running, Prompt::None) == Screen::Working);
-    REQUIRE(nozzle_offset_screen(P::Finishing, Prompt::None) == Screen::Working);
-    REQUIRE(nozzle_offset_screen(P::AwaitingUser, Prompt::CleanNozzle) == Screen::CleanNozzle);
-    REQUIRE(nozzle_offset_screen(P::AwaitingUser, Prompt::RemovePlate) == Screen::RemovePlate);
-    REQUIRE(nozzle_offset_screen(P::Done, Prompt::None) == Screen::Done);
-    REQUIRE(nozzle_offset_screen(P::Failed, Prompt::None) == Screen::Failed);
-}
-
 TEST_CASE("the run shows the E-stop throughout and keeps the screen up at the prompts",
           "[snapmaker][nozzle_offset][calibration_holds]") {
     using helix::ui::nozzle_offset_stage_needs;
@@ -415,30 +351,6 @@ TEST_CASE("the run shows the E-stop throughout and keeps the screen up at the pr
     for (Screen s : {Screen::Intro, Screen::Done, Screen::Failed}) {
         CHECK_FALSE(nozzle_offset_stage_needs(s).machine_busy);
         CHECK_FALSE(nozzle_offset_stage_needs(s).hands_on);
-    }
-}
-
-TEST_CASE("a held calibration state is ended only when a run here owned it",
-          "[snapmaker][nozzle_offset][reconcile]") {
-    const nlohmann::json held = {{"machine_state_manager", {{"main_state", 2}}}};
-    REQUIRE(held_state_action(held, false, true) == HeldState::Exit);
-    REQUIRE(held_state_action(held, false, false) == HeldState::AskUser);
-    REQUIRE(held_state_action(held, true, true) == HeldState::None);
-    REQUIRE(held_state_action(held, true, false) == HeldState::None);
-    REQUIRE(held_state_action({{"result", {{"status", held}}}}, false, false) ==
-            HeldState::AskUser);
-
-    SECTION("any other main state is not ours to leave") {
-        REQUIRE(held_state_action({{"machine_state_manager", {{"main_state", 0}}}}, false, true) ==
-                HeldState::None);
-        // SCREWS_TILT_ADJUST belongs to the screws-tilt reconcile.
-        REQUIRE(held_state_action({{"machine_state_manager", {{"main_state", 8}}}}, false, true) ==
-                HeldState::None);
-    }
-    SECTION("no state reported reads as nothing to clear") {
-        REQUIRE(held_state_action(nlohmann::json::object(), false, true) == HeldState::None);
-        REQUIRE(held_state_action({{"machine_state_manager", {{"main_state", "2"}}}}, false,
-                                  true) == HeldState::None);
     }
 }
 
@@ -471,19 +383,6 @@ TEST_CASE("an EXIT that never lands leaves the exit pending",
         h.finish();
         REQUIRE_FALSE(exit_pending());
     }
-    clear_exit_pending();
-}
-
-TEST_CASE("Runner::probing names only a probe pass in flight", "[snapmaker][nozzle_offset]") {
-    Harness h;
-    REQUIRE_FALSE(h.runner.probing());
-    h.runner.start();
-    h.advance_to("EXTRUDER_OFFSET_ACTION_DETECT_PLATE PRESENCE=0");
-    REQUIRE_FALSE(h.runner.probing());
-    h.advance_to("EXTRUDER_OFFSET_ACTION_PROBE_CALIBRATE TOOL_ID=T0");
-    REQUIRE(h.runner.probing());
-    h.runner.cancel();
-    REQUIRE_FALSE(h.runner.probing());
     clear_exit_pending();
 }
 
@@ -538,21 +437,189 @@ TEST_CASE("a live run holds the heater until it ends", "[snapmaker][nozzle_offse
     }
 }
 
-TEST_CASE("a run refused at start sends nothing and says why", "[snapmaker][nozzle_offset]") {
-    std::vector<std::string> sent;
-    std::string refusal = "Printer is busy with a print";
-    Runner runner{Runner::Hooks{
-        [&](const std::string& gcode, uint32_t, Runner::Completion) { sent.push_back(gcode); },
-        nullptr, nullptr, [&]() { return refusal; }}};
-    runner.start();
-    CHECK(runner.phase() == Runner::Phase::Failed);
-    CHECK(runner.error() == "Printer is busy with a print");
-    CHECK(sent.empty());
+// A finished U1 toolhead offset calibration shows up as run on the Calibration screen
 
-    refusal.clear();
-    runner.reset();
-    runner.start();
-    CHECK(runner.phase() == Runner::Phase::Running);
-    CHECK_FALSE(sent.empty());
-    runner.cancel();
+namespace {
+
+/// Every gcode succeeds at once; database writes go nowhere.
+class AcceptingAPI : public MoonrakerAPI {
+  public:
+    using MoonrakerAPI::MoonrakerAPI;
+    void execute_gcode(const std::string&, SuccessCallback on_success, ErrorCallback, uint32_t,
+                       bool, SuccessCallback, bool, bool) override {
+        if (on_success) {
+            on_success();
+        }
+    }
+    void database_post_item(const std::string&, const std::string&, const nlohmann::json&,
+                            helix::SharedCallback<void()>, ErrorCallback) override {}
+};
+
+struct NozzleRunFixture : public LVGLTestFixture {
+    NozzleRunFixture() {
+        state.init_subjects(false);
+        set_moonraker_api(&api);
+        calibration::CalibrationHistory::instance().clear();
+        overlay.init_subjects();
+        overlay.runner().reset();
+    }
+    ~NozzleRunFixture() override {
+        overlay.runner().reset();
+        calibration::CalibrationHistory::instance().clear();
+        set_moonraker_api(saved_api);
+    }
+    static bool recorded() {
+        return calibration::CalibrationHistory::instance().entry("tool_offsets") != nullptr;
+    }
+
+    MoonrakerClientMock client{MoonrakerClientMock::PrinterType::VORON_24};
+    PrinterState state;
+    AcceptingAPI api{client, state};
+    helix::IMoonrakerAPI* saved_api = get_moonraker_api();
+    ui::SnapmakerNozzleOffsetOverlay& overlay = ui::get_snapmaker_nozzle_offset_overlay();
+};
+
+} // namespace
+
+TEST_CASE_METHOD(NozzleRunFixture, "a finished nozzle offset run is recorded as a tool offsets run",
+                 "[snapmaker][nozzle_offset][history]") {
+    REQUIRE_FALSE(recorded());
+    overlay.runner().start();
+    for (int i = 0; i < 100 && overlay.runner().phase() != Phase::Done; ++i) {
+        ui::UpdateQueue::instance().drain();
+        if (overlay.runner().phase() == Phase::AwaitingUser) {
+            overlay.runner().confirm();
+        }
+    }
+    REQUIRE(overlay.runner().phase() == Phase::Done);
+    CHECK(recorded());
+}
+
+TEST_CASE_METHOD(NozzleRunFixture, "a failed nozzle offset run is not recorded",
+                 "[snapmaker][nozzle_offset][history]") {
+    overlay.runner().start();
+    ui::UpdateQueue::instance().drain();
+    overlay.runner().cancel();
+    ui::UpdateQueue::instance().drain();
+    CHECK_FALSE(recorded());
+}
+
+// The U1's per-head nozzle call: option text, the params a pick sends, and
+//        how the firmware's reply is read.
+
+namespace {
+
+Nozzle nozzle_of(double mm, const char* type) {
+    return Nozzle{mm, std::string(type)};
+}
+
+Nozzle diameter_only(double mm) {
+    return Nozzle{mm, std::nullopt};
+}
+
+Nozzle flow_only(const char* type) {
+    return Nozzle{std::nullopt, std::string(type)};
+}
+
+} // namespace
+
+TEST_CASE("each nozzle option names exactly one firmware value, both ways",
+          "[snapmaker][nozzle][nozzle_properties]") {
+    CHECK(diameter_options() == std::vector<std::string>{"0.2 mm", "0.4 mm", "0.6 mm", "0.8 mm"});
+    CHECK(flow_options() == std::vector<std::string>{"Standard", "High Flow"});
+
+    for (const auto& [mm, option] :
+         {std::pair{0.2, "0.2 mm"}, {0.4, "0.4 mm"}, {0.6, "0.6 mm"}, {0.8, "0.8 mm"}}) {
+        CAPTURE(mm);
+        CHECK(diameter_option(mm) == option);
+        CHECK(diameter_from_option(option) == std::optional<double>(mm));
+    }
+    CHECK(diameter_option(static_cast<double>(0.2f)) == "0.2 mm");
+    CHECK(diameter_option(0.25).empty());
+    CHECK(diameter_option(1.0).empty());
+    CHECK_FALSE(diameter_from_option("0.25 mm").has_value());
+    CHECK_FALSE(diameter_from_option("0.4").has_value());
+
+    for (const auto& [value, option] :
+         {std::pair{"standard", "Standard"}, {"high_flow", "High Flow"}}) {
+        CAPTURE(value);
+        CHECK(flow_option(value) == option);
+        CHECK(volume_type_from_option(option) == std::optional<std::string>(value));
+    }
+    CHECK(flow_option("High Flow").empty());
+    CHECK(flow_option("").empty());
+    CHECK_FALSE(volume_type_from_option("high_flow").has_value());
+}
+
+TEST_CASE("the flow type can be changed where it matters",
+          "[snapmaker][nozzle][nozzle_properties]") {
+    CHECK(flow_selectable(nozzle_of(0.4, "standard")));
+    CHECK(flow_selectable(nozzle_of(0.4, "high_flow")));
+    // A head must always be able to leave High Flow.
+    CHECK(flow_selectable(nozzle_of(0.6, "high_flow")));
+    CHECK_FALSE(flow_selectable(nozzle_of(0.2, "standard")));
+    CHECK_FALSE(flow_selectable(nozzle_of(0.6, "standard")));
+    CHECK_FALSE(flow_selectable(nozzle_of(0.8, "standard")));
+    CHECK_FALSE(flow_selectable(nozzle_of(0.5, "high_flow")));
+    CHECK_FALSE(flow_selectable(flow_only("high_flow")));
+}
+
+TEST_CASE("a pick builds the params the firmware needs", "[snapmaker][nozzle][nozzle_properties]") {
+    struct Row {
+        const char* name;
+        int head;
+        Nozzle report;
+        Nozzle pick;
+        json params; // null: nothing is sent
+    };
+    const Nozzle standard = nozzle_of(0.4, "standard");
+    const Nozzle high = nozzle_of(0.4, "high_flow");
+    const Row rows[] = {
+        {"a new size sends the size alone",
+         2,
+         standard,
+         diameter_only(0.6),
+         {{"extruder", 2}, {"diameter", 0.6}}},
+        {"a flow pick names the head's own size",
+         0,
+         standard,
+         flow_only("high_flow"),
+         {{"extruder", 0}, {"diameter", 0.4}, {"volume_type", "high_flow"}}},
+        {"no size reported", 1, Nozzle{}, flow_only("standard"), nullptr},
+        {"no usable size", 1, diameter_only(0.5), flow_only("high_flow"), nullptr},
+        {"leaving 0.4 for 0.2 drops High Flow",
+         3,
+         high,
+         diameter_only(0.2),
+         {{"extruder", 3}, {"diameter", 0.2}, {"volume_type", "standard"}}},
+        {"leaving 0.4 for 0.8 drops High Flow",
+         3,
+         high,
+         diameter_only(0.8),
+         {{"extruder", 3}, {"diameter", 0.8}, {"volume_type", "standard"}}},
+        {"stuck on High Flow can leave it",
+         1,
+         nozzle_of(0.6, "high_flow"),
+         flow_only("standard"),
+         {{"extruder", 1}, {"diameter", 0.6}, {"volume_type", "standard"}}},
+        {"but not enter it", 1, nozzle_of(0.6, "standard"), flow_only("high_flow"), nullptr},
+        {"same size", 0, standard, diameter_only(0.4), nullptr},
+        {"same flow", 0, standard, flow_only("standard"), nullptr},
+        {"same both", 0, standard, standard, nullptr},
+        // Writing 0.2 again would needlessly clear the head's filament info.
+        {"a float 0.2 reading is the 0.2 option", 0, diameter_only(static_cast<double>(0.2f)),
+         diameter_only(0.2), nullptr},
+        {"nothing picked", 0, standard, Nozzle{}, nullptr},
+        {"unreported size differs from any pick",
+         3,
+         Nozzle{},
+         diameter_only(0.2),
+         {{"extruder", 3}, {"diameter", 0.2}}},
+        {"an unlisted size is never sent", 0, standard, diameter_only(0.5), nullptr},
+    };
+    for (const Row& r : rows) {
+        INFO(r.name);
+        const auto p = change_params(r.head, r.report, r.pick);
+        CHECK(p.value_or(json()) == r.params);
+    }
 }

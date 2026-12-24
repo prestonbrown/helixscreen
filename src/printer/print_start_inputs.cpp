@@ -15,6 +15,7 @@
 #include "i_moonraker_api.h"
 #include "json_utils.h"
 #include "klipper_extruder_naming.h"
+#include "macro_param_cache.h"
 #include "motor_ripple_store.h"
 #include "nozzle_size.h"
 #include "printer_detector.h"
@@ -23,6 +24,7 @@
 #include "printer_profile_state.h"
 #include "printer_state.h"
 #include "printer_temperature_state.h"
+#include "settings_manager.h"
 #include "tool_state.h"
 #include "tools_used_cache.h"
 
@@ -145,6 +147,8 @@ void fill_file_context(PrintStartContext& ctx, const FileStartFacts& facts) {
     ctx.fit_file = fit_file_from_sources(facts.fit_record, nullptr, facts.metadata, std::nullopt,
                                          ctx.tools_used, facts.tools_sent);
     ctx.fit_file.sent_unreadable = gcode::is_3mf(facts.filename);
+    ctx.plate = current_plate_check(facts.plate, ctx.tools_used, std::nullopt,
+                                    build_plate::EditRoute::None, {});
 }
 
 namespace {
@@ -231,6 +235,42 @@ std::optional<FitMachine> current_fit_machine() {
     return machine;
 }
 
+bool build_plate_is_set() {
+    return SettingsManager::instance().get_build_plate() != build_plate::Plate::NotSet;
+}
+
+build_plate::Check current_plate_check(const build_plate::FilePlate& file,
+                                       const std::set<int>& tools_used,
+                                       const std::optional<build_plate::BedScan>& scan,
+                                       build_plate::EditRoute edit_route,
+                                       const std::map<int, int>& remap) {
+    build_plate::Inputs in;
+    in.on_printer = SettingsManager::instance().get_build_plate();
+    if (in.on_printer == build_plate::Plate::NotSet || !file.known()) {
+        return {};
+    }
+    in.file = file;
+    in.tools_used = tools_used;
+    in.scan = scan;
+    in.edit_route = edit_route;
+    const AmsBackend* backend = AmsState::instance().get_backend();
+    in.remap_rewrites_file =
+        !remap.empty() && backend != nullptr &&
+        backend->get_remap_strategy() == AmsBackend::RemapStrategy::GcodeRewrite;
+    if (const auto machine = current_fit_machine()) {
+        in.max_bed_temp = machine->max_bed_temp;
+    }
+    in.macro_use = [](const std::string& command) {
+        return MacroParamCache::instance().bed_use(command);
+    };
+    build_plate::Check result = build_plate::check(in);
+    if (result.temps_differ && !result.change) {
+        spdlog::debug("[PrintStart] No bed change offered for the plate: {}",
+                      result.no_change_reason);
+    }
+    return result;
+}
+
 uint32_t file_facts_stall_ms(const FileMetadata& metadata) {
     constexpr uint64_t kSlowestReadBytesPerMs = 100; // 100 kB/s
     return app_constants::transfer::STALL_MS +
@@ -308,7 +348,8 @@ void FileStartFactsLoader::load(const std::string& filename, ReadyFn on_ready, D
             req.gcode_end_byte = metadata ? metadata->gcode_end_byte : 0;
             req.need = gcode::footer_read_need(
                 tools_known, !facts->palette.colors.empty(), !facts->tool_grams.empty(),
-                !calibration::ripple::RippleResultCache::instance().bands().empty());
+                !calibration::ripple::RippleResultCache::instance().bands().empty(),
+                build_plate_is_set() && !facts->plate.known());
             req.palette_size = facts->palette.colors.size();
             req.download = download;
             req.allow_full_scan = read == FileRead::Whole;
@@ -337,6 +378,9 @@ void FileStartFactsLoader::load(const std::string& filename, ReadyFn on_ready, D
                                               bool tools_answered) {
                 gcode::backfill_from_footer(s, facts->palette.colors, facts->tool_grams);
                 facts->outer_wall_speed_mm_s = s.outer_wall_speed_mm_s;
+                if (s.plate.known()) {
+                    facts->plate = s.plate;
+                }
                 if (tools_answered) {
                     facts->tools_used = s.tools_used;
                 }
@@ -500,12 +544,13 @@ void FileStartFactsLoader::start_tail_read(uint32_t generation, ScanRequest req,
         // usable() gates the TOOLS answer specifically (a usage line naming at
         // least one nonzero tool). A read issued only for the palette must not
         // be judged by it: a footer with a colour line and no usage line
-        // answers this read completely, and one issued for the wall speed is
-        // answered by that line alone.
+        // answers this read completely, and one issued for the wall speed or the
+        // plate is answered by that alone.
         const bool answered =
             need.tools ? summary.usable()
                        : (!summary.colours.empty() || !summary.grams_per_tool.empty() ||
-                          (need.wall_speed && summary.outer_wall_speed_mm_s.has_value()));
+                          (need.wall_speed && summary.outer_wall_speed_mm_s.has_value()) ||
+                          (need.plate && summary.plate.known()));
         if (!answered) {
             fall_back(summary.has_usage_line ? "usage vector is all zero"
                                              : "no per-tool usage line");

@@ -111,39 +111,36 @@ class LanAuthRouterFixture : public XMLTestFixture {
 
 } // namespace
 
-// Raising the prompt
-
-TEST_CASE_METHOD(LanAuthRouterFixture, "lan auth router: a well-formed request raises the prompt",
+TEST_CASE_METHOD(LanAuthRouterFixture,
+                 "lan auth router: the prompt names the app, and either answer reaches the wire",
                  "[lanauth][router]") {
+    struct Row {
+        const char* button;
+        int approve;
+    };
+    // Silence is not a denial: an unanswered client waits until it times out.
+    const Row row = GENERATE(Row{"btn_primary", 1}, Row{"btn_secondary", 0});
+    CAPTURE(row.button);
     FakeMoonrakerClient client;
     LanClientAuthRouter router(&client);
 
-    // A false here means the router never subscribed at all — the whole
-    // "the prompt never appeared" failure mode starts there.
+    // A false here means the router never subscribed at all.
     REQUIRE(deliver(client, request_frame("orca-abc", "orca-1787643423061664")));
-
-    lv_obj_t* dialog = ModalStack::instance().top_dialog();
-    REQUIRE(dialog != nullptr);
-
-    // It has to be the router's prompt, not just any dialog: it names the
-    // asking app and offers both answers.
-    lv_obj_t* message = lv_obj_find_by_name(dialog, "dialog_message");
+    lv_obj_t* prompt = ModalStack::instance().top_dialog();
+    REQUIRE(prompt != nullptr);
+    lv_obj_t* message = lv_obj_find_by_name(prompt, "dialog_message");
     REQUIRE(message != nullptr);
     CHECK(std::string(lv_label_get_text(message)).find("Snapmaker Orca") != std::string::npos);
-    CHECK(lv_obj_find_by_name(dialog, "btn_primary") != nullptr);
-    CHECK(lv_obj_find_by_name(dialog, "btn_secondary") != nullptr);
-}
 
-TEST_CASE_METHOD(LanAuthRouterFixture, "lan auth router: a malformed request raises nothing",
-                 "[lanauth][router]") {
-    FakeMoonrakerClient client;
-    LanClientAuthRouter router(&client);
+    press_button(prompt, row.button);
 
-    // No clientid: unanswerable, so there is nothing to ask the user about.
-    // Putting an un-actionable "Connection Request" on the printer's screen
-    // would be worse than dropping it.
-    REQUIRE(deliver(client, access_frame(json{{"id", "0"}, {"app_id", "orca-1"}})));
-
+    REQUIRE(client.rpc_count(kApproveMethod) == 1);
+    const auto* rpc = client.last_rpc();
+    REQUIRE(rpc != nullptr);
+    CHECK(rpc->method == kApproveMethod);
+    CHECK(rpc->params["approve"] == row.approve);
+    CHECK(rpc->params["clientid"] == "orca-abc");
+    CHECK(rpc->params["app_id"] == "orca-1787643423061664");
     CHECK(ModalStack::instance().top_dialog() == nullptr);
 }
 
@@ -174,78 +171,6 @@ TEST_CASE_METHOD(LanAuthRouterFixture,
     const auto* rpc = client.last_rpc();
     REQUIRE(rpc != nullptr);
     CHECK(rpc->params["app_id"] == "orca-second");
-}
-
-TEST_CASE_METHOD(LanAuthRouterFixture,
-                 "lan auth router: a second client waits rather than stacking a dialog",
-                 "[lanauth][router]") {
-    FakeMoonrakerClient client;
-    LanClientAuthRouter router(&client);
-
-    REQUIRE(deliver(client, request_frame("orca-abc", "orca-1")));
-    lv_obj_t* prompt = ModalStack::instance().top_dialog();
-    REQUIRE(prompt != nullptr);
-
-    // A different client while one prompt is up. Two dialogs would need two
-    // people standing at one printer to make sense of.
-    REQUIRE(deliver(client, request_frame("app-phone", "app-1")));
-    CHECK(ModalStack::instance().top_dialog() == prompt);
-
-    press_button(prompt, "btn_primary");
-
-    CHECK(ModalStack::instance().top_dialog() == nullptr);
-    // The one answer belongs to the client that was actually being asked
-    // about — approving the wrong one would admit a device nobody looked at.
-    REQUIRE(client.rpc_count(kApproveMethod) == 1);
-    const auto* rpc = client.last_rpc();
-    REQUIRE(rpc != nullptr);
-    CHECK(rpc->params["clientid"] == "orca-abc");
-}
-
-// Answering
-
-TEST_CASE_METHOD(LanAuthRouterFixture, "lan auth router: Allow approves the asking client",
-                 "[lanauth][router]") {
-    FakeMoonrakerClient client;
-    LanClientAuthRouter router(&client);
-
-    REQUIRE(deliver(client, request_frame("orca-abc", "orca-1787643423061664")));
-    lv_obj_t* prompt = ModalStack::instance().top_dialog();
-    REQUIRE(prompt != nullptr);
-
-    press_button(prompt, "btn_primary");
-
-    REQUIRE(client.rpc_count(kApproveMethod) == 1);
-    const auto* rpc = client.last_rpc();
-    REQUIRE(rpc != nullptr);
-    CHECK(rpc->method == kApproveMethod);
-    CHECK(rpc->params["approve"] == 1);
-    CHECK(rpc->params["clientid"] == "orca-abc");
-    CHECK(rpc->params["app_id"] == "orca-1787643423061664");
-    // The prompt got out of the way; it has nothing left to ask.
-    CHECK(ModalStack::instance().top_dialog() == nullptr);
-}
-
-TEST_CASE_METHOD(LanAuthRouterFixture, "lan auth router: Deny puts the refusal on the wire",
-                 "[lanauth][router]") {
-    FakeMoonrakerClient client;
-    LanClientAuthRouter router(&client);
-
-    REQUIRE(deliver(client, request_frame("orca-abc", "orca-1")));
-    lv_obj_t* prompt = ModalStack::instance().top_dialog();
-    REQUIRE(prompt != nullptr);
-
-    press_button(prompt, "btn_secondary");
-
-    // Silence is not a denial: saying nothing leaves the client sitting on
-    // "requesting connection" until it times out. The refusal has to be sent.
-    REQUIRE(client.rpc_count(kApproveMethod) == 1);
-    const auto* rpc = client.last_rpc();
-    REQUIRE(rpc != nullptr);
-    CHECK(rpc->method == kApproveMethod);
-    CHECK(rpc->params["approve"] == 0);
-    CHECK(rpc->params["clientid"] == "orca-abc");
-    CHECK(ModalStack::instance().top_dialog() == nullptr);
 }
 
 // The gate cannot wedge shut

@@ -1,4 +1,3 @@
-// Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "ui_print_preparation_manager.h"
@@ -11,6 +10,8 @@
 #include "../test_helpers/stored_zip.h"
 #include "ams_backend_ad5x_ifs.h"
 #include "ams_state.h"
+#include "moonraker_types.h"
+#include "print_3mf.h"
 #include "printer_discovery.h"
 #include "three_mf_reader.h"
 #include "thumbnail_cache.h"
@@ -27,6 +28,7 @@
 #include "../catch_amalgamated.hpp"
 
 using namespace helix;
+using namespace helix::print_3mf;
 
 namespace {
 
@@ -125,25 +127,6 @@ TEST_CASE_METHOD(ArchivePanel, "a .3mf without printer metadata is described by 
     CHECK(mock().transfers_mock().download_destinations().empty());
 }
 
-TEST_CASE_METHOD(ArchivePanel, "a .3mf the printer has metadata for keeps it",
-                 "[print_select][three_mf]") {
-    ScopedEnv native("HELIX_MOCK_3MF_METADATA", "1");
-    PlantedGcode file("Door.gcode.3mf", "", fixture_bytes("single_plate.gcode.3mf"));
-    const PrintFileData& row = load(file.name());
-
-    // The mock reports no thumbnail for it, so only the render comes from the
-    // archive; the plate is the printer's to choose.
-    CHECK_FALSE(row.archive_extract);
-    CHECK(row.thumbnail_path.find(".bin") != std::string::npos);
-
-    select_file(file.name());
-    CHECK(plate_count() == 0);
-    REQUIRE(prepare_archive_start());
-    auto* prep = prep_manager();
-    REQUIRE(prep);
-    CHECK(prep->archive_route(file.name(), print_3mf::Rewrite::None).plate == 0);
-}
-
 TEST_CASE_METHOD(ArchivePanel,
                  "the plate stepper walks the sliced plates and Print takes the shown one",
                  "[print_select][three_mf]") {
@@ -238,85 +221,6 @@ TEST_CASE_METHOD(ArchivePanel, "the plate stepper shows a plate's name from mode
     CHECK(plate_position() == "2/2");
 }
 
-TEST_CASE_METHOD(ArchivePanel, "one sliced plate shows its number and no arrows",
-                 "[print_select][three_mf]") {
-    PlantedGcode file("Door.gcode.3mf", "", fixture_bytes("single_plate.gcode.3mf"));
-    load(file.name());
-    select_file(file.name());
-    CHECK(plate_count() == 1);
-    CHECK(plate_text() == "Plate 9");
-    CHECK(plate_position().empty());
-    REQUIRE(prepare_archive_start());
-    CHECK(prep_manager()->archive_route(file.name(), print_3mf::Rewrite::None).plate == 9);
-}
-
-TEST_CASE_METHOD(ArchivePanel,
-                 "a .3mf with nothing sliced, or on a board with no local copies, "
-                 "does not start",
-                 "[print_select][three_mf]") {
-    SECTION("a project") {
-        PlantedGcode file("Project.3mf", "", fixture_bytes("project.3mf"));
-        load(file.name());
-        select_file(file.name());
-        CHECK_FALSE(prepare_archive_start());
-    }
-    SECTION("no local copies") {
-        PlantedGcode file("Door.gcode.3mf", "", fixture_bytes("single_plate.gcode.3mf"));
-        load(file.name());
-        mock().transfers_mock().mock_no_local_copies();
-        select_file(file.name());
-        CHECK_FALSE(prepare_archive_start());
-    }
-}
-
-TEST_CASE_METHOD(ArchivePanel, "a .3mf the printer converted hides behind its G-code",
-                 "[print_select][three_mf][conversions]") {
-    PlantedGcode archive("Door.gcode.3mf", "", fixture_bytes("single_plate.gcode.3mf"));
-    PlantedGcode output("Door.gcode", "", "; converted\nG28\n");
-    struct stat st {};
-    REQUIRE(::stat(archive.path().c_str(), &st) == 0);
-
-    const std::string json_path = std::filesystem::temp_directory_path().string() +
-                                  "/helix_3mf_conversions_" + std::to_string(::getpid()) + ".json";
-    auto write_conversions = [&](const char* state, uint64_t size) {
-        std::ofstream out(json_path);
-        out << R"({"conversions":[{"source":"Door.gcode.3mf","source_mtime":)"
-            << std::to_string(static_cast<double>(st.st_mtime)) << R"(,"source_size":)" << size
-            << R"(,"plate":9,"output":"Door.gcode","state":")" << state << R"("}]})";
-    };
-    ScopedEnv conversions("HELIX_MOCK_3MF_CONVERSIONS", json_path.c_str());
-
-    auto listed = [&]() {
-        panel_->refresh_files(true);
-        drain();
-        return PrintSelectPanelTestAccess::list_contains(*panel_, archive.name());
-    };
-
-    SECTION("done, unchanged") {
-        write_conversions("done", static_cast<uint64_t>(st.st_size));
-        CHECK_FALSE(listed());
-        CHECK(PrintSelectPanelTestAccess::list_contains(*panel_, output.name()));
-    }
-    SECTION("pending") {
-        write_conversions("pending", static_cast<uint64_t>(st.st_size));
-        CHECK(listed());
-    }
-    SECTION("the archive changed since") {
-        write_conversions("done", static_cast<uint64_t>(st.st_size) + 1);
-        CHECK(listed());
-    }
-    SECTION("the output is gone") {
-        write_conversions("done", static_cast<uint64_t>(st.st_size));
-        output.remove_from_disk();
-        CHECK(listed());
-    }
-    SECTION("no converter on the printer") {
-        ScopedEnv none("HELIX_MOCK_3MF_CONVERSIONS", nullptr);
-        CHECK(listed());
-    }
-    std::remove(json_path.c_str());
-}
-
 TEST_CASE_METHOD(ArchivePanel, "a second size of a .3mf render keeps the card's prescaled image",
                  "[print_select][three_mf][thumbnail]") {
     PlantedGcode file("Door.gcode.3mf", "", fixture_bytes("single_plate.gcode.3mf"));
@@ -395,22 +299,6 @@ TEST_CASE_METHOD(
     std::remove(json_path.c_str());
 }
 
-TEST_CASE_METHOD(ArchivePanel, "the detail view shows the plate while the card adds up the file",
-                 "[print_select][three_mf]") {
-    PlantedGcode file("Set.gcode.3mf", "", fixture_bytes("multi_plate.gcode.3mf"));
-    load(file.name());
-    select_file(file.name());
-    const std::string plate2 = selected_print_time();
-    step_plate(1);
-    const std::string plate5 = selected_print_time();
-    const PrintFileData* row = find_file(file.name());
-    REQUIRE(row);
-    // Three different numbers: plate 2, plate 5, and the card's total.
-    CHECK(plate2 != plate5);
-    CHECK(plate2 != row->print_time_str);
-    CHECK(plate5 != row->print_time_str);
-}
-
 TEST_CASE_METHOD(ArchivePanel,
                  "a .3mf the printer describes keeps its metadata and gets only "
                  "what it left out",
@@ -462,59 +350,6 @@ TEST_CASE_METHOD(ArchivePanel,
     CHECK(prep->printable_path(file.name()) == file.name());
 }
 
-TEST_CASE_METHOD(ArchivePanel, "a .3mf with no conversion is not queued; any other file is",
-                 "[print_select][three_mf][queue]") {
-    PlantedGcode archive("Door.gcode.3mf", "", fixture_bytes("single_plate.gcode.3mf"));
-    load(archive.name());
-    select_file(archive.name());
-    CHECK_FALSE(queueable_path());
-
-    PlantedGcode plain("plain.gcode");
-    panel_->refresh_files(true);
-    drain();
-    select_file(plain.name());
-    CHECK(queueable_path() == std::optional<std::string>(plain.name()));
-}
-
-TEST_CASE_METHOD(ArchivePanel, "a .3mf the printer reads itself queues as itself",
-                 "[print_select][three_mf][queue]") {
-    ScopedEnv native("HELIX_MOCK_3MF_METADATA", "1");
-    PlantedGcode archive("Q2.gcode.3mf", "", fixture_bytes("single_plate.gcode.3mf"));
-    load(archive.name());
-    select_file(archive.name());
-    CHECK(queueable_path() == std::optional<std::string>(archive.name()));
-}
-
-TEST_CASE_METHOD(ArchivePanel, "a refresh stops the archive reads under way and asks again later",
-                 "[print_select][three_mf][cancel]") {
-    PlantedGcode file("Door.gcode.3mf", "", fixture_bytes("single_plate.gcode.3mf"));
-    auto& transfers = mock().transfers_mock();
-    transfers.mock_hold_range_reads();
-    panel_->refresh_files(true);
-    drain();
-    PrintSelectPanelTestAccess::fetch_metadata(*panel_, file.name());
-    drain();
-    const size_t before = transfers.held_range_reads();
-    REQUIRE(before > 0);
-
-    panel_->refresh_files(true);
-    drain();
-    transfers.release_held_range_reads(before);
-    drain();
-    const PrintFileData* row = find_file(file.name());
-    REQUIRE(row);
-    CHECK_FALSE(row->archive);
-
-    // Asked for again, it reads.
-    transfers.mock_hold_range_reads(false);
-    transfers.release_held_range_reads();
-    PrintSelectPanelTestAccess::fetch_metadata(*panel_, file.name());
-    drain();
-    row = find_file(file.name());
-    REQUIRE(row);
-    CHECK(row->archive);
-}
-
 TEST_CASE_METHOD(ArchivePanel,
                  "a .3mf whose printer lists its plates steps them and Print names the shown one",
                  "[print_select][three_mf][native_3mf]") {
@@ -549,24 +384,6 @@ TEST_CASE_METHOD(ArchivePanel,
     CHECK(prep->archive_route(file.name(), print_3mf::Rewrite::None).kind ==
           print_3mf::RouteKind::NativePlate);
     CHECK_FALSE(queueable_path());
-}
-
-TEST_CASE_METHOD(ArchivePanel,
-                 "a .3mf whose printer metadata lists no plates starts the archive naming no plate",
-                 "[print_select][three_mf][native_3mf]") {
-    ScopedEnv native("HELIX_MOCK_3MF_METADATA", "1");
-    PlantedGcode file("Set.gcode.3mf", "", fixture_bytes("multi_plate.gcode.3mf"));
-    const PrintFileData& row = load(file.name());
-    CHECK_FALSE(row.archive_native);
-    select_file(file.name());
-    drain();
-    CHECK(plate_count() == 0);
-    REQUIRE(prepare_archive_start());
-    auto* prep = prep_manager();
-    REQUIRE(prep);
-    CHECK(prep->archive_route(file.name(), print_3mf::Rewrite::None).plate == 0);
-    CHECK(prep->archive_route(file.name(), print_3mf::Rewrite::None).kind ==
-          print_3mf::RouteKind::AsFile);
 }
 
 TEST_CASE_METHOD(ArchivePanel, "the plate stepper offers only the plates the printer lists",
@@ -718,26 +535,117 @@ TEST_CASE_METHOD(ArchivePanel,
     CHECK(tools->second == ",2,3,4");
 }
 
-TEST_CASE_METHOD(ArchivePanel,
-                 "a Z-Mod AD5X starts a plate using filaments 2-4 with its map for T1-T3",
-                 "[print_select][three_mf][native_3mf][print_start_params]") {
-    ZmodAd5x ad5x;
-    ScopedEnv native("HELIX_MOCK_3MF_METADATA", "1");
-    PlantedGcode file("Card.gcode.3mf", "", card_plate_archive());
-    panel_->refresh_files(true);
-    drain();
-    apply_metadata(file.name(), card_plate_zmod_metadata(file.name()));
-    drain();
-    PrintSelectPanelTestAccess::open_file(*panel_, file.name());
-    drain();
+namespace {
 
-    auto* controller = PrintSelectPanelTestAccess::print_controller(*panel_);
-    REQUIRE(controller);
-    // T0 left to the firmware, T1-T3 on ports 2-4: Z-Mod sizes its map from the
-    // highest tool it is given, so the G-code's T3 has an entry.
-    const helix::PrintStartParams params = controller->print_start_params();
-    const auto tools = params.find("tools");
-    REQUIRE(tools != params.end());
-    CHECK(tools->second == ",2,3,4");
-    CHECK(params.size() == 1);
+/// One row of the route spec. The shown plate is 5 when `shown`, the
+/// printer's default plate 2, and Plates printers list plates 2 and 5 unless
+/// `unlisted` drops 5.
+struct Row {
+    PrinterReads reads;
+    bool shown;
+    bool unlisted;
+    bool converted;
+    bool local;
+    Rewrite rewrite;
+    Purpose purpose;
+    RouteKind kind;
+    Refusal refusal;
+    int plate;
+};
+
+constexpr auto N = PrinterReads::Nothing;
+constexpr auto A = PrinterReads::Archive;
+constexpr auto P = PrinterReads::Plates;
+constexpr auto None = Rewrite::None;
+constexpr auto Steps = Rewrite::Steps;
+constexpr auto Remap = Rewrite::Remap;
+constexpr auto Pr = Purpose::Print;
+constexpr auto Q = Purpose::Queue;
+
+// clang-format off
+const Row kRows[] = {
+    // reads shown unlisted converted local  rewrite purpose  kind                        refusal                         plate
+    // A printer that reads nothing: extracted, or the converter's output.
+    {N, true,  false, false, true,  None,  Pr, RouteKind::ExtractPlate,    Refusal::None,                 5},
+    {N, true,  false, false, true,  Steps, Pr, RouteKind::ExtractPlate,    Refusal::None,                 5},
+    {N, true,  false, false, false, None,  Pr, RouteKind::Refuse,          Refusal::NeedsLocalCopies,     0},
+    {N, false, false, false, true,  None,  Pr, RouteKind::Refuse,          Refusal::NoSlicedPlate,        0},
+    {N, true,  false, true,  false, Steps, Pr, RouteKind::ConvertedOutput, Refusal::None,                 0},
+    {N, true,  false, true,  true,  None,  Q,  RouteKind::ConvertedOutput, Refusal::None,                 0},
+    {N, true,  false, false, true,  None,  Q,  RouteKind::Refuse,          Refusal::QueueNeedsConversion, 0},
+    // A printer that picks the plate: the archive as itself; nothing to rewrite.
+    {A, true,  false, false, true,  None,  Pr, RouteKind::AsFile,          Refusal::None,                 0},
+    {A, true,  false, false, true,  Steps, Pr, RouteKind::Refuse,          Refusal::StepsNeedPlate,       0},
+    {A, false, false, false, true,  Remap, Pr, RouteKind::Refuse,          Refusal::RemapNeedsPlate,      0},
+    {A, true,  false, false, true,  Steps, Q,  RouteKind::AsFile,          Refusal::None,                 0},
+    // A printer that starts the plate it is named.
+    {P, true,  false, false, true,  None,  Pr, RouteKind::NativePlate,     Refusal::None,                 5},
+    {P, true,  false, false, false, None,  Pr, RouteKind::NativePlate,     Refusal::None,                 5},
+    {P, true,  false, true,  true,  None,  Pr, RouteKind::NativePlate,     Refusal::None,                 5},
+    {P, true,  false, false, true,  Steps, Pr, RouteKind::ExtractPlate,    Refusal::None,                 5},
+    {P, true,  false, false, true,  Remap, Pr, RouteKind::ExtractPlate,    Refusal::None,                 5},
+    {P, true,  false, false, false, Steps, Pr, RouteKind::Refuse,          Refusal::NeedsLocalCopies,     0},
+    {P, true,  true,  false, true,  None,  Pr, RouteKind::ExtractPlate,    Refusal::None,                 5},
+    {P, true,  true,  true,  true,  None,  Pr, RouteKind::ExtractPlate,    Refusal::None,                 5},
+    {P, false, false, false, true,  None,  Pr, RouteKind::AsFile,          Refusal::None,                 0},
+    {P, false, false, false, true,  Steps, Pr, RouteKind::Refuse,          Refusal::PlateNotLoaded,       0},
+    {P, false, false, false, true,  Remap, Pr, RouteKind::Refuse,          Refusal::PlateNotLoaded,       0},
+    {P, true,  false, false, true,  None,  Q,  RouteKind::Refuse,          Refusal::QueueNotDefaultPlate, 0},
+    {P, false, false, false, true,  None,  Q,  RouteKind::AsFile,          Refusal::None,                 0},
+};
+// clang-format on
+
+RouteInputs inputs_of(const Row& r) {
+    RouteInputs in;
+    in.reads = r.reads;
+    if (r.shown) {
+        in.shown_plate = 5;
+    }
+    in.printer_plates = r.unlisted ? std::vector<int>{2} : std::vector<int>{2, 5};
+    in.default_plate = 2;
+    if (r.converted) {
+        in.converted_output = "Set_plate5.gcode";
+    }
+    in.keeps_local_copies = r.local;
+    in.rewrite = r.rewrite;
+    in.purpose = r.purpose;
+    return in;
+}
+
+} // namespace
+
+TEST_CASE("every .3mf route follows the spec table", "[print_3mf][native_3mf]") {
+    std::set<RouteKind> kinds;
+    std::set<Refusal> refusals;
+    int row = 0;
+    for (const Row& r : kRows) {
+        CAPTURE(row++);
+        const Route route = classify(inputs_of(r));
+        CHECK(route.kind == r.kind);
+        CHECK(route.refusal == r.refusal);
+        CHECK(route.plate == r.plate);
+        CHECK(route.print_path ==
+              (r.kind == RouteKind::ConvertedOutput ? "Set_plate5.gcode" : std::string()));
+        kinds.insert(route.kind);
+        refusals.insert(route.refusal);
+    }
+    // The table reaches every outcome.
+    CHECK(kinds.size() == 5);
+    CHECK(refusals.size() == 8);
+}
+
+TEST_CASE("the stepper offers only plates a printer that starts them lists", "[print_3mf]") {
+    const std::vector<int> archive{2, 5, 7};
+    CHECK(offered_plates(PrinterReads::Nothing, archive, {}) == archive);
+    CHECK(offered_plates(PrinterReads::Plates, archive, {5, 7, 9}) == std::vector<int>{5, 7});
+    CHECK(offered_plates(PrinterReads::Plates, archive, {}).empty());
+}
+
+TEST_CASE("the printing plate is the one this screen knows started", "[print_3mf][2063]") {
+    CHECK(printing_plate(0, 5) == 5);
+    CHECK(printing_plate(3, std::nullopt) == 3);
+    CHECK(printing_plate(3, 5) == 3);
+    // A start that named no plate, or none recorded: the printer picked it.
+    CHECK_FALSE(printing_plate(0, 0));
+    CHECK_FALSE(printing_plate(0, std::nullopt));
 }

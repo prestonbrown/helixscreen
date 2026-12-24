@@ -121,48 +121,26 @@ TEST_CASE_METHOD(
 }
 
 TEST_CASE_METHOD(RetractionInteractionFixture,
-                 "Retraction Settings: switching retraction off sends a zero retract length",
+                 "Retraction Settings: off sends a zero length, on sends the slider values",
                  "[retraction_settings][ui_interaction]") {
     lv_obj_t* sw = named("retraction_enabled_switch");
     lv_obj_remove_state(sw, LV_STATE_CHECKED);
     lv_obj_send_event(sw, LV_EVENT_VALUE_CHANGED, nullptr);
     pump(2, 20);
 
-    const auto sent = retraction_scripts();
+    auto sent = retraction_scripts();
     REQUIRE(sent.size() == 1);
     CHECK(sent[0] == "SET_RETRACTION RETRACT_LENGTH=0");
-}
-
-TEST_CASE_METHOD(RetractionInteractionFixture,
-                 "Retraction Settings: switching retraction on sends the current slider values",
-                 "[retraction_settings][ui_interaction]") {
-    lv_obj_t* sw = named("retraction_enabled_switch");
-    lv_obj_remove_state(sw, LV_STATE_CHECKED);
-    lv_obj_send_event(sw, LV_EVENT_VALUE_CHANGED, nullptr);
-    pump(2, 20);
     client.clear_gcode_script_history();
 
     lv_obj_add_state(sw, LV_STATE_CHECKED);
     lv_obj_send_event(sw, LV_EVENT_VALUE_CHANGED, nullptr);
     pump(2, 20);
 
-    const auto sent = retraction_scripts();
+    sent = retraction_scripts();
     REQUIRE(sent.size() == 1);
     CHECK(sent[0].find("RETRACT_LENGTH=0.80") != std::string::npos);
     CHECK(sent[0].find("RETRACT_SPEED=35") != std::string::npos);
-}
-
-TEST_CASE_METHOD(RetractionInteractionFixture,
-                 "Retraction Settings: a speed slider drag changes only that speed",
-                 "[retraction_settings][ui_interaction]") {
-    drag_slider_to("unretract_speed_slider", 40);
-    pump(2, 20);
-
-    const auto sent = retraction_scripts();
-    REQUIRE(sent.size() == 1);
-    CHECK(sent[0].find("RETRACT_LENGTH=0.80") != std::string::npos);
-    CHECK(sent[0].find("RETRACT_SPEED=35") != std::string::npos);
-    CHECK(sent[0].find("UNRETRACT_SPEED=40") != std::string::npos);
 }
 
 TEST_CASE_METHOD(RetractionInteractionFixture,

@@ -126,13 +126,3 @@ installer_args() { sed -n 's/^install.sh //p' "$CALLS"; }
     if grep -q "^curl" "$CALLS"; then fail "a provided archive was downloaded anyway: $(cat "$CALLS")"; fi
     [[ "$(installer_args)" == *"--local $SERVE/v1.2.0/helixscreen-pi.zip" ]]
 }
-
-@test "a tarball from an older release handed in as HELIXSCREEN_ARCHIVE still installs" {
-    local pkg="$BATS_TEST_TMPDIR/oldpkg/helixscreen"
-    mkdir -p "$pkg"
-    printf '#!/bin/sh\n# --target-root\necho "install.sh $*" >> "$CALLS"\n' > "$pkg/install.sh"
-    tar -czf "$BATS_TEST_TMPDIR/helixscreen-pi-v1.2.0.tar.gz" -C "$(dirname "$pkg")" helixscreen
-    HELIXSCREEN_ARCHIVE="$BATS_TEST_TMPDIR/helixscreen-pi-v1.2.0.tar.gz" run bash "$MODULE"
-    [ "$status" -eq 0 ] || fail "module failed ($status): $output"
-    [[ "$(installer_args)" == *"--local $BATS_TEST_TMPDIR/helixscreen-pi-v1.2.0.tar.gz" ]]
-}

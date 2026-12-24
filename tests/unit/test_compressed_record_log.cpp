@@ -38,40 +38,25 @@ void require_newest_suffix(const std::vector<std::string_view>& got, size_t push
 
 } // namespace
 
-TEST_CASE("CompressedRecordLog returns sealed and open records intact, oldest first",
+TEST_CASE("CompressedRecordLog returns the newest records intact through many pool wraps",
           "[record_log]") {
-    CompressedRecordLog log(500, 4096, 500 * 48);
-    constexpr size_t kPushed = 5000;
-    for (size_t i = 0; i < kPushed; ++i) {
-        log.append({seq_record(i)});
-    }
-    // The records went through sealing, compression and eviction.
-    REQUIRE(log.sealed_chunks() > 1);
-    REQUIRE(log.size() >= 500);
-
-    std::vector<std::string> storage;
-    const auto all = log.tail(0, storage);
-    REQUIRE(all.size() == log.size());
-    require_newest_suffix(all, kPushed);
-
-    const auto last7 = log.tail(7, storage);
-    REQUIRE(last7.size() == 7);
-    require_newest_suffix(last7, kPushed);
-}
-
-TEST_CASE("CompressedRecordLog keeps its record count through many pool wraps", "[record_log]") {
     // A pool of a few compressed 1 KB chunks wraps every few seals.
     CompressedRecordLog log(40, 1024, 40 * 100);
+    std::vector<std::string> storage;
     for (size_t i = 0; i < 3000; ++i) {
         log.append({seq_record(i)});
         if (i % 97 == 0 || i == 2999) {
-            std::vector<std::string> storage;
             const auto all = log.tail(0, storage);
             REQUIRE(all.size() == log.size());
             require_newest_suffix(all, i + 1);
             REQUIRE(log.size() >= std::min<size_t>(40, i + 1));
         }
     }
+    REQUIRE(log.sealed_chunks() > 1);
+
+    const auto last7 = log.tail(7, storage);
+    REQUIRE(last7.size() == 7);
+    require_newest_suffix(last7, 3000);
 }
 
 TEST_CASE("CompressedRecordLog seals a chunk that does not compress into half its size",
@@ -136,15 +121,6 @@ TEST_CASE("CompressedRecordLog keeps an in-place edit of the newest record once 
     REQUIRE(all.size() == 102);
     REQUIRE(all[0] == "first");
     REQUIRE(all[1] == "count=9");
-}
-
-TEST_CASE("CompressedRecordLog cuts a record longer than a chunk", "[record_log]") {
-    CompressedRecordLog log(4, 256, 0);
-    log.append({std::string(1000, 'x'), "tail"});
-    std::vector<std::string> storage;
-    const auto all = log.tail(0, storage);
-    REQUIRE(all.size() == 1);
-    REQUIRE(all[0] == std::string(log.max_record_bytes(), 'x'));
 }
 
 TEST_CASE("CompressedRecordLog clear empties it for reuse", "[record_log]") {

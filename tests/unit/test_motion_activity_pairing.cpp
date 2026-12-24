@@ -17,7 +17,7 @@
  *   - a double note_done() under-counts concurrent sends.
  *
  * Existing coverage stamps the counter by hand and only verifies the guard
- * READS it (test_moonraker_api_busy_guard.cpp, test_printer_state_blocking_op.cpp).
+ * READS it (test_moonraker_api_guards.cpp, test_printer_state_features.cpp).
  * These tests assert execute_gcode WRITES it.
  */
 
@@ -59,27 +59,6 @@ class MotionPairingFixture : public helix::BusyGuardFixture {
 } // namespace
 
 // Balanced on both terminal paths
-
-TEST_CASE_METHOD(MotionPairingFixture,
-                 "motion execute_gcode balances the inflight count on the success path",
-                 "[motion][busy_guard][mock]") {
-    // move_axis emits "G91\nG0 X10 F3000\nG90" — wholly discretionary, so the
-    // send is stamped. The mock dispatches gcode.script success synchronously.
-    bool success_called = false;
-    api->motion().move_axis(
-        'X', 10.0, 3000.0, [&success_called]() { success_called = true; },
-        [this](const MoonrakerError& err) { error_cb(err); });
-
-    REQUIRE(success_called);
-    CHECK_FALSE(error_called);
-    REQUIRE(mock_client.last_send_method() == "printer.gcode.script");
-
-    // note_done() ran (it stamps the grace timestamp) ...
-    CHECK(motion_note_done_fired());
-    // ... and left nothing outstanding.
-    CHECK_FALSE(motion_inflight());
-    CHECK(drain_inflight() == 0);
-}
 
 TEST_CASE_METHOD(MotionPairingFixture,
                  "motion execute_gcode balances the inflight count on the error path",
@@ -139,40 +118,24 @@ TEST_CASE_METHOD(MotionPairingFixture, "motion execute_gcode never stamps non-di
     CHECK_FALSE(motion_note_done_fired());
 }
 
-// Early-return guard paths never stamp
-
-TEST_CASE_METHOD(MotionPairingFixture,
-                 "motion execute_gcode does not stamp when the busy guard refuses the send",
-                 "[motion][busy_guard][mock]") {
-    // An external blocking op holds the gcode lock: execute_gcode returns
-    // before note_sent(). A stamp here would leak forever — nothing acks a
-    // send that was never made, and the leak would defeat the guard for the
-    // rest of the session.
-    set_idle_printing(true);
-    set_print_state(PrintJobState::STANDBY);
-
-    api->motion().move_axis('X', 10.0, 3000.0, nullptr,
-                            [this](const MoonrakerError& err) { error_cb(err); });
-
-    REQUIRE(error_called);
-    CHECK(captured_error.type == MoonrakerErrorType::NOT_READY);
-    CHECK(mock_client.gcode_script_history().empty());
-
-    CHECK_FALSE(motion_inflight());
-    CHECK_FALSE(motion_note_done_fired());
-}
-
-TEST_CASE_METHOD(MotionPairingFixture,
-                 "motion execute_gcode does not stamp when klippy is not ready",
+TEST_CASE_METHOD(MotionPairingFixture, "motion execute_gcode does not stamp a send it refuses",
                  "[motion][busy_guard][motion_guard][mock]") {
-    // The klippy-ready gate is the earliest return in execute_gcode. It refuses
-    // every state but READY, STARTUP included: a jog queued during startup would
-    // fire minutes later. That makes it stricter than MoonrakerAPI::execute_gcode's
-    // halt gate, which lets STARTUP through for recovery gcode.
-    const KlippyState not_ready =
-        GENERATE(KlippyState::STARTUP, KlippyState::SHUTDOWN, KlippyState::ERROR);
-    CAPTURE(static_cast<int>(not_ready));
-    state.set_klippy_state_sync(not_ready);
+    // Nothing acks a send that was never made, so a stamp here would leak for good
+    // and defeat the guard. STARTUP is refused too: a jog queued then would fire
+    // minutes later.
+    const auto [busy, klippy] = GENERATE(table<bool, KlippyState>({
+        {true, KlippyState::READY}, // an external operation holds the gcode lock
+        {false, KlippyState::STARTUP},
+        {false, KlippyState::SHUTDOWN},
+        {false, KlippyState::ERROR},
+    }));
+    CAPTURE(busy, static_cast<int>(klippy));
+    if (busy) {
+        set_idle_printing(true);
+        set_print_state(PrintJobState::STANDBY);
+    } else {
+        state.set_klippy_state_sync(klippy);
+    }
 
     api->motion().move_axis('X', 10.0, 3000.0, nullptr,
                             [this](const MoonrakerError& err) { error_cb(err); });

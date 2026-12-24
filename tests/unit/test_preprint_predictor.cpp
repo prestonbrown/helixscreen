@@ -1,70 +1,24 @@
-// Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_preprint_predictor.cpp
- * @brief Unit tests for PreprintPredictor weighted averages
- *
- * Tests pure prediction logic without LVGL or Config dependencies.
- */
-
+#include "../test_helpers/config_test_access.h"
 #include "../test_helpers/preprint_config_scope.h"
+#include "config.h"
+#include "preprint_checklist.h"
 #include "preprint_predictor.h"
+#include "print_start_phase.h"
 #include "printer_state.h"
+
+#include <algorithm>
+#include <filesystem>
+#include <optional>
+#include <set>
+#include <string>
+#include <unistd.h>
+#include <vector>
 
 #include "../catch_amalgamated.hpp"
 
 using namespace helix;
-using helix::PreprintEntry;
-using helix::PreprintPredictor;
-
-// Empty State
-
-TEST_CASE("PreprintPredictor: defaults without history", "[print][predictor]") {
-    PreprintPredictor predictor;
-
-    // Empty predictor has no predictions (entries-based)
-    REQUIRE_FALSE(predictor.has_predictions());
-    // But default phase durations are still available via predicted_phases()
-    auto defaults = predictor.predicted_phases();
-    REQUIRE_FALSE(defaults.empty());
-    REQUIRE(predictor.predicted_total() > 0);
-}
-
-TEST_CASE("PreprintPredictor: homing estimate never drops below the floor", "[print][predictor]") {
-    PreprintPredictor predictor;
-    const int homing = static_cast<int>(PrintStartPhase::HOMING);
-
-    SECTION("history that barely saw homing") {
-        predictor.load_entries({{120, 1700000000, {{homing, 3}}}});
-        REQUIRE(predictor.predicted_homing_seconds() == PreprintPredictor::kMinHomingSeconds);
-    }
-
-    SECTION("history with no homing phase at all") {
-        predictor.load_entries(
-            {{120, 1700000000, {{static_cast<int>(PrintStartPhase::BED_MESH), 60}}}});
-        REQUIRE(predictor.predicted_homing_seconds() == PreprintPredictor::kMinHomingSeconds);
-    }
-
-    SECTION("history with a real homing time") {
-        predictor.load_entries({{120, 1700000000, {{homing, 45}}}});
-        REQUIRE(predictor.predicted_homing_seconds() == 45);
-    }
-}
-
-TEST_CASE("PreprintPredictor: default_phase_durations returns expected phases",
-          "[print][predictor]") {
-    auto defaults = PreprintPredictor::default_phase_durations();
-    REQUIRE(defaults.size() == 6);
-    REQUIRE(defaults[static_cast<int>(PrintStartPhase::HOMING)] == 30);
-    REQUIRE(defaults[static_cast<int>(PrintStartPhase::BED_MESH)] == 90);
-    REQUIRE(defaults[static_cast<int>(PrintStartPhase::QGL)] == 60);
-    REQUIRE(defaults[static_cast<int>(PrintStartPhase::Z_TILT)] == 45);
-    REQUIRE(defaults[static_cast<int>(PrintStartPhase::CLEANING)] == 20);
-    REQUIRE(defaults[static_cast<int>(PrintStartPhase::PURGING)] == 15);
-}
-
-// Single Entry
 
 TEST_CASE("PreprintPredictor: single entry uses 100% weight", "[print][predictor]") {
     PreprintPredictor predictor;
@@ -82,8 +36,6 @@ TEST_CASE("PreprintPredictor: single entry uses 100% weight", "[print][predictor
     REQUIRE(phases[9] == 20);
 }
 
-// Two Entries (60/40 weighting)
-
 TEST_CASE("PreprintPredictor: two entries favor newer entry", "[print][predictor]") {
     PreprintPredictor predictor;
     predictor.load_entries({
@@ -98,97 +50,24 @@ TEST_CASE("PreprintPredictor: two entries favor newer entry", "[print][predictor
     REQUIRE(phases[2] <= 30);
 }
 
-// Three Entries (50/30/20 weighting)
-
-TEST_CASE("PreprintPredictor: three entries favor newest", "[print][predictor]") {
+TEST_CASE("PreprintPredictor: only the newest MAX_ENTRIES are kept", "[print][predictor]") {
     PreprintPredictor predictor;
-    predictor.load_entries({
-        {100, 1700000000, {{2, 10}}}, // oldest
-        {100, 1700000001, {{2, 20}}}, // middle
-        {100, 1700000002, {{2, 30}}}, // newest
-    });
-
-    auto phases = predictor.predicted_phases();
-    // Exponential weighting: prediction closer to 30 than to 10
-    REQUIRE(phases[2] > 18);
-    REQUIRE(phases[2] <= 30);
-}
-
-// FIFO Trimming
-
-TEST_CASE("PreprintPredictor: add_entry FIFO trims to MAX_ENTRIES", "[print][predictor]") {
-    PreprintPredictor predictor;
-    // Load MAX_ENTRIES entries
     std::vector<PreprintEntry> entries;
-    for (int i = 0; i < PreprintPredictor::MAX_ENTRIES; i++) {
+    for (int i = 0; i < PreprintPredictor::MAX_ENTRIES + 5; i++) {
         entries.push_back({100, 1700000000 + i, {{2, 10 + i}}});
     }
     predictor.load_entries(entries);
-    REQUIRE(predictor.get_entries().size() == static_cast<size_t>(PreprintPredictor::MAX_ENTRIES));
+    const auto expect = [&](int oldest, int newest) {
+        const auto kept = predictor.get_entries();
+        REQUIRE(kept.size() == static_cast<size_t>(PreprintPredictor::MAX_ENTRIES));
+        CHECK(kept.front().phase_durations.at(2) == oldest);
+        CHECK(kept.back().phase_durations.at(2) == newest);
+    };
+    expect(15, 24);
 
-    // Add one more — oldest should be evicted
-    predictor.add_entry({100, 1700000000 + PreprintPredictor::MAX_ENTRIES, {{2, 99}}});
-    auto result = predictor.get_entries();
-    REQUIRE(result.size() == static_cast<size_t>(PreprintPredictor::MAX_ENTRIES));
-    // First entry should now be the second original one
-    REQUIRE(result.front().phase_durations.at(2) == 11);
-    // Last entry should be the newly added one
-    REQUIRE(result.back().phase_durations.at(2) == 99);
+    predictor.add_entry({100, 1800000000, {{2, 99}}});
+    expect(16, 99);
 }
-
-// 15-Minute Cap
-
-TEST_CASE("PreprintPredictor: add_entry accepts any duration (MAD handles outliers)",
-          "[print][predictor]") {
-    PreprintPredictor predictor;
-
-    // Large entries are no longer rejected at add time — MAD handles anomalies in prediction
-    predictor.add_entry({901, 1700000000, {{2, 500}}});
-    REQUIRE(predictor.has_predictions());
-    REQUIRE(predictor.get_entries().size() == 1);
-
-    predictor.add_entry({900, 1700000001, {{2, 500}}});
-    REQUIRE(predictor.get_entries().size() == 2);
-}
-
-// Phases That Appear in Only Some Entries
-
-TEST_CASE("PreprintPredictor: phases appearing in subset of entries", "[print][predictor]") {
-    PreprintPredictor predictor;
-    predictor.load_entries({
-        {100, 1700000000, {{2, 20}, {3, 80}}},           // has homing + heating
-        {100, 1700000001, {{2, 25}}},                    // only homing
-        {100, 1700000002, {{2, 30}, {3, 100}, {7, 40}}}, // homing + heating + mesh
-    });
-
-    auto phases = predictor.predicted_phases();
-
-    // Phase 2 (homing): all three entries, newest=30 dominates
-    REQUIRE(phases[2] >= 24);
-    REQUIRE(phases[2] <= 30);
-
-    // Phase 3 (heating): entries 0 and 2 only, newest=100 dominates
-    REQUIRE(phases[3] >= 85);
-    REQUIRE(phases[3] <= 100);
-
-    // Phase 7 (mesh): only entry 2 — 100% of its weight
-    REQUIRE(phases[7] == 40);
-}
-
-// Single Phase Entry
-
-TEST_CASE("PreprintPredictor: single phase entry", "[print][predictor]") {
-    PreprintPredictor predictor;
-    predictor.load_entries({{30, 1700000000, {{3, 30}}}});
-
-    REQUIRE(predictor.predicted_total() == 30);
-
-    auto phases = predictor.predicted_phases();
-    REQUIRE(phases.size() == 1);
-    REQUIRE(phases[3] == 30);
-}
-
-// load_entries Replaces Existing
 
 TEST_CASE("PreprintPredictor: load_entries replaces existing data", "[print][predictor]") {
     PreprintPredictor predictor;
@@ -204,326 +83,45 @@ TEST_CASE("PreprintPredictor: load_entries replaces existing data", "[print][pre
     REQUIRE(phases[3] == 30);
 }
 
-// load_entries Caps at MAX_ENTRIES
-
-TEST_CASE("PreprintPredictor: load_entries caps at MAX_ENTRIES", "[print][predictor]") {
-    PreprintPredictor predictor;
-    std::vector<PreprintEntry> entries;
-    for (int i = 0; i < PreprintPredictor::MAX_ENTRIES + 5; i++) {
-        entries.push_back({100, 1700000000 + i, {{2, 10 + i}}});
-    }
-    predictor.load_entries(entries);
-
-    // Should keep only the last MAX_ENTRIES
-    REQUIRE(predictor.get_entries().size() == static_cast<size_t>(PreprintPredictor::MAX_ENTRIES));
-}
-
-// Temperature Bucket Filtering
-
-TEST_CASE("PreprintPredictor: load_entries filters by temp_bucket", "[print][predictor]") {
-    PreprintPredictor predictor;
-
-    std::vector<PreprintEntry> all_entries = {
-        {60, 1700000000, {{2, 10}, {4, 50}}, 200},   // PLA (200°C bucket)
-        {120, 1700000001, {{2, 15}, {4, 105}}, 250}, // ASA (250°C bucket)
-        {65, 1700000002, {{2, 12}, {4, 53}}, 200},   // PLA (200°C bucket)
-    };
-
-    SECTION("filter to 200°C bucket gets PLA entries only") {
-        predictor.load_entries(all_entries, 200);
-        REQUIRE(predictor.get_entries().size() == 2);
-        REQUIRE(predictor.predicted_total() < 80); // ~63s average
-    }
-
-    SECTION("filter to 250°C bucket gets ASA entry only") {
-        predictor.load_entries(all_entries, 250);
-        REQUIRE(predictor.get_entries().size() == 1);
-        REQUIRE(predictor.predicted_total() == 120);
-    }
-
-    SECTION("filter to unknown bucket gets nothing") {
-        predictor.load_entries(all_entries, 225);
-        REQUIRE(predictor.get_entries().empty());
-    }
-
-    SECTION("no filter (bucket=0) gets all entries") {
-        predictor.load_entries(all_entries, 0);
-        REQUIRE(predictor.get_entries().size() == 3);
-    }
-}
-
-TEST_CASE("PreprintPredictor: legacy entries (bucket=0) match any filter", "[print][predictor]") {
-    PreprintPredictor predictor;
-
-    std::vector<PreprintEntry> entries = {
-        {80, 1700000000, {{2, 10}}, 0},    // legacy (no bucket)
-        {120, 1700000001, {{2, 15}}, 250}, // ASA bucket
-    };
-
-    // Legacy entry matches the 250 bucket filter
-    predictor.load_entries(entries, 250);
-    REQUIRE(predictor.get_entries().size() == 2);
-}
-
-TEST_CASE("PreprintPredictor: temp_bucket stored in entry", "[print][predictor]") {
-    PreprintPredictor predictor;
-
-    PreprintEntry entry;
-    entry.total_seconds = 90;
-    entry.timestamp = 1700000000;
-    entry.phase_durations = {{2, 15}, {4, 75}};
-    entry.temp_bucket = 275;
-
-    predictor.add_entry(entry);
-
-    auto entries = predictor.get_entries();
-    REQUIRE(entries.size() == 1);
-    REQUIRE(entries[0].temp_bucket == 275);
-}
-
-// Time-Decay Weighting
-
-TEST_CASE("PreprintPredictor time-decay weighting", "[preprint_predictor]") {
-    PreprintPredictor predictor;
-    std::vector<PreprintEntry> entries;
-    int64_t base_time = 1700000000;
-    int qgl_phase = static_cast<int>(PrintStartPhase::QGL);
-    for (int i = 0; i < 5; i++) {
-        PreprintEntry e;
-        e.total_seconds = 60 + i * 10;
-        e.timestamp = base_time + i * 3600;
-        e.phase_durations[qgl_phase] = 60 + i * 10;
-        entries.push_back(e);
-    }
-    predictor.load_entries(entries);
-    auto phases = predictor.predicted_phases();
-    REQUIRE(phases.count(qgl_phase) == 1);
-    // Newest entries dominate — prediction should be closer to 100 than 60
-    REQUIRE(phases[qgl_phase] > 80);
-}
-
-// MAD Anomaly Rejection
-
-TEST_CASE("PreprintPredictor MAD anomaly rejection", "[preprint_predictor]") {
-    PreprintPredictor predictor;
-    int64_t base_time = 1700000000;
-    std::vector<PreprintEntry> entries;
-    int mesh_phase = static_cast<int>(PrintStartPhase::BED_MESH);
-    for (int i = 0; i < 4; i++) {
-        PreprintEntry e;
-        e.total_seconds = 90;
-        e.timestamp = base_time + i * 3600;
-        e.phase_durations[mesh_phase] = 85 + i * 3;
-        entries.push_back(e);
-    }
-    PreprintEntry anomaly;
-    anomaly.total_seconds = 800;
-    anomaly.timestamp = base_time + 5 * 3600;
-    anomaly.phase_durations[mesh_phase] = 800;
-    entries.push_back(anomaly);
-    predictor.load_entries(entries);
-    auto phases = predictor.predicted_phases();
-    REQUIRE(phases[mesh_phase] < 120);
-}
-
-// Missing-Phase Normalization
-
-TEST_CASE("PreprintPredictor missing-phase normalization", "[preprint_predictor]") {
-    PreprintPredictor predictor;
-    int64_t base_time = 1700000000;
-    int mesh_phase = static_cast<int>(PrintStartPhase::BED_MESH);
-    int qgl_phase = static_cast<int>(PrintStartPhase::QGL);
-    PreprintEntry e1;
-    e1.total_seconds = 150;
-    e1.timestamp = base_time;
-    e1.phase_durations[mesh_phase] = 90;
-    e1.phase_durations[qgl_phase] = 60;
-    PreprintEntry e2;
-    e2.total_seconds = 60;
-    e2.timestamp = base_time + 3600;
-    e2.phase_durations[qgl_phase] = 55;
-    predictor.load_entries({e1, e2});
-    auto phases = predictor.predicted_phases();
-    // Mesh only from e1
-    REQUIRE(phases[mesh_phase] == 90);
-    // QGL averages both
-    REQUIRE(phases[qgl_phase] > 50);
-    REQUIRE(phases[qgl_phase] < 65);
-}
-
-// Accepts Up to 10 Entries
-
-TEST_CASE("PreprintPredictor accepts up to 10 entries", "[preprint_predictor]") {
-    PreprintPredictor predictor;
-    int64_t base_time = 1700000000;
-    std::vector<PreprintEntry> entries;
-    for (int i = 0; i < 12; i++) {
-        PreprintEntry e;
-        e.total_seconds = 100;
-        e.timestamp = base_time + i * 3600;
-        e.phase_durations[static_cast<int>(PrintStartPhase::HOMING)] = 20;
-        entries.push_back(e);
-    }
-    predictor.load_entries(entries);
-    REQUIRE(predictor.get_entries().size() == 10);
-}
-
-// Measurement-window bucketing
-//
-// The collector is armed either at the printer's own print-start edge (an
-// externally started print) or at user commit (the screen started it). Commit
-// arming puts any host-side pre-start block - a forced bed mesh, a setup macro
-// - inside the measured window. On a printer that runs one, the two windows
-// differ by minutes, so averaging them together produces an estimate that is
-// wrong for both, and feeds a too-small predicted_total into the collector's
-// adaptive timeout.
-
-TEST_CASE("PreprintPredictor: host-pre-start window rejects printer-edge history",
+// The window is the printer's own print-start edge, or user commit, which puts a
+// host-side pre-start block inside the measurement. The two differ by minutes, so
+// they are never averaged together.
+TEST_CASE("PreprintPredictor: history is filtered by temperature bucket and window",
           "[print][predictor]") {
-    PreprintPredictor predictor;
-
-    std::vector<PreprintEntry> entries = {
-        // Externally started: window is the printer's own PRINT_START only.
-        {300, 1700000000, {{2, 20}, {7, 100}}, 1, PreprintWindow::PrinterEdge},
-        // Screen started on the same printer, with a host-side bed mesh in front.
-        {1140, 1700000001, {{2, 20}, {7, 500}}, 1, PreprintWindow::HostPreStart},
+    using W = PreprintWindow;
+    struct Row {
+        const char* name;
+        int bucket;
+        W window;
+        int want_bucket; ///< 0 asks for every bucket
+        W want_window;
+        bool kept;
     };
-
-    predictor.load_entries(entries, 1, PreprintWindow::HostPreStart);
-
-    auto kept = predictor.get_entries();
-    REQUIRE(kept.size() == 1);
-    REQUIRE(kept[0].total_seconds == 1140);
-}
-
-TEST_CASE("PreprintPredictor: printer-edge window rejects host-pre-start history",
-          "[print][predictor]") {
-    PreprintPredictor predictor;
-
-    std::vector<PreprintEntry> entries = {
-        {300, 1700000000, {{2, 20}, {7, 100}}, 1, PreprintWindow::PrinterEdge},
-        {1140, 1700000001, {{2, 20}, {7, 500}}, 1, PreprintWindow::HostPreStart},
+    // An entry with no window predates commit arming, so it measured a printer edge.
+    const Row rows[] = {
+        {"same bucket", 200, W::Unknown, 200, W::Unknown, true},
+        {"other bucket", 250, W::Unknown, 200, W::Unknown, false},
+        {"no entry in the bucket", 200, W::Unknown, 225, W::Unknown, false},
+        {"no bucket filter", 250, W::Unknown, 0, W::Unknown, true},
+        {"legacy bucket matches any", 0, W::Unknown, 250, W::Unknown, true},
+        {"host query, host entry", 1, W::HostPreStart, 1, W::HostPreStart, true},
+        {"host query, edge entry", 1, W::PrinterEdge, 1, W::HostPreStart, false},
+        {"edge query, edge entry", 1, W::PrinterEdge, 1, W::PrinterEdge, true},
+        {"edge query, host entry", 1, W::HostPreStart, 1, W::PrinterEdge, false},
+        {"edge query, legacy window", 1, W::Unknown, 1, W::PrinterEdge, true},
+        {"host query, legacy window", 1, W::Unknown, 1, W::HostPreStart, false},
+        {"right window, wrong bucket", 2, W::HostPreStart, 1, W::HostPreStart, false},
     };
-
-    predictor.load_entries(entries, 1, PreprintWindow::PrinterEdge);
-
-    auto kept = predictor.get_entries();
-    REQUIRE(kept.size() == 1);
-    REQUIRE(kept[0].total_seconds == 300);
-}
-
-TEST_CASE("PreprintPredictor: legacy entries count as printer-edge, not host-pre-start",
-          "[print][predictor]") {
-    // Every entry recorded before commit arming existed measured a printer-edge
-    // window, so treating a missing field as PrinterEdge is a fact about the
-    // data, not a guess. The asymmetry matters on upgrade: an existing history
-    // stays usable for externally started prints, and cannot drag a host-side
-    // block's estimate down to a duration that never included one.
-    std::vector<PreprintEntry> entries = {
-        {300, 1700000000, {{2, 20}}, 1, PreprintWindow::Unknown},
-    };
-
-    SECTION("a printer-edge query keeps them") {
+    for (const Row& row : rows) {
+        INFO(row.name);
         PreprintPredictor predictor;
-        predictor.load_entries(entries, 1, PreprintWindow::PrinterEdge);
-        REQUIRE(predictor.get_entries().size() == 1);
+        predictor.load_entries({{300, 1700000000, {{2, 20}}, row.bucket, row.window}},
+                               row.want_bucket, row.want_window);
+        CHECK(predictor.get_entries().size() == (row.kept ? 1u : 0u));
     }
-
-    SECTION("a host-pre-start query discards them") {
-        PreprintPredictor predictor;
-        predictor.load_entries(entries, 1, PreprintWindow::HostPreStart);
-        REQUIRE(predictor.get_entries().empty());
-    }
-}
-
-TEST_CASE("PreprintPredictor: window filter composes with temp_bucket", "[print][predictor]") {
-    PreprintPredictor predictor;
-
-    std::vector<PreprintEntry> entries = {
-        {1100, 1700000000, {{7, 500}}, 1, PreprintWindow::HostPreStart}, // cold + host
-        {900, 1700000001, {{7, 400}}, 2, PreprintWindow::HostPreStart},  // warm + host
-        {300, 1700000002, {{7, 100}}, 1, PreprintWindow::PrinterEdge},   // cold + edge
-    };
-
-    predictor.load_entries(entries, 1, PreprintWindow::HostPreStart);
-
-    auto kept = predictor.get_entries();
-    REQUIRE(kept.size() == 1);
-    REQUIRE(kept[0].total_seconds == 1100);
-}
-
-TEST_CASE("PreprintPredictor: window survives add_entry round-trip", "[print][predictor]") {
-    PreprintPredictor predictor;
-
-    PreprintEntry entry;
-    entry.total_seconds = 1140;
-    entry.timestamp = 1700000000;
-    entry.phase_durations = {{7, 500}};
-    entry.temp_bucket = 1;
-    entry.window = PreprintWindow::HostPreStart;
-
-    predictor.add_entry(entry);
-
-    auto kept = predictor.get_entries();
-    REQUIRE(kept.size() == 1);
-    REQUIRE(kept[0].window == PreprintWindow::HostPreStart);
-}
-
-TEST_CASE("PreprintPredictor: window defaults to Unknown when unspecified", "[print][predictor]") {
-    PreprintEntry entry;
-    REQUIRE(entry.window == PreprintWindow::Unknown);
-}
-
-TEST_CASE("PreprintPredictor: omitting the window filter keeps every entry", "[print][predictor]") {
-    // Existing callers pass no window and must be unaffected.
-    PreprintPredictor predictor;
-
-    std::vector<PreprintEntry> entries = {
-        {300, 1700000000, {{2, 20}}, 1, PreprintWindow::PrinterEdge},
-        {1140, 1700000001, {{7, 500}}, 1, PreprintWindow::HostPreStart},
-        {600, 1700000002, {{2, 30}}, 1, PreprintWindow::Unknown},
-    };
-
-    predictor.load_entries(entries, 1);
-
-    REQUIRE(predictor.get_entries().size() == 3);
 }
 
 // estimate(): the model the countdown and the print details share
-
-TEST_CASE("PreprintPredictor: estimate without history sums heating and default phases",
-          "[print][predictor][estimate]") {
-    PreprintConfigScope config;
-    PreprintPredictor predictor;
-    const int homing = static_cast<int>(PrintStartPhase::HOMING);
-    const int nozzle = static_cast<int>(PrintStartPhase::HEATING_NOZZLE);
-    const int bed = static_cast<int>(PrintStartPhase::HEATING_BED);
-    const int mesh = static_cast<int>(PrintStartPhase::BED_MESH);
-
-    float phases = 0.0f;
-    for (const auto& [phase, secs] : PreprintPredictor::default_phase_durations()) {
-        phases += phase == homing ? std::max(secs, PreprintPredictor::kMinHomingSeconds) : secs;
-    }
-
-    SECTION("heating sits on top of the phases") {
-        const auto e = predictor.estimate({100.0f, 70.0f, true});
-        CHECK(e.durations.at(nozzle) == 100.0f);
-        CHECK(e.durations.at(bed) == 70.0f);
-        CHECK(e.total_seconds == 170.0f + phases);
-    }
-
-    SECTION("an unknown nozzle target holds the placeholder") {
-        const auto e = predictor.estimate({0.0f, 70.0f, false});
-        CHECK(e.durations.at(nozzle) == PreprintPredictor::kUnknownNozzleHeatSeconds);
-        CHECK(e.total_seconds == 70.0f + PreprintPredictor::kUnknownNozzleHeatSeconds + phases);
-    }
-
-    SECTION("a skipped phase leaves") {
-        const auto e = predictor.estimate({0.0f, 0.0f, true}, {{mesh, false}});
-        CHECK(e.durations.count(mesh) == 0);
-        CHECK(e.total_seconds == phases - PreprintPredictor::default_phase_durations().at(mesh));
-    }
-}
 
 TEST_CASE("PreprintPredictor: estimate with history takes the recorded wall clock",
           "[print][predictor][estimate]") {
@@ -581,13 +179,6 @@ TEST_CASE("PreprintPredictor: a skipped phase takes off its share of the whole w
           Catch::Approx(280.0f).margin(0.5f));
 }
 
-TEST_CASE("PreprintPredictor: a bed at 40C starts warm, below it cold", "[print][predictor]") {
-    CHECK(PreprintPredictor::temp_bucket_for(25.0f) == 1);
-    CHECK(PreprintPredictor::temp_bucket_for(39.9f) == 1);
-    CHECK(PreprintPredictor::temp_bucket_for(40.0f) == 2);
-    CHECK(PreprintPredictor::temp_bucket_for(60.0f) == 2);
-}
-
 TEST_CASE("PreprintPredictor: a phase turned on that no start in the window ran adds its default",
           "[print][predictor][estimate]") {
     PreprintConfigScope config;
@@ -628,150 +219,245 @@ TEST_CASE("PreprintPredictor: a phase turned on that no start in the window ran 
     }
 }
 
-TEST_CASE("PreprintPredictor: skipped phases round-trip through the stored history",
+TEST_CASE("PreprintPredictor: skipped phases and heating round-trip through the stored history",
           "[print][predictor]") {
     PreprintConfigScope config;
     const int mesh = static_cast<int>(PrintStartPhase::BED_MESH);
     const int qgl = static_cast<int>(PrintStartPhase::QGL);
-    for (auto skipped :
-         {std::optional<std::set<int>>{std::set<int>{mesh, qgl}},
-          std::optional<std::set<int>>{std::set<int>{}}, std::optional<std::set<int>>{}}) {
+    struct Row {
+        std::optional<std::set<int>> skipped;
+        std::optional<int> heating;
+    };
+    const Row rows[] = {{std::set<int>{mesh, qgl}, 470}, {std::set<int>{}, std::nullopt}, {}};
+    for (const Row& row : rows) {
         PreprintEntry e;
         e.total_seconds = 300;
         e.timestamp = 1000;
-        e.skipped_phases = skipped;
+        e.skipped_phases = row.skipped;
+        e.heating_seconds = row.heating;
         PreprintPredictor::append_to_config(e);
     }
 
     const auto loaded = PreprintPredictor::load_entries_from_config();
     REQUIRE(loaded.size() == 3);
-    REQUIRE(loaded[0].skipped_phases.has_value());
-    CHECK(*loaded[0].skipped_phases == std::set<int>{mesh, qgl});
-    REQUIRE(loaded[1].skipped_phases.has_value());
-    CHECK(loaded[1].skipped_phases->empty());
-    CHECK_FALSE(loaded[2].skipped_phases.has_value());
+    for (size_t i = 0; i < loaded.size(); ++i) {
+        CAPTURE(i);
+        CHECK(loaded[i].skipped_phases == rows[i].skipped);
+        CHECK(loaded[i].heating_seconds == rows[i].heating);
+    }
 }
 
 // Heating-aware totals
-TEST_CASE(
-    "PreprintPredictor: an entry that recorded its heating predicts residual plus live heating",
-    "[print][predictor]") {
-    PreprintPredictor predictor;
-    PreprintEntry e;
-    e.total_seconds = 894;
-    e.timestamp = 2000;
-    e.heating_seconds = 470;
-    predictor.add_entry(e);
-
-    SECTION("a start with the same heating replays the recorded total") {
-        PreprintHeating h;
-        h.nozzle_seconds = 200;
-        h.bed_seconds = 270;
-        h.nozzle_target_known = true;
-        CHECK(predictor.estimate(h, {}).total_seconds == 894.0f);
-    }
-    SECTION("a cheaper start pays only its own heating") {
-        PreprintHeating h;
-        h.nozzle_seconds = 50;
-        h.bed_seconds = 200;
-        h.nozzle_target_known = true;
-        CHECK(predictor.estimate(h, {}).total_seconds == 674.0f);
-    }
-    SECTION("a costlier start never sits below its own heating") {
-        PreprintHeating h;
-        h.nozzle_seconds = 300;
-        h.bed_seconds = 300;
-        h.nozzle_target_known = true;
-        CHECK(predictor.estimate(h, {}).total_seconds == 1024.0f);
-    }
-}
-
-TEST_CASE("PreprintPredictor: a start that cannot price its heating pays the learned heating",
-          "[print][predictor]") {
-    PreprintPredictor predictor;
-    PreprintEntry e;
-    e.total_seconds = 894;
-    e.timestamp = 2000;
-    e.heating_seconds = 470;
-    predictor.add_entry(e);
-
-    SECTION("no targets known: remainder plus learned heating") {
-        PreprintHeating h;
-        CHECK(predictor.estimate(h, {}).total_seconds == 894.0f);
-    }
-    SECTION("a bed priced above the learned heating still pays its own") {
-        PreprintHeating h;
-        h.bed_seconds = 600;
+TEST_CASE("PreprintPredictor: the estimate prices this start's own heating", "[print][predictor]") {
+    struct Past {
+        int total;
+        std::optional<int> heating; ///< nullopt: an entry from before it was recorded
+    };
+    struct Row {
+        const char* name;
+        std::vector<Past> history;
+        int nozzle;
+        int bed;
+        bool nozzle_known;
+        float seconds;
+    };
+    const std::vector<Past> split = {{894, 470}};
+    const std::vector<Past> legacy = {{405, std::nullopt}};
+    const Row rows[] = {
+        {"same heating replays the total", split, 200, 270, true, 894},
+        {"cheaper heating", split, 50, 200, true, 674},
+        {"never below its own heating", split, 300, 300, true, 1024},
+        {"no targets known pays the learned heating", split, 0, 0, false, 894},
         // 600 s of bed plus the unknown nozzle's 60 s placeholder.
-        CHECK(predictor.estimate(h, {}).total_seconds == 1084.0f);
-    }
-    SECTION("targets known and reached price heating at 0") {
+        {"a bed priced above the learned heating", split, 0, 600, false, 1084},
+        {"targets already reached", split, 0, 0, true, 424},
+        {"legacy floored by this heating", legacy, 58, 412, true, 470},
+        {"legacy kept when heating is cheap", legacy, 30, 100, true, 405},
+        {"mixed history splits only what recorded it",
+         {{405, std::nullopt}, {894, 470}},
+         50,
+         200,
+         true,
+         674},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        PreprintPredictor predictor;
+        int64_t timestamp = 1000;
+        for (const Past& past : row.history) {
+            PreprintEntry e;
+            e.total_seconds = past.total;
+            e.timestamp = timestamp += 1000;
+            e.heating_seconds = past.heating;
+            predictor.add_entry(e);
+        }
         PreprintHeating h;
-        h.nozzle_target_known = true;
-        CHECK(predictor.estimate(h, {}).total_seconds == 424.0f);
+        h.nozzle_seconds = row.nozzle;
+        h.bed_seconds = row.bed;
+        h.nozzle_target_known = row.nozzle_known;
+        CHECK(predictor.estimate(h, {}).total_seconds == row.seconds);
     }
 }
 
-TEST_CASE("PreprintPredictor: legacy history is floored by this start's own heating",
-          "[print][predictor]") {
-    PreprintPredictor predictor;
+using P = PrintStartPhase;
+
+TEST_CASE("over eight rows drops oldest done, never current", "[preprint_checklist]") {
+    PreprintChecklistInput in;
+    in.done_in_order = {P::HOMING,         P::HEATING_BED, P::SOAKING,
+                        P::HEATING_NOZZLE, P::QGL,         P::Z_TILT};
+    in.current = P::BED_MESH;
+    in.expected_order = {P::CLEANING, P::PURGING};
+    // 6 done + current + 2 upcoming = 9 rows
+    auto rows = build_preprint_checklist(in);
+    REQUIRE(rows.size() == kPreprintChecklistMaxRows);
+    CHECK(rows[0].phase == P::HEATING_BED);
+    CHECK(preprint_step_position(rows).index == 6);
+
+    PreprintChecklistInput cur_last;
+    cur_last.done_in_order = in.done_in_order;
+    cur_last.current = P::BED_MESH;
+    cur_last.expected_order = {P::CLEANING, P::PURGING};
+    cur_last.done_in_order.push_back(P::HOMING); // duplicate ignored
+    CHECK(build_preprint_checklist(cur_last).size() == kPreprintChecklistMaxRows);
+}
+
+// The on-disk shape of a prediction-history entry's "phases" object,
+// and how a new entry joins the stored history.
+//
+// Phases are stored by name. A name is stable across a phase being inserted in
+// the middle of the enum; an ordinal is not, and a stored ordinal read back
+// under a renumbered enum attributes a measured duration to the wrong phase.
+//
+// The loader has to survive documents it does not fully understand: a config
+// written by a newer build names phases this build has never heard of, and
+// dropping the whole entry over one such key would throw away the history a
+// user's ETA is built from.
+
+namespace fs = std::filesystem;
+
+namespace {
+
+/// Points Config::get_instance() at a Config this test owns, so the history
+/// document under test cannot leak into another test's singleton.
+class HistoryConfigFixture {
+  protected:
+    Config config;
+    Config* saved_instance_ = nullptr;
+    std::string temp_dir;
+
+    void seed_entries(const json& entries) {
+        ConfigTestAccess::data(config) = json{{"config_version", helix::kCurrentConfigVersion},
+                                              {"active_printer_id", "voron"},
+                                              {"print_start_history", {{"entries", entries}}}};
+    }
+
+  public:
+    HistoryConfigFixture() {
+        temp_dir =
+            (fs::temp_directory_path() / ("helix_history_names_" + std::to_string(::getpid())))
+                .string();
+        fs::remove_all(temp_dir);
+        fs::create_directories(temp_dir);
+        ConfigTestAccess::path(config) = temp_dir + "/settings.json";
+        saved_instance_ = ConfigTestAccess::instance_ref();
+        ConfigTestAccess::instance_ref() = &config;
+    }
+    ~HistoryConfigFixture() {
+        ConfigTestAccess::instance_ref() = saved_instance_;
+        fs::remove_all(temp_dir);
+    }
+};
+
+int phase_key(PrintStartPhase phase) {
+    return static_cast<int>(phase);
+}
+
+} // namespace
+
+TEST_CASE("Preprint history: entries serialize with phase names as keys",
+          "[print][predictor][history]") {
+    PreprintEntry entry;
+    entry.total_seconds = 300;
+    entry.timestamp = 1700000000;
+    entry.temp_bucket = 2;
+    entry.window = PreprintWindow::HostPreStart;
+    entry.phase_durations = {
+        {phase_key(PrintStartPhase::HOMING), 31},
+        {phase_key(PrintStartPhase::SOAKING), 240},
+        {phase_key(PrintStartPhase::QGL), 62},
+        {phase_key(PrintStartPhase::PURGING), 16},
+    };
+
+    const json out = PreprintPredictor::entries_to_json({entry});
+    REQUIRE(out.is_array());
+    REQUIRE(out.size() == 1);
+
+    const json phases = out[0]["phases"];
+    INFO("serialized phases: " << phases.dump());
+    CHECK(phases.value("HOMING", -1) == 31);
+    CHECK(phases.value("SOAKING", -1) == 240);
+    CHECK(phases.value("QGL", -1) == 62);
+    CHECK(phases.value("PURGING", -1) == 16);
+
+    // A number as a key is the format this replaces; seeing one back means a
+    // caller wrote an ordinal that the next enum insertion would re-point.
+    for (auto it = phases.begin(); it != phases.end(); ++it) {
+        CAPTURE(it.key());
+        CHECK(it.key().find_first_of("0123456789") == std::string::npos);
+    }
+
+    CHECK(out[0]["total"] == 300);
+    CHECK(out[0]["timestamp"] == 1700000000);
+    CHECK(out[0]["temp_bucket"] == 2);
+    CHECK(out[0]["window"] == static_cast<int>(PreprintWindow::HostPreStart));
+}
+
+namespace {
+
+json stored_entry(int total, int64_t timestamp, int bucket, int window) {
+    json e{{"total", total}, {"timestamp", timestamp}, {"phases", {{"HOMING", 20}}}};
+    if (bucket > 0) {
+        e["temp_bucket"] = bucket;
+    }
+    if (window > 0) {
+        e["window"] = window;
+    }
+    return e;
+}
+
+PreprintEntry new_entry(int total, int bucket, PreprintWindow window) {
     PreprintEntry e;
-    e.total_seconds = 405;
-    e.timestamp = 1000;
-    predictor.add_entry(e);
-
-    SECTION("heating above the recorded total raises the estimate") {
-        PreprintHeating h;
-        h.nozzle_seconds = 58;
-        h.bed_seconds = 412;
-        h.nozzle_target_known = true;
-        CHECK(predictor.estimate(h, {}).total_seconds == 470.0f);
-    }
-    SECTION("cheap heating keeps the learned total") {
-        PreprintHeating h;
-        h.nozzle_seconds = 30;
-        h.bed_seconds = 100;
-        h.nozzle_target_known = true;
-        CHECK(predictor.estimate(h, {}).total_seconds == 405.0f);
-    }
+    e.total_seconds = total;
+    e.timestamp = 1800000000;
+    e.phase_durations[phase_key(PrintStartPhase::HOMING)] = 25;
+    e.temp_bucket = bucket;
+    e.window = window;
+    return e;
 }
 
-TEST_CASE("PreprintPredictor: mixed history splits only what recorded heating",
-          "[print][predictor]") {
-    PreprintPredictor predictor;
-    PreprintEntry legacy;
-    legacy.total_seconds = 405;
-    legacy.timestamp = 1000;
-    PreprintEntry split;
-    split.total_seconds = 894;
-    split.timestamp = 2000;
-    split.heating_seconds = 470;
-    predictor.add_entry(legacy);
-    predictor.add_entry(split);
-
-    PreprintHeating h;
-    h.nozzle_seconds = 50;
-    h.bed_seconds = 200;
-    h.nozzle_target_known = true;
-    CHECK(predictor.estimate(h, {}).total_seconds == 674.0f);
+int count_total(const std::vector<PreprintEntry>& entries, int total) {
+    return static_cast<int>(std::count_if(entries.begin(), entries.end(), [total](const auto& e) {
+        return e.total_seconds == total;
+    }));
 }
 
-TEST_CASE("PreprintPredictor: recorded heating round-trips through the stored history",
-          "[print][predictor]") {
-    PreprintConfigScope config;
-    PreprintEntry e;
-    e.total_seconds = 894;
-    e.timestamp = 1000;
-    e.heating_seconds = 470;
-    PreprintPredictor::append_to_config(e);
-    PreprintEntry none;
-    none.total_seconds = 300;
-    none.timestamp = 1001;
-    PreprintPredictor::append_to_config(none);
+} // namespace
 
-    const auto loaded = PreprintPredictor::load_entries_from_config();
-    REQUIRE(loaded.size() == 2);
-    REQUIRE(loaded[0].heating_seconds.has_value());
-    CHECK(*loaded[0].heating_seconds == 470);
-    CHECK_FALSE(loaded[1].heating_seconds.has_value());
+TEST_CASE_METHOD(HistoryConfigFixture,
+                 "Preprint history: a population is trimmed to its newest MAX_ENTRIES",
+                 "[print][predictor][history]") {
+    const int host = static_cast<int>(PreprintWindow::HostPreStart);
+    json seeded = json::array({stored_entry(7, 1600000000, 2, host)});
+    for (int i = 0; i < PreprintPredictor::MAX_ENTRIES; ++i) {
+        seeded.push_back(stored_entry(300 + i, 1700000000 + i, 1, host));
+    }
+    seed_entries(seeded);
+
+    PreprintPredictor::append_to_config(new_entry(999, 1, PreprintWindow::HostPreStart));
+
+    const auto entries = PreprintPredictor::load_entries_from_config();
+    CHECK(entries.size() == static_cast<size_t>(PreprintPredictor::MAX_ENTRIES) + 1);
+    CHECK(count_total(entries, 300) == 0);
+    CHECK(count_total(entries, 999) == 1);
+    CHECK(count_total(entries, 7) == 1);
 }

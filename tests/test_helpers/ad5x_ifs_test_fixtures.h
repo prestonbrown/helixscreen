@@ -172,11 +172,6 @@ static json make_zmod_head_sensor(bool detected) {
         {"zmod_ifs_switch_sensor head_switch_sensor", json{{"filament_detected", detected}}}};
 }
 
-static json make_zmod_motion_sensor(bool detected) {
-    return json{
-        {"zmod_ifs_motion_sensor ifs_motion_sensor", json{{"filament_detected", detected}}}};
-}
-
 static json standard_variables() {
     return json{{"less_waste_colors", json::array({"FF0000", "00FF00", "0000FF", "FFFFFF"})},
                 {"less_waste_types", json::array({"PLA", "PETG", "ABS", "TPU"})},
@@ -396,86 +391,10 @@ inline void drain_queue() {
     helix::ui::UpdateQueue::instance().drain();
 }
 
-inline helix::ams::FilamentSlotOverride make_locked_override(uint32_t color_rgb,
-                                                             const std::string& material) {
-    helix::ams::FilamentSlotOverride ovr;
-    ovr.color_rgb = color_rgb;
-    ovr.color_set = true;
-    ovr.material = material;
-    return ovr;
-}
-
-// An auto-mirror override: color/material set from a prior external edit but
-// NEITHER field user-locked. This is what sync_override_to_firmware_locked
-// leaves behind after an external CHANGE_ZCOLOR — it masks firmware truth in
-// apply_overrides exactly like a locked one, but the OverwriteAlways mirror is
-// free to refresh it. Reproduces the state where an earlier edit had
-// already staged an override before the failing type-then-color sequence.
-inline helix::ams::FilamentSlotOverride make_auto_mirror_override(uint32_t color_rgb,
-                                                                  const std::string& material) {
-    helix::ams::FilamentSlotOverride ovr;
-    ovr.color_rgb = color_rgb;
-    ovr.color_set = true;
-    ovr.material = material;
-    return ovr;
-}
-
-const std::vector<std::string> kZmodPalette = {
-    "ffffff", "fef043", "dcf478", "0acc38", "067749", "0c6283", "0de2a0", "75d9f3",
-    "45a8f9", "2750e0", "46328e", "a03cf7", "f330f9", "d4b0dc", "f95d73", "f72224",
-    "7c4b00", "f98d33", "fdebd5", "d3c4a3", "af7836", "898989", "bcbcbc", "161616"};
-
-// zmod's stock material whitelist, in render order (17:34:35.849-35.886).
-// PETG-CF is last, so that is the type the slot ended up displaying.
-const std::vector<std::string> kZmodMaterials = {"PLA", "PLA-CF", "SILK",   "TPU",
-                                                 "ABS", "PETG",   "PETG-CF"};
-
-inline std::string palette_button(int slot1, const std::string& type, const std::string& hex) {
-    return "// action:prompt_button _ |CHANGE_ZCOLOR SLOT=" + std::to_string(slot1) +
-           " TYPE=" + type + " HEX=" + hex + "|primary|" + hex;
-}
-
-inline std::string material_button(int slot1, const std::string& type, const std::string& hex) {
-    return "// action:prompt_button " + type + "|CHANGE_ZCOLOR SLOT=" + std::to_string(slot1) +
-           " TYPE=" + type + " HEX=" + hex + "|primary|" + hex;
-}
-
 inline std::string slot_row(int slot1, const std::string& type, const std::string& hex) {
     return "// action:prompt_button " + std::to_string(slot1) + ": " + type +
            "|RUN_ZCOLOR SLOT=" + std::to_string(slot1) + " HEX=" + hex + " TYPE=" + type +
            "|primary|" + hex;
-}
-
-inline std::unique_ptr<TestableAd5xIfsBackend>
-make_routing_backend(int current_slot, int seated_chan, bool head_loaded) {
-    auto backend = std::make_unique<TestableAd5xIfsBackend>();
-    Ad5xIfsTestAccess::set_running(*backend, true);
-    Ad5xIfsTestAccess::set_zcolor_supported(*backend, false); // no async debounce task
-    // Plugin path so IFS_STATUS Chan sets seated_chan_ WITHOUT driving current_slot,
-    // letting us pin the two authorities independently.
-    Ad5xIfsTestAccess::set_has_ifs_vars(*backend, true);
-    if (seated_chan > 0) {
-        AmsBackendAd5xIfs::ZColorSilentResult r;
-        r.saw_valid_response = true;
-        r.ifs_active = true;
-        r.ifs_chan = seated_chan;
-        Ad5xIfsTestAccess::apply_zcolor_result(*backend, r);
-    }
-    Ad5xIfsTestAccess::set_current_slot(*backend, current_slot, /*filament_loaded=*/head_loaded);
-    Ad5xIfsTestAccess::set_head_filament(*backend, head_loaded);
-    // Adventurer5M.json read and recording no lane, so a toolhead unload of an
-    // explicit lane may declare it.
-    Ad5xIfsTestAccess::set_ffm_file_channel(*backend, 0);
-    return backend;
-}
-
-// Runs the real unload and reports which route it took. Asserts exactly one route.
-inline bool unload_routed_to_toolhead(TestableAd5xIfsBackend& b, int slot) {
-    REQUIRE(b.unload_filament(slot).success());
-    const bool cut = b.has_gcode_containing("REMOVE_CURRENT_PRUTOK");
-    const bool eject = b.has_gcode_containing("IFS_F11") || b.has_gcode_containing("IFS_F24");
-    REQUIRE(cut != eject); // exactly one route, never both / neither
-    return cut;
 }
 
 class Ad5xHomingGuardBackend : public AmsBackendAd5xIfs {
@@ -628,81 +547,6 @@ template <typename Backend> static bool macro_changes_state(Backend& backend, co
 
 inline json zmod_change_frame(int channel) {
     return json{{"gcode_macro END_CHANGE_FILAMENT", {{"last_data", {{"channel", channel}}}}}};
-}
-
-inline nlohmann::json outside_lane_record(int slot, const std::string& color,
-                                          const std::string& material, const std::string& name,
-                                          int spool_id) {
-    nlohmann::json rec{{"lane", std::to_string(slot)},
-                       {"color", color},
-                       {"material", material},
-                       {"name", name},
-                       {"vendor_name", "Eryone"},
-                       {"nozzle_temp", 210},
-                       {"bed_temp", 60}};
-    if (spool_id > 0) {
-        rec["spool_id"] = spool_id;
-    }
-    return rec;
-}
-
-// A read of the lane records, landed.
-inline void lane_record_reread_lands(AmsBackendAd5xIfs& backend) {
-    Ad5xIfsTestAccess::refresh_lane_records(backend);
-    helix::ui::UpdateQueue::instance().drain();
-}
-
-// on_started()'s store and its first read, against whatever the mock
-// namespace holds.
-inline void boot_from_lane_data(AmsBackendAd5xIfs& backend, MockPrinter& printer,
-                                const std::filesystem::path& /*cache_dir*/) {
-    Ad5xIfsTestAccess::inject_override_store(
-        backend, std::make_unique<helix::ams::FilamentSlotOverrideStore>(&printer.api, "ifs"));
-    lane_record_reread_lands(backend);
-}
-
-// Firmware's own reading of slot 0, as a GET_ZCOLOR / Adventurer5M.json parse
-// leaves it: presence first, then colour and type.
-inline void firmware_states_slot0(AmsBackendAd5xIfs& backend, const char* hex, const char* type) {
-    Ad5xIfsTestAccess::set_port_presence(backend, 0, true);
-    Ad5xIfsTestAccess::set_color(backend, 0, hex);
-    Ad5xIfsTestAccess::set_material(backend, 0, type);
-}
-
-// The outside tool's firmware write, as the backend hears it: the
-// CHANGE_ZCOLOR echo on the gcode stream, then the Adventurer5M.json re-read
-// it schedules.
-inline void outside_tool_change_zcolor(AmsBackendAd5xIfs& backend) {
-    REQUIRE_FALSE(Ad5xIfsTestAccess::on_gcode_response_line(
-        backend, "CHANGE_ZCOLOR SLOT=1 HEX=0055FF TYPE=PETG"));
-    Ad5xIfsTestAccess::parse_adventurer_json(
-        backend, R"({"FFMInfo": {"ffmColor1": "#0055FF", "ffmType1": "PETG"}})");
-}
-
-inline void lesswaste_ready(AmsBackendAd5xIfs& ifs) {
-    Ad5xIfsTestAccess::set_ifs_macro_confirmed_missing(ifs, false);
-}
-
-/// lessWaste's private save_variables namespace: a 1:1 tool->port map and the
-/// active tool. less_waste_tools sets has_ifs_vars_, so current_slot resolves
-/// through the tool map rather than the native seated-channel path.
-inline json less_waste_vars(int current_tool) {
-    return json{{"less_waste_tools", json::array({1, 2, 3, 4})},
-                {"less_waste_current_tool", current_tool}};
-}
-
-inline json lesswaste_frame(const json& vars) {
-    return json{{"save_variables", json{{"variables", vars}}}};
-}
-
-/// Slot 0 seated and printing: T0 active, its port sensor sees the spool, the
-/// head switch sees filament at the extruder.
-template <typename Backend> void seat_slot0(Backend& ifs) {
-    json frame = lesswaste_frame(less_waste_vars(0));
-    frame.update(make_port_sensor(1, true));
-    frame.update(make_port_sensor(3, true));
-    frame.update(make_head_sensor(true));
-    ifs.fire_status(frame);
 }
 
 struct IfsLaneTruth {

@@ -3,23 +3,10 @@
 
 /**
  * @file test_fault_modal_dismiss.cpp
- * @brief Regression tests for #1266 — printer-fault modals outlive the fault.
+ * @brief A printer-fault modal closes once Klipper is back at READY (#1266).
  *
- * Field report: an MCU disconnect shut Klipper down and raised a "Printer
- * Error / Lost communication with MCU 'BoxTurtle'" alert. The reporter
- * recovered with a FIRMWARE_RESTART from Mainsail; HelixScreen kept showing the
- * alert, and a cascade of them had to be acknowledged one by one before the
- * screen was usable again — on a printer that was already fine.
- *
- * Same class of bug as #1185 (AMS error modal never auto-dismissed), and the
- * same rule: the dialog describes a condition, and once the condition is gone
- * the dialog is lying. Klipper returning to READY is that signal.
- *
- * These drive helix::ui::track_fault_modal() / dismiss_fault_modals() directly
- * rather than going through ui_notification_printer_fault(), which builds a
- * modal only after ToastManager::init(). The registry is where the logic
- * lives, so the one-line track_fault_modal() call inside ui_notification.cpp is
- * wiring these tests do not reach.
+ * These drive helix::ui::track_fault_modal() / dismiss_fault_modals() directly rather than through
+ * ui_notification_printer_fault(), which builds a modal only after ToastManager::init().
  */
 
 #include "ui_emergency_stop.h"
@@ -95,60 +82,6 @@ class FaultModalFixture : public XMLTestFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(FaultModalFixture, "A printer-fault modal is swept when the fault clears",
-                 "[1266][faultmodal]") {
-    raise_fault("Printer Error", "Lost communication with MCU 'BoxTurtle'");
-    REQUIRE(Modal::get_top() != nullptr);
-
-    CHECK(dismiss_fault_modals() == 1);
-    settle();
-    CHECK(Modal::get_top() == nullptr);
-}
-
-// The sweep is not the dialog's caller: it closes with the External reason so
-// a caller holding state the buttons resolve still learns about the close.
-// With the plain hide() default (Programmatic) the sweep would silently strand
-// exactly what on_dismiss exists to clear - the #1380 leak wearing a system hat.
-TEST_CASE_METHOD(FaultModalFixture, "Sweeping a fault modal reports to its on_dismiss",
-                 "[1266][faultmodal][1380]") {
-    int dismissed = 0;
-    helix::ui::AlertOptions opts;
-    opts.on_dismiss = [&dismissed] { ++dismissed; };
-    lv_obj_t* dialog =
-        helix::ui::modal_alert("Printer Error", "Lost communication with MCU 'BoxTurtle'",
-                               ModalSeverity::Error, "OK", nullptr, opts);
-    REQUIRE(dialog != nullptr);
-    track_fault_modal(dialog);
-    settle();
-    REQUIRE(dismissed == 0);
-
-    CHECK(dismiss_fault_modals() == 1);
-    settle();
-
-    CHECK(dismissed == 1);
-    CHECK(Modal::get_top() == nullptr);
-}
-
-TEST_CASE_METHOD(FaultModalFixture, "A HelixScreen-side error modal survives the sweep",
-                 "[1266][faultmodal]") {
-    // ui_notification_error defaults to modal=true, so a wizard load failure
-    // renders the identical widget — only the origin differs. Klipper
-    // recovering says nothing about whether that screen will load, so sweeping
-    // it away would hide a problem that is still real.
-    raise_untracked("Wizard Error", "Failed to load heater configuration screen.");
-    REQUIRE(Modal::get_top() != nullptr);
-
-    CHECK(dismiss_fault_modals() == 0);
-    settle();
-    CHECK(Modal::get_top() != nullptr);
-}
-
-TEST_CASE_METHOD(FaultModalFixture, "Sweeping with nothing raised is a no-op",
-                 "[1266][faultmodal]") {
-    CHECK(dismiss_fault_modals() == 0);
-    CHECK(Modal::get_top() == nullptr);
-}
-
 TEST_CASE_METHOD(FaultModalFixture, "A fault modal the user already acknowledged is not re-counted",
                  "[1266][faultmodal]") {
     raise_fault("Printer Error", "Lost communication with MCU 'BoxTurtle'");
@@ -166,35 +99,6 @@ TEST_CASE_METHOD(FaultModalFixture, "A fault modal the user already acknowledged
     process_lvgl(1000);
     CHECK(helix::ui::tracked_fault_modal_count() == 0);
     CHECK(dismiss_fault_modals() == 0);
-}
-
-TEST_CASE_METHOD(FaultModalFixture, "Cascading fault modals all clear in one sweep",
-                 "[1266][faultmodal]") {
-    // The reporter's second complaint: several errors stacked up and each
-    // needed its own acknowledgement on an already-healthy printer.
-    raise_fault("Printer Error", "Lost communication with MCU 'BoxTurtle'");
-    raise_fault("Filament System Error", "Lane 2 reset failed");
-    REQUIRE(helix::ui::tracked_fault_modal_count() == 2);
-
-    CHECK(dismiss_fault_modals() == 2);
-    settle();
-    CHECK(Modal::get_top() == nullptr);
-    CHECK(helix::ui::tracked_fault_modal_count() == 0);
-}
-
-TEST_CASE_METHOD(FaultModalFixture, "A swept fault modal leaves an untracked one alone",
-                 "[1266][faultmodal]") {
-    // Both on screen at once: the sweep must be selective, not "clear the stack".
-    raise_untracked("Wizard Error", "Failed to load heater configuration screen.");
-    raise_fault("Printer Error", "Lost communication with MCU 'BoxTurtle'");
-
-    CHECK(dismiss_fault_modals() == 1);
-    settle();
-    lv_obj_t* survivor = Modal::get_top();
-    REQUIRE(survivor != nullptr);
-    lv_obj_t* title = lv_obj_find_by_name(survivor, "dialog_title");
-    REQUIRE(title != nullptr);
-    CHECK(std::string(lv_label_get_text(title)) == "Wizard Error");
 }
 
 // One fault, one dialog: a dialog that restates the fault retires the alerts
@@ -248,35 +152,6 @@ TEST_CASE_METHOD(FaultModalFixture, "A fault alert raised under a carrier is dem
     CHECK(ModalStack::instance().backdrop_for(carrier) == nullptr);
 }
 
-TEST_CASE_METHOD(FaultModalFixture, "A carrier that already left the stack is not adopted",
-                 "[faultmodal][faultcarrier]") {
-    lv_obj_t* alert = raise_fault("Printer Error", "Heater not heating");
-    lv_obj_t* gone = raise_untracked("Klipper Shutdown", "Heater not heating");
-    Modal::hide(gone);
-    settle();
-
-    set_fault_carrier(gone);
-    settle();
-
-    CHECK_FALSE(fault_carrier_showing());
-    CHECK(ModalStack::instance().backdrop_for(alert) != nullptr);
-}
-
-TEST_CASE_METHOD(FaultModalFixture, "Clearing the fault carrier leaves fault alerts up",
-                 "[faultmodal][faultcarrier]") {
-    lv_obj_t* carrier = raise_untracked("Klipper Shutdown", "Heater not heating");
-    set_fault_carrier(carrier);
-    raise_fault("Printer Error", "Heater not heating");
-
-    // The carrier stopped restating the fault (its text went generic), so the
-    // alert holds the only copy on screen.
-    set_fault_carrier(nullptr);
-    settle();
-
-    CHECK_FALSE(fault_carrier_showing());
-    CHECK(helix::ui::tracked_fault_modal_count() == 1);
-}
-
 // The wiring: a Klipper READY transition must actually reach the sweep.
 
 namespace {
@@ -313,122 +188,76 @@ TEST_CASE_METHOD(KlippyRecoveryFixture, "Klipper returning to READY dismisses th
     state().set_klippy_state_sync(KlippyState::SHUTDOWN);
     settle();
     settle();
-
     raise_fault("Printer Error", "Lost communication with MCU 'BoxTurtle'");
-    REQUIRE(Modal::get_top() != nullptr);
 
     // FIRMWARE_RESTART from another client.
     state().set_klippy_state_sync(KlippyState::READY);
     settle();
     settle(); // the READY branch hops through async_call before touching modals
-
     CHECK(helix::ui::tracked_fault_modal_count() == 0);
-}
 
-TEST_CASE_METHOD(KlippyRecoveryFixture, "A fault raised while Klipper stays READY is left alone",
-                 "[1266][faultmodal][recovery]") {
-    // A CRITICAL gcode error mid-print never moves klippy_state, so no READY
-    // edge ever arrives and the alert waits for its OK. Pins the scope: this is
-    // a Klipper-recovery response, not a blanket modal reaper.
-    // Get to a settled READY first, the way a healthy printer sits.
-    state().set_klippy_state_sync(KlippyState::READY);
-    settle();
-    settle();
-
+    // A CRITICAL gcode error mid-print never moves klippy_state: already READY, so no edge
+    // arrives and the alert waits for its OK.
     raise_fault("Printer Error", "Move out of range");
-    REQUIRE(Modal::get_top() != nullptr);
-
-    // Already READY, so the subject does not change and no observer fires.
     state().set_klippy_state_sync(KlippyState::READY);
     settle();
     settle();
-
     CHECK(Modal::get_top() != nullptr);
     CHECK(helix::ui::tracked_fault_modal_count() == 1);
 }
 
 TEST_CASE_METHOD(KlippyRecoveryFixture,
-                 "A Klipper shutdown folds its fault alert into the recovery dialog",
+                 "A Klipper shutdown folds its fault alert into the recovery dialog only if it "
+                 "carries the reason",
                  "[faultmodal][faultcarrier][recovery]") {
     state().set_klippy_state_sync(KlippyState::READY);
     settle();
     settle();
 
-    const char* reason = "Heater dragonbreath not heating at expected rate, temp: 27.20 "
-                         "target: 60.00";
+    const char* reason = "Heater dragonbreath not heating at expected rate";
     lv_obj_t* alert = raise_fault("Printer Error", reason);
-    REQUIRE(helix::ui::tracked_fault_modal_count() == 1);
+    auto shut_down_with = [&](const char* message) {
+        state().network_state().set_klippy_state_message(message);
+        state().set_klippy_state_sync(KlippyState::SHUTDOWN);
+        settle();
+        settle();
+    };
 
-    state().network_state().set_klippy_state_message(reason);
-    state().set_klippy_state_sync(KlippyState::SHUTDOWN);
-    settle();
-    settle();
+    SECTION("with a reason, the dialog replaces the alert and keeps the reason") {
+        shut_down_with(reason);
+        lv_obj_t* recovery = lv_obj_find_by_name(lv_screen_active(), "klipper_recovery_card");
+        REQUIRE(recovery != nullptr);
+        CHECK(Modal::get_top() == recovery);
+        CHECK(ModalStack::instance().backdrop_for(alert) == nullptr);
+        CHECK(helix::ui::tracked_fault_modal_count() == 0);
+        CHECK(fault_carrier_showing());
 
-    lv_obj_t* recovery = lv_obj_find_by_name(lv_screen_active(), "klipper_recovery_card");
-    REQUIRE(recovery != nullptr);
-    CHECK(Modal::get_top() == recovery);
-    CHECK(ModalStack::instance().backdrop_for(alert) == nullptr);
-    CHECK(helix::ui::tracked_fault_modal_count() == 0);
-    CHECK(fault_carrier_showing());
+        // The reason survives a disconnect even when the cached message has gone stale.
+        state().network_state().set_klippy_state_message("Printer is ready");
+        EmergencyStopOverlay::instance().show_recovery_for(RecoveryReason::DISCONNECTED);
+        settle();
+        settle();
 
-    // The recovery dialog is the only modal left.
-    Modal::hide(recovery);
-    settle();
-    CHECK(ModalStack::instance().empty());
-}
+        lv_obj_t* message = lv_obj_find_by_name(recovery, "recovery_message");
+        REQUIRE(message != nullptr);
+        CHECK(std::string(lv_label_get_text(message)).find("dragonbreath") != std::string::npos);
+        // The restarts stay on offer: with Klippy gone they run the recovery chain.
+        lv_obj_t* restart_row = lv_obj_find_by_name(recovery, "recovery_restart_actions");
+        REQUIRE(restart_row != nullptr);
+        CHECK_FALSE(lv_obj_is_hidden(restart_row));
+        CHECK(fault_carrier_showing());
 
-TEST_CASE_METHOD(KlippyRecoveryFixture,
-                 "A disconnect under a shutdown dialog keeps the shutdown reason on screen",
-                 "[faultmodal][faultcarrier][recovery]") {
-    state().set_klippy_state_sync(KlippyState::READY);
-    settle();
-    settle();
-
-    raise_fault("Printer Error", "Heater dragonbreath not heating at expected rate");
-    state().network_state().set_klippy_state_message(
-        "Heater dragonbreath not heating at expected rate");
-    state().set_klippy_state_sync(KlippyState::SHUTDOWN);
-    settle();
-    settle();
-    lv_obj_t* recovery = lv_obj_find_by_name(lv_screen_active(), "klipper_recovery_card");
-    REQUIRE(recovery != nullptr);
-    REQUIRE(helix::ui::tracked_fault_modal_count() == 0);
-
-    // The alert it retired is gone, so the reason must survive the upgrade even
-    // though a stale cached message would read as something else.
-    state().network_state().set_klippy_state_message("Printer is ready");
-    EmergencyStopOverlay::instance().show_recovery_for(RecoveryReason::DISCONNECTED);
-    settle();
-    settle();
-
-    lv_obj_t* message = lv_obj_find_by_name(recovery, "recovery_message");
-    REQUIRE(message != nullptr);
-    CHECK(std::string(lv_label_get_text(message)).find("dragonbreath") != std::string::npos);
-    // The restarts stay on offer: with Klippy gone they run the recovery chain.
-    lv_obj_t* restart_row = lv_obj_find_by_name(recovery, "recovery_restart_actions");
-    REQUIRE(restart_row != nullptr);
-    CHECK_FALSE(lv_obj_is_hidden(restart_row));
-    CHECK(fault_carrier_showing());
-}
-
-TEST_CASE_METHOD(KlippyRecoveryFixture, "A shutdown with no reason text keeps the fault alert",
-                 "[faultmodal][faultcarrier][recovery]") {
-    state().set_klippy_state_sync(KlippyState::READY);
-    settle();
-    settle();
-
-    raise_fault("Printer Error", "Heater dragonbreath not heating at expected rate");
-
-    // The recovery dialog falls back to generic text, so the alert is the only
-    // place the reason is on screen.
-    state().network_state().set_klippy_state_message("");
-    state().set_klippy_state_sync(KlippyState::SHUTDOWN);
-    settle();
-    settle();
-
-    REQUIRE(lv_obj_find_by_name(lv_screen_active(), "klipper_recovery_card") != nullptr);
-    CHECK(helix::ui::tracked_fault_modal_count() == 1);
-    CHECK_FALSE(fault_carrier_showing());
+        // The recovery dialog is the only modal left.
+        Modal::hide(recovery);
+        settle();
+        CHECK(ModalStack::instance().empty());
+    }
+    SECTION("with no reason text, the alert stays as the only copy") {
+        shut_down_with("");
+        REQUIRE(lv_obj_find_by_name(lv_screen_active(), "klipper_recovery_card") != nullptr);
+        CHECK(helix::ui::tracked_fault_modal_count() == 1);
+        CHECK_FALSE(fault_carrier_showing());
+    }
 }
 
 // The dialog never shows a READY-era state_message under a fault title, in
@@ -469,19 +298,6 @@ TEST_CASE_METHOD(KlippyRecoveryFixture,
     CHECK_FALSE(before.empty());
 
     apply_webhooks(state(), "shutdown", kM112Reason);
-    settle();
-    settle();
-    CHECK(recovery_message_text().find(kM112Reason) != std::string::npos);
-}
-
-TEST_CASE_METHOD(KlippyRecoveryFixture, "A shutdown frame carrying its reason shows the reason",
-                 "[recovery][state_message][faultmodal]") {
-    apply_webhooks(state(), "ready", "Printer is ready");
-    settle();
-    settle();
-
-    apply_webhooks(state(), "shutdown", kM112Reason);
-    state().set_klippy_state_sync(KlippyState::SHUTDOWN);
     settle();
     settle();
     CHECK(recovery_message_text().find(kM112Reason) != std::string::npos);

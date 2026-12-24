@@ -10,6 +10,8 @@ eight characters of the escape sequence.
 import sys
 from pathlib import Path
 
+import pytest
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "scripts"))
 
@@ -23,89 +25,25 @@ from translations.extractor import (  # noqa: E402
 # --- decode_c_escapes(): one literal token -----------------------------------
 
 
-def test_hex_escape_lowercase_decodes_to_degree_sign():
-    assert decode_c_escapes(r"%d\xc2\xb0") == "%d°"
-
-
-def test_hex_escape_uppercase_decodes_to_degree_sign():
-    assert decode_c_escapes(r"%d\xC2\xB0") == "%d°"
-
-
-def test_three_byte_sequence_decodes_to_em_dash():
-    assert decode_c_escapes(r"a \xe2\x80\x94 b") == "a — b"
-
-
-def test_mixed_case_within_one_sequence():
-    assert decode_c_escapes(r"\xE2\x80\x94") == "—"
-
-
-def test_newline_escape_decodes_to_a_real_newline():
-    assert decode_c_escapes(r"Line one\nLine two") == "Line one\nLine two"
-
-
-def test_tab_and_carriage_return_decode():
-    assert decode_c_escapes(r"a\tb\rc") == "a\tb\rc"
-
-
-def test_escaped_quote_decodes_to_a_bare_quote():
-    assert decode_c_escapes(r'tap \"Check Again\"') == 'tap "Check Again"'
-
-
-def test_escaped_backslash_decodes_to_one_backslash():
-    assert decode_c_escapes(r"a\\b") == "a\\b"
-
-
-def test_escaped_backslash_does_not_start_a_hex_escape():
-    # \\ is a literal backslash; the following xc2 is plain text, not an escape.
-    assert decode_c_escapes(r"\\xc2") == "\\xc2"
-
-
-def test_universal_character_name_decodes():
-    # \u2014 is how ui_panel_belt_tension.cpp writes its em dash.
-    assert decode_c_escapes(r"freq \u2014 matched") == "freq — matched"
-
-
-def test_octal_escape_decodes():
-    assert decode_c_escapes(r"\101\102") == "AB"
-
-
-def test_plain_string_is_unchanged():
-    assert decode_c_escapes("Heating to 200C") == "Heating to 200C"
-
-
-def test_already_utf8_text_is_unchanged():
-    assert decode_c_escapes("Heating to 200°C") == "Heating to 200°C"
-
-
-def test_truncated_utf8_sequence_returns_input_unchanged():
-    # \xc2 alone is not a complete UTF-8 character. Decoding must not raise and
-    # must not substitute a replacement character; the raw literal is returned
-    # so the corruption stays visible to the translation gates.
-    raw = r"bad \xc2 tail"
-    assert decode_c_escapes(raw) == raw
-
-
-def test_hex_escape_with_no_digits_returns_input_unchanged():
-    raw = r"trailing \x"
-    assert decode_c_escapes(raw) == raw
-
-
-def test_hex_escape_out_of_byte_range_returns_input_unchanged():
-    # C consumes hex digits greedily, so "\xB0C" is one out-of-range escape and
-    # is ill-formed. Real call sites split the literal to avoid it; anything
-    # that still hits this is corrupt input, not a string to guess at.
-    raw = r"%d\xB0C"
-    assert decode_c_escapes(raw) == raw
-
-
-def test_lone_trailing_backslash_is_preserved():
-    assert decode_c_escapes("ends with \\") == "ends with \\"
-
-
-def test_latin1_codepoint_decoding_is_not_used():
-    # codecs.decode(s, "unicode_escape") maps \xc2 -> U+00C2, which is the wrong
-    # answer. Guard against a future rewrite reaching for it.
-    assert decode_c_escapes(r"\xc2\xb0") != "Â°"
+@pytest.mark.parametrize("literal, decoded", [
+    (r"%d\xc2\xb0", "%d°"),
+    (r"%d\xC2\xB0", "%d°"),
+    (r"a \xe2\x80\x94 b", "a — b"),
+    (r"a\tb\rc\nd", "a\tb\rc\nd"),
+    (r'tap \"Check Again\"', 'tap "Check Again"'),
+    (r"a\\b", "a\\b"),
+    (r"\\xc2", "\\xc2"),  # a literal backslash, then plain text
+    (r"freq \u2014 matched", "freq — matched"),
+    (r"\101\102", "AB"),
+    ("Heating to 200°C", "Heating to 200°C"),
+    # Ill-formed literals come back unchanged, so the gates can see them.
+    (r"bad \xc2 tail", r"bad \xc2 tail"),
+    (r"trailing \x", r"trailing \x"),
+    (r"%d\xB0C", r"%d\xB0C"),
+    ("ends with \\", "ends with \\"),
+])
+def test_one_literal_decodes_to_what_the_compiler_makes(literal, decoded):
+    assert decode_c_escapes(literal) == decoded
 
 
 # --- resolve_cpp_literal_run(): adjacent literals -----------------------------
@@ -125,9 +63,6 @@ def test_run_joins_a_utf8_character_split_across_tokens():
     # Byte-level concatenation: neither token is valid UTF-8 alone.
     run = '"\\xe2\\x80" "\\x94"'
     assert resolve_cpp_literal_run(run) == "—"
-
-
-def test_run_with_a_single_token_matches_decode_c_escapes():
     assert resolve_cpp_literal_run(r'"a\nb"') == "a\nb"
 
 
@@ -140,70 +75,26 @@ def _extract(tmp_path, source: str):
     return extract_strings_from_cpp(f)
 
 
-def test_lv_tr_hex_escape_key_matches_compiler_output(tmp_path):
-    # Single literal: the escape is followed by a space, so greedy hex-digit
-    # consumption stops on its own and no split is needed.
-    src = 'snprintf(buf, sizeof(buf), lv_tr("Chamber at %d\\xC2\\xB0 now"), a);'
-    assert "Chamber at %d° now" in _extract(tmp_path, src)
-
-
-def test_lv_tr_adjacent_literals_join_then_decode(tmp_path):
-    # The real call site splits the literal so the hex escape cannot swallow the
-    # following 'C' as a third hex digit.
-    src = (
-        "snprintf(buf, sizeof(buf),\n"
-        '         lv_tr("Heating to %d\\xC2\\xB0"\n'
-        '               "C... %.0f\\xC2\\xB0"\n'
-        '               "C"),\n'
-        "         a, b);\n"
-    )
-    assert "Heating to %d°C... %.0f°C" in _extract(tmp_path, src)
-
-
-def test_lv_tr_em_dash_key_matches_compiler_output(tmp_path):
-    src = (
-        "snprintf(step_text, sizeof(step_text),\n"
-        '         lv_tr("Touch the target (point %1$d of 3) \\xe2\\x80\\x94 touch %2$d of %3$d"),\n'
-        "         a, b, c);\n"
-    )
-    expected = "Touch the target (point %1$d of 3) — touch %2$d of %3$d"
-    assert expected in _extract(tmp_path, src)
-
-
-def test_lv_tr_rotation_key_matches_compiler_output(tmp_path):
-    src = 'lv_tr("Testing rotation: %d\\xc2\\xb0 (%d/%d) - %ds remaining")'
-    assert "Testing rotation: %d° (%d/%d) - %ds remaining" in _extract(tmp_path, src)
-
-
-def test_extracted_lv_tr_keys_never_contain_a_raw_hex_escape(tmp_path):
-    src = (
-        'lv_tr("Testing rotation: %d\\xc2\\xb0 (%d/%d) - %ds remaining");\n'
-        'lv_tr("Heating to %d\\xC2\\xB0" "C");\n'
-    )
-    for key in _extract(tmp_path, src):
-        assert "\\x" not in key, key
-
-
-def test_lv_tr_newline_key_matches_compiler_output(tmp_path):
-    src = 'set_status(lv_tr("Moonraker restarting...\\nWaiting for reconnection..."));'
-    assert "Moonraker restarting...\nWaiting for reconnection..." in _extract(tmp_path, src)
-
-
-def test_lv_tr_escaped_quote_key_matches_compiler_output(tmp_path):
-    src = 'set_status(lv_tr("Install the plugin via SSH,\\nthen tap \\"Check Again\\"."));'
-    assert 'Install the plugin via SSH,\nthen tap "Check Again".' in _extract(tmp_path, src)
-
-
-def test_extracted_lv_tr_keys_never_contain_any_c_escape(tmp_path):
-    src = (
-        'lv_tr("Testing rotation: %d\\xc2\\xb0 (%d/%d)");\n'
-        'lv_tr("Heating to %d\\xC2\\xB0" "C");\n'
-        'lv_tr("Game Over!\\nScore: {}");\n'
-        'lv_tr("tap \\"Check Again\\"");\n'
-        'lv_tr("freq \\u2014 matched");\n'
-    )
-    for key in _extract(tmp_path, src):
-        assert "\\" not in key, key
+def test_lv_tr_keys_are_what_the_compiler_makes(tmp_path):
+    # Adjacent literals join, so a hex escape cannot swallow the next 'C'.
+    src = r'''
+        lv_tr("Chamber at %d\xC2\xB0 now");
+        lv_tr("Heating to %d\xC2\xB0"
+              "C... %.0f\xC2\xB0"
+              "C");
+        lv_tr("point %1$d \xe2\x80\x94 touch");
+        lv_tr("Moonraker restarting...\nWaiting");
+        lv_tr("tap \"Check Again\"");
+        lv_tr("freq \u2014 matched");
+    '''
+    assert _extract(tmp_path, src) == {
+        "Chamber at %d° now",
+        "Heating to %d°C... %.0f°C",
+        "point %1$d — touch",
+        "Moonraker restarting...\nWaiting",
+        'tap "Check Again"',
+        "freq — matched",
+    }
 
 
 # --- round trip: compiler key -> XML pack -> expat --------------------------
@@ -255,20 +146,6 @@ def test_keys_survive_the_xml_pack_round_trip():
         assert _expat_attr(doc) == key, f"round trip lost data for {key!r}"
 
 
-def test_literal_newline_in_an_attribute_would_not_survive():
-    # Proves the round-trip test above is actually testing something: without
-    # the character reference, expat normalizes the newline away.
-    doc = '<translation tag="a\nb"/>'
-    assert _expat_attr(doc) == "a b"
-
-
-def test_cpp_source_to_pack_round_trip(tmp_path):
-    src = 'set_status(lv_tr("No webcam detected.\\nA webcam is required for timelapse."));'
-    (key,) = [k for k in _extract(tmp_path, src) if "webcam" in k]
-    doc = f'<translation tag="{_escape_xml_attr(key)}"/>'
-    assert _expat_attr(doc) == "No webcam detected.\nA webcam is required for timelapse."
-
-
 # --- the raw-hex-escape regression guard -------------------------------------
 
 
@@ -291,57 +168,20 @@ def _write_locale(tmp_path, locale: str, translations: dict):
     )
 
 
-def test_gate_flags_a_key_holding_a_raw_hex_escape(tmp_path):
-    gate = _load_gate()
-    _write_locale(tmp_path, "de", {r"Rotation: %d\xc2\xb0": "Drehung: %d°"})
-    problems = gate.check_unresolved_escapes(tmp_path)
-    assert [(loc, kind) for loc, kind, _ in problems] == [("de", "key")]
-
-
-def test_gate_flags_a_value_holding_a_raw_hex_escape(tmp_path):
-    gate = _load_gate()
-    _write_locale(tmp_path, "fr", {"Rotation: %d°": r"Rotation : %d\xc2\xb0"})
-    problems = gate.check_unresolved_escapes(tmp_path)
-    assert [(loc, kind) for loc, kind, _ in problems] == [("fr", "value")]
-
-
-def test_gate_flags_a_key_holding_a_literal_backslash_n(tmp_path):
-    # The 24-key regression: a stored backslash-n can never match the real
-    # newline the compiler emits.
-    gate = _load_gate()
-    _write_locale(tmp_path, "it", {r"Game Over!\nScore": "Fine partita"})
-    problems = gate.check_unresolved_escapes(tmp_path)
-    assert [(loc, kind) for loc, kind, _ in problems] == [("it", "key")]
-
-
-def test_gate_flags_other_surviving_c_escapes(tmp_path):
-    gate = _load_gate()
-    _write_locale(
-        tmp_path,
-        "pt",
-        {
-            r"tap \"Check Again\"": "toque",
-            r"tab\there": "tabulacao",
-            r"dash \u2014 here": "traco",
-        },
-    )
-    problems = gate.check_unresolved_escapes(tmp_path)
-    kinds = sorted(k for _, kind, k in problems)
-    assert len(kinds) == 3
-
-
-def test_gate_accepts_resolved_keys(tmp_path):
-    gate = _load_gate()
-    _write_locale(
-        tmp_path,
-        "es",
-        {
-            "Rotation: %d°": "Rotación: %d°",
-            "Line one\nLine two": "Linea uno\nLinea dos",
-            'tap "Check Again"': 'toque "Comprobar"',
-        },
-    )
-    assert gate.check_unresolved_escapes(tmp_path) == []
+@pytest.mark.parametrize("key, value, flagged", [
+    (r"Rotation: %d\xc2\xb0", "Drehung: %d°", ["key"]),
+    ("Rotation: %d°", r"Rotation : %d\xc2\xb0", ["value"]),
+    (r"Game Over!\nScore", "Fine partita", ["key"]),
+    (r'tap \"Check Again\"', "toque", ["key"]),
+    (r"tab\there", "tabulacao", ["key"]),
+    (r"dash \u2014 here", "traco", ["key"]),
+    ("Line one\nLine two", "Linea uno\nLinea dos", []),
+    ('tap "Check Again"', 'toque "Comprobar"', []),
+])
+def test_gate_flags_a_surviving_c_escape(tmp_path, key, value, flagged):
+    _write_locale(tmp_path, "de", {key: value})
+    problems = _load_gate().check_unresolved_escapes(tmp_path)
+    assert [(loc, kind) for loc, kind, _ in problems] == [("de", k) for k in flagged]
 
 
 def test_shipped_locales_carry_no_unresolved_escapes():

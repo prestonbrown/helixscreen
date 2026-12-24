@@ -12,11 +12,9 @@ namespace helix::calibration {
  *
  * The window is the symmetric w[i] = 0.5 - 0.5 cos(2 pi i / (n - 1)). Every
  * spectrum the accelerometer paths compute reads its bins off one of these and
- * applies its own scale: compute_psd() divides |X|^2 by n * rate, a relative
- * scale its peak searches only compare with itself; goertzel_psd()
- * (sweep_response_estimator.h) scales to a one-sided density,
- * 2 |X|^2 / (rate * sum(w^2)), the units Klipper's calibration CSV carries.
- * Empty for n < 2.
+ * applies its own scale: goertzel_psd() (sweep_response_estimator.h) scales to
+ * a one-sided density, 2 |X|^2 / (rate * sum(w^2)), the units Klipper's
+ * calibration CSV carries. Empty for n < 2.
  */
 class HannWindowedSignal {
   public:

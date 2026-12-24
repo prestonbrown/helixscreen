@@ -1,37 +1,29 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_temperature_sensor_manager.cpp
- * @brief Unit tests for TemperatureSensorManager
- *
- * Tests cover:
- * - Type helpers: role/type string conversion
- * - Sensor discovery from Klipper object names (temperature_sensor, temperature_fan)
- * - Auto-categorization (CHAMBER, MCU, HOST, AUXILIARY)
- * - State updates from Moonraker status JSON
- * - Subject value correctness (decidegrees) for UI binding
- * - Config persistence
- * - Sorted output by priority
- */
-
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/discovery_of_objects.h"
+#include "../test_helpers/golden_json.h"
 #include "../test_helpers/log_capture.h"
 #include "../test_helpers/notice_capture.h"
 #include "../test_helpers/sensor_manager_test_access.h"
 #include "../ui_test_utils.h"
+#include "config.h"
 #include "core/update_queue.h"
-#include "device_display_name.h"
+#include "hardware_object_table.h"
 #include "notice.h"
 #include "printer_discovery.h"
 #include "temp_graph_series_policy.h"
 #include "temperature_sensor_manager.h"
 #include "temperature_sensor_types.h"
+#include "width_sensor_manager.h"
+#include "width_sensor_types.h"
 
 #include <spdlog/spdlog.h>
 
+#include <algorithm>
 #include <map>
+#include <string>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
@@ -40,7 +32,76 @@ using namespace helix;
 using namespace helix::sensors;
 using json = nlohmann::json;
 
-// Test Access
+namespace helix::sensors {
+class WidthSensorManagerTestAccess {
+  public:
+    static void reset(WidthSensorManager& obj) {
+        SensorManagerTestAccess::reconcile(obj, {});
+        std::lock_guard<std::recursive_mutex> lock(obj.mutex());
+        obj.readings_.clear();
+        obj.set_sync_mode(true);
+        if (obj.subjects_initialized()) {
+            lv_subject_set_int(&obj.diameter_, -1);
+        }
+    }
+};
+} // namespace helix::sensors
+
+namespace {
+
+constexpr const char* kTsl = "tsl1401cl_filament_width_sensor";
+
+constexpr const char* kHall = "hall_filament_width_sensor";
+
+PrinterDiscovery discovery_of(const std::vector<std::string>& objects) {
+    PrinterDiscovery hw;
+    hw.parse_objects(json(objects));
+    return hw;
+}
+
+class WidthSensorTestFixture : public LVGLTestFixture {
+  public:
+    WidthSensorTestFixture() {
+        mgr().init_subjects();
+        WidthSensorManagerTestAccess::reset(mgr());
+    }
+
+    ~WidthSensorTestFixture() override {
+        WidthSensorManagerTestAccess::reset(mgr());
+    }
+
+  protected:
+    WidthSensorManager& mgr() {
+        return WidthSensorManager::instance();
+    }
+
+    void discover(const std::vector<std::string>& objects) {
+        mgr().discover(discovery_of(objects));
+    }
+
+    void discover_test_sensors() {
+        discover({kTsl, kHall});
+    }
+
+    void update_sensor_state(const std::string& klipper_name, float diameter, float raw_value) {
+        json status;
+        status[klipper_name]["Diameter"] = diameter;
+        status[klipper_name]["Raw"] = raw_value;
+        mgr().update_from_status(status);
+    }
+
+    uint8_t role_of(const std::string& klipper_name) {
+        SensorEntry e;
+        REQUIRE(mgr().find(klipper_name, e));
+        return e.role;
+    }
+
+    int diameter() {
+        return lv_subject_get_int(mgr().get_diameter_subject());
+    }
+};
+
+} // namespace
 
 namespace helix::sensors {
 class TemperatureSensorManagerTestAccess {
@@ -60,8 +121,6 @@ class TemperatureSensorManagerTestAccess {
     }
 };
 } // namespace helix::sensors
-
-// Test Fixture
 
 class TemperatureSensorTestFixture : public LVGLTestFixture {
   public:
@@ -110,376 +169,91 @@ class TemperatureSensorTestFixture : public LVGLTestFixture {
   private:
 };
 
-// Static members
-
-// Type Helper Tests (temperature_sensor_types.h)
-
-TEST_CASE("TemperatureSensorTypes - role string conversion", "[temperature][types]") {
-    SECTION("temp_role_to_string") {
-        REQUIRE(temp_role_to_string(TemperatureSensorRole::NONE) == "none");
-        REQUIRE(temp_role_to_string(TemperatureSensorRole::CHAMBER) == "chamber");
-        REQUIRE(temp_role_to_string(TemperatureSensorRole::MCU) == "mcu");
-        REQUIRE(temp_role_to_string(TemperatureSensorRole::HOST) == "host");
-        REQUIRE(temp_role_to_string(TemperatureSensorRole::AUXILIARY) == "auxiliary");
-    }
-
-    SECTION("temp_role_from_string") {
-        REQUIRE(temp_role_from_string("none") == TemperatureSensorRole::NONE);
-        REQUIRE(temp_role_from_string("chamber") == TemperatureSensorRole::CHAMBER);
-        REQUIRE(temp_role_from_string("mcu") == TemperatureSensorRole::MCU);
-        REQUIRE(temp_role_from_string("host") == TemperatureSensorRole::HOST);
-        REQUIRE(temp_role_from_string("auxiliary") == TemperatureSensorRole::AUXILIARY);
-        REQUIRE(temp_role_from_string("invalid") == TemperatureSensorRole::NONE);
-        REQUIRE(temp_role_from_string("") == TemperatureSensorRole::NONE);
-    }
-
-    SECTION("temp_role_to_display_string") {
-        REQUIRE(temp_role_to_display_string(TemperatureSensorRole::NONE) == "Unassigned");
-        REQUIRE(temp_role_to_display_string(TemperatureSensorRole::CHAMBER) == "Chamber");
-        REQUIRE(temp_role_to_display_string(TemperatureSensorRole::MCU) == "MCU");
-        REQUIRE(temp_role_to_display_string(TemperatureSensorRole::HOST) == "Host");
-        REQUIRE(temp_role_to_display_string(TemperatureSensorRole::AUXILIARY) == "Auxiliary");
-    }
-}
-
-TEST_CASE("TemperatureSensorTypes - type string conversion", "[temperature][types]") {
-    SECTION("temp_type_to_string") {
-        REQUIRE(temp_type_to_string(TemperatureSensorType::TEMPERATURE_SENSOR) ==
-                "temperature_sensor");
-        REQUIRE(temp_type_to_string(TemperatureSensorType::TEMPERATURE_FAN) == "temperature_fan");
-    }
-
-    SECTION("temp_type_from_string") {
-        REQUIRE(temp_type_from_string("temperature_sensor") ==
-                TemperatureSensorType::TEMPERATURE_SENSOR);
-        REQUIRE(temp_type_from_string("temperature_fan") == TemperatureSensorType::TEMPERATURE_FAN);
-        REQUIRE(temp_type_from_string("invalid") == TemperatureSensorType::TEMPERATURE_SENSOR);
-        REQUIRE(temp_type_from_string("") == TemperatureSensorType::TEMPERATURE_SENSOR);
-    }
-}
-
-// Sensor Discovery Tests
-
 TEST_CASE_METHOD(TemperatureSensorTestFixture, "TemperatureSensorManager - discovery",
                  "[temperature][discovery]") {
-    SECTION("Discovers temperature_sensor objects") {
-        std::vector<std::string> sensors = {"temperature_sensor mcu_temp"};
-        mgr().discover(helix::test::discovery_of(sensors));
+    lv_subject_t* count = mgr().count_subject();
+    REQUIRE(lv_subject_get_int(count) == 0);
 
-        REQUIRE(mgr().sensor_count() > 0);
-        REQUIRE(mgr().sensor_count() == 1);
+    // The real heaters, switches, weights and unrelated objects are no sensors.
+    mgr().discover(helix::test::discovery_of(
+        {"temperature_sensor mcu_temp", "temperature_fan exhaust_fan", "extruder", "extruder1",
+         "heater_bed", "filament_switch_sensor runout", "temperature_sensor cutValue",
+         "temperature_sensor weightValue", "temperature_sensor filamentValue"}));
+    std::map<std::string, TemperatureSensorConfig> found;
+    for (const auto& c : mgr().get_sensors())
+        found[c.klipper_name] = c;
+    REQUIRE(found.size() == 2);
+    CHECK(lv_subject_get_int(count) == 2);
+    const auto& mcu = found.at("temperature_sensor mcu_temp");
+    CHECK(mcu.sensor_name == "mcu_temp");
+    CHECK(mcu.type == TemperatureSensorType::TEMPERATURE_SENSOR);
+    CHECK(mcu.enabled);
+    const auto& fan = found.at("temperature_fan exhaust_fan");
+    CHECK(fan.sensor_name == "exhaust_fan");
+    CHECK(fan.type == TemperatureSensorType::TEMPERATURE_FAN);
 
-        auto configs = mgr().get_sensors();
-        REQUIRE(configs.size() == 1);
-        REQUIRE(configs[0].klipper_name == "temperature_sensor mcu_temp");
-        REQUIRE(configs[0].sensor_name == "mcu_temp");
-        REQUIRE(configs[0].type == TemperatureSensorType::TEMPERATURE_SENSOR);
-        REQUIRE(configs[0].enabled == true);
-    }
+    mgr().discover(helix::test::discovery_of({"temperature_sensor raspberry_pi"}));
+    REQUIRE(mgr().sensor_count() == 1);
+    CHECK(mgr().get_sensors()[0].sensor_name == "raspberry_pi");
+    CHECK(lv_subject_get_int(count) == 1);
 
-    SECTION("Skips temperature_sensor objects that report a switch or a weight") {
-        std::vector<std::string> sensors = {
-            "temperature_sensor chamber_temp", "temperature_sensor cutValue",
-            "temperature_sensor weightValue", "temperature_sensor filamentValue"};
-        mgr().discover(helix::test::discovery_of(sensors));
-
-        auto configs = mgr().get_sensors();
-        REQUIRE(configs.size() == 1);
-        REQUIRE(configs[0].klipper_name == "temperature_sensor chamber_temp");
-    }
-
-    SECTION("Discovers temperature_fan objects") {
-        std::vector<std::string> sensors = {"temperature_fan exhaust_fan"};
-        mgr().discover(helix::test::discovery_of(sensors));
-
-        REQUIRE(mgr().sensor_count() == 1);
-
-        auto configs = mgr().get_sensors();
-        REQUIRE(configs[0].klipper_name == "temperature_fan exhaust_fan");
-        REQUIRE(configs[0].sensor_name == "exhaust_fan");
-        REQUIRE(configs[0].type == TemperatureSensorType::TEMPERATURE_FAN);
-    }
-
-    SECTION("Excludes the real heaters by kind and ignores unrelated objects") {
-        mgr().discover(
-            helix::test::discovery_of({"temperature_sensor mcu_temp", "extruder", "extruder1",
-                                       "heater_bed", "filament_switch_sensor runout"}));
-
-        REQUIRE(mgr().sensor_count() == 1);
-        REQUIRE(mgr().get_sensors()[0].sensor_name == "mcu_temp");
-    }
-
-    SECTION("Empty sensor list clears previous sensors") {
-        discover_test_sensors();
-        REQUIRE(mgr().sensor_count() == 3);
-
-        mgr().discover({});
-        REQUIRE(mgr().sensor_count() == 0);
-        REQUIRE(mgr().sensor_count() == 0);
-    }
-
-    SECTION("Re-discovery replaces sensor list") {
-        std::vector<std::string> sensors1 = {"temperature_sensor mcu_temp"};
-        mgr().discover(helix::test::discovery_of(sensors1));
-        REQUIRE(mgr().get_sensors()[0].sensor_name == "mcu_temp");
-
-        std::vector<std::string> sensors2 = {"temperature_sensor raspberry_pi"};
-        mgr().discover(helix::test::discovery_of(sensors2));
-        REQUIRE(mgr().sensor_count() == 1);
-        REQUIRE(mgr().get_sensors()[0].sensor_name == "raspberry_pi");
-    }
-
-    SECTION("Sensor count subject is updated") {
-        lv_subject_t* count_subject = mgr().count_subject();
-        REQUIRE(lv_subject_get_int(count_subject) == 0);
-
-        discover_test_sensors();
-        REQUIRE(lv_subject_get_int(count_subject) == 3);
-
-        mgr().discover({});
-        REQUIRE(lv_subject_get_int(count_subject) == 0);
-    }
+    mgr().discover({});
+    CHECK(mgr().sensor_count() == 0);
+    CHECK(lv_subject_get_int(count) == 0);
 }
 
-// Auto-Categorization Tests
+TEST_CASE_METHOD(TemperatureSensorTestFixture,
+                 "TemperatureSensorManager - names give each sensor its role and sort place",
+                 "[temperature][roles][sorting]") {
+    struct Row {
+        const char* name;
+        TemperatureSensorRole role;
+        int priority;
+    };
+    const Row rows[] = {
+        {"random_sensor", TemperatureSensorRole::AUXILIARY, 100},
+        {"mcu_temp", TemperatureSensorRole::MCU, 10},
+        {"chamber_temp", TemperatureSensorRole::CHAMBER, 0},
+        {"raspberry_pi", TemperatureSensorRole::HOST, 20},
+        {"host_temp", TemperatureSensorRole::HOST, 20},
+        {"my_raspberry_sensor", TemperatureSensorRole::HOST, 20},
+    };
+    std::vector<std::string> objects;
+    for (const Row& row : rows)
+        objects.push_back(std::string("temperature_sensor ") + row.name);
+    mgr().discover(helix::test::discovery_of(objects));
 
-TEST_CASE_METHOD(TemperatureSensorTestFixture, "TemperatureSensorManager - auto-categorization",
-                 "[temperature][roles]") {
-    SECTION("chamber_temp gets CHAMBER role, priority 0") {
-        std::vector<std::string> sensors = {"temperature_sensor chamber_temp"};
-        mgr().discover(helix::test::discovery_of(sensors));
-
-        auto configs = mgr().get_sensors();
-        REQUIRE(configs[0].role == TemperatureSensorRole::CHAMBER);
-        REQUIRE(configs[0].priority == 0);
-    }
-
-    SECTION("mcu_temp gets MCU role, priority 10") {
-        std::vector<std::string> sensors = {"temperature_sensor mcu_temp"};
-        mgr().discover(helix::test::discovery_of(sensors));
-
-        auto configs = mgr().get_sensors();
-        REQUIRE(configs[0].role == TemperatureSensorRole::MCU);
-        REQUIRE(configs[0].priority == 10);
-    }
-
-    SECTION("raspberry_pi gets HOST role, priority 20") {
-        std::vector<std::string> sensors = {"temperature_sensor raspberry_pi"};
-        mgr().discover(helix::test::discovery_of(sensors));
-
-        auto configs = mgr().get_sensors();
-        REQUIRE(configs[0].role == TemperatureSensorRole::HOST);
-        REQUIRE(configs[0].priority == 20);
-    }
-
-    SECTION("random_sensor gets AUXILIARY role, priority 100") {
-        std::vector<std::string> sensors = {"temperature_sensor random_sensor"};
-        mgr().discover(helix::test::discovery_of(sensors));
-
-        auto configs = mgr().get_sensors();
-        REQUIRE(configs[0].role == TemperatureSensorRole::AUXILIARY);
-        REQUIRE(configs[0].priority == 100);
-    }
-
-    SECTION("host_temp gets HOST role") {
-        std::vector<std::string> sensors = {"temperature_sensor host_temp"};
-        mgr().discover(helix::test::discovery_of(sensors));
-
-        auto configs = mgr().get_sensors();
-        REQUIRE(configs[0].role == TemperatureSensorRole::HOST);
-    }
-
-    SECTION("Name containing raspberry gets HOST role") {
-        std::vector<std::string> sensors = {"temperature_sensor my_raspberry_sensor"};
-        mgr().discover(helix::test::discovery_of(sensors));
-
-        auto configs = mgr().get_sensors();
-        REQUIRE(configs[0].role == TemperatureSensorRole::HOST);
+    const auto sorted = mgr().get_sensors_sorted();
+    REQUIRE(sorted.size() == std::size(rows));
+    for (size_t i = 1; i < sorted.size(); ++i)
+        CHECK(sorted[i - 1].priority <= sorted[i].priority);
+    for (const Row& row : rows) {
+        INFO(row.name);
+        const auto it = std::find_if(sorted.begin(), sorted.end(),
+                                     [&](const auto& c) { return c.sensor_name == row.name; });
+        REQUIRE(it != sorted.end());
+        CHECK(it->role == row.role);
+        CHECK(it->priority == row.priority);
     }
 }
-
-// Display Name Tests
-
-TEST_CASE_METHOD(TemperatureSensorTestFixture, "TemperatureSensorManager - display names",
-                 "[temperature][display]") {
-    SECTION("Uses get_display_name for readable names") {
-        std::vector<std::string> sensors = {"temperature_sensor mcu_temp",
-                                            "temperature_sensor chamber_temp"};
-        mgr().discover(helix::test::discovery_of(sensors));
-
-        auto configs = mgr().get_sensors();
-        // get_display_name with DeviceType::TEMP_SENSOR produces readable names
-        // Exact format depends on device_display_name.cpp implementation,
-        // but they should not be empty
-        for (const auto& config : configs) {
-            REQUIRE_FALSE(config.display_name.empty());
-        }
-    }
-
-    SECTION("Two chamber sensors produce distinct display names") {
-        // Regression: "chamber" and "chamber_temp" both resolved to "Chamber Temperature",
-        // causing duplicate entries in the thermistor widget sensor picker.
-        std::vector<std::string> sensors = {"temperature_sensor chamber",
-                                            "temperature_sensor chamber_temp"};
-        mgr().discover(helix::test::discovery_of(sensors));
-
-        auto sorted = mgr().get_sensors_sorted();
-        REQUIRE(sorted.size() == 2);
-
-        // Both should have CHAMBER role
-        REQUIRE(sorted[0].role == TemperatureSensorRole::CHAMBER);
-        REQUIRE(sorted[1].role == TemperatureSensorRole::CHAMBER);
-
-        // They must have distinct klipper_names (the unique key)
-        REQUIRE(sorted[0].klipper_name != sorted[1].klipper_name);
-    }
-}
-
-// State Update Tests
 
 TEST_CASE_METHOD(TemperatureSensorTestFixture, "TemperatureSensorManager - state updates",
                  "[temperature][state]") {
     discover_test_sensors();
+    lv_subject_t* temp = mgr().get_temp_subject("temperature_fan exhaust_fan");
+    REQUIRE(temp != nullptr);
 
-    SECTION("Parses temperature from status JSON") {
-        json status;
-        status["temperature_sensor mcu_temp"]["temperature"] = 45.2f;
-        mgr().update_from_status(status);
+    mgr().update_from_status({{"temperature_fan exhaust_fan",
+                               {{"temperature", 25.5}, {"target", 40.0}, {"speed", 0.65}}},
+                              {"temperature_sensor unknown", {{"temperature", 50.0}}}});
 
-        auto state = mgr().get_sensor_state("temperature_sensor mcu_temp");
-        REQUIRE(state.has_value());
-        REQUIRE(state->temperature == Catch::Approx(45.2f));
-    }
-
-    SECTION("Temperature stored as decidegrees in subject (25.5C -> 255)") {
-        lv_subject_t* subj = mgr().get_temp_subject("temperature_sensor mcu_temp");
-        REQUIRE(subj != nullptr);
-
-        update_sensor_temp("temperature_sensor mcu_temp", 25.5f);
-        REQUIRE(lv_subject_get_int(subj) == 255);
-    }
-
-    SECTION("temperature_fan also gets target and speed") {
-        json status;
-        status["temperature_fan exhaust_fan"]["temperature"] = 38.5f;
-        status["temperature_fan exhaust_fan"]["target"] = 40.0f;
-        status["temperature_fan exhaust_fan"]["speed"] = 0.65f;
-        mgr().update_from_status(status);
-
-        auto state = mgr().get_sensor_state("temperature_fan exhaust_fan");
-        REQUIRE(state.has_value());
-        REQUIRE(state->temperature == Catch::Approx(38.5f));
-        REQUIRE(state->target == Catch::Approx(40.0f));
-        REQUIRE(state->speed == Catch::Approx(0.65f));
-    }
-
-    SECTION("Unknown sensor status is ignored") {
-        json status;
-        status["temperature_sensor unknown"]["temperature"] = 50.0f;
-        mgr().update_from_status(status);
-
-        REQUIRE(mgr().sensor_count() == 3);
-    }
-
-    SECTION("Empty status is handled") {
-        json status = json::object();
-        mgr().update_from_status(status);
-
-        REQUIRE(mgr().sensor_count() > 0);
-    }
-}
-
-// Sorted Output Tests
-
-TEST_CASE_METHOD(TemperatureSensorTestFixture, "TemperatureSensorManager - sorted output",
-                 "[temperature][sorting]") {
-    SECTION("get_sensors_sorted returns sensors by priority order") {
-        std::vector<std::string> sensors = {
-            "temperature_sensor random_aux", "temperature_sensor mcu_temp",
-            "temperature_sensor chamber_temp", "temperature_sensor raspberry_pi"};
-        mgr().discover(helix::test::discovery_of(sensors));
-
-        auto sorted = mgr().get_sensors_sorted();
-        REQUIRE(sorted.size() == 4);
-
-        // Chamber (priority 0) first
-        REQUIRE(sorted[0].role == TemperatureSensorRole::CHAMBER);
-        // MCU (priority 10) second
-        REQUIRE(sorted[1].role == TemperatureSensorRole::MCU);
-        // HOST (priority 20) third
-        REQUIRE(sorted[2].role == TemperatureSensorRole::HOST);
-        // AUXILIARY (priority 100) last
-        REQUIRE(sorted[3].role == TemperatureSensorRole::AUXILIARY);
-    }
-}
-
-// Edge Cases
-
-TEST_CASE_METHOD(TemperatureSensorTestFixture, "TemperatureSensorManager - edge cases",
-                 "[temperature][edge]") {
-    SECTION("get_sensor_state for unknown sensor returns nullopt") {
-        discover_test_sensors();
-        auto state = mgr().get_sensor_state("temperature_sensor nonexistent");
-        REQUIRE_FALSE(state.has_value());
-    }
-
-    SECTION("get_temp_subject returns valid subject after discovery") {
-        discover_test_sensors();
-
-        lv_subject_t* subj = mgr().get_temp_subject("temperature_sensor mcu_temp");
-        REQUIRE(subj != nullptr);
-
-        // Initial value should be 0 (no status updates yet)
-        REQUIRE(lv_subject_get_int(subj) == 0);
-    }
-
-    SECTION("get_temp_subject for unknown sensor returns nullptr") {
-        discover_test_sensors();
-
-        lv_subject_t* subj = mgr().get_temp_subject("temperature_sensor nonexistent");
-        REQUIRE(subj == nullptr);
-    }
-}
-
-// Chamber Override Log Level
-
-namespace {} // namespace
-
-TEST_CASE_METHOD(
-    TemperatureSensorTestFixture,
-    "TemperatureSensorManager - unmatched chamber override keeps the incumbent at debug",
-    "[temperature][chamber][logging]") {
-    // A chamber-named object auto-takes the CHAMBER role. Overriding onto a
-    // different, absent object is what reaches the unmatched branch: without an
-    // incumbent CHAMBER sensor the call early-outs and logs nothing at all.
-    mgr().discover(
-        helix::test::discovery_of({"temperature_fan chamber_fan", "temperature_sensor mcu_temp"}));
-    bool had_chamber = false;
-    for (const auto& config : mgr().get_sensors()) {
-        if (config.role == TemperatureSensorRole::CHAMBER) {
-            had_chamber = true;
-        }
-    }
-    REQUIRE(had_chamber);
-
-    helix::LogCapture log;
-    mgr().apply_chamber_sensor_override("temperature_sensor chamber_temp");
-
-    // The override names nothing that was discovered, so the incumbent keeps
-    // the chamber role instead of being demoted with nothing promoted.
-    for (const auto& config : mgr().get_sensors()) {
-        if (config.klipper_name == "temperature_fan chamber_fan") {
-            REQUIRE(config.role == TemperatureSensorRole::CHAMBER);
-        } else {
-            REQUIRE(config.role != TemperatureSensorRole::CHAMBER);
-        }
-    }
-
-    // The unmatched condition holds on every discovery pass while the saved
-    // name stays stale, so it is noted at debug, not news at info.
-    auto levels = log.levels_for("Chamber override");
-    REQUIRE(levels.size() == 1);
-    REQUIRE(levels[0] == spdlog::level::debug);
+    auto state = mgr().get_sensor_state("temperature_fan exhaust_fan");
+    REQUIRE(state.has_value());
+    CHECK(state->temperature == Catch::Approx(25.5f));
+    CHECK(state->target == Catch::Approx(40.0f));
+    CHECK(state->speed == Catch::Approx(0.65f));
+    CHECK(lv_subject_get_int(temp) == 255); // decidegrees
+    CHECK(mgr().sensor_count() == 3);
 }
 
 // heater_generic objects
@@ -519,182 +293,61 @@ TEST_CASE_METHOD(TemperatureSensorTestFixture,
     REQUIRE(mgr().get_target_subject("heater_generic nope", target_lt) == nullptr);
 }
 
-TEST_CASE_METHOD(TemperatureSensorTestFixture,
-                 "TemperatureSensorManager - chamber override gives the chamber heater CHAMBER",
-                 "[temperature][heater_generic][chamber]") {
-    // The heater has no "chamber" in its name, so only the override can tell
-    // the manager it is the chamber's heater rather than an auxiliary one.
-    mgr().discover(
-        helix::test::discovery_of({"heater_generic enclosure_heat", "temperature_sensor chamber",
-                                   "heater_generic filament_dryer"}));
-
-    mgr().apply_chamber_sensor_override("temperature_sensor chamber",
-                                        "heater_generic enclosure_heat");
-
-    for (const auto& c : mgr().get_sensors()) {
-        INFO(c.klipper_name);
-        if (c.klipper_name == "heater_generic filament_dryer") {
-            REQUIRE(c.role == TemperatureSensorRole::AUXILIARY);
-        } else {
-            REQUIRE(c.role == TemperatureSensorRole::CHAMBER);
-        }
-    }
-}
-
-TEST_CASE_METHOD(TemperatureSensorTestFixture,
-                 "TemperatureSensorManager - an unknown chamber sensor still promotes the heater",
-                 "[temperature][heater_generic][chamber]") {
-    // The saved sensor name is stale, so the incumbent roles stand; the
-    // chamber heater must still leave the auxiliary list or it is graphed twice.
-    mgr().discover(helix::test::discovery_of(
-        {"heater_generic enclosure_heat", "temperature_sensor mcu_temp"}));
-
-    mgr().apply_chamber_sensor_override("temperature_sensor gone", "heater_generic enclosure_heat");
-
-    for (const auto& c : mgr().get_sensors()) {
-        INFO(c.klipper_name);
-        if (c.klipper_name == "heater_generic enclosure_heat") {
-            REQUIRE(c.role == TemperatureSensorRole::CHAMBER);
-        } else {
-            REQUIRE(c.role == TemperatureSensorRole::MCU);
-        }
-    }
-}
-
-TEST_CASE_METHOD(TemperatureSensorTestFixture,
-                 "TemperatureSensorManager - a heater is named apart from a same-named sensor",
-                 "[temperature][heater_generic]") {
-    // Pickers and the settings list show display names only, so a chamber
-    // heater and a chamber thermistor must not both read "Chamber ...".
-    mgr().discover(helix::test::discovery_of(
-        {"heater_generic chamber", "temperature_sensor chamber", "heater_generic filament_dryer"}));
-
-    std::map<std::string, std::string> names;
-    for (const auto& c : mgr().get_sensors())
-        names[c.klipper_name] = c.display_name;
-
-    CHECK(names["heater_generic chamber"] == "Chamber Heater");
-    CHECK(names["heater_generic filament_dryer"] == "Filament Dryer Heater");
-    CHECK(names["heater_generic chamber"] != names["temperature_sensor chamber"]);
-}
-
-// Discovery by kind
-
 TEST_CASE_METHOD(
     TemperatureSensorTestFixture,
-    "TemperatureSensorManager - heater_generic objects join the sensors, real heaters do not",
-    "[temperature][discovery]") {
-    mgr().discover(helix::test::discovery_of({"extruder", "heater_bed", "heater_generic chamber",
-                                              "heater_generic filament_dryer",
-                                              "temperature_sensor mcu_temp"}));
-
-    std::vector<std::string> names;
-    for (const auto& c : mgr().get_sensors())
-        names.push_back(c.klipper_name);
-    CHECK(names == std::vector<std::string>{"heater_generic chamber",
-                                            "heater_generic filament_dryer",
-                                            "temperature_sensor mcu_temp"});
-}
-
-TEST_CASE_METHOD(TemperatureSensorTestFixture,
-                 "TemperatureSensorManager - a sensor merely named like a heater is listed",
-                 "[temperature][discovery]") {
-    mgr().discover(helix::test::discovery_of({"extruder", "temperature_sensor extruder_board",
-                                              "temperature_sensor heater_bed_ambient"}));
-
-    REQUIRE(mgr().sensor_count() == 2);
-    CHECK(mgr().get_temp_subject("temperature_sensor extruder_board") != nullptr);
-    CHECK(mgr().get_temp_subject("extruder") == nullptr);
-}
-
-TEST_CASE_METHOD(TemperatureSensorTestFixture,
-                 "TemperatureSensorManager - humidity chips are temperature sensors",
-                 "[temperature][discovery][humidity]") {
-    mgr().discover(helix::test::discovery_of({"bme280 chamber", "aht20_f box"}));
-
-    REQUIRE(mgr().sensor_count() == 2);
-    auto sensors = mgr().get_sensors();
-    CHECK(sensors[0].role == TemperatureSensorRole::CHAMBER);
-    CHECK(sensors[1].role == TemperatureSensorRole::AUXILIARY);
-    CHECK(sensors[0].type == TemperatureSensorType::TEMPERATURE_SENSOR);
-}
-
-TEST_CASE_METHOD(TemperatureSensorTestFixture,
-                 "TemperatureSensorManager - a humidity chip's temperature names its chip",
-                 "[temperature][display][humidity]") {
-    auto name_of = [this](const std::string& klipper_name) {
-        for (const auto& s : mgr().get_sensors()) {
-            if (s.klipper_name == klipper_name) {
-                return s.display_name;
-            }
-        }
-        return std::string("<missing>");
+    "TemperatureSensorManager - the chamber override moves CHAMBER only onto what exists",
+    "[temperature][heater_generic][chamber][logging]") {
+    using Role = TemperatureSensorRole;
+    struct Row {
+        const char* name;
+        std::map<std::string, Role> roles; // the sensors discovered, and their roles after
+        const char* sensor;
+        const char* heater;
     };
+    const Row rows[] = {
+        // No "chamber" in the heater's name: only the override can tell it is the chamber's.
+        {"a chamber choice that exists",
+         {{"heater_generic enclosure_heat", Role::CHAMBER},
+          {"temperature_sensor chamber", Role::CHAMBER},
+          {"heater_generic filament_dryer", Role::AUXILIARY}},
+         "temperature_sensor chamber",
+         "heater_generic enclosure_heat"},
+        // The incumbent is not demoted with nothing promoted.
+        {"a choice that is gone",
+         {{"temperature_fan chamber_fan", Role::CHAMBER},
+          {"temperature_sensor mcu_temp", Role::MCU}},
+         "temperature_sensor chamber_temp",
+         ""},
+        // The chamber heater still leaves the auxiliary list, or it is graphed twice.
+        {"a gone sensor with a heater",
+         {{"heater_generic enclosure_heat", Role::CHAMBER},
+          {"temperature_sensor mcu_temp", Role::MCU}},
+         "temperature_sensor gone",
+         "heater_generic enclosure_heat"},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        TemperatureSensorManagerTestAccess::reset(mgr());
+        mgr().init_subjects();
+        std::vector<std::string> objects;
+        for (const auto& [object, role] : row.roles)
+            objects.push_back(object);
+        mgr().discover(helix::test::discovery_of(objects));
 
-    SECTION("A thermistor keeps its plain name") {
-        mgr().discover(helix::test::discovery_of({"temperature_sensor chamber"}));
-        CHECK(name_of("temperature_sensor chamber") == "Chamber Temperature");
+        helix::LogCapture log;
+        mgr().apply_chamber_sensor_override(row.sensor, row.heater);
+
+        for (const auto& c : mgr().get_sensors()) {
+            INFO(c.klipper_name);
+            CHECK(c.role == row.roles.at(c.klipper_name));
+        }
+        // A stale saved name holds on every discovery pass: debug, not news.
+        if (std::string(row.name) == "a choice that is gone") {
+            const auto levels = log.levels_for("Chamber override");
+            REQUIRE(levels.size() == 1);
+            CHECK(levels[0] == spdlog::level::debug);
+        }
     }
-
-    SECTION("A chip alone still names its chip") {
-        mgr().discover(helix::test::discovery_of({"aht20_f box"}));
-        CHECK(name_of("aht20_f box") == "Box Temperature (AHT20-F)");
-    }
-
-    SECTION("A thermistor and a chip of one name read differently") {
-        mgr().discover(helix::test::discovery_of({"temperature_sensor chamber", "bme280 chamber"}));
-        CHECK(name_of("temperature_sensor chamber") == "Chamber Temperature");
-        CHECK(name_of("bme280 chamber") == "Chamber Temperature (BME280)");
-    }
-
-    SECTION("The Settings row carries the same name") {
-        mgr().discover(helix::test::discovery_of({"bme280 chamber"}));
-        CHECK(mgr().row(0).name == "Chamber Temperature (BME280)");
-    }
-}
-
-TEST_CASE_METHOD(TemperatureSensorTestFixture,
-                 "TemperatureSensorManager - a bme280 status frame updates its temperature",
-                 "[temperature][state][humidity]") {
-    mgr().discover(helix::test::discovery_of({"bme280 chamber"}));
-
-    json status;
-    status["bme280 chamber"] = {{"temperature", 27.5}, {"humidity", 41.0}, {"pressure", 1002.0}};
-    mgr().update_from_status(status);
-
-    lv_subject_t* temp = mgr().get_temp_subject("bme280 chamber");
-    REQUIRE(temp != nullptr);
-    CHECK(lv_subject_get_int(temp) == 275);
-    auto state = mgr().get_sensor_state("bme280 chamber");
-    REQUIRE(state.has_value());
-    CHECK(state->temperature == Catch::Approx(27.5f));
-}
-
-TEST_CASE_METHOD(TemperatureSensorTestFixture,
-                 "TemperatureSensorManager - roles are by name, never offered, never exclusive",
-                 "[temperature][roles]") {
-    mgr().discover(helix::test::discovery_of({"tmc2240 stepper_x", "tmc2209 stepper_y",
-                                              "temperature_sensor chamber",
-                                              "temperature_sensor chamber_temp"}));
-
-    CHECK(mgr().offered_roles().empty());
-
-    std::map<std::string, TemperatureSensorConfig> by_name;
-    for (const auto& c : mgr().get_sensors())
-        by_name[c.klipper_name] = c;
-    CHECK(by_name["tmc2240 stepper_x"].role == TemperatureSensorRole::STEPPER_DRIVER);
-    CHECK(by_name["tmc2240 stepper_x"].priority == 30);
-    // A driver without a temperature is no temperature sensor.
-    CHECK(by_name.count("tmc2209 stepper_y") == 0);
-    CHECK(by_name["temperature_sensor chamber"].role == TemperatureSensorRole::CHAMBER);
-    CHECK(by_name["temperature_sensor chamber_temp"].role == TemperatureSensorRole::CHAMBER);
-
-    // Setting CHAMBER on a third sensor does not take it from the others.
-    mgr().discover(helix::test::discovery_of({"temperature_sensor a", "temperature_sensor b"}));
-    mgr().set_role("temperature_sensor a", static_cast<uint8_t>(TemperatureSensorRole::CHAMBER));
-    mgr().set_role("temperature_sensor b", static_cast<uint8_t>(TemperatureSensorRole::CHAMBER));
-    for (const auto& c : mgr().get_sensors())
-        CHECK(c.role == TemperatureSensorRole::CHAMBER);
 }
 
 // Per-sensor subject lifetime
@@ -895,4 +548,41 @@ TEST_CASE("Temp graph: a chamber sensor chip is told apart from the chamber heat
     const auto chip =
         temp_graph_chip_labels({"Chamber", "Chamber Temperature (BME280)"}, "{} Sensor");
     CHECK(chip[1] == "Chamber Temperature (BME280)");
+}
+
+// WidthSensorManager on the SensorManager base: discovery, the
+// FLOW_COMPENSATION default, status parsing, the diameter subject and
+// the persisted settings shape.
+
+// Lifetime
+
+// Outside sync mode a status update reaches the subject only through the queue,
+// and a deferral queued before deinit_subjects() is dropped.
+TEST_CASE_METHOD(WidthSensorTestFixture, "WidthSensorManager - status refresh is deferred",
+                 "[width][lifetime]") {
+    discover_test_sensors();
+    mgr().set_sync_mode(false);
+
+    update_sensor_state(kTsl, 1.75f, 100.0f);
+    CHECK(diameter() == 0);
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    CHECK(diameter() == 1750);
+
+    update_sensor_state(kTsl, 1.80f, 100.0f);
+    mgr().deinit_subjects();
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+    mgr().init_subjects();
+    mgr().set_sync_mode(true);
+    CHECK(diameter() == -1);
+}
+
+// The object name is long and carries no instance, so the row is named by its
+// type and the object name moves underneath.
+TEST_CASE_METHOD(WidthSensorTestFixture, "WidthSensorManager - rows are named by type",
+                 "[width][sensors]") {
+    discover({"hall_filament_width_sensor", "tsl1401cl_filament_width_sensor"});
+    CHECK(mgr().row(0).name == "Hall width sensor");
+    CHECK(mgr().row(0).detail == "Hall · hall_filament_width_sensor");
+    CHECK(mgr().row(1).name == "TSL1401CL width sensor");
+    CHECK(mgr().row(1).detail == "TSL1401CL · tsl1401cl_filament_width_sensor");
 }

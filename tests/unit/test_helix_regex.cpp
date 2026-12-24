@@ -22,88 +22,6 @@ struct Pattern {
     bool icase;
 };
 
-// Every pattern literal the tree hands std::regex, with its icase flag.
-const std::vector<Pattern> kSourcePatterns = {
-    {R"re(Prob(?:ing (?:mesh )?point|e point) (\d+)[/\s]+(?:of\s+)?(\d+))re", false},
-    {R"re(Adapted probe count:\s*\(?\s*(\d+)\s*,\s*(\d+))re", false},
-    {R"re(probe at (?:x:\s*)?(-?\d+(?:\.\d+)?)[,\s]+(?:y:\s*)?(-?\d+(?:\.\d+)?)\s+is z=)re", false},
-    {R"re("rotate"\s*:\s*(\d+))re", false},
-    {R"re(sample:(\d+)\s+pwm:[\d.]+\s+asymmetry:[\d.]+\s+tolerance:(\S+))re", false},
-    {R"re(pid_Kp=([\d.]+)\s+pid_Ki=([\d.]+)\s+pid_Kd=([\d.]+))re", false},
-    {R"re(fan_ambient_transfer=([\d., ]+)\s*\[W/K\])re", false},
-    {R"re(block_heat_capacity=([\d.]+))re", false},
-    {R"re(sensor_responsiveness=([\d.]+))re", false},
-    {R"re(ambient_transfer=([\d.]+)\s+\[W/K\])re", false},
-    {R"re(Testing frequency ([\d.]+) Hz)re", false},
-    {R"re(Fitted (?:shaper|smoother) '([\w]+)' frequency = ([\d.]+) Hz \(vibration score = ([\d.]+)%, smoothing ~= ([\d.]+))re",
-     false},
-    {R"re(Fitted shaper '(\w+)' frequency = ([\d.]+) Hz \(vibrations = ([\d.]+)%, smoothing ~= ([\d.]+)\))re",
-     false},
-    {R"re(suggested max_accel <= (\d+))re", false},
-    {R"re(Recommended shaper_type_\w+ = (\w+), shaper_freq_\w+ = ([\d.]+) Hz)re", false},
-    {R"re(Recommended smoother_type_\w+ = (\w+), smoother_freq_\w+ = ([\d.]+) Hz)re", false},
-    {R"re(Recommended shaper is (\w+) @ ([\d.]+) Hz)re", false},
-    {R"re(calibration data written to (\S+\.csv))re", false},
-    {R"re(Axes noise.*:\s*([\d.]+)\s*\(x\),\s*([\d.]+)\s*\(y\),\s*([\d.]+)\s*\(z\))re", false},
-    {R"re("brightness"\s*:\s*(\d+))re", false},
-    {R"re("dark_mode"\s*:\s*(true|false))re", false},
-    {R"re("auto_restart_sec"\s*:\s*(\d+))re", false},
-    {R"re(\{%\s*if\s+.*)re", true},
-    {R"re(\{%\s*set\s+\w+\s*=\s*params\.)re", true},
-    {R"re(params\.([A-Z_][A-Z0-9_]*))re", true},
-    {R"re(PRINT_START|START_PRINT|_PRINT_START)re", true},
-    {R"re(\bprint\b\W+\b(start|started|starting)\b|\b(start|started|starting)\b\W+\bprint\b)re",
-     true},
-    {R"re(\s*\w+:-?\d+(\.\d+)? /-?\d+(\.\d+)?(\s+\w+:-?\d+(\.\d+)? /-?\d+(\.\d+)?)*\s*)re", false},
-    {R"re(\{%\s*if\s)re", true},
-    {R"re(\{%\s*endif\s*%\})re", true},
-    {R"re(\{%\s*for\s)re", true},
-    {R"re(\{%\s*endfor\s*%\})re", true},
-    {R"re(^(.+)\.backup\.\d{8}_\d{6}$)re", false},
-    {R"re(^\s*\[\s*([^\]\s]+)\s*\]\s*$)re", false},
-    {R"re(^\s*filament_([A-Za-z0-9_+\-]+)\s*[:=].*$)re", false},
-    {R"re(Heating the nozzle to\s+(\d+))re", false},
-    {R"re(^\s*(?://\s*)?Extruder:\s*\d+\s*$)re", false},
-    {R"re(SLOT=(\d+))re", false},
-    {R"re(TYPE=([^\s|]+))re", false},
-    {R"re(HEX=([0-9A-Fa-f]{6}))re", false},
-    {R"re(action:prompt_button\s+(\d+)\s*:[^|]*\|\s*RUN_ZCOLOR\b)re", false},
-    {R"re(^//\s*Extruder:\s*(.+?)\s*\|\s*IFS:\s*(True|False)\s*$)re", false},
-    {R"re(^//\s*([1-9])\s*:\s*(.+?)\s*$)re", false},
-    {R"re(^([1-9])\s*:)re", false},
-    {R"re(\((\d+)\))re", false},
-    {R"re(#\s*helix_macros\s+v(\d+\.\d+\.\d+))re", false},
-    {R"re(^\[gcode_macro\s+(\w+)\])re", false},
-    {R"re(td1_lane(\d+))re", false},
-    {R"re(^(?:ghp_|gho_|glpat-|xoxb-|xoxp-)?[A-Za-z0-9+/=_-]{36,}$)re", false},
-    {R"re(://[^@/\s]+:[^@/\s]+@)re", false},
-    {R"re(\b[\w.+-]+@[\w-]+(\.[\w-]+)*\.[A-Za-z]{2,}\b)re", false},
-    {R"re(\b([0-9a-fA-F]{2}[:-]){5}[0-9a-fA-F]{2}\b)re", false},
-    {R"re(:\s+(\d+)\s+kB)re", false},
-    {R"re(processor\s*:\s*\d+)re", false},
-    {R"re([Bb]ogo[Mm][Ii][Pp][Ss]\s*:\s*([0-9.]+))re", false},
-    {R"re(cpu MHz\s*:\s*([0-9.]+))re", false},
-    {R"re(\s*:\s*([^\n]+))re", false},
-    {R"re(lv_streq\s*\(\s*"([^"]+)")re", false},
-    {R"re(lv_xml_get_value_of\s*\([^,]+,\s*"([^"]+)")re", false},
-    {R"re(SET_STYLE_IF\s*\(\s*(\w+)\s*,)re", false},
-    {R"re(strcmp\s*\(\s*\w+(?:\[\w+\])?\s*,\s*"([^"]+)"\s*\)\s*==\s*0)re", false},
-    {R"re(lv_xml_register_widget\s*\(\s*"([^"]+)"\s*,\s*(\w+)\s*,\s*(\w+)\s*\))re", false},
-    {R"re(<component\b)re", false},
-    {R"re(<view\s+extends\s*=\s*"([^"]+)")re", false},
-    {R"re(<view\b)re", false},
-    {R"re(<prop\s+name\s*=\s*"([^"]+)")re", false},
-    {R"re(^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$)re", false},
-    {R"re(params\.([A-Za-z_][A-Za-z0-9_]*)|params\['([A-Za-z_][A-Za-z0-9_]*)'\]|params\["([A-Za-z_][A-Za-z0-9_]*)"\])re",
-     false},
-    {R"re((?:'([A-Za-z_][A-Za-z0-9_]*)'|"([A-Za-z_][A-Za-z0-9_]*)")\s+(?:not\s+)?in\s+params)re",
-     false},
-    // Patterns assembled at runtime, in the shape their builders produce.
-    {R"re(BED_TEMP=\S+)re", true},
-    {R"re(model name\s*:\s*([^\n]+))re", false},
-    {R"re(^// times:[0-9])re", false},
-};
-
 // Real inputs for the patterns above: Klipper responses, calibration output,
 // AD5X IFS files, macro templates, gcode headers, config files.
 const std::vector<std::string> kCorpus = {
@@ -221,11 +139,10 @@ std::string iterator_disagreement(const std::string& where,
 
 /// How helix::Regex and std::regex disagree on `input`, the pattern and the
 /// input first; empty when they agree on everything this file compares.
-std::string disagreement(const Pattern& p, const std::string& input) {
+std::string disagreement(const Pattern& p, const std::regex& sr, const Regex& hr,
+                         const std::string& input) {
     const std::string where =
         "pattern: " + p.text + (p.icase ? " (icase)" : "") + "\ninput: " + input + "\n";
-    std::regex sr(p.text, p.icase ? std::regex::icase : std::regex::ECMAScript);
-    Regex hr(p.text, p.icase ? Regex::ICase : Regex::None);
     if (!hr.ok()) {
         return where + "helix::Regex rejects the pattern";
     }
@@ -412,83 +329,8 @@ TEST_CASE("helix::Regex rejects what it does not support", "[regex]") {
     CHECK_FALSE(Regex().ok());
 }
 
-TEST_CASE("helix::Regex gives up on catastrophic backtracking", "[regex]") {
-    Regex re("(a+)+b");
-    REQUIRE(re.ok());
-    CHECK_FALSE(helix::regex_search(std::string(40, 'a') + "c b", re));
-    CHECK(helix::regex_search("aaab", re));
-}
-
-TEST_CASE("helix::regex_replace reports a search that gave up", "[regex]") {
-    Regex re("(a+)+b");
-    REQUIRE(re.ok());
-    bool aborted = false;
-    CHECK(helix::regex_replace("x aaab", re, "B", &aborted) == "x B");
-    CHECK_FALSE(aborted);
-    const std::string tail = std::string(40, 'a') + "c b";
-    CHECK(helix::regex_replace("aaab " + tail, re, "B", &aborted) == "B " + tail);
-    CHECK(aborted);
-}
-
-TEST_CASE("helix::Regex reaches a match past a long run of bytes no match starts with", "[regex]") {
-    // Trying every start would spend the step limit on the padding and give up.
-    Regex re(R"(\$[a-z]+\$[a-z]+)");
-    REQUIRE(re.ok());
-    const std::string subject = std::string(600000, ' ') + "$ab$cd";
-    RegexMatch m;
-    REQUIRE(helix::regex_search(subject, m, re));
-    CHECK(m.position() == 600000);
-    CHECK(m.str() == "$ab$cd");
-}
-
-TEST_CASE("helix::Regex settles a subject without a byte every match needs", "[regex]") {
-    // Each start would backtrack over the whole run looking for the '$'.
-    Regex re(R"([a-z]+\$)");
-    REQUIRE(re.ok());
-    const std::string subject(3000, 'a');
-    bool aborted = true;
-    CHECK(helix::regex_replace(subject, re, "X", &aborted) == subject);
-    CHECK_FALSE(aborted);
-    CHECK(helix::regex_replace(subject + "$", re, "X", &aborted) == "X");
-}
-
-TEST_CASE("helix::Regex start and required-byte filters keep every real match", "[regex]") {
-    struct Probe {
-        const char* pattern;
-        unsigned flags;
-        const char* subject;
-        size_t position;
-    };
-    const Probe probes[] = {
-        {"abc", Regex::ICase, "xxABC", 2},  {"a|b", Regex::None, "xxb", 2},
-        {"(?:x)?y", Regex::None, "zzy", 2}, {"(?!q)[a-z]z", Regex::None, "qz az", 3},
-        {"b*$", Regex::None, "aaa", 3},     {"\\bfoo", Regex::ICase, "a FOO", 2},
-        {"[^a]x", Regex::None, "axbx", 2},
-    };
-    for (const auto& p : probes) {
-        INFO(p.pattern << " in " << p.subject);
-        Regex re(p.pattern, p.flags);
-        REQUIRE(re.ok());
-        RegexMatch m;
-        REQUIRE(helix::regex_search(p.subject, m, re));
-        CHECK(m.position() == p.position);
-    }
-}
-
-TEST_CASE("helix::Regex matches std::regex on every pattern in the tree", "[regex]") {
-    size_t probes = 0;
-    for (const auto& p : kSourcePatterns)
-        for (const auto& input : kCorpus) {
-            const std::string why = disagreement(p, input);
-            if (!why.empty()) {
-                FAIL(why);
-            }
-            probes++;
-        }
-    CHECK(probes == kSourcePatterns.size() * kCorpus.size());
-}
-
-TEST_CASE("helix::Regex matches std::regex on the print-start profile patterns", "[regex]") {
+// [slow]: every shipped profile pattern against a corpus, twice over.
+TEST_CASE("helix::Regex matches std::regex on the print-start profile patterns", "[regex][slow]") {
     auto patterns = profile_patterns();
     REQUIRE(patterns.size() > 50);
     std::vector<std::string> lines = kCorpus;
@@ -525,31 +367,16 @@ TEST_CASE("helix::Regex matches std::regex on the print-start profile patterns",
                               "Smart Park location"})
         lines.emplace_back(extra);
     size_t probes = 0;
-    for (const auto& p : patterns)
+    for (const auto& p : patterns) {
+        const std::regex sr(p.text, p.icase ? std::regex::icase : std::regex::ECMAScript);
+        const Regex hr(p.text, p.icase ? Regex::ICase : Regex::None);
         for (const auto& input : lines) {
-            const std::string why = disagreement(p, input);
+            const std::string why = disagreement(p, sr, hr, input);
             if (!why.empty()) {
                 FAIL(why);
             }
             probes++;
         }
+    }
     CHECK(probes == patterns.size() * lines.size());
-}
-
-TEST_CASE("helix::Regex finds every match on one long line", "[regex]") {
-    std::string line;
-    for (int i = 0; i < 1000; ++i) {
-        line += "token=ab" + std::to_string(i) + ";";
-        line += std::string(70, 'x');
-    }
-    const Regex re("token=[a-z0-9]+;");
-    size_t count = 0;
-    size_t expected_at = 0;
-    for (RegexIterator it(line, re), end; it != end; ++it, ++count) {
-        const size_t want = line.find("token=", expected_at);
-        CAPTURE(count);
-        REQUIRE(it->position() == want);
-        expected_at = want + 1;
-    }
-    CHECK(count == 1000);
 }

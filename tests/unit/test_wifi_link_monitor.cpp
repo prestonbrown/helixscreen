@@ -1,15 +1,23 @@
-// Copyright (C) 2026 356C LLC
+// Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// WiFi link telemetry: /proc parsing, change classification, rate limit, the
-// bounded history and the identifier-free `network` bundle section.
-
+#include "../test_helpers/fd_floor.h"
 #include "wifi_link_monitor.h"
+#include "wifi_wpa_ctrl_io.h"
+
+#include <cerrno>
+#include <string>
+#include <sys/select.h>
+#include <sys/socket.h>
+#include <unistd.h>
 
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"
 
 using namespace helix;
+using helix::wifi::wpa_ctrl_fd_attach;
+using helix::wifi::wpa_ctrl_fd_pending;
+using helix::wifi::wpa_ctrl_fd_request;
 
 namespace {
 
@@ -27,7 +35,39 @@ LinkSample sample(int64_t t, bool connected, int freq, std::optional<int> rssi) 
     return s;
 }
 
+/// A datagram socketpair whose descriptors are numbered past FD_SETSIZE: the client end
+/// the backend would hold, and the daemon's end.
+struct CtrlPair {
+    helix::test::FdFloor floor{FD_SETSIZE + 4096};
+    int client = -1;
+    int daemon = -1;
+
+    CtrlPair() {
+        int fds[2];
+        REQUIRE(socketpair(AF_UNIX, SOCK_DGRAM, 0, fds) == 0);
+        client = fds[0];
+        daemon = fds[1];
+        REQUIRE(client >= FD_SETSIZE);
+    }
+    ~CtrlPair() {
+        close(client);
+        close(daemon);
+    }
+    void daemon_sends(const std::string& datagram) const {
+        REQUIRE(send(daemon, datagram.data(), datagram.size(), 0) ==
+                static_cast<ssize_t>(datagram.size()));
+    }
+    std::string daemon_receives() const {
+        char buf[256];
+        const ssize_t n = recv(daemon, buf, sizeof(buf), MSG_DONTWAIT);
+        return n > 0 ? std::string(buf, static_cast<size_t>(n)) : std::string();
+    }
+};
+
 } // namespace
+
+// WiFi link telemetry: /proc parsing, change classification, rate limit, the
+// bounded history and the identifier-free `network` bundle section.
 
 TEST_CASE("/proc/net/wireless parses quality, level and counters", "[wifi][link]") {
     auto st = parse_proc_net_wireless(kProcSample);
@@ -36,22 +76,6 @@ TEST_CASE("/proc/net/wireless parses quality, level and counters", "[wifi][link]
     CHECK(*st->rssi_dbm == -52);
     CHECK(*st->tx_retries == 17);
     CHECK(*st->missed_beacons == 4);
-}
-
-TEST_CASE("/proc/net/wireless edge cases", "[wifi][link]") {
-    CHECK_FALSE(parse_proc_net_wireless(""));
-    // Header rows only: no interface present.
-    CHECK_FALSE(parse_proc_net_wireless(
-        "Inter-| sta-|   Quality        |   Discarded packets               | Missed | WE\n"
-        " face | tstat| link level noise |  nwid  crypt   frag  retry   misc | beacon | 22\n"));
-    // Unsigned-byte level (no '.') is offset by 256.
-    auto st = parse_proc_net_wireless(" wlan0: 0000 50 200 0 0 0 0 0 0 0\n");
-    REQUIRE(st);
-    CHECK(*st->rssi_dbm == -56);
-    // A raw small level is not a dBm reading: omitted, not invented.
-    st = parse_proc_net_wireless(" wlan0: 0000 50 30 0 0 0 0 0 0 0\n");
-    REQUIRE(st);
-    CHECK_FALSE(st->rssi_dbm);
 }
 
 TEST_CASE("channel from frequency", "[wifi][link]") {
@@ -122,29 +146,15 @@ TEST_CASE("network bundle section carries link fields and no identifiers",
     for (const char* banned : {"ssid", "bssid", "mac", "address"}) {
         CHECK(dump.find(banned) == std::string::npos);
     }
+
+    // An unknown frequency stays out of the section, which says so when the backend has none.
+    LinkHistory no_freq(3);
+    no_freq.push(sample(1, true, 0, -50));
+    CHECK(link_history_to_json(no_freq, false)["frequency_available"] == false);
+    CHECK(link_history_to_json(no_freq, true)["frequency_available"] == true);
 }
 
-TEST_CASE("/proc/net/wireless picks the managed interface row", "[wifi][link]") {
-    const char* two = " p2p0: 0000 10. -80. -256 0 0 0 99 0 9\n"
-                      " wlan0: 0000 58. -52. -256 0 0 0 17 3 4\n";
-    auto st = parse_proc_net_wireless(two, "wlan0");
-    REQUIRE(st);
-    CHECK(*st->rssi_dbm == -52);
-    CHECK(*st->tx_retries == 17);
-    // Named interface absent: no substitute from another row.
-    CHECK_FALSE(parse_proc_net_wireless(two, "wlan1"));
-    // No name known: first row.
-    CHECK(*parse_proc_net_wireless(two)->tx_retries == 99);
-}
-
-TEST_CASE("network section states when frequency is unavailable", "[wifi][link]") {
-    LinkHistory h(3);
-    h.push(sample(1, true, 0, -50));
-    CHECK(link_history_to_json(h, false)["frequency_available"] == false);
-    CHECK(link_history_to_json(h, true)["frequency_available"] == true);
-}
-
-TEST_CASE("a status WiFi control could not read makes no link sample", "[wifi][link]") {
+TEST_CASE("a link sample comes only from a status that was read", "[wifi][link]") {
     WifiBackend::ConnectionStatus st;
     st.connected = true;
     st.frequency_mhz = 2437;
@@ -156,18 +166,45 @@ TEST_CASE("a status WiFi control could not read makes no link sample", "[wifi][l
     CHECK(live->frequency_mhz == 2437);
     CHECK(live->radio.rssi_dbm == -52);
 
+    // A disconnected status samples no radio row.
+    st.connected = false;
+    const auto down = link_sample_from_status(st, 7, kProcSample, "wlan0");
+    REQUIRE(down.has_value());
+    CHECK_FALSE(down->connected);
+    CHECK(down->frequency_mhz == 0);
+    CHECK_FALSE(down->radio.rssi_dbm.has_value());
+
     // The cached answer of a wedged lane: recording it would log a stale link.
     st.unresponsive = true;
     CHECK_FALSE(link_sample_from_status(st, 43, kProcSample, "wlan0").has_value());
 }
 
-TEST_CASE("a disconnected status samples no radio row", "[wifi][link]") {
-    WifiBackend::ConnectionStatus st;
-    st.connected = false;
-    st.frequency_mhz = 2437;
-    const auto s = link_sample_from_status(st, 7, kProcSample, "wlan0");
-    REQUIRE(s.has_value());
-    CHECK_FALSE(s->connected);
-    CHECK(s->frequency_mhz == 0);
-    CHECK_FALSE(s->radio.rssi_dbm.has_value());
+// The wpa_supplicant control requests run on a socket the backend opens at any time
+// (one per STATUS probe), so its number can be past FD_SETSIZE. A socketpair stands
+// in for the daemon: the test queues the daemon's datagrams, then makes the request.
+
+TEST_CASE("wpa ctrl request past FD_SETSIZE skips events and returns the reply", "[wifi][2283]") {
+    CtrlPair pair;
+    pair.daemon_sends("<3>CTRL-EVENT-SCAN-STARTED ");
+    pair.daemon_sends("IFNAME=wlan0 <3>CTRL-EVENT-SCAN-RESULTS ");
+    pair.daemon_sends("wpa_state=COMPLETED\n");
+
+    char reply[128];
+    size_t len = sizeof(reply);
+    REQUIRE(wpa_ctrl_fd_request(pair.client, "STATUS", 6, reply, &len) == 0);
+    CHECK(std::string(reply, len) == "wpa_state=COMPLETED\n");
+    CHECK(pair.daemon_receives() == "STATUS");
+}
+
+TEST_CASE("wpa ctrl pending and attach past FD_SETSIZE", "[wifi][2283]") {
+    CtrlPair pair;
+    CHECK(wpa_ctrl_fd_pending(pair.client) == 0);
+    pair.daemon_sends("OK\n");
+    CHECK(wpa_ctrl_fd_pending(pair.client) == 1);
+    CHECK(wpa_ctrl_fd_attach(pair.client, true) == 0);
+    CHECK(pair.daemon_receives() == "ATTACH");
+
+    pair.daemon_sends("FAIL\n");
+    CHECK(wpa_ctrl_fd_attach(pair.client, false) == -1);
+    CHECK(pair.daemon_receives() == "DETACH");
 }

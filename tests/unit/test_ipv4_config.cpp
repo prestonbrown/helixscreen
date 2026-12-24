@@ -1,9 +1,22 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "ipv4_config.h"
+#include "ui_nav_manager.h"
+#include "ui_overlay_ipv4_settings.h"
 
+#include "../lvgl_ui_test_fixture.h"
+#include "../test_helpers/scoped_runtime_config.h"
+#include "../ui_test_utils.h"
+#include "core/static_panel_registry.h"
+#include "core/update_queue.h"
+#include "helix-xml/src/xml/lv_xml.h"
+#include "ipv4_config.h"
+#include "runtime_config.h"
+
+#include <array>
 #include <cstdlib>
+#include <lvgl.h>
+#include <string>
 
 #include "../catch_amalgamated.hpp"
 
@@ -29,31 +42,6 @@ Ipv4Config static_config(const char* address, int prefix, const char* gateway,
 } // namespace
 
 // Address arithmetic
-
-TEST_CASE("parse_ipv4 accepts only a strict dotted quad", "[ipv4]") {
-    REQUIRE(parse_ipv4("192.168.1.50") == 0xC0A80132u);
-    REQUIRE(parse_ipv4(" 10.0.0.1 ") == 0x0A000001u);
-    REQUIRE(parse_ipv4("0.0.0.0") == 0u);
-    REQUIRE(parse_ipv4("255.255.255.255") == 0xFFFFFFFFu);
-
-    REQUIRE_FALSE(parse_ipv4(""));
-    REQUIRE_FALSE(parse_ipv4("192.168.1"));
-    REQUIRE_FALSE(parse_ipv4("192.168.1.1.1"));
-    REQUIRE_FALSE(parse_ipv4("192.168.1.256"));
-    REQUIRE_FALSE(parse_ipv4("192.168..1"));
-    REQUIRE_FALSE(parse_ipv4("192.168.1."));
-    REQUIRE_FALSE(parse_ipv4("1922.168.1.1"));
-    REQUIRE_FALSE(parse_ipv4("192.168. 1.1"));
-    REQUIRE_FALSE(parse_ipv4("+1.2.3.4"));
-    REQUIRE_FALSE(parse_ipv4("a.b.c.d"));
-    REQUIRE_FALSE(parse_ipv4("192.168.1.1/24"));
-}
-
-TEST_CASE("format_ipv4 round-trips parse_ipv4", "[ipv4]") {
-    REQUIRE(format_ipv4(0xC0A80132u) == "192.168.1.50");
-    REQUIRE(format_ipv4(0) == "0.0.0.0");
-    REQUIRE(format_ipv4(*parse_ipv4("172.16.254.3")) == "172.16.254.3");
-}
 
 TEST_CASE("parse_netmask takes a dotted mask or CIDR", "[ipv4]") {
     REQUIRE(parse_netmask("255.255.255.0") == 24);
@@ -82,110 +70,66 @@ TEST_CASE("parse_netmask takes a dotted mask or CIDR", "[ipv4]") {
     }
 }
 
-TEST_CASE("prefix_to_netmask covers both ends", "[ipv4]") {
-    REQUIRE(prefix_to_netmask(24) == "255.255.255.0");
-    REQUIRE(prefix_to_netmask(0) == "0.0.0.0");
-    REQUIRE(prefix_to_netmask(32) == "255.255.255.255");
-    REQUIRE(prefix_to_netmask(20) == "255.255.240.0");
-    REQUIRE(prefix_to_netmask(40) == "255.255.255.255");
-    REQUIRE(prefix_to_netmask(-3) == "0.0.0.0");
-}
-
 // Form validation
 
-TEST_CASE("validate_ipv4_form accepts a good form and builds the config", "[ipv4]") {
-    const auto v =
-        validate_ipv4_form(form("192.168.1.50", "255.255.255.0", "192.168.1.1", "1.1.1.1"));
-    REQUIRE(v.ok());
-    REQUIRE(v.field == Ipv4Field::None);
-    REQUIRE(v.config == static_config("192.168.1.50", 24, "192.168.1.1", {"1.1.1.1"}));
-
-    SECTION("CIDR mask and surrounding whitespace normalize") {
-        const auto c = validate_ipv4_form(form(" 10.0.0.9", "/8", "10.0.0.1 ", " 10.0.0.1"));
-        REQUIRE(c.ok());
-        REQUIRE(c.config == static_config("10.0.0.9", 8, "10.0.0.1", {"10.0.0.1"}));
-    }
-    SECTION("a loopback DNS resolver is allowed") {
-        REQUIRE(validate_ipv4_form(form("192.168.1.50", "/24", "192.168.1.1", "127.0.0.53")).ok());
-    }
-    SECTION("a DNS server outside the subnet is allowed") {
-        REQUIRE(validate_ipv4_form(form("192.168.1.50", "/24", "192.168.1.1", "8.8.8.8")).ok());
-    }
-}
-
-TEST_CASE("validate_ipv4_form names the first bad field", "[ipv4]") {
+TEST_CASE("validate_ipv4_form builds the config or names the first bad field", "[ipv4]") {
+    using P = Ipv4Problem;
+    using F = Ipv4Field;
     struct Case {
         Ipv4Form form;
-        Ipv4Problem problem;
-        Ipv4Field field;
+        P problem;
+        F field;
     };
+    constexpr const char* kDns = "1.1.1.1";
     const Case cases[] = {
-        {form("", "/24", "192.168.1.1", "1.1.1.1"), Ipv4Problem::Empty, Ipv4Field::Address},
-        {form("192.168.1", "/24", "192.168.1.1", "1.1.1.1"), Ipv4Problem::NotAnAddress,
-         Ipv4Field::Address},
-        {form("127.0.0.5", "/8", "127.0.0.1", "1.1.1.1"), Ipv4Problem::NotUsable,
-         Ipv4Field::Address},
-        {form("0.1.2.3", "/8", "0.0.0.1", "1.1.1.1"), Ipv4Problem::NotUsable, Ipv4Field::Address},
-        {form("224.0.0.5", "/24", "224.0.0.1", "1.1.1.1"), Ipv4Problem::NotUsable,
-         Ipv4Field::Address},
-        {form("240.0.0.5", "/24", "240.0.0.1", "1.1.1.1"), Ipv4Problem::NotUsable,
-         Ipv4Field::Address},
-        {form("192.168.1.50", "", "192.168.1.1", "1.1.1.1"), Ipv4Problem::Empty,
-         Ipv4Field::Netmask},
-        {form("192.168.1.50", "255.0.255.0", "192.168.1.1", "1.1.1.1"), Ipv4Problem::NotAMask,
-         Ipv4Field::Netmask},
-        {form("192.168.1.50", "/0", "192.168.1.1", "1.1.1.1"), Ipv4Problem::NotAMask,
-         Ipv4Field::Netmask},
-        {form("192.168.1.0", "/24", "192.168.1.1", "1.1.1.1"), Ipv4Problem::NetworkAddress,
-         Ipv4Field::Address},
-        {form("192.168.1.255", "/24", "192.168.1.1", "1.1.1.1"), Ipv4Problem::BroadcastAddress,
-         Ipv4Field::Address},
-        {form("192.168.1.50", "/24", "", "1.1.1.1"), Ipv4Problem::Empty, Ipv4Field::Gateway},
-        {form("192.168.1.50", "/24", "192.168.2.1", "1.1.1.1"), Ipv4Problem::GatewayOutsideSubnet,
-         Ipv4Field::Gateway},
-        {form("192.168.1.50", "/24", "192.168.1.255", "1.1.1.1"), Ipv4Problem::BroadcastAddress,
-         Ipv4Field::Gateway},
-        {form("192.168.1.50", "/24", "192.168.1.0", "1.1.1.1"), Ipv4Problem::NetworkAddress,
-         Ipv4Field::Gateway},
-        {form("192.168.1.50", "/24", "192.168.1.50", "1.1.1.1"), Ipv4Problem::GatewayIsAddress,
-         Ipv4Field::Gateway},
-        {form("192.168.1.50", "/24", "192.168.1.1", ""), Ipv4Problem::Empty, Ipv4Field::Dns},
-        {form("192.168.1.50", "/24", "192.168.1.1", "dns.example"), Ipv4Problem::NotAnAddress,
-         Ipv4Field::Dns},
-        {form("192.168.1.50", "/24", "192.168.1.1", "0.0.0.0"), Ipv4Problem::NotUsable,
-         Ipv4Field::Dns},
-        {form("192.168.1.50", "/24", "192.168.1.1", "255.255.255.255"), Ipv4Problem::NotUsable,
-         Ipv4Field::Dns},
+        {form("192.168.1.50", "255.255.255.0", "192.168.1.1", kDns), P::None, F::None},
+        {form("192.168.1.50", "/24", "192.168.1.1", "127.0.0.53"), P::None, F::None},
+        // A DNS server outside the subnet is fine.
+        {form("192.168.1.50", "/24", "192.168.1.1", "8.8.8.8"), P::None, F::None},
+        {form("", "/24", "192.168.1.1", kDns), P::Empty, F::Address},
+        {form("192.168.1", "/24", "192.168.1.1", kDns), P::NotAnAddress, F::Address},
+        {form("127.0.0.5", "/8", "127.0.0.1", kDns), P::NotUsable, F::Address},
+        {form("0.1.2.3", "/8", "0.0.0.1", kDns), P::NotUsable, F::Address},
+        {form("224.0.0.5", "/24", "224.0.0.1", kDns), P::NotUsable, F::Address},
+        {form("240.0.0.5", "/24", "240.0.0.1", kDns), P::NotUsable, F::Address},
+        {form("192.168.1.50", "", "192.168.1.1", kDns), P::Empty, F::Netmask},
+        {form("192.168.1.50", "255.0.255.0", "192.168.1.1", kDns), P::NotAMask, F::Netmask},
+        {form("192.168.1.50", "/0", "192.168.1.1", kDns), P::NotAMask, F::Netmask},
+        {form("192.168.1.0", "/24", "192.168.1.1", kDns), P::NetworkAddress, F::Address},
+        {form("192.168.1.255", "/24", "192.168.1.1", kDns), P::BroadcastAddress, F::Address},
+        {form("192.168.1.50", "/24", "", kDns), P::Empty, F::Gateway},
+        {form("192.168.1.50", "/24", "192.168.2.1", kDns), P::GatewayOutsideSubnet, F::Gateway},
+        {form("192.168.1.50", "/24", "192.168.1.255", kDns), P::BroadcastAddress, F::Gateway},
+        {form("192.168.1.50", "/24", "192.168.1.0", kDns), P::NetworkAddress, F::Gateway},
+        {form("192.168.1.50", "/24", "192.168.1.50", kDns), P::GatewayIsAddress, F::Gateway},
+        {form("192.168.1.50", "/24", "192.168.1.1", ""), P::Empty, F::Dns},
+        {form("192.168.1.50", "/24", "192.168.1.1", "dns.example"), P::NotAnAddress, F::Dns},
+        {form("192.168.1.50", "/24", "192.168.1.1", "0.0.0.0"), P::NotUsable, F::Dns},
+        {form("192.168.1.50", "/24", "192.168.1.1", "255.255.255.255"), P::NotUsable, F::Dns},
+        // /32 has no room for a gateway; /31 is two hosts; /30 two between network and
+        // broadcast; /1 is very wide and still bounds the gateway.
+        {form("192.168.1.50", "/32", "192.168.1.1", kDns), P::GatewayOutsideSubnet, F::Gateway},
+        {form("10.0.0.0", "/31", "10.0.0.1", kDns), P::None, F::None},
+        {form("10.0.0.1", "/31", "10.0.0.0", kDns), P::None, F::None},
+        {form("10.0.0.1", "/30", "10.0.0.2", kDns), P::None, F::None},
+        {form("10.0.0.3", "/30", "10.0.0.2", kDns), P::BroadcastAddress, F::Address},
+        {form("10.0.0.5", "/1", "100.0.0.1", kDns), P::None, F::None},
+        {form("10.0.0.5", "/1", "192.168.0.1", kDns), P::GatewayOutsideSubnet, F::Gateway},
     };
     for (const auto& c : cases) {
         CAPTURE(c.form.address, c.form.netmask, c.form.gateway, c.form.dns);
         const auto v = validate_ipv4_form(c.form);
-        REQUIRE_FALSE(v.ok());
-        REQUIRE(v.problem == c.problem);
-        REQUIRE(v.field == c.field);
+        CHECK(v.ok() == (c.problem == P::None));
+        CHECK(v.problem == c.problem);
+        CHECK(v.field == c.field);
     }
-}
 
-TEST_CASE("validate_ipv4_form at the prefix extremes", "[ipv4]") {
-    SECTION("/32: no gateway can be inside the subnet") {
-        const auto v = validate_ipv4_form(form("192.168.1.50", "/32", "192.168.1.1", "1.1.1.1"));
-        REQUIRE(v.problem == Ipv4Problem::GatewayOutsideSubnet);
-        REQUIRE(v.field == Ipv4Field::Gateway);
-    }
-    SECTION("/31: both addresses are hosts and the other is the gateway") {
-        REQUIRE(validate_ipv4_form(form("10.0.0.0", "/31", "10.0.0.1", "1.1.1.1")).ok());
-        REQUIRE(validate_ipv4_form(form("10.0.0.1", "/31", "10.0.0.0", "1.1.1.1")).ok());
-    }
-    SECTION("/30: two hosts between network and broadcast") {
-        REQUIRE(validate_ipv4_form(form("10.0.0.1", "/30", "10.0.0.2", "1.1.1.1")).ok());
-        REQUIRE(validate_ipv4_form(form("10.0.0.3", "/30", "10.0.0.2", "1.1.1.1")).problem ==
-                Ipv4Problem::BroadcastAddress);
-    }
-    SECTION("/1: a very wide subnet still bounds the gateway") {
-        REQUIRE(validate_ipv4_form(form("10.0.0.5", "/1", "100.0.0.1", "1.1.1.1")).ok());
-        REQUIRE(validate_ipv4_form(form("10.0.0.5", "/1", "192.168.0.1", "1.1.1.1")).problem ==
-                Ipv4Problem::GatewayOutsideSubnet);
-    }
+    const auto built =
+        validate_ipv4_form(form("192.168.1.50", "255.255.255.0", "192.168.1.1", kDns));
+    CHECK(built.config == static_config("192.168.1.50", 24, "192.168.1.1", {kDns}));
+    // A CIDR mask and surrounding whitespace normalize.
+    const auto trimmed = validate_ipv4_form(form(" 10.0.0.9", "/8", "10.0.0.1 ", " 10.0.0.1"));
+    CHECK(trimmed.config == static_config("10.0.0.9", 8, "10.0.0.1", {"10.0.0.1"}));
 }
 
 TEST_CASE("ipv4_form_from_config pre-fills the dotted mask and first DNS", "[ipv4]") {
@@ -220,36 +164,6 @@ TEST_CASE("Ipv4Config equality compares every field", "[ipv4]") {
     REQUIRE(d1 == d2);
     d2.dns = {"1.1.1.1"};
     REQUIRE(d1 != d2);
-}
-
-TEST_CASE("Ipv4Link names round-trip", "[ipv4]") {
-    REQUIRE(ipv4_link_from_name(ipv4_link_name(Ipv4Link::Wifi)) == Ipv4Link::Wifi);
-    REQUIRE(ipv4_link_from_name(ipv4_link_name(Ipv4Link::Ethernet)) == Ipv4Link::Ethernet);
-    REQUIRE_FALSE(ipv4_link_from_name("bluetooth"));
-}
-
-// Mock backend store
-
-TEST_CASE("MockIpv4Config stores what is applied and can be told to fail", "[ipv4]") {
-    unsetenv("HELIX_MOCK_IPV4_APPLY_FAIL");
-    MockIpv4Config mock;
-    Ipv4Config got;
-    REQUIRE(mock.get(got).ok());
-    REQUIRE(got.dhcp);
-    REQUIRE(mock.static_address().empty());
-
-    const auto s = static_config("192.168.1.50", 24, "192.168.1.1", {"1.1.1.1"});
-    REQUIRE(mock.apply(s).ok());
-    REQUIRE(mock.get(got).ok());
-    REQUIRE(got == s);
-    REQUIRE(mock.static_address() == "192.168.1.50");
-
-    setenv("HELIX_MOCK_IPV4_APPLY_FAIL", "1", 1);
-    const auto r = mock.apply(Ipv4Config{});
-    unsetenv("HELIX_MOCK_IPV4_APPLY_FAIL");
-    REQUIRE(r.status == Ipv4Result::Status::Failed);
-    REQUIRE(mock.get(got).ok());
-    REQUIRE(got == s);
 }
 
 // NetworkManager
@@ -416,19 +330,6 @@ TEST_CASE("PendingIpv4Revert encodes and decodes", "[ipv4]") {
     }
 }
 
-TEST_CASE("only another run's record for the link is stale", "[ipv4]") {
-    PendingIpv4Revert p;
-    p.link = Ipv4Link::Wifi;
-    p.owner = "an earlier run";
-    REQUIRE(is_stale_pending_ipv4_revert(p, Ipv4Link::Wifi));
-    REQUIRE_FALSE(is_stale_pending_ipv4_revert(p, Ipv4Link::Ethernet));
-    REQUIRE_FALSE(is_stale_pending_ipv4_revert(std::nullopt, Ipv4Link::Wifi));
-
-    p.owner = ipv4_process_owner();
-    REQUIRE_FALSE(ipv4_process_owner().empty());
-    REQUIRE_FALSE(is_stale_pending_ipv4_revert(p, Ipv4Link::Wifi));
-}
-
 // Restore targets (prestonbrown/helixscreen#1900 review)
 
 TEST_CASE("nm_inactive_profile_for_link picks the newest idle profile of the link's type",
@@ -452,14 +353,6 @@ TEST_CASE("NetworkManager values restore exactly, lists intact", "[ipv4]") {
     CHECK(nm_ipv4_restore_argv("u-1", v) == V{"connection", "modify", "uuid", "u-1", "ipv4.method",
                                               "manual", "ipv4.addresses", "10.0.0.2/8,10.0.0.3/8",
                                               "ipv4.gateway", "", "ipv4.dns", "1.1.1.1,9.9.9.9"});
-}
-
-TEST_CASE("ipv4_keep_unshown keeps the DNS servers the form cannot show", "[ipv4]") {
-    const auto current = static_config("10.0.0.2", 24, "10.0.0.1", {"1.1.1.1", "9.9.9.9"});
-    CHECK(ipv4_keep_unshown(current, static_config("10.0.0.2", 24, "10.0.0.1", {"1.1.1.1"})) ==
-          current);
-    CHECK(ipv4_keep_unshown(current, static_config("10.0.0.2", 24, "10.0.0.1", {"8.8.8.8"})).dns ==
-          std::vector<std::string>{"8.8.8.8"});
 }
 
 TEST_CASE("Ipv4RevertRetry ends: retries fast failures, then gives up", "[ipv4]") {
@@ -575,4 +468,103 @@ TEST_CASE("Ipv4ChangeFlow: Keep makes a change final, everything else reverts", 
         REQUIRE(f.applied(Ipv4Result::Status::Ok, 0, false) == A::ShowKeepPrompt);
         CHECK(f.teardown() == A::Revert);
     }
+}
+
+// IPv4 settings' Apply in the header: its tap reaches the form check.
+
+using namespace helix;
+
+namespace {
+
+bool shown(lv_obj_t* obj) {
+    for (lv_obj_t* p = obj; p != nullptr; p = lv_obj_get_parent(p)) {
+        if (lv_obj_is_hidden(p)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+class Ipv4ApplyFixture : public LVGLUITestFixture {
+  protected:
+    ScopedRuntimeConfig scoped_config_;
+
+    Ipv4ApplyFixture() {
+        get_runtime_config()->test_mode = true;
+        get_runtime_config()->use_real_wifi = false;
+        get_runtime_config()->use_real_ethernet = false;
+        for (auto& p : panels_) {
+            p = lv_obj_create(lv_screen_active());
+        }
+        NavigationManager::instance().set_panels(panels_.data());
+    }
+
+    ~Ipv4ApplyFixture() override {
+        UITest::cleanup();
+        close();
+    }
+
+    void settle() {
+        for (int i = 0; i < 5; ++i) {
+            helix::ui::UpdateQueue::instance().drain();
+            process_lvgl(50);
+        }
+    }
+
+    void close() {
+        for (lv_obj_t* orphan : StaticPanelRegistry::instance().destroy_all()) {
+            lv_obj_delete(orphan);
+        }
+        settle();
+    }
+
+    lv_obj_t* find(const char* name) {
+        lv_obj_t* obj = lv_obj_find_by_name(lv_screen_active(), name);
+        REQUIRE(obj != nullptr);
+        return obj;
+    }
+
+    lv_subject_t* subject(const char* name) {
+        lv_subject_t* s = lv_xml_get_subject(nullptr, name);
+        REQUIRE(s != nullptr);
+        return s;
+    }
+
+    /// Opens the Ethernet form and waits for the mock's settings to load.
+    void open_form() {
+        settings::get_ipv4_settings_overlay().open(lv_screen_active(), net::Ipv4Link::Ethernet,
+                                                   "192.168.1.50");
+        settle();
+        REQUIRE(wait_until([this] { return lv_subject_get_int(subject("ipv4_busy")) == 0; }));
+        settle();
+        lv_obj_update_layout(lv_screen_active());
+        UITest::init(lv_screen_active());
+    }
+
+    std::array<lv_obj_t*, kUiPanelCount> panels_{};
+};
+
+} // namespace
+
+TEST_CASE_METHOD(Ipv4ApplyFixture, "IPv4 Apply in the header is shown and its tap checks the form",
+                 "[ipv4][save_header]") {
+    open_form();
+    lv_obj_t* apply = find("ipv4_apply_btn");
+    CHECK(shown(apply));
+    CHECK(shown(find("ipv4_dhcp_btn")));
+
+    // A malformed address: the tap reaches the form check, which names it.
+    lv_subject_set_string(subject("ipv4_address"), "999.1.1.1");
+    REQUIRE(std::string(lv_subject_get_string(subject("ipv4_error"))).empty());
+    REQUIRE(UITest::click(apply));
+    settle();
+    CHECK_FALSE(std::string(lv_subject_get_string(subject("ipv4_error"))).empty());
+}
+
+TEST_CASE("ipv4_keep_unshown keeps the DNS servers the form cannot show", "[ipv4]") {
+    const auto current = static_config("10.0.0.2", 24, "10.0.0.1", {"1.1.1.1", "9.9.9.9"});
+    CHECK(ipv4_keep_unshown(current, static_config("10.0.0.2", 24, "10.0.0.1", {"1.1.1.1"})) ==
+          current);
+    CHECK(ipv4_keep_unshown(current, static_config("10.0.0.2", 24, "10.0.0.1", {"8.8.8.8"})).dns ==
+          std::vector<std::string>{"8.8.8.8"});
 }

@@ -15,10 +15,6 @@
  * lives here once, and the base class is the template parameter — so a change
  * to what a toolchanger looks like is one edit, not two that are easy to leave
  * half-done.
- *
- * `test_mock_tool_offset_calibration.cpp` deliberately does NOT use this: it
- * tests the simulator itself and wants no PrinterState, ToolState or API
- * around it.
  */
 
 #include "ui_test_utils.h"

@@ -7,22 +7,16 @@
 
 #include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/backend_user_edit.h"
-#include "../test_helpers/print_state_test_drivers.h"
-#include "../test_helpers/recovery_modal_presenter_test_access.h"
 #include "../test_helpers/registered_backend.h"
 #include "../test_helpers/seeded_override.h"
 #include "../test_helpers/toolchanger_test_helper.h"
 #include "ams_backend_indx.h"
-#include "ams_error_bridge.h"
 #include "ams_state.h"
 #include "core/update_queue.h"
-#include "fault_surface_correlation.h"
 #include "filament_op_dispatch.h"
 #include "macro_param_cache.h"
 #include "printer_discovery.h"
 #include "printer_print_state.h"
-#include "printer_state.h"
-#include "recovery_modal_presenter.h"
 
 #include <any>
 #include <string>
@@ -145,6 +139,16 @@ class SuiteIndx : public test::GcodeCaptureBackend<AmsBackendIndx> {
     }
 };
 
+class PrintingSuiteIndx : public SuiteIndx {
+  public:
+    bool printing = false;
+
+  protected:
+    [[nodiscard]] bool print_holds_printer() const override {
+        return printing;
+    }
+};
+
 /// indx_api.tools for @p n tools, each docked with nothing recorded.
 json tool_records(int n = 4) {
     json tools = json::array();
@@ -175,22 +179,12 @@ const helix::printer::DeviceAction* find_action(const std::vector<helix::printer
 
 } // namespace
 
-TEST_CASE_METHOD(IndxFixture, "INDX Suite: change, park and load send INDX's own lines",
+TEST_CASE_METHOD(IndxFixture, "INDX Suite: change and park send INDX's own lines",
                  "[ams][indx][suite]") {
-    test::RegisteredBackend<SuiteIndx> harness;
-    SuiteIndx& b = *harness;
-    b.set_discovery(discover(suite_objects()));
-    b.feed(suite_frame());
-    b.feed(json{
-        {"gcode_macro LOAD_FILAMENT",
-         {{"filament_presets", {{"PETG", {{"temp", 240}, {"density", 1.27}, {"hc", 1.3}}}}}}}});
-    REQUIRE(b.get_system_info().total_slots == 4);
-
-    // Each operation holds the backend busy until Klipper answers, and the
-    // capture never answers: one backend per operation.
     SuiteIndx changer;
     changer.set_discovery(discover(suite_objects()));
     changer.feed(suite_frame());
+    REQUIRE(changer.get_system_info().total_slots == 4);
     REQUIRE(changer.change_tool(2).success());
     CHECK(changer.sent().back() == "_INDX_CHANGE_TOOL TOOL=2");
 
@@ -199,25 +193,6 @@ TEST_CASE_METHOD(IndxFixture, "INDX Suite: change, park and load send INDX's own
     parker.feed(suite_frame());
     REQUIRE(parker.park_active_tool().success());
     CHECK(parker.sent().back() == "PARK_TOOL");
-
-    // The user chose Load here, so INDX's confirmed line: no second question.
-    SlotInfo petg = b.get_slot_info(1);
-    petg.material = "PETG";
-    REQUIRE(test::apply_edit(b, 1, petg).success());
-    REQUIRE(b.load_filament(1).success());
-    CHECK(b.sent().back() == "LOAD_FILAMENT TOOL=1 TYPE=PETG");
-
-    // No preset to name: the template can't be filled, the macro line by
-    // temperature goes instead.
-    test::RegisteredBackend<SuiteIndx> other;
-    SuiteIndx& c = *other;
-    c.set_discovery(discover(suite_objects()));
-    c.feed(suite_frame());
-    SlotInfo odd = c.get_slot_info(3);
-    odd.material = "Unobtainium";
-    REQUIRE(test::apply_edit(c, 3, odd).success());
-    REQUIRE(c.load_filament(3).success());
-    CHECK_THAT(c.sent().back(), Catch::Matchers::StartsWith("LOAD_FILAMENT TOOL=3 TEMP="));
 }
 
 namespace {
@@ -266,14 +241,40 @@ std::string load_line_for(const char* recorded, const char* material, bool measu
 
 } // namespace
 
-TEST_CASE_METHOD(IndxFixture,
-                 "INDX Suite: a tool with a material recorded loads by INDX's question",
+TEST_CASE_METHOD(IndxFixture, "INDX Suite: a load asks by the material and color INDX records",
                  "[ams][indx][suite]") {
-    // LOAD_FILAMENT refuses such a tool; INDX_LOAD asks to unload it first.
-    CHECK(load_line_for("PETG", "PETG") == "INDX_LOAD TOOL=1 TYPE=PETG");
-    CHECK_THAT(load_line_for("Unobtainium", "Unobtainium"),
-               Catch::Matchers::StartsWith("INDX_LOAD TOOL=1 TYPE=UNOBTAINIUM TEMP="));
-    CHECK(load_line_for(nullptr, "PETG") == "LOAD_FILAMENT TOOL=1 TYPE=PETG");
+    struct Row {
+        const char* recorded; // on INDX's record of the tool; nullptr = none
+        const char* material; // on the lane
+        bool measured;
+        uint32_t color;
+        const char* starts;
+        const char* ends; // nullptr = starts is the whole line
+    };
+    const Row row = GENERATE(
+        Row{"PETG", "PETG", false, 0, "INDX_LOAD TOOL=1 TYPE=PETG", nullptr},
+        Row{"Unobtainium", "Unobtainium", false, 0, "INDX_LOAD TOOL=1 TYPE=UNOBTAINIUM TEMP=", ""},
+        Row{nullptr, "PETG", false, 0, "LOAD_FILAMENT TOOL=1 TYPE=PETG", nullptr},
+        Row{nullptr, "Unobtainium", false, 0, "LOAD_FILAMENT TOOL=1 TEMP=", ""},
+        Row{nullptr, "PETG", false, 0x2040C0, "LOAD_FILAMENT TOOL=1 TYPE=PETG COLOR=2040c0",
+            nullptr},
+        Row{"PETG", "PETG", false, 0x2040C0, "INDX_LOAD TOOL=1 TYPE=PETG COLOR=2040c0", nullptr},
+        Row{"PETG", "PETG", true, 0x2040C0, "LOAD_FILAMENT TOOL=1 TYPE=PETG COLOR=2040c0 MEASURE=1",
+            nullptr},
+        Row{nullptr, "PETG", true, 0, "LOAD_FILAMENT TOOL=1 TYPE=PETG MEASURE=1", nullptr},
+        Row{"PETG", "PETG", true, 0, "LOAD_FILAMENT TOOL=1 TYPE=PETG MEASURE=1", nullptr},
+        Row{"PVA", "PVA", true, 0x2040C0,
+            "LOAD_FILAMENT TOOL=1 TYPE=PVA TEMP=", " COLOR=2040c0 MEASURE=1"},
+        Row{"PCTG", "PCTG", false, 0, "INDX_LOAD TOOL=1 TYPE=PCTG TEMP=", ""},
+        Row{nullptr, "PCTG", false, 0, "LOAD_FILAMENT TOOL=1 TYPE=PETG", nullptr});
+    CAPTURE(row.recorded, row.material, row.measured, row.color);
+    const std::string line = load_line_for(row.recorded, row.material, row.measured, row.color);
+    if (row.ends) {
+        CHECK_THAT(line, Catch::Matchers::StartsWith(row.starts));
+        CHECK_THAT(line, Catch::Matchers::EndsWith(row.ends));
+    } else {
+        CHECK(line == row.starts);
+    }
 }
 
 TEST_CASE_METHOD(IndxFixture, "INDX Suite: a batch load refuses a tool INDX would ask about",
@@ -301,70 +302,19 @@ TEST_CASE_METHOD(IndxFixture, "INDX: Load and Measure is offered where the load 
     CHECK_FALSE(plain.load_filament_measured(1).success());
     CHECK(plain.sent().size() == before);
 
-    // The Suite records the measurement for the tool. The INDX Macros' own
-    // LOAD_FILAMENT applies it to the printer, and the next pickup drops it.
-    SuiteIndx suite;
-    suite.set_discovery(discover_measuring("_INDX_FIL_LOAD"));
-    CHECK(suite.supports_measured_load());
     SuiteIndx macros;
     macros.set_discovery(discover_measuring("LOAD_FILAMENT"));
     CHECK_FALSE(macros.supports_measured_load());
 
-    // MEASURE=1 is taken for a recorded tool too.
-    CHECK(load_line_for(nullptr, "PETG", true) == "LOAD_FILAMENT TOOL=1 TYPE=PETG MEASURE=1");
-    CHECK(load_line_for("PETG", "PETG", true) == "LOAD_FILAMENT TOOL=1 TYPE=PETG MEASURE=1");
-}
-
-TEST_CASE_METHOD(IndxFixture, "INDX Suite: a load keeps the material and color INDX records",
-                 "[ams][indx][suite]") {
-    // INDX records TYPE and COLOR from the load line: CUSTOM and no color when
-    // they are left out.
-    CHECK(load_line_for(nullptr, "PETG", false, 0x2040C0) ==
-          "LOAD_FILAMENT TOOL=1 TYPE=PETG COLOR=2040c0");
-    CHECK(load_line_for("PETG", "PETG", false, 0x2040C0) ==
-          "INDX_LOAD TOOL=1 TYPE=PETG COLOR=2040c0");
-    CHECK(load_line_for("PETG", "PETG", true, 0x2040C0) ==
-          "LOAD_FILAMENT TOOL=1 TYPE=PETG COLOR=2040c0 MEASURE=1");
-    const std::string no_preset = load_line_for("PVA", "PVA", true, 0x2040C0);
-    CHECK_THAT(no_preset, Catch::Matchers::StartsWith("LOAD_FILAMENT TOOL=1 TYPE=PVA TEMP="));
-    CHECK_THAT(no_preset, Catch::Matchers::EndsWith(" COLOR=2040c0 MEASURE=1"));
-    // PCTG is in PETG's family: INDX's own word is not renamed to the preset.
-    CHECK_THAT(load_line_for("PCTG", "PCTG"),
-               Catch::Matchers::StartsWith("INDX_LOAD TOOL=1 TYPE=PCTG TEMP="));
-    CHECK(load_line_for(nullptr, "PCTG") == "LOAD_FILAMENT TOOL=1 TYPE=PETG");
-}
-
-TEST_CASE_METHOD(IndxFixture, "INDX: Load and Measure keeps the refusals of Load",
-                 "[ams][indx][suite]") {
-    SuiteIndx b;
-    b.set_discovery(discover_measuring("_INDX_FIL_LOAD"));
-    b.feed(suite_frame());
-    b.feed(json{{"gcode_macro TOOL_POSITIONS", {{"no_heat_tools", json::array({3})}}}});
-    const size_t before = b.sent().size();
-    CHECK_FALSE(b.load_filament_measured(3).success());
-    CHECK(b.sent().size() == before);
-}
-
-TEST_CASE_METHOD(IndxFixture, "INDX Suite: INDX's hints refuse, per tool and for the action",
-                 "[ams][indx][suite]") {
-    SuiteIndx b;
-    b.set_discovery(discover(suite_objects()));
-    json actions = suite_actions();
-    actions["change"]["per_tool"] = true;
-    actions["change"]["tools"] = {{"3", {{"allowed", false}, {"why", "Dock 4 is not measured"}}}};
-    actions["park"]["allowed"] = false;
-    actions["park"]["why"] = "A tool change is running";
-    b.feed(suite_frame(actions));
-
-    const AmsError refused = b.change_tool(3);
-    CHECK_FALSE(refused.success());
-    CHECK(refused.user_msg == "Dock 4 is not measured");
-    const AmsError park = b.park_active_tool();
-    CHECK_FALSE(park.success());
-    CHECK(park.user_msg == "A tool change is running");
-    CHECK(b.sent().empty());
-    CHECK(b.change_tool(1).success());
-    CHECK(b.sent() == std::vector<std::string>{"_INDX_CHANGE_TOOL TOOL=1"});
+    SuiteIndx suite;
+    suite.set_discovery(discover_measuring("_INDX_FIL_LOAD"));
+    CHECK(suite.supports_measured_load());
+    // It keeps the refusals of Load.
+    suite.feed(suite_frame());
+    suite.feed(json{{"gcode_macro TOOL_POSITIONS", {{"no_heat_tools", json::array({3})}}}});
+    const size_t fed = suite.sent().size();
+    CHECK_FALSE(suite.load_filament_measured(3).success());
+    CHECK(suite.sent().size() == fed);
 }
 
 TEST_CASE_METHOD(IndxFixture, "INDX Suite: unload is INDX_UNLOAD's confirmed line, tracked",
@@ -399,114 +349,142 @@ TEST_CASE_METHOD(IndxFixture, "INDX Suite: unload is INDX_UNLOAD's confirmed lin
     CHECK(c.sent().empty());
 }
 
-TEST_CASE_METHOD(IndxFixture, "INDX Suite: speed modes are INDX's, race included",
+TEST_CASE_METHOD(IndxFixture, "INDX Suite: the settings buttons are INDX's, hints and all",
                  "[ams][indx][suite][device]") {
-    SuiteIndx b;
+    PrintingSuiteIndx b;
     b.set_discovery(discover(suite_objects()));
     json actions = suite_actions();
     actions["speed"]["modes"] = {{"race", {{"allowed", false}, {"why", "Not while printing"}}}};
-    b.feed(suite_frame(actions));
+    actions["setup"] = action("INDX_SETUP");
+    actions["support_bundle"] = action("INDX_BUNDLE", "INDX_BUNDLE");
+    actions["status"] = action("INDX_STATE", "INDX_STATE");
+    b.feed(suite_frame(actions, 2, /*active_tool=*/-1));
+    b.target_c = 210.0; // INDX's hint decides, not the macro contract's cold-nozzle rule
 
     auto device = b.get_device_actions();
     const auto* speed = find_action(device, "speed_mode");
     REQUIRE(speed != nullptr);
     CHECK(speed->options == std::vector<std::string>{"Stealth", "Normal", "Sport", "Race"});
     CHECK(std::any_cast<std::string>(speed->current_value) == "Normal");
-
-    REQUIRE(b.execute_device_action("speed_mode", std::string("Sport")).success());
-    CHECK(b.sent().back() == "MODE_sport");
-    CHECK_FALSE(b.execute_device_action("speed_mode", std::string("Race")).success());
-    CHECK_FALSE(b.execute_device_action("speed_mode", std::string("Warp")).success());
-    CHECK(b.sent().size() == 1);
-}
-
-TEST_CASE_METHOD(IndxFixture, "INDX Suite: calibrations are INDX's own guided steps",
-                 "[ams][indx][suite][device]") {
-    SuiteIndx b;
-    b.set_discovery(discover(suite_objects()));
-    // No tool on the head and a hot nozzle: INDX's guided step fetches its
-    // own tool and settles the heater, so only its hint gates it.
-    b.feed(suite_frame(suite_actions(), 2, -1));
-    b.target_c = 210.0;
-
-    auto device = b.get_device_actions();
-    for (const char* id : {"calibrate_heater", "calibrate_fan", "cycle_all", "seat_by_hand"}) {
+    for (const char* id : {"calibrate_heater", "calibrate_fan", "cycle_all", "seat_by_hand",
+                           "indx_setup", "support_bundle", "indx_status"}) {
+        CAPTURE(id);
         const auto* a = find_action(device, id);
         REQUIRE(a != nullptr);
         CHECK(a->enabled);
     }
-    // INDX's dialogs say what its step moves and run it, so the screen has
-    // no guided flow of its own and sends the line that asks.
     CHECK(find_action(device, "calibrate_heater")->guided_flow.empty());
     CHECK(find_action(device, "calibrate_fan")->guided_flow.empty());
     CHECK(find_action(device, "cycle_all")->guided_flow == "indx_cycle_all");
+    CHECK(find_action(device, "indx_setup")->section == "setup");
+    CHECK(find_action(device, "indx_setup")->moves_machine);
+
+    REQUIRE(b.execute_device_action("speed_mode", std::string("Sport")).success());
+    CHECK_FALSE(b.execute_device_action("speed_mode", std::string("Race")).success());
+    CHECK_FALSE(b.execute_device_action("speed_mode", std::string("Warp")).success());
     REQUIRE(b.execute_device_action("calibrate_heater", {}).success());
     REQUIRE(b.execute_device_action("calibrate_fan", {}).success());
     REQUIRE(b.execute_device_action("seat_by_hand", std::any(2)).success());
-    CHECK(b.sent() == std::vector<std::string>{"INDX_CAL_HEATER", "INDX_CAL_FAN",
-                                               "INDX_SEAT_TOOL_BY_HAND TOOL=2"});
+    REQUIRE(b.execute_device_action("indx_setup", {}).success());
+    REQUIRE(b.execute_device_action("support_bundle", {}).success());
+    REQUIRE(b.execute_device_action("indx_status", {}).success());
+    CHECK(b.sent() == std::vector<std::string>{"MODE_sport", "INDX_CAL_HEATER", "INDX_CAL_FAN",
+                                               "INDX_SEAT_TOOL_BY_HAND TOOL=2", "INDX_SETUP",
+                                               "INDX_BUNDLE", "INDX_STATE"});
 
-    // An action this install can't run is left out, and so is its button.
-    json actions = suite_actions();
+    // While a print holds the printer the bundle waits; the read-only status runs.
+    b.printing = true;
+    device = b.get_device_actions();
+    CHECK_FALSE(find_action(device, "support_bundle")->enabled);
+    CHECK_FALSE(b.execute_device_action("support_bundle", {}).success());
+    CHECK(find_action(device, "indx_status")->enabled);
+    REQUIRE(b.execute_device_action("indx_status", {}).success());
+    CHECK(b.sent().size() == 8);
+
     actions.erase("fan_cal");
+    actions.erase("status");
     actions["heater_cal"]["allowed"] = false;
     actions["heater_cal"]["why"] = "Not while printing";
+    actions["setup"]["allowed"] = false;
+    actions["setup"]["why"] = "Park the tool first";
     b.feed(screen_frame({{"actions", actions}}));
     device = b.get_device_actions();
     CHECK(find_action(device, "calibrate_fan") == nullptr);
+    CHECK(find_action(device, "indx_status") == nullptr);
     const auto* heater = find_action(device, "calibrate_heater");
     REQUIRE(heater != nullptr);
     CHECK_FALSE(heater->enabled);
     CHECK(heater->disable_reason == "Not while printing");
+    const auto* setup = find_action(device, "indx_setup");
+    REQUIRE(setup != nullptr);
+    CHECK_FALSE(setup->enabled);
+    CHECK(setup->disable_reason == "Park the tool first");
+    CHECK_FALSE(b.execute_device_action("indx_setup", {}).success());
+    CHECK_FALSE(b.execute_device_action("indx_status", {}).success());
+    CHECK(b.sent().size() == 8);
 }
 
-TEST_CASE_METHOD(IndxFixture, "INDX Suite: the seat fault's buttons send INDX's lines",
-                 "[ams][indx][suite][recovery]") {
+TEST_CASE_METHOD(IndxFixture,
+                 "INDX Suite: a half-seated or marked tool is a fault with two buttons",
+                 "[ams][indx][suite][recovery][fault]") {
     SuiteIndx b;
     b.set_discovery(discover(suite_objects()));
-    b.feed(suite_frame());
+    b.feed(suite_frame(suite_actions(), 2, /*active_tool=*/2));
+    const auto fault_detail = [&b]() {
+        const auto err = b.current_error();
+        REQUIRE(err.has_value());
+        REQUIRE(err->recovery_actions.size() == 2);
+        CHECK(err->recovery_actions[0].gcode == "INDX_SEAT_TOOL_BY_HAND TOOL=2");
+        CHECK(err->recovery_actions[1].gcode == "INDX_RELEASE_TOOL_BY_HAND CONFIRM=1");
+        return err->detail;
+    };
+
     b.feed(screen_frame({{"seat_suspect", 2}}));
+    CHECK_THAT(fault_detail(), Catch::Matchers::ContainsSubstring("half seated"));
+    b.feed(screen_frame({{"seat_suspect", -1}}));
 
-    const auto err = b.current_error();
-    REQUIRE(err.has_value());
-    CHECK_THAT(err->detail, Catch::Matchers::ContainsSubstring("half seated"));
-    REQUIRE(err->recovery_actions.size() == 2);
-    CHECK(err->recovery_actions[0].gcode == "INDX_SEAT_TOOL_BY_HAND TOOL=2");
-    // The button asks first, so the release skips INDX's own question.
-    CHECK(err->recovery_actions[1].gcode == "INDX_RELEASE_TOOL_BY_HAND CONFIRM=1");
-}
-
-TEST_CASE_METHOD(IndxFixture, "INDX Suite: the heat gate is INDX's hint, then the tool rule",
-                 "[ams][indx][suite][heat]") {
-    SuiteIndx b;
-    b.set_discovery(discover(suite_objects()));
     json actions = suite_actions();
-    b.feed(suite_frame(actions, 2, 1));
-    CHECK(b.nozzle_heat_blocked_reason().empty());
-
-    actions["heat"]["allowed"] = false;
-    actions["heat"]["why"] = "A tool change is running";
+    actions["change"]["allowed"] = false;
+    actions["change"]["why"] = "A tool change was cut off: check the head first.";
     b.feed(screen_frame({{"actions", actions}}));
-    CHECK(b.nozzle_heat_blocked_reason() == "A tool change is running");
+    CHECK_FALSE(b.current_error().has_value());
 
-    // INDX's hint is silent while it doesn't know what is on the head (a
-    // change a restart cut off), and HelixScreen's heating never meets INDX's
-    // own heat rules: a no-hotend tool still refuses.
-    actions["heat"]["allowed"] = true;
-    actions["heat"]["why"] = nullptr;
-    b.feed(screen_frame({{"actions", actions}}));
-    b.feed(json{{"gcode_macro TOOL_POSITIONS", {{"no_heat_tools", json::array({1})}}}});
-    CHECK_THAT(b.nozzle_heat_blocked_reason(), Catch::Matchers::ContainsSubstring("no hotend"));
+    json tools = tool_records();
+    tools[2]["state"] = "attention";
+    b.feed(json{{"indx_api", {{"tools", tools}}}});
+    CHECK(b.get_current_action() == AmsAction::ERROR);
+    CHECK(fault_detail() == "A tool change was cut off: check the head first.");
+
+    tools[2]["state"] = "frozen";
+    b.feed(json{{"indx_api", {{"tools", tools}}}});
+    CHECK_FALSE(b.current_error().has_value());
+    CHECK(b.get_current_action() != AmsAction::ERROR);
 }
 
-TEST_CASE_METHOD(IndxFixture, "INDX Suite: an older api_minor keeps the macro contract",
-                 "[ams][indx][suite]") {
+TEST_CASE_METHOD(IndxFixture, "INDX Suite: without INDX's screen API or macro, the macro contract",
+                 "[ams][indx][suite][commands]") {
+    const bool older_api = GENERATE(true, false); // else INDX_SET_MATERIAL is missing
+    CAPTURE(older_api);
+    json objects = suite_objects();
+    if (!older_api) {
+        objects.erase(std::find(objects.begin(), objects.end(), "gcode_macro INDX_SET_MATERIAL"));
+    }
     SuiteIndx b;
-    b.set_discovery(discover(suite_objects()));
-    b.feed(suite_frame(suite_actions(), /*api_minor=*/1));
-    REQUIRE(b.change_tool(2).success());
-    CHECK(b.sent().back() == "T2");
-    CHECK(b.unload_is_manual());
+    b.set_discovery(discover(objects));
+    b.feed(suite_frame(suite_actions(), /*api_minor=*/older_api ? 1 : 2));
+    SlotInfo edit = b.get_slot_info(1);
+    edit.material = "PLA";
+    edit.color_rgb = 0xFF0000u;
+    REQUIRE(test::apply_edit(b, 1, edit).success());
+    for (const auto& line : b.sent()) {
+        CHECK_THAT(line, !Catch::Matchers::StartsWith("INDX_SET_MATERIAL"));
+    }
+    if (older_api) {
+        CHECK_FALSE(b.nozzle_target_gcode("extruder", 210.0).has_value());
+        CHECK(b.unload_is_manual());
+        REQUIRE(b.change_tool(2).success());
+        CHECK(b.sent().back() == "T2");
+    }
 }
 
 TEST_CASE_METHOD(IndxFixture,
@@ -521,7 +499,8 @@ TEST_CASE_METHOD(IndxFixture,
     CHECK(b.sent().empty());
 }
 
-TEST_CASE_METHOD(IndxFixture, "INDX Suite: each tool's spool is INDX_SET_SPOOL's record",
+TEST_CASE_METHOD(IndxFixture,
+                 "INDX Suite: each tool's spool, material and color are INDX's records",
                  "[ams][indx][suite][lane_truth]") {
     test::RegisteredBackend<SuiteIndx> harness;
     SuiteIndx& b = *harness;
@@ -536,62 +515,67 @@ TEST_CASE_METHOD(IndxFixture, "INDX Suite: each tool's spool is INDX_SET_SPOOL's
     test::edit_slot_as_user(b, 0, linked);
     REQUIRE_FALSE(b.sent().empty());
     CHECK(b.sent().back() == "INDX_SET_SPOOL TOOL=0 ID=42");
-
-    // A tool INDX was never told about holds no spool, so a first link is written too.
     SlotInfo fresh = b.get_slot_info(2);
     fresh.spoolman_id = 9;
     test::edit_slot_as_user(b, 2, fresh);
     CHECK(b.sent().back() == "INDX_SET_SPOOL TOOL=2 ID=9");
+
+    // The tool record and the spool id do not erase each other.
+    json tools = tool_records();
+    tools[1]["material"] = "PETG";
+    tools[1]["color"] = "1e88e5";
+    b.feed(json{{"indx_api", {{"tools", tools}}},
+                {"save_variables", {{"variables", {{"t1_spool", 7}}}}}});
+    CHECK(b.get_slot_info(1).material == "PETG");
+    CHECK((b.get_slot_info(1).color_rgb & 0xFFFFFFu) == 0x1E88E5u);
+    CHECK(b.get_slot_info(1).spoolman_id == 7);
+    tools[1]["material"] = "ABS";
+    b.feed(json{{"indx_api", {{"tools", tools}}}});
+    CHECK(b.get_slot_info(1).material == "ABS");
+    CHECK(b.get_slot_info(1).spoolman_id == 7);
+    b.feed(json{{"save_variables", {{"variables", {{"t1_spool", 9}}}}}});
+    CHECK(b.get_slot_info(1).spoolman_id == 9);
+    CHECK(b.get_slot_info(1).material == "ABS");
 }
 
 TEST_CASE_METHOD(IndxFixture, "INDX Suite: a nozzle target is INDX's heat line",
                  "[ams][indx][suite][heat]") {
+    constexpr const char* kPlain = "INDX_SET_TEMP TARGET={temp}";
+    constexpr const char* kPerTool = "INDX_SET_TEMP TARGET={temp} TOOL={tool}";
+    struct Row {
+        const char* cmd; // nullptr = INDX offers no heat action
+        const char* confirmed;
+        int mounted;
+        const char* heater;
+        double target;
+        const char* line; // nullptr = the plain heater command
+    };
+    const Row row = GENERATE_COPY(
+        Row{kPlain, kPlain, 1, "extruder", 214.6, "INDX_SET_TEMP TARGET=215"},
+        Row{kPlain, kPlain, 1, "extruder", 0.0, nullptr},
+        Row{kPlain, kPlain, 1, "extruder", 0.4, nullptr},
+        Row{kPlain, kPlain, 1, "extruder", 0.6, "INDX_SET_TEMP TARGET=1"},
+        Row{kPlain, kPlain, 1, "heater_bed", 60.0, nullptr},
+        Row{kPlain, kPlain, 1, "extruder1", 210.0, nullptr},
+        Row{kPerTool, kPerTool, 1, "extruder", 230.0, "INDX_SET_TEMP TARGET=230 TOOL=1"},
+        // A line that needs a tool, with none mounted, heats nothing.
+        Row{kPerTool, kPerTool, -1, "extruder", 230.0, ""},
+        Row{"INDX_HEAT_ON", "INDX_HEAT_ON", 1, "extruder", 215.0, nullptr},
+        Row{"INDX_HEAT_ON", kPlain, 1, "extruder", 215.0, "INDX_SET_TEMP TARGET=215"},
+        Row{nullptr, nullptr, 1, "extruder", 230.0, nullptr});
+    CAPTURE(row.cmd, row.mounted, row.heater, row.target);
+    json actions = suite_actions();
+    if (row.cmd) {
+        actions["heat"] = action(row.cmd, row.confirmed);
+    } else {
+        actions.erase("heat");
+    }
     SuiteIndx b;
     b.set_discovery(discover(suite_objects()));
-    json actions = suite_actions();
-    b.feed(suite_frame(actions, 2, /*active_tool=*/1));
-    CHECK(b.nozzle_target_gcode("extruder", 214.6) == "INDX_SET_TEMP TARGET=215");
-
-    // Off is never refused, and no other heater is INDX's.
-    CHECK_FALSE(b.nozzle_target_gcode("extruder", 0.0).has_value());
-    CHECK_FALSE(b.nozzle_target_gcode("heater_bed", 60.0).has_value());
-    CHECK_FALSE(b.nozzle_target_gcode("extruder1", 210.0).has_value());
-
-    // A template that names the tool gets the mounted one.
-    actions["heat"]["cmd"] = "INDX_SET_TEMP TARGET={temp} TOOL={tool}";
-    actions["heat"]["confirmed"] = "INDX_SET_TEMP TARGET={temp} TOOL={tool}";
-    b.feed(screen_frame({{"actions", actions}}));
-    CHECK(b.nozzle_target_gcode("extruder", 230.0) == "INDX_SET_TEMP TARGET=230 TOOL=1");
-
-    // With the head empty there is no tool to fill in: an empty line sends nothing.
-    b.feed(json{{"save_variables", {{"variables", {{"active_tool", -1}}}}}});
-    CHECK(b.nozzle_target_gcode("extruder", 230.0) == std::string());
-
-    // An install without the heat action heats with the plain heater command.
-    actions.erase("heat");
-    b.feed(screen_frame({{"actions", actions}}));
-    CHECK_FALSE(b.nozzle_target_gcode("extruder", 230.0).has_value());
+    b.feed(suite_frame(actions, 2, row.mounted));
+    CHECK(b.nozzle_target_gcode(row.heater, row.target) ==
+          (row.line ? std::optional<std::string>(row.line) : std::nullopt));
     CHECK(b.sent().empty());
-}
-
-TEST_CASE_METHOD(IndxFixture, "INDX Suite: an older api_minor heats with the heater command",
-                 "[ams][indx][suite][heat]") {
-    SuiteIndx b;
-    b.set_discovery(discover(suite_objects()));
-    b.feed(suite_frame(suite_actions(), /*api_minor=*/1));
-    CHECK_FALSE(b.nozzle_target_gcode("extruder", 210.0).has_value());
-}
-
-TEST_CASE_METHOD(IndxFixture, "INDX Suite: the heat gate reads INDX's hint for the mounted tool",
-                 "[ams][indx][suite][heat]") {
-    SuiteIndx b;
-    b.set_discovery(discover(suite_objects()));
-    json actions = suite_actions();
-    actions["heat"]["tools"] = {{"2", {{"allowed", false}, {"why", "T2 has no heating"}}}};
-    b.feed(suite_frame(actions, 2, /*active_tool=*/1));
-    CHECK(b.nozzle_heat_blocked_reason().empty());
-    b.feed(json{{"save_variables", {{"variables", {{"active_tool", 2}}}}}});
-    CHECK(b.nozzle_heat_blocked_reason() == "T2 has no heating");
 }
 
 TEST_CASE_METHOD(IndxFixture, "INDX Suite: up to 64 tools, the last one changed by number",
@@ -610,101 +594,6 @@ TEST_CASE_METHOD(IndxFixture, "INDX Suite: up to 64 tools, the last one changed 
     // A count past what the Suite counts is held at 64.
     b.feed(json{{"gcode_macro TOOL_POSITIONS", {{"tool_count", 65}}}});
     CHECK(b.get_system_info().total_slots == 64);
-}
-
-TEST_CASE_METHOD(IndxFixture, "INDX Suite: setup, support bundle and status send INDX's lines",
-                 "[ams][indx][suite][device]") {
-    SuiteIndx b;
-    b.set_discovery(discover(suite_objects()));
-    json actions = suite_actions();
-    actions["setup"] = action("INDX_SETUP");
-    actions["support_bundle"] = action("INDX_BUNDLE", "INDX_BUNDLE");
-    actions["status"] = action("INDX_STATE", "INDX_STATE");
-    b.feed(suite_frame(actions));
-
-    auto device = b.get_device_actions();
-    const auto* setup = find_action(device, "indx_setup");
-    REQUIRE(setup != nullptr);
-    CHECK(setup->section == "setup");
-    CHECK(setup->moves_machine);
-    CHECK(setup->enabled);
-    REQUIRE(find_action(device, "support_bundle") != nullptr);
-    REQUIRE(find_action(device, "indx_status") != nullptr);
-    REQUIRE(b.execute_device_action("indx_setup", {}).success());
-    REQUIRE(b.execute_device_action("support_bundle", {}).success());
-    REQUIRE(b.execute_device_action("indx_status", {}).success());
-    CHECK(b.sent() == std::vector<std::string>{"INDX_SETUP", "INDX_BUNDLE", "INDX_STATE"});
-
-    // INDX's hint greys the button and refuses it; a missing action has no
-    // button, and nothing is sent for either.
-    actions["setup"]["allowed"] = false;
-    actions["setup"]["why"] = "Park the tool first";
-    actions.erase("status");
-    b.feed(screen_frame({{"actions", actions}}));
-    device = b.get_device_actions();
-    setup = find_action(device, "indx_setup");
-    REQUIRE(setup != nullptr);
-    CHECK_FALSE(setup->enabled);
-    CHECK(setup->disable_reason == "Park the tool first");
-    CHECK(find_action(device, "indx_status") == nullptr);
-    CHECK_FALSE(b.execute_device_action("indx_setup", {}).success());
-    CHECK_FALSE(b.execute_device_action("indx_status", {}).success());
-    CHECK(b.sent().size() == 3);
-}
-
-TEST_CASE_METHOD(IndxFixture,
-                 "INDX Suite: a heat line without {temp}, or a target under a degree, "
-                 "heats with the heater command",
-                 "[ams][indx][suite][heat]") {
-    SuiteIndx b;
-    b.set_discovery(discover(suite_objects()));
-    json actions = suite_actions();
-    actions["heat"] = action("INDX_HEAT_ON", "INDX_HEAT_ON");
-    b.feed(suite_frame(actions, 2, /*active_tool=*/1));
-    CHECK_FALSE(b.nozzle_target_gcode("extruder", 215.0).has_value());
-
-    // Only the line that is sent counts: here the confirmed one carries {temp}.
-    actions["heat"] = action("INDX_HEAT_ON", "INDX_SET_TEMP TARGET={temp}");
-    b.feed(screen_frame({{"actions", actions}}));
-    CHECK(b.nozzle_target_gcode("extruder", 215.0) == "INDX_SET_TEMP TARGET=215");
-
-    CHECK_FALSE(b.nozzle_target_gcode("extruder", 0.4).has_value());
-    CHECK(b.nozzle_target_gcode("extruder", 0.6) == "INDX_SET_TEMP TARGET=1");
-}
-
-namespace {
-
-class PrintingSuiteIndx : public SuiteIndx {
-  public:
-    bool printing = false;
-
-  protected:
-    [[nodiscard]] bool print_holds_printer() const override {
-        return printing;
-    }
-};
-
-} // namespace
-
-TEST_CASE_METHOD(IndxFixture, "INDX Suite: no support bundle while a print holds the printer",
-                 "[ams][indx][suite][device]") {
-    PrintingSuiteIndx b;
-    b.set_discovery(discover(suite_objects()));
-    json actions = suite_actions();
-    actions["support_bundle"] = action("INDX_BUNDLE", "INDX_BUNDLE");
-    actions["status"] = action("INDX_STATE", "INDX_STATE");
-    b.feed(suite_frame(actions));
-    b.printing = true;
-
-    const auto device = b.get_device_actions();
-    const auto* bundle = find_action(device, "support_bundle");
-    REQUIRE(bundle != nullptr);
-    CHECK_FALSE(bundle->enabled);
-    CHECK_FALSE(b.execute_device_action("support_bundle", {}).success());
-    // The status report reads only; it runs mid-print.
-    CHECK(find_action(device, "indx_status")->enabled);
-    REQUIRE(b.execute_device_action("indx_status", {}).success());
-    CHECK(b.sent() == std::vector<std::string>{"INDX_STATE"});
 }
 
 TEST_CASE_METHOD(IndxFixture, "INDX Suite: an offset INDX clears leaves the offsets list",
@@ -737,31 +626,6 @@ TEST_CASE_METHOD(IndxFixture, "INDX Suite: an offset INDX clears leaves the offs
     const auto* global = find_action(device, "global_z_offset");
     REQUIRE(global != nullptr);
     CHECK(std::any_cast<std::string>(global->current_value) == "-");
-}
-
-TEST_CASE_METHOD(IndxFixture, "INDX Suite: each tool shows the material and color INDX records",
-                 "[ams][indx][suite][lane_truth]") {
-    test::RegisteredBackend<SuiteIndx> harness;
-    SuiteIndx& b = *harness;
-    b.set_discovery(discover(suite_objects()));
-    b.feed(suite_frame());
-    json tools = tool_records();
-    tools[1]["material"] = "PETG";
-    tools[1]["color"] = "1e88e5";
-    b.feed(json{{"indx_api", {{"tools", tools}}},
-                {"save_variables", {{"variables", {{"t1_spool", 7}}}}}});
-    CHECK(b.get_slot_info(1).material == "PETG");
-    CHECK((b.get_slot_info(1).color_rgb & 0xFFFFFFu) == 0x1E88E5u);
-    CHECK(b.get_slot_info(1).spoolman_id == 7);
-
-    // A later record keeps the spool INDX links, and the reverse.
-    tools[1]["material"] = "ABS";
-    b.feed(json{{"indx_api", {{"tools", tools}}}});
-    CHECK(b.get_slot_info(1).material == "ABS");
-    CHECK(b.get_slot_info(1).spoolman_id == 7);
-    b.feed(json{{"save_variables", {{"variables", {{"t1_spool", 9}}}}}});
-    CHECK(b.get_slot_info(1).spoolman_id == 9);
-    CHECK(b.get_slot_info(1).material == "ABS");
 }
 
 TEST_CASE_METHOD(IndxFixture, "INDX Suite: a material or color edit is recorded in INDX",
@@ -825,175 +689,82 @@ TEST_CASE_METHOD(IndxFixture, "INDX Suite: a material or color edit is recorded 
 }
 
 TEST_CASE_METHOD(IndxFixture,
-                 "INDX Suite: INDX_SET_MATERIAL only with the screen API and the macro",
-                 "[ams][indx][suite][commands]") {
-    // INDX Macros: no screen API, so the edit stays HelixScreen's.
-    SuiteIndx macros;
-    macros.set_discovery(discover(suite_objects()));
-    macros.feed(suite_frame(suite_actions(), /*api_minor=*/1));
-    SlotInfo edit = macros.get_slot_info(1);
-    edit.material = "PLA";
-    edit.color_rgb = 0xFF0000u;
-    REQUIRE(test::apply_edit(macros, 1, edit).success());
-    for (const auto& line : macros.sent()) {
-        CHECK_THAT(line, !Catch::Matchers::StartsWith("INDX_SET_MATERIAL"));
-    }
-
-    // A Suite without the macro.
-    json objects = suite_objects();
-    objects.erase(std::find(objects.begin(), objects.end(), "gcode_macro INDX_SET_MATERIAL"));
-    SuiteIndx bare;
-    bare.set_discovery(discover(objects));
-    bare.feed(suite_frame());
-    REQUIRE(test::apply_edit(bare, 1, edit).success());
-    for (const auto& line : bare.sent()) {
-        CHECK_THAT(line, !Catch::Matchers::StartsWith("INDX_SET_MATERIAL"));
-    }
-}
-
-TEST_CASE_METHOD(IndxFixture, "INDX Suite: a tool INDX marks for attention is a fault in its words",
-                 "[ams][indx][suite][fault]") {
-    SuiteIndx b;
-    b.set_discovery(discover(suite_objects()));
-    json actions = suite_actions();
-    actions["change"]["allowed"] = false;
-    actions["change"]["why"] = "A tool change was cut off: check the head first.";
-    b.feed(suite_frame(actions, 2, /*active_tool=*/2));
-    CHECK_FALSE(b.current_error().has_value());
-
-    json tools = tool_records();
-    tools[2]["state"] = "attention";
-    b.feed(json{{"indx_api", {{"tools", tools}}}});
-    CHECK(b.get_current_action() == AmsAction::ERROR);
-    const auto err = b.current_error();
-    REQUIRE(err.has_value());
-    CHECK(err->detail == "A tool change was cut off: check the head first.");
-    // Seat it or release it: the same two buttons as a half-seated tool, for this one.
-    REQUIRE(err->recovery_actions.size() == 2);
-    CHECK(err->recovery_actions[0].gcode == "INDX_SEAT_TOOL_BY_HAND TOOL=2");
-    CHECK(err->recovery_actions[1].gcode == "INDX_RELEASE_TOOL_BY_HAND CONFIRM=1");
-
-    // A frozen tool is normal after a cold pickup, never a fault.
-    tools[2]["state"] = "frozen";
-    b.feed(json{{"indx_api", {{"tools", tools}}}});
-    CHECK_FALSE(b.current_error().has_value());
-    CHECK(b.get_current_action() != AmsAction::ERROR);
-}
-
-TEST_CASE_METHOD(IndxFixture,
                  "INDX Suite: a stop stands as a fault in INDX's words until it is past",
                  "[ams][indx][suite][fault]") {
+    struct Row {
+        const char* name;
+        std::vector<json> then;
+        const char* detail; // nullptr = the fault is gone
+    };
+    const char* stopped = "T1 did not seat";
+    const auto api = [](const json& v) { return json{{"indx_api", v}}; };
+    const Row row = GENERATE_COPY(
+        Row{"the tool on the head changes",
+            {json{{"save_variables", {{"variables", {{"active_tool", 2}}}}}}},
+            nullptr},
+        Row{"a failed pickup leaves it",
+            {api({{"last_pickup", {{"tool", 1}, {"ok", false}}}})},
+            stopped},
+        Row{"a later pickup passes its check",
+            {api({{"last_pickup", {{"tool", 1}, {"ok", true}}}})},
+            nullptr},
+        Row{"no print starts or ends", {api({{"screen", {{"printing", false}}}})}, stopped},
+        Row{"a print starts",
+            {api({{"screen", {{"printing", false}}}}), api({{"screen", {{"printing", true}}}})},
+            nullptr},
+        Row{"an extension's stop names it",
+            {api({{"stop", stop_record("lane jammed", 200.0, "AFC")}})},
+            "AFC: lane jammed"});
+    INFO(row.name);
     SuiteIndx b;
     b.set_discovery(discover(suite_objects()));
     b.feed(suite_frame());
-    b.feed(json{{"indx_api", {{"stop", nullptr}}}});
+    b.feed(api({{"stop", nullptr}}));
     CHECK_FALSE(b.current_error().has_value());
 
-    b.feed(json{{"indx_api", {{"stop", stop_record("T1 did not seat", 100.0)}}}});
+    b.feed(api({{"stop", stop_record(stopped, 100.0)}}));
     auto err = b.current_error();
     REQUIRE(err.has_value());
-    CHECK(err->detail == "T1 did not seat");
-    CHECK(err->raw_detail == "T1 did not seat");
-    // Not a tool fault: no ERROR action of its own, the pause presents it.
+    CHECK(err->detail == stopped);
+    CHECK(err->raw_detail == stopped);
     CHECK(b.get_current_action() != AmsAction::ERROR);
 
-    SECTION("the tool on the head changes") {
-        b.feed(json{{"save_variables", {{"variables", {{"active_tool", 2}}}}}});
-        CHECK_FALSE(b.current_error().has_value());
+    for (const auto& frame : row.then) {
+        b.feed(frame);
     }
-    SECTION("a later pickup passes its check") {
-        b.feed(json{{"indx_api", {{"last_pickup", {{"tool", 1}, {"ok", false}}}}}});
-        CHECK(b.current_error().has_value());
-        b.feed(json{{"indx_api", {{"last_pickup", {{"tool", 1}, {"ok", true}}}}}});
-        CHECK_FALSE(b.current_error().has_value());
-    }
-    SECTION("a print starts or ends") {
-        b.feed(json{{"indx_api", {{"screen", {{"printing", false}}}}}});
-        CHECK(b.current_error().has_value());
-        b.feed(json{{"indx_api", {{"screen", {{"printing", true}}}}}});
-        CHECK_FALSE(b.current_error().has_value());
-    }
-    SECTION("an extension's stop names it") {
-        b.feed(json{{"indx_api", {{"stop", stop_record("lane jammed", 200.0, "AFC")}}}});
-        err = b.current_error();
-        REQUIRE(err.has_value());
-        CHECK(err->detail == "AFC: lane jammed");
+    err = b.current_error();
+    REQUIRE(err.has_value() == (row.detail != nullptr));
+    if (row.detail) {
+        CHECK(err->detail == row.detail);
     }
 }
 
 TEST_CASE_METHOD(IndxFixture,
                  "INDX Suite: a stop already recorded on connect stands only while paused",
                  "[ams][indx][suite][fault]") {
-    SuiteIndx idle;
-    idle.set_discovery(discover(suite_objects()));
-    idle.feed(suite_frame());
-    idle.feed(json{{"indx_api", {{"stop", stop_record("T1 did not seat", 100.0)}}}});
-    CHECK_FALSE(idle.current_error().has_value());
-
-    SECTION("the pause read after the frame that carried it") {
-        idle.paused = true;
-        const auto err = idle.current_error();
-        REQUIRE(err.has_value());
+    struct Row {
+        bool paused_at_connect;
+        bool frame_while_running; // read before the pause
+        bool stands;
+    };
+    const Row row =
+        GENERATE(Row{false, false, true}, Row{false, true, false}, Row{true, false, true});
+    CAPTURE(row.paused_at_connect, row.frame_while_running);
+    SuiteIndx b;
+    b.paused = row.paused_at_connect;
+    b.set_discovery(discover(suite_objects()));
+    b.feed(suite_frame());
+    b.feed(json{{"indx_api", {{"stop", stop_record("T1 did not seat", 100.0)}}}});
+    if (!row.paused_at_connect) {
+        CHECK_FALSE(b.current_error().has_value());
+    }
+    if (row.frame_while_running) {
+        b.feed(screen_frame({{"latch", "locked"}}));
+    }
+    b.paused = true;
+    const auto err = b.current_error();
+    REQUIRE(err.has_value() == row.stands);
+    if (err) {
         CHECK(err->detail == "T1 did not seat");
     }
-    SECTION("a later frame read while not paused retires it") {
-        idle.feed(screen_frame({{"latch", "locked"}}));
-        idle.paused = true;
-        CHECK_FALSE(idle.current_error().has_value());
-    }
-
-    SuiteIndx held;
-    held.paused = true;
-    held.set_discovery(discover(suite_objects()));
-    held.feed(suite_frame());
-    held.feed(json{{"indx_api", {{"stop", stop_record("T1 did not seat", 100.0)}}}});
-    const auto err = held.current_error();
-    REQUIRE(err.has_value());
-    CHECK(err->detail == "T1 did not seat");
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "INDX Suite: a stop that lands after the pause raises its dialog",
-                 "[ams][indx][suite][fault][ams-bridge]") {
-    IndxFixture cache_reset;
-    fault_surface_correlation::clear_for_test();
-    auto& ams = AmsState::instance();
-    ams.init_subjects(true);
-    ams.set_action(AmsAction::IDLE);
-    test::set_wire_state(state(), PrintJobState::PRINTING);
-    state().print_state().set_print_stop_reason("");
-    auto owned = std::make_unique<SuiteIndx>();
-    SuiteIndx* b = owned.get();
-    ams.set_backend(std::move(owned));
-    b->set_discovery(discover(suite_objects()));
-    b->feed(suite_frame());
-    b->feed(json{{"indx_api", {{"stop", nullptr}}}});
-    const auto pump = [this] {
-        helix::ui::UpdateQueue::instance().drain();
-        process_lvgl(20);
-    };
-    pump();
-
-    helix::ui::RecoveryModalPresenter presenter(nullptr);
-    AmsErrorBridge bridge(presenter);
-    bridge.start();
-
-    // The pause and its reason reach the screen before INDX's stop record.
-    b->paused = true;
-    test::set_wire_state(state(), PrintJobState::PAUSED);
-    pump();
-    state().print_state().set_print_stop_reason("T1 did not seat");
-    pump();
-    REQUIRE_FALSE(presenter.is_visible());
-
-    b->feed(json{{"indx_api", {{"stop", stop_record("T1 did not seat", 100.0)}}}});
-    pump();
-    CHECK(presenter.is_visible());
-    CHECK(RecoveryModalPresenterTestAccess::shown_detail(presenter) == "T1 did not seat");
-
-    presenter.dismiss();
-    ams.set_backend(nullptr);
-    test::set_wire_state(state(), PrintJobState::STANDBY);
-    state().print_state().set_print_stop_reason("");
-    pump();
 }

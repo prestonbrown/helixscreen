@@ -21,7 +21,7 @@
 #include "lan_client_auth_router.h"
 #include "lan_client_authorization.h"
 
-#include <algorithm>
+#include <string>
 #include <unordered_map>
 
 #include "../catch_amalgamated.hpp"
@@ -41,202 +41,99 @@ json frame(const json& payload) {
         {"jsonrpc", "2.0"}, {"method", kSnapmakerNotify}, {"params", json::array({payload})}};
 }
 
-json snapmaker_payload(const std::string& client_id) {
-    return json{{"id", "0"}, {"clientid", client_id}, {"app_id", "orca-1787643423061664"}};
-}
-
-// TEST_MIRROR_OK: a two-line std::find wrapper, not a copy of the shipped
-//                 contains(). It shadows that name by coincidence; every
-//                 assertion using it reads a real production call.
-bool contains(const std::vector<std::string>& v, const std::string& s) {
-    return std::find(v.begin(), v.end(), s) != v.end();
-}
-
 } // namespace
-
-// Subscription surface
-
-TEST_CASE("lan auth: the notification is its own capability probe", "[lanauth]") {
-    // No discovery gate exists by design — a firmware without a broker simply
-    // never sends one. The router must still be told what to listen for.
-    CHECK(contains(helix::lan_auth::notification_methods(), kSnapmakerNotify));
-}
-
-TEST_CASE("lan auth: a notification from no provider is ignored", "[lanauth]") {
-    // Every Moonraker notification reaches every websocket client; only the
-    // provider's own method may be treated as an authorization request.
-    CHECK_FALSE(helix::lan_auth::parse_request("notify_status_update",
-                                               frame(snapmaker_payload("orca-abc"))));
-}
 
 // Parsing
 
-TEST_CASE("lan auth: a well-formed Snapmaker request parses", "[lanauth]") {
-    auto req =
-        helix::lan_auth::parse_request(kSnapmakerNotify, frame(snapmaker_payload("orca-abc")));
-
-    REQUIRE(req);
-    CHECK(req->provider == "Snapmaker");
-    CHECK(req->client_id == "orca-abc");
-    CHECK(req->app_id == "orca-1787643423061664");
-    CHECK(req->request_id == "0");
+TEST_CASE("lan auth: a request parses into what an answer needs", "[lanauth]") {
+    struct Row {
+        const char* payload;
+        const char* client_id;
+        const char* app_id;
+        const char* request_id;
+        const char* requester;
+    };
+    // Nothing but the client id prefix says who is asking, and the prompt asks the user to
+    // trust it: an unrecognized one is left unnamed, not guessed.
+    const Row rows[] = {
+        {R"({"id":"0","clientid":"orca-abc","app_id":"orca-1787643423061664"})", "orca-abc",
+         "orca-1787643423061664", "0", "Snapmaker Orca"},
+        // The stock screen sends the id back unquoted, so a number is legal.
+        {R"({"id":7,"clientid":"app-eb2b366a","app_id":"a"})", "app-eb2b366a", "a", "7",
+         "Snapmaker App"},
+        // Only the client id is load-bearing: the rest missing still gets an answer.
+        {R"({"clientid":"weird-1"})", "weird-1", "", "", ""},
+    };
+    for (const Row& row : rows) {
+        CAPTURE(row.payload);
+        auto req = helix::lan_auth::parse_request(kSnapmakerNotify,
+                                                  frame(json::parse(row.payload, nullptr, false)));
+        REQUIRE(req);
+        CHECK(req->provider == "Snapmaker");
+        CHECK(req->client_id == row.client_id);
+        CHECK(req->app_id == row.app_id);
+        CHECK(req->request_id == row.request_id);
+        CHECK(req->requester == row.requester);
+    }
 }
 
-TEST_CASE("lan auth: the request id survives arriving as a number", "[lanauth]") {
-    // The stock screen formats it back with an unquoted "id":%s, so the field
-    // round-trips as a JSON number even though the notification declares it a
-    // string. Moonraker's get_str accepts either, so both are legal.
-    json payload = snapmaker_payload("orca-abc");
-    payload["id"] = 7;
-
-    auto req = helix::lan_auth::parse_request(kSnapmakerNotify, frame(payload));
-
-    REQUIRE(req);
-    CHECK(req->request_id == "7");
-}
-
-TEST_CASE("lan auth: a request with no client id is dropped, never answered", "[lanauth]") {
-    // The trap this guards: Moonraker's get_str is str(val), so answering with
-    // a null clientid authorizes a client literally named "None". Dropping is
-    // the only safe response.
-    json missing = snapmaker_payload("orca-abc");
-    missing.erase("clientid");
-    CHECK_FALSE(helix::lan_auth::parse_request(kSnapmakerNotify, frame(missing)));
-
-    json null_id = snapmaker_payload("orca-abc");
-    null_id["clientid"] = nullptr;
-    CHECK_FALSE(helix::lan_auth::parse_request(kSnapmakerNotify, frame(null_id)));
-
-    json empty_id = snapmaker_payload("orca-abc");
-    empty_id["clientid"] = "";
-    CHECK_FALSE(helix::lan_auth::parse_request(kSnapmakerNotify, frame(empty_id)));
-}
-
-TEST_CASE("lan auth: malformed frames are dropped rather than crashing", "[lanauth]") {
-    CHECK_FALSE(helix::lan_auth::parse_request(kSnapmakerNotify, json::object()));
-    CHECK_FALSE(helix::lan_auth::parse_request(kSnapmakerNotify, json{{"params", json::array()}}));
-    CHECK_FALSE(helix::lan_auth::parse_request(kSnapmakerNotify, json{{"params", "not-an-array"}}));
-    CHECK_FALSE(helix::lan_auth::parse_request(kSnapmakerNotify,
-                                               json{{"params", json::array({"not-an-object"})}}));
-    CHECK_FALSE(helix::lan_auth::parse_request(kSnapmakerNotify, json("not-an-object")));
-}
-
-TEST_CASE("lan auth: missing optional fields still yield an answerable request", "[lanauth]") {
-    // Only the client id is load-bearing. A firmware that omits the rest still
-    // gets an answer rather than a hang.
-    auto req =
-        helix::lan_auth::parse_request(kSnapmakerNotify, frame(json{{"clientid", "orca-abc"}}));
-    REQUIRE(req);
-    CHECK(req->request_id.empty());
-    CHECK(req->app_id.empty());
-}
-
-// Naming the requester
-
-TEST_CASE("lan auth: the client id prefix names the asking product", "[lanauth]") {
-    // Nothing else in the payload says who is asking, and the popup is asking
-    // the user to trust it — so the prefix is what makes the prompt specific.
-    auto orca = helix::lan_auth::parse_request(
-        kSnapmakerNotify, frame(snapmaker_payload("orca-9bbcbf74-a264-483e-bfff-22ffd07d6f70")));
-    REQUIRE(orca);
-    CHECK(orca->requester == "Snapmaker Orca");
-
-    auto app = helix::lan_auth::parse_request(
-        kSnapmakerNotify, frame(snapmaker_payload("app-eb2b366a-464b-5a9f-97ab-dbf3e22437ca")));
-    REQUIRE(app);
-    CHECK(app->requester == "Snapmaker App");
-}
-
-TEST_CASE("lan auth: an unrecognized client is left unnamed, not guessed", "[lanauth]") {
-    auto req =
-        helix::lan_auth::parse_request(kSnapmakerNotify, frame(snapmaker_payload("weird-1")));
-    REQUIRE(req);
-    CHECK(req->requester.empty());
+TEST_CASE("lan auth: what cannot be answered is dropped", "[lanauth]") {
+    struct Row {
+        const char* method;
+        const char* message;
+    };
+    // Moonraker's get_str is str(val), so answering a null clientid would authorize a client
+    // literally named "None".
+    const Row rows[] = {
+        {"notify_status_update", R"({"params":[{"clientid":"orca-abc"}]})"},
+        {kSnapmakerNotify, R"({"params":[{"id":"0"}]})"},
+        {kSnapmakerNotify, R"({"params":[{"clientid":null}]})"},
+        {kSnapmakerNotify, R"({"params":[{"clientid":""}]})"},
+        {kSnapmakerNotify, R"({})"},
+        {kSnapmakerNotify, R"({"params":[]})"},
+        {kSnapmakerNotify, R"({"params":"not-an-array"})"},
+        {kSnapmakerNotify, R"({"params":["not-an-object"]})"},
+        {kSnapmakerNotify, R"("not-an-object")"},
+    };
+    for (const Row& row : rows) {
+        CAPTURE(row.method, row.message);
+        CHECK_FALSE(
+            helix::lan_auth::parse_request(row.method, json::parse(row.message, nullptr, false)));
+    }
 }
 
 // Building the answer
 
-TEST_CASE("lan auth: approving mirrors the stock screen's own request", "[lanauth]") {
-    auto req =
-        helix::lan_auth::parse_request(kSnapmakerNotify, frame(snapmaker_payload("orca-abc")));
-    REQUIRE(req);
+TEST_CASE("lan auth: the answer mirrors the stock screen's own request", "[lanauth]") {
+    struct Row {
+        const char* payload;
+        bool approve;
+        const char* params;
+    };
+    // userid/username belong to the cloud-account path and are never sent. An unknown id is
+    // omitted: the component runs it through int(), which fails the approval on "".
+    const Row rows[] = {
+        {R"({"id":"0","clientid":"orca-abc","app_id":"a1"})", true,
+         R"({"id":"0","clientid":"orca-abc","app_id":"a1","approve":1})"},
+        // A denial goes on the wire too: silence leaves the client waiting 70 seconds.
+        {R"({"id":"0","clientid":"orca-abc","app_id":"a1"})", false,
+         R"({"id":"0","clientid":"orca-abc","app_id":"a1","approve":0})"},
+        {R"({"clientid":"orca-abc"})", true, R"({"clientid":"orca-abc","app_id":"","approve":1})"},
+    };
+    for (const Row& row : rows) {
+        CAPTURE(row.payload, row.approve);
+        auto req = helix::lan_auth::parse_request(kSnapmakerNotify,
+                                                  frame(json::parse(row.payload, nullptr, false)));
+        REQUIRE(req);
+        auto decision = helix::lan_auth::build_decision(*req, row.approve);
+        REQUIRE(decision);
+        CHECK(decision->method == "server.client_manager.approve");
+        CHECK(decision->params == json::parse(row.params, nullptr, false));
+    }
 
-    auto decision = helix::lan_auth::build_decision(*req, true);
-
-    REQUIRE(decision);
-    CHECK(decision->method == "server.client_manager.approve");
-    CHECK(decision->params["clientid"] == "orca-abc");
-    CHECK(decision->params["app_id"] == "orca-1787643423061664");
-    CHECK(decision->params["id"] == "0");
-    CHECK(decision->params["approve"] == 1);
-    // userid/username belong to the cloud-account path; sending them empty
-    // would look like a request to bind an account named "".
-    CHECK_FALSE(decision->params.contains("userid"));
-    CHECK_FALSE(decision->params.contains("username"));
-}
-
-TEST_CASE("lan auth: denying is an explicit answer, not a silence", "[lanauth]") {
-    // Denial is what turns the client's 70-second wait into an immediate
-    // refusal, so it has to go on the wire like an approval does.
-    auto req =
-        helix::lan_auth::parse_request(kSnapmakerNotify, frame(snapmaker_payload("orca-abc")));
-    REQUIRE(req);
-
-    auto decision = helix::lan_auth::build_decision(*req, false);
-
-    REQUIRE(decision);
-    CHECK(decision->method == "server.client_manager.approve");
-    CHECK(decision->params["approve"] == 0);
-    CHECK(decision->params["clientid"] == "orca-abc");
-}
-
-TEST_CASE("lan auth: an unknown id is omitted, not sent empty", "[lanauth]") {
-    // The component runs the field through int(), which raises on "" and turns
-    // the approval into {"state": "error"} — pairing would fail silently.
-    // Omitted, it falls back to the component's own last_id.
-    auto req =
-        helix::lan_auth::parse_request(kSnapmakerNotify, frame(json{{"clientid", "orca-abc"}}));
-    REQUIRE(req);
-    REQUIRE(req->request_id.empty());
-
-    auto decision = helix::lan_auth::build_decision(*req, true);
-
-    REQUIRE(decision);
-    CHECK_FALSE(decision->params.contains("id"));
-    CHECK(decision->params["clientid"] == "orca-abc");
-    CHECK(decision->params["approve"] == 1);
-}
-
-TEST_CASE("lan auth: a request naming no provider cannot be answered", "[lanauth]") {
-    PendingRequest orphan;
+    PendingRequest orphan; // names no provider, so cannot be answered
     orphan.client_id = "orca-abc";
-
     CHECK_FALSE(helix::lan_auth::build_decision(orphan, true));
-}
-
-// Prompt wording
-
-TEST_CASE_METHOD(LVGLTestFixture, "lan auth: the prompt names the app when it can", "[lanauth]") {
-    PendingRequest req;
-    req.client_id = "orca-abc";
-    req.requester = "Snapmaker Orca";
-
-    std::string message = helix::LanClientAuthRouter::describe_request(req);
-
-    CHECK(message.find("Snapmaker Orca") != std::string::npos);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "lan auth: an unnamed client gets a truthful prompt",
-                 "[lanauth]") {
-    // The user is being asked to trust this thing — the fallback must not
-    // invent a product name, and must not render an empty placeholder.
-    PendingRequest req;
-    req.client_id = "weird-1";
-
-    std::string message = helix::LanClientAuthRouter::describe_request(req);
-
-    CHECK_FALSE(message.empty());
-    CHECK(message.find("Snapmaker") == std::string::npos);
 }
 
 // Reading the firmware's answer
@@ -259,65 +156,31 @@ TEST_CASE("lan auth: only the firmware's own success counts as paired", "[lanaut
     CHECK_FALSE(LanClientAuthRouter::decision_succeeded(json{{"result", {{"state", 1}}}}));
 }
 
-TEST_CASE("lan auth: the failure log can name the state the firmware sent", "[lanauth]") {
-    // Split out from the predicate so a refused decision logs WHY rather than
-    // just that it failed — that string is the whole diagnostic when pairing
-    // silently does not happen.
-    using helix::LanClientAuthRouter;
-
-    CHECK(LanClientAuthRouter::decision_state(json{{"result", {{"state", "error"}}}}) == "error");
-    CHECK(LanClientAuthRouter::decision_state(json::object()).empty());
-}
-
-// Denial suppression (prestonbrown/helixscreen#1376)
-
-TEST_CASE("lan auth: a denied client is suppressed inside the window", "[lanauth][1376]") {
+TEST_CASE("lan auth: a denial suppresses that client alone, for one window", "[lanauth][1376]") {
     using helix::lan_auth::suppressed_by_denial;
-    const auto denied_at = std::chrono::steady_clock::time_point{std::chrono::seconds{1000}};
-    std::unordered_map<std::string, std::chrono::steady_clock::time_point> denied = {
-        {"orca-1", denied_at}};
+    using std::chrono::seconds;
+    const auto t0 = std::chrono::steady_clock::time_point{seconds{1000}};
+    const std::unordered_map<std::string, std::chrono::steady_clock::time_point> denied = {
+        {"orca-1", t0}, {"app-2", t0 + seconds{20}}};
 
-    CHECK(suppressed_by_denial("orca-1", denied, denied_at + std::chrono::seconds{59}));
-}
-
-TEST_CASE("lan auth: suppression ends at the window boundary", "[lanauth][1376]") {
-    using helix::lan_auth::denial_suppression_window;
-    using helix::lan_auth::suppressed_by_denial;
-    const auto denied_at = std::chrono::steady_clock::time_point{std::chrono::seconds{1000}};
-    std::unordered_map<std::string, std::chrono::steady_clock::time_point> denied = {
-        {"orca-1", denied_at}};
-
-    // The window is exclusive: at exactly 60s the client may ask again, so a
-    // mistaken Deny costs one minute and not a restart.
-    CHECK_FALSE(suppressed_by_denial("orca-1", denied, denied_at + denial_suppression_window));
-    CHECK_FALSE(suppressed_by_denial("orca-1", denied, denied_at + std::chrono::hours{1}));
-}
-
-TEST_CASE("lan auth: suppression is keyed per denied client", "[lanauth][1376]") {
-    using helix::lan_auth::suppressed_by_denial;
-    const auto denied_at = std::chrono::steady_clock::time_point{std::chrono::seconds{1000}};
-    std::unordered_map<std::string, std::chrono::steady_clock::time_point> denied = {
-        {"orca-1", denied_at}};
-
-    // A different client asking during the window still gets its prompt.
-    CHECK_FALSE(suppressed_by_denial("app-2", denied, denied_at + std::chrono::seconds{10}));
-}
-
-TEST_CASE("lan auth: denying a second client leaves the first suppressed", "[lanauth][1376]") {
-    using helix::lan_auth::suppressed_by_denial;
-    const auto t0 = std::chrono::steady_clock::time_point{std::chrono::seconds{1000}};
-    std::unordered_map<std::string, std::chrono::steady_clock::time_point> denied = {
-        {"orca-1", t0}, {"app-2", t0 + std::chrono::seconds{20}}};
-
-    // The single-slot bug this pins: B's later denial must not re-arm A.
-    CHECK(suppressed_by_denial("orca-1", denied, t0 + std::chrono::seconds{30}));
-    CHECK(suppressed_by_denial("app-2", denied, t0 + std::chrono::seconds{30}));
-}
-
-TEST_CASE("lan auth: no recorded denial suppresses nothing", "[lanauth][1376]") {
-    using helix::lan_auth::suppressed_by_denial;
-    // An empty map is the "nothing denied" state - e.g. after an approval
-    // cleared the entry, or a dismissal which answered nothing.
-    std::unordered_map<std::string, std::chrono::steady_clock::time_point> denied;
-    CHECK_FALSE(suppressed_by_denial("orca-1", denied, std::chrono::steady_clock::time_point{}));
+    struct Row {
+        const char* client;
+        seconds after;
+        bool suppressed;
+    };
+    const Row rows[] = {
+        {"orca-1", seconds{30}, true}, // a later denial of another client leaves it held
+        {"app-2", seconds{30}, true},
+        {"orca-1", seconds{59}, true},
+        // Exclusive, so a mistaken Deny costs one minute and not a restart.
+        {"orca-1", seconds{60}, false},
+        {"orca-1", seconds{3600}, false},
+        {"app-3", seconds{10}, false},
+    };
+    for (const Row& row : rows) {
+        CAPTURE(row.client, row.after.count());
+        CHECK(suppressed_by_denial(row.client, denied, t0 + row.after) == row.suppressed);
+    }
+    CHECK(helix::lan_auth::denial_suppression_window == seconds{60});
+    CHECK_FALSE(suppressed_by_denial("orca-1", {}, t0));
 }

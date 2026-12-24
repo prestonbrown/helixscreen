@@ -139,8 +139,7 @@
 # pre-push skips the quality sweep when it pushes exactly that commit. A
 # result set for the commit that is not all PASS removes its stamp.
 #
-# Outside this gate: [.] (nightly), the goldens (nightly and
-# local-only), build.yml's telemetry-worker vitest
+# Outside this gate: [.] (nightly), build.yml's telemetry-worker vitest
 # (server/telemetry-worker: `npm install && npm test`), and every ESP32
 # firmware compile: CI's esp32-build job is the ESP32 check.
 set -uo pipefail
@@ -162,6 +161,8 @@ CI_SHARDS=${CI_SHARDS:-8}
 CI_SHARD_TIMEOUT=${CI_SHARD_TIMEOUT:-600}
 LAND_GATE_LOGDIR=${LAND_GATE_LOGDIR:-build/land-gate}
 LAND_GATE_STEP_TIMEOUT=${LAND_GATE_STEP_TIMEOUT:-3600}
+# Seconds between checks while one lane waits on another.
+LAND_GATE_POLL=${LAND_GATE_POLL:-1}
 # Every finished gate appends "<epoch> <seconds> <PASS|FAIL> <sweeps where>
 # <judged SHA, +dirty when it was> <base SHA> <step>=<STATUS>:<seconds>...",
 # machine-wide, so the next one can say how long it will take from what gates
@@ -387,7 +388,7 @@ bats_halves() {
     local without=0 needs=0
     bats_half without || without=$?
     if [ -n "${APP_LANE_PID:-}" ]; then
-        while [ ! -f "$ROWS_DIR/app-build" ] && kill -0 "$APP_LANE_PID" 2>/dev/null; do sleep 1; done
+        while [ ! -f "$ROWS_DIR/app-build" ] && kill -0 "$APP_LANE_PID" 2>/dev/null; do sleep "$LAND_GATE_POLL"; done
     fi
     bats_half needs || needs=$?
     local rc
@@ -404,13 +405,12 @@ bats_halves() {
 # the sweep. It compiles against the headers splash-link's libhv build rewrites,
 # so splash-link waits for quality's row, or for the unit lane to die without one.
 wait_for_local_quality() {
-    local waited=0 pid=""
+    local t0=$SECONDS pid=""
     [ "$SWEEP_WHERE" = local ] || return 0
-    while [ ! -f "$ROWS_DIR/quality" ] && [ "$waited" -lt "$LAND_GATE_STEP_TIMEOUT" ]; do
+    while [ ! -f "$ROWS_DIR/quality" ] && [ $((SECONDS - t0)) -lt "$LAND_GATE_STEP_TIMEOUT" ]; do
         [ -n "$pid" ] || pid=$(cat "$UNIT_LANE_PIDFILE" 2>/dev/null || true)
         if [ -n "$pid" ] && ! kill -0 "$pid" 2>/dev/null; then break; fi
-        sleep 1
-        waited=$((waited + 1))
+        sleep "$LAND_GATE_POLL"
     done
 }
 
@@ -764,6 +764,19 @@ fi
 echo "→ plan: $(plan_mode) ($(wc -l <"$CHANGED_LIST" | tr -d ' ') changed path(s) since ${GATE_BASE:0:10}; HELIX_GATE_FULL=1 runs everything)"
 awk -F'\t' '$1 !~ /^#/ { printf "    %-17s %-6s  %s\n", $1, $2, $3 }' "$PLAN" 2>/dev/null
 
+# Test growth is judged before any lane starts, so an over-budget batch costs a
+# second. Only main carries the budget: a release line takes ports as they come.
+# A train stacked on one that has not landed names it in TEST_GROWTH_BASE, so it
+# answers for its own commits only.
+growth_base=${TEST_GROWTH_BASE:-$GATE_BASE}
+if [ -z "$RERUN" ] && [ -z "${LAND_GATE_CHANGED_FILE:-}" ] && [ -n "$growth_base" ] &&
+    { [ -n "${TEST_GROWTH_BASE:-}" ] || git merge-base --is-ancestor "$growth_base" origin/main 2>/dev/null; }; then
+    if ! "$(dirname "$SELF")/check_test_growth.sh" "$growth_base"; then
+        echo "LAND GATE: FAIL ($judged)"
+        exit 1
+    fi
+fi
+
 # The app build applies patches/ to the submodules while bats, the freshness
 # checks and a test-host C++ run's copy of the tree already read them. Applied
 # first, every lane sees fully patched submodules; with the stamp current it is
@@ -968,7 +981,7 @@ start_lane bats
 
 # A local C++ run waits for the app build: two makes in one tree race on its
 # objects and stamps.
-while [ ! -f "$ROWS_DIR/app-build" ] && kill -0 "$APP_LANE_PID" 2>/dev/null; do sleep 1; done
+while [ ! -f "$ROWS_DIR/app-build" ] && kill -0 "$APP_LANE_PID" 2>/dev/null; do sleep "$LAND_GATE_POLL"; done
 if [ "$SWEEP_WHERE" = local ]; then
     start_lane unit
     echo "${PIDS[-1]}" >"$UNIT_LANE_PIDFILE"

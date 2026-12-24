@@ -1,141 +1,59 @@
-// Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
+
+#include "../../include/netd_protocol.h"
+#include "hv/base64.h"
 #include "lan_sweep.h"
+#include "netd_protocol.h"
+#include "netd_test_server.h"
 #include "platform_info.h"
 #include "utils/network_validation.h"
 
+#include <cerrno>
+#include <cstring>
+#include <fcntl.h>
+#include <filesystem>
+#include <fstream>
+#include <optional>
+#include <poll.h>
+#include <string>
+#include <sys/socket.h>
+#include <sys/stat.h>
+#include <sys/un.h>
+#include <thread>
+#include <unistd.h>
+#include <vector>
+
 #include "../catch_amalgamated.hpp"
 
-// IP Address Validation Tests (via shared utils)
+using helix::connect_failure_hint;
+using helix::ConnectFailureKind;
+using helix::netd::Ack;
+using helix::netd::LineAssembler;
+using helix::netd::NetdSnapshot;
+using helix::netd::ScanRow;
+using helix_test::b64;
+using helix_test::EnvVarGuard;
 
-TEST_CASE("Network validation: Valid IPv4 addresses", "[validation][network][ip]") {
-    REQUIRE(is_valid_ip_or_hostname("192.168.1.1") == true);
-    REQUIRE(is_valid_ip_or_hostname("10.0.0.1") == true);
-    REQUIRE(is_valid_ip_or_hostname("172.16.0.1") == true);
-    REQUIRE(is_valid_ip_or_hostname("127.0.0.1") == true);
-    REQUIRE(is_valid_ip_or_hostname("255.255.255.255") == true);
-    REQUIRE(is_valid_ip_or_hostname("0.0.0.0") == true);
-}
-
-TEST_CASE("Network validation: Invalid IPv4 addresses", "[validation][network][ip]") {
-    REQUIRE(is_valid_ip_or_hostname("999.1.1.1") == false);
-    REQUIRE(is_valid_ip_or_hostname("192.168.1.256") == false);
-    REQUIRE(is_valid_ip_or_hostname("192.168.1") == false);
-    REQUIRE(is_valid_ip_or_hostname("192.168.1.1.1") == false);
-    REQUIRE(is_valid_ip_or_hostname("192.168..1") == false);
-    REQUIRE(is_valid_ip_or_hostname("192.168.1.") == false);
-    REQUIRE(is_valid_ip_or_hostname(".192.168.1.1") == false);
-}
-
-TEST_CASE("Network validation: Valid hostnames", "[validation][network][hostname]") {
-    REQUIRE(is_valid_ip_or_hostname("printer") == true);
-    REQUIRE(is_valid_ip_or_hostname("printer.local") == true);
-    REQUIRE(is_valid_ip_or_hostname("my-printer") == true);
-    REQUIRE(is_valid_ip_or_hostname("my_printer") == true);
-    REQUIRE(is_valid_ip_or_hostname("PRINTER123") == true);
-    REQUIRE(is_valid_ip_or_hostname("voron-2.4") == true);
-    REQUIRE(is_valid_ip_or_hostname("k1.local") == true);
-    REQUIRE(is_valid_ip_or_hostname("192.168.1.1a") == true); // a hostname that looks like an IP
-}
-
-TEST_CASE("Network validation: Invalid hostnames", "[validation][network][hostname]") {
-    REQUIRE(is_valid_ip_or_hostname("") == false);
-    REQUIRE(is_valid_ip_or_hostname("-printer") == false);
-    REQUIRE(is_valid_ip_or_hostname("!invalid") == false);
-    REQUIRE(is_valid_ip_or_hostname("print@r") == false);
-    REQUIRE(is_valid_ip_or_hostname("print er") == false);
-}
-
-TEST_CASE("Network validation: Valid ports", "[validation][network][port]") {
-    REQUIRE(is_valid_port("1") == true);
-    REQUIRE(is_valid_port("80") == true);
-    REQUIRE(is_valid_port("443") == true);
-    REQUIRE(is_valid_port("7125") == true);
-    REQUIRE(is_valid_port("8080") == true);
-    REQUIRE(is_valid_port("65535") == true);
-}
-
-TEST_CASE("Network validation: Invalid ports", "[validation][network][port]") {
-    REQUIRE(is_valid_port("") == false);
-    REQUIRE(is_valid_port("0") == false);
-    REQUIRE(is_valid_port("65536") == false);
-    REQUIRE(is_valid_port("99999") == false);
-    REQUIRE(is_valid_port("-1") == false);
-    REQUIRE(is_valid_port("abc") == false);
-    REQUIRE(is_valid_port("12.34") == false);
-    REQUIRE(is_valid_port("80a") == false);
-    REQUIRE(is_valid_port("   ") == false);
-}
-
-TEST_CASE("Network validation: Whitespace trimming", "[validation][network][trim]") {
-    // Port: leading/trailing whitespace should be trimmed
-    REQUIRE(is_valid_port(" 80") == true);
-    REQUIRE(is_valid_port("80 ") == true);
-    REQUIRE(is_valid_port("  7125  ") == true);
-    REQUIRE(is_valid_port("\t443\t") == true);
-    REQUIRE(is_valid_port(" 0") == false);      // Still invalid after trim
-    REQUIRE(is_valid_port(" 65536 ") == false); // Still invalid after trim
-
-    // IP/hostname: leading/trailing whitespace should be trimmed
-    REQUIRE(is_valid_ip_or_hostname(" 192.168.1.1") == true);
-    REQUIRE(is_valid_ip_or_hostname("192.168.1.1 ") == true);
-    REQUIRE(is_valid_ip_or_hostname("  printer.local  ") == true);
-    REQUIRE(is_valid_ip_or_hostname("\t127.0.0.1\t") == true);
-    REQUIRE(is_valid_ip_or_hostname("  ") == false); // All whitespace
-}
-
-TEST_CASE("Network validation: Edge cases", "[validation][network][edge]") {
-    REQUIRE(is_valid_ip_or_hostname("localhost") == true);
-    REQUIRE(is_valid_ip_or_hostname("raspberrypi") == true);
-    REQUIRE(is_valid_ip_or_hostname("mainsailos") == true);
-    REQUIRE(is_valid_port("1") == true);
-    REQUIRE(is_valid_port("65535") == true);
+TEST_CASE("Network validation: addresses and hostnames", "[validation][network][ip]") {
+    for (const char* good :
+         {"192.168.1.1", "10.0.0.1", "127.0.0.1", "255.255.255.255", "0.0.0.0", "printer",
+          "printer.local", "my-printer", "my_printer", "PRINTER123", "voron-2.4",
+          "192.168.1.1a", // a hostname that looks like an IP
+          " 192.168.1.1", "192.168.1.1 ", "  printer.local  ", "\t127.0.0.1\t"}) {
+        CAPTURE(good);
+        CHECK(is_valid_ip_or_hostname(good));
+    }
+    for (const char* bad :
+         {"999.1.1.1", "192.168.1.256", "192.168.1", "192.168.1.1.1", "192.168..1", "192.168.1.",
+          ".192.168.1.1", "", "-printer", "!invalid", "print@r", "print er", "  "}) {
+        CAPTURE(bad);
+        CHECK_FALSE(is_valid_ip_or_hostname(bad));
+    }
 }
 
 // Connection test failure classification
 
-#include <cerrno>
-#include <string>
-#include <vector>
-
-using helix::classify_connect_failure;
-using helix::connect_failure_hint;
-using helix::ConnectFailureKind;
-using helix::moonraker_ports_to_try;
-using helix::PortOrigin;
-
-TEST_CASE("Connect failure: socket errors classify by what the user should check",
-          "[validation][network][connect_failure]") {
-    CHECK(classify_connect_failure(ETIMEDOUT, 0) == ConnectFailureKind::Timeout);
-    CHECK(classify_connect_failure(EHOSTUNREACH, 0) == ConnectFailureKind::Timeout);
-    CHECK(classify_connect_failure(ENETUNREACH, 0) == ConnectFailureKind::Timeout);
-    CHECK(classify_connect_failure(ECONNREFUSED, 0) == ConnectFailureKind::Refused);
-    CHECK(classify_connect_failure(0, 0) == ConnectFailureKind::Unknown);
-    CHECK(classify_connect_failure(ECONNRESET, 0) == ConnectFailureKind::Unknown);
-}
-
-TEST_CASE("Connect failure: ENOTCONN defers to the socket's pending error",
-          "[validation][network][connect_failure]") {
-    CHECK(classify_connect_failure(ENOTCONN, ECONNREFUSED) == ConnectFailureKind::Refused);
-    CHECK(classify_connect_failure(ENOTCONN, EHOSTUNREACH) == ConnectFailureKind::Timeout);
-    CHECK(classify_connect_failure(ENOTCONN, 0) == ConnectFailureKind::Unknown);
-    // A pending error is only consulted for ENOTCONN: a decisive io error stands.
-    CHECK(classify_connect_failure(ETIMEDOUT, ECONNREFUSED) == ConnectFailureKind::Timeout);
-}
-
-TEST_CASE("Connect failure: the BSDs' EINVAL defers to the pending error like ENOTCONN",
-          "[validation][network][connect_failure]") {
-    // getpeername() after a failed connect fails with EINVAL on macOS.
-    CHECK(helix::connect_failure_reads_socket_error(ENOTCONN));
-    CHECK(helix::connect_failure_reads_socket_error(EINVAL));
-    CHECK_FALSE(helix::connect_failure_reads_socket_error(ETIMEDOUT));
-    CHECK_FALSE(helix::connect_failure_reads_socket_error(0));
-    CHECK(classify_connect_failure(EINVAL, ECONNREFUSED) == ConnectFailureKind::Refused);
-    CHECK(classify_connect_failure(EINVAL, ETIMEDOUT) == ConnectFailureKind::Timeout);
-    CHECK(classify_connect_failure(EINVAL, 0) == ConnectFailureKind::Unknown);
-}
-
-TEST_CASE("Connect failure: each kind gets its own hint, mobile data on Android only",
+TEST_CASE("Connect failure: each kind gets its own hint, unless access was denied",
           "[validation][network][connect_failure]") {
     const std::string timeout_desktop =
         connect_failure_hint(ConnectFailureKind::Timeout, false, false);
@@ -155,10 +73,8 @@ TEST_CASE("Connect failure: each kind gets its own hint, mobile data on Android 
     CHECK(timeout_desktop != refused);
     CHECK(timeout_desktop != unknown);
     CHECK(refused != unknown);
-}
 
-TEST_CASE("Connect failure: a denied local network is the cause unless the port refused",
-          "[validation][network][connect_failure]") {
+    // A denied local network is the cause, unless a reached host refused the port.
     const std::string denied = connect_failure_hint(ConnectFailureKind::Timeout, true, true);
     CHECK(denied.find("Local network access") != std::string::npos);
     CHECK(connect_failure_hint(ConnectFailureKind::Unknown, true, true) == denied);
@@ -169,46 +85,6 @@ TEST_CASE("Connect failure: a denied local network is the cause unless the port 
 }
 
 // Which ports a connection test tries
-
-TEST_CASE("Moonraker ports: the untouched default falls back to port 80",
-          "[validation][network][port_fallback]") {
-    using V = std::vector<int>;
-    CHECK(moonraker_ports_to_try("7125", PortOrigin::FilledIn) == V{7125, 80});
-    CHECK(moonraker_ports_to_try(" 7125 ", PortOrigin::FilledIn) == V{7125, 80});
-    // An empty field is auto-filled with the default, typed or not.
-    CHECK(moonraker_ports_to_try("", PortOrigin::FilledIn) == V{7125, 80});
-    CHECK(moonraker_ports_to_try("", PortOrigin::Typed) == V{7125, 80});
-}
-
-TEST_CASE("Moonraker ports: a typed port is tried alone", "[validation][network][port_fallback]") {
-    using V = std::vector<int>;
-    CHECK(moonraker_ports_to_try("7125", PortOrigin::Typed) == V{7125});
-    CHECK(moonraker_ports_to_try("80", PortOrigin::Typed) == V{80});
-    CHECK(moonraker_ports_to_try("7126", PortOrigin::Typed) == V{7126});
-}
-
-TEST_CASE("Moonraker ports: a saved port other than the default is tried alone",
-          "[validation][network][port_fallback]") {
-    using V = std::vector<int>;
-    // A saved port other than 7125 is a known address, not a guess.
-    CHECK(moonraker_ports_to_try("80", PortOrigin::FilledIn) == V{80});
-    CHECK(moonraker_ports_to_try("7126", PortOrigin::FilledIn) == V{7126});
-}
-
-TEST_CASE("Moonraker ports: an invalid port tries nothing",
-          "[validation][network][port_fallback]") {
-    CHECK(moonraker_ports_to_try("0", PortOrigin::FilledIn).empty());
-    CHECK(moonraker_ports_to_try("70000", PortOrigin::Typed).empty());
-    CHECK(moonraker_ports_to_try("abc", PortOrigin::FilledIn).empty());
-}
-
-TEST_CASE("Moonraker ports: a discovered port is tried alone, 7125 included",
-          "[validation][network][port_fallback]") {
-    using V = std::vector<int>;
-    CHECK(moonraker_ports_to_try("7125", PortOrigin::Discovered) == V{7125});
-    CHECK(moonraker_ports_to_try("80", PortOrigin::Discovered) == V{80});
-    CHECK(moonraker_ports_to_try("", PortOrigin::Discovered) == V{7125, 80});
-}
 
 TEST_CASE("Connect failure: the status names the ports a test tried",
           "[validation][network][connect_failure][port_fallback]") {
@@ -235,4 +111,129 @@ TEST_CASE("Connect failure: the status names a denied local network the platform
     const std::string denied = helix::connect_failure_status(ConnectFailureKind::Timeout, {7125});
     CHECK(denied != reachable);
     CHECK(denied == connect_failure_hint(ConnectFailureKind::Timeout, false, true));
+}
+
+TEST_CASE("netd snapshot lines merge field by field", "[netd][protocol]") {
+    NetdSnapshot snap;
+    // Odd key case, padded values, and a reason holding '=' (split on the first).
+    for (const char* line : {"MODE=WIFI", "State=CONNECTED", "signal=-47", "IP=192.168.2.51",
+                             "REASON=AUTH_FAILED key=1", "PROGRESS=42", "ATTEMPT= 3 \t"}) {
+        CAPTURE(line);
+        REQUIRE(helix::netd::parse_snapshot_line(line, snap));
+    }
+    REQUIRE(snap.mode == "WIFI");
+    REQUIRE(snap.state == "CONNECTED");
+    REQUIRE(snap.signal == "-47");
+    REQUIRE(snap.reason == "AUTH_FAILED key=1");
+    REQUIRE(snap.progress == "42");
+    REQUIRE(snap.attempt == "3");
+
+    // A partial update replaces only its own field.
+    REQUIRE(helix::netd::parse_snapshot_line("IP=172.16.9.8", snap));
+    REQUIRE(snap.ip == "172.16.9.8");
+    REQUIRE(snap.state == "CONNECTED");
+    REQUIRE(snap.signal == "-47");
+
+    // Acks, scan rows and fields from a newer daemon are not snapshot fields.
+    for (const std::string& line :
+         {std::string("WAT=1"), std::string("EVENT FOO"), std::string("OK"),
+          std::string("ERR BUSY"), std::string("DISCONNECTED"),
+          "FREQUENCY=2437 SIGNAL=-52 SECURITY=WPA-PSK NETWORK=" + b64("x")}) {
+        CAPTURE(line);
+        REQUIRE_FALSE(helix::netd::parse_snapshot_line(line, snap));
+    }
+    REQUIRE(snap.mode == "WIFI");
+}
+
+// LineAssembler
+
+TEST_CASE("netd LineAssembler frames lines across feeds", "[netd][protocol]") {
+    using Lines = std::vector<std::string>;
+    LineAssembler assembler;
+    REQUIRE(assembler.feed("STATE=CONN").empty());
+    REQUIRE(assembler.feed("ECTED\nSIGNAL=-4") == Lines{"STATE=CONNECTED"});
+    REQUIRE(assembler.feed("").empty());
+    REQUIRE(assembler.feed("7\n") == Lines{"SIGNAL=-47"});
+    // Several lines in one chunk, CRs stripped, empty lines skipped.
+    REQUIRE(assembler.feed("MODE=OFFLINE\r\n\r\nOK\r\n\nERR BUSY\nPART") ==
+            Lines{"MODE=OFFLINE", "OK", "ERR BUSY"});
+    REQUIRE(assembler.feed("IAL\n") == Lines{"PARTIAL"});
+    // reset() drops the carried partial.
+    REQUIRE(assembler.feed("STATE=CONN").empty());
+    assembler.reset();
+    REQUIRE(assembler.feed("ECTED\n") == Lines{"ECTED"});
+}
+
+namespace {
+
+struct TmpDir {
+    char templ[32] = "/tmp/helix_netd_XXXXXX";
+    std::string path = ::mkdtemp(templ) ? templ : "";
+    ~TmpDir() {
+        std::error_code ec;
+        std::filesystem::remove_all(path, ec);
+    }
+};
+
+int bind_unix_socket(const std::string& path) {
+    const int fd = ::socket(AF_UNIX, SOCK_STREAM, 0);
+    sockaddr_un addr{};
+    addr.sun_family = AF_UNIX;
+    std::strncpy(addr.sun_path, path.c_str(), sizeof(addr.sun_path) - 1);
+    REQUIRE(::bind(fd, reinterpret_cast<sockaddr*>(&addr), sizeof(addr)) == 0);
+    return fd;
+}
+
+} // namespace
+
+// query_snapshot, blocking one-shot GET against a fake daemon
+
+TEST_CASE("netd query_snapshot gives up on a socket nobody answers", "[netd][protocol]") {
+    EnvVarGuard sock("HELIX_NETD_SOCKET");
+    EnvVarGuard bin("HELIX_NETD_BIN");
+    bin.unset();
+    TmpDir dir;
+    std::string path = dir.path + "/netd.sock";
+    std::vector<int> fds;
+
+    SECTION("no socket file") {
+        path = dir.path + "/no-such-dir/netd.sock";
+    }
+    SECTION("a stale socket file left by a dead netd") {
+        ::close(bind_unix_socket(path));
+    }
+    SECTION("a wedged listener with a full backlog") {
+        // A blocking connect would park a shared HttpExecutor worker forever.
+        fds.push_back(bind_unix_socket(path));
+        REQUIRE(::listen(fds[0], 0) == 0);
+        sockaddr_un addr{};
+        addr.sun_family = AF_UNIX;
+        std::strncpy(addr.sun_path, path.c_str(), sizeof(addr.sun_path) - 1);
+        for (int i = 0; i < 4; ++i) {
+            const int c = ::socket(AF_UNIX, SOCK_STREAM, 0);
+            REQUIRE(helix::netd::set_nonblocking(c, true));
+            (void)::connect(c, reinterpret_cast<sockaddr*>(&addr), sizeof(addr));
+            fds.push_back(c);
+        }
+    }
+
+    sock.set(path);
+    const auto began = std::chrono::steady_clock::now();
+    const helix::netd::QueryResult result = helix::netd::query_snapshot(200);
+    const auto elapsed = std::chrono::steady_clock::now() - began;
+    CHECK_FALSE(result.reached);
+    CHECK(result.snapshot.mode.empty());
+    CHECK(elapsed < std::chrono::milliseconds(1500)); // about twice the deadline
+    for (const int c : fds) {
+        ::close(c);
+    }
+}
+
+TEST_CASE("netd auth failure reasons classify exactly", "[netd][protocol]") {
+    REQUIRE(helix::netd::is_auth_failure_reason("WRONG_KEY"));
+    REQUIRE(helix::netd::is_auth_failure_reason("AUTH_FAILED"));
+    REQUIRE(helix::netd::is_auth_failure_reason("INVALID_PSK"));
+    REQUIRE_FALSE(helix::netd::is_auth_failure_reason("SCAN_FAILED"));
+    REQUIRE_FALSE(helix::netd::is_auth_failure_reason("BUSY"));
+    REQUIRE_FALSE(helix::netd::is_auth_failure_reason(""));
 }

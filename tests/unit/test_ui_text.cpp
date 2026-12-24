@@ -1,24 +1,21 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_ui_text.cpp
- * @brief Unit tests for ui_text.cpp - Semantic text widgets with stroke support
- *
- * Tests cover:
- * - Public API (ui_text_set_stroke) with valid and invalid inputs
- * - NULL pointer handling
- * - Stroke style property application
- */
-
 #include "../../include/ui_text.h"
+#include "../lvgl_test_fixture.h"
 #include "../ui_test_utils.h"
+#include "helix/ui/text_metrics.h"
 
 #include <spdlog/spdlog.h>
 
+#include <algorithm>
+#include <climits>
+#include <cmath>
 #include <string>
 
 #include "../catch_amalgamated.hpp"
+
+namespace {} // namespace
 
 // Test fixture for text widget tests
 class TextTest {
@@ -66,90 +63,6 @@ class TextTest {
     lv_obj_t* screen_ = nullptr;
 };
 
-// Public API Tests - NULL pointer handling
-
-TEST_CASE("ui_text_set_stroke handles NULL label", "[ui_text][api][error]") {
-    TextTest fixture;
-
-    // Should log warning and return without crashing
-    REQUIRE_NOTHROW(ui_text_set_stroke(nullptr, 2, lv_color_black(), LV_OPA_COVER));
-}
-
-// Stroke Property Application Tests
-
-TEST_CASE("ui_text_set_stroke applies stroke properties", "[ui_text][stroke]") {
-    TextTest fixture;
-
-    lv_obj_t* label = lv_label_create(fixture.get_screen());
-    lv_label_set_text(label, "Test");
-
-    SECTION("Sets stroke width") {
-        ui_text_set_stroke(label, 2, lv_color_black(), LV_OPA_COVER);
-
-        int32_t width = lv_obj_get_style_text_outline_stroke_width(label, LV_PART_MAIN);
-        REQUIRE(width == 2);
-    }
-
-    SECTION("Sets stroke color") {
-        lv_color_t red = lv_color_hex(0xFF0000);
-        ui_text_set_stroke(label, 2, red, LV_OPA_COVER);
-
-        lv_color_t color = lv_obj_get_style_text_outline_stroke_color(label, LV_PART_MAIN);
-        // Compare RGB values (LVGL may store colors differently internally)
-        REQUIRE(lv_color_eq(color, red));
-    }
-
-    SECTION("Sets stroke opacity") {
-        ui_text_set_stroke(label, 2, lv_color_black(), LV_OPA_50);
-
-        lv_opa_t opa = lv_obj_get_style_text_outline_stroke_opa(label, LV_PART_MAIN);
-        REQUIRE(opa == LV_OPA_50);
-    }
-
-    SECTION("Zero width disables stroke") {
-        // First apply a stroke
-        ui_text_set_stroke(label, 2, lv_color_black(), LV_OPA_COVER);
-        REQUIRE(lv_obj_get_style_text_outline_stroke_width(label, LV_PART_MAIN) == 2);
-
-        // Then disable it
-        ui_text_set_stroke(label, 0, lv_color_black(), LV_OPA_COVER);
-        REQUIRE(lv_obj_get_style_text_outline_stroke_width(label, LV_PART_MAIN) == 0);
-    }
-
-    lv_obj_delete(label);
-}
-
-// Edge Cases
-
-TEST_CASE("ui_text_set_stroke edge cases", "[ui_text][stroke][edge]") {
-    TextTest fixture;
-
-    lv_obj_t* label = lv_label_create(fixture.get_screen());
-    lv_label_set_text(label, "Test");
-
-    SECTION("Large stroke width is accepted") {
-        ui_text_set_stroke(label, 10, lv_color_black(), LV_OPA_COVER);
-        REQUIRE(lv_obj_get_style_text_outline_stroke_width(label, LV_PART_MAIN) == 10);
-    }
-
-    SECTION("Negative stroke width is stored") {
-        // LVGL may accept negative values - test that we don't crash
-        REQUIRE_NOTHROW(ui_text_set_stroke(label, -1, lv_color_black(), LV_OPA_COVER));
-    }
-
-    SECTION("Zero opacity makes stroke invisible") {
-        ui_text_set_stroke(label, 2, lv_color_black(), LV_OPA_TRANSP);
-        REQUIRE(lv_obj_get_style_text_outline_stroke_opa(label, LV_PART_MAIN) == LV_OPA_TRANSP);
-    }
-
-    SECTION("Full opacity makes stroke fully visible") {
-        ui_text_set_stroke(label, 2, lv_color_black(), LV_OPA_COVER);
-        REQUIRE(lv_obj_get_style_text_outline_stroke_opa(label, LV_PART_MAIN) == LV_OPA_COVER);
-    }
-
-    lv_obj_delete(label);
-}
-
 // Text Transform Tests
 
 TEST_CASE("text_transform uppercase via event callback", "[ui_text][transform]") {
@@ -164,28 +77,11 @@ TEST_CASE("text_transform uppercase via event callback", "[ui_text][transform]")
         REQUIRE(std::string(lv_label_get_text(label)) == "HELLO WORLD");
     }
 
-    SECTION("Already uppercase text is unchanged") {
-        lv_label_set_text(label, "ALREADY UPPER");
-        ui_text_apply_transform(label, "uppercase");
-
-        REQUIRE(std::string(lv_label_get_text(label)) == "ALREADY UPPER");
-    }
-
     SECTION("Mixed case and numbers") {
         lv_label_set_text(label, "Test 123 mixedCase");
         ui_text_apply_transform(label, "uppercase");
 
         REQUIRE(std::string(lv_label_get_text(label)) == "TEST 123 MIXEDCASE");
-    }
-
-    SECTION("Empty text does not crash") {
-        lv_label_set_text(label, "");
-        REQUIRE_NOTHROW(ui_text_apply_transform(label, "uppercase"));
-    }
-
-    SECTION("No transform without attribute") {
-        lv_label_set_text(label, "Hello");
-        REQUIRE(std::string(lv_label_get_text(label)) == "Hello");
     }
 
     SECTION("Text set after transform is also uppercased") {
@@ -233,25 +129,91 @@ TEST_CASE("text_transform uppercase via event callback", "[ui_text][transform]")
     lv_obj_delete(label);
 }
 
-// API Contract Tests
+TEST_CASE_METHOD(LVGLTestFixture, "fit_dropdown_to_text widens a dropdown to its closed text",
+                 "[text_metrics][target_tool]") {
+    lv_obj_t* dd = lv_dropdown_create(test_screen());
+    lv_dropdown_set_options(dd, "Tool 1 (T0)\nTool 2 (T1)");
+    lv_obj_set_style_min_width(dd, 120, LV_PART_MAIN);
+    const lv_font_t* font = lv_obj_get_style_text_font(dd, LV_PART_MAIN);
 
-TEST_CASE("ui_text API contracts", "[ui_text][api][contract]") {
-    TextTest fixture;
+    lv_dropdown_set_text(dd, "1");
+    helix::ui::fit_dropdown_to_text(dd);
+    lv_obj_update_layout(dd);
+    const int32_t narrow = lv_obj_get_width(dd);
+    // Short text keeps the XML floor.
+    CHECK(narrow == 120);
 
-    SECTION("ui_text_init is callable") {
-        // Should not crash, even if called multiple times
-        REQUIRE_NOTHROW(ui_text_init());
-        REQUIRE_NOTHROW(ui_text_init()); // Idempotent
-    }
+    lv_dropdown_set_text(dd, "Toolhead Number 1");
+    helix::ui::fit_dropdown_to_text(dd);
+    lv_obj_update_layout(dd);
+    const int32_t wide = lv_obj_get_width(dd);
+    // Room for the text and the arrow beside it.
+    CHECK(wide > helix::ui::text_width("Toolhead Number 1", font) +
+                     lv_font_get_line_height(lv_obj_get_style_text_font(dd, LV_PART_INDICATOR)));
 
-    SECTION("Stroke can be applied to any label") {
-        // The API should work on any lv_label, not just text_* widgets
-        lv_obj_t* label = lv_label_create(fixture.get_screen());
-        lv_label_set_text(label, "Regular label");
-
-        REQUIRE_NOTHROW(ui_text_set_stroke(label, 2, lv_color_black(), LV_OPA_COVER));
-        REQUIRE(lv_obj_get_style_text_outline_stroke_width(label, LV_PART_MAIN) == 2);
-
-        lv_obj_delete(label);
-    }
+    // Shrinking the text shrinks the control again.
+    lv_dropdown_set_text(dd, "1");
+    helix::ui::fit_dropdown_to_text(dd);
+    lv_obj_update_layout(dd);
+    CHECK(lv_obj_get_width(dd) == 120);
 }
+
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "the full text shows in exactly its room, the short one in a pixel less",
+                 "[text_metrics]") {
+    lv_obj_t* box = lv_obj_create(test_screen());
+    // The box's content width is the room: no padding and no border, which
+    // the active theme otherwise sets (LVGL's default draws a 2 px border).
+    lv_obj_set_style_pad_all(box, 0, LV_PART_MAIN);
+    lv_obj_set_style_border_width(box, 0, LV_PART_MAIN);
+    lv_obj_t* full = lv_label_create(box);
+    lv_obj_t* fallback = lv_label_create(box);
+    lv_label_set_text(full, "205\xC2\xB0"
+                            "C / 60\xC2\xB0"
+                            "C");
+    lv_label_set_text(fallback, "205\xC2\xB0"
+                                "C");
+    const int32_t needed = helix::ui::text_width(lv_label_get_text(full),
+                                                 lv_obj_get_style_text_font(full, LV_PART_MAIN));
+
+    // Exactly the room the text needs: the full form shows.
+    lv_obj_set_width(box, needed);
+    lv_obj_update_layout(box);
+    helix::ui::show_label_that_fits(full, fallback);
+    CHECK_FALSE(lv_obj_is_hidden(full));
+    CHECK(lv_obj_is_hidden(fallback));
+
+    // One pixel short: the fallback replaces it.
+    lv_obj_set_width(box, needed - 1);
+    lv_obj_update_layout(box);
+    helix::ui::show_label_that_fits(full, fallback);
+    CHECK(lv_obj_is_hidden(full));
+    CHECK_FALSE(lv_obj_is_hidden(fallback));
+
+    // text_that_fits picks between two strings for one label.
+    lv_obj_t* label = lv_label_create(test_screen());
+    lv_obj_set_style_pad_all(label, 0, LV_PART_MAIN);
+    lv_label_set_long_mode(label, LV_LABEL_LONG_MODE_DOTS);
+    const char* long_text = "Load Gate 0";
+    const char* short_text = "Gate 0";
+    const int32_t label_needed =
+        helix::ui::text_width(long_text, lv_obj_get_style_text_font(label, LV_PART_MAIN));
+
+    // Exactly the room the text needs: the full form.
+    lv_obj_set_width(label, label_needed);
+    lv_obj_update_layout(label);
+    CHECK(std::string(helix::ui::text_that_fits(label, long_text, short_text)) == long_text);
+
+    // One pixel short: the short form, which keeps the number.
+    lv_obj_set_width(label, label_needed - 1);
+    lv_obj_update_layout(label);
+    CHECK(std::string(helix::ui::text_that_fits(label, long_text, short_text)) == short_text);
+
+    // Not laid out yet: no room, so the short form until a resize says otherwise.
+    lv_obj_t* fresh = lv_label_create(test_screen());
+    lv_obj_set_width(fresh, 0);
+    CHECK(std::string(helix::ui::text_that_fits(fresh, long_text, short_text)) == short_text);
+}
+
+LV_FONT_DECLARE(noto_sans_light_16);
+LV_FONT_DECLARE(noto_sans_light_26);

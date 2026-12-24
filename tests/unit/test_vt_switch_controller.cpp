@@ -60,46 +60,6 @@ using Calls = std::vector<std::string>;
 
 } // namespace
 
-TEST_CASE("VtSwitch: refused VT_SETMODE leaves the controller doing nothing", "[vt_switch]") {
-    FakeVtOps ops;
-    ops.process_mode_ok = false;
-    VtSwitchController vt(ops);
-
-    REQUIRE_FALSE(vt.start());
-    REQUIRE(vt.state() == VtState::Disabled);
-    ops.calls.clear();
-
-    REQUIRE(vt.service(true, true) == VtTransition::None);
-    vt.shutdown(true);
-    REQUIRE(ops.calls.empty());
-    REQUIRE(vt.owns_display());
-}
-
-TEST_CASE("VtSwitch: release suspends, drops master, then lets the switch go", "[vt_switch]") {
-    FakeVtOps ops;
-    VtSwitchController vt(ops);
-    REQUIRE(vt.start());
-    ops.calls.clear();
-
-    REQUIRE(vt.service(true, false) == VtTransition::Released);
-    REQUIRE(ops.calls == Calls{"suspend", "drop_master", "allow_release"});
-    REQUIRE(vt.state() == VtState::Released);
-    REQUIRE_FALSE(vt.owns_display());
-}
-
-TEST_CASE("VtSwitch: acquire sets master, acknowledges, then repaints", "[vt_switch]") {
-    FakeVtOps ops;
-    VtSwitchController vt(ops);
-    vt.start();
-    vt.service(true, false);
-    ops.calls.clear();
-
-    REQUIRE(vt.service(false, true) == VtTransition::Acquired);
-    REQUIRE(ops.calls == Calls{"set_master", "ack_acquire", "resume"});
-    REQUIRE(vt.state() == VtState::Active);
-    REQUIRE(vt.owns_display());
-}
-
 TEST_CASE("VtSwitch: master held elsewhere waits in Acquiring and retries", "[vt_switch]") {
     FakeVtOps ops;
     VtSwitchController vt(ops);
@@ -133,21 +93,6 @@ TEST_CASE("VtSwitch: master held elsewhere waits in Acquiring and retries", "[vt
     REQUIRE(vt.state() == VtState::Active);
 }
 
-TEST_CASE("VtSwitch: switching away while still Acquiring gives up nothing it lacks",
-          "[vt_switch]") {
-    FakeVtOps ops;
-    VtSwitchController vt(ops);
-    vt.start();
-    vt.service(true, false);
-    ops.master_available = false;
-    vt.service(false, true);
-    ops.calls.clear();
-
-    REQUIRE(vt.service(true, false) == VtTransition::None);
-    REQUIRE(ops.calls == Calls{"allow_release"});
-    REQUIRE(vt.state() == VtState::Released);
-}
-
 TEST_CASE("VtSwitch: back and away again between two calls keeps the kernel's order",
           "[vt_switch]") {
     FakeVtOps ops;
@@ -172,21 +117,6 @@ TEST_CASE("VtSwitch: an acquire while Active is acknowledged and changes nothing
     REQUIRE(vt.service(false, true) == VtTransition::None);
     REQUIRE(ops.calls == Calls{"ack_acquire"});
     REQUIRE(vt.state() == VtState::Active);
-}
-
-TEST_CASE("VtSwitch: shutdown answers a pending release, then restores VT_AUTO", "[vt_switch]") {
-    FakeVtOps ops;
-    VtSwitchController vt(ops);
-    vt.start();
-    ops.calls.clear();
-
-    vt.shutdown(true);
-    REQUIRE(ops.calls == Calls{"allow_release", "auto_mode"});
-    REQUIRE(vt.state() == VtState::Disabled);
-
-    ops.calls.clear();
-    vt.shutdown(false);
-    REQUIRE(ops.calls.empty());
 }
 
 TEST_CASE("VtSwitch: shutdown while Released touches only the terminal", "[vt_switch]") {

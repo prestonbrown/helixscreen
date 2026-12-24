@@ -160,7 +160,7 @@ Each phase is independently testable. Phase 3 can proceed against a mocked agent
 ## 6. Testing
 
 - **Sidecar (Python):** unit-test backend selection, debounce state machine (N-consecutive), bed reference-diff thresholding (synthetic occupied/empty frames), and agent-event payload shape. Record a short fixture clip of a real spaghetti failure for regression.
-- **`SidecarSource` (C++):** mirror `tests/unit/test_detection_source.cpp` — feed synthetic `notify_agent_event` payloads, assert `DetectionEvent` mapping (kind, confidence set, attributable, already_paused). Tag thread/WS tests `[slow]` ([L052]). Capability/`available()` gating via the existing `apply_objects_list_for_test`-style seam.
+- **`SidecarSource` (C++):** mirror `tests/unit/test_detection_settings.cpp` — feed synthetic `notify_agent_event` payloads, assert `DetectionEvent` mapping (kind, confidence set, attributable, already_paused). Tag thread/WS tests `[slow]` ([L052]). Capability/`available()` gating via the existing `apply_objects_list_for_test`-style seam.
 - **On-device:** validate on the project Voron with a Coral; confirm self-pause fires, agent event surfaces the modal, backstop triggers if pause is suppressed.
 
 ---

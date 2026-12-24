@@ -110,11 +110,6 @@ class UpdateCheckerTestAccess {
         c.install_state_->restart_action = std::move(action);
     }
 
-    /// Mark an install as running (or not) without running install.sh.
-    static void set_installing(UpdateChecker& c, bool installing) {
-        c.install_state_->installing.store(installing);
-    }
-
     /// True while a recheck of a fresh self-restart sentinel is scheduled.
     static bool sentinel_cleanup_pending(const UpdateChecker& c) {
         return c.sentinel_cleanup_timer_ != nullptr;
@@ -208,11 +203,6 @@ class UpdateCheckerTestAccess {
         c.cached_info_ = std::move(info);
     }
 
-    /// The plan do_install() runs when it is asked for on the main thread.
-    static UpdateChecker::InstallPlan plan_for_main_thread(UpdateChecker& c) {
-        return c.make_install_plan();
-    }
-
     /// Where the release-list GitHub fallbacks ask; empty restores GitHub's API.
     static void set_github_releases_url(UpdateChecker& c, const std::string& url) {
         c.github_releases_url_ = url;
@@ -260,13 +250,6 @@ class UpdateCheckerTestAccess {
     /// before restarting itself. A test with no main loop sets it short.
     static void set_restart_marshal_timeout_ms(UpdateChecker& c, uint32_t ms) {
         c.restart_marshal_timeout_ms_ = ms;
-    }
-
-    /// perform_update_restart() is once-only (the worker's backstop races the
-    /// marshalled main-thread call). Reset it so a second test can run the
-    /// sequence again.
-    static void reset_restart_state(UpdateChecker& c) {
-        c.install_state_->restart_initiated.store(false);
     }
 
     /// Every install setting a case may change through the seams above, and the

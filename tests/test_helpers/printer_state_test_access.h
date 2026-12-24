@@ -49,12 +49,6 @@ class PrinterPrintStateTestAccess {
     static bool has_preparing_watchdog(const PrinterPrintState& pps) {
         return pps.preparing_watchdog_ != nullptr;
     }
-
-    /// Mark the layer counters as coming from real slicer/Moonraker fields
-    /// rather than being derived from the progress fraction.
-    static void set_has_real_layer_data(PrinterPrintState& pps, bool value) {
-        pps.has_real_layer_data_ = value;
-    }
 };
 
 class PrinterProfileStateTestAccess {
@@ -134,24 +128,6 @@ class PrinterStateTestAccess {
         ps.capability_overrides_.clear_overrides();
     }
 
-    /// Every domain member, in declaration order.
-    static std::vector<const void*> domain_members(PrinterState& ps) {
-        return {&ps.temperature_state(),
-                &ps.motion_state(),
-                &ps.fan_state(),
-                &ps.print_state(),
-                &ps.capabilities_state(),
-                &ps.plugin_status_state(),
-                &ps.calibration_state(),
-                &ps.hardware_validation_state(),
-                &ps.composite_visibility_state(),
-                &ps.timelapse_state(),
-                &ps.network_state(),
-                &ps.versions_state(),
-                &ps.excluded_objects_state(),
-                &ps.profile_state()};
-    }
-
     /// The live discovery, writable: what a discovery pass would have stored, without
     /// set_hardware()'s capability derivation.
     static PrinterDiscovery& discovery(PrinterState& ps) {
@@ -167,10 +143,6 @@ class PrinterStateTestAccess {
     /// arm of a strategy branch.
     static void pin_z_offset_strategy(PrinterState& ps, ZOffsetCalibrationStrategy strategy) {
         PrinterProfileStateTestAccess::pin_strategy(ps.profile_state(), strategy);
-    }
-
-    static PrinterPrintState& get_print_state(PrinterState& ps) {
-        return ps.print_state();
     }
 
     /// Non-const temperature state (temperature_state() returns a const ref;
@@ -197,15 +169,9 @@ class PrinterStateTestAccess {
         ps.merge_firmware_option_defaults(std::move(defaults));
     }
 
-    /// Recompute has_any_preprint_options after a set_option_set(); the
-    /// aggregate follows the option count, which the injection above skips.
-    static void refresh_option_visibility(PrinterState& ps) {
-        ps.update_gcode_modification_visibility();
-    }
-
     /// Pin a capability override without going through settings.json, for tests
     /// that need one specific override arm. The config-load path has its own
-    /// coverage in test_capability_overrides.cpp; this is the wiring-level lever.
+    /// coverage in test_capability_matrix.cpp; this is the wiring-level lever.
     static void set_capability_override(PrinterState& ps, const std::string& name,
                                         OverrideState state) {
         ps.capability_overrides_.set_override(name, state);
@@ -220,7 +186,7 @@ class PrinterStateTestAccess {
      * blocking op is under way" means one that has already outlasted that window,
      * so back-date the transition rather than sleeping. Use this instead of
      * writing the subject directly; the settle behaviour itself is covered in
-     * test_idle_timeout_busy.cpp.
+     * test_idle_behavior.cpp.
      */
     static void set_sustained_idle_timeout_printing(PrinterState& ps, bool on) {
         lv_subject_set_int(ps.calibration_state().get_idle_timeout_printing_subject(), on ? 1 : 0);

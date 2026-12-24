@@ -19,6 +19,8 @@
 #include <algorithm>
 #include <optional>
 #include <string>
+#include <utility>
+#include <vector>
 
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"
@@ -65,96 +67,86 @@ std::optional<std::string> fan_for(const TachMap& map, const std::string& field)
 
 } // namespace
 
-TEST_CASE("Fan tachometers: K2 series fixed slots", "[fan][fan_feedback][fan_tach]") {
-    const TachMap map = fan_tach::map_from_config(k2_plus_settings());
-
-    CHECK(fan_for(map, "fan2_speed") == std::optional<std::string>("output_pin fan0"));
-    CHECK(fan_for(map, "fan1_speed") == std::optional<std::string>("heater_fan hotend_fan"));
-    CHECK(fan_for(map, "fan0_speed") == std::optional<std::string>("heater_fan chamber_fan"));
-    CHECK_FALSE(fan_for(map, "fan3_speed"));
-    CHECK_FALSE(fan_for(map, "fan4_speed"));
-    for (const auto& src : map) {
-        CHECK(src.object == "fan_feedback");
-        CHECK(src.fan != "output_pin fan2");
-    }
-}
-
-TEST_CASE("Fan tachometers: K1 series maps the throat fan and leaves the backplane fan",
+TEST_CASE("Fan tachometers: the config shape decides which fan each slot measures",
           "[fan][fan_feedback][fan_tach]") {
-    const TachMap map = fan_tach::map_from_config(k1c_settings());
-
-    CHECK(fan_for(map, "fan0_speed") == std::optional<std::string>("heater_fan hotend_fan"));
-    CHECK_FALSE(fan_for(map, "fan1_speed"));
-    CHECK(map.size() == 1);
-}
-
-TEST_CASE("Fan tachometers: K1 model-fan tach maps to the part fan",
-          "[fan][fan_feedback][fan_tach]") {
-    json s = k1c_settings();
-    s["fan_feedback"] = {{"fan1_pin", "^nozzle_mcu: PB3"}};
-
-    const TachMap map = fan_tach::map_from_config(s);
-    // The first configured pin reports as fan0_speed whatever its option index.
-    CHECK(fan_for(map, "fan0_speed") == std::optional<std::string>("output_pin fan0"));
-    CHECK(map.size() == 1);
-}
-
-TEST_CASE("Fan tachometers: a K1 with a third tach pin is not read as a K2",
-          "[fan][fan_feedback][fan_tach]") {
-    json s = k1c_settings();
-    s["fan_feedback"]["fan2_pin"] = "nozzle_mcu:PB3";
+    auto with = [](json s, const char* key, json value) {
+        s[key] = std::move(value);
+        return s;
+    };
+    auto without = [](json s, const char* key) {
+        s.erase(key);
+        return s;
+    };
+    json k1_third_pin = k1c_settings();
     // Creality's K1 module reports PB4 and PC6 as fan0/fan1 and drops the third pin;
     // the K2 slots would put the backplane fan's RPM on the hotend fan.
-    CHECK(fan_tach::map_from_config(s).empty());
-}
+    k1_third_pin["fan_feedback"]["fan2_pin"] = "nozzle_mcu:PB3";
+    json k1_blank_third = k1c_settings();
+    k1_blank_third["fan_feedback"]["fan2_pin"] = " ";
 
-TEST_CASE("Fan tachometers: blank pins are not configured slots", "[fan][fan_feedback][fan_tach]") {
-    SECTION("a blank fan2_pin leaves the K1 layout") {
-        json s = k1c_settings();
-        s["fan_feedback"]["fan2_pin"] = " ";
-        const TachMap map = fan_tach::map_from_config(s);
-        CHECK(fan_for(map, "fan0_speed") == std::optional<std::string>("heater_fan hotend_fan"));
-        CHECK(map.size() == 1);
-    }
-    SECTION("a blank K1 slot does not shift the later pins") {
-        json s = k1c_settings();
-        s["fan_feedback"] = {{"fan0_pin", ""}, {"fan1_pin", "nozzle_mcu:PB4"}, {"fan3_pin", "PC6"}};
-        const TachMap map = fan_tach::map_from_config(s);
-        CHECK(fan_for(map, "fan0_speed") == std::optional<std::string>("heater_fan hotend_fan"));
-        CHECK_FALSE(fan_for(map, "fan1_speed"));
-    }
-}
+    struct Row {
+        const char* name;
+        json settings;
+        size_t size;
+        // "" means the field is not mapped.
+        std::vector<std::pair<const char*, std::string>> fields;
+    };
+    const std::vector<Row> rows = {
+        {"K2 fixed slots",
+         k2_plus_settings(),
+         3,
+         {{"fan2_speed", "output_pin fan0"},
+          {"fan1_speed", "heater_fan hotend_fan"},
+          {"fan0_speed", "heater_fan chamber_fan"},
+          {"fan3_speed", ""},
+          {"fan4_speed", ""}}},
+        {"K1 throat fan, backplane left alone",
+         k1c_settings(),
+         1,
+         {{"fan0_speed", "heater_fan hotend_fan"}, {"fan1_speed", ""}}},
+        // The first configured pin reports as fan0_speed whatever its option index.
+        {"K1 model-fan tach",
+         with(k1c_settings(), "fan_feedback", {{"fan1_pin", "^nozzle_mcu: PB3"}}),
+         1,
+         {{"fan0_speed", "output_pin fan0"}}},
+        {"K1 with a third tach pin", k1_third_pin, 0, {}},
+        {"blank fan2_pin leaves the K1 layout",
+         k1_blank_third,
+         1,
+         {{"fan0_speed", "heater_fan hotend_fan"}}},
+        {"blank K1 slot does not shift later pins",
+         with(k1c_settings(), "fan_feedback",
+              {{"fan0_pin", ""}, {"fan1_pin", "nozzle_mcu:PB4"}, {"fan3_pin", "PC6"}}),
+         1,
+         {{"fan0_speed", "heater_fan hotend_fan"}, {"fan1_speed", ""}}},
+        {"two candidates for one slot",
+         with(k2_plus_settings(), "heater_fan aux", {{"pin", "PA1"}, {"heater", {"extruder"}}}),
+         2,
+         {{"fan1_speed", ""}, {"fan2_speed", "output_pin fan0"}}},
+        {"no fan_feedback section", {{"heater_fan hotend_fan", json::object()}}, 0, {}},
+        {"K2 without a chamber heater fan",
+         without(k2_plus_settings(), "heater_fan chamber_fan"),
+         2,
+         {{"fan0_speed", ""}, {"fan2_speed", "output_pin fan0"}}},
+        {"part fan falls back to [fan]",
+         with(without(k2_plus_settings(), "output_pin fan0"), "fan", {{"pin", "PB15"}}),
+         3,
+         {{"fan2_speed", "fan"}}},
+        {"settings not an object", json(), 0, {}},
+    };
 
-TEST_CASE("Fan tachometers: two candidate fans for one slot leave it unmapped",
-          "[fan][fan_feedback][fan_tach]") {
-    json s = k2_plus_settings();
-    s["heater_fan aux"] = {{"pin", "PA1"}, {"heater", {"extruder"}}};
-    const TachMap map = fan_tach::map_from_config(s);
-    CHECK_FALSE(fan_for(map, "fan1_speed"));
-    CHECK(fan_for(map, "fan2_speed") == std::optional<std::string>("output_pin fan0"));
-}
-
-TEST_CASE("Fan tachometers: a slot whose fan is missing stays unmapped",
-          "[fan][fan_feedback][fan_tach]") {
-    SECTION("no fan_feedback section") {
-        CHECK(fan_tach::map_from_config({{"heater_fan hotend_fan", json::object()}}).empty());
-    }
-    SECTION("K2 layout without a chamber heater fan") {
-        json s = k2_plus_settings();
-        s.erase("heater_fan chamber_fan");
-        const TachMap map = fan_tach::map_from_config(s);
-        CHECK_FALSE(fan_for(map, "fan0_speed"));
-        CHECK(fan_for(map, "fan2_speed") == std::optional<std::string>("output_pin fan0"));
-    }
-    SECTION("part fan falls back to [fan] when no output_pin fan0") {
-        json s = k2_plus_settings();
-        s.erase("output_pin fan0");
-        s["fan"] = {{"pin", "PB15"}};
-        CHECK(fan_for(fan_tach::map_from_config(s), "fan2_speed") ==
-              std::optional<std::string>("fan"));
-    }
-    SECTION("settings that are not an object") {
-        CHECK(fan_tach::map_from_config(json()).empty());
+    for (const auto& row : rows) {
+        INFO(row.name);
+        const TachMap map = fan_tach::map_from_config(row.settings);
+        CHECK(map.size() == row.size);
+        for (const auto& [field, fan] : row.fields) {
+            INFO(field);
+            CHECK(fan_for(map, field).value_or("") == fan);
+        }
+        for (const auto& src : map) {
+            CHECK(src.object == "fan_feedback");
+            CHECK(src.fan != "output_pin fan2");
+        }
     }
 }
 

@@ -8,6 +8,7 @@
 #include "chamber_heater_backend.h" // chamber::match, chamber::keyword_confidence
 #include "core/text_io.h"
 #include "display_numbering.h" // helix::ui::tool_label
+#include "gcode_help.h"
 #include "json_utils.h"
 #include "klipper_extruder_naming.h" // is_extruder_name
 #include "lane_status_parse.h"       // lane_status::kObject
@@ -876,6 +877,20 @@ void PrinterDiscovery::register_detected_ams_systems() {
     }
 }
 
+void PrinterDiscovery::parse_gcode_help(const nlohmann::json& response) {
+    for (const auto& command : macro_patterns::clean_nozzle_commands()) {
+        const auto listed = gcode_help_lists(response, command.c_str());
+        if (!listed) {
+            return;
+        }
+        nozzle_clean_command_ = *listed ? command : std::string();
+        if (*listed) {
+            spdlog::debug("[PrinterDiscovery] Nozzle clean command: {}", command);
+            return;
+        }
+    }
+}
+
 void PrinterDiscovery::parse_config_keys(const nlohmann::json& config) {
     if (!config.is_object()) {
         return;
@@ -918,6 +933,18 @@ void PrinterDiscovery::parse_config_keys(const nlohmann::json& config) {
     }
 
     has_accelerometer_ = !sections_of({hw::ObjectKind::Accelerometer}).empty();
+
+    helix_clean_nozzle_cleans_ = true;
+    if (const auto* clean = json_util::find_object(config, "gcode_macro HELIX_CLEAN_NOZZLE");
+        clean && json_util::safe_string(*clean, "gcode", "").find("brush_x") != std::string::npos) {
+        // The pack's gcode wipes only with both coordinates set; -1 is its "no
+        // brush". A user's own gcode that never reads them cleans its own way.
+        const auto placed = [clean](const char* key) {
+            return text_io::parse_leading<float>(json_util::safe_string(*clean, key, "-1"))
+                       .value_or(-1.0f) >= 0.0f;
+        };
+        helix_clean_nozzle_cleans_ = placed("variable_brush_x") && placed("variable_brush_y");
+    }
 
     if (config.contains("spoollink")) {
         has_spoollink_ = true;
@@ -1151,6 +1178,8 @@ void PrinterDiscovery::clear() {
     screws_tilt_builtin_.clear();
     helix_macros_.clear();
     nozzle_clean_macro_.clear();
+    nozzle_clean_command_.reset();
+    helix_clean_nozzle_cleans_.reset();
     purge_line_macro_.clear();
     heat_soak_macro_.clear();
 

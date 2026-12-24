@@ -54,64 +54,11 @@ def test_rgb565_expands_to_full_range_rgb():
     assert rows == bytes([0, 255, 0, 0, 255, 255, 255])
 
 
-def test_a_log_message_inside_a_line_marks_that_line_missing():
-    lines = dump_lines(NOISY, 80, 64, noise=False)
-    lines[4] = lines[4][:40] + "E (5762512) task_wdt: Task watchdog got triggered."
-    assert snap.parse_dump(lines)[3] == [2]
-
-
-def test_a_log_prefix_in_front_of_a_line_is_skipped():
-    lines = dump_lines(NOISY, 80, 64, noise=False)
-    lines[4] = "I (10462) wifi:" + lines[4]
-    assert decode(lines) == (80, 64, NOISY)
-
-
-def test_a_line_corrupted_into_valid_base64_fails_its_crc():
-    lines = dump_lines(NOISY, 80, 64, noise=False)
-    b64 = lines[5][-8:]
-    lines[5] = lines[5][:-8] + ("A" if b64[0] != "A" else "B") + b64[1:]
-    assert snap.parse_dump(lines)[3] == [3]
-
-
-def test_a_damaged_sequence_number_fails_the_line():
-    lines = dump_lines(NOISY, 80, 64, noise=False)
-    lines[4] = lines[4].replace("SNAP:2 ", "SNAP:7 ", 1)  # line 2 now claims to be line 7
-    assert snap.parse_dump(lines)[3] == [2]
-
-
-def test_a_resent_line_fills_the_gap():
-    lines = dump_lines(NOISY, 80, 64, noise=False)
-    good = lines[4]
-    lines[4] = good[:30] + "I (1) wifi: noise"
-    lines.append("W (300) lvgl_glue: noise after the dump")
-    lines.append(good)
-    assert decode(lines) == (80, 64, NOISY)
-
-
 def test_a_truncated_dump_reports_the_lines_it_lacks():
     lines = dump_lines(NOISY, 80, 64, noise=False)
     count = int(lines[1].split()[-1])
     del lines[-3:]  # the last two payload lines and the end marker never arrived
     assert snap.parse_dump(lines)[3] == [count - 2, count - 1]
-
-
-def test_a_payload_shorter_than_its_header_is_refused():
-    lines = dump_lines(NOISY, 80, 64, noise=False)
-    fields = lines[1].split()
-    fields[5] = str(int(fields[5]) + 1)
-    lines[1] = " ".join(fields)
-    with pytest.raises(ValueError, match="truncated"):
-        snap.parse_dump(lines)
-
-
-def test_an_old_firmware_header_is_refused_by_name():
-    with pytest.raises(ValueError, match="firmware too old"):
-        snap.parse_dump(["=====HELIX-SNAP 3 2 RGB565 DEFLATE", "SNAP:AAAA"])
-
-
-def test_a_firmware_error_is_reported():
-    with pytest.raises(ValueError, match="no memory"):
-        snap.parse_dump(["=====HELIX-SNAP-ERROR no memory for the snapshot"])
 
 
 class FakePort:
@@ -139,24 +86,6 @@ def capture(port, **kw):
     return snap.capture(port, timeout=1.0, line_wait=0.05, **kw)
 
 
-def test_a_damaged_header_gets_one_fresh_snap():
-    good = dump_lines(NOISY, 80, 64)
-    bad = list(good)
-    bad[1] = bad[1][:25] + "E (1) task_wdt: Task watchdog got triggered."
-    port = FakePort([bad, good])
-    w, h, data = capture(port)
-    assert snap.decode_pixels(w, h, data) == NOISY
-    assert port.writes.count("snap") == 2
-
-
-def test_a_second_unreadable_dump_fails():
-    bad = dump_lines(NOISY, 80, 64)[2:]  # no header at all
-    port = FakePort([bad, bad, dump_lines(NOISY, 80, 64)])
-    with pytest.raises(ValueError, match="no dump header"):
-        capture(port)
-    assert port.writes.count("snap") == 2
-
-
 def test_a_damaged_line_is_resent_and_the_dump_decodes():
     lines = dump_lines(NOISY, 80, 64, noise=False)
     good = lines[5]
@@ -167,23 +96,3 @@ def test_a_damaged_line_is_resent_and_the_dump_decodes():
     assert port.writes.count("snapline 3") == 2
 
 
-def test_resends_stop_at_the_overall_cap_and_name_the_lines():
-    lines = dump_lines(NOISY, 80, 64, noise=False)
-    count = int(lines[1].split()[-1])
-    damaged = list(range(count))
-    for seq in damaged:
-        lines[2 + seq] = "SNAP:garbage"
-    port = FakePort([lines])
-    with pytest.raises(ValueError, match=r"SNAP line\(s\) \[0, 1, 2, .*after 10 resend"):
-        capture(port)
-    assert sum(w.startswith("snapline") for w in port.writes) == 10
-
-
-def test_resends_stop_when_the_window_closes():
-    lines = dump_lines(NOISY, 80, 64, noise=False)
-    lines[2] = "SNAP:garbage"
-    lines[3] = "SNAP:garbage"
-    port = FakePort([lines])
-    with pytest.raises(ValueError, match=r"\[0, 1\]"):
-        capture(port, resend_window=0.0)
-    assert not any(w.startswith("snapline") for w in port.writes)

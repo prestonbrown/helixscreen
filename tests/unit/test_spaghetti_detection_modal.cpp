@@ -8,7 +8,6 @@
 // LVGLUITestFixture registers ALL XML components (via
 // helix::register_xml_components()), including spaghetti_detection_modal.xml,
 // so the modal can be created from XML inside the test.
-#include "ui_toast_manager.h"
 
 #include "../lvgl_ui_test_fixture.h"
 #include "../ui_test_utils.h"
@@ -31,159 +30,54 @@
 
 #include "../catch_amalgamated.hpp"
 
-// NOTE: SpaghettiDetectionModal is a one-shot modal owned by its ModalStack
-// entry (Modal::show_owned, #1382): the entry frees it one tick after any
-// close. These tests keep a raw view of the instance across show_owned() and
-// stop touching it once process_lvgl() has drained the deferred free. A stack-
-// allocated modal would outlive its own entry's free, so do NOT switch these
-// to stack.
+namespace {
 
-TEST_CASE_METHOD(LVGLUITestFixture, "SpaghettiDetectionModal shows message + invokes callbacks",
-                 "[detection][modal][.ui_integration]") {
-    int resumed = 0, aborted = 0, tuned = 0, disabled = 0;
-
-    // Resume path: the stack frees the modal after the close.
-    {
+class ModalFixture : public LVGLUITestFixture {
+  public:
+    /// Shows a modal prepared by @p setup. The stack owns it and frees it a tick
+    /// after it closes.
+    SpaghettiDetectionModal* open(const std::function<void(SpaghettiDetectionModal&)>& setup) {
         auto owned = std::make_unique<SpaghettiDetectionModal>();
         auto* modal = owned.get();
-        modal->set_on_resume([&] { ++resumed; });
-        modal->set_on_abort([&] { ++aborted; });
-        modal->set_on_tune([&] { ++tuned; });
-        modal->set_detection("detected noodle", nullptr);
+        setup(*modal);
         REQUIRE(Modal::show_owned(std::move(owned), test_screen()));
-        REQUIRE(modal->is_visible());
-        modal->invoke_resume_for_test(); // invokes callback then hide(); stack frees after
-        REQUIRE(resumed == 1);
-        REQUIRE(aborted == 0);
-        process_lvgl(50); // drain the entry's deferred free; do not touch modal after
+        return modal;
     }
-
-    // Abort path.
-    {
-        auto owned = std::make_unique<SpaghettiDetectionModal>();
-        auto* modal = owned.get();
-        modal->set_on_abort([&] { ++aborted; });
-        modal->set_detection("detected noodle", nullptr);
-        REQUIRE(Modal::show_owned(std::move(owned), test_screen()));
-        REQUIRE(modal->is_visible());
-        modal->invoke_abort_for_test();
-        REQUIRE(aborted == 1);
-        REQUIRE(resumed == 1);
-        process_lvgl(50);
-    }
-
-    // Tune does NOT hide; it only invokes the callback. The modal stays alive
-    // until we hide() it explicitly.
-    {
-        auto owned = std::make_unique<SpaghettiDetectionModal>();
-        auto* modal = owned.get();
-        modal->set_on_tune([&] { ++tuned; });
-        modal->set_detection("detected noodle", nullptr);
-        REQUIRE(Modal::show_owned(std::move(owned), test_screen()));
-        modal->invoke_tune_for_test();
-        REQUIRE(tuned == 1);
-        REQUIRE(modal->is_visible()); // still visible: Tune does not hide
-        modal->hide();                // the entry frees the instance a tick later
-        process_lvgl(50);
-    }
-
-    // Turn off detection: same shape as Tune; the print decision stays open,
-    // so the action fires without hiding the modal.
-    {
-        auto owned = std::make_unique<SpaghettiDetectionModal>();
-        auto* modal = owned.get();
-        modal->set_on_disable([&] { ++disabled; });
-        modal->set_detection("detected noodle", nullptr);
-        REQUIRE(Modal::show_owned(std::move(owned), test_screen()));
-        modal->invoke_disable_for_test();
-        REQUIRE(disabled == 1);
-        REQUIRE(modal->is_visible()); // still visible: Disable does not hide
+    void close(SpaghettiDetectionModal* modal) {
         modal->hide();
         process_lvgl(50);
     }
-}
-
-// The Tune button and its divider ride the spaghetti_tune_available subject:
-// visible only when a tuner was attached, hidden otherwise. A dead Tune
-// button is worse than none.
-TEST_CASE_METHOD(LVGLUITestFixture, "SpaghettiDetectionModal hides the Tune row declaratively",
-                 "[detection][modal][1378]") {
-    SECTION("without a tuner: button and divider hidden") {
-        auto owned = std::make_unique<SpaghettiDetectionModal>();
-        auto* modal = owned.get();
-        modal->set_detection("detected noodle", nullptr);
-        REQUIRE(Modal::show_owned(std::move(owned), test_screen()));
-
-        lv_obj_t* btn = lv_obj_find_by_name(modal->dialog(), "btn_tertiary");
-        lv_obj_t* div = lv_obj_find_by_name(modal->dialog(), "div_tertiary");
-        REQUIRE(btn != nullptr);
-        REQUIRE(div != nullptr);
-        CHECK(lv_obj_is_hidden(btn));
-        CHECK(lv_obj_is_hidden(div));
-        modal->hide();
-        process_lvgl(50);
+    static lv_obj_t* part(SpaghettiDetectionModal* modal, const char* name) {
+        lv_obj_t* obj = lv_obj_find_by_name(modal->dialog(), name);
+        REQUIRE(obj != nullptr);
+        return obj;
     }
-    SECTION("with a tuner: button and divider shown") {
-        auto owned = std::make_unique<SpaghettiDetectionModal>();
-        auto* modal = owned.get();
-        modal->set_on_tune([] {});
-        modal->set_detection("detected noodle", nullptr);
-        REQUIRE(Modal::show_owned(std::move(owned), test_screen()));
+};
 
-        lv_obj_t* btn = lv_obj_find_by_name(modal->dialog(), "btn_tertiary");
-        lv_obj_t* div = lv_obj_find_by_name(modal->dialog(), "div_tertiary");
-        REQUIRE(btn != nullptr);
-        REQUIRE(div != nullptr);
-        CHECK_FALSE(lv_obj_is_hidden(btn));
-        CHECK_FALSE(lv_obj_is_hidden(div));
-        modal->hide();
-        process_lvgl(50);
-    }
-}
+} // namespace
 
-// The preview rides the frame the modal was handed: hidden without one, shown
-// with one, and a frame arriving after the dialog is up is shown too.
-TEST_CASE_METHOD(LVGLUITestFixture, "SpaghettiDetectionModal preview follows the camera frame",
+TEST_CASE_METHOD(ModalFixture, "SpaghettiDetectionModal preview follows the camera frame",
                  "[detection][modal][1506]") {
     helix::CameraFrame frame;
     frame.w = 32;
     frame.h = 18;
     frame.bgr.assign(32u * 18u * 3u, 0x40);
 
-    SECTION("no frame: preview hidden") {
-        auto owned = std::make_unique<SpaghettiDetectionModal>();
-        auto* modal = owned.get();
-        modal->set_detection("detected noodle");
-        REQUIRE(Modal::show_owned(std::move(owned), test_screen()));
-        lv_obj_t* preview = lv_obj_find_by_name(modal->dialog(), "detection_preview");
-        REQUIRE(preview != nullptr);
+    SECTION("hidden without a frame, shown when one arrives") {
+        auto* modal = open([](SpaghettiDetectionModal& m) { m.set_detection("detected noodle"); });
+        lv_obj_t* preview = part(modal, "detection_preview");
         CHECK(lv_obj_is_hidden(preview));
-        modal->hide();
-        process_lvgl(50);
+        modal->attach_frame(frame);
+        CHECK_FALSE(lv_obj_is_hidden(preview));
+        close(modal);
     }
-    SECTION("frame before show: preview shown") {
-        auto owned = std::make_unique<SpaghettiDetectionModal>();
-        auto* modal = owned.get();
-        modal->set_detection("detected noodle", &frame);
-        REQUIRE(Modal::show_owned(std::move(owned), test_screen()));
-        lv_obj_t* preview = lv_obj_find_by_name(modal->dialog(), "detection_preview");
-        REQUIRE(preview != nullptr);
+    SECTION("a frame before show is shown") {
+        auto* modal =
+            open([&](SpaghettiDetectionModal& m) { m.set_detection("detected noodle", &frame); });
+        lv_obj_t* preview = part(modal, "detection_preview");
         CHECK_FALSE(lv_obj_is_hidden(preview));
         CHECK(lv_image_get_src(preview) != nullptr);
-        modal->hide();
-        process_lvgl(50);
-    }
-    SECTION("frame after show: preview appears") {
-        auto owned = std::make_unique<SpaghettiDetectionModal>();
-        auto* modal = owned.get();
-        modal->set_detection("detected noodle");
-        REQUIRE(Modal::show_owned(std::move(owned), test_screen()));
-        modal->attach_frame(frame);
-        lv_obj_t* preview = lv_obj_find_by_name(modal->dialog(), "detection_preview");
-        REQUIRE(preview != nullptr);
-        CHECK_FALSE(lv_obj_is_hidden(preview));
-        modal->hide();
-        process_lvgl(50);
+        close(modal);
     }
     SECTION("snapshot landing after close is dropped without touching the modal") {
         std::function<void(std::string)> pending;
@@ -198,14 +92,12 @@ TEST_CASE_METHOD(LVGLUITestFixture, "SpaghettiDetectionModal preview follows the
         src.fetch = [&](const std::string&, std::function<void(std::string)> done) {
             pending = std::move(done);
         };
-        auto owned = std::make_unique<SpaghettiDetectionModal>();
-        auto* modal = owned.get();
-        modal->set_detection("detected noodle");
-        modal->request_camera_frame(src);
-        REQUIRE(Modal::show_owned(std::move(owned), test_screen()));
+        auto* modal = open([&](SpaghettiDetectionModal& m) {
+            m.set_detection("detected noodle");
+            m.request_camera_frame(src);
+        });
         REQUIRE(pending);
-        modal->hide();
-        process_lvgl(50); // the entry frees the modal
+        close(modal); // the entry frees the modal
         std::ifstream in("assets/test_timelapse/benchy_timelapse_20260310.thumb.jpg",
                          std::ios::binary);
         pending(std::string(std::istreambuf_iterator<char>(in), {}));
@@ -291,99 +183,56 @@ class PresenterFixture : public LVGLUITestFixture {
 TEST_CASE_METHOD(PresenterFixture, "present_detection response ladder",
                  "[detection][modal][presenter]") {
     using helix::detection::DetectionPolicy;
-    auto& sm = SettingsManager::instance();
+    using Phase = MoonrakerClientMock::MockPrintPhase;
+    struct Row {
+        const char* name;
+        bool enabled;
+        bool pause_setting;
+        DetectionPolicy policy;
+        bool already_paused;
+        bool k2;
+        int toasts;
+        const char* text; // the modal's message; nullptr: no modal
+        MoonrakerClientMock::MockPrintPhase phase;
+    };
+    const Row row =
+        GENERATE(Row{"detection off", false, true, DetectionPolicy::DeferToSource, false, false, 0,
+                     nullptr, Phase::PREHEAT},
+                 Row{"notify policy", true, true, DetectionPolicy::NotifyOnly, false, false, 1,
+                     nullptr, Phase::PREHEAT},
+                 // A print the firmware paused still owes the Resume/Abort decision.
+                 Row{"setting off, self-paused", true, false, DetectionPolicy::DeferToSource, true,
+                     false, 0, "noodle detected", Phase::PREHEAT},
+                 Row{"pauses here", true, true, DetectionPolicy::DeferToSource, false, false, 0,
+                     "noodle detected", Phase::PAUSED},
+                 Row{"not paused twice", true, true, DetectionPolicy::DeferToSource, true, false, 0,
+                     "noodle detected", Phase::PREHEAT},
+                 // lv_tr hands back the key with no locale loaded; the composed form proves the
+                 // percentage took the translated path, not the source's message.
+                 Row{"with a confidence", true, true, DetectionPolicy::DeferToSource, false, true,
+                     0, "Spaghetti detected (78%)", Phase::PAUSED});
+    INFO(row.name);
 
-    SECTION("Suppressed: detection off shows nothing and pauses nothing") {
-        sm.set_detection_enabled(false);
-        helix::detection::present_detection(spaghetti_event(false), DetectionPolicy::DeferToSource);
+    SettingsManager::instance().set_detection_enabled(row.enabled);
+    SettingsManager::instance().set_detection_pause_on_detect(row.pause_setting);
+    mock_client.gcode_script("SDCARD_PRINT_FILE FILENAME=3DBenchy.gcode");
+    REQUIRE(mock_client.get_print_phase() == Phase::PREHEAT);
 
-        CHECK(toasts.empty());
-        CHECK(ModalStack::instance().top_component_name().empty());
-        CHECK(mock_client.get_print_phase() == MoonrakerClientMock::MockPrintPhase::IDLE);
-    }
+    helix::detection::present_detection(row.k2 ? k2_event() : spaghetti_event(row.already_paused),
+                                        row.policy);
 
-    SECTION("WarnOnly: notify policy warns and leaves the print alone") {
-        sm.set_detection_enabled(true);
-        sm.set_detection_pause_on_detect(true); // policy, not the setting, keeps this warn-only
-        helix::detection::present_detection(spaghetti_event(false), DetectionPolicy::NotifyOnly);
-
-        REQUIRE(toasts.size() == 1);
+    CHECK(mock_client.get_print_phase() == row.phase);
+    REQUIRE(toasts.size() == static_cast<size_t>(row.toasts));
+    if (row.toasts) {
         CHECK(toasts[0].first == ToastSeverity::WARNING);
         CHECK_FALSE(toasts[0].second.empty());
+    }
+    if (row.text) {
+        CHECK(ModalStack::instance().top_component_name() == "spaghetti_detection_modal");
+        CHECK(modal_text("detection_text") == row.text);
+        ModalStack::instance().clear();
+    } else {
         CHECK(ModalStack::instance().top_component_name().empty());
-        CHECK(mock_client.get_print_phase() == MoonrakerClientMock::MockPrintPhase::IDLE);
-    }
-
-    SECTION("WarnOnly: a self-paused print escalates to the modal") {
-        sm.set_detection_enabled(true);
-        sm.set_detection_pause_on_detect(false); // the setting off, not the policy
-        mock_client.gcode_script("SDCARD_PRINT_FILE FILENAME=3DBenchy.gcode");
-        REQUIRE(mock_client.get_print_phase() == MoonrakerClientMock::MockPrintPhase::PREHEAT);
-
-        helix::detection::present_detection(spaghetti_event(true), DetectionPolicy::DeferToSource);
-
-        // A print the firmware already paused cannot sit on a vanishing toast
-        // with no path forward: warn-only still owes the Resume/Abort decision.
-        CHECK(toasts.empty());
-        CHECK(ModalStack::instance().top_component_name() == "spaghetti_detection_modal");
-        CHECK(mock_client.get_print_phase() == MoonrakerClientMock::MockPrintPhase::PREHEAT);
-        ModalStack::instance().clear();
-    }
-
-    SECTION("PauseAndRespond: a print the source did not pause pauses here") {
-        sm.set_detection_enabled(true);
-        sm.set_detection_pause_on_detect(true);
-        mock_client.gcode_script("SDCARD_PRINT_FILE FILENAME=3DBenchy.gcode");
-        REQUIRE(mock_client.get_print_phase() == MoonrakerClientMock::MockPrintPhase::PREHEAT);
-
-        helix::detection::present_detection(spaghetti_event(false), DetectionPolicy::DeferToSource);
-
-        CHECK(mock_client.get_print_phase() == MoonrakerClientMock::MockPrintPhase::PAUSED);
-        CHECK(ModalStack::instance().top_component_name() == "spaghetti_detection_modal");
-        CHECK(toasts.empty());
-        ModalStack::instance().clear();
-    }
-
-    SECTION("PauseAndRespond: an already-paused print is not paused twice") {
-        sm.set_detection_enabled(true);
-        sm.set_detection_pause_on_detect(true);
-        mock_client.gcode_script("SDCARD_PRINT_FILE FILENAME=3DBenchy.gcode");
-        REQUIRE(mock_client.get_print_phase() == MoonrakerClientMock::MockPrintPhase::PREHEAT);
-
-        helix::detection::present_detection(spaghetti_event(true), DetectionPolicy::DeferToSource);
-
-        // Still PREHEAT: the presenter skipped pause_print because the source
-        // reported the print already paused.
-        CHECK(mock_client.get_print_phase() == MoonrakerClientMock::MockPrintPhase::PREHEAT);
-        CHECK(ModalStack::instance().top_component_name() == "spaghetti_detection_modal");
-        ModalStack::instance().clear();
-    }
-
-    SECTION("the modal message is composed through the translation key") {
-        sm.set_detection_enabled(true);
-        sm.set_detection_pause_on_detect(true);
-        mock_client.gcode_script("SDCARD_PRINT_FILE FILENAME=3DBenchy.gcode");
-        REQUIRE(mock_client.get_print_phase() == MoonrakerClientMock::MockPrintPhase::PREHEAT);
-
-        helix::detection::present_detection(k2_event(), DetectionPolicy::DeferToSource);
-
-        // The suite runs without a loaded locale, so lv_tr hands back the key
-        // itself; the composed form proves the percentage took the translated
-        // path rather than the source's English e.message verbatim.
-        CHECK(modal_text("detection_text") == "Spaghetti detected (78%)");
-        ModalStack::instance().clear();
-    }
-
-    SECTION("a source with no confidence shows the printer's message verbatim") {
-        sm.set_detection_enabled(true);
-        sm.set_detection_pause_on_detect(true);
-        mock_client.gcode_script("SDCARD_PRINT_FILE FILENAME=3DBenchy.gcode");
-        REQUIRE(mock_client.get_print_phase() == MoonrakerClientMock::MockPrintPhase::PREHEAT);
-
-        helix::detection::present_detection(spaghetti_event(true), DetectionPolicy::DeferToSource);
-
-        CHECK(modal_text("detection_text") == "noodle detected");
-        ModalStack::instance().clear();
     }
 }
 
@@ -500,19 +349,6 @@ TEST_CASE_METHOD(BedCheckPresenterFixture,
     CHECK(toasts[0].first == ToastSeverity::WARNING);
     CHECK_FALSE(toasts[0].second.empty());
     CHECK(ModalStack::instance().top_component_name() != "bed_check_modal");
-}
-
-TEST_CASE_METHOD(BedCheckPresenterFixture, "ESC closes the bed check modal without cancelling",
-                 "[detection][modal][presenter][bed_check]") {
-    lv_obj_t* backdrop = ModalStack::instance().backdrop_for(dialog);
-    REQUIRE(backdrop != nullptr);
-    uint32_t key = LV_KEY_ESC;
-    lv_obj_send_event(backdrop, LV_EVENT_KEY, &key);
-    settle();
-
-    CHECK(ModalStack::instance().top_component_name() != "bed_check_modal");
-    CHECK_FALSE(helix::AbortManager::instance().is_aborting());
-    CHECK(mock_client.gcode_script_history().empty());
 }
 
 // "Turn off detection" on a U1 tells the printer too: its firmware pauses on

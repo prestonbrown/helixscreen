@@ -80,6 +80,9 @@ void refresh_unit_view_art();
 int32_t place_unit_labels();
 /// Over the art each lane's tool badge stands just right of its label, off the drawing.
 void place_tool_badges();
+/// Forgets the label rows and spool size kept for the unit on show, so the next layout sizes the
+/// drawing as a fresh open would: for a change that alters how many rows the labels need.
+void forget_layout_memory();
 /// A lane's spool changed what it shows: the labels and the art's marks follow.
 void unit_view_lane_changed(void* user);
 /// The label rows kept over a drawn unit, for the unit, lane count and screen size they were

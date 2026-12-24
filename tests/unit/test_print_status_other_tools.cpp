@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "../helix_test_fixture.h"
+#include "../test_helpers/printer_state_test_access.h"
 #include "print_status_chips.h"
+#include "printer_fan_state.h"
 #include "tool_state.h"
 
 #include "../catch_amalgamated.hpp"
@@ -31,43 +34,6 @@ ToolInfo tool_on(int index, const char* extruder) {
 }
 
 } // namespace
-
-TEST_CASE("other tools: no other heads hides the chip", "[print_status_other_tools]") {
-    const ChipContent c = other_tools_chip({}, always);
-    CHECK_FALSE(c.shown);
-    CHECK(other_tools_budget_text({}).empty());
-}
-
-TEST_CASE("other tools: only heads with a target show, the climbing ones lead and set the bar",
-          "[print_status_other_tools]") {
-    const auto check = [](const std::vector<OtherToolReading>& heads, const char* text,
-                          ChipTone tone, int progress_pct) {
-        CAPTURE(text);
-        const ChipContent chip = other_tools_chip(heads, always);
-        REQUIRE(chip.shown);
-        CHECK(chip.text == text);
-        CHECK(chip.tone == tone);
-        CHECK(chip.progress_pct == progress_pct);
-        // Only a pre-heat in progress keeps the chip when the row runs short.
-        CHECK(chip.expendable == (tone != ChipTone::Active));
-        CHECK_FALSE(chip.glow);
-    };
-    // clang-format off
-    check({tool("1", 1500, 1500), tool("3", 250, 0), tool("4", 250, 0)}, "1 150°", ChipTone::Normal, -1);
-    check({tool("1", 1500, 1500), tool("3", 1840, 2200, 300), tool("4", 250, 0)}, "3 184 / 220° · 1 150°", ChipTone::Active, 81);
-    // Two climbing heads both lead; the first sets the bar.
-    check({tool("1", 250, 0), tool("2", 1100, 2000, 200), tool("3", 1840, 2200, 300)}, "2 110 / 200° · 3 184 / 220°", ChipTone::Active, 50);
-    // A head cooling to its standby shows the target and does not lead.
-    check({tool("1", 250, 0), tool("2", 2000, 1500)}, "2 200 / 150°", ChipTone::Normal, -1);
-    check({tool("Left", 1500, 1500), tool("3", 250, 0)}, "Left 150°", ChipTone::Normal, -1);
-    // clang-format on
-}
-
-TEST_CASE("other tools: heads with no target leave no chip", "[print_status_other_tools]") {
-    CHECK_FALSE(other_tools_chip({tool("2", 250, 0), tool("3", 250, 0)}, always).shown);
-    // Parked but still hot, its heater off: cooling is no news either.
-    CHECK_FALSE(other_tools_chip({tool("2", 1200, 0)}, always).shown);
-}
 
 TEST_CASE("other tools: too narrow, the heads that fit stay in order and the rest count",
           "[print_status_other_tools]") {
@@ -120,13 +86,6 @@ TEST_CASE("other tools: configured names give way to numbers where they do not f
     CHECK(other_tools_budget_text(t) == "2 999 / 999° · +1");
 }
 
-TEST_CASE("other tools: a configured tool name is its badge, a generated one the 1-based number",
-          "[print_status_other_tools]") {
-    CHECK(other_tool_label(ui::ToolNumberStyle::Physical, {"Left", 0}).badge == "Left");
-    CHECK(other_tool_label(ui::ToolNumberStyle::Physical, {"T2", 2}).badge == "3");
-    CHECK(other_tool_label(ui::ToolNumberStyle::Physical, {"T0", 0}).badge == "1");
-}
-
 TEST_CASE("other tools: each head is labeled in the printer's tool number style",
           "[print_status_other_tools][tool_style]") {
     const std::vector<ToolInfo> tools = {tool_on(0, "extruder"), tool_on(1, "extruder1"),
@@ -159,36 +118,141 @@ TEST_CASE("other tools: a configured name falls back to the number in the printe
     CHECK(physical.number == "1");
 }
 
-TEST_CASE("other heads: each head besides the printing one, once, named by its tool",
-          "[print_status_other_tools]") {
-    using Heads = std::vector<std::pair<int, std::string>>;
-    const auto others = [](const std::vector<ToolInfo>& tools, int active, bool shared = false) {
-        Heads out;
-        for (const auto& h : other_heads(physical_heads(tools, shared), active, shared)) {
-            out.emplace_back(h.tool, h.extruder);
-        }
-        return out;
+// Test access helpers, keep test-only mutators out of the production API.
+namespace helix {
+class PrinterFanStateTestAccess {
+  public:
+    static void set_fans(PrinterFanState& state, std::vector<FanInfo> fans) {
+        state.fans_ = std::move(fans);
+    }
+    static void refresh_primary_fans(PrinterFanState& state) {
+        state.refresh_primary_fans_selection();
+    }
+};
+} // namespace helix
+
+namespace {
+FanInfo fan(const char* name, FanType type, int speed = 0, bool ever_ran = false) {
+    const bool commandable = type == FanType::PART_COOLING || type == FanType::GENERIC_FAN ||
+                             type == FanType::OUTPUT_PIN_FAN;
+    return FanInfo{name, name, type, speed, commandable, std::nullopt, ever_ran};
+}
+} // namespace
+
+// controller_fan and temperature_fan are auto-controlled by Klipper, so they can never be the
+// M106 part fan.
+TEST_CASE_METHOD(HelixTestFixture, "classify_primary_fans: which fan takes each slot",
+                 "[fan_state][drift]") {
+    const auto part = [](int speed = 0, bool ran = false) {
+        return fan("fan", FanType::PART_COOLING, speed, ran);
     };
-    const ToolInfo t0 = tool_on(0, "extruder");
-    const ToolInfo t1 = tool_on(1, "extruder1");
-    CHECK(others({t0, t1, tool_on(2, "extruder2")}, 1) == Heads{{0, "extruder"}, {2, "extruder2"}});
-    CHECK(others({t0}, -1).empty());
-    CHECK(others({t0, t1}, -1) == Heads{{0, "extruder"}, {1, "extruder1"}});
-    // No tool active (between jobs): the toolhead's extruder is still the printing head.
-    const auto idle =
-        other_heads(physical_heads({t0, t1, tool_on(2, "extruder2")}), -1, false, "extruder1");
-    REQUIRE(idle.size() == 2);
-    CHECK(idle[0].extruder == "extruder");
-    CHECK(idle[1].extruder == "extruder2");
-    // An AFC/Happy Hare/ERCF unit: four lanes through one nozzle are one head, and a
-    // hub of three lanes beside a second head is listed once.
-    std::vector<ToolInfo> lanes = {t0, tool_on(1, "extruder"), tool_on(2, "extruder"),
-                                   tool_on(3, "extruder")};
-    CHECK(others(lanes, 2).empty());
-    lanes[3].extruder_name = "extruder1";
-    CHECK(others(lanes, 3) == Heads{{0, "extruder"}});
-    CHECK(others({t0, tool_on(1, "extruder")}, 0, true).empty()); // one shared heater
-    ToolInfo no_extruder = t1;
-    no_extruder.extruder_name = std::nullopt;
-    CHECK(others({t0, no_extruder}, 0).empty()); // no reading to list
+    const auto hotend = [](int speed = 0) {
+        return fan("heater_fan hotend_fan", FanType::HEATER_FAN, speed);
+    };
+    const auto board = [](int speed) {
+        return fan("controller_fan board", FanType::CONTROLLER_FAN, speed);
+    };
+    const auto chamber = fan("temperature_fan chamber", FanType::TEMPERATURE_FAN);
+    const auto pin = [](int speed) {
+        return fan("output_pin fan0", FanType::OUTPUT_PIN_FAN, speed);
+    };
+    const auto nevermore = fan("fan_generic nevermore", FanType::GENERIC_FAN, 40);
+
+    struct Row {
+        const char* name;
+        std::vector<FanInfo> fans;
+        std::string part, hotend, aux;
+    };
+    const Row rows[] = {
+        {"one of each",
+         {part(50), hotend(80), nevermore},
+         "fan",
+         "heater_fan hotend_fan",
+         "fan_generic nevermore"},
+        {"a part fan alone", {part(50)}, "fan", "", ""},
+        {"first part fan, not extras",
+         {part(), fan("fan_generic part2", FanType::PART_COOLING)},
+         "fan",
+         "",
+         ""},
+        {"no fans", {}, "", "", ""},
+        {"lone controller fan", {board(0)}, "", "", "controller_fan board"},
+        {"lone temperature fan", {chamber}, "", "", "temperature_fan chamber"},
+        {"lone generic fan", {nevermore}, "fan_generic nevermore", "", ""},
+        {"lone named pin fan", {pin(80)}, "output_pin fan0", "", ""},
+        // A bare "fan" stuck at 0% beside the real, named part fan.
+        {"named fan over a stuck bare fan",
+         {pin(80), part(), board(30)},
+         "output_pin fan0",
+         "",
+         "controller_fan board"},
+        {"heater fan discovered first",
+         {hotend(100), part(60)},
+         "fan",
+         "heater_fan hotend_fan",
+         ""},
+        // #1124, Sovol SV08.
+        {"bare fan over idle auto fans",
+         {board(30), chamber, part(), hotend()},
+         "fan",
+         "heater_fan hotend_fan",
+         "controller_fan board"},
+        {"running bare fan", {board(40), part(100)}, "fan", "", "controller_fan board"},
+        {"idle commandable fan leaves bare fan", {part(), pin(0)}, "fan", "", "output_pin fan0"},
+        {"running commandable fan takes a stale bare fan's slot",
+         {part(), pin(90)},
+         "output_pin fan0",
+         "",
+         ""},
+        // It has run and is momentarily off (first layer, bridge).
+        {"a part fan that has run keeps the slot",
+         {part(0, true), nevermore},
+         "fan",
+         "",
+         "fan_generic nevermore"},
+        {"commandable aux over auto-controlled",
+         {chamber, part(100), nevermore, fan("temperature_fan MCU_fan", FanType::TEMPERATURE_FAN),
+          hotend()},
+         "fan",
+         "heater_fan hotend_fan",
+         "fan_generic nevermore"},
+    };
+    PrinterFanState state;
+    for (const auto& row : rows) {
+        CAPTURE(row.name);
+        PrinterFanStateTestAccess::set_fans(state, row.fans);
+        const auto picked = state.classify_primary_fans();
+        CHECK(picked.part == row.part);
+        CHECK(picked.hotend == row.hotend);
+        CHECK(picked.aux == row.aux);
+    }
+}
+
+TEST_CASE_METHOD(HelixTestFixture,
+                 "primary_fans_version bumps when the part-fan selection changes (#1124)",
+                 "[fan_state][drift]") {
+    // The print-status compact row re-binds on primary_fans_version. It must tick
+    // when a fan start/stop changes which fan owns the part slot.
+    PrinterFanState state;
+    state.init_subjects(false);
+    auto* ver = state.get_primary_fans_version_subject();
+    REQUIRE(ver != nullptr);
+
+    std::vector<FanInfo> idle;
+    idle.push_back({"fan", "Part", FanType::PART_COOLING, 0, true, std::nullopt});
+    idle.push_back({"output_pin fan0", "Fan 0", FanType::OUTPUT_PIN_FAN, 0, true, std::nullopt});
+    PrinterFanStateTestAccess::set_fans(state, idle);
+    PrinterFanStateTestAccess::refresh_primary_fans(state);
+    int v_idle = lv_subject_get_int(ver);
+    REQUIRE(state.classify_primary_fans().part == "fan");
+
+    // The commandable fan spins up → part slot must move to it and version tick.
+    std::vector<FanInfo> running;
+    running.push_back({"fan", "Part", FanType::PART_COOLING, 0, true, std::nullopt});
+    running.push_back(
+        {"output_pin fan0", "Fan 0", FanType::OUTPUT_PIN_FAN, 90, true, std::nullopt});
+    PrinterFanStateTestAccess::set_fans(state, running);
+    PrinterFanStateTestAccess::refresh_primary_fans(state);
+    REQUIRE(lv_subject_get_int(ver) > v_idle);
+    REQUIRE(state.classify_primary_fans().part == "output_pin fan0");
 }

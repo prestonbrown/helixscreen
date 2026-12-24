@@ -18,6 +18,7 @@ enum class Board {
     K1, ///< K1, K1C, K1 Max
     K2, ///< K2, K2 Pro, K2 Plus
     Cc1,
+    FlsunV400,   ///< The V400's Speeder Pad
     SnapmakerU1, ///< Keep last: kBoardCount is derived from it.
 };
 
@@ -28,12 +29,14 @@ inline constexpr int kBoardCount = static_cast<int>(Board::SnapmakerU1) + 1;
 /// tables on Board.
 struct Info {
     Board board;
-    const char* key;                  ///< "creator5-pro": logs, bundles, crash reports
-    const char* display_name;         ///< printer-database spelling; "" for Generic
-    const char* legacy_release_asset; ///< pre-unified release asset for this board, or nullptr
-    bool local_camera_probe_safe;     ///< discovery may probe loopback camera endpoints
-    bool has_jz_pwm_piezo;            ///< a piezo driven through the Ingenic PWM device
-    bool reduced_effects;             ///< decorative animation is too heavy for the SoC
+    const char* key;          ///< "creator5-pro": logs, bundles, crash reports
+    const char* display_name; ///< printer-database spelling; "" for Generic
+    /// The per-board release asset this board installs from, or nullptr. Two boards may
+    /// share one: the V400 runs the Centauri Carbon's package.
+    const char* legacy_release_asset;
+    bool local_camera_probe_safe;            ///< discovery may probe loopback camera endpoints
+    bool has_jz_pwm_piezo;                   ///< a piezo driven through the Ingenic PWM device
+    bool reduced_effects;                    ///< decorative animation is too heavy for the SoC
     bool firmware_dims_backlight_after_boot; ///< stock firmware undoes our brightness
     /// The directory a firmware package manager installs HelixScreen into, one
     /// subdirectory per version, or nullptr when no firmware ships it.
@@ -49,6 +52,17 @@ struct Info {
     /// when HelixScreen drives wpa_supplicant itself it also starts the board's DHCP
     /// client for the interface it joined.
     bool app_starts_wifi_dhcp;
+    /// No G-code preview is downloaded, indexed or drawn while a print holds the machine,
+    /// whichever render mode is picked. On a K1C, double-precision multiplies return wrong
+    /// results, about a thousand times more often while the other core parses G-code for
+    /// a preview, and Klipper's step generator beside that parser computes wrong steps and
+    /// can stop with "Invalid sequence" (prestonbrown/helixscreen#2366).
+    bool preview_waits_for_print;
+    /// The board may redraw at its panel's rate while someone touches it (frame_pacing.h),
+    /// if its display and core count allow it. Off for the K1, where busy cores can end a
+    /// print (prestonbrown/helixscreen#2366), for the Centauri Carbon, where drawing a
+    /// scrolled frame takes most of a 60 Hz period, and for boards nobody has measured.
+    bool fast_redraw_while_touched;
 };
 
 /// What decided a resolve(): the strongest signal that named the board.
@@ -57,6 +71,7 @@ enum class Evidence {
     CosmosHost,            ///< an OpenCentauri COSMOS host
     Ad5mFirmware,          ///< an AD5M firmware's tree
     UserResourcePartition, ///< the Centauri Carbon's /user-resource partition
+    UserResourceAndSoc,    ///< /user-resource on the V400's SoC
     Package,               ///< no board marker; the installed package names the board
     None,                  ///< armv7 with no marker and no package: Generic
     FlashForgeMachineId,   ///< mips: the FlashForge machine id
@@ -85,14 +100,15 @@ Resolution resolve_with_evidence(const std::string& platform_key,
 /// Forge-X chroot) is an Ad5x; otherwise the board is a K1. For "armv7", strongest evidence
 /// first: an OpenCentauri COSMOS host (elegoo_cosmos_host) is a Cc1, a host with an AD5M
 /// firmware's tree (FlashForge stock, ZMOD, Forge-X, Klipper Mod) an Ad5m, a host with only
-/// the Centauri Carbon's /user-resource partition a Cc1; a host with none is the board
-/// whose package @p package_asset names (the install's release_info.json asset_name), and
-/// Generic when that names none. A package never overrides a board's own evidence: the AD5M
+/// the Centauri Carbon's /user-resource partition a Cc1, or a FlsunV400 when its device tree
+/// names the V400's SoC (the Sonic Pad has that SoC too, without the partition); a host with none
+/// is the board whose package @p package_asset names (the install's release_info.json asset_name),
+/// and Generic when that names none. A package never overrides a board's own evidence: the AD5M
 /// package on a COSMOS host is a Cc1, with a warning. Probes resolve under @p probe_root.
 Board resolve(const std::string& platform_key, const std::string& probe_root = "/",
               const std::string& package_asset = "");
 
-/// The board whose per-board package @p asset_name ("helixscreen-cc1.zip") is for a
+/// The first board whose per-board package @p asset_name ("helixscreen-cc1.zip") is for a
 /// @p platform_key build, or nullopt when the build is not packaged per board or the name is
 /// none of its boards' packages.
 std::optional<Board> board_for_package_asset(const std::string& platform_key,

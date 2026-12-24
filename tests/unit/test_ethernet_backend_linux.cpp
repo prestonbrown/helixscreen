@@ -11,12 +11,14 @@
 #if !defined(__APPLE__) && !defined(__ANDROID__)
 
 #include "ethernet_backend_linux.h"
+#include "ipv4_config_system.h"
 
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
@@ -58,58 +60,61 @@ EthernetInfo info_for(const FakeSysfs& sysfs, std::vector<helix::ethernet::Inter
 
 } // namespace
 
-TEST_CASE("Linux Ethernet get_info reports an unplugged port with an address as no cable",
+TEST_CASE("Linux Ethernet get_info reads cable state from sysfs over the listed address",
           "[network][ethernet_link]") {
-    FakeSysfs sysfs;
-
-    SECTION("operstate down: no cable, and the leftover address is not shown") {
-        sysfs.set_operstate("eth0", "down");
-        const EthernetInfo info =
-            info_for(sysfs, {{"eth0", "192.168.1.50", "aa:bb:cc:dd:ee:ff", ""}});
+    struct Row {
+        const char* name;
+        std::vector<std::pair<const char*, const char*>> operstate;
+        std::vector<helix::ethernet::InterfaceState> listed;
+        bool connected;
+        const char* status;
+        const char* ip; ///< a disconnected port shows no leftover address
+    };
+    const helix::ethernet::InterfaceState eth{"eth0", "192.168.1.50", "aa:bb:cc:dd:ee:ff", ""};
+    const Row rows[] = {
+        {"operstate down", {{"eth0", "down"}}, {eth}, false, "No cable", ""},
+        {"operstate up", {{"eth0", "up"}}, {eth}, true, "Connected", "192.168.1.50"},
+        {"WiFi in the listing is skipped",
+         {{"eth0", "down"}, {"wlan0", "up"}},
+         {{"wlan0", "10.0.0.9", "", ""}, eth},
+         false,
+         "No cable",
+         ""},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        FakeSysfs sysfs;
+        for (const auto& [iface, state] : row.operstate) {
+            sysfs.set_operstate(iface, state);
+        }
+        const EthernetInfo info = info_for(sysfs, row.listed);
         CHECK(info.interface == "eth0");
-        CHECK_FALSE(info.connected);
-        CHECK(info.status == "No cable");
-        CHECK(info.ip_address.empty());
+        CHECK(info.connected == row.connected);
+        CHECK(info.status == row.status);
+        CHECK(info.ip_address == row.ip);
     }
 
-    SECTION("operstate up: connected with its address") {
-        sysfs.set_operstate("eth0", "up");
-        const EthernetInfo info =
-            info_for(sysfs, {{"eth0", "192.168.1.50", "aa:bb:cc:dd:ee:ff", ""}});
-        CHECK(info.connected);
-        CHECK(info.status == "Connected");
-        CHECK(info.ip_address == "192.168.1.50");
-    }
-
-    SECTION("a non-Ethernet interface in the listing is not reported") {
-        sysfs.set_operstate("eth0", "down");
-        sysfs.set_operstate("wlan0", "up");
-        const EthernetInfo info =
-            info_for(sysfs, {{"wlan0", "10.0.0.9", "", ""}, {"eth0", "192.168.1.50", "", ""}});
-        CHECK(info.interface == "eth0");
-        CHECK(info.status == "No cable");
-    }
-}
-
-TEST_CASE("Linux Ethernet get_info reports a listing failure", "[network][ethernet_link]") {
     FakeSysfs sysfs;
     EthernetBackendLinux backend;
     backend.set_sources_for_test([](std::vector<helix::ethernet::InterfaceState>&) { return -1; },
                                  sysfs.root);
-    const EthernetInfo info = backend.get_info();
-    CHECK_FALSE(info.connected);
-    CHECK(info.status == "Error querying interfaces");
+    const EthernetInfo failed = backend.get_info();
+    CHECK_FALSE(failed.connected);
+    CHECK(failed.status == "Error querying interfaces");
 }
 
-TEST_CASE("EthernetBackendLinux offers static IPv4 only through NetworkManager",
-          "[network][ipv4]") {
+TEST_CASE("static IPv4 is offered only through NetworkManager", "[network][ipv4]") {
+    // With no store to work through, every call says so
+    helix::net::Ipv4Config config;
+    helix::net::Ipv4Snapshot snapshot;
+    CHECK_FALSE(helix::net::store_supported(nullptr));
+    CHECK(helix::net::store_read(nullptr, "eth0", {}, config).status ==
+          helix::net::Ipv4Result::Status::NotSupported);
+    CHECK(helix::net::store_prepare(nullptr, "eth0", {}, config, snapshot).status ==
+          helix::net::Ipv4Result::Status::NotSupported);
+
     EthernetBackendLinux backend;
-    const bool nm = helix::net::network_manager_active();
-    CHECK(backend.supports_ipv4_config() == nm);
-    if (!nm) {
-        helix::net::Ipv4Config out;
-        CHECK(backend.get_ipv4_config(out).status == helix::net::Ipv4Result::Status::NotSupported);
-    }
+    CHECK(backend.supports_ipv4_config() == helix::net::network_manager_active());
 }
 
 #endif // !__APPLE__ && !__ANDROID__

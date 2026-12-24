@@ -158,22 +158,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "the driver dies before its timer fires", "[pl
     CHECK(rig.host->plugins().empty());
 }
 
-TEST_CASE("plugin_cache_dir_for keys the cache by printer", "[plugin][wiring]") {
-    TempDir tmp;
-    helix::ScopedEnv cache_env("HELIX_CACHE_DIR", tmp.path.string().c_str());
-
-    const std::string a = plugin_cache_dir_for("printer-1");
-    const std::string b = plugin_cache_dir_for("printer-2");
-    const std::string d = plugin_cache_dir_for("");
-
-    const std::string root = get_helix_cache_dir("plugins");
-    CHECK(a != b);
-    CHECK(a.rfind(root + "/", 0) == 0);
-    CHECK(b.rfind(root + "/", 0) == 0);
-    CHECK(d == root + "/default");
-}
-
-TEST_CASE("plugin_cache_dir_for keeps a hostile printer id inside the cache root",
+TEST_CASE("plugin_cache_dir_for keys the cache by printer, inside the cache root",
           "[plugin][wiring]") {
     TempDir tmp;
     helix::ScopedEnv cache_env("HELIX_CACHE_DIR", tmp.path.string().c_str());
@@ -183,6 +168,7 @@ TEST_CASE("plugin_cache_dir_for keeps a hostile printer id inside the cache root
     CHECK(plugin_cache_dir_for("/etc/passwd") == root + "/-etc-passwd");
     CHECK(plugin_cache_dir_for("") == root + "/default");
     CHECK(plugin_cache_dir_for("printer-1") == root + "/printer-1");
+    CHECK(plugin_cache_dir_for("printer-2") == root + "/printer-2");
     // Two ids differing only in a byte the map rewrites share one cache dir.
     // Acceptable degradation: both stay per-printer and inside the cache root.
     CHECK(plugin_cache_dir_for("printer/1") == plugin_cache_dir_for("printer-1"));
@@ -190,44 +176,29 @@ TEST_CASE("plugin_cache_dir_for keeps a hostile printer id inside the cache root
 
 TEST_CASE_METHOD(LVGLTestFixture, "a synced folder the host cannot load never counts as new",
                  "[plugin][wiring]") {
-    TempDir cache;
-    FakeRemote remote;
-    remote.serve_fixture("hello");
-    remote.files["no-manifest/notes.txt"] = {"data", 100.0};
-    HostRig rig;
-    rig.host->load_from(cache.path.string());
+    for (const bool with_loadable : {true, false}) {
+        CAPTURE(with_loadable);
+        TempDir cache;
+        FakeRemote remote;
+        if (with_loadable)
+            remote.serve_fixture("hello");
+        remote.files["no-manifest/notes.txt"] = {"data", 100.0};
+        HostRig rig;
+        rig.host->load_from(cache.path.string());
 
-    std::vector<std::string> changed;
-    PluginSyncDriver driver(*rig.host, remote.deps(), cache.path.string());
-    driver.on_synced = [&changed](const SyncResult& result) { changed = result.changed; };
-    driver.sync_now();
-    drain();
+        std::vector<std::string> changed;
+        PluginSyncDriver driver(*rig.host, remote.deps(), cache.path.string());
+        driver.on_synced = [&changed](const SyncResult& result) { changed = result.changed; };
+        driver.sync_now();
+        drain();
 
-    REQUIRE(changed.size() == 2);
-    // A rescan drops a folder with no manifest from the host's rows, so the
-    // pick below only has to look at what the host kept.
-    CHECK(rig.info("no-manifest") == nullptr);
-    const std::vector<std::string> fresh = loadable_plugin_ids(changed, rig.host->plugins());
-    REQUIRE(fresh.size() == 1);
-    CHECK(fresh[0] == "hello");
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "no new-plugin pick when every synced folder is unloadable",
-                 "[plugin][wiring]") {
-    TempDir cache;
-    FakeRemote remote;
-    remote.files["no-manifest/notes.txt"] = {"data", 100.0};
-    HostRig rig;
-    rig.host->load_from(cache.path.string());
-
-    std::vector<std::string> changed;
-    PluginSyncDriver driver(*rig.host, remote.deps(), cache.path.string());
-    driver.on_synced = [&changed](const SyncResult& result) { changed = result.changed; };
-    driver.sync_now();
-    drain();
-
-    REQUIRE(changed.size() == 1);
-    CHECK(loadable_plugin_ids(changed, rig.host->plugins()).empty());
+        REQUIRE(changed.size() == (with_loadable ? 2u : 1u));
+        // A rescan drops a folder with no manifest from the host's rows, so the
+        // pick below only has to look at what the host kept.
+        CHECK(rig.info("no-manifest") == nullptr);
+        CHECK(loadable_plugin_ids(changed, rig.host->plugins()) ==
+              (with_loadable ? std::vector<std::string>{"hello"} : std::vector<std::string>{}));
+    }
 }
 
 #endif // HELIX_HAS_PLUGINS

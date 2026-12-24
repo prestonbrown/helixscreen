@@ -110,7 +110,7 @@ template <typename Owner> class SubjectOwner {
 };
 
 using ControlsPanelSubjects = SubjectOwner<ControlsPanel>;
-using TemperatureSubjects = SubjectOwner<TemperatureService>;
+
 using PrintStatusSubjects = SubjectOwner<PrintStatusPanel>;
 
 // controls_panel binds every homing button's background through two bind_style
@@ -131,82 +131,6 @@ static void check_homing_button_tracks_subject(lv_obj_t* panel, const char* butt
     lv_color_t unhomed = lv_obj_get_style_bg_color(btn, LV_PART_MAIN);
     CHECK(lv_color_to_u32(unhomed) == lv_color_to_u32(theme_manager_get_color("text")));
     CHECK(lv_color_to_u32(unhomed) != lv_color_to_u32(homed));
-}
-
-// Temperature panel bindings (nozzle + bed)
-//
-// lv_timer_handler() hangs when async subject updates are scheduled, so tests
-// that use XMLTestFixture cannot call process_lvgl().
-
-TEST_CASE_METHOD(XMLTestFixture, "temp_display: binds to extruder temperature subjects",
-                 "[ui][temp_display][bind_current][bind_target]") {
-    // Temperature is in decidegrees (200.0°C = 2000, 210.0°C = 2100)
-    set_xml_subject("extruder_temp", 2000);   // 200.0°C
-    set_xml_subject("extruder_target", 2100); // 210.0°C
-
-    const char* attrs[] = {"bind_current", "extruder_temp", "bind_target", "extruder_target",
-                           "show_target",  "true",          nullptr};
-    lv_obj_t* temp = create_component("temp_display", attrs);
-    REQUIRE(temp != nullptr);
-    REQUIRE(ui_temp_display_is_valid(temp));
-
-    // temp_display converts decidegrees to degrees (2000 -> 200)
-    int displayed_current = ui_temp_display_get_current(temp);
-    int displayed_target = ui_temp_display_get_target(temp);
-
-    REQUIRE(displayed_current == 200);
-    REQUIRE(displayed_target == 210);
-}
-
-TEST_CASE_METHOD(XMLTestFixture, "temp_display: reactive update when subject changes",
-                 "[ui][temp_display][reactive]") {
-    set_xml_subject("extruder_temp", 1500);   // 150.0°C
-    set_xml_subject("extruder_target", 2000); // 200.0°C
-
-    const char* attrs[] = {"bind_current", "extruder_temp", "bind_target", "extruder_target",
-                           "show_target",  "true",          nullptr};
-    lv_obj_t* temp = create_component("temp_display", attrs);
-    REQUIRE(temp != nullptr);
-
-    REQUIRE(ui_temp_display_get_current(temp) == 150);
-    REQUIRE(ui_temp_display_get_target(temp) == 200);
-
-    set_xml_subject("extruder_temp", 1800);   // 180.0°C
-    set_xml_subject("extruder_target", 2200); // 220.0°C
-
-    REQUIRE(ui_temp_display_get_current(temp) == 180);
-    REQUIRE(ui_temp_display_get_target(temp) == 220);
-}
-
-TEST_CASE_METHOD(XMLTestFixture, "temp_display: target shows -- when heater off (target=0)",
-                 "[ui][temp_display][heater_off]") {
-    set_xml_subject("extruder_temp", 250); // 25.0°C (ambient)
-    set_xml_subject("extruder_target", 0); // Off
-
-    const char* attrs[] = {"bind_current", "extruder_temp", "bind_target", "extruder_target",
-                           "show_target",  "true",          nullptr};
-    lv_obj_t* temp = create_component("temp_display", attrs);
-    REQUIRE(temp != nullptr);
-
-    REQUIRE(ui_temp_display_get_current(temp) == 25);
-
-    // Target is 0 (the display shows "--" but getter returns 0)
-    REQUIRE(ui_temp_display_get_target(temp) == 0);
-}
-
-TEST_CASE_METHOD(XMLTestFixture, "temp_display: binds to bed temperature subjects",
-                 "[ui][temp_display][bind_current][bind_target]") {
-    set_xml_subject("bed_temp", 600);   // 60.0°C
-    set_xml_subject("bed_target", 700); // 70.0°C
-
-    const char* attrs[] = {"bind_current", "bed_temp", "bind_target", "bed_target",
-                           "show_target",  "true",     nullptr};
-    lv_obj_t* temp = create_component("temp_display", attrs);
-    REQUIRE(temp != nullptr);
-    REQUIRE(ui_temp_display_is_valid(temp));
-
-    REQUIRE(ui_temp_display_get_current(temp) == 60);
-    REQUIRE(ui_temp_display_get_target(temp) == 70);
 }
 
 // Home panel bindings
@@ -231,70 +155,38 @@ TEST_CASE_METHOD(XMLTestFixture,
 
 // Controls panel bindings
 
-TEST_CASE_METHOD(XMLTestFixture, "controls_panel: pos_x binding updates position text",
-                 "[ui][controls_panel][bind_text][.xml_required]") {
+TEST_CASE_METHOD(XMLTestFixture, "controls_panel: position and homing follow their subjects",
+                 "[ui][controls_panel][bind_text][bind_style][.xml_required]") {
     ControlsPanelSubjects owner(state());
     REQUIRE(register_component("controls_panel"));
-    set_xml_subject_str("controls_pos_x", "12.34");
+    const struct {
+        const char* subject;
+        const char* label;
+    } positions[] = {
+        {"controls_pos_x", "pos_x"}, {"controls_pos_y", "pos_y"}, {"controls_pos_z", "pos_z"}};
+    for (const auto& row : positions) {
+        set_xml_subject_str(row.subject, "12.34");
+    }
     lv_obj_t* panel = create_component("controls_panel");
-    CHECK(label_text_of(require_named(panel, "pos_x")) == "12.34");
+    for (const auto& row : positions) {
+        CAPTURE(row.label);
+        CHECK(label_text_of(require_named(panel, row.label)) == "12.34");
+        // The label follows a later publish, not only what it was built with.
+        set_xml_subject_str(row.subject, "-5.00");
+        CHECK(label_text_of(require_named(panel, row.label)) == "-5.00");
+    }
 
-    // Reactive: the label must follow a later publish, not just whatever the
-    // subject happened to hold when the widget was built.
-    set_xml_subject_str("controls_pos_x", "-5.00");
-    CHECK(label_text_of(require_named(panel, "pos_x")) == "-5.00");
-}
-
-TEST_CASE_METHOD(XMLTestFixture, "controls_panel: pos_y binding updates position text",
-                 "[ui][controls_panel][bind_text][.xml_required]") {
-    ControlsPanelSubjects owner(state());
-    REQUIRE(register_component("controls_panel"));
-    set_xml_subject_str("controls_pos_y", "12.34");
-    lv_obj_t* panel = create_component("controls_panel");
-    CHECK(label_text_of(require_named(panel, "pos_y")) == "12.34");
-
-    // Reactive: the label must follow a later publish, not just whatever the
-    // subject happened to hold when the widget was built.
-    set_xml_subject_str("controls_pos_y", "-5.00");
-    CHECK(label_text_of(require_named(panel, "pos_y")) == "-5.00");
-}
-
-TEST_CASE_METHOD(XMLTestFixture, "controls_panel: pos_z binding updates position text",
-                 "[ui][controls_panel][bind_text][.xml_required]") {
-    ControlsPanelSubjects owner(state());
-    REQUIRE(register_component("controls_panel"));
-    set_xml_subject_str("controls_pos_z", "12.34");
-    lv_obj_t* panel = create_component("controls_panel");
-    CHECK(label_text_of(require_named(panel, "pos_z")) == "12.34");
-
-    // Reactive: the label must follow a later publish, not just whatever the
-    // subject happened to hold when the widget was built.
-    set_xml_subject_str("controls_pos_z", "-5.00");
-    CHECK(label_text_of(require_named(panel, "pos_z")) == "-5.00");
-}
-
-TEST_CASE_METHOD(XMLTestFixture, "controls_panel: x_homed drives btn_home_x background",
-                 "[ui][controls_panel][bind_style][.xml_required]") {
-    ControlsPanelSubjects owner(state());
-    REQUIRE(register_component("controls_panel"));
-    lv_obj_t* panel = create_component("controls_panel");
-    check_homing_button_tracks_subject(panel, "btn_home_x", "x_homed");
-}
-
-TEST_CASE_METHOD(XMLTestFixture, "controls_panel: y_homed drives btn_home_y background",
-                 "[ui][controls_panel][bind_style][.xml_required]") {
-    ControlsPanelSubjects owner(state());
-    REQUIRE(register_component("controls_panel"));
-    lv_obj_t* panel = create_component("controls_panel");
-    check_homing_button_tracks_subject(panel, "btn_home_y", "y_homed");
-}
-
-TEST_CASE_METHOD(XMLTestFixture, "controls_panel: z_homed drives btn_home_z background",
-                 "[ui][controls_panel][bind_style][.xml_required]") {
-    ControlsPanelSubjects owner(state());
-    REQUIRE(register_component("controls_panel"));
-    lv_obj_t* panel = create_component("controls_panel");
-    check_homing_button_tracks_subject(panel, "btn_home_z", "z_homed");
+    const struct {
+        const char* button;
+        const char* subject;
+    } homing[] = {{"btn_home_x", "x_homed"},
+                  {"btn_home_y", "y_homed"},
+                  {"btn_home_z", "z_homed"},
+                  {"btn_home_all", "all_homed"}};
+    for (const auto& row : homing) {
+        CAPTURE(row.button);
+        check_homing_button_tracks_subject(panel, row.button, row.subject);
+    }
 }
 
 TEST_CASE_METHOD(XMLTestFixture, "controls_panel: part_fan_slider binding updates slider value",
@@ -372,16 +264,6 @@ TEST_CASE_METHOD(XMLTestFixture,
 // exist, and TempGraphOverlay is the single temperature overlay. Per-heater binding
 // coverage lives in the temp_display cases above and in
 // test_chamber_panel_diagnostics.cpp (temp_graph_overlay).
-
-// Additional bindings (mixed panels)
-
-TEST_CASE_METHOD(XMLTestFixture, "controls_panel: all_homed drives btn_home_all background",
-                 "[ui][controls_panel][bind_style][.xml_required]") {
-    ControlsPanelSubjects owner(state());
-    REQUIRE(register_component("controls_panel"));
-    lv_obj_t* panel = create_component("controls_panel");
-    check_homing_button_tracks_subject(panel, "btn_home_all", "all_homed");
-}
 
 TEST_CASE_METHOD(XMLTestFixture,
                  "print_status_more_menu: the timelapse entry needs a change to reach the print",

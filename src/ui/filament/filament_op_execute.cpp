@@ -93,10 +93,11 @@ BackendCaps read_backend_caps(AmsBackend* backend, AmsSystemInfo& info_out, int 
 }
 
 bool print_blocks_load_now(const AmsBackend* backend, PrinterState& state) {
-    return print_blocks_filament_load(
-        state.print_state().get_print_lifecycle(), backend && backend->filament_ops_self_home(),
-        backend && backend->self_home_skipped_when_homed(), toolhead_is_homed(state),
-        backend && backend->load_unloads_toolhead_now());
+    return print_blocks_filament_load(state.print_state().get_print_lifecycle(),
+                                      backend && backend->paused_refuses_filament_ops(),
+                                      backend && backend->self_home_skipped_when_homed(),
+                                      toolhead_is_homed(state),
+                                      backend && backend->load_unloads_toolhead_now());
 }
 
 FilamentHeadView read_filament_head_view(AmsBackend* backend, PrinterState& state,
@@ -117,7 +118,7 @@ FilamentHeadView read_filament_head_view(AmsBackend* backend, PrinterState& stat
     view.supports_park = usable_tool_park(backend) != nullptr;
     view.system_busy = sys.is_busy();
     view.print_blocks_op = print_blocks_filament_op(state.print_state().get_print_lifecycle(),
-                                                    backend->filament_ops_self_home());
+                                                    backend->paused_refuses_filament_ops());
     view.print_blocks_load = print_blocks_load_now(backend, state);
     if (const AmsError link = unit_link_refusal(*backend); !link.success()) {
         view.link_refusal = link.user_msg;
@@ -212,7 +213,7 @@ OpButtonGating read_external_spool_gating(AmsBackend* backend, PrintState lifecy
         info = backend->get_system_info();
     return compute_op_button_gating(build_external_spool_gating_state(
         read_unload_target_loaded(backend, info, kExternalSpoolSlot), backend && info.is_busy(),
-        lifecycle, backend && backend->filament_ops_self_home()));
+        lifecycle, backend && backend->paused_refuses_filament_ops()));
 }
 
 FilamentOpPlan plan_live_unload(const BackendCaps& caps, int target_slot, bool target_is_loaded) {
@@ -313,6 +314,21 @@ bool needs_prerequisite_home(const FilamentOpPlan& plan, StandardMacroSlot slot,
 
 namespace {
 
+/// The ToolState tool an op on @p slot is for: the head the slot feeds, or the active
+/// tool for an op that names no lane. -1 when the slot feeds no known head.
+int tool_for_slot(AmsBackend* backend, int slot) {
+    const auto& tools = ToolState::instance();
+    if (!backend || slot < 0) {
+        return tools.active_tool_index();
+    }
+    const auto head = backend->head_for_slot(slot);
+    const auto& heads = tools.physical_heads();
+    if (!head || *head < 0 || *head >= static_cast<int>(heads.size())) {
+        return -1;
+    }
+    return heads[static_cast<size_t>(*head)].representative_tool(tools.active_tool_index());
+}
+
 /// Run @p fn through the surface's lifetime wrapper, or directly when it has none.
 void guarded(const FilamentOpSurface& surface, helix::SharedCallback<void()> fn) {
     if (surface.guard) {
@@ -373,6 +389,16 @@ void unwind_async(const FilamentOpSurface& surface, const FilamentOpPlan& plan,
     helix::ui::queue_update("filament_op_execute::unwind_async", [s = surface, plan]() {
         guarded(s, [s, plan]() { s.on_async_failed(plan); });
     });
+}
+
+/// The op's macro was refused for want of a tool, and the user told: the surface
+/// unwinds, and one waiting for the op to run hears that it will not.
+void macro_refused(const FilamentOpSurface& surface, const FilamentOpPlan& plan,
+                   FilamentOpTicket ticket) {
+    unwind_async(surface, plan, ticket);
+    if (surface.on_preheat_ended) {
+        guarded(surface, surface.on_preheat_ended);
+    }
 }
 
 /// The op completed: the heater cools down what it heated, then the surface's
@@ -454,6 +480,9 @@ FilamentOpSurface deferred_surface(const FilamentOpSurface& surface) {
         s.on_async_failed = [guard, hook = surface.on_async_failed](const FilamentOpPlan& plan) {
             guard([hook, plan]() { hook(plan); });
         };
+    }
+    if (surface.on_preheat_ended) {
+        s.on_preheat_ended = [guard, hook = surface.on_preheat_ended]() { guard(hook); };
     }
     // Each hook above carries the guard now, so the dispatch around them need not.
     s.guard = [](helix::SharedCallback<void()> fn) { fn(); };
@@ -671,7 +700,7 @@ void dispatch_load(AmsBackend* backend, int slot, const FilamentOpSurface& surfa
         spdlog::info("{} Using StandardMacros load: {}", log_tag, macro_name);
         const FilamentOpSurface s = surface;
         helix::ui::dispatch_filament_macro(
-            macro_name, surface.param_policy,
+            macro_name, surface.param_policy, tool_for_slot(backend, slot),
             [api, s, plan, ticket, macro_name](const helix::MacroParamResult& result) {
                 // Under ParamPolicy::Prompt this lands whenever the user presses
                 // Run, which can be after the asking surface is gone.
@@ -704,7 +733,8 @@ void dispatch_load(AmsBackend* backend, int slot, const FilamentOpSurface& surfa
                         });
                 });
             },
-            known_values(surface, FilamentMacroOp::Load));
+            known_values(surface, FilamentMacroOp::Load),
+            [&]() { macro_refused(surface, plan, ticket); });
         return;
     }
 
@@ -758,6 +788,13 @@ void execute_filament_load(AmsBackend* backend, int slot, const FilamentOpSurfac
     if (plan.tier == FilamentTier::Refused) {
         // Nothing heats for an op that will not run.
         dispatch_load(backend, slot, surface, plan, 0);
+        return;
+    }
+    if (plan.tier == FilamentTier::Macro &&
+        refuse_macro_without_tool(
+            StandardMacros::instance().get(StandardMacroSlot::LoadFilament).get_macro(),
+            surface.param_policy, tool_for_slot(backend, slot))) {
+        macro_refused(surface, plan, 0);
         return;
     }
     helix::usage::count(helix::usage::Action::FilamentLoadUi);
@@ -849,7 +886,7 @@ void dispatch_unload(AmsBackend* backend, int slot, const FilamentOpSurface& sur
         spdlog::info("{} Using StandardMacros unload: {}", log_tag, macro_name);
         const FilamentOpSurface s = surface;
         helix::ui::dispatch_filament_macro(
-            macro_name, surface.param_policy,
+            macro_name, surface.param_policy, tool_for_slot(backend, slot),
             [api, s, plan, ticket, macro_name](const helix::MacroParamResult& result) {
                 guarded(s, [api, s, plan, ticket, macro_name, params = result.params]() {
                     begin(s, plan);
@@ -876,7 +913,8 @@ void dispatch_unload(AmsBackend* backend, int slot, const FilamentOpSurface& sur
                         });
                 });
             },
-            known_values(surface, FilamentMacroOp::Unload));
+            known_values(surface, FilamentMacroOp::Unload),
+            [&]() { macro_refused(surface, plan, ticket); });
         return;
     }
 
@@ -920,6 +958,13 @@ void execute_filament_unload(AmsBackend* backend, int slot, bool target_is_loade
     const FilamentOpPlan plan = plan_unload_on(backend, slot, target_is_loaded);
     if (plan.tier == FilamentTier::Refused) {
         dispatch_unload(backend, slot, surface, plan, 0);
+        return;
+    }
+    if (plan.tier == FilamentTier::Macro &&
+        refuse_macro_without_tool(
+            StandardMacros::instance().get(StandardMacroSlot::UnloadFilament).get_macro(),
+            surface.param_policy, tool_for_slot(backend, slot))) {
+        macro_refused(surface, plan, 0);
         return;
     }
     helix::usage::count(helix::usage::Action::FilamentUnloadUi);
@@ -987,7 +1032,7 @@ void dispatch_purge(const char* log_tag, FilamentOpTicket ticket) {
         const std::string macro_name = purge_info.get_macro();
         spdlog::info("{} Using StandardMacros purge: {}", log_tag, macro_name);
         helix::ui::dispatch_filament_macro(
-            macro_name, helix::ui::ParamPolicy::Suppress,
+            macro_name, helix::ui::ParamPolicy::Suppress, ToolState::instance().active_tool_index(),
             [api, log_tag, ticket, purge_failed](const helix::MacroParamResult& result) {
                 run_after_purge_preamble(
                     api, log_tag,
@@ -1005,7 +1050,8 @@ void dispatch_purge(const char* log_tag, FilamentOpTicket ticket) {
                         }
                     },
                     purge_failed);
-            });
+            },
+            {}, [ticket]() { heat_failed(ticket); });
         return;
     }
 
@@ -1028,6 +1074,12 @@ void dispatch_purge(const char* log_tag, FilamentOpTicket ticket) {
 
 void execute_filament_purge(const char* log_tag) {
     if (!get_moonraker_api()) {
+        return;
+    }
+    const auto& purge_macro = StandardMacros::instance().get(StandardMacroSlot::Purge);
+    if (!purge_macro.is_empty() &&
+        refuse_macro_without_tool(purge_macro.get_macro(), ParamPolicy::Suppress,
+                                  ToolState::instance().active_tool_index())) {
         return;
     }
     helix::usage::count(helix::usage::Action::FilamentPurge);

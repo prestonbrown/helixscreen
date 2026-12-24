@@ -414,6 +414,8 @@ class MoonrakerDiscoverySequence {
     void on_printer_info(uint64_t seq, const json& printer_response);
     void publish_printer_info(const json& result);
     void query_configfile(uint64_t seq);
+    /// Ask which commands exist: one a Klipper extra registers has no status object.
+    void query_gcode_help(uint64_t seq);
     void on_configfile(uint64_t seq, const json& config_response);
     void apply_configfile_config(const json& cfg);
 

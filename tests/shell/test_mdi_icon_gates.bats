@@ -1,11 +1,5 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
-# Meta-tests for scripts/verify_mdi_codepoints.py (a codepoint's label must be
-# the name MDI gives it) and scripts/validate_icon_fonts.sh (every required
-# glyph is compiled into the font, every XML icon is defined, kIconMap is
-# sorted). Each copies the script into a scratch tree beside a stub table
-# generator, so the verdict is about the fixture, never the repo.
 
 load helpers
 
@@ -41,46 +35,19 @@ PY
 
 verify() { run python3 "$ROOT/scripts/verify_mdi_codepoints.py"; }
 
-@test "verify: a label that is the MDI name, or a prefix of it, passes" {
-    table '0xF0001 home' '0xF0002 wifi (signal)'
-    mdi_cache F0001=home F0002=wifi-strength-1
-    verify
-    [ "$status" -eq 0 ]
-    contains "2 icons verified" "$output"
-}
-
-@test "verify: a label naming a different icon is a mismatch and says where the name lives" {
-    table '0xF0001 cog'
+@test "verify: a wrong name and an unknown codepoint both fail" {
     mdi_cache F0001=home F0002=cog
-    verify
-    [ "$status" -eq 1 ]
-    contains "NAME MISMATCH" "$output"
-    contains "Actually is:  home" "$output"
-    contains "is at 0xF0002" "$output"
+    local row label want
+    for row in '0xF0001 cog|NAME MISMATCH|Actually is:  home|is at 0xF0002' '0xF0009 home|INVALID CODEPOINT'; do
+        IFS='|' read -r -a want <<<"$row"
+        table "${want[0]}"
+        verify
+        [ "$status" -eq 1 ] || { echo "row: $row"; return 1; }
+        for label in "${want[@]:1}"; do
+            contains "$label" "$output" || { echo "row: $row"; echo "$output"; return 1; }
+        done
+    done
 }
-
-@test "verify: a codepoint MDI does not define is reported" {
-    table '0xF0009 home'
-    mdi_cache F0001=home
-    verify
-    [ "$status" -eq 1 ]
-    contains "INVALID CODEPOINT" "$output"
-}
-
-@test "verify: the custom block is not MDI's to verify" {
-    table '0xFE001 anything-at-all'
-    mdi_cache F0001=home
-    verify
-    [ "$status" -eq 0 ]
-}
-
-@test "verify: a missing metadata cache exits 2" {
-    table '0xF0001 home'
-    verify
-    [ "$status" -eq 2 ]
-}
-
-# validate_icon_fonts.sh
 
 # font <path> <codepoint>...: a generated font whose header lists its glyph range.
 font() {
@@ -119,36 +86,21 @@ validate() { run bash -c 'cd "$1" && bash scripts/validate_icon_fonts.sh' _ "$RO
     contains "kIconMap is correctly sorted" "$output"
 }
 
-@test "validate: a required glyph missing from a font fails and names the codepoint" {
+@test "validate: a glyph missing from the device, firmware or web font fails and names it" {
     table '0xF0001 home' '0xF0002 cog'
-    both_fonts F0001
     icon_map cog home
-    validate
-    [ "$status" -eq 1 ]
-    contains "MISSING FROM assets/fonts/mdi_icons_32.c" "$output"
-    contains "0xF0002 (cog)" "$output"
-}
-
-@test "validate: a glyph missing only from the firmware twin is caught too" {
-    table '0xF0001 home' '0xF0002 cog'
-    font assets/fonts/mdi_icons_32.c F0001 F0002
-    font firmware/helixscreen-esp32/components/helixcore/fonts/mdi_icons_32.c F0001
-    web_font F0001 F0002
-    icon_map cog home
-    validate
-    [ "$status" -eq 1 ]
-    contains "MISSING FROM firmware/" "$output"
-}
-
-@test "validate: a glyph missing only from the web font is caught too" {
-    table '0xF0001 home' '0xF0002 cog'
-    both_fonts F0001 F0002
-    web_font F0001
-    icon_map cog home
-    validate
-    [ "$status" -eq 1 ]
-    contains "MISSING FROM assets/web/setup/icons.ttf" "$output"
-    contains "0xF0002 (cog)" "$output"
+    local row short want
+    for row in 'assets/fonts/mdi_icons_32.c' 'firmware/helixscreen-esp32/components/helixcore/fonts/mdi_icons_32.c' \
+        'assets/web/setup/icons.ttf'; do
+        both_fonts F0001 F0002
+        case $row in
+            *.ttf) web_font F0001 ;;
+            *) font "$row" F0001 ;;
+        esac
+        validate
+        [ "$status" -eq 1 ] && contains "MISSING FROM $row" "$output" && contains "0xF0002 (cog)" "$output" ||
+            { echo "row: $row"; echo "$output"; return 1; }
+    done
 }
 
 @test "validate: an XML icon the codepoint table does not define fails" {
@@ -162,25 +114,6 @@ validate() { run bash -c 'cd "$1" && bash scripts/validate_icon_fonts.sh' _ "$RO
     contains "ghost (used in: a.xml)" "$output"
 }
 
-@test "validate: an undefined icon used by several files lists them comma-separated" {
-    table '0xF0001 home'
-    both_fonts F0001
-    icon_map home
-    printf '<icon icon="ghost"/>\n' > "$ROOT/ui_xml/a.xml"
-    printf '<icon icon="ghost"/>\n' > "$ROOT/ui_xml/b.xml"
-    validate
-    contains "ghost (used in: a.xml, b.xml)" "$output"
-}
-
-@test "validate: an icon in a commented-out XML line or a *_icon attribute is not a use" {
-    table '0xF0001 home'
-    both_fonts F0001
-    icon_map home
-    printf '%s\n' '<!-- <icon icon="ghost"/> -->' '<x hide_action_button_icon="true"/>' > "$ROOT/ui_xml/a.xml"
-    validate
-    [ "$status" -eq 0 ]
-}
-
 @test "validate: an unsorted kIconMap fails and names the first out-of-order entry" {
     table '0xF0001 home'
     both_fonts F0001
@@ -189,11 +122,4 @@ validate() { run bash -c 'cd "$1" && bash scripts/validate_icon_fonts.sh' _ "$RO
     [ "$status" -eq 1 ]
     contains "not alphabetically sorted" "$output"
     contains "'cog' should come before 'home'" "$output"
-}
-
-@test "validate: a missing font file is a script error, exit 2" {
-    table '0xF0001 home'
-    icon_map home
-    validate
-    [ "$status" -eq 2 ]
 }

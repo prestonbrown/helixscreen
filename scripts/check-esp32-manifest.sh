@@ -62,7 +62,7 @@ done
 
 # The K-Touch's recovery app reads at most this much manifest (ota::kMaxRecoveryManifestBytes in
 # include/system/ota_update.h): a longer one would leave every screen unable to update.
-max_manifest=32768
+max_manifest=20480
 if [[ ${#have[@]} -gt 0 ]]; then
     manifest_size=$(wc -c < "$manifest" | tr -d ' ')
     if [[ "$manifest_size" -gt "$max_manifest" ]]; then

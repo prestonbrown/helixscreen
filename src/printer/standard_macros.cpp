@@ -483,6 +483,15 @@ void StandardMacros::init(const helix::PrinterDiscovery& hardware,
     // Run auto-detection
     auto_detect(hardware);
 
+    learn_clean_nozzle(hardware);
+
+    // A command a Klipper extra registers is the printer's own as much as a macro
+    // is, so it ranks with detection, ahead of the HELIX fallback.
+    if (auto& clean = slots_[static_cast<size_t>(StandardMacroSlot::CleanNozzle)];
+        clean.detected_macro.empty()) {
+        clean.detected_macro = clean_nozzle_.command;
+    }
+
     // Check which fallbacks are actually available on this printer
     for (auto& slot : slots_) {
         if (!slot.fallback_macro.empty()) {
@@ -491,6 +500,10 @@ void StandardMacros::init(const helix::PrinterDiscovery& hardware,
                               slot.fallback_macro, slot.slot_name);
                 slot.fallback_macro.clear();
             }
+        }
+        // Without a brush the macro only retracts, which is not a clean.
+        if (slot.slot == StandardMacroSlot::CleanNozzle && !clean_nozzle_.fallback_cleans) {
+            slot.fallback_macro.clear();
         }
     }
 
@@ -522,6 +535,21 @@ void StandardMacros::init(const helix::PrinterDiscovery& hardware,
         configured, shipped, detected, fallback, empty);
 
     bump_version();
+}
+
+void StandardMacros::learn_clean_nozzle(const helix::PrinterDiscovery& hardware) {
+    auto* config = Config::get_instance();
+    const std::string printer =
+        config->df() + config->get<std::string>(config->df() + "moonraker_host", "");
+    if (clean_nozzle_.printer != printer) {
+        clean_nozzle_ = {printer, {}, false};
+    }
+    if (const auto& command = hardware.nozzle_clean_command()) {
+        clean_nozzle_.command = *command;
+    }
+    if (const auto cleans = hardware.helix_clean_nozzle_cleans()) {
+        clean_nozzle_.fallback_cleans = *cleans;
+    }
 }
 
 void StandardMacros::validate_configured(const helix::PrinterDiscovery& hardware) {

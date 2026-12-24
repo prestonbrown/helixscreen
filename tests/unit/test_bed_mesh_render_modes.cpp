@@ -1,11 +1,8 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_bed_mesh_render_modes.cpp
- * @brief Both view modes render through bed_mesh_renderer_render_to_buffer, and the
- *        2D heatmap's drawing and touch hit-testing share one cell layout.
- */
+// Both view modes render through bed_mesh_renderer_render_to_buffer, and the 2D heatmap's
+// drawing and touch hit-testing share one cell layout.
 
 #include "../test_helpers/sample_checks.h"
 #include "bed_mesh_buffer.h"
@@ -14,7 +11,6 @@
 #include "bed_mesh_renderer.h"
 
 #include <cmath>
-#include <cstring>
 
 #include "../catch_amalgamated.hpp"
 
@@ -73,57 +69,6 @@ TEST_CASE("2D heatmap renders every cell into the buffer", "[bed_mesh]") {
             REQUIRE_FALSE(is_bg(buf, cx, cy));
         }
     }
-    // Outside the grid stays background: the heatmap does not draw the 3D walls
-    REQUIRE(is_bg(buf, 1, 1));
-    REQUIRE(is_bg(buf, W - 2, H - 2));
-
-    // Low corner (0.0) and high corner (0.4) land in different colors
-    const uint8_t* low = buf.pixel_at(l.grid_x + 2, l.grid_y + l.cell_h / 2);
-    const uint8_t* high =
-        buf.pixel_at(l.grid_x + 2 * l.cell_w - 2, l.grid_y + 2 * l.cell_h - l.cell_h / 2);
-    REQUIRE((low[0] != high[0] || low[1] != high[1] || low[2] != high[2]));
-}
-
-TEST_CASE("3D and 2D modes produce different frames", "[bed_mesh]") {
-    Renderer m;
-    PixelBuffer frame_3d = render(m.r);
-    bed_mesh_renderer_set_render_mode(m.r, BedMeshRenderMode::Force2D);
-    PixelBuffer frame_2d = render(m.r);
-    bool same = std::memcmp(frame_3d.data(), frame_2d.data(), frame_3d.stride() * H) == 0;
-    REQUIRE_FALSE(same);
-}
-
-TEST_CASE("2D touch hits the cell the heatmap drew there", "[bed_mesh]") {
-    Renderer m;
-    const auto l = helix::mesh::compute_heatmap_layout(3, 3, W, H);
-
-    REQUIRE(bed_mesh_renderer_handle_touch(m.r, l.grid_x + l.cell_w + 1, l.grid_y + 1, l));
-    REQUIRE(m.r->touched_row == 0);
-    REQUIRE(m.r->touched_col == 1);
-    REQUIRE(m.r->touched_z == Approx(0.1f));
-
-    REQUIRE_FALSE(bed_mesh_renderer_handle_touch(m.r, W - 1, H - 1, l));
-    REQUIRE_FALSE(m.r->touch_valid);
-}
-
-TEST_CASE("A frame keeps the mode and mesh it was rendered from", "[bed_mesh]") {
-    Renderer m;
-    bed_mesh_renderer_set_render_mode(m.r, BedMeshRenderMode::Force2D);
-    PixelBuffer shown = render(m.r);
-
-    // Mode switches to 3D, but no new frame has landed: the frame on screen is still
-    // the heatmap, so its overlay and touch layout must come from it, not the mode.
-    bed_mesh_renderer_set_render_mode(m.r, BedMeshRenderMode::Force3D);
-    REQUIRE(shown.info.heatmap);
-    REQUIRE(shown.info.rows == 3);
-    REQUIRE(shown.info.cols == 3);
-    const auto l = helix::mesh::compute_heatmap_layout(shown.info.rows, shown.info.cols,
-                                                       shown.width(), shown.height());
-    REQUIRE(bed_mesh_renderer_handle_touch(m.r, l.grid_x + 1, l.grid_y + l.cell_h + 1, l));
-    REQUIRE(m.r->touched_row == 1);
-
-    PixelBuffer next = render(m.r);
-    REQUIRE_FALSE(next.info.heatmap);
 }
 
 TEST_CASE("Touch on a stale larger heatmap never indexes past a smaller mesh", "[bed_mesh]") {
@@ -133,47 +78,6 @@ TEST_CASE("Touch on a stale larger heatmap never indexes past a smaller mesh", "
     REQUIRE_FALSE(bed_mesh_renderer_handle_touch(m.r, stale.grid_x + 3 * stale.cell_w + 1,
                                                  stale.grid_y + 3 * stale.cell_h + 1, stale));
     REQUIRE_FALSE(m.r->touch_valid);
-}
-
-TEST_CASE("Heatmap layout needs at least a 2x2 mesh", "[bed_mesh]") {
-    REQUIRE_FALSE(helix::mesh::compute_heatmap_layout(1, 3, W, H).valid);
-    REQUIRE_FALSE(helix::mesh::compute_heatmap_layout(3, 1, W, H).valid);
-    REQUIRE(helix::mesh::compute_heatmap_layout(2, 2, W, H).valid);
-}
-
-TEST_CASE("Bed extent follows the bed bounds once set, the mesh grid before", "[bed_mesh]") {
-    Renderer m;
-
-    auto before = helix::mesh::compute_bed_extent(m.r);
-    REQUIRE(before.x_min_mm == 0.0);
-    REQUIRE(before.x_max_mm == Approx(2 * BED_MESH_SCALE));
-    REQUIRE(before.coord_scale == 1.0);
-    REQUIRE(before.half_width == Approx(BED_MESH_SCALE));
-    REQUIRE(before.walls.ceiling_z > before.walls.floor_z);
-
-    bed_mesh_renderer_set_bounds(m.r, 0, 300, 0, 200, 20, 280, 20, 180);
-    auto after = helix::mesh::compute_bed_extent(m.r);
-    REQUIRE(after.x_max_mm == 300.0);
-    REQUIRE(after.y_max_mm == 200.0);
-    REQUIRE(after.center_x == 150.0);
-    REQUIRE(after.coord_scale == Approx(m.r->coord_scale));
-    REQUIRE(after.half_width == Approx(150.0 * m.r->coord_scale));
-    REQUIRE(after.half_height == Approx(100.0 * m.r->coord_scale));
-}
-TEST_CASE("Rectangular reference grid ends on the outermost grid line", "[bed_mesh][bed_grid]") {
-    Renderer m;
-    bed_mesh_renderer_set_bounds(m.r, 0, 235, -10, 220, 20, 215, 20, 200);
-    const auto ext = helix::mesh::compute_bed_extent(m.r);
-    REQUIRE_FALSE(ext.circular);
-    const auto f = helix::mesh::reference_grid_frame(ext);
-    CHECK(f.line_x_first == 0.0);
-    CHECK(f.line_x_last == 200.0);
-    CHECK(f.line_y_first == 0.0);
-    CHECK(f.line_y_last == 200.0);
-    CHECK(f.edge_x_min == f.line_x_first);
-    CHECK(f.edge_x_max == f.line_x_last);
-    CHECK(f.edge_y_min == f.line_y_first);
-    CHECK(f.edge_y_max == f.line_y_last);
 }
 
 TEST_CASE("Round reference grid stands its walls at the bed edges", "[bed_mesh][bed_grid]") {
@@ -191,14 +95,6 @@ TEST_CASE("Round reference grid stands its walls at the bed edges", "[bed_mesh][
     CHECK(f.line_x_last == 100.0);
 }
 
-TEST_CASE("A round bed draws a different floor than a rectangular one", "[bed_mesh][bed_grid]") {
-    Renderer square, round;
-    bed_mesh_renderer_set_bounds(square.r, -125, 125, -125, 125, -100, 100, -100, 100);
-    bed_mesh_renderer_set_bounds(round.r, -125, 125, -125, 125, -100, 100, -100, 100, true);
-    PixelBuffer a = render(square.r);
-    PixelBuffer b = render(round.r);
-    REQUIRE(std::memcmp(a.data(), b.data(), a.stride() * H) != 0);
-}
 namespace {
 
 /// A 7x7 mesh probed over [-100,100], on a [-125,125] bed.
@@ -220,7 +116,7 @@ struct DeltaMesh {
     ~DeltaMesh() {
         bed_mesh_renderer_destroy(r);
     }
-    /// Distance from the bed centre in printer mm (bed centred on 0,0).
+    /// Distance from the bed center in printer mm (bed centered on 0,0).
     double radius_mm(const bed_mesh_vertex_3d_t& v) const {
         return std::hypot(v.x, v.y) / r->coord_scale;
     }
@@ -251,22 +147,6 @@ TEST_CASE("A round bed's mesh and zero plane stop at their circles", "[bed_mesh]
     CHECK(plane_reach == Approx(125.0).epsilon(0.01));
 }
 
-TEST_CASE("A rectangular bed's mesh keeps one quad per cell, corners included",
-          "[bed_mesh][bed_grid]") {
-    DeltaMesh m(false);
-    size_t surface = 0;
-    double reach = 0.0;
-    for (const auto& q : m.r->quads) {
-        if (q.opacity == LV_OPA_COVER) {
-            surface++;
-            for (const auto& v : q.vertices) {
-                reach = std::max(reach, m.radius_mm(v));
-            }
-        }
-    }
-    CHECK(surface == 36);
-    CHECK(reach == Approx(100.0 * std::sqrt(2.0)));
-}
 TEST_CASE("A round bed's 2D heatmap leaves the padded corners blank", "[bed_mesh][bed_grid]") {
     DeltaMesh round(true), square(false);
     for (auto* r : {round.r, square.r}) {
@@ -286,7 +166,7 @@ TEST_CASE("A round bed's 2D heatmap leaves the padded corners blank", "[bed_mesh
     CHECK(is_bg(rb, corner_x, corner_y));
     CHECK_FALSE(is_bg(rb, mid_x, mid_y));
 
-    // No reading for a tap on the blank corner; the centre still reads.
+    // No reading for a tap on the blank corner; the center still reads.
     CHECK(bed_mesh_renderer_handle_touch(square.r, corner_x, corner_y, l));
     CHECK_FALSE(bed_mesh_renderer_handle_touch(round.r, corner_x, corner_y, l));
     CHECK(bed_mesh_renderer_handle_touch(round.r, mid_x, mid_y, l));

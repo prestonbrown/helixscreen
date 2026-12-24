@@ -171,8 +171,10 @@ The toolhead picture on the Motion screen, the filament system screens and the Z
 | **JabberWocky** | JabberWocky |
 | **Stealthburner**, **Mini Stealthburner**, **Dragonburner** | The Voron toolheads of those names |
 | **EVA** | The EVA 2.4 printed toolhead with its standard front shroud and a BMG extruder |
+| **RatRig EVA 3** | The RatRig V-Core 3 head: EVA 3 with RatRig's front shroud and an LGX Lite extruder |
+| **RatRig V-Core 4** | The RatRig V-Core 4 head: its own cowl with an Orbiter extruder and cable spine |
 | **MedusaHC** | The MedusaHC hotend changer's printhead: a Dragon Burner cowl with the docked tool in front and the feeder on top |
-| **Creality K1**, **Creality K2**, **Bambu Lab**, **Ender 3**, **XOL**, **Snapmaker U1**, **FlashForge AD5**, **FlashForge Creator 5**, **Elegoo Centauri**, **Artillery M1**, **Qidi**, **Qidi X-3**, **Sovol SV08**, **Sovol Zero**, **Anycubic Kobra S1** | That printer's or toolhead's own head |
+| **Creality K1**, **Creality K2**, **Bambu Lab**, **Ender 3**, **XOL**, **Snapmaker U1**, **FlashForge AD5**, **FlashForge Creator 5**, **Elegoo Centauri**, **Artillery M1**, **Qidi**, **Qidi X-3**, **Sovol SV08**, **Sovol Zero**, **Anycubic Kobra S1**, **Creality CR-10**, **Prusa MK4** | That printer's or toolhead's own head |
 
 Leave it on **Auto** unless HelixScreen shows the wrong toolhead, or you've fitted an aftermarket one. Printers with their own toolhead picture get it automatically on Auto. This choice is remembered separately for each printer you have set up. The `toolhead_style` numbers for `settings.json` are in [Configuration](../../CONFIGURATION.md#toolhead_style).
 
@@ -202,6 +204,8 @@ How the print status screen draws the file that's printing.
 Pick a lighter option if the print status screen is slow on your printer.
 
 In **Auto**, a file whose preview would cost your board too much CPU shows its thumbnail instead. HelixScreen judges that from how fast it read earlier files on this board, and allows less while a print is running, so a large file never slows the printer. Pick **3D View** or **2D Layers** yourself to draw such a file anyway.
+
+On a Creality K1, K1C or K1 Max, the thumbnail shows during every print, whichever option you pick. Drawing the preview there can stop the print with a Klipper error.
 
 ### Bed Mesh Render
 

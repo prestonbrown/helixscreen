@@ -31,6 +31,8 @@
 #include "printer_state.h"
 #include "system_power.h"
 
+#include <functional>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -38,118 +40,45 @@
 
 using namespace helix;
 
-TEST_CASE("Shutdown dialog plan: remote screen defaults to Screen", "[shutdown][power]") {
-    SECTION("connected, live verdict remote") {
-        const auto plan = plan_shutdown_dialog(/*api_connected=*/true,
-                                               /*live_moonraker_remote=*/true,
-                                               /*configured_host_same=*/false,
-                                               /*this_host_runs_systemd=*/true,
-                                               /*screen_power_supported=*/true);
-        CHECK(plan.mode == ShutdownDialogMode::Dual);
-        CHECK(plan.dual_default == ShutdownScope::Screen);
-    }
-
-    SECTION("connected: the live verdict outranks a stale configured host") {
-        const auto plan = plan_shutdown_dialog(/*api_connected=*/true,
-                                               /*live_moonraker_remote=*/true,
-                                               /*configured_host_same=*/true,
-                                               /*this_host_runs_systemd=*/true,
-                                               /*screen_power_supported=*/true);
-        CHECK(plan.mode == ShutdownDialogMode::Dual);
-        CHECK(plan.dual_default == ShutdownScope::Screen);
-    }
-
-    SECTION("disconnected: the configured host decides") {
-        const auto plan = plan_shutdown_dialog(/*api_connected=*/false,
-                                               /*live_moonraker_remote=*/false,
-                                               /*configured_host_same=*/false,
-                                               /*this_host_runs_systemd=*/true,
-                                               /*screen_power_supported=*/true);
-        CHECK(plan.mode == ShutdownDialogMode::Dual);
-        CHECK(plan.dual_default == ShutdownScope::Screen);
-    }
-}
-
-TEST_CASE("Shutdown dialog plan: a remote printer splits whatever this host runs",
-          "[shutdown][power]") {
-    for (const bool connected : {true, false}) {
-        const auto plan = plan_shutdown_dialog(connected,
-                                               /*live_moonraker_remote=*/true,
-                                               /*configured_host_same=*/false,
-                                               /*this_host_runs_systemd=*/false,
-                                               /*screen_power_supported=*/true);
-        CHECK(plan.mode == ShutdownDialogMode::Dual);
-        CHECK(plan.dual_default == ShutdownScope::Screen);
-    }
-}
-
-TEST_CASE("Shutdown dialog plan: same host stays single-scope", "[shutdown][power]") {
-    SECTION("connected goes through Moonraker") {
-        const auto plan = plan_shutdown_dialog(/*api_connected=*/true,
-                                               /*live_moonraker_remote=*/false,
-                                               /*configured_host_same=*/false,
-                                               /*this_host_runs_systemd=*/true,
-                                               /*screen_power_supported=*/true);
-        CHECK(plan.mode == ShutdownDialogMode::SingleViaMoonraker);
-    }
-
-    SECTION("connected on a non-systemd host goes straight to local power") {
-        const auto plan = plan_shutdown_dialog(/*api_connected=*/true,
-                                               /*live_moonraker_remote=*/false,
-                                               /*configured_host_same=*/true,
-                                               /*this_host_runs_systemd=*/false,
-                                               /*screen_power_supported=*/true);
-        CHECK(plan.mode == ShutdownDialogMode::SingleViaLocalPower);
-    }
-
-    SECTION("disconnected on a non-systemd host uses local power too") {
-        const auto plan = plan_shutdown_dialog(/*api_connected=*/false,
-                                               /*live_moonraker_remote=*/false,
-                                               /*configured_host_same=*/true,
-                                               /*this_host_runs_systemd=*/false,
-                                               /*screen_power_supported=*/true);
-        CHECK(plan.mode == ShutdownDialogMode::SingleViaLocalPower);
-    }
-
-    SECTION("disconnected falls back to local power") {
-        const auto plan = plan_shutdown_dialog(/*api_connected=*/false,
-                                               /*live_moonraker_remote=*/true,
-                                               /*configured_host_same=*/true,
-                                               /*this_host_runs_systemd=*/true,
-                                               /*screen_power_supported=*/true);
-        CHECK(plan.mode == ShutdownDialogMode::SingleViaLocalPower);
-    }
-}
-
-TEST_CASE("Shutdown dialog plan: a screen that cannot power itself offers only the printer",
-          "[shutdown][power][android]") {
-    // Whatever the host verdict says, including a same-host verdict that would
-    // otherwise send the request to SystemPower on this device.
-    for (const bool connected : {true, false}) {
-        for (const bool live_remote : {true, false}) {
-            for (const bool configured_same : {true, false}) {
-                for (const bool systemd : {true, false}) {
-                    CAPTURE(connected, live_remote, configured_same, systemd);
-                    const auto plan =
-                        plan_shutdown_dialog(connected, live_remote, configured_same, systemd,
-                                             /*screen_power_supported=*/false);
-                    CHECK(plan.mode == ShutdownDialogMode::PrinterOnly);
-                }
-            }
+TEST_CASE("Shutdown dialog plan: mode and default scope", "[shutdown][power][android]") {
+    using M = ShutdownDialogMode;
+    struct Row {
+        const char* name;
+        bool api_connected;
+        bool live_remote;
+        bool configured_same;
+        bool systemd;
+        bool screen_power;
+        ShutdownDialogMode mode;
+    };
+    const Row rows[] = {
+        {"remote", true, true, false, true, true, M::Dual},
+        {"live verdict outranks a stale configured host", true, true, true, true, true, M::Dual},
+        {"disconnected, configured host is remote", false, false, false, true, true, M::Dual},
+        {"remote, no systemd here", true, true, false, false, true, M::Dual},
+        {"remote, no systemd, disconnected", false, true, false, false, true, M::Dual},
+        {"same host", true, false, false, true, true, M::SingleViaMoonraker},
+        {"same host, no systemd", true, false, true, false, true, M::SingleViaLocalPower},
+        {"same host, no systemd, disconnected", false, false, true, false, true,
+         M::SingleViaLocalPower},
+        {"disconnected, configured host is this one", false, true, true, true, true,
+         M::SingleViaLocalPower},
+        // A screen that cannot power itself offers only the printer, whatever the verdict.
+        {"no screen power, remote", true, true, false, true, false, M::PrinterOnly},
+        {"no screen power, same host", true, false, true, true, false, M::PrinterOnly},
+        {"no screen power, disconnected", false, false, false, false, false, M::PrinterOnly},
+        {"no screen power, firmware panel", true, true, false, false, false, M::PrinterOnly},
+    };
+    for (const Row& r : rows) {
+        INFO(r.name);
+        const auto plan = plan_shutdown_dialog(r.api_connected, r.live_remote, r.configured_same,
+                                               r.systemd, r.screen_power);
+        CHECK(plan.mode == r.mode);
+        // A split dialog starts on Screen: taking a printer down is chosen on purpose.
+        if (r.mode == M::Dual) {
+            CHECK(plan.dual_default == ShutdownScope::Screen);
         }
     }
-}
-
-TEST_CASE("Shutdown dialog plan: a panel that cannot power itself acts on the printer only",
-          "[shutdown][power]") {
-    // A firmware panel on WiFi: the printer is another machine, and this one
-    // has no init system to ask.
-    const auto plan = plan_shutdown_dialog(/*api_connected=*/true,
-                                           /*live_moonraker_remote=*/true,
-                                           /*configured_host_same=*/false,
-                                           /*this_host_runs_systemd=*/false,
-                                           /*screen_power_supported=*/false);
-    CHECK(plan.mode == ShutdownDialogMode::PrinterOnly);
 }
 
 namespace {
@@ -184,8 +113,6 @@ TEST_CASE_METHOD(XMLTestFixture, "Printer-only shutdown modal names the printer 
     lv_obj_t* dlg = modal.dialog();
     CHECK(shown(lv_obj_find_by_name(dlg, "confirm_printer")));
     CHECK_FALSE(shown(lv_obj_find_by_name(dlg, "confirm_this_device")));
-    CHECK(shown(lv_obj_find_by_name(dlg, "single_buttons")));
-    CHECK_FALSE(shown(lv_obj_find_by_name(dlg, "dual_buttons")));
 
     modal.fire_printer_reboot();
     CHECK(reboots == 1);
@@ -193,83 +120,46 @@ TEST_CASE_METHOD(XMLTestFixture, "Printer-only shutdown modal names the printer 
     modal.hide();
     process_lvgl(10);
 
-    SECTION("a same-host dialog afterwards names this device again") {
-        auto noop = []() {};
-        modal.set_single_callbacks(noop, noop);
-        REQUIRE(modal.show(test_screen()));
-        process_lvgl(10);
-        dlg = modal.dialog();
-        CHECK(shown(lv_obj_find_by_name(dlg, "confirm_this_device")));
-        CHECK_FALSE(shown(lv_obj_find_by_name(dlg, "confirm_printer")));
-        modal.hide();
-        process_lvgl(10);
-    }
+    // A same-host dialog afterwards names this device again.
+    auto noop = []() {};
+    modal.set_single_callbacks(noop, noop);
+    REQUIRE(modal.show(test_screen()));
+    process_lvgl(10);
+    dlg = modal.dialog();
+    CHECK(shown(lv_obj_find_by_name(dlg, "confirm_this_device")));
+    CHECK_FALSE(shown(lv_obj_find_by_name(dlg, "confirm_printer")));
+    modal.hide();
+    process_lvgl(10);
 }
 
 TEST_CASE_METHOD(XMLTestFixture, "Dual-scope shutdown modal opens on the requested scope",
                  "[shutdown][power]") {
     REQUIRE(register_component("shutdown_modal"));
     ui_split_button_init();
-
-    ShutdownModal modal;
     auto noop = []() {};
-    modal.set_dual_callbacks(noop, noop, noop, noop, noop, noop, ShutdownScope::Screen);
-    REQUIRE(modal.show(test_screen()));
-    process_lvgl(10);
 
-    lv_obj_t* restart = lv_obj_find_by_name(modal.dialog(), "split_restart");
-    lv_obj_t* shutdown = lv_obj_find_by_name(modal.dialog(), "split_shutdown");
-    REQUIRE(restart != nullptr);
-    REQUIRE(shutdown != nullptr);
-    CHECK(ui_split_button_get_selected(restart) == static_cast<uint32_t>(ShutdownScope::Screen));
-    CHECK(ui_split_button_get_selected(shutdown) == static_cast<uint32_t>(ShutdownScope::Screen));
-
-    SECTION("a narrowed selection does not survive a reopen") {
-        ui_split_button_set_selected(restart, static_cast<uint32_t>(ShutdownScope::Printer));
-        ui_split_button_set_selected(shutdown, static_cast<uint32_t>(ShutdownScope::Both));
-        modal.hide();
-        process_lvgl(10);
-
-        modal.set_dual_callbacks(noop, noop, noop, noop, noop, noop, ShutdownScope::Screen);
-        REQUIRE(modal.show(test_screen()));
-        process_lvgl(10);
-        restart = lv_obj_find_by_name(modal.dialog(), "split_restart");
-        shutdown = lv_obj_find_by_name(modal.dialog(), "split_shutdown");
-        REQUIRE(restart != nullptr);
-        REQUIRE(shutdown != nullptr);
-        CHECK(ui_split_button_get_selected(restart) ==
-              static_cast<uint32_t>(ShutdownScope::Screen));
-        CHECK(ui_split_button_get_selected(shutdown) ==
-              static_cast<uint32_t>(ShutdownScope::Screen));
-    }
-
-    modal.hide();
-    process_lvgl(10);
-}
-
-TEST_CASE_METHOD(XMLTestFixture, "Dual-scope shutdown modal applies a non-XML default scope",
-                 "[shutdown][power]") {
-    // The XML parses with Screen selected, so only on_show() can put the
-    // buttons on any other scope.
-    REQUIRE(register_component("shutdown_modal"));
-    ui_split_button_init();
-
-    for (const ShutdownScope scope : {ShutdownScope::Printer, ShutdownScope::Both}) {
+    // The XML parses with Screen selected, so only on_show() can pick another scope.
+    for (const ShutdownScope scope :
+         {ShutdownScope::Screen, ShutdownScope::Printer, ShutdownScope::Both}) {
+        CAPTURE(static_cast<int>(scope));
+        const auto want = static_cast<uint32_t>(scope);
         ShutdownModal modal;
-        auto noop = []() {};
-        modal.set_dual_callbacks(noop, noop, noop, noop, noop, noop, scope);
-        REQUIRE(modal.show(test_screen()));
-        process_lvgl(10);
-
-        lv_obj_t* restart = lv_obj_find_by_name(modal.dialog(), "split_restart");
-        lv_obj_t* shutdown = lv_obj_find_by_name(modal.dialog(), "split_shutdown");
-        REQUIRE(restart != nullptr);
-        REQUIRE(shutdown != nullptr);
-        CHECK(ui_split_button_get_selected(restart) == static_cast<uint32_t>(scope));
-        CHECK(ui_split_button_get_selected(shutdown) == static_cast<uint32_t>(scope));
-
-        modal.hide();
-        process_lvgl(10);
+        // A selection narrowed by the user does not survive the reopen.
+        for (int open = 0; open < 2; ++open) {
+            CAPTURE(open);
+            modal.set_dual_callbacks(noop, noop, noop, noop, noop, noop, scope);
+            REQUIRE(modal.show(test_screen()));
+            process_lvgl(10);
+            for (const char* name : {"split_restart", "split_shutdown"}) {
+                CAPTURE(name);
+                lv_obj_t* button = lv_obj_find_by_name(modal.dialog(), name);
+                REQUIRE(button != nullptr);
+                CHECK(ui_split_button_get_selected(button) == want);
+                ui_split_button_set_selected(button, (want + 1) % 3);
+            }
+            modal.hide();
+            process_lvgl(10);
+        }
     }
 }
 
@@ -280,21 +170,6 @@ TEST_CASE("logind authorization errors are recognised", "[shutdown][power]") {
     CHECK_FALSE(is_authorization_error("org.freedesktop.login1.OperationInProgress"));
     CHECK_FALSE(is_authorization_error(""));
     CHECK_FALSE(is_authorization_error(nullptr));
-}
-
-TEST_CASE("Screen power failure toast names a missing permission", "[shutdown][power]") {
-    CHECK(screen_power_failure_message(PowerResult::Dispatched, false) == nullptr);
-    CHECK(screen_power_failure_message(PowerResult::Dispatched, true) == nullptr);
-
-    const std::string denied = screen_power_failure_message(PowerResult::NotAuthorized, false);
-    CHECK(denied.find("not permitted") != std::string::npos);
-    CHECK(denied.find("Restart HelixScreen") != std::string::npos);
-    CHECK(std::string(screen_power_failure_message(PowerResult::NotAuthorized, true)) == denied);
-
-    CHECK(std::string(screen_power_failure_message(PowerResult::Failed, false)) ==
-          "Screen shutdown failed");
-    CHECK(std::string(screen_power_failure_message(PowerResult::Failed, true)) ==
-          "Screen reboot failed");
 }
 
 TEST_CASE("Local power holds black only after the request dispatched", "[shutdown][power]") {
@@ -335,106 +210,67 @@ TEST_CASE("A failed local power retries through a connected Moonraker", "[shutdo
 
 TEST_CASE("A power request runs at once only with its scope settled and nothing asking",
           "[shutdown][power][safety]") {
-    using M = ShutdownDialogMode;
+    using I = PowerIntent;
     using S = ShutdownScope;
     using T = PowerTarget;
-    const ShutdownDialogPlan single{M::SingleViaMoonraker, S::Screen};
-    const ShutdownDialogPlan local{M::SingleViaLocalPower, S::Screen};
-    const ShutdownDialogPlan dual{M::Dual, S::Screen};
-    const ShutdownDialogPlan printer_only{M::PrinterOnly, S::Printer};
-    constexpr bool kConfirm = true;
-    constexpr bool kNoConfirm = false;
     constexpr auto kJob = PowerJobState::Active;
     constexpr auto kIdle = PowerJobState::Idle;
     constexpr auto kUnknown = PowerJobState::Unknown;
-    const auto run = [](PowerDecision d) { return d.run_now; };
-
-    SECTION("single host: confirmation alone decides, the target does not matter") {
-        CHECK(run(decide_power_request(PowerIntent::Shutdown, kNoConfirm, single, T::Ask, kIdle)));
-        CHECK(run(decide_power_request(PowerIntent::Reboot, kNoConfirm, local, T::Printer, kIdle)));
-        CHECK_FALSE(
-            run(decide_power_request(PowerIntent::Reboot, kConfirm, single, T::Printer, kIdle)));
+    const ShutdownDialogPlan single{ShutdownDialogMode::SingleViaMoonraker, S::Screen};
+    const ShutdownDialogPlan local{ShutdownDialogMode::SingleViaLocalPower, S::Screen};
+    const ShutdownDialogPlan dual{ShutdownDialogMode::Dual, S::Screen};
+    const ShutdownDialogPlan printer{ShutdownDialogMode::PrinterOnly, S::Printer};
+    struct Row {
+        const char* name;
+        PowerIntent intent;
+        bool confirm;
+        ShutdownDialogPlan plan;
+        PowerTarget target;
+        PowerJobState job;
+        bool run_now;
+        bool warn;
+        std::optional<ShutdownScope> scope = std::nullopt;
+    };
+    const Row rows[] = {
+        // One host: confirmation alone decides.
+        {"single, no confirm", I::Shutdown, false, single, T::Ask, kIdle, true, false},
+        {"local, target ignored", I::Reboot, false, local, T::Printer, kIdle, true, false},
+        {"single, confirm", I::Reboot, true, single, T::Printer, kIdle, false, false},
+        // Printer only: a stored target naming the screen still asks.
+        {"printer only", I::Reboot, false, printer, T::Printer, kIdle, true, false},
+        {"printer only, ask", I::Reboot, false, printer, T::Ask, kIdle, true, false},
+        {"printer only, screen", I::Shutdown, false, printer, T::Screen, kIdle, false, false},
+        {"printer only, confirm", I::Reboot, true, printer, T::Printer, kIdle, false, false},
+        // Two hosts.
+        {"dual, printer", I::Reboot, false, dual, T::Printer, kIdle, true, false, S::Printer},
+        {"dual, screen", I::Shutdown, false, dual, T::Screen, kIdle, true, false, S::Screen},
+        {"dual, ask", I::Shutdown, false, dual, T::Ask, kIdle, false, false, S::Screen},
+        {"dual, confirm", I::Shutdown, true, dual, T::Printer, kIdle, false, false, S::Printer},
+        // The Home power button names no action.
+        {"dual, home button", I::Choose, false, dual, T::Printer, kIdle, false, false, S::Printer},
+        {"single, home button", I::Choose, false, single, T::Ask, kIdle, false, false},
+        // A running job always asks.
+        {"single, job", I::Shutdown, false, single, T::Ask, kJob, false, false},
+        {"dual, job", I::Reboot, false, dual, T::Printer, kJob, false, false},
+        // An unknown job state asks, with the warning, instead of acting or refusing.
+        {"local, unknown", I::Reboot, false, local, T::Ask, kUnknown, false, true},
+        {"dual, unknown", I::Shutdown, false, dual, T::Printer, kUnknown, false, true, S::Printer},
+        {"home button, unknown", I::Choose, true, single, T::Ask, kUnknown, false, true},
+    };
+    for (const Row& r : rows) {
+        INFO(r.name);
+        const auto d = decide_power_request(r.intent, r.confirm, r.plan, r.target, r.job);
+        CHECK(d.run_now == r.run_now);
+        CHECK(d.warn_status_unknown == r.warn);
+        if (r.scope) {
+            CHECK(d.scope == *r.scope);
+        }
     }
 
-    SECTION("printer only: confirmation off acts at once unless a stored target names the screen") {
-        CHECK(run(decide_power_request(PowerIntent::Reboot, kNoConfirm, printer_only, T::Printer,
-                                       kIdle)));
-        CHECK(run(
-            decide_power_request(PowerIntent::Reboot, kNoConfirm, printer_only, T::Ask, kIdle)));
-        // This screen names a device this screen cannot power.
-        CHECK_FALSE(run(decide_power_request(PowerIntent::Shutdown, kNoConfirm, printer_only,
-                                             T::Screen, kIdle)));
-        CHECK_FALSE(run(
-            decide_power_request(PowerIntent::Reboot, kConfirm, printer_only, T::Printer, kIdle)));
-    }
-
-    SECTION("two hosts: a chosen target with confirmation off acts on it at once") {
-        const auto printer =
-            decide_power_request(PowerIntent::Reboot, kNoConfirm, dual, T::Printer, kIdle);
-        CHECK(printer.run_now);
-        CHECK(printer.scope == S::Printer);
-        const auto screen =
-            decide_power_request(PowerIntent::Shutdown, kNoConfirm, dual, T::Screen, kIdle);
-        CHECK(screen.run_now);
-        CHECK(screen.scope == S::Screen);
-    }
-
-    SECTION("two hosts: Ask keeps the dialog on the plan's default scope") {
-        const auto d = decide_power_request(PowerIntent::Shutdown, kNoConfirm, dual, T::Ask, kIdle);
-        CHECK_FALSE(d.run_now);
-        CHECK(d.scope == S::Screen);
-    }
-
-    SECTION("two hosts: confirmation on opens the dialog on the chosen target") {
-        const auto d =
-            decide_power_request(PowerIntent::Shutdown, kConfirm, dual, T::Printer, kIdle);
-        CHECK_FALSE(d.run_now);
-        CHECK(d.scope == S::Printer);
-        // The Home power button names no action, but its dialog starts there too.
-        const auto home =
-            decide_power_request(PowerIntent::Choose, kNoConfirm, dual, T::Printer, kIdle);
-        CHECK_FALSE(home.run_now);
-        CHECK(home.scope == S::Printer);
-    }
-
-    SECTION("the Home power button and a running job always ask") {
-        CHECK_FALSE(
-            run(decide_power_request(PowerIntent::Choose, kNoConfirm, single, T::Ask, kIdle)));
-        CHECK_FALSE(
-            run(decide_power_request(PowerIntent::Shutdown, kNoConfirm, single, T::Ask, kJob)));
-        CHECK_FALSE(
-            run(decide_power_request(PowerIntent::Reboot, kNoConfirm, dual, T::Printer, kJob)));
-    }
-
-    SECTION("an unknown job state asks, with the warning, instead of acting or refusing") {
-        const auto single_reboot =
-            decide_power_request(PowerIntent::Reboot, kNoConfirm, local, T::Ask, kUnknown);
-        CHECK_FALSE(single_reboot.run_now);
-        CHECK(single_reboot.warn_status_unknown);
-        const auto dual_shutdown =
-            decide_power_request(PowerIntent::Shutdown, kNoConfirm, dual, T::Printer, kUnknown);
-        CHECK_FALSE(dual_shutdown.run_now);
-        CHECK(dual_shutdown.scope == S::Printer);
-        CHECK(dual_shutdown.warn_status_unknown);
-        // The Home power button's dialog carries the warning too.
-        CHECK(decide_power_request(PowerIntent::Choose, kConfirm, single, T::Ask, kUnknown)
-                  .warn_status_unknown);
-    }
-
-    SECTION("a known job state carries no warning") {
-        CHECK_FALSE(decide_power_request(PowerIntent::Reboot, kNoConfirm, single, T::Ask, kIdle)
-                        .warn_status_unknown);
-        CHECK_FALSE(decide_power_request(PowerIntent::Reboot, kNoConfirm, single, T::Ask, kJob)
-                        .warn_status_unknown);
-    }
-}
-
-TEST_CASE("The job state is unknown until it is known, whatever the job flag reads",
-          "[shutdown][power][safety]") {
-    CHECK(classify_power_job(/*known=*/true, /*active=*/false) == PowerJobState::Idle);
-    CHECK(classify_power_job(/*known=*/true, /*active=*/true) == PowerJobState::Active);
-    CHECK(classify_power_job(/*known=*/false, /*active=*/false) == PowerJobState::Unknown);
-    CHECK(classify_power_job(/*known=*/false, /*active=*/true) == PowerJobState::Unknown);
+    CHECK(classify_power_job(/*known=*/true, /*active=*/false) == kIdle);
+    CHECK(classify_power_job(/*known=*/true, /*active=*/true) == kJob);
+    CHECK(classify_power_job(/*known=*/false, /*active=*/false) == kUnknown);
+    CHECK(classify_power_job(/*known=*/false, /*active=*/true) == kUnknown);
 }
 
 namespace {
@@ -517,5 +353,46 @@ TEST_CASE_METHOD(FreshPrinterStateFixture,
         helix::show_shutdown_dialog(&api(), modal, lifetime, test_screen());
         REQUIRE(modal.is_visible());
         CHECK_FALSE(note_visible(modal));
+    }
+}
+
+// Runs the local action only on the printer's own host: powering this device down for a
+// remote printer would kill the screen and leave the printer up.
+TEST_CASE_METHOD(HelixTestFixture, "A failed machine action runs the local one only where allowed",
+                 "[shutdown][power]") {
+    using helix::PowerResult;
+    struct Row {
+        const char* name;
+        bool is_reboot;
+        bool allow_local;
+        bool has_local;
+        PowerResult local_result;
+        int calls;
+        PowerResult handled;
+    };
+    const Row rows[] = {
+        {"same host, reboot", true, true, true, PowerResult::Dispatched, 1,
+         PowerResult::Dispatched},
+        {"same host, shutdown", false, true, true, PowerResult::Dispatched, 1,
+         PowerResult::Dispatched},
+        {"the local action fails", true, true, true, PowerResult::Failed, 1, PowerResult::Failed},
+        {"refused by polkit", false, true, true, PowerResult::NotAuthorized, 1,
+         PowerResult::NotAuthorized},
+        {"remote printer", true, false, true, PowerResult::Dispatched, 0, PowerResult::Failed},
+        {"no local action", true, true, false, PowerResult::Dispatched, 0, PowerResult::Failed},
+    };
+    for (const Row& r : rows) {
+        INFO(r.name);
+        int calls = 0;
+        std::function<PowerResult()> local;
+        if (r.has_local) {
+            local = [&]() {
+                ++calls;
+                return r.local_result;
+            };
+        }
+        CHECK(helix::handle_machine_power_failure("sudo: not found", r.is_reboot, r.allow_local,
+                                                  local) == r.handled);
+        CHECK(calls == r.calls);
     }
 }

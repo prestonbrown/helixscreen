@@ -29,12 +29,33 @@ class ILaneMove {
      *
      * @param slot_index Lane to move (0-based)
      * @param distance_mm Distance in millimeters, nonzero
-     * @param on_done Runs once the firmware has finished or refused the move, on
-     *        any thread; not called when the move is not sent
+     * @param on_done Runs once the firmware has answered or the request has failed, on
+     *        any thread, with whether the lane may have moved. False means it did not:
+     *        the firmware refused the command. True means it may have: AFC can also log a
+     *        refusal without failing the command, and a timeout or lost connection says
+     *        nothing about a move already started. Not called when the move is not sent.
      * @return AmsError indicating whether the move was sent
      */
     virtual AmsError move_lane(int slot_index, float distance_mm,
-                               std::function<void()> on_done = nullptr) = 0;
+                               std::function<void(bool moved)> on_done = nullptr) = 0;
+
+    /**
+     * @brief Whether a strand pushed in by hand at @p slot_index is carried to the
+     *        lane's load sensor by jogging the lane
+     *
+     * True for a lane that senses nothing at its entry and whose drive turns for a
+     * jog. False where a jog moves nothing, or where the lane has no load sensor
+     * for a feed to stop at.
+     */
+    [[nodiscard]] virtual bool lane_hand_feedable(int /*slot_index*/) const {
+        return false;
+    }
+
+    /// How far the lane's load sensor sits from its hub, when the firmware says.
+    /// nullopt when unknown or not a positive distance.
+    [[nodiscard]] virtual std::optional<float> lane_hub_distance_mm(int /*slot_index*/) const {
+        return std::nullopt;
+    }
 
     /// The most a recovery jog may move a lane, net, in either direction: about
     /// the distance the firmware itself backs a strand out of the hub.

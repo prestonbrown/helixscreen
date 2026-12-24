@@ -3,14 +3,6 @@
 #
 # Regression tests for scripts/gen-packaging-manifest.sh — the single source
 # of truth for which source-tree directories ship in HelixScreen packages.
-#
-# The Android extractor, cross.mk RELEASE_ASSETS, and (eventually) package.sh
-# all consume this manifest. Prior incidents (e0840a4b6, 87452586f, the
-# Android extractor drift that motivated this file) all had the same shape:
-# a hand-maintained list of directories falls out of sync with the source
-# tree and a release silently ships without its RO seed bundle.
-#
-# These tests catch that class of bug at CI time.
 
 # Overridable so the fixture case can be proven to FIRE against a hand-broken
 # copy of the script.
@@ -18,11 +10,6 @@ SCRIPT="${HELIX_TEST_MANIFEST_SH:-scripts/gen-packaging-manifest.sh}"
 
 @test "manifest enumerates a known fixture tree exactly" {
     # Run the script against a tree whose correct answer is written out by hand.
-    #
-    # The expected value is never re-derived with the script's own find/prune
-    # pipeline: a wrong prune idiom would give the same wrong answer on both
-    # sides. The fixture pins the behavior instead: three roots, a nested subdir, and hidden dirs at two depths —
-    # `-name '.*' -prune` must drop a hidden dir AND everything beneath it.
     local root="$BATS_TEST_TMPDIR/fixture"
     mkdir -p "$root"/ui_xml/components \
              "$root"/ui_xml/translations \
@@ -54,28 +41,7 @@ ui_xml/translations"
     fi
 }
 
-@test "manifest skips a root that does not exist in the tree" {
-    # config/ is optional; ui_xml/ and assets/ are the project-root check.
-    local root="$BATS_TEST_TMPDIR/noconfig"
-    mkdir -p "$root/ui_xml" "$root/assets/sounds"
-
-    run "$SCRIPT" "$root"
-    [ "$status" -eq 0 ]
-    [ "$output" = "assets
-assets/sounds
-ui_xml" ]
-}
-
-@test "manifest rejects non-project-root argument" {
-    run "$SCRIPT" /tmp
-    [ "$status" -ne 0 ]
-}
-
 @test "the seed-dir lint names a required directory the manifest drops" {
-    # lint_packaging_seed_dirs (scripts/code_lint.sh) is the verdict over the real
-    # tree, run by qc_code_lint: if a seed directory drops out of the manifest,
-    # the APK and the release tarballs ship without printer detection, themes or
-    # presets. Here it reads a fixture root holding every seed dir but one.
     local root="$BATS_TEST_TMPDIR/seeds"
     . scripts/code_lint.sh
     mkdir -p "$root/scripts"

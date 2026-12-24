@@ -53,25 +53,17 @@ TEST_CASE("BLE read blocked on the notify queue wakes when the handle is disconn
     REQUIRE(reader.get() == -ENOTCONN);
 }
 
-TEST_CASE("A disconnected BLE slot is reused by the next connection", "[bt][ble]") {
+TEST_CASE("A disconnected BLE handle refuses I/O and its slot is reused", "[bt][ble]") {
     helix_bt_context ctx;
     int first = add_test_connection(ctx);
     helix_bt_disconnect(&ctx, first);
 
-    int second = add_test_connection(ctx);
-
-    CHECK(second == first);
-    CHECK(ctx.ble_connections.size() == 1);
-}
-
-TEST_CASE("A disconnected BLE handle reports not connected", "[bt][ble]") {
-    helix_bt_context ctx;
-    int handle = add_test_connection(ctx);
-    helix_bt_disconnect(&ctx, handle);
-
     uint8_t buf[4] = {};
-    CHECK(helix_bt_ble_write(&ctx, handle, buf, sizeof(buf)) == -ENOTCONN);
-    CHECK(helix_bt_ble_read(&ctx, handle, buf, sizeof(buf), 0) == -ENOTCONN);
+    CHECK(helix_bt_ble_write(&ctx, first, buf, sizeof(buf)) == -ENOTCONN);
+    CHECK(helix_bt_ble_read(&ctx, first, buf, sizeof(buf), 0) == -ENOTCONN);
+
+    CHECK(add_test_connection(ctx) == first);
+    CHECK(ctx.ble_connections.size() == 1);
 }
 
 TEST_CASE("An RFCOMM fd numbered like a BLE handle disconnects as RFCOMM", "[bt][ble]") {

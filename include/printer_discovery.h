@@ -110,6 +110,10 @@ class PrinterDiscovery {
      */
     void parse_config_keys(const nlohmann::json& config);
 
+    /// Read which commands Klipper extras registered from a printer.gcode.help
+    /// reply (the full JSON-RPC envelope).
+    void parse_gcode_help(const nlohmann::json& response);
+
     /**
      * @brief Derive the build volume from the configfile [stepper_*] sections
      *
@@ -1016,6 +1020,20 @@ class PrinterDiscovery {
         return nozzle_clean_macro_;
     }
 
+    /// The command a Klipper extra registers to clean the nozzle, which macros()
+    /// cannot list. Empty when the printer has none, nullopt until its command
+    /// list was read.
+    [[nodiscard]] const std::optional<std::string>& nozzle_clean_command() const {
+        return nozzle_clean_command_;
+    }
+
+    /// Whether HELIX_CLEAN_NOZZLE would do more than retract: false when its gcode
+    /// wipes at brush_x and brush_y and the config sets no position. Nullopt until
+    /// the config was read.
+    [[nodiscard]] std::optional<bool> helix_clean_nozzle_cleans() const {
+        return helix_clean_nozzle_cleans_;
+    }
+
     /// @brief Alias for nozzle_clean_macro()
     [[nodiscard]] std::string get_nozzle_clean_macro() const {
         return nozzle_clean_macro_;
@@ -1309,6 +1327,8 @@ class PrinterDiscovery {
     std::string screws_tilt_builtin_;   ///< Empty = no SCREWS_TILT_CALCULATE wrapper
     std::unordered_set<std::string> helix_macros_;
     std::string nozzle_clean_macro_;
+    std::optional<std::string> nozzle_clean_command_;
+    std::optional<bool> helix_clean_nozzle_cleans_;
     std::string purge_line_macro_;
     std::string heat_soak_macro_;
 

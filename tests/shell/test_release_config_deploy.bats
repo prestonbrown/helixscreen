@@ -1,13 +1,8 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # End-to-end coverage of the config-deploy step: a config file that exists in
 # the release archive must reach INSTALL_DIR/config/ on every update path
 # (prestonbrown/helixscreen#1468 shipped config/creality-backend.init and an
-# on-device report questioned whether new config files survive an in-place
-# update). These tests run the REAL extract_release over a real zip and a real
-# pre-existing install; only architecture validation and the NoNewPrivileges
-# probe are stubbed, since both are properties of the device, not the flow.
 
 RELEASE_SH="scripts/lib/installer/release.sh"
 COMMON_SH="scripts/lib/installer/common.sh"
@@ -42,9 +37,6 @@ teardown() {
     return 0
 }
 
-# Build a flat-layout release zip at $TMP_DIR/helixscreen.zip. $1 = "with" to
-# ship config/creality-backend.init, anything else to omit it (the shape of a
-# release predating #1468, e.g. the v1.0.0 stable payload).
 build_release_zip() {
     local with_backend="$1" stage="$BATS_TEST_TMPDIR/stage/helixscreen"
     rm -rf "$BATS_TEST_TMPDIR/stage"
@@ -109,45 +101,19 @@ make_existing_install() {
     chmod 755 "$BATS_TEST_TMPDIR/usr/data"
 }
 
-@test "deploy: a new config file lands on a fresh install" {
+@test "deploy: a fresh install gets the file; an archive predating it leaves user data alone" {
+    _has_no_new_privs() { return 1; }
     build_release_zip with
-    _has_no_new_privs() { return 1; }
-
     run extract_release k1
     [ "$status" -eq 0 ]
-
-    [ -f "$INSTALL_DIR/config/creality-backend.init" ]
     grep -q "backend trio launcher" "$INSTALL_DIR/config/creality-backend.init"
-}
-
-@test "deploy: an archive predating the file leaves it absent without touching user data" {
-    # The stable channel can serve a payload that predates a config file the
-    # installer knows about (the v1.0.0-vs-#1468 case). The deploy step must
-    # not conjure the file, and the operator's config must still be restored,
-    # which is also the proof this test actually ran the flow.
+    rm -rf "$INSTALL_DIR" "$INSTALL_DIR".old*
     make_existing_install
+    rm "$TMP_DIR/helixscreen.zip"
     build_release_zip without
-    _has_no_new_privs() { return 1; }
-
     run extract_release k1
     [ "$status" -eq 0 ]
-
     [ ! -e "$INSTALL_DIR/config/creality-backend.init" ]
     grep -q '"user"' "$INSTALL_DIR/config/settings.json"
     grep -q "# user env" "$INSTALL_DIR/config/helixscreen.env"
-}
-
-@test "deploy: install_k1_creality_backend finds the file the update deployed" {
-    # The wiring the on-device report could not see: the same lookup path the
-    # installer uses, against the tree the swap actually produced.
-    make_existing_install
-    build_release_zip with
-    _has_no_new_privs() { return 1; }
-
-    run extract_release k1
-    [ "$status" -eq 0 ]
-
-    # competing_uis.sh resolves the asset relative to INSTALL_DIR; mirror the
-    # lookup exactly (no mocking of the deploy step).
-    [ -f "${INSTALL_DIR}/config/creality-backend.init" ]
 }

@@ -71,4 +71,9 @@ void reconcile_remote_screen_webcam(IMoonrakerAPI& api, const std::optional<nloh
 /// name and URLs depend on it.
 void sync_remote_screen_webcam(IMoonrakerAPI& api, MoonrakerLocality locality);
 
+/// The same, facing the LAN on @p lan_ip rather than the address this host's interfaces
+/// offer ("" when it has none).
+void sync_remote_screen_webcam(IMoonrakerAPI& api, MoonrakerLocality locality,
+                               const std::string& lan_ip);
+
 } // namespace helix

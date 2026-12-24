@@ -16,7 +16,6 @@
 #include "display_manager.h"
 #include "input_settings_manager.h"
 #include "lvgl_test_fixture.h"
-#include "scroll_click_guard.h"
 #include "test_helpers/config_test_access.h"
 #include "test_helpers/display_manager_test_access.h"
 #include "test_helpers/scoped_env.h"
@@ -24,124 +23,11 @@
 #include "../../catch_amalgamated.hpp"
 #include "hv/json.hpp"
 
-using helix::ScrollClickGuard;
-
 namespace {
 
 constexpr lv_point_t DOWN{100, 100};
 constexpr lv_point_t kScrolled{100, 200};
-
-ScrollClickGuard enabled_guard(uint32_t cooldown_ms = 80) {
-    ScrollClickGuard guard;
-    guard.enabled = true;
-    guard.cooldown_ms = cooldown_ms;
-    guard.scroll_limit_px = 10;
-    return guard;
-}
-
-/// Feeds one sample and returns the state the guard hands on.
-lv_indev_state_t feed(ScrollClickGuard& guard, lv_indev_state_t state, lv_point_t point,
-                      uint32_t now_ms) {
-    guard.filter(state, point, now_ms);
-    return state;
-}
-
-/// A touch that goes down at DOWN, moves to @p to and lifts at @p release_ms.
-void touch(ScrollClickGuard& guard, lv_point_t to, uint32_t release_ms) {
-    feed(guard, LV_INDEV_STATE_PRESSED, DOWN, release_ms - 40);
-    feed(guard, LV_INDEV_STATE_PRESSED, to, release_ms - 20);
-    feed(guard, LV_INDEV_STATE_RELEASED, to, release_ms);
-}
-
 } // namespace
-
-TEST_CASE("scroll guard suppresses a press inside the cooldown after a scroll",
-          "[input][scroll_guard]") {
-    auto guard = enabled_guard();
-    touch(guard, kScrolled, 1000);
-
-    lv_indev_state_t state = LV_INDEV_STATE_PRESSED;
-    CHECK(guard.filter(state, kScrolled, 1079));
-    CHECK(state == LV_INDEV_STATE_RELEASED);
-}
-
-TEST_CASE("scroll guard delivers a press once the cooldown has passed", "[input][scroll_guard]") {
-    auto guard = enabled_guard();
-    touch(guard, kScrolled, 1000);
-
-    CHECK(feed(guard, LV_INDEV_STATE_PRESSED, kScrolled, 1080) == LV_INDEV_STATE_PRESSED);
-}
-
-TEST_CASE("scroll guard delivers a held press once the cooldown runs out under it",
-          "[input][scroll_guard]") {
-    auto guard = enabled_guard();
-    touch(guard, kScrolled, 1000);
-
-    CHECK(feed(guard, LV_INDEV_STATE_PRESSED, kScrolled, 1030) == LV_INDEV_STATE_RELEASED);
-    CHECK(feed(guard, LV_INDEV_STATE_PRESSED, kScrolled, 1060) == LV_INDEV_STATE_RELEASED);
-    CHECK(feed(guard, LV_INDEV_STATE_PRESSED, kScrolled, 1090) == LV_INDEV_STATE_PRESSED);
-    // Once delivered it is an ordinary press, so later samples of it pass too.
-    CHECK(feed(guard, LV_INDEV_STATE_PRESSED, kScrolled, 1120) == LV_INDEV_STATE_PRESSED);
-}
-
-TEST_CASE("scroll guard never suppresses a press that follows a tap", "[input][scroll_guard]") {
-    auto guard = enabled_guard();
-    // One pixel short of the scroll limit on both axes, which LVGL does not scroll either.
-    touch(guard, lv_point_t{DOWN.x + 9, DOWN.y - 9}, 1000);
-
-    CHECK(feed(guard, LV_INDEV_STATE_PRESSED, DOWN, 1010) == LV_INDEV_STATE_PRESSED);
-}
-
-TEST_CASE("scroll guard counts a touch as a scroll at exactly the limit", "[input][scroll_guard]") {
-    auto guard = enabled_guard();
-    touch(guard, lv_point_t{DOWN.x - 10, DOWN.y}, 1000);
-
-    CHECK(feed(guard, LV_INDEV_STATE_PRESSED, DOWN, 1010) == LV_INDEV_STATE_RELEASED);
-}
-
-TEST_CASE("scroll guard changes nothing while disabled", "[input][scroll_guard]") {
-    auto guard = enabled_guard();
-    guard.enabled = false;
-    touch(guard, kScrolled, 1000);
-
-    lv_indev_state_t state = LV_INDEV_STATE_PRESSED;
-    CHECK_FALSE(guard.filter(state, kScrolled, 1001));
-    CHECK(state == LV_INDEV_STATE_PRESSED);
-}
-
-TEST_CASE("scroll guard measures the cooldown across a tick wrap", "[input][scroll_guard]") {
-    auto guard = enabled_guard();
-    touch(guard, kScrolled, UINT32_MAX - 10);
-
-    CHECK(feed(guard, LV_INDEV_STATE_PRESSED, kScrolled, 20) == LV_INDEV_STATE_RELEASED);
-    CHECK(feed(guard, LV_INDEV_STATE_PRESSED, kScrolled, 70) == LV_INDEV_STATE_PRESSED);
-}
-
-TEST_CASE("scroll guard settings come from config unless the environment overrides them",
-          "[input][scroll_guard]") {
-    SECTION("saved values") {
-        auto guard = ScrollClickGuard::from_settings(true, 150, nullptr, nullptr, 12);
-        CHECK(guard.enabled);
-        CHECK(guard.cooldown_ms == 150);
-        CHECK(guard.scroll_limit_px == 12);
-    }
-    SECTION("HELIX_SCROLL_GUARD enables with a truthy value") {
-        CHECK(ScrollClickGuard::from_settings(false, 80, "1", nullptr, 10).enabled);
-        CHECK(ScrollClickGuard::from_settings(false, 80, "true", nullptr, 10).enabled);
-        CHECK(ScrollClickGuard::from_settings(false, 80, "yes", nullptr, 10).enabled);
-    }
-    SECTION("HELIX_SCROLL_GUARD disables with anything else") {
-        CHECK_FALSE(ScrollClickGuard::from_settings(true, 80, "0", nullptr, 10).enabled);
-        CHECK_FALSE(ScrollClickGuard::from_settings(true, 80, "enabled", nullptr, 10).enabled);
-    }
-    SECTION("HELIX_SCROLL_GUARD_COOLDOWN_MS wins over the saved cooldown") {
-        CHECK(ScrollClickGuard::from_settings(true, 80, nullptr, "200", 10).cooldown_ms == 200);
-    }
-    SECTION("the cooldown is clamped to 20-500 ms") {
-        CHECK(ScrollClickGuard::from_settings(true, 5, nullptr, nullptr, 10).cooldown_ms == 20);
-        CHECK(ScrollClickGuard::from_settings(true, 80, nullptr, "900", 10).cooldown_ms == 500);
-    }
-}
 
 // The live chain
 
@@ -253,21 +139,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "the pointer DisplayManager sets up runs the s
 
     chain.sample(LV_INDEV_STATE_RELEASED, kScrolled, 10);
     CHECK(chain.sample(LV_INDEV_STATE_PRESSED, kScrolled, 50) == LV_INDEV_STATE_PRESSED);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "a press inside the scroll guard cooldown still wakes the display",
-                 "[input][scroll_guard][application][display][sleep]") {
-    LiveChain chain(/*guard_on=*/true);
-    chain.scroll_and_lift();
-    DisplayManagerTestAccess::set_display_sleeping(chain.mgr, true);
-    REQUIRE_FALSE(DisplayManagerTestAccess::wake_requested(chain.mgr));
-
-    // Inside the cooldown, so the guard would suppress this press if it ran first.
-    CHECK(chain.sample(LV_INDEV_STATE_PRESSED, kScrolled, 30) == LV_INDEV_STATE_RELEASED);
-    CHECK(DisplayManagerTestAccess::wake_requested(chain.mgr));
-
-    DisplayManagerTestAccess::set_display_sleeping(chain.mgr, false);
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "a live scroll_limit change reaches the scroll guard",

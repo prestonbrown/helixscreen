@@ -1047,11 +1047,13 @@ class UpdateChecker {
     std::string cached_r2_base_url_;
     /// Where the release-list fallbacks ask; empty means GitHub's API. Tests only.
     std::string github_releases_url_;
-    /// The key channel manifests must verify against: the compiled-in release key unless
-    /// update_urls.json names another.
+    /// The keys channel manifests must verify against: the compiled-in release keys unless
+    /// update_urls.json names others.
     std::string cached_release_pubkey_;
-    /// The dev key, trusted on the dev channel only; empty when update_urls.json names a key.
+    std::string cached_release_pq_pubkeys_;
+    /// The dev keys, trusted on the dev channel only; empty when update_urls.json names keys.
     std::string cached_dev_pubkey_;
+    std::string cached_dev_pq_pubkeys_;
 
     // Diagnostics-only mirror of the two Config-derived values above, deliberately
     // SEPARATE from cached_* so it can be refreshed at any time on the main thread
@@ -1431,10 +1433,19 @@ bool parse_github_dev_release(const std::string& json_str, UpdateChecker::Releas
 bool parse_release_manifest(const std::string& json_str, UpdateChecker::ReleaseInfo& info,
                             std::string& error, const std::vector<std::string>& asset_keys);
 
+/// The HTTP results of fetching a manifest's two signature files. A status of 0 means the
+/// request failed, or was never made because the manifest itself was not fetched.
+struct FetchedSignatures {
+    int minisig_status = 0;
+    std::string minisig;
+    int pqsig_status = 0;
+    std::string pqsig;
+};
+
 /**
  * @brief parse_release_manifest() only after the manifest's minisign signature verifies
  *
- * @p sig_status and @p sig_body are the HTTP result of fetching `<manifest URL>.minisig`.
+ * @p sigs is the HTTP result of fetching `<manifest URL>.minisig` and `.pqsig`.
  * A missing signature, one by a key @p channel does not trust, a legacy (not prehashed) one,
  * one made for another channel, or a manifest changed after signing fails with @p error set
  * and @p info untouched. On success info.signature_verified is true.
@@ -1443,8 +1454,8 @@ bool parse_release_manifest(const std::string& json_str, UpdateChecker::ReleaseI
  * @param channel The channel the manifest was fetched for; its signature must name it
  * @param keys The keys it may be signed with (release_signature::verify_channel_manifest)
  */
-bool parse_signed_release_manifest(const std::string& json_str, int sig_status,
-                                   const std::string& sig_body, std::string_view channel,
+bool parse_signed_release_manifest(const std::string& json_str, const FetchedSignatures& sigs,
+                                   std::string_view channel,
                                    const helix::release_signature::ChannelKeys& keys,
                                    UpdateChecker::ReleaseInfo& info, std::string& error,
                                    const std::vector<std::string>& asset_keys);
@@ -1475,14 +1486,14 @@ size_t download_first_available(const std::vector<std::string>& urls,
 /**
  * @brief parse_release_manifest() of a GitHub release's own signed manifest
  *
- * The manifest is the `release-manifest.json` asset of release @p tag, its signature the
- * `.minisig` beside it (@p sig_status, @p sig_body: that fetch's HTTP result). It is used only
+ * The manifest is the `release-manifest.json` asset of release @p tag, its signatures the
+ * `.minisig` and `.pqsig` beside it (@p sigs: those fetches' HTTP results). It is used only
  * when release_signature::verify_release_manifest() accepts it for @p tag on @p channel, both
  * bodies are within the size limits, and the manifest's own tag and version are @p tag's.
  * Otherwise false with @p error set and @p info untouched. docs/devel/RELEASE_SIGNING.md.
  */
-bool parse_signed_github_release_manifest(const std::string& json_str, int sig_status,
-                                          const std::string& sig_body, const std::string& tag,
+bool parse_signed_github_release_manifest(const std::string& json_str,
+                                          const FetchedSignatures& sigs, const std::string& tag,
                                           std::string_view channel,
                                           const helix::release_signature::ChannelKeys& keys,
                                           UpdateChecker::ReleaseInfo& info, std::string& error,

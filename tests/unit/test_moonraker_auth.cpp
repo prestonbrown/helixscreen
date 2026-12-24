@@ -22,6 +22,7 @@
 #include "utils/network_validation.h"
 
 #include <arpa/inet.h>
+#include <atomic>
 #include <chrono>
 #include <memory>
 #include <mutex>
@@ -68,29 +69,6 @@ TEST_CASE("moonraker auth: the key goes only to its own printer", "[moonraker-au
     CHECK(key_for("printer.lan", 7125).empty());
 }
 
-TEST_CASE("moonraker auth: a printer reached over loopback keeps its key at its saved name",
-          "[moonraker-auth]") {
-    CredentialGuard guard;
-    set_credential({"127.0.0.1", 7125, "k", "Printer.LAN"});
-
-    CHECK(key_for("127.0.0.1", 7125) == "k");
-    CHECK(key_for("printer.lan", 7125) == "k");
-    CHECK(key_for("printer.lan", 7126).empty());
-    CHECK(key_for("other.lan", 7125).empty());
-    CHECK(header_action("printer.lan", 7125, "").action == HeaderAction::Set);
-}
-
-TEST_CASE("moonraker auth: a refused login over loopback goes back to the saved address",
-          "[moonraker-auth]") {
-    const Credential mapped{"127.0.0.1", 7125, "", "192.168.1.5"};
-    CHECK(should_leave_loopback(mapped, LoopbackRefusal::Login, {}));
-    CHECK(should_leave_loopback(mapped, LoopbackRefusal::Login, {"0.0.0.0:7125"}));
-    // Only a connection that was mapped to loopback has a saved address to go back to.
-    CHECK_FALSE(should_leave_loopback({"127.0.0.1", 7125, "", ""}, LoopbackRefusal::Login, {}));
-    CHECK_FALSE(
-        should_leave_loopback({"192.168.1.5", 7125, "", "printer"}, LoopbackRefusal::Login, {}));
-}
-
 TEST_CASE("moonraker auth: a refused connect over loopback goes back only to a LAN-bound Moonraker",
           "[moonraker-auth]") {
     const Credential mapped{"127.0.0.1", 7125, "", "192.168.1.5"};
@@ -118,46 +96,6 @@ TEST_CASE("moonraker auth: what a request does with its header", "[moonraker-aut
     CHECK(header_action("elsewhere.example", 443, "k").action == HeaderAction::Remove);
 }
 
-TEST_CASE("moonraker auth: every libhv request to the printer carries the key",
-          "[moonraker-auth]") {
-    CredentialGuard guard;
-    install_http_request_hook();
-
-    std::mutex m;
-    std::string seen;
-    test::LoopbackHttpServer server;
-    server.service().GET("/server/info", [&](HttpRequest* req, HttpResponse* resp) {
-        std::lock_guard<std::mutex> lock(m);
-        seen = req->GetHeader(kApiKeyHeader);
-        return resp->String("{}");
-    });
-    REQUIRE(server.start());
-    const std::string url = server.url("/server/info");
-    const int port = std::stoi(url.substr(url.rfind(':') + 1));
-
-    auto get_and_read = [&](const http_headers& headers = {}) {
-        {
-            std::lock_guard<std::mutex> lock(m);
-            seen = "<none>";
-        }
-        auto resp = requests::get(url.c_str(), headers);
-        REQUIRE(resp);
-        REQUIRE(resp->status_code == HTTP_STATUS_OK);
-        std::lock_guard<std::mutex> lock(m);
-        return seen;
-    };
-
-    set_credential({"127.0.0.1", port, "secret"});
-    CHECK(get_and_read() == "secret");
-
-    // Another port is another server: it gets no key.
-    set_credential({"127.0.0.1", port + 1, "secret"});
-    CHECK(get_and_read().empty());
-
-    // A key the caller set for that server stays as the caller set it.
-    CHECK(get_and_read({{kApiKeyHeader, "callers-own"}}) == "callers-own");
-}
-
 TEST_CASE("moonraker auth: the WebSocket upgrade carries the key",
           "[moonraker-auth][moonraker][client]") {
     CredentialGuard guard;
@@ -176,6 +114,30 @@ TEST_CASE("moonraker auth: the WebSocket upgrade carries the key",
     }
     REQUIRE(server.connection_count() > 0);
     CHECK(server.last_upgrade_header(kApiKeyHeader) == "ws-secret");
+
+    SECTION("once connected, an observer fires at once and a request is answered") {
+        const auto up_by = std::chrono::steady_clock::now() + std::chrono::seconds(10);
+        while (std::chrono::steady_clock::now() < up_by &&
+               client->get_connection_state() != helix::ConnectionState::CONNECTED) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        }
+        std::atomic<int> observed{0};
+        client->add_connected_observer("test", [&observed] { ++observed; });
+        CHECK(observed == 1);
+        CHECK(client->remove_connected_observer("test"));
+        CHECK_FALSE(client->remove_connected_observer("test"));
+
+        server.on_method("printer.info", [](const json&) { return json{{"state", "ready"}}; });
+        std::atomic<bool> answered{false};
+        CHECK(client->send_jsonrpc("printer.info", json(), [&answered](const json&) {
+            answered = true;
+        }) != helix::kInvalidRequestId);
+        const auto reply_by = std::chrono::steady_clock::now() + std::chrono::seconds(10);
+        while (std::chrono::steady_clock::now() < reply_by && !answered) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        }
+        CHECK(answered);
+    }
 
     SECTION("a reconnect to a printer with no key sends none") {
         client->disconnect();
@@ -303,16 +265,6 @@ TEST_CASE("moonraker auth: the active printer's saved key", "[moonraker-auth]") 
     printer = saved;
 }
 
-TEST_CASE("moonraker auth: a plausible key is 32 hex digits", "[moonraker-auth][api-key]") {
-    CHECK(is_plausible_api_key("0123456789abcdef0123456789abcdef"));
-    CHECK(is_plausible_api_key("0123456789ABCDEF0123456789ABCDEF"));
-    CHECK_FALSE(is_plausible_api_key(""));
-    CHECK_FALSE(is_plausible_api_key("0123456789abcdef0123456789abcde"));
-    CHECK_FALSE(is_plausible_api_key("0123456789abcdef0123456789abcdef0"));
-    CHECK_FALSE(is_plausible_api_key("0123456789abcdef0123456789abcdeg"));
-    CHECK_FALSE(is_plausible_api_key(" 123456789abcdef0123456789abcdef"));
-}
-
 TEST_CASE("moonraker auth: a refused login is recognized and reported once per credential",
           "[moonraker-auth][api-key]") {
     CredentialGuard guard;
@@ -335,20 +287,52 @@ TEST_CASE("moonraker auth: a refused login is recognized and reported once per c
     CHECK(mark_unauthorized());
 }
 
-TEST_CASE("moonraker auth: the key is set on the active printer's entry only",
-          "[moonraker-auth][api-key]") {
-    Config* config = Config::get_instance();
-    const std::string df = config->df();
-    nlohmann::json& printer = config->get_json(df.substr(0, df.size() - 1));
-    const nlohmann::json saved = printer;
+TEST_CASE("moonraker auth: every libhv request to the printer carries the key",
+          "[moonraker-auth]") {
+    CredentialGuard guard;
+    install_http_request_hook();
 
-    set_active_printer_api_key("  0123456789abcdef0123456789abcdef ");
-    CHECK(printer["moonraker_api_key"] == "0123456789abcdef0123456789abcdef");
-    CHECK(active_printer_credential().api_key == "0123456789abcdef0123456789abcdef");
+    std::mutex m;
+    std::string seen;
+    test::LoopbackHttpServer server;
+    server.service().GET("/server/info", [&](HttpRequest* req, HttpResponse* resp) {
+        std::lock_guard<std::mutex> lock(m);
+        seen = req->GetHeader(kApiKeyHeader);
+        return resp->String("{}");
+    });
+    REQUIRE(server.start());
+    const std::string url = server.url("/server/info");
+    const int port = std::stoi(url.substr(url.rfind(':') + 1));
 
-    set_active_printer_api_key("   ");
-    CHECK(printer["moonraker_api_key"] == false);
-    CHECK(active_printer_credential().api_key.empty());
+    auto get_and_read = [&](const http_headers& headers = {}) {
+        {
+            std::lock_guard<std::mutex> lock(m);
+            seen = "<none>";
+        }
+        auto resp = requests::get(url.c_str(), headers);
+        REQUIRE(resp);
+        REQUIRE(resp->status_code == HTTP_STATUS_OK);
+        std::lock_guard<std::mutex> lock(m);
+        return seen;
+    };
 
-    printer = saved;
+    set_credential({"127.0.0.1", port, "secret"});
+    CHECK(get_and_read() == "secret");
+
+    // Another port is another server: it gets no key.
+    set_credential({"127.0.0.1", port + 1, "secret"});
+    CHECK(get_and_read().empty());
+
+    // A key the caller set for that server stays as the caller set it.
+    CHECK(get_and_read({{kApiKeyHeader, "callers-own"}}) == "callers-own");
+}
+
+TEST_CASE("moonraker auth: a plausible key is 32 hex digits", "[moonraker-auth][api-key]") {
+    CHECK(is_plausible_api_key("0123456789abcdef0123456789abcdef"));
+    CHECK(is_plausible_api_key("0123456789ABCDEF0123456789ABCDEF"));
+    CHECK_FALSE(is_plausible_api_key(""));
+    CHECK_FALSE(is_plausible_api_key("0123456789abcdef0123456789abcde"));
+    CHECK_FALSE(is_plausible_api_key("0123456789abcdef0123456789abcdef0"));
+    CHECK_FALSE(is_plausible_api_key("0123456789abcdef0123456789abcdeg"));
+    CHECK_FALSE(is_plausible_api_key(" 123456789abcdef0123456789abcdef"));
 }

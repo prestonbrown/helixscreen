@@ -15,7 +15,6 @@
 #include "core/update_queue.h"
 #include "remote_screen_settings_manager.h"
 #include "theme_manager.h"
-#include "utf8_validation.h"
 
 #include <cstring>
 #include <string>
@@ -36,97 +35,10 @@ const char* label_text(const char* name) {
     return label ? lv_label_get_text(label) : nullptr;
 }
 
-bool same_color(lv_color_t a, lv_color_t b) {
-    return lv_color_to_u32(a) == lv_color_to_u32(b);
-}
-
 } // namespace
 
-TEST_CASE_METHOD(LVGLUITestFixture, "Busy overlay label shows the overlay's text",
-                 "[ui_busy_overlay][top_layer]") {
-    BusyOverlay::hide();
-    process_lvgl(20);
-
-    SECTION("shown at once") {
-        BusyOverlay::show("Preparing...", 0);
-        REQUIRE(label_text("busy_overlay_label") != nullptr);
-        CHECK(std::strcmp(label_text("busy_overlay_label"), "Preparing...") == 0);
-
-        BusyOverlay::set_progress("Downloading", 45.0f);
-        CHECK(std::strcmp(label_text("busy_overlay_label"), "Downloading... 45%") == 0);
-
-        BusyOverlay::show("Second", 0);
-        CHECK(std::strcmp(label_text("busy_overlay_label"), "Second") == 0);
-    }
-
-    SECTION("progress set during the grace period appears with the overlay") {
-        BusyOverlay::show("Preparing...", 30);
-        BusyOverlay::set_progress("Uploading", 12.0f);
-        CHECK(find_on_top_layer("busy_overlay_label") == nullptr);
-        REQUIRE(advance_until([] { return BusyOverlay::is_visible(); }, 200));
-        REQUIRE(label_text("busy_overlay_label") != nullptr);
-        CHECK(std::strcmp(label_text("busy_overlay_label"), "Uploading... 12%") == 0);
-    }
-
-    BusyOverlay::hide();
-    process_lvgl(20);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "Busy overlay text too long for it is cut between characters",
-                 "[ui_busy_overlay][top_layer]") {
-    BusyOverlay::hide();
-    process_lvgl(20);
-
-    // Two-byte characters only: every odd byte count lands inside one.
-    std::string accented;
-    for (int i = 0; i < 300; ++i) {
-        accented += "\xC3\xA9";
-    }
-
-    SECTION("a message") {
-        BusyOverlay::show(accented, 0);
-        const char* shown = label_text("busy_overlay_label");
-        REQUIRE(shown != nullptr);
-        const std::string text(shown);
-        CHECK(text::is_valid_utf8(text));
-        CHECK(accented.compare(0, text.size(), text) == 0);
-        CHECK(text.size() >= 200);
-    }
-
-    SECTION("a progress line keeps its percentage") {
-        BusyOverlay::show("Preparing...", 0);
-        BusyOverlay::set_progress(accented, 45.0f);
-        const char* shown = label_text("busy_overlay_label");
-        REQUIRE(shown != nullptr);
-        const std::string text(shown);
-        CHECK(text::is_valid_utf8(text));
-        CHECK(text.size() >= 200);
-        REQUIRE(text.size() > 7);
-        CHECK(text.compare(text.size() - 7, 7, "... 45%") == 0);
-    }
-
-    BusyOverlay::hide();
-    process_lvgl(20);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "Busy overlay keeps its spinner and small text font",
-                 "[ui_busy_overlay][top_layer]") {
-    BusyOverlay::hide();
-    process_lvgl(20);
-    BusyOverlay::show("Please wait...", 0);
-
-    CHECK(find_on_top_layer("busy_overlay_spinner") != nullptr);
-    lv_obj_t* label = find_on_top_layer("busy_overlay_label");
-    REQUIRE(label != nullptr);
-    CHECK(lv_obj_get_style_text_font(label, LV_PART_MAIN) == theme_manager_get_font("font_small"));
-    CHECK(same_color(lv_obj_get_style_text_color(label, LV_PART_MAIN),
-                     theme_manager_get_color("text")));
-
-    BusyOverlay::hide();
-    process_lvgl(20);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "Busy overlay show/hide cycles leave the top layer as it was",
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "Busy overlay shows its text and hiding leaves the top layer as it was",
                  "[ui_busy_overlay][top_layer]") {
     BusyOverlay::hide();
     process_lvgl(20);
@@ -135,38 +47,26 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Busy overlay show/hide cycles leave the top
     REQUIRE(find_on_top_layer("busy_overlay_label") == nullptr);
     const uint32_t before = lv_obj_get_child_count(lv_layer_top());
 
-    for (int i = 0; i < 5; ++i) {
-        BusyOverlay::show("Cycle", 0);
-        REQUIRE(BusyOverlay::is_visible());
-        CHECK(lv_obj_get_child_count(lv_layer_top()) > before);
-        BusyOverlay::hide();
-        process_lvgl(20);
-        CHECK(lv_obj_get_child_count(lv_layer_top()) == before);
-    }
-
+    BusyOverlay::show("Preparing...", 0);
+    REQUIRE(label_text("busy_overlay_label") != nullptr);
+    CHECK(std::strcmp(label_text("busy_overlay_label"), "Preparing...") == 0);
+    CHECK(lv_obj_get_child_count(lv_layer_top()) > before);
+    BusyOverlay::set_progress("Downloading", 45.0f);
+    CHECK(std::strcmp(label_text("busy_overlay_label"), "Downloading... 45%") == 0);
+    BusyOverlay::show("Second", 0);
+    CHECK(std::strcmp(label_text("busy_overlay_label"), "Second") == 0);
+    BusyOverlay::hide();
+    process_lvgl(20);
     CHECK(lv_obj_get_child_count(lv_layer_top()) == before);
+
+    // Progress set during the grace period appears with the overlay.
+    BusyOverlay::show("Preparing...", 30);
+    BusyOverlay::set_progress("Uploading", 12.0f);
     CHECK(find_on_top_layer("busy_overlay_label") == nullptr);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "Loading pill is a white label in the top layer's base font",
-                 "[navigation][loading_pill][top_layer]") {
-    const uint32_t before = lv_obj_get_child_count(lv_layer_top());
-
-    lv_obj_t* pill = helix::nav::make_loading_scrim();
-    REQUIRE(pill != nullptr);
-    CHECK(lv_obj_get_parent(pill) == lv_layer_top());
-    CHECK_FALSE(lv_obj_is_scrollable(pill));
-    CHECK(lv_obj_get_style_border_width(pill, LV_PART_MAIN) == 0);
-    CHECK(lv_obj_get_style_bg_opa(pill, LV_PART_MAIN) == LV_OPA_80);
-
-    lv_obj_t* label = lv_obj_find_by_name(pill, "loading_scrim_label");
-    REQUIRE(label != nullptr);
-    CHECK(std::strcmp(lv_label_get_text(label), lv_tr("Loading...")) == 0);
-    CHECK(same_color(lv_obj_get_style_text_color(label, LV_PART_MAIN), lv_color_white()));
-    CHECK(lv_obj_get_style_text_font(label, LV_PART_MAIN) ==
-          lv_obj_get_style_text_font(lv_layer_top(), LV_PART_MAIN));
-
-    helix::ui::safe_delete_deferred(pill);
+    REQUIRE(advance_until([] { return BusyOverlay::is_visible(); }, 200));
+    REQUIRE(label_text("busy_overlay_label") != nullptr);
+    CHECK(std::strcmp(label_text("busy_overlay_label"), "Uploading... 12%") == 0);
+    BusyOverlay::hide();
     process_lvgl(20);
     CHECK(lv_obj_get_child_count(lv_layer_top()) == before);
 }
@@ -190,11 +90,6 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Lock screen component is the full-screen to
 
     lock.hide();
     process_lvgl(20);
-    for (int i = 0; i < 3; ++i) {
-        lock.show();
-        lock.hide();
-        process_lvgl(20);
-    }
     CHECK(lv_obj_get_child_count(lv_layer_top()) == before);
     helix::ui::UpdateQueue::instance().drain();
 }

@@ -4,6 +4,7 @@
 #pragma once
 
 #include "async_lifetime_guard.h"
+#include "build_plate.h"
 #include "capability_matrix.h"
 #include "core/observer_guard.h"
 #include "core/operation_timeout_guard.h"
@@ -400,6 +401,10 @@ class PrintPreparationManager {
      */
     [[nodiscard]] bool can_modify_gcode() const;
 
+    /// can_modify_gcode(), and the plugin itself applies an edit list beside the
+    /// file (gcode::kServerEditsFeature).
+    [[nodiscard]] bool plugin_can_edit() const;
+
     /// Why a rewrite cannot run right now, or None: the one answer behind
     /// can_modify_gcode(), the pre-print option rows and the remap pick.
     [[nodiscard]] GcodeRewriteBlock gcode_rewrite_block() const;
@@ -461,12 +466,15 @@ class PrintPreparationManager {
      *        its copy); empty = scan_key(filename, current_path)
      * @param start_params Sent with printer.print.start beside the filename (a
      *        firmware's per-print tool map, helix::print_start)
+     * @param bed The bed temperatures the user chose for the plate on the
+     *        printer. A start that cannot carry them does not start at all.
      */
     void start_print(const std::string& filename, const std::string& current_path,
                      NavigateToStatusCallback on_navigate_to_status,
                      PrintCompletionCallback on_completion = nullptr,
                      const std::string& expected_scan_key = {},
-                     const helix::PrintStartParams& start_params = {});
+                     const helix::PrintStartParams& start_params = {},
+                     std::optional<helix::build_plate::BedChange> bed = std::nullopt);
 
     /**
      * @brief Print plate @p plate of the .3mf at @p file_path as extracted G-code
@@ -824,6 +832,10 @@ class PrintPreparationManager {
     /// start_print(). The printer.print.start send takes them, so they reach
     /// that one start; every other entry point clears them.
     helix::PrintStartParams start_params_;
+    /// The bed change the start in flight has to carry, from start_print(); every
+    /// other entry point clears it. While it is set nothing may start the file
+    /// as sliced: refuse_without_bed_change() ends the start instead.
+    std::optional<helix::build_plate::BedChange> start_bed_;
     /// set_archive_scan_source(), by scan_key().
     std::map<std::string, ArchiveScanSource> archive_scan_sources_;
     bool skip_reset_sent_ = false; ///< One reset per pending skip, until it reads clear
@@ -970,6 +982,9 @@ class PrintPreparationManager {
         std::optional<nlohmann::json> server_edits;
         /// The original's size in bytes, 0 when unknown: sizes the wait for print_edited.
         uint64_t file_size = 0;
+        /// The copy carries a bed change the user chose, so only the plugin's
+        /// checked edit may start it: any other way ends the start.
+        bool changes_bed = false;
         /// The preparing epoch this start belongs to, 0 when none was armed.
         int preparing_epoch = 0;
     };
@@ -1038,6 +1053,10 @@ class PrintPreparationManager {
      *        route, which has none.
      */
     void abandon_start(const char* where, const PrintCompletionCallback& on_completion = nullptr);
+
+    /// Ends a start whose bed change cannot be carried out (@p why, for the
+    /// log): the user hears it, and nothing starts.
+    void refuse_without_bed_change(const char* why, const PrintCompletionCallback& on_completion);
 
     /// Toasts and abandons the start when @p route refuses it; false otherwise.
     bool refuse_archive_route(const print_3mf::Route& route,

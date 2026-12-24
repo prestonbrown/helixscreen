@@ -1,5 +1,8 @@
-// Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2025-2026 356C LLC
+
+#include "../test_helpers/scoped_env.h"
+#include "printer_database_merge.h"
 #include "printer_detector.h"
 #include "printer_image_variants.h"
 #include "test_helpers/sample_checks.h"
@@ -8,28 +11,21 @@
 #include <cctype>
 #include <filesystem>
 #include <fstream>
-#include <functional>
 #include <map>
 #include <regex>
 #include <set>
 #include <string>
+#include <unistd.h>
 #include <vector>
 
+#include "../catch_amalgamated.hpp"
 #include "catch_amalgamated.hpp"
 #include "hv/json.hpp"
 
-// A heuristic's `reason` is the evidence a future re-tune trusts. When it claims
-// an object is specific to one model and captured hardware for another model
-// reports the same object, the claim is false and stays false until someone
-// re-scores the entry on the strength of it.
-//
-// Objects a real Creality K1C reports, from the captured object list in
-// tests/unit/test_printer_discovery_real_hardware.cpp ("PrinterDiscovery: K1C
-// classifies output_pin light vs fans by name"). Cited, not mirrored: the gate
-// needs the fact, not the fixture.
-namespace {
+using json = nlohmann::json;
+namespace db = helix::printer_db;
 
-const std::vector<std::string> kObjectsARealK1cReports = {"fan_feedback"};
+namespace {
 
 nlohmann::json load_database() {
     const std::filesystem::path db =
@@ -40,77 +36,7 @@ nlohmann::json load_database() {
     return nlohmann::json::parse(in);
 }
 
-/// Walk every heuristic in the database, whatever nesting the file uses.
-void each_heuristic(const nlohmann::json& node, const std::string& owner,
-                    const std::function<void(const std::string&, const nlohmann::json&)>& fn) {
-    if (node.is_object()) {
-        std::string next_owner = owner;
-        if (node.contains("id") && node["id"].is_string())
-            next_owner = node["id"].get<std::string>();
-        if (node.contains("heuristics") && node["heuristics"].is_array()) {
-            for (const auto& h : node["heuristics"])
-                fn(next_owner, h);
-        }
-        for (const auto& [k, v] : node.items())
-            each_heuristic(v, next_owner, fn);
-    } else if (node.is_array()) {
-        for (const auto& v : node)
-            each_heuristic(v, owner, fn);
-    }
-}
-
 } // namespace
-
-TEST_CASE("no heuristic claims a model owns an object other hardware reports",
-          "[printer_database][evidence]") {
-    const nlohmann::json db = load_database();
-    std::vector<std::string> offenders;
-
-    each_heuristic(db, "", [&](const std::string& owner, const nlohmann::json& h) {
-        if (!h.is_object() || !h.contains("pattern") || !h["pattern"].is_string())
-            return;
-        const std::string pattern = h["pattern"].get<std::string>();
-        bool k1c_reports_it = false;
-        for (const std::string& o : kObjectsARealK1cReports)
-            if (o == pattern)
-                k1c_reports_it = true;
-        if (!k1c_reports_it)
-            return;
-        const std::string reason = h.value("reason", "");
-        // "K2-specific", "K3-specific", ... anything asserting exclusivity for a
-        // non-K1 model over an object a K1C demonstrably reports.
-        if (reason.find("-specific") != std::string::npos &&
-            reason.find("K1") == std::string::npos) {
-            offenders.push_back(owner + ": pattern '" + pattern + "' reason '" + reason + "'");
-        }
-    });
-
-    CAPTURE(offenders);
-    CHECK(offenders.empty());
-}
-
-// The premise that makes "rewrite the reason, do not re-score" the safe call:
-// fan_feedback earns a K2 entry some points against K1C-shaped hardware, but not
-// enough to win, so the false claim changed no verdict. Pin that here — if a
-// future re-tune makes it decisive, this fails and the reason above is the first
-// thing to re-read.
-TEST_CASE("a K1C fingerprint does not detect as a K2", "[printer_database][evidence]") {
-    // Objects as captured from a real K1C (see the real-hardware discovery test):
-    // fan_feedback present, and none of the CFS-range markers a K2 carries.
-    PrinterHardwareData k1c{.heaters = {"extruder", "heater_bed"},
-                            .sensors = {"temperature_sensor chamber_temp"},
-                            .fans = {"fan", "temperature_fan chamber_fan"},
-                            .leds = {},
-                            .hostname = "K1C-A1B2",
-                            .printer_objects = {"fan_feedback", "temperature_sensor chamber_temp",
-                                                "temperature_fan chamber_fan", "print_stats",
-                                                "virtual_sdcard", "pause_resume"},
-                            .kinematics = "corexy"};
-
-    const PrinterDetectionResult result = PrinterDetector::detect(k1c);
-    CAPTURE(result.type_name, result.confidence, result.reason);
-    CHECK(result.type_name.find("K2") == std::string::npos);
-}
 
 // The loader checks only that an extension file's new printers carry a name;
 // nothing checks the bundled file, so a bad entry there ships silently. Image
@@ -255,4 +181,76 @@ TEST_CASE("every bundled printer variant names an existing base entry and a labe
         CHECK_FALSE(base->second->contains("variant_of"));
     }
     CHECK(variants_seen > 0);
+}
+
+TEST_CASE("An extension under one of a bundled entry's id_aliases is superseded",
+          "[printer][db_shape][id_aliases]") {
+    // A firmware that ships its own printer_database.d entry for a machine the
+    // bundled database already knows, under its own spelling of the id (Reforge's
+    // flashforge_creator5_pro beside our flashforge_creator_5_pro), would load as
+    // a second entry of the same name and compete with ours on detection.
+    json printers = json::parse(R"([
+        { "id": "acme_x_1", "name": "Acme X1", "id_aliases": ["acme_x1", "acme_x_2"],
+          "probe_type": "eddy" },
+        { "id": "acme_x_2", "name": "Acme X2", "probe_type": "bltouch" }
+    ])");
+    const json extension = json::parse(R"([
+        { "id": "acme_x1", "name": "Acme X1", "probe_type": "klicky" },
+        { "id": "acme_x_2", "name": "Acme X2", "probe_type": "tap" },
+        { "id": "acme_x_3", "name": "Acme X3" }
+    ])");
+    db::BundledIds ids = db::index_bundled(printers);
+    // A bundled id is never an alias: acme_x_2 stays its own entry's.
+    CHECK(ids.superseding == std::map<std::string, std::string>{{"acme_x1", "acme_x_1"}});
+
+    db::MergeCounts counts;
+    std::vector<std::string> errors;
+    db::merge_extension_printers(printers, extension, ids, "vendor.json", counts, errors);
+
+    CHECK(errors.empty());
+    CHECK(counts.overrides == 1);
+    CHECK(counts.additions == 1);
+    REQUIRE(printers.size() == 3);
+    CHECK(printers[0]["probe_type"] == "eddy");
+    CHECK(printers[1]["probe_type"] == "tap");
+    CHECK(printers[2]["id"] == "acme_x_3");
+}
+
+TEST_CASE("PrinterDetector: the bundled Creator 5 entries supersede Reforge's own ids",
+          "[printer][db_shape][id_aliases][creator5]") {
+    // Reforge (Klipper4FlashForge/firmware eda86c1) installs
+    // printer_database.d/flashforge_creator5.json with these two ids.
+    namespace fs = std::filesystem;
+    auto temp_root = fs::temp_directory_path() /
+                     ("test_printer_detector_reforge_ids_" + std::to_string(getpid()));
+    struct RestoreDatabase {
+        fs::path root;
+        ~RestoreDatabase() {
+            PrinterDetector::reload();
+            fs::remove_all(root);
+        }
+    } restore{temp_root};
+    {
+        helix::ScopedEnv config_g("HELIX_CONFIG_DIR", nullptr);
+        fs::remove_all(temp_root);
+        fs::create_directories(temp_root / "printer_database.d");
+        std::ofstream(temp_root / "printer_database.d" / "flashforge_creator5.json") << R"({
+                "printers": [
+                    { "id": "flashforge_creator5_pro", "name": "FlashForge Creator 5 Pro",
+                      "image": "generic-corexy.png", "heuristics": [] },
+                    { "id": "flashforge_creator5", "name": "FlashForge Creator 5",
+                      "image": "generic-corexy.png", "heuristics": [] }
+                ]
+            })";
+        setenv("HELIX_CONFIG_DIR", temp_root.c_str(), 1);
+        PrinterDetector::reload();
+
+        REQUIRE(PrinterDetector::get_load_status().loaded);
+        CHECK(PrinterDetector::get_load_status().user_additions == 0);
+        const auto& names = PrinterDetector::get_list_names();
+        CHECK(std::count(names.begin(), names.end(), "FlashForge Creator 5 Pro") == 1);
+        CHECK(std::count(names.begin(), names.end(), "FlashForge Creator 5") == 1);
+        CHECK(PrinterDetector::get_image_for_printer("FlashForge Creator 5 Pro") ==
+              "flashforge-creator-5-pro.png");
+    }
 }

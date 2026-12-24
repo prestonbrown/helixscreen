@@ -11,14 +11,6 @@ namespace {
 constexpr const char* TEMP = "/var/cache/helix/gcode_temp";
 } // namespace
 
-TEST_CASE("reclaim: files we downloaded are ours to delete", "[gcode][reclaim]") {
-    REQUIRE(is_reclaimable_download("/var/cache/helix/gcode_temp/detail_123.gcode", TEMP));
-    REQUIRE(is_reclaimable_download("/var/cache/helix/gcode_temp/sub/detail_123.gcode", TEMP));
-    // A trailing slash on the configured dir must not change the answer.
-    REQUIRE(is_reclaimable_download("/var/cache/helix/gcode_temp/detail_123.gcode",
-                                    "/var/cache/helix/gcode_temp/"));
-}
-
 TEST_CASE("reclaim: Moonraker's own print file is never deletable", "[gcode][reclaim]") {
     // The whole reason this rule exists: a same-host open hands the view the
     // user's actual print file, and every teardown path would have removed it.

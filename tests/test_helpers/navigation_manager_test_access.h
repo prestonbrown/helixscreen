@@ -9,11 +9,6 @@
 
 class NavigationManagerTestAccess {
   public:
-    /// Whether a user back press is waiting for the next pop.
-    static bool user_back_marked(const NavigationManager& nav) {
-        return nav.user_back_target_.get() != nullptr;
-    }
-
     /// What retiring a closed overlay asks for: the settled release of what it left.
     static void request_heap_trim(NavigationManager& nav) {
         nav.request_heap_trim();
@@ -34,13 +29,6 @@ class NavigationManagerTestAccess {
     /// Stand in for a panel switch whose loading pill is up.
     static void set_nav_scrim_active(NavigationManager& nav, bool active) {
         nav.nav_scrim_active_ = active;
-    }
-
-    /// Force the keyboard-visible-at-press latch that take_backdrop_keyboard_dismiss()
-    /// consults. The latch is normally set at LV_EVENT_PRESSED from live keyboard
-    /// state; setting it directly keeps dismiss tests deterministic.
-    static void set_backdrop_press_keyboard_visible(NavigationManager& nav, bool visible) {
-        nav.backdrop_.note_press(visible);
     }
 
     /// Track a nested-overlay backdrop on a standalone OverlayBackdrop.
@@ -99,12 +87,6 @@ class NavigationManagerTestAccess {
     /// teardown unregistered it (nullptr after).
     static IPanelLifecycle* lifecycle_of(NavigationManager& nav, lv_obj_t* widget) {
         return nav.resolve_overlay_lifecycle(widget);
-    }
-
-    /// Whether a close callback is registered for the widget, to assert a
-    /// teardown unregistered it.
-    static bool has_close_callback(NavigationManager& nav, lv_obj_t* widget) {
-        return nav.overlay_close_callbacks_.count(widget) > 0;
     }
 
     /// Take the close callback registered for `widget` off it, as a close path

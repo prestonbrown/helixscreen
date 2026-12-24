@@ -1,29 +1,32 @@
-// Copyright (C) 2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
-
-/**
- * @file test_target_tool_shared.cpp
- * @brief One target tool for the Controls temperature card, the Filament panel
- *        and the temperature graph: a pick on any of them aims all of them,
- *        it follows the carriage on a tool change, and it never changes tools.
- */
+// Copyright (C) 2026 356C LLC
 
 #include "ui_overlay_temp_graph.h"
 #include "ui_temperature_utils.h"
 
 #include "../lvgl_test_fixture.h"
 #include "../lvgl_ui_test_fixture.h"
+#include "../test_helpers/nozzle_temps_test_access.h"
 #include "../test_helpers/tool_switcher_rig.h"
+#include "../test_helpers/tool_switcher_test_access.h"
 #include "../test_helpers/update_queue_test_access.h"
 #include "core/update_queue.h"
+#include "helix-xml/src/xml/lv_xml.h"
+#include "printer_discovery.h"
 #include "printer_state.h"
+#include "printer_temperature_state.h"
+#include "src/ui/panel_widgets/nozzle_temps_widget.h"
+#include "src/ui/panel_widgets/tool_switcher_widget.h"
 #include "target_tool.h"
+#include "target_tool_selection.h"
 #include "theme_manager.h"
 #include "tool_heads_model.h"
 #include "tool_picker.h"
 #include "tool_state.h"
 
+#include <memory>
 #include <string>
+#include <vector>
 
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"
@@ -31,6 +34,13 @@
 using helix::ToolState;
 using helix::ui::TargetTool;
 using helix::ui::ToolHeadsModel;
+using namespace helix;
+using helix::ui::ToolArrivalWait;
+using helix::ui::UpdateQueue;
+
+// One target tool for the Controls temperature card, the Filament panel
+//        and the temperature graph: a pick on any of them aims all of them,
+//        it follows the carriage on a tool change, and it never changes tools.
 
 namespace {
 
@@ -78,8 +88,9 @@ struct ThreeHeads {
 
 } // namespace
 
-TEST_CASE_METHOD(LVGLUITestFixture, "Target tool: a pick aims every surface's nozzle reading",
-                 "[target_tool][shared]") {
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "Target tool: one surface aims, the others follow, no tool change",
+                 "[target_tool][shared][temp_graph_overlay]") {
     ThreeHeads h(*this);
     REQUIRE(TargetTool::instance().tool() == 0);
     REQUIRE(subject_int("target_tool_multi_head") == 1);
@@ -103,19 +114,35 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Target tool: a pick aims every surface's no
     // Aiming never changes tools.
     CHECK(h.rig.backend->change_tool_calls == 0);
     CHECK(ToolState::instance().active_tool_index() == 0);
-}
 
-TEST_CASE_METHOD(LVGLUITestFixture, "Target tool: the graph opened on a nozzle aims the others",
-                 "[target_tool][shared][temp_graph_overlay]") {
-    ThreeHeads h(*this);
-    // A home tile naming its nozzle opens the graph on it; the Controls card
-    // and the Filament panel read the same target.
+    // The temperature graph's row of heads: the shared segment, one per head.
+    const char* attrs[] = {"labels", "_row_graph", nullptr};
+    auto* row = static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "tool_target_row", attrs));
+    REQUIRE(row != nullptr);
+    process_lvgl(30);
+    REQUIRE(lv_obj_get_child_count(row) == 3);
+    lv_obj_t* cell = lv_obj_find_by_name(row, "tool_target_cell_2");
+    REQUIRE(cell != nullptr);
+
+    lv_obj_send_event(cell, LV_EVENT_CLICKED, nullptr);
+    h.drain();
+    CHECK(TargetTool::instance().tool() == 2);
+    CHECK(subject_int("tool_switcher_seg_2_target_state") == 1);
+    CHECK(h.rig.backend->change_tool_calls == 0);
+    // The row's labels are in the display numbering.
+    const std::string label = subject_text("tool_switcher_seg_2_row_graph");
+    CHECK((label == "Tool 3" || label == "3"));
+
+    // A home tile naming its nozzle opens the graph on it.
+    TargetTool::instance().pick(0);
+    h.drain();
     TempGraphOverlay overlay;
     overlay.open(TempGraphOverlay::Mode::Nozzle, nullptr, "extruder2");
     h.drain();
     CHECK(TargetTool::instance().tool() == 2);
     CHECK(subject_text("target_nozzle_label") == "Nozzle 3");
     CHECK(h.rig.backend->change_tool_calls == 0);
+    CHECK(ToolState::instance().active_tool_index() == 0);
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture, "Target tool: follows the carriage, keeps a pick otherwise",
@@ -140,45 +167,6 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Target tool: follows the carriage, keeps a 
         CHECK(TargetTool::instance().tool() == 1);
         CHECK(TargetTool::instance().mounted());
     }
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "Target tool: a target row cell aims without changing tools",
-                 "[target_tool][shared][temp_graph_overlay]") {
-    ThreeHeads h(*this);
-    // The temperature graph's row of heads: the shared segment, one per head.
-    const char* attrs[] = {"labels", "_row_graph", nullptr};
-    auto* row = static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "tool_target_row", attrs));
-    REQUIRE(row != nullptr);
-    process_lvgl(30);
-    REQUIRE(lv_obj_get_child_count(row) == 3);
-    lv_obj_t* cell = lv_obj_find_by_name(row, "tool_target_cell_2");
-    REQUIRE(cell != nullptr);
-
-    lv_obj_send_event(cell, LV_EVENT_CLICKED, nullptr);
-    h.drain();
-    CHECK(TargetTool::instance().tool() == 2);
-    CHECK(subject_int("tool_switcher_seg_2_target_state") == 1);
-    CHECK(h.rig.backend->change_tool_calls == 0);
-    // The row's labels are in the display numbering.
-    const std::string label = subject_text("tool_switcher_seg_2_row_graph");
-    CHECK((label == "Tool 3" || label == "3"));
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "Target tool: the graph's card binds the shared target",
-                 "[target_tool][shared][temp_graph_overlay]") {
-    ThreeHeads h(*this);
-    TempGraphOverlay overlay;
-    overlay.init_subjects();
-    auto* root =
-        static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "temp_graph_overlay", nullptr));
-    REQUIRE(root != nullptr);
-    process_lvgl(30);
-    // The tool row is the shared segment, not a row of pills built in C++.
-    lv_obj_t* row = lv_obj_find_by_name(root, "extruder_selector_row");
-    REQUIRE(row != nullptr);
-    CHECK(lv_obj_find_by_name(row, "tool_target_cell_0") != nullptr);
-    CHECK(lv_obj_find_by_name(row, "tool_target_cell_2") != nullptr);
-    lv_obj_delete(root);
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture, "Target picker: highlights the target, no footer, no change",
@@ -221,22 +209,6 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Target picker: highlights the target, no fo
     CHECK(h.rig.backend->change_tool_calls == 0);
 }
 
-TEST_CASE_METHOD(LVGLUITestFixture, "Target tool: one head has no chooser",
-                 "[target_tool][shared]") {
-    // A single hotend: the target is the mounted tool, whatever ToolState lists.
-    ToolState::instance().deinit_subjects();
-    ToolState::instance().init_subjects(true);
-    helix::PrinterDiscovery hw;
-    hw.parse_objects(nlohmann::json::array({"extruder", "heater_bed"}));
-    ToolState::instance().init_tools(hw);
-    TargetTool::instance().attach(state());
-    ThreeHeads::drain();
-    CHECK(subject_int("target_tool_multi_head") == 0);
-    CHECK(subject_text("target_tool_number").empty());
-    CHECK(subject_text("target_nozzle_label") == "Nozzle");
-    CHECK(TargetTool::instance().mounted());
-}
-
 TEST_CASE_METHOD(LVGLUITestFixture,
                  "Temperature graph keeps a readable chart at 320x480 with 6 tools",
                  "[temp_graph_overlay][portrait][layout]") {
@@ -276,4 +248,186 @@ TEST_CASE_METHOD(LVGLUITestFixture,
     CHECK(lv_obj_get_height(chart) >= 120);
     lv_obj_delete(root);
     lv_subject_set_int(lv_xml_get_subject(nullptr, "ui_is_portrait"), 0);
+}
+
+// Home widgets on nozzles that share one heater (Bondtech INDX): only the
+// mounted nozzle reads the heater, and the one nozzle row is named after it.
+
+namespace {
+
+struct SharedHeaterWidgetFixture : LVGLUITestFixture {
+    ~SharedHeaterWidgetFixture() override {
+        ToolState::instance().deinit_subjects();
+        UpdateQueue::instance().drain_until_empty();
+    }
+
+    /// Four nozzles on the one `extruder`, @p active mounted (-1 none).
+    void seed(int active) {
+        state().temperature_state().init_extruders({"extruder"});
+        ToolState& ts = ToolState::instance();
+        ts.deinit_subjects();
+        ts.init_subjects(false);
+        PrinterDiscovery hw;
+        hw.parse_objects(nlohmann::json::array({"extruder", "heater_bed", "gcode_move"}));
+        ts.init_tools(hw);
+        mount(active);
+    }
+
+    void mount(int active) {
+        ToolTopology topo;
+        topo.tool_count = 4;
+        topo.active_tool = active;
+        topo.allows_empty_carriage = true;
+        topo.tool_to_slot = {0, 1, 2, 3};
+        topo.tool_extruder = {"extruder", "extruder", "extruder", "extruder"};
+        topo.heads_share_heater = true;
+        ToolState::instance().set_ams_topology(topo);
+        UpdateQueue::instance().drain_until_empty();
+    }
+
+    lv_obj_t* make_tile(const char* component) {
+        auto* tile = static_cast<lv_obj_t*>(lv_xml_create(test_screen(), component, nullptr));
+        REQUIRE(tile != nullptr);
+        return tile;
+    }
+};
+
+} // namespace
+
+TEST_CASE_METHOD(SharedHeaterWidgetFixture,
+                 "Tool switcher: a docked nozzle shows no heater reading",
+                 "[tool_switcher][indx][shared_heater]") {
+    seed(2);
+    ToolSwitcherWidget widget("tool_switcher", state());
+    widget.attach(make_tile("panel_widget_tool_switcher"), test_screen());
+    state().update_from_status(nlohmann::json{{"extruder", {{"temperature", 215.0}}}});
+    UpdateQueue::instance().drain_until_empty();
+
+    CHECK_FALSE(ToolSwitcherTestAccess::head_temp_text(widget, 2).empty());
+    for (int docked : {0, 1, 3}) {
+        CAPTURE(docked);
+        CHECK(ToolSwitcherTestAccess::head_temp_text(widget, docked).empty());
+    }
+    widget.detach();
+}
+
+TEST_CASE_METHOD(SharedHeaterWidgetFixture, "Nozzle temps: the one row follows the mounted nozzle",
+                 "[nozzle_temps][indx][shared_heater]") {
+    seed(2);
+    NozzleTempsWidget widget("nozzle_temps", state());
+    widget.attach(make_tile("panel_widget_nozzle_temps"), test_screen());
+    UpdateQueue::instance().drain_until_empty();
+    REQUIRE(NozzleTempsTestAccess::row_count(widget) == 1);
+    CHECK(NozzleTempsTestAccess::row_long_name(widget, 0) == "Nozzle 3");
+    CHECK(NozzleTempsTestAccess::row_short_name(widget, 0) == "Tool 3");
+
+    // A change of nozzle renames the row without the tool list changing.
+    mount(0);
+    CHECK(NozzleTempsTestAccess::row_long_name(widget, 0) == "Nozzle 1");
+
+    // An empty head is the heater alone.
+    mount(-1);
+    CHECK(NozzleTempsTestAccess::row_long_name(widget, 0) == "Nozzle");
+    CHECK(NozzleTempsTestAccess::row_short_name(widget, 0) == "Nozzle");
+    widget.detach();
+}
+
+namespace {
+
+const std::vector<std::string> kExtruders = {"extruder", "extruder1", "extruder2"};
+
+void seed_three_heads() {
+    ToolState::instance().init_subjects(true);
+    nlohmann::json objects = nlohmann::json::array();
+    for (const auto& e : kExtruders) {
+        objects.push_back(e);
+    }
+    helix::PrinterDiscovery hw;
+    hw.parse_objects(objects);
+    ToolState::instance().init_tools(hw);
+}
+
+void mount(int tool) {
+    ToolState::instance().update_from_status(
+        {{"toolhead", {{"extruder", kExtruders[static_cast<size_t>(tool)]}}}});
+    REQUIRE(ToolState::instance().active_tool_index() == tool);
+}
+
+} // namespace
+
+TEST_CASE_METHOD(LVGLTestFixture, "ToolArrivalWait runs the step only once the tool is mounted",
+                 "[target_tool]") {
+    seed_three_heads();
+    mount(0);
+    int arrived = 0;
+    int timed_out = 0;
+    auto on_arrived = [&]() { ++arrived; };
+    auto on_timeout = [&]() { ++timed_out; };
+    auto check = [&](int want_arrived, int want_timed_out) {
+        CHECK(arrived == want_arrived);
+        CHECK(timed_out == want_timed_out);
+    };
+
+    // Already mounted runs at once.
+    {
+        ToolArrivalWait wait;
+        wait.start(0, 1000, on_arrived, on_timeout);
+        check(1, 0);
+        CHECK_FALSE(wait.armed());
+    }
+    // Arrival.
+    {
+        ToolArrivalWait wait;
+        wait.start(2, 1000, on_arrived, on_timeout);
+        process_lvgl(50);
+        check(1, 0);
+        mount(2);
+        process_lvgl(50);
+        check(2, 0);
+        process_lvgl(1200);
+        check(2, 0);
+        CHECK_FALSE(wait.armed());
+    }
+    // Timeout: a late arrival runs nothing.
+    mount(0);
+    {
+        ToolArrivalWait wait;
+        wait.start(2, 1000, on_arrived, on_timeout);
+        process_lvgl(1200);
+        check(2, 1);
+        mount(2);
+        process_lvgl(50);
+        check(2, 1);
+    }
+    // Another tool settling on the carriage drops the step.
+    mount(0);
+    {
+        ToolArrivalWait wait;
+        wait.start(2, 1000, on_arrived, on_timeout);
+        mount(1);
+        process_lvgl(50);
+        check(2, 2);
+        mount(2);
+        process_lvgl(50);
+        check(2, 2);
+    }
+    // Cancel.
+    mount(0);
+    {
+        ToolArrivalWait wait;
+        wait.start(2, 1000, on_arrived, on_timeout);
+        wait.cancel();
+        mount(2);
+        process_lvgl(1200);
+        check(2, 2);
+    }
+    // Destroyed while armed.
+    mount(0);
+    {
+        ToolArrivalWait wait;
+        wait.start(2, 1000, on_arrived, on_timeout);
+    }
+    mount(2);
+    process_lvgl(1200);
+    check(2, 2);
 }

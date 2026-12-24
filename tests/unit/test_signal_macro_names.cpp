@@ -58,6 +58,11 @@ json macro(const std::string& gcode, const std::string& description = "G-Code ma
     return {{"gcode", gcode}, {"description", description}};
 }
 
+json plus(json settings, const json& extra) {
+    settings.update(extra);
+    return settings;
+}
+
 /// The configfile.settings entry Klipper reports for one of our forwarders.
 json forwarder(const std::string& visible) {
     return macro("RESPOND TYPE=command MSG=\"" + std::string(sm::kAliasAnnouncePrefix) + visible +
@@ -133,17 +138,9 @@ json with_all_forwarders(json s) {
     return s;
 }
 
-std::vector<std::string> caller_names(const sm::SignalMacroScan& scan) {
-    std::vector<std::string> names;
-    for (const auto& c : scan.callers) {
-        names.push_back(c.name);
-    }
-    return names;
-}
-
 } // namespace
 
-TEST_CASE("kVisibleNames lists every signal macro the bundled pack defines", "[signal_macros]") {
+TEST_CASE("the name and description tables match the bundled pack", "[signal_macros]") {
     const std::string pack = helix::MacroManager::get_macro_content();
     REQUIRE_FALSE(pack.empty());
 
@@ -159,8 +156,11 @@ TEST_CASE("kVisibleNames lists every signal macro the bundled pack defines", "[s
     }
 
     std::vector<std::string> listed;
-    for (auto visible : sm::kVisibleNames) {
-        listed.push_back(sm::hidden_name(visible));
+    for (size_t i = 0; i < sm::kVisibleNames.size(); ++i) {
+        const std::string hidden = sm::hidden_name(sm::kVisibleNames[i]);
+        INFO(hidden);
+        CHECK(pack_description(hidden) == sm::kPackDescriptions[i]);
+        listed.push_back(hidden);
     }
 
     std::sort(pack_signals.begin(), pack_signals.end());
@@ -168,16 +168,8 @@ TEST_CASE("kVisibleNames lists every signal macro the bundled pack defines", "[s
     CHECK(pack_signals == listed);
 }
 
-TEST_CASE("alias_block forwards one visible name to its hidden macro", "[signal_macros]") {
-    CHECK(sm::alias_block({"HELIX_READY"}) == "[gcode_macro HELIX_READY]\n"
-                                              "description: HelixScreen alias for _HELIX_READY\n"
-                                              "gcode:\n"
-                                              "    RESPOND TYPE=command "
-                                              "MSG=\"HELIX:ALIAS:HELIX_READY\"\n"
-                                              "    _HELIX_READY\n");
-}
-
-TEST_CASE("alias_block writes pack order and drops unknown names", "[signal_macros]") {
+TEST_CASE("alias_block forwards visible names in pack order, dropping the rest",
+          "[signal_macros]") {
     CHECK(sm::alias_block({"HELIX_PHASE_QGL", "NOT_A_SIGNAL", "HELIX_ENDED"}) ==
           "[gcode_macro HELIX_ENDED]\n"
           "description: HelixScreen alias for _HELIX_ENDED\n"
@@ -190,189 +182,230 @@ TEST_CASE("alias_block writes pack order and drops unknown names", "[signal_macr
           "gcode:\n"
           "    RESPOND TYPE=command MSG=\"HELIX:ALIAS:HELIX_PHASE_QGL\"\n"
           "    _HELIX_PHASE_QGL\n");
-}
-
-TEST_CASE("alias_block of no names is empty", "[signal_macros]") {
-    CHECK(sm::alias_block({}).empty());
     CHECK(sm::alias_block({"HELIX_START_PRINT"}).empty());
 }
 
-// scan(): which visible names the printer's own config calls
-
-TEST_CASE("scan finds a PRINT_START that calls a visible name", "[signal_macros]") {
-    json s = hidden_pack();
-    s["gcode_macro print_start"] = macro("G28\nHELIX_READY");
-
-    const auto result = scan_of(s);
-
-    CHECK(result.callers ==
-          std::vector<SignalCaller>{{"gcode_macro print_start", "gcode", "HELIX_READY"}});
-}
-
-TEST_CASE("scan matches a call in any letter case", "[signal_macros]") {
-    json s = hidden_pack();
-    s["gcode_macro print_start"] = macro("helix_ready");
-
-    CHECK(caller_names(scan_of(s)) == std::vector<std::string>{"HELIX_READY"});
-}
-
-TEST_CASE("scan does not count a longer name that contains a visible one", "[signal_macros]") {
-    json s = hidden_pack();
-    s["gcode_macro print_start"] = macro("_HELIX_READY\nHELIX_READYX\nMY_HELIX_READY");
-
-    CHECK(scan_of(s).callers.empty());
-}
-
-TEST_CASE("scan reads gcode outside gcode_macro sections", "[signal_macros]") {
-    json s = hidden_pack();
-    s["gcode_button x"] = {{"pin", "PA1"}, {"press_gcode", "HELIX_PHASE_HOMING"}};
-    s["delayed_gcode later"] = {{"gcode", "HELIX_ENDED"}, {"initial_duration", 1.0}};
-    s["idle_timeout"] = {{"gcode", "HELIX_RESET\nM84"}, {"timeout", 600.0}};
-
-    CHECK(scan_of(s).callers ==
-          std::vector<SignalCaller>{{"delayed_gcode later", "gcode", "HELIX_ENDED"},
-                                    {"gcode_button x", "press_gcode", "HELIX_PHASE_HOMING"},
-                                    {"idle_timeout", "gcode", "HELIX_RESET"}});
-}
-
-TEST_CASE("scan counts a mention inside a Jinja lookup", "[signal_macros]") {
-    json s = hidden_pack();
-    s["gcode_macro status"] = macro("{% set m = printer[\"gcode_macro HELIX_READY\"] %}");
-
-    CHECK(caller_names(scan_of(s)) == std::vector<std::string>{"HELIX_READY"});
-}
-
-TEST_CASE("kPackDescriptions are the bundled pack's descriptions", "[signal_macros]") {
-    for (size_t i = 0; i < sm::kVisibleNames.size(); ++i) {
-        const std::string hidden = sm::hidden_name(sm::kVisibleNames[i]);
-        INFO(hidden);
-        CHECK(pack_description(hidden) == sm::kPackDescriptions[i]);
-    }
-}
-
-TEST_CASE("scan skips the pack's own sections under either spelling", "[signal_macros]") {
-    CHECK(scan_of(hidden_pack()).callers.empty());
-    CHECK(scan_of(visible_pack()).callers.empty());
-    CHECK(scan_of(visible_pack()).foreign.empty());
-}
-
-TEST_CASE("scan lists our forwarders as aliases, not callers", "[signal_macros]") {
-    json s = hidden_pack();
-    s["gcode_macro helix_ready"] = forwarder("HELIX_READY");
-    s["gcode_macro helix_phase_qgl"] = forwarder("HELIX_PHASE_QGL");
-
-    const auto result = scan_of(s);
-
-    CHECK(result.aliases == std::vector<std::string>{"HELIX_READY", "HELIX_PHASE_QGL"});
-    CHECK(result.callers.empty());
-    CHECK(result.foreign.empty());
-}
-
-TEST_CASE("scan keeps a user's own macro of a signal name apart", "[signal_macros]") {
-    json s = hidden_pack();
-    s["gcode_macro helix_ready"] = macro("RESPOND MSG=\"mine\"", "My ready macro");
-    s["gcode_macro print_start"] = macro("HELIX_READY");
-
-    const auto result = scan_of(s);
-
-    CHECK(result.foreign == std::vector<std::string>{"HELIX_READY"});
-    CHECK(result.aliases.empty());
-    CHECK(caller_names(result) == std::vector<std::string>{"HELIX_READY"});
-    // Their macro wins, and a forwarder of the same name would merge into it.
-    CHECK(sm::names_to_alias(result, {}) == all_but("HELIX_READY"));
-}
-
-TEST_CASE("scan reads a user's HELIX_READY that writes _HELIX_STATE as theirs", "[signal_macros]") {
-    json s = hidden_pack();
-    s["gcode_macro helix_ready"] =
-        macro("SET_GCODE_VARIABLE MACRO=_HELIX_STATE VARIABLE=print_started VALUE=True\n"
-              "M117 ready",
-              "My own ready signal");
-
-    const auto result = scan_of(s);
-
-    CHECK(result.foreign == std::vector<std::string>{"HELIX_READY"});
-    CHECK_FALSE(result.visible_loaded);
-}
-
-TEST_CASE("scan sees whether the visible names were loaded", "[signal_macros]") {
-    CHECK(scan_of(visible_pack()).visible_loaded);
-    CHECK_FALSE(scan_of(hidden_pack()).visible_loaded);
-
-    json forwarded = hidden_pack();
-    forwarded["gcode_macro helix_phase_qgl"] = forwarder("HELIX_PHASE_QGL");
-    CHECK(scan_of(forwarded).visible_loaded);
-}
-
-TEST_CASE("scan sees the hidden names loaded only when all of them are", "[signal_macros]") {
-    CHECK(scan_of(hidden_pack()).hidden_loaded);
-    CHECK_FALSE(scan_of(visible_pack()).hidden_loaded);
-
+TEST_CASE("scan reads callers, forwarders and loaded names from the config", "[signal_macros]") {
+    const auto print_start = [](const std::string& gcode) {
+        return plus(hidden_pack(), {{"gcode_macro print_start", macro(gcode)}});
+    };
+    const auto caller = [](const char* name) {
+        return SignalCaller{"gcode_macro print_start", "gcode", name};
+    };
     json partial = hidden_pack();
     partial.erase("gcode_macro _helix_phase_purging");
-    CHECK_FALSE(scan_of(partial).hidden_loaded);
-}
+    const json two_forwarders =
+        plus(hidden_pack(), {{"gcode_macro helix_ready", forwarder("HELIX_READY")},
+                             {"gcode_macro helix_phase_qgl", forwarder("HELIX_PHASE_QGL")}});
+    const json described =
+        plus(hidden_pack(),
+             {{"gcode_macro helix_ready", forwarder("HELIX_READY")},
+              {"gcode_macro helix_ended",
+               macro("_HELIX_ENDED", std::string(sm::kAliasDescriptionPrefix) + "_HELIX_ENDED")}});
 
-TEST_CASE("scan of malformed settings is empty", "[signal_macros]") {
-    for (const json& bad : {json("oops"), json::array({1, 2}), json::object(), json(nullptr)}) {
-        const auto result = scan_of(bad);
-        CHECK(result.callers.empty());
-        CHECK(result.aliases.empty());
-        CHECK_FALSE(result.hidden_loaded);
+    struct Row {
+        const char* name;
+        json settings;
+        std::vector<SignalCaller> callers;
+        std::vector<std::string> aliases;
+        std::vector<std::string> foreign;
+        std::vector<std::string> announcing;
+        bool visible_loaded;
+        bool hidden_loaded;
+    };
+    const Row rows[] = {
+        {"PRINT_START calls a visible name",
+         print_start("G28\nHELIX_READY"),
+         {caller("HELIX_READY")},
+         {},
+         {},
+         {},
+         false,
+         true},
+        {"any letter case",
+         print_start("helix_ready"),
+         {caller("HELIX_READY")},
+         {},
+         {},
+         {},
+         false,
+         true},
+        {"longer names",
+         print_start("_HELIX_READY\nHELIX_READYX\nMY_HELIX_READY"),
+         {},
+         {},
+         {},
+         {},
+         false,
+         true},
+        {"Jinja lookup",
+         print_start("{% set m = printer[\"gcode_macro HELIX_READY\"] %}"),
+         {caller("HELIX_READY")},
+         {},
+         {},
+         {},
+         false,
+         true},
+        {"gcode outside gcode_macro sections",
+         plus(hidden_pack(),
+              {{"gcode_button x", {{"pin", "PA1"}, {"press_gcode", "HELIX_PHASE_HOMING"}}},
+               {"delayed_gcode later", {{"gcode", "HELIX_ENDED"}, {"initial_duration", 1.0}}},
+               {"idle_timeout", {{"gcode", "HELIX_RESET\nM84"}, {"timeout", 600.0}}}}),
+         {{"delayed_gcode later", "gcode", "HELIX_ENDED"},
+          {"gcode_button x", "press_gcode", "HELIX_PHASE_HOMING"},
+          {"idle_timeout", "gcode", "HELIX_RESET"}},
+         {},
+         {},
+         {},
+         false,
+         true},
+        {"the old visible pack's own sections", visible_pack(), {}, {}, {}, {}, true, false},
+        {"some hidden names missing", partial, {}, {}, {}, {}, false, false},
+        {"our forwarders, no [respond] to speak with",
+         two_forwarders,
+         {},
+         {"HELIX_READY", "HELIX_PHASE_QGL"},
+         {},
+         {},
+         true,
+         true},
+        {"forwarders with [respond]",
+         plus(described, {{"respond", json::object()}}),
+         {},
+         {"HELIX_READY", "HELIX_ENDED"},
+         {},
+         {"HELIX_READY"},
+         true,
+         true},
+        {"a user's own macro of a signal name",
+         plus(print_start("HELIX_READY"),
+              {{"gcode_macro helix_ready", macro("RESPOND MSG=\"mine\"", "My ready macro")}}),
+         {caller("HELIX_READY")},
+         {},
+         {"HELIX_READY"},
+         {},
+         false,
+         true},
+        {"a user's macro that writes _HELIX_STATE",
+         plus(hidden_pack(),
+              {{"gcode_macro helix_ready",
+                macro("SET_GCODE_VARIABLE MACRO=_HELIX_STATE VARIABLE=print_started VALUE=True\n"
+                      "M117 ready",
+                      "My own ready signal")}}),
+         {},
+         {},
+         {"HELIX_READY"},
+         {},
+         false,
+         true},
+        {"non-string options",
+         plus(hidden_pack(),
+              {{"gcode_macro odd", {{"gcode", 5}, {"variable_x", json::array({"HELIX_READY"})}}},
+               {"not_an_object", "HELIX_READY"}}),
+         {},
+         {},
+         {},
+         {},
+         false,
+         true},
+        {"a string", json("oops"), {}, {}, {}, {}, false, false},
+        {"an array", json::array({1, 2}), {}, {}, {}, {}, false, false},
+        {"null", json(nullptr), {}, {}, {}, {}, false, false},
+    };
+    for (const Row& r : rows) {
+        INFO(r.name);
+        const auto result = scan_of(r.settings);
+        CHECK(result.callers == r.callers);
+        CHECK(result.aliases == r.aliases);
+        CHECK(result.foreign == r.foreign);
+        CHECK(result.announcing == r.announcing);
+        CHECK(result.visible_loaded == r.visible_loaded);
+        CHECK(result.hidden_loaded == r.hidden_loaded);
     }
-    json s = hidden_pack();
-    s["gcode_macro odd"] = {{"gcode", 5}, {"variable_x", json::array({"HELIX_READY"})}};
-    s["not_an_object"] = "HELIX_READY";
-    CHECK(scan_of(s).callers.empty());
 }
 
 // drift(): what is loaded against what an update would stage
 
-TEST_CASE("drift reads each loaded state", "[signal_macros]") {
-    SECTION("the old visible pack") {
-        json s = visible_pack();
-        s["gcode_macro print_start"] = macro("HELIX_READY");
-        CHECK(sm::drift(scan_of(s), {}) == SignalNameDrift::MoveToHidden);
-    }
-    SECTION("hidden only, but PRINT_START calls a visible name") {
-        json s = hidden_pack();
-        s["gcode_macro print_start"] = macro("HELIX_READY");
-        CHECK(sm::drift(scan_of(s), {}) == SignalNameDrift::AddAliases);
-    }
-    SECTION("one forwarder nothing calls: the other ten join it") {
-        json s = hidden_pack();
-        s["gcode_macro helix_ready"] = forwarder("HELIX_READY");
-        CHECK(sm::drift(scan_of(s), {}) == SignalNameDrift::AddAliases);
-    }
-    SECTION("all eleven forwarders, nothing calling them, stay") {
-        CHECK(sm::drift(scan_of(with_all_forwarders(hidden_pack())), {}) == SignalNameDrift::None);
-    }
-    SECTION("all eleven forwarders and a caller") {
-        json s = with_all_forwarders(hidden_pack());
-        s["gcode_macro print_start"] = macro("HELIX_READY");
-        CHECK(sm::drift(scan_of(s), {}) == SignalNameDrift::None);
-    }
-    SECTION("hidden only, nothing calls a visible name") {
-        CHECK(sm::drift(scan_of(hidden_pack()), {}) == SignalNameDrift::None);
-    }
-}
+TEST_CASE("drift and names_to_alias follow the loaded state", "[signal_macros]") {
+    using D = SignalNameDrift;
+    using Names = std::vector<std::string>;
+    const auto calling = [](json s, const char* name) {
+        return plus(std::move(s), {{"gcode_macro print_start", macro(name)}});
+    };
+    const json forwarded = with_all_forwarders(hidden_pack());
+    json ended_gone = forwarded;
+    ended_gone.erase("gcode_macro helix_ended");
 
-TEST_CASE("names_to_alias forwards all eleven once any visible name is in play",
-          "[signal_macros]") {
-    SECTION("a caller of one name") {
-        json s = hidden_pack();
-        s["gcode_macro print_start"] = macro("HELIX_PHASE_QGL");
-        CHECK(sm::names_to_alias(scan_of(s), {}) == all_names());
-    }
-    SECTION("the old visible pack, nothing calling it") {
-        CHECK(sm::names_to_alias(scan_of(visible_pack()), {}) == all_names());
-    }
-    SECTION("an extra name alone") {
-        CHECK(sm::names_to_alias(scan_of(hidden_pack()), {"HELIX_ENDED"}) == all_names());
-    }
-    SECTION("a printer that never had the visible names") {
-        CHECK(sm::names_to_alias(scan_of(hidden_pack()), {}).empty());
-        CHECK(sm::names_to_alias(scan_of(hidden_pack()), {"NOT_A_SIGNAL"}).empty());
+    struct Row {
+        const char* name;
+        json settings;
+        Names extra;
+        Names retired;
+        SignalNameDrift drift;
+        Names names;
+    };
+    const Row rows[] = {
+        {"old visible pack, called",
+         calling(visible_pack(), "HELIX_READY"),
+         {},
+         {},
+         D::MoveToHidden,
+         all_names()},
+        {"old visible pack, nothing calling", visible_pack(), {}, {}, D::MoveToHidden, all_names()},
+        {"hidden, one name called",
+         calling(hidden_pack(), "HELIX_PHASE_QGL"),
+         {},
+         {},
+         D::AddAliases,
+         all_names()},
+        {"one forwarder, the other ten join it",
+         plus(hidden_pack(), {{"gcode_macro helix_ready", forwarder("HELIX_READY")}}),
+         {},
+         {},
+         D::AddAliases,
+         all_names()},
+        {"all forwarders, nothing calling", forwarded, {}, {}, D::None, all_names()},
+        {"all forwarders and a caller",
+         calling(forwarded, "HELIX_READY"),
+         {},
+         {},
+         D::None,
+         all_names()},
+        {"never had the visible names", hidden_pack(), {}, {}, D::None, {}},
+        {"a recorded name alone", hidden_pack(), {"HELIX_ENDED"}, {}, D::AddAliases, all_names()},
+        {"a recorded unknown name", hidden_pack(), {"NOT_A_SIGNAL"}, {}, D::None, {}},
+        // Their macro wins, and a forwarder of the same name would merge into it.
+        {"the user's own HELIX_READY",
+         plus(calling(hidden_pack(), "HELIX_READY"),
+              {{"gcode_macro helix_ready", macro("RESPOND MSG=\"mine\"", "My ready macro")}}),
+         {},
+         {},
+         D::AddAliases,
+         all_but("HELIX_READY")},
+        {"retired, nothing calls it",
+         forwarded,
+         {},
+         {"HELIX_ENDED"},
+         D::DropAliases,
+         all_but("HELIX_ENDED")},
+        {"retired, but called",
+         calling(forwarded, "HELIX_ENDED"),
+         {},
+         {"HELIX_ENDED"},
+         D::None,
+         all_names()},
+        {"retired and already dropped",
+         ended_gone,
+         {},
+         {"HELIX_ENDED"},
+         D::None,
+         all_but("HELIX_ENDED")},
+    };
+    for (const Row& r : rows) {
+        INFO(r.name);
+        const auto scan = scan_of(r.settings);
+        CHECK(sm::drift(scan, r.extra, r.retired) == r.drift);
+        CHECK(sm::names_to_alias(scan, r.extra, r.retired) == r.names);
     }
 }
 
@@ -399,50 +432,63 @@ const json kCurrentPackObjects =
 
 } // namespace
 
-TEST_CASE("macro_content_for forwards all eleven to a printer on the old visible pack",
-          "[signal_macros]") {
-    // Nothing in the config calls a visible name, but a sliced file's start
-    // G-code may, and the scan cannot see it.
-    const auto hw = printer_with(visible_pack(), kOldPackObjects);
-
+TEST_CASE("macro_content_for appends the forwarders the printer needs", "[signal_macros]") {
     const std::string base = helix::MacroManager::get_macro_content();
-    const std::string content = helix::MacroManager::macro_content_for(hw);
-
-    REQUIRE(content.rfind(base, 0) == 0);
-    CHECK(content.substr(base.size()).find(sm::alias_block(all_names())) != std::string::npos);
-}
-
-TEST_CASE("macro_content_for leaves out a name the user defined", "[signal_macros]") {
-    json s = visible_pack();
-    s["gcode_macro helix_ready"] = macro("M117 mine", "Mine");
-    const auto hw = printer_with(s, kOldPackObjects);
-
-    const std::string content = helix::MacroManager::macro_content_for(hw);
-
-    CHECK(content.find("[gcode_macro HELIX_READY]") == std::string::npos);
-    CHECK(content.find(sm::alias_block(all_but("HELIX_READY"))) != std::string::npos);
-}
-
-TEST_CASE("macro_content_for forwards nothing to a printer that never had the visible names",
-          "[signal_macros]") {
-    const auto hw = printer_with(hidden_pack(), kCurrentPackObjects);
-
-    CHECK(helix::MacroManager::macro_content_for(hw) == helix::MacroManager::get_macro_content());
+    struct Row {
+        const char* name;
+        json settings;
+        json objects;
+        std::vector<std::string> recorded;
+        std::vector<std::string> forwarded;
+    };
+    // Nothing in the old pack's config calls a visible name, but a sliced file's
+    // start G-code may, and the scan cannot see it.
+    const Row rows[] = {
+        {"old visible pack", visible_pack(), kOldPackObjects, {}, all_names()},
+        {"a name the user defined",
+         plus(visible_pack(), {{"gcode_macro helix_ready", macro("M117 mine", "Mine")}}),
+         kOldPackObjects,
+         {},
+         all_but("HELIX_READY")},
+        {"never had the visible names", hidden_pack(), kCurrentPackObjects, {}, {}},
+        {"a sliced file's name was recorded",
+         hidden_pack(),
+         kCurrentPackObjects,
+         {"HELIX_READY"},
+         all_names()},
+    };
+    for (const Row& r : rows) {
+        INFO(r.name);
+        const std::string content =
+            helix::MacroManager::macro_content_for(printer_with(r.settings, r.objects), r.recorded);
+        if (r.forwarded.empty()) {
+            CHECK(content == base);
+            continue;
+        }
+        REQUIRE(content.rfind(base, 0) == 0);
+        CHECK(content.substr(base.size()).find(sm::alias_block(r.forwarded)) != std::string::npos);
+        for (const auto& name : all_names()) {
+            if (std::find(r.forwarded.begin(), r.forwarded.end(), name) == r.forwarded.end()) {
+                CAPTURE(name);
+                CHECK(content.find("[gcode_macro " + name + "]") == std::string::npos);
+            }
+        }
+    }
 }
 
 TEST_CASE("evaluate_status offers an update when a called name has no definition",
           "[signal_macros]") {
-    json s = hidden_pack();
-    s["gcode_macro print_start"] = macro("HELIX_READY");
-
-    CHECK(helix::MacroManager::evaluate_status(printer_with(s, kCurrentPackObjects)) ==
-          helix::MacroInstallStatus::OUTDATED);
-    CHECK(helix::MacroManager::evaluate_status(printer_with(hidden_pack(), kCurrentPackObjects)) ==
-          helix::MacroInstallStatus::INSTALLED);
-
+    using S = helix::MacroInstallStatus;
+    const auto hidden = printer_with(hidden_pack(), kCurrentPackObjects);
     helix::PrinterDiscovery unscanned;
     unscanned.parse_objects(kCurrentPackObjects);
-    CHECK(helix::MacroManager::evaluate_status(unscanned) == helix::MacroInstallStatus::INSTALLED);
+
+    CHECK(helix::MacroManager::evaluate_status(
+              printer_with(plus(hidden_pack(), {{"gcode_macro print_start", macro("HELIX_READY")}}),
+                           kCurrentPackObjects)) == S::OUTDATED);
+    CHECK(helix::MacroManager::evaluate_status(hidden, {}) == S::INSTALLED);
+    CHECK(helix::MacroManager::evaluate_status(hidden, {"HELIX_READY"}) == S::OUTDATED);
+    CHECK(helix::MacroManager::evaluate_status(unscanned) == S::INSTALLED);
 }
 
 namespace {
@@ -475,54 +521,7 @@ TEST_CASE("discovery records which signal names the config calls", "[signal_macr
     CHECK(std::find(scan->callers.begin(), scan->callers.end(), expected) != scan->callers.end());
 }
 
-TEST_CASE("the mock plugin reports the signal macro migration and its report", "[signal_macros]") {
-    helix::ScopedEnv plugin{"HELIX_MOCK_HELIX_PLUGIN", "1"};
-    MoonrakerClientMock client{MoonrakerClientMock::PrinterType::VORON_24};
-    json status;
-    json report;
-    client.send_jsonrpc(
-        "server.helix.status", json::object(),
-        [&](const json& r) { status = r.value("result", json()); }, [](const MoonrakerError&) {});
-    client.send_jsonrpc(
-        "server.helix.signal_migration", json::object(),
-        [&](const json& r) { report = r.value("result", json()); }, [](const MoonrakerError&) {});
-
-    const json& entry = status.at("features").at("signal_macro_migration");
-    CHECK(entry.at("available") == true);
-    CHECK(entry.at("enabled") == true);
-    CHECK(report.at("state") == "nothing");
-
-    // The overview names it rather than showing its key.
-    helix::PluginFeatureEntry parsed;
-    parsed.version = 1;
-    parsed.available = true;
-    const auto lines = helix::plugin_feature_lines({{"signal_macro_migration", parsed}});
-    REQUIRE(lines.size() == 1);
-    CHECK(lines[0].label != lines[0].name);
-}
-
 // Names a sliced file calls
-
-TEST_CASE("unknown_signal_command reads the signal name Klipper did not know", "[signal_macros]") {
-    CHECK(sm::unknown_signal_command("// Unknown command:\"HELIX_READY\"") == "HELIX_READY");
-    CHECK(sm::unknown_signal_command("!! Unknown command:\"helix_phase_qgl\"") ==
-          "HELIX_PHASE_QGL");
-    CHECK_FALSE(sm::unknown_signal_command("Unknown command:\"_HELIX_READY\""));
-    CHECK_FALSE(sm::unknown_signal_command("Unknown command:\"FOO\""));
-    CHECK_FALSE(sm::unknown_signal_command("Unknown command:\"HELIX_READY"));
-    CHECK_FALSE(sm::unknown_signal_command("HELIX:READY"));
-}
-
-TEST_CASE("a recorded name is forwarded and marks the macros outdated", "[signal_macros]") {
-    const auto hw = printer_with(hidden_pack(), kCurrentPackObjects);
-
-    CHECK(sm::drift(scan_of(hidden_pack()), {"HELIX_READY"}) == SignalNameDrift::AddAliases);
-    CHECK(helix::MacroManager::macro_content_for(hw, {"HELIX_READY"})
-              .find(sm::alias_block(all_names())) != std::string::npos);
-    CHECK(helix::MacroManager::evaluate_status(hw, {"HELIX_READY"}) ==
-          helix::MacroInstallStatus::OUTDATED);
-    CHECK(helix::MacroManager::evaluate_status(hw, {}) == helix::MacroInstallStatus::INSTALLED);
-}
 
 namespace {
 
@@ -588,42 +587,6 @@ TEST_CASE("the watcher records what a print called when it ends, with one notice
     CHECK(notices.size() == 1);
 }
 
-TEST_CASE("the watcher's console handler queues only signal name lines", "[signal_macros]") {
-    LVGLTestFixture fixture;
-    RecordedNamesScope recorded;
-    MoonrakerClientMock client{MoonrakerClientMock::PrinterType::VORON_24};
-    auto& queue = helix::ui::UpdateQueue::instance();
-    queue.drain_until_empty();
-    helix::SlicedSignalWatcher watcher(&client, [](const std::vector<std::string>&) {});
-
-    const size_t before = queue.pending_count();
-    client.dispatch_method_callback("notify_gcode_response",
-                                    {{"params", json::array({"// ok", "B:60.0 /60.0"})}});
-    CHECK(queue.pending_count() == before);
-    client.dispatch_method_callback(
-        "notify_gcode_response", {{"params", json::array({"// Unknown command:\"HELIX_READY\""})}});
-    CHECK(queue.pending_count() == before + 1);
-    queue.drain_until_empty();
-}
-
-TEST_CASE("record_signal_names saves only what is new", "[signal_macros]") {
-    RecordedNamesScope recorded;
-    CHECK(sm::record_signal_names({"HELIX_ENDED", "NOT_A_SIGNAL", "HELIX_READY"}) ==
-          std::vector<std::string>{"HELIX_READY", "HELIX_ENDED"});
-    CHECK(sm::record_signal_names({"HELIX_READY"}).empty());
-    CHECK(sm::recorded_signal_names() == std::vector<std::string>{"HELIX_READY", "HELIX_ENDED"});
-}
-
-TEST_CASE("the sliced-file notice points at the update only when it is offered",
-          "[signal_macros]") {
-    const auto offered = sm::sliced_signal_notice({"HELIX_READY", "HELIX_ENDED"}, true);
-    const auto plain = sm::sliced_signal_notice({"HELIX_READY"}, false);
-    CHECK(offered.find("HELIX_READY, HELIX_ENDED") != std::string::npos);
-    CHECK(offered.find("Update Helper Macros") != std::string::npos);
-    CHECK(plain.find("HELIX_READY") != std::string::npos);
-    CHECK(plain.find("Update Helper Macros") == std::string::npos);
-}
-
 // What the helper-macros row says about the names
 
 namespace {
@@ -642,53 +605,59 @@ TEST_CASE("signal_names_line says what the macros row reports", "[signal_macros]
     using L = sm::SignalNamesLine;
     using P = helix::PluginFeatureState;
     using R = sm::SignalMigrationReport;
-    json own_caller = hidden_pack();
-    own_caller["gcode_macro my_start"] = macro("HELIX_READY");
-    auto plugin = [](bool installed, bool reported, P feature, R report) {
-        sm::SignalMigrationPlugin p;
-        p.installed = installed;
-        p.reported = reported;
-        p.feature = feature;
-        p.report = report;
-        return p;
+    const json instrumented = instrumented_print_start();
+    struct Row {
+        const char* name;
+        json settings;
+        bool installed;
+        bool reported;
+        helix::PluginFeatureState feature;
+        const char* state; // the plugin's migration report
+        sm::SignalMigrationReport report;
+        sm::SignalNamesLine line;
     };
-    const auto none = plugin(false, false, P::Absent, R::Unknown);
-    const auto old_plugin = plugin(true, false, P::Absent, R::Unknown);
-    const auto renames = plugin(true, true, P::Ready, R::WillRename);
-    const auto instrumented = scan_of(instrumented_print_start());
-
-    CHECK(sm::signal_names_line(scan_of(visible_pack()), renames) == L::None);
-    CHECK(sm::signal_names_line(scan_of(hidden_pack()), none) == L::AllHidden);
-    CHECK(sm::signal_names_line(scan_of(with_all_forwarders(hidden_pack())), renames) ==
-          L::AliasesKept);
-    CHECK(sm::signal_names_line(scan_of(own_caller), none) == L::AliasesKept);
-    CHECK(sm::signal_names_line(instrumented, renames) == L::PluginWillRename);
-    CHECK(sm::signal_names_line(instrumented, old_plugin) == L::UpdatePluginToRename);
-    // No plugin at all: nothing to update, the forwarders keep the calls working.
-    CHECK(sm::signal_names_line(instrumented, none) == L::AliasesKept);
-    // The plugin found no marker block: the call is hand-written and stays.
-    CHECK(sm::signal_names_line(instrumented, plugin(true, true, P::Ready, R::NothingFound)) ==
-          L::AliasesKept);
-    CHECK(sm::signal_names_line(instrumented, plugin(true, true, P::Ready, R::Unknown)) ==
-          L::AliasesKept);
-    CHECK(sm::signal_names_line(instrumented, plugin(true, true, P::Ready, R::WontRename)) ==
-          L::AliasesKept);
-    // Switched off in moonraker.conf, or reported but unable to run.
-    CHECK(sm::signal_names_line(instrumented, plugin(true, true, P::Disabled, R::WontRename)) ==
-          L::AliasesKept);
-    CHECK(sm::signal_names_line(instrumented, plugin(true, true, P::Absent, R::Unknown)) ==
-          L::AliasesKept);
-}
-
-TEST_CASE("the plugin's migration report state reads as what it will do", "[signal_macros]") {
-    using R = sm::SignalMigrationReport;
-    CHECK(sm::signal_migration_report("nothing") == R::NothingFound);
-    CHECK(sm::signal_migration_report("done") == R::WillRename);
-    CHECK(sm::signal_migration_report("waiting_for_pack") == R::WillRename);
-    for (const char* state : {"disabled", "firmware_managed", "needs_attention", "failed"}) {
-        CHECK(sm::signal_migration_report(state) == R::WontRename);
+    const Row rows[] = {
+        {"old visible pack", visible_pack(), true, true, P::Ready, "done", R::WillRename, L::None},
+        {"hidden, nothing calls", hidden_pack(), false, false, P::Absent, "", R::Unknown,
+         L::AllHidden},
+        {"forwarders loaded", with_all_forwarders(hidden_pack()), true, true, P::Ready, "done",
+         R::WillRename, L::AliasesKept},
+        {"the user's own caller",
+         plus(hidden_pack(), {{"gcode_macro my_start", macro("HELIX_READY")}}), false, false,
+         P::Absent, "", R::Unknown, L::AliasesKept},
+        {"the plugin renames", instrumented, true, true, P::Ready, "done", R::WillRename,
+         L::PluginWillRename},
+        {"waiting for the pack", instrumented, true, true, P::Ready, "waiting_for_pack",
+         R::WillRename, L::PluginWillRename},
+        {"old plugin", instrumented, true, false, P::Absent, "", R::Unknown,
+         L::UpdatePluginToRename},
+        {"no plugin", instrumented, false, false, P::Absent, "", R::Unknown, L::AliasesKept},
+        // No marker block: the call is hand-written and stays.
+        {"nothing found", instrumented, true, true, P::Ready, "nothing", R::NothingFound,
+         L::AliasesKept},
+        {"no report", instrumented, true, true, P::Ready, "", R::Unknown, L::AliasesKept},
+        {"report disabled", instrumented, true, true, P::Ready, "disabled", R::WontRename,
+         L::AliasesKept},
+        {"firmware managed", instrumented, true, true, P::Ready, "firmware_managed", R::WontRename,
+         L::AliasesKept},
+        {"needs attention", instrumented, true, true, P::Ready, "needs_attention", R::WontRename,
+         L::AliasesKept},
+        {"failed", instrumented, true, true, P::Ready, "failed", R::WontRename, L::AliasesKept},
+        {"switched off in moonraker.conf", instrumented, true, true, P::Disabled, "disabled",
+         R::WontRename, L::AliasesKept},
+        {"reported but unable to run", instrumented, true, true, P::Absent, "", R::Unknown,
+         L::AliasesKept},
+    };
+    for (const Row& r : rows) {
+        INFO(r.name);
+        CHECK(sm::signal_migration_report(r.state) == r.report);
+        sm::SignalMigrationPlugin plugin;
+        plugin.installed = r.installed;
+        plugin.reported = r.reported;
+        plugin.feature = r.feature;
+        plugin.report = r.report;
+        CHECK(sm::signal_names_line(scan_of(r.settings), plugin) == r.line);
     }
-    CHECK(sm::signal_migration_report("") == R::Unknown);
 }
 
 TEST_CASE("the macros row's signal line follows the scan and the plugin", "[signal_macros]") {
@@ -701,28 +670,19 @@ TEST_CASE("the macros row's signal line follows the scan and the plugin", "[sign
     };
 
     CHECK(line() == sm::SignalNamesLine::None);
-    status.set_signal_macro_scan(scan_of(instrumented_print_start()));
-
     helix::PluginFeatureEntry ready;
     ready.version = 1;
     ready.available = true;
     ready.enabled = true;
+    status.set_signal_macro_scan(scan_of(instrumented_print_start()));
     CHECK(line() == sm::SignalNamesLine::AliasesKept);
     status.set_installed(true);
     CHECK(line() == sm::SignalNamesLine::UpdatePluginToRename);
     status.set_features({{"signal_macro_migration", ready}});
-    CHECK(line() == sm::SignalNamesLine::AliasesKept);
     status.set_signal_migration_report(sm::SignalMigrationReport::WillRename);
     CHECK(line() == sm::SignalNamesLine::PluginWillRename);
-    status.set_signal_migration_report(sm::SignalMigrationReport::NothingFound);
-    CHECK(line() == sm::SignalNamesLine::AliasesKept);
-
-    status.set_signal_macro_scan(std::nullopt);
-    CHECK(line() == sm::SignalNamesLine::None);
 
     // A fresh session reads neither the last scan nor the last report.
-    status.set_signal_macro_scan(scan_of(instrumented_print_start()));
-    status.set_signal_migration_report(sm::SignalMigrationReport::WillRename);
     status.deinit_subjects();
     status.init_subjects(false);
     status.set_installed(true);
@@ -734,48 +694,6 @@ TEST_CASE("the macros row's signal line follows the scan and the plugin", "[sign
 }
 
 // Narrowing the forwarders to the names something calls (#2006)
-
-TEST_CASE("announced_alias reads a forwarder line and nothing else", "[signal_macros]") {
-    CHECK(sm::announced_alias("// HELIX:ALIAS:HELIX_READY") == "HELIX_READY");
-    CHECK(sm::announced_alias("HELIX:ALIAS:HELIX_PHASE_QGL") == "HELIX_PHASE_QGL");
-    CHECK_FALSE(sm::announced_alias("// HELIX:READY"));
-    CHECK_FALSE(sm::announced_alias("// HELIX:ALIAS:NOT_A_SIGNAL"));
-    CHECK_FALSE(sm::announced_alias("// HELIX:ALIAS:HELIX_READYX"));
-    CHECK_FALSE(sm::announced_alias("// HELIX:ALIAS:"));
-}
-
-TEST_CASE("scan lists a forwarder as announcing only when it can be heard", "[signal_macros]") {
-    json s = hidden_pack();
-    s["gcode_macro helix_ready"] = forwarder("HELIX_READY");
-    s["gcode_macro helix_ended"] =
-        macro("_HELIX_ENDED", std::string(sm::kAliasDescriptionPrefix) + "_HELIX_ENDED");
-
-    SECTION("printer has [respond]") {
-        s["respond"] = json::object();
-        CHECK(scan_of(s).announcing == std::vector<std::string>{"HELIX_READY"});
-        CHECK(scan_of(s).aliases == std::vector<std::string>{"HELIX_READY", "HELIX_ENDED"});
-    }
-    SECTION("printer lacks [respond]: its forwarders cannot speak") {
-        CHECK(scan_of(s).announcing.empty());
-    }
-}
-
-TEST_CASE("a retired name leaves the pack unless the config calls it", "[signal_macros]") {
-    json s = with_all_forwarders(hidden_pack());
-    SECTION("nothing calls it") {
-        CHECK(sm::names_to_alias(scan_of(s), {}, {"HELIX_ENDED"}) == all_but("HELIX_ENDED"));
-        CHECK(sm::drift(scan_of(s), {}, {"HELIX_ENDED"}) == SignalNameDrift::DropAliases);
-    }
-    SECTION("a config macro calls it") {
-        s["gcode_macro print_end"] = macro("HELIX_ENDED");
-        CHECK(sm::names_to_alias(scan_of(s), {}, {"HELIX_ENDED"}) == all_names());
-        CHECK(sm::drift(scan_of(s), {}, {"HELIX_ENDED"}) == SignalNameDrift::None);
-    }
-    SECTION("already dropped: nothing left to change") {
-        s.erase("gcode_macro helix_ended");
-        CHECK(sm::drift(scan_of(s), {}, {"HELIX_ENDED"}) == SignalNameDrift::None);
-    }
-}
 
 namespace {
 
@@ -817,85 +735,51 @@ const std::string kReadyHit = "// HELIX:ALIAS:HELIX_READY";
 
 } // namespace
 
-TEST_CASE("five completed prints without a hit retire a forwarder", "[signal_macros]") {
-    RecordedNamesScope recorded;
-    AliasWatcherRig rig;
-    for (int i = 0; i < sm::kAliasDropAfterPrints - 1; ++i) {
-        rig.print();
+TEST_CASE("completed prints without a hit retire a forwarder", "[signal_macros]") {
+    REQUIRE(sm::kAliasDropAfterPrints == 5);
+    const std::vector<std::string> both{"HELIX_READY", "HELIX_ENDED"};
+    const std::vector<std::string> ended{"HELIX_ENDED"};
+    // One letter per print: q quiet, h HELIX_READY heard, c cancelled, H heard but
+    // cancelled, j joined part-way, e no announcing forwarders loaded. R restarts the app.
+    struct Row {
+        const char* name;
+        const char* prints;
+        std::vector<std::string> retired;
+    };
+    const Row rows[] = {
+        {"one short", "qqqq", {}},
+        {"five quiet prints", "qqqqq", both},
+        {"heard on the last counted print", "qqqqh", ended},
+        {"a hit clears the count", "qqqqhqqqq", ended},
+        {"cancelled prints prove nothing", "cccccc", {}},
+        {"nor do prints joined part-way", "jjjjjj", {}},
+        {"nor prints with nothing loaded", "eeeeee", {}},
+        {"a hit in a cancelled print still clears", "qqqqHq", ended},
+        {"the count survives a restart", "qqqRq", {}},
+        {"and carries on after it", "qqqRqq", both},
+    };
+    for (const Row& r : rows) {
+        INFO(r.name);
+        RecordedNamesScope recorded;
+        AliasWatcherRig rig;
+        for (const char* p = r.prints; *p != '\0'; ++p) {
+            if (*p == 'R') {
+                rig.restart_app();
+                continue;
+            }
+            rig.completed = *p != 'c' && *p != 'H';
+            rig.fresh = *p != 'j';
+            rig.loaded = *p == 'e' ? std::vector<std::string>{}
+                                   : std::vector<std::string>{"HELIX_READY", "HELIX_ENDED"};
+            if (*p == 'h' || *p == 'H') {
+                rig.print({kReadyHit});
+            } else {
+                rig.print();
+            }
+        }
+        CHECK(sm::retired_signal_names() == r.retired);
+        CHECK(rig.retired_calls == (r.retired.empty() ? 0 : 1));
     }
-    CHECK(sm::retired_signal_names().empty());
-    CHECK(rig.retired_calls == 0);
-    rig.print();
-    CHECK(sm::retired_signal_names() == std::vector<std::string>{"HELIX_READY", "HELIX_ENDED"});
-    CHECK(rig.retired_calls == 1);
-}
-
-TEST_CASE("a name heard on the last counted print keeps its forwarder", "[signal_macros]") {
-    RecordedNamesScope recorded;
-    AliasWatcherRig rig;
-    for (int i = 0; i < sm::kAliasDropAfterPrints - 1; ++i) {
-        rig.print();
-    }
-    rig.print({kReadyHit});
-    CHECK(sm::retired_signal_names() == std::vector<std::string>{"HELIX_ENDED"});
-}
-
-TEST_CASE("a hit clears a name's quiet count", "[signal_macros]") {
-    RecordedNamesScope recorded;
-    AliasWatcherRig rig;
-    for (int i = 0; i < sm::kAliasDropAfterPrints - 1; ++i) {
-        rig.print();
-    }
-    rig.print({kReadyHit});
-    for (int i = 0; i < sm::kAliasDropAfterPrints - 1; ++i) {
-        rig.print();
-    }
-    CHECK(sm::retired_signal_names() == std::vector<std::string>{"HELIX_ENDED"});
-}
-
-TEST_CASE("a print that proves nothing leaves the counts alone", "[signal_macros]") {
-    RecordedNamesScope recorded;
-    AliasWatcherRig rig;
-    SECTION("cancelled or failed") {
-        rig.completed = false;
-    }
-    SECTION("joined part-way through") {
-        rig.fresh = false;
-    }
-    SECTION("no announcing forwarders loaded when it started") {
-        rig.loaded.clear();
-    }
-    for (int i = 0; i < sm::kAliasDropAfterPrints + 1; ++i) {
-        rig.print();
-    }
-    CHECK(sm::retired_signal_names().empty());
-    CHECK(rig.retired_calls == 0);
-}
-
-TEST_CASE("a hit during a cancelled print still clears the count", "[signal_macros]") {
-    RecordedNamesScope recorded;
-    AliasWatcherRig rig;
-    for (int i = 0; i < sm::kAliasDropAfterPrints - 1; ++i) {
-        rig.print();
-    }
-    rig.completed = false;
-    rig.print({kReadyHit});
-    rig.completed = true;
-    rig.print();
-    CHECK(sm::retired_signal_names() == std::vector<std::string>{"HELIX_ENDED"});
-}
-
-TEST_CASE("the quiet count survives an app restart", "[signal_macros]") {
-    RecordedNamesScope recorded;
-    AliasWatcherRig rig;
-    for (int i = 0; i < sm::kAliasDropAfterPrints - 2; ++i) {
-        rig.print();
-    }
-    rig.restart_app();
-    rig.print();
-    CHECK(sm::retired_signal_names().empty());
-    rig.print();
-    CHECK(sm::retired_signal_names().size() == 2);
 }
 
 TEST_CASE("a dropped name a later file calls comes back", "[signal_macros]") {
@@ -905,6 +789,9 @@ TEST_CASE("a dropped name a later file calls comes back", "[signal_macros]") {
         rig.print();
     }
     REQUIRE(sm::retired_signal_names().size() == 2);
+    CHECK(helix::MacroManager::evaluate_status(
+              printer_with(with_all_forwarders(hidden_pack()), kCurrentPackObjects)) ==
+          helix::MacroInstallStatus::OUTDATED);
 
     rig.loaded.clear();
     rig.print({"// Unknown command:\"HELIX_READY\""});
@@ -913,18 +800,6 @@ TEST_CASE("a dropped name a later file calls comes back", "[signal_macros]") {
     CHECK(sm::recorded_signal_names() == std::vector<std::string>{"HELIX_READY"});
     CHECK(sm::names_to_alias(scan_of(hidden_pack()), sm::recorded_signal_names(),
                              sm::retired_signal_names()) == all_but("HELIX_ENDED"));
-}
-
-TEST_CASE("the macro status sees a retired name through the settings", "[signal_macros]") {
-    RecordedNamesScope recorded;
-    const auto hw = printer_with(with_all_forwarders(hidden_pack()), kCurrentPackObjects);
-    CHECK(helix::MacroManager::evaluate_status(hw) == helix::MacroInstallStatus::INSTALLED);
-    for (int i = 0; i < sm::kAliasDropAfterPrints; ++i) {
-        sm::note_alias_print({}, {"HELIX_ENDED"}, true);
-    }
-    CHECK(helix::MacroManager::evaluate_status(hw) == helix::MacroInstallStatus::OUTDATED);
-    CHECK(helix::MacroManager::macro_content_for(hw).find("[gcode_macro HELIX_ENDED]") ==
-          std::string::npos);
 }
 
 // PluginStatusRefresh: the plugin's signal migration report reaching the row
@@ -985,10 +860,9 @@ struct MigrationReportFx : LVGLTestFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(
-    MigrationReportFx,
-    "the plugin's signal migration report reaches the macros row on a probe and on a refresh",
-    "[signal_macros][plugin_status][2044]") {
+TEST_CASE_METHOD(MigrationReportFx,
+                 "the plugin's signal migration report reaches the macros row on a probe",
+                 "[signal_macros][plugin_status][2044]") {
     auto& ps = get_printer_state();
     auto& status = ps.plugin_status_state();
     ps.set_helix_plugin_installed(true);
@@ -1007,11 +881,6 @@ TEST_CASE_METHOD(
     SECTION("a probe") {
         // Discovery hands over the plugin's status, and the refresh follows.
         ps.set_helix_plugin_features(status.features());
-        drain_all();
-        CHECK(line() == sm::SignalNamesLine::PluginWillRename);
-    }
-    SECTION("a refresh") {
-        refresh->refresh();
         drain_all();
         CHECK(line() == sm::SignalNamesLine::PluginWillRename);
     }

@@ -30,6 +30,7 @@
 #include "printer_state.h"
 
 #include <lvgl.h>
+#include <memory>
 
 #include "../catch_amalgamated.hpp"
 
@@ -74,112 +75,77 @@ bool xml_subject_exists(const char* name) {
 
 } // namespace
 
-// HomePanel ("HomePanelSubjects", StaticPanelRegistry)
+// HomePanel and BedMeshPanel ("...Subjects" hooks, StaticPanelRegistry)
 
-TEST_CASE_METHOD(DestroyHookFixture, "HomePanelSubjects hook builds no panel when none was built",
-                 "[destroy_hook][home]") {
-    REQUIRE(lazy_global_if_exists<HomePanel>() == nullptr);
-    {
-        HomePanel local(get_printer_state(), nullptr);
-        local.init_subjects();
+namespace {
+
+template <class Panel> class PanelHookFixture : public DestroyHookFixture {};
+
+template <class Panel> struct PanelUnderTest;
+
+template <> struct PanelUnderTest<HomePanel> {
+    static constexpr const char* subject = "home_populated_pages";
+    static std::unique_ptr<HomePanel> make_local() {
+        return std::make_unique<HomePanel>(get_printer_state(), nullptr);
+    }
+    static HomePanel& global() {
+        return get_global_home_panel();
+    }
+};
+
+template <> struct PanelUnderTest<BedMeshPanel> {
+    static constexpr const char* subject = "bed_mesh_calibrate_state";
+    static std::unique_ptr<BedMeshPanel> make_local() {
+        return std::make_unique<BedMeshPanel>();
+    }
+    static BedMeshPanel& global() {
+        return get_global_bed_mesh_panel();
+    }
+};
+
+} // namespace
+
+TEMPLATE_TEST_CASE_METHOD(PanelHookFixture,
+                          "a panel's subjects hook deinits the live global and builds none",
+                          "[destroy_hook][home][bed_mesh]", HomePanel, BedMeshPanel) {
+    using Under = PanelUnderTest<TestType>;
+    REQUIRE(lazy_global_if_exists<TestType>() == nullptr);
+
+    SECTION("no global was ever built") {
+        auto local = Under::make_local();
+        local->init_subjects();
         StaticPanelRegistry::instance().destroy_all();
-        CHECK(lazy_global_if_exists<HomePanel>() == nullptr);
+        CHECK(lazy_global_if_exists<TestType>() == nullptr);
+        local.reset();
+        CHECK(lazy_global_if_exists<TestType>() == nullptr);
     }
-    CHECK(lazy_global_if_exists<HomePanel>() == nullptr);
-}
-
-TEST_CASE_METHOD(DestroyHookFixture,
-                 "HomePanelSubjects hook builds no panel after the global was destroyed",
-                 "[destroy_hook][home]") {
-    // The hook registers before the global does, so destroy_all() frees the
-    // global first and then runs the hook against an empty slot.
-    {
-        HomePanel local(get_printer_state(), nullptr);
-        local.init_subjects();
-    }
-    get_global_home_panel();
-    REQUIRE(lazy_global_if_exists<HomePanel>() != nullptr);
-
-    StaticPanelRegistry::instance().destroy_all();
-    CHECK(lazy_global_if_exists<HomePanel>() == nullptr);
-}
-
-TEST_CASE_METHOD(DestroyHookFixture, "HomePanelSubjects hook deinits the live global's subjects",
-                 "[destroy_hook][home]") {
-    HomePanel& panel = get_global_home_panel();
-    expected_panel_ = &panel;
-    // Runs between the subjects hook and the panel's own destruction.
-    StaticPanelRegistry::instance().register_destroy("HomeHookCheck", [this] {
-        alive_at_check_ = lazy_global_if_exists<HomePanel>() == expected_panel_;
-        subject_at_check_ = xml_subject_exists("home_populated_pages");
-    });
-    panel.init_subjects();
-    REQUIRE(xml_subject_exists("home_populated_pages"));
-
-    StaticPanelRegistry::instance().destroy_all();
-    CHECK(alive_at_check_);
-    CHECK_FALSE(subject_at_check_);
-}
-
-// BedMeshPanel ("BedMeshPanelSubjects", StaticPanelRegistry)
-
-TEST_CASE_METHOD(DestroyHookFixture,
-                 "BedMeshPanelSubjects hook builds no panel when none was built",
-                 "[destroy_hook][bed_mesh]") {
-    REQUIRE(lazy_global_if_exists<BedMeshPanel>() == nullptr);
-    {
-        BedMeshPanel local;
-        local.init_subjects();
+    SECTION("the global was already destroyed") {
+        // The hook registers before the global does, so destroy_all() frees the
+        // global first and then runs the hook against an empty slot.
+        Under::make_local()->init_subjects();
+        Under::global();
+        REQUIRE(lazy_global_if_exists<TestType>() != nullptr);
         StaticPanelRegistry::instance().destroy_all();
-        CHECK(lazy_global_if_exists<BedMeshPanel>() == nullptr);
+        CHECK(lazy_global_if_exists<TestType>() == nullptr);
     }
-    CHECK(lazy_global_if_exists<BedMeshPanel>() == nullptr);
-}
+    SECTION("the global is live") {
+        TestType& panel = Under::global();
+        this->expected_panel_ = &panel;
+        // Runs between the subjects hook and the panel's own destruction.
+        StaticPanelRegistry::instance().register_destroy("HookCheck", [this] {
+            this->alive_at_check_ = lazy_global_if_exists<TestType>() == this->expected_panel_;
+            this->subject_at_check_ = xml_subject_exists(Under::subject);
+        });
+        panel.init_subjects();
+        REQUIRE(xml_subject_exists(Under::subject));
 
-TEST_CASE_METHOD(DestroyHookFixture,
-                 "BedMeshPanelSubjects hook builds no panel after the global was destroyed",
-                 "[destroy_hook][bed_mesh]") {
-    {
-        BedMeshPanel local;
-        local.init_subjects();
+        StaticPanelRegistry::instance().destroy_all();
+        CHECK(this->alive_at_check_);
+        CHECK_FALSE(this->subject_at_check_);
     }
-    get_global_bed_mesh_panel();
-    REQUIRE(lazy_global_if_exists<BedMeshPanel>() != nullptr);
-
-    StaticPanelRegistry::instance().destroy_all();
-    CHECK(lazy_global_if_exists<BedMeshPanel>() == nullptr);
-}
-
-TEST_CASE_METHOD(DestroyHookFixture, "BedMeshPanelSubjects hook deinits the live global's subjects",
-                 "[destroy_hook][bed_mesh]") {
-    BedMeshPanel& panel = get_global_bed_mesh_panel();
-    expected_panel_ = &panel;
-    StaticPanelRegistry::instance().register_destroy("BedMeshHookCheck", [this] {
-        alive_at_check_ = lazy_global_if_exists<BedMeshPanel>() == expected_panel_;
-        subject_at_check_ = xml_subject_exists("bed_mesh_calibrate_state");
-    });
-    panel.init_subjects();
-    REQUIRE(xml_subject_exists("bed_mesh_calibrate_state"));
-
-    StaticPanelRegistry::instance().destroy_all();
-    CHECK(alive_at_check_);
-    CHECK_FALSE(subject_at_check_);
 }
 
 // BeltTensionPanel ("BeltTensionPanel", StaticSubjectRegistry)
-
-TEST_CASE_METHOD(DestroyHookFixture,
-                 "BeltTensionPanel deinit hook builds no panel when none was built",
-                 "[destroy_hook][belt_tension]") {
-    REQUIRE(lazy_global_if_exists<BeltTensionPanel>() == nullptr);
-    {
-        BeltTensionPanel local;
-        local.init_subjects();
-        REQUIRE(StaticSubjectRegistry::instance().deinit_one("BeltTensionPanel"));
-        CHECK(lazy_global_if_exists<BeltTensionPanel>() == nullptr);
-    }
-    CHECK(lazy_global_if_exists<BeltTensionPanel>() == nullptr);
-}
 
 TEST_CASE_METHOD(DestroyHookFixture,
                  "BeltTensionPanel deinit hook builds no panel after destroy_all freed it",

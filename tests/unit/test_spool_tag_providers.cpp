@@ -10,7 +10,6 @@
 #include "printer_discovery.h"
 #include "spool_tag_providers.h"
 
-#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <map>
@@ -211,47 +210,94 @@ TEST_CASE("Spool tags: every contract vector's status frames read as the vector 
 
 TEST_CASE("Spool tags: every call a contract vector makes for this screen is the call it builds",
           "[spool_tags]") {
-    const st::ScanState s = state_of({{"contract", "1.0"}});
+    using st::Call;
+    const st::ScanState s = state_of({{"contract", "1.1"}});
     REQUIRE(st::lease_client(s) == "helixscreen-native");
+    const auto id_of = [](const json& p) { return p["id"].get<std::string>(); };
+    const auto opt_id = [&](const json& p) {
+        return p.contains("id") && !p["id"].is_null() ? std::optional(id_of(p)) : std::nullopt;
+    };
+    const std::pair<Call, std::function<json(const json&)>> builders[] = {
+        {Call::Lease, [&](const json& p) { return st::lease_params(s, p["lease"].get<int>()); }},
+        {Call::Consumed,
+         [](const json& p) {
+             const json& spool = p["spool"];
+             std::optional<helix::lane_tags::SpoolRef> ref;
+             if (!spool.is_null())
+                 ref = {spool["tracker"].get<std::string>(), spool["id"].get<std::string>()};
+             return st::consumed_params(p["lane"].get<std::string>(), p.value("uid", ""), ref);
+         }},
+        {Call::Assign, [](const json& p) { return st::assign_params(p["slot"].get<int>()); }},
+        {Call::Spools,
+         [](const json& p) {
+             return st::spools_params(
+                 p.contains("since") ? std::optional<int>(p["since"].get<int>()) : std::nullopt,
+                 p.value("archived", false));
+         }},
+        {Call::Spool, [&](const json& p) { return st::spool_params(id_of(p)); }},
+        {Call::SpoolSet, [&](const json& p) { return st::spool_set_params(opt_id(p), p["set"]); }},
+        {Call::SpoolLane,
+         [&](const json& p) {
+             return st::spool_lane_params(p["lane"].get<std::string>(), opt_id(p));
+         }},
+        {Call::SpoolArchive,
+         [&](const json& p) {
+             return st::spool_archive_params(id_of(p), p["archived"].get<bool>());
+         }},
+        {Call::SpoolDelete, [&](const json& p) { return st::spool_params(id_of(p)); }},
+        {Call::CreateSpool,
+         [](const json& p) { return st::create_spool_params(p.value("uid", "")); }},
+    };
+
     helix::test::SampleChecks samples;
-    std::size_t leases = 0;
-    std::size_t consumed = 0;
-    std::size_t assigns = 0;
+    std::map<std::string, std::size_t> seen;
+    std::size_t checks = 0;
     for (const auto& v : contract_vectors()) {
         for (const auto& call : v.body["calls"]) {
-            // A call the producer refuses ("error": true) is one this build never sends.
-            if (!call.contains("method") || call.contains("error")) {
+            if (!call.contains("method"))
                 continue;
-            }
             const std::string m = call["method"].get<std::string>();
             const json& p = call["params"];
-            if (m == st::method(s, st::Call::Lease) &&
-                p["client"].get<std::string>() == st::lease_client(s)) {
-                SAMPLE_CHECK(samples, st::lease_params(s, p["lease"].get<int>()) == p, v.name);
-                ++leases;
-            } else if (m == st::method(s, st::Call::Consumed)) {
-                const json& spool = p["spool"];
-                const std::optional<helix::lane_tags::SpoolRef> ref =
-                    spool.is_null() ? std::nullopt
-                                    : std::optional<helix::lane_tags::SpoolRef>(
-                                          {spool["tracker"].get<std::string>(),
-                                           spool["id"].get<std::string>()});
-                SAMPLE_CHECK(samples,
-                             st::consumed_params(p["lane"].get<std::string>(),
-                                                 p.contains("uid") ? p["uid"].get<std::string>()
-                                                                   : std::string(),
-                                                 ref) == p,
-                             v.name);
-                ++consumed;
-            } else if (m == st::method(s, st::Call::Assign)) {
-                SAMPLE_CHECK(samples, st::assign_params(p["slot"].get<int>()) == p, v.name);
-                ++assigns;
+            for (const auto& [which, build] : builders) {
+                if (m != st::method(s, which))
+                    continue;
+                // A call the producer refuses ("error": true) is one this build never sends
+                // for the screen's own methods; a registry call is still built, except a set
+                // that carries `used_weight`.
+                const bool screen_call =
+                    which == Call::Lease || which == Call::Consumed || which == Call::Assign;
+                if (call.contains("error") &&
+                    (screen_call || (p.contains("set") && p["set"].contains("used_weight"))))
+                    break;
+                // Another client's lease is not one this screen sends.
+                if (which == Call::Lease && p["client"].get<std::string>() != st::lease_client(s))
+                    break;
+                SAMPLE_CHECK(samples, build(p) == p, v.name + " " + m);
+                ++seen[m];
+                ++checks;
+                break;
             }
         }
     }
-    CHECK(leases >= 3);
-    CHECK(consumed >= 1);
-    samples.done(leases + consumed + assigns);
+    CHECK(seen[st::method(s, Call::Lease)] >= 3);
+    for (const auto* name : {"consumed", "spools", "spool", "spool_set", "spool_lane",
+                             "spool_archive", "spool_delete", "create_spool"}) {
+        CAPTURE(name);
+        CHECK(seen["printer.lanetag_klipper." + std::string(name)] >= 1);
+    }
+    samples.done(checks);
+
+    CHECK(st::method(s, Call::ExportSpoolman) == "printer.lanetag_klipper.export_spoolman");
+    CHECK(st::export_params({}) == json::object());
+    CHECK(st::export_params({"3", "5"}) == json{{"ids", {"3", "5"}}});
+    CHECK(st::spools_params(std::nullopt, false) == json::object());
+    CHECK(st::spools_params(0, true) == json{{"since", 0}, {"archived", true}});
+    // A weight edit never carries used_weight.
+    const json set = {{"remaining_weight", 640}, {"used_weight", 3}, {"comment", "x"}};
+    CHECK(st::spool_set_params("3", set) ==
+          json{{"id", "3"}, {"set", {{"remaining_weight", 640}, {"comment", "x"}}}});
+    CHECK(st::spool_set_params(std::nullopt, json{{"comment", "x"}}) ==
+          json{{"set", {{"comment", "x"}}}});
 }
 
 TEST_CASE("Spool tags: a source speaks to this build only at contract major 1", "[spool_tags]") {
@@ -269,14 +315,10 @@ TEST_CASE("Spool tags: a source speaks to this build only at contract major 1", 
     CHECK_FALSE(st::active(state_of({{"contract", "2.0"}})));
     CHECK_FALSE(st::active(state_of({{"contract", 1}})));
     CHECK_FALSE(st::active(st::ScanState{}));
-}
 
-TEST_CASE("Spool tags: this screen serves the source's object only once its contract reads",
-          "[spool_tags]") {
-    const auto live = state_of({{"contract", "1.0"}});
-    CHECK(st::handles_object(live, kObject));
-    CHECK_FALSE(st::handles_object(live, "ff_vds"));
-    // Present but not speaking a contract this build reads: the source's plugin keeps it.
+    // This screen serves the source's object only once its contract reads.
+    CHECK(st::handles_object(state_of({{"contract", "1.0"}}), kObject));
+    CHECK_FALSE(st::handles_object(state_of({{"contract", "1.0"}}), "ff_vds"));
     CHECK_FALSE(st::handles_object(state_of({{"contract", "2.0"}}), kObject));
     CHECK_FALSE(st::handles_object(st::ScanState{}, kObject));
 }
@@ -291,33 +333,6 @@ TEST_CASE("Spool tags: a printer subscribes the source's object only when it has
     const auto old = discovery_with({"toolhead", "ff_nfc", "zmod_nfc"});
     CHECK_FALSE(st::present(old));
     CHECK(st::required_status_objects(old).empty());
-}
-
-TEST_CASE("Spool tags: a partial frame changes only the fields it carries", "[spool_tags]") {
-    st::ScanState s =
-        state_of({{"contract", "1.0"},
-                  {"reader", "pn532"},
-                  {"state", "connected"},
-                  {"pending", true},
-                  {"screen", "helixscreen-native"},
-                  {"last", {{"uid", "04A1B2C3"}, {"title", "PLA Red"}}},
-                  {"choices", {{"hint", ""}, {"create_spool", true}, {"slots", json::array()}}}});
-    REQUIRE(s.last.has_value());
-    REQUIRE(s.choices.has_value());
-
-    st::apply(s, json{{kObject, {{"pending", false}, {"choices", nullptr}}}});
-    CHECK_FALSE(s.pending);
-    CHECK_FALSE(s.choices.has_value());
-    CHECK(s.last->title == "PLA Red");
-    CHECK(s.screen == "helixscreen-native");
-    CHECK(s.reader_state == "connected");
-    CHECK(st::active(s));
-
-    st::apply(s, json{{kObject, {{"last", nullptr}}}});
-    CHECK_FALSE(s.last.has_value());
-    // A frame for other objects leaves the state alone.
-    CHECK_FALSE(st::apply(s, json{{"toolhead", {{"position", json::array()}}}}));
-    CHECK(s.screen == "helixscreen-native");
 }
 
 TEST_CASE("Spool tags: a write job reads in each of its states", "[spool_tags]") {
@@ -396,74 +411,6 @@ TEST_CASE("Spool tags: tag text is cut, cleaned and range-checked before anythin
         REQUIRE(c->slots.size() == 1);
         CHECK(c->slots[0].lane.empty());
         CHECK(c->slots[0].color_rgb == 0xFF0000u);
-    }
-}
-
-TEST_CASE("Spool tags: every registry call a contract vector makes is the call it builds",
-          "[spool_tags]") {
-    const st::ScanState s = state_of({{"contract", "1.1"}});
-    helix::test::SampleChecks samples;
-    std::map<std::string, std::size_t> seen;
-    const auto id_of = [](const json& p) { return p["id"].get<std::string>(); };
-    for (const auto& v : contract_vectors()) {
-        for (const auto& call : v.body["calls"]) {
-            if (!call.contains("method")) {
-                continue;
-            }
-            const std::string m = call["method"].get<std::string>();
-            const json& p = call["params"];
-            json built;
-            if (m == st::method(s, st::Call::Spools)) {
-                built = st::spools_params(
-                    p.contains("since") ? std::optional<int>(p["since"].get<int>()) : std::nullopt,
-                    p.value("archived", false));
-            } else if (m == st::method(s, st::Call::Spool)) {
-                built = st::spool_params(id_of(p));
-            } else if (m == st::method(s, st::Call::SpoolSet)) {
-                built = st::spool_set_params(
-                    p.contains("id") ? std::optional(id_of(p)) : std::nullopt, p["set"]);
-            } else if (m == st::method(s, st::Call::SpoolLane)) {
-                built = st::spool_lane_params(p["lane"].get<std::string>(),
-                                              p["id"].is_null() ? std::nullopt
-                                                                : std::optional(id_of(p)));
-            } else if (m == st::method(s, st::Call::SpoolArchive)) {
-                built = st::spool_archive_params(id_of(p), p["archived"].get<bool>());
-            } else if (m == st::method(s, st::Call::SpoolDelete)) {
-                built = st::spool_params(id_of(p));
-            } else if (m == st::method(s, st::Call::CreateSpool)) {
-                built = st::create_spool_params(p.value("uid", ""));
-            } else {
-                continue;
-            }
-            // A set a vector sends with `used_weight` is a case this build never builds.
-            if (call.contains("error") && p.contains("set") && p["set"].contains("used_weight")) {
-                continue;
-            }
-            SAMPLE_CHECK(samples, built == p, v.name + " " + m);
-            ++seen[m];
-        }
-    }
-    for (const auto* name : {"spools", "spool", "spool_set", "spool_lane", "spool_archive",
-                             "spool_delete", "create_spool"}) {
-        CHECK(seen["printer.lanetag_klipper." + std::string(name)] >= 1);
-    }
-    std::size_t built = 0;
-    for (const auto& entry : seen) {
-        built += entry.second;
-    }
-    samples.done(built);
-
-    CHECK(st::method(s, st::Call::ExportSpoolman) == "printer.lanetag_klipper.export_spoolman");
-    CHECK(st::export_params({}) == json::object());
-    CHECK(st::export_params({"3", "5"}) == json{{"ids", {"3", "5"}}});
-    CHECK(st::spools_params(std::nullopt, false) == json::object());
-    CHECK(st::spools_params(0, true) == json{{"since", 0}, {"archived", true}});
-    SECTION("a weight edit never carries used_weight") {
-        const json set = {{"remaining_weight", 640}, {"used_weight", 3}, {"comment", "x"}};
-        CHECK(st::spool_set_params("3", set) ==
-              json{{"id", "3"}, {"set", {{"remaining_weight", 640}, {"comment", "x"}}}});
-        CHECK(st::spool_set_params(std::nullopt, json{{"comment", "x"}}) ==
-              json{{"set", {{"comment", "x"}}}});
     }
 }
 

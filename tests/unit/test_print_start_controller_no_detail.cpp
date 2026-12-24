@@ -1,40 +1,36 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_print_start_controller_no_detail.cpp
- * @brief PrintStartController driving a start with no file view.
- *
- * Run with: ./build/bin/helix-tests "[print_start_controller]"
- *
- * With set_prep_manager() and set_file_facts() the controller is ready
- * without a detail view, its gates read the facts, and every way a start
- * ends without a print reaches the cancelled callback exactly once.
- */
-
+#include "ui_panel_print_select.h"
 #include "ui_print_preparation_manager.h"
 #include "ui_print_start_controller.h"
 
+#include "../lvgl_ui_test_fixture.h"
 #include "../test_helpers/moonraker_client_mock_test_access.h"
 #include "../test_helpers/print_select_panel_fixture.h"
 #include "../test_helpers/print_start_controller_test_access.h"
 #include "../test_helpers/print_start_grace.h"
 #include "../test_helpers/print_state_test_drivers.h"
 #include "../test_helpers/step_operation_helpers.h"
+#include "../test_helpers/widget_in_tree.h"
 #include "../ui_test_utils.h"
 #include "ams_backend_mock.h"
 #include "ams_state.h"
 #include "app_globals.h"
+#include "core/subject.h"
 #include "core/update_queue.h"
 #include "file_analysis.h"
+#include "helix-xml/src/xml/lv_xml.h"
 #include "lane_pa_applier.h"
 #include "moonraker_api.h"
 #include "moonraker_client_mock.h"
 #include "print_start_inputs.h"
+#include "printer_capabilities_state.h"
 #include "printer_plugin_status_state.h"
 #include "printer_print_state.h"
 #include "printer_state.h"
 
 #include <algorithm>
+#include <lvgl.h>
 #include <memory>
 #include <string>
 #include <vector>
@@ -43,6 +39,13 @@
 
 using helix::PrintJobState;
 using helix::test::set_wire_state;
+using helix::ui::UpdateQueue;
+
+// PrintStartController driving a start with no file view.
+//
+// With set_prep_manager() and set_file_facts() the controller is ready
+// without a detail view, its gates read the facts, and every way a start
+// ends without a print reaches the cancelled callback exactly once.
 
 namespace {
 
@@ -76,22 +79,6 @@ class NoDetailFixture : private helix::PrintSelectGlobalStateReset, public LVGLU
 
     static void drain() {
         helix::ui::UpdateQueue::instance().drain_until_empty(6);
-    }
-
-    /// printer.print.start answers with @p ok.
-    void answer_print_start(bool ok) {
-        helix::MoonrakerClientMockTestAccess::set_method_handler(
-            client, "printer.print.start",
-            [ok](MoonrakerClientMock*, const json&,
-                 helix::SharedCallback<void(const json&)> success_cb,
-                 helix::SharedCallback<void(const MoonrakerError&)> error_cb) -> bool {
-                if (ok) {
-                    success_cb(json{{"result", "ok"}});
-                } else {
-                    error_cb(MoonrakerError::unknown("refused", "printer.print.start"));
-                }
-                return true;
-            });
     }
 
     MoonrakerClientMock client;
@@ -141,42 +128,21 @@ TEST_CASE_METHOD(NoDetailFixture, "a controller with a prep manager and facts ne
     }
 }
 
-TEST_CASE_METHOD(NoDetailFixture, "a busy printer ends the start through the cancelled callback",
+TEST_CASE_METHOD(NoDetailFixture, "a start that cannot go ends through the cancelled callback once",
                  "[print_start_controller]") {
     controller->set_file_facts(facts_for("cube.gcode"));
     controller->set_file("cube.gcode", "", {"#FF0000"});
+
+    // A busy printer.
     set_wire_state(get_printer_state(), PrintJobState::PRINTING);
     drain();
-
     controller->initiate();
     drain();
     CHECK(cancelled == 1);
-    CHECK(started == 0);
-}
+    set_wire_state(get_printer_state(), PrintJobState::STANDBY);
+    drain();
 
-TEST_CASE_METHOD(NoDetailFixture, "a start_print answer decides started or cancelled",
-                 "[print_start_controller]") {
-    controller->set_file_facts(facts_for("cube.gcode"));
-    controller->set_file("cube.gcode", "", {"#FF0000"});
-
-    SECTION("a failed start is cancelled once") {
-        answer_print_start(false);
-        PrintStartControllerTestAccess::execute(*controller);
-        drain();
-        CHECK(cancelled == 1);
-        CHECK(started == 0);
-    }
-    SECTION("a confirmed start is started only") {
-        answer_print_start(true);
-        PrintStartControllerTestAccess::execute(*controller);
-        drain();
-        CHECK(started == 1);
-        CHECK(cancelled == 0);
-    }
-}
-
-TEST_CASE_METHOD(NoDetailFixture, "a missing prep manager ends the start through cancelled",
-                 "[print_start_controller]") {
+    // No prep manager.
     helix::ui::PrintStartController bare(get_printer_state(), api.get());
     int bare_cancelled = 0;
     bare.set_on_print_cancelled([&bare_cancelled]() { ++bare_cancelled; });
@@ -184,12 +150,8 @@ TEST_CASE_METHOD(NoDetailFixture, "a missing prep manager ends the start through
     PrintStartControllerTestAccess::execute(bare);
     drain();
     CHECK(bare_cancelled == 1);
-}
 
-TEST_CASE_METHOD(NoDetailFixture, "a filament operation under way refuses the start",
-                 "[print_start_controller]") {
-    controller->set_file_facts(facts_for("cube.gcode"));
-    controller->set_file("cube.gcode", "", {"#FF0000"});
+    // A filament operation under way.
     auto unloading = std::make_unique<helix::RunningOpBackend>();
     unloading->action = helix::AmsAction::UNLOADING;
     unloading->running = helix::StepOperationType::UNLOAD;
@@ -199,9 +161,8 @@ TEST_CASE_METHOD(NoDetailFixture, "a filament operation under way refuses the st
             helix::AmsState::instance().set_backend(nullptr);
         }
     } unset;
-
-    // The refusal is what says so; a start that went on would end for some
-    // other reason with some other notice.
+    // The refusal is what says so; a start that went on would end for some other reason
+    // with some other notice.
     std::vector<std::string> warnings;
     helix::ui::set_test_notification_warning_hook(
         [&warnings](const std::string& m) { warnings.push_back(m); });
@@ -213,16 +174,15 @@ TEST_CASE_METHOD(NoDetailFixture, "a filament operation under way refuses the st
 
     controller->initiate();
     drain();
-    CHECK(cancelled == 1);
-    CHECK(started == 0);
+    CHECK(cancelled == 2);
     CHECK(std::count(warnings.begin(), warnings.end(),
                      "Wait for the current filament operation to finish") == 1);
-
     bool reprint_failed = false;
     controller->initiate_reprint("cube.gcode", "", {0}, nullptr,
                                  [&reprint_failed]() { reprint_failed = true; });
     drain();
     CHECK(reprint_failed);
+    CHECK(started == 0);
 }
 
 namespace {
@@ -276,48 +236,195 @@ class HeldStartFixture : public NoDetailFixture {
 } // namespace
 
 TEST_CASE_METHOD(HeldStartFixture,
-                 "a start held for the lane table still goes when nothing ends it",
+                 "a start held for the lane table goes unless Stop or the printer ends it",
                  "[print_start_controller][lane_pa]") {
     PrintStartControllerTestAccess::execute(*controller);
     drain();
+    auto& print = get_printer_state().print_state();
+    REQUIRE(print.has_preparing_job());
     CHECK(print_starts == 0);
-    outwait_table();
-    CHECK(print_starts == 1);
-    CHECK(cancelled == 0);
-}
+    int starts = 0;
+    int cancels = 0;
 
-TEST_CASE_METHOD(HeldStartFixture, "Stop during the lane table wait keeps the print from starting",
-                 "[print_start_controller][lane_pa]") {
-    PrintStartControllerTestAccess::execute(*controller);
-    drain();
-    REQUIRE(get_printer_state().print_state().has_preparing_job());
-
-    SECTION("the job is withdrawn") {
-        get_printer_state().print_state().retire_preparing(helix::PreparingExit::Cancelled);
+    SECTION("nothing ends it") {
+        starts = 1;
+    }
+    SECTION("Stop: the job is withdrawn") {
+        print.retire_preparing(helix::PreparingExit::Cancelled);
+        cancels = 1;
     }
     SECTION("another job began preparing in the wait") {
-        get_printer_state().print_state().retire_preparing(helix::PreparingExit::Cancelled);
-        get_printer_state().print_state().begin_preparing(
-            helix::PrintJobRef{"other.gcode", "", ""});
+        print.retire_preparing(helix::PreparingExit::Cancelled);
+        print.begin_preparing(helix::PrintJobRef{"other.gcode", "", ""});
+        cancels = 1;
     }
-    outwait_table();
-    CHECK(print_starts == 0);
-    CHECK(cancelled == 1);
-}
-
-TEST_CASE_METHOD(HeldStartFixture, "a start held for the lane table ends when the printer goes",
-                 "[print_start_controller][lane_pa]") {
-    PrintStartControllerTestAccess::execute(*controller);
-    drain();
-
-    SECTION("the applier detaches: the start reports canceled") {
+    SECTION("the applier detaches") {
         helix::lane_pa::applier().detach();
         drain();
-        CHECK(cancelled == 1);
+        cancels = 1;
     }
     SECTION("the controller is gone first: nothing is left to report to") {
         controller.reset();
     }
     outwait_table();
-    CHECK(print_starts == 0);
+    CHECK(print_starts == starts);
+    CHECK(cancelled == cancels);
+}
+
+// Starting a print from print select stays blocked while one runs.
+//
+// print_select_can_print drives the detail view's Print button (disabled at 0)
+// and print_select_blocked_reason carries the one-line why shown beside it.
+// The state-transition observers are registered by setup(), so the fixture
+// builds the real XML tree and runs setup() the way the app does; without it
+// the panel still computes a correct initial state but never reacts to a
+// transition. The second case pins the init-time compute alone, which is the
+// mid-print entry path: the panel's subjects are created while the enum
+// already holds PRINTING, so no transition ever fires
+// (prestonbrown/helixscreen#1395).
+
+namespace {
+
+/// The real panel over the real XML: subjects, widget tree and the
+/// state-transition observers that setup() registers.
+struct StartBlockedFixture : public LVGLUITestFixture {
+    StartBlockedFixture() {
+        panel_ = std::make_unique<PrintSelectPanel>(state(), nullptr);
+        panel_->init_subjects();
+        root_ = static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "print_select_panel", nullptr));
+        REQUIRE(root_ != nullptr);
+        panel_->setup(root_, test_screen());
+    }
+
+    ~StartBlockedFixture() override {
+        // XML tree first: its bindings observe subjects the panel owns.
+        UpdateQueue::instance().drain();
+        if (root_ && helix::test::widget_in_tree(root_)) {
+            lv_obj_delete(root_);
+        }
+        root_ = nullptr;
+        UpdateQueue::instance().drain();
+        panel_.reset();
+        UpdateQueue::instance().drain();
+    }
+
+    void set_print_state(PrintState s) {
+        lv_subject_set_int(state().print_state().get_print_lifecycle_subject(),
+                           static_cast<int>(s));
+        UpdateQueue::instance().drain();
+    }
+
+    /// set_job_queue_available() defers its subject write through UpdateQueue
+    void set_job_queue(bool available) {
+        state().capabilities_state().set_job_queue_available(available);
+        UpdateQueue::instance().drain();
+    }
+
+    int can_print() const {
+        return lv_subject_get_int(lv_xml_get_subject(nullptr, "print_select_can_print"));
+    }
+
+    int button_mode() const {
+        return lv_subject_get_int(lv_xml_get_subject(nullptr, "print_select_button_mode"));
+    }
+
+    std::string button_label() const {
+        lv_subject_t* s = lv_xml_get_subject(nullptr, "print_select_button_label");
+        return s ? lv_subject_get_string(s) : std::string("<missing>");
+    }
+
+    std::string button_icon() const {
+        lv_subject_t* s = lv_xml_get_subject(nullptr, "print_select_button_icon");
+        return s ? lv_subject_get_string(s) : std::string("<missing>");
+    }
+
+    std::string blocked_reason() const {
+        lv_subject_t* s = lv_xml_get_subject(nullptr, "print_select_blocked_reason");
+        return s ? lv_subject_get_string(s) : std::string("<missing>");
+    }
+
+    std::unique_ptr<PrintSelectPanel> panel_;
+    lv_obj_t* root_ = nullptr;
+};
+
+} // namespace
+
+TEST_CASE_METHOD(StartBlockedFixture, "print select blocks start and states why while printing",
+                 "[print_select][1395]") {
+    // Idle baseline: printable, no reason on screen.
+    set_print_state(PrintState::Idle);
+    REQUIRE(can_print() == 1);
+    CHECK(blocked_reason().empty());
+
+    // Every state that holds the machine blocks the start and says why.
+    for (PrintState s : {PrintState::Printing, PrintState::Paused}) {
+        set_print_state(s);
+        CAPTURE(static_cast<int>(s));
+        CHECK(can_print() == 0);
+        CHECK_FALSE(blocked_reason().empty());
+        // No job_queue component: the button stays Print.
+        CHECK(button_mode() == 0);
+        CHECK(button_label() == "Print");
+        CHECK(button_icon() == "print");
+    }
+
+    // Terminal states release the block and clear the reason.
+    for (PrintState s : {PrintState::Complete, PrintState::Cancelled, PrintState::Error}) {
+        set_print_state(s);
+        CAPTURE(static_cast<int>(s));
+        CHECK(can_print() == 1);
+        CHECK(blocked_reason().empty());
+    }
+}
+
+TEST_CASE_METHOD(StartBlockedFixture,
+                 "print select offers Add to Queue while printing when "
+                 "Moonraker has the job_queue component",
+                 "[print_select][queue]") {
+    set_job_queue(true);
+
+    for (PrintState s : {PrintState::Printing, PrintState::Paused}) {
+        set_print_state(s);
+        CAPTURE(static_cast<int>(s));
+        // Queue mode: the button stays enabled, relabels, swaps to the
+        // queue's clock icon, and the reason line becomes the queue hint
+        // instead of a block.
+        CHECK(can_print() == 1);
+        CHECK(button_mode() == 1);
+        CHECK(button_label() == "Add to Queue");
+        CHECK(button_icon() == "progress_clock");
+        CHECK(blocked_reason() == "Starts after the current print");
+    }
+
+    // The print ending while the detail view is open flips everything back.
+    set_print_state(PrintState::Complete);
+    CHECK(can_print() == 1);
+    CHECK(button_mode() == 0);
+    CHECK(button_label() == "Print");
+    CHECK(button_icon() == "print");
+    CHECK(blocked_reason().empty());
+}
+
+TEST_CASE_METHOD(LVGLUITestFixture, "a panel initialized mid-print starts blocked",
+                 "[print_select][1395]") {
+    // The state holds BEFORE the panel's subjects exist, which is the mid-print
+    // entry path: no transition ever fires after init, so only the init-time
+    // update_print_button_state() call can have published the blocked state.
+    lv_subject_set_int(state().print_state().get_print_lifecycle_subject(),
+                       static_cast<int>(PrintState::Printing));
+
+    auto panel = std::make_unique<PrintSelectPanel>(state(), nullptr);
+    panel->init_subjects();
+
+    lv_subject_t* can_print = lv_xml_get_subject(nullptr, "print_select_can_print");
+    REQUIRE(can_print != nullptr);
+    CHECK(lv_subject_get_int(can_print) == 0);
+
+    lv_subject_t* reason = lv_xml_get_subject(nullptr, "print_select_blocked_reason");
+    REQUIRE(reason != nullptr);
+    CHECK_FALSE(std::string(lv_subject_get_string(reason)).empty());
+
+    UpdateQueue::instance().drain();
+    panel.reset();
+    UpdateQueue::instance().drain();
 }

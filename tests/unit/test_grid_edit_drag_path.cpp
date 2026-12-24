@@ -1,20 +1,6 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-/**
- * @file test_grid_edit_drag_path.cpp
- * @brief Drives a real drag through GridEditMode's instance methods.
- *
- * The public statics (screen_to_grid_cell, round_to_grid_cell,
- * compute_resize_result, clamp_span) have their own tests. These drive the
- * geometry the way the live drag path calls it: handle_drag_move() reads
- * current_metrics() and CellMetrics::gutter directly, so a real pointer device
- * drags a widget through GridEditMode's own event handlers and the tests assert
- * the snap target the drag lands on, which a gutter-blind pitch moves to another
- * cell. The [1169] cases pin the point handle_drag_start() classifies a
- * gesture from.
- */
-
 #include "ui_breakpoint.h"
 
 #include "../test_fixtures.h"
@@ -22,6 +8,8 @@
 #include "../test_helpers/scoped_pointer_indev.h"
 #include "../test_helpers/scoped_whole_cell_def.h"
 #include "config.h"
+#include "grid_edit_cross_page.h"
+#include "grid_edit_drop.h"
 #include "grid_edit_mode.h"
 #include "grid_edit_press_motion.h"
 #include "grid_layout.h"
@@ -31,8 +19,15 @@
 #include "theme_manager.h"
 
 #include <cmath>
+#include <string>
+#include <utility>
+#include <vector>
 
 #include "../catch_amalgamated.hpp"
+
+// Real drags through GridEditMode's own event handlers: handle_drag_move() reads
+// current_metrics() and CellMetrics::gutter itself, and handle_drag_start()
+// classifies a gesture from the press origin (#1169).
 
 using namespace helix;
 using helix_test::ScopedPointerIndev;
@@ -54,550 +49,364 @@ void forward_pressing(lv_event_t* e) {
     em->handle_pressing(e);
 }
 
+/// A container with a real grid descriptor and gutter, one "humidity" widget at
+/// the origin, and a config page holding just it. The widget lives on a second
+/// page because PanelWidgetConfig::load() appends registry defaults to page 0.
+struct DragScene {
+    static constexpr size_t kPage = 1;
+    lv_obj_t* container = nullptr;
+    lv_obj_t* widget = nullptr;
+    PanelWidgetConfig* config = nullptr;
+    std::string panel_id;
+    // LVGL stores these pointers, so they must outlive the container.
+    std::vector<int32_t> col_dsc;
+    std::vector<int32_t> row_dsc;
+
+    DragScene(lv_obj_t* parent, std::string id, int content_w, int content_h, int ncols, int nrows,
+              int colspan, int rowspan)
+        : panel_id(std::move(id)) {
+        // theme_manager_get_spacing() reads "ui_xml" relative to the cwd: from anywhere but
+        // the repo root the gutter is 0 and the tests prove nothing.
+        const int gutter = GridLayout::gutter_px();
+        REQUIRE(gutter > 0);
+
+        container = lv_obj_create(parent);
+        lv_obj_set_scrollable(container, false);
+        lv_obj_set_style_pad_all(container, 0, 0);
+        lv_obj_set_style_border_width(container, 0, 0);
+        lv_obj_set_size(container, content_w, content_h);
+        col_dsc = GridLayout::make_col_dsc(ncols);
+        row_dsc = GridLayout::make_row_dsc(nrows);
+        lv_obj_set_grid_dsc_array(container, col_dsc.data(), row_dsc.data());
+        lv_obj_set_style_pad_column(container, gutter, 0);
+        lv_obj_set_style_pad_row(container, gutter, 0);
+
+        widget = lv_obj_create(container);
+        lv_obj_set_name(widget, "humidity");
+        lv_obj_set_scrollable(widget, false);
+        lv_obj_set_grid_cell(widget, LV_GRID_ALIGN_STRETCH, 0, colspan, LV_GRID_ALIGN_STRETCH, 0,
+                             rowspan);
+        lv_obj_update_layout(container);
+
+        auto* cfg = Config::get_instance();
+        cfg->set<nlohmann::json>(
+            cfg->df() + "panel_widgets/" + panel_id,
+            nlohmann::json{{"main_page_index", 0},
+                           {"next_page_id", 2},
+                           {"pages",
+                            {{{"id", "main"}, {"widgets", nlohmann::json::array()}},
+                             {{"id", "spy"},
+                              {"widgets",
+                               {{{"id", "humidity"},
+                                 {"enabled", true},
+                                 {"col", 0},
+                                 {"row", 0},
+                                 {"colspan", colspan},
+                                 {"rowspan", rowspan}}}}}}}});
+        auto& mgr = PanelWidgetManager::instance();
+        mgr.get_widget_config(panel_id).mark_dirty();
+        mgr.clear_panel_config(panel_id);
+        config = &mgr.get_widget_config(panel_id);
+        // An unregistered ID is dropped silently, which would look like a wrong snap target.
+        REQUIRE(config->page_entries(kPage).size() == 1);
+    }
+
+    ~DragScene() {
+        PanelWidgetManager::instance().clear_panel_config(panel_id);
+    }
+
+    DragScene(const DragScene&) = delete;
+    DragScene& operator=(const DragScene&) = delete;
+
+    /// Enter edit mode with the widget selected and pressing events wired.
+    void enter(GridEditMode& em) {
+        em.enter(container, config, kPage);
+        em.select_widget(widget);
+        REQUIRE(em.selected_widget() == widget);
+        lv_obj_add_event_cb(container, forward_pressing, LV_EVENT_PRESSING, &em);
+    }
+
+    lv_area_t coords() const {
+        lv_area_t area;
+        lv_obj_get_coords(widget, &area);
+        return area;
+    }
+};
+
+lv_point_t center_of(const lv_area_t& a) {
+    return {(a.x1 + a.x2) / 2, (a.y1 + a.y2) / 2};
+}
+
+/// The finger lands and rests long enough that the next move grabs.
+void press_and_rest(ScopedPointerIndev& indev, lv_point_t at) {
+    indev.send(at.x, at.y, LV_INDEV_STATE_PRESSED);
+    lv_tick_inc(kRestBeforeDragMs);
+}
+
 } // namespace
 
 TEST_CASE_METHOD(XMLTestFixture, "GridEditMode: real drag lands on the gutter-aware snap target",
                  "[grid_edit][grid_edit_drag]") {
     ScopedWholeCellDef whole_cell("humidity");
-    // theme_manager_get_spacing() reads "ui_xml" as a path relative to the
-    // process's cwd. Run this test from anywhere but the repo root and the
-    // token silently resolves to 0 — gutters vanish and the whole test
-    // becomes vacuous (it would still pass, having proven nothing).
-    const int gutter = helix::GridLayout::gutter_px();
-    REQUIRE(gutter > 0);
-
-    // current_metrics() derives cols/rows from the live ui_breakpoint subject,
-    // not from the container's own grid descriptor — pin the breakpoint this
-    // fixture's fixed 800x480 display resolves to (see
-    // test_panel_widget_manager_cell_px.cpp for the same assumption) so the
-    // hand computation below and the container's own descriptor agree with
-    // what GridEditMode will actually read.
-    lv_subject_t* bp_subj = theme_manager_get_breakpoint_subject();
-    REQUIRE(bp_subj != nullptr);
-    REQUIRE(as_breakpoint(lv_subject_get_int(bp_subj)) == UiBreakpoint::Medium);
-    // The content box decides the track count, so it is fixed first and the
-    // grid derived from it. 715x475 is the one geometry near this fixture's
-    // display that gives Medium a 12x8 grid AND divides into exact 55px tracks,
-    // so there is no LVGL remainder distribution to muddy the arithmetic:
-    // content = tracks*cell + (tracks-1)*gutter, both axes.
-    constexpr int kCellPx = 55;
-    constexpr int content_w = 715;
-    constexpr int content_h = 475;
+    // current_metrics() reads the breakpoint subject, which the fixture's 800x480 display
+    // resolves to Medium. 715x475 gives Medium a 12x8 grid of exact 55px tracks, so no
+    // LVGL remainder distribution muddies the arithmetic.
+    REQUIRE(as_breakpoint(lv_subject_get_int(theme_manager_get_breakpoint_subject())) ==
+            UiBreakpoint::Medium);
+    constexpr int kCellPx = 55, content_w = 715, content_h = 475;
     const auto dims = GridLayout::get_dimensions(UiBreakpoint::Medium, content_w, content_h);
-    const int ncols = dims.cols;
-    const int nrows = dims.rows;
-    REQUIRE(ncols == 12);
-    REQUIRE(nrows == 8);
-    REQUIRE(content_w == ncols * kCellPx + (ncols - 1) * gutter);
-    REQUIRE(content_h == nrows * kCellPx + (nrows - 1) * gutter);
+    REQUIRE(dims.cols == 12);
+    REQUIRE(dims.rows == 8);
+    const int gutter = GridLayout::gutter_px();
+    REQUIRE(content_w == dims.cols * kCellPx + (dims.cols - 1) * gutter);
 
-    lv_obj_t* container = lv_obj_create(test_screen());
-    lv_obj_set_scrollable(container, false);
-    lv_obj_set_style_pad_all(container, 0, 0);
-    lv_obj_set_style_border_width(container, 0, 0);
-    lv_obj_set_size(container, content_w, content_h);
-
-    // Real grid descriptor + pad_column/pad_row = gutter, matching what
-    // PanelWidgetManager installs on the live home-panel container
-    // (src/ui/home/panel_widget_manager.cpp) — this is what current_metrics()
-    // needs a REAL grid for: not its own cols/rows count (it does not read
-    // the descriptor for that), but so LVGL's own grid engine positions our
-    // child widget for real, which is what the press points below are read
-    // from.
-    auto col_dsc = GridLayout::make_col_dsc(ncols);
-    auto row_dsc = GridLayout::make_row_dsc(nrows);
-    lv_obj_set_grid_dsc_array(container, col_dsc.data(), row_dsc.data());
-    lv_obj_set_style_pad_column(container, gutter, 0);
-    lv_obj_set_style_pad_row(container, gutter, 0);
-
-    // Dragged widget: one authored cell at the origin, which is TRACKS_PER_CELL
-    // tracks on each axis (spans are in tracks everywhere below). At 2*55+gutter
-    // = 115px per side its center sits far outside the resize-edge grab band
-    // (edge_hit_band() in grid_edit_mode.cpp, which derives it from the cell size
-    // and caps it at 32px) — this test wants a plain move, not a resize.
-    constexpr int kColspan = GridLayout::TRACKS_PER_CELL;
-    constexpr int kRowspan = GridLayout::TRACKS_PER_CELL;
-    lv_obj_t* widget = lv_obj_create(container);
-    lv_obj_set_name(widget, "humidity");
-    lv_obj_set_scrollable(widget, false);
-    lv_obj_set_grid_cell(widget, LV_GRID_ALIGN_STRETCH, 0, kColspan, LV_GRID_ALIGN_STRETCH, 0,
-                         kRowspan);
-    lv_obj_update_layout(container);
-
-    // Config: put the widget on a SECOND page. PanelWidgetConfig::load()
-    // appends registry-default widgets onto page 0 only (parse_widget_array's
-    // append_registry_defaults, gated on `pages_.empty()` in
-    // src/layout/panel_widget_config.cpp) — a second page is the same trick
-    // test_panel_widget_manager_cell_px.cpp uses to keep the page's widget
-    // list exactly what this test wrote.
-    const std::string panel_id = "test_grid_edit_drag_path";
-    auto* cfg = Config::get_instance();
-    cfg->set<nlohmann::json>(
-        cfg->df() + "panel_widgets/" + panel_id,
-        nlohmann::json{{"main_page_index", 0},
-                       {"next_page_id", 2},
-                       {"pages",
-                        {{{"id", "main"}, {"widgets", nlohmann::json::array()}},
-                         {{"id", "spy"},
-                          {"widgets",
-                           {{{"id", "humidity"},
-                             {"enabled", true},
-                             {"col", 0},
-                             {"row", 0},
-                             {"colspan", kColspan},
-                             {"rowspan", kRowspan}}}}}}}});
-
-    auto& mgr = PanelWidgetManager::instance();
-    mgr.get_widget_config(panel_id).mark_dirty();
-    mgr.clear_panel_config(panel_id);
-    auto& config = mgr.get_widget_config(panel_id);
-    constexpr int kPageIndex = 1; // "spy" page above
-
-    // Sanity check on the config wiring itself, not the drag: "humidity" is
-    // a real registered widget ID (panel_widget_registry.cpp) — an ID
-    // parse_widget_array() doesn't recognize is silently dropped
-    // (find_widget_def() == nullptr), which would make the drag below fail
-    // with "widget not in config" rather than a snap-target mismatch.
-    const auto& spy_entries = config.page_entries(static_cast<size_t>(kPageIndex));
-    REQUIRE(spy_entries.size() == 1);
-    REQUIRE(spy_entries[0].id == "humidity");
-
-    GridEditMode em;
-    em.enter(container, &config, kPageIndex);
-    em.select_widget(widget);
-    REQUIRE(em.selected_widget() == widget);
-
-    lv_obj_add_event_cb(container, forward_pressing, LV_EVENT_PRESSING, &em);
-
-    // --- Hand-computed expected snap target -----------------------------
-    //
-    // cell = (content - (n-1)*gutter) / n; pitch = cell + gutter. This is the
-    // same formula grid_cell_metrics()/round_to_grid_cell() implement, but
-    // re-derived here rather than called — calling the production helper to
-    // build the expectation could not tell a correct helper from a broken
-    // one.
-    //
-    // Snap resolution: "humidity" is held to whole cells here, so
-    // snap_step_for() hands round_to_grid_cell() a step of TRACKS_PER_CELL and
-    // every reachable target is an EVEN track index. Assert that here — if the
-    // override is ever dropped the step falls to 1, every expectation below
-    // shifts, and the test must be re-derived rather than left to fail on an
-    // arithmetic mismatch that looks like a geometry regression.
-    const auto* drag_def = helix::find_widget_def("humidity");
-    REQUIRE(drag_def != nullptr);
-    REQUIRE_FALSE(drag_def->supports_half_col);
-    REQUIRE_FALSE(drag_def->supports_half_row);
     constexpr int STEP = GridLayout::TRACKS_PER_CELL;
+    DragScene scene(test_screen(), "test_grid_edit_drag_path", content_w, content_h, dims.cols,
+                    dims.rows, STEP, STEP);
+    GridEditMode em;
+    scene.enter(em);
 
-    // Column target = track 8. With step 2 the decision boundary between
-    // landing on 8 and on 10 sits at track 9, so the landing point is placed
-    // midway between where the correct pitch puts track 9 (9*60 = 540px) and
-    // where a gutter-blind pitch puts it (m.gutter treated as 0, content/cols
-    // instead of (content-(n-1)*gutter)/n + gutter: 9*59.58 = 536.25px). That
-    // single pixel is below the correct boundary and above the gutter-blind
-    // one, so a drag path that ignores the gutter lands on 10 instead of 8.
-    // Both 8 and 10 are <= the max valid target_col (ncols - colspan == 10), so
-    // neither is clamped back onto the other.
-    const float pitch_correct_col =
-        static_cast<float>(content_w + gutter) / static_cast<float>(ncols);
-    const float pitch_buggy_col = static_cast<float>(content_w) / static_cast<float>(ncols);
+    // Held to whole cells, the reachable targets are even tracks. Track 8 versus 10 is
+    // decided at track 9: the landing point sits midway between where the true pitch and a
+    // gutter-blind content/n pitch put that boundary, so ignoring the gutter lands on 10.
     constexpr int kExpectedCol = 4 * STEP;
-    const int target_px_x = static_cast<int>(
-        std::lround((kExpectedCol + STEP * 0.5f) * (pitch_correct_col + pitch_buggy_col) / 2.0f));
-
-    // Row target = track 2, landing exactly on the correct track origin. The
-    // row axis isn't the boundary-straddling case above (that needs only one
-    // axis to prove the point) but it still exercises real gutter-aware pixel
-    // math, and a bug that only broke rows would still fail it.
     constexpr int kExpectedRow = 1 * STEP;
-    const int target_px_y = kExpectedRow * (kCellPx + gutter);
+    const float pitch = static_cast<float>(content_w + gutter) / static_cast<float>(dims.cols);
+    const float blind = static_cast<float>(content_w) / static_cast<float>(dims.cols);
+    lv_area_t content;
+    lv_obj_get_content_coords(scene.container, &content);
+    const int target_x =
+        content.x1 +
+        static_cast<int>(std::lround((kExpectedCol + STEP * 0.5f) * (pitch + blind) / 2.0f));
+    const int target_y = content.y1 + kExpectedRow * (kCellPx + gutter);
 
-    lv_area_t content_area;
-    lv_obj_get_content_coords(container, &content_area);
-    const int target_x = content_area.x1 + target_px_x;
-    const int target_y = content_area.y1 + target_px_y;
-
-    // --- Drive the drag ---------------------------------------------------
+    // Moving to the widget's top-left starts the drag with a zero drag offset, so the last
+    // point is the widget's new top-left.
     ScopedPointerIndev indev;
-
-    lv_area_t sel_area;
-    lv_obj_get_coords(widget, &sel_area);
-    const lv_point_t center{(sel_area.x1 + sel_area.x2) / 2, (sel_area.y1 + sel_area.y2) / 2};
-
-    // Frame 1: press at the widget's center. handle_pressing() selects the
-    // drag-pending path (selected_ is already set) and records press_origin_.
-    indev.send(center.x, center.y, LV_INDEV_STATE_PRESSED);
-    lv_tick_inc(kRestBeforeDragMs);
-    REQUIRE_FALSE(em.is_catalog_open());
-
-    // Frame 2: move to the widget's exact top-left corner (still >12px from
-    // press_origin_, so this crosses kDragThresholdPx and starts the real
-    // drag) — chosen so drag_offset_ becomes (0,0), which makes frame 3's
-    // point equal the widget's new top-left directly, with no extra offset
-    // arithmetic to carry through the hand computation above.
-    // detect_resize_edge() in handle_drag_start() is checked against
-    // press_origin_ (the center, from frame 1), not this point, so landing
-    // exactly on the corner here does not trigger resize mode.
-    indev.send(sel_area.x1, sel_area.y1, LV_INDEV_STATE_PRESSED);
-
-    // Frame 3: move to the computed target. dragging_ is now true, so
-    // handle_pressing() calls handle_drag_move() directly.
+    const lv_area_t sel = scene.coords();
+    press_and_rest(indev, center_of(sel));
+    indev.send(sel.x1, sel.y1, LV_INDEV_STATE_PRESSED);
     indev.send(target_x, target_y, LV_INDEV_STATE_PRESSED);
 
-    const int snap_col = GridEditModeTestAccess::snap_col(em);
-    const int snap_row = GridEditModeTestAccess::snap_row(em);
-
-    // A drag that never reached handle_drag_move() also reports -1 (both
-    // snap_preview_col_/row_ start there) — assert >= 0 explicitly so that
-    // failure mode cannot be mistaken for a passing target of -1.
-    REQUIRE(snap_col >= 0);
-    REQUIRE(snap_row >= 0);
-    CHECK(snap_col == kExpectedCol);
-    CHECK(snap_row == kExpectedRow);
-
+    CHECK(GridEditModeTestAccess::snap_col(em) == kExpectedCol);
+    CHECK(GridEditModeTestAccess::snap_row(em) == kExpectedRow);
     em.exit();
-    mgr.clear_panel_config(panel_id);
 }
 
 TEST_CASE_METHOD(XMLTestFixture,
                  "GridEditMode: snap target reflects the container's actual row count, "
                  "not the breakpoint's",
                  "[grid_edit][grid_edit_drag]") {
-    // PanelWidgetManager sizes the row axis from rows actually IN USE
-    // (max_row_used, floored by a cached count), not from the breakpoint
-    // table. A page holding one widget at row 0 gets a container built with a
-    // single row track even though the breakpoint table asks for many more.
-    // current_metrics() must read that single-row descriptor back off the
-    // container rather than asking GridLayout for the breakpoint's row count,
-    // or the snap target it computes describes a lattice the live grid does
-    // not have.
-    const int gutter = helix::GridLayout::gutter_px();
-    REQUIRE(gutter > 0);
-
-    lv_subject_t* bp_subj = theme_manager_get_breakpoint_subject();
-    REQUIRE(bp_subj != nullptr);
-    REQUIRE(as_breakpoint(lv_subject_get_int(bp_subj)) == UiBreakpoint::Medium);
-    // Same 12-column content width as the test above; the row axis is the point
-    // of divergence, so the container gets a single row track regardless.
-    constexpr int kContentW = 715;
+    // PanelWidgetManager sizes the row axis from the rows in use, so a page with one widget
+    // on row 0 has a single row track where the breakpoint table asks for many.
+    constexpr int kContentW = 715, kCellPx = 80;
     const int ncols = GridLayout::get_cols(UiBreakpoint::Medium, kContentW, kContentW);
-    const int breakpoint_rows = GridLayout::get_rows(UiBreakpoint::Medium, kContentW, kContentW);
     REQUIRE(ncols == 12);
-    // The whole point of this test: the container we are about to build has
-    // fewer rows than the breakpoint table, so a fix that still reads
-    // GridLayout::get_rows() would not diverge from this test's expectation.
-    REQUIRE(breakpoint_rows > 1);
+    REQUIRE(GridLayout::get_rows(UiBreakpoint::Medium, kContentW, kContentW) > 1);
 
-    // Widget spans 2 columns so its width (2*cell+gutter) clears
-    // 2*EDGE_HIT_INWARD (36px) — otherwise the center-press in frame 1 would
-    // land inside the resize-edge zone on every side at once and
-    // handle_drag_start() would enter resize mode instead of a plain drag.
-    // Height uses the same generous cell size for the same reason: the
-    // container's single row is this height, so it must clear the edge zone
-    // on its own with no gutter to help.
-    constexpr int kCellPx = 80;
-    constexpr int kColspan = 2;
-    constexpr int kRowspan = 1;
-    const int content_w = kContentW;
-    // Exactly one row's worth of content — no interior gutter since there is
-    // only one track.
-    const int content_h = kCellPx;
-
-    lv_obj_t* container = lv_obj_create(test_screen());
-    lv_obj_set_scrollable(container, false);
-    lv_obj_set_style_pad_all(container, 0, 0);
-    lv_obj_set_style_border_width(container, 0, 0);
-    lv_obj_set_size(container, content_w, content_h);
-
-    // Column descriptor matches the breakpoint (unaffected by this bug — only
-    // the row axis diverges, per PanelWidgetManager's std::max(max_row_used,
-    // cached_rows) — cols always come from GridLayout::get_cols()). Row
-    // descriptor is deliberately a single track, standing in for a page whose
-    // widgets only occupy row 0.
-    auto col_dsc = GridLayout::make_col_dsc(ncols);
-    std::vector<int32_t> row_dsc = {LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST};
-    lv_obj_set_grid_dsc_array(container, col_dsc.data(), row_dsc.data());
-    lv_obj_set_style_pad_column(container, gutter, 0);
-    lv_obj_set_style_pad_row(container, gutter, 0);
-
-    lv_obj_t* widget = lv_obj_create(container);
-    lv_obj_set_name(widget, "humidity");
-    lv_obj_set_scrollable(widget, false);
-    lv_obj_set_grid_cell(widget, LV_GRID_ALIGN_STRETCH, 0, kColspan, LV_GRID_ALIGN_STRETCH, 0,
-                         kRowspan);
-    lv_obj_update_layout(container);
-
-    const std::string panel_id = "test_grid_edit_drag_path_row_divergence";
-    auto* cfg = Config::get_instance();
-    cfg->set<nlohmann::json>(
-        cfg->df() + "panel_widgets/" + panel_id,
-        nlohmann::json{{"main_page_index", 0},
-                       {"next_page_id", 2},
-                       {"pages",
-                        {{{"id", "main"}, {"widgets", nlohmann::json::array()}},
-                         {{"id", "spy"},
-                          {"widgets",
-                           {{{"id", "humidity"},
-                             {"enabled", true},
-                             {"col", 0},
-                             {"row", 0},
-                             {"colspan", kColspan},
-                             {"rowspan", kRowspan}}}}}}}});
-
-    auto& mgr = PanelWidgetManager::instance();
-    mgr.get_widget_config(panel_id).mark_dirty();
-    mgr.clear_panel_config(panel_id);
-    auto& config = mgr.get_widget_config(panel_id);
-    constexpr int kPageIndex = 1;
-
-    const auto& spy_entries = config.page_entries(static_cast<size_t>(kPageIndex));
-    REQUIRE(spy_entries.size() == 1);
-    REQUIRE(spy_entries[0].id == "humidity");
-
+    // Two columns wide and 80px tall, so a center press is clear of every resize edge.
+    DragScene scene(test_screen(), "test_grid_edit_drag_path_row_divergence", kContentW, kCellPx,
+                    ncols, 1, 2, 1);
     GridEditMode em;
-    em.enter(container, &config, kPageIndex);
-    em.select_widget(widget);
-    REQUIRE(em.selected_widget() == widget);
-
-    lv_obj_add_event_cb(container, forward_pressing, LV_EVENT_PRESSING, &em);
-
-    lv_area_t content_area;
-    lv_obj_get_content_coords(container, &content_area);
+    scene.enter(em);
 
     ScopedPointerIndev indev;
+    const lv_area_t sel = scene.coords();
+    press_and_rest(indev, center_of(sel));
+    indev.send(sel.x1, sel.y1, LV_INDEV_STATE_PRESSED);
+    lv_area_t content;
+    lv_obj_get_content_coords(scene.container, &content);
+    indev.send(sel.x1, content.y1 + kCellPx + 500, LV_INDEV_STATE_PRESSED);
 
-    lv_area_t sel_area;
-    lv_obj_get_coords(widget, &sel_area);
-    const lv_point_t center{(sel_area.x1 + sel_area.x2) / 2, (sel_area.y1 + sel_area.y2) / 2};
-
-    // Frame 1: press at the widget's center.
-    indev.send(center.x, center.y, LV_INDEV_STATE_PRESSED);
-    lv_tick_inc(kRestBeforeDragMs);
-    REQUIRE_FALSE(em.is_catalog_open());
-
-    // Frame 2: move to the widget's top-left corner — crosses kDragThresholdPx
-    // and starts the real drag, drag_offset_ becomes (0,0).
-    indev.send(sel_area.x1, sel_area.y1, LV_INDEV_STATE_PRESSED);
-
-    // Frame 3: drag far below the container's single row — hundreds of px past
-    // its bottom edge. round_to_grid_cell() clamps to [0, ncells] before the
-    // final std::min(target_row, nrows - rowspan) clamp, so this lands
-    // squarely at whatever the LAST valid row index is. With the container's
-    // real row count (1), that final clamp is min(_, 1 - 1) == 0: the snap
-    // target can only ever be row 0. Reading breakpoint_rows instead would
-    // clamp to min(_, breakpoint_rows - 1), which is >= 1 by the REQUIRE above
-    // — a row this grid does not have.
-    const int target_x = sel_area.x1;
-    const int target_y = content_area.y1 + content_h + 500;
-    indev.send(target_x, target_y, LV_INDEV_STATE_PRESSED);
-
-    const int snap_row = GridEditModeTestAccess::snap_row(em);
-
-    // A drag that never reached handle_drag_move() also reports -1.
-    REQUIRE(snap_row >= 0);
-    CHECK(snap_row == 0);
-
+    // Far below the single row: the only row this grid has is 0.
+    CHECK(GridEditModeTestAccess::snap_row(em) == 0);
     em.exit();
-    mgr.clear_panel_config(panel_id);
 }
 
-// handle_drag_start's ownership guard is anchored at the press origin (#1169)
-//
-// press_owns_widget()'s own tests pin the predicate, not which point
-// handle_drag_start() feeds it. Only a gesture driven through the real indev
-// reaches that call site, so these two tests live here, next to the harness
-// that can drive one.
+// How a released home-grid edit drag resolves: move its widget, create
+// a page before the first or past the last one, swap it with the widget it
+// lands on, return to its origin page, or snap back
+// (prestonbrown/helixscreen#1638, prestonbrown/helixscreen#1503).
+
+using helix::GridLayout;
 
 namespace {
 
-/// Shared setup for the two guard tests below: a container with a real grid
-/// descriptor and one 2x2 "humidity" widget on a private page.
-///
-/// Mirrors the first test's setup because that is this file's convention
-/// (each test owns its geometry — the second test deliberately builds a
-/// single-row container), but the parts that actually matter here are pulled
-/// out as named fields so both guard tests share one copy rather than two.
-struct GuardFixture {
-    lv_obj_t* container = nullptr;
-    lv_obj_t* widget = nullptr;
-    PanelWidgetConfig* config = nullptr;
-    std::string panel_id;
-    int page_index = 1;
-    // lv_obj_set_grid_dsc_array() stores the RAW pointers — LVGL does not copy
-    // the arrays — so they must outlive the container exactly like
-    // PanelWidgetManager's grid_descriptors_ member does in production. As
-    // locals in make_guard_fixture() they died at return while the container
-    // kept using them (nightly ASAN: heap-use-after-free in
-    // grid_count_tracks via GridEditMode::current_metrics).
-    std::vector<int32_t> col_dsc;
-    std::vector<int32_t> row_dsc;
-};
+/// A 12x8 track grid, and a one-cell widget of two tracks each way.
+constexpr int kCols = 12;
+constexpr int kRows = 8;
 
-GuardFixture make_guard_fixture(lv_obj_t* parent, const std::string& panel_id) {
-    const int gutter = helix::GridLayout::gutter_px();
-    REQUIRE(gutter > 0); // see the cwd note on the first test
+} // namespace
 
-    // Track counts are quantised from the content rectangle
-    // (GridLayout::get_dimensions()), so the rectangle is the input and the
-    // counts fall out of it — there is no per-breakpoint count to ask for.
-    // 960x640 lands tracks near 80px, so the one-cell widget below is ~160px per
-    // side and its vertical centre sits ~80px from the top and bottom edges —
-    // far outside the grab band, which keeps the right-edge press unambiguous
-    // rather than a corner that detect_resize_edge() could resolve to Top.
-    const int content_w = 960;
-    const int content_h = 640;
-    const int ncols = GridLayout::get_cols(UiBreakpoint::Medium, content_w, content_h);
-    const int nrows = GridLayout::get_rows(UiBreakpoint::Medium, content_w, content_h);
-    REQUIRE(ncols >= GridLayout::TRACKS_PER_CELL);
-    REQUIRE(nrows >= GridLayout::TRACKS_PER_CELL);
+// --- placement_refusal: the check behind `ctl home place` -------------------
 
-    GuardFixture f;
-    f.panel_id = panel_id;
+TEST_CASE("a placement is refused outside the def's spans, off whole cells, or on a taken track",
+          "[grid_edit][ctl]") {
+    helix::PanelWidgetDef def;
+    def.id = "probe";
+    def.colspan = 2;
+    def.rowspan = 2;
+    def.max_colspan = 8;
+    def.max_rowspan = 4;
+    GridLayout occupancy(UiBreakpoint::Medium, {kCols, kRows});
+    REQUIRE(occupancy.place({"other", 8, 0, 2, 2}));
 
-    f.container = lv_obj_create(parent);
-    lv_obj_set_scrollable(f.container, false);
-    lv_obj_set_style_pad_all(f.container, 0, 0);
-    lv_obj_set_style_border_width(f.container, 0, 0);
-    lv_obj_set_size(f.container, content_w, content_h);
+    CHECK(helix::placement_refusal(def, occupancy, 0, 0, 8, 4).empty());
+    CHECK_FALSE(helix::placement_refusal(def, occupancy, 0, 0, 10, 2).empty()); // past max
+    CHECK_FALSE(helix::placement_refusal(def, occupancy, 0, 0, 2, 6).empty());  // past max
+    CHECK_FALSE(helix::placement_refusal(def, occupancy, 0, 0, 3, 2).empty());  // half cell
+    CHECK(helix::placement_refusal(def, occupancy, 6, 0, 4, 2) ==
+          "2x1 at (3, 0) overlaps another widget");
+    CHECK(helix::placement_refusal(def, occupancy, 10, 2, 4, 2) ==
+          "2x1 at (5, 1) leaves the 6x4 grid");
 
-    f.col_dsc = GridLayout::make_col_dsc(ncols);
-    f.row_dsc = GridLayout::make_row_dsc(nrows);
-    lv_obj_set_grid_dsc_array(f.container, f.col_dsc.data(), f.row_dsc.data());
-    lv_obj_set_style_pad_column(f.container, gutter, 0);
-    lv_obj_set_style_pad_row(f.container, gutter, 0);
+    def.supports_half_col = true;
+    CHECK(helix::placement_refusal(def, occupancy, 0, 0, 3, 2).empty());
+    CHECK_FALSE(helix::placement_refusal(def, occupancy, 0, 0, 2, 3).empty()); // rows stay whole
+}
 
-    constexpr int kColspan = GridLayout::TRACKS_PER_CELL;
-    constexpr int kRowspan = GridLayout::TRACKS_PER_CELL;
-    f.widget = lv_obj_create(f.container);
-    lv_obj_set_name(f.widget, "humidity");
-    lv_obj_set_scrollable(f.widget, false);
-    lv_obj_set_grid_cell(f.widget, LV_GRID_ALIGN_STRETCH, 0, kColspan, LV_GRID_ALIGN_STRETCH, 0,
-                         kRowspan);
-    lv_obj_update_layout(f.container);
+// The pure cross-page drag rules: edge push, majority crossing and edge dwell
+// (prestonbrown/helixscreen#1638).
 
-    auto* cfg = Config::get_instance();
-    cfg->set<nlohmann::json>(
-        cfg->df() + "panel_widgets/" + panel_id,
-        nlohmann::json{{"main_page_index", 0},
-                       {"next_page_id", 2},
-                       {"pages",
-                        {{{"id", "main"}, {"widgets", nlohmann::json::array()}},
-                         {{"id", "spy"},
-                          {"widgets",
-                           {{{"id", "humidity"},
-                             {"enabled", true},
-                             {"col", 0},
-                             {"row", 0},
-                             {"colspan", kColspan},
-                             {"rowspan", kRowspan}}}}}}}});
+using helix::cross_page_edge_zone_px;
+using helix::cross_page_note_crossing_flip;
 
-    auto& mgr = PanelWidgetManager::instance();
-    mgr.get_widget_config(panel_id).mark_dirty();
-    mgr.clear_panel_config(panel_id);
-    f.config = &mgr.get_widget_config(panel_id);
+using helix::cross_page_step;
+using helix::CrossPageInput;
+using helix::CrossPageState;
+using helix::CrossPageStep;
 
-    const auto& entries = f.config->page_entries(static_cast<size_t>(f.page_index));
-    REQUIRE(entries.size() == 1);
-    REQUIRE(entries[0].id == "humidity");
-    return f;
+namespace {
+
+/// The 800x480 panel's column track (docs/devel/LAYOUT_SYSTEM.md, "Measured grids").
+constexpr float TRACK_800x480 = 54.58f;
+
+/// A 700px page frame, off the screen origin so no rule can pass by reading 0
+/// for an edge.
+constexpr int kFrameX1 = 10;
+constexpr int kFrameX2 = 709;
+
+/// A two-track widget, and one wide enough that its leading side crosses a
+/// border while the pointer is still clear of the edge zone.
+constexpr int kWidgetW = 120;
+constexpr int kWideW = 400;
+
+CrossPageInput cross_move(int pointer_x, int widget_left, uint32_t elapsed_ms,
+                          int widget_w = kWidgetW) {
+    CrossPageInput in;
+    in.frame_x1 = kFrameX1;
+    in.frame_x2 = kFrameX2;
+    in.cell_w = TRACK_800x480;
+    in.pointer_x = pointer_x;
+    in.widget_left = widget_left;
+    in.widget_width = widget_w;
+    in.elapsed_ms = elapsed_ms;
+    in.page_index = 0;
+    in.page_count = 2;
+    in.has_next_page_slot = true;
+    return in;
+}
+
+int zone_px() {
+    return cross_page_edge_zone_px(TRACK_800x480);
 }
 
 } // namespace
 
-TEST_CASE_METHOD(XMLTestFixture,
-                 "GridEditMode: a grow-resize whose pointer leaves the widget still resizes",
-                 "[grid_edit][grid_edit_drag][resize][1169]") {
-    // Growing a widget drags AWAY from it: the finger starts on the edge and
-    // travels outward. By the time kDragThresholdPx is crossed the live
-    // pointer is legitimately off-widget, so a guard that tested the live
-    // pointer would drop exactly the gestures that should become resizes,
-    // while a shrink, which drags inward, would still pass.
-    GuardFixture f = make_guard_fixture(test_screen(), "test_grid_edit_guard_grow");
+TEST_CASE("a crossing pulled back inside before its flip cancels it",
+          "[2070][grid_edit][cross_page]") {
+    SECTION("clear of the zones: the cancel comes once, and a new crossing asks again") {
+        const int x = kFrameX2 - zone_px() - 20;
+        const int crossed_left = kFrameX2 - kWideW / 2 + 30;
+        const int inside_left = kFrameX2 - kWideW / 2 - 30;
+        CrossPageState state;
+        CrossPageStep out = cross_page_step(state, cross_move(x, crossed_left, 33, kWideW));
+        REQUIRE(out.flip_dir == 1);
+        CHECK(out.flip_delay_ms == helix::kCrossPageCrossingDelayMs);
+        CHECK_FALSE(out.cancel_crossing);
+        CHECK_FALSE(
+            cross_page_step(state, cross_move(x, crossed_left, 33, kWideW)).cancel_crossing);
+        out = cross_page_step(state, cross_move(x - 60, inside_left, 33, kWideW));
+        CHECK(out.cancel_crossing);
+        CHECK(out.flip_dir == 0);
+        CHECK_FALSE(
+            cross_page_step(state, cross_move(x - 60, inside_left, 33, kWideW)).cancel_crossing);
+        out = cross_page_step(state, cross_move(x, crossed_left, 33, kWideW));
+        CHECK(out.flip_dir == 1);
+        CHECK_FALSE(out.cancel_crossing);
+    }
 
-    GridEditMode em;
-    em.enter(f.container, f.config, f.page_index);
-    em.select_widget(f.widget);
-    REQUIRE(em.selected_widget() == f.widget);
+    SECTION("left: the mirror") {
+        const int x = kFrameX1 + zone_px() + 20;
+        const int crossed_left = kFrameX1 - kWideW / 2 - 30;
+        const int inside_left = kFrameX1 - kWideW / 2 + 30;
+        CrossPageState state;
+        REQUIRE(cross_page_step(state, cross_move(x, crossed_left, 33, kWideW)).flip_dir == -1);
+        CHECK(cross_page_step(state, cross_move(x + 60, inside_left, 33, kWideW)).cancel_crossing);
+    }
 
-    lv_obj_add_event_cb(f.container, forward_pressing, LV_EVENT_PRESSING, &em);
+    SECTION("a crossing whose flip already happened has nothing to cancel") {
+        const int x = kFrameX2 - zone_px() - 20;
+        const int crossed_left = kFrameX2 - kWideW / 2 + 30;
+        const int inside_left = kFrameX2 - kWideW / 2 - 30;
+        CrossPageState state;
+        REQUIRE(cross_page_step(state, cross_move(x, crossed_left, 33, kWideW)).flip_dir == 1);
+        cross_page_note_crossing_flip(state);
+        CHECK_FALSE(
+            cross_page_step(state, cross_move(x - 60, inside_left, 33, kWideW)).cancel_crossing);
+    }
 
-    ScopedPointerIndev indev;
-    lv_area_t sel_area;
-    lv_obj_get_coords(f.widget, &sel_area);
-
-    // Press 5px inside the right edge, vertically centred.
-    const lv_point_t origin{sel_area.x2 - 5, (sel_area.y1 + sel_area.y2) / 2};
-
-    // Preconditions, asserted so a geometry or registry change fails loudly
-    // instead of making the assertion below vacuous.
-    //  - the origin must classify as Right, not a corner;
-    //  - "humidity" must still be scalable, or handle_drag_start() takes
-    //    the move path and resizing_ stays false for an unrelated reason.
-    REQUIRE(em.detect_resize_edge(origin.x, origin.y, sel_area) == GridEditMode::ResizeEdge::Right);
-
-    // Frame 1: finger lands. handle_pressing() records press_origin_ here.
-    indev.send(origin.x, origin.y, LV_INDEV_STATE_PRESSED);
-    lv_tick_inc(kRestBeforeDragMs);
-
-    // Frame 2: drag outward to grow — 40px past the right edge, well beyond
-    // the grab band, and >12px of travel so kDragThresholdPx is crossed and
-    // handle_drag_start() runs on this frame.
-    const int far_x = sel_area.x2 + 40;
-    REQUIRE(far_x - origin.x > 12);
-    indev.send(far_x, origin.y, LV_INDEV_STATE_PRESSED);
-
-    // resizing_ + resize_edge_ are the direct witness: together they prove the
-    // gesture was admitted by the guard AND classified as the right-hand edge.
-    // The resize outline alone would only prove the branch ran; dragging_ tells a
-    // gesture dropped at the guard apart from one that fell through to a move.
-    CHECK(GridEditModeTestAccess::resizing(em));
-    CHECK(GridEditModeTestAccess::resize_edge(em) == GridEditMode::ResizeEdge::Right);
-    CHECK_FALSE(GridEditModeTestAccess::dragging(em));
-    CHECK(GridEditModeTestAccess::resize_preview(em) != nullptr);
-
-    indev.send(far_x, origin.y, LV_INDEV_STATE_RELEASED);
-    em.exit();
-    PanelWidgetManager::instance().clear_panel_config(f.panel_id);
+    SECTION("in the zone: the cancel frees the zone stay, so the dwell counts again") {
+        const int x = kFrameX2 - 20;
+        // The pointer alone puts the widget past the line: an immediate crossing.
+        const int crossed_left = kFrameX2 - kWidgetW / 2 + 2;
+        CrossPageState state;
+        CrossPageStep out = cross_page_step(state, cross_move(x, crossed_left, 0));
+        REQUIRE(out.flip_dir == 1);
+        REQUIRE(out.dwell_dir == 0);
+        // Back along the zone, far enough that the push cap leaves the
+        // widget's majority inside.
+        out = cross_page_step(state, cross_move(x - 10, crossed_left - 30, 0));
+        CHECK(out.cancel_crossing);
+        CHECK(out.dwell_dir == 1);
+        CHECK(out.dwell_changed);
+    }
 }
 
-TEST_CASE_METHOD(XMLTestFixture,
-                 "GridEditMode: a press in the widget interior drags rather than resizes",
-                 "[grid_edit][grid_edit_drag][resize][1169]") {
-    // The counterpart to the test above: the guard is anchored at the press
-    // origin, not disabled. An origin nowhere near an edge must still produce a
-    // MOVE even though the pointer ends up in the same off-widget place, so a
-    // change that made every gesture a resize — or one that let the grab band
-    // grow until it swallowed the widget interior (the clamp in
-    // edge_hit_band_for_cell) — goes red here.
-    GuardFixture f = make_guard_fixture(test_screen(), "test_grid_edit_guard_interior");
+TEST_CASE("a crossing that cuts off the dwell flips no later than the dwell would have",
+          "[2070][grid_edit][cross_page]") {
+    const int x = kFrameX2 - 20;
+    // Majority inside and far from the line, so the push takes most of the
+    // dwell to carry the widget across.
+    const int raw_left = x - 180;
+    CrossPageState state;
+    REQUIRE(cross_page_step(state, cross_move(x, raw_left, 0)).dwell_dir == 1);
+    uint32_t held_ms = 0;
+    CrossPageStep out;
+    while (held_ms < 2 * helix::kCrossPageDwellMs) {
+        held_ms += 33;
+        out = cross_page_step(state, cross_move(x, raw_left, 33));
+        if (out.flip_dir != 0) {
+            break;
+        }
+    }
+    INFO("crossed after " << held_ms << "ms");
+    REQUIRE(out.flip_dir == 1);
+    REQUIRE(held_ms + helix::kCrossPageCrossingDelayMs > helix::kCrossPageDwellMs);
+    REQUIRE(held_ms < helix::kCrossPageDwellMs);
+    CHECK(out.flip_delay_ms == helix::kCrossPageDwellMs - held_ms);
 
-    GridEditMode em;
-    em.enter(f.container, f.config, f.page_index);
-    em.select_widget(f.widget);
-    REQUIRE(em.selected_widget() == f.widget);
-
-    lv_obj_add_event_cb(f.container, forward_pressing, LV_EVENT_PRESSING, &em);
-
-    ScopedPointerIndev indev;
-    lv_area_t sel_area;
-    lv_obj_get_coords(f.widget, &sel_area);
-
-    const lv_point_t centre{(sel_area.x1 + sel_area.x2) / 2, (sel_area.y1 + sel_area.y2) / 2};
-    REQUIRE(em.detect_resize_edge(centre.x, centre.y, sel_area) == GridEditMode::ResizeEdge::None);
-
-    indev.send(centre.x, centre.y, LV_INDEV_STATE_PRESSED);
-    lv_tick_inc(kRestBeforeDragMs);
-
-    // Same destination as the grow test — only the origin differs.
-    const int far_x = sel_area.x2 + 40;
-    REQUIRE(far_x - centre.x > 12);
-    indev.send(far_x, centre.y, LV_INDEV_STATE_PRESSED);
-
-    CHECK_FALSE(GridEditModeTestAccess::resizing(em));
-    CHECK(GridEditModeTestAccess::resize_edge(em) == GridEditMode::ResizeEdge::None);
-    CHECK(GridEditModeTestAccess::dragging(em)); // admitted, as a move
-
-    indev.send(far_x, centre.y, LV_INDEV_STATE_RELEASED);
-    em.exit();
-    PanelWidgetManager::instance().clear_panel_config(f.panel_id);
+    SECTION("a dwell restarted by a zone change gives the crossing no head start") {
+        CrossPageState fresh;
+        const int mid = (kFrameX1 + kFrameX2) / 2;
+        cross_page_step(fresh, cross_move(x, raw_left, 0));
+        cross_page_step(fresh, cross_move(x, raw_left, 600));
+        cross_page_step(fresh, cross_move(mid, mid - 60, 33));
+        // Back in the zone with the pointer alone carrying the widget past the
+        // line: the crossing comes on the step the dwell would start.
+        const CrossPageStep back =
+            cross_page_step(fresh, cross_move(x, kFrameX2 - kWidgetW / 2 + 2, 33));
+        CHECK(back.flip_dir == 1);
+        CHECK(back.flip_delay_ms == helix::kCrossPageCrossingDelayMs);
+    }
 }

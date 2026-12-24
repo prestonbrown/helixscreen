@@ -1,10 +1,5 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
-# A K1 that loses SSH has to leave a record of when it went missing: the
-# install log says whether dropbear was up at each step of an install, and
-# hooks-k1.sh appends a timestamped line to a log under /usr/data at every
-# launch and stop. Both read dropbear's pids and whether port 22 listens.
 
 WORKTREE_ROOT="$(cd "$BATS_TEST_DIRNAME/../.." && pwd)"
 
@@ -40,38 +35,28 @@ run_hook() { # function
     run sh -c '. "$1"; "$2"' _ "$HOOK" "$1"
 }
 
-@test "k1 ssh log: a launch with dropbear up records its pid and port 22" {
-    touch "$DROPBEAR_FLAG"
-    run_hook _ensure_ssh_running
-    [ "$status" -eq 0 ]
-    run cat "$SSH_LOG"
-    [ "${#lines[@]}" -eq 1 ]
-    [[ "${lines[0]}" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}\ [0-9:]{8}\ launch:\ dropbear=4242\ port22=yes$ ]] || fail "$output"
-}
-
-@test "k1 ssh log: a launch that finds SSH down records it, then how it came back" {
-    write_dropbear_init
-    run_hook _ensure_ssh_running
-    [ "$status" -eq 0 ]
-    run cat "$SSH_LOG"
-    [ "${#lines[@]}" -eq 2 ]
-    [[ "${lines[0]}" == *"launch: dropbear=none port22=no" ]] || fail "$output"
-    [[ "${lines[1]}" == *"launch: started via $MOCK_ROOT/etc/init.d/S50dropbear: dropbear=4242 port22=yes" ]] || fail "$output"
-}
-
-@test "k1 ssh log: a launch with no init script and no binary says SSH stays down" {
-    run_hook _ensure_ssh_running
-    [ "$status" -eq 0 ]
-    run cat "$SSH_LOG"
-    [[ "${lines[1]}" == *"launch: no dropbear binary found, SSH stays down" ]] || fail "$output"
-}
-
-@test "k1 ssh log: a stop records SSH state" {
-    touch "$DROPBEAR_FLAG"
-    run_hook platform_post_stop
-    [ "$status" -eq 0 ]
-    run cat "$SSH_LOG"
-    [[ "${lines[0]}" == *"stop: dropbear=4242 port22=yes" ]] || fail "$output"
+# Columns: what the printer has, the hook entry point, then what each line of the
+# log ends with, one per field.
+@test "k1 ssh log: each launch and stop records SSH state, and how it came back" {
+    local has fn first second
+    while IFS='|' read -r has fn first second; do
+        rm -f "$SSH_LOG" "$DROPBEAR_FLAG" "$MOCK_ROOT/etc/init.d/S50dropbear"
+        case "$has" in
+            up) touch "$DROPBEAR_FLAG" ;;
+            init) write_dropbear_init ;;
+        esac
+        run_hook "$fn"
+        [ "$status" -eq 0 ] || fail "$has $fn: $status $output"
+        run cat "$SSH_LOG"
+        [[ "${lines[0]}" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}\ [0-9:]{8}\  ]] && [[ "${lines[0]}" == *"$first" ]] &&
+            [[ "${lines[1]:-}" == *"${second//ROOT/$MOCK_ROOT}" ]] && { [ -n "$second" ] || [ "${#lines[@]}" -eq 1 ]; } ||
+            fail "$has $fn: $output"
+    done <<'EOF'
+up|_ensure_ssh_running|launch: dropbear=4242 port22=yes|
+init|_ensure_ssh_running|launch: dropbear=none port22=no|launch: started via ROOT/etc/init.d/S50dropbear: dropbear=4242 port22=yes
+nothing|_ensure_ssh_running|launch: dropbear=none port22=no|launch: no dropbear binary found, SSH stays down
+up|platform_post_stop|stop: dropbear=4242 port22=yes|
+EOF
 }
 
 @test "k1 ssh log: goes to Moonraker's logs folder when printer_data has one" {

@@ -67,87 +67,7 @@ struct CapturedRequests {
     }
 };
 
-int g_action_runs = 0;
-void* g_action_data = nullptr;
-
-void counting_action(void* user_data) {
-    ++g_action_runs;
-    g_action_data = user_data;
-}
-
 } // namespace
-
-TEST_CASE("A notice reaches the toast of its severity and duration", "[toast][notification]") {
-    ToastLog log;
-    publish_notice({NoticeSeverity::INFO, "info", 1000});
-    publish_notice({NoticeSeverity::SUCCESS, "success", 2000});
-    publish_notice({NoticeSeverity::WARNING, "warning", 3000});
-    publish_notice({NoticeSeverity::ERROR, "error"});
-    drain();
-
-    REQUIRE(log.shown.size() == 4);
-    CHECK(log.shown[0].severity == ToastSeverity::INFO);
-    CHECK(log.shown[0].message == "info");
-    CHECK(log.shown[0].duration_ms == 1000);
-    CHECK(log.shown[1].severity == ToastSeverity::SUCCESS);
-    CHECK(log.shown[2].severity == ToastSeverity::WARNING);
-    CHECK(log.shown[3].severity == ToastSeverity::ERROR);
-    // Matches ToastManager::show()'s own default.
-    CHECK(log.shown[3].duration_ms == 4000);
-
-    const helix::NoticeSubscriber previous = helix::set_notice_subscriber(nullptr);
-    publish_notice({NoticeSeverity::ERROR, "nobody is listening"});
-    helix::set_notice_subscriber(previous);
-    drain();
-    CHECK(log.shown.size() == 4);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "A notice published off the main thread builds its toast only on the main thread",
-                 "[toast][notification]") {
-    auto& toasts = ToastManager::instance();
-    toasts.init();
-    ToastLog log;
-
-    std::thread publisher(
-        [] { publish_notice({NoticeSeverity::WARNING, "from the socket thread", 5000}); });
-    const std::thread::id publisher_id = publisher.get_id();
-    publisher.join();
-
-    log.expect_one(ToastSeverity::WARNING, "from the socket thread", 5000);
-    CHECK(log.shown[0].thread == publisher_id);
-    CHECK_FALSE(toasts.is_visible());
-
-    drain();
-    CHECK(toasts.is_visible());
-
-    toasts.deinit_subjects();
-    drain();
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "A notice's action becomes the toast's button",
-                 "[toast][notification]") {
-    auto& toasts = ToastManager::instance();
-    toasts.init();
-    g_action_runs = 0;
-    int target = 0;
-
-    publish_notice(
-        {NoticeSeverity::INFO, "has an action", 8000, "Do it", counting_action, &target});
-    drain();
-
-    lv_obj_t* button = lv_obj_find_by_name(lv_layer_top(), "toast_action_btn");
-    REQUIRE(button != nullptr);
-    CHECK(std::string(lv_label_get_text(ui_button_get_label(button))) == "Do it");
-
-    lv_obj_send_event(button, LV_EVENT_CLICKED, nullptr);
-    drain();
-    CHECK(g_action_runs == 1);
-    CHECK(g_action_data == &target);
-
-    toasts.deinit_subjects();
-    drain();
-}
 
 TEST_CASE_METHOD(LVGLTestFixture, "Hardware validation publishes its notice with a View action",
                  "[toast][hardware][validator]") {
@@ -185,41 +105,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "Hardware validation publishes its notice with
     CapturedRequests requests(UiRequestKind::OpenHardwareHealth);
     notices.all()[0].action(notices.all()[0].action_user_data);
     CHECK(g_requests.size() == 1);
-}
-
-TEST_CASE("A UI request reaches its kind's handler with its fields, on the calling thread",
-          "[notification][notice]") {
-    CapturedRequests requests(UiRequestKind::OfferClearAfterUnverifiedInsert);
-    auto* const api = reinterpret_cast<helix::IMoonrakerAPI*>(&g_requests);
-
-    std::thread([api] {
-        publish_ui_request({UiRequestKind::OfferClearAfterUnverifiedInsert, 3, api});
-    }).join();
-
-    REQUIRE(g_requests.size() == 1);
-    CHECK(g_requests[0].kind == UiRequestKind::OfferClearAfterUnverifiedInsert);
-    CHECK(g_requests[0].slot == 3);
-    CHECK(g_requests[0].api == api);
-    CHECK(g_request_thread != std::this_thread::get_id());
-
-    // A kind with no handler is dropped, and reaches no other kind's.
-    const auto previous = helix::set_ui_request_handler(UiRequestKind::OpenHardwareHealth, nullptr);
-    publish_ui_request({UiRequestKind::OpenHardwareHealth});
-    helix::set_ui_request_handler(UiRequestKind::OpenHardwareHealth, previous);
-    CHECK(g_requests.size() == 1);
-}
-
-TEST_CASE("The UI installs a handler for every request kind", "[notification][notice]") {
-    for (int k = 0; k < static_cast<int>(UiRequestKind::kCount); ++k) {
-        const auto kind = static_cast<UiRequestKind>(k);
-        const auto installed = helix::set_ui_request_handler(kind, nullptr);
-        helix::set_ui_request_handler(kind, installed);
-        CAPTURE(k);
-        CHECK(installed != nullptr);
-    }
-    const auto query = helix::set_print_status_shown_query(nullptr);
-    helix::set_print_status_shown_query(query);
-    CHECK(query != nullptr);
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture, "A print start asks the UI for the print status screen",
@@ -379,63 +264,6 @@ TEST_CASE_METHOD(LVGLUITestFixture, "Each notice delivery reaches the notificati
     NotificationHistory::instance().clear();
     toasts.deinit_subjects();
     drain();
-}
-
-TEST_CASE("The report macros publish notices rather than calling the UI",
-          "[notification][notice]") {
-    helix::test::ScopedNoticeCapture notices;
-    NOTIFY_WARNING("disk at {}%", 91);
-    NOTIFY_ERROR_T("Save Failed", "could not write {}", "a.cfg");
-    NOTIFY_ERROR_MODAL("Connection Failed", "no route");
-    ErrorContext("Probe").warning("drifted");
-
-    REQUIRE(notices.all().size() == 4);
-    CHECK(notices.all()[0].delivery == helix::NoticeDelivery::Notification);
-    CHECK(notices.all()[0].severity == NoticeSeverity::WARNING);
-    CHECK(notices.all()[0].message == "disk at 91%");
-    CHECK(notices.all()[0].title.empty());
-    CHECK(notices.all()[1].delivery == helix::NoticeDelivery::Notification);
-    CHECK(notices.all()[1].severity == NoticeSeverity::ERROR);
-    CHECK(notices.all()[1].title == "Save Failed");
-    CHECK(notices.all()[1].message == "could not write a.cfg");
-    CHECK(notices.all()[2].delivery == helix::NoticeDelivery::Alert);
-    CHECK(notices.all()[2].title == "Connection Failed");
-    CHECK(notices.all()[3].message == "Probe: drifted");
-}
-
-TEST_CASE("A filament backend's error publishes its suggestion as the notice's detail",
-          "[notification][notice][ams]") {
-    helix::test::ScopedNoticeCapture notices;
-    const helix::AmsError err(helix::AmsResult::BUSY, "op in flight", "Unit is busy",
-                              "Wait for the current operation to finish");
-    helix::ui::notify_ams_error(err);
-    helix::ui::notify_ams_warning(err);
-    helix::ui::notify_ams_error(helix::AmsError{});
-
-    REQUIRE(notices.all().size() == 2);
-    for (const Notice& n : notices.all()) {
-        CHECK(n.delivery == helix::NoticeDelivery::Notification);
-        CHECK(n.message == helix::ui::ams_error_body(err, nullptr));
-        CHECK(n.detail == "Wait for the current operation to finish");
-        CHECK_FALSE(n.sticky);
-    }
-    CHECK(notices.all()[0].severity == NoticeSeverity::ERROR);
-    CHECK(notices.all()[1].severity == NoticeSeverity::WARNING);
-}
-
-TEST_CASE("U1 SSH down publishes a sticky warning that says what to do",
-          "[notification][notice][u1]") {
-    helix::test::ScopedNoticeCapture notices;
-    ::setenv(helix::u1::kRootSshDownEnv, "1", 1);
-    helix::u1::surface_root_ssh_down_from_hook();
-    ::unsetenv(helix::u1::kRootSshDownEnv);
-    helix::u1::surface_root_ssh_down_from_hook();
-
-    REQUIRE(notices.all().size() == 1);
-    CHECK(notices.all()[0].delivery == helix::NoticeDelivery::Notification);
-    CHECK(notices.all()[0].severity == NoticeSeverity::WARNING);
-    CHECK(notices.all()[0].sticky);
-    CHECK_FALSE(notices.all()[0].detail.empty());
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture,

@@ -29,6 +29,7 @@
 #include "../test_helpers/thermistor_test_access.h"
 #include "app_globals.h"
 #include "core/update_queue.h"
+#include "panel_widget.h"
 #include "panel_widget_manager.h"
 #include "printer_print_state.h"
 #include "printer_temperature_state.h"
@@ -56,6 +57,8 @@
 #include "tool_state.h"
 
 #include <memory>
+#include <optional>
+#include <string>
 
 #include "../catch_amalgamated.hpp"
 
@@ -142,7 +145,7 @@ void configure_tools(int count, int active_index = 0) {
 // NozzleTempsWidget
 
 TEST_CASE_METHOD(HomeWidgetTeardownFixture,
-                 "nozzle_temps drops cached row and bed pointers when the page tree is deleted raw",
+                 "nozzle_temps drops its row pointers with the tree, under a queued temp apply",
                  "[nozzle_temps][teardown][uaf]") {
     configure_one_extruder(state());
 
@@ -158,95 +161,19 @@ TEST_CASE_METHOD(HomeWidgetTeardownFixture,
     REQUIRE(NozzleTempsTestAccess::row_target_label(*widget, 0) != nullptr);
     REQUIRE(NozzleTempsTestAccess::bed_temp_label(*widget) != nullptr);
 
+    // An extruder-temp change fires the row's observer synchronously; the
+    // handler body is queued, and the tree dies under it.
+    lv_subject_t* temp = state().temperature_state().get_extruder_temp_subject("extruder");
+    REQUIRE(temp != nullptr);
+    lv_subject_set_int(temp, 2450);
     lv_obj_delete(page);
 
     CHECK(NozzleTempsTestAccess::row_temp_label(*widget, 0) == nullptr);
     CHECK(NozzleTempsTestAccess::row_target_label(*widget, 0) == nullptr);
     CHECK(NozzleTempsTestAccess::bed_temp_label(*widget) == nullptr);
     CHECK(NozzleTempsTestAccess::bed_icon(*widget) == nullptr);
-}
-
-TEST_CASE_METHOD(HomeWidgetTeardownFixture,
-                 "nozzle_temps queued extruder-temp apply survives a drain after the tree dies",
-                 "[nozzle_temps][teardown][uaf]") {
-    configure_one_extruder(state());
-
-    auto widget = std::make_unique<NozzleTempsWidget>("nozzle_temps", state());
-    lv_obj_t* page = make_page();
-    widget->attach(make_tile(page, "panel_widget_nozzle_temps"), test_screen());
     UpdateQueue::instance().drain();
-    REQUIRE(NozzleTempsTestAccess::row_temp_label(*widget, 0) != nullptr);
-
-    // An extruder-temp change fires the row's observe<int> observer
-    // synchronously; the handler body is queued. This is the pending lambda a
-    // screen teardown can drain after the tree is already gone.
-    lv_subject_t* temp = state().temperature_state().get_extruder_temp_subject("extruder");
-    REQUIRE(temp != nullptr);
-    lv_subject_set_int(temp, 2450);
-
-    // Tree dies while the handler is still sitting in the queue. If the row
-    // token never expired, update_row_display() would run
-    // lv_label_set_text_fmt() on the freed row labels.
-    lv_obj_delete(page);
-    UpdateQueue::instance().drain();
-
     CHECK(NozzleTempsTestAccess::row_temp_label(*widget, 0) == nullptr);
-}
-
-// PanelWidget instances can be destroyed while their tile tree is still alive
-// (the manager drops non-reused instances; app shutdown destroys panels before
-// lv_deinit()). If the destructor leaves its LV_EVENT_DELETE hook installed,
-// that teardown calls back into freed memory.
-TEST_CASE_METHOD(HomeWidgetTeardownFixture,
-                 "nozzle_temps uninstalls its delete hook when destroyed before its tree",
-                 "[nozzle_temps][teardown][uaf]") {
-    configure_one_extruder(state());
-
-    auto widget = std::make_unique<NozzleTempsWidget>("nozzle_temps", state());
-    lv_obj_t* page = make_page();
-    lv_obj_t* tile = make_tile(page, "panel_widget_nozzle_temps");
-    widget->attach(tile, test_screen());
-    UpdateQueue::instance().drain();
-
-    // Guards against the test passing for the wrong reason: if attach() never
-    // installed the hook, its absence after destruction would prove nothing.
-    REQUIRE(delete_hook_installed(tile, widget.get()));
-
-    const void* dead = widget.get();
-    widget.reset();
-    CHECK_FALSE(delete_hook_installed(tile, dead));
-
-    // The tree outlives the widget exactly as it does under lv_deinit(). With
-    // the hook still installed this dereferences freed memory.
-    lv_obj_delete(tile);
-    UpdateQueue::instance().drain();
-    SUCCEED("tile torn down after the widget without touching freed memory");
-}
-
-// PanelWidgetManager recycles instances across rebuilds: attach() reuses the
-// C++ object for a fresh tile while the replaced tile is condemned. That late
-// delete must not blank the successor's cached pointers.
-TEST_CASE_METHOD(HomeWidgetTeardownFixture,
-                 "nozzle_temps ignores a replaced root's late delete event",
-                 "[nozzle_temps][teardown][uaf]") {
-    configure_one_extruder(state());
-
-    auto widget = std::make_unique<NozzleTempsWidget>("nozzle_temps", state());
-    lv_obj_t* page = make_page();
-    lv_obj_t* old_tile = make_tile(page, "panel_widget_nozzle_temps");
-    widget->attach(old_tile, test_screen());
-    UpdateQueue::instance().drain();
-    REQUIRE(NozzleTempsTestAccess::row_temp_label(*widget, 0) != nullptr);
-
-    widget->attach(make_tile(page, "panel_widget_nozzle_temps"), test_screen());
-    UpdateQueue::instance().drain();
-    REQUIRE(NozzleTempsTestAccess::row_temp_label(*widget, 0) != nullptr);
-
-    lv_obj_delete(old_tile);
-    UpdateQueue::instance().drain();
-
-    CHECK(NozzleTempsTestAccess::row_temp_label(*widget, 0) != nullptr);
-    CHECK(NozzleTempsTestAccess::bed_temp_label(*widget) != nullptr);
 }
 
 // ToolSwitcherWidget
@@ -310,46 +237,6 @@ TEST_CASE_METHOD(HomeWidgetTeardownFixture,
     CHECK(ToolSwitcherTestAccess::tile_root(*attached.widget) == nullptr);
 }
 
-TEST_CASE_METHOD(HomeWidgetTeardownFixture,
-                 "tool_switcher uninstalls its delete hook when destroyed before its tree",
-                 "[tool_switcher][teardown][uaf]") {
-    configure_tools(3);
-    AttachedToolSwitcher attached(*this);
-
-    REQUIRE(delete_hook_installed(attached.tile, attached.widget.get()));
-
-    const void* dead = attached.widget.get();
-    attached.widget.reset();
-    CHECK_FALSE(delete_hook_installed(attached.tile, dead));
-
-    lv_obj_delete(attached.tile);
-    UpdateQueue::instance().drain();
-    SUCCEED("tile torn down after the widget without touching freed memory");
-}
-
-TEST_CASE_METHOD(HomeWidgetTeardownFixture,
-                 "tool_switcher ignores a replaced root's late delete event",
-                 "[tool_switcher][teardown][uaf]") {
-    configure_tools(3);
-    AttachedToolSwitcher attached(*this);
-
-    // Recycle: attach() the same instance onto a fresh tile, then the old
-    // tile's delete arrives late.
-    lv_obj_t* new_tile = make_tile(attached.page, "panel_widget_tool_switcher");
-    attached.widget->attach(new_tile, test_screen());
-    UpdateQueue::instance().drain();
-    lv_obj_set_size(new_tile, 400, 400);
-    lv_obj_update_layout(new_tile);
-    attached.widget->on_size_changed(2, 2, 400, 400);
-    UpdateQueue::instance().drain();
-    REQUIRE(ToolSwitcherTestAccess::tile_root(*attached.widget) == new_tile);
-
-    lv_obj_delete(attached.tile);
-    UpdateQueue::instance().drain();
-
-    CHECK(ToolSwitcherTestAccess::tile_root(*attached.widget) == new_tile);
-}
-
 // ThermistorWidget
 
 TEST_CASE_METHOD(HomeWidgetTeardownFixture,
@@ -378,30 +265,6 @@ TEST_CASE_METHOD(HomeWidgetTeardownFixture,
 
     // The tree's delete expired the queued handler, so the reading never landed.
     CHECK(lv_subject_get_int(lv_xml_get_subject(nullptr, "thermistor_thermistor_temp")) != 425);
-}
-
-TEST_CASE_METHOD(HomeWidgetTeardownFixture,
-                 "thermistor uninstalls its delete hook when destroyed before its tree",
-                 "[thermistor][teardown][uaf]") {
-    helix::sensors::TemperatureSensorManager::instance().discover(
-        helix::test::discovery_of({kThermistorSensorA}));
-
-    auto widget = std::make_unique<ThermistorWidget>("thermistor");
-    widget->set_config({{"sensors", std::vector<std::string>{kThermistorSensorA}}});
-    lv_obj_t* page = make_page();
-    lv_obj_t* tile = make_tile(page, "panel_widget_thermistor");
-    widget->attach(tile, test_screen());
-    UpdateQueue::instance().drain();
-
-    REQUIRE(delete_hook_installed(tile, widget.get()));
-
-    const void* dead = widget.get();
-    widget.reset();
-    CHECK_FALSE(delete_hook_installed(tile, dead));
-
-    lv_obj_delete(tile);
-    UpdateQueue::instance().drain();
-    SUCCEED("tile torn down after the widget without touching freed memory");
 }
 
 // Carousel mode caches per-page label pointers (carousel_pages_). The pages
@@ -503,40 +366,6 @@ TEST_CASE_METHOD(HomeWidgetTeardownFixture,
     CHECK_FALSE(token.expired());
 }
 
-TEST_CASE_METHOD(HomeWidgetTeardownFixture,
-                 "camera uninstalls its delete hook when destroyed before its tree",
-                 "[camera][teardown][uaf]") {
-    AttachedCamera attached(*this);
-
-    // Guards against passing for the wrong reason: if attach() never installed
-    // the hook, its absence after destruction would prove nothing.
-    REQUIRE(delete_hook_installed(attached.tile, attached.widget.get()));
-
-    const void* dead = attached.widget.get();
-    attached.widget.reset();
-    CHECK_FALSE(delete_hook_installed(attached.tile, dead));
-
-    // The tree outlives the widget exactly as it does under lv_deinit().
-    lv_obj_delete(attached.tile);
-    UpdateQueue::instance().drain();
-    SUCCEED("tile torn down after the widget without touching freed memory");
-}
-
-TEST_CASE_METHOD(HomeWidgetTeardownFixture, "camera ignores a replaced root's late delete event",
-                 "[camera][teardown][uaf]") {
-    AttachedCamera attached(*this);
-    lv_obj_t* old_tile = attached.tile;
-
-    attached.widget->attach(make_tile(attached.page, "panel_widget_camera"), test_screen());
-    UpdateQueue::instance().drain();
-    REQUIRE(helix::CameraWidgetTestAccess::camera_image(*attached.widget) != nullptr);
-
-    lv_obj_delete(old_tile);
-    UpdateQueue::instance().drain();
-
-    CHECK(helix::CameraWidgetTestAccess::camera_image(*attached.widget) != nullptr);
-}
-
 // The fullscreen overlay is a child of the screen, not the tile, and a screen
 // teardown erases its NavigationManager close callback without running it. The
 // frame deferral prefers fullscreen_image_ over the tile image, and the
@@ -583,175 +412,88 @@ TEST_CASE_METHOD(HomeWidgetTeardownFixture,
 
 #endif // HELIX_HAS_CAMERA
 
-// PrintStatsWidget
+// Tables over widgets
 //
-// This one publishes through static lv_subject_t values rather than into its
-// tile tree, so a drained totals callback is harmless by itself and the visible
-// UI state cannot tell a dropped pointer from a dangling one. The exposure is
-// the cached root: detach() calls lv_obj_set_user_data(widget_obj_, nullptr),
-// so a widget_obj_ that outlives its object writes into freed memory on the
-// next teardown.
+// PrintStatsWidget, ShutdownWidget and NetworkWidget cache their root: detach() calls
+// lv_obj_set_user_data(widget_obj_, nullptr), so a root that outlives its object writes
+// into freed memory on the next teardown.
 
-TEST_CASE_METHOD(HomeWidgetTeardownFixture,
-                 "print_stats drops its cached root when the page tree is deleted raw",
-                 "[print_stats][teardown][uaf]") {
-    auto widget = std::make_unique<PrintStatsWidget>("print_stats");
-    lv_obj_t* page = make_page();
-    lv_obj_t* tile = make_tile(page, "panel_widget_print_stats");
-    widget->attach(tile, test_screen());
-    UpdateQueue::instance().drain();
+namespace {
 
-    // Or a null read below would prove nothing.
-    REQUIRE(PrintStatsTestAccess::widget_obj(*widget) == tile);
-
-    lv_obj_delete(page);
-    UpdateQueue::instance().drain();
-
-    CHECK(PrintStatsTestAccess::widget_obj(*widget) == nullptr);
-    CHECK(PrintStatsTestAccess::parent_screen(*widget) == nullptr);
-
-    // The path that would have written into the freed tile.
-    widget->detach();
-    SUCCEED("detach after a raw page delete touched no freed memory");
-}
-
-TEST_CASE_METHOD(HomeWidgetTeardownFixture,
-                 "print_stats uninstalls its delete hook when destroyed before its tree",
-                 "[print_stats][teardown][uaf]") {
-    auto widget = std::make_unique<PrintStatsWidget>("print_stats");
-    lv_obj_t* page = make_page();
-    lv_obj_t* tile = make_tile(page, "panel_widget_print_stats");
-    widget->attach(tile, test_screen());
-    UpdateQueue::instance().drain();
-
-    REQUIRE(delete_hook_installed(tile, widget.get()));
-
-    const void* dead = widget.get();
-    widget.reset();
-    CHECK_FALSE(delete_hook_installed(tile, dead));
-
-    lv_obj_delete(tile);
-    UpdateQueue::instance().drain();
-    SUCCEED("tile torn down after the widget without touching freed memory");
-}
-
-// ShutdownWidget
-//
-// Its verification timer carries a heap VerifyCtx*, not `this`, and its
-// tok.defer() bodies call free functions, so neither reaches back into the
-// widget. What is left is the same cached-root exposure: detach() calls
-// lv_obj_set_user_data(widget_obj_, nullptr), and it also holds the button
-// pointer it registered a click handler on.
-
-TEST_CASE_METHOD(HomeWidgetTeardownFixture,
-                 "shutdown drops its cached root and button when the page tree is deleted raw",
-                 "[shutdown][teardown][uaf]") {
-    // No API needed: nothing on the teardown path calls one.
-    auto widget = std::make_unique<ShutdownWidget>("shutdown", nullptr);
-    lv_obj_t* page = make_page();
-    lv_obj_t* tile = make_tile(page, "panel_widget_shutdown");
-    widget->attach(tile, test_screen());
-    UpdateQueue::instance().drain();
-
-    // Or the null reads below would prove nothing.
-    REQUIRE(ShutdownWidgetTestAccess::widget_obj(*widget) == tile);
-
-    lv_obj_delete(page);
-    UpdateQueue::instance().drain();
-
-    CHECK(ShutdownWidgetTestAccess::widget_obj(*widget) == nullptr);
-    CHECK(ShutdownWidgetTestAccess::parent_screen(*widget) == nullptr);
-
-    // The path that would have written into the freed tile.
-    widget->detach();
-    SUCCEED("detach after a raw page delete touched no freed memory");
-}
-
-TEST_CASE_METHOD(HomeWidgetTeardownFixture,
-                 "shutdown uninstalls its delete hook when destroyed before its tree",
-                 "[shutdown][teardown][uaf]") {
-    auto widget = std::make_unique<ShutdownWidget>("shutdown", nullptr);
-    lv_obj_t* page = make_page();
-    lv_obj_t* tile = make_tile(page, "panel_widget_shutdown");
-    widget->attach(tile, test_screen());
-    UpdateQueue::instance().drain();
-
-    REQUIRE(delete_hook_installed(tile, widget.get()));
-
-    const void* dead = widget.get();
-    widget.reset();
-    CHECK_FALSE(delete_hook_installed(tile, dead));
-
-    lv_obj_delete(tile);
-    UpdateQueue::instance().drain();
-    SUCCEED("tile torn down after the widget without touching freed memory");
-}
-
-// NetworkWidget
-//
-// The one here that needs more than pointer drops. Its signal-poll timer holds
-// `this` and the widget outlives the tree on this path, so the callback's own
-// `self` check still passes and a null root does not stop it. The body writes a
-// module-owned static subject rather than the tree, so it is not a UAF by
-// itself — but it keeps polling a screen that is gone, and at process teardown
-// that subject dies first.
-
-/// Pins the WiFi backend to its mock for the two cases below.
-///
-/// NetworkWidget::attach() reaches get_wifi_manager(), the process-lifetime
-/// WiFi singleton, whose backend is chosen once for the whole process. With
-/// test_mode off, WifiBackend::create() builds the real platform backend, and
-/// its start_async() worker probes this machine's live network state through
-/// nmcli/wpa_cli. That thread has no join site: the singleton is deliberately
-/// never destroyed, and ~WiFiManager -> backend_->stop() is the only place the
-/// backend's threads are joined, so the sanitizer sees a leaked thread at exit.
-/// The mock backend runs its init on the caller's thread and spawns none.
-struct NetworkWidgetTeardownFixture : HomeWidgetTeardownFixture {
-    ScopedRuntimeConfig scoped_config_;
-
-    NetworkWidgetTeardownFixture() {
-        auto* rc = get_runtime_config();
-        rc->test_mode = true;
-        rc->use_real_wifi = false;
+/// The widget @p kind, with what it needs to populate a tile.
+std::unique_ptr<PanelWidget> make_widget(const std::string& kind, PrinterState& state,
+                                         std::optional<ScopedRuntimeConfig>& wifi_mock) {
+    if (kind == "nozzle_temps") {
+        configure_one_extruder(state);
+        return std::make_unique<NozzleTempsWidget>("nozzle_temps", state);
     }
-};
-
-TEST_CASE_METHOD(NetworkWidgetTeardownFixture,
-                 "network drops its cached root when the page tree is deleted raw",
-                 "[network_widget][teardown][uaf]") {
-    auto widget = std::make_unique<NetworkWidget>("network");
-    lv_obj_t* page = make_page();
-    lv_obj_t* tile = make_tile(page, "panel_widget_network");
-    widget->attach(tile, test_screen());
-    UpdateQueue::instance().drain();
-
-    // Or the null reads below would prove nothing.
-    REQUIRE(NetworkWidgetTestAccess::widget_obj(*widget) == tile);
-
-    lv_obj_delete(page);
-    UpdateQueue::instance().drain();
-
-    CHECK(NetworkWidgetTestAccess::widget_obj(*widget) == nullptr);
-    CHECK(NetworkWidgetTestAccess::parent_screen(*widget) == nullptr);
-    // Whether the poll timer was ever started depends on the detected network,
-    // so this pins the invariant rather than the transition: nothing may still
-    // be polling once the tree is gone.
-    CHECK(network_model::poll_timer() == nullptr);
-
-    // The path that would have written into the freed tile.
-    widget->detach();
-    SUCCEED("detach after a raw page delete touched no freed memory");
+    if (kind == "tool_switcher") {
+        configure_tools(3);
+        return std::make_unique<ToolSwitcherWidget>("tool_switcher", state);
+    }
+    if (kind == "thermistor") {
+        helix::sensors::TemperatureSensorManager::instance().discover(
+            helix::test::discovery_of({kThermistorSensorA}));
+        auto widget = std::make_unique<ThermistorWidget>("thermistor");
+        widget->set_config({{"sensors", std::vector<std::string>{kThermistorSensorA}}});
+        return widget;
+    }
+#if HELIX_HAS_CAMERA
+    if (kind == "camera") {
+        PanelWidgetManager::instance().init_widget_subjects();
+        return std::make_unique<CameraWidget>("camera"); // no webcam: no socket
+    }
+#endif
+    if (kind == "print_stats") {
+        return std::make_unique<PrintStatsWidget>("print_stats");
+    }
+    if (kind == "shutdown") {
+        return std::make_unique<ShutdownWidget>("shutdown", nullptr);
+    }
+    REQUIRE(kind == "network");
+    // With test_mode off, attach() builds the real WiFi backend, whose worker probes
+    // this machine's network on a thread nothing joins.
+    wifi_mock.emplace();
+    get_runtime_config()->test_mode = true;
+    get_runtime_config()->use_real_wifi = false;
+    return std::make_unique<NetworkWidget>("network");
 }
 
-TEST_CASE_METHOD(NetworkWidgetTeardownFixture,
-                 "network uninstalls its delete hook when destroyed before its tree",
+/// Sizes a tool switcher's tile as a rail, so every publish path has run once.
+void publish_rail(PanelWidget& widget, lv_obj_t* tile, const std::string& kind) {
+    if (kind != "tool_switcher") {
+        return;
+    }
+    lv_obj_set_size(tile, 400, 400);
+    lv_obj_update_layout(tile);
+    widget.on_size_changed(2, 2, 400, 400);
+    UpdateQueue::instance().drain();
+}
+
+} // namespace
+
+// PanelWidget instances can be destroyed while their tile tree is still alive (the
+// manager drops non-reused instances; app shutdown destroys panels before lv_deinit()).
+// A delete hook the destructor left installed then calls into freed memory.
+TEST_CASE_METHOD(HomeWidgetTeardownFixture,
+                 "a widget destroyed before its tree uninstalls its delete hook",
+                 "[nozzle_temps][tool_switcher][thermistor][camera][print_stats][shutdown]"
                  "[network_widget][teardown][uaf]") {
-    auto widget = std::make_unique<NetworkWidget>("network");
-    lv_obj_t* page = make_page();
-    lv_obj_t* tile = make_tile(page, "panel_widget_network");
+    const std::string kind =
+        GENERATE(as<std::string>{}, "nozzle_temps", "tool_switcher", "thermistor",
+#if HELIX_HAS_CAMERA
+                 "camera",
+#endif
+                 "print_stats", "shutdown", "network");
+    CAPTURE(kind);
+    std::optional<ScopedRuntimeConfig> wifi_mock;
+    auto widget = make_widget(kind, state(), wifi_mock);
+    lv_obj_t* tile = make_tile(make_page(), ("panel_widget_" + kind).c_str());
     widget->attach(tile, test_screen());
     UpdateQueue::instance().drain();
+    publish_rail(*widget, tile, kind);
 
+    // Without the hook installed, its absence below would prove nothing.
     REQUIRE(delete_hook_installed(tile, widget.get()));
 
     const void* dead = widget.get();
@@ -761,4 +503,97 @@ TEST_CASE_METHOD(NetworkWidgetTeardownFixture,
     lv_obj_delete(tile);
     UpdateQueue::instance().drain();
     SUCCEED("tile torn down after the widget without touching freed memory");
+}
+
+// PanelWidgetManager recycles instances across rebuilds: attach() reuses the C++ object
+// for a fresh tile while the replaced tile is condemned. That late delete must not
+// blank the successor's cached pointers.
+TEST_CASE_METHOD(HomeWidgetTeardownFixture, "a widget ignores a replaced root's late delete event",
+                 "[nozzle_temps][tool_switcher][camera][teardown][uaf]") {
+    const std::string kind = GENERATE(as<std::string>{}, "nozzle_temps", "tool_switcher"
+#if HELIX_HAS_CAMERA
+                                      ,
+                                      "camera"
+#endif
+    );
+    CAPTURE(kind);
+    std::optional<ScopedRuntimeConfig> wifi_mock;
+    auto widget = make_widget(kind, state(), wifi_mock);
+    lv_obj_t* page = make_page();
+    auto attach_tile = [&]() {
+        lv_obj_t* tile = make_tile(page, ("panel_widget_" + kind).c_str());
+        widget->attach(tile, test_screen());
+        UpdateQueue::instance().drain();
+        publish_rail(*widget, tile, kind);
+        return tile;
+    };
+    lv_obj_t* old_tile = attach_tile();
+    lv_obj_t* new_tile = attach_tile();
+
+    auto check_live = [&]() {
+        if (kind == "nozzle_temps") {
+            auto& nozzle = static_cast<NozzleTempsWidget&>(*widget);
+            CHECK(NozzleTempsTestAccess::row_temp_label(nozzle, 0) != nullptr);
+            CHECK(NozzleTempsTestAccess::bed_temp_label(nozzle) != nullptr);
+        } else if (kind == "tool_switcher") {
+            auto& switcher = static_cast<ToolSwitcherWidget&>(*widget);
+            CHECK(ToolSwitcherTestAccess::tile_root(switcher) == new_tile);
+        }
+#if HELIX_HAS_CAMERA
+        else {
+            auto& camera = static_cast<CameraWidget&>(*widget);
+            CHECK(CameraWidgetTestAccess::camera_image(camera) != nullptr);
+        }
+#endif
+    };
+    check_live();
+
+    lv_obj_delete(old_tile);
+    UpdateQueue::instance().drain();
+    check_live();
+}
+
+TEST_CASE_METHOD(HomeWidgetTeardownFixture,
+                 "a widget drops its cached root when the page tree is deleted raw",
+                 "[print_stats][shutdown][network_widget][teardown][uaf]") {
+    const std::string kind = GENERATE(as<std::string>{}, "print_stats", "shutdown", "network");
+    CAPTURE(kind);
+    std::optional<ScopedRuntimeConfig> wifi_mock;
+    auto widget = make_widget(kind, state(), wifi_mock);
+    lv_obj_t* page = make_page();
+    lv_obj_t* tile = make_tile(page, ("panel_widget_" + kind).c_str());
+    widget->attach(tile, test_screen());
+    UpdateQueue::instance().drain();
+
+    auto check_root = [&](lv_obj_t* root, lv_obj_t* screen) {
+        if (kind == "print_stats") {
+            auto& stats = static_cast<PrintStatsWidget&>(*widget);
+            CHECK(PrintStatsTestAccess::widget_obj(stats) == root);
+            CHECK(PrintStatsTestAccess::parent_screen(stats) == screen);
+        } else if (kind == "shutdown") {
+            auto& shutdown = static_cast<ShutdownWidget&>(*widget);
+            CHECK(ShutdownWidgetTestAccess::widget_obj(shutdown) == root);
+            CHECK(ShutdownWidgetTestAccess::parent_screen(shutdown) == screen);
+        } else {
+            auto& network = static_cast<NetworkWidget&>(*widget);
+            CHECK(NetworkWidgetTestAccess::widget_obj(network) == root);
+            CHECK(NetworkWidgetTestAccess::parent_screen(network) == screen);
+        }
+    };
+    // Or the null reads below would prove nothing.
+    check_root(tile, test_screen());
+
+    lv_obj_delete(page);
+    UpdateQueue::instance().drain();
+
+    check_root(nullptr, nullptr);
+    // The network widget's poll timer holds the widget, which outlives the tree here:
+    // nothing may still be polling.
+    if (kind == "network") {
+        CHECK(network_model::poll_timer() == nullptr);
+    }
+
+    // The path that would have written into the freed tile.
+    widget->detach();
+    SUCCEED("detach after a raw page delete touched no freed memory");
 }

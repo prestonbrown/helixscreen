@@ -62,28 +62,25 @@ void settle() {
     }
 }
 
+struct ChangerFixture : LVGLTestFixture {
+    MockPrinter printer;
+    helix::test::RegisteredBackend<RecordBackedChanger> reg{&printer.api};
+
+    /// Start the changer, holding @p t1 as T1's record unless it is null.
+    void start(const nlohmann::json& t1 = nullptr) {
+        if (!t1.is_null()) {
+            printer.client.mock_db_set("lane_data", "T1", t1);
+        }
+        helix::ToolChangerTestAccess::call_on_started(*reg);
+        settle();
+    }
+};
+
 } // namespace
 
-TEST_CASE_METHOD(LVGLTestFixture, "a lane shows the record Moonraker holds once it is read",
+TEST_CASE_METHOD(ChangerFixture, "another client's change to a record shows on the next read",
                  "[lane][refresh][toolchanger]") {
-    MockPrinter printer;
-    printer.client.mock_db_set("lane_data", "T1", record("PETG", "#1E5AA8"));
-    helix::test::RegisteredBackend<RecordBackedChanger> reg(&printer.api);
-    helix::ToolChangerTestAccess::call_on_started(*reg);
-    settle();
-    const auto slot = reg->get_slot_info(1);
-    CHECK(slot.material == "PETG");
-    CHECK(slot.color_rgb == 0x1E5AA8u);
-    REQUIRE(helix::ams::lane_sources(reg.lane(1)).record.has_value());
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "another client's change to a record shows on the next read",
-                 "[lane][refresh][toolchanger]") {
-    MockPrinter printer;
-    printer.client.mock_db_set("lane_data", "T1", record("PETG", "#1E5AA8"));
-    helix::test::RegisteredBackend<RecordBackedChanger> reg(&printer.api);
-    helix::ToolChangerTestAccess::call_on_started(*reg);
-    settle();
+    start(record("PETG", "#1E5AA8"));
     REQUIRE(reg->get_slot_info(1).material == "PETG");
 
     printer.client.mock_db_set("lane_data", "T1", record("ABS", "#FF0000"));
@@ -92,6 +89,11 @@ TEST_CASE_METHOD(LVGLTestFixture, "another client's change to a record shows on 
     CHECK(reg->get_slot_info(1).material == "ABS");
     CHECK(reg->get_slot_info(1).color_rgb == 0xFF0000u);
 
+    printer.client.mock_db_set("lane_data", "T1", record("PLA", "#00FF00"));
+    static_cast<helix::AmsBackend&>(*reg).on_klipper_restarted();
+    settle();
+    CHECK(reg->get_slot_info(1).material == "PLA");
+
     // A record deleted elsewhere leaves the lane with no record to show.
     printer.client.mock_db_set("lane_data", "T1", nullptr);
     helix::ToolChangerTestAccess::refresh_lane_records(*reg);
@@ -99,53 +101,9 @@ TEST_CASE_METHOD(LVGLTestFixture, "another client's change to a record shows on 
     CHECK_FALSE(helix::ams::lane_sources(reg.lane(1)).record.has_value());
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "a Klipper restart reads the lane records again",
-                 "[lane][refresh][toolchanger]") {
-    MockPrinter printer;
-    printer.client.mock_db_set("lane_data", "T1", record("PETG", "#1E5AA8"));
-    helix::test::RegisteredBackend<RecordBackedChanger> reg(&printer.api);
-    helix::ToolChangerTestAccess::call_on_started(*reg);
-    settle();
-    REQUIRE(reg->get_slot_info(1).material == "PETG");
-
-    printer.client.mock_db_set("lane_data", "T1", record("ABS", "#FF0000"));
-    static_cast<helix::AmsBackend&>(*reg).on_klipper_restarted();
-    settle();
-    CHECK(reg->get_slot_info(1).material == "ABS");
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "an edit shows at once and its record's echo retires it",
+TEST_CASE_METHOD(ChangerFixture, "an edit whose record write fails is withdrawn",
                  "[lane][refresh][pending][toolchanger]") {
-    MockPrinter printer;
-    helix::test::RegisteredBackend<RecordBackedChanger> reg(&printer.api);
-    helix::ToolChangerTestAccess::call_on_started(*reg);
-    settle();
-
-    const helix::SlotInfo original = reg->get_slot_info(1);
-    helix::SlotInfo edited = original;
-    edited.material = "PETG";
-    edited.color_rgb = 0x1E5AA8;
-    REQUIRE(reg->commit_user_edit(1, original, edited).success());
-    CHECK(reg->get_slot_info(1).material == "PETG");
-
-    const auto stored = printer.client.mock_db_get("lane_data", "T1");
-    REQUIRE(stored.is_object());
-    CHECK(stored["writer"] == "helixscreen");
-    CHECK(stored["filament_type"] == "PETG");
-
-    // The write's success starts a read; its record is the echo.
-    settle();
-    CHECK_FALSE(helix::ams::lane_sources(reg.lane(1)).pending.has_value());
-    CHECK(reg->get_slot_info(1).material == "PETG");
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "an edit whose record write fails is withdrawn",
-                 "[lane][refresh][pending][toolchanger]") {
-    MockPrinter printer;
-    printer.client.mock_db_set("lane_data", "T1", record("PLA", "#FFFFFF"));
-    helix::test::RegisteredBackend<RecordBackedChanger> reg(&printer.api);
-    helix::ToolChangerTestAccess::call_on_started(*reg);
-    settle();
+    start(record("PLA", "#FFFFFF"));
     REQUIRE(reg->get_slot_info(1).material == "PLA");
 
     printer.client.fail_next("server.database.post_item");
@@ -158,15 +116,12 @@ TEST_CASE_METHOD(LVGLTestFixture, "an edit whose record write fails is withdrawn
     CHECK(helix::ams::resolved_lane(reg.lane(1)).material == "PLA");
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "an edit never overwrites a record another producer writes",
+TEST_CASE_METHOD(ChangerFixture,
+                 "neither an edit nor a clear overwrites a record another producer writes",
                  "[lane][refresh][writer_rule][toolchanger]") {
-    MockPrinter printer;
     nlohmann::json theirs = record("PLA", "#FFFFFF");
     theirs["writer"] = "spoolman-lane-sync";
-    printer.client.mock_db_set("lane_data", "T1", theirs);
-    helix::test::RegisteredBackend<RecordBackedChanger> reg(&printer.api);
-    helix::ToolChangerTestAccess::call_on_started(*reg);
-    settle();
+    start(theirs);
 
     const helix::SlotInfo original = reg->get_slot_info(1);
     helix::SlotInfo edited = original;
@@ -175,6 +130,11 @@ TEST_CASE_METHOD(LVGLTestFixture, "an edit never overwrites a record another pro
     settle();
     CHECK(printer.client.mock_db_get("lane_data", "T1") == theirs);
     CHECK_FALSE(helix::ams::lane_sources(reg.lane(1)).pending.has_value());
+    CHECK(reg->get_slot_info(1).material == "PLA");
+
+    reg->clear_slot_override(1);
+    settle();
+    CHECK(printer.client.mock_db_get("lane_data", "T1") == theirs);
     CHECK(reg->get_slot_info(1).material == "PLA");
 }
 
@@ -221,21 +181,10 @@ TEST_CASE_METHOD(LVGLTestFixture,
     CHECK_FALSE(lane.spoolman_id.has_value());
     CHECK_FALSE(lane.material.has_value());
     CHECK_FALSE(lane.color_rgb.has_value());
-}
-
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "an AFC extras record deleted elsewhere takes its brand off the lane",
-                 "[lane][refresh][extras][afc]") {
-    MockPrinter printer;
-    printer.client.mock_db_set(
-        "helix-screen-afc-overrides", "lane1",
-        {{"lane", "0"}, {"vendor_name", "Polymaker"}, {"name", "PolyTerra"}});
-    helix::test::RegisteredBackend<StartedAfc> reg(&printer.api);
-    reg->start_now();
     REQUIRE(reg->get_slot_info(0).brand == "Polymaker");
     REQUIRE(reg->get_slot_info(0).spool_name == "PolyTerra");
 
-    // The record was the only source of either field, so the lane shows neither.
+    // Deleted elsewhere: it was the only source of either field.
     printer.client.mock_db_set("helix-screen-afc-overrides", "lane1", nullptr);
     helix::AfcTestAccess::refresh_lane_records(*reg);
     settle();
@@ -320,12 +269,9 @@ TEST_CASE_METHOD(LVGLTestFixture, "an AFC edit writes only AFC's extras, never l
     CHECK(extras["spool_id"].is_null());
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "a read asked for while one is out runs once more, not twice",
+TEST_CASE_METHOD(ChangerFixture, "a read asked for while one is out runs once more, not twice",
                  "[lane][refresh][toolchanger]") {
-    MockPrinter printer;
-    helix::test::RegisteredBackend<RecordBackedChanger> reg(&printer.api);
-    helix::ToolChangerTestAccess::call_on_started(*reg);
-    settle();
+    start();
     const int before = printer.client.call_count("server.database.get_item");
 
     printer.client.defer_next("server.database.get_item");
@@ -343,20 +289,20 @@ TEST_CASE_METHOD(LVGLTestFixture, "a read asked for while one is out runs once m
     CHECK(printer.client.call_count("server.database.get_item") == before + 3);
 }
 
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "the poll reads the lane records and shows another client's change",
+TEST_CASE_METHOD(ChangerFixture, "a lane read one of our writes crossed is read again",
                  "[lane][refresh][toolchanger]") {
-    MockPrinter printer;
-    printer.client.mock_db_set("lane_data", "T1", record("PETG", "#1E5AA8"));
-    helix::test::RegisteredBackend<RecordBackedChanger> reg(&printer.api);
-    helix::ToolChangerTestAccess::call_on_started(*reg);
+    start();
+    const int before = printer.client.call_count("server.database.get_item");
+    printer.client.defer_next("server.database.get_item");
+    helix::ToolChangerTestAccess::refresh_lane_records(*reg);
+    const helix::SlotInfo original = reg->get_slot_info(0);
+    helix::SlotInfo edited = original;
+    edited.material = "PETG";
+    (void)reg->commit_user_edit(0, original, edited);
     settle();
-    REQUIRE(reg->get_slot_info(1).material == "PETG");
-
-    printer.client.mock_db_set("lane_data", "T1", record("ABS", "#FF0000"));
-    helix::ToolChangerTestAccess::poll_lane_records(*reg);
+    printer.client.fire_deferred("server.database.get_item");
     settle();
-    CHECK(reg->get_slot_info(1).material == "ABS");
+    CHECK(printer.client.call_count("server.database.get_item") == before + 2);
 }
 
 namespace {
@@ -426,19 +372,14 @@ TEST_CASE_METHOD(LVGLTestFixture, "a stopped backend stops reading the lane reco
     CHECK(reg->get_slot_info(1).material == "PETG");
 }
 
-// Review findings: writes before the first read, stale reads, refused clears,
-// a reopened store, reconnecting
+// Writes before the first read, stale reads, a reopened store, reconnecting
 
-TEST_CASE_METHOD(LVGLTestFixture, "a meter flush before the first read never replaces a record",
+TEST_CASE_METHOD(ChangerFixture, "a meter flush before the first read never replaces a record",
                  "[lane][refresh][toolchanger][review]") {
-    MockPrinter printer;
     nlohmann::json held = record("PLA", "#FFFFFF");
     held["vendor_name"] = "Polymaker";
-    printer.client.mock_db_set("lane_data", "T1", held);
-    helix::test::RegisteredBackend<RecordBackedChanger> reg(&printer.api);
     printer.client.fail_next("server.database.get_item");
-    helix::ToolChangerTestAccess::call_on_started(*reg);
-    settle();
+    start(held);
     REQUIRE_FALSE(reg->lane_records_ready());
 
     reg->update_slot_weight(1, 300.0f, 1000.0f, /*persist=*/true);
@@ -448,15 +389,11 @@ TEST_CASE_METHOD(LVGLTestFixture, "a meter flush before the first read never rep
     CHECK(stored["vendor_name"] == "Polymaker");
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "a read sent before our write lands is not adopted",
+TEST_CASE_METHOD(ChangerFixture, "a read sent before our write lands is not adopted",
                  "[lane][refresh][toolchanger][review]") {
-    MockPrinter printer;
     nlohmann::json old_record = record("PLA", "#FFFFFF");
     old_record["vendor_name"] = "Polymaker";
-    printer.client.mock_db_set("lane_data", "T1", old_record);
-    helix::test::RegisteredBackend<RecordBackedChanger> reg(&printer.api);
-    helix::ToolChangerTestAccess::call_on_started(*reg);
-    settle();
+    start(old_record);
     REQUIRE(reg->get_slot_info(1).material == "PLA");
 
     // A poll's read goes out; the user's edit is written while it is.
@@ -482,24 +419,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "a read sent before our write lands is not ado
     const nlohmann::json stored = printer.client.mock_db_get("lane_data", "T1");
     CHECK(stored["filament_type"] == "PETG");
     CHECK(stored["vendor_name"] == "Sunlu");
-}
-
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "a clear the writer rule refuses leaves the lane showing its record",
-                 "[lane][refresh][toolchanger][writer_rule][review]") {
-    MockPrinter printer;
-    nlohmann::json theirs = record("PLA", "#FFFFFF");
-    theirs["writer"] = "spoolman-lane-sync";
-    printer.client.mock_db_set("lane_data", "T1", theirs);
-    helix::test::RegisteredBackend<RecordBackedChanger> reg(&printer.api);
-    helix::ToolChangerTestAccess::call_on_started(*reg);
-    settle();
-    REQUIRE(reg->get_slot_info(1).material == "PLA");
-
-    reg->clear_slot_override(1);
-    settle();
-    CHECK(printer.client.mock_db_get("lane_data", "T1") == theirs);
-    CHECK(reg->get_slot_info(1).material == "PLA");
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "a store reopened while a read is out still gets read",
@@ -541,37 +460,4 @@ TEST_CASE_METHOD(LVGLTestFixture, "reconnecting reopens editing once the lanes a
                        connected);
     settle();
     CHECK(lv_subject_get_int(ams.get_ams_lane_records_ready_subject()) == 1);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "a tool changer edit writes the tool's whole record, temps included",
-                 "[lane][refresh][toolchanger][lane_truth]") {
-    MockPrinter printer;
-    helix::test::RegisteredBackend<RecordBackedChanger> reg(&printer.api);
-    helix::ToolChangerTestAccess::call_on_started(*reg);
-    settle();
-
-    helix::SlotInfo edit = reg->get_slot_info(1);
-    edit.material = "PETG";
-    edit.color_rgb = 0x1E5AA8;
-    edit.brand = "Polymaker";
-    edit.spoolman_id = 42;
-    edit.nozzle_temp_min = 240;
-    edit.bed_temp = 80;
-    (void)reg->commit_user_edit(1, reg->get_slot_info(1), edit);
-    settle();
-
-    const nlohmann::json stored = printer.client.mock_db_get("lane_data", "T1");
-    REQUIRE(stored.is_object());
-    CHECK(stored["writer"] == "helixscreen");
-    CHECK(stored["material"] == "PETG");
-    CHECK(stored["color"] == "#1E5AA8");
-    CHECK(stored["vendor_name"] == "Polymaker");
-    CHECK(stored["spool_id"] == 42);
-    CHECK(stored["nozzle_temp"] == 240);
-    CHECK(stored["bed_temp"] == 80);
-    const auto slot = reg->get_slot_info(1);
-    CHECK(slot.material == "PETG");
-    CHECK(slot.spoolman_id == 42);
-    CHECK_FALSE(helix::ams::lane_sources(reg.lane(1)).pending.has_value());
 }

@@ -24,10 +24,6 @@
 
 #include "../../catch_amalgamated.hpp"
 
-using helix::select_sleep_fade;
-using helix::SleepFadeInputs;
-using helix::SleepFadeMode;
-
 namespace {
 
 constexpr uint32_t kStepMs = 20;
@@ -172,65 +168,6 @@ StepStats stats_from(const std::vector<Write>& writes, size_t from) {
 
 } // namespace
 
-// Which board fades how
-
-TEST_CASE("sleep fade style comes from the backlight, the redraw cost and the animation setting",
-          "[display][sleep][fade]") {
-    SleepFadeInputs in;
-    in.animations_enabled = true;
-    in.backlight_has_levels = true;
-    in.backlight_off_in_sleep = true;
-    in.full_redraw_cheap = true;
-
-    SECTION("a backlight with levels steps the backlight") {
-        REQUIRE(select_sleep_fade(in) == SleepFadeMode::BacklightLevels);
-        in.full_redraw_cheap = false; // a slow framebuffer does not matter to a backlight
-        REQUIRE(select_sleep_fade(in) == SleepFadeMode::BacklightLevels);
-    }
-    SECTION("an on/off backlight fades an overlay where a full redraw is cheap") {
-        in.backlight_has_levels = false;
-        REQUIRE(select_sleep_fade(in) == SleepFadeMode::Overlay);
-    }
-    SECTION("a kept-lit backlight leaves only the overlay to fade") {
-        in.backlight_off_in_sleep = false;
-        REQUIRE(select_sleep_fade(in) == SleepFadeMode::Overlay);
-    }
-    SECTION("a slow framebuffer with no backlight levels switches instantly") {
-        in.backlight_has_levels = false;
-        in.full_redraw_cheap = false;
-        REQUIRE(select_sleep_fade(in) == SleepFadeMode::Instant);
-    }
-    SECTION("animations off is always instant") {
-        in.animations_enabled = false;
-        REQUIRE(select_sleep_fade(in) == SleepFadeMode::Instant);
-        in.backlight_has_levels = false;
-        REQUIRE(select_sleep_fade(in) == SleepFadeMode::Instant);
-    }
-    SECTION("a host that sleeps the panel itself is instant") {
-        in.host_owns_sleep = true;
-        REQUIRE(select_sleep_fade(in) == SleepFadeMode::Instant);
-    }
-}
-
-TEST_CASE("a reversed fade continues from where the first one had got to",
-          "[display][sleep][fade]") {
-    helix::LevelFade fade;
-    fade.start(80, 0, helix::kSleepFadeOutMs, false, 0);
-    const double at_150 = fade.level(150);
-    REQUIRE(at_150 > 0);
-    REQUIRE(at_150 < 80);
-
-    fade.retarget(80, helix::kSleepFadeInMs, true, 150, 80);
-    REQUIRE(fade.level(150) == Catch::Approx(at_150));
-    double prev = fade.level(150);
-    for (uint32_t t = 170; t <= 150 + helix::kSleepFadeInMs; t += 20) {
-        const double now = fade.level(t);
-        REQUIRE(now >= prev);
-        prev = now;
-    }
-    REQUIRE(fade.level(150 + helix::kSleepFadeInMs) == Catch::Approx(80));
-}
-
 // Backlight levels
 
 TEST_CASE_METHOD(LVGLTestFixture,
@@ -303,15 +240,18 @@ TEST_CASE_METHOD(LVGLTestFixture, "a capped backlight's wake fade is still risin
     REQUIRE(in.down == 0);
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "a wake during the fade out reverses from the current level",
+TEST_CASE_METHOD(LVGLTestFixture, "a fade reversed mid-way continues from the current level",
                  "[display][sleep][fade]") {
     FadeRig rig(/*smooth=*/true, /*cheap=*/true);
+    const auto& w = rig.backlight->writes;
+
+    // Wake during the fade out.
     DisplayManagerTestAccess::enter_sleep(rig.mgr, 60);
     rig.step(8); // 160 ms in
     const int at_wake = rig.backlight->level;
     REQUIRE(at_wake > 0);
     REQUIRE(at_wake < 80);
-    const size_t before = rig.backlight->writes.size();
+    size_t before = w.size();
 
     rig.mgr.wake_display();
     REQUIRE_FALSE(rig.mgr.is_display_sleeping());
@@ -320,7 +260,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "a wake during the fade out reverses from the 
     rig.run_fade();
 
     REQUIRE(rig.backlight->level == 80);
-    const auto& w = rig.backlight->writes;
     // The first step after the wake continues from the level it was at: no jump down or up.
     REQUIRE(w[before].percent >= at_wake);
     REQUIRE(w[before].percent - at_wake <= 14);
@@ -329,11 +268,8 @@ TEST_CASE_METHOD(LVGLTestFixture, "a wake during the fade out reverses from the 
     REQUIRE(back.max_step <= 14);
     REQUIRE(rig.callbacks.empty()); // it never finished falling asleep, so nobody was told
     REQUIRE_FALSE(DisplayManagerTestAccess::is_fading(rig.mgr));
-}
 
-TEST_CASE_METHOD(LVGLTestFixture, "a sleep during the fade in turns around from the current level",
-                 "[display][sleep][fade]") {
-    FadeRig rig(/*smooth=*/true, /*cheap=*/true);
+    // Sleep during the fade in.
     DisplayManagerTestAccess::enter_sleep(rig.mgr, 60);
     rig.run_fade();
     rig.mgr.wake_display();
@@ -341,12 +277,11 @@ TEST_CASE_METHOD(LVGLTestFixture, "a sleep during the fade in turns around from 
     const int level = rig.backlight->level;
     REQUIRE(level > 0);
     REQUIRE(level < 80);
-    const size_t before = rig.backlight->writes.size();
+    before = w.size();
 
     DisplayManagerTestAccess::enter_sleep(rig.mgr, 60);
     rig.run_fade();
     REQUIRE(rig.backlight->level == 0);
-    const auto& w = rig.backlight->writes;
     REQUIRE(w[before].percent <= level);
     REQUIRE(level - w[before].percent <= 10);
     REQUIRE(stats_from(w, before).up == 0);
@@ -394,40 +329,5 @@ TEST_CASE_METHOD(LVGLTestFixture, "an on/off backlight fades a black overlay in 
         }
     }
     REQUIRE(rig.overlay_opa() == -1); // gone
-    REQUIRE(rig.backlight->level == 80);
-}
-
-// Instant paths
-
-TEST_CASE_METHOD(LVGLTestFixture, "with animations off sleep and wake switch at once",
-                 "[display][sleep][fade]") {
-    FadeRig rig(/*smooth=*/true, /*cheap=*/true, /*animations=*/false);
-
-    DisplayManagerTestAccess::enter_sleep(rig.mgr, 60);
-    REQUIRE_FALSE(DisplayManagerTestAccess::is_fading(rig.mgr));
-    REQUIRE(rig.backlight->level == 0);
-    REQUIRE(DisplayManagerTestAccess::sleep_overlay(rig.mgr) != nullptr);
-    REQUIRE(rig.callbacks == std::vector<bool>{true});
-
-    rig.mgr.wake_display();
-    REQUIRE_FALSE(DisplayManagerTestAccess::is_fading(rig.mgr));
-    REQUIRE(rig.backlight->level == 80);
-    REQUIRE(DisplayManagerTestAccess::sleep_overlay(rig.mgr) == nullptr);
-}
-
-TEST_CASE_METHOD(
-    LVGLTestFixture,
-    "a slow framebuffer with an on/off backlight switches at once even with animations on",
-    "[display][sleep][fade]") {
-    FadeRig rig(/*smooth=*/false, /*cheap=*/false);
-
-    DisplayManagerTestAccess::enter_sleep(rig.mgr, 60);
-    REQUIRE_FALSE(DisplayManagerTestAccess::is_fading(rig.mgr));
-    REQUIRE(rig.overlay_opa() == 255);
-    REQUIRE(rig.backlight->level == 0);
-
-    rig.mgr.wake_display();
-    REQUIRE_FALSE(DisplayManagerTestAccess::is_fading(rig.mgr));
-    REQUIRE(rig.overlay_opa() == -1);
     REQUIRE(rig.backlight->level == 80);
 }

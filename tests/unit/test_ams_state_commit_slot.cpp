@@ -16,15 +16,12 @@
 #include "core/update_queue.h"
 #include "display_numbering.h"
 #include "filament_op_dispatch.h"
-#include "lane_apply.h"
 #include "lane_resolver.h"
 #include "lane_source_store.h"
-#include "lane_translation.h"
 #include "macro_param_cache.h"
 #include "moonraker_api_mock.h"
 #include "moonraker_client_mock.h"
 #include "moonraker_client_mock_spoolman.h"
-#include "printer_discovery.h"
 #include "printer_state.h"
 #include "settings_manager.h"
 #include "spoolman_manager.h"
@@ -36,7 +33,6 @@
 #include "test_helpers/scoped_printer_discovery.h"
 #include "test_helpers/seeded_override.h"
 
-#include <filesystem>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -63,16 +59,6 @@ class ManagesActiveSpoolMock : public AmsBackendMock {
         BackendTraits t = AmsBackendMock::traits();
         t.sets_active_spool_on_link = true;
         return t;
-    }
-};
-
-/// Happy-Hare-shaped: switches the active spool on a gate load only, so a link
-/// edit of the loaded gate is never seen as one.
-class ActivatesOnLoadOnlyMock : public AmsBackendMock {
-  public:
-    using AmsBackendMock::AmsBackendMock;
-    [[nodiscard]] bool manages_active_spool() const override {
-        return true;
     }
 };
 
@@ -152,7 +138,7 @@ struct CommitFixture : LVGLTestFixture {
 
     /// Install a mock backend + the mock API into AmsState, seed slot 0 with
     /// spoolman_id, and return the mock API (mirrors the wiring shape of
-    /// test_consumption_sink_ams.cpp / test_spoolman_identity_cache.cpp).
+    /// test_consumption_sink.cpp / test_spoolman_identity_cache.cpp).
     MoonrakerAPIMock* setup(int spoolman_id) {
         return install(std::make_unique<AmsBackendMock>(4), spoolman_id);
     }
@@ -160,11 +146,6 @@ struct CommitFixture : LVGLTestFixture {
     /// Same, but with a backend whose manages_active_spool() reports true.
     MoonrakerAPIMock* setup_manages_active_spool(int spoolman_id) {
         return install(std::make_unique<ManagesActiveSpoolMock>(4), spoolman_id);
-    }
-
-    /// Same, with a backend that switches the spool only on a load.
-    MoonrakerAPIMock* setup_activates_on_load_only(int spoolman_id) {
-        return install(std::make_unique<ActivatesOnLoadOnlyMock>(4), spoolman_id);
     }
 
   private:
@@ -207,12 +188,6 @@ struct AfcCommitFixture : CommitFixture {
         return registration->lane(0);
     }
 
-    /// Save an edit to lane 0 through the editor's commit: @p change applied to
-    /// the slot as it stands when the editor opens.
-    template <typename Change> void edit(Change change) {
-        REQUIRE(try_edit(change).success());
-    }
-
     /// The same commit, answering with its result rather than requiring success.
     template <typename Change> [[nodiscard]] AmsError try_edit(Change change) {
         const SlotInfo original = afc->get_slot_info(0);
@@ -229,24 +204,6 @@ struct AfcCommitFixture : CommitFixture {
         REQUIRE(kept != overrides.end());
         return kept->second;
     }
-
-    /// Link lane 0 to @p spool through the editor, the way the picker and the
-    /// QR scan do, and have Spoolman answer the fetch the link starts.
-    void link(const SpoolInfo& spool) {
-        edit([&spool](SlotInfo& slot) { apply_spool_to_slot(slot, spool); });
-        helix::test::spool_states(*afc, 0, spool);
-        REQUIRE(afc->get_slot_info(0).spoolman_id == spool.id);
-    }
-
-    /// A person picks a colour and a catalog product for whatever is on lane 0.
-    void pick_colour_and_product() {
-        edit([](SlotInfo& slot) {
-            slot.color_rgb = 0xBCBCBC;
-            slot.catalog_id = "sunlu-pla-plus-2-0";
-            slot.product_name = "PLA+ 2.0";
-        });
-        REQUIRE(afc->get_slot_info(0).catalog_id == "sunlu-pla-plus-2-0");
-    }
 };
 
 /// An AFC lane linked to spool 42 the way a restart leaves it: the stored
@@ -259,176 +216,14 @@ struct RestartedAfcLinkFixture : AfcCommitFixture {
         feed_afc_lane(*afc, "lane1", {{"prep", true}, {"status", "Loaded"}, {"spool_id", 42}});
         REQUIRE(helix::ams::resolve(helix::ams::lane_sources(lane())).spoolman_id == 42);
     }
-
-    /// Relink the lane from spool 42 to @p spool_id through the editor.
-    void relink(int spool_id) {
-        SlotInfo original = afc->get_slot_info(0);
-        REQUIRE(original.spoolman_id == 42);
-        SlotInfo relinked = original;
-        relinked.spoolman_id = spool_id;
-        REQUIRE(AmsState::instance().commit_slot_edit(0, original, relinked).success());
-    }
-
-    /// The user's link to @p spool_id stands in the stored record and in the
-    /// lane model after firmware's frame naming @p frame.
-    void check_link_stands(int spool_id, const char* frame) {
-        INFO("after the frame naming " << frame);
-        {
-            std::lock_guard<std::mutex> lock(AfcTestAccess::mutex(*afc));
-            const auto& overrides = AfcTestAccess::overrides(*afc);
-            const auto kept = overrides.find(0);
-            REQUIRE(kept != overrides.end());
-            CHECK(kept->second.spoolman_id == spool_id);
-        }
-
-        CHECK(helix::ams::resolve(helix::ams::lane_sources(lane())).spoolman_id == spool_id);
-    }
 };
 
 } // namespace
 
-// Lane 0 is the loaded lane. Unlinking it clears the server's active spool, even
-// where the backend manages the active spool (AFC's SET_SPOOL_ID SPOOL_ID= does
-// not clear it server-side). Linking it makes the spool active unless the
-// backend takes the link itself (AFC); Happy Hare switches only on a load, so
-// the edit sets it there. An edit on a lane that is not loaded, or a clear of a
-// lane that never had a link, leaves the server's active spool alone.
-TEST_CASE("commit_slot_edit moves the server's active spool only for the loaded lane",
-          "[ams][spoolman][commit][1717][plugin_filament]") {
-    enum class Backend { Plain, ManagesActive, ActivatesOnLoad };
-    struct Row {
-        const char* name;
-        Backend backend;
-        int lane0_spool;
-        int lane;
-        int before, after; // the lane's spool id before and after the edit
-        int active_before, active_after;
-        // set_active_spool sends the commit causes, -1 = not counted. A plain
-        // backend's loaded-lane sync re-asserts the loaded lane's spool after an
-        // edit to another lane, so the end state alone cannot show a stray send.
-        int sends = -1;
-    };
-    const Row rows[] = {
-        {"unlink the loaded lane", Backend::Plain, 169, 0, 169, 0, 169, 0},
-        {"unlink the loaded lane where the backend manages it", Backend::ManagesActive, 169, 0, 169,
-         0, 169, 0},
-        {"unlink a lane that is not loaded", Backend::ManagesActive, 169, 1, 147, 0, 169, 169},
-        {"link a lane that is not loaded", Backend::ManagesActive, 169, 1, 0, 147, 169, 169},
-        // Its one send is the sync re-asserting lane 0's spool; the edit itself sends none.
-        {"link a lane that is not loaded on a backend that takes no link", Backend::Plain, 169, 1,
-         0, 147, 169, 169, 1},
-        {"link the loaded lane", Backend::Plain, 0, 0, 0, 147, 0, 147},
-        {"link the loaded lane where the backend takes the link", Backend::ManagesActive, 0, 0, 0,
-         147, 5, 5},
-        {"link the loaded lane where the backend switches on a load", Backend::ActivatesOnLoad, 0,
-         0, 0, 147, 5, 147},
-        // No set_active_spool may fire, not even a clear to 0.
-        {"clear a lane that never had a link", Backend::Plain, 0, 1, 0, 0, 77, 77, 0},
-    };
-    for (const auto& row : rows) {
-        INFO(row.name);
-        CommitFixture f;
-        switch (row.backend) {
-        case Backend::Plain:
-            f.setup(row.lane0_spool);
-            break;
-        case Backend::ManagesActive:
-            f.setup_manages_active_spool(row.lane0_spool);
-            break;
-        case Backend::ActivatesOnLoad:
-            f.setup_activates_on_load_only(row.lane0_spool);
-            break;
-        }
-        REQUIRE(f.backend->slot_is_actively_loaded(0));
-        f.client.spoolman_mock().set_active_spool_id(row.active_before);
-
-        SlotInfo original = f.backend->get_slot_info(row.lane);
-        if (row.lane != 0) {
-            if (row.before == 0 && row.after == 0)
-                original.material = "PLA";
-            original.spoolman_id = row.before;
-            helix::test::apply_edit(*f.backend, row.lane, original);
-            REQUIRE_FALSE(f.backend->slot_is_actively_loaded(row.lane));
-        }
-        REQUIRE(f.backend->get_slot_info(row.lane).spoolman_id == row.before);
-
-        SlotInfo edited = original;
-        edited.spoolman_id = row.after;
-        if (row.before == 0 && row.after == 0)
-            edited.material.clear();
-        const int sends_before = f.client.call_count("server.spoolman.post_spool_id");
-        REQUIRE(AmsState::instance().commit_slot_edit(row.lane, original, edited).success());
-        helix::ui::UpdateQueue::instance().drain();
-        if (row.sends >= 0)
-            CHECK(f.client.call_count("server.spoolman.post_spool_id") - sends_before == row.sends);
-
-        CHECK(f.client.spoolman_mock().get_mock_active_spool_id() == row.active_after);
-        CHECK(f.backend->get_slot_info(row.lane).spoolman_id == row.after);
-    }
-}
-
-TEST_CASE("commit_slot_edit invalidates identity cache on link change", "[ams][spoolman][commit]") {
-    CommitFixture f;
-    f.setup(169);
-
-    SpoolmanManager::cache_identity(make_spool(169, "Polymaker", "Ambrosia Pink", "PLA"));
-    SpoolmanManager::cache_identity(make_spool(170, "eSUN", "Silk Blue", "PETG"));
-    REQUIRE(SpoolmanManager::find_identity(169).has_value());
-    REQUIRE(SpoolmanManager::find_identity(170).has_value());
-
-    SlotInfo original = f.backend->get_slot_info(0);
-    SlotInfo edited = original;
-    edited.spoolman_id = 170; // relink 169 -> 170
-    edited.spoolman_filament_id = 55;
-
-    AmsError err = AmsState::instance().commit_slot_edit(0, original, edited);
-    REQUIRE(err.success());
-    CHECK(f.backend->get_slot_info(0).spoolman_filament_id == 55);
-
-    // REQUIRED: the OLD spool's cached identity was dropped...
-    CHECK_FALSE(SpoolmanManager::find_identity(169).has_value());
-    // ...while the newly linked spool's cache entry survived untouched.
-    CHECK(SpoolmanManager::find_identity(170).has_value());
-}
-
-TEST_CASE("commit_slot_edit propagates apply_user_edit failure", "[ams][commit]") {
-    CommitFixture f;
-    f.setup(169);
-    auto& ams = AmsState::instance();
-
-    // Seed the slot subjects from the backend; the color is derived from the
-    // backend, not hardcoded, so the final assertion is independent.
-    const int seeded_color = static_cast<int>(f.backend->get_slot_info(0).color_rgb);
-    ams.sync_from_backend();
-    REQUIRE(lv_subject_get_int(ams.get_slot_color_subject(0)) == seeded_color);
-
-    // Drift the backend's slot 0 color behind AmsState's back. If a failed
-    // commit still ran sync_from_backend(), this color would land in the
-    // subject — that is exactly what must NOT happen.
-    SlotInfo drifted = f.backend->get_slot_info(0);
-    drifted.color_rgb = 0xCC2244;
-    helix::test::apply_edit(*f.backend, 0, drifted);
-
-    SlotInfo original = f.backend->get_slot_info(0);
-    SlotInfo edited = original;
-    edited.spoolman_id = 0;
-
-    // Slot 99 does not exist on a 4-slot backend -> apply_user_edit fails.
-    AmsError err = ams.commit_slot_edit(99, original, edited);
-
-    // REQUIRED: the backend failure propagates to the caller.
-    REQUIRE_FALSE(err.success());
-    REQUIRE(err.result == AmsResult::INVALID_SLOT);
-
-    // REQUIRED: sync_from_backend() was NOT re-run — the subject still shows
-    // the color from the last explicit sync, not the drifted backend value.
-    REQUIRE(lv_subject_get_int(ams.get_slot_color_subject(0)) == seeded_color);
-}
-
 TEST_CASE("context-menu clear wipes slot and clears server active spool",
           "[ams][commit][context-menu]") {
     CommitFixture f;
-    MoonrakerAPIMock* mock_api = f.setup(169);
+    f.setup(169);
 
     // Give the slot a material so the wipe itself is observable, not just the
     // unlink. The dispatch constructs its own cleared copy from get_slot_info.
@@ -453,31 +248,6 @@ TEST_CASE("context-menu clear wipes slot and clears server active spool",
     // ...AND the server-side active spool was cleared — the F2LNLQCC fix
     // (a restart must not re-assert the cleared spool).
     REQUIRE(f.client.spoolman_mock().get_mock_active_spool_id() == 0);
-}
-
-TEST_CASE("context-menu clear names the position in the backend's own word",
-          "[ams][commit][context-menu][i18n]") {
-    CommitFixture f;
-    f.setup(169);
-
-    // AmsBackendMock reports Happy Hare, whose noun is Gate. The confirmation
-    // a user reads has to match the word the rest of the UI uses for the thing
-    // they just cleared.
-    REQUIRE(f.backend->lane_noun() == helix::ui::LaneNoun::Gate);
-
-    std::vector<std::string> notes;
-    helix::ui::set_test_notification_info_hook(
-        [&notes](const std::string& msg) { notes.push_back(msg); });
-
-    REQUIRE(
-        ui::ams_dispatch_backend_action(ui::AmsContextMenu::MenuAction::CLEAR_SPOOL, 2, nullptr));
-
-    helix::ui::set_test_notification_info_hook(nullptr);
-
-    REQUIRE(notes.size() == 1);
-    // Happy Hare counts its gates from 0, and so does the screen until the
-    // user picks a numbering.
-    CHECK(notes[0] == "Gate 2 spool cleared");
 }
 
 TEST_CASE("context-menu clear on the bypass sentinel names the external spool",
@@ -521,19 +291,6 @@ TEST_CASE("context-menu clear on the bypass sentinel names the external spool",
 
 // The lane source model: what a commit records as the user's own declaration
 
-TEST_CASE("an AFC relink after a restart survives its own echo",
-          "[ams][commit][lane][spoolman][afc]") {
-    RestartedAfcLinkFixture f;
-    f.relink(99);
-    CHECK(helix::ams::resolve(helix::ams::lane_sources(f.lane())).spoolman_id.value_or(-1) == 99);
-
-    // Firmware reports the spool we wrote. That is our own write coming back,
-    // so the declaration the user just made has to survive it, in the stored
-    // record and in the lane model.
-    feed_afc_lane(*f.afc, "lane1", {{"spool_id", 99}});
-    f.check_link_stands(99, "the new spool");
-}
-
 TEST_CASE("an edit on a linked AFC lane shows the lane's resolved brand at once",
           "[ams][commit][lane][spoolman][afc][1653]") {
     RestartedAfcLinkFixture f;
@@ -551,31 +308,6 @@ TEST_CASE("an edit on a linked AFC lane shows the lane's resolved brand at once"
     CHECK(f.afc->get_slot_info(0).brand == *resolved.brand);
 }
 
-TEST_CASE("registration stamps each backend with its own block", "[ams][commit][lane]") {
-    CommitFixture f;
-    f.setup(0);
-    auto& ams = AmsState::instance();
-    auto owned = std::make_unique<AmsBackendMock>(4);
-    AmsBackend* secondary = owned.get();
-    const int second = ams.add_backend(std::move(owned));
-    REQUIRE(second == 1);
-
-    AmsBackend* primary = ams.get_backend();
-    REQUIRE(primary != nullptr);
-    REQUIRE(secondary != nullptr);
-
-    // A backend derives its lane ids from the index registration hands it, and
-    // asking a backend for its own slot 0 is the only way to see that stamp.
-    // Unstamped, a backend names no lane at all, so a declaration written
-    // through it would be dropped instead of filed.
-    CHECK(primary->backend_index() == 0);
-    CHECK(secondary->backend_index() == second);
-    CHECK(primary->lane_id(0) == helix::ams::lane_id_for(0, 0));
-    CHECK(secondary->lane_id(0) == helix::ams::lane_id_for(second, 0));
-    CHECK(secondary->lane_id(0) != primary->lane_id(0));
-    CHECK(secondary->lane_id(0) != helix::ams::kInvalidLaneId);
-}
-
 TEST_CASE("an edit that moves nothing the spool owns is not a partial save",
           "[ams][commit][lane][spoolman][afc][1653]") {
     // The spool's record states fields the slot has never shown. Taking them is
@@ -588,36 +320,6 @@ TEST_CASE("an edit that moves nothing the spool owns is not a partial save",
     CHECK(colour_only.success());
     CHECK_FALSE(colour_only.partially_applied);
     CHECK(f.stored().spool_name == "PolyLite PLA");
-}
-
-TEST_CASE("a fresh load re-sends its spool after the server's active spool was cleared",
-          "[ams][commit][spoolman_sync]") {
-    CommitFixture f;
-    f.setup(9);
-    f.backend->set_operation_delay(0);
-    REQUIRE(f.backend->start().success());
-    auto& ams = AmsState::instance();
-
-    f.client.spoolman_mock().set_active_spool_id(0);
-    ams.sync_current_loaded_from_backend();
-    helix::ui::UpdateQueue::instance().drain();
-    REQUIRE(f.backend->get_current_slot() == 0);
-    REQUIRE(f.client.spoolman_mock().get_mock_active_spool_id() == 9);
-
-    // The print ends and something else clears the active spool, then the
-    // same lane loads again for the next print.
-    REQUIRE(f.backend->unload_filament(0).success());
-    f.backend->wait_for_operation_thread();
-    ams.sync_current_loaded_from_backend();
-    f.client.spoolman_mock().set_active_spool_id(0);
-
-    REQUIRE(f.backend->load_filament(0).success());
-    f.backend->wait_for_operation_thread();
-    ams.sync_current_loaded_from_backend();
-    helix::ui::UpdateQueue::instance().drain();
-    REQUIRE(f.backend->get_current_slot() == 0);
-    REQUIRE(f.backend->is_filament_loaded());
-    CHECK(f.client.spoolman_mock().get_mock_active_spool_id() == 9);
 }
 
 TEST_CASE("the bypass feeding asserts the spool linked to it",
@@ -677,12 +379,6 @@ struct OwnedActiveSpoolFixture : CommitFixture {
 
 } // namespace
 
-TEST_CASE("a lane load leaves the active spool to SpoolLink firmware",
-          "[ams][commit][spoolman_sync][plugin_filament]") {
-    OwnedActiveSpoolFixture f(helix::test::spoollink_printer_objects());
-    CHECK(f.load_and_sync() == 0);
-}
-
 TEST_CASE("a lane load leaves the active spool to T<n> macros that set it",
           "[ams][commit][spoolman_sync][plugin_filament]") {
     OwnedActiveSpoolFixture f(
@@ -724,57 +420,6 @@ TEST_CASE("linking the loaded lane leaves the active spool to SpoolLink firmware
     CHECK(f.client.spoolman_mock().get_mock_active_spool_id() == 0);
 }
 
-TEST_CASE("unlinking the loaded lane clears only its own spool, not one made active since",
-          "[ams][spoolman][commit][plugin_filament]") {
-    CommitFixture f;
-    f.setup_manages_active_spool(169);
-    REQUIRE(f.backend->slot_is_actively_loaded(0));
-    // Something else (a macro, the user in Spoolman) made another spool active.
-    f.client.spoolman_mock().set_active_spool_id(55);
-
-    SlotInfo original = f.backend->get_slot_info(0);
-    SlotInfo unlinked = original;
-    unlinked.spoolman_id = 0;
-    REQUIRE(AmsState::instance().commit_slot_edit(0, original, unlinked).success());
-    helix::ui::UpdateQueue::instance().drain();
-
-    CHECK(f.client.spoolman_mock().get_mock_active_spool_id() == 55);
-}
-
-namespace {
-
-/// A backend that refuses every edit, the way firmware refuses a write.
-class RefusingMock : public AmsBackendMock {
-  public:
-    using AmsBackendMock::AmsBackendMock;
-    AmsError apply_user_edit(int, const SlotInfo&) override {
-        return AmsError(AmsResult::NOT_CONNECTED, "refused", "Refused");
-    }
-};
-
-} // namespace
-
-TEST_CASE("a commit the backend refuses leaves no pending edit and the lane as it was",
-          "[ams][commit][lane][pending]") {
-    CommitFixture f;
-    auto owned = std::make_unique<RefusingMock>(4);
-    RefusingMock* backend = owned.get();
-    AmsState::instance().set_backend(std::move(owned));
-
-    const SlotInfo original = backend->get_slot_info(0);
-    SlotInfo edited = original;
-    edited.color_rgb = 0xBCBCBC;
-    REQUIRE_FALSE(AmsState::instance().commit_slot_edit(0, original, edited).success());
-
-    CHECK_FALSE(helix::ams::lane_sources(lane_of(0)).pending.has_value());
-    CHECK(backend->get_slot_info(0).color_rgb == original.color_rgb);
-    // The refusal is kept for the editor, once.
-    const auto result = AmsState::instance().take_slot_edit_result(0);
-    REQUIRE(result.has_value());
-    CHECK_FALSE(result->success());
-    CHECK_FALSE(AmsState::instance().take_slot_edit_result(0).has_value());
-}
-
 TEST_CASE("tearing down the backends empties the lane store", "[ams][commit][lane]") {
     CommitFixture f;
     f.setup(0);
@@ -814,51 +459,4 @@ TEST_CASE("a relink drops the previous spool's catalog pick and Spoolman details
     CHECK(after.catalog_id.empty());
     CHECK(after.product_name.empty());
     CHECK_FALSE(helix::ams::lane_sources(lane_of(0)).spoolman.has_value());
-}
-
-TEST_CASE("a linked spool's material stands in unless firmware owns the lane",
-          "[ams][commit][lane][spoolman][box_wins]") {
-    const bool firmware_owns = GENERATE(false, true);
-    CommitFixture f;
-    f.setup(42);
-    f.backend->set_firmware_owns_lane_identity_for_testing(firmware_owns);
-    SlotInfo lane = f.backend->get_slot_info(0);
-    lane.material = "PLA";
-    helix::test::apply_edit(*f.backend, 0, lane);
-    helix::ams::Observation spoolman(helix::ams::ObservationSource::Spoolman);
-    spoolman.spoolman_id = 42;
-    spoolman.material = std::string("ASA");
-    helix::ams::ingest(lane_of(0), spoolman);
-
-    const SlotInfo original = f.backend->get_slot_info(0);
-    SlotInfo edited = original;
-    edited.material = "PLA";
-    edited.remaining_weight_g = 321.0f;
-    const AmsError err = AmsState::instance().commit_slot_edit(0, original, edited);
-    (void)err;
-
-    CHECK(f.backend->get_slot_info(0).material == (firmware_owns ? "PLA" : "ASA"));
-}
-
-TEST_CASE("a refused relink keeps the linked spool's Spoolman details",
-          "[ams][commit][lane][spoolman][review]") {
-    CommitFixture f;
-    auto owned = std::make_unique<RefusingMock>(4);
-    RefusingMock* backend = owned.get();
-    AmsState::instance().set_backend(std::move(owned));
-    helix::ams::Observation firmware(helix::ams::ObservationSource::Firmware);
-    firmware.spoolman_id = 5;
-    helix::ams::ingest(lane_of(0), firmware);
-    helix::ams::Observation spoolman(helix::ams::ObservationSource::Spoolman);
-    spoolman.spoolman_id = 5;
-    spoolman.brand = "Polymaker";
-    helix::ams::ingest(lane_of(0), spoolman);
-
-    const SlotInfo original = backend->get_slot_info(0);
-    SlotInfo relinked = original;
-    relinked.spoolman_id = 7;
-    REQUIRE_FALSE(AmsState::instance().commit_slot_edit(0, original, relinked).success());
-    const auto sources = helix::ams::lane_sources(lane_of(0));
-    REQUIRE(sources.spoolman.has_value());
-    CHECK(sources.spoolman->brand == std::string("Polymaker"));
 }

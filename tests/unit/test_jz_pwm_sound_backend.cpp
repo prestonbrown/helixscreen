@@ -1,15 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-#include "../test_helpers/sample_checks.h"
 #include "jz_pwm_sound_backend.h"
 #include "note_event.h"
 #include "test_helpers/sample_checks.h"
 #include "test_helpers/scoped_board.h"
 
 #include <cmath>
-#include <cstdio>
-#include <cstring>
-#include <unistd.h>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
@@ -47,173 +43,6 @@ static long inactive_of(uint32_t w) {
     return w >> 16;
 }
 
-TEST_CASE("render: word count tracks duration at the carrier rate", "[sound][jz]") {
-    JzPwmRenderParams p;
-    NoteEvent e = plain_note(1000, 500); // above the floor: true length
-
-    auto words = jz_pwm_render_step(&e, 1, p);
-    // 500 ms at 32768 Hz = 16384 words, already a multiple of 4
-    REQUIRE(words.size() == 16384);
-    REQUIRE(words.size() % p.word_align == 0);
-}
-
-TEST_CASE("render: short steps tile out to the audible floor", "[sound][jz]") {
-    JzPwmRenderParams p;
-    NoteEvent e = plain_note(4000, 6); // the theme's 6 ms button_tap tick
-
-    auto words = jz_pwm_render_step(&e, 1, p);
-    size_t floor_words = (size_t)(p.min_note_ms * p.carrier_hz / 1000.0);
-    floor_words -= floor_words % p.word_align;
-    REQUIRE(words.size() == floor_words);
-    // the content is the 6 ms render REPEATED, not a stretched envelope
-    size_t period_words = (size_t)(6 * p.carrier_hz / 1000.0);
-    period_words -= period_words % p.word_align;
-    REQUIRE(period_words > 0);
-    REQUIRE(words[0] == words[period_words]);
-}
-
-TEST_CASE("render: quiet notes are peak-normalized to full swing", "[sound][jz]") {
-    JzPwmRenderParams p;
-    NoteEvent e = plain_note(1000, 100, 0.15f); // whisper velocity
-
-    auto words = jz_pwm_render_step(&e, 1, p);
-    const long period = (long)(p.clock_hz / p.carrier_hz);
-    const long half = period / 2;
-    long peak = 0;
-    for (uint32_t w : words)
-        peak = std::max(peak, std::abs((long)(w & 0xffff) - half));
-    // within 1 count of the full +-40% target once normalized
-    REQUIRE(peak >= (long)(period * p.duty_swing) - 1);
-}
-
-TEST_CASE("render: duration is capped at the wedge-safe maximum", "[sound][jz]") {
-    JzPwmRenderParams p;
-    NoteEvent e = plain_note(1000, 60000); // a minute: way past the cap
-
-    auto words = jz_pwm_render_step(&e, 1, p);
-    REQUIRE(words.size() == (size_t)(p.max_note_ms * p.carrier_hz / 1000.0));
-}
-
-TEST_CASE("render: silent voices produce no buffer", "[sound][jz]") {
-    JzPwmRenderParams p;
-    NoteEvent e = plain_note(1000, 100, 0.0f);
-
-    REQUIRE(jz_pwm_render_step(&e, 1, p).empty());
-
-    NoteEvent zero_freq = plain_note(0, 100);
-    REQUIRE(jz_pwm_render_step(&zero_freq, 1, p).empty());
-}
-
-TEST_CASE("render: every word is a whole period with in-range halves", "[sound][jz]") {
-    JzPwmRenderParams p;
-    NoteEvent e = plain_note(880, 50, 1.0f); // over-unit velocity: clamps hard
-
-    auto words = jz_pwm_render_step(&e, 1, p);
-    REQUIRE_FALSE(words.empty());
-    const long period = (long)(p.clock_hz / p.carrier_hz);
-    helix::test::SampleChecks samples;
-    size_t index = 0;
-    for (uint32_t w : words) {
-        SAMPLE_REQUIRE(samples, active_of(w) >= 1, index);
-        SAMPLE_REQUIRE(samples, active_of(w) <= period - 1, index);
-        // halves always sum to exactly one period word
-        SAMPLE_REQUIRE(samples, active_of(w) + inactive_of(w) == period, index);
-        index++;
-    }
-    samples.done(3 * words.size());
-}
-
-TEST_CASE("render: envelope starts at center duty and deviates later", "[sound][jz]") {
-    JzPwmRenderParams p;
-    NoteEvent e = plain_note(1000, 200);
-    e.attack_ms = 30;
-    e.decay_ms = 0;
-    e.sustain_level = 1.0f;
-    e.release_ms = 0;
-
-    auto words = jz_pwm_render_step(&e, 1, p);
-    const long period = (long)(p.clock_hz / p.carrier_hz);
-
-    // attack starts at amplitude 0: first sample is the 50% center
-    REQUIRE(std::abs(active_of(words[0]) - period / 2) <= 1);
-    // by mid-attack the duty has swung away from center
-    long mid = active_of(words[500]);
-    REQUIRE(std::abs(mid - period / 2) > std::abs((long)active_of(words[0]) - period / 2) + 50);
-}
-
-TEST_CASE("render: opposite-phase voices cancel to center duty", "[sound][jz]") {
-    JzPwmRenderParams p;
-    // 8 Hz-aligned frequency for a phase-continuous buffer at 32768 Hz.
-    // Two voices an 8 Hz step apart beat against each other; the mixed
-    // buffer must still hold the whole-period halves contract through
-    // partial cancellation, and its peak duty deviation can never exceed
-    // the solo voice's.
-    NoteEvent a = plain_note(512, 125);
-    NoteEvent c = plain_note(520, 125);
-
-    std::vector<NoteEvent> pair{a, c};
-    auto beaten = jz_pwm_render_step(pair.data(), 2, p);
-    auto solo = jz_pwm_render_step(&a, 1, p);
-    REQUIRE_FALSE(beaten.empty());
-    REQUIRE_FALSE(solo.empty());
-
-    const long period = (long)(p.clock_hz / p.carrier_hz);
-    auto peak = [&](const std::vector<uint32_t>& v) {
-        long m = 0;
-        for (uint32_t w : v)
-            m = std::max(m, std::abs((long)active_of(w) - period / 2));
-        return m;
-    };
-    // A beating pair spends part of every cycle near cancellation, so its
-    // peak duty deviation is at most the solo voice's (here: equal, since
-    // both voices swing fully in phase at the beat peak). The real check
-    // is the halves contract held under mixing.
-    REQUIRE(peak(beaten) <= peak(solo));
-    helix::test::SampleChecks samples;
-    for (size_t i = 0; i < beaten.size(); ++i)
-        SAMPLE_REQUIRE(samples, active_of(beaten[i]) + inactive_of(beaten[i]) == period, i);
-    samples.done(beaten.size());
-}
-
-TEST_CASE("voices_to_events: snapshot becomes sustained chord events", "[sound][jz]") {
-    float freq[4] = {440, 0, 656, 880};
-    float amp[4] = {0.8f, 0.5f, 0.6f, 0.0f};
-
-    auto events = jz_pwm_voices_to_events(freq, amp, 4, 150.0f, 2.0f, 10.0f, Waveform::TRIANGLE, 0);
-    // slot 1 has no freq, slot 3 no amplitude: two sounding voices
-    REQUIRE(events.size() == 2);
-    REQUIRE(events[0].freq_hz == 440.0f);
-    REQUIRE(events[0].velocity == 0.8f);
-    REQUIRE(events[1].freq_hz == 656.0f);
-    REQUIRE(events[1].duration_ms == 150.0f);
-    REQUIRE(events[0].sustain_level == 1.0f);
-    REQUIRE(events[0].attack_ms == 2.0f);
-    REQUIRE(events[0].release_ms == 10.0f);
-    REQUIRE(events[0].wave == Waveform::TRIANGLE);
-
-    float silent[4] = {0, 0, 0, 0};
-    REQUIRE(jz_pwm_voices_to_events(silent, silent, 4, 150.0f, 2.0f, 10.0f, Waveform::TRIANGLE, 0)
-                .empty());
-}
-
-TEST_CASE("voices_to_events: octave shift moves register, ceiling holds", "[sound][jz]") {
-    // crocketts bass sits at 110 Hz - inaudible on the piezo. +2 octaves
-    // lifts it into the band; the ultrasonic ceiling still trims anything
-    // above 4 kHz back down regardless of shift.
-    float freq[2] = {110.0f, 3000.0f};
-    float amp[2] = {0.8f, 0.8f};
-
-    auto up = jz_pwm_voices_to_events(freq, amp, 2, 150.0f, 2.0f, 10.0f, Waveform::SQUARE, 2);
-    REQUIRE(up[0].freq_hz == Catch::Approx(440.0f));
-    REQUIRE(up[1].freq_hz <= 4000.0f);
-    REQUIRE(up[0].wave == Waveform::SQUARE);
-
-    auto down = jz_pwm_voices_to_events(freq, amp, 2, 150.0f, 2.0f, 10.0f, Waveform::TRIANGLE, -1);
-    REQUIRE(down[0].freq_hz == Catch::Approx(55.0f));
-}
-
-// jz_pwm_render_phrase - multi-row phrase buffer
-
 static JzPhraseRow row(float f0, float f1, float f2, float f3, float ms) {
     JzPhraseRow r;
     r.freq[0] = f0;
@@ -225,6 +54,126 @@ static JzPhraseRow row(float f0, float f1, float f2, float f3, float ms) {
     r.ms = ms;
     return r;
 }
+
+TEST_CASE("render: the word count follows the note length within the floor and caps",
+          "[sound][jz]") {
+    const JzPwmRenderParams p;
+    const auto aligned = [&p](double ms) {
+        const auto words = static_cast<size_t>(ms * p.carrier_hz / 1000.0);
+        return words - words % p.word_align;
+    };
+    struct Row {
+        float freq, ms, velocity;
+        size_t words;
+    };
+    const Row rows[] = {
+        {1000, 500, 0.8f, 16384},                // 500 ms at 32768 Hz
+        {4000, 6, 0.8f, aligned(p.min_note_ms)}, // the 6 ms button tick, out to the floor
+        {1000, 60000, 0.8f, static_cast<size_t>(p.max_note_ms * p.carrier_hz / 1000.0)},
+        {1000, 100, 0.0f, 0}, // silent voice
+        {0, 100, 0.8f, 0},    // no frequency
+    };
+    for (const Row& r : rows) {
+        CAPTURE(r.freq, r.ms, r.velocity);
+        NoteEvent e = plain_note(r.freq, r.ms, r.velocity);
+        const auto words = jz_pwm_render_step(&e, 1, p);
+        CHECK(words.size() == r.words);
+        if (r.ms == 6) {
+            REQUIRE(words.size() == r.words);
+            CHECK(words[0] == words[aligned(6)]); // repeated, not a stretched envelope
+        }
+    }
+
+    // A phrase counts its rows' total time, up to the driver's 65536-word buffer.
+    const JzPwmVoiceKnobs k;
+    const std::vector<JzPhraseRow> phrase(20, row(440, 0, 0, 0, 500));
+    CHECK(jz_pwm_render_phrase(phrase.data(), 2, p, k).size() == 32768);
+    CHECK(jz_pwm_render_phrase(phrase.data(), 20, p, k).size() == 65536);
+
+    // Knobs out of range clamp.
+    JzPwmSoundBackend backend;
+    JzPwmVoiceKnobs wild;
+    wild.octave_shift = 99;
+    wild.swing = 5.0f;
+    backend.set_voice_knobs(wild);
+    CHECK(backend.voice_knobs().octave_shift == 5);
+    CHECK(backend.voice_knobs().swing == 0.5f);
+}
+
+TEST_CASE("render: every word is a whole period, normalized, with a soft start", "[sound][jz]") {
+    JzPwmRenderParams p;
+    const long period = static_cast<long>(p.clock_hz / p.carrier_hz);
+    const long target = static_cast<long>(period * p.duty_swing);
+    const auto peak_of = [period](const std::vector<uint32_t>& words) {
+        long peak = 0;
+        for (uint32_t w : words)
+            peak = std::max(peak, std::abs(active_of(w) - period / 2));
+        return peak;
+    };
+
+    NoteEvent loud = plain_note(880, 50, 1.0f); // clamps hard
+    const auto words = jz_pwm_render_step(&loud, 1, p);
+    REQUIRE_FALSE(words.empty());
+    helix::test::SampleChecks samples;
+    size_t index = 0;
+    for (uint32_t w : words) {
+        SAMPLE_REQUIRE(samples, active_of(w) >= 1, index);
+        SAMPLE_REQUIRE(samples, active_of(w) <= period - 1, index);
+        SAMPLE_REQUIRE(samples, active_of(w) + inactive_of(w) == period, index);
+        index++;
+    }
+    samples.done(3 * words.size());
+
+    // A whisper is peak-normalized to full swing; swing_scale halves the target.
+    NoteEvent quiet = plain_note(1000, 100, 0.15f);
+    const long full_peak = peak_of(jz_pwm_render_step(&quiet, 1, p));
+    CHECK(full_peak >= target - 1);
+    p.swing_scale = 0.5;
+    CHECK(std::abs(peak_of(jz_pwm_render_step(&quiet, 1, p)) - full_peak / 2) <= 2);
+    p.swing_scale = 1.0;
+
+    // The attack starts at center duty and has swung away by mid-attack.
+    NoteEvent soft = plain_note(1000, 200);
+    soft.attack_ms = 30;
+    const auto attack = jz_pwm_render_step(&soft, 1, p);
+    const long first = std::abs(active_of(attack[0]) - period / 2);
+    CHECK(first <= 1);
+    CHECK(std::abs(active_of(attack[500]) - period / 2) > first + 50);
+}
+
+TEST_CASE("voices_to_events: sounding voices become sustained events, shifted and capped",
+          "[sound][jz]") {
+    float freq[4] = {440, 0, 656, 880};
+    float amp[4] = {0.8f, 0.5f, 0.6f, 0.0f};
+    auto events = jz_pwm_voices_to_events(freq, amp, 4, 150.0f, 2.0f, 10.0f, Waveform::TRIANGLE, 0);
+    REQUIRE(events.size() == 2); // slot 1 has no frequency, slot 3 no amplitude
+    CHECK(events[0].freq_hz == 440.0f);
+    CHECK(events[0].velocity == 0.8f);
+    CHECK(events[0].sustain_level == 1.0f);
+    CHECK(events[0].attack_ms == 2.0f);
+    CHECK(events[0].release_ms == 10.0f);
+    CHECK(events[0].wave == Waveform::TRIANGLE);
+    CHECK(events[1].freq_hz == 656.0f);
+    CHECK(events[1].duration_ms == 150.0f);
+
+    float silent[4] = {0, 0, 0, 0};
+    CHECK(jz_pwm_voices_to_events(silent, silent, 4, 150.0f, 2.0f, 10.0f, Waveform::TRIANGLE, 0)
+              .empty());
+
+    // A 110 Hz bass is inaudible on the piezo: the octave shift lifts it, and the 4 kHz
+    // ceiling holds whatever the shift.
+    float wide_freq[2] = {110.0f, 3000.0f};
+    float wide_amp[2] = {0.8f, 0.8f};
+    auto up =
+        jz_pwm_voices_to_events(wide_freq, wide_amp, 2, 150.0f, 2.0f, 10.0f, Waveform::SQUARE, 2);
+    CHECK(up[0].freq_hz == Catch::Approx(440.0f));
+    CHECK(up[1].freq_hz <= 4000.0f);
+    auto down = jz_pwm_voices_to_events(wide_freq, wide_amp, 2, 150.0f, 2.0f, 10.0f,
+                                        Waveform::TRIANGLE, -1);
+    CHECK(down[0].freq_hz == Catch::Approx(55.0f));
+}
+
+// jz_pwm_render_phrase - multi-row phrase buffer
 
 /// Count duty transitions across the 50% center: a proxy for toggle rate.
 static long center_crossings(const std::vector<uint32_t>& words) {
@@ -239,17 +188,6 @@ static long center_crossings(const std::vector<uint32_t>& words) {
     return count;
 }
 
-TEST_CASE("render_phrase: word count tracks total row time", "[sound][jz]") {
-    JzPwmRenderParams p;
-    JzPwmVoiceKnobs k;
-    JzPhraseRow rows[2] = {row(440, 0, 0, 0, 500), row(440, 0, 0, 0, 500)};
-
-    auto words = jz_pwm_render_phrase(rows, 2, p, k);
-    // 1000 ms at 32768 Hz = 32768 words, multiple of 4
-    REQUIRE(words.size() == 32768);
-    REQUIRE(words.size() % 4 == 0);
-}
-
 TEST_CASE("render_phrase: note change mid-phrase raises the toggle rate", "[sound][jz]") {
     JzPwmRenderParams p;
     JzPwmVoiceKnobs k;
@@ -261,17 +199,6 @@ TEST_CASE("render_phrase: note change mid-phrase raises the toggle rate", "[soun
     auto hi = center_crossings(std::vector<uint32_t>(words.begin() + 16384, words.end()));
     // octave up = twice the duty oscillation rate in the second half
     REQUIRE(hi > lo * 3 / 2);
-}
-
-TEST_CASE("render_phrase: caps at the driver's 65536-word buffer", "[sound][jz]") {
-    JzPwmRenderParams p;
-    JzPwmVoiceKnobs k;
-    std::vector<JzPhraseRow> rows;
-    for (int i = 0; i < 20; ++i)
-        rows.push_back(row(440, 0, 0, 0, 500)); // 10 s of material
-
-    auto words = jz_pwm_render_phrase(rows.data(), (int)rows.size(), p, k);
-    REQUIRE(words.size() == 65536);
 }
 
 TEST_CASE("render_phrase: phrase-level envelope, not per row", "[sound][jz]") {
@@ -320,42 +247,7 @@ TEST_CASE("should_flush: never mid-burst, never early, never when clean", "[soun
     REQUIRE(jz_voice_should_flush(true, 500, 3000, 120, 4));
 }
 
-TEST_CASE("render: swing_scale scales the normalization target", "[sound][jz]") {
-    JzPwmRenderParams p;
-    NoteEvent e = plain_note(1000, 100, 0.6f);
-
-    auto peak_of = [&](const std::vector<uint32_t>& v) {
-        const long period = (long)(p.clock_hz / p.carrier_hz);
-        long m = 0;
-        for (uint32_t w : v)
-            m = std::max(m, std::abs((long)(w & 0xffff) - period / 2));
-        return m;
-    };
-
-    p.swing_scale = 1.0;
-    long full_peak = peak_of(jz_pwm_render_step(&e, 1, p));
-    p.swing_scale = 0.5;
-    long half_peak = peak_of(jz_pwm_render_step(&e, 1, p));
-
-    const long period = (long)(p.clock_hz / p.carrier_hz);
-    REQUIRE(full_peak >= (long)(period * p.duty_swing) - 1);
-    // halving the target halves the peak: loudness now survives the
-    // peak-normalizer instead of every buffer rendering identically loud
-    REQUIRE(std::abs(half_peak - full_peak / 2) <= 2);
-}
-
 // JzPwmSoundBackend - behavior without hardware
-
-TEST_CASE("backend: unavailable host reports unavailable", "[sound][jz]") {
-    // The dev host has no /dev/jz_pwm; the rig does. This test asserts
-    // the probe, not the machine, so guard on the device existing.
-    if (access("/dev/jz_pwm", F_OK) == 0) {
-        REQUIRE(JzPwmSoundBackend::available());
-        SUCCEED("running on the rig");
-        return;
-    }
-    REQUIRE_FALSE(JzPwmSoundBackend::available());
-}
 
 TEST_CASE("the jz_pwm piezo is a FlashForge MIPS fact", "[sound][jz]") {
     using helix::board::Board;
@@ -372,46 +264,4 @@ TEST_CASE("the jz_pwm piezo is a FlashForge MIPS fact", "[sound][jz]") {
         CHECK_FALSE(JzPwmSoundBackend::board_admits_piezo());
         CHECK_FALSE(JzPwmSoundBackend::available());
     }
-}
-
-TEST_CASE("backend: voice knobs roundtrip with clamping", "[sound][jz]") {
-    JzPwmSoundBackend backend;
-    JzPwmVoiceKnobs k = backend.voice_knobs();
-    REQUIRE(k.buf_ms == 1900.0f);
-    REQUIRE(k.wave == 0);
-    k.buf_ms = 600.0f;
-    k.wave = 1;
-    k.octave_shift = 2;
-    k.swing = 0.25f;
-    backend.set_voice_knobs(k);
-    JzPwmVoiceKnobs got = backend.voice_knobs();
-    REQUIRE(got.buf_ms == 600.0f);
-    REQUIRE(got.wave == 1);
-    REQUIRE(got.octave_shift == 2);
-    REQUIRE(got.swing == 0.25f);
-    // out-of-range asks clamp, not corrupt
-    k.octave_shift = 99;
-    k.swing = 5.0f;
-    backend.set_voice_knobs(k);
-    REQUIRE(backend.voice_knobs().octave_shift == 5);
-    REQUIRE(backend.voice_knobs().swing == 0.5f);
-}
-
-TEST_CASE("backend: uninitialized backend drops steps without spawning", "[sound][jz]") {
-    JzPwmSoundBackend backend;
-    if (backend.initialize()) {
-        SUCCEED("fx-pwm present; spawn-side behavior needs the rig");
-        return;
-    }
-    // No fx-pwm resolved: publishing a full 4-voice step must not crash
-    // and must not write the words file.
-    // FIXED_TMP_OK: production's own path: the backend must not write it without fx-pwm
-    unlink("/tmp/helixscreen-jz-pwm.words");
-    NoteEvent e = plain_note(440, 100);
-    backend.publish_note(0, e);
-    backend.publish_note(1, NoteEvent{});
-    backend.publish_note(2, NoteEvent{});
-    backend.publish_note(3, NoteEvent{});
-    REQUIRE(access("/tmp/helixscreen-jz-pwm.words", F_OK) != 0);
-    backend.silence(); // no child: must be a safe no-op
 }

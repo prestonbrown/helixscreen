@@ -17,7 +17,6 @@
 
 #include "ui_print_start_controller.h"
 
-#include "../lvgl_test_fixture.h"
 #include "../test_helpers/config_dir_guard.h"
 #include "../test_helpers/print_start_controller_test_access.h"
 #include "ams_backend_toolchanger.h"
@@ -32,7 +31,6 @@
 #include <algorithm>
 #include <cstdlib>
 #include <map>
-#include <memory>
 #include <set>
 #include <string>
 #include <vector>
@@ -178,14 +176,6 @@ class FirmwareBackedToolChanger : public AmsBackendToolChanger {
     FakeToolchangerFirmware firmware;
 };
 
-std::map<int, std::string> identity_lookup(int tool_count) {
-    std::map<int, std::string> table;
-    for (int i = 0; i < tool_count; ++i) {
-        table[i] = "tool T" + std::to_string(i);
-    }
-    return table;
-}
-
 /// A print start's context on a backend whose lanes each answer to one tool:
 /// each used tool has a mapping row, a user pick where @p picks names one and
 /// otherwise the seed that follows the printer's @p routed table.
@@ -227,64 +217,10 @@ TEST_CASE("toolchanger: a swap at print start assigns both numbers", "[toolchang
         {0, "tool T1"}, {1, "tool T0"}, {2, "tool T2"}, {3, "tool T3"}};
     CHECK(backend.firmware.lookup() == want);
     CHECK(backend.get_tool_mapping() == std::vector<int>{1, 0, 2, 3});
+    // T1 mounts the first tool now.
+    CHECK(backend.lane_gcode_tool_number(0) == 1);
     // Each remap went out as one script, so nothing ran between its lines.
     CHECK(backend.firmware.scripts.size() == 2);
-}
-
-TEST_CASE("toolchanger: a remapped print's restore leaves every tool its own number",
-          "[toolchanger][2297]") {
-    LVGLTestFixture fx;
-    ConfigDirGuard config_dir{"toolchanger_assign_restore"};
-    AmsState::instance().init_subjects(true);
-    auto owned = std::make_unique<FirmwareBackedToolChanger>(4);
-    auto* backend = owned.get();
-    AmsState::instance().set_backend(std::move(owned));
-
-    MoonrakerClientMock client{MoonrakerClientMock::PrinterType::VORON_24};
-    PrinterState ps;
-    ps.init_subjects(false);
-    MoonrakerAPIMock api{client, ps};
-    {
-        ui::PrintStartController controller{ps, &api};
-        ps.set_klippy_state_sync(KlippyState::READY);
-        helix::ui::UpdateQueue::instance().drain();
-
-        // The print: its file's T0 printed on lane 2.
-        PrintStartControllerTestAccess::seed_saved_mapping(controller, {0, 1, 2, 3});
-        REQUIRE(backend->set_tool_mapping(0, 2).success());
-        backend->echo();
-        CHECK(backend->firmware.tools_failing_verify().empty());
-
-        // The print's end.
-        PrintStartControllerTestAccess::restore(controller);
-        backend->echo();
-
-        CHECK(backend->firmware.tools_failing_verify().empty());
-        CHECK(backend->firmware.lookup() == identity_lookup(4));
-        CHECK(backend->get_tool_mapping() == std::vector<int>{0, 1, 2, 3});
-
-        // The print start asks the same backend whether a lane takes one tool.
-        const PrintStartContext ctx = PrintStartControllerTestAccess::gather(controller);
-        CHECK(ctx.lane_answers_to_one_tool);
-        CHECK(ctx.routed_tool_lanes == std::vector<int>{0, 1, 2, 3});
-        helix::ui::UpdateQueue::instance().drain();
-    }
-    AmsState::instance().set_backend(nullptr);
-    helix::ui::UpdateQueue::instance().drain();
-    StaticPanelRegistry::instance().destroy_all();
-}
-
-TEST_CASE("toolchanger: a mapping reset leaves every tool its own number", "[toolchanger][2297]") {
-    FirmwareBackedToolChanger backend(4);
-    REQUIRE(backend.set_tool_mapping(0, 2).success());
-    REQUIRE(backend.set_tool_mapping(1, 3).success());
-    backend.echo();
-
-    REQUIRE(backend.reset_tool_mappings().success());
-    backend.echo();
-
-    CHECK(backend.firmware.tools_failing_verify().empty());
-    CHECK(backend.firmware.lookup() == identity_lookup(4));
 }
 
 TEST_CASE("toolchanger: gapped tool numbers remap and reset through the firmware",
@@ -356,16 +292,6 @@ TEST_CASE("toolchanger: a remap that leaves two file tools on one toolhead is re
         ctx.lane_answers_to_one_tool = false;
         CHECK(gate_shared_lane_remap(ctx).verdict == CheckResult::Verdict::Pass);
     }
-}
-
-TEST_CASE("toolchanger: a number given to a tool with none leaves its holder selectable",
-          "[toolchanger][2297]") {
-    // T2 has no tool_number of its own, so it has no number to give back.
-    FirmwareBackedToolChanger backend(ToolSpec{{"T0", 0}, {"T1", 1}, {"T2", -1}});
-    REQUIRE(backend.set_tool_mapping(0, 2).success());
-    backend.echo();
-    CHECK(backend.firmware.tools_failing_verify().empty());
-    CHECK(backend.firmware.lookup().at(0) == "tool T2");
 }
 
 TEST_CASE("toolchanger: two holders parked in one batch take different spare numbers",

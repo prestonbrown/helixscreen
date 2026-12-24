@@ -415,6 +415,20 @@ void KeyboardManager::textarea_focus_event_cb(lv_event_t* e) {
         spdlog::debug("[KeyboardManager] Textarea defocused: {}", (void*)textarea);
         mgr.context_textarea_ = nullptr;
         mgr.hide();
+    } else if (code == LV_EVENT_CLICKED) {
+        // Closing the keyboard leaves the field focused, and LVGL sends no FOCUSED for a
+        // tap on the object that has focus, so the tap itself has to raise it. hide()
+        // unlinks the field at once; is_visible() stays true while the keyboard slides out.
+        // A keypad's click is OK released after its press closed the keyboard: KeyNavigator
+        // owns OK on a field. `ctl click` has no device.
+        lv_indev_t* indev = lv_event_get_indev(e);
+        if (indev != nullptr && lv_indev_get_type(indev) == LV_INDEV_TYPE_KEYPAD) {
+            return;
+        }
+        if (!mgr.is_visible() || lv_keyboard_get_textarea(mgr.keyboard_) != textarea) {
+            spdlog::debug("[KeyboardManager] Focused textarea tapped: {}", (void*)textarea);
+            mgr.show(textarea);
+        }
     }
 
     LVGL_SAFE_EVENT_CB_END();
@@ -1285,6 +1299,7 @@ void KeyboardManager::register_textarea(lv_obj_t* textarea) {
 
     lv_obj_add_event_cb(textarea, textarea_focus_event_cb, LV_EVENT_FOCUSED, nullptr);
     lv_obj_add_event_cb(textarea, textarea_focus_event_cb, LV_EVENT_DEFOCUSED, nullptr);
+    lv_obj_add_event_cb(textarea, textarea_focus_event_cb, LV_EVENT_CLICKED, nullptr);
     lv_obj_add_event_cb(textarea, textarea_delete_event_cb, LV_EVENT_DELETE, nullptr);
     // Holding a field offers Cut / Copy / Paste.
     lv_obj_add_event_cb(textarea, helix::ui::text_edit_long_press_cb, LV_EVENT_LONG_PRESSED,
@@ -1315,7 +1330,7 @@ void KeyboardManager::unregister_textarea(lv_obj_t* textarea) {
 
     spdlog::debug("[KeyboardManager] Unregistering textarea: {}", (void*)textarea);
 
-    // The focus pair is what raises and lowers the keyboard. The delete hook is left
+    // The focus and tap hooks are what raise and lower the keyboard. The delete hook is left
     // in place: it is the manager's own bookkeeping, not part of the offer to type.
     lv_obj_remove_event_cb(textarea, textarea_focus_event_cb);
     lv_obj_remove_event_cb(textarea, helix::ui::text_edit_long_press_cb);
@@ -1512,6 +1527,7 @@ void KeyboardManager::hide() {
     longpress_state_ = LP_IDLE;
 
     lv_keyboard_set_textarea(keyboard_, nullptr);
+    helix::ui::KeyNavigator::instance().keyboard_closing(keyboard_, context_textarea_);
     NavigationManager::instance().set_navbar_estop_keyboard_top(-1);
 
     if (keyboard_animations_enabled()) {

@@ -6,10 +6,9 @@
 # assignment through qc_trigger_re.
 # shellcheck disable=SC2034,SC2154
 
-# Toolhead-safety census (the [job_holds_machine] classification test)
-# A ui_xml file that declares a control must be classified in
-# tests/unit/test_job_holds_machine.cpp. The test only runs in the unit sweep;
-# this answers the same question from the same tables in ~0.2s.
+# Toolhead-safety census
+# A ui_xml file that declares a control needs a row in scripts/toolhead_census.txt, so a
+# control that moves the machine never ships without its lock.
 qc_toolhead_census() {
   local EXIT_CODE=0
   local mode=""
@@ -25,4 +24,4 @@ qc_toolhead_census() {
   return $EXIT_CODE
 }
 
-QC_TRIGGER_qc_toolhead_census='^ui_xml/.*\.xml$|^tests/unit/test_job_holds_machine\.cpp$|^scripts/check_toolhead_census\.py$'
+QC_TRIGGER_qc_toolhead_census='^ui_xml/.*\.xml$|^scripts/toolhead_census\.txt$|^scripts/check_toolhead_census\.py$'

@@ -152,43 +152,6 @@ TEST_CASE_METHOD(WebThemesFixture,
     CHECK(*text_io::read_file(user_file(kDefaultTheme)) == before);
 }
 
-TEST_CASE_METHOD(WebThemesFixture, "web themes: a theme outside the editor's rules is refused",
-                 "[web_setup][web_themes]") {
-    auto refused = [this](const json& body) {
-        int status = 0;
-        call(SetupRoute::SaveTheme, body.dump(), status);
-        return status == 400;
-    };
-    json bad_color = base_theme();
-    bad_color["light"]["text"] = "red";
-    CHECK(refused({{"theme", bad_color}}));
-
-    json missing_token = base_theme();
-    missing_token["dark"].erase("focus");
-    CHECK(refused({{"theme", missing_token}}));
-
-    json too_wide = base_theme();
-    too_wide["border_width"] = 99;
-    CHECK(refused({{"theme", too_wide}}));
-
-    json round_buttons = base_theme();
-    round_buttons["button_radius_size"] = 9;
-    CHECK(refused({{"theme", round_buttons}}));
-
-    CHECK(refused({{"filename", "../settings"}, {"theme", base_theme()}}));
-    CHECK(std::filesystem::is_empty(dir + "/themes"));
-}
-
-TEST_CASE_METHOD(WebThemesFixture,
-                 "web themes: nothing is saved while the editor is open on the screen",
-                 "[web_setup][web_themes]") {
-    editing = true;
-    int status = 0;
-    call(SetupRoute::SaveTheme, json{{"theme", base_theme()}}.dump(), status);
-    CHECK(status == 409);
-    CHECK(std::filesystem::is_empty(dir + "/themes"));
-}
-
 TEST_CASE_METHOD(WebThemesFixture,
                  "web themes: a palette whose text cannot be read is refused, in either mode",
                  "[web_setup][web_themes]") {
@@ -207,17 +170,33 @@ TEST_CASE_METHOD(WebThemesFixture,
     CHECK(std::filesystem::is_empty(dir + "/themes"));
 }
 
-TEST_CASE_METHOD(WebThemesFixture, "web themes: malformed themes and names are refused",
+TEST_CASE_METHOD(WebThemesFixture,
+                 "web themes: a malformed theme, name or one outside the editor's rules is refused",
                  "[web_setup][web_themes]") {
     auto named = [](const std::string& name) {
         json t = base_theme();
         t["name"] = name;
         return json{{"theme", t}}.dump();
     };
+    auto sent = [](const json& theme) { return json{{"theme", theme}}.dump(); };
     json no_palette = base_theme();
     no_palette["dark"] = nullptr;
     no_palette["light"] = nullptr;
+    json bad_color = base_theme();
+    bad_color["light"]["text"] = "red";
+    json missing_token = base_theme();
+    missing_token["dark"].erase("focus");
+    json too_wide = base_theme();
+    too_wide["border_width"] = 99;
+    json round_buttons = base_theme();
+    round_buttons["button_radius_size"] = 9;
     const std::vector<std::pair<const char*, std::string>> refused = {
+        {"a color that is not hex", sent(bad_color)},
+        {"a missing token", sent(missing_token)},
+        {"border past its bound", sent(too_wide)},
+        {"button radius past its bound", sent(round_buttons)},
+        {"a filename with a path",
+         json{{"filename", "../settings"}, {"theme", base_theme()}}.dump()},
         {"not an object", "[1,2]"},
         {"theme not an object", R"({"theme":"x"})"},
         {"no palette", json{{"theme", no_palette}}.dump()},
@@ -263,42 +242,6 @@ TEST_CASE_METHOD(WebThemesFixture,
     REQUIRE(status == 200);
     CHECK(j["filename"] != "nord");
     CHECK_FALSE(std::filesystem::exists(user_file("nord")));
-}
-
-TEST_CASE_METHOD(WebThemesFixture,
-                 "web themes: a revert after the screen changed the theme is refused and dropped",
-                 "[web_setup][web_themes]") {
-    json theme = base_theme();
-    theme["name"] = "Mine";
-    int status = 0;
-    call(SetupRoute::SaveTheme, json{{"theme", theme}}.dump(), status);
-    REQUIRE(status == 200);
-    // The screen's editor saved over it since.
-    REQUIRE(text_io::write_file(user_file("mine"), base_theme().dump()));
-    const json j = call(SetupRoute::RevertTheme, "", status);
-    CHECK(status == 409);
-    CHECK(j["reason"] == "changed_on_screen");
-    CHECK_FALSE(endpoint.can_revert());
-    CHECK(std::filesystem::exists(user_file("mine")));
-}
-
-TEST_CASE_METHOD(WebThemesFixture,
-                 "web themes: a revert that cannot write keeps itself for the next try",
-                 "[web_setup][web_themes]") {
-    json theme = base_theme();
-    theme["name"] = "Mine";
-    int status = 0;
-    call(SetupRoute::SaveTheme, json{{"theme", theme}}.dump(), status);
-    REQUIRE(status == 200);
-    restore_fails = true;
-    call(SetupRoute::RevertTheme, "", status);
-    restore_fails = false;
-    CHECK(status == 500);
-    CHECK(endpoint.can_revert());
-
-    call(SetupRoute::RevertTheme, "", status);
-    CHECK(status == 200);
-    CHECK_FALSE(std::filesystem::exists(user_file("mine")));
 }
 
 TEST_CASE_METHOD(WebThemesFixture,

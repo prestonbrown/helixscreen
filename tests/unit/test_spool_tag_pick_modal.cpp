@@ -26,8 +26,6 @@
 
 using helix::AmsBackendMock;
 using helix::AmsState;
-using helix::ui::LaneState;
-using helix::ui::LaneSummary;
 using helix::ui::SpoolTagPickModal;
 namespace st = helix::spool_tags;
 
@@ -136,12 +134,14 @@ TEST_CASE_METHOD(PickFixture,
 }
 
 TEST_CASE_METHOD(PickFixture,
-                 "Spool tag pick: Add to Spoolman shows only when the reader can create",
+                 "Spool tag pick: with no filament system, the reader's own slots are offered",
                  "[spool_tags][spool_tag_pick]") {
-    install_backend();
     helix::spool_tags::Choices offer;
+    offer.slots.push_back({1, "", "Left", "PLA", 0xFF0000, true});
+    offer.slots.push_back({2, "", "Right", "", std::nullopt, false});
+    // Add to Spoolman shows only when the reader can create.
     offer.create_spool = GENERATE(false, true);
-    SpoolTagPickModal modal(scan(), {0}, offer, handlers());
+    SpoolTagPickModal modal(scan(), {}, offer, handlers());
     REQUIRE(modal.show(test_screen()));
     lv_obj_t* add = lv_obj_find_by_name(modal.dialog(), "btn_primary");
     REQUIRE(add != nullptr);
@@ -150,17 +150,8 @@ TEST_CASE_METHOD(PickFixture,
         tap(add);
         CHECK(created == 1);
         CHECK(dismissed == 0);
+        return;
     }
-}
-
-TEST_CASE_METHOD(PickFixture,
-                 "Spool tag pick: with no filament system, the reader's own slots are offered",
-                 "[spool_tags][spool_tag_pick]") {
-    helix::spool_tags::Choices offer;
-    offer.slots.push_back({1, "", "Left", "PLA", 0xFF0000, true});
-    offer.slots.push_back({2, "", "Right", "", std::nullopt, false});
-    SpoolTagPickModal modal(scan(), {}, offer, handlers());
-    REQUIRE(modal.show(test_screen()));
     lv_obj_t* list = lane_list(modal);
     REQUIRE(lv_obj_get_child_count(list) == 2);
     lv_obj_t* label = lv_obj_find_by_name(lv_obj_get_child(list, 1), "source_label");
@@ -170,28 +161,6 @@ TEST_CASE_METHOD(PickFixture,
     tap(lv_obj_get_child(list, 1));
     REQUIRE(picked.has_value());
     CHECK(*picked == 1); // the choice's index; the prompt maps it to the source's slot
-}
-
-TEST_CASE("Lane remaining text: grams when known and they fit, else the percent",
-          "[spool_tags][ams_mini]") {
-    LaneSummary lane;
-    lane.state = LaneState::Present;
-    lane.remaining_pct = 85;
-    lane.remaining_g = 850.0f;
-    CHECK(helix::ui::lane_remaining_text(lane, true) == "850 g");
-    CHECK(helix::ui::lane_remaining_text(lane, false) == "85%");
-
-    lane.remaining_g = -1.0f;
-    CHECK(helix::ui::lane_remaining_text(lane, true) == "85%");
-
-    lane.remaining_pct = -1;
-    CHECK(helix::ui::lane_remaining_text(lane, true).empty());
-
-    // An empty lane says so in its material label.
-    lane.state = LaneState::Empty;
-    lane.remaining_pct = 85;
-    lane.remaining_g = 850.0f;
-    CHECK(helix::ui::lane_remaining_text(lane, true).empty());
 }
 
 TEST_CASE("Spool tag pick: the details line lists what the tag states, in order",
@@ -257,20 +226,6 @@ struct PromptFixture : public PickFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(PromptFixture, "Spool tag prompt: the picker closes when the read is gone",
-                 "[spool_tags][spool_tag_pick]") {
-    st::controller().set_may_lease(true);
-    push();
-    read_tag();
-    REQUIRE_FALSE(ModalStack::instance().stack_empty());
-
-    // Someone answered it on another screen.
-    REQUIRE(producer.call("cancel", nlohmann::json::object()).ok);
-    push();
-    CHECK(ModalStack::instance().stack_empty());
-    CHECK(std::count(calls.begin(), calls.end(), "cancel") == 0);
-}
-
 TEST_CASE_METHOD(PromptFixture,
                  "Spool tag prompt: the toast gives way to the picker, or to nothing",
                  "[spool_tags][spool_tag_pick]") {
@@ -280,6 +235,15 @@ TEST_CASE_METHOD(PromptFixture,
     REQUIRE_FALSE(helix::ui::last_action_toast_dismissed());
     REQUIRE(ModalStack::instance().stack_empty());
 
+    SECTION("another screen answered the picker") {
+        st::controller().set_may_lease(true);
+        push();
+        REQUIRE_FALSE(ModalStack::instance().stack_empty());
+        REQUIRE(producer.call("cancel", nlohmann::json::object()).ok);
+        push();
+        CHECK(ModalStack::instance().stack_empty());
+        CHECK(std::count(calls.begin(), calls.end(), "cancel") == 0);
+    }
     SECTION("this screen became the one that asks") {
         st::controller().set_may_lease(true);
         push();

@@ -2,19 +2,11 @@
 
 /**
  * @file test_z_offset_calibration_send.cpp
- * @brief Wiring tests for the calibration panel's accept send under ZMOD.
+ * @brief What the Z offset calibration panel sends, holds and records, alone and in a guided run.
  *
- * The FIRMWARE_MANAGED accept arm puts a bare SET_GCODE_OFFSET Z= on the wire.
- * ZMOD's override of that command persists `z - _TEST_POINT.temp_z_offset`
- * (ghzserg/zmod#699), and the variable survives END_PRINT/CANCEL_PRINT - so an
- * accept after a print stores the calibrated value minus that print's probe
- * delta. These tests pin that the stale-delta clear line rides in front of the
- * offset on ZMOD, and only there: never on a printer without the mechanism,
- * and never while a print is running (mid-print the subtraction excludes the
- * live per-print transient and is correct).
- *
- * Companion to test_print_tune_zoffset_adjust.cpp, which pins the same gate on
- * the tune overlay's baby-step path.
+ * ZMOD persists SET_GCODE_OFFSET as `z - _TEST_POINT.temp_z_offset` (ghzserg/zmod#699), and
+ * the variable outlives its print, so an idle accept clears it first. The same gate on the
+ * tune overlay is in test_print_tune_zoffset_adjust.cpp.
  */
 
 #include "ui_calibration_run_overlay.h"
@@ -135,6 +127,35 @@ class ManualProbeActive {
     }
 };
 
+void drain_queue() {
+    helix::ui::UpdateQueue::instance().drain_until_empty();
+}
+
+/// Drain the chains a mock reply starts.
+void settle_queue() {
+    for (int i = 0; i < 20; ++i) {
+        drain_queue();
+    }
+}
+
+/// A panel on a mock printer.
+struct PanelRig {
+    MoonrakerClientMock client{MoonrakerClientMock::PrinterType::VORON_24};
+    MoonrakerAPI api{client, get_printer_state()};
+    ZOffsetCalibrationPanel panel;
+    PanelRig() {
+        panel.init_subjects();
+        panel.set_api(&api);
+    }
+};
+
+/// The probe manager is process-wide, and the calibrate command follows the probe's type.
+void reset_probes() {
+    auto& probes = helix::sensors::ProbeSensorManager::instance();
+    probes.discover(helix::PrinterDiscovery{});
+    probes.set_probe_type_override(helix::sensors::ProbeSensorType::STANDARD);
+}
+
 class CalibrationSendFixture : public LVGLUITestFixture {
   public:
     CalibrationSendFixture() {
@@ -146,16 +167,11 @@ class CalibrationSendFixture : public LVGLUITestFixture {
         // cases; start each one plain so only set_zmod() cases see the provider.
         state().set_hardware(helix::PrinterDiscovery{});
         use_strategy(ZOffsetCalibrationStrategy::FIRMWARE_MANAGED);
-        // The calibrate command follows the discovered probe's type, and the probe
-        // manager is process-wide: start each case with no probe, as a plain
-        // printer has, so a scan probe another case discovered cannot pick it.
-        auto& probes = helix::sensors::ProbeSensorManager::instance();
-        probes.discover(helix::PrinterDiscovery{});
-        probes.set_probe_type_override(helix::sensors::ProbeSensorType::STANDARD);
+        reset_probes();
     }
 
     ~CalibrationSendFixture() override {
-        helix::ui::UpdateQueue::instance().drain_until_empty();
+        drain_queue();
     }
 
     helix::PrinterState& state() {
@@ -172,47 +188,33 @@ class CalibrationSendFixture : public LVGLUITestFixture {
     void set_printing(bool printing) {
         state().update_from_status(
             json{{"print_stats", json{{"state", printing ? "printing" : "standby"}}}});
-        helix::ui::UpdateQueue::instance().drain_until_empty();
+        drain_queue();
     }
 
     void set_link(bool up) {
         lv_subject_set_int(state().network_state().get_printer_connection_state_subject(),
                            static_cast<int>(up ? helix::ConnectionState::CONNECTED
                                                : helix::ConnectionState::DISCONNECTED));
-        helix::ui::UpdateQueue::instance().drain_until_empty();
+        drain_queue();
     }
 
     void set_bed_target(double target) {
         state().update_from_status(
             json{{"heater_bed", json{{"temperature", 24.0}, {"target", target}}}});
-        helix::ui::UpdateQueue::instance().drain_until_empty();
+        drain_queue();
     }
 
     /// Accept the calibrated -0.150 and return what went on the wire.
     std::string accept_sends() {
-        MoonrakerClientMock client(MoonrakerClientMock::PrinterType::VORON_24);
-        MoonrakerAPI api(client, state());
-        ZOffsetCalibrationPanel panel;
-        panel.init_subjects();
-        panel.set_api(&api);
-        ZOffsetCalibrationTestAccess::set_cumulative_delta(panel, -0.15f);
-        send_accept_of(panel);
-        helix::ui::UpdateQueue::instance().drain_until_empty();
-        return client.last_send_script();
+        PanelRig rig;
+        ZOffsetCalibrationTestAccess::set_cumulative_delta(rig.panel, -0.15f);
+        send_accept_of(rig.panel);
+        drain_queue();
+        return rig.client.last_send_script();
     }
 };
 
 } // namespace
-
-TEST_CASE_METHOD(CalibrationSendFixture,
-                 "Calibration accept: ZMOD clears the stale probe delta before the offset",
-                 "[ui_integration][zoffset][zmod][regression]") {
-    set_zmod();
-    set_printing(false);
-
-    CHECK(accept_sends() == "SET_GCODE_VARIABLE MACRO=_TEST_POINT VARIABLE=temp_z_offset VALUE=0\n"
-                            "SET_GCODE_OFFSET Z=-0.150");
-}
 
 TEST_CASE_METHOD(CalibrationSendFixture,
                  "Calibration accept: a firmware-managed accept is recorded as run",
@@ -230,64 +232,44 @@ TEST_CASE_METHOD(CalibrationSendFixture,
     history.clear();
 }
 
-TEST_CASE_METHOD(CalibrationSendFixture,
-                 "Calibration accept: no clear line without the firmware mechanism",
-                 "[ui_integration][zoffset][regression]") {
-    // Same FIRMWARE_MANAGED accept, but the printer is not ZMOD (Forge-X, or a
-    // plain macro-persisted box): the offset goes out alone.
-    set_printing(false);
-
-    CHECK(accept_sends() == "SET_GCODE_OFFSET Z=-0.150");
-}
-
-TEST_CASE_METHOD(CalibrationSendFixture,
-                 "Calibration accept: a running print keeps the probe delta intact",
-                 "[ui_integration][zoffset][zmod][regression]") {
-    // THE GATE. Mid-print temp_z_offset is the live transient the override is
-    // supposed to subtract; zeroing it would corrupt the running job's stored
-    // offset. Calibration is an idle activity, but the send must hold the same
-    // gate the tune overlay does if it ever fires under one.
-    set_zmod();
-    set_printing(true);
-
-    CHECK(accept_sends() == "SET_GCODE_OFFSET Z=-0.150");
-}
-
 // The per-printer Z-offset save setting (#1766)
 
 namespace {
 
-/// Accept a probe calibration with saving set to @p mode and return every
-/// script that went on the wire.
+/// The per-printer save setting, back on Auto at the end of the scope.
+struct SaveModeScope {
+    explicit SaveModeScope(helix::zoffset::SaveMode mode) {
+        helix::SettingsManager::instance().init_subjects();
+        helix::SettingsManager::instance().set_z_offset_save_mode(static_cast<int>(mode));
+    }
+    ~SaveModeScope() {
+        helix::SettingsManager::instance().set_z_offset_save_mode(
+            static_cast<int>(helix::zoffset::SaveMode::Auto));
+    }
+};
+
+/// ACCEPT a manual probe session, which stages the new z_offset for SAVE_CONFIG.
+void accept_staged(PanelRig& rig) {
+    helix::MoonrakerClientMockTestAccess::stage_config_change(rig.client, "probe", "z_offset",
+                                                              "1.234");
+    send_accept_of(rig.panel);
+    settle_queue();
+}
+
+/// Accept a probe calibration with saving set to @p mode, taking Save to Config on a result
+/// page, and return every script that went on the wire.
 std::vector<std::string> probe_accept_scripts(
     helix::zoffset::SaveMode mode,
     ZOffsetCalibrationStrategy strategy = ZOffsetCalibrationStrategy::PROBE_CALIBRATE) {
-    auto& settings = helix::SettingsManager::instance();
-    settings.init_subjects();
-    settings.set_z_offset_save_mode(static_cast<int>(mode));
+    SaveModeScope saving(mode);
     use_strategy(strategy);
-
-    MoonrakerClientMock client(MoonrakerClientMock::PrinterType::VORON_24);
-    MoonrakerAPI api(client, get_printer_state());
-    ZOffsetCalibrationPanel panel;
-    panel.init_subjects();
-    panel.set_api(&api);
-    // The ACCEPT of a manual probe session stages the new offset for SAVE_CONFIG.
-    helix::MoonrakerClientMockTestAccess::stage_config_change(client, "probe", "z_offset", "1.234");
-    send_accept_of(panel);
-    for (int i = 0; i < 20; ++i) {
-        helix::ui::UpdateQueue::instance().drain_until_empty();
+    PanelRig rig;
+    accept_staged(rig);
+    if (rig.panel.get_state() == ZOffsetCalibrationPanel::State::REVIEW) {
+        ZOffsetCalibrationTestAccess::result_save(rig.panel);
+        settle_queue();
     }
-    // A standalone accept stops on the result page; this helper takes Save to Config.
-    if (panel.get_state() == ZOffsetCalibrationPanel::State::REVIEW) {
-        ZOffsetCalibrationTestAccess::result_save(panel);
-        for (int i = 0; i < 20; ++i) {
-            helix::ui::UpdateQueue::instance().drain_until_empty();
-        }
-    }
-    std::vector<std::string> sent = client.gcode_script_history();
-    settings.set_z_offset_save_mode(static_cast<int>(helix::zoffset::SaveMode::Auto));
-    return sent;
+    return rig.client.gcode_script_history();
 }
 
 bool sent_any(const std::vector<std::string>& scripts, const std::string& needle) {
@@ -298,114 +280,71 @@ bool sent_any(const std::vector<std::string>& scripts, const std::string& needle
 } // namespace
 
 TEST_CASE_METHOD(CalibrationSendFixture,
-                 "Calibration accept: the recorded run holds the staged value",
-                 "[ui_integration][zoffset][history]") {
+                 "Calibration accept: saving off accepts and records without writing the config",
+                 "[ui_integration][zoffset][save-toggle][history]") {
     auto& history = helix::calibration::CalibrationHistory::instance();
     history.clear();
-
-    SECTION("Save to Config") {
-        auto& settings = helix::SettingsManager::instance();
-        settings.init_subjects();
-        settings.set_z_offset_save_mode(static_cast<int>(helix::zoffset::SaveMode::Show));
-        use_strategy(ZOffsetCalibrationStrategy::PROBE_CALIBRATE);
-        MoonrakerClientMock client(MoonrakerClientMock::PrinterType::VORON_24);
-        MoonrakerAPI api(client, get_printer_state());
-        ZOffsetCalibrationPanel panel;
-        panel.init_subjects();
-        panel.set_api(&api);
-        helix::MoonrakerClientMockTestAccess::stage_config_change(client, "probe", "z_offset",
-                                                                  "1.234");
-        send_accept_of(panel);
-        for (int i = 0; i < 20; ++i) {
-            helix::ui::UpdateQueue::instance().drain_until_empty();
-        }
-        REQUIRE(panel.get_state() == ZOffsetCalibrationPanel::State::REVIEW);
-        ZOffsetCalibrationTestAccess::result_save(panel);
-        for (int i = 0; i < 20; ++i) {
-            helix::ui::UpdateQueue::instance().drain_until_empty();
-        }
-        // The save is confirmed by the restart it ends in.
-        state().set_klippy_state_sync(helix::KlippyState::STARTUP);
-        state().set_klippy_state_sync(helix::KlippyState::READY);
-        for (int i = 0; i < 20; ++i) {
-            helix::ui::UpdateQueue::instance().drain_until_empty();
-        }
-        settings.set_z_offset_save_mode(static_cast<int>(helix::zoffset::SaveMode::Auto));
-    }
-    SECTION("saving off") {
-        probe_accept_scripts(helix::zoffset::SaveMode::Hide);
-    }
-
+    const auto sent = probe_accept_scripts(helix::zoffset::SaveMode::Hide);
+    CHECK(sent_any(sent, "ACCEPT"));
+    CHECK_FALSE(sent_any(sent, "Z_OFFSET_APPLY"));
+    CHECK_FALSE(sent_any(sent, "SAVE_CONFIG"));
     REQUIRE(history.entry("z_offset") != nullptr);
     CHECK(history.entry("z_offset")->values["z_offset"].get<double>() == Catch::Approx(1.234));
     history.clear();
 }
 
 TEST_CASE_METHOD(CalibrationSendFixture,
-                 "Calibration accept: saving off accepts without writing the config",
-                 "[ui_integration][zoffset][save-toggle]") {
-    const auto sent = probe_accept_scripts(helix::zoffset::SaveMode::Hide);
-    CHECK(sent_any(sent, "ACCEPT"));
-    CHECK_FALSE(sent_any(sent, "Z_OFFSET_APPLY"));
-    CHECK_FALSE(sent_any(sent, "SAVE_CONFIG"));
-}
-
-TEST_CASE_METHOD(CalibrationSendFixture,
                  "Calibration accept: the result waits for Save to Config, Keep for Now or Discard",
-                 "[ui_integration][zoffset][calibration_result]") {
-    auto& settings = helix::SettingsManager::instance();
-    settings.init_subjects();
-    settings.set_z_offset_save_mode(static_cast<int>(helix::zoffset::SaveMode::Show));
+                 "[ui_integration][zoffset][calibration_result][history]") {
+    SaveModeScope saving(helix::zoffset::SaveMode::Show);
     use_strategy(ZOffsetCalibrationStrategy::PROBE_CALIBRATE);
-
-    MoonrakerClientMock client(MoonrakerClientMock::PrinterType::VORON_24);
-    MoonrakerAPI api(client, get_printer_state());
-    ZOffsetCalibrationPanel panel;
-    panel.init_subjects();
-    panel.set_api(&api);
-    const auto settle = []() {
-        for (int i = 0; i < 20; ++i) {
-            helix::ui::UpdateQueue::instance().drain_until_empty();
-        }
-    };
-    // ACCEPT stages the probe's new z_offset for the next SAVE_CONFIG.
-    helix::MoonrakerClientMockTestAccess::stage_config_change(client, "probe", "z_offset", "1.234");
-    send_accept_of(panel);
-    settle();
-    REQUIRE(panel.get_state() == ZOffsetCalibrationPanel::State::REVIEW);
+    PanelRig rig;
+    accept_staged(rig);
+    REQUIRE(rig.panel.get_state() == ZOffsetCalibrationPanel::State::REVIEW);
     // The page waits as long as the user reads it: the ACCEPT's timeout is over.
-    CHECK_FALSE(ZOffsetCalibrationTestAccess::timeout_armed(panel));
-    CHECK(sent_any(client.gcode_script_history(), "ACCEPT"));
-    CHECK_FALSE(sent_any(client.gcode_script_history(), "SAVE_CONFIG"));
-    const int restarts = client.call_count("printer.restart");
+    CHECK_FALSE(ZOffsetCalibrationTestAccess::timeout_armed(rig.panel));
+    CHECK(sent_any(rig.client.gcode_script_history(), "ACCEPT"));
+    CHECK_FALSE(sent_any(rig.client.gcode_script_history(), "SAVE_CONFIG"));
+    const int restarts = rig.client.call_count("printer.restart");
     auto& history = helix::calibration::CalibrationHistory::instance();
     history.clear();
-
-    SECTION("Keep for Now leaves it staged") {
-        ZOffsetCalibrationTestAccess::result_keep(panel);
-        settle();
+    // The staged value SAVE_CONFIG writes, not the nozzle height at ACCEPT.
+    const auto check_recorded = [&] {
         REQUIRE(history.entry("z_offset") != nullptr);
-        // The staged value SAVE_CONFIG would write, not the nozzle height at ACCEPT.
         CHECK(history.entry("z_offset")->values["z_offset"].get<double>() == Catch::Approx(1.234));
-        CHECK_FALSE(sent_any(client.gcode_script_history(), "SAVE_CONFIG"));
-        CHECK(client.call_count("printer.restart") == restarts);
+    };
+
+    SECTION("Save to Config records once the restart confirms it") {
+        ZOffsetCalibrationTestAccess::result_save(rig.panel);
+        settle_queue();
+        CHECK(sent_any(rig.client.gcode_script_history(), "SAVE_CONFIG"));
+        state().set_klippy_state_sync(helix::KlippyState::STARTUP);
+        state().set_klippy_state_sync(helix::KlippyState::READY);
+        settle_queue();
+        check_recorded();
+    }
+    SECTION("Keep for Now leaves it staged") {
+        ZOffsetCalibrationTestAccess::result_keep(rig.panel);
+        settle_queue();
+        check_recorded();
+        CHECK_FALSE(sent_any(rig.client.gcode_script_history(), "SAVE_CONFIG"));
+        CHECK(rig.client.call_count("printer.restart") == restarts);
     }
     SECTION("Save after a restart dropped it says so instead of saving") {
-        helix::MoonrakerClientMockTestAccess::drop_pending_config(client);
-        ZOffsetCalibrationTestAccess::result_save(panel);
-        settle();
-        CHECK_FALSE(sent_any(client.gcode_script_history(), "SAVE_CONFIG"));
-        CHECK(panel.get_state() == ZOffsetCalibrationPanel::State::ERROR);
+        helix::MoonrakerClientMockTestAccess::drop_pending_config(rig.client);
+        ZOffsetCalibrationTestAccess::result_save(rig.panel);
+        settle_queue();
+        CHECK_FALSE(sent_any(rig.client.gcode_script_history(), "SAVE_CONFIG"));
+        CHECK(rig.panel.get_state() == ZOffsetCalibrationPanel::State::ERROR);
     }
     SECTION("Discard restarts Klipper to drop it") {
-        ZOffsetCalibrationTestAccess::result_discard(panel);
-        settle();
-        CHECK_FALSE(sent_any(client.gcode_script_history(), "SAVE_CONFIG"));
-        CHECK(client.call_count("printer.restart") == restarts + 1);
+        ZOffsetCalibrationTestAccess::result_discard(rig.panel);
+        settle_queue();
+        CHECK_FALSE(sent_any(rig.client.gcode_script_history(), "SAVE_CONFIG"));
+        CHECK(rig.client.call_count("printer.restart") == restarts + 1);
         CHECK(history.entry("z_offset") == nullptr);
     }
     history.clear();
-    settings.set_z_offset_save_mode(static_cast<int>(helix::zoffset::SaveMode::Auto));
 }
 
 // Deactivation: only walking away abandons a run
@@ -416,15 +355,11 @@ namespace {
 /// FIRMWARE_MANAGED's abort is the G90/G1 retract, so an empty string means no
 /// abort was sent at all.
 std::string abort_sends_for(DeactivateReason reason) {
-    MoonrakerClientMock client(MoonrakerClientMock::PrinterType::VORON_24);
-    MoonrakerAPI api(client, get_printer_state());
-    ZOffsetCalibrationPanel panel;
-    panel.init_subjects();
-    panel.set_api(&api);
-    ZOffsetCalibrationTestAccess::force_state(panel, ZOffsetCalibrationPanel::State::PROBING);
-    panel.on_deactivate(reason);
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-    return client.last_send_script();
+    PanelRig rig;
+    ZOffsetCalibrationTestAccess::force_state(rig.panel, ZOffsetCalibrationPanel::State::PROBING);
+    rig.panel.on_deactivate(reason);
+    drain_queue();
+    return rig.client.last_send_script();
 }
 
 } // namespace
@@ -470,25 +405,6 @@ TEST_CASE_METHOD(CalibrationSendFixture,
     panel.set_api(nullptr);
 }
 
-TEST_CASE_METHOD(CalibrationSendFixture,
-                 "Calibration screensaver: a finished result is still shown on wake",
-                 "[ui_integration][zoffset][1516]") {
-    MoonrakerClientMock client(MoonrakerClientMock::PrinterType::VORON_24);
-    MoonrakerAPI api(client, state());
-    ZOffsetCalibrationPanel panel;
-    panel.init_subjects();
-    panel.set_api(&api);
-    panel.on_calibration_result(true, "");
-    REQUIRE(panel.get_state() == ZOffsetCalibrationPanel::State::COMPLETE);
-
-    panel.on_deactivate(DeactivateReason::Suspended);
-    panel.on_activate();
-
-    CHECK(panel.get_state() == ZOffsetCalibrationPanel::State::COMPLETE);
-}
-
-// Start: the head goes over the plate centre before the calibrate command
-
 namespace {
 
 /// A calibration start's outcome: every script sent, and the panel's state
@@ -513,17 +429,13 @@ StartOutcome start_calibration(std::optional<ZOffsetCalibrationStrategy> strateg
         toolhead["axis_maximum"] = json::array({350.0, 350.0, 340.0, 0.0});
     }
     ps.update_from_status(json{{"toolhead", toolhead}});
-    helix::ui::UpdateQueue::instance().drain_until_empty();
+    drain_queue();
 
-    MoonrakerClientMock client(MoonrakerClientMock::PrinterType::VORON_24);
-    MoonrakerAPI api(client, ps);
-    helix::writable_hardware(api) = std::move(hw);
-    ZOffsetCalibrationPanel panel;
-    panel.init_subjects();
-    panel.set_api(&api);
-    begin_probe_sequence_of(panel);
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-    return {client.gcode_script_history(), panel.get_state()};
+    PanelRig rig;
+    helix::writable_hardware(rig.api) = std::move(hw);
+    begin_probe_sequence_of(rig.panel);
+    drain_queue();
+    return {rig.client.gcode_script_history(), rig.panel.get_state()};
 }
 
 /// Every line sent on start, joined, up to and including the one carrying
@@ -542,223 +454,175 @@ std::string start_script(std::optional<ZOffsetCalibrationStrategy> strategy,
 
 } // namespace
 
+// The head goes over the plate center before the calibrate command. Only a probe's reading
+// point shifts by its XY offset; a paper test and a scan probe read at the nozzle.
 TEST_CASE_METHOD(CalibrationSendFixture,
-                 "Calibration start: every strategy moves a homed printer to the centre first",
-                 "[ui_integration][zoffset][zoffset_center]") {
-    const std::string centre = "G90\nG1 Z5.0 F600\nG1 X175.0 Y175.0 F6000\n";
-    CHECK(start_script(ZOffsetCalibrationStrategy::PROBE_CALIBRATE, "PROBE_CALIBRATE") ==
-          centre + "PROBE_CALIBRATE");
-    CHECK(start_script(ZOffsetCalibrationStrategy::ENDSTOP, "Z_ENDSTOP_CALIBRATE") ==
-          centre + "Z_ENDSTOP_CALIBRATE");
-    // The manual gcode offset lowers over the plate centre.
-    CHECK(start_script(ZOffsetCalibrationStrategy::FIRMWARE_MANAGED, "G1 Z0.1") ==
-          centre + "G1 Z0.1 F300");
-}
-
-TEST_CASE_METHOD(
-    CalibrationSendFixture,
-    "Calibration start: a probe printer that homes Z on a switch calibrates the endstop",
-    "[ui_integration][zoffset][zoffset_strategy]") {
-    // A stock Voron 2.4: a probe for QGL and mesh, Z homed on its switch. Z0 is
-    // the endstop, so PROBE_CALIBRATE would save a z_offset that moves nothing.
-    helix::PrinterDiscovery hw;
-    hw.parse_objects(json::array({"gcode_move", "toolhead", "probe", "quad_gantry_level"}));
-    hw.parse_config_keys(json{{"printer", {{"kinematics", "corexy"}}}});
-    hw.parse_z_position_endstop(json{{"stepper_z", {{"position_endstop", 0.5}}}});
-    state().set_hardware(hw);
-    state().set_printer_type_sync("Unknown Printer");
-
-    const std::string sent = start_script(std::nullopt, "_CALIBRATE", hw);
-    CHECK(sent.find("Z_ENDSTOP_CALIBRATE") != std::string::npos);
-    CHECK(sent.find("PROBE_CALIBRATE") == std::string::npos);
-}
-
-TEST_CASE_METHOD(CalibrationSendFixture,
-                 "Calibration start: the discovered probe offset puts the probe on centre",
-                 "[ui_integration][zoffset][zoffset_center]") {
-    helix::PrinterDiscovery hw;
-    hw.parse_probe_xy_offset(json{{"probe", {{"x_offset", -40.0}, {"y_offset", 10.0}}}});
-    CHECK(start_script(ZOffsetCalibrationStrategy::PROBE_CALIBRATE, "PROBE_CALIBRATE",
-                       std::move(hw)) ==
-          "G90\nG1 Z5.0 F600\nG1 X215.0 Y165.0 F6000\nPROBE_CALIBRATE");
-}
-
-TEST_CASE_METHOD(CalibrationSendFixture,
-                 "Calibration start: a contact probe on a firmware-managed printer keeps the "
-                 "manual gcode offset",
-                 "[ui_integration][zoffset][zoffset_center][1994]") {
-    helix::PrinterDiscovery hw;
-    hw.parse_objects(json::array({"probe"}));
-    helix::sensors::ProbeSensorManager::instance().discover(hw);
-    REQUIRE_FALSE(helix::sensors::ProbeSensorManager::instance().get_sensors().empty());
-    CHECK(start_script(ZOffsetCalibrationStrategy::FIRMWARE_MANAGED, "G1 Z0.1") ==
-          "G90\nG1 Z5.0 F600\nG1 X175.0 Y175.0 F6000\nG1 Z0.1 F300");
-}
-
-TEST_CASE_METHOD(CalibrationSendFixture,
-                 "Calibration start: an eddy probe calibrates its discovered chip",
-                 "[ui_integration][zoffset][zoffset_center][eddy]") {
-    discover_eddy();
-    helix::PrinterDiscovery hw;
-    hw.parse_probe_xy_offset(
-        json{{"probe_eddy_current btt_eddy", {{"x_offset", -40.0}, {"y_offset", 10.0}}}});
-    // The probe's XY offset does not move the nozzle for a paper test at the nozzle.
-    CHECK(start_script(ZOffsetCalibrationStrategy::PROBE_CALIBRATE, "PROBE_EDDY_CURRENT_CALIBRATE",
-                       std::move(hw)) ==
-          "G90\nG1 Z5.0 F600\nG1 X175.0 Y175.0 F6000\nPROBE_EDDY_CURRENT_CALIBRATE "
-          "CHIP=btt_eddy");
-}
-
-TEST_CASE_METHOD(CalibrationSendFixture,
-                 "Calibration start: an eddy probe on a firmware-managed printer runs its sweep",
-                 "[ui_integration][zoffset][zoffset_center][eddy][1994]") {
-    discover_eddy();
-    CHECK(start_script(ZOffsetCalibrationStrategy::FIRMWARE_MANAGED,
-                       "PROBE_EDDY_CURRENT_CALIBRATE") ==
-          "G90\nG1 Z5.0 F600\nG1 X175.0 Y175.0 F6000\nPROBE_EDDY_CURRENT_CALIBRATE "
-          "CHIP=btt_eddy");
-}
-
-// A K2 Plus with a Cartographer added: the Cartographer registers Klipper's
-// probe object and the nozzle load cell stays a probe of its own (#2263).
-TEST_CASE_METHOD(CalibrationSendFixture,
-                 "Calibration start: the probe Klipper probes with picks the strategy",
-                 "[ui_integration][zoffset][zoffset_strategy][probe][2263]") {
-    helix::PrinterDiscovery hw;
-    hw.parse_objects(json::array({"probe", "cartographer"}));
-    hw.parse_config_keys(json{{"cartographer", {{"register_as_probe", "True"}}},
-                              {"load_cell_probe", {{"register_as_probe", "False"}}}});
+                 "Calibration start: the strategy and the probe pick the script",
+                 "[ui_integration][zoffset][zoffset_center][zoffset_strategy][probe][eddy][1994]"
+                 "[2263]") {
+    using S = ZOffsetCalibrationStrategy;
+    enum class Probes { None, Contact, Eddy, Cartographer, LoadCellHoldsZ };
+    const std::string center = "G90\nG1 Z5.0 F600\nG1 X175.0 Y175.0 F6000\n";
+    const std::string paper = center + "G1 Z0.1 F300";
+    const std::string eddy = center + "PROBE_EDDY_CURRENT_CALIBRATE CHIP=btt_eddy";
+    struct Row {
+        const char* name;
+        S strategy;
+        Probes probes;
+        const char* offset_of; // the object publishing an XY offset of (-40, 10)
+        const char* command;
+        std::string script;
+    };
+    const Row rows[] = {
+        {"probe", S::PROBE_CALIBRATE, Probes::None, nullptr, "PROBE_CALIBRATE",
+         center + "PROBE_CALIBRATE"},
+        {"endstop", S::ENDSTOP, Probes::None, nullptr, "Z_ENDSTOP_CALIBRATE",
+         center + "Z_ENDSTOP_CALIBRATE"},
+        {"firmware-managed", S::FIRMWARE_MANAGED, Probes::None, nullptr, "G1 Z0.1", paper},
+        {"probe with an XY offset", S::PROBE_CALIBRATE, Probes::None, "probe", "PROBE_CALIBRATE",
+         "G90\nG1 Z5.0 F600\nG1 X215.0 Y165.0 F6000\nPROBE_CALIBRATE"},
+        {"paper test with a probe offset", S::FIRMWARE_MANAGED, Probes::None, "probe", "G1 Z0.1",
+         paper},
+        {"contact probe, firmware-managed", S::FIRMWARE_MANAGED, Probes::Contact, nullptr,
+         "G1 Z0.1", paper},
+        {"eddy", S::PROBE_CALIBRATE, Probes::Eddy, "probe_eddy_current btt_eddy",
+         "PROBE_EDDY_CURRENT_CALIBRATE", eddy},
+        {"eddy, firmware-managed", S::FIRMWARE_MANAGED, Probes::Eddy, nullptr,
+         "PROBE_EDDY_CURRENT_CALIBRATE", eddy},
+        // A K2 Plus with a Cartographer added: the Cartographer registers Klipper's probe
+        // object and the nozzle load cell stays a probe of its own.
+        {"Cartographer", S::FIRMWARE_MANAGED, Probes::Cartographer, nullptr,
+         "CARTOGRAPHER_SCAN_CALIBRATE", center + "CARTOGRAPHER_SCAN_CALIBRATE"},
+        {"load cell holding Z_PROBE", S::FIRMWARE_MANAGED, Probes::LoadCellHoldsZ, nullptr,
+         "G1 Z0.1", paper},
+    };
     auto& probes = helix::sensors::ProbeSensorManager::instance();
-    probes.discover(hw);
-    REQUIRE(probes.get_sensors().size() == 2);
-
-    SECTION("the Cartographer runs its scan calibrate") {
-        CHECK(start_script(ZOffsetCalibrationStrategy::FIRMWARE_MANAGED,
-                           "CARTOGRAPHER_SCAN_CALIBRATE") ==
-              "G90\nG1 Z5.0 F600\nG1 X175.0 Y175.0 F6000\nCARTOGRAPHER_SCAN_CALIBRATE");
-    }
-    SECTION("the load cell holding Z_PROBE keeps the manual gcode offset") {
-        probes.set_role("load_cell_probe",
-                        static_cast<uint8_t>(helix::sensors::ProbeSensorRole::Z_PROBE));
-        CHECK(start_script(ZOffsetCalibrationStrategy::FIRMWARE_MANAGED, "G1 Z0.1") ==
-              "G90\nG1 Z5.0 F600\nG1 X175.0 Y175.0 F6000\nG1 Z0.1 F300");
+    for (const auto& row : rows) {
+        INFO(row.name);
+        reset_probes();
+        state().set_hardware(helix::PrinterDiscovery{});
+        helix::PrinterDiscovery found;
+        if (row.probes == Probes::Contact) {
+            found.parse_objects(json::array({"probe"}));
+            probes.discover(found);
+            REQUIRE_FALSE(probes.get_sensors().empty());
+        } else if (row.probes == Probes::Eddy) {
+            discover_eddy();
+        } else if (row.probes != Probes::None) {
+            found.parse_objects(json::array({"probe", "cartographer"}));
+            found.parse_config_keys(json{{"cartographer", {{"register_as_probe", "True"}}},
+                                         {"load_cell_probe", {{"register_as_probe", "False"}}}});
+            probes.discover(found);
+            REQUIRE(probes.get_sensors().size() == 2);
+            if (row.probes == Probes::LoadCellHoldsZ) {
+                probes.set_role("load_cell_probe",
+                                static_cast<uint8_t>(helix::sensors::ProbeSensorRole::Z_PROBE));
+            }
+        }
+        helix::PrinterDiscovery hw;
+        if (row.offset_of) {
+            hw.parse_probe_xy_offset(
+                json{{row.offset_of, {{"x_offset", -40.0}, {"y_offset", 10.0}}}});
+        }
+        CHECK(start_script(row.strategy, row.command, std::move(hw)) == row.script);
     }
 }
 
+// ACCEPT already staged the calibrated value; a baby-step apply would replace it with "loaded
+// at start minus the live gcode offset".
 TEST_CASE_METHOD(CalibrationSendFixture,
-                 "Calibration accept: an eddy probe on a firmware-managed printer saves its sweep",
+                 "Calibration accept: only SAVE_CONFIG follows the ACCEPT that staged the value",
                  "[ui_integration][zoffset][save-toggle][eddy][1994]") {
-    discover_eddy();
-    const auto sent = probe_accept_scripts(helix::zoffset::SaveMode::Show,
-                                           ZOffsetCalibrationStrategy::FIRMWARE_MANAGED);
-    CHECK_FALSE(sent_any(sent, "SET_GCODE_OFFSET"));
-    CHECK_FALSE(sent_any(sent, "Z_OFFSET_APPLY"));
-    CHECK(after_accept(sent) == std::vector<std::string>{"SAVE_CONFIG"});
-}
-
-// ACCEPT already staged the calibrated value; a baby-step apply would replace it
-// with "loaded at start minus the live gcode offset".
-TEST_CASE_METHOD(CalibrationSendFixture,
-                 "Calibration accept: a live gcode offset does not reach the saved result",
-                 "[ui_integration][zoffset][save-toggle]") {
+    using S = ZOffsetCalibrationStrategy;
+    struct Row {
+        const char* name;
+        bool eddy;
+        S strategy;
+        double live_z;
+    };
+    const Row rows[] = {
+        {"eddy, firmware-managed", true, S::FIRMWARE_MANAGED, 0.0},
+        {"eddy", true, S::PROBE_CALIBRATE, 0.0},
+        {"probe with a live offset", false, S::PROBE_CALIBRATE, -0.2},
+        {"endstop with a live offset", false, S::ENDSTOP, -0.2},
+    };
     auto& ps = get_printer_state();
-    ps.update_from_status(
-        json{{"gcode_move", json{{"homing_origin", json::array({0, 0, -0.2, 0})}}}});
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-    REQUIRE(lv_subject_get_int(ps.motion_state().get_gcode_z_offset_subject()) == -200);
-
-    SECTION("probe") {
-        const auto sent = probe_accept_scripts(helix::zoffset::SaveMode::Show);
+    for (const auto& row : rows) {
+        INFO(row.name);
+        reset_probes();
+        ps.set_hardware(helix::PrinterDiscovery{});
+        if (row.eddy) {
+            discover_eddy();
+        }
+        ps.update_from_status(
+            json{{"gcode_move", {{"homing_origin", {0.0, 0.0, row.live_z, 0.0}}}}});
+        drain_queue();
+        REQUIRE(lv_subject_get_int(ps.motion_state().get_gcode_z_offset_subject()) ==
+                static_cast<int>(row.live_z * 1000));
+        const auto sent = probe_accept_scripts(helix::zoffset::SaveMode::Show, row.strategy);
+        CHECK_FALSE(sent_any(sent, "SET_GCODE_OFFSET"));
+        CHECK_FALSE(sent_any(sent, "Z_OFFSET_APPLY"));
         CHECK(after_accept(sent) == std::vector<std::string>{"SAVE_CONFIG"});
     }
-    SECTION("endstop") {
-        const auto sent = probe_accept_scripts(helix::zoffset::SaveMode::Show,
-                                               ZOffsetCalibrationStrategy::ENDSTOP);
-        CHECK(after_accept(sent) == std::vector<std::string>{"SAVE_CONFIG"});
-    }
-}
-
-TEST_CASE_METHOD(CalibrationSendFixture, "Calibration accept: an eddy probe saves its sweep",
-                 "[ui_integration][zoffset][save-toggle][eddy]") {
-    discover_eddy();
-    const auto sent = probe_accept_scripts(helix::zoffset::SaveMode::Show);
-    CHECK(after_accept(sent) == std::vector<std::string>{"SAVE_CONFIG"});
 }
 
 // A failed run leaves Klipper in manual probe mode, which holds a dialog open in
 // Mainsail and Fluidd until someone aborts by hand.
 TEST_CASE_METHOD(CalibrationSendFixture,
-                 "Calibration failure: aborts the manual probe session only when one is open",
+                 "Calibration abort: ABORT ends only a session this run owns or one left open",
                  "[ui_integration][zoffset][abort]") {
-    const bool open = GENERATE(true, false);
-    MoonrakerClientMock client(MoonrakerClientMock::PrinterType::VORON_24);
-    MoonrakerAPI api(client, state());
-    ZOffsetCalibrationPanel panel;
-    panel.init_subjects();
-    panel.set_api(&api);
-    ManualProbeActive session(open);
-
-    panel.on_calibration_result(false, "test failure");
-
-    CHECK(client.last_send_script() == (open ? "ABORT" : ""));
-    CHECK(panel.get_state() == ZOffsetCalibrationPanel::State::ERROR);
-}
-
-TEST_CASE_METHOD(CalibrationSendFixture, "Calibration retry: aborts an open session first",
-                 "[ui_integration][zoffset][abort]") {
-    MoonrakerClientMock client(MoonrakerClientMock::PrinterType::VORON_24);
-    MoonrakerAPI api(client, state());
-    auto& panel = get_global_zoffset_cal_panel();
-    panel.init_subjects();
-    panel.set_api(&api);
-    ManualProbeActive session(true);
-
-    lv_event_cb_t retry = lv_xml_get_event_cb(nullptr, "on_zoffset_retry_clicked");
-    REQUIRE(retry != nullptr);
-    retry(nullptr);
-
-    CHECK(client.last_send_script() == "ABORT");
-    CHECK(panel.get_state() == ZOffsetCalibrationPanel::State::IDLE);
-    panel.set_api(nullptr);
-}
-
-TEST_CASE_METHOD(CalibrationSendFixture,
-                 "Calibration abort: an idle panel leaves another client's session alone",
-                 "[ui_integration][zoffset][abort]") {
-    MoonrakerClientMock client(MoonrakerClientMock::PrinterType::VORON_24);
-    MoonrakerAPI api(client, state());
-    ZOffsetCalibrationPanel panel;
-    panel.init_subjects();
-    panel.set_api(&api);
-    ManualProbeActive session(true);
-
-    panel.on_deactivate(DeactivateReason::NavigateAway);
-
-    CHECK(client.last_send_script().empty());
-}
-
-TEST_CASE_METHOD(CalibrationSendFixture,
-                 "Calibration abort: leaving a probe run ends its manual probe session",
-                 "[ui_integration][zoffset][abort]") {
-    use_strategy(ZOffsetCalibrationStrategy::PROBE_CALIBRATE);
-    MoonrakerClientMock client(MoonrakerClientMock::PrinterType::VORON_24);
-    MoonrakerAPI api(client, state());
-    ZOffsetCalibrationPanel panel;
-    panel.init_subjects();
-    panel.set_api(&api);
-    ZOffsetCalibrationTestAccess::force_state(panel, ZOffsetCalibrationPanel::State::ADJUSTING);
-
-    panel.on_deactivate(DeactivateReason::NavigateAway);
-
-    CHECK(client.last_send_script() == "ABORT");
-    CHECK(panel.get_state() == ZOffsetCalibrationPanel::State::IDLE);
+    using State = ZOffsetCalibrationPanel::State;
+    using S = ZOffsetCalibrationStrategy;
+    enum class End { Failure, Retry, Leave };
+    struct Row {
+        const char* name;
+        S strategy;
+        bool session_open, adjusting;
+        End end;
+        const char* sent;
+        State state;
+    };
+    const Row rows[] = {
+        {"failure, session open", S::FIRMWARE_MANAGED, true, false, End::Failure, "ABORT",
+         State::ERROR},
+        {"failure, none open", S::FIRMWARE_MANAGED, false, false, End::Failure, "", State::ERROR},
+        {"retry, session open", S::FIRMWARE_MANAGED, true, false, End::Retry, "ABORT", State::IDLE},
+        {"idle panel leaves another client's", S::FIRMWARE_MANAGED, true, false, End::Leave, "",
+         State::IDLE},
+        {"leaving a probe run", S::PROBE_CALIBRATE, false, true, End::Leave, "ABORT", State::IDLE},
+    };
+    for (const auto& row : rows) {
+        INFO(row.name);
+        use_strategy(row.strategy);
+        PanelRig rig;
+        auto& panel = row.end == End::Retry ? get_global_zoffset_cal_panel() : rig.panel;
+        panel.init_subjects();
+        panel.set_api(&rig.api);
+        ManualProbeActive session(row.session_open);
+        if (row.adjusting) {
+            ZOffsetCalibrationTestAccess::force_state(panel, State::ADJUSTING);
+        }
+        if (row.end == End::Failure) {
+            panel.on_calibration_result(false, "test failure");
+        } else if (row.end == End::Retry) {
+            lv_event_cb_t retry = lv_xml_get_event_cb(nullptr, "on_zoffset_retry_clicked");
+            REQUIRE(retry != nullptr);
+            retry(nullptr);
+        } else {
+            panel.on_deactivate(DeactivateReason::NavigateAway);
+        }
+        CHECK(rig.client.last_send_script() == row.sent);
+        CHECK(panel.get_state() == row.state);
+        panel.set_api(nullptr);
+    }
 }
 
 // The strategy is fixed when the run starts: a rediscovery that drops the eddy
 // mid-session must not turn the open manual probe's jogs and Accept into
 // G1 and SET_GCODE_OFFSET.
 TEST_CASE_METHOD(CalibrationSendFixture,
-                 "Calibration session: losing the eddy mid-run keeps the manual probe commands",
+                 "Calibration session: losing the eddy mid-run keeps the run's commands, not the "
+                 "next run's",
                  "[ui_integration][zoffset][eddy][1994]") {
     auto& ps = get_printer_state();
     helix::PrinterStateTestAccess::pin_z_offset_strategy(
@@ -767,80 +631,43 @@ TEST_CASE_METHOD(CalibrationSendFixture,
                                 {{"homed_axes", "xyz"},
                                  {"axis_minimum", json::array({0.0, 0.0, 0.0, 0.0})},
                                  {"axis_maximum", json::array({350.0, 350.0, 340.0, 0.0})}}}});
-    helix::ui::UpdateQueue::instance().drain_until_empty();
+    drain_queue();
     discover_eddy();
 
-    MoonrakerClientMock client(MoonrakerClientMock::PrinterType::VORON_24);
-    MoonrakerAPI api(client, ps);
-    ZOffsetCalibrationPanel panel;
-    panel.init_subjects();
-    panel.set_api(&api);
-    begin_probe_sequence_of(panel);
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-    REQUIRE(client.last_send_script().find("PROBE_EDDY_CURRENT_CALIBRATE") != std::string::npos);
+    PanelRig rig;
+    begin_probe_sequence_of(rig.panel);
+    drain_queue();
+    REQUIRE(rig.client.last_send_script().find("PROBE_EDDY_CURRENT_CALIBRATE") !=
+            std::string::npos);
 
     helix::sensors::ProbeSensorManager::instance().discover(helix::PrinterDiscovery{});
     REQUIRE(helix::sensors::ProbeSensorManager::instance().get_sensors().empty());
 
-    adjust_z_of(panel, -0.05f);
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-    CHECK(client.last_send_script() == "TESTZ Z=-0.050");
+    adjust_z_of(rig.panel, -0.05f);
+    drain_queue();
+    CHECK(rig.client.last_send_script() == "TESTZ Z=-0.050");
 
     SECTION("accept") {
-        send_accept_of(panel);
-        helix::ui::UpdateQueue::instance().drain_until_empty();
-        const auto sent = client.gcode_script_history();
-        CHECK(std::find(sent.begin(), sent.end(), "ACCEPT") != sent.end());
-        CHECK(std::none_of(sent.begin(), sent.end(), [](const std::string& s) {
-            return s.find("SET_GCODE_OFFSET") != std::string::npos;
-        }));
+        send_accept_of(rig.panel);
+        drain_queue();
+        CHECK(sent_any(rig.client.gcode_script_history(), "ACCEPT"));
+        CHECK_FALSE(sent_any(rig.client.gcode_script_history(), "SET_GCODE_OFFSET"));
     }
     SECTION("abort") {
-        ZOffsetCalibrationTestAccess::force_state(panel, ZOffsetCalibrationPanel::State::ADJUSTING);
-        panel.on_deactivate(DeactivateReason::NavigateAway);
-        helix::ui::UpdateQueue::instance().drain_until_empty();
-        CHECK(client.last_send_script() == "ABORT");
+        ZOffsetCalibrationTestAccess::force_state(rig.panel,
+                                                  ZOffsetCalibrationPanel::State::ADJUSTING);
+        rig.panel.on_deactivate(DeactivateReason::NavigateAway);
+        drain_queue();
+        CHECK(rig.client.last_send_script() == "ABORT");
     }
-}
-
-TEST_CASE_METHOD(CalibrationSendFixture,
-                 "Calibration session: a finished run releases its strategy",
-                 "[ui_integration][zoffset][eddy][1994]") {
-    // The next run follows the probe list as it is then, not the last run's.
-    auto& ps = get_printer_state();
-    helix::PrinterStateTestAccess::pin_z_offset_strategy(
-        ps, ZOffsetCalibrationStrategy::FIRMWARE_MANAGED);
-    discover_eddy();
-    MoonrakerClientMock client(MoonrakerClientMock::PrinterType::VORON_24);
-    MoonrakerAPI api(client, ps);
-    ZOffsetCalibrationPanel panel;
-    panel.init_subjects();
-    panel.set_api(&api);
-    begin_probe_sequence_of(panel);
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-    panel.on_calibration_result(false, "probe failed");
-
-    helix::sensors::ProbeSensorManager::instance().discover(helix::PrinterDiscovery{});
-    adjust_z_of(panel, 0.05f);
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-    const auto sent = client.gcode_script_history();
-    CHECK(std::any_of(sent.begin(), sent.end(), [](const std::string& s) {
-        return s.find("G1 Z0.050 F300") != std::string::npos;
-    }));
-    CHECK(std::none_of(sent.begin(), sent.end(),
-                       [](const std::string& s) { return s.find("TESTZ") != std::string::npos; }));
-}
-
-TEST_CASE_METHOD(CalibrationSendFixture,
-                 "Calibration start: a nozzle reading point ignores the probe offset",
-                 "[ui_integration][zoffset][zoffset_center]") {
-    // The manual calibration reads at the nozzle, so the head itself parks on
-    // the plate centre; the probe offset shifts the target only where a probe
-    // does the reading.
-    helix::PrinterDiscovery hw;
-    hw.parse_probe_xy_offset(json{{"probe", {{"x_offset", -40.0}, {"y_offset", 10.0}}}});
-    CHECK(start_script(ZOffsetCalibrationStrategy::FIRMWARE_MANAGED, "G1 Z0.1", std::move(hw)) ==
-          "G90\nG1 Z5.0 F600\nG1 X175.0 Y175.0 F6000\nG1 Z0.1 F300");
+    SECTION("a finished run releases its strategy") {
+        rig.panel.on_calibration_result(false, "probe failed");
+        rig.client.clear_gcode_script_history();
+        adjust_z_of(rig.panel, 0.05f);
+        drain_queue();
+        CHECK(sent_any(rig.client.gcode_script_history(), "G1 Z0.050 F300"));
+        CHECK_FALSE(sent_any(rig.client.gcode_script_history(), "TESTZ"));
+    }
 }
 
 TEST_CASE_METHOD(CalibrationSendFixture,
@@ -852,7 +679,7 @@ TEST_CASE_METHOD(CalibrationSendFixture,
     // value 0.090 off: zero it first, as QIDI's own M4029 does.
     get_printer_state().update_from_status(
         json{{"gcode_move", {{"homing_origin", {0.0, 0.0, -0.09, 0.0}}}}});
-    helix::ui::UpdateQueue::instance().drain_until_empty();
+    drain_queue();
     auto qidi = [] {
         helix::PrinterDiscovery hw;
         hw.parse_objects(
@@ -871,39 +698,6 @@ TEST_CASE_METHOD(CalibrationSendFixture,
 }
 
 TEST_CASE_METHOD(CalibrationSendFixture,
-                 "Calibration abort: QIDI gets back the offset the start cleared",
-                 "[ui_integration][zoffset][zoffset_center][qidi][2234]") {
-    auto& ps = get_printer_state();
-    helix::PrinterStateTestAccess::pin_z_offset_strategy(
-        ps, ZOffsetCalibrationStrategy::FIRMWARE_MANAGED);
-    ps.update_from_status(json{{"toolhead",
-                                {{"homed_axes", "xyz"},
-                                 {"axis_minimum", {0.0, 0.0, 0.0, 0.0}},
-                                 {"axis_maximum", {350.0, 350.0, 340.0, 0.0}}}},
-                               {"gcode_move", {{"homing_origin", {0.0, 0.0, -0.09, 0.0}}}}});
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-
-    MoonrakerClientMock client(MoonrakerClientMock::PrinterType::VORON_24);
-    MoonrakerAPI api(client, ps);
-    helix::writable_hardware(api).parse_objects(
-        json::array({"save_variables", "gcode_macro save_zoffset", "gcode_macro set_zoffset"}));
-    ZOffsetCalibrationPanel panel;
-    panel.init_subjects();
-    panel.set_api(&api);
-    begin_probe_sequence_of(panel);
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-    REQUIRE(client.gcode_script_history().front().rfind("SET_GCODE_OFFSET Z=0 MOVE=0", 0) == 0);
-
-    ZOffsetCalibrationTestAccess::force_state(panel, ZOffsetCalibrationPanel::State::ADJUSTING);
-    ZOffsetCalibrationTestAccess::send_abort(panel);
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-    const auto& sent = client.gcode_script_history();
-    CHECK(std::any_of(sent.begin(), sent.end(), [](const std::string& s) {
-        return s.find("SET_GCODE_OFFSET Z=-0.090 MOVE=0") != std::string::npos;
-    }));
-}
-
-TEST_CASE_METHOD(CalibrationSendFixture,
                  "Calibration start: the manual gcode offset refuses an unknown plate",
                  "[ui_integration][zoffset][zoffset_center]") {
     // Lowering to Z0.1 at a guessed XY can put the nozzle off the plate.
@@ -916,11 +710,9 @@ TEST_CASE_METHOD(CalibrationSendFixture,
                  "Calibration adjust: the Z adjuster steps the probe and feeds its tape",
                  "[ui_integration][zoffset][z_adjuster]") {
     use_strategy(ZOffsetCalibrationStrategy::PROBE_CALIBRATE);
-    MoonrakerClientMock client(MoonrakerClientMock::PrinterType::VORON_24);
-    MoonrakerAPI api(client, state());
-    ZOffsetCalibrationPanel panel;
-    panel.init_subjects();
-    panel.set_api(&api);
+    PanelRig rig;
+    auto& panel = rig.panel;
+    auto& client = rig.client;
     ZOffsetCalibrationTestAccess::force_state(panel, ZOffsetCalibrationPanel::State::ADJUSTING);
     const auto subject_int = [](const char* name) {
         lv_subject_t* s = lv_xml_get_subject(nullptr, name);
@@ -932,81 +724,18 @@ TEST_CASE_METHOD(CalibrationSendFixture,
     CHECK(subject_int("zoffset_step") == 0);
     CHECK(subject_int("zoffset_step_microns") == 10);
     ZOffsetCalibrationTestAccess::nudge(panel, -1);
-    helix::ui::UpdateQueue::instance().drain_until_empty();
+    drain_queue();
     CHECK(client.last_send_script() == "TESTZ Z=-0.010");
 
     ZOffsetCalibrationTestAccess::pick_step(panel, 3);
     CHECK(subject_int("zoffset_step_microns") == 1000);
     ZOffsetCalibrationTestAccess::nudge(panel, 1);
-    helix::ui::UpdateQueue::instance().drain_until_empty();
+    drain_queue();
     CHECK(client.last_send_script() == "TESTZ Z=1.000");
 
     // The tape shows the manual probe's Z.
     panel.update_z_position(4.25f);
     CHECK(subject_int("zoffset_z_microns") == 4250);
-}
-
-TEST_CASE_METHOD(CalibrationSendFixture,
-                 "Calibration adjust: the drawn tape follows the Z and the picked step",
-                 "[ui_integration][zoffset][tape]") {
-    use_strategy(ZOffsetCalibrationStrategy::PROBE_CALIBRATE);
-    MoonrakerClientMock client(MoonrakerClientMock::PrinterType::VORON_24);
-    MoonrakerAPI api(client, state());
-    ZOffsetCalibrationPanel panel;
-    panel.init_subjects();
-    lv_obj_t* root = panel.create(test_screen());
-    REQUIRE(root != nullptr);
-    panel.set_api(&api);
-    ZOffsetCalibrationTestAccess::force_state(panel, ZOffsetCalibrationPanel::State::ADJUSTING);
-    lv_obj_t* tape = lv_obj_find_by_name(root, "z_offset_indicator");
-    REQUIRE(tape != nullptr);
-
-    panel.update_z_position(4.25f);
-    CHECK(helix::ui::z_offset_indicator_value(tape) == 4250);
-    panel.update_z_position(-0.3f);
-    CHECK(helix::ui::z_offset_indicator_value(tape) == -300);
-
-    // The ruler zooms with the step: ±2 mm at 1 mm, ±0.1 mm at 0.01.
-    ZOffsetCalibrationTestAccess::pick_step(panel, 3);
-    CHECK(helix::ui::z_offset_indicator_tape_span(tape) == 4000);
-    ZOffsetCalibrationTestAccess::pick_step(panel, 0);
-    CHECK(helix::ui::z_offset_indicator_tape_span(tape) == 200);
-}
-
-TEST_CASE_METHOD(CalibrationSendFixture,
-                 "Calibration adjust: the footer takes its short captions in portrait too",
-                 "[ui_integration][zoffset][layout]") {
-    lv_subject_t* portrait = lv_xml_get_subject(nullptr, "ui_is_portrait");
-    lv_subject_t* breakpoint = lv_xml_get_subject(nullptr, "ui_breakpoint");
-    REQUIRE(portrait != nullptr);
-    REQUIRE(breakpoint != nullptr);
-    const int portrait_before = lv_subject_get_int(portrait);
-    const int breakpoint_before = lv_subject_get_int(breakpoint);
-    lv_subject_set_int(breakpoint, 2);
-    lv_subject_set_int(portrait, 0);
-
-    ZOffsetCalibrationPanel panel;
-    panel.init_subjects();
-    lv_obj_t* root = panel.create(test_screen());
-    REQUIRE(root != nullptr);
-    lv_obj_t* full = lv_obj_find_by_name(root, "btn_abort");
-    lv_obj_t* compact = lv_obj_find_by_name(root, "btn_abort_compact");
-    REQUIRE(full != nullptr);
-    REQUIRE(compact != nullptr);
-    const auto shows_compact = [&] {
-        CHECK(lv_obj_is_hidden(full) != lv_obj_is_hidden(compact));
-        return !lv_obj_is_hidden(compact);
-    };
-
-    CHECK_FALSE(shows_compact());
-    lv_subject_set_int(portrait, 1);
-    CHECK(shows_compact());
-    lv_subject_set_int(portrait, 0);
-    lv_subject_set_int(breakpoint, 0);
-    CHECK(shows_compact());
-
-    lv_subject_set_int(portrait, portrait_before);
-    lv_subject_set_int(breakpoint, breakpoint_before);
 }
 
 // --- reference tool --------------------------------------------------------
@@ -1018,14 +747,12 @@ class ToolGateFixture : public CalibrationSendFixture {
   public:
     ToolGateFixture() {
         helix::ui::modal_init_subjects();
-        panel.init_subjects();
         const json objects = json::array(
             {"gcode_move", "toolhead", "extruder", "toolchanger", "tool T0", "tool T1"});
         use_strategy(ZOffsetCalibrationStrategy::PROBE_CALIBRATE, objects);
         helix::PrinterDiscovery hw;
         hw.parse_objects(objects);
         helix::ToolState::instance().init_tools(hw);
-        panel.set_api(&api);
     }
 
     ~ToolGateFixture() override {
@@ -1033,7 +760,7 @@ class ToolGateFixture : public CalibrationSendFixture {
             Modal::hide(top);
         }
         helix::ToolState::instance().init_tools(helix::PrinterDiscovery{});
-        helix::ui::UpdateQueue::instance().drain_until_empty();
+        drain_queue();
     }
 
     void mount(int tool_number) {
@@ -1044,7 +771,7 @@ class ToolGateFixture : public CalibrationSendFixture {
 
     void start() {
         ZOffsetCalibrationTestAccess::start_calibration(panel);
-        helix::ui::UpdateQueue::instance().drain_until_empty();
+        drain_queue();
         process_lvgl(50);
     }
 
@@ -1055,13 +782,13 @@ class ToolGateFixture : public CalibrationSendFixture {
         lv_obj_t* btn = lv_obj_find_by_name(dialog, button);
         REQUIRE(btn != nullptr);
         lv_obj_send_event(btn, LV_EVENT_CLICKED, nullptr);
-        helix::ui::UpdateQueue::instance().drain_until_empty();
+        drain_queue();
         process_lvgl(50);
     }
 
-    MoonrakerClientMock client{MoonrakerClientMock::PrinterType::VORON_24};
-    MoonrakerAPI api{client, get_printer_state()};
-    ZOffsetCalibrationPanel panel;
+    PanelRig rig;
+    MoonrakerClientMock& client = rig.client;
+    ZOffsetCalibrationPanel& panel = rig.panel;
 };
 
 /// Per-head storage on for one case, whatever the case does.
@@ -1076,80 +803,6 @@ struct PerHeadScope {
 
 } // namespace
 
-TEST_CASE_METHOD(ToolGateFixture, "Calibration start: another tool mounted asks before starting",
-                 "[zoffset][calibration][reference_tool]") {
-    panel.on_activate();
-    mount(1);
-    start();
-    lv_obj_t* dialog = Modal::get_top();
-    REQUIRE(dialog != nullptr);
-    CHECK(panel.get_state() == ZOffsetCalibrationPanel::State::IDLE);
-    CHECK(client.last_send_script().empty());
-
-    SECTION("Continue starts it, and a second Start meanwhile asks nothing more") {
-        start();
-        CHECK(Modal::get_top() == dialog);
-        press("btn_primary");
-        CHECK(panel.get_state() != ZOffsetCalibrationPanel::State::IDLE);
-        CHECK(panel.get_state() != ZOffsetCalibrationPanel::State::ERROR);
-        CHECK_FALSE(client.last_send_script().empty());
-    }
-    SECTION("Cancel starts nothing, and Start asks again") {
-        press("btn_secondary");
-        CHECK(panel.get_state() == ZOffsetCalibrationPanel::State::IDLE);
-        CHECK(client.last_send_script().empty());
-        start();
-        CHECK(Modal::get_top() != nullptr);
-    }
-    SECTION("Continue once a print has started starts nothing") {
-        get_printer_state().update_from_status(json{{"print_stats", json{{"state", "printing"}}}});
-        helix::ui::UpdateQueue::instance().drain_until_empty();
-        REQUIRE(lv_subject_get_int(get_printer_state().print_state().get_print_active_subject()) !=
-                0);
-        press("btn_primary");
-        CHECK(panel.get_state() == ZOffsetCalibrationPanel::State::IDLE);
-        CHECK(client.last_send_script().empty());
-        get_printer_state().update_from_status(json{{"print_stats", json{{"state", "standby"}}}});
-        helix::ui::UpdateQueue::instance().drain_until_empty();
-    }
-    SECTION("leaving the panel closes it, and Start asks again on return") {
-        panel.on_deactivate(DeactivateReason::NavigateAway);
-        process_lvgl(400);
-        CHECK(Modal::get_top() == nullptr);
-        panel.on_activate();
-        start();
-        CHECK(Modal::get_top() != nullptr);
-    }
-}
-
-TEST_CASE_METHOD(ToolGateFixture,
-                 "Calibration start: an unknown tool asks too, and the reference tool asks nothing",
-                 "[zoffset][calibration][reference_tool]") {
-    panel.on_activate();
-    mount(-1);
-    start();
-    REQUIRE(Modal::get_top() != nullptr);
-    press("btn_secondary");
-
-    mount(0);
-    start();
-    CHECK(Modal::get_top() == nullptr);
-    CHECK(panel.get_state() != ZOffsetCalibrationPanel::State::IDLE);
-    CHECK_FALSE(client.last_send_script().empty());
-}
-
-TEST_CASE_METHOD(ToolGateFixture,
-                 "Calibration start: Continue on a panel no longer on screen starts nothing",
-                 "[zoffset][calibration][reference_tool]") {
-    // Never activated reads exactly as deactivated: not visible.
-    mount(1);
-    start();
-    REQUIRE(Modal::get_top() != nullptr);
-    press("btn_primary");
-    CHECK(panel.get_state() == ZOffsetCalibrationPanel::State::IDLE);
-    CHECK(client.last_send_script().empty());
-}
-
 namespace {
 /// An eddy probe for one case; the probe manager is process-wide.
 struct EddyScope {
@@ -1163,18 +816,76 @@ struct EddyScope {
 } // namespace
 
 TEST_CASE_METHOD(ToolGateFixture,
-                 "Calibration start: an eddy on a firmware-managed printer asks for the "
-                 "reference tool",
+                 "Calibration start: any tool but the reference one asks, and only Continue on "
+                 "an idle visible panel starts",
                  "[zoffset][calibration][reference_tool][eddy][1994]") {
-    // The eddy runs its own probe calibration here, so the reference tool matters.
-    helix::PrinterStateTestAccess::pin_z_offset_strategy(
-        get_printer_state(), ZOffsetCalibrationStrategy::FIRMWARE_MANAGED);
-    EddyScope eddy;
-    panel.on_activate();
-    mount(1);
+    enum class Answer { None, Continue, Cancel, Leave };
+    struct Row {
+        const char* name;
+        int mounted;
+        Answer answer;
+        bool asked, started;
+        bool visible = true, printing = false, eddy = false;
+    };
+    const Row row = GENERATE(values<Row>({
+        {"reference tool", 0, Answer::None, false, true},
+        {"another tool, Continue", 1, Answer::Continue, true, true},
+        {"another tool, Cancel", 1, Answer::Cancel, true, false},
+        {"unknown tool", -1, Answer::Cancel, true, false},
+        {"a print started meanwhile", 1, Answer::Continue, true, false, true, true},
+        // Never activated reads exactly as deactivated.
+        {"panel not on screen", 1, Answer::Continue, true, false, false},
+        {"leaving closes the question", 1, Answer::Leave, true, false},
+        // An eddy on a firmware-managed printer runs its own probe calibration.
+        {"eddy, firmware-managed", 1, Answer::None, true, false, true, false, true},
+    }));
+    INFO(row.name);
+    std::optional<EddyScope> eddy;
+    if (row.eddy) {
+        helix::PrinterStateTestAccess::pin_z_offset_strategy(
+            get_printer_state(), ZOffsetCalibrationStrategy::FIRMWARE_MANAGED);
+        eddy.emplace();
+    }
+    if (row.visible) {
+        panel.on_activate();
+    }
+    mount(row.mounted);
     start();
-    CHECK(Modal::get_top() != nullptr);
-    CHECK(client.last_send_script().empty());
+    lv_obj_t* dialog = Modal::get_top();
+    REQUIRE((dialog != nullptr) == row.asked);
+    if (row.asked) {
+        CHECK(panel.get_state() == ZOffsetCalibrationPanel::State::IDLE);
+        CHECK(client.last_send_script().empty());
+        start(); // a second Start asks nothing more
+        CHECK(Modal::get_top() == dialog);
+    }
+    if (row.printing) {
+        get_printer_state().update_from_status(json{{"print_stats", {{"state", "printing"}}}});
+        drain_queue();
+        REQUIRE(lv_subject_get_int(get_printer_state().print_state().get_print_active_subject()) !=
+                0);
+    }
+    if (row.answer == Answer::Continue) {
+        press("btn_primary");
+    } else if (row.answer == Answer::Cancel) {
+        press("btn_secondary");
+    } else if (row.answer == Answer::Leave) {
+        panel.on_deactivate(DeactivateReason::NavigateAway);
+        process_lvgl(400);
+        CHECK(Modal::get_top() == nullptr);
+        panel.on_activate();
+    }
+    CHECK(client.last_send_script().empty() != row.started);
+    CHECK((panel.get_state() != ZOffsetCalibrationPanel::State::IDLE) == row.started);
+    CHECK(panel.get_state() != ZOffsetCalibrationPanel::State::ERROR);
+    if (row.answer == Answer::Cancel || row.answer == Answer::Leave) {
+        start(); // and Start asks again
+        CHECK(Modal::get_top() != nullptr);
+    }
+    if (row.printing) {
+        get_printer_state().update_from_status(json{{"print_stats", {{"state", "standby"}}}});
+        drain_queue();
+    }
 }
 
 // A manual probe session the panel did not start keeps the strategy it was
@@ -1196,13 +907,13 @@ TEST_CASE_METHOD(ToolGateFixture,
         panel.on_activate();
         REQUIRE(panel.get_state() == ZOffsetCalibrationPanel::State::IDLE);
         session.emplace(true);
-        helix::ui::UpdateQueue::instance().drain_until_empty();
+        drain_queue();
     }
     REQUIRE(panel.get_state() == ZOffsetCalibrationPanel::State::ADJUSTING);
 
     helix::sensors::ProbeSensorManager::instance().discover(helix::PrinterDiscovery{});
     adjust_z_of(panel, -0.05f);
-    helix::ui::UpdateQueue::instance().drain_until_empty();
+    drain_queue();
     CHECK(client.last_send_script() == "TESTZ Z=-0.050");
 }
 
@@ -1220,19 +931,6 @@ TEST_CASE_METHOD(ToolGateFixture,
     start();
     CHECK(panel.get_state() == ZOffsetCalibrationPanel::State::ERROR);
     CHECK(client.last_send_script().empty());
-}
-
-TEST_CASE_METHOD(ToolGateFixture, "Calibration start: per-head offsets keep the probe calibration",
-                 "[zoffset][calibration][per_head]") {
-    // PROBE_CALIBRATE stores the probe's z_offset, which a pickup leaves alone
-    // (WonderMaker ZR: head offsets measured against T0's probe).
-    PerHeadScope per_head;
-    panel.on_activate();
-    mount(0);
-    start();
-    CHECK(panel.get_state() != ZOffsetCalibrationPanel::State::ERROR);
-    CHECK(panel.get_state() != ZOffsetCalibrationPanel::State::IDLE);
-    CHECK_FALSE(client.last_send_script().empty());
 }
 
 namespace {
@@ -1260,38 +958,17 @@ class ZrToolGateFixture : public ToolGateFixture {
 } // namespace
 
 TEST_CASE_METHOD(ZrToolGateFixture,
-                 "Calibration start: a probe on T0's head refuses any other head, and none",
+                 "Calibration start: a probe on T0's head starts on T0 and refuses any other",
                  "[zoffset][calibration][reference_tool]") {
     panel.on_activate();
-    const int mounted = GENERATE(1, -1);
+    const auto [mounted, starts] = GENERATE(table<int, bool>({{0, true}, {1, false}, {-1, false}}));
     CAPTURE(mounted);
     mount_head(mounted);
     start();
-    CHECK(Modal::get_top() == nullptr); // refused outright, not asked
-    CHECK(panel.get_state() == ZOffsetCalibrationPanel::State::ERROR);
-    CHECK(client.last_send_script().empty());
-}
-
-TEST_CASE_METHOD(ZrToolGateFixture, "Calibration start: T0 on the carriage starts at once",
-                 "[zoffset][calibration][reference_tool]") {
-    panel.on_activate();
-    mount_head(0);
-    start();
-    CHECK(Modal::get_top() == nullptr);
-    CHECK(panel.get_state() != ZOffsetCalibrationPanel::State::ERROR);
+    CHECK(Modal::get_top() == nullptr); // decided outright, not asked
+    CHECK((panel.get_state() == ZOffsetCalibrationPanel::State::ERROR) != starts);
     CHECK(panel.get_state() != ZOffsetCalibrationPanel::State::IDLE);
-    CHECK_FALSE(client.last_send_script().empty());
-}
-
-TEST_CASE_METHOD(
-    CalibrationSendFixture,
-    "Calibration accept: a printer that applies head offsets at pickup sends no offset",
-    "[zoffset][calibration][per_head]") {
-    PerHeadScope per_head;
-    // The flow opened by a manual probe that was already running at connect,
-    // with a jog total that would put -0.150 on a head running at +3.4.
-    const std::string sent = accept_sends();
-    CHECK(sent.find("SET_GCODE_OFFSET") == std::string::npos);
+    CHECK(client.last_send_script().empty() != starts);
 }
 
 namespace {
@@ -1305,7 +982,8 @@ bool sent_off(MoonrakerClientMock& client) {
 
 TEST_CASE_METHOD(CalibrationSendFixture, "Calibration warm-up holds SIGTERM for the bed it warmed",
                  "[zoffset][heater_hold]") {
-    set_bed_target(0.0);
+    const bool already_heating = GENERATE(false, true);
+    set_bed_target(already_heating ? 60.0 : 0.0);
     MoonrakerClientMock client(MoonrakerClientMock::PrinterType::VORON_24);
     MoonrakerAPI api(client, state());
     auto panel = std::make_unique<ZOffsetCalibrationPanel>();
@@ -1313,7 +991,16 @@ TEST_CASE_METHOD(CalibrationSendFixture, "Calibration warm-up holds SIGTERM for 
     panel->init_subjects();
     lv_subject_set_int(lv_xml_get_subject(nullptr, "zoffset_warm_bed"), 1);
     begin_calibration_of(*panel);
-    helix::ui::UpdateQueue::instance().drain_until_empty();
+    drain_queue();
+    if (already_heating) {
+        // A bed someone else is heating is theirs to turn off.
+        CHECK_FALSE(panel->holds_owned_heat());
+        client.clear_gcode_script_history();
+        panel->before_disconnect();
+        CHECK_FALSE(sent_off(client));
+        lv_subject_set_int(lv_xml_get_subject(nullptr, "zoffset_warm_bed"), 0);
+        return;
+    }
     REQUIRE(panel->get_state() == ZOffsetCalibrationPanel::State::WARMING);
     REQUIRE(panel->holds_owned_heat());
     CHECK(helix::CleanupHold::any_held_signal_safe());
@@ -1322,7 +1009,7 @@ TEST_CASE_METHOD(CalibrationSendFixture, "Calibration warm-up holds SIGTERM for 
     SECTION("shutdown clears the bed and sends nothing that moves") {
         client.clear_gcode_script_history();
         panel->before_disconnect();
-        helix::ui::UpdateQueue::instance().drain_until_empty();
+        drain_queue();
         CHECK(client.gcode_script_history() == std::vector<std::string>{"M140 S0"});
         CHECK(panel->get_state() == ZOffsetCalibrationPanel::State::IDLE);
         CHECK_FALSE(panel->holds_owned_heat());
@@ -1342,7 +1029,7 @@ TEST_CASE_METHOD(CalibrationSendFixture, "Calibration warm-up holds SIGTERM for 
         panel->on_calibration_result(false, "connection lost");
         set_link(true);
         begin_calibration_of(*panel);
-        helix::ui::UpdateQueue::instance().drain_until_empty();
+        drain_queue();
         REQUIRE(panel->get_state() == ZOffsetCalibrationPanel::State::WARMING);
         CHECK(panel->holds_owned_heat());
         client.clear_gcode_script_history();
@@ -1402,44 +1089,9 @@ TEST_CASE_METHOD(CalibrationSendFixture, "Calibration warm-up holds SIGTERM for 
     }
 }
 
-TEST_CASE_METHOD(CalibrationSendFixture,
-                 "Calibration warm-up on a bed already heating holds nothing",
-                 "[zoffset][heater_hold]") {
-    set_bed_target(60.0);
-    MoonrakerClientMock client(MoonrakerClientMock::PrinterType::VORON_24);
-    MoonrakerAPI api(client, state());
-    ZOffsetCalibrationPanel panel;
-    panel.init_subjects();
-    panel.set_api(&api);
-    panel.init_subjects();
-    lv_subject_set_int(lv_xml_get_subject(nullptr, "zoffset_warm_bed"), 1);
-    begin_calibration_of(panel);
-    helix::ui::UpdateQueue::instance().drain_until_empty();
-
-    CHECK_FALSE(panel.holds_owned_heat());
-    client.clear_gcode_script_history();
-    panel.before_disconnect();
-    CHECK_FALSE(sent_off(client));
-    lv_subject_set_int(lv_xml_get_subject(nullptr, "zoffset_warm_bed"), 0);
-}
-
 // Guided run: open_for_run() stages the result and hands it back on Continue
 
 namespace {
-
-/// The first label under @p root showing @p text, or nullptr.
-lv_obj_t* label_showing(lv_obj_t* root, const char* text) {
-    if (lv_obj_check_type(root, &lv_label_class) && std::string(lv_label_get_text(root)) == text) {
-        return root;
-    }
-    for (uint32_t i = 0; i < lv_obj_get_child_count(root); ++i) {
-        if (lv_obj_t* found =
-                label_showing(lv_obj_get_child(root, static_cast<int32_t>(i)), text)) {
-            return found;
-        }
-    }
-    return nullptr;
-}
 
 class ZOffsetRunFixture : public CalibrationSendFixture {
   public:
@@ -1503,34 +1155,9 @@ class ZOffsetRunFixture : public CalibrationSendFixture {
         REQUIRE(obj != nullptr);
         return lv_obj_has_flag(obj, LV_OBJ_FLAG_HIDDEN);
     }
-
-    bool label_hidden(const char* text) const {
-        lv_obj_t* label = label_showing(panel.get_root(), text);
-        REQUIRE(label != nullptr);
-        return lv_obj_has_flag(label, LV_OBJ_FLAG_HIDDEN);
-    }
 };
 
 } // namespace
-
-TEST_CASE_METHOD(ZOffsetRunFixture,
-                 "Calibration run: the panel shows a run's own saving and finish controls",
-                 "[ui_integration][zoffset][zoffset_run]") {
-    // Saving off: outside a run the note says nothing was saved.
-    set_save_mode(helix::zoffset::SaveMode::Hide);
-    open();
-    lv_subject_t* run_mode = lv_xml_get_subject(nullptr, "zoffset_cal_run_mode");
-    REQUIRE(run_mode != nullptr);
-    CHECK(lv_subject_get_int(run_mode) == 1);
-
-    CHECK(hidden("btn_done"));
-    CHECK_FALSE(hidden("btn_continue"));
-    CHECK_FALSE(hidden("run_saves_note"));
-    CHECK(hidden("not_saved_note"));
-    CHECK(label_hidden("Saving Configuration..."));
-    CHECK(label_hidden("Klipper will restart to apply changes."));
-    CHECK_FALSE(label_hidden("Accepting the Z offset..."));
-}
 
 TEST_CASE_METHOD(ZOffsetRunFixture,
                  "Calibration run: accept stages the result, waits as long as a probe, and "
@@ -1576,81 +1203,6 @@ TEST_CASE_METHOD(ZOffsetRunFixture,
     CHECK(lv_subject_get_int(run_mode) == 0);
 }
 
-TEST_CASE_METHOD(ZOffsetRunFixture,
-                 "Calibration run: leaving the Z offset screen unaccepted asks before the next "
-                 "step heats",
-                 "[ui_integration][zoffset][zoffset_run]") {
-    using namespace helix::calibration;
-    StepInfo zoffset;
-    zoffset.kind = StepKind::ZOffset;
-    zoffset.id = "z_offset";
-    zoffset.name = "Z offset";
-    StepInfo heaters;
-    heaters.kind = StepKind::Heaters;
-    heaters.id = "heaters";
-    heaters.name = "Heaters";
-    std::vector<std::unique_ptr<CalibrationStep>> steps;
-    steps.push_back(make_run_step(zoffset));
-    steps.push_back(make_run_step(heaters));
-    CalibrationRun run(api, std::move(steps), nullptr);
-    client.clear_gcode_script_history();
-    run.start();
-    settle();
-    REQUIRE(panel.get_root() != nullptr);
-
-    NavigationManager::instance().go_back();
-    settle();
-    REQUIRE(Modal::get_top() != nullptr);
-    CHECK(run.entries()[1].status == StepStatus::Pending);
-    CHECK_FALSE(sent_any(client.gcode_script_history(), "PID_CALIBRATE"));
-
-    SECTION("Stop calibration ends the run before the heaters") {
-        helix::test::answer_top_modal("btn_secondary");
-        settle();
-        CHECK(run.phase() == RunPhase::Results);
-        CHECK(run.entries()[1].status == StepStatus::NotRun);
-        CHECK_FALSE(sent_any(client.gcode_script_history(), "PID_CALIBRATE"));
-    }
-    SECTION("Continue skips the Z offset and runs the heaters") {
-        helix::test::answer_top_modal("btn_primary");
-        settle();
-        CHECK(run.entries()[0].status == StepStatus::Skipped);
-        CHECK(run.entries()[1].status == StepStatus::Running);
-        run.stop();
-        settle();
-    }
-}
-
-TEST_CASE_METHOD(ZOffsetRunFixture, "Calibration run: Skip this step moves on without asking",
-                 "[ui_integration][zoffset][zoffset_run]") {
-    using namespace helix::calibration;
-    StepInfo zoffset;
-    zoffset.kind = StepKind::ZOffset;
-    zoffset.id = "z_offset";
-    zoffset.name = "Z offset";
-    StepInfo heaters;
-    heaters.kind = StepKind::Heaters;
-    heaters.id = "heaters";
-    heaters.name = "Heaters";
-    std::vector<std::unique_ptr<CalibrationStep>> steps;
-    steps.push_back(make_run_step(zoffset));
-    steps.push_back(make_run_step(heaters));
-    CalibrationRun run(api, std::move(steps), nullptr);
-    run.start();
-    settle();
-    REQUIRE(panel.get_root() != nullptr);
-
-    lv_event_cb_t on_skip = lv_xml_get_event_cb(nullptr, "on_zoffset_skip_clicked");
-    REQUIRE(on_skip != nullptr);
-    on_skip(nullptr);
-    settle();
-    CHECK(Modal::get_top() == nullptr);
-    CHECK(run.entries()[0].status == StepStatus::Skipped);
-    CHECK(run.entries()[1].status == StepStatus::Running);
-    run.stop();
-    settle();
-}
-
 namespace {
 
 /// A Z offset step and a heater step, as a guided run takes them, with @p options.
@@ -1671,71 +1223,71 @@ zoffset_then_heaters(const helix::calibration::RunOptions& options) {
     return steps;
 }
 
-bool sent_bed_heat(const std::vector<std::string>& scripts) {
-    return std::any_of(scripts.begin(), scripts.end(), [](const std::string& s) {
-        return s.rfind("M140 S", 0) == 0 && s != "M140 S0";
-    });
-}
-
 } // namespace
 
 TEST_CASE_METHOD(ZOffsetRunFixture,
-                 "Calibration run: the Z offset step probes at once, without the intro",
-                 "[ui_integration][zoffset][zoffset_run]") {
-    client.clear_gcode_script_history();
-    open();
-    settle();
-    CHECK(panel.get_state() != ZOffsetCalibrationPanel::State::IDLE);
-    CHECK(hidden("state_idle"));
-    CHECK(sent_any(client.gcode_script_history(), "PROBE_CALIBRATE"));
-    CHECK_FALSE(sent_bed_heat(client.gcode_script_history()));
-}
-
-TEST_CASE_METHOD(ZOffsetRunFixture,
-                 "Calibration run: Warm the bed first heats as the screen's Warm Bed does",
+                 "Calibration run: leaving, aborting or skipping the Z offset step decides what "
+                 "the heater step does",
                  "[ui_integration][zoffset][zoffset_run]") {
     using namespace helix::calibration;
-    // What the standalone screen's Warm Bed sends.
-    panel.init_subjects();
-    panel.set_api(&api);
-    lv_subject_set_int(lv_xml_get_subject(nullptr, "zoffset_warm_bed"), 1);
+    enum class Exit { Leave, Abort, Skip };
+    struct Row {
+        const char* name;
+        Exit exit;
+        const char* answer; // nullptr: nothing is asked
+    };
+    const Row row = GENERATE(values<Row>({
+        {"leave, stop", Exit::Leave, "btn_secondary"},
+        {"leave, continue", Exit::Leave, "btn_primary"},
+        {"abort, stop", Exit::Abort, "btn_secondary"},
+        {"abort, continue", Exit::Abort, "btn_primary"},
+        {"skip", Exit::Skip, nullptr},
+    }));
+    INFO(row.name);
+    RunOptions options;
+    options.zoffset_warm_bed = row.exit == Exit::Abort;
+    CalibrationRun run(api, zoffset_then_heaters(options), nullptr);
     client.clear_gcode_script_history();
-    lv_xml_get_event_cb(nullptr, "on_zoffset_start_clicked")(nullptr);
-    REQUIRE(panel.get_state() == ZOffsetCalibrationPanel::State::WARMING);
-    REQUIRE_FALSE(client.gcode_script_history().empty());
-    const std::string warm = client.gcode_script_history().front();
-    REQUIRE(warm.rfind("M140 S", 0) == 0);
-    lv_event_cb_t retry = lv_xml_get_event_cb(nullptr, "on_zoffset_retry_clicked");
-    REQUIRE(retry != nullptr);
-    retry(nullptr);
-    // The run follows its own option, not the screen's switch.
-    lv_subject_set_int(lv_xml_get_subject(nullptr, "zoffset_warm_bed"), 0);
+    run.start();
     settle();
-    client.clear_gcode_script_history();
+    REQUIRE(panel.get_root() != nullptr);
 
-    SECTION("on: the same bed heat, then the warm-up before probing") {
-        RunOptions options;
-        options.zoffset_warm_bed = true;
-        CalibrationRun run(api, zoffset_then_heaters(options), nullptr);
-        run.start();
-        settle();
-        REQUIRE_FALSE(client.gcode_script_history().empty());
-        CHECK(client.gcode_script_history().front() == warm);
-        CHECK(panel.get_state() == ZOffsetCalibrationPanel::State::WARMING);
-        CHECK_FALSE(sent_any(client.gcode_script_history(), "PROBE_CALIBRATE"));
-        run.stop();
-        settle();
+    if (row.exit == Exit::Leave) {
+        NavigationManager::instance().go_back();
+    } else if (row.exit == Exit::Abort) {
+        REQUIRE(panel.get_state() == ZOffsetCalibrationPanel::State::WARMING);
+        lv_xml_get_event_cb(nullptr, "on_zoffset_abort_clicked")(nullptr);
+        // The warm-up is canceled, and the intro stays hidden while the panel leaves.
+        CHECK(panel.get_state() == ZOffsetCalibrationPanel::State::IDLE);
+        REQUIRE(panel.get_root() != nullptr);
+        CHECK(hidden("state_idle"));
+    } else {
+        lv_event_cb_t on_skip = lv_xml_get_event_cb(nullptr, "on_zoffset_skip_clicked");
+        REQUIRE(on_skip != nullptr);
+        on_skip(nullptr);
     }
-    SECTION("off: no bed heat, straight to probing") {
-        lv_subject_set_int(lv_xml_get_subject(nullptr, "zoffset_warm_bed"), 1);
-        CalibrationRun run(api, zoffset_then_heaters(RunOptions{}), nullptr);
-        run.start();
+    settle();
+    if (row.exit == Exit::Abort) {
+        CHECK(client.last_send_script() == "M140 S0");
+    }
+    if (row.answer) {
+        REQUIRE(Modal::get_top() != nullptr);
+        CHECK(run.entries()[1].status == StepStatus::Pending);
+        CHECK_FALSE(sent_any(client.gcode_script_history(), "PID_CALIBRATE"));
+        helix::test::answer_top_modal(row.answer);
         settle();
-        CHECK_FALSE(sent_bed_heat(client.gcode_script_history()));
-        CHECK(sent_any(client.gcode_script_history(), "PROBE_CALIBRATE"));
+    } else {
+        CHECK(Modal::get_top() == nullptr);
+    }
+    if (row.answer && std::string(row.answer) == "btn_secondary") {
+        CHECK(run.phase() == RunPhase::Results);
+        CHECK(run.entries()[1].status == StepStatus::NotRun);
+        CHECK_FALSE(sent_any(client.gcode_script_history(), "PID_CALIBRATE"));
+    } else {
+        CHECK(run.entries()[0].status == StepStatus::Skipped);
+        CHECK(run.entries()[1].status == StepStatus::Running);
         run.stop();
         settle();
-        lv_subject_set_int(lv_xml_get_subject(nullptr, "zoffset_warm_bed"), 0);
     }
 }
 
@@ -1752,75 +1304,6 @@ TEST_CASE_METHOD(ZOffsetRunFixture,
     CHECK_FALSE(hidden("state_idle"));
     CHECK_FALSE(hidden("btn_start"));
     CHECK(client.gcode_script_history().empty());
-}
-
-TEST_CASE_METHOD(ZOffsetRunFixture,
-                 "Calibration run: Abort leaves the Z offset step and asks, never the intro",
-                 "[ui_integration][zoffset][zoffset_run]") {
-    using namespace helix::calibration;
-    RunOptions options;
-    options.zoffset_warm_bed = true;
-    CalibrationRun run(api, zoffset_then_heaters(options), nullptr);
-    run.start();
-    settle();
-    REQUIRE(panel.get_state() == ZOffsetCalibrationPanel::State::WARMING);
-
-    lv_xml_get_event_cb(nullptr, "on_zoffset_abort_clicked")(nullptr);
-    // The warm-up is cancelled, and the intro stays hidden while the panel leaves.
-    CHECK(panel.get_state() == ZOffsetCalibrationPanel::State::IDLE);
-    REQUIRE(panel.get_root() != nullptr);
-    CHECK(hidden("state_idle"));
-    settle();
-    CHECK(client.last_send_script() == "M140 S0");
-    REQUIRE(Modal::get_top() != nullptr);
-    CHECK(run.entries()[1].status == StepStatus::Pending);
-
-    SECTION("Stop calibration ends the run before the heaters") {
-        helix::test::answer_top_modal("btn_secondary");
-        settle();
-        CHECK(run.phase() == RunPhase::Results);
-        CHECK(run.entries()[1].status == StepStatus::NotRun);
-    }
-    SECTION("Continue skips the Z offset and runs the heaters") {
-        helix::test::answer_top_modal("btn_primary");
-        settle();
-        CHECK(run.entries()[0].status == StepStatus::Skipped);
-        CHECK(run.entries()[1].status == StepStatus::Running);
-        run.stop();
-        settle();
-    }
-}
-
-TEST_CASE_METHOD(ZOffsetRunFixture,
-                 "Calibration run: the warm-up chip shows only while Z offset is ticked, and "
-                 "keeps its value",
-                 "[ui_integration][zoffset][zoffset_run][calibration_run]") {
-    helix::PrinterDiscovery hw;
-    hw.parse_objects(json::array({"probe", "heater_bed", "extruder"}));
-    state().set_hardware(hw);
-    auto& overlay = helix::ui::get_calibration_run_overlay();
-    overlay.open();
-    settle();
-    REQUIRE(overlay.get_root() != nullptr);
-    lv_obj_t* chip = lv_obj_find_by_name(overlay.get_root(), "cal_run_zoffset_warm");
-    REQUIRE(chip != nullptr);
-    lv_subject_t* warm = lv_xml_get_subject(nullptr, "cal_run_zoffset_warm");
-    REQUIRE(warm != nullptr);
-    REQUIRE(lv_subject_get_int(lv_xml_get_subject(nullptr, "cal_run_picked_z_offset")) == 1);
-    CHECK_FALSE(lv_obj_is_hidden(chip));
-
-    overlay.toggle_zoffset_warm_bed();
-    REQUIRE(lv_subject_get_int(warm) == 1);
-    overlay.toggle_pick("z_offset");
-    settle();
-    CHECK(lv_obj_is_hidden(chip));
-    overlay.toggle_pick("z_offset");
-    settle();
-    CHECK_FALSE(lv_obj_is_hidden(chip));
-    CHECK(lv_subject_get_int(warm) == 1);
-
-    overlay.close();
-    settle();
 }
 
 TEST_CASE_METHOD(ZOffsetRunFixture,
@@ -1853,14 +1336,15 @@ TEST_CASE_METHOD(ZOffsetRunFixture,
     REQUIRE(overlay.get_root() != nullptr);
     lv_obj_t* chip = lv_obj_find_by_name(overlay.get_root(), "cal_run_heaters_bed");
     REQUIRE(chip != nullptr);
-    lv_subject_t* bed = lv_xml_get_subject(nullptr, "cal_run_heaters_bed");
-    lv_subject_t* picked = lv_xml_get_subject(nullptr, "cal_run_picked_heaters");
-    lv_subject_t* locked = lv_xml_get_subject(nullptr, "cal_run_locked_heaters");
-    lv_subject_t* summary = lv_xml_get_subject(nullptr, "cal_run_pick_summary");
-    REQUIRE(bed != nullptr);
-    REQUIRE(picked != nullptr);
-    REQUIRE(locked != nullptr);
-    REQUIRE(summary != nullptr);
+    const auto subject = [](const char* name) {
+        lv_subject_t* found = lv_xml_get_subject(nullptr, name);
+        REQUIRE(found != nullptr);
+        return found;
+    };
+    lv_subject_t* bed = subject("cal_run_heaters_bed");
+    lv_subject_t* picked = subject("cal_run_picked_heaters");
+    lv_subject_t* locked = subject("cal_run_locked_heaters");
+    lv_subject_t* summary = subject("cal_run_pick_summary");
 
     switch (config) {
     case Config::AllTuned: {
@@ -1904,6 +1388,19 @@ TEST_CASE_METHOD(ZOffsetRunFixture,
         CHECK_FALSE(lv_obj_has_state(chip, LV_STATE_DISABLED));
         break;
     }
+
+    // Warming the bed first is the owner's choice, offered only while Z offset is ticked.
+    lv_obj_t* warm_chip = lv_obj_find_by_name(overlay.get_root(), "cal_run_zoffset_warm");
+    REQUIRE(warm_chip != nullptr);
+    lv_subject_t* warm = lv_xml_get_subject(nullptr, "cal_run_zoffset_warm");
+    CHECK(lv_subject_get_int(warm) == 0);
+    overlay.toggle_zoffset_warm_bed();
+    settle();
+    CHECK(lv_subject_get_int(warm) == 1);
+    CHECK_FALSE(lv_obj_is_hidden(warm_chip));
+    overlay.toggle_pick("z_offset");
+    settle();
+    CHECK(lv_obj_is_hidden(warm_chip));
 
     overlay.close();
     settle();

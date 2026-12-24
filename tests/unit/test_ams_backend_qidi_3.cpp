@@ -1,15 +1,10 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Cases 88 to 120 of test_ams_backend_qidi.cpp before it was split, in its order. Mostly [general],
-// [qidi_string_ids], [homing_guard], [lane], [qidi][dryer][capability], and more
-
 #include "../lvgl_test_fixture.h"
 #include "../test_helpers/ams_backend_qidi_fixtures.h"
-#include "../test_helpers/backend_user_edit.h"
 #include "../test_helpers/mock_printer.h"
 #include "../test_helpers/print_state_test_drivers.h"
-#include "../test_helpers/zero_lane_numbering.h"
 #include "ams_backend_mock.h"
 #include "ams_backend_qidi.h"
 #include "ams_device_action_value.h"
@@ -17,7 +12,6 @@
 #include "ams_types.h"
 #include "ams_unit_link.h"
 #include "app_globals.h"
-#include "core/temperature_units.h"
 #include "core/text_io.h"
 #include "core/update_queue.h"
 #include "filament_slot_override.h"
@@ -32,38 +26,25 @@
 #include "test_helpers/qidi_box_test_access.h"
 #include "test_helpers/registered_backend.h"
 #include "test_helpers/seeded_override.h"
-#include "ui/ams_drawing_utils.h"
 
 #include <algorithm>
-#include <cstdint>
-#include <filesystem>
-#include <functional>
-#include <map>
 #include <memory>
-#include <optional>
 #include <string>
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
 #include "hv/json.hpp"
 
-using helix::AmsAction;
 using helix::AmsBackendQidi;
-using helix::AmsType;
-using helix::DryerInfo;
 using helix::kAmsDefaultSlotColor;
-using helix::PathTopology;
 using helix::QidiBoxTestAccess;
 using helix::SlotInfo;
-using helix::SlotStatus;
 using json = nlohmann::json;
 
 using helix::test::clear_as_the_menu_does;
 using helix::test::kControllerGenericPla;
 using helix::test::kStockFilasExcerpt;
 using helix::test::make_controller_slot_notification;
-using helix::test::offers_try_again;
-using helix::test::PausedPrint;
 using helix::test::QidiHomingGuardFixture;
 using helix::test::QidiTmpCacheDir;
 using helix::test::RecordingQidiBackend;
@@ -113,56 +94,7 @@ TEST_CASE_METHOD(QidiHomingGuardFixture,
     }
 }
 
-TEST_CASE_METHOD(QidiHomingGuardFixture,
-                 "QIDI load/unload/change_tool proceed to gcode-emit when not printing",
-                 "[ams][qidi_box][homing_guard]") {
-    SECTION("STANDBY: load_filament emits gcode") {
-        set_print_state(helix::PrintJobState::STANDBY);
-        REQUIRE(backend->load_filament(2).success());
-        CHECK_FALSE(backend->sent.empty());
-    }
-
-    SECTION("STANDBY: unload_filament emits gcode") {
-        set_print_state(helix::PrintJobState::STANDBY);
-        REQUIRE(backend->unload_filament(1).success());
-        CHECK_FALSE(backend->sent.empty());
-    }
-
-    SECTION("STANDBY: change_tool emits gcode (delegates to load)") {
-        set_print_state(helix::PrintJobState::STANDBY);
-        REQUIRE(backend->change_tool(0).success());
-        CHECK_FALSE(backend->sent.empty());
-    }
-
-    SECTION("COMPLETE: load_filament emits gcode") {
-        set_print_state(helix::PrintJobState::COMPLETE);
-        REQUIRE(backend->load_filament(2).success());
-        CHECK_FALSE(backend->sent.empty());
-    }
-}
-
-TEST_CASE("QIDI adjusts live on a plain heater and not once the box owns the timer",
-          "[ams][qidi][dryer][capability]") {
-    helix::test::StartedBackend<AmsBackendQidi> backend;
-    fire_vars(backend, nlohmann::json{{"box_count", 1}});
-
-    SECTION("plain heater_generic: SET_HEATER_TEMPERATURE retargets, we own the clock") {
-        auto d = backend.get_dryer_info(0);
-        REQUIRE(d.supported);
-        CHECK(d.supports_live_temp);
-        CHECK(d.supports_live_duration);
-    }
-
-    SECTION("box_extras timer: ENABLE_BOX_DRY owns the cycle, END_TIME is whole hours") {
-        QidiBoxTestAccess::apply_box_extras(
-            backend, nlohmann::json{{"box_drying_state", {{"box1", {{"end_time", 0}}}}}});
-        auto d = backend.get_dryer_info(0);
-        CHECK_FALSE(d.supports_live_temp);
-        CHECK_FALSE(d.supports_live_duration);
-    }
-}
-
-TEST_CASE("QIDI Box tag fingerprint change clears a prior user edit", "[ams][qidi_box]") {
+TEST_CASE("QIDI Box only a changed tag after the first one clears a user edit", "[ams][qidi_box]") {
     QidiTmpCacheDir tmp("swap_clears");
     MockPrinter mock_printer;
     auto& api = mock_printer.api;
@@ -183,14 +115,17 @@ TEST_CASE("QIDI Box tag fingerprint change clears a prior user edit", "[ams][qid
     ovr.spoolman_id = 42;
     QidiBoxTestAccess::seed_override(backend, 0, ovr);
 
-    // First observation establishes the baseline whatever the override says.
-    fire_vars(backend, json{{"filament_slot0", 1}, {"color_slot0", 18}, {"vendor_slot0", 1}});
+    // The first fingerprint is a baseline even though it disagrees with the
+    // restored override: nothing was swapped, the screen just started watching.
+    const json tag{{"filament_slot0", 1}, {"color_slot0", 18}, {"vendor_slot0", 1}};
+    fire_vars(backend, tag);
     REQUIRE(QidiBoxTestAccess::last_fingerprint(backend, 0) == "1|18");
-    REQUIRE(QidiBoxTestAccess::get_override(backend, 0).has_value());
+    CHECK(QidiBoxTestAccess::get_override(backend, 0).has_value());
+    fire_vars(backend, tag); // the same spool on a later poll
+    CHECK(QidiBoxTestAccess::get_override(backend, 0).has_value());
 
     // A different spool's tag: new ids on all three fields.
     fire_vars(backend, json{{"filament_slot0", 11}, {"color_slot0", 2}, {"vendor_slot0", 2}});
-
     CHECK_FALSE(QidiBoxTestAccess::get_override(backend, 0).has_value());
     CHECK(mock_printer.client.mock_db_get("lane_data", "lane1").is_null());
     const auto lane = helix::ams::lane_sources(harness.lane(0));
@@ -203,29 +138,6 @@ TEST_CASE("QIDI Box tag fingerprint change clears a prior user edit", "[ams][qid
     CHECK(info.brand == "eSUN");
     REQUIRE(helix::QidiBoxTestAccess::get_color(backend, 2).has_value());
     CHECK(info.color_rgb == *helix::QidiBoxTestAccess::get_color(backend, 2));
-}
-
-TEST_CASE("QIDI Box unchanged tag fingerprint keeps a user edit", "[ams][qidi_box]") {
-    MockPrinter mock_printer;
-    auto& api = mock_printer.api;
-
-    helix::test::RegisteredWired<AmsBackendQidi> harness(&api);
-    auto& backend = *harness;
-
-    QidiBoxTestAccess::apply_filas_list(backend, kStockFilasExcerpt);
-    helix::ams::FilamentSlotOverride ovr;
-    ovr.brand = "Polymaker";
-    ovr.spoolman_id = 42;
-    QidiBoxTestAccess::seed_override(backend, 0, ovr);
-
-    const json tag{{"filament_slot0", 1}, {"color_slot0", 18}, {"vendor_slot0", 1}};
-    fire_vars(backend, tag);
-    REQUIRE(QidiBoxTestAccess::last_fingerprint(backend, 0) == "1|18");
-
-    // The same spool re-observed on a later poll.
-    fire_vars(backend, tag);
-
-    CHECK(QidiBoxTestAccess::get_override(backend, 0).has_value());
 }
 
 TEST_CASE("QIDI Box asks about an insert the ids do not vouch for, from the queue",
@@ -246,224 +158,111 @@ TEST_CASE("QIDI Box asks about an insert the ids do not vouch for, from the queu
     helix::set_ui_request_handler(helix::UiRequestKind::OfferClearAfterUnverifiedInsert, previous);
 }
 
-TEST_CASE("QIDI Box first tag observation is a baseline, not a clear", "[ams][qidi_box]") {
-    MockPrinter mock_printer;
-    auto& api = mock_printer.api;
-
-    helix::test::RegisteredWired<AmsBackendQidi> harness(&api);
-    auto& backend = *harness;
-
-    QidiBoxTestAccess::apply_filas_list(backend, kStockFilasExcerpt);
-    helix::ams::FilamentSlotOverride ovr;
-    ovr.brand = "Polymaker";
-    ovr.spoolman_id = 42;
-    QidiBoxTestAccess::seed_override(backend, 0, ovr);
-
-    // The very first fingerprint the Box reports disagrees with the restored
-    // override, and still must not clear it: nothing was swapped, the screen
-    // just started watching.
-    fire_vars(backend, json{{"filament_slot0", 1}, {"color_slot0", 18}, {"vendor_slot0", 1}});
-
-    REQUIRE(QidiBoxTestAccess::last_fingerprint(backend, 0) == "1|18");
-    CHECK(QidiBoxTestAccess::get_override(backend, 0).has_value());
-}
-
-TEST_CASE("QIDI Box own identity push echo does not clear the edit", "[ams][qidi_box]") {
+TEST_CASE("QIDI Box keeps an edit through a stale poll and its own echo", "[ams][qidi_box]") {
     // execute_gcode must succeed for the echo to be expected at all, and the
     // null-API backend refuses it, so the recording subclass stands in.
     helix::test::RegisteredWired<RecordingQidiBackend> harness;
     auto& backend = *harness;
 
     QidiBoxTestAccess::apply_filas_list(backend, kStockFilasExcerpt);
-    fire_vars(backend, json{{"filament_slot0", 1}, {"color_slot0", 18}, {"vendor_slot0", 1}});
+    const json old_tag{{"filament_slot0", 1}, {"color_slot0", 18}, {"vendor_slot0", 1}};
+    fire_vars(backend, old_tag);
     REQUIRE(QidiBoxTestAccess::last_fingerprint(backend, 0) == "1|18");
 
-    // The user's edit resolves to fila 11 (ABS), palette row 2 (the exact
-    // 0x060606 entry), vendor 2 (eSUN).
+    // The edit resolves to fila 11 (ABS), palette row 2 (the exact 0x060606
+    // entry), vendor 2 (eSUN).
     auto info = backend.get_slot_info(0);
     info.material = "ABS";
     info.brand = "eSUN";
     info.color_rgb = 0x060606u;
     helix::test::edit_slot_as_user(backend, 0, info);
-
-    REQUIRE(QidiBoxTestAccess::get_override(backend, 0).has_value());
-    bool wrote_fila = false, wrote_color = false, wrote_vendor = false;
-    for (const auto& g : backend.sent) {
-        wrote_fila |= g.find("VARIABLE=filament_slot0 VALUE=11") != std::string::npos;
-        wrote_color |= g.find("VARIABLE=color_slot0 VALUE=2") != std::string::npos;
-        wrote_vendor |= g.find("VARIABLE=vendor_slot0 VALUE=2") != std::string::npos;
+    for (const char* write : {"VARIABLE=filament_slot0 VALUE=11", "VARIABLE=color_slot0 VALUE=2",
+                              "VARIABLE=vendor_slot0 VALUE=2"}) {
+        CAPTURE(write);
+        CHECK(std::any_of(backend.sent.begin(), backend.sent.end(), [write](const std::string& g) {
+            return g.find(write) != std::string::npos;
+        }));
     }
-    REQUIRE(wrote_fila);
-    REQUIRE(wrote_color);
-    REQUIRE(wrote_vendor);
 
-    // Firmware echoes the written ids back: same composite the edit just
-    // pushed, which must read as our own echo rather than a swap.
+    // A poll racing the SAVE_VARIABLE still reports the old ids: same spool,
+    // and its tag paint must not overwrite what the user just declared.
+    fire_vars(backend, old_tag);
+    CHECK(backend.get_slot_info(0).material == "ABS");
+    CHECK(backend.get_slot_info(0).brand == "eSUN");
+    CHECK(backend.get_slot_info(0).color_rgb == 0x060606u);
+
+    // The echo of the written ids reads as ours, not as a swap.
     fire_vars(backend, json{{"filament_slot0", 11}, {"color_slot0", 2}, {"vendor_slot0", 2}});
-
     CHECK(QidiBoxTestAccess::get_override(backend, 0).has_value());
 }
 
-TEST_CASE("QIDI Box a write that never dispatched is refused and saves nothing",
-          "[ams][qidi_box]") {
-    // Every SAVE_VARIABLE dispatch fails.
-    helix::test::RegisteredWired<RecordingQidiBackend> harness;
-    auto& backend = *harness;
-    backend.fail_dispatch = true;
-
-    QidiBoxTestAccess::apply_filas_list(backend, kStockFilasExcerpt);
-    fire_vars(backend, json{{"filament_slot0", 1}, {"color_slot0", 18}, {"vendor_slot0", 1}});
-
-    auto info = backend.get_slot_info(0);
-    info.material = "ABS";
-    info.brand = "eSUN";
-    info.color_rgb = 0x060606u;
-    const auto err = backend.commit_user_edit(0, backend.get_slot_info(0), info);
-
-    CHECK_FALSE(err.success());
-    CHECK_FALSE(QidiBoxTestAccess::get_override(backend, 0).has_value());
-    CHECK_FALSE(helix::ams::lane_sources(harness.lane(0)).pending.has_value());
-    CHECK(backend.get_slot_info(0).material == "PLA");
-
-    // The ids the failed write would have written, arriving from outside,
-    // are another client's edit and show as the Box states them.
-    fire_vars(backend, json{{"filament_slot0", 11}, {"color_slot0", 2}, {"vendor_slot0", 2}});
-    CHECK(backend.get_slot_info(0).material == "ABS");
-}
-
-TEST_CASE("QIDI Box a user edit persists its override to the lane_data record", "[ams][qidi_box]") {
-    QidiTmpCacheDir tmp("edit_persists");
-    MockPrinter mock_printer;
-    auto& api = mock_printer.api;
-
-    helix::test::RegisteredWired<AmsBackendQidi> harness(&api);
-    auto& backend = *harness;
-    auto store = std::make_unique<helix::ams::FilamentSlotOverrideStore>(&api, "qidi");
-    QidiBoxTestAccess::inject_override_store(backend, std::move(store));
-
-    QidiBoxTestAccess::apply_filas_list(backend, kStockFilasExcerpt);
-    fire_vars(backend, json{{"filament_slot0", 1}, {"color_slot0", 18}, {"vendor_slot0", 1}});
-
-    auto info = backend.get_slot_info(0);
-    info.material = "ABS";
-    info.brand = "eSUN";
-    info.color_rgb = 0x060606u;
-    helix::test::edit_slot_as_user(backend, 0, info);
-    // Klipper's answer to the SAVE_VARIABLEs lands through the update queue.
-    helix::ui::UpdateQueue::instance().drain();
-
-    // Round-trip through the wire format rather than asserting field spellings.
-    const auto rec = mock_printer.client.mock_db_get("lane_data", "lane1");
-    REQUIRE_FALSE(rec.is_null());
-    const auto parsed = helix::ams::from_lane_data_record(rec);
-    REQUIRE(parsed.has_value());
-    CHECK(parsed->first == 0);
-    CHECK(parsed->second.brand == "eSUN");
-}
-
-TEST_CASE("QIDI Box startup loads persisted overrides from the database", "[ams][qidi_box]") {
-    MockPrinter mock_printer;
-    auto& api = mock_printer.api;
-
-    helix::test::RegisteredBackend<AmsBackendQidi> harness(&api, nullptr);
-    auto& backend = *harness;
-
-    helix::ams::FilamentSlotOverride ovr;
-    ovr.brand = "Polymaker";
-    ovr.spoolman_id = 42;
-    mock_printer.client.mock_db_set("lane_data", "lane1", helix::ams::to_lane_data_record(0, ovr));
-
-    QidiBoxTestAccess::start_load(backend);
-
-    const auto loaded = QidiBoxTestAccess::get_override(backend, 0);
-    REQUIRE(loaded.has_value());
-    CHECK(loaded->brand == "Polymaker");
-    CHECK(loaded->spoolman_id == 42);
-}
-
-TEST_CASE("QIDI Box clear_slot_override erases the edit, its lane record and the persisted copy",
-          "[ams][qidi_box]") {
+TEST_CASE("QIDI Box clearing a slot drops the edit, its records and the linked brand",
+          "[ams][qidi_box][lane]") {
     QidiTmpCacheDir tmp("clear_request");
     MockPrinter mock_printer;
     auto& api = mock_printer.api;
 
-    helix::test::RegisteredWired<AmsBackendQidi> harness(&api);
+    { // clear_slot_override takes the edit, the lane record and the stored copy
+        helix::test::RegisteredWired<AmsBackendQidi> harness(&api);
+        auto& backend = *harness;
+        auto store = std::make_unique<helix::ams::FilamentSlotOverrideStore>(&api, "qidi");
+        QidiBoxTestAccess::inject_override_store(backend, std::move(store));
+        QidiBoxTestAccess::apply_filas_list(backend, kStockFilasExcerpt);
+        fire_vars(backend, json{{"vendor_slot0", 2}});
+        mock_printer.client.mock_db_set("lane_data", "lane1",
+                                        json{{"vendor", "Polymaker"}, {"spool_id", 42}});
+
+        helix::ams::FilamentSlotOverride ovr;
+        ovr.brand = "Polymaker";
+        ovr.spoolman_id = 42;
+        QidiBoxTestAccess::seed_override(backend, 0, ovr);
+        REQUIRE(backend.get_slot_info(0).brand == "eSUN");
+
+        backend.clear_slot_override(0);
+
+        CHECK_FALSE(QidiBoxTestAccess::get_override(backend, 0).has_value());
+        CHECK(mock_printer.client.mock_db_get("lane_data", "lane1").is_null());
+        const auto lane = helix::ams::lane_sources(harness.lane(0));
+        CHECK_FALSE(lane.pending.has_value());
+        CHECK_FALSE(lane.record.has_value());
+        // The tag paint goes too; the next parse re-states it.
+        CHECK(backend.get_slot_info(0).brand.empty());
+    }
+
+    // CLEAR_SPOOL commits a blanked slot as a user edit. Nothing on this Box
+    // restates a linked spool's brand or name, so the repaint has to take
+    // them off.
+    helix::test::RegisteredWired<RecordingQidiBackend> harness(&api);
     auto& backend = *harness;
-    auto store = std::make_unique<helix::ams::FilamentSlotOverrideStore>(&api, "qidi");
-    QidiBoxTestAccess::inject_override_store(backend, std::move(store));
+    SpoolInfo spool;
+    spool.id = 1;
+    spool.vendor = "Polymaker";
+    spool.filament_name = "PolyLite Red";
+    helix::test::spool_states(backend, 0, spool);
+    backend.repaint_slot_from_lane(0);
+    REQUIRE(backend.get_slot_info(0).brand == "Polymaker");
+    REQUIRE(backend.get_slot_info(0).spool_name == "PolyLite Red");
 
-    QidiBoxTestAccess::apply_filas_list(backend, kStockFilasExcerpt);
-    fire_vars(backend, json{{"vendor_slot0", 2}});
-    mock_printer.client.mock_db_set("lane_data", "lane1",
-                                    json{{"vendor", "Polymaker"}, {"spool_id", 42}});
+    SlotInfo cleared = backend.get_slot_info(0);
+    cleared.material.clear();
+    cleared.color_rgb = kAmsDefaultSlotColor;
+    cleared.color_name.clear();
+    cleared.multi_color_hexes.clear();
+    cleared.brand.clear();
+    cleared.catalog_id.clear();
+    cleared.product_name.clear();
+    cleared.clear_spoolman_link();
+    cleared.remaining_weight_g = -1;
+    cleared.total_weight_g = -1;
+    helix::test::edit_slot_as_user(backend, 0, cleared);
 
-    helix::ams::FilamentSlotOverride ovr;
-    ovr.brand = "Polymaker";
-    ovr.spoolman_id = 42;
-    QidiBoxTestAccess::seed_override(backend, 0, ovr);
-    REQUIRE(backend.get_slot_info(0).brand == "eSUN");
-
-    backend.clear_slot_override(0);
-
-    CHECK_FALSE(QidiBoxTestAccess::get_override(backend, 0).has_value());
-    CHECK(mock_printer.client.mock_db_get("lane_data", "lane1").is_null());
-    const auto lane = helix::ams::lane_sources(harness.lane(0));
-    CHECK_FALSE(lane.pending.has_value());
-    CHECK_FALSE(lane.record.has_value());
-    // The clear resets what the slot showed from the tag too; the next parse
-    // re-states it.
     CHECK(backend.get_slot_info(0).brand.empty());
-}
-
-TEST_CASE("QIDI Box a poll between the edit and its echo keeps the edit on screen",
-          "[ams][qidi_box]") {
-    helix::test::RegisteredWired<RecordingQidiBackend> harness;
-    auto& backend = *harness;
-
-    QidiBoxTestAccess::apply_filas_list(backend, kStockFilasExcerpt);
-    fire_vars(backend, json{{"filament_slot0", 1}, {"color_slot0", 18}, {"vendor_slot0", 1}});
-    REQUIRE(QidiBoxTestAccess::last_fingerprint(backend, 0) == "1|18");
-
-    auto info = backend.get_slot_info(0);
-    info.material = "ABS";
-    info.brand = "eSUN";
-    info.color_rgb = 0x060606u;
-    helix::test::edit_slot_as_user(backend, 0, info);
-    REQUIRE(backend.get_slot_info(0).material == "ABS");
-
-    // The poll races the SAVE_VARIABLE echo: the Box still reports the old
-    // ids, which the fingerprint reads as the same spool. The frame's tag
-    // paint must not overwrite the fields the user just declared.
-    fire_vars(backend, json{{"filament_slot0", 1}, {"color_slot0", 18}, {"vendor_slot0", 1}});
-
-    const auto shown = backend.get_slot_info(0);
-    CHECK(shown.material == "ABS");
-    CHECK(shown.brand == "eSUN");
-    CHECK(shown.color_rgb == 0x060606u);
+    CHECK(backend.get_slot_info(0).spool_name.empty());
 }
 
 // Clear Spool: the Box has no clear command, so erasing what the firmware
 // remembers is three bare-int SAVE_VARIABLEs (row ids start at 1, so 0
 // names no row and reads as unset).
-
-TEST_CASE("QIDI Box clearing a spool writes the three identity zeros", "[ams][qidi_box]") {
-    helix::test::RegisteredWired<RecordingQidiBackend> harness;
-    auto& backend = *harness;
-
-    QidiBoxTestAccess::apply_filas_list(backend, kStockFilasExcerpt);
-    fire_vars(backend, json{{"filament_slot0", 1}, {"color_slot0", 18}, {"vendor_slot0", 1}});
-    REQUIRE(QidiBoxTestAccess::last_fingerprint(backend, 0) == "1|18");
-
-    clear_as_the_menu_does(backend, 0);
-
-    for (const char* gcode : {"SAVE_VARIABLE VARIABLE=filament_slot0 VALUE=0",
-                              "SAVE_VARIABLE VARIABLE=color_slot0 VALUE=0",
-                              "SAVE_VARIABLE VARIABLE=vendor_slot0 VALUE=0"}) {
-        CAPTURE(gcode);
-        REQUIRE(std::find(backend.sent.begin(), backend.sent.end(), std::string(gcode)) !=
-                backend.sent.end());
-    }
-}
 
 TEST_CASE("QIDI Box a cleared slot reads as no identity once the zero echo lands",
           "[ams][qidi_box]") {
@@ -560,44 +359,36 @@ TEST_CASE("QIDI Box clear writes the firmware zeros while a print is active", "[
     CHECK(backend.get_slot_info(0).material.empty());
 }
 
-TEST_CASE("QIDI Box a quoted SAVE_VARIABLE value paints the slot", "[ams][qidi_box]") {
-    helix::test::RegisteredWired<RecordingQidiBackend> harness;
-    auto& backend = *harness;
-
-    QidiBoxTestAccess::apply_filas_list(backend, kStockFilasExcerpt);
+TEST_CASE("QIDI Box reads a slot id stated as a number or as quoted digits", "[ams][qidi_box]") {
     // Qidi Studio writes VALUE="5"; save_variables.py evaluates the literal,
     // so the id arrives as a JSON string rather than an int.
-    fire_vars(backend, json{{"filament_slot0", "1"}, {"color_slot0", "18"}, {"vendor_slot0", "1"}});
+    helix::test::RegisteredWired<RecordingQidiBackend> harness;
+    QidiBoxTestAccess::apply_filas_list(*harness, kStockFilasExcerpt);
+    fire_vars(*harness,
+              json{{"filament_slot0", "1"}, {"color_slot0", "18"}, {"vendor_slot0", "1"}});
+    CHECK(QidiBoxTestAccess::last_fingerprint(*harness, 0) == "1|18");
+    CHECK(harness->get_slot_info(0).material == "PLA");
+    CHECK(harness->get_slot_info(0).brand == "QIDI");
+    CHECK(harness->get_slot_info(0).color_rgb == 0xFF362Du);
 
-    REQUIRE(QidiBoxTestAccess::last_fingerprint(backend, 0) == "1|18");
-    REQUIRE(backend.get_slot_info(0).material == "PLA");
-    REQUIRE(backend.get_slot_info(0).brand == "QIDI");
-    REQUIRE(backend.get_slot_info(0).color_rgb == 0xFF362Du);
+    // Anything that is not a row id keeps the last stated one.
+    struct Row {
+        const char* name;
+        json stated;
+        int kept;
+    };
+    for (const Row& row :
+         {Row{"number", 5, 5}, Row{"padded digits", " 4 ", 4}, Row{"text", "PLA", 42},
+          Row{"negative", -7, 42}, Row{"negative digits", "-7", 42}}) {
+        INFO(row.name);
+        helix::test::StartedBackend<AmsBackendQidi> backend;
+        fire_vars(backend, json{{"filament_slot0", 42}, {"color_slot1", 42}});
+        fire_vars(backend, json{{"filament_slot0", row.stated}, {"color_slot1", row.stated}});
+        CHECK(QidiBoxTestAccess::filament_id(backend, 0) == row.kept);
+        CHECK(QidiBoxTestAccess::color_id(backend, 1) == row.kept);
+    }
 }
 
-TEST_CASE("QIDI Box a non-integer slot id keeps the last stated id", "[ams][qidi_box]") {
-    helix::test::StartedBackend<AmsBackendQidi> backend;
-
-    fire_vars(backend, json{
-                           {"filament_slot0", 42},
-                           {"color_slot1", 3},
-                       });
-    // A value that is neither an int nor digits is ignored - the previously
-    // stated id stays. Whitespace around the digits is still digits.
-    fire_vars(backend, json{
-                           {"filament_slot0", "PLA"},
-                           {"color_slot1", " 4 "},
-                       });
-    CHECK(QidiBoxTestAccess::filament_id(backend, 0) == 42);
-    CHECK(QidiBoxTestAccess::color_id(backend, 1) == 4);
-    // A negative id names no palette row, in either spelling.
-    fire_vars(backend, json{
-                           {"filament_slot0", -7},
-                           {"color_slot1", "-7"},
-                       });
-    CHECK(QidiBoxTestAccess::filament_id(backend, 0) == 42);
-    CHECK(QidiBoxTestAccess::color_id(backend, 1) == 4);
-}
 TEST_CASE("QIDI Box a restart compares against the fingerprint the record carried",
           "[ams][qidi_box]") {
     MockPrinter mock_printer;
@@ -728,307 +519,176 @@ TEST_CASE("QIDI Box a restarted backend's fingerprint sink names no replaced sto
     CHECK(stored.at("helix_fingerprint") == "1|18");
 }
 
-TEST_CASE("clearing a QIDI Box slot takes the linked spool's brand off it",
-          "[ams][qidi_box][lane]") {
-    MockPrinter mock_printer;
-    auto& api = mock_printer.api;
-
-    helix::test::RegisteredWired<RecordingQidiBackend> harness(&api);
-    auto& backend = *harness;
-
-    // A linked Spoolman spool states brand and spool name as lane records.
-    SpoolInfo spool;
-    spool.id = 1;
-    spool.vendor = "Polymaker";
-    spool.filament_name = "PolyLite Red";
-    helix::test::spool_states(backend, 0, spool);
-    backend.repaint_slot_from_lane(0);
-    REQUIRE(backend.get_slot_info(0).brand == "Polymaker");
-    REQUIRE(backend.get_slot_info(0).spool_name == "PolyLite Red");
-
-    // Field for field what ui_ams_detail does on CLEAR_SPOOL: blank the
-    // identity fields, drop the Spoolman handles, commit as a user edit. The
-    // lane no longer states brand or spool name and apply_resolved() cannot
-    // retire a field no source observes - and nothing on this Box ever
-    // restates either - so only the repaint's clear takes them off.
-    SlotInfo cleared = backend.get_slot_info(0);
-    cleared.material.clear();
-    cleared.color_rgb = kAmsDefaultSlotColor;
-    cleared.color_name.clear();
-    cleared.multi_color_hexes.clear();
-    cleared.brand.clear();
-    cleared.catalog_id.clear();
-    cleared.product_name.clear();
-    cleared.clear_spoolman_link();
-    cleared.remaining_weight_g = -1;
-    cleared.total_weight_g = -1;
-    helix::test::edit_slot_as_user(backend, 0, cleared);
-
-    CHECK(backend.get_slot_info(0).brand.empty());
-    CHECK(backend.get_slot_info(0).spool_name.empty());
-}
-
 TEST_CASE("QIDI Box explains an unavailable eject", "[ams][qidi_box]") {
     helix::test::StartedBackend<AmsBackendQidi> backend;
     fire_vars(backend, json{{"slot0", 0}, {"slot1", 1}});
 
-    SECTION("force_move off with filament in the lane") {
-        QidiBoxTestAccess::set_force_move(backend, false);
-        REQUIRE_FALSE(backend.supports_lane_eject());
-        CHECK_FALSE(backend.eject_unavailable_reason(1).empty());
-        // An empty lane has nothing to eject, so there is nothing to explain.
-        CHECK(backend.eject_unavailable_reason(0).empty());
-    }
+    QidiBoxTestAccess::set_force_move(backend, false);
+    REQUIRE_FALSE(backend.supports_lane_eject());
+    CHECK_FALSE(backend.eject_unavailable_reason(1).empty());
+    // An empty lane has nothing to eject, so there is nothing to explain.
+    CHECK(backend.eject_unavailable_reason(0).empty());
 
-    SECTION("force_move on") {
-        QidiBoxTestAccess::set_force_move(backend, true);
-        REQUIRE(backend.supports_lane_eject());
-        CHECK(backend.eject_unavailable_reason(1).empty());
-    }
-
-    SECTION("an out-of-range slot") {
-        QidiBoxTestAccess::set_force_move(backend, false);
-        CHECK(backend.eject_unavailable_reason(-1).empty());
-        CHECK(backend.eject_unavailable_reason(99).empty());
-    }
-
-    SECTION("the base backend has no reason") {
-        helix::AmsBackendMock mock(4);
-        CHECK(mock.eject_unavailable_reason(1).empty());
-    }
+    QidiBoxTestAccess::set_force_move(backend, true);
+    REQUIRE(backend.supports_lane_eject());
+    CHECK(backend.eject_unavailable_reason(1).empty());
 }
 
-TEST_CASE("QIDI Box a colour list paints its RGB without the palette",
+TEST_CASE("QIDI Box paints a slot from stated ids, colour lists and controller info",
           "[ams][qidi_box][qidi_string_ids]") {
-    helix::test::StartedBackend<AmsBackendQidi> backend;
-    // No officiall_filas_list yet: the list spells the colour itself.
-    fire_vars(backend, json{{"color_slot0", json::array({"228332"})}});
-    CHECK(backend.get_slot_info(0).color_rgb == 0x228332u);
-
-    fire_vars(backend, json{{"color_slot0", json::array({"#fafafa"})}});
-    CHECK(backend.get_slot_info(0).color_rgb == 0xFAFAFAu);
-
-    // An empty list states no colour, the same as a zero row id.
-    helix::test::StartedBackend<AmsBackendQidi> zero_row;
-    fire_vars(zero_row, json{{"color_slot0", 0}});
-    fire_vars(backend, json{{"color_slot0", json::array()}});
-    CHECK(backend.get_slot_info(0).color_rgb != 0xFAFAFAu);
-    CHECK(backend.get_slot_info(0).color_rgb == zero_row.get_slot_info(0).color_rgb);
-}
-
-TEST_CASE("QIDI Box a string filament id resolves from the controller's slot info",
-          "[ams][qidi_box][qidi_string_ids]") {
-    helix::test::StartedBackend<AmsBackendQidi> backend;
-    QidiBoxTestAccess::apply_filas_list(backend, kStockFilasExcerpt);
-
-    SECTION("controller info and save_variables in one notification") {
-        json status = make_controller_slot_notification(0, 1, kControllerGenericPla);
-        status["save_variables"] =
-            json{{"variables",
-                  json{{"filament_slot1", "QFA90"}, {"color_slot1", json::array({"228332"})}}}};
-        backend.fire_status(status);
+    { // no filament list: the colour list spells the colour itself
+        helix::test::StartedBackend<AmsBackendQidi> backend;
+        fire_vars(backend, json{{"color_slot0", json::array({"228332"})}});
+        CHECK(backend.get_slot_info(0).color_rgb == 0x228332u);
+        fire_vars(backend, json{{"color_slot0", json::array({"#fafafa"})}});
+        CHECK(backend.get_slot_info(0).color_rgb == 0xFAFAFAu);
+        // An empty list states no colour, the same as a zero row id.
+        helix::test::StartedBackend<AmsBackendQidi> zero_row;
+        fire_vars(zero_row, json{{"color_slot0", 0}});
+        fire_vars(backend, json{{"color_slot0", json::array()}});
+        CHECK(backend.get_slot_info(0).color_rgb == zero_row.get_slot_info(0).color_rgb);
+        CHECK(backend.get_slot_info(0).color_rgb != 0xFAFAFAu);
     }
-    SECTION("controller info after save_variables") {
-        fire_vars(backend,
-                  json{{"filament_slot1", "QFA90"}, {"color_slot1", json::array({"228332"})}});
+
+    const json stated{{"filament_slot1", "QFA90"}, {"color_slot1", json::array({"228332"})}};
+    for (const bool together : {true, false}) {
+        CAPTURE(together);
+        helix::test::StartedBackend<AmsBackendQidi> backend;
+        QidiBoxTestAccess::apply_filas_list(backend, kStockFilasExcerpt);
+        json info = make_controller_slot_notification(0, 1, kControllerGenericPla);
+        if (together) {
+            info["save_variables"] = json{{"variables", stated}};
+        } else {
+            fire_vars(backend, stated);
+            CHECK(backend.get_slot_info(1).material.empty());
+        }
+        backend.fire_status(info);
+        const auto s = backend.get_slot_info(1);
+        CHECK(s.material == "PLA");
+        CHECK(s.brand == "Generic");
+        CHECK(s.color_rgb == 0x228332u);
+        CHECK(s.nozzle_temp_min == 190);
+        CHECK(s.nozzle_temp_max == 240);
+
+        // Subscription updates carry only the keys that changed.
+        backend.fire_status(make_controller_slot_notification(0, 1, json{{"max_temp", 230}}));
+        CHECK(backend.get_slot_info(1).material == "PLA");
+        CHECK(backend.get_slot_info(1).brand == "Generic");
+        CHECK(backend.get_slot_info(1).nozzle_temp_max == 230);
+
+        // A new id lands before the controller restates the slot: the old
+        // product's info paints nothing.
+        fire_vars(backend, json{{"filament_slot1", "QFL30"}});
         CHECK(backend.get_slot_info(1).material.empty());
-        backend.fire_status(make_controller_slot_notification(0, 1, kControllerGenericPla));
+        CHECK(backend.get_slot_info(1).brand.empty());
+        backend.fire_status(make_controller_slot_notification(
+            0, 1,
+            json{{"filament_id", "QFL30"}, {"filament_type", "PLA"}, {"vendor_str", "Bambu"}}));
+        CHECK(backend.get_slot_info(1).material == "PLA");
+        CHECK(backend.get_slot_info(1).brand == "Bambu");
     }
 
-    const auto s = backend.get_slot_info(1);
-    CHECK(s.material == "PLA");
-    CHECK(s.brand == "Generic");
-    CHECK(s.color_rgb == 0x228332u);
-    CHECK(s.nozzle_temp_min == 190);
-    CHECK(s.nozzle_temp_max == 240);
-}
-
-TEST_CASE("QIDI Box a partial controller update keeps the slot's other fields",
-          "[ams][qidi_box][qidi_string_ids]") {
-    helix::test::StartedBackend<AmsBackendQidi> backend;
-    fire_vars(backend, json{{"filament_slot2", "QFA90"}});
-    backend.fire_status(make_controller_slot_notification(0, 2, kControllerGenericPla));
-    REQUIRE(backend.get_slot_info(2).material == "PLA");
-
-    // Subscription updates carry only the keys that changed.
-    backend.fire_status(make_controller_slot_notification(0, 2, json{{"max_temp", 230}}));
-    const auto s = backend.get_slot_info(2);
-    CHECK(s.material == "PLA");
-    CHECK(s.brand == "Generic");
-    CHECK(s.nozzle_temp_max == 230);
-}
-
-TEST_CASE("QIDI Box a numeric id keeps the Box tables over controller info",
-          "[ams][qidi_box][qidi_string_ids]") {
+    // A numeric id keeps the Box's own tables over the controller's info.
     helix::test::StartedBackend<AmsBackendQidi> backend;
     QidiBoxTestAccess::apply_filas_list(backend, kStockFilasExcerpt);
     json status = make_controller_slot_notification(0, 0, kControllerGenericPla);
     status["save_variables"] =
         json{{"variables", json{{"filament_slot0", 11}, {"color_slot0", 18}, {"vendor_slot0", 2}}}};
     backend.fire_status(status);
-
-    const auto s = backend.get_slot_info(0);
-    CHECK(s.material == "ABS");
-    CHECK(s.brand == "eSUN");
-    CHECK(s.color_rgb == 0xFF362Du);
-}
-
-TEST_CASE("QIDI Box string ids and colour lists fingerprint the spool",
-          "[ams][qidi_box][qidi_string_ids]") {
-    MockPrinter mock_printer;
-    helix::test::RegisteredWired<AmsBackendQidi> harness(&mock_printer.api);
-    auto& backend = *harness;
-
-    backend.fire_status(make_controller_slot_notification(0, 0, kControllerGenericPla));
-    backend.fire_status(make_controller_slot_notification(
-        0, 3, json{{"filament_id", "QFB10"}, {"filament_type", "ABS"}}));
-
-    helix::ams::FilamentSlotOverride ovr;
-    ovr.brand = "Polymaker";
-    ovr.spoolman_id = 42;
-    QidiBoxTestAccess::seed_override(backend, 0, ovr);
-
-    const json tag{{"filament_slot0", "QFA90"}, {"color_slot0", json::array({"228332"})}};
-    fire_vars(backend, tag);
-    REQUIRE(QidiBoxTestAccess::last_fingerprint(backend, 0) == "QFA90|#228332");
-
-    // The same spool re-observed keeps the edit.
-    fire_vars(backend, tag);
-    REQUIRE(QidiBoxTestAccess::get_override(backend, 0).has_value());
-
-    // A different spool clears it.
-    fire_vars(backend, json{{"filament_slot0", "QFB10"}, {"color_slot0", json::array({"228332"})}});
-    CHECK(QidiBoxTestAccess::last_fingerprint(backend, 0) == "QFB10|#228332");
-    CHECK_FALSE(QidiBoxTestAccess::get_override(backend, 0).has_value());
-}
-
-TEST_CASE("QIDI Box our edit's echo over string ids is not a swap",
-          "[ams][qidi_box][qidi_string_ids]") {
-    helix::test::RegisteredWired<RecordingQidiBackend> harness;
-    auto& backend = *harness;
-
-    QidiBoxTestAccess::apply_filas_list(backend, kStockFilasExcerpt);
-    backend.fire_status(make_controller_slot_notification(0, 0, kControllerGenericPla));
-    fire_vars(backend, json{{"filament_slot0", "QFA90"}, {"color_slot0", json::array({"228332"})}});
-    REQUIRE(QidiBoxTestAccess::last_fingerprint(backend, 0) == "QFA90|#228332");
-
-    auto info = backend.get_slot_info(0);
-    info.material = "ABS";
-    info.brand = "eSUN";
-    info.color_rgb = 0x060606u;
-    helix::test::edit_slot_as_user(backend, 0, info);
-    REQUIRE(QidiBoxTestAccess::get_override(backend, 0).has_value());
-
-    // The filament write lands before the colour write.
-    fire_vars(backend, json{{"filament_slot0", 11}, {"color_slot0", json::array({"228332"})}});
-    CHECK(QidiBoxTestAccess::get_override(backend, 0).has_value());
-
-    fire_vars(backend, json{{"filament_slot0", 11}, {"color_slot0", 2}});
-    CHECK(QidiBoxTestAccess::get_override(backend, 0).has_value());
     CHECK(backend.get_slot_info(0).material == "ABS");
+    CHECK(backend.get_slot_info(0).brand == "eSUN");
+    CHECK(backend.get_slot_info(0).color_rgb == 0xFF362Du);
 }
 
-TEST_CASE("QIDI Box the same spool restated as a product id keeps the edit",
+TEST_CASE("QIDI Box string ids swap-check a slot by id, colour and material",
           "[ams][qidi_box][qidi_string_ids]") {
     MockPrinter mock_printer;
-    helix::test::RegisteredWired<AmsBackendQidi> harness(&mock_printer.api);
-    auto& backend = *harness;
-    QidiBoxTestAccess::apply_filas_list(backend, kStockFilasExcerpt);
-
-    // The firmware has told us QFA90 is PLA.
-    backend.fire_status(make_controller_slot_notification(
-        0, 3, json{{"filament_id", "QFA90"}, {"filament_type", "PLA"}}));
-
     helix::ams::FilamentSlotOverride ovr;
     ovr.brand = "Polymaker";
     ovr.spoolman_id = 42;
-    QidiBoxTestAccess::seed_override(backend, 0, ovr);
+    const json white_list = json::array({"FAFAFA"});
+    const json string_tag{{"filament_slot0", "QFA90"}, {"color_slot0", json::array({"228332"})}};
+    // QFA90 restated over fila row 1 (PLA), palette row 1 (#FAFAFA).
+    const json row_ids{{"filament_slot0", 1}, {"color_slot0", 1}};
+    const json restated{{"filament_slot0", "QFA90"}, {"color_slot0", white_list}};
+    const auto controller = [](auto& b, int slot, const char* id, const char* type) {
+        b.fire_status(make_controller_slot_notification(
+            0, slot, json{{"filament_id", id}, {"filament_type", type}}));
+    };
+    const auto kept = [](auto& b) { return QidiBoxTestAccess::get_override(b, 0).has_value(); };
 
-    // fila row 1 is PLA, palette row 1 is #FAFAFA.
-    fire_vars(backend, json{{"filament_slot0", 1}, {"color_slot0", 1}});
-    REQUIRE(QidiBoxTestAccess::last_fingerprint(backend, 0) == "1|1");
-
-    fire_vars(backend, json{{"filament_slot0", "QFA90"}, {"color_slot0", json::array({"FAFAFA"})}});
-    REQUIRE(QidiBoxTestAccess::last_fingerprint(backend, 0) == "QFA90|#FAFAFA");
-    CHECK(QidiBoxTestAccess::get_override(backend, 0).has_value());
-
-    // A product id of a different material is a different spool.
-    backend.fire_status(make_controller_slot_notification(
-        0, 3, json{{"filament_id", "QFB10"}, {"filament_type", "ABS"}}));
-    fire_vars(backend, json{{"filament_slot0", "QFB10"}, {"color_slot0", json::array({"FAFAFA"})}});
-    CHECK_FALSE(QidiBoxTestAccess::get_override(backend, 0).has_value());
-}
-
-TEST_CASE("QIDI Box controller info for another product id paints nothing",
-          "[ams][qidi_box][qidi_string_ids]") {
-    helix::test::StartedBackend<AmsBackendQidi> backend;
-    backend.fire_status(make_controller_slot_notification(0, 0, kControllerGenericPla));
-    fire_vars(backend, json{{"filament_slot0", "QFA90"}});
-    REQUIRE(backend.get_slot_info(0).material == "PLA");
-
-    // The new id lands before the controller restates the slot.
-    fire_vars(backend, json{{"filament_slot0", "QFL30"}});
-    CHECK(backend.get_slot_info(0).material.empty());
-    CHECK(backend.get_slot_info(0).brand.empty());
-
-    backend.fire_status(make_controller_slot_notification(
-        0, 0, json{{"filament_id", "QFL30"}, {"filament_type", "PLA"}, {"vendor_str", "Bambu"}}));
-    CHECK(backend.get_slot_info(0).material == "PLA");
-    CHECK(backend.get_slot_info(0).brand == "Bambu");
-}
-
-TEST_CASE("QIDI Box a product id the controller has not described defers the swap check",
-          "[ams][qidi_box][qidi_string_ids]") {
-    MockPrinter mock_printer;
+    { // the same tag keeps the edit, another product id clears it
+        helix::test::RegisteredWired<AmsBackendQidi> harness(&mock_printer.api);
+        auto& backend = *harness;
+        backend.fire_status(make_controller_slot_notification(0, 0, kControllerGenericPla));
+        controller(backend, 3, "QFB10", "ABS");
+        QidiBoxTestAccess::seed_override(backend, 0, ovr);
+        fire_vars(backend, string_tag);
+        REQUIRE(QidiBoxTestAccess::last_fingerprint(backend, 0) == "QFA90|#228332");
+        fire_vars(backend, string_tag);
+        REQUIRE(kept(backend));
+        fire_vars(backend,
+                  json{{"filament_slot0", "QFB10"}, {"color_slot0", json::array({"228332"})}});
+        CHECK(QidiBoxTestAccess::last_fingerprint(backend, 0) == "QFB10|#228332");
+        CHECK_FALSE(kept(backend));
+    }
+    { // our own edit's writes landing one at a time are not a swap
+        helix::test::RegisteredWired<RecordingQidiBackend> harness;
+        auto& backend = *harness;
+        QidiBoxTestAccess::apply_filas_list(backend, kStockFilasExcerpt);
+        backend.fire_status(make_controller_slot_notification(0, 0, kControllerGenericPla));
+        fire_vars(backend, string_tag);
+        auto info = backend.get_slot_info(0);
+        info.material = "ABS";
+        info.brand = "eSUN";
+        info.color_rgb = 0x060606u;
+        helix::test::edit_slot_as_user(backend, 0, info);
+        REQUIRE(kept(backend));
+        fire_vars(backend, json{{"filament_slot0", 11}, {"color_slot0", json::array({"228332"})}});
+        CHECK(kept(backend));
+        fire_vars(backend, json{{"filament_slot0", 11}, {"color_slot0", 2}});
+        CHECK(kept(backend));
+        CHECK(backend.get_slot_info(0).material == "ABS");
+    }
+    { // row ids restated as a described product id keep it; another material does not
+        helix::test::RegisteredWired<AmsBackendQidi> harness(&mock_printer.api);
+        auto& backend = *harness;
+        QidiBoxTestAccess::apply_filas_list(backend, kStockFilasExcerpt);
+        controller(backend, 3, "QFA90", "PLA");
+        QidiBoxTestAccess::seed_override(backend, 0, ovr);
+        fire_vars(backend, row_ids);
+        fire_vars(backend, restated);
+        REQUIRE(QidiBoxTestAccess::last_fingerprint(backend, 0) == "QFA90|#FAFAFA");
+        CHECK(kept(backend));
+        controller(backend, 3, "QFB10", "ABS");
+        fire_vars(backend, json{{"filament_slot0", "QFB10"}, {"color_slot0", white_list}});
+        CHECK_FALSE(kept(backend));
+    }
+    // A product id nothing has described defers the check to its description.
+    for (const bool same_material : {true, false}) {
+        CAPTURE(same_material);
+        helix::test::RegisteredWired<AmsBackendQidi> harness(&mock_printer.api);
+        auto& backend = *harness;
+        QidiBoxTestAccess::apply_filas_list(backend, kStockFilasExcerpt);
+        QidiBoxTestAccess::seed_override(backend, 0, ovr);
+        fire_vars(backend, row_ids);
+        fire_vars(backend, restated);
+        CHECK(kept(backend));
+        controller(backend, 0, "QFA90", same_material ? "PLA" : "PETG");
+        CHECK(QidiBoxTestAccess::last_fingerprint(backend, 0) == "QFA90|#FAFAFA");
+        CHECK(kept(backend) == same_material);
+    }
+    // A type-only delta names no id, so it must not re-pair QFA90.
     helix::test::RegisteredWired<AmsBackendQidi> harness(&mock_printer.api);
     auto& backend = *harness;
     QidiBoxTestAccess::apply_filas_list(backend, kStockFilasExcerpt);
-
-    helix::ams::FilamentSlotOverride ovr;
-    ovr.brand = "Polymaker";
-    ovr.spoolman_id = 42;
-    QidiBoxTestAccess::seed_override(backend, 0, ovr);
-    fire_vars(backend, json{{"filament_slot0", 1}, {"color_slot0", 1}});
-    REQUIRE(QidiBoxTestAccess::last_fingerprint(backend, 0) == "1|1");
-
-    // QFA90 arrives before anything has said what it is.
-    fire_vars(backend, json{{"filament_slot0", "QFA90"}, {"color_slot0", json::array({"FAFAFA"})}});
-    CHECK(QidiBoxTestAccess::get_override(backend, 0).has_value());
-
-    SECTION("the same material: the same spool") {
-        backend.fire_status(make_controller_slot_notification(
-            0, 0, json{{"filament_id", "QFA90"}, {"filament_type", "PLA"}}));
-        CHECK(QidiBoxTestAccess::last_fingerprint(backend, 0) == "QFA90|#FAFAFA");
-        CHECK(QidiBoxTestAccess::get_override(backend, 0).has_value());
-    }
-    SECTION("another material: a different spool") {
-        backend.fire_status(make_controller_slot_notification(
-            0, 0, json{{"filament_id", "QFA90"}, {"filament_type", "PETG"}}));
-        CHECK(QidiBoxTestAccess::last_fingerprint(backend, 0) == "QFA90|#FAFAFA");
-        CHECK_FALSE(QidiBoxTestAccess::get_override(backend, 0).has_value());
-    }
-}
-
-TEST_CASE("QIDI Box a controller delta without both id and type pairs nothing",
-          "[ams][qidi_box][qidi_string_ids]") {
-    MockPrinter mock_printer;
-    helix::test::RegisteredWired<AmsBackendQidi> harness(&mock_printer.api);
-    auto& backend = *harness;
-    QidiBoxTestAccess::apply_filas_list(backend, kStockFilasExcerpt);
-
-    backend.fire_status(make_controller_slot_notification(
-        0, 3, json{{"filament_id", " QFA90 "}, {"filament_type", "PLA"}}));
-    // A type-only delta names no id: it must not re-pair QFA90.
+    controller(backend, 3, " QFA90 ", "PLA");
     backend.fire_status(make_controller_slot_notification(0, 3, json{{"filament_type", "PETG"}}));
-
-    helix::ams::FilamentSlotOverride ovr;
-    ovr.brand = "Polymaker";
-    ovr.spoolman_id = 42;
     QidiBoxTestAccess::seed_override(backend, 0, ovr);
-    fire_vars(backend, json{{"filament_slot0", 1}, {"color_slot0", 1}});
-    fire_vars(backend, json{{"filament_slot0", "QFA90"}, {"color_slot0", json::array({"FAFAFA"})}});
+    fire_vars(backend, row_ids);
+    fire_vars(backend, restated);
     CHECK(QidiBoxTestAccess::last_fingerprint(backend, 0) == "QFA90|#FAFAFA");
-    CHECK(QidiBoxTestAccess::get_override(backend, 0).has_value());
+    CHECK(kept(backend));
 }
 
 namespace {

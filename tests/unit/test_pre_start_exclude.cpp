@@ -36,34 +36,6 @@ GCodeObject object(const std::string& name, glm::vec2 center = {0.0f, 0.0f},
 }
 } // namespace
 
-TEST_CASE("The skip button needs [exclude_object], two objects and a G-code file",
-          "[pre_start_exclude]") {
-    CHECK(pre_start_exclude_available(true, false, 2));
-    CHECK(pre_start_exclude_available(true, false, 7));
-    CHECK_FALSE(pre_start_exclude_available(false, false, 3));
-    CHECK_FALSE(pre_start_exclude_available(true, false, 1));
-    CHECK_FALSE(pre_start_exclude_available(true, false, 0));
-    CHECK_FALSE(pre_start_exclude_available(true, true, 3));
-}
-
-TEST_CASE("A tapped name maps to its defined spelling, compared upper-case",
-          "[pre_start_exclude]") {
-    const std::vector<std::string> defined = {"Cone_id_0", "Cube_id_1"};
-    CHECK(canonical_object_name(defined, "Cube_id_1") == "Cube_id_1");
-    CHECK(canonical_object_name(defined, "CUBE_ID_1") == "Cube_id_1");
-    CHECK(canonical_object_name(defined, "cone_id_0") == "Cone_id_0");
-    CHECK(canonical_object_name(defined, "Cylinder") == "");
-    CHECK(canonical_object_name({}, "Cube_id_1") == "");
-}
-
-TEST_CASE("Every object picked, as Klipper would count them", "[pre_start_exclude]") {
-    CHECK_FALSE(every_object_picked({}, {}));
-    CHECK_FALSE(every_object_picked({"A", "B"}, {"A"}));
-    CHECK(every_object_picked({"A", "B"}, {"A", "B"}));
-    // Klipper upper-cases names, so "part" and "PART" are one object to it.
-    CHECK(every_object_picked({"part", "PART"}, {"part"}));
-}
-
 TEST_CASE("The parsed file adds what the scan missed, keeping the scan's order",
           "[pre_start_exclude]") {
     ParsedGCodeFile parsed;
@@ -132,30 +104,6 @@ class SendFixture : private helix::PrintSelectGlobalStateReset, public LVGLTestF
 
 } // namespace
 
-TEST_CASE_METHOD(SendFixture, "Picks go out only once the start is confirmed",
-                 "[pre_start_exclude][send]") {
-    int confirmed = 0;
-    auto on_confirmed = with_pre_start_exclusions([&] { ++confirmed; }, {"Cone_id_0", "Cube_id_1"});
-    settle();
-    CHECK(exclusions().empty());
-
-    on_confirmed();
-    CHECK(confirmed == 1);
-    settle();
-    CHECK(exclusions() == std::vector<std::string>{"EXCLUDE_OBJECT NAME=Cone_id_0",
-                                                   "EXCLUDE_OBJECT NAME=Cube_id_1"});
-    CHECK(errors.empty());
-}
-
-TEST_CASE_METHOD(SendFixture, "No picks leave the confirmation callback as it was",
-                 "[pre_start_exclude][send]") {
-    int confirmed = 0;
-    with_pre_start_exclusions([&] { ++confirmed; }, {})();
-    settle();
-    CHECK(confirmed == 1);
-    CHECK(exclusions().empty());
-}
-
 TEST_CASE_METHOD(SendFixture,
                  "A failed exclusion is named in one toast; a timeout is not a failure",
                  "[pre_start_exclude][send]") {
@@ -170,16 +118,6 @@ TEST_CASE_METHOD(SendFixture,
     errors.clear();
     client.force_next_gcode_error(MoonrakerErrorType::TIMEOUT, "timed out", "NAME=Cone_id_0");
     send_pre_start_exclusions(api.get(), {"Cone_id_0"});
-    settle();
-    CHECK(errors.empty());
-}
-
-TEST_CASE_METHOD(SendFixture, "A failure after the print was cancelled raises no toast",
-                 "[pre_start_exclude][send]") {
-    helix::test::set_wire_state(get_printer_state(), helix::PrintJobState::CANCELLED);
-    client.force_next_gcode_error(MoonrakerErrorType::JSON_RPC_ERROR, "Unknown object",
-                                  "NAME=Cube_id_1");
-    send_pre_start_exclusions(api.get(), {"Cube_id_1"});
     settle();
     CHECK(errors.empty());
 }

@@ -62,95 +62,20 @@ function report(): WeeklyReport {
   }
 }
 
-describe('weeklyEmail', () => {
-  const mail = weeklyEmail(report(), URL)
-
-  it('has the week in the subject and links the stored report', () => {
-    expect(mail.subject).toBe(`HelixScreen telemetry, week ${WEEK}`)
-    expect(mail.html).toContain(`https://dash.test/reports/${WEEK}`)
-    expect(mail.text).toContain(`https://dash.test/reports/${WEEK}`)
-  })
-
-  it('escapes interpolated values in the HTML', () => {
-    expect(mail.html).not.toContain('<script>')
-    expect(mail.html).toContain('&lt;script&gt;')
-  })
-
-  it('carries the same facts in the text body', () => {
-    for (const body of [mail.text, mail.html]) {
-      expect(body).toContain('220')
-      expect(body).toContain('950')
-      expect(body).toContain('1.0.4')
-      expect(body).toContain('95.0%')
-      expect(body).toContain('-2.0 pt')
-      expect(body).toContain('3 of 100')
-      expect(body).toContain('SEGV_MAPERR')
-      expect(body).toContain('session')
-      expect(body).toContain('https://github.test/issues/11')
-      expect(body).toContain('https://github.test/issues/12')
-      expect(body).toContain('Crash held by cap')
-      expect(body).toContain('Crash held by error')
-    }
-    expect(mail.text).toContain(`Crash ${EVIL}`)
-  })
-
-  it('lists only new and rising error codes', () => {
-    expect(mail.text).not.toContain('steady_code')
-    expect(mail.html).not.toContain('steady_code')
-  })
-
-  it('carries no 64-hex string', () => {
-    expect(mail.html).not.toMatch(HEX64)
-    expect(mail.text).not.toMatch(HEX64)
-  })
+const sample = (crashing: number): ReleaseSample => ({
+  session_devices: 200, crash_devices: crashing, sessions: 2000, crashes: 4,
+  update_failures: 0, update_successes: 50, print_successes: 700, print_total: 1000,
 })
 
-describe('weeklyEmail release and crash context', () => {
-  const sample = (crashing: number): ReleaseSample => ({
-    session_devices: 200, crash_devices: crashing, sessions: 2000, crashes: 4,
-    update_failures: 0, update_successes: 50, print_successes: 700, print_total: 1000,
-  })
+/** A report carrying every section the weekly mail can show. */
+function fullReport(): WeeklyReport {
   const base = report()
-  const small = { version: '1.0.3', cur: { ...base.health.releases[0].cur, devices: 7 }, prev: base.health.releases[0].prev }
-  const tiny = { version: '0.99.1', cur: { ...base.health.releases[0].cur, devices: 2 }, prev: base.health.releases[0].prev }
-  const carried = { ...base.health.crash_clusters[0], version: '1.0.3', devices: 2 }
-  const framed = { ...base.health.crash_clusters[0], version: '1.0.5', frame: '0x88f4', devices: 1 }
-  const mail = weeklyEmail(
-    {
-      ...base,
-      health: { ...base.health, releases: [...base.health.releases, small, tiny], crash_clusters: [...base.health.crash_clusters, carried, framed] },
-      releases: [{ version: '1.0.4', baseline: '1.0.3', age_days: 7, windows: [], a: sample(12), b: sample(3), verdict: releaseVerdict(sample(12), sample(3)) }],
-    },
-    URL,
-  )
-
-  it('opens on the newest release against the one before it, with its verdict and the metrics behind it', () => {
-    const line = mail.text.indexOf('Newest release: 1.0.4 at day 7 against 1.0.3: REGRESSED: crash-free devices')
-    expect(line).toBeGreaterThan(-1)
-    expect(line).toBeLessThan(mail.text.indexOf('Releases, week over week'))
-    expect(mail.text).toContain('Findings that alerted: 4')
-    expect(mail.html).toContain('200 vs 200')
-  })
-
-  it('folds versions under the device floor into one row', () => {
-    expect(mail.text).toContain('2 other versions, Devices 9')
-    expect(mail.text).not.toContain('- 1.0.3, Devices')
-  })
-
-  it('names the other versions a crash also shows on', () => {
-    expect(mail.text).toContain('SIGSEGV SEGV_MAPERR, Version 1.0.4, Board rpi4, Crashes 9 (previous 0), Devices 4, Also on 1.0.3, 1.0.5')
-  })
-
-  it('names a crash by its frame when the client reported one', () => {
-    expect(mail.text).toContain('SIGSEGV SEGV_MAPERR at 0x88f4, Version 1.0.5')
-  })
-
-  it('says there is no comparison in a report stored before comparisons existed', () => {
-    expect(weeklyEmail(base, URL).text).toContain('Newest release: no comparison')
-  })
-})
-
-describe('weeklyEmail usage digest', () => {
+  const [release] = base.health.releases
+  const [crash] = base.health.crash_clusters
+  const small = { version: '1.0.3', cur: { ...release.cur, devices: 7 }, prev: release.prev }
+  const tiny = { version: '0.99.1', cur: { ...release.cur, devices: 2 }, prev: release.prev }
+  const carried = { ...crash, version: '1.0.3', devices: 2 }
+  const framed = { ...crash, version: '1.0.5', frame: '0x88f4', devices: 1 }
   const usage = {
     days: 7,
     eligible: 212,
@@ -163,53 +88,6 @@ describe('weeklyEmail usage digest', () => {
     },
     funnels: [{ label: 'First-Layer Coach', starts: 48, completion: 0.354 }, { label: 'Job queue', starts: 0, completion: null }],
   }
-  const mail = weeklyEmail({ ...report(), usage }, URL)
-  const section = (title: string) => mail.text.slice(mail.text.indexOf(title), mail.text.indexOf('\n\n', mail.text.indexOf(title)))
-
-  it('puts the usage sections after the headline and before the releases', () => {
-    const at = (s: string) => mail.text.indexOf(s)
-    expect(at('This week')).toBeLessThan(at('Where time went, last 7 days'))
-    expect(at('Funnels, last 7 days')).toBeLessThan(at('Releases, week over week'))
-  })
-
-  it('reads as the maintainer gets it', () => {
-    expect(section('Where time went')).toMatchInlineSnapshot(`
-      "Where time went, last 7 days
-      ----------------------------
-      - Devices counting features: 212
-      - Idle: 62.0% of reported time
-      - print_status: 16.7%
-      - home: 10.7%"
-    `)
-    expect(section('Features most used')).toMatchInlineSnapshot(`
-      "Features most used, last 7 days
-      -------------------------------
-      - Pressure advance tower, Devices 40, Reach 20.0% (+5.0 pt)"
-    `)
-    expect(section('Reach moved up')).toMatchInlineSnapshot(`
-      "Reach moved up, against the 7 days before
-      -----------------------------------------
-      - Pressure advance tower, Reach 20.0% (+5.0 pt)"
-    `)
-    expect(section('Reach moved down')).toMatchInlineSnapshot(`
-      "Reach moved down, against the 7 days before
-      -------------------------------------------
-      - Timelapse played, Reach 0.0% (-8.0 pt)"
-    `)
-    expect(section('Funnels')).toMatchInlineSnapshot(`
-      "Funnels, last 7 days
-      --------------------
-      - First-Layer Coach, Started 48, Finished 35.4%
-      - Job queue, Started 0, Finished n/a"
-    `)
-  })
-
-  it('leaves the usage sections out of a report stored without a digest', () => {
-    expect(weeklyEmail(report(), URL).text).not.toContain('Where time went')
-  })
-})
-
-describe('weeklyEmail friction digest', () => {
   const friction = {
     days: 7,
     disabled_taps: [{ key: 'controls:btn_home_all', taps: 30.4, devices: 4 }, { key: 'other:other', taps: 2, devices: 1 }],
@@ -220,57 +98,144 @@ describe('weeklyEmail friction digest', () => {
     alerts: [{ alert_id: 'door_open_before_print', shown: 10, acted_share: 0.2 }],
     camera: { starts: 40, failure_rate: 0.2, worst: { service: 'webrtcgo2rtc', starts: 20, failure_rate: 0.5 } },
   }
-  const mail = weeklyEmail({ ...report(), friction }, URL)
-  const section = (title: string) => mail.text.slice(mail.text.indexOf(title), mail.text.indexOf('\n\n', mail.text.indexOf(title)))
+  return {
+    ...base,
+    health: { ...base.health, releases: [release, small, tiny], crash_clusters: [crash, carried, framed] },
+    releases: [{ version: '1.0.4', baseline: '1.0.3', age_days: 7, windows: [], a: sample(12), b: sample(3), verdict: releaseVerdict(sample(12), sample(3)) }],
+    usage,
+    friction,
+  }
+}
+
+describe('weeklyEmail', () => {
+  const mail = weeklyEmail(fullReport(), URL)
 
   it('reads as the maintainer gets it', () => {
-    expect(section('Friction, last 7 days')).toMatchInlineSnapshot(`
-      "Friction, last 7 days
+    expect(mail.subject).toBe(`HelixScreen telemetry, week ${WEEK}`)
+    expect(mail.text).toMatchInlineSnapshot(`
+      "HelixScreen telemetry, week 2026-W42
+
+      Telemetry for 2026-W42, generated 2026-10-19T13:00:00.000Z.
+
+      This week
+      ---------
+      - Opt-in actives: 220 (+10% week over week)
+      - CDN sources: 950 (2026-10-11)
+      - Newest release: 1.0.4 at day 7 against 1.0.3: REGRESSED: crash-free devices
+      - Findings that alerted: 4
+
+      Where time went, last 7 days
+      ----------------------------
+      - Devices counting features: 212
+      - Idle: 62.0% of reported time
+      - print_status: 16.7%
+      - home: 10.7%
+
+      Features most used, last 7 days
+      -------------------------------
+      - Pressure advance tower, Devices 40, Reach 20.0% (+5.0 pt)
+
+      Reach moved up, against the 7 days before
+      -----------------------------------------
+      - Pressure advance tower, Reach 20.0% (+5.0 pt)
+
+      Reach moved down, against the 7 days before
+      -------------------------------------------
+      - Timelapse played, Reach 0.0% (-8.0 pt)
+
+      Funnels, last 7 days
+      --------------------
+      - First-Layer Coach, Started 48, Finished 35.4%
+      - Job queue, Started 0, Finished n/a
+
+      Friction, last 7 days
       ---------------------
       - Taps on nothing: 50 (5.0% of taps)
       - Setup wizard: 20 runs, 65.0% finished; most left at connection (5)
       - First-layer cancels: 10.0% of 200 prints; 4.0% after a calibration run in the last 7 days, 12.0% otherwise
-      - Camera: 40 stream starts, 20.0% showed no picture; worst webrtcgo2rtc at 50.0% of 20"
-    `)
-    expect(section('Greyed-out controls tapped')).toMatchInlineSnapshot(`
-      "Greyed-out controls tapped, last 7 days
+      - Camera: 40 stream starts, 20.0% showed no picture; worst webrtcgo2rtc at 50.0% of 20
+
+      Greyed-out controls tapped, last 7 days
       ---------------------------------------
       - controls:btn_home_all, Taps 30, Devices 4
-      - other:other, Taps 2, Devices 1"
-    `)
-    expect(section('Closed within 3 seconds')).toMatchInlineSnapshot(`
-      "Closed within 3 seconds of opening, last 7 days
+      - other:other, Taps 2, Devices 1
+
+      Closed within 3 seconds of opening, last 7 days
       -----------------------------------------------
-      - camera_fullscreen, Kind overlay, Opens 40, Closed at once 25.0%"
-    `)
-    expect(section('System alerts')).toMatchInlineSnapshot(`
-      "System alerts, last 7 days
+      - camera_fullscreen, Kind overlay, Opens 40, Closed at once 25.0%
+
+      System alerts, last 7 days
       --------------------------
-      - door_open_before_print, Shown 10, Acted on 20.0%"
+      - door_open_before_print, Shown 10, Acted on 20.0%
+
+      Releases against the stable before each, at the same age
+      --------------------------------------------------------
+      - 1.0.4, Against 1.0.3, Age 7 d, Devices 200 vs 200, Verdict REGRESSED: crash-free devices
+
+      Releases, week over week
+      ------------------------
+      - 1.0.4, Devices 120 (+20% week over week), Crash-free 95.0% (-2.0 pt), Crash rate 0.012 per session (+0.002), Update failure 3.0%, 3 of 100 (+2.0 pt), Print success 90.0% (-2.0 pt)
+      - 2 other versions, Devices 9
+
+      New and rising error codes
+      --------------------------
+      - moonraker <script>alert(1)</script>, Status new, Count 30 (previous 0), Devices 7
+
+      Crash clusters
+      --------------
+      - SIGSEGV SEGV_MAPERR, Version 1.0.4, Board rpi4, Crashes 9 (previous 0), Devices 4, Also on 1.0.3, 1.0.5
+      - SIGSEGV SEGV_MAPERR, Version 1.0.3, Board rpi4, Crashes 9 (previous 0), Devices 2, Also on 1.0.4, 1.0.5
+      - SIGSEGV SEGV_MAPERR at 0x88f4, Version 1.0.5, Board rpi4, Crashes 9 (previous 0), Devices 1, Also on 1.0.3, 1.0.4
+
+      Data health
+      -----------
+      - session, Latest day 10, Median 100, Status LOW
+
+      Issues opened or commented on
+      -----------------------------
+      - Opened, Crash <script>alert(1)</script> https://github.test/issues/11
+      - Commented, Crash commented https://github.test/issues/12
+
+      Held back
+      ---------
+      - Crash held by cap, issue cap, filed next week
+      - Crash held by error, GitHub error, retried next week
+
+      Full report: https://dash.test/reports/2026-W42"
     `)
   })
 
-  it('puts friction after usage and before the releases', () => {
-    const both = weeklyEmail({ ...report(), friction, usage: { days: 7, eligible: 1, idle_share: 0, top_screens: [], top_features: [], movers: { up: [], down: [] }, funnels: [] } }, URL).text
-    expect(both.indexOf('Funnels, last 7 days')).toBeLessThan(both.indexOf('Friction, last 7 days'))
-    expect(both.indexOf('System alerts')).toBeLessThan(both.indexOf('Releases, week over week'))
+  it('carries the same facts in the HTML body', () => {
+    for (const fact of [
+      `https://dash.test/reports/${WEEK}`, '220', '950', '1.0.4', '95.0%', '-2.0 pt', '3 of 100', '200 vs 200', 'SEGV_MAPERR', 'session',
+      'https://github.test/issues/11', 'https://github.test/issues/12', 'Crash held by cap', 'Crash held by error',
+    ])
+      expect(mail.html, fact).toContain(fact)
+    expect(mail.html).not.toContain('steady_code')
   })
 
-  it('says why a report has no friction, and shows nothing for a setup without it', () => {
-    expect(weeklyEmail({ ...report(), friction_skipped: 'left out: why' }, URL).text).toContain('Friction left out: why.')
-    expect(weeklyEmail(report(), URL).text).not.toContain('Friction')
-  })
-})
-
-describe('weeklyEmail without issue sync', () => {
-  const mail = weeklyEmail({ ...report(), issues: [], issues_not_synced: 'GitHub is not configured' }, URL)
-
-  it('says issues were not synced and why, and promises no retry', () => {
-    for (const body of [mail.text, mail.html]) {
+  it('says what a report is missing, and shows no section it has no data for', () => {
+    const skipped = weeklyEmail({ ...report(), issues: [], issues_not_synced: 'GitHub is not configured', friction_skipped: 'left out: why' }, URL)
+    for (const body of [skipped.text, skipped.html]) {
       expect(body).toContain('Issues were not synced: GitHub is not configured.')
       expect(body).not.toContain('retried next week')
       expect(body).not.toContain('Issues opened or commented on')
     }
+    expect(skipped.text).toContain('Friction left out: why.')
+    expect(skipped.text).toContain('Newest release: no comparison')
+    expect(skipped.text).not.toContain('Where time went')
+    expect(weeklyEmail(report(), URL).text).not.toContain('Friction')
+  })
+
+  it('escapes interpolated values in the HTML', () => {
+    expect(mail.html).not.toContain('<script>')
+    expect(mail.html).toContain('&lt;script&gt;')
+    expect(mail.text).toContain(`Crash ${EVIL}`)
+  })
+
+  it('carries no 64-hex string', () => {
+    expect(mail.html).not.toMatch(HEX64)
+    expect(mail.text).not.toMatch(HEX64)
   })
 })
 
@@ -278,16 +243,11 @@ describe('alertEmail', () => {
   const findings = [finding(`Crash ${EVIL}`), finding('Ingest of session is low', { kind: 'data_health', dashboardPath: '/' })]
   const mail = alertEmail(findings, URL, '2026-10-19')
 
-  it('counts the findings in the subject', () => {
+  it('counts the findings in the subject and lists each with its counts and link in both bodies', () => {
     expect(mail.subject).toBe('HelixScreen telemetry alert: 2 new')
-  })
-
-  it('lists each finding with its counts and dashboard link in both bodies', () => {
     for (const body of [mail.text, mail.html]) {
-      expect(body).toContain('Ingest of session is low')
-      expect(body).toContain('https://dash.test/stability?version=1.0.4')
-      expect(body).toContain('SIGSEGV')
-      expect(body).toContain('2026-10-19')
+      for (const fact of ['Ingest of session is low', 'https://dash.test/stability?version=1.0.4', 'SIGSEGV', '2026-10-19'])
+        expect(body, fact).toContain(fact)
     }
     expect(mail.text).toContain(`Crash ${EVIL}`)
   })

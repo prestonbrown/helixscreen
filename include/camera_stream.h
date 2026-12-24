@@ -237,6 +237,45 @@ class CameraStream {
     static FetchMode choose_fetch_mode(const std::string& stream_url,
                                        const std::string& snapshot_url, bool http_client_has_tls);
 
+    /// Whether snapshots may be fetched at the fast pace. Slow is the default:
+    /// fast needs a view that follows the active printer (and that printer
+    /// proven idle) or a tile that proved its own printer idle, and every
+    /// source that has spoken must agree. Nothing opted in is slow.
+    static bool fast_pace(bool follows_active_printer, bool active_printer_idle, bool tile_reported,
+                          bool tile_idle);
+
+    /// Time between snapshot requests: 500 ms at the fast pace, 2000 ms otherwise.
+    /// A positive @p max_fps (the fastest rate any view wants) stretches it to
+    /// that rate.
+    static int snapshot_interval_ms(bool fast, int max_fps);
+
+    /// How long to wait, counted from the end of a snapshot that took @p fetch_ms,
+    /// before the next one. At the fast pace requests start @p interval_ms apart
+    /// and never overlap; a picture that took over half the interval waits at
+    /// least as long as it took. At the slow pace the gap is the full interval
+    /// after the picture ended.
+    static int snapshot_wait_ms(bool fast, int interval_ms, int fetch_ms);
+
+    /// Let this stream use the fast pace while the active printer is idle. Set
+    /// by views of the active printer's camera, before start().
+    void set_follow_active_printer(bool follow) {
+        follow_active_printer_.store(follow, std::memory_order_relaxed);
+    }
+    /// A tile watching another printer says whether it has proven that printer idle.
+    void set_tile_idle(bool idle) {
+        tile_reported_.store(true, std::memory_order_relaxed);
+        tile_idle_.store(idle, std::memory_order_relaxed);
+    }
+
+    /// True while frames come from snapshot polling (the first choice, or a
+    /// live stream that gave up), false for a live stream or before start().
+    bool is_polling_snapshots() const {
+        return polling_snapshots_.load(std::memory_order_relaxed);
+    }
+
+    /// The interval the poll loop uses right now for the printer's state.
+    int current_snapshot_interval_ms() const;
+
     void start(const std::string& stream_url, const std::string& snapshot_url,
                FrameCallback on_frame, ErrorCallback on_error = nullptr);
     void stop();
@@ -358,6 +397,11 @@ class CameraStream {
     std::atomic<bool> running_{false};
     std::atomic<bool> got_stream_data_{false};  // Set by http_cb when data arrives
     std::atomic<int64_t> fallback_since_ns_{0}; // steady_clock ns; 0 = never fell back
+    std::atomic<bool> polling_snapshots_{false};
+    std::atomic<bool> follow_active_printer_{false};
+    std::atomic<bool> tile_reported_{false};
+    std::atomic<bool> tile_idle_{false};
+    bool fast_pace_now() const;
     int stream_fail_count_ = 0;
     int snapshot_fail_count_ = 0;  // consecutive; touched only by the worker thread
     bool thread_detached_ = false; // Set by stop() if thread join times out
@@ -365,7 +409,8 @@ class CameraStream {
     std::thread stream_thread_;
 
     static constexpr int kMaxStreamFailures = 3;
-    static constexpr int kSnapshotIntervalMs = 2000;
+    static constexpr int kIdleSnapshotIntervalMs = 500;
+    static constexpr int kBusySnapshotIntervalMs = 2000;
     static constexpr int kMaxSnapshotFailures = 3;
     static constexpr std::chrono::seconds kJoinTimeout{5};
     // A platform-TLS snapshot cannot be cancelled by stop(); its deadline stays

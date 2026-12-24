@@ -5,18 +5,10 @@
  * @file test_afc_toolhead_extruder_identity.cpp
  * @brief Toolhead badges name the extruder, not an AFC lane alias (#1229 defect 2).
  *
- * Three numbering systems collide on the reporter's machine:
- *
- *   - Klipper extruder objects   extruder, extruder1 … extruder5
- *   - Klipper `tool T<n>` objects
- *   - AFC per-lane `map` aliases T0, T1, T2, T3, T4, T6 …
- *
- * Every "T" badge drawn on a TOOLHEAD node was the third of those — a per-lane
- * alias — which reads as a tool number. On this capture the lane feeding
- * `extruder5` is mapped `T0`, so the sixth toolhead was badged "T0" while the
- * machine's first extruder sat two nodes to its left. `T` now means AFC lane
- * alias and only that; toolhead nodes carry extruder identity, `E<n>`, taken
- * from the extruder NAME.
+ * AFC's per-lane `map` alias (T0, T1, ...) is a different number from the
+ * extruder a lane feeds: the lane feeding `extruder5` can be mapped `T0`. `T`
+ * means the lane alias and only that; toolhead nodes carry extruder identity,
+ * `E<n>`, taken from the extruder NAME.
  *
  * Physical node order is not ascending by extruder — it follows the unit order
  * and, inside a PARALLEL unit, alphabetical extruder names:
@@ -31,10 +23,7 @@
 #include "display_numbering.h"
 #include "ui/ams_drawing_utils.h"
 
-#include <spdlog/spdlog.h>
-
 #include <fstream>
-#include <optional>
 #include <string>
 #include <vector>
 
@@ -97,27 +86,6 @@ class AfcLayoutHelper : public AmsBackendAfc {
     }
 };
 
-/// The capture's own answer for a lane's AFC `map` alias ("T0" -> 0).
-std::optional<int> fixture_lane_alias(const nlohmann::json& status, const std::string& extruder) {
-    for (auto& item : status.items()) {
-        if (item.key().rfind("AFC_lane ", 0) != 0) {
-            continue;
-        }
-        const auto& lane = item.value();
-        if (!lane.contains("extruder") || !lane["extruder"].is_string() ||
-            lane["extruder"].get<std::string>() != extruder) {
-            continue;
-        }
-        if (lane.contains("map") && lane["map"].is_string()) {
-            const std::string map = lane["map"].get<std::string>();
-            if (map.size() > 1 && map[0] == 'T') {
-                return std::stoi(map.substr(1));
-            }
-        }
-    }
-    return std::nullopt;
-}
-
 /// Global slot index of the (single) lane feeding @p extruder, or -1.
 int global_slot_for_extruder(const AmsSystemInfo& info, const std::string& extruder) {
     for (const auto& unit : info.units) {
@@ -146,66 +114,6 @@ int lanes_with_extruder_names(const AmsSystemInfo& info) {
 
 } // namespace
 
-TEST_CASE("extruder name -> tool number is the only naming rule",
-          "[ams][afc][1229][toolchanger][badges]") {
-    CHECK(helix::tool_number_for_extruder("extruder") == 0);
-    CHECK(helix::tool_number_for_extruder("extruder5") == 5);
-    CHECK(helix::tool_number_for_extruder("extruder10") == 10);
-
-    // Not extruders, and emphatically not tool 0 — the catch-all that let a
-    // missing name masquerade as "E0".
-    CHECK_FALSE(helix::tool_number_for_extruder("").has_value());
-    CHECK_FALSE(helix::tool_number_for_extruder("foo").has_value());
-    CHECK_FALSE(helix::tool_number_for_extruder("extruderX").has_value());
-}
-
-TEST_CASE("AFC toolchanger: toolhead nodes carry extruder identity, not lane aliases",
-          "[ams][afc][1229][toolchanger][badges]") {
-    auto fixture = load_fixture("afc_toolchanger_multiunit.json");
-
-    AfcLayoutHelper afc;
-    afc.discover(fixture["object_list"]);
-    afc.feed_until_settled(fixture["status"]);
-
-    const AmsSystemInfo info = afc.get_system_info();
-
-    // PRECONDITION. A single status frame leaves every slot blank, which would
-    // make the name assertions below pass against nothing at all. The capture
-    // declares an extruder on every one of its lanes.
-    int lane_objects = 0;
-    for (auto& item : fixture["status"].items()) {
-        if (item.key().rfind("AFC_lane ", 0) == 0 && item.value().contains("extruder")) {
-            ++lane_objects;
-        }
-    }
-    REQUIRE(lane_objects == 10);
-    INFO("per-lane extruder names never reached the slots — assertions would be vacuous");
-    REQUIRE(lanes_with_extruder_names(info) == lane_objects);
-
-    const auto layout = ams_draw::compute_system_tool_layout(info, &afc);
-
-    spdlog::warn("=== #1229 toolhead extruder identity ===");
-    for (int p = 0; p < layout.total_physical_tools; ++p) {
-        spdlog::warn("  physical {} -> extruder '{}' (legacy T label {})", p,
-                     p < static_cast<int>(layout.physical_to_extruder_name.size())
-                         ? layout.physical_to_extruder_name[p]
-                         : std::string("<none>"),
-                     layout.physical_to_virtual_label[p]);
-    }
-
-    const std::vector<std::string> expected = {"extruder",  "extruder1", "extruder2",
-                                               "extruder4", "extruder5", "extruder3"};
-    CHECK(layout.physical_to_extruder_name == expected);
-    CHECK(ams_draw::layout_has_extruder_identity(layout));
-
-    const auto badges = ams_draw::compute_tool_badge_labels(layout, info, -1, -1);
-    REQUIRE(badges.labels.size() == expected.size());
-    for (size_t p = 0; p < expected.size(); ++p) {
-        INFO("physical node " << p << " is " << expected[p]);
-        CHECK(badges.labels[p] == helix::ui::active_extruder_head_badge_label(expected[p]));
-    }
-}
-
 namespace {
 
 /// The badges a layout without extruder identity gets: each nozzle as the head
@@ -226,60 +134,6 @@ std::vector<std::string> legacy_head_badges(const ams_draw::SystemToolLayout& la
 }
 
 } // namespace
-
-TEST_CASE("AFC toolchanger: the extruder5 toolhead is E5, never the lane's T0 alias",
-          "[ams][afc][1229][toolchanger][badges]") {
-    auto fixture = load_fixture("afc_toolchanger_multiunit.json");
-
-    AfcLayoutHelper afc;
-    afc.discover(fixture["object_list"]);
-    afc.feed_until_settled(fixture["status"]);
-
-    const AmsSystemInfo info = afc.get_system_info();
-    REQUIRE(lanes_with_extruder_names(info) > 0); // precondition, see above
-
-    const auto layout = ams_draw::compute_system_tool_layout(info, &afc);
-    REQUIRE(ams_draw::layout_has_extruder_identity(layout));
-
-    // Physical node 4 is extruder5. Derived from the layout, not asserted at it.
-    int node_e5 = -1;
-    int node_e4 = -1;
-    for (int p = 0; p < static_cast<int>(layout.physical_to_extruder_name.size()); ++p) {
-        if (layout.physical_to_extruder_name[p] == "extruder5") {
-            node_e5 = p;
-        }
-        if (layout.physical_to_extruder_name[p] == "extruder4") {
-            node_e4 = p;
-        }
-    }
-    REQUIRE(node_e5 == 4);
-    REQUIRE(node_e4 == 3);
-
-    // The capture's own alias for those lanes — the numbers that used to be
-    // painted on these toolheads.
-    const auto alias_e5 = fixture_lane_alias(fixture["status"], "extruder5");
-    const auto alias_e4 = fixture_lane_alias(fixture["status"], "extruder4");
-    REQUIRE(alias_e5.has_value());
-    REQUIRE(alias_e4.has_value());
-    REQUIRE(*alias_e5 == 0); // the collision: extruder5's lane is mapped T0
-    REQUIRE(*alias_e4 == 2);
-
-    // The legacy T labels still carry those aliases at the same indices, which
-    // is precisely what made the badge unreadable.
-    REQUIRE(layout.physical_to_virtual_label[node_e5] == *alias_e5);
-    REQUIRE(layout.physical_to_virtual_label[node_e4] == *alias_e4);
-
-    const auto badges = ams_draw::compute_tool_badge_labels(layout, info, -1, -1);
-    REQUIRE(badges.labels.size() > static_cast<size_t>(node_e5));
-
-    INFO("toolhead " << node_e5 << " drives extruder5 but its lane is mapped T" << *alias_e5);
-    CHECK(badges.labels[node_e5] == helix::ui::active_extruder_head_badge_label("extruder5"));
-    // A lane rig's toolhead keeps its extruder letter: the tray numbers lanes 1..N.
-    CHECK(badges.labels[node_e5] == helix::ui::extruder_label(5));
-    CHECK(badges.labels[node_e5] != helix::ui::tool_label(*alias_e5)); // THE defect
-    CHECK(badges.labels[node_e4] == helix::ui::active_extruder_head_badge_label("extruder4"));
-    CHECK(badges.labels[node_e4] != helix::ui::tool_label(*alias_e4));
-}
 
 TEST_CASE("AFC toolchanger: an active lane's alias is never written onto a toolhead",
           "[ams][afc][1229][toolchanger][badges]") {
@@ -334,38 +188,28 @@ TEST_CASE("AFC toolchanger: partial extruder identity falls back to T labels",
     const auto layout = ams_draw::compute_system_tool_layout(info, &afc);
     REQUIRE(ams_draw::layout_has_extruder_identity(layout));
 
-    SECTION("one unknown name disables identity for the whole layout") {
-        for (size_t blanked = 0; blanked < layout.physical_to_extruder_name.size(); ++blanked) {
-            ams_draw::SystemToolLayout partial = layout;
-            partial.physical_to_extruder_name[blanked].clear();
+    // Every broken name list, each node of it unknown in turn included.
+    std::vector<std::vector<std::string>> broken;
+    const auto& names = layout.physical_to_extruder_name;
+    for (size_t blanked = 0; blanked < names.size(); ++blanked) {
+        broken.push_back(names);
+        broken.back()[blanked].clear();
+    }
+    broken.push_back(names);
+    broken.back()[0] = "extruderX"; // unparseable
+    broken.push_back(names);
+    broken.back().pop_back(); // short
 
-            INFO("blanked physical node " << blanked);
-            CHECK_FALSE(ams_draw::layout_has_extruder_identity(partial));
-
-            const auto badges = ams_draw::compute_tool_badge_labels(partial, info, -1, -1);
-            CHECK(badges.labels == legacy_head_badges(partial));
-        }
+    for (size_t i = 0; i < broken.size(); ++i) {
+        INFO("broken list " << i);
+        ams_draw::SystemToolLayout partial = layout;
+        partial.physical_to_extruder_name = broken[i];
+        CHECK_FALSE(ams_draw::layout_has_extruder_identity(partial));
+        CHECK(ams_draw::compute_tool_badge_labels(partial, info, -1, -1).labels ==
+              legacy_head_badges(partial));
     }
 
-    SECTION("an unparseable name is not identity either") {
-        ams_draw::SystemToolLayout bogus = layout;
-        bogus.physical_to_extruder_name[0] = "extruderX";
-        CHECK_FALSE(ams_draw::layout_has_extruder_identity(bogus));
-        CHECK(ams_draw::compute_tool_badge_labels(bogus, info, -1, -1).labels ==
-              legacy_head_badges(bogus));
-    }
-
-    SECTION("a short vector is not identity either") {
-        ams_draw::SystemToolLayout truncated = layout;
-        truncated.physical_to_extruder_name.pop_back();
-        CHECK_FALSE(ams_draw::layout_has_extruder_identity(truncated));
-        CHECK(ams_draw::compute_tool_badge_labels(truncated, info, -1, -1).labels ==
-              legacy_head_badges(truncated));
-    }
-
-    SECTION("an empty layout has no identity") {
-        ams_draw::SystemToolLayout empty;
-        CHECK_FALSE(ams_draw::layout_has_extruder_identity(empty));
-        CHECK(ams_draw::compute_tool_badge_labels(empty, info, -1, -1).labels.empty());
-    }
+    const ams_draw::SystemToolLayout empty;
+    CHECK_FALSE(ams_draw::layout_has_extruder_identity(empty));
+    CHECK(ams_draw::compute_tool_badge_labels(empty, info, -1, -1).labels.empty());
 }

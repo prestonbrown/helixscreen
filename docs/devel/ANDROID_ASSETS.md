@@ -135,9 +135,6 @@ source edit and means only "your last Gradle build predates your last edit" — 
 exists so a stale tree is attributable when someone greps it by accident, not so
 anyone has to act on it.
 
-Meta-tests: `tests/shell/test_android_asset_staging_gate.bats`, run by the
-`test-shell` job in `.github/workflows/build.yml`.
-
 ## If you find a stale tree
 
 Delete it. `rm -rf android/app/src/main/assets` — the next Gradle build

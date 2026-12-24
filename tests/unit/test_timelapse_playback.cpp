@@ -11,205 +11,126 @@
 
 using namespace helix::timelapse;
 
-// --- Routing ---
-
-static VideoOpenInputs inputs(bool decoder, bool board, bool local, std::string url) {
-    VideoOpenInputs in;
-    in.decoder_available = decoder;
-    in.board_can_decode = board;
-    in.moonraker_local = local;
-    in.phone_url = std::move(url);
-    return in;
-}
-
-TEST_CASE("Video open: a decoder on a capable board plays in the app",
-          "[timelapse][player][routing]") {
-    CHECK(choose_video_open_action(inputs(true, true, true, "")) == VideoOpenAction::PlayInApp);
-    CHECK(choose_video_open_action(inputs(true, true, true, "http://x/v.mp4")) ==
-          VideoOpenAction::PlayInApp);
-}
-
-TEST_CASE("Video open: a remote Moonraker's video streams where it can, else downloads",
-          "[timelapse][player][routing]") {
-    VideoOpenInputs remote = inputs(true, true, false, "http://x/v.mp4");
-    CHECK(choose_video_open_action(remote) == VideoOpenAction::DownloadThenPlay);
-    remote.can_stream = true;
-    CHECK(choose_video_open_action(remote) == VideoOpenAction::StreamInApp);
-
-    // A local file is opened from disk whatever the stream backend says.
-    VideoOpenInputs local = inputs(true, true, true, "");
-    local.can_stream = true;
-    CHECK(choose_video_open_action(local) == VideoOpenAction::PlayInApp);
-
-    // Streaming needs the decoder like any other in-app play.
-    VideoOpenInputs no_decoder = inputs(false, true, false, "http://x/v.mp4");
-    no_decoder.can_stream = true;
-    CHECK(choose_video_open_action(no_decoder) == VideoOpenAction::PhoneQr);
-}
-
-TEST_CASE("Video open: without a decoder or on a weak board, the phone QR, else a toast",
-          "[timelapse][player][routing]") {
-    CHECK(choose_video_open_action(inputs(false, true, true, "http://x/v.mp4")) ==
-          VideoOpenAction::PhoneQr);
-    CHECK(choose_video_open_action(inputs(true, false, true, "http://x/v.mp4")) ==
-          VideoOpenAction::PhoneQr);
-    CHECK(choose_video_open_action(inputs(false, true, true, "")) ==
-          VideoOpenAction::NoPlayerToast);
-    CHECK(choose_video_open_action(inputs(true, false, false, "")) ==
-          VideoOpenAction::NoPlayerToast);
-}
-
-TEST_CASE("Video open: the card badge follows the action", "[timelapse][player][routing]") {
-    CHECK(tap_badge_for(VideoOpenAction::PlayInApp) == 1);
-    CHECK(tap_badge_for(VideoOpenAction::StreamInApp) == 1);
-    CHECK(tap_badge_for(VideoOpenAction::DownloadThenPlay) == 1);
-    CHECK(tap_badge_for(VideoOpenAction::PhoneQr) == 2);
-    CHECK(tap_badge_for(VideoOpenAction::NoPlayerToast) == 0);
-}
-
-TEST_CASE("Video open: embedded-class boards do not decode video", "[timelapse][player][routing]") {
+TEST_CASE("Video open: the action and card badge", "[timelapse][player][routing]") {
+    using A = VideoOpenAction;
+    struct Row {
+        const char* name;
+        bool decoder, board, local, stream, printing;
+        const char* url;
+        A action;
+        int badge; ///< 0 none, 1 play here, 2 phone
+    };
+    const char* u = "http://x/v.mp4";
+    const Row table[] = {
+        {"local plays", true, true, true, false, false, "", A::PlayInApp, 1},
+        {"local ignores streaming", true, true, true, true, false, u, A::PlayInApp, 1},
+        {"remote downloads", true, true, false, false, false, u, A::DownloadThenPlay, 1},
+        {"remote streams", true, true, false, true, false, u, A::StreamInApp, 1},
+        {"stream without a decoder", false, true, false, true, false, u, A::PhoneQr, 2},
+        {"no decoder", false, true, true, false, false, u, A::PhoneQr, 2},
+        {"weak board", true, false, true, false, false, u, A::PhoneQr, 2},
+        {"no decoder, no URL", false, true, true, false, false, "", A::NoPlayerToast, 0},
+        {"weak board, no URL", true, false, false, false, false, "", A::NoPlayerToast, 0},
+        {"printing, local", true, true, true, false, true, u, A::PhoneQr, 2},
+        {"printing, remote stream", true, true, false, true, true, u, A::PhoneQr, 2},
+        {"printing, no URL", true, true, true, false, true, "", A::NoPlayerToast, 0},
+    };
+    for (const auto& row : table) {
+        INFO(row.name);
+        VideoOpenInputs in;
+        in.decoder_available = row.decoder;
+        in.board_can_decode = row.board;
+        in.moonraker_local = row.local;
+        in.can_stream = row.stream;
+        in.print_active = row.printing;
+        in.phone_url = row.url;
+        CHECK(choose_video_open_action(in) == row.action);
+        CHECK(tap_badge_for(row.action) == row.badge);
+    }
     CHECK(inapp_player_supported(helix::PlatformTier::STANDARD));
     CHECK(inapp_player_supported(helix::PlatformTier::BASIC));
     CHECK_FALSE(inapp_player_supported(helix::PlatformTier::EMBEDDED));
 }
 
-TEST_CASE("Video open: during a print a tap goes to the phone, as thumbnails wait",
-          "[timelapse][player][routing]") {
-    auto printing = [](bool local, std::string url) {
-        VideoOpenInputs in = inputs(true, true, local, std::move(url));
-        in.print_active = true;
-        return choose_video_open_action(in);
+TEST_CASE("Probe: ffprobe output and ffmpeg's header give size, rate and duration",
+          "[timelapse][player][probe]") {
+    struct Row {
+        const char* name;
+        bool header; ///< ffmpeg's stderr header rather than ffprobe's key=value
+        const char* text;
+        int width, height; ///< 0 width: no answer
+        double fps, duration_s;
     };
-    CHECK(printing(true, "http://x/v.mp4") == VideoOpenAction::PhoneQr);
-    CHECK(printing(false, "http://x/v.mp4") == VideoOpenAction::PhoneQr);
-    VideoOpenInputs streaming = inputs(true, true, false, "http://x/v.mp4");
-    streaming.can_stream = true;
-    streaming.print_active = true;
-    CHECK(choose_video_open_action(streaming) == VideoOpenAction::PhoneQr);
-    CHECK(printing(true, "") == VideoOpenAction::NoPlayerToast);
-}
-
-// --- Probe parsing ---
-
-TEST_CASE("Probe: ffprobe's key=value output gives size, rate and duration",
-          "[timelapse][player][probe]") {
-    const auto info = parse_ffprobe_info("width=1280\nheight=720\nr_frame_rate=30/1\n"
-                                         "avg_frame_rate=30000/1001\nduration=10.000000\n");
-    REQUIRE(info);
-    CHECK(info->width == 1280);
-    CHECK(info->height == 720);
-    CHECK(info->fps == Catch::Approx(29.97).margin(0.01));
-    CHECK(info->duration_s == Catch::Approx(10.0));
-}
-
-TEST_CASE("Probe: an unusable average rate falls back to the stream rate",
-          "[timelapse][player][probe]") {
-    const auto info =
-        parse_ffprobe_info("width=640\nheight=480\nr_frame_rate=25/1\navg_frame_rate=0/0\n"
-                           "duration=N/A\n");
-    REQUIRE(info);
-    CHECK(info->fps == Catch::Approx(25.0));
-    CHECK(info->duration_s == 0.0);
-}
-
-TEST_CASE("Probe: ffprobe output without a size is no answer", "[timelapse][player][probe]") {
-    CHECK_FALSE(parse_ffprobe_info(""));
-    CHECK_FALSE(parse_ffprobe_info("width=1280\nduration=3.0\n"));
-    CHECK_FALSE(parse_ffprobe_info("width=0\nheight=0\n"));
-}
-
-TEST_CASE("Probe: ffmpeg's stderr header gives size, rate and duration",
-          "[timelapse][player][probe]") {
-    const std::string header =
-        "Input #0, mov,mp4,m4a,3gp,3g2,mj2, from 'test.mp4':\n"
-        "  Duration: 00:01:05.50, start: 0.000000, bitrate: 42 kb/s\n"
-        "  Stream #0:0[0x1](und): Video: h264 (High) (avc1 / 0x31637661), "
-        "yuv420p(progressive), 1280x720 [SAR 1:1 DAR 16:9], 39 kb/s, 30 fps, 30 tbr, "
-        "15360 tbn (default)\n"
-        "At least one output file must be specified\n";
-    const auto info = parse_ffmpeg_header(header);
-    REQUIRE(info);
-    CHECK(info->width == 1280);
-    CHECK(info->height == 720);
-    CHECK(info->fps == Catch::Approx(30.0));
-    CHECK(info->duration_s == Catch::Approx(65.5));
-}
-
-TEST_CASE("Probe: ffmpeg's header with a fractional rate and no duration",
-          "[timelapse][player][probe]") {
-    const auto info = parse_ffmpeg_header(
-        "  Duration: N/A, bitrate: N/A\n"
-        "  Stream #0:0: Video: mjpeg, yuvj420p(pc), 640x480, 23.98 fps, 23.98 tbr\n");
-    REQUIRE(info);
-    CHECK(info->width == 640);
-    CHECK(info->height == 480);
-    CHECK(info->fps == Catch::Approx(23.98));
-    CHECK(info->duration_s == 0.0);
-}
-
-TEST_CASE("Probe: a header with no video stream is no answer", "[timelapse][player][probe]") {
-    CHECK_FALSE(parse_ffmpeg_header("No such file or directory\n"));
-    CHECK_FALSE(parse_ffmpeg_header("  Stream #0:0: Audio: aac, 44100 Hz, stereo\n"));
-}
-
-TEST_CASE("Probe: the pacing rate is the video's when sane, else 30",
-          "[timelapse][player][probe]") {
+    const Row table[] = {
+        {"ffprobe", false,
+         "width=1280\nheight=720\nr_frame_rate=30/1\n"
+         "avg_frame_rate=30000/1001\nduration=10.000000\n",
+         1280, 720, 29.97, 10.0},
+        {"unusable average rate", false,
+         "width=640\nheight=480\nr_frame_rate=25/1\navg_frame_rate=0/0\nduration=N/A\n", 640, 480,
+         25.0, 0.0},
+        {"empty", false, "", 0, 0, 0.0, 0.0},
+        {"no height", false, "width=1280\nduration=3.0\n", 0, 0, 0.0, 0.0},
+        {"zero size", false, "width=0\nheight=0\n", 0, 0, 0.0, 0.0},
+        {"header", true,
+         "Input #0, mov,mp4,m4a,3gp,3g2,mj2, from 'test.mp4':\n"
+         "  Duration: 00:01:05.50, start: 0.000000, bitrate: 42 kb/s\n"
+         "  Stream #0:0[0x1](und): Video: h264 (High) (avc1 / 0x31637661), "
+         "yuv420p(progressive), 1280x720 [SAR 1:1 DAR 16:9], 39 kb/s, 30 fps, 30 tbr, "
+         "15360 tbn (default)\n"
+         "At least one output file must be specified\n",
+         1280, 720, 30.0, 65.5},
+        {"header, fractional rate, no duration", true,
+         "  Duration: N/A, bitrate: N/A\n"
+         "  Stream #0:0: Video: mjpeg, yuvj420p(pc), 640x480, 23.98 fps, 23.98 tbr\n",
+         640, 480, 23.98, 0.0},
+        {"header of nothing", true, "No such file or directory\n", 0, 0, 0.0, 0.0},
+        {"header without video", true, "  Stream #0:0: Audio: aac, 44100 Hz, stereo\n", 0, 0, 0.0,
+         0.0},
+    };
+    for (const auto& row : table) {
+        INFO(row.name);
+        const auto info = row.header ? parse_ffmpeg_header(row.text) : parse_ffprobe_info(row.text);
+        REQUIRE(static_cast<bool>(info) == (row.width > 0));
+        if (info) {
+            CHECK(info->width == row.width);
+            CHECK(info->height == row.height);
+            CHECK(info->fps == Catch::Approx(row.fps).margin(0.01));
+            CHECK(info->duration_s == Catch::Approx(row.duration_s));
+        }
+    }
+    // The pacing rate is the video's when sane, else 30.
     CHECK(effective_fps(24.0) == 24.0);
     CHECK(effective_fps(0.0) == 30.0);
     CHECK(effective_fps(-5.0) == 30.0);
     CHECK(effective_fps(1000.0) == 30.0);
 }
 
-// --- Formats and sizes ---
-
-TEST_CASE("Frame format: the display's depth picks the raw layout", "[timelapse][player][format]") {
-    CHECK(raw_format_for_display_bpp(16) == RawPixelFormat::Rgb565);
-    CHECK(raw_format_for_display_bpp(24) == RawPixelFormat::Rgb888);
-    CHECK(raw_format_for_display_bpp(32) == RawPixelFormat::Xrgb8888);
-    CHECK(std::string(ffmpeg_pix_fmt_name(RawPixelFormat::Rgb565)) == "rgb565le");
-    CHECK(std::string(ffmpeg_pix_fmt_name(RawPixelFormat::Rgb888)) == "bgr24");
-    CHECK(std::string(ffmpeg_pix_fmt_name(RawPixelFormat::Xrgb8888)) == "bgra");
-    CHECK(bytes_per_pixel(RawPixelFormat::Rgb565) == 2);
-    CHECK(bytes_per_pixel(RawPixelFormat::Rgb888) == 3);
-    CHECK(bytes_per_pixel(RawPixelFormat::Xrgb8888) == 4);
-}
-
-TEST_CASE("Frame size: a video fits the box with its aspect, even sides",
+TEST_CASE("Frame size: a video fits the box, in the display's raw layout",
           "[timelapse][player][format]") {
-    SECTION("16:9 into 800x480 is width-bound") {
-        const auto s = fit_frame({1280, 720}, {800, 480});
-        CHECK(s.width == 800);
-        CHECK(s.height == 450);
+    struct Row {
+        const char* name;
+        FrameSize video, box, fit;
+    };
+    const Row table[] = {
+        {"width-bound", {1280, 720}, {800, 480}, {800, 450}},
+        {"height-bound", {640, 480}, {800, 480}, {640, 480}},
+        {"small box", {1280, 720}, {480, 272}, {480, 270}},
+        {"scaled up", {320, 240}, {800, 480}, {640, 480}},
+        {"odd rounds down to even", {1000, 1000}, {801, 333}, {332, 332}},
+        {"no video width", {0, 720}, {800, 480}, {0, 0}},
+        {"no box", {1280, 720}, {0, 0}, {0, 0}},
+    };
+    for (const auto& row : table) {
+        INFO(row.name);
+        const auto s = fit_frame(row.video, row.box);
+        CHECK(s.width == row.fit.width);
+        CHECK(s.height == row.fit.height);
+        CHECK(s.empty() == row.fit.empty());
     }
-    SECTION("4:3 into 800x480 is height-bound") {
-        const auto s = fit_frame({640, 480}, {800, 480});
-        CHECK(s.width == 640);
-        CHECK(s.height == 480);
-    }
-    SECTION("16:9 into 480x272") {
-        const auto s = fit_frame({1280, 720}, {480, 272});
-        CHECK(s.width == 480);
-        CHECK(s.height == 270);
-    }
-    SECTION("a small video is scaled up to the box") {
-        const auto s = fit_frame({320, 240}, {800, 480});
-        CHECK(s.width == 640);
-        CHECK(s.height == 480);
-    }
-    SECTION("odd results round down to even") {
-        const auto s = fit_frame({1000, 1000}, {801, 333});
-        CHECK(s.width == 332);
-        CHECK(s.height == 332);
-    }
-    SECTION("degenerate input is empty") {
-        CHECK(fit_frame({0, 720}, {800, 480}).empty());
-        CHECK(fit_frame({1280, 720}, {0, 0}).empty());
-    }
-}
-
-TEST_CASE("Frame size: bytes per packed frame", "[timelapse][player][format]") {
-    CHECK(frame_bytes({800, 450}, RawPixelFormat::Rgb565) == 800u * 450u * 2u);
-    CHECK(frame_bytes({800, 450}, RawPixelFormat::Xrgb8888) == 800u * 450u * 4u);
+    CHECK(frame_bytes({800, 450}, raw_format_for_display_bpp(16)) == 800u * 450u * 2u);
+    CHECK(frame_bytes({800, 450}, raw_format_for_display_bpp(24)) == 800u * 450u * 3u);
+    CHECK(frame_bytes({800, 450}, raw_format_for_display_bpp(32)) == 800u * 450u * 4u);
     CHECK(frame_bytes({}, RawPixelFormat::Rgb565) == 0u);
 }
 
@@ -230,7 +151,7 @@ static ptrdiff_t arg_index(const std::vector<std::string>& args, const std::stri
     return it == args.end() ? -1 : it - args.begin();
 }
 
-TEST_CASE("Decode args: raw frames of the fitted size and display format on stdout",
+TEST_CASE("Decode, seek and probe args: raw frames of the fitted size on stdout",
           "[timelapse][player][args]") {
     const auto args =
         ffmpeg_decode_args("/data/tl/a b.mp4", 0.0, {800, 450}, RawPixelFormat::Rgb565);
@@ -245,40 +166,32 @@ TEST_CASE("Decode args: raw frames of the fitted size and display format on stdo
     const auto vf = arg_index(args, "-vf");
     REQUIRE(vf >= 0);
     CHECK(args[static_cast<size_t>(vf) + 1].rfind("scale=800:450", 0) == 0);
-    SECTION("one thread for the decoder, the filters and the raw encoder") {
-        const auto in = arg_index(args, "-i");
-        int before = 0, after = 0;
-        for (size_t i = 0; i + 1 < args.size(); ++i) {
-            if (args[i] == "-threads" && args[i + 1] == "1") {
-                (static_cast<ptrdiff_t>(i) < in ? before : after)++;
-            }
-        }
-        CHECK(before == 1);
-        CHECK(after == 1);
-        CHECK(has_arg_pair(args, "-filter_threads", "1"));
-        CHECK(arg_index(args, "-probesize") < in);
-    }
-    SECTION("no nobuffer flag: it stops an MP4 part way through") {
-        CHECK(arg_index(args, "nobuffer") < 0);
-    }
-    SECTION("no seek from the start") {
-        CHECK(arg_index(args, "-ss") < 0);
-    }
-}
 
-TEST_CASE("Seek args: the seek goes before the input", "[timelapse][player][args]") {
-    const auto args = ffmpeg_decode_args("/v.mp4", 12.5, {640, 480}, RawPixelFormat::Xrgb8888);
-    const auto ss = arg_index(args, "-ss");
+    // One thread each for the decoder, the filters and the raw encoder.
     const auto in = arg_index(args, "-i");
-    REQUIRE(ss >= 0);
-    REQUIRE(in >= 0);
-    CHECK(ss < in);
-    CHECK(args[static_cast<size_t>(ss) + 1] == "12.500");
-    CHECK(has_arg_pair(args, "-pix_fmt", "bgra"));
-}
+    int before = 0, after = 0;
+    for (size_t i = 0; i + 1 < args.size(); ++i) {
+        if (args[i] == "-threads" && args[i + 1] == "1") {
+            (static_cast<ptrdiff_t>(i) < in ? before : after)++;
+        }
+    }
+    CHECK(before == 1);
+    CHECK(after == 1);
+    CHECK(has_arg_pair(args, "-filter_threads", "1"));
+    CHECK(arg_index(args, "-probesize") < in);
+    // nobuffer stops an MP4 part way through.
+    CHECK(arg_index(args, "nobuffer") < 0);
+    CHECK(arg_index(args, "-ss") < 0);
 
-TEST_CASE("Probe args: ffprobe and the ffmpeg header fallback name the file",
-          "[timelapse][player][args]") {
+    const auto seek = ffmpeg_decode_args("/v.mp4", 12.5, {640, 480}, RawPixelFormat::Xrgb8888);
+    const auto ss = arg_index(seek, "-ss");
+    REQUIRE(ss >= 0);
+    CHECK(ss < arg_index(seek, "-i"));
+    CHECK(seek[static_cast<size_t>(ss) + 1] == "12.500");
+    CHECK(has_arg_pair(seek, "-pix_fmt", "bgra"));
+    CHECK(has_arg_pair(ffmpeg_decode_args("/v.mp4", 0.0, {640, 480}, RawPixelFormat::Rgb888),
+                       "-pix_fmt", "bgr24"));
+
     const auto probe = ffprobe_info_args("/v.mp4");
     CHECK(probe.front() == "ffprobe");
     CHECK(probe.back() == "/v.mp4");
@@ -328,7 +241,7 @@ TEST_CASE("Protocols: http counts only when ffmpeg lists it as an input",
     CHECK_FALSE(ffmpeg_lists_input_protocol("", "http"));
 }
 
-TEST_CASE("Scrub: permille and seconds convert both ways, clamped", "[timelapse][player][scrub]") {
+TEST_CASE("Scrub: permille, seconds and the elapsed label, clamped", "[timelapse][player][scrub]") {
     CHECK(seek_seconds_for(500, 60.0) == Catch::Approx(30.0));
     CHECK(seek_seconds_for(0, 60.0) == 0.0);
     CHECK(seek_seconds_for(-10, 60.0) == 0.0);
@@ -339,87 +252,18 @@ TEST_CASE("Scrub: permille and seconds convert both ways, clamped", "[timelapse]
     CHECK(permille_for(90.0, 60.0) == 1000);
     CHECK(permille_for(-1.0, 60.0) == 0);
     CHECK(permille_for(5.0, 0.0) == 0);
-}
 
-TEST_CASE("Clock: the elapsed label shows the presented frame's time while playing",
-          "[timelapse][player][scrub]") {
-    CHECK(elapsed_label_seconds(false, 0, 3.4, 10.0) == Catch::Approx(3.4));
+    // Playing shows the presented frame's time; scrubbing follows the finger.
     CHECK(elapsed_label_seconds(false, 900, 3.4, 10.0) == Catch::Approx(3.4));
-}
-
-TEST_CASE("Clock: the elapsed label follows the finger while scrubbing",
-          "[timelapse][player][scrub]") {
     CHECK(elapsed_label_seconds(true, 500, 3.4, 10.0) == Catch::Approx(5.0));
     CHECK(elapsed_label_seconds(true, 1000, 3.4, 10.0) == Catch::Approx(10.0));
     CHECK(elapsed_label_seconds(true, -5, 3.4, 10.0) == 0.0);
     CHECK(elapsed_label_seconds(true, 500, 3.4, 0.0) == 0.0);
-}
 
-TEST_CASE("Clock: elapsed and total read m:ss, h:mm:ss from an hour",
-          "[timelapse][player][scrub]") {
-    CHECK(helix::format::clock(0.0) == "0:00");
     CHECK(helix::format::clock(9.9) == "0:09");
     CHECK(helix::format::clock(65.0) == "1:05");
     CHECK(helix::format::clock(3725.0) == "1:02:05");
     CHECK(helix::format::clock(-3.0) == "0:00");
-}
-
-// --- Pacing ---
-
-TEST_CASE("Pacing: an early frame waits until it is due", "[timelapse][player][pace]") {
-    const auto d = pace_frame(10, 20.0, 0.4);
-    CHECK(d.wait_s == Catch::Approx(0.1));
-    CHECK_FALSE(d.reanchor);
-}
-
-TEST_CASE("Pacing: a lead hands the frame over that much before it is due",
-          "[timelapse][player][pace]") {
-    CHECK(pace_frame(10, 20.0, 0.4, 0.05).wait_s == Catch::Approx(0.05));
-    CHECK(pace_frame(10, 20.0, 0.47, 0.05).wait_s == 0.0);
-    CHECK_FALSE(pace_frame(10, 20.0, 0.47, 0.05).reanchor);
-}
-
-TEST_CASE("Pacing: a slightly late frame goes at once", "[timelapse][player][pace]") {
-    const auto d = pace_frame(10, 20.0, 0.6);
-    CHECK(d.wait_s == 0.0);
-    CHECK_FALSE(d.reanchor);
-}
-
-TEST_CASE("Pacing: a frame far behind restarts the clock", "[timelapse][player][pace]") {
-    const auto d = pace_frame(10, 20.0, 1.0);
-    CHECK(d.wait_s == 0.0);
-    CHECK(d.reanchor);
-    CHECK(pace_frame(10, 20.0, 1.0, 0.05).reanchor);
-}
-
-// --- Presentation ---
-
-static int pick(const std::vector<double>& due, double now) {
-    return pick_due_frame(due.data(), due.size(), now);
-}
-
-TEST_CASE("Present: nothing pending or nothing due shows nothing", "[timelapse][player][present]") {
-    CHECK(pick({}, 5.0) == -1);
-    CHECK(pick({5.1, 5.2}, 5.0) == -1);
-}
-
-TEST_CASE("Present: the frame whose time has come is shown", "[timelapse][player][present]") {
-    CHECK(pick({5.0, 5.033}, 5.0) == 0);
-    CHECK(pick({4.99, 5.033}, 5.01) == 0);
-}
-
-TEST_CASE("Present: a UI that looked late shows the newest due frame",
-          "[timelapse][player][present]") {
-    CHECK(pick({4.9, 4.95, 5.2}, 5.0) == 1);
-    CHECK(pick({4.9, 4.95}, 5.0) == 1);
-}
-
-TEST_CASE("Present: the timer looks several times per frame", "[timelapse][player][present]") {
-    CHECK(present_poll_ms(30.0) == 8);
-    CHECK(present_poll_ms(15.0) == 10);
-    CHECK(present_poll_ms(60.0) == 4);
-    CHECK(present_poll_ms(240.0) == 4);
-    CHECK(present_poll_ms(0.0) == 8); // an unknown rate paces at 30
 }
 
 // --- The decoder-to-UI handoff ---
@@ -468,83 +312,35 @@ TEST_CASE("Exchange: a frame published early waits for its time, then shows",
     CHECK(show(x, 10.1).index == -1);
 }
 
-TEST_CASE("Exchange: frames on time are all shown, in order", "[timelapse][player][exchange]") {
-    FrameExchange x;
-    for (int i = 0; i < 30; ++i) {
-        put(x, static_cast<uint8_t>(i), i, 1.0 + i / 30.0);
-        if (i > 0) {
-            CHECK(show(x, 1.0 + (i - 1) / 30.0 + 0.004).index == i - 1);
-        }
-    }
-    CHECK(show(x, 2.0).index == 29);
-    const auto st = x.stats();
-    CHECK(st.published == 30);
-    CHECK(st.shown == 30);
-    CHECK(st.dropped() == 0);
-    check_accounted(x);
-}
-
-TEST_CASE("Exchange: a late UI skips to the newest due frame", "[timelapse][player][exchange]") {
-    FrameExchange x;
-    put(x, 1, 0, 1.0);
-    put(x, 2, 1, 1.033);
-    CHECK(show(x, 1.05).index == 1);
-    CHECK(x.stats().skipped_late == 1);
-    CHECK(x.stats().dropped() == 1);
-    check_accounted(x);
-}
-
-TEST_CASE("Exchange: a full queue drops its oldest frame", "[timelapse][player][exchange]") {
-    FrameExchange x;
-    for (int i = 0; i < static_cast<int>(FrameExchange::kSlots) + 1; ++i) {
-        put(x, static_cast<uint8_t>(i), i, 1.0 + i, 0.5);
-    }
-    CHECK(x.pending() == FrameExchange::kSlots);
-    CHECK(x.stats().dropped() == 1);
-    CHECK(show(x, 2.0).index == 1);
-    check_accounted(x);
-}
-
-TEST_CASE("Exchange: a frame pushed out after its time is the UI's lateness",
+TEST_CASE("Exchange: a late UI skips frames and a full queue drops its oldest",
           "[timelapse][player][exchange]") {
-    FrameExchange x;
+    FrameExchange late;
+    put(late, 1, 0, 1.0);
+    put(late, 2, 1, 1.033);
+    CHECK(show(late, 1.05).index == 1);
+    CHECK(late.stats().skipped_late == 1);
+    CHECK(late.stats().dropped() == 1);
+    check_accounted(late);
+
+    FrameExchange full;
+    for (int i = 0; i < static_cast<int>(FrameExchange::kSlots) + 1; ++i) {
+        put(full, static_cast<uint8_t>(i), i, 1.0 + i, 0.5);
+    }
+    CHECK(full.pending() == FrameExchange::kSlots);
+    CHECK(full.stats().dropped() == 1);
+    CHECK(show(full, 2.0).index == 1);
+    check_accounted(full);
+
+    // Pushed out after its time: the UI's lateness.
+    FrameExchange stale;
     for (int i = 0; i < static_cast<int>(FrameExchange::kSlots); ++i) {
-        put(x, static_cast<uint8_t>(i), i, 1.0 + i / 30.0, 0.9);
+        put(stale, static_cast<uint8_t>(i), i, 1.0 + i / 30.0, 0.9);
     }
-    // The UI never looked: by now frame 0 is long due, and a fourth arrives.
-    put(x, 9, 3, 1.1, 1.08);
-    const auto st = x.stats();
-    CHECK(st.replaced_late == 1);
-    CHECK(st.replaced_early == 0);
-    CHECK(st.dropped() == 1);
-    check_accounted(x);
-}
-
-TEST_CASE("Exchange: a frame pushed out before its time is the decoder running ahead",
-          "[timelapse][player][exchange]") {
-    FrameExchange x;
-    for (int i = 0; i < static_cast<int>(FrameExchange::kSlots) + 1; ++i) {
-        put(x, static_cast<uint8_t>(i), i, 5.0 + i, 1.0);
-    }
-    const auto st = x.stats();
-    CHECK(st.replaced_early == 1);
-    CHECK(st.replaced_late == 0);
-    check_accounted(x);
-}
-
-TEST_CASE("Exchange: frames still queued at a seek or close are discarded, not lost",
-          "[timelapse][player][exchange]") {
-    FrameExchange x;
-    put(x, 1, 0, 1.0, 0.9);
-    put(x, 2, 1, 1.033, 0.9);
-    show(x, 1.0);
-    CHECK(x.stats().queued == 1);
-    x.clear();
-    const auto st = x.stats();
-    CHECK(st.discarded == 1);
-    CHECK(st.queued == 0);
-    CHECK(st.dropped() == 0);
-    check_accounted(x);
+    put(stale, 9, 3, 1.1, 1.08);
+    CHECK(stale.stats().replaced_late == 1);
+    CHECK(stale.stats().replaced_early == 0);
+    CHECK(stale.stats().dropped() == 1);
+    check_accounted(stale);
 }
 
 TEST_CASE("Exchange: a pause pushes the queued frames' times back",
@@ -554,14 +350,6 @@ TEST_CASE("Exchange: a pause pushes the queued frames' times back",
     x.shift_due(5.0);
     CHECK(show(x, 1.0).index == -1);
     CHECK(show(x, 6.0).index == 0);
-}
-
-TEST_CASE("Exchange: clear forgets the queued frames", "[timelapse][player][exchange]") {
-    FrameExchange x;
-    put(x, 1, 0, 1.0);
-    x.clear();
-    CHECK(x.pending() == 0);
-    CHECK(show(x, 9.0).index == -1);
 }
 
 TEST_CASE("Exchange: after a seek, nothing from the old run shows",
@@ -583,20 +371,9 @@ TEST_CASE("Exchange: after a seek, nothing from the old run shows",
     check_accounted(x);
 }
 
-TEST_CASE("Exchange: a published frame hands back a used buffer to fill",
-          "[timelapse][player][exchange]") {
-    FrameExchange x;
-    std::vector<uint8_t> f(64, 1);
-    x.publish(f, {8, 8}, 0, 1.0, 0.9);
-    show(x, 1.0);
-    std::vector<uint8_t> g(64, 2);
-    x.publish(g, {8, 8}, 1, 2.0, 1.9);
-    CHECK(g.size() == 64);
-}
-
 // --- Frame assembly from a byte stream ---
 
-TEST_CASE("Assembler: chunks that straddle frame edges come out as whole frames",
+TEST_CASE("Assembler: chunks across frame edges come out whole, with the reader swapping one out",
           "[timelapse][player][assembler]") {
     constexpr size_t kFrame = 6;
     FrameAssembler a(kFrame);
@@ -607,7 +384,11 @@ TEST_CASE("Assembler: chunks that straddle frame edges come out as whole frames"
     const size_t chunks[] = {4, 5, 1, 7, 3};
     size_t pos = 0;
     for (size_t c : chunks) {
-        a.feed(stream.data() + pos, c, [&](std::vector<uint8_t>& f) { frames.push_back(f); });
+        a.feed(stream.data() + pos, c, [&](std::vector<uint8_t>& f) {
+            // Taking the buffer must not leave the next frame short.
+            frames.emplace_back();
+            frames.back().swap(f);
+        });
         pos += c;
     }
     REQUIRE(pos == stream.size());
@@ -634,42 +415,6 @@ TEST_CASE("Assembler: the zero-copy reader path completes exactly at the frame s
     CHECK(a.frame() == std::vector<uint8_t>{9, 8, 7, 6});
     CHECK(a.partial() == 0);
     CHECK(a.want() == 4);
-}
-
-TEST_CASE("Assembler: a frame swapped out by the reader is replaced, not shrunk",
-          "[timelapse][player][assembler]") {
-    FrameAssembler a(3);
-    const uint8_t bytes[] = {1, 2, 3, 4, 5, 6};
-    std::vector<uint8_t> taken;
-    a.feed(bytes, 3, [&](std::vector<uint8_t>& f) { taken.swap(f); });
-    CHECK(taken == std::vector<uint8_t>{1, 2, 3});
-    std::vector<uint8_t> second;
-    a.feed(bytes + 3, 3, [&](std::vector<uint8_t>& f) { second = f; });
-    CHECK(second == std::vector<uint8_t>{4, 5, 6});
-}
-
-// --- StallWatch: times are seconds on a fake clock ---
-
-TEST_CASE("timelapse: a decoder making no progress while it is read from stalls",
-          "[timelapse][player]") {
-    StallWatch watch(5.0);
-    watch.reset(100.0);
-    watch.enter(100.0);
-    CHECK_FALSE(watch.stalled(104.0));
-    CHECK(watch.stalled(105.5));
-    watch.progress(105.5);
-    CHECK_FALSE(watch.stalled(110.0));
-}
-
-TEST_CASE("timelapse: a pause between reads is not a stall", "[timelapse][player]") {
-    StallWatch watch(5.0);
-    watch.reset(100.0);
-    watch.enter(100.0);
-    watch.leave(101.0); // paused here for 60 s
-    watch.enter(161.0);
-    CHECK_FALSE(watch.stalled(161.0));
-    // Reading time on both sides of the pause still adds up: 1 s + 4.5 s.
-    CHECK(watch.stalled(165.5));
 }
 
 TEST_CASE("timelapse: a decoder check keeps a yes and asks a no again later",

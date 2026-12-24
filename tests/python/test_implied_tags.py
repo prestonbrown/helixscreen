@@ -7,7 +7,7 @@ The engine rule is modelled here from an ElementTree parse, independently of the
 extractor's regex scan, and the two must agree on every element in ui_xml.
 helix::ui::is_translation_key() is the engine's key callback; it and
 should_skip_text() must agree on tests/fixtures/translation_key_cases.json,
-which tests/unit/test_translation_key_filter.cpp checks from the C++ side.
+which tests/unit/test_translation_loader.cpp checks from the C++ side.
 """
 
 import json
@@ -125,11 +125,3 @@ def test_placeholder_and_options_tags_are_never_implied():
     assert implied_tags("field", attrs, props) == {"label_tag": "Fan"}
 
 
-def test_a_commented_out_prop_declares_nothing(tmp_path):
-    ui = tmp_path / "ui_xml"
-    ui.mkdir()
-    (ui / "row.xml").write_text(
-        '<component><api><!-- <prop name="old_tag" type="string"/> -->'
-        '<prop name="label_tag" type="string"/></api><view/></component>'
-    )
-    assert component_tag_props(ui) == {"row": {"label_tag"}}

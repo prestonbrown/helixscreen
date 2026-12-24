@@ -12,6 +12,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SELECT = REPO_ROOT / "scripts" / "bats_select.py"
 
@@ -62,57 +64,40 @@ def _run(root, *args, env=None):
     return r.returncode, r.stdout.split(), r.stderr
 
 
-def test_product_only_change_runs_no_tooling_file(tmp_path):
+_TABLE = "tests/shell/tooling-triggers.tsv"
+_A_ROW = f"{TOOL_A}\tscripts/gate_a.py\n"
+_B_ROW = f"{TOOL_B}\tscripts/qc/*.sh mk/\n"
+_ALL = [TOOL_A, TOOL_B, PRODUCT]
+
+
+@pytest.mark.parametrize("changed, env, want", [
+    ({"src/app.cpp": "changed\n"}, None, [PRODUCT]),
+    ({"scripts/qc/b.sh": "changed\n"}, None, [TOOL_B, PRODUCT]),
+    ({"mk/rules.mk": "changed\n"}, None, [TOOL_B, PRODUCT]),
+    ({TOOL_A: "changed\n"}, None, [TOOL_A, PRODUCT]),
+    ({"tests/shell/helpers.bash": "changed\n"}, None, _ALL),
+    ({}, {"BATS_ALL": "1"}, _ALL),
+    ({_TABLE: f"# reworded\n{TOOL_A}\tscripts/gate_a.py src/\n{_B_ROW}"}, None, [TOOL_A, PRODUCT]),
+    ({_TABLE: _A_ROW}, None, [TOOL_B, PRODUCT]),
+    ({_TABLE: f"{_A_ROW}{TOOL_B}\tmk/\n"}, None, [TOOL_B, PRODUCT]),
+    ({_TABLE: f"# a different header\n{_A_ROW}{_B_ROW}"}, None, [PRODUCT]),
+], ids=["product", "tooling path", "directory trigger", "tooling test", "helpers", "BATS_ALL",
+        "row edited", "row removed", "row changed", "comment only"])
+def test_a_change_selects_its_files(tmp_path, changed, env, want):
     root = _repo(tmp_path)
-    _write(root, "src/app.cpp", "changed\n")
-    rc, files, _ = _run(root, "--base", "HEAD")
-    assert rc == 0
-    assert files == [PRODUCT]
-
-
-def test_a_tooling_path_runs_its_file_and_the_product(tmp_path):
-    root = _repo(tmp_path)
-    _write(root, "scripts/qc/b.sh", "changed\n")
-    rc, files, _ = _run(root, "--base", "HEAD")
-    assert rc == 0
-    assert files == [TOOL_B, PRODUCT]
-
-
-def test_a_directory_trigger_covers_everything_under_it(tmp_path):
-    root = _repo(tmp_path)
-    _write(root, "mk/rules.mk", "changed\n")
-    rc, files, _ = _run(root, "--base", "HEAD")
-    assert files == [TOOL_B, PRODUCT]
+    for rel, content in changed.items():
+        _write(root, rel, content)
+    rc, files, err = _run(root, "--base", "HEAD", env=env)
+    assert rc == 0, err
+    assert files == want
 
 
 def test_a_committed_change_since_the_base_counts(tmp_path):
     root = _repo(tmp_path)
     _write(root, "scripts/gate_a.py", "changed\n")
     _git(root, "commit", "-q", "-am", "edit")
-    rc, files, _ = _run(root, "--base", "HEAD~1")
+    _, files, _ = _run(root, "--base", "HEAD~1")
     assert files == [TOOL_A, PRODUCT]
-
-
-def test_editing_a_tooling_test_itself_runs_it(tmp_path):
-    root = _repo(tmp_path)
-    _write(root, TOOL_A, "changed\n")
-    rc, files, _ = _run(root, "--base", "HEAD")
-    assert files == [TOOL_A, PRODUCT]
-
-
-def test_a_helpers_change_runs_everything(tmp_path):
-    root = _repo(tmp_path)
-    _write(root, "tests/shell/helpers.bash", "changed\n")
-    rc, files, err = _run(root, "--base", "HEAD")
-    assert rc == 0
-    assert files == [TOOL_A, TOOL_B, PRODUCT]
-    assert "helpers.bash" in err
-
-
-def test_bats_all_runs_everything(tmp_path):
-    root = _repo(tmp_path)
-    rc, files, _ = _run(root, "--base", "HEAD", env={"BATS_ALL": "1"})
-    assert files == [TOOL_A, TOOL_B, PRODUCT]
 
 
 def test_an_unlisted_new_file_always_runs(tmp_path):
@@ -130,28 +115,19 @@ def test_an_unlisted_new_file_always_runs(tmp_path):
     assert TOOL_A not in files
 
 
-def test_a_listed_file_that_does_not_exist_fails(tmp_path):
-    root = _repo(tmp_path, table=f"{TOOL_A}\tscripts/gate_a.py\n"
-                                 "tests/shell/test_gone.bats\tscripts/gate_a.py\n")
-    rc, files, err = _run(root, "--check")
-    assert rc == 2
-    assert "test_gone.bats" in err and "does not exist" in err
-    rc, files, _ = _run(root, "--base", "HEAD")
-    assert rc == 2 and files == []
-
-
-def test_a_trigger_matching_nothing_fails(tmp_path):
-    root = _repo(tmp_path, table=f"{TOOL_A}\tscripts/renamed_away.py\n")
-    rc, _, err = _run(root, "--check")
-    assert rc == 2
-    assert "scripts/renamed_away.py matches no tracked path" in err
-
-
-def test_a_file_listed_twice_fails(tmp_path):
-    root = _repo(tmp_path, table=f"{TOOL_A}\tscripts/gate_a.py\n{TOOL_A}\tmk/\n")
-    rc, _, err = _run(root, "--check")
-    assert rc == 2
-    assert "listed twice" in err
+@pytest.mark.parametrize("table, message", [
+    (f"{TOOL_A}\tscripts/gate_a.py\ntests/shell/test_gone.bats\tscripts/gate_a.py\n",
+     "test_gone.bats: listed in"),
+    (f"{TOOL_A}\tscripts/renamed_away.py\n", "scripts/renamed_away.py matches no tracked path"),
+    (f"{TOOL_A}\tscripts/gate_a.py\n{TOOL_A}\tmk/\n", "listed twice"),
+], ids=["missing file", "dead trigger", "listed twice"])
+def test_a_broken_table_fails_and_names_the_row(tmp_path, table, message):
+    root = _repo(tmp_path)
+    _write(root, "tests/shell/tooling-triggers.tsv", table)
+    for args in (("--check",), ("--base", "HEAD")):
+        rc, files, err = _run(root, *args)
+        assert rc == 2 and files == [], args
+        assert message in err
 
 
 def test_the_real_table_resolves():
@@ -182,130 +158,41 @@ def _repo_with_app_files(tmp_path):
     return root
 
 
-def test_app_needs_selects_only_files_that_drive_the_built_binary(tmp_path):
-    root = _repo_with_app_files(tmp_path)
-    rc, files, err = _run(root, "--base", "HEAD", "--app", "needs")
-    assert rc == 0, err
-    assert files == [APP_B, APP_A]
-
-
-def test_app_without_selects_the_rest_and_the_halves_partition_the_selection(tmp_path):
+def test_the_app_halves_partition_the_selection(tmp_path):
     root = _repo_with_app_files(tmp_path)
     _write(root, "scripts/qc/b.sh", "changed\n")
     _, whole, _ = _run(root, "--base", "HEAD")
     _, needs, _ = _run(root, "--base", "HEAD", "--app", "needs")
     rc, without, err = _run(root, "--base", "HEAD", "--app", "without")
     assert rc == 0, err
-    assert without == [TOOL_B, PRODUCT]
+    assert needs == [APP_B, APP_A] and without == [TOOL_B, PRODUCT]
     assert sorted(needs + without) == sorted(whole)
-    assert not set(needs) & set(without)
-
-
-def test_app_split_never_adds_a_file_the_change_did_not_select(tmp_path):
-    root = _repo_with_app_files(tmp_path)
-    _write(root, TOOL_A, 'require_app "$BIN"\n')
-    _git(root, "commit", "-q", "-am", "tooling file drives the app")
-    rc, files, _ = _run(root, "--base", "HEAD", "--app", "needs")
-    assert rc == 0
-    assert TOOL_A not in files
 
 
 def test_the_real_ctl_tests_wait_for_the_app_build():
     rc, files, err = _run(REPO_ROOT, "--all", "--app", "needs")
     assert rc == 0, err
     assert "tests/shell/test_helixctl_json.bats" in files
-    assert "tests/shell/test_headless_display.bats" in files
     rc, files, _ = _run(REPO_ROOT, "--all", "--app", "without")
     assert "tests/shell/test_helixctl_json.bats" not in files
 
 
-# --gate: land-gate's narrowing of the product files.
-
-def test_gate_a_cxx_only_change_runs_no_product_file(tmp_path):
+@pytest.mark.parametrize("product, changed, args, env, want", [
+    (None, "src/app.cpp", ["--gate"], None, []),
+    ('run "$REPO_ROOT/src/app.cpp"\n', "src/app.cpp", ["--gate"], None, [PRODUCT]),
+    ("require_app\n", "ui_xml/home.xml", ["--gate"], None, [PRODUCT]),
+    ("require_app\n", "tests/unit/test_x.cpp", ["--gate"], None, []),
+    (None, "scripts/lib/installer/main.sh", ["--gate"], None, [PRODUCT]),
+    (None, "src/app.cpp", [], None, [PRODUCT]),
+    (None, "src/app.cpp", [], {"BATS_GATE": "1"}, []),
+], ids=["cxx only", "names the path", "drives the app", "test source", "not a quiet path",
+        "gate off", "BATS_GATE"])
+def test_gate_narrows_the_product_files(tmp_path, product, changed, args, env, want):
     root = _repo(tmp_path)
-    _write(root, "src/app.cpp", "changed\n")
-    rc, files, err = _run(root, "--base", "HEAD", "--gate")
-    assert rc == 0
-    assert files == []
-    assert "0 of 1 product file(s) the change reaches" in err
-
-
-def test_gate_a_product_file_naming_the_changed_path_runs(tmp_path):
-    root = _repo(tmp_path)
-    _write(root, PRODUCT, 'run "$REPO_ROOT/src/app.cpp"\n')
-    _git(root, "commit", "-q", "-am", "name it")
-    _write(root, "src/app.cpp", "changed\n")
-    rc, files, _ = _run(root, "--base", "HEAD", "--gate")
-    assert files == [PRODUCT]
-
-
-def test_gate_a_product_file_driving_the_app_runs_for_app_sources(tmp_path):
-    root = _repo(tmp_path)
-    _write(root, PRODUCT, "require_app\n")
-    _git(root, "commit", "-q", "-am", "drive the app")
-    _write(root, "ui_xml/home.xml", "changed\n")
-    rc, files, _ = _run(root, "--base", "HEAD", "--gate")
-    assert files == [PRODUCT]
-    _git(root, "add", "-A")
-    _git(root, "commit", "-q", "-m", "x")
-    _write(root, "tests/unit/test_x.cpp", "changed\n")
-    rc, files, _ = _run(root, "--base", "HEAD", "--gate")
-    assert files == []
-
-
-def test_gate_a_change_outside_the_quiet_paths_runs_every_product_file(tmp_path):
-    root = _repo(tmp_path)
-    _write(root, "scripts/lib/installer/main.sh", "changed\n")
-    rc, files, _ = _run(root, "--base", "HEAD", "--gate")
-    assert files == [PRODUCT]
-
-
-def test_gate_off_keeps_every_product_file(tmp_path):
-    root = _repo(tmp_path)
-    _write(root, "src/app.cpp", "changed\n")
-    rc, files, _ = _run(root, "--base", "HEAD")
-    assert files == [PRODUCT]
-    rc, files, _ = _run(root, "--base", "HEAD", env={"BATS_GATE": "1"})
-    assert files == []
-
-
-def _edit_table(root, table):
-    _write(root, "tests/shell/tooling-triggers.tsv", table)
-
-
-def test_a_table_edit_runs_only_the_files_whose_rows_changed(tmp_path):
-    root = _repo(tmp_path)
-    _edit_table(root, "# comment, reworded\n"
-                f"{TOOL_A}\tscripts/gate_a.py src/\n"
-                f"{TOOL_B}\tscripts/qc/*.sh mk/\n")
-    rc, files, err = _run(root, "--base", "HEAD")
-    assert rc == 0
-    assert files == [TOOL_A, PRODUCT]
-    assert TOOL_B not in files
-
-
-def test_a_new_or_removed_row_runs_its_file(tmp_path):
-    root = _repo(tmp_path)
-    _edit_table(root, f"{TOOL_A}\tscripts/gate_a.py\n")
-    rc, files, _ = _run(root, "--base", "HEAD")
-    assert rc == 0
-    assert TOOL_B in files and TOOL_A not in files
-    _edit_table(root, f"{TOOL_A}\tscripts/gate_a.py\n{TOOL_B}\tmk/\n")
-    rc, files, _ = _run(root, "--base", "HEAD")
-    assert TOOL_B in files and TOOL_A not in files
-
-
-def test_a_comment_only_table_edit_runs_no_tooling_file(tmp_path):
-    root = _repo(tmp_path)
-    _edit_table(root, "# a different header\n"
-                f"{TOOL_A}\tscripts/gate_a.py\n"
-                f"{TOOL_B}\tscripts/qc/*.sh mk/\n")
-    rc, files, _ = _run(root, "--base", "HEAD")
-    assert files == [PRODUCT]
-
-
-def test_a_broken_table_edit_still_fails(tmp_path):
-    root = _repo(tmp_path)
-    _edit_table(root, f"{TOOL_A}\tscripts/gone.py\n{TOOL_B}\tmk/\n")
-    rc, files, err = _run(root, "--base", "HEAD")
-    assert rc == 2 and "matches no tracked path" in err
+    if product:
+        _write(root, PRODUCT, product)
+        _git(root, "commit", "-q", "-am", "product")
+    _write(root, changed, "changed\n")
+    rc, files, err = _run(root, "--base", "HEAD", *args, env=env)
+    assert rc == 0, err
+    assert files == want

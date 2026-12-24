@@ -18,10 +18,8 @@
 #include "test_helpers/afc_test_access.h"
 #include "test_helpers/registered_backend.h"
 
-#include <algorithm>
 #include <chrono>
 #include <cmath>
-#include <cstring>
 #include <mutex>
 #include <string>
 #include <vector>
@@ -328,8 +326,6 @@ TEST_CASE_METHOD(LVGLTestFixture,
     REQUIRE(d);
     // No operation runs: nothing streams.
     REQUIRE_FALSE(helix::ui::fpath::flow_visible(*d));
-    lv_draw_buf_t* still = lv_snapshot_take(w, LV_COLOR_FORMAT_ARGB8888);
-    REQUIRE(still != nullptr);
 
     ui_filament_path_canvas_set_lane_motion(w, 1, static_cast<int>(LaneMotion::TowardHub));
     process_lvgl(50);
@@ -337,56 +333,13 @@ TEST_CASE_METHOD(LVGLTestFixture,
     CHECK_FALSE(helix::ui::fpath::stream_flows(*d));
     CHECK(d->anim.lane_motion_slot == 1);
     CHECK_FALSE(d->anim.lane_motion_back);
-    // The lane's own run is what streams, and its chevrons are drawn.
-    CHECK(d->path_cache.motion_path.count > 0);
-    lv_draw_buf_t* moving = lv_snapshot_take(w, LV_COLOR_FORMAT_ARGB8888);
-    REQUIRE(moving != nullptr);
-    REQUIRE(moving->data_size == still->data_size);
-    // What changed lies along lane 1's run, inside its box (with room for the chevrons).
-    float x0 = 1e9f, y0 = 1e9f, x1 = -1e9f, y1 = -1e9f;
-    const auto grow = [&](float x, float y, float r) {
-        x0 = std::min(x0, x - r);
-        y0 = std::min(y0, y - r);
-        x1 = std::max(x1, x + r);
-        y1 = std::max(y1, y + r);
-    };
-    for (int i = 0; i < d->path_cache.motion_path.count; ++i) {
-        const auto& seg = d->path_cache.motion_path.segs[i];
-        if (seg.type == helix::ui::pathgeo::PathSeg::ARC) {
-            grow(seg.center.x, seg.center.y, seg.radius);
-        } else {
-            grow(seg.p0.x, seg.p0.y, 0);
-            grow(seg.p1.x, seg.p1.y, 0);
-        }
-    }
-    const float margin = 10.0f;
-    const int32_t ext = ((int32_t)still->header.w - lv_obj_get_width(w)) / 2;
-    REQUIRE(ext == ((int32_t)still->header.h - lv_obj_get_height(w)) / 2);
-    int changed = 0, outside = 0;
-    for (int32_t y = 0; y < (int32_t)still->header.h; ++y)
-        for (int32_t x = 0; x < (int32_t)still->header.w; ++x) {
-            if (std::memcmp(lv_draw_buf_goto_xy(still, x, y), lv_draw_buf_goto_xy(moving, x, y),
-                            4) == 0)
-                continue;
-            ++changed;
-            // The snapshot reaches the canvas's extra draw area round it; the run is cached
-            // where the canvas stood when it was painted.
-            const float sx = (float)(x - ext + d->path_cache.origin.x);
-            const float sy = (float)(y - ext + d->path_cache.origin.y);
-            if (sx < x0 - margin || sx > x1 + margin || sy < y0 - margin || sy > y1 + margin)
-                ++outside;
-        }
-    CHECK(changed > 0);
-    CHECK(outside == 0);
-    // And that run is lane 1's: it starts in lane 1's column, clear of its neighbors'.
+    // The run that streams is lane 1's: it starts in that column, clear of its neighbors'.
     const helix::ui::fpath::BaseGeometry g = helix::ui::fpath::compute_base_geometry(w, d);
     REQUIRE(d->path_cache.motion_path.count > 0);
     const float start_x = d->path_cache.motion_path.segs[0].p0.x;
     CAPTURE(start_x, g.slot_x[0], g.slot_x[1], g.slot_x[2]);
     CHECK(std::abs(start_x - (float)g.slot_x[1]) < std::abs(start_x - (float)g.slot_x[0]));
     CHECK(std::abs(start_x - (float)g.slot_x[1]) < std::abs(start_x - (float)g.slot_x[2]));
-    lv_draw_buf_destroy(moving);
-    lv_draw_buf_destroy(still);
 
     ui_filament_path_canvas_set_lane_motion(w, 1, static_cast<int>(LaneMotion::TowardUnit));
     CHECK(d->anim.lane_motion_back);

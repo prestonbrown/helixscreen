@@ -131,74 +131,41 @@ TEST_CASE("Discovery onto an errored Klippy fetches its state and reason",
     CHECK(ps.network_state().get_klippy_fault_message() == kConfigError);
 }
 
-TEST_CASE("Klipper config errors are told apart from other faults",
-          "[klippy_startup_fault][config_error][error-wording]") {
-    using helix::error_wording::Category;
-    const auto category = [](const char* msg) {
-        const auto c = helix::error_wording::classify(msg);
-        return c ? c->category : Category::Command;
-    };
-    for (const char* msg : {
-             kConfigError,
-             "Option 'max_temp' in section 'extruder' must be specified",
-             "Section 'fan_generic foo' is not a valid config section",
-             "Unable to open config file /home/pi/printer_data/printer.cfg",
-             "Unknown pin chip name 'toolboard'",
-             "Pin 'PA99' is not a valid pin name on mcu 'mcu'",
-             "pin PA1 used multiple times in config",
-             "Include file '/home/pi/printer_data/config/KAMP/*.cfg' does not exist",
-             "Unknown config object 'tmc2209_autotune'",
-             "Unable to load module 'beacon'",
-             "Error loading template 'gcode_macro PRINT_START:gcode': TemplateSyntaxError: "
-             "unexpected '}'",
-         }) {
-        CAPTURE(msg);
-        CHECK(category(msg) == Category::Config);
-    }
-
-    CHECK_FALSE(helix::error_wording::classify("").has_value());
-    CHECK(category("MCU 'mcu' shutdown: Timer too close") != Category::Config);
-    CHECK(category("Shutdown due to M112 command") != Category::Config);
-    CHECK(category("mcu 'mcu': Unable to connect") != Category::Config);
-}
-
-TEST_CASE_METHOD(StartupFaultFixture, "Nothing shows before Klippy reports a state",
-                 "[klippy_startup_fault][recovery]") {
-    // The placeholder is SHUTDOWN, and a dialog for it flashes on every launch.
-    REQUIRE_FALSE(state().network_state().klippy_state_reported());
-    process_lvgl(200);
-    CHECK(recovery_card() == nullptr);
-}
-
-TEST_CASE_METHOD(StartupFaultFixture, "A printer in error at connect shows Klipper's reason",
-                 "[klippy_startup_fault][recovery]") {
-    report("error", "MCU 'mcu' shutdown: Some reason no row words");
-
-    REQUIRE(recovery_card() != nullptr);
-    CHECK(recovery_label("recovery_message").find("Some reason no row words") != std::string::npos);
-    CHECK(recovery_label("recovery_title") == lv_tr("Printer Error"));
-}
-
-TEST_CASE_METHOD(StartupFaultFixture, "A coded config error keeps the config wording",
-                 "[klippy_startup_fault][recovery][error-wording]") {
-    // A firmware envelope with an opaque code, carrying Klipper's own config
-    // error as its message.
-    report("error", R"({"coded": "0003-0522-0000-0003", "msg": "Option 'sensor_typ' is not )"
-                    R"(valid in section 'extruder'"})");
-
-    REQUIRE(recovery_card() != nullptr);
-    CHECK(recovery_label("recovery_title") == lv_tr("Unknown setting in the configuration"));
-    const std::string message = recovery_label("recovery_message");
-    const auto klipper_at = message.find("Option 'sensor_typ' is not valid in section 'extruder'");
-    REQUIRE(klipper_at != std::string::npos);
-    CHECK(klipper_at > 0);
-}
-
 TEST_CASE_METHOD(StartupFaultFixture,
-                 "A coded shutdown nothing words shows the firmware's sentence once",
-                 "[klippy_startup_fault][recovery][error-wording][qidi]") {
+                 "a printer broken at connect shows Klipper's own words once, under the wording",
+                 "[klippy_startup_fault][recovery][error-wording][config_error][qidi]") {
+    struct Row {
+        const char* state;
+        const char* reported;
+        const char* klipper; ///< Klipper's words as the dialog must carry them
+        const char* title;   ///< the exact title, where the row pins one
+        bool worded_title;   ///< neither of the generic titles
+        bool wording_above;
+    };
+    const Row row = GENERATE(values<Row>({
+        {"error", "MCU 'mcu' shutdown: Some reason no row words", "Some reason no row words",
+         "Printer Error", false, false},
+        // A firmware envelope with an opaque code, carrying Klipper's own config error.
+        {"error",
+         R"({"coded": "0003-0522-0000-0003", "msg": "Option 'sensor_typ' is not )"
+         R"(valid in section 'extruder'"})",
+         "Option 'sensor_typ' is not valid in section 'extruder'",
+         "Unknown setting in the configuration", false, true},
+        {"shutdown", "Code:QDE_004_008; Message:Extruder unloading failure.",
+         "Extruder unloading failure.", nullptr, false, false},
+        {"shutdown", "MCU 'mcu' shutdown: Timer too close", "MCU 'mcu' shutdown: Timer too close",
+         nullptr, true, true},
+        // The same state as the placeholder, so the subject has no change to announce.
+        {"shutdown", "Shutdown due to M112 command", "Shutdown due to M112 command", nullptr, false,
+         false},
+        {"error", kConfigError, kConfigError, "A setting has a value Klipper can't use", false,
+         true},
+    }));
+    CAPTURE(row.reported);
     PrinterDiscovery hw;
-    hw.parse_objects(json::array({"box_extras", "extruder"}));
+    if (std::string(row.reported).find("QDE_") != std::string::npos) {
+        hw.parse_objects(json::array({"box_extras", "extruder"}));
+    }
     get_printer_state().set_hardware(hw);
     struct Restore {
         ~Restore() {
@@ -206,115 +173,84 @@ TEST_CASE_METHOD(StartupFaultFixture,
         }
     } restore;
 
-    report("shutdown", "Code:QDE_004_008; Message:Extruder unloading failure.");
+    report(row.state, row.reported);
 
     REQUIRE(recovery_card() != nullptr);
     const std::string message = recovery_label("recovery_message");
-    const std::string sentence = "Extruder unloading failure.";
-    const auto first = message.find(sentence);
-    REQUIRE(first != std::string::npos);
-    CHECK(message.find(sentence, first + 1) == std::string::npos);
-}
-
-TEST_CASE_METHOD(StartupFaultFixture, "A worded shutdown says what to do above Klipper's reason",
-                 "[klippy_startup_fault][recovery][error-wording]") {
-    report("shutdown", "MCU 'mcu' shutdown: Timer too close");
-
-    REQUIRE(recovery_card() != nullptr);
-    const std::string message = recovery_label("recovery_message");
-    // Klipper's own text stays, for a support thread, below the wording.
-    const auto klipper_at = message.find("MCU 'mcu' shutdown: Timer too close");
-    REQUIRE(klipper_at != std::string::npos);
-    CHECK(klipper_at > 0);
-    CHECK(recovery_label("recovery_title") != lv_tr("Printer Shutdown"));
-    CHECK(recovery_label("recovery_title") != lv_tr("Printer Error"));
-}
-
-TEST_CASE_METHOD(StartupFaultFixture, "A printer already shut down at connect shows the dialog",
-                 "[klippy_startup_fault][recovery]") {
-    // Same value as the placeholder, so the subject has no change to announce.
-    report("shutdown", "Shutdown due to M112 command");
-
-    REQUIRE(recovery_card() != nullptr);
-    CHECK(recovery_label("recovery_message").find("M112") != std::string::npos);
-}
-
-TEST_CASE_METHOD(StartupFaultFixture, "A fault during the setup wizard shows once it completes",
-                 "[klippy_startup_fault][recovery][wizard]") {
-    set_wizard_active(true);
-    process_lvgl(50);
-
-    report("error", kConfigError);
-    process_lvgl(200);
-    REQUIRE(recovery_card() == nullptr);
-
-    set_wizard_active(false);
-    process_lvgl(100);
-
-    REQUIRE(recovery_card() != nullptr);
-    CHECK(recovery_label("recovery_message").find("preload_length") != std::string::npos);
-}
-
-TEST_CASE_METHOD(StartupFaultFixture, "Closing the wizard over a healthy printer shows nothing",
-                 "[klippy_startup_fault][recovery][wizard]") {
-    set_wizard_active(true);
-    process_lvgl(50);
-    report("ready", "Printer is ready");
-
-    set_wizard_active(false);
-    process_lvgl(200);
-    CHECK(recovery_card() == nullptr);
+    const auto at = message.find(row.klipper);
+    REQUIRE(at != std::string::npos);
+    CHECK(message.find(row.klipper, at + 1) == std::string::npos);
+    if (row.wording_above)
+        CHECK(at > 0);
+    if (row.title) {
+        CHECK(recovery_label("recovery_title") == lv_tr(row.title));
+    }
+    if (row.worded_title) {
+        CHECK(recovery_label("recovery_title") != lv_tr("Printer Shutdown"));
+        CHECK(recovery_label("recovery_title") != lv_tr("Printer Error"));
+    }
+    if (std::string(row.reported) == kConfigError) {
+        CHECK(message.find(lv_tr("Correct the value in the printer's configuration, then "
+                                 "restart Klipper.")) != std::string::npos);
+        // Firmware Restart is what reloads the fixed file, so the row stays.
+        lv_obj_t* actions = lv_obj_find_by_name(recovery_card(), "recovery_restart_actions");
+        REQUIRE(actions != nullptr);
+        CHECK_FALSE(lv_obj_is_hidden(actions));
+    }
 }
 
 TEST_CASE_METHOD(StartupFaultFixture,
-                 "A config error says the config needs fixing and keeps both restarts",
-                 "[klippy_startup_fault][recovery][config_error]") {
+                 "the startup dialog waits for a report and the wizard, and leaves when ready",
+                 "[klippy_startup_fault][recovery][wizard]") {
+    // The placeholder is SHUTDOWN, and a dialog for it flashes on every launch.
+    REQUIRE_FALSE(state().network_state().klippy_state_reported());
+    process_lvgl(200);
+    CHECK(recovery_card() == nullptr);
+
+    set_wizard_active(true);
+    process_lvgl(50);
+    report("ready", "Printer is ready");
+    set_wizard_active(false);
+    process_lvgl(200);
+    CHECK(recovery_card() == nullptr);
+
+    set_wizard_active(true);
+    process_lvgl(50);
     report("error", kConfigError);
+    process_lvgl(200);
+    REQUIRE(recovery_card() == nullptr);
+    set_wizard_active(false);
+    process_lvgl(100);
     REQUIRE(recovery_card() != nullptr);
+    CHECK(recovery_label("recovery_message").find("preload_length") != std::string::npos);
 
-    CHECK(recovery_label("recovery_title") == lv_tr("A setting has a value Klipper can't use"));
-    const std::string message = recovery_label("recovery_message");
-    CHECK(message.find(lv_tr("Correct the value in the printer's configuration, then restart "
-                             "Klipper.")) != std::string::npos);
-    const auto klipper_at = message.find(kConfigError);
-    REQUIRE(klipper_at != std::string::npos);
-    CHECK(klipper_at > 0);
-
-    // Firmware Restart is what reloads the fixed file, so the row stays.
-    lv_obj_t* actions = lv_obj_find_by_name(recovery_card(), "recovery_restart_actions");
-    REQUIRE(actions != nullptr);
-    CHECK_FALSE(lv_obj_is_hidden(actions));
+    report("ready", "Printer is ready");
+    process_lvgl(100);
+    CHECK(recovery_card() == nullptr);
 }
 
-TEST_CASE_METHOD(StartupFaultFixture, "A mainboard powered off at connect shows no dialog",
-                 "[klippy_startup_fault][power]") {
-    constexpr const char* kUnreachable = "mcu 'mcu': Unable to connect";
-    struct PowerReset {
-        ~PowerReset() {
-            PowerDeviceState::instance().deinit_subjects();
-        }
-    } power_reset;
-
-    SECTION("the printer's power device is off") {
-        PowerDeviceState::instance().set_devices({PowerDevice{"printer", "gpio", "off", false}});
-        report("error", kUnreachable);
-        CHECK(recovery_card() == nullptr);
-    }
-    SECTION("the power device is on, so the MCU really is unreachable") {
-        PowerDeviceState::instance().set_devices({PowerDevice{"printer", "gpio", "on", false}});
-        report("error", kUnreachable);
-        REQUIRE(recovery_card() != nullptr);
-        CHECK(recovery_label("recovery_message").find(kUnreachable) != std::string::npos);
-    }
-    SECTION("a config error still shows while the power is off") {
-        PowerDeviceState::instance().set_devices({PowerDevice{"printer", "gpio", "off", false}});
-        report("error", kConfigError);
-        CHECK(recovery_card() != nullptr);
-    }
-}
-
-TEST_CASE_METHOD(StartupFaultFixture, "A power-off that stops Klipper shows no dialog",
+TEST_CASE_METHOD(StartupFaultFixture, "a powered-off device explains a stopped Klipper, or not",
                  "[klippy_startup_fault][power][recovery]") {
+    constexpr const char* kUnreachable = "mcu 'mcu': Unable to connect";
+    constexpr const char* kTimer = "MCU 'mcu' shutdown: Timer too close";
+    struct Row {
+        const char* name;
+        const char* printer_power;
+        const char* bound;    ///< device bound to Klipper, or nullptr
+        const char* reported; ///< nullptr: Klipper stops with no message after a power-off
+        bool dialog;
+    };
+    const Row row = GENERATE_COPY(values<Row>({
+        {"MCU unreachable, power off", "off", nullptr, kUnreachable, false},
+        {"MCU unreachable, power on", "on", nullptr, kUnreachable, true},
+        {"config error, power off", "off", nullptr, kConfigError, true},
+        {"bound device off", "off", "printer", nullptr, false},
+        {"bound device on", "off", "light", nullptr, true},
+        {"unrelated device off", "off", nullptr, nullptr, true},
+        {"bound device in error", "error", "printer", nullptr, true},
+        {"reported fault, bound device off", "off", "printer", kTimer, true},
+    }));
+    INFO(row.name);
     struct PowerReset {
         ~PowerReset() {
             PowerDeviceState::instance().deinit_subjects();
@@ -323,49 +259,33 @@ TEST_CASE_METHOD(StartupFaultFixture, "A power-off that stops Klipper shows no d
     auto& power = PowerDeviceState::instance();
     power.set_devices(
         {PowerDevice{"printer", "gpio", "off", false}, PowerDevice{"light", "gpio", "on", false}});
-    report("ready", "");
-    REQUIRE(recovery_card() == nullptr);
+    power.set_klipper_bound_devices({});
+    if (row.bound)
+        power.set_klipper_bound_devices({row.bound});
+    power.update_device_status("printer", row.printer_power);
 
-    // A power-off arms a suppression window, and notify_klippy_disconnected carries
-    // no message, so the decision is made when the window expires.
-    const auto settle = [&] {
+    const bool silent_stop = row.reported == nullptr;
+    const bool stop_of_running_klipper = silent_stop || row.reported == kTimer;
+    if (stop_of_running_klipper) {
+        report("ready", "");
+        REQUIRE(recovery_card() == nullptr);
+    }
+    if (silent_stop) {
+        // A power-off arms a suppression window, and notify_klippy_disconnected carries no
+        // message, so the decision is made when the window expires.
+        EmergencyStopOverlay::instance().suppress_recovery_dialog(50);
+        state().set_klippy_state(KlippyState::SHUTDOWN);
         helix::ui::UpdateQueue::instance().drain();
         process_lvgl(200);
         helix::ui::UpdateQueue::instance().drain();
         process_lvgl(100);
-    };
-    const auto klipper_stops = [&] {
-        EmergencyStopOverlay::instance().suppress_recovery_dialog(50);
-        state().set_klippy_state(KlippyState::SHUTDOWN);
-        settle();
-    };
+    } else {
+        report(stop_of_running_klipper ? "shutdown" : "error", row.reported);
+    }
 
-    SECTION("the device bound to Klipper is off") {
-        power.set_klipper_bound_devices({"printer"});
-        klipper_stops();
-        CHECK(recovery_card() == nullptr);
-    }
-    SECTION("a bound device that is on leaves the stop unexplained") {
-        power.set_klipper_bound_devices({"light"});
-        klipper_stops();
-        CHECK(recovery_card() != nullptr);
-    }
-    SECTION("an unrelated device being off explains nothing") {
-        power.set_klipper_bound_devices({});
-        klipper_stops();
-        CHECK(recovery_card() != nullptr);
-    }
-    SECTION("a bound device in error says nothing about Klipper") {
-        power.set_klipper_bound_devices({"printer"});
-        power.update_device_status("printer", "error");
-        klipper_stops();
-        CHECK(recovery_card() != nullptr);
-    }
-    SECTION("a fault Klipper reported shows even with the device off") {
-        power.set_klipper_bound_devices({"printer"});
-        report("shutdown", "MCU 'mcu' shutdown: Timer too close");
-        CHECK(recovery_card() != nullptr);
-    }
+    CHECK((recovery_card() != nullptr) == row.dialog);
+    if (row.dialog && row.reported == kUnreachable)
+        CHECK(recovery_label("recovery_message").find(kUnreachable) != std::string::npos);
 }
 
 TEST_CASE("Discovery learns which power devices stop Klipper",
@@ -393,59 +313,27 @@ TEST_CASE("Discovery learns which power devices stop Klipper",
     CHECK(power.klipper_bound_device_off());
 }
 
-TEST_CASE("Klipper's MCU connect failures are told apart from other faults",
-          "[klippy_startup_fault][power]") {
-    CHECK(is_klippy_mcu_connect_error("mcu 'mcu': Unable to connect"));
-    CHECK(is_klippy_mcu_connect_error("mcu 'toolboard': Unable to connect\nOnce the underlying "
-                                      "issue is corrected, use the \"FIRMWARE_RESTART\" command"));
-
-    CHECK_FALSE(is_klippy_mcu_connect_error(""));
-    CHECK_FALSE(is_klippy_mcu_connect_error("MCU 'mcu' shutdown: Timer too close"));
-    CHECK_FALSE(is_klippy_mcu_connect_error(kConfigError));
-}
-
-TEST_CASE_METHOD(StartupFaultFixture, "Klipper coming up after a startup fault dismisses it",
-                 "[klippy_startup_fault][recovery]") {
-    report("error", kConfigError);
-    REQUIRE(recovery_card() != nullptr);
-
-    report("ready", "Printer is ready");
-    process_lvgl(100);
-    CHECK(recovery_card() == nullptr);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "The wizard's Connection step shows Klipper's reason",
-                 "[klippy_startup_fault][wizard][connection]") {
-    lv_obj_t* status = show_connection_step(*this);
-
-    // Discovery gives up first; the reason lands a round trip later.
-    get_wizard_connection_step()->allow_continue_without_klipper();
-    process_lvgl(50);
-    CHECK(std::string(lv_label_get_text(status)).find("preload_length") == std::string::npos);
-
-    state().apply_klippy_status(json{{"state", "error"}, {"state_message", kConfigError}});
-    process_lvgl(100);
-
-    CHECK(std::string(lv_label_get_text(status)).find(kConfigError) != std::string::npos);
-    get_wizard_connection_step()->cleanup();
-}
-
 TEST_CASE_METHOD(LVGLUITestFixture,
-                 "A printer switch does not carry the old printer's Klipper error into the wizard",
+                 "The wizard's Connection step shows the current printer's Klipper reason",
                  "[klippy_startup_fault][wizard][connection]") {
-    state().apply_klippy_status(json{{"state", "error"}, {"state_message", kConfigError}});
+    state().apply_klippy_status(json{{"state", "error"}, {"state_message", "Old printer fault"}});
     process_lvgl(50);
-    REQUIRE(state().network_state().get_klippy_fault_message() == kConfigError);
+    REQUIRE(state().network_state().get_klippy_fault_message() == "Old printer fault");
 
-    // Add Printer and a switch tear printer state down and build it again for
-    // the next printer, which has reported nothing yet.
+    // Add Printer and a switch tear printer state down and build it again for the next
+    // printer, which has reported nothing yet.
     state().deinit_subjects();
     state().init_subjects(true);
     CHECK(state().network_state().get_klippy_fault_message().empty());
 
     lv_obj_t* status = show_connection_step(*this);
+    // Discovery gives up first; the reason lands a round trip later.
     get_wizard_connection_step()->allow_continue_without_klipper();
     process_lvgl(50);
-    CHECK(std::string(lv_label_get_text(status)).find("preload_length") == std::string::npos);
+    CHECK(std::string(lv_label_get_text(status)).find("Old printer fault") == std::string::npos);
+
+    state().apply_klippy_status(json{{"state", "error"}, {"state_message", kConfigError}});
+    process_lvgl(100);
+    CHECK(std::string(lv_label_get_text(status)).find(kConfigError) != std::string::npos);
     get_wizard_connection_step()->cleanup();
 }

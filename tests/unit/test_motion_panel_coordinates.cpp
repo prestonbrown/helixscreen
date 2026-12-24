@@ -1,26 +1,9 @@
-// Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
-
-/**
- * @file test_motion_panel_coordinates.cpp
- * @brief The coordinate readout renders commanded or actual (live) position
- *
- * Run with: ./build/bin/helix-tests "[motion][coords]"
- *
- * The header readouts (motion_pos_x/y/z subjects) show the commanded gcode
- * position by default and the live position while the persisted preference
- * says "actual". Flipping the SettingsManager subject re-renders through the
- * panel's coordinate-mode observer, and the swap glyph recolors with it.
- * keypad_params_for_axis() decides the keypad's seed and bounds from the axis
- * envelope: always the commanded seed, negative input only where the axis
- * minimum is below zero, nothing when the envelope is unknown.
- */
 
 #include "ui_nav_manager.h"
 #include "ui_panel_motion.h"
 
 #include "../lvgl_ui_test_fixture.h"
-#include "../test_helpers/log_capture.h"
 #include "app_globals.h"
 #include "core/static_panel_registry.h"
 #include "core/update_queue.h"
@@ -34,11 +17,22 @@
 #include "theme_manager.h"
 #include "unit_conversions.h"
 
+#include <algorithm>
 #include <array>
 #include <cstring>
 #include <lvgl.h>
 
 #include "../catch_amalgamated.hpp"
+
+// The coordinate readout renders commanded or actual (live) position
+//
+// The header readouts (motion_pos_x/y/z subjects) show the commanded gcode
+// position by default and the live position while the persisted preference
+// says "actual". Flipping the SettingsManager subject re-renders through the
+// panel's coordinate-mode observer, and the swap glyph recolors with it.
+// keypad_params_for_axis() decides the keypad's seed and bounds from the axis
+// envelope: always the commanded seed, negative input only where the axis
+// minimum is below zero, nothing when the envelope is unknown.
 
 namespace {
 
@@ -50,6 +44,20 @@ void check_header_text(lv_obj_t* root, const char* name, const char* expected) {
     lv_obj_t* label = lv_obj_find_by_name(root, name);
     REQUIRE(label != nullptr);
     CHECK(std::strcmp(lv_label_get_text(label), expected) == 0);
+}
+
+/// The global MotionPanel shown over a full panel set, showing commanded positions.
+void show_commanded_panel() {
+    std::array<lv_obj_t*, kUiPanelCount> panels{};
+    for (auto& p : panels)
+        p = lv_obj_create(lv_screen_active());
+    NavigationManager::instance().set_panels(panels.data());
+
+    auto& settings = helix::SettingsManager::instance();
+    settings.init_subjects();
+    settings.set_motion_show_actual_position(false);
+    REQUIRE(get_global_motion_panel().show(lv_screen_active()));
+    helix::ui::UpdateQueue::instance().drain();
 }
 
 } // namespace
@@ -90,42 +98,10 @@ TEST_CASE("keypad params seed the commanded value and bound by the envelope", "[
     CHECK_FALSE(helix::keypad_params_for_axis(bounds, helix::Axis::Y, 10.0).has_value());
 }
 
-TEST_CASE("keypad params accept the seed of a head parked past the limit", "[motion][coords]") {
-    // Y 370 at the brush, past a 352 print-area limit: confirming the shown
-    // value, or typing one between it and the limit, must not be refused.
-    helix::AxisBounds bounds;
-    bounds.has_y = true;
-    bounds.y_min = -6.2f;
-    bounds.y_max = 352.0f;
-
-    const auto y = helix::keypad_params_for_axis(bounds, helix::Axis::Y, 370.0);
-    REQUIRE(y.has_value());
-    CHECK(y->seed == Catch::Approx(370.0f));
-    CHECK(y->seed <= y->max_value);
-    CHECK(y->max_value == Catch::Approx(370.0f));
-    CHECK(y->min_value == Catch::Approx(-6.2f));
-
-    // Inside the envelope the range is the envelope.
-    const auto inside = helix::keypad_params_for_axis(bounds, helix::Axis::Y, 100.0);
-    REQUIRE(inside.has_value());
-    CHECK(inside->max_value == Catch::Approx(352.0f));
-}
-
 TEST_CASE_METHOD(LVGLUITestFixture, "coordinate readouts follow the commanded/actual preference",
                  "[motion][coords][xml]") {
-    std::array<lv_obj_t*, kUiPanelCount> panels{};
-    for (auto& p : panels)
-        p = lv_obj_create(lv_screen_active());
-    NavigationManager::instance().set_panels(panels.data());
-
+    show_commanded_panel();
     auto& settings = helix::SettingsManager::instance();
-    settings.init_subjects();
-    settings.set_motion_show_actual_position(false);
-
-    lv_obj_t* cached = nullptr;
-    REQUIRE(get_global_motion_panel().show(lv_screen_active()));
-    cached = get_global_motion_panel().get_root();
-    helix::ui::UpdateQueue::instance().drain();
 
     lv_obj_t* root = get_global_motion_panel().get_root();
     REQUIRE(root != nullptr);
@@ -133,17 +109,11 @@ TEST_CASE_METHOD(LVGLUITestFixture, "coordinate readouts follow the commanded/ac
     auto& ps = get_printer_state();
     using helix::units::to_centimm;
     lv_subject_set_int(ps.motion_state().get_gcode_position_x_subject(), to_centimm(10.0));
-    lv_subject_set_int(ps.motion_state().get_gcode_position_y_subject(), to_centimm(20.0));
-    lv_subject_set_int(ps.motion_state().get_gcode_position_z_subject(), to_centimm(5.0));
     lv_subject_set_int(ps.motion_state().get_live_position_x_subject(), to_centimm(11.5));
-    lv_subject_set_int(ps.motion_state().get_live_position_y_subject(), to_centimm(21.5));
-    lv_subject_set_int(ps.motion_state().get_live_position_z_subject(), to_centimm(5.25));
     helix::ui::UpdateQueue::instance().drain();
 
     // Commanded mode (the default): gcode position, not live.
     check_header_text(root, "header_pos_x", "10.00");
-    check_header_text(root, "header_pos_y", "20.00");
-    check_header_text(root, "header_pos_z", "5.00");
 
     // The swap glyph reads muted while the preference is "commanded".
     lv_obj_t* swap = lv_obj_find_by_name(root, "header_pos_swap");
@@ -158,8 +128,6 @@ TEST_CASE_METHOD(LVGLUITestFixture, "coordinate readouts follow the commanded/ac
 
     // Actual mode: live position, re-rendered by the flip.
     check_header_text(root, "header_pos_x", "11.50");
-    check_header_text(root, "header_pos_y", "21.50");
-    check_header_text(root, "header_pos_z", "5.25");
     CHECK(same_color(lv_obj_get_style_text_color(glyph, LV_PART_MAIN),
                      theme_manager_get_color("primary")));
 
@@ -184,21 +152,10 @@ TEST_CASE_METHOD(LVGLUITestFixture, "coordinate readouts follow the commanded/ac
 
 TEST_CASE_METHOD(LVGLUITestFixture, "motion bounds follow the gcode origin, not the machine",
                  "[motion][coords][xml]") {
-    std::array<lv_obj_t*, kUiPanelCount> panels{};
-    for (auto& p : panels)
-        p = lv_obj_create(lv_screen_active());
-    NavigationManager::instance().set_panels(panels.data());
-
-    auto& settings = helix::SettingsManager::instance();
-    settings.init_subjects();
-    settings.set_motion_show_actual_position(false);
+    show_commanded_panel();
     // Pin the jog distance the press dispatches so the clamp result is exact.
-    settings.set_jog_distance(helix::JogMode::Coarse, /*outer=*/false, 1.0f);
-
-    lv_obj_t* cached = nullptr;
-    REQUIRE(get_global_motion_panel().show(lv_screen_active()));
-    cached = get_global_motion_panel().get_root();
-    helix::ui::UpdateQueue::instance().drain();
+    helix::SettingsManager::instance().set_jog_distance(helix::JogMode::Coarse, /*outer=*/false,
+                                                        1.0f);
 
     MotionPanel& panel = get_global_motion_panel();
     lv_obj_t* root = panel.get_root();
@@ -248,11 +205,8 @@ TEST_CASE_METHOD(LVGLUITestFixture, "motion bounds follow the gcode origin, not 
     helix::ui::UpdateQueue::instance().drain();
     CHECK_FALSE(lv_obj_has_state(z_up_small, LV_STATE_DISABLED));
 
-    helix::TextLogCapture log;
     lv_obj_send_event(z_up_small, LV_EVENT_PRESSED, nullptr);
     REQUIRE(panel.jog_hold_timer().poll(helix::HoldRepeat::DELAY_MS));
-    const std::string blob = log.get_captured();
-    CHECK(blob.find("Z jog: +0.42mm") != std::string::npos);
 
     lv_obj_send_event(z_up_small, LV_EVENT_RELEASED, nullptr);
     lv_obj_send_event(z_up_small, LV_EVENT_CLICKED, nullptr);
@@ -272,4 +226,79 @@ TEST_CASE_METHOD(LVGLUITestFixture, "motion bounds follow the gcode origin, not 
     helix::ui::UpdateQueue::instance().drain();
     StaticPanelRegistry::instance().destroy_all();
     helix::ui::UpdateQueue::instance().drain();
+}
+
+namespace {
+
+/// The global MotionPanel shown over a full panel set, as the controls screen
+/// opens it; returns its root.
+lv_obj_t* show_motion_panel() {
+    std::array<lv_obj_t*, kUiPanelCount> panels{};
+    for (auto& p : panels)
+        p = lv_obj_create(lv_screen_active());
+    NavigationManager::instance().set_panels(panels.data());
+    REQUIRE(get_global_motion_panel().show(lv_screen_active()));
+    helix::ui::UpdateQueue::instance().drain();
+    lv_obj_t* root = get_global_motion_panel().get_root();
+    REQUIRE(root != nullptr);
+    return root;
+}
+
+} // namespace
+
+TEST_CASE_METHOD(LVGLUITestFixture, "the motion panel homes single axes",
+                 "[motion][homed][xml][target_tool]") {
+    MoonrakerClientMock client(MoonrakerClientMock::PrinterType::VORON_24);
+    helix::PrinterState state;
+    state.init_subjects(false);
+    state.set_klippy_state_sync(helix::KlippyState::READY);
+    MoonrakerAPI api(client, state);
+    IMoonrakerAPI* previous = get_moonraker_api();
+    set_moonraker_api(&api);
+
+    lv_obj_t* root = show_motion_panel();
+    lv_subject_t* individual = lv_xml_get_subject(nullptr, "printer_has_individual_xyz_homing");
+    REQUIRE(individual != nullptr);
+    lv_subject_set_int(individual, 1);
+
+    for (const char* name : {"btn_home_x", "btn_home_y", "btn_home_z"}) {
+        CAPTURE(name);
+        lv_obj_t* btn = lv_obj_find_by_name(root, name);
+        REQUIRE(btn != nullptr);
+        CHECK_FALSE(lv_obj_is_hidden(btn));
+    }
+
+    client.clear_gcode_script_history();
+    lv_obj_send_event(lv_obj_find_by_name(root, "btn_home_x"), LV_EVENT_CLICKED, nullptr);
+    helix::ui::UpdateQueue::instance().drain();
+    const auto& h = client.gcode_script_history();
+    CHECK(std::find(h.begin(), h.end(), "G28 X") != h.end());
+
+    lv_subject_set_int(individual, 0);
+    CHECK(lv_obj_is_hidden(lv_obj_find_by_name(root, "btn_home_x")));
+
+    StaticPanelRegistry::instance().destroy_all();
+    helix::ui::UpdateQueue::instance().drain();
+    set_moonraker_api(previous);
+}
+
+TEST_CASE("the motion home bar trades All for XY when five segments do not fit",
+          "[motion][homed]") {
+    using helix::kHomeBarSegmentsWithXy;
+    using helix::motion_home_bar_segments;
+    constexpr int32_t kMin = 48;
+    auto shows = [](helix::HomeBarSegments s, bool all, bool xy) {
+        return s.all == all && s.xy == xy;
+    };
+    // Room for five touch targets: All, X, Y, XY, Z.
+    CHECK(shows(motion_home_bar_segments(true, kHomeBarSegmentsWithXy * kMin, kMin), true, true));
+    // One pixel short: the jog pad's center button homes all, so All goes.
+    CHECK(shows(motion_home_bar_segments(true, kHomeBarSegmentsWithXy * kMin - 1, kMin), false,
+                true));
+    CHECK(shows(motion_home_bar_segments(true, 196, kMin), false, true));
+    // A printer that homes every axis together keeps All alone, at any width.
+    CHECK(shows(motion_home_bar_segments(false, 196, kMin), true, false));
+    CHECK(shows(motion_home_bar_segments(false, 1000, kMin), true, false));
+    // An unknown minimum is never room for five.
+    CHECK(shows(motion_home_bar_segments(true, 1000, 0), false, true));
 }

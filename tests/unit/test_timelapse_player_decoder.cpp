@@ -1,13 +1,17 @@
 // Copyright (C) 2025-2026 356C LLC
 // SPDX-License-Identifier: GPL-3.0-or-later
 
+#include "timelapse_frame_source_ffmpeg.h"
 #include "timelapse_player_decoder.h"
 
 #include <algorithm>
 #include <atomic>
+#include <cerrno>
 #include <chrono>
 #include <memory>
 #include <mutex>
+#include <string>
+#include <sys/wait.h>
 #include <thread>
 #include <vector>
 
@@ -16,8 +20,6 @@
 using namespace helix::timelapse;
 using namespace std::chrono_literals;
 
-// The worker reads an in-process FrameSource that hands out zeroed frames as
-// fast as they are asked for: a 4x4 frame in the 32-bit layout is 64 bytes.
 namespace {
 
 template <typename Pred> bool wait_until(Pred pred, std::chrono::milliseconds limit = 3000ms) {
@@ -138,16 +140,58 @@ struct Harness {
     }
 };
 
+constexpr size_t kFrameBytes = 4 * 4 * 4;
+
+constexpr FrameSize kOut{4, 4};
+
+constexpr int kWaitMs = 2000;
+
+/// waitpid's view of @p pid: true once it is no longer our child to reap.
+bool reaped(pid_t pid) {
+    int status = 0;
+    return waitpid(pid, &status, WNOHANG) < 0 && errno == ECHILD;
+}
+
+struct Shell {
+    std::string script;
+    std::vector<double> starts;
+
+    FfmpegFrameSource::ArgvFn argv() {
+        return [this](double start_s, FrameSize, RawPixelFormat) {
+            starts.push_back(start_s);
+            return std::vector<std::string>{"sh", "-c", script};
+        };
+    }
+};
+
+std::string head_bytes(size_t n) {
+    return "exec head -c " + std::to_string(n) + " /dev/zero";
+}
+
 } // namespace
 
-TEST_CASE("Decoder: closing mid-playback stops the worker and closes the run",
+// The worker reads an in-process FrameSource that hands out zeroed frames as
+// fast as they are asked for: a 4x4 frame in the 32-bit layout is 64 bytes.
+
+TEST_CASE("Decoder: stop and destruction mid-playback each close the run once",
           "[timelapse][player][decoder]") {
+    std::shared_ptr<SourceLog> destroyed;
+    {
+        Harness h;
+        destroyed = h.source;
+        REQUIRE(h.decoder.start(h.config(), h.events()));
+        REQUIRE(wait_until([&] { return h.published() > 0; }));
+    }
+    {
+        std::lock_guard<std::mutex> lock(destroyed->mutex);
+        CHECK_FALSE(destroyed->open_now);
+        CHECK(destroyed->closes_interrupted.size() == 1);
+    }
+
     Harness h;
     REQUIRE(h.decoder.start(h.config(), h.events()));
     REQUIRE(wait_until([&] { return h.published() > 2; }));
-
     h.decoder.stop();
-
     {
         std::lock_guard<std::mutex> lock(h.source->mutex);
         CHECK_FALSE(h.source->open_now);
@@ -160,20 +204,7 @@ TEST_CASE("Decoder: closing mid-playback stops the worker and closes the run",
     CHECK(h.published() == after_stop);
 }
 
-TEST_CASE("Decoder: destroying it mid-playback closes the run", "[timelapse][player][decoder]") {
-    std::shared_ptr<SourceLog> log;
-    {
-        Harness h;
-        log = h.source;
-        REQUIRE(h.decoder.start(h.config(), h.events()));
-        REQUIRE(wait_until([&] { return h.published() > 0; }));
-    }
-    std::lock_guard<std::mutex> lock(log->mutex);
-    CHECK_FALSE(log->open_now);
-    CHECK(log->closes_interrupted.size() == 1);
-}
-
-TEST_CASE("Decoder: a stream that ends reports it, and a seek replays it",
+TEST_CASE("Decoder: an end is reported with its run, and a seek replays as a newer one",
           "[timelapse][player][decoder]") {
     Harness h;
     h.source->frames_per_run = 3;
@@ -181,6 +212,8 @@ TEST_CASE("Decoder: a stream that ends reports it, and a seek replays it",
     REQUIRE(wait_until([&] { return h.ends.load() == 1; }));
     CHECK_FALSE(h.failed.load());
     CHECK(h.published() == 3);
+    const uint64_t first = h.last_end_generation.load();
+    CHECK(first == h.decoder.generation());
     {
         std::lock_guard<std::mutex> lock(h.source->mutex);
         REQUIRE(h.source->closes_interrupted.size() == 1);
@@ -188,70 +221,40 @@ TEST_CASE("Decoder: a stream that ends reports it, and a seek replays it",
     }
 
     h.decoder.seek(0.0);
+    // From here the first run's end is stale: the overlay drops it.
+    CHECK(h.decoder.generation() > first);
     REQUIRE(wait_until([&] { return h.ends.load() == 2; }));
     CHECK(h.published() == 6);
+    CHECK(h.last_end_generation.load() == h.decoder.generation());
 }
 
-TEST_CASE("Decoder: a decoder error after frames reports a failure, not an end",
-          "[timelapse][player][decoder]") {
+TEST_CASE("Decoder: every source fault ends the video as failed", "[timelapse][player][decoder]") {
+    struct Row {
+        const char* name;
+        bool probe_ok;
+        bool has_backend;
+        bool fail_open;
+        int frames; ///< before the run stops; -1 endless
+        bool fail_at_end;
+        uint64_t published;
+    };
+    const Row row = GENERATE(Row{"error after frames", true, true, false, 3, true, 3},
+                             Row{"cannot probe", false, true, false, -1, false, 0},
+                             Row{"no backend", true, false, false, -1, false, 0},
+                             Row{"cannot open", true, true, true, -1, false, 0},
+                             Row{"ends before a frame", true, true, false, 0, false, 0});
+    INFO(row.name);
     Harness h;
-    h.source->frames_per_run = 3;
-    h.source->fail_at_end = true;
-    REQUIRE(h.decoder.start(h.config(), h.events()));
-    REQUIRE(wait_until([&] { return h.ends.load() == 1; }));
-    CHECK(h.published() == 3);
-    CHECK(h.failed.load());
-}
-
-TEST_CASE("Decoder: a video it cannot probe fails without opening the source",
-          "[timelapse][player][decoder]") {
-    Harness h;
-    REQUIRE(h.decoder.start(h.config(200.0, false), h.events()));
-    REQUIRE(wait_until([&] { return h.ends.load() == 1; }));
-    CHECK(h.failed.load());
-    CHECK(h.source->open_count() == 0);
-}
-
-TEST_CASE("Decoder: a host with no backend fails the video", "[timelapse][player][decoder]") {
-    Harness h;
-    REQUIRE(h.decoder.start(h.config(200.0, true, false), h.events()));
-    REQUIRE(wait_until([&] { return h.ends.load() == 1; }));
-    CHECK(h.failed.load());
-}
-
-TEST_CASE("Decoder: a source that cannot open the video is a failure",
-          "[timelapse][player][decoder]") {
-    Harness h;
-    h.source->fail_open = true;
-    REQUIRE(h.decoder.start(h.config(), h.events()));
+    h.source->fail_open = row.fail_open;
+    h.source->frames_per_run = row.frames;
+    h.source->fail_at_end = row.fail_at_end;
+    REQUIRE(h.decoder.start(h.config(200.0, row.probe_ok, row.has_backend), h.events()));
     REQUIRE(wait_until([&] { return h.ends.load() == 1; }));
     CHECK(h.failed.load());
-    CHECK(h.published() == 0);
-}
-
-TEST_CASE("Decoder: a stream that ends before its first frame is a failure",
-          "[timelapse][player][decoder]") {
-    Harness h;
-    h.source->frames_per_run = 0;
-    REQUIRE(h.decoder.start(h.config(), h.events()));
-    REQUIRE(wait_until([&] { return h.ends.load() == 1; }));
-    CHECK(h.failed.load());
-}
-
-TEST_CASE("Decoder: pause stops frames and resume brings them back",
-          "[timelapse][player][decoder]") {
-    Harness h;
-    REQUIRE(h.decoder.start(h.config(), h.events()));
-    REQUIRE(wait_until([&] { return h.published() > 2; }));
-
-    h.decoder.pause();
-    std::this_thread::sleep_for(20ms); // a frame already waiting may still land
-    const uint64_t paused_at = h.published();
-    std::this_thread::sleep_for(40ms);
-    CHECK(h.published() == paused_at);
-
-    h.decoder.resume();
-    CHECK(wait_until([&] { return h.published() > paused_at + 2; }));
+    CHECK(h.published() == row.published);
+    if (!row.probe_ok) {
+        CHECK(h.source->open_count() == 0);
+    }
 }
 
 TEST_CASE("Decoder: a seek reopens the source at the new time and numbers frames from it",
@@ -278,24 +281,8 @@ TEST_CASE("Decoder: a seek reopens the source at the new time and numbers frames
     CHECK(index >= 200);
 }
 
-TEST_CASE("Decoder: each end report names its run, and a seek starts a newer one",
-          "[timelapse][player][decoder]") {
-    Harness h;
-    h.source->frames_per_run = 3;
-    REQUIRE(h.decoder.start(h.config(), h.events()));
-    REQUIRE(wait_until([&] { return h.ends.load() == 1; }));
-    const uint64_t first = h.last_end_generation.load();
-    CHECK(first == h.decoder.generation());
-
-    h.decoder.seek(0.0);
-    // From here the first run's end is stale: the overlay drops it.
-    CHECK(h.decoder.generation() > first);
-    REQUIRE(wait_until([&] { return h.ends.load() == 2; }));
-    CHECK(h.last_end_generation.load() == h.decoder.generation());
-}
-
 // [slow]: the pause has to outlast the pacer's lateness limit on the real clock.
-TEST_CASE("Decoder: a pause longer than the lateness limit resumes on the same clock",
+TEST_CASE("Decoder: pause stops frames, and a long one resumes on the same clock",
           "[timelapse][player][decoder][slow]") {
     // 20 fps: a 50 ms period, so the clock math shows above scheduling noise.
     Harness h;
@@ -304,8 +291,10 @@ TEST_CASE("Decoder: a pause longer than the lateness limit resumes on the same c
     REQUIRE(wait_until([&] { return h.published() > 3; }));
 
     h.decoder.pause();
-    std::this_thread::sleep_for(450ms); // past max_late_s
+    std::this_thread::sleep_for(20ms); // a frame already waiting may still land
     const uint64_t before = h.published();
+    std::this_thread::sleep_for(450ms); // past max_late_s
+    CHECK(h.published() == before);
     const double resumed_at = monotonic_seconds();
     h.decoder.resume();
 
@@ -322,4 +311,73 @@ TEST_CASE("Decoder: a pause longer than the lateness limit resumes on the same c
     const auto fresh = std::min<size_t>(h.published() - before, due.size());
     REQUIRE(fresh > 0);
     CHECK(due[due.size() - fresh] >= resumed_at + 0.5 * kPeriod);
+}
+
+// The source runs a real child process, but a shell producing bytes instead of
+// ffmpeg: a 4x4 frame in the 32-bit layout is 64 bytes.
+
+TEST_CASE("Ffmpeg source: the stream comes out as whole frames, then ends",
+          "[timelapse][player][ffmpeg]") {
+    // Three whole frames and a cut-off fourth, which is never returned.
+    Shell sh{head_bytes(kFrameBytes * 3 + 10)};
+    FfmpegFrameSource source("/fake.mp4", sh.argv());
+    REQUIRE(source.open(0.0, kOut, RawPixelFormat::Xrgb8888));
+    const pid_t child = source.child_pid();
+    REQUIRE(child > 0);
+
+    std::vector<uint8_t> frame;
+    int frames = 0;
+    FrameRead read;
+    while ((read = source.next_frame(frame, kWaitMs)) == FrameRead::Frame) {
+        CHECK(frame.size() == kFrameBytes);
+        ++frames;
+    }
+    CHECK(read == FrameRead::End);
+    CHECK(frames == 3);
+
+    source.close(false);
+    CHECK(source.child_pid() == -1);
+    CHECK(reaped(child));
+}
+
+TEST_CASE("Ffmpeg source: a silent child is a timeout, not an end", "[timelapse][player][ffmpeg]") {
+    Shell sh{"exec sleep 5"};
+    FfmpegFrameSource source("/fake.mp4", sh.argv());
+    REQUIRE(source.open(0.0, kOut, RawPixelFormat::Xrgb8888));
+    const pid_t child = source.child_pid();
+    std::vector<uint8_t> frame;
+    CHECK(source.next_frame(frame, 10) == FrameRead::Timeout);
+
+    source.close(true);
+    CHECK(reaped(child));
+}
+
+TEST_CASE("Ffmpeg source: the child is reaped on reopen, close and destruction",
+          "[timelapse][player][ffmpeg]") {
+    Shell sh{"exec cat /dev/zero"};
+    std::vector<uint8_t> frame;
+    pid_t last = -1;
+    {
+        FfmpegFrameSource source("/fake.mp4", sh.argv());
+        REQUIRE(source.open(0.0, kOut, RawPixelFormat::Xrgb8888));
+        const pid_t first = source.child_pid();
+
+        REQUIRE(source.open(2.5, kOut, RawPixelFormat::Xrgb8888));
+        CHECK(reaped(first));
+        CHECK(source.child_pid() != first);
+        REQUIRE(sh.starts.size() == 2);
+        CHECK(sh.starts[1] == 2.5);
+        REQUIRE(source.next_frame(frame, kWaitMs) == FrameRead::Frame);
+
+        const pid_t second = source.child_pid();
+        source.close(true);
+        CHECK(source.child_pid() == -1);
+        CHECK(reaped(second));
+        CHECK(source.next_frame(frame, 10) == FrameRead::End);
+
+        REQUIRE(source.open(0.0, kOut, RawPixelFormat::Xrgb8888));
+        last = source.child_pid();
+        REQUIRE(last > 0);
+    }
+    CHECK(reaped(last));
 }

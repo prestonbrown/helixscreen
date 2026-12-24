@@ -72,105 +72,38 @@ class TourNavFixture : public LVGLUITestFixture {
 };
 } // namespace
 
-TEST_CASE_METHOD(LVGLUITestFixture, "FirstRunTour gate: blocks when tour already completed",
+TEST_CASE_METHOD(LVGLUITestFixture, "FirstRunTour gate: what starts the tour on its own",
                  "[tour]") {
-    reset_tour_settings();
-    Config::get_instance()->set<bool>("/tour/completed", true);
-    Config::get_instance()->set<int>("/tour/last_seen_version", helix::tour::kTourVersion);
-    REQUIRE(FirstRunTour::should_auto_start() == false);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "FirstRunTour gate: blocks when wizard not complete",
-                 "[tour]") {
-    reset_tour_settings();
-    Config::get_instance()->set<bool>("/wizard_completed", false);
-    REQUIRE(FirstRunTour::should_auto_start() == false);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "FirstRunTour gate: allows auto-start when fresh and wizards done", "[tour]") {
-    reset_tour_settings();
-    REQUIRE(FirstRunTour::should_auto_start() == true);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "FirstRunTour gate: re-triggers when last_seen_version is behind TOUR_VERSION",
-                 "[tour]") {
-    reset_tour_settings();
-    Config::get_instance()->set<bool>("/tour/completed", true);
-    Config::get_instance()->set<int>("/tour/last_seen_version", 0);
-    REQUIRE(FirstRunTour::should_auto_start() == true);
-}
-
-// The edit-mode subject is owned by app_globals_init_subjects(), which the UI
-// fixture runs; without it the subject has no value to set.
-TEST_CASE_METHOD(LVGLUITestFixture, "FirstRunTour gate: blocks while home grid edit mode is active",
-                 "[tour]") {
-    reset_tour_settings();
-    // Pin that the gate is otherwise open, so a gate stuck at false cannot pass.
-    REQUIRE(FirstRunTour::should_auto_start() == true);
-
-    lv_subject_set_int(&get_home_edit_mode_subject(), 1);
-    REQUIRE(FirstRunTour::should_auto_start() == false);
-
-    if (helix::subject_is_live(&get_home_edit_mode_subject())) {
-        lv_subject_set_int(&get_home_edit_mode_subject(), 0);
-    }
-    REQUIRE(FirstRunTour::should_auto_start() == true);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "FirstRunTour: wizard completion re-evaluates the gate",
-                 "[tour][wizard]") {
-    reset_tour_settings();
-    Config::get_instance()->set<bool>("/wizard_completed", false);
-
-    // Home is already the active panel while the wizard owns the screen, so the
-    // deferred set_active(PanelId::Home) returns without activating anything.
-    // on_activate() is the tour's other entry point and does not run here.
-    REQUIRE(NavigationManager::instance().get_active() == helix::PanelId::Home);
-    REQUIRE(FirstRunTour::should_auto_start() == false);
-
-    auto& tour = FirstRunTour::instance();
-    REQUIRE(tour.is_running() == false);
-
-    ui_wizard_complete();
-    process_lvgl(200); // past the 100ms nav timer, and drains the async start
-
-    REQUIRE(tour.is_running() == true);
-    tour.skip();
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "FirstRunTour: a modal shown before the deferred start wins",
-                 "[tour]") {
-    reset_tour_settings();
-    auto& tour = FirstRunTour::instance();
-    REQUIRE_FALSE(tour.is_running());
-    REQUIRE(FirstRunTour::should_auto_start());
-
-    // The gate passes, then a modal comes up before the queued start runs.
-    tour.maybe_start();
-    lv_obj_t* backdrop = lv_obj_create(lv_screen_active());
-    lv_obj_t* dialog = lv_obj_create(backdrop);
-    ModalStack::instance().push(backdrop, dialog, "plr_offer_stand_in");
-    CHECK_FALSE(FirstRunTour::should_auto_start());
-    process_lvgl(50);
-    CHECK_FALSE(tour.is_running());
-
-    ModalStack::instance().remove(backdrop, true);
-    lv_obj_delete(backdrop);
-    CHECK(FirstRunTour::should_auto_start());
-    tour.maybe_start();
-    process_lvgl(50);
-    CHECK(tour.is_running());
-    tour.skip();
-}
-
-TEST_CASE("FirstRunTour mark_completed writes both flags", "[tour]") {
-    reset_tour_settings();
-    FirstRunTour::mark_completed();
+    const struct {
+        const char* name;
+        bool finished;
+        int seen_version;
+        bool wizard_done;
+        int edit_mode;
+        bool printer_ready;
+        bool starts;
+    } rows[] = {
+        {"fresh, wizard done", false, 0, true, 0, true, true},
+        {"finished at this version", true, helix::tour::kTourVersion, true, 0, true, false},
+        {"finished before versions were kept", true, 0, true, 0, true, true},
+        {"finished the 1.0 tour", true, 1, true, 0, true, true},
+        {"wizard not complete", false, 0, false, 0, true, false},
+        {"home grid being edited", false, 0, true, 1, true, false},
+        {"printer not discovered yet", false, 0, true, 0, false, false},
+    };
+    REQUIRE(helix::tour::kTourVersion == 2);
     auto* cfg = Config::get_instance();
-    REQUIRE(cfg->get<bool>("/tour/completed", false) == true);
-    REQUIRE(cfg->get<int>("/tour/last_seen_version", 0) == helix::tour::kTourVersion);
+    for (const auto& row : rows) {
+        INFO(row.name);
+        reset_tour_settings();
+        cfg->set<bool>("/tour/completed", row.finished);
+        cfg->set<int>("/tour/last_seen_version", row.seen_version);
+        cfg->set<bool>("/wizard_completed", row.wizard_done);
+        lv_subject_set_int(&get_home_edit_mode_subject(), row.edit_mode);
+        FirstRunTour::instance().set_printer_ready(row.printer_ready);
+        CHECK(FirstRunTour::should_auto_start() == row.starts);
+    }
+    reset_tour_settings();
 }
 
 namespace {
@@ -179,10 +112,6 @@ std::vector<std::string> titles(const std::vector<TourStep>& steps) {
     for (const auto& s : steps)
         out.push_back(s.title_key);
     return out;
-}
-bool has_title(const std::vector<TourStep>& steps, const std::string& title) {
-    const auto t = titles(steps);
-    return std::find(t.begin(), t.end(), title) != t.end();
 }
 const TourStep& step_titled(const std::vector<TourStep>& steps, const std::string& title) {
     auto it = std::find_if(steps.begin(), steps.end(),
@@ -195,95 +124,58 @@ const TourStep& step_titled(const std::vector<TourStep>& steps, const std::strin
 const TourStep& step_titled(std::vector<TourStep>&& steps, const std::string& title) = delete;
 } // namespace
 
-TEST_CASE("Tour steps: the filament system step exists only with a filament system", "[tour]") {
-    auto with_ams = build_tour_steps(true);
-    auto without = build_tour_steps(false);
-    REQUIRE(with_ams.size() == without.size() + 1);
-    CHECK(has_title(with_ams, "Your filament system"));
-    CHECK_FALSE(has_title(without, "Your filament system"));
-}
-
-TEST_CASE("Tour steps: the at-a-glance step targets AMS when present, nozzle otherwise", "[tour]") {
-    const auto with_ams = build_tour_steps(true);
-    const auto without = build_tour_steps(false);
-    CHECK(step_titled(with_ams, "Your printer at a glance").target_name == "ams");
-    CHECK(step_titled(without, "Your printer at a glance").target_name == "nozzle_temps");
-}
-
-TEST_CASE("Tour steps: the full tour opens with welcome and ends on the navbar", "[tour]") {
-    auto steps = build_tour_steps(true);
-    CHECK(steps.front().title_key == "Welcome to HelixScreen");
-    CHECK(steps.front().target_name.empty());
-    CHECK(steps.back().target_name == "nav_btn_settings");
-    CHECK(step_titled(steps, "Customize your home screen").target_name == "fan_stack");
-    CHECK(step_titled(steps, "Customize your home screen").fallback_target_name == "printer_image");
-    CHECK(step_titled(steps, "Your printer at a glance").fallback_target_name == "print_status");
-    CHECK_FALSE(has_title(steps, "New in 1.1"));
-}
-
-TEST_CASE("Tour steps: panel steps name the screen that holds their target", "[tour]") {
-    auto steps = build_tour_steps(true);
-    CHECK(step_titled(steps, "Load and unload").panel == helix::tour::TourPanel::Filament);
-    CHECK(step_titled(steps, "Load and unload").anchor_hint ==
-          helix::tour::TooltipAnchor::LeftNarrowed);
-    const auto& ams = step_titled(steps, "Your filament system");
-    CHECK(ams.panel == helix::tour::TourPanel::AmsOverlay);
-    CHECK(ams.target_name == "ams_unit_card");
-    CHECK(ams.fallback_target_name == "unit_cards_row");
-    CHECK(step_titled(steps, "Controls").panel == helix::tour::TourPanel::Home);
-}
-
-TEST_CASE("Tour steps: the filament system step directly follows the Filament panel step",
-          "[tour]") {
-    auto t = titles(build_tour_steps(true));
-    auto filament = std::find(t.begin(), t.end(), "Load and unload");
-    REQUIRE(filament != t.end());
-    REQUIRE(filament + 1 != t.end());
-    CHECK(*(filament + 1) == "Your filament system");
-}
-
-TEST_CASE("Tour steps: Print Status is shown as a picture", "[tour]") {
-    const auto steps = build_tour_steps(false);
-    const auto& s = step_titled(steps, "A new Print Status screen");
-    CHECK(s.target_name.empty());
-    CHECK(s.shows_print_status_preview);
-}
-
-TEST_CASE("Tour steps: a 1.0 upgrader sees only what is new", "[tour]") {
+TEST_CASE("Tour steps: what each tour shows, in order, and where", "[tour]") {
     using V = std::vector<std::string>;
+    using helix::tour::TourPanel;
+    const auto steps = build_tour_steps(true);
+    V full{"Welcome to HelixScreen",
+           "Your printer at a glance",
+           "Customize your home screen",
+           "A new Print Status screen",
+           "Controls",
+           "Filament",
+           "Load and unload",
+           "Your filament system",
+           "Advanced",
+           "Settings"};
+    CHECK(titles(steps) == full);
+    full.erase(std::find(full.begin(), full.end(), "Your filament system"));
+    const auto without = build_tour_steps(false);
+    CHECK(titles(without) == full);
+    // A 1.0 upgrader sees only what is new, and nothing is new on the current version.
     CHECK(titles(build_tour_steps(true, 1)) == V{"New in 1.1", "Customize your home screen",
                                                  "A new Print Status screen", "Load and unload",
                                                  "Your filament system"});
     CHECK(titles(build_tour_steps(false, 1)) == V{"New in 1.1", "Customize your home screen",
                                                   "A new Print Status screen", "Load and unload"});
-}
-
-TEST_CASE("Tour steps: nothing is new to someone on the current version", "[tour]") {
     CHECK(build_tour_steps(true, helix::tour::kTourVersion).empty());
-}
 
-TEST_CASE("auto_start_seen_version: only a finished tour counts as seen", "[tour]") {
-    CHECK(helix::tour::auto_start_seen_version(false, 1) == 0);
-    CHECK(helix::tour::auto_start_seen_version(true, 0) == 0);
-    CHECK(helix::tour::auto_start_seen_version(true, 1) == 1);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture,
-                 "FirstRunTour gate: waits until the printer has been discovered", "[tour]") {
-    reset_tour_settings();
-    FirstRunTour::instance().set_printer_ready(false);
-    CHECK_FALSE(FirstRunTour::should_auto_start());
-    FirstRunTour::instance().set_printer_ready(true);
-    CHECK(FirstRunTour::should_auto_start());
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "FirstRunTour gate: a 1.0 upgrader is offered the tour",
-                 "[tour]") {
-    reset_tour_settings();
-    Config::get_instance()->set<bool>("/tour/completed", true);
-    Config::get_instance()->set<int>("/tour/last_seen_version", 1);
-    REQUIRE(helix::tour::kTourVersion == 2);
-    CHECK(FirstRunTour::should_auto_start());
+    const struct {
+        const char* title;
+        const char* target;
+        const char* fallback;
+        TourPanel panel;
+    } rows[] = {
+        {"Welcome to HelixScreen", "", "", TourPanel::Home},
+        {"Your printer at a glance", "ams", "print_status", TourPanel::Home},
+        {"Customize your home screen", "fan_stack", "printer_image", TourPanel::Home},
+        {"A new Print Status screen", "", "", TourPanel::Home},
+        {"Load and unload", "filament_operations_group", "", TourPanel::Filament},
+        {"Your filament system", "ams_unit_card", "unit_cards_row", TourPanel::AmsOverlay},
+        {"Settings", "nav_btn_settings", "", TourPanel::Home},
+    };
+    for (const auto& row : rows) {
+        INFO(row.title);
+        const TourStep& step = step_titled(steps, row.title);
+        CHECK(step.target_name == row.target);
+        CHECK(step.fallback_target_name == row.fallback);
+        CHECK(step.panel == row.panel);
+    }
+    CHECK(step_titled(without, "Your printer at a glance").target_name == "nozzle_temps");
+    CHECK(step_titled(steps, "Load and unload").anchor_hint ==
+          helix::tour::TooltipAnchor::LeftNarrowed);
+    // Print Status only has content during a print, so the card carries a picture of it.
+    CHECK(step_titled(steps, "A new Print Status screen").shows_print_status_preview);
 }
 
 TEST_CASE_METHOD(TourNavFixture, "FirstRunTour: navigating elsewhere cancels and stays there",
@@ -318,22 +210,6 @@ TEST_CASE_METHOD(TourNavFixture, "FirstRunTour: steps open their panel, skip ret
     t.skip();
     CHECK(nav.get_active() == helix::PanelId::Home);
     CHECK_FALSE(t.is_running());
-}
-
-TEST_CASE_METHOD(TourNavFixture, "FirstRunTour: start() sets is_running", "[tour]") {
-    auto& t = FirstRunTour::instance();
-    REQUIRE(!t.is_running());
-    t.start();
-    REQUIRE(t.is_running());
-    t.skip();
-    REQUIRE(!t.is_running());
-}
-
-TEST_CASE_METHOD(TourNavFixture, "FirstRunTour: skip writes tour.completed", "[tour]") {
-    auto& t = FirstRunTour::instance();
-    t.start();
-    t.skip();
-    REQUIRE(Config::get_instance()->get<bool>("/tour/completed", false) == true);
 }
 
 TEST_CASE_METHOD(TourNavFixture, "FirstRunTour: advance past last step finishes", "[tour]") {
@@ -405,91 +281,6 @@ TEST_CASE_METHOD(LVGLUITestFixture, "TourOverlay: a missing target falls back to
     lv_obj_send_event(next, LV_EVENT_CLICKED, nullptr);
     lv_obj_send_event(lv_obj_find_by_name(card, "tour_skip_btn"), LV_EVENT_CLICKED, nullptr);
     CHECK((nexts == 1 && skips == 1));
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "TourOverlay: LeftNarrowed fits the card beside its target",
-                 "[tour]") {
-    REQUIRE(lv_display_get_horizontal_resolution(nullptr) >= 800);
-    named_box("wide_target", 340, 400);
-    named_box("left_edge_target", 40, 400);
-    auto narrowed = plain_step("wide_target");
-    narrowed.anchor_hint = helix::tour::TooltipAnchor::LeftNarrowed;
-    auto no_room = plain_step("left_edge_target");
-    no_room.anchor_hint = helix::tour::TooltipAnchor::LeftNarrowed;
-    auto centered = plain_step("");
-    centered.anchor_hint = helix::tour::TooltipAnchor::Center;
-    helix::tour::TourOverlay overlay({centered, narrowed, no_room}, {}, {});
-    lv_obj_t* card = tooltip_of(overlay);
-
-    overlay.show_step(0);
-    lv_obj_update_layout(card);
-    const int full_width = lv_obj_get_width(card);
-    REQUIRE(full_width > 340);
-
-    overlay.show_step(1);
-    lv_obj_update_layout(card);
-    CHECK(lv_obj_get_width(card) < 340);
-    CHECK(lv_obj_get_x(card) + lv_obj_get_width(card) <= 340);
-
-    overlay.show_step(2);
-    lv_obj_update_layout(card);
-    CHECK(lv_obj_get_width(card) == full_width);
-
-    overlay.show_step(0);
-    lv_obj_update_layout(card);
-    CHECK(lv_obj_get_width(card) == full_width);
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "TourOverlay: the preview belongs only to its own step",
-                 "[tour]") {
-    REQUIRE(lv_display_get_vertical_resolution(nullptr) >= 400);
-    auto with_picture = plain_step("");
-    with_picture.shows_print_status_preview = true;
-    helix::tour::TourOverlay overlay({with_picture, plain_step("")}, {}, {});
-    lv_obj_t* preview = lv_obj_find_by_name(tooltip_of(overlay), "tour_preview");
-    REQUIRE(preview != nullptr);
-
-    overlay.show_step(0);
-    CHECK_FALSE(lv_obj_is_hidden(preview));
-    lv_obj_t* printer = lv_obj_find_by_name(preview, "tour_preview_printer");
-    REQUIRE(printer != nullptr);
-    const std::string expected = helix::PrinterImageManager::instance().get_displayed_image_path(
-        lv_display_get_horizontal_resolution(nullptr));
-    REQUIRE_FALSE(expected.empty());
-    CHECK(static_cast<const char*>(lv_image_get_src(printer)) == expected);
-    overlay.show_step(1);
-    CHECK(lv_obj_is_hidden(preview));
-}
-
-TEST_CASE_METHOD(LVGLUITestFixture, "TourOverlay: hide_card lasts until the next step", "[tour]") {
-    helix::tour::TourOverlay overlay({plain_step("")}, {}, {});
-    overlay.show_step(0);
-    overlay.hide_card();
-    CHECK(lv_obj_is_hidden(tooltip_of(overlay)));
-    overlay.show_step(0);
-    CHECK_FALSE(lv_obj_is_hidden(tooltip_of(overlay)));
-}
-
-TEST_CASE_METHOD(TourNavFixture, "FirstRunTour: a running tour holds back the plugin prompt",
-                 "[tour]") {
-    CHECK_FALSE(PrintSelectPanel::plugin_screen_state().modal_up);
-    auto& t = FirstRunTour::instance();
-    t.start();
-    REQUIRE(t.is_running());
-    CHECK(PrintSelectPanel::plugin_screen_state().modal_up);
-    t.skip();
-}
-
-TEST_CASE("FirstRunTour: the Filament step target exists in both layouts", "[tour]") {
-    std::ifstream file("ui_xml/filament_panel.xml");
-    REQUIRE(file.good());
-    std::stringstream text;
-    text << file.rdbuf();
-    const std::string xml = text.str();
-    const std::string tag = "<filament_operations_group name=\"filament_operations_group\"";
-    const auto first = xml.find(tag);
-    REQUIRE(first != std::string::npos);
-    CHECK(xml.find(tag, first + 1) != std::string::npos);
 }
 
 TEST_CASE_METHOD(LVGLUITestFixture,

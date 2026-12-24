@@ -10,7 +10,7 @@
 namespace helix::ui {
 
 /**
- * @brief A print-start warning that offers two ways around the problem
+ * @brief A print-start warning that offers one or two ways around the problem
  *        beside starting as is and cancelling.
  *
  * Every close resolves exactly once: a button runs its callback, and a
@@ -21,9 +21,10 @@ class PrintGateChoiceModal : public Modal {
     struct Config {
         std::string title;
         std::string message;
-        std::string first_choice;  ///< The recommended way around: the primary button
-        std::string second_choice; ///< The other way around
-        std::string proceed;       ///< Start as is
+        std::string first_choice;    ///< The first way around: the primary button
+        bool recommend_first = true; ///< Draw it as the recommended answer
+        std::string second_choice;   ///< The other way around; empty for none, and no button
+        std::string proceed;         ///< Start as is
         std::function<void()> on_first;
         std::function<void()> on_second;
         std::function<void()> on_proceed;

@@ -1,6 +1,5 @@
 #!/usr/bin/env bats
 # SPDX-License-Identifier: GPL-3.0-or-later
-#
 # The helixscreen.service ExecStartPre that lets the service user open its VT
 # (#955): group write on /dev/tty0 and the foreground VT, other untouched, and
 # startup goes on whatever the step hits.
@@ -52,19 +51,18 @@ mode_of() {
     [[ "$output" == *"$DEV/tty2 is group-writable"* ]]
 }
 
-@test "service: fgconsole failing falls back to tty1" {
-    fake_fgconsole "" 1
-    run_vt_access_step
-    [ "$status" -eq 0 ]
-    [ "$(mode_of "$DEV/tty1")" = "620" ]
-    [ "$(mode_of "$DEV/tty2")" = "600" ]
-}
-
-@test "service: fgconsole printing a non-number falls back to tty1" {
-    fake_fgconsole "Couldn't get a file descriptor referring to the console" 0
-    run_vt_access_step
-    [ "$status" -eq 0 ]
-    [ "$(mode_of "$DEV/tty1")" = "620" ]
+@test "service: fgconsole failing, or printing no number, falls back to tty1" {
+    local says rc
+    while IFS='|' read -r says rc; do
+        chmod 600 "$DEV/tty1" "$DEV/tty2"
+        fake_fgconsole "$says" "$rc"
+        run_vt_access_step
+        [ "$status" -eq 0 ] && [ "$(mode_of "$DEV/tty1")" = "620" ] && [ "$(mode_of "$DEV/tty2")" = "600" ] ||
+            { echo "row: '$says' $rc"; return 1; }
+    done <<'ROWS'
+|1
+Couldn't get a file descriptor referring to the console|0
+ROWS
 }
 
 @test "service: a refused change is logged and startup goes on" {

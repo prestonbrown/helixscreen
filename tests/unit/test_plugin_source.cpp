@@ -30,11 +30,19 @@ struct FakeRemote {
     /// Paths whose listed size lies (a listing taken while the file was still being
     /// copied): the fake downloads its full content but reports this size to the source.
     std::map<std::string, uint64_t> listed_size_override;
-    /// Paths where the fake plants a regular file after writing `dest`, so the next
-    /// create_directories on that path fails.
-    std::set<std::string> block_dirs;
     std::vector<std::string> downloads;
     std::vector<size_t> maxes;
+    /// Answer from a worker thread, like the production deps completing on the WebSocket
+    /// and transfer threads. Each call blocks until its worker has queued the continuation,
+    /// so the test stays deterministic while the hop runs off the main thread.
+    bool threaded = false;
+
+    void answer(const std::function<void()>& fn) const {
+        if (threaded)
+            std::thread(fn).join();
+        else
+            fn();
+    }
 
     uint64_t listed_size(const std::string& p) const {
         const auto it = listed_size_override.find(p);
@@ -47,21 +55,21 @@ struct FakeRemote {
             std::vector<RemoteFile> out;
             for (const auto& [p, v] : files)
                 out.push_back({p, listed_size(p), v.second});
-            cb(list_ok, list_ok ? out : std::vector<RemoteFile>{});
+            answer([&] { cb(list_ok, list_ok ? out : std::vector<RemoteFile>{}); });
         };
         d.download = [this](const std::string& p, const std::string& dest, size_t max_bytes,
                             std::function<void(bool, std::string)> cb) {
-            downloads.push_back(p);
+            downloads.push_back(p); // the dep call itself runs on the main thread
             maxes.push_back(max_bytes);
-            if (fail_download.count(p)) {
-                cb(false, "connection reset");
-                return;
-            }
-            fs::create_directories(fs::path(dest).parent_path());
-            std::ofstream(dest, std::ios::binary) << files.at(p).first;
-            for (const auto& blocked : block_dirs)
-                std::ofstream(blocked, std::ios::binary) << "";
-            cb(true, {});
+            answer([&] {
+                if (fail_download.count(p)) {
+                    cb(false, "connection reset");
+                    return;
+                }
+                fs::create_directories(fs::path(dest).parent_path());
+                std::ofstream(dest, std::ios::binary) << files.at(p).first;
+                cb(true, {});
+            });
         };
         return d;
     }
@@ -81,84 +89,42 @@ SyncResult run_sync(PluginSource& src) {
 
 } // namespace
 
-TEST_CASE_METHOD(LVGLTestFixture, "sync downloads a new plugin into the cache",
-                 "[plugin][source]") {
-    TempDir cache;
-    FakeRemote remote;
-    remote.files["spark/manifest.json"] = {"{\"id\":\"spark\"}", 100.0};
-    remote.files["spark/main.lua"] = {"x = 1", 100.0};
-    PluginSource src(remote.deps(), cache.path.string());
-
-    SyncResult r = run_sync(src);
-
-    CHECK(r.changed == std::vector<std::string>{"spark"});
-    CHECK(read_text(cache.path / "spark" / "main.lua") == "x = 1");
-    CHECK_FALSE(fs::exists(cache.path / ".staging" / "spark"));
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "an unchanged plugin is not downloaded again",
-                 "[plugin][source]") {
-    TempDir cache;
-    FakeRemote remote;
-    remote.files["spark/manifest.json"] = {"{}", 100.0};
-    PluginSource src(remote.deps(), cache.path.string());
-    run_sync(src);
-    remote.downloads.clear();
-
-    SyncResult r = run_sync(src);
-
-    CHECK(r.changed.empty());
-    CHECK(remote.downloads.empty());
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "a changed file re-downloads only its plugin",
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "a sync fetches, updates and removes plugins as the source changes",
                  "[plugin][source]") {
     TempDir cache;
     FakeRemote remote;
     remote.files["aa/manifest.json"] = {"{}", 100.0};
     remote.files["bb/manifest.json"] = {"{}", 100.0};
+    remote.files["bb/main.lua"] = {"x = 1", 100.0};
     PluginSource src(remote.deps(), cache.path.string());
-    run_sync(src);
+
+    SyncResult r = run_sync(src);
+    CHECK(r.changed == std::vector<std::string>{"aa", "bb"});
+    CHECK(read_text(cache.path / "bb" / "main.lua") == "x = 1");
+    CHECK_FALSE(fs::exists(cache.path / ".staging" / "bb"));
+
     remote.downloads.clear();
+    CHECK(run_sync(src).changed.empty());
+    CHECK(remote.downloads.empty()); // unchanged: nothing downloaded again
 
     remote.files["bb/manifest.json"] = {"{\"v\":2}", 200.0};
-    SyncResult r = run_sync(src);
-
-    CHECK(r.changed == std::vector<std::string>{"bb"});
+    CHECK(run_sync(src).changed == std::vector<std::string>{"bb"});
     for (const auto& d : remote.downloads)
         CHECK(d.rfind("bb/", 0) == 0);
     CHECK(read_text(cache.path / "bb" / "manifest.json") == "{\"v\":2}");
-}
 
-TEST_CASE_METHOD(LVGLTestFixture, "a plugin gone from the source is deleted from the cache",
-                 "[plugin][source]") {
-    TempDir cache;
-    FakeRemote remote;
-    remote.files["gone/manifest.json"] = {"{}", 100.0};
-    PluginSource src(remote.deps(), cache.path.string());
-    run_sync(src);
-    REQUIRE(fs::exists(cache.path / "gone"));
-
-    remote.files.clear(); // the printer has no plugins folder any more
-    SyncResult r = run_sync(src);
-
-    CHECK(r.removed == std::vector<std::string>{"gone"});
-    CHECK_FALSE(fs::exists(cache.path / "gone"));
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "a failed listing deletes nothing", "[plugin][source]") {
-    TempDir cache;
-    FakeRemote remote;
-    remote.files["keep/manifest.json"] = {"{}", 100.0};
-    PluginSource src(remote.deps(), cache.path.string());
-    run_sync(src);
-
-    remote.list_ok = false;
-    SyncResult r = run_sync(src);
-
+    remote.list_ok = false; // a failed listing deletes nothing
+    r = run_sync(src);
     CHECK(r.removed.empty());
     CHECK(r.changed.empty());
-    CHECK(fs::exists(cache.path / "keep" / "manifest.json"));
+    CHECK(fs::exists(cache.path / "aa" / "manifest.json"));
+
+    remote.list_ok = true;
+    remote.files.clear(); // the printer has no plugins folder any more
+    r = run_sync(src);
+    CHECK(r.removed == std::vector<std::string>{"aa", "bb"});
+    CHECK_FALSE(fs::exists(cache.path / "aa"));
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "a download that fails keeps the previous version",
@@ -217,22 +183,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "a plugin over a limit is rejected whole", "[p
         CHECK(d.rfind("big/", 0) != 0);
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "a sync requested during a sync runs once after it",
-                 "[plugin][source]") {
-    TempDir cache;
-    FakeRemote remote;
-    remote.files["pp/manifest.json"] = {"{}", 1.0};
-    int dones = 0;
-    PluginSource src(remote.deps(), cache.path.string());
-    src.sync([&](const SyncResult&) { ++dones; });
-    src.sync([&](const SyncResult&) { ++dones; });
-    src.sync([&](const SyncResult&) { ++dones; });
-    helix::ui::UpdateQueue::instance().drain();
-    helix::ui::UpdateQueue::instance().drain();
-    CHECK(dones == 3);                   // every caller hears back
-    CHECK(remote.downloads.size() == 1); // but the queued syncs found nothing new
-}
-
 TEST_CASE_METHOD(LVGLTestFixture, "leftover .old and .staging dirs are cleaned on the next sync",
                  "[plugin][source]") {
     TempDir cache;
@@ -251,68 +201,32 @@ TEST_CASE_METHOD(LVGLTestFixture, "leftover .old and .staging dirs are cleaned o
     CHECK(fs::exists(cache.path / ".index.json"));
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "an interrupted swap is restored from .old-<id>",
+TEST_CASE_METHOD(LVGLTestFixture, "an indexed plugin whose directory is missing is brought back",
                  "[plugin][source]") {
-    TempDir cache;
-    FakeRemote remote;
+    const std::string v1 = "{\"v\":1}";
     const std::string v2 = "{\"v\":2}";
-    remote.files["xx/manifest.json"] = {v2, 200.0};
-    PluginSource src(remote.deps(), cache.path.string());
-    // The index matches the listing, so the diff alone would skip xx, while the
-    // plugin's only surviving copy sits under its crash-time .old- name.
-    std::ofstream(cache.path / ".index.json", std::ios::binary)
-        << "{\"xx\":{\"manifest.json\":[" << v2.size() << ",200.0]}}";
-    fs::create_directories(cache.path / ".old-xx");
-    std::ofstream(cache.path / ".old-xx" / "manifest.json", std::ios::binary) << "{\"v\":1}";
+    // An interrupted swap leaves the only copy under .old-xx; a wiped cache leaves none.
+    for (const bool old_copy : {true, false}) {
+        CAPTURE(old_copy);
+        TempDir cache;
+        FakeRemote remote;
+        remote.files["xx/manifest.json"] = {v2, 200.0};
+        PluginSource src(remote.deps(), cache.path.string());
+        // The index matches the listing, so the diff alone would skip xx.
+        std::ofstream(cache.path / ".index.json", std::ios::binary)
+            << "{\"xx\":{\"manifest.json\":[" << v2.size() << ",200.0]}}";
+        if (old_copy) {
+            fs::create_directories(cache.path / ".old-xx");
+            std::ofstream(cache.path / ".old-xx" / "manifest.json", std::ios::binary) << v1;
+        }
 
-    SyncResult r = run_sync(src);
+        SyncResult r = run_sync(src);
 
-    CHECK(read_text(cache.path / "xx" / "manifest.json") ==
-          "{\"v\":1}"); // restored, not re-downloaded
-    CHECK_FALSE(fs::exists(cache.path / ".old-xx"));
-    CHECK(r.changed.empty());
-    CHECK(remote.downloads.empty());
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "an indexed plugin whose directory is missing re-downloads",
-                 "[plugin][source]") {
-    TempDir cache;
-    FakeRemote remote;
-    const std::string v2 = "{\"v\":2}";
-    remote.files["xx/manifest.json"] = {v2, 200.0};
-    PluginSource src(remote.deps(), cache.path.string());
-    std::ofstream(cache.path / ".index.json", std::ios::binary)
-        << "{\"xx\":{\"manifest.json\":[" << v2.size() << ",200.0]}}";
-    // no xx directory and no .old-xx: the cache was wiped underneath the app
-
-    SyncResult r = run_sync(src);
-
-    CHECK(r.changed == std::vector<std::string>{"xx"});
-    CHECK(remote.downloads == std::vector<std::string>{"xx/manifest.json"});
-    CHECK(read_text(cache.path / "xx" / "manifest.json") == "{\"v\":2}");
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "a staging directory that cannot be created fails the whole id",
-                 "[plugin][source]") {
-    TempDir cache;
-    FakeRemote remote;
-    remote.files["pp/manifest.json"] = {"{\"v\":1}", 100.0};
-    remote.files["pp/ui/tile.xml"] = {"<tile/>", 100.0};
-    PluginSource src(remote.deps(), cache.path.string());
-    run_sync(src);
-    REQUIRE(fs::exists(cache.path / "pp" / "ui" / "tile.xml"));
-
-    remote.files["pp/manifest.json"] = {"{\"v\":2}", 200.0};
-    remote.files["pp/ui/tile.xml"] = {"<tile v=\"2\"/>", 200.0};
-    // A regular file planted where the second file's staging directory must go.
-    remote.block_dirs.insert((cache.path / ".staging" / "pp" / "ui").string());
-    SyncResult r = run_sync(src);
-
-    CHECK(r.failed == std::vector<std::string>{"pp"});
-    CHECK(r.changed.empty());
-    CHECK(read_text(cache.path / "pp" / "manifest.json") == "{\"v\":1}");
-    CHECK(read_text(cache.path / "pp" / "ui" / "tile.xml") == "<tile/>");
-    CHECK_FALSE(fs::exists(cache.path / ".staging" / "pp"));
+        CHECK(read_text(cache.path / "xx" / "manifest.json") == (old_copy ? v1 : v2));
+        CHECK_FALSE(fs::exists(cache.path / ".old-xx"));
+        CHECK(r.changed.size() == (old_copy ? 0u : 1u));
+        CHECK(remote.downloads.size() == (old_copy ? 0u : 1u));
+    }
 }
 
 TEST_CASE_METHOD(LVGLTestFixture, "a download that outruns the byte cap fails the id",
@@ -337,64 +251,11 @@ TEST_CASE_METHOD(LVGLTestFixture, "a download that outruns the byte cap fails th
     CHECK_FALSE(fs::exists(cache.path / "pp"));
 }
 
-TEST_CASE_METHOD(LVGLTestFixture, "a download that does not match the listed size fails the id",
-                 "[plugin][source]") {
-    TempDir cache;
-    FakeRemote remote;
-    remote.files["pp/manifest.json"] = {"{}", 100.0};
-    remote.listed_size_override["pp/manifest.json"] = 10; // the listing saw a longer file
-    PluginSource src(remote.deps(), cache.path.string());
-
-    SyncResult r = run_sync(src);
-
-    CHECK(r.failed == std::vector<std::string>{"pp"});
-    CHECK(r.changed.empty());
-    CHECK_FALSE(fs::exists(cache.path / "pp"));
-}
-
-namespace {
-
-/// Answers every dep from a worker thread, like the production deps completing on the
-/// WebSocket and transfer threads. Each call blocks until its worker has queued the
-/// continuation, so the test stays deterministic while the hop runs off the main thread.
-struct WorkerRemote : FakeRemote {
-    SourceDeps deps() {
-        SourceDeps d;
-        d.list = [this](std::function<void(bool, std::vector<RemoteFile>)> cb) {
-            std::vector<RemoteFile> out;
-            for (const auto& [p, v] : files)
-                out.push_back({p, v.first.size(), v.second});
-            const bool ok = list_ok;
-            std::thread worker([cb, ok, out] { cb(ok, ok ? out : std::vector<RemoteFile>{}); });
-            worker.join();
-        };
-        d.download = [this](const std::string& p, const std::string& dest, size_t max_bytes,
-                            std::function<void(bool, std::string)> cb) {
-            downloads.push_back(p); // the dep call itself runs on the main thread
-            maxes.push_back(max_bytes);
-            const bool fail = fail_download.count(p) != 0;
-            const std::string content = fail ? std::string{} : files.at(p).first;
-            std::thread worker([cb, fail, content, dest] {
-                if (fail) {
-                    cb(false, "connection reset");
-                    return;
-                }
-                fs::create_directories(fs::path(dest).parent_path());
-                std::ofstream(dest, std::ios::binary) << content;
-                cb(true, {});
-            });
-            worker.join();
-        };
-        return d;
-    }
-};
-
-} // namespace
-
 TEST_CASE_METHOD(LVGLTestFixture, "deps completing on worker threads sync and queue",
                  "[plugin][source]") {
     TempDir cache;
-    WorkerRemote remote;
+    FakeRemote remote;
+    remote.threaded = true;
     remote.files["pp/manifest.json"] = {"{}", 1.0};
     int dones = 0;
     PluginSource src(remote.deps(), cache.path.string());

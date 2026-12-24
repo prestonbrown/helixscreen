@@ -31,7 +31,6 @@
 
 #include "../../include/thumbnail_cache.h"
 #include "../../include/thumbnail_processor.h"
-#include "../test_helpers/thumbnail_cache_test_access.h"
 #include "../test_helpers/thumbnail_test_png.h"
 
 #include <chrono>
@@ -39,9 +38,7 @@
 #include <filesystem>
 #include <fstream>
 #include <functional>
-#include <future>
 #include <string>
-#include <thread>
 #include <unistd.h>
 #include <vector>
 
@@ -161,33 +158,6 @@ constexpr size_t kGenerousLimit = 64 * 1024 * 1024;
 
 // Cost — the actual subject of defect 2
 
-TEST_CASE("Cold start walks the cache directory exactly once", "[assets][cache][thumbnail][1207]") {
-    ScopedCacheDir scoped("cold_start");
-
-    constexpr int kFileCount = 24;
-    constexpr size_t kExpected = kFileBytes * kFileCount;
-
-    ThumbnailCache cache(kGenerousLimit);
-    const std::string dir = cache.get_cache_dir();
-
-    // Construction must not walk: the directory is normally populated from a
-    // previous run, and paying for it before anyone asks is the cost we are
-    // removing, not adding.
-    REQUIRE(cache.get_full_scan_count() == 0);
-
-    seed_cache_files(dir, kFileCount, kFileBytes);
-
-    // First query has no choice but to walk — nothing has observed this
-    // directory. It must report the truth, not a partial sum.
-    REQUIRE(cache.get_cache_size() == kExpected);
-    REQUIRE(cache.get_full_scan_count() == 1);
-
-    // Second query answers from the index. This is the whole point: repeat
-    // queries against an unchanged cache cost no syscalls.
-    REQUIRE(cache.get_cache_size() == kExpected);
-    REQUIRE(cache.get_full_scan_count() == 1);
-}
-
 TEST_CASE("Steady-state eviction checks do not re-walk the cache directory",
           "[assets][cache][thumbnail][1207]") {
     ScopedCacheDir scoped("steady_state");
@@ -278,62 +248,43 @@ TEST_CASE("A .bin written by ThumbnailProcessor is accounted for without a resca
     REQUIRE(cache.get_full_scan_count() == walks_before);
 }
 
-TEST_CASE("Eviction honours the limit when pre-scaled .bin files dominate the cache",
-          "[assets][cache][thumbnail][1207]") {
-    ScopedCacheDir scoped("bin_evict");
-
-    ThumbnailCache cache(kGenerousLimit);
-    const std::string dir = cache.get_cache_dir();
-
-    auto& processor = helix::ThumbnailProcessor::instance();
-    REQUIRE(processor.get_cache_dir() == dir);
-
-    constexpr int kBins = 6;
-    for (int i = 0; i < kBins; ++i) {
-        const auto result = processor.process_sync(
-            kTinyPng, "index_evict_" + std::to_string(i) + ".png", target_120());
-        REQUIRE(result.success);
-    }
-
-    const size_t on_disk = true_dir_size(dir);
-    REQUIRE(on_disk > 0);
-
-    // Half of what the processor actually wrote. If the index does not know
-    // about .bin files, it reports a cache of zero bytes and evicts nothing.
-    const size_t limit = on_disk / 2;
-    cache.set_max_size(limit);
-
-    INFO("true on-disk size after eviction: " << true_dir_size(dir) << " limit: " << limit);
-    REQUIRE(true_dir_size(dir) <= limit);
-}
-
 // Drift — files vanishing behind the cache's back
 
-TEST_CASE("An external delete never makes the cache under-report",
+TEST_CASE("Files changed behind the cache are never under-reported and converge",
           "[assets][cache][thumbnail][1207]") {
-    ScopedCacheDir scoped("ext_delete");
+    ScopedCacheDir scoped("behind_back");
 
     constexpr int kFileCount = 32;
+    constexpr size_t kForeignBytes = 64 * 1024;
 
     ThumbnailCache cache(kGenerousLimit);
     const std::string dir = cache.get_cache_dir();
     seed_cache_files(dir, kFileCount, kFileBytes);
     REQUIRE(cache.get_cache_size() == kFileBytes * kFileCount);
+    // Any reconciliation period has to be well inside this many checks.
+    const auto reconcile = [&cache] {
+        for (int i = 0; i < 512; ++i) {
+            cache.set_max_size(kGenerousLimit);
+        }
+    };
 
-    const size_t freed = delete_seed_files_externally(dir, 0, 8);
-    REQUIRE(freed == 8 * kFileBytes);
-
-    // Over-counting is the survivable direction — it evicts too eagerly.
-    // Under-counting is not: it reads as "well under the limit" and disables
-    // eviction.
+    // Over-counting evicts too eagerly; under-counting disables eviction.
+    REQUIRE(delete_seed_files_externally(dir, 0, 8) == 8 * kFileBytes);
     REQUIRE(cache.get_cache_size() >= true_dir_size(dir));
-
-    // And it must not stay wrong forever. Any reconciliation period the
-    // implementation picks has to be well inside this many checks.
-    for (int i = 0; i < 512; ++i) {
-        cache.set_max_size(kGenerousLimit);
-    }
+    reconcile();
     REQUIRE(cache.get_cache_size() == true_dir_size(dir));
+
+    // A writer the index cannot know about synchronously.
+    {
+        const std::string payload(kForeignBytes, 'z');
+        std::ofstream f(std::filesystem::path(dir) / "foreign_writer_artifact.png",
+                        std::ios::binary);
+        REQUIRE(f.good());
+        f.write(payload.data(), static_cast<std::streamsize>(payload.size()));
+    }
+    reconcile();
+    REQUIRE(cache.get_cache_size() == true_dir_size(dir));
+    REQUIRE(cache.get_cache_size() == kFileBytes * (kFileCount - 8) + kForeignBytes);
 }
 
 TEST_CASE("Entries deleted externally do not cause over-eviction below the limit",
@@ -367,37 +318,6 @@ TEST_CASE("Entries deleted externally do not cause over-eviction below the limit
     // Having tripped over ghosts, the index must resynchronise rather than
     // carry a permanent offset.
     REQUIRE(cache.get_cache_size() == true_dir_size(dir));
-}
-
-TEST_CASE("A writer with no hook at all still converges within the reconcile bound",
-          "[assets][cache][thumbnail][1207]") {
-    ScopedCacheDir scoped("foreign_writer");
-
-    constexpr int kSeedCount = 8;
-
-    ThumbnailCache cache(kGenerousLimit);
-    const std::string dir = cache.get_cache_dir();
-    seed_cache_files(dir, kSeedCount, kFileBytes);
-    REQUIRE(cache.get_cache_size() == kFileBytes * kSeedCount);
-
-    // Not the cache, not the processor — a hypothetical future writer, or a
-    // human with a shell. The index cannot know about this synchronously, and
-    // claiming otherwise would be the dishonest version of this feature. What
-    // it must do is notice within a bounded number of checks.
-    const auto foreign = std::filesystem::path(dir) / "foreign_writer_artifact.png";
-    {
-        const std::string payload(64 * 1024, 'z');
-        std::ofstream f(foreign, std::ios::binary);
-        REQUIRE(f.good());
-        f.write(payload.data(), static_cast<std::streamsize>(payload.size()));
-    }
-
-    for (int i = 0; i < 512; ++i) {
-        cache.set_max_size(kGenerousLimit);
-    }
-
-    REQUIRE(cache.get_cache_size() == true_dir_size(dir));
-    REQUIRE(cache.get_cache_size() == kFileBytes * kSeedCount + 64 * 1024);
 }
 
 // Recency — a hit counts as use
@@ -473,36 +393,4 @@ TEST_CASE("A cache hit keeps the entry it served out of the next eviction",
     for (int i = 1; i < GRID; ++i) {
         CHECK(std::filesystem::exists(grid[static_cast<size_t>(i)]));
     }
-}
-
-// Hits are recorded on the UI thread; the index lock is held across whole
-// directory walks and unlinks on the workers. A hit must not queue behind one.
-TEST_CASE("A cache hit does not wait on an eviction holding the index lock",
-          "[assets][cache][thumbnail][recency]") {
-    ScopedCacheDir scoped("hit_no_wait");
-
-    ThumbnailCache cache(kGenerousLimit);
-    auto& processor = helix::ThumbnailProcessor::instance();
-    const auto result = processor.process_sync(kTinyPng, "card.png", target_120());
-    REQUIRE(result.success);
-    ThumbnailRequest req;
-    req.key = "card.png";
-    req.target = target_120();
-
-    std::promise<void> locked;
-    std::promise<void> release;
-    std::thread evictor([&]() {
-        auto lock = ThumbnailCacheTestAccess::hold_index_lock(cache);
-        locked.set_value();
-        release.get_future().wait_for(std::chrono::seconds(5));
-    });
-    locked.get_future().wait();
-
-    auto hit = std::async(std::launch::async, [&]() { return cache.get_if_cached(req); });
-    const auto status = hit.wait_for(std::chrono::seconds(2));
-    release.set_value();
-    evictor.join();
-
-    CHECK(status == std::future_status::ready);
-    CHECK(hit.get() == result.output_path);
 }

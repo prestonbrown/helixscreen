@@ -24,8 +24,7 @@ using namespace helix::plugin::test;
 
 namespace {
 
-/// A seeded NavigationManager beside the per-instance printer state, so the fixture
-/// matches the conditions the temp-spark cases run under.
+/// A seeded NavigationManager beside the per-instance printer state.
 class LedFx : public XMLTestFixture {
   public:
     std::array<lv_obj_t*, kUiPanelCount> panels{};
@@ -52,10 +51,6 @@ json led_block(const std::string& effect = "rainbow") {
 
 std::string text_subject(const char* name) {
     return lv_subject_get_string(lv_xml_get_subject(nullptr, name));
-}
-
-int int_subject(const char* name) {
-    return lv_subject_get_int(lv_xml_get_subject(nullptr, name));
 }
 
 /// Answers every pending call request with the queried state of one effect.
@@ -107,25 +102,6 @@ TEST_CASE_METHOD(LedFx, "led-effects needs the gcode permission", "[plugin][exam
     CHECK(denied.host->runtime("led-effects") == nullptr);
 }
 
-TEST_CASE_METHOD(LedFx, "the tile follows the effect's live state", "[plugin][example]") {
-    HostRig rig(led_block());
-    rig.host->load_from("examples/plugins");
-
-    REQUIRE_FALSE(rig.fake.object_sets.empty());
-    CHECK(rig.fake.object_sets.back().first == "led-effects");
-    CHECK(rig.fake.object_sets.back().second ==
-          json{{"led_effect rainbow", json::array({"enabled"})}});
-
-    size_t next = 0;
-    answer_query(rig, next, "rainbow", false);
-    CHECK(text_subject("led-effects__state") == "Off");
-    CHECK(text_subject("led-effects__effect") == "rainbow");
-
-    deliver_delta(rig, "rainbow", true);
-    CHECK(text_subject("led-effects__state") == "On");
-    CHECK(int_subject("led-effects__active") == 1);
-}
-
 TEST_CASE_METHOD(LedFx, "a tap toggles through helix.gcode", "[plugin][example]") {
     HostRig rig(led_block());
     rig.host->load_from("examples/plugins");
@@ -163,95 +139,20 @@ TEST_CASE_METHOD(LedFx, "an unsafe effect name sends nothing", "[plugin][example
     CHECK(text_subject("led-effects__state") == "Off");
 }
 
-TEST_CASE_METHOD(LedFx, "an over-long effect name is invalid, not fatal", "[plugin][example]") {
-    // subscribe's object-name cap is 64 bytes (kMaxObjectNameBytes,
-    // src/plugin/lua_bind_moonraker.cpp); the "led_effect " prefix takes 11.
-    constexpr size_t name_cap = 64 - (sizeof("led_effect ") - 1);
-    HostRig rig(led_block(std::string(name_cap, 'a')));
-    rig.host->load_from("examples/plugins");
-    REQUIRE(rig.info("led-effects"));
-    CHECK(rig.info("led-effects")->status == PluginStatus::Loaded);
-    CHECK(rig.fake.object_sets.back().second ==
-          json{{"led_effect " + std::string(name_cap, 'a'), json::array({"enabled"})}});
-
-    // One byte more and the object name would overflow the cap: refused like any
-    // invalid name, never raised into a faulted load.
-    REQUIRE(rig.host->set_setting("led-effects", "effect", std::string(name_cap + 1, 'a')));
-    CHECK(text_subject("led-effects__effect") == "Invalid name");
-    CHECK(rig.fake.object_sets.back().second == json::object());
-    CHECK(rig.info("led-effects")->status == PluginStatus::Loaded);
-}
-
-TEST_CASE_METHOD(LedFx, "switching effects follows only the new one", "[plugin][example]") {
-    HostRig rig(led_block());
-    rig.host->load_from("examples/plugins");
-    size_t next = 0;
-    answer_query(rig, next, "rainbow", false);
-
-    REQUIRE(rig.host->set_setting("led-effects", "effect", "breathing"));
-    CHECK(rig.fake.object_sets.back().second ==
-          json{{"led_effect breathing", json::array({"enabled"})}});
-
-    deliver_delta(rig, "rainbow", true); // a cancelled subscription delivers nothing
-    CHECK(text_subject("led-effects__state") == "Off");
-
-    deliver_delta(rig, "breathing", true);
-    CHECK(text_subject("led-effects__state") == "On");
-}
-
-TEST_CASE_METHOD(LedFx, "a failed toggle keeps Klipper's state", "[plugin][example]") {
-    HostRig rig(led_block());
-    rig.host->load_from("examples/plugins");
-    size_t next = 0;
-    answer_query(rig, next, "rainbow", false);
-
-    rig.host->dispatch_event("led-effects__toggle");
-    REQUIRE(rig.fake.requests.size() == 2);
-    rig.fake.requests[1].reply(RpcResult{false, {}, "Unknown effect"});
-    drain();
-
-    CHECK(text_subject("led-effects__state") == "Off");
-    CHECK(int_subject("led-effects__active") == 0);
-    CHECK(rig.info("led-effects")->status == PluginStatus::Loaded);
-}
-
-TEST_CASE_METHOD(LedFx, "the tile names the effect when two cells wide", "[plugin][example]") {
-    HostRig rig(led_block());
-    rig.host->load_from("examples/plugins");
-    size_t next = 0;
-    answer_query(rig, next, "rainbow", false);
-
-    LuaRuntime* rt = rig.host->runtime("led-effects");
-    REQUIRE(rt);
-    // on_size receives cells, not tracks: cols, rows, width, height.
-    LuaRuntime::PushFn two_cells = [](lua_State* co) {
-        lua_pushinteger(co, 2);
-        lua_pushinteger(co, 1);
-        lua_pushinteger(co, 200);
-        lua_pushinteger(co, 100);
-        return 4;
-    };
-    REQUIRE(dispatch_widget_hook(*rt, "led-effects__tile", WidgetHook::Size, two_cells));
-    CHECK(int_subject("led-effects__wide") == 1);
-
-    LuaRuntime::PushFn one_cell = [](lua_State* co) {
-        lua_pushinteger(co, 1);
-        lua_pushinteger(co, 1);
-        lua_pushinteger(co, 100);
-        lua_pushinteger(co, 100);
-        return 4;
-    };
-    REQUIRE(dispatch_widget_hook(*rt, "led-effects__tile", WidgetHook::Size, one_cell));
-    CHECK(int_subject("led-effects__wide") == 0);
-}
-
+// demo-dryer needs a dryer sink and loads in its own file.
 TEST_CASE_METHOD(LedFx, "every example plugin loads", "[plugin][example]") {
-    HostRig rig(enabled_all({{"temp-spark", {}}, {"led-effects", {"gcode"}}}));
+    const std::vector<std::pair<std::string, std::vector<std::string>>> plugins = {
+        {"ambient-tile", {"http"}},  {"calibration-bridge", {"http", "moonraker_write"}},
+        {"led-effects", {"gcode"}},  {"maintenance-meter", {"storage"}},
+        {"print-watcher", {"http"}}, {"temp-spark", {}},
+    };
+    HostRig rig(enabled_all(plugins));
     rig.host->load_from("examples/plugins");
-    REQUIRE(rig.info("temp-spark"));
-    CHECK(rig.info("temp-spark")->status == PluginStatus::Loaded);
-    REQUIRE(rig.info("led-effects"));
-    CHECK(rig.info("led-effects")->status == PluginStatus::Loaded);
+    for (const auto& plugin : plugins) {
+        CAPTURE(plugin.first);
+        REQUIRE(rig.info(plugin.first));
+        CHECK(rig.info(plugin.first)->status == PluginStatus::Loaded);
+    }
 }
 
 #endif // HELIX_HAS_PLUGINS

@@ -358,7 +358,7 @@ There is no mock Bluetooth backend and no `HELIX_MOCK_*` variable for it: a `--t
 | `tests/unit/test_bt_bus_thread.cpp` | `BusThread` lifecycle, serialization, broken promises on stop, submit racing stop. Compiles `bt_bus_thread.cpp` directly into the test with a null bus; empty when `<systemd/sd-bus.h>` is absent | `[bt][slow]` |
 | `tests/unit/test_bluetooth_loader.cpp` | Loader singleton and null pointers when unavailable | `[bluetooth]` |
 | `tests/unit/test_bt_channel_resolver.cpp` | `resolve_label_printer_channel()` cache, SDP and fallback paths | `[bt][resolver]` |
-| `tests/unit/test_bt_discovery_utils.cpp`, `test_bt_scanner_discovery_utils.cpp` | Brand table, UUID and name classifiers | `[bluetooth][discovery]`, `[bluetooth][scanner]` |
+| `tests/unit/test_bt_discovery_utils.cpp` | Brand table, UUID and name classifiers | `[bluetooth][discovery]` |
 | `tests/unit/test_bt_device_classification.cpp` | The `is_scanner` decision matrix, through `classify_device()` | `[bluetooth][scanner][classification]` |
 | `tests/unit/test_bt_ble_connections.cpp` | BLE handle tagging, slot reuse, an RFCOMM fd above 1000, a blocked `ble_read` woken by disconnect. Compiles the plugin sources into the test on a bus-less context | `[bt][ble]`, the wakeup case `[slow]` |
 | `tests/unit/test_bt_discovery_run.cpp` | `DiscoveryRun` and `SharedContext` against fake loader entry points: cancel then rescan, a dead owner, init failure, deinit after the last worker | `[bt][discovery_run][slow]` |
@@ -387,7 +387,7 @@ Add a row to `kKnownBrands` in `include/bt_discovery_utils.h` with the name pref
 
 ### Teaching discovery a new scanner brand
 
-Add the name prefix to `kKnownScannerBrands` in `include/bt_scanner_discovery_utils.h` and a case to `test_bt_scanner_discovery_utils.cpp`. Brand names only matter for scanners that do not advertise a HID UUID.
+Add the name prefix to `kKnownScannerBrands` in `include/bt_scanner_discovery_utils.h` and a row to `test_bt_device_classification.cpp`. Brand names only matter for scanners that do not advertise a HID UUID.
 
 ### Writing a new consumer
 

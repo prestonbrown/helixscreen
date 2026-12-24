@@ -14,6 +14,7 @@
 
 #include "../test_helpers/breadcrumb_capture.h"
 #include "config.h"
+#include "crash_test_fixture.h"
 #include "helix_thread.h"
 #include "system/crash_error_log_sink.h"
 #include "system/crash_handler.h"
@@ -39,6 +40,12 @@
 #include <sys/resource.h>
 #include <sys/wait.h>
 #include <unistd.h>
+#ifdef __linux__
+#include <cstddef>
+#include <linux/filter.h>
+#include <linux/seccomp.h>
+#include <sys/syscall.h>
+#endif
 #include <utility>
 #include <vector>
 
@@ -48,295 +55,84 @@
 using json = nlohmann::json;
 namespace fs = std::filesystem;
 
-// Helper: create a temporary directory for test isolation
-
-class CrashTestFixture {
-  public:
-    CrashTestFixture() {
-        temp_dir_ = fs::temp_directory_path() /
-                    ("helix_crash_test_" +
-                     std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
-        fs::create_directories(temp_dir_);
-        crash_path_ = (temp_dir_ / "crash.txt").string();
-    }
-
-    ~CrashTestFixture() {
-        std::error_code ec;
-        fs::remove_all(temp_dir_, ec);
-    }
-
-    [[nodiscard]] std::string crash_path() const {
-        return crash_path_;
-    }
-    [[nodiscard]] fs::path temp_dir() const {
-        return temp_dir_;
-    }
-
-    /// Write a mock crash file with the given content
-    void write_crash_file(const std::string& content) const {
-        std::ofstream ofs(crash_path_);
-        ofs << content;
-        ofs.close();
-    }
-
-    /// Write a realistic crash file matching the signal handler's output format
-    void write_realistic_crash_file() const {
-        write_crash_file("signal:11\n"
-                         "name:SIGSEGV\n"
-                         "version:0.9.6\n"
-                         "timestamp:1707350400\n"
-                         "uptime:3600\n"
-                         "bt:0x0040abcd\n"
-                         "bt:0x0040ef01\n"
-                         "bt:0x00401234\n");
-    }
-
-  private:
-    fs::path temp_dir_;
-    std::string crash_path_;
-};
-
 // Crash File Detection [telemetry][crash]
-
-TEST_CASE_METHOD(CrashTestFixture, "Crash: has_crash_file needs a non-empty file",
-                 "[telemetry][crash]") {
-    REQUIRE_FALSE(crash_handler::has_crash_file(crash_path()));
-    write_crash_file("");
-    REQUIRE_FALSE(crash_handler::has_crash_file(crash_path()));
-    write_realistic_crash_file();
-    REQUIRE(crash_handler::has_crash_file(crash_path()));
-}
 
 // Crash File Format Parsing [telemetry][crash]
 
-TEST_CASE_METHOD(CrashTestFixture, "Crash: parse reads the signal handler's record",
-                 "[telemetry][crash]") {
-    write_realistic_crash_file();
-    auto result = crash_handler::read_crash_file(crash_path());
-
-    REQUIRE_FALSE(result.is_null());
-    CHECK(result["signal"] == 11);
-    CHECK(result["signal_name"] == "SIGSEGV");
-    CHECK(result["app_version"] == "0.9.6");
-    CHECK(result["uptime_sec"] == 3600);
-    // 1707350400 = 2024-02-08T00:00:00Z
-    const std::string ts = result["timestamp"];
-    CHECK(ts.find('T') != std::string::npos);
-    CHECK(ts.find('Z') != std::string::npos);
-    CHECK(result["backtrace"] == json::array({"0x0040abcd", "0x0040ef01", "0x00401234"}));
-    // A record without the optional lines reads back without their keys
-    for (const char* key : {"abort_msg", "fault_addr", "fault_code", "fault_code_name", "reg_pc",
-                            "reg_sp", "reg_lr", "queue_callback"}) {
-        INFO("key: " << key);
-        CHECK_FALSE(result.contains(key));
-    }
-}
-
-TEST_CASE_METHOD(CrashTestFixture, "Crash: parse rejects a missing or signal-less file",
-                 "[telemetry][crash]") {
-    CHECK(crash_handler::read_crash_file(crash_path()).is_null());
-    write_crash_file("version:1.0.0\nuptime:100\n");
-    CHECK(crash_handler::read_crash_file(crash_path()).is_null());
-}
-
-TEST_CASE_METHOD(CrashTestFixture, "Crash: parse handles all signal types", "[telemetry][crash]") {
-    struct SignalCase {
-        int number;
+TEST_CASE_METHOD(CrashTestFixture,
+                 "Crash: a fatal signal or a trap instruction leaves a crash file",
+                 "[telemetry][crash][subprocess]") {
+    // __builtin_trap is `brk` on aarch64 and `ud2` (or `udf`) elsewhere.
+#if defined(__aarch64__)
+    const int trap_sig = SIGTRAP;
+    const char* const trap_name = "SIGTRAP";
+    const char* const trap_code = "TRAP_BRKPT";
+#else
+    const int trap_sig = SIGILL;
+    const char* const trap_name = "SIGILL";
+    const char* const trap_code = "ILL_ILLOPN";
+#endif
+    struct Row {
         const char* name;
+        int raised; // 0: __builtin_trap
+        int sig;
+        const char* signal_name;
+        const char* fault_code_name; // nullptr: not checked
     };
-
-    SignalCase signals[] = {
-        {11, "SIGSEGV"},
-        {6, "SIGABRT"},
-        {7, "SIGBUS"},
-        {8, "SIGFPE"},
+    const Row rows[] = {
+        {"SIGILL", SIGILL, SIGILL, "SIGILL", nullptr},
+        {"SIGTRAP", SIGTRAP, SIGTRAP, "SIGTRAP", nullptr},
+        {"SIGSYS", SIGSYS, SIGSYS, "SIGSYS", nullptr},
+        {"a trap instruction", 0, trap_sig, trap_name, trap_code},
     };
-
-    for (const auto& sig : signals) {
-        std::string content = "signal:" + std::to_string(sig.number) +
-                              "\n"
-                              "name:" +
-                              sig.name +
-                              "\n"
-                              "version:1.0.0\n"
-                              "timestamp:1707350400\n"
-                              "uptime:0\n";
-        write_crash_file(content);
+    for (const Row& row : rows) {
+        INFO(row.name);
+        fs::remove(crash_path());
+        const int status = run_child([&] {
+            crash_handler::install(crash_path());
+            if (row.raised == 0) {
+                __builtin_trap();
+            }
+            raise(row.raised);
+        });
+        require_crash_exit(status, row.sig);
 
         auto result = crash_handler::read_crash_file(crash_path());
         REQUIRE_FALSE(result.is_null());
-        REQUIRE(result["signal"] == sig.number);
-        REQUIRE(result["signal_name"] == sig.name);
-    }
-}
-
-// The optional lines a record may carry, each read into its own key, and what
-// their absence leaves out.
-TEST_CASE_METHOD(CrashTestFixture, "Crash: parse reads each optional record line",
-                 "[telemetry][crash]") {
-    const std::string head =
-        "signal:11\nname:SIGSEGV\nversion:0.9.18\ntimestamp:1707350400\nuptime:3174\n";
-    struct Row {
-        const char* name;
-        std::string lines;
-        json expected; // key -> value
-        std::vector<const char*> absent;
-    };
-    const Row rows[] = {
-        {"no backtrace omits the field", "", json::object(), {"backtrace"}},
-        {"abort_msg",
-         "abort_msg:free(): invalid pointer\n",
-         {{"abort_msg", "free(): invalid pointer"}},
-         {}},
-        // "empty" means glibc stored no reason, so there is no abort_msg line (#987)
-        {"abort_msg_state",
-         "abort_msg_state:empty\n",
-         {{"abort_msg_state", "empty"}},
-         {"abort_msg"}},
-        // a re-entrant std::terminate still surfaces its reason (#987)
-        {"terminate_msg",
-         "abort_msg_state:empty\nterminate_msg:std::bad_alloc\n",
-         {{"terminate_msg", "std::bad_alloc"}},
-         {}},
-        {"fault address, code and registers",
-         "fault_addr:0xdeadbeef\nfault_code:2\nfault_code_name:SEGV_ACCERR\n"
-         "reg_pc:0x00920bac\nreg_sp:0xbe8ff420\nreg_lr:0x0091a3c0\nbt:0x920bac\n",
-         {{"fault_addr", "0xdeadbeef"},
-          {"fault_code", 2},
-          {"fault_code_name", "SEGV_ACCERR"},
-          {"reg_pc", "0x00920bac"},
-          {"reg_sp", "0xbe8ff420"},
-          {"reg_lr", "0x0091a3c0"}},
-         {}},
-        // x86_64 records a frame pointer where ARM records a link register
-        {"reg_bp",
-         "reg_pc:0x00400abc\nreg_sp:0x7ffd12345678\nreg_bp:0x7ffd12345690\n",
-         {{"reg_bp", "0x7ffd12345690"}},
-         {"reg_lr"}},
-        {"a fault address alone",
-         "fault_addr:0x00000000\nbt:0x920bac\n",
-         {{"fault_addr", "0x00000000"}},
-         {"fault_code", "reg_pc"}},
-        {"queue_callback",
-         "queue_callback:ToastManager::dismiss\nbt:0x920bac\n",
-         {{"queue_callback", "ToastManager::dismiss"}},
-         {}},
-    };
-    for (const Row& r : rows) {
-        DYNAMIC_SECTION(r.name) {
-            write_crash_file(head + r.lines);
-            auto result = crash_handler::read_crash_file(crash_path());
-            REQUIRE_FALSE(result.is_null());
-            CHECK(result["signal"] == 11);
-            for (const auto& [key, value] : r.expected.items()) {
-                INFO("key: " << key);
-                CHECK(result[key] == value);
-            }
-            for (const char* key : r.absent) {
-                INFO("absent: " << key);
-                CHECK_FALSE(result.contains(key));
-            }
+        CHECK(result["signal"] == row.sig);
+        CHECK(result["signal_name"] == row.signal_name);
+        if (row.fault_code_name) {
+            CHECK(result.value("fault_code_name", "") == row.fault_code_name);
+        }
+        // The handler records the callee-saved registers, not only pc/sp/lr
+#if defined(__linux__) && defined(__x86_64__)
+        for (const char* key : {"reg_rbx", "reg_r12", "reg_r15", "reg_eflags"}) {
+#elif defined(__linux__) && defined(__aarch64__)
+        for (const char* key : {"reg_x19", "reg_x23", "reg_x28", "reg_fp", "reg_pstate"}) {
+#else
+        for (const char* key : {"reg_pc"}) {
+#endif
+            INFO("key: " << key);
+            CHECK(result.contains(key));
         }
     }
 }
 
 TEST_CASE_METHOD(CrashTestFixture,
-                 "Crash: illegal instruction and trap and bad syscall leave a crash file",
-                 "[telemetry][crash][subprocess]") {
-    const int sig = GENERATE(SIGILL, SIGTRAP, SIGSYS);
-    const char* const expected = sig == SIGILL ? "SIGILL" : sig == SIGTRAP ? "SIGTRAP" : "SIGSYS";
-
-    pid_t pid = fork();
-    if (pid == 0) {
-        crash_handler::install(crash_path());
-        raise(sig);
-        _exit(99);
-    }
-    REQUIRE(pid > 0);
-
-    int status = 0;
-    REQUIRE(waitpid(pid, &status, 0) == pid);
-    REQUIRE(WIFEXITED(status));
-    CHECK(WEXITSTATUS(status) == 128 + sig);
-
-    auto result = crash_handler::read_crash_file(crash_path());
-    REQUIRE_FALSE(result.is_null());
-    CHECK(result["signal"] == sig);
-    CHECK(result["signal_name"] == expected);
-    // The handler records the callee-saved registers, not only pc/sp/lr
-#if defined(__linux__) && defined(__x86_64__)
-    for (const char* key : {"reg_rbx", "reg_r12", "reg_r15", "reg_eflags"}) {
-#elif defined(__linux__) && defined(__aarch64__)
-    for (const char* key : {"reg_x19", "reg_x23", "reg_x28", "reg_fp", "reg_pstate"}) {
-#else
-    for (const char* key : {"reg_pc"}) {
-#endif
-        INFO("key: " << key);
-        CHECK(result.contains(key));
-    }
-}
-
-TEST_CASE_METHOD(CrashTestFixture, "Crash: a trap instruction records its fault code by name",
-                 "[telemetry][crash][subprocess]") {
-    // __builtin_trap is `brk` on aarch64 and `ud2` (or `udf`) elsewhere.
-#if defined(__aarch64__)
-    const int expected_sig = SIGTRAP;
-    const char* const expected_code = "TRAP_BRKPT";
-#else
-    const int expected_sig = SIGILL;
-    const char* const expected_code = "ILL_ILLOPN";
-#endif
-    pid_t pid = fork();
-    if (pid == 0) {
-        crash_handler::install(crash_path());
-        __builtin_trap();
-    }
-    REQUIRE(pid > 0);
-
-    int status = 0;
-    REQUIRE(waitpid(pid, &status, 0) == pid);
-    REQUIRE(WIFEXITED(status));
-    CHECK(WEXITSTATUS(status) == 128 + expected_sig);
-
-    auto result = crash_handler::read_crash_file(crash_path());
-    REQUIRE_FALSE(result.is_null());
-    CHECK(result["signal"] == expected_sig);
-    CHECK(result.value("fault_code_name", "") == expected_code);
-}
-
-TEST_CASE_METHOD(CrashTestFixture, "Crash: an external record reads back as a crash",
-                 "[telemetry][crash]") {
-    REQUIRE(helix::crash_record::write_external(crash_path(), SIGILL, "1.2.3", 1707350400,
-                                                "watchdog", 0));
-
-    auto result = crash_handler::read_crash_file(crash_path());
-    REQUIRE_FALSE(result.is_null());
-    CHECK(result["signal"] == SIGILL);
-    CHECK(result["signal_name"] == "SIGILL");
-    CHECK(result["app_version"] == "1.2.3");
-    CHECK(result["recorded_by"] == "watchdog");
-}
-
-TEST_CASE_METHOD(CrashTestFixture, "Crash: an external record never replaces the app's own",
+                 "Crash: an external record replaces only a previous run's leftover",
                  "[telemetry][crash]") {
     write_realistic_crash_file();
     const auto before = crash_handler::read_crash_file(crash_path());
     REQUIRE_FALSE(before.is_null());
 
-    // Written after the process started: the app's own record.
-    const long started = static_cast<long>(time(nullptr)) - 60;
+    // Written after the process started: the app's own record, kept.
+    long started = static_cast<long>(time(nullptr)) - 60;
     CHECK_FALSE(helix::crash_record::write_external(crash_path(), SIGILL, "1.2.3", 1707350400,
                                                     "watchdog", started));
     CHECK(crash_handler::read_crash_file(crash_path()) == before);
-}
-
-TEST_CASE_METHOD(CrashTestFixture, "Crash: an external record replaces a previous run's leftover",
-                 "[telemetry][crash]") {
-    write_realistic_crash_file();
-    REQUIRE(crash_handler::read_crash_file(crash_path())["signal_name"] == "SIGSEGV");
 
     // The process started after the file was last written.
-    const long started = static_cast<long>(time(nullptr)) + 60;
+    started = static_cast<long>(time(nullptr)) + 60;
     REQUIRE(helix::crash_record::write_external(crash_path(), SIGILL, "1.2.3", 1707350400,
                                                 "watchdog", started));
     auto result = crash_handler::read_crash_file(crash_path());
@@ -358,40 +154,7 @@ TEST_CASE("Crash: stop requests are not crash signals", "[telemetry][crash]") {
 
 // Crash File Cleanup [telemetry][crash]
 
-TEST_CASE_METHOD(CrashTestFixture, "Crash: remove_crash_file deletes the file, if any",
-                 "[telemetry][crash]") {
-    crash_handler::remove_crash_file(crash_path()); // nothing there: harmless
-    REQUIRE_FALSE(crash_handler::has_crash_file(crash_path()));
-
-    write_realistic_crash_file();
-    REQUIRE(crash_handler::has_crash_file(crash_path()));
-    crash_handler::remove_crash_file(crash_path());
-    REQUIRE_FALSE(crash_handler::has_crash_file(crash_path()));
-}
-
 // recent_error lines
-
-// recent_error* labeled keys collapse into one ordered array (newest first).
-TEST_CASE_METHOD(CrashTestFixture, "Crash: parse crash file groups recent_error lines",
-                 "[telemetry][crash]") {
-    write_crash_file("signal:6\n"
-                     "name:SIGABRT\n"
-                     "version:0.99.72\n"
-                     "timestamp:1707350400\n"
-                     "uptime:100\n"
-                     "abort_msg_state:empty\n"
-                     "recent_error:newest failure\n"
-                     "recent_error2:older failure\n"
-                     "recent_error3:oldest failure\n");
-    auto result = crash_handler::read_crash_file(crash_path());
-
-    REQUIRE_FALSE(result.is_null());
-    REQUIRE(result.contains("recent_errors"));
-    REQUIRE(result["recent_errors"].is_array());
-    REQUIRE(result["recent_errors"].size() == 3);
-    REQUIRE(result["recent_errors"][0] == "newest failure");
-    REQUIRE(result["recent_errors"][2] == "oldest failure");
-}
 
 // End-to-end: real glibc abort propagates via __abort_msg into the crash file.
 // Forks a child, triggers a malloc-corruption abort, parent reads the dump.
@@ -400,13 +163,9 @@ TEST_CASE_METHOD(CrashTestFixture, "Crash: parse crash file groups recent_error 
 #include <dlfcn.h>
 #include <sys/wait.h>
 
-// glibc does NOT store the abort reason as a bare string. `__abort_msg` is a
-// pointer to `struct abort_msg_s { unsigned int size; char msg[]; }`, so the
-// text starts at offsetof(msg), not at the pointer itself. `size` is the mmap
-// length rounded up to a page, so its low byte is always 0x00 on little-endian:
-// a reader treating the pointer as `char*` sees a NUL first byte and reports
-// "no message" for every real abort. These helpers publish the real layout, so
-// the cases fail if the handler stops honouring the struct offset.
+// glibc stores the abort reason as `struct abort_msg_s { unsigned int size;
+// char msg[]; }`. `size` is page-rounded, so a reader treating the pointer as
+// `char*` sees a NUL first byte. These helpers publish that layout.
 namespace {
 
 struct TestAbortMsg {
@@ -433,16 +192,10 @@ bool publish_abort_msg(const char* text) {
 }
 
 /// Forks a child that publishes @p text into `__abort_msg` (nullptr: clears the
-/// slot, as a bare abort()/raise leaves it), installs the handler and raises
-/// SIGABRT; returns the parsed crash file.
-///
-/// The child raises SIGABRT itself rather than letting glibc abort() drive it,
-/// because Catch2 installs its own SIGABRT handlers. SIGABRT is blocked inside
-/// the handler, so its tail raise() stays pending and `_exit(128 + sig)` runs:
-/// the exit code the production watchdog respawns on.
+/// slot, as a bare abort() leaves it) and raises SIGABRT itself, since Catch2
+/// installs its own SIGABRT handler; returns the parsed crash file.
 json abort_child_and_read(const std::string& crash_path, const char* text) {
-    pid_t pid = fork();
-    if (pid == 0) {
+    const int status = run_child([&] {
         if (text) {
             if (!publish_abort_msg(text)) {
                 _exit(98);
@@ -456,14 +209,8 @@ json abort_child_and_read(const std::string& crash_path, const char* text) {
         }
         crash_handler::install(crash_path);
         raise(SIGABRT);
-        _exit(99);
-    }
-    REQUIRE(pid > 0);
-    int status = 0;
-    REQUIRE(waitpid(pid, &status, 0) == pid);
-    INFO("raw status = " << status);
-    REQUIRE(WIFEXITED(status));
-    REQUIRE(WEXITSTATUS(status) == 128 + SIGABRT);
+    });
+    require_crash_exit(status, SIGABRT);
     REQUIRE(crash_handler::has_crash_file(crash_path));
     return crash_handler::read_crash_file(crash_path);
 }
@@ -501,26 +248,11 @@ TEST_CASE_METHOD(CrashTestFixture, "Crash: SIGABRT handler records glibc's abort
         CHECK(result["abort_msg_state"] == "empty");
         CHECK_FALSE(result.contains("abort_msg"));
     }
-    SECTION("a zero-length message records abort_msg_state:empty") {
-        auto result = abort_child_and_read(crash_path(), "");
-        CHECK(result["abort_msg_state"] == "empty");
-        CHECK_FALSE(result.contains("abort_msg"));
-    }
 }
 
-// The one that matters: let REAL glibc populate __abort_msg via its own
-// __libc_message path, rather than modelling the layout ourselves. Every
-// synthetic test above shares our understanding of the struct, so all of them
-// would keep passing if that understanding were wrong — which is exactly how
-// the char*-read shipped. This test has no such blind spot.
-//
-// Skipped under ASan/TSan/Valgrind: those intercept the double free and
-// terminate the child themselves, so glibc never runs and our handler never
-// sees the signal.
-//
-// Both spellings of each guard are required. __SANITIZE_ADDRESS__ and
-// __SANITIZE_THREAD__ are GCC's; clang defines neither and answers only
-// __has_feature, and the sanitizer jobs build with clang.
+// Real glibc fills __abort_msg here, so a wrong model of the struct layout
+// fails. Sanitizers intercept the double free before glibc sees it; both
+// spellings of each guard are needed (GCC macros, clang __has_feature).
 #if !defined(__SANITIZE_ADDRESS__) && !defined(__SANITIZE_THREAD__) &&                             \
     !(defined(__has_feature) && __has_feature(address_sanitizer)) &&                               \
     !(defined(__has_feature) && __has_feature(thread_sanitizer))
@@ -534,50 +266,22 @@ TEST_CASE_METHOD(CrashTestFixture,
         SKIP("allocator interposed — glibc's own corruption check would not fire");
     }
 
-    pid_t pid = fork();
-
-    if (pid == 0) {
+    const int status = run_child([&] {
         crash_handler::install(crash_path());
-        // Double free: glibc's malloc_printerr -> __libc_message writes the
-        // reason into __abort_msg and calls abort(). Reason text varies by
-        // glibc version ("free(): double free detected in tcache 2",
-        // "double free or corruption (!prev)"), so the assertion below only
-        // pins the substring every variant shares.
-        //
-        // The pointer MUST be volatile. At -O2 (this build's setting) GCC
-        // recognises the redundant free/free pair as UB and deletes the second
-        // call outright, so the child sails past and _exit(99)s — verified,
-        // that is exactly how this test first failed. volatile forces both
-        // calls to reach glibc.
-        // Announce the corruption before causing it. glibc's message lands on
-        // stderr in the middle of an otherwise-passing suite log, where it reads
-        // as genuine heap corruption in the test binary — it has already sent one
-        // reader off investigating a non-bug. This marker is the only thing that
-        // distinguishes "the test worked" from "something is badly wrong".
-        //
-        // write(2), not fprintf: this is a forked child of a multithreaded
-        // process, so stdio locks may be held by threads that do not exist here,
-        // and glibc writes its own message straight to fd 2 — sharing the raw fd
-        // is what keeps the two lines in order.
-        static const char kMarker[] =
-            "[test] DELIBERATE double free follows (test_crash_handler.cpp) - "
-            "glibc's abort message below is the expected result, not a defect\n";
+        // write(2), not fprintf: stdio locks may be held by threads this forked
+        // child does not have. The line keeps glibc's message from reading as a
+        // real defect in the log.
+        static const char kMarker[] = "[test] DELIBERATE double free follows - the abort "
+                                      "message below is expected\n";
         ssize_t marker_rc = write(STDERR_FILENO, kMarker, sizeof(kMarker) - 1);
         (void)marker_rc;
 
+        // volatile, or -O2 deletes the second free.
         void* volatile p = malloc(64);
         free(const_cast<void*>(p));
-        free(const_cast<void*>(p)); // NOLINT — deliberate corruption, this is the test
-        _exit(99);                  // glibc failed to detect it — parent's exit-code check fails
-    }
-    REQUIRE(pid > 0);
-
-    int status = 0;
-    REQUIRE(waitpid(pid, &status, 0) == pid);
-    INFO("raw status = " << status << ", WIFEXITED=" << WIFEXITED(status) << ", WEXITSTATUS="
-                         << WEXITSTATUS(status) << ", WIFSIGNALED=" << WIFSIGNALED(status));
-    REQUIRE(WIFEXITED(status));
-    REQUIRE(WEXITSTATUS(status) == 128 + SIGABRT);
+        free(const_cast<void*>(p)); // NOLINT
+    });
+    require_crash_exit(status, SIGABRT);
 
     auto result = crash_handler::read_crash_file(crash_path());
     REQUIRE_FALSE(result.is_null());
@@ -593,63 +297,10 @@ TEST_CASE_METHOD(CrashTestFixture,
 
 // Wrap-safe monotonic durations (uptime, heap-snapshot age)
 
-TEST_CASE("Crash: elapsed_ms computes wrap-safe monotonic deltas", "[telemetry][crash]") {
-    using crash_handler::detail::elapsed_ms;
-
-    SECTION("ordinary forward delta") {
-        REQUIRE(elapsed_ms(1000, 6000) == 5000);
-    }
-    SECTION("zero delta") {
-        REQUIRE(elapsed_ms(12345, 12345) == 0);
-    }
-    SECTION("crosses the 32-bit wrap at ~49.7 days") {
-        // start near the top of the counter, now just past the fold
-        REQUIRE(elapsed_ms(0xFFFFF000u, 0x00001000u) == 0x2000u);
-    }
-    SECTION("full-range wrap stays exact") {
-        REQUIRE(elapsed_ms(0xFFFFFFFFu, 0u) == 1u);
-    }
-}
-
 // heap_snapshot_age_ms must be an AGE. The snapshot's raw monotonic timestamp
 // under an "age" label reports a snapshot taken 17 ms before the crash as
 // "snapshot age 144712ms", which reads as badly stale when it is fresh.
 #if defined(__linux__)
-TEST_CASE_METHOD(CrashTestFixture, "Crash: heap_snapshot_age_ms is an age, not a timestamp",
-                 "[telemetry][crash][subprocess]") {
-    struct timespec ts {};
-    clock_gettime(CLOCK_MONOTONIC, &ts);
-    const uint64_t boot_ms = static_cast<uint64_t>(ts.tv_sec) * 1000;
-    if (boot_ms < 10000) {
-        SKIP("host booted <10s ago — cannot distinguish an age from a timestamp");
-    }
-
-    pid_t pid = fork();
-
-    if (pid == 0) {
-        crash_handler::install(crash_path());
-        crash_handler::refresh_heap_snapshot();
-        raise(SIGABRT);
-        _exit(99);
-    }
-    REQUIRE(pid > 0);
-
-    int status = 0;
-    REQUIRE(waitpid(pid, &status, 0) == pid);
-    REQUIRE(WIFEXITED(status));
-    REQUIRE(WEXITSTATUS(status) == 128 + SIGABRT);
-
-    auto result = crash_handler::read_crash_file(crash_path());
-    REQUIRE_FALSE(result.is_null());
-    REQUIRE(result.contains("heap_snapshot_age_ms"));
-    long age = result["heap_snapshot_age_ms"];
-    INFO("age = " << age << ", monotonic-since-boot = " << boot_ms);
-    // The snapshot was taken microseconds before the raise, so the age is tiny.
-    // Emitting the timestamp instead would yield >= boot_ms (>= 10000).
-    REQUIRE(age >= 0);
-    REQUIRE(age < 1000);
-}
-
 // The age alone is undiagnosable when it comes out wrong (one debug bundle
 // reported an age exceeding the process uptime, which is impossible). Both raw
 // stamps now ship with it, and they must agree with the age exactly — they are
@@ -704,9 +355,7 @@ TEST_CASE_METHOD(CrashTestFixture, "Crash: heap snapshot emits self-consistent r
 #include <sys/wait.h>
 TEST_CASE_METHOD(CrashTestFixture, "Crash: recent ERROR log lines captured into crash file",
                  "[telemetry][crash][subprocess]") {
-    pid_t pid = fork();
-
-    if (pid == 0) {
+    const int status = run_child([&] {
         crash_handler::install(crash_path());
         // Route logging through the crash error-log sink (its ctor registers
         // the ring with the crash handler). Replacing the default logger is
@@ -722,14 +371,8 @@ TEST_CASE_METHOD(CrashTestFixture, "Crash: recent ERROR log lines captured into 
         spdlog::warn("ignored warning"); // below ERROR — must NOT be captured
         spdlog::error("kaboom 42");
         raise(SIGABRT);
-        _exit(99); // unreachable
-    }
-    REQUIRE(pid > 0);
-
-    int status = 0;
-    REQUIRE(waitpid(pid, &status, 0) == pid);
-    REQUIRE(WIFEXITED(status));
-    REQUIRE(WEXITSTATUS(status) == 128 + SIGABRT);
+    });
+    require_crash_exit(status, SIGABRT);
 
     auto result = crash_handler::read_crash_file(crash_path());
     REQUIRE_FALSE(result.is_null());
@@ -840,52 +483,6 @@ TEST_CASE_METHOD(CrashTestFixture,
 #endif
 }
 #endif
-
-TEST_CASE_METHOD(CrashTestFixture, "Crash: write_exception_record handles null what",
-                 "[telemetry][crash]") {
-    crash_handler::install(crash_path());
-    crash_handler::write_exception_record(nullptr);
-    crash_handler::uninstall();
-
-    REQUIRE(crash_handler::has_crash_file(crash_path()));
-    json parsed = crash_handler::read_crash_file(crash_path());
-    REQUIRE(parsed != nullptr);
-    REQUIRE(parsed["signal"] == 0);
-    REQUIRE(parsed["signal_name"] == "EXCEPTION");
-    // exception: key should be absent since what was nullptr
-    REQUIRE_FALSE(parsed.contains("exception"));
-}
-
-TEST_CASE_METHOD(CrashTestFixture, "Crash: an empty exception message reads back as present",
-                 "[telemetry][crash]") {
-    // An exception whose what() is "" still says the crash came from an
-    // exception, so the key must survive with an empty value.
-    write_crash_file("signal:0\n"
-                     "name:EXCEPTION\n"
-                     "version:0.13.3\n"
-                     "timestamp:1707350400\n"
-                     "uptime:0\n"
-                     "exception:\n");
-
-    json parsed = crash_handler::read_crash_file(crash_path());
-    REQUIRE_FALSE(parsed.is_null());
-    REQUIRE(parsed["signal_name"] == "EXCEPTION");
-    REQUIRE(parsed.contains("exception"));
-    CHECK(parsed["exception"] == "");
-}
-
-TEST_CASE_METHOD(CrashTestFixture, "Crash: write_exception_record is no-op without install",
-                 "[telemetry][crash]") {
-    // Ensure we start in uninstalled state — prior tests may have left state;
-    // uninstall is idempotent.
-    crash_handler::uninstall();
-
-    // No install() — s_crash_path is empty, so this must do nothing
-    // (it absolutely must not segfault or open("") ).
-    crash_handler::write_exception_record("should not write anywhere");
-
-    REQUIRE_FALSE(crash_handler::has_crash_file(crash_path()));
-}
 
 namespace {
 
@@ -1014,45 +611,7 @@ TEST_CASE_METHOD(CrashTestFixture, "Crash: TelemetryManager reports the crash fi
 
 // Fault info in the mock record and the telemetry event [telemetry][crash]
 
-TEST_CASE_METHOD(CrashTestFixture,
-                 "Crash: write_mock_crash_file includes fault and register fields",
-                 "[telemetry][crash]") {
-    crash_handler::write_mock_crash_file(crash_path());
-    auto result = crash_handler::read_crash_file(crash_path());
-    REQUIRE_FALSE(result.is_null());
-    // Mock file should include fault info
-    REQUIRE(result.contains("fault_addr"));
-    REQUIRE(result.contains("fault_code"));
-    REQUIRE(result.contains("fault_code_name"));
-    // Mock file should include at least PC and SP registers
-    REQUIRE(result.contains("reg_pc"));
-    REQUIRE(result.contains("reg_sp"));
-}
-
 // The full register file: formatting, read-back, old files [telemetry][crash]
-
-TEST_CASE("Crash: a register line formats as reg_<name>:0x<hex>", "[telemetry][crash]") {
-    const std::string all_f = "0x" + std::string(2 * sizeof(uintptr_t), 'f');
-    struct Row {
-        const char* name;
-        uintptr_t value;
-        std::string line;
-    };
-    const Row rows[] = {
-        {"x23", static_cast<uintptr_t>(0xd7e682f0u), "reg_x23:0xd7e682f0\n"},
-        {"pstate", 0, "reg_pstate:0x0\n"},
-        {"rbx", UINTPTR_MAX, "reg_rbx:" + all_f + "\n"},
-    };
-    for (const Row& r : rows) {
-        DYNAMIC_SECTION(r.name) {
-            char buf[64];
-            const size_t len =
-                crash_handler::detail::format_register_line(buf, sizeof(buf), r.name, r.value);
-            CHECK(std::string(buf) == r.line);
-            CHECK(len == r.line.size());
-        }
-    }
-}
 
 TEST_CASE("Crash: a register line that does not fit writes nothing", "[telemetry][crash]") {
     const std::string line = "reg_x23:0xd7e682f0\n";
@@ -1102,10 +661,6 @@ TEST_CASE_METHOD(CrashTestFixture,
         write_crash_file("signal:11\nname:SIGSEGV\nreg_pc:0x1\nreg_sp:0x2\nreg_lr:0x3\n");
         CHECK(crash_handler::extra_registers(crash_handler::read_crash_file(crash_path())).empty());
     }
-    SECTION("no register lines at all") {
-        write_realistic_crash_file();
-        CHECK(crash_handler::extra_registers(crash_handler::read_crash_file(crash_path())).empty());
-    }
     SECTION("an ARM32 record keeps r0-r10, fp, ip and cpsr") {
         write_crash_file("signal:11\nname:SIGSEGV\nreg_pc:0x1\nreg_r10:0xa\nreg_r0:0x0\n"
                          "reg_r1:0x62\nreg_fp:0xb0\nreg_ip:0xc0\nreg_cpsr:0x30\n");
@@ -1126,42 +681,6 @@ TEST_CASE_METHOD(CrashTestFixture,
 // copy_truncated, and parser coverage for the post-v0.99.31 fields
 // (breadcrumbs, event_target / event_original_target / event_code, and the
 // heap_* / lv_heap_* snapshot fields).
-
-TEST_CASE("Crash: breadcrumb ring keeps the newest 256 entries on wraparound",
-          "[telemetry][crash]") {
-    // Drain the ring first — static state leaks across test cases. Writing
-    // ring-size drain entries pushes any residual application breadcrumbs out.
-    // Ring size: src/diagnostics/crash_handler.cpp kBreadcrumbRingSize = 256.
-    for (int i = 0; i < 256; ++i) {
-        crash_handler::breadcrumb::note("drain", "drain");
-    }
-
-    // Write 262 distinguishable entries; the ring holds 256, so entries 0..5
-    // should be overwritten. Encode the index as the detail suffix so we
-    // can extract it from the dumped subject string.
-    for (int i = 0; i < 262; ++i) {
-        crash_handler::breadcrumb::note("t", "entry", i);
-    }
-
-    auto lines = helix::capture_breadcrumb_lines();
-    REQUIRE(lines.size() == 256);
-
-    auto extract_index = [](const std::string& line) -> int {
-        auto pos = line.rfind(' ');
-        if (pos == std::string::npos)
-            return -1;
-        return std::stoi(line.substr(pos + 1));
-    };
-
-    REQUIRE(extract_index(lines.front()) == 6);
-    REQUIRE(extract_index(lines.back()) == 261);
-
-    // Indices must be strictly monotonic — order preservation matters for
-    // correlating with the crash location further down the log.
-    for (size_t i = 1; i < lines.size(); ++i) {
-        REQUIRE(extract_index(lines[i]) == extract_index(lines[i - 1]) + 1);
-    }
-}
 
 TEST_CASE("Crash: breadcrumb category/subject are truncated with null terminator",
           "[telemetry][crash]") {
@@ -1196,62 +715,6 @@ TEST_CASE("Crash: breadcrumb category/subject are truncated with null terminator
     REQUIRE(subject == std::string(subject.size(), 'S'));
 }
 
-TEST_CASE_METHOD(CrashTestFixture,
-                 "Crash: parser surfaces breadcrumbs, event target, and heap snapshot",
-                 "[telemetry][crash]") {
-    // Synthesize a crash file exercising every post-v0.99.31 field. This is
-    // the contract that telemetry ingestion, crash_reporter rendering, and
-    // offline analysis all depend on — a silent parser regression shows up
-    // as missing fields on the dashboard, not a build break.
-    write_crash_file("signal:11\n"
-                     "name:SIGSEGV\n"
-                     "version:0.99.99\n"
-                     "timestamp:1707350400\n"
-                     "uptime:42\n"
-                     "bt:0x400abc\n"
-                     "event_target:0x7fc0d2a8\n"
-                     "event_original_target:0x7fc0d300\n"
-                     "event_code:29\n"
-                     "lvgl_version:9.6\n"
-                     "heap_snapshot_age_ms:8217\n"
-                     "heap_rss_kb:38400\n"
-                     "heap_vsz_kb:102400\n"
-                     "heap_arena_kb:40960\n"
-                     "heap_used_kb:38912\n"
-                     "heap_free_kb:2048\n"
-                     "heap_mmap_kb:512\n"
-                     "lv_heap_total_kb:512\n"
-                     "lv_heap_used_pct:88\n"
-                     "lv_heap_frag_pct:31\n"
-                     "lv_heap_free_biggest_kb:14\n"
-                     "crumb:1000 boot v0.99.99\n"
-                     "crumb:5200 nav home\n"
-                     "crumb:5210 xml home_card\n");
-
-    auto result = crash_handler::read_crash_file(crash_path());
-    REQUIRE_FALSE(result.is_null());
-
-    REQUIRE(result["event_target"] == "0x7fc0d2a8");
-    REQUIRE(result["event_original_target"] == "0x7fc0d300");
-    REQUIRE(result["event_code"] == 29);
-    REQUIRE(result["lvgl_version"] == "9.6");
-
-    REQUIRE(result["heap_snapshot_age_ms"] == 8217);
-    REQUIRE(result["heap_rss_kb"] == 38400);
-    REQUIRE(result["heap_arena_kb"] == 40960);
-    REQUIRE(result["heap_used_kb"] == 38912);
-    REQUIRE(result["lv_heap_used_pct"] == 88);
-    REQUIRE(result["lv_heap_frag_pct"] == 31);
-    REQUIRE(result["lv_heap_free_biggest_kb"] == 14);
-
-    REQUIRE(result.contains("breadcrumbs"));
-    REQUIRE(result["breadcrumbs"].is_array());
-    REQUIRE(result["breadcrumbs"].size() == 3);
-    REQUIRE(result["breadcrumbs"][0] == "1000 boot v0.99.99");
-    REQUIRE(result["breadcrumbs"][1] == "5200 nav home");
-    REQUIRE(result["breadcrumbs"][2] == "5210 xml home_card");
-}
-
 namespace {
 // Each frame keeps a live buffer the compiler cannot elide, so the recursion
 // runs off the end of the stack instead of being folded into a loop.
@@ -1282,11 +745,41 @@ void give_forked_child_signal_stack() {
 #endif
 } // namespace
 
+#if defined(__linux__)
+namespace {
+// Makes process_vm_readv() fail with EPERM in this process, as Docker's default
+// seccomp profile does, so the handler has to fall back to its pipe probe.
+bool deny_process_vm_readv() {
+    struct sock_filter filter[] = {
+        BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, nr)),
+        BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, __NR_process_vm_readv, 0, 1),
+        BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ERRNO | EPERM),
+        BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ALLOW),
+    };
+    struct sock_fprog prog = {static_cast<unsigned short>(sizeof(filter) / sizeof(filter[0])),
+                              filter};
+    return prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) == 0 &&
+           prctl(PR_SET_SECCOMP, SECCOMP_MODE_FILTER, &prog) == 0;
+}
+} // namespace
+#endif
+
 TEST_CASE_METHOD(CrashTestFixture, "Crash: a stack overflow still writes the crash file",
                  "[telemetry][crash][subprocess]") {
-    pid_t pid = fork();
-
-    if (pid == 0) {
+    // Refused as Docker's default seccomp profile refuses it: the handler then
+    // falls back to its pipe probe.
+#if defined(__linux__)
+    const bool deny_readv = GENERATE(false, true);
+#else
+    const bool deny_readv = false;
+#endif
+    CAPTURE(deny_readv);
+    const int status = run_child([&] {
+#if defined(__linux__)
+        if (deny_readv && !deny_process_vm_readv()) {
+            _exit(98);
+        }
+#endif
         // A small stack makes the overflow quick and deterministic.
         struct rlimit rl {};
         rl.rlim_cur = 256 * 1024;
@@ -1297,14 +790,9 @@ TEST_CASE_METHOD(CrashTestFixture, "Crash: a stack overflow still writes the cra
 #endif
         crash_handler::install(crash_path());
         _exit(overflow_stack(0) == 0 ? 97 : 99);
-    }
-    REQUIRE(pid > 0);
-
-    int status = 0;
-    REQUIRE(waitpid(pid, &status, 0) == pid);
-    INFO("WIFEXITED=" << WIFEXITED(status) << " WEXITSTATUS=" << WEXITSTATUS(status)
-                      << " WIFSIGNALED=" << WIFSIGNALED(status)
-                      << " WTERMSIG=" << WTERMSIG(status));
+    });
+    INFO("raw status = " << status);
+    REQUIRE_FALSE((WIFEXITED(status) && WEXITSTATUS(status) == 98));
     REQUIRE(crash_handler::has_crash_file(crash_path()));
     auto result = crash_handler::read_crash_file(crash_path());
     REQUIRE_FALSE(result.is_null());
@@ -1314,9 +802,8 @@ TEST_CASE_METHOD(CrashTestFixture, "Crash: a stack overflow still writes the cra
     // (ucontext stack reads through process_vm_readv, /proc/self/maps).
     SKIP("stack_dump and memory_map are Linux-only; the macOS record ends at the signal");
 #endif
-    // SP sits in the guard region below the stack. The stack dump starts
-    // there, so a handler that reads it unchecked faults again and the record
-    // stops before the dump and the memory map that follow it.
+    // SP sits in the guard region below the stack, where the stack dump starts: a
+    // handler that reads it unchecked faults again and the record stops short.
     REQUIRE(result.contains("stack_dump"));
     REQUIRE(result.contains("memory_map"));
 }
@@ -1328,21 +815,12 @@ TEST_CASE_METHOD(CrashTestFixture, "Crash: a stack overflow still writes the cra
 TEST_CASE_METHOD(CrashTestFixture,
                  "Crash: a stack overflow on a make_thread worker still writes the crash file",
                  "[telemetry][crash][subprocess]") {
-    pid_t pid = fork();
-
-    if (pid == 0) {
+    const int status = run_child([&] {
         crash_handler::install(crash_path());
         auto worker = helix::make_thread([] { overflow_stack(0); });
         worker.join();
-        _exit(99);
-    }
-    REQUIRE(pid > 0);
-
-    int status = 0;
-    REQUIRE(waitpid(pid, &status, 0) == pid);
-    INFO("WIFEXITED=" << WIFEXITED(status) << " WEXITSTATUS=" << WEXITSTATUS(status)
-                      << " WIFSIGNALED=" << WIFSIGNALED(status)
-                      << " WTERMSIG=" << WTERMSIG(status));
+    });
+    INFO("raw status = " << status);
     // The main thread's signal stack does not serve a worker: without its own,
     // the kernel cannot deliver SIGSEGV on the overflowed stack and the process
     // dies before the handler writes anything.
@@ -1362,28 +840,8 @@ TEST_CASE_METHOD(CrashTestFixture,
 #endif
 
 #if defined(__linux__)
-#include <cstddef>
-#include <linux/filter.h>
-#include <linux/seccomp.h>
-#include <sys/prctl.h>
-#include <sys/syscall.h>
 
 namespace {
-// Makes process_vm_readv() fail with EPERM in this process, as Docker's default
-// seccomp profile does, so the handler has to fall back to its pipe probe.
-bool deny_process_vm_readv() {
-    struct sock_filter filter[] = {
-        BPF_STMT(BPF_LD | BPF_W | BPF_ABS, offsetof(struct seccomp_data, nr)),
-        BPF_JUMP(BPF_JMP | BPF_JEQ | BPF_K, __NR_process_vm_readv, 0, 1),
-        BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ERRNO | EPERM),
-        BPF_STMT(BPF_RET | BPF_K, SECCOMP_RET_ALLOW),
-    };
-    struct sock_fprog prog = {static_cast<unsigned short>(sizeof(filter) / sizeof(filter[0])),
-                              filter};
-    return prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) == 0 &&
-           prctl(PR_SET_SECCOMP, SECCOMP_MODE_FILTER, &prog) == 0;
-}
-
 bool has_nonzero_stack_word(const json& result) {
     if (!result.contains("stack_dump")) {
         return false;
@@ -1401,22 +859,14 @@ TEST_CASE_METHOD(CrashTestFixture, "Crash: the stack dump holds the real stack w
                  "[telemetry][crash][subprocess]") {
     const bool deny = GENERATE(false, true);
     CAPTURE(deny);
-    pid_t pid = fork();
-
-    if (pid == 0) {
+    const int status = run_child([&] {
         if (deny && !deny_process_vm_readv()) {
             _exit(98);
         }
         crash_handler::install(crash_path());
         raise(SIGABRT);
-        _exit(99);
-    }
-    REQUIRE(pid > 0);
-
-    int status = 0;
-    REQUIRE(waitpid(pid, &status, 0) == pid);
-    REQUIRE(WIFEXITED(status));
-    REQUIRE(WEXITSTATUS(status) == 128 + SIGABRT);
+    });
+    require_crash_exit(status, SIGABRT);
     auto result = crash_handler::read_crash_file(crash_path());
     REQUIRE_FALSE(result.is_null());
     // The live stack under the handler is mapped, so a dump of all zeros means
@@ -1424,30 +874,4 @@ TEST_CASE_METHOD(CrashTestFixture, "Crash: the stack dump holds the real stack w
     REQUIRE(has_nonzero_stack_word(result));
 }
 
-TEST_CASE_METHOD(CrashTestFixture,
-                 "Crash: a stack overflow completes the record when process_vm_readv is refused",
-                 "[telemetry][crash][subprocess]") {
-    pid_t pid = fork();
-
-    if (pid == 0) {
-        if (!deny_process_vm_readv()) {
-            _exit(98);
-        }
-        struct rlimit rl {};
-        rl.rlim_cur = 256 * 1024;
-        rl.rlim_max = RLIM_INFINITY;
-        setrlimit(RLIMIT_STACK, &rl);
-        crash_handler::install(crash_path());
-        _exit(overflow_stack(0) == 0 ? 97 : 99);
-    }
-    REQUIRE(pid > 0);
-
-    int status = 0;
-    REQUIRE(waitpid(pid, &status, 0) == pid);
-    REQUIRE_FALSE((WIFEXITED(status) && WEXITSTATUS(status) == 98));
-    auto result = crash_handler::read_crash_file(crash_path());
-    REQUIRE_FALSE(result.is_null());
-    REQUIRE(result["signal"] == SIGSEGV);
-    REQUIRE(result.contains("memory_map"));
-}
 #endif // __linux__

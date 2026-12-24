@@ -812,6 +812,23 @@ class AmsState {
     void set_spool_tag_pairings(std::shared_ptr<helix::ams::ISpoolTagPairings> pairings);
 
     /**
+     * @brief The spool a lane's tag is paired with, when the user's pick of
+     *        @p spool_id for the lane waits on their answer to move it
+     *
+     * Asked once per pick: nullopt after the question was put, and for a pick
+     * that moves nothing. Main thread only.
+     */
+    [[nodiscard]] std::optional<int> tag_move_question(int slot_index, int spool_id);
+
+    /**
+     * @brief The user agreed to move the tag's pairing to the lane's spool
+     *
+     * Checks again that the tag, the lane's spool and the pairing are as asked
+     * about. False when they are not, with nothing stored. Main thread only.
+     */
+    bool confirm_tag_move(int slot_index, int spool_id);
+
+    /**
      * @brief Set callback for mock backend gcode response injection
      *
      * Stored and applied to any mock backends when they are added.
@@ -1645,6 +1662,7 @@ class AmsState {
         int encoder_flow_rate = -1;
         std::optional<ClogMotionSensor> motion;
         bool print_running = false;
+        bool feeder_empty = false; ///< The active tool's feeder port sees no filament
     };
     /**
      * @brief Publish the reading a configured clog meter shows onto @p out
@@ -2246,12 +2264,27 @@ class AmsState {
     AmsError commit_slot_edit(int slot_index, const SlotInfo& original, const SlotInfo& info,
                               SlotEditOrigin origin = SlotEditOrigin::Automatic);
 
+    /**
+     * @brief Take back a user edit (the Undo of a spool-assigned toast)
+     *
+     * commit_slot_edit(@p slot_index, @p after, @p before, User), which also puts the lane's
+     * tag back to the pairing it had before that edit, without asking: only while the tag, and
+     * the pairing the edit made, are still as that edit left them.
+     */
+    AmsError undo_slot_edit(int slot_index, const SlotInfo& after, const SlotInfo& before);
+
     /// Runs after a lane (kBypassSlotIndex: the external spool) took an edit, or lost its
     /// spool with no edit, with what it held before and what it was given. One listener:
     /// the link between lanes and the printer's spool registry. Main thread.
     using LaneEditListener = std::function<void(int slot_index, const SlotInfo& before,
                                                 const SlotInfo& after, SlotEditOrigin origin)>;
     void set_lane_edit_listener(LaneEditListener listener);
+
+    /// Runs when the pairing store's answer turns a user's earlier pick into a tag move, which
+    /// waits for the user's yes (confirm_tag_move()). One listener: the question on screen.
+    /// Without one the tag keeps its pairing. Main thread.
+    using TagMoveListener = std::function<void(int slot_index, const SlotInfo& lane)>;
+    void set_tag_move_listener(TagMoveListener listener);
 
     /// The result of the last commit_slot_edit() on @p slot_index, taken (a
     /// second call answers nullopt). Lets the spool editor, which hands its
@@ -2609,8 +2642,8 @@ class AmsState {
     /// needs to cross its window without another status frame.
     void sync_path_sensors(AmsBackend* backend, const AmsSystemInfo& info);
 #endif
-    /// Bump tool_map_version when the physical or applied routing moved.
-    void sync_tool_routing(AmsBackend* backend, const AmsSystemInfo& info);
+    /// Bump tool_map_version when the physical or applied routing moved; true when it did.
+    bool sync_tool_routing(AmsBackend* backend, const AmsSystemInfo& info);
     /// On a backend whose lane record is a lane's only identity, tell it when
     /// a lane goes from holding filament to empty, with the Keep Spool Info on
     /// Eject setting (AmsBackend::lane_emptied()). A backend with an active
@@ -2637,15 +2670,35 @@ class AmsState {
     /// up, then link it or report that it does not exist.
     void sync_tag_spool_link(AmsBackend& backend, int slot_index, const SlotInfo& slot);
     void finish_tag_spool_link(int slot_index, int spool_id, const std::optional<SpoolInfo>& spool);
+    /// Link a primary-backend lane to the spool its firmware names for it
+    /// (IFirmwareSpoolLink), once Spoolman has described that spool.
+    void sync_firmware_spool_link(AmsBackend& backend, int slot_index);
+    void finish_firmware_spool_link(int slot_index, int spool_id,
+                                    const std::optional<SpoolInfo>& spool);
+    /// Ask Spoolman for the spool @p tracker wants on the lane, and hand the
+    /// answer to @p finish on the main thread. @p lane_spoolman_id is what the
+    /// lane is linked to now; @p source names who asked, for the log.
+    void look_up_wanted_spool(helix::ams::TagSpoolLinkTracker AmsState::*tracker, int slot_index,
+                              int spool_id, int lane_spoolman_id, const char* source,
+                              void (AmsState::*finish)(int, int, const std::optional<SpoolInfo>&));
     /// The spool the lane's seated tag resolved to on this insert, starting
     /// its lookup if none ran; stores a pick that waited for that answer.
     /// @p reads_uid is false for an empty lane and for one whose tag names its
     /// spool itself, which have no UID to pair. nullopt with no store, no seated
     /// tag, or no answer yet.
     std::optional<int> sync_tag_pairing(AmsBackend& backend, int slot_index, bool reads_uid);
+    /// Hold the pairing of lane @p slot_index's tag @p uid back for the user's answer when
+    /// the tag is paired with another spool than @p spool_id.
+    /// False: the pairing is to be stored now.
+    bool hold_tag_move(int slot_index, const std::string& uid, int spool_id);
     /// Store the pairing of @p uid with @p spool_id, and settle the tracker
     /// with the store's answer.
     void store_tag_pairing(int slot_index, const std::string& uid, int spool_id);
+    /// The write behind store_tag_pairing() and restore_tag_pairing().
+    void write_tag_pairing(int slot_index, const std::string& uid, int spool_id);
+    /// Put lane @p slot_index's tag back to the pairing store_tag_pairing() replaced, if the lane
+    /// still holds @p undone_spool and the tag still carries what that pairing wrote.
+    void restore_tag_pairing(int slot_index, int undone_spool);
     /// Reset the slot subjects past @p total_slots.
     /// @return true when a slot subject changed
     bool clear_unused_slot_subjects(int total_slots);
@@ -2707,8 +2760,27 @@ class AmsState {
 
     /// Which primary-backend lanes should be linked to the spool their tag names.
     helix::ams::TagSpoolLinkTracker tag_link_tracker_;
+    /// The same for the spool their firmware names. The backend decides when a
+    /// lane follows it, so this one only paces the lookups.
+    helix::ams::TagSpoolLinkTracker firmware_link_tracker_;
     /// Tag UID pairings, and the store they come from (null: none).
     helix::ams::SpoolTagPairingTracker tag_pairing_tracker_;
+    /// A pairing move waiting for the user, per lane.
+    struct TagMove {
+        std::string uid;
+        int from = 0;
+        int to = 0;
+        bool asked = false;
+    };
+    std::unordered_map<int, TagMove> tag_moves_;
+    /// The pairing the last user pick on a lane replaced (0: none), for undo_slot_edit().
+    struct TagUndo {
+        std::string uid;
+        int prior = 0;
+        int pick = 0;
+    };
+    std::unordered_map<int, TagUndo> tag_undos_;
+    int undoing_slot_ = -1;
     std::shared_ptr<helix::ams::ISpoolTagPairings> tag_pairings_;
     /// Bumped with each store set, so an answer from the store before (another
     /// printer's Spoolman) is dropped.
@@ -2764,6 +2836,7 @@ class AmsState {
     /// commit_slot_edit()'s last result, for take_slot_edit_result().
     std::optional<std::pair<int, AmsError>> last_slot_edit_;
     LaneEditListener lane_edit_listener_;
+    TagMoveListener tag_move_listener_;
     AmsError commit_slot_edit_unrecorded(int slot_index, const SlotInfo& original,
                                          const SlotInfo& info);
     /// The mounted tool last seen on a shared-heater backend, -2 before any.
@@ -3243,6 +3316,9 @@ class AmsState {
     helix::Subject slot_fills_[kMaxSlots]{};  // int: fill percent 0-100, -1 = unknown/no-data
                                               // (SlotInfo::display_fill_pct encoding)
     helix::Subject slot_paints_[kMaxSlots]{}; // int: SlotInfo::paint_key()
+    /// Each slot's mapped_tool followed by its lane_tools, as last written: a slot whose tools
+    /// moved bumps the slots version, which the tool badges follow.
+    std::vector<int> slot_tool_keys_[kMaxSlots];
 
     // Per-slot LIVE state subjects — the panel observes these to redraw the path
     // and active-lane highlight in real time as Moonraker sensor data arrives.

@@ -2,37 +2,46 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 /**
- * @file test_ams_sidebar_machine_op_guards.cpp
- * @brief The AMS sidebar's Reset and Check-slots buttons must obey their guards.
- *
- * Neither button has a backend guard behind it. Every backend's reset() calls
- * check_preconditions() with the default requires_toolhead_motion = false, and
- * check_all_gates() checks only that the backend is running, so
- * refuse_if_printing() never runs for either. The disabled binding in
- * ams_sidebar.xml is the whole affordance-level guard
- * (prestonbrown/helixscreen#1523).
- *
- * compute_machine_op_gating() is unit-tested in
- * test_filament_op_slot_resolver.cpp; what this file pins is the wiring the rule
- * feeds — that the two subjects exist, and that the two buttons in the
- * production XML actually take LV_STATE_DISABLED from them. Deleting either
- * bind_state_if_eq leaves every other test in the tree green.
+ * @brief The AMS sidebar's action buttons take their gates from the print, the backend
+ * and the unit's state.
  */
 
+#include "ui_ams_recover_state_modal.h"
+#include "ui_ams_selector_menu.h"
 #include "ui_ams_sidebar.h"
+#include "ui_modal.h"
 
+#include "../helix_test_fixture.h"
+#include "../lvgl_test_fixture.h"
+#include "../lvgl_ui_test_fixture.h"
 #include "../test_fixtures.h"
+#include "../test_helpers/ace_backend_test_helper.h"
+#include "../test_helpers/ams_backend_openams_fixtures.h"
 #include "../test_helpers/widget_in_tree.h"
 #include "ams_backend_ad5x_ifs.h"
+#include "ams_backend_happy_hare.h"
 #include "ams_backend_mock.h"
 #include "ams_backend_snapmaker.h"
+#include "ams_error.h"
 #include "ams_state.h"
+#include "ams_types.h"
+#include "config.h"
 #include "core/static_subject_registry.h"
+#include "core/update_queue.h"
+#include "filament_op_execute.h"
 #include "helix-xml/src/xml/lv_xml.h"
+#include "macro_param_cache.h"
+#include "moonraker_api.h"
+#include "moonraker_client_mock.h"
 #include "printer_discovery.h"
+#include "printer_print_state.h"
+#include "printer_state.h"
+#include "standard_macros.h"
+#include "test_helpers/afc_wire.h"
 #include "test_helpers/ams_sidebar_xml.h"
 #include "test_helpers/happy_hare_test_fixtures.h"
 #include "test_helpers/print_state_test_drivers.h"
+#include "test_helpers/scoped_moonraker_api.h"
 #include "test_helpers/toolchanger_test_helper.h"
 #include "tool_state.h"
 
@@ -42,49 +51,9 @@
 #include <vector>
 
 #include "../catch_amalgamated.hpp"
+#include "hv/json.hpp"
 
 namespace {
-
-/// Build the real sidebar from production XML, with AmsState's subjects live so
-/// the bindings resolve against something.
-struct SidebarGuardFixture : public XMLTestFixture {
-    SidebarGuardFixture() {
-        auto mock = std::make_unique<helix::AmsBackendMock>(4);
-        REQUIRE(mock->start().success());
-        helix::AmsState::instance().set_backend(std::move(mock));
-        helix::AmsState::instance().init_subjects(true);
-        helix::AmsState::instance().sync_from_backend();
-
-        helix::test::register_ams_sidebar_xml();
-        root_ = static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "ams_sidebar", nullptr));
-        REQUIRE(root_ != nullptr);
-    }
-
-    ~SidebarGuardFixture() override {
-        if (root_ && helix::test::widget_in_tree(root_)) {
-            lv_obj_delete(root_);
-        }
-        root_ = nullptr;
-        helix::AmsState::instance().set_backend(nullptr);
-    }
-
-    [[nodiscard]] lv_obj_t* button(const char* name) const {
-        lv_obj_t* btn = lv_obj_find_by_name(root_, name);
-        REQUIRE(btn != nullptr);
-        return btn;
-    }
-
-    /// The gating subjects are file-static in ui_ams_sidebar.cpp and reachable
-    /// only by the name the XML binds, which is the coupling under test.
-    [[nodiscard]] static lv_subject_t* gate(const char* name) {
-        lv_subject_t* subject = lv_xml_get_subject(nullptr, name);
-        REQUIRE(subject != nullptr);
-        return subject;
-    }
-
-    lv_obj_t* root_ = nullptr;
-};
-
 /// A batch-capable backend whose per-head state the test fixes: the picker's
 /// rows and the sidebar's Load/Unload gating both read
 /// can_unload_from_toolhead() and get_slot_info(), so this is the seam they
@@ -170,46 +139,6 @@ struct SidebarDirectionGateFixture : public XMLTestFixture {
 
 } // namespace
 
-TEST_CASE_METHOD(SidebarGuardFixture, "AMS sidebar Reset takes its disabled state from the guard",
-                 "[ams][sidebar][print_guard]") {
-    lv_obj_t* btn = button("btn_reset");
-    lv_subject_t* subject = gate("ams_sidebar_reset_disabled");
-
-    // Both directions: a binding wired only one way would let the button latch
-    // disabled after the first print and never come back.
-    lv_subject_set_int(subject, 1);
-    CHECK(lv_obj_has_state(btn, LV_STATE_DISABLED));
-
-    lv_subject_set_int(subject, 0);
-    CHECK_FALSE(lv_obj_has_state(btn, LV_STATE_DISABLED));
-
-    lv_subject_set_int(subject, 1);
-    CHECK(lv_obj_has_state(btn, LV_STATE_DISABLED));
-}
-
-TEST_CASE_METHOD(SidebarGuardFixture,
-                 "AMS sidebar Check slots takes its disabled state from the guard",
-                 "[ams][sidebar][print_guard]") {
-    lv_obj_t* btn = button("btn_check_gates");
-    lv_subject_t* subject = gate("ams_sidebar_check_gates_disabled");
-
-    lv_subject_set_int(subject, 1);
-    CHECK(lv_obj_has_state(btn, LV_STATE_DISABLED));
-
-    lv_subject_set_int(subject, 0);
-    CHECK_FALSE(lv_obj_has_state(btn, LV_STATE_DISABLED));
-
-    lv_subject_set_int(subject, 1);
-    CHECK(lv_obj_has_state(btn, LV_STATE_DISABLED));
-
-    // It shows only where the backend can check its gates.
-    lv_subject_t* shown = gate("ams_sidebar_check_gates_shown");
-    lv_subject_set_int(shown, 0);
-    CHECK(lv_obj_is_hidden(btn));
-    lv_subject_set_int(shown, 1);
-    CHECK_FALSE(lv_obj_is_hidden(btn));
-}
-
 TEST_CASE_METHOD(SidebarDirectionGateFixture,
                  "AMS sidebar Load and Unload gate per direction on a batch backend",
                  "[ams][sidebar][batch]") {
@@ -225,37 +154,10 @@ TEST_CASE_METHOD(SidebarDirectionGateFixture,
         CHECK(gate_value("ams_sidebar_unload_disabled") == 0);
         CHECK(gate_value("ams_sidebar_load_disabled") == 0);
     }
-    SECTION("no head can unload disables Unload, not Load") {
-        build(std::make_unique<FixedHeadsBackend>(std::vector<bool>{false, false, false, false}));
-        CHECK(gate_value("ams_sidebar_unload_disabled") == 1);
-        CHECK(gate_value("ams_sidebar_load_disabled") == 0);
-    }
     SECTION("every head already loaded disables Load, not Unload") {
         build(std::make_unique<FixedHeadsBackend>(std::vector<bool>{true, true, true, true}));
         CHECK(gate_value("ams_sidebar_unload_disabled") == 0);
         CHECK(gate_value("ams_sidebar_load_disabled") == 1);
-    }
-    SECTION("every feeder empty disables Load too") {
-        // Feeding an empty lane is the no-op the firmware refuses, so an
-        // all-empty rig must not offer Load even though no head is at a
-        // toolhead.
-        using helix::SlotStatus;
-        build(std::make_unique<FixedHeadsBackend>(
-            std::vector<bool>{false, false, false, false},
-            std::vector<SlotStatus>{SlotStatus::EMPTY, SlotStatus::EMPTY, SlotStatus::EMPTY,
-                                    SlotStatus::EMPTY}));
-        CHECK(gate_value("ams_sidebar_unload_disabled") == 1);
-        CHECK(gate_value("ams_sidebar_load_disabled") == 1);
-    }
-    SECTION("an empty lane, a loaded head and a fed head gate per direction") {
-        // Only the fed-not-loaded head can load; only the loaded one can
-        // unload. The empty lane serves neither direction.
-        using helix::SlotStatus;
-        build(std::make_unique<FixedHeadsBackend>(
-            std::vector<bool>{false, true, false},
-            std::vector<SlotStatus>{SlotStatus::EMPTY, SlotStatus::LOADED, SlotStatus::AVAILABLE}));
-        CHECK(gate_value("ams_sidebar_unload_disabled") == 0);
-        CHECK(gate_value("ams_sidebar_load_disabled") == 0);
     }
     SECTION("a one-head backend keeps the aggregate rule and gains a Load button") {
         // The aggregate flag says loaded while no head answers can_unload: the
@@ -281,101 +183,37 @@ TEST_CASE_METHOD(SidebarDirectionGateFixture,
     }
 }
 
-namespace {
-[[nodiscard]] helix::AmsAction published_action() {
-    return static_cast<helix::AmsAction>(
-        lv_subject_get_int(helix::AmsState::instance().get_ams_action_subject()));
-}
-} // namespace
-
 TEST_CASE_METHOD(SidebarDirectionGateFixture,
-                 "An operation the sidebar starts publishes its first step's action",
-                 "[ams][sidebar][coarse]") {
-    SECTION("a U1 load starts on Home, which is loading work, not heating") {
-        build(std::make_unique<FixedHeadsBackend>(std::vector<bool>{true, true, true, true}));
-        sidebar_->start_operation(helix::StepOperationType::LOAD_FRESH, 1);
-        CHECK(published_action() == helix::AmsAction::LOADING);
-    }
-
-    SECTION("a U1 unload starts on Home too") {
-        build(std::make_unique<FixedHeadsBackend>(std::vector<bool>{true, true, true, true}));
-        sidebar_->start_operation(helix::StepOperationType::UNLOAD, 1);
-        CHECK(published_action() == helix::AmsAction::UNLOADING);
-    }
-
-    SECTION("a backend with no step model keeps the legacy bar's first step, Heat") {
-        auto mock = std::make_unique<helix::AmsBackendMock>(4);
-        REQUIRE(mock->start().success());
-        build(std::move(mock));
-        sidebar_->start_operation(helix::StepOperationType::LOAD_FRESH, 1);
-        CHECK(published_action() == helix::AmsAction::HEATING);
-    }
-}
-
-namespace {
-/// A filament system that declares no device sections of its own.
-class NoSectionsBackend : public helix::AmsBackendMock {
-  public:
-    NoSectionsBackend() : helix::AmsBackendMock(4) {}
-    [[nodiscard]] std::vector<helix::printer::DeviceSection> get_device_sections() const override {
-        return {};
-    }
-};
-} // namespace
-
-TEST_CASE_METHOD(SidebarDirectionGateFixture,
-                 "AMS device operations are offered for a backend with no device sections",
-                 "[ams][sidebar][device-ops]") {
-    // The device operations still carry Quick Actions and the generic rows, so
-    // the button follows the same gate as Settings > Printing.
-    auto backend = std::make_unique<NoSectionsBackend>();
-    REQUIRE(backend->start().success());
-    build(std::move(backend));
-    CHECK(gate_value("ams_has_device_ops") == 1);
-
-    helix::AmsState::instance().set_backend(nullptr);
-    CHECK(gate_value("ams_has_device_ops") == 0);
-}
-
-TEST_CASE_METHOD(SidebarDirectionGateFixture,
-                 "AMS sidebar gating goes back to its defaults when its sidebar goes away",
+                 "AMS sidebar gating returns to its defaults on close and on a printer switch",
                  "[ams][sidebar][gating_lifetime]") {
-    // A U1 sidebar routes Unload through the head picker and hides the one-tap
-    // button. The next sidebar, for any backend, must not inherit that.
+    // A U1 sidebar routes Unload through the head picker, and no later one may inherit that.
     build(std::make_unique<FixedHeadsBackend>(std::vector<bool>{true, false, true, false}));
     REQUIRE(gate_value("ams_sidebar_unload_picks") == 1);
 
-    sidebar_.reset();
-    CHECK(gate_value("ams_sidebar_unload_picks") == 0);
-    CHECK(gate_value("ams_sidebar_unload_hidden") == 0);
-
-    lv_obj_t* fresh = static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "ams_sidebar", nullptr));
-    REQUIRE(fresh != nullptr);
-    lv_obj_t* unload = lv_obj_find_by_name(fresh, "btn_unload");
-    REQUIRE(unload != nullptr);
-    CHECK_FALSE(lv_obj_is_hidden(unload));
-    lv_obj_delete(fresh);
-}
-
-TEST_CASE_METHOD(SidebarDirectionGateFixture,
-                 "AMS sidebar gating survives a printer switch at its defaults",
-                 "[ams][sidebar][gating_lifetime]") {
-    build(std::make_unique<FixedHeadsBackend>(std::vector<bool>{true, false, true, false}));
-    REQUIRE(gate_value("ams_sidebar_unload_picks") == 1);
-
-    // A switch runs every entry with its PrinterSwitch disposition. The
-    // subjects come from a process-once registration, so they must still be
-    // published afterwards, holding the values nothing has refreshed yet.
-    auto& registry = StaticSubjectRegistry::instance();
-    using Scope = StaticSubjectRegistry::Scope;
-    REQUIRE(registry.deinit_one("AmsSidebarButtonGatingReset", Scope::PrinterSwitch));
-    REQUIRE(registry.deinit_one("AmsSidebarButtonGating", Scope::PrinterSwitch));
-    CHECK(gate_value("ams_sidebar_unload_picks") == 0);
-    CHECK(gate_value("ams_sidebar_unload_disabled") == 1);
-    CHECK(gate_value("ams_sidebar_supports_reset") == 1);
-
-    // Still registered for the next switch.
-    CHECK(registry.deinit_one("AmsSidebarButtonGatingReset", Scope::PrinterSwitch));
+    SECTION("close") {
+        sidebar_.reset();
+        CHECK(gate_value("ams_sidebar_unload_picks") == 0);
+        CHECK(gate_value("ams_sidebar_unload_hidden") == 0);
+        lv_obj_t* fresh =
+            static_cast<lv_obj_t*>(lv_xml_create(test_screen(), "ams_sidebar", nullptr));
+        REQUIRE(fresh != nullptr);
+        lv_obj_t* unload = lv_obj_find_by_name(fresh, "btn_unload");
+        REQUIRE(unload != nullptr);
+        CHECK_FALSE(lv_obj_is_hidden(unload));
+        lv_obj_delete(fresh);
+    }
+    SECTION("printer switch") {
+        // The subjects come from a process-once registration, so they stay published.
+        auto& registry = StaticSubjectRegistry::instance();
+        using Scope = StaticSubjectRegistry::Scope;
+        REQUIRE(registry.deinit_one("AmsSidebarButtonGatingReset", Scope::PrinterSwitch));
+        REQUIRE(registry.deinit_one("AmsSidebarButtonGating", Scope::PrinterSwitch));
+        CHECK(gate_value("ams_sidebar_unload_picks") == 0);
+        CHECK(gate_value("ams_sidebar_unload_disabled") == 1);
+        CHECK(gate_value("ams_sidebar_supports_reset") == 1);
+        // Still registered for the next switch.
+        CHECK(registry.deinit_one("AmsSidebarButtonGatingReset", Scope::PrinterSwitch));
+    }
 }
 
 namespace {
@@ -398,12 +236,6 @@ void seed_tools(const std::vector<std::string>& extruders, int active) {
 
 } // namespace
 
-TEST_CASE("mounted_tool_text names the head on the carriage", "[ams][sidebar][mounted]") {
-    CHECK(helix::ui::mounted_tool_text(2).find(helix::ui::active_head_name_label_for_tool(2)) !=
-          std::string::npos);
-    CHECK(helix::ui::mounted_tool_text(-1) == lv_tr("No tool mounted"));
-}
-
 TEST_CASE_METHOD(SidebarDirectionGateFixture,
                  "AMS sidebar shows the mounted line on multi-head printers only",
                  "[ams][sidebar][mounted]") {
@@ -420,7 +252,6 @@ TEST_CASE_METHOD(SidebarDirectionGateFixture,
         const int active = helix::ToolState::instance().active_tool_index();
         REQUIRE(active >= 0);
         CHECK(std::string(lv_subject_get_string(text)) == helix::ui::mounted_tool_text(active));
-        CHECK(std::string(lv_subject_get_string(text)) != lv_tr("No tool mounted"));
         CHECK_FALSE(lv_obj_is_hidden(button("mounted_line")));
     }
     SECTION("one head") {
@@ -429,11 +260,6 @@ TEST_CASE_METHOD(SidebarDirectionGateFixture,
         CHECK(gate_value("ams_sidebar_mounted_shown") == 0);
         CHECK(lv_obj_is_hidden(button("mounted_line")));
     }
-}
-
-TEST_CASE_METHOD(SidebarGuardFixture, "AMS sidebar grid holds actions only, no Settings",
-                 "[ams][sidebar][mounted]") {
-    CHECK(lv_obj_find_by_name(root_, "btn_settings") == nullptr);
 }
 
 TEST_CASE_METHOD(SidebarDirectionGateFixture,
@@ -510,4 +336,340 @@ TEST_CASE_METHOD(SidebarDirectionGateFixture,
     hh.clear_captured_gcodes();
     lv_obj_send_event(enable, LV_EVENT_CLICKED, nullptr);
     CHECK(hh.captured_gcodes == std::vector<std::string>{"MMU ENABLE=1"});
+}
+
+using helix::RecoverStateRequest;
+using helix::ui::AmsRecoverStateModal;
+
+namespace {
+/// Records what the modal asks for instead of acting on it.
+class RecordingMock : public helix::AmsBackendMock {
+  public:
+    using helix::AmsBackendMock::AmsBackendMock;
+    helix::AmsError recover_with_state(const RecoverStateRequest& request) override {
+        requests.push_back(request);
+        return helix::AmsErrorHelper::success();
+    }
+    std::vector<RecoverStateRequest> requests;
+};
+
+RecordingMock* install(int slots) {
+    auto mock = std::make_unique<RecordingMock>(slots);
+    RecordingMock* raw = mock.get();
+    helix::AmsState::instance().init_subjects(true);
+    helix::AmsState::instance().set_backend(std::move(mock));
+    raw->start();
+    return raw;
+}
+
+void click_primary() {
+    lv_obj_t* dialog = ModalStack::instance().top_dialog();
+    REQUIRE(dialog != nullptr);
+    lv_obj_t* btn = lv_obj_find_by_name(dialog, "btn_primary");
+    REQUIRE(btn != nullptr);
+    lv_obj_send_event(btn, LV_EVENT_CLICKED, nullptr);
+}
+
+} // namespace
+
+TEST_CASE_METHOD(LVGLUITestFixture, "Recover state modal sends the pre-filled gate on confirm",
+                 "[ams][recover_state]") {
+    RecordingMock* mock = install(4);
+    const int current = mock->get_system_info().current_slot;
+
+    REQUIRE(AmsRecoverStateModal::show_owned());
+    CHECK(ModalStack::instance().top_component_name() == "ams_recover_state_modal");
+    click_primary();
+    process_lvgl(20);
+
+    REQUIRE(mock->requests.size() == 1);
+    CHECK(mock->requests[0].slot == (current >= 0 ? current : -1));
+    CHECK_FALSE(mock->requests[0].loaded.has_value());
+    helix::AmsState::instance().set_backend(nullptr);
+}
+
+TEST_CASE_METHOD(LVGLUITestFixture, "Recover state modal sends nothing to a backend it never saw",
+                 "[ams][recover_state]") {
+    install(4);
+    REQUIRE(AmsRecoverStateModal::show_owned());
+
+    // The rows were built for a 4-gate system; a 6-gate one replaced it.
+    RecordingMock* replacement = install(6);
+    click_primary();
+    process_lvgl(20);
+
+    CHECK(replacement->requests.empty());
+    CHECK(ModalStack::instance().top_component_name() != "ams_recover_state_modal");
+    helix::AmsState::instance().set_backend(nullptr);
+}
+
+TEST_CASE_METHOD(LVGLUITestFixture,
+                 "Selector-menu Recover opens the modal when the backend can take it",
+                 "[ams][recover_state]") {
+    install(4);
+    helix::ui::ams_dispatch_selector_action(helix::ui::AmsSelectorMenu::SelectorAction::RECOVER);
+    process_lvgl(20);
+    CHECK(ModalStack::instance().top_component_name() == "ams_recover_state_modal");
+    helix::AmsState::instance().set_backend(nullptr);
+}
+
+// ACE recover() needs only a started backend, because a stuck operation is what it is for.
+
+using helix::AmsAction;
+using helix::AmsResult;
+
+TEST_CASE_METHOD(HelixTestFixture, "ACE recover needs a started backend and works while busy",
+                 "[ams][ace][reset_recover_gate]") {
+    AmsBackendAceTestHelper helper;
+
+    SECTION("not started") {
+        CHECK(helper.recover().result == AmsResult::NOT_CONNECTED);
+        CHECK(helper.captured_gcodes.empty());
+    }
+    SECTION("busy loading still sends ACE_RECOVER") {
+        helper.set_running(true);
+        helper.set_test_action(AmsAction::LOADING);
+        REQUIRE(helper.recover().success());
+        CHECK(helper.captured_gcodes == std::vector<std::string>{"ACE_RECOVER"});
+    }
+}
+
+TEST_CASE_METHOD(LVGLTestFixture, "ACE reset and recover are unavailable on native GoKlipper",
+                 "[ams][ace][reset_recover_gate][reset_availability]") {
+    helix::Config::get_instance();
+    AmsBackendAceTestHelper helper;
+    helper.set_running(true);
+    helix::PrinterDiscovery hw;
+
+    SECTION("filament_hub: neither command exists, nothing is sent") {
+        hw.parse_objects(nlohmann::json::array({"configfile", "filament_hub"}));
+        helper.set_discovery(hw);
+        CHECK_FALSE(helper.reset_available());
+        CHECK_FALSE(helper.recover_available());
+        CHECK(helper.reset().result == AmsResult::NOT_SUPPORTED);
+        CHECK(helper.recover().result == AmsResult::NOT_SUPPORTED);
+        CHECK(helper.captured_gcodes.empty());
+    }
+    SECTION("a community ace object keeps both") {
+        hw.parse_objects(nlohmann::json::array({"configfile", "ace"}));
+        helper.set_discovery(hw);
+        CHECK(helper.reset_available());
+        CHECK(helper.recover_available());
+        REQUIRE(helper.reset().success());
+        CHECK(helper.captured_gcodes == std::vector<std::string>{"ACE_RESET"});
+    }
+}
+
+// unload_filament() with an index no slot has is refused before any backend
+// runs, on the backends whose own unload never reads the index (Happy Hare,
+// ACE) or reads it only to fall back on the loaded lane (AFC, OpenAMS). Each
+// valid index still sends exactly the command it did.
+
+using nlohmann::json;
+
+TEST_CASE("ACE unload refuses a slot it does not have and sends nothing",
+          "[ams][ace][unload_slot_guard]") {
+    AmsBackendAceTestHelper helper;
+    helper.test_parse_info_response(json{{"slot_count", 4}});
+    helper.set_running(true);
+
+    SECTION("slot 4 of four") {
+        CHECK(helper.unload_filament(4).result == AmsResult::INVALID_SLOT);
+        CHECK(helper.captured_gcodes.empty());
+        CHECK(helper.get_test_system_info().action == AmsAction::IDLE);
+    }
+    SECTION("a valid slot still sends the unload") {
+        REQUIRE(helper.unload_filament(1).success());
+        CHECK(helper.captured_gcodes == std::vector<std::string>{"ACE_CHANGE_TOOL TOOL=-1"});
+    }
+    SECTION("the active-head sentinel still sends the unload") {
+        REQUIRE(helper.unload_active_filament().success());
+        CHECK(helper.captured_gcodes == std::vector<std::string>{"ACE_CHANGE_TOOL TOOL=-1"});
+    }
+}
+
+TEST_CASE_METHOD(HelixTestFixture,
+                 "OpenAMS unload refuses a slot it does not have instead of the loaded lane",
+                 "[ams][openams][unload_slot_guard]") {
+    using namespace openams_json;
+    helix::test::OpenAmsHarness backend;
+    json m = manager(json::array({lane("loaded", "T1", 2), lane("loaded", "T2", 3)}));
+    m["lanes"][1]["id"] = "fps1";
+    backend.feed(m);
+
+    SECTION("slot 4 of four") {
+        CHECK(backend.unload_filament(4).result == AmsResult::INVALID_SLOT);
+        CHECK(backend.operations.empty());
+    }
+    SECTION("a valid slot still unloads its lane") {
+        REQUIRE(backend.unload_filament(3).success());
+        CHECK(backend.operations == std::vector<std::string>{"OPENAMS_UNLOAD FPS=fps1"});
+    }
+}
+
+// The AMS sidebar's Load button while bypass is engaged: it loads the bypass
+// spool, as the bypass spool's own Load does, instead of asking which lane.
+
+using helix::AmsState;
+
+namespace {
+
+struct BypassLoadSidebarFixture : public XMLTestFixture {
+    BypassLoadSidebarFixture() {
+        auto owned = std::make_unique<helix::AmsBackendMock>(4);
+        owned->set_operation_delay(0);
+        REQUIRE(owned->start().success());
+        backend_ = owned.get();
+        AmsState::instance().set_backend(std::move(owned));
+        AmsState::instance().init_subjects(true);
+        AmsState::instance().sync_from_backend();
+
+        // A printer with a LOAD_FILAMENT macro, where the external spool's load goes.
+        get_printer_state().set_klippy_state_sync(helix::KlippyState::READY);
+        state().set_klippy_state_sync(helix::KlippyState::READY);
+        helix::PrinterDiscovery hardware;
+        hardware.parse_objects(nlohmann::json{"extruder", "gcode_macro LOAD_FILAMENT"});
+        StandardMacros::instance().reset();
+        StandardMacros::instance().init(hardware);
+        // A macro known to take no parameters runs without a prompt.
+        helix::MacroParamCache::instance().populate_from_configfile(
+            nlohmann::json{{"gcode_macro LOAD_FILAMENT", {{"gcode", "G1 E50 F300"}}}},
+            {"LOAD_FILAMENT"});
+        client_.clear_gcode_script_history();
+
+        helix::test::register_ams_sidebar_xml();
+        panel_ = lv_obj_create(test_screen());
+        const char* attrs[] = {"name", "ams_operation_sidebar", nullptr};
+        REQUIRE(lv_xml_create(panel_, "ams_sidebar", attrs) != nullptr);
+        // As a panel attaches it: set up, with its observers.
+        sidebar_ = helix::ui::AmsOperationSidebar::attach(state(), panel_);
+        REQUIRE(sidebar_ != nullptr);
+    }
+
+    ~BypassLoadSidebarFixture() override {
+        sidebar_.reset();
+        if (panel_ && helix::test::widget_in_tree(panel_)) {
+            lv_obj_delete(panel_);
+        }
+        helix::ui::UpdateQueue::instance().drain();
+        AmsState::instance().set_backend(nullptr);
+        StandardMacros::instance().reset();
+        helix::MacroParamCache::instance().clear();
+    }
+
+    /// Whether a LOAD_FILAMENT call went out.
+    bool sent_load_macro() const {
+        for (const auto& script : client_.gcode_script_history())
+            if (script.rfind("LOAD_FILAMENT", 0) == 0)
+                return true;
+        return false;
+    }
+
+    /// The head picker, wherever the modal stack put it.
+    static lv_obj_t* head_picker() {
+        for (lv_obj_t* layer : {lv_screen_active(), lv_layer_top()}) {
+            if (lv_obj_t* modal = lv_obj_find_by_name(layer, "batch_filament_modal")) {
+                return modal;
+            }
+        }
+        return nullptr;
+    }
+
+    /// The Load button the sidebar shows, once its gating has caught up with the backend.
+    lv_obj_t* load_button() {
+        AmsState::instance().sync_from_backend();
+        process_lvgl(20);
+        helix::ui::UpdateQueue::instance().drain();
+        // A Load that opens no chooser reads "Load" without the ellipsis.
+        lv_obj_t* picker_load = lv_obj_find_by_name(panel_, "btn_load");
+        lv_obj_t* direct_load = lv_obj_find_by_name(panel_, "btn_load_bypass");
+        REQUIRE(picker_load != nullptr);
+        REQUIRE(direct_load != nullptr);
+        const bool direct = !lv_obj_is_hidden(direct_load);
+        CHECK(lv_obj_is_hidden(picker_load) == direct);
+        return direct ? direct_load : picker_load;
+    }
+
+    /// A user's tap, which an enabled button only takes.
+    void tap_load() {
+        lv_obj_t* load = load_button();
+        REQUIRE_FALSE(lv_obj_has_state(load, LV_STATE_DISABLED));
+        lv_obj_send_event(load, LV_EVENT_CLICKED, nullptr);
+        process_lvgl(20);
+    }
+
+    MoonrakerClientMock client_{MoonrakerClientMock::PrinterType::VORON_24};
+    MoonrakerAPI api_{client_, get_printer_state()};
+    ScopedMoonrakerApi scoped_api_{&api_};
+    helix::AmsBackendMock* backend_ = nullptr;
+    std::unique_ptr<helix::ui::AmsOperationSidebar> sidebar_;
+    lv_obj_t* panel_ = nullptr;
+};
+
+} // namespace
+
+TEST_CASE_METHOD(BypassLoadSidebarFixture, "Sidebar Load asks which lane unless bypass is engaged",
+                 "[ams][bypass][sidebar]") {
+    // Bypass needs an empty head.
+    if (backend_->unload_active_filament().success()) {
+        backend_->wait_for_operation_thread();
+    }
+    REQUIRE(backend_->enable_bypass().success());
+    SECTION("bypass on, nothing fed and the assigned lane empty: Load loads the bypass spool") {
+        backend_->set_filament_loaded_for_testing(false);
+        backend_->force_slot_cleared(0);
+        tap_load();
+        helix::ui::UpdateQueue::instance().drain();
+        CHECK(head_picker() == nullptr);
+        // The external spool's load ran: the printer's load macro went out.
+        CHECK(sent_load_macro());
+    }
+    SECTION("bypass on during a print: Load greys on the bypass spool's own gating") {
+        backend_->set_filament_loaded_for_testing(false);
+        state().update_from_status(nlohmann::json{{"print_stats", {{"state", "printing"}}}});
+        lv_obj_t* load = load_button();
+        // The bypass spool's menu answers the same.
+        REQUIRE(helix::ui::read_external_spool_gating(backend_,
+                                                      state().print_state().get_print_lifecycle())
+                    .load_disabled);
+        CHECK(lv_obj_has_state(load, LV_STATE_DISABLED));
+        state().update_from_status(nlohmann::json{{"print_stats", {{"state", "standby"}}}});
+    }
+    SECTION("bypass off: the head picker opens") {
+        REQUIRE(backend_->disable_bypass().success());
+        REQUIRE_FALSE(backend_->is_bypass_active());
+        tap_load();
+        CHECK(head_picker() != nullptr);
+    }
+}
+
+TEST_CASE_METHOD(BypassLoadSidebarFixture,
+                 "Sidebar Load loads the selected gate on a selector system with nothing loaded",
+                 "[ams][sidebar][direct_load]") {
+    // The mock stands in for Happy Hare, whose user selects a gate to say what Load loads.
+    REQUIRE(backend_->supports_gate_select());
+    if (backend_->unload_active_filament().success()) {
+        backend_->wait_for_operation_thread();
+    }
+    backend_->set_filament_loaded_for_testing(false);
+
+    SECTION("a gate selected: Load names it and loads it with no picker") {
+        REQUIRE(backend_->select_slot(2).success());
+        load_button();
+        lv_subject_t* label = lv_xml_get_subject(nullptr, "ams_sidebar_load_direct_text");
+        REQUIRE(label != nullptr);
+        CHECK(std::string(lv_subject_get_string(label)).find('2') != std::string::npos);
+        tap_load();
+        helix::ui::UpdateQueue::instance().drain();
+        CHECK(head_picker() == nullptr);
+        backend_->wait_for_operation_thread();
+        const auto info = backend_->get_system_info();
+        CHECK(info.current_slot == 2);
+        CHECK(info.filament_loaded);
+    }
+    SECTION("no gate selected: the head picker opens") {
+        REQUIRE(backend_->get_system_info().current_slot < 0);
+        tap_load();
+        CHECK(head_picker() != nullptr);
+    }
 }

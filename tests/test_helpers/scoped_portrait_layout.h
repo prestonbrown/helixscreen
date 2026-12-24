@@ -40,10 +40,3 @@ class ScopedLayoutClass {
     lv_subject_t* subject_;
     int was_ = 0;
 };
-
-/// A portrait display (480x800 unless given) for one scope.
-class ScopedPortraitLayout : public ScopedLayoutClass {
-  public:
-    explicit ScopedPortraitLayout(int32_t w = 480, int32_t h = 800)
-        : ScopedLayoutClass("portrait", "ui_is_portrait", w, h) {}
-};

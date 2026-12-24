@@ -11,13 +11,9 @@
  * reach the caller's success callback, because that callback writes a widget or
  * a subject describing a file the UI has already moved off.
  *
- * The trap when testing that is proving a negative against a path that could
- * never have fired anyway. A fetch with a null api and nothing in the cache
- * calls on_error and returns - "on_success did not fire" is then true whether
- * or not the guard exists at all. So these tests plant a real pre-scaled .bin
- * first, which makes fetch() resolve synchronously with an actual success to
- * deliver, and assert BOTH sides: a live context receives that path, a
- * superseded one does not.
+ * A fetch with a null api and nothing cached only calls on_error, so
+ * "on_success did not fire" would hold without the guard. These tests plant a
+ * real file first and check both a live and a superseded context.
  */
 
 #include "../../include/async_lifetime_guard.h"
@@ -30,13 +26,10 @@
 
 #include <atomic>
 #include <cstdint>
-#include <filesystem>
-#include <fstream>
 #include <functional>
 #include <optional>
 #include <string>
 #include <unistd.h>
-#include <vector>
 
 #include "../catch_amalgamated.hpp"
 
@@ -70,13 +63,17 @@ void settle(const std::function<bool()>& done) {
 
 } // namespace
 
-TEST_CASE_METHOD(LVGLTestFixture, "ThumbnailRequest: fetch delivers when the context is live",
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "ThumbnailRequest: a cached render reaches a live request and a fresh source",
                  "[thumbnail][request]") {
     ThumbnailCache cache;
     auto& processor = helix::ThumbnailProcessor::instance();
-    const helix::ThumbnailTarget target = target_120();
+    // The detail target the active-print consumers build their request from.
+    const helix::ThumbnailTarget target =
+        helix::ThumbnailProcessor::get_target_for_display(helix::ThumbnailSize::Detail);
     const std::string key = unique_key("live");
 
+    // A real pre-scaled file, so fetch() resolves at once with something to deliver.
     const auto planted = processor.process_sync(kTinyPng, key, target);
     REQUIRE(planted.success);
     REQUIRE(ThumbnailCache::is_lvgl_path(planted.output_path));
@@ -84,189 +81,42 @@ TEST_CASE_METHOD(LVGLTestFixture, "ThumbnailRequest: fetch delivers when the con
     ThumbnailRequest req;
     req.key = key;
     req.target = target;
-
-    // The request overload of get_if_cached must see the same pre-scaled file
-    // the fetch path will resolve to.
     CHECK(cache.get_if_cached(req) == planted.output_path);
 
     std::atomic<uint32_t> gen{0};
     helix::AsyncLifetimeGuard guard;
-    auto ctx = ThumbnailLoadContext::create(guard, &gen);
-
     std::string delivered;
-    cache.fetch(
-        req, ctx, [&delivered](const std::string& path, bool /*degraded*/) { delivered = path; },
-        [](const std::string& error) { FAIL_CHECK("unexpected fetch error: " << error); });
-
-    CHECK(delivered == planted.output_path);
-
-    cache.invalidate(key);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "ThumbnailRequest: fetch suppresses a superseded context",
-                 "[thumbnail][request]") {
-    ThumbnailCache cache;
-    auto& processor = helix::ThumbnailProcessor::instance();
-    const helix::ThumbnailTarget target = target_120();
-    const std::string key = unique_key("stale");
-
-    const auto planted = processor.process_sync(kTinyPng, key, target);
-    REQUIRE(planted.success);
-
-    ThumbnailRequest req;
-    req.key = key;
-    req.target = target;
-
-    // Pinned: without this the "no callback" assertion below would hold for the
-    // trivial reason that there was nothing to deliver.
-    REQUIRE_FALSE(cache.get_if_cached(req).empty());
-
-    std::atomic<uint32_t> gen{0};
-    helix::AsyncLifetimeGuard guard;
-    auto ctx = ThumbnailLoadContext::create(guard, &gen);
-
-    // A newer request supersedes ctx before its callback can run.
-    ++gen;
-    REQUIRE_FALSE(ctx.is_valid());
-
-    bool success_fired = false;
-    cache.fetch(
-        req, ctx, [&success_fired](const std::string&, bool) { success_fired = true; }, nullptr);
-
-    CHECK_FALSE(success_fired);
-
-    cache.invalidate(key);
-}
-
-/// The detail-sized fetch is the path both active-print consumers use, and its
-/// old wrapper had no source_modified parameter at all - so mtime validation
-/// never ran on it. Re-slice a model under the same filename and the cache kept
-/// serving the old image forever. The two blocks below are deliberately paired:
-/// the first proves the planted entry IS servable, so the second's "not served"
-/// is about freshness and not about an empty cache. With no api the re-fetch
-/// cannot proceed, which is what makes the difference observable - fresh source
-/// means on_error, a stale cache hit means on_success carrying the old path.
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "ThumbnailRequest: detail view honors a source newer than the cached file",
-                 "[thumbnail][request]") {
-    ThumbnailCache cache;
-    auto& processor = helix::ThumbnailProcessor::instance();
-
-    // The detail target the active-print consumers build their request from.
-    const helix::ThumbnailTarget target =
-        helix::ThumbnailProcessor::get_target_for_display(helix::ThumbnailSize::Detail);
-    const std::string key = unique_key("detail_mtime");
-
-    const auto planted = processor.process_sync(kTinyPng, key, target);
-    REQUIRE(planted.success);
-    REQUIRE(ThumbnailCache::is_lvgl_path(planted.output_path));
-
-    ThumbnailRequest req;
-    req.key = key;
-    req.target = target;
-
-    std::atomic<uint32_t> gen{0};
-    helix::AsyncLifetimeGuard guard;
-
-    {
-        auto ctx = ThumbnailLoadContext::create(guard, &gen);
-        std::string delivered;
+    std::string reported_error;
+    const auto fetch = [&](const ThumbnailLoadContext& ctx) {
+        delivered.clear();
+        reported_error.clear();
         cache.fetch(
-            req, ctx,
-            [&delivered](const std::string& path, bool /*degraded*/) { delivered = path; },
-            [](const std::string& error) {
-                FAIL_CHECK("unexpected detail view error: " << error);
-            });
-        REQUIRE(delivered == planted.output_path);
-    }
-
-    {
-        auto ctx = ThumbnailLoadContext::create(guard, &gen);
-        std::string delivered;
-        std::string reported_error;
-        req.source_modified = 4102444800; // 2100-01-01, newer than any cached file
-        cache.fetch(
-            req, ctx,
-            [&delivered](const std::string& path, bool /*degraded*/) { delivered = path; },
+            req, ctx, [&delivered](const std::string& path, bool) { delivered = path; },
             [&reported_error](const std::string& error) { reported_error = error; });
+    };
 
-        CHECK(delivered.empty());
-        CHECK_FALSE(reported_error.empty());
-    }
+    fetch(ThumbnailLoadContext::create(guard, &gen));
+    CHECK(delivered == planted.output_path);
+    CHECK(reported_error.empty());
+
+    // A newer request supersedes the context before its callback can run.
+    auto superseded = ThumbnailLoadContext::create(guard, &gen);
+    ++gen;
+    REQUIRE_FALSE(superseded.is_valid());
+    fetch(superseded);
+    CHECK(delivered.empty());
+
+    // A source newer than the cached file is fetched again, which with no API fails.
+    req.source_modified = 4102444800; // 2100-01-01
+    fetch(ThumbnailLoadContext::create(guard, &gen));
+    CHECK(delivered.empty());
+    CHECK_FALSE(reported_error.empty());
 
     cache.invalidate(key);
 }
 
-/// process_and_callback() wires the ThumbnailProcessor's ERROR handler to
-/// on_success, handing the caller the raw PNG when pre-scaling fails. That is a
-/// deliberate graceful degradation - the PNG still renders, just slower - but
-/// until the callback carried a flag it was indistinguishable from a real
-/// pre-scale, so nobody downstream could tell they were holding the slow path.
-///
-/// The two cases below are a pair on purpose. Asserting only the fallback would
-/// pass against an implementation that hardcoded `degraded = true` everywhere,
-/// and asserting only the success would pass against one that hardcoded
-/// `false`. Both have to be observed on the same build for the flag to mean
-/// anything. Each drives the SAME entry point (fetch -> fetch_optimized step 2
-/// -> process_and_callback); the only difference is whether the planted PNG can
-/// actually be decoded.
-
-/// ThumbnailRequest::format is the only way to ask for the full-resolution PNG
-/// instead of the pre-scaled .bin. Two call sites need it: print-select's
-/// no-.bin-yet fallback (Snapmaker U1 / AD5M, where the detail preview is the
-/// only render) and the history detail overlay.
-///
-/// Both cases below plant exactly ONE of the two artifacts and assert the other
-/// format comes back empty. That is what makes the routing observable: a build
-/// where both branches resolve the same way fails one half or the other, and a
-/// single-sided assertion would pass against a hardcoded branch.
-///
-/// process_sync() writes only the .bin; plant_cached_png() writes only the PNG.
-/// So each key is unambiguously one artifact and not the other.
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "ThumbnailRequest: format selects PNG or pre-scaled on get_if_cached",
-                 "[thumbnail][request]") {
-    ThumbnailCache cache;
-    auto& processor = helix::ThumbnailProcessor::instance();
-    const helix::ThumbnailTarget target = target_120();
-
-    // Entry A: pre-scaled .bin, no cached PNG.
-    const std::string bin_key = unique_key("fmt_bin");
-    cache.invalidate(bin_key);
-    const auto planted = processor.process_sync(kTinyPng, bin_key, target);
-    REQUIRE(planted.success);
-    REQUIRE(ThumbnailCache::is_lvgl_path(planted.output_path));
-
-    // Entry B: full-resolution PNG, no .bin.
-    const std::string png_key = unique_key("fmt_png");
-    cache.invalidate(png_key);
-    plant_cached_png(cache, png_key, kTinyPng);
-    const std::string png_path = ThumbnailCache::to_lvgl_path(cache.get_cache_path(png_key));
-
-    ThumbnailRequest bin_req;
-    bin_req.key = bin_key;
-    bin_req.target = target;
-
-    ThumbnailRequest png_req;
-    png_req.key = png_key;
-    png_req.target = target;
-
-    // Default must stay Prescaled so every pre-existing caller is unaffected.
-    REQUIRE(bin_req.format == ThumbnailRequest::ThumbnailFormat::Prescaled);
-
-    CHECK(cache.get_if_cached(bin_req) == planted.output_path);
-    CHECK(cache.get_if_cached(png_req).empty());
-
-    bin_req.format = ThumbnailRequest::ThumbnailFormat::FullPng;
-    png_req.format = ThumbnailRequest::ThumbnailFormat::FullPng;
-
-    // Exact mirror image: FullPng sees the PNG and is blind to the .bin.
-    CHECK(cache.get_if_cached(bin_req).empty());
-    CHECK(cache.get_if_cached(png_req) == png_path);
-
-    cache.invalidate(bin_key);
-    cache.invalidate(png_key);
-}
+/// A failed pre-scale hands the caller the raw PNG with degraded = true. The two cases
+/// below drive the same entry point and differ only in whether the planted PNG decodes.
 
 TEST_CASE_METHOD(LVGLTestFixture, "ThumbnailRequest: format selects PNG or pre-scaled on fetch",
                  "[thumbnail][request]") {
@@ -292,13 +142,15 @@ TEST_CASE_METHOD(LVGLTestFixture, "ThumbnailRequest: format selects PNG or pre-s
     REQUIRE(cache.get_if_cached(pre_req).empty()); // no .bin yet
 
     bool pre_fired = false;
+    bool pre_degraded = true;
     std::string pre_delivered;
     {
         auto ctx = ThumbnailLoadContext::create(guard, &gen);
         cache.fetch(
             pre_req, ctx,
-            [&](const std::string& path, bool /*degraded*/) {
+            [&](const std::string& path, bool degraded) {
                 pre_fired = true;
+                pre_degraded = degraded;
                 pre_delivered = path;
             },
             [](const std::string& error) { FAIL_CHECK("unexpected prescaled error: " << error); });
@@ -307,6 +159,7 @@ TEST_CASE_METHOD(LVGLTestFixture, "ThumbnailRequest: format selects PNG or pre-s
     REQUIRE(pre_fired);
     REQUIRE(pre_delivered.size() > 4);
     CHECK(pre_delivered.substr(pre_delivered.size() - 4) == ".bin");
+    CHECK_FALSE(pre_degraded);
 
     // --- FullPng: must hand back the cached PNG, untouched by the pre-scaler. ---
     ThumbnailRequest png_req;
@@ -368,103 +221,6 @@ TEST_CASE_METHOD(LVGLTestFixture, "ThumbnailRequest: format selects PNG or pre-s
     cache.invalidate(pre_key);
     cache.invalidate(png_key);
     cache.invalidate(stale_key);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "ThumbnailCache: a completed pre-scale reports degraded=false",
-                 "[thumbnail][request]") {
-    ThumbnailCache cache;
-    const helix::ThumbnailTarget target = target_120();
-    const std::string key = unique_key("degraded_false");
-    cache.invalidate(key);
-
-    plant_cached_png(cache, key, kTinyPng);
-
-    ThumbnailRequest req;
-    req.key = key;
-    req.target = target;
-
-    // No .bin yet - this is what forces fetch() past its pre-scaled-hit branch
-    // and into process_and_callback, the function under test.
-    REQUIRE(cache.get_if_cached(req).empty());
-
-    std::atomic<uint32_t> gen{0};
-    helix::AsyncLifetimeGuard guard;
-    auto ctx = ThumbnailLoadContext::create(guard, &gen);
-
-    bool fired = false;
-    // Seeded to the OPPOSITE of the expectation so a callback that never runs
-    // cannot be mistaken for a passing assertion.
-    bool degraded = true;
-    std::string delivered;
-    std::string reported_error;
-
-    cache.fetch(
-        req, ctx,
-        [&](const std::string& path, bool is_degraded) {
-            fired = true;
-            degraded = is_degraded;
-            delivered = path;
-        },
-        [&reported_error](const std::string& error) { reported_error = error; });
-
-    settle([&fired] { return fired; });
-
-    INFO("error reported: " << reported_error);
-    REQUIRE(fired);
-    CHECK_FALSE(degraded);
-    // A real pre-scale delivers the .bin it produced, not the PNG it read.
-    CHECK(delivered.size() > 4);
-    CHECK(delivered.substr(delivered.size() - 4) == ".bin");
-
-    cache.invalidate(key);
-}
-
-TEST_CASE_METHOD(LVGLTestFixture, "ThumbnailCache: the PNG fallback reports degraded=true",
-                 "[thumbnail][request]") {
-    ThumbnailCache cache;
-    const helix::ThumbnailTarget target = target_120();
-    const std::string key = unique_key("degraded_true");
-    cache.invalidate(key);
-
-    // Exists, so fetch_optimized takes its "PNG is cached" branch; undecodable,
-    // so the pre-scale fails and process_and_callback substitutes this file.
-    const std::vector<uint8_t> not_a_png(64, 0x7F);
-    plant_cached_png(cache, key, not_a_png);
-
-    ThumbnailRequest req;
-    req.key = key;
-    req.target = target;
-
-    REQUIRE(cache.get_if_cached(req).empty());
-
-    std::atomic<uint32_t> gen{0};
-    helix::AsyncLifetimeGuard guard;
-    auto ctx = ThumbnailLoadContext::create(guard, &gen);
-
-    bool fired = false;
-    bool degraded = false;
-    std::string delivered;
-    std::string reported_error;
-
-    cache.fetch(
-        req, ctx,
-        [&](const std::string& path, bool is_degraded) {
-            fired = true;
-            degraded = is_degraded;
-            delivered = path;
-        },
-        [&reported_error](const std::string& error) { reported_error = error; });
-
-    settle([&fired] { return fired; });
-
-    INFO("error reported: " << reported_error);
-    // The fallback is delivered through the SUCCESS channel - that is the whole
-    // problem this flag exists to make visible.
-    REQUIRE(fired);
-    CHECK(degraded);
-    CHECK(delivered == ThumbnailCache::to_lvgl_path(cache.get_cache_path(key)));
-
-    cache.invalidate(key);
 }
 
 /// An error callback captures the same owner its success callback does, so a

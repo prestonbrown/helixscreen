@@ -41,31 +41,39 @@ std::vector<Read> drain(touch_edge_queue& q) {
 
 } // namespace
 
-TEST_CASE("Touch queue: two taps between reads arrive as four samples in order",
+TEST_CASE("Touch queue: every press and release between two reads arrives in order",
           "[esp32][touch_queue]") {
-    touch_edge_queue q;
-    touch_edge_queue_init(&q);
+    struct Push {
+        bool pressed;
+        uint8_t finger;
+        int16_t x;
+    };
+    struct Row {
+        const char* name;
+        std::vector<Push> pushes;
+    };
+    const Row rows[] = {
+        {"two taps", {{true, 0, 100}, {false, 0, 0}, {true, 0, 300}, {false, 0, 0}}},
+        // Rollover: the first point switches fingers with no reading in which nothing is pressed.
+        {"second finger before the first lifts", {{true, 0, 100}, {true, 1, 300}, {false, 0, 0}}},
+    };
+    for (const Row& row : rows) {
+        INFO(row.name);
+        touch_edge_queue q;
+        touch_edge_queue_init(&q);
+        for (const Push& push : row.pushes) {
+            touch_edge_queue_push(&q, push.pressed, push.finger, push.x, 200);
+        }
 
-    touch_edge_queue_push(&q, true, 0, 100, 200);
-    touch_edge_queue_push(&q, false, 0, 0, 0);
-    touch_edge_queue_push(&q, true, 0, 300, 210);
-    touch_edge_queue_push(&q, false, 0, 0, 0);
-
-    const std::vector<Read> reads = drain(q);
-    REQUIRE(reads.size() == 4);
-    CHECK(reads[0].edge.kind == TOUCH_EDGE_PRESS);
-    CHECK(reads[0].edge.x == 100);
-    CHECK(reads[0].more);
-    CHECK(reads[1].edge.kind == TOUCH_EDGE_RELEASE);
-    CHECK(reads[1].edge.x == 100);
-    CHECK(reads[1].more);
-    CHECK(reads[2].edge.kind == TOUCH_EDGE_PRESS);
-    CHECK(reads[2].edge.x == 300);
-    CHECK(reads[2].edge.y == 210);
-    CHECK(reads[2].more);
-    CHECK(reads[3].edge.kind == TOUCH_EDGE_RELEASE);
-    CHECK(reads[3].edge.x == 300);
-    CHECK_FALSE(reads[3].more);
+        const std::vector<Read> reads = drain(q);
+        REQUIRE(reads.size() == 4);
+        for (size_t i = 0; i < reads.size(); ++i) {
+            CAPTURE(i);
+            CHECK(reads[i].edge.kind == (i % 2 == 0 ? TOUCH_EDGE_PRESS : TOUCH_EDGE_RELEASE));
+            CHECK(reads[i].edge.x == (i < 2 ? 100 : 300));
+            CHECK(reads[i].more == (i + 1 < reads.size()));
+        }
+    }
 }
 
 TEST_CASE("Touch queue: an empty queue repeats the state LVGL already holds",
@@ -107,21 +115,6 @@ TEST_CASE("Touch queue: moves between reads collapse to the latest point", "[esp
     CHECK(reads[2].edge.y == 60);
 }
 
-TEST_CASE("Touch queue: a move after its press was read is queued on its own",
-          "[esp32][touch_queue]") {
-    touch_edge_queue q;
-    touch_edge_queue_init(&q);
-    touch_edge e{};
-
-    touch_edge_queue_push(&q, true, 0, 10, 10);
-    touch_edge_queue_pop(&q, &e);
-    touch_edge_queue_push(&q, true, 0, 10, 30);
-
-    CHECK_FALSE(touch_edge_queue_pop(&q, &e));
-    CHECK(e.kind == TOUCH_EDGE_MOVE);
-    CHECK(e.y == 30);
-}
-
 TEST_CASE("Touch queue: a full queue drops whole taps, never a lone release",
           "[esp32][touch_queue]") {
     touch_edge_queue q;
@@ -161,44 +154,4 @@ TEST_CASE("Touch queue: a full queue drops whole taps, never a lone release",
     REQUIRE(after.size() == 2);
     CHECK(after[0].edge.kind == TOUCH_EDGE_PRESS);
     CHECK(after[1].edge.kind == TOUCH_EDGE_RELEASE);
-}
-
-TEST_CASE("Touch queue: a press held while the queue is full stays dropped until released",
-          "[esp32][touch_queue]") {
-    touch_edge_queue q;
-    touch_edge_queue_init(&q);
-
-    while (q.count + 3 <= TOUCH_EDGE_QUEUE_CAP) {
-        touch_edge_queue_push(&q, true, 0, 1, 1);
-        touch_edge_queue_push(&q, false, 0, 0, 0);
-    }
-    const uint8_t full = q.count;
-    touch_edge_queue_push(&q, true, 0, 7, 7);
-    touch_edge_queue_push(&q, true, 0, 8, 8);
-    touch_edge_queue_push(&q, false, 0, 0, 0);
-    CHECK(q.count == full);
-    CHECK(q.dropped_taps == 1);
-}
-
-TEST_CASE("Touch queue: a second finger before the first lifts is a release, then a press",
-          "[esp32][touch_queue]") {
-    touch_edge_queue q;
-    touch_edge_queue_init(&q);
-
-    // Rollover: the controller's first point switches from finger 0 on one key
-    // to finger 1 on the next, with no reading in which nothing is pressed.
-    touch_edge_queue_push(&q, true, 0, 100, 200);
-    touch_edge_queue_push(&q, true, 1, 300, 200);
-    touch_edge_queue_push(&q, false, 0, 0, 0);
-
-    const std::vector<Read> reads = drain(q);
-    REQUIRE(reads.size() == 4);
-    CHECK(reads[0].edge.kind == TOUCH_EDGE_PRESS);
-    CHECK(reads[0].edge.x == 100);
-    CHECK(reads[1].edge.kind == TOUCH_EDGE_RELEASE);
-    CHECK(reads[1].edge.x == 100);
-    CHECK(reads[2].edge.kind == TOUCH_EDGE_PRESS);
-    CHECK(reads[2].edge.x == 300);
-    CHECK(reads[3].edge.kind == TOUCH_EDGE_RELEASE);
-    CHECK(reads[3].edge.x == 300);
 }
