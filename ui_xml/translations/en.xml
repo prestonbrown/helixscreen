@@ -3079,6 +3079,7 @@
   <translation tag="Listen to all theme sounds" en="Listen to all theme sounds"/>
   <translation tag="Listening" en="Listening"/>
   <translation tag="Listening to the room" en="Listening to the room"/>
+  <translation tag="Live" en="Live"/>
   <translation tag="Live Z-offset, with baby steps and Save" en="Live Z-offset, with baby steps and Save"/>
   <translation tag="Live now, until Klipper restarts" en="Live now, until Klipper restarts"/>
   <translation tag="Live view from your webcam" en="Live view from your webcam"/>
@@ -5229,6 +5230,8 @@
   <translation tag="Snapmaker SnapSwap" en="Snapmaker SnapSwap"/>
   <translation tag="Snapmaker U1" en="Snapmaker U1"/>
   <translation tag="Snapshot only" en="Snapshot only"/>
+  <translation tag="Snapshots, 2 per second" en="Snapshots, 2 per second"/>
+  <translation tag="Snapshots, every %d s" en="Snapshots, every %d s"/>
   <translation tag="Soak" en="Soak"/>
   <translation tag="Soaking hot enough to melt what is left in the nozzle." en="Soaking hot enough to melt what is left in the nozzle."/>
   <translation tag="Soft" en="Soft"/>
@@ -6158,6 +6161,8 @@
   <translation tag="This calibration cannot run on this printer." en="This calibration cannot run on this printer."/>
   <translation tag="This calibration is not available on this printer" en="This calibration is not available on this printer"/>
   <translation tag="This calibration uses the paper friction method to set your Z-offset." en="This calibration uses the paper friction method to set your Z-offset."/>
+  <translation tag="This camera sends %s video, which HelixScreen can&apos;t play, so it shows snapshots." en="This camera sends %s video, which HelixScreen can&apos;t play, so it shows snapshots."/>
+  <translation tag="This camera&apos;s video type isn&apos;t supported, so it shows snapshots." en="This camera&apos;s video type isn&apos;t supported, so it shows snapshots."/>
   <translation tag="This cannot be undone." en="This cannot be undone."/>
   <translation tag="This channel offers v{}, older than the installed v{}. Anything added since then will be removed." en="This channel offers v{}, older than the installed v{}. Anything added since then will be removed."/>
   <translation tag="This check reads the accelerometer directly, so HelixScreen must run on the printer&apos;s own computer." en="This check reads the accelerometer directly, so HelixScreen must run on the printer&apos;s own computer."/>

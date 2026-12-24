@@ -3265,6 +3265,7 @@ translations:
   Listen to all theme sounds: Alle themageluiden beluisteren
   Listening: Luisteren
   Listening to the room: Luistert naar de ruimte
+  "Live": "Live"
   Live Z-offset, with baby steps and Save: Live Z-offset, met babysteps en Opslaan
   Live now, until Klipper restarts: Nu actief, tot Klipper herstart
   Live view from your webcam: Livebeeld van je webcam
@@ -5473,6 +5474,8 @@ translations:
   Snapmaker SnapSwap: Snapmaker SnapSwap
   Snapmaker U1: Snapmaker U1
   Snapshot only: Alleen momentopname
+  "Snapshots, 2 per second": "Momentopnamen, 2 per seconde"
+  "Snapshots, every %d s": "Momentopnamen, elke %d s"
   Soak: Doorwarmen
   Soaking hot enough to melt what is left in the nozzle.: Doorwarmen tot heet genoeg om de resten in de nozzle te smelten.
   Soft: Zacht
@@ -6459,6 +6462,8 @@ translations:
   This calibration cannot run on this printer.: Deze kalibratie kan niet op deze printer draaien.
   This calibration is not available on this printer: Deze kalibratie is niet beschikbaar op deze printer
   This calibration uses the paper friction method to set your Z-offset.: Deze kalibratie gebruikt de papiermethode om je Z-offset in te stellen.
+  "This camera sends %s video, which HelixScreen can't play, so it shows snapshots.": "Deze camera stuurt %s-video, die HelixScreen niet kan afspelen, dus toont hij momentopnamen."
+  "This camera's video type isn't supported, so it shows snapshots.": "Het videotype van deze camera wordt niet ondersteund, dus toont hij momentopnamen."
   This cannot be undone.: Dit kan niet ongedaan worden gemaakt.
   This channel offers v{}, older than the installed v{}. Anything added since then will be removed.: Dit kanaal biedt v{}, ouder dan de geïnstalleerde v{}. Alles wat sindsdien is toegevoegd, wordt verwijderd.
   This check reads the accelerometer directly, so HelixScreen must run on the printer's own computer.: Deze controle leest de accelerometer direct uit, dus HelixScreen moet op de computer van de printer zelf draaien.

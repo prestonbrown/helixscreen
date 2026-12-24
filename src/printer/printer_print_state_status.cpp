@@ -266,6 +266,12 @@ bool PrinterPrintState::apply_print_job_state(const nlohmann::json& status,
         reconcile_preparing();
     }
 
+    // A real print_stats.state frame, even one that repeats the state: this is
+    // the proof the camera pacing needs, and publish_lifecycle_state() runs
+    // only on a change.
+    status_proven_.store(true, std::memory_order_relaxed);
+    refresh_idle_proof(lv_subject_get_int(&machine_motion_blocked_) != 0);
+
     // Update string subject AFTER enum so observers see consistent state
     // (PrintSelectPanel observes print_state_ string but reads print_state_enum_)
     if (strcmp(lv_subject_get_string(&print_state_), state_str.c_str()) != 0) {

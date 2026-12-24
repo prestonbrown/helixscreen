@@ -329,6 +329,8 @@ MoonrakerManager::connection_callbacks() {
     helix::SharedCallback<void()> on_disconnected = [client, alive, tok]() {
         if (!alive->load())
             return;
+        // Nothing reported since the drop proves the printer idle.
+        get_printer_state().mark_status_unproven();
         // Disconnected - state changes are handled via notification queue.
         // A refused connect to this machine's Moonraker over loopback may mean it
         // listens only on the LAN address; the main thread checks and falls back.
@@ -367,6 +369,10 @@ void MoonrakerManager::process_notifications() {
             spdlog::trace("[MoonrakerManager] Processing connection state change: {}",
                           messages[new_state]);
             get_printer_state().set_printer_connection_state(new_state, messages[new_state]);
+            // Frames queued before this edge were sent by the link that just ended.
+            if (new_state != static_cast<int>(ConnectionState::CONNECTED)) {
+                get_printer_state().mark_status_unproven();
+            }
 
             // Subscribe to power device events as soon as WebSocket connects.
             // Power devices are Moonraker-managed and don't need Klipper.

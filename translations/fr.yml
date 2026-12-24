@@ -3243,6 +3243,7 @@ translations:
   Listen to all theme sounds: Écouter tous les sons du thème
   Listening: 'À l''écoute'
   Listening to the room: 'À l''écoute de la pièce'
+  "Live": "En direct"
   Live Z-offset, with baby steps and Save: Z-Offset en direct, avec micro-pas et Enregistrer
   Live now, until Klipper restarts: "Actif maintenant, jusqu'au redémarrage de Klipper"
   Live view from your webcam: Vue en direct de votre webcam
@@ -5383,6 +5384,8 @@ translations:
   Snapmaker SnapSwap: Snapmaker SnapSwap
   Snapmaker U1: Snapmaker U1
   Snapshot only: Instantané seulement
+  "Snapshots, 2 per second": "Instantanés, 2 par seconde"
+  "Snapshots, every %d s": "Instantanés, toutes les %d s"
   Soak: "Maintien"
   Soaking hot enough to melt what is left in the nozzle.: "Maintien assez chaud pour faire fondre ce qui reste dans la buse."
   Soft: Doux
@@ -6372,6 +6375,8 @@ translations:
   This calibration cannot run on this printer.: "Cette calibration ne peut pas s'exécuter sur cette imprimante."
   This calibration is not available on this printer: "Cette calibration n'est pas disponible sur cette imprimante"
   This calibration uses the paper friction method to set your Z-offset.: Cette calibration utilise la méthode de friction du papier pour définir votre Z-offset.
+  "This camera sends %s video, which HelixScreen can't play, so it shows snapshots.": "Cette caméra envoie de la vidéo %s, que HelixScreen ne peut pas lire, elle affiche donc des instantanés."
+  "This camera's video type isn't supported, so it shows snapshots.": "Le type de vidéo de cette caméra n'est pas pris en charge, elle affiche donc des instantanés."
   This cannot be undone.: Cette action est irréversible.
   This channel offers v{}, older than the installed v{}. Anything added since then will be removed.: 'Ce canal propose la v{}, plus ancienne que la v{} installée. Tout ce qui a été ajouté depuis sera supprimé.'
   This check reads the accelerometer directly, so HelixScreen must run on the printer's own computer.: 'Cette vérification lit directement l''accéléromètre, HelixScreen doit donc tourner sur l''ordinateur de l''imprimante elle-même.'

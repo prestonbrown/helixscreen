@@ -189,6 +189,10 @@ class PrinterState {
      */
     void clear_printer_data();
 
+    /// Forget that the printer was reported idle until its next print_stats frame
+    /// (see PrinterPrintState::idle_proven_any_thread()). Any thread.
+    void mark_status_unproven();
+
     /**
      * @brief Update state from raw status data
      *

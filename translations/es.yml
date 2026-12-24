@@ -3222,6 +3222,7 @@ translations:
   Listen to all theme sounds: Escucha todos los sonidos del tema
   Listening: 'Escuchando'
   Listening to the room: 'Escuchando el entorno'
+  "Live": "En vivo"
   Live Z-offset, with baby steps and Save: Z-Offset en vivo, con pasos finos y Guardar
   Live now, until Klipper restarts: "Activo ahora, hasta que Klipper se reinicie"
   Live view from your webcam: Vista en vivo de tu webcam
@@ -5378,6 +5379,8 @@ translations:
   Snapmaker SnapSwap: Snapmaker SnapSwap
   Snapmaker U1: Snapmaker U1
   Snapshot only: Solo instantánea
+  "Snapshots, 2 per second": "Instantáneas, 2 por segundo"
+  "Snapshots, every %d s": "Instantáneas, cada %d s"
   Soak: "Remojo"
   Soaking hot enough to melt what is left in the nozzle.: "Remojo a temperatura suficiente para fundir lo que queda en la boquilla."
   Soft: Suave
@@ -6369,6 +6372,8 @@ translations:
   This calibration cannot run on this printer.: "Esta calibración no puede ejecutarse en esta impresora."
   This calibration is not available on this printer: "Esta calibración no está disponible en esta impresora"
   This calibration uses the paper friction method to set your Z-offset.: Esta calibración usa el método de fricción de papel para establecer su Z-offset.
+  "This camera sends %s video, which HelixScreen can't play, so it shows snapshots.": "Esta cámara envía vídeo %s, que HelixScreen no puede reproducir, así que muestra instantáneas."
+  "This camera's video type isn't supported, so it shows snapshots.": "El tipo de vídeo de esta cámara no es compatible, así que muestra instantáneas."
   This cannot be undone.: Esta acción no se puede deshacer.
   This channel offers v{}, older than the installed v{}. Anything added since then will be removed.: 'Este canal ofrece la v{}, anterior a la v{} instalada. Todo lo añadido desde entonces se eliminará.'
   This check reads the accelerometer directly, so HelixScreen must run on the printer's own computer.: 'Esta comprobación lee el acelerómetro directamente, por lo que HelixScreen debe ejecutarse en el propio ordenador de la impresora.'

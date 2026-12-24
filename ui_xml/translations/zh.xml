@@ -3079,6 +3079,7 @@
   <translation tag="Listen to all theme sounds" zh="试听所有主题声音"/>
   <translation tag="Listening" zh="正在聆听"/>
   <translation tag="Listening to the room" zh="正在聆听环境声音"/>
+  <translation tag="Live" zh="实时"/>
   <translation tag="Live Z-offset, with baby steps and Save" zh="实时 Z 偏移，支持微调与保存"/>
   <translation tag="Live now, until Klipper restarts" zh="立即生效，直到 Klipper 重启"/>
   <translation tag="Live view from your webcam" zh="摄像头实时画面"/>
@@ -5229,6 +5230,8 @@
   <translation tag="Snapmaker SnapSwap" zh="Snapmaker SnapSwap"/>
   <translation tag="Snapmaker U1" zh="Snapmaker U1"/>
   <translation tag="Snapshot only" zh="仅快照"/>
+  <translation tag="Snapshots, 2 per second" zh="快照，每秒 2 张"/>
+  <translation tag="Snapshots, every %d s" zh="快照，每 %d 秒"/>
   <translation tag="Soak" zh="保温"/>
   <translation tag="Soaking hot enough to melt what is left in the nozzle." zh="保温到足以熔化喷嘴内的残留物。"/>
   <translation tag="Soft" zh="柔和"/>
@@ -6158,6 +6161,8 @@
   <translation tag="This calibration cannot run on this printer." zh="此校准无法在这台打印机上运行。"/>
   <translation tag="This calibration is not available on this printer" zh="此校准在这台打印机上不可用"/>
   <translation tag="This calibration uses the paper friction method to set your Z-offset." zh="此校准使用纸张摩擦法设置 Z 偏移。"/>
+  <translation tag="This camera sends %s video, which HelixScreen can&apos;t play, so it shows snapshots." zh="此摄像头发送的是 HelixScreen 无法播放的 %s 视频，因此显示快照。"/>
+  <translation tag="This camera&apos;s video type isn&apos;t supported, so it shows snapshots." zh="此摄像头的视频类型不受支持，因此显示快照。"/>
   <translation tag="This cannot be undone." zh="此操作无法撤销。"/>
   <translation tag="This channel offers v{}, older than the installed v{}. Anything added since then will be removed." zh="此通道提供 v{}，早于已安装的 v{}。此后新增的内容都将被移除。"/>
   <translation tag="This check reads the accelerometer directly, so HelixScreen must run on the printer&apos;s own computer." zh="此检查直接读取加速度传感器，因此 HelixScreen 必须运行在打印机自身的计算机上。"/>

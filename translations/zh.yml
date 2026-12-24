@@ -3222,6 +3222,7 @@ translations:
   Listen to all theme sounds: 试听所有主题声音
   Listening: '正在聆听'
   Listening to the room: '正在聆听环境声音'
+  "Live": "实时"
   Live Z-offset, with baby steps and Save: 实时 Z 偏移，支持微调与保存
   Live now, until Klipper restarts: "立即生效，直到 Klipper 重启"
   Live view from your webcam: 摄像头实时画面
@@ -5378,6 +5379,8 @@ translations:
   Snapmaker SnapSwap: Snapmaker SnapSwap
   Snapmaker U1: Snapmaker U1
   Snapshot only: 仅快照
+  "Snapshots, 2 per second": "快照，每秒 2 张"
+  "Snapshots, every %d s": "快照，每 %d 秒"
   Soak: "保温"
   Soaking hot enough to melt what is left in the nozzle.: "保温到足以熔化喷嘴内的残留物。"
   Soft: 柔和
@@ -6369,6 +6372,8 @@ translations:
   This calibration cannot run on this printer.: "此校准无法在这台打印机上运行。"
   This calibration is not available on this printer: "此校准在这台打印机上不可用"
   This calibration uses the paper friction method to set your Z-offset.: 此校准使用纸张摩擦法设置 Z 偏移。
+  "This camera sends %s video, which HelixScreen can't play, so it shows snapshots.": "此摄像头发送的是 HelixScreen 无法播放的 %s 视频，因此显示快照。"
+  "This camera's video type isn't supported, so it shows snapshots.": "此摄像头的视频类型不受支持，因此显示快照。"
   This cannot be undone.: 此操作无法撤销。
   This channel offers v{}, older than the installed v{}. Anything added since then will be removed.: '此通道提供 v{}，早于已安装的 v{}。此后新增的内容都将被移除。'
   This check reads the accelerometer directly, so HelixScreen must run on the printer's own computer.: '此检查直接读取加速度传感器，因此 HelixScreen 必须运行在打印机自身的计算机上。'

@@ -3199,6 +3199,7 @@ translations:
   Listen to all theme sounds: Listen to all theme sounds
   Listening: Listening
   Listening to the room: Listening to the room
+  Live: Live
   Live Z-offset, with baby steps and Save: Live Z-offset, with baby steps and Save
   Live now, until Klipper restarts: Live now, until Klipper restarts
   Live view from your webcam: Live view from your webcam
@@ -5354,6 +5355,8 @@ translations:
   Snapmaker SnapSwap: Snapmaker SnapSwap
   Snapmaker U1: Snapmaker U1
   Snapshot only: Snapshot only
+  Snapshots, 2 per second: Snapshots, 2 per second
+  Snapshots, every %d s: Snapshots, every %d s
   Soak: Soak
   Soaking hot enough to melt what is left in the nozzle.: Soaking hot enough to melt what is left in the nozzle.
   Soft: Soft
@@ -6331,6 +6334,8 @@ translations:
   This calibration cannot run on this printer.: This calibration cannot run on this printer.
   This calibration is not available on this printer: This calibration is not available on this printer
   This calibration uses the paper friction method to set your Z-offset.: This calibration uses the paper friction method to set your Z-offset.
+  This camera sends %s video, which HelixScreen can't play, so it shows snapshots.: This camera sends %s video, which HelixScreen can't play, so it shows snapshots.
+  This camera's video type isn't supported, so it shows snapshots.: This camera's video type isn't supported, so it shows snapshots.
   This cannot be undone.: This cannot be undone.
   This channel offers v{}, older than the installed v{}. Anything added since then will be removed.: This channel offers v{}, older than the installed v{}. Anything added since then will be removed.
   This check reads the accelerometer directly, so HelixScreen must run on the printer's own computer.: This check reads the accelerometer directly, so HelixScreen must run on the printer's own computer.

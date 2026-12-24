@@ -3079,6 +3079,7 @@
   <translation tag="Listen to all theme sounds" nl="Alle themageluiden beluisteren"/>
   <translation tag="Listening" nl="Luisteren"/>
   <translation tag="Listening to the room" nl="Luistert naar de ruimte"/>
+  <translation tag="Live" nl="Live"/>
   <translation tag="Live Z-offset, with baby steps and Save" nl="Live Z-offset, met babysteps en Opslaan"/>
   <translation tag="Live now, until Klipper restarts" nl="Nu actief, tot Klipper herstart"/>
   <translation tag="Live view from your webcam" nl="Livebeeld van je webcam"/>
@@ -5229,6 +5230,8 @@
   <translation tag="Snapmaker SnapSwap" nl="Snapmaker SnapSwap"/>
   <translation tag="Snapmaker U1" nl="Snapmaker U1"/>
   <translation tag="Snapshot only" nl="Alleen momentopname"/>
+  <translation tag="Snapshots, 2 per second" nl="Momentopnamen, 2 per seconde"/>
+  <translation tag="Snapshots, every %d s" nl="Momentopnamen, elke %d s"/>
   <translation tag="Soak" nl="Doorwarmen"/>
   <translation tag="Soaking hot enough to melt what is left in the nozzle." nl="Doorwarmen tot heet genoeg om de resten in de nozzle te smelten."/>
   <translation tag="Soft" nl="Zacht"/>
@@ -6158,6 +6161,8 @@
   <translation tag="This calibration cannot run on this printer." nl="Deze kalibratie kan niet op deze printer draaien."/>
   <translation tag="This calibration is not available on this printer" nl="Deze kalibratie is niet beschikbaar op deze printer"/>
   <translation tag="This calibration uses the paper friction method to set your Z-offset." nl="Deze kalibratie gebruikt de papiermethode om je Z-offset in te stellen."/>
+  <translation tag="This camera sends %s video, which HelixScreen can&apos;t play, so it shows snapshots." nl="Deze camera stuurt %s-video, die HelixScreen niet kan afspelen, dus toont hij momentopnamen."/>
+  <translation tag="This camera&apos;s video type isn&apos;t supported, so it shows snapshots." nl="Het videotype van deze camera wordt niet ondersteund, dus toont hij momentopnamen."/>
   <translation tag="This cannot be undone." nl="Dit kan niet ongedaan worden gemaakt."/>
   <translation tag="This channel offers v{}, older than the installed v{}. Anything added since then will be removed." nl="Dit kanaal biedt v{}, ouder dan de geïnstalleerde v{}. Alles wat sindsdien is toegevoegd, wordt verwijderd."/>
   <translation tag="This check reads the accelerometer directly, so HelixScreen must run on the printer&apos;s own computer." nl="Deze controle leest de accelerometer direct uit, dus HelixScreen moet op de computer van de printer zelf draaien."/>
