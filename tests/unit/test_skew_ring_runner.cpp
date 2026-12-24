@@ -321,6 +321,8 @@ TEST_CASE_METHOD(SkewFixture, "skew ring: a canceled or refused print says why",
         CHECK(runner->stage() == SkewRingStage::Setup);
         CHECK(text("skew_ring_error") == "The ring print was canceled.");
         CHECK_FALSE(runner->current());
+        // The file's own restore is at its end, which a canceled print never reaches.
+        CHECK(client.last_send_script() == "SET_VELOCITY_LIMIT ACCEL=10000.0");
     }
     SECTION("failed returns to setup") {
         start_print();

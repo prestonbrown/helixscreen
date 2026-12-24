@@ -656,6 +656,7 @@ void SkewRingRunner::begin_print() {
     }
     printing_ring_ = ring;
     printing_material_ = job.machine.material;
+    printing_max_accel_ = 0.0;
     set_stage(SkewRingStage::Preparing);
 
     IMoonrakerAPI* api = get_moonraker_api();
@@ -670,6 +671,7 @@ void SkewRingRunner::begin_print() {
                             if (gen == print_gen_ && stage_ == SkewRingStage::Preparing) {
                                 auto limited = job;
                                 limited.max_accel_mm_s2 = limits.max_accel;
+                                printing_max_accel_ = limits.max_accel;
                                 write_print(limited, ring, dir);
                             }
                         }),
@@ -785,6 +787,20 @@ void SkewRingRunner::fail_print(const std::string& reason) {
     set_stage(SkewRingStage::Failed);
 }
 
+void SkewRingRunner::put_back_max_accel() {
+    IMoonrakerAPI* api = get_moonraker_api();
+    if (!api || printing_max_accel_ <= 0.0) {
+        return;
+    }
+    MachineLimits limits;
+    limits.max_accel = printing_max_accel_;
+    api->advanced().set_machine_limits(
+        limits, []() {},
+        [](const MoonrakerError& err) {
+            spdlog::warn("[SkewRing] Could not put the acceleration limit back: {}", err.message);
+        });
+}
+
 void SkewRingRunner::delete_uploaded_file() {
     IMoonrakerAPI* api = get_moonraker_api();
     if (!api) {
@@ -826,6 +842,7 @@ void SkewRingRunner::on_print_state(PrintJobState job) {
     print_state_observer_.reset();
     delete_uploaded_file();
     if (job != PrintJobState::COMPLETE) {
+        put_back_max_accel();
         error_text_ = job == PrintJobState::CANCELLED ? lv_tr("The ring print was canceled.")
                                                       : lv_tr("The ring print failed.");
         set_stage(SkewRingStage::Setup);

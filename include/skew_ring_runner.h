@@ -211,6 +211,8 @@ class SkewRingRunner {
     void start_uploaded_print();
     void fail_print(const std::string& reason);
     void delete_uploaded_file();
+    /// The print file puts the limit back at its end, which a print cut short never reaches.
+    void put_back_max_accel();
     void watch_job();
     void on_print_state(PrintJobState state);
     void begin_cooling();
@@ -263,6 +265,8 @@ class SkewRingRunner {
     /// The ring and material of the print under way.
     int printing_ring_ = skew_ring::kRingSizesMm[0];
     std::string printing_material_;
+    /// The printer's own acceleration limit, read before the print; 0 when unknown.
+    double printing_max_accel_ = 0.0;
     bool saw_printing_ = false;
     /// The record changed since the last load() was asked for.
     bool changed_ = false;
