@@ -209,6 +209,7 @@ void SpoolmanPanel::register_callbacks() {}
 lv_obj_t* SpoolmanPanel::create(lv_obj_t*) {
     return nullptr;
 }
+void SpoolmanPanel::before_show() {}
 void SpoolmanPanel::on_activate() {}
 void SpoolmanPanel::on_deactivating(DeactivateReason) {}
 void SpoolmanPanel::on_ui_destroyed() {}
