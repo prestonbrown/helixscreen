@@ -26,6 +26,7 @@
 #include "moonraker_api.h"
 #include "moonraker_client_mock.h"
 #include "post_op_cooldown_manager.h"
+#include "printer_calibration_state.h"
 #include "printer_discovery.h"
 #include "printer_print_state.h"
 #include "printer_state.h"
@@ -214,8 +215,7 @@ TEST_CASE_METHOD(ManualLoadFixture, "manual load refusal: read off the live prin
 TEST_CASE_METHOD(ManualLoadFixture, "manual load: heat, push, feed, more, Done, in that order",
                  "[manual_load]") {
     begin_at_push();
-    // Heat went through TemperatureController; nothing moved while it heated.
-    CHECK(count(kHeatLoad) == 1);
+    CHECK(count(kHeatLoad) == 1); // nothing moved while it heated
     CHECK(api->extrusions.empty());
     CHECK(heater->get().holding());
 
@@ -267,6 +267,12 @@ TEST_CASE_METHOD(ManualLoadFixture, "manual load: every way out turns the heater
         session->extrude();
         answer_extrusion(false);
         CHECK(session->stage() == GuidedLoadStage::Cancelled);
+        CHECK(count(kHeatOff) == 1);
+    }
+    SECTION("the dialog going away (app exit, a dismissal)") {
+        begin_at_push();
+        session.reset();
+        drain();
         CHECK(count(kHeatOff) == 1);
     }
     SECTION("a print taking the machine: the heat is left to the job") {
@@ -346,10 +352,14 @@ TEST_CASE_METHOD(ManualLoadFixture, "manual load: a slot's tool must resolve to 
     helix::ToolState::instance().init_tools(one);
 }
 
-// The printer's own wizard (QIDI M604) on a paused print (#2454): state x step x commands sent.
-TEST_CASE_METHOD(ManualLoadFixture, "guided wizard: state x step x commands sent",
+// The printer's own wizard (QIDI M604) on a paused print (#2454): state x event x commands sent.
+TEST_CASE_METHOD(ManualLoadFixture, "guided wizard: state x event x commands sent",
                  "[manual_load]") {
+    using Sent = std::vector<std::string>;
     const auto wizard = *helix::filament_macros::guided_load("M604", {{"S", "280"}});
+    const std::string feed = "SET_PRINT_SUB_STATUS SUB_STATUS=bit_filamenting\nM604 T1 S280";
+    const std::string off = "M104 S0\nENABLE_ALL_SENSOR";
+    const std::string release = "SET_PRINT_MAIN_STATUS MAIN_STATUS=ready";
     const auto open_in = [&](const char* wire) {
         set_print_state(wire);
         session = std::make_unique<GuidedLoadSession>(state, wizard, /*waits_for_push=*/true);
@@ -357,66 +367,104 @@ TEST_CASE_METHOD(ManualLoadFixture, "guided wizard: state x step x commands sent
         drain();
         api->sent.clear();
     };
-    using Sent = std::vector<std::string>;
+    const auto idle_timeout = [&](const char* name) {
+        state.update_from_status({{"idle_timeout", {{"state", name}}}});
+        drain();
+    };
 
-    SECTION("paused: feed, retry, Done send the load's steps and none of the cleanup") {
-        open_in("paused");
-        CHECK_FALSE(session->motion_blocked_now());
-        session->extrude();
-        answer_extrusion(true);
-        session->extrude();
-        answer_extrusion(true);
-        session->done();
-        answer_extrusion(true);
-        CHECK(api->sent == Sent{wizard.feed, wizard.retry, wizard.flush});
-        CHECK(session->stage() == GuidedLoadStage::Finished);
-        for (const std::string& s : api->sent) {
-            CHECK(s.find("M104") == std::string::npos);
-            CHECK(s.find("ENABLE_ALL_SENSOR") == std::string::npos);
-            CHECK(s.find("SET_PRINT_MAIN_STATUS") == std::string::npos);
+    SECTION("endings") {
+        const struct {
+            const char* name;
+            const char* wire;
+            const char* then; ///< the print state when the user ends it
+            bool feeds, retries, done;
+            Sent want;
+        } rows[] = {
+            {"paused, Done",
+             "paused",
+             "paused",
+             true,
+             true,
+             true,
+             {feed, "M604 T1 S280", "M604 T2 S280\nM104 S0"}},
+            {"paused, Cancel after the feed",
+             "paused",
+             "paused",
+             true,
+             false,
+             false,
+             {feed, "M104 S0"}},
+            {"idle, Done", "standby", "standby", true, false, true, {feed, "M604 T2 S280\n" + off}},
+            {"idle, Cancel",
+             "standby",
+             "standby",
+             true,
+             false,
+             false,
+             {feed, release + "\n" + off}},
+            {"paused, then the print is canceled",
+             "paused",
+             "cancelled",
+             true,
+             false,
+             false,
+             {feed, release + "\n" + off}},
+            {"paused, then resumed: nothing more", "paused", "printing", true, false, true, {feed}},
+        };
+        for (const auto& row : rows) {
+            CAPTURE(row.name);
+            open_in(row.wire);
+            if (row.feeds) {
+                session->extrude();
+                answer_extrusion(true);
+            }
+            if (row.retries) {
+                session->extrude();
+                answer_extrusion(true);
+            }
+            set_print_state(row.then);
+            row.done ? session->done() : session->cancel();
+            drain();
+            CHECK(api->sent == row.want);
+            session.reset();
+            drain();
         }
     }
-    SECTION("paused: Cancel sends nothing; resumed, disconnected or latched, no tap does") {
-        const char* const how = GENERATE("cancel", "resume", "disconnect", "latch");
+    SECTION("nothing is sent when the printer is not the paused job's to command") {
+        const char* const how =
+            GENERATE("printing", "resumed", "disconnected", "spools", "resume running");
         CAPTURE(how);
-        open_in("paused");
-        if (std::string(how) == "resume") {
+        open_in(std::string(how) == "printing" ? "printing" : "paused");
+        if (std::string(how) == "resumed") {
             set_print_state("printing");
-        } else if (std::string(how) == "disconnect") {
+        } else if (std::string(how) == "disconnected") {
             state.set_printer_connection_state(0, "Disconnected");
-        } else if (std::string(how) == "latch") {
+        } else if (std::string(how) == "spools") {
             state.print_state().set_spool_latch(true);
-            CHECK(session->motion_blocked_now());
+        } else if (std::string(how) == "resume running") {
+            idle_timeout("Printing"); // Klipper reports "paused" until the resume macro ends
         }
         drain();
-        if (std::string(how) != "cancel") {
-            session->extrude();
-            session->done();
+        CHECK((session->ended() || session->motion_blocked_now()));
+        session->extrude();
+        session->filament_detected();
+        session->done();
+        if (std::string(how) == "resume running") {
+            CHECK_FALSE(session->ended()); // it waits out the resume
         }
         session->cancel();
         state.print_state().set_spool_latch(false);
         CHECK(api->sent.empty());
     }
-    SECTION("paused, then the print is canceled: the idle ending cools the nozzle") {
+    SECTION("a resume that ends hands the paused job back to the dialog's taps") {
         open_in("paused");
-        set_print_state("cancelled");
-        session->cancel();
-        drain();
-        CHECK(api->sent == Sent{wizard.release + "\n" + wizard.cleanup});
-    }
-    SECTION("printing: blocked, and a tap sends nothing") {
-        open_in("printing");
-        CHECK(session->motion_blocked_now());
+        idle_timeout("Printing");
         session->extrude();
         CHECK(api->sent.empty());
-    }
-    SECTION("idle: Done flushes, then cools the nozzle and re-arms the sensors") {
-        open_in("standby");
+        idle_timeout("Ready");
         CHECK_FALSE(session->motion_blocked_now());
-        session->extrude();
-        answer_extrusion(true);
-        session->done();
-        CHECK(api->sent.back() == wizard.flush + "\n" + wizard.cleanup);
+        session->filament_detected();
+        CHECK(api->sent == Sent{feed});
     }
 }
 
@@ -436,25 +484,44 @@ TEST_CASE_METHOD(ManualLoadFixture, "load_is_by_hand: no filament system, no loa
     discover({"extruder", "gcode_macro LOAD_FILAMENT"});
     CHECK_FALSE(helix::ui::load_is_by_hand(nullptr, -1, state));
 
-    // QIDI's M604 starts a wizard: a printing job refuses the load before the macro heats.
+    // QIDI's M604 starts a wizard: a job that is printing, or a resume running under a paused
+    // one, refuses the load before the macro heats, and again when Run lands after the page opened.
     discover({"extruder", "gcode_macro M604"});
-    // execute_filament_load() reads the app's printer state.
-    if (!get_printer_state().are_subjects_initialized()) {
-        get_printer_state().init_subjects(false);
+    helix::PrinterState& app = get_printer_state(); // execute_filament_load() reads this one
+    if (!app.are_subjects_initialized()) {
+        app.init_subjects(false);
     }
-    for (const PrintState job : {PrintState::Printing, PrintState::Paused}) {
-        lv_subject_set_int(get_printer_state().print_state().get_print_lifecycle_subject(),
-                           static_cast<int>(job));
+    const auto set_life = [&](PrintState job, int idle_timeout_printing) {
+        lv_subject_set_int(app.print_state().get_print_lifecycle_subject(), static_cast<int>(job));
+        lv_subject_set_int(app.calibration_state().get_idle_timeout_printing_subject(),
+                           idle_timeout_printing);
+    };
+    const struct {
+        PrintState job;
+        int resuming;
+        bool flips_after_the_page; ///< the print moves on between the tap and Run
+        size_t sent;
+    } rows[] = {{PrintState::Printing, 0, false, 0},
+                {PrintState::Paused, 0, false, 1},
+                {PrintState::Paused, 1, false, 0},
+                {PrintState::Paused, 0, true, 0}};
+    for (const auto& row : rows) {
+        set_life(row.job, row.resuming);
         api->sent.clear();
         helix::ui::FilamentOpSurface surface;
         surface.log_tag = "[Test]";
+        if (row.flips_after_the_page) {
+            surface.macro_prefill = [&](helix::ui::FilamentMacroOp) {
+                set_life(PrintState::Printing, 0);
+                return std::map<std::string, std::string>{};
+            };
+        }
         helix::ui::execute_filament_load(nullptr, -1, surface);
         drain();
-        CHECK(api->sent.size() == (job == PrintState::Paused ? 1u : 0u));
+        CHECK(api->sent.size() == row.sent);
         CHECK(count("SET_HEATER_TEMPERATURE") == 0);
     }
-    lv_subject_set_int(get_printer_state().print_state().get_print_lifecycle_subject(),
-                       static_cast<int>(PrintState::Idle));
+    set_life(PrintState::Idle, 0);
 }
 
 namespace {

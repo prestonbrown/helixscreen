@@ -11,11 +11,15 @@
 #include "i_moonraker_api.h"
 #include "lvgl.h"
 #include "observer_factory.h"
+#include "printer_calibration_state.h"
+#include "printer_network_state.h"
+#include "printer_print_state.h"
 #include "printer_state.h"
 #include "tool_state.h"
 
 #include <spdlog/spdlog.h>
 
+#include <memory>
 #include <utility>
 
 namespace helix::ui {
@@ -102,6 +106,8 @@ GuidedLoadSession::~GuidedLoadSession() {
     on_changed_ = nullptr;
     cancel();
     lifecycle_observer_.reset();
+    motion_observer_.reset();
+    resume_observer_.reset();
     connection_observer_.reset();
     klippy_observer_.reset();
     active_extruder_observer_.reset();
@@ -123,6 +129,14 @@ void GuidedLoadSession::begin() {
     klippy_observer_ = observe<int>(
         state_.network_state().get_klippy_state_subject(), this,
         [](GuidedLoadSession* self, int) { self->on_printer_changed(); }, life);
+    // The buttons follow these live; a tap re-reads them again.
+    motion_observer_ = observe<int>(
+        state_.print_state().get_machine_motion_blocked_subject(), this,
+        [](GuidedLoadSession* self, int) { self->changed(); }, life);
+    std::shared_ptr<bool> idle_life;
+    lv_subject_t* idle = state_.calibration_state().get_idle_timeout_printing_subject(idle_life);
+    resume_observer_ =
+        observe<int>(idle, this, [](GuidedLoadSession* self, int) { self->changed(); }, idle_life);
     if (!manual_ || ended()) {
         return;
     }
@@ -245,12 +259,21 @@ bool GuidedLoadSession::job_blocks() const {
     return manual_ ? job_holds_machine(lifecycle) : print_blocks_filament_op(lifecycle, false);
 }
 
+bool paused_job_busy(PrinterState& state) {
+    return state.print_state().get_print_lifecycle() == PrintState::Paused &&
+           lv_subject_get_int(state.calibration_state().get_idle_timeout_printing_subject()) != 0;
+}
+
+bool GuidedLoadSession::command_under_paused_job() const {
+    return !flow_.busy() && paused_job_busy(state_);
+}
+
 bool GuidedLoadSession::motion_held_elsewhere() const {
     return state_.print_state().spool_latch_active();
 }
 
 bool GuidedLoadSession::motion_blocked_now() const {
-    return job_blocks() || motion_held_elsewhere();
+    return job_blocks() || motion_held_elsewhere() || command_under_paused_job();
 }
 
 void GuidedLoadSession::sync_job() {
@@ -258,12 +281,20 @@ void GuidedLoadSession::sync_job() {
 }
 
 void GuidedLoadSession::extrude() {
+    if (command_under_paused_job()) {
+        spdlog::info("{} A command runs under the paused job; extrude ignored", kLogTag);
+        return;
+    }
     sync_job();
     send(flow_.extrude(), /*report_outcome=*/true);
     changed();
 }
 
 void GuidedLoadSession::done() {
+    if (command_under_paused_job()) {
+        spdlog::info("{} A command runs under the paused job; done ignored", kLogTag);
+        return;
+    }
     sync_job();
     const std::string script = flow_.done();
     if (flow_.ended()) {
@@ -278,12 +309,21 @@ void GuidedLoadSession::cancel() {
         return;
     }
     sync_job();
-    send(flow_.cancel(), /*report_outcome=*/false);
+    // A resume running under the paused job heats to its own target: a cleanup now
+    // would cool the nozzle it waits on, so the session ends without one.
+    std::string cleanup = flow_.cancel();
+    if (!command_under_paused_job()) {
+        send(cleanup, /*report_outcome=*/false);
+    }
     finish();
     changed();
 }
 
 void GuidedLoadSession::filament_detected() {
+    if (command_under_paused_job()) {
+        spdlog::info("{} A command runs under the paused job; no automatic feed", kLogTag);
+        return;
+    }
     sync_job();
     send(flow_.filament_detected(), /*report_outcome=*/true);
     changed();
@@ -308,8 +348,7 @@ void GuidedLoadSession::send(const std::string& script, bool report_outcome) {
     }
     // A paused job leaves the motion gate open for this dialog and nothing else:
     // spools on the bed still hold the toolhead.
-    if (report_outcome && state_.print_state().get_print_lifecycle() == PrintState::Paused &&
-        motion_held_elsewhere()) {
+    if (report_outcome && motion_held_elsewhere()) {
         spdlog::warn("{} Motion is held; not sending: {}", kLogTag, script);
         lose("the machine is held", lv_tr("The printer is not ready."));
         return;

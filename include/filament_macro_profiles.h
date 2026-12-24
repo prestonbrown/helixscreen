@@ -95,8 +95,8 @@ struct GuidedLoad {
     /// What every ending sends: the nozzle off and the filament sensor back on.
     std::string cleanup;
     /// The release and cleanup of an ending while the print is paused: what is
-    /// still the load's to undo, leaving the job's nozzle target, sensors and
-    /// status to its resume. Often empty.
+    /// still the load's to undo, leaving the job's sensors and status to its
+    /// resume. Often empty.
     std::string paused_release;
     std::string paused_cleanup;
 

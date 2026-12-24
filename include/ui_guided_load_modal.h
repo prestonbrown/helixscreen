@@ -36,8 +36,8 @@ class GuidedLoadModal : public Modal {
 
     /// Show on the active screen and hand the instance to ModalStack. Declines,
     /// with a toast, while a job is printing or preparing: the wizard's buttons
-    /// move the printer. A paused job is allowed; its endings leave the nozzle
-    /// target, the sensors and the status to the resume (GuidedLoad::paused_cleanup).
+    /// move the printer. A paused job is allowed; its endings leave the sensors
+    /// and the status to the resume (GuidedLoad::paused_cleanup).
     static bool show_owned(filament_macros::GuidedLoad steps, bool waits_for_push);
 
     /// Open a manual load for @p slot (negative: the active nozzle): heat it, then
