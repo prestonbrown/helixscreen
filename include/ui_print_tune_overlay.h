@@ -167,16 +167,6 @@ class PrintTuneOverlay : public OverlayBase {
     [[nodiscard]] std::string pa_source_text() const;
 
     /**
-     * @brief Update display from current speed/flow values
-     *
-     * Called by PrintStatusPanel when helix::PrinterState values change.
-     *
-     * @param speed_percent Current speed percentage
-     * @param flow_percent Current flow percentage
-     */
-    void update_speed_flow_display(int speed_percent, int flow_percent);
-
-    /**
      * @brief Update Z-offset display from helix::PrinterState
      * @param microns Z-offset in microns from helix::PrinterState
      */
@@ -253,6 +243,8 @@ class PrintTuneOverlay : public OverlayBase {
     [[nodiscard]] bool steps_are_physical(helix::tune::StepValue value) const;
     void publish_steps();
     void publish_changes();
+    /// Take over the speed and flow the printer reports, from whoever set them.
+    void follow_reported_rates();
 
     //
     // Dependencies
@@ -361,6 +353,9 @@ class PrintTuneOverlay : public OverlayBase {
     int selected_z_step_idx_ = helix::zoffset::kZStepDefaultIndex;
     int speed_percent_ = 100;
     int flow_percent_ = 100;
+    /// How long a tap's value stands against reports that do not carry it yet.
+    static constexpr uint32_t kRateEchoMs = 5000;
+    std::optional<uint32_t> rate_sent_ms_; ///< the last speed or flow sent and not yet reported
     /// The print's recent speed (mm/s) and flow (mm3/s) at 100%, which a physical step is a share
     /// of. Held while a Tune screen is open, so a plus and a minus cancel out.
     std::optional<double> speed_at_100_;
@@ -371,6 +366,7 @@ class PrintTuneOverlay : public OverlayBase {
     //
 
     ObserverGuard speed_observer_;
+    ObserverGuard flow_observer_;
     ObserverGuard tools_version_observer_;
     ObserverGuard active_tool_observer_;
     ObserverGuard live_velocity_observer_;

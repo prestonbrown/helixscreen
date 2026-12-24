@@ -478,10 +478,7 @@ std::string tap_in(lv_obj_t* root, const char* name, MoonrakerClientMock& client
 TEST_CASE_METHOD(PrintTuneZOffsetFixture,
                  "PrintTune: the inline section sends the overlay's commands without the overlay",
                  "[ui_integration][print_tune][tune_inline]") {
-    // The slicer's own 90% and 95%: Reset returns to these, not to 100%.
-    state().update_from_status(
-        json{{"extruder", json{{"pressure_advance", 0.04}}},
-             {"gcode_move", json{{"speed_factor", 0.9}, {"extrude_factor", 0.95}}}});
+    state().update_from_status(json{{"extruder", json{{"pressure_advance", 0.04}}}});
     set_live_offset(-0.1);
     set_printing(true);
     set_homed(true);
@@ -494,8 +491,14 @@ TEST_CASE_METHOD(PrintTuneZOffsetFixture,
     lv_obj_t* reset = lv_obj_find_by_name(section, "ps_tune_reset");
     CHECK(lv_obj_has_state(reset, LV_STATE_DISABLED));
 
-    // The same wire forms the overlay's buttons send (cases above).
+    // The print file sets 90% and 95% while the section shows: steps and Reset start there. A
+    // report from before a tap does not undo the tap.
+    const json slicer{{"gcode_move", json{{"speed_factor", 0.9}, {"extrude_factor", 0.95}}}};
+    state().update_from_status(slicer);
+    helix::ui::UpdateQueue::instance().drain();
     CHECK(tap_in(section, "btn_speed_plus", mock_client) == "M220 S95");
+    state().update_from_status(json{{"motion_report", json{{"live_velocity", 80.0}}}});
+    helix::ui::UpdateQueue::instance().drain();
     CHECK(tap_in(section, "btn_speed_plus", mock_client) == "M220 S100");
     CHECK(tap_in(section, "btn_flow_minus", mock_client) == "M221 S94");
     CHECK(tap_in(section, "btn_flow_plus", mock_client) == "M221 S95");

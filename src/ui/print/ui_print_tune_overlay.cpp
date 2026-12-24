@@ -70,6 +70,7 @@ PrintTuneOverlay::~PrintTuneOverlay() {
 
 void PrintTuneOverlay::release_observers() {
     speed_observer_.reset();
+    flow_observer_.reset();
     tools_version_observer_.reset();
     active_tool_observer_.reset();
     live_velocity_observer_.reset();
@@ -348,19 +349,23 @@ void PrintTuneOverlay::install_observers() {
     if (printer_state_) {
         speed_observer_ = helix::ui::observe<int>(
             printer_state_->motion_state().get_speed_factor_subject(), this,
-            [](PrintTuneOverlay* self, int /*value*/) { self->update_display(); },
+            [](PrintTuneOverlay* self, int /*value*/) { self->follow_reported_rates(); },
+            printer_state_->get_subjects_lifetime());
+        flow_observer_ = helix::ui::observe<int>(
+            printer_state_->motion_state().get_flow_factor_subject(), this,
+            [](PrintTuneOverlay* self, int /*value*/) { self->follow_reported_rates(); },
             printer_state_->get_subjects_lifetime());
         live_velocity_observer_ = helix::ui::observe<int>(
             printer_state_->motion_state().get_live_velocity_subject(), this,
-            [](PrintTuneOverlay* self, int /*value*/) { self->update_display(); },
+            [](PrintTuneOverlay* self, int /*value*/) { self->follow_reported_rates(); },
             printer_state_->get_subjects_lifetime());
         max_velocity_observer_ = helix::ui::observe<int>(
             printer_state_->motion_state().get_max_velocity_subject(), this,
-            [](PrintTuneOverlay* self, int /*value*/) { self->update_display(); },
+            [](PrintTuneOverlay* self, int /*value*/) { self->follow_reported_rates(); },
             printer_state_->get_subjects_lifetime());
         extruder_vel_observer_ = helix::ui::observe<int>(
             printer_state_->motion_state().get_live_extruder_velocity_subject(), this,
-            [](PrintTuneOverlay* self, int /*value*/) { self->update_display(); },
+            [](PrintTuneOverlay* self, int /*value*/) { self->follow_reported_rates(); },
             printer_state_->get_subjects_lifetime());
         // The babystep total moves without the live offset at a print start
         // and after a save, and the readout leads with it on some printers.
@@ -417,6 +422,7 @@ void PrintTuneOverlay::sync_to_state() {
 
     speed_percent_ = speed;
     flow_percent_ = flow;
+    rate_sent_ms_.reset();
     speed_at_100_.reset();
     flow_at_100_.reset();
     update_display();
@@ -653,13 +659,20 @@ void PrintTuneOverlay::publish_changes() {
     lv_subject_set_int(&tune_any_changed_subject_, speed || flow || z || pa);
 }
 
-void PrintTuneOverlay::update_speed_flow_display(int speed_percent, int flow_percent) {
-    speed_percent_ = speed_percent;
-    flow_percent_ = flow_percent;
-
-    if (subjects_initialized_) {
+void PrintTuneOverlay::follow_reported_rates() {
+    const int speed = lv_subject_get_int(printer_state_->motion_state().get_speed_factor_subject());
+    const int flow = lv_subject_get_int(printer_state_->motion_state().get_flow_factor_subject());
+    // Until the printer answers the user's last tap, its reports carry older values, and the
+    // next tap would step from one of those.
+    if (rate_sent_ms_ && (speed != speed_percent_ || flow != flow_percent_) &&
+        lv_tick_elaps(*rate_sent_ms_) < kRateEchoMs) {
         update_display();
+        return;
     }
+    rate_sent_ms_.reset();
+    speed_percent_ = speed;
+    flow_percent_ = flow;
+    update_display();
 }
 
 void PrintTuneOverlay::update_z_offset_display(int microns) {
@@ -690,6 +703,7 @@ void PrintTuneOverlay::handle_speed_adjust(int delta) {
     helix::tune::ChangeTracker::instance().edit(
         [&](helix::tune::ChangeLog& log) { log.note_speed(speed_percent_); });
     speed_percent_ = next;
+    rate_sent_ms_ = lv_tick_get();
     update_display();
     helix::tune::set_speed_percent(api_, speed_percent_);
 }
@@ -702,6 +716,7 @@ void PrintTuneOverlay::handle_flow_adjust(int delta) {
     helix::tune::ChangeTracker::instance().edit(
         [&](helix::tune::ChangeLog& log) { log.note_flow(flow_percent_); });
     flow_percent_ = next;
+    rate_sent_ms_ = lv_tick_get();
     update_display();
     helix::tune::set_flow_percent(api_, flow_percent_);
 }
@@ -815,10 +830,12 @@ void PrintTuneOverlay::handle_reset() {
     });
     if (speed && *speed != speed_percent_) {
         speed_percent_ = *speed;
+        rate_sent_ms_ = lv_tick_get();
         helix::tune::set_speed_percent(api_, speed_percent_);
     }
     if (flow && *flow != flow_percent_) {
         flow_percent_ = *flow;
+        rate_sent_ms_ = lv_tick_get();
         helix::tune::set_flow_percent(api_, flow_percent_);
     }
     update_display();
