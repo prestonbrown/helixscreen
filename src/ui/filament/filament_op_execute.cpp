@@ -23,6 +23,7 @@
 #include "i_moonraker_client.h"
 #include "lvgl.h"
 #include "moonraker_api.h"
+#include "owed_cleanup.h"
 #include "print_lifecycle_state.h"
 #include "printer_print_state.h"
 #include "printer_state.h"
@@ -614,16 +615,21 @@ void send_restore_after(const std::string& macro_name) {
         /*on_queued=*/nullptr, /*caller_surfaces_errors=*/false);
 }
 
-/// Whether a load through @p macro_name must be refused for the job: a macro that
+/// Why a load through @p macro_name must be refused for the job, or nullptr: a macro that
 /// starts a wizard hands the rest to the guided load, which a printing job refuses
 /// and which a resume running under a paused job would run inside the print.
-bool guided_load_refused_now(const std::string& macro_name) {
+const char* guided_load_refusal_now(const std::string& macro_name) {
     if (!filament_macros::guided_load(macro_name, {})) {
-        return false;
+        return nullptr;
     }
     PrinterState& state = get_printer_state();
-    return !GuidedLoadModal::opens_during(state.print_state().get_print_lifecycle()) ||
-           helix::ui::paused_job_busy(state);
+    if (!GuidedLoadModal::opens_during(state.print_state().get_print_lifecycle())) {
+        return lv_tr("A print holds the printer.");
+    }
+    // Also a second after an unload or a pause that still parks.
+    return helix::ui::paused_job_busy(state)
+               ? lv_tr("Wait for the current filament operation to finish")
+               : nullptr;
 }
 
 /// Hand the rest of a stock load wizard to the user once its first macro ran.
@@ -718,12 +724,13 @@ void dispatch_load(AmsBackend* backend, int slot, const FilamentOpSurface& surfa
                 // Run, which can be after the asking surface is gone.
                 guarded(s, [api, s, plan, ticket, macro_name, params = result.params]() {
                     // The parameter page stays open while the print moves on.
-                    if (guided_load_refused_now(macro_name)) {
-                        spdlog::info("{} Load refused: a print holds the printer", s.log_tag);
-                        NOTIFY_WARNING(lv_tr("A print holds the printer."));
+                    if (const char* refusal = guided_load_refusal_now(macro_name)) {
+                        spdlog::info("{} Load refused: {}", s.log_tag, refusal);
+                        NOTIFY_WARNING("{}", refusal);
                         macro_refused(s, plan, ticket);
                         return;
                     }
+                    helix::OwedCleanup::instance().drop("a new load started");
                     begin(s, plan);
                     send_after_before_macro(
                         s, plan, "load", ticket, [api, s, plan, ticket, macro_name, params]() {
@@ -817,11 +824,14 @@ void execute_filament_load(AmsBackend* backend, int slot, const FilamentOpSurfac
         return;
     }
     // Refused before the macro heats anything.
-    if (plan.tier == FilamentTier::Macro &&
-        guided_load_refused_now(
-            StandardMacros::instance().get(StandardMacroSlot::LoadFilament).get_macro())) {
-        spdlog::info("{} Load refused: a print holds the printer", surface.log_tag);
-        NOTIFY_WARNING(lv_tr("A print holds the printer."));
+    const char* refusal =
+        plan.tier == FilamentTier::Macro
+            ? guided_load_refusal_now(
+                  StandardMacros::instance().get(StandardMacroSlot::LoadFilament).get_macro())
+            : nullptr;
+    if (refusal) {
+        spdlog::info("{} Load refused: {}", surface.log_tag, refusal);
+        NOTIFY_WARNING("{}", refusal);
         macro_refused(surface, plan, 0);
         return;
     }
