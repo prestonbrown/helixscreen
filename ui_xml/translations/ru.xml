@@ -279,6 +279,7 @@
   <translation tag="A light knock with a knuckle teaches the toolhead&apos;s own ringing, so it is never read as a belt. Skip it if you like." ru="Лёгкий стук костяшкой пальца учит систему собственному звону печатающей головки, чтобы его никогда не принимали за ремень. Можно пропустить."/>
   <translation tag="A load was asked for while the toolhead holds filament the Box has no record of." ru="Запрошена загрузка, хотя в печатающей головке есть филамент, о котором Бокс ничего не знает."/>
   <translation tag="A lower, B upper" ru="A снизу, B сверху"/>
+  <translation tag="A macro already sets a skew of its own. Remove that line, then try again.&#10;&#10;{}" ru="Макрос уже задаёт свой перекос. Удалите эту строку и повторите попытку.&#10;&#10;{}"/>
   <translation tag="A macro printed stray template text &apos;{}&apos;: check its Jinja tags" ru="Макрос вывел лишний текст шаблона «{}»: проверьте его теги Jinja"/>
   <translation tag="A macro that wipes the nozzle. HelixScreen can run it before a print from the pre-print options." ru="Макрос для очистки сопла. HelixScreen может запускать его перед печатью из параметров подготовки к печати."/>
   <translation tag="A material preset sets the bed and chamber along with the nozzle; off, it heats only the nozzle. A preheat macro that handles heating sets whatever heaters it sets" ru="Пресет материала задаёт стол и камеру вместе с соплом; если выключено, нагревается только сопло. Макрос преднагрева, который сам управляет нагревом, сам решает, какие нагреватели задать"/>
@@ -307,10 +308,12 @@
   <translation tag="A print is running on this gate. HelixScreen cleared its own copy; clear it again once the print finishes." ru="На этом шлюзе идёт печать. HelixScreen очистил свою копию; после окончания печати очистите его снова."/>
   <translation tag="A print is running. Apply the result after it ends." ru="Идёт печать. Примените результат после её завершения."/>
   <translation tag="A print is running. Restart Klipper after it ends." ru="Идёт печать. Перезапустите Klipper после её окончания."/>
+  <translation tag="A print is running. Try again when it ends." ru="Идёт печать. Повторите, когда она закончится."/>
   <translation tag="A print started" ru="Началась печать"/>
   <translation tag="A print started while spools are marked as on the bed. If they are still there, stop the printer now with the E-stop." ru="Печать началась, когда катушки отмечены как лежащие на столе. Если они всё ещё там, немедленно остановите принтер аварийной остановкой."/>
   <translation tag="A print started, so the calibration did not start." ru="Началась печать, поэтому калибровка не запущена."/>
   <translation tag="A print started." ru="Началась печать."/>
+  <translation tag="A print that reaches such a corner stops with an error." ru="Печать, дошедшая до такого угла, остановится с ошибкой."/>
   <translation tag="A print took the printer." ru="Печать заняла принтер."/>
   <translation tag="A required setting is missing" ru="Отсутствует обязательный параметр"/>
   <translation tag="A restart is already in progress" ru="Перезапуск уже выполняется"/>
@@ -389,6 +392,7 @@
   <translation tag="Aborting..." ru="Прерывание..."/>
   <translation tag="About" ru="О программе"/>
   <translation tag="About right" ru="Примерно правильно"/>
+  <translation tag="About {:.0f} mm" ru="Около {:.0f} mm"/>
   <translation tag="About {} min. You are needed for the first {} min." ru="Около {} мин. Вы нужны первые {} мин."/>
   <translation tag="Above target" ru="Выше цели"/>
   <translation tag="Accel to Decel" ru="Ускорение к торможению"/>
@@ -441,6 +445,7 @@
   <translation tag="Add to Spoolman" ru="Добавить в Spoolman"/>
   <translation tag="Add to Spoolman &amp; Assign" ru="Добавить в Spoolman и назначить"/>
   <translation tag="Add to Spoolman + label" ru="Добавить в Spoolman + этикетка"/>
+  <translation tag="Add to printer.cfg:" ru="Добавьте в printer.cfg:"/>
   <translation tag="Added" ru="Добавлено"/>
   <translation tag="Added to Spoolman" ru="Добавлено в Spoolman"/>
   <translation tag="Added to Spoolman as #{}" ru="Добавлено в Spoolman как #{}"/>
@@ -501,6 +506,7 @@
   <translation tag="Already accurate" ru="Уже точно"/>
   <translation tag="Already connecting — wait a moment and try again" ru="Подключение уже выполняется — подождите и попробуйте снова"/>
   <translation tag="Already mounted" ru="Уже установлен"/>
+  <translation tag="Already saved" ru="Уже сохранено"/>
   <translation tag="Also keep this mesh for {}. Its prints that do not mesh load it at the start." ru="Сохранить эту сетку и для {}? Его печати без построения сетки загрузят её при старте."/>
   <translation tag="Also measure part-fan cooling" ru="Также измерить охлаждение вент. детали"/>
   <translation tag="Also waiting to be saved: {}. Save and Discard include them." ru="Также ожидают сохранения: {}. «Сохранить» и «Отменить» затронут и их."/>
@@ -537,6 +543,7 @@
   <translation tag="Animations" ru="Анимации"/>
   <translation tag="Anonymous data to help improve HelixScreen" ru="Анонимные данные для улучшения HelixScreen"/>
   <translation tag="Anonymous usage statistics" ru="Анонимная статистика использования"/>
+  <translation tag="Another change is still being saved. Try again in a moment." ru="Другое изменение ещё сохраняется. Повторите чуть позже."/>
   <translation tag="Another client has been running a command for {} — try again when it finishes" ru="Другой клиент выполняет команду уже {} — повторите попытку, когда она завершится"/>
   <translation tag="Another config change is still being applied." ru="Другое изменение конфигурации ещё применяется."/>
   <translation tag="Another extruder found. Is it a tool?" ru="Найден ещё один экструдер. Это инструмент?"/>
@@ -957,6 +964,7 @@
   <translation tag="Calibration may still be running — response timed out" ru="Калибровка может ещё выполняться — время ожидания истекло"/>
   <translation tag="Calibration move may still be running — printer connection was interrupted" ru="Движение калибровки может ещё выполняться — соединение с принтером прервано"/>
   <translation tag="Calibration request not valid" ru="Недопустимый запрос калибровки"/>
+  <translation tag="Calibration results are waiting to be saved, and a restart would drop them. Run SAVE_CONFIG, then try again." ru="Результаты калибровки ждут сохранения, а перезапуск их удалит. Выполните SAVE_CONFIG и повторите попытку."/>
   <translation tag="Calibration results are waiting to be saved; saving this restarts Klipper." ru="Результаты калибровки ожидают сохранения; сохранение перезапустит Klipper."/>
   <translation tag="Calibration runs at {}, about {} min" ru="Калибровка при {}, около {} мин"/>
   <translation tag="Calibration saved" ru="Калибровка сохранена"/>
@@ -967,6 +975,7 @@
   <translation tag="Calibration succeeded. The frequency chart is only available when HelixScreen runs on the printer." ru="Калибровка завершена успешно. График частот доступен, только когда HelixScreen работает на принтере."/>
   <translation tag="Calibration timed out. Please try again." ru="Время истекло. Попробуйте снова."/>
   <translation tag="Calibration, LED, and system configuration" ru="Калибровка, LED и настройка системы"/>
+  <translation tag="Caliper reading" ru="Показание штангенциркуля"/>
   <translation tag="Cam" ru="Кам"/>
   <translation tag="Camera" ru="Камера"/>
   <translation tag="Camera checks the bed is empty before each print" ru="Камера проверяет, что стол пуст, перед каждой печатью"/>
@@ -1015,6 +1024,7 @@
   <translation tag="Cannot start print: not connected to printer" ru="Невозможно начать печать: не подключено к принтеру"/>
   <translation tag="Cannot start print: printer is {}" ru="Невозможно начать печать: принтер {}"/>
   <translation tag="Cannot start {}: the file could not be checked yet for the steps you turned off. Try again in a moment." ru="Не удалось запустить {}: файл ещё не удалось проверить на отключённые шаги. Повторите попытку через мгновение."/>
+  <translation tag="Cannot tell from these readings." ru="По этим замерам определить нельзя."/>
   <translation tag="Cannot unload while a print is active" ru="Нельзя выгрузить во время печати"/>
   <translation tag="Capabilities: " ru="Возможности: "/>
   <translation tag="Carriage empty" ru="Каретка пуста"/>
@@ -1078,6 +1088,7 @@
   <translation tag="Check back around {}. The screen shows if it needs you." ru="Вернитесь около {}. Экран покажет, если нужны вы."/>
   <translation tag="Check both belts for wear and frayed edges." ru="Проверьте оба ремня на износ и потёртые края."/>
   <translation tag="Check each fan spins freely." ru="Проверьте, что вентиляторы вращаются свободно."/>
+  <translation tag="Check every change" ru="Проверьте каждое изменение"/>
   <translation tag="Check every dock" ru="Проверить каждый док"/>
   <translation tag="Check extruder temperature and try again. Manual removal may be required." ru="Проверьте температуру экструдера и повторите попытку. Может потребоваться удалить филамент вручную."/>
   <translation tag="Check failed" ru="Ошибка проверки"/>
@@ -1205,6 +1216,7 @@
   <translation tag="Clean the nozzle, then resume." ru="Очистите сопло, затем продолжите."/>
   <translation tag="Clean the nozzle, tighten the probe mount, lower the probing speed, or allow more retries (samples_tolerance_retries)." ru="Очистите сопло, затяните крепление зонда, снизьте скорость зондирования или разрешите больше повторов (samples_tolerance_retries)."/>
   <translation tag="Clean the plate and run a new bed mesh, or let ZMOD measure before each print (SAVE_ZMOD_DATA MESH_TEST)." ru="Очистите пластину и постройте новую сетку стола или дайте ZMOD измерять стол перед каждой печатью (SAVE_ZMOD_DATA MESH_TEST)."/>
+  <translation tag="Clean the plate and the nozzle tip first. Clear the bed." ru="Сначала очистите пластину и кончик сопла. Освободите стол."/>
   <translation tag="Clean the pogo pins on the toolhead and the carriage, seat the toolhead again, then retry." ru="Очистите пого-контакты на печатающей головке и каретке, заново установите головку, затем повторите."/>
   <translation tag="Clean up" ru="Очистить"/>
   <translation tag="Clean {}" ru="Очистите {}"/>
@@ -1234,6 +1246,8 @@
   <translation tag="Clear the bed and the nozzle, then try again." ru="Освободите стол и сопло, затем попробуйте снова."/>
   <translation tag="Clear the bed first." ru="Сначала освободите стол."/>
   <translation tag="Clear the bed. Stay at the printer and watch each strip as it prints: you can back off at any moment." ru="Освободите стол. Оставайтесь у принтера и следите за каждой полоской во время печати: подняться можно в любой момент."/>
+  <translation tag="Clear the bed. The print takes about an hour and a half." ru="Освободите стол. Печать займёт около полутора часов."/>
+  <translation tag="Clear the bed. The print takes about an hour and a half. Its readings replace the ones typed so far." ru="Освободите стол. Печать займёт около полутора часов. Новые замеры заменят уже введённые."/>
   <translation tag="Clear the clog in head T{1} (a cold pull works), then resume." ru="Устраните засор в головке T{1} (поможет холодная протяжка), затем продолжите."/>
   <translation tag="Clear the extruder?" ru="Очистить экструдер?"/>
   <translation tag="Clear the nozzle and the part, then restart the firmware." ru="Освободите сопло и деталь, затем перезапустите прошивку."/>
@@ -1406,6 +1420,7 @@
   <translation tag="Context" ru="Контекст"/>
   <translation tag="Continue" ru="Продолжить"/>
   <translation tag="Continue from where it stopped." ru="Продолжить с места остановки."/>
+  <translation tag="Continue measuring" ru="Продолжить измерение"/>
   <translation tag="Continue on Another Toolhead" ru="Продолжить на другой печатающей головке"/>
   <translation tag="Continue the earlier tuning?" ru="Продолжить предыдущую настройку?"/>
   <translation tag="Continue the print on {}? The printer moves the rest of the print to it, heats it and resumes." ru="Продолжить печать на {}? Принтер перенесёт на неё остаток печати, нагреет её и возобновит печать."/>
@@ -1513,6 +1528,7 @@
   <translation tag="Could not turn the heaters off" ru="Не удалось выключить нагреватели"/>
   <translation tag="Could not update filaments" ru="Не удалось обновить филаменты"/>
   <translation tag="Could not verify Spoolman status. Moonraker may still be restarting." ru="Не удалось проверить статус Spoolman. Moonraker может ещё перезапускаться."/>
+  <translation tag="Could not write the print file." ru="Не удалось записать файл печати."/>
   <translation tag="Couldn&apos;t add the spool." ru="Не удалось добавить катушку."/>
   <translation tag="Couldn&apos;t add the spool. Nothing changed on this printer." ru="Не удалось добавить катушку. На этом принтере ничего не изменилось."/>
   <translation tag="Couldn&apos;t archive the spool" ru="Не удалось архивировать катушку"/>
@@ -1657,6 +1673,7 @@
   <translation tag="Device name is required" ru="Требуется название устройства"/>
   <translation tag="Device: " ru="Устройство: "/>
   <translation tag="Devices" ru="Устройства"/>
+  <translation tag="Did the ring come out flat and in one piece?" ru="Кольцо получилось ровным и целым?"/>
   <translation tag="Different Spool" ru="Другая катушка"/>
   <translation tag="Different color" ru="Другой цвет"/>
   <translation tag="Different filament?" ru="Другой филамент?"/>
@@ -1741,6 +1758,7 @@
   <translation tag="Draw a ripple at each touch — helps diagnose offsets" ru="Рисовать круг при каждом касании — помогает диагностировать смещения"/>
   <translation tag="Drive Cal" ru="Кал. привода"/>
   <translation tag="Drive blocks and trim" ru="Приводные блоки и отделка"/>
+  <translation tag="Drop each jaw into the slot between the tabs, and rest the beam flat on the two tall posts." ru="Вставьте каждую губку в прорезь между выступами и положите штангу ровно на две высокие стойки."/>
   <translation tag="Drop shadow strength (0 = disabled)" ru="Интенсивность тени (0 = отключено)"/>
   <translation tag="Dropped when the printer restarted" ru="Потеряно при перезапуске принтера"/>
   <translation tag="Dry" ru="Сушка"/>
@@ -1897,6 +1915,7 @@
   <translation tag="Enter network name" ru="Введите имя сети"/>
   <translation tag="Enter password" ru="Введите пароль"/>
   <translation tag="Enter printer IP address first" ru="Сначала введите IP-адрес принтера"/>
+  <translation tag="Enter reading {}" ru="Ввести замер {}"/>
   <translation tag="Enter remaining distance" ru="Ввести расстояние"/>
   <translation tag="Enter the IP address and port of your Spoolman server." ru="Введите IP-адрес и порт вашего сервера Spoolman."/>
   <translation tag="Entry" ru="Вход"/>
@@ -2390,6 +2409,9 @@
   <translation tag="Found %zu printers_one" ru="Найден %zu принтер"/>
   <translation tag="Found 1 printer" ru="Найден 1 принтер"/>
   <translation tag="Found {} at {}." ru="{} найден по адресу {}."/>
+  <translation tag="Four dots do not match the others. Check there for a string or a blob, then measure them again, outside and inside." ru="Четыре точки не сходятся с остальными. Поищите там нить или каплю и измерьте снова, снаружи и внутри."/>
+  <translation tag="Four dots, inside" ru="Четыре точки, внутри"/>
+  <translation tag="Four dots, outside" ru="Четыре точки, снаружи"/>
   <translation tag="Frame" ru="Рама"/>
   <translation tag="Framerate" ru="Частота кадров"/>
   <translation tag="Free space unknown" ru="Свободное место неизвестно"/>
@@ -2736,6 +2758,7 @@
   <translation tag="Hyperlapse" ru="Гиперлапс"/>
   <translation tag="Hyperlapse takes a frame on a timer. No slicer setup, but the head shows up wherever it is." ru="Гиперлапс снимает кадр по таймеру. Настраивать слайсер не нужно, но голова видна там, где окажется."/>
   <translation tag="Hyperspace" ru="Гиперпространство"/>
+  <translation tag="I have a ring" ru="У меня есть кольцо"/>
   <translation tag="I understand" ru="Я понимаю"/>
   <translation tag="ID (optional)" ru="ID (необязательно)"/>
   <translation tag="IFS driver error" ru="Ошибка драйвера IFS"/>
@@ -2895,6 +2918,7 @@
   <translation tag="Its filament is a different color." ru="Его филамент другого цвета."/>
   <translation tag="Its filament record cannot be copied" ru="Её запись о филаменте нельзя скопировать"/>
   <translation tag="Its home tile" ru="Его плитка на главном экране"/>
+  <translation tag="Its two sizes are printed beside the letter F." ru="Два его размера напечатаны рядом с буквой F."/>
   <translation tag="Jammed" ru="Замятие"/>
   <translation tag="Jammed at the Toolhead" ru="Замятие в печатающей головке"/>
   <translation tag="Job Queue" ru="Очередь заданий"/>
@@ -2984,10 +3008,14 @@
   <translation tag="Klipper ready" ru="Klipper готов"/>
   <translation tag="Klipper reported an error: {}" ru="Klipper сообщил об ошибке: {}"/>
   <translation tag="Klipper reserves &apos;default&apos; for new calibrations. Choose another name." ru="Klipper резервирует &apos;default&apos; для новых калибровок. Выберите другое имя."/>
+  <translation tag="Klipper restarted without skew correction." ru="Klipper перезапущен без коррекции перекоса."/>
+  <translation tag="Klipper restarted. Prints now run with skew correction." ru="Klipper перезапущен. Печать теперь идёт с коррекцией перекоса."/>
   <translation tag="Klipper restarting - macros activating" ru="Перезапуск Klipper - активация макросов"/>
   <translation tag="Klipper restarting..." ru="Klipper перезапускается..."/>
   <translation tag="Klipper restarts before calibrating." ru="Klipper перезапустится перед калибровкой."/>
+  <translation tag="Klipper restarts once." ru="Klipper перезапустится один раз."/>
   <translation tag="Klipper restarts, about 20 s" ru="Klipper перезапускается, около 20 с"/>
+  <translation tag="Klipper restarts. This takes a moment." ru="Klipper перезапускается. Это займёт немного времени."/>
   <translation tag="Klipper shut down" ru="Klipper остановлен"/>
   <translation tag="Klipper stopped during the calibration, so the remaining steps did not run." ru="Klipper остановился во время калибровки, поэтому остальные шаги не выполнялись."/>
   <translation tag="Klipper stopped reporting progress. Its analysis can run out of memory on small printers and leave Klipper stuck, where a firmware restart cannot reach it. Power-cycle the printer (or restart Klipper over SSH), then try again." ru="Klipper перестал сообщать о ходе. На небольших принтерах его анализу может не хватить памяти, и Klipper зависнет так, что перезапуск прошивки до него не дойдёт. Выключите и снова включите принтер (или перезапустите Klipper по SSH), затем повторите попытку."/>
@@ -3049,6 +3077,7 @@
   <translation tag="Last measured" ru="Последний замер"/>
   <translation tag="Last print canceled" ru="Последняя печать отменена"/>
   <translation tag="Last print failed" ru="Последняя печать не удалась"/>
+  <translation tag="Last result, {}: {}" ru="Последний результат, {}: {}"/>
   <translation tag="Last run {}" ru="Последний запуск {}"/>
   <translation tag="Last seen {}" ru="Последний раз в сети {}"/>
   <translation tag="Last strip" ru="Последняя полоска"/>
@@ -3105,14 +3134,17 @@
   <translation tag="Let a browser tap and drag on this screen" ru="Разрешить браузеру нажимать и перетаскивать на этом экране"/>
   <translation tag="Let it cool, lower run_current for {1} or improve the cooling over the drivers, then restart the firmware." ru="Дайте ему остыть, уменьшите run_current для {1} или улучшите охлаждение драйверов, затем перезапустите прошивку."/>
   <translation tag="Let the printer&apos;s tensioners set the belts" ru="Натяжители принтера сами настроят ремни"/>
+  <translation tag="Let the ring cool" ru="Дайте кольцу остыть"/>
   <translation tag="Let&apos;s take a quick tour so you can find things fast." ru="Давайте устроим краткий тур, чтобы вы могли быстро находить всё нужное."/>
   <translation tag="Lets the printer&apos;s tensioners set the belts" ru="Натяжители принтера настраивают ремни"/>
+  <translation tag="Letters and dots" ru="Буквы и точки"/>
   <translation tag="Level" ru="Уровень"/>
   <translation tag="Level the bed with the manual leveling procedure." ru="Выровняйте стол с помощью процедуры ручного выравнивания."/>
   <translation tag="Leveling Gantry..." ru="Выравнивание портала..."/>
   <translation tag="Leveling made things worse" ru="Выравнивание сделало только хуже"/>
   <translation tag="Leveling the bed" ru="Выравнивание стола"/>
   <translation tag="Library" ru="Библиотека"/>
+  <translation tag="Lift the caliper off between readings." ru="Между замерами снимайте штангенциркуль."/>
   <translation tag="Lifting the nozzle clear of the print" ru="Подъём сопла над печатью"/>
   <translation tag="Light" ru="Подсветка"/>
   <translation tag="Light Mode" ru="Светлый режим"/>
@@ -3404,6 +3436,7 @@
   <translation tag="Measure up from the plate. Sharp corners with no bulge and no gap mark the right K. Each row is a height range and the K the printer reported while it printed." ru="Отсчитывайте высоту от стола. Острые углы без наплывов и пропусков означают верный K. Каждая строка - диапазон высот и K, который принтер сообщал во время его печати."/>
   <translation tag="Measure what remains" ru="Измерьте остаток"/>
   <translation tag="Measure your own" ru="Измерить свой"/>
+  <translation tag="Measure {} of {}" ru="Измерение {} из {}"/>
   <translation tag="Measured" ru="Измерено"/>
   <translation tag="Measured (shaper off)" ru="Измерено (шейпер выключен)"/>
   <translation tag="Measured by the HelixPrint plugin" ru="Измерено плагином HelixPrint"/>
@@ -3411,6 +3444,7 @@
   <translation tag="Measured from the printer&apos;s file list" ru="Измерено по списку файлов принтера"/>
   <translation tag="Measured offsets, read-only" ru="Измеренные смещения, только чтение"/>
   <translation tag="Measured pressure advance" ru="Измеренный Pressure Advance"/>
+  <translation tag="Measured skew: {}" ru="Измеренный перекос: {}"/>
   <translation tag="Measured {} · reduces ringing and ghosting" ru="Измерено {} · уменьшает звон и двоение"/>
   <translation tag="Measurement incomplete. Try again." ru="Измерение не завершено. Повторите попытку."/>
   <translation tag="Measures each line itself, repeating until the readings agree" ru="Сам измеряет каждую линию и повторяет, пока показания не совпадут"/>
@@ -3419,6 +3453,7 @@
   <translation tag="Measures vibration for input shaping. Run resonance tests on the Input Shaper screen." ru="Измеряет вибрацию для input shaping. Тесты резонанса запускаются на экране Input Shaper."/>
   <translation tag="Measuring" ru="Измерение"/>
   <translation tag="Measuring accelerometer noise..." ru="Измерение шума акселерометра..."/>
+  <translation tag="Measuring again. Before: {}" ru="Измеряем снова. До этого: {}"/>
   <translation tag="Measuring vibrations... {}%" ru="Измерение вибраций... {}%"/>
   <translation tag="Measuring wheel error" ru="Ошибка измерительного колеса"/>
   <translation tag="Measuring {}" ru="Измерение: {}"/>
@@ -3636,6 +3671,7 @@
   <translation tag="No backup" ru="Без резерва"/>
   <translation tag="No buffer data available" ru="Данные буфера недоступны"/>
   <translation tag="No camera — use USB barcode scanner" ru="Нет камеры — используйте USB сканер штрих-кодов"/>
+  <translation tag="No cancel macro was found. Add these lines yourself." ru="Макрос отмены не найден. Добавьте эти строки сами."/>
   <translation tag="No chamber temperature sensor detected" ru="Датчик температуры камеры не обнаружен"/>
   <translation tag="No changes to revert" ru="Нет изменений для отката"/>
   <translation tag="No clear peak in this zone" ru="В этой зоне нет чёткого пика"/>
@@ -3645,6 +3681,7 @@
   <translation tag="No default gateway found" ru="Шлюз по умолчанию не найден"/>
   <translation tag="No dryer available. Store filament in a sealed dry box with desiccant for best results." ru="Сушилка недоступна. Храните филамент в герметичном контейнере с влагопоглотителем для лучших результатов."/>
   <translation tag="No effects available" ru="Нет доступных эффектов"/>
+  <translation tag="No end macro was found. Add these lines yourself." ru="Макрос окончания не найден. Добавьте эти строки сами."/>
   <translation tag="No events queued" ru="Нет событий в очереди"/>
   <translation tag="No extruder heater found. Check [extruder] in printer.cfg" ru="Нагреватель экструдера не найден. Проверьте [extruder] в printer.cfg"/>
   <translation tag="No fans detected" ru="Вентиляторы не обнаружены"/>
@@ -3710,9 +3747,12 @@
   <translation tag="No profiles available" ru="Профили недоступны"/>
   <translation tag="No reader found" ru="Считыватель не найден"/>
   <translation tag="No reply from the gateway or the internet" ru="Нет ответа от шлюза и из интернета"/>
+  <translation tag="No ring fits this bed." ru="Ни одно кольцо не помещается на этот стол."/>
+  <translation tag="No room to write the print file." ru="Нет места для файла печати."/>
   <translation tag="No sensor fitted for this distance" ru="Для этого расстояния нет датчика"/>
   <translation tag="No sensors detected" ru="Датчики не обнаружены"/>
   <translation tag="No shared peaks" ru="Нет общих пиков"/>
+  <translation tag="No skew found." ru="Перекос не обнаружен."/>
   <translation tag="No slot currently matches." ru="Сейчас нет подходящего слота."/>
   <translation tag="No speed shook the printer clearly more than the rest." ru="Ни на одной скорости принтер не трясло заметно сильнее, чем на остальных."/>
   <translation tag="No speed stood out" ru="Ни одна скорость не выделилась"/>
@@ -3723,6 +3763,7 @@
   <translation tag="No spools match. Add it as a new spool below." ru="Подходящих катушек нет. Добавьте её как новую катушку ниже."/>
   <translation tag="No spools placed" ru="Катушки не положены"/>
   <translation tag="No spools to show. Add it as a new spool below." ru="Нет катушек. Добавьте её ниже как новую катушку."/>
+  <translation tag="No start macro was found. Add these lines yourself." ru="Стартовый макрос не найден. Добавьте эти строки сами."/>
   <translation tag="No step finished" ru="Ни один шаг не завершён"/>
   <translation tag="No tape detected in printer" ru="В принтере не обнаружена лента"/>
   <translation tag="No target printer configured" ru="Целевой принтер не настроен"/>
@@ -3773,6 +3814,7 @@
   <translation tag="Not available now" ru="Сейчас недоступно"/>
   <translation tag="Not calibrated" ru="Не откалиброван"/>
   <translation tag="Not checked yet" ru="Ещё не проверено"/>
+  <translation tag="Not close to {:.0f} mm. Check it and zero the caliper." ru="Далеко от {:.0f} mm. Проверьте и обнулите штангенциркуль."/>
   <translation tag="Not compared yet" ru="Ещё не сравнивались"/>
   <translation tag="Not configured" ru="Не настроено"/>
   <translation tag="Not connected" ru="Не подключен"/>
@@ -3794,7 +3836,9 @@
   <translation tag="Not loaded by its feeder" ru="Не загружен через свой фидер"/>
   <translation tag="Not measured" ru="Не измерено"/>
   <translation tag="Not now" ru="Не сейчас"/>
+  <translation tag="Not removed" ru="Не удалено"/>
   <translation tag="Not run" ru="Не выполнено"/>
+  <translation tag="Not saved" ru="Не сохранено"/>
   <translation tag="Not saved: a different spool is here now." ru="Не сохранено: сейчас здесь другая катушка."/>
   <translation tag="Not saved: no material was chosen." ru="Не сохранено: материал не выбран."/>
   <translation tag="Not saved: the printer changed." ru="Не сохранено: принтер изменился."/>
@@ -3823,12 +3867,14 @@
   <translation tag="Nothing starred yet. Tap the star on a filament to add it here." ru="Пока ничего не отмечено. Нажмите звезду у филамента, чтобы добавить его сюда."/>
   <translation tag="Nothing to clean up" ru="Нечего очищать"/>
   <translation tag="Nothing to remap" ru="Нечего переназначать"/>
+  <translation tag="Nothing to remove" ru="Нечего удалять"/>
   <translation tag="Nothing to save" ru="Нечего сохранять"/>
   <translation tag="Nothing to save." ru="Нечего сохранять."/>
   <translation tag="Nothing to save. Each step says why." ru="Нечего сохранять. У каждого шага указана причина."/>
   <translation tag="Nothing to tune here" ru="Здесь нечего настраивать"/>
   <translation tag="Nothing to unload: no filament at the nozzle" ru="Выгружать нечего: в сопле нет филамента"/>
   <translation tag="Nothing waits to be saved." ru="Нечего сохранять."/>
+  <translation tag="Nothing was changed" ru="Ничего не изменено"/>
   <translation tag="Nothing was changed." ru="Ничего не изменено."/>
   <translation tag="Nothing was changed. Temperature and material are kept, so a retry is one tap." ru="Ничего не изменилось. Температура и материал сохранены, повторить можно одним нажатием."/>
   <translation tag="Nothing was saved" ru="Ничего не сохранено"/>
@@ -3922,6 +3968,9 @@
   <translation tag="On/Off (state-aware)" ru="Вкл/Выкл (с отслеживанием)"/>
   <translation tag="On:" ru="Вкл:"/>
   <translation tag="Once a day, deletes print copies older than a week and logs older than a month. Your files, photos and timelapse videos are kept." ru="Раз в день удаляет копии для печати старше недели и журналы старше месяца. Ваши файлы, фото и видео таймлапса сохраняются."/>
+  <translation tag="One dot does not match the others. Check there for a string or a blob, then measure it again, outside and inside." ru="Одна точка не сходится с остальными. Поищите там нить или каплю и измерьте снова, снаружи и внутри."/>
+  <translation tag="One dot, inside" ru="Одна точка, внутри"/>
+  <translation tag="One dot, outside" ru="Одна точка, снаружи"/>
   <translation tag="One filament-only move of {1} mm is longer than the {2} mm the printer allows (max_extrude_only_distance)." ru="Одно перемещение только филамента на {1} мм длиннее допустимых для принтера {2} мм (max_extrude_only_distance)."/>
   <translation tag="One save for everything. Klipper may restart." ru="Одно сохранение для всего. Klipper может перезапуститься."/>
   <translation tag="One tap runs this macro. Dangerous macros still ask." ru="Один тап запускает этот макрос. Опасные макросы всё равно запрашивают подтверждение."/>
@@ -3965,6 +4014,7 @@
   <translation tag="Options" ru="Параметры"/>
   <translation tag="Or Enter Manually" ru="Или введите вручную"/>
   <translation tag="Or instead of turning the others" ru="Или вместо вращения остальных винтов"/>
+  <translation tag="OrcaSlicer filament shrinkage: {}" ru="Усадка филамента в OrcaSlicer: {}"/>
   <translation tag="Orifice diameter of the nozzle fitted to this head" ru="Диаметр отверстия сопла, установленного на этой головке"/>
   <translation tag="Original" ru="Оригинал"/>
   <translation tag="Original file location unknown" ru="Расположение исходного файла неизвестно"/>
@@ -3978,6 +4028,8 @@
   <translation tag="Output Mode" ru="Режим вывода"/>
   <translation tag="Output Pin" ru="Выходной пин"/>
   <translation tag="Outside the usual {:.2f}-{:.2f} for a {} extruder. Worth measuring again before trusting it." ru="Вне обычного диапазона ({:.2f}-{:.2f}) для экструдера {}. Стоит измерить ещё раз, прежде чем доверять."/>
+  <translation tag="Outsides print large, insides small." ru="Наружные велики, внутренние малы."/>
+  <translation tag="Outsides print small, insides large." ru="Наружные малы, внутренние велики."/>
   <translation tag="Over {}: prints at {}." ru="Больше {}: печать на {}."/>
   <translation tag="Over-temperature" ru="Перегрев"/>
   <translation tag="Overheating" ru="Перегрев"/>
@@ -4214,6 +4266,7 @@
   <translation tag="Preparing" ru="Подготовка"/>
   <translation tag="Preparing Print" ru="Подготовка печати"/>
   <translation tag="Preparing Print..." ru="Подготовка печати..."/>
+  <translation tag="Preparing the print" ru="Подготовка печати"/>
   <translation tag="Preparing the printer" ru="Подготовка принтера"/>
   <translation tag="Preparing to Print..." ru="Подготовка к печати..."/>
   <translation tag="Preparing to clean..." ru="Подготовка к очистке..."/>
@@ -4282,6 +4335,7 @@
   <translation tag="Print Tower" ru="Печать башни"/>
   <translation tag="Print Tuning" ru="Настройка печати"/>
   <translation tag="Print Was Terminated" ru="Печать была прекращена"/>
+  <translation tag="Print a flat ring and measure it with a caliper. It shows your printer&apos;s skew and your filament&apos;s shrinkage." ru="Напечатайте плоское кольцо и измерьте его штангенциркулем. Оно покажет перекос принтера и усадку филамента."/>
   <translation tag="Print a test tower and tune K by eye" ru="Напечатать тестовую башню и подобрать K на глаз"/>
   <translation tag="Print a test tower instead" ru="Напечатать тестовую башню"/>
   <translation tag="Print canceled" ru="Печать отменена"/>
@@ -4302,6 +4356,7 @@
   <translation tag="Print hours between rail cleaning and lubrication. Off hides this meter." ru="Часы печати между чисткой и смазкой направляющих. «Выкл» скрывает этот счётчик."/>
   <translation tag="Print hours this week and lifetime totals" ru="Часы печати за неделю и общие итоги"/>
   <translation tag="Print issue detected" ru="Обнаружена проблема печати"/>
+  <translation tag="Print it again" ru="Напечатать снова"/>
   <translation tag="Print jobs waiting to run" ru="Задания печати в очереди"/>
   <translation tag="Print paused" ru="Печать приостановлена"/>
   <translation tag="Print photos" ru="Фото печати"/>
@@ -4313,6 +4368,9 @@
   <translation tag="Print setup failed: internal error" ru="Не удалось подготовить печать: внутренняя ошибка"/>
   <translation tag="Print status" ru="Статус печати"/>
   <translation tag="Print the first-layer test?" ru="Напечатать тест первого слоя?"/>
+  <translation tag="Print the ring" ru="Напечатать кольцо"/>
+  <translation tag="Print the ring again?" ru="Напечатать кольцо снова?"/>
+  <translation tag="Print the ring?" ru="Напечатать кольцо?"/>
   <translation tag="Print the test tower?" ru="Напечатать тестовую башню?"/>
   <translation tag="Print timed out waiting for completion" ru="Время ожидания завершения печати истекло"/>
   <translation tag="Printed %d time" ru="Напечатано %d раз"/>
@@ -4384,6 +4442,7 @@
   <translation tag="Printing label..." ru="Печать этикетки..."/>
   <translation tag="Printing now" ru="Печать"/>
   <translation tag="Printing test label..." ru="Печать тестовой этикетки..."/>
+  <translation tag="Printing the ring" ru="Печать кольца"/>
   <translation tag="Printing with the wrong material can cause clogs, poor adhesion, or failed prints." ru="Печать неподходящим материалом может привести к засорам, плохой адгезии или неудачным печатям."/>
   <translation tag="Printing, paused, idle or offline at a glance" ru="Печать, пауза, ожидание или не в сети — с одного взгляда"/>
   <translation tag="Printing: start after this job" ru="Идёт печать: начать после этой печати"/>
@@ -4550,7 +4609,9 @@
   <translation tag="Reaches {:g} mm from the center, past this printer&apos;s {:g} mm radius." ru="Достигает {:g} мм от центра, за пределами радиуса {:g} мм этого принтера."/>
   <translation tag="Reader error: {}" ru="Ошибка считывателя: {}"/>
   <translation tag="Reading a slot&apos;s RFID tag moves filament, and the toolhead is still loaded." ru="Чтение RFID-метки слота перемещает филамент, а печатающая головка всё ещё загружена."/>
+  <translation tag="Reading the config" ru="Чтение конфигурации"/>
   <translation tag="Reading the current settings..." ru="Чтение текущих настроек..."/>
+  <translation tag="Reading {}" ru="Замер {}"/>
   <translation tag="Readings don&apos;t repeat" ru="Показания не повторяются"/>
   <translation tag="Readings from extra temperature sensors" ru="Показания доп. датчиков температуры"/>
   <translation tag="Ready" ru="Готов"/>
@@ -4637,8 +4698,10 @@
   <translation tag="Remove HelixScreen&apos;s include lines from printer.cfg; a resume then uses the printer&apos;s default mesh profile" ru="Удаляет строки include HelixScreen из printer.cfg; при возобновлении будет использоваться стандартный профиль сетки принтера"/>
   <translation tag="Remove PIN" ru="Удалить PIN"/>
   <translation tag="Remove Spoolman?" ru="Удалить Spoolman?"/>
+  <translation tag="Remove and restart" ru="Удалить и перезапустить"/>
   <translation tag="Remove any loose part and clear the nozzle, then resume. For false alarms, raise the limit with NOZZLE_CONTROL WEIGHT=." ru="Уберите отвалившуюся деталь и очистите сопло, затем продолжите. При ложных срабатываниях увеличьте предел командой NOZZLE_CONTROL WEIGHT=."/>
   <translation tag="Remove filament" ru="Извлечь филамент"/>
+  <translation tag="Remove from printer.cfg:" ru="Удалите из printer.cfg:"/>
   <translation tag="Remove or comment out &apos;{2}&apos; under [{1}] in the included file, then save again." ru="Удалите или закомментируйте &apos;{2}&apos; в секции [{1}] во включённом файле, затем сохраните снова."/>
   <translation tag="Remove plugin from printer" ru="Удалить плагин с принтера"/>
   <translation tag="Remove the PEI Sheet" ru="Снимите лист PEI"/>
@@ -4656,6 +4719,8 @@
   <translation tag="Remove whatever blocks the axis and home again before resuming." ru="Уберите то, что мешает оси, и снова выполните парковку перед продолжением."/>
   <translation tag="Remove your tags for this image?" ru="Удалить ваши отметки для этого изображения?"/>
   <translation tag="Remove your tags for this image? Its chips go back to the shipped positions." ru="Удалить ваши отметки для этого изображения? Метки вернутся на исходные места."/>
+  <translation tag="Removed" ru="Удалено"/>
+  <translation tag="Removing" ru="Удаление"/>
   <translation tag="Rename" ru="Переименовать"/>
   <translation tag="Rename Fan" ru="Переименовать вентилятор"/>
   <translation tag="Rename Mesh Profile" ru="Переименовать профиль сетки"/>
@@ -4905,6 +4970,7 @@
   <translation tag="Safety &amp; Alerts" ru="Безопасность и оповещения"/>
   <translation tag="Same Filament, New Spool" ru="Тот же филамент, новая катушка"/>
   <translation tag="Same Height" ru="Та же высота"/>
+  <translation tag="Same as the ring" ru="Как у кольца"/>
   <translation tag="Same filament" ru="Тот же филамент"/>
   <translation tag="Same part-fan change, both methods" ru="Одно и то же изменение вентилятора, оба метода"/>
   <translation tag="Same spool in {}? Tap Clear if it is a new one." ru="Та же катушка в {}? Нажмите «Очистить», если это новая."/>
@@ -4939,6 +5005,7 @@
   <translation tag="Save for {}" ru="Сохранить для {}"/>
   <translation tag="Save keeps the values this pass ran. Try again runs the marked changes." ru="Сохранить оставит значения этого прохода. Повторить запустит отмеченные изменения."/>
   <translation tag="Save offsets?" ru="Сохранить смещения?"/>
+  <translation tag="Save skew" ru="Сохранить перекос"/>
   <translation tag="Save the Z-offset after the print: saving restarts Klipper." ru="Сохраните Z-Offset после печати: сохранение перезапускает Klipper."/>
   <translation tag="Save the changes to this spool?" ru="Сохранить изменения этой катушки?"/>
   <translation tag="Save the corrected value" ru="Сохраните исправленное значение"/>
@@ -4963,6 +5030,7 @@
   <translation tag="Saved offset" ru="Сохранённое смещение"/>
   <translation tag="Saved on this printer only. Spoolman is offline, so price, location, lot and notes stay here unsaved." ru="Сохранено только на этом принтере. Spoolman не в сети, поэтому цена, расположение, партия и заметки остаются здесь несохранёнными."/>
   <translation tag="Saved on this printer only: Spoolman is offline." ru="Сохранено только на этом принтере: Spoolman не в сети."/>
+  <translation tag="Saved skew: {}" ru="Сохранённый перекос: {}"/>
   <translation tag="Saved to Spoolman, but the spool&apos;s price, location, lot and notes didn&apos;t save." ru="Сохранено в Spoolman, но цена, расположение, партия и заметки катушки не сохранились."/>
   <translation tag="Saved to crash_report.txt (QR not available)" ru="Сохранено в crash_report.txt (QR недоступен)"/>
   <translation tag="Saved to printer configuration." ru="Сохранено в конфигурацию принтера."/>
@@ -5203,6 +5271,7 @@
   <translation tag="Share this code in Discord or support:" ru="Поделитесь этим кодом в Discord или с поддержкой:"/>
   <translation tag="Sheet Label Print" ru="Печать этикеток на листе"/>
   <translation tag="Shelf A" ru="Полка A"/>
+  <translation tag="Show" ru="Показать"/>
   <translation tag="Show Print Progress" ru="Показывать ход печати"/>
   <translation tag="Show Printer Switcher" ru="Показывать переключатель принтеров"/>
   <translation tag="Show Sections" ru="Показать разделы"/>
@@ -5251,6 +5320,8 @@
   <translation tag="Single object" ru="Один объект"/>
   <translation tag="Single toggle macro. State is not tracked." ru="Один макрос переключения. Состояние не отслеживается."/>
   <translation tag="Size" ru="Размер"/>
+  <translation tag="Skew" ru="Перекос"/>
+  <translation tag="Skew and shrinkage" ru="Перекос и усадка"/>
   <translation tag="Skinny dip" ru="Skinny dip"/>
   <translation tag="Skip" ru="Пропустить"/>
   <translation tag="Skip Objects..." ru="Пропустить объекты..."/>
@@ -5426,6 +5497,7 @@
   <translation tag="Start on Printers" ru="Запуск на экране принтеров"/>
   <translation tag="Start options for prints from other apps" ru="Параметры запуска для печати из других приложений"/>
   <translation tag="Start over" ru="Начать заново"/>
+  <translation tag="Start over?" ru="Начать заново?"/>
   <translation tag="Start print anyway?" ru="Всё равно начать печать?"/>
   <translation tag="Start the calibration again" ru="Запустите калибровку снова"/>
   <translation tag="Start the calibration again from the screen." ru="Снова запустите калибровку с экрана."/>
@@ -5588,6 +5660,7 @@
   <translation tag="TZ V6 2.0" ru="TZ V6 2.0"/>
   <translation tag="Tab" ru="Tab"/>
   <translation tag="Tag Parts" ru="Отметить узлы"/>
+  <translation tag="Take it off when it is cool. The side with the letter F is the front." ru="Снимите, когда остынет. Сторона с буквой F — передняя."/>
   <translation tag="Take the PEI sheet off the heated bed, then tap Next. The toolheads probe the bare bed." ru="Снимите лист PEI с подогреваемого стола и нажмите «Далее». Головки измеряют по голому столу."/>
   <translation tag="Take the build plate off first" ru="Сначала снимите печатную пластину со стола"/>
   <translation tag="Take the build plate off when the printer asks, then continue." ru="Снимите печатную пластину, когда принтер попросит, затем продолжите."/>
@@ -5684,8 +5757,12 @@
   <translation tag="Textured PEI Plate" ru="Текстурная PEI Plate"/>
   <translation tag="Thanks! Anonymous usage data helps improve HelixScreen." ru="Спасибо! Анонимные данные использования помогают улучшить HelixScreen."/>
   <translation tag="That file command cannot run here." ru="Эту файловую команду здесь выполнить нельзя."/>
+  <translation tag="That fits the {} mm ring. Check which ring you have." ru="Это подходит к кольцу {} mm. Проверьте, какое у вас кольцо."/>
+  <translation tag="That is an inside size. Use the outside jaws." ru="Это внутренний размер. Используйте наружные губки."/>
+  <translation tag="That is an outside size. Use the inside jaws." ru="Это наружный размер. Используйте внутренние губки."/>
   <translation tag="That job is no longer in the queue." ru="Этого задания больше нет в очереди."/>
   <translation tag="That lane is not known" ru="Этот канал неизвестен"/>
+  <translation tag="That looks like inches. Set the caliper to mm." ru="Похоже на дюймы. Переключите штангенциркуль на mm."/>
   <translation tag="That print is no longer paused" ru="Эта печать больше не приостановлена"/>
   <translation tag="That reading jumped too far to trust. Re-measure without turning." ru="Это показание скакнуло слишком сильно, чтобы ему доверять. Измерьте снова, не вращая."/>
   <translation tag="That setting cannot be changed while a print is running" ru="Этот параметр нельзя изменить во время печати"/>
@@ -5738,6 +5815,8 @@
   <translation tag="The animated screensaver has been turned off on this device to prevent it from interfering with prints. You can re-enable it in Settings &gt; Display." ru="Анимированная заставка была отключена на данном устройстве, чтобы она не мешала печати. Вы можете снова включить её в Настройки &gt; Дисплей."/>
   <translation tag="The automatic feeding setting could not be applied." ru="Не удалось применить настройку автоматической подачи."/>
   <translation tag="The axis moved its full travel without {1} triggering: an unplugged or broken switch, a wrong pin or inverted signal, a sensorless homing threshold set too low, or a probe that did not deploy." ru="Ось прошла весь ход, а {1} не сработал: переключатель отключён или сломан, неверный пин или инвертированный сигнал, слишком низкий порог бессенсорной парковки или зонд не выдвинулся."/>
+  <translation tag="The back leans to the left." ru="Задняя часть наклонена влево."/>
+  <translation tag="The back leans to the right." ru="Задняя часть наклонена вправо."/>
   <translation tag="The bed and nozzle heat together before anything moves, so the print re-grips and the nozzle lets go of it." ru="Стол и сопло нагреваются вместе до любого движения, чтобы печать снова прилипла, а сопло отделилось от неё."/>
   <translation tag="The bed check found the plate dirty or occupied." ru="Проверка стола обнаружила, что пластина грязная или занята."/>
   <translation tag="The bed did not heat at the expected rate." ru="Стол грелся медленнее ожидаемого."/>
@@ -5788,7 +5867,10 @@
   <translation tag="The coach listens for a message the printer sends as each strip starts, and this printer&apos;s configuration does not load the module that sends it. Add this line to printer.cfg, restart Klipper, and try again: [respond]" ru="Помощник ждёт сообщение, которое принтер отправляет в начале каждой полоски, а конфигурация этого принтера не загружает модуль, который его отправляет. Добавьте эту строку в printer.cfg, перезапустите Klipper и попробуйте снова: [respond]"/>
   <translation tag="The colors this head was printed in" ru="Цвета, в которых напечатана эта печатающая головка"/>
   <translation tag="The colors this unit was printed in" ru="Цвета, в которых напечатан этот блок"/>
+  <translation tag="The config already holds this skew. Nothing was changed." ru="В конфигурации уже есть этот перекос. Ничего не изменено."/>
+  <translation tag="The config could not be read from the printer. Check the connection, then try again." ru="Не удалось прочитать конфигурацию с принтера. Проверьте соединение и повторите попытку."/>
   <translation tag="The config has no rotation distance for this extruder." ru="В конфигурации нет дистанции вращения для этого экструдера."/>
+  <translation tag="The config holds no skew saved from here." ru="В конфигурации нет перекоса, сохранённого отсюда."/>
   <translation tag="The configuration includes or opens a file that is not there, often the include line a removed plugin left behind. Klipper&apos;s message names the file." ru="Конфигурация включает или открывает несуществующий файл, часто это строка include, оставшаяся от удалённого плагина. Файл указан в сообщении Klipper."/>
   <translation tag="The configuration names pin &apos;{1}&apos;, which board &apos;{2}&apos; does not have." ru="В конфигурации указан пин &apos;{1}&apos;, которого нет на плате &apos;{2}&apos;."/>
   <translation tag="The configuration needs a missing module" ru="Конфигурации нужен отсутствующий модуль"/>
@@ -5799,6 +5881,7 @@
   <translation tag="The cooling strokes run in the blue band. It belongs inside the heatsink." ru="Охлаждающие ходы идут в синей полосе. Она должна быть внутри радиатора."/>
   <translation tag="The copy did not finish" ru="Копирование не завершено"/>
   <translation tag="The copy did not finish: {}" ru="Копирование не завершено: {}"/>
+  <translation tag="The corners do not fit. Correction needs more X travel:" ru="Углы не помещаются. Для коррекции нужен больший ход по X:"/>
   <translation tag="The corners, from above and the side. Measure up from the plate." ru="Углы, сверху и сбоку. Измеряйте вверх от стола."/>
   <translation tag="The curve draws in as the axis sweeps" ru="Кривая строится по ходу развёртки оси"/>
   <translation tag="The cutter blade didn&apos;t return — check for filament wrapped around the cutting mechanism" ru="Лезвие не вернулось. Проверьте, не намотался ли филамент на режущий механизм"/>
@@ -5841,6 +5924,7 @@
   <translation tag="The filament stopped moving on its way to the head." ru="Филамент остановился на пути к головке."/>
   <translation tag="The filament system didn&apos;t start the operation. Check the console." ru="Система подачи филамента не начала операцию. Проверьте консоль."/>
   <translation tag="The filament system is busy. Try again when it is idle." ru="Система подачи занята. Повторите, когда она освободится."/>
+  <translation tag="The filament system is not known to cope with skew correction, so nothing was saved." ru="Неизвестно, работает ли система филамента с коррекцией перекоса, поэтому ничего не сохранено."/>
   <translation tag="The filament system is still busy, so the load was not sent" ru="Система подачи филамента всё ещё занята, поэтому загрузка не отправлена"/>
   <translation tag="The filament system needs attention" ru="Системе подачи филамента требуется внимание"/>
   <translation tag="The filament system reported an error" ru="Система филамента сообщила об ошибке"/>
@@ -5986,6 +6070,7 @@
   <translation tag="The print is on its last layer." ru="Печатается последний слой."/>
   <translation tag="The print is paused. Changing tools now moves the toolhead and swaps the filament at the nozzle. Resume the print once the change finishes." ru="Печать на паузе. Смена инструмента сейчас переместит печатающую головку и заменит филамент в сопле. Возобновите печать после завершения смены."/>
   <translation tag="The print is still stuck to the bed" ru="Модель всё ещё держится на столе"/>
+  <translation tag="The print is uneven, so treat these numbers as rough." ru="Печать неровная, поэтому считайте эти числа приблизительными."/>
   <translation tag="The print is waiting for the chamber to reach {}, but the heater is not heating." ru="Печать ждёт, пока камера нагреется до {}, но нагреватель не греет."/>
   <translation tag="The print is waiting for the chamber, but the heater is not heating." ru="Печать ждёт камеру, но нагреватель не греет."/>
   <translation tag="The print may have failed" ru="Возможно, печать не удалась"/>
@@ -6019,6 +6104,7 @@
   <translation tag="The printer did not reset the filter" ru="Принтер не сбросил счётчик фильтра"/>
   <translation tag="The printer did not say how to pick up this toolhead yet. Try again once its filament system has finished connecting." ru="Принтер ещё не сообщил, как взять эту печатающую головку. Повторите попытку, когда его система подачи филамента завершит подключение."/>
   <translation tag="The printer did not say whether it is printing. Try again." ru="Принтер не сообщил, идёт ли печать. Повторите попытку."/>
+  <translation tag="The printer did not start the print." ru="Принтер не начал печать."/>
   <translation tag="The printer did not start the tower." ru="Принтер не запустил башню."/>
   <translation tag="The printer doesn&apos;t know this material, so Endless Spool can&apos;t pair it." ru="Принтер не знает этот материал, поэтому Бесконечная катушка не может подобрать ей пару."/>
   <translation tag="The printer extrudes in a corner and repeats until the readings agree. You do not judge anything by eye." ru="Принтер выдавливает пластик в углу и повторяет, пока показания не сойдутся. Ничего не нужно оценивать на глаз."/>
@@ -6030,6 +6116,7 @@
   <translation tag="The printer has not read the CFS yet. Try again in a few seconds." ru="Принтер ещё не прочитал CFS. Повторите через несколько секунд."/>
   <translation tag="The printer has not reported its Z offset yet, so the coach cannot tell where to start. Try again once it is connected." ru="Принтер ещё не сообщил своё Смещение Z, поэтому помощник не знает, с чего начать. Попробуйте снова после подключения."/>
   <translation tag="The printer has not reported its axis limits yet." ru="Принтер ещё не сообщил пределы осей."/>
+  <translation tag="The printer has not reported its bed size yet. Try again in a moment." ru="Принтер ещё не сообщил размер стола. Повторите чуть позже."/>
   <translation tag="The printer has not reported its maximum velocity yet." ru="Принтер ещё не сообщил максимальную скорость."/>
   <translation tag="The printer has not reported whether Auto-Replenish is on" ru="Принтер не сообщил, включено ли автопополнение"/>
   <translation tag="The printer has not restarted yet." ru="Принтер ещё не перезапустился."/>
@@ -6112,12 +6199,22 @@
   <translation tag="The probe was already triggered before the move started." ru="Зонд уже сработал до начала перемещения."/>
   <translation tag="The probe was used before the printer was homed." ru="Зонд использован до парковки принтера."/>
   <translation tag="The queue prints this .3mf&apos;s default plate. Print this plate from here instead." ru="Очередь печатает стандартную пластину этого .3mf. Напечатайте эту пластину отсюда."/>
+  <translation tag="The readings contradict each other. Measure the four inside spots again." ru="Замеры противоречат друг другу. Измерьте четыре внутренних места снова."/>
+  <translation tag="The readings contradict each other. Measure the four outside spots again." ru="Замеры противоречат друг другу. Измерьте четыре наружных места снова."/>
+  <translation tag="The readings typed so far are dropped." ru="Уже введённые замеры будут удалены."/>
   <translation tag="The remaining steps will not run. The printer finishes the command it is running first, and its heaters stay on until then." ru="Остальные шаги не будут выполнены. Сначала принтер завершит текущую команду, нагреватели до тех пор останутся включены."/>
   <translation tag="The requested position is outside the printer&apos;s bounds" ru="Запрошенная позиция находится за пределами рабочей области принтера"/>
   <translation tag="The rest of the strips print at the start height." ru="Остальные полоски печатаются на стартовой высоте."/>
   <translation tag="The result is gone: Klipper restarted before it was saved. Run the calibration again." ru="Результат потерян: Klipper перезапустился до сохранения. Запустите калибровку снова."/>
   <translation tag="The results say why." ru="В результатах указана причина."/>
   <translation tag="The right RFID reader in this CFS unit may need service" ru="Правому RFID-считывателю этого блока CFS может требоваться обслуживание"/>
+  <translation tag="The ring is made for 1.75 mm filament." ru="Кольцо рассчитано на филамент 1.75 mm."/>
+  <translation tag="The ring needs filament in the toolhead. Load it first." ru="Для кольца нужен филамент в печатающей головке. Сначала загрузите его."/>
+  <translation tag="The ring print failed." ru="Печать кольца не удалась."/>
+  <translation tag="The ring print was canceled." ru="Печать кольца отменена."/>
+  <translation tag="The ring prints with 0.4 and 0.6 mm nozzles only." ru="Кольцо печатается только соплами 0.4 и 0.6 mm."/>
+  <translation tag="The ring turns skew correction off. If yours loads only when Klipper starts, restart Klipper afterward." ru="Кольцо отключает коррекцию перекоса. Если ваша загружается только при запуске Klipper, перезапустите Klipper после этого."/>
+  <translation tag="The ring was not printed" ru="Кольцо не напечатано"/>
   <translation tag="The running step stops at once and the printer restarts, which also drops the results of the steps that finished." ru="Текущий шаг сразу остановится, а принтер перезапустится, и результаты завершённых шагов тоже будут потеряны."/>
   <translation tag="The running step stops at once and the printer restarts." ru="Текущий шаг сразу останавливается, и принтер перезапускается."/>
   <translation tag="The running step stops. The steps that finished keep their results." ru="Текущий шаг останавливается. Завершённые шаги сохраняют свои результаты."/>
@@ -6217,12 +6314,14 @@
   <translation tag="There is no filament in this head&apos;s feeder." ru="В фидере этой головки нет филамента."/>
   <translation tag="There is not enough free memory to run this test. Klipper&apos;s analysis would run out of memory and leave the printer stuck until it is power-cycled." ru="Для этого теста недостаточно свободной памяти. Анализу Klipper не хватит памяти, и принтер зависнет, пока его не выключат и снова не включат."/>
   <translation tag="Thermocouple reader fault" ru="Неисправность модуля термопары"/>
+  <translation tag="These differ by more than 0.10 mm. Take one more." ru="Расходятся более чем на 0.10 mm. Сделайте ещё один замер."/>
   <translation tag="These readings aren&apos;t repeatable, so tuning can&apos;t be steered. Check the mechanics first." ru="Эти показания не повторяются, поэтому настройкой нельзя управлять. Сначала проверьте механику."/>
   <translation tag="These tools have a different filament grade loaded:" ru="В этих инструментах загружен филамент другой марки:"/>
   <translation tag="These tools have incompatible materials loaded:" ru="В этих инструментах загружены несовместимые материалы:"/>
   <translation tag="These tools have no filament loaded:" ru="В эти инструменты не загружен филамент:"/>
   <translation tag="These tools have no matching filament loaded:" ru="В этих инструментах нет подходящего филамента:"/>
   <translation tag="These would explain the result. Saving restarts Klipper." ru="Они объяснили бы результат. Сохранение перезапустит Klipper."/>
+  <translation tag="Third" ru="Третий"/>
   <translation tag="This .3mf has no sliced plate to print." ru="В этом .3mf нет нарезанной пластины для печати."/>
   <translation tag="This .3mf has to be converted to G-code before it can be queued. Print it from here instead." ru="Этот .3mf нужно преобразовать в G-code, прежде чем ставить в очередь. Напечатайте его отсюда."/>
   <translation tag="This .3mf has to be converted to G-code on the printer before it can print." ru="Этот .3mf нужно преобразовать в G-code на принтере, прежде чем его можно будет напечатать."/>
@@ -6270,6 +6369,7 @@
   <translation tag="This icon keeps its own colors." ru="Эта иконка сохраняет свои цвета."/>
   <translation tag="This installs the HelixScreen helper macros on the printer and adds them to printer.cfg. A print is running, so Klipper restarts after it finishes." ru="Это установит вспомогательные макросы HelixScreen на принтер и добавит их в printer.cfg. Идёт печать, поэтому Klipper перезапустится после её завершения."/>
   <translation tag="This installs the HelixScreen helper macros on the printer, adds them to printer.cfg, and restarts Klipper." ru="Это установит вспомогательные макросы HelixScreen на принтер, добавит их в printer.cfg и перезапустит Klipper."/>
+  <translation tag="This is a lot of skew. Square the gantry first, then measure again." ru="Это большой перекос. Сначала выставьте портал под прямым углом, затем измерьте снова."/>
   <translation tag="This is a shell on the machine running this screen, as the user &apos;{}&apos;. Commands typed here run with that user&apos;s rights and can change or break the system, including the printer&apos;s firmware." ru="Это командная оболочка на машине, где работает этот экран, от имени пользователя «{}». Введённые здесь команды выполняются с правами этого пользователя и могут изменить или повредить систему, включая прошивку принтера."/>
   <translation tag="This is an emergency stop: the printer halts and Klipper restarts." ru="Это аварийный останов: принтер останавливается, и Klipper перезапускается."/>
   <translation tag="This is exactly the data that will be sent" ru="Это именно те данные, которые будут отправлены"/>
@@ -6343,6 +6443,8 @@
   <translation tag="This screen goes on once the printer is back." ru="Этот экран продолжит, когда принтер снова будет на связи."/>
   <translation tag="This screen uses 2.4 GHz only. If your router steers devices to 5 GHz, turn that off or use a 2.4 GHz network." ru="Этот экран работает только в диапазоне 2,4 ГГц. Если роутер переводит устройства на 5 ГГц, отключите это или используйте сеть 2,4 ГГц."/>
   <translation tag="This sets the nozzle size in the printer config." ru="Задаёт размер сопла в конфигурации принтера."/>
+  <translation tag="This skew is saved. Prints run with it." ru="Этот перекос сохранён. Печать идёт с ним."/>
+  <translation tag="This skew is too large to be real. Measure the ring again." ru="Этот перекос слишком велик, чтобы быть настоящим. Измерьте кольцо снова."/>
   <translation tag="This slot feeds no tool" ru="Этот слот не подаёт филамент ни в один инструмент"/>
   <translation tag="This spool ran out, so the CFS cannot pull the leftover filament back." ru="Эта катушка закончилась, поэтому CFS не может втянуть оставшийся филамент."/>
   <translation tag="This spool&apos;s details haven&apos;t loaded from Spoolman yet. Try Save again." ru="Данные этой катушки ещё не загружены из Spoolman. Нажмите «Сохранить» ещё раз."/>
@@ -6379,6 +6481,9 @@
   <translation tag="This {0} looks like it has {1} ({2}% confidence), but it is set up for {3}. A wrong profile applies incorrect pre-print options and presets." ru="Похоже, на этом {0} есть {1} (уверенность {2}%), но он настроен для {3}. Неверный профиль применяет неправильные параметры перед печатью и пресеты."/>
   <translation tag="Thorough" ru="Тщательно"/>
   <translation tag="Thread" ru="Резьба"/>
+  <translation tag="Three dots do not match the others. Check there for a string or a blob, then measure them again, outside and inside." ru="Три точки не сходятся с остальными. Поищите там нить или каплю и измерьте снова, снаружи и внутри."/>
+  <translation tag="Three dots, inside" ru="Три точки, внутри"/>
+  <translation tag="Three dots, outside" ru="Три точки, снаружи"/>
   <translation tag="Three towers, one value each" ru="Три башни, по одному значению"/>
   <translation tag="Thumbnail Only" ru="Только миниатюра"/>
   <translation tag="Thumbnail: " ru="Миниатюра: "/>
@@ -6578,6 +6683,7 @@
   <translation tag="Turn off if the toolhead cannot lap the bed safely. Settle the belts yourself first, for example with motors-sync." ru="Отключите, если печатающая головка не может безопасно обойти стол. Сначала приработайте ремни сами, например с помощью motors-sync."/>
   <translation tag="Turn off when idle" ru="Выключать при простое"/>
   <translation tag="Turn on the lights your light buttons control" ru="Включает свет, которым управляют кнопки света"/>
+  <translation tag="Turn the caliper over. Drop each small jaw into its slot, and rest the beam flat on the two low bars." ru="Переверните штангенциркуль. Вставьте каждую малую губку в её прорезь и положите штангу ровно на две низкие планки."/>
   <translation tag="Turn the chamber light off after the screen sleeps and back on at wake. Idle printer only." ru="Выключает свет камеры, когда экран засыпает, и включает при пробуждении. Только при простое принтера."/>
   <translation tag="Turn the extruder heater off after a load or unload finishes" ru="Выключать нагреватель экструдера после загрузки или выгрузки"/>
   <translation tag="Turn the nozzle heater off first" ru="Сначала выключите нагреватель сопла"/>
@@ -6590,6 +6696,9 @@
   <translation tag="Two Tools on One Toolhead" ru="Два инструмента на одной печатающей головке"/>
   <translation tag="Two belt paths" ru="Два пути ремней"/>
   <translation tag="Two configuration sections define the same command." ru="Две секции конфигурации определяют одну и ту же команду."/>
+  <translation tag="Two dots do not match the others. Check there for a string or a blob, then measure them again, outside and inside." ru="Две точки не сходятся с остальными. Поищите там нить или каплю и измерьте снова, снаружи и внутри."/>
+  <translation tag="Two dots, inside" ru="Две точки, внутри"/>
+  <translation tag="Two dots, outside" ru="Две точки, снаружи"/>
   <translation tag="Two features use the same pin, or a pin is written in a form Klipper does not accept. Klipper&apos;s message names the pin." ru="Две функции используют один пин, или пин записан в форме, которую Klipper не принимает. Пин указан в сообщении Klipper."/>
   <translation tag="Type" ru="Тип"/>
   <translation tag="Type to preview input field..." ru="Введите для предпросмотра поля ввода..."/>
@@ -6851,6 +6960,7 @@
   <translation tag="Waiting to read the printer&apos;s configuration from Klipper." ru="Ожидание чтения конфигурации принтера из Klipper."/>
   <translation tag="Walk away, about {} min" ru="Можно отойти, около {} мин"/>
   <translation tag="Wall Speed Shakes This Printer" ru="Скорость стенок вызывает тряску принтера"/>
+  <translation tag="Wall offset" ru="Смещение стенок"/>
   <translation tag="Warm" ru="Тёплый"/>
   <translation tag="Warm Bed" ru="Прогреть стол"/>
   <translation tag="Warm the bed first" ru="Сначала прогреть стол"/>
@@ -6863,6 +6973,7 @@
   <translation tag="Warns if a file is for another plate" ru="Предупреждает, если файл нарезан для другой пластины"/>
   <translation tag="Watch" ru="Следить"/>
   <translation tag="Watch and control this screen from a browser" ru="Просмотр и управление этим экраном из браузера"/>
+  <translation tag="Watch it on the print status screen. This screen comes back when it ends." ru="Следите на экране состояния печати. Этот экран вернётся по окончании."/>
   <translation tag="Watch on Your Phone" ru="Смотреть на телефоне"/>
   <translation tag="Watch the camera during a print for failed prints" ru="Следит за камерой во время печати, выявляя неудачные печати"/>
   <translation tag="Watch which motor turns" ru="Смотрите, какой двигатель вращается"/>
@@ -6902,6 +7013,7 @@
   <translation tag="Which macro the Close feeder button sends" ru="Какой макрос отправляет кнопка «Закрыть фидер»"/>
   <translation tag="Which macro the Open feeder button sends" ru="Какой макрос отправляет кнопка «Открыть фидер»"/>
   <translation tag="Which one is the tip?" ru="Какой кончик?"/>
+  <translation tag="Which ring do you have?" ru="Какое у вас кольцо?"/>
   <translation tag="While reading a tag, the filament left the inlet sensor." ru="Во время чтения метки филамент вышел из входного датчика."/>
   <translation tag="While reading a tag, the filament stalled before the sensor while still at the inlet, usually from a bent or kinked tube." ru="Во время чтения метки филамент застрял перед датчиком, ещё не выйдя из входа, обычно из-за погнутой или пережатой трубки."/>
   <translation tag="White" ru="Белый"/>
@@ -7037,6 +7149,7 @@
   <translation tag="Z homes at a safe spot over the bed, so X and Y have to be homed first." ru="Z паркуется в безопасной точке над столом, поэтому сначала нужно выполнить парковку X и Y."/>
   <translation tag="Z homing was asked for before X and Y were homed." ru="Парковка Z запрошена до парковки X и Y."/>
   <translation tag="Z is at its limit ({}mm)" ru="Z на пределе ({}mm)"/>
+  <translation tag="Z is not measured." ru="Z не измеряется."/>
   <translation tag="Z jog feedrate" ru="Скорость перемещения по оси Z"/>
   <translation tag="Z motor" ru="Мотор Z"/>
   <translation tag="Z motor calibration failed" ru="Не удалась калибровка двигателя Z"/>
@@ -7077,6 +7190,7 @@
   <translation tag="[{}] was found {} times in the config files printer.cfg loads, expected once" ru="[{}] найден {} раз в файлах конфигурации, которые загружает printer.cfg; ожидался один"/>
   <translation tag="a newer version" ru="более новая версия"/>
   <translation tag="a temporary mesh profile &apos;{}&apos;" ru="временный профиль сетки &apos;{}&apos;"/>
+  <translation tag="about 1.5 hours" ru="около 1.5 часа"/>
   <translation tag="about 10 min" ru="около 10 мин"/>
   <translation tag="about 2 min" ru="около 2 мин"/>
   <translation tag="about 4 min" ru="около 4 мин"/>
@@ -7201,6 +7315,7 @@
   <translation tag="mm before clog" ru="мм до засора"/>
   <translation tag="mm:" ru="мм:"/>
   <translation tag="needs" ru="требуется"/>
+  <translation tag="needs a caliper" ru="нужен штангенциркуль"/>
   <translation tag="needs a caliper and a marker" ru="нужны штангенциркуль и маркер"/>
   <translation tag="needs approval" ru="требует подтверждения"/>
   <translation tag="needs you" ru="нужны вы"/>
@@ -7237,6 +7352,7 @@
   <translation tag="previous measurement" ru="прежнее измерение"/>
   <translation tag="printer default" ru="по умолчанию для принтера"/>
   <translation tag="printer.cfg" ru="printer.cfg"/>
+  <translation tag="printer.cfg could not be read. Check the config folder, then try again." ru="Не удалось прочитать printer.cfg. Проверьте папку конфигурации и повторите попытку."/>
   <translation tag="printer.cfg loads more than {} config files; [{}] was not searched for in all of them" ru="printer.cfg загружает более {} файлов конфигурации; [{}] искали не во всех"/>
   <translation tag="prints" ru="печатей"/>
   <translation tag="pulling..." ru="натяжение..."/>
@@ -7301,6 +7417,7 @@
   <translation tag="was {}" ru="было {}"/>
   <translation tag="watch each strip, then judge" ru="следите за каждой полоской, затем оцените"/>
   <translation tag="what you turned" ru="сколько повернули"/>
+  <translation tag="with:" ru="на:"/>
   <translation tag="within one bin" ru="в пределах одного бина"/>
   <translation tag="wpa_supplicant is not running. WiFi features unavailable." ru="wpa_supplicant не запущен. Функции WiFi недоступны."/>
   <translation tag="you have" ru="у вас"/>
@@ -7330,6 +7447,9 @@
   <translation tag="{:.1f} Hz left out: far from the other plucks" ru="{:.1f} Гц отброшено: далеко от остальных щипков"/>
   <translation tag="{:.1f} to {:.1f} mm" ru="от {:.1f} до {:.1f} mm"/>
   <translation tag="{:.1f}% slip" ru="Проскальзывание {:.1f}%"/>
+  <translation tag="{:.2f} mm above the X maximum" ru="{:.2f} mm выше максимума X"/>
+  <translation tag="{:.2f} mm below the X minimum" ru="{:.2f} mm ниже минимума X"/>
+  <translation tag="{:.2f} mm per 100 mm" ru="{:.2f} mm на 100 mm"/>
   <translation tag="{:.2f} mm range" ru="разброс {:.2f} мм"/>
   <translation tag="{} (out of range)" ru="{} (вне диапазона)"/>
   <translation tag="{} ({})" ru="{} ({})"/>
@@ -7357,6 +7477,9 @@
   <translation tag="{} backup" ru="Резерв для {}"/>
   <translation tag="{} bands, {} apart. Prints a {:.0f} mm square, {:.0f} mm tall." ru="{} полос с шагом {}. Печатает квадрат {:.0f} мм высотой {:.0f} мм."/>
   <translation tag="{} can&apos;t refill automatically" ru="{} не может пополняться автоматически"/>
+  <translation tag="{} cannot be changed from here. Add these lines yourself." ru="{} нельзя изменить отсюда. Добавьте эти строки сами."/>
+  <translation tag="{} cannot be changed from here. Remove the lines marked HelixScreen yourself." ru="{} нельзя изменить отсюда. Сами удалите строки с пометкой HelixScreen."/>
+  <translation tag="{} cannot be changed from here. Set it by hand, then try again." ru="{} нельзя изменить отсюда. Задайте вручную и повторите попытку."/>
   <translation tag="{} cannot be skipped: its name has characters the printer cannot be sent" ru="{} нельзя исключить: имя содержит символы, которые нельзя отправить на принтер"/>
   <translation tag="{} cannot be stored on this printer." ru="{} нельзя сохранить на этом принтере."/>
   <translation tag="{} changed" ru="изменено: {}"/>
@@ -7410,6 +7533,7 @@
   <translation tag="{} firmware updates are managed by its own tools." ru="Обновления прошивки {} управляются её собственными инструментами."/>
   <translation tag="{} firmware {} is available. Open Settings &gt; System &gt; Firmware Update to install it." ru="Доступна прошивка {} {}. Откройте Настройки &gt; Система &gt; Обновление прошивки, чтобы установить её."/>
   <translation tag="{} free of {}" ru="{} свободно из {}"/>
+  <translation tag="{} gets no line. A file sliced to call it prints without this change." ru="{} остаётся без строки. Файл, нарезанный с его вызовом, напечатается без этого изменения."/>
   <translation tag="{} h" ru="{} ч"/>
   <translation tag="{} h of {} h" ru="{} ч из {} ч"/>
   <translation tag="{} h {} min" ru="{} ч {} мин"/>
@@ -7471,6 +7595,7 @@
   <translation tag="{} missing" ru="отсутствует: {}"/>
   <translation tag="{} mm above last time" ru="на {} мм выше прошлого раза"/>
   <translation tag="{} mm below last time" ru="на {} мм ниже прошлого раза"/>
+  <translation tag="{} mm ring" ru="Кольцо {} mm"/>
   <translation tag="{} mm was extruded. Measure from the same point to the mark." ru="Выдавлено {} мм. Измерьте от той же точки до метки."/>
   <translation tag="{} more taps to {} beta features" ru="{} нажатия до {} бета-функций"/>
   <translation tag="{} more taps to {} beta features_few" ru="{} нажатия до {} бета-функций"/>
@@ -7556,6 +7681,13 @@
   <translation tag="{} → {}: no filament loaded." ru="{} → {}: филамент не загружен."/>
   <translation tag="{}% left" ru="Осталось {}%"/>
   <translation tag="{}&apos;s nozzle is still heating" ru="Сопло {} всё ещё нагревается"/>
+  <translation tag="{}, add after the line &quot;{}&quot;:" ru="{}, добавьте после строки &quot;{}&quot;:"/>
+  <translation tag="{}, add as its first line:" ru="{}, добавьте первой строкой:"/>
+  <translation tag="{}, add at the end:" ru="{}, добавьте в конец:"/>
+  <translation tag="{}, add at the start:" ru="{}, добавьте в начало:"/>
+  <translation tag="{}, add before it starts printing:" ru="{}, добавьте перед началом печати:"/>
+  <translation tag="{}, remove:" ru="{}, удалите:"/>
+  <translation tag="{}, replace:" ru="{}, замените:"/>
   <translation tag="{}, {}" ru="{}, {}"/>
   <translation tag="{}. Your config could not be put back: {}" ru="{}. Не удалось восстановить вашу конфигурацию: {}"/>
   <translation tag="{}. Your config was put back, but Klipper did not come back ready. Restart it from the printer." ru="{}. Ваша конфигурация восстановлена, но Klipper не вернулся в готовность. Перезапустите его на принтере."/>
@@ -7563,13 +7695,16 @@
   <translation tag="{}. Your config was put back, but the restart did not go through. Restart Klipper from the printer." ru="{}. Ваша конфигурация восстановлена, но перезапуск не удался. Перезапустите Klipper на принтере."/>
   <translation tag="{}. Your config was put back." ru="{}. Ваша конфигурация восстановлена."/>
   <translation tag="{}/{} · needs you" ru="{}/{} · нужны вы"/>
+  <translation tag="{}: new, {}" ru="{}: новое, {}"/>
   <translation tag="{}: the second change was not saved" ru="{}: второе изменение не сохранено"/>
   <translation tag="{}: the tag names Spoolman spool #{}, which doesn&apos;t exist" ru="{}: метка указывает катушку Spoolman #{}, которой не существует"/>
   <translation tag="{}: {}" ru="{}: {}"/>
   <translation tag="{}: {} at {}°C" ru="{}: {} при {}°C"/>
+  <translation tag="{}: {} becomes {}" ru="{}: {} меняется на {}"/>
   <translation tag="{}:{:02} elapsed" ru="прошло {}:{:02}"/>
   <translation tag="{}×{} points · saved as &quot;{}&quot;" ru="{}×{} точек · сохраняется как «{}»"/>
   <translation tag="~{:.1f} Hz / turn" ru="~{:.1f} Гц / оборот"/>
+  <translation tag="±{:.2f} mm. Too small to tell from the measuring error." ru="±{:.2f} mm. Слишком мало, чтобы отличить от погрешности измерения."/>
   <translation tag="• Amber: the reading disagrees with where the filament should be." ru="• Янтарный: показание не совпадает с ожидаемым положением филамента."/>
   <translation tag="• Below 100%: the extruder pulls less than the gear feeds." ru="• Ниже 100%: экструдер тянет меньше, чем подаёт шестерня."/>
   <translation tag="• Disabled: ignored until switched back on, and the firmware remembers it." ru="• Отключён: игнорируется до повторного включения, и прошивка это запоминает."/>

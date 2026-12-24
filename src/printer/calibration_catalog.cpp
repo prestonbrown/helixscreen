@@ -67,6 +67,8 @@ constexpr std::array<StepRow, kBuiltinCount> kBuiltin{{
      true, false, true, true, kPrereqNone},
     {StepKind::RotationDistance, "rotation_distance", TR_NOOP("Rotation distance"),
      Tier::OnRequest, 10, true, false, false, true, kPrereqNone},
+    {StepKind::SkewRing, "skew_ring", TR_NOOP("Skew and shrinkage"), Tier::Optional, 90,
+     true, false, true, true, kPrereqBedClear | kPrereqBuildPlate | kPrereqFilamentLoaded},
 }};
 // clang-format on
 
@@ -124,6 +126,8 @@ bool applies(const StepRow& row, const CatalogInputs& in) {
         return in.has_tip_forming_tuning;
     case StepKind::RotationDistance:
         return in.has_extruder_drive;
+    case StepKind::SkewRing:
+        return in.skew_ring_fits;
     }
     return false;
 }
@@ -234,6 +238,10 @@ std::vector<StepInfo> applicable_steps(const CatalogInputs& in) {
                 first_layer_coach_estimate(layout ? coach::estimate_print_seconds(p, *layout) : 0);
             s.minutes = t.total_minutes();
             s.hands_minutes = t.hands_minutes;
+        }
+        if (row.kind == StepKind::SkewRing) {
+            // The ring prints on its own; the owner starts it and measures it.
+            s.hands_minutes = 10;
         }
         if (row.kind == StepKind::ZOffset && z_offset_is_paper_test(in)) {
             s.needs_hands = true;

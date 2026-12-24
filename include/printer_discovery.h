@@ -312,6 +312,11 @@ class PrinterDiscovery {
         return has_pa_adjust_;
     }
 
+    /// A `[skew_correction]` configfile section, which a printer may load at startup.
+    [[nodiscard]] bool has_skew_correction() const {
+        return has_skew_correction_;
+    }
+
     /// Full Klipper object name of the pin_watch section (e.g. "pin_watch io"),
     /// for subscribing to it. Empty when there is none.
     [[nodiscard]] const std::string& pin_watch_object_name() const {
@@ -1355,6 +1360,7 @@ class PrinterDiscovery {
     bool has_mod_params_ = false;
     bool has_spoollink_ = false;
     bool has_pa_adjust_ = false;
+    bool has_skew_correction_ = false;
     bool has_chamber_heater_ = false;
     bool has_chamber_sensor_ = false;
     std::string chamber_sensor_name_;

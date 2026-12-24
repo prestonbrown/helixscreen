@@ -918,6 +918,9 @@ void PrinterDiscovery::parse_config_keys(const nlohmann::json& config) {
         // The Snapmaker U1's auto_screws_tilt_adjust is the same story. The
         // dialect is derived from both flags at read time, so key iteration
         // order cannot decide a printer that configures the two sections.
+        if (key == "skew_correction" || key.rfind("skew_correction ", 0) == 0) {
+            has_skew_correction_ = true;
+        }
         if (key == "screws_tilt_adjust") {
             has_screws_tilt_ = true;
             has_standard_screws_tilt_ = true;
@@ -1205,6 +1208,7 @@ void PrinterDiscovery::clear() {
     has_mod_params_ = false;
     has_spoollink_ = false;
     has_pa_adjust_ = false;
+    has_skew_correction_ = false;
     has_chamber_heater_ = false;
     has_chamber_sensor_ = false;
     chamber_sensor_name_.clear();

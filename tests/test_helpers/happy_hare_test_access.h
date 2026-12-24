@@ -51,6 +51,9 @@ class HappyHareTestAccess {
     template <class B> static auto& user_overrides(B& b) {
         return b.user_overrides_;
     }
+    template <class B> static void apply_blobifier_config(B& b, const nlohmann::json& settings) {
+        b.apply_blobifier_config(settings);
+    }
     template <class B> static void console_text(B& b, std::string_view text) {
         b.on_console_text(text);
     }

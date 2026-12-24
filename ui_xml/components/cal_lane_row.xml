@@ -1,0 +1,32 @@
+<?xml version="1.0"?>
+<!-- Copyright (C) 2026 356C LLC -->
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- A calibration's choice of filament lane: a color dot, the lane's name and a
+     chevron, the height of a cal_intro_chip. A tap calls `callback`, which opens
+     the filament slot picker on this row. `dot_subject` (int) hides the dot at 0,
+     for a row that names no lane. -->
+<component>
+  <api>
+    <prop name="bind_label" type="string" default=""/>
+    <prop name="color_subject" type="string" default=""/>
+    <prop name="dot_subject" type="string" default=""/>
+    <prop name="callback" type="string" default=""/>
+  </api>
+  <view extends="lv_obj"
+        width="100%" height="#cal_intro_chip_h" style_radius="#border_radius" style_border_width="2"
+        style_border_color="#elevated_bg" style_bg_opa="0" style_pad_hor="#cal_intro_chip_pad" style_pad_ver="0"
+        style_pad_gap="#space_sm" flex_flow="row" style_flex_cross_place="center" style_flex_track_place="center"
+        scrollable="false" clickable="true">
+    <style name="styles.press_wash" selector="pressed"/>
+    <event_cb trigger="clicked" callback="$callback"/>
+    <color_dot name="lane_dot" color_subject="$color_subject" size="#cal_intro_swatch">
+      <bind_flag_if_eq subject="$dot_subject" flag="hidden" ref_value="0"/>
+    </color_dot>
+    <text_small name="lane_label"
+                width="0" flex_grow="1" bind_text="$bind_label" style_text_font="#cal_font_name_bold"
+                style_text_color="#text" long_mode="dots" clickable="false" event_bubble="true"/>
+    <lv_label name="lane_chevron"
+              text="#icon_chevron_down" style_text_font="mdi_icons_16" style_text_color="#text_muted" clickable="false"
+              event_bubble="true"/>
+  </view>
+</component>

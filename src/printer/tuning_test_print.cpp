@@ -3,6 +3,7 @@
 
 #include "tuning_test_print.h"
 
+#include "filament_database.h"
 #include "gcode_wait_line.h"
 #include "max_flow.h"
 
@@ -59,7 +60,8 @@ std::string first_known(const std::vector<MacroParam>& params, const char* const
 bool is_tuner_print(std::string_view filename) {
     return filename == kFirmwarePaTowerPrintName ||
            filename.find(kPaTowerFile) != std::string_view::npos ||
-           filename.find(kFirstLayerCoachFilePrefix) != std::string_view::npos;
+           filename.find(kFirstLayerCoachFilePrefix) != std::string_view::npos ||
+           filename.find(kSkewRingFilePrefix) != std::string_view::npos;
 }
 
 MachineMacros pick_machine_macros(const std::vector<std::string>& start_candidates,
@@ -136,6 +138,11 @@ std::optional<PrintArea> printable_area(const AreaSources& src) {
     return a;
 }
 
+int fan_percent_for(const std::string& material) {
+    const auto known = filament::find_material(material);
+    return known && known->needs_enclosure() ? 20 : 100;
+}
+
 std::vector<std::string> machine_ready_lines(const MachineSetup& m) {
     std::vector<std::string> out;
     const std::string start_call =
@@ -152,7 +159,9 @@ std::vector<std::string> machine_ready_lines(const MachineSetup& m) {
         // Nothing will heat the machine for us, or the macro takes no
         // temperatures: start heating now. A macro that does take them is left
         // to its own order, which often probes with a cool nozzle.
-        out.push_back(fmt::format("M140 S{}", m.bed_temp));
+        if (m.heated_bed) {
+            out.push_back(fmt::format("M140 S{}", m.bed_temp));
+        }
         out.push_back(heat_nozzle);
     }
     if (start_call.empty()) {
@@ -162,7 +171,12 @@ std::vector<std::string> machine_ready_lines(const MachineSetup& m) {
         out.emplace_back("G90");
     }
     out.emplace_back("M83");
-    out.push_back(fmt::format("M190 S{}", m.bed_temp));
+    if (m.heated_bed) {
+        // Not M190: it also waits for a bed the start macro overshot to cool, minutes in which the
+        // plate moves away from the height the macro measured.
+        out.push_back(fmt::format("M140 S{}", m.bed_temp));
+        out.push_back(heat_wait_line("heater_bed", m.bed_temp));
+    }
     out.push_back(heat_nozzle);
     // Hot before any tool change: a toolchange purges or wipes.
     out.push_back(heat_wait_line(m.heater, m.nozzle_temp));

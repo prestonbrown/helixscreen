@@ -497,6 +497,9 @@ class MoonrakerClientMock::Impl {
     [[nodiscard]] double extruder_nozzle_diameter() const {
         return extruder_nozzle_diameter_.value_or(0.4);
     }
+    [[nodiscard]] const json& skew_sections() const {
+        return skew_sections_;
+    }
     void set_extruder_cooling_fan(std::string fan) {
         extruder_cooling_fan_ = std::move(fan);
     }
@@ -2260,11 +2263,13 @@ class MoonrakerClientMock::Impl {
     std::string extruder_control_;     ///< Kalico-mode [extruder] control; "" for the default
     /// [extruder] nozzle_diameter as the last restart read it from a written config file.
     std::optional<double> extruder_nozzle_diameter_;
+    /// printer.cfg's [skew_correction] sections as the last restart read them.
+    json skew_sections_ = json::object();
     /// Config files the mock file API wrote since the last restart, by path.
     std::map<std::string, std::string> written_config_;
     std::mutex written_config_mutex_;
-    /// What a restart reads from written_config_: the [extruder] control and
-    /// cooling_fan, which configfile.settings then reports.
+    /// What a restart reads from written_config_: the [extruder] control, cooling_fan and
+    /// nozzle, and the skew sections, which configfile.settings then reports.
     void apply_written_config();
     /// position_endstop reported as JSON null; unset follows the probe.
     std::optional<bool> stepper_z_endstop_null_;
