@@ -252,6 +252,77 @@ write_fake_servers() {
     [ ! -e "$MOCK_ROOT/etc/init.d/S99creality-backend" ]
 }
 
+# An update runs the same install step again. What the user did to the script
+# after the first install (turned it off by hand, or wrote the setting) decides
+# whether the update brings the backend back; only an explicit 1 overrides it.
+@test "k1 update: an off backend stays off and is not started; 1 turns it back on" {
+    write_fake_servers
+    redirected_init_script > "$INSTALL_DIR/config/creality-backend.init"
+    mock_command_script "pidof" "exit 1"
+    local dest="$MOCK_ROOT/etc/init.d/S99creality-backend" env="$INSTALL_DIR/config/helixscreen.env" servers="$BATS_TEST_TMPDIR/servers.log" how
+    install_k1_creality_backend
+    [ -x "$dest" ]
+    unset K1_CREALITY_BACKEND_ENABLED # one process, one run: each update starts without it
+
+    for how in chmod delete saved-0; do
+        rm -f "$servers" "$env"
+        redirected_init_script > "$dest"
+        chmod +x "$dest"
+        case "$how" in
+            chmod) chmod -x "$dest" ;;
+            delete) rm -f "$dest" ;;
+            saved-0) printf 'K1_CREALITY_BACKEND_ENABLED=0\n' > "$env" ;;
+        esac
+        for _ in 1 2; do # the second update proves the choice itself was kept
+            run install_k1_creality_backend
+            [ "$status" -eq 0 ]
+            [ ! -x "$dest" ] || fail "$how: update made the script executable"
+            sleep 0.3
+            [ ! -e "$servers" ] || fail "$how: update started the servers"
+        done
+        grep -qx 'K1_CREALITY_BACKEND_ENABLED=0' "$env" || fail "$how: choice not saved"
+    done
+
+    K1_CREALITY_BACKEND_ENABLED=1 install_k1_creality_backend
+    [ -x "$dest" ]
+    wait_for_launches 3
+    grep -qx 'K1_CREALITY_BACKEND_ENABLED=1' "$env"
+}
+
+@test "k1 update: the uninstall entry for the script is dropped, so a kept-config reinstall installs" {
+    write_fake_servers
+    redirected_init_script > "$INSTALL_DIR/config/creality-backend.init"
+    mock_command_script "pidof" "exit 1"
+    mock_command_script "killall" "exit 0"
+    local dest="$MOCK_ROOT/etc/init.d/S99creality-backend"
+    install_k1_creality_backend
+    . "$WORKTREE_ROOT/scripts/lib/installer/uninstall.sh"
+    reenable_disabled_services
+    [ ! -e "$dest" ]
+    unset K1_CREALITY_BACKEND_ENABLED
+
+    install_k1_creality_backend
+    [ -x "$dest" ]
+}
+
+@test "k1 init script: start does nothing while helixscreen.env saves 0" {
+    write_fake_servers
+    local dest="$MOCK_ROOT/etc/init.d/S99creality-backend" env="$BATS_TEST_TMPDIR/helixscreen.env"
+    redirected_init_script > "$dest"
+    chmod +x "$dest"
+    mock_command_script "pidof" "exit 1"
+    printf 'K1_CREALITY_BACKEND_ENABLED=0\n' > "$env"
+
+    HELIX_ENV_FILE="$env" run "$dest" start
+    [ "$status" -eq 0 ]
+    sleep 0.3
+    [ ! -e "$BATS_TEST_TMPDIR/servers.log" ]
+
+    printf 'K1_CREALITY_BACKEND_ENABLED=1\n' > "$env"
+    HELIX_ENV_FILE="$env" run "$dest" start
+    wait_for_launches 3
+}
+
 @test "k1 install: warns and continues when the asset is missing" {
     capture_logs
     mock_command_script "pidof" "exit 1"
