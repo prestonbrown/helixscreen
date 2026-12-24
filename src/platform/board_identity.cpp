@@ -10,6 +10,7 @@
 
 #include <spdlog/spdlog.h>
 
+#include <algorithm>
 #include <array>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -50,6 +51,12 @@ constexpr std::array<Info, kBoardCount> kRows = {{
     {Board::SnapmakerU1, "snapmaker-u1", "Snapmaker U1", nullptr, true, false, false, false,
      "/oem/apps/helixscreen", "/userdata/helixscreen", false, false, false, true, false},
 }};
+
+/// Device tree models fast enough for video beside a print: the Raspberry Pi 4, where it
+/// is measured, and the faster Pi 5.
+constexpr std::array<const char*, 4> kPrintCameraModels = {"Raspberry Pi 4", "Raspberry Pi 5",
+                                                           "Raspberry Pi Compute Module 4",
+                                                           "Raspberry Pi Compute Module 5"};
 
 constexpr bool rows_follow_enum_order() {
     for (int i = 0; i < kBoardCount; ++i) {
@@ -249,8 +256,12 @@ bool print_camera_allowed(Board board, const std::string& dt_model, PlatformTier
     if (!info(board).camera_beside_print) {
         return false;
     }
-    return board != Board::Generic ||
-           (dt_model.rfind("Raspberry Pi", 0) == 0 && tier == PlatformTier::STANDARD);
+    if (board != Board::Generic) {
+        return true;
+    }
+    return tier == PlatformTier::STANDARD &&
+           std::any_of(kPrintCameraModels.begin(), kPrintCameraModels.end(),
+                       [&](const char* model) { return dt_model.rfind(model, 0) == 0; });
 }
 
 const Info&(info)(Board board) {
