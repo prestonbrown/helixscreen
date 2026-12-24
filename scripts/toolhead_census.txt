@@ -429,7 +429,7 @@
 -   ui_xml/retraction_settings_overlay.xml
 -   ui_xml/runout_guidance_modal.xml
 -   ui_xml/runout_other_head_modal.xml
--   ui_xml/screws_tilt_share_modal.xml
+-   ui_xml/screws_tilt_share_overlay.xml
 -   ui_xml/security_settings_overlay.xml
 -   ui_xml/sensor_row.xml
 -   ui_xml/sensors_overlay.xml

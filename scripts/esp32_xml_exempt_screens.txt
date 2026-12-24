@@ -82,7 +82,7 @@ qr_scanner_overlay.xml
 rotation_distance_overlay.xml
 rotation_probe_screen.xml
 screws_tilt_panel.xml
-screws_tilt_share_modal.xml
+screws_tilt_share_overlay.xml
 settings_firmware_update_overlay.xml
 spoolman_context_menu.xml
 spoolman_edit_overlay.xml

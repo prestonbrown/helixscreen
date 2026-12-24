@@ -6,7 +6,7 @@
 #include "ui_calibration_time.h"
 #include "ui_callback_helpers.h"
 #include "ui_nav.h"
-#include "ui_screws_tilt_share_modal.h"
+#include "ui_screws_tilt_share_overlay.h"
 #include "ui_utils.h"
 
 #include "app_globals.h"
@@ -888,13 +888,7 @@ void ScrewsTiltPanel::handle_share_clicked() {
     if (screw_results_.empty()) {
         return;
     }
-    // One-shot modal owned by ModalStack: freed when its entry goes (#1382).
-    auto modal = std::make_unique<helix::ui::ScrewsTiltShareModal>(screw_results_);
-    if (modal->show_modal(nullptr)) {
-        lv_obj_t* backdrop = modal->backdrop();
-        ModalStack::instance().assume_ownership(backdrop, std::move(modal));
-    }
-    // A failed show leaves the unique_ptr to free the instance.
+    helix::ui::get_screws_tilt_share_overlay().open(screw_results_);
 }
 
 ScrewsTiltPanel& get_global_screws_tilt_panel() {
