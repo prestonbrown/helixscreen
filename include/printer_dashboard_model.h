@@ -89,6 +89,10 @@ bool apply_status(PeerStatus& status, const nlohmann::json& objects,
 /// The tile state for @p status.
 [[nodiscard]] TileState classify(const PeerStatus& status);
 
+/// True when the printer has reported, over its own connection, that it has no
+/// job (idle, complete or canceled). Unknown, offline, a job or Klipper down is false.
+[[nodiscard]] bool idle_proven(const PeerStatus& status);
+
 /// A state someone should go and look at: a paused or failed job, or Klipper
 /// down. Such tiles sort to the front.
 [[nodiscard]] constexpr bool needs_attention(TileState state) {

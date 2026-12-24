@@ -76,6 +76,10 @@ void resolve_webcam_url_against(const std::string& base, std::string& url);
 /// HTML/SDP/HLS from its stream_url and is only usable by snapshot polling.
 [[nodiscard]] bool is_mjpeg_service(const std::string& service);
 
+/// The video type of a service HelixScreen cannot play ("WebRTC", "HLS",
+/// "RTSP"), or "" when the service names none of them.
+[[nodiscard]] std::string video_type_name(const std::string& service);
+
 /// True when a camera view could show this entry: enabled, not flagged
 /// unavailable, and offering either an MJPEG stream or a usable snapshot.
 [[nodiscard]] bool is_usable(const WebcamInfo& cam);

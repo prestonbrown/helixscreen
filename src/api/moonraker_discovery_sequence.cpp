@@ -2133,6 +2133,7 @@ void MoonrakerDiscoverySequence::send_discovery_subscribe(uint64_t seq, const Pr
                 fail_pass(seq, fmt::format("printer.objects.subscribe: {}", err.message));
                 return;
             }
+            get_printer_state().mark_status_unproven();
             finish_discovery_subscription(
                 hw, num_subscribed,
                 json{{"error", {{"code", err.code}, {"message", err.message}}}});

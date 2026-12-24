@@ -13,6 +13,13 @@
       <spinner size="lg"/>
       <text_body text="Connecting Camera..." style_text_align="center"/>
     </lv_obj>
+    <!-- What kind of feed this is: "Live", or the pace of the snapshots -->
+    <status_pill name="fullscreen_feed_label"
+                 bind_text="camera_fullscreen_feed_label" variant="muted" radius="9999" pad_ver="0"
+                 style_text_font="#font_xs" align="bottom_left" floating="true" style_translate_x="24"
+                 style_translate_y="-16" clickable="false" event_bubble="true">
+      <bind_flag_if_eq subject="camera_fullscreen_connecting" flag="hidden" ref_value="1"/>
+    </status_pill>
     <lv_obj name="fullscreen_close_btn"
             width="#button_height" height="#button_height" align="top_right" floating="true" style_translate_x="-24"
             style_translate_y="16" style_bg_color="#card_bg" style_bg_opa="120" style_radius="#border_radius"

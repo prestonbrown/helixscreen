@@ -3981,6 +3981,7 @@
     },
     {
       "id": "creality_cr10",
+      "toolhead_style": "creality_cr10",
       "name": "Creality CR-10",
       "manufacturer": "Creality",
       "image": "creality-cr10.png",
@@ -4546,6 +4547,7 @@
     },
     {
       "id": "prusa_mk4",
+      "toolhead_style": "prusa_mk4",
       "name": "Prusa MK4",
       "manufacturer": "Prusa Research",
       "heater_power": {
@@ -6075,6 +6077,7 @@
     },
     {
       "id": "ratrig_vcore3",
+      "toolhead_style": "eva3",
       "name": "RatRig V-Core 3",
       "manufacturer": "RatRig",
       "image": "ratrig-vcore3.png",
@@ -6227,6 +6230,7 @@
     },
     {
       "id": "ratrig_vcore4",
+      "toolhead_style": "ratrig_vcore4",
       "name": "RatRig V-Core 4",
       "manufacturer": "RatRig",
       "image": "ratrig-vcore4.png",
@@ -6285,6 +6289,7 @@
     },
     {
       "id": "ratrig_vcore_idex",
+      "toolhead_style": "ratrig_vcore4",
       "name": "RatRig V-Core 4 IDEX",
       "manufacturer": "RatRig",
       "image": "ratrig-vcore4.png",

@@ -530,6 +530,7 @@ translations:
   Another extruder found. Is it a tool?: '发现另一个挤出机。它是工具吗？'
   Another filament is already in the toolhead, so the Box will not feed {}.: 工具头内已有其他耗材，料盒不会送入 {}。
   Another filament operation is heating the nozzle.: "其他耗材操作正在加热喷嘴。"
+  Another lane is loaded. Feed in steps of 20 mm or less.: "另一条耗材通道已加载。请以 20 mm 或更小的步长送料。"
   Another print is in progress.: '另一个打印正在进行。'
   Another tool was selected.: '已选择其他工具。'
   Another toolhead is active: '另一个工具头正在使用'
@@ -1049,6 +1050,7 @@ translations:
   : '通过Moonraker更改打印机设置，包括上传、改写和删除打印机配置文件夹中的文件。'
   Change the name or the linked spool in Spoolman.: "请在 Spoolman 中更改名称或关联的料盘。"
   Change tool: 切换工具
+  Changed for now, but the choice could not be saved and may not last: '暂时已更改，但无法保存该选择，可能不会保留'
   Changes apply immediately. Adjust during print for tuning.: 更改立即生效。可在打印时调整进行调优。
   Changes are temporary and reset on printer reboot: 更改是临时的，打印机重启后会重置
   Changes printer.cfg and restarts Klipper first: 先修改 printer.cfg 并重启 Klipper
@@ -1474,6 +1476,8 @@ translations:
   "Load and unload": "加载和卸载"
   ? Load or unload in shorter steps, or raise max_extrude_only_distance in the extruder section. Check that the slicer and the start G-code agree on relative or absolute extrusion.
   : 请分多次短距离加载或卸载，或调高挤出机段中的 max_extrude_only_distance。请检查切片软件与起始 G-code 在相对/绝对挤出上是否一致。
+  'Load sensor: clear': "加载传感器：未检测到"
+  'Load sensor: filament': "加载传感器：检测到耗材"
   Load stopped: '装载已停止'
   "Load, unload, purge, and extrude filament": "装载、卸载、清洗和挤出耗材"
   Load {}: '加载{}'
@@ -1581,6 +1585,9 @@ translations:
   Creality CFS: Creality CFS
   Creality K1: Creality K1
   Creality K2 Plus: Creality K2 Plus
+  Creality Print and Cloud: 'Creality Print 和 Cloud'
+  Creality's services did not start: 'Creality 服务未能启动'
+  Creality's services did not stop: 'Creality 服务未能停止'
   Create New Filament: 创建新耗材
   Create New Vendor: 创建新供应商
   Create Spool: 创建料盘
@@ -1870,6 +1877,7 @@ translations:
   Emergency stop pressed: 已按下紧急停止
   Empty: 空
   Empty slots disable the associated functionality: 空槽位将禁用相关功能
+  'Empty: feed filament to load': "空：送入耗材以加载"
   'Empty: insert filament to load': '空：插入耗材以加载'
   Enable: 启用
   Enable Brush Wipe: '启用刷子擦拭'
@@ -2211,6 +2219,7 @@ translations:
   'Features: ': '特性: '
   Feed: '送料'
   Feed Assist: '送料辅助'
+  Feed Filament: "送入耗材"
   Feed assist and bypass macros: '送料辅助与旁路宏'
   Feed assist and debug tools: 送料辅助与调试工具
   Feed failed: 送料失败
@@ -3213,6 +3222,7 @@ translations:
   Listen to all theme sounds: 试听所有主题声音
   Listening: '正在聆听'
   Listening to the room: '正在聆听环境声音'
+  "Live": "实时"
   Live Z-offset, with baby steps and Save: 实时 Z 偏移，支持微调与保存
   Live now, until Klipper restarts: "立即生效，直到 Klipper 重启"
   Live view from your webcam: 摄像头实时画面
@@ -3602,6 +3612,7 @@ translations:
   Name, image and model: 名称、图片和型号
   'Name:': '名称:'
   Named actions in the LED Controls widget. Not shown under LED selection.: 在 LED 控制小组件中显示为命名操作。不会出现在 LED 选择中。
+  Needed for Creality Print and the Creality Cloud app. Uses about 25 MB of memory.: 'Creality Print 和 Creality Cloud 应用需要此项。占用约 25 MB 内存。'
   Needed for Web Setup, and for control when required: 'Web Setup 需要此代码；开启要求时，控制也需要'
   ? Naming the part fan lets MPC account for its cooling. Klipper restarts, then this heater is calibrated. That takes several minutes at temperature.
   : '指定模型风扇后,MPC 可以计入其冷却效果。Klipper 重启后将校准此加热器。在工作温度下需要几分钟。'
@@ -3863,6 +3874,7 @@ translations:
   'Not undone: the printer changed since that save.': 未撤销：保存后打印机已更换。
   'Not undone: {}': 未撤销：{}
   Not while printing: '打印时不可用'
+  "Not while printing: starting or stopping Creality's services could disturb the print": '打印期间不可更改：启动或停止 Creality 服务可能影响打印'
   Not yet available on this display: '此屏幕暂不支持'
   Not yet calibrated: 尚未校准
   Note where the left side looks best and where the front looks best. When they match, that height is the answer.: "记下左侧看起来最好的位置和正面看起来最好的位置。两者一致时，该高度即为答案。"
@@ -4534,6 +4546,7 @@ translations:
   Push the cleaning filament into the extruder until it stops, then tap Extrude.: "将清洁耗材推入挤出机直到推不动,然后点击挤出。"
   Push the filament into the extruder until it stops. It is gripped automatically, or tap Extrude.: "将耗材推入挤出机直到推不动为止。挤出机会自动咬入，或点击“挤出”。"
   Push the filament into the head until the extruder grabs it, then try again.: '请将耗材推入工具头直到挤出机咬住，然后重试。'
+  Push the filament into the lane, then feed until the load sensor reads it.: "将耗材推入耗材通道，然后送料，直到加载传感器检测到。"
   ? Push the filament into {} until the feeder grabs it, cut its end clean and check that the slot's sensor is not stuck, then try again.
   : 请将耗材推入 {} 直到送料器夹住它，将末端剪平，并检查槽位传感器没有卡住，然后重试。
   'Put it in:': '放入：'
@@ -5366,6 +5379,8 @@ translations:
   Snapmaker SnapSwap: Snapmaker SnapSwap
   Snapmaker U1: Snapmaker U1
   Snapshot only: 仅快照
+  "Snapshots, 2 per second": "快照，每秒 2 张"
+  "Snapshots, every %d s": "快照，每 %d 秒"
   Soak: "保温"
   Soaking hot enough to melt what is left in the nozzle.: "保温到足以熔化喷嘴内的残留物。"
   Soft: 柔和
@@ -5500,6 +5515,7 @@ translations:
   Start the calibration again from the screen.: '请从屏幕重新开始校准。'
   Started: 已开始
   Starting: '正在启动'
+  Starting Creality's services...: '正在启动 Creality 服务...'
   Starting Print...: 正在启动打印...
   Starting download...: 正在开始下载...
   Starting nozzle clean...: 正在开始清洁喷嘴...
@@ -5574,6 +5590,7 @@ translations:
   Stopped between Lane and Hub: 停在耗材通道与集线器之间
   Stopped between Spool and Lane: 停在料盘与耗材通道之间
   Stopped drying %s: '已停止烘干：%s'
+  Stopping Creality's services...: '正在停止 Creality 服务...'
   Stopping after the current test line.: '将在当前测试线后停止。'
   Stopping once the printer finishes starting: 打印机启动完成后停止
   Stopping restarted the printer, so nothing can be saved: 停止操作重启了打印机，因此无法保存任何内容
@@ -5762,6 +5779,7 @@ translations:
   That turn didn't register yet. Tighten {0} one more full turn.: "这次转动还没有体现出来。请将 {0} 再拉紧一整圈。"
   That was a big change. Measure again to check it.: '改动较大。请重新测量以确认。'
   That was a big change. Run it again to check it.: '改动较大。请重新运行以确认。'
+  That would pass the 600 mm feed limit. Retract, or use a shorter step.: "这会超过 600 mm 的送料上限。请回抽，或选择更短的步长。"
   The ACE pushes the loaded filament along with the extruder. The driver turns Feed Assist on after a load: "ACE 与挤出机一起推送已加载的耗材。驱动程序会在加载后开启送料辅助"
   The ACE state can't be read.: "无法读取 ACE 状态。"
   ? 'The BLTouch pin did not report the state the firmware expected: a bent or stuck pin, a self-test fault (blinking red), loose wiring, or a clone that needs its touch-mode options.'
@@ -6001,6 +6019,7 @@ translations:
   : 称重传感器在热床上读数为 {1} g：喷嘴撞到打印件或零件松脱。打印过程中固件会停止打印机。
   The load cell would not zero: 称重传感器无法归零
   The load failed without a more specific reason.: '装载失败，无更具体的原因。'
+  The load sensor reads the filament. Load it, or retract to back it out.: "加载传感器检测到耗材。请加载，或回抽将其取出。"
   The loaded slot is not known yet: "已加载的槽位尚未报告"
   ? The loaded spool is {}, but this file was sliced for {}. Filled filament runs at a lower flow rate and needs a hardened nozzle.
   : 当前装载的料盘是 {}，但此文件为 {} 切片。填充耗材需要以更低的流量运行，且需要硬化喷嘴。
@@ -6353,6 +6372,8 @@ translations:
   This calibration cannot run on this printer.: "此校准无法在这台打印机上运行。"
   This calibration is not available on this printer: "此校准在这台打印机上不可用"
   This calibration uses the paper friction method to set your Z-offset.: 此校准使用纸张摩擦法设置 Z 偏移。
+  "This camera sends %s video, which HelixScreen can't play, so it shows snapshots.": "此摄像头发送的是 HelixScreen 无法播放的 %s 视频，因此显示快照。"
+  "This camera's video type isn't supported, so it shows snapshots.": "此摄像头的视频类型不受支持，因此显示快照。"
   This cannot be undone.: 此操作无法撤销。
   This channel offers v{}, older than the installed v{}. Anything added since then will be removed.: '此通道提供 v{}，早于已安装的 v{}。此后新增的内容都将被移除。'
   This check reads the accelerometer directly, so HelixScreen must run on the printer's own computer.: '此检查直接读取加速度传感器，因此 HelixScreen 必须运行在打印机自身的计算机上。'

@@ -90,7 +90,8 @@ class AmsContextMenu : public ContextMenu {
         PARK,             ///< Put the mounted tool back in its dock
         CLEAR_FAULT,      ///< Clear a fault the firmware still latches on this slot
         MARK_AVAILABLE,   ///< Tell the firmware a gate it marked empty has filament
-        CALIBRATE_PA      ///< Measure pressure advance for the filament at the nozzle
+        CALIBRATE_PA,     ///< Measure pressure advance for the filament at the nozzle
+        FEED_FILAMENT     ///< Jog an empty lane whose unit has no prep sensor, to its load sensor
     };
 
     using ActionCallback = std::function<void(MenuAction action, int slot_index)>;
@@ -247,6 +248,8 @@ class AmsContextMenu : public ContextMenu {
     /// disabled (busy, filament loaded, or a print blocks filament ops),
     /// 2 = enabled.
     static helix::Subject slot_preload_subject_;
+    // Feed Filament row (AmsLaneFeedModal::menu_row()): 0 hidden, 1 disabled, 2 enabled.
+    static helix::Subject slot_feed_subject_;
     // Why this head's Load is unavailable, from decide_slot_actions().
     static helix::Subject slot_load_hint_subject_;
     static helix::Subject slot_load_hint_visible_subject_;
@@ -318,6 +321,7 @@ class AmsContextMenu : public ContextMenu {
     void handle_gate_check();
     void handle_load_measured();
     void handle_preload();
+    void handle_feed_filament();
     void handle_mount();
     void handle_park();
     void handle_calibrate_pa();
@@ -468,6 +472,7 @@ class AmsContextMenu : public ContextMenu {
     static void on_gate_check_cb(lv_event_t* e);
     static void on_load_measured_cb(lv_event_t* e);
     static void on_preload_cb(lv_event_t* e);
+    static void on_feed_filament_cb(lv_event_t* e);
     static void on_mount_cb(lv_event_t* e);
     static void on_park_cb(lv_event_t* e);
     static void on_pa_cal_cb(lv_event_t* e);

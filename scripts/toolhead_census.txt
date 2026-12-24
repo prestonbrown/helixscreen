@@ -5,6 +5,8 @@
 # printer. A guard locks its control while a job owns the toolhead.
 
 1   ui_xml/ams_device_operations.xml
+# Load feeds the lane into the toolhead.
+1   ui_xml/ams_lane_feed_modal.xml
 # Load It Back loads the lane into the toolhead.
 1   ui_xml/ams_lane_pull_out_modal.xml
 # Run the pass heats, loads, forms a tip and unloads; Start and Run it again lead to it.

@@ -443,6 +443,9 @@ void android_extract_assets_if_needed() {
         // (compiledFontSources in build.gradle).
         remove_compiled_font_sources(target_dir + "/assets/fonts");
         remove_extracted_translations(target_dir);
+        // The extraction below refills the runtime font bins; one no face names
+        // any more would otherwise stay for good.
+        fs::remove_all(target_dir + "/assets/fonts/cjk", ec);
     }
 
     // Walk MANIFEST.txt — every directory in the APK, one per line, in a stable

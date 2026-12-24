@@ -519,7 +519,7 @@ void HistoryListPanel::associate_timelapse_files(const std::vector<FileInfo>& ti
         job_base_lower = helix::text_io::to_lower(job_base_lower);
 
         for (const auto& [tf_name, tf_path] : timelapse_map) {
-            std::string tf_lower = tf_name;
+            std::string tf_lower = helix::gcode::compose_hangul(tf_name);
             tf_lower = helix::text_io::to_lower(tf_lower);
 
             if (tf_lower.find(job_base_lower) != std::string::npos) {
@@ -1016,7 +1016,7 @@ void HistoryListPanel::update_detail_subjects(const PrintHistoryJob& job) {
     // Update string subjects using lv_subject_set_string (LVGL 9.4 API)
     // The detail view shows the full name; the list rows show it without the slicer suffix.
     helix::gcode::note_displayed_filename(job.filename);
-    lv_subject_set_string(&detail_filename_, job.filename.c_str());
+    lv_subject_set_string(&detail_filename_, helix::gcode::compose_hangul(job.filename).c_str());
     lv_subject_set_string(&detail_status_, lv_tr(status_to_label(job.status)));
     lv_subject_set_string(&detail_status_icon_, status_to_icon(job.status));
     lv_subject_set_string(&detail_status_variant_, status_to_variant(job.status));
@@ -1216,7 +1216,8 @@ void HistoryListPanel::handle_delete() {
     spdlog::info("[{}] Delete requested for: {} (job_id: {})", get_name(), job.filename,
                  job.job_id);
 
-    std::string message = fmt::format(lv_tr("Delete the history record for {}?"), job.filename);
+    std::string message = fmt::format(lv_tr("Delete the history record for {}?"),
+                                      helix::gcode::compose_hangul(job.filename));
 
     // The dialog closes itself on a button press and deletes itself after any
     // close, so every path nulls the stored handle instead of hiding the dialog.

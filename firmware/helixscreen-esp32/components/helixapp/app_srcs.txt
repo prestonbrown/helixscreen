@@ -667,6 +667,7 @@ src/ui/filament/ui_ams_context_menu.cpp
 src/ui/filament/ui_ams_current_tool.cpp
 src/ui/filament/ui_ams_device_operations_overlay.cpp
 src/ui/filament/ui_ams_device_section_detail_overlay.cpp
+src/ui/filament/ui_device_action_row.cpp
 src/ui/filament/ui_cfs_chute_calibration_overlay.cpp
 src/ui/filament/ui_cfs_device_flows.cpp
 src/ui/filament/ui_indx_device_flows.cpp
@@ -681,6 +682,7 @@ src/ui/filament/ui_ams_environment_overlay.cpp
 src/ui/filament/ui_ams_dryer_entry.cpp
 src/ui/filament/ui_ams_zone_overview_overlay.cpp
 src/ui/printers/ui_printer_events_overlay.cpp
+src/ui/filament/ui_ams_lane_feed_modal.cpp
 src/ui/filament/ui_ams_lane_pull_out_modal.cpp
 src/ui/filament/ui_ams_lane_bar.cpp
 src/ui/filament/ui_ams_lane_spool.cpp
@@ -1176,7 +1178,6 @@ src/calibration/calibration_config_results.cpp
 # MOCK: src/printer/ams_backend_mock_identity.cpp
 src/core/host_identity.cpp
 src/application/env_refusal_notice.cpp
-src/platform/u1_stock_screen.cpp
 src/layout/home_layout_share.cpp
 src/ui/controls/opa_pulse.cpp
 src/rendering/toolhead_art_gen.cpp

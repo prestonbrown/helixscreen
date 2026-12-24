@@ -85,6 +85,7 @@ TEST_CASE("classify follows reach, then Klipper, then the job", "[printer-dashbo
     apply_status(s,
                  json{{"webhooks", {{"state", "ready"}}}, {"print_stats", {{"state", "standby"}}}});
     CHECK(classify(s) == TileState::Idle);
+    CHECK(idle_proven(s));
 
     const std::pair<const char*, TileState> jobs[] = {{"printing", TileState::Printing},
                                                       {"paused", TileState::Paused},
@@ -94,6 +95,8 @@ TEST_CASE("classify follows reach, then Klipper, then the job", "[printer-dashbo
     for (const auto& [wire, tile] : jobs) {
         apply_status(s, json{{"print_stats", {{"state", wire}}}});
         CHECK(classify(s) == tile);
+        // Only a reported "no job" proves a watched printer idle for its camera.
+        CHECK(idle_proven(s) == (tile == TileState::Complete || tile == TileState::Canceled));
     }
 
     // Klipper down outranks whatever the job last said.
@@ -104,6 +107,7 @@ TEST_CASE("classify follows reach, then Klipper, then the job", "[printer-dashbo
     // And an offline printer is offline whatever it last reported.
     s.reach = Reach::Offline;
     CHECK(classify(s) == TileState::Offline);
+    CHECK_FALSE(idle_proven(s));
 }
 
 TEST_CASE("job_progress prefers the slicer's progress and falls back to the file position",

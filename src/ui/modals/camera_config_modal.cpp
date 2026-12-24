@@ -50,6 +50,11 @@ void CameraConfigModal::init_subjects() {
     subjects_.publish("cam_flip_h_active", &flip_h_active_);
     subjects_.publish("cam_flip_v_active", &flip_v_active_);
 
+    why_shown_.init_int(0);
+    subjects_.publish("cam_source_why_shown", &why_shown_);
+    why_text_.init_string(why_buf_.data(), nullptr, kWhyTextLen, "");
+    subjects_.publish("cam_source_why", &why_text_);
+
     source_count_.init_int(0);
     subjects_.publish("cam_source_count", &source_count_);
     for (size_t i = 0; i < kMaxRows; ++i) {
@@ -161,6 +166,7 @@ void CameraConfigModal::publish_sources(const std::vector<WebcamInfo>& cams) {
         lv_subject_set_string(&source_name_[row], "");
         lv_subject_set_string(&source_note_[row], "");
     }
+    cams_ = cams;
     sync_source_subjects();
     // Set the count LAST: it drives the <repeat> expansion, and the rebuilt
     // rows read the row subjects as they are created.
@@ -186,6 +192,27 @@ void CameraConfigModal::sync_source_subjects() {
     // A saved name no row carries (camera gone from Moonraker) shows as
     // Automatic — which is the feed the widget falls back to.
     lv_subject_set_int(&source_active_[0], any ? 0 : 1);
+    sync_why_subjects();
+}
+
+void CameraConfigModal::sync_why_subjects() {
+    const auto pick = webcam::select_webcam(cams_, source_);
+    std::string why;
+    if (pick && !webcam::is_mjpeg_service(pick->service)) {
+        const std::string type = webcam::video_type_name(pick->service);
+        if (type.empty()) {
+            why = lv_tr("This camera's video type isn't supported, so it shows snapshots.");
+        } else {
+            char buf[kWhyTextLen];
+            std::snprintf(buf, sizeof(buf),
+                          lv_tr("This camera sends %s video, which HelixScreen can't play, so it "
+                                "shows snapshots."),
+                          type.c_str());
+            why = buf;
+        }
+    }
+    lv_subject_set_string(&why_text_, why.c_str());
+    lv_subject_set_int(&why_shown_, why.empty() ? 0 : 1);
 }
 
 void CameraConfigModal::sync_rotation_subjects() {

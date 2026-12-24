@@ -504,6 +504,7 @@
   <translation tag="Another extruder found. Is it a tool?" fr="Un autre extrudeur a été trouvé. Est-ce un outil ?"/>
   <translation tag="Another filament is already in the toolhead, so the Box will not feed {}." fr="Un autre filament est déjà dans la tête d&apos;outil, la Box n&apos;alimentera donc pas {}."/>
   <translation tag="Another filament operation is heating the nozzle." fr="Une autre opération de filament chauffe la buse."/>
+  <translation tag="Another lane is loaded. Feed in steps of 20 mm or less." fr="Une autre voie est chargée. Avancez par pas de 20 mm ou moins."/>
   <translation tag="Another print is in progress." fr="Une autre impression est en cours."/>
   <translation tag="Another tool was selected." fr="Un autre outil a été sélectionné."/>
   <translation tag="Another toolhead is active" fr="Une autre tête d&apos;outil est active"/>
@@ -1020,6 +1021,7 @@
   <translation tag="Change printer settings through Moonraker, including uploading, rewriting and deleting files in the printer&apos;s config folder." fr="Modifie les paramètres de l&apos;imprimante via Moonraker, y compris le téléversement, la réécriture et la suppression de fichiers dans le dossier de configuration de l&apos;imprimante."/>
   <translation tag="Change the name or the linked spool in Spoolman." fr="Modifiez le nom ou la bobine liée dans Spoolman."/>
   <translation tag="Change tool" fr="Changer d&apos;outil"/>
+  <translation tag="Changed for now, but the choice could not be saved and may not last" fr="Modifié pour l&apos;instant, mais le choix n&apos;a pas pu être enregistré et pourrait ne pas durer"/>
   <translation tag="Changes apply immediately. Adjust during print for tuning." fr="Les modifications s&apos;appliquent immédiatement. Ajustez pendant l&apos;impression pour le réglage."/>
   <translation tag="Changes are temporary and reset on printer reboot" fr="Les modifications sont temporaires et réinitialisées au redémarrage de l&apos;imprimante"/>
   <translation tag="Changes printer.cfg and restarts Klipper first" fr="Modifie d’abord printer.cfg et redémarre Klipper"/>
@@ -1484,6 +1486,9 @@
   <translation tag="Creality CFS" fr="Creality CFS"/>
   <translation tag="Creality K1" fr="Creality K1"/>
   <translation tag="Creality K2 Plus" fr="Creality K2 Plus"/>
+  <translation tag="Creality Print and Cloud" fr="Creality Print et Cloud"/>
+  <translation tag="Creality&apos;s services did not start" fr="Les services Creality n&apos;ont pas démarré"/>
+  <translation tag="Creality&apos;s services did not stop" fr="Les services Creality ne se sont pas arrêtés"/>
   <translation tag="Create New Filament" fr="Créer un nouveau filament"/>
   <translation tag="Create New Vendor" fr="Créer un nouveau fournisseur"/>
   <translation tag="Create Spool" fr="Créer une bobine"/>
@@ -1770,6 +1775,7 @@
   <translation tag="Emergency stop pressed" fr="Arrêt d&apos;urgence activé"/>
   <translation tag="Empty" fr="Vide"/>
   <translation tag="Empty slots disable the associated functionality" fr="Les slots vides désactivent la fonctionnalité associée"/>
+  <translation tag="Empty: feed filament to load" fr="Vide : avancez le filament pour charger"/>
   <translation tag="Empty: insert filament to load" fr="Vide : insérez du filament pour charger"/>
   <translation tag="Enable" fr="Activer"/>
   <translation tag="Enable Brush Wipe" fr="Activer l&apos;essuyage par brosse"/>
@@ -2108,6 +2114,7 @@
   <translation tag="Features: " fr="Fonctionnalités : "/>
   <translation tag="Feed" fr="Avancer"/>
   <translation tag="Feed Assist" fr="Assistance d&apos;alimentation"/>
+  <translation tag="Feed Filament" fr="Avancer le filament"/>
   <translation tag="Feed assist and bypass macros" fr="Assistance d&apos;alimentation et macros de bypass"/>
   <translation tag="Feed assist and debug tools" fr="Assistance d&apos;alimentation et outils de débogage"/>
   <translation tag="Feed failed" fr="Échec de l&apos;alimentation"/>
@@ -3080,6 +3087,7 @@
   <translation tag="Listen to all theme sounds" fr="Écouter tous les sons du thème"/>
   <translation tag="Listening" fr="À l&apos;écoute"/>
   <translation tag="Listening to the room" fr="À l&apos;écoute de la pièce"/>
+  <translation tag="Live" fr="En direct"/>
   <translation tag="Live Z-offset, with baby steps and Save" fr="Z-Offset en direct, avec micro-pas et Enregistrer"/>
   <translation tag="Live now, until Klipper restarts" fr="Actif maintenant, jusqu&apos;au redémarrage de Klipper"/>
   <translation tag="Live view from your webcam" fr="Vue en direct de votre webcam"/>
@@ -3127,6 +3135,8 @@
   <translation tag="Load not sent: the printer reported an error while it waited" fr="Chargement non envoyé : l&apos;imprimante a signalé une erreur pendant l&apos;attente"/>
   <translation tag="Load or unload filament." fr="Chargez ou déchargez du filament."/>
   <translation tag="Load or unload in shorter steps, or raise max_extrude_only_distance in the extruder section. Check that the slicer and the start G-code agree on relative or absolute extrusion." fr="Chargez ou déchargez par étapes plus courtes, ou augmentez max_extrude_only_distance dans la section de l&apos;extrudeur. Vérifiez que le trancheur et le G-code de démarrage s&apos;accordent sur l&apos;extrusion relative ou absolue."/>
+  <translation tag="Load sensor: clear" fr="Capteur de chargement : libre"/>
+  <translation tag="Load sensor: filament" fr="Capteur de chargement : filament"/>
   <translation tag="Load stopped" fr="Chargement arrêté"/>
   <translation tag="Load the head again. If it fails again, unload it, cut the filament end square and load it once more." fr="Rechargez la tête. En cas de nouvel échec, déchargez-la, coupez l&apos;extrémité du filament bien droite et rechargez-la encore."/>
   <translation tag="Load the lane to the nozzle" fr="Charger la voie jusqu&apos;à la buse"/>
@@ -3480,6 +3490,7 @@
   <translation tag="Name:" fr="Nom :"/>
   <translation tag="Named actions in the LED Controls widget. Not shown under LED selection." fr="Actions nommées dans le widget Commandes LED. Non affichées dans la sélection LED."/>
   <translation tag="Naming the part fan lets MPC account for its cooling. Klipper restarts, then this heater is calibrated. That takes several minutes at temperature." fr="Nommer le ventilateur de pièce permet à MPC de tenir compte de son refroidissement. Klipper redémarre, puis cette chauffe est calibrée. Cela prend plusieurs minutes en température."/>
+  <translation tag="Needed for Creality Print and the Creality Cloud app. Uses about 25 MB of memory." fr="Nécessaire pour Creality Print et l&apos;application Creality Cloud. Utilise environ 25 Mo de mémoire."/>
   <translation tag="Needed for Web Setup, and for control when required" fr="Nécessaire pour Web Setup, et pour le contrôle quand il est exigé"/>
   <translation tag="Needs a bigger tile" fr="Nécessite une tuile plus grande"/>
   <translation tag="Needs a newer Moonraker to hold uploads." fr="Nécessite un Moonraker plus récent pour retenir les envois."/>
@@ -3746,6 +3757,7 @@
   <translation tag="Not undone: the printer changed since that save." fr="Non annulé : l&apos;imprimante a changé depuis cet enregistrement."/>
   <translation tag="Not undone: {}" fr="Non annulé : {}"/>
   <translation tag="Not while printing" fr="Impossible pendant l&apos;impression"/>
+  <translation tag="Not while printing: starting or stopping Creality&apos;s services could disturb the print" fr="Pas pendant une impression : démarrer ou arrêter les services Creality pourrait perturber l&apos;impression"/>
   <translation tag="Not yet available on this display" fr="Pas encore disponible sur cet écran"/>
   <translation tag="Not yet calibrated" fr="Pas encore calibré"/>
   <translation tag="Note where the left side looks best and where the front looks best. When they match, that height is the answer." fr="Notez où le côté gauche paraît le meilleur et où l&apos;avant paraît le meilleur. Quand ils coïncident, cette hauteur est la réponse."/>
@@ -4402,6 +4414,7 @@
   <translation tag="Push the cleaning filament into the extruder until it stops, then tap Extrude." fr="Poussez le filament de nettoyage dans l&apos;extrudeur jusqu&apos;en butée, puis appuyez sur Extruder."/>
   <translation tag="Push the filament into the extruder until it stops. It is gripped automatically, or tap Extrude." fr="Poussez le filament dans l&apos;extrudeur jusqu&apos;en butée. Il est saisi automatiquement, ou appuyez sur Extruder."/>
   <translation tag="Push the filament into the head until the extruder grabs it, then try again." fr="Poussez le filament dans la tête jusqu&apos;à ce que l&apos;extrudeur l&apos;entraîne, puis réessayez."/>
+  <translation tag="Push the filament into the lane, then feed until the load sensor reads it." fr="Poussez le filament dans la voie, puis avancez jusqu&apos;à ce que le capteur de chargement le détecte."/>
   <translation tag="Push the filament into {} until the feeder grabs it, cut its end clean and check that the slot&apos;s sensor is not stuck, then try again." fr="Poussez le filament dans {} jusqu&apos;à ce que l&apos;alimentateur le saisisse, coupez son extrémité proprement et vérifiez que le capteur du slot n&apos;est pas bloqué, puis réessayez."/>
   <translation tag="Put it in:" fr="La mettre dans :"/>
   <translation tag="Put the build plate back on the bed." fr="Remettez la plaque d&apos;impression sur le plateau."/>
@@ -5225,6 +5238,8 @@
   <translation tag="Snapmaker SnapSwap" fr="Snapmaker SnapSwap"/>
   <translation tag="Snapmaker U1" fr="Snapmaker U1"/>
   <translation tag="Snapshot only" fr="Instantané seulement"/>
+  <translation tag="Snapshots, 2 per second" fr="Instantanés, 2 par seconde"/>
+  <translation tag="Snapshots, every %d s" fr="Instantanés, toutes les %d s"/>
   <translation tag="Soak" fr="Maintien"/>
   <translation tag="Soaking hot enough to melt what is left in the nozzle." fr="Maintien assez chaud pour faire fondre ce qui reste dans la buse."/>
   <translation tag="Soft" fr="Doux"/>
@@ -5352,6 +5367,7 @@
   <translation tag="Start the calibration again from the screen." fr="Relancez la calibration depuis l&apos;écran."/>
   <translation tag="Started" fr="Démarré"/>
   <translation tag="Starting" fr="Démarrage"/>
+  <translation tag="Starting Creality&apos;s services..." fr="Démarrage des services Creality..."/>
   <translation tag="Starting Print..." fr="Démarrage de l&apos;impression..."/>
   <translation tag="Starting download..." fr="Démarrage du téléchargement..."/>
   <translation tag="Starting nozzle clean..." fr="Démarrage du nettoyage de la buse..."/>
@@ -5425,6 +5441,7 @@
   <translation tag="Stopped between Spool and Lane" fr="Arrêté entre la bobine et la voie"/>
   <translation tag="Stopped drying %s" fr="Séchage arrêté : %s"/>
   <translation tag="Stopped. Restart Moonraker to start it again." fr="Arrêté. Redémarrez Moonraker pour le relancer."/>
+  <translation tag="Stopping Creality&apos;s services..." fr="Arrêt des services Creality..."/>
   <translation tag="Stopping after the current test line." fr="Arrêt après la ligne de test en cours."/>
   <translation tag="Stopping once the printer finishes starting" fr="Arrêt une fois le démarrage de l&apos;imprimante terminé"/>
   <translation tag="Stopping restarted the printer, so nothing can be saved" fr="L&apos;arrêt a redémarré l&apos;imprimante, rien ne peut donc être enregistré"/>
@@ -5617,6 +5634,7 @@
   <translation tag="That turn didn&apos;t register yet. Tighten {0} one more full turn." fr="Ce tour ne s&apos;est pas encore vu. Tendez {0} d&apos;un tour complet de plus."/>
   <translation tag="That was a big change. Measure again to check it." fr="C&apos;est un grand changement. Mesurez à nouveau pour le vérifier."/>
   <translation tag="That was a big change. Run it again to check it." fr="C&apos;est un grand changement. Relancez pour le vérifier."/>
+  <translation tag="That would pass the 600 mm feed limit. Retract, or use a shorter step." fr="Cela dépasserait la limite d&apos;avance de 600 mm. Rétractez ou utilisez un pas plus court."/>
   <translation tag="The ACE pushes the loaded filament along with the extruder. The driver turns Feed Assist on after a load" fr="L&apos;ACE pousse le filament chargé en même temps que l&apos;extrudeur. Le pilote active l&apos;assistance d&apos;alimentation après un chargement"/>
   <translation tag="The ACE state can&apos;t be read." fr="L&apos;état de l&apos;ACE ne peut pas être lu."/>
   <translation tag="The BLTouch pin did not report the state the firmware expected: a bent or stuck pin, a self-test fault (blinking red), loose wiring, or a clone that needs its touch-mode options." fr="La tige du BLTouch n&apos;a pas indiqué l&apos;état attendu par le firmware : une tige tordue ou bloquée, un défaut d&apos;autotest (rouge clignotant), un câblage desserré, ou un clone qui a besoin de ses options de mode touch."/>
@@ -5833,6 +5851,7 @@
   <translation tag="The load cell read {1} g on the bed: the nozzle hit the print or a part came loose. During a print the firmware stops the printer." fr="La cellule de charge a mesuré {1} g sur le plateau : la buse a heurté l&apos;impression ou une pièce s&apos;est détachée. Pendant une impression, le firmware arrête l&apos;imprimante."/>
   <translation tag="The load cell would not zero" fr="La cellule de charge ne se met pas à zéro"/>
   <translation tag="The load failed without a more specific reason." fr="Le chargement a échoué sans raison plus précise."/>
+  <translation tag="The load sensor reads the filament. Load it, or retract to back it out." fr="Le capteur de chargement détecte le filament. Chargez-le ou rétractez-le pour le retirer."/>
   <translation tag="The loaded slot is not known yet" fr="Le slot chargé n&apos;est pas encore connu"/>
   <translation tag="The loaded spool is {}, but this file was sliced for {}. Filled filament runs at a lower flow rate and needs a hardened nozzle." fr="La bobine chargée est {}, mais ce fichier a été tranché pour {}. Un filament chargé fonctionne à un débit plus faible et nécessite une buse durcie."/>
   <translation tag="The lowest strip you can pick: the one before you backed off." fr="La bande la plus basse que vous pouvez choisir : celle d&apos;avant votre recul."/>
@@ -6150,6 +6169,8 @@
   <translation tag="This calibration cannot run on this printer." fr="Cette calibration ne peut pas s&apos;exécuter sur cette imprimante."/>
   <translation tag="This calibration is not available on this printer" fr="Cette calibration n&apos;est pas disponible sur cette imprimante"/>
   <translation tag="This calibration uses the paper friction method to set your Z-offset." fr="Cette calibration utilise la méthode de friction du papier pour définir votre Z-offset."/>
+  <translation tag="This camera sends %s video, which HelixScreen can&apos;t play, so it shows snapshots." fr="Cette caméra envoie de la vidéo %s, que HelixScreen ne peut pas lire, elle affiche donc des instantanés."/>
+  <translation tag="This camera&apos;s video type isn&apos;t supported, so it shows snapshots." fr="Le type de vidéo de cette caméra n&apos;est pas pris en charge, elle affiche donc des instantanés."/>
   <translation tag="This cannot be undone." fr="Cette action est irréversible."/>
   <translation tag="This channel offers v{}, older than the installed v{}. Anything added since then will be removed." fr="Ce canal propose la v{}, plus ancienne que la v{} installée. Tout ce qui a été ajouté depuis sera supprimé."/>
   <translation tag="This check reads the accelerometer directly, so HelixScreen must run on the printer&apos;s own computer." fr="Cette vérification lit directement l&apos;accéléromètre, HelixScreen doit donc tourner sur l&apos;ordinateur de l&apos;imprimante elle-même."/>

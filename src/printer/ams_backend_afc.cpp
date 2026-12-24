@@ -88,15 +88,19 @@ struct AfcUnitTypeRow {
     /// Its lanes have no prep switch (AFC_lane.py's ONLY_LOAD_TYPES): a lane's runout is
     /// raised from its load switch, in the same sentence a prep runout uses.
     bool no_prep_switch;
+    /// A jog (LANE_MOVE) turns the lane's drive and the lane has a load sensor, so a
+    /// strand pushed in by hand can be fed to it. OpenAMS's lane_move moves nothing
+    /// (AFC_OpenAMS.py) and an ACE lane has no load sensor (AFC_ACE.py).
+    bool hand_feedable;
 };
 
 constexpr AfcUnitTypeRow kAfcUnitTypeRows[] = {
     // Elegoo CANVAS (COSMOS's AFC_canvas.py): CALIBRATION_UNSUPPORTED; its lanes are
     // CANVAS_1..4 under labels 1-4 on its front, each driven by a DC motor, not an espooler.
     // canvas.cfg gives each lane `prep: !canvas:FILAMENT0`, so it keeps its prep switch.
-    {"canvas", true, true, true, false},     {"HTLF", false, false, false, true},
-    {"Claymore", false, false, false, true}, {"OpenAMS", false, false, false, true},
-    {"ACE", false, false, false, true},      {"ACE2", false, false, false, true},
+    {"canvas", true, true, true, false, false},    {"HTLF", false, false, false, true, true},
+    {"Claymore", false, false, false, true, true}, {"OpenAMS", false, false, false, true, false},
+    {"ACE", false, false, false, true, false},     {"ACE2", false, false, false, true, false},
 };
 
 const AfcUnitTypeRow* afc_unit_type_row(const std::string& type) {
@@ -5905,8 +5909,29 @@ void AmsBackendAfc::clear_slot_override(int slot_index) {
     emit_event(kEventSlotChanged, std::to_string(slot_index));
 }
 
+bool AmsBackendAfc::lane_hand_feedable(int slot_index) const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    const std::string lane = slots_.name_of(slot_index);
+    for (const AfcUnitInfo& unit : unit_infos_) {
+        if (std::find(unit.lanes.begin(), unit.lanes.end(), lane) != unit.lanes.end()) {
+            const AfcUnitTypeRow* row = afc_unit_type_row(unit.type);
+            return row && row->hand_feedable;
+        }
+    }
+    return false;
+}
+
+std::optional<float> AmsBackendAfc::lane_hub_distance_mm(int slot_index) const {
+    std::lock_guard<std::mutex> lock(mutex_);
+    const auto sensors = lane_sensors_.find(slots_.name_of(slot_index));
+    if (sensors == lane_sensors_.end() || !(sensors->second.dist_hub > 0.0f)) {
+        return std::nullopt;
+    }
+    return sensors->second.dist_hub;
+}
+
 AmsError AmsBackendAfc::move_lane(int slot_index, float distance_mm,
-                                  std::function<void()> on_done) {
+                                  std::function<void(bool moved)> on_done) {
     std::string lane_name;
     {
         std::lock_guard<std::mutex> lock(mutex_);
@@ -5921,17 +5946,18 @@ AmsError AmsBackendAfc::move_lane(int slot_index, float distance_mm,
     }
     // DISTANCE is read with get_float (AFC.py cmd_LANE_MOVE). The reply comes once
     // the move has run, or with the refusal.
-    helix::SharedCallback<void()> done = std::move(on_done);
+    helix::SharedCallback<void(bool)> done = std::move(on_done);
     return execute_gcode(
         fmt::format("LANE_MOVE LANE={} DISTANCE={:g}", lane_name, distance_mm),
         [done]() {
             if (done) {
-                done();
+                done(true);
             }
         },
-        [done](const MoonrakerError&) {
+        [done](const MoonrakerError& err) {
             if (done) {
-                done();
+                // A timeout or a lost socket says nothing about a move already started.
+                done(err.command_may_still_run(true));
             }
         });
 }

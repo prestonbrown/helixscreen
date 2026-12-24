@@ -257,6 +257,18 @@ struct RuntimeConfig {
     }
 
     /**
+     * @brief The printer board Settings > System pretends to run on
+     *
+     * HELIX_MOCK_MAKER_HOST under --test: a board key ("k1", "snapmaker-u1") whose
+     * maker section shows, with settings that change nothing on this machine.
+     * @return the key, or "" when off (unset, or not --test)
+     */
+    std::string mock_maker_host() const {
+        const char* v = test_mode ? std::getenv("HELIX_MOCK_MAKER_HOST") : nullptr;
+        return v ? v : "";
+    }
+
+    /**
      * @brief Whether a chamber air accessory's first-fit notice may show.
      *
      * A mock run starts from an empty config and reports the accessory fitted,

@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "ui_dropdown_subjects.h"
 #include "ui_widget_ref.h"
 
 #include "core/static_panel_registry.h"
@@ -161,7 +162,7 @@ class MaterialTempsOverlay : public OverlayBase {
     helix::ui::WidgetRef discard_dialog_;
     // The macro picker's list ("None", then preheat_macro_choices()) and its selection.
     helix::Subject macro_options_subject_{};
-    char macro_options_buf_[2048];
+    helix::ui::SizedOptions macro_options_;
     helix::Subject macro_selected_subject_{};
 
     void on_ui_destroyed() override;

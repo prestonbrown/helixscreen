@@ -246,3 +246,14 @@ TEST_CASE("choose_usb_copy_target never replaces a different file", "[usb][usb_c
         CHECK(t.name == "part (2)");
     }
 }
+
+// macOS writes a Hangul name as conjoining jamo, which no font draws.
+TEST_CASE("A decomposed Hangul filename is shown composed", "[filename_utils][hangul]") {
+    using helix::gcode::compose_hangul;
+    // 한글: lead + vowel + trail, twice.
+    const std::string jamo = "\u1112\u1161\u11AB\u1100\u1173\u11AF";
+    CHECK(helix::gcode::get_display_filename("models/" + jamo + ".gcode") == "한글");
+    CHECK(helix::gcode::strip_slicer_suffix(jamo + "_PLA_1h2m.gcode") == "한글.gcode");
+    // A composed syllable takes a following trail; a lone jamo stays as it is.
+    CHECK(compose_hangul("\uAC00\u11A8a\u1100") == "각a\u1100");
+}

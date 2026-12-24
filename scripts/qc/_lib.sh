@@ -211,7 +211,7 @@ qc_cxx_sources() {
         *) continue ;;
       esac
       case "$f" in
-        lib/* | assets/fonts/* | */fonts/* | *lv_conf.h | */simd/esp_lvgl_port_* | \
+        lib/* | assets/fonts/* | */fonts/* | *lv_conf.h | \
           firmware/helixscreen-esp32/components/esp_websocket_client/* | \
           firmware/helixscreen-esp32/components/esp_littlefs/* | firmware/native-audit/* | \
           node_modules/* | build/* | */.*)

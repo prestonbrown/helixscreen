@@ -31,6 +31,7 @@ import argparse
 import os
 import random
 import re
+import resource
 import shutil
 import subprocess
 import sys
@@ -93,15 +94,21 @@ def ask(binary, m, pick, cases, first_fail=False):
         os.chown(home, UID, UID)
         (home / "in.txt").write_text("".join(f'"{escape(cases[i][0])}"\n' for i in left))
         env = dict(os.environ, HELIX_MUTANT=str(m), HOME=str(home), TMPDIR=str(home))
+        p = subprocess.Popen(
+            [binary, "--input-file", str(home / "in.txt"), "--reporter", "xml", "--out", str(home / "out.xml"),
+             "--allow-running-no-tests", *(["--abort"] if first_fail else [])],
+            env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, user=UID, group=UID,
+            extra_groups=[], start_new_session=True,
+        )
         try:
-            rc = subprocess.run(
-                [binary, "--input-file", str(home / "in.txt"), "--reporter", "xml", "--out", str(home / "out.xml"),
-                 "--allow-running-no-tests", *(["--abort"] if first_fail else [])],
-                env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=budget, user=UID, group=UID,
-                extra_groups=[], start_new_session=True,
-            ).returncode
+            rc = p.wait(timeout=budget)
         except subprocess.TimeoutExpired:
             rc = None
+            p.kill()
+            try:
+                p.wait(timeout=30)
+            except subprocess.TimeoutExpired:
+                pass  # stuck in the kernel with the kill pending: left behind, the break reads as a hang
         subprocess.run(["pkill", "-KILL", "-u", str(UID)], check=False)
         x = home / "out.xml"
         text = x.read_text(errors="replace") if x.is_file() else ""
@@ -139,6 +146,10 @@ def run(a):
     # Breaks turn paths into wrong ones and the cleanup deletes files: never on a host.
     if os.environ.get(SANDBOX) != "1" or not Path("/.dockerenv").exists():
         sys.exit(f"mutant_run.py run: only inside the containers `host` starts ({SANDBOX} unset)")
+    # A break that crashes writes no core. A host that pipes cores to a handler ignores a
+    # limit of 0 and honors exactly 1 byte, and a break that reserves terabytes otherwise
+    # makes the kernel walk every page of the dump before the process can die.
+    resource.setrlimit(resource.RLIMIT_CORE, (1, 1))
     k, n = map(int, a.slice.split("/"))
     cases = []
     for ln in (a.out / "cases.tsv").read_text().splitlines():

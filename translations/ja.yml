@@ -530,6 +530,7 @@ translations:
   Another extruder found. Is it a tool?: '別のエクストルーダーが見つかりました。ツールですか？'
   Another filament is already in the toolhead, so the Box will not feed {}.: ツールヘッドに別のフィラメントがあるため、ボックスは {} を送りません。
   Another filament operation is heating the nozzle.: "別のフィラメント操作がノズルを加熱しています。"
+  Another lane is loaded. Feed in steps of 20 mm or less.: "別のレーンが装填されています。20 mm以下のステップで送ってください。"
   Another print is in progress.: '別の印刷が進行中です。'
   Another tool was selected.: '別のツールが選択されました。'
   Another toolhead is active: '別のツールヘッドが使用中です'
@@ -1049,6 +1050,7 @@ translations:
   : 'Moonrakerを通じてプリンターの設定を変更します。プリンターの設定フォルダー内のファイルのアップロード、書き換え、削除を含みます。'
   Change the name or the linked spool in Spoolman.: "名前やリンクされたスプールは Spoolman で変更してください。"
   Change tool: ツールを交換
+  Changed for now, but the choice could not be saved and may not last: '変更しましたが、選択を保存できなかったため、元に戻ることがあります'
   Changes apply immediately. Adjust during print for tuning.: 変更は即座に適用されます。印刷中に調整して最適化できます。
   Changes are temporary and reset on printer reboot: 変更は一時的で、プリンター再起動時にリセットされます
   Changes printer.cfg and restarts Klipper first: 先に printer.cfg を変更し Klipper を再起動します
@@ -1474,6 +1476,8 @@ translations:
   "Load and unload": "装填と排出"
   ? Load or unload in shorter steps, or raise max_extrude_only_distance in the extruder section. Check that the slicer and the start G-code agree on relative or absolute extrusion.
   : 装填や排出を短く分けて行うか、エクストルーダーセクションの max_extrude_only_distance を上げてください。スライサーと開始 G-code で相対／絶対押し出しの設定が一致しているか確認してください。
+  'Load sensor: clear': "ロードセンサー: 未検出"
+  'Load sensor: filament': "ロードセンサー: フィラメント検出"
   Load stopped: 'ロードを停止しました'
   "Load, unload, purge, and extrude filament": "フィラメントのロード、アンロード、パージ、押し出し"
   Load {}: '{}を装填'
@@ -1581,6 +1585,9 @@ translations:
   Creality CFS: Creality CFS
   Creality K1: Creality K1
   Creality K2 Plus: Creality K2 Plus
+  Creality Print and Cloud: 'Creality PrintとCloud'
+  Creality's services did not start: 'Crealityのサービスを開始できませんでした'
+  Creality's services did not stop: 'Crealityのサービスを停止できませんでした'
   Create New Filament: 新しいフィラメントを作成
   Create New Vendor: 新しいベンダーを作成
   Create Spool: スプールを作成
@@ -1870,6 +1877,7 @@ translations:
   Emergency stop pressed: 緊急停止が押されました
   Empty: 空
   Empty slots disable the associated functionality: 空のスロットは関連機能を無効にします
+  'Empty: feed filament to load': "空です: フィラメントを送って装填"
   'Empty: insert filament to load': '空です: フィラメントを挿入して装填'
   Enable: 有効化
   Enable Brush Wipe: 'ブラシワイプを有効化'
@@ -2211,6 +2219,7 @@ translations:
   'Features: ': '機能: '
   Feed: '送り'
   Feed Assist: '送りアシスト'
+  Feed Filament: "フィラメントを送る"
   Feed assist and bypass macros: '送りアシストとバイパスマクロ'
   Feed assist and debug tools: 送りアシストとデバッグツール
   Feed failed: 送り出しに失敗しました
@@ -3213,6 +3222,7 @@ translations:
   Listen to all theme sounds: すべてのテーマサウンドを試聴
   Listening: '聴取中'
   Listening to the room: '周囲の音を聴取中'
+  "Live": "ライブ"
   Live Z-offset, with baby steps and Save: ライブ Z-Offset、微調整と保存つき
   Live now, until Klipper restarts: "今すぐ有効、Klipper の再起動まで"
   Live view from your webcam: ウェブカメラのライブ表示
@@ -3602,6 +3612,7 @@ translations:
   Name, image and model: 名前、画像、モデル
   'Name:': '名前:'
   Named actions in the LED Controls widget. Not shown under LED selection.: LEDコントロールウィジェットの名前付きアクションです。LED選択には表示されません。
+  Needed for Creality Print and the Creality Cloud app. Uses about 25 MB of memory.: 'Creality PrintとCreality Cloudアプリに必要です。約25 MBのメモリを使います。'
   Needed for Web Setup, and for control when required: 'Web Setup に必要です。要求する設定のときは操作にも必要です'
   ? Naming the part fan lets MPC account for its cooling. Klipper restarts, then this heater is calibrated. That takes several minutes at temperature.
   : 'パーツファンを指定すると、MPCがその冷却を考慮できます。Klipperの再起動後、このヒーターをキャリブレートします。加熱した状態で数分かかります。'
@@ -3863,6 +3874,7 @@ translations:
   'Not undone: the printer changed since that save.': '元に戻せません: 保存後にプリンターが変わりました。'
   'Not undone: {}': '元に戻せません: {}'
   Not while printing: '印刷中は変更できません'
+  "Not while printing: starting or stopping Creality's services could disturb the print": '印刷中は変更できません：Crealityのサービスの開始や停止が印刷に影響することがあります'
   Not yet available on this display: 'このディスプレイではまだ利用できません'
   Not yet calibrated: 未キャリブレーション
   Note where the left side looks best and where the front looks best. When they match, that height is the answer.: "左側が最も良く見える位置と、手前側が最も良く見える位置を控えてください。両者が一致すれば、その高さが答えです。"
@@ -4534,6 +4546,7 @@ translations:
   Push the cleaning filament into the extruder until it stops, then tap Extrude.: "清掃用フィラメントを止まるまでエクストルーダーに押し込み、押し出しをタップしてください。"
   Push the filament into the extruder until it stops. It is gripped automatically, or tap Extrude.: "フィラメントを止まるまでエクストルーダーに差し込んでください。自動的につかまれます。または「押し出し」をタップしてください。"
   Push the filament into the head until the extruder grabs it, then try again.: 'エクストルーダーがつかむまでフィラメントをヘッドに押し込んでから、もう一度お試しください。'
+  Push the filament into the lane, then feed until the load sensor reads it.: "フィラメントをレーンに差し込み、ロードセンサーが検出するまで送ってください。"
   ? Push the filament into {} until the feeder grabs it, cut its end clean and check that the slot's sensor is not stuck, then try again.
   : フィーダーがつかむまで {} にフィラメントを押し込み、先端をきれいにカットし、スロットのセンサーが固着していないことを確認してから、もう一度お試しください。
   'Put it in:': '入れる場所:'
@@ -5366,6 +5379,8 @@ translations:
   Snapmaker SnapSwap: Snapmaker SnapSwap
   Snapmaker U1: Snapmaker U1
   Snapshot only: スナップショットのみ
+  "Snapshots, 2 per second": "スナップショット、毎秒2枚"
+  "Snapshots, every %d s": "スナップショット、%d秒ごと"
   Soak: "保持"
   Soaking hot enough to melt what is left in the nozzle.: "ノズル内の残留物が溶ける温度で保持します。"
   Soft: ソフト
@@ -5500,6 +5515,7 @@ translations:
   Start the calibration again from the screen.: '画面からキャリブレーションをやり直してください。'
   Started: 開始
   Starting: '起動中'
+  Starting Creality's services...: 'Crealityのサービスを開始しています...'
   Starting Print...: 印刷開始中...
   Starting download...: ダウンロードを開始中...
   Starting nozzle clean...: ノズル清掃を開始中...
@@ -5574,6 +5590,7 @@ translations:
   Stopped between Lane and Hub: レーンとハブの間で停止
   Stopped between Spool and Lane: スプールとレーンの間で停止
   Stopped drying %s: '乾燥を停止しました: %s'
+  Stopping Creality's services...: 'Crealityのサービスを停止しています...'
   Stopping after the current test line.: '現在のテストラインの後で停止します。'
   Stopping once the printer finishes starting: プリンターの起動完了後に停止します
   Stopping restarted the printer, so nothing can be saved: 停止でプリンターが再起動したため、何も保存できません
@@ -5762,6 +5779,7 @@ translations:
   That turn didn't register yet. Tighten {0} one more full turn.: "その回転はまだ反映されていません。{0}をもう1回転締めてください。"
   That was a big change. Measure again to check it.: '大きな変更です。もう一度測定して確認してください。'
   That was a big change. Run it again to check it.: '大きな変更です。もう一度実行して確認してください。'
+  That would pass the 600 mm feed limit. Retract, or use a shorter step.: "この送りは600 mmの上限を超えます。引き戻すか、短いステップにしてください。"
   The ACE pushes the loaded filament along with the extruder. The driver turns Feed Assist on after a load: "ACEがエクストルーダーとともに装填済みのフィラメントを送り出します。ドライバーは装填後に送りアシストをオンにします"
   The ACE state can't be read.: "ACEの状態を読み取れません。"
   ? 'The BLTouch pin did not report the state the firmware expected: a bent or stuck pin, a self-test fault (blinking red), loose wiring, or a clone that needs its touch-mode options.'
@@ -6001,6 +6019,7 @@ translations:
   : 'ロードセルがベッドで {1} g を検出しました: ノズルが造形物に当たったか、部品が外れました。印刷中はファームウェアがプリンターを停止します。'
   The load cell would not zero: ロードセルのゼロ点を設定できません
   The load failed without a more specific reason.: '詳しい理由なしに装填が失敗しました。'
+  The load sensor reads the filament. Load it, or retract to back it out.: "ロードセンサーがフィラメントを検出しました。装填するか、引き戻して取り出してください。"
   The loaded slot is not known yet: "装填済みのスロットはまだ不明です"
   ? The loaded spool is {}, but this file was sliced for {}. Filled filament runs at a lower flow rate and needs a hardened nozzle.
   : 装填中のスプールは {} ですが、このファイルは {} 用にスライスされています。充填材入りフィラメントはフローレートが低くなり、硬化ノズルが必要です。
@@ -6353,6 +6372,8 @@ translations:
   This calibration cannot run on this printer.: "このキャリブレーションはこのプリンターでは実行できません。"
   This calibration is not available on this printer: "このキャリブレーションはこのプリンターでは利用できません"
   This calibration uses the paper friction method to set your Z-offset.: このキャリブレーションは紙の摩擦方式を使用して Z-offset を設定します。
+  "This camera sends %s video, which HelixScreen can't play, so it shows snapshots.": "このカメラは HelixScreen で再生できない%s映像を送信するため、スナップショットを表示します。"
+  "This camera's video type isn't supported, so it shows snapshots.": "このカメラの映像形式には対応していないため、スナップショットを表示します。"
   This cannot be undone.: この操作は元に戻せません。
   This channel offers v{}, older than the installed v{}. Anything added since then will be removed.: 'このチャンネルが提供するのは v{} で、インストール済みの v{} より古いバージョンです。それ以降に追加されたものは削除されます。'
   This check reads the accelerometer directly, so HelixScreen must run on the printer's own computer.: 'このチェックは加速度センサーを直接読み取るため、HelixScreen はプリンター本体のコンピューターで動作している必要があります。'

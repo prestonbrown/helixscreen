@@ -133,6 +133,15 @@
             <bind_state_if_eq subject="ams_slot_preload" state="disabled" ref_value="1"/>
             <event_cb trigger="clicked" callback="ams_context_preload_cb"/>
           </ui_button>
+          <!-- Feed Filament (an empty lane on a unit with no prep sensor: inserting a spool
+               does nothing until the lane's drive turns it to the load sensor) -->
+          <ui_button name="btn_feed_filament"
+                     height="#button_height_sm" icon="download" text="Feed Filament" variant="ghost" clickable="true"
+                     style_flex_main_place="start">
+            <bind_flag_if_eq subject="ams_slot_feed" flag="hidden" ref_value="0"/>
+            <bind_state_if_eq subject="ams_slot_feed" state="disabled" ref_value="1"/>
+            <event_cb trigger="clicked" callback="ams_context_feed_filament_cb"/>
+          </ui_button>
           <!-- Clear Error (hidden unless the backend still latches a fault on this lane) -->
           <ui_button name="btn_clear_error"
                      height="#button_height_sm" icon="alert_circle" text="Clear Error" variant="ghost" clickable="true"

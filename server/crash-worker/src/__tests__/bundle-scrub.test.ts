@@ -112,6 +112,7 @@ describe("scrubBundle", () => {
     ["url mqtt://pi:Secret9@host:1883 up", "url mqtt://[REDACTED] up"],
     ["GET http://pi:Sec@ret9@host/x?a=1 ok", "GET http://[REDACTED]@host/x?a=1 ok"],
     ["url: tgram://Secret9/123", "url: tgram://[REDACTED]"],
+    ["url: x://Key9/Secret9/Token9/More9", "url: x://[REDACTED]"],
     ["Cached: A://.cache/helix_thumbs/1.bin", "Cached: A://.cache/helix_thumbs/1.bin"],
     ["POST http://ha:8123/api/webhook/Secret9 200", "POST http://ha:8123/api/webhook/[REDACTED] 200"],
     ["root:$6$salt$Secret9:1", "root:[REDACTED]"],

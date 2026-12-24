@@ -449,6 +449,9 @@ src/update/firmware_update.cpp  # firmware updates run on the printer's host; th
 src/update/firmware_update_runner.cpp  # firmware updates run on the printer's host; the K-Touch has no flasher to drive
 src/update/update_manager_status.cpp  # read only by update_checker and the Firmware Update page, both off the firmware
 src/ui/settings/ui_settings_firmware_update.cpp  # firmware updates run on the printer's host; the K-Touch has no flasher to drive
+src/settings/maker_settings.cpp  # settings of the printer the app runs on; the K-Touch runs on none
+src/platform/u1_stock_screen.cpp  # settings of the printer the app runs on; the K-Touch runs on none
+src/ui/settings/ui_maker_settings_section.cpp  # settings of the printer the app runs on; the K-Touch runs on none
 src/update/firmware_update_check.cpp  # firmware updates run on the printer's host; the K-Touch has no flasher to drive
 src/ui/panel_widgets/clock_face_view.cpp  # hosts the screensaver painters, which the firmware builds none of
 src/ui/panel_widgets/clock_face_picker.cpp  # picks among the screensaver painters, which the firmware builds none of

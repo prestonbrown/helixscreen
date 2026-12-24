@@ -1243,6 +1243,8 @@ Both `text="@subject"` and `bind_text="subject"` produce identical reactive bind
 
 When bound to a subject, the button label updates automatically, and a deferred invalidation ensures the button background repaints correctly (avoids partial-redraw artifacts).
 
+**Acting on the first touch:** a touch on a list that is still gliding stops it and presses nothing. `first_touch="true"` makes the button take that touch as a press as well. Set it on every button inside scrolling content that stops the machine: stop, abort, cancel a print or an operation. Leave it off everything else, or a flick can press it. From C++, `lv_obj_set_first_touch()` does the same for any widget, and covers what is inside it.
+
 **Breakpoint-conditional attributes:**
 
 Two `ui_button` attributes react to the `ui_breakpoint` subject, for the two ways a

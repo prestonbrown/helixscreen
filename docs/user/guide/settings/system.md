@@ -144,4 +144,20 @@ It also deletes the backup copies of those settings, so they cannot come back by
 
 ---
 
+## Your Printer's Maker
+
+> Only shown when HelixScreen runs on the printer itself and that printer's firmware has something to offer. A tablet or computer connected to the same printer doesn't show it.
+
+A card named after the maker, with settings that exist only on their firmware.
+
+**CREALITY** (K1, K1C and K1 Max, except on Simple AF)
+
+- **Creality Print and Cloud**: runs Creality's own background services beside HelixScreen. Creality Print and the Creality Cloud app need them to reach the printer. Turn it off to save about 25 MB of memory. The change takes a few seconds, needs no restart, and is kept by updates. The switch always shows whether the services are really running, so if a change fails, it moves back and a message says so. It can't be changed while a print is running or paused.
+
+**SNAPMAKER** (U1 on stock firmware)
+
+- **Restore Stock Screen**: goes back to the Snapmaker screen, after a confirmation. See [Going back to the stock screen](../install-u1.md#going-back-to-the-stock-screen-without-ssh).
+
+---
+
 [Back to Settings](../settings.md) | [Prev: Language & Time](language-time.md) | [Next: Updates](updates.md)

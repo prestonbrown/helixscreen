@@ -957,6 +957,9 @@ void MoonrakerClient::on_ws_close() {
         // own lock, no LVGL: safe from this event-loop thread.
         if (!watch_only_.load(std::memory_order_acquire)) {
             get_printer_state().network_state().reset_klippy_state_freshness();
+            // A close the app asked for (a reconnect) reaches no on_disconnected, yet
+            // whatever the next session reports is what proves the printer idle.
+            get_printer_state().mark_status_unproven();
         }
         // A replay this connection has not run yet is dropped; recording for it
         // would only cost every later frame until the next subscription.

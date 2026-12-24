@@ -244,6 +244,9 @@ TEST_CASE("webcam selection: the named camera if usable, else the auto-pick", "[
         }
     }
     CHECK(auto_pick_index({chamber, nozzle, bed}) == 1);
+    CHECK(video_type_name("webrtc-camerastreamer") == "WebRTC");
+    CHECK(video_type_name("hlsstream") == "HLS");
+    CHECK(video_type_name("ipstream").empty());
 
     // The chosen camera's own Moonraker transform and fps travel with it.
     WebcamInfo flipped = bed;

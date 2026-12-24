@@ -5,6 +5,108 @@ All notable changes to HelixScreen will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.0-beta.3] - 2026-12-24
+
+The third beta of the 1.2 line. Its main work is pressure advance per lane, a tuned K that follows the spool into whichever lane holds it, and a guided rotation distance calibration. It adds a bed plate check, faster camera pictures, a choice about Creality's services on the K1, and drawn heads for more printers. Every update is now signed three ways, two of them built to resist quantum computers. Scrolling and touch are smoother on the boards that can draw faster, and printer recognition, the K1, the Snapmaker U1 and the K2 get a round of fixes.
+
+**Upgrading a K1 whose Creality services are off?** Updates used to switch Creality's Print and Cloud services back on, and this update is the first to remember your choice. Because the old installer runs the update, add the line `K1_CREALITY_BACKEND_ENABLED=0` to `/usr/data/helixscreen/config/helixscreen.env` before you update, or the services come back on one last time. After that, updates leave them as you set them.
+
+### Added
+
+**Pressure advance**
+
+- **Pressure advance per lane** - **Save to Spool** also saves the tuned K on the lane, and **Edit Spool > Lane Settings** edits it. A lane's K wins over its Spoolman filament's, the material's and the printer's, and a K your slicer writes into the file wins over all of them. It applies when the lane starts feeding and at each filament change in a print whose file leaves pressure advance alone. Mid-print changes need the **Pressure advance per lane** switch in **Settings > Printing** and a Klipper restart. The Tune screen says which source set the K now running.
+- **One Pressure advance tile** (#2431) - the Calibration screen opens the measured run where the printer can measure, and the printed test where it cannot.
+- **Pressure advance on a CFS** (#2417) - the screen measures the lane in the nozzle, not lane 1, and saves the K to that lane.
+
+**Calibration**
+
+- **Guided rotation distance** - measure a mark on the filament with a caliper before and after an extrusion, and the screen shows how far off the extruder is and why. It saves live where Klipper allows it and refuses a lane-fed U1 head.
+- **WonderMaker ZR Ultra S** - the Tool Offsets entry opens the printer's own calibration, which measures every head and asks before it saves.
+
+**Filament and spools**
+
+- **Feed Filament for an empty lane** (#2439) - on an HTLF or Claymore under AFC, the menu of an empty lane opens Retract and Feed in steps of 10, 20, 50 or 100 mm with the load sensor shown live. Load turns on once it sees filament. It does not move anything while printing.
+- **Every tool an AFC lane carries** (#2381) - a lane with several tools shows the one in use and a count, such as "T0 +2". Tapping the lane lists them all.
+- **Heads across the top of the Filament panel** - with several heads, a strip shows each one's name, temperature and filament.
+- **Spool tags ask before they move** - picking a spool whose tag belongs to another spool asks "Move this tag?" on AFC, the K2 CFS and Lane Status. Undo puts the pairing back.
+- **Snapmaker U1 SpoolLink** (#2246) - a spool linked to a head in HelixScreen reaches SpoolLink and one the firmware names appears in HelixScreen. The screen asks before it remembers a tag.
+- **Snapmaker U1 detection levels** (#2432) - **Settings > Safety & Alerts** has a High or Low choice under Spaghetti Detection and Bed Clear Check, showing the level the printer reports.
+- **Drawings for the Box Turtle 1.1 and the HTLF 2 Claymore**, offered in the Unit Type picker.
+- **A spool with no material reads "?"** at any width.
+
+**Printing and display**
+
+- **Bed plate check** (#2383) - with a plate chosen in **Settings > Printing**, a file sliced for another plate says so, and Print offers to start as sliced or at the file's temperatures for your plate. It needs the updated HelixPrint plugin.
+- **Faster camera pictures when idle** (#2445) - a camera shown as still pictures, such as the U1's WebRTC camera, updates twice a second while the printer is idle and every 2 seconds in a print. The full-screen view says whether the feed is live or how often it updates.
+- **Creality's services on the K1** (#2446, #2373) - a K1 install asks once whether to keep Creality Print and Cloud running. **Settings > System** has a Creality section with one switch for them that works at once and refuses during a print. From this version on, updates keep your choice. The U1's Restore Stock Screen moved into a matching Snapmaker section.
+- **Toolhead drawings** (#1873) - the RatRig V-Core 3 and 4, Prusa MK4 and Creality CR-10 draw their own heads. Dark heads and black nozzle tips now stand out on the dark theme.
+- **Korean in file names and other text** (#2349) - Hangul draws in file names, spool names and other text you type.
+- **UI Scale in the setup wizard** - it sits beside Theme and takes effect during setup. Time zone and units moved to a Region & Units page.
+
+### Changed
+
+- **Updates carry post-quantum signatures** (#2434) - every release list is signed three independent ways, two of them designed to withstand quantum computers. The update screen, the installer and the K-Touch accept an update only when all three check out, so a forged update would have to break all three. Older versions keep reading the signature they always did.
+- **Smoother scrolling and faster touch** - on boards with four or more cores and a fast screen, such as the Raspberry Pi 4, BTT CB1 and Snapmaker U1, lists move every 15 to 17 ms instead of 33 ms and touch is read sooner. A board that cannot keep up falls back by itself. The K1 and Centauri Carbon are left as they were.
+- **A tap on a gliding list stops it** and opens nothing, so a finger that bounces at the end of a flick no longer opens a row. Stop and other dangerous buttons still act on the first touch.
+- **K1 G-code preview waits for the print** (#2366) - a K1 keeps showing the thumbnail during a print, and reads G-code without the math that gives the K1 wrong answers. The bed mesh view avoids it too.
+- **Telemetry** - if you share usage data, it now includes which printer model HelixScreen recognized, how sure it was, and whether you corrected it, so recognition can improve. A model name you typed yourself is never sent.
+
+### Fixed
+
+**Printing**
+
+- **Time left with M73** (#2441) - a slicer's M73 now drives the estimate. A slow first layer used to read as hours, and a K1 Max showed 5 hours on a 71 minute print.
+- **Filament macros name their tool** (#2433) - on a printer with several heads Load, Unload, Purge and Clean Nozzle send the mounted tool, so Purge with T3 held no longer picks up T0. With no tool known they ask or refuse.
+- **One Clean Nozzle button on a K2 Plus** (#2416) - it runs the firmware's own command.
+- **Pre-print skip options** survive a start line that ends in a comment.
+- **A config edit waits out a slow Klipper start** - an AD5X, which takes 30 to 40 seconds, no longer undoes a nozzle size change.
+- **A pressure advance test print leaves the motors on when it ends** - on a printer with a heavy bed, such as the K2 Plus, the bed could slide down with the print still on it.
+- **A tiny move** is no longer sent in a form Klipper refuses.
+
+**Printer recognition** (#2351)
+
+- **Fewer wrong models** - a stock Q2 is told from a Plus 4, the K2, K2 Pro and K2 Plus by bed size, and a renamed K2 is no longer a Creality Hi. Short hostnames match only as whole words.
+- **The wizard offers a weak guess** - below a confident match it preselects nothing and lists the best three. A printer saved as Unknown or Custom/Other is offered its detected model.
+
+**Filament systems**
+
+- **Snapmaker U1** (#2370) - a runout on a hand-fed head no longer waits on its feeder and says how to load it. A jam reads Jammed, not Empty, and the tool switcher shows each head's filament.
+- **K2 CFS** (#2375) - on community firmware the Communication Test reports passed, failed or no answer. A load or unload an uncalibrated cutter would stall is refused, a fatal fault stays on the status line, and a refused script ends as failed, not Idle.
+- **K2 Plus Z offset** - a Cartographer touch printer hides Z offset, and a per-material save goes to the material the print started with.
+- **IDEX and dual extruders** (#1201) - Filament panel actions run, and the active head counts as the active tool.
+- **AD5X** - filament left in a lane after an eject is not a new spool.
+- **Lane names and presets** - a lane name that only restated the old material goes with it, and a spool preset heats the chamber like the others.
+
+**Bed mesh**
+
+- **Snapmaker U1** (#2440) - a long mesh no longer times out at 5 minutes while it keeps probing, and the profile list shows the real mesh's range, not a flat placeholder.
+
+**Network and startup**
+
+- **Wi-Fi after wpa_supplicant restarts** (#2380) - commands reconnect on their own, and a join in progress fails with a message instead of hanging.
+- **A slow Moonraker** - an unanswered connection retries, and discovery that failed is tried again. A U1 no longer saves a Home layout without its tool switcher (#2384).
+
+**Calibration, input and screens**
+
+- **Calibration tiles** - they show a run you finished (#2379), the Input Shaper Calibrate buttons work from the Printer Manager (#2382), and each heater shows its own tuned date.
+- **Keyboard** (#2418) - a second tap on a field raises it again, and a remote can type on it.
+- **Small screens** - Z offset's paper test, the Tune speed row, the pressure advance result buttons, bed mesh axis numbers and Calibration tiles with long names fit at 480x320.
+- **Home layouts at UI Scale 150%** fill their grid instead of leaving a column empty.
+- **Thumbnails** (#2437) - a QIDI Plus 4 shows the print's thumbnail on Home.
+- **FLSUN V400** (#2335) - it is no longer labeled a Centauri Carbon.
+- **Creator 5** - the preview cache works without /srv.
+- **Macro pickers list every macro** (#2447) - on a printer with a long list, such as an AD5X with Z-Mod, the pickers in Settings left out the macros at the end of the alphabet, and an LED list could cut a name in half.
+- **HelixPrint plugin** (#2385) - an app update replaces the older plugin Moonraker was running.
+
+**Android**
+
+- **Dimmed sleep** (#2370) - coming back to a dimmed, sleeping screen always wakes it. A return from the background is no longer reported as a freeze, and a real freeze leaves a report.
+
+**Debug bundles**
+
+- **More credentials redacted** - passwords with spaces or `&`, FlashForge console, LAN and cloud logins, a Philips Hue login, Apprise keys and long tokens are removed in the log and the config text. Bundles already uploaded are scrubbed on the server.
+
 ## [1.2.0-beta.2] - 2026-12-21
 
 The second beta of the 1.2 line. It adds the Gauge PA pressure advance measurement for printers with a nozzle force sensor, a new lane editor and a spool registry that works without Spoolman, and a large round of work to make the K2 and other small boards feel faster. It also repairs a printer.cfg that the power-loss include had broken, and makes failed WiFi joins retry and explain themselves. Saving a pressure advance or input shaper value now applies it live. Features can still arrive between betas.
@@ -11827,6 +11929,7 @@ Initial tagged release. Foundation for all subsequent development.
 - Automated GitHub Actions release pipeline
 - One-liner installation script with platform auto-detection
 
+[1.2.0-beta.3]: https://github.com/prestonbrown/helixscreen/compare/v1.2.0-beta.2...v1.2.0-beta.3
 [1.2.0-beta.2]: https://github.com/prestonbrown/helixscreen/compare/v1.2.0-beta.1...v1.2.0-beta.2
 [1.2.0-beta.1]: https://github.com/prestonbrown/helixscreen/compare/v1.2.0-alpha.12...v1.2.0-beta.1
 [1.2.0-alpha.12]: https://github.com/prestonbrown/helixscreen/compare/v1.2.0-alpha.11...v1.2.0-alpha.12

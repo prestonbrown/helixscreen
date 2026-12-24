@@ -48,6 +48,10 @@ constexpr const char* kSensorRoleUserSet = "role_user_set";
 // either one re-arms the warning once.
 constexpr const char* TYPE_MISMATCH_SHOWN_FOR = "type_mismatch_shown_for";
 constexpr const char* kTypeMismatchShownForDetected = "type_mismatch_shown_for_detected";
+// How that warning was answered: "keep", "choose_model" or "closed"
+constexpr const char* kTypeMismatchAnswer = "type_mismatch_answer";
+// Who set PRINTER_TYPE, see PrinterDetector::save_type()
+constexpr const char* kTypeSource = "type_source";
 
 // Bed hardware
 constexpr const char* BED_HEATER = "heaters/bed";

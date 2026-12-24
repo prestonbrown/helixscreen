@@ -497,6 +497,7 @@
   <translation tag="Another extruder found. Is it a tool?" zh="发现另一个挤出机。它是工具吗？"/>
   <translation tag="Another filament is already in the toolhead, so the Box will not feed {}." zh="工具头内已有其他耗材，料盒不会送入 {}。"/>
   <translation tag="Another filament operation is heating the nozzle." zh="其他耗材操作正在加热喷嘴。"/>
+  <translation tag="Another lane is loaded. Feed in steps of 20 mm or less." zh="另一条耗材通道已加载。请以 20 mm 或更小的步长送料。"/>
   <translation tag="Another print is in progress." zh="另一个打印正在进行。"/>
   <translation tag="Another tool was selected." zh="已选择其他工具。"/>
   <translation tag="Another toolhead is active" zh="另一个工具头正在使用"/>
@@ -1013,6 +1014,7 @@
   <translation tag="Change printer settings through Moonraker, including uploading, rewriting and deleting files in the printer&apos;s config folder." zh="通过Moonraker更改打印机设置，包括上传、改写和删除打印机配置文件夹中的文件。"/>
   <translation tag="Change the name or the linked spool in Spoolman." zh="请在 Spoolman 中更改名称或关联的料盘。"/>
   <translation tag="Change tool" zh="切换工具"/>
+  <translation tag="Changed for now, but the choice could not be saved and may not last" zh="暂时已更改，但无法保存该选择，可能不会保留"/>
   <translation tag="Changes apply immediately. Adjust during print for tuning." zh="更改立即生效。可在打印时调整进行调优。"/>
   <translation tag="Changes are temporary and reset on printer reboot" zh="更改是临时的，打印机重启后会重置"/>
   <translation tag="Changes printer.cfg and restarts Klipper first" zh="先修改 printer.cfg 并重启 Klipper"/>
@@ -1476,6 +1478,9 @@
   <translation tag="Creality CFS" zh="Creality CFS"/>
   <translation tag="Creality K1" zh="Creality K1"/>
   <translation tag="Creality K2 Plus" zh="Creality K2 Plus"/>
+  <translation tag="Creality Print and Cloud" zh="Creality Print 和 Cloud"/>
+  <translation tag="Creality&apos;s services did not start" zh="Creality 服务未能启动"/>
+  <translation tag="Creality&apos;s services did not stop" zh="Creality 服务未能停止"/>
   <translation tag="Create New Filament" zh="创建新耗材"/>
   <translation tag="Create New Vendor" zh="创建新供应商"/>
   <translation tag="Create Spool" zh="创建料盘"/>
@@ -1762,6 +1767,7 @@
   <translation tag="Emergency stop pressed" zh="已按下紧急停止"/>
   <translation tag="Empty" zh="空"/>
   <translation tag="Empty slots disable the associated functionality" zh="空槽位将禁用相关功能"/>
+  <translation tag="Empty: feed filament to load" zh="空：送入耗材以加载"/>
   <translation tag="Empty: insert filament to load" zh="空：插入耗材以加载"/>
   <translation tag="Enable" zh="启用"/>
   <translation tag="Enable Brush Wipe" zh="启用刷子擦拭"/>
@@ -2100,6 +2106,7 @@
   <translation tag="Features: " zh="特性: "/>
   <translation tag="Feed" zh="送料"/>
   <translation tag="Feed Assist" zh="送料辅助"/>
+  <translation tag="Feed Filament" zh="送入耗材"/>
   <translation tag="Feed assist and bypass macros" zh="送料辅助与旁路宏"/>
   <translation tag="Feed assist and debug tools" zh="送料辅助与调试工具"/>
   <translation tag="Feed failed" zh="送料失败"/>
@@ -3072,6 +3079,7 @@
   <translation tag="Listen to all theme sounds" zh="试听所有主题声音"/>
   <translation tag="Listening" zh="正在聆听"/>
   <translation tag="Listening to the room" zh="正在聆听环境声音"/>
+  <translation tag="Live" zh="实时"/>
   <translation tag="Live Z-offset, with baby steps and Save" zh="实时 Z 偏移，支持微调与保存"/>
   <translation tag="Live now, until Klipper restarts" zh="立即生效，直到 Klipper 重启"/>
   <translation tag="Live view from your webcam" zh="摄像头实时画面"/>
@@ -3119,6 +3127,8 @@
   <translation tag="Load not sent: the printer reported an error while it waited" zh="未发送进料：等待期间打印机报告了错误"/>
   <translation tag="Load or unload filament." zh="装载或卸载耗材。"/>
   <translation tag="Load or unload in shorter steps, or raise max_extrude_only_distance in the extruder section. Check that the slicer and the start G-code agree on relative or absolute extrusion." zh="请分多次短距离加载或卸载，或调高挤出机段中的 max_extrude_only_distance。请检查切片软件与起始 G-code 在相对/绝对挤出上是否一致。"/>
+  <translation tag="Load sensor: clear" zh="加载传感器：未检测到"/>
+  <translation tag="Load sensor: filament" zh="加载传感器：检测到耗材"/>
   <translation tag="Load stopped" zh="装载已停止"/>
   <translation tag="Load the head again. If it fails again, unload it, cut the filament end square and load it once more." zh="请重新装载该工具头。如再次失败，请卸载，将耗材端部剪平后再装载一次。"/>
   <translation tag="Load the lane to the nozzle" zh="将耗材通道加载到喷嘴"/>
@@ -3472,6 +3482,7 @@
   <translation tag="Name:" zh="名称:"/>
   <translation tag="Named actions in the LED Controls widget. Not shown under LED selection." zh="在 LED 控制小组件中显示为命名操作。不会出现在 LED 选择中。"/>
   <translation tag="Naming the part fan lets MPC account for its cooling. Klipper restarts, then this heater is calibrated. That takes several minutes at temperature." zh="指定模型风扇后,MPC 可以计入其冷却效果。Klipper 重启后将校准此加热器。在工作温度下需要几分钟。"/>
+  <translation tag="Needed for Creality Print and the Creality Cloud app. Uses about 25 MB of memory." zh="Creality Print 和 Creality Cloud 应用需要此项。占用约 25 MB 内存。"/>
   <translation tag="Needed for Web Setup, and for control when required" zh="Web Setup 需要此代码；开启要求时，控制也需要"/>
   <translation tag="Needs a bigger tile" zh="需要更大的磁贴"/>
   <translation tag="Needs a newer Moonraker to hold uploads." zh="需要更新的 Moonraker 才能暂缓上传。"/>
@@ -3738,6 +3749,7 @@
   <translation tag="Not undone: the printer changed since that save." zh="未撤销：保存后打印机已更换。"/>
   <translation tag="Not undone: {}" zh="未撤销：{}"/>
   <translation tag="Not while printing" zh="打印时不可用"/>
+  <translation tag="Not while printing: starting or stopping Creality&apos;s services could disturb the print" zh="打印期间不可更改：启动或停止 Creality 服务可能影响打印"/>
   <translation tag="Not yet available on this display" zh="此屏幕暂不支持"/>
   <translation tag="Not yet calibrated" zh="尚未校准"/>
   <translation tag="Note where the left side looks best and where the front looks best. When they match, that height is the answer." zh="记下左侧看起来最好的位置和正面看起来最好的位置。两者一致时，该高度即为答案。"/>
@@ -4394,6 +4406,7 @@
   <translation tag="Push the cleaning filament into the extruder until it stops, then tap Extrude." zh="将清洁耗材推入挤出机直到推不动,然后点击挤出。"/>
   <translation tag="Push the filament into the extruder until it stops. It is gripped automatically, or tap Extrude." zh="将耗材推入挤出机直到推不动为止。挤出机会自动咬入，或点击“挤出”。"/>
   <translation tag="Push the filament into the head until the extruder grabs it, then try again." zh="请将耗材推入工具头直到挤出机咬住，然后重试。"/>
+  <translation tag="Push the filament into the lane, then feed until the load sensor reads it." zh="将耗材推入耗材通道，然后送料，直到加载传感器检测到。"/>
   <translation tag="Push the filament into {} until the feeder grabs it, cut its end clean and check that the slot&apos;s sensor is not stuck, then try again." zh="请将耗材推入 {} 直到送料器夹住它，将末端剪平，并检查槽位传感器没有卡住，然后重试。"/>
   <translation tag="Put it in:" zh="放入："/>
   <translation tag="Put the build plate back on the bed." zh="请将打印板放回热床。"/>
@@ -5217,6 +5230,8 @@
   <translation tag="Snapmaker SnapSwap" zh="Snapmaker SnapSwap"/>
   <translation tag="Snapmaker U1" zh="Snapmaker U1"/>
   <translation tag="Snapshot only" zh="仅快照"/>
+  <translation tag="Snapshots, 2 per second" zh="快照，每秒 2 张"/>
+  <translation tag="Snapshots, every %d s" zh="快照，每 %d 秒"/>
   <translation tag="Soak" zh="保温"/>
   <translation tag="Soaking hot enough to melt what is left in the nozzle." zh="保温到足以熔化喷嘴内的残留物。"/>
   <translation tag="Soft" zh="柔和"/>
@@ -5344,6 +5359,7 @@
   <translation tag="Start the calibration again from the screen." zh="请从屏幕重新开始校准。"/>
   <translation tag="Started" zh="已开始"/>
   <translation tag="Starting" zh="正在启动"/>
+  <translation tag="Starting Creality&apos;s services..." zh="正在启动 Creality 服务..."/>
   <translation tag="Starting Print..." zh="正在启动打印..."/>
   <translation tag="Starting download..." zh="正在开始下载..."/>
   <translation tag="Starting nozzle clean..." zh="正在开始清洁喷嘴..."/>
@@ -5417,6 +5433,7 @@
   <translation tag="Stopped between Spool and Lane" zh="停在料盘与耗材通道之间"/>
   <translation tag="Stopped drying %s" zh="已停止烘干：%s"/>
   <translation tag="Stopped. Restart Moonraker to start it again." zh="已停止。重启 Moonraker 以重新启动。"/>
+  <translation tag="Stopping Creality&apos;s services..." zh="正在停止 Creality 服务..."/>
   <translation tag="Stopping after the current test line." zh="将在当前测试线后停止。"/>
   <translation tag="Stopping once the printer finishes starting" zh="打印机启动完成后停止"/>
   <translation tag="Stopping restarted the printer, so nothing can be saved" zh="停止操作重启了打印机，因此无法保存任何内容"/>
@@ -5609,6 +5626,7 @@
   <translation tag="That turn didn&apos;t register yet. Tighten {0} one more full turn." zh="这次转动还没有体现出来。请将 {0} 再拉紧一整圈。"/>
   <translation tag="That was a big change. Measure again to check it." zh="改动较大。请重新测量以确认。"/>
   <translation tag="That was a big change. Run it again to check it." zh="改动较大。请重新运行以确认。"/>
+  <translation tag="That would pass the 600 mm feed limit. Retract, or use a shorter step." zh="这会超过 600 mm 的送料上限。请回抽，或选择更短的步长。"/>
   <translation tag="The ACE pushes the loaded filament along with the extruder. The driver turns Feed Assist on after a load" zh="ACE 与挤出机一起推送已加载的耗材。驱动程序会在加载后开启送料辅助"/>
   <translation tag="The ACE state can&apos;t be read." zh="无法读取 ACE 状态。"/>
   <translation tag="The BLTouch pin did not report the state the firmware expected: a bent or stuck pin, a self-test fault (blinking red), loose wiring, or a clone that needs its touch-mode options." zh="BLTouch 探针销未报告固件预期的状态：探针销弯曲或卡住、自检故障（红灯闪烁）、接线松动，或仿制品需要设置触摸模式选项。"/>
@@ -5825,6 +5843,7 @@
   <translation tag="The load cell read {1} g on the bed: the nozzle hit the print or a part came loose. During a print the firmware stops the printer." zh="称重传感器在热床上读数为 {1} g：喷嘴撞到打印件或零件松脱。打印过程中固件会停止打印机。"/>
   <translation tag="The load cell would not zero" zh="称重传感器无法归零"/>
   <translation tag="The load failed without a more specific reason." zh="装载失败，无更具体的原因。"/>
+  <translation tag="The load sensor reads the filament. Load it, or retract to back it out." zh="加载传感器检测到耗材。请加载，或回抽将其取出。"/>
   <translation tag="The loaded slot is not known yet" zh="已加载的槽位尚未报告"/>
   <translation tag="The loaded spool is {}, but this file was sliced for {}. Filled filament runs at a lower flow rate and needs a hardened nozzle." zh="当前装载的料盘是 {}，但此文件为 {} 切片。填充耗材需要以更低的流量运行，且需要硬化喷嘴。"/>
   <translation tag="The lowest strip you can pick: the one before you backed off." zh="可选的最低一条：后退之前的那一条。"/>
@@ -6142,6 +6161,8 @@
   <translation tag="This calibration cannot run on this printer." zh="此校准无法在这台打印机上运行。"/>
   <translation tag="This calibration is not available on this printer" zh="此校准在这台打印机上不可用"/>
   <translation tag="This calibration uses the paper friction method to set your Z-offset." zh="此校准使用纸张摩擦法设置 Z 偏移。"/>
+  <translation tag="This camera sends %s video, which HelixScreen can&apos;t play, so it shows snapshots." zh="此摄像头发送的是 HelixScreen 无法播放的 %s 视频，因此显示快照。"/>
+  <translation tag="This camera&apos;s video type isn&apos;t supported, so it shows snapshots." zh="此摄像头的视频类型不受支持，因此显示快照。"/>
   <translation tag="This cannot be undone." zh="此操作无法撤销。"/>
   <translation tag="This channel offers v{}, older than the installed v{}. Anything added since then will be removed." zh="此通道提供 v{}，早于已安装的 v{}。此后新增的内容都将被移除。"/>
   <translation tag="This check reads the accelerometer directly, so HelixScreen must run on the printer&apos;s own computer." zh="此检查直接读取加速度传感器，因此 HelixScreen 必须运行在打印机自身的计算机上。"/>

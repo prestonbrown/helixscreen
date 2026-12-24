@@ -71,6 +71,7 @@
 #include "theme_loader.h"
 #include "tool_state.h"
 #include "version.h"
+#include "wizard_config_paths.h"
 
 #include <spdlog/spdlog.h>
 
@@ -78,6 +79,7 @@
 #include <array>
 #include <atomic>
 #include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <ctime>
 #include <filesystem>
@@ -222,13 +224,96 @@ bool is_telemetry_identifier(const std::string& value, size_t max_len = 32) {
 /// Longest screen, dialog or widget id sent; XML component names stay well under it.
 constexpr size_t kMaxScreenIdLen = 48;
 
-/// Sets printer["detected_model"] to the printer type from the printer database
-/// (a generic model name, not PII); leaves it unset when no type is known.
+/// Sets printer["detected_model"] to the saved printer type, "user_defined" for a
+/// model name the user typed; leaves it unset when no type is known.
 void add_detected_model(json& printer) {
     const auto& ptype = get_printer_state().profile_state().printer_type();
     if (!ptype.empty()) {
-        printer["detected_model"] = ptype;
+        printer["detected_model"] = PrinterDetector::telemetry_name(ptype);
     }
+}
+
+const char* mismatch_decision_id(PrinterDetector::MismatchDecision decision) {
+    using Decision = PrinterDetector::MismatchDecision;
+    switch (decision) {
+    case Decision::Warn:
+        return "warn";
+    case Decision::NoDetection:
+        return "no_detection";
+    case Decision::ConfidenceTooLow:
+        return "confidence_too_low";
+    case Decision::Ambiguous:
+        return "ambiguous";
+    case Decision::MatchesSavedType:
+        return "matches";
+    case Decision::SavedTypeNotSpecific:
+        return "saved_not_specific";
+    case Decision::AlreadyDismissed:
+        return "already_answered";
+    }
+    return "unknown";
+}
+
+/// What detection says about @p hw now, beside who chose the saved type and how
+/// a mismatch warning was answered. Carries only our own database's names,
+/// patterns and scores: never the hostname or other text from the printer.
+json build_detection_section(const helix::PrinterDiscovery& hw) {
+    auto* cfg = Config::get_instance();
+    const auto text = [cfg](const char* key, const char* fallback = "") {
+        return cfg->get<std::string>(cfg->df() + key, fallback);
+    };
+    const auto one_of = [](const std::string& value, std::initializer_list<const char*> allowed) {
+        const bool known =
+            std::any_of(allowed.begin(), allowed.end(), [&](const char* a) { return value == a; });
+        return known ? value : std::string("unknown");
+    };
+
+    const auto now = PrinterDetector::auto_detect(hw);
+    json detection;
+    detection["detected_now"] = PrinterDetector::telemetry_name(now.type_name);
+    detection["confidence"] = now.confidence;
+    detection["margin"] = now.detected() ? now.margin() : 0;
+    detection["runner_up"] = PrinterDetector::telemetry_name(now.runner_up_type_name);
+    constexpr size_t contender_cap = 5;
+    json contenders = json::array();
+    for (const auto& name : now.contenders) {
+        if (contenders.size() >= contender_cap)
+            break;
+        contenders.push_back(PrinterDetector::telemetry_name(name));
+    }
+    detection["contenders"] = contenders;
+
+    detection["type_source"] =
+        one_of(text(helix::wizard::kTypeSource),
+               {"auto", "preset", "wizard", "printer_manager", "mismatch_prompt"});
+
+    const PrinterDetector::MismatchAnswer answered{
+        PrinterDetector::canonical_type_name(text(helix::wizard::TYPE_MISMATCH_SHOWN_FOR)),
+        PrinterDetector::canonical_type_name(text(helix::wizard::kTypeMismatchShownForDetected))};
+    detection["mismatch_decision"] = mismatch_decision_id(PrinterDetector::classify_type_mismatch(
+        PrinterDetector::canonical_type_name(text(helix::wizard::PRINTER_TYPE)), now, answered));
+    if (!answered.saved.empty()) {
+        detection["mismatch_answer"] =
+            one_of(text(helix::wizard::kTypeMismatchAnswer), {"keep", "choose_model", "closed"});
+    }
+
+    if (PrinterDetector::is_shipped_hostname_rule(now.type_name, now.hostname_rule)) {
+        detection["hostname_rule"] = now.hostname_rule;
+    }
+
+    const BuildVolume bv = hw.build_volume();
+    const auto mm = [](float v) { return static_cast<int>(std::lround(v)); };
+    if (bv.x_max > bv.x_min && bv.y_max > bv.y_min) {
+        detection["travel"] = {{"x_min", mm(bv.x_min)},
+                               {"x_max", mm(bv.x_max)},
+                               {"y_min", mm(bv.y_min)},
+                               {"y_max", mm(bv.y_max)},
+                               {"z_max", mm(bv.z_max)}};
+    }
+    if (bv.declared_bed_x > 0 && bv.declared_bed_y > 0) {
+        detection["declared_bed"] = {{"x", mm(bv.declared_bed_x)}, {"y", mm(bv.declared_bed_y)}};
+    }
+    return detection;
 }
 
 /// @p id when it is a plain identifier, else "other": a screen, dialog or
@@ -3062,6 +3147,9 @@ nlohmann::json TelemetryManager::build_hardware_profile_event() const {
                 printer["kinematics"] = hw.kinematics();
             }
             event["printer"] = printer;
+
+            auto* detect_api = get_moonraker_api();
+            event["detection"] = build_detection_section(detect_api ? detect_api->hardware() : hw);
 
             // mcus section
             json mcus;

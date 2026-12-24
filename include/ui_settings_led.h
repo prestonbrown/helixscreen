@@ -19,6 +19,8 @@
 
 #pragma once
 
+#include "ui_dropdown_subjects.h"
+
 #include "core/observer_guard.h"
 #include "core/static_panel_registry.h"
 #include "core/subject.h"
@@ -229,7 +231,7 @@ class LedSettingsOverlay : public OverlayBase {
         "led_macro_draft_preset_text", helix::xml::IndexedSubjectPool::Type::String};
     /// Detected LED macros plus "Custom...", one per line: every macro field's options.
     helix::Subject macro_field_options_{};
-    char macro_field_options_buf_[2048]{};
+    helix::ui::SizedOptions macro_field_options_buf_;
     helix::Subject macro_count_{};
     helix::Subject macro_discovered_count_{};
     /// Automatic LED Control's rows (led_auto_state_row.xml), one slot per
@@ -255,7 +257,7 @@ class LedSettingsOverlay : public OverlayBase {
     char auto_effect_options_buf_[2048]{};
     helix::Subject auto_effect_count_{};
     helix::Subject auto_macro_options_{};
-    char auto_macro_options_buf_[2048]{};
+    helix::ui::SizedOptions auto_macro_options_buf_;
     helix::Subject auto_macro_count_{};
     std::vector<std::string> action_type_options_; // Maps dropdown index to action type string
     int editing_macro_index_ = -1;                 // -1 = no macro device being edited

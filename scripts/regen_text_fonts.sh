@@ -10,6 +10,7 @@
 # - Cyrillic (Russian, Ukrainian, etc.)
 # - CJK wizard subset (20 codepoints compiled into .c fonts)
 # - CJK runtime (Chinese, Japanese and Korean translation glyphs as .bin files)
+# - Filename glyphs (hanzi and kana) and Hangul (.bin files, loaded on demand)
 #
 # Source fonts:
 # - assets/fonts/NotoSans-*.ttf (Latin/Cyrillic)
@@ -258,34 +259,12 @@ if [ -n "$RUNTIME_CJKCHARS" ]; then
     echo "CJK runtime .bin files (full character set):"
     mkdir -p assets/fonts/cjk
 
-    echo "  Regular weight:"
+    # One bin per pixel size, shared by every weight (include/cjk_font_faces.inc).
+    # SIZES_REGULAR holds every light and bold size too.
+    rm -f assets/fonts/cjk/*.bin
     for SIZE in $SIZES_REGULAR; do
         OUTPUT="assets/fonts/cjk/noto_sans_cjk_${SIZE}.bin"
         echo "    Generating noto_sans_cjk_${SIZE}.bin"
-        lv_font_conv \
-            --font "$FONT_CJK_SC" --size "$SIZE" --range "$RUNTIME_CJKCHARS" \
-            --font "$FONT_CJK_JP" --size "$SIZE" --range "$RUNTIME_CJKCHARS" \
-            --bpp 4 --format bin \
-            \
-            -o "$OUTPUT"
-    done
-
-    echo "  Bold weight:"
-    for SIZE in $SIZES_BOLD; do
-        OUTPUT="assets/fonts/cjk/noto_sans_cjk_bold_${SIZE}.bin"
-        echo "    Generating noto_sans_cjk_bold_${SIZE}.bin"
-        lv_font_conv \
-            --font "$FONT_CJK_SC" --size "$SIZE" --range "$RUNTIME_CJKCHARS" \
-            --font "$FONT_CJK_JP" --size "$SIZE" --range "$RUNTIME_CJKCHARS" \
-            --bpp 4 --format bin \
-            \
-            -o "$OUTPUT"
-    done
-
-    echo "  Light weight:"
-    for SIZE in $SIZES_LIGHT; do
-        OUTPUT="assets/fonts/cjk/noto_sans_cjk_light_${SIZE}.bin"
-        echo "    Generating noto_sans_cjk_light_${SIZE}.bin"
         lv_font_conv \
             --font "$FONT_CJK_SC" --size "$SIZE" --range "$RUNTIME_CJKCHARS" \
             --font "$FONT_CJK_JP" --size "$SIZE" --range "$RUNTIME_CJKCHARS" \
@@ -332,6 +311,10 @@ if [ -n "$RUNTIME_CJKCHARS" ]; then
             -o "$OUTPUT"
     done
     printf '%s\n' "$FILENAME_CJKCHARS" > assets/fonts/cjk/filename/.filename_codepoints.manifest
+
+    echo ""
+    echo "Hangul .bin files:"
+    ./scripts/regen_hangul_fonts.sh
 else
     echo ""
     echo "WARNING: No CJK characters extracted - skipping .bin generation"

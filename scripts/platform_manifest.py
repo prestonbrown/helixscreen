@@ -23,6 +23,7 @@ from pathlib import Path
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "translations"))
 import cjk_filename_fonts  # noqa: E402
+import hangul_fonts  # noqa: E402
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -106,12 +107,9 @@ def font_breakpoint(manifest, width, height):
     return _first_match(rules, width, height, "class")
 
 
-def filename_font_sizes_for(manifest, platform_id, max_font_tier=None):
-    """Pixel sizes of the CJK filename glyphs this package can draw at any UI
-    scale: every tier when the panel is unbounded, else its panels' tiers, in a
-    build of @p max_font_tier (every face when None)."""
-    tier = cjk_filename_fonts.MAX_FONT_TIER if max_font_tier is None else max_font_tier
-    by_tier = cjk_filename_fonts.sizes_by_tier(Path(REPO_ROOT), tier)
+def _package_sizes(manifest, platform_id, by_tier):
+    """The union of @p by_tier over the tiers this package's panels use: every
+    tier when the panel is unbounded."""
     panels = candidate_panels(manifest, platform_id)
     if panels:
         tiers = {font_breakpoint(manifest, *effective_resolution(entry)) for entry in panels}
@@ -120,23 +118,52 @@ def filename_font_sizes_for(manifest, platform_id, max_font_tier=None):
     return sorted({px for t in tiers for px in by_tier[t]})
 
 
-def _prune_cjk_filename_fonts(manifest, platform_id, root, max_font_tier):
-    """(doomed paths, notes) for the CJK filename bins. Raises when a size the
-    package can draw has no bin staged, so a prune can never ship without one."""
-    cjk_dir = os.path.join(root, "assets", "fonts", "cjk")
-    if not os.path.isdir(cjk_dir):
-        return [], ["no CJK fonts staged"]
-    bin_dir = os.path.join(root, str(cjk_filename_fonts.FILENAME_BIN_DIR))
-    wanted = filename_font_sizes_for(manifest, platform_id, max_font_tier)
-    keep = {cjk_filename_fonts.bin_name(px) for px in wanted}
+def filename_font_sizes_for(manifest, platform_id, max_font_tier=None):
+    """Pixel sizes of the CJK filename glyphs this package can draw at any UI
+    scale, in a build of @p max_font_tier (every face when None)."""
+    tier = cjk_filename_fonts.MAX_FONT_TIER if max_font_tier is None else max_font_tier
+    return _package_sizes(manifest, platform_id,
+                          cjk_filename_fonts.sizes_by_tier(Path(REPO_ROOT), tier))
+
+
+def hangul_font_sizes_for(manifest, platform_id, max_font_tier=None):
+    """The same for the Hangul bins, over the text styles that show user text."""
+    tier = cjk_filename_fonts.MAX_FONT_TIER if max_font_tier is None else max_font_tier
+    return _package_sizes(manifest, platform_id, hangul_fonts.sizes_by_tier(Path(REPO_ROOT), tier))
+
+
+def _prune_sized_bins(platform_id, bin_dir, keep, what):
+    """(doomed paths) for the .bin fonts under @p bin_dir outside @p keep. Raises
+    when a kept one is not staged, so a prune can never ship without one."""
     staged = set(os.listdir(bin_dir)) if os.path.isdir(bin_dir) else set()
     missing = sorted(keep - staged)
     if missing:
-        raise ManifestError(f"{platform_id}: CJK filename font(s) its panel draws are not "
+        raise ManifestError(f"{platform_id}: {what} font(s) its panel draws are not "
                             f"staged: {', '.join(missing)}")
-    doomed = [os.path.join(bin_dir, n) for n in sorted(staged)
-              if n.endswith(".bin") and n not in keep]
+    return [os.path.join(bin_dir, n) for n in sorted(staged)
+            if n.endswith(".bin") and n not in keep]
+
+
+def _prune_cjk_filename_fonts(manifest, platform_id, root, max_font_tier):
+    """(doomed paths, notes) for the CJK filename bins."""
+    if not os.path.isdir(os.path.join(root, "assets", "fonts", "cjk")):
+        return [], ["no CJK fonts staged"]
+    wanted = filename_font_sizes_for(manifest, platform_id, max_font_tier)
+    doomed = _prune_sized_bins(platform_id,
+                               os.path.join(root, str(cjk_filename_fonts.FILENAME_BIN_DIR)),
+                               {cjk_filename_fonts.bin_name(px) for px in wanted},
+                               "CJK filename")
     return doomed, [f"keeping CJK filename glyphs at {'/'.join(map(str, wanted))}px"]
+
+
+def _prune_hangul_fonts(manifest, platform_id, root, max_font_tier):
+    """(doomed paths, notes) for the Hangul bins."""
+    if not os.path.isdir(os.path.join(root, "assets", "fonts", "cjk")):
+        return [], []
+    wanted = hangul_font_sizes_for(manifest, platform_id, max_font_tier)
+    doomed = _prune_sized_bins(platform_id, os.path.join(root, str(hangul_fonts.BIN_DIR)),
+                               {hangul_fonts.bin_name(px) for px in wanted}, "Hangul")
+    return doomed, [f"keeping Hangul glyphs at {'/'.join(map(str, wanted))}px"]
 
 
 def _prune_cjk_ui_fonts(platform_id, root, max_font_tier):
@@ -287,6 +314,7 @@ def prune_assets(manifest, platform_id, root, dry_run=False, max_font_tier=None)
             notes.append("dropped assets/sounds: no tracker player on this platform")
 
     for font_doomed, font_notes in (_prune_cjk_filename_fonts(manifest, platform_id, root, max_font_tier),
+                                    _prune_hangul_fonts(manifest, platform_id, root, max_font_tier),
                                     _prune_cjk_ui_fonts(platform_id, root, max_font_tier)):
         doomed.extend(font_doomed)
         notes.extend(font_notes)

@@ -530,6 +530,7 @@ translations:
   Another extruder found. Is it a tool?: 'Outro extrusor encontrado. É uma ferramenta?'
   Another filament is already in the toolhead, so the Box will not feed {}.: Já há outro filamento no cabeçote, então a Caixa não vai alimentar {}.
   Another filament operation is heating the nozzle.: "Outra operação de filamento está aquecendo o bico."
+  Another lane is loaded. Feed in steps of 20 mm or less.: "Outra lane está carregada. Avance em passos de 20 mm ou menos."
   Another print is in progress.: 'Outra impressão está em andamento.'
   Another tool was selected.: 'Outra ferramenta foi selecionada.'
   Another toolhead is active: 'Outro cabeçote está ativo'
@@ -1049,6 +1050,7 @@ translations:
   : 'Altera configurações da impressora através do Moonraker, incluindo enviar, reescrever e excluir arquivos na pasta de configuração da impressora.'
   Change the name or the linked spool in Spoolman.: "Altere o nome ou o carretel vinculado no Spoolman."
   Change tool: Trocar ferramenta
+  Changed for now, but the choice could not be saved and may not last: 'Alterado por enquanto, mas a escolha não pôde ser salva e pode não durar'
   Changes apply immediately. Adjust during print for tuning.: Alterações aplicadas imediatamente. Ajuste durante a impressão para calibrar.
   Changes are temporary and reset on printer reboot: Alterações são temporárias e resetam ao reiniciar a impressora
   Changes printer.cfg and restarts Klipper first: Primeiro altera o printer.cfg e reinicia o Klipper
@@ -1474,6 +1476,8 @@ translations:
   "Load and unload": "Carregar e descarregar"
   ? Load or unload in shorter steps, or raise max_extrude_only_distance in the extruder section. Check that the slicer and the start G-code agree on relative or absolute extrusion.
   : Carregue ou descarregue em etapas menores, ou aumente max_extrude_only_distance na seção do extrusor. Verifique se o fatiador e o G-code inicial concordam sobre extrusão relativa ou absoluta.
+  'Load sensor: clear': "Sensor de carga: livre"
+  'Load sensor: filament': "Sensor de carga: filamento"
   Load stopped: Carregamento interrompido
   "Load, unload, purge, and extrude filament": "Carregar, descarregar, purgar e extrudar filamento"
   Load {}: 'Carregar {}'
@@ -1581,6 +1585,9 @@ translations:
   Creality CFS: Creality CFS
   Creality K1: Creality K1
   Creality K2 Plus: Creality K2 Plus
+  Creality Print and Cloud: 'Creality Print e Cloud'
+  Creality's services did not start: 'Os serviços da Creality não iniciaram'
+  Creality's services did not stop: 'Os serviços da Creality não pararam'
   Create New Filament: Criar Novo Filamento
   Create New Vendor: Criar Novo Fornecedor
   Create Spool: Criar Carretel
@@ -1870,6 +1877,7 @@ translations:
   Emergency stop pressed: Parada de emergência acionada
   Empty: Vazio
   Empty slots disable the associated functionality: Slots vazios desabilitam a funcionalidade associada
+  'Empty: feed filament to load': "Vazio: avance o filamento para carregar"
   'Empty: insert filament to load': 'Vazio: insira filamento para carregar'
   Enable: Habilitar
   Enable Brush Wipe: 'Habilitar limpeza com escova'
@@ -2211,6 +2219,7 @@ translations:
   'Features: ': 'Recursos: '
   Feed: 'Avançar'
   Feed Assist: 'Assistência de alimentação'
+  Feed Filament: "Avançar filamento"
   Feed assist and bypass macros: 'Assistência de alimentação e macros de bypass'
   Feed assist and debug tools: Assistência de alimentação e ferramentas de depuração
   Feed failed: Falha na alimentação
@@ -3213,6 +3222,7 @@ translations:
   Listen to all theme sounds: Ouvir todos os sons do tema
   Listening: 'Ouvindo'
   Listening to the room: 'Ouvindo o ambiente'
+  "Live": "Ao vivo"
   Live Z-offset, with baby steps and Save: Z-Offset ao vivo, com passos finos e Salvar
   Live now, until Klipper restarts: "Ativo agora, até o Klipper reiniciar"
   Live view from your webcam: Visão ao vivo da sua webcam
@@ -3602,6 +3612,7 @@ translations:
   Name, image and model: Nome, imagem e modelo
   'Name:': 'Nome:'
   Named actions in the LED Controls widget. Not shown under LED selection.: Ações nomeadas no widget Controles LED. Não aparecem na seleção de LED.
+  Needed for Creality Print and the Creality Cloud app. Uses about 25 MB of memory.: 'Necessário para o Creality Print e o app Creality Cloud. Usa cerca de 25 MB de memória.'
   Needed for Web Setup, and for control when required: 'Necessário para o Web Setup e para o controle quando exigido'
   ? Naming the part fan lets MPC account for its cooling. Klipper restarts, then this heater is calibrated. That takes several minutes at temperature.
   : 'Indicar a ventoinha da peça permite que o MPC considere o seu arrefecimento. O Klipper reinicia e depois este aquecedor é calibrado. Demora vários minutos em temperatura.'
@@ -3863,6 +3874,7 @@ translations:
   'Not undone: the printer changed since that save.': 'Não desfeito: a impressora mudou desde esse salvamento.'
   'Not undone: {}': 'Não desfeito: {}'
   Not while printing: 'Não durante a impressão'
+  "Not while printing: starting or stopping Creality's services could disturb the print": 'Não durante uma impressão: iniciar ou parar os serviços da Creality pode atrapalhar a impressão'
   Not yet available on this display: 'Ainda não disponível neste display'
   Not yet calibrated: Ainda não calibrado
   Note where the left side looks best and where the front looks best. When they match, that height is the answer.: "Anote onde o lado esquerdo parece melhor e onde a frente parece melhor. Quando coincidem, essa altura é a resposta."
@@ -4534,6 +4546,7 @@ translations:
   Push the cleaning filament into the extruder until it stops, then tap Extrude.: "Empurre o filamento de limpeza na extrusora até parar e toque em Extrudar."
   Push the filament into the extruder until it stops. It is gripped automatically, or tap Extrude.: "Empurre o filamento no extrusor até parar. Ele é puxado automaticamente, ou toque em Extrudar."
   Push the filament into the head until the extruder grabs it, then try again.: 'Empurre o filamento no cabeçote até o extrusor prendê-lo e tente novamente.'
+  Push the filament into the lane, then feed until the load sensor reads it.: "Empurre o filamento para dentro da lane e avance até o sensor de carga detectá-lo."
   ? Push the filament into {} until the feeder grabs it, cut its end clean and check that the slot's sensor is not stuck, then try again.
   : Empurre o filamento em {} até o alimentador pegá-lo, corte a ponta reta e verifique se o sensor do slot não está preso, e tente novamente.
   'Put it in:': 'Colocar em:'
@@ -5366,6 +5379,8 @@ translations:
   Snapmaker SnapSwap: Snapmaker SnapSwap
   Snapmaker U1: Snapmaker U1
   Snapshot only: Apenas captura
+  "Snapshots, 2 per second": "Capturas, 2 por segundo"
+  "Snapshots, every %d s": "Capturas, a cada %d s"
   Soak: "Aquecimento"
   Soaking hot enough to melt what is left in the nozzle.: "Aquecimento suficiente para derreter o que restou no bico."
   Soft: Suave
@@ -5500,6 +5515,7 @@ translations:
   Start the calibration again from the screen.: 'Inicie a calibração novamente pela tela.'
   Started: Iniciado
   Starting: 'Iniciando'
+  Starting Creality's services...: 'Iniciando os serviços da Creality...'
   Starting Print...: Iniciando impressão...
   Starting download...: Iniciando download...
   Starting nozzle clean...: Iniciando limpeza do bico...
@@ -5574,6 +5590,7 @@ translations:
   Stopped between Lane and Hub: Parado entre a Lane e o Hub
   Stopped between Spool and Lane: Parado entre o carretel e a Lane
   Stopped drying %s: 'Secagem parada: %s'
+  Stopping Creality's services...: 'Parando os serviços da Creality...'
   Stopping after the current test line.: 'Parando após a linha de teste atual.'
   Stopping once the printer finishes starting: Parando assim que a impressora terminar de iniciar
   Stopping restarted the printer, so nothing can be saved: Parar reiniciou a impressora, então nada pode ser salvo
@@ -5762,6 +5779,7 @@ translations:
   That turn didn't register yet. Tighten {0} one more full turn.: "Esse giro ainda não apareceu. Aperte {0} mais uma volta completa."
   That was a big change. Measure again to check it.: 'Foi uma mudança grande. Meça novamente para conferir.'
   That was a big change. Run it again to check it.: 'Foi uma mudança grande. Execute de novo para conferir.'
+  That would pass the 600 mm feed limit. Retract, or use a shorter step.: "Isso passaria do limite de avanço de 600 mm. Retraia ou use um passo menor."
   The ACE pushes the loaded filament along with the extruder. The driver turns Feed Assist on after a load: "O ACE empurra o filamento carregado junto com o extrusor. O driver ativa a assistência de alimentação após um carregamento"
   The ACE state can't be read.: "Não é possível ler o estado do ACE."
   ? 'The BLTouch pin did not report the state the firmware expected: a bent or stuck pin, a self-test fault (blinking red), loose wiring, or a clone that needs its touch-mode options.'
@@ -6001,6 +6019,7 @@ translations:
   : 'A célula de carga leu {1} g na mesa: o bico bateu na impressão ou uma peça se soltou. Durante uma impressão, o firmware para a impressora.'
   The load cell would not zero: A célula de carga não zerou
   The load failed without a more specific reason.: 'O carregamento falhou sem um motivo mais específico.'
+  The load sensor reads the filament. Load it, or retract to back it out.: "O sensor de carga detecta o filamento. Carregue-o ou retraia para retirá-lo."
   The loaded slot is not known yet: "O slot carregado ainda não é conhecido"
   ? The loaded spool is {}, but this file was sliced for {}. Filled filament runs at a lower flow rate and needs a hardened nozzle.
   : O carretel carregado é {}, mas este arquivo foi fatiado para {}. Filamento composto funciona com fluxo menor e precisa de um bico endurecido.
@@ -6353,6 +6372,8 @@ translations:
   This calibration cannot run on this printer.: "Esta calibração não pode ser executada nesta impressora."
   This calibration is not available on this printer: "Esta calibração não está disponível nesta impressora"
   This calibration uses the paper friction method to set your Z-offset.: Esta calibração usa o método de fricção de papel para definir seu Z-offset.
+  "This camera sends %s video, which HelixScreen can't play, so it shows snapshots.": "Esta câmera envia vídeo %s, que o HelixScreen não consegue reproduzir, por isso mostra capturas."
+  "This camera's video type isn't supported, so it shows snapshots.": "O tipo de vídeo desta câmera não é compatível, por isso mostra capturas."
   This cannot be undone.: Isso não pode ser desfeito.
   This channel offers v{}, older than the installed v{}. Anything added since then will be removed.: 'Este canal oferece a v{}, anterior à v{} instalada. Tudo o que foi adicionado desde então será removido.'
   This check reads the accelerometer directly, so HelixScreen must run on the printer's own computer.: 'Esta verificação lê o acelerômetro diretamente, então o HelixScreen precisa rodar no próprio computador da impressora.'

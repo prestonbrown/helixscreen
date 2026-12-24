@@ -430,6 +430,7 @@ void PrinterDashboardOverlay::update_cameras() {
             continue;
         }
         if (entry.camera && entry.camera->is_running()) {
+            entry.camera->set_tile_idle(dashboard::idle_proven(entry.peek->status()));
             continue;
         }
         const uint32_t now = now_ms();
@@ -469,6 +470,7 @@ void PrinterDashboardOverlay::update_cameras() {
             },
             [](const std::string&) {}, tile_w_, tile_h_);
         if (started) {
+            view->set_tile_idle(dashboard::idle_proven(entry.peek->status()));
             view->set_max_fps(std::min(view->target_fps(), kTileMaxFps));
         }
     }

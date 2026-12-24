@@ -129,7 +129,7 @@ class HardwareSetupPrompter {
     /// Build the review modal for the pending warning, unless one is already open.
     void open_type_mismatch_review();
     void launch_type_reidentify_wizard();
-    void settle_type_mismatch_warning();
+    void settle_type_mismatch_warning(const char* answer);
     /// A user-closed mismatch toast settles the warning: keep the saved type
     /// and stop asking, exactly like the review modal's "Keep current".
     void settle_type_mismatch_on_close(uint32_t generation);
