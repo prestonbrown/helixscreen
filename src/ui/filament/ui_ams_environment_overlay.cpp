@@ -979,14 +979,16 @@ void AmsEnvironmentOverlay::publish_selected_zone() {
     lv_subject_set_string(&queued_banner_subject_, queued_banner_buf_);
 
     // Update temperature display (current temp always in temp_text, target in target_temp_text)
-    float display_temp = (dryer.active && dryer.current_temp_c > 0) ? dryer.current_temp_c : temp_c;
+    const bool from_dryer =
+        dryer.current_temp_c > 0.0f && (dryer.active || !zone.env.has_temperature());
+    const float display_temp = from_dryer ? dryer.current_temp_c : temp_c;
+    const bool has_temp = from_dryer || zone.env.has_temperature();
     snprintf(temp_text_buf_, sizeof(temp_text_buf_), "%s",
-             helix::units::format_display_temp(display_temp).c_str());
+             has_temp ? helix::units::format_display_temp(display_temp).c_str() : "--");
     lv_subject_set_string(&temp_text_subject_, temp_text_buf_);
     // A standalone zone with nothing reported (or an offline one) shows no temperature
-    // rather than 0.
-    const bool show_temp =
-        filament_system || (!stale && (zone.env.has_temperature() || dryer.current_temp_c > 0.0f));
+    // at all.
+    const bool show_temp = filament_system || (!stale && has_temp);
     lv_subject_set_int(&temp_visible_subject_, show_temp ? 1 : 0);
 
     // Target temp (shown via XML visibility binding when drying_active=1)
