@@ -6076,6 +6076,7 @@
     },
     {
       "id": "ratrig_vcore3",
+      "toolhead_style": "eva3",
       "name": "RatRig V-Core 3",
       "manufacturer": "RatRig",
       "image": "ratrig-vcore3.png",
