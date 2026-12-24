@@ -1124,7 +1124,9 @@ jobs:
 
     # Apple's upload checks without the upload: the SDK floor, required
     # Info.plist keys, the signature. A release's TestFlight upload runs the
-    # same checks itself, so only a dry run needs this step.
+    # same checks itself, so only a dry run needs this step. A rehearsal between
+    # releases carries the last release's build number, which Apple refuses as
+    # used; that refusal alone passes, since a release always brings a higher one.
     - name: Validate the IPA with App Store Connect
       if: ${{ needs.plan.outputs.mode == 'dryrun' }}
       env:
@@ -1136,9 +1138,18 @@ jobs:
         mkdir -p "$HOME/.appstoreconnect/private_keys"
         printf '%s' "$ASC_KEY" > "$HOME/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8"
         trap 'rm -f "$HOME/.appstoreconnect/private_keys/AuthKey_${ASC_KEY_ID}.p8"' EXIT
+        rc=0
         xcrun altool --validate-app --type ios \
           --file release-ios/*.ipa \
-          --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER"
+          --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER" 2>&1 | tee app-store-check.log || rc=$?
+        [ "$rc" -ne 0 ] || exit 0
+        used='The bundle version must be higher than the previously uploaded version'
+        refusals=$(grep -E 'ERROR: \[ContentDelivery' app-store-check.log || true)
+        if [ -n "$refusals" ] && ! grep -qvF "$used" <<<"$refusals"; then
+          echo "::notice::Apple refused only the build number, which the last release already used"
+          exit 0
+        fi
+        exit "$rc"
 
   # Gated on `release` and `publish-release` for the reason publish-android is: a
   # build number App Store Connect has seen can never be reused, so a version
