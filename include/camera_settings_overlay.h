@@ -86,6 +86,9 @@ class CameraSettingsOverlay : public OverlayBase {
     /// Show the chosen camera, leaving a stream of another one first.
     void start_picture();
     void stop_picture();
+    /// Give the picture's frame the picture's own shape, as large as its part holds
+    /// above the note. Only the frame and the note move: no control shares their part.
+    void fit_picture();
 
     std::string panel_id_;
     std::string widget_id_;
@@ -99,10 +102,15 @@ class CameraSettingsOverlay : public OverlayBase {
 
     CameraView view_;
     helix::ui::WidgetRef image_;
+    /// The last frame's size; a camera's usual shape until one comes.
+    int32_t picture_w_ = 16;
+    int32_t picture_h_ = 9;
     ObserverGuard webcam_list_observer_;
 
     SubjectManager subjects_;
-    helix::Subject source_count_{}; ///< Rows listed; under 2 there is nothing to choose
+    helix::Subject source_count_{};    ///< Rows listed; under 2 there is nothing to choose
+    helix::Subject source_list_min_{}; ///< Least and most height of the rows together
+    helix::Subject source_list_max_{};
     helix::Subject rotation_subject_{};
     helix::Subject flip_h_subject_{};
     helix::Subject flip_v_subject_{};

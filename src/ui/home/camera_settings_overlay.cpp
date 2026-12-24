@@ -17,6 +17,7 @@
 #include "panel_widget_config.h"
 #include "panel_widget_manager.h"
 #include "printer_state.h"
+#include "theme_manager.h"
 #include "ui/ui_widget_helpers.h"
 #include "webcam_selection.h"
 
@@ -44,6 +45,8 @@ void CameraSettingsOverlay::edit(const std::string& panel_id, const std::string&
 
 void CameraSettingsOverlay::init_subjects() {
     UI_MANAGED_SUBJECT_INT(source_count_, 0, "cam_source_count", subjects_);
+    UI_MANAGED_SUBJECT_INT(source_list_min_, 0, "cam_source_list_min", subjects_);
+    UI_MANAGED_SUBJECT_INT(source_list_max_, 0, "cam_source_list_max", subjects_);
     UI_MANAGED_SUBJECT_INT(rotation_subject_, 0, "cam_rotation", subjects_);
     UI_MANAGED_SUBJECT_INT(flip_h_subject_, 0, "cam_flip_h", subjects_);
     UI_MANAGED_SUBJECT_INT(flip_v_subject_, 0, "cam_flip_v", subjects_);
@@ -86,6 +89,16 @@ void CameraSettingsOverlay::register_callbacks() {
 lv_obj_t* CameraSettingsOverlay::create(lv_obj_t* parent) {
     lv_obj_t* root = OverlayBase::create(parent);
     image_ = root ? helix::ui::find_required(root, "cam_picture", get_name()) : nullptr;
+    for (const char* name : {"cam_picture_part", "cam_source_why"}) {
+        if (lv_obj_t* obj = root ? helix::ui::find_required(root, name, get_name()) : nullptr) {
+            lv_obj_add_event_cb(
+                obj,
+                [](lv_event_t* e) {
+                    static_cast<CameraSettingsOverlay*>(lv_event_get_user_data(e))->fit_picture();
+                },
+                LV_EVENT_SIZE_CHANGED, this);
+        }
+    }
     return root;
 }
 
@@ -152,6 +165,13 @@ void CameraSettingsOverlay::start_picture() {
         [this](lv_draw_buf_t* frame) {
             if (image_) {
                 lv_image_set_src(image_, frame);
+                const auto w = static_cast<int32_t>(frame->header.w);
+                const auto h = static_cast<int32_t>(frame->header.h);
+                if (w != picture_w_ || h != picture_h_) {
+                    picture_w_ = w;
+                    picture_h_ = h;
+                    fit_picture();
+                }
                 lv_subject_set_int(&picture_shown_, 1);
             }
         },
@@ -165,6 +185,25 @@ void CameraSettingsOverlay::start_picture() {
 
 void CameraSettingsOverlay::stop_picture() {
     view_.stop({image_});
+}
+
+void CameraSettingsOverlay::fit_picture() {
+    lv_obj_t* frame = image_ ? lv_obj_get_parent(image_) : nullptr;
+    if (!frame || picture_w_ <= 0 || picture_h_ <= 0) {
+        return;
+    }
+    lv_obj_t* part = lv_obj_get_parent(frame);
+    const int32_t room_w = lv_obj_get_content_width(part);
+    int32_t room_h = lv_obj_get_content_height(part);
+    lv_obj_t* note = lv_obj_find_by_name(part, "cam_source_why");
+    if (note && !lv_obj_is_hidden(note)) {
+        room_h -= lv_obj_get_height(note) + lv_obj_get_style_pad_row(part, LV_PART_MAIN);
+    }
+    if (room_w <= 0 || room_h <= 0) {
+        return;
+    }
+    const int32_t h = std::min(room_h, room_w * picture_h_ / picture_w_);
+    lv_obj_set_size(frame, std::min(room_w, h * picture_w_ / picture_h_), h);
 }
 
 void CameraSettingsOverlay::load_config(const nlohmann::json& config) {
@@ -212,7 +251,7 @@ void CameraSettingsOverlay::publish_sources(const std::vector<WebcamInfo>& cams)
         if (list) {
             helix::ui::create_picker_option_row(list, label, kSourceChoice, index,
                                                 [this, index] { select_source(index); },
-                                                {"value", note});
+                                                {"value", note, "flex_grow", "1"});
         }
     };
     // Row 0 is the discovery auto-pick.
@@ -233,7 +272,16 @@ void CameraSettingsOverlay::publish_sources(const std::vector<WebcamInfo>& cams)
         add_row(cam.name.c_str(), note);
     }
     cams_ = cams;
-    lv_subject_set_int(&source_count_, static_cast<int>(source_names_.size()) + 1);
+    const int rows = static_cast<int>(source_names_.size()) + 1;
+    // Rows of a full touch height, shared out smaller where the screen lacks the room
+    // for that beside the buttons. Stacked, the picture gives way instead.
+    const int most = rows * theme_manager_get_spacing("touch_target_min");
+    lv_subject_t* portrait = lv_xml_get_subject(nullptr, "ui_is_portrait");
+    const bool stacked = portrait && lv_subject_get_int(portrait) != 0;
+    lv_subject_set_int(&source_list_max_, most);
+    lv_subject_set_int(&source_list_min_,
+                       stacked ? most : rows * theme_manager_get_spacing("button_height_sm"));
+    lv_subject_set_int(&source_count_, rows);
     sync_source();
 }
 
@@ -269,6 +317,7 @@ void CameraSettingsOverlay::sync_source() {
     }
     lv_subject_set_string(&why_text_, why.c_str());
     lv_subject_set_int(&why_shown_, why.empty() ? 0 : 1);
+    fit_picture(); // a note coming or going changes no size of its own
 }
 
 } // namespace helix
