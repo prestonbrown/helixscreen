@@ -230,8 +230,9 @@ the firmware's own start, so a stored material mesh replaces the printer's fresh
 offset outlives its print until the next one sets one (older files need slicing again, or a
 `SET_GCODE_OFFSET Z=0` ahead of `PRINT_START`). `ByHand`: no macro, a definition outside the config folder, a read-only
 file (or a firmware that refuses config writes), staged `SAVE_CONFIG` values, a start macro that
-sets a Z offset of its own (`OwnZOffset`: any `Z=` that is not a literal zero, or `Z_ADJUST=`, in
-the macro or a macro it calls, checked before `Managed` too), or no certain place.
+sets a Z offset of its own (`OwnZOffset`: any `Z=` that is not a literal zero, `Z_ADJUST=`, or a
+command that stores its result as the offset (`CALIBRATE_Z`, `AUTO_OFFSET_Z`, names with `TAP`,
+`TOUCH`, `Z_OFFSET_APPLY`), in the macro or a macro it calls, checked before `Managed` too), or no certain place.
 
 The place is at the top level of the start macro (never inside a Jinja block), after the last
 unit that homes, levels or probes (`G28`, `QUAD_GANTRY_LEVEL`, `Z_TILT_ADJUST`, `PROBE`), a

@@ -91,6 +91,13 @@ Command read_command(std::string_view line) {
         else
             command.params.push_back(word);
     }
+    // Only a word of letters, digits, '_' and '.' (or an expression in one) is a command. A
+    // continuation line of a multi-line expression, "(probe_count[0])," is not.
+    if (command.name.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.?") !=
+        std::string::npos) {
+        command.name.clear();
+        command.params.clear();
+    }
     return command;
 }
 
@@ -176,6 +183,19 @@ Traits traits_of(const std::map<std::string, std::string>& files, const Macros& 
                               value.find_first_not_of("+-0.") == std::string::npos;
             traits.own_z_offset |= !zero;
         }
+    }
+    // Commands that leave their result in the gcode offset itself: a Z calibration that stores
+    // its measurement as the offset, an applied probe or endstop offset, a tap or touch of the
+    // bed. A call that sets the offset afterwards would erase what they measured.
+    static const std::set<std::string> kLeavesOffset = {"CALIBRATE_Z", "AUTO_OFFSET_Z"};
+    static const char* const kLeavesOffsetParts[] = {"TAP", "TOUCH", "Z_OFFSET_APPLY",
+                                                     "AUTO_OFFSET"};
+    if (kLeavesOffset.count(command.name) ||
+        std::any_of(
+            std::begin(kLeavesOffsetParts), std::end(kLeavesOffsetParts),
+            [&](const char* part) { return command.name.find(part) != std::string::npos; })) {
+        traits.sets_z_offset = true;
+        traits.own_z_offset = true;
     }
     if (command.name == "SAVE_GCODE_STATE" || command.name == "RESTORE_GCODE_STATE") {
         std::string state = "default";

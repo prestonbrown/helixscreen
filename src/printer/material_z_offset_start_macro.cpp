@@ -42,9 +42,9 @@ struct Unit {
 /// Commands that can home, probe, touch the bed or move the Z offset, by name. The mesh
 /// commands (BED_MESH_*) are judged on their own.
 bool may_reset_offset(const std::string& name) {
-    static const char* const kParts[] = {"HOME",      "HOMING", "G28",          "TOUCH",
-                                         "PROBE",     "TAP",    "TILT",         "LEVEL",
-                                         "CALIBRATE", "BEACON", "CARTOGRAPHER", "Z_OFFSET"};
+    static const char* const kParts[] = {"HOME",         "HOMING",  "G28",       "PROBE",
+                                         "TILT",         "LEVEL",   "CALIBRATE", "BEACON",
+                                         "CARTOGRAPHER", "Z_OFFSET"};
     if (name.find("BED_MESH") != std::string::npos || name == "G29")
         return false;
     return std::any_of(std::begin(kParts), std::end(kParts),

@@ -50,7 +50,9 @@ std::string zoffset_start_macro_reason(sm::Why why) {
 bool zoffset_start_macro_same_edit(const sm::Plan& previewed, const sm::Plan& now) {
     return previewed.kind == sm::Kind::Add && now.kind == sm::Kind::Add &&
            !previewed.files.empty() && now.files.size() == previewed.files.size() &&
-           now.files.front().before == previewed.files.front().before;
+           now.files.front().path == previewed.files.front().path &&
+           now.files.front().before == previewed.files.front().before &&
+           now.files.front().after == previewed.files.front().after;
 }
 
 std::pair<std::string, std::string>

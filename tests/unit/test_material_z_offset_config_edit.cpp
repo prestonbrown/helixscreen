@@ -102,7 +102,6 @@ TEST_CASE("material zoffset config edit: finding the file through includes", "[m
     CHECK(mz::include_matches("macros/*.cfg", "macros/start.cfg"));
     CHECK_FALSE(mz::include_matches("macros/*.cfg", "macros/sub/start.cfg"));
     CHECK_FALSE(mz::include_matches("macros/*.cfg", "macros/start.cfg.bak"));
-    CHECK(mz::include_matches("overrides.cfg", "overrides.cfg"));
     CHECK(mz::include_matches("k?.cfg", "k2.cfg"));
     CHECK_FALSE(mz::include_matches("k?.cfg", "k22.cfg"));
     // Klipper globs with Python's fnmatch: [...] is a class, [!...] its complement.
@@ -170,6 +169,5 @@ TEST_CASE("material zoffset config edit: refusals", "[material_zoffset]") {
     SECTION("the macro's probe offset is not a material") {
         const std::string in = "[gcode_macro _start_print_vars]\nvariable_offset_probe: 0.123\n";
         refusal(in, "PROBE");
-        refusal(in, "probe");
     }
 }

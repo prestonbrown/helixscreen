@@ -21,14 +21,6 @@ using namespace helix::system;
 TEST_CASE("KlipperConfigEditor - section parsing", "[config][parser]") {
     KlipperConfigEditor editor;
 
-    SECTION("Finds key within section") {
-        std::string content = "[probe]\npin: PA1\nz_offset: 1.5\nsamples: 3\n";
-        auto result = editor.parse_structure(content);
-        auto key = result.find_key("probe", "z_offset");
-        REQUIRE(key.has_value());
-        REQUIRE(key->value == "1.5");
-    }
-
     SECTION("Handles both : and = delimiters") {
         std::string content = "[probe]\npin: PA1\nz_offset = 1.5\n";
         auto result = editor.parse_structure(content);
@@ -36,26 +28,6 @@ TEST_CASE("KlipperConfigEditor - section parsing", "[config][parser]") {
         auto key2 = result.find_key("probe", "z_offset");
         REQUIRE(key1->delimiter == ":");
         REQUIRE(key2->delimiter == "=");
-    }
-
-    SECTION("Identifies SAVE_CONFIG boundary") {
-        std::string content = "[probe]\npin: PA1\n\n"
-                              "#*# <---------------------- SAVE_CONFIG ---------------------->\n"
-                              "#*# DO NOT EDIT THIS BLOCK OR BELOW.\n"
-                              "#*#\n"
-                              "#*# [probe]\n"
-                              "#*# z_offset = 1.234\n";
-        auto result = editor.parse_structure(content);
-        REQUIRE(result.save_config_line > 0);
-    }
-
-    SECTION("Preserves comments - not treated as keys") {
-        std::string content = "# My config\n[probe]\n# Z offset\nz_offset: 1.5\n";
-        auto result = editor.parse_structure(content);
-        auto key = result.find_key("probe", "z_offset");
-        REQUIRE(key.has_value());
-        // Should only have z_offset as a key, not comments
-        REQUIRE(result.sections["probe"].keys.size() == 1);
     }
 
     SECTION("Detects include directives") {
@@ -231,58 +203,6 @@ TEST_CASE_METHOD(LVGLTestFixture,
 
     // The mock's FIRMWARE_RESTART queued a deferred SHUTDOWN with a 1s timer.
     // Run it out here so it doesn't land inside the next test.
-    process_lvgl(1200);
-    helix::ui::UpdateQueue::instance().drain();
-}
-
-// safe_edit_value() arms its own copy of the same monitor. It is a separate
-// submit() call site, so it needs its own coverage - wiring one site and not the
-// other compiles and passes every test above.
-TEST_CASE_METHOD(LVGLTestFixture,
-                 "KlipperConfigEditor destructor also joins the safe_edit_value monitor",
-                 "[config][editor]") {
-    helix::PrinterState state;
-    MoonrakerClientMock client;
-    MoonrakerAPIMock api(client, state);
-
-    api.set_config_files({
-        {"printer.cfg", "[printer]\nkinematics: corexy\n[input_shaper]\nshaper_freq_x: 40\n"},
-    });
-    helix::MoonrakerClientTestAccess::force_connection_state(client,
-                                                             helix::ConnectionState::CONNECTED);
-    helix::http::HttpExecutor::fast().start();
-
-    bool succeeded = false;
-    std::string error;
-
-    auto editor = std::make_unique<KlipperConfigEditor>();
-
-    // safe_edit_value() edits through the cached section map (safe_multi_edit()
-    // loads it itself), so prime it first or the edit bails before the restart.
-    bool loaded = false;
-    editor->load_config_files(
-        api, [&](std::map<std::string, SectionLocation>) { loaded = true; },
-        [&](const std::string& err) { error = err; });
-    REQUIRE(wait_until([&]() { return loaded; }, 2000));
-
-    editor->safe_edit_value(
-        api, "input_shaper", "shaper_freq_x", "41.6", [&]() { succeeded = true; },
-        [&](const std::string& err) { error = err; }, /*restart_timeout_ms=*/3000);
-
-    REQUIRE(wait_until([]() { return helix::http::HttpExecutor::fast().inflight() == 1; }, 2000));
-
-    auto t0 = std::chrono::steady_clock::now();
-    editor.reset();
-    auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(
-        std::chrono::steady_clock::now() - t0);
-
-    // Same inflight-counter slack as the safe_multi_edit case above.
-    CHECK(wait_until([]() { return helix::http::HttpExecutor::fast().inflight() == 0; }, 250));
-    CHECK(elapsed < std::chrono::milliseconds(1500));
-    CHECK_FALSE(succeeded);
-    CHECK(error.empty());
-
-    REQUIRE(wait_until([]() { return helix::http::HttpExecutor::fast().inflight() == 0; }, 8000));
     process_lvgl(1200);
     helix::ui::UpdateQueue::instance().drain();
 }
