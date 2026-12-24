@@ -3085,8 +3085,7 @@ bool PrintSelectPanel::refuse_start_while_printer_busy() {
     if (printer_state_.print_state().can_start_new_print()) {
         return false;
     }
-    // The caption the file page's own button shows in this state.
-    NOTIFY_WARNING(lv_tr("Starts after the current print"));
+    NOTIFY_WARNING(lv_tr("A print is running. Try again when it ends."));
     return true;
 }
 
