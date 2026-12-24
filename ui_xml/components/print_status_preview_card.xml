@@ -106,6 +106,19 @@
         <bind_style_if name="corner_button_tucked" cond="ui_breakpoint le 1"/>
       </preview_icon_button>
 
+      <!-- Which camera is up, and the way to another one. The name gives way on
+           small screens. -->
+      <preview_icon_button name="btn_camera_switch"
+                           width="content" icon="#icon_webcam" callback="on_print_status_camera_switch"
+                           hidden_when="print_status_camera_switch_shown eq 0" style_min_width="#touch_target_min"
+                           flex_flow="row" style_flex_main_place="center" style_flex_cross_place="center"
+                           style_flex_track_place="center" style_pad_hor="#space_sm" style_pad_gap="#space_xs">
+        <bind_style_if name="corner_button_tucked" cond="ui_breakpoint le 1"/>
+        <text_small name="camera_switch_name" bind_text="print_status_camera_name" clickable="false" event_bubble="true">
+          <bind_flag_if cond="ui_breakpoint le 1" flag="hidden"/>
+        </text_small>
+      </preview_icon_button>
+
       <!-- View mode toggle: switches between progress (ghost layers) and complete view -->
       <preview_icon_button name="btn_view_toggle"
                            icon_subject="view_toggle_icon" icon_name="btn_view_toggle_icon" callback="on_view_toggle"

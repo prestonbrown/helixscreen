@@ -6,6 +6,7 @@
 #include "ui_ams_current_tool.h"
 #include "ui_breakpoint.h"
 #include "ui_callback_helpers.h"
+#include "ui_camera_switch_menu.h"
 #include "ui_error_reporting.h"
 #include "ui_event_safety.h"
 #include "ui_exclude_object_badges.h"
@@ -80,6 +81,7 @@
 #include "tool_state.h"
 #include "tune_controller.h"
 #include "ui/ui_widget_helpers.h"
+#include "webcam_selection.h"
 #include "wizard_config_paths.h"
 #include "z_offset_utils.h"
 
@@ -619,6 +621,10 @@ void PrintStatusPanel::init_subjects() {
     UI_MANAGED_SUBJECT_INT(camera_showing_subject_, 0, "print_status_camera_showing", subjects_);
     UI_MANAGED_SUBJECT_INT(camera_has_frame_subject_, 0, "print_status_camera_has_frame",
                            subjects_);
+    UI_MANAGED_SUBJECT_INT(camera_switch_shown_subject_, 0, "print_status_camera_switch_shown",
+                           subjects_);
+    UI_MANAGED_SUBJECT_STRING_N(camera_name_subject_, camera_name_buf_.data(),
+                                camera_name_buf_.size(), "", "print_status_camera_name", subjects_);
     UI_MANAGED_SUBJECT_INT(end_overlay_dismissed_subject_, 0, "end_overlay_dismissed", subjects_);
 
     UI_MANAGED_SUBJECT_INT(arrangement_subject_, 0, "ps_arrangement", subjects_);
@@ -644,6 +650,8 @@ void PrintStatusPanel::init_subjects() {
         auto& caps = printer_state_.capabilities_state();
         camera_webcam_observer_ = observe<int>(caps.subject(helix::Capability::HasWebcam), this,
                                                camera_inputs_changed, caps.get_subjects_lifetime());
+        camera_count_observer_ = observe<int>(caps.subject(helix::Capability::WebcamCount), this,
+                                              camera_inputs_changed, caps.get_subjects_lifetime());
         camera_remote_observer_ =
             observe<int>(printer_state_.network_state().get_moonraker_is_remote_subject(), this,
                          camera_inputs_changed, printer_state_.get_subjects_lifetime());
@@ -902,6 +910,11 @@ void PrintStatusPanel::init_subjects() {
          [](lv_event_t*) { get_global_print_status_panel().handle_view_toggle(); }},
         {"on_print_status_camera_toggle",
          [](lv_event_t*) { get_global_print_status_panel().handle_camera_toggle(); }},
+        {"on_print_status_camera_switch",
+         [](lv_event_t* e) {
+             get_global_print_status_panel().handle_camera_switch(
+                 static_cast<lv_obj_t*>(lv_event_get_current_target(e)));
+         }},
         {"on_print_status_dismiss_overlay",
          [](lv_event_t*) {
              // recompute_end_overlay_visibility() then zeroes the show_* subjects
@@ -982,6 +995,7 @@ void PrintStatusPanel::deinit_subjects() {
     end_overlay_dismissed_observer_.reset();
     print_stop_reason_observer_.reset();
     camera_webcam_observer_.reset();
+    camera_count_observer_.reset();
     camera_remote_observer_.reset();
     camera_choice_observer_.reset();
     camera_exclude_map_observer_.reset();
@@ -1357,6 +1371,9 @@ void PrintStatusPanel::on_deactivating(DeactivateReason reason) {
     // when widgets are deleted. Manual lv_anim_delete(bar_ptr) uses the wrong
     // var pointer (bar animations use &bar->cur_value_anim internally).
 
+#if HELIX_HAS_CAMERA
+    helix::ui::hide_camera_switch_menu();
+#endif
     // Overlays get no cleanup() until shutdown, so the camera stops here.
     stop_preview_camera();
 
@@ -1787,10 +1804,16 @@ void PrintStatusPanel::update_preview_camera() {
         apply_gcode_viewer_pause();
     }
     if (showing && is_active_ && !display_asleep_) {
+#if HELIX_HAS_CAMERA
+        if (camera_view_.has_stream() && camera_view_.feed_changed(camera_source_)) {
+            stop_preview_camera();
+        }
+#endif
         start_preview_camera();
     } else {
         stop_preview_camera();
     }
+    update_camera_switch();
 }
 
 void PrintStatusPanel::start_preview_camera() {
@@ -1799,7 +1822,7 @@ void PrintStatusPanel::start_preview_camera() {
         return;
     }
     const bool started = camera_view_.start(
-        "", {preview_camera_image_},
+        camera_source_, {preview_camera_image_},
         [this](lv_draw_buf_t* frame) {
             if (!preview_camera_image_) {
                 return;
@@ -1829,6 +1852,37 @@ void PrintStatusPanel::stop_preview_camera() {
     if (subjects_initialized_ && lv_subject_get_int(&camera_has_frame_subject_) != 0) {
         lv_subject_set_int(&camera_has_frame_subject_, 0);
     }
+}
+
+void PrintStatusPanel::update_camera_switch() {
+#if HELIX_HAS_CAMERA
+    if (!subjects_initialized_) {
+        return;
+    }
+    const std::string name = camera_view_.has_stream() ? camera_view_.feed().name : std::string();
+    lv_subject_set_string(&camera_name_subject_, name.c_str());
+    const bool offer =
+        camera_view_.has_stream() &&
+        helix::webcam::next_camera(printer_state_.capabilities_state().get_webcams(), name).kind !=
+            helix::webcam::CameraStep::Kind::None;
+    lv_subject_set_int(&camera_switch_shown_subject_, offer ? 1 : 0);
+#endif
+}
+
+void PrintStatusPanel::handle_camera_switch(lv_obj_t* button) {
+#if HELIX_HAS_CAMERA
+    helix::ui::switch_camera(camera_view_.feed().name, button,
+                             [this](const std::string& name) { show_camera(name); });
+#else
+    (void)button;
+#endif
+}
+
+void PrintStatusPanel::show_camera(const std::string& name) {
+    camera_source_ = name;
+    // The old picture goes with its stream; "Connecting Camera..." stands in.
+    stop_preview_camera();
+    update_preview_camera();
 }
 
 void PrintStatusPanel::handle_camera_toggle() {

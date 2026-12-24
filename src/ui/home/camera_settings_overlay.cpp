@@ -283,20 +283,15 @@ void CameraSettingsOverlay::publish_sources(const std::vector<WebcamInfo>& cams)
     };
     // Row 0 is the discovery auto-pick.
     add_row(lv_tr("Automatic"), "");
-    for (const auto& cam : cams) {
-        if (cam.name.empty()) {
-            continue; // The local-probe entry has no name; nothing to pick
-        }
-        source_names_.push_back(cam.name);
-        // What picking it gets: a live stream (no note), snapshots of a video
-        // CameraStream cannot decode, or for now nothing.
+    for (const auto& choice : webcam::camera_choices(cams)) {
+        source_names_.push_back(choice.name);
         const char* note = "";
-        if (!cam.unavailable_reason.empty()) {
+        if (choice.note == webcam::CameraNote::Unavailable) {
             note = lv_tr("Unavailable");
-        } else if (!webcam::is_mjpeg_service(cam.service)) {
+        } else if (choice.note == webcam::CameraNote::SnapshotOnly) {
             note = lv_tr("Snapshot only");
         }
-        add_row(cam.name.c_str(), note);
+        add_row(choice.name.c_str(), note);
     }
     cams_ = cams;
     load_view();

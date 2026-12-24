@@ -211,6 +211,39 @@ std::optional<WebcamInfo> select_webcam(const std::vector<WebcamInfo>& cams,
     return auto_pick(cams);
 }
 
+std::vector<CameraChoice> camera_choices(const std::vector<WebcamInfo>& cams) {
+    std::vector<CameraChoice> choices;
+    for (const auto& cam : cams) {
+        if (cam.name.empty()) {
+            continue; // The local-probe entry has no name; nothing to pick
+        }
+        CameraNote note = CameraNote::None;
+        if (!cam.unavailable_reason.empty()) {
+            note = CameraNote::Unavailable;
+        } else if (!is_mjpeg_service(cam.service)) {
+            note = CameraNote::SnapshotOnly;
+        }
+        choices.push_back({cam.name, note});
+    }
+    return choices;
+}
+
+CameraStep next_camera(const std::vector<WebcamInfo>& cams, const std::string& shown) {
+    std::vector<std::string> showable;
+    for (const auto& cam : cams) {
+        if (!cam.name.empty() && is_usable(cam)) {
+            showable.push_back(cam.name);
+        }
+    }
+    if (showable.size() < 2) {
+        return {};
+    }
+    if (showable.size() > 2) {
+        return {CameraStep::Kind::List, {}};
+    }
+    return {CameraStep::Kind::Flip, showable[0] == shown ? showable[1] : showable[0]};
+}
+
 bool source_is_honored(const std::vector<WebcamInfo>& cams, const std::string& source) {
     return find_named_usable(cams, source) != nullptr;
 }

@@ -31,8 +31,10 @@
 #include "core/update_queue.h"
 #include "panel_widget.h"
 #include "panel_widget_manager.h"
+#include "printer_capabilities_state.h"
 #include "printer_print_state.h"
 #include "printer_temperature_state.h"
+#include "scope_exit.h"
 #if HELIX_HAS_CAMERA
 #include "../test_helpers/camera_widget_test_access.h"
 #include "src/ui/panel_widgets/camera_widget.h"
@@ -350,9 +352,7 @@ TEST_CASE_METHOD(HomeWidgetTeardownFixture,
 // "tidies" it by copying their lifetime_.invalidate() in here. A token
 // the running CameraStream captured at start_stream() compares its snapshot
 // against the guard's generation counter, so an invalidate() drops every
-// subsequent frame for the life of that stream - and the fullscreen overlay is
-// a child of the screen, not of the tile, so a page-container delete leaves a
-// fullscreen view running that would freeze.
+// subsequent frame for the life of that stream.
 TEST_CASE_METHOD(HomeWidgetTeardownFixture,
                  "camera keeps its stream lifetime valid across a raw tile delete",
                  "[camera][teardown][uaf]") {
@@ -366,48 +366,29 @@ TEST_CASE_METHOD(HomeWidgetTeardownFixture,
     CHECK_FALSE(token.expired());
 }
 
-// The fullscreen overlay is a child of the screen, not the tile, and a screen
-// teardown erases its NavigationManager close callback without running it. The
-// frame deferral prefers fullscreen_image_ over the tile image, and the
-// destructor deletes fullscreen_overlay_, so both must drop with the overlay
-// (#1430).
+// A screen teardown frees the fullscreen overlay and erases its NavigationManager
+// close callback without running it: the view must let go of itself (#1430).
 TEST_CASE_METHOD(HomeWidgetTeardownFixture,
-                 "camera drops its fullscreen pointers when the overlay is deleted raw",
+                 "camera fullscreen view closes itself when its overlay is deleted raw",
                  "[camera][teardown][uaf]") {
     using helix::CameraWidgetTestAccess;
     AttachedCamera attached(*this);
 
-    CameraWidgetTestAccess::show_fullscreen_overlay(*attached.widget);
+    auto& caps = get_printer_state().capabilities_state();
+    caps.set_webcam_available(true, "http://127.0.0.1:9/stream", ""); // refuses connections
     UpdateQueue::instance().drain();
-    lv_obj_t* overlay = CameraWidgetTestAccess::fullscreen_overlay(*attached.widget);
-    REQUIRE(overlay != nullptr);
-    REQUIRE(CameraWidgetTestAccess::fullscreen_image(*attached.widget) != nullptr);
-    REQUIRE(attached.widget->has_overlay_open());
+    ScopeExit no_webcam([&] {
+        caps.set_webcam_available(false);
+        UpdateQueue::instance().drain();
+    });
 
-    lv_obj_delete(overlay);
+    attached.widget->open_fullscreen();
     UpdateQueue::instance().drain();
+    REQUIRE(CameraWidgetTestAccess::standalone_overlay() != nullptr);
 
-    CHECK(CameraWidgetTestAccess::fullscreen_overlay(*attached.widget) == nullptr);
-    CHECK(CameraWidgetTestAccess::fullscreen_image(*attached.widget) == nullptr);
-    CHECK_FALSE(attached.widget->has_overlay_open());
-
-    // The single-owner slot is free again: a second overlay opens, connecting
-    // even though the last view drew frames.
-    lv_subject_t* connecting = lv_xml_get_subject(nullptr, "camera_fullscreen_connecting");
-    REQUIRE(connecting != nullptr);
-    lv_subject_set_int(connecting, 0);
-    CameraWidgetTestAccess::show_fullscreen_overlay(*attached.widget);
+    lv_obj_delete(CameraWidgetTestAccess::standalone_overlay());
     UpdateQueue::instance().drain();
-    lv_obj_t* reopened = CameraWidgetTestAccess::fullscreen_overlay(*attached.widget);
-    REQUIRE(reopened != nullptr);
-    lv_obj_t* spinner = lv_obj_find_by_name(reopened, "fullscreen_spinner");
-    REQUIRE(spinner != nullptr);
-    CHECK_FALSE(lv_obj_is_hidden(spinner));
-
-    // detach() deletes the live overlay and nothing else.
-    attached.widget.reset();
-    UpdateQueue::instance().drain();
-    SUCCEED("widget destroyed after a raw overlay delete without touching freed memory");
+    CHECK(CameraWidgetTestAccess::standalone_view() == nullptr);
 }
 
 #endif // HELIX_HAS_CAMERA
