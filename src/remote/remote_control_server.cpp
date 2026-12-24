@@ -2352,7 +2352,14 @@ namespace {
 nlohmann::json dump_visible_labels() {
     nlohmann::json labels = nlohmann::json::array();
     nlohmann::json lines = nlohmann::json::array();
-    for (lv_obj_t* label : helix::visible_labels_in_reading_order()) {
+    // An open dialog's backdrop covers everything behind it: only the dialog reads.
+    ModalStack& modals = ModalStack::instance();
+    lv_obj_t* dialog = modals.top_dialog();
+    if (dialog) {
+        lines.push_back("(dialog " + modals.component_name_for(dialog) +
+                        "; the screen behind it is covered)");
+    }
+    for (lv_obj_t* label : helix::visible_labels_in_reading_order(dialog)) {
         lv_area_t box;
         lv_obj_get_coords(label, &box);
         char name[128];
@@ -2364,7 +2371,11 @@ nlohmann::json dump_visible_labels() {
         lines.push_back("y=" + std::to_string(box.y1) + " x=" + std::to_string(box.x1) + "  \"" +
                         text + "\"  " + name + "  " + path);
     }
-    return {{"labels", labels}, {"count", labels.size()}, {"lines", lines}};
+    nlohmann::json result = {{"labels", labels}, {"count", labels.size()}, {"lines", lines}};
+    if (dialog) {
+        result["dialog"] = modals.component_name_for(dialog);
+    }
+    return result;
 }
 
 } // namespace

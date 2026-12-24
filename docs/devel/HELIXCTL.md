@@ -419,7 +419,7 @@ curl -s -X POST http://127.0.0.1:7130/rpc -d '{"jsonrpc":"2.0","id":1,
 | `set_value <target> <v> [--force]` | Set a value (slider, switch, dropdown, textarea) |
 | `scroll <target> [dx dy]` | Scroll a widget into view, or by a delta. Into view scrolls every scrollable ancestor, then fails naming the ancestor that still clips the widget if it is not visible |
 | `focus <target>` | Focus a widget through its input group. Fires the real `LV_EVENT_FOCUSED`, so a registered textarea raises the on-screen keyboard. A field that already has focus gets no second event; `click` raises the keyboard either way, without moving focus. Fails if the widget is not in an input group |
-| `text` | With no target, list every visible label on the current screen, modals included, in reading order (top to bottom, then left to right): `y= x= "text" name path`, one per line; `--json` returns the same as a `labels` array. Hidden subtrees, empty labels and labels scrolled or clipped out of view are left out |
+| `text` | With no target, list every visible label on the current screen in reading order (top to bottom, then left to right); with a dialog open, only the dialog's labels, under a line naming it (`dialog` in `--json`): `y= x= "text" name path`, one per line; `--json` returns the same as a `labels` array. Hidden subtrees, empty labels and labels scrolled or clipped out of view are left out |
 | `text <target>` | Read a widget's text: `lv_label`, `lv_textarea`, or `lv_dropdown` (its selected option). Descends into a composite (e.g. a button wrapping a label) the same way `click` descends to a value-control. Raises rather than returning `""` if the widget has no text concept at all — an empty label and "not a text widget" are different facts |
 | `state <target>` | Read a widget's LVGL states and flags: `checked`/`disabled`/`focused`/`pressed` as booleans plus an active-`states` array, and `hidden`/`clickable`/`scrollable` under `flags`. Descends a composite row to its control, matching what `click`/`set_value` act on; when it descends, a `target` subobject carries the named widget's own `path` + `flags` (a hidden row's inner switch carries no flag of its own). A HIDDEN widget still resolves by name (only `ls` filters hidden subtrees), so `bind_flag_if` and `disabled=`-prop contracts are assertable here |
 | `set_text <target> <text>` | Overwrite a **label's** text. Resolves the target the same way `text` reads it, so a composite works. For labels the app sets imperatively — a value that comes from a backend field rather than a subject, so `set` cannot reach it (e.g. the AMS loading-error message). A label driven by `bind_text` is restored the next time its subject changes; set the subject instead when one exists |
@@ -714,7 +714,8 @@ widget. `navigate <widget>` therefore accepts the same glob, `name[n]` and
 resolved-name (`#` auto-indexed) forms as `click`. When a plain name matches
 more than one visible widget, `click` and
 `geom` list every match's path under `name_matches`; the reply's `path` (for
-`geom`, `resolved_path`) is the one acted on.
+`geom`, `resolved_path`) is the one acted on, and the CLI prints the matches as a
+warning on stderr so a wrong pick is never silent.
 
 **A sleeping display hides the whole screen.** While the display is asleep,
 dimmed under a screensaver or blanked, the active screen object itself is

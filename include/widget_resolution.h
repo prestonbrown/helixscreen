@@ -285,11 +285,12 @@ search_widgets(lv_obj_t* scope, const std::function<bool(const char* name)>& pre
 /**
  * @brief Every label a user can read on the current screen, in reading order.
  *
- * Covers the active screen and the top layer (modals). A label is left out when it
- * has no text, sits in a hidden subtree, or is clipped out of view (see view_clipper()),
- * so a row scrolled off a list does not appear. Labels whose vertical extents overlap
- * share a row; rows run top to bottom and a row runs left to right.
+ * Covers the active screen and the top layer, or only @p within when given (an open
+ * dialog, whose backdrop covers the rest). A label is left out when it has no text,
+ * sits in a hidden subtree, or is clipped out of view (see view_clipper()), so a row
+ * scrolled off a list does not appear. A row is the topmost remaining label and the
+ * labels whose vertical middle falls inside it; rows run top to bottom, left to right.
  */
-[[nodiscard]] std::vector<lv_obj_t*> visible_labels_in_reading_order();
+[[nodiscard]] std::vector<lv_obj_t*> visible_labels_in_reading_order(lv_obj_t* within = nullptr);
 
 } // namespace helix

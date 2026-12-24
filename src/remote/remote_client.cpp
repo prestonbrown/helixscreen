@@ -431,6 +431,20 @@ static int handle_response(const std::string& raw_response, nlohmann::json* out_
 
         if (const nlohmann::json* result_field =
                 helix::json_util::find_member(response, "result")) {
+            // A plain name that several visible widgets share resolves to the
+            // topmost one, which is often not the one meant: say so on stderr
+            // whatever the output mode, so it is never a silent wrong pick.
+            if (const nlohmann::json* matches =
+                    helix::json_util::find_array(*result_field, "name_matches")) {
+                fprintf(stderr, "Warning: %zu visible widgets share that name; used the first:\n",
+                        matches->size());
+                for (const auto& m : *matches) {
+                    if (m.is_string()) {
+                        fprintf(stderr, "  %s\n", m.get<std::string>().c_str());
+                    }
+                }
+                fprintf(stderr, "Give a longer path to pick another.\n");
+            }
             if (out_result) {
                 *out_result = *result_field;
             } else if (g_json_output) {

@@ -17,6 +17,7 @@
 #include "screen_hide_hold.h"
 #include "widget_resolution.h"
 
+#include <algorithm>
 #include <cstring>
 #include <filesystem>
 #include <functional>
@@ -821,6 +822,10 @@ TEST_CASE_METHOD(LVGLTestFixture, "ctl text: no target lists the visible labels 
     label_at(root, "left", 10, 43);
     label_at(root, "top", 10, 0);
     label_at(root, "", 10, 120); // nothing to read
+    // A tall label heads its row; a line whose middle sits below it starts the next.
+    lv_obj_set_height(label_at(root, "tall", 300, 100), 60);
+    label_at(root, "beside", 10, 105);
+    label_at(root, "under", 10, 155);
 
     lv_obj_t* hidden_row = plain_box(root, 0, 80, 100, 20);
     lv_obj_set_hidden(hidden_row, true);
@@ -836,10 +841,10 @@ TEST_CASE_METHOD(LVGLTestFixture, "ctl text: no target lists the visible labels 
     lv_obj_delete(modal);
     REQUIRE(reply.contains("result"));
     const nlohmann::json& result = reply["result"];
-    CHECK(label_texts(result) ==
-          std::vector<std::string>{"top", "left", "right", "bottom", "in modal"});
-    CHECK(result["count"] == 5);
-    CHECK(result["lines"].size() == 5);
+    CHECK(label_texts(result) == std::vector<std::string>{"top", "left", "right", "beside", "tall",
+                                                          "under", "bottom", "in modal"});
+    CHECK(result["count"] == 8);
+    CHECK(result["lines"].size() == 8);
     const nlohmann::json& first = result["labels"][0];
     CHECK(first["y"] == 0);
     CHECK(first["x"] == 10);
@@ -859,7 +864,14 @@ TEST_CASE_METHOD(LVGLUITestFixture,
         REQUIRE(dialog != nullptr);
     };
 
+    label_at(lv_screen_active(), "behind", 0, 0);
     open_modal();
+    // The dialog's backdrop covers the screen: `text` reads the dialog alone.
+    const nlohmann::json shown = rig.request("text", nlohmann::json::object())["result"];
+    CHECK(shown.contains("dialog"));
+    const std::vector<std::string> texts = label_texts(shown);
+    CHECK(std::find(texts.begin(), texts.end(), "Sure?") != texts.end());
+    CHECK(std::find(texts.begin(), texts.end(), "behind") == texts.end());
 
     nlohmann::json reply = rig.request("go_back", nlohmann::json::object());
     REQUIRE(reply.contains("result"));

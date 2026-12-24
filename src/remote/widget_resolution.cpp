@@ -624,9 +624,9 @@ lv_obj_t* scroll_into_view(lv_obj_t* obj) {
     return view_clipper(obj);
 }
 
-std::vector<lv_obj_t*> visible_labels_in_reading_order() {
+std::vector<lv_obj_t*> visible_labels_in_reading_order(lv_obj_t* within) {
     std::vector<lv_obj_t*> labels;
-    for (lv_obj_t* o : search_widgets(nullptr, [](const char*) { return true; })) {
+    for (lv_obj_t* o : search_widgets(within, [](const char*) { return true; })) {
         if (!lv_obj_check_type(o, &lv_label_class)) {
             continue;
         }
@@ -648,24 +648,32 @@ std::vector<lv_obj_t*> visible_labels_in_reading_order() {
         return ba.y1 != bb.y1 ? ba.y1 < bb.y1 : ba.x1 < bb.x1;
     });
 
-    // A row starts at its topmost label and takes every label that begins above its
-    // bottom edge, so a tall and a short label side by side read left to right.
+    // A row is its topmost remaining label and every label whose vertical middle
+    // falls inside it. Measured against that one label, never the growing row, so a
+    // tall icon in a side column cannot chain the lines beside it into one row.
     std::vector<lv_obj_t*> ordered;
     ordered.reserve(labels.size());
-    size_t row_start = 0;
-    while (row_start < labels.size()) {
-        const int32_t row_bottom = box(labels[row_start]).y2;
-        size_t row_end = row_start + 1;
-        while (row_end < labels.size() && box(labels[row_end]).y1 <= row_bottom) {
-            ++row_end;
+    std::vector<bool> placed(labels.size(), false);
+    for (size_t start = 0; start < labels.size(); ++start) {
+        if (placed[start]) {
+            continue;
         }
-        std::stable_sort(labels.begin() + static_cast<std::ptrdiff_t>(row_start),
-                         labels.begin() + static_cast<std::ptrdiff_t>(row_end),
+        const lv_area_t head = box(labels[start]);
+        std::vector<lv_obj_t*> row;
+        for (size_t i = start; i < labels.size(); ++i) {
+            if (placed[i]) {
+                continue;
+            }
+            const lv_area_t b = box(labels[i]);
+            const int32_t middle = (b.y1 + b.y2) / 2;
+            if (i == start || (middle >= head.y1 && middle <= head.y2)) {
+                row.push_back(labels[i]);
+                placed[i] = true;
+            }
+        }
+        std::stable_sort(row.begin(), row.end(),
                          [&](lv_obj_t* a, lv_obj_t* b) { return box(a).x1 < box(b).x1; });
-        for (size_t i = row_start; i < row_end; ++i) {
-            ordered.push_back(labels[i]);
-        }
-        row_start = row_end;
+        ordered.insert(ordered.end(), row.begin(), row.end());
     }
     return ordered;
 }
