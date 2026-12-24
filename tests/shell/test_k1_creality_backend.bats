@@ -188,12 +188,34 @@ display-server" ] || fail "killed: $(cat "$kills")"
     grep -qx 'K1_CREALITY_BACKEND_ENABLED=1' "$env"
 
     # The shared apply step turns a running backend off without a reboot.
-    local kills="$BATS_TEST_TMPDIR/kills.log"
+    local kills="$BATS_TEST_TMPDIR/kills.log" bad
     kill_process_by_name() { echo "$1" >> "$kills"; return 0; }
     apply_k1_creality_backend 0 save
     [ "$(sort "$kills" | tr '\n' ' ')" = "app-server master-server web-server " ] || fail "stopped: $(cat "$kills")"
     [ ! -x "$dest" ]
     grep -qx 'K1_CREALITY_BACKEND_ENABLED=0' "$env"
+
+    # It refuses anything but 0 or 1, and any printer but a stock or Helper
+    # Script K1 (a K2 has a web-server of its own), changing nothing.
+    : > "$kills"
+    chmod +x "$dest"
+    for bad in "" 2 on; do
+        run apply_k1_creality_backend "$bad"
+        [ "$status" -ne 0 ] || fail "'$bad' accepted"
+    done
+    K1_FIRMWARE=simple_af
+    run apply_k1_creality_backend 0
+    [ "$status" -ne 0 ]
+    K1_FIRMWARE=""
+    run apply_k1_creality_backend 0
+    [ "$status" -ne 0 ]
+    [ ! -s "$kills" ] && [ -x "$dest" ] || fail "a refused call changed something"
+    K1_FIRMWARE=stock_klipper
+
+    # A failed step is reported: a payload without the init script.
+    rm -f "$INSTALL_DIR/config/creality-backend.init"
+    run apply_k1_creality_backend 1
+    [ "$status" -ne 0 ]
 }
 
 @test "k1 update: the uninstall entry for the script is dropped, so a kept-config reinstall installs" {
@@ -227,7 +249,8 @@ display-server" ] || fail "killed: $(cat "$kills")"
     mock_command_script "tee" ': > "${1:-/dev/null}"; exit 1'
     capture_logs
 
-    _k1_backend_save_choice 0
+    run _k1_backend_save_choice 0
+    [ "$status" -ne 0 ]
     [ "$(cat "$env")" = "HELIX_LOG_LEVEL=debug
 K1_CREALITY_BACKEND_ENABLED=1" ]
     grep -q "WARN.*Could not save" "$BATS_TEST_TMPDIR/log"
