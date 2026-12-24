@@ -58,6 +58,8 @@ void PrinterPrintState::init_subjects(bool register_xml) {
     }
 
     spdlog::trace("[PrinterPrintState] Initializing subjects (register_xml={})", register_xml);
+    mark_status_unproven();
+    job_holds_ = false;
 
     INIT_SUBJECT_INT(print_progress, 0, subjects_, register_xml);
     INIT_SUBJECT_INT(print_progress_display, 0, subjects_, register_xml);
@@ -1166,7 +1168,7 @@ void PrinterPrintState::publish_lifecycle_state() {
     // in the other direction because job_holds_machine has only XML consumers
     // (bind_state_if_eq), none of which reads print_lifecycle back.
     const int holds = job_holds_machine(static_cast<PrintState>(derived)) ? 1 : 0;
-    job_holds_machine_flag_.store(holds != 0, std::memory_order_relaxed);
+    job_holds_ = holds != 0;
     lv_subject_set_int(&job_holds_machine_, holds);
     publish_machine_motion_blocked();
 
@@ -1193,10 +1195,22 @@ void PrinterPrintState::publish_machine_motion_blocked() {
     const bool job = lv_subject_get_int(&job_holds_machine_) != 0;
     const int blocked = (job || spool_latch_active_.load() || firmware_activity_holds_) ? 1 : 0;
     lv_subject_set_int(&machine_motion_blocked_, blocked);
+    refresh_idle_proof(blocked != 0);
     const int shown = firmware_activity_label_ != nullptr && !job ? 1 : 0;
     if (lv_subject_get_int(&firmware_activity_shown_) != shown) {
         lv_subject_set_int(&firmware_activity_shown_, shown);
     }
+}
+
+void PrinterPrintState::refresh_idle_proof(bool motion_blocked) {
+    idle_proven_.store(status_proven_.load(std::memory_order_relaxed) && !job_holds_ &&
+                           !motion_blocked,
+                       std::memory_order_relaxed);
+}
+
+void PrinterPrintState::mark_status_unproven() {
+    status_proven_.store(false, std::memory_order_relaxed);
+    idle_proven_.store(false, std::memory_order_relaxed);
 }
 
 void PrinterPrintState::set_firmware_activity(const char* label, bool holds_motion) {

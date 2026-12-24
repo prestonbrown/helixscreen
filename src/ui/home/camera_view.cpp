@@ -137,7 +137,20 @@ bool CameraView::start(const std::string& source, const nlohmann::json& transfor
         spdlog::debug("[CameraView] start: no feed resolves for '{}' yet", source);
         return false;
     }
-    return start_feed(*feed, transform_config, images, std::move(on_frame), std::move(on_status));
+    if (!start_feed(*feed, transform_config, images, std::move(on_frame), std::move(on_status))) {
+        return false;
+    }
+    // The active printer's own camera may poll fast while that printer is proven idle.
+    if (shared_ && shared_->stream) {
+        shared_->stream->set_follow_active_printer(true);
+    }
+    return true;
+}
+
+void CameraView::set_tile_idle(bool idle) {
+    if (shared_ && shared_->stream) {
+        shared_->stream->set_tile_idle(idle);
+    }
 }
 
 bool CameraView::start_feed(const WebcamInfo& feed_in, const nlohmann::json& transform_config,

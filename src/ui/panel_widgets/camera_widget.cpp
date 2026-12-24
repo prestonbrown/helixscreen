@@ -301,10 +301,14 @@ void CameraWidget::on_activate() {
             if (!fullscreen_overlay_) {
                 spdlog::debug("[CameraWidget] Display sleeping — stopping camera stream");
                 stop_stream();
+            } else {
+                // Nobody sees the picture, so stop fetching it.
+                view_.set_max_fps(0);
             }
         } else if (fullscreen_overlay_ || (active_ && !compact_)) {
             spdlog::debug("[CameraWidget] Display waking — restarting camera stream");
             start_stream();
+            update_stream_fps();
         }
     });
 
@@ -408,7 +412,13 @@ void CameraWidget::start_stream() {
                                    0);
             }
         },
-        [this](const std::string& status) { set_status_text(status.c_str()); });
+        [this](const std::string& status) {
+            set_status_text(status.c_str());
+            // A stream that gave up on MJPEG changes the kind of feed.
+            if (fullscreen_image_) {
+                show_feed_label(view_);
+            }
+        });
     if (!started) {
         spdlog::debug("[CameraWidget] start_stream: no URLs available yet, waiting for observer");
         return;
@@ -731,9 +741,13 @@ bool StandaloneCameraViewer::open(lv_obj_t* parent_screen) {
             // First frame: hide the "Connecting..." spinner
             set_camera_subject(s_camera_fullscreen_connecting_subject.get(), 0);
         },
-        [](const std::string& status) {
+        [viewer](const std::string& status) {
             spdlog::debug("[CameraWidget] Standalone stream status: {}", status);
+            show_feed_label(viewer->view_);
         });
+    viewer->view_.on_display_sleep([viewer](bool sleeping) {
+        viewer->view_.set_max_fps(sleeping ? 0 : viewer->view_.target_fps());
+    });
     if (!started) {
         spdlog::warn("[CameraWidget] Standalone fullscreen: no webcam URLs available");
         delete viewer;

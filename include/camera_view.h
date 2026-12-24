@@ -110,6 +110,10 @@ class CameraView {
     /// The label for a feed that is @p polling snapshots @p interval_ms apart.
     static std::string feed_label(bool polling, int interval_ms);
 
+    /// A dashboard tile of another printer says whether it has proven that
+    /// printer idle; only then may its snapshots poll fast. No-op without a stream.
+    void set_tile_idle(bool idle);
+
     /// Cap this view's frames at @p fps; 0 pauses it. The stream decodes at
     /// the fastest rate its views want. No-op without a stream.
     void set_max_fps(int fps);

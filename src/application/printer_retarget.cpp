@@ -110,6 +110,8 @@ void forget_previous_printer() {
     if (PrintHistoryManager* history = get_print_history_manager()) {
         history->forget_printer();
     }
+    // The standby above is made up, not the new printer's report.
+    ps.print_state().mark_status_unproven();
 }
 
 /// Writes @p api_key to the printer entry at @p entry_path ("/printers/<id>/").

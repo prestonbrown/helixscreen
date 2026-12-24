@@ -329,6 +329,8 @@ MoonrakerManager::connection_callbacks() {
     helix::SharedCallback<void()> on_disconnected = [client, alive, tok]() {
         if (!alive->load())
             return;
+        // Nothing reported since the drop proves the printer idle.
+        get_printer_state().print_state().mark_status_unproven();
         // Disconnected - state changes are handled via notification queue.
         // A refused connect to this machine's Moonraker over loopback may mean it
         // listens only on the LAN address; the main thread checks and falls back.
