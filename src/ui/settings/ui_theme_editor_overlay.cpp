@@ -562,7 +562,7 @@ void ThemeEditorOverlay::on_back_clicked(lv_event_t* e) {
 void ThemeEditorOverlay::handle_back_clicked() {
     if (dirty_) {
         // Show confirmation before closing
-        show_discard_confirmation([]() { helix::nav::go_back(); });
+        show_discard_confirmation([this]() { close(); });
     } else {
         // Not dirty, close immediately
         helix::nav::go_back();

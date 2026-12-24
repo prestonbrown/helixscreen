@@ -114,6 +114,10 @@ class RecoveryFaultOverlay : public OverlayBase {
     bool rebuild_safe() const override {
         return true;
     }
+    /// The printer raised it: a calibration it covers goes on.
+    bool opens_unasked() const override {
+        return true;
+    }
     const char* fault_title() const override {
         return title_.c_str();
     }

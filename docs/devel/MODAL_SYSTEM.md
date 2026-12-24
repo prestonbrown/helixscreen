@@ -92,6 +92,12 @@ the edge.
   older than the rule are named in `scripts/dialog_content_baseline.txt`, which only shrinks:
   convert one, delete its line. A deliberate exception says `DIALOG_OK: <reason>` in the file.
 
+**A panel that opens by itself returns true from `opens_unasked()`.** The view it covers is told
+`Suspended`, not `NavigateAway`, so a running calibration goes on and an edit is kept. The user
+leaving from that panel still sends `NavigateAway`. `RecoveryFaultOverlay` is the example. Code in
+a view that can finish while covered closes its own root with `close()`: `go_back()` would pop
+the panel on top.
+
 ### A home tile's settings panel
 
 `CameraSettingsOverlay` (`src/ui/home/camera_settings_overlay.cpp`, `ui_xml/camera_settings_overlay.xml`)

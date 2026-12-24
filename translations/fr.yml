@@ -6105,6 +6105,7 @@ translations:
   The print may have failed: 'L''impression a peut-être échoué'
   The print moved to {} but did not resume. Check {}, then press Resume.: 'L''impression est passée sur {} mais n''a pas repris. Vérifiez {}, puis appuyez sur Reprendre.'
   The print settings sent with the file could not be applied.: 'Les paramètres d''impression envoyés avec le fichier n''ont pas pu être appliqués.'
+  'The print was not started: another screen opened first': 'L''impression n''a pas été lancée : un autre écran s''est ouvert avant'
   The print-start macro applies each material's saved tuner result, else the config's: 'La macro de début d''impression applique le résultat enregistré de chaque matériau, sinon celui de la configuration'
   The printable size in millimeters (X × Y × Z), from the axis limits in the printer's Klipper config.: 'La taille imprimable en millimètres (X × Y × Z), d''après les limites des axes dans la configuration Klipper de l''imprimante.'
   The printer applied this value and keeps it for this tool.: 'L''imprimante a appliqué cette valeur et la conserve pour cet outil.'

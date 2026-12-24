@@ -6069,6 +6069,7 @@ translations:
   The print may have failed: ''
   The print moved to {} but did not resume. Check {}, then press Resume.: ''
   The print settings sent with the file could not be applied.: ''
+  'The print was not started: another screen opened first': ''
   The print-start macro applies each material's saved tuner result, else the config's: ''
   The printable size in millimeters (X × Y × Z), from the axis limits in the printer's Klipper config.: The printable size in millimetres (X × Y × Z), from the axis limits in the printer's Klipper config.
   The printer applied this value and keeps it for this tool.: ''

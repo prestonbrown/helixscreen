@@ -12,6 +12,8 @@
 #include "ui_callback_helpers.h"
 #include "ui_gcode_viewer.h"
 #include "ui_modal.h"
+#include "ui_nav.h"
+#include "ui_nav_manager.h"
 #include "ui_print_select_detail_view.h"
 
 #include "../lvgl_ui_test_fixture.h"
@@ -503,13 +505,37 @@ TEST_CASE_METHOD(DetailDownloadFixture,
     view_.show_delete_confirmation(file.name());
     REQUIRE_FALSE(ModalStack::instance().empty());
 
-    view_.on_deactivate(DeactivateReason::Suspended);
+    // Under a screen that opened over it (a printer fault) the tap is dropped instead.
+    const bool covered = GENERATE(false, true);
+    CAPTURE(covered);
+    lv_obj_t* cover = nullptr;
+    if (covered) {
+        cover = lv_obj_create(lv_screen_active());
+        NavigationManager::instance().register_overlay_instance(cover, nullptr);
+        helix::nav::push_overlay(cover);
+        drain_queue_chain();
+        REQUIRE(helix::nav::is_on_top(cover));
+        // The cover told the view it was left; a tap waits again, as under a Suspended one.
+        view_.run_when_preflight_ready([&taps]() { ++taps; });
+    } else {
+        view_.on_deactivate(DeactivateReason::Suspended);
+    }
     transfers_.release_held_partials();
     drain_queue_chain();
-    view_.on_activate();
+    if (covered) {
+        CHECK(taps == 0);
+        helix::nav::close_overlay(cover);
+    } else {
+        view_.on_activate();
+    }
     drain_queue_chain();
 
-    CHECK(taps == 1);
+    CHECK(taps == (covered ? 0 : 1));
+    if (covered) {
+        view_.hide_delete_confirmation();
+        pop_and_drain();
+        return;
+    }
     CHECK_FALSE(ModalStack::instance().empty());
     view_.hide_delete_confirmation();
     pop_and_drain();
