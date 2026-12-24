@@ -3010,10 +3010,15 @@ void AmsEditOverlay::update_temp_display() {
     int nozzle_min = form_.working.nozzle_temp_min;
     int nozzle_max = form_.working.nozzle_temp_max;
     int bed_temp = form_.working.bed_temp;
-    const std::string type =
-        catalog_ ? SpoolForm::selected_type(form_.sel, *catalog_) : form_.working.material;
+    // A new spool nobody has described yet has no filament, whatever its
+    // selection starts on, as its Filament row says.
+    const bool undescribed =
+        editor_.state.is_new && !form_.selection_moved && form_.working.material.empty();
+    const std::string type = undescribed ? std::string()
+                             : catalog_  ? SpoolForm::selected_type(form_.sel, *catalog_)
+                                         : form_.working.material;
     bool from_catalog = false;
-    if (catalog_ && !form_.sel.product_id.empty()) {
+    if (catalog_ && !undescribed && !form_.sel.product_id.empty()) {
         if (const auto* ef = catalog_->resolve_id(form_.sel.product_id)) {
             nozzle_min = ef->nozzle_min;
             nozzle_max = ef->nozzle_max;
