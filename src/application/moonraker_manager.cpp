@@ -352,6 +352,10 @@ void MoonrakerManager::process_notifications() {
             spdlog::trace("[MoonrakerManager] Processing connection state change: {}",
                           messages[new_state]);
             get_printer_state().set_printer_connection_state(new_state, messages[new_state]);
+            // Frames queued before this edge were sent by the link that just ended.
+            if (new_state != static_cast<int>(ConnectionState::CONNECTED)) {
+                get_printer_state().mark_status_unproven();
+            }
 
             // Subscribe to power device events as soon as WebSocket connects.
             // Power devices are Moonraker-managed and don't need Klipper.

@@ -291,6 +291,7 @@ void CameraWidget::on_activate() {
     // Suspend the camera stream while the screen is off (saves ~20% CPU on Pi).
     // The handler lives in view_, so it dies with this widget.
     view_.on_display_sleep([this](bool sleeping) {
+        asleep_ = sleeping;
         if (sleeping) {
             // Don't stop the stream if fullscreen overlay is open — the
             // user is actively viewing the camera feed.
@@ -492,6 +493,11 @@ void CameraWidget::apply_transform() {
 void CameraWidget::update_stream_fps() {
     if (!view_.has_stream())
         return;
+
+    if (asleep_) {
+        view_.set_max_fps(0);
+        return;
+    }
 
     // Check if overlays are covering us (but NOT our own fullscreen overlay)
     if (!fullscreen_overlay_ && NavigationManager::instance().has_open_overlays()) {
