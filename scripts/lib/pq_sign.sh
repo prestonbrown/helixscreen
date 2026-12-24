@@ -92,7 +92,7 @@ pq_sign() {
         local keyline
         keyline=$(pq_key_line "$tag" "$pem") || { rm -rf "$dir"; return 1; }
         # Tag and key id are the first 10 bytes of the decoded key line.
-        printf '%s' "$keyline" | base64 -d | head -c 10 > "$dir/line" &&
+        printf '%s' "$keyline" | base64 -d > "$dir/key" && head -c 10 "$dir/key" > "$dir/line" &&
             cat "$dir/sig" >> "$dir/line" && base64 -w0 "$dir/line" > "$dir/b64" &&
             # The line as written decodes back to the key's tag, id and the signature just verified.
             base64 -d "$dir/b64" | cmp -s - "$dir/line" &&
