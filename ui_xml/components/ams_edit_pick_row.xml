@@ -16,7 +16,7 @@
   </api>
   <styles>
     <style name="pick_idle" bg_color="#elevated_bg" bg_opa="255" border_width="2" border_color="#elevated_bg"/>
-    <style name="pick_lit" border_color="#primary"/>
+    <style name="pick_lit" bg_color="#primary" border_color="#primary"/>
   </styles>
   <view extends="lv_obj"
         width="100%" height="#button_height" style_radius="#border_radius" style_pad_hor="#space_sm" style_pad_ver="0"

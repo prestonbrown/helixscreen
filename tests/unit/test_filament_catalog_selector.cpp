@@ -12,6 +12,7 @@
 #include "filament_catalog.h"
 #include "filament_database.h"
 #include "filament_favorites.h"
+#include "filament_picker_match.h"
 #include "filament_variants.h"
 #include "material_settings_manager.h"
 #include "scope_exit.h"
@@ -531,4 +532,15 @@ TEST_CASE_METHOD(FavoritesConfigFixture, "toggle_favorite persists per id across
     // An empty id is never a member.
     CHECK_FALSE(favs::toggle_favorite(""));
     CHECK_FALSE(favs::is_favorite(""));
+}
+
+TEST_CASE("the product picker: every query word on brand or product, one material",
+          "[ams_edit_overlay][product_picker]") {
+    using helix::filament_picker::row_visible;
+    CHECK(row_visible("polylite petg", "", "Polymaker", "PolyLite PETG", "PETG"));
+    CHECK(row_visible("POLYM lite", "petg", "Polymaker", "PolyLite PETG", "PETG"));
+    CHECK_FALSE(row_visible("polymaker pla", "", "Polymaker", "PolyLite PETG", "PETG"));
+    CHECK_FALSE(row_visible("", "PLA", "Polymaker", "PolyLite PETG", "PETG"));
+    CHECK(row_visible(" ", "", "Polymaker", "", ""));
+    CHECK_FALSE(row_visible("", "PETG", "Polymaker", "", ""));
 }

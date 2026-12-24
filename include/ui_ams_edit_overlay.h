@@ -700,7 +700,20 @@ class AmsEditOverlay : public OverlayBase {
     helix::Subject brand_selected_subject_{};
     helix::Subject product_count_subject_{};
     helix::Subject product_selected_subject_{};
-    helix::Subject panel_ready_subject_{}; ///< 1 = a product is picked, Confirm is enabled
+    /// The lit material chip (-1 none); "ams_edit_pick_filter".
+    helix::Subject pick_filter_subject_{};
+    std::vector<std::string> panel_brand_order_; ///< every brand, favorites and recents first
+    std::string panel_query_;                    ///< the search text
+    std::string panel_material_;                 ///< the material filter, empty for none
+    int panel_more_index_ = -1;                  ///< the "More" chip's place in the other materials
+    bool panel_other_shown_ = false;             ///< the "Other" row follows the products
+    helix::ui::SearchDebounce pick_search_debounce_;
+    /// Brands matching the search and material, from panel_brand_order_.
+    void rebuild_panel_brands();
+    /// Re-list brands and products after the search or material changed.
+    void apply_panel_filter();
+    void handle_pick_search(const std::string& query);
+    void handle_pick_filter(int chip);
     static constexpr size_t kMaxLaneChips = 64;
     helix::Subject lane_count_subject_{};    ///< chips in the strip ("ams_edit_lane_count")
     helix::Subject lane_selected_subject_{}; ///< the lit chip ("ams_edit_lane_selected")

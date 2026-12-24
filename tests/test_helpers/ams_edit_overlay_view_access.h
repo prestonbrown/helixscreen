@@ -105,9 +105,6 @@ class AmsEditOverlayViewTestAccess {
     void call_product_chip(int i) {
         overlay_.handle_product_chip(i);
     }
-    void call_confirm_panel() {
-        overlay_.confirm_brand_panel();
-    }
     void show_save_problem(const char* message) {
         overlay_.show_save_problem(message);
     }

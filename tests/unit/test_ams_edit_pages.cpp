@@ -321,7 +321,6 @@ TEST_CASE_METHOD(PagesFixture, "a Filament Confirm writes nothing: the pick wait
     REQUIRE(access.brand_panel_open());
     access.call_brand_chip(0);
     access.call_product_chip(0);
-    access.call_confirm_panel();
     settle();
     process_lvgl(400);
     CHECK_FALSE(access.brand_panel_open());

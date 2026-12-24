@@ -2509,7 +2509,7 @@ TEST_CASE_METHOD(SaveAckFixture, "Back on the color page drops a Translucent tog
 }
 
 TEST_CASE_METHOD(SaveAckFixture,
-                 "the Filament panel's Confirm puts its pick on the form, and Save writes it",
+                 "the Filament panel's product tap puts its pick on the form, and Save writes it",
                  "[ams_edit_overlay][save_ack][filament_panel]") {
     save_petg(access);
     settle();
@@ -2523,9 +2523,8 @@ TEST_CASE_METHOD(SaveAckFixture,
     CHECK(access.panel_brands().front() == "Generic");
     CHECK(access.brand_selected() == 0);
 
-    // Back drops the pick.
+    // Back leaves the form as it was.
     access.call_brand_chip(1);
-    access.call_product_chip(0);
     NavigationManager::instance().go_back();
     settle();
     process_lvgl(400);
@@ -2536,7 +2535,6 @@ TEST_CASE_METHOD(SaveAckFixture,
 
     access.click("filament_tile");
     REQUIRE(access.brand_panel_open());
-    // A brand other than the lane's: nothing is picked under it yet.
     const auto& brands = access.panel_brands();
     size_t other = brands.size();
     for (size_t i = 0; i < brands.size(); ++i) {
@@ -2547,14 +2545,7 @@ TEST_CASE_METHOD(SaveAckFixture,
     REQUIRE(other < brands.size());
     access.call_brand_chip(static_cast<int>(other));
     REQUIRE(access.panel_product_count() > 0);
-    CHECK(AmsEditOverlayViewTestAccess::subject_int("ams_edit_panel_ready") == 0);
-    access.call_confirm_panel(); // refused: nothing is picked
-    CHECK(access.brand_panel_open());
-
-    access.call_product_chip(0);
-    CHECK(AmsEditOverlayViewTestAccess::subject_int("ams_edit_panel_ready") == 1);
-    CHECK(backend->get_slot_info(1).material == "PETG"); // picking alone saves nothing
-    access.call_confirm_panel();
+    access.call_product_chip(0); // one tap picks and returns
     settle();
     process_lvgl(400);
     CHECK_FALSE(access.brand_panel_open());
