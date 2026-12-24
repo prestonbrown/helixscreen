@@ -284,7 +284,7 @@ static void fit_pad_to_height_cb(lv_event_t* e) {
         lv_font_get_line_height(lv_obj_get_style_text_font(textarea, LV_PART_MAIN));
     const int32_t border = lv_obj_get_style_border_width(textarea, LV_PART_MAIN);
     const int32_t room = (lv_obj_get_height(textarea) - 2 * border - line_h) / 2;
-    const int32_t pad = std::clamp(room, int32_t{0}, theme_manager_get_spacing("space_md"));
+    const int32_t pad = std::max(room, int32_t{0});
     if (lv_obj_get_style_pad_top(textarea, LV_PART_MAIN) != pad ||
         lv_obj_get_style_pad_bottom(textarea, LV_PART_MAIN) != pad) {
         lv_obj_set_style_pad_ver(textarea, pad, LV_PART_MAIN);

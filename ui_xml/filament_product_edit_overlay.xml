@@ -16,115 +16,129 @@
     <prop name="dirty_subject" type="string" default=""/>
   </api>
   <view name="filament_product_edit_overlay"
-        extends="overlay_panel" title="Edit Filament" title_subject="$title_subject" title_transform="none"
-        z_offset_save_subject="">
-    <!-- Delete (a user entry) or Restore Defaults (a built-in with an override), edit mode only. -->
-    <overlay_panel-actions>
-      <header_action name="btn_product_delete"
-                     icon="trash_can_outline" text="Delete" role="danger" callback="filament_product_delete_cb"
-                     hidden="true">
-        <bind_flag_if_eq subject="$show_delete_subject" flag="hidden" ref_value="0"/>
-      </header_action>
-      <header_action name="btn_product_restore"
-                     icon="undo" text="Restore Defaults" role="danger" callback="filament_product_delete_cb"
-                     hidden="true">
-        <bind_flag_if_eq subject="$show_restore_subject" flag="hidden" ref_value="0"/>
-      </header_action>
-      <header_action name="btn_product_save" icon="check" text="Save" role="primary" callback="filament_product_save_cb">
-        <bind_state_if_eq subject="$dirty_subject" state="disabled" ref_value="0"/>
-      </header_action>
-    </overlay_panel-actions>
+        extends="overlay_panel" title="Edit Filament" title_subject="$title_subject" z_offset_save_subject="">
     <overlay_panel-overlay_content style_pad_left="#space_md"
-                                   style_pad_right="#space_md" style_pad_top="#space_xs" style_pad_bottom="#space_sm"
+                                   style_pad_right="#space_md" style_pad_top="#space_xs" style_pad_bottom="0"
                                    flex_flow="column" style_pad_gap="#space_sm" scrollable="true">
       <style name="form_scrollbar_edge" selector="scrollbar"/>
-      <!-- Row: Brand | Name -->
-      <lv_obj width="100%"
-              height="content" style_pad_all="0" flex_flow="row" style_pad_gap="#space_md" scrollable="false">
-        <lv_obj height="content"
-                flex_grow="1" style_pad_all="0" flex_flow="column" style_pad_gap="#space_xxs" scrollable="false">
-          <text_small text="Brand" style_text_color="#text_muted"/>
-          <text_input name="field_brand" width="100%" placeholder="Polymaker" max_length="48">
-            <event_cb trigger="value_changed" callback="filament_product_changed_cb"/>
-          </text_input>
-        </lv_obj>
-        <lv_obj height="content"
-                flex_grow="1" style_pad_all="0" flex_flow="column" style_pad_gap="#space_xxs" scrollable="false">
-          <text_small text="Name" style_text_color="#text_muted"/>
-          <text_input name="field_name" width="100%" placeholder="PolyTerra PLA" max_length="64">
-            <event_cb trigger="value_changed" callback="filament_product_changed_cb"/>
-          </text_input>
-        </lv_obj>
-      </lv_obj>
-
-      <!-- Row: ID | Type -->
       <lv_obj width="100%"
               height="content" style_pad_all="0" flex_flow="row" style_pad_gap="#space_md" style_flex_cross_place="end"
               scrollable="false">
-        <lv_obj height="content"
-                flex_grow="2" style_pad_all="0" flex_flow="column" style_pad_gap="#space_xxs" scrollable="false">
-          <text_small text="ID (optional)" style_text_color="#text_muted"/>
-          <text_input name="field_id" width="100%" placeholder="auto from brand + name" max_length="64">
+        <lv_obj width="0"
+                height="content" flex_grow="1" style_pad_all="0" flex_flow="column" style_pad_gap="#space_xxs"
+                scrollable="false">
+          <text_body width="100%" text="Brand" long_mode="dots"/>
+          <text_input name="field_brand" width="100%" height="#input_height" placeholder="Polymaker" max_length="48">
             <event_cb trigger="value_changed" callback="filament_product_changed_cb"/>
           </text_input>
         </lv_obj>
-        <lv_obj height="content"
-                flex_grow="1" style_pad_all="0" flex_flow="column" style_pad_gap="#space_xxs" scrollable="false">
-          <text_small text="Type" style_text_color="#text_muted"/>
-          <lv_dropdown name="type_dropdown" width="100%" height="content" style_radius="#border_radius" options="PLA">
+        <lv_obj width="0"
+                height="content" flex_grow="1" style_pad_all="0" flex_flow="column" style_pad_gap="#space_xxs"
+                scrollable="false">
+          <text_body width="100%" text="Name" long_mode="dots"/>
+          <text_input name="field_name" width="100%" height="#input_height" placeholder="PolyTerra PLA" max_length="64">
+            <event_cb trigger="value_changed" callback="filament_product_changed_cb"/>
+          </text_input>
+        </lv_obj>
+      </lv_obj>
+      <lv_obj width="100%"
+              height="content" style_pad_all="0" flex_flow="row" style_pad_gap="#space_md" style_flex_cross_place="end"
+              scrollable="false">
+        <lv_obj width="0"
+                height="content" flex_grow="3" style_pad_all="0" flex_flow="column" style_pad_gap="#space_xxs"
+                scrollable="false">
+          <text_body text="Type"/>
+          <lv_dropdown name="type_dropdown"
+                       width="100%" height="#input_height" style_radius="#border_radius" options="PLA">
             <event_cb trigger="value_changed" callback="filament_product_changed_cb"/>
           </lv_dropdown>
         </lv_obj>
+        <lv_obj width="0"
+                height="content" flex_grow="4" style_pad_all="0" flex_flow="column" style_pad_gap="#space_xxs"
+                scrollable="false">
+          <text_body width="100%" text="ID (optional)" long_mode="dots"/>
+          <text_input name="field_id"
+                      width="100%" height="#input_height" placeholder="auto from brand + name" max_length="64">
+            <event_cb trigger="value_changed" callback="filament_product_changed_cb"/>
+          </text_input>
+        </lv_obj>
+        <lv_obj width="0"
+                height="content" flex_grow="2" style_pad_all="0" flex_flow="column" style_pad_gap="#space_xxs"
+                scrollable="false">
+          <text_body width="100%" text="Density" long_mode="dots"/>
+          <text_input name="field_density"
+                      width="100%" height="#input_height" keyboard_hint="numeric" placeholder="1.24" max_length="6">
+            <event_cb trigger="value_changed" callback="filament_product_changed_cb"/>
+          </text_input>
+        </lv_obj>
       </lv_obj>
-
-      <!-- Row: temperatures + density -->
       <lv_obj width="100%"
-              height="content" style_pad_all="0" flex_flow="row" style_pad_gap="#space_sm" scrollable="false">
-        <lv_obj height="content"
-                flex_grow="1" style_pad_all="0" flex_flow="column" style_pad_gap="#space_xxs" scrollable="false">
-          <text_small text="Noz min" style_text_color="#text_muted"/>
-          <text_input name="field_nozzle_min" width="100%" keyboard_hint="numeric" placeholder="190" max_length="4">
+              height="content" style_pad_all="0" flex_flow="row" style_pad_gap="#space_md" style_flex_cross_place="end"
+              scrollable="false">
+        <lv_obj width="0"
+                height="content" flex_grow="5" style_pad_all="0" flex_flow="column" style_pad_gap="#space_xxs"
+                scrollable="false">
+          <text_body width="100%" text="Nozzle Temp" long_mode="dots"/>
+          <lv_obj width="100%"
+                  height="content" flex_flow="row" style_pad_all="0" style_pad_gap="#space_xs"
+                  style_flex_cross_place="center" scrollable="false">
+            <text_input name="field_nozzle_min"
+                        width="0" height="#input_height" flex_grow="1" keyboard_hint="numeric" placeholder="190"
+                        max_length="4">
+              <event_cb trigger="value_changed" callback="filament_product_changed_cb"/>
+            </text_input>
+            <text_body text="-"/>
+            <text_input name="field_nozzle_max"
+                        width="0" height="#input_height" flex_grow="1" keyboard_hint="numeric" placeholder="220"
+                        max_length="4">
+              <event_cb trigger="value_changed" callback="filament_product_changed_cb"/>
+            </text_input>
+          </lv_obj>
+        </lv_obj>
+        <lv_obj width="0"
+                height="content" flex_grow="2" style_pad_all="0" flex_flow="column" style_pad_gap="#space_xxs"
+                scrollable="false">
+          <text_body width="100%" text="Default" long_mode="dots"/>
+          <text_input name="field_nozzle"
+                      width="100%" height="#input_height" keyboard_hint="numeric" placeholder="210" max_length="4">
             <event_cb trigger="value_changed" callback="filament_product_changed_cb"/>
           </text_input>
         </lv_obj>
-        <lv_obj height="content"
-                flex_grow="1" style_pad_all="0" flex_flow="column" style_pad_gap="#space_xxs" scrollable="false">
-          <text_small text="Noz max" style_text_color="#text_muted"/>
-          <text_input name="field_nozzle_max" width="100%" keyboard_hint="numeric" placeholder="220" max_length="4">
+        <lv_obj width="0"
+                height="content" flex_grow="2" style_pad_all="0" flex_flow="column" style_pad_gap="#space_xxs"
+                scrollable="false">
+          <text_body width="100%" text="Bed" long_mode="dots"/>
+          <text_input name="field_bed"
+                      width="100%" height="#input_height" keyboard_hint="numeric" placeholder="60" max_length="4">
             <event_cb trigger="value_changed" callback="filament_product_changed_cb"/>
           </text_input>
         </lv_obj>
-        <lv_obj height="content"
-                flex_grow="1" style_pad_all="0" flex_flow="column" style_pad_gap="#space_xxs" scrollable="false">
-          <text_small text="Noz rec" style_text_color="#text_muted"/>
-          <text_input name="field_nozzle" width="100%" keyboard_hint="numeric" placeholder="210" max_length="4">
-            <event_cb trigger="value_changed" callback="filament_product_changed_cb"/>
-          </text_input>
-        </lv_obj>
-        <lv_obj height="content"
-                flex_grow="1" style_pad_all="0" flex_flow="column" style_pad_gap="#space_xxs" scrollable="false">
-          <text_small text="Bed" style_text_color="#text_muted"/>
-          <text_input name="field_bed" width="100%" keyboard_hint="numeric" placeholder="60" max_length="4">
-            <event_cb trigger="value_changed" callback="filament_product_changed_cb"/>
-          </text_input>
-        </lv_obj>
-        <!-- Chamber: only when the printer has a chamber heater -->
-        <lv_obj height="content"
-                flex_grow="1" style_pad_all="0" flex_flow="column" style_pad_gap="#space_xxs" scrollable="false">
+        <lv_obj width="0"
+                height="content" flex_grow="2" style_pad_all="0" flex_flow="column" style_pad_gap="#space_xxs"
+                scrollable="false">
           <bind_flag_if_eq subject="printer_has_chamber_heater" flag="hidden" ref_value="0"/>
-          <text_small text="Chamber" style_text_color="#text_muted"/>
-          <text_input name="field_chamber" width="100%" keyboard_hint="numeric" placeholder="45" max_length="4">
-            <event_cb trigger="value_changed" callback="filament_product_changed_cb"/>
-          </text_input>
-        </lv_obj>
-        <lv_obj height="content"
-                flex_grow="1" style_pad_all="0" flex_flow="column" style_pad_gap="#space_xxs" scrollable="false">
-          <text_small text="Density" style_text_color="#text_muted"/>
-          <text_input name="field_density" width="100%" keyboard_hint="numeric" placeholder="1.24" max_length="6">
+          <text_body width="100%" text="Chamber" long_mode="dots"/>
+          <text_input name="field_chamber"
+                      width="100%" height="#input_height" keyboard_hint="numeric" placeholder="45" max_length="4">
             <event_cb trigger="value_changed" callback="filament_product_changed_cb"/>
           </text_input>
         </lv_obj>
       </lv_obj>
     </overlay_panel-overlay_content>
+    <!-- Delete (a user entry) or Restore Defaults (a built-in with an override), edit mode only. -->
+    <overlay_panel-footer_actions>
+      <page_action name="btn_product_delete"
+                   text="Delete" variant="danger" solid="false" callback="filament_product_delete_cb" hidden="true">
+        <bind_flag_if_eq subject="$show_delete_subject" flag="hidden" ref_value="0"/>
+      </page_action>
+      <page_action name="btn_product_restore"
+                   text="Restore Defaults" variant="danger" solid="false" callback="filament_product_delete_cb"
+                   hidden="true">
+        <bind_flag_if_eq subject="$show_restore_subject" flag="hidden" ref_value="0"/>
+      </page_action>
+      <page_action name="btn_product_save" text="Save" callback="filament_product_save_cb">
+        <bind_state_if_eq subject="$dirty_subject" state="disabled" ref_value="0"/>
+      </page_action>
+    </overlay_panel-footer_actions>
   </view>
 </component>
