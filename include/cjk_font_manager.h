@@ -32,10 +32,9 @@ class CjkFontManager {
         return loaded_;
     }
 
-    /// Number of compiled faces currently carrying a CJK fallback. Compared
-    /// against the count of baked .bin files on disk, this proves every baked
-    /// fallback is reachable through the mapping tables and every mapped
-    /// entry resolves to a real file.
+    /// Number of language bins loaded, one per pixel size. Compared against the
+    /// count of baked .bin files on disk, this proves every baked bin is reachable
+    /// through the face table and every mapped entry resolves to a real file.
     size_t loaded_font_count() const {
         return loaded_fonts_.size();
     }
@@ -68,8 +67,9 @@ class CjkFontManager {
     void load_filename_ui_fonts();
     void destroy_filename_ui_fonts();
 
+    /// A language bin, shared by every face of its pixel size.
     struct FontEntry {
-        lv_font_t* compiled_font;
+        int px;
         lv_font_t* cjk_font;
     };
 

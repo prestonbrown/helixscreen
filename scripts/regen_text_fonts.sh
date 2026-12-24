@@ -259,34 +259,12 @@ if [ -n "$RUNTIME_CJKCHARS" ]; then
     echo "CJK runtime .bin files (full character set):"
     mkdir -p assets/fonts/cjk
 
-    echo "  Regular weight:"
+    # One bin per pixel size, shared by every weight (include/cjk_font_faces.inc).
+    # SIZES_REGULAR holds every light and bold size too.
+    rm -f assets/fonts/cjk/*.bin
     for SIZE in $SIZES_REGULAR; do
         OUTPUT="assets/fonts/cjk/noto_sans_cjk_${SIZE}.bin"
         echo "    Generating noto_sans_cjk_${SIZE}.bin"
-        lv_font_conv \
-            --font "$FONT_CJK_SC" --size "$SIZE" --range "$RUNTIME_CJKCHARS" \
-            --font "$FONT_CJK_JP" --size "$SIZE" --range "$RUNTIME_CJKCHARS" \
-            --bpp 4 --format bin \
-            \
-            -o "$OUTPUT"
-    done
-
-    echo "  Bold weight:"
-    for SIZE in $SIZES_BOLD; do
-        OUTPUT="assets/fonts/cjk/noto_sans_cjk_bold_${SIZE}.bin"
-        echo "    Generating noto_sans_cjk_bold_${SIZE}.bin"
-        lv_font_conv \
-            --font "$FONT_CJK_SC" --size "$SIZE" --range "$RUNTIME_CJKCHARS" \
-            --font "$FONT_CJK_JP" --size "$SIZE" --range "$RUNTIME_CJKCHARS" \
-            --bpp 4 --format bin \
-            \
-            -o "$OUTPUT"
-    done
-
-    echo "  Light weight:"
-    for SIZE in $SIZES_LIGHT; do
-        OUTPUT="assets/fonts/cjk/noto_sans_cjk_light_${SIZE}.bin"
-        echo "    Generating noto_sans_cjk_light_${SIZE}.bin"
         lv_font_conv \
             --font "$FONT_CJK_SC" --size "$SIZE" --range "$RUNTIME_CJKCHARS" \
             --font "$FONT_CJK_JP" --size "$SIZE" --range "$RUNTIME_CJKCHARS" \

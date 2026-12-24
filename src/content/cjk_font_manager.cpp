@@ -114,7 +114,7 @@ void CjkFontManager::relink() {
         lv_font_t* hangul = hangul_stub(row.px);
         lv_font_t* lang = nullptr;
         for (auto& entry : loaded_fonts_) {
-            if (entry.compiled_font == row.compiled)
+            if (entry.px == row.px)
                 lang = entry.cjk_font;
         }
         if (lang) {
@@ -235,8 +235,12 @@ bool CjkFontManager::load() {
     spdlog::info("[CjkFontManager] Loading CJK runtime fonts...");
 
     for (const auto& row : kFaces) {
+        const bool have = std::any_of(loaded_fonts_.begin(), loaded_fonts_.end(),
+                                      [&row](const FontEntry& e) { return e.px == row.px; });
+        if (have)
+            continue;
         if (lv_font_t* cjk = load_bin(std::string(kCjkFontDir) + row.bin_filename)) {
-            loaded_fonts_.push_back({row.compiled, cjk});
+            loaded_fonts_.push_back({row.px, cjk});
         }
     }
 

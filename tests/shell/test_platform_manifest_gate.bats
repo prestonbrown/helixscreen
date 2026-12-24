@@ -256,12 +256,10 @@ make_ui_font_stage() {
     [ "$status" -eq 0 ] || fail "prune failed: $output"
     run ls "$STAGE/assets/fonts/cjk"
     contains "noto_sans_cjk_28.bin" "$output"
-    contains "noto_sans_cjk_light_18.bin" "$output"
-    contains "noto_sans_cjk_bold_28.bin" "$output"
+    contains "noto_sans_cjk_18.bin" "$output"
     lacks "noto_sans_cjk_32.bin" "$output"
-    lacks "noto_sans_cjk_bold_48.bin" "$output"
-    lacks "noto_sans_cjk_light_20.bin" "$output"
-    [ "$(ls "$STAGE"/assets/fonts/cjk/*.bin | wc -l)" -eq 23 ] || fail "tier 4 kept: $output"
+    lacks "noto_sans_cjk_48.bin" "$output"
+    [ "$(ls "$STAGE"/assets/fonts/cjk/*.bin | wc -l)" -eq 11 ] || fail "tier 4 kept: $output"
 }
 
 @test "prune: refuses a package missing a CJK bin its build loads" {
