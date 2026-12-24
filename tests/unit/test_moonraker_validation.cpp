@@ -166,7 +166,7 @@ TEST_CASE("reject_invalid_file_root() accepts hidden Moonraker roots",
     REQUIRE(error_called == false);
 
     // Keep generic identifier validation unchanged for non-file-root callers.
-    REQUIRE(reject_invalid_identifier(".temp", "other_method", nullptr, true) == true);
+    REQUIRE_FALSE(is_safe_identifier(".temp"));
 }
 
 TEST_CASE("reject_invalid_file_root() rejects unsafe roots", "[moonraker_validation][reject]") {
@@ -181,31 +181,6 @@ TEST_CASE("reject_invalid_file_root() rejects unsafe roots", "[moonraker_validat
     REQUIRE(reject_invalid_file_root(".temp\n", "list_files", nullptr, true) == true);
     REQUIRE(reject_invalid_file_root(".temp;G28", "list_files", nullptr, true) == true);
     REQUIRE(reject_invalid_file_root(".", "list_files", nullptr, true) == true);
-}
-
-TEST_CASE("reject_out_of_range() accepts both bounds and reports outside them",
-          "[moonraker_validation][reject]") {
-    const struct {
-        double value;
-        bool rejected;
-    } rows[] = {{0.0, false}, {50.0, false}, {100.0, false}, {-1.0, true}, {101.0, true}};
-    for (const auto& r : rows) {
-        CAPTURE(r.value);
-        MoonrakerError captured;
-        int errors = 0;
-        MoonrakerAPI::ErrorCallback on_error = [&](const MoonrakerError& err) {
-            ++errors;
-            captured = err;
-        };
-        CHECK(reject_out_of_range(r.value, 0.0, 100.0, "temperature", "set_temp", on_error, true) ==
-              r.rejected);
-        CHECK(errors == (r.rejected ? 1 : 0));
-        if (r.rejected) {
-            CHECK(captured.type == MoonrakerErrorType::VALIDATION_ERROR);
-            CHECK(captured.method == "set_temp");
-            CHECK(captured.message.find("temperature") != std::string::npos);
-        }
-    }
 }
 
 TEST_CASE("the safety limit checks take their bounds and refuse past them",
