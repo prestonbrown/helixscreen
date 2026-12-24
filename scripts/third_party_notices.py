@@ -12,6 +12,9 @@ comment is taken).
       component, when a listed one has no text, when the in-app list
       (ui_xml/about_settings_overlay.xml) names one COPYRIGHT does not, or when
       a lib/ directory is in no bullet.
+  lint
+      The same failures without writing anything. Where a library in lib/ is not
+      checked out, only its name is checked, and the output says so.
   check ARCHIVE...
       Fail when a zip, apk, aab or ipa lacks any of the license files.
 """
@@ -31,7 +34,8 @@ SOURCE_SUFFIXES = ('.c', '.cpp', '.h', '.hpp')
 COMMENT = re.compile(r'/\*.*?\*/|(?:^[ \t]*//[^\n]*\n)+', re.DOTALL | re.MULTILINE)
 # Phrases that mark a comment as the license itself, not a mention of one.
 GRANT = re.compile(r'Permission is hereby granted|Redistribution and use in source|'
-                   r'ALTERNATIVE A|put in the public domain', re.IGNORECASE)
+                   r'ALTERNATIVE A|put in the public domain|100% Public Domain|'
+                   r'under the terms of the GNU General Public License', re.IGNORECASE)
 
 
 def read(path):
@@ -84,11 +88,21 @@ def in_app_names(root):
 def lib_dirs(root):
     """The directories of lib/ that git tracks, or all of them outside a git checkout. A worktree
     can hold links to libraries of another branch."""
-    git = subprocess.run(['git', '-C', root, 'ls-tree', '--name-only', 'HEAD', 'lib/'],
+    git = subprocess.run(['git', '-C', root, 'ls-files', '--', 'lib'],
                          stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, universal_newlines=True)
-    names = git.stdout.split() if git.returncode == 0 else []
-    names = names or [f'lib/{n}' for n in os.listdir(os.path.join(root, 'lib'))]
-    return sorted(n for n in names if os.path.isdir(os.path.join(root, n)))
+    names = ['/'.join(f.split('/')[:2]) for f in git.stdout.splitlines()]
+    if git.returncode != 0 or not names:
+        names = [f'lib/{n}' for n in os.listdir(os.path.join(root, 'lib'))]
+    return sorted({n for n in names if os.path.isdir(os.path.join(root, n))})
+
+
+def absent_library(root, path):
+    """The lib/ directory `path` is in when nothing is checked out there, else None."""
+    parts = path.split('/')
+    if parts[0] != 'lib' or len(parts) < 2:
+        return None
+    library = os.path.join(root, *parts[:2])
+    return '/'.join(parts[:2]) if not os.path.isdir(library) or not os.listdir(library) else None
 
 
 def unlisted(root, listed):
@@ -105,22 +119,39 @@ def unlisted(root, listed):
     return problems
 
 
-def notices(root):
+def gather(root, names_only_when_absent=False):
+    """(entries, problems, absent): each component with its license texts, what is wrong, and
+    the libraries passed over because they are not checked out."""
     listed = components(read(os.path.join(root, 'COPYRIGHT')))
     problems = unlisted(root, listed)
-    out = ['HelixScreen third-party notices', '',
-           'HelixScreen itself is GPL-3.0-or-later (LICENSE, LICENSE-EXCEPTIONS.md,',
-           'COPYRIGHT). The components below keep their own licenses.', '']
+    entries, absent = [], set()
     for name, paths, license_name in listed:
-        out += ['=' * 80, f'{name} - {license_name}', '=' * 80, '']
+        found = []
         for path in paths:
+            library = absent_library(root, path) if names_only_when_absent else None
+            if library:
+                absent.add(library)
+                continue
             texts = texts_at(root, path)
             if not texts:
                 problems.append(f'{name}: no license text at {path}')
-            for source, text in texts:
-                out += [f'--- {source} ---', '', text.rstrip(), '']
+            found += texts
+        entries.append((name, license_name, found))
+    return entries, problems, sorted(absent)
+
+
+def notices(root):
+    entries, problems, _ = gather(root)
     if problems:
         raise ValueError('\n'.join(problems))
+    out = ['HelixScreen third-party notices', '',
+           'HelixScreen itself is GPL-3.0-or-later (LICENSE, LICENSE-EXCEPTIONS.md,',
+           'COPYRIGHT). The components below keep their own licenses. One list covers',
+           'every platform, so a package need not contain all of them.', '']
+    for name, license_name, texts in entries:
+        out += ['=' * 80, f'{name} - {license_name}', '=' * 80, '']
+        for source, text in texts:
+            out += [f'--- {source} ---', '', text.rstrip(), '']
     return '\n'.join(out) + '\n'
 
 
@@ -137,6 +168,17 @@ def cmd_write(args):
     with open(args.out, 'w', encoding='utf-8') as f:
         f.write(text)
     return 0
+
+
+def cmd_lint(args):
+    entries, problems, absent = gather(ROOT, names_only_when_absent=True)
+    for problem in problems:
+        print(f'error: {problem}')
+    if absent:
+        print(f"  not checked out, names only: {', '.join(absent)}")
+    if not problems:
+        print(f'  ok: {len(entries)} components listed')
+    return 1 if problems else 0
 
 
 def cmd_check(args):
@@ -157,6 +199,7 @@ def main(argv=None):
     w = sub.add_parser('write')
     w.add_argument('out')
     w.set_defaults(func=cmd_write)
+    sub.add_parser('lint').set_defaults(func=cmd_lint)
     c = sub.add_parser('check')
     c.add_argument('archive', nargs='+')
     c.set_defaults(func=cmd_check)
