@@ -3748,6 +3748,11 @@ void PrintSelectPanel::apply_remap(const std::vector<helix::ToolMapping>& update
         if (refuse_start_with_every_object_picked()) {
             return;
         }
+        // The page may have been open while another job took the machine.
+        if (job_holds_machine(get_printer_state().print_state().get_print_lifecycle())) {
+            NOTIFY_WARNING(lv_tr("Printer is busy with a print"));
+            return;
+        }
         // The pipeline guards identity remaps internally (prints the original
         // unmodified when nothing changed). The callback runs once Moonraker
         // confirms the start, from whichever thread answered.

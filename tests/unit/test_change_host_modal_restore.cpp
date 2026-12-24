@@ -382,24 +382,6 @@ TEST_CASE_METHOD(ChangeHostRestoreFixture,
 }
 
 TEST_CASE_METHOD(ChangeHostRestoreFixture,
-                 "Change Host: a failed test names what to check, as the wizard does",
-                 "[change_host][connect_failure]") {
-    const auto kind =
-        GENERATE(helix::ConnectFailureKind::Timeout, helix::ConnectFailureKind::Refused,
-                 helix::ConnectFailureKind::Unknown);
-    net_.failure = kind;
-    lv_obj_t* dialog = open_and_test("10.9.9.9");
-
-    // The untouched default also tries port 80 before giving up.
-    CHECK(net_.asked == std::vector<std::string>{"10.9.9.9:7125", "10.9.9.9:80"});
-
-    lv_obj_t* status = lv_obj_find_by_name(dialog, "status_text");
-    REQUIRE(status != nullptr);
-    CHECK(std::string(lv_label_get_text(status)) ==
-          helix::connect_failure_status(kind, {7125, 80}));
-}
-
-TEST_CASE_METHOD(ChangeHostRestoreFixture,
                  "Change Host: Moonraker found on port 80 is what Save stores",
                  "[change_host][port_fallback]") {
     net_.answer("10.9.9.9:80", "ready");

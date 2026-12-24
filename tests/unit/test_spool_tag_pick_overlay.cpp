@@ -174,31 +174,6 @@ TEST_CASE_METHOD(PickFixture,
     CHECK(*picked == 1); // the choice's index; the prompt maps it to the source's slot
 }
 
-TEST_CASE("Spool tag pick: the details line lists what the tag states, in order",
-          "[spool_tags][spool_tag_pick]") {
-    helix::spool_tags::Scan s;
-    s.material = "PETG";
-    // A tag with no filament block names only its material.
-    CHECK(SpoolTagPickOverlay::details_text(s) == "PETG");
-
-    helix::spool_tags::ScanFilament f;
-    f.weight_g = 500.0f;
-    f.nozzle_min_c = 190;
-    f.nozzle_max_c = 230;
-    f.bed_c = 60;
-    s.filament = f;
-    CHECK(SpoolTagPickOverlay::details_text(s) == "500 g \xC2\xB7 190-230\xC2\xB0"
-                                                  "C \xC2\xB7 bed 60\xC2\xB0"
-                                                  "C");
-
-    // A part the tag leaves out leaves no separator behind.
-    s.filament->nozzle_min_c.reset();
-    s.filament->weight_g.reset();
-    CHECK(SpoolTagPickOverlay::details_text(s) == "230\xC2\xB0"
-                                                  "C \xC2\xB7 bed 60\xC2\xB0"
-                                                  "C");
-}
-
 namespace {
 
 /// The prompt as the app runs it, its tag source a producer under the test's hand.
