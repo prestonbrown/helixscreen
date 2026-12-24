@@ -21,7 +21,7 @@ using namespace helix;
 
 namespace {
 
-constexpr const char* kSong = "assets/sounds/crocketts_theme.mod";
+constexpr const char* kSong = "assets/sounds/midnight_toolpath.mod";
 
 /// A silent stand-in with a chosen voice count: 1 is a buzzer (PWM, M300),
 /// 4 is the AD5X's chord engine.

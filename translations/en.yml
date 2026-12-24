@@ -2986,7 +2986,7 @@ translations:
   Plate {}: Plate {}
   Platform: Platform
   'Platform: ': 'Platform: '
-  Play / stop Crockett's Theme: Play / stop Crockett's Theme
+  Play / stop Midnight Toolpath: Play / stop Midnight Toolpath
   Please enter a theme name: Please enter a theme name
   Please enter a valid port (1-65535).: Please enter a valid port (1-65535).
   Please enter an IP address or hostname.: Please enter an IP address or hostname.
@@ -3009,6 +3009,7 @@ translations:
   Plugin uninstalled successfully.: Plugin uninstalled successfully.
   Plugins: Plugins
   Point camera at QR code on spool: Point camera at QR code on spool
+  Pole Position Nights · V10 engine sound by Edvvc (CC BY-SA 3.0): Pole Position Nights · V10 engine sound by Edvvc (CC BY-SA 3.0)
   Polymaker: Polymaker
   Poor Accuracy: Poor Accuracy
   Poor match: Poor match
@@ -3875,8 +3876,6 @@ translations:
   Sound Theme: Sound Theme
   Sounds: Sounds
   Source: Source
-  Space Debris mod by Markus 'Captain' Kaarlonen: Space Debris mod by Markus 'Captain'
-    Kaarlonen
   Spaghetti Detection: Spaghetti Detection
   Spaghetti detected: Spaghetti detected
   Spaghetti detected (%d%%): Spaghetti detected (%d%%)

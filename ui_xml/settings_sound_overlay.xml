@@ -67,7 +67,7 @@
         <lv_obj name="container_test_tracker" width="100%" style_pad_all="0" scrollable="false">
           <bind_flag_if cond="settings_sounds_enabled eq 0 or settings_music_available eq 0" flag="hidden"/>
           <setting_action_row name="row_test_tracker"
-                              label="Test Tracker" icon="tune" description="Play / stop Crockett's Theme"
+                              label="Test Tracker" icon="tune" description="Play / stop Midnight Toolpath"
                               callback="on_test_tracker"/>
         </lv_obj>
       </setting_group>

@@ -2,10 +2,18 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "../lvgl_test_fixture.h"
+#include "../test_helpers/scoped_env.h"
+#include "../test_helpers/unique_temp_dir.h"
 #include "audio_settings_manager.h"
 #include "config.h"
+#include "json_utils.h"
+
+#include <filesystem>
+#include <fstream>
+#include <string>
 
 #include "../catch_amalgamated.hpp"
+#include "hv/json.hpp"
 
 using namespace helix;
 
@@ -164,4 +172,34 @@ TEST_CASE_METHOD(LVGLTestFixture, "AudioSettingsManager preview_volume does not 
         CHECK(AudioSettingsManager::instance().preview_volume(300) == 100);
         CHECK(config->get<int>("/sounds/volume", -1) == 40);
     }
+}
+
+TEST_CASE_METHOD(LVGLTestFixture,
+                 "A saved replaced theme moves on, unless the user has a theme of that name",
+                 "[audio_settings][sound]") {
+    helix::test::ScopedTempDir dir("helix-sound-theme");
+    helix::ScopedEnv config_dir("HELIX_CONFIG_DIR", dir.path().c_str());
+    std::filesystem::create_directories(dir.path() + "/sounds");
+    std::ofstream(dir.path() + "/sounds/miami_vice.json") << "{}";
+
+    auto* config = Config::get_instance();
+    config->init(dir.path() + "/settings.json");
+    const auto saved_theme = [&dir] {
+        std::ifstream file(dir.path() + "/settings.json");
+        return helix::json_util::safe_string(nlohmann::json::parse(file, nullptr, false),
+                                             "sound_theme");
+    };
+    auto& audio = AudioSettingsManager::instance();
+    const std::string before = audio.get_sound_theme();
+
+    config->set<std::string>("/sound_theme", "crocketts_theme");
+    CHECK(audio.get_sound_theme() == "midnight_toolpath");
+    CHECK(saved_theme() == "midnight_toolpath");
+
+    config->set<std::string>("/sound_theme", "miami_vice");
+    CHECK(audio.get_sound_theme() == "miami_vice");
+    std::filesystem::remove(dir.path() + "/sounds/miami_vice.json");
+    CHECK(audio.get_sound_theme() == "glass");
+
+    config->set<std::string>("/sound_theme", before);
 }

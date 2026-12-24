@@ -2800,7 +2800,7 @@
   <translation tag="Plate {}" zh="第 {} 号板"/>
   <translation tag="Platform" zh="平台"/>
   <translation tag="Platform: " zh="平台: "/>
-  <translation tag="Play / stop Crockett&apos;s Theme" zh="播放/停止 Crockett&apos;s Theme"/>
+  <translation tag="Play / stop Midnight Toolpath" zh="播放/停止 Midnight Toolpath"/>
   <translation tag="Please enter a theme name" zh="请输入主题名称"/>
   <translation tag="Please enter a valid port (1-65535)." zh="请输入有效的端口号 (1-65535)。"/>
   <translation tag="Please enter an IP address or hostname." zh="请输入 IP 地址或主机名。"/>
@@ -2819,6 +2819,7 @@
   <translation tag="Plugin uninstalled successfully." zh="插件卸载成功。"/>
   <translation tag="Plugins" zh="插件"/>
   <translation tag="Point camera at QR code on spool" zh="将摄像头对准料盘上的 QR 码"/>
+  <translation tag="Pole Position Nights · V10 engine sound by Edvvc (CC BY-SA 3.0)" zh="Pole Position Nights · V10 engine sound by Edvvc (CC BY-SA 3.0)"/>
   <translation tag="Polymaker" zh="Polymaker"/>
   <translation tag="Poor Accuracy" zh="精度较差"/>
   <translation tag="Poor match" zh="匹配较差"/>
@@ -3637,7 +3638,6 @@
   <translation tag="Sound Theme" zh="声音主题"/>
   <translation tag="Sounds" zh="声音"/>
   <translation tag="Source" zh="来源"/>
-  <translation tag="Space Debris mod by Markus &apos;Captain&apos; Kaarlonen" zh="Space Debris mod by Markus &apos;Captain&apos; Kaarlonen"/>
   <translation tag="Spaghetti Detection" zh="拉丝故障检测"/>
   <translation tag="Spaghetti detected" zh="检测到拉丝故障"/>
   <translation tag="Spaghetti detected (%d%%)" zh="检测到拉丝故障（%d%%）"/>

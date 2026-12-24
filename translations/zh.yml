@@ -2904,7 +2904,7 @@ translations:
   Plate {}: '第 {} 号板'
   Platform: 平台
   'Platform: ': '平台: '
-  Play / stop Crockett's Theme: 播放/停止 Crockett's Theme
+  Play / stop Midnight Toolpath: 播放/停止 Midnight Toolpath
   Please enter a theme name: 请输入主题名称
   Please enter a valid port (1-65535).: 请输入有效的端口号 (1-65535)。
   Please enter an IP address or hostname.: 请输入 IP 地址或主机名。
@@ -2924,6 +2924,7 @@ translations:
   Plugin uninstalled successfully.: 插件卸载成功。
   Plugins: 插件
   Point camera at QR code on spool: 将摄像头对准料盘上的 QR 码
+  Pole Position Nights · V10 engine sound by Edvvc (CC BY-SA 3.0): 'Pole Position Nights · V10 engine sound by Edvvc (CC BY-SA 3.0)'
   Polymaker: Polymaker
   Poor Accuracy: 精度较差
   Poor match: "匹配较差"
@@ -3751,8 +3752,6 @@ translations:
   Sound Theme: 声音主题
   Sounds: 声音
   Source: 来源
-  Space Debris mod by Markus 'Captain' Kaarlonen: Space Debris mod by Markus 'Captain'
-    Kaarlonen
   Spaghetti Detection: 拉丝故障检测
   Spaghetti detected: 检测到拉丝故障
   Spaghetti detected (%d%%): 检测到拉丝故障（%d%%）

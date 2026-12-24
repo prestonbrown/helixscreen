@@ -1,0 +1,123 @@
+{
+  "name": "midnight_toolpath",
+  "description": "Dark synthwave in C minor: hollow muted lead, saw chords and filter sweeps",
+  "version": 1,
+  "defaults": {"wave": "square", "vel": 0.75, "env": {"a": 3, "d": 50, "s": 0.65, "r": 80}},
+  "sounds": {
+    "button_tap": {
+      "description": "Short muted pluck",
+      "steps": [
+        {"note": "G4", "dur": 48, "wave": "square", "vel": 0.62, "env": {"a": 3, "d": 14, "s": 0.65, "r": 19}, "filter": {"type": "lowpass", "cutoff": 1500, "sweep_to": 600}}
+      ]
+    },
+    "toggle_on": {
+      "description": "Root up to the fifth, filter opening",
+      "steps": [
+        {"note": "C4", "dur": 70, "wave": "square", "vel": 0.65, "env": {"a": 3, "d": 21, "s": 0.65, "r": 28}, "filter": {"type": "lowpass", "cutoff": 700, "sweep_to": 1300}},
+        {"note": "G4", "dur": 150, "wave": "square", "vel": 0.72, "env": {"a": 3, "d": 45, "s": 0.65, "r": 60}, "filter": {"type": "lowpass", "cutoff": 900, "sweep_to": 2200}}
+      ]
+    },
+    "toggle_off": {
+      "description": "Fifth down to the root, filter closing",
+      "steps": [
+        {"note": "G4", "dur": 70, "wave": "square", "vel": 0.68, "env": {"a": 3, "d": 21, "s": 0.65, "r": 28}, "filter": {"type": "lowpass", "cutoff": 1900, "sweep_to": 1100}},
+        {"note": "C4", "dur": 160, "wave": "square", "vel": 0.65, "env": {"a": 3, "d": 48, "s": 0.65, "r": 64}, "filter": {"type": "lowpass", "cutoff": 1300, "sweep_to": 450}}
+      ]
+    },
+    "nav_forward": {
+      "description": "Three rising steps of the arpeggio",
+      "steps": [
+        {"note": "G3", "dur": 46, "wave": "square", "vel": 0.6, "env": {"a": 3, "d": 14, "s": 0.65, "r": 18}, "filter": {"type": "lowpass", "cutoff": 700, "sweep_to": 1100}},
+        {"note": "C4", "dur": 46, "wave": "square", "vel": 0.64, "env": {"a": 3, "d": 14, "s": 0.65, "r": 18}, "filter": {"type": "lowpass", "cutoff": 900, "sweep_to": 1500}},
+        {"note": "Eb4", "dur": 120, "wave": "square", "vel": 0.7, "env": {"a": 3, "d": 36, "s": 0.65, "r": 48}, "filter": {"type": "lowpass", "cutoff": 1200, "sweep_to": 2300}}
+      ]
+    },
+    "nav_back": {
+      "description": "Three falling steps of the arpeggio",
+      "steps": [
+        {"note": "Eb4", "dur": 46, "wave": "square", "vel": 0.68, "env": {"a": 3, "d": 14, "s": 0.65, "r": 18}, "filter": {"type": "lowpass", "cutoff": 1900, "sweep_to": 1400}},
+        {"note": "C4", "dur": 46, "wave": "square", "vel": 0.64, "env": {"a": 3, "d": 14, "s": 0.65, "r": 18}, "filter": {"type": "lowpass", "cutoff": 1400, "sweep_to": 1000}},
+        {"note": "G3", "dur": 130, "wave": "square", "vel": 0.62, "env": {"a": 3, "d": 39, "s": 0.65, "r": 52}, "filter": {"type": "lowpass", "cutoff": 1100, "sweep_to": 450}}
+      ]
+    },
+    "dropdown_open": {
+      "description": "Open fifth, plucked",
+      "steps": [
+        {"notes": ["G4", "C4"], "dur": 80, "wave": "square", "vel": 0.7, "env": {"a": 3, "d": 24, "s": 0.65, "r": 32}, "filter": {"type": "lowpass", "cutoff": 700, "sweep_to": 1900}}
+      ]
+    },
+    "print_complete": {
+      "description": "The arpeggio runs up, then three chords climb home",
+      "steps": [
+        {"note": "G3", "dur": 72, "wave": "square", "vel": 0.6, "env": {"a": 3, "d": 22, "s": 0.65, "r": 29}, "filter": {"type": "lowpass", "cutoff": 700, "sweep_to": 1200}},
+        {"note": "C4", "dur": 72, "wave": "square", "vel": 0.65, "env": {"a": 3, "d": 22, "s": 0.65, "r": 29}, "filter": {"type": "lowpass", "cutoff": 900, "sweep_to": 1500}},
+        {"note": "Eb4", "dur": 72, "wave": "square", "vel": 0.7, "env": {"a": 3, "d": 22, "s": 0.65, "r": 29}, "filter": {"type": "lowpass", "cutoff": 1100, "sweep_to": 1900}},
+        {"note": "G4", "dur": 290, "wave": "square", "vel": 0.82, "env": {"a": 3, "d": 87, "s": 0.65, "r": 90}, "filter": {"type": "lowpass", "cutoff": 1300, "sweep_to": 2600}, "lfo": {"target": "freq", "rate": 5, "depth": 3}},
+        {"notes": ["Ab4", "C4", "Eb3", "Ab2"], "dur": 290, "wave": "saw", "vel": 0.95, "env": {"a": 3, "d": 102, "s": 0.6, "r": 72}, "filter": {"type": "lowpass", "cutoff": 3000, "sweep_to": 1500}},
+        {"notes": ["Bb4", "D4", "F3", "Bb2"], "dur": 290, "wave": "saw", "vel": 0.97, "env": {"a": 3, "d": 102, "s": 0.6, "r": 72}, "filter": {"type": "lowpass", "cutoff": 3200, "sweep_to": 1700}},
+        {"notes": ["C5", "Eb4", "G3", "C3"], "dur": 1500, "wave": "saw", "vel": 1, "env": {"a": 3, "d": 525, "s": 0.6, "r": 900}, "filter": {"type": "lowpass", "cutoff": 3600, "sweep_to": 320}}
+      ]
+    },
+    "print_cancelled": {
+      "description": "The melody steps down and the filter closes over a low chord",
+      "steps": [
+        {"note": "G4", "dur": 290, "wave": "square", "vel": 0.74, "env": {"a": 3, "d": 87, "s": 0.65, "r": 90}, "filter": {"type": "lowpass", "cutoff": 1900, "sweep_to": 1300}},
+        {"note": "F4", "dur": 290, "wave": "square", "vel": 0.7, "env": {"a": 3, "d": 87, "s": 0.65, "r": 90}, "filter": {"type": "lowpass", "cutoff": 1600, "sweep_to": 1100}},
+        {"note": "Db4", "dur": 430, "wave": "square", "vel": 0.68, "env": {"a": 3, "d": 129, "s": 0.65, "r": 140}, "filter": {"type": "lowpass", "cutoff": 1400, "sweep_to": 800}, "lfo": {"target": "freq", "rate": 5, "depth": 3}},
+        {"notes": ["C4", "Ab3", "C3", "F2"], "dur": 1100, "wave": "saw", "vel": 0.85, "env": {"a": 3, "d": 385, "s": 0.6, "r": 700}, "filter": {"type": "lowpass", "cutoff": 1500, "sweep_to": 180}}
+      ]
+    },
+    "error_tone": {
+      "description": "A semitone clash, dropping",
+      "steps": [
+        {"notes": ["Db4", "C4"], "dur": 100, "wave": "square", "vel": 0.78, "env": {"a": 3, "d": 30, "s": 0.65, "r": 30}, "filter": {"type": "lowpass", "cutoff": 1500, "sweep_to": 1100}},
+        {"pause": 30},
+        {"notes": ["Ab3", "G3"], "dur": 220, "wave": "square", "vel": 0.78, "env": {"a": 3, "d": 66, "s": 0.65, "r": 80}, "filter": {"type": "lowpass", "cutoff": 1300, "sweep_to": 500}}
+      ]
+    },
+    "error_alert": {
+      "description": "Two tritone stabs",
+      "repeat": 3,
+      "steps": [
+        {"notes": ["Gb4", "C4", "C3"], "dur": 140, "wave": "saw", "vel": 0.95, "env": {"a": 3, "d": 49, "s": 0.6, "r": 40}, "filter": {"type": "lowpass", "cutoff": 2800, "sweep_to": 1400}},
+        {"pause": 40},
+        {"notes": ["Gb4", "C4", "C3"], "dur": 200, "wave": "saw", "vel": 0.95, "env": {"a": 3, "d": 70, "s": 0.6, "r": 70}, "filter": {"type": "lowpass", "cutoff": 2800, "sweep_to": 1100}},
+        {"pause": 150}
+      ]
+    },
+    "alarm_urgent": {
+      "description": "Two-tone tritone siren",
+      "repeat": 6,
+      "steps": [
+        {"notes": ["Gb5", "C5"], "dur": 170, "wave": "saw", "vel": 1, "env": {"a": 3, "d": 59, "s": 0.6, "r": 15}, "filter": {"type": "lowpass", "cutoff": 2600, "sweep_to": 4200}},
+        {"notes": ["Db5", "G4"], "dur": 170, "wave": "saw", "vel": 1, "env": {"a": 3, "d": 59, "s": 0.6, "r": 15}, "filter": {"type": "lowpass", "cutoff": 4200, "sweep_to": 2600}},
+        {"pause": 50}
+      ]
+    },
+    "test_beep": {
+      "description": "Fifth, then the octave",
+      "steps": [
+        {"note": "G4", "dur": 110, "wave": "square", "vel": 0.7, "env": {"a": 3, "d": 33, "s": 0.65, "r": 44}, "filter": {"type": "lowpass", "cutoff": 900, "sweep_to": 1800}},
+        {"notes": ["C5", "C4"], "dur": 260, "wave": "square", "vel": 0.78, "env": {"a": 3, "d": 78, "s": 0.65, "r": 120}, "filter": {"type": "lowpass", "cutoff": 1300, "sweep_to": 2600}, "lfo": {"target": "freq", "rate": 5, "depth": 3}}
+      ]
+    },
+    "startup": {
+      "description": "A racing arpeggio that lands on a C minor chord",
+      "steps": [
+        {"note": "C3", "dur": 72, "wave": "saw", "vel": 0.5, "env": {"a": 2, "d": 50, "s": 0.45, "r": 12}, "filter": {"type": "lowpass", "cutoff": 350, "sweep_to": 700}},
+        {"note": "G3", "dur": 72, "wave": "saw", "vel": 0.535, "env": {"a": 2, "d": 50, "s": 0.45, "r": 12}, "filter": {"type": "lowpass", "cutoff": 520, "sweep_to": 930}},
+        {"note": "C4", "dur": 72, "wave": "saw", "vel": 0.5700000000000001, "env": {"a": 2, "d": 50, "s": 0.45, "r": 12}, "filter": {"type": "lowpass", "cutoff": 690, "sweep_to": 1160}},
+        {"note": "Eb4", "dur": 72, "wave": "saw", "vel": 0.605, "env": {"a": 2, "d": 50, "s": 0.45, "r": 12}, "filter": {"type": "lowpass", "cutoff": 860, "sweep_to": 1390}},
+        {"note": "G3", "dur": 72, "wave": "saw", "vel": 0.64, "env": {"a": 2, "d": 50, "s": 0.45, "r": 12}, "filter": {"type": "lowpass", "cutoff": 1030, "sweep_to": 1620}},
+        {"note": "C4", "dur": 72, "wave": "saw", "vel": 0.675, "env": {"a": 2, "d": 50, "s": 0.45, "r": 12}, "filter": {"type": "lowpass", "cutoff": 1200, "sweep_to": 1850}},
+        {"note": "Eb4", "dur": 72, "wave": "saw", "vel": 0.71, "env": {"a": 2, "d": 50, "s": 0.45, "r": 12}, "filter": {"type": "lowpass", "cutoff": 1370, "sweep_to": 2080}},
+        {"note": "G4", "dur": 72, "wave": "saw", "vel": 0.745, "env": {"a": 2, "d": 50, "s": 0.45, "r": 12}, "filter": {"type": "lowpass", "cutoff": 1540, "sweep_to": 2310}},
+        {"note": "C4", "dur": 72, "wave": "saw", "vel": 0.78, "env": {"a": 2, "d": 50, "s": 0.45, "r": 12}, "filter": {"type": "lowpass", "cutoff": 1710, "sweep_to": 2540}},
+        {"note": "Eb4", "dur": 72, "wave": "saw", "vel": 0.8150000000000001, "env": {"a": 2, "d": 50, "s": 0.45, "r": 12}, "filter": {"type": "lowpass", "cutoff": 1880, "sweep_to": 2770}},
+        {"note": "G4", "dur": 72, "wave": "saw", "vel": 0.8500000000000001, "env": {"a": 2, "d": 50, "s": 0.45, "r": 12}, "filter": {"type": "lowpass", "cutoff": 2050, "sweep_to": 3000}},
+        {"note": "Bb4", "dur": 72, "wave": "saw", "vel": 0.885, "env": {"a": 2, "d": 50, "s": 0.45, "r": 12}, "filter": {"type": "lowpass", "cutoff": 2220, "sweep_to": 3230}},
+        {"notes": ["C5", "Eb4", "G3", "C3"], "dur": 1700, "wave": "saw", "vel": 1, "env": {"a": 3, "d": 595, "s": 0.6, "r": 1000}, "filter": {"type": "lowpass", "cutoff": 3400, "sweep_to": 300}}
+      ]
+    }
+  }
+}
