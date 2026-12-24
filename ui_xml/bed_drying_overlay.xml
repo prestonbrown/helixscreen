@@ -8,10 +8,20 @@
        of the user's own, optionally heat the chamber alongside (its dryer, or a plain
        chamber heater without one), and acknowledge what the run does before Start
        enables. The Start button carries the toolhead guard; Back starts nothing. -->
+  <!-- A 480x272 screen: the whole warning shows without scrolling, in every language. -->
+  <styles>
+    <style name="page_roomy"
+           pad_left="#space_md" pad_right="#space_md" pad_top="#space_xs" pad_bottom="0" pad_row="#space_sm"/>
+    <style name="warning_roomy" pad_all="#space_sm"/>
+    <style name="page_micro" pad_left="#space_xs" pad_right="#space_xs" pad_top="0" pad_row="#space_xs"/>
+    <style name="warning_micro" pad_top="2" pad_bottom="2" pad_left="#space_xs" pad_right="#space_xs"/>
+    <style name="ack_micro" margin_top="-6" margin_bottom="-6"/>
+    <style name="actions_micro" margin_bottom="-4"/>
+  </styles>
   <view name="bed_drying_overlay" extends="overlay_panel" title="Dry Filament on the Bed" z_offset_save_subject="">
-    <overlay_panel-overlay_content style_pad_left="#space_md"
-                                   style_pad_right="#space_md" style_pad_top="#space_xs" style_pad_bottom="0"
-                                   flex_flow="column" style_pad_gap="#space_sm" scrollable="true">
+    <overlay_panel-overlay_content flex_flow="column" scrollable="true">
+      <style name="page_roomy"/>
+      <bind_style_if name="page_micro" cond="ui_breakpoint eq 0"/>
       <!-- The material, and beside it the Custom choice's own bed temperature and length. -->
       <lv_obj width="100%"
               height="content" flex_flow="row" style_pad_all="0" style_pad_gap="#space_sm" scrollable="false">
@@ -52,8 +62,10 @@
       <!-- What the run does, as a warning: the box filament_mapping_overlay's note wears. -->
       <lv_obj width="100%"
               height="content" style_bg_color="#warning" style_bg_opa="25" style_radius="#border_radius"
-              style_border_width="1" style_border_color="#warning" style_pad_all="#space_sm" flex_flow="row"
-              style_flex_cross_place="center" style_pad_gap="#space_md" scrollable="false">
+              style_border_width="1" style_border_color="#warning" flex_flow="row" style_flex_cross_place="center"
+              style_pad_gap="#space_md" scrollable="false">
+        <style name="warning_roomy"/>
+        <bind_style_if name="warning_micro" cond="ui_breakpoint eq 0"/>
         <!-- A 480x272 screen needs the icon's width for the words. -->
         <icon src="alert" size="md" variant="warning">
           <bind_flag_if cond="ui_breakpoint eq 0" flag="hidden"/>
@@ -65,9 +77,11 @@
     </overlay_panel-overlay_content>
     <!-- Pinned with Start, so what enables it is on screen whatever the page above holds. -->
     <overlay_panel-overlay_footer style_pad_hor="#space_md" style_pad_ver="0">
+      <bind_style_if name="ack_micro" cond="ui_breakpoint eq 0"/>
       <lv_checkbox name="ack_checkbox" text="I understand" bind_checked="bed_drying_ack"/>
     </overlay_panel-overlay_footer>
     <overlay_panel-footer_actions>
+      <bind_style_if name="actions_micro" cond="ui_breakpoint eq 0"/>
       <page_action name="btn_bed_drying_start"
                    text="Start drying" moves_machine="true" callback="on_bed_drying_overlay_start">
         <bind_state_if_eq subject="bed_drying_ack" state="disabled" ref_value="0"/>
