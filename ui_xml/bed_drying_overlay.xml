@@ -45,7 +45,7 @@
         <text_body name="chamber_heater_label" bind_text="bed_drying_chamber_text" flex_grow="1" long_mode="wrap">
           <bind_flag_if_not_eq subject="bed_drying_chamber_assist" flag="hidden" ref_value="2"/>
         </text_body>
-        <ui_switch name="appliance_switch" checked="true"/>
+        <ui_switch name="appliance_switch" size="small" checked="true"/>
       </lv_obj>
       <text_small name="warning_text"
                   width="100%" long_mode="wrap"
