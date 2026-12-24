@@ -257,17 +257,34 @@ K1_CREALITY_BACKEND_ENABLED=1" ]
     [ -z "$(ls "$INSTALL_DIR/config" | grep k1tmp)" ]
 
     # No room for the new copy, replace branch and append branch alike: the
-    # original stays, the call returns 0, a warning is logged.
+    # original stays, the call returns 1, a warning is logged.
     local before keyless=$'HELIX_LOG_LEVEL=debug' how
     for how in "$(cat "$env")" "$keyless"; do
         printf '%s\n' "$how" > "$env"
         before="$(cat "$env")"
         : > "$BATS_TEST_TMPDIR/log"
         TMP_DIR="$BATS_TEST_TMPDIR/no-such-dir" run _k1_backend_save_choice 0
-        [ "$status" -eq 0 ]
+        [ "$status" -eq 1 ]
         [ "$(cat "$env")" = "$before" ] || fail "cut-short copy replaced the file"
         grep -q "WARN.*Could not save" "$BATS_TEST_TMPDIR/log"
     done
+    rm -f "$BATS_TEST_TMPDIR/bin/tee"
+    # A write that dies partway leaves a cut-short copy of the right size
+    # for its own check: it must not replace the file either.
+    printf 'HELIX_LOG_LEVEL=debug\nK1_CREALITY_BACKEND_ENABLED=1\nHELIX_NICE=5\n' > "$env"
+    mock_command_script "sed" 'case "$1" in -n) exec /usr/bin/sed "$@" ;; esac; echo "HELIX_LOG_LEVEL=debug"; exit 1'
+    before="$(<"$env")"
+    run _k1_backend_save_choice 0
+    [ "$status" -eq 1 ] && [ "$(<"$env")" = "$before" ] || fail "partial sed write replaced the file"
+    printf 'HELIX_LOG_LEVEL=debug\nHELIX_NICE=5\n' > "$env"
+    mock_command_script "cat" 'echo "HELIX_LOG_LEVEL=debug"; exit 1'
+    before="$(<"$env")"
+    run _k1_backend_save_choice 0
+    [ "$status" -eq 1 ] && [ "$(<"$env")" = "$before" ] || fail "partial cat write replaced the file"
+    rm -f "$BATS_TEST_TMPDIR/bin/sed" "$BATS_TEST_TMPDIR/bin/cat"
+    # The callers guard the status: a failed save never ends the install.
+    K1_CREALITY_BACKEND_ENABLED=0 TMP_DIR="$BATS_TEST_TMPDIR/no-such-dir" run resolve_k1_creality_backend
+    [ "$status" -eq 0 ]
 }
 
 @test "k1 init script: start does nothing while helixscreen.env saves 0" {
