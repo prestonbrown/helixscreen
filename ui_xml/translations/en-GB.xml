@@ -129,6 +129,7 @@
   <translation tag="Printer is not ready. Please wait for initialization." en-GB="Printer is not ready. Please wait for initialisation."/>
   <translation tag="Printer power" en-GB="Printer power"/>
   <translation tag="Probe the screws" en-GB="Probe the screws"/>
+  <translation tag="Put this preset back to its default filament?" en-GB="Put this preset back to its default filament?"/>
   <translation tag="Ran out" en-GB="Ran out"/>
   <translation tag="Reaches {:g} mm from the center, past this printer&apos;s {:g} mm radius." en-GB="Reaches {:g} mm from the centre, past this printer&apos;s {:g} mm radius."/>
   <translation tag="Reduce ringing and ghosting artifacts" en-GB="Reduce ringing and ghosting artefacts"/>

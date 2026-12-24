@@ -4412,6 +4412,7 @@
   <translation tag="Put the build plate back on the bed." zh="请将打印板放回热床。"/>
   <translation tag="Put the build plate back on, aligned, then retry." zh="请将打印板对准放回，然后重试。"/>
   <translation tag="Put the strand back into its lane so the unit loads it, then run the pass." zh="把耗材放回耗材通道让单元加载，然后运行本轮。"/>
+  <translation tag="Put this preset back to its default filament?" zh="将此预设恢复为默认耗材吗?"/>
   <translation tag="QGL" zh="QGL"/>
   <translation tag="QGL failed: {}" zh="QGL 失败: {}"/>
   <translation tag="QGL may still be running — response timed out" zh="QGL 可能仍在运行 — 响应超时"/>

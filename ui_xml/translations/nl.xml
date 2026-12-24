@@ -4412,6 +4412,7 @@
   <translation tag="Put the build plate back on the bed." nl="Leg de printplaat terug op het bed."/>
   <translation tag="Put the build plate back on, aligned, then retry." nl="Leg de printplaat recht terug en probeer het opnieuw."/>
   <translation tag="Put the strand back into its lane so the unit loads it, then run the pass." nl="Steek de streng terug in zijn baan zodat de unit hem laadt en start dan de doorgang."/>
+  <translation tag="Put this preset back to its default filament?" nl="Dit preset terugzetten naar het standaardfilament?"/>
   <translation tag="QGL" nl="QGL"/>
   <translation tag="QGL failed: {}" nl="QGL mislukt: {}"/>
   <translation tag="QGL may still be running — response timed out" nl="QGL loopt mogelijk nog — time-out bij antwoord"/>

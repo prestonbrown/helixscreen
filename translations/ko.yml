@@ -4526,6 +4526,7 @@ translations:
   Put the build plate back on the bed.: '빌드 플레이트를 베드 위에 다시 올려놓으세요.'
   Put the build plate back on, aligned, then retry.: '빌드 플레이트를 위치에 맞게 다시 올려놓은 후 재시도하세요.'
   Put the strand back into its lane so the unit loads it, then run the pass.: '유닛이 로드할 수 있도록 필라멘트를 해당 레인에 다시 넣은 후 패스를 실행하세요.'
+  Put this preset back to its default filament?: "이 프리셋을 기본 필라멘트로 되돌릴까요?"
   QGL: 'QGL'
   'QGL failed: {}': 'QGL 실패: {}'
   QGL may still be running — response timed out: 'QGL이 여전히 실행 중일 수 있습니다 — 응답 시간 초과'
