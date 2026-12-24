@@ -2198,10 +2198,7 @@ std::optional<std::string> AmsState::standing_fault_summary() const {
         text.pop_back();
     }
     if (text.size() > kMaxChars) {
-        // Cut at a space so a multi-byte character is never split.
-        const auto cut = text.rfind(' ', kMaxChars);
-        text.resize(cut == std::string::npos ? kMaxChars : cut);
-        text += "...";
+        text = std::string(helix::text_io::utf8_prefix(text, kMaxChars)) + "...";
     }
     return text.empty() ? std::string(lv_tr("Filament System Error")) : text;
 }

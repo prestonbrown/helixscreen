@@ -552,9 +552,14 @@ CheckResult gate_filament_fault(const PrintStartContext& ctx) {
     if (!ctx.filament_fault) {
         return pass_result();
     }
-    // An empty lane the print needs is asked about already, and is usually
-    // what the fault is about.
+    // An empty lane the print needs, or filament stranded in the toolhead, is
+    // asked about already, and is usually what the fault is about.
     if (!ctx.empty_required_lanes.empty()) {
+        return pass_result();
+    }
+    if (!ctx.any_bypass_active &&
+        std::any_of(ctx.toolhead_unaccounted.begin(), ctx.toolhead_unaccounted.end(),
+                    [](const std::optional<bool>& a) { return a.value_or(false); })) {
         return pass_result();
     }
     spdlog::info("[PrintStartController] Filament fault still stands ({}) - asking before the "

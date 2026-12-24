@@ -727,13 +727,19 @@ TEST_CASE("gate filament_fault: a fault that stands asks, and only the answer st
     CHECK(PrintStartControllerTestAccess::print_gate_modal(fx.controller) == nullptr);
     CHECK(fx.cancelled == 3);
 
-    // An empty lane the print needs was asked about already.
-    CHECK(gate_named("filament_fault")
-              .evaluate(ctx_with([](PrintStartContext& c) {
-                  c.filament_fault = "lane 2 jammed";
-                  c.empty_required_lanes = {{0, 1}};
-              }))
-              .verdict == CheckResult::Verdict::Pass);
+    // An empty lane or a strand in the toolhead was asked about already.
+    for (const bool strand : {false, true}) {
+        CHECK(gate_named("filament_fault")
+                  .evaluate(ctx_with([strand](PrintStartContext& c) {
+                      c.filament_fault = "lane 2 jammed";
+                      if (strand) {
+                          c.toolhead_unaccounted = {true};
+                      } else {
+                          c.empty_required_lanes = {{0, 1}};
+                      }
+                  }))
+                  .verdict == CheckResult::Verdict::Pass);
+    }
 }
 
 // insufficient_lane_weights_in - the lane-fed counterpart
