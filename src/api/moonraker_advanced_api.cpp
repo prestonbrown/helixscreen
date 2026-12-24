@@ -203,15 +203,15 @@ const BedMeshProfile*
 MoonrakerAdvancedAPI::get_bed_mesh_profile(const std::string& profile_name) const {
     std::lock_guard<std::mutex> lock(bed_mesh_mutex_);
 
-    // Check stored profiles first
+    // The loaded mesh first: the U1 keeps meshes in its own files, so after a
+    // restart the stored points of the active profile are a flat placeholder.
+    if (active_bed_mesh_.name == profile_name && !active_bed_mesh_.probed_matrix.empty()) {
+        return &active_bed_mesh_;
+    }
+
     auto it = stored_bed_mesh_profiles_.find(profile_name);
     if (it != stored_bed_mesh_profiles_.end()) {
         return &it->second;
-    }
-
-    // Fall back to active mesh if name matches
-    if (active_bed_mesh_.name == profile_name && !active_bed_mesh_.probed_matrix.empty()) {
-        return &active_bed_mesh_;
     }
 
     return nullptr;
