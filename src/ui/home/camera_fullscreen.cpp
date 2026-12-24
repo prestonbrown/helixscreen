@@ -214,6 +214,9 @@ void CameraFullscreen::start() {
         },
         [this](const std::string& status) {
             spdlog::debug("[CameraFullscreen] Stream status: {}", status);
+            if (view_.is_feed_down()) {
+                set_int(s_connecting, 1);
+            }
             show_feed_label(view_);
         });
     show_feed_label(view_);

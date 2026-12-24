@@ -102,8 +102,12 @@ class CameraView {
         return target_fps_;
     }
 
-    /// "Live" for a stream, "Snapshots, ..." with the pace for polled stills;
-    /// the stream's real mode, a fallback included. Empty without a stream.
+    /// The camera stopped answering: the picture still shown is stale. The
+    /// status callback runs when this turns true, a frame when it ends.
+    bool is_feed_down() const;
+
+    /// "Live" for a stream, "Connecting Camera..." while it is down, "Snapshots, ..." with the pace
+    /// for polled stills; the stream's real mode, a fallback included. Empty without a stream.
     std::string feed_label() const;
 
     /// The label for a feed that is @p polling snapshots @p interval_ms apart.

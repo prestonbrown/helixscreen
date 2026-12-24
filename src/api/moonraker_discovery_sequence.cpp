@@ -1259,10 +1259,16 @@ void MoonrakerDiscoverySequence::query_timelapse_settings(uint64_t seq) {
         true); // silent — timelapse not always configured
 }
 
+bool MoonrakerDiscoverySequence::should_probe_local_cameras() const {
+    return webcam::should_probe_local_cameras(
+        helix::board::current_info().local_camera_probe_safe,
+        extract_host_from_websocket_url(client_.get_last_url()));
+}
+
 void MoonrakerDiscoverySequence::query_system_info(uint64_t seq) {
-    const bool probe_local_cameras =
-        webcam::should_probe_local_cameras(helix::board::current_info().local_camera_probe_safe,
-                                           extract_host_from_websocket_url(client_.get_last_url()));
+    const bool probe_local_cameras = should_probe_local_cameras();
+    client_.register_method_callback("notify_webcams_changed", "webcam_discovery",
+                                     [this](const json&) { refresh_webcams(); });
     client_.send_jsonrpc(
         "machine.system_info", json::object(),
         [this, seq, probe_local_cameras](const json& sys_response) {
@@ -1283,6 +1289,23 @@ void MoonrakerDiscoverySequence::query_system_info(uint64_t seq) {
         },
         kSystemInfoTimeoutMs,
         true); // silent: a slow or absent reply only costs the OS/CPU fields
+}
+
+void MoonrakerDiscoverySequence::refresh_webcams() {
+    if (is_stale())
+        return; // A new connection detects them itself
+    const bool probe_local_cameras = should_probe_local_cameras();
+    client_.send_jsonrpc(
+        "machine.system_info", json::object(),
+        [this, probe_local_cameras](const json& sys_response) {
+            if (!is_stale())
+                detect_webcam(webcam::extract_service_state(sys_response), probe_local_cameras);
+        },
+        [this, probe_local_cameras](const MoonrakerError&) {
+            if (!is_stale())
+                detect_webcam(json::object(), probe_local_cameras);
+        },
+        kSystemInfoTimeoutMs, true);
 }
 
 void MoonrakerDiscoverySequence::on_printer_info(uint64_t seq, const json& printer_response) {

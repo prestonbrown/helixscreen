@@ -327,9 +327,16 @@ std::string CameraView::feed_label(bool polling, int interval_ms) {
     return buf;
 }
 
+bool CameraView::is_feed_down() const {
+    return shared_ && shared_->stream && shared_->stream->is_feed_down();
+}
+
 std::string CameraView::feed_label() const {
     if (!shared_ || !shared_->stream) {
         return {};
+    }
+    if (is_feed_down()) {
+        return lv_tr("Connecting Camera...");
     }
     return feed_label(shared_->stream->is_polling_snapshots(),
                       shared_->stream->current_snapshot_interval_ms());

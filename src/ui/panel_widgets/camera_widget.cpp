@@ -300,7 +300,15 @@ void CameraWidget::start_stream() {
                 set_camera_subject(overlay_shown_subject_, 0);
             }
         },
-        [this](const std::string& status) { set_status_text(status.c_str()); });
+        [this](const std::string& status) {
+            if (view_.is_feed_down()) {
+                // Over the last picture, which would pass for a live one.
+                set_status_key(TR_NOOP("Connecting Camera..."));
+                set_camera_subject(overlay_shown_subject_, 1);
+                return;
+            }
+            set_status_text(status.c_str());
+        });
     if (!started) {
         spdlog::debug("[CameraWidget] start_stream: no URLs available yet, waiting for observer");
         return;

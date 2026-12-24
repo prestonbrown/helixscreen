@@ -1818,6 +1818,9 @@ void PrintStatusPanel::start_preview_camera() {
         },
         [this](const std::string& status) {
             spdlog::debug("[{}] Preview camera: {}", get_name(), status);
+            if (camera_view_.is_feed_down()) {
+                lv_subject_set_int(&camera_has_frame_subject_, 0);
+            }
         });
     if (!started) {
         return;

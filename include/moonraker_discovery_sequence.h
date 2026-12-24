@@ -388,6 +388,12 @@ class MoonrakerDiscoverySequence {
      */
     void detect_webcam(json service_state, bool probe_local_endpoints);
 
+    /// Whether detect_webcam() may probe loopback camera ports on this board.
+    [[nodiscard]] bool should_probe_local_cameras() const;
+
+    /// Detect the webcams again, on Moonraker's word that its list changed.
+    void refresh_webcams();
+
     /**
      * @brief Continue discovery after Klippy readiness gate passes
      *

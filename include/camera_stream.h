@@ -269,6 +269,10 @@ class CameraStream {
 
     /// True while frames come from snapshot polling (the first choice, or a
     /// live stream that gave up), false for a live stream or before start().
+    /// The camera stopped answering, so the last picture is a stale one.
+    bool is_feed_down() const {
+        return feed_down_.load(std::memory_order_relaxed);
+    }
     bool is_polling_snapshots() const {
         return polling_snapshots_.load(std::memory_order_relaxed);
     }
@@ -317,7 +321,10 @@ class CameraStream {
 
     int process_stream_data();
     void stream_thread_func();
-    void snapshot_poll_loop();
+    /// Polls until stopped. While standing in for a stream that failed, also
+    /// returns true once the camera answers again after an outage, so the
+    /// caller can go back to the stream.
+    bool snapshot_poll_loop();
     void fetch_snapshot();
     void note_snapshot_failure(const helix::LifetimeToken& token);
     bool decode_jpeg(const uint8_t* data, size_t len);
@@ -398,6 +405,7 @@ class CameraStream {
     std::atomic<bool> got_stream_data_{false};  // Set by http_cb when data arrives
     std::atomic<int64_t> fallback_since_ns_{0}; // steady_clock ns; 0 = never fell back
     std::atomic<bool> polling_snapshots_{false};
+    std::atomic<bool> feed_down_{false};
     std::atomic<bool> follow_active_printer_{false};
     std::atomic<bool> tile_reported_{false};
     std::atomic<bool> tile_idle_{false};
