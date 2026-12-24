@@ -115,6 +115,7 @@ struct Outcome {
     std::vector<HandLine> by_hand;
     /// The config text @c by_hand needs: without its sections the lines load nothing.
     std::vector<std::string> by_hand_config;
+    bool by_value = false; ///< on removal: @c detail is an option to set to 0, not a marked line
 };
 
 /// What saving @p skew (Klipper's xy_skew) changes. @p filament holds one answer per
@@ -138,7 +139,7 @@ struct Outcome {
 
 /// What taking it out again changes: the marked macro lines, the sections written here and
 /// any filament system option changed for it. A profile still loaded after that, which is not
-/// ours to delete, gets an xy_skew of 0.
+/// ours to delete, gets an xy_skew of 0, and so does one SAVE_CONFIG holds without that option.
 [[nodiscard]] Outcome remove(const PrinterConfig& config);
 
 /// @p plan as the change SettingApplier applies. Only for a plan that needs_restart().

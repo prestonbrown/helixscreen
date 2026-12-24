@@ -1161,10 +1161,14 @@ is left to the user, with the lines to add. Lines typed in by hand count as save
 **A firmware with skew macros of its own** gets no line. `kFirmwareProfiles` in
 `src/calibration/skew_save.cpp` has one row per firmware: the macro its start macro calls to load
 a profile, the one its end macro calls to clear it, and the profile's name. It counts only while
-the printer's macros still make those calls. COSMOS (Centauri Carbon) is the one row, with
+the printer's macros still make those calls, themselves or through a print macro they wrap; a
+call that names another profile (`PROFILE=`) is the user's own correction and refuses the save. COSMOS (Centauri Carbon) is the one row, with
 `my_skew_profile`. With AFC nothing is saved there: AFC loads the last profile again by name, and
 the firmware's `SET_SKEW CLEAR=1` leaves the name in place. Remove sets `xy_skew` to 0 in a
 profile Klipper saved or the user typed in, since the firmware would go on loading it.
+Remove also writes `xy_skew: 0` when the SAVE_CONFIG block holds the profile without that option:
+Klipper drops an option from its block when printer.cfg sets it too, and does not start on a
+profile that lacks one.
 
 **Filament systems** answer through `ISkewSupport`, since correction bends cutter and bin strokes:
 

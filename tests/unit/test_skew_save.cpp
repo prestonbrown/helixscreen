@@ -411,10 +411,33 @@ TEST_CASE("skew save on a firmware that loads its own profile writes only that p
     const Files off = removed(replaced_own);
     CHECK_FALSE(saved_skew(config_of(off)));
     CHECK(off.at("printer.cfg").find("#*# xz_skew = 0.002") != std::string::npos);
+    // SAVE_CONFIG drops an option printer.cfg sets as well. Klipper needs xy_skew to start.
+    Files resaved = replaced_own;
+    resaved["printer.cfg"] = replaced(resaved["printer.cfg"], "#*# xy_skew = 0.005\n", "");
+    CHECK(removed(resaved).at("printer.cfg").find("\nxy_skew: 0.000000\n") != std::string::npos);
+
+    // A START_PRINT of the user's own around the firmware's macro changes nothing.
+    PrinterConfig wrapped = config;
+    wrapped.files["printer.cfg"].insert(0, "[gcode_macro START_PRINT]\ngcode:\n  PRINT_START\n\n");
+    CHECK(planned(wrapped).macros.empty());
+    // One that loads another profile is the user's own correction.
+    wrapped.files["printer.cfg"].insert(
+        0, "[gcode_macro PRINT_START]\ngcode:\n  LOAD_SKEW_IF_EXISTS PROFILE=petg\n\n");
+    wrapped.files[path] = replaced(shared, "[gcode_macro PRINT_START]", "[gcode_macro UNUSED]");
+    CHECK(refusal_of(wrapped) == Refusal::Conflict);
 
     // Without the firmware's calls its file is still not ours to edit.
     config.files[path] = replaced(shared, "    LOAD_SKEW_IF_EXISTS\n", "");
     CHECK(refusal_of(config) == Refusal::NotEditable);
+}
+
+TEST_CASE("skew removal turns off a profile typed in by hand", "[calibration][skew_save]") {
+    const std::string profile = "[skew_correction]\n\n[skew_correction helixscreen]\n"
+                                "xy_skew: 0.0012\nxz_skew: 0\nyz_skew: 0\n\n";
+    const PrinterConfig config = single(
+        profile + "[gcode_macro START_PRINT]\ngcode:\n  G28\n  SKEW_PROFILE LOAD=helixscreen\n");
+    CHECK(saved_skew(config) == 0.0012);
+    CHECK_FALSE(saved_skew(config_of(removed(config.files))));
 }
 
 TEST_CASE("skew removal keeps the section another profile needs", "[calibration][skew_save]") {
