@@ -105,7 +105,7 @@
       ]
     },
     "startup": {
-      "description": "1 minor",
+      "description": "A racing arpeggio that lands on a C minor chord",
       "steps": [
         {"note": "C3", "dur": 72, "wave": "saw", "vel": 0.5, "env": {"a": 2, "d": 50, "s": 0.45, "r": 12}, "filter": {"type": "lowpass", "cutoff": 350, "sweep_to": 700}},
         {"note": "G3", "dur": 72, "wave": "saw", "vel": 0.535, "env": {"a": 2, "d": 50, "s": 0.45, "r": 12}, "filter": {"type": "lowpass", "cutoff": 520, "sweep_to": 930}},

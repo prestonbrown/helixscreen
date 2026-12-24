@@ -32,7 +32,7 @@ Button taps, switch clicks, menu opening and the sounds for opening and closing 
 
 ## Sound Theme
 
-Picks the style of every sound. A test sound plays when you switch. The menu lists each theme by its file name, such as *default*, *glass* or *midnight_toolpath*. The six built-in themes:
+Picks the style of every sound. A test sound plays when you switch. The menu lists each theme by its file name, such as *default*, *glass* or *midnight_toolpath*. The seven built-in themes:
 
 | Theme | Sound |
 |-------|-------|
@@ -42,6 +42,7 @@ Picks the style of every sound. A test sound plays when you switch. The menu lis
 | **Midnight Toolpath** | Dark synthwave: warm synth with long sustains and filter sweeps |
 | **Glass** | Soft struck-glass bells that ring and fade |
 | **Deep Sea** | Sonar pings, bubbles and whale calls |
+| **Precision** | Camera shutters, latches and fine gears |
 
 You can also make your own theme. See [Custom Sound Themes](#custom-sound-themes).
 

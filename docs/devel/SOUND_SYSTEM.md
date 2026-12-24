@@ -686,6 +686,7 @@ if (SoundManager::instance().is_available()) {
 | `assets/config/sounds/midnight_toolpath.json` | Midnight Toolpath theme (13 sounds, dark synthwave) |
 | `assets/config/sounds/glass.json` | Glass theme (13 sounds, soft struck bells) |
 | `assets/config/sounds/deep_sea.json` | Deep Sea theme (13 sounds, sonar, bubbles, whale calls) |
+| `assets/config/sounds/precision.json` | Precision theme (13 sounds, shutters, latches, gears) |
 | `tests/unit/test_sound_engine.cpp` | Theme parser tests. The render source slot: the promise `clear()` makes and the call it does not hold a lock across |
 | `tests/unit/test_sound_sequencer.cpp` | Sequencer tests |
 | `tests/unit/test_sdl_sound_backend.cpp` | SDL backend tests |
@@ -704,6 +705,7 @@ if (SoundManager::instance().is_available()) {
 | **midnight_toolpath** | `assets/config/sounds/midnight_toolpath.json` | 13 | Dark synthwave. Warm saw waves, filter sweeps, long sustains. |
 | **glass** | `assets/config/sounds/glass.json` | 13 | Soft struck-glass bells that ring and fade. |
 | **deep_sea** | `assets/config/sounds/deep_sea.json` | 13 | Sonar pings, bubbles and whale calls. |
+| **precision** | `assets/config/sounds/precision.json` | 13 | Camera shutters, latches and fine gears. |
 
 A saved `sound_theme` of `crocketts_theme` reads as `midnight_toolpath`, and `miami_vice` as `glass` (`src/sound/audio_settings_manager.cpp#get_sound_theme`), unless the writable `config/sounds/` holds a theme of that name.
 
